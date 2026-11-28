@@ -94,6 +94,9 @@ var (
 	// passes Par1's low byte as range (AI-792, R2-ENGINE-1252).
 	rowStanceGuard = groupOrder{words: wordOrder | wordGeometry | wordPost | wordRadius | wordNotice, programme: true,
 		centroid: fineSubCells, radius: radiusSpread, notice: noticeFromRadius}
+	// rowScriptGuard is that setter as a script's Guard and Dwell call it:
+	// the programme byte is the value the write carries (R2-ENGINE-1893).
+	rowScriptGuard = groupOrder{words: rowStanceGuard.words, centroid: fineSubCells, radius: radiusSpread, notice: noticeFromRadius}
 	// rowGuardSetter is that setter at its own programme byte 1, with no
 	// +0x00 store: the second game's Summon Group (R2-ENGINE-788).
 	rowGuardSetter = groupOrder{words: wordOrder | wordGeometry | wordRadius | wordNotice,

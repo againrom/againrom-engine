@@ -35,9 +35,11 @@ func TestScriptGuardTakesItsRange(t *testing.T) {
 		{"first n=12", false, 12, 12, orderGuard},
 		{"first n=0", false, 0, minimalGuardRange, orderGuard},
 		{"first n low byte 0", false, 0x100, minimalGuardRange, orderGuard},
-		{"second n=0", true, 0, 20, secondGuardRoute},
-		{"second n=6", true, 6, 6, secondGuardRoute},
-		{"second n=12", true, 12, 12, secondGuardRoute},
+		// The second game's selector 1 is the programme 1 setter: a zero
+		// range raises the sum to the floor (R2-ENGINE-1893).
+		{"second n=0", true, 0, minimalGuardRange, orderGuard},
+		{"second n=6", true, 6, 6, orderGuard},
+		{"second n=12", true, 12, 12, orderGuard},
 	} {
 		w := scriptGuardWorld(t, tc.second)
 		w.cmdSavedGroupOrder(ScriptInstant{HasGroup: true, Group: 19, Args: [scriptParams]int32{1, tc.par1}})

@@ -38,16 +38,17 @@ func (w *World) fineClock() uint32  { return uint32(w.tick) }
 // ai, the fine clock and the cell beyond the victim on the line from the
 // striker, held inside the map. Both differences are scaled by
 // strikeAwayCells over the larger of their magnitudes and truncated, so the
-// longer axis moves exactly strikeAwayCells (R2-ENGINE-1491).
+// longer axis moves exactly strikeAwayCells (R2-ENGINE-1491). A striker on the
+// victim's own cell, a caster inside its own cloud, has no line: the scale
+// divides by zero and the cell is 0 (R2-ENGINE-1898).
 func (w *World) recordBlow(ai, ti int, o *SavedActorOrder) {
 	a, v := w.entities[ai], w.entities[ti]
 	dx, dy := v.X-a.X, v.Y-a.Y
-	x, y := v.X, v.Y
+	x, y := int32(0), int32(0)
 	if m := max(dx, -dx, dy, -dy); m > 0 {
-		x += strikeAwayCells * dx / m
-		y += strikeAwayCells * dy / m
+		x = min(max(v.X+strikeAwayCells*dx/m, 0), w.bounds.Width-1)
+		y = min(max(v.Y+strikeAwayCells*dy/m, 0), w.bounds.Height-1)
 	}
-	x, y = min(max(x, 0), w.bounds.Width-1), min(max(y, 0), w.bounds.Height-1)
 	o.Strike.Attacker, o.Strike.Clock, o.Strike.Held = a.ID, w.fineClock(), true
 	o.Strike.Away = uint16(uint8(x)) | uint16(uint8(y))<<8
 }

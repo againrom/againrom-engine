@@ -295,31 +295,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32, b
 	}
 	arm := spellArmOf(rule.arm())
 	if arm.drain && !rule.Damaging {
-		w.flipOnBlow(ci, ti, blowDirect)
-		// Drain Life's own arm caps the roll at victim health+10 and sends
-		// that amount to the skill sink before either pool changes. It never
-		// enters the resisted direct-damage resolver (MAGIC-ITEMTRAIN-116).
-		base, spread := w.spellRow().damageUnder(w.rules, rule, power)
-		drain := w.spellRow().drain
-		amount := min(drain.amount(w, ti, base, spread), int64(w.entities[ti].HP)+10)
-		if amount <= 0 {
-			return true
-		}
-		w.awardSpellDamage(ci, ti, rule, amount)
-		before := w.entities[ti]
-		w.entities[ti].setCurrentHealth(int32(int64(w.entities[ti].HP) - amount))
-		w.reportHealthLoss(before, ti)
-		w.clearFelled(ti)
-		if ci >= 0 {
-			drain.credit(w, ci, ti, rule)
-		}
-		if ci >= 0 {
-			hp := int64(w.entities[ci].HP) + amount
-			if hp > int64(w.entities[ci].MaxHP) {
-				hp = int64(w.entities[ci].MaxHP)
-			}
-			w.entities[ci].setCurrentHealth(int32(hp))
-		}
+		w.applyDrainLife(ci, ti, rule, power)
 		return true
 	}
 	if rule.Damaging {

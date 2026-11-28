@@ -358,10 +358,13 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 		members, _ := w.savedLiving(g)
 		point := cell{x: in.Args[1], y: in.Args[2]}
 		switch order {
-		case 1, 3:
+		case 1, 3, subCommandDwell:
+			if !w.game.groupRoute.runsGroupOrder(order) {
+				break
+			}
 			row, v := rowOrder, groupValues{order: uint8(order)}
-			if order == 1 {
-				row, v.guardRange = rowStanceGuard, uint8(in.Args[1])
+			if order == 1 || order == subCommandDwell {
+				row, v = rowScriptGuard, groupValues{order: scriptGuardProgramme(order), guardRange: uint8(in.Args[1])}
 			}
 			setGroupWords(w, g, members, row, v)
 			for _, i := range members {

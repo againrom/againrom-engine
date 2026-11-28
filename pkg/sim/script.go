@@ -271,8 +271,9 @@ func scriptInstantSupported(in ScriptInstant) bool {
 }
 
 // groupOrderSupported is opcode 6's own sub-table (SC-2, 1148): true for the
-// ten runtime handlers. Catalogue18 is inert. Values outside the catalogue
-// are unsupported too.
+// ten runtime handlers. Catalogue18 is inert in the first game; the second
+// game's profile adds it (groupRouteProfile.runsGroupOrder). Values outside
+// the catalogue are unsupported too.
 //
 // THIS TABLE AND cmdGroupOrder's OWN SWITCH CHANGE TOGETHER: one table and one
 // dispatch, so a compile-time support report cannot claim an arm the runtime
@@ -294,6 +295,11 @@ func groupOrderSupported(sub int32) bool {
 // where Patrol writes 0 (orderNone) instead — the one sub-command whose
 // own number is not the order it leaves behind.
 const subCommandPatrol int32 = 14
+
+// subCommandDwell is opcode 6's sub-command 18, the area defence: inert in the
+// first game (AI-830), the Guard setter at programme 18 in the second
+// (R2-ENGINE-1893).
+const subCommandDwell int32 = 18
 
 // subCommandAttack, subCommandDefend and subCommandFollow are opcode 6's
 // last three arms. They are named separately from the five orderXxx
@@ -758,7 +764,7 @@ func newScriptOn(dialect ScriptDialect, m scriptMachine, checks []ScriptCheck, i
 		poisoned[cp[i].Register] = true
 	}
 	for i := range ip {
-		if m.supportsInstant(ip[i]) || rows.instant[ip[i].Op] != nil {
+		if m.supportsInstant(ip[i]) || rows.instant[ip[i].Op] != nil || profile.runsGroupArm(ip[i]) {
 			continue
 		}
 		g := ScriptGap{Kind: ScriptGapInstant, Op: ip[i].Op, Index: int32(i)}
@@ -1731,7 +1737,7 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		body(w, in, obs)
 		return
 	}
-	if !w.scriptMachine().supportsInstant(in) {
+	if !w.scriptMachine().supportsInstant(in) && !w.game.runsGroupArm(in) {
 		return
 	}
 	switch in.Op {
@@ -2893,5 +2899,5 @@ func (w *World) scriptMachine() scriptMachine {
 
 // scriptInstantRuns reports whether w's machine and game run the instant.
 func (w *World) scriptInstantRuns(in ScriptInstant) bool {
-	return w.scriptMachine().supportsInstant(in) || w.game.scriptRows.instant[in.Op] != nil
+	return w.scriptMachine().supportsInstant(in) || w.game.scriptRows.instant[in.Op] != nil || w.game.runsGroupArm(in)
 }

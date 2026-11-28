@@ -32,6 +32,10 @@ modder or developer can notice gets no entry.
 - [BASE] A computer healer now counts a wide ally once for each cell it covers near the healer, so it heals a wide wounded ally sooner and picks it more often for other support (first game High for the cells, Medium for the rest; second game Medium).
 - [BASE] A save made after loading an original save keeps row 0 and column 0 of its diplomacy block as the file held them (first game, High, SESS-073 and SAV-SESS-031; the second game has no claim and follows the first game).
 - [ROM2] A mission save made while a unit walks on a move order now records that walk as a move order in the file, as the original holds it while the unit walks (second game, Medium).
+- [ROM1] A Drain Life that takes no health no longer turns its target hostile or makes it remember the caster (English game, High for the arm).
+- [ROM2] A Drain Life that takes no health no longer turns its target hostile or makes it remember the caster (second game, English build High, Russian build Medium).
+- [ROM2] A scripted Dwell command now makes each member hold its own cell and raises the group's circle to the command's range when that is set; a scripted Guard command with range zero raises the circle to the guard minimum, not to 20 (second game, English build High, Russian build Medium).
+- [ROM2] A unit hit by the Darkness it cast itself records the map's corner cell as the cell to run to, where it used to record its own cell (second game, English build, Medium).
 
 ## 0.163.0
 

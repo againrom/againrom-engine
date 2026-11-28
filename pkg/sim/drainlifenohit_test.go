@@ -1,0 +1,60 @@
+package sim
+
+import "testing"
+
+// A Drain Life roll that takes no health leaves its arm before the blow hook:
+// no remembered attacker cell and no relation change (AI-826 for the first
+// game, R2-ENGINE-1892 for the second). A roll that takes health still runs
+// the hook.
+func TestDrainLifeThatTakesNoHealthRunsNoBlowHook(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		second  bool
+		none    SpellRule
+		noneRes int32
+		control SpellRule
+	}{
+		// The first game's roll is a signed word: base 0x7fff plus the draw wraps negative.
+		{"first game", false, SpellRule{ID: 11, School: 5, DamageMin: 0x7fff, DamageMax: 0x7fff, TargetsUnit: true}, 0,
+			SpellRule{ID: 11, School: 5, DamageMin: 40, DamageMax: 60, TargetsUnit: true}},
+		// The second game's roll is cut to nothing by a full Astral resistance.
+		{"second game", true, secondRow(SpellRule{ID: 26, School: 5, DamageMin: 40, DamageMax: 60, TargetsUnit: true}), 100,
+			secondRow(SpellRule{ID: 26, School: 5, DamageMin: 40, DamageMax: 60, TargetsUnit: true})},
+	} {
+		build := func(astral int32, rule SpellRule) *World {
+			caster, victim := spEnt(1, 3, 3), spEnt(2, 4, 3)
+			caster.Owner, victim.Owner = 1, 2
+			victim.Protection[4] = astral
+			if tc.second {
+				return spSecondWorld(t, 9, []SpellRule{rule}, caster, victim)
+			}
+			return spWorld(t, 9, []SpellRule{rule}, caster, victim)
+		}
+		w := build(tc.noneRes, tc.none)
+		forward, backward := w.relations.Byte(1, 2), w.relations.Byte(2, 1)
+		if !w.ordinaryEffectPayload(0, 1, tc.none, 0, blowDirect) {
+			t.Fatalf("%s: Drain Life did not land", tc.name)
+		}
+		if got := w.entities[1].HP; got != 100 {
+			t.Fatalf("%s: victim health %d, want 100 (a roll that takes none)", tc.name, got)
+		}
+		if n := w.attackNoticeAt(1); n.Cell != 0 {
+			t.Errorf("%s: remembered attacker cell %#x, want none", tc.name, n.Cell)
+		}
+		if w.relations.Byte(1, 2) != forward || w.relations.Byte(2, 1) != backward {
+			t.Errorf("%s: relation bytes %#x %#x, want %#x %#x unchanged", tc.name,
+				w.relations.Byte(1, 2), w.relations.Byte(2, 1), forward, backward)
+		}
+		if w.entities[1].HasKillCredit {
+			t.Errorf("%s: killer written by a roll that took no health", tc.name)
+		}
+
+		open := build(0, tc.control)
+		if !open.ordinaryEffectPayload(0, 1, tc.control, 0, blowDirect) || open.entities[1].HP >= 100 {
+			t.Fatalf("%s: control Drain Life took no health", tc.name)
+		}
+		if n := open.attackNoticeAt(1); n.Cell != 0x0303 {
+			t.Errorf("%s: control remembered cell %#x, want the caster's 0x0303", tc.name, n.Cell)
+		}
+	}
+}

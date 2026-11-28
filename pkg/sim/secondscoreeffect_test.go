@@ -48,6 +48,9 @@ func TestTheSecondGameAwayCellScalesByTheLargerAxis(t *testing.T) {
 		{"north-west", 30, 30, 27, 26, 20, 16},
 		{"east", 10, 10, 12, 10, 22, 10},
 		{"held inside the map", 60, 10, 62, 10, 63, 10},
+		// A caster inside its own cloud strikes its own cell: no line, so
+		// the scale divides by zero and the cell is 0 (R2-ENGINE-1898).
+		{"on the victim's own cell", 10, 10, 10, 10, 0, 0},
 	} {
 		w := asWorld(t, true, asFighter(asHero, asSide, tc.ax, tc.ay), asFighter(asFoeA, SelfSlot, tc.vx, tc.vy))
 		var o SavedActorOrder

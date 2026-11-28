@@ -28,6 +28,8 @@ type groupRouteProfile struct {
 	// argument writes for a widest sum below MinimalGuardRange
 	// (R2-ENGINE-1253); zero raises the sum to MinimalGuardRange.
 	belowFloorAt18 uint8
+	// dwells: opcode 6's sub-command 18 acts (R2-ENGINE-1893; AI-830).
+	dwells bool
 }
 
 // spreadRadius is radiusSpread at programme b and range n: a nonzero n raises
@@ -151,6 +153,7 @@ var secondGameGroupRoute = groupRouteProfile{
 	recentBlow:                 true,
 	targetless:                 targetlessEnds,
 	belowFloorAt18:             20,
+	dwells:                     true,
 }
 
 func (w *World) savedRoute(g *SavedGroup) uint8 {
