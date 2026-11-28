@@ -133,31 +133,46 @@ func missionIdentity(m Mission) string {
 // takes no row, so it is left out of both.
 func WriteMissions(source []byte, before, after []Mission) ([]byte, error) {
 	before, after = missionRows(before), missionRows(after)
-	sourced := func(list []Mission) ([]sourceRow, error) {
-		out := make([]sourceRow, len(list))
-		for i, m := range list {
-			pairs, err := missionPairs(m)
-			if err != nil {
-				return nil, err
+	var id, file, lang string
+	if rows := append(slices.Clone(before), after...); len(rows) != 0 {
+		id, file, lang = rows[0].Mod, rows[0].File, rows[0].language
+	}
+	return writeRowFile(source, after, rowFile[[]Mission]{
+		parse: func(data []byte) ([]Mission, error) {
+			d, err := ParseMissions(id, file, data, func(key string) (string, bool) { return key, true }, lang)
+			return missionRows(d.Missions), err
+		},
+		rows:     missionSourceRows,
+		mismatch: "missions: the written rows do not read back as the rows given",
+		pad: func(key string) string {
+			if strings.Contains("|key|number|map|texts|after|guest|chapter|", "|"+key+"|") {
+				key += strings.Repeat(" ", 7-len(key))
 			}
-			out[i] = sourceRow{table: "mission", identity: missionIdentity(m), pairs: pairs}
-		}
-		return out, nil
-	}
-	was, err := sourced(before)
-	if err != nil {
-		return nil, err
-	}
-	next, err := sourced(after)
-	if err != nil {
-		return nil, err
-	}
-	return writeRows(source, was, next, func(key string) string {
-		if strings.Contains("|key|number|map|texts|after|guest|chapter|", "|"+key+"|") {
-			key += strings.Repeat(" ", 7-len(key))
-		}
-		return key
+			return key
+		},
+		plan: func([]byte) ([]sourceRow, []sourceRow, error) {
+			was, err := missionSourceRows(before)
+			if err != nil {
+				return nil, nil, err
+			}
+			next, err := missionSourceRows(after)
+			return was, next, err
+		},
 	})
+}
+
+// missionSourceRows is the missions as the row writer sees them: a table
+// [[mission]] each, named by the mission's identity.
+func missionSourceRows(list []Mission) ([]sourceRow, error) {
+	out := make([]sourceRow, len(list))
+	for i, m := range list {
+		pairs, err := missionPairs(m)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = sourceRow{table: "mission", identity: missionIdentity(m), pairs: pairs}
+	}
+	return out, nil
 }
 
 // sourceRow is one table of a row file as the row writer sees it: its
@@ -407,12 +422,17 @@ func pairMap(r sourceRow) map[string]string {
 // rowFile is what one row file's writer passes the shared write shell: how the
 // file is read into its records of type T, how those records become rows, and
 // the text of the error when the written file does not read back as given.
-// wrap, when set, is applied to every error before the read-back check.
+// wrap, when set, is applied to every error before the read-back check. pad,
+// when set, is the key column of a new row. plan, when set, gives the rows the
+// file holds and the rows it is to hold in place of the source read and the
+// rows given; the rows read back are checked against the second.
 type rowFile[T any] struct {
 	parse    func([]byte) (T, error)
 	rows     func(T) ([]sourceRow, error)
 	mismatch string
 	wrap     func(error) error
+	pad      func(string) string
+	plan     func(source []byte) (was, after []sourceRow, err error)
 }
 
 // writeRowFile is the one shell of the row files' writers: source read, made
@@ -425,19 +445,29 @@ func writeRowFile[T any](source []byte, given T, f rowFile[T]) ([]byte, error) {
 		}
 		return err
 	}
-	before, err := f.parse(source)
-	if err != nil {
-		return nil, fail(err)
+	var was, after []sourceRow
+	if f.plan != nil {
+		var err error
+		if was, after, err = f.plan(source); err != nil {
+			return nil, fail(err)
+		}
+	} else {
+		before, err := f.parse(source)
+		if err != nil {
+			return nil, fail(err)
+		}
+		if was, err = f.rows(before); err != nil {
+			return nil, fail(err)
+		}
+		if after, err = f.rows(given); err != nil {
+			return nil, fail(err)
+		}
 	}
-	was, err := f.rows(before)
-	if err != nil {
-		return nil, fail(err)
+	pad := f.pad
+	if pad == nil {
+		pad = func(key string) string { return key }
 	}
-	after, err := f.rows(given)
-	if err != nil {
-		return nil, fail(err)
-	}
-	out, err := writeRows(source, was, after, func(key string) string { return key })
+	out, err := writeRows(source, was, after, pad)
 	if err != nil {
 		return nil, fail(err)
 	}

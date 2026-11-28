@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"cmp"
 	"fmt"
 	"reflect"
 	"slices"
@@ -650,7 +651,7 @@ func townMapPoint(file string, p tomlPair) (town.MapPoint, error) {
 // read back through ParseTowns, and an entry it does not give back unchanged
 // is an error, so the file never holds a value its entry does not. Each of
 // rows, rows of a tavern catalog, follows as a table of its building with
-// its key and the fields it holds, written by the row writer writeRows.
+// its key and the fields it holds, written by the row file shell.
 func WriteTowns(head []string, entries []town.Entry, rows ...town.OfferRow) ([]byte, error) {
 	var b strings.Builder
 	for _, l := range head {
@@ -675,20 +676,20 @@ func WriteTowns(head []string, entries []town.Entry, rows ...town.OfferRow) ([]b
 		}
 		fmt.Fprintf(&b, "%-11s = false\n", OffField)
 	}
-	offers := make([]sourceRow, len(rows))
+	offers := make([]OfferRecord, len(rows))
 	for i, r := range rows {
-		table := town.TavernTable.Of(r)
-		offers[i] = sourceRow{table: string(table), identity: "new " + strconv.Itoa(i), pairs: offerPairs(OfferRecordOf(table, r, false))}
+		offers[i] = OfferRecordOf(town.TavernTable.Of(r), r, false)
 	}
 	if len(offers) > 0 && b.Len() > 0 {
 		b.WriteString("\n")
 	}
-	rowText, err := writeRows(nil, nil, offers, offerRowsPad)
-	if err != nil {
-		return nil, err
-	}
-	b.Write(rowText)
 	out := []byte(b.String())
+	if len(offers) > 0 {
+		var err error
+		if out, err = WriteOfferRows(out, nil, offers); err != nil {
+			return nil, err
+		}
+	}
 	records, back, err := ParseTowns("", TownsFile, out)
 	if err != nil {
 		return nil, fmt.Errorf("the written %s does not read back: %w", TownsFile, err)
@@ -807,9 +808,68 @@ func WriteOfferRows(source []byte, before, after []OfferRecord) ([]byte, error) 
 // source is appended and a record after lacks leaves. A [[town]] table
 // before holds no record of stays as written.
 func WriteTownData(source []byte, before, after TownData) ([]byte, error) {
+	return writeRowFile(source, after, rowFile[TownData]{
+		parse: func(data []byte) (TownData, error) {
+			records, offers, err := ParseTowns("", TownsFile, data)
+			return TownData{Records: records, Offers: offers}, err
+		},
+		rows:     townDataRows,
+		mismatch: TownsFile + ": the written rows do not read back as the rows given",
+		pad:      offerRowsPad,
+		plan: func(source []byte) ([]sourceRow, []sourceRow, error) {
+			return townPlan(source, before, after)
+		},
+	})
+}
+
+// townDataRows is the town records and the offer rows as the row writer
+// sees them, in the order of their tables in the file; a record of no line
+// follows them, towns first.
+func townDataRows(d TownData) ([]sourceRow, error) {
+	type placed struct {
+		line int
+		row  sourceRow
+	}
+	var rows, fresh []placed
+	for i, r := range d.Records {
+		pairs, err := townPairs(r)
+		if err != nil {
+			return nil, err
+		}
+		row := placed{r.Line, sourceRow{table: "town", identity: "town " + strconv.Itoa(i), pairs: pairs}}
+		if r.Line > 0 {
+			rows = append(rows, row)
+		} else {
+			fresh = append(fresh, row)
+		}
+	}
+	for i, r := range d.Offers {
+		row := placed{r.Line, sourceRow{table: string(r.Table), identity: "offer " + strconv.Itoa(i), pairs: offerPairs(r)}}
+		if r.Line > 0 {
+			rows = append(rows, row)
+		} else {
+			fresh = append(fresh, row)
+		}
+	}
+	slices.SortStableFunc(rows, func(a, b placed) int { return cmp.Compare(a.line, b.line) })
+	out := make([]sourceRow, 0, len(rows)+len(fresh))
+	for _, r := range append(rows, fresh...) {
+		out = append(out, r.row)
+	}
+	return out, nil
+}
+
+// townPlan is the rows of the towns file source and the rows it is to hold:
+// the records before, the ones the file held, made the records after. A table
+// before holds no record of is kept with the pairs the source gives it.
+func townPlan(source []byte, before, after TownData) ([]sourceRow, []sourceRow, error) {
 	tables, err := parseTOMLWith(source, tomlOptions{arrays: true})
 	if err != nil {
-		return nil, fileError(TownsFile, err)
+		return nil, nil, fileError(TownsFile, err)
+	}
+	held, _, err := ParseTowns("", TownsFile, source)
+	if err != nil {
+		return nil, nil, err
 	}
 	identity := func(line int) string { return "line " + strconv.Itoa(line) }
 	offer := func(r OfferRecord, line int) sourceRow {
@@ -823,18 +883,23 @@ func WriteTownData(source []byte, before, after TownData) ([]byte, error) {
 			i := slices.IndexFunc(before.Records, func(r TownRecord) bool { return r.Line == t.line })
 			if i < 0 {
 				kept := sourceRow{table: t.name, identity: identity(t.line)}
+				if k := slices.IndexFunc(held, func(r TownRecord) bool { return r.Line == t.line }); k >= 0 {
+					if kept.pairs, err = townPairs(held[k]); err != nil {
+						return nil, nil, err
+					}
+				}
 				old, next = append(old, kept), append(next, kept)
 				continue
 			}
 			was, err := townPairs(before.Records[i])
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			old = append(old, sourceRow{table: "town", identity: identity(t.line), pairs: was})
 			if j := slices.IndexFunc(after.Records, func(r TownRecord) bool { return r.Line == t.line }); j >= 0 {
 				now, err := townPairs(after.Records[j])
 				if err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 				next = append(next, sourceRow{table: "town", identity: identity(t.line), pairs: now})
 			}
@@ -847,7 +912,7 @@ func WriteTownData(source []byte, before, after TownData) ([]byte, error) {
 		}
 		i := slices.IndexFunc(before.Offers, func(r OfferRecord) bool { return r.Line == t.line })
 		if i < 0 {
-			return nil, fmt.Errorf("%s: no record of the [[%s]] table at line %d", TownsFile, t.name, t.line)
+			return nil, nil, fmt.Errorf("%s: no record of the [[%s]] table at line %d", TownsFile, t.name, t.line)
 		}
 		old = append(old, offer(before.Offers[i], t.line))
 		if j := slices.IndexFunc(after.Offers, func(r OfferRecord) bool { return r.Line == t.line }); j >= 0 {
@@ -858,7 +923,7 @@ func WriteTownData(source []byte, before, after TownData) ([]byte, error) {
 		if !lines[r.Line] {
 			pairs, err := townPairs(r)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			next = append(next, sourceRow{table: "town", identity: "new town " + strconv.Itoa(i), pairs: pairs})
 		}
@@ -868,7 +933,7 @@ func WriteTownData(source []byte, before, after TownData) ([]byte, error) {
 			next = append(next, sourceRow{table: string(r.Table), identity: "new " + strconv.Itoa(i), pairs: offerPairs(r)})
 		}
 	}
-	return writeRows(source, old, next, offerRowsPad)
+	return old, next, nil
 }
 
 // offerRowsPad is the key column of an offer row: each key padded to seven,

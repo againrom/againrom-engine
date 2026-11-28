@@ -157,13 +157,9 @@ func ParseTerrain(id, file string, data []byte) (TerrainData, error) {
 // writeTerrain is the terrain file source with its rows made d's groups,
 // through the one row writer; the file it writes reads back as d's groups.
 func writeTerrain(_ string, source []byte, d Data) ([]byte, error) {
-	before, err := ParseTerrain("", TerrainFile, source)
-	if err != nil {
-		return nil, err
-	}
-	rows := func(groups []TerrainGroup) ([]sourceRow, error) {
-		out := make([]sourceRow, len(groups))
-		for i, g := range groups {
+	rows := func(data TerrainData) ([]sourceRow, error) {
+		out := make([]sourceRow, len(data.Groups))
+		for i, g := range data.Groups {
 			kind := ""
 			if g.Class >= 1 && int(g.Class) <= len(TerrainKinds) {
 				kind = TerrainKinds[g.Class-1]
@@ -188,28 +184,11 @@ func writeTerrain(_ string, source []byte, d Data) ([]byte, error) {
 		}
 		return out, nil
 	}
-	was, err := rows(before.Groups)
-	if err != nil {
-		return nil, err
-	}
-	next, err := rows(d.Terrain.Groups)
-	if err != nil {
-		return nil, err
-	}
-	out, err := writeRows(source, was, next, func(key string) string { return key })
-	if err != nil {
-		return nil, err
-	}
-	back, err := ParseTerrain("", TerrainFile, out)
-	if err != nil {
-		return nil, err
-	}
-	if !slices.EqualFunc(back.Groups, d.Terrain.Groups, func(a, b TerrainGroup) bool {
-		return a.Group == b.Group && a.Class == b.Class && a.Name == b.Name && a.HasMinimap == b.HasMinimap && (!a.HasMinimap || a.Minimap == b.Minimap)
-	}) {
-		return nil, fmt.Errorf("%s: the written rows do not read back as the rows given", TerrainFile)
-	}
-	return out, nil
+	return writeRowFile(source, d.Terrain, rowFile[TerrainData]{
+		parse:    func(data []byte) (TerrainData, error) { return ParseTerrain("", TerrainFile, data) },
+		rows:     rows,
+		mismatch: TerrainFile + ": the written rows do not read back as the rows given",
+	})
 }
 
 // TerrainColour is a minimap colour as a terrain row writes it, "#rrggbb".

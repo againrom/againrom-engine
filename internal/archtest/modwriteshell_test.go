@@ -7,8 +7,9 @@ import (
 	"testing"
 )
 
-// The read-back check of a written mod file lives in one shell,
-// writeRowFile; no other writer compares rows itself.
+// The row writing and the read-back check of a written mod file live in one
+// shell, writeRowFile; no other file of the package compares written rows
+// itself or calls writeRows.
 func TestModFilesAreWrittenByOneShell(t *testing.T) {
 	files, err := filepath.Glob("../../pkg/mod/*.go")
 	if err != nil {
@@ -22,8 +23,10 @@ func TestModFilesAreWrittenByOneShell(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(string(src), "sameRows(") {
-			t.Errorf("%s compares written rows outside the shared shell", file)
+		for _, call := range []string{"sameRows(", "writeRows("} {
+			if strings.Contains(string(src), call) {
+				t.Errorf("%s uses %s outside the shared shell", file, call)
+			}
 		}
 	}
 }
