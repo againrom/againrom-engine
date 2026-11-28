@@ -98,6 +98,14 @@ func scriptPayload(actions, conditions []scriptNode) []byte {
 // cleanOptions is a 32x32 map every rule passes: two units owned by the one
 // side, with their own unit and group ids, and a script that holds only the
 // drop cell.
+// errorOptions is cleanOptions with one structure, whose owner a test sets
+// outside the roster to make the report hold one error.
+func errorOptions() synth.ALMOptions {
+	o := cleanOptions()
+	o.Objects = []synth.ALMObject{{X: 14*256 + 128, Y: 12*256 + 128, Kind: 1, Field12: 7}}
+	return o
+}
+
 func cleanOptions() synth.ALMOptions {
 	return synth.ALMOptions{Width: 32, Height: 32, Type7Payload: scriptPayloadWithDrop(nil, nil), Units: []synth.ALMUnit{
 		{X: 12*256 + 128, Y: 12*256 + 128, ClassID: 40, ClassSubID: 2},
@@ -174,9 +182,25 @@ func ofRule(rows []ui.InspectionFinding, rule string) []ui.InspectionFinding {
 	return out
 }
 
+// A unit of an owner the roster lacks is named by a warning, not an error, so
+// the save it accompanies is not stopped.
+func TestMapReportWarnsOfAUnitTheMissionWillNotPlace(t *testing.T) {
+	m := built(t, cleanOptions(), nil, func(b []byte, payload func(uint32) int) {
+		binary.LittleEndian.PutUint32(b[payload(6)+0x14:], 2)
+	})
+	rows := findings(t, checkInspector(), m, "x")
+	if len(rows) != 1 || rows[0].Error || rows[0].Rule != "unit-owner" || rows[0].Kind != ui.KindUnit || rows[0].Index != 0 ||
+		!strings.Contains(rows[0].Text, "owner slot 2") || !strings.Contains(rows[0].Text, "does not place") {
+		t.Fatalf("findings %+v", rows)
+	}
+	if errs, _ := ui.CountFindings(rows); errs != 0 {
+		t.Fatalf("%d errors would stop the save", errs)
+	}
+}
+
 func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "owner-slot", "item-code", "structure-kind", "global-undeclared"}
-	warnings := []string{"extended-name", "unit-terrain", "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "victory", "stock-link", "mod-message-text", "message-overlap"}
+	warnings := []string{"extended-name", "unit-terrain", "unit-owner", "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "victory", "stock-link", "mod-message-text", "message-overlap"}
 	var gotErrs, gotWarnings []string
 	seen := map[string]bool{}
 	for _, r := range mapRules {
@@ -198,18 +222,18 @@ func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 	m := built(t, cleanOptions(), nil, func(b []byte, payload func(uint32) int) {
 		binary.LittleEndian.PutUint32(b[payload(6)+0x14:], 0)
 	})
-	if rows := findings(t, x, m, "x"); len(rows) != 1 || !rows[0].Error || rows[0].Rule != "owner-slot" {
+	if rows := findings(t, x, m, "x"); len(rows) != 1 || rows[0].Error || rows[0].Rule != "unit-owner" {
 		t.Fatalf("default table: %+v", rows)
 	}
 	moved := slices.Clone(mapRules)
 	for i := range moved {
-		if moved[i].ID == "owner-slot" {
-			moved[i].Error = false
+		if moved[i].ID == "unit-owner" {
+			moved[i].Error = true
 		}
 	}
 	x.rules = moved
-	if rows := findings(t, x, m, "x"); len(rows) != 1 || rows[0].Error {
-		t.Fatalf("owner-slot moved to a warning: %+v", rows)
+	if rows := findings(t, x, m, "x"); len(rows) != 1 || !rows[0].Error {
+		t.Fatalf("unit-owner moved to an error: %+v", rows)
 	}
 	x.rules = []mapRule{}
 	if rows := findings(t, x, m, "x"); len(rows) != 0 {
@@ -307,7 +331,7 @@ func TestMapRulesFindTheirDefectAndNothingInTheCleanMap(t *testing.T) {
 			func() *mapedit.Editor {
 				return built(t, scriptWith([]scriptNode{{label: "group", opcode: 6, id: 4, values: []uint32{21}, tags: []uint32{2}}}, nil), nil, nil)
 			}},
-		{"a unit with an owner outside the roster", "owner-slot", "Unit", 0,
+		{"a unit with an owner outside the roster", "unit-owner", "Unit", 0,
 			func() *mapedit.Editor {
 				return built(t, cleanOptions(), nil, func(b []byte, payload func(uint32) int) {
 					binary.LittleEndian.PutUint32(b[payload(6)+0x14:], 2)
@@ -488,8 +512,8 @@ func TestMapReportRunsTheInstalledTerrainRefusal(t *testing.T) {
 
 func TestMapReportIsMemoisedOnTheBytesAndGatesBothSaves(t *testing.T) {
 	x := checkInspector()
-	m := built(t, cleanOptions(), nil, func(b []byte, payload func(uint32) int) {
-		binary.LittleEndian.PutUint32(b[payload(6)+0x14:], 5)
+	m := built(t, errorOptions(), nil, func(b []byte, payload func(uint32) int) {
+		binary.LittleEndian.PutUint32(b[payload(4)+0x0e:], 5)
 	})
 	s := &mapInspectionEdits{inspector: x, model: m, source: "scenario/20.alm", saved: m.Bytes()}
 	first := s.Report()
@@ -521,7 +545,7 @@ func TestMapReportIsMemoisedOnTheBytesAndGatesBothSaves(t *testing.T) {
 		t.Fatal("a refused Save into the mod wrote into the mod")
 	}
 	// An edit changes the bytes, so the report is made again.
-	if err := s.model.SetUnitField(0, "owner", 1); err != nil {
+	if err := s.model.SetField(mapedit.KindStructure, 0, "owner", 1); err != nil {
 		t.Fatal(err)
 	}
 	if rows := s.Report(); len(rows) != 0 {

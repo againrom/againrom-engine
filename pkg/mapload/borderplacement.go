@@ -6,10 +6,13 @@ import (
 	"againrom/pkg/formats/alm"
 )
 
-// WithdrawBorderPlacements removes, in place, every placed unit whose cell is in
-// the border ring and returns how many it removed. The original loader refuses
-// a ring cell and deletes the actor (TERR-PLACE-208), so such a placement is
-// no entity and takes no id. Interior blocked cells keep their placements.
+// WithdrawBorderPlacements removes, in place, every placed unit the loader does
+// not place and returns how many it removed. Two kinds are withdrawn. The
+// original loader refuses a ring cell and deletes the actor (TERR-PLACE-208).
+// It also skips a record whose owner names no Player of the map before any
+// actor, Group or order exists (AI-476). Such a placement is no entity and
+// takes no id, so the surviving placements take consecutive ids. Interior
+// blocked cells keep their placements.
 func WithdrawBorderPlacements(m *alm.Map) int {
 	if m == nil || len(m.Units) == 0 {
 		return 0
@@ -18,7 +21,7 @@ func WithdrawBorderPlacements(m *alm.Map) int {
 	kept := m.Units[:0]
 	for _, u := range m.Units {
 		x, y := unitCell(u)
-		if inBorderRing(int(x), int(y), w, h) {
+		if inBorderRing(int(x), int(y), w, h) || unrostered(m, u) {
 			continue
 		}
 		kept = append(kept, u)
@@ -28,11 +31,26 @@ func WithdrawBorderPlacements(m *alm.Map) int {
 	return n
 }
 
+// RosterSlots is how many Players m has: its type-5 roster, or the one entry
+// the engine synthesises for a map with no type-5 record (ALM-REQ-056).
+func RosterSlots(m *alm.Map) int {
+	if len(m.Groups) == 0 && !m.Present(alm.TypeGroups) {
+		return 1
+	}
+	return len(m.Groups)
+}
+
+// unrostered reports whether u's owner slot names no Player of m. A slot is
+// 1-based over the roster, so zero names none.
+func unrostered(m *alm.Map, u alm.Unit) bool {
+	return u.Owner < 1 || uint64(u.Owner) > uint64(RosterSlots(m))
+}
+
 // BorderWithdrawn reports whether WithdrawBorderPlacements removes placement i
 // of m.
 func BorderWithdrawn(m *alm.Map, i int) bool {
 	x, y := unitCell(m.Units[i])
-	return inBorderRing(int(x), int(y), int(m.Width), int(m.Height))
+	return inBorderRing(int(x), int(y), int(m.Width), int(m.Height)) || unrostered(m, m.Units[i])
 }
 
 // InBorderRing reports whether cell x,y is in the border ring.
@@ -71,6 +89,9 @@ func withdrawnBefore(m *alm.Map) []int {
 	var out []int
 	kept := 0
 	for _, u := range m.AuthoredUnits {
+		if unrostered(m, u) {
+			continue
+		}
 		x, y := unitCell(u)
 		if inBorderRing(int(x), int(y), w, h) {
 			out = append(out, kept)

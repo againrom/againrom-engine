@@ -30,7 +30,7 @@ func TestWithdrawBorderPlacementsKeepsInteriorUnitsInOrder(t *testing.T) {
 	var units []alm.Unit
 	for i, c := range cells {
 		x, y := cellAt(c[0], c[1])
-		units = append(units, alm.Unit{X: x, Y: y, UnitID: uint16(100 + i)})
+		units = append(units, alm.Unit{X: x, Y: y, UnitID: uint16(100 + i), Owner: 1})
 	}
 	m := &alm.Map{Width: w, Height: h, Units: units}
 

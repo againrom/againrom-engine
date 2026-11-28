@@ -37,7 +37,8 @@ func TestMapReportUsesStructureOwnerLowWordAndWholeUnitWord(t *testing.T) {
 		m := built(t, o, nil, func(b []byte, payload func(uint32) int) {
 			binary.LittleEndian.PutUint32(b[payload(6)+0x14:], owner)
 		})
-		rows := ofRule(findings(t, checkInspector(), m, "fixture.alm"), "owner-slot")
+		all := findings(t, checkInspector(), m, "fixture.alm")
+		rows := append(ofRule(all, "owner-slot"), ofRule(all, "unit-owner")...)
 		counts := map[string]int{}
 		for _, row := range rows {
 			counts[string(row.Kind)]++

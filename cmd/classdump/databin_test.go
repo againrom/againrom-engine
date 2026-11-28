@@ -326,10 +326,10 @@ func TestDataBinVerbResolvesAMapsPlacements(t *testing.T) {
 	}
 
 	for _, want := range [][]string{
-		{"0", "key", "0x00c8/0x0000", "arm", "units", "entry", "1", "owner", "0", "healthMax", "150", "speed", "10", "domain", "air"},
-		{"1", "key", "0x0007/0x0000", "arm", "humans", "entry", "1", "owner", "0", "healthMax", "70", "speed", "10", "domain", "ground"},
-		{"2", "key", "0x0007/0x0000", "arm", "npc", "entry", "0", "owner", "0", "healthMax", "100", "speed", "10", "domain", "ground"},
-		{"3", "key", "0x00c9/0x0000", "arm", "units", "entry", "0", "owner", "0", "healthMax", "100", "speed", "10", "domain", "ground"},
+		{"0", "key", "0x00c8/0x0000", "arm", "units", "entry", "1", "owner", "1", "healthMax", "150", "speed", "10", "domain", "air"},
+		{"1", "key", "0x0007/0x0000", "arm", "humans", "entry", "1", "owner", "1", "healthMax", "70", "speed", "10", "domain", "ground"},
+		{"2", "key", "0x0007/0x0000", "arm", "npc", "entry", "0", "owner", "1", "healthMax", "100", "speed", "10", "domain", "ground"},
+		{"3", "key", "0x00c9/0x0000", "arm", "units", "entry", "0", "owner", "1", "healthMax", "100", "speed", "10", "domain", "ground"},
 	} {
 		if f := fieldsOfLine(t, got, want[0]); !sameFields(f, want) {
 			t.Errorf("placement %s reads %q, want %q", want[0], f, want)
@@ -664,7 +664,7 @@ func TestTheCombatReportLeavesTheVerbsExistingRowsAlone(t *testing.T) {
 	// the speed alphabet — all still present and all still ahead of the new
 	// report. The owner field is now part of that per-placement line too.
 	for _, want := range [][]string{
-		{"0", "key", "0x00c8/0x0000", "arm", "units", "entry", "1", "owner", "0", "healthMax", "150", "speed", "10", "domain", "air"},
+		{"0", "key", "0x00c8/0x0000", "arm", "units", "entry", "1", "owner", "1", "healthMax", "150", "speed", "10", "domain", "air"},
 		{"arm", "units", "taken", "2", "reached", "an", "entry", "1"},
 		{"domain", "total", "4", "of", "4", "placement(s)"},
 		{"speed", "--", "1", "distinct", "value(s)"},

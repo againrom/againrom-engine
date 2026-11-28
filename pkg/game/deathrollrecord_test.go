@@ -29,10 +29,10 @@ func firstDeathRollRow(typeID, face, chance, least, span, item, itemMin, itemMax
 func firstDeathRollFront(t *testing.T) *FrontEnd {
 	t.Helper()
 	units := []synth.ALMUnit{
-		{X: 12<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x50, ClassSubID: 1, UnitID: 31},
-		{X: 15<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x42, ClassSubID: 1, UnitID: 32},
-		{X: 18<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x40, ClassSubID: 1, UnitID: 33},
-		{X: 21<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x44, ClassSubID: 1, UnitID: 34},
+		{X: 12<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x50, ClassSubID: 1, UnitID: 31, Owner: 2},
+		{X: 15<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x42, ClassSubID: 1, UnitID: 32, Owner: 2},
+		{X: 18<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x40, ClassSubID: 1, UnitID: 33, Owner: 2},
+		{X: 21<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x44, ClassSubID: 1, UnitID: 34, Owner: 2},
 	}
 	f := poolFixtureFrontMap(t, synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Units: units}))
 	f.Table = actorRegistryTable()
@@ -90,20 +90,20 @@ func firstDeathRollRecord(t *testing.T) string {
 // firstDeathRollWant is firstDeathRollRecord at the engine before the
 // second game's death item roll: the first game's gold, sacks, World and
 // SAV bytes after the deaths.
-const firstDeathRollWant = `round 0 sack (12,16) gold 68 items []
-round 0 sack (15,16) gold 270 items []
-round 0 sack (21,16) gold 434 items []
-round 0 hash 74ead3e9cda5c042 sav a67e156a4150fb96c420e395d13fb1fc5808fdbcb7fa8fcb54a4d51116c64c4d
+const firstDeathRollWant = `round 0 sack (12,16) gold 76 items []
+round 0 sack (15,16) gold 113 items []
+round 0 sack (21,16) gold 348 items []
+round 0 hash c04dd955575a34b8 sav ed5af58a03c5c9e59dda0501d7a82f8f22c5ad4b22524917585385035d83f937
 round 1 sack (15,16) gold 155 items []
 round 1 sack (21,16) gold 464 items []
-round 1 hash 2785bdbb251cd7dd sav 496ff51022b575f2fe4d94aa9cdf128b09985d6c54cd0ea5adab50df284a6d9b
+round 1 hash 5241aa9ec3f8e372 sav 5afb953111c98930ec3120d6a48c21dc918aa3f385397fa361c1a8ad2f99d388
 round 2 sack (12,16) gold 68 items []
 round 2 sack (21,16) gold 464 items []
-round 2 hash e0a823192a8af443 sav 4386ab90986811bb0482b86e2e78db2c1854efc949267ad3f95cc59441ff8925
+round 2 hash 869a1b3171fc84e0 sav 2b7d63e42419b21de3b5367502eaf8df39c7981820df55eeacaba06ac02c3e1a
 round 3 sack (12,16) gold 68 items []
 round 3 sack (15,16) gold 270 items []
 round 3 sack (21,16) gold 434 items []
-round 3 hash 46586865d830d9ae sav 8f759e1cbc50f3c6b14374a7976f1ae59552b6dcdda79eaee28370fca716f4c8`
+round 3 hash 91d545773c5809fd sav 814a6767964ad2b1519ff9abb8711d0b17e10c07647c41de6dabebf57359a281`
 
 // The first game's death roll keeps its gold, its sacks, its World hash and
 // its SAV bytes: four rounds of four deaths, an orc and an ogre whose rows

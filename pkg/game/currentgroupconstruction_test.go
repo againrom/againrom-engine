@@ -9,9 +9,14 @@ import (
 	"againrom/pkg/sim"
 )
 
+// mixedConstructedSlot is the roster slot of the map's one unit, a Player the
+// restored save does not carry.
+const mixedConstructedSlot = 2
+
 func currentMixedPlayerFixture(t *testing.T) (*FrontEnd, Snapshot) {
 	t.Helper()
-	f := groupDocumentFront1115(t)
+	f := actorRegistryFrontMap(t, poolFixtureMapOwned(mixedConstructedSlot, 91))
+	f.Campaign = resolved(saveCampaign(), nil)
 	f.SetDeterministicFrames(true)
 	raw := groupDocumentLiteral1115(t, f)
 	open, town, err := f.RestoreOriginal(raw)
@@ -44,7 +49,7 @@ func TestCurrentGroupConstructionKeepsExistingPlayerPopulation(t *testing.T) {
 	}
 	for _, p := range current.GroupBindings.Players {
 		slot, err := savedStructureValue(&current.Document.Objects[p.ObjectIndex-1], "Slot")
-		if err != nil || p.Constructed != (slot == 0) || !p.Constructed && p.ID != players[0].ID {
+		if err != nil || p.Constructed != (slot == mixedConstructedSlot) || !p.Constructed && p.ID != players[0].ID {
 			t.Fatal("mixed Player binding lost its exact presence", p, slot, err)
 		}
 	}

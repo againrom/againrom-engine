@@ -18,6 +18,20 @@ import (
 	"againrom/pkg/sim"
 )
 
+// bridgedOwnerSlot is the roster slot of the map's one unit. It lies above
+// the ordinary Player slots 1..16, so a saved Player for it needs the transport
+// spelling the current-state export writes and LOAD undoes.
+const bridgedOwnerSlot = 17
+
+// groupDocumentFrontBridged is groupDocumentFront1115 with its map unit
+// under bridgedOwnerSlot, a Player the restored save does not carry.
+func groupDocumentFrontBridged(t *testing.T) *FrontEnd {
+	t.Helper()
+	f := actorRegistryFrontMap(t, poolFixtureMapOwned(bridgedOwnerSlot, 91))
+	f.Campaign = resolved(saveCampaign(), nil)
+	return f
+}
+
 func groupDocumentFront1115(t *testing.T) *FrontEnd {
 	t.Helper()
 	f := actorRegistryFront1111(t)
@@ -179,7 +193,7 @@ func TestSavedGroupDocument1115CurrentStateReindexesWholeGraph(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		front := groupDocumentFront1115(t)
+		front := groupDocumentFrontBridged(t)
 		open, town, err := front.RestoreOriginal(raw)
 		if err != nil || town {
 			t.Fatal("fresh reordered native Restore", town, err)
@@ -263,28 +277,28 @@ func TestSavedGroupDocument1115CurrentStateReindexesWholeGraph(t *testing.T) {
 		if err = independent.UnmarshalBinary(sourceBytes); err != nil {
 			t.Fatal(err)
 		}
-		haveSourceOwnerZero := false
+		haveSourceBridged := false
 		for _, actor := range independent.Entities() {
-			if actor.Owner == 0 {
-				haveSourceOwnerZero = true
+			if actor.Owner == bridgedOwnerSlot {
+				haveSourceBridged = true
 			}
 		}
-		if !haveSourceOwnerZero || fmt.Sprintf("%x", independent.Hash()) != os.Getenv("AGAINROM_GROUP_DOCUMENT1115_WORLD") {
-			t.Fatal("native zero-slot policy lacks independent source World owner")
+		if !haveSourceBridged || fmt.Sprintf("%x", independent.Hash()) != os.Getenv("AGAINROM_GROUP_DOCUMENT1115_WORLD") {
+			t.Fatal("native bridged-slot policy lacks independent source World owner")
 		}
 		if len(beforeActions.PlayerSlots) != 1 {
 			t.Fatal("unexpected native Player slot policy population", beforeActions.PlayerSlots)
 		}
 		policy := beforeActions.PlayerSlots[0]
-		if policy.Object == 0 || int(policy.Object) > len(normalized.Objects) || policy.Wire != 2 || policy.Native != 0 || policy.Trigger != nil || policy.Shared {
-			t.Fatal("unexpected native zero-slot policy", policy)
+		if policy.Object == 0 || int(policy.Object) > len(normalized.Objects) || policy.Wire != 2 || policy.Native != bridgedOwnerSlot || policy.Trigger != nil || policy.Shared {
+			t.Fatal("unexpected native bridged-slot policy", policy)
 		}
 		player := &normalized.Objects[policy.Object-1]
 		if player.Class != "Player" || actorProjectionValue(t, *player, "Slot") != policy.Wire || actorProjectionValue(t, *player, "SlotAgain") != policy.Wire {
-			t.Fatal("native zero-slot policy does not match both incoming wire fields", policy)
+			t.Fatal("native bridged-slot policy does not match both incoming wire fields", policy)
 		}
 		// restoreCurrentPlayerSlots restores these two transport spellings to
-		// native slot zero. All other ordinary and unknown bytes stay exact.
+		// the native slot. All other ordinary and unknown bytes stay exact.
 		newGroupSetValue1115(t, player, "Slot", policy.Native)
 		newGroupSetValue1115(t, player, "SlotAgain", policy.Native)
 		expected, err := canonicalDocument1115(t, normalized)
@@ -300,7 +314,7 @@ func TestSavedGroupDocument1115CurrentStateReindexesWholeGraph(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		second := groupDocumentFront1115(t)
+		second := groupDocumentFrontBridged(t)
 		if _, err = second.LoadObservedSAV(again); err != nil || second.live.world.Hash() != front.live.world.Hash() || !sameResave(t, front, second) {
 			t.Fatal("second SAV lost current graph/bindings", err)
 		}
@@ -313,7 +327,7 @@ func TestSavedGroupDocument1115CurrentStateReindexesWholeGraph(t *testing.T) {
 		t.Log("reordered Group bindings: fresh-process native LOAD, Snapshot, SAVE and next20 ticks PASS")
 		return
 	}
-	front := groupDocumentFront1115(t)
+	front := groupDocumentFrontBridged(t)
 	raw := groupDocumentLiteral1115(t, front)
 	// The source selector belongs to the native Group and its imported actor
 	// bindings. Construct it before LOAD rather than forging a stale cache.
@@ -474,7 +488,7 @@ func TestSavedGroupDocument1115CurrentStateReindexesWholeGraph(t *testing.T) {
 }
 
 func TestSavedGroupDocument1115LateCoverageGapPublishesNoPartialGraph(t *testing.T) {
-	front := groupDocumentFront1115(t)
+	front := groupDocumentFrontBridged(t)
 	mission, _, err := loadOriginalMission(front, groupDocumentLiteral1115(t, front))
 	if err != nil {
 		t.Fatal(err)
@@ -527,7 +541,7 @@ func TestSavedGroupDocument1115LateCoverageGapPublishesNoPartialGraph(t *testing
 func TestSavedGroupDocument1115AuthoredMoveProjectsCommandGroup(t *testing.T) {
 	for _, fromMap := range []bool{false, true} {
 		t.Run(fmt.Sprintf("from-map-%t", fromMap), func(t *testing.T) {
-			front := groupDocumentFront1115(t)
+			front := groupDocumentFrontBridged(t)
 			raw := groupDocumentLiteral1115(t, front)
 			app := front.App("Group export boundary")
 			if fromMap {
@@ -627,7 +641,7 @@ func TestSavedGroupDocument1115AuthoredMoveProjectsCommandGroup(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			fresh := groupDocumentFront1115(t)
+			fresh := groupDocumentFrontBridged(t)
 			freshApp := fresh.App("fresh current native Group")
 			fs, fl, fn := fresh.SaveSeams(store, OriginalStore{}, nil)
 			freshApp.SetSaveSeams(fs, fl, fn)
@@ -644,23 +658,24 @@ func TestSavedGroupDocument1115AuthoredMoveProjectsCommandGroup(t *testing.T) {
 			if retained == nil {
 				t.Fatal("cold LOAD discarded the ordinary graph")
 			}
-			// Owner zero uses the free ordinary Player slot two in this fixture.
-			// LOAD returns only those two named fields to native zero; every
+			// The map unit's owner slot 17 lies above the ordinary 1..16 domain, so it uses
+			// the free ordinary Player slot two in this fixture.
+			// LOAD returns only those two named fields to its native slot; every
 			// other ordinary field and unknown byte must remain unchanged.
 			actions, err := readCurrentActions(&written)
 			if err != nil || actions == nil || len(actions.PlayerSlots) != 1 {
-				t.Fatal("mixed Group lacks its single zero-owner slot bridge", err)
+				t.Fatal("mixed Group lacks its single bridged-owner slot bridge", err)
 			}
 			slot := actions.PlayerSlots[0]
-			if slot.Object == 0 || int(slot.Object) > len(written.Objects) || slot.Wire != 2 || slot.Native != 0 || slot.Trigger != nil || slot.Shared {
-				t.Fatal("mixed Group changed its zero-owner slot bridge", slot)
+			if slot.Object == 0 || int(slot.Object) > len(written.Objects) || slot.Wire != 2 || slot.Native != bridgedOwnerSlot || slot.Trigger != nil || slot.Shared {
+				t.Fatal("mixed Group changed its bridged-owner slot bridge", slot)
 			}
 			player := &written.Objects[slot.Object-1]
 			if player.Class != "Player" || savedRecordValueForTest(t, *player, "Slot") != 2 || savedRecordValueForTest(t, *player, "SlotAgain") != 2 {
-				t.Fatal("zero-owner transport bridge selected another Player")
+				t.Fatal("bridged-owner transport bridge selected another Player")
 			}
-			mustSetValue(player, "Slot", 0)
-			mustSetValue(player, "SlotAgain", 0)
+			mustSetValue(player, "Slot", bridgedOwnerSlot)
+			mustSetValue(player, "SlotAgain", bridgedOwnerSlot)
 			wantGraph, err := canonicalDocument1115(t, written)
 			if err != nil {
 				t.Fatal(err)

@@ -38,7 +38,11 @@ func actorRegistryFront1111(t *testing.T) *FrontEnd {
 }
 
 func actorRegistryFront(t *testing.T) *FrontEnd {
-	f := poolFixtureFront(t, 91)
+	return actorRegistryFrontMap(t, poolFixtureMap(91))
+}
+
+func actorRegistryFrontMap(t *testing.T, mapBytes []byte) *FrontEnd {
+	f := poolFixtureFrontMap(t, mapBytes)
 	f.Table = actorRegistryTable()
 	f.Campaign = resolved(Campaign{Main: []int{10}, Offered: []int{10}, Chapters: map[int]Chapter{10: {Mission: 10}}}, nil)
 	f.Units = &terrain.UnitSet{Classes: map[int32]*terrain.UnitClass{}}

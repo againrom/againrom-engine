@@ -24,8 +24,8 @@ func monsterCases() []sessionCase {
 	}
 	cases[0].mapB = func(t *testing.T) []byte {
 		units := []synth.ALMUnit{
-			{X: 12<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x50, ClassSubID: 1, UnitID: 31},
-			{X: 15<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x42, ClassSubID: 1, UnitID: 32},
+			{X: 12<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x50, ClassSubID: 1, UnitID: 31, Owner: 2},
+			{X: 15<<8 | 0x80, Y: 16<<8 | 0x80, ClassID: 0x42, ClassSubID: 1, UnitID: 32, Owner: 2},
 		}
 		b := synth.ALM(synth.ALMOptions{Width: 128, Height: 128, Name: "Arena", Units: units})
 		binary.LittleEndian.PutUint32(b[alm.FileHeaderSize+alm.RecordHeaderSize+alm.MetaWord70:], 2)

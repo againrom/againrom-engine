@@ -96,18 +96,18 @@ const outsideCode = 0xffffffff
 // as the engine's trigger writers produced them before they became one,
 // with the drop trigger's nonzero first left ID for conditionless actions.
 var triggerWriteGolden = map[string][2]string{
-	"arm win unit":                             {"0e9d07dbc6605b6e7b8f17ce", "ad26e809c19c3930e31e7d1d"},
-	"arm win group":                            {"0d2ed6cc831b649c276fcd65", "ad26e809c19c3930e31e7d1d"},
-	"arm win structure":                        {"edc6da97a6182a292d056f94", "0e09eac9366f705be99c0301"},
-	"arm lose unit":                            {"986556b07b8b75035df24977", "604df6f8f31d956f15845abb"},
-	"drop zone":                                {"2f4e50d51d42c906b797b3a8", "751776b1d66252b3aded8745"},
-	"new trigger":                              {"bf6cb5122adfc85bd472631e", "53c85ee5597fdb373e3ccd71"},
-	"box area on trigger":                      {"25400a6a3df8d06056d318b6", "e8cb45d6973c3687be8e18e2"},
-	"box area new trigger":                     {"0a284e1c2c1c8ec15a069fa2", "ab8a267af44da1e0ff8aac3d"},
-	"wizard new trigger":                       {"5f4e46ae12345afe5cc731f9", "384b1aa4d309cf5281ea1701"},
-	"wizard rewrite trigger":                   {"16bbe45fa27539f1cb178645", "bbf07b2a36a8ddce3fad793f"},
-	"wizard keeps a code outside the alphabet": {"3b0bd31fe427192ff020b03c", "2bb824371b7e7068c381d86b"},
-	"set trigger fields":                       {"100bef8f3af24bd976192b97", "282b1d30cf27c4dc05ee843a"},
+	"arm win unit":                             {"8e39b199f1475c3804e30eb4", "ad26e809c19c3930e31e7d1d"},
+	"arm win group":                            {"c9962afd317046f08b6c9974", "ad26e809c19c3930e31e7d1d"},
+	"arm win structure":                        {"cc9b12b50d3cac265737b934", "0e09eac9366f705be99c0301"},
+	"arm lose unit":                            {"c3fba8f3bb875c7755c0f284", "604df6f8f31d956f15845abb"},
+	"drop zone":                                {"ea8c04799c136bb54a2dee6e", "751776b1d66252b3aded8745"},
+	"new trigger":                              {"e4f3e6d5c55015078be55236", "53c85ee5597fdb373e3ccd71"},
+	"box area on trigger":                      {"00a4d38e92862a85595b29ce", "e8cb45d6973c3687be8e18e2"},
+	"box area new trigger":                     {"b9b458477d6f62c94f7e79db", "ab8a267af44da1e0ff8aac3d"},
+	"wizard new trigger":                       {"31225d7301820d654e9162d2", "384b1aa4d309cf5281ea1701"},
+	"wizard rewrite trigger":                   {"d6e50183a9c6922e9fe7d58b", "bbf07b2a36a8ddce3fad793f"},
+	"wizard keeps a code outside the alphabet": {"6d65f2ce7c88902fbc12d893", "2bb824371b7e7068c381d86b"},
+	"set trigger fields":                       {"c27137e81bf8bee03aae36d5", "282b1d30cf27c4dc05ee843a"},
 }
 
 func TestTriggerWritersKeepTheirBytes(t *testing.T) {

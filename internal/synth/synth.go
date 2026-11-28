@@ -466,6 +466,10 @@ type ALMUnit struct {
 	CurrentHP    int16  // +0x20 when HasCurrentHP
 	HasCurrentHP bool   // false writes the -1 derive-maximum sentinel
 	UnitID       uint16
+	// Owner is the +0x14 roster slot. Zero writes slot 1, the one Player the
+	// builder's roster holds, because a mission does not place a unit whose owner
+	// names no Player. The roster grows to hold the largest owner named.
+	Owner uint32
 }
 
 // ALMOptions parameterises a synthetic map. The defaults produce a valid,
@@ -536,7 +540,11 @@ func ALM(o ALMOptions) []byte {
 	meta := make([]byte, 632)
 	binary.LittleEndian.PutUint32(meta[0x00:], uint32(w))
 	binary.LittleEndian.PutUint32(meta[0x04:], uint32(h))
-	binary.LittleEndian.PutUint32(meta[0x1c:], 1)                      // one type5 group record
+	roster := 1
+	for _, u := range o.Units {
+		roster = max(roster, int(u.Owner))
+	}
+	binary.LittleEndian.PutUint32(meta[0x1c:], uint32(roster))         // type5 group records
 	binary.LittleEndian.PutUint32(meta[0x20:], uint32(len(o.Objects))) // #type4
 	binary.LittleEndian.PutUint32(meta[0x24:], uint32(len(o.Units)))   // #type6
 	copy(meta[0x30:], o.Name)                                          // NUL-terminated by the zero fill
@@ -557,8 +565,15 @@ func ALM(o ALMOptions) []byte {
 		overlay = make([]byte, cells)
 	}
 
-	group := make([]byte, 76)
-	copy(group[0x0c:], "Self")
+	var group []byte
+	for i := 0; i < roster; i++ {
+		rec := make([]byte, 76)
+		copy(rec[0x0c:], "Self")
+		if i > 0 {
+			binary.LittleEndian.PutUint32(rec[0x04:], 1) // a computer-controlled side
+		}
+		group = append(group, rec...)
+	}
 
 	var payloads [10][]byte
 	payloads[0] = meta
@@ -641,6 +656,11 @@ func almUnits(units []ALMUnit) []byte {
 		binary.LittleEndian.PutUint32(rec[0x0c:], u.Flags)
 		binary.LittleEndian.PutUint32(rec[0x10:], u.DefID)
 		binary.LittleEndian.PutUint16(rec[0x40:], u.UnitID)
+		owner := u.Owner
+		if owner == 0 {
+			owner = 1
+		}
+		binary.LittleEndian.PutUint32(rec[0x14:], owner)
 		currentHP := int16(-1)
 		if u.HasCurrentHP {
 			currentHP = u.CurrentHP

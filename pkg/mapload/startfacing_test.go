@@ -93,7 +93,10 @@ func TestOriginalStreamDrawsAFacingForAWithdrawnRingPlacement(t *testing.T) {
 		m := facingMap(t)
 		ordinary := m.Units
 		x, y := cellAt(0, 20)
-		ring := alm.Unit{X: x, Y: y, UnitID: 900}
+		// The ordinary units are owned by slot 4, so the roster holds four
+		// Players and only the ring cell withdraws the ring placement.
+		m.Groups = make([]alm.Group, 4)
+		ring := alm.Unit{X: x, Y: y, UnitID: 900, Owner: 4}
 		m.AuthoredUnits = []alm.Unit{ordinary[0], ring, ordinary[1]}
 		m.Units = []alm.Unit{ordinary[0], ordinary[1]}
 		if !withdraw {

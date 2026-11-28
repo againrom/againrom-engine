@@ -95,13 +95,14 @@ func partialCurrentGraphAs(t *testing.T, candidate, detached bool) (*FrontEnd, S
 }
 
 func TestCurrentPlayerRootsDoNotUseOwnerSlotAsIdentity(t *testing.T) {
-	f := currentPoolFixtureFront(t, 91, 92)
-	if err := f.App("zero-slot owner").OpenMission(f.MissionOpener(10)); err != nil {
+	const slotTwo = 2
+	f := currentPoolFixtureFrontOwned(t, slotTwo, 91, 92)
+	if err := f.App("second-slot owner").OpenMission(f.MissionOpener(10)); err != nil {
 		t.Fatal(err)
 	}
 	w := f.live.world
-	if !w.SetPurse(0, 0xf1234567) {
-		t.Fatal("native slot zero is not a purse owner")
+	if !w.SetPurse(slotTwo, 0xf1234567) {
+		t.Fatal("native slot two is not a purse owner")
 	}
 	s, _, err := f.Snapshot(true)
 	if err != nil {
@@ -113,7 +114,7 @@ func TestCurrentPlayerRootsDoNotUseOwnerSlotAsIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	var last uint32
-	foundZero := false
+	foundSlot := false
 	for _, p := range state.GroupBindings.Players {
 		if p.ID == 0 || p.ID <= last {
 			t.Fatal("constructed Player identity is not positive and ordered", p)
@@ -124,16 +125,16 @@ func TestCurrentPlayerRootsDoNotUseOwnerSlotAsIdentity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if slot == 0 {
-			foundZero = true
+		if slot == slotTwo {
+			foundSlot = true
 			money, err := savedStructureValue(r, "Money")
-			if err != nil || money != w.Purse(0) || len(r.Groups) != 1 {
-				t.Fatal("slot-zero root lost its current purse or actor group", money, err)
+			if err != nil || money != w.Purse(slotTwo) || len(r.Groups) != 1 {
+				t.Fatal("slot-two root lost its current purse or actor group", money, err)
 			}
 		}
 	}
-	if !foundZero || before != w.Hash() {
-		t.Fatal("construction omitted slot zero or changed current World")
+	if !foundSlot || before != w.Hash() {
+		t.Fatal("construction omitted slot two or changed current World")
 	}
 	if _, err := cloneSavedDocument(state); err != nil {
 		t.Fatal("constructed exact Player bindings are invalid", err)

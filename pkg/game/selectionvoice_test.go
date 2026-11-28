@@ -45,7 +45,7 @@ func selectionVoiceMission(t *testing.T) (*FrontEnd, *ui.App, *acknowledgmentRec
 	dir := t.TempDir()
 	raw := synth.Archive([]synth.File{
 		{Path: "10.alm", Data: synth.ALM(synth.ALMOptions{Width: 128, Height: 128,
-			Units: []synth.ALMUnit{{X: 57 << 8, Y: 100 << 8}}})},
+			Units: []synth.ALMUnit{{X: 57 << 8, Y: 100 << 8, Owner: 2}}})},
 		{Path: "npc.reg", Data: synth.NPCReg(nil)},
 	})
 	path := filepath.Join(dir, ScenarioArchive)

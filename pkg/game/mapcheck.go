@@ -76,7 +76,7 @@ var mapRules = []mapRule{
 		run:       (*mapCheck).scriptReference},
 	{ID: "owner-slot", Error: true,
 		Authority: "ALM-OWN-039",
-		Meaning:   "a unit or structure names an owner slot the roster does not hold",
+		Meaning:   "a structure names an owner slot the roster does not hold",
 		run:       (*mapCheck).ownerSlot},
 	{ID: "item-code", Error: true, Second: true,
 		Authority: "ALM-SACK-065, ITEM-NAMEPOP-038",
@@ -98,6 +98,10 @@ var mapRules = []mapRule{
 		Authority: "mapload.Passability; the unit's movement domain",
 		Meaning:   "a unit stands on a cell its movement class cannot enter",
 		run:       (*mapCheck).unitTerrain},
+	{ID: "unit-owner", Error: false,
+		Authority: "AI-476, ALM-OWN-039; mapload.WithdrawBorderPlacements",
+		Meaning:   "a unit names an owner slot the roster does not hold: the mission does not place it",
+		run:       (*mapCheck).unitOwner},
 	{ID: "structure-overlap", Error: false,
 		Authority: "mapload.StructureCensus; terrain.StructurePlacements",
 		Meaning:   "a structure's footprint takes cells an earlier structure took",
@@ -497,23 +501,25 @@ func (c *mapCheck) scriptReference() []mapHit {
 // rosterSlotError is why owner is not a slot of the map's roster, or nil. A map
 // without a type-5 record plays with one synthesised side (ALM-REQ-056).
 func rosterSlotError(m *alm.Map, owner uint32) error {
-	slots := len(m.Groups)
-	if !m.Present(alm.TypeGroups) {
-		slots = 1
-	}
+	slots := mapload.RosterSlots(m)
 	if owner < 1 || int(owner) > slots {
 		return fmt.Errorf("owner slot %d is not in the map's roster of %d", owner, slots)
 	}
 	return nil
 }
 
-func (c *mapCheck) ownerSlot() []mapHit {
+func (c *mapCheck) unitOwner() []mapHit {
 	var out []mapHit
 	for i, u := range c.m.Units {
 		if err := rosterSlotError(c.m, u.Owner); err != nil {
-			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: "the unit's " + err.Error()})
+			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: "the unit's " + err.Error() + "; the mission does not place it"})
 		}
 	}
+	return out
+}
+
+func (c *mapCheck) ownerSlot() []mapHit {
+	var out []mapHit
 	for i, o := range c.m.Objects {
 		if err := rosterSlotError(c.m, o.Field0E&0xffff); err != nil {
 			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true, Text: "the structure's " + err.Error()})

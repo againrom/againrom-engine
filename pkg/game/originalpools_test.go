@@ -395,9 +395,14 @@ func poolFixtureSave(actors ...*poolFixtureActor) []byte {
 // Assign the authored IDs independently at the ALM type-6 wire offsets. synth
 // supplies the container and otherwise-zero placed-unit records.
 func poolFixtureMap(ids ...uint16) []byte {
+	return poolFixtureMapOwned(1, ids...)
+}
+
+// poolFixtureMapOwned is poolFixtureMap with every unit under owner slot owner.
+func poolFixtureMapOwned(owner uint32, ids ...uint16) []byte {
 	units := make([]synth.ALMUnit, len(ids))
 	for i := range units {
-		units[i] = synth.ALMUnit{X: uint32(15+i)<<8 | 128, Y: 16<<8 | 128}
+		units[i] = synth.ALMUnit{X: uint32(15+i)<<8 | 128, Y: 16<<8 | 128, Owner: owner}
 	}
 	b := synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Units: units})
 	for off := 20; off+20 <= len(b); {
@@ -420,7 +425,14 @@ func poolFixtureFront(t *testing.T, ids ...uint16) *FrontEnd {
 
 func currentPoolFixtureFront(t *testing.T, ids ...uint16) *FrontEnd {
 	t.Helper()
-	f := poolFixtureFront(t, ids...)
+	return currentPoolFixtureFrontOwned(t, 1, ids...)
+}
+
+// currentPoolFixtureFrontOwned is currentPoolFixtureFront with every map unit
+// under owner slot owner.
+func currentPoolFixtureFrontOwned(t *testing.T, owner uint32, ids ...uint16) *FrontEnd {
+	t.Helper()
+	f := poolFixtureFrontMap(t, poolFixtureMapOwned(owner, ids...))
 	f.Table = actorRegistryTable()
 	units := f.Table.Units.(dbCollection)
 	f.Table.Units = dbCollection{units[1], units[1]}

@@ -114,12 +114,12 @@ func TestCurrentMixedPlayersKeepTwoSAVCyclesAndOrdinaryEdits(t *testing.T) {
 					t.Fatal("mixed Player formation presence changed", modes)
 				}
 				if change != "none" {
-					wantSlot := uint32(0)
+					wantSlot := uint32(mixedConstructedSlot)
 					if change == "slot" {
 						wantSlot = 15
 					}
-					if got[1].ID != 2 || got[1].Slot != wantSlot || change == "formation" && modes[1].Mode != 23 || change == "money" && w.Purse(0) != 123456 {
-						t.Fatal("ordinary Player edit was replaced by absence", got, modes, w.Purse(0))
+					if got[1].ID != 2 || got[1].Slot != wantSlot || change == "formation" && modes[1].Mode != 23 || change == "money" && w.Purse(mixedConstructedSlot) != 123456 {
+						t.Fatal("ordinary Player edit was replaced by absence", got, modes, w.Purse(mixedConstructedSlot))
 					}
 				}
 				currentGroups, _, _ := w.SavedGroups()

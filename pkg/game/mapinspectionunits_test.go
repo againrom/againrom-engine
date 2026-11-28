@@ -39,7 +39,7 @@ func openAuthoring(t *testing.T) ([]byte, *ui.MapEditor) {
 	t.Helper()
 	b := synth.ALM(synth.ALMOptions{Width: 32, Height: 32, Type7Payload: make([]byte, 12), Units: []synth.ALMUnit{
 		{X: 3*256 + 128, Y: 4*256 + 77, ClassID: 40, ClassSubID: 2},
-		{X: 7*256 + 3, Y: 8*256 + 5, ClassID: 40, ClassSubID: 2},
+		{X: 7*256 + 3, Y: 8*256 + 5, ClassID: 40, ClassSubID: 2, Owner: 2},
 	}})
 	x := &MapInspector{tiles: &terrain.Tileset{}, table: authoringTable()}
 	path := filepath.Join(t.TempDir(), "source.alm")
@@ -202,7 +202,7 @@ func TestMapEditorSetsUnitFieldsWithChecks(t *testing.T) {
 		check  func(alm.Unit) bool
 	}{
 		{0, "7", "2", func(u alm.Unit) bool { return u.ClassID == 41 && u.ClassSubID == 2 }},
-		{1, "2", "1", func(u alm.Unit) bool { return u.Owner == 1 }},
+		{1, "3", "1", func(u alm.Unit) bool { return u.Owner == 1 }},
 		{2, "40000", "15", func(u alm.Unit) bool { return u.HasCurrentHP && u.CurrentHP == 15 }},
 		{0, person(7), person(1), func(u alm.Unit) bool { return u.ClassID == 5 && u.DefID == 1234 && u.Flags&1 == 0 }},
 	}

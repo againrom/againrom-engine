@@ -126,6 +126,9 @@ func secondMissionMapOf(w, h int, c secondMissionContent) []byte {
 	le.PutUint32(meta[0x00:], uint32(w))
 	le.PutUint32(meta[0x04:], uint32(h))
 	players := max(c.players, 1)
+	for _, u := range c.units {
+		players = max(players, int(u.Owner))
+	}
 	le.PutUint32(meta[0x1c:], uint32(players))
 	le.PutUint32(meta[0x20:], uint32(len(c.objects)))
 	le.PutUint32(meta[0x24:], uint32(len(c.units)))
