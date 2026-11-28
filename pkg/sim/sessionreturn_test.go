@@ -12,7 +12,7 @@ func sessionMonster(id EntityID, owner, group uint32, x, y int32) Entity {
 }
 
 func sessionOutpostValues() OutpostMap {
-	return OutpostMap{IgnoresGate: true, AnyOwner: true, KeepsID: true, ProfileReturn: true}
+	return OutpostMap{Rule: SessionOutpostRule}
 }
 
 type sessionReturnCase struct {

@@ -37,7 +37,7 @@ func TestEntryOutpostValuesDecideTheDeclaration(t *testing.T) {
 	}
 	calls := 0
 	campaign := campaignEntry()
-	campaign.outposts = func(*sim.World) sim.OutpostMap { calls++; return sim.OutpostMap{} }
+	campaign.outposts = func(*sim.World) { calls++ }
 	declared(campaign)
 	if calls != 1 {
 		t.Fatalf("campaign entry with values declared %d times, want 1", calls)
@@ -45,9 +45,9 @@ func TestEntryOutpostValuesDecideTheDeclaration(t *testing.T) {
 	s := &mapSession{entry: MapEntry{Source: address}, end: func(*Mission) string { return "" }}
 	session := sessionEntry(s)
 	session.mapFile = mapInContainer
-	session.outposts = nil
+	session.outposts = func(*sim.World) { calls++ }
 	declared(session)
-	if calls != 1 {
-		t.Fatalf("session entry without values declared, calls %d", calls)
+	if calls != 2 {
+		t.Fatalf("session entry with values declared, calls %d, want 2", calls)
 	}
 }

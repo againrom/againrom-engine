@@ -32,13 +32,15 @@ type missionRequest struct {
 // The entry reads it and never asks which filler wrote it.
 type mapEntry struct {
 	// admit names the map and its difficulty.
-	admit     func(rules campaignService, r missionRequest) (string, mapload.Difficulty, error)
-	hire      hireRule
+	admit func(rules campaignService, r missionRequest) (string, mapload.Difficulty, error)
+	// hire is the party a fresh entry starts with, from the one it was given.
+	hire      func(rules campaignService, r missionRequest, table *mapload.Table) ([]mapload.PartyMember, error)
 	mapFile   mapFileRule
 	fall      fallRule
 	buildings buildingRule
 	exit      ui.GameMenuExit
-	outposts  func(w *sim.World) sim.OutpostMap
+	// outposts is the type-10 pass a fresh entry runs over its world.
+	outposts func(w *sim.World)
 	// advance wraps the driver's notices with what the map's end does next.
 	advance func(ports missionPorts, n int, ms *Mission, driver ui.MapAdvance) ui.MapAdvance
 	// seatCandidate seats a new game's candidate before the entry builds over it.
@@ -46,13 +48,6 @@ type mapEntry struct {
 	// seatParty seats the party the entry starts with.
 	seatParty func(r *missionRequest) error
 }
-
-type hireRule uint8
-
-const (
-	hireSkipped hireRule = iota
-	hireRuns
-)
 
 type mapFileRule uint8
 
@@ -84,8 +79,15 @@ func campaignEntry() mapEntry {
 		admit: func(rules campaignService, r missionRequest) (string, mapload.Difficulty, error) {
 			return admitMission(rules, r.town, r.n, !r.fresh(), r.difficulty)
 		},
-		hire: hireRuns,
-		exit: ui.GameMenuExitToMain,
+		hire: func(rules campaignService, r missionRequest, table *mapload.Table) ([]mapload.PartyMember, error) {
+			return enterHires(rules, r.party, r.town, table)
+		},
+		mapFile:   mapInContainer,
+		fall:      fallDefeats,
+		buildings: buildingRule{visits: false, dealt: func(*mapWorld) {}},
+		exit:      ui.GameMenuExitToMain,
+		// The campaign's map declares its own outposts as it loads.
+		outposts: func(*sim.World) {},
 		advance: func(p missionPorts, n int, ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 			return p.advance(n, ms, driver)
 		},
@@ -102,12 +104,15 @@ func sessionEntry(s *mapSession) mapEntry {
 			diff, err := campaignDifficulty(int64(r.difficulty))
 			return s.entry.Source, diff, err
 		},
+		hire: func(_ campaignService, r missionRequest, _ *mapload.Table) ([]mapload.PartyMember, error) {
+			return r.party, nil
+		},
 		mapFile:   mapLooseFile,
 		fall:      fallReturns,
 		buildings: buildingRule{visits: true, dealt: s.dealt},
 		exit:      ui.GameMenuExitLeavesMap,
-		outposts: func(w *sim.World) sim.OutpostMap {
-			return sim.OutpostMap{IgnoresGate: true, AnyOwner: true, KeepsID: true, ProfileReturn: true}
+		outposts: func(w *sim.World) {
+			w.DeclareOutposts(sim.OutpostMap{Rule: sim.SessionOutpostRule})
 		},
 		advance: func(_ missionPorts, _ int, ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 			return s.advance(ms, driver)
@@ -215,8 +220,8 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	if err != nil {
 		return preparedMap{}, err
 	}
-	if r.fresh() && r.fill.hire == hireRuns {
-		r.party, err = enterHires(ports.rules(), r.party, r.town, ports.install.missionTable())
+	if r.fresh() {
+		r.party, err = r.fill.hire(ports.rules(), r, ports.install.missionTable())
 		if err != nil {
 			return preparedMap{}, err
 		}
@@ -236,8 +241,8 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	if err != nil {
 		return preparedMap{}, err
 	}
-	if r.fill.outposts != nil && r.fresh() {
-		ms.World.DeclareOutposts(r.fill.outposts(ms.World))
+	if r.fresh() {
+		r.fill.outposts(ms.World)
 	}
 	ms.World.SetBuildingVisits(r.fill.buildings.visits, ms.Start.IDs)
 	err = seatWorld(r, ports.rules(), ports.install.missionTable(), ms, mv.Viewer)

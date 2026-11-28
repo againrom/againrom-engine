@@ -18,13 +18,22 @@ type QuestObjective struct {
 
 const NoObjectiveMark = -1
 
-// GameMenuExit is what the menu's exit row does on a map.
-type GameMenuExit uint8
+// GameMenuExit is the body of the menu's exit row on a map. It is given the
+// map's advance seam and reports whether it took the exit, with the notice
+// destination it reached.
+type GameMenuExit func(advance MapAdvance) (dest NoticeDest, msg string, open MapOpener, taken bool)
 
-const (
-	GameMenuExitToMain GameMenuExit = iota
-	GameMenuExitLeavesMap
-)
+// GameMenuExitToMain takes no exit of its own: the row goes on to the main menu.
+func GameMenuExitToMain(MapAdvance) (NoticeDest, string, MapOpener, bool) {
+	return 0, "", nil, false
+}
+
+// GameMenuExitLeavesMap ends a multiplayer session's map through the advance
+// seam, taken when that answers the character list.
+func GameMenuExitLeavesMap(advance MapAdvance) (NoticeDest, string, MapOpener, bool) {
+	dest, msg, open := advance(NoticeLeave)
+	return dest, msg, open, dest == NoticeToCharacters
+}
 
 // GameMenuContext is the campaign/session projection read when the in-game menu
 // opens. Campaign selects the decoded Load/Diplomacy and Quest gates. Objective

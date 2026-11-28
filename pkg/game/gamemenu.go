@@ -12,7 +12,7 @@ import (
 // giving the client a simulation handle. It is called at menu open, so a
 // script diplomacy change made after map construction is visible immediately.
 func gameMenuContext(mw *mapWorld, campaign bool, objective string) ui.GameMenuContext {
-	ctx := ui.GameMenuContext{Campaign: campaign, CampaignVictory: campaign, Objective: objective}
+	ctx := ui.GameMenuContext{Campaign: campaign, CampaignVictory: campaign, Objective: objective, Exit: ui.GameMenuExitToMain}
 	if mw == nil || mw.world == nil {
 		return ctx
 	}

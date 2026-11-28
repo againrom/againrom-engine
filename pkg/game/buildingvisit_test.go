@@ -189,7 +189,7 @@ func TestSessionShopDealsWriteTheFileOncePerFifteenSeconds(t *testing.T) {
 func TestCampaignShopDealKeepsTheHeroOnTheMapAndWritesNothing(t *testing.T) {
 	f := missionShopFront(t, 35)
 	m := missionShopOpened(t, f)
-	if f.live.mission.buildings.dealt != nil || f.live.world.VisitsBuildings() {
+	if f.live.mission.buildings.visits || f.live.world.VisitsBuildings() {
 		t.Fatal("a campaign map carries the session's building rule")
 	}
 	missionShopBuy(f.townUI)

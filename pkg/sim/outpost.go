@@ -26,15 +26,28 @@ type Outpost struct {
 // OutpostMap is what a map gives the type-10 pass: whether the pass runs
 // (type-0 dword 0x84 above 1, R2-ENGINE-509), whether the build keeps the
 // members' spread as the radius (R2-ENGINE-511), and the entries in file order.
-// The other values are the entry's: gate, owners, delay, member ids.
+// Rule is the entry's: gate, owners, delay, member ids.
 type OutpostMap struct {
-	Runs, Spread  bool
-	Entries       []OutpostEntry
+	Runs, Spread bool
+	Entries      []OutpostEntry
+	Rule         OutpostRule
+}
+
+// OutpostRule is the part of the type-10 pass an entry states as data: whether
+// the pass ignores the map's gate, takes a group of any owner, returns its
+// members after the profile's delay rather than the map's, and keeps member ids.
+type OutpostRule struct {
 	IgnoresGate   bool
 	AnyOwner      bool
 	ProfileReturn bool
 	KeepsID       bool
 }
+
+// MapOutpostRule is the rule of a map's own type-10 entries.
+var MapOutpostRule = OutpostRule{IgnoresGate: false, AnyOwner: false, ProfileReturn: false, KeepsID: false}
+
+// SessionOutpostRule is the rule of a multiplayer session's map.
+var SessionOutpostRule = OutpostRule{IgnoresGate: true, AnyOwner: true, ProfileReturn: true, KeepsID: true}
 
 // OutpostEntry is the part of a type-10 entry the pass carries: the group
 // number it matches, the reload percent and the flag bits (R2-ASSET-120).
@@ -63,13 +76,13 @@ const (
 // a map whose gate is shut build none.
 func (w *World) DeclareOutposts(in OutpostMap) {
 	w.outposts = nil
-	if !in.IgnoresGate && (!w.game.outposts || !in.Runs) {
+	if !in.Rule.IgnoresGate && (!w.game.outposts || !in.Runs) {
 		return
 	}
-	fixed := in.ProfileReturn
+	fixed := in.Rule.ProfileReturn
 	for _, g := range w.savedGroups.Groups {
 		owner := g.Owner.Owner
-		if owned, human := w.slotControl(owner); g.Owner.Class != 1 || !(owned || in.AnyOwner) || human {
+		if owned, human := w.slotControl(owner); g.Owner.Class != 1 || !(owned || in.Rule.AnyOwner) || human {
 			continue
 		}
 		var members []int
@@ -81,7 +94,7 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 		if len(members) == 0 {
 			continue
 		}
-		o := Outpost{Owner: owner, Group: g.Selector, Reload: outpostPercent * outpostScale / 100, KeepsID: in.KeepsID}
+		o := Outpost{Owner: owner, Group: g.Selector, Reload: outpostPercent * outpostScale / 100, KeepsID: in.Rule.KeepsID}
 		o.X, o.Y = groupCentroid(w.entities, members, subCellMean)
 		if fixed {
 			o.Reload = w.game.sessionReturn

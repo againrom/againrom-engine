@@ -11,7 +11,7 @@ func TestDeclareOutpostsFollowsTheEntryValues(t *testing.T) {
 	if len(w.Outposts()) != 0 {
 		t.Fatalf("map values with a shut gate declared %+v", w.Outposts())
 	}
-	w.DeclareOutposts(OutpostMap{IgnoresGate: true, AnyOwner: true, KeepsID: true, ProfileReturn: true,
+	w.DeclareOutposts(OutpostMap{Rule: SessionOutpostRule,
 		Entries: []OutpostEntry{{Group: 7, Percent: 5}}})
 	o := outpostOf(t, w, 2, 7)
 	if len(w.Outposts()) != 3 || o.Reload != sessionReturnPasses || !o.KeepsID {
@@ -25,7 +25,7 @@ func TestDeclareOutpostsFollowsTheEntryValues(t *testing.T) {
 
 func TestOutpostKeepsIDSurvivesTheByteForm(t *testing.T) {
 	w := outpostWorld(t)
-	w.DeclareOutposts(OutpostMap{IgnoresGate: true, AnyOwner: true, KeepsID: true, ProfileReturn: true})
+	w.DeclareOutposts(OutpostMap{Rule: SessionOutpostRule})
 	data, err := w.MarshalBinary()
 	if err != nil {
 		t.Fatal(err)

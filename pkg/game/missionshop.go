@@ -290,9 +290,7 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	})
 	mw.refreshPack()
 	mw.push()
-	if dealt := mw.mission.buildings.dealt; dealt != nil {
-		dealt(mw)
-	}
+	mw.mission.buildings.dealt(mw)
 	return true
 }
 
