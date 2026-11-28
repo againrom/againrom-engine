@@ -353,16 +353,23 @@ func (w *World) supportDraw(ci int, candidates []int, policy supportCastPolicy) 
 
 // areaListOrder keeps the candidates within reach cells of the caster in the
 // order Heal's area list visits them: the caster's cell, then each ring
-// outward (AI-336, AI-866, R2-ENGINE-1245).
+// outward (AI-336, AI-866, R2-ENGINE-1245). A candidate stands once per cell
+// of its footprint inside the square (AI-697, R2-ENGINE-1188, R2-ENGINE-1530).
 func (w *World) areaListOrder(ci int, candidates []int, reach int64, groundSlotOnly bool) []int {
 	centre := cellOf(&w.entities[ci])
 	at := map[cell][]int{}
 	for _, ti := range candidates {
-		if groundSlotOnly && lawDomain(w.entities[ti].Domain) == 3 {
+		t := &w.entities[ti]
+		if groundSlotOnly && lawDomain(t.Domain) == 3 {
 			continue
 		}
-		if c := cellOf(&w.entities[ti]); centre.chebyshevTo(c) <= reach {
-			at[c] = append(at[c], ti)
+		n := footprintSide(t.TokenSize)
+		for dy := int32(0); dy < n; dy++ {
+			for dx := int32(0); dx < n; dx++ {
+				if c := (cell{x: t.X + dx, y: t.Y + dy}); centre.chebyshevTo(c) <= reach {
+					at[c] = append(at[c], ti)
+				}
+			}
 		}
 	}
 	out := at[centre]

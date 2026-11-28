@@ -29,6 +29,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A unit whose step has no movement can take a new order after one advance (Russian game, Medium). A loaded step checks both position fractions (High).
 - [ROM2] A computer unit answers a blocked walk when its local search finds no step to the final destination (Russian game, High for the branch).
 - [ROM2] A save made in the middle of a fight no longer fails to load in rare cases.
+- [BASE] A computer healer now counts a wide ally once for each cell it covers near the healer, so it heals a wide wounded ally sooner and picks it more often for other support (first game High for the cells, Medium for the rest; second game Medium).
 
 ## 0.163.0
 
