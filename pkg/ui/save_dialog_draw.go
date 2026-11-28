@@ -57,7 +57,7 @@ func firstSavePage() SavePage {
 		initialName:     "save", selection: TextReplaceAllSelection,
 		focusOrder: []saveControl{saveDirectoryControl, saveOpenControl, saveUpControl, saveListControl, saveNameControl, saveWriteControl, saveDeleteControl, saveCancelControl},
 		background: color.RGBA{R: 8, G: 10, B: 14, A: 255}, fill: layout.Fill, border: layout.Border,
-		frame: image.Rect(8, 0, 632, 480), artOnly: true, deferredText: true,
+		frame: image.Rect(8, 0, 632, 480),
 		blocks: []saveTextBlock{{word: "context", at: image.Pt(38, 307), width: 560, rows: 3, pitch: 16},
 			{word: "message-hint", at: image.Pt(38, 388), width: 560, rows: 2, pitch: 16}},
 		empty: label("empty", 44, 96), detail: label("", 40, 241),
@@ -65,9 +65,8 @@ func firstSavePage() SavePage {
 		scrollHint: label("scroll-hint", 38, 408),
 		confirmAt:  image.Pt(42, 92), confirmWidth: 548, confirmRows: saveConfirmationRows, confirmPitch: 18,
 		confirmButtons: [3]PageButton{button(saveWriteControl, "overwrite"), button(saveDeleteControl, "delete"), button(saveCancelControl, "back")},
-		wheel:          saveListFocused, hoverWheel: saveListHover, controlSound: true, standalone: true, errorName: "save dialog",
+		wheel:          saveListFocused, hoverWheel: saveListHover, controlSound: true, errorName: "save dialog",
 		latchIDs: []int{0, 1, 2, 3, 4, 5, 6, 7}, ink: layout.TextColor,
-		fitButtons: true, selectNameOnOpen: true, reportDeletePath: true,
 	}
 }
 

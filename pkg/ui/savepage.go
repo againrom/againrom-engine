@@ -17,6 +17,8 @@ type SavePageProfile struct {
 	fileNames, directories, overwriteQuestion, keyboardFocus bool
 	activateRows, retainDeletedRow, clearDeleteAttempt       bool
 	clearListMessage, preserveListPointer, stopListError     bool
+	fitButtons, selectNameOnOpen, reportDeletePath           bool
+	standalone, artOnly, deferredText                        bool
 }
 
 // FileBrowserPageProfile is the file browser row: file names, directories and
@@ -26,6 +28,8 @@ func FileBrowserPageProfile() SavePageProfile {
 		fileNames: true, directories: true, overwriteQuestion: true, keyboardFocus: true,
 		activateRows: true, retainDeletedRow: true, clearDeleteAttempt: true,
 		clearListMessage: true, preserveListPointer: true, stopListError: true,
+		fitButtons: true, selectNameOnOpen: true, reportDeletePath: true,
+		standalone: true, artOnly: true, deferredText: true,
 	}
 }
 
@@ -36,6 +40,8 @@ func SlotListPageProfile() SavePageProfile {
 		fileNames: false, directories: false, overwriteQuestion: false, keyboardFocus: false,
 		activateRows: false, retainDeletedRow: false, clearDeleteAttempt: false,
 		clearListMessage: false, preserveListPointer: false, stopListError: false,
+		fitButtons: false, selectNameOnOpen: false, reportDeletePath: false,
+		standalone: false, artOnly: false, deferredText: false,
 	}
 }
 
@@ -85,26 +91,24 @@ type SavePage struct {
 
 	DirectoryBox image.Rectangle
 	Navigation   [2]PageButton
-	// SavePageProfile holds the page's behaviour rules, one row per game.
+	// SavePageProfile holds the page's rules, one row per kind.
 	SavePageProfile
-	initialName                                    string
-	focusOrder                                     []saveControl
-	selection                                      TextSelection
-	background, fill, border                       color.RGBA
-	frame                                          image.Rectangle
-	artOnly, deferredText                          bool
-	blocks                                         []saveTextBlock
-	empty, detail                                  PageText
-	confirmHeading, deleteHeading, scrollHint      PageText
-	confirmAt                                      image.Point
-	confirmWidth, confirmRows, confirmPitch        int
-	confirmButtons                                 [3]PageButton
-	wheel, hoverWheel                              scrollSpec
-	controlSound, standalone                       bool
-	errorName                                      string
-	latchIDs                                       []int
-	ink                                            color.RGBA
-	fitButtons, selectNameOnOpen, reportDeletePath bool
+	initialName                               string
+	focusOrder                                []saveControl
+	selection                                 TextSelection
+	background, fill, border                  color.RGBA
+	frame                                     image.Rectangle
+	blocks                                    []saveTextBlock
+	empty, detail                             PageText
+	confirmHeading, deleteHeading, scrollHint PageText
+	confirmAt                                 image.Point
+	confirmWidth, confirmRows, confirmPitch   int
+	confirmButtons                            [3]PageButton
+	wheel, hoverWheel                         scrollSpec
+	controlSound                              bool
+	errorName                                 string
+	latchIDs                                  []int
+	ink                                       color.RGBA
 }
 
 // PageText is one caption: centred in Box when Box is set, else drawn from
