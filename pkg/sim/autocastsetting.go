@@ -363,14 +363,12 @@ func (w *World) areaListOrder(ci int, candidates []int, reach int64, groundSlotO
 		if groundSlotOnly && lawDomain(t.Domain) == 3 {
 			continue
 		}
-		n := footprintSide(t.TokenSize)
-		for dy := int32(0); dy < n; dy++ {
-			for dx := int32(0); dx < n; dx++ {
-				if c := (cell{x: t.X + dx, y: t.Y + dy}); centre.chebyshevTo(c) <= reach {
-					at[c] = append(at[c], ti)
-				}
+		eachFootprintCell(t.TokenSize, t.X, t.Y, edgeKeepAll, func(cx, cy int32) bool {
+			if c := (cell{x: cx, y: cy}); centre.chebyshevTo(c) <= reach {
+				at[c] = append(at[c], ti)
 			}
-		}
+			return true
+		})
 	}
 	out := at[centre]
 	walkCellRings(centre, reach, cellRingWalk{}, func(x, y int64) bool {

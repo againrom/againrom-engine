@@ -130,14 +130,11 @@ func (s *routeScratch) add(layer, i int, d int32) { s.occ[layer*s.cells+i] += d 
 // its in-bounds cells; admission rejects such a destination separately through
 // terrainOpenFootprint.
 func (s *routeScratch) addFootprint(w *World, layer int, side uint8, x, y, d int32) {
-	n := footprintSide(side)
-	for dy := int32(0); dy < n; dy++ {
-		for dx := int32(0); dx < n; dx++ {
-			if i, ok := w.cellIndex(x+dx, y+dy); ok {
-				s.add(layer, i, d)
-			}
-		}
-	}
+	eachFootprintCell(side, x, y, edgeClipTo(w.bounds), func(cx, cy int32) bool {
+		i, _ := w.cellIndex(cx, cy)
+		s.add(layer, i, d)
+		return true
+	})
 }
 
 // newRouteScratch makes the planes a world needs — one slot per in-bounds cell,
@@ -513,14 +510,9 @@ func (w *World) terrainOpenFootprint(e Entity, x, y int32, mask ...byte) bool {
 // at that site copies its unrelated combat and inventory state for each offer.
 func (w *World) terrainOpenSize(domain Domain, size uint8, x, y int32, mask ...byte) bool {
 	if w.savedCellPlanes != nil || len(mask) != 0 && mask[0] != 0 {
-		for dy := int32(0); dy < footprintSide(size); dy++ {
-			for dx := int32(0); dx < footprintSide(size); dx++ {
-				if !w.terrainOpen(domain, x+dx, y+dy, mask...) {
-					return false
-				}
-			}
-		}
-		return true
+		return eachFootprintCell(size, x, y, edgeKeepAll, func(cx, cy int32) bool {
+			return w.terrainOpen(domain, cx, cy, mask...)
+		})
 	}
 	return terrainOpenSizeIn(w.bounds, w.grid, domain, size, x, y, w.nativeStructurePlanes)
 }
@@ -534,16 +526,10 @@ func terrainOpenFootprintIn(b Bounds, grid []byte, e Entity, x, y int32, savedMo
 }
 
 func terrainOpenSizeIn(b Bounds, grid []byte, domain Domain, size uint8, x, y int32, saved bool) bool {
-	n := footprintSide(size)
-	for dy := int32(0); dy < n; dy++ {
-		for dx := int32(0); dx < n; dx++ {
-			i, ok := cellIndexIn(b, x+dx, y+dy)
-			if !ok || grid[i]&domain.blocksForSaved(saved) != 0 {
-				return false
-			}
-		}
-	}
-	return true
+	return eachFootprintCell(size, x, y, edgeKeepAll, func(cx, cy int32) bool {
+		i, ok := cellIndexIn(b, cx, cy)
+		return ok && grid[i]&domain.blocksForSaved(saved) == 0
+	})
 }
 
 // routeTerrainOpen reports whether the mover can put its complete footprint at
@@ -588,46 +574,39 @@ func (w *World) occupancyOpenFootprint(s *routeScratch, self int, x, y int32) bo
 // cellsOpen tests occupancy and, on a route, the dynamic plane at each probed cell.
 func (w *World) cellsOpen(s *routeScratch, self int, x, y int32, size uint8, route bool) bool {
 	e := &w.entities[self]
-	n := footprintSide(size)
 	layer := e.Domain.layer()
 	m := w.motionFor(e.ID)
-	for dy := int32(0); dy < n; dy++ {
-		for dx := int32(0); dx < n; dx++ {
-			cx, cy := x+dx, y+dy
-			i, ok := w.cellIndex(cx, cy)
-			if !ok {
-				return false
-			}
-			occupants := s.at(layer, i)
-			own := (m == nil || !m.Current) && counted(e) && entityCoversCell(e, cx, cy)
-			if m != nil && m.Current {
-				own = w.motionOwnsCell(e.ID, layer, cx, cy)
-			}
-			if own {
-				occupants--
-			}
-			if route {
-				if key, ok := savedPlaneKey(cx, cy); ok && w.savedCellPlanes != nil {
-					mask := savedStaticMask(e.Domain)
-					if !own {
-						mask |= 0x40 << layer
-					}
-					if w.savedCellPlanes.Dynamic[key]&mask != 0 || e.Domain != DomainAir && w.grid[i]&blockMagicWall != 0 {
-						return false
-					}
-				} else if !w.terrainOpen(e.Domain, cx, cy) {
+	return eachFootprintCell(size, x, y, edgeKeepAll, func(cx, cy int32) bool {
+		i, ok := w.cellIndex(cx, cy)
+		if !ok {
+			return false
+		}
+		occupants := s.at(layer, i)
+		own := (m == nil || !m.Current) && counted(e) && entityCoversCell(e, cx, cy)
+		if m != nil && m.Current {
+			own = w.motionOwnsCell(e.ID, layer, cx, cy)
+		}
+		if own {
+			occupants--
+		}
+		if route {
+			if key, ok := savedPlaneKey(cx, cy); ok && w.savedCellPlanes != nil {
+				mask := savedStaticMask(e.Domain)
+				if !own {
+					mask |= 0x40 << layer
+				}
+				if w.savedCellPlanes.Dynamic[key]&mask != 0 || e.Domain != DomainAir && w.grid[i]&blockMagicWall != 0 {
 					return false
 				}
-			}
-			if c, held := e.heldCell(); held && !route && (m == nil || !m.Current) && counted(e) && footprintsOverlap(cx, cy, 0, c.x, c.y, e.TokenSize) {
-				occupants--
-			}
-			if occupants != 0 {
+			} else if !w.terrainOpen(e.Domain, cx, cy) {
 				return false
 			}
 		}
-	}
-	return true
+		if c, held := e.heldCell(); held && !route && (m == nil || !m.Current) && counted(e) && footprintsOverlap(cx, cy, 0, c.x, c.y, e.TokenSize) {
+			occupants--
+		}
+		return occupants == 0
+	})
 }
 
 // enterable reports whether the entity at index self may stand on (x, y): every

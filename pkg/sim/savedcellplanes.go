@@ -455,20 +455,26 @@ func (w *World) deleteEmptySavedCell(key uint16) bool {
 func (w *World) planeMotionBoundaryIssue(i int, to uint16) string {
 	e := w.entities[i]
 	for _, anchor := range []uint16{uint16(e.Y)<<8 | uint16(e.X), to} {
-		for dy := int32(0); dy < footprintSide(e.TokenSize); dy++ {
-			for dx := int32(0); dx < footprintSide(e.TokenSize); dx++ {
-				key, ok := savedPlaneKey(int32(anchor&255)+dx, int32(anchor>>8)+dy)
-				if !ok {
-					return "crossing reaches unsupported plane boundary"
-				}
-				if c := w.motionCell(key); c != nil {
-					if issue := w.savedCellRecomputeIssue(*c); issue != "" {
-						return issue
-					}
-				} else if anchor == to && w.savedCellPlanes.CostKnown[key] == 0 {
-					return "new cell construction lacks known current cost"
-				}
+		found := ""
+		eachFootprintCell(e.TokenSize, int32(anchor&255), int32(anchor>>8), edgeKeepAll, func(cx, cy int32) bool {
+			key, ok := savedPlaneKey(cx, cy)
+			if !ok {
+				found = "crossing reaches unsupported plane boundary"
+				return false
 			}
+			if c := w.motionCell(key); c != nil {
+				if issue := w.savedCellRecomputeIssue(*c); issue != "" {
+					found = issue
+					return false
+				}
+			} else if anchor == to && w.savedCellPlanes.CostKnown[key] == 0 {
+				found = "new cell construction lacks known current cost"
+				return false
+			}
+			return true
+		})
+		if found != "" {
+			return found
 		}
 	}
 	return ""
@@ -584,24 +590,23 @@ func (w *World) releaseCellSlots(i int, at cell) bool {
 	e := w.entities[i]
 	layer := e.Domain.layer()
 	detached := false
-	for dy := int32(0); dy < footprintSide(e.TokenSize); dy++ {
-		for dx := int32(0); dx < footprintSide(e.TokenSize); dx++ {
-			key, ok := savedPlaneKey(at.x+dx, at.y+dy)
-			if !ok {
-				return detached
-			}
-			c := w.motionCell(key)
-			if c == nil || !cellSlotTaken(*motionSlot(c, layer)) {
-				return detached
-			}
-			*motionSlot(c, layer) = SavedActorSlot{}
-			binary.LittleEndian.PutUint32(c.Payload[4+4*layer:], 0)
-			w.syncCurrentCellActor(key, layer, *motionSlot(c, layer))
-			w.recomputeCrossedCell(key)
-			w.deleteEmptySavedCell(key)
-			detached = true
+	eachFootprintCell(e.TokenSize, at.x, at.y, edgeKeepAll, func(cx, cy int32) bool {
+		key, ok := savedPlaneKey(cx, cy)
+		if !ok {
+			return false
 		}
-	}
+		c := w.motionCell(key)
+		if c == nil || !cellSlotTaken(*motionSlot(c, layer)) {
+			return false
+		}
+		*motionSlot(c, layer) = SavedActorSlot{}
+		binary.LittleEndian.PutUint32(c.Payload[4+4*layer:], 0)
+		w.syncCurrentCellActor(key, layer, *motionSlot(c, layer))
+		w.recomputeCrossedCell(key)
+		w.deleteEmptySavedCell(key)
+		detached = true
+		return true
+	})
 	return detached
 }
 
@@ -612,29 +617,31 @@ func (w *World) releaseCellSlots(i int, at cell) bool {
 func (w *World) occupyCellSlots(i int, at cell, actorKey uint32, cast bool) string {
 	e := w.entities[i]
 	layer := e.Domain.layer()
-	for dy := int32(0); dy < footprintSide(e.TokenSize); dy++ {
-		for dx := int32(0); dx < footprintSide(e.TokenSize); dx++ {
-			key, ok := savedPlaneKey(at.x+dx, at.y+dy)
-			if !ok {
-				return "crossing reaches unsupported plane boundary"
-			}
-			if issue := w.createSavedCell(key); issue != "" {
-				return issue
-			}
-			c := w.motionCell(key)
-			if cast {
-				w.requestCellCast(i, int32(key&255), int32(key>>8))
-			}
-			if cellSlotTaken(*motionSlot(c, layer)) {
-				return ""
-			}
-			*motionSlot(c, layer) = SavedActorSlot{Key: actorKey, Entity: e.ID, Bound: true}
-			binary.LittleEndian.PutUint32(c.Payload[4+4*layer:], actorKey)
-			w.syncCurrentCellActor(key, layer, *motionSlot(c, layer))
-			w.recomputeCrossedCell(key)
+	found := ""
+	eachFootprintCell(e.TokenSize, at.x, at.y, edgeKeepAll, func(cx, cy int32) bool {
+		key, ok := savedPlaneKey(cx, cy)
+		if !ok {
+			found = "crossing reaches unsupported plane boundary"
+			return false
 		}
-	}
-	return ""
+		if issue := w.createSavedCell(key); issue != "" {
+			found = issue
+			return false
+		}
+		c := w.motionCell(key)
+		if cast {
+			w.requestCellCast(i, int32(key&255), int32(key>>8))
+		}
+		if cellSlotTaken(*motionSlot(c, layer)) {
+			return false
+		}
+		*motionSlot(c, layer) = SavedActorSlot{Key: actorKey, Entity: e.ID, Bound: true}
+		binary.LittleEndian.PutUint32(c.Payload[4+4*layer:], actorKey)
+		w.syncCurrentCellActor(key, layer, *motionSlot(c, layer))
+		w.recomputeCrossedCell(key)
+		return true
+	})
+	return found
 }
 
 func (w *World) refreshPlaneMotionReservations(i int, touched []uint16) {
@@ -645,31 +652,29 @@ func (w *World) refreshPlaneMotionReservations(i int, touched []uint16) {
 		mask = 0x80
 	}
 	for _, anchor := range touched {
-		for dy := int32(0); dy < footprintSide(e.TokenSize); dy++ {
-			for dx := int32(0); dx < footprintSide(e.TokenSize); dx++ {
-				x, y := int32(anchor&255)+dx, int32(anchor>>8)+dy
-				key, ok := savedPlaneKey(x, y)
-				if !ok {
-					continue
-				}
-				occupied := false
-				if c := w.motionCell(key); c != nil {
-					occupied = w.currentMotionSlot(*motionSlot(c, layer))
-				}
-				for j := range w.savedMotion.Motions {
-					m := &w.savedMotion.Motions[j]
-					at := indexOfEntity(w.entities, m.Entity)
-					if at >= 0 && w.entities[at].Domain.layer() == layer && w.motionReserves(m, x, y) {
-						occupied = true
-					}
-				}
-				if occupied {
-					w.savedCellPlanes.Dynamic[key] |= mask
-				} else {
-					w.savedCellPlanes.Dynamic[key] &^= mask
+		eachFootprintCell(e.TokenSize, int32(anchor&255), int32(anchor>>8), edgeKeepAll, func(x, y int32) bool {
+			key, ok := savedPlaneKey(x, y)
+			if !ok {
+				return true
+			}
+			occupied := false
+			if c := w.motionCell(key); c != nil {
+				occupied = w.currentMotionSlot(*motionSlot(c, layer))
+			}
+			for j := range w.savedMotion.Motions {
+				m := &w.savedMotion.Motions[j]
+				at := indexOfEntity(w.entities, m.Entity)
+				if at >= 0 && w.entities[at].Domain.layer() == layer && w.motionReserves(m, x, y) {
+					occupied = true
 				}
 			}
-		}
+			if occupied {
+				w.savedCellPlanes.Dynamic[key] |= mask
+			} else {
+				w.savedCellPlanes.Dynamic[key] &^= mask
+			}
+			return true
+		})
 	}
 	w.refreshSavedPlaneBlocks()
 }

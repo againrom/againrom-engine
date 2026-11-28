@@ -38,12 +38,10 @@ func (w *World) DeclareCellTails(tails []CellTail) error {
 // External caller frequency is Unknown; DIV-540 records our integration seam.
 func (w *World) requestFootprintCasts(i int, x, y int32) {
 	e := w.entities[i]
-	n := footprintSide(e.TokenSize)
-	for dy := int32(0); dy < n; dy++ {
-		for dx := int32(0); dx < n; dx++ {
-			w.requestCellCast(i, x+dx, y+dy)
-		}
-	}
+	eachFootprintCell(e.TokenSize, x, y, edgeKeepAll, func(cx, cy int32) bool {
+		w.requestCellCast(i, cx, cy)
+		return true
+	})
 }
 
 // requestCellCast is one cell's share of an entry: a ground or ghost actor

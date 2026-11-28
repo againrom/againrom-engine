@@ -12,10 +12,9 @@ func (w *World) releaseAtTeardown(i int) {
 	}
 	side := footprintSide(e.TokenSize)
 	cells := make([]cell, 0, side*side)
-	for dy := int32(0); dy < side; dy++ {
-		for dx := int32(0); dx < side; dx++ {
-			cells = append(cells, cell{x: e.X + dx, y: e.Y + dy})
-		}
-	}
+	eachFootprintCell(e.TokenSize, e.X, e.Y, edgeKeepAll, func(cx, cy int32) bool {
+		cells = append(cells, cell{x: cx, y: cy})
+		return true
+	})
 	w.recomputeAreaCosts(cells...)
 }

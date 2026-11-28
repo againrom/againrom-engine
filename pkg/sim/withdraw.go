@@ -360,14 +360,12 @@ var withdrawListBodies = [...]func(out []int, ci int, centre cell, c *Entity, ra
 		if c.Domain == DomainAir {
 			return out
 		}
-		n := footprintSide(c.TokenSize)
-		for dy := int32(0); dy < n; dy++ {
-			for dx := int32(0); dx < n; dx++ {
-				if centre.chebyshevTo(cell{x: c.X + dx, y: c.Y + dy}) <= radius {
-					out = append(out, ci)
-				}
+		eachFootprintCell(c.TokenSize, c.X, c.Y, edgeKeepAll, func(cx, cy int32) bool {
+			if centre.chebyshevTo(cell{x: cx, y: cy}) <= radius {
+				out = append(out, ci)
 			}
-		}
+			return true
+		})
 		return out
 	},
 	withdrawListAnchor: func(out []int, ci int, centre cell, c *Entity, radius int64) []int {

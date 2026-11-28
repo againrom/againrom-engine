@@ -516,22 +516,19 @@ func (w *World) occupySavedMotions(s *routeScratch) {
 			if key == 0 {
 				continue
 			}
-			for dy := int32(0); dy < footprintSide(e.TokenSize); dy++ {
-				for dx := int32(0); dx < footprintSide(e.TokenSize); dx++ {
-					x, y := int32(key&255)+dx, int32(key>>8)+dy
-					if n, ok := w.cellIndex(x, y); ok {
-						k := uint16(y)<<8 | uint16(x)
-						if seen[k] {
-							continue
-						}
-						seen[k] = true
-						c := w.motionCell(k)
-						if c == nil || !motionSlot(c, e.Domain.layer()).Bound || motionSlot(c, e.Domain.layer()).Entity != e.ID {
-							s.occ[int(e.Domain.layer())*int(gridCells(w.bounds))+n]++
-						}
-					}
+			eachFootprintCell(e.TokenSize, int32(key&255), int32(key>>8), edgeClipTo(w.bounds), func(x, y int32) bool {
+				n, _ := w.cellIndex(x, y)
+				k := uint16(y)<<8 | uint16(x)
+				if seen[k] {
+					return true
 				}
-			}
+				seen[k] = true
+				c := w.motionCell(k)
+				if c == nil || !motionSlot(c, e.Domain.layer()).Bound || motionSlot(c, e.Domain.layer()).Entity != e.ID {
+					s.occ[int(e.Domain.layer())*int(gridCells(w.bounds))+n]++
+				}
+				return true
+			})
 		}
 	}
 }
@@ -710,25 +707,29 @@ func (w *World) motionBoundaryIssue(i int, cell uint16) string {
 	if !w.terrainOpenFootprint(e, int32(cell&255), int32(cell>>8)) {
 		return "crossing requires unsupported blocked terrain attachment"
 	}
-	n := footprintSide(e.TokenSize)
-	for dy := int32(0); dy < n; dy++ {
-		for dx := int32(0); dx < n; dx++ {
-			x, y := int32(cell&255)+dx, int32(cell>>8)+dy
-			if _, ok := w.cellIndex(x, y); !ok || x > 255 || y > 255 {
-				return "crossing reaches unsupported map boundary"
-			}
-			c := w.motionCell(uint16(y)<<8 | uint16(x))
-			if c == nil {
-				if w.savedCellPlanes == nil {
-					return "crossing needs unimplemented new cell construction"
-				}
-				continue
-			}
-			slot := motionSlot(c, e.Domain.layer())
-			if w.savedCellPlanes == nil && slot.Key != 0 && (!slot.Bound || slot.Entity != e.ID) {
-				return "crossing requires unsupported failed cell attachment"
-			}
+	issue := ""
+	eachFootprintCell(e.TokenSize, int32(cell&255), int32(cell>>8), edgeKeepAll, func(x, y int32) bool {
+		if _, ok := w.cellIndex(x, y); !ok || x > 255 || y > 255 {
+			issue = "crossing reaches unsupported map boundary"
+			return false
 		}
+		c := w.motionCell(uint16(y)<<8 | uint16(x))
+		if c == nil {
+			if w.savedCellPlanes == nil {
+				issue = "crossing needs unimplemented new cell construction"
+				return false
+			}
+			return true
+		}
+		slot := motionSlot(c, e.Domain.layer())
+		if w.savedCellPlanes == nil && slot.Key != 0 && (!slot.Bound || slot.Entity != e.ID) {
+			issue = "crossing requires unsupported failed cell attachment"
+			return false
+		}
+		return true
+	})
+	if issue != "" {
+		return issue
 	}
 	if !w.occupancyOpenFootprint(newRouteScratch(w), i, int32(cell&255), int32(cell>>8)) {
 		return "crossing requires unsupported contested reservation attachment"
@@ -763,15 +764,13 @@ func (w *World) moveMotionSlots(i int, to uint16) bool {
 			}
 		}
 	}
-	for dy := int32(0); dy < footprintSide(e.TokenSize); dy++ {
-		for dx := int32(0); dx < footprintSide(e.TokenSize); dx++ {
-			key := uint16((int32(to>>8)+dy)*256 + int32(to&255) + dx)
-			c := w.motionCell(key)
-			*motionSlot(c, layer) = SavedActorSlot{Key: actorKey, Entity: e.ID, Bound: true}
-			binary.LittleEndian.PutUint32(c.Payload[4+4*int(layer):], actorKey)
-			w.syncCurrentCellActor(c.Cell, layer, *motionSlot(c, layer))
-		}
-	}
+	eachFootprintCell(e.TokenSize, int32(to&255), int32(to>>8), edgeKeepAll, func(cx, cy int32) bool {
+		c := w.motionCell(uint16(cy*256 + cx))
+		*motionSlot(c, layer) = SavedActorSlot{Key: actorKey, Entity: e.ID, Bound: true}
+		binary.LittleEndian.PutUint32(c.Payload[4+4*int(layer):], actorKey)
+		w.syncCurrentCellActor(c.Cell, layer, *motionSlot(c, layer))
+		return true
+	})
 	return detached
 }
 

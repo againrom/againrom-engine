@@ -45,15 +45,13 @@ func (w *World) syncNativeActorCells(bindings map[EntityID]uint32) {
 		need := e.OffMap
 		sx, sy := e.StepCell()
 		if !need {
-			for y := int32(0); y < footprintSide(e.TokenSize) && !need; y++ {
-				for x := int32(0); x < footprintSide(e.TokenSize); x++ {
-					c := w.motionCell(uint16(sy+y)<<8 | uint16(sx+x))
-					if c == nil || !motionSlot(c, e.Domain.layer()).Bound || motionSlot(c, e.Domain.layer()).Entity != e.ID {
-						need = true
-						break
-					}
+			eachFootprintCell(e.TokenSize, sx, sy, edgeKeepAll, func(cx, cy int32) bool {
+				c := w.motionCell(uint16(cy)<<8 | uint16(cx))
+				if c == nil || !motionSlot(c, e.Domain.layer()).Bound || motionSlot(c, e.Domain.layer()).Entity != e.ID {
+					need = true
 				}
-			}
+				return !need
+			})
 		}
 		if !need {
 			continue
@@ -137,27 +135,26 @@ func (w *World) syncNativeActorCells(bindings map[EntityID]uint32) {
 		if native[e.ID] {
 			want = 0
 		}
-		for y := int32(0); y < footprintSide(e.TokenSize); y++ {
-			for x := int32(0); x < footprintSide(e.TokenSize); x++ {
-				key := uint16(e.Y+y)<<8 | uint16(e.X+x)
-				if w.createSavedCell(key) != "" {
-					continue
-				}
-				c := w.motionCell(key)
-				slot := motionSlot(c, e.Domain.layer())
-				if slot.Key != 0 && slot.Key != want || slot.Key == 0 && slot.Bound && slot.Entity != e.ID {
-					continue
-				}
-				if slot.Bound && slot.Entity == e.ID && w.savedCellPlanes.Dynamic[key]&(0x20|0x40<<e.Domain.layer()) == 0x20|0x40<<e.Domain.layer() {
-					continue
-				}
-				changed = true
-				*slot = SavedActorSlot{Key: want, Entity: e.ID, Bound: true}
-				binary.LittleEndian.PutUint32(c.Payload[4+4*e.Domain.layer():], slot.Key)
-				w.syncCurrentCellActor(key, e.Domain.layer(), *slot)
-				w.savedCellPlanes.Dynamic[key] |= 0x20 | 0x40<<e.Domain.layer()
+		eachFootprintCell(e.TokenSize, e.X, e.Y, edgeKeepAll, func(cx, cy int32) bool {
+			key := uint16(cy)<<8 | uint16(cx)
+			if w.createSavedCell(key) != "" {
+				return true
 			}
-		}
+			c := w.motionCell(key)
+			slot := motionSlot(c, e.Domain.layer())
+			if slot.Key != 0 && slot.Key != want || slot.Key == 0 && slot.Bound && slot.Entity != e.ID {
+				return true
+			}
+			if slot.Bound && slot.Entity == e.ID && w.savedCellPlanes.Dynamic[key]&(0x20|0x40<<e.Domain.layer()) == 0x20|0x40<<e.Domain.layer() {
+				return true
+			}
+			changed = true
+			*slot = SavedActorSlot{Key: want, Entity: e.ID, Bound: true}
+			binary.LittleEndian.PutUint32(c.Payload[4+4*e.Domain.layer():], slot.Key)
+			w.syncCurrentCellActor(key, e.Domain.layer(), *slot)
+			w.savedCellPlanes.Dynamic[key] |= 0x20 | 0x40<<e.Domain.layer()
+			return true
+		})
 	}
 	if changed {
 		w.refreshSavedPlaneBlocks()
