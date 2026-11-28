@@ -260,31 +260,6 @@ func (w *World) OriginalDeadActors() []OriginalDeadRecord {
 	return out
 }
 
-// decayHeldDead applies the dead-list ladder to records without an authored
-// entity and publishes each mutation as the source state (SAV-1239). It
-// never replays teardown, drops, rewards or live-actor actions.
-func (w *World) decayHeldDead(decrement bool) {
-	for i := range w.originalDead {
-		r := &w.originalDead[i]
-		s := &r.terminal
-		if r.Source.MapUnitID != 0 || s.Stage < 2 || s.Stage >= 5 {
-			continue
-		}
-		beforeHP, beforeStage := s.HP, s.Stage
-		if decrement {
-			s.HP--
-		}
-		if out := w.settleDecay(decayCall{Index: -1, HP: int32(s.HP), Stage: DecayStage(s.Stage)}); out.Gone {
-			s.Stage, s.HP, s.RuntimeID = 5, -10001, 0
-		} else {
-			s.Stage = uint8(out.Stage)
-		}
-		if beforeHP != s.HP || beforeStage != s.Stage {
-			r.Source.State.HP, r.Source.State.Stage, r.Source.State.RuntimeID = s.HP, s.Stage, s.RuntimeID
-		}
-	}
-}
-
 func (w *World) syncOriginalDeadState(e Entity, beforeHP int32, beforeStage DecayStage) {
 	if beforeHP == e.HP && beforeStage == e.Decay {
 		return

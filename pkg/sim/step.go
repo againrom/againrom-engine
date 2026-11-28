@@ -1953,6 +1953,10 @@ type decayWalkRule uint8
 const (
 	sessionDecayWalk decayWalkRule = iota
 	nativeDecayWalk
+	// The rows below belong to no game profile: the session clock's actor
+	// pass and the held-record walk the passes above run first.
+	sessionActorsWalk
+	heldRecordsWalk
 )
 
 func (e *Entity) readyForTeardown() bool {
@@ -1968,58 +1972,6 @@ func (w *World) markCorpseDecayed(i int) {
 		e.GoldChance, e.TreasureMin, e.TreasureMax, e.DeathItem = 0, 0, spentTreasureMax, DeathItemRoll{}
 	}
 }
-
-type decayWalk struct {
-	beforeWalk func(w *World)
-	takesBody  func(e *Entity) bool
-	stepBody   func(w *World, e *Entity)
-	atTeardown func(w *World, e *Entity)
-}
-
-var decayWalks = [...]decayWalk{
-	sessionDecayWalk: {
-		beforeWalk: sessionDecayBefore,
-		takesBody:  sessionDecayBody,
-		stepBody:   sessionDecayStep,
-		atTeardown: sessionDecayTeardown,
-	},
-	nativeDecayWalk: {
-		beforeWalk: nativeDecayBefore,
-		takesBody:  nativeDecayBody,
-		stepBody:   nativeDecayStep,
-		atTeardown: nativeDecayTeardown,
-	},
-}
-
-func sessionDecayBefore(*World)        {}
-func sessionDecayBody(e *Entity) bool  { return e.Decay == DecayFallen && !e.CorpseRemoved() }
-func sessionDecayStep(*World, *Entity) {}
-
-// sessionDecayTeardown calls the dead ladder once at teardown, independently of
-// the ordinary dead-list walk.
-func sessionDecayTeardown(w *World, e *Entity) {
-	if w.fullTick&1 == 0 {
-		decaySessionHealth(e)
-	}
-}
-
-func nativeDecayBefore(w *World)     { w.decayHeldDead(decayDue(w.tick)) }
-func nativeDecayBody(e *Entity) bool { return e.Decay != DecayNone }
-
-// nativeDecayStep takes one health on the walk tick; it saturates at the
-// representation's floor rather than wrapping. A hero body takes none at
-// decayHeroHP, and the build's raise comes first (BuildRules.HeroBodyRaise).
-func nativeDecayStep(w *World, e *Entity) {
-	hero := w.game.decay.heroBody(e.TypeID)
-	if hero && w.build.HeroBodyRaise && heroBelowFloor(e.HP) && !e.InLife(LifeConsumed) {
-		e.setCurrentHealth(decayHeroHP)
-	}
-	if decayDue(w.tick) && decayAges(e.HP) && e.InLife(LifeDecayWalk) && (!hero || !heroHeld(e.HP)) {
-		e.setCurrentHealth(e.HP - 1)
-	}
-}
-
-func nativeDecayTeardown(*World, *Entity) {}
 
 // decayPass advances every body on the ladder by one tick, and removes the ones
 // that have reached the bottom of it.
@@ -2046,59 +1998,7 @@ func nativeDecayTeardown(*World, *Entity) {}
 // kept anyway so that the one walk order in this file is the walk order in every
 // other.
 func (w *World) decayPass() {
-	rule := decayWalks[w.game.decayWalk]
-	rule.beforeWalk(w)
-	var gone, expiring []EntityID
-	for i := range w.entities {
-		e := &w.entities[i]
-		beforeHP, beforeStage := e.HP, e.Decay
-		if !rule.takesBody(e) {
-			continue
-		}
-		wasTargetable := e.OrdinaryTargetable()
-		wasDecayed := terminalRegistryActor(e)
-		if e.Dwell > 0 {
-			e.Dwell--
-			if e.Dwell > 0 {
-				continue
-			}
-			e.clearAttack()
-			// The teardown, on the tick the dwell reaches zero and not on the
-			// one after it — so a dwell of one is one tick of minimum occupancy.
-			// A terminal body then releases the cell; a restorative target keeps
-			// it through counted until revival or the finished-body floor.
-			if e.Domain != DomainGround {
-				e.setCurrentHealth(noCorpseHP)
-			}
-		}
-		rule.stepBody(w, e)
-		if e.readyForTeardown() {
-			if !w.dropTerminalLoot(i) {
-				continue
-			}
-			e = &w.entities[i]
-			rule.atTeardown(w, e)
-			w.markCorpseDecayed(i)
-		}
-		// A downed body whose walk crosses below zero and leaves in the same
-		// pass is never seen by the kill scan after the ladder.
-		out := w.settleDecay(decayCall{
-			Index: i, HP: e.HP, Stage: e.Decay, BeforeHP: beforeHP, Fresh: !wasDecayed,
-			OnGone: decayTeardown{Kill: true, Release: true, Expire: true},
-			OnLeft: decayTeardown{Release: true, Detach: true, Rank: true, Expire: true},
-		})
-		if out.Gone {
-			gone = append(gone, e.ID)
-		}
-		if out.Expire {
-			expiring = append(expiring, e.ID)
-		}
-		if wasTargetable && !e.OrdinaryTargetable() {
-			w.clearInvalidTargetReferences(e.ID)
-		}
-		w.syncOriginalDeadState(*e, beforeHP, beforeStage)
-	}
-	w.closeDecay(gone, expiring)
+	w.runDecayPass(w.game.decayWalk, decayClock{Dead: decayDue(w.tick)})
 }
 
 // remove takes the named entities out of the world: their records, their

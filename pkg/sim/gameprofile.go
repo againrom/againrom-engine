@@ -199,7 +199,7 @@ type gameProfile struct {
 	// regenBodyLoss: the pool pass takes one health from a unit between -9 and
 	// -1 on every fourth pass (R2-ENGINE-1207).
 	regenBodyLoss bool
-	// decayWalk: the decay pass's walk rule (decayWalks).
+	// decayWalk: the decay pass's walk rule (decayPassRows).
 	decayWalk decayWalkRule
 	// decay: how the ladder reads a body's health (decayLadder).
 	decay decayLadder

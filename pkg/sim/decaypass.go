@@ -1,0 +1,228 @@
+package sim
+
+// The one corpse decay pass. Every caller walks its bodies through
+// runDecayPass; what differs is a row of decayPassRows.
+
+// decayClock says which of a pass's clocks are due this call.
+type decayClock struct {
+	Dead bool // the dead-list clock takes one health
+	Live bool // the live-body clock takes one health
+}
+
+// decayPassRow is what one caller of the pass differs in. Every row states
+// every field.
+type decayPassRow struct {
+	Before   []decayWalkRule // rows the pass runs first
+	Walk     func(w *World, row *decayPassRow, clk decayClock)
+	Takes    func(e *Entity) bool                  // the entity is on this pass's ladder
+	Other    func(w *World, i int, clk decayClock) // a body the pass does not take
+	Body     func(w *World, i int, clk decayClock) bool
+	Fresh    func(e *Entity) bool // the body has not made its teardown yet
+	Untarget func(w *World, id EntityID)
+	OnGone   decayTeardown
+	OnLeft   decayTeardown
+}
+
+var decayPassRows = [...]decayPassRow{
+	sessionDecayWalk: {
+		Before:   nil,
+		Walk:     decayEntities,
+		Takes:    sessionDecayBody,
+		Other:    nil,
+		Body:     sessionDecayBodyStep,
+		Fresh:    decayNotRegistered,
+		Untarget: (*World).clearInvalidTargetReferences,
+		OnGone:   decayTeardown{Kill: true, Release: true, Expire: true},
+		OnLeft:   decayTeardown{Release: true, Detach: true, Rank: true, Expire: true},
+	},
+	nativeDecayWalk: {
+		Before:   []decayWalkRule{heldRecordsWalk},
+		Walk:     decayEntities,
+		Takes:    nativeDecayBody,
+		Other:    nil,
+		Body:     nativeDecayBodyStep,
+		Fresh:    decayNotRegistered,
+		Untarget: (*World).clearInvalidTargetReferences,
+		OnGone:   decayTeardown{Kill: true, Release: true, Expire: true},
+		OnLeft:   decayTeardown{Release: true, Detach: true, Rank: true, Expire: true},
+	},
+	sessionActorsWalk: {
+		Before:   []decayWalkRule{heldRecordsWalk},
+		Walk:     decayEntities,
+		Takes:    terminalRegistryActor,
+		Other:    decayLiveBody,
+		Body:     sessionActorBodyStep,
+		Fresh:    nil,
+		Untarget: nil,
+		OnGone:   decayTeardown{},
+		OnLeft:   decayTeardown{},
+	},
+	heldRecordsWalk: {
+		Before:   nil,
+		Walk:     decayHeldRecords,
+		Takes:    nil,
+		Other:    nil,
+		Body:     nil,
+		Fresh:    nil,
+		Untarget: nil,
+		OnGone:   decayTeardown{},
+		OnLeft:   decayTeardown{},
+	},
+}
+
+func sessionDecayBody(e *Entity) bool { return e.Decay == DecayFallen && !e.CorpseRemoved() }
+func nativeDecayBody(e *Entity) bool  { return e.Decay != DecayNone }
+func decayNotRegistered(e *Entity) bool {
+	return !terminalRegistryActor(e)
+}
+
+// sessionDecayTeardown calls the dead ladder once at teardown, independently of
+// the ordinary dead-list walk.
+func sessionDecayTeardown(w *World, e *Entity) {
+	if w.fullTick&1 == 0 {
+		decaySessionHealth(e)
+	}
+}
+
+// nativeDecayStep takes one health on the walk tick; it saturates at the
+// representation's floor rather than wrapping. A hero body takes none at
+// decayHeroHP, and the build's raise comes first (BuildRules.HeroBodyRaise).
+func nativeDecayStep(w *World, e *Entity, clk decayClock) {
+	hero := w.game.decay.heroBody(e.TypeID)
+	if hero && w.build.HeroBodyRaise && heroBelowFloor(e.HP) && !e.InLife(LifeConsumed) {
+		e.setCurrentHealth(decayHeroHP)
+	}
+	if clk.Dead && decayAges(e.HP) && e.InLife(LifeDecayWalk) && (!hero || !heroHeld(e.HP)) {
+		e.setCurrentHealth(e.HP - 1)
+	}
+}
+
+func sessionDecayBodyStep(w *World, i int, clk decayClock) bool {
+	return w.decayDwellBody(i, clk, nil, sessionDecayTeardown)
+}
+
+func nativeDecayBodyStep(w *World, i int, clk decayClock) bool {
+	return w.decayDwellBody(i, clk, nativeDecayStep, nil)
+}
+
+// sessionActorBodyStep takes one health from a dead-list body on the dead clock.
+func sessionActorBodyStep(w *World, i int, clk decayClock) bool {
+	if clk.Dead {
+		decaySessionHealth(&w.entities[i])
+	}
+	return true
+}
+
+// decayDwellBody ages the body's dwell, takes the step and makes the teardown
+// once the body is ready. It reports false when the body waits for a later
+// tick.
+func (w *World) decayDwellBody(i int, clk decayClock, step func(*World, *Entity, decayClock), atTeardown func(*World, *Entity)) bool {
+	e := &w.entities[i]
+	if e.Dwell > 0 {
+		e.Dwell--
+		if e.Dwell > 0 {
+			return false
+		}
+		e.clearAttack()
+		// The teardown, on the tick the dwell reaches zero and not on the
+		// one after it — so a dwell of one is one tick of minimum occupancy.
+		// A terminal body then releases the cell; a restorative target keeps
+		// it through counted until revival or the finished-body floor.
+		if e.Domain != DomainGround {
+			e.setCurrentHealth(noCorpseHP)
+		}
+	}
+	if step != nil {
+		step(w, e, clk)
+	}
+	if e.readyForTeardown() {
+		if !w.dropTerminalLoot(i) {
+			return false
+		}
+		e = &w.entities[i]
+		if atTeardown != nil {
+			atTeardown(w, e)
+		}
+		w.markCorpseDecayed(i)
+	}
+	return true
+}
+
+// runDecayPass advances the bodies of one row by one call and removes the ones
+// that have reached the bottom of the ladder. The rows it names run first, then
+// its own walk.
+func (w *World) runDecayPass(kind decayWalkRule, clk decayClock) {
+	row := &decayPassRows[kind]
+	for _, before := range row.Before {
+		w.runDecayPass(before, clk)
+	}
+	row.Walk(w, row, clk)
+}
+
+// decayEntities walks the entities in ascending id.
+func decayEntities(w *World, row *decayPassRow, clk decayClock) {
+	var gone, expiring []EntityID
+	for i := range w.entities {
+		e := &w.entities[i]
+		beforeHP, beforeStage := e.HP, e.Decay
+		if !row.Takes(e) {
+			if row.Other != nil {
+				row.Other(w, i, clk)
+			}
+			continue
+		}
+		wasTargetable := e.OrdinaryTargetable()
+		fresh := row.Fresh != nil && row.Fresh(e)
+		if !row.Body(w, i, clk) {
+			continue
+		}
+		e = &w.entities[i]
+		// A downed body whose walk crosses below zero and leaves in the same
+		// pass is never seen by the kill scan after the ladder.
+		out := w.settleDecay(decayCall{
+			Index: i, HP: e.HP, Stage: e.Decay, BeforeHP: beforeHP,
+			Fresh:  fresh,
+			OnGone: row.OnGone,
+			OnLeft: row.OnLeft,
+		})
+		if out.Gone {
+			gone = append(gone, e.ID)
+		}
+		if out.Expire {
+			expiring = append(expiring, e.ID)
+		}
+		if row.Untarget != nil && wasTargetable && !e.OrdinaryTargetable() {
+			row.Untarget(w, e.ID)
+		}
+		w.syncOriginalDeadState(*e, beforeHP, beforeStage)
+	}
+	w.closeDecay(gone, expiring)
+}
+
+// decayHeldRecords applies the dead-list ladder to records without an authored
+// entity and publishes each mutation as the source state. It never replays
+// teardown, drops, rewards or live-actor actions.
+func decayHeldRecords(w *World, row *decayPassRow, clk decayClock) {
+	for i := range w.originalDead {
+		r := &w.originalDead[i]
+		s := &r.terminal
+		if r.Source.MapUnitID != 0 || s.Stage < 2 || s.Stage >= 5 {
+			continue
+		}
+		beforeHP, beforeStage := s.HP, s.Stage
+		if clk.Dead {
+			s.HP--
+		}
+		if out := w.settleDecay(decayCall{
+			Index: -1, HP: int32(s.HP), Stage: DecayStage(s.Stage),
+			OnGone: row.OnGone, OnLeft: row.OnLeft,
+		}); out.Gone {
+			s.Stage, s.HP, s.RuntimeID = 5, -10001, 0
+		} else {
+			s.Stage = uint8(out.Stage)
+		}
+		if beforeHP != s.HP || beforeStage != s.Stage {
+			r.Source.State.HP, r.Source.State.Stage, r.Source.State.RuntimeID = s.HP, s.Stage, s.RuntimeID
+		}
+	}
+}

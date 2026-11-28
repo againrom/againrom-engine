@@ -170,41 +170,31 @@ func (w *World) endSessionTick(tr *ScriptTrace) {
 // HERO-DECAY-069 gives the still-live negative-health filter; the dead list
 // uses HERO-DEATH-026's separate low-bit filter. Dwell ages only in the body.
 func (w *World) decaySessionActors(c SessionClock) {
-	w.decayHeldDead(c.deadDecayDue())
-	var gone []EntityID
-	for i := range w.entities {
-		e := &w.entities[i]
-		beforeHP, beforeStage := e.HP, e.Decay
-		if !terminalRegistryActor(e) {
-			hp := e.HP
-			if e.CurrentProfileBasis == ProfileOriginalCurrent {
-				hp = int32(int16(hp))
-			}
-			if c.liveDecayDue() && LifeDead.Holds(int64(hp), int64(e.MaxHP), e.Undying) {
-				wasTargetable := e.OrdinaryTargetable()
-				decaySessionHealth(e)
-				// Keep native lifecycle invariants when a retained unsigned
-				// word is first consumed as negative, or decrement wraps it
-				// positive. The original notification callback is Unknown.
-				if e.Decay == DecayNone || e.InLife(LifeStanding) {
-					w.clearFelled(i)
-				}
-				e = &w.entities[i]
-				if wasTargetable && !e.OrdinaryTargetable() {
-					w.clearInvalidTargetReferences(e.ID)
-				}
-			}
-			continue
-		}
-		if c.deadDecayDue() {
-			decaySessionHealth(e)
-		}
-		if w.settleDecay(decayCall{Index: i, HP: e.HP, Stage: e.Decay}).Gone {
-			gone = append(gone, e.ID)
-		}
-		w.syncOriginalDeadState(*e, beforeHP, beforeStage)
+	w.runDecayPass(sessionActorsWalk, decayClock{Dead: c.deadDecayDue(), Live: c.liveDecayDue()})
+}
+
+// decayLiveBody takes one health from a body still on its feet or felled and
+// not yet on the dead list, when the live clock is due.
+func decayLiveBody(w *World, i int, clk decayClock) {
+	e := &w.entities[i]
+	hp := e.HP
+	if e.CurrentProfileBasis == ProfileOriginalCurrent {
+		hp = int32(int16(hp))
 	}
-	w.closeDecay(gone, nil)
+	if clk.Live && LifeDead.Holds(int64(hp), int64(e.MaxHP), e.Undying) {
+		wasTargetable := e.OrdinaryTargetable()
+		decaySessionHealth(e)
+		// Keep native lifecycle invariants when a retained unsigned
+		// word is first consumed as negative, or decrement wraps it
+		// positive. The original notification callback is Unknown.
+		if e.Decay == DecayNone || e.InLife(LifeStanding) {
+			w.clearFelled(i)
+		}
+		e = &w.entities[i]
+		if wasTargetable && !e.OrdinaryTargetable() {
+			w.clearInvalidTargetReferences(e.ID)
+		}
+	}
 }
 
 func decaySessionHealth(e *Entity) {
