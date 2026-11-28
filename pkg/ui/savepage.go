@@ -8,6 +8,37 @@ import (
 	"againrom/pkg/namefold"
 )
 
+// SavePageProfile is the rule set of a save or load page: whether it browses
+// files and directories, asks before overwriting, takes keyboard focus,
+// activates rows, keeps a deleted row, and how it clears its list state. Each
+// kind of page has one named row; the page reads the fields and never asks
+// which game it is.
+type SavePageProfile struct {
+	fileNames, directories, overwriteQuestion, keyboardFocus bool
+	activateRows, retainDeletedRow, clearDeleteAttempt       bool
+	clearListMessage, preserveListPointer, stopListError     bool
+}
+
+// FileBrowserPageProfile is the file browser row: file names, directories and
+// keyboard focus.
+func FileBrowserPageProfile() SavePageProfile {
+	return SavePageProfile{
+		fileNames: true, directories: true, overwriteQuestion: true, keyboardFocus: true,
+		activateRows: true, retainDeletedRow: true, clearDeleteAttempt: true,
+		clearListMessage: true, preserveListPointer: true, stopListError: true,
+	}
+}
+
+// SlotListPageProfile is the slot list row: a list of saves and label-and-slot
+// entry, with no file browsing.
+func SlotListPageProfile() SavePageProfile {
+	return SavePageProfile{
+		fileNames: false, directories: false, overwriteQuestion: false, keyboardFocus: false,
+		activateRows: false, retainDeletedRow: false, clearDeleteAttempt: false,
+		clearListMessage: false, preserveListPointer: false, stopListError: false,
+	}
+}
+
 // SavePage describes a load or save screen. Its handlers read the layout,
 // captions, list rules and optional slot rule.
 type SavePage struct {
@@ -54,29 +85,26 @@ type SavePage struct {
 
 	DirectoryBox image.Rectangle
 	Navigation   [2]PageButton
-	// The defaults are label-and-slot entry; these rows describe optional
-	// file browsing, keyboard focus and the page's additional paint.
-	fileNames, directories, overwriteQuestion, keyboardFocus bool
-	activateRows, retainDeletedRow, clearDeleteAttempt       bool
-	clearListMessage, preserveListPointer, stopListError     bool
-	initialName                                              string
-	focusOrder                                               []saveControl
-	selection                                                TextSelection
-	background, fill, border                                 color.RGBA
-	frame                                                    image.Rectangle
-	artOnly, deferredText                                    bool
-	blocks                                                   []saveTextBlock
-	empty, detail                                            PageText
-	confirmHeading, deleteHeading, scrollHint                PageText
-	confirmAt                                                image.Point
-	confirmWidth, confirmRows, confirmPitch                  int
-	confirmButtons                                           [3]PageButton
-	wheel, hoverWheel                                        scrollSpec
-	controlSound, standalone                                 bool
-	errorName                                                string
-	latchIDs                                                 []int
-	ink                                                      color.RGBA
-	fitButtons, selectNameOnOpen, reportDeletePath           bool
+	// SavePageProfile holds the page's behaviour rules, one row per game.
+	SavePageProfile
+	initialName                                    string
+	focusOrder                                     []saveControl
+	selection                                      TextSelection
+	background, fill, border                       color.RGBA
+	frame                                          image.Rectangle
+	artOnly, deferredText                          bool
+	blocks                                         []saveTextBlock
+	empty, detail                                  PageText
+	confirmHeading, deleteHeading, scrollHint      PageText
+	confirmAt                                      image.Point
+	confirmWidth, confirmRows, confirmPitch        int
+	confirmButtons                                 [3]PageButton
+	wheel, hoverWheel                              scrollSpec
+	controlSound, standalone                       bool
+	errorName                                      string
+	latchIDs                                       []int
+	ink                                            color.RGBA
+	fitButtons, selectNameOnOpen, reportDeletePath bool
 }
 
 // PageText is one caption: centred in Box when Box is set, else drawn from
@@ -241,7 +269,8 @@ func firstLoadPage(w LoadWindowWords) SavePage {
 	// (RowHint with no detail), each row framed, as the EN original draws
 	// the page (DIV-4143).
 	p := SavePage{
-		Panel: loadPanel,
+		SavePageProfile: SlotListPageProfile(),
+		Panel:           loadPanel,
 		Texts: []PageText{
 			{Text: w.Title, Box: image.Rect(129, 86, 513, 114), Ink: townShellText},
 			{Text: w.Subtitle, At: image.Pt(116, 128), Ink: loadSelectedText, Listing: true},

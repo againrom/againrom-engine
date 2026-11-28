@@ -59,14 +59,15 @@ func (f *flow) mapChoiceWords() MapChoiceWords {
 // has no Delete, and Ok is off while no map is listed.
 func mapChoicePage(w MapChoiceWords) SavePage {
 	p := SavePage{
-		Panel:       mapChoicePanel,
-		Texts:       []PageText{{Text: w.Title, Box: mapChoiceTitleBox, Ink: townShellText}},
-		List:        mapChoiceListArg,
-		Rows:        loadVisibleRows,
-		Message:     mapChoiceMessage,
-		Ruled:       true,
-		RowHint:     true,
-		OKNeedsSave: true,
+		SavePageProfile: SlotListPageProfile(),
+		Panel:           mapChoicePanel,
+		Texts:           []PageText{{Text: w.Title, Box: mapChoiceTitleBox, Ink: townShellText}},
+		List:            mapChoiceListArg,
+		Rows:            loadVisibleRows,
+		Message:         mapChoiceMessage,
+		Ruled:           true,
+		RowHint:         true,
+		OKNeedsSave:     true,
 	}
 	p.Buttons[loadOKButton] = PageButton{Rect: mapChoiceOKRect, Caption: w.OK}
 	p.Buttons[loadCancelButton] = PageButton{Rect: mapChoiceNoRect, Caption: w.Cancel}

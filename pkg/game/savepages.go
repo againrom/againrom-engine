@@ -98,7 +98,7 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 		},
 		List: secondLoadList, Rows: secondLoadRows, Ruled: true, RowHint: true,
 		Message: secondPageMessage, Buttons: secondPageButtons(338, ok, del, cancel),
-		Confirm: confirm, OKNeedsSave: true,
+		Confirm: confirm, OKNeedsSave: true, SavePageProfile: ui.SlotListPageProfile(),
 	}
 	// The name box limit is the install language's record (R2-ENGINE-443).
 	limit := locale.OfEntry(f.Base().Profile.Language).SecondSaveNameLimit
@@ -110,7 +110,7 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 		},
 		List: secondSaveList, Rows: secondSaveRows, Ruled: true, RowHint: true,
 		Message: secondPageMessage, Buttons: secondPageButtons(318, ok, del, cancel),
-		Confirm: confirm,
+		Confirm: confirm, SavePageProfile: ui.SlotListPageProfile(),
 		NameBox: secondPageName, NameLimit: limit,
 		NameHint:  strings.ToUpper(row(dialogs, 30, "Enter a name for the saved game")),
 		EmptySlot: fontText(row(dialogs, 28, "<<< Empty Slot >>>"), selector),
