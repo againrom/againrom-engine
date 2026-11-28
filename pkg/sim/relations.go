@@ -97,10 +97,25 @@ func NewRelations(cells []byte) (Relations, error) {
 // past relationSlots because the matrix ends there — and both answer the same
 // way, so no caller has two out-of-range rules to keep in agreement.
 func relationIndex(from, to uint32) (int, bool) {
-	if from == 0 || to == 0 || from >= relationSlots || to >= relationSlots {
+	if from == 0 || to == 0 {
+		return 0, false
+	}
+	return storedIndex(from, to)
+}
+
+func storedIndex(from, to uint32) (int, bool) {
+	if from >= relationSlots || to >= relationSlots {
 		return 0, false
 	}
 	return int(from)*relationSlots + int(to), true
+}
+
+func (r Relations) Stored(from, to uint32) byte {
+	i, ok := storedIndex(from, to)
+	if !ok || r.cells == nil {
+		return 0
+	}
+	return r.cells[i]
 }
 
 // Set writes v at [from][to], materialising the matrix if this is the first

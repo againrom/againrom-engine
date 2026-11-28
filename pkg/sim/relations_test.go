@@ -334,3 +334,30 @@ func TestAFormTooShortForItsRelationIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestStoredKeepsTheSlotZeroRowAndColumnByteForByte(t *testing.T) {
+	t.Parallel()
+
+	cells := relFull()
+	for i := 0; i < relationSlots; i++ {
+		cells[i] = byte(0x40 + i)
+		cells[i*relationSlots] = byte(0x80 + i)
+	}
+	r, err := NewRelations(cells)
+	if err != nil {
+		t.Fatalf("NewRelations: %v", err)
+	}
+	for from := uint32(0); from < relationSlots; from++ {
+		for to := uint32(0); to < relationSlots; to++ {
+			if got, want := r.Stored(from, to), cells[int(from)*relationSlots+int(to)]; got != want {
+				t.Fatalf("Stored(%d,%d) = %#x, want %#x", from, to, got, want)
+			}
+			if (from == 0 || to == 0) && (r.Byte(from, to) != 0 || r.Hostile(from, to)) {
+				t.Fatalf("slot 0 took part in a relation at (%d,%d)", from, to)
+			}
+		}
+	}
+	if r.Stored(relationSlots, 1) != 0 || r.Stored(1, relationSlots) != 0 || (Relations{}).Stored(3, 4) != 0 {
+		t.Error("a cell outside the block, or an empty relation, read nonzero")
+	}
+}

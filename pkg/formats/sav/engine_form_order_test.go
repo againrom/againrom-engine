@@ -105,3 +105,45 @@ func TestTheSecondGameUnitRecordNeverHoldsAnAttackOrderWithoutItsTarget(t *testi
 		})
 	}
 }
+
+// A member of a Group of programme 4 with action state 1 is written under
+// order 1 with command +8 set only when its engine order is the walk's
+// (R2-ENGINE-541, R2-ENGINE-1074); a pending cast, a defend or patrol
+// order, a support order and the retreat state keep their order and +8.
+func TestTheSecondGameWalkOrderReplacesOnlyTheWalk(t *testing.T) {
+	cases := []struct {
+		name     string
+		code     uint32
+		order    uint32
+		prepared byte
+	}{
+		{"the walk", 0xb, 1, 1},
+		{"a pending actor cast", 0xd, 0xd, 0},
+		{"a pending cell cast", 0xe, 0xe, 0},
+		{"defend", 8, 8, 0},
+		{"patrol", 0xa, 0xa, 0},
+		{"support", 0x11, 0x11, 0},
+		{"pickup", 2, 2, 0},
+		{"the retreat state", 0x16, 0x16, 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			doc := attackDocument(t, c.code, 0)
+			binary.LittleEndian.PutUint32(documentRaw(t, doc.Objects[1], "U54"), 1)
+			group := doc.Objects[0].Groups[0]
+			ai := documentRaw(t, group, "G3C")
+			ai[0x20] = 4
+			out, changed, err := DocumentInProfile(doc, SecondGame, ProfileKeeps{})
+			if err != nil || !changed {
+				t.Fatalf("second form: %v %v", changed, err)
+			}
+			hero := out.Objects[1]
+			order := binary.LittleEndian.Uint32(documentRaw(t, hero, "U50"))
+			state := binary.LittleEndian.Uint32(documentRaw(t, hero, "U54"))
+			command := documentRaw(t, hero, "URaw184")
+			if order != c.order || command[8] != c.prepared || state != 1 {
+				t.Fatalf("order %#x state %d +8 %d, want %#x 1 %d", order, state, command[8], c.order, c.prepared)
+			}
+		})
+	}
+}

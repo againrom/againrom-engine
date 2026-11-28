@@ -49,6 +49,52 @@ type formOrder struct {
 	code, state, phase, from, into string
 	attack, idle                   uint32
 	target                         int
+	walk                           *formWalk
+}
+
+// formWalk is the order of a member walking in a Group of programme
+// (R2-ENGINE-541, R2-ENGINE-1074). held is the order code the engine
+// writes for a walking member; a record under any other order keeps it.
+type formWalk struct {
+	programmeAt         int
+	programme, prepared byte
+	state, order, held  uint32
+}
+
+// walks writes the walk order of each such member whose engine order is
+// the walk's.
+func (o *formOrder) walks(out *DocumentData) {
+	if o == nil || o.walk == nil {
+		return
+	}
+	w := o.walk
+	for i := range out.Objects {
+		if out.Objects[i].Class != "Player" {
+			continue
+		}
+		for _, g := range out.Objects[i].Groups {
+			if ai := o.raw(g, "G3C", w.programmeAt+1); ai == nil || ai[w.programmeAt] != w.programme {
+				continue
+			}
+			for _, refs := range g.RefSlots {
+				if refs.Name != "Actors" {
+					continue
+				}
+				for _, m := range refs.Objects {
+					if m == 0 || int(m) > len(out.Objects) {
+						continue
+					}
+					r := out.Objects[m-1]
+					code, state, command := o.raw(r, o.code, 4), o.raw(r, o.state, 4), o.raw(r, o.into, 9)
+					if code == nil || state == nil || command == nil || u32(state, 0) != w.state || u32(code, 0) != w.held {
+						continue
+					}
+					put32(code, 0, w.order)
+					command[8] = w.prepared
+				}
+			}
+		}
+	}
 }
 
 // terrainForm is how the profile's terrain serializer writes the key list
@@ -332,6 +378,7 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 	if err := p.form.killGrades(&out, keeps.KillGrades); err != nil {
 		return DocumentData{}, false, err
 	}
+	p.form.order.walks(&out)
 	writeCommandStrikes(&out, keeps.Commands)
 	dropClassRecords(&out, p.form.dropClasses)
 	out.Game = p.Game

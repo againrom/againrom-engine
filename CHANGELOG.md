@@ -30,6 +30,8 @@ modder or developer can notice gets no entry.
 - [ROM2] A computer unit answers a blocked walk when its local search finds no step to the final destination (Russian game, High for the branch).
 - [ROM2] A save made in the middle of a fight no longer fails to load in rare cases.
 - [BASE] A computer healer now counts a wide ally once for each cell it covers near the healer, so it heals a wide wounded ally sooner and picks it more often for other support (first game High for the cells, Medium for the rest; second game Medium).
+- [BASE] A save made after loading an original save keeps row 0 and column 0 of its diplomacy block as the file held them (first game, High, SESS-073 and SAV-SESS-031; the second game has no claim and follows the first game).
+- [ROM2] A mission save made while a unit walks on a move order now records that walk as a move order in the file, as the original holds it while the unit walks (second game, Medium).
 
 ## 0.163.0
 

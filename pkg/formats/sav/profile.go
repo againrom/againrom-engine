@@ -112,7 +112,8 @@ var secondForm = &documentForm{marker: 0xbadface1, global: 0xbadface1, emptyArra
 	// (R2-ENGINE-937). An attack with no target to write is the record of
 	// a unit with no order: order 12, state 0 (R2-SESSION-356).
 	killBlock: KillGradeBlock,
-	order:     &formOrder{code: "U50", state: "U54", phase: "U58", from: "U158", into: "URaw184", attack: 3, idle: 12, target: 0x0c},
+	order: &formOrder{code: "U50", state: "U54", phase: "U58", from: "U158", into: "URaw184", attack: 3, idle: 12, target: 0x0c,
+		walk: &formWalk{programmeAt: 0x20, programme: 4, state: 1, order: 1, prepared: 1, held: 0xb}},
 	fields: []formField{
 		{site: formRaw, name: PlayerTailName, into: []formAdd{{KillGradeBlock, zeroFill(2560)}, {"PRaw36", preferenceFill}}},
 		{site: formRaw, name: "U158", into: []formAdd{{"URaw184", commandFill}}},

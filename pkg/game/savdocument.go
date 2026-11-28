@@ -309,7 +309,7 @@ func snapshotSavedDocument(ms *Mission, fresh ...bool) (*SnapshotSAVDocument, er
 	relations := ms.World.Relations()
 	for from := range state.Document.World.Session.Diplomacy {
 		for to := range state.Document.World.Session.Diplomacy[from] {
-			state.Document.World.Session.Diplomacy[from][to] = relations.Byte(uint32(from), uint32(to))
+			state.Document.World.Session.Diplomacy[from][to] = relations.Stored(uint32(from), uint32(to))
 		}
 	}
 	live := make(map[sim.EntityID]bool)
