@@ -102,23 +102,22 @@ type visitRule struct {
 }
 
 func (r *visitRule) viewOf(table *mapload.Table, u sim.ItemInstance) (sim.ItemInstance, bool) {
-	if r.view == nil {
-		return u, true
-	}
 	return r.view(table, u)
 }
 
 func (r *visitRule) worldOf(table *mapload.Table, u sim.ItemInstance) sim.ItemInstance {
-	if r.world == nil {
-		return u
-	}
 	return r.world(table, u)
 }
 
 func (r *visitRule) placeUnits(s *Shop, p ShopPlace) []sim.ItemInstance {
-	if r.table != nil {
-		return r.table(s, p)
-	}
+	return r.table(s, p)
+}
+
+func sameItemView(_ *mapload.Table, u sim.ItemInstance) (sim.ItemInstance, bool) { return u, true }
+
+func sameItemWorld(_ *mapload.Table, u sim.ItemInstance) sim.ItemInstance { return u }
+
+func stackUnits(_ *Shop, p ShopPlace) []sim.ItemInstance {
 	var out []sim.ItemInstance
 	for n := int32(0); n < p.ShopItem.Count; n++ {
 		out = append(out, p.ShopItem.Instance())
@@ -129,6 +128,9 @@ func (r *visitRule) placeUnits(s *Shop, p ShopPlace) []sim.ItemInstance {
 var chapterVisits = visitRule{
 	rooms:    map[sim.VisitClass]string{sim.VisitShop: "shop"},
 	campaign: true,
+	view:     sameItemView,
+	world:    sameItemWorld,
+	table:    stackUnits,
 	stock: func(t *townScreen) *Shop {
 		if t.sess.Shop != nil {
 			return cloneShopMutation(t.sess.Shop)

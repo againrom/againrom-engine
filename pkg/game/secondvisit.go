@@ -8,7 +8,8 @@ import (
 )
 
 var bankVisits = visitRule{
-	rooms: map[sim.VisitClass]string{sim.VisitShop: "shop", sim.VisitInn: "inn"},
+	rooms:    map[sim.VisitClass]string{sim.VisitShop: "shop", sim.VisitInn: "inn"},
+	campaign: false,
 	stock: func(t *townScreen) *Shop {
 		c := secondOf(t.sess)
 		if c == nil {
