@@ -13,34 +13,14 @@ import (
 // text is the strings files' business.
 func writeScreens(rel string, source []byte, d Data) ([]byte, error) {
 	anyText := func(string) (string, bool) { return "x", true }
-	before, err := ParseScreens("", rel, source, anyText, "")
-	if err != nil {
-		return nil, err
-	}
-	after, err := screenSourceRows(d.Screens.Screens)
-	if err != nil {
-		return nil, err
-	}
-	was, err := screenSourceRows(before.Screens)
-	if err != nil {
-		return nil, err
-	}
-	out, err := writeRows(source, was, after, func(key string) string { return key })
-	if err != nil {
-		return nil, err
-	}
-	back, err := ParseScreens("", rel, out, anyText, "")
-	if err != nil {
-		return nil, err
-	}
-	again, err := screenSourceRows(back.Screens)
-	if err != nil {
-		return nil, err
-	}
-	if !sameRows(again, after) {
-		return nil, fmt.Errorf("%s: the written rows do not read back as the rows given", rel)
-	}
-	return out, nil
+	return writeRowFile(source, d.Screens.Screens, rowFile[[]Screen]{
+		parse: func(b []byte) ([]Screen, error) {
+			s, err := ParseScreens("", rel, b, anyText, "")
+			return s.Screens, err
+		},
+		rows:     screenSourceRows,
+		mismatch: rel + ": the written rows do not read back as the rows given",
+	})
 }
 
 // screenSourceRows is the screens as the row writer sees them: a kept screen

@@ -7,34 +7,11 @@ import (
 
 func writeCharacters(_ string, source []byte, d Data) ([]byte, error) {
 	look := func(string) (string, bool) { return "-", true }
-	before, err := ParseCharacters("", CharactersFile, source, look, "")
-	if err != nil {
-		return nil, err
-	}
-	was, err := characterSourceRows(before)
-	if err != nil {
-		return nil, err
-	}
-	after, err := characterSourceRows(d.Characters)
-	if err != nil {
-		return nil, err
-	}
-	out, err := writeRows(source, was, after, func(key string) string { return key })
-	if err != nil {
-		return nil, err
-	}
-	back, err := ParseCharacters("", CharactersFile, out, look, "")
-	if err != nil {
-		return nil, err
-	}
-	again, err := characterSourceRows(back)
-	if err != nil {
-		return nil, err
-	}
-	if !sameRows(again, after) {
-		return nil, fmt.Errorf("%s: written characters do not read back as given", CharactersFile)
-	}
-	return out, nil
+	return writeRowFile(source, d.Characters, rowFile[CharacterData]{
+		parse:    func(b []byte) (CharacterData, error) { return ParseCharacters("", CharactersFile, b, look, "") },
+		rows:     characterSourceRows,
+		mismatch: CharactersFile + ": written characters do not read back as given",
+	})
 }
 
 func characterSourceRows(d CharacterData) ([]sourceRow, error) {

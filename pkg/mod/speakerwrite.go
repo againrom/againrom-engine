@@ -34,34 +34,14 @@ func (s *Speaker) SetField(name string) {
 // lines but for the keys it changes. A record the source does not hold is
 // appended; one d lacks leaves with its table.
 func writeSpeakers(rel string, source []byte, d Data) ([]byte, error) {
-	before, err := ParseSpeakers("", rel, source)
-	if err != nil {
-		return nil, err
-	}
-	was, err := speakerSourceRows(before.Speakers)
-	if err != nil {
-		return nil, err
-	}
-	after, err := speakerSourceRows(d.Speakers.Speakers)
-	if err != nil {
-		return nil, err
-	}
-	out, err := writeRows(source, was, after, func(key string) string { return key })
-	if err != nil {
-		return nil, err
-	}
-	back, err := ParseSpeakers("", rel, out)
-	if err != nil {
-		return nil, err
-	}
-	again, err := speakerSourceRows(back.Speakers)
-	if err != nil {
-		return nil, err
-	}
-	if !sameRows(again, after) {
-		return nil, fmt.Errorf("%s: the written rows do not read back as the rows given", rel)
-	}
-	return out, nil
+	return writeRowFile(source, d.Speakers.Speakers, rowFile[[]Speaker]{
+		parse: func(b []byte) ([]Speaker, error) {
+			s, err := ParseSpeakers("", rel, b)
+			return s.Speakers, err
+		},
+		rows:     speakerSourceRows,
+		mismatch: rel + ": the written rows do not read back as the rows given",
+	})
 }
 
 // speakerSourceRows is the records as the row writer sees them: a record is

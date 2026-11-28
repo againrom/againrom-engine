@@ -11,67 +11,21 @@ import (
 // but for the keys it changes. A sheet the source does not hold, its Line
 // zero, is appended; one d lacks leaves with its table.
 func writeBodies(_ string, source []byte, d Data) ([]byte, error) {
-	before, err := ParseBodies("", BodiesFile, source)
-	if err != nil {
-		return nil, err
-	}
-	was, err := bodySourceRows(before)
-	if err != nil {
-		return nil, err
-	}
-	after, err := bodySourceRows(d.Bodies.Bodies)
-	if err != nil {
-		return nil, err
-	}
-	out, err := writeRows(source, was, after, func(key string) string { return key })
-	if err != nil {
-		return nil, err
-	}
-	back, err := ParseBodies("", BodiesFile, out)
-	if err != nil {
-		return nil, err
-	}
-	again, err := bodySourceRows(back)
-	if err != nil {
-		return nil, err
-	}
-	if !sameRows(again, after) {
-		return nil, fmt.Errorf("%s: the written rows do not read back as the rows given", BodiesFile)
-	}
-	return out, nil
+	return writeRowFile(source, d.Bodies.Bodies, rowFile[[]BodySheet]{
+		parse:    func(b []byte) ([]BodySheet, error) { return ParseBodies("", BodiesFile, b) },
+		rows:     bodySourceRows,
+		mismatch: BodiesFile + ": the written rows do not read back as the rows given",
+	})
 }
 
 // writeWeaponBodies is the weapon bodies kind's writer over d.Bodies.Weapons,
 // as writeBodies is for the sheets; rel is the file's name as the mod holds it.
 func writeWeaponBodies(rel string, source []byte, d Data) ([]byte, error) {
-	before, err := ParseWeaponBodies("", rel, source)
-	if err != nil {
-		return nil, err
-	}
-	was, err := weaponSourceRows(before)
-	if err != nil {
-		return nil, err
-	}
-	after, err := weaponSourceRows(d.Bodies.Weapons)
-	if err != nil {
-		return nil, err
-	}
-	out, err := writeRows(source, was, after, func(key string) string { return key })
-	if err != nil {
-		return nil, err
-	}
-	back, err := ParseWeaponBodies("", rel, out)
-	if err != nil {
-		return nil, err
-	}
-	again, err := weaponSourceRows(back)
-	if err != nil {
-		return nil, err
-	}
-	if !sameRows(again, after) {
-		return nil, fmt.Errorf("%s: the written rows do not read back as the rows given", rel)
-	}
-	return out, nil
+	return writeRowFile(source, d.Bodies.Weapons, rowFile[[]WeaponBody]{
+		parse:    func(b []byte) ([]WeaponBody, error) { return ParseWeaponBodies("", rel, b) },
+		rows:     weaponSourceRows,
+		mismatch: rel + ": the written rows do not read back as the rows given",
+	})
 }
 
 // bodySourceRows is the sheets as the row writer sees them: a kept sheet is

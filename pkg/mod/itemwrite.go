@@ -12,34 +12,11 @@ import (
 // A record the source does not hold, its Line zero, is appended.
 func writeItems(_ string, source []byte, d Data) ([]byte, error) {
 	lenient := func(string) (string, bool) { return "-", true }
-	before, err := ParseItems("", ItemsFile, source, lenient, "")
-	if err != nil {
-		return nil, err
-	}
-	was, err := itemSourceRows(before)
-	if err != nil {
-		return nil, err
-	}
-	after, err := itemSourceRows(d.Items)
-	if err != nil {
-		return nil, err
-	}
-	out, err := writeRows(source, was, after, func(key string) string { return key })
-	if err != nil {
-		return nil, err
-	}
-	back, err := ParseItems("", ItemsFile, out, lenient, "")
-	if err != nil {
-		return nil, err
-	}
-	again, err := itemSourceRows(back)
-	if err != nil {
-		return nil, err
-	}
-	if !sameRows(again, after) {
-		return nil, fmt.Errorf("%s: the written records do not read back as the records given", ItemsFile)
-	}
-	return out, nil
+	return writeRowFile(source, d.Items, rowFile[ItemData]{
+		parse:    func(b []byte) (ItemData, error) { return ParseItems("", ItemsFile, b, lenient, "") },
+		rows:     itemSourceRows,
+		mismatch: ItemsFile + ": the written records do not read back as the records given",
+	})
 }
 
 // itemSourceRows is d's records as the row writer sees them, in their file

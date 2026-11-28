@@ -170,34 +170,14 @@ func readGlobals(r DataReader, d *Data, rel string, src []byte) error {
 // lines but for the keys it changes. A global the source does not hold is
 // appended; one d lacks leaves with its table.
 func writeGlobals(rel string, source []byte, d Data) ([]byte, error) {
-	before, err := ParseGlobals("", rel, source)
-	if err != nil {
-		return nil, err
-	}
-	was, err := globalSourceRows(before.Globals)
-	if err != nil {
-		return nil, err
-	}
-	after, err := globalSourceRows(d.Globals.Globals)
-	if err != nil {
-		return nil, err
-	}
-	out, err := writeRows(source, was, after, func(key string) string { return key })
-	if err != nil {
-		return nil, err
-	}
-	back, err := ParseGlobals("", rel, out)
-	if err != nil {
-		return nil, err
-	}
-	again, err := globalSourceRows(back.Globals)
-	if err != nil {
-		return nil, err
-	}
-	if !sameRows(again, after) {
-		return nil, fmt.Errorf("%s: the written rows do not read back as the rows given", rel)
-	}
-	return out, nil
+	return writeRowFile(source, d.Globals.Globals, rowFile[[]Global]{
+		parse: func(b []byte) ([]Global, error) {
+			g, err := ParseGlobals("", rel, b)
+			return g.Globals, err
+		},
+		rows:     globalSourceRows,
+		mismatch: rel + ": the written rows do not read back as the rows given",
+	})
 }
 
 // globalSourceRows is the globals as the row writer sees them: a global is

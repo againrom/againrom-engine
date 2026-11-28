@@ -17,34 +17,11 @@ import (
 // so a value a setting gives keeps its text while the edit leaves it.
 func writeSpells(_ string, source []byte, d Data) ([]byte, error) {
 	setting := settingOf(d.spellSettings)
-	before, err := ParseSpells("", SpellsFile, source, setting)
-	if err != nil {
-		return nil, err
-	}
-	was, err := spellSourceRows(before)
-	if err != nil {
-		return nil, err
-	}
-	after, err := spellSourceRows(d.Spells)
-	if err != nil {
-		return nil, err
-	}
-	out, err := writeRows(source, was, after, func(key string) string { return key })
-	if err != nil {
-		return nil, err
-	}
-	back, err := ParseSpells("", SpellsFile, out, setting)
-	if err != nil {
-		return nil, err
-	}
-	again, err := spellSourceRows(back)
-	if err != nil {
-		return nil, err
-	}
-	if !sameRows(again, after) {
-		return nil, fmt.Errorf("%s: the written rows do not read back as the rows given", SpellsFile)
-	}
-	return out, nil
+	return writeRowFile(source, d.Spells, rowFile[SpellData]{
+		parse:    func(b []byte) (SpellData, error) { return ParseSpells("", SpellsFile, b, setting) },
+		rows:     spellSourceRows,
+		mismatch: SpellsFile + ": the written rows do not read back as the rows given",
+	})
 }
 
 // settingOf is the integer setting lookup over values.

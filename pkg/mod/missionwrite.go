@@ -2,6 +2,7 @@ package mod
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -401,6 +402,57 @@ func pairMap(r sourceRow) map[string]string {
 		m[p.key] = p.value
 	}
 	return m
+}
+
+// rowFile is what one row file's writer passes the shared write shell: how the
+// file is read into its records of type T, how those records become rows, and
+// the text of the error when the written file does not read back as given.
+// wrap, when set, is applied to every error before the read-back check.
+type rowFile[T any] struct {
+	parse    func([]byte) (T, error)
+	rows     func(T) ([]sourceRow, error)
+	mismatch string
+	wrap     func(error) error
+}
+
+// writeRowFile is the one shell of the row files' writers: source read, made
+// to hold given by writeRows, read again, and the rows read back checked
+// against the rows given.
+func writeRowFile[T any](source []byte, given T, f rowFile[T]) ([]byte, error) {
+	fail := func(err error) error {
+		if f.wrap != nil {
+			return f.wrap(err)
+		}
+		return err
+	}
+	before, err := f.parse(source)
+	if err != nil {
+		return nil, fail(err)
+	}
+	was, err := f.rows(before)
+	if err != nil {
+		return nil, fail(err)
+	}
+	after, err := f.rows(given)
+	if err != nil {
+		return nil, fail(err)
+	}
+	out, err := writeRows(source, was, after, func(key string) string { return key })
+	if err != nil {
+		return nil, fail(err)
+	}
+	back, err := f.parse(out)
+	if err != nil {
+		return nil, fail(err)
+	}
+	again, err := f.rows(back)
+	if err != nil {
+		return nil, fail(err)
+	}
+	if !sameRows(again, after) {
+		return nil, errors.New(f.mismatch)
+	}
+	return out, nil
 }
 
 // sameRows reports whether a and b are the same rows in the same order by

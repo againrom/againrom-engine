@@ -11,34 +11,14 @@ import (
 // but for the keys it changes. A condition the source does not hold, its Line
 // zero, is appended; one d lacks leaves with its table.
 func writeCompanions(rel string, source []byte, d Data) ([]byte, error) {
-	before, err := ParseCompanions("", rel, source)
-	if err != nil {
-		return nil, err
-	}
-	was, err := companionSourceRows(before.Joins)
-	if err != nil {
-		return nil, err
-	}
-	after, err := companionSourceRows(d.Companions.Joins)
-	if err != nil {
-		return nil, err
-	}
-	out, err := writeRows(source, was, after, func(key string) string { return key })
-	if err != nil {
-		return nil, err
-	}
-	back, err := ParseCompanions("", rel, out)
-	if err != nil {
-		return nil, err
-	}
-	again, err := companionSourceRows(back.Joins)
-	if err != nil {
-		return nil, err
-	}
-	if !sameRows(again, after) {
-		return nil, fmt.Errorf("%s: the written rows do not read back as the rows given", rel)
-	}
-	return out, nil
+	return writeRowFile(source, d.Companions.Joins, rowFile[[]CompanionJoin]{
+		parse: func(b []byte) ([]CompanionJoin, error) {
+			c, err := ParseCompanions("", rel, b)
+			return c.Joins, err
+		},
+		rows:     companionSourceRows,
+		mismatch: rel + ": the written rows do not read back as the rows given",
+	})
 }
 
 // companionSourceRows is the conditions as the row writer sees them: a kept

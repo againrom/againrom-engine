@@ -18,34 +18,12 @@ type SettingData struct {
 // for the keys it changes. A setting the source does not hold is appended;
 // one d lacks leaves with its table.
 func writeSettings(rel string, source []byte, d Data) ([]byte, error) {
-	before, err := ParseSettings(source)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", rel, err)
-	}
-	was, err := settingSourceRows(before)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", rel, err)
-	}
-	after, err := settingSourceRows(d.Settings.Settings)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", rel, err)
-	}
-	out, err := writeRows(source, was, after, func(key string) string { return key })
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", rel, err)
-	}
-	back, err := ParseSettings(out)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", rel, err)
-	}
-	again, err := settingSourceRows(back)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", rel, err)
-	}
-	if !sameRows(again, after) {
-		return nil, fmt.Errorf("%s: the written rows do not read back as the rows given", rel)
-	}
-	return out, nil
+	return writeRowFile(source, d.Settings.Settings, rowFile[[]Setting]{
+		parse:    ParseSettings,
+		rows:     settingSourceRows,
+		mismatch: rel + ": the written rows do not read back as the rows given",
+		wrap:     func(err error) error { return fmt.Errorf("%s: %w", rel, err) },
+	})
 }
 
 // settingSourceRows is the settings as the row writer sees them: a setting is

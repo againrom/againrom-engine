@@ -12,8 +12,8 @@ func TestModCharactersUseTheKindAndRowWriter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(writer), "writeRows(") {
-		t.Fatal("characters must use the shared row writer")
+	if !strings.Contains(string(writer), "writeRowFile(") {
+		t.Fatal("characters must use the shared row file writer")
 	}
 	for _, dir := range []string{"../../pkg/mod", "../../pkg/game"} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
