@@ -37,10 +37,12 @@ type editorPackageSpec struct {
 
 type editorRouteSpec struct {
 	After, Guest, Chapter, Gold int
-	Party                       []mod.GuestMember
-	AutoGetMission              *int
-	MainParty                   bool
-	Class, Sex                  string
+	// Number is the mission number the kind had; 0 keeps the current one.
+	Number         int
+	Party          []mod.GuestMember
+	AutoGetMission *int
+	MainParty      bool
+	Class, Sex     string
 }
 
 func (p *editorPackageSpec) swapRoute() {
@@ -52,15 +54,34 @@ func (p *editorPackageSpec) swapRoute() {
 		n := *v
 		return &n
 	}
-	kept := &editorRouteSpec{After: p.After, Guest: p.Guest, Chapter: p.Chapter, Gold: p.Gold, Party: party(p.Party),
+	kept := &editorRouteSpec{Number: p.Number, After: p.After, Guest: p.Guest, Chapter: p.Chapter, Gold: p.Gold, Party: party(p.Party),
 		AutoGetMission: auto(p.AutoGetMission), MainParty: p.MainParty, Class: p.Class, Sex: p.Sex}
 	next := editorRouteSpec{}
 	if p.Kept != nil {
 		next = *p.Kept
 	}
 	p.After, p.Guest, p.Chapter, p.Gold = next.After, next.Guest, next.Chapter, next.Gold
+	if next.Number != 0 {
+		p.Number = next.Number
+	}
 	p.Party, p.AutoGetMission, p.MainParty = party(next.Party), auto(next.AutoGetMission), next.MainParty
 	p.Class, p.Sex, p.Kept = next.Class, next.Sex, kept
+}
+
+// defaultGuestRoute gives a package that has no guest route the installed
+// campaign's own guest mission: its number, the won mission it follows, its
+// companion and its town. A guest row needs After of 1 or more to be written.
+func (s *mapInspectionEdits) defaultGuestRoute(p *editorPackageSpec) {
+	x := s.inspector
+	if x.archives == nil || x.archives.Containers == nil {
+		return
+	}
+	if c, err := LoadCampaign(x.archives.Containers); err == nil {
+		if m, err := testPlayGuest(c, x.archives.Containers); err == nil {
+			p.Number = m.Number
+			p.After, p.Guest, p.Chapter = m.After, m.Guest, m.Chapter
+		}
+	}
 }
 
 type editorWorkspaceState struct {
@@ -181,12 +202,8 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 		}
 	}
 	s.bindWorkspaceMod(w, s.source)
-	if w.Package.Number == 0 && x.archives != nil && x.archives.Containers != nil {
-		if c, err := LoadCampaign(x.archives.Containers); err == nil {
-			if m, err := testPlayGuest(c, x.archives.Containers); err == nil {
-				w.Package.Number, w.Package.After, w.Package.Guest, w.Package.Chapter = m.Number, m.After, m.Guest, m.Chapter
-			}
-		}
+	if w.Package.Number == 0 {
+		s.defaultGuestRoute(&w.Package)
 	}
 	if labels, err := x.mapLabels(s.source); err != nil {
 		s.labelsUnread = true
@@ -626,6 +643,9 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 		if value != p.Kind {
 			p.Kind = value
 			p.swapRoute()
+			if value == mod.MissionGuest && p.After == 0 && p.Guest == 0 && len(p.Party) == 0 {
+				s.defaultGuestRoute(p)
+			}
 		}
 	case "class", "sex":
 		word, ok := s.inspector.editorTables().heroWord(key, value)
