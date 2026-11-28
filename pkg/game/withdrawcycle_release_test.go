@@ -18,7 +18,7 @@ const releaseWithdrawalMission = 41
 // TestReleaseRangedWithdrawalLetsItsLoadedShotResolveBeforeItFlees drives the
 // party's first hero at a shipped ranged withdrawer through ordinary play: one
 // attack command, then production ticks. The first full tick at which the
-// withdrawal tail fires on a creature holding a loaded attack cycle must leave
+// withdrawal tail fires on a creature whose wind-up is still ahead must leave
 // that cycle alone, the creature must stand until its shot has resolved, and
 // its flee walk must start only after the cycle has ended (AI-WITHDRAW-028,
 // AI-RETREAT-272, AI-ORDER-039, HERO-CADENCE-112).
@@ -90,7 +90,15 @@ func TestReleaseRangedWithdrawalLetsItsLoadedShotResolveBeforeItFlees(t *testing
 			cmds = nil
 			cur := view(w, c.id)
 			for _, d := range decisions {
-				if d.Before.ID != c.id || decisionTick != 0 || !d.Before.HasAttackTarget || d.Before.AttackPhase == sim.AttackReady {
+				if d.Before.ID != c.id || decisionTick != 0 || !d.Before.HasAttackTarget {
+					continue
+				}
+				// Recovery and boundary turns owe no shot (AI-375, HERO-CADENCE-112).
+				if d.Before.AttackPhase != sim.AttackCharging && d.Before.AttackPhase != sim.AttackCasting {
+					continue
+				}
+				// A refused flee cell writes no destination: no flee to order.
+				if !d.After.HasTarget && d.After.HasAttackTarget && d.After.AttackPhase == d.Before.AttackPhase && d.After.AttackCountdown == d.Before.AttackCountdown {
 					continue
 				}
 				decisionTick, held = w.Tick(), cur
