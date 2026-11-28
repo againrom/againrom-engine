@@ -1452,7 +1452,7 @@ func (f *FrontEnd) missionOpenerMode(n int, party []mapload.PartyMember, snap *S
 // new game's candidate or the running town.
 func (f *FrontEnd) campaignFill() mapEntry {
 	e := campaignEntry()
-	e.seatCandidate = func(c *restoreCandidate, r *missionRequest) error {
+	e.guestCandidate = func(c *restoreCandidate, r *missionRequest) error {
 		if m := newMissionIdentity(r.n, nil, tableMissions(f.Table)).declared(); m != nil {
 			if _, refused := f.startGuestMission(r.n, nil, m, r.party, c); refused != "" {
 				return fmt.Errorf("%s", refused)
@@ -1461,7 +1461,7 @@ func (f *FrontEnd) campaignFill() mapEntry {
 		r.town = c.town
 		return nil
 	}
-	e.seatParty = func(r *missionRequest) error {
+	e.guestParty = func(r *missionRequest) error {
 		if !r.fresh() {
 			return nil
 		}

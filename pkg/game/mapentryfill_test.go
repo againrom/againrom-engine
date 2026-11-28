@@ -3,12 +3,11 @@ package game
 import (
 	"testing"
 
-	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
 )
 
 // Both fills enter through the one entry body; each answers with its own
-// admission and its own advance.
+// advance.
 func TestMapEntryReadsItsFillWhicheverFilledIt(t *testing.T) {
 	address, ok := MissionMap(10)
 	if !ok {
@@ -16,44 +15,43 @@ func TestMapEntryReadsItsFillWhicheverFilledIt(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name string
-		fill func(admitted, advanced *int) mapEntry
+		fill func(advanced *int) mapEntry
 	}{
-		{"campaign", func(admitted, advanced *int) mapEntry { return wrapFill(campaignEntry(), admitted, advanced) }},
-		{"session", func(admitted, advanced *int) mapEntry {
+		{"campaign", func(*int) mapEntry { return campaignEntry() }},
+		{"session", func(advanced *int) mapEntry {
 			s := &mapSession{entry: MapEntry{Source: address}, end: func(*Mission) string { return "" }}
 			f := sessionEntry(s)
 			f.mapFile = mapInContainer
-			return wrapFill(f, admitted, advanced)
+			own := f.own
+			f.own = func(ms *Mission, d ui.MapAdvance) ui.MapAdvance {
+				*advanced++
+				return own(ms, d)
+			}
+			return f
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEntryFixture(t, &recordingAudio{})
-			var admitted, advanced int
+			var advanced int
+			ports := e.ports
+			if tc.name == "campaign" {
+				through := ports.advance
+				ports.advance = func(n int, ms *Mission, d ui.MapAdvance) ui.MapAdvance {
+					advanced++
+					return through(n, ms, d)
+				}
+			}
 			r := e.request()
-			r.fill = tc.fill(&admitted, &advanced)
-			p, err := enterMission(r, e.ports)
+			r.fill = tc.fill(&advanced)
+			p, err := enterMission(r, ports)
 			if err != nil {
 				t.Fatalf("enterMission: %v", err)
 			}
-			if admitted != 1 || advanced != 1 || p.advance == nil {
-				t.Fatalf("admitted %d advanced %d, want one each", admitted, advanced)
+			if p.viewer == nil || advanced != 1 || p.advance == nil {
+				t.Fatalf("viewer %v advanced %d, want a viewer and one advance", p.viewer, advanced)
 			}
 		})
 	}
-}
-
-// wrapFill counts the calls the entry body makes into f.
-func wrapFill(f mapEntry, admitted, advanced *int) mapEntry {
-	admit, advance := f.admit, f.advance
-	f.admit = func(rules campaignService, r missionRequest) (string, mapload.Difficulty, error) {
-		*admitted++
-		return admit(rules, r)
-	}
-	f.advance = func(p missionPorts, n int, ms *Mission, d ui.MapAdvance) ui.MapAdvance {
-		*advanced++
-		return advance(p, n, ms, d)
-	}
-	return f
 }
 
 // A session's leave commits through the session's own end and carries nothing
@@ -65,7 +63,7 @@ func TestSessionEntryCommitsThroughItsOwnEnd(t *testing.T) {
 		return ui.NoticeToMapList, "", nil
 	}
 	ports := missionPorts{session: &CampaignSession{}}
-	advance := sessionEntry(s).advance(ports, 0, &Mission{}, driver)
+	advance := sessionEntry(s).advances(ports, 0, &Mission{}, driver)
 	dest, msg, _ := advance(ui.NoticeLeave)
 	if dest != ui.NoticeToCharacters || msg != "written" || ended != 1 {
 		t.Fatalf("dest %v msg %q ended %d", dest, msg, ended)

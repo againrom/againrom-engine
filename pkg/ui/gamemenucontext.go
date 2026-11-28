@@ -18,20 +18,25 @@ type QuestObjective struct {
 
 const NoObjectiveMark = -1
 
-// GameMenuExit is the body of the menu's exit row on a map. It is given the
-// map's advance seam and reports whether it took the exit, with the notice
-// destination it reached.
-type GameMenuExit func(advance MapAdvance) (dest NoticeDest, msg string, open MapOpener, taken bool)
+// GameMenuExit says what the menu's exit row does on a map. The zero value
+// takes no exit of its own.
+type GameMenuExit uint8
 
-// GameMenuExitToMain takes no exit of its own: the row goes on to the main menu.
-func GameMenuExitToMain(MapAdvance) (NoticeDest, string, MapOpener, bool) {
-	return 0, "", nil, false
-}
+const (
+	// GameMenuExitToMain takes no exit of its own: the row goes on to the main menu.
+	GameMenuExitToMain GameMenuExit = iota
+	// GameMenuExitLeavesMap ends a multiplayer session's map through the advance
+	// seam, taken when that answers the character list.
+	GameMenuExitLeavesMap
+)
 
-// GameMenuExitLeavesMap ends a multiplayer session's map through the advance
-// seam, taken when that answers the character list.
-func GameMenuExitLeavesMap(advance MapAdvance) (NoticeDest, string, MapOpener, bool) {
-	dest, msg, open := advance(NoticeLeave)
+// take is the one exit body. It is given the map's advance seam and reports
+// whether it took the exit, with the notice destination it reached.
+func (x GameMenuExit) take(advance MapAdvance) (dest NoticeDest, msg string, open MapOpener, taken bool) {
+	if x != GameMenuExitLeavesMap {
+		return 0, "", nil, false
+	}
+	dest, msg, open = advance(NoticeLeave)
 	return dest, msg, open, dest == NoticeToCharacters
 }
 

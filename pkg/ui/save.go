@@ -600,11 +600,10 @@ func defaultMenuKeyEncode(r rune) (byte, bool) {
 // the map screen's advance seam ends the session and answers the character
 // list. It reports whether the exit was taken so.
 func (f *flow) leaveSession() bool {
-	exit := f.menuContext.Exit
-	if exit == nil || f.advance == nil || f.menuBack != ScreenMap {
+	if f.advance == nil || f.menuBack != ScreenMap {
 		return false
 	}
-	dest, msg, open, taken := exit(f.advance)
+	dest, msg, open, taken := f.menuContext.Exit.take(f.advance)
 	if !taken {
 		return false
 	}

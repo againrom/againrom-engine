@@ -49,8 +49,8 @@ func TestScriptGatesReadTheExtendedRow(t *testing.T) {
 		}
 	}
 	check(scriptprofile.ExtendedOps)
-	for op, want := range map[scriptprofile.OpID]bool{{true, scriptprofile.UnitLeftCellOp}: false, {true, scriptprofile.ReadGlobalOp}: true,
-		{false, scriptprofile.SetGlobalOp}: true, {false, scriptprofile.TeleportCellOp}: true} {
+	for op, want := range map[scriptprofile.OpID]bool{{Condition: true, ID: scriptprofile.UnitLeftCellOp}: false, {Condition: true, ID: scriptprofile.ReadGlobalOp}: true,
+		{Condition: false, ID: scriptprofile.SetGlobalOp}: true, {Condition: false, ID: scriptprofile.TeleportCellOp}: true} {
 		if runsOn(t, op, false) != want {
 			t.Errorf("op %#x on the original machine moved from %v", op.ID, want)
 		}
