@@ -197,8 +197,8 @@ func (w *World) armPatrol(i int) {
 		return // guard left an order that is neither idle nor the idle turn
 	}
 
-	if e.X == e.legX() && e.Y == e.legY() {
-		e.PatrolLeg ^= 1 // step 3
+	if ring := entityPatrolRing(e); ring.onNode(cellOf(e)) {
+		e.PatrolLeg = uint8(ring.next()) // step 3
 	}
 	if !held || heldX != legX || heldY != legY {
 		w.clearTurnUnlessCasting(i)

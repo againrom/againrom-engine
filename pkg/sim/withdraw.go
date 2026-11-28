@@ -338,7 +338,7 @@ func (w *World) withdrawalHostiles(i int, radius int64) []int {
 			continue
 		}
 		candidate := w.entities[ci]
-		if candidate.OffMap || !candidate.OrdinaryTargetable() || !w.hostileTo(&self, &candidate) || w.withdrawalHidden(i, ci) {
+		if !w.standingFoe(self.Owner, &candidate) || w.withdrawalHidden(i, ci) {
 			continue
 		}
 		out = withdrawListBodies[w.game.withdrawList](out, ci, centre, &candidate, radius)

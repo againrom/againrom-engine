@@ -25,8 +25,7 @@ func (w *World) engagedFoes(owner uint32, members []int) []int {
 	var foes []int
 	add := func(fi int) {
 		f := w.entities[fi]
-		if f.OffMap || f.InLife(LifeDecaying) || !f.OrdinaryTargetable() || !w.relations.Hostile(owner, f.Owner) ||
-			containsIndex(foes, fi) {
+		if !w.standingFoe(owner, &f) || f.InLife(LifeDecaying) || containsIndex(foes, fi) {
 			return
 		}
 		foes = append(foes, fi)

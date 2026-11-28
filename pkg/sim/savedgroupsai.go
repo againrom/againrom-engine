@@ -179,27 +179,15 @@ func (w *World) savedGuard(i int, o *SavedActorOrder) {
 		binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
 	}
 	e.PostX, e.PostY = int32(o.Raw[0]), int32(o.Raw[1])
-	// The block scan is postEngage (guardarm.go, 1141): one body for the two
-	// sides of this routine, the original-runtime one here and the per-actor
-	// one the actor layer reaches. Its filter, its ordering and its
-	// engage-then-continue shape are this scan's own, lifted whole.
-	if w.postRefused(i, cell{x: e.PostX, y: e.PostY}) {
-		if postLeashed(*e) {
-			binary.LittleEndian.PutUint16(o.Raw[10:], binary.LittleEndian.Uint16(o.Raw[:]))
-			w.savedMove(i, o)
-		}
-		return
-	}
-	if w.postEngage(i, cell{x: e.PostX, y: e.PostY}) {
+	switch w.guardDecide(i) {
+	case guardEngaged:
 		o.Raw[8] = 5
-		return
-	}
-	if e.X != e.PostX || e.Y != e.PostY {
+	case guardReturn:
 		binary.LittleEndian.PutUint16(o.Raw[10:], binary.LittleEndian.Uint16(o.Raw[:]))
 		w.savedMove(i, o)
-		return
+	case guardAcquire:
+		w.savedAcquire(i, o)
 	}
-	w.savedAcquire(i, o)
 }
 
 // AI-MOVE-023's group arm has its own arrival/acquire latch. The actor-state

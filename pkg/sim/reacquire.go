@@ -37,7 +37,7 @@ func (w *World) reacquisitionVictim(i int) int {
 	var living, bodies []int
 	for _, ci := range admitted {
 		c := w.entities[ci]
-		if !c.OrdinaryTargetable() || !w.hostileTo(&self, &c) || w.invisibleToActor(i, ci) || w.targetVetoed(i, ci) {
+		if !w.standingFoe(self.Owner, &c) || w.invisibleToActor(i, ci) || w.targetVetoed(i, ci) {
 			continue
 		}
 		if c.Living() {

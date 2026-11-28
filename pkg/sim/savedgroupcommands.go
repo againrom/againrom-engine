@@ -290,7 +290,6 @@ func (w *World) syncSavedPost(i int) {
 
 func (w *World) setSavedPatrol(members []int, point cell) {
 	x, y := w.bounds.clamp(point.x, point.y)
-	dst := uint16(x) | uint16(y)<<8
 	for _, i := range members {
 		w.clearOrder(i)
 		e := &w.entities[i]
@@ -305,10 +304,7 @@ func (w *World) setSavedPatrol(members []int, point cell) {
 		o := w.ensureSavedOrder(i)
 		o.State = 0xa
 		o.authorNative()
-		o.Patrol = []uint16{uint16(e.X) | uint16(e.Y)<<8, dst}
-		binary.LittleEndian.PutUint16(o.Raw[:], o.Patrol[0])
-		binary.LittleEndian.PutUint16(o.Raw[2:], dst)
-		binary.LittleEndian.PutUint32(o.Raw[4:], 0)
+		patrolOrderFields(o, *e, true)
 		o.Raw[8] = 0
 	}
 }

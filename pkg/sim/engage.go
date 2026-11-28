@@ -365,19 +365,13 @@ func (w *World) groupCandidates(g aiGroup, consume bool) []int {
 		// actor is no longer in that list. The test stands FIRST, before sight: a
 		// unit that is not on the map is not somewhere the stamp could show or
 		// fail to show.
-		if c.OffMap {
+		if !w.standingFoe(decider.Owner, c) {
 			continue
 		}
 		if !w.sightShows(stamp, cellOf(c)) {
 			continue
 		}
 		if !w.perceives(perception{purpose: perceiveGroup, members: g.members, target: i}) {
-			continue
-		}
-		if !w.hostileTo(&decider, c) {
-			continue
-		}
-		if !c.OrdinaryTargetable() {
 			continue
 		}
 		if c.InLife(LifeDecaying) {

@@ -52,8 +52,8 @@ func (w *World) postCandidates(i int, post cell) []int {
 	living := !w.game.postKeepsDying
 	radius := w.fleeRadius(i)
 	for ci, candidate := range w.entities {
-		if ci == i || candidate.OffMap || !candidate.OrdinaryTargetable() || living && candidate.InLife(LifeDecaying) ||
-			!w.hostileTo(&w.entities[i], &candidate) || post.chebyshevTo(cellOf(&candidate)) > radius {
+		if ci == i || !w.standingFoe(w.entities[i].Owner, &candidate) || living && candidate.InLife(LifeDecaying) ||
+			post.chebyshevTo(cellOf(&candidate)) > radius {
 			continue
 		}
 		out = append(out, ci)
@@ -74,6 +74,39 @@ func postLeashed(e Entity) bool {
 	return cellOf(&e).chebyshevTo(cell{x: e.PostX, y: e.PostY}) >= int64(e.ScanRange)
 }
 
+// guardVerdict is what the block scan decides for one guarding actor whose
+// post is already on the entity: nothing to write, an engaged victim, a walk
+// to the post, or the standing acquisition.
+type guardVerdict uint8
+
+const (
+	guardHold guardVerdict = iota
+	guardEngaged
+	guardReturn
+	guardAcquire
+)
+
+// guardDecide is the one guard decision: the per-actor arm and the
+// original-runtime savedGuard each apply its verdict to their own order
+// state. The engage it makes is part of the verdict.
+func (w *World) guardDecide(i int) guardVerdict {
+	e := &w.entities[i]
+	post := cell{x: e.PostX, y: e.PostY}
+	if w.postRefused(i, post) {
+		if postLeashed(*e) {
+			return guardReturn
+		}
+		return guardHold
+	}
+	if w.postEngage(i, post) {
+		return guardEngaged
+	}
+	if e = &w.entities[i]; e.X != e.PostX || e.Y != e.PostY {
+		return guardReturn
+	}
+	return guardAcquire
+}
+
 func (w *World) armGuard(i int) {
 	if w.entities[i].OffMap || w.castHolds(i, waitCastAction) || w.stoneCursed(i) {
 		return
@@ -82,20 +115,12 @@ func (w *World) armGuard(i int) {
 	if e.PostX == 0 && e.PostY == 0 {
 		e.PostX, e.PostY = e.X, e.Y
 	}
-	if w.postRefused(i, cell{x: e.PostX, y: e.PostY}) {
-		if postLeashed(*e) {
-			w.guardWalkHome(i)
-		}
-		return
-	}
-	if w.postEngage(i, cell{x: e.PostX, y: e.PostY}) {
-		return
-	}
-	if e.X != e.PostX || e.Y != e.PostY {
+	switch w.guardDecide(i) {
+	case guardReturn:
 		w.guardWalkHome(i)
-		return
+	case guardAcquire:
+		w.acquireStanding(i)
 	}
-	w.acquireStanding(i)
 }
 
 // guardWalkHome is the arm's empty-block tail (`AI-GUARD-012`, `L00334`;

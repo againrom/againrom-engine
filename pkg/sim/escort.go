@@ -184,20 +184,14 @@ func (w *World) coverEngage(i, ti int) {
 	group := w.groupLivingMembers(subject.Owner, effectiveGroup(&subject))
 	for ci := range w.entities {
 		c := w.entities[ci]
-		if ci == i || ci == ti || c.OffMap {
+		if ci == i || ci == ti || !w.standingFoe(subject.Owner, &c) {
 			continue
 		}
 		if cellOf(&c).chebyshevTo(cellOf(&subject)) > radius {
 			continue
 		}
-		if !w.hostileTo(&subject, &c) {
-			continue
-		}
 		if lawDomain(c.Domain) == 3 && w.attackRange(ti) < 2 ||
 			!w.perceives(perception{purpose: perceiveGroup, members: group, target: ci, detect: detectEdge}) {
-			continue
-		}
-		if !c.OrdinaryTargetable() {
 			continue
 		}
 		cands = append(cands, ci)
@@ -281,10 +275,7 @@ func (w *World) actorCandidates(i int) ([]int, []int) {
 	var live, dead []int
 	for ci := range w.entities {
 		c := w.entities[ci]
-		if c.OffMap || !w.sightShows(stamp, cellOf(&c)) || !w.hostileTo(&decider, &c) {
-			continue
-		}
-		if !c.OrdinaryTargetable() {
+		if !w.standingFoe(decider.Owner, &c) || !w.sightShows(stamp, cellOf(&c)) {
 			continue
 		}
 		if c.InLife(LifeDecaying) || w.game.orders.idleRanking == targetIdleDistance && !c.Living() {
