@@ -171,8 +171,9 @@ func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle
 
 func (mw *mapWorld) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool) {
 	var party []mapload.PartyMember
+	var player data.FigureDir
 	if mw.mission != nil {
-		party = mw.mission.party
+		party, player = mw.mission.party, mw.mission.heroDir
 	}
 	r := speakerResolver{
 		src: mw.archive(), units: mw.units, npcFaces: mw.npcFaces,
@@ -186,6 +187,7 @@ func (mw *mapWorld) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool
 			actors: mw.speakerActors,
 			alive:  mw.entityAlive,
 			worn:   mw.equipmentOf,
+			player: player,
 		}),
 	}
 	if mw.invSubjectSet {
@@ -212,6 +214,9 @@ func (mw *mapWorld) entityAlive(id sim.EntityID) bool {
 func (mw *mapWorld) playerFigureDir() (data.FigureDir, bool) {
 	if mw.mission == nil {
 		return "", false
+	}
+	if mw.mission.heroDir != "" {
+		return mw.mission.heroDir, true
 	}
 	return playerDirection(mw.mission.party)
 }

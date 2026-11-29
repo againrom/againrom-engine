@@ -796,6 +796,9 @@ type missionNotices struct {
 	src    entrySource
 	party  []mapload.PartyMember
 	ids    []sim.EntityID
+	// heroDir is the figure directory of the hero a guest mission was started
+	// for when its party leaves that hero out; empty otherwise (speakerWorld).
+	heroDir data.FigureDir
 	// entryCount is the prefix minted at mission entry. Joined map actors live
 	// in the world bytes of an in-mission save and must not be minted a second
 	// time from Snapshot.Party when that save is restored.

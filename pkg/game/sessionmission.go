@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -85,6 +86,16 @@ func (id missionIdentity) mapMission() *mod.Mission {
 		return id.own
 	}
 	return id.replaced
+}
+
+// heroDir is the figure directory of the hero the mission was started for,
+// when it is the guest's link and its party leaves the hero out; otherwise
+// empty, and the party's marked hero is the player's character.
+func (id missionIdentity) heroDir() data.FigureDir {
+	if !id.guest || id.record.hero == nil || !id.record.leavesHeroOut() {
+		return ""
+	}
+	return data.FigureDir(id.record.hero.FigureDir)
 }
 
 // entry is the party and purse the guest's mission opens with.
@@ -179,6 +190,13 @@ func (t *Town) takeGuestJoining(chapter, npc int) (mapload.PartyMember, bool) {
 // playing reports that mission n is the guest's mission, still under way.
 func (g *guestMission) playing(n int) bool {
 	return g != nil && g.stash != nil && g.mission.Number == n
+}
+
+// leavesHeroOut reports that the link under way is a mod mission whose declared
+// party names no main hero, so its first member leads in his place.
+func (g *guestMission) leavesHeroOut() bool {
+	m := g.mission
+	return !m.Campaign() && len(m.Party) != 0 && !slices.ContainsFunc(m.Party, func(p mod.GuestMember) bool { return p.Hero })
 }
 
 // returnMission is the mission whose return the world map shows after mission

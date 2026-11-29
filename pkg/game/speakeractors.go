@@ -272,10 +272,16 @@ func playerDirection(party []mapload.PartyMember) (data.FigureDir, bool) {
 
 // speakerWorld is a live world's answer to the cast: the candidates it holds
 // (placements and party actors), whether each is alive and what each wears.
+//
+// player is the figure directory of the hero the mission was started for when
+// its party leaves that hero out, and empty when the party's marked hero is the
+// player's character. It stands for the player in the `MySex` and `MyClass`
+// terms, so a guest mission speaks for the hero the player chose.
 type speakerWorld struct {
 	actors []speakerActor
 	alive  func(sim.EntityID) bool
 	worn   func(sim.EntityID) data.Equipment
+	player data.FigureDir
 }
 
 // newSpeakerCast is the one constructor of a cast. The player's direction is
@@ -287,6 +293,9 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 	c.playerDir, c.hasPlayer = playerDirection(party)
 	if w != nil {
 		c.actors, c.alive, c.worn = w.actors, w.alive, w.worn
+		if w.player != "" {
+			c.playerDir, c.hasPlayer = w.player, true
+		}
 		return c
 	}
 	c.alive = func(sim.EntityID) bool { return true }

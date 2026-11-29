@@ -737,6 +737,11 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 	if missions.Follows(m.Number) {
 		p := mapload.StartingHero(f.Carried)
 		g.hero = &guestHero{Mage: p.Mage, FigureDir: p.FigureDir}
+	} else if g.leavesHeroOut() {
+		// The hero is in no member of the party, and the waiting party keeps
+		// his kind for the speakers whose face depends on it.
+		k := mapload.StartingHeroKind(mapload.HeroHold{Party: waiting})
+		g.hero = &guestHero{Mage: k.Mage(), FigureDir: string(data.FigureDirFor(k.Mage(), k.Female()))}
 	}
 	// Only a campaign mission's party waits where the campaign stands.
 	waits := assigned != nil && m.Campaign()

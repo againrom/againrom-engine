@@ -46,6 +46,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Mod editor: inn rows now stand on the Towns page and the campaign graph, and can wait for won missions.
 - [ROM2] Map editor: a second-game unit opens the same unit window as a first-game unit.
 - [ROM2] Map editor: a dialogue speaker can be picked by clicking a unit on a second-game map.
+- [ROM1] Mods and map editor: a guest mission without the main hero gives the traitor mage, the monk and the prisoner the faces the chosen hero kind gives, as in the campaign with that hero.
 
 ## 0.163.0
 
