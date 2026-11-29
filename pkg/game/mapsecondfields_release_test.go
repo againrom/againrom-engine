@@ -16,6 +16,53 @@ import (
 	"againrom/pkg/ui"
 )
 
+func TestReleaseSecondSackItemChoicesAreGroupedAndPictured(t *testing.T) {
+	x := installedInspector(t)
+	sources, raws := installedSecondMaps(t, x)
+	pick := -1
+	for i, raw := range raws {
+		if f := readSecondFacts(t, raw); len(f.sackOwner) > 0 {
+			pick = i
+			break
+		}
+	}
+	if pick < 0 {
+		t.Fatal("no installed map holds a sack")
+	}
+	d, err := x.Open(sources[pick])
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := d.Edits.(*mapInspectionEdits)
+	offer := host.fieldChoiceOffer(fieldChoiceAsk{kind: ui.KindSack, index: 0, key: "item1"})
+	seen := map[int64]int{}
+	for i, g := range offer.Groups {
+		if g.Block == "" || len(g.Values) == 0 {
+			t.Fatalf("group %d is empty: %+v", i, g)
+		}
+		for _, v := range g.Values {
+			seen[v]++
+		}
+	}
+	items, pictured := 0, 0
+	pics := offer.Pictures(offer.Choices)
+	for _, c := range offer.Choices {
+		if c.Value <= 0 || c.Value > 65535 {
+			continue
+		}
+		items++
+		if seen[c.Value] != 1 {
+			t.Fatalf("code %#x is in %d groups", c.Value, seen[c.Value])
+		}
+		if pics[c.Value] != nil {
+			pictured++
+		}
+	}
+	if items < 400 || pictured != items {
+		t.Fatalf("items=%d pictured=%d", items, pictured)
+	}
+}
+
 func TestReleaseSecondMapEditsUnitStructureAndSackFields(t *testing.T) {
 	x := installedInspector(t)
 	sources, raws := installedSecondMaps(t, x)
