@@ -479,10 +479,10 @@ func (e *MapEditor) menuDropdown(entry barEntry, open bool) dropdown {
 	return d
 }
 
-const menuRows = 13
-
+// fitMenuList gives a bar menu every row it has; fitList cuts that to the
+// room the window leaves, and only then does the list scroll.
 func (e *MapEditor) fitMenuList(d dropdown, list *Picker, search bool) dropdown {
-	limit := menuRows
+	limit := list.Len()
 	if search {
 		limit = searchRows
 	}

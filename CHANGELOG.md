@@ -38,6 +38,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A unit hit by the Darkness it cast itself records the map's corner cell as the cell to run to, where it used to record its own cell (second game, English build, Medium).
 - [BASE] A unit on a map whose owner is not on the map's player list is no longer placed in the mission; the map editor warns about such a unit when saving.
 - [BASE] Map editor: changing a mission's package kind to guest gives a draft that saves again, instead of an error that its after value is 0.
+- [BASE] Editor: the Tools block shows every entry without a scroll bar.
 
 ## 0.163.0
 

@@ -54,7 +54,7 @@ func TestMapTabCloseTargetsItsOwnMap(t *testing.T) {
 	}
 }
 
-func TestEditorToolsMenuPagesAfterThirteenRows(t *testing.T) {
+func TestEditorToolsMenuShowsLastRowWithoutScrolling(t *testing.T) {
 	e, _, _ := terrainEditor(t)
 	e.Layout(1920, 1080)
 	chromeClick(e, barPoint(t, e, "tools"))
@@ -64,20 +64,12 @@ func TestEditorToolsMenuPagesAfterThirteenRows(t *testing.T) {
 	}
 	d := e.menuDropdown(b, true)
 	last, ok := e.MenuRow("tools", "randomheights")
-	if !ok || d.Rows != 13 || d.List.Len() <= d.Rows {
+	if !ok || d.Rows != d.List.Len() {
 		t.Fatalf("Tools shows %d of %d rows", d.Rows, d.List.Len())
 	}
-	query := ControlQuery{Role: ControlMenuRow, N: last}
-	if _, ok := e.FindControl(query); ok {
-		t.Fatal("the last action appears on the first page")
-	}
-	p := center(d.listBox(e.bodyFont()).Row(0))
-	for range d.List.Len() {
-		e.Pointer(Input{CursorX: p.X, CursorY: p.Y, WheelY: -1}, time.Time{})
-	}
-	r, ok := e.FindControl(query)
+	r, ok := e.FindControl(ControlQuery{Role: ControlMenuRow, N: last})
 	if !ok {
-		t.Fatal("the last action could not be reached by scrolling")
+		t.Fatal("the last action is not on the first page")
 	}
 	chromeClick(e, center(r))
 	if e.prompt.kind != promptSeed || e.prompt.scope != "randomheights" {
