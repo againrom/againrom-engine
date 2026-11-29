@@ -78,6 +78,7 @@ type editRow struct {
 	// admissions are the format's cell admission rows; nil: the shared ones.
 	admissions map[admissionKey]cellAdmission
 	// The inspection of the first game's authoring model.
+	unitWindow     bool
 	unitOverrides  bool // a unit's lines show the overrides of its definition
 	spellSets      bool // cell spells group into sets, and go with their object
 	playerRecords  bool // the Players window lists the player's fields, not a raw record
@@ -115,7 +116,7 @@ var editRows = map[alm.Format]*editRow{
 		allRules:      true,
 		guestTest:     true,
 		testMission:   func(x *MapInspector, _ string) (mod.Mission, error) { return x.testPlayGuestMission() },
-		unitOverrides: true, spellSets: true, playerRecords: true, structureOwner: true, storedKeys: true, playableRing: true, workspace: true,
+		unitWindow:    true, unitOverrides: true, spellSets: true, playerRecords: true, structureOwner: true, storedKeys: true, playableRing: true, workspace: true,
 		marks: mapload.FirstMarks,
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
@@ -138,6 +139,7 @@ var editRows = map[alm.Format]*editRow{
 		structureName:  (*MapInspector).structureCatalogLine,
 		playerRecords:  true,
 		structureOwner: true,
+		unitWindow:     true,
 		refusal:        "editor.map.secondtool", scriptRefusal: "editor.map.secondscript", undecoded: "editor.map.secondundecoded",
 		unstated: "editor.map.secondunstated",
 		// A new player takes the roster's defaults; a type-9 record takes the
@@ -160,6 +162,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionFieldSet](), reflect.TypeFor[ui.InspectionTextFields](),
 			reflect.TypeFor[ui.InspectionSelection](), reflect.TypeFor[ui.InspectionGroups](),
 			reflect.TypeFor[ui.InspectionItemLook](),
+			reflect.TypeFor[ui.InspectionUnitSettings](),
 			reflect.TypeFor[ui.InspectionTriggerCopy](), reflect.TypeFor[ui.InspectionTriggerWizard](),
 			reflect.TypeFor[ui.InspectionScriptForm](),
 			reflect.TypeFor[ui.InspectionWholeMap](), reflect.TypeFor[ui.InspectionWorkspace](),

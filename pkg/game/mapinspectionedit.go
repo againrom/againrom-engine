@@ -484,6 +484,8 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 		if sheets := s.unitViewSheets(); template != nil && index < len(sheets) {
 			out = append(out, ui.InspectionField{Key: "loot", ReadOnly: true, Lines: s.inspector.corpseDropLines(sheets[index])})
 		}
+	}
+	if k == mapedit.KindUnit && s.row().unitWindow {
 		out = unitSections(out)
 	}
 	if k == mapedit.KindUnit {
