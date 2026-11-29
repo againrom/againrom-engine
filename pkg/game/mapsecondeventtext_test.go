@@ -24,7 +24,11 @@ const eventTextFixture = "#briefing\r\nGo north.\r\n#event5\r\nThe gate opens.\r
 // that sends event 5.
 func secondEventTextHost(t *testing.T, text string) (*mapInspectionEdits, *ui.InspectionDocument) {
 	t.Helper()
-	x := secondTestInspector(t)
+	return secondEventTextHostOn(t, secondTestInspector(t), text)
+}
+
+func secondEventTextHostOn(t *testing.T, x *MapInspector, text string) (*mapInspectionEdits, *ui.InspectionDocument) {
+	t.Helper()
 	dir := t.TempDir()
 	graphics, main := filepath.Join(dir, GraphicsArchive), filepath.Join(dir, MainArchive)
 	for path, b := range map[string][]byte{graphics: synth.Archive(nil), main: synth.Archive([]synth.File{{Path: "text/mission10.txt", Data: []byte(text)}})} {
@@ -59,8 +63,8 @@ func secondEventTextHost(t *testing.T, text string) (*mapInspectionEdits, *ui.In
 // whose targets are the event sections (R2-ENGINE-049, R2-ENGINE-050).
 func TestSecondMapEditorShowsAndEditsTheMissionTextSections(t *testing.T) {
 	host, d := secondEventTextHost(t, eventTextFixture)
-	if !host.Offers(reflect.TypeFor[ui.InspectionWorkspace]()) || host.Offers(reflect.TypeFor[ui.InspectionMessages]()) {
-		t.Fatal("the second-game host must offer the pages window and no first-game message window")
+	if !host.Offers(reflect.TypeFor[ui.InspectionWorkspace]()) || !host.Offers(reflect.TypeFor[ui.InspectionMessages]()) {
+		t.Fatal("the second-game host must offer the pages window and the message window")
 	}
 	if len(host.WorkspaceFields("metadata")) != 0 || len(host.WorkspaceFields("package")) != 0 {
 		t.Fatal("the second-game workspace offers a scope other than its pages")

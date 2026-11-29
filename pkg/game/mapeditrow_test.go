@@ -63,7 +63,7 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 			t.Fatalf("seam %v is not offered", seam)
 		}
 	}
-	for _, seam := range []reflect.Type{reflect.TypeFor[ui.InspectionRecords](), reflect.TypeFor[ui.InspectionMessages](),
+	for _, seam := range []reflect.Type{reflect.TypeFor[ui.InspectionRecords](),
 		reflect.TypeFor[ui.InspectionMapSet](), reflect.TypeFor[ui.InspectionAreaCopy](), reflect.TypeFor[ui.InspectionScript]()} {
 		if offered(second, seam) || !offered(first, seam) {
 			t.Fatalf("seam %v is offered wrongly", seam)

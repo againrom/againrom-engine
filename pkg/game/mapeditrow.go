@@ -166,6 +166,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionTriggerCopy](), reflect.TypeFor[ui.InspectionTriggerWizard](),
 			reflect.TypeFor[ui.InspectionScriptForm](),
 			reflect.TypeFor[ui.InspectionWholeMap](), reflect.TypeFor[ui.InspectionWorkspace](),
+			reflect.TypeFor[ui.InspectionMessages](),
 			reflect.TypeFor[ui.InspectionMessageMaker](), reflect.TypeFor[ui.InspectionDialogues](),
 		},
 		// A campaign mission's events read its own file, any other map's

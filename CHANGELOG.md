@@ -45,6 +45,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Mods: global variables now work on second-game maps, in triggers, dialogue replies and the editor.
 - [ROM2] Mod editor: inn rows now stand on the Towns page and the campaign graph, and can wait for won missions.
 - [ROM2] Map editor: a second-game unit opens the same unit window as a first-game unit.
+- [ROM2] Map editor: a dialogue speaker can be picked by clicking a unit on a second-game map.
 
 ## 0.163.0
 
