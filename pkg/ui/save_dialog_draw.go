@@ -45,16 +45,15 @@ func firstSavePage() SavePage {
 		return PageText{word: word, At: image.Pt(x, y), Ink: layout.TextColor}
 	}
 	button := func(c saveControl, word string) PageButton { return PageButton{Rect: saveControlRect(c), word: word} }
-	return SavePage{
+	return NewSavePage(FileBrowserPageProfile(), SavePage{
 		Panel: savePanelRect, List: saveListArg, Rows: saveVisibleRows, NameBox: saveControlRect(saveNameControl),
 		DirectoryBox: saveControlRect(saveDirectoryControl), NameLimit: 4096,
 		Texts: []PageText{label("title", 38, 23),
 			{word: "directory", At: image.Pt(38, 58), Ink: layout.TextColor, Listing: true},
 			{word: "name", At: image.Pt(38, 272), Ink: layout.TextColor, Listing: true}},
-		Buttons:         [3]PageButton{button(saveWriteControl, "save"), button(saveDeleteControl, "delete"), button(saveCancelControl, "cancel")},
-		Navigation:      [2]PageButton{button(saveOpenControl, "open"), button(saveUpControl, "up")},
-		SavePageProfile: FileBrowserPageProfile(),
-		initialName:     "save", selection: TextReplaceAllSelection,
+		Buttons:     [3]PageButton{button(saveWriteControl, "save"), button(saveDeleteControl, "delete"), button(saveCancelControl, "cancel")},
+		Navigation:  [2]PageButton{button(saveOpenControl, "open"), button(saveUpControl, "up")},
+		initialName: "save", selection: TextReplaceAllSelection,
 		focusOrder: []saveControl{saveDirectoryControl, saveOpenControl, saveUpControl, saveListControl, saveNameControl, saveWriteControl, saveDeleteControl, saveCancelControl},
 		background: color.RGBA{R: 8, G: 10, B: 14, A: 255}, fill: layout.Fill, border: layout.Border,
 		frame: image.Rect(8, 0, 632, 480),
@@ -65,9 +64,9 @@ func firstSavePage() SavePage {
 		scrollHint: label("scroll-hint", 38, 408),
 		confirmAt:  image.Pt(42, 92), confirmWidth: 548, confirmRows: saveConfirmationRows, confirmPitch: 18,
 		confirmButtons: [3]PageButton{button(saveWriteControl, "overwrite"), button(saveDeleteControl, "delete"), button(saveCancelControl, "back")},
-		wheel:          saveListFocused, hoverWheel: saveListHover, controlSound: true, errorName: "save dialog",
-		latchIDs: []int{0, 1, 2, 3, 4, 5, 6, 7}, ink: layout.TextColor,
-	}
+		errorName:      "save dialog",
+		latchIDs:       []int{0, 1, 2, 3, 4, 5, 6, 7}, ink: layout.TextColor,
+	})
 }
 
 func (a *App) saveTextWidth(value string) int {

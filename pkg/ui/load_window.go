@@ -383,11 +383,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 			e.listFocus = true
 		}
 		if !v.page.keyboardFocus || e.focus == saveListControl {
-			rule := v.page.wheel
-			if rule.wheel == 0 {
-				rule = pickerList
-			}
-			stepPageListKeys(l, in, rule, !role.named)
+			stepPageListKeys(l, in, v.page.wheel, !role.named)
 		}
 		if v.page.keyboardFocus && wheeled(in) && e.focus != saveListControl {
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok && v.page.saveLayout().holds(int(saveListControl), p) {

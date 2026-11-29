@@ -19,6 +19,20 @@ type SavePageProfile struct {
 	clearListMessage, preserveListPointer, stopListError     bool
 	fitButtons, selectNameOnOpen, reportDeletePath           bool
 	standalone, artOnly, deferredText                        bool
+	// controlSound plays the common control sound when a control activates.
+	controlSound bool
+	// wheel steps the list by key and wheel while it is the page's list in
+	// use; hoverWheel turns it by the wheel with the pointer over it while
+	// another control holds focus. A zero hoverWheel says the page has none.
+	wheel, hoverWheel scrollSpec
+}
+
+// NewSavePage is the one constructor of a save, load or map choice page: the
+// row sets the rules, the wheel and the sound, and page supplies the layout
+// and words.
+func NewSavePage(row SavePageProfile, page SavePage) SavePage {
+	page.SavePageProfile = row
+	return page
 }
 
 // FileBrowserPageProfile is the file browser row: file names, directories and
@@ -30,6 +44,7 @@ func FileBrowserPageProfile() SavePageProfile {
 		clearListMessage: true, preserveListPointer: true, stopListError: true,
 		fitButtons: true, selectNameOnOpen: true, reportDeletePath: true,
 		standalone: true, artOnly: true, deferredText: true,
+		controlSound: true, wheel: saveListFocused, hoverWheel: saveListHover,
 	}
 }
 
@@ -42,6 +57,7 @@ func SlotListPageProfile() SavePageProfile {
 		clearListMessage: false, preserveListPointer: false, stopListError: false,
 		fitButtons: false, selectNameOnOpen: false, reportDeletePath: false,
 		standalone: false, artOnly: false, deferredText: false,
+		controlSound: false, wheel: pickerList, // no hover wheel: the list keeps no name box focus
 	}
 }
 
@@ -104,8 +120,6 @@ type SavePage struct {
 	confirmAt                                 image.Point
 	confirmWidth, confirmRows, confirmPitch   int
 	confirmButtons                            [3]PageButton
-	wheel, hoverWheel                         scrollSpec
-	controlSound                              bool
 	errorName                                 string
 	latchIDs                                  []int
 	ink                                       color.RGBA
@@ -272,9 +286,8 @@ func firstLoadPage(w LoadWindowWords) SavePage {
 	// The rows are the bare save labels with no detail line under the list
 	// (RowHint with no detail), each row framed, as the EN original draws
 	// the page (DIV-4143).
-	p := SavePage{
-		SavePageProfile: SlotListPageProfile(),
-		Panel:           loadPanel,
+	p := NewSavePage(SlotListPageProfile(), SavePage{
+		Panel: loadPanel,
 		Texts: []PageText{
 			{Text: w.Title, Box: image.Rect(129, 86, 513, 114), Ink: townShellText},
 			{Text: w.Subtitle, At: image.Pt(116, 128), Ink: loadSelectedText, Listing: true},
@@ -286,7 +299,7 @@ func firstLoadPage(w LoadWindowWords) SavePage {
 		RowHint: true,
 		Message: loadMessageBox,
 		Confirm: PageConfirm{Before: w.Confirm, At: image.Pt(125, 146), Label: image.Rect(122, 180, 520, 210)},
-	}
+	})
 	for i, caption := range []string{w.OK, w.Delete, w.Cancel} {
 		p.Buttons[i] = PageButton{Rect: image.Rect(149+i*122, 368, 246+i*122, 392), Caption: caption}
 	}

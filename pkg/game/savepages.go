@@ -90,7 +90,7 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 		Yes: encodeEngineWord(f.Words.Engine.Text("load.delete.yes"), selector),
 		No:  encodeEngineWord(f.Words.Engine.Text("load.delete.no"), selector)}
 	ok, del, cancel := row(dialogs, 0, "Ok"), row(dialogs, 157, "Delete"), row(dialogs, 1, "Cancel")
-	load := ui.SavePage{
+	load := ui.NewSavePage(ui.SlotListPageProfile(), ui.SavePage{
 		Panel: secondPagePanel,
 		Texts: []ui.PageText{
 			title(151, "Load Saved Game"),
@@ -98,11 +98,11 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 		},
 		List: secondLoadList, Rows: secondLoadRows, Ruled: true, RowHint: true,
 		Message: secondPageMessage, Buttons: secondPageButtons(338, ok, del, cancel),
-		Confirm: confirm, OKNeedsSave: true, SavePageProfile: ui.SlotListPageProfile(),
-	}
+		Confirm: confirm, OKNeedsSave: true,
+	})
 	// The name box limit is the install language's record (R2-ENGINE-443).
 	limit := locale.OfEntry(f.Base().Profile.Language).SecondSaveNameLimit
-	save := ui.SavePage{
+	save := ui.NewSavePage(ui.SlotListPageProfile(), ui.SavePage{
 		Panel: secondPagePanel,
 		Texts: []ui.PageText{
 			title(29, "Save Game"),
@@ -110,14 +110,14 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 		},
 		List: secondSaveList, Rows: secondSaveRows, Ruled: true, RowHint: true,
 		Message: secondPageMessage, Buttons: secondPageButtons(318, ok, del, cancel),
-		Confirm: confirm, SavePageProfile: ui.SlotListPageProfile(),
+		Confirm: confirm,
 		NameBox: secondPageName, NameLimit: limit,
 		NameHint:  strings.ToUpper(row(dialogs, 30, "Enter a name for the saved game")),
 		EmptySlot: fontText(row(dialogs, 28, "<<< Empty Slot >>>"), selector),
 		EmptyInk:  secondEmptyInk,
 		Hidden:    secondSaveHidden(),
 		Slot:      secondSaveSlot,
-	}
+	})
 	return &ui.SavePages{Load: load, Save: &save}
 }
 
