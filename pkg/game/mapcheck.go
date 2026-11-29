@@ -86,7 +86,7 @@ var mapRules = []mapRule{
 		Authority: "ALM-CLS-036, ALM-CLS-053",
 		Meaning:   "a structure has a kind the installed structures.reg does not hold",
 		run:       (*mapCheck).structureKind},
-	{ID: "global-undeclared", Error: true,
+	{ID: "global-undeclared", Error: true, Second: true,
 		Authority: "DIV-5108; data/globals.toml of the mission's mod",
 		Meaning:   "a script node names a global its mod does not declare: it reads 0 and writes nothing",
 		run:       (*mapCheck).globalUndeclared},

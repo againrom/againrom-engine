@@ -13,20 +13,30 @@ const scriptSlotFormVersion byte = 129
 // appendScriptSlots writes one int32 slot per instant after the instant
 // count; a World whose instants all have slot 0 writes no form.
 func (w *World) appendScriptSlots(b []byte) []byte {
-	if w.script == nil || !hasScriptSlots(w.script.instants) {
+	if w.script == nil {
+		return b
+	}
+	slots := w.script.pendingSlots
+	if len(w.script.instants) != 0 {
+		slots = slots[:0:0]
+		for _, in := range w.script.instants {
+			slots = append(slots, in.Slot)
+		}
+	}
+	if !hasScriptSlots(slots) {
 		return b
 	}
 	ws := beginWrapper(b)
-	b = binary.LittleEndian.AppendUint32(b, uint32(len(w.script.instants)))
-	for _, in := range w.script.instants {
-		b = binary.LittleEndian.AppendUint32(b, uint32(in.Slot))
+	b = binary.LittleEndian.AppendUint32(b, uint32(len(slots)))
+	for _, s := range slots {
+		b = binary.LittleEndian.AppendUint32(b, uint32(s))
 	}
 	return endWrapper(b, ws, scriptSlotFormVersion)
 }
 
-func hasScriptSlots(instants []ScriptInstant) bool {
-	for _, in := range instants {
-		if in.Slot != 0 {
+func hasScriptSlots(slots []int32) bool {
+	for _, s := range slots {
+		if s != 0 {
 			return true
 		}
 	}
@@ -51,7 +61,26 @@ func (w *World) unmarshalScriptSlots(data []byte, proof formProof) error {
 	if err := next.unmarshalForm(env.base(), proof); err != nil {
 		return err
 	}
-	if next.script == nil || !next.script.Dialect().HoldsScriptState() || uint64(len(next.script.instants)) != n {
+	if next.script == nil || !next.script.Dialect().HoldsScriptState() {
+		return fail()
+	}
+	if w.script != nil && w.script.deferSlots && len(next.script.instants) == 0 && n != 0 {
+		// An extended program is read by the section that wraps this one;
+		// the slots wait for it, and it proves the canonical form.
+		slots := make([]int32, n)
+		for i := range slots {
+			slots[i] = int32(binary.LittleEndian.Uint32(s[4+4*i:]))
+			if slots[i] < 0 {
+				return fail()
+			}
+		}
+		held := *next.script
+		held.pendingSlots = slots
+		next.script = &held
+		*w = next
+		return nil
+	}
+	if uint64(len(next.script.instants)) != n {
 		return fail()
 	}
 	instants := append([]ScriptInstant(nil), next.script.instants...)

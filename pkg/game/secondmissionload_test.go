@@ -98,10 +98,14 @@ func secondMissionMap(w, h int) []byte { return secondMissionMapOf(w, h, secondM
 // Units rows the table holds at the given rows, the rows between them empty,
 // and spells replace the fixture's spell rows at the given ids.
 type secondMissionContent struct {
-	players   int
-	stances   map[[2]int]uint16
-	objects   []alm.Object
-	actions   []alm.ScriptNode
+	players int
+	stances map[[2]int]uint16
+	objects []alm.Object
+	actions []alm.ScriptNode
+	// conditions are the type-7 condition nodes.
+	conditions []alm.ScriptNode
+	// scenario are more files of the scenario archive, other missions maps.
+	scenario  []synth.File
 	pointers  []alm.StructureAction
 	main      []synth.File
 	graphics  []synth.File
@@ -116,6 +120,8 @@ type secondMissionContent struct {
 	// gate is type-0 dword 0x84; outposts are type-10 records.
 	gate     uint32
 	outposts [][4]uint32
+	// extended is the appended extended script record, nil for none.
+	extended *alm.ScriptRecord
 }
 
 // secondMissionMapOf is secondMissionMap with c's objects, action nodes and
@@ -155,18 +161,22 @@ func secondMissionMapOf(w, h int, c secondMissionContent) []byte {
 		le.PutUint16(rec[0x12:], o.Field12)
 		objects = append(objects, rec...)
 	}
-	script := le.AppendUint32(nil, uint32(len(c.actions)))
-	for _, n := range c.actions {
-		rec := make([]byte, 796)
-		le.PutUint32(rec[0x40:], n.Opcode)
-		le.PutUint32(rec[0x44:], n.ID)
-		for k := range n.Value {
-			le.PutUint32(rec[0x4c+4*k:], n.Value[k])
-			le.PutUint32(rec[0x74+4*k:], n.Type[k])
+	var script []byte
+	for _, family := range [][]alm.ScriptNode{c.actions, c.conditions} {
+		script = le.AppendUint32(script, uint32(len(family)))
+		for _, n := range family {
+			rec := make([]byte, 796)
+			copy(rec, n.Label)
+			le.PutUint32(rec[0x40:], n.Opcode)
+			le.PutUint32(rec[0x44:], n.ID)
+			for k := range n.Value {
+				le.PutUint32(rec[0x4c+4*k:], n.Value[k])
+				le.PutUint32(rec[0x74+4*k:], n.Type[k])
+			}
+			script = append(script, rec...)
 		}
-		script = append(script, rec...)
 	}
-	script = append(script, make([]byte, 8)...)
+	script = append(script, make([]byte, 4)...)
 	var units []byte
 	for _, u := range c.units {
 		rec := make([]byte, 48)
@@ -222,6 +232,13 @@ func secondMissionMapOf(w, h int, c secondMissionContent) []byte {
 		le.PutUint32(hdr[12:], uint32(typeID))
 		out = append(append(out, hdr...), p...)
 	}
+	if c.extended != nil {
+		ext, err := alm.AppendScriptRecord(out, *c.extended, alm.SecondFormat)
+		if err != nil {
+			panic(err)
+		}
+		return ext
+	}
 	return out
 }
 
@@ -245,7 +262,7 @@ func secondMissionFrontOf(t *testing.T, c secondMissionContent) *FrontEnd {
 	if c.mission != 0 {
 		mission = c.mission
 	}
-	b := synth.Archive([]synth.File{{Path: strconv.Itoa(mission) + ".alm", Data: secondMissionMapOf(side, side, c)}, {Path: "npc.reg", Data: synth.NPCReg(nil)}})
+	b := synth.Archive(append([]synth.File{{Path: strconv.Itoa(mission) + ".alm", Data: secondMissionMapOf(side, side, c)}, {Path: "npc.reg", Data: synth.NPCReg(nil)}}, c.scenario...))
 	if err := os.WriteFile(path, b, 0o600); err != nil {
 		t.Fatal(err)
 	}

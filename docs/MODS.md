@@ -157,7 +157,7 @@ catalog. Every held data file is read automatically before the optional entry sc
 | body sheets | `data/bodies.toml` | `name` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later sheet replaces the whole sheet; `off` switches a sheet off | Body sheets, `DIV-2913`, `DIV-2914`, `DIV-3910` |
 | weapon bodies | `data/wpnbodies.toml` (also `data/weapon-bodies.toml`) | the weapon row, by `weapon`, `row` or both | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a weapon row is never switched off | Weapon bodies, `DIV-2912`, `DIV-3911` |
 | terrain | `data/terrain.toml` | `group` | configuration | no: a group is one mod's | New terrain tiles, `docs/1573/story.md`, `DIV-4412`, `DIV-4413` |
-| globals | `data/globals.toml` | `id`, from 1 to 1024, within the mod | configuration | no: a global is its mod's own, and a map sees the globals of the mod that plays it | Global variables, `DIV-5108`, `docs/1750/story.md` |
+| globals | `data/globals.toml` | `id`, from 1 to 1024, within the mod | configuration | no: a global is its mod's own, and a map sees the globals of the mod that plays it | Global variables, `DIV-5108`, `docs/1750/story.md`, `DIV-5421`, `docs/1804/story.md` |
 | missions | `data/missions.toml` | `number`; `key` within the mod | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later mission replaces the whole mission; `off` switches a mission off; one guest mission plays after one win | Missions, `docs/1408/story.md`, `docs/1508/story.md`, `DIV-4001` |
 | towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a town, a tavern row or an inn row off | Towns, Tavern rows, Inn rows, `docs/1486/story.md`, `docs/1513/story.md`, `docs/1532/story.md` |
 | speakers | `data/speakers.toml` | `id`, a record number from 20000 to 99999 | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a record off | Speakers, `docs/1624/story.md` |
@@ -201,7 +201,8 @@ the mod does not declare reads 0 and takes no write. `againrom -check`, the
 launch and the editor's Save refuse a map naming one, with the map, the
 trigger or reply, and the id; the editor's check lists it. A map whose script holds a global node runs
 only as an extended map (`.almx`); the original has no such node
-(`DIV-5108`).
+(`DIV-5108`). The same nodes, files and rules hold on a map of the second game
+(`DIV-5421`).
 
 Scope is one campaign run. A new campaign starts at the initials. A mission
 starts with the values the campaign holds; a won mission gives its values

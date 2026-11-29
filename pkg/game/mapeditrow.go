@@ -163,7 +163,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionTriggerCopy](), reflect.TypeFor[ui.InspectionTriggerWizard](),
 			reflect.TypeFor[ui.InspectionScriptForm](),
 			reflect.TypeFor[ui.InspectionWholeMap](), reflect.TypeFor[ui.InspectionWorkspace](),
-			reflect.TypeFor[ui.InspectionMessageMaker](),
+			reflect.TypeFor[ui.InspectionMessageMaker](), reflect.TypeFor[ui.InspectionDialogues](),
 		},
 		// A campaign mission's events read its own file, any other map's
 		// quest.txt (R2-ENGINE-049, R2-ENGINE-047); event IDs 250, 253, 254
@@ -177,7 +177,7 @@ var editRows = map[alm.Format]*editRow{
 			},
 			message: "event%d", label: "event%d", reserved: []uint32{250, 253, 254, 255}, name: sectionKeyNamed,
 		},
-		scopes:          []string{"pages"},
+		scopes:          []string{"pages", ui.ModGlobalsScope, ui.ModDialoguesScope},
 		templatePlacing: true, centredCells: true, admissions: secondAdmissions,
 		// The unit record holds no mana word, and what the mode-8 record
 		// gives a unit is unread (R2-ENGINE-1292, R2-SESSION-162).

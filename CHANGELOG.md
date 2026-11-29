@@ -42,6 +42,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [ROM2] Mods: global variables now work on second-game maps, in triggers, dialogue replies and the editor.
 - [ROM2] Mod editor: inn rows now stand on the Towns page and the campaign graph, and can wait for won missions.
 
 ## 0.163.0

@@ -618,6 +618,13 @@ type Script struct {
 
 	gaps  []ScriptGap
 	inert []int32
+
+	// deferSlots marks the stand-in an extended script section seats while
+	// it decodes the form it wraps; pendingSlots are the slots the slot
+	// section there read for the program that section holds. Both are
+	// empty outside a decode.
+	deferSlots   bool
+	pendingSlots []int32
 }
 
 func (s *Script) registerCount() int {

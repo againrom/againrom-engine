@@ -672,8 +672,24 @@ func (w *World) unmarshalExtendedScript(data []byte, proof formProof) error {
 		}
 	}
 	next := *w
+	next.script = &Script{deferSlots: true}
 	if err := next.unmarshalForm(env.base(), proof); err != nil {
 		return err
+	}
+	var slots []int32
+	if next.script != nil {
+		slots = next.script.pendingSlots
+		if next.script.deferSlots {
+			next.script = nil
+		}
+	}
+	if slots != nil {
+		if len(slots) != len(recs.instants) {
+			return fail()
+		}
+		for i, v := range slots {
+			recs.instants[i].Slot = v
+		}
 	}
 	// The base form carries no program. A second-game base holds the empty
 	// one its script state compiles, and its dialect is the program's.

@@ -411,7 +411,6 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	instantOf := make(map[uint32]int32, len(src.Actions))
 	buildTime := make(map[uint32]bool)
 	unbuilt := make(map[uint32]bool)
-	interactive := map[int32]int32{}
 	slot := int32(-1)
 	for _, n := range src.Actions {
 		var args [10]int32
@@ -448,7 +447,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 				at = len(rep.Dialogues)
 				rep.Dialogues = append(rep.Dialogues, n.Label)
 			}
-			interactive[int32(len(instants))] = InteractiveEvent(at)
+			args[0] = InteractiveEvent(at)
 		}
 		var source int32
 		if p.InstantSlots {
@@ -520,7 +519,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			continue
 		}
 		if src.Extended {
-			triggers = append(triggers, extendedTrigger(i, t, registerOf, instantOf, buildTime, instants, interactive, &rep))
+			triggers = append(triggers, extendedTrigger(i, t, registerOf, instantOf, buildTime, instants, &rep))
 			continue
 		}
 		// A trigger whose FIRST pair's left id is zero is dropped whole, before
@@ -619,7 +618,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 // position. A condition id naming no built check reads ScriptNone, which
 // holds 0; an action id naming no built instant runs nothing.
 func extendedTrigger(i int, t alm.ScriptTrigger, registerOf, instantOf map[uint32]int32, buildTime map[uint32]bool,
-	instants []sim.ScriptInstant, interactive map[int32]int32, rep *ScriptReport) sim.ScriptTrigger {
+	instants []sim.ScriptInstant, rep *ScriptReport) sim.ScriptTrigger {
 	out := sim.ScriptTrigger{Once: t.Once != 0, Latch: int32(i)}
 	for k := range out.Instants {
 		out.Instants[k] = sim.ScriptNone
@@ -642,11 +641,7 @@ func extendedTrigger(i int, t alm.ScriptTrigger, registerOf, instantOf map[uint3
 			continue
 		}
 		if instants[idx].Op == scriptMessageOpcode {
-			event, ok := interactive[idx]
-			if !ok {
-				event = instants[idx].Args[0]
-			}
-			rep.Raises = append(rep.Raises, ScriptRaise{Latch: out.Latch, Event: event})
+			rep.Raises = append(rep.Raises, ScriptRaise{Latch: out.Latch, Event: instants[idx].Args[0]})
 		}
 		out.Actions = append(out.Actions, idx)
 	}

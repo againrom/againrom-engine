@@ -354,11 +354,15 @@ func AddressesRegister(condition bool, id uint32) bool {
 // globalRole is the role of the slot that names a mod global.
 const globalRole = "global"
 
-// AddressesGlobal reports that first-game operation id of the family names
-// a mod global in its first parameter (DIV-5108).
+// AddressesGlobal reports that operation id of the family names a mod global
+// in its first parameter; both games' rows name the same ids (DIV-5108).
 func AddressesGlobal(condition bool, id uint32) bool {
-	o, ok := OpRow(OpsFirst, condition, id)
-	return ok && len(o.Signature) > 0 && o.Signature[0].Role == globalRole
+	for _, ops := range []Ops{OpsFirst, OpsSecond} {
+		if o, ok := OpRow(ops, condition, id); ok && len(o.Signature) > 0 && o.Signature[0].Role == globalRole {
+			return true
+		}
+	}
+	return false
 }
 
 func unit(role string) []Slot   { return []Slot{{slotUnit, role}} }
@@ -481,8 +485,24 @@ var firstChecks = []Op{
 	{Condition: true, ID: healthBelow, Name: "Health below (Againrom)", Word: "editor.check.op16641", Decoded: true, Offered: true, Again: true, Signature: sig(unit("unit"), number("health"))}, // DIV-4009
 	{Condition: true, ID: UnitLeftCellOp, Name: "Unit changed its cell", Word: "editor.check.op16645", Decoded: true, Again: true, Signature: sig(unit("unit")),
 		Presets: []WizardPreset{{Order: 25, Word: "editor.wizard.c.leftcell", Right: 1}}},
-	{Condition: true, ID: ReadGlobalOp, Name: "Read global (Againrom)", Word: "editor.check.op16642", Decoded: true, Again: true, Signature: sig(number("global")), // DIV-5108
-		Presets: []WizardPreset{{Order: 24, Word: "editor.wizard.c.global", Fields: map[string]string{"global": "global"}, ChooseCmp: true, Compared: "count"}}},
+	readGlobalRow(OpsFirst),
+}
+
+// The mod global operations are rows of both games' tables, built once here
+// (DIV-5108): the same ids, words and wizard readings in each game.
+func readGlobalRow(ops Ops) Op {
+	return Op{Ops: ops, Condition: true, ID: ReadGlobalOp, Name: "Read global (Againrom)", Word: "editor.check.op16642", Decoded: true, Again: true, Signature: sig(number("global")),
+		Presets: []WizardPreset{{Order: 24, Word: "editor.wizard.c.global", Fields: map[string]string{"global": "global"}, ChooseCmp: true, Compared: "count"}}}
+}
+
+func setGlobalRow(ops Ops) Op {
+	return Op{Ops: ops, ID: SetGlobalOp, Name: "Set global (Againrom)", Word: "editor.action.op16643", Decoded: true, Again: true, Signature: sig(number("global"), number("value")),
+		Presets: []WizardPreset{{Order: 17, Word: "editor.wizard.a.setglobal", Fields: map[string]string{"global": "global", "value": "value"}}}}
+}
+
+func addGlobalRow(ops Ops) Op {
+	return Op{Ops: ops, ID: AddGlobalOp, Name: "Add to global (Againrom)", Word: "editor.action.op16644", Decoded: true, Again: true, Signature: sig(number("global"), number("delta")),
+		Presets: []WizardPreset{{Order: 18, Word: "editor.wizard.a.addglobal", Fields: map[string]string{"global": "global", "delta": "delta"}}}}
 }
 
 var firstActions = []Op{
@@ -558,10 +578,8 @@ var firstActions = []Op{
 		Presets: []WizardPreset{{Order: 12, Word: "editor.wizard.a.drop", SubjectWord: "editor.wizard.s.mission"}}},
 	{ID: formOp, Name: "Object form (build time)", Offered: true},
 	{ID: undying, Name: "Set undying (Againrom)", Word: "editor.action.op16640", Decoded: true, Offered: true, Again: true, Signature: sig(unit("unit"), number("undying"))}, // DIV-4009
-	{ID: SetGlobalOp, Name: "Set global (Againrom)", Word: "editor.action.op16643", Decoded: true, Again: true, Signature: sig(number("global"), number("value")), // DIV-5108
-		Presets: []WizardPreset{{Order: 17, Word: "editor.wizard.a.setglobal", Fields: map[string]string{"global": "global", "value": "value"}}}},
-	{ID: AddGlobalOp, Name: "Add to global (Againrom)", Word: "editor.action.op16644", Decoded: true, Again: true, Signature: sig(number("global"), number("delta")), // DIV-5108
-		Presets: []WizardPreset{{Order: 18, Word: "editor.wizard.a.addglobal", Fields: map[string]string{"global": "global", "delta": "delta"}}}},
+	setGlobalRow(OpsFirst),
+	addGlobalRow(OpsFirst),
 	{ID: TeleportCellOp, Name: "Teleport (Againrom)", Word: "editor.action.op16646", Decoded: true, Offered: true, Again: true, Signature: sig(cell("source"), cell("cell2")), // DIV-5200
 		Presets: []WizardPreset{{Order: 35, Word: "editor.wizard.a.teleport", Fields: map[string]string{"source": "teleportsource", "cell2": "teleporttarget"}}}},
 }
@@ -599,6 +617,7 @@ var secondChecks = []Op{
 	// The engine's condition, on the extended machine alone (DIV-5204).
 	{Ops: OpsSecond, Condition: true, ID: UnitLeftCellOp, Name: "Unit changed its cell", Word: "editor.check.op16645", Decoded: true, Again: true, Signature: sig(unit("unit")),
 		Presets: []WizardPreset{{Word: "editor.wizard.c.leftcell", Right: 1}}},
+	readGlobalRow(OpsSecond),
 	{Ops: OpsSecond, Condition: true, ID: constantOp, Name: "Compiler parameter", Word: "editor.second.check.65538", Decoded: true, Offered: true},
 }
 
@@ -655,6 +674,8 @@ var secondActions = []Op{
 	{Ops: OpsSecond, ID: 36, Name: "Set scenario state 752+n", Word: "editor.second.action.36", Decoded: true, Offered: true, Signature: sig(number(""), number("value"))},
 	{Ops: OpsSecond, ID: 38, Name: "Take item out of listed units' bags", Word: "editor.second.action.38", Decoded: true, Offered: true, Signature: sig(item)}, // R2-ENGINE-1747
 	{Ops: OpsSecond, ID: 39, Name: "Clear group forced activity", Word: "editor.second.action.39", Decoded: true, Offered: true, Signature: sig(group)},
+	setGlobalRow(OpsSecond),
+	addGlobalRow(OpsSecond),
 	// The compiler appends the node's value slots 0 and 1 as bytes to a list
 	// whatever trigger names it (R2-ENGINE-042, R2-ENGINE-1727): a trigger
 	// copy names the same node, so the list gains no entry. The list's reader
