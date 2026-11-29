@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -88,14 +89,14 @@ func (s *mapInspectionEdits) handoutRows(w *editorWorkspaceState) (rows, base []
 	if err != nil {
 		return nil, nil, err
 	}
-	if merged, ok := flow.campaign.Towns.tavernRows(); ok {
+	if merged := flow.campaign.Towns.offerRows(); merged != nil {
 		return merged, base, nil
 	}
 	return base, base, nil
 }
 
 func keyed(rows []town.OfferRow, k town.OfferKey) (town.OfferRow, bool) {
-	i := slices.IndexFunc(rows, func(r town.OfferRow) bool { return town.TavernTable.Key(r) == k })
+	i := slices.IndexFunc(rows, func(r town.OfferRow) bool { return k.Table.Catalog().Key(r) == k })
 	if i < 0 {
 		return town.OfferRow{}, false
 	}
@@ -119,8 +120,13 @@ func (s *mapInspectionEdits) handoutFields() []ui.InspectionField {
 		return ui.InspectionField{Key: key, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: x.inspectionUTF8(text)}}}
 	}
 	if !isRow {
-		out := []ui.InspectionField{line("town", fmt.Sprintf(x.word("editor.handout.town"), chapter))}
-		for _, add := range []string{"add.tavern", "add.shop", "add.school"} {
+		label := "editor.handout.town"
+		if s.townsBook().hasBank() {
+			label = "editor.towns.town"
+		}
+		out := []ui.InspectionField{line("town", fmt.Sprintf(x.word(label), chapter))}
+		for _, table := range x.editorTables().handoutBuildings {
+			add := "add." + string(table)
 			f := workspaceText(add, x.word("editor.handout."+add), "")
 			f.Meaning = x.word("editor.handout." + add + ".hint")
 			out = append(out, f)
@@ -139,34 +145,18 @@ func (s *mapInspectionEdits) handoutFields() []ui.InspectionField {
 	if len(buildings) == 0 {
 		return []ui.InspectionField{line("none", x.word("editor.tables.none"))}
 	}
-	building := int64(slices.Index(buildings, town.TavernTable.Of(r)))
+	building := int64(slices.Index(buildings, k.Table))
 	var choices []ui.InspectionChoice
 	for i, t := range buildings {
 		choices = append(choices, ui.InspectionChoice{Value: int64(i), Label: x.inspectionUTF8(x.word("editor.handout.building." + string(t)))})
-	}
-	floor := int64(0)
-	if len(r.Stages) == 0 {
-		floor = 1
 	}
 	out := []ui.InspectionField{{Key: "building", Label: x.word("editor.handout.building"), Value: building, Choices: choices}}
 	if r.Place == "" {
 		out = append(out, workspaceText("npc", x.word("editor.handout.npc"), strconv.Itoa(r.NPC)))
 	}
-	out = append(out,
-		workspaceText("town", x.word("editor.handout.townid"), strconv.Itoa(r.Town)),
-		workspaceText("chapter", x.word("editor.handout.chapter"), strconv.Itoa(r.Chapter())),
-		ui.InspectionField{Key: "from", Label: x.word("editor.handout.from"), Value: floor, Choices: []ui.InspectionChoice{
-			{Value: 0, Label: x.inspectionUTF8(x.word("editor.handout.from.one"))},
-			{Value: 1, Label: x.inspectionUTF8(x.word("editor.handout.from.on"))}}},
-		workspaceText("mission", x.word("editor.handout.mission"), strconv.Itoa(r.Topic)),
-	)
-	var listed []string
-	for _, n := range r.Won {
-		listed = append(listed, strconv.Itoa(n))
-	}
-	won := workspaceText("won", x.word("editor.handout.won"), strings.Join(listed, ", "))
-	won.Meaning = x.word("editor.handout.won.hint")
-	out = append(out, won)
+	out = append(out, workspaceText("town", x.word("editor.handout.townid"), strconv.Itoa(r.Town)), s.offerStageField("", k.Table, r))
+	out = append(out, s.offerConditions("", k.Table, r)...)
+	out = append(out, s.offerTopicFields("", k.Table, r)...)
 	if r.Place == "" {
 		out = append(out, line("talk", s.talkLine(r)))
 	}
@@ -179,27 +169,78 @@ func (s *mapInspectionEdits) handoutFields() []ui.InspectionField {
 	return out
 }
 
+func (s *mapInspectionEdits) offerStageField(prefix string, table town.OfferTable, r town.OfferRow) ui.InspectionField {
+	if table != town.InnTable || r.From > 0 {
+		return workspaceText(prefix+"chapter", s.inspector.word("editor.handout.chapter"), strconv.Itoa(r.Chapter()))
+	}
+	var stages []string
+	for _, n := range r.Stages {
+		stages = append(stages, strconv.Itoa(n))
+	}
+	f := workspaceText(prefix+"stages", s.inspector.word("editor.handout.stages"), strings.Join(stages, ", "))
+	f.Meaning = s.inspector.word("editor.handout.stages.hint")
+	return f
+}
+
+func (s *mapInspectionEdits) offerConditions(prefix string, table town.OfferTable, r town.OfferRow) []ui.InspectionField {
+	x := s.inspector
+	floor := int64(0)
+	if r.From > 0 {
+		floor = 1
+	}
+	exact := "editor.handout.from.one"
+	if table == town.InnTable {
+		exact = "editor.handout.from.list"
+	}
+	out := []ui.InspectionField{{Key: prefix + "from", Label: x.word("editor.handout.from"), Value: floor, Choices: []ui.InspectionChoice{
+		{Value: 0, Label: x.inspectionUTF8(x.word(exact))},
+		{Value: 1, Label: x.inspectionUTF8(x.word("editor.handout.from.on"))}}}}
+	var listed []string
+	for _, n := range r.Won {
+		listed = append(listed, strconv.Itoa(n))
+	}
+	won := workspaceText(prefix+"won", x.word("editor.handout.won"), strings.Join(listed, ", "))
+	won.Meaning = x.word("editor.handout.won.hint")
+	out = append(out, won)
+	return out
+}
+
+func (s *mapInspectionEdits) offerTopicFields(prefix string, table town.OfferTable, r town.OfferRow) []ui.InspectionField {
+	x := s.inspector
+	if table != town.InnTable {
+		return []ui.InspectionField{workspaceText(prefix+"mission", x.word("editor.handout.mission"), strconv.Itoa(r.Topic))}
+	}
+	return []ui.InspectionField{workspaceText(prefix+"topic", x.word("editor.handout.topic"), strconv.Itoa(r.Topic)),
+		{Key: prefix + "kind", Label: x.word("editor.handout.kind"), Value: int64(r.Kind), Choices: []ui.InspectionChoice{
+			{Value: town.OfferTalk, Label: x.inspectionUTF8(x.word("editor.handout.building.inn"))},
+			{Value: town.OfferMission, Label: x.inspectionUTF8(x.word("editor.handout.mission"))}}}}
+}
+
 // talkLine says which text file the tavern row r speaks in its chapter and
 // whether the mod or the install holds it.
 func (s *mapInspectionEdits) talkLine(r town.OfferRow) string {
 	x := s.inspector
-	path, ok := tavernTalkTextPath(r.NPC, r.Topic, r.Chapter())
+	path, section, ok := s.talkAddress(r)
 	if !ok {
 		return x.word("editor.handout.talk.none")
+	}
+	shown := path
+	if section != "" {
+		shown += " #" + section
 	}
 	if x.mod.loaded != nil {
 		for _, f := range x.mod.loaded.Files.Files {
 			if mod.FoldAddress(f.Address) == mod.FoldAddress(path) {
-				return fmt.Sprintf(x.word("editor.handout.talk.mod"), path, f.File)
+				return fmt.Sprintf(x.word("editor.handout.talk.mod"), shown, f.File)
 			}
 		}
 	}
 	if x.archives != nil && x.archives.Containers != nil {
 		if installText(x.archives.Containers, townDialogueSource.named(path), TextCode{}).ok {
-			return fmt.Sprintf(x.word("editor.handout.talk.install"), path)
+			return fmt.Sprintf(x.word("editor.handout.talk.install"), shown)
 		}
 	}
-	return fmt.Sprintf(x.word("editor.handout.talk.missing"), path)
+	return fmt.Sprintf(x.word("editor.handout.talk.missing"), shown)
 }
 
 // setHandoutField selects a town or hand-out ("select", no edit), or makes
@@ -217,7 +258,10 @@ func (s *mapInspectionEdits) setHandoutField(key, value string) (*ui.InspectionD
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
-	if err := s.campaignLocked(); err != nil {
+	if s.workspace.Project == nil || s.inspector.mod == nil {
+		return nil, errors.New(s.inspector.word("editor.graph.readonly"))
+	}
+	if err := s.modPageGate(); err != nil {
 		return nil, err
 	}
 	chapter, k, isRow, err := parsePick(s.handout)
@@ -245,7 +289,18 @@ func (s *mapInspectionEdits) setHandoutField(key, value string) (*ui.InspectionD
 			return err
 		}
 		_, held := keyed(base, k)
-		pick = putHandout(w, k, isRow, held, next, op)
+		if !isRow {
+			k.Table = s.townsBook().offerTable()
+		}
+		pick, err = s.putHandout(w, rows, k, isRow, held, next, op)
+		if err != nil {
+			return err
+		}
+		if k.Table == town.InnTable && op != "off" && op != "remove" {
+			if err := s.ensureTalk(w, next); err != nil {
+				return err
+			}
+		}
 		_, err = s.missionDraft(w)
 		return err
 	})
@@ -271,12 +326,13 @@ func (s *mapInspectionEdits) number(key, value string) (int, error) {
 // town of the chapter's first row, else the chapter town, in that chapter.
 func (s *mapInspectionEdits) newHandout(rows []town.OfferRow, chapter int, key, value string) (town.OfferRow, error) {
 	place, ok := strings.CutPrefix(key, "add.")
-	if !ok {
+	table := town.OfferTable(place)
+	if !ok || !slices.Contains(s.inspector.editorTables().handoutBuildings, table) {
 		return town.OfferRow{}, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
 	}
 	fields := strings.Fields(value)
 	want := 1
-	if place == "tavern" {
+	if table.Place() == "" {
 		want = 2
 	}
 	var n []int
@@ -291,15 +347,20 @@ func (s *mapInspectionEdits) newHandout(rows []town.OfferRow, chapter int, key, 
 		return town.OfferRow{}, errors.New(s.inspector.word("editor.handout." + key + ".hint"))
 	}
 	id := chapterTown
-	at := innState{every: true, stage: chapter}
-	if i := slices.IndexFunc(rows, func(r town.OfferRow) bool { return r.Town > 0 && at.admits(r) }); i >= 0 {
-		id = rows[i].Town
+	if table == town.InnTable {
+		id, chapter = chapter, 0
+	} else {
+		at := innState{every: true, stage: chapter}
+		if i := slices.IndexFunc(rows, func(r town.OfferRow) bool { return r.Town > 0 && at.admits(r) }); i >= 0 {
+			id = rows[i].Town
+		}
 	}
-	if place == "tavern" {
-		return town.ChapterOffer(id, chapter, n[0], n[1]), nil
+	npc, topic := 0, n[0]
+	if table.Place() == "" {
+		npc, topic = n[0], n[1]
 	}
-	r := town.ChapterOffer(id, chapter, 0, n[0])
-	r.Place = place
+	r := town.ChapterOffer(id, chapter, npc, topic)
+	r.Place = table.Place()
 	return r, nil
 }
 
@@ -324,32 +385,50 @@ func (s *mapInspectionEdits) editHandout(r town.OfferRow, key, value string) (to
 		}
 	case "from":
 		on := strings.TrimSpace(value) == "1"
+		if on == (r.From > 0) {
+			return r, nil
+		}
 		n := r.Chapter()
+		if n == 0 && len(r.Stages) > 0 {
+			n = slices.Min(r.Stages)
+		}
+		if n == 0 {
+			n = 1
+		}
 		r.Stages, r.From = []int{n}, 0
 		if on {
 			r.Stages, r.From = nil, n
 		}
-	case "won":
-		r.Won = nil
+	case "won", "stages":
+		var list []int
 		for _, f := range strings.FieldsFunc(value, func(c rune) bool { return c == ',' || c == ' ' }) {
 			n, err := s.number(key, f)
 			if err != nil {
 				return r, err
 			}
-			r.Won = append(r.Won, n)
+			list = append(list, n)
 		}
-	case "npc", "town", "chapter", "mission":
+		if key == "won" {
+			r.Won = list
+		} else {
+			r.Stages, r.From = list, 0
+		}
+	case "npc", "town", "chapter", "mission", "topic", "kind":
 		n, err := s.number(key, value)
 		if err != nil {
 			return r, err
 		}
 		switch key {
+		case "kind":
+			r.Kind = n
+		case "topic":
+			r.Topic = n
 		case "npc":
 			r.NPC = n
 		case "town":
 			r.Town = n
 		case "chapter":
-			if len(r.Stages) == 0 {
+			if r.From > 0 {
 				r.From = n
 			} else {
 				r.Stages = []int{n}
@@ -367,7 +446,7 @@ func (s *mapInspectionEdits) editHandout(r town.OfferRow, key, value string) (to
 // held when the install holds it) as next into w's offer records and
 // answers the pick of the row it leaves selected. A row whose key changes
 // leaves an install row switched off and a mod row replaced in its place.
-func putHandout(w *editorWorkspaceState, old town.OfferKey, isRow, held bool, next town.OfferRow, op string) string {
+func (s *mapInspectionEdits) putHandout(w *editorWorkspaceState, rows []town.OfferRow, old town.OfferKey, isRow, held bool, next town.OfferRow, op string) (string, error) {
 	d := w.Project
 	at := func(k town.OfferKey) int {
 		return slices.IndexFunc(d.Towns, func(r mod.OfferRecord) bool { return r.Key() == k })
@@ -381,20 +460,65 @@ func putHandout(w *editorWorkspaceState, old town.OfferKey, isRow, held bool, ne
 		}
 		d.Towns = append(d.Towns, r)
 	}
-	table := town.TavernTable.Of(next)
+	table := old.Table.Catalog().Of(next)
 	key := table.Key(next)
+	if table == town.InnTable && op != "remove" && op != "off" && (!isRow || key != old) {
+		if _, used := keyed(rows, key); used {
+			return "", fmt.Errorf(s.inspector.word("editor.handout.duplicate"), key.NPC, key.Topic)
+		}
+		if slots := s.townsBook().catalog.HeroSlots; slots != nil {
+			for _, axis := range []struct {
+				word string
+				slot int
+			}{{next.Class, slots.Mage}, {next.Sex, slots.Female}} {
+				switch axis.word {
+				case herokind.Male, herokind.Fighter:
+					next.Zero = append(slices.Clone(next.Zero), axis.slot)
+				case herokind.Female, herokind.Mage:
+					next.Nonzero = append(slices.Clone(next.Nonzero), axis.slot)
+				}
+			}
+		}
+	}
 	switch {
 	case op == "remove":
 		if i := at(old); i >= 0 {
 			d.Towns = slices.Delete(d.Towns, i, i+1)
 		}
-		return rowPick(old)
+		return rowPick(old), nil
 	case op == "off":
 		put(at(old), mod.OfferRecordOf(old.Table, next, true))
-		return rowPick(old)
+		return rowPick(old), nil
+	case table == town.InnTable && key == old && isRow:
+		i := at(key)
+		rec := mod.OfferRecordOf(table, next, false)
+		if i >= 0 || held {
+			rec.Fields = nil
+			if i >= 0 {
+				rec.Fields = slices.Clone(d.Towns[i].Fields)
+			}
+			field := op
+			switch op {
+			case "building":
+				return rowPick(key), nil
+			case "chapter", "from", "stages":
+				rec.Fields = slices.DeleteFunc(rec.Fields, func(f mod.PatchField) bool { return f.Name == "stages" || f.Name == "from" })
+				field = "stages"
+				if next.From > 0 {
+					field = "from"
+				}
+			case "npc", "topic":
+				return rowPick(key), nil
+			}
+			if !slices.ContainsFunc(rec.Fields, func(f mod.PatchField) bool { return f.Name == field }) {
+				rec.Fields = append(rec.Fields, mod.PatchField{Name: field})
+			}
+		}
+		put(i, rec)
+		return rowPick(key), nil
 	case !isRow || key == old:
 		put(at(key), mod.OfferRecordOf(table, next, false))
-		return rowPick(key)
+		return rowPick(key), nil
 	}
 	i := at(old)
 	switch {
@@ -408,5 +532,5 @@ func putHandout(w *editorWorkspaceState, old town.OfferKey, isRow, held bool, ne
 		i = at(key)
 	}
 	put(i, mod.OfferRecordOf(table, next, false))
-	return rowPick(key)
+	return rowPick(key), nil
 }

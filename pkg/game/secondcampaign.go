@@ -145,6 +145,10 @@ func (c *secondCampaign) finish(n int, w *sim.World, won bool) error {
 // every ordinary ID whose slot 896+ID lies inside the bank (R2-SESSION-052).
 func secondContinues(n int) bool { return n > 0 && n < 128 }
 
+func secondMissionWon(bank *[innBankSlots]int32, n int) bool {
+	return secondContinues(n) && bank[896+n] != 0
+}
+
 // complete applies the ordinary departure to the bank w left, with the hires
 // of party, entered as ids, that fell in w, and answers its output DWORD.
 func (c *secondCampaign) complete(w *sim.World, party []mapload.PartyMember, ids []sim.EntityID) int {

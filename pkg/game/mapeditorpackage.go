@@ -115,11 +115,7 @@ func (s *mapInspectionEdits) openWorkspace(dir string) (*ui.InspectionDocument, 
 	if entry, ok := x.mod.firstEnabled(); ok && !x.mod.packed {
 		x.mod.selected = entry.RowID()
 		d, err = x.Open(filepath.Join(dir, filepath.FromSlash(entry.Map)))
-	} else if s.model == nil {
-		// No map is open to show it over; the window shows the mod.
-		s.workspace = nil
-		s.undoWorkspace, s.redoWorkspace, s.workspaceHistory = nil, nil, false
-	} else {
+	} else if s.model != nil {
 		// The saved bytes hold no texts record; the switch stays as it is.
 		if d, err = x.inspect(bytes.Clone(s.saved), s.source); err == nil {
 			if next, ok := d.Edits.(*mapInspectionEdits); ok {
@@ -129,6 +125,10 @@ func (s *mapInspectionEdits) openWorkspace(dir string) (*ui.InspectionDocument, 
 	}
 	if err != nil {
 		x.setEditorMod(old)
+		s.modDir = x.modFolder()
+	} else if s.model == nil {
+		s.workspace, s.draftFlow = nil, nil
+		s.undoWorkspace, s.redoWorkspace, s.workspaceHistory = nil, nil, false
 	}
 	return d, err
 }

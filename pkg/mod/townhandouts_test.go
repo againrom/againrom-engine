@@ -58,7 +58,7 @@ func TestOfferTableRefusalsOfTheNewKeys(t *testing.T) {
 		{"shop names an npc", "[[shop]]\ntown = 1\nchapter = 30\nnpc = 4\nmission = 31\n",
 			`data/towns.toml:4: unknown key "npc" in [[shop]] (keys: town, chapter, from, mission, won, off)`},
 		{"shop mission zero", "[[shop]]\ntown = 1\nchapter = 30\nmission = 0\n", "data/towns.toml:4: mission"},
-		{"inn takes no won", "[[inn]]\ntopic = 7\nnpc = 520\nwon = [31]\n", `data/towns.toml:4: unknown key "won" in [[inn]]`},
+		{"inn floor and stages", "[[inn]]\ntopic = 7\nnpc = 520\nfrom = 20\nstages = [31]\n", "states both stages and from"},
 		{"shop row twice", "[[shop]]\ntown = 1\nchapter = 30\nmission = 31\n[[shop]]\ntown = 1\nfrom = 30\nmission = 31\n",
 			"data/towns.toml:5: shop row town 1 chapter 30 mission 31 is named again; its first table is at line 1"},
 		{"unknown table", "[[gate]]\ntown = 1\n", `unknown table "gate" (this file holds [[town]], [[tavern]], [[shop]], [[school]] and [[inn]])`},
@@ -91,5 +91,44 @@ func TestWriteTownsWritesEachRowUnderItsTable(t *testing.T) {
 	_, rows, err := ParseTowns("", TownsFile, out)
 	if err != nil || len(rows) != 3 || !slices.Equal(rows[2].Row.Won, []int{31, 30}) {
 		t.Fatalf("read back %+v, %v", rows, err)
+	}
+}
+
+func TestTalkEditPreservesParts(t *testing.T) {
+	const body = "<NPC=17,PART=1>\r\nOld.\r\n<part=2 npc=18>\r\nNext.\r\n"
+	const want = "<NPC=17,PART=1>\r\nNew.\r\nSecond line.\r\n<part=2 npc=18>\r\nNext.\r\n"
+	if got := string(EditTalkText([]byte(body), 17, "New.\nSecond line.")); got != want || TalkBody([]byte(got)) != "New.\nSecond line." {
+		t.Fatalf("edited talk %q", got)
+	}
+}
+
+func TestInnFloorAndStagesReplaceEachOther(t *testing.T) {
+	row := town.ChapterOffer(2, 10, 17, 21)
+	row.Zero = []int{3}
+	for _, tc := range []struct {
+		fields string
+		floor  int
+		wins   []int
+	}{
+		{"from = 20\nwon = [10]\n", 20, []int{10}},
+		{"stages = []\nwon = []\n", 0, nil},
+	} {
+		src := []byte("[[inn]]\ntopic = 21\nnpc = 17\n" + tc.fields)
+		_, rs, err := ParseTowns("m", TownsFile, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		written, err := WriteTownData(nil, TownData{}, TownData{Offers: rs})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, back, err := ParseTowns("m", TownsFile, written)
+		if err != nil || len(back) != 1 {
+			t.Fatal(string(written), err)
+		}
+		back[0].Apply(&row)
+		if row.From != tc.floor || len(row.Stages) != 0 || !slices.Equal(row.Won, tc.wins) || !slices.Equal(row.Zero, []int{3}) {
+			t.Fatalf("%+v", row)
+		}
 	}
 }

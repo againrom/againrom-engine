@@ -705,10 +705,10 @@ func (e *MapEditor) commandRandomize(w wholeMap) (editorChange, error) {
 func (e *MapEditor) commandHistory(redo bool) (editorChange, error) {
 	e.leave(leaveDrag | leavePick)
 	var host InspectionEdits
-	if e.editable() {
-		host = e.doc.Edits
-	} else if e.modOverCatalog() {
+	if e.modWindow {
 		host, _ = e.modEdits().(InspectionEdits)
+	} else if e.editable() {
+		host = e.doc.Edits
 	}
 	if host == nil || !redo && !host.CanUndo() || redo && !host.CanRedo() {
 		return editorChange{}, nil

@@ -18,15 +18,13 @@ import (
 	"againrom/pkg/words"
 )
 
-// townsBook is the install's town book when its catalog takes a mod's
-// towns layer, the first game's; the Towns page has no fields otherwise.
 func (s *mapInspectionEdits) townsBook() *townBook {
 	x := s.inspector
 	if x.archives == nil {
 		return nil
 	}
 	book := townBookOf(x.archives.Base.Profile)
-	if book == nil || book.catalog == nil || !townCatalogTakesLayer(book.catalog) {
+	if book == nil || book.catalog == nil {
 		return nil
 	}
 	return book
@@ -57,6 +55,9 @@ func townValues(book *townBook, d *editorModDocument, id int) (base, merged town
 
 // townIDs are the game's towns and the mod's own, in order.
 func townIDs(book *townBook, d *editorModDocument) []int {
+	if !townCatalogTakesLayer(book.catalog) {
+		return nil
+	}
 	ids := book.catalog.IDs()
 	for _, r := range d.TownRecords {
 		if !slices.Contains(ids, r.Entry.ID) {
@@ -123,6 +124,65 @@ func talkPath(r town.OfferRow) (string, bool) {
 	return tavernTalkTextPath(r.NPC, r.Topic, r.Chapter())
 }
 
+func (s *mapInspectionEdits) talkAddress(r town.OfferRow) (path, section string, ok bool) {
+	if s.townsBook().offerTable() == town.InnTable {
+		return secondTownText, secondTalkKey(r.NPC, r.Topic), true
+	}
+	path, ok = talkPath(r)
+	return path, "", ok
+}
+
+// talkSource returns the mod text to edit. A section edit needs the complete file in that language.
+func (s *mapInspectionEdits) talkSource(d *editorModDocument, lang, path, section string) ([]byte, bool, error) {
+	if rel, held := talkFile(d, lang, path); held {
+		return d.Files[rel], true, nil
+	}
+	if section == "" {
+		return nil, true, nil
+	}
+	if rel, held := talkFile(d, mod.CommonFiles, path); held {
+		return d.Files[rel], true, nil
+	}
+	if lang != s.installTextLanguage() {
+		return nil, false, nil
+	}
+	b, err := s.inspector.installEventText(townTextSource.at())
+	return b, true, err
+}
+
+func talkPart(source []byte, section string) []byte {
+	if section == "" {
+		return source
+	}
+	return []byte(installText(nil, heldSectionSource.holding(source), TextCode{}).section(section))
+}
+
+func (s *mapInspectionEdits) writeTalk(d *editorModDocument, lang string, r town.OfferRow, value string) error {
+	path, section, ok := s.talkAddress(r)
+	if !ok || !slices.Contains(textLanguages(), lang) || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > 1000 ||
+		section != "" && strings.ContainsAny(value, "#\x00") {
+		return errors.New(s.inspector.word("editor.towns.err.talk"))
+	}
+	src, available, err := s.talkSource(d, lang, path, section)
+	if err != nil {
+		return err
+	}
+	if !available {
+		return errors.New(s.inspector.word("editor.towns.err.talk"))
+	}
+	part := mod.EditTalkText(talkPart(src, section), r.NPC, value)
+	if section != "" {
+		full, err := withTextSection(string(src), section, string(part))
+		if err != nil {
+			return err
+		}
+		part = []byte(full)
+	}
+	rel, _ := talkFile(d, lang, path)
+	d.Files[rel] = part
+	return nil
+}
+
 // talkFile is the project's file of the talk text at path in language lang,
 // under the spelling the project holds it by; rel is its path when it holds
 // none.
@@ -137,6 +197,9 @@ func talkFile(d *editorModDocument, lang, path string) (rel string, held bool) {
 }
 
 func townsOfferName(k town.OfferKey) string {
+	if k.Table == town.InnTable {
+		return fmt.Sprintf("inn.%d.%d.", k.Topic, k.NPC)
+	}
 	return fmt.Sprintf("offer.%d.%d.%d.", k.Town, k.Chapter, k.NPC)
 }
 
@@ -205,18 +268,21 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 	cur := func(n int) []ui.InspectionChoice { return s.characterChoices(n) }
 	add := ui.InspectionField{Key: "add", Label: x.word("editor.towns.offer.add"), Meaning: x.word("editor.towns.offer.add.hint"),
 		Choices: append([]ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.towns.offer.choose"))}}, cur(0)...)}
+	if book.offerTable() == town.InnTable && len(add.Choices) == 1 {
+		add = workspaceText("add", add.Label, "")
+		add.Meaning = x.word("editor.handout.npc")
+	}
 	out = append(out, add)
 	listed := map[town.OfferKey]bool{}
 	var shown []town.OfferRow
 	for _, r := range rows {
 		if r.Place == "" {
 			shown = append(shown, r)
-			listed[town.TavernTable.Key(r)] = true
+			listed[book.offerTable().Key(r)] = true
 		}
 	}
 	for _, r := range base {
-		if r.Place == "" && !listed[town.TavernTable.Key(r)] {
-			shown = append(shown, r)
+		if r.Place == "" && !listed[book.offerTable().Key(r)] {
 			// A game offer the mod switches off stays in the list, to switch on.
 			out = append(out, s.offerOffFields(r)...)
 		}
@@ -230,11 +296,27 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 	for _, n := range main {
 		chapters = append(chapters, ui.InspectionChoice{Value: int64(n), Label: x.inspectionUTF8(fmt.Sprintf(x.word("editor.towns.chapter"), n))})
 	}
+	type sourceText struct {
+		data      []byte
+		available bool
+		err       error
+	}
+	sections := map[string]sourceText{}
+	readTalk := func(lang, path, section string) ([]byte, bool, error) {
+		if section == "" {
+			return s.talkSource(d, lang, path, section)
+		}
+		t, held := sections[lang]
+		if !held {
+			t.data, t.available, t.err = s.talkSource(d, lang, path, section)
+			sections[lang] = t
+		}
+		return t.data, t.available, t.err
+	}
 	for _, r := range shown {
-		k := town.TavernTable.Key(r)
+		k := book.offerTable().Key(r)
 		prefix := townsOfferName(k)
-		_, tn, _, _ := townValues(book, d, r.Town)
-		group := fmt.Sprintf(x.word("editor.towns.offer.group"), x.townShown(tn), r.Chapter(), s.characterLabel(r.NPC), s.missionLabel(d, r.Topic))
+		group := s.offerGroup(book, d, r)
 		_, game := keyed(base, k)
 		start := len(out)
 		who := ui.InspectionField{Key: prefix + "npc", Label: x.word("editor.towns.offer.who"), Meaning: x.word("editor.towns.offer.who.hint"), Value: int64(r.NPC), Choices: cur(r.NPC)}
@@ -246,13 +328,31 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 		if !slices.ContainsFunc(chapter.Choices, func(c ui.InspectionChoice) bool { return c.Value == chapter.Value }) {
 			chapter.Choices = append(chapter.Choices, ui.InspectionChoice{Value: chapter.Value, Label: x.inspectionUTF8(fmt.Sprintf(x.word("editor.towns.chapter"), r.Chapter()))})
 		}
-		out = append(out, who, mission, chapter)
-		if path, ok := talkPath(r); ok {
+		out = append(out, who)
+		if k.Table == town.InnTable {
+			out = append(out, s.offerTopicFields(prefix, k.Table, r)...)
+			out = append(out, workspaceText(prefix+"town", x.word("editor.handout.townid"), strconv.Itoa(r.Town)))
+		} else {
+			out = append(out, mission)
+		}
+		if k.Table == town.InnTable {
+			chapter = s.offerStageField(prefix, k.Table, r)
+		}
+		out = append(out, chapter)
+		if k.Table == town.InnTable {
+			out = append(out, s.offerConditions(prefix, k.Table, r)...)
+		}
+		if path, section, ok := s.talkAddress(r); ok {
 			for _, l := range textLanguages() {
-				value := ""
-				if rel, held := talkFile(d, l, path); held {
-					value = mod.TalkBody(d.Files[rel])
+				source, available, err := readTalk(l, path, section)
+				if !available {
+					continue
 				}
+				if err != nil {
+					out = append(out, x.pageLine(prefix+"talk."+l, "", err.Error()))
+					continue
+				}
+				value := mod.TalkBody(talkPart(source, section))
 				f := workspaceText(prefix+"talk."+l, fmt.Sprintf(x.word("editor.towns.talk"), languageLabel(l)), value)
 				f.Meaning = x.word("editor.towns.talk.hint")
 				out = append(out, f)
@@ -270,11 +370,20 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 	return out
 }
 
+func (s *mapInspectionEdits) offerGroup(book *townBook, d *editorModDocument, r town.OfferRow) string {
+	x := s.inspector
+	if book.offerTable() == town.InnTable {
+		return fmt.Sprintf(x.word("editor.towns.inn.group"), s.characterLabel(r.NPC), r.Topic)
+	}
+	_, entry, _, _ := townValues(book, d, r.Town)
+	return fmt.Sprintf(x.word("editor.towns.offer.group"), x.townShown(entry), r.Chapter(), s.characterLabel(r.NPC), s.missionLabel(d, r.Topic))
+}
+
 // offerOffFields is the group of a game offer the mod has switched off.
 func (s *mapInspectionEdits) offerOffFields(r town.OfferRow) []ui.InspectionField {
 	x := s.inspector
-	group := fmt.Sprintf(x.word("editor.towns.offer.isoff"), fmt.Sprintf(x.word("editor.towns.offer.group"), fmt.Sprintf(x.word("editor.towns.town"), r.Town), r.Chapter(), s.characterLabel(r.NPC), s.missionLabel(s.workspace.Project, r.Topic)))
-	return []ui.InspectionField{{Key: townsOfferName(town.TavernTable.Key(r)) + "drop", Label: x.word("editor.towns.offer.on"), Meaning: x.word("editor.towns.offer.on.hint"), Action: true, Column: 1, Group: group}}
+	group := fmt.Sprintf(x.word("editor.towns.offer.isoff"), s.offerGroup(s.townsBook(), s.workspace.Project, r))
+	return []ui.InspectionField{{Key: townsOfferName(s.townsBook().offerTable().Key(r)) + "drop", Label: x.word("editor.towns.offer.on"), Meaning: x.word("editor.towns.offer.on.hint"), Action: true, Column: 1, Group: group}}
 }
 
 // setTownsField makes one edit of the Towns page one draft step, the value
@@ -301,7 +410,7 @@ func (s *mapInspectionEdits) townsEdit(key, value string) (*ui.InspectionDocumen
 			return nil, gone
 		}
 		return s.changeWorkspace(func(w *editorWorkspaceState) error { return s.addOffer(w, npc) })
-	case strings.HasPrefix(key, "town."):
+	case strings.HasPrefix(key, "town.") && townCatalogTakesLayer(book.catalog):
 		parts := strings.SplitN(key, ".", 3)
 		id, err := strconv.Atoi(parts[1])
 		if len(parts) != 3 || err != nil {
@@ -314,14 +423,18 @@ func (s *mapInspectionEdits) townsEdit(key, value string) (*ui.InspectionDocumen
 			_, err := s.missionDraft(w)
 			return err
 		})
-	case strings.HasPrefix(key, "offer."):
-		var k town.OfferKey
-		k.Table = town.TavernTable
-		parts := strings.SplitN(key, ".", 5)
-		if len(parts) != 5 {
+	case strings.HasPrefix(key, "offer.") || strings.HasPrefix(key, "inn."):
+		k := town.OfferKey{Table: book.offerTable()}
+		ids := []*int{&k.Town, &k.Chapter, &k.NPC}
+		prefix := "offer"
+		if k.Table == town.InnTable {
+			ids, prefix = []*int{&k.Topic, &k.NPC}, "inn"
+		}
+		parts := strings.SplitN(key, ".", len(ids)+2)
+		if len(parts) != len(ids)+2 || parts[0] != prefix {
 			return nil, gone
 		}
-		for i, p := range []*int{&k.Town, &k.Chapter, &k.NPC} {
+		for i, p := range ids {
 			n, err := strconv.Atoi(parts[i+1])
 			if err != nil {
 				return nil, gone
@@ -329,7 +442,7 @@ func (s *mapInspectionEdits) townsEdit(key, value string) (*ui.InspectionDocumen
 			*p = n
 		}
 		return s.changeWorkspace(func(w *editorWorkspaceState) error {
-			if err := s.editOffer(w, k, parts[4], value, gone); err != nil {
+			if err := s.editOffer(w, k, parts[len(parts)-1], value, gone); err != nil {
 				return err
 			}
 			_, err := s.missionDraft(w)
@@ -478,16 +591,33 @@ func (s *mapInspectionEdits) addOffer(w *editorWorkspaceState, npc int) error {
 		return err
 	}
 	main, _ := s.campaignMissions(w.Project)
+	book := s.townsBook()
+	table := book.offerTable()
+	if table == town.InnTable {
+		main = book.catalog.IDs()
+	}
 	for _, n := range main {
-		if slices.ContainsFunc(rows, func(r town.OfferRow) bool { return r.Place == "" && r.NPC == npc && r.Chapter() == n }) {
-			continue
-		}
-		next, err := s.newHandout(rows, n, "add.tavern", fmt.Sprintf("%d 0", npc))
+		next, err := s.newHandout(rows, n, "add."+string(table), fmt.Sprintf("%d 0", npc))
 		if err != nil {
 			return err
 		}
-		_, held := keyed(base, town.TavernTable.Key(next))
-		putHandout(w, town.OfferKey{}, false, held, next, "add")
+		if table == town.InnTable {
+			for {
+				_, used := keyed(rows, table.Key(next))
+				_, installed := keyed(base, table.Key(next))
+				if !used && !installed {
+					break
+				}
+				next.Topic++
+			}
+		} else if slices.ContainsFunc(rows, func(r town.OfferRow) bool { return r.Place == "" && r.NPC == npc && r.Chapter() == n }) {
+			continue
+		}
+		key := table.Key(next)
+		_, held := keyed(base, key)
+		if _, err := s.putHandout(w, rows, key, false, held, next, "add"); err != nil {
+			return err
+		}
 		if err := s.ensureTalk(w, next); err != nil {
 			return err
 		}
@@ -501,11 +631,12 @@ func (s *mapInspectionEdits) addOffer(w *editorWorkspaceState, npc int) error {
 // gives a mission of the mod.
 func (s *mapInspectionEdits) offerNeeded(rows []town.OfferRow, r town.OfferRow, w *editorWorkspaceState) error {
 	for _, m := range w.Project.Missions {
-		if m.Off || m.Number <= 0 || r.Topic != m.Number {
+		if m.Off || m.Number <= 0 || r.Kind != town.OfferMission || r.Topic != m.Number {
 			continue
 		}
 		others := slices.ContainsFunc(rows, func(o town.OfferRow) bool {
-			return o.Topic == m.Number && town.TavernTable.Key(o) != town.TavernTable.Key(r)
+			table := s.townsBook().offerTable()
+			return o.Kind == town.OfferMission && o.Topic == m.Number && table.Key(o) != table.Key(r)
 		})
 		if !others {
 			return s.neededError(s.inspector.word("editor.towns.err.offerneeded"), m)
@@ -527,19 +658,13 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 			return gone
 		}
 		if field == "drop" {
-			putHandout(w, k, true, game, town.OfferRow{}, "remove")
-			return nil
+			_, err := s.putHandout(w, rows, k, true, game, town.OfferRow{}, "remove")
+			return err
 		}
 		return gone
 	}
 	if lang, ok := strings.CutPrefix(field, "talk."); ok {
-		path, has := talkPath(r)
-		if !has || !slices.Contains(textLanguages(), lang) || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > 1000 {
-			return errors.New(s.inspector.word("editor.towns.err.talk"))
-		}
-		rel, _ := talkFile(w.Project, lang, path)
-		w.Project.Files[rel] = mod.TalkText(r.NPC, value)
-		return nil
+		return s.writeTalk(w.Project, lang, r, value)
 	}
 	if field == "drop" {
 		if err := s.offerNeeded(rows, r, w); err != nil {
@@ -549,22 +674,26 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 		if game {
 			op = "off"
 		}
-		putHandout(w, k, true, game, r, op)
+		if _, err := s.putHandout(w, rows, k, true, game, r, op); err != nil {
+			return err
+		}
 		return s.dropTalk(w, r)
 	}
-	if !slices.Contains([]string{"npc", "mission", "chapter"}, field) {
+	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages"}, field) {
 		return gone
 	}
 	next, err := s.editHandout(r, field, value)
 	if err != nil {
 		return err
 	}
-	if field == "mission" && next.Topic != r.Topic {
+	if r.Kind == town.OfferMission && (next.Topic != r.Topic || next.Kind != r.Kind) {
 		if err := s.offerNeeded(rows, r, w); err != nil {
 			return err
 		}
 	}
-	putHandout(w, k, true, game, next, field)
+	if _, err := s.putHandout(w, rows, k, true, game, next, field); err != nil {
+		return err
+	}
 	if err := s.ensureTalk(w, next); err != nil {
 		return err
 	}
@@ -575,8 +704,8 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 // project when no remaining offer speaks the same text path. A file that
 // differs from the page's own text format was not made by it and stays.
 func (s *mapInspectionEdits) dropTalk(w *editorWorkspaceState, r town.OfferRow) error {
-	path, ok := talkPath(r)
-	if !ok {
+	path, section, ok := s.talkAddress(r)
+	if !ok || section != "" {
 		return nil
 	}
 	rows, _, err := s.handoutRows(w)
@@ -601,17 +730,25 @@ func (s *mapInspectionEdits) dropTalk(w *editorWorkspaceState, r town.OfferRow) 
 // project nor the install language's own text holds one.
 func (s *mapInspectionEdits) ensureTalk(w *editorWorkspaceState, r town.OfferRow) error {
 	x := s.inspector
-	path, ok := talkPath(r)
+	path, section, ok := s.talkAddress(r)
 	if !ok {
 		return nil
 	}
-	installed := x.archives != nil && x.archives.Containers != nil && installText(x.archives.Containers, townDialogueSource.named(path), TextCode{}).ok
 	for _, l := range textLanguages() {
-		if _, held := talkFile(w.Project, l, path); held || installed && l == s.installTextLanguage() {
+		src, available, err := s.talkSource(w.Project, l, path, section)
+		if err != nil {
+			return err
+		}
+		if !available || len(talkPart(src, section)) > 0 {
 			continue
 		}
-		rel, _ := talkFile(w.Project, l, path)
-		w.Project.Files[rel] = mod.TalkText(r.NPC, words.For(l).Text("editor.towns.talk.default"))
+		if section == "" && l == s.installTextLanguage() && x.archives != nil && x.archives.Containers != nil &&
+			installText(x.archives.Containers, townDialogueSource.named(path), TextCode{}).ok {
+			continue
+		}
+		if err := s.writeTalk(w.Project, l, r, words.For(l).Text("editor.towns.talk.default")); err != nil {
+			return err
+		}
 	}
 	return nil
 }

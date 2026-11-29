@@ -79,6 +79,13 @@ func (c Campaign) chapterForms(n int) []Chapter {
 	return []Chapter{merged, base}
 }
 
+func (b *townBook) offerTable() town.OfferTable {
+	if c := b.entries(); c != nil && c.OfferTable != "" {
+		return c.OfferTable
+	}
+	return town.TavernTable
+}
+
 // tavernRows are the tavern rows a layer stated, and whether one did.
 func (b *townBook) tavernRows() ([]town.OfferRow, bool) {
 	if b == nil || b.catalog == nil || b.catalog.OfferTable != town.TavernTable || b.catalog.Offers == nil {

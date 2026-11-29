@@ -54,9 +54,10 @@ var firstEditorTables = editorTables{
 // The second game's maps are viewed only: the palettes list the catalog's
 // units, structures and sacks, and the type-9 cell records the format's
 // field table admits. No claim names its Objects kinds, mod
-// offer tables, hero words or item suits.
+// hero words or item suits.
 var secondEditorTables = editorTables{
-	addKinds: []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer},
+	handoutBuildings: []town.OfferTable{town.InnTable},
+	addKinds:         []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer},
 }
 
 // editorTables is the open install's tables.

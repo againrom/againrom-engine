@@ -107,7 +107,7 @@ func (s *Shop) addClass4()     { s.patch(s.profile().unlocks, 0) }
 func replayRecords(bank [1024]int32) [4]secondshop.Record {
 	s := newSecondShop()
 	for n := 1; n < 128; n++ {
-		if bank[896+n] != 0 {
+		if secondMissionWon(&bank, n) {
 			s.depart(n)
 		}
 	}

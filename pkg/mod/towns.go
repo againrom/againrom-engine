@@ -241,15 +241,19 @@ var offerChapter = offerKey{name: "chapter", key: true,
 	write: func(r town.OfferRow) string { return strconv.Itoa(r.Chapter()) },
 	has:   func(r town.OfferRow) bool { return len(r.Stages) > 0 }}
 
-// offerFrom is a chapter row's floor, written instead of its chapter.
-var offerFrom = offerKey{name: "from", stands: "chapter",
-	read: func(file string, p tomlPair, r *town.OfferRow) (err error) {
-		r.From, err = townInt(file, p, 1)
-		return err
-	},
-	copy:  copyOfferChapters,
-	write: func(r town.OfferRow) string { return strconv.Itoa(r.From) },
-	has:   func(r town.OfferRow) bool { return len(r.Stages) == 0 && r.From > 0 }}
+// offerFloor replaces the stage field named by the table.
+func offerFloor(instead string) offerKey {
+	return offerKey{name: "from", stands: instead,
+		read: func(file string, p tomlPair, r *town.OfferRow) (err error) {
+			r.From, err = townInt(file, p, 1)
+			return err
+		},
+		copy:  copyOfferChapters,
+		write: func(r town.OfferRow) string { return strconv.Itoa(r.From) },
+		has:   func(r town.OfferRow) bool { return len(r.Stages) == 0 && r.From > 0 }}
+}
+
+var offerWon = offerList("won", 1, func(r *town.OfferRow) *[]int { return &r.Won })
 
 // offerMission is the mission a chapter row gives, from min; key says that
 // it names the row.
@@ -264,14 +268,20 @@ func offerMission(key bool, min int64) offerKey {
 		write: func(r town.OfferRow) string { return strconv.Itoa(r.Topic) }}
 }
 
+var innStages = func() offerKey {
+	k := offerList("stages", 1, func(r *town.OfferRow) *[]int { return &r.Stages })
+	k.copy = copyOfferChapters
+	return k
+}()
+
 // buildingOffers are the keys of a shop's or a school's table: the town,
 // the chapter or the floor, the mission it hands out and the won missions.
 var buildingOffers = []offerKey{
 	offerInt("town", true, 1, func(r *town.OfferRow) *int { return &r.Town }),
 	offerChapter,
-	offerFrom,
+	offerFloor("chapter"),
 	offerMission(true, 1),
-	offerList("won", 1, func(r *town.OfferRow) *[]int { return &r.Won }),
+	offerWon,
 }
 
 // offerTables are the keys of each offer table, in the order a dump writes
@@ -282,10 +292,10 @@ var offerTables = map[town.OfferTable][]offerKey{
 	town.TavernTable: {
 		offerInt("town", true, 1, func(r *town.OfferRow) *int { return &r.Town }),
 		offerChapter,
-		offerFrom,
+		offerFloor("chapter"),
 		offerInt("npc", true, 0, func(r *town.OfferRow) *int { return &r.NPC }),
 		offerMission(false, 0),
-		offerList("won", 1, func(r *town.OfferRow) *[]int { return &r.Won }),
+		offerWon,
 	},
 	town.ShopTable:   buildingOffers,
 	town.SchoolTable: buildingOffers,
@@ -294,7 +304,9 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerInt("npc", true, 1, func(r *town.OfferRow) *int { return &r.NPC }),
 		offerInt("kind", false, 0, func(r *town.OfferRow) *int { return &r.Kind }),
 		offerInt("town", false, 0, func(r *town.OfferRow) *int { return &r.Town }),
-		offerList("stages", 1, func(r *town.OfferRow) *[]int { return &r.Stages }),
+		innStages,
+		offerFloor("stages"),
+		offerWon,
 		offerInt("after", false, 0, func(r *town.OfferRow) *int { return &r.After }),
 		offerList("zero", 0, func(r *town.OfferRow) *[]int { return &r.Zero }),
 		offerList("nonzero", 0, func(r *town.OfferRow) *[]int { return &r.Nonzero }),
@@ -428,10 +440,6 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 		var err error
 		i := slices.IndexFunc(offerTables[table], func(k offerKey) bool { return k.name == p.key })
 		switch {
-		case i >= 0 && offerTables[table][i].stands != "":
-			k := offerTables[table][i]
-			named[k.stands] = true
-			err = k.read(file, p, &r.Row)
 		case i >= 0:
 			err = offerTables[table][i].read(file, p, &r.Row)
 		case p.key == OffField:
@@ -452,9 +460,9 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 	}
 	for _, k := range offerTables[table] {
 		switch {
-		case k.stands != "" && named[k.name] && len(r.Row.Stages) > 0:
+		case k.stands != "" && named[k.name] && named[k.stands]:
 			return OfferRecord{}, bad(t.line, "[[%s]] states both %s and %s; a row stands in one chapter or from one on", table, k.stands, k.name)
-		case k.key && !named[k.name]:
+		case k.key && !named[k.name] && !slices.ContainsFunc(offerTables[table], func(alt offerKey) bool { return alt.stands == k.name && named[alt.name] }):
 			return OfferRecord{}, bad(t.line, "[[%s]] has no %s; %s name the row", table, k.name, proseList(keys))
 		}
 	}

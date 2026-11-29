@@ -149,8 +149,8 @@ func NewMapInspector(root string) (*MapInspector, error) {
 // modHost is the host W works through with no map open: the same host a
 // map has, holding no map.
 func (x *MapInspector) modHost() ui.ModWindowHost {
-	if x.noMap == nil {
-		x.noMap = &mapInspectionEdits{inspector: x}
+	if x.noMap == nil || x.noMap.modDir != x.modFolder() {
+		x.noMap = &mapInspectionEdits{inspector: x, modDir: x.modFolder()}
 	}
 	return x.noMap
 }

@@ -69,15 +69,23 @@ func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShel
 	g := &campaignGraph{stock: stock, c: c, missions: missions, mission: map[int]int{}, town: map[int]int{},
 		film: map[int]int{}, edges: map[[2]int]int{}, walked: map[[3]int]bool{},
 		laid: map[int]bool{}, told: map[int]bool{}, base: map[town.OfferKey]town.OfferRow{}}
+	table := stock.Towns.offerTable()
+	if c.Towns == nil {
+		g.c.Towns = stock.Towns
+	}
 	base := stock.Towns.baseOffers(stock)
 	for _, r := range base {
-		g.base[town.TavernTable.Key(r)] = r
+		g.base[table.Key(r)] = r
 	}
-	if rows, ok := c.Towns.tavernRows(); ok {
+	if rows := c.Towns.offerRows(); rows != nil {
 		base = rows
 	}
 	g.rows = base
-	if first, ok := c.FirstMission(); ok {
+	if g.c.Towns.hasBank() {
+		for _, id := range g.c.Towns.catalog.IDs() {
+			g.townNode(id)
+		}
+	} else if first, ok := c.FirstMission(); ok {
 		start := g.node(ui.CampaignGraphNode{Kind: ui.GraphStart, Column: graphFirstColumn})
 		at, _ := g.missionNode(first)
 		g.edge(start, at, ui.EveryHero)
@@ -104,7 +112,9 @@ func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShel
 				stands = n
 			}
 			at, _ := g.missionNode(n)
-			g.follow(at, n, stands, 0)
+			if !g.c.Towns.hasBank() {
+				g.follow(at, n, stands, 0)
+			}
 			g.layTowns()
 		}
 	}
@@ -175,7 +185,7 @@ func (g *campaignGraph) townNode(n int) int {
 	if at, ok := g.town[n]; ok {
 		return at
 	}
-	g.town[n] = g.node(ui.CampaignGraphNode{Kind: ui.GraphTown, Number: n})
+	g.town[n] = g.node(ui.CampaignGraphNode{Kind: ui.GraphTown, Number: n, Destination: g.c.Towns.hasBank()})
 	g.queue = append(g.queue, n)
 	return g.town[n]
 }
@@ -264,6 +274,7 @@ type graphHandout struct {
 	place   ui.GraphPlace
 	npc     int
 	mission int
+	key     town.OfferKey
 }
 
 // graphBuildings are the town buildings of the graph's hand-out places.
@@ -271,7 +282,7 @@ var graphBuildings = map[ui.GraphPlace]TownBuilding{ui.GraphInn: TownTavern, ui.
 
 // graphHandouts is a chapter's hand-outs in the order they stand: side
 // missions, then main, then none.
-func graphHandouts(ch Chapter) []graphHandout {
+func graphHandouts(ch Chapter, rows ...town.OfferRow) []graphHandout {
 	var out []graphHandout
 	for i := range min(len(ch.InnNPC), len(ch.Inn)) {
 		out = append(out, graphHandout{place: ui.GraphInn, npc: ch.InnNPC[i], mission: ch.Inn[i]})
@@ -281,6 +292,13 @@ func graphHandouts(ch Chapter) []graphHandout {
 	}
 	for _, n := range ch.School {
 		out = append(out, graphHandout{place: ui.GraphSchool, mission: n})
+	}
+	for _, r := range rows {
+		mission := 0
+		if r.Kind == town.OfferMission {
+			mission = r.Topic
+		}
+		out = append(out, graphHandout{place: ui.GraphInn, npc: r.NPC, mission: mission, key: town.InnTable.Key(r)})
 	}
 	slices.SortStableFunc(out, func(a, b graphHandout) int {
 		return cmp.Compare(handoutGroup(a), handoutGroup(b))
@@ -309,15 +327,32 @@ func (g *campaignGraph) layTowns() {
 		g.queue = g.queue[1:]
 		g.laid[chapter] = true
 		home := g.town[chapter]
-		handouts := graphHandouts(g.c.chapter(chapter))
+		ch := g.c.chapter(chapter)
+		var inn []town.OfferRow
+		if g.c.Towns.hasBank() {
+			for _, r := range g.rows {
+				if r.Town == 0 || r.Town == chapter {
+					inn = append(inn, r)
+				}
+			}
+		}
+		handouts := graphHandouts(ch, inn...)
 		g.offered(chapter)
 		g.page.Nodes[home].Pick = townPick(chapter)
 		for _, h := range handouts {
 			node := ui.CampaignGraphNode{Kind: ui.GraphHandout, Place: h.place, Number: h.npc, Empty: h.mission == 0}
 			// A row is picked by its key; one the install does not hold is
 			// the mod's, one it holds otherwise the mod changed.
-			if r, ok := chapterRowIn(g.rows, chapter, graphBuildings[h.place], h.npc, h.mission); ok {
-				key := town.TavernTable.Key(r)
+			key := h.key
+			var r town.OfferRow
+			var ok bool
+			if key.Table != "" {
+				r, ok = keyed(g.rows, key)
+			} else {
+				r, ok = chapterRowIn(g.rows, chapter, graphBuildings[h.place], h.npc, h.mission)
+				key = g.c.Towns.offerTable().Key(r)
+			}
+			if ok {
 				node.Pick = rowPick(key)
 				prior, held := g.base[key]
 				node.AddedMark, node.FlowMark = !held, held && !prior.Equal(r)
@@ -329,6 +364,9 @@ func (g *campaignGraph) layTowns() {
 			}
 			to, _ := g.missionNode(h.mission)
 			g.edge(at, to, ui.EveryHero)
+			if g.c.Towns.hasBank() {
+				continue
+			}
 			if g.c.advances(h.mission, chapter) {
 				g.follow(to, h.mission, h.mission, 0)
 			} else {
@@ -598,7 +636,7 @@ func (s *mapInspectionEdits) CampaignGraph() ui.CampaignGraphPage {
 		return ui.CampaignGraphPage{}
 	}
 	page := ui.CampaignGraphPage{Mod: x.mod != nil}
-	if x.graphUnread() {
+	if x.graphUnread() && (x.mod == nil || !stock.campaign.Towns.hasBank()) {
 		page.Unread = true
 		return page
 	}

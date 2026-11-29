@@ -89,7 +89,9 @@ func (e *MapEditor) SetModHost(host func() ModWindowHost) { e.modHost = host }
 // the mod host's.
 func (e *MapEditor) modEdits() any {
 	if e.doc != nil {
-		return e.doc.Edits
+		if _, ok := Seam[ModWindowHost](e.doc.Edits); ok || e.modHost == nil {
+			return e.doc.Edits
+		}
 	}
 	if e.modHost != nil {
 		return e.modHost()
@@ -311,7 +313,7 @@ func (e *MapEditor) openModPage() {
 }
 
 func (e *MapEditor) workspace() (InspectionWorkspace, bool) {
-	if e.doc == nil && e.modWindow {
+	if e.modWindow {
 		host, ok := Seam[InspectionWorkspace](e.modEdits())
 		return host, ok
 	}
@@ -325,7 +327,7 @@ func (e *MapEditor) workspace() (InspectionWorkspace, bool) {
 func (e *MapEditor) keyWorkspace(key string) error {
 	host, ok := e.workspace()
 	noMap := e.doc == nil && key == "package"
-	if noMap {
+	if key == "package" {
 		host, ok = Seam[InspectionWorkspace](e.modEdits())
 	}
 	if !ok || e.catalog && !noMap {

@@ -1946,8 +1946,7 @@ won     = [31]
 the mod does not hold, for example `mod "m": data/towns.toml:1: tavern row
 town 1 chapter 30 npc 22: won names mission 77, which is not a mission
 section of the campaign`. The original has no condition on a hand-out
-(`DIV-4925`, `DIV-4926`). The second game's `[[inn]]` rows take neither
-`from` nor `won`.
+(`DIV-4925`, `DIV-4926`).
 
 ### Inn rows
 
@@ -1987,12 +1986,17 @@ layer 0.
 | `kind` | 0, a talk; 3, a talk that makes mission `topic` available. A row that does not set it is a talk |
 | `town` | the town whose inn shows the row; 0 or absent shows it in every town |
 | `stages` | the stages the row shows at, each from 1; absent shows it at every stage |
+| `from` | first stage at which the row shows, inclusive. Replaces `stages`. A mission talk closes after its own win |
+| `won` | missions that must all be won before the row shows, also after a town save and load |
 | `after` | from 1, the row shows only at a stage above it |
 | `zero` | bank slots (0 to 1023) that must hold 0 |
 | `nonzero` | bank slots that must hold a value other than 0 |
 | `one` | bank slots that must hold 1 |
 | `any` | bank slots of which at least one must hold a value other than 0 |
 | `off` | `true` switches the row off and stands alone in its table |
+
+In the editor, the Towns page edits inn rows and their talk text. The Campaign graph groups offers by town.
+Each edit is one undo step. Saving the mod writes its towns file and any edited town text.
 
 A list a table sets replaces the row's list. The talk speaks the section
 `npc<npc>talk<topic>` of the install's town text, `main/text/town.txt`, as a

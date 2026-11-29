@@ -40,6 +40,10 @@ modder or developer can notice gets no entry.
 - [BASE] Map editor: changing a mission's package kind to guest gives a draft that saves again, instead of an error that its after value is 0.
 - [BASE] Editor: the Tools block shows every entry without a scroll bar.
 
+### For map makers and modders
+
+- [ROM2] Mod editor: inn rows now stand on the Towns page and the campaign graph, and can wait for won missions.
+
 ## 0.163.0
 
 ### For players

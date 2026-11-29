@@ -59,10 +59,11 @@ type CampaignGraphNode struct {
 	PartyMark bool
 	// Empty marks a hand-out with nothing to give; Side a mission that is
 	// not one of the campaign's main missions.
-	Empty      bool
-	Side       bool
-	Source     string
-	ModMission int
+	Destination bool
+	Empty       bool
+	Side        bool
+	Source      string
+	ModMission  int
 	// Pick, when set, is what the host selects a town or a hand-out by
 	// while missions are edited; Selected marks the one it holds selected.
 	Pick     string
@@ -305,6 +306,9 @@ func (e *MapEditor) graphBox(n CampaignGraphNode) canvasBox {
 	case GraphTown:
 		b.Bare, b.Band = true, graphNoBand
 		b.Lines, b.Tip = []string{number(e.plainWord("editor.graph.town"))}, number(e.plainWord("editor.graph.town.tip"))
+		if n.Destination {
+			b.Tip = number(e.plainWord("editor.graph.destination.tip"))
+		}
 	case GraphFilm:
 		files := e.editorHostText(n.Title)
 		b.Lines, b.Tip = []string{e.word("editor.graph.kind.film"), files}, e.word("editor.graph.film.start")

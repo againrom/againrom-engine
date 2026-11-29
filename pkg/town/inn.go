@@ -161,7 +161,11 @@ func MissionKind(mission int) int {
 
 // ChapterOffer is the tavern row of npc in chapter of town id.
 func ChapterOffer(id, chapter, npc, mission int) OfferRow {
-	return OfferRow{Kind: MissionKind(mission), Topic: mission, NPC: npc, Town: id, Stages: []int{chapter}}
+	row := OfferRow{Kind: MissionKind(mission), Topic: mission, NPC: npc, Town: id}
+	if chapter != 0 {
+		row.Stages = []int{chapter}
+	}
+	return row
 }
 
 func (r OfferRow) Equal(o OfferRow) bool {
@@ -213,15 +217,17 @@ func (c *Catalog) validateOffers(towns map[int]bool) error {
 		switch {
 		case (tavern || r.Town != 0) && !towns[r.Town]:
 			return bad("town %d is not a town of the catalog", r.Town)
-		case !tavern && (r.Place != "" || r.From != 0 || len(r.Won) > 0):
-			return bad("an inn row states no building, chapter floor or won mission")
+		case !tavern && r.Place != "":
+			return bad("an inn row states no building")
 		case !talk && r.Place != PlaceShop && r.Place != PlaceSchool:
 			return bad("place %q is neither %q nor %q", r.Place, PlaceShop, PlaceSchool)
 		case tavern && len(r.Stages) == 0 && r.From == 0:
 			return bad("%d chapters are stated; a tavern row stands in one", len(r.Stages))
 		case tavern && len(r.Stages) > 1:
 			return bad("%d chapters are stated; a tavern row stands in one", len(r.Stages))
-		case tavern && len(r.Stages) == 1 && r.From != 0:
+		case r.From < 0:
+			return bad("from %d is negative", r.From)
+		case len(r.Stages) != 0 && r.From != 0:
 			return bad("chapter %d and from %d are both stated; a row stands in one chapter or from one on", r.Stages[0], r.From)
 		case tavern && r.Chapter() <= 0:
 			return bad("chapter %d is not positive", r.Chapter())
@@ -252,7 +258,7 @@ func (c *Catalog) validateOffers(towns map[int]bool) error {
 			switch {
 			case m <= 0 || m > maxTavernValue:
 				return bad("won mission %d is outside the range 1 to %d", m, maxTavernValue)
-			case m == r.Topic:
+			case r.Kind == OfferMission && m == r.Topic:
 				return bad("won names mission %d, the mission the row itself gives", m)
 			case slices.Contains(r.Won[:i], m):
 				return bad("won names mission %d twice", m)

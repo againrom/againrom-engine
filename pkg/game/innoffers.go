@@ -62,7 +62,7 @@ func (s innState) admits(r town.OfferRow) bool {
 		return false
 	}
 	if s.won != nil {
-		if r.From > 0 && r.Topic > 0 && s.won(r.Topic) || slices.ContainsFunc(r.Won, func(m int) bool { return !s.won(m) }) {
+		if r.From > 0 && r.Kind == town.OfferMission && s.won(r.Topic) || slices.ContainsFunc(r.Won, func(m int) bool { return !s.won(m) }) {
 			return false
 		}
 	}
