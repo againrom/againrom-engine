@@ -889,6 +889,8 @@
 "editor.message.other.remove.tip" = "Drop these conditions when the dialog is written as a file; the original tag stays as written"
 "editor.message.page.help" = "The dialog's messages in the order the game shows them. Drag a message by its number, or press Alt+Up and Alt+Down, to move it. By sex and By class give the message one variant per hero. Nothing is written before Apply."
 "editor.message.unreached" = "The variants as written would not reach their heroes; nothing was written."
+"editor.message.fit" = "Message box: %d of %d lines"
+"editor.message.toolong" = "Line %d needs %d lines and the message box shows %d. Shorten the text; nothing was written."
 "editor.message.unavailable" = "This field does not name a dialog."
 "editor.message.badspeaker" = "Choose a speaker from npc.reg."
 "editor.message.full" = "A mission holds at most %d dialogs."

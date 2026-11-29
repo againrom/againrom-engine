@@ -383,6 +383,18 @@ func (s *mapInspectionEdits) SetMessageParts(page uint32, parts []ui.InspectionM
 			return nil, errors.New(s.inspector.word("editor.message.badspeaker"))
 		}
 	}
+	stored := s.MessageParts(page)
+	for i, part := range parts {
+		// A part left as it stands is not the author's change to refuse.
+		if slices.ContainsFunc(stored, func(p ui.InspectionMessagePart) bool {
+			return p.Source == part.Source && p.Body == part.Body && p.Speaker == part.Speaker
+		}) {
+			continue
+		}
+		if used, limit := s.MessageFit(parts, i); !part.Never && !part.Ends && used > limit && limit > 0 {
+			return nil, fmt.Errorf(s.inspector.word("editor.message.toolong"), part.Number, used, limit)
+		}
+	}
 	cells := slices.ContainsFunc(parts, func(p ui.InspectionMessagePart) bool { return p.Heroes != 0 || p.Never || p.Ends })
 	edits, renumber := tagEdits(d, parts)
 	heroes := s.heroAudiences()
@@ -403,6 +415,19 @@ func (s *mapInspectionEdits) SetMessageParts(page uint32, parts []ui.InspectionM
 	s.page = s.messagePageName(page)
 	defer func() { s.page = previous }()
 	return s.SetWorkspaceField("pages", "body", value)
+}
+
+// MessageFit is the lines parts[i]'s body needs in the game's message box and
+// the lines that box shows in full: the box is the one the game draws for a
+// dialogue, in the shape the whole message gives it (a message naming a
+// speaker shows the speaker's pane and a narrower text), set in the install's
+// own font. A zero limit says there is no font to measure with.
+func (s *mapInspectionEdits) MessageFit(parts []ui.InspectionMessagePart, i int) (used, limit int) {
+	if i < 0 || i >= len(parts) {
+		return 0, 0
+	}
+	portrait := slices.ContainsFunc(parts, func(p ui.InspectionMessagePart) bool { return p.Speaker >= 0 })
+	return ui.MessageBoxFit(s.inspector.font, parts[i].Body, portrait)
 }
 
 // tagEdits are the writer's edits for parts that are each one tag as

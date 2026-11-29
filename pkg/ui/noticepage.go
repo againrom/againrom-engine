@@ -151,14 +151,30 @@ func (v *Viewer) DialoguePages(paras []string) []string {
 //
 // It resolves the layout WITHOUT a portrait, the shape openLoadNotice pushes.
 func (v *Viewer) DialogueClip(s string) (produced, drawn int) {
-	l := v.noticeLayouts[NoticeDialogue].WithPortrait(false)
-	if v.font == nil || len(v.font.Glyphs) == 0 {
+	return DialogueFit(v.noticeLayouts[NoticeDialogue].WithPortrait(false), v.font, s)
+}
+
+// DialogueFit measures s against the dialogue layout l and font f: how many
+// wrapped lines the text produces, and how many of those the layout's text
+// area draws. Both numbers are zero when nothing can be drawn.
+func DialogueFit(l Dialog, f *text.Font, s string) (produced, drawn int) {
+	if f == nil || len(f.Glyphs) == 0 {
 		return 0, 0
 	}
-	produced = len(noticeBodyLines(l, v.font, s, 0))
+	produced = len(noticeBodyLines(l, f, s, 0))
 	drawn = produced
-	if n := NoticeMaxLines(l, v.font); n < drawn {
+	if n := NoticeMaxLines(l, f); n < drawn {
 		drawn = n
 	}
 	return produced, drawn
+}
+
+// MessageBoxFit measures a message part body against the message box the
+// game shows: the shipped dialogue layout, in its portrait shape when the
+// message names a speaker. It returns the wrapped lines the body needs and the
+// lines the box draws.
+func MessageBoxFit(f *text.Font, body string, portrait bool) (used, limit int) {
+	l := AuthoredDialogueLayout().WithPortrait(portrait)
+	used, _ = DialogueFit(l, f, body)
+	return used, NoticeMaxLines(l, f)
 }

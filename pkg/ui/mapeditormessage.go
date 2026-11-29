@@ -32,6 +32,32 @@ type InspectionMessages interface {
 	UnitSpeaker(unit int) (int64, SpeakerMiss)
 }
 
+// InspectionMessageFit measures a message part against the game's message
+// box: the wrapped lines parts[i]'s body needs, and the lines the box shows in
+// full. The box's shape follows the whole message, so every part is passed. A
+// zero limit says the box cannot be measured.
+type InspectionMessageFit interface {
+	MessageFit(parts []InspectionMessagePart, i int) (used, limit int)
+}
+
+// messageFitParts are the card parts as the fields hold them now: the live
+// body and speaker of each, which the card's fit row and the box's shape read.
+func (e *MapEditor) messageFitParts() []InspectionMessagePart {
+	o := &e.obj
+	out := make([]InspectionMessagePart, len(o.messageParts))
+	for i, part := range o.messageParts {
+		out[i] = part
+		if 2*i+1 < len(o.buf) {
+			speaker, err := strconv.ParseInt(o.buf[2*i+1], 10, 32)
+			if err != nil {
+				speaker = -1
+			}
+			out[i].Body, out[i].Speaker = o.buf[2*i], speaker
+		}
+	}
+	return out
+}
+
 // SpeakerCause is why no speaker record shows a unit. The zero value says a
 // record does.
 type SpeakerCause uint8
@@ -575,6 +601,11 @@ func (e *MapEditor) messageCard(s *popupSpec, i, end, number, live int) {
 			scroll.first = 0
 		}
 		s.Rows = append(s.Rows, popupRow{Kind: popupMultiline, Value: strings.Join(lines, "\n"), Focus: o.focus == 2*c, Lines: 3, Whole: true, First: scroll.first, Scrolled: scrolled, Portrait: choicePicture(o.fields[speaker], o.buf[speaker]), PortraitTip: choiceNote(o.fields[speaker], o.buf[speaker])})
+		if fit, ok := Seam[InspectionMessageFit](e.doc.Edits); ok {
+			if used, limit := fit.MessageFit(e.messageFitParts(), c); limit > 0 {
+				s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: fmt.Sprintf(e.word("editor.message.fit"), used, limit)})
+			}
+		}
 	}
 	for c := i; c < end; c++ {
 		if part := o.messageParts[c]; part.Never {

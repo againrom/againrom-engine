@@ -48,6 +48,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Map editor: a dialogue speaker can be picked by clicking a unit on a second-game map.
 - [ROM1] Mods and map editor: a guest mission without the main hero gives the traitor mage, the monk and the prisoner the faces the chosen hero kind gives, as in the campaign with that hero.
 - [BASE] Map editor: editing the text of a message part no longer joins it to the next part's header.
+- [BASE] Map editor: a message part shows how much of the game's message box it fills and refuses a text that does not fit.
 
 ## 0.163.0
 
