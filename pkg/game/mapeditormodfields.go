@@ -57,7 +57,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 				}
 			}
 		case "guest":
-			for _, choice := range x.npcChoices(65535, false) {
+			for _, choice := range x.npcChoices(65535, nil) {
 				if x.archives == nil || x.archives.Containers == nil {
 					break
 				}
@@ -131,7 +131,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 			if name == "" {
 				name = c.Key
 			}
-			for _, npc := range x.npcChoices(65535, false) {
+			for _, npc := range x.npcChoices(65535, nil) {
 				if npc.Value == int64(c.NPC) {
 					name = npc.Label
 					break

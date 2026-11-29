@@ -25,7 +25,7 @@ func TestReleaseDialogueSpeakerIsNamedByItsRecordsLine(t *testing.T) {
 	}
 	want := fmt.Sprintf("57: %s", x.inspectionUTF8(x.messageUTF8([]byte(x.table.NPCNames[56]))))
 	other := x.inspectionUTF8(x.messageUTF8([]byte(x.table.NPCNames[57])))
-	label, ok := x.speakerLabel(57)
+	label, ok := x.speakerLabel(firstHeroRoles, 57)
 	if !ok || label != x.messageUTF8([]byte(x.table.NPCNames[56])) {
 		t.Fatalf("speaker 57 is labelled %q, %v; want the name on line 57 of the name table", label, ok)
 	}

@@ -98,6 +98,24 @@ type editRow struct {
 	passBrush []ui.PassBrushRow
 	// rawHeights: the height numbers show the stored height.
 	rawHeights bool
+	// heroRoles are the speakers whose person depends on the hero the player
+	// chose first; the speaker list labels each by role.
+	heroRoles []heroRole
+}
+
+// heroRole is one speaker labelled by its role's word.
+type heroRole struct {
+	ID   int64
+	Word string
+}
+
+// firstHeroRoles are speakers 21 to 24. The second game's row holds the same
+// list (DIV-5474).
+var firstHeroRoles = []heroRole{
+	{ID: 21, Word: "editor.message.role.21"},
+	{ID: 22, Word: "editor.message.role.22"},
+	{ID: 23, Word: "editor.message.role.23"},
+	{ID: 24, Word: "editor.message.role.24"},
 }
 
 // editRows is the one table of rows, keyed by the map's format.
@@ -117,7 +135,7 @@ var editRows = map[alm.Format]*editRow{
 		guestTest:     true,
 		testMission:   func(x *MapInspector, _ string) (mod.Mission, error) { return x.testPlayGuestMission() },
 		unitWindow:    true, unitOverrides: true, spellSets: true, playerRecords: true, structureOwner: true, storedKeys: true, playableRing: true, workspace: true,
-		marks: mapload.FirstMarks,
+		marks: mapload.FirstMarks, heroRoles: firstHeroRoles,
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
 			fresh: newMessagePage, markup: true, firstPage: "title.txt", name: missionPageNamed},
@@ -193,7 +211,7 @@ var editRows = map[alm.Format]*editRow{
 		// with no object drawn is unread (R2-ENGINE-1667).
 		marks: mapload.SecondMarks, passNoteWord: "editor.view.secondpass", passClosedWord: "editor.pass.marked",
 		passBrush:  []ui.PassBrushRow{{Value: 1, Word: "editor.brush.secondclose"}, {Value: 0, Word: "editor.brush.secondopen"}},
-		rawHeights: true,
+		rawHeights: true, heroRoles: firstHeroRoles,
 	},
 }
 

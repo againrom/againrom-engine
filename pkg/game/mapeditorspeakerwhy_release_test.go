@@ -15,7 +15,7 @@ import (
 func TestReleaseMapEditorSpeakerPickNamesWhyEveryRefusedUnit(t *testing.T) {
 	x := installedInspector(t)
 	var ids []int64
-	for _, c := range x.npcChoices(255, true) {
+	for _, c := range x.npcChoices(255, firstHeroRoles) {
 		ids = append(ids, c.Value)
 	}
 	var shown, refused int

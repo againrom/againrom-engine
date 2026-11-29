@@ -17,7 +17,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-func (x *MapInspector) npcChoices(maxID int64, roles bool) []ui.InspectionChoice {
+func (x *MapInspector) npcChoices(maxID int64, roles []heroRole) []ui.InspectionChoice {
 	var choices []ui.InspectionChoice
 	if x.table == nil {
 		return choices
@@ -175,7 +175,7 @@ func (s *mapInspectionEdits) UnitSpeaker(unit int) (int64, ui.SpeakerMiss) {
 	}
 	unit = sp.placed[unit]
 	var ids []int64
-	for _, c := range x.npcChoices(255, true) {
+	for _, c := range x.npcChoices(255, s.row().heroRoles) {
 		ids = append(ids, c.Value)
 	}
 	u := sp.m.Units[unit]
@@ -272,12 +272,10 @@ func (s *mapInspectionEdits) creatureSpeaker(sp *editorSpeakers, unit int, ids [
 // role's word; otherwise the record's name, its npcnames.txt line, or its
 // section. The npcnames.txt line is the one the game writes as a placed
 // person's name: line n, counted from 1, for record n.
-func (x *MapInspector) npcName(e data.NPCEntry, roles bool) string {
+func (x *MapInspector) npcName(e data.NPCEntry, roles []heroRole) string {
 	id := int64(e.ID)
-	if roles {
-		if role, ok := x.speakerRole(id); ok {
-			return role
-		}
+	if role, ok := x.speakerRole(roles, id); ok {
+		return role
 	}
 	name := e.Name
 	if line := id - 1; name == "" && line >= 0 && line < int64(len(x.table.NPCNames)) {
@@ -315,8 +313,8 @@ type npcRowCache struct {
 
 // speakerLabel is speaker id's label in UTF-8 as the message popup builds
 // it, false when the install has no such speaker.
-func (x *MapInspector) speakerLabel(id int64) (string, bool) {
-	if role, ok := x.speakerRole(id); ok {
+func (x *MapInspector) speakerLabel(roles []heroRole, id int64) (string, bool) {
+	if role, ok := x.speakerRole(roles, id); ok {
 		return role, true
 	}
 	if x.table == nil || x.table.NPCCatalog == nil || id < 0 || id > math.MaxInt32 {
@@ -326,7 +324,7 @@ func (x *MapInspector) speakerLabel(id int64) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	return x.npcName(e, true), true
+	return x.npcName(e, roles), true
 }
 
 // heroLabels builds the hero band's labels from the words format and
@@ -347,7 +345,7 @@ func (x *MapInspector) heroLabels(format, roleFormat string, encode func(string)
 	}
 	h.Roles = map[int64]string{}
 	for n := int64(1); n <= 6; n++ {
-		if label, ok := x.speakerLabel(20 + n); ok {
+		if label, ok := x.speakerLabel(firstHeroRoles, 20+n); ok {
 			h.Roles[n] = encode(label)
 		}
 	}

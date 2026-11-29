@@ -203,7 +203,7 @@ func TestEditorUnitPopupStatesItsSpeaker(t *testing.T) {
 			text += "\n" + l.Text
 		}
 		if miss.Cause == ui.SpeakerShown {
-			label, _ := x.speakerLabel(n)
+			label, _ := x.speakerLabel(firstHeroRoles, n)
 			if !strings.Contains(text, x.inspectionUTF8(label)) {
 				t.Errorf("unit %d is shown as speaker %d, the popup says %q", unit, n, text)
 			}

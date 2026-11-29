@@ -12,23 +12,23 @@ func TestSpeakerLabelIsTheNameOfTheRecordsLine(t *testing.T) {
 	_, s, _ := nativeIdentityEditor(t)
 	x := s.inspector
 	for id, want := range map[int64]string{7: "Guard native name", 8: "Courier native name"} {
-		label, ok := x.speakerLabel(id)
+		label, ok := x.speakerLabel(firstHeroRoles, id)
 		if !ok || label != want {
 			t.Errorf("speaker %d is labelled %q, %v; want %q", id, label, ok, want)
 		}
 	}
-	for _, roles := range []bool{false, true} {
+	for _, roles := range [][]heroRole{nil, firstHeroRoles} {
 		got := map[int64]string{}
 		for _, c := range x.npcChoices(255, roles) {
 			got[c.Value] = c.Label
 		}
 		for id, want := range map[int64]string{8: "8: Courier native name"} {
 			if !strings.Contains(got[id], want) {
-				t.Errorf("roles=%v: choice %d reads %q, want %q", roles, id, got[id], want)
+				t.Errorf("roles=%v: choice %d reads %q, want %q", len(roles) > 0, id, got[id], want)
 			}
 		}
 	}
-	if label, _ := x.speakerLabel(9); strings.Contains(label, "Courier native name") {
+	if label, _ := x.speakerLabel(firstHeroRoles, 9); strings.Contains(label, "Courier native name") {
 		t.Errorf("speaker 9 takes the name of line 8: %q", label)
 	}
 }
@@ -39,15 +39,15 @@ func TestSpeakerLabelIsTheNameOfTheRecordsLine(t *testing.T) {
 func TestNpcRowNamesAreBuiltOncePerTableAndMission(t *testing.T) {
 	_, s, _ := nativeIdentityEditor(t)
 	x := s.inspector
-	first := x.npcChoices(255, true)
+	first := x.npcChoices(255, firstHeroRoles)
 	for range 5 {
-		x.npcChoices(255, true)
+		x.npcChoices(255, firstHeroRoles)
 	}
 	if x.npcRows.builds != 1 {
 		t.Fatalf("six speaker lists built the row names %d times, want 1", x.npcRows.builds)
 	}
 	x.identityMission++
-	again := x.npcChoices(255, true)
+	again := x.npcChoices(255, firstHeroRoles)
 	if x.npcRows.builds != 2 {
 		t.Fatalf("a new mission built the row names %d times in all, want 2", x.npcRows.builds)
 	}

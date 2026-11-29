@@ -235,7 +235,13 @@ func (d messageMarkupDocument) write(pages []messagePageEdit, renumber bool) (st
 			if page.Tag != "" {
 				tag = page.Tag
 			}
-			separator, _, ending = original.text()
+			var oldBody string
+			separator, oldBody, ending = original.text()
+			// A bare line feed before the next header stays when the edited
+			// body carries none; the game reads it as part of the body.
+			if ending == "" && strings.HasSuffix(oldBody, "\n") && !strings.HasSuffix(page.Body, "\n") {
+				ending = "\n"
+			}
 			suffix = suffixes[page.Source]
 			if renumber {
 				tag = setMessageAttribute(tag, partMark, number)

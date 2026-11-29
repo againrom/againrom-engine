@@ -290,7 +290,7 @@ func (s *mapInspectionEdits) gameCharacterName(target string) string {
 			continue
 		}
 		if e, ok := x.table.NPCCatalog.Entry(id.NPC); ok {
-			return x.npcName(e, false)
+			return x.npcName(e, nil)
 		}
 	}
 	return target

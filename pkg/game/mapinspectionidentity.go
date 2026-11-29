@@ -239,7 +239,7 @@ func (x *MapInspector) identityName(id mapload.Identity) string {
 		if id.Row == data.NotFound {
 			name = enc(x.word("editor.unit.identity.byhero"))
 		} else if e, ok := x.table.NPCCatalog.Entry(id.NPC); ok {
-			name = enc(x.npcName(e, false))
+			name = enc(x.npcName(e, nil))
 		}
 		return fmt.Sprintf(enc(x.word("editor.unit.identity.record")), name, id.NPC)
 	}
@@ -771,7 +771,7 @@ func (s *mapInspectionEdits) speakerField(unit int) ui.InspectionField {
 	enc := x.inspectionUTF8
 	n, miss := s.UnitSpeaker(unit)
 	record := func(id int64) string {
-		label, _ := x.speakerLabel(id)
+		label, _ := x.speakerLabel(s.row().heroRoles, id)
 		return fmt.Sprintf("%d: %s", id, enc(label))
 	}
 	var text string

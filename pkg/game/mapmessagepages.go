@@ -57,32 +57,24 @@ func messageHeader(raw string) (string, string, bool) {
 	return "", "", false
 }
 
-// speakerRoles are the speakers whose person depends on the hero the player
-// chose first, so the list labels each by role (its word) instead of by name.
-var speakerRoles = []struct {
-	ID   int64
-	Word string
-}{
-	{ID: 21, Word: "editor.message.role.21"},
-	{ID: 22, Word: "editor.message.role.22"},
-	{ID: 23, Word: "editor.message.role.23"},
-	{ID: 24, Word: "editor.message.role.24"},
-}
-
-func speakerRank(id int64) int {
+// speakerRank orders the speaker list: no speaker first, then the row's hero
+// roles, then every other speaker.
+func speakerRank(roles []heroRole, id int64) int {
 	if id < 0 {
 		return -1
 	}
-	for i, r := range speakerRoles {
+	for i, r := range roles {
 		if r.ID == id {
 			return i
 		}
 	}
-	return len(speakerRoles)
+	return len(roles)
 }
 
-func (x *MapInspector) speakerRole(id int64) (string, bool) {
-	for _, r := range speakerRoles {
+// speakerRole is the role word of a speaker the row's roles name, so the list
+// labels it by role instead of by name.
+func (x *MapInspector) speakerRole(roles []heroRole, id int64) (string, bool) {
+	for _, r := range roles {
 		if r.ID == id {
 			return x.word(r.Word), true
 		}
@@ -92,9 +84,9 @@ func (x *MapInspector) speakerRole(id int64) (string, bool) {
 
 // heroFaceNotes are the hover lines of the portraits of the speakers whose
 // person depends on the player's hero, by speaker.
-func (x *MapInspector) heroFaceNotes() map[int64]string {
-	notes := make(map[int64]string, len(speakerRoles))
-	for _, r := range speakerRoles {
+func (x *MapInspector) heroFaceNotes(roles []heroRole) map[int64]string {
+	notes := make(map[int64]string, len(roles))
+	for _, r := range roles {
 		notes[r.ID] = x.inspectionUTF8(x.word("editor.message.herofacetip"))
 	}
 	return notes
@@ -141,9 +133,10 @@ func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.Insp
 	}
 	x := s.inspector
 	choices := []ui.InspectionChoice{{Value: -1, Label: x.inspectionUTF8(x.word("editor.message.nospeaker"))}}
-	choices = append(choices, x.npcChoices(255, true)...)
+	roles := s.row().heroRoles
+	choices = append(choices, x.npcChoices(255, roles)...)
 	slices.SortFunc(choices, func(a, b ui.InspectionChoice) int {
-		if ra, rb := speakerRank(a.Value), speakerRank(b.Value); ra != rb {
+		if ra, rb := speakerRank(roles, a.Value), speakerRank(roles, b.Value); ra != rb {
 			return ra - rb
 		}
 		return int(a.Value - b.Value)
@@ -155,7 +148,7 @@ func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.Insp
 	if !found {
 		choices = append(choices, ui.InspectionChoice{Value: speaker, Label: strconv.FormatInt(speaker, 10)})
 	}
-	icons, notes := s.npcPortraits(choices), x.heroFaceNotes()
+	icons, notes := s.npcPortraits(choices), x.heroFaceNotes(roles)
 	if len(source) > 1 {
 		s.heroFaces(ui.HeroAudience(source[1]), &icons, notes)
 	}
@@ -172,7 +165,7 @@ func (s *mapInspectionEdits) heroFaces(heroes ui.HeroAudience, icons *map[int64]
 		return
 	}
 	x := s.inspector
-	for _, role := range speakerRoles {
+	for _, role := range s.row().heroRoles {
 		face, known := s.heroFace(role.ID, heroes)
 		if !known {
 			notes[role.ID] = x.inspectionUTF8(x.word("editor.message.herofaceunknown"))

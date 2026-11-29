@@ -121,7 +121,7 @@ func TestHeroLabelsNameTheSpeakerRoleOnAFirstGameMap(t *testing.T) {
 func TestHeroRolesAreTheSpeakerListsLabels(t *testing.T) {
 	x := heroLabelInspector(t, base.Profile{Language: "english"}, 0)
 	roles := x.heroLabels("%d", "%d %s", func(s string) string { return s }).Roles
-	for _, choice := range x.npcChoices(255, true) {
+	for _, choice := range x.npcChoices(255, firstHeroRoles) {
 		if n := choice.Value - 20; n >= 1 && n <= 6 {
 			if want := strings.SplitN(choice.Label, ": ", 2)[1]; roles[n] != want {
 				t.Errorf("hero %d role %q, the speaker list says %q", n, roles[n], want)

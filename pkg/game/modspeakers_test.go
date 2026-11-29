@@ -135,7 +135,7 @@ func TestModSpeakerWriteReadAndResolve(t *testing.T) {
 	if !ok || e.Mod == "" || !e.Bound || e.Unit != speakerLadyNumber {
 		t.Fatalf("cold entry %+v", e)
 	}
-	if label, _ := cold.inspector.speakerLabel(id); label != "Lady" {
+	if label, _ := cold.inspector.speakerLabel(firstHeroRoles, id); label != "Lady" {
 		t.Fatalf("name %q", label)
 	}
 }

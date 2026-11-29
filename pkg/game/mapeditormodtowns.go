@@ -103,7 +103,7 @@ func (s *mapInspectionEdits) characterLabel(npc int) string {
 	x := s.inspector
 	if t := x.table; t != nil && t.NPCCatalog != nil {
 		if e, ok := t.NPCCatalog.Entry(int32(npc)); ok {
-			return fmt.Sprintf("%s (%d)", x.npcName(e, false), npc)
+			return fmt.Sprintf("%s (%d)", x.npcName(e, nil), npc)
 		}
 	}
 	return fmt.Sprintf(x.word("editor.towns.character"), npc)
@@ -112,7 +112,7 @@ func (s *mapInspectionEdits) characterLabel(npc int) string {
 // characterChoices are the characters a tavern talk may be said by, and
 // cur when it is not one of them.
 func (s *mapInspectionEdits) characterChoices(cur int) []ui.InspectionChoice {
-	out := s.inspector.npcChoices(math.MaxInt32, false)
+	out := s.inspector.npcChoices(math.MaxInt32, nil)
 	if cur > 0 && !slices.ContainsFunc(out, func(c ui.InspectionChoice) bool { return c.Value == int64(cur) }) {
 		out = append(out, ui.InspectionChoice{Value: int64(cur), Label: s.inspector.inspectionUTF8(s.characterLabel(cur))})
 	}

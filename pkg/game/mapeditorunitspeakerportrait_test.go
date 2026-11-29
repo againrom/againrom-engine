@@ -42,7 +42,7 @@ func TestUnitWindowShowsTheFaceItsSpeakerWears(t *testing.T) {
 		t.Fatal("a refused unit has a picture")
 	}
 	x := s.inspector
-	label, _ := x.speakerLabel(miss.Record)
+	label, _ := x.speakerLabel(firstHeroRoles, miss.Record)
 	want := ui.SpeakerMissText(func(id string) string { return x.inspectionUTF8(x.word(id)) }, &miss, fmt.Sprintf("%d: %s", miss.Record, x.inspectionUTF8(label)))
 	if len(field.Lines) != 2 || field.Lines[1].Text != want || strings.TrimSpace(want) == "" {
 		t.Fatalf("the refused unit's lines %v, want the refusal %q", field.Lines, want)

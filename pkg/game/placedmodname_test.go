@@ -50,14 +50,14 @@ func TestSpeakerOfARenamedRowIsLabelledByTheModName(t *testing.T) {
 	_, s, _ := nativeIdentityEditor(t)
 	x := s.inspector
 	x.table.NPCNames[7] = ""
-	if label, _ := x.speakerLabel(8); label == "Archer girl" {
+	if label, _ := x.speakerLabel(firstHeroRoles, 8); label == "Archer girl" {
 		t.Fatal("the label names the mod before the mod exists")
 	}
 	x.table.Mods = mapload.ModContext{Characters: []mapload.ModCharacter{{Mod: "m", Rows: []string{"Courier"}, Name: "Archer girl"}}}
-	if label, ok := x.speakerLabel(8); !ok || label != "Archer girl" {
+	if label, ok := x.speakerLabel(firstHeroRoles, 8); !ok || label != "Archer girl" {
 		t.Errorf("the speaker of a renamed row is labelled %q, %v", label, ok)
 	}
-	if label, _ := x.speakerLabel(7); label != "Guard native name" {
+	if label, _ := x.speakerLabel(firstHeroRoles, 7); label != "Guard native name" {
 		t.Errorf("a speaker with its own name is labelled %q", label)
 	}
 }
