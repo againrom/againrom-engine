@@ -13,6 +13,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mod"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -195,8 +196,74 @@ func (s *mapInspectionEdits) SpeakerAddRefusal(miss ui.SpeakerMiss) string {
 	return s.inspector.modContextRefusal()
 }
 
-// AddSpeaker adds a bound record and its face to the project draft in one undo.
+// AddSpeaker adds a bound record and the face at host path picture to the
+// project draft in one undo.
 func (s *mapInspectionEdits) AddSpeaker(unit int, name, picture string) (int64, error) {
+	return s.writeSpeaker(unit, name, func(file string) (string, []byte, error) {
+		return s.modAssetDraft(speakerAssets, picture, file)
+	})
+}
+
+// AddUnitSpeaker is AddSpeaker with the face the unit window shows the unit
+// in, and the unit's own label for an empty name.
+func (s *mapInspectionEdits) AddUnitSpeaker(unit int, name string) (int64, error) {
+	pic, err := s.unitSpeakerLook(unit)
+	if err != nil {
+		return 0, err
+	}
+	if name == "" {
+		sp := s.missionStart()
+		name = s.inspector.unitLabel(sp.m.Units[sp.placed[unit]], s.mission())
+	}
+	return s.writeSpeaker(unit, name, func(file string) (string, []byte, error) {
+		rel, err := s.modAssetBytes(speakerAssets, file, pic)
+		return rel, pic, err
+	})
+}
+
+// unitSpeakerLook is the PNG of a speaker record made of placement unit: the
+// picture the unit window shows the unit in (a person's figure; a creature's
+// info picture), cut as the dialogue pane cuts a face with no window. A unit
+// is made a speaker only when no record shows it, no record of the list fits
+// it, or another unit is shown first by the one that fits.
+func (s *mapInspectionEdits) unitSpeakerLook(unit int) ([]byte, error) {
+	x := s.inspector
+	_, miss := s.unitSpeaker(unit)
+	switch miss.Cause {
+	case ui.SpeakerNoFit, ui.SpeakerNotFirst, ui.SpeakerNoPicture:
+	case ui.SpeakerShown:
+		return nil, x.inLanguage(wordErr("editor.speaker.err.shown"))
+	default:
+		return nil, x.inLanguage(wordErr("editor.speaker.err.nolook", ui.SpeakerMissText(x.word, &miss, "")))
+	}
+	var face *image.RGBA
+	if _, _, view, err := s.UnitSettings(unit, nil); err == nil && view != nil {
+		face = view.Doll
+	}
+	if face == nil {
+		sp := s.missionStart()
+		if e, ok := sp.world.Entity(sim.EntityID(sp.placed[unit])); ok && !data.ComposesFigure(e.Class) {
+			r := s.speakerResolver(sp)
+			face = infoPortrait(r.src, r.units, e.Class, sp.tiers[e.ID], r.portraits)
+		}
+	}
+	if face == nil {
+		return nil, x.inLanguage(wordErr("editor.speaker.err.nopicture"))
+	}
+	size, shown := speakerPictureSize(), ui.SpeakerPortrait(face, image.Rectangle{})
+	pane := image.NewRGBA(image.Rect(0, 0, size.X, size.Y))
+	draw.Draw(pane, pane.Bounds(), shown, image.Pt((shown.Bounds().Dx()-size.X)/2, 0), draw.Src)
+	var out bytes.Buffer
+	if err := png.Encode(&out, pane); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+// writeSpeaker is the one writer of a bound speaker record: the record named
+// name for placement unit and the face picture answers for the file name it is
+// to take, in one step of the project draft.
+func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(file string) (string, []byte, error)) (int64, error) {
 	x := s.inspector
 	key, ok := s.speakerMapKey()
 	if !ok || x.mod.copyOnly {
@@ -227,7 +294,7 @@ func (s *mapInspectionEdits) AddSpeaker(unit int, name, picture string) (int64, 
 	if err != nil {
 		return 0, err
 	}
-	face, pic, err := s.modAssetDraft(speakerAssets, picture, path.Base(speakerPictureFile(id)))
+	face, pic, err := picture(path.Base(speakerPictureFile(id)))
 	if err != nil {
 		return 0, err
 	}

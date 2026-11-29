@@ -27,6 +27,15 @@ type InspectionSpeakerRecords interface {
 	SpeakerPictureFolder() string
 }
 
+// InspectionUnitSpeakers is a host that can write a speaker record whose
+// picture is the unit's own look, in the one writer InspectionSpeakerRecords
+// names.
+type InspectionUnitSpeakers interface {
+	// AddUnitSpeaker writes the record bound to placement unit with the
+	// look the unit window shows it in; an empty name is the unit's own label.
+	AddUnitSpeaker(unit int, name string) (int64, error)
+}
+
 // speakerPrompt is what the add-a-speaker prompt holds: the clicked unit and
 // the way back to the speaker pick that opened it.
 type speakerPrompt struct {
@@ -63,7 +72,14 @@ func (e *MapEditor) speakerPromptStep(value string) error {
 	}
 	name := strings.TrimSpace(value)
 	if name == "" {
-		return errors.New(e.plainWord("editor.speaker.add.noname"))
+		own, ok := Seam[InspectionUnitSpeakers](e.doc.Edits)
+		if !ok {
+			return errors.New(e.plainWord("editor.speaker.add.noname"))
+		}
+		unit, back := p.unit, p.back
+		e.dropPrompt()
+		e.speakerAdded(unit, back)(own.AddUnitSpeaker(unit, ""))
+		return nil
 	}
 	unit, back := p.unit, p.back
 	e.dropPrompt()
@@ -85,15 +101,26 @@ func (e *MapEditor) speakerPromptStep(value string) error {
 // answered. A refused picture brings the name prompt back with its text and
 // the refusal, so another picture can be chosen.
 func (e *MapEditor) speakerPictureChosen(host InspectionSpeakerRecords, unit int, name, path string, back func()) {
-	id, err := host.AddSpeaker(unit, name, path)
-	if err != nil {
-		e.askSpeaker(unit, name, back)
-		e.message = err.Error()
-		return
+	e.speakerAddedAs(unit, name, back)(host.AddSpeaker(unit, name, path))
+}
+
+// speakerAdded takes the answer of the record's writer for a record named by
+// the unit; speakerAddedAs for one named name.
+func (e *MapEditor) speakerAdded(unit int, back func()) func(int64, error) {
+	return e.speakerAddedAs(unit, "", back)
+}
+
+func (e *MapEditor) speakerAddedAs(unit int, name string, back func()) func(int64, error) {
+	return func(id int64, err error) {
+		if err != nil {
+			e.askSpeaker(unit, name, back)
+			e.message = err.Error()
+			return
+		}
+		e.leave(leavePick)
+		e.refreshSpeakerChoices()
+		e.paramPicked(targetSpeaker, pickedValue{number: id})
 	}
-	e.leave(leavePick)
-	e.refreshSpeakerChoices()
-	e.paramPicked(targetSpeaker, pickedValue{number: id})
 }
 
 // speakerPictureFailed goes back to the speaker pick when the host has no

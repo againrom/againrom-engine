@@ -162,6 +162,13 @@ func (s *mapInspectionEdits) npcPortraits(choices []ui.InspectionChoice) map[int
 // whose picture is the one its info window shows. When no speaker shows the
 // unit, the miss says why.
 func (s *mapInspectionEdits) UnitSpeaker(unit int) (int64, ui.SpeakerMiss) {
+	return s.unitSpeaker(unit)
+}
+
+// unitSpeaker is the one rule UnitSpeaker answers; the writer of a speaker
+// made of a unit asks it too, so a unit is made a speaker only for a miss the
+// pick states.
+func (s *mapInspectionEdits) unitSpeaker(unit int) (int64, ui.SpeakerMiss) {
 	x := s.inspector
 	sp := s.missionStart()
 	if sp.m == nil || sp.world == nil || unit < 0 || unit >= len(sp.placed) {
