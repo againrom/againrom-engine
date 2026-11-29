@@ -845,6 +845,7 @@
 "editor.err.sectionmark" = "A section's text holds no #: the game ends a section at the next #."
 "editor.err.pageserve" = "The game shows %s as other letters (its text file passes through the code page conversion); remove them."
 "editor.err.sectionshadow" = "The game's lookup for %s finds another key's section first; choose another key."
+"editor.err.sectiontrailing" = "The text has a header for %s with a trailing space; remove the space in the text file."
 "editor.err.textheld" = "The mod already holds %s from elsewhere; open the map from that mod to edit it."
 "editor.save.eventtext" = "The map is saved. Its mission text goes only into a mod: save the map inside a mod folder."
 "editor.message.new" = "New dialog"

@@ -346,8 +346,11 @@ func (s *mapInspectionEdits) putPage(w *editorWorkspaceState, name, text string,
 	if !strings.HasSuffix(lines, "\r\n") {
 		lines += "\r\n"
 	}
-	next, ok := withTextSection(string(w.Pages[w.Sections]), name, lines)
-	if !ok {
+	next, err := withTextSection(string(w.Pages[w.Sections]), name, lines)
+	if errors.Is(err, errTextSectionTrailing) {
+		return wordErr("editor.err.sectiontrailing", name)
+	}
+	if err != nil {
 		return wordErr("editor.err.sectionshadow", name)
 	}
 	if len(next) > mod.MaxInstallFileBytes {

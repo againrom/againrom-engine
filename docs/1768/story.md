@@ -75,7 +75,6 @@ Census and the headless proof on both second-game roots: review/story1768-rom2-m
 - Test play from the editor does not carry an edited text into its mission.
 - A map of a mod is matched to its mission number only through the mod's mission list.
 - A header with a trailing space (`#briefing `, `#failure2 `, `#failure3 `; EN 137, RU 138 sections)
-  is refused as finding
-  another key's section first. Which section the game's lookup takes for it is not settled,
-  and the message is wrong for it.
+  is refused, with a message that names the trailing space (`DIV-5431`). Which section the game's
+  lookup takes for it is not settled.
 - Committing a section body unchanged adds a closing line end to a final section that has none.

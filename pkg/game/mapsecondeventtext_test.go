@@ -141,6 +141,21 @@ func TestSecondMapEditorShowsAndEditsTheMissionTextSections(t *testing.T) {
 	}
 }
 
+func TestSecondMapTextHeaderWithTrailingSpaceNamesItsCause(t *testing.T) {
+	const held = "#briefing \r\nGo north.\r\n#event5\r\nThe gate opens.\r\n"
+	host, _ := secondEventTextHost(t, held)
+	if _, err := host.SetWorkspaceField("pages", "page", "briefing"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := host.SetWorkspaceField("pages", "body", "Go south.")
+	if err == nil || !strings.Contains(err.Error(), "header for briefing with a trailing space") {
+		t.Fatalf("a header with a trailing space is refused with %v", err)
+	}
+	if text := string(host.workspace.Pages["main/text/mission10.txt"]); text != held {
+		t.Fatalf("a refused edit left %q", text)
+	}
+}
+
 // writeTestModManifest makes dir a second-game mod folder with a maps folder.
 func writeTestModManifest(t *testing.T, dir string) {
 	t.Helper()

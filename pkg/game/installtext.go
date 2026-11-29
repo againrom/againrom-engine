@@ -1066,28 +1066,44 @@ func sectionSpan(source, key string) (start, end int, ok bool) {
 }
 
 // withTextSection is text with key's section holding lines, CR LF ended: the
-// section the game's lookup reads for key, else a new one at the end. False
+// section the game's lookup reads for key, else a new one at the end. Error
 // when that lookup would find text that is not key's own header.
-func withTextSection(text, key, lines string) (string, bool) {
+func withTextSection(text, key, lines string) (string, error) {
 	payload := string(dialoguePayload([]byte(text)))
 	lf := func(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
 	if start, end, ok := sectionSpan(payload, key); ok {
 		if payload[start-2:start] != "\r\n" {
-			return "", false
+			if headerTrailingSpace(payload, start) {
+				return "", errTextSectionTrailing
+			}
+			return "", errTextSectionShadow
 		}
 		if lf(payload[start:end]) == lf(lines) {
-			return text, true
+			return text, nil
 		}
-		return text[:start] + lines + text[end:], true
+		return text[:start] + lines + text[end:], nil
 	}
 	if strings.Contains(payload, "#"+key) {
-		return "", false
+		return "", errTextSectionShadow
 	}
 	head := payload
 	if head != "" && !strings.HasSuffix(head, "\r\n") {
 		head += "\r\n"
 	}
-	return head + "#" + key + "\r\n" + lines + text[len(payload):], true
+	return head + "#" + key + "\r\n" + lines + text[len(payload):], nil
+}
+
+var (
+	errTextSectionShadow   = errors.New("the lookup finds another key's section")
+	errTextSectionTrailing = errors.New("the lookup finds a header with a trailing space")
+)
+
+func headerTrailingSpace(source string, start int) bool {
+	line := source[start-2:]
+	if cut := strings.IndexAny(line, "\r\n"); cut >= 0 {
+		line = line[:cut]
+	}
+	return line != "" && strings.Trim(line, " ") == ""
 }
 
 // modTextFile is a mod's UTF-8 text file as the install's text files hold it:
