@@ -147,6 +147,11 @@ func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle
 				pic = own
 				break
 			}
+			if r.cast.guestHero && rec.Tokens.Has(data.NPCTokenMe) {
+				dir, face := memberFigure(mapload.PartyMember{FigureDir: string(r.cast.playerDir)})
+				pic = r.speakerFigure(figureID{Dir: dir, Face: face, Hero: rec.Tokens.Has(data.NPCTokenHero)}, data.Equipment{})
+				break
+			}
 			if rec.Archetype {
 				if dir, face, hero, ok := rec.SynthesisedFigure(r.cast.playerDir, r.cast.hasPlayer); ok {
 					pic = r.speakerFigure(figureID{Dir: dir, Face: face, Hero: hero}, data.Equipment{})

@@ -88,12 +88,13 @@ func guestSpeakerFigures(t *testing.T, k herokind.Kind, heroOn bool) map[int]fig
 
 // A guest mission whose party leaves the main hero out is played for the hero
 // of the chosen kind: each hero role speaker takes the face the campaign gives
-// that role beside that main hero, as it does with the hero in the party.
+// that role beside that main hero, as it does with the hero in the party. The
+// main hero role, speaker 21, takes the figure of the chosen kind.
 func TestGuestMissionWithoutMainHeroSpeaksForTheChosenKind(t *testing.T) {
 	for _, k := range []herokind.Kind{herokind.MaleFighter, herokind.FemaleFighter, herokind.MaleMage, herokind.FemaleMage} {
 		want := guestSpeakerFigures(t, k, true)
 		got := guestSpeakerFigures(t, k, false)
-		for id := 22; id <= 26; id++ {
+		for id := 21; id <= 26; id++ {
 			if want[id] == (figureID{}) {
 				t.Errorf("%s: with the hero on, speaker %d has no figure", k, id)
 			}

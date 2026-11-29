@@ -295,6 +295,13 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 		c.actors, c.alive, c.worn = w.actors, w.alive, w.worn
 		if w.player != "" {
 			c.playerDir, c.hasPlayer = w.player, true
+			// The party leaves the player's character out, so no live actor is
+			// the main hero role: it is synthesised from the chosen kind.
+			c.guestHero = true
+			c.actors = append([]speakerActor(nil), w.actors...)
+			for i := range c.actors {
+				c.actors[i].me = false
+			}
 		}
 		return c
 	}
@@ -333,6 +340,11 @@ type speakerCast struct {
 	// subject, and both terms then reject rather than guess.
 	playerDir data.FigureDir
 	hasPlayer bool
+
+	// guestHero is true when the party leaves the player's character out and
+	// playerDir is the chosen hero kind: the main hero role is that kind's
+	// starting hero, whoever stands on the map.
+	guestHero bool
 }
 
 // actor is the candidate with entity id, false when the cast holds none.
