@@ -182,23 +182,23 @@ func TestMapEditorFloatingPanelSwitchAndKeyCloseIt(t *testing.T) {
 				r, ok := undockRigFor(t, size, lang, i)
 				if !ok {
 					continue
-					e := r.e
-					r.pullOut(i, image.Pt(30, 30))
-					if !on(e, key) {
-						t.Fatalf("%s: the switch shows a floating panel off", name)
-					}
-					if byKey {
-						_ = e.Key(key)
-					} else {
-						for _, b := range e.toolbarEntries() {
-							if b.key == key {
-								r.click(center(b.rect))
-							}
+				}
+				e := r.e
+				r.pullOut(i, image.Pt(30, 30))
+				if !on(e, key) {
+					t.Fatalf("%s: the switch shows a floating panel off", name)
+				}
+				if byKey {
+					_ = e.Key(key)
+				} else {
+					for _, b := range e.toolbarEntries() {
+						if b.key == key {
+							r.click(center(b.rect))
 						}
 					}
-					if e.panelFloats(i) || e.panelOpen(i) || on(e, key) {
-						t.Errorf("%s: key %v left floating %v open %v", name, byKey, e.panelFloats(i), e.panelOpen(i))
-					}
+				}
+				if e.panelFloats(i) || e.panelOpen(i) || on(e, key) {
+					t.Errorf("%s: key %v left floating %v open %v", name, byKey, e.panelFloats(i), e.panelOpen(i))
 				}
 			}
 		}

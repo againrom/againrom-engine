@@ -195,7 +195,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 							args = append(args, n.Value)
 						case key.Name == "Hint" || key.Name == "newMapNote" || key.Name == "sceneryLabel" || key.Name == "sceneryDetail":
 							args = append(args, n.Value)
-						case key.Name == "Label" || key.Name == "save" || key.Name == "refusal" || key.Name == "Refusal" || key.Name == "scriptRefusal" || key.Name == "undecoded" || key.Name == "unstated":
+						case key.Name == "Label" || key.Name == "save" || key.Name == "refusal" || key.Name == "Refusal" || key.Name == "terrainRefusal" || key.Name == "scriptRefusal" || key.Name == "undecoded" || key.Name == "unstated":
 							args = append(args, n.Value)
 						case key.Name == "itemSuits":
 							if list, ok := n.Value.(*ast.CompositeLit); ok {
