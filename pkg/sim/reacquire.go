@@ -17,35 +17,23 @@ func (w *World) reacquisitionVictim(i int) int {
 	self := w.entities[i]
 	reach := emptyRouteRules[w.game.orders.emptyRoute].reacquireReach(w, i)
 	nearest := reach
-	var admitted []int
-	for _, id := range w.actorTraversalIDs() {
-		ci := indexOfEntity(w.entities, id)
-		if ci < 0 {
-			continue
-		}
-		c := w.entities[ci]
-		if ci == i || c.OffMap {
-			continue
-		}
-		d := cellOf(&self).chebyshevTo(cellOf(&c))
-		if d > reach || d > nearest {
-			continue
-		}
-		nearest = d
-		admitted = append(admitted, ci)
-	}
-	var living, bodies []int
-	for _, ci := range admitted {
-		c := w.entities[ci]
-		if !w.standingFoe(self.Owner, &c) || w.invisibleToActor(i, ci) || w.targetVetoed(i, ci) {
-			continue
-		}
-		if c.Living() {
-			living = append(living, ci)
-		} else {
-			bodies = append(bodies, ci)
-		}
-	}
+	living, bodies := w.foeCandidates(foeSweep{
+		owner:     self.Owner,
+		traversal: true,
+		skip: func(ci int, c *Entity) bool {
+			if ci == i || c.OffMap {
+				return true
+			}
+			d := cellOf(&self).chebyshevTo(cellOf(c))
+			if d > reach || d > nearest {
+				return true
+			}
+			nearest = d
+			return false
+		},
+		keep: func(ci int, _ *Entity) bool { return !w.invisibleToActor(i, ci) && !w.targetVetoed(i, ci) },
+		dead: func(_ int, c *Entity) bool { return !c.Living() },
+	})
 	if len(living) == 0 {
 		living = bodies
 	}

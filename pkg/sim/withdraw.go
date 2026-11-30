@@ -332,16 +332,14 @@ func (w *World) fleeSearchRadius(i int) int64 {
 func (w *World) withdrawalHostiles(i int, radius int64) []int {
 	self := w.entities[i]
 	centre := cellOf(&self)
+	hostiles, _ := w.foeCandidates(foeSweep{
+		owner: self.Owner,
+		skip:  func(ci int, _ *Entity) bool { return ci == i },
+		keep:  func(ci int, _ *Entity) bool { return !w.withdrawalHidden(i, ci) },
+	})
 	var out []int
-	for ci := range w.entities {
-		if ci == i {
-			continue
-		}
-		candidate := w.entities[ci]
-		if !w.standingFoe(self.Owner, &candidate) || w.withdrawalHidden(i, ci) {
-			continue
-		}
-		out = withdrawListBodies[w.game.withdrawList](out, ci, centre, &candidate, radius)
+	for _, ci := range hostiles {
+		out = withdrawListBodies[w.game.withdrawList](out, ci, centre, &w.entities[ci], radius)
 	}
 	return out
 }

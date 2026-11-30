@@ -356,30 +356,20 @@ func (w *World) candidates(g aiGroup) []int { return w.groupCandidates(g, true) 
 func (w *World) groupCandidates(g aiGroup, consume bool) []int {
 	decider := w.entities[g.members[0]]
 	stamp := w.membersSight(g.members, consume)
-	var live, dead []int
-	for i := range w.entities {
-		c := &w.entities[i]
-		// AN OFF-MAP UNIT IS NOT A CANDIDATE. This sweep is this package's
-		// spelling of the law's own head-to-tail walk of the global on-map actor
-		// list, and the removal arm's whole effect on acquisition is that the
-		// actor is no longer in that list. The test stands FIRST, before sight: a
-		// unit that is not on the map is not somewhere the stamp could show or
-		// fail to show.
-		if !w.standingFoe(decider.Owner, c) {
-			continue
-		}
-		if !w.sightShows(stamp, cellOf(c)) {
-			continue
-		}
-		if !w.perceives(perception{purpose: perceiveGroup, members: g.members, target: i}) {
-			continue
-		}
-		if c.InLife(LifeDecaying) {
-			dead = append(dead, i)
-		} else {
-			live = append(live, i)
-		}
-	}
+	// AN OFF-MAP UNIT IS NOT A CANDIDATE. The builder's walk is this package's
+	// spelling of the law's own head-to-tail walk of the global on-map actor
+	// list, and the removal arm's whole effect on acquisition is that the
+	// actor is no longer in that list. The admission stands FIRST, before
+	// sight: a unit that is not on the map is not somewhere the stamp could
+	// show or fail to show.
+	live, dead := w.foeCandidates(foeSweep{
+		owner: decider.Owner,
+		keep: func(ci int, c *Entity) bool {
+			return w.sightShows(stamp, cellOf(c)) &&
+				w.perceives(perception{purpose: perceiveGroup, members: g.members, target: ci})
+		},
+		dead: func(_ int, c *Entity) bool { return c.InLife(LifeDecaying) },
+	})
 	if len(live) == 0 {
 		return dead
 	}

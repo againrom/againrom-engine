@@ -9,8 +9,9 @@ import (
 	"testing"
 )
 
-// Every foe population admits a candidate through standingFoe: none of them
-// spells the on-map, targetable and hostile tests again.
+// Every foe population is built by the one candidate builder, foeCandidates,
+// which admits through standingFoe once: no list walks the entities, spells the
+// on-map, targetable and hostile tests or asks standingFoe itself.
 func TestFoePopulationsAdmitThroughStandingFoe(t *testing.T) {
 	wd, err := os.Getwd()
 	if err != nil {
@@ -30,7 +31,7 @@ func TestFoePopulationsAdmitThroughStandingFoe(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, name := range names {
-			found, admits := false, 0
+			found, builds := false, 0
 			for _, decl := range file.Decls {
 				fn, ok := decl.(*ast.FuncDecl)
 				if !ok || fn.Name.Name != name {
@@ -38,25 +39,28 @@ func TestFoePopulationsAdmitThroughStandingFoe(t *testing.T) {
 				}
 				found = true
 				ast.Inspect(fn.Body, func(node ast.Node) bool {
-					call, ok := node.(*ast.CallExpr)
-					if !ok {
-						return true
-					}
-					method, ok := call.Fun.(*ast.SelectorExpr)
-					if !ok {
-						return true
-					}
-					switch method.Sel.Name {
-					case "standingFoe":
-						admits++
-					case "OrdinaryTargetable", "hostileTo":
-						t.Errorf("%s.%s asks %s outside standingFoe", path, name, method.Sel.Name)
+					switch n := node.(type) {
+					case *ast.RangeStmt:
+						if sel, ok := n.X.(*ast.SelectorExpr); ok && sel.Sel.Name == "entities" {
+							t.Errorf("%s.%s walks the entities itself", path, name)
+						}
+					case *ast.CallExpr:
+						method, ok := n.Fun.(*ast.SelectorExpr)
+						if !ok {
+							return true
+						}
+						switch method.Sel.Name {
+						case "foeCandidates":
+							builds++
+						case "standingFoe", "OrdinaryTargetable", "hostileTo", "actorTraversalIDs":
+							t.Errorf("%s.%s asks %s outside the builder", path, name, method.Sel.Name)
+						}
 					}
 					return true
 				})
 			}
-			if !found || admits != 1 {
-				t.Errorf("%s.%s has %d standingFoe calls, found=%v", path, name, admits, found)
+			if !found || builds != 1 {
+				t.Errorf("%s.%s has %d foeCandidates calls, found=%v", path, name, builds, found)
 			}
 		}
 	}

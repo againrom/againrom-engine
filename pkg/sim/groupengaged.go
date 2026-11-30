@@ -22,41 +22,36 @@ func engagedOrder(order uint8) bool {
 // nothing from an order it cannot see and a chase the notice circle would end
 // still ends once the foe stops attacking the group.
 func (w *World) engagedFoes(owner uint32, members []int) []int {
-	var foes []int
-	add := func(fi int) {
-		f := w.entities[fi]
-		if !w.standingFoe(owner, &f) || f.InLife(LifeDecaying) || containsIndex(foes, fi) {
-			return
-		}
-		foes = append(foes, fi)
-	}
-	for fi := range w.entities {
-		f := w.entities[fi]
-		if !f.HasAttackTarget || f.AttackTargetKind != AttackTargetUnit {
-			continue
-		}
-		for _, mi := range members {
-			if w.entities[mi].ID == f.AttackTarget {
-				if f.AttackPhase != AttackReady || w.closedOn(fi, mi) {
-					add(fi)
-				}
-				break
-			}
-		}
-	}
+	var sources []cell
 	for _, mi := range members {
-		n := w.attackNoticeAt(mi)
-		if n.Cell == 0 {
-			continue
-		}
-		source := cell{x: int32(n.Cell & 255), y: int32(n.Cell >> 8)}
-		for fi := range w.entities {
-			if cellOf(&w.entities[fi]).chebyshevTo(source) <= 1 {
-				add(fi)
-			}
+		if n := w.attackNoticeAt(mi); n.Cell != 0 {
+			sources = append(sources, cell{x: int32(n.Cell & 255), y: int32(n.Cell >> 8)})
 		}
 	}
-	sort.Ints(foes)
+	foes, _ := w.foeCandidates(foeSweep{
+		owner: owner,
+		keep: func(fi int, f *Entity) bool {
+			if f.InLife(LifeDecaying) {
+				return false
+			}
+			if f.HasAttackTarget && f.AttackTargetKind == AttackTargetUnit {
+				for _, mi := range members {
+					if w.entities[mi].ID == f.AttackTarget {
+						if f.AttackPhase != AttackReady || w.closedOn(fi, mi) {
+							return true
+						}
+						break
+					}
+				}
+			}
+			for _, source := range sources {
+				if cellOf(f).chebyshevTo(source) <= 1 {
+					return true
+				}
+			}
+			return false
+		},
+	})
 	return foes
 }
 

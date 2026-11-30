@@ -180,22 +180,18 @@ func (w *World) escortClose(i, ti int) {
 func (w *World) coverEngage(i, ti int) {
 	subject := w.entities[ti]
 	radius := w.fleeRadius(ti)
-	var cands []int
 	group := w.groupLivingMembers(subject.Owner, effectiveGroup(&subject))
-	for ci := range w.entities {
-		c := w.entities[ci]
-		if ci == i || ci == ti || !w.standingFoe(subject.Owner, &c) {
-			continue
-		}
-		if cellOf(&c).chebyshevTo(cellOf(&subject)) > radius {
-			continue
-		}
-		if lawDomain(c.Domain) == 3 && w.attackRange(ti) < 2 ||
-			!w.perceives(perception{purpose: perceiveGroup, members: group, target: ci, detect: detectEdge}) {
-			continue
-		}
-		cands = append(cands, ci)
-	}
+	cands, _ := w.foeCandidates(foeSweep{
+		owner: subject.Owner,
+		skip:  func(ci int, _ *Entity) bool { return ci == i || ci == ti },
+		keep: func(ci int, c *Entity) bool {
+			if cellOf(c).chebyshevTo(cellOf(&subject)) > radius {
+				return false
+			}
+			return !(lawDomain(c.Domain) == 3 && w.attackRange(ti) < 2) &&
+				w.perceives(perception{purpose: perceiveGroup, members: group, target: ci, detect: detectEdge})
+		},
+	})
 	if len(cands) == 0 {
 		w.acquireStanding(i)
 		return
@@ -272,19 +268,13 @@ func (w *World) idlePick(i int, victim EntityID) {
 func (w *World) actorCandidates(i int) ([]int, []int) {
 	decider := w.entities[i]
 	stamp := w.groupSight(aiSight, []int{i})
-	var live, dead []int
-	for ci := range w.entities {
-		c := w.entities[ci]
-		if !w.standingFoe(decider.Owner, &c) || !w.sightShows(stamp, cellOf(&c)) {
-			continue
-		}
-		if c.InLife(LifeDecaying) || w.game.orders.idleRanking == targetIdleDistance && !c.Living() {
-			dead = append(dead, ci)
-			continue
-		}
-		live = append(live, ci)
-	}
-	return live, dead
+	return w.foeCandidates(foeSweep{
+		owner: decider.Owner,
+		keep:  func(_ int, c *Entity) bool { return w.sightShows(stamp, cellOf(c)) },
+		dead: func(_ int, c *Entity) bool {
+			return c.InLife(LifeDecaying) || w.game.orders.idleRanking == targetIdleDistance && !c.Living()
+		},
+	})
 }
 
 func (w *World) escortStepAway(i, ti int, stop int64) {

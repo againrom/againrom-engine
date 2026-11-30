@@ -125,6 +125,50 @@ func (w *World) standingFoe(owner uint32, c *Entity) bool {
 	return !c.OffMap && c.OrdinaryTargetable() && w.relations.Hostile(owner, c.Owner)
 }
 
+// foeSweep is the data of one foe candidate list: whose foes, the walk order,
+// and the tests a list adds around the standing admission. A nil test admits
+// every entity.
+type foeSweep struct {
+	owner uint32
+	// traversal walks the actor traversal order instead of entity order.
+	traversal bool
+	// skip runs before the admission and may carry state across the walk.
+	skip func(ci int, c *Entity) bool
+	// keep runs after the admission: centre and radius, sight, exclusions.
+	keep func(ci int, c *Entity) bool
+	// dead sends an admitted entity to the second list instead of the first.
+	dead func(ci int, c *Entity) bool
+}
+
+// foeCandidates is the one foe candidate builder: it walks the entities once,
+// admits each through standingFoe and returns the first list and the dead
+// list, both in walk order.
+func (w *World) foeCandidates(s foeSweep) (live, dead []int) {
+	visit := func(ci int) {
+		c := &w.entities[ci]
+		if s.skip != nil && s.skip(ci, c) || !w.standingFoe(s.owner, c) || s.keep != nil && !s.keep(ci, c) {
+			return
+		}
+		if s.dead != nil && s.dead(ci, c) {
+			dead = append(dead, ci)
+		} else {
+			live = append(live, ci)
+		}
+	}
+	if !s.traversal {
+		for ci := range w.entities {
+			visit(ci)
+		}
+		return live, dead
+	}
+	for _, id := range w.actorTraversalIDs() {
+		if ci := indexOfEntity(w.entities, id); ci >= 0 {
+			visit(ci)
+		}
+	}
+	return live, dead
+}
+
 // targetEdgeDistance uses the current position operands (R2-ENGINE-1106).
 func (w *World) targetEdgeDistance(a, b Entity) uint8 {
 	ax, ay := w.actorCentre(a)

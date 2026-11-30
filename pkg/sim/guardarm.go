@@ -48,16 +48,15 @@ func (w *World) postEngage(i int, post cell) bool {
 // (health 0 through -9) is not on the post: the block walks a member home when
 // no survivor stands within the radius (AI-704).
 func (w *World) postCandidates(i int, post cell) []int {
-	var out []int
 	living := !w.game.postKeepsDying
 	radius := w.fleeRadius(i)
-	for ci, candidate := range w.entities {
-		if ci == i || !w.standingFoe(w.entities[i].Owner, &candidate) || living && candidate.InLife(LifeDecaying) ||
-			post.chebyshevTo(cellOf(&candidate)) > radius {
-			continue
-		}
-		out = append(out, ci)
-	}
+	out, _ := w.foeCandidates(foeSweep{
+		owner: w.entities[i].Owner,
+		skip:  func(ci int, _ *Entity) bool { return ci == i },
+		keep: func(_ int, c *Entity) bool {
+			return !(living && c.InLife(LifeDecaying)) && post.chebyshevTo(cellOf(c)) <= radius
+		},
+	})
 	return out
 }
 
