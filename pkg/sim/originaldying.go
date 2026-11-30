@@ -45,7 +45,7 @@ func (w *World) ImportOriginalDyingActors(batch []OriginalDyingActor) error {
 			e.HP = int32(d.HP)
 		}
 		e.Decay, e.Dwell = DecayFallen, uint16(d.Timer)
-		w.clearFelledActions(i)
+		w.clearRestoredFelledActions(i)
 		w.entities[i].clearKillCredit()
 		w.clearInvalidTargetReferences(d.ID)
 	}

@@ -420,6 +420,16 @@ func (w *World) invalidateActorMotion(id EntityID, reason string) {
 	}
 }
 
+// clearRestoredFelledActions clears a loaded dying actor's actions. The load
+// ends the saved continuation without lowering the claim bit the file holds:
+// only play releases it.
+func (w *World) clearRestoredFelledActions(i int) {
+	if m := w.motionFor(w.entities[i].ID); m != nil && m.Current {
+		m.Current, m.Active, m.Issue = false, false, "native death supersedes original movement"
+	}
+	w.clearFelledActions(i)
+}
+
 func (w *World) noteActorMotionOrder(id EntityID) {
 	if m := w.motionFor(id); m != nil && m.Current {
 		m.Issue = "native order supersedes original route continuation"

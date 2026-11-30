@@ -102,7 +102,7 @@ func (w *World) importLivingActors(batch []OriginalLivingActor, current map[Enti
 	}
 	for _, item := range batch {
 		if originalDyingEntity(item.Entity) {
-			staged.clearFelledActions(indexOfEntity(staged.entities, item.Entity.ID))
+			staged.clearRestoredFelledActions(indexOfEntity(staged.entities, item.Entity.ID))
 			staged.clearInvalidTargetReferences(item.Entity.ID)
 		}
 	}
