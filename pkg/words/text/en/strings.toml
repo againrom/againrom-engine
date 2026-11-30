@@ -1349,7 +1349,7 @@
 "editor.err.noobjectid" = "No object on the map has id %d."
 "editor.err.manystructid" = "Structure id %d resolves to %d structures."
 "editor.err.nogroup" = "No unit on the map holds group %d."
-"editor.err.groupordervalue" = "A group command cannot name group %d: «Main Heroes» and «Player's group» take no order."
+"editor.err.groupordervalue" = "A group command cannot name group %d: «Player's group» takes no order."
 "editor.err.wornrecipe" = "Choose an explicit worn item before its recipe."
 "editor.err.wornvariant" = "Choose an explicit worn item before its variant."
 "editor.err.variantfield" = "The item variant is outside its field."

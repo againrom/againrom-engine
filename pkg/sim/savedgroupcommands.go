@@ -64,7 +64,7 @@ func (w *World) liveOf(owner uint32, only func(EntityID) bool) []EntityID {
 
 // transientGroup holds ids as one Group that no registry stores, for a
 // selector the script gives a meaning beyond the authored groups (Main Heroes,
-// a Player's group). It takes the formation owner of its first member's own
+// a Player's group), for a count or a setter that stores nothing. It takes the formation owner of its first member's own
 // Group so a move distributes as that Group's would; the words a setter writes
 // into it are not kept, and no member belongs to it afterwards. No member
 // names no Group.
@@ -177,6 +177,25 @@ func (w *World) commandSavedGroup(members []int, order uint8, ordered cell) {
 		return true
 	})
 	w.newSavedCommandGroup(members, order, ordered, true, w.savedCommandContainer(members), true)
+}
+
+// commandMainHeroes moves the live main heroes into one new command Group, as
+// the player's own order to selected units does, and answers its selector. The
+// heroes leave the Groups they stood in. It answers false when no hero lives
+// or the Group cannot be made.
+func (w *World) commandMainHeroes() (uint32, bool) {
+	var members []int
+	for _, id := range w.liveOf(SelfSlot, func(id EntityID) bool { return slices.Contains(w.mainHeroes, id) }) {
+		members = append(members, indexOfEntity(w.entities, id))
+	}
+	if len(members) == 0 || !w.newSavedCommandGroup(members, orderNone, cell{}, true, w.savedCommandContainer(members), true) {
+		return 0, false
+	}
+	g := w.savedGroupFor(w.entities[members[0]].ID)
+	if g == nil {
+		return 0, false
+	}
+	return g.Selector, true
 }
 
 // allocSavedGroup is the one allocator of a new registry group's identity: the

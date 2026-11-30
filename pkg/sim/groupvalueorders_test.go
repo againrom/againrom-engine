@@ -66,7 +66,7 @@ func TestReservedGroupValuesCarryNoOrderToTheirMembers(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		idle := valueOrderWorld(t, second)
 		stepValueOrderWorld(idle, 150)
-		for _, value := range []uint32{0xffffff03, 0xfffffffe, 0xffffff01} {
+		for _, value := range []uint32{0xffffff03, 0xffffff01} {
 			for _, order := range valueOrders {
 				w := valueOrderWorld(t, second)
 				w.runInstant(valueOrderInstant(value, order))
@@ -93,7 +93,7 @@ func TestReservedGroupOrderAcrossSaveAndLoad(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		idle := valueOrderWorld(t, second)
 		stepValueOrderWorld(idle, 150)
-		for _, value := range []uint32{0xffffff03, 0xfffffffe} {
+		for _, value := range []uint32{0xffffff03} {
 			w := valueOrderWorld(t, second)
 			w.runInstant(valueOrderInstant(value, 4))
 			stepValueOrderWorld(w, 20)

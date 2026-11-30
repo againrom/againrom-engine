@@ -2230,11 +2230,20 @@ func (w *World) scriptItemHolder(in ScriptInstant) (int, bool) {
 // cmdGroupOrder dispatches opcode 6 against the Group registry.
 func (w *World) cmdGroupOrder(in ScriptInstant) {
 	// Every order lives in a registry Group's own words and each member decides
-	// from the Group that holds it; the set a reserved value names is no Group
-	// of the registry and holds no order, so no order is carried through it and
-	// the editor refuses to write one.
+	// from the Group that holds it. A Player's group is no Group of the registry
+	// and holds no order, so no order is carried through it and the editor
+	// refuses to write one. Main Heroes is ordered as the player orders
+	// selected units: the live heroes move into one new command Group, which
+	// then takes the order.
 	if in.HasGroup && scriptprofile.ReservedGroup(in.Group) {
-		return
+		if in.Group != scriptprofile.PartyHeroesGroup {
+			return
+		}
+		selector, ok := w.commandMainHeroes()
+		if !ok {
+			return
+		}
+		in.Group = selector
 	}
 	if in.HasGroup && in.Args[0] == int32(orderRoam) {
 		w.cmdGroupRoam(in.Group)

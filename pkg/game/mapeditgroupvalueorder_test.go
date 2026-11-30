@@ -29,9 +29,12 @@ func TestEditorRefusesAnOrderThroughTheReservedGroupValues(t *testing.T) {
 	if len(authored) == 0 || len(targets) < 2 {
 		t.Fatalf("the group choices are %+v", targets)
 	}
-	for _, value := range []uint32{scriptprofile.PartyHeroesGroup, targets[1].Value} {
-		if !scriptprofile.ReservedGroup(value) {
-			t.Fatalf("choice %d is not a reserved value", value)
+	if err := scriptWindowTry(t, e, "Action", 3, "value1", strconv.FormatUint(uint64(scriptprofile.PartyHeroesGroup), 10)); err != nil {
+		t.Errorf("the editor refused an order to Main Heroes: %v", err)
+	}
+	for _, value := range []uint32{targets[1].Value} {
+		if !scriptprofile.ReservedGroup(value) || value == scriptprofile.PartyHeroesGroup {
+			t.Fatalf("choice %d is not a Player's group value", value)
 		}
 		err := scriptWindowTry(t, e, "Action", 3, "value1", strconv.FormatUint(uint64(value), 10))
 		if err == nil {
@@ -62,7 +65,7 @@ func TestGroupOrderAllowedHoldsOnlyTheGroupCommandRow(t *testing.T) {
 			value     uint32
 			refused   bool
 		}{
-			{row.ID, false, scriptprofile.PartyHeroesGroup, true},
+			{row.ID, false, scriptprofile.PartyHeroesGroup, false},
 			{row.ID, false, scriptprofile.PlayerGroupValue(1), true},
 			{row.ID, false, scriptprofile.PlayerGroupValue(scriptprofile.PlayerGroupSlots), true},
 			{row.ID, false, 21, false},

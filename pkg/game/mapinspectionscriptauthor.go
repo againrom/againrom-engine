@@ -500,17 +500,18 @@ func scriptCoordinateAllowed(view *alm.Map, ops scriptprofile.Ops, k mapedit.Kin
 	return scriptGroupOrderAllowed(ops, k == mapedit.KindCondition, node.Opcode, node.Type, node.Value)
 }
 
-// scriptGroupOrderAllowed refuses a group command that names Main Heroes or a
-// Player's group. Each order is carried out through the Group record that
-// holds a unit, and neither value is such a Group, so no order is carried out
-// through it; a count, a stop and the other group nodes still take both.
+// scriptGroupOrderAllowed refuses a group command that names a Player's group.
+// Each order is carried out through the Group record that holds a unit, and a
+// Player's group is no such Group, so no order is carried out through it; Main
+// Heroes is ordered through a new command Group of the heroes. A count, a stop
+// and the other group nodes still take both.
 func scriptGroupOrderAllowed(ops scriptprofile.Ops, condition bool, opcode uint32, types, values [10]uint32) error {
 	if row, ok := scriptprofile.GroupRow(ops); condition || !ok || row.ID != opcode {
 		return nil
 	}
 	for slot, t := range types {
 		if t == mapload.ScriptGroup {
-			if scriptprofile.ReservedGroup(values[slot]) {
+			if scriptprofile.ReservedGroup(values[slot]) && values[slot] != scriptprofile.PartyHeroesGroup {
 				return wordErr("editor.err.groupordervalue", values[slot])
 			}
 			return nil

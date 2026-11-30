@@ -22,10 +22,11 @@ neither value. Carrying an order through them is an owner question.
 2. The paste allocator stops below them; a map that already holds one keeps it, shadowed by the value (DIV-5501).
 3. Main Heroes names the live party members that are player characters and not tavern or campaign hires.
 4. A Player's group names every live unit of the chosen player, mercenaries too, on a map of any player capacity.
-5. Check 1 counts the set; action 6 with either value changes nothing, for every command, also across SAVE and LOAD.
-6. The editor refuses to write action 6 with either value; other group nodes take both.
-7. On a map whose player capacity is above one, or with no party, Main Heroes carries no group and does nothing.
-8. Both games offer Main Heroes, then a Player's group per player, by name in both languages, and a load keeps both.
+5. Check 1 counts the set; action 6 with a Player's group changes nothing, also across SAVE and LOAD.
+6. Action 6 with Main Heroes moves the live heroes into one new command Group and orders them as the player does.
+7. The editor refuses action 6 with a Player's group and takes Main Heroes; other group nodes take both.
+8. On a map whose player capacity is above one, or with no party, Main Heroes carries no group and does nothing.
+9. Both games offer Main Heroes, then a Player's group per player, by name in both languages, and a load keeps both.
 
 ## Code
 
@@ -35,6 +36,7 @@ neither value. Carrying an order through them is an owner question.
 | script parameter choices | `pkg/game/mapinspectionscriptchoices.go` scriptTargets | targets after the heroes |
 | parameter read-back label | `pkg/ui/mapeditortrigger.go` targetText | reserved values by name |
 | script binder group slot | `pkg/mapload/script.go` bindParams | flag decides Main Heroes is carried |
+| script group order, command group | `pkg/sim/savedgroupcommands.go` newSavedCommandGroup | Main Heroes ordered through a new command Group |
 | values, shared by both games | `pkg/scriptprofile/ops.go` | constants and range functions |
 | parameter refusal | `pkg/game/mapinspectionscriptauthor.go` | one node check of the three write paths |
 
@@ -43,17 +45,17 @@ neither value. Carrying an order through them is an owner question.
 | test | rules |
 |---|---|
 | `TestReservedGroupValuesCarryNoOrderToTheirMembers`, `TestReservedGroupOrderAcrossSaveAndLoad` | 5 |
-| `TestReservedGroupValuesCarryNoOrder`, `TestPartyHeroesGroupIsHeldAsNoRegistryGroup` | 5 |
-| `TestEditorRefusesAnOrderThroughTheReservedGroupValues`, `TestGroupOrderAllowedHoldsOnlyTheGroupCommandRow` | 6 |
+| `TestReservedGroupValuesCarryNoOrder`, `TestPartyHeroesGroupIsHeldAsNoRegistryGroup`, `TestMainHeroesOrderActsAsTheAuthoredGroupOfThoseHeroesDoes`, `TestMainHeroesOrderMovesTheHeroesIntoOneNewGroup`, `TestMainHeroesOrderLeavesOtherUnitsOfThePlayerAlone`, `TestMainHeroesOrderAcrossSaveAndLoad` | 5, 6 |
+| `TestEditorRefusesAnOrderThroughTheReservedGroupValues`, `TestGroupOrderAllowedHoldsOnlyTheGroupCommandRow` | 7 |
 | `TestUnitGroupFieldRefusesTheReservedValues`, `TestPasteGroupAllocatorNeverHandsOutAReservedValue` | 1, 2 |
 | `TestHighestGroupIgnoresAnImportedReservedGroup`, `TestHighestGroupIgnoresThePartyValue` | 2 |
 | `TestPartyHeroesGroupLeavesAMercenaryOut`, `TestMainHeroIDsLeaveHiredMercenariesOut` | 3 |
 | `TestPartyHeroesGroupCountReadsTheLiveHeroes`, `TestPartyHeroesGroupTakesHeroesOffAndBackOnTheMap` | 3, 5 |
 | `TestPlayerGroupCountsExactlyThatPlayersUnits`, `TestPlayerGroupCountsLiveUnitsAndTakesThemOffAndBackOnTheMap` | 4 |
-| `TestPlayerGroupValueIsCarriedWithoutAParty`, `TestPartyHeroesGroupWithoutAGroupFlagChangesNothing` | 4, 7 |
-| `TestPartyHeroesGroupCompilesOnlyWhereTheBindingResolvedAParty`, `TestPartyValueResolvesOnlyOnAOnePlayerMapWithAParty` | 7 |
-| `TestGroupChoicesOfBothGamesOfferMainHeroesFirst`, `TestMainHeroesIsWrittenAndReadBackByName` | 8 |
-| `TestPlayersGroupIsOfferedAfterMainHeroesWrittenAndReadBack`, `TestPartyHeroesGroupCrossesTheByteFormAsTheScriptHoldsIt` | 8 |
+| `TestPlayerGroupValueIsCarriedWithoutAParty`, `TestPartyHeroesGroupWithoutAGroupFlagChangesNothing` | 4, 8 |
+| `TestPartyHeroesGroupCompilesOnlyWhereTheBindingResolvedAParty`, `TestPartyValueResolvesOnlyOnAOnePlayerMapWithAParty` | 8 |
+| `TestGroupChoicesOfBothGamesOfferMainHeroesFirst`, `TestMainHeroesIsWrittenAndReadBackByName` | 9 |
+| `TestPlayersGroupIsOfferedAfterMainHeroesWrittenAndReadBack`, `TestPartyHeroesGroupCrossesTheByteFormAsTheScriptHoldsIt` | 9 |
 
 Release tests at the release: none.
 

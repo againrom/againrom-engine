@@ -69,12 +69,12 @@ func partyGroupCount(t *testing.T, w *World, second bool, value uint32) int32 {
 	return int32(w.ScriptRegister(0))
 }
 
-// An order through either value is carried out by no unit: every order lives in
+// An order through a Player's group is carried out by no unit: every order lives in
 // a registry Group's own words and the set is none, so the world and the
 // registry are byte-equal before and after.
 func TestReservedGroupValuesCarryNoOrder(t *testing.T) {
 	partyHeroesGames(t, func(t *testing.T, second bool) {
-		for _, value := range []uint32{partyGroup, playerGroupBase + SelfSlot, playerGroupBase + 2} {
+		for _, value := range []uint32{playerGroupBase + SelfSlot, playerGroupBase + 2} {
 			for _, order := range []int32{1, 2, 3, 4, 5, 10, 11, 14, 15, 17, 18} {
 				w := partyHeroesWorld(t, second)
 				before, regBefore := w.Hash(), valueOrderRegistry(w)
@@ -140,10 +140,11 @@ func partyOrder(order int32, x, y int32) ScriptInstant {
 func TestPartyHeroesGroupIsHeldAsNoRegistryGroup(t *testing.T) {
 	partyHeroesGames(t, func(t *testing.T, second bool) {
 		w := partyHeroesWorld(t, second)
-		groups := len(w.savedGroups.Groups)
 		w.runInstant(partyOrder(4, 30, 30))
-		if len(w.savedGroups.Groups) != groups {
-			t.Errorf("the party order left a Group record: %d -> %d", groups, len(w.savedGroups.Groups))
+		for _, g := range w.savedGroups.Groups {
+			if g.Selector == partyGroup {
+				t.Errorf("the party order left a Group record under the reserved value")
+			}
 		}
 		if _, _, ok := regState(w, SelfSlot, partyGroup); ok {
 			t.Errorf("the party value is held as a registry Group")

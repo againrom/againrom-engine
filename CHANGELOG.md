@@ -48,7 +48,8 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
-- [BASE] Map editor and mods: a trigger condition can name «Main Heroes», the permanent members of the player's party, or «Player's group», every unit of a chosen player, as its group; the editor refuses a group command (action 6) with either value, and the unit group field refuses both.
+- [BASE] Map editor and mods: a trigger condition can name «Main Heroes», the permanent members of the player's party, or «Player's group», every unit of a chosen player, as its group; the editor refuses a group command (action 6) with «Player's group», and the unit group field refuses both.
+- [BASE] Map editor and mods: a trigger group command (action 6) naming «Main Heroes» now orders the party heroes, in both games, as the player's own order does (the heroes leave their authored group for one new command group); «Player's group» still takes no order and the editor still refuses it.
 - [ROM2] Mods: global variables now work on second-game maps, in triggers, dialogue replies and the editor.
 - [ROM2] Mod editor: inn rows now stand on the Towns page and the campaign graph, and can wait for won missions.
 - [ROM2] Map editor: a second-game unit opens the same unit window as a first-game unit.
