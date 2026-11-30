@@ -37,7 +37,7 @@ func (f *flow) openSaveDialog() {
 	f.saveScreen = s
 	v := s.view()
 	*v.nameField() = page.initialName
-	f.msg = ""
+	f.clearMessage()
 	f.setMenuUp(true)
 	f.openListPage(ScreenGameMenu, saveListRole())
 	s.view().setFocus(saveNameControl)
@@ -81,25 +81,25 @@ func (f *flow) submitSavePage() {
 		return
 	}
 	e := v.edit
-	f.msg = ""
+	f.clearMessage()
 	if e.prepared != nil {
 		f.commitSavePage(true)
 		return
 	}
 	name, ok := v.target()
 	if !ok || f.saveDialogSeams.Prepare == nil {
-		f.msg = f.saveWords().Unavailable
+		f.sayInstall(f.saveWords().Unavailable)
 		return
 	}
 	request := e.request
 	request.Name = name
 	prepared, err := f.saveDialogSeams.Prepare(request)
 	if err != nil {
-		f.msg = f.menuText(err.Error())
+		f.sayEngine(err.Error())
 		return
 	}
 	if prepared.Commit == nil || len(prepared.Paths) == 0 {
-		f.msg = f.saveWords().Unavailable
+		f.sayInstall(f.saveWords().Unavailable)
 		return
 	}
 	e.prepared = &prepared
@@ -121,7 +121,7 @@ func (f *flow) commitSavePage(overwrite bool) {
 	_, err := e.prepared.Commit(overwrite)
 	e.prepared = nil
 	if err != nil {
-		f.msg = f.menuText(err.Error())
+		f.sayEngine(err.Error())
 		if v.page.keyboardFocus {
 			v.setFocus(saveNameControl)
 		}

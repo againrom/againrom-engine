@@ -138,7 +138,7 @@ func (f *flow) editText(v pageView, in appInput) {
 	}
 	v.typeText(in)
 	if (!v.page.keyboardFocus || !in.SelectText) && (in.Backspace || in.Delete || in.Typed != "") {
-		f.msg = ""
+		f.clearMessage()
 	}
 	if in.Backspace || in.Delete || in.Typed != "" {
 		v.edit.listFocus = false

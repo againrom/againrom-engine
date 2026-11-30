@@ -62,7 +62,7 @@ func (v *Viewer) postSettingNotice(base, state int) {
 		if n.replaces {
 			slot = base
 		}
-		v.postMessageSlot(fmt.Sprintf(format, state), MessageGrey, settingNoticeLife, slot)
+		v.postMessageSlot(fmt.Sprintf(format, state), MessageGrey, settingNoticeLife, slot, false)
 		return
 	}
 	slot := base + state

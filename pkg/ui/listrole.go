@@ -307,7 +307,7 @@ func (f *flow) chooseCharacterMap(character string) {
 	again := func(message string) {
 		f.showCharacters(back, func(s SaveEntry) bool { return s.Name == character })
 		if message != "" {
-			f.msg = f.menuText(message)
+			f.sayEngine(message)
 		}
 	}
 	f.openListPage(back, mapListRole(c.Maps(), func(res MapChoiceResult) {

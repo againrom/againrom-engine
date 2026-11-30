@@ -156,7 +156,8 @@ func (f *flow) showSaveRefusal(onMap bool) bool {
 	if f.screen == ScreenMap && f.viewer != nil {
 		f.viewer.PostMessage(message, MessageWhite, 15*time.Second)
 	} else {
-		f.msg, f.saveRefused = message, message
+		f.sayInstall(message)
+		f.saveRefused = message
 	}
 	return true
 }

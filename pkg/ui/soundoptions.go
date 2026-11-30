@@ -112,7 +112,7 @@ func (f *flow) setSoundOption(channel audio.Channel, value int) {
 	selection := f.menuList.Selection()
 	f.rebuildGameMenu(gameMenuSoundOptionsPage, selection)
 	if err != nil {
-		f.msg = f.soundOptions.Words.NotSaved + f.menuText(err.Error())
+		f.sayInstallThenEngine(f.soundOptions.Words.NotSaved, err.Error())
 	}
 }
 
@@ -131,7 +131,7 @@ func (f *flow) applySoundSlider(channel audio.Channel, percent int) {
 		return
 	}
 	if err := f.soundOptions.Write(channel, percent); err != nil {
-		f.msg = f.soundOptions.Words.NotSaved + f.menuText(err.Error())
+		f.sayInstallThenEngine(f.soundOptions.Words.NotSaved, err.Error())
 	}
 }
 
@@ -146,7 +146,7 @@ func (f *flow) stepSoundSlider(channel audio.Channel, step int) {
 	f.applySoundSlider(channel, next)
 	message := f.msg
 	f.rebuildGameMenu(gameMenuSoundOptionsPage, f.menuList.Selection())
-	f.msg = message
+	f.sayInstall(message)
 }
 
 const speechTestSample = "mf_merc/select2.wav" // VIDEO-SFX-085, DIV-2122

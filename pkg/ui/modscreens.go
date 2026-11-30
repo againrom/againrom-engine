@@ -152,7 +152,7 @@ func (f *flow) openModScreen(i int, back Screen, row int) {
 	}
 	f.modUI.open, f.modUI.back, f.modUI.returnRow = i, back, row
 	f.modUI.top, f.modUI.backPress, f.modUI.bar = 0, buttonLatch{}, scrollBarInput{}
-	f.msg = ""
+	f.clearMessage()
 	f.setScreen(ScreenMod)
 }
 
@@ -161,7 +161,7 @@ func (f *flow) closeModScreen() {
 	back := f.modUI.back
 	f.modUI.open, f.modUI.top, f.modUI.backPress = -1, 0, buttonLatch{}
 	f.modUI.hover, f.modUI.press = 0, buttonLatch{}
-	f.msg = ""
+	f.clearMessage()
 	if back == ScreenGameMenu {
 		f.setScreen(ScreenGameMenu)
 		f.rebuildGameMenu(gameMenuRoot, f.modUI.returnRow)
@@ -585,7 +585,7 @@ func (f *flow) runModAction(i int) {
 	dest, msg, open := f.advance(action)
 	if dest != NoticeToTown && dest != NoticeToMission {
 		f.rebuildGameMenu(gameMenuRoot, 0)
-		f.msg = f.menuText(msg)
+		f.sayEngine(msg)
 		return
 	}
 	f.modUI.pending = 0
@@ -594,6 +594,6 @@ func (f *flow) runModAction(i int) {
 	f.menuPage = gameMenuRoot
 	f.menuList = nil
 	f.menuContext = GameMenuContext{}
-	f.msg = ""
+	f.clearMessage()
 	f.goNoticeDest(dest, msg, open)
 }

@@ -446,12 +446,12 @@ func (s *mapInspectionEdits) dialogueFit(name string, d ui.DialogueData) error {
 		}
 		slices.Sort(keys)
 		for _, key := range keys {
-			if old != nil && reflect.DeepEqual(boxOf(stored, *old), box) {
+			if old != nil {
 				was := old.Text[lang]
 				if key != "" {
 					was = old.Variants[key][lang]
 				}
-				if was == texts[key] {
+				if partUnchanged(reflect.DeepEqual(boxOf(stored, *old), box), []string{was}, texts[key]) {
 					continue
 				}
 			}

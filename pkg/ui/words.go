@@ -447,6 +447,17 @@ func (f *flow) word(id string) string { return f.words.Engine.Text(id) }
 // menuWord is the engine word id converted for the installed menu font.
 func (f *flow) menuWord(id string) string { return f.menuText(f.word(id)) }
 
+// The town message line has these entry points and no other writer. sayEngine
+// takes engine text (UTF-8: engine words, Go errors) and converts it once;
+// sayInstall takes an install word as it is; sayInstallThenEngine takes an
+// install word followed by engine text; clearMessage empties the line.
+func (f *flow) sayEngine(s string)  { f.msg = f.menuText(s) }
+func (f *flow) sayInstall(s string) { f.msg = s }
+func (f *flow) sayInstallThenEngine(word, engine string) {
+	f.msg = word + f.menuText(engine)
+}
+func (f *flow) clearMessage() { f.msg = "" }
+
 // menuText converts s for the installed menu font. Printable ASCII is the same
 // byte in every installed alphabet, so an ASCII string is returned unchanged
 // and only a string holding another rune crosses the install's encoder.

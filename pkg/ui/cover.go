@@ -92,7 +92,7 @@ func (f *flow) openCover(kind CoverKind, back Screen) bool {
 	}
 	f.cover = coverShown{kind: kind, back: back, up: true}
 	f.setScreen(row.shows)
-	f.msg = ""
+	f.clearMessage()
 	return true
 }
 
@@ -105,7 +105,7 @@ func (f *flow) closeCover() {
 		f.setScreen(f.cover.back)
 	}
 	if row.clearsMsgOnClose {
-		f.msg = ""
+		f.clearMessage()
 	}
 }
 

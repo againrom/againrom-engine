@@ -472,7 +472,7 @@ func (f *flow) showTown(msg string) bool {
 	// music path to a surface identity. One screen standing for four surfaces
 	// is the divergence, not an absence of decoded detail.
 	f.setScreen(ScreenTown)
-	f.msg = f.menuText(msg)
+	f.sayEngine(msg)
 	return true
 }
 
@@ -536,15 +536,15 @@ func (f *flow) advanceTownDialogue() bool {
 
 func (f *flow) applyTownAction(act TownAction) {
 	f.refreshTown()
-	f.msg = f.menuText(act.Msg)
+	f.sayEngine(act.Msg)
 	if act.Info {
-		f.msg = ""
+		f.clearMessage()
 	}
 	f.settleCover()
 	if act.Open == nil {
 		return
 	}
 	if err := f.enterOpened(act.Open); err != nil {
-		f.msg = f.menuText(err.Error())
+		f.sayEngine(err.Error())
 	}
 }

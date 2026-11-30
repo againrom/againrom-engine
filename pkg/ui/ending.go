@@ -96,7 +96,7 @@ func (f *flow) showHallOfFame() {
 	f.ending = f.endingSeams.hallSource()
 	f.hallFromMenu = true
 	f.endingPage, f.endingTop, f.endingFocus, f.endingPress = 2, 0, 0, buttonLatch{}
-	f.msg = ""
+	f.clearMessage()
 	f.setScreen(ScreenEnding)
 }
 
@@ -111,7 +111,7 @@ func (f *flow) showCampaignEnding() bool {
 	f.ending = view
 	f.hallFromMenu = false
 	f.endingPage, f.endingTop, f.endingFocus, f.endingPress = 2, 0, 0, buttonLatch{}
-	f.msg = ""
+	f.clearMessage()
 	// The ending runs the credits and then the hall (FAME-029). Without a
 	// credits roll the ending's own text page stands in for it.
 	if f.endingSeams.rollOpener != nil && f.endingSeams.rollOpener() {

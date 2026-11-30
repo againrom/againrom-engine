@@ -208,7 +208,7 @@ func (a *App) activateControl(v pageView, c saveControl) {
 		if v.page.activateRows {
 			v.setFocus(saveNameControl)
 			e.selectedText = true
-			f.msg = ""
+			f.clearMessage()
 		}
 	case saveDeleteControl:
 		f.confirmDeletePage(v)
@@ -231,7 +231,7 @@ func (f *flow) confirmDeletePage(v pageView) {
 	}
 	remove, err := f.pagePrepareDelete(v, entry)
 	if err != nil {
-		f.msg = f.menuText(err.Error())
+		f.sayEngine(err.Error())
 		return
 	}
 	if remove == nil && v.page.clearDeleteAttempt {
@@ -246,7 +246,7 @@ func (f *flow) confirmDeletePage(v pageView) {
 	if c := v.page.Confirm; c.windowed() {
 		v.ui.question = c.question(f.menuDisplayText(entry.Label))
 	}
-	f.msg = ""
+	f.clearMessage()
 }
 
 // commitDelete removes the confirmed row and lists the page again with the
@@ -265,7 +265,7 @@ func (f *flow) commitDelete(v pageView) {
 		v.setFocus(saveListControl)
 	}
 	if err != nil {
-		f.msg = f.menuText(err.Error())
+		f.sayEngine(err.Error())
 		return
 	}
 	i := v.list.Selection()
@@ -314,7 +314,7 @@ func (f *flow) cancelPage(v pageView) {
 			}
 			v.setFocus(focus)
 		}
-		f.msg = ""
+		f.clearMessage()
 		return
 	}
 	f.closeLoad()

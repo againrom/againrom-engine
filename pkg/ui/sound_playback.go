@@ -58,17 +58,17 @@ func (f *flow) chooseMusicOption(action gameMenuAction) {
 		p.Enabled = false
 	}
 	if err := c.WritePlayback(p); err != nil {
-		f.msg = c.Words.NotSaved + f.menuText(err.Error())
+		f.sayInstallThenEngine(c.Words.NotSaved, err.Error())
 		return
 	}
-	f.msg = ""
+	f.clearMessage()
 	if c.music == nil || c.music() == nil {
 		return
 	}
 	m := c.music()
 	m.SetPreferences(p)
 	if action == gameMenuMusicPlay && c.list != nil && !m.Play(c.list.Selection()) {
-		f.msg = c.Words.Unavailable
+		f.sayInstall(c.Words.Unavailable)
 	}
 }
 

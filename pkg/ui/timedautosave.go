@@ -73,7 +73,7 @@ func (a *App) postAutosaveMessage(message string) {
 	if f.screen == ScreenMap && f.viewer != nil {
 		f.viewer.PostMessage(message, MessageWhite, 15*time.Second)
 	} else {
-		f.msg = message
+		f.sayInstall(message)
 	}
 }
 

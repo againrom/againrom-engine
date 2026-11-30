@@ -161,27 +161,26 @@ func (v *Viewer) PostEngineMessage(s string, ink MessageInk, life time.Duration)
 // wraps against the view's width and every piece takes the post's ink and life.
 // A carriage return becomes a space (MISSION-MSGLINE-056).
 func (v *Viewer) PostMessage(s string, ink MessageInk, life time.Duration) {
-	v.postMessageSlot(s, ink, life, 0)
+	v.postMessageSlot(s, ink, life, 0, false)
 }
 
 // postMessageSlot is PostMessage whose lines a later post of the same
-// non-zero slot replaces.
-func (v *Viewer) postMessageSlot(s string, ink MessageInk, life time.Duration, slot int) {
+// non-zero slot replaces. With unlessNewest it drops a one-piece post equal to
+// the newest line standing. It reports whether it posted.
+func (v *Viewer) postMessageSlot(s string, ink MessageInk, life time.Duration, slot int, unlessNewest bool) bool {
 	view := v.viewportSize()
 	pieces := messageTextLines(v.font, strings.ReplaceAll(s, "\r", " "), view.X)
+	if n := len(v.messages.lines); unlessNewest && len(pieces) == 1 && n > 0 && v.messages.lines[n-1].Text == pieces[0] {
+		return false
+	}
 	v.messages.post(pieces, ink, life, messageCapacity(v.font, view.Y), slot)
+	return len(pieces) > 0
 }
 
 // PostMessageUnlessNewest is PostMessage that drops a one-piece post equal to
 // the newest line standing (MISSION-MSGLINE-057). It reports whether it posted.
 func (v *Viewer) PostMessageUnlessNewest(s string, ink MessageInk, life time.Duration) bool {
-	view := v.viewportSize()
-	pieces := messageTextLines(v.font, strings.ReplaceAll(s, "", " "), view.X)
-	if n := len(v.messages.lines); len(pieces) == 1 && n > 0 && v.messages.lines[n-1].Text == pieces[0] {
-		return false
-	}
-	v.messages.post(pieces, ink, life, messageCapacity(v.font, view.Y), 0)
-	return len(pieces) > 0
+	return v.postMessageSlot(s, ink, life, 0, true)
 }
 
 // MessageLines is the lines the message line holds now, oldest first.

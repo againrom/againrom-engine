@@ -284,7 +284,7 @@ func (f *flow) rebuildGameMenu(page gameMenuPage, selection int) {
 		selection = len(f.menuRows()) - 1
 	}
 	f.menuList.Select(selection)
-	f.msg = ""
+	f.clearMessage()
 }
 
 // openGameMenu raises the in-game menu OVER the screen it was called from.
@@ -385,14 +385,14 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		if f.menuPage == gameMenuGameOptionsPage && f.gameOptions.draft != nil {
 			if err := f.commitGameOptions(); err != nil {
 				f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
-				f.msg = f.menuText(gameOptionsFailure(err))
+				f.sayEngine(gameOptionsFailure(err))
 				return
 			}
 		}
 		if f.menuPage == gameMenuSoundOptionsPage && f.soundOptions.ReadAcknowledgments != nil &&
 			f.soundOptions.WriteAcknowledgments != nil && f.soundOptions.acknowledgments != f.soundOptions.ReadAcknowledgments() {
 			if err := f.soundOptions.WriteAcknowledgments(f.soundOptions.acknowledgments); err != nil {
-				f.msg = f.soundOptions.Words.NotSaved + f.menuText(err.Error())
+				f.sayInstallThenEngine(f.soundOptions.Words.NotSaved, err.Error())
 				return
 			}
 		}
@@ -411,17 +411,17 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 			return
 		}
 		if f.saveGame == nil {
-			f.msg = "this build has nowhere to save to"
+			f.sayEngine("this build has nowhere to save to")
 			return
 		}
 		_, err := f.saveGame(f.menuBack == ScreenMap)
 		if err != nil {
-			f.msg = f.menuText(err.Error())
+			f.sayEngine(err.Error())
 			return
 		}
-		f.msg = f.words.SaveAcknowledgement
+		f.sayInstall(f.words.SaveAcknowledgement)
 		if f.msg == "" {
-			f.msg = AuthoredWords().SaveAcknowledgement
+			f.sayInstall(AuthoredWords().SaveAcknowledgement)
 		}
 	case gameMenuModScreen:
 		if rows := f.menuRows(); selection >= 0 && selection < len(rows) && rows[selection].Mod > 0 {
@@ -444,7 +444,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 	case gameMenuSoundOptions:
 		f.rebuildGameMenu(gameMenuSoundOptionsPage, 0)
 	case gameMenuKeys:
-		f.msg = ""
+		f.clearMessage()
 		f.rebuildGameMenu(gameMenuKeysPage, 0)
 	case gameMenuQuestObjectives:
 		f.questTop, f.questPress, f.questBar = 0, buttonLatch{}, scrollBarInput{}
@@ -483,7 +483,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		err := f.cycleTooltipDelay()
 		f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
 		if err != nil {
-			f.msg = f.menuWord("tooltip.not_saved") + f.menuText(err.Error())
+			f.sayInstallThenEngine(f.menuWord("tooltip.not_saved"), err.Error())
 		}
 	case gameMenuMusicVolume, gameMenuEffectsVolume, gameMenuSpeechVolume:
 		if channel, ok := soundActionChannel(action); ok && f.soundOptions.Read != nil {
@@ -511,9 +511,9 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		err := f.setMenuSound(enabled, volume)
 		f.rebuildGameMenu(gameMenuSoundOptionsPage, selection)
 		if err != nil {
-			f.msg = "Sound settings not saved: " + f.menuText(err.Error())
+			f.sayInstallThenEngine("Sound settings not saved: ", err.Error())
 			if f.soundOptions.Read != nil {
-				f.msg = f.soundOptions.Words.NotSaved + f.menuText(err.Error())
+				f.sayInstallThenEngine(f.soundOptions.Words.NotSaved, err.Error())
 			}
 		}
 	case gameMenuTestSound:
@@ -524,7 +524,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		f.setMenuUp(false)
 		f.setScreen(ScreenPicker)
 		f.leaveMap()
-		f.msg = ""
+		f.clearMessage()
 	case gameMenuVictory:
 		f.finishContinuedMission()
 	case gameMenuExitMain:
@@ -536,7 +536,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 			f.viewer.StopAmbient()
 		}
 		f.toMenu()
-		f.msg = ""
+		f.clearMessage()
 	case gameMenuExitWindows:
 		f.setMenuUp(false)
 		f.menuExit = true
@@ -619,7 +619,7 @@ func (f *flow) closeGameMenu() {
 	f.gameOptions.draft = nil
 	f.menuList = nil
 	f.menuContext = GameMenuContext{}
-	f.msg = ""
+	f.clearMessage()
 }
 
 // GameMenuProfile is one game's game-menu data. The zero value is the first
@@ -708,7 +708,7 @@ func (f *flow) openListPage(back Screen, role *listRole) {
 	v.edit.lead = l.lead
 	f.loadBack = back
 	f.menuPlacement().underlay.raise(f)
-	f.msg = l.message
+	f.sayInstall(l.message)
 }
 
 // closeLoad returns to the screen that opened the load window.
@@ -757,7 +757,7 @@ func (f *flow) leaveLoadScreen(v pageView, message string) {
 		f.setMenuUp(true)
 	}
 	f.setScreen(back)
-	f.msg = message
+	f.sayInstall(message)
 }
 
 // chooseLoad is Ok on the open list page: the open role's accept.
@@ -794,13 +794,13 @@ func (f *flow) loadChosen() {
 		err = f.loadPrepared(open, town)
 	}
 	if err == nil && notice != nil {
-		f.msg = f.menuText(f.modMismatchWindow(*notice).modMismatchText())
+		f.sayEngine(f.modMismatchWindow(*notice).modMismatchText())
 	}
 	if f.openLoadRefusal(err) {
 		return
 	}
 	if err != nil {
-		f.msg = f.menuText(loadFailure(f.saves[i].Name, err))
+		f.sayEngine(loadFailure(f.saves[i].Name, err))
 	}
 }
 

@@ -386,12 +386,18 @@ func (s *mapInspectionEdits) SetMessageParts(page uint32, parts []ui.InspectionM
 	stored := s.MessageParts(page)
 	// A speaker added or removed changes the box every part is drawn in.
 	reshaped := messageHasSpeaker(stored) != messageHasSpeaker(parts)
+	type partKey struct {
+		source  int
+		body    string
+		speaker int64
+	}
+	keyOf := func(p ui.InspectionMessagePart) partKey { return partKey{p.Source, p.Body, p.Speaker} }
+	storedKeys := make([]partKey, len(stored))
+	for i, p := range stored {
+		storedKeys[i] = keyOf(p)
+	}
 	for i, part := range parts {
-		// A part left as it stands in a box that stands is not the author's
-		// change to refuse.
-		if !reshaped && slices.ContainsFunc(stored, func(p ui.InspectionMessagePart) bool {
-			return p.Source == part.Source && p.Body == part.Body && p.Speaker == part.Speaker
-		}) {
+		if partUnchanged(!reshaped, storedKeys, keyOf(part)) {
 			continue
 		}
 		if used, limit := s.MessageFit(parts, i); !part.Never && !part.Ends && used > limit && limit > 0 {
@@ -431,6 +437,14 @@ func (s *mapInspectionEdits) MessageFit(parts []ui.InspectionMessagePart, i int)
 	}
 	body := s.inspector.inspectionUTF8(parts[i].Body)
 	return ui.MessageBoxFit(s.inspector.font, body, ui.MessageBox{Portrait: messageHasSpeaker(parts)})
+}
+
+// partUnchanged is the editor's rule for a message text that does not fit: a
+// part left as the stored file holds it, in a box that stands, is not the
+// author's change to refuse. stored lists what the file holds for the part and
+// now is what the edit holds.
+func partUnchanged[K comparable](boxStands bool, stored []K, now K) bool {
+	return boxStands && slices.Contains(stored, now)
 }
 
 // messageHasSpeaker reports that a part of the message names a speaker, which

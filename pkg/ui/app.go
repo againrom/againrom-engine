@@ -1030,7 +1030,7 @@ func (a *App) activateNewGame() {
 				}
 			}
 			if err := town.StartNewGame(); err != nil {
-				a.flow.msg = a.flow.menuText(err.Error())
+				a.flow.sayEngine(err.Error())
 				return
 			}
 			a.flow.showTown("")
@@ -1049,7 +1049,7 @@ func (a *App) activateNewGame() {
 	v, tick, order, cadence, affect, advance, attack, grab, stance, march, err := open()
 	if err != nil {
 		a.flow.activateNewGame()
-		a.flow.msg = a.flow.menuText(err.Error())
+		a.flow.sayEngine(err.Error())
 		return
 	}
 	a.flow.enter(v, tick, order, cadence, affect, advance, attack, grab, stance, march)
@@ -3456,7 +3456,7 @@ func (a *App) AcceptChargenHero(female, mage bool) {
 		return
 	}
 	if !c.ChooseHero(female, mage) {
-		a.flow.msg = "cannot choose the hero this start names"
+		a.flow.sayEngine("cannot choose the hero this start names")
 		return
 	}
 	if c.setup.PreCreate != nil {
@@ -3471,16 +3471,16 @@ func (a *App) AcceptChargenHero(female, mage bool) {
 func (a *App) confirmChargen(c *Chargen) {
 	result, ok := c.Result()
 	if !ok {
-		a.flow.msg = "cannot confirm: the spread is not legal"
+		a.flow.sayEngine("cannot confirm: the spread is not legal")
 		return
 	}
 	if a.flow.chargenBegin == nil {
-		a.flow.msg = "cannot begin: no callback configured"
+		a.flow.sayEngine("cannot begin: no callback configured")
 		return
 	}
 	open, err := a.flow.chargenBegin(result)
 	if err != nil {
-		a.flow.msg = a.flow.menuText(err.Error())
+		a.flow.sayEngine(err.Error())
 		return
 	}
 	if open == nil {
@@ -3491,7 +3491,7 @@ func (a *App) confirmChargen(c *Chargen) {
 	}
 	v, tick, order, cadence, affect, advance, attack, grab, stance, march, err := open()
 	if err != nil {
-		a.flow.msg = a.flow.menuText(err.Error())
+		a.flow.sayEngine(err.Error())
 		return
 	}
 	a.flow.enter(v, tick, order, cadence, affect, advance, attack, grab, stance, march)
@@ -3596,7 +3596,7 @@ func (a *App) activateChargenDetailed(c *Chargen, id chargenControl, pointer boo
 	case id >= chargenSkill0 && id <= chargenSkill4:
 		skill := int(id - chargenSkill0)
 		if c.SelectSkill(skill) {
-			a.flow.msg = ""
+			a.flow.clearMessage()
 		}
 		if pointer {
 			c.tipSkillClicked()
@@ -3612,13 +3612,16 @@ func (a *App) activateChargenDetailed(c *Chargen, id chargenControl, pointer boo
 		a.stepChargenStat(c, int(id-chargenStatPlus0), 1, pointer)
 	case id == chargenBack:
 		c.Back()
-		a.flow.msg, a.chargenHoverText = "", ""
+		a.flow.clearMessage()
+		a.chargenHoverText = ""
 	case id == chargenReset:
 		c.Reset()
-		a.flow.msg, a.chargenHoverText = "", ""
+		a.flow.clearMessage()
+		a.chargenHoverText = ""
 	case id == chargenRestore:
 		c.Restore()
-		a.flow.msg, a.chargenHoverText = "", ""
+		a.flow.clearMessage()
+		a.chargenHoverText = ""
 	case id == chargenPlay:
 		a.playChargen(c)
 	}
@@ -3630,7 +3633,7 @@ func (a *App) stepChargenStat(c *Chargen, stat, delta int, pointer bool) {
 	if !c.AdjustStat(stat, delta) {
 		return
 	}
-	a.flow.msg = ""
+	a.flow.clearMessage()
 	if pointer {
 		a.detailedSounds.RestartFor("character-detail", a.soundPlayer, a.namedSounds(), c.statSound())
 	}
@@ -3687,32 +3690,32 @@ func (a *App) playChargen(c *Chargen) {
 	name := c.NameText()
 	if name == "" {
 		if c.setup.Detailed != nil {
-			a.flow.msg = c.setup.Detailed.EmptyName
+			a.flow.sayInstall(c.setup.Detailed.EmptyName)
 		} else {
-			a.flow.msg = "cannot confirm: name is empty"
+			a.flow.sayEngine("cannot confirm: name is empty")
 		}
 		return
 	}
 	if chargenReservedName(name, c.reservedNames()) {
 		if c.setup.Detailed != nil {
-			a.flow.msg = c.setup.Detailed.ReservedName
+			a.flow.sayInstall(c.setup.Detailed.ReservedName)
 		} else {
-			a.flow.msg = "cannot confirm: reserved name"
+			a.flow.sayEngine("cannot confirm: reserved name")
 		}
 		return
 	}
 	result, ok := c.Result()
 	if !ok {
-		a.flow.msg = "cannot confirm: the spread is not legal"
+		a.flow.sayEngine("cannot confirm: the spread is not legal")
 		return
 	}
 	if a.flow.chargenBegin == nil {
-		a.flow.msg = "cannot begin: no callback configured"
+		a.flow.sayEngine("cannot begin: no callback configured")
 		return
 	}
 	open, err := a.flow.chargenBegin(result)
 	if err != nil {
-		a.flow.msg = a.flow.menuText(err.Error())
+		a.flow.sayEngine(err.Error())
 		return
 	}
 	if open == nil && c.setup.AcceptShowsTown {
@@ -3733,7 +3736,7 @@ func (a *App) playChargen(c *Chargen) {
 	}
 	v, tick, order, cadence, affect, advance, attack, grab, stance, march, err := open()
 	if err != nil {
-		a.flow.msg = a.flow.menuText(err.Error())
+		a.flow.sayEngine(err.Error())
 		return
 	}
 	a.flow.enter(v, tick, order, cadence, affect, advance, attack, grab, stance, march)
@@ -3920,7 +3923,8 @@ func (a *App) preCreateForward(c *Chargen, continued bool) {
 		a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), c.buttonSound(chargenForward))
 	}
 	c.Forward()
-	a.flow.msg, a.chargenHoverText = "", ""
+	a.flow.clearMessage()
+	a.chargenHoverText = ""
 	a.preCreateSounds.Stop()
 }
 

@@ -1025,7 +1025,7 @@ func (f *flow) activateNewGame() {
 		}
 	}
 	f.setScreen(ScreenPicker)
-	f.msg = ""
+	f.clearMessage()
 }
 
 // choose loads the picker's selected map and shows it.
@@ -1058,20 +1058,20 @@ func (f *flow) choose() {
 	if f.chargenGate != nil {
 		if e := f.chargenGate(i); e != nil {
 			if !f.armChargen(e.Model, e.Begin, ScreenPicker) {
-				f.msg = "cannot generate a character for this row"
+				f.sayEngine("cannot generate a character for this row")
 			}
 			return
 		}
 	}
 	if f.load == nil {
-		f.msg = "cannot load maps: no loader configured"
+		f.sayEngine("cannot load maps: no loader configured")
 		f.picker.SetUnusable(i)
 		return
 	}
 	if err := f.enterOpened(func() (*Viewer, MapTick, MapOrder, MapCadence, MapAffect, MapAdvance, MapAttack, MapGrab, MapStance, MapMarch, error) {
 		return f.load(i)
 	}); err != nil {
-		f.msg = f.menuText(err.Error())
+		f.sayEngine(err.Error())
 		f.picker.SetUnusable(i)
 	}
 }
@@ -1110,7 +1110,7 @@ func (f *flow) armChargen(c *Chargen, begin func(ChargenResult) (MapOpener, erro
 	// this exact surface — the character-generation screen — among its ten
 	// wait/default routines.
 	f.setScreen(ScreenChargen)
-	f.msg = ""
+	f.clearMessage()
 	return true
 }
 
@@ -1199,7 +1199,7 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 	// wait/default (B4): TOWN-372's R1317, pushing music\map.wav, is this
 	// exact surface among its ten wait/default routines.
 	f.setScreen(ScreenMap)
-	f.msg = ""
+	f.clearMessage()
 }
 
 // noticeOpen reports whether the open map screen is showing a notice that takes
@@ -1259,7 +1259,7 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 	switch dest {
 	case NoticeStay:
 		if msg != "" {
-			f.msg = f.menuText(msg)
+			f.sayEngine(msg)
 			if f.viewer != nil {
 				f.viewer.PostMessageUnlessNewest(f.menuText(msg), MessageWhite, 5*time.Second)
 			}
@@ -1276,30 +1276,30 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 	case NoticeToMenu:
 		f.leaveMap()
 		f.toMenu()
-		f.msg = ""
+		f.clearMessage()
 	case NoticeToCharacters:
 		list := f.loadUI.session
 		f.leaveMap()
 		if list == nil {
 			f.toMenu()
-			f.msg = f.menuText(msg)
+			f.sayEngine(msg)
 			return
 		}
 		list(msg)
 	case NoticeToMapList:
 		f.leaveMap()
 		f.setScreen(ScreenPicker)
-		f.msg = f.menuText(msg)
+		f.sayEngine(msg)
 	case NoticeToMission:
 		f.leaveMap()
 		if open == nil {
 			f.setScreen(ScreenPicker)
-			f.msg = f.menuText(msg)
+			f.sayEngine(msg)
 			return
 		}
 		if err := f.enterOpened(open); err != nil {
 			f.setScreen(ScreenPicker)
-			f.msg = f.menuText(err.Error())
+			f.sayEngine(err.Error())
 		}
 	case NoticeToTown:
 		// The map screen is torn down through the SAME leaveMap the other three
@@ -1316,7 +1316,7 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 		f.leaveMap()
 		if !f.showTown(msg) {
 			f.setScreen(ScreenPicker)
-			f.msg = f.menuText(msg)
+			f.sayEngine(msg)
 		}
 	}
 }
@@ -1333,7 +1333,7 @@ func (f *flow) finishContinuedMission() {
 	f.menuPage = gameMenuRoot
 	f.menuList = nil
 	f.menuContext = GameMenuContext{}
-	f.msg = ""
+	f.clearMessage()
 	f.takeNoticeAction(NoticeVictory)
 }
 
@@ -1360,7 +1360,7 @@ func (f *flow) leaveMap() {
 	f.tick, f.order, f.cadence, f.affect, f.advance, f.attack, f.grab, f.stance, f.march =
 		nil, nil, nil, nil, nil, nil, nil, nil, nil
 	f.loadUI.session = nil
-	f.msg = ""
+	f.clearMessage()
 	// Dropped with the viewer that was carrying the notice: a flag left set
 	// across a teardown would make the NEXT map's first mission dialogue close
 	// on one press without paging (round 3).
@@ -1566,7 +1566,7 @@ func (f *flow) escape() (exit bool) {
 		return false
 	case ScreenPicker:
 		f.toMenu()
-		f.msg = ""
+		f.clearMessage()
 		return false
 	case ScreenChargen:
 		// The screen holds no window and no map of its own to tear down —
@@ -1579,7 +1579,7 @@ func (f *flow) escape() (exit bool) {
 		// backing out of one would lose the row he was on, and the picker is as
 		// intact behind this screen as the menu is.
 		f.setScreen(f.chargenBack)
-		f.msg = ""
+		f.clearMessage()
 		return false
 	case ScreenTown:
 		if f.advanceTownDialogue() {
@@ -1600,7 +1600,7 @@ func (f *flow) escape() (exit bool) {
 		// mission may still end into it.
 		if f.town != nil && f.town.Back() {
 			f.refreshTown()
-			f.msg = ""
+			f.clearMessage()
 			f.settleCover()
 			return false
 		}
