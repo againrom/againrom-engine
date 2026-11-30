@@ -48,6 +48,9 @@ type mapEntry struct {
 	// outposts is the type-10 pass a fresh entry runs over its world; nil
 	// leaves the map's own declarations.
 	outposts *sim.OutpostMap
+	// localHuman makes the local slot's Player a human participant on a fresh
+	// entry, whatever control word the map authored for it.
+	localHuman bool
 	// bank says whether a new game's candidate is seated with the bank.
 	bank bankRule
 	// own is the filler's own end for the map's notices over the driver's; nil
@@ -102,6 +105,26 @@ func (e mapEntry) declareOutposts(w *sim.World) {
 	if e.outposts != nil {
 		w.DeclareOutposts(*e.outposts)
 	}
+}
+
+// seatLocalHuman sets the control word of the Player at the local slot to the
+// human value when the entry asks for it and the world holds a Players record.
+// A multiplayer map authors that slot as a computer's, which leaves no unit
+// of the party's side to keep the computer Groups' activity gate open.
+func (e mapEntry) seatLocalHuman(w *sim.World) error {
+	if !e.localHuman {
+		return nil
+	}
+	players, ok := w.CurrentPlayers()
+	if !ok {
+		return nil
+	}
+	for _, p := range players {
+		if p.Slot == sim.SelfSlot {
+			return w.SetPlayerParticipant(p.ID, 0)
+		}
+	}
+	return nil
 }
 
 // advances wraps the driver's notices with what the map's end does next.
@@ -168,15 +191,16 @@ func sessionEntry(s *mapSession) mapEntry {
 		bank = bankSeated
 	}
 	return mapEntry{
-		source:    s.entry.Source,
-		party:     partyKept,
-		mapFile:   mapLooseFile,
-		fall:      fallReturns,
-		buildings: buildingRule{visits: true, dealt: s.dealt},
-		exit:      ui.GameMenuExitLeavesMap,
-		outposts:  &sim.OutpostMap{Rule: sim.SessionOutpostRule},
-		bank:      bank,
-		own:       s.advance,
+		source:     s.entry.Source,
+		party:      partyKept,
+		mapFile:    mapLooseFile,
+		fall:       fallReturns,
+		buildings:  buildingRule{visits: true, dealt: s.dealt},
+		exit:       ui.GameMenuExitLeavesMap,
+		outposts:   &sim.OutpostMap{Rule: sim.SessionOutpostRule},
+		localHuman: true,
+		bank:       bank,
+		own:        s.advance,
 	}
 }
 
@@ -304,6 +328,9 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	}
 	if r.fresh() {
 		r.fill.declareOutposts(ms.World)
+		if err := r.fill.seatLocalHuman(ms.World); err != nil {
+			return preparedMap{}, err
+		}
 	}
 	ms.World.SetBuildingVisits(r.fill.buildings.visits, ms.Start.IDs)
 	err = seatWorld(r, ports.rules(), ports.install.missionTable(), ms, mv.Viewer)

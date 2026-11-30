@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] On a multiplayer map, monsters and other sides' units now attack the new character; before, none of them reacted to him.
 - [ROM1] Failure and notice lines on the town message and the map message line (autosave failed, screenshot failed, save, load, sound and key settings not saved, the hero-return line) are drawn in the install's own letters instead of garbled Cyrillic (Russian game).
 - [BASE] Each time you load a save in a town, the shops show newly drawn goods, not the same goods as the last load.
 - [ROM1] In a map's test play without the main hero in the party, the main hero's lines are spoken by the hero you chose, not by the first companion, and the other roles keep their own faces.

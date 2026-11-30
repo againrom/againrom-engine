@@ -526,6 +526,19 @@ type ALMOptions struct {
 	// a test reaches "a map whose script will not decode" — so the default stays
 	// what it was and only a caller naming this field gets a readable script.
 	Type7Payload []byte
+
+	// Players replaces the type-5 roster's control word and relation row for
+	// the slots it names, slot 1 first. The roster grows to hold them. Empty
+	// keeps the default roster: slot 1 human, every other slot a computer's,
+	// no relation set.
+	Players []ALMPlayer
+}
+
+// ALMPlayer is one type-5 roster record's control word (+0x04) and its sixteen
+// relation words (+0x2c), written as given.
+type ALMPlayer struct {
+	Control  uint32
+	Relation [16]uint16
 }
 
 // ALM assembles a valid .alm: a 20-byte file header, then ten records each with
@@ -544,6 +557,7 @@ func ALM(o ALMOptions) []byte {
 	for _, u := range o.Units {
 		roster = max(roster, int(u.Owner))
 	}
+	roster = max(roster, len(o.Players))
 	binary.LittleEndian.PutUint32(meta[0x1c:], uint32(roster))         // type5 group records
 	binary.LittleEndian.PutUint32(meta[0x20:], uint32(len(o.Objects))) // #type4
 	binary.LittleEndian.PutUint32(meta[0x24:], uint32(len(o.Units)))   // #type6
@@ -571,6 +585,12 @@ func ALM(o ALMOptions) []byte {
 		copy(rec[0x0c:], "Self")
 		if i > 0 {
 			binary.LittleEndian.PutUint32(rec[0x04:], 1) // a computer-controlled side
+		}
+		if i < len(o.Players) {
+			binary.LittleEndian.PutUint32(rec[0x04:], o.Players[i].Control)
+			for k, v := range o.Players[i].Relation {
+				binary.LittleEndian.PutUint16(rec[0x2c+2*k:], v)
+			}
 		}
 		group = append(group, rec...)
 	}
