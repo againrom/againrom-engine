@@ -28,7 +28,7 @@ func TestEntryOutpostValuesDecideTheDeclaration(t *testing.T) {
 	if !ok {
 		t.Fatal("no map for mission 10")
 	}
-	if campaignEntry().outposts != nil {
+	if campaignEntry(noGuests{}).outposts != nil {
 		t.Fatal("the campaign entry names an outpost rule; its map declares its own")
 	}
 	s := &mapSession{entry: MapEntry{Source: address}, end: func(*Mission) string { return "" }}

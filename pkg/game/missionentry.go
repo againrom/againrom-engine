@@ -48,19 +48,41 @@ type mapEntry struct {
 	// outposts is the type-10 pass a fresh entry runs over its world; nil
 	// leaves the map's own declarations.
 	outposts *sim.OutpostMap
-	// localHuman makes the local slot's Player a human participant on a fresh
-	// entry, whatever control word the map authored for it.
-	localHuman bool
+	// local says what a fresh entry does with the Player at the local slot.
+	local localRule
 	// bank says whether a new game's candidate is seated with the bank.
 	bank bankRule
-	// own is the filler's own end for the map's notices over the driver's; nil
-	// takes the campaign's successor through the entry's ports.
-	own func(ms *Mission, driver ui.MapAdvance) ui.MapAdvance
-	// guestCandidate and guestParty are the guest starts of the front end that
-	// fills a campaign entry; nil starts none.
-	guestCandidate func(c *restoreCandidate, r *missionRequest) error
-	guestParty     func(r *missionRequest) error
+	// advance is the filler's end for the map's notices over the driver's.
+	advance func(ports missionPorts, n int, ms *Mission, driver ui.MapAdvance) ui.MapAdvance
+	// guests are the guest starts of the filler; a filler with none supplies
+	// noGuests.
+	guests guestSeats
 }
+
+// guestSeats are the guest starts an entry asks of its filler.
+type guestSeats interface {
+	// candidate seats a new game's candidate before the entry builds over it.
+	candidate(c *restoreCandidate, r *missionRequest) error
+	// party seats the party the entry starts with.
+	party(r *missionRequest) error
+}
+
+// noGuests is the guest starts of a filler that has no guest mission.
+type noGuests struct{}
+
+func (noGuests) candidate(*restoreCandidate, *missionRequest) error { return nil }
+func (noGuests) party(*missionRequest) error                        { return nil }
+
+// localRule says what a fresh entry does with the local slot's Player.
+type localRule uint8
+
+const (
+	// localAuthored keeps the control word the map authored.
+	localAuthored localRule = iota
+	// localHuman makes the Player a human participant, whatever control word
+	// the map authored for it.
+	localHuman
+)
 
 type mapFileRule uint8
 
@@ -112,7 +134,7 @@ func (e mapEntry) declareOutposts(w *sim.World) {
 // A multiplayer map authors that slot as a computer's, which leaves no unit
 // of the party's side to keep the computer Groups' activity gate open.
 func (e mapEntry) seatLocalHuman(w *sim.World) error {
-	if !e.localHuman {
+	if e.local != localHuman {
 		return nil
 	}
 	players, ok := w.CurrentPlayers()
@@ -129,9 +151,11 @@ func (e mapEntry) seatLocalHuman(w *sim.World) error {
 
 // advances wraps the driver's notices with what the map's end does next.
 func (e mapEntry) advances(ports missionPorts, n int, ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
-	if e.own != nil {
-		return e.own(ms, driver)
-	}
+	return e.advance(ports, n, ms, driver)
+}
+
+// campaignAdvance is the campaign's end: the successor through the entry's ports.
+func campaignAdvance(ports missionPorts, n int, ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 	return ports.advance(n, ms, driver)
 }
 
@@ -140,18 +164,12 @@ func (e mapEntry) seatCandidate(c *restoreCandidate, r *missionRequest) error {
 	if e.bank == bankSeated {
 		c.town.second = newSecondCampaign()
 	}
-	if e.guestCandidate == nil {
-		return nil
-	}
-	return e.guestCandidate(c, r)
+	return e.guests.candidate(c, r)
 }
 
 // seatParty seats the party the entry starts with.
 func (e mapEntry) seatParty(r *missionRequest) error {
-	if e.guestParty == nil {
-		return nil
-	}
-	return e.guestParty(r)
+	return e.guests.party(r)
 }
 
 type fallRule uint8
@@ -169,17 +187,25 @@ type buildingRule struct {
 // fresh is a mission started rather than resumed.
 func (r missionRequest) fresh() bool { return r.snap == nil && r.prepare == nil }
 
+// dealNothing is the campaign's building deal: its shops keep their own stock.
+func dealNothing(*mapWorld) {}
+
 // campaignEntry is the campaign's fill: the map mission n names, the hire
-// moment, the campaign's successor on a finished mission. Its guest starts
-// are none until a front end supplies them.
-func campaignEntry() mapEntry {
+// moment, the campaign's successor on a finished mission, and the guest
+// starts the front end supplies.
+func campaignEntry(guests guestSeats) mapEntry {
 	return mapEntry{
+		source:    "",
 		party:     partyHired,
 		mapFile:   mapInContainer,
 		fall:      fallDefeats,
-		buildings: buildingRule{visits: false, dealt: func(*mapWorld) {}},
+		buildings: buildingRule{visits: false, dealt: dealNothing},
 		exit:      ui.GameMenuExitToMain,
+		outposts:  nil,
+		local:     localAuthored,
 		bank:      bankOwn,
+		advance:   campaignAdvance,
+		guests:    guests,
 	}
 }
 
@@ -191,16 +217,19 @@ func sessionEntry(s *mapSession) mapEntry {
 		bank = bankSeated
 	}
 	return mapEntry{
-		source:     s.entry.Source,
-		party:      partyKept,
-		mapFile:    mapLooseFile,
-		fall:       fallReturns,
-		buildings:  buildingRule{visits: true, dealt: s.dealt},
-		exit:       ui.GameMenuExitLeavesMap,
-		outposts:   &sim.OutpostMap{Rule: sim.SessionOutpostRule},
-		localHuman: true,
-		bank:       bank,
-		own:        s.advance,
+		source:    s.entry.Source,
+		party:     partyKept,
+		mapFile:   mapLooseFile,
+		fall:      fallReturns,
+		buildings: buildingRule{visits: true, dealt: s.dealt},
+		exit:      ui.GameMenuExitLeavesMap,
+		outposts:  &sim.OutpostMap{Rule: sim.SessionOutpostRule},
+		local:     localHuman,
+		bank:      bank,
+		advance: func(_ missionPorts, _ int, ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
+			return s.advance(ms, driver)
+		},
+		guests: noGuests{},
 	}
 }
 

@@ -1458,33 +1458,40 @@ func (f *FrontEnd) missionOpenerMode(n int, party []mapload.PartyMember, snap *S
 // a declared guest mission starts its guest party before the entry, over the
 // new game's candidate or the running town.
 func (f *FrontEnd) campaignFill() mapEntry {
-	e := campaignEntry()
-	e.guestCandidate = func(c *restoreCandidate, r *missionRequest) error {
-		if m := newMissionIdentity(r.n, nil, tableMissions(f.Table)).declared(); m != nil {
-			if _, refused := f.startGuestMission(r.n, nil, m, r.party, c); refused != "" {
+	return campaignEntry(campaignGuests{f})
+}
+
+// campaignGuests are the guest starts of the front end that fills a campaign
+// entry.
+type campaignGuests struct{ f *FrontEnd }
+
+func (g campaignGuests) candidate(c *restoreCandidate, r *missionRequest) error {
+	f := g.f
+	if m := newMissionIdentity(r.n, nil, tableMissions(f.Table)).declared(); m != nil {
+		if _, refused := f.startGuestMission(r.n, nil, m, r.party, c); refused != "" {
+			return fmt.Errorf("%s", refused)
+		}
+	}
+	r.town = c.town
+	return nil
+}
+
+func (g campaignGuests) party(r *missionRequest) error {
+	f := g.f
+	if !r.fresh() {
+		return nil
+	}
+	id := r.town.missionIdentity(r.n, tableMissions(f.Table))
+	if m := id.declared(); m != nil {
+		if !id.guest {
+			if _, refused := f.startGuestMission(r.n, nil, m, r.party, nil); refused != "" {
 				return fmt.Errorf("%s", refused)
 			}
 		}
-		r.town = c.town
-		return nil
+		guestParty, purse, _ := r.town.missionIdentity(r.n, tableMissions(f.Table)).entry()
+		r.party, r.initialPurse = guestParty, &purse
 	}
-	e.guestParty = func(r *missionRequest) error {
-		if !r.fresh() {
-			return nil
-		}
-		id := r.town.missionIdentity(r.n, tableMissions(f.Table))
-		if m := id.declared(); m != nil {
-			if !id.guest {
-				if _, refused := f.startGuestMission(r.n, nil, m, r.party, nil); refused != "" {
-					return fmt.Errorf("%s", refused)
-				}
-			}
-			guestParty, purse, _ := r.town.missionIdentity(r.n, tableMissions(f.Table)).entry()
-			r.party, r.initialPurse = guestParty, &purse
-		}
-		return nil
-	}
-	return e
+	return nil
 }
 
 // requestOpener is the mission door over one request: a campaign mission, a

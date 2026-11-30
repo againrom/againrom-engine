@@ -17,15 +17,15 @@ func TestMapEntryReadsItsFillWhicheverFilledIt(t *testing.T) {
 		name string
 		fill func(advanced *int) mapEntry
 	}{
-		{"campaign", func(*int) mapEntry { return campaignEntry() }},
+		{"campaign", func(*int) mapEntry { return campaignEntry(noGuests{}) }},
 		{"session", func(advanced *int) mapEntry {
 			s := &mapSession{entry: MapEntry{Source: address}, end: func(*Mission) string { return "" }}
 			f := sessionEntry(s)
 			f.mapFile = mapInContainer
-			own := f.own
-			f.own = func(ms *Mission, d ui.MapAdvance) ui.MapAdvance {
+			own := f.advance
+			f.advance = func(p missionPorts, n int, ms *Mission, d ui.MapAdvance) ui.MapAdvance {
 				*advanced++
-				return own(ms, d)
+				return own(p, n, ms, d)
 			}
 			return f
 		}},
