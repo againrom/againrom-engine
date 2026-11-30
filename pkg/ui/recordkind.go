@@ -7,10 +7,13 @@ package ui
 type RecordKind string
 
 const (
-	KindUnit        RecordKind = "Unit"
-	KindStructure   RecordKind = "Structure"
-	KindSack        RecordKind = "Sack"
-	KindStock       RecordKind = "Stock"
+	KindUnit      RecordKind = "Unit"
+	KindStructure RecordKind = "Structure"
+	KindSack      RecordKind = "Sack"
+	KindStock     RecordKind = "Stock"
+	// KindShopStock is the stock entry of a Shop, listed beside the stock a
+	// unit owns.
+	KindShopStock   RecordKind = "ShopStock"
 	KindScenery     RecordKind = "Scenery"
 	KindSection     RecordKind = "Section"
 	KindPlayer      RecordKind = "Player"
@@ -43,15 +46,17 @@ type recordKindRow struct {
 	owned, placed, scripted, listed bool
 	editable, fielded, addressed    bool
 	rank, filter                    int
+	stock                           RecordKind // the kind of the stock record the host makes for one; "": none
 }
 
 // recordKinds holds every record kind the editor knows: the one place a
 // kind's abilities are written.
 var recordKinds = map[RecordKind]recordKindRow{
-	KindUnit:        {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 1, filter: 1},
+	KindUnit:        {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 1, filter: 1, stock: KindStock},
 	KindSack:        {placed: true, listed: true, editable: true, fielded: true, rank: 2, filter: 3},
-	KindStructure:   {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 3, filter: 2},
+	KindStructure:   {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 3, filter: 2, stock: KindShopStock},
 	KindStock:       {listed: true, editable: true, fielded: true, filter: 3},
+	KindShopStock:   {listed: true, editable: true, fielded: true, filter: 3},
 	KindScenery:     {listed: true, filter: 4},
 	KindPlayer:      {listed: true, fielded: true, filter: editorPlayersFilter},
 	KindTrigger:     {scripted: true, fielded: true},
@@ -85,6 +90,10 @@ func (k RecordKind) Fielded() bool { return recordKinds[k].fielded }
 
 // Addressed reports a kind whose records scripts name by ScriptID.
 func (k RecordKind) Addressed() bool { return recordKinds[k].addressed }
+
+// Stock is the kind of the stock record a record of this kind owns, "" for a
+// kind that owns none.
+func (k RecordKind) Stock() RecordKind { return recordKinds[k].stock }
 
 // DragRank orders the placed kinds when one press hits several; zero for a
 // kind a drag does not move.

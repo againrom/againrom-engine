@@ -40,10 +40,24 @@ func (s *mapInspectionEdits) AddStructure(cell image.Point, kind int64) (_ *ui.I
 	})
 }
 
-func (s *mapInspectionEdits) AddStock(unit int) (_ *ui.InspectionDocument, said error) {
+// StockWords are the words of the format's K prompts, from its row.
+func (s *mapInspectionEdits) StockWords() (string, string) {
+	row := s.row()
+	return row.stockWord, row.stockMadeWord
+}
+
+// AddStock makes the stock of the owner the row names: a unit's, or a Shop's.
+func (s *mapInspectionEdits) AddStock(owner ui.RecordRef) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
+	if row := s.row(); owner.Kind != row.stockOwner {
+		return nil, wordErr(row.stockWord)
+	}
+	k, err := editKind(owner.Kind)
+	if err != nil {
+		return nil, err
+	}
 	return s.change(func(m *mapedit.Editor) (bool, error) {
-		_, err := m.AddUnitStock(unit)
+		_, err := m.AddStock(k, owner.Index)
 		return err == nil, err
 	})
 }

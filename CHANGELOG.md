@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For map makers and modders
+
+- [ROM2] Map editor: K on a selected Shop makes its stock entry, which you edit and save with the map, a new unit is refused in the border band, and the map check warns of owners not on the map, band placements and stock entries no Shop uses.
+
 ## 0.164.0
 
 ### For players

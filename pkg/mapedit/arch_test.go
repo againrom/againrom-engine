@@ -59,9 +59,12 @@ var almReferences = nameTable{
 	// The Againrom script record: the frame finds it by its typeId, its
 	// trigger row measures and writes through the record's one trigger
 	// decoder and encoder, and the two form moves frame and decode it.
-	"editor.go/(*Editor).locate": {"alm.PayloadExtent", "alm.ScriptRecordTypeID"},
-	"editor.go/(frame).at":       {"alm.ScriptRecordTypeID"},
-	"section.go/sectionFor":      {"alm.ScriptRecordTypeID"},
+	"editor.go/(*Editor).locate":          {"alm.PayloadExtent", "alm.ScriptRecordTypeID", "alm.SecondFormat", "alm.SecondTypeLists"},
+	"editor.go/(frame).at":                {"alm.ScriptRecordTypeID", "alm.SecondTypeLists"},
+	"shopstock.go/(*Editor).addShopStock": {"alm.IsShopKind", "alm.SecondType11B", "alm.ShopStockID"},
+	"shopstock.go/shopStockLayout":        {"alm.SecondMeta11Count", "alm.SecondType11A", "alm.SecondType11C"},
+	"shopstock.go/shopStockSection":       {"alm.SecondMeta11Count", "alm.SecondType11B", "alm.SecondTypeLists"},
+	"section.go/sectionFor":               {"alm.ScriptRecordTypeID"},
 	// The second game's placed-element rows read its record layout from the
 	// format's exported constants.
 	"section.go/(*Editor).insertSectionParts": {"alm.SecondFormat"},
@@ -77,7 +80,7 @@ var almReferences = nameTable{
 	"second.go/secondRenumberUnit":               {"alm.SecondUnitTag"},
 	"second.go/secondStructureLength":            {"alm.SecondObjectExtBit"},
 	"secondremove.go/(*Editor).secondCutLists":   {"alm.SecondMeta11Count"},
-	"secondremove.go/secondRemoveParts":          {"alm.SecondUnitSack", "alm.SecondUnitTag"},
+	"secondremove.go/secondRemoveParts":          {"alm.IsShopKind", "alm.SecondUnitSack", "alm.SecondUnitTag", "alm.ShopStockID"},
 	"scriptform.go/" + fileScope:                 {"alm.ScriptRecordTypeID"},
 	"scriptform.go/recordTriggerLayout":          {"alm.ScriptRecordHeadSize", "alm.ScriptRecordTriggerCount"},
 	"scriptform.go/recordTriggerLength":          {"alm.DecodeScriptRecordTrigger"},

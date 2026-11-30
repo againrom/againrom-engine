@@ -172,7 +172,7 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 // A ground sack and a unit's stock are both type-8 records.
 var editKinds = map[ui.RecordKind]mapedit.Kind{
 	ui.KindUnit: mapedit.KindUnit, ui.KindStructure: mapedit.KindStructure,
-	ui.KindSack: mapedit.KindLoot, ui.KindStock: mapedit.KindLoot,
+	ui.KindSack: mapedit.KindLoot, ui.KindStock: mapedit.KindLoot, ui.KindShopStock: mapedit.KindShopStock,
 	ui.KindAction: mapedit.KindAction, ui.KindCondition: mapedit.KindCondition,
 	ui.KindTrigger:     mapedit.KindTrigger,
 	ui.KindPlayer:      mapedit.KindPlayer,

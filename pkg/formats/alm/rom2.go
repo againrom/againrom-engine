@@ -204,6 +204,53 @@ func (m *Map) StructureActions() (out []StructureAction, ok bool) {
 	return out, true
 }
 
+// IsShopKind reports a type-4 kind the second game's pass reads a type-11b
+// entry for: the Shop kinds (R2-ENGINE-512).
+func IsShopKind(kind uint32) bool {
+	return kind == 0x22 || kind == 0x23 || kind >= 0x5d && kind <= 0x5f || kind >= 0x69 && kind <= 0x6b
+}
+
+// ShopStockID is the id a type-11b entry names a Shop by: the type-4 identity
+// word sign-extended (R2-ENGINE-2110).
+func ShopStockID(identity uint16) uint32 { return uint32(int32(int16(identity))) }
+
+// ShopStock is one type-11b record: the type-4 id of the Shop it stocks and
+// the four category rows of its twenty words (R2-ASSET-131).
+type ShopStock struct {
+	ID         uint32
+	Categories [4]ShopCategory
+}
+
+// ShopCategory is one category of a ShopStock: its mask word, the minimum and
+// maximum price, the number of draws and the quantity bound.
+type ShopCategory struct {
+	Mask, MinPrice, MaxPrice, Draws, Quantity uint32
+}
+
+// ShopStocks decodes the type-11b records in file order, after the 11a
+// records. ok is false when the map carries no type-11 record or its length
+// disagrees with the type-0 counts.
+func (m *Map) ShopStocks() (out []ShopStock, ok bool) {
+	p := m.Extension[1]
+	n := m.Meta.Count11
+	at := uint64(rom2Type11A) * uint64(n[0])
+	total := at + uint64(rom2Type11B)*uint64(n[1]) + uint64(rom2Type11C)*uint64(n[2])
+	if len(p) == 0 || uint64(len(p)) != total {
+		return nil, false
+	}
+	le := binary.LittleEndian
+	for k := uint64(0); k < uint64(n[1]); k++ {
+		rec := p[at+k*rom2Type11B:]
+		s := ShopStock{ID: le.Uint32(rec)}
+		for i := range s.Categories {
+			s.Categories[i] = ShopCategory{Mask: le.Uint32(rec[4+4*i:]), MinPrice: le.Uint32(rec[0x14+4*i:]),
+				MaxPrice: le.Uint32(rec[0x24+4*i:]), Draws: le.Uint32(rec[0x34+4*i:]), Quantity: le.Uint32(rec[0x44+4*i:])}
+		}
+		out = append(out, s)
+	}
+	return out, true
+}
+
 // OutpostEntry is one type-10 record: the group number it names, the reload
 // percent, its flag bits and an action index (R2-ENGINE-510).
 type OutpostEntry struct {

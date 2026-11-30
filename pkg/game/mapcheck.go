@@ -38,6 +38,27 @@ type mapRule struct {
 	run    func(*mapCheck) []mapHit
 }
 
+// ruleOutcome is what a format's game does with the defect a rule finds, where
+// that differs from the first game's: Warn lowers an error to a warning; Note
+// replaces the tail of the finding's text; Clamp says the game moves a unit in
+// the border band to the nearest inner cell.
+type ruleOutcome struct {
+	Warn  bool
+	Note  string
+	Clamp bool
+}
+
+// outcome is the row's outcome of rule id; the zero value is the first game's.
+func (c *mapCheck) outcome(id string) ruleOutcome { return rowFor(c.model).outcomes[id] }
+
+// tail is the row's note of rule id, or first where the row has none.
+func (c *mapCheck) tail(id, first string) string {
+	if o := c.outcome(id); o.Note != "" {
+		return o.Note
+	}
+	return first
+}
+
 // mapHit is where a rule found its record: Kind and Index address an
 // InspectionRecord, an empty Kind the whole map.
 type mapHit struct {
@@ -74,7 +95,7 @@ var mapRules = []mapRule{
 		Authority: "ALM-TRIG-046, ALM-TRIG-047; the script compile's unresolved references",
 		Meaning:   "a script names a unit, structure, group or player the map does not hold",
 		run:       (*mapCheck).scriptReference},
-	{ID: "owner-slot", Error: true,
+	{ID: "owner-slot", Error: true, Second: true,
 		Authority: "ALM-OWN-039",
 		Meaning:   "a structure names an owner slot the roster does not hold",
 		run:       (*mapCheck).ownerSlot},
@@ -94,11 +115,11 @@ var mapRules = []mapRule{
 		Authority: "ALM-REQ-055; the .almx name gate",
 		Meaning:   "the map carries the extended script record under a name other than .almx: it plays here with the record, and the original game does not run its triggers",
 		run:       (*mapCheck).extendedName},
-	{ID: "unit-terrain", Error: false,
+	{ID: "unit-terrain", Error: false, Second: true,
 		Authority: "mapload.Passability; the unit's movement domain",
 		Meaning:   "a unit stands on a cell its movement class cannot enter",
 		run:       (*mapCheck).unitTerrain},
-	{ID: "unit-owner", Error: false,
+	{ID: "unit-owner", Error: false, Second: true,
 		Authority: "AI-476, ALM-OWN-039; mapload.WithdrawBorderPlacements",
 		Meaning:   "a unit names an owner slot the roster does not hold: the mission does not place it",
 		run:       (*mapCheck).unitOwner},
@@ -106,7 +127,7 @@ var mapRules = []mapRule{
 		Authority: "mapload.StructureCensus; terrain.StructurePlacements",
 		Meaning:   "a structure's footprint takes cells an earlier structure took",
 		run:       (*mapCheck).structureOverlap},
-	{ID: "structure-border", Error: false,
+	{ID: "structure-border", Error: false, Second: true,
 		Authority: "TERR-PLACE-208, ALM-TERR-016; mapload.Playable",
 		Meaning:   "a structure's footprint meets the border ring, the closed cells round the map where the editor places no unit or structure",
 		run:       (*mapCheck).structureBorder},
@@ -122,7 +143,7 @@ var mapRules = []mapRule{
 		Authority: "TRIG-END-009, MISSION-WIN-003",
 		Meaning:   "no trigger runs instant 4, the one action that wins a map: nothing wins this map and it is endless",
 		run:       (*mapCheck).victory},
-	{ID: "stock-link", Error: false,
+	{ID: "stock-link", Error: false, Second: true,
 		Authority: "ALM-ORD-068",
 		Meaning:   "a unit's stock link names no owned record, or a stock has no unique placed owner",
 		run:       (*mapCheck).stockLink},
@@ -283,9 +304,10 @@ func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string,
 			skipped = append(skipped, rule.ID)
 			continue
 		}
+		isError := rule.Error && !c.outcome(rule.ID).Warn
 		for _, h := range rule.run(c) {
-			f := ui.InspectionFinding{Error: rule.Error, Rule: rule.ID, Kind: h.Kind, Index: h.Index, Cell: h.Cell, HasCell: h.HasCell, Text: h.Text}
-			if rule.Error {
+			f := ui.InspectionFinding{Error: isError, Rule: rule.ID, Kind: h.Kind, Index: h.Index, Cell: h.Cell, HasCell: h.HasCell, Text: h.Text}
+			if isError {
 				errs = append(errs, f)
 			} else {
 				warnings = append(warnings, f)
@@ -421,12 +443,19 @@ func (c *mapCheck) structureBorder() []mapHit {
 	var out []mapHit
 	for i, st := range mapload.Structures(c.m, c.x.table) {
 		r := structureFootprint(st)
-		if !r.In(image.Rect(0, 0, c.width(), c.height())) || r.In(play) {
+		if !r.In(image.Rect(0, 0, c.width(), c.height())) {
+			continue
+		}
+		if a := admissionFor(c.model, ui.KindStructure, admitCheck); a.edge > 0 {
+			if a.verdict(c.m, r.Min) == cellOpen && a.verdict(c.m, r.Max.Sub(image.Pt(1, 1))) == cellOpen {
+				continue
+			}
+		} else if r.In(play) {
 			continue
 		}
 		anchor := image.Pt(int(c.m.Objects[i].X>>8), int(c.m.Objects[i].Y>>8))
 		out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: anchor, HasCell: true,
-			Text: fmt.Sprintf("the structure's footprint %d,%d %dx%d meets the border ring; the playable area is %s", r.Min.X, r.Min.Y, r.Dx(), r.Dy(), ui.PlayableText(play))})
+			Text: fmt.Sprintf("the structure's footprint %d,%d %dx%d meets the border ring; the playable area is %s%s", r.Min.X, r.Min.Y, r.Dx(), r.Dy(), ui.PlayableText(play), c.tail("structure-border", ""))})
 	}
 	return out
 }
@@ -513,7 +542,7 @@ func (c *mapCheck) unitOwner() []mapHit {
 	var out []mapHit
 	for i, u := range c.m.Units {
 		if err := rosterSlotError(c.m, u.Owner); err != nil {
-			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: "the unit's " + err.Error() + "; the mission does not place it"})
+			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: "the unit's " + err.Error() + strings.ReplaceAll(c.tail("unit-owner", "; the mission does not place it"), "{unit}", fmt.Sprint(u.UnitID))})
 		}
 	}
 	return out
@@ -523,7 +552,7 @@ func (c *mapCheck) ownerSlot() []mapHit {
 	var out []mapHit
 	for i, o := range c.m.Objects {
 		if err := rosterSlotError(c.m, o.Field0E&0xffff); err != nil {
-			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true, Text: "the structure's " + err.Error()})
+			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true, Text: "the structure's " + err.Error() + c.tail("owner-slot", "")})
 		}
 	}
 	return out
@@ -591,7 +620,18 @@ func (c *mapCheck) unitTerrain() []mapHit {
 		if i >= len(ents) || !c.inside(cell) || len(c.plane) != c.width()*c.height() {
 			continue
 		}
-		if ents[i].Domain.BlockedBy(c.plane[cell.Y*c.width()+cell.X]) {
+		// A unit in the band is tested at the nearest inner cell where the
+		// game moves it.
+		tested, moved := cell, false
+		if play := mapload.Playable(c.m); c.outcome("unit-terrain").Clamp && !play.Empty() && admissionFor(c.model, ui.KindUnit, admitCheck).verdict(c.m, cell) == cellInRing {
+			tested, moved = image.Pt(min(max(cell.X, play.Min.X), play.Max.X-1), min(max(cell.Y, play.Min.Y), play.Max.Y-1)), true
+		}
+		if ents[i].Domain.BlockedBy(c.plane[tested.Y*c.width()+tested.X]) {
+			if moved {
+				out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true,
+					Text: fmt.Sprintf(c.outcome("unit-terrain").Note, cell.X, cell.Y, tested.X, tested.Y)})
+				continue
+			}
 			text := fmt.Sprintf("the unit stands on cell %d,%d, which its movement class cannot enter", cell.X, cell.Y)
 			if admissionOf(ui.KindUnit, admitCheck).verdict(c.m, cell) == cellInRing {
 				text += "; the cell is in the border ring, and the game removes a unit placed there when the mission loads"
@@ -736,7 +776,43 @@ const dropActionOpcode = 0x10002
 // holds the unit's stock, 0 for none.
 const unitStockLink = 0x18
 
+// stockLink is the format's check of how a stock reaches its owner.
 func (c *mapCheck) stockLink() []mapHit {
+	if links := rowFor(c.model).stockLinks; links != nil {
+		return links(c)
+	}
+	return nil
+}
+
+// shopStockLinks names each type-11b entry the game does not read: one bound
+// to no Shop, or repeating the id of an earlier entry (R2-ENGINE-2110).
+func (c *mapCheck) shopStockLinks() []mapHit {
+	shops := map[uint32]bool{}
+	for _, o := range c.m.Objects {
+		if alm.IsShopKind(uint32(byte(o.Kind))) {
+			shops[alm.ShopStockID(o.Field12)] = true
+		}
+	}
+	stocks, _ := c.m.ShopStocks()
+	var out []mapHit
+	seen := map[uint32]bool{}
+	for i, s := range stocks {
+		text := ""
+		switch {
+		case !shops[s.ID]:
+			text = fmt.Sprintf("the stock entry names id %d, which no Shop carries; the game ignores the entry and the file keeps it", int32(s.ID))
+		case seen[s.ID]:
+			text = fmt.Sprintf("the stock entry repeats the id %d of an earlier entry; the game reads the first entry only", int32(s.ID))
+		}
+		seen[s.ID] = true
+		if text != "" {
+			out = append(out, mapHit{Kind: ui.KindShopStock, Index: i, Text: text})
+		}
+	}
+	return out
+}
+
+func (c *mapCheck) unitStockLinks() []mapHit {
 	var out []mapHit
 	for i, u := range c.m.Units {
 		rec, err := c.model.Record(mapedit.KindUnit, i)

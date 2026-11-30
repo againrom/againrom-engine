@@ -34,7 +34,12 @@ type editRow struct {
 	// refusal is the word of the refusal a tool outside the row gives.
 	refusal string
 	// fieldKinds are the kinds that list and set fields; nil: every kind.
-	fieldKinds    kindSet
+	fieldKinds kindSet
+	// stockOwner is the kind of the record that owns a stock on this format's
+	// map, and stockWord the refusal for any other kind selected.
+	stockOwner    ui.RecordKind
+	stockWord     string
+	stockMadeWord string // the message after the stock is made
 	unitNoRowWord string
 	unitNoRowID   func(alm.Unit) int64
 	// unitBookWord is the word the unit window states for the unit's spell
@@ -69,6 +74,11 @@ type editRow struct {
 	kindTable func(*MapInspector) bool
 	// rules says which rules of the map report run; nil: every rule.
 	rules func(mapRule) bool
+	// outcomes are the rules whose outcome in the game differs from the first
+	// game's, by rule id; stockLinks is the stock-link rule's reading of how a
+	// stock reaches its owner.
+	outcomes   map[string]ruleOutcome
+	stockLinks func(*mapCheck) []mapHit
 	// testRefusal is the campaign's refusal of test play, whose mission is a
 	// guest mission; nil: no refusal.
 	testRefusal func(*MapInspector) error
@@ -130,6 +140,7 @@ var editRows = map[alm.Format]*editRow{
 		manyValues: true,
 		adds: []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
 			ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition},
+		stockOwner: ui.KindUnit, stockWord: "editor.stock.selectunit", stockMadeWord: "editor.stock.created", stockLinks: (*mapCheck).unitStockLinks,
 		unitNoRowWord: "editor.unit.nodef",
 		unitNoRowID: func(u alm.Unit) int64 {
 			if u.DefID != 0 {
@@ -155,17 +166,31 @@ var editRows = map[alm.Format]*editRow{
 		// The palette lists the units, structures and sacks of the catalog and
 		// the type-9 cell records the format's field table admits; a trigger
 		// and its nodes are added through the script routes.
-		adds:           []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer, ui.KindMessage},
-		addsBeyond:     kindSet{ui.KindTrigger: true, ui.KindAction: true, ui.KindCondition: true},
-		rules:          func(r mapRule) bool { return r.Second },
+		adds:       []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer, ui.KindMessage},
+		addsBeyond: kindSet{ui.KindTrigger: true, ui.KindAction: true, ui.KindCondition: true},
+		rules:      func(r mapRule) bool { return r.Second },
+		// The game skips a unit of an unresolved owner with a log line, keeps
+		// a structure of one, moves a unit in the band to the nearest inner
+		// cell and tests it there, and reads a structure in the band; its
+		// stock is the type-11b entry of a Shop (R2-ENGINE-1325, R2-ENGINE-1288,
+		// R2-ENGINE-2092 to R2-ENGINE-2096, R2-ENGINE-2110).
+		outcomes: map[string]ruleOutcome{
+			"owner-slot": {Warn: true, Note: "; the game keeps the structure and logs a warning"},
+			"unit-owner": {Note: "; the game logs that it cannot resolve the player of unit {unit}, skips the unit and still loads the map"},
+			"unit-terrain": {Clamp: true, Note: "the unit stands at cell %d,%d in the border band; the game moves it to cell %d,%d, " +
+				"which its movement class cannot enter, and skips the unit"},
+			"structure-border": {Note: "; the game keeps a structure there, and the original editor's reader refuses it"},
+		},
+		stockLinks:     (*mapCheck).shopStockLinks,
 		terrainRefusal: "editor.map.secondrandomterrain",
 		scriptRefusal:  "editor.map.secondscript",
 		centre:         0x80,
 		// A node goes as the first game's does; the type-7 rows keep +0x28.
-		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindEnchantment: true},
+		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindEnchantment: true, ui.KindShopStock: true},
 		sets:    kindSet{ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true},
 		// A trigger's 184 bytes are the first game's fields (R2-ENGINE-1316).
-		fieldKinds:     kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindStock: true, ui.KindPlayer: true, ui.KindTrigger: true, ui.KindEnchantment: true},
+		fieldKinds: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindStock: true, ui.KindShopStock: true, ui.KindPlayer: true, ui.KindTrigger: true, ui.KindEnchantment: true},
+		stockOwner: ui.KindStructure, stockWord: "editor.stock.selectshop", stockMadeWord: "editor.stock.createdshop",
 		unitNoRowWord:  "editor.unit.norow",
 		unitNoRowID:    func(u alm.Unit) int64 { return int64(u.ServerID) },
 		structureName:  (*MapInspector).structureCatalogLine,
@@ -196,7 +221,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionBrushFill](), reflect.TypeFor[ui.InspectionBrushIcons](),
 			reflect.TypeFor[ui.InspectionFieldSet](), reflect.TypeFor[ui.InspectionTextFields](),
 			reflect.TypeFor[ui.InspectionSelection](), reflect.TypeFor[ui.InspectionGroups](),
-			reflect.TypeFor[ui.InspectionItemLook](),
+			reflect.TypeFor[ui.InspectionItemLook](), reflect.TypeFor[ui.InspectionStock](),
 			reflect.TypeFor[ui.InspectionUnitSettings](),
 			reflect.TypeFor[ui.InspectionTriggerCopy](), reflect.TypeFor[ui.InspectionTriggerWizard](),
 			reflect.TypeFor[ui.InspectionScriptForm](),

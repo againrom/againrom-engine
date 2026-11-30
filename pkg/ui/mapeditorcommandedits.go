@@ -111,18 +111,18 @@ func (e *MapEditor) commandSetUnitsGroup(g unitsGroup) (editorChange, error) {
 	return e.adopted(next, nil)
 }
 
-func (e *MapEditor) commandAddStock(unit int) (editorChange, error) {
-	host, ok := Seam[InspectionRecords](e.doc.Edits)
+func (e *MapEditor) commandAddStock(owner RecordRef) (editorChange, error) {
+	host, ok := Seam[InspectionStock](e.doc.Edits)
 	if !ok {
 		return editorChange{}, errNoEditHost
 	}
-	next, err := host.AddStock(unit)
+	next, err := host.AddStock(owner)
 	if err != nil {
 		return editorChange{}, err
 	}
 	var ref *RecordRef
 	if next != nil {
-		ref = newestOf(next, KindStock)
+		ref = newestOf(next, owner.Kind.Stock())
 	}
 	return e.adopted(next, ref)
 }
@@ -472,16 +472,16 @@ func (e *MapEditor) decodeSetUnitsGroup(raw json.RawMessage) (unitsGroup, error)
 	return g, nil
 }
 
-func (e *MapEditor) decodeAddStock(raw json.RawMessage) (int, error) {
+func (e *MapEditor) decodeAddStock(raw json.RawMessage) (RecordRef, error) {
 	a, err := decodeArgs[struct{ Unit int }](raw, editorCommandArgs("add_stock"))
 	if err != nil {
-		return 0, err
+		return RecordRef{}, err
 	}
-	if _, ok := Seam[InspectionRecords](e.doc.Edits); !ok {
-		return 0, errNoEditHost
+	if _, ok := Seam[InspectionStock](e.doc.Edits); !ok {
+		return RecordRef{}, errNoEditHost
 	}
 	_, err = e.recordOf(KindUnit, a.Unit)
-	return a.Unit, err
+	return RecordRef{Kind: KindUnit, Index: a.Unit}, err
 }
 
 func (e *MapEditor) decodeAddItemRecipe(raw json.RawMessage) (itemRecipe, error) {

@@ -297,6 +297,9 @@ type frame struct {
 	// ten this model addresses; scripted says the stream carries it.
 	script   span
 	scripted bool
+	// lists is the second format's type-11 record, past the first game's ten.
+	lists    span
+	hasLists bool
 	format   alm.Format
 }
 
@@ -304,6 +307,9 @@ type frame struct {
 func (f frame) at(tid uint32) (span, bool) {
 	if tid == alm.ScriptRecordTypeID {
 		return f.script, f.scripted
+	}
+	if tid == alm.SecondTypeLists {
+		return f.lists, f.hasLists
 	}
 	return f.record[tid], f.present[tid]
 }
@@ -365,6 +371,7 @@ func (e *Editor) locate() frame {
 		f.record[tid] = span{headerOff: past, payloadOff: past}
 	}
 	f.script = span{headerOff: past, payloadOff: past}
+	f.lists = f.script
 
 	n := e.u32(alm.FileRecordCount)
 	cursor := alm.FileHeaderSize
@@ -385,6 +392,8 @@ func (e *Editor) locate() frame {
 			f.present[tid] = true
 		} else if tid == alm.ScriptRecordTypeID {
 			f.script, f.scripted = sp, true
+		} else if tid == alm.SecondTypeLists && e.format == alm.SecondFormat {
+			f.lists, f.hasLists = sp, true
 		}
 		cursor = start + int(size)
 	}

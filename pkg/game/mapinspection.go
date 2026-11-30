@@ -465,6 +465,14 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 			add(r)
 		}
 	}
+	// A Shop's stock entry names its Shop by id and stands on no cell.
+	if shops, ok := m.ShopStocks(); ok {
+		for i, s := range shops {
+			r := ui.InspectionRecord{Kind: ui.KindShopStock, Section: 11, Index: i, Label: fmt.Sprintf("shop %d", int32(s.ID)), Size: image.Pt(1, 1)}
+			r.Details = fieldEdits.recordFieldDetails(r.Kind, i)
+			add(r)
+		}
+	}
 	v.SetSackFrames(x.sacks)
 	v.SetSacks(sacks)
 	sceneryLabel, sceneryDetail := "class %d", ""

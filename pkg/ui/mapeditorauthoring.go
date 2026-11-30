@@ -7,8 +7,16 @@ import (
 	"strings"
 )
 
+// InspectionStock makes the stock of the record at owner, the kind whose Stock
+// names the stock's kind; the host refuses an owner its format gives none.
+type InspectionStock interface {
+	AddStock(owner RecordRef) (*InspectionDocument, error)
+	// StockWords are the word ids of the prompt that asks for a stock owner
+	// and of the message after a stock is made, as the format's row gives them.
+	StockWords() (selectOwner, created string)
+}
+
 type InspectionRecords interface {
-	AddStock(unit int) (*InspectionDocument, error)
 	AddItemRecipe(kind RecordKind, index int, item int64) (*InspectionDocument, error)
 }
 
@@ -50,28 +58,33 @@ func (e *MapEditor) keyRecords(key string) error {
 		e.showRecords(2)
 		return nil
 	}
-	if _, ok := Seam[InspectionRecords](e.doc.Edits); !ok {
+	if _, ok := Seam[InspectionRecords](e.doc.Edits); !ok && key != "stock" {
+		return nil
+	}
+	stockHost, ok := Seam[InspectionStock](e.doc.Edits)
+	if !ok && key == "stock" {
 		return nil
 	}
 	e.leave(leaveDrag | leavePick | leavePrompt | leaveBrush)
 	kind, index := e.selectedRecord()
 	if key == "stock" {
-		if kind != KindUnit {
-			e.message = e.plainWord("editor.stock.selectunit")
+		selectWord, createdWord := stockHost.StockWords()
+		if kind.Stock() == "" {
+			e.message = e.plainWord(selectWord)
 			return nil
 		}
 		// The new stock opens in its window as the unit's sack row opens
-		// it: Back returns to the unit.
+		// it: Back returns to the owner.
 		back := append(e.objectBack, e.objectPlace())
-		ch, err := e.commandAddStock(index)
+		ch, err := e.commandAddStock(RecordRef{Kind: kind, Index: index})
 		if err != nil {
 			e.message = err.Error()
 			return err
 		}
 		if ch.doc != nil {
-			e.selectNewest(KindStock)
+			e.selectNewest(kind.Stock())
 			e.objectBack = back
-			e.message = e.plainWord("editor.stock.created")
+			e.message = e.plainWord(createdWord)
 		}
 		return nil
 	}

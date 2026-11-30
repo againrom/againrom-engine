@@ -69,7 +69,7 @@ func unitSackBytes(t *testing.T, x *MapInspector, key string, plain bool) bool {
 		}
 		_ = e.Key("escape")
 		stock = e.Document().Records[e.Selected()].Index
-		if _, err := twin.AddStock(0); err != nil {
+		if _, err := twin.AddStock(ui.RecordRef{Kind: ui.KindUnit, Index: 0}); err != nil {
 			t.Fatal(key, err)
 		}
 	}

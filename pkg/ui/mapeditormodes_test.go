@@ -145,8 +145,11 @@ var modesFindings = []InspectionFinding{
 // modesFull adds the optional seams: script, brush, units and the report.
 type modesFull struct{ modesBase }
 
-func (p *modesFull) AddStock(unit int) (*InspectionDocument, error) {
-	return p.next("AddStock %d", unit)
+func (p *modesFull) StockWords() (string, string) {
+	return "editor.stock.selectunit", "editor.stock.created"
+}
+func (p *modesFull) AddStock(owner RecordRef) (*InspectionDocument, error) {
+	return p.next("AddStock %d", owner.Index)
 }
 func (p *modesFull) AddItemRecipe(kind RecordKind, index int, item int64) (*InspectionDocument, error) {
 	return p.next("AddItemRecipe %s %d %d", kind, index, item)
@@ -260,12 +263,33 @@ func (p *modesMod) SaveIntoMod() (string, error) {
 	return "mods/demo/map.alm", nil
 }
 
+// modesShop is a full host whose format gives a Shop the stock.
+type modesShop struct{ modesFull }
+
+func (p *modesShop) StockWords() (string, string) {
+	return "editor.stock.selectshop", "editor.stock.createdshop"
+}
+
+// K with no stock owner selected says the host's words, not the first game's.
+func TestStockKeyAsksForTheOwnerTheHostNames(t *testing.T) {
+	e, _ := newModesEditor(t, "shop")
+	if err := e.Key("stock"); err != nil {
+		t.Fatal(err)
+	}
+	if want := e.plainWord("editor.stock.selectshop"); e.message != want || want == e.plainWord("editor.stock.selectunit") {
+		t.Fatalf("K said %q, want %q", e.message, want)
+	}
+}
+
 func newModesEditor(t *testing.T, host string) (*MapEditor, *modesCalls) {
 	t.Helper()
 	calls := &modesCalls{}
 	var edits InspectionEdits
 	var base *modesBase
 	switch host {
+	case "shop":
+		p := &modesShop{}
+		edits, base = p, &p.modesBase
 	case "plain":
 		p := &modesBase{}
 		edits, base = p, p

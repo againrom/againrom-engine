@@ -21,9 +21,12 @@ type promptsHost struct {
 	inside bool
 }
 
-func (h *promptsHost) TextsInside() bool                         { return h.inside }
-func (h *promptsHost) SetTextsInside(on bool) error              { h.inside = on; return nil }
-func (h *promptsHost) AddStock(int) (*InspectionDocument, error) { return nil, nil }
+func (h *promptsHost) TextsInside() bool            { return h.inside }
+func (h *promptsHost) SetTextsInside(on bool) error { h.inside = on; return nil }
+func (h *promptsHost) StockWords() (string, string) {
+	return "editor.stock.selectunit", "editor.stock.created"
+}
+func (h *promptsHost) AddStock(RecordRef) (*InspectionDocument, error) { return nil, nil }
 func (h *promptsHost) AddItemRecipe(RecordKind, int, int64) (*InspectionDocument, error) {
 	return nil, nil
 }

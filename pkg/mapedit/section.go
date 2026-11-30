@@ -21,6 +21,7 @@ const (
 	KindTrigger               // type 7 trigger array, 184-byte records (ALM-TRIG-047)
 	KindPlayer
 	KindEnchantment
+	KindShopStock // type 11b, the stock of a second-game Shop (R2-ENGINE-2110)
 )
 
 // section is one row of the record-section table: where a kind's records
@@ -92,6 +93,9 @@ type formatRow struct {
 	own    map[Kind]*section
 	ops    scriptprofile.Ops
 	planes map[Plane]PlaneRule
+	// stocks are the owner kinds the format gives a stock; nil: the first
+	// game's.
+	stocks map[Kind]stockAdder
 }
 
 // formatRows is the one table of formats, keyed by the map's format.

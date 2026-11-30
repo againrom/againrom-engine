@@ -83,9 +83,17 @@ func admissionOf(kind ui.RecordKind, route cellRoute) cellAdmission {
 }
 
 // secondAdmissions are the second game's rows: a cell in the map, and for a
-// structure, more than 8 cells from every edge. The ring, the ground arms and
-// the footprint tables are the first game's and are not read for it.
+// structure, more than 8 cells from every edge. A new unit is refused in the
+// band the game moves a unit out of (R2-ENGINE-2094), on every route the first
+// game refuses a ring cell. The check reads a structure's footprint against
+// the same 8 cells, at the far edge as x + width >= W - 8. The ground arms and the
+// footprint tables are the first game's and are not read for it.
 var secondAdmissions = map[admissionKey]cellAdmission{
+	{ui.KindUnit, admitAdd}:        {bounds: true, ring: true},
+	{ui.KindUnit, admitMove}:       {bounds: true, ring: true},
+	{ui.KindUnit, admitGroup}:      {bounds: true, ring: true},
+	{ui.KindUnit, admitCheck}:      {ring: true},
+	{ui.KindStructure, admitCheck}: {edge: 8},
 	{ui.KindStructure, admitAdd}:   {bounds: true, edge: 8},
 	{ui.KindStructure, admitMove}:  {bounds: true, edge: 8},
 	{ui.KindStructure, admitGroup}: {bounds: true, edge: 8},
