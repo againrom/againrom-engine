@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // The map's interactive dialogues. The workspace holds each dialogue file's
@@ -377,6 +379,9 @@ func (s *mapInspectionEdits) writeDialogue(plan *ui.WizardTrigger, name string, 
 	if issues := s.DialogueIssues(d); len(issues) != 0 {
 		return nil, wordErr("editor.dialogue.err.refused")
 	}
+	if err := s.dialogueFit(name, d); err != nil {
+		return nil, err
+	}
 	return s.change(func(m *mapedit.Editor) (bool, error) {
 		st, err := s.stage.workspace()
 		if err != nil {
@@ -394,6 +399,72 @@ func (s *mapInspectionEdits) writeDialogue(plan *ui.WizardTrigger, name string, 
 		m.Squash(mark)
 		return m.Mark() != mark, nil
 	})
+}
+
+// dialogueFit refuses d when a text of a node, in the editor's language, needs
+// more lines than the box the game draws that node in: the speaker's pane when
+// any node of the file has a speaker, and the node's replies under the text.
+// A node left as the stored file holds it, in a box that stands, is not the
+// author's change to refuse.
+func (s *mapInspectionEdits) dialogueFit(name string, d ui.DialogueData) error {
+	if s.inspector == nil || s.inspector.font == nil {
+		return nil
+	}
+	lang := ""
+	if s.inspector.archives != nil {
+		lang = s.inspector.archives.Base.Profile.Language
+	}
+	lang = words.For(lang).Lang()
+	var stored ui.DialogueData
+	if _, held := s.dialogueHeld()[name]; held {
+		stored, _ = s.ReadDialogue(name)
+	}
+	boxOf := func(data ui.DialogueData, n ui.DialogueNodeData) ui.MessageBox {
+		box := ui.MessageBox{Portrait: slices.ContainsFunc(data.Nodes, func(n ui.DialogueNodeData) bool { return n.Speaks })}
+		if len(n.Replies) > 0 {
+			for _, r := range n.Replies {
+				box.Replies = append(box.Replies, r.Text[lang])
+			}
+		}
+		return box
+	}
+	for _, n := range d.Nodes {
+		box := boxOf(d, n)
+		var old *ui.DialogueNodeData
+		for k := range stored.Nodes {
+			if stored.Nodes[k].ID == n.ID {
+				old = &stored.Nodes[k]
+			}
+		}
+		texts := map[string]string{"": n.Text[lang]}
+		for key, v := range n.Variants {
+			texts[key] = v[lang]
+		}
+		keys := make([]string, 0, len(texts))
+		for key := range texts {
+			keys = append(keys, key)
+		}
+		slices.Sort(keys)
+		for _, key := range keys {
+			if old != nil && reflect.DeepEqual(boxOf(stored, *old), box) {
+				was := old.Text[lang]
+				if key != "" {
+					was = old.Variants[key][lang]
+				}
+				if was == texts[key] {
+					continue
+				}
+			}
+			if used, limit := ui.MessageBoxFit(s.inspector.font, texts[key], box); used > limit && limit > 0 {
+				label := n.Name
+				if label == "" {
+					label = "#" + strconv.Itoa(n.ID)
+				}
+				return wordErr("editor.dialogue.err.toolong", label, used, limit)
+			}
+		}
+	}
+	return nil
 }
 
 // writeDialogueInto writes the nodes of d into m and the file into st.

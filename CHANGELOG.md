@@ -58,6 +58,7 @@ modder or developer can notice gets no entry.
 - [ROM1] Mods: in a mission without the main hero, the main hero's lines show the face of the chosen hero kind.
 - [BASE] Map editor: editing the text of a message part no longer joins it to the next part's header.
 - [BASE] Map editor: a message part shows how much of the game's message box it fills and refuses a text that does not fit.
+- [BASE] Map editor: a dialogue file with a text too long for the message box, with its reply rows or with a speaker added to another part, is refused when applied and names the part.
 
 ## 0.163.0
 

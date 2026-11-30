@@ -2541,6 +2541,7 @@
 "editor.dialogue.err.nomark" = "No script variable is left to mark a once reply with."
 "editor.dialogue.err.missing" = "There is no dialogue named %s."
 "editor.dialogue.err.refused" = "The dialogue breaks a check; nothing was written."
+"editor.dialogue.err.toolong" = "Node %s needs %d lines and the message box shows %d. Shorten the text; nothing was written."
 "editor.dialogue.err.used" = "The dialogue %s is started by %s. Change those triggers first."
 "editor.dialogue.err.rows" = "A reply holds at most %d conditions and %d actions."
 "editor.wizard.p.source" = "Dialog from"

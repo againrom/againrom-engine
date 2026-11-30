@@ -384,9 +384,12 @@ func (s *mapInspectionEdits) SetMessageParts(page uint32, parts []ui.InspectionM
 		}
 	}
 	stored := s.MessageParts(page)
+	// A speaker added or removed changes the box every part is drawn in.
+	reshaped := messageHasSpeaker(stored) != messageHasSpeaker(parts)
 	for i, part := range parts {
-		// A part left as it stands is not the author's change to refuse.
-		if slices.ContainsFunc(stored, func(p ui.InspectionMessagePart) bool {
+		// A part left as it stands in a box that stands is not the author's
+		// change to refuse.
+		if !reshaped && slices.ContainsFunc(stored, func(p ui.InspectionMessagePart) bool {
 			return p.Source == part.Source && p.Body == part.Body && p.Speaker == part.Speaker
 		}) {
 			continue
@@ -426,8 +429,13 @@ func (s *mapInspectionEdits) MessageFit(parts []ui.InspectionMessagePart, i int)
 	if i < 0 || i >= len(parts) {
 		return 0, 0
 	}
-	portrait := slices.ContainsFunc(parts, func(p ui.InspectionMessagePart) bool { return p.Speaker >= 0 })
-	return ui.MessageBoxFit(s.inspector.font, parts[i].Body, portrait)
+	return ui.MessageBoxFit(s.inspector.font, parts[i].Body, ui.MessageBox{Portrait: messageHasSpeaker(parts)})
+}
+
+// messageHasSpeaker reports that a part of the message names a speaker, which
+// gives every part of it the narrower box.
+func messageHasSpeaker(parts []ui.InspectionMessagePart) bool {
+	return slices.ContainsFunc(parts, func(p ui.InspectionMessagePart) bool { return p.Speaker >= 0 })
 }
 
 // tagEdits are the writer's edits for parts that are each one tag as

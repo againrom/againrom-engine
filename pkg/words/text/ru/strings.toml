@@ -2537,6 +2537,7 @@
 "editor.dialogue.err.nomark" = "Не осталось переменной скрипта, чтобы отметить ответ «только один раз»."
 "editor.dialogue.err.missing" = "Диалога с именем %s нет."
 "editor.dialogue.err.refused" = "Диалог не проходит проверку, ничего не записано."
+"editor.dialogue.err.toolong" = "Узел %s занимает %d строк, а окно сообщения показывает %d. Сократите текст; ничего не записано."
 "editor.dialogue.err.used" = "Диалог %s запускают: %s. Сначала измените эти триггеры."
 "editor.dialogue.err.rows" = "У ответа не больше %d условий и %d действий."
 "editor.wizard.p.source" = "Диалог из"

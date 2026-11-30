@@ -246,6 +246,17 @@ const (
 // per line feed. The rows are ReplyRows: the painter and the hit test both
 // read them.
 func (l Dialog) WithReplies(f *text.Font, body string, replies []string, off []bool, lit int) Dialog {
+	if f == nil || f.Height()+l.Pitch <= 0 {
+		return l
+	}
+	pitch := f.Height() + l.Pitch
+	return l.withReplyRows(f, min(len(noticeBodyLines(l, f, body, 0)), max(l.Text.Dy()/pitch, 0)), replies, off, lit)
+}
+
+// withReplyRows is WithReplies for a body that shows shown lines: the box the
+// reply rows make under that many lines. The fit measure asks it for the box
+// each line count would give.
+func (l Dialog) withReplyRows(f *text.Font, shown int, replies []string, off []bool, lit int) Dialog {
 	if len(replies) < 2 || len(replies) > MaxReplies || f == nil || l.Button.Empty() {
 		return l
 	}
@@ -253,7 +264,6 @@ func (l Dialog) WithReplies(f *text.Font, body string, replies []string, off []b
 	if pitch <= 0 {
 		return l
 	}
-	shown := min(len(noticeBodyLines(l, f, body, 0)), max(l.Text.Dy()/pitch, 0))
 	l.Text.Max.Y = l.Text.Min.Y + shown*pitch
 	margin := l.Box.Dy() - l.Button.Max.Y
 	row := l.styleRow()

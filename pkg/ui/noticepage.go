@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 
+	"againrom/pkg/render/frame"
 	"againrom/pkg/render/text"
 )
 
@@ -169,12 +170,34 @@ func DialogueFit(l Dialog, f *text.Font, s string) (produced, drawn int) {
 	return produced, drawn
 }
 
-// MessageBoxFit measures a message part body against the message box the
-// game shows: the shipped dialogue layout, in its portrait shape when the
-// message names a speaker. It returns the wrapped lines the body needs and the
-// lines the box draws.
-func MessageBoxFit(f *text.Font, body string, portrait bool) (used, limit int) {
-	l := AuthoredDialogueLayout().WithPortrait(portrait)
+// MessageBox is what varies the message box a text is drawn in: whether the
+// speaker's pane narrows the text, and the replies the page offers under it.
+type MessageBox struct {
+	Portrait bool
+	Replies  []string
+}
+
+// MessageBoxFit measures a message body against the message box the game
+// shows: the shipped dialogue layout, resolved as the play code resolves it
+// (WithPortrait, then WithReplies). It returns the wrapped lines the body
+// needs and the lines the box draws.
+//
+// Reply rows grow the box downwards and upwards from its centre; a box that
+// would leave the design space loses the body lines that put it there, so the
+// limit is the most lines whose box with the rows stays inside it (at least
+// one).
+func MessageBoxFit(f *text.Font, body string, box MessageBox) (used, limit int) {
+	l := AuthoredDialogueLayout().WithPortrait(box.Portrait)
 	used, _ = DialogueFit(l, f, body)
-	return used, NoticeMaxLines(l, f)
+	limit = NoticeMaxLines(l, f)
+	if len(box.Replies) < 2 || len(box.Replies) > MaxReplies {
+		return used, limit
+	}
+	for ; limit > 1; limit-- {
+		r := l.withReplyRows(f, limit, box.Replies, nil, 0)
+		if r.Box.Min.Y >= 0 && r.Box.Max.Y <= frame.H {
+			break
+		}
+	}
+	return used, limit
 }
