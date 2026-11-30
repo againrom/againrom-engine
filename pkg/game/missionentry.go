@@ -320,7 +320,13 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	// itself would give one mission two behaviours depending on when it ran.
 	mw := ports.install.openMissionDriver(ms, r.units, mv.Viewer)
 	ports.dressWorld(mw)
-	mw.mission.heroDir = ports.session.Town.missionIdentity(r.n, tableMissions(ports.install.missionTable())).heroDir()
+	// The guest record is the request's town's: a new game's candidate town
+	// holds it before the session adopts that town.
+	town := r.town
+	if town == nil {
+		town = ports.session.Town
+	}
+	mw.mission.heroDir = town.missionIdentity(r.n, tableMissions(ports.install.missionTable())).heroDir()
 	mw.projectileCounter = ports.projectiles
 	mw.cheats.difficulty = diff
 	mw.cheats.campaign = ports.rules().chatCampaign(r.town)
