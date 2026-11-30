@@ -110,18 +110,7 @@ func (w *World) syncNativeActorCells(bindings map[EntityID]uint32) {
 			changed = true
 			binary.LittleEndian.PutUint32(c.Payload[4+4*layer:], 0)
 			w.syncCurrentCellActor(c.Cell, layer, *slot)
-			reserved := false
-			for _, m := range w.savedActorMotionList() {
-				if m.Entity == e.ID {
-					continue
-				}
-				other := indexOfEntity(w.entities, m.Entity)
-				if other >= 0 && w.entities[other].Domain.layer() == layer && w.motionReserves(&m, int32(c.Cell&255), int32(c.Cell>>8)) {
-					reserved = true
-					break
-				}
-			}
-			if !reserved {
+			if !w.motionReservedByOther(e.ID, layer, int32(c.Cell&255), int32(c.Cell>>8)) {
 				w.savedCellPlanes.Dynamic[c.Cell] &^= 0x40 << layer
 			}
 		}

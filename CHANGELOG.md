@@ -19,6 +19,9 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] The map editor counts the lines of a message in the game's own letters, so a shipped map's Russian message is no longer refused as too long.
+- [BASE] The map check no longer reports a group action that names Main Heroes or a Player's group as naming a group no unit holds.
+- [ROM1] A unit loaded from an original save can be ordered on at once; the cell it had claimed for its next step no longer holds it in place.
 - [ROM2] Relations between sides cover all 70 Players of the second game, in play and in saves.
 - [ROM1] On a multiplayer map, monsters and other sides' units now attack the new character; before, none of them reacted to him.
 - [ROM1] Failure and notice lines on the town message and the map message line (autosave failed, screenshot failed, save, load, sound and key settings not saved, the hero-return line) are drawn in the install's own letters instead of garbled Cyrillic (Russian game).

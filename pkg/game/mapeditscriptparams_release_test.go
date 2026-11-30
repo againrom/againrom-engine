@@ -14,6 +14,7 @@ import (
 	"againrom/internal/firstgame"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
 
@@ -175,7 +176,10 @@ func parameterCompiledValue(t *testing.T, m *alm.Map, n alm.ScriptNode, conditio
 	if condition {
 		src.Actions, src.Conditions = nil, []alm.ScriptNode{n}
 	}
-	refs := mapload.ScriptRefs{Units: mapload.ScriptUnits(m, nil), Structures: mapload.ScriptStructures(m)}
+	// Main Heroes carries a group only where the binding saw a party on a
+	// one-player map (rule 8 of its story); a mission binds with that party.
+	refs := mapload.ScriptRefs{Units: mapload.ScriptUnits(m, nil), Structures: mapload.ScriptStructures(m),
+		PartyHeroes: tag == 2 && value == scriptprofile.PartyHeroesGroup}
 	program, report, err := mapload.CompileScriptFrom(src, refs)
 	if err != nil || program == nil || len(report.OmittedActions) != 0 || len(report.OmittedChecks) != 0 {
 		t.Fatalf("changed node not compiled: %+v %v", report, err)

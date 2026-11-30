@@ -167,9 +167,21 @@ func TestReleasePackChangeAndTownSaleAfterAReturnSaveAsSAV(t *testing.T) {
 	if slices.Contains(pack, 0x1106) || !slices.Contains(pack, 0xf72d) || g.Town.Gold() != gold {
 		t.Fatalf("reloaded hero pack %#x, gold %d; want 0xf72d without 0x1106 and gold %d", pack, g.Town.Gold(), gold)
 	}
-	currentTownBuy(t, currentTownShop(g, "hero"), roomWeapons, 0x1102)
-	if _, pack := currentTownMember(t, g, "hero"); !slices.Contains(pack, 0x1102) {
-		t.Fatalf("next action: the bought 0x1102 is not in the pack %#x", pack)
+	// A LOAD draws the shop anew (public issue 12, owner: "from fresh"), so
+	// the sword bought is one the new weapons shelf holds.
+	var sword uint16
+	for _, item := range g.Shop.Shelf(ShelfWeapons) {
+		if item.Price > 0 && int(item.Price) <= g.Town.Gold() {
+			sword = uint16(item.Code)
+			break
+		}
+	}
+	if sword == 0 {
+		t.Fatalf("the new weapons shelf holds nothing for %d gold", g.Town.Gold())
+	}
+	currentTownBuy(t, currentTownShop(g, "hero"), roomWeapons, sword)
+	if _, pack := currentTownMember(t, g, "hero"); !slices.Contains(pack, sword) {
+		t.Fatalf("next action: the bought %#x is not in the pack %#x", sword, pack)
 	}
 }
 

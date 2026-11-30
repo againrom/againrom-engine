@@ -93,7 +93,14 @@ func TestReleaseShopPaneReleaseBySourceOverEachRectangle(t *testing.T) {
 
 	shelf := shopRoomShelves[s.shopChosen].shelf
 	wearable := -1
-	for k, item := range f.Shop.Shelf(shelf) {
+	goods := f.Shop.Shelf(shelf)
+	for k, item := range goods {
+		// Equal shelf keys keep their order (DIV-4164): an item returned to
+		// the shelf lands after its equals, so the one taken must not tie
+		// with the next element for the shelf to come back unchanged.
+		if k+1 < len(goods) && goods[k+1].Price == item.Price && goods[k+1].Code.B() == item.Code.B() {
+			continue
+		}
 		if _, ok, _ := s.shopWearInstance(item.Instance()); ok && item.Price > 0 {
 			wearable = k
 			break

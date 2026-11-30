@@ -429,7 +429,8 @@ func (s *mapInspectionEdits) MessageFit(parts []ui.InspectionMessagePart, i int)
 	if i < 0 || i >= len(parts) {
 		return 0, 0
 	}
-	return ui.MessageBoxFit(s.inspector.font, parts[i].Body, ui.MessageBox{Portrait: messageHasSpeaker(parts)})
+	body := s.inspector.inspectionUTF8(parts[i].Body)
+	return ui.MessageBoxFit(s.inspector.font, body, ui.MessageBox{Portrait: messageHasSpeaker(parts)})
 }
 
 // messageHasSpeaker reports that a part of the message names a speaker, which

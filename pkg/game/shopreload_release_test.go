@@ -40,8 +40,8 @@ func shopShelvesSummary(s *Shop) [][]string {
 // 0x1102 and the cheapest other weapon, and sells that one back onto its
 // shelf. The town SAV writes no object for any shelf element
 // (SHOP-SAVE-015), and a separate process that LOADs it keeps the gold and
-// the hero's items and finds the shop generated anew from the campaign's
-// seed and the shop stock stream, not the shelves the SAVE saw.
+// the hero's items and finds the shop drawn anew from a fresh seed, not the
+// shelves the SAVE saw and not the campaign's seed.
 func TestReleaseTownShopReloadRestocks(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	if path := os.Getenv("AGAINROM_ROM1_SHOP_INPUT"); path != "" {
@@ -134,13 +134,17 @@ func shopReloadCold(t *testing.T, path string) {
 	fresh.GenerateWith(g.Table, shopSeed(g.Town.Chapter(), g.Town.finishedCount(), ceiling),
 		random.NewService(g.randomService().Session()).Stream(random.ShopStock))
 	got := shopShelvesSummary(g.Shop)
-	if g.Shop.Ceiling() != ceiling || !reflect.DeepEqual(got, shopShelvesSummary(fresh)) {
-		t.Fatalf("cold LOAD: the shop is not the fresh draw at ceiling %d", ceiling)
+	// Each LOAD shows newly drawn goods (public issue 12, owner: "from
+	// fresh"): the stock is a draw at the chapter's ceiling that neither the
+	// campaign's own seed nor the SAVE's shelves give.
+	if g.Shop.Ceiling() != ceiling || len(got[0])+len(got[1])+len(got[2])+len(got[3]) == 0 ||
+		reflect.DeepEqual(got, shopShelvesSummary(fresh)) {
+		t.Fatalf("cold LOAD: the shop is not a newly drawn stock at ceiling %d", ceiling)
 	}
-	// Loss control: the shelves the SAVE saw are not the fresh draw, so a
+	// Loss control: the shelves the SAVE saw are not the loaded stock, so a
 	// restored stock would fail the check above.
 	if reflect.DeepEqual(proof.Old, got) {
-		t.Fatal("loss control: the shelves at SAVE equal the fresh draw")
+		t.Fatal("loss control: the shelves at SAVE equal the loaded stock")
 	}
 	t.Logf("fresh-process LOAD: gold and items kept; shelves drawn anew, %d/%d/%d/%d elements",
 		len(got[0]), len(got[1]), len(got[2]), len(got[3]))

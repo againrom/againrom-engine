@@ -488,7 +488,8 @@ func (c *mapCheck) scriptReference() []mapHit {
 					out = append(out, mapHit{Kind: family.kind, Index: i,
 						Text: fmt.Sprintf("%s %d (opcode %#x) parameter %d names player %d, which the map does not hold", strings.ToLower(family.kind.String()), n.ID, n.Opcode, p, n.Value[p])})
 				}
-				if tag == scriptGroupParam && n.Value[p] != 0 && !groups[n.Value[p]] {
+				// A reserved value names a set of the party or a player, not a unit group.
+				if tag == scriptGroupParam && n.Value[p] != 0 && !groups[n.Value[p]] && !c.model.Profile().ReservedGroup(n.Value[p]) {
 					out = append(out, mapHit{Kind: family.kind, Index: i,
 						Text: fmt.Sprintf("%s %d (opcode %#x) names group %d, which no unit holds", strings.ToLower(family.kind.String()), n.ID, n.Opcode, n.Value[p])})
 				}

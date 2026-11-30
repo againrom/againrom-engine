@@ -423,7 +423,7 @@ func (s *mapInspectionEdits) dialogueFit(name string, d ui.DialogueData) error {
 		box := ui.MessageBox{Portrait: slices.ContainsFunc(data.Nodes, func(n ui.DialogueNodeData) bool { return n.Speaks })}
 		if len(n.Replies) > 0 {
 			for _, r := range n.Replies {
-				box.Replies = append(box.Replies, r.Text[lang])
+				box.Replies = append(box.Replies, s.inspector.inspectionUTF8(r.Text[lang]))
 			}
 		}
 		return box
@@ -455,7 +455,7 @@ func (s *mapInspectionEdits) dialogueFit(name string, d ui.DialogueData) error {
 					continue
 				}
 			}
-			if used, limit := ui.MessageBoxFit(s.inspector.font, texts[key], box); used > limit && limit > 0 {
+			if used, limit := ui.MessageBoxFit(s.inspector.font, s.inspector.inspectionUTF8(texts[key]), box); used > limit && limit > 0 {
 				label := n.Name
 				if label == "" {
 					label = "#" + strconv.Itoa(n.ID)

@@ -416,6 +416,7 @@ func (w *World) cellRecordFault() error {
 func (w *World) invalidateActorMotion(id EntityID, reason string) {
 	if m := w.motionFor(id); m != nil && m.Current {
 		m.Current, m.Active, m.Issue = false, false, reason
+		w.releaseMotionClaim(m)
 	}
 }
 
@@ -424,8 +425,62 @@ func (w *World) noteActorMotionOrder(id EntityID) {
 		m.Issue = "native order supersedes original route continuation"
 		if !m.Active {
 			m.Current = false
+			w.releaseMotionClaim(m)
 		}
 	}
+}
+
+// releaseMotionClaim lowers the ground or air claim bit over the cells a mover
+// saved as its claim and origin, outside its own footprint and where no other
+// unit holds or claims them. The native order or step that ends the saved
+// continuation leaves nothing else to release the bit, and a search reads the
+// plane (AI-888).
+func (w *World) releaseMotionClaim(m *SavedActorMotion) {
+	at := indexOfEntity(w.entities, m.Entity)
+	if w.savedCellPlanes == nil || at < 0 {
+		return
+	}
+	e := &w.entities[at]
+	layer := e.Domain.layer()
+	changed := false
+	for _, offset := range []int{0x80, 0xa6} {
+		packed := binary.LittleEndian.Uint16(m.Mover[offset:])
+		if packed == 0 {
+			continue
+		}
+		eachFootprintCell(e.TokenSize, int32(packed&255), int32(packed>>8), edgeKeepAll, func(cx, cy int32) bool {
+			key, ok := savedPlaneKey(cx, cy)
+			if !ok || entityCoversCell(e, cx, cy) || w.motionReservedByOther(e.ID, layer, cx, cy) {
+				return true
+			}
+			if c := w.motionCell(key); c != nil && motionSlot(c, layer).Key != 0 {
+				return true
+			}
+			if bit := byte(0x40) << layer; w.savedCellPlanes.Dynamic[key]&bit != 0 {
+				w.savedCellPlanes.Dynamic[key] &^= bit
+				changed = true
+			}
+			return true
+		})
+	}
+	if changed {
+		w.refreshSavedPlaneBlocks()
+	}
+}
+
+// motionReservedByOther reports that another actor of the layer holds a saved
+// claim over (x, y).
+func (w *World) motionReservedByOther(id EntityID, layer int, x, y int32) bool {
+	for _, m := range w.savedActorMotionList() {
+		if m.Entity == id {
+			continue
+		}
+		other := indexOfEntity(w.entities, m.Entity)
+		if other >= 0 && w.entities[other].Domain.layer() == layer && w.motionReserves(&m, x, y) {
+			return true
+		}
+	}
+	return false
 }
 
 func (w *World) motionCell(key uint16) *SavedActorCell {

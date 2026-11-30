@@ -734,7 +734,9 @@ func (w *deliveryWitness) producerObservationControls(id sim.EntityID) {
 	}
 	w.requireSource("book-cast-animation")
 	mw.castRun = make(map[sim.EntityID]castRun)
-	w.check(probe.ImportOriginalActorActions([]sim.OriginalActorAction{{Entity: id, HasTarget: true, Target: target.ID, Phase: sim.AttackCasting, Countdown: 20}}))
+	// A casting count is below its charge (attackFault): the cast loads the
+	// charge and counts it down, with no flight term.
+	w.check(probe.ImportOriginalActorActions([]sim.OriginalActorAction{{Entity: id, HasTarget: true, Target: target.ID, Phase: sim.AttackCasting, Countdown: int32(e.AttackCharge) - 1}}))
 	for n := 0; n < 12; n++ {
 		mw.advanceSwings()
 		w.check(a.HeadlessPointer("hover", 512, 200))

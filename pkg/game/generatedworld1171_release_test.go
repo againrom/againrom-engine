@@ -263,7 +263,11 @@ func TestReleaseGeneratedWorldSAV1171(t *testing.T) {
 			}
 		}
 	}
-	if first != blow || second != first+window || cli != second+window || fall <= first {
+	// Where the hero meets the target, and which blows he draws, follow the
+	// route the walkers take (ROM1 EN, AI-882 to AI-888): the first blow may
+	// fell the target at once. The windows pin the checkpoints, not how many
+	// blows the target outlasts.
+	if first != blow || second != first+window || cli != second+window || fall < first {
 		t.Fatalf("exact checkpoints lost: blow%d first%d second%d CLI%d fall%d", blow, first, second, cli, fall)
 	}
 	t.Logf("compared windows: first %d-%d, second %d-%d, CLI %d-%d", first, f.live.world.Tick(), second, f.live.world.Tick(), cli, f.live.world.Tick())
