@@ -192,10 +192,10 @@ func (s *mapInspectionEdits) closedNote(ref ui.RecordRef, cell image.Point, arms
 	return fmt.Sprintf(s.inspector.word("editor.selection.closed"), s.recordName(ref), cell.X, cell.Y, strings.Join(s.armWords(arms), ", "))
 }
 
-// playableAreaError refuses, at its first step, a record whose row refuses
-// the ring, on a map whose ring covers every cell.
-func playableAreaError(view *alm.Map, kind ui.RecordKind, route cellRoute) error {
-	if admissionOf(kind, route).ring && mapload.Playable(view).Empty() {
+// playableAreaError refuses, at its first step, a record whose admission
+// refuses the ring, on a map whose ring covers every cell.
+func playableAreaError(view *alm.Map, admission cellAdmission) error {
+	if admission.ring && mapload.Playable(view).Empty() {
 		return fmt.Errorf("the map has no playable area: its border ring covers every cell")
 	}
 	return nil

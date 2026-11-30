@@ -321,7 +321,7 @@ func wizardNode(m *mapedit.Editor, condition bool, n ui.WizardNode, refs map[uin
 	}
 	// A format whose trigger window writes the narrower node edit holds a row's
 	// values to that edit's parameter check, in the same words.
-	narrow := !rowFor(m).wholeScripts
+	narrow := rowFor(m).narrowScripts()
 	for s := 0; s < last; s++ {
 		err := scriptObjectAllowed(view, m.Profile().Ops, n.Types[s], int64(n.Values[s]))
 		if narrow {

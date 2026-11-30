@@ -102,13 +102,6 @@ func (s *mapInspectionEdits) CanRedo() bool {
 }
 
 func (s *mapInspectionEdits) project(m *mapedit.Editor) (*ui.InspectionDocument, error) {
-	if m != nil && !rowFor(m).holdsWorkspace() {
-		d, err := s.inspector.inspectModel(m, s.source, nil)
-		if err == nil {
-			d.Edits = s
-		}
-		return d, err
-	}
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
@@ -166,9 +159,7 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 	d, err := s.project(next)
 	s.workspace = old
 	if err == nil {
-		if rowFor(next).holdsWorkspace() {
-			s.rememberWorkspace(true)
-		}
+		s.rememberWorkspace(true)
 		s.model = next
 		if named {
 			s.workspace, s.workspaceImage = stage.next, workspaceBytes(stage.next)
@@ -236,8 +227,8 @@ func cellWords(cell image.Point, x, y uint32) (uint32, uint32) {
 // centres its cells puts the record at the cell's centre; the others keep the
 // given fraction.
 func placeWords(m *mapedit.Editor, cell image.Point, x, y uint32) (uint32, uint32) {
-	if rowFor(m).centredCells {
-		return uint32(cell.X)<<8 | 0x80, uint32(cell.Y)<<8 | 0x80
+	if centre := rowFor(m).centre; centre != 0 {
+		return uint32(cell.X)<<8 | centre, uint32(cell.Y)<<8 | centre
 	}
 	return cellWords(cell, x, y)
 }
@@ -283,7 +274,7 @@ func (s *mapInspectionEdits) Move(kind ui.RecordKind, index int, cell image.Poin
 // Clone copies the record onto cell, keeping the source's fraction within
 // the cell, as one edit. The model's section row chooses the copy's identity.
 func (s *mapInspectionEdits) Clone(kind ui.RecordKind, index int, cell image.Point) (_ *ui.InspectionDocument, said error) {
-	if !s.row().adds.has(kind) {
+	if !s.row().offersAdd(kind) {
 		return nil, s.refuse()
 	}
 	defer s.worded(&said)
@@ -385,7 +376,7 @@ const newSackFraction = 128
 // Fields lists the settable fields of the record with their current values,
 // in the order of its section's field table.
 func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.InspectionField {
-	if row := s.row(); !row.fields && !row.fieldKinds.has(kind) {
+	if !s.row().fieldKinds.has(kind) {
 		return nil
 	}
 	k, err := editKind(kind)
@@ -405,8 +396,8 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 		}
 	}
 	var template *unitTemplateView
-	if s.row().unitOverrides {
-		template = s.unitTemplate(k, index)
+	if unitTemplate := s.row().unitTemplate; unitTemplate != nil {
+		template = unitTemplate(s, k, index)
 	}
 	if template != nil && s.inspector.table.ClassPlacementFields() {
 		out = append(out, s.identityField(template.m.AuthoredUnits[index]))
@@ -462,7 +453,7 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 	if locked && k == mapedit.KindPlayer {
 		out = append(out, s.inspector.playerNote())
 	}
-	if k == mapedit.KindUnit && s.row().unitOverrides {
+	if k == mapedit.KindUnit && s.row().unitTemplate != nil {
 		out = append(out, s.nameField(index))
 	}
 	if k == mapedit.KindTrigger {
@@ -474,7 +465,7 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 			out = append(out, keys)
 		}
 	}
-	if k == mapedit.KindUnit && s.row().unitOverrides {
+	if k == mapedit.KindUnit && s.row().unitTemplate != nil {
 		out = append(out, s.equipmentFields(template)...)
 		out = append(out, s.inventoryFields(template)...)
 		if gold, ok := s.goldField(template); ok {
@@ -624,7 +615,7 @@ func (s *mapInspectionEdits) SetField(kind ui.RecordKind, index int, key string,
 		s.worded(&said)
 		return nil, said
 	}
-	if !s.row().wholeScripts && !hosted {
+	if s.row().narrowScripts() && !hosted {
 		return s.SetFields(kind, index, []ui.InspectionFieldValue{{Key: key, Value: value}})
 	}
 	defer s.worded(&said)
@@ -634,7 +625,7 @@ func (s *mapInspectionEdits) SetField(kind ui.RecordKind, index int, key string,
 				return create(s, ui.InspectionMessageOwner{Kind: kind, Index: index, Key: key})
 			}
 		}
-		if word, _ := ui.NewChoiceRefusal(value); !s.row().wholeScripts {
+		if word, _ := ui.NewChoiceRefusal(value); s.row().narrowScripts() {
 			return nil, errors.New(word)
 		}
 	}
@@ -660,7 +651,7 @@ func (s *mapInspectionEdits) SetFields(kind ui.RecordKind, index int, values []u
 			return nil, errors.New(word)
 		}
 	}
-	if row := s.row(); !row.wholeScripts && !(row.fieldKinds != nil && row.fieldKinds.has(kind)) {
+	if row := s.row(); row.narrowScripts() && !(row.fieldKinds != nil && row.fieldKinds.has(kind)) {
 		return s.setScriptWords(kind, index, values)
 	}
 	k, err := editKind(kind)
@@ -785,7 +776,7 @@ func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k m
 	if id, ok := unitBookSpell(key); k == mapedit.KindUnit && ok {
 		return s.setUnitBook(m, index, id, value)
 	}
-	if k == mapedit.KindUnit && s.row().unitOverrides && unitKeyFields[key] {
+	if k == mapedit.KindUnit && s.row().unitTemplate != nil && unitKeyFields[key] {
 		return false, wordErr("editor.err.unitkey", key)
 	}
 	if k == mapedit.KindLoot {
@@ -1118,7 +1109,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	if err := s.scriptSaveForm(path); err != nil {
 		return "", err
 	}
-	bare := !s.row().workspace
+	bare := !s.row().pageFiles()
 	if err := s.gate(true); err != nil {
 		return "", err
 	}

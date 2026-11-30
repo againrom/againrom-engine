@@ -24,8 +24,6 @@ func TestFirstEditorTablesKeepTheirValues(t *testing.T) {
 			"sex":   {{"", "editor.mod.anyhero"}, {herokind.Male, "editor.unit.look.male"}, {herokind.Female, "editor.unit.look.female"}},
 		},
 		itemSuits: []itemSuit{{mod.SuitAny, "editor.items.for.any"}, {mod.SuitFighter, "editor.items.for.fighter"}, {mod.SuitMage, "editor.items.for.mage"}},
-		addKinds: []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
-			ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("first-game tables %+v, want %+v", got, want)
@@ -48,16 +46,22 @@ func TestSecondEditorTablesHoldOnlyWhatIsNamed(t *testing.T) {
 	if len(got.objectKinds)+len(got.heroChoices)+len(got.itemSuits) != 0 {
 		t.Errorf("second-game tables hold rows no claim names: %+v", got)
 	}
-	if want := []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer, ui.KindMessage}; !reflect.DeepEqual(got.addKinds, want) {
-		t.Errorf("second-game add kinds %v, want %v", got.addKinds, want)
-	}
 }
 
+// The Add palette is the row's one list, and the row offers every kind on it.
 func TestPaletteKindsAreAddableInTheirFormat(t *testing.T) {
-	for game, format := range map[base.Game]alm.Format{base.GameROM1: alm.FirstFormat, base.GameROM2: alm.SecondFormat} {
-		for _, k := range filesOf(game).editorTables.addKinds {
-			if !editRows[format].adds.has(k) {
-				t.Errorf("game %v offers kind %v that its row refuses", game, k)
+	want := map[alm.Format][]ui.RecordKind{
+		alm.FirstFormat: {ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
+			ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition},
+		alm.SecondFormat: {ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer, ui.KindMessage},
+	}
+	for format, row := range editRows {
+		if !reflect.DeepEqual(row.adds, want[format]) {
+			t.Errorf("format %v palette %v, want %v", format, row.adds, want[format])
+		}
+		for _, k := range row.adds {
+			if !row.offersAdd(k) {
+				t.Errorf("format %v lists kind %v that its row refuses", format, k)
 			}
 		}
 	}

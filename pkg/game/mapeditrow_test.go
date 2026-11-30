@@ -22,19 +22,19 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 	if first == nil || second == nil || rowFor(nil) != first {
 		t.Fatal("a format has no row")
 	}
-	if first.moves != nil || first.adds != nil || first.deletes != nil || first.sets != nil || first.seams != nil || first.newSteps != nil || first.admissions != nil ||
-		!first.fields || !first.randomTerrain || !first.manyValues || !first.wholeScripts || !first.unitOverrides || !first.spellSets || !first.playerRecords ||
-		!first.storedKeys || !first.playableRing || !first.workspace || first.templatePlacing || first.centredCells || first.structureKind == nil {
+	if first.moves != nil || first.addsBeyond != nil || first.deletes != nil || first.sets != nil || first.fieldKinds != nil || first.seams != nil || first.newSteps != nil || first.admissions != nil ||
+		first.terrainRefusal != "" || first.narrowScripts() || first.rules != nil || !first.manyValues || first.unitTemplate == nil || first.spellSets == nil || !first.playerRecords ||
+		!first.storedKeys || !first.pageFiles() || first.placeUnit != nil || first.placeStructure != nil || first.centre != 0 || first.heightZero != ui.HeightLabelZero || first.structureKind == nil {
 		t.Fatalf("the first game's row leaves a capability off: %+v", first)
 	}
 	for _, k := range []ui.RecordKind{ui.KindUnit, ui.KindStructure, ui.KindSack} {
-		if !second.moves.has(k) || !second.adds.has(k) || !second.deletes.has(k) {
+		if !second.moves.has(k) || !second.offersAdd(k) || !second.deletes.has(k) {
 			t.Fatalf("the second game's row refuses kind %v", k)
 		}
 	}
 	for _, k := range []ui.RecordKind{ui.KindScenery, ui.KindStock, ui.KindEnchantment, ui.KindPlayer, ui.KindAction, ui.KindCondition} {
 		node := k == ui.KindAction || k == ui.KindCondition || k == ui.KindEnchantment
-		if second.moves.has(k) || second.deletes.has(k) != node || second.adds.has(k) != (k == ui.KindPlayer || node) {
+		if second.moves.has(k) || second.deletes.has(k) != node || second.offersAdd(k) != (k == ui.KindPlayer || node) {
 			t.Fatalf("the second game's row takes kind %v", k)
 		}
 	}
@@ -51,7 +51,7 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 			t.Fatalf("the second game's row sets no kind %v", k)
 		}
 	}
-	if second.sets.has(ui.KindUnit) || second.wholeScripts || second.fields || second.randomTerrain || second.refusal == "" {
+	if second.sets.has(ui.KindUnit) || !second.narrowScripts() || second.fieldKinds == nil || second.terrainRefusal == "" || second.refusal == "" {
 		t.Fatalf("the second game's row is wider than its tools: %+v", second)
 	}
 	offered := func(r *editRow, seam reflect.Type) bool { return r.seams == nil || slices.Contains(r.seams, seam) }
@@ -100,8 +100,8 @@ func TestSecondRowDerivesTheRingAndTheMarksAndNotesThePassabilityView(t *testing
 		}
 	}
 	second, first := editRows[alm.SecondFormat], editRows[alm.FirstFormat]
-	if second.passNoteWord == "" || first.passNoteWord != "" || !second.rawHeights || first.rawHeights {
-		t.Errorf("rows: second %q raw %v, first %q raw %v", second.passNoteWord, second.rawHeights, first.passNoteWord, first.rawHeights)
+	if second.passNoteWord == "" || first.passNoteWord != "" || second.heightZero != 0 || first.heightZero != ui.HeightLabelZero {
+		t.Errorf("rows: second %q zero %v, first %q zero %v", second.passNoteWord, second.heightZero, first.passNoteWord, first.heightZero)
 	}
 	if filesOf(base.GameROM2).newMapNote == "" || filesOf(base.GameROM1).newMapNote != "" {
 		t.Errorf("new map notes: second %q, first %q", filesOf(base.GameROM2).newMapNote, filesOf(base.GameROM1).newMapNote)

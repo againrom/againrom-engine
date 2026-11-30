@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"image"
 	"math"
 	"reflect"
 	"slices"
@@ -19,17 +20,20 @@ type kindSet map[ui.RecordKind]bool
 func (k kindSet) has(kind ui.RecordKind) bool { return k == nil || k[kind] }
 
 // editRow is what the map editor's one host may do on a map of one format.
-// The first game's row has every capability on; the second game's turns off
-// what the format notes do not yet read. The record sections and the script
-// profile of a format are the row of the same format in pkg/mapedit.
+// A row holds values, word keys and named seams; a seam a format does not
+// have is nil in its row. The record sections and the script profile of a
+// format are the row of the same format in pkg/mapedit.
 type editRow struct {
-	// The record kinds a tool moves, adds (a clone adds), deletes and sets.
-	moves, adds, deletes, sets kindSet
+	// The record kinds a tool moves, deletes and sets; nil: every kind.
+	moves, deletes, sets kindSet
+	// adds are the record kinds the Add palette lists, in order: the one list
+	// of addable kinds. addsBeyond are the kinds a clone or a script route adds
+	// besides; nil: every kind.
+	adds       []ui.RecordKind
+	addsBeyond kindSet
 	// refusal is the word of the refusal a tool outside the row gives.
 	refusal string
-	// fields: the record panels list the settable fields of a record.
-	fields bool
-	// fieldKinds are the kinds that list and set fields while fields is off.
+	// fieldKinds are the kinds that list and set fields; nil: every kind.
 	fieldKinds    kindSet
 	unitNoRowWord string
 	unitNoRowID   func(alm.Unit) int64
@@ -37,10 +41,11 @@ type editRow struct {
 	// book and maximum mana and the refusal of a book edit; "" offers both.
 	unitBookWord  string
 	structureName func(*MapInspector, alm.Object) string
-	// randomTerrain: the whole-map terrain command redraws tile words. The
-	// second game's is off: a look-alike word may hold another tile class
-	// and terrain cost there (R2-ENGINE-1665).
-	randomTerrain bool
+	// terrainRefusal is the word that refuses the whole-map terrain command,
+	// which redraws tile words; "": the command runs. A look-alike word may
+	// hold another tile class and terrain cost in the second game
+	// (R2-ENGINE-1665).
+	terrainRefusal string
 	// newSteps are the keys of a new record the palettes offer; nil: all.
 	newSteps map[string]bool
 	// sceneryLabel and sceneryDetail word a cell's type-3 byte record; ""
@@ -52,40 +57,41 @@ type editRow struct {
 	// manyValues: one new record takes several values; off, a sack still
 	// takes its items and a type-9 record its template and spell.
 	manyValues bool
-	// wholeScripts: a script node or trigger takes every field edit; off, an
-	// edit writes a node's label and texts, the operation and parameter
-	// words of a decoded node, or moves a trigger.
-	wholeScripts bool
-	// scriptRefusal, undecoded and unstated are the words of that narrower
-	// write; unstated refuses an operation whose slots no claim states.
+	// scriptRefusal, undecoded and unstated are the words of the narrower
+	// script write: an edit writes a node's label and texts, the operation
+	// and parameter words of a decoded node, or moves a trigger; unstated
+	// refuses an operation whose slots no claim states. "" scriptRefusal: a
+	// script node or trigger takes every field edit.
 	scriptRefusal, undecoded, unstated string
 	// structureKind refuses a structure kind the format has no building for.
 	structureKind func(*MapInspector, int64) error
 	// kindTable says the install holds the table structureKind reads.
 	kindTable func(*MapInspector) bool
-	// allRules: the report runs every rule; off, only the rules marked Second.
-	allRules bool
-	// guestTest: test play plays a guest mission, which the campaign may refuse.
-	guestTest bool
+	// rules says which rules of the map report run; nil: every rule.
+	rules func(mapRule) bool
+	// testRefusal is the campaign's refusal of test play, whose mission is a
+	// guest mission; nil: no refusal.
+	testRefusal func(*MapInspector) error
 	// testMission is the mission row the test mod plays the map under.
 	testMission func(x *MapInspector, source string) (mod.Mission, error)
 	// seams are the optional host seams the editor may use; nil: all.
 	seams []reflect.Type
-	// templatePlacing: a new unit or structure is a copy of one the map holds.
-	templatePlacing bool
-	// centredCells: a placed record sits at the centre of its cell.
-	centredCells bool
+	// placeUnit and placeStructure add a new unit or structure; nil: the
+	// record is built from the roster and the kind tables.
+	placeUnit      func(*mapInspectionEdits, *mapedit.Editor, image.Point, mapload.Identity) (int, error)
+	placeStructure func(*mapInspectionEdits, *mapedit.Editor, image.Point, int64) (int, error)
+	// centre is the fraction of its cell a placed record sits at; 0: the
+	// fraction the caller gives.
+	centre uint32
 	// admissions are the format's cell admission rows; nil: the shared ones.
 	admissions map[admissionKey]cellAdmission
 	// The inspection of the first game's authoring model.
 	unitWindow     bool
-	unitOverrides  bool // a unit's lines show the overrides of its definition
-	spellSets      bool // cell spells group into sets, and go with their object
-	playerRecords  bool // the Players window lists the player's fields, not a raw record
-	structureOwner bool // a structure record has an owner field
-	storedKeys     bool // each record has a key the model keeps
-	playableRing   bool // a new record is refused in the border ring
-	workspace      bool // the map has pages, labels and a save gate beside it
+	unitTemplate   func(*mapInspectionEdits, mapedit.Kind, int, ...*mapedit.Editor) *unitTemplateView // a unit's lines show the overrides of its definition
+	spellSets      func(*mapedit.Editor) [][]int                                                      // cell spells group into sets, and go with their object
+	playerRecords  bool                                                                               // the Players window lists the player's fields, not a raw record
+	structureOwner bool                                                                               // a structure record has an owner field
+	storedKeys     bool                                                                               // each record has a key the model keeps
 	// messages is where the map's pages and messages are kept. scopes are
 	// the workspace scopes the row offers; nil: all.
 	messages messageStore
@@ -96,8 +102,8 @@ type editRow struct {
 	passNoteWord, passClosedWord string
 	// passBrush are the passability brush's rows; nil: block and unblock.
 	passBrush []ui.PassBrushRow
-	// rawHeights: the height numbers show the stored height.
-	rawHeights bool
+	// heightZero is the stored height the height numbers show as 0.
+	heightZero int
 	// heroRoles are the speakers whose person depends on the hero the player
 	// chose first; the speaker list labels each by role.
 	heroRoles []heroRole
@@ -121,7 +127,9 @@ var firstHeroRoles = []heroRole{
 // editRows is the one table of rows, keyed by the map's format.
 var editRows = map[alm.Format]*editRow{
 	alm.FirstFormat: {
-		wholeScripts: true, fields: true, randomTerrain: true, manyValues: true,
+		manyValues: true,
+		adds: []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
+			ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition},
 		unitNoRowWord: "editor.unit.nodef",
 		unitNoRowID: func(u alm.Unit) int64 {
 			if u.DefID != 0 {
@@ -131,11 +139,10 @@ var editRows = map[alm.Format]*editRow{
 		},
 		structureKind: (*MapInspector).checkStructureKind,
 		kindTable:     func(x *MapInspector) bool { return x.structures != nil },
-		allRules:      true,
-		guestTest:     true,
+		testRefusal:   func(x *MapInspector) error { return campaignOf(x.archives.Game()).testPlayRefusal() },
 		testMission:   func(x *MapInspector, _ string) (mod.Mission, error) { return x.testPlayGuestMission() },
-		unitWindow:    true, unitOverrides: true, spellSets: true, playerRecords: true, structureOwner: true, storedKeys: true, playableRing: true, workspace: true,
-		marks: mapload.FirstMarks, heroRoles: firstHeroRoles,
+		unitWindow:    true, unitTemplate: (*mapInspectionEdits).unitTemplate, spellSets: (*mapedit.Editor).SpellSets, playerRecords: true, structureOwner: true, storedKeys: true,
+		marks: mapload.FirstMarks, heroRoles: firstHeroRoles, heightZero: ui.HeightLabelZero,
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
 			fresh: newMessagePage, markup: true, firstPage: "title.txt", name: missionPageNamed},
@@ -145,8 +152,15 @@ var editRows = map[alm.Format]*editRow{
 		// A new node holds zero in the words no compiler read names
 		// (R2-ENGINE-1728); a new trigger is the first game's 184 bytes. A
 		// type-9 record is the cell move its field table admits.
-		adds: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindPlayer: true,
-			ui.KindTrigger: true, ui.KindMessage: true, ui.KindAction: true, ui.KindCondition: true, ui.KindEnchantment: true},
+		// The palette lists the units, structures and sacks of the catalog and
+		// the type-9 cell records the format's field table admits; a trigger
+		// and its nodes are added through the script routes.
+		adds:           []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer, ui.KindMessage},
+		addsBeyond:     kindSet{ui.KindTrigger: true, ui.KindAction: true, ui.KindCondition: true},
+		rules:          func(r mapRule) bool { return r.Second },
+		terrainRefusal: "editor.map.secondrandomterrain",
+		scriptRefusal:  "editor.map.secondscript",
+		centre:         0x80,
 		// A node goes as the first game's does; the type-7 rows keep +0x28.
 		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindEnchantment: true},
 		sets:    kindSet{ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true},
@@ -161,7 +175,7 @@ var editRows = map[alm.Format]*editRow{
 		// A new record's extra values are set as fields once its add call is
 		// done; each record keeps a byte-offset key across edits.
 		manyValues: true, storedKeys: true,
-		refusal: "editor.map.secondtool", scriptRefusal: "editor.map.secondscript", undecoded: "editor.map.secondundecoded",
+		refusal: "editor.map.secondtool", undecoded: "editor.map.secondundecoded",
 		unstated: "editor.map.secondunstated",
 		// A new player takes the roster's defaults; a type-9 record takes the
 		// steps its field table names.
@@ -205,8 +219,8 @@ var editRows = map[alm.Format]*editRow{
 			},
 			message: "event%d", label: "event%d", reserved: []uint32{250, 253, 254, 255}, name: sectionKeyNamed,
 		},
-		scopes:          []string{"pages", ui.ModGlobalsScope, ui.ModDialoguesScope},
-		templatePlacing: true, centredCells: true, admissions: secondAdmissions,
+		scopes:     []string{"pages", ui.ModGlobalsScope, ui.ModDialoguesScope},
+		admissions: secondAdmissions,
 		// The unit record holds no mana word, and what the mode-8 record
 		// gives a unit is unread (R2-ENGINE-1292, R2-SESSION-162).
 		unitBookWord: "editor.map.secondbook",
@@ -217,8 +231,16 @@ var editRows = map[alm.Format]*editRow{
 		// with no object drawn is unread (R2-ENGINE-1667).
 		marks: mapload.SecondMarks, passNoteWord: "editor.view.secondpass", passClosedWord: "editor.pass.marked",
 		passBrush:  []ui.PassBrushRow{{Value: 1, Word: "editor.brush.secondclose"}, {Value: 0, Word: "editor.brush.secondopen"}},
-		rawHeights: true, heroRoles: firstHeroRoles,
+		heightZero: 0, heroRoles: firstHeroRoles,
 	},
+}
+
+// The second game's placement seams copy a record the map holds, and that
+// code reads the table, so the seams are set once the table exists.
+func init() {
+	second := editRows[alm.SecondFormat]
+	second.placeUnit = (*mapInspectionEdits).unitFromTemplate
+	second.placeStructure = (*mapInspectionEdits).structureFromTemplate
 }
 
 // placedKinds are the records the second game's palettes place: units,
@@ -246,8 +268,19 @@ func rowFor(m *mapedit.Editor) *editRow {
 
 func (s *mapInspectionEdits) row() *editRow { return rowFor(s.model) }
 
-// holdsWorkspace: the edits keep a workspace and its history beside the map.
-func (r *editRow) holdsWorkspace() bool { return r.workspace || r.messages.file != nil }
+// narrowScripts: a script node or trigger takes the narrower write, which
+// scriptRefusal words.
+func (r *editRow) narrowScripts() bool { return r.scriptRefusal != "" }
+
+// pageFiles: the map's pages are files beside it, not sections of an install
+// text file.
+func (r *editRow) pageFiles() bool { return r.messages.file == nil }
+
+// offersAdd reports whether a clone, an add or a check of a new record of
+// kind is in the row.
+func (r *editRow) offersAdd(kind ui.RecordKind) bool {
+	return r.addsBeyond == nil || r.addsBeyond.has(kind) || slices.Contains(r.adds, kind)
+}
 
 // offersScope reports whether the row's workspace offers scope.
 func (r *editRow) offersScope(scope string) bool {

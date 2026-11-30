@@ -360,7 +360,7 @@ func stockItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionCh
 			}
 		}
 	}
-	if !s.row().spellSets {
+	if s.row().spellSets == nil {
 		return s.withSecondItemChoice(rows, cur)
 	}
 	duplicate := ui.InspectionChoice{Value: stockDuplicate, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.inventory.duplicate"))}

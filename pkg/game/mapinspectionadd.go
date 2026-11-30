@@ -155,7 +155,7 @@ func newRecordKindOf(kind ui.RecordKind) (newRecordKind, error) {
 // AddRecord adds the new record r as one edit: its kind's add call, then
 // every value the call does not take as a field of the new record.
 func (s *mapInspectionEdits) AddRecord(r ui.InspectionNewRecord) (_ *ui.InspectionDocument, said error) {
-	if row := s.row(); !row.adds.has(r.Kind) || !row.manyValues && (len(r.Values) > 1 && r.Kind != ui.KindSack && r.Kind != ui.KindEnchantment || len(recordValues(r, "item")) > 1) {
+	if row := s.row(); !row.offersAdd(r.Kind) || !row.manyValues && (len(r.Values) > 1 && r.Kind != ui.KindSack && r.Kind != ui.KindEnchantment || len(recordValues(r, "item")) > 1) {
 		return nil, s.refuse()
 	}
 	defer s.worded(&said)
@@ -250,7 +250,7 @@ func (s *mapInspectionEdits) trialAdd(k newRecordKind, r ui.InspectionNewRecord)
 // reference, and, once r holds every value its add call needs, the whole
 // record as AddRecord would add it.
 func (s *mapInspectionEdits) CheckNewRecord(r ui.InspectionNewRecord, key string) (said error) {
-	if !s.row().adds.has(r.Kind) {
+	if !s.row().offersAdd(r.Kind) {
 		return s.refuse()
 	}
 	defer s.worded(&said)
@@ -280,10 +280,8 @@ func (s *mapInspectionEdits) checkNewValue(r ui.InspectionNewRecord, key string)
 	if err != nil {
 		return err
 	}
-	if s.row().playableRing {
-		if err := playableAreaError(view, r.Kind, admitAdd); err != nil {
-			return err
-		}
+	if err := playableAreaError(view, admissionFor(s.model, r.Kind, admitAdd)); err != nil {
+		return err
 	}
 	for _, v := range recordValues(r, key) {
 		switch key {
@@ -559,7 +557,7 @@ func (s *mapInspectionEdits) unitPreview(c *terrain.UnitClass, tier int) *image.
 
 var _ ui.InspectionNewRecords = (*mapInspectionEdits)(nil)
 
-// AddKinds are the record kinds the open install's tables assemble.
+// AddKinds are the record kinds the map's row assembles.
 func (s *mapInspectionEdits) AddKinds() []ui.RecordKind {
-	return s.inspector.editorTables().addKinds
+	return s.row().adds
 }

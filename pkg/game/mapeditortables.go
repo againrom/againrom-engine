@@ -7,7 +7,6 @@ import (
 	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
-	"againrom/pkg/ui"
 )
 
 // itemSuit is one "for" choice of an added item row: the suit and the word
@@ -34,8 +33,6 @@ type editorTables struct {
 	// itemSuits are the "for" choices of an added row, by choice value less
 	// one.
 	itemSuits []itemSuit
-	// addKinds are the record kinds the Add routes and palettes assemble.
-	addKinds []ui.RecordKind
 }
 
 var firstEditorTables = editorTables{
@@ -47,17 +44,12 @@ var firstEditorTables = editorTables{
 		"sex":   {{"", "editor.mod.anyhero"}, {herokind.Male, "editor.unit.look.male"}, {herokind.Female, "editor.unit.look.female"}},
 	},
 	itemSuits: []itemSuit{{mod.SuitAny, "editor.items.for.any"}, {mod.SuitFighter, "editor.items.for.fighter"}, {mod.SuitMage, "editor.items.for.mage"}},
-	addKinds: []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
-		ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition},
 }
 
-// The second game's maps are viewed only: the palettes list the catalog's
-// units, structures and sacks, and the type-9 cell records the format's
-// field table admits. No claim names its Objects kinds, mod
-// hero words or item suits.
+// No claim names the second game's Objects kinds, mod hero words or item
+// suits.
 var secondEditorTables = editorTables{
 	handoutBuildings: []town.OfferTable{town.InnTable},
-	addKinds:         []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer, ui.KindMessage},
 }
 
 // editorTables is the open install's tables.

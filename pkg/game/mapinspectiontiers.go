@@ -89,8 +89,8 @@ func (s *mapInspectionEdits) AddUnitIdentity(cell image.Point, value int64) (_ *
 		if !ok {
 			return false, wordErr("editor.err.identity")
 		}
-		if rowFor(m).templatePlacing {
-			_, err := s.unitFromTemplate(m, cell, id)
+		if place := rowFor(m).placeUnit; place != nil {
+			_, err := place(s, m, cell, id)
 			return err == nil, err
 		}
 		keys, ok := mapload.Place(alm.Unit{}, id, s.inspector.table, s.mission())

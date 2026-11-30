@@ -691,8 +691,8 @@ func (s *mapInspectionEdits) TestPlayParty(hero int, choice []ui.TestPlayMember)
 // TestPlayRefusal is the campaign's refusal of every test play, nil when the
 // install's campaign allows it or no install is open.
 func (s *mapInspectionEdits) TestPlayRefusal() error {
-	if s.inspector.archives == nil || !s.row().guestTest {
+	if s.inspector.archives == nil || s.row().testRefusal == nil {
 		return nil
 	}
-	return campaignOf(s.inspector.archives.Game()).testPlayRefusal()
+	return s.row().testRefusal(s.inspector)
 }

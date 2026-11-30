@@ -279,7 +279,7 @@ func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string,
 	row := rowFor(model)
 	var skipped []string
 	for _, rule := range x.ruleTable() {
-		if !row.allRules && !rule.Second {
+		if row.rules != nil && !row.rules(rule) {
 			skipped = append(skipped, rule.ID)
 			continue
 		}

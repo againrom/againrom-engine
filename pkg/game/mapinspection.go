@@ -309,7 +309,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	}
 	row := rowFor(model)
 	row.inspectPassability(d, m, x.table)
-	d.RawHeights = row.rawHeights
+	d.RawHeights = row.heightZero != ui.HeightLabelZero
 	d.Playable = mapload.Playable(m)
 	feet := x.feet(m)
 	add := func(r ui.InspectionRecord) {
@@ -404,7 +404,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 			if i < len(templates) {
 				template = templates[i]
 			}
-			if row.unitOverrides {
+			if row.unitTemplate != nil {
 				r.Lines = append(r.Lines, x.overrideLines(model, i, template)...)
 			}
 			v := sheets[i].Values
@@ -488,8 +488,8 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		add(r)
 	}
 	spellSetSizes := map[int]int{}
-	if rowFor(model).spellSets {
-		for _, set := range model.SpellSets() {
+	if sets := rowFor(model).spellSets; sets != nil {
+		for _, set := range sets(model) {
 			for _, i := range set {
 				spellSetSizes[i] = len(set)
 			}
