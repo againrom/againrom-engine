@@ -111,7 +111,7 @@ func (firstCampaignRules) selectedMarkers(f *FrontEnd, src *originalSource) (map
 }
 
 func (firstCampaignRules) arriveLoaded(f *FrontEnd, c *restoreCandidate) {
-	f.arriveInTown()
+	f.arriveInTownAs(true)
 	f.restoreWorldMapReturn(c)
 }
 

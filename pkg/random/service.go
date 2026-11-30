@@ -78,6 +78,16 @@ type Service struct {
 	// process is the seed of the session the process began: SetLaunch's, or
 	// NewService's for a service whose launch was never set.
 	process uint64
+	// fresh counts the seeds FreshSeed has given; no session change resets it.
+	fresh uint64
+}
+
+// FreshSeed answers a seed no earlier call of this process gave for name: the
+// mix of the process seed, name and a count that a new game or LOAD never
+// resets. A LOAD draws what its save does not hold from it.
+func (s *Service) FreshSeed(name Name) int64 {
+	s.fresh++
+	return int64(mix64(DeriveSeed(s.process, string(name)) ^ s.fresh))
 }
 
 // Launch is what the launch settings choose: a fixed session seed, or none so

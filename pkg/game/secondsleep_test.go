@@ -199,7 +199,7 @@ func TestSecondInnSleepSAVCarriesNoStock(t *testing.T) {
 	if !reflect.DeepEqual(got, plain.Town.second.shop.stock()) {
 		t.Fatal("cold LOAD after Sleep drew other than a LOAD without Sleep")
 	}
-	if reflect.DeepEqual(got, liveSlept) || !reflect.DeepEqual(got, livePlain) {
-		t.Fatal("cold LOAD kept the slept stock instead of drawing the shop stream anew")
+	if reflect.DeepEqual(got, liveSlept) || reflect.DeepEqual(got, livePlain) {
+		t.Fatal("cold LOAD kept a stock the save does not hold instead of drawing anew")
 	}
 }

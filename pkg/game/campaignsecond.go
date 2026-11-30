@@ -219,7 +219,7 @@ func (r secondCampaignRules) arriveLoaded(f *FrontEnd, c *restoreCandidate) {
 	}
 	if tables, ok := secondShopTables(f.Table); ok {
 		second.adoptLegacyHero(tables)
-		second.refillShop(shopArrival{tables: tables, multiplier: f.townInstall().stockMultiplier, rnd: f.randomService().Stream(random.ShopStock).Raw})
+		second.refillShop(shopArrival{tables: tables, multiplier: f.townInstall().stockMultiplier, rnd: random.NewGo(f.randomService().FreshSeed(random.ShopStock)).Raw})
 	}
 }
 

@@ -28,6 +28,9 @@ type townInstall struct {
 	// stock is the shop-stock stream; nil draws on the campaign seed.
 	stock           *random.Stream
 	stockMultiplier int32
+	// fresh, when set, is the seed a LOAD draws the stock from instead of
+	// the campaign's own.
+	fresh func() int64
 }
 
 // newTownInstall is the one builder of a townInstall. Each route passes the
@@ -102,7 +105,11 @@ func (t *Town) newShop(in townInstall) *Shop {
 	shop.location = t.townID()
 	shop.deriveRecords(ids)
 	if shop.profile().fillOnArrival {
-		shop.GenerateWith(in.table, shopSeed(t.Chapter(), t.finishedCount(), ceiling), in.stock)
+		seed, stock := shopSeed(t.Chapter(), t.finishedCount(), ceiling), in.stock
+		if in.fresh != nil {
+			seed, stock = in.fresh(), nil
+		}
+		shop.GenerateWith(in.table, seed, stock)
 	}
 	return shop
 }
