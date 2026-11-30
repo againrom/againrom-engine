@@ -31,7 +31,10 @@ func (a *App) stepQuickSave(save bool) {
 	f := a.flow
 	var err error
 	message := f.words.SaveAcknowledgement
-	failed := f.word("quick.save_failed")
+	// The engine words are UTF-8; the message line draws install bytes, so each
+	// engine piece crosses menuText. The save acknowledgement is already an
+	// install string and is left as it is.
+	failed := f.menuWord("quick.save_failed")
 	if save {
 		if f.loadUI.quick.Save == nil {
 			err = fmt.Errorf("quicksave is unavailable")
@@ -39,8 +42,8 @@ func (a *App) stepQuickSave(save bool) {
 			err = f.loadUI.quick.Save(f.screen == ScreenMap)
 		}
 	} else {
-		message = f.word("quick.load_done")
-		failed = f.word("quick.load_failed")
+		message = f.menuWord("quick.load_done")
+		failed = f.menuWord("quick.load_failed")
 		if f.loadUI.quick.Load == nil {
 			err = fmt.Errorf("quickload is unavailable")
 		} else {
@@ -60,12 +63,12 @@ func (a *App) stepQuickSave(save bool) {
 				return
 			}
 			if err == nil && notice != nil {
-				message = f.word("load.mods.quick_done") + ": " + f.modMismatchWindow(*notice).modMismatchText()
+				message = f.menuWord("load.mods.quick_done") + ": " + f.menuText(f.modMismatchWindow(*notice).modMismatchText())
 			}
 		}
 	}
 	if err != nil {
-		message = failed + ": " + err.Error()
+		message = failed + ": " + f.menuText(err.Error())
 	}
 	if f.screen == ScreenMap && f.viewer != nil {
 		f.viewer.PostMessage(message, MessageWhite, 15*time.Second)
