@@ -527,19 +527,15 @@ type PersistenceContext struct {
 // arriveInTown is the town arrival: the campaign's own (CampaignSession.
 // arriveInTown, which latches the town open and stocks the merchant), then the
 // town screen's reset of the party's remembered world-map position.
-func (f *FrontEnd) arriveInTown() { f.arriveInTownAs(false) }
+func (f *FrontEnd) arriveInTown() { f.arriveInTownAs(arrivedFromMap) }
 
-// arriveInTownAs is arriveInTown; a loaded arrival draws the stock from a
-// fresh seed of the random service.
-func (f *FrontEnd) arriveInTownAs(loaded bool) {
+// arriveInTownAs is arriveInTown for the occasion the town is arrived at on.
+func (f *FrontEnd) arriveInTownAs(o shopOccasion) {
 	if f == nil {
 		return
 	}
 	in := f.townInstall()
-	in.stock = f.randomService().Stream(random.ShopStock)
-	if loaded {
-		in.fresh = func() int64 { return f.randomService().FreshSeed(random.ShopStock) }
-	}
+	in.draw = f.shopDraw(o)
 	f.CampaignSession.arriveInTown(in)
 	// The party's own remembered world-map position does not survive a
 	// return to town (`DIV-137`, authored): this is the one place every

@@ -32,16 +32,16 @@ func TestSecondGameLoadDrawsFreshStock(t *testing.T) {
 func TestFirstGameLoadDrawsFreshSeed(t *testing.T) {
 	f := &FrontEnd{CampaignSession: CampaignSession{Town: NewTown(Campaign{})},
 		RuntimeServices: RuntimeServices{Random: random.NewService(random.Session{Seed: 5})}}
-	f.arriveInTownAs(true)
+	f.arriveInTownAs(arrivedByLoad)
 	a := f.Shop.drawSeed
-	f.arriveInTownAs(true)
+	f.arriveInTownAs(arrivedByLoad)
 	b := f.Shop.drawSeed
-	f.arriveInTownAs(false)
+	f.arriveInTownAs(arrivedFromMap)
 	c := f.Shop.drawSeed
 	if a == b {
 		t.Fatal("two loads seeded the shop alike", a)
 	}
-	f.arriveInTownAs(false)
+	f.arriveInTownAs(arrivedFromMap)
 	if f.Shop.drawSeed != c {
 		t.Fatal("a town arrival that is not a load changed its seed")
 	}
@@ -57,7 +57,7 @@ func TestSecondGameArrivalStillDrawsTheStockStream(t *testing.T) {
 	control, _ := sleepTown(2)
 	tables, _ := secondShopTables(f.Table)
 	for _, g := range []*FrontEnd{f, control} {
-		g.Town.second.refillShop(shopArrival{tables: tables, rnd: g.randomService().Stream(random.ShopStock).Raw})
+		g.Town.second.refillShop(shopArrival{tables: tables, draw: g.shopDraw(arrivedFromWorldMap)})
 	}
 	if !reflect.DeepEqual(f.Town.second.shop.stock(), control.Town.second.shop.stock()) {
 		t.Fatal("equal sessions drew different arrival stock")

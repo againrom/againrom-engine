@@ -269,13 +269,13 @@ func (s *Shop) drawStock(tables secondshop.Tables, location int, rnd secondshop.
 }
 
 // shopArrival is what a town arrival's refill reads: the install's shop
-// tables, the launch's stock multiplier, the town arrived at and the shop
-// stock stream.
+// tables, the launch's stock multiplier, the town arrived at and what the
+// arrival draws from.
 type shopArrival struct {
 	tables     secondshop.Tables
 	multiplier int32
 	location   int
-	rnd        secondshop.Rand
+	draw       shopDraw
 }
 
 // refill is the second game's arrival refill (R2-ENGINE-470,
@@ -286,7 +286,7 @@ func (s *Shop) refill(a shopArrival) bool {
 		return false
 	}
 	s.stockMultiplier = a.multiplier
-	s.drawStock(a.tables, a.location, a.rnd)
+	s.drawStock(a.tables, a.location, a.draw.raw())
 	return true
 }
 

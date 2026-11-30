@@ -7,7 +7,6 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
-	"againrom/pkg/random"
 	"againrom/pkg/sim"
 )
 
@@ -21,16 +20,14 @@ import (
 // placeable table, the body list, the campaign and the localized NPC names. A session operation takes this value and
 // never the install it came from.
 type townInstall struct {
-	table    *mapload.Table
-	bodies   data.BodyList
-	campaign Campaign
-	npcName  func(index int, fallback string) string
-	// stock is the shop-stock stream; nil draws on the campaign seed.
-	stock           *random.Stream
+	table           *mapload.Table
+	bodies          data.BodyList
+	campaign        Campaign
+	npcName         func(index int, fallback string) string
 	stockMultiplier int32
-	// fresh, when set, is the seed a LOAD draws the stock from instead of
-	// the campaign's own.
-	fresh func() int64
+	// draw is what the arrival draws its stock from; the zero value draws on
+	// the campaign seed.
+	draw shopDraw
 }
 
 // newTownInstall is the one builder of a townInstall. Each route passes the
@@ -92,7 +89,7 @@ func (s *CampaignSession) arriveInTown(in townInstall) {
 }
 
 // newShop is the town's one stock builder: the chapter's ceiling and the
-// install's multiplier, drawn from in.stock or, when it is nil, from the
+// install's multiplier, drawn from in.draw or, when it is empty, from the
 // seed of the chapter and the missions finished.
 func (t *Town) newShop(in townInstall) *Shop {
 	ceiling := int32(t.ChapterData().ShopMax)
@@ -105,10 +102,7 @@ func (t *Town) newShop(in townInstall) *Shop {
 	shop.location = t.townID()
 	shop.deriveRecords(ids)
 	if shop.profile().fillOnArrival {
-		seed, stock := shopSeed(t.Chapter(), t.finishedCount(), ceiling), in.stock
-		if in.fresh != nil {
-			seed, stock = in.fresh(), nil
-		}
+		seed, stock := in.draw.seeded(shopSeed(t.Chapter(), t.finishedCount(), ceiling))
 		shop.GenerateWith(in.table, seed, stock)
 	}
 	return shop

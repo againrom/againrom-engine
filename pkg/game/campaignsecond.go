@@ -8,7 +8,6 @@ import (
 	"againrom/pkg/campaignset"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
-	"againrom/pkg/random"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
@@ -219,7 +218,7 @@ func (r secondCampaignRules) arriveLoaded(f *FrontEnd, c *restoreCandidate) {
 	}
 	if tables, ok := secondShopTables(f.Table); ok {
 		second.adoptLegacyHero(tables)
-		second.refillShop(shopArrival{tables: tables, multiplier: f.townInstall().stockMultiplier, rnd: random.NewGo(f.randomService().FreshSeed(random.ShopStock)).Raw})
+		second.refillShop(shopArrival{tables: tables, multiplier: f.townInstall().stockMultiplier, draw: f.shopDraw(arrivedByLoad)})
 	}
 }
 
