@@ -326,6 +326,45 @@ func OpRow(ops Ops, condition bool, id uint32) (Op, bool) {
 	return o, ok
 }
 
+// PartyHeroesGroup is the group parameter value that names every live hero of
+// the player's party. It is an extension of both games: a map record's group
+// word is a full dword and the shipped authored ids are small, so the next to
+// last dword is one the unit group field refuses and the editor's group counter
+// stops below. A map that already holds it keeps its bytes and the value
+// shadows that group.
+const PartyHeroesGroup uint32 = 0xfffffffe
+
+// The Player's group values are the group parameter values that name every
+// live unit of one player, mercenaries included. The map format holds one
+// dword per parameter, so the player number rides in the value: PlayerGroupBase
+// plus the player's 1-based roster slot, for slots 1 through PlayerGroupSlots
+// (the simulation's fifty relation slots, the same in both games). The range
+// 0xffffff01..0xffffff32 sits above every group id the editor hands out and
+// below PartyHeroesGroup, so no two reserved values meet.
+const (
+	PlayerGroupBase  uint32 = 0xffffff00
+	PlayerGroupSlots uint32 = 50
+)
+
+// PlayerGroupValue is the group parameter value of player's group.
+func PlayerGroupValue(player uint32) uint32 { return PlayerGroupBase + player }
+
+// PlayerGroupOf is the player a Player's group value names, false for any
+// other value.
+func PlayerGroupOf(v uint32) (uint32, bool) {
+	if v > PlayerGroupBase && v <= PlayerGroupBase+PlayerGroupSlots {
+		return v - PlayerGroupBase, true
+	}
+	return 0, false
+}
+
+// ReservedGroup reports a group value the engine gives a meaning and the unit
+// group field refuses to an authored group: Main Heroes or a Player's group.
+func ReservedGroup(v uint32) bool {
+	_, ok := PlayerGroupOf(v)
+	return ok || v == PartyHeroesGroup
+}
+
 // GroupRow is the game's action row whose first parameter is a group
 // command, false where it has none.
 func GroupRow(ops Ops) (Op, bool) {

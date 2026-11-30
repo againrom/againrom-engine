@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
+
+	"againrom/pkg/scriptprofile"
 )
 
 // resolveSavedGroups answers the one saved Group a script selector names: of
@@ -15,6 +17,12 @@ import (
 // document stores its Players and Groups in. A selector no Group carries names
 // no Group: a count reads zero and a command changes nothing.
 func (w *World) resolveSavedGroups(selector uint32) ([]*SavedGroup, error) {
+	if selector == scriptprofile.PartyHeroesGroup {
+		return w.transientGroup(selector, w.liveOf(SelfSlot, func(id EntityID) bool { return slices.Contains(w.mainHeroes, id) })), nil
+	}
+	if player, ok := scriptprofile.PlayerGroupOf(selector); ok {
+		return w.transientGroup(selector, w.liveOf(player, nil)), nil
+	}
 	var found *SavedGroup
 	rank := 0
 	for i := range w.savedGroups.Groups {
@@ -33,6 +41,45 @@ func (w *World) resolveSavedGroups(selector uint32) ([]*SavedGroup, error) {
 		return nil, fmt.Errorf("saved Group selector %d has unmaterialized members", selector)
 	}
 	return []*SavedGroup{found}, nil
+}
+
+// SetMainHeroes names the entities the Main Heroes value resolves to: the
+// party's permanent members, mercenaries left out. The session sets it from
+// the party at mission entry, at LOAD and when a hero joins.
+func (w *World) SetMainHeroes(ids []EntityID) { w.mainHeroes = slices.Clone(ids) }
+
+// liveOf is the ascending ids of the live actors the owner holds: of those in
+// only when only is set, else all of them, mercenaries included.
+func (w *World) liveOf(owner uint32, only func(EntityID) bool) []EntityID {
+	var out []EntityID
+	for i := range w.entities {
+		e := &w.entities[i]
+		if e.Owner != owner || !e.Alive() || only != nil && !only(e.ID) {
+			continue
+		}
+		out = insertAscending(out, e.ID)
+	}
+	return out
+}
+
+// transientGroup holds ids as one Group that no registry stores, for a
+// selector the script gives a meaning beyond the authored groups (Main Heroes,
+// a Player's group). It takes the formation owner of its first member's own
+// Group so a move distributes as that Group's would; the words a setter writes
+// into it are not kept, and no member belongs to it afterwards. No member
+// names no Group.
+func (w *World) transientGroup(selector uint32, ids []EntityID) []*SavedGroup {
+	if len(ids) == 0 {
+		return nil
+	}
+	g := &SavedGroup{Selector: selector, Authored: true}
+	if own := w.savedGroupFor(ids[0]); own != nil {
+		g.ContainerID, g.OwnerID, g.Reference, g.Owner = own.ContainerID, own.OwnerID, own.Reference, own.Owner
+	}
+	for _, id := range ids {
+		g.Members = append(g.Members, SavedGroupMember{Entity: id, Bound: true})
+	}
+	return []*SavedGroup{g}
 }
 
 // savedWalkRank orders saved Groups as the original's list walk visits them:

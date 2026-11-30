@@ -4,12 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"math"
 	"slices"
 	"strings"
 
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -403,7 +403,7 @@ func (s *mapInspectionEdits) pasteGroups(clip *selectionClip, same bool) (map[in
 		if _, ok := groups[g]; ok || g == 0 {
 			continue
 		}
-		if next >= math.MaxUint32 {
+		if next >= uint64(scriptprofile.PlayerGroupBase) {
 			return nil, wordErr("editor.err.groupfull")
 		}
 		next++

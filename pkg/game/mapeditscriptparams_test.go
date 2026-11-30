@@ -14,13 +14,16 @@ import (
 	"againrom/pkg/ui"
 )
 
-func parameterMap(t *testing.T) []byte {
+func parameterMap(t *testing.T) []byte { return parameterMapWith(t) }
+
+// parameterMapWith is parameterMap with more actions after the three it holds.
+func parameterMapWith(t *testing.T, more ...scriptNode) []byte {
 	o := synth.ALMOptions{Width: 40, Height: 40,
-		Type7Payload: goalScript([]scriptNode{
+		Type7Payload: goalScript(append([]scriptNode{
 			{label: "objects", opcode: 1, id: 1, tags: []uint32{4, 2, 3, 9, 8}, values: []uint32{10, 20, 1, 1, 11}},
 			{label: "set", opcode: 3, id: 2, tags: []uint32{1, 1}, values: []uint32{5, 1}},
 			{label: "increment", opcode: 8, id: 3, tags: []uint32{1}, values: []uint32{7}},
-		}, []scriptNode{
+		}, more...), []scriptNode{
 			{label: "Funds", opcode: 0x10002, id: 1, tags: []uint32{1}, values: []uint32{9}},
 			{label: "read", opcode: 19, id: 2, tags: []uint32{1}, values: []uint32{0}},
 			{label: "Unused", opcode: 0x10002, id: 3, tags: []uint32{1}},
@@ -39,8 +42,10 @@ func parameterMap(t *testing.T) []byte {
 	return m.Bytes()
 }
 
-func parameterEditor(t *testing.T) *ui.MapEditor {
-	e, _ := openGoalMap(t, parameterMap(t))
+func parameterEditor(t *testing.T) *ui.MapEditor { return parameterEditorOf(t, parameterMap(t)) }
+
+func parameterEditorOf(t *testing.T, source []byte) *ui.MapEditor {
+	e, _ := openGoalMap(t, source)
 	x := objectEdits(t, e).inspector
 	x.recordOptions = map[string][]ui.InspectionChoice{"item": {{Value: 0xe23, Label: "3619: Tooth"}, {Value: 0xe24, Label: "3620: Ring"}, {Value: 1, Label: "1: Sword"}}}
 	d, err := objectEdits(t, e).project(objectEdits(t, e).model)
@@ -67,7 +72,7 @@ func TestScriptParameterChoicesAndTypedBytes(t *testing.T) {
 		name        string
 	}{
 		{"unit", 4, 0, 1002, 11, "Nobody (class key 40), unit 11 at 15,14"},
-		{"group", 2, 1, 2, 21, "Group 21 (units: 1)"},
+		{"group", 2, 1, 5, 21, "Group 21 (units: 1)"},
 		{"player", 3, 2, 2, 2, "Player 2: New Player 2"},
 		{"structure", 9, 3, 2, 2, "Structure 2: kind 1"},
 		{"item", 8, 4, 3, 12, "12: Ring"},

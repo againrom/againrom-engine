@@ -87,6 +87,11 @@ type ScriptRefs struct {
 	HasCompanion bool
 	Roles        map[uint32]sim.EntityID
 	Roster       bool
+	// PartyHeroes says the party group value (scriptprofile.PartyHeroesGroup)
+	// resolves: the binding saw a party on a map whose player capacity is one.
+	// Without it a node naming that value carries no group, as an unresolved
+	// hero-band value carries no unit.
+	PartyHeroes bool
 	// AbsentHero says the main hero role (10001) is deliberately bound to
 	// nobody, a guest mission whose party leaves him out. A check naming it
 	// is false and never fires its trigger; an action naming it does nothing.
@@ -805,7 +810,7 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 			// names two, and taking the first is what a node carrying a second
 			// would get from a forward-reading builder.
 			if !b.groupSeen {
-				b.group, b.hasGroup, b.groupSeen = v, true, true
+				b.group, b.hasGroup, b.groupSeen = v, v != scriptprofile.PartyHeroesGroup || refs.PartyHeroes, true
 			}
 		case t == typePlayer:
 			// CARRIED like the group above and on the same terms — the roster

@@ -492,7 +492,31 @@ func scriptCoordinateAllowed(view *alm.Map, ops scriptprofile.Ops, k mapedit.Kin
 	if err != nil {
 		return err
 	}
-	return scriptSlotAllowed(view, ops, scriptNodes(sc, k)[index].Type[slot], value)
+	node := scriptNodes(sc, k)[index]
+	if err := scriptSlotAllowed(view, ops, node.Type[slot], value); err != nil {
+		return err
+	}
+	node.Value[slot] = uint32(value)
+	return scriptGroupOrderAllowed(ops, k == mapedit.KindCondition, node.Opcode, node.Type, node.Value)
+}
+
+// scriptGroupOrderAllowed refuses a group command that names Main Heroes or a
+// Player's group. Each order is carried out through the Group record that
+// holds a unit, and neither value is such a Group, so no order is carried out
+// through it; a count, a stop and the other group nodes still take both.
+func scriptGroupOrderAllowed(ops scriptprofile.Ops, condition bool, opcode uint32, types, values [10]uint32) error {
+	if row, ok := scriptprofile.GroupRow(ops); condition || !ok || row.ID != opcode {
+		return nil
+	}
+	for slot, t := range types {
+		if t == mapload.ScriptGroup {
+			if scriptprofile.ReservedGroup(values[slot]) {
+				return wordErr("editor.err.groupordervalue", values[slot])
+			}
+			return nil
+		}
+	}
+	return nil
 }
 
 // scriptParamAllowed is the parameter check of the narrower node write: the

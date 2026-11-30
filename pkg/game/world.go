@@ -1067,6 +1067,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 	// Start.IDs is parallel to the entering party. Later joiners are added by
 	// syncJoinedHeroes; guardedCharacterLost reads their current ownership.
 	mw.mission.guarded = guardedEntities(ms.Party, ms.Start.IDs)
+	mw.world.SetMainHeroes(mapload.MainHeroIDs(ms.Party, ms.Start.IDs))
 	// A restored world may already contain a map actor handed to the player.
 	// Discover it before the inventory and first post-open projection are built;
 	// the save's party prefix deliberately did not mint it a second time.
@@ -1252,6 +1253,7 @@ func (mw *mapWorld) syncJoinedHeroes() {
 	}
 	mw.mission.state.Party = party
 	mw.mission.state.Start.IDs = ids
+	mw.world.SetMainHeroes(mapload.MainHeroIDs(party, ids))
 	for i := first; i < len(party) && i < len(ids); i++ {
 		id := ids[i]
 		member := &mw.mission.party[i]

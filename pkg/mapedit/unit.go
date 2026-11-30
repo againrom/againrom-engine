@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/scriptprofile"
 )
 
 // UnitCount returns the number of type-6 records in the map, and zero on a map
@@ -118,13 +119,18 @@ func (e *Editor) HighestGroup() (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	highest, err := e.highestScriptTarget(paramGroup, 1<<32)
+	// Ids above PlayerGroupBase hold the values a script reads as a set of
+	// units; an imported unit that carries one is shadowed by that meaning and
+	// leaves the counter below it, so a fresh id is never one of them.
+	highest, err := e.highestScriptTarget(paramGroup, uint64(scriptprofile.PlayerGroupBase)+1)
 	if err != nil {
 		return 0, err
 	}
 	out := uint64(highest)
 	for _, u := range m.Units {
-		out = max(out, uint64(u.GroupID))
+		if u.GroupID <= scriptprofile.PlayerGroupBase {
+			out = max(out, uint64(u.GroupID))
+		}
 	}
 	return out, nil
 }

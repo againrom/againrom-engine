@@ -5,6 +5,7 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/data"
+	"againrom/pkg/sim"
 )
 
 type MembershipKind uint8
@@ -48,7 +49,24 @@ func (m Membership) Matches(kind MembershipKind, id int) bool {
 func (m Membership) Hired() bool { return m.Is(TavernMember) || m.Is(CampaignMember) }
 
 // Hired recognizes tavern and campaign hires; script companions are full heroes.
-func (p PartyMember) Hired() bool      { return p.Membership().Hired() }
+func (p PartyMember) Hired() bool { return p.Membership().Hired() }
+
+// MainHero reports a permanent party member: a player character that is not a
+// tavern or campaign hire. The main hero and the companions are; mercenaries
+// are not.
+func (p PartyMember) MainHero() bool { return p.PlayerCharacter && !p.Hired() }
+
+// MainHeroIDs are the entities of the party's main heroes; ids is parallel to
+// party.
+func MainHeroIDs(party []PartyMember, ids []sim.EntityID) []sim.EntityID {
+	var out []sim.EntityID
+	for i, p := range party {
+		if i < len(ids) && p.MainHero() {
+			out = append(out, ids[i])
+		}
+	}
+	return out
+}
 func (p PartyMember) UnitMember() bool { return p.Membership().Units }
 func (p PartyMember) TavernType() uint8 {
 	if m := p.Membership(); m.Is(TavernMember) {

@@ -167,6 +167,9 @@ func (s *mapInspectionEdits) setParameterWords(k mapedit.Kind, index int, values
 			return nil, err
 		}
 	}
+	if err := scriptGroupOrderAllowed(profile.Ops, condition, opcode, types, vals); err != nil {
+		return nil, err
+	}
 	return s.change(func(m *mapedit.Editor) (bool, error) {
 		mark := m.Mark()
 		for _, v := range named {

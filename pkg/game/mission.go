@@ -287,7 +287,7 @@ func campaignScriptPartyRefs(m *alm.Map, table *mapload.Table, party []mapload.P
 	if len(party) == 0 || m != nil && m.Meta.Word70 > 1 {
 		return refs
 	}
-	refs.Roster = true
+	refs.Roster, refs.PartyHeroes = true, true
 	refs.AbsentHero = table != nil && table.GuestHero != nil
 	traits := make([]data.HeroTraits, len(placed))
 	for i, a := range placed {

@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/scriptprofile"
 )
 
 // FieldCheck names the reference check a host runs on a set value beyond the
@@ -32,6 +33,7 @@ const (
 	CheckUnitNPC
 	CheckUnitFacing // a choice: 0 the constructor's draw, 1..8 a direction clockwise from north
 	CheckCellSpell  // a trap's spell: the profile's cell move, a teleport's event, is refused
+	CheckUnitGroup  // a group id outside the values a script reads as a set of units (no authored group)
 )
 
 // Field is one settable field of a record, at a record-relative
@@ -84,7 +86,7 @@ var unitFields = []Field{
 	{Key: "tier", Label: "Tier", Offset: alm.UnitSubID, Width: 2, Min: 0, Max: math.MaxUint16},
 	{Key: "definition", Label: "Human definition (0 = class)", Offset: alm.UnitDefinition, Width: 4, Min: 0, Max: math.MaxUint32},
 	{Key: "hp", Label: "Hit points (-1 = default)", Offset: alm.UnitHP, Width: 2, Signed: true, Min: math.MinInt16, Max: math.MaxInt16},
-	{Key: "group", Label: "Group id (0 = none)", Offset: alm.UnitGroup, Width: 4, Min: 0, Max: math.MaxUint32},
+	{Key: "group", Label: "Group id (0 = none)", Offset: alm.UnitGroup, Width: 4, Min: 0, Max: math.MaxUint32, Check: CheckUnitGroup},
 	// The override block the spawner stores after the constructor
 	// (UNIT-PLACE-034, UNIT-PLACESKILL-086, UNIT-PLACERESIST-087): a byte is
 	// absent at 0, the mana word at -1.
@@ -127,7 +129,7 @@ var unitCardFields = []Field{
 	{Key: "sub", Label: "editor.card.sub", Offset: alm.UnitSubID, Width: 2, Min: 0, Max: math.MaxUint16},
 	{Key: "owner", Label: "editor.plain.owner", Offset: alm.UnitOwner, Width: 4, Min: 0, Max: math.MaxUint32},
 	{Key: "unitid", Label: "editor.card.unitid", Offset: alm.UnitID, Width: 2, Min: 0, Max: math.MaxUint16},
-	{Key: "group", Label: "editor.unit.field.group", Offset: alm.UnitGroup, Width: 4, Min: 0, Max: math.MaxUint32},
+	{Key: "group", Label: "editor.unit.field.group", Offset: alm.UnitGroup, Width: 4, Min: 0, Max: math.MaxUint32, Check: CheckUnitGroup},
 	{Key: "flags", Label: "editor.second.unit.flags", Offset: alm.UnitFlags, Width: 4, Min: 0, Max: math.MaxUint32},
 	{Key: "definition", Label: "editor.second.unit.definition", Offset: alm.UnitDefinition, Width: 4, Min: 0, Max: math.MaxUint32},
 	{Key: "hp", Label: "editor.second.unit.hp", Offset: alm.UnitHP, Width: 2, Signed: true, Min: math.MinInt16, Max: math.MaxInt16},
@@ -273,6 +275,9 @@ func (e *Editor) SetFields(k Kind, i int, sets ...FieldSet) error {
 		seen[set.Key] = true
 		if set.Value < f.Min || set.Value > f.Max {
 			return fmt.Errorf("mapedit: %s %d is outside %d..%d", f.Label, set.Value, f.Min, f.Max)
+		}
+		if f.Check == CheckUnitGroup && scriptprofile.ReservedGroup(uint32(set.Value)) {
+			return fmt.Errorf("mapedit: %s %d is a value a script reads as a set of units", f.Label, set.Value)
 		}
 		if f.Offset >= len(next) && set.Value == 0 {
 			return fmt.Errorf("mapedit: %s 0 adds nothing", f.Label)

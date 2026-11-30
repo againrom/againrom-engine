@@ -20,6 +20,7 @@ import (
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/namefold"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -1416,8 +1417,13 @@ func checkScriptReference(check mapedit.FieldCheck, m *alm.Map, value int64, bin
 		}
 		return wordErr("editor.err.manystructid", value, matches)
 	}
-	if matches > 0 {
+	if matches > 0 || value == int64(scriptprofile.PartyHeroesGroup) {
 		return nil
+	}
+	if value > 0 && value <= 0xffffffff {
+		if player, ok := scriptprofile.PlayerGroupOf(uint32(value)); ok {
+			return rosterSlotError(m, player)
+		}
 	}
 	return wordErr("editor.err.nogroup", value)
 }

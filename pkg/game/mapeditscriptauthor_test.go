@@ -46,6 +46,14 @@ func scriptWindowAdd(t *testing.T, e *ui.MapEditor, kind string) int {
 
 func scriptWindowSet(t *testing.T, e *ui.MapEditor, kind string, index int, key, value string) {
 	t.Helper()
+	if err := scriptWindowTry(t, e, kind, index, key, value); err != nil {
+		t.Fatalf("%s %d %s=%s: %v", kind, index, key, value, err)
+	}
+}
+
+// scriptWindowTry is scriptWindowSet that answers the editor's refusal.
+func scriptWindowTry(t *testing.T, e *ui.MapEditor, kind string, index int, key, value string) error {
+	t.Helper()
 	if !e.Select(recordOf(e.Document(), kind, index), false) {
 		t.Fatalf("no %s %d", kind, index)
 	}
@@ -75,9 +83,11 @@ func scriptWindowSet(t *testing.T, e *ui.MapEditor, kind string, index int, key,
 		_ = e.Key("backspace")
 	}
 	e.TextInput(value)
-	if err := e.Key("enter"); err != nil {
-		t.Fatalf("%s %d %s=%s: %v", kind, index, key, value, err)
+	err := e.Key("enter")
+	if err != nil {
+		_ = e.Key("escape")
 	}
+	return err
 }
 
 func scriptWindowScenario(t *testing.T, e *ui.MapEditor) {

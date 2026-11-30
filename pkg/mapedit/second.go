@@ -105,7 +105,7 @@ var secondUnitFields = []Field{
 	{Key: "hp", Label: "editor.second.unit.hp", Offset: alm.SecondUnitHP, Width: 2, Signed: true, Min: -1, Max: math.MaxInt16},
 	{Key: "hpmax", Label: "editor.second.unit.hpmax", Offset: alm.SecondUnitHPMax, Width: 2, Signed: true, Min: -1, Max: math.MaxInt16},
 	{Key: "flags", Label: "editor.second.unit.flags", Offset: alm.SecondUnitFlags, Width: 4, Min: 0, Max: math.MaxUint32},
-	{Key: "group", Label: "editor.unit.field.group", Offset: alm.SecondUnitGroup, Width: 4, Min: 0, Max: math.MaxUint32},
+	{Key: "group", Label: "editor.unit.field.group", Offset: alm.SecondUnitGroup, Width: 4, Min: 0, Max: math.MaxUint32, Check: CheckUnitGroup},
 	{Key: "field08", Label: "editor.second.unit.lookup", Offset: alm.SecondUnitClass, Width: 2, Signed: true, Min: math.MinInt16, Max: math.MaxInt16},
 	{Key: "field0a", Label: "editor.second.unit.word0a", Offset: alm.SecondUnitField0A, Width: 2, Min: 0, Max: math.MaxUint16},
 	{Key: "field10", Label: "editor.second.unit.offers", Offset: alm.SecondUnitFlags10, Width: 4, Min: 0, Max: math.MaxUint32},

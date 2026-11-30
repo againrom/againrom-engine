@@ -14,7 +14,7 @@ import (
 // editorOutputDigest hashes every byte image, field list and error in the
 // scripted editor session, including the conditionless drop trigger's
 // nonzero first left ID.
-const editorOutputDigest = "c144da7687a1a703eda4f66843445529956b6b691c77da8cb1a0ba7ef9460adf"
+const editorOutputDigest = "fe5758e0ca28f63cc89268ccbab70546dd98087d3b3fe01cb08233afb108bb31"
 
 func TestEditorOutputKeepsItsBytes(t *testing.T) {
 	e, err := mapedit.NewMap(alm.DefaultNewMap())

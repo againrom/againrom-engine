@@ -2229,6 +2229,13 @@ func (w *World) scriptItemHolder(in ScriptInstant) (int, bool) {
 
 // cmdGroupOrder dispatches opcode 6 against the Group registry.
 func (w *World) cmdGroupOrder(in ScriptInstant) {
+	// Every order lives in a registry Group's own words and each member decides
+	// from the Group that holds it; the set a reserved value names is no Group
+	// of the registry and holds no order, so no order is carried through it and
+	// the editor refuses to write one.
+	if in.HasGroup && scriptprofile.ReservedGroup(in.Group) {
+		return
+	}
 	if in.HasGroup && in.Args[0] == int32(orderRoam) {
 		w.cmdGroupRoam(in.Group)
 		return
