@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -242,6 +243,36 @@ func writeStrings(rel string, source []byte, d Data) ([]byte, error) {
 		return nil, fmt.Errorf("%s is not a strings file", rel)
 	}
 	want := d.Strings[parts[1]]
+	return writeRowFile(source, want, rowFile[Strings]{
+		parse: func(data []byte) (Strings, error) { return ParseStrings(rel, data) },
+		rows:  stringsRows,
+		wrap: func(err error) error {
+			var held *ItemFileError
+			if errors.As(err, &held) {
+				return err
+			}
+			return &ItemFileError{File: rel, Msg: err.Error()}
+		},
+		mismatch: "the written pairs do not read back as the pairs given",
+		write: func(source []byte, _, _ []sourceRow) ([]byte, error) {
+			return layStrings(rel, source, want)
+		},
+	})
+}
+
+// stringsRows is the pairs of a strings file as the row shell sees them: one
+// unnamed table per key, in key order.
+func stringsRows(s Strings) ([]sourceRow, error) {
+	out := make([]sourceRow, 0, len(s))
+	for _, k := range slices.Sorted(maps.Keys(s)) {
+		out = append(out, sourceRow{identity: k, pairs: []missionPair{{k, s[k]}}})
+	}
+	return out, nil
+}
+
+// layStrings is the text of the strings file at rel over source with the
+// pairs of want laid as writeStrings states.
+func layStrings(rel string, source []byte, want Strings) ([]byte, error) {
 	before, err := ParseStrings(rel, source)
 	if err != nil {
 		return nil, err
@@ -314,13 +345,6 @@ func writeStrings(rel string, source []byte, d Data) ([]byte, error) {
 			return nil, &ItemFileError{File: rel, Msg: err.Error()}
 		}
 		out += row
-	}
-	back, err := ParseStrings(rel, []byte(out))
-	if err != nil {
-		return nil, err
-	}
-	if !maps.Equal(back, want) {
-		return nil, &ItemFileError{File: rel, Msg: "the written pairs do not read back as the pairs given"}
 	}
 	return []byte(out), nil
 }

@@ -19,7 +19,7 @@ func TestWriteDialogueReadsBackEqualThroughTheLoader(t *testing.T) {
 		t.Fatal(err)
 	}
 	back, err := ParseDialogue("elder.toml", out)
-	if err != nil || !SameDialogue(d, back) {
+	if err != nil || !sameRows(dialogueRows(d), dialogueRows(back)) {
 		t.Fatalf("the written file reads back %v, %+v", err, back)
 	}
 	named := Dialogue{File: "named.toml", Nodes: []DialogueNode{
@@ -32,7 +32,7 @@ func TestWriteDialogueReadsBackEqualThroughTheLoader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if back, err = ParseDialogue("named.toml", out); err != nil || !SameDialogue(named, back) {
+	if back, err = ParseDialogue("named.toml", out); err != nil || !sameRows(dialogueRows(named), dialogueRows(back)) {
 		t.Fatalf("the named file reads back %v, %+v\n%s", err, back, out)
 	}
 }
@@ -49,7 +49,7 @@ func TestDialogueKeepsASpeakerHeroVariantsAndAContinuation(t *testing.T) {
 		t.Fatal(err)
 	}
 	back, err := ParseDialogue("v.toml", out)
-	if err != nil || !SameDialogue(d, back) {
+	if err != nil || !sameRows(dialogueRows(d), dialogueRows(back)) {
 		t.Fatalf("reads back %v, %+v\n%s", err, back, out)
 	}
 	n := back.Nodes[0]

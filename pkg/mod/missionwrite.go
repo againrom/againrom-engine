@@ -422,10 +422,13 @@ func pairMap(r sourceRow) map[string]string {
 // rowFile is what one row file's writer passes the shared write shell: how the
 // file is read into its records of type T, how those records become rows, and
 // the text of the error when the written file does not read back as given.
-// wrap, when set, is applied to every error before the read-back check. pad,
-// when set, is the key column of a new row. plan, when set, gives the rows the
-// file holds and the rows it is to hold in place of the source read and the
-// rows given; the rows read back are checked against the second.
+// wrap, when set, is applied to every error of the shell: the file's own
+// context. pad, when set, is the key column of a new row. plan, when set,
+// gives the rows the file holds and the rows it is to hold in place of the
+// source read and the rows given, for a file whose rows are not all the
+// source's; the rows read back are checked against the second. write, when
+// set, is the file's own layout of those rows over the source in place of
+// writeRows; pad does not apply to it.
 type rowFile[T any] struct {
 	parse    func([]byte) (T, error)
 	rows     func(T) ([]sourceRow, error)
@@ -433,6 +436,7 @@ type rowFile[T any] struct {
 	wrap     func(error) error
 	pad      func(string) string
 	plan     func(source []byte) (was, after []sourceRow, err error)
+	write    func(source []byte, was, after []sourceRow) ([]byte, error)
 }
 
 // writeRowFile is the one shell of the row files' writers: source read, made
@@ -467,7 +471,13 @@ func writeRowFile[T any](source []byte, given T, f rowFile[T]) ([]byte, error) {
 	if pad == nil {
 		pad = func(key string) string { return key }
 	}
-	out, err := writeRows(source, was, after, pad)
+	write := func(source []byte, was, after []sourceRow) ([]byte, error) {
+		return writeRows(source, was, after, pad)
+	}
+	if f.write != nil {
+		write = f.write
+	}
+	out, err := write(source, was, after)
 	if err != nil {
 		return nil, fail(err)
 	}
@@ -480,7 +490,7 @@ func writeRowFile[T any](source []byte, given T, f rowFile[T]) ([]byte, error) {
 		return nil, fail(err)
 	}
 	if !sameRows(again, after) {
-		return nil, errors.New(f.mismatch)
+		return nil, fail(errors.New(f.mismatch))
 	}
 	return out, nil
 }

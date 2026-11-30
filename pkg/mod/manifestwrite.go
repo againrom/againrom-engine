@@ -3,6 +3,7 @@ package mod
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -45,6 +46,79 @@ func WriteManifest(source []byte, values map[string]any) ([]byte, error) {
 			return nil, fmt.Errorf("%s: unsupported manifest value %T", key, value)
 		}
 	}
+	return writeRowFile(source, encoded, rowFile[map[string]string]{
+		parse: func(data []byte) (map[string]string, error) { return manifestValues(data) },
+		rows:  manifestValueRows,
+		plan: func(source []byte) ([]sourceRow, []sourceRow, error) {
+			held, err := manifestValues(source)
+			if err != nil {
+				return nil, nil, err
+			}
+			was, err := manifestValueRows(held)
+			if err != nil {
+				return nil, nil, err
+			}
+			maps.Copy(held, encoded)
+			after, err := manifestValueRows(held)
+			return was, after, err
+		},
+		mismatch: "mod.toml: the written values do not read back as the values given",
+		write: func(source []byte, _, _ []sourceRow) ([]byte, error) {
+			return layManifest(source, maps.Clone(encoded))
+		},
+	})
+}
+
+// manifestValues is the top-level pairs of a mod.toml, each key with its
+// value as the file writes it.
+func manifestValues(data []byte) (map[string]string, error) {
+	tables, err := parseTOMLWith(data, tomlOptions{})
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, p := range tables[0].pairs {
+		out[p.key] = tomlText(p.val)
+	}
+	return out, nil
+}
+
+// tomlText is v as the writers write it: a string quoted, a list of strings
+// as writeStringList does.
+func tomlText(v tomlValue) string {
+	switch v.kind {
+	case tomlString:
+		if q, err := writeString(v.str); err == nil {
+			return q
+		}
+		return strconv.Quote(v.str)
+	case tomlInt:
+		return strconv.FormatInt(v.num, 10)
+	case tomlBool:
+		return strconv.FormatBool(v.flag)
+	}
+	parts := make([]string, 0, len(v.list)+len(v.tbl))
+	for _, e := range v.list {
+		parts = append(parts, tomlText(e))
+	}
+	for _, p := range v.tbl {
+		parts = append(parts, p.key+" = "+tomlText(p.val))
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+// manifestValueRows is the values of a mod.toml as the row shell sees them:
+// one unnamed table of its pairs.
+func manifestValueRows(values map[string]string) ([]sourceRow, error) {
+	row := sourceRow{identity: "mod.toml"}
+	for _, k := range slices.Sorted(maps.Keys(values)) {
+		row.pairs = append(row.pairs, missionPair{k, values[k]})
+	}
+	return []sourceRow{row}, nil
+}
+
+// layManifest is source with the encoded values set and the rest kept.
+func layManifest(source []byte, encoded map[string]string) ([]byte, error) {
 	tables, err := parseTOMLWith(source, tomlOptions{})
 	if err != nil {
 		return nil, err

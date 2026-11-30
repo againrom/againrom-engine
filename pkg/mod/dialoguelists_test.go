@@ -76,7 +76,7 @@ func TestDialogueListsRunOverLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !SameDialogue(one, wrapped) {
+	if !sameRows(dialogueRows(one), dialogueRows(wrapped)) {
 		t.Fatalf("the wrapped lists read %+v, want %+v", wrapped.Nodes[0].Replies[0], one.Nodes[0].Replies[0])
 	}
 	if got := wrapped.Nodes[0].Replies[0].Text.Words("en"); got != "b # [not a comment]" {

@@ -661,15 +661,62 @@ func townMapPoint(file string, p tomlPair) (town.MapPoint, error) {
 // rows, rows of a tavern catalog, follows as a table of its building with
 // its key and the fields it holds, written by the row file shell.
 func WriteTowns(head []string, entries []town.Entry, rows ...town.OfferRow) ([]byte, error) {
-	var b strings.Builder
+	var comments strings.Builder
 	for _, l := range head {
 		if strings.ContainsAny(l, "\r\n") {
 			return nil, fmt.Errorf("a comment line of %s holds a line break", TownsFile)
 		}
-		b.WriteString(strings.TrimRight("# "+l, " ") + "\n")
+		comments.WriteString(strings.TrimRight("# "+l, " ") + "\n")
 	}
+	given := TownData{Records: make([]TownRecord, len(entries))}
 	for i, e := range entries {
-		if i > 0 || len(head) > 0 {
+		rec := TownRecord{Entry: e}
+		for _, k := range townKeys {
+			_, ok, err := k.write(e)
+			if err != nil {
+				return nil, fmt.Errorf("town %d: %s: %w", e.ID, k.name, err)
+			}
+			if ok {
+				rec.Fields = append(rec.Fields, PatchField{Name: k.name})
+				continue
+			}
+			// A value the file writes no line for is lost when read back.
+			var held town.Entry
+			k.copy(&held, e)
+			if !sameTownEntry(held, town.Entry{}) {
+				return nil, fmt.Errorf("town %d of the written %s does not read back as its entry: %s has no line", e.ID, TownsFile, k.name)
+			}
+		}
+		rec.Fields = append(rec.Fields, PatchField{Name: OffField})
+		given.Records[i] = rec
+	}
+	for _, r := range rows {
+		given.Offers = append(given.Offers, OfferRecordOf(town.TavernTable.Of(r), r, false))
+	}
+	return writeRowFile([]byte(comments.String()), given, rowFile[TownData]{
+		parse: func(data []byte) (TownData, error) {
+			records, offers, err := ParseTowns("", TownsFile, data)
+			return TownData{Records: records, Offers: offers}, err
+		},
+		rows:     townDataRows,
+		mismatch: "the written " + TownsFile + " does not read back as the entries and rows given",
+		wrap: func(err error) error {
+			return fmt.Errorf("the written %s does not read back: %w", TownsFile, err)
+		},
+		write: func(source []byte, _, _ []sourceRow) ([]byte, error) {
+			return layTowns(source, entries, given.Offers)
+		},
+	})
+}
+
+// layTowns is the towns file of comments, the source, with one [[town]]
+// table per entry and the offer tables after them, in the layout WriteTowns
+// states.
+func layTowns(comments []byte, entries []town.Entry, offers []OfferRecord) ([]byte, error) {
+	var b strings.Builder
+	b.Write(comments)
+	for i, e := range entries {
+		if i > 0 || len(comments) > 0 {
 			b.WriteString("\n")
 		}
 		fmt.Fprintf(&b, "[[town]]\n%-11s = %d\n", "id", e.ID)
@@ -684,43 +731,12 @@ func WriteTowns(head []string, entries []town.Entry, rows ...town.OfferRow) ([]b
 		}
 		fmt.Fprintf(&b, "%-11s = false\n", OffField)
 	}
-	offers := make([]OfferRecord, len(rows))
-	for i, r := range rows {
-		offers[i] = OfferRecordOf(town.TavernTable.Of(r), r, false)
-	}
 	if len(offers) > 0 && b.Len() > 0 {
 		b.WriteString("\n")
 	}
 	out := []byte(b.String())
 	if len(offers) > 0 {
-		var err error
-		if out, err = WriteOfferRows(out, nil, offers); err != nil {
-			return nil, err
-		}
-	}
-	records, back, err := ParseTowns("", TownsFile, out)
-	if err != nil {
-		return nil, fmt.Errorf("the written %s does not read back: %w", TownsFile, err)
-	}
-	if len(records) != len(entries) {
-		return nil, fmt.Errorf("the written %s reads back %d towns, not %d", TownsFile, len(records), len(entries))
-	}
-	for i, r := range records {
-		var got town.Entry
-		r.Apply(&got)
-		if r.Off || !sameTownEntry(got, entries[i]) {
-			return nil, fmt.Errorf("town %d of the written %s does not read back as its entry", entries[i].ID, TownsFile)
-		}
-	}
-	if len(back) != len(rows) {
-		return nil, fmt.Errorf("the written %s reads back %d offer rows, not %d", TownsFile, len(back), len(rows))
-	}
-	for i, r := range back {
-		var got town.OfferRow
-		r.Apply(&got)
-		if r.Off || !got.Equal(rows[i]) {
-			return nil, fmt.Errorf("row %v of the written %s does not read back as its row", town.TavernTable.Key(rows[i]), TownsFile)
-		}
+		return WriteOfferRows(out, nil, offers)
 	}
 	return out, nil
 }

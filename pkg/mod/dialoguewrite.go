@@ -15,6 +15,55 @@ func WriteDialogue(d Dialogue) ([]byte, error) {
 	if issues := CheckDialogue(d, 0, d.NamedNodes()); len(issues) != 0 {
 		return nil, fmt.Errorf("dialogue %s: %s", d.File, issues[0].Text())
 	}
+	return writeRowFile(nil, d, rowFile[Dialogue]{
+		parse:    func(data []byte) (Dialogue, error) { return ParseDialogue(d.File, data) },
+		rows:     func(x Dialogue) ([]sourceRow, error) { return dialogueRows(x), nil },
+		mismatch: "written file does not read back as given",
+		wrap:     func(err error) error { return fmt.Errorf("dialogue %s: %w", d.File, err) },
+		plan: func([]byte) ([]sourceRow, []sourceRow, error) {
+			return nil, dialogueRows(d), nil
+		},
+		write: func([]byte, []sourceRow, []sourceRow) ([]byte, error) { return layDialogue(d) },
+	})
+}
+
+// dialogueRows is d as the row shell sees it: a table per node and per reply
+// in file order, each with the values the file holds for it. A speaker is a
+// value of a node that speaks, a mark of a reply that is once.
+func dialogueRows(d Dialogue) []sourceRow {
+	var out []sourceRow
+	text := func(prefix string, t DialogueText, p []missionPair) []missionPair {
+		for _, l := range locale.All() {
+			if s, ok := t[l.Code]; ok {
+				p = append(p, missionPair{prefix + l.Code, s})
+			}
+		}
+		return p
+	}
+	for _, n := range d.Nodes {
+		p := []missionPair{{"id", strconv.Itoa(n.ID)}, {"name", n.Name}, {"next", strconv.Itoa(n.Next)}}
+		if n.Speaks {
+			p = append(p, missionPair{"speaker", strconv.Itoa(n.Speaker)})
+		}
+		p = text("", n.Text, p)
+		for _, key := range DialogueVariantKeys() {
+			p = text(key+"_", n.Variants[key], p)
+		}
+		out = append(out, sourceRow{table: "node", pairs: p})
+		for _, r := range n.Replies {
+			p := []missionPair{{"next", strconv.Itoa(r.Next)}, {"once", strconv.FormatBool(r.Once)}, {"disabled", strconv.FormatBool(r.Disabled)},
+				{"when", fmt.Sprint(r.When)}, {"do", fmt.Sprint(r.Do)}}
+			if r.Once {
+				p = append(p, missionPair{"mark", strconv.Itoa(r.Mark)})
+			}
+			out = append(out, sourceRow{table: "reply", pairs: text("", r.Text, p)})
+		}
+	}
+	return out
+}
+
+// layDialogue is the text of d in the file's layout.
+func layDialogue(d Dialogue) ([]byte, error) {
 	var b strings.Builder
 	for i, n := range d.Nodes {
 		if i > 0 {
@@ -78,15 +127,7 @@ func WriteDialogue(d Dialogue) ([]byte, error) {
 			}
 		}
 	}
-	out := []byte(b.String())
-	back, err := ParseDialogue(d.File, out)
-	if err != nil {
-		return nil, fmt.Errorf("dialogue %s: written file does not read back: %w", d.File, err)
-	}
-	if !SameDialogue(d, back) {
-		return nil, fmt.Errorf("dialogue %s: written file does not read back as given", d.File)
-	}
-	return out, nil
+	return []byte(b.String()), nil
 }
 
 // writeDialogueText writes the languages of t in the table's order.
@@ -101,43 +142,6 @@ func writeDialogueText(b *strings.Builder, t DialogueText) error {
 		}
 	}
 	return nil
-}
-
-// SameDialogue reports that a and b hold the same nodes and replies, leaving
-// out the file name and the source lines.
-func SameDialogue(a, b Dialogue) bool {
-	return slices.EqualFunc(a.Nodes, b.Nodes, func(x, y DialogueNode) bool {
-		return x.ID == y.ID && x.Name == y.Name && sameText(x.Text, y.Text) &&
-			x.Speaks == y.Speaks && (!x.Speaks || x.Speaker == y.Speaker) && x.Next == y.Next && sameVariants(x.Variants, y.Variants) &&
-			slices.EqualFunc(x.Replies, y.Replies, func(r, s DialogueReply) bool {
-				return r.Next == s.Next && r.Once == s.Once && (!r.Once || r.Mark == s.Mark) && r.Disabled == s.Disabled &&
-					sameText(r.Text, s.Text) && slices.Equal(r.When, s.When) && slices.Equal(r.Do, s.Do)
-			})
-	})
-}
-
-func sameVariants(a, b map[string]DialogueText) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if w, ok := b[k]; !ok || !sameText(v, w) {
-			return false
-		}
-	}
-	return true
-}
-
-func sameText(a, b DialogueText) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for k, v := range a {
-		if w, ok := b[k]; !ok || w != v {
-			return false
-		}
-	}
-	return true
 }
 
 // DialogueRule names a check of CheckDialogue.
