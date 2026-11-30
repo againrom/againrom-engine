@@ -1,6 +1,10 @@
 package sav
 
-import "testing"
+import (
+	"testing"
+
+	"againrom/pkg/scriptprofile"
+)
 
 func TestSessionStateCarriesRegistersAndRawRegions(t *testing.T) {
 	f := open(t, standard())
@@ -50,7 +54,7 @@ func TestSessionStateCarriesRegistersAndRawRegions(t *testing.T) {
 // one width fails here instead of silently opening or closing a gap.
 func TestSessionBlockLayoutAccountsForEveryByte(t *testing.T) {
 	const (
-		diplomacyLen = diplomacySide * diplomacySide
+		diplomacyLen = scriptprofile.FirstPlayers * scriptprofile.FirstPlayers
 		prefixGap    = sessDiplomacy - (sessRawMid + rawMidLen) // +0xa9bc..+0xa9c4
 		tailGap      = sessWon - (sessDiplomacy + diplomacyLen) // u8 +0xa48, u8 +0xa49, u32 +0xa4c
 		middleGap    = sessLose - (sessWon + 4)                 // the unnamed +0xb3b0 dword

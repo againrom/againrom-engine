@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"againrom/pkg/scriptprofile"
 )
 
 // engineTownDocument is an engine town document in the first game's
@@ -368,10 +370,10 @@ func TestSecondMissionSessionHoldsTheWorldsSight(t *testing.T) {
 	stances(&two.World.Session.Diplomacy)
 	want = two.World.Session.Diplomacy
 	want[2][2], want[3][3], want[3][2] = 0x12, 0x12, 0x11
-	secondForm.sight(&two, diplomacySide, sees)
+	secondForm.sight(&two, scriptprofile.FirstPlayers, sees)
 	diff("two Players", two.World.Session.Diplomacy, want)
 	firstGame := two.World.Session.Diplomacy
-	(&documentForm{}).sight(&two, diplomacySide, sees)
+	(&documentForm{}).sight(&two, scriptprofile.FirstPlayers, sees)
 	diff("a form with no sight bit", two.World.Session.Diplomacy, firstGame)
 }
 

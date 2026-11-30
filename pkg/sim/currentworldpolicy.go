@@ -15,11 +15,13 @@ type WideFormations [scriptprofile.MaxPlayers - firstWidth]uint8
 // formationPolicy splits the World's formation modes into the policy's two
 // fields.
 func (w *World) formationPolicy() ([firstWidth]uint8, *WideFormations) {
-	first, wide := [firstWidth]uint8(w.formations[:firstWidth]), WideFormations(w.formations[firstWidth:])
-	for i := firstWidth; i < int(w.players()); i++ {
-		if w.formations[i] != formationDefault {
-			return first, &wide
-		}
+	var first [firstWidth]uint8
+	var wide WideFormations
+	v, s := playerVectors[vectorFormation], w.playerSlots()
+	v.putRange(s, first[:], 0, firstWidth)
+	v.putRange(s, wide[:], firstWidth, scriptprofile.MaxPlayers)
+	if !v.idleRange(s, firstWidth, int(w.players())) {
+		return first, &wide
 	}
 	return first, nil
 }
@@ -236,9 +238,10 @@ func (w *World) restoreCurrentPolicy(p CurrentWorldPolicy) error {
 		}
 	}
 	w.resetFormations()
-	copy(w.formations[:firstWidth], p.Formations[:])
+	formations, slots := playerVectors[vectorFormation], w.playerSlots()
+	formations.getRange(slots, p.Formations[:], 0, firstWidth)
 	if p.WideFormations != nil && w.players() > firstWidth {
-		copy(w.formations[firstWidth:w.players()], p.WideFormations[:])
+		formations.getRange(slots, p.WideFormations[:], firstWidth, int(w.players()))
 	}
 	if !p.GroupCarrier && w.savedGroups.FormationsPresent {
 		for _, f := range w.savedGroups.Formations {

@@ -52,9 +52,7 @@ func (w *World) scriptStateSectionLen() int {
 // that builds the state is the canonical one, and re-deriving it in the encoder
 // would be a second place it could be got wrong.
 func (w *World) encodeScriptState(b []byte, off int) int {
-	for i, m := range w.formations[:firstWidth] {
-		b[off+i] = m
-	}
+	playerVectors[vectorFormation].putRange(w.playerSlots(), b[off:off+firstWidth], 0, firstWidth)
 	off += firstWidth
 	binary.LittleEndian.PutUint32(b[off:off+4], uint32(len(w.cellTails)))
 	off += tailCountLen
@@ -90,7 +88,7 @@ func decodeScriptState(data []byte) ([scriptprofile.MaxPlayers]uint8, []cellTail
 			"sim: byte form truncated: the formation block and the cell-tail count need %d byte(s), %d left",
 			off+tailCountLen, len(data))
 	}
-	copy(modes[:firstWidth], data[:firstWidth])
+	playerVectors[vectorFormation].getRange(playerSlots{formations: &modes}, data, 0, firstWidth)
 	n := binary.LittleEndian.Uint32(data[off : off+tailCountLen])
 	off += tailCountLen
 	span := int64(n) * tailRecordLen

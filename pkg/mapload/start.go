@@ -1195,7 +1195,7 @@ func startMissionScripted(m *alm.Map, t *Table, diff Difficulty, party []PartyMe
 		roster = m.Groups
 	}
 	out, err := sim.NewStructuredWorld(Seed, base.Bounds(), sim.ModeCanonical,
-		Planes(m, t), base.Entities(), s, relationFrom(roster, s.Dialect().Profile().Players), base.Sacks(), base.Stock(), base.Spells(),
+		Planes(m, t), base.Entities(), s, relationFor(roster, s), base.Sacks(), base.Stock(), base.Spells(),
 		base.Ghost(), base.Structures())
 	if err != nil {
 		return nil, Start{}, err

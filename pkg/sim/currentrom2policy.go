@@ -26,7 +26,7 @@ type CurrentROM2Policy struct {
 
 // wideStanceLen is how many cells of the second game's relation lie outside
 // the first game's square.
-const wideStanceLen = scriptprofile.SecondPlayers*scriptprofile.SecondPlayers - relationLen
+var wideStanceLen = scriptprofile.OuterCellCount(scriptprofile.SecondPlayers)
 
 func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 	var fields struct {

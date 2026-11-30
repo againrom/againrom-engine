@@ -1,6 +1,10 @@
 package sav
 
-import "fmt"
+import (
+	"fmt"
+
+	"againrom/pkg/scriptprofile"
+)
 
 // Profile is the game a SAV belongs to: the envelope magic, the serializer
 // programmes the one document walk runs and the world-half widths. The two
@@ -138,7 +142,7 @@ type sessionLayout struct {
 var firstSessionLayout = sessionLayout{
 	results: sessTriggerResults, latches: sessTriggerLatches, rawHead: sessRawHead, rawMid: sessRawMid,
 	diplomacy: sessDiplomacy, won: sessWon, lost: sessLose,
-	resultCount: triggerResultCount, diplomacySide: diplomacySide,
+	resultCount: triggerResultCount, diplomacySide: scriptprofile.FirstPlayers,
 }
 
 // secondSessionLayout reads the second game's widths (R2-SESSION-019) with
@@ -148,7 +152,7 @@ var firstSessionLayout = sessionLayout{
 var secondSessionLayout = sessionLayout{
 	results: 0, latches: 4000, rawHead: 5000, rawMid: 5048,
 	diplomacy: 5456, won: 10362, lost: 10370,
-	resultCount: 1000, diplomacySide: 70,
+	resultCount: 1000, diplomacySide: scriptprofile.SecondPlayers,
 }
 
 // profiles are the envelopes Open accepts, by magic.
@@ -195,7 +199,7 @@ func (p *Profile) cellRest() int { return p.cellLen - 2 - p.cellPrefix() }
 func (p *Profile) wideResults() int { return p.session.resultCount - triggerResultCount }
 
 func (p *Profile) wideDiplomacy() int {
-	return p.session.diplomacySide*p.session.diplomacySide - diplomacySide*diplomacySide
+	return scriptprofile.OuterCellCount(p.session.diplomacySide)
 }
 
 // profile is the file's profile; a File built by hand is the first game's.

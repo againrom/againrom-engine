@@ -24,7 +24,6 @@ const (
 
 	triggerResultCount = 100
 	triggerLatchCount  = 1000
-	diplomacySide      = 50
 
 	// rawHeadLen and rawMidLen are the two regions' own widths. Research has
 	// promoted no meaning for either (SAV-SESS-031); this package carries

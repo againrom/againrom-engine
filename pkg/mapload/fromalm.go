@@ -384,7 +384,7 @@ func FromALMRoster(m *alm.Map, t *Table, diff Difficulty) (*sim.World, map[sim.E
 		initialStock = append(initialStock, loadout...)
 	}
 	w, err := sim.NewStructuredWorld(Seed, b, sim.ModeCanonical, Planes(m, t), ents, nil,
-		relationFrom(groups, sim.ScriptROM1.Profile().Players), authoredSacks, initialStock, spellsFor(t),
+		relationFor(groups, nil), authoredSacks, initialStock, spellsFor(t),
 		ghostTemplate(t), Structures(m, t))
 	if err != nil {
 		return nil, nil, err
@@ -760,6 +760,12 @@ func relationFrom(groups []alm.Group, players uint32) sim.Relations {
 		rel.Set(slot, slot, 2)
 	}
 	return rel
+}
+
+// relationFor is relationFrom at the width of script's dialect; a nil script
+// is the dialect a world with none runs under.
+func relationFor(groups []alm.Group, script *sim.Script) sim.Relations {
+	return relationFrom(groups, script.Dialect().Profile().Players)
 }
 
 // spawnBlock is everything one placement's resolution is worth: the health both

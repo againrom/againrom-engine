@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"againrom/pkg/scriptprofile"
 )
 
 // documentForm is how a SAVE writes an engine document in a profile's
@@ -474,7 +476,7 @@ func (p *Profile) worldForm(w *DocumentWorldData, keeps ProfileKeeps) {
 	if side := p.session.diplomacySide; len(keeps.Stances) == side*side {
 		for from := range side {
 			for to := range side {
-				if at, wide := stanceAt(side, from, to); wide {
+				if at, wide := scriptprofile.OuterCellAt(side, from, to); wide {
 					w.SessionDiplomacy[at] = keeps.Stances[from*side+to]
 				}
 			}
@@ -511,7 +513,7 @@ func (f *documentForm) sight(data *DocumentData, side int, sees func(viewer, own
 			if !sees(viewer, owner) {
 				continue
 			}
-			if at, ok := stanceAt(side, int(owner), int(viewer)); !ok {
+			if at, ok := scriptprofile.OuterCellAt(side, int(owner), int(viewer)); !ok {
 				data.World.Session.Diplomacy[owner][viewer] |= f.sightBit
 			} else if at < len(wide) {
 				wide[at] |= f.sightBit

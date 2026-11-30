@@ -2129,9 +2129,7 @@ func (w *World) encodePlayInto(b []byte) []byte {
 	// world, including one that credits no gold to any slot, on the
 	// relation's own reason. A wider game's other slots travel in the wide
 	// Players form.
-	for i, p := range w.purses[:firstWidth] {
-		binary.LittleEndian.PutUint32(b[o+4*i:o+4*i+4], p)
-	}
+	playerVectors[vectorPurse].putRange(w.playerSlots(), b[o:o+purseLen], 0, firstWidth)
 	o += purseLen
 	// THE SPELL TABLE, right after the purse section and before the script
 	// section (version 36): a uint16 count, then that many 17-byte records,
@@ -3842,9 +3840,7 @@ func decodePurses(data []byte) ([scriptprofile.MaxPlayers]uint32, int, error) {
 		return purses, 0, fmt.Errorf("sim: byte form truncated: the purse section needs %d byte(s), %d left",
 			purseLen, len(data))
 	}
-	for i := range firstWidth {
-		purses[i] = binary.LittleEndian.Uint32(data[4*i : 4*i+4])
-	}
+	playerVectors[vectorPurse].getRange(playerSlots{purses: &purses}, data, 0, firstWidth)
 	return purses, purseLen, nil
 }
 

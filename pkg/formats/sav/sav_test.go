@@ -642,7 +642,6 @@ func TestSessionAccessorsLandAtTheOffsetsTheFormatSpecifies(t *testing.T) {
 		{"sessDiplomacy", sessDiplomacy, 1856},
 		{"sessWon", sessWon, 4362},
 		{"sessLose", sessLose, 4370},
-		{"diplomacySide", diplomacySide, 50},
 		{"triggerResultCount", triggerResultCount, 100},
 		{"triggerLatchCount", triggerLatchCount, 1000},
 		{"rawHeadLen", rawHeadLen, 48},

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+
+	"againrom/pkg/scriptprofile"
 )
 
 // archiveDocument is the complete decoded wire document, independent of File
@@ -152,15 +154,19 @@ func narrowSession(p *Profile, raw []byte) (archiveSession, []int32, []byte, err
 	for i := triggerResultCount; i < l.resultCount; i++ {
 		results = append(results, int32(u32(raw, l.results+4*i)))
 	}
-	var diplomacy []byte
 	side := l.diplomacySide
-	for r := range side {
-		row := raw[l.diplomacy+r*side : l.diplomacy+(r+1)*side]
-		if r < diplomacySide {
-			first = append(first, row[:diplomacySide]...)
-			diplomacy = append(diplomacy, row[diplomacySide:]...)
-		} else {
-			diplomacy = append(diplomacy, row...)
+	var diplomacy []byte
+	if n := scriptprofile.OuterCellCount(side); n > 0 {
+		diplomacy = make([]byte, n)
+	}
+	for from := range side {
+		for to := range side {
+			v := raw[l.diplomacy+from*side+to]
+			if at, outer := scriptprofile.OuterCellAt(side, from, to); outer {
+				diplomacy[at] = v
+			} else {
+				first = append(first, v)
+			}
 		}
 	}
 	first = append(first, raw[l.diplomacy+side*side:]...)
@@ -172,19 +178,6 @@ func narrowSession(p *Profile, raw []byte) (archiveSession, []int32, []byte, err
 		return archiveSession{}, nil, nil, err
 	}
 	return s, results, diplomacy, nil
-}
-
-// stanceAt is the index, among the wide stances in narrowSession's order, of
-// entry [from][to] of a side by side matrix; false inside the first game's
-// 50x50, which the typed block holds.
-func stanceAt(side, from, to int) (int, bool) {
-	if from < diplomacySide {
-		if to < diplomacySide {
-			return 0, false
-		}
-		return from*(side-diplomacySide) + to - diplomacySide, true
-	}
-	return diplomacySide*(side-diplomacySide) + (from-diplomacySide)*side + to, true
 }
 
 // widenSession is narrowSession's inverse.
@@ -204,17 +197,18 @@ func widenSession(p *Profile, s archiveSession, results []int32, diplomacy []byt
 		put32(out, l.results+4*(triggerResultCount+i), uint32(v))
 	}
 	copy(out[l.latches:l.diplomacy], first[4*triggerResultCount:sessDiplomacy])
-	side, at := l.diplomacySide, 0
-	for r := range side {
-		row := out[l.diplomacy+r*side : l.diplomacy+(r+1)*side]
-		if r < diplomacySide {
-			copy(row, first[sessDiplomacy+r*diplomacySide:sessDiplomacy+(r+1)*diplomacySide])
-			at += copy(row[diplomacySide:], diplomacy[at:])
-		} else {
-			at += copy(row, diplomacy[at:])
+	side, inside := l.diplomacySide, sessDiplomacy
+	for from := range side {
+		for to := range side {
+			if at, outer := scriptprofile.OuterCellAt(side, from, to); outer {
+				out[l.diplomacy+from*side+to] = diplomacy[at]
+			} else {
+				out[l.diplomacy+from*side+to] = first[inside]
+				inside++
+			}
 		}
 	}
-	copy(out[l.diplomacy+side*side:], first[sessDiplomacy+diplomacySide*diplomacySide:])
+	copy(out[l.diplomacy+side*side:], first[inside:])
 	return out, nil
 }
 

@@ -72,7 +72,7 @@ var allow = map[string][]string{
 	// could import the map tier would be one refactor from resolving that delta
 	// itself instead of reporting it. That reasoning is untouched and
 	// pkg/mapload is still denied here.
-	"pkg/formats/sav": {"pkg/formats/reg", "pkg/graphcopy"},
+	"pkg/formats/sav": {"pkg/formats/reg", "pkg/graphcopy", "pkg/scriptprofile"},
 	// The graph copier is a reflection leaf a decoder uses to hand each
 	// reader its own copy of one decoded value.
 	"pkg/graphcopy": {},

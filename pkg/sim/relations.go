@@ -370,24 +370,18 @@ func (r Relations) withSquare(sq Relations) Relations {
 	return out
 }
 
-// outerSpan returns, for row from, the first column outside the first game's
-// square: firstWidth for a row inside it, 0 for a row past it.
-func outerSpan(from int) int {
-	if from < firstWidth {
-		return firstWidth
-	}
-	return 0
-}
-
-// appendOuter appends the cells outside the first game's square in row-major
-// order: a row below firstWidth gives its columns from firstWidth on, a row at
-// or past it gives every column. The SAV document's SessionDiplomacy keeps
-// the same order. A first-game table has none.
+// appendOuter appends the cells outside the first game's square in the order
+// scriptprofile.OuterCellAt gives them. The SAV document's SessionDiplomacy
+// keeps the same order. A first-game table has none.
 func (r Relations) appendOuter(b []byte) []byte {
 	w := int(r.Width())
+	at := len(b)
+	b = append(b, make([]byte, scriptprofile.OuterCellCount(w))...)
 	for from := range w {
-		for to := outerSpan(from); to < w; to++ {
-			b = append(b, r.Stored(uint32(from), uint32(to)))
+		for to := range w {
+			if i, outer := scriptprofile.OuterCellAt(w, from, to); outer {
+				b[at+i] = r.Stored(uint32(from), uint32(to))
+			}
 		}
 	}
 	return b
@@ -398,15 +392,15 @@ func (r Relations) appendOuter(b []byte) []byte {
 // that many bytes.
 func (r Relations) withOuter(cells []byte) (Relations, bool) {
 	w := int(r.Width())
-	if len(cells) != w*w-relationLen {
+	if len(cells) != scriptprofile.OuterCellCount(w) {
 		return r, false
 	}
 	out := r.materialised()
-	at := 0
 	for from := range w {
-		for to := outerSpan(from); to < w; to++ {
-			out.cells[from*w+to] = cells[at]
-			at++
+		for to := range w {
+			if i, outer := scriptprofile.OuterCellAt(w, from, to); outer {
+				out.cells[from*w+to] = cells[i]
+			}
 		}
 	}
 	return out, true
