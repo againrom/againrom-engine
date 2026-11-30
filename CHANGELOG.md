@@ -52,6 +52,7 @@ modder or developer can notice gets no entry.
 - [BASE] Map editor and mods: a trigger group command (action 6) naming «Main Heroes» now orders the party heroes, in both games, as the player's own order does (the heroes leave their authored group for one new command group); «Player's group» still takes no order and the editor still refuses it.
 - [ROM2] Mods: global variables now work on second-game maps, in triggers, dialogue replies and the editor.
 - [ROM2] Mod editor: inn rows now stand on the Towns page and the campaign graph, and can wait for won missions.
+- [ROM2] Map editor: on a second-game map the Add palette offers a message, a record's field and move apply as one undoable edit, a placement is refused before the drop, a new record can take several values, and the save names what it did not write.
 - [ROM2] Map editor: a second-game unit opens the same unit window as a first-game unit.
 - [ROM2] Map editor: a dialogue speaker can be picked by clicking a unit on a second-game map.
 - [BASE] Map editor: a unit with no matching speaker can be picked as a speaker; the editor adds the speaker for it.

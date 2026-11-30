@@ -146,7 +146,7 @@ var editRows = map[alm.Format]*editRow{
 		// (R2-ENGINE-1728); a new trigger is the first game's 184 bytes. A
 		// type-9 record is the cell move its field table admits.
 		adds: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindPlayer: true,
-			ui.KindTrigger: true, ui.KindAction: true, ui.KindCondition: true, ui.KindEnchantment: true},
+			ui.KindTrigger: true, ui.KindMessage: true, ui.KindAction: true, ui.KindCondition: true, ui.KindEnchantment: true},
 		// A node goes as the first game's does; the type-7 rows keep +0x28.
 		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindEnchantment: true},
 		sets:    kindSet{ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true},
@@ -158,7 +158,10 @@ var editRows = map[alm.Format]*editRow{
 		playerRecords:  true,
 		structureOwner: true,
 		unitWindow:     true,
-		refusal:        "editor.map.secondtool", scriptRefusal: "editor.map.secondscript", undecoded: "editor.map.secondundecoded",
+		// A new record's extra values are set as fields once its add call is
+		// done; each record keeps a byte-offset key across edits.
+		manyValues: true, storedKeys: true,
+		refusal: "editor.map.secondtool", scriptRefusal: "editor.map.secondscript", undecoded: "editor.map.secondundecoded",
 		unstated: "editor.map.secondunstated",
 		// A new player takes the roster's defaults; a type-9 record takes the
 		// steps its field table names.
@@ -187,6 +190,8 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionMessages](), reflect.TypeFor[ui.InspectionMessageFit](),
 			reflect.TypeFor[ui.InspectionMessageMaker](), reflect.TypeFor[ui.InspectionDialogues](),
 			reflect.TypeFor[ui.InspectionSpeakerRecords](), reflect.TypeFor[ui.InspectionUnitSpeakers](),
+			reflect.TypeFor[ui.InspectionObjectSet](), reflect.TypeFor[ui.InspectionCellCheck](),
+			reflect.TypeFor[ui.InspectionPlacementPreview](), reflect.TypeFor[ui.InspectionSaveNote](),
 		},
 		// A campaign mission's events read its own file, any other map's
 		// quest.txt (R2-ENGINE-049, R2-ENGINE-047); event IDs 250, 253, 254

@@ -57,7 +57,7 @@ var firstEditorTables = editorTables{
 // hero words or item suits.
 var secondEditorTables = editorTables{
 	handoutBuildings: []town.OfferTable{town.InnTable},
-	addKinds:         []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer},
+	addKinds:         []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer, ui.KindMessage},
 }
 
 // editorTables is the open install's tables.
