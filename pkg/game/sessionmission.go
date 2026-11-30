@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 
-	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -86,40 +85,6 @@ func (id missionIdentity) mapMission() *mod.Mission {
 		return id.own
 	}
 	return id.replaced
-}
-
-// heroDir is the figure directory of the hero the mission was started for,
-// when it is the guest's link and its party leaves the hero out; otherwise
-// empty, and the party's marked hero is the player's character.
-func (id missionIdentity) heroDir() data.FigureDir {
-	if !id.guest || id.record.hero == nil || !id.record.leavesHeroOut() {
-		return ""
-	}
-	return data.FigureDir(id.record.hero.FigureDir)
-}
-
-// guestHeroFigure is the figure directory and face the guest main hero is
-// drawn with: the chosen kind's chargen base row's own, through data.FigureFor.
-// Where the table has no such row the answer is the kind's directory and face 0
-// (the default face), as before.
-func guestHeroFigure(t *mapload.Table, dir data.FigureDir) (data.FigureDir, int) {
-	if dir == "" || t == nil || t.Humans == nil {
-		return dir, 0
-	}
-	row, _, ok := data.ChargenBase(t.Humans, dir.Mage(), dir.Female())
-	if !ok {
-		return dir, 0
-	}
-	return data.FigureFor(row.TypeID, row.Face, row.Gender)
-}
-
-// guestHeroTraits is the hero band's primary for a guest mission whose party
-// leaves the hero out: the chosen kind. Nil for no such mission.
-func guestHeroTraits(dir data.FigureDir) *data.HeroTraits {
-	if dir == "" {
-		return nil
-	}
-	return &data.HeroTraits{Female: dir.Female(), Mage: dir.Mage()}
 }
 
 // entry is the party and purse the guest's mission opens with.

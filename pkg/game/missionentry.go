@@ -1,7 +1,6 @@
 package game
 
 import (
-	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/random"
@@ -24,10 +23,8 @@ type missionRequest struct {
 	difficulty        mapload.Difficulty
 	town              *Town
 	projectileCounter uint16
-	// guestDir and guestFace are the chosen hero kind's figure and face for a
-	// guest mission that leaves the main hero out, set once at entry.
-	guestDir  data.FigureDir
-	guestFace int
+	// hero is who the mission's main hero is, built once at entry.
+	hero missionHero
 	// fill is what whoever filled the request supplies: the campaign for a
 	// mission, the multiplayer session for its loose map.
 	fill mapEntry
@@ -349,8 +346,8 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	if town == nil {
 		town = ports.session.Town
 	}
-	r.guestDir, r.guestFace = guestHeroFigure(ports.install.missionTable(),
-		town.missionIdentity(r.n, tableMissions(ports.install.missionTable())).heroDir())
+	r.hero = newMissionHero(ports.install.missionTable(),
+		town.missionIdentity(r.n, tableMissions(ports.install.missionTable())))
 	ms, fog, err := startMission(r, mv, addr, diff, ports)
 	if err != nil {
 		return preparedMap{}, err
@@ -389,7 +386,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	// itself would give one mission two behaviours depending on when it ran.
 	mw := ports.install.openMissionDriver(ms, r.units, mv.Viewer)
 	ports.dressWorld(mw)
-	mw.mission.heroDir, mw.mission.heroFace = r.guestDir, r.guestFace
+	mw.mission.hero = r.hero
 	mw.projectileCounter = ports.projectiles
 	mw.cheats.difficulty = diff
 	mw.cheats.campaign = ports.rules().chatCampaign(r.town)
@@ -528,12 +525,12 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		// A resumed World takes its cell planes from what it loads, never
 		// from a construction it would then replace.
 		loaded := *table
-		loaded.GuestHero = guestHeroTraits(r.guestDir)
+		loaded.GuestHero = r.hero.traits()
 		loaded.DocumentCellPlanes = true
 		table = &loaded
 	} else if table != nil {
 		started := *table
-		started.GuestHero = guestHeroTraits(r.guestDir)
+		started.GuestHero = r.hero.traits()
 		started.StartSlots = true
 		table = &started
 	}

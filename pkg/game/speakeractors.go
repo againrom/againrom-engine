@@ -273,16 +273,14 @@ func playerDirection(party []mapload.PartyMember) (data.FigureDir, bool) {
 // speakerWorld is a live world's answer to the cast: the candidates it holds
 // (placements and party actors), whether each is alive and what each wears.
 //
-// player is the figure directory of the hero the mission was started for when
-// its party leaves that hero out, and empty when the party's marked hero is the
-// player's character. It stands for the player in the `MySex` and `MyClass`
-// terms, so a guest mission speaks for the hero the player chose.
+// hero is the mission's hero record. When it is absent from the party its kind
+// stands for the player in the `MySex` and `MyClass` terms, so a guest mission
+// speaks for the hero the player chose.
 type speakerWorld struct {
 	actors []speakerActor
 	alive  func(sim.EntityID) bool
 	worn   func(sim.EntityID) data.Equipment
-	player data.FigureDir
-	face   int
+	hero   missionHero
 }
 
 // newSpeakerCast is the one constructor of a cast. The player's direction is
@@ -294,11 +292,11 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 	c.playerDir, c.hasPlayer = playerDirection(party)
 	if w != nil {
 		c.actors, c.alive, c.worn = w.actors, w.alive, w.worn
-		if w.player != "" {
-			c.playerDir, c.hasPlayer = w.player, true
+		if w.hero.Absent {
+			c.playerDir, c.hasPlayer = w.hero.Dir, true
 			// The party leaves the player's character out, so no live actor is
 			// the main hero role: it is synthesised from the chosen kind.
-			c.guestHero, c.playerFace = true, w.face
+			c.hero = w.hero
 			c.actors = append([]speakerActor(nil), w.actors...)
 			for i := range c.actors {
 				c.actors[i].me = false
@@ -342,12 +340,10 @@ type speakerCast struct {
 	playerDir data.FigureDir
 	hasPlayer bool
 
-	// guestHero is true when the party leaves the player's character out and
-	// playerDir is the chosen hero kind: the main hero role is that kind's
-	// starting hero, whoever stands on the map.
-	guestHero bool
-	// playerFace is that hero's own face; 0 is the default face.
-	playerFace int
+	// hero is the mission's hero record. When it is absent from the party,
+	// playerDir is its kind and the main hero role is that kind's starting
+	// hero, whoever stands on the map.
+	hero missionHero
 }
 
 // actor is the candidate with entity id, false when the cast holds none.

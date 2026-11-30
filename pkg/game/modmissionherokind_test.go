@@ -56,7 +56,7 @@ party = `+tc.party+`
 			}
 			f.Carried = []mapload.PartyMember{hero}
 			openMissionFlow(t, f, 25)
-			if got := f.live.mission.heroDir; got != tc.want {
+			if got := f.live.mission.hero.Dir; got != tc.want {
 				t.Errorf("the world speaks for %q, want %q", got, tc.want)
 			}
 		})

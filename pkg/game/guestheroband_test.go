@@ -33,10 +33,11 @@ func TestGuestHeroKindSurvivesASaveAndLoad(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := newMissionIdentity(m.Number, back, d).heroDir(); got != dir {
-			t.Errorf("after a load the guest mission answers hero %q, want %q", got, dir)
+		hero := newMissionHero(nil, newMissionIdentity(m.Number, back, d))
+		if hero.Dir != dir {
+			t.Errorf("after a load the guest mission answers hero %q, want %q", hero.Dir, dir)
 		}
-		if tr := guestHeroTraits(newMissionIdentity(m.Number, back, d).heroDir()); tr == nil || tr.Mage != dir.Mage() || tr.Female != dir.Female() {
+		if tr := hero.traits(); tr == nil || tr.Mage != dir.Mage() || tr.Female != dir.Female() {
 			t.Errorf("after a load the hero band takes %+v for %q", tr, dir)
 		}
 	}
@@ -48,7 +49,7 @@ func TestGuestHeroKindSurvivesASaveAndLoad(t *testing.T) {
 func TestGuestHeroBandBindsCompanionToItsOwnRole(t *testing.T) {
 	table := shippedHeroTable(t)
 	guest := *table
-	guest.GuestHero = guestHeroTraits(data.FigureDirManFighter)
+	guest.GuestHero = missionHero{Absent: true, Dir: data.FigureDirManFighter}.traits()
 	// npc22 is a mage of the other sex than the main hero.
 	party := []mapload.PartyMember{heroMember("npc:22", true, true, 1, func(p *mapload.PartyMember) { p.CompanionNPC = 22 })}
 	id := func(i int) sim.EntityID { return sim.EntityID(100 + i) }
