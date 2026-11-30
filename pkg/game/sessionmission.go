@@ -98,6 +98,30 @@ func (id missionIdentity) heroDir() data.FigureDir {
 	return data.FigureDir(id.record.hero.FigureDir)
 }
 
+// guestHeroFigure is the figure directory and face the guest main hero is
+// drawn with: the chosen kind's chargen base row's own, through data.FigureFor.
+// Where the table has no such row the answer is the kind's directory and face 0
+// (the default face), as before.
+func guestHeroFigure(t *mapload.Table, dir data.FigureDir) (data.FigureDir, int) {
+	if dir == "" || t == nil || t.Humans == nil {
+		return dir, 0
+	}
+	row, _, ok := data.ChargenBase(t.Humans, dir.Mage(), dir.Female())
+	if !ok {
+		return dir, 0
+	}
+	return data.FigureFor(row.TypeID, row.Face, row.Gender)
+}
+
+// guestHeroTraits is the hero band's primary for a guest mission whose party
+// leaves the hero out: the chosen kind. Nil for no such mission.
+func guestHeroTraits(dir data.FigureDir) *data.HeroTraits {
+	if dir == "" {
+		return nil
+	}
+	return &data.HeroTraits{Female: dir.Female(), Mage: dir.Mage()}
+}
+
 // entry is the party and purse the guest's mission opens with.
 func (id missionIdentity) entry() ([]mapload.PartyMember, uint32, bool) {
 	if !id.guest {

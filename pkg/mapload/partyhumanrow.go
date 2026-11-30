@@ -141,8 +141,14 @@ func (roleBand) bind(t *Table, _ *base.Edition, party []PartyMember, placed []da
 		roster[i] = heroTraits(p)
 	}
 	roster = append(roster, placed...)
-	for k := 0; k <= maxHeroOrdinal; k++ {
-		if i, ok := npc.ResolveHero(k, roster[primary], roster); ok {
+	first, main := 0, roster[primary]
+	if t != nil && t.GuestHero != nil {
+		// The party leaves the main hero out: the roles resolve against the
+		// chosen kind, and the main hero role (ordinal 0) is bound to nobody.
+		first, main = 1, *t.GuestHero
+	}
+	for k := first; k <= maxHeroOrdinal; k++ {
+		if i, ok := npc.ResolveHero(k, main, roster); ok {
 			bind(k, i)
 		}
 	}

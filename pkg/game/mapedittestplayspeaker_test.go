@@ -43,7 +43,17 @@ func partySpeakerFaces(t *testing.T) map[int32]data.NPCFace {
 // returns the figure each hero role speaker 21 to 26 is drawn as.
 func guestSpeakerFigures(t *testing.T, k herokind.Kind, heroOn bool) map[int]figureID {
 	t.Helper()
+	return guestSpeakerFiguresWith(t, k, heroOn, nil)
+}
+
+// guestSpeakerFiguresWith is guestSpeakerFigures after tune has edited the
+// fixture's Humans rows.
+func guestSpeakerFiguresWith(t *testing.T, k herokind.Kind, heroOn bool, tune func(humans dbCollection)) map[int]figureID {
+	t.Helper()
 	pf, _, s := partyFixture(t)
+	if tune != nil {
+		tune(pf.x.table.Humans.(dbCollection))
+	}
 	game := &FrontEnd{InstallResources: InstallResources{Table: pf.x.table, Archives: pf.x.archives}}
 	_, members := s.testPlayOffer(k)
 	if len(members) != 6 {
@@ -61,7 +71,7 @@ func guestSpeakerFigures(t *testing.T, k herokind.Kind, heroOn bool) map[int]fig
 	}
 
 	f := missionFrontEnd(t)
-	f.Table = &mapload.Table{}
+	f.Table = &mapload.Table{Humans: pf.x.table.Humans}
 	f.NPCFaces = partySpeakerFaces(t)
 	f.Carried = party
 	f.Town = &Town{}
@@ -101,6 +111,24 @@ func TestGuestMissionWithoutMainHeroSpeaksForTheChosenKind(t *testing.T) {
 			if got[id] != want[id] {
 				t.Errorf("%s: speaker %d is %+v with the main hero off, %+v with him on", k, id, got[id], want[id])
 			}
+		}
+	}
+}
+
+// With the main hero left out, the main hero role speaks with the face of the
+// chosen kind's chargen base row, whatever that face is.
+func TestGuestMainHeroSpeaksWithTheChargenRowFace(t *testing.T) {
+	for _, k := range []herokind.Kind{herokind.MaleFighter, herokind.FemaleFighter, herokind.MaleMage, herokind.FemaleMage} {
+		const marked = 9
+		got := guestSpeakerFiguresWith(t, k, false, func(humans dbCollection) {
+			for _, name := range data.ChargenBaseNames() {
+				if i := data.FindHumanByName(humans, name); i != data.NotFound {
+					humans[i].params[17] = marked
+				}
+			}
+		})
+		if got[21].Face != marked || got[21].Dir != data.FigureDirFor(k.Mage(), k.Female()) {
+			t.Errorf("%s: the main hero speaks as %+v, want face %d of the chargen row", k, got[21], marked)
 		}
 	}
 }

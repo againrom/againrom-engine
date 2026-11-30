@@ -87,7 +87,11 @@ type ScriptRefs struct {
 	HasCompanion bool
 	Roles        map[uint32]sim.EntityID
 	Roster       bool
-	Structures   map[uint16]sim.StructureID
+	// AbsentHero says the main hero role (10001) is deliberately bound to
+	// nobody, a guest mission whose party leaves him out. A check naming it
+	// is false and never fires its trigger; an action naming it does nothing.
+	AbsentHero bool
+	Structures map[uint16]sim.StructureID
 	// ZeroHealthBodies are the entities the map places at health exactly 0.
 	ZeroHealthBodies map[sim.EntityID]bool
 }
@@ -411,6 +415,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	instantOf := make(map[uint32]int32, len(src.Actions))
 	buildTime := make(map[uint32]bool)
 	unbuilt := make(map[uint32]bool)
+	absentActions := make(map[uint32]bool)
 	slot := int32(-1)
 	for _, n := range src.Actions {
 		var args [10]int32
@@ -434,6 +439,9 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 		}
 		if err := againromNodeNamesUnit(n, false, refd); err != nil {
 			return nil, rep, err
+		}
+		if refd.absentHero {
+			absentActions[n.ID] = true
 		}
 		if refd.unbuilt(p, refs) {
 			omittedBodies[p.OmittedActions](buildTime, unbuilt, n.ID)
@@ -469,6 +477,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	checks := make([]sim.ScriptCheck, 0, len(src.Conditions))
 	registerOf := make(map[uint32]int32, len(src.Conditions))
 	omittedChecks := make(map[uint32]bool)
+	absentChecks := make(map[uint32]bool)
 	for _, n := range src.Conditions {
 		row := constBodies[scriptprofile.ConstBound]
 		if n.Opcode == scriptConstOpcode {
@@ -485,6 +494,9 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			return nil, rep, err
 		}
 		if row.omittable && refd.unbuilt(p, refs) {
+			if refd.absentHero {
+				absentChecks[n.ID] = true
+			}
 			rep.OmittedChecks = append(rep.OmittedChecks, n.ID)
 			omittedChecks[n.ID] = true
 			continue
@@ -514,7 +526,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	// ---- pass 3: the triggers.
 	triggers := make([]sim.ScriptTrigger, 0, len(src.Triggers))
 	for i, t := range src.Triggers {
-		if triggerOmitBodies[p.TriggerOmit](t, omittedChecks) {
+		if triggerOmitBodies[p.TriggerOmit](t, omittedChecks) || triggerOmitBodies[scriptprofile.TriggersOmitOnCheck](t, absentChecks) {
 			rep.OmittedTriggers = append(rep.OmittedTriggers, i)
 			continue
 		}
@@ -564,7 +576,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			// instant and therefore no runtime trigger slot. Do not pass it
 			// through the general missing-id rule: aliasing it to instant 0
 			// executes an unrelated action when the trigger fires.
-			if buildTime[act] {
+			if buildTime[act] || absentActions[act] {
 				continue
 			}
 			// An id that names no built instant resolves to subscript 0, which
@@ -684,13 +696,14 @@ func lookupOr0(tbl map[uint32]int32, id uint32) int32 {
 // omits one whose hero-band value the binding roster leaves unresolved;
 // a below-band unit or structure miss stays built (DIV-2792).
 func (b bound) unbuilt(p scriptprofile.Profile, refs ScriptRefs) bool {
-	return omitBodies[p.Omit](b, refs)
+	return b.absentHero || omitBodies[p.Omit](b, refs)
 }
 
 // bound is the reference half of one node's parameter block.
 type bound struct {
 	failed            bool
 	roleFailed        bool
+	absentHero        bool
 	unit, unit2       sim.EntityID
 	hasUnit, hasUnit2 bool
 	seenUnit          int
@@ -772,6 +785,7 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 			if !ok {
 				b.failed = true
 				b.roleFailed = b.roleFailed || v >= scriptHeroBandLow && v <= scriptHeroBandHigh
+				b.absentHero = b.absentHero || refs.AbsentHero && v == scriptHeroBandLow
 				rep.Unresolved = append(rep.Unresolved, ScriptUnresolved{
 					Condition: cond, Kind: ScriptRefUnit, NodeID: n.ID, Opcode: n.Opcode, Value: v})
 			}

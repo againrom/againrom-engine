@@ -282,6 +282,7 @@ type speakerWorld struct {
 	alive  func(sim.EntityID) bool
 	worn   func(sim.EntityID) data.Equipment
 	player data.FigureDir
+	face   int
 }
 
 // newSpeakerCast is the one constructor of a cast. The player's direction is
@@ -297,7 +298,7 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 			c.playerDir, c.hasPlayer = w.player, true
 			// The party leaves the player's character out, so no live actor is
 			// the main hero role: it is synthesised from the chosen kind.
-			c.guestHero = true
+			c.guestHero, c.playerFace = true, w.face
 			c.actors = append([]speakerActor(nil), w.actors...)
 			for i := range c.actors {
 				c.actors[i].me = false
@@ -345,6 +346,8 @@ type speakerCast struct {
 	// playerDir is the chosen hero kind: the main hero role is that kind's
 	// starting hero, whoever stands on the map.
 	guestHero bool
+	// playerFace is that hero's own face; 0 is the default face.
+	playerFace int
 }
 
 // actor is the candidate with entity id, false when the cast holds none.

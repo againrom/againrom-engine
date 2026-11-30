@@ -22,6 +22,7 @@ modder or developer can notice gets no entry.
 - [BASE] Each time you load a save in a town, the shops show newly drawn goods, not the same goods as the last load.
 - [ROM1] In a map's test play without the main hero in the party, the main hero's lines are spoken by the hero you chose, not by the first companion, and the other roles keep their own faces.
 - [ROM1] The line shown after a quick save or quick load in a town, and the failure and changed-mods lines, is drawn in the install's own letters instead of garbled Cyrillic (Russian game).
+- [ROM1] In a map's test play without the main hero in the party, the main hero speaks with the chosen hero kind's own face, a trigger that waits for a companion is fired by that companion even when it is alone, and no companion fires a trigger that waits for the main hero.
 - [BASE] A computer unit in a Swarm group that already stands on its group's cell now lets go of an enemy its group no longer scores, instead of fighting it to the death.
 - [ROM1] A wide unit can plan past an occupied corner and still needs room for its whole body to step (English game, Medium).
 - [ROM1] Ground units avoid cells that an earlier save still marks as held, even when nobody stands there (English game, Medium).

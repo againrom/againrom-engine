@@ -148,7 +148,7 @@ func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle
 				break
 			}
 			if r.cast.guestHero && rec.Tokens.Has(data.NPCTokenMe) {
-				dir, face := memberFigure(mapload.PartyMember{FigureDir: string(r.cast.playerDir)})
+				dir, face := memberFigure(mapload.PartyMember{FigureDir: string(r.cast.playerDir), FigureFace: r.cast.playerFace})
 				pic = r.speakerFigure(figureID{Dir: dir, Face: face, Hero: rec.Tokens.Has(data.NPCTokenHero)}, data.Equipment{})
 				break
 			}
@@ -177,8 +177,9 @@ func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle
 func (mw *mapWorld) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool) {
 	var party []mapload.PartyMember
 	var player data.FigureDir
+	var face int
 	if mw.mission != nil {
-		party, player = mw.mission.party, mw.mission.heroDir
+		party, player, face = mw.mission.party, mw.mission.heroDir, mw.mission.heroFace
 	}
 	r := speakerResolver{
 		src: mw.archive(), units: mw.units, npcFaces: mw.npcFaces,
@@ -193,6 +194,7 @@ func (mw *mapWorld) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool
 			alive:  mw.entityAlive,
 			worn:   mw.equipmentOf,
 			player: player,
+			face:   face,
 		}),
 	}
 	if mw.invSubjectSet {

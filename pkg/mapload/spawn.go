@@ -144,6 +144,11 @@ type Table struct {
 	// its actors' cell slots from construction.
 	StartSlots bool
 
+	// GuestHero is the chosen hero kind of a mission whose party leaves the
+	// main hero out; nil otherwise. The hero band resolves its roles against
+	// it and binds the main hero role to nobody.
+	GuestHero *data.HeroTraits
+
 	// Mods describes the mods the session runs under; the zero value is none.
 	// The save writer and reader read it to mark and check a save.
 	Mods ModContext
