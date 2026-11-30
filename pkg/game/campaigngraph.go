@@ -45,6 +45,7 @@ type filmShelf func(directory string) []string
 type campaignGraph struct {
 	stock    Campaign // the install's campaign, which says what a mod adds
 	c        Campaign
+	row      graphRow // where the campaign's nodes and arrows come from
 	missions mod.MissionData
 	page     ui.CampaignGraphPage
 	mission  map[int]int    // the node of a mission, by its number
@@ -81,11 +82,11 @@ func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShel
 		base = rows
 	}
 	g.rows = base
-	if g.c.Towns.hasBank() {
-		for _, id := range g.c.Towns.catalog.IDs() {
-			g.townNode(id)
-		}
-	} else if first, ok := c.FirstMission(); ok {
+	g.row = graphRowOf(g.c)
+	for _, id := range g.row.catalog {
+		g.townNode(id)
+	}
+	if first, ok := c.FirstMission(); ok && g.row.chain {
 		start := g.node(ui.CampaignGraphNode{Kind: ui.GraphStart, Column: graphFirstColumn})
 		at, _ := g.missionNode(first)
 		g.edge(start, at, ui.EveryHero)
@@ -112,7 +113,7 @@ func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShel
 				stands = n
 			}
 			at, _ := g.missionNode(n)
-			if !g.c.Towns.hasBank() {
+			if g.row.chain {
 				g.follow(at, n, stands, 0)
 			}
 			g.layTowns()
@@ -185,7 +186,7 @@ func (g *campaignGraph) townNode(n int) int {
 	if at, ok := g.town[n]; ok {
 		return at
 	}
-	g.town[n] = g.node(ui.CampaignGraphNode{Kind: ui.GraphTown, Number: n, Destination: g.c.Towns.hasBank()})
+	g.town[n] = g.node(ui.CampaignGraphNode{Kind: ui.GraphTown, Number: n, Destination: g.row.destination})
 	g.queue = append(g.queue, n)
 	return g.town[n]
 }
@@ -329,7 +330,7 @@ func (g *campaignGraph) layTowns() {
 		home := g.town[chapter]
 		ch := g.c.chapter(chapter)
 		var inn []town.OfferRow
-		if g.c.Towns.hasBank() {
+		if g.row.innRows {
 			for _, r := range g.rows {
 				if r.Town == 0 || r.Town == chapter {
 					inn = append(inn, r)
@@ -364,7 +365,7 @@ func (g *campaignGraph) layTowns() {
 			}
 			to, _ := g.missionNode(h.mission)
 			g.edge(at, to, ui.EveryHero)
-			if g.c.Towns.hasBank() {
+			if !g.row.chain {
 				continue
 			}
 			if g.c.advances(h.mission, chapter) {
@@ -636,7 +637,7 @@ func (s *mapInspectionEdits) CampaignGraph() ui.CampaignGraphPage {
 		return ui.CampaignGraphPage{}
 	}
 	page := ui.CampaignGraphPage{Mod: x.mod != nil}
-	if x.graphUnread() && (x.mod == nil || !stock.campaign.Towns.hasBank()) {
+	if x.graphUnread() && (x.mod == nil || !graphRowOf(stock.campaign).standalone) {
 		page.Unread = true
 		return page
 	}
