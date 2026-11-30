@@ -107,7 +107,7 @@ func (w *World) cheatPickupEach(hero EntityID, take func(Sack) error) error {
 }
 
 func (w *World) CheatAddGold(owner, count uint32) bool {
-	if owner >= relationSlots {
+	if owner >= w.players() {
 		return false
 	}
 	w.purses[owner] += count

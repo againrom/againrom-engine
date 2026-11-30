@@ -116,7 +116,7 @@ var nstPinned = []struct {
 		{"safeMode", "bool"},
 		{"carried", "[][]sim.ItemStack"},
 		{"equipment", "[][12]sim.ItemInstance"},
-		{"purses", "[50]uint32"},
+		{"purses", "[70]uint32"},
 		{"smoothRegen", "bool"},
 		// The burst picture's installed phase count, install-derived like ghost
 		// and carried across a decode, and the blasts of one effect walk that
@@ -154,9 +154,9 @@ var nstPinned = []struct {
 		{"scrollCasts", "[]sim.ScrollCast"},
 		{"effects", "[]sim.cellEffect"},
 		{"attached", "[]sim.attachedEffect"},
-		{"formations", "[50]uint8"},
-		{"autoHealing", "[50]sim.autoHealingPolicy"},
-		{"autoCastSetting", "[50]sim.AutoCastSetting"},
+		{"formations", "[70]uint8"},
+		{"autoHealing", "[70]sim.autoHealingPolicy"},
+		{"autoCastSetting", "[70]sim.AutoCastSetting"},
 		{"cellTails", "[]sim.cellTail"},
 		{"buildingCasters", "[]sim.BuildingCaster"},
 		{"authoredBuildingCasters", "[]sim.BuildingCaster"},

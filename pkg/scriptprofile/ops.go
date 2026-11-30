@@ -337,32 +337,29 @@ const PartyHeroesGroup uint32 = 0xfffffffe
 // The Player's group values are the group parameter values that name every
 // live unit of one player, mercenaries included. The map format holds one
 // dword per parameter, so the player number rides in the value: PlayerGroupBase
-// plus the player's 1-based roster slot, for slots 1 through PlayerGroupSlots
-// (the simulation's fifty relation slots, the same in both games). The range
-// 0xffffff01..0xffffff32 sits above every group id the editor hands out and
-// below PartyHeroesGroup, so no two reserved values meet.
-const (
-	PlayerGroupBase  uint32 = 0xffffff00
-	PlayerGroupSlots uint32 = 50
-)
+// plus the player's 1-based roster slot. A game's Player's groups are those of
+// the Player numbers its relation matrix indexes, 1 through Players-1. The
+// band 0xffffff01..0xffffff45 of the widest game sits above every group id the
+// editor hands out and below PartyHeroesGroup, so no two reserved values meet.
+const PlayerGroupBase uint32 = 0xffffff00
 
 // PlayerGroupValue is the group parameter value of player's group.
 func PlayerGroupValue(player uint32) uint32 { return PlayerGroupBase + player }
 
-// PlayerGroupOf is the player a Player's group value names, false for any
-// other value.
-func PlayerGroupOf(v uint32) (uint32, bool) {
-	if v > PlayerGroupBase && v <= PlayerGroupBase+PlayerGroupSlots {
+// PlayerGroupOf is the Player a Player's group value names in p's game, false
+// for any other value. It is the one resolver of a Player's group value.
+func (p Profile) PlayerGroupOf(v uint32) (uint32, bool) {
+	if v > PlayerGroupBase && v-PlayerGroupBase < p.Players {
 		return v - PlayerGroupBase, true
 	}
 	return 0, false
 }
 
-// ReservedGroup reports a group value the engine gives a meaning and the unit
-// group field refuses to an authored group: Main Heroes or a Player's group.
+// ReservedGroup reports a group value the engine gives a meaning in either
+// game and the unit group field refuses to an authored group: Main Heroes or
+// the band of Player's groups of the widest game.
 func ReservedGroup(v uint32) bool {
-	_, ok := PlayerGroupOf(v)
-	return ok || v == PartyHeroesGroup
+	return v == PartyHeroesGroup || v > PlayerGroupBase && v-PlayerGroupBase < MaxPlayers
 }
 
 // GroupRow is the game's action row whose first parameter is a group

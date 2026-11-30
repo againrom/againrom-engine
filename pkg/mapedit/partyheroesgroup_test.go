@@ -28,7 +28,7 @@ func TestHighestGroupIgnoresThePartyValue(t *testing.T) {
 }
 
 func reservedGroupValues() []uint32 {
-	return []uint32{scriptprofile.PlayerGroupBase + 1, scriptprofile.PlayerGroupBase + scriptprofile.PlayerGroupSlots,
+	return []uint32{scriptprofile.PlayerGroupBase + 1, scriptprofile.PlayerGroupBase + scriptprofile.MaxPlayers - 1,
 		scriptprofile.PartyHeroesGroup}
 }
 
@@ -54,7 +54,7 @@ func TestUnitGroupFieldRefusesTheReservedValues(t *testing.T) {
 		if !bytes.Equal(before, e.Bytes()) {
 			t.Errorf("%s: a refused group value changed the map", name)
 		}
-		for _, v := range []uint32{scriptprofile.PlayerGroupBase, scriptprofile.PlayerGroupBase + scriptprofile.PlayerGroupSlots + 1, 7} {
+		for _, v := range []uint32{scriptprofile.PlayerGroupBase, scriptprofile.PlayerGroupBase + scriptprofile.MaxPlayers, 7} {
 			if err := e.SetField(mapedit.KindUnit, 0, "group", int64(v)); err != nil {
 				t.Errorf("%s: the unit group field refused %d: %v", name, v, err)
 			}

@@ -369,5 +369,5 @@ func spellObjectAllowed(m *mapedit.Editor, kind uint16, link uint32) error {
 	if err != nil {
 		return err
 	}
-	return checkScriptReference(check, view, int64(link), true)
+	return checkScriptReference(check, m.Profile(), view, int64(link), true)
 }

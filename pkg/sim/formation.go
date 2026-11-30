@@ -35,7 +35,7 @@ func (w *World) setFormationMode(player uint32, mode int32) {
 		}
 		return
 	}
-	if player >= relationSlots {
+	if player >= w.players() {
 		return
 	}
 	w.formations[player] = uint8(mode)
@@ -44,7 +44,7 @@ func (w *World) setFormationMode(player uint32, mode int32) {
 // FormationMode reads the legacy roster-slot carrier. Exact saved Group owners
 // use savedGroupFormation; the client uses CommandFormationMode.
 func (w *World) FormationMode(player uint32) uint8 {
-	if player >= relationSlots {
+	if player >= w.players() {
 		return formationDefault
 	}
 	return w.formations[player]

@@ -174,6 +174,19 @@ func narrowSession(p *Profile, raw []byte) (archiveSession, []int32, []byte, err
 	return s, results, diplomacy, nil
 }
 
+// stanceAt is the index, among the wide stances in narrowSession's order, of
+// entry [from][to] of a side by side matrix; false inside the first game's
+// 50x50, which the typed block holds.
+func stanceAt(side, from, to int) (int, bool) {
+	if from < diplomacySide {
+		if to < diplomacySide {
+			return 0, false
+		}
+		return from*(side-diplomacySide) + to - diplomacySide, true
+	}
+	return diplomacySide*(side-diplomacySide) + (from-diplomacySide)*side + to, true
+}
+
 // widenSession is narrowSession's inverse.
 func widenSession(p *Profile, s archiveSession, results []int32, diplomacy []byte) ([]byte, error) {
 	l := p.session

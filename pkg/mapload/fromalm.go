@@ -384,7 +384,7 @@ func FromALMRoster(m *alm.Map, t *Table, diff Difficulty) (*sim.World, map[sim.E
 		initialStock = append(initialStock, loadout...)
 	}
 	w, err := sim.NewStructuredWorld(Seed, b, sim.ModeCanonical, Planes(m, t), ents, nil,
-		relationFrom(groups), authoredSacks, initialStock, spellsFor(t),
+		relationFrom(groups, sim.ScriptROM1.Profile().Players), authoredSacks, initialStock, spellsFor(t),
 		ghostTemplate(t), Structures(m, t))
 	if err != nil {
 		return nil, nil, err
@@ -734,19 +734,24 @@ func ItemRecipeEqual(a, b sim.ItemInstance) bool {
 // including one past the sixteen columns a row covers, because the engine's
 // store is unconditional too.
 //
-// A ROSTER SLOT OUTSIDE THE MATRIX CONTRIBUTES NOTHING. Relations.Set drops a
-// write it cannot place rather than refusing it, so a map declaring more roster
-// records than the matrix has slots loads, with the excess rows absent — which
-// is the byte-write-into-a-fixed-block the original does. No shipped map comes
-// near it: the editor caps a roster at sixteen.
+// THE MATRIX IS players WIDE, the Players of the game profile the world will run
+// under (50 in the first game, 70 in the second), built by the relation table's
+// one constructor. A ROSTER SLOT OUTSIDE THE MATRIX CONTRIBUTES NOTHING:
+// Relations.Set drops a write it cannot place rather than refusing it, so a map
+// declaring more roster records than the matrix has slots loads, with the excess
+// rows absent — which is the byte-write-into-a-fixed-block the original does. No
+// shipped map comes near it: the editor caps a roster at sixteen.
 //
 // NO ROSTER YIELDS NO ROWS, and therefore the empty relation — under which
 // nobody is hostile to anybody and nothing ever acquires. That is the world
 // constructor's own materialisation of an unnamed relation and not a second rule
 // stated here, so "a map with no type-5 record" and "a map whose rows are all
 // zero" differ only where the file differs from them: the forced diagonals.
-func relationFrom(groups []alm.Group) sim.Relations {
-	var rel sim.Relations
+func relationFrom(groups []alm.Group, players uint32) sim.Relations {
+	rel, err := sim.NewRelations(make([]byte, players*players))
+	if err != nil {
+		return sim.Relations{}
+	}
 	for i, g := range groups {
 		slot := uint32(i) + 1
 		for k, w := range g.Relation {

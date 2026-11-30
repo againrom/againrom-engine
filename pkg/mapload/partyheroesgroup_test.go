@@ -15,11 +15,11 @@ import (
 // A Player's group value is carried with no party: it names a player, not the
 // party, and its range stays clear of authored groups and of Main Heroes.
 func TestPlayerGroupValueIsCarriedWithoutAParty(t *testing.T) {
-	if scriptprofile.PlayerGroupValue(1) != 0xffffff01 || scriptprofile.PlayerGroupValue(50) != 0xffffff32 {
-		t.Fatalf("the range is %#x..%#x", scriptprofile.PlayerGroupValue(1), scriptprofile.PlayerGroupValue(50))
+	if scriptprofile.PlayerGroupValue(1) != 0xffffff01 || scriptprofile.PlayerGroupValue(69) != 0xffffff45 {
+		t.Fatalf("the range is %#x..%#x", scriptprofile.PlayerGroupValue(1), scriptprofile.PlayerGroupValue(69))
 	}
-	for _, v := range []uint32{0, 7, 9999, scriptprofile.PlayerGroupBase, scriptprofile.PlayerGroupValue(51), scriptprofile.PartyHeroesGroup} {
-		if _, ok := scriptprofile.PlayerGroupOf(v); ok {
+	for _, v := range []uint32{0, 7, 9999, scriptprofile.PlayerGroupBase, scriptprofile.PlayerGroupValue(70), scriptprofile.PartyHeroesGroup} {
+		if _, ok := scriptprofile.Second.PlayerGroupOf(v); ok {
 			t.Errorf("%#x reads as a player's group", v)
 		}
 	}

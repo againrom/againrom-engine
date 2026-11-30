@@ -46,7 +46,7 @@ func secondAreaBlowWorld(t *testing.T, diagonal byte) (*World, SpellRule) {
 }
 
 func sabRelation(w *World, from, to uint32) byte {
-	i, ok := relationIndex(from, to)
+	i, ok := w.relations.relationIndex(from, to)
 	if !ok || w.relations.cells == nil {
 		return 0
 	}

@@ -3,6 +3,8 @@ package sim
 import (
 	"fmt"
 	"sort"
+
+	"againrom/pkg/scriptprofile"
 )
 
 // EntityID identifies one entity inside one world. Ids are assigned by whoever
@@ -1980,7 +1982,7 @@ type World struct {
 	safeMode  bool
 	carried   [][]ItemStack
 	equipment [][EquipSlots]ItemInstance
-	purses    [relationSlots]uint32
+	purses    [scriptprofile.MaxPlayers]uint32
 
 	smoothRegen bool
 
@@ -2060,12 +2062,14 @@ type World struct {
 	// (celltail.go).
 	//
 	// formations is an ARRAY and not a slice, subscripted exactly as purses
-	// above it: the roster is a fixed width in this package and every slot
-	// exists whether or not a player stands on it. Both are in the byte form
-	// and therefore in the digest.
-	formations      [relationSlots]uint8
-	autoHealing     [relationSlots]autoHealingPolicy
-	autoCastSetting [relationSlots]AutoCastSetting
+	// above it. Each per-Player array is MaxPlayers long, the widest game's,
+	// and the World's width (players) bounds every index: a World is copied
+	// by value in every wrapper decoder, and an array keeps that copy
+	// independent where a slice would share its storage. A cell at or past
+	// the width holds its constructed value and is in no byte form.
+	formations      [scriptprofile.MaxPlayers]uint8
+	autoHealing     [scriptprofile.MaxPlayers]autoHealingPolicy
+	autoCastSetting [scriptprofile.MaxPlayers]AutoCastSetting
 	cellTails       []cellTail
 	buildingCasters []BuildingCaster
 	// authoredBuildingCasters is the map's list until the script names the game.
@@ -2851,7 +2855,7 @@ func (w *World) reverseHostileOnBlow(ai, ti int) {
 
 func (w *World) reverseHostileOnAreaGate(ai, ti int) {
 	a, t := w.entities[ai], w.entities[ti]
-	if _, ok := relationIndex(t.Owner, a.Owner); !ok {
+	if _, ok := w.relations.relationIndex(t.Owner, a.Owner); !ok {
 		return
 	}
 	if w.relations.Byte(t.Owner, a.Owner)&(relationHostile|relationLocked) != 0 {

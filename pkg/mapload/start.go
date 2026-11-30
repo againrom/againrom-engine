@@ -1188,8 +1188,14 @@ func startMissionScripted(m *alm.Map, t *Table, diff Difficulty, party []PartyMe
 	// entry point is the one every mission comes through, so a rebuild that
 	// called spellsFor(t) again instead would be a second place the same table
 	// could come to answer differently.
+	// The relation is read off the map again at the width of the script's game,
+	// because base was built before the game was known.
+	var roster []alm.Group
+	if m != nil {
+		roster = m.Groups
+	}
 	out, err := sim.NewStructuredWorld(Seed, base.Bounds(), sim.ModeCanonical,
-		Planes(m, t), base.Entities(), s, base.Relations(), base.Sacks(), base.Stock(), base.Spells(),
+		Planes(m, t), base.Entities(), s, relationFrom(roster, s.Dialect().Profile().Players), base.Sacks(), base.Stock(), base.Spells(),
 		base.Ghost(), base.Structures())
 	if err != nil {
 		return nil, Start{}, err

@@ -3,6 +3,8 @@ package sim
 import (
 	"encoding/binary"
 	"fmt"
+
+	"againrom/pkg/scriptprofile"
 )
 
 // formatVersion is the canonical base byte form. Explicit global-healing
@@ -367,7 +369,7 @@ import (
 // count of 0 and nothing after it — the same "no absent case" the route
 // section and the sack section's own item lists already write under.
 //
-// THE PURSE SECTION follows it, a fixed relationSlots-wide block of
+// THE PURSE SECTION follows it, a fixed firstWidth-wide block of
 // little-endian uint32 with no length of its own — the relation block's
 // own rule, restated for a section that does not close the form: its
 // length is a compile-time constant of this build, so it is not a number
@@ -495,7 +497,7 @@ import (
 // for writing every cell whether it is open or not — a section that
 // omitted the empty slots could not say which of the eleven it had omitted.
 // equipRecordLen is therefore a plain compile-time constant, EquipSlots*2,
-// exactly as purseLen is relationSlots*4, and one record per entity in
+// exactly as purseLen is firstWidth*4, and one record per entity in
 // entity order is the section's whole length: nothing here is free to
 // disagree with the entity count the header already declares.
 //
@@ -1051,7 +1053,7 @@ const originalRandomBit = 0x40
 //	                                    count of its own — every slot
 //	                                    written whether empty or not, and
 //	                                    zero left unrefused
-//	after the        4*relationSlots    the purse, uint32 per roster slot,
+//	after the        4*firstWidth       the purse, uint32 per roster slot,
 //	equipment                           slot order, fixed width, no length
 //	                                    of its own
 //	after the purse  2 + 17*count       the spell table: spell
@@ -1107,13 +1109,13 @@ const originalRandomBit = 0x40
 // compile-time width found from the far end alongside the relation, not from
 // where it starts.
 //
-// THE PURSE SECTION follows it, a fifth block: relationSlots little-endian
+// THE PURSE SECTION follows it, a fifth block: firstWidth little-endian
 // uint32, fixed at compile time exactly as the relation is, so it too
 // carries no length of its own. All three of the carry, equipment and
 // purse sections are written WHOLE for every world, including one that
 // authors no stock, equips nothing and credits no gold: an entity carrying
 // nothing writes a code count of 0, an entity wearing nothing writes twelve
-// zeroed codes, and the purse section is relationSlots zeroed dwords —
+// zeroed codes, and the purse section is firstWidth zeroed dwords —
 // which is what makes a world built naming none of the three and one built
 // over their absence materialising the same bytes and not merely the same
 // behaviour.
@@ -1358,9 +1360,9 @@ const originalRandomBit = 0x40
 // count as decodeRoutes already reads each route's, and there is no OVERALL
 // count in front of the records because the entity count the header
 // already declares is that number. THE PURSE SECTION follows it at a fixed
-// purseLen, relationSlots little-endian uint32, the relation's own kind of
-// block: sized by a compile-time constant rather than by any count the data
-// declares, so it carries no length of its own either.
+// purseLen, firstWidth little-endian uint32, the relation's own kind of block: sized
+// by a compile-time constant rather than by any count the data declares, so
+// it carries no length of its own either.
 //
 // A VERSION-25 BUFFER IS THIS ONE'S SHARP CASE, and it is the sack
 // section's own kind of sharp rather than the per-record kind above:
@@ -1487,7 +1489,7 @@ const (
 	// twelve variable item records instead. SECTION: EquipSlots little-endian
 	// uint16 codes, one per slot in slot order, with no count of its own —
 	// the purse section's own rule and not the carry section's, restated for a
-	// record sized by the entity count rather than by relationSlots: there is
+	// record sized by the entity count rather than by firstWidth: there is
 	// no OVERALL count either, because the entity count the header already
 	// declares is the record count.
 	legacyEquipRecordLen = EquipSlots * 2
@@ -1500,11 +1502,11 @@ const (
 	// treasureRecordLen is the version-44 fixed record beside each entity:
 	// TypeID, GoldChance, TreasureMin and TreasureMax as four int32 values.
 	treasureRecordLen = 16
-	// purseLen is the PURSE SECTION's own fixed width: relationSlots
+	// purseLen is the PURSE SECTION's own fixed width: firstWidth
 	// little-endian uint32s, one per roster slot in slot order, with no
 	// length of its own — the relation block's own rule, restated for a
 	// section that does not close the form.
-	purseLen = relationSlots * 4
+	purseLen = firstWidth * 4
 	// spellCountLen is the width of the SPELL TABLE's own record count, and
 	// spellRecordLen the width of one record in it: id uint16; mana cost,
 	// damageMin, damageMax int32; school, maxRange, flags uint8 — 2 + 4 + 4 +
@@ -1652,10 +1654,11 @@ func (w *World) tailCapacity(body int) int {
 
 // encodeInto writes the whole byte form: the form of play, then the passive
 // terminal contents, the runtime ids, the script slots and the wide token
-// rows as the outer sections, the mod globals, then the walk counters
-// outermost. Hash digests these bytes.
+// rows as the outer sections, the mod globals, the walk counters, then a
+// wider game's Players past the first game's width outermost. Hash digests
+// these bytes.
 func (w *World) encodeInto(b []byte) []byte {
-	return w.appendCorpseDecayed(w.appendOutposts(w.appendWalkRefresh(w.appendScriptGlobals(w.appendStructureOwners(w.appendWideRegisters(w.appendAreaHitCounts(w.appendBeyondBooks(w.appendActorKinds(w.appendDeadRanks(w.appendPurses(w.appendVictimKinds(w.appendBuildingCasters(w.appendDeathItems(w.appendExtendedScript(w.appendRewardMarks(w.appendSummonKeys(w.appendTokenRows(w.appendScriptSlots(w.appendRuntimeIDs(w.appendPassiveBodies(w.encodePlayInto(b))))))))))))))))))))))
+	return w.appendWidePlayers(w.appendCorpseDecayed(w.appendOutposts(w.appendWalkRefresh(w.appendScriptGlobals(w.appendStructureOwners(w.appendWideRegisters(w.appendAreaHitCounts(w.appendBeyondBooks(w.appendActorKinds(w.appendDeadRanks(w.appendPurses(w.appendVictimKinds(w.appendBuildingCasters(w.appendDeathItems(w.appendExtendedScript(w.appendRewardMarks(w.appendSummonKeys(w.appendTokenRows(w.appendScriptSlots(w.appendRuntimeIDs(w.appendPassiveBodies(w.encodePlayInto(b)))))))))))))))))))))))
 }
 
 func (w *World) appendCorpseDecayed(b []byte) []byte {
@@ -2119,13 +2122,14 @@ func (w *World) encodePlayInto(b []byte) []byte {
 		binary.LittleEndian.PutUint32(b[o+12:o+16], uint32(e.TreasureMax))
 		o += treasureRecordLen
 	}
-	// THE PURSE SECTION, right after the death-gold section: relationSlots
+	// THE PURSE SECTION, right after the death-gold section: firstWidth
 	// little-endian uint32s, one per roster slot in slot order, with no
 	// length of its own — the relation block's own rule, restated for a
 	// section that does not close the form: it is written WHOLE for every
 	// world, including one that credits no gold to any slot, on the
-	// relation's own reason.
-	for i, p := range w.purses {
+	// relation's own reason. A wider game's other slots travel in the wide
+	// Players form.
+	for i, p := range w.purses[:firstWidth] {
 		binary.LittleEndian.PutUint32(b[o+4*i:o+4*i+4], p)
 	}
 	o += purseLen
@@ -2655,13 +2659,11 @@ func (w *World) unmarshalBinary(data []byte) error {
 	// records, and the script section required to consume the remainder exactly.
 	// The length check above is what makes this slice expression safe.
 	//
-	// NewRelations is the constructor's own check, so a relation that reaches a
-	// world by being decoded is held to what one that reaches a world by being
-	// passed is held to, and it copies, so nothing in the decoded world reaches
-	// back into data. Its length cannot be wrong here: the slice is exactly
-	// relationLen by construction, and the error arm is the totality that keeps
-	// this the same call the constructor makes rather than a second rule.
-	rel, err := NewRelations(data[len(data)-relationLen:])
+	// relationTable is the constructor's own check and copies, so nothing in
+	// the decoded world reaches back into data. The slice is exactly
+	// relationLen, the first game's square in every game; the error arm keeps
+	// this the constructor's call. The World takes it at its game's width below.
+	rel, err := relationTable(firstWidth, data[len(data)-relationLen:])
 	if err != nil {
 		return err
 	}
@@ -3350,6 +3352,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 	if w.formGame != nil {
 		game = *w.formGame
 	}
+	rel = rel.sized(game.scriptLimits().Players)
 	dead, err := decodeOriginalDead(data[deadStart:deadEnd], b, ents, carried, equipment, game.decay)
 	if err != nil {
 		return err
@@ -3778,7 +3781,7 @@ func decodeCarried(data []byte, ents []Entity) ([][]ItemStack, int, error) {
 // is written whether it is empty or not, so it is bounds-checked once, at
 // its own fixed width, before a single code is read — the purse section's
 // own upfront span check, restated for a width that depends on len(ents)
-// rather than on relationSlots.
+// rather than on the game's width.
 //
 // ZERO IS NOT REFUSED, and that is the one respect in which this reader is
 // simpler than decodeCarried rather than merely different from it: a
@@ -3826,20 +3829,20 @@ func decodeTreasure(data []byte, ents []Entity) (int, error) {
 }
 
 // decodePurses reads the purse section out of the form's tail: a fixed
-// relationSlots little-endian uint32s, one per roster slot in slot order,
-// with no length of its own — the relation block's own rule, restated for
-// a section that does not close the form. It is bounds-checked once, at its
+// firstWidth little-endian uint32s, one per roster slot in slot order, with
+// no length of its own — the relation block's own rule, restated for a
+// section that does not close the form. It is bounds-checked once, at its
 // own fixed width, before a single slot is read: a block that declares no
 // count of its own still has to be checked against what the buffer actually
 // holds, on the same ground every other section's upfront span check is made
-// from.
-func decodePurses(data []byte) ([relationSlots]uint32, int, error) {
-	var purses [relationSlots]uint32
+// from. A wider game's other slots stay zero until the wide Players form.
+func decodePurses(data []byte) ([scriptprofile.MaxPlayers]uint32, int, error) {
+	var purses [scriptprofile.MaxPlayers]uint32
 	if len(data) < purseLen {
 		return purses, 0, fmt.Errorf("sim: byte form truncated: the purse section needs %d byte(s), %d left",
 			purseLen, len(data))
 	}
-	for i := range purses {
+	for i := range firstWidth {
 		purses[i] = binary.LittleEndian.Uint32(data[4*i : 4*i+4])
 	}
 	return purses, purseLen, nil

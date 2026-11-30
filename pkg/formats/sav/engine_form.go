@@ -145,6 +145,10 @@ type ProfileKeeps struct {
 	// SessionResults holds the result slots past the first hundred from the
 	// World's current state; nil falls back to the profile's defaults.
 	SessionResults []int32
+	// Stances is the World's whole relation, row-major at its width; the
+	// profile's matrix entries outside 50x50 come from it when its width is
+	// the profile's, and are zero otherwise.
+	Stances []byte
 }
 
 // killGrades writes block into the profile's kill-grade raw member of the
@@ -354,7 +358,7 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 	}
 	if out.World != nil {
 		p.worldForm(out.World, keeps)
-		p.form.sight(&out, keeps.Sees)
+		p.form.sight(&out, p.session.diplomacySide, keeps.Sees)
 		for _, r := range keeps.Extra {
 			out.Objects = append(out.Objects, r)
 			out.World.Extra = append(out.World.Extra, uint16(len(out.Objects)))
@@ -444,8 +448,8 @@ func dropClassRecords(data *DocumentData, classes []string) {
 // worldForm writes a world half in p's widths. An engine document holds
 // no terrain entry bytes past the first game's cell fields, no result slot
 // past the hundred and no stance outside 50x50: the profile's entries get
-// zero there but what its terrain rule writes, and its cells no first-game
-// trigger tail (DIV-4350).
+// zero there but what its terrain rule writes and the stances keeps holds,
+// and its cells no first-game trigger tail (DIV-4350).
 func (p *Profile) worldForm(w *DocumentWorldData, keeps ProfileKeeps) {
 	for i := range w.Cells {
 		c := &w.Cells[i]
@@ -467,6 +471,15 @@ func (p *Profile) worldForm(w *DocumentWorldData, keeps ProfileKeeps) {
 			w.SessionResults[slot-triggerResultCount] = v
 		}
 	}
+	if side := p.session.diplomacySide; len(keeps.Stances) == side*side {
+		for from := range side {
+			for to := range side {
+				if at, wide := stanceAt(side, from, to); wide {
+					w.SessionDiplomacy[at] = keeps.Stances[from*side+to]
+				}
+			}
+		}
+	}
 	copy(w.Session.DiplomacyHeader[:], p.form.diplomacyHead)
 	if t := p.form.terrain; t != nil {
 		t.write(w, p.cellRest(), keeps.BuildingPlanes)
@@ -474,10 +487,10 @@ func (p *Profile) worldForm(w *DocumentWorldData, keeps ProfileKeeps) {
 }
 
 // sight ORs the form's sight bit into M[owner][viewer] of the session
-// matrix for each pair of the document's Player slots in which sees lets
-// viewer see by owner's bodies. A slot past the 50x50 the World's relation
-// holds has no cell there.
-func (f *documentForm) sight(data *DocumentData, sees func(viewer, owner uint32) bool) {
+// matrix, side by side, for each pair of the document's Player slots in
+// which sees lets viewer see by owner's bodies. A slot at or past side has no
+// cell there.
+func (f *documentForm) sight(data *DocumentData, side int, sees func(viewer, owner uint32) bool) {
 	if f.sightBit == 0 || sees == nil || data.World == nil {
 		return
 	}
@@ -487,15 +500,21 @@ func (f *documentForm) sight(data *DocumentData, sees func(viewer, owner uint32)
 			continue
 		}
 		for _, v := range data.Objects[p-1].Values {
-			if v.Name == "Slot" && v.Value < diplomacySide {
+			if v.Name == "Slot" && v.Value < uint32(side) {
 				slots = append(slots, v.Value)
 			}
 		}
 	}
+	wide := data.World.SessionDiplomacy
 	for _, owner := range slots {
 		for _, viewer := range slots {
-			if sees(viewer, owner) {
+			if !sees(viewer, owner) {
+				continue
+			}
+			if at, ok := stanceAt(side, int(owner), int(viewer)); !ok {
 				data.World.Session.Diplomacy[owner][viewer] |= f.sightBit
+			} else if at < len(wide) {
+				wide[at] |= f.sightBit
 			}
 		}
 	}

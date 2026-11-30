@@ -16,7 +16,7 @@ const KindPlayerDropGold uint8 = 0x23
 // worlds without a registry, use the maintained actor traversal order.
 // Neither the current selection nor the smallest entity ID takes part.
 func (w *World) playerFirstActor(slot uint32) int {
-	if slot >= relationSlots {
+	if slot >= w.players() {
 		return -1
 	}
 	usable := func(i int) bool {

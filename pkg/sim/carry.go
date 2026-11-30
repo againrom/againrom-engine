@@ -576,12 +576,12 @@ func (w *World) ReplaceStock(s Stock) bool {
 }
 
 // Purse returns roster slot slot's gold: purses[slot], indexed exactly as
-// Relations is. A slot at or past relationSlots has no cell and Purse
-// answers zero for it — the array's own bound, not a special case carved
+// Relations is. A slot at or past the game's width has no cell and Purse
+// answers zero for it — the relation's own bound, not a special case carved
 // out here. UNLIKE a lookup into Relations, slot 0 is a REAL cell: see the
 // purses field's own doc, on World, for why.
 func (w *World) Purse(slot uint32) uint32 {
-	if slot >= relationSlots {
+	if slot >= w.players() {
 		return 0
 	}
 	return w.purses[slot]
@@ -591,7 +591,7 @@ func (w *World) Purse(slot uint32) uint32 {
 // reports false and changes nothing for an out-of-range slot. Mission play
 // itself credits this same field through TakeSack.
 func (w *World) SetPurse(slot, gold uint32) bool {
-	if slot >= relationSlots {
+	if slot >= w.players() {
 		return false
 	}
 	w.purses[slot] = gold
@@ -713,9 +713,9 @@ func (w *World) MoveCarried(from, to EntityID, code uint16, count uint32) error 
 //
 // THREE THINGS REFUSE IT, and each leaves the world byte-for-byte what it
 // found: an id this world does not hold, a cell holding no sack, and an
-// owner at or past relationSlots. THE OWNER CHECK RUNS BEFORE ANYTHING
+// owner at or past the game's width. THE OWNER CHECK RUNS BEFORE ANYTHING
 // MOVES, not after the codes are appended and the sack is gone: past
-// relationSlots there is no purse cell to credit, and an all-or-nothing
+// the width there is no purse cell to credit, and an all-or-nothing
 // transfer may not leave a sack consumed with its gold unaccounted for —
 // refusing early is the only way this method can keep that promise, not a
 // shortcut around it.
@@ -735,9 +735,9 @@ func (w *World) TakeSack(id EntityID, x, y int32) error {
 		return fmt.Errorf("sim: TakeSack names (%d,%d), which holds no sack", x, y)
 	}
 	owner := w.entities[i].Owner
-	if owner >= relationSlots {
-		return fmt.Errorf("sim: entity %d's owner %d is at or past relationSlots (%d), which has no purse to credit",
-			id, owner, relationSlots)
+	if owner >= w.players() {
+		return fmt.Errorf("sim: entity %d's owner %d is at or past the game's width (%d), which has no purse to credit",
+			id, owner, w.players())
 	}
 
 	s := w.sacks[j]

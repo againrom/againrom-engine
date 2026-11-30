@@ -58,9 +58,9 @@ func ValidateOriginalSession(s OriginalSession) error {
 			return fmt.Errorf("sim: original session trigger latch %d is %d, want 0 or 1", i, v)
 		}
 	}
-	if len(s.Diplomacy) != relationLen {
-		return fmt.Errorf("sim: original session carries %d diplomacy byte(s), want %d for %d slots",
-			len(s.Diplomacy), relationLen, relationSlots)
+	if _, err := NewRelations(s.Diplomacy); err != nil || len(s.Diplomacy) == 0 {
+		return fmt.Errorf("sim: original session carries %d diplomacy byte(s), which is no game's square",
+			len(s.Diplomacy))
 	}
 	return nil
 }
@@ -99,7 +99,18 @@ func (w *World) ImportOriginalSession(s OriginalSession) error {
 	if err != nil {
 		return err
 	}
-	relations = relations.materialised()
+	// The session is the World's game's square. A first-game square given to
+	// a wider World, the engine document's, replaces that square and keeps the
+	// World's other cells, which the current policy carries.
+	switch {
+	case relations.Width() == w.players():
+		relations = relations.materialised()
+	case relations.Width() == firstWidth:
+		relations = w.relations.sized(w.players()).withSquare(relations)
+	default:
+		return fmt.Errorf("sim: original session diplomacy is %d Players wide, world holds %d",
+			relations.Width(), w.players())
+	}
 
 	// The only mutation point: no validation or allocation follows it.
 	w.registers = s.Registers

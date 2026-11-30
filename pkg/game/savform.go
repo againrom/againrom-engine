@@ -108,8 +108,9 @@ func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.
 // secondFormKeeps is what the second game's records hold that a mission's
 // World keeps beside the engine's records: the word of each structure of a
 // Pointer kind, its action slot, by its Token key, and the fog's owner gate
-// for the session matrix's sight, and each member order's blow record and
-// stamp by its record's key (secondCommandStrikes).
+// for the session matrix's sight, the whole relation for its stances, and
+// each member order's blow record and stamp by its record's key
+// (secondCommandStrikes).
 func secondFormKeeps(s Snapshot, doc *sav.DocumentData) (sav.ProfileKeeps, error) {
 	if len(s.World) == 0 {
 		return sav.ProfileKeeps{}, nil
@@ -122,6 +123,7 @@ func secondFormKeeps(s Snapshot, doc *sav.DocumentData) (sav.ProfileKeeps, error
 		Sees:           w.RevealsOwner,
 		BuildingPlanes: w.BuildingCellPlanes,
 		SessionResults: w.ScriptRegistersBeyond(),
+		Stances:        w.Relations().Cells(),
 	}
 	casters, err := virtualCasterRecords(&w, doc)
 	if err != nil {

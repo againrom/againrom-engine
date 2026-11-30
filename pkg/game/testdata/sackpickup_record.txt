@@ -1701,81 +1701,81 @@ t34 tick=34 hash=46d48e6344f05f78 form=d09b5d969150ace3
 t35 tick=35 hash=e8b0c9d4af978b9f form=e3f5c24649d55633
 key tick=35 hash=e8b0c9d4af978b9f form=e3f5c24649d55633
 == second click-refused-owner
-open tick=0 hash=933c3b1fcfadf958 form=c91af83f56dc8bd8
+open tick=0 hash=37f81148c7642648 form=c121e8d01dca536f
   actor 7 at=(3,3) transit=0 state=0xb pending={Kind:0 RowAdmitted:false Target:0 Spell:0 X:0 Y:0 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
   purse=0 sacks=[(5,3) gold=20 items=[101]]
   queue=[]
   lines=[]
-grab tick=0 hash=933c3b1fcfadf958 form=c91af83f56dc8bd8
+grab tick=0 hash=37f81148c7642648 form=c121e8d01dca536f
   queue=[kind=24 entity=7 at=(5,3) group=0]
-t1 tick=1 hash=63de4799799892d6 form=b8e36ad67148f768
+t1 tick=1 hash=026e9b9142339b7a form=b85cddaa6adcb328
   actor 7 at=(3,3) transit=15 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
   queue=[]
-t2 tick=2 hash=9085de042c9dd088 form=12c2917c28754dac
+t2 tick=2 hash=b0eb762d59f04ba4 form=9257eeea615b5592
   actor 7 at=(3,3) transit=14 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t3 tick=3 hash=649d3ddced99ddf6 form=c33ce7267fa8c4e1
+t3 tick=3 hash=87303b9e7cae7f5a form=e1f9d3ec3dfda5e5
   actor 7 at=(3,3) transit=13 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t4 tick=4 hash=14342f388d2a6c34 form=43ff736d90e8f99c
+t4 tick=4 hash=b8ba274ea8ca9ef8 form=80e09f07f67d8b4c
   actor 7 at=(3,3) transit=12 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t5 tick=5 hash=98b5df2eb98cec16 form=4316656a4ffccba5
+t5 tick=5 hash=25e60e73a37b6a3a form=5a2b79a2d06d267e
   actor 7 at=(3,3) transit=11 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t6 tick=6 hash=e6c94f6ce58349c8 form=9c8c0f99330146f7
+t6 tick=6 hash=916d6a4544feb264 form=24193d93ff6d950a
   actor 7 at=(3,3) transit=10 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t7 tick=7 hash=cd2004c53310ae93 form=d287b590911b65fc
+t7 tick=7 hash=6d026b202f300cd7 form=5b4c45577d36b3bd
   actor 7 at=(3,3) transit=9 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t8 tick=8 hash=e44db07743f76502 form=25a5b0270e7a8d6c
+t8 tick=8 hash=9effac30daaf56b6 form=8505d3c5d5d8b707
   actor 7 at=(4,3) transit=8 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t9 tick=9 hash=6d4065a3209b8f50 form=82815b882c2b10ce
+t9 tick=9 hash=608dbed7bdac6364 form=bf2814b2725b8de7
   actor 7 at=(4,3) transit=7 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t10 tick=10 hash=f0d422f8f344855a form=8f5f388a9c5f538c
+t10 tick=10 hash=dc3f579ef7c35f0e form=ef1d59ebd8c2df72
   actor 7 at=(4,3) transit=6 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t11 tick=11 hash=ce4b8a561023a0dc form=2209a678923395d2
+t11 tick=11 hash=b6429272bac33f28 form=4bb61c679b783c9e
   actor 7 at=(4,3) transit=5 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t12 tick=12 hash=5fc764eb9fc59b6a form=fe7b3ef99da0c8e6
+t12 tick=12 hash=309a8fdcd75ce5fe form=9a79dc94892cc3b7
   actor 7 at=(4,3) transit=4 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t13 tick=13 hash=f4b84d58060a0c00 form=a99b3db833c23a54
+t13 tick=13 hash=5d542515eef26934 form=537e3cbf29b92a31
   actor 7 at=(4,3) transit=3 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t14 tick=14 hash=f4a780b4a077b942 form=c52f3db707142081
+t14 tick=14 hash=ba12fe6202dfc076 form=4616933a85e7d11a
   actor 7 at=(4,3) transit=2 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t15 tick=15 hash=123b7e9fcbbadfd4 form=fc7fe5e305b6ff49
+t15 tick=15 hash=24856c9a5baf4100 form=e13540c0dd18efcc
   actor 7 at=(4,3) transit=1 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t16 tick=16 hash=c3f7f3cec7f0f122 form=1a447ce9f1f9da0b
+t16 tick=16 hash=cf1c4b57a3d50396 form=3bf552813b49f8da
   actor 7 at=(4,3) transit=0 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=true(5,3) attack=false/0 phase=0 post=(3,3) pack=[]
-t17 tick=17 hash=abf3c6b16fb690b8 form=178394ae21ece80d
+t17 tick=17 hash=ab3a43f0c8c83e8c form=c23c6633c88de6a5
   actor 7 at=(4,3) transit=15 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t18 tick=18 hash=fc4bdcdbf67f3dbe form=d9e6f6a43b5eed9a
+t18 tick=18 hash=624b7f5bd2544c62 form=d4c798d9babcf5c1
   actor 7 at=(4,3) transit=14 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t19 tick=19 hash=1f11e0d599644dd8 form=c5a4b89a5ac66b18
+t19 tick=19 hash=042cde09b1578d6c form=7b62a2ba97f9e23f
   actor 7 at=(4,3) transit=13 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t20 tick=20 hash=ed5ccc1eaa7b229a form=48969dc72655f841
+t20 tick=20 hash=7d69e1f0a95fb076 form=0beec64f85ba16d1
   actor 7 at=(4,3) transit=12 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t21 tick=21 hash=574122f9c9dc8478 form=f2d15e1405ad41f9
+t21 tick=21 hash=2f53ff5728ab30cc form=1772e868417b6eca
   actor 7 at=(4,3) transit=11 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t22 tick=22 hash=035ae05428018d7e form=ea30902140b5d891
+t22 tick=22 hash=4d084188d78555a2 form=1705dc23bb0f854d
   actor 7 at=(4,3) transit=10 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t23 tick=23 hash=b5512d781b9c39f9 form=e98a676f4504e55c
+t23 tick=23 hash=abf2247ca99b92fd form=b0cf434e00b23ec8
   actor 7 at=(4,3) transit=9 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t24 tick=24 hash=4d96d8dc69b9c7fd form=0dc59f8634ff953e
+t24 tick=24 hash=27ef352867fa5ff9 form=2b830209d2101757
   actor 7 at=(5,3) transit=8 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t25 tick=25 hash=85cb6473d05379bf form=b40883afc59eb68f
+t25 tick=25 hash=27f9de7440c6284b form=f1e86bb2ec60e25e
   actor 7 at=(5,3) transit=7 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t26 tick=26 hash=d26f44aec3302d25 form=0acdd2db339fd1e9
+t26 tick=26 hash=e21854d7b362f6c1 form=244878e1a8dffa77
   actor 7 at=(5,3) transit=6 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t27 tick=27 hash=9ab2c90c41734483 form=46de430de1157e6a
+t27 tick=27 hash=e187a34eb5133037 form=16ddcf371c3f72b0
   actor 7 at=(5,3) transit=5 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t28 tick=28 hash=aba7c30e3654c52d form=92c3b321f5626abc
+t28 tick=28 hash=3144835d988e1689 form=4062d412084ad9ef
   actor 7 at=(5,3) transit=4 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t29 tick=29 hash=e252ad60c531557f form=cfea3a4323286de7
+t29 tick=29 hash=01f7f8fffad3ec8b form=07a54b83ffcdf63f
   actor 7 at=(5,3) transit=3 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t30 tick=30 hash=f966ac5ef80774e5 form=10528b483ade10f1
+t30 tick=30 hash=d9b345c0d00b6301 form=a1dddc6c557bfffe
   actor 7 at=(5,3) transit=2 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t31 tick=31 hash=0784f5c650fa356b form=2eef533ac2c02cce
+t31 tick=31 hash=6bec6bd79f54cf7f form=1221ea927daae858
   actor 7 at=(5,3) transit=1 state=0xb pending={Kind:2 RowAdmitted:true Target:0 Spell:0 X:5 Y:3 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t32 tick=32 hash=3f437f01ec9a1175 form=769015a998eea2e4
+t32 tick=32 hash=92db3b81492843d1 form=2d70dddd23b0acc5
   actor 7 at=(5,3) transit=0 state=0xb pending={Kind:0 RowAdmitted:false Target:0 Spell:0 X:0 Y:0 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
-t33 tick=33 hash=3e7003e066fe95f6 form=5a166a0bb728f25f
-t34 tick=34 hash=c1876a6d00794e57 form=f09feaa2b639222a
-t35 tick=35 hash=64d916d9f73bce38 form=a10f9abd56a8d4d8
+t33 tick=33 hash=422af7339b7b0fd2 form=87fa15d39d19a34e
+t34 tick=34 hash=404bc6796ca5200b form=571bd91f00a2b2a4
+t35 tick=35 hash=36d5a2b23a8c29ec form=03e50e18de1d1aa9
 == second click-no-sack
 open tick=0 hash=238c02a67e1fa3c6 form=0353ed6baafb298a
   actor 7 at=(3,3) transit=0 state=0xb pending={Kind:0 RowAdmitted:false Target:0 Spell:0 X:0 Y:0 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
@@ -2634,16 +2634,16 @@ t18 tick=18 hash=d25ae3b6d8a66ef5 form=15ecd7c08b4c847b
 t19 tick=19 hash=50f692e564b4a2f0 form=ff43a5173e6efec5
 t20 tick=20 hash=5e504e497ed94e7b form=271ebc4a649a74fb
 == second key-refused-owner
-open tick=0 hash=d7c98a588bab6621 form=5e4d161c014f188d
+open tick=0 hash=51545b4b22d40199 form=24e9c43d57f4d02d
   actor 7 at=(5,3) transit=0 state=0xb pending={Kind:0 RowAdmitted:false Target:0 Spell:0 X:0 Y:0 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(5,3) pack=[]
   purse=0 sacks=[(5,3) gold=17 items=[101]]
   queue=[]
   lines=[]
-key tick=0 hash=d7c98a588bab6621 form=5e4d161c014f188d
-t1 tick=1 hash=f673bb6e3f399daa form=694a785024c50585
-t2 tick=2 hash=9a5a3b17c5962883 form=b7b3b576fe969e49
-t3 tick=3 hash=94dac3416b4b09e4 form=33635507d1116651
-t4 tick=4 hash=f42b14252d68373d form=5ea82cfd12b98f86
+key tick=0 hash=51545b4b22d40199 form=24e9c43d57f4d02d
+t1 tick=1 hash=513110a9e9d8611a form=4553acec4c428d2e
+t2 tick=2 hash=904fa00a7de5e80b form=d5fc1705f49c21fd
+t3 tick=3 hash=fb7592f892f4eb64 form=f28942cb95dbc83e
+t4 tick=4 hash=6ef642a8326d87c5 form=d8d70e913c109b00
 == second cheat
 open tick=0 hash=cc13a2473273cad4 form=f96ea89fa96bfc3c
   actor 7 at=(3,3) transit=0 state=0xb pending={Kind:0 RowAdmitted:false Target:0 Spell:0 X:0 Y:0 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
@@ -2679,13 +2679,13 @@ t2 tick=2 hash=b7b57170c10b7461 form=9b0287fb067346d7
 t3 tick=3 hash=bbbeafbefb7d519a form=1bfa649c35358ad2
 t4 tick=4 hash=d53db3d7024165cf form=8aaf94141ca37425
 == second cheat-refused
-open tick=0 hash=34813fe8af8bac4e form=4dd8956075bae588
+open tick=0 hash=1822ddb725e7294e form=f6274a24b29b9c80
   actor 7 at=(3,3) transit=0 state=0xb pending={Kind:0 RowAdmitted:false Target:0 Spell:0 X:0 Y:0 Collect:false} target=false(0,0) attack=false/0 phase=0 post=(3,3) pack=[]
   purse=0 sacks=[(5,3) gold=5 items=[101]; (12,4) gold=9 items=[]; (10,10) gold=0 items=[e1c]]
   queue=[]
   lines=[]
 cheat error=true
-cheat tick=0 hash=34813fe8af8bac4e form=4dd8956075bae588
+cheat tick=0 hash=1822ddb725e7294e form=f6274a24b29b9c80
 == second scenario
 pick_item error=<nil>
 pick_item tick=32 hash=6000bf1328a3fc1e form=cd3b8ad94d0c41fc

@@ -2,7 +2,6 @@ package sav
 
 import (
 	"encoding/binary"
-	"strings"
 	"testing"
 )
 
@@ -19,7 +18,8 @@ func secondMissionFixture() walkFixture {
 // 1,000 result slots, the latches at 4000, the raw regions at 5000 and
 // 5048, a 70-wide matrix at 5456 and the counters at 10362 and 10370. The
 // hundred registers take the first slots; a nonzero slot past them is
-// counted, and a stance outside the 50x50 relations is refused (DIV-4170).
+// counted, and the whole 70x70 matrix is read, a stance of Player 60 too
+// (DIV-4170).
 func TestTheSecondGameSessionReadsByPosition(t *testing.T) {
 	le := binary.LittleEndian
 	fx := secondMissionFixture()
@@ -40,12 +40,13 @@ func TestTheSecondGameSessionReadsByPosition(t *testing.T) {
 	if s.Registers[7] != -5 || s.Unheld != 1 || s.TriggerLatches[17] != 1 || s.RawHead[0] != 0xaa || s.RawMid[0] != 0xbb {
 		t.Fatalf("register 7 %d unheld %d latch 17 %d raw %#x %#x", s.Registers[7], s.Unheld, s.TriggerLatches[17], s.RawHead[0], s.RawMid[0])
 	}
-	if s.Diplomacy[3*diplomacySide+4] != 1 || s.Diplomacy[4*diplomacySide+3] != 0 || s.Won != 2 || s.Lost != 5 {
-		t.Fatalf("stance 3/4 %d won %d lost %d", s.Diplomacy[3*diplomacySide+4], s.Won, s.Lost)
+	if len(s.Diplomacy) != 70*70 || s.Diplomacy[3*70+4] != 1 || s.Diplomacy[4*70+3] != 0 || s.Won != 2 || s.Lost != 5 {
+		t.Fatalf("%d stances, stance 3/4 %d won %d lost %d", len(s.Diplomacy), s.Diplomacy[3*70+4], s.Won, s.Lost)
 	}
-	fx.session = func(b []byte) { b[5456+60*70+3] = 1 }
-	if _, err := walkOpen(t, fx).SessionState(); err == nil || !strings.Contains(err.Error(), "outside the 50x50") {
-		t.Fatalf("a stance of side 60: %v", err)
+	fx.session = func(b []byte) { b[5456+60*70+61] = 1 }
+	s, err = walkOpen(t, fx).SessionState()
+	if err != nil || s.Diplomacy[60*70+61] != 1 {
+		t.Fatalf("a stance of Player 60 to 61: %v", err)
 	}
 }
 

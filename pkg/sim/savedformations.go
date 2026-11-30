@@ -124,7 +124,7 @@ func (w *World) CommandFormationMode(player uint32) (uint8, bool) {
 		}
 		return 0, false
 	}
-	return w.FormationMode(player), player < relationSlots
+	return w.FormationMode(player), player < w.players()
 }
 
 func (w *World) setCommandFormation(player uint32, mode uint8) {

@@ -10,7 +10,7 @@ import "slices"
 // unchanged and reports false.
 func (w *World) TradeCarried(hero EntityID, sold []int, bought []ItemStack, purse uint32) bool {
 	i := indexOfEntity(w.entities, hero)
-	if i < 0 || w.entities[i].Owner >= relationSlots || !w.hasActorContainer(i) || !w.sourceMutationReady(i) {
+	if i < 0 || w.entities[i].Owner >= w.players() || !w.hasActorContainer(i) || !w.sourceMutationReady(i) {
 		return false
 	}
 	for _, stack := range bought {

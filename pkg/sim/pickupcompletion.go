@@ -3,6 +3,8 @@ package sim
 import (
 	"fmt"
 	"sort"
+
+	"againrom/pkg/scriptprofile"
 )
 
 // CompleteSackPickup records a successful gameplay pickup for completion on the
@@ -12,7 +14,7 @@ import (
 // AI-356 separates completion state from any still-running physical body.
 func (w *World) CompleteSackPickup(id EntityID) bool {
 	i := indexOfEntity(w.entities, id)
-	if i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap || w.entities[i].Owner >= relationSlots {
+	if i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap || w.entities[i].Owner >= w.players() {
 		return false
 	}
 	w.cancelScroll(i)
@@ -104,7 +106,7 @@ func pickupCompletionGroupsFault(ents []Entity, groups []groupAI, saved *savedGr
 		// saved-Group world's own commandGroup reroute never populates.
 		if saved != nil {
 			g := savedGroupForIn(saved, e.ID)
-			if e.Owner >= relationSlots || e.CommandGroup == 0 || g == nil || g.AI[0x20] != orderNone {
+			if e.Owner >= scriptprofile.MaxPlayers || e.CommandGroup == 0 || g == nil || g.AI[0x20] != orderNone {
 				return fmt.Errorf("sim: entity %d pickup completion requires group order zero", e.ID)
 			}
 			continue
@@ -113,7 +115,7 @@ func pickupCompletionGroupsFault(ents []Entity, groups []groupAI, saved *savedGr
 		i := sort.Search(len(groups), func(i int) bool {
 			return groups[i].owner > e.Owner || groups[i].owner == e.Owner && groups[i].group >= id
 		})
-		if e.Owner >= relationSlots || e.CommandGroup == 0 || i == len(groups) || groups[i].owner != e.Owner || groups[i].group != id || groups[i].order != orderNone {
+		if e.Owner >= scriptprofile.MaxPlayers || e.CommandGroup == 0 || i == len(groups) || groups[i].owner != e.Owner || groups[i].group != id || groups[i].order != orderNone {
 			return fmt.Errorf("sim: entity %d pickup completion requires group order zero", e.ID)
 		}
 	}

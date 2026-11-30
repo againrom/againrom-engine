@@ -27,7 +27,7 @@ const secondCommandWord = 65500
 
 // checkSecondSessionSight: the file's 70x70 session matrix holds the World's
 // relation byte in every cell, ORed with 0x10 on the diagonal of each of
-// the file's eight Player slots, and zero outside the World's 50x50.
+// the file's eight Player slots; the second game's relation is 70 wide.
 func checkSecondSessionSight(t *testing.T, name string, raw []byte, rel sim.Relations) {
 	t.Helper()
 	doc := checkSecondMissionFile(t, raw, 10)

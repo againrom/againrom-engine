@@ -15,7 +15,7 @@ type autoHealingPolicy struct {
 // AutoHealing returns the explicitly carried player policy. Absence is the
 // historical native quarter-pool rule, not No or an inferred default.
 func (w *World) AutoHealing(player uint32) (uint32, bool) {
-	if player >= relationSlots {
+	if player >= w.players() {
 		return 0, false
 	}
 	p := w.autoHealing[player]
@@ -25,7 +25,7 @@ func (w *World) AutoHealing(player uint32) (uint32, bool) {
 // ImportAutoHealing transports Player+58 without deriving or normalizing an
 // actor's saved floor. The game admits only an unambiguous source Player slot.
 func (w *World) ImportAutoHealing(player, percent uint32) bool {
-	if player >= relationSlots {
+	if player >= w.players() {
 		return false
 	}
 	w.autoHealing[player] = autoHealingPolicy{Present: true, Percent: percent}
@@ -37,7 +37,7 @@ func (w *World) ImportAutoHealing(player, percent uint32) bool {
 // current percentage and still reach the actor derive walk. Publish atomically
 // if a supported source derive can run for every actor on this side.
 func (w *World) SetAutoHealing(player uint32, value int32) bool {
-	if player >= relationSlots {
+	if player >= w.players() {
 		return false
 	}
 	if w.savedGroups.PlayersPresent && w.uniqueSavedPlayerSlot(player) == 0 {

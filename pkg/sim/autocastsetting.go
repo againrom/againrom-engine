@@ -71,7 +71,7 @@ func (s AutoCastSetting) WithLevel(level AutoCastSetting) AutoCastSetting {
 // chosen later keeps the constructor's target, and the constructor's
 // DefaultAutoCast in the second (DIV-3007). Off casts nothing by level.
 func (w *World) AutoCast(player uint32) AutoCastSetting {
-	if player < relationSlots {
+	if player < w.players() {
 		if s := w.autoCastSetting[player]; s.Level() != 0 {
 			return s
 		}
@@ -95,7 +95,7 @@ var autoCastDefaultBodies = [...]func() AutoCastSetting{
 
 // AutoCastStored reports whether the Player carries a stored setting.
 func (w *World) AutoCastStored(player uint32) bool {
-	return player < relationSlots && w.autoCastSetting[player].Level() != 0
+	return player < w.players() && w.autoCastSetting[player].Level() != 0
 }
 
 // SetAutoCast stores a setting. A byte without a level clears the stored
@@ -103,7 +103,7 @@ func (w *World) AutoCastStored(player uint32) bool {
 // game. A byte carrying bits outside the level and target masks, or a level
 // mask that is none of the three, is refused.
 func (w *World) SetAutoCast(player uint32, s AutoCastSetting) bool {
-	if player >= relationSlots || s&^(autoCastLevels|autoCastTargets) != 0 || s&autoCastLevels != 0 && s.Level() == 0 {
+	if player >= w.players() || s&^(autoCastLevels|autoCastTargets) != 0 || s&autoCastLevels != 0 && s.Level() == 0 {
 		return false
 	}
 	if s.Level() == 0 {

@@ -20,7 +20,7 @@ func (w *World) resolveSavedGroups(selector uint32) ([]*SavedGroup, error) {
 	if selector == scriptprofile.PartyHeroesGroup {
 		return w.transientGroup(selector, w.liveOf(SelfSlot, func(id EntityID) bool { return slices.Contains(w.mainHeroes, id) })), nil
 	}
-	if player, ok := scriptprofile.PlayerGroupOf(selector); ok {
+	if player, ok := w.game.scriptLimits().PlayerGroupOf(selector); ok {
 		return w.transientGroup(selector, w.liveOf(player, nil)), nil
 	}
 	var found *SavedGroup

@@ -296,6 +296,10 @@ func (g gameProfile) scriptLimits() scriptprofile.Profile {
 	return g.dialect.Profile()
 }
 
+// players is the World's relation width, its game profile's Players. Every
+// Player-indexed value of the World is bounded by it.
+func (w *World) players() uint32 { return w.game.scriptLimits().Players }
+
 // diaryCap is the largest kill count the profile's Diary stores.
 func (g gameProfile) diaryCap() uint32 {
 	if g.diaryCountCap == 0 {

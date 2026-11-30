@@ -67,7 +67,7 @@ func TestGroupOrderAllowedHoldsOnlyTheGroupCommandRow(t *testing.T) {
 		}{
 			{row.ID, false, scriptprofile.PartyHeroesGroup, false},
 			{row.ID, false, scriptprofile.PlayerGroupValue(1), true},
-			{row.ID, false, scriptprofile.PlayerGroupValue(scriptprofile.PlayerGroupSlots), true},
+			{row.ID, false, scriptprofile.PlayerGroupValue(scriptprofile.MaxPlayers - 1), true},
 			{row.ID, false, 21, false},
 			{row.ID, false, scriptprofile.PlayerGroupBase, false},
 			{row.ID, true, scriptprofile.PartyHeroesGroup, false},

@@ -14,7 +14,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc alm.Script, w *editorWorkspaceState, st messageStore) map[uint32][]ui.InspectionScriptTarget {
+func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc alm.Script, limits scriptprofile.Profile, w *editorWorkspaceState, st messageStore) map[uint32][]ui.InspectionScriptTarget {
 	out := map[uint32][]ui.InspectionScriptTarget{}
 	add := func(kind, value uint32, record int, name, choice string, members int) {
 		out[kind] = append(out[kind], ui.InspectionScriptTarget{Value: value, Record: record, Name: name, Choice: choice, Members: members})
@@ -36,7 +36,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 	}
 	add(mapload.ScriptGroup, scriptprofile.PartyHeroesGroup, -1, x.inspectionUTF8(x.word("editor.param.heroesgroup")), "", 0)
 	for _, r := range d.Records {
-		if n := uint32(r.Index + 1); r.Kind == ui.KindPlayer && n <= scriptprofile.PlayerGroupSlots {
+		if n := uint32(r.Index + 1); r.Kind == ui.KindPlayer && n < limits.Players {
 			add(mapload.ScriptGroup, scriptprofile.PlayerGroupValue(n), -1, fmt.Sprintf(x.inspectionUTF8(x.word("editor.param.playergroup")), r.Label), "", 0)
 		}
 	}

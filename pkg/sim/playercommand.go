@@ -40,7 +40,7 @@ func (w *World) applyPlayerParameter(player uint32, selector PlayerParameter, va
 // setRetreatMode writes one player's thresholds by the rule the profile
 // holds. A mode outside the three settings is percent 0, not known.
 func (w *World) setRetreatMode(player uint32, mode int32) {
-	if player >= relationSlots {
+	if player >= w.players() {
 		return
 	}
 	percent, known := int64(0), true

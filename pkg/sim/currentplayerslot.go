@@ -23,7 +23,7 @@ func (w *World) RestoreCurrentPlayerSlots(rows []CurrentPlayerSlot, money map[ui
 	next.currentPlayers = cloneCurrentPlayers(w.currentPlayers)
 	byPlayer, byKey := map[uint32]CurrentPlayerSlot{}, map[uint32]CurrentPlayerSlot{}
 	for _, r := range rows {
-		if r.Player == 0 || r.Key == 0 || r.Wire == 0 || r.Wire > 16 || r.Wire == r.Native && r.Trigger == nil && !r.Shared || r.Native >= relationSlots ||
+		if r.Player == 0 || r.Key == 0 || r.Wire == 0 || r.Wire > 16 || r.Wire == r.Native && r.Trigger == nil && !r.Shared || r.Native >= w.players() ||
 			r.Trigger != nil && *r.Trigger == r.Native || byPlayer[r.Player].Player != 0 || byKey[r.Key].Player != 0 {
 			return fmt.Errorf("sim: invalid current Player slot binding")
 		}
@@ -104,7 +104,7 @@ func (w *World) RestoreCurrentPlayerSlots(rows []CurrentPlayerSlot, money map[ui
 		}
 	}
 	for slot, value := range money {
-		if slot >= relationSlots {
+		if slot >= w.players() {
 			return fmt.Errorf("sim: current Player money exceeds native slots")
 		}
 		next.purses[slot] = value

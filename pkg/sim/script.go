@@ -1825,7 +1825,7 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		}
 
 	case ScriptInstantGiveMoney:
-		if in.HasPlayer && in.Player < relationSlots {
+		if in.HasPlayer && in.Player < w.players() {
 			before := w.purses[in.Player]
 			w.purses[in.Player] += uint32(in.Args[0])
 			obs.recordPurseCredit(in.Player, before, w.purses[in.Player])

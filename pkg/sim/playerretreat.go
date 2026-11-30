@@ -6,7 +6,7 @@ package sim
 func (w *World) retreatOrder(cmds []Command, first int, consumed []bool) {
 	c := cmds[first]
 	fi := indexOfEntity(w.entities, c.Entity)
-	validFirst := fi >= 0 && c.Player != 0 && c.Player < relationSlots &&
+	validFirst := fi >= 0 && c.Player != 0 && c.Player < w.players() &&
 		w.entities[fi].Owner == c.Player && w.entities[fi].Alive() && !w.entities[fi].OffMap
 	var members []int
 	count := 0

@@ -34,8 +34,9 @@ type SessionState struct {
 }
 
 // SessionState returns the hundred trigger result registers, the thousand
-// trigger latches, the two opaque raw regions and the complete 50x50
-// diplomacy matrix from a mid-mission save.
+// trigger latches, the two opaque raw regions and the complete diplomacy
+// matrix, side by side of the save's profile (50 or 70), from a mid-mission
+// save.
 //
 // The values are read through TriggerResult, TriggerLatch, RawHead, RawMid
 // and Diplomacy rather than by taking a second raw view over the session
@@ -53,7 +54,6 @@ func (f *File) SessionState() (SessionState, error) {
 		SubTick:        f.Head.CounterA,
 		FullTick:       f.Head.CounterB,
 		TriggerLatches: make([]byte, triggerLatchCount),
-		Diplomacy:      make([]byte, diplomacySide*diplomacySide),
 	}
 	var err error
 	if out.Won, out.Lost, err = f.Counters(); err != nil {
@@ -93,19 +93,15 @@ func (f *File) SessionState() (SessionState, error) {
 		}
 		out.TriggerLatches[i] = v
 	}
-	// A wider matrix gives its first 50x50 entries; a stance outside them
-	// has no place in the world's relations and is refused.
+	// The matrix is the profile's whole side squared, row-major.
+	out.Diplomacy = make([]byte, l.diplomacySide*l.diplomacySide)
 	for from := 0; from < l.diplomacySide; from++ {
 		for to := 0; to < l.diplomacySide; to++ {
 			v, err := f.Diplomacy(from, to)
 			if err != nil {
 				return SessionState{}, err
 			}
-			if from < diplomacySide && to < diplomacySide {
-				out.Diplomacy[from*diplomacySide+to] = v
-			} else if v != 0 {
-				return SessionState{}, fmt.Errorf("sav: diplomacy (%d,%d) lies outside the %dx%d relations", from, to, diplomacySide, diplomacySide)
-			}
+			out.Diplomacy[from*l.diplomacySide+to] = v
 		}
 	}
 	return out, nil

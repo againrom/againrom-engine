@@ -117,7 +117,7 @@ func TestWorldMarshalBinaryIntoClearsOldFlagsAndPadding(t *testing.T) {
 	w.entities[0].TargetX, w.entities[0].TargetY = 0, 0
 	w.routes[0] = nil
 	w.entities[0].ActionClock = ActionClock{}
-	w.autoHealing = [relationSlots]autoHealingPolicy{}
+	clear(w.autoHealing[:])
 	w.hasSessionClock, w.fullTick = false, 0
 	want := legacyBinaryBufferEncoding(w)
 	storage := bytes.Repeat([]byte{0xff}, len(want)+64)

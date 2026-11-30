@@ -1,6 +1,11 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+
+	"againrom/pkg/scriptprofile"
+)
 
 // THE RELATION: which roster slot treats which other roster slot as an enemy.
 //
@@ -17,20 +22,26 @@ import "fmt"
 // wrong shape, and it is the wrong shape in a way that would look right on most
 // maps.
 
-// relationSlots is how many roster slots the relation describes per side.
-//
-// It is a DECODED LIMIT and not a capacity of ours: the session constructor
-// zeroes 625 dwords at the matrix's base — 2500 bytes, 50 by 50 — and every
-// index into it is taken at stride 50 (AI-DIPLO-004). So fifty is how many
-// players the thing being reconstructed can hold a relation for, and raising it
-// is a customisation that moves the size of a block a save writes verbatim
-// (AI-DIPLO-085). No shipped map ships more than sixteen players.
-const relationSlots = 50
+// THE WIDTH is how many Player numbers the relation describes per side, and it
+// is the game's profile value scriptprofile.Profile.Players. It is a DECODED
+// LIMIT and not a capacity of ours: the first game's session constructor zeroes
+// 2500 bytes at the matrix's base and indexes it at stride 50 (AI-DIPLO-004);
+// the second game's zeroes 4900 and indexes at stride 70 (R2-ENGINE-1794,
+// R2-ENGINE-2073). No shipped map ships more than sixteen players. The base
+// byte form carries the first game's square for every game, with no length of
+// its own; a wider game's other cells travel in the wide Players form, written
+// only when one of them is not zero, so a World using Players below 50 keeps
+// its bytes and its hash.
 
-// relationLen is the matrix's whole size in bytes, and it is a compile-time
-// constant of this build — which is why the byte form carries the block with no
-// length of its own to disagree with it.
-const relationLen = relationSlots * relationSlots
+// firstWidth is the width of a relation that names none: the first game's.
+const firstWidth = scriptprofile.FirstPlayers
+
+// relationLen is the base form's relation block: the first game's square.
+const relationLen = firstWidth * firstWidth
+
+// relationWidths are the widths of the games' profiles, the only ones a
+// relation table is built at.
+var relationWidths = [...]uint32{scriptprofile.FirstPlayers, scriptprofile.SecondPlayers}
 
 // relationHostile is bit 0: "the row's slot treats the column's slot as an
 // enemy". It is THE ONLY BIT any rule in this build reads.
@@ -49,13 +60,15 @@ const relationHostile = 1 << 0
 // the lock holds against every blow.
 const relationLocked = 1 << 1
 
-// Relations is one world's relation, indexed [me][him] by roster slot.
+// Relations is one world's relation, indexed [me][him] by Player number, at
+// its game's width.
 //
-// THE ZERO VALUE IS THE EMPTY RELATION and carries no storage at all. That is
+// THE ZERO VALUE IS THE EMPTY RELATION of the first game's width and carries
+// no storage at all. That is
 // what makes "a world named no relation" and "a world named the all-zero matrix"
 // one world in the fields, in the bytes and in the digest, with no flag
 // recording which way it was built — the rule the three per-cell planes already
-// follow, reached here without materialising 2500 bytes for every world that
+// follow, reached here without materialising the matrix for every world that
 // will never write one.
 //
 // It is a TYPE and not a bare slice on the world because the stride is the
@@ -64,54 +77,92 @@ const relationLocked = 1 << 1
 // attack the monsters that would not have attacked them. One type means one
 // place computes the offset.
 type Relations struct {
-	// cells is the matrix in row-major order at stride relationSlots, or nil for
-	// the empty relation. Nothing outside this file reads it directly.
+	// cells is the matrix in row-major order at stride width, or nil for the
+	// empty relation. Nothing outside this file reads it directly.
 	cells []byte
+	// width is the matrix side; zero is firstWidth.
+	width uint32
 }
 
-// NewRelations returns the relation carrying cells: the EMPTY relation when
-// cells is empty, and a copy of them when there are exactly relationLen.
-//
-// Any other length is refused rather than padded or truncated, which is
-// newGrid's own rule and is what keeps the encoding injective — a matrix
-// silently completed here would make two inputs one world.
+// relationTable is the ONE BUILDER of a relation table: width by width cells,
+// a copy of cells when it holds width² of them, all zero when it holds none.
+// A width no game's profile states is refused, and so is any other length,
+// rather than padded or truncated — newGrid's own rule, which keeps the
+// encoding injective.
 //
 // It COPIES, so the caller's slice stays the caller's to reuse or mutate and a
 // relation cannot change under a world that is being advanced.
+func relationTable(width uint32, cells []byte) (Relations, error) {
+	if !slices.Contains(relationWidths[:], width) {
+		return Relations{}, fmt.Errorf("sim: no game's relation is %d Players wide", width)
+	}
+	n := int(width) * int(width)
+	if len(cells) == 0 {
+		return Relations{cells: make([]byte, n), width: width}, nil
+	}
+	if len(cells) != n {
+		return Relations{}, fmt.Errorf("sim: relation carries %d byte(s), want %d for %d Players",
+			len(cells), n, width)
+	}
+	return Relations{cells: slices.Clone(cells), width: width}, nil
+}
+
+// NewRelations returns the relation carrying cells: the EMPTY relation when
+// cells is empty, and otherwise the table of the game whose width squared is
+// len(cells) (relationTable).
 func NewRelations(cells []byte) (Relations, error) {
 	if len(cells) == 0 {
 		return Relations{}, nil
 	}
-	if len(cells) != relationLen {
-		return Relations{}, fmt.Errorf("sim: relation carries %d byte(s), want %d for %d slots",
-			len(cells), relationLen, relationSlots)
+	for _, width := range relationWidths {
+		if len(cells) == int(width)*int(width) {
+			return relationTable(width, cells)
+		}
 	}
-	return Relations{cells: append([]byte(nil), cells...)}, nil
+	return Relations{}, fmt.Errorf("sim: relation carries %d byte(s), which is no game's square", len(cells))
+}
+
+// Width is the matrix side: the Player numbers 0 through Width-1 index it.
+func (r Relations) Width() uint32 {
+	if r.width == 0 {
+		return firstWidth
+	}
+	return r.width
 }
 
 // relationIndex is the offset of cell [from][to], and whether the matrix holds
 // one at all.
 //
-// It is the ONE place the stride is written down. A slot outside the matrix has
-// no cell — slot 0 because it names no roster entry at all, and a slot at or
-// past relationSlots because the matrix ends there — and both answer the same
-// way, so no caller has two out-of-range rules to keep in agreement.
-func relationIndex(from, to uint32) (int, bool) {
+// It is the ONE place the stride is written down. A Player outside the matrix
+// has no cell — Player 0 because it names no roster entry at all, and a Player
+// at or past the width because the matrix ends there — and both answer the
+// same way, so no caller has two out-of-range rules to keep in agreement.
+func (r Relations) relationIndex(from, to uint32) (int, bool) {
 	if from == 0 || to == 0 {
 		return 0, false
 	}
-	return storedIndex(from, to)
+	return r.storedIndex(from, to)
 }
 
-func storedIndex(from, to uint32) (int, bool) {
-	if from >= relationSlots || to >= relationSlots {
+func (r Relations) storedIndex(from, to uint32) (int, bool) {
+	w := r.Width()
+	if from >= w || to >= w {
 		return 0, false
 	}
-	return int(from)*relationSlots + int(to), true
+	return int(from)*int(w) + int(to), true
 }
 
+// materialise gives r its storage on the first write.
+func (r *Relations) materialise() {
+	if r.cells == nil {
+		*r, _ = relationTable(r.Width(), nil)
+	}
+}
+
+// Stored is the whole byte at [from][to], row 0 and column 0 included, and
+// zero where the matrix holds no such cell.
 func (r Relations) Stored(from, to uint32) byte {
-	i, ok := storedIndex(from, to)
+	i, ok := r.storedIndex(from, to)
 	if !ok || r.cells == nil {
 		return 0
 	}
@@ -121,19 +172,18 @@ func (r Relations) Stored(from, to uint32) byte {
 // Set writes v at [from][to], materialising the matrix if this is the first
 // write.
 //
-// A slot the matrix does not hold is IGNORED rather than refused. The caller is
-// a map loader replaying the engine's own store, and the engine's store is a
-// byte write into a fixed block: a roster naming a slot past the block writes
+// A Player the matrix does not hold is IGNORED rather than refused. The caller
+// is a map loader replaying the engine's own store, and the engine's store is a
+// byte write into a fixed block: a roster naming a Player past the block writes
 // nowhere and carries on, and an error here would turn a map the original loads
-// into a map this tree will not.
+// into a map this tree will not. A Player number at or past the width is
+// ignored the same way by every writer here (DIV-5510).
 func (r *Relations) Set(from, to uint32, v byte) {
-	i, ok := relationIndex(from, to)
+	i, ok := r.relationIndex(from, to)
 	if !ok {
 		return
 	}
-	if r.cells == nil {
-		r.cells = make([]byte, relationLen)
-	}
+	r.materialise()
 	r.cells[i] = v
 }
 
@@ -154,16 +204,14 @@ func (r *Relations) Set(from, to uint32, v byte) {
 // exactly the pairs that matter wrong — one already hostile, the other
 // still clear.
 func (r *Relations) turnHostile(from, to uint32) {
-	i, ok := relationIndex(from, to)
+	i, ok := r.relationIndex(from, to)
 	if !ok {
 		return
 	}
 	if r.cells != nil && r.cells[i]&(relationHostile|relationLocked) != 0 {
 		return
 	}
-	if r.cells == nil {
-		r.cells = make([]byte, relationLen)
-	}
+	r.materialise()
 	r.cells[i] |= relationHostile
 }
 
@@ -181,13 +229,11 @@ func (r *Relations) turnHostile(from, to uint32) {
 // that is already hostile or locked by bit 1, and this write tests neither
 // before it stores.
 func (r *Relations) changeRelation(from, to uint32, p2 int32) {
-	i, ok := relationIndex(from, to)
+	i, ok := r.relationIndex(from, to)
 	if !ok {
 		return
 	}
-	if r.cells == nil {
-		r.cells = make([]byte, relationLen)
-	}
+	r.materialise()
 	r.cells[i] = byte(int32(r.cells[i]&^3) + p2)
 }
 
@@ -195,7 +241,7 @@ func (r *Relations) changeRelation(from, to uint32, p2 int32) {
 // cell. Every bit above bit 0 reaches a caller through this and through nothing
 // else.
 func (r Relations) Byte(from, to uint32) byte {
-	i, ok := relationIndex(from, to)
+	i, ok := r.relationIndex(from, to)
 	if !ok || r.cells == nil {
 		return 0
 	}
@@ -220,7 +266,7 @@ func (r Relations) Locked(from, to uint32) bool {
 	return r.Byte(from, to)&relationLocked != 0
 }
 
-// materialised is r with its matrix PRESENT: a fresh copy of relationLen bytes,
+// materialised is r with its matrix PRESENT: a fresh copy of its width² bytes,
 // all-zero where r carried none.
 //
 // It is newGrid's rule and it is here for newGrid's reason. A world takes its
@@ -234,20 +280,134 @@ func (r Relations) Locked(from, to uint32) bool {
 // caller's bytes stay the caller's, and a relation cannot change under a world
 // that is being advanced.
 func (r Relations) materialised() Relations {
-	if r.cells == nil {
-		return Relations{cells: make([]byte, relationLen)}
-	}
-	return Relations{cells: append([]byte(nil), r.cells...)}
+	out, _ := relationTable(r.Width(), r.cells)
+	return out
 }
 
-// encodeInto writes the matrix's relationLen bytes at the front of b.
+// sized is r at width: the cells both widths hold keep their bytes, a cell
+// only the new width holds is zero. A World takes its relation through it at
+// the width of its game's profile when the game is chosen.
+func (r Relations) sized(width uint32) Relations {
+	if r.Width() == width {
+		return r.materialised()
+	}
+	out, err := relationTable(width, nil)
+	if err != nil {
+		return r.materialised()
+	}
+	keep := min(r.Width(), width)
+	for from := range keep {
+		for to := range keep {
+			out.cells[int(from)*int(width)+int(to)] = r.Stored(from, to)
+		}
+	}
+	return out
+}
+
+// fitPlayers puts the World's Player-indexed state at its game's width: the
+// relation sized to it and every per-Player cell at or past it back to its
+// constructed value. It runs where the World's game is chosen.
+func (w *World) fitPlayers() {
+	n := w.players()
+	w.relations = w.relations.sized(n)
+	for i := n; i < scriptprofile.MaxPlayers; i++ {
+		w.purses[i], w.formations[i] = 0, formationDefault
+		w.autoHealing[i], w.autoCastSetting[i] = autoHealingPolicy{}, 0
+	}
+}
+
+// playerListLen reports whether a saved per-Player list of n entries fits a
+// World of the given width: n is the width, or the first game's width
+// (playerListWidth).
+func playerListLen(n int, width uint32) bool {
+	return n == int(width) || n == firstWidth
+}
+
+// playerListWidth is how many entries the World's saved per-Player lists of
+// automatic healing and casting carry: the first game's width unless a Player
+// past it holds an entry, so a World that names no Player past 49 keeps its
+// bytes.
+func (w *World) playerListWidth() int {
+	for i := firstWidth; i < int(w.players()); i++ {
+		if w.autoHealing[i].Present || w.autoCastSetting[i].Level() != 0 {
+			return int(w.players())
+		}
+	}
+	return firstWidth
+}
+
+// encodeInto writes the matrix's first-game square, relationLen bytes in
+// row-major order, at the front of b: the base form's relation block.
 //
 // The nil arm keeps the function TOTAL rather than covering a state a world can
 // be in: a world's relation is materialised at construction, so the encoder
 // never reaches it. An all-zero block is what the empty relation is, and the
 // caller's buffer is freshly allocated and therefore already one.
 func (r Relations) encodeInto(b []byte) {
-	if r.cells != nil {
-		copy(b, r.cells)
+	if r.cells == nil {
+		return
 	}
+	w := int(r.Width())
+	for from := range firstWidth {
+		copy(b[from*firstWidth:(from+1)*firstWidth], r.cells[from*w:from*w+firstWidth])
+	}
+}
+
+// Cells is a copy of the whole matrix, Width² bytes in row-major order: the
+// session matrix a SAV of the World's game holds.
+func (r Relations) Cells() []byte {
+	return r.materialised().cells
+}
+
+// withSquare is r materialised with the first game's square taken from sq, a
+// first-game table.
+func (r Relations) withSquare(sq Relations) Relations {
+	out, in := r.materialised(), sq.materialised()
+	w := int(out.Width())
+	for from := range firstWidth {
+		copy(out.cells[from*w:from*w+firstWidth], in.cells[from*firstWidth:(from+1)*firstWidth])
+	}
+	return out
+}
+
+// outerSpan returns, for row from, the first column outside the first game's
+// square: firstWidth for a row inside it, 0 for a row past it.
+func outerSpan(from int) int {
+	if from < firstWidth {
+		return firstWidth
+	}
+	return 0
+}
+
+// appendOuter appends the cells outside the first game's square in row-major
+// order: a row below firstWidth gives its columns from firstWidth on, a row at
+// or past it gives every column. The SAV document's SessionDiplomacy keeps
+// the same order. A first-game table has none.
+func (r Relations) appendOuter(b []byte) []byte {
+	w := int(r.Width())
+	for from := range w {
+		for to := outerSpan(from); to < w; to++ {
+			b = append(b, r.Stored(uint32(from), uint32(to)))
+		}
+	}
+	return b
+}
+
+// withOuter is r materialised with the cells outside the first game's square
+// taken from cells, appendOuter's order; it reports false when cells is not
+// that many bytes.
+func (r Relations) withOuter(cells []byte) (Relations, bool) {
+	w := int(r.Width())
+	if len(cells) != w*w-relationLen {
+		return r, false
+	}
+	out := r.materialised()
+	at := 0
+	for from := range w {
+		for to := outerSpan(from); to < w; to++ {
+			out.cells[from*w+to] = cells[at]
+			at++
+		}
+	}
+	return out, true
 }

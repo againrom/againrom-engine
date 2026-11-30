@@ -879,7 +879,7 @@ func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k m
 			}
 		}
 	case mapedit.CheckScriptUnit, mapedit.CheckScriptStructure, mapedit.CheckScriptGroup:
-		err = checkScriptReference(f.Check, view, value)
+		err = checkScriptReference(f.Check, m.Profile(), view, value)
 	case mapedit.CheckScriptPlayer:
 		err = rosterSlotError(view, uint32(value))
 	case mapedit.CheckCellSpell:
@@ -1395,8 +1395,9 @@ func preservedPairRoots(resolvedRoot string) []string {
 // no structure carries, or a Target_Group no unit holds (ALM-TRIG-046). A
 // binding is a cell spell's object id: the hero band is not exempt, and a
 // structure is named by its id word sign-extended, as the game keys it
-// (ALM-T9BIND-334).
-func checkScriptReference(check mapedit.FieldCheck, m *alm.Map, value int64, binding ...bool) error {
+// (ALM-T9BIND-334). A Player's group names a Player below the game's width
+// (limits).
+func checkScriptReference(check mapedit.FieldCheck, limits scriptprofile.Profile, m *alm.Map, value int64, binding ...bool) error {
 	bind := len(binding) > 0 && binding[0]
 	matches := scriptReferenceCount(check, m, value, bind)
 	switch check {
@@ -1421,7 +1422,7 @@ func checkScriptReference(check mapedit.FieldCheck, m *alm.Map, value int64, bin
 		return nil
 	}
 	if value > 0 && value <= 0xffffffff {
-		if player, ok := scriptprofile.PlayerGroupOf(uint32(value)); ok {
+		if player, ok := limits.PlayerGroupOf(uint32(value)); ok {
 			return rosterSlotError(m, player)
 		}
 	}

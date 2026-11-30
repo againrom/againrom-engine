@@ -368,10 +368,10 @@ func TestSecondMissionSessionHoldsTheWorldsSight(t *testing.T) {
 	stances(&two.World.Session.Diplomacy)
 	want = two.World.Session.Diplomacy
 	want[2][2], want[3][3], want[3][2] = 0x12, 0x12, 0x11
-	secondForm.sight(&two, sees)
+	secondForm.sight(&two, diplomacySide, sees)
 	diff("two Players", two.World.Session.Diplomacy, want)
 	firstGame := two.World.Session.Diplomacy
-	(&documentForm{}).sight(&two, sees)
+	(&documentForm{}).sight(&two, diplomacySide, sees)
 	diff("a form with no sight bit", two.World.Session.Diplomacy, firstGame)
 }
 

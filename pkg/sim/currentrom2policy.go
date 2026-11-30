@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 
 	"againrom/pkg/scriptprofile"
 )
@@ -18,13 +19,21 @@ type CurrentROM2Policy struct {
 	Scenario  [1024]int32
 	Groups    []CurrentROM2GroupActivity
 	Registers []int32 `json:",omitempty"`
+	// WideStances are the relation's cells outside the first game's square,
+	// in the wide Players form's order; absent when every one is zero.
+	WideStances []byte `json:",omitempty"`
 }
+
+// wideStanceLen is how many cells of the second game's relation lie outside
+// the first game's square.
+const wideStanceLen = scriptprofile.SecondPlayers*scriptprofile.SecondPlayers - relationLen
 
 func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 	var fields struct {
-		Scenario  json.RawMessage
-		Groups    json.RawMessage
-		Registers json.RawMessage
+		Scenario    json.RawMessage
+		Groups      json.RawMessage
+		Registers   json.RawMessage
+		WideStances []byte
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
@@ -47,7 +56,7 @@ func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 			return err
 		}
 	}
-	next := CurrentROM2Policy{Groups: groups, Registers: registers}
+	next := CurrentROM2Policy{Groups: groups, Registers: registers, WideStances: fields.WideStances}
 	copy(next.Scenario[:], bank)
 	if err := next.validate(); err != nil {
 		return err
@@ -71,6 +80,9 @@ func (p *CurrentROM2Policy) validate() error {
 	if want := scriptprofile.SecondRegisters - scriptRegisters; len(p.Registers) != 0 && len(p.Registers) != want {
 		return fmt.Errorf("sim: current ROM2 registers must hold %d values, got %d", want, len(p.Registers))
 	}
+	if len(p.WideStances) != 0 && len(p.WideStances) != wideStanceLen {
+		return fmt.Errorf("sim: current ROM2 wide stances must hold %d values, got %d", wideStanceLen, len(p.WideStances))
+	}
 	return nil
 }
 
@@ -79,6 +91,9 @@ func (w *World) currentROM2Policy() *CurrentROM2Policy {
 		return nil
 	}
 	p := &CurrentROM2Policy{Scenario: w.rom2.Scenario, Registers: w.ScriptRegistersBeyond()}
+	if outer := w.relations.appendOuter(nil); slices.ContainsFunc(outer, func(c byte) bool { return c != 0 }) {
+		p.WideStances = outer
+	}
 	for _, g := range w.rom2.Groups {
 		p.Groups = append(p.Groups, CurrentROM2GroupActivity{g.Owner, g.Group, g.Forced})
 	}
@@ -98,11 +113,18 @@ func (w *World) restoreCurrentROM2Policy(p *CurrentROM2Policy) error {
 	if len(p.Registers) != 0 && len(p.Registers) != len(w.scriptVars) {
 		return fmt.Errorf("sim: current ROM2 registers hold %d values, world holds %d", len(p.Registers), len(w.scriptVars))
 	}
+	relations := w.relations
+	if len(p.WideStances) != 0 {
+		var ok bool
+		if relations, ok = w.relations.withOuter(p.WideStances); !ok {
+			return fmt.Errorf("sim: current ROM2 wide stances do not fit a %d-Player relation", w.players())
+		}
+	}
 	state := &rom2ScriptState{Scenario: p.Scenario}
 	for _, g := range p.Groups {
 		state.Groups = append(state.Groups, rom2GroupActivity{g.Owner, g.Group, g.Forced})
 	}
-	w.rom2 = state
+	w.rom2, w.relations = state, relations
 	if len(p.Registers) != 0 {
 		copy(w.scriptVars, p.Registers)
 	}

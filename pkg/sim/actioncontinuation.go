@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+
+	"againrom/pkg/scriptprofile"
 )
 
 // ActionContinuations is a typed boundary for unfinished native actions. It
@@ -172,12 +174,13 @@ func (w *World) Actions() ActionContinuations {
 		}
 		a.EffectCasters = append(a.EffectCasters, AttachedEffectCaster{e.Target, e.Caster, e.Spell, e.HasCaster})
 	}
-	for _, p := range w.autoHealing {
+	listWidth := w.playerListWidth()
+	for _, p := range w.autoHealing[:listWidth] {
 		a.Healing = append(a.Healing, ActionHealingPolicy{p.Present, p.Percent})
 	}
-	for _, s := range w.autoCastSetting {
+	for _, s := range w.autoCastSetting[:listWidth] {
 		if s.Level() != 0 {
-			for _, s := range w.autoCastSetting {
+			for _, s := range w.autoCastSetting[:listWidth] {
 				a.AutoCast = append(a.AutoCast, byte(s))
 			}
 			break
@@ -440,20 +443,23 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 			}
 		}
 	}
-	if len(a.Healing) != len(n.autoHealing) {
+	// A list is the game's width, or the first game's for a save written
+	// before the second game's relation was widened.
+	if !playerListLen(len(a.Healing), n.players()) {
 		return fmt.Errorf("sim: incomplete current autohealing policy")
 	}
+	n.autoHealing = [scriptprofile.MaxPlayers]autoHealingPolicy{}
 	for i, p := range a.Healing {
 		if !p.Present && p.Percent != 0 {
 			return fmt.Errorf("sim: absent current autohealing policy has a value")
 		}
 		n.autoHealing[i] = autoHealingPolicy{p.Present, p.Percent}
 	}
-	if len(a.AutoCast) != 0 && len(a.AutoCast) != len(n.autoCastSetting) {
+	if len(a.AutoCast) != 0 && !playerListLen(len(a.AutoCast), n.players()) {
 		return fmt.Errorf("sim: incomplete current automatic-casting settings")
 	}
 	if len(a.AutoCast) != 0 {
-		n.autoCastSetting = [relationSlots]AutoCastSetting{}
+		n.autoCastSetting = [scriptprofile.MaxPlayers]AutoCastSetting{}
 	}
 	for i, b := range a.AutoCast {
 		if b != 0 && !n.SetAutoCast(uint32(i), AutoCastSetting(b)) {

@@ -1,7 +1,7 @@
 // Package scriptprofile is the one table of a map script's limits: how many
 // condition pairs and actions a trigger holds, the comparison alphabet, the
-// registers, the fire-once latches, the trigger cap and the node id cap, per
-// game. The map format, the simulation, the editor and its window all read
+// registers, the Players, the fire-once latches, the trigger cap and the node
+// id cap, per game. The map format, the simulation, the editor and its window all read
 // them here; it imports nothing, so the simulation can size its fixed arrays
 // from it without importing a format decoder.
 //
@@ -37,6 +37,13 @@ const (
 	// pass increments (SAV-650, R2-ENGINE-1451).
 	FirstTickRegister  = 93
 	SecondTickRegister = 999
+	// FirstPlayers and SecondPlayers are each game's relation matrix width:
+	// the first game's session constructor zeroes 50 by 50 (AI-DIPLO-004),
+	// the second's 70 by 70 (R2-ENGINE-1794, R2-ENGINE-2073). MaxPlayers is
+	// the wider, the size of a per-Player array that serves both games.
+	FirstPlayers  = 50
+	SecondPlayers = 70
+	MaxPlayers    = SecondPlayers
 )
 
 // The extended machine's numbers, an Againrom map script record's limits
@@ -72,9 +79,12 @@ type Profile struct {
 	MaxCompare     uint32 // the highest comparison code
 	Registers      int    // check-result registers, 0 for one result per check
 	TickRegister   int    // register incremented on each script pass
-	Latches        int    // fire-once latch bytes
-	Triggers       int    // triggers a map holds
-	MaxID          uint32 // the highest node id a slot names
+	// Players is the relation matrix width: Player numbers 0 through
+	// Players-1 index it, and every per-Player value is bounded by it.
+	Players  uint32
+	Latches  int    // fire-once latch bytes
+	Triggers int    // triggers a map holds
+	MaxID    uint32 // the highest node id a slot names
 	// Variables is the variable array kept apart from the check results;
 	// 0 where the variables are the check-result registers.
 	Variables int
@@ -191,16 +201,18 @@ const (
 )
 
 // First is the first game's profile. Second is the second game's: its
-// session holds 1000 registers, and its other limits are the first game's.
+// session holds 1000 registers and 70 Players, and its other limits are the
+// first game's.
 // Extended is the extended machine's: a pair is one condition of a group,
 // each check owns a result slot of its own, and the variables are an array
 // of their own.
 var (
 	First = Profile{Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
-		Registers: FirstRegisters, TickRegister: FirstTickRegister, Latches: Latches, Triggers: Triggers, MaxID: MaxID,
-		Empty: EmptyNil}
+		Registers: FirstRegisters, TickRegister: FirstTickRegister, Players: FirstPlayers, Latches: Latches,
+		Triggers: Triggers, MaxID: MaxID, Empty: EmptyNil}
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
-		Registers: SecondRegisters, TickRegister: SecondTickRegister, Latches: Latches, Triggers: Triggers, MaxID: MaxID,
+		Registers: SecondRegisters, TickRegister: SecondTickRegister, Players: SecondPlayers, Latches: Latches,
+		Triggers: Triggers, MaxID: MaxID,
 		OmittedActions: OmittedBuildTime, Drops: DropPacked, Consts: ConstValue, Omit: OmitByAnyFailure,
 		TriggerOmit: TriggersOmitOnCheck, Units: UnitByRole, Late: LateReferences,
 		InstantSlots: true, AliveHeldBody: true, UntypedAsInt: true, LateLow: 8000, LateHigh: 9999}

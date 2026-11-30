@@ -11,6 +11,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 )
 
@@ -95,6 +96,13 @@ type sackRecord struct {
 	ids   []sim.EntityID
 	last  map[string]string
 	ticks int
+}
+
+func (r *sackRecord) pastWidth() uint32 {
+	if r.game == "second" {
+		return scriptprofile.SecondPlayers
+	}
+	return scriptprofile.FirstPlayers
 }
 
 func sackRecordHero(id sim.EntityID, x, y int32) sim.Entity {
@@ -273,7 +281,7 @@ func (r *sackRecord) clickRefusedDocument() {
 
 func (r *sackRecord) clickRefusedOwner() {
 	hero := sackRecordHero(7, 3, 3)
-	hero.Owner = 50
+	hero.Owner = r.pastWidth()
 	r.open("click-refused-owner", []sim.Entity{hero},
 		[]sim.Sack{{X: 5, Y: 3, Gold: 20, Items: []uint16{eqSwordCode}}}, []sim.EntityID{7}, 0)
 	r.mw.grab(7, 5, 3, ui.GrabAtCell)
@@ -403,7 +411,7 @@ func (r *sackRecord) keyCrossing() {
 
 func (r *sackRecord) keyRefusedOwner() {
 	hero := sackRecordHero(7, 5, 3)
-	hero.Owner = 50
+	hero.Owner = r.pastWidth()
 	r.open("key-refused-owner", []sim.Entity{hero},
 		[]sim.Sack{{X: 5, Y: 3, Gold: 17, Items: []uint16{eqSwordCode}}}, []sim.EntityID{7}, 0)
 	r.mw.grab(0, 0, 0, ui.GrabUnderfoot)
@@ -433,7 +441,7 @@ func (r *sackRecord) cheatNoHero() {
 
 func (r *sackRecord) cheatRefused() {
 	hero := sackRecordHero(7, 3, 3)
-	hero.Owner = 50
+	hero.Owner = r.pastWidth()
 	r.open("cheat-refused", []sim.Entity{hero}, r.cheatSacks(), []sim.EntityID{7}, 0)
 	err := r.mw.cheatPickupAll(7)
 	fmt.Fprintf(r.b, "cheat error=%v\n", err != nil)

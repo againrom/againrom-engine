@@ -3,7 +3,26 @@ package sim
 import (
 	"fmt"
 	"slices"
+
+	"againrom/pkg/scriptprofile"
 )
+
+// WideFormations are a wider game's formation modes from Player 50 on. A
+// policy carries them only when one is not the default, so a World that names
+// no Player past 49 keeps its policy bytes.
+type WideFormations [scriptprofile.MaxPlayers - firstWidth]uint8
+
+// formationPolicy splits the World's formation modes into the policy's two
+// fields.
+func (w *World) formationPolicy() ([firstWidth]uint8, *WideFormations) {
+	first, wide := [firstWidth]uint8(w.formations[:firstWidth]), WideFormations(w.formations[firstWidth:])
+	for i := firstWidth; i < int(w.players()); i++ {
+		if w.formations[i] != formationDefault {
+			return first, &wide
+		}
+	}
+	return first, nil
+}
 
 type CurrentGroupPolicy struct {
 	Owner, Selector        uint32
@@ -42,7 +61,8 @@ type CurrentWorldPolicy struct {
 	SlotCarrier                                                                bool                 `json:",omitempty"`
 	SpellGraphCarrier, EffectDriverCarrier                                     *bool                `json:",omitempty"`
 	SpellPolicies                                                              []CurrentSpellPolicy `json:",omitempty"`
-	Formations                                                                 [relationSlots]uint8
+	Formations                                                                 [firstWidth]uint8
+	WideFormations                                                             *WideFormations `json:",omitempty"`
 	Scorched                                                                   []uint16
 	ROM2                                                                       *CurrentROM2Policy `json:",omitempty"`
 }
@@ -97,8 +117,9 @@ func (w *World) CurrentPolicy() CurrentWorldPolicy {
 		Terrain:      Terrain{Block: slices.Clone(w.grid), Cost: slices.Clone(w.cost), Height: slices.Clone(w.height)},
 		GroupCarrier: true, MotionCarrier: w.savedMotion != nil, PlaneCarrier: w.savedCellPlanes != nil,
 		SlotCarrier:      w.HoldsSlotTable(),
-		StructureCarrier: w.hasSavedStructures, ObjectCarrier: w.savedObjects != nil, Formations: w.formations,
+		StructureCarrier: w.hasSavedStructures, ObjectCarrier: w.savedObjects != nil,
 		Scorched: slices.Clone(w.scorchedCells), SpellGraphCarrier: &graph, EffectDriverCarrier: &drivers}
+	p.Formations, p.WideFormations = w.formationPolicy()
 	if w.savedCellPlanes != nil {
 		// The planes own Static bit 2; the grid's bit 3 only mirrors it
 		// (syncNativeSavedPlaneCell). The Terrain a World is built from
@@ -214,10 +235,14 @@ func (w *World) restoreCurrentPolicy(p CurrentWorldPolicy) error {
 			w.height[at] = *c.Height
 		}
 	}
-	w.formations = p.Formations
+	w.resetFormations()
+	copy(w.formations[:firstWidth], p.Formations[:])
+	if p.WideFormations != nil && w.players() > firstWidth {
+		copy(w.formations[firstWidth:w.players()], p.WideFormations[:])
+	}
 	if !p.GroupCarrier && w.savedGroups.FormationsPresent {
 		for _, f := range w.savedGroups.Formations {
-			if f.TriggerID < relationSlots {
+			if f.TriggerID < w.players() {
 				w.formations[f.TriggerID] = f.Mode
 			}
 		}
