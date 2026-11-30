@@ -17,6 +17,8 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+## 0.164.0
+
 ### For players
 
 - [BASE] The map editor counts the lines of a message in the game's own letters, so a shipped map's Russian message is no longer refused as too long.
