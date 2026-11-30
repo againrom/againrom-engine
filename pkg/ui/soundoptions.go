@@ -112,7 +112,7 @@ func (f *flow) setSoundOption(channel audio.Channel, value int) {
 	selection := f.menuList.Selection()
 	f.rebuildGameMenu(gameMenuSoundOptionsPage, selection)
 	if err != nil {
-		f.msg = f.soundOptions.Words.NotSaved + err.Error()
+		f.msg = f.soundOptions.Words.NotSaved + f.menuText(err.Error())
 	}
 }
 
@@ -131,7 +131,7 @@ func (f *flow) applySoundSlider(channel audio.Channel, percent int) {
 		return
 	}
 	if err := f.soundOptions.Write(channel, percent); err != nil {
-		f.msg = f.soundOptions.Words.NotSaved + err.Error()
+		f.msg = f.soundOptions.Words.NotSaved + f.menuText(err.Error())
 	}
 }
 

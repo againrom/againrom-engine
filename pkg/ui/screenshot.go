@@ -46,7 +46,7 @@ func (a *App) finishScreenshot(frame image.Image) error {
 		err = sink(copy)
 	}
 	if err != nil && a.flow != nil && a.flow.viewer != nil {
-		a.flow.viewer.PostMessage("Screenshot failed: "+err.Error(), MessageWhite, 3*time.Second)
+		a.flow.viewer.PostMessage("Screenshot failed: "+a.flow.menuText(err.Error()), MessageWhite, 3*time.Second)
 	}
 	return err
 }

@@ -1152,7 +1152,10 @@ type Viewer struct {
 	// own rule, one sheet format over.
 	effectImages map[*terrain.EffectFrame]*ebiten.Image
 
-	messages     messageList
+	messages messageList
+	// engineText turns engine text (UTF-8) into install bytes; the flow that
+	// opens the map sets it to its menuText.
+	engineText   func(string) string
 	messagePic   *image.RGBA
 	messageBuilt int
 	messageFresh bool

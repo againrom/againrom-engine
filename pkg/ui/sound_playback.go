@@ -58,7 +58,7 @@ func (f *flow) chooseMusicOption(action gameMenuAction) {
 		p.Enabled = false
 	}
 	if err := c.WritePlayback(p); err != nil {
-		f.msg = c.Words.NotSaved + err.Error()
+		f.msg = c.Words.NotSaved + f.menuText(err.Error())
 		return
 	}
 	f.msg = ""

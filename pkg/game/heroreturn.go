@@ -66,6 +66,6 @@ func (mw *mapWorld) settleHeroReturn() {
 	}
 	m.returnOffered = true
 	if line := mw.view.Words().Engine.Text("session.return"); line != "" {
-		mw.view.PostMessage(line, ui.MessageWhite, returnLineLife)
+		mw.view.PostEngineMessage(line, ui.MessageWhite, returnLineLife)
 	}
 }

@@ -95,7 +95,7 @@ func (f *flow) submitSavePage() {
 	request.Name = name
 	prepared, err := f.saveDialogSeams.Prepare(request)
 	if err != nil {
-		f.msg = err.Error()
+		f.msg = f.menuText(err.Error())
 		return
 	}
 	if prepared.Commit == nil || len(prepared.Paths) == 0 {
@@ -121,7 +121,7 @@ func (f *flow) commitSavePage(overwrite bool) {
 	_, err := e.prepared.Commit(overwrite)
 	e.prepared = nil
 	if err != nil {
-		f.msg = err.Error()
+		f.msg = f.menuText(err.Error())
 		if v.page.keyboardFocus {
 			v.setFocus(saveNameControl)
 		}

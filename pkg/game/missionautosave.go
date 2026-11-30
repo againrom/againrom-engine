@@ -20,7 +20,7 @@ func (f *FrontEnd) autosaveMissionStart(viewer *ui.Viewer, store SaveStore, orig
 		return nil
 	})
 	if err != nil {
-		viewer.PostMessage("cannot autosave mission start: "+err.Error(), ui.MessageWhite, 15*time.Second)
+		viewer.PostEngineMessage("cannot autosave mission start: "+err.Error(), ui.MessageWhite, 15*time.Second)
 		return
 	}
 	notifySaveCapture(observers, "entry", captured)
@@ -40,7 +40,7 @@ func (f *FrontEnd) autosaveMissionStart(viewer *ui.Viewer, store SaveStore, orig
 	if inline {
 		for _, r := range q.take(false) {
 			if r.message != "" {
-				viewer.PostMessage(r.message, ui.MessageWhite, 15*time.Second)
+				viewer.PostEngineMessage(r.message, ui.MessageWhite, 15*time.Second)
 			}
 		}
 	}

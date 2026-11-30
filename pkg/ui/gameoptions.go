@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"image"
 	"slices"
 	"strings"
@@ -271,7 +270,7 @@ func (f *flow) setGameOption(o GameOption, value int) {
 		f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
 	}
 	if err != nil {
-		f.msg = fmt.Sprintf("Setting not saved: %v", err)
+		f.msg = f.menuText(gameOptionsFailure(err))
 		if f.screen == ScreenMap {
 			f.showTextNotice(f.msg)
 		}

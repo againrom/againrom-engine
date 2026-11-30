@@ -231,7 +231,7 @@ func (f *flow) confirmDeletePage(v pageView) {
 	}
 	remove, err := f.pagePrepareDelete(v, entry)
 	if err != nil {
-		f.msg = err.Error()
+		f.msg = f.menuText(err.Error())
 		return
 	}
 	if remove == nil && v.page.clearDeleteAttempt {
@@ -265,7 +265,7 @@ func (f *flow) commitDelete(v pageView) {
 		v.setFocus(saveListControl)
 	}
 	if err != nil {
-		f.msg = err.Error()
+		f.msg = f.menuText(err.Error())
 		return
 	}
 	i := v.list.Selection()

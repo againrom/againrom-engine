@@ -133,7 +133,7 @@ func missionKeyCaptions(p missionKeyAction, k PlayerMissionKeys, s missionKeySlo
 func (a *App) startKeyCapture() {
 	slots := listedMissionKeys(a.missionKeys)
 	if i := a.keysList().Selection(); i >= 0 && i < len(slots) {
-		a.player.capture, a.flow.msg = slots[i].name(), a.flow.word("keys.press")
+		a.player.capture, a.flow.msg = slots[i].name(), a.flow.menuWord("keys.press")
 	}
 }
 
@@ -151,12 +151,12 @@ func (a *App) stepKeyCapture(in appInput) {
 		}
 		err := a.bindMissionKey(p.capture, MissionKeyChord{Key: key, Ctrl: in.Viewer.Ctrl, Shift: in.Viewer.Shift, Alt: in.Viewer.Alt})
 		if errors.Is(err, errMissionKeyFixed) {
-			a.flow.msg = a.flow.word("keys.reserved")
+			a.flow.msg = a.flow.menuWord("keys.reserved")
 			return
 		}
 		a.flow.msg = ""
 		if err != nil {
-			a.flow.msg = a.flow.word("keys.not_saved") + err.Error()
+			a.flow.msg = a.flow.menuWord("keys.not_saved") + a.flow.menuText(err.Error())
 		}
 		p.capture = ""
 		return
@@ -166,6 +166,6 @@ func (a *App) stepKeyCapture(in appInput) {
 func (a *App) restoreKeysPage() {
 	a.player.capture = ""
 	if err := a.restoreMissionKeys(); err != nil {
-		a.flow.msg = a.flow.word("keys.not_saved") + err.Error()
+		a.flow.msg = a.flow.menuWord("keys.not_saved") + a.flow.menuText(err.Error())
 	}
 }

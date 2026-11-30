@@ -259,7 +259,7 @@ func (f *flow) closeModMismatch() {
 	f.loadUI.resetPointer()
 	if town {
 		if err := f.loadPrepared(nil, true); err != nil {
-			f.msg = err.Error()
+			f.msg = f.menuText(err.Error())
 		}
 	}
 }

@@ -68,6 +68,8 @@ func (a *App) pollTimedAutosave(exit, unfocused bool) {
 
 func (a *App) postAutosaveMessage(message string) {
 	f := a.flow
+	// Autosave notices and failures are engine text (UTF-8).
+	message = f.menuText(message)
 	if f.screen == ScreenMap && f.viewer != nil {
 		f.viewer.PostMessage(message, MessageWhite, 15*time.Second)
 	} else {

@@ -1071,7 +1071,7 @@ func (f *flow) choose() {
 	if err := f.enterOpened(func() (*Viewer, MapTick, MapOrder, MapCadence, MapAffect, MapAdvance, MapAttack, MapGrab, MapStance, MapMarch, error) {
 		return f.load(i)
 	}); err != nil {
-		f.msg = err.Error()
+		f.msg = f.menuText(err.Error())
 		f.picker.SetUnusable(i)
 	}
 }
@@ -1134,6 +1134,7 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 	f.resetTimedAutosave()
 	v.entryCampaignStart = f.screen == ScreenChargen && v.missionCutscene > 0
 	f.viewer = v
+	v.engineText = f.menuText
 	v.beginSoundEntry()
 	// THE WORDS TRAVEL WITH THE VIEWER, on the one statement the map screen is
 	// entered on. A second place that told a viewer its words would be a second
@@ -1258,9 +1259,9 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 	switch dest {
 	case NoticeStay:
 		if msg != "" {
-			f.msg = msg
+			f.msg = f.menuText(msg)
 			if f.viewer != nil {
-				f.viewer.PostMessageUnlessNewest(msg, MessageWhite, 5*time.Second)
+				f.viewer.PostMessageUnlessNewest(f.menuText(msg), MessageWhite, 5*time.Second)
 			}
 		}
 	case NoticeToEnding:
@@ -1281,24 +1282,24 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 		f.leaveMap()
 		if list == nil {
 			f.toMenu()
-			f.msg = msg
+			f.msg = f.menuText(msg)
 			return
 		}
 		list(msg)
 	case NoticeToMapList:
 		f.leaveMap()
 		f.setScreen(ScreenPicker)
-		f.msg = msg
+		f.msg = f.menuText(msg)
 	case NoticeToMission:
 		f.leaveMap()
 		if open == nil {
 			f.setScreen(ScreenPicker)
-			f.msg = msg
+			f.msg = f.menuText(msg)
 			return
 		}
 		if err := f.enterOpened(open); err != nil {
 			f.setScreen(ScreenPicker)
-			f.msg = err.Error()
+			f.msg = f.menuText(err.Error())
 		}
 	case NoticeToTown:
 		// The map screen is torn down through the SAME leaveMap the other three
@@ -1315,7 +1316,7 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 		f.leaveMap()
 		if !f.showTown(msg) {
 			f.setScreen(ScreenPicker)
-			f.msg = msg
+			f.msg = f.menuText(msg)
 		}
 	}
 }

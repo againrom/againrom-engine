@@ -231,7 +231,7 @@ func TestAdvanceToAFailingOpenerReportsTheFailuresOwnWords(t *testing.T) {
 func TestAdvanceWithANilOpenerReachesTheMapListWithTheSeamsSentence(t *testing.T) {
 	a, seam, _ := advanceApp(t, DefaultWindowW, DefaultWindowH)
 	seam.dest = NoticeToMission
-	seam.msg = "mission 10 won — your party carries over; mission 20 follows and opens now"
+	seam.msg = "mission 10 won - your party carries over; mission 20 follows and opens now"
 	seam.open = nil
 
 	a.step(appInput{Enter: true}, time.Unix(1_700_000_000, 0))

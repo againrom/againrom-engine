@@ -147,6 +147,16 @@ func messageTextLines(f *text.Font, s string, width int) []string {
 	return messageRule.plain(lineBox{Measure: advanceOf(f), Width: width}, s)
 }
 
+// PostEngineMessage is PostMessage for engine text (UTF-8: engine words, Go
+// errors): it crosses the flow's menuText once on the way in. PostMessage takes
+// install bytes and leaves them as they are.
+func (v *Viewer) PostEngineMessage(s string, ink MessageInk, life time.Duration) {
+	if v.engineText != nil {
+		s = v.engineText(s)
+	}
+	v.PostMessage(s, ink, life)
+}
+
 // PostMessage puts text on the map message line in ink for life. The text
 // wraps against the view's width and every piece takes the post's ink and life.
 // A carriage return becomes a space (MISSION-MSGLINE-056).

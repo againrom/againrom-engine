@@ -385,14 +385,14 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		if f.menuPage == gameMenuGameOptionsPage && f.gameOptions.draft != nil {
 			if err := f.commitGameOptions(); err != nil {
 				f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
-				f.msg = gameOptionsFailure(err)
+				f.msg = f.menuText(gameOptionsFailure(err))
 				return
 			}
 		}
 		if f.menuPage == gameMenuSoundOptionsPage && f.soundOptions.ReadAcknowledgments != nil &&
 			f.soundOptions.WriteAcknowledgments != nil && f.soundOptions.acknowledgments != f.soundOptions.ReadAcknowledgments() {
 			if err := f.soundOptions.WriteAcknowledgments(f.soundOptions.acknowledgments); err != nil {
-				f.msg = f.soundOptions.Words.NotSaved + err.Error()
+				f.msg = f.soundOptions.Words.NotSaved + f.menuText(err.Error())
 				return
 			}
 		}
@@ -416,7 +416,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		}
 		_, err := f.saveGame(f.menuBack == ScreenMap)
 		if err != nil {
-			f.msg = err.Error()
+			f.msg = f.menuText(err.Error())
 			return
 		}
 		f.msg = f.words.SaveAcknowledgement
@@ -483,7 +483,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		err := f.cycleTooltipDelay()
 		f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
 		if err != nil {
-			f.msg = f.menuWord("tooltip.not_saved") + err.Error()
+			f.msg = f.menuWord("tooltip.not_saved") + f.menuText(err.Error())
 		}
 	case gameMenuMusicVolume, gameMenuEffectsVolume, gameMenuSpeechVolume:
 		if channel, ok := soundActionChannel(action); ok && f.soundOptions.Read != nil {
@@ -511,9 +511,9 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		err := f.setMenuSound(enabled, volume)
 		f.rebuildGameMenu(gameMenuSoundOptionsPage, selection)
 		if err != nil {
-			f.msg = "Sound settings not saved: " + err.Error()
+			f.msg = "Sound settings not saved: " + f.menuText(err.Error())
 			if f.soundOptions.Read != nil {
-				f.msg = f.soundOptions.Words.NotSaved + err.Error()
+				f.msg = f.soundOptions.Words.NotSaved + f.menuText(err.Error())
 			}
 		}
 	case gameMenuTestSound:
@@ -794,13 +794,13 @@ func (f *flow) loadChosen() {
 		err = f.loadPrepared(open, town)
 	}
 	if err == nil && notice != nil {
-		f.msg = f.modMismatchWindow(*notice).modMismatchText()
+		f.msg = f.menuText(f.modMismatchWindow(*notice).modMismatchText())
 	}
 	if f.openLoadRefusal(err) {
 		return
 	}
 	if err != nil {
-		f.msg = loadFailure(f.saves[i].Name, err)
+		f.msg = f.menuText(loadFailure(f.saves[i].Name, err))
 	}
 }
 

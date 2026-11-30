@@ -585,7 +585,7 @@ func (f *flow) runModAction(i int) {
 	dest, msg, open := f.advance(action)
 	if dest != NoticeToTown && dest != NoticeToMission {
 		f.rebuildGameMenu(gameMenuRoot, 0)
-		f.msg = msg
+		f.msg = f.menuText(msg)
 		return
 	}
 	f.modUI.pending = 0

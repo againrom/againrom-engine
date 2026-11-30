@@ -1030,7 +1030,7 @@ func (a *App) activateNewGame() {
 				}
 			}
 			if err := town.StartNewGame(); err != nil {
-				a.flow.msg = err.Error()
+				a.flow.msg = a.flow.menuText(err.Error())
 				return
 			}
 			a.flow.showTown("")
@@ -1049,7 +1049,7 @@ func (a *App) activateNewGame() {
 	v, tick, order, cadence, affect, advance, attack, grab, stance, march, err := open()
 	if err != nil {
 		a.flow.activateNewGame()
-		a.flow.msg = err.Error()
+		a.flow.msg = a.flow.menuText(err.Error())
 		return
 	}
 	a.flow.enter(v, tick, order, cadence, affect, advance, attack, grab, stance, march)
@@ -3480,7 +3480,7 @@ func (a *App) confirmChargen(c *Chargen) {
 	}
 	open, err := a.flow.chargenBegin(result)
 	if err != nil {
-		a.flow.msg = err.Error()
+		a.flow.msg = a.flow.menuText(err.Error())
 		return
 	}
 	if open == nil {
@@ -3491,7 +3491,7 @@ func (a *App) confirmChargen(c *Chargen) {
 	}
 	v, tick, order, cadence, affect, advance, attack, grab, stance, march, err := open()
 	if err != nil {
-		a.flow.msg = err.Error()
+		a.flow.msg = a.flow.menuText(err.Error())
 		return
 	}
 	a.flow.enter(v, tick, order, cadence, affect, advance, attack, grab, stance, march)
@@ -3712,7 +3712,7 @@ func (a *App) playChargen(c *Chargen) {
 	}
 	open, err := a.flow.chargenBegin(result)
 	if err != nil {
-		a.flow.msg = err.Error()
+		a.flow.msg = a.flow.menuText(err.Error())
 		return
 	}
 	if open == nil && c.setup.AcceptShowsTown {
@@ -3733,7 +3733,7 @@ func (a *App) playChargen(c *Chargen) {
 	}
 	v, tick, order, cadence, affect, advance, attack, grab, stance, march, err := open()
 	if err != nil {
-		a.flow.msg = err.Error()
+		a.flow.msg = a.flow.menuText(err.Error())
 		return
 	}
 	a.flow.enter(v, tick, order, cadence, affect, advance, attack, grab, stance, march)
