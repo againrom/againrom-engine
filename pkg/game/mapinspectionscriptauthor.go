@@ -480,7 +480,7 @@ func scriptParameterKind(condition bool, opcode uint32, types [10]uint32, slot i
 
 // scriptCoordinateAllowed holds a node parameter to the map: a coordinate to
 // its size and an object identity to the type-4 objects it holds.
-func scriptCoordinateAllowed(view *alm.Map, ops scriptprofile.Ops, k mapedit.Kind, index int, key string, value int64) error {
+func scriptCoordinateAllowed(view *alm.Map, p scriptprofile.Profile, k mapedit.Kind, index int, key string, value int64) error {
 	if (k != mapedit.KindAction && k != mapedit.KindCondition) || !strings.HasPrefix(key, "value") {
 		return nil
 	}
@@ -493,11 +493,11 @@ func scriptCoordinateAllowed(view *alm.Map, ops scriptprofile.Ops, k mapedit.Kin
 		return err
 	}
 	node := scriptNodes(sc, k)[index]
-	if err := scriptSlotAllowed(view, ops, node.Type[slot], value); err != nil {
+	if err := scriptSlotAllowed(view, p.Ops, node.Type[slot], value); err != nil {
 		return err
 	}
 	node.Value[slot] = uint32(value)
-	return scriptGroupOrderAllowed(ops, k == mapedit.KindCondition, node.Opcode, node.Type, node.Value)
+	return scriptGroupOrderAllowed(p, k == mapedit.KindCondition, node.Opcode, node.Type, node.Value)
 }
 
 // scriptGroupOrderAllowed refuses a group command that names a Player's group.
@@ -505,13 +505,13 @@ func scriptCoordinateAllowed(view *alm.Map, ops scriptprofile.Ops, k mapedit.Kin
 // Player's group is no such Group, so no order is carried out through it; Main
 // Heroes is ordered through a new command Group of the heroes. A count, a stop
 // and the other group nodes still take both.
-func scriptGroupOrderAllowed(ops scriptprofile.Ops, condition bool, opcode uint32, types, values [10]uint32) error {
-	if row, ok := scriptprofile.GroupRow(ops); condition || !ok || row.ID != opcode {
+func scriptGroupOrderAllowed(p scriptprofile.Profile, condition bool, opcode uint32, types, values [10]uint32) error {
+	if row, ok := scriptprofile.GroupRow(p.Ops); condition || !ok || row.ID != opcode {
 		return nil
 	}
 	for slot, t := range types {
 		if t == mapload.ScriptGroup {
-			if scriptprofile.ReservedGroup(values[slot]) && values[slot] != scriptprofile.PartyHeroesGroup {
+			if p.ReservedGroup(values[slot]) && values[slot] != scriptprofile.PartyHeroesGroup {
 				return wordErr("editor.err.groupordervalue", values[slot])
 			}
 			return nil

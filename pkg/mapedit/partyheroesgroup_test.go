@@ -27,9 +27,21 @@ func TestHighestGroupIgnoresThePartyValue(t *testing.T) {
 	}
 }
 
-func reservedGroupValues() []uint32 {
-	return []uint32{scriptprofile.PlayerGroupBase + 1, scriptprofile.PlayerGroupBase + scriptprofile.MaxPlayers - 1,
+// reservedGroupValues are the values the game's unit group field refuses and
+// authoredGroupValues the ones it takes: the first game reserves Players 1
+// through 49, the second 1 through 69.
+func reservedGroupValues(players uint32) []uint32 {
+	return []uint32{scriptprofile.PlayerGroupBase + 1, scriptprofile.PlayerGroupBase + players - 1,
 		scriptprofile.PartyHeroesGroup}
+}
+
+func authoredGroupValues(players uint32) []uint32 {
+	out := []uint32{scriptprofile.PlayerGroupBase, scriptprofile.PlayerGroupBase + players,
+		scriptprofile.PlayerGroupBase + scriptprofile.MaxPlayers, 7}
+	if players < scriptprofile.MaxPlayers {
+		out = append(out, scriptprofile.PlayerGroupBase+scriptprofile.MaxPlayers-1)
+	}
+	return out
 }
 
 // The unit group field of both games refuses each reserved value and leaves
@@ -46,7 +58,8 @@ func TestUnitGroupFieldRefusesTheReservedValues(t *testing.T) {
 	second, _ := secondOpen(t, secondPlacedMap())
 	for name, e := range map[string]*mapedit.Editor{"first game": first, "second game": second} {
 		before := e.Bytes()
-		for _, v := range reservedGroupValues() {
+		players := e.Profile().Players
+		for _, v := range reservedGroupValues(players) {
 			if err := e.SetField(mapedit.KindUnit, 0, "group", int64(v)); err == nil {
 				t.Errorf("%s: the unit group field took the reserved value %d", name, v)
 			}
@@ -54,7 +67,7 @@ func TestUnitGroupFieldRefusesTheReservedValues(t *testing.T) {
 		if !bytes.Equal(before, e.Bytes()) {
 			t.Errorf("%s: a refused group value changed the map", name)
 		}
-		for _, v := range []uint32{scriptprofile.PlayerGroupBase, scriptprofile.PlayerGroupBase + scriptprofile.MaxPlayers, 7} {
+		for _, v := range authoredGroupValues(players) {
 			if err := e.SetField(mapedit.KindUnit, 0, "group", int64(v)); err != nil {
 				t.Errorf("%s: the unit group field refused %d: %v", name, v, err)
 			}

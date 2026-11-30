@@ -49,6 +49,8 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] Map editor and mods: a Player's group value is reserved only for Players the game has, 1 through 49 in the first game and 1 through 69 in the second; in the first game a unit can take the next 20 values as an ordinary group.
+
 - [BASE] Map editor and mods: a trigger condition can name «Main Heroes», the permanent members of the player's party, or «Player's group», every unit of a chosen player, as its group; the editor refuses a group command (action 6) with «Player's group», and the unit group field refuses both.
 - [BASE] Map editor and mods: a trigger group command (action 6) naming «Main Heroes» now orders the party heroes, in both games, as the player's own order does (the heroes leave their authored group for one new command group); «Player's group» still takes no order and the editor still refuses it.
 - [ROM2] Mods: global variables now work on second-game maps, in triggers, dialogue replies and the editor.

@@ -25,7 +25,15 @@ func TestPlayerGroupFollowsTheWidth(t *testing.T) {
 			}
 		}
 	}
-	if !ReservedGroup(PlayerGroupValue(69)) || ReservedGroup(PlayerGroupValue(70)) || ReservedGroup(PlayerGroupBase) {
-		t.Error("the reserved band is not Players 1 through 69")
+	for _, c := range []struct {
+		name string
+		p    Profile
+		last uint32
+	}{{"first game", First, 49}, {"second game", Second, 69}} {
+		if !c.p.ReservedGroup(PlayerGroupValue(1)) || !c.p.ReservedGroup(PlayerGroupValue(c.last)) ||
+			c.p.ReservedGroup(PlayerGroupValue(c.last+1)) || c.p.ReservedGroup(PlayerGroupValue(MaxPlayers)) ||
+			c.p.ReservedGroup(PlayerGroupBase) || !c.p.ReservedGroup(PartyHeroesGroup) {
+			t.Errorf("%s: the reserved band is not Players 1 through %d and Main Heroes", c.name, c.last)
+		}
 	}
 }

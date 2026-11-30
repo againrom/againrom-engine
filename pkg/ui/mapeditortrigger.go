@@ -311,7 +311,7 @@ func (e *MapEditor) targetText(t, v uint32) string {
 			}
 			switch t {
 			case scriptGroup:
-				if scriptprofile.ReservedGroup(v) {
+				if e.doc.Script.Profile().ReservedGroup(v) {
 					return target.Name
 				}
 				return fmt.Sprintf("%d (%s)", v, fmt.Sprintf(e.word("editor.param.members"), target.Members))

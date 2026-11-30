@@ -119,9 +119,11 @@ func (e *Editor) HighestGroup() (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
-	// Ids above PlayerGroupBase hold the values a script reads as a set of
-	// units; an imported unit that carries one is shadowed by that meaning and
-	// leaves the counter below it, so a fresh id is never one of them.
+	// The editor hands out fresh ids up to PlayerGroupBase only, so a fresh id
+	// never meets a reserved value. Ids above the base stay out of the counter
+	// whether the game reserves them or reads them as ordinary groups: no
+	// fresh id can equal one, and counting them would push the counter into
+	// the reserved band.
 	highest, err := e.highestScriptTarget(paramGroup, uint64(scriptprofile.PlayerGroupBase)+1)
 	if err != nil {
 		return 0, err

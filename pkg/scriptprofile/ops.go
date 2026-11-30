@@ -339,8 +339,10 @@ const PartyHeroesGroup uint32 = 0xfffffffe
 // dword per parameter, so the player number rides in the value: PlayerGroupBase
 // plus the player's 1-based roster slot. A game's Player's groups are those of
 // the Player numbers its relation matrix indexes, 1 through Players-1. The
-// band 0xffffff01..0xffffff45 of the widest game sits above every group id the
-// editor hands out and below PartyHeroesGroup, so no two reserved values meet.
+// band 0xffffff01..0xffffff31 of the first game and ..0xffffff45 of the second
+// sit above every group id the editor hands out and below PartyHeroesGroup,
+// so no two reserved values meet. A value past a game's band is an ordinary
+// group there.
 const PlayerGroupBase uint32 = 0xffffff00
 
 // PlayerGroupValue is the group parameter value of player's group.
@@ -355,11 +357,16 @@ func (p Profile) PlayerGroupOf(v uint32) (uint32, bool) {
 	return 0, false
 }
 
-// ReservedGroup reports a group value the engine gives a meaning in either
-// game and the unit group field refuses to an authored group: Main Heroes or
-// the band of Player's groups of the widest game.
-func ReservedGroup(v uint32) bool {
-	return v == PartyHeroesGroup || v > PlayerGroupBase && v-PlayerGroupBase < MaxPlayers
+// ReservedGroup reports a group value the engine gives a meaning in p's game
+// and the unit group field refuses to an authored group: Main Heroes, or the
+// Player's group of a Player p's game has. A value past that band is an
+// ordinary authored group. It is the one rule of the reserved band.
+func (p Profile) ReservedGroup(v uint32) bool {
+	if v == PartyHeroesGroup {
+		return true
+	}
+	_, ok := p.PlayerGroupOf(v)
+	return ok
 }
 
 // GroupRow is the game's action row whose first parameter is a group

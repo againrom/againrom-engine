@@ -337,7 +337,7 @@ func wizardNode(m *mapedit.Editor, condition bool, n ui.WizardNode, refs map[uin
 		(n.Label == "" && !nodes[at].InteractiveMessage(limits.UntypedAsInt) || n.Label == nodes[at].Label) {
 		return n.ID, nil // the row names what the node already says
 	}
-	if err := scriptGroupOrderAllowed(limits.Ops, condition, n.Opcode, n.Types, n.Values); err != nil {
+	if err := scriptGroupOrderAllowed(limits, condition, n.Opcode, n.Types, n.Values); err != nil {
 		return 0, err
 	}
 	label := mapload.ScriptOperationNameIn(limits.Ops, condition, n.Opcode)

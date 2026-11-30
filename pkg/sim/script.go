@@ -2235,7 +2235,7 @@ func (w *World) cmdGroupOrder(in ScriptInstant) {
 	// refuses to write one. Main Heroes is ordered as the player orders
 	// selected units: the live heroes move into one new command Group, which
 	// then takes the order.
-	if in.HasGroup && scriptprofile.ReservedGroup(in.Group) {
+	if in.HasGroup && w.game.scriptLimits().ReservedGroup(in.Group) {
 		if in.Group != scriptprofile.PartyHeroesGroup {
 			return
 		}

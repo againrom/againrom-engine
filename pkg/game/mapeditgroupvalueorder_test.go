@@ -20,9 +20,10 @@ func TestEditorRefusesAnOrderThroughTheReservedGroupValues(t *testing.T) {
 	order := scriptNode{label: "order", opcode: 6, id: 4, tags: []uint32{mapload.ScriptConst, mapload.ScriptGroup}, values: []uint32{4, 0}}
 	e := parameterEditorOf(t, parameterMapWith(t, order))
 	targets := e.Document().Script.Targets[mapload.ScriptGroup]
+	prof := e.Document().Script.Profile()
 	var authored []ui.InspectionScriptTarget
 	for _, tg := range targets {
-		if !scriptprofile.ReservedGroup(tg.Value) {
+		if !prof.ReservedGroup(tg.Value) {
 			authored = append(authored, tg)
 		}
 	}
@@ -33,7 +34,7 @@ func TestEditorRefusesAnOrderThroughTheReservedGroupValues(t *testing.T) {
 		t.Errorf("the editor refused an order to Main Heroes: %v", err)
 	}
 	for _, value := range []uint32{targets[1].Value} {
-		if !scriptprofile.ReservedGroup(value) || value == scriptprofile.PartyHeroesGroup {
+		if !prof.ReservedGroup(value) || value == scriptprofile.PartyHeroesGroup {
 			t.Fatalf("choice %d is not a Player's group value", value)
 		}
 		err := scriptWindowTry(t, e, "Action", 3, "value1", strconv.FormatUint(uint64(value), 10))
@@ -67,13 +68,16 @@ func TestGroupOrderAllowedHoldsOnlyTheGroupCommandRow(t *testing.T) {
 		}{
 			{row.ID, false, scriptprofile.PartyHeroesGroup, false},
 			{row.ID, false, scriptprofile.PlayerGroupValue(1), true},
-			{row.ID, false, scriptprofile.PlayerGroupValue(scriptprofile.MaxPlayers - 1), true},
+			{row.ID, false, scriptprofile.PlayerGroupValue(scriptprofile.FirstPlayers - 1), true},
+			{row.ID, false, scriptprofile.PlayerGroupValue(scriptprofile.FirstPlayers), ops == scriptprofile.OpsSecond},
+			{row.ID, false, scriptprofile.PlayerGroupValue(scriptprofile.MaxPlayers - 1), ops == scriptprofile.OpsSecond},
+			{row.ID, false, scriptprofile.PlayerGroupValue(scriptprofile.MaxPlayers), false},
 			{row.ID, false, 21, false},
 			{row.ID, false, scriptprofile.PlayerGroupBase, false},
 			{row.ID, true, scriptprofile.PartyHeroesGroup, false},
 			{row.ID + 1, false, scriptprofile.PartyHeroesGroup, false},
 		} {
-			err := scriptGroupOrderAllowed(ops, c.condition, c.opcode, types, [10]uint32{4, c.value})
+			err := scriptGroupOrderAllowed(scriptprofile.For(ops, false), c.condition, c.opcode, types, [10]uint32{4, c.value})
 			if (err != nil) != c.refused {
 				t.Errorf("ops %v %+v: error %v", ops, c, err)
 			}
@@ -111,7 +115,7 @@ func TestPasteGroupAllocatorNeverHandsOutAReservedValue(t *testing.T) {
 	pasteAt(t, e, image.Pt(10, 10))
 	got, _ := editedMap(t, e)
 	for _, u := range got.Units {
-		if scriptprofile.ReservedGroup(u.GroupID) {
+		if target.Profile().ReservedGroup(u.GroupID) {
 			t.Errorf("a pasted unit holds the reserved group %d", u.GroupID)
 		}
 	}

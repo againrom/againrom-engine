@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/formats/alm"
-	"againrom/pkg/scriptprofile"
 )
 
 // FieldCheck names the reference check a host runs on a set value beyond the
@@ -276,7 +275,7 @@ func (e *Editor) SetFields(k Kind, i int, sets ...FieldSet) error {
 		if set.Value < f.Min || set.Value > f.Max {
 			return fmt.Errorf("mapedit: %s %d is outside %d..%d", f.Label, set.Value, f.Min, f.Max)
 		}
-		if f.Check == CheckUnitGroup && scriptprofile.ReservedGroup(uint32(set.Value)) {
+		if f.Check == CheckUnitGroup && e.Profile().ReservedGroup(uint32(set.Value)) {
 			return fmt.Errorf("mapedit: %s %d is a value a script reads as a set of units", f.Label, set.Value)
 		}
 		if f.Offset >= len(next) && set.Value == 0 {
