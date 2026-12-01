@@ -61,7 +61,11 @@ func (w *World) regenPass() {
 func (w *World) regenBodyLoss() {
 	for i := range w.entities {
 		if e := &w.entities[i]; !e.OffMap && e.Decay != DecayNone && e.InLife(LifeDecayWalk) && !decayAges(e.HP) {
+			wasTargetable := e.OrdinaryTargetable()
 			e.setCurrentHealth(e.HP - 1)
+			if wasTargetable && !e.OrdinaryTargetable() {
+				w.clearInvalidTargetReferences(e.ID)
+			}
 		}
 	}
 }

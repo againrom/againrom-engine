@@ -29,6 +29,7 @@ modder or developer can notice gets no entry.
 - [BASE] A fight's first blow lands one update later, as in the original, and a charge of zero now lasts 256 updates in the first game too.
 - [BASE] A computer unit standing alone that is struck from beyond its sight now sees the units on the cell the blow came from for twenty-one scans and strikes one within its reach, without walking to the cell.
 - [ROM2] A script's Guard and area defence order now resets each member's orders and holds it at its own cell, and selecting the patrol programme restarts its step count.
+- [BASE] Saving a game no longer fails on the update a fallen body that a fighter was still attacking rots away.
 
 ### For map makers and modders
 

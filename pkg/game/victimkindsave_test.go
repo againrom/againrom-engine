@@ -66,6 +66,95 @@ func victimKindKillActor(t *testing.T, f *FrontEnd, hero, victim sim.EntityID) {
 	t.Fatalf("the hero did not kill actor %d", victim)
 }
 
+// attackedBodies lists the fallen bodies, still targetable, that an actor's
+// attack order names.
+func attackedBodies(w *sim.World) []sim.EntityID {
+	var ids []sim.EntityID
+	for _, e := range w.Entities() {
+		if !e.HasAttackTarget || e.AttackTargetKind != sim.AttackTargetUnit {
+			continue
+		}
+		if v, ok := w.Entity(e.AttackTarget); ok && v.Dead() && v.OrdinaryTargetable() {
+			ids = append(ids, e.AttackTarget)
+		}
+	}
+	return ids
+}
+
+func targetedNow(w *sim.World) []sim.EntityID {
+	var ids []sim.EntityID
+	for _, e := range w.Entities() {
+		if e.HasAttackTarget {
+			ids = append(ids, e.ID, e.AttackTarget)
+		}
+	}
+	return ids
+}
+
+// bodyDecayedUnderAttack reports whether a body an attack order named before
+// the tick is no longer targetable after it.
+func bodyDecayedUnderAttack(w *sim.World, before []sim.EntityID) bool {
+	for _, id := range before {
+		if v, ok := w.Entity(id); ok && !v.OrdinaryTargetable() {
+			return true
+		}
+	}
+	return false
+}
+
+// A SAVE on the tick a corpse decays under an attack order succeeds, and the
+// game loaded from it continues as the running game does.
+func TestSaveOnTheTickATargetedCorpseDecays(t *testing.T) {
+	f, app, screen, dir := secondBagFrontOf(t, nil, victimKindMission())
+	secondBagEnter(t, f, app, screen)
+	hero := f.live.mission.ids[0]
+	victimKindKill(t, f, hero, 11)
+	victimKindKill(t, f, hero, 12)
+	victimKindKill(t, f, hero, 13)
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	type follower struct {
+		cold  *FrontEnd
+		steps int
+	}
+	var seen []string
+	var following []follower
+	for range 600 {
+		before := attackedBodies(f.live.world)
+		f.live.tick()
+		kept := following[:0]
+		for _, c := range following {
+			c.cold.live.tick()
+			if c.steps++; c.steps == 40 {
+				assertCurrentWorldEqual(t, f.live.world, c.cold.live.world, "cold LOAD")
+				continue
+			}
+			kept = append(kept, c)
+		}
+		following = kept
+		if !bodyDecayedUnderAttack(f.live.world, before) {
+			continue
+		}
+		if err := app.HeadlessGameMenuAction("save"); err != nil {
+			t.Fatal(err)
+		}
+		entries, err := secondSaveFiles(dir, seen...)
+		if err != nil || len(entries) != 1 {
+			t.Fatalf("mission SAVE on the tick body %v decayed: %+v %v: %s", before, entries, err, app.HeadlessMessage())
+		}
+		seen = append(seen, entries[0].Name)
+		cold, _ := secondMissionLoadOf(t, victimKindMission(), dir, entries[0].Name)
+		if cold.live == nil {
+			t.Fatal("the cold LOAD opened no mission")
+		}
+		following = append(following, follower{cold: cold})
+	}
+	if len(seen) < 2 {
+		t.Fatalf("%d bodies stopped being targetable under an attack order, want at least 2", len(seen))
+	}
+}
+
 // A new game's mission counts its placed creatures under their kind words,
 // the low word of each Units row's server id (R2-ENGINE-1157,
 // R2-ENGINE-525); the hero's list and every
@@ -79,13 +168,6 @@ func TestSecondGameVictimListCrossesSaveAndColdLoad(t *testing.T) {
 	victimKindKill(t, f, hero, 12)
 	victimKindKill(t, f, hero, 13)
 	for range 60 {
-		f.live.tick()
-	}
-	// The save wants a hero at rest: step until no attack target is held.
-	for range 600 {
-		if h, _ := f.live.world.Entity(hero); !h.HasAttackTarget {
-			break
-		}
 		f.live.tick()
 	}
 	h, _ := f.live.world.Entity(hero)
