@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -33,6 +34,18 @@ type editorTables struct {
 	// itemSuits are the "for" choices of an added row, by choice value less
 	// one.
 	itemSuits []itemSuit
+	// suitsWord is the word the empty "for" choice states; "": the table is
+	// not named for the game.
+	suitsWord string
+}
+
+// suitsNone is the word the "for" line and its refusal give when no choice
+// is offered.
+func (t editorTables) suitsNone() string {
+	if t.suitsWord != "" {
+		return t.suitsWord
+	}
+	return "editor.tables.none"
 }
 
 var firstEditorTables = editorTables{
@@ -46,10 +59,29 @@ var firstEditorTables = editorTables{
 	itemSuits: []itemSuit{{mod.SuitAny, "editor.items.for.any"}, {mod.SuitFighter, "editor.items.for.fighter"}, {mod.SuitMage, "editor.items.for.mage"}},
 }
 
-// No claim names the second game's Objects kinds, mod hero words or item
-// suits.
+// secondPlainKinds are the type-4 kinds with no loader branch, no client map
+// build branch and no state-15 arm (R2-ENGINE-2156, R2-ASSET-415,
+// R2-ENGINE-1695; "plain" is Medium: the bodies read). Left out are the Shop,
+// Inn and Pointer ranges, kinds 0x21 and 0x25, the wells 15 and 16, the
+// toggles 28, 29, 76 and 77 and the Multiplayer Church 66.
+func secondPlainKinds() []int32 {
+	special := [][2]int32{{15, 16}, {28, 29}, {0x21, 0x23}, {0x25, 0x25}, {0x42, 0x4d}, {0x5d, 0x5f}, {0x63, 0x65}, {0x69, 0x6b}, {0x6f, 0x71}}
+	var out []int32
+	for k := int32(1); k <= 255; k++ {
+		if !slices.ContainsFunc(special, func(r [2]int32) bool { return k >= r[0] && k <= r[1] }) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// No claim names the second game's mod hero words. An item's class limit is
+// parameter 15 of its data row (R2-ENGINE-2155), so no "for" choice is
+// offered.
 var secondEditorTables = editorTables{
+	objectKinds:      secondPlainKinds(),
 	handoutBuildings: []town.OfferTable{town.InnTable},
+	suitsWord:        "editor.items.for.datarow",
 }
 
 // editorTables is the open install's tables.

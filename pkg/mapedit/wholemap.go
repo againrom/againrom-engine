@@ -55,7 +55,8 @@ func draw(src func(int) int, n int) int { return max(0, min(src(n), n-1)) }
 // cell that has more than one look-alike; bit 13 and the word's other high
 // bits stay. The plane then takes the save normalisation (tileEdit). Units,
 // structures, objects and heights are not touched. It reports whether a byte
-// changed.
+// changed. A format with a tile classifier draws among the tiles of one class
+// and blend instead, inside its band.
 func (e *Editor) RandomizeTerrain(src func(n int) int) (bool, error) {
 	if src == nil {
 		return false, fmt.Errorf("mapedit: random terrain needs a random source")
@@ -68,7 +69,7 @@ func (e *Editor) RandomizeTerrain(src func(n int) int) (bool, error) {
 	for x := range w {
 		for y := range h {
 			i := y*w + x
-			if ws := lookalikes(old[i]); ws != nil {
+			if ws := e.tileLookalikes(old[i], x, y, w, h); ws != nil {
 				next[i] = ws[draw(src, len(ws))]
 			}
 		}

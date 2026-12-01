@@ -109,7 +109,7 @@ func TestSecondMapBrushRefusesTheEdgeRing(t *testing.T) {
 }
 
 // The parts no claim reads stay refused in the second game's words: an object
-// class, a forest, a bridge and random terrain. Random heights write the
+// class, a forest and a bridge. Random heights write the
 // height plane inside the edge ring alone.
 func TestSecondMapBrushRefusalsAndRandomHeights(t *testing.T) {
 	x, host, was := secondBrushHost(t)
@@ -125,9 +125,6 @@ func TestSecondMapBrushRefusalsAndRandomHeights(t *testing.T) {
 		if _, err := host.Paint(r.op); err == nil || err.Error() != x.word(r.word) {
 			t.Fatalf("plane %d: not refused with %s: %v", r.op.Plane, r.word, err)
 		}
-	}
-	if _, err := host.RandomTerrain(3); err == nil || err.Error() != x.word("editor.map.secondrandomterrain") {
-		t.Fatalf("random terrain not refused with its line: %v", err)
 	}
 	if _, ok := ui.Seam[ui.InspectionWholeMap](host); !ok {
 		t.Fatal("the whole-map seam is not offered")

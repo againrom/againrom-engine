@@ -404,7 +404,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 			if i < len(templates) {
 				template = templates[i]
 			}
-			if row.unitTemplate != nil {
+			if row.overrides != nil {
 				r.Lines = append(r.Lines, x.overrideLines(model, i, template)...)
 			}
 			v := sheets[i].Values

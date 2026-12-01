@@ -1,0 +1,171 @@
+package game
+
+import (
+	"bytes"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"againrom/pkg/base"
+	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapedit"
+	"againrom/pkg/render/terrain"
+	"againrom/pkg/ui"
+)
+
+// Random terrain runs on a second-game map: the tile plane changes inside the
+// band, one undo gives the map back.
+func TestSecondMapRandomTerrainRuns(t *testing.T) {
+	_, host, _ := secondBrushHost(t)
+	before := host.model.Bytes()
+	d, err := host.RandomTerrain(3)
+	if err != nil || d == nil {
+		t.Fatalf("random terrain on a second-game map: %v", err)
+	}
+	if bytes.Equal(host.model.Bytes(), before) {
+		t.Fatal("random terrain wrote no tile")
+	}
+	if _, err := host.Undo(); err != nil || !bytes.Equal(host.model.Bytes(), before) {
+		t.Fatalf("one undo did not give the map back: %v", err)
+	}
+}
+
+// A second-game unit's override section lists the health and maximum health
+// words of its record and no other row; a value written reads back from the
+// map and shows beside the definition's.
+func TestSecondUnitOverridesAreHealthAndMaximumHealth(t *testing.T) {
+	x := secondTestInspector(t)
+	d, err := x.inspect(secondFixtureMap(), "second.alm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := d.Edits.(*mapInspectionEdits)
+	if got := firstOverrides.keys; len(got) <= 2 {
+		t.Fatalf("the first game's rows are %v", got)
+	}
+	unit := 1
+	lines := func(doc *ui.InspectionDocument) string {
+		var out []string
+		for _, l := range recordByKind(t, doc, ui.KindUnit, unit).Lines {
+			out = append(out, l.Text)
+		}
+		return strings.Join(out, "\n")
+	}
+	unit = 0
+	if text := lines(d); !strings.Contains(text, x.inspectionUTF8(x.word("editor.unit.overrides"))) || !strings.Contains(text, x.inspectionUTF8(x.word("editor.unit.override.none"))) {
+		t.Fatalf("the section of a unit with no override reads:\n%s", text)
+	}
+	var doc *ui.InspectionDocument
+	unit = 1
+	for _, f := range []struct {
+		key, shown string
+		want       int64
+	}{{"hp", "Health 90", 90}, {"hpmax", "Maximum health 120", 120}} {
+		if doc, err = host.SetField(ui.KindUnit, 1, f.key, f.want); err != nil {
+			t.Fatalf("%s: %v", f.key, err)
+		}
+		if v, err := host.model.FieldValue(mapedit.KindUnit, 1, f.key); err != nil || v != f.want {
+			t.Fatalf("%s reads back %d, %v", f.key, v, err)
+		}
+		if text := lines(doc); !strings.Contains(text, f.shown+" (template ") {
+			t.Fatalf("the section lacks %q after %s:\n%s", f.shown, f.key, text)
+		}
+	}
+	text := lines(doc)
+	heading := x.inspectionUTF8(x.word("editor.unit.overrides"))
+	if at := strings.Index(text, heading); at < 0 {
+		t.Fatalf("no override section:\n%s", text)
+	} else {
+		text = text[at:]
+	}
+	for _, key := range firstOverrides.keys {
+		if key == "hp" || key == "hpmax" {
+			continue
+		}
+		if strings.Contains(text, x.overrideName(key)+" ") {
+			t.Fatalf("the section offers %q:\n%s", key, text)
+		}
+	}
+	if !strings.Contains(text, x.inspectionUTF8(x.word("editor.second.unit.override.note"))) {
+		t.Fatalf("the section lacks the second game's note:\n%s", text)
+	}
+}
+
+// The second game's Objects kinds are the plain buildings of its loader: not
+// a Shop, an Inn, a Pointer or the two kinds of their own.
+func TestSecondObjectKindsAreThePlainBuildings(t *testing.T) {
+	in := func(id int32) ui.Palette {
+		p, _ := editorPalette(structurePaletteInput(&terrain.StructureClass{ID: id}, true, secondEditorTables))
+		return p
+	}
+	for _, id := range []int32{1, 5, 11, 48, 145, 255} {
+		if in(id) != ui.PaletteObjects {
+			t.Errorf("kind %d is not listed in Objects", id)
+		}
+	}
+	for _, id := range []int32{0x21, 0x22, 0x23, 0x25, 0x43, 0x46, 0x4b, 0x5d, 0x63, 0x69, 0x6f, 0x71} {
+		if in(id) == ui.PaletteObjects {
+			t.Errorf("kind %#x is listed in Objects", id)
+		}
+	}
+	for _, id := range []int32{15, 16, 28, 29, 66, 76, 77} {
+		p, _ := editorPalette(structurePaletteInput(&terrain.StructureClass{ID: id, Usable: true}, true, secondEditorTables))
+		if p != ui.PaletteStructures {
+			t.Errorf("usable kind %d with a state arm lists in palette %v, not Structures", id, p)
+		}
+	}
+	for id := int32(1); id <= 255; id++ {
+		if id == 27 {
+			continue
+		}
+		if p, _ := editorPalette(structurePaletteInput(&terrain.StructureClass{ID: id}, true, firstEditorTables)); p == ui.PaletteObjects {
+			t.Errorf("the first game lists kind %d in Objects", id)
+		}
+	}
+}
+
+// The "for" choice stays off on a second-game map and its word says the limit
+// belongs to the item's data row.
+func TestSecondItemSuitsBelongToTheDataRow(t *testing.T) {
+	second := filesOf(base.GameROM2).editorTables
+	if len(second.itemSuits) != 0 || second.suitsNone() != "editor.items.for.datarow" {
+		t.Fatalf("second-game suits %v, word %q", second.itemSuits, second.suitsNone())
+	}
+	x := secondTestInspector(t)
+	if x.editorTables().suitsNone() != "editor.items.for.datarow" || strings.HasPrefix(x.word("editor.items.for.datarow"), "editor.") {
+		t.Fatal("the open second-game install does not give the data row word")
+	}
+	if first := filesOf(base.GameROM1).editorTables; first.suitsNone() != "editor.tables.none" || len(first.itemSuits) != 3 {
+		t.Fatalf("first-game suits %v, word %q", first.itemSuits, first.suitsNone())
+	}
+}
+
+// A test play on a second-game map answers a line that names the Unknown of
+// its party; a first-game map's line is the plain one.
+func TestSecondTestPlayLineNamesTheUnknownParty(t *testing.T) {
+	_, host, _ := secondBrushHost(t)
+	line := host.testPlayLine("allods2.exe", 7)
+	if !strings.Contains(line, host.inspector.word("editor.testplay.noparty")) || !strings.Contains(line, "7") {
+		t.Fatalf("the second game's line is %q", line)
+	}
+	if _, ok := ui.Seam[ui.InspectionTestPlayParty](host); ok {
+		t.Fatal("the second game offers the party window")
+	}
+	first := openNewHost(t, "new/32x32")
+	if plain := first.testPlayLine("allods.exe", 7); plain != fmt.Sprintf(first.inspector.word("editor.testplay.opened"), "allods.exe", 7) {
+		t.Fatalf("the first game's line is %q", plain)
+	}
+}
+
+// The first game's rows keep their values: the whole override block, the one
+// Objects kind, the three suits and the plain test play line.
+func TestFirstGameEditorRowsKeepTheirContent(t *testing.T) {
+	row := editRows[alm.FirstFormat]
+	if row.overrides != firstOverrides || row.testNoteWord != "" || !slices.Equal(firstOverrides.keys, overrideKeys) || firstOverrides.absent("hpmax") != 0 || firstOverrides.absent("hp") != -1 {
+		t.Fatalf("the first game's row: %+v", row)
+	}
+	if got := filesOf(base.GameROM1).editorTables.objectKinds; !slices.Equal(got, []int32{27}) {
+		t.Fatalf("first-game Objects kinds %v", got)
+	}
+}

@@ -96,6 +96,9 @@ type formatRow struct {
 	// stocks are the owner kinds the format gives a stock; nil: the first
 	// game's.
 	stocks map[Kind]stockAdder
+	// tiles is the tile classifier the random fill draws look-alikes by; nil:
+	// the first game's corner table.
+	tiles *tileClassifier
 }
 
 // formatRows is the one table of formats, keyed by the map's format.

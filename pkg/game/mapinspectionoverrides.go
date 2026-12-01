@@ -234,9 +234,10 @@ func (x *MapInspector) overrideLines(model *mapedit.Editor, i int, template unit
 	enc := x.inspectionUTF8
 	out := []ui.InspectionLine{{Text: enc(x.word("editor.unit.overrides")), Role: "heading"}}
 	var set []string
-	for _, key := range overrideKeys {
+	rows := rowFor(model).overrides
+	for _, key := range rows.keys {
 		v, err := model.FieldValue(mapedit.KindUnit, i, key)
-		if err != nil || v == overrideAbsent(key) {
+		if err != nil || v == rows.absent(key) {
 			continue
 		}
 		was, _ := overrideTemplate(template.Values, key)
@@ -249,6 +250,23 @@ func (x *MapInspector) overrideLines(model *mapedit.Editor, i int, template unit
 	if v, err := model.FieldValue(mapedit.KindUnit, i, "gear"); err == nil && v != 0 {
 		out = append(out, ui.InspectionLine{Text: enc(x.word("editor.unit.override.skipped"))})
 	}
-	out = append(out, ui.InspectionLine{Text: enc(x.word("editor.unit.override.note"))})
+	out = append(out, ui.InspectionLine{Text: enc(x.word(rows.noteWord))})
 	return out
 }
+
+// overrideSet is a format's unit override rows: the record fields that
+// replace a value of the unit's definition, the value of each that leaves the
+// definition's standing, and the word of the closing note.
+type overrideSet struct {
+	keys     []string
+	absent   func(key string) int64
+	noteWord string
+}
+
+// firstOverrides are the first game's rows: the whole override block.
+var firstOverrides = &overrideSet{keys: overrideKeys, absent: overrideAbsent, noteWord: "editor.unit.override.note"}
+
+// secondOverrides are the second game's: the health and maximum health words
+// of the type-6 record, each -1 when absent (R2-ENGINE-2153).
+var secondOverrides = &overrideSet{keys: []string{"hp", "hpmax"}, absent: func(string) int64 { return -1 },
+	noteWord: "editor.second.unit.override.note"}

@@ -85,7 +85,23 @@ func init() {
 		PlaneImpassable: {Band: secondBand, ClearsObjects: true},
 		PlaneObject:     {Values: []int{0}, Refusal: "editor.map.secondobjects", Band: secondBand},
 		PlaneStructure:  {Values: []int{}, Refusal: "editor.map.secondbridge"},
-	}}
+	}, tiles: secondTiles.build()}
+}
+
+// secondTiles is the tile classifier of the second game's server
+// (R2-ENGINE-1665, High; the classes and the closing of the water range
+// R2-ENGINE-2150, High): the weights by mid bits and low nibble, the class
+// pair of groups 0 to 7 and 12, and the water range (tile & 0x300) == 0x200,
+// whose low nibbles 8 and above have no class. Groups 13 to 15 have no pair.
+var secondTiles = &tileClassifier{
+	weights: [4][14]uint8{
+		{2, 3, 2, 4, 3, 4, 2, 2, 2, 2, 4, 4, 4, 4},
+		{3, 5, 3, 3, 1, 3, 2, 4, 2, 2, 4, 2, 4, 4},
+		{2, 3, 2, 4, 3, 4, 2, 4, 2, 2, 4, 2, 4, 4},
+		{5, 5, 5, 5, 5, 5, 2, 2, 2, 2, 4, 4, 4, 4},
+	},
+	pairs:     [16][2]uint8{0: {2, 1}, 1: {5, 1}, 2: {4, 1}, 3: {7, 1}, 4: {6, 1}, 5: {5, 6}, 6: {3, 7}, 7: {8, 6}, 12: {10, 1}},
+	waterMask: 0x300, waterRange: 0x200, waterLow: 8, band: secondBand,
 }
 
 // secondBand is the edge ring the game's map band admits no cell of: x from

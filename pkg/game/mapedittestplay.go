@@ -185,7 +185,18 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 	if err := h.Start(h.Game, args); err != nil {
 		return "", wordErr("editor.err.tp.notstart", filepath.Base(h.Game), err)
 	}
-	return fmt.Sprintf(x.word("editor.testplay.opened"), filepath.Base(h.Game), m.Number), nil
+	return s.testPlayLine(filepath.Base(h.Game), m.Number), nil
+}
+
+// testPlayLine is the line a started test play answers: the game and the
+// mission, and the row's word on the party when the map declares none.
+func (s *mapInspectionEdits) testPlayLine(game string, number int) string {
+	x := s.inspector
+	line := fmt.Sprintf(x.word("editor.testplay.opened"), game, number)
+	if word := s.row().testNoteWord; word != "" {
+		line += ". " + x.word(word)
+	}
+	return line
 }
 
 func hasError(rows []ui.InspectionFinding) bool {

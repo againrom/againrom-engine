@@ -23,7 +23,7 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 		t.Fatal("a format has no row")
 	}
 	if first.moves != nil || first.addsBeyond != nil || first.deletes != nil || first.sets != nil || first.fieldKinds != nil || first.seams != nil || first.newSteps != nil || first.admissions != nil ||
-		first.terrainRefusal != "" || first.narrowScripts() || first.rules != nil || !first.manyValues || first.unitTemplate == nil || first.spellSets == nil || !first.playerRecords ||
+		first.overrides == nil || first.narrowScripts() || first.rules != nil || !first.manyValues || first.unitTemplate == nil || first.spellSets == nil || !first.playerRecords ||
 		!first.storedKeys || !first.pageFiles() || first.placeUnit != nil || first.placeStructure != nil || first.centre != 0 || first.heightZero != ui.HeightLabelZero || first.structureKind == nil {
 		t.Fatalf("the first game's row leaves a capability off: %+v", first)
 	}
@@ -51,7 +51,7 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 			t.Fatalf("the second game's row sets no kind %v", k)
 		}
 	}
-	if second.sets.has(ui.KindUnit) || !second.narrowScripts() || second.fieldKinds == nil || second.terrainRefusal == "" || second.refusal == "" {
+	if second.sets.has(ui.KindUnit) || !second.narrowScripts() || second.fieldKinds == nil || second.overrides == nil || second.refusal == "" {
 		t.Fatalf("the second game's row is wider than its tools: %+v", second)
 	}
 	offered := func(r *editRow, seam reflect.Type) bool { return r.seams == nil || slices.Contains(r.seams, seam) }

@@ -16,7 +16,7 @@ func TestReleaseEditorTablesFollowTheInstall(t *testing.T) {
 	t.Logf("game %v: objectKinds %d, handoutBuildings %d, heroChoices %d, itemSuits %d",
 		x.installGame(), len(got.objectKinds), len(got.handoutBuildings), len(got.heroChoices), len(got.itemSuits))
 	if x.installGame() == base.GameROM2 {
-		if len(got.objectKinds)+len(got.heroChoices)+len(got.itemSuits) != 0 || len(got.handoutBuildings) != 1 {
+		if len(got.objectKinds) != len(secondPlainKinds()) || len(got.heroChoices)+len(got.itemSuits) != 0 || len(got.handoutBuildings) != 1 {
 			t.Errorf("second-game install tables %+v", got)
 		}
 		if f := x.heroField("class", ""); !f.ReadOnly || len(f.Choices) != 0 || f.TextValue != x.word("editor.tables.none") {

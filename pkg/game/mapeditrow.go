@@ -46,11 +46,6 @@ type editRow struct {
 	// book and maximum mana and the refusal of a book edit; "" offers both.
 	unitBookWord  string
 	structureName func(*MapInspector, alm.Object) string
-	// terrainRefusal is the word that refuses the whole-map terrain command,
-	// which redraws tile words; "": the command runs. A look-alike word may
-	// hold another tile class and terrain cost in the second game
-	// (R2-ENGINE-1665).
-	terrainRefusal string
 	// newSteps are the keys of a new record the palettes offer; nil: all.
 	newSteps map[string]bool
 	// sceneryLabel and sceneryDetail word a cell's type-3 byte record; ""
@@ -84,6 +79,11 @@ type editRow struct {
 	testRefusal func(*MapInspector) error
 	// testMission is the mission row the test mod plays the map under.
 	testMission func(x *MapInspector, source string) (mod.Mission, error)
+	// testNoteWord is the word added to the line a test play answers when the
+	// map declares no party and the party window stays off; "": none.
+	testNoteWord string
+	// overrides are the rows of a unit's override section; nil: no section.
+	overrides *overrideSet
 	// seams are the optional host seams the editor may use; nil: all.
 	seams []reflect.Type
 	// placeUnit and placeStructure add a new unit or structure; nil: the
@@ -181,7 +181,7 @@ var editRows = map[alm.Format]*editRow{
 		testRefusal:   func(x *MapInspector) error { return campaignOf(x.archives.Game()).testPlayRefusal() },
 		testMission:   func(x *MapInspector, _ string) (mod.Mission, error) { return x.testPlayGuestMission() },
 		loseSlot:      partySlot,
-		unitWindow:    true, unitTemplate: (*mapInspectionEdits).unitTemplate, spellSets: (*mapedit.Editor).SpellSets, playerRecords: true, structureOwner: true, storedKeys: true,
+		unitWindow:    true, unitTemplate: (*mapInspectionEdits).unitTemplate, overrides: firstOverrides, spellSets: (*mapedit.Editor).SpellSets, playerRecords: true, structureOwner: true, storedKeys: true,
 		marks: mapload.FirstMarks, heroRoles: firstHeroRoles, heightZero: ui.HeightLabelZero,
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
@@ -213,10 +213,14 @@ var editRows = map[alm.Format]*editRow{
 			// a defeat stays possible (R2-ENGINE-2133, Medium).
 			"victory": {Note: "no victory is sent; the map holds no action 4 node, the one action that raises the win counter, and a defeat can still be sent"},
 		},
-		stockLinks:     (*mapCheck).shopStockLinks,
-		terrainRefusal: "editor.map.secondrandomterrain",
-		scriptRefusal:  "editor.map.secondscript",
-		centre:         0x80,
+		stockLinks:    (*mapCheck).shopStockLinks,
+		scriptRefusal: "editor.map.secondscript",
+		centre:        0x80,
+		// A one-map start builds owners without a hero (R2-ENGINE-2157).
+		testNoteWord: "editor.testplay.noparty",
+		// Only health and maximum health of the record replace the
+		// definition's values (R2-ENGINE-2153).
+		overrides: secondOverrides,
 		// A node goes as the first game's does; the type-7 rows keep +0x28.
 		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindEnchantment: true, ui.KindShopStock: true},
 		sets:    kindSet{ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true},

@@ -368,7 +368,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 			slot.Choices = append(slot.Choices, ui.InspectionChoice{Value: int64(i + 1), Label: x.inspectionUTF8(x.equipmentSlotLabel(n))})
 		}
 		suit := int64(slices.IndexFunc(suits, func(v itemSuit) bool { return v.suit == r.Suit }) + 1)
-		forField := line(k+"for", x.word("editor.tables.none"))
+		forField := line(k+"for", x.word(x.editorTables().suitsNone()))
 		if len(suits) > 0 {
 			forField = choice(k+"for", "editor.items.for", "editor.items.for.help", suit, suitWords...)
 		}
@@ -661,7 +661,7 @@ func (s *mapInspectionEdits) itemsEdit(key, value string) (*ui.InspectionDocumen
 			case "for":
 				suits := s.inspector.editorTables().itemSuits
 				if len(suits) == 0 {
-					return errors.New(s.inspector.word("editor.tables.none"))
+					return errors.New(s.inspector.word(s.inspector.editorTables().suitsNone()))
 				}
 				n, err := pick(len(suits))
 				if err != nil {
