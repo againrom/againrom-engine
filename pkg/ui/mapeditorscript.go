@@ -83,6 +83,7 @@ func (e *MapEditor) goalText(g InspectionGoal) string {
 		"add: a group wiped out wins":                         e.word("editor.arms.add.wingroup"),
 		"add: a structure destroyed wins":                     e.word("editor.arms.add.winstructure"),
 		"add: the death of a party unit loses":                e.word("editor.arms.add.loseunit"),
+		"add: the death of a unit loses":                      e.word("editor.arms.add.loseunitany"),
 		"add a check that loses the mission when a unit dies": e.word("editor.arms.add.protect"),
 	}[g.Text]
 	if key != "" {

@@ -282,6 +282,7 @@
 "editor.arms.add.wingroup" = "добавить: разгром группы"
 "editor.arms.add.winstructure" = "добавить: разрушение постройки"
 "editor.arms.add.loseunit" = "добавить: гибель героя"
+"editor.arms.add.loseunitany" = "добавить: гибель юнита"
 "editor.arms.add.protect" = "добавить: защита юнита"
 "editor.picker.title" = "Карты"
 "editor.picker.new" = "Создать новую карту"

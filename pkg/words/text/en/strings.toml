@@ -288,6 +288,7 @@
 "editor.arms.add.wingroup" = "add: a group wiped out wins"
 "editor.arms.add.winstructure" = "add: a structure destroyed wins"
 "editor.arms.add.loseunit" = "add: a party unit's death loses"
+"editor.arms.add.loseunitany" = "add: a unit's death loses"
 "editor.arms.add.protect" = "add: protect a unit"
 "editor.picker.title" = "Maps"
 "editor.picker.new" = "Create new map"
