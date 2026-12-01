@@ -30,6 +30,13 @@ type groupRouteProfile struct {
 	belowFloorAt18 uint8
 	// dwells: opcode 6's sub-command 18 acts (R2-ENGINE-1893; AI-830).
 	dwells bool
+	// resetsGuardMembers: a script's Guard and area defence reset each
+	// member's command fields and give it order 0xb at its own cell
+	// (R2-ENGINE-2191).
+	resetsGuardMembers bool
+	// zeroesRoamCount: selecting the patrol programme zeroes the group's
+	// tick counter +0x15 (R2-ENGINE-1726).
+	zeroesRoamCount bool
 }
 
 // spreadRadius is radiusSpread at programme b and range n: a nonzero n raises
@@ -154,6 +161,8 @@ var secondGameGroupRoute = groupRouteProfile{
 	targetless:                 targetlessEnds,
 	belowFloorAt18:             20,
 	dwells:                     true,
+	resetsGuardMembers:         true,
+	zeroesRoamCount:            true,
 }
 
 func (w *World) savedRoute(g *SavedGroup) uint8 {

@@ -434,7 +434,9 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 				w.syncSavedPost(i)
 			}
 			if order == 3 {
-				w.standScriptedMembers(members)
+				w.standScriptedMembers(members, scriptStand)
+			} else if w.game.groupRoute.resetsGuardMembers {
+				w.standScriptedMembers(members, scriptDwell)
 			}
 		case 2, 4, 5:
 			x, y := w.bounds.clamp(point.x, point.y)

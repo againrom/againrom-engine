@@ -76,6 +76,10 @@ var (
 	// rowOrderToCell is a script Swarm, Move or Swarm 2, or Roam: the order
 	// byte and the commanded cell.
 	rowOrderToCell = groupOrder{words: wordOrder | wordCommanded}
+	// rowRoamSelect is selecting the second game's patrol programme: the
+	// order byte, the first member's cell and a zero tick counter
+	// (R2-ENGINE-1726).
+	rowRoamSelect = groupOrder{words: wordOrder | wordCommanded | wordRoam}
 	// rowCommandIssue is a command's new Group: order byte, gate, commanded
 	// cell and notice base.
 	rowCommandIssue = groupOrder{words: wordOrder | wordActive | wordCommanded | wordNotice, notice: noticeCentroid}

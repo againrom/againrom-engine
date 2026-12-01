@@ -33,7 +33,11 @@ func (w *World) cmdGroupRoam(group uint32) {
 			}
 		}
 		e := w.entities[first]
-		setGroupWords(w, g, members, rowOrderToCell, groupValues{order: orderRoam, commanded: cellOf(&e)})
+		row := rowOrderToCell
+		if w.game.groupRoute.zeroesRoamCount {
+			row = rowRoamSelect
+		}
+		setGroupWords(w, g, members, row, groupValues{order: orderRoam, commanded: cellOf(&e)})
 	}
 }
 

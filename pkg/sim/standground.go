@@ -45,10 +45,35 @@ func (w *World) commandStandGround(members []int) {
 	}
 }
 
-// standScriptedMembers is the script's Stand Ground for one group's members: it
+// memberHold is one script setter's stand of a member: the state it stores,
+// the stop distance +0x14 it takes and the order words it zeroes.
+type memberHold struct {
+	state uint8
+	stop  func(w *World, i int) uint8
+	words []int
+}
+
+var (
+	// scriptStand is the script's Stand Ground: state 0xc, the member's
+	// reach, the words at +0x38, +0x50 and +0x60 (AI-351, AI-370).
+	scriptStand = memberHold{
+		state: actorStateAcquire,
+		stop:  func(w *World, i int) uint8 { return uint8(w.entities[i].Reach) },
+		words: []int{0x38, 0x50, 0x60},
+	}
+	// scriptDwell is the second game's Guard and area defence: order 0xb, the
+	// range byte, the words at +0x50 and +0x60 (R2-ENGINE-2191).
+	scriptDwell = memberHold{
+		state: actorStateGuard,
+		stop:  func(w *World, i int) uint8 { return uint8(w.attackRange(i)) },
+		words: []int{0x50, 0x60},
+	}
+)
+
+// standScriptedMembers is a script setter's stand for one group's members: it
 // stands each where it is, ending a walk or pursuit and a patrol or escort, and
 // keeps a loaded cycle as Hold does (AI-370, DIV-1582).
-func (w *World) standScriptedMembers(members []int) {
+func (w *World) standScriptedMembers(members []int, hold memberHold) {
 	for _, mi := range members {
 		w.holdReplacesPendingRow(mi)
 		w.standDown(mi)
@@ -56,20 +81,24 @@ func (w *World) standScriptedMembers(members []int) {
 		e.clearGroupSpeed()
 		e.clearPatrol()
 		w.clearEscort(mi)
-		// The script's arm stands each member with state 0xc (AI-370).
-		e.ActorState = actorStateAcquire
-		w.syncSavedStandGround(mi)
+		e.ActorState = hold.state
+		w.syncSavedHold(mi, hold)
 		w.ensureSavedOrder(mi).State = uint32(e.ActorState)
 	}
 }
 
-// syncSavedStandGround mirrors the setter's stores into the SAV order: pending
-// 0, stop distance the member's reach, the words at +0x38, +0x50 and +0x60
-// and mover +0x7c zero (AI-351, AI-370).
+// syncSavedStandGround mirrors the Stand Ground setter's stores into the SAV
+// order.
 func (w *World) syncSavedStandGround(i int) {
+	w.syncSavedHold(i, scriptStand)
+}
+
+// syncSavedHold mirrors a setter's stores into the SAV order: pending 0, the
+// stop distance, the hold's zeroed words and mover +0x7c zero.
+func (w *World) syncSavedHold(i int, hold memberHold) {
 	o := w.ensureSavedOrder(i)
-	o.Raw[8], o.Raw[0x14] = 0, uint8(w.entities[i].Reach)
-	for _, at := range []int{0x38, 0x50, 0x60} {
+	o.Raw[8], o.Raw[0x14] = 0, hold.stop(w, i)
+	for _, at := range hold.words {
 		clear(o.Raw[at : at+4])
 	}
 	if m := w.motionFor(w.entities[i].ID); m != nil {

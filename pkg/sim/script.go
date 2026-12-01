@@ -1681,7 +1681,7 @@ func (w *World) standScriptedUnit(i int, state uint8, destination orderDestinati
 		return
 	}
 	w.clearTurnUnlessCasting(i)
-	w.standScriptedMembers([]int{i})
+	w.standScriptedMembers([]int{i}, scriptStand)
 	e := &w.entities[i]
 	e.ActorState = state
 	e.PostX, e.PostY = e.X, e.Y
