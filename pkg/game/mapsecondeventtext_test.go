@@ -66,8 +66,8 @@ func TestSecondMapEditorShowsAndEditsTheMissionTextSections(t *testing.T) {
 	if !host.Offers(reflect.TypeFor[ui.InspectionWorkspace]()) || !host.Offers(reflect.TypeFor[ui.InspectionMessages]()) {
 		t.Fatal("the second-game host must offer the pages window and the message window")
 	}
-	if len(host.WorkspaceFields("metadata")) != 0 || len(host.WorkspaceFields("package")) != 0 {
-		t.Fatal("the second-game workspace offers a scope other than its pages")
+	if len(host.WorkspaceFields("metadata")) != 0 || len(host.WorkspaceFields("package")) == 0 {
+		t.Fatal("the second-game workspace offers the map's metadata prompt or leaves its package off")
 	}
 	x := host.inspector
 	fields := host.WorkspaceFields("pages")

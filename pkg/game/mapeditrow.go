@@ -102,11 +102,11 @@ type editRow struct {
 	playerRecords  bool                                                                               // the Players window lists the player's fields, not a raw record
 	structureOwner bool                                                                               // a structure record has an owner field
 	storedKeys     bool                                                                               // each record has a key the model keeps
-	// messages is where the map's pages and messages are kept. scopes are
-	// the workspace scopes the row offers; nil: all.
-	messages messageStore
-	scopes   []string
-	marks    mapload.MarkTable
+	// messages is where the map's pages and messages are kept. scopesOff are
+	// the workspace scopes the row leaves off; nil: none.
+	messages  messageStore
+	scopesOff []string
+	marks     mapload.MarkTable
 	// passNoteWord is the word given when the passability view is switched on,
 	// and passClosedWord the hover's word for a cell with arms; "": the plain ones.
 	passNoteWord, passClosedWord string
@@ -268,6 +268,10 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionSpeakerRecords](), reflect.TypeFor[ui.InspectionUnitSpeakers](),
 			reflect.TypeFor[ui.InspectionObjectSet](), reflect.TypeFor[ui.InspectionCellCheck](),
 			reflect.TypeFor[ui.InspectionPlacementPreview](), reflect.TypeFor[ui.InspectionSaveNote](),
+			reflect.TypeFor[ui.InspectionMapSet](), reflect.TypeFor[ui.InspectionModSave](),
+			reflect.TypeFor[ui.InspectionModMaps](), reflect.TypeFor[ui.InspectionModMapActions](),
+			reflect.TypeFor[ui.ModWindowHost](), reflect.TypeFor[ui.ModOverview](), reflect.TypeFor[ui.ModCampaignGraph](),
+			reflect.TypeFor[ui.InspectionVariableLabels](),
 		},
 		// A campaign mission's events read its own file, any other map's
 		// quest.txt (R2-ENGINE-049, R2-ENGINE-047); event IDs 250, 253, 254
@@ -281,7 +285,8 @@ var editRows = map[alm.Format]*editRow{
 			},
 			message: "event%d", label: "event%d", reserved: []uint32{250, 253, 254, 255}, name: sectionKeyNamed,
 		},
-		scopes:     []string{"pages", ui.ModGlobalsScope, ui.ModDialoguesScope},
+		// The map's name and description are the panel's, not a prompt.
+		scopesOff:  []string{"metadata"},
 		admissions: secondAdmissions,
 		// The unit record holds no mana word, and what the mode-8 record
 		// gives a unit is unread (R2-ENGINE-1292, R2-SESSION-162).
@@ -360,7 +365,7 @@ func (r *editRow) offersAdd(kind ui.RecordKind) bool {
 
 // offersScope reports whether the row's workspace offers scope.
 func (r *editRow) offersScope(scope string) bool {
-	return r.scopes == nil || slices.Contains(r.scopes, scope)
+	return !slices.Contains(r.scopesOff, scope)
 }
 
 // refuse is the error of a tool the row leaves off.

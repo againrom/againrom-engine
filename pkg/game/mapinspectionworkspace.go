@@ -99,6 +99,21 @@ type editorWorkspaceState struct {
 	Dialogues map[string][]byte `json:",omitempty"`
 }
 
+// ownPages are the map's page files: Pages without the text file whose
+// sections are the map's pages, which goes into the mod as an install file.
+func (w *editorWorkspaceState) ownPages() map[string][]byte {
+	if w.Sections == "" {
+		return w.Pages
+	}
+	out := make(map[string][]byte, len(w.Pages))
+	for name, b := range w.Pages {
+		if name != w.Sections {
+			out[name] = b
+		}
+	}
+	return out
+}
+
 type editorWorkspaceSnapshot struct {
 	workspace *editorWorkspaceState
 	model     *mapedit.Editor
@@ -154,12 +169,6 @@ func (s *mapInspectionEdits) checkpointPages() {
 
 func (s *mapInspectionEdits) prepareWorkspace() error {
 	x := s.inspector
-	if s.model != nil && s.row().messages.file != nil {
-		if s.workspace == nil {
-			s.openSectionFile()
-		}
-		return nil
-	}
 	if s.workspace != nil {
 		if s.workspace.Project == nil && x.mod != nil {
 			s.workspace = cloneWorkspace(s.workspace)
@@ -191,7 +200,11 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 		s.savedWorkspace = s.workspaceImage
 		return nil
 	}
-	if p := x.editorPages(s.source); p != nil {
+	// A row that keeps page files reads them; a row whose pages are sections
+	// of a text file reads that file.
+	if !s.row().pageFiles() {
+		s.openSectionFile(w)
+	} else if p := x.editorPages(s.source); p != nil {
 		if p.Err != nil {
 			return p.Err
 		}

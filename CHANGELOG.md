@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [ROM2] Map editor: a second-game map in a mod project has the mod window's map list (no guest Make mission, as no guest can join), map tabs, save into the mod and variable labels kept beside the map, and its text sections are saved into the mod as the install file they replace.
 - [ROM2] Map editor: K on a selected Shop makes its stock entry, which you edit and save with the map, a new unit is refused in the border band, and the map check warns of owners not on the map, band placements and stock entries no Shop uses.
 - [ROM2] Map editor: the script panel adds a win arm and a lose arm for a unit's death, L draws a zone as a unit-in-rectangle check, the Map panel (M) shows the name and description with what the game reads them for, and the map check warns of a map that holds no win node; a check that protects a unit also loses the map when that unit dies, with the failure text unknown.
 - [ROM2] Map editor: Ctrl+E draws random terrain among tiles of one class inside the border band, a unit lists only its health and maximum health as overrides, Objects lists the plain building kinds, the item class limit points to the item's data row, and test play says that no party is declared.

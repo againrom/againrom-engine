@@ -80,6 +80,10 @@ func (s *mapInspectionEdits) syncModDocument(w *editorWorkspaceState, oldPages m
 		if bytes.Equal(b, oldPages[name]) {
 			continue
 		}
+		if name == w.Sections {
+			d.Files[s.sectionFile(w)] = bytes.Clone(b)
+			continue
+		}
 		folder := strings.ReplaceAll(m.Texts, "{lang}", s.inspector.pageLanguage())
 		sibling := path.Join(mapTextFolder(m.Map), s.inspector.pageLanguage())
 		if folder == "" {

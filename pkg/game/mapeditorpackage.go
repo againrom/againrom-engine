@@ -194,7 +194,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 		return nil, err
 	}
 	next, ok := candidate.Edits.(*mapInspectionEdits)
-	if !ok || !next.row().pageFiles() {
+	if !ok {
 		if x.mod != nil {
 			x.mod.selected = previous
 		}
@@ -202,7 +202,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	}
 	w.Project.Selected, w.Project.Loose = index-1, loose
 	w.Package = modPackageSpec(entry, s.workspace.Package)
-	w.Pages = next.workspace.Pages
+	w.Pages, w.Sections = next.workspace.Pages, next.workspace.Sections
 	w.Labels = next.workspace.Labels
 	if b, drafted := w.Project.Files[mod.MapLabelFile(entry.Map)]; drafted {
 		if labels, err := decodeMapLabels(mod.MapLabelFile(entry.Map), b); err == nil && len(b) > 0 {
@@ -218,8 +218,12 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 			}
 		}
 	}
+	if b := w.Project.Files[s.sectionFile(w)]; w.Sections != "" && b != nil {
+		w.Pages[w.Sections] = bytes.Clone(b)
+	}
 	s.model, s.source, s.workspace, s.textsInside, s.savedInside = next.model, source, w, next.textsInside, next.savedInside
 	s.saved = next.saved
+	s.eventBase, s.eventFrom, s.eventNote = next.eventBase, next.eventFrom, next.eventNote
 	s.workspaceImage = workspaceBytes(w)
 	s.refreshModSelection()
 	candidate.Edits = s
@@ -257,7 +261,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string) (string, error) {
 	// A save with a map writes the guest mission test play makes of it; a
 	// mod with no map open writes its pages alone.
 	if len(b) > 0 {
-		if err := campaignOf(x.archives.Game()).testPlayRefusal(); err != nil {
+		if err := s.TestPlayRefusal(); err != nil {
 			return "", err
 		}
 	}
@@ -300,7 +304,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	m := p.mission(b, s.workspace.Pages, s.place())
+	m := p.mission(b, s.workspace.ownPages(), s.place())
 	m.DialogueFiles = s.workspace.dialogueFiles()
 	missions := []mod.Mission{m}
 	files := map[string][]byte{}
@@ -325,6 +329,9 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string) (string, error) {
 		files[mod.ManifestName], err = p.manifestBytes(nil)
 		if err != nil {
 			return "", err
+		}
+		if w := s.workspace; w.Sections != "" && !bytes.Equal(w.Pages[w.Sections], s.eventBase) {
+			files[s.sectionFile(w)] = bytes.Clone(w.Pages[w.Sections])
 		}
 	}
 	if err := x.checkMissionSet(missions, draftView{}); err != nil {

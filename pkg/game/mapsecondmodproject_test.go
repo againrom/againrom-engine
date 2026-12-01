@@ -1,0 +1,251 @@
+package game
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"path"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"againrom/internal/synth"
+	"againrom/pkg/campaignset"
+	"againrom/pkg/mod"
+	"againrom/pkg/ui"
+	"againrom/pkg/vfs"
+)
+
+// secondProjectText is the text of mission 5 the synthetic install holds.
+const secondProjectText = "#briefing\r\nGo north.\r\n#event5\r\nThe gate opens.\r\n"
+
+// secondProject is a mod of three second-game missions on synthetic maps,
+// opened in an inspector of the second game with its first map open.
+func secondProject(t *testing.T) (*MapInspector, string, *mapInspectionEdits) {
+	t.Helper()
+	var missions strings.Builder
+	for i := range 3 {
+		fmt.Fprintf(&missions, "[[mission]]\nkind='replace'\nkey='m%d'\nnumber=%d\nmap='map%d.alm'\n", i+1, 5+i, i+1)
+	}
+	dir := writeEditorMod(t, t.TempDir(), missions.String())
+	for i := range 3 {
+		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("map%d.alm", i+1)), secondFixtureMap(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "maps"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "maps", "spare.alm"), secondFixtureMap(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var held []synth.File
+	for n := 5; n <= 7; n++ {
+		held = append(held, synth.File{Path: fmt.Sprintf("%d.alm", n), Data: secondFixtureMap()})
+	}
+	x := secondTestInspector(t)
+	archives := t.TempDir()
+	campaign, main := filepath.Join(archives, campaignset.Archive), filepath.Join(archives, MainArchive)
+	for path, b := range map[string][]byte{campaign: synth.Archive(held),
+		main: synth.Archive([]synth.File{{Path: "text/mission5.txt", Data: []byte(secondProjectText)}})} {
+		if err := os.WriteFile(path, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fsys, err := vfs.Open([]string{campaign, main}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.archives.Containers = fsys
+	if err := x.SetMod(dir); err != nil {
+		t.Fatal(err)
+	}
+	d, err := x.Open(filepath.Join(dir, "map1.alm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return x, dir, d.Edits.(*mapInspectionEdits)
+}
+
+// A second-game map of a mod project offers the mod's map list, its make-map
+// actions, the open-map tabs and the save into the mod, as a first-game map
+// does.
+func TestSecondProjectMapOffersTheModSeams(t *testing.T) {
+	_, _, host := secondProject(t)
+	if _, ok := ui.Seam[ui.InspectionMapSet](host); !ok {
+		t.Error("no map tabs")
+	}
+	if _, ok := ui.Seam[ui.InspectionModSave](host); !ok {
+		t.Error("no save into the mod")
+	}
+	if _, ok := ui.Seam[ui.InspectionModMaps](host); !ok {
+		t.Error("no mod map list")
+	}
+	if _, ok := ui.Seam[ui.InspectionModMapActions](host); !ok {
+		t.Error("no make-map actions")
+	}
+	if _, ok := ui.Seam[ui.ModWindowHost](host); !ok {
+		t.Error("no mod window host")
+	}
+}
+
+// The mod window's list names the project's three second-game maps. A second
+// game has no mission a guest can join, so the map no mission row names offers
+// no guest Make mission button, which could only refuse.
+func TestSecondProjectModWindowListsAndMakesMaps(t *testing.T) {
+	_, _, host := secondProject(t)
+	if got := host.ModMaps(); len(got.Choices) != 4 || got.Value != 1 {
+		t.Fatalf("the map list holds %d choices, map %d chosen", len(got.Choices), got.Value)
+	}
+	actions, ok := host.ModMapActions()
+	if !ok {
+		t.Fatal("no make-map actions")
+	}
+	for _, a := range actions {
+		for _, b := range a.Buttons {
+			if b.Key == "makemission" && !strings.Contains(b.Value, "|") {
+				t.Errorf("a guest Make mission button for a game with no guest mission: %+v", b)
+			}
+		}
+	}
+	if _, err := host.guestRow(host.workspace.Project, ""); err == nil {
+		t.Error("the second game's campaign offers a guest mission")
+	}
+}
+
+// The mod's second-game maps open as tabs and switch.
+func TestSecondProjectMapsOpenAsTabs(t *testing.T) {
+	x, dir, _ := secondProject(t)
+	e := x.Editor()
+	e.Layout(1280, 800)
+	if err := e.Open(filepath.Join(dir, "map1.alm")); err != nil {
+		t.Fatal(err)
+	}
+	if e.Document() == nil || openMapsTabs(e) != 0 {
+		t.Fatalf("the mod's first map: document %v, %d tabs", e.Document() != nil, openMapsTabs(e))
+	}
+	for _, n := range []int{2, 3} {
+		if err := e.OpenModMap(n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if openMapsTabs(e) != 3 || openMapsState(e) != "5 6 [7]" {
+		t.Fatalf("three maps open: %d tabs, %s", openMapsTabs(e), openMapsState(e))
+	}
+	openMapsTab(t, e, 0)
+	if openMapsState(e) != "[5] 6 7" {
+		t.Fatalf("the first tab: %s", openMapsState(e))
+	}
+}
+
+// A label of a variable on a second-game map is editor data: the map bytes
+// stay the opened ones, the save writes the labels file beside the map, and
+// the saved map opens with its label.
+func TestSecondProjectLabelsStayBesideTheMap(t *testing.T) {
+	x, dir, host := secondProject(t)
+	if _, err := host.LabelVariable(99, "goblins_seen"); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(host.model.Bytes(), secondFixtureMap()) {
+		t.Fatal("a label changed the map bytes")
+	}
+	target, err := host.SaveIntoMod()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, secondFixtureMap()) {
+		t.Fatalf("the saved map differs: %v", err)
+	}
+	labels, err := os.ReadFile(mod.MapLabelFile(target))
+	if err != nil || !strings.Contains(string(labels), "goblins_seen") {
+		t.Fatalf("the labels file beside the map: %q, %v", labels, err)
+	}
+	d, err := x.Open(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened := d.Edits.(*mapInspectionEdits)
+	if err := reopened.prepareWorkspace(); err != nil || reopened.workspace.Labels[99] != "goblins_seen" {
+		t.Fatalf("the reopened map holds labels %v: %v", reopened.workspace.Labels, err)
+	}
+	if reopened.workspace.Project == nil || reopened.workspace.Package.ID != "ambush" || reopened.workspace.Project.Selected != 0 {
+		t.Fatalf("the reopened map holds no package of its mod: %+v", reopened.workspace.Package)
+	}
+	if !strings.HasPrefix(target, dir) {
+		t.Fatalf("the map was saved at %s, not in the mod %s", target, dir)
+	}
+}
+
+// The pages of a second-game map are the sections of its mission text: an
+// edited section is drafted in the project as the install file it replaces,
+// and the map's own pages and its page tree hold none of it. No save runs;
+// the synthetic install cannot pass the map check of a full save.
+func TestSecondProjectEditedTextIsDraftedAsTheInstallFile(t *testing.T) {
+	x, dir, host := secondProject(t)
+	// A mod that serves install files has the tables read again from them.
+	x.archives.Containers.Overlay("world/data/data.bin", func() ([]byte, error) { return synth.DataBinUnitsTable(nil, nil), nil })
+	x.archives.Containers.Overlay("world/data/itemname.pkt", func() ([]byte, error) { return make([]byte, 9), nil })
+	x.archives.Containers.Overlay("scenario/npc.reg", func() ([]byte, error) { return synth.NPCReg(nil), nil })
+	if _, err := host.SetWorkspaceField("pages", "page", "event5"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := host.SetWorkspaceField("pages", "body", "The gate stays shut."); err != nil {
+		t.Fatal(err)
+	}
+	// The project drafts the text as the install file the mod replaces; the
+	// map's page files hold none of it.
+	file := path.Join(mod.FilesDir, x.eventTextLanguage(), "main", "text", "mission5.txt")
+	want := "#briefing\r\nGo north.\r\n#event5\r\nThe gate stays shut.\r\n"
+	if got := string(host.workspace.Project.Files[file]); got != want {
+		t.Fatalf("the project's draft of %s is %q", file, got)
+	}
+	if pages := host.workspace.ownPages(); len(pages) != 0 {
+		t.Fatalf("the map's page files hold %d texts", len(pages))
+	}
+	if pages, err := host.exportPageTree("", nil); err != nil || len(pages) != 0 {
+		t.Fatalf("the page tree of the map holds %d files: %v", len(pages), err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(file))); err == nil {
+		t.Fatal("an edit wrote the mod's folder before the save")
+	}
+}
+
+// A first-game map of a mod project is saved into the mod with the same
+// seams and bytes as before.
+func TestFirstProjectMapKeepsItsModBehaviour(t *testing.T) {
+	dir := writeEditorMod(t, t.TempDir(), editorModMissions)
+	x := &MapInspector{}
+	if err := x.SetMod(dir); err != nil {
+		t.Fatal(err)
+	}
+	s := editorEdits(t, x, "scenario/20.alm")
+	for _, seam := range []any{new(ui.InspectionMapSet), new(ui.InspectionModSave), new(ui.InspectionModMaps), new(ui.InspectionModMapActions), new(ui.InspectionVariableLabels)} {
+		if !s.Offers(reflect.TypeOf(seam).Elem()) {
+			t.Errorf("the first game's map does not offer %T", seam)
+		}
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	written, err := os.ReadFile(filepath.Join(dir, "mission", "en", "map.alm"))
+	if err != nil || !bytes.Equal(written, s.model.Bytes()) {
+		t.Fatalf("the first game's map: %v", err)
+	}
+	if s.workspace == nil || s.workspace.Sections != "" || s.workspace.Project == nil {
+		t.Fatalf("the first game's workspace %+v", s.workspace)
+	}
+}
+
+// Save into the mod writes a second-game map unedited byte for byte.
+func TestSecondProjectSaveIntoModKeepsTheMapBytes(t *testing.T) {
+	_, dir, host := secondProject(t)
+	target, err := host.SaveIntoMod()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || !bytes.Equal(got, secondFixtureMap()) || !strings.HasPrefix(target, dir) {
+		t.Fatalf("the saved map %s differs from the opened one: %v", target, err)
+	}
+}

@@ -125,13 +125,18 @@ func (s *mapInspectionEdits) ModMapActions() ([]ui.ModMapAction, bool) {
 	}
 	x := s.inspector
 	list, data := s.mapList(d)
+	// A guest mission needs a campaign mission a guest can join; without one
+	// the button would only refuse.
+	_, noGuest := s.guestRow(d, "")
 	var out []ui.ModMapAction
 	for _, e := range list {
 		name := strings.TrimPrefix(e.Path, mod.MapsFolder+"/")
 		a := ui.ModMapAction{Label: name + ": " + strings.Join(x.mapRoles(e), ", ")}
 		switch e.Role() {
 		case mod.MapUnused:
-			a.Buttons = []ui.ModMapButton{{Caption: x.word("editor.mod.makemission"), Key: "makemission", Value: e.Path}}
+			if noGuest == nil {
+				a.Buttons = []ui.ModMapButton{{Caption: x.word("editor.mod.makemission"), Key: "makemission", Value: e.Path}}
+			}
 			if numbers := x.replaceNumbers(data); len(numbers) > 0 {
 				a.Buttons = append(a.Buttons, ui.ModMapButton{Caption: x.replaceCaption(numbers[0]), Key: "makemission", Value: strconv.Itoa(numbers[0]) + "|" + e.Path})
 			}

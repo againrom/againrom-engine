@@ -258,7 +258,7 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte) (map[string][]byte, 
 	}
 	m = d.Missions[d.Selected]
 	m.MapBytes = bytes.Clone(b)
-	m.TextFiles = s.workspace.Pages
+	m.TextFiles = s.workspace.ownPages()
 	d.Missions[d.Selected] = m
 	return finish(m, layout)
 }

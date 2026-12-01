@@ -23,7 +23,7 @@ func (s *mapInspectionEdits) newModDocument(w *editorWorkspaceState) error {
 	if err != nil {
 		return err
 	}
-	m := w.Package.mission(b, w.Pages, s.place())
+	m := w.Package.mission(b, w.ownPages(), s.place())
 	m.DialogueFiles = w.dialogueFiles()
 	pages, err := s.exportPageTree("", nil)
 	if err != nil {

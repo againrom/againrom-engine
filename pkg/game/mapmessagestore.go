@@ -93,18 +93,13 @@ func (s *mapInspectionEdits) eventMission() int {
 	return n
 }
 
-// openSectionFile reads the store's text file into a new workspace: the
-// file of the mod holding the map when it carries one for this install's
+// openSectionFile reads the store's text file into the pages of a workspace:
+// the file of the mod holding the map when it carries one for this install's
 // language, else the install's own. A file the editor cannot hold leaves
 // eventNote.
-func (s *mapInspectionEdits) openSectionFile() {
+func (s *mapInspectionEdits) openSectionFile(w *editorWorkspaceState) {
 	x := s.inspector
-	w := &editorWorkspaceState{Pages: map[string][]byte{}}
-	s.workspace, s.eventFrom, s.eventNote = w, "", ""
-	defer func() {
-		s.workspaceImage = workspaceBytes(w)
-		s.savedWorkspace = s.workspaceImage
-	}()
+	s.eventFrom, s.eventNote = "", ""
 	a := s.row().messages.file(s.eventMission())
 	w.Sections = a.path
 	s.eventBase, _ = x.installEventText(a)
@@ -467,8 +462,13 @@ func (s *mapInspectionEdits) sectionsForSave() modTexts {
 	if sameWorkspace(s.savedWorkspace, s.workspaceImage) && bytes.Equal(text, s.eventBase) {
 		return modTexts{}
 	}
-	rel := path.Join(mod.FilesDir, s.inspector.eventTextLanguage(), w.Sections)
+	rel := s.sectionFile(w)
 	return modTexts{files: map[string][]byte{rel: bytes.Clone(text)}, base: map[string][]byte{rel: s.eventBase}, from: s.eventFrom}
+}
+
+// sectionFile is the mod file the edited text file of w goes into.
+func (s *mapInspectionEdits) sectionFile(w *editorWorkspaceState) string {
+	return path.Join(mod.FilesDir, s.inspector.eventTextLanguage(), w.Sections)
 }
 
 // messagePageName is the name message page n has in the row's store.

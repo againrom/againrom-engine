@@ -90,7 +90,7 @@ func (s *mapInspectionEdits) exportPageTree(folder string, recorded []string) (m
 	_ = json.Unmarshal(s.savedWorkspace, &saved)
 	lang := x.pageLanguage()
 	otherLang := locale.Other(lang)
-	for name, b := range s.workspace.Pages {
+	for name, b := range s.workspace.ownPages() {
 		_, localized := files[lang+"/"+name]
 		_, common := files[name]
 		// An unchanged page from the other language's folder stays there.

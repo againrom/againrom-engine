@@ -1109,7 +1109,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	if err := s.scriptSaveForm(path); err != nil {
 		return "", err
 	}
-	bare := !s.row().pageFiles()
+	pageFiles := s.row().pageFiles()
 	if err := s.gate(true); err != nil {
 		return "", err
 	}
@@ -1124,11 +1124,11 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	// A map whose own file holds its pages inside is saved with them or not
 	// at all: the pages go into the record or into the folder, and a save
 	// that can do neither writes nothing. A map whose row keeps no page files
-	// has no pages, labels or dialogues beside it; its edited text file goes
-	// into the mod holding the map.
-	c := mapCompanions{texts: s.sectionsForSave(), own: !bare}
+	// has no pages beside it; its edited text file goes into the mod holding
+	// the map.
+	c := mapCompanions{texts: s.sectionsForSave(), own: true}
 	kept := false
-	if !bare && !s.TextsInside() {
+	if pageFiles && !s.TextsInside() {
 		_, kept, _ = s.sourceTexts()
 		if c.pages, err = s.pagesForSave(); err != nil {
 			if kept {
@@ -1138,9 +1138,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 		}
 	}
 	maps, grant := s.inspector.mapsFolder()
-	if !bare {
-		c.labels, c.dialogues = s.labelsForSave(), s.dialogueHeld()
-	}
+	c.labels, c.dialogues = s.labelsForSave(), s.dialogueHeld()
 	labels, pages := c.labels, c.pages
 	target, err := writeEditedMapPages(root, s.source, path, b, c, s.inspector.pageLanguage(), overwrite, grant)
 	if errors.As(err, new(textUnwritten)) && target != "" {

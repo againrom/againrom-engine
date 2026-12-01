@@ -503,8 +503,8 @@ type textUnwritten struct{}
 func (textUnwritten) Error() string { return "no mod holds the map: its texts are not written" }
 
 // mapCompanions are what a map's save writes with the map: the page tree,
-// labels file and dialogue files beside it when the format keeps them
-// (own), and the install texts that go into the mod holding the map.
+// labels file and dialogue files beside it (own, set for every format), and
+// the install texts that go into the mod holding the map.
 type mapCompanions struct {
 	pages     map[string][]byte
 	labels    []byte
