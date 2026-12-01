@@ -27,7 +27,7 @@ func scriptWinTarget(t *testing.T, m *alm.Map) uint32 {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, g := range scriptGoalRows(sc) {
+	for _, g := range scriptGoalRows(sc, false) {
 		if g.arm == armWin && g.param == scriptUnitParam && g.value < scriptHeroBand {
 			return g.value
 		}
@@ -323,7 +323,7 @@ func TestReleaseEveryInstalledMapListsItsScriptArmsAndWritesItsBytes(t *testing.
 		if err != nil {
 			t.Fatalf("%s: %v", key, err)
 		}
-		rows := scriptGoalRows(sc)
+		rows := scriptGoalRows(sc, false)
 		goals := d.Edits.(ui.InspectionScript).Goals()
 		if len(goals) != len(rows) || goals[len(goals)-1].Index != -1 {
 			t.Fatalf("%s: %d arms listed for %d rows", key, len(goals), len(rows))

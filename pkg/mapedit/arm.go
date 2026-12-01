@@ -52,6 +52,9 @@ type Arm struct {
 	Target      uint32
 	Compare     uint32 // trigger comparison code of (check, constant)
 	ConstValue  uint32
+	// ActionParams are the action node's parameters: the second game's lose
+	// action stores its first as the failure reason (R2-ENGINE-1729).
+	ActionParams []ScriptParam
 }
 
 // armKey is a row of the arm table: the game's operation vocabulary and the
@@ -61,9 +64,23 @@ type armKey struct {
 	kind ArmKind
 }
 
-// armTable holds each game's rows. The second game has none: its map is
-// view-only and no claim reads a win or lose arm of it.
+// secondLoseReason is the failure reason the second game's lose arm stores:
+// above 0 it is sent as defeat (R2-ENGINE-1729). The installed maps store 0
+// or 5 to 9, and map 96's triggered 5 lies outside its mission's failure cache
+// (R2-ENGINE-630); the failure text of a reason is Unknown there
+// (R2-ENGINE-629).
+const secondLoseReason = 5
+
+// armTable holds each game's rows. The second game's unit arms measure check
+// 5, which is 0 once the unit's state is 16, the state its death sets
+// (R2-ENGINE-1315, R2-ENGINE-627); its group and structure arms are absent,
+// as no claim states what check 1 counts or what word 0x42 of a structure is.
 var armTable = map[armKey]Arm{
+	{scriptprofile.OpsSecond, ArmWinUnit}: {Name: "win", Instant: instantWin, ActionLabel: "Win: add to win counter", TriggerName: "Win",
+		Check: checkAlive, CheckLabel: "Win unit alive?", Target: paramUnit, Compare: cmpEqual},
+	{scriptprofile.OpsSecond, ArmLoseUnit}: {Name: "lose", Instant: instantLose, ActionLabel: "Lose: store failure reason", TriggerName: "Lose",
+		Check: checkAlive, CheckLabel: "Lose unit alive?", Target: paramUnit, Compare: cmpEqual,
+		ActionParams: []ScriptParam{{Type: paramInt, Value: secondLoseReason}}},
 	{scriptprofile.OpsFirst, ArmWinUnit}: {Name: "win", Instant: instantWin, ActionLabel: `Force "Mission Complete" state`, TriggerName: "Win",
 		Check: checkAlive, CheckLabel: "Win unit alive?", Target: paramUnit, Compare: cmpEqual},
 	{scriptprofile.OpsFirst, ArmWinGroup}: {Name: "win", Instant: instantWin, ActionLabel: `Force "Mission Complete" state`, TriggerName: "Win",
@@ -72,6 +89,12 @@ var armTable = map[armKey]Arm{
 		Check: checkStructField, CheckLabel: "Win structure health", Target: paramStructure, Compare: cmpLessEqual},
 	{scriptprofile.OpsFirst, ArmLoseUnit}: {Name: "lose", Instant: instantLose, ActionLabel: `Force "Mission Fail" state`, TriggerName: "Lose",
 		Check: checkAlive, CheckLabel: "Lose unit alive?", Target: paramUnit, Compare: cmpEqual},
+}
+
+// HasArm reports whether the map's game has a row for kind.
+func (e *Editor) HasArm(kind ArmKind) bool {
+	_, ok := armTable[armKey{e.Profile().Ops, kind}]
+	return ok
 }
 
 // ArmConditions is how many condition nodes, and so binder registers, AddArm
@@ -109,7 +132,7 @@ func (e *Editor) AddArm(kind ArmKind, target uint32) error {
 	if actionID > limits.MaxID || checkID+1 > limits.MaxID {
 		return fmt.Errorf("mapedit: the next node id passes %d", limits.MaxID)
 	}
-	action, err := NewScriptNode(arm.ActionLabel, arm.Instant, actionID)
+	action, err := NewScriptNode(arm.ActionLabel, arm.Instant, actionID, arm.ActionParams...)
 	if err != nil {
 		return err
 	}

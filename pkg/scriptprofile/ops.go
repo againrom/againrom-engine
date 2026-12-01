@@ -636,8 +636,9 @@ var firstActions = []Op{
 var secondChecks = []Op{
 	{Ops: OpsSecond, Condition: true, ID: 1, Name: "Group member count", Word: "editor.second.check.1", Decoded: true, Offered: true, Signature: sig(group)},
 	// No installed node holds check 2; its body tests U's cell against the
-	// four corner scalars (R2-ENGINE-1730).
-	{Ops: OpsSecond, Condition: true, ID: 2, Name: "Unit in rectangle", Word: "editor.second.check.2", Decoded: true, Offered: true, Signature: sig(unit("unit"), cell("corner"), cell("corner2"))},
+	// four corner scalars, inclusive, and no other record holds an area
+	// (R2-ENGINE-1730, R2-ENGINE-2134).
+	{Ops: OpsSecond, Condition: true, ID: 2, Name: "Unit in rectangle", Word: "editor.second.check.2", Decoded: true, Offered: true, Shape: ShapeBox, Signature: sig(unit("unit"), cell("corner"), cell("corner2"))},
 	{Ops: OpsSecond, Condition: true, ID: 4, Name: "Unit field by selector", Word: "editor.second.check.4", Decoded: true, Offered: true, Signature: sig(unit("unit"), number(""))},
 	{Ops: OpsSecond, Condition: true, ID: 5, Name: "Unit state is not 16", Word: "editor.second.check.5", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
 	{Ops: OpsSecond, Condition: true, ID: 6, Name: "Location metric between units", Word: "editor.second.check.6", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))},

@@ -3,6 +3,8 @@ package game
 import (
 	"fmt"
 	"image"
+	"reflect"
+	"slices"
 	"strings"
 
 	"againrom/pkg/formats/alm"
@@ -39,6 +41,7 @@ type goalRow struct {
 	slot          int
 	param, value  uint32
 	add           addOp
+	text          string // the row's own words for an add row; "": the shared ones
 }
 
 // addOp is what a row with no node adds.
@@ -72,19 +75,14 @@ var addArms = map[addOp]struct {
 // follow (node -1): the three win arms when the map has no win arm row, the
 // lose arm when it has no lose arm row, and always, last, the protect check. A
 // trigger names its condition nodes by id (ALM-TRIG-047).
-func scriptGoalRows(sc alm.Script) []goalRow {
+func scriptGoalRows(sc alm.Script, reasoned bool) []goalRow {
 	condition := map[uint32]int{}
 	for i, n := range sc.Conditions {
 		if _, ok := condition[n.ID]; !ok {
 			condition[n.ID] = i
 		}
 	}
-	action := map[uint32]uint32{}
-	for _, n := range sc.Actions {
-		if _, ok := action[n.ID]; !ok {
-			action[n.ID] = n.Opcode
-		}
-	}
+	action := actionOpcodes(sc, reasoned)
 	var rows []goalRow
 	type armSlot struct {
 		arm        string
@@ -142,6 +140,20 @@ func scriptGoalRows(sc alm.Script) []goalRow {
 	return append(rows, goalRow{arm: armProtect, trigger: -1, node: -1, slot: -1, param: scriptUnitParam, add: addProtect})
 }
 
+// goalRows are scriptGoalRows without the rows that add an arm the map's game
+// has no table row for, and with the row's own text on the rows that add one.
+func goalRows(m *mapedit.Editor, sc alm.Script) []goalRow {
+	row := rowFor(m)
+	rows := slices.DeleteFunc(scriptGoalRows(sc, row.loseReasonMin > 0), func(g goalRow) bool {
+		a, adds := addArms[g.add]
+		return g.node < 0 && adds && !m.HasArm(a.kind)
+	})
+	for i := range rows {
+		rows[i].text = row.addTexts[rows[i].add]
+	}
+	return rows
+}
+
 // Goals lists the arms of the map's script as the window's script panel shows
 // them.
 func (s *mapInspectionEdits) Goals() []ui.InspectionGoal {
@@ -155,7 +167,7 @@ func (s *mapInspectionEdits) Goals() []ui.InspectionGoal {
 	}
 	var out []ui.InspectionGoal
 	heroes := s.inspector.heroLabels("party role %d", "party role %d: %s", func(s string) string { return s })
-	for _, g := range scriptGoalRows(sc) {
+	for _, g := range goalRows(s.model, sc) {
 		out = append(out, goalListing(m, sc, heroes, g))
 	}
 	return out
@@ -170,6 +182,9 @@ func goalListing(m *alm.Map, sc alm.Script, heroes ui.HeroLabels, g goalRow) ui.
 		text := "add a check that loses the mission when a unit dies"
 		if g.add != addProtect {
 			text = addArms[g.add].text
+		}
+		if g.text != "" {
+			text = g.text
 		}
 		return ui.InspectionGoal{Arm: g.arm, Pick: pick, Index: -1, Text: text}
 	}
@@ -189,6 +204,9 @@ func goalListing(m *alm.Map, sc alm.Script, heroes ui.HeroLabels, g goalRow) ui.
 }
 
 func (s *mapInspectionEdits) DropGoals() []ui.InspectionGoal {
+	if !s.Offers(reflect.TypeFor[ui.InspectionDropZones]()) {
+		return nil
+	}
 	m, err := s.model.Map()
 	if err != nil {
 		return nil
@@ -295,7 +313,7 @@ func (s *mapInspectionEdits) SetGoalTarget(goal int, kind ui.RecordKind, index i
 		if err != nil {
 			return false, err
 		}
-		rows := scriptGoalRows(sc)
+		rows := goalRows(m, sc)
 		if goal < 0 || goal >= len(rows) {
 			return false, fmt.Errorf("no script arm %d", goal)
 		}
@@ -305,8 +323,8 @@ func (s *mapInspectionEdits) SetGoalTarget(goal int, kind ui.RecordKind, index i
 			return false, err
 		}
 		if a, ok := addArms[g.add]; ok && g.node < 0 {
-			if g.add == addLoseUnit && view.Units[index].Owner != partySlot {
-				return false, wordErr("editor.err.loseside", partySlot, view.Units[index].UnitID, view.Units[index].Owner)
+			if slot := s.row().loseSlot; g.add == addLoseUnit && slot != 0 && view.Units[index].Owner != uint32(slot) {
+				return false, wordErr("editor.err.loseside", slot, view.Units[index].UnitID, view.Units[index].Owner)
 			}
 			if g.add == addWinStructure && s.inspector != nil && s.inspector.table != nil {
 				if err := structureStartsStanding(view, s.inspector.table, index); err != nil {
@@ -427,6 +445,9 @@ func registerCollides(sc alm.Script, limits scriptprofile.Profile, next uint32) 
 // action when the map has none (MISSION-DROP-002).
 func (s *mapInspectionEdits) SetDropCell(cell image.Point) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
+	if !s.Offers(reflect.TypeFor[ui.InspectionDropZones]()) {
+		return nil, s.refuse()
+	}
 	return s.change(func(m *mapedit.Editor) (bool, error) {
 		if err := s.admitCell(m, cell, "drop cell", ringDrop, admitAdd); err != nil {
 			return false, err

@@ -80,13 +80,14 @@ func TestInspectScriptShapesAndNotesFollowOpRows(t *testing.T) {
 	}
 
 	second := inspect(scriptprofile.OpsSecond)
+	// Check 2 is the one rectangle of the second game; its other checks
+	// draw the cells their slots name.
+	var secondShapes [3]int
 	for _, a := range second.Script.Areas {
-		if a.Shape != ui.AreaCell {
-			t.Errorf("second game drew non-cell shape %+v", a)
-		}
+		secondShapes[a.Shape]++
 	}
-	if len(second.Script.Areas) != 3 {
-		t.Errorf("second game cell areas %d, want 3", len(second.Script.Areas))
+	if secondShapes[ui.AreaBox] != 1 || secondShapes[ui.AreaSquare] != 0 || secondShapes[ui.AreaCell] != 1 {
+		t.Errorf("second game shapes %v, want 1 box, no square and 1 cell", secondShapes)
 	}
 	if hasLine(second.Records[second.Script.Conditions[0].Record], "Box endpoints authored") {
 		t.Errorf("second game check 2 emitted box edge note")

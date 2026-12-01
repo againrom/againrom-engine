@@ -58,13 +58,14 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 	for _, seam := range []reflect.Type{reflect.TypeFor[ui.InspectionChecker](), reflect.TypeFor[ui.InspectionTestPlay](), reflect.TypeFor[ui.InspectionBrush](), reflect.TypeFor[ui.InspectionNewRecords](), reflect.TypeFor[ui.InspectionFieldSet](),
 		reflect.TypeFor[ui.InspectionInPlace](), reflect.TypeFor[ui.InspectionSaveFolder](),
 		reflect.TypeFor[ui.InspectionSelection](), reflect.TypeFor[ui.InspectionGroups](),
-		reflect.TypeFor[ui.InspectionItemLook](), reflect.TypeFor[ui.InspectionSpeakerRecords](), reflect.TypeFor[ui.InspectionUnitSpeakers]()} {
+		reflect.TypeFor[ui.InspectionItemLook](), reflect.TypeFor[ui.InspectionSpeakerRecords](), reflect.TypeFor[ui.InspectionUnitSpeakers](),
+		reflect.TypeFor[ui.InspectionScript](), reflect.TypeFor[ui.InspectionAreaAuthor](), reflect.TypeFor[ui.InspectionMapPanel]()} {
 		if !offered(second, seam) || !offered(first, seam) {
 			t.Fatalf("seam %v is not offered", seam)
 		}
 	}
 	for _, seam := range []reflect.Type{reflect.TypeFor[ui.InspectionRecords](),
-		reflect.TypeFor[ui.InspectionMapSet](), reflect.TypeFor[ui.InspectionAreaCopy](), reflect.TypeFor[ui.InspectionScript]()} {
+		reflect.TypeFor[ui.InspectionMapSet](), reflect.TypeFor[ui.InspectionAreaCopy](), reflect.TypeFor[ui.InspectionDropZones]()} {
 		if offered(second, seam) || !offered(first, seam) {
 			t.Fatalf("seam %v is offered wrongly", seam)
 		}

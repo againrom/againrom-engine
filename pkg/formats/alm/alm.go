@@ -326,7 +326,10 @@ type Map struct {
 	Height      int
 	Name        string // ASCII -> UTF-8
 	Description string // CP1251 -> UTF-8
-	Meta        Meta
+	// DescriptionBlock is the type-0 description's 512-byte block, which the
+	// second game's map list reads whole.
+	DescriptionBlock string
+	Meta             Meta
 
 	// Records is every record header the walk read, in physical (file) order,
 	// including any whose typeId is outside 0..9 and which therefore selects no
@@ -506,6 +509,8 @@ type Info struct {
 	Description   string // CP1251 -> UTF-8
 
 	ListDescription string // the 512-byte block, line feeds as '#' (TEXT-083)
+	// DescriptionBlock is the same block with its line feeds kept.
+	DescriptionBlock string
 
 	// Word70 and Word74 are the map list's last two columns.
 	Word70, Word74 uint32
@@ -723,6 +728,7 @@ func (m *Map) decodeMeta(p []byte, d dialect) error {
 	m.Height = info.Height
 	m.Name = info.Name
 	m.Description = info.Description
+	m.DescriptionBlock = info.DescriptionBlock
 	m.Meta = meta
 	return nil
 }
@@ -736,6 +742,7 @@ func decodeMetaPayload(p []byte) (angle float32, info Info, meta Meta, err error
 	info.Height = int(binary.LittleEndian.Uint32(p[MetaHeight : MetaHeight+4]))
 	info.Name = mapNameASCII.Decode(p[MetaName : MetaName+MetaNameLen])
 	info.Description = DescriptionText.Decode(p[MetaDesc : MetaDesc+MetaDescLen])
+	info.DescriptionBlock = DescriptionText.Decode(p[MetaDesc : MetaDesc+MetaDescBlockLen])
 	info.ListDescription = DescriptionText.Decode(bytes.ReplaceAll(p[MetaDesc:MetaDesc+MetaDescBlockLen], []byte{0x0a}, []byte{'#'}))
 
 	slots := make([]byte, MetaSlotsLen)

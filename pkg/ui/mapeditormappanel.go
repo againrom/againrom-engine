@@ -37,6 +37,18 @@ type InspectionMapFacts struct {
 	Drops             []image.Point // the cells the drop actions name
 	Wins, Losses      []string      // the names of the triggers that win or lose the map
 	Protects          int           // the checks that lose the map when their unit dies
+	// The lines the map's format has no field for are off: the mode word, the
+	// start point and the metadata prompt the name and description open.
+	NoMode, NoStart, NoMetadata bool
+	// NoSides leaves the side count off the Players line.
+	NoSides bool
+	// WinNodes are the nodes that win the map where the format counts nodes,
+	// not triggers; VictoryNone and DefeatNone are the words of the lines for
+	// a map with no win and no lose rule; "": the first game's.
+	WinNodes                            int
+	VictoryNone, DefeatNone, DefeatSome string
+	// Reads says what the game reads the name and description for; "": no line.
+	Reads string
 }
 
 // InspectionMapPanel is implemented by edits whose host states the facts of
@@ -111,16 +123,32 @@ func (e *MapEditor) panelLines(f InspectionMapFacts, findings []InspectionFindin
 		}
 		return e.editorHostText(s)
 	}
+	link := func(l panelLink) panelLink {
+		if f.NoMetadata {
+			return linkNone
+		}
+		return l
+	}
 	lines := []mapLine{
 		{label: e.word("editor.panel.size"), value: fmt.Sprintf("%d x %d", e.doc.Width, e.doc.Height)},
-		{label: e.word("editor.panel.name"), value: text(f.Name), link: linkName},
-		{label: e.word("editor.panel.description"), value: text(f.Description), link: linkDescription},
-		{label: e.word("editor.panel.players"), value: fmt.Sprintf(e.word("editor.panel.playersvalue"), f.Players, f.Sides), link: linkPlayers},
-		{label: e.word("editor.panel.mode"), value: e.modeWord(f.Mode), link: linkMode},
-		e.startLine(f.Drops, ruled[RuleDropCell]),
-		e.victoryLine(f.Wins, ruled[RuleVictory]),
-		e.defeatLine(f),
+		{label: e.word("editor.panel.name"), value: text(f.Name), link: link(linkName)},
+		{label: e.word("editor.panel.description"), value: text(f.Description), link: link(linkDescription)},
 	}
+	if f.Reads != "" {
+		lines = append(lines, mapLine{label: e.word("editor.panel.reads"), value: f.Reads})
+	}
+	players := mapLine{label: e.word("editor.panel.players"), value: fmt.Sprintf(e.word("editor.panel.playersvalue"), f.Players, f.Sides), link: linkPlayers}
+	if f.NoSides {
+		players.value = fmt.Sprintf(e.word("editor.panel.playersonly"), f.Players)
+	}
+	lines = append(lines, players)
+	if !f.NoMode {
+		lines = append(lines, mapLine{label: e.word("editor.panel.mode"), value: e.modeWord(f.Mode), link: link(linkMode)})
+	}
+	if !f.NoStart {
+		lines = append(lines, e.startLine(f.Drops, ruled[RuleDropCell]))
+	}
+	lines = append(lines, e.victoryLine(f, ruled[RuleVictory]), e.defeatLine(f))
 	errs, warnings := CountFindings(findings)
 	if len(ruled["message-overlap"]) > 0 {
 		lines = append(lines, mapLine{label: e.word("editor.message.parameter"), value: e.word("editor.message.overlap"), link: linkReport, warn: true})
@@ -158,11 +186,18 @@ func (e *MapEditor) startLine(drops []image.Point, found []InspectionFinding) ma
 
 // victoryLine is the triggers that win the map, or the endless map the
 // victory check finds.
-func (e *MapEditor) victoryLine(wins []string, found []InspectionFinding) mapLine {
+func (e *MapEditor) victoryLine(f InspectionMapFacts, found []InspectionFinding) mapLine {
+	wins := f.Wins
 	l := mapLine{label: e.word("editor.panel.victory"), link: linkGoals, warn: len(found) > 0}
 	switch {
+	case len(found) == 0 && len(wins) == 0 && f.WinNodes > 0:
+		l.value = fmt.Sprintf(e.word("editor.panel.victory.nodes"), f.WinNodes)
 	case len(found) > 0 || len(wins) == 0:
-		l.value = e.word("editor.panel.victory.none")
+		word := "editor.panel.victory.none"
+		if f.VictoryNone != "" {
+			word = f.VictoryNone
+		}
+		l.value = e.word(word)
 	case len(wins) == 1:
 		l.value = fmt.Sprintf(e.word("editor.panel.victory.one"), e.editorHostText(wins[0]))
 	default:
@@ -176,9 +211,17 @@ func (e *MapEditor) victoryLine(wins []string, found []InspectionFinding) mapLin
 func (e *MapEditor) defeatLine(f InspectionMapFacts) mapLine {
 	l := mapLine{label: e.word("editor.panel.defeat"), link: linkGoals}
 	if n := len(f.Losses) + f.Protects; n > 0 {
-		l.value = fmt.Sprintf(e.word("editor.panel.defeat.some"), n)
+		word := "editor.panel.defeat.some"
+		if f.DefeatSome != "" {
+			word = f.DefeatSome
+		}
+		l.value = fmt.Sprintf(e.word(word), n)
 	} else {
-		l.value = e.word("editor.panel.defeat.none")
+		word := "editor.panel.defeat.none"
+		if f.DefeatNone != "" {
+			word = f.DefeatNone
+		}
+		l.value = e.word(word)
 	}
 	return l
 }

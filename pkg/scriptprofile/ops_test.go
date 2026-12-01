@@ -80,6 +80,9 @@ func TestOpRowsHoldConditionShapes(t *testing.T) {
 				if ops == OpsFirst && condition {
 					want = wantFirst[row.ID]
 				}
+				if ops == OpsSecond && condition && row.ID == 2 {
+					want = ShapeBox
+				}
 				if row.Shape != want {
 					t.Errorf("ops %d condition %v id %d: shape %d, want %d", ops, condition, row.ID, row.Shape, want)
 				}

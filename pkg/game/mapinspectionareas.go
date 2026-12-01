@@ -15,8 +15,10 @@ import (
 // to a constant 1, as every shipped box pair but one is written.
 
 // boxAreaUnit is the box check's unit: hero ordinal 0, the first player's
-// primary character (TRIG-HEROORD-075). A map with player capacity above one
-// resolves no hero, so the box is not drawn there.
+// primary character (TRIG-HEROORD-075). On the second game the literal is
+// the actor of identity 21 while Session +0x74 is 0 (R2-ENGINE-107,
+// R2-ENGINE-105). A map with player capacity above one resolves no hero, so
+// the box is not drawn there; the second game has no claim for that gate.
 const boxAreaUnit = 10001
 
 // AddBoxArea adds a box check over box's cells, Max exclusive, to trigger

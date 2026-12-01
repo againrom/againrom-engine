@@ -260,20 +260,31 @@ func TestScriptAreaRadiusBiasOfEachComparison(t *testing.T) {
 	}
 }
 
-// A game with no shape named draws each cell a node's slots name and no box,
-// square or distance: a second-game check's metric is stated by no claim.
+// The second game's check 2 is a box of four inclusive corner scalars; its
+// other checks name no shape, so a game with none draws the cells a node's
+// slots name and no square or distance: a second-game check's metric is
+// stated by no claim.
 func TestScriptAreasOfAGameWithNoShapesDrawNamedCells(t *testing.T) {
 	sc := alm.Script{Conditions: []alm.ScriptNode{
 		areaNode(2, 1, [2]uint32{ScriptUnit, 7}, [2]uint32{ScriptX, 3}, [2]uint32{ScriptY, 4}, [2]uint32{ScriptX, 8}, [2]uint32{ScriptY, 6}),
 		areaNode(ScriptConstant, 2, [2]uint32{ScriptInt, 1}),
 	}, Triggers: []alm.ScriptTrigger{pair(1, 2, 0)}}
-	first, _ := ScriptAreas(areaMap(), sc, scriptprofile.OpsFirst)
-	if len(first) != 1 || first[0].Shape != AreaBox {
-		t.Fatalf("first game: %+v", first)
+	for ops, name := range map[scriptprofile.Ops]string{scriptprofile.OpsFirst: "first", scriptprofile.OpsSecond: "second"} {
+		boxes, _ := ScriptAreas(areaMap(), sc, ops)
+		if len(boxes) != 1 || boxes[0].Shape != AreaBox || boxes[0].Rect != image.Rect(3, 4, 9, 7) {
+			t.Fatalf("%s game check 2: %+v", name, boxes)
+		}
 	}
-	second, _ := ScriptAreas(areaMap(), sc, scriptprofile.OpsSecond)
-	if len(second) != 2 || second[0].Shape != AreaCell || second[1].Shape != AreaCell ||
-		second[0].Rect != image.Rect(3, 4, 4, 5) || second[1].Rect != image.Rect(8, 6, 9, 7) {
+	metric := alm.Script{Conditions: []alm.ScriptNode{
+		areaNode(7, 1, [2]uint32{ScriptUnit, 7}, [2]uint32{ScriptX, 3}, [2]uint32{ScriptY, 4}),
+		areaNode(ScriptConstant, 2, [2]uint32{ScriptInt, 1}),
+	}, Triggers: []alm.ScriptTrigger{pair(1, 2, 0)}}
+	first, _ := ScriptAreas(areaMap(), metric, scriptprofile.OpsFirst)
+	if len(first) != 1 || first[0].Shape != AreaSquare {
+		t.Fatalf("first game check 7: %+v", first)
+	}
+	second, _ := ScriptAreas(areaMap(), metric, scriptprofile.OpsSecond)
+	if len(second) != 1 || second[0].Shape != AreaCell || second[0].Rect != image.Rect(3, 4, 4, 5) {
 		t.Fatalf("no shapes: %+v", second)
 	}
 }

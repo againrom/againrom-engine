@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For map makers and modders
 
 - [ROM2] Map editor: K on a selected Shop makes its stock entry, which you edit and save with the map, a new unit is refused in the border band, and the map check warns of owners not on the map, band placements and stock entries no Shop uses.
+- [ROM2] Map editor: the script panel adds a win arm and a lose arm for a unit's death, L draws a zone as a unit-in-rectangle check, the Map panel (M) shows the name and description with what the game reads them for, and the map check warns of a map that holds no win node; a check that protects a unit also loses the map when that unit dies, with the failure text unknown.
 
 ## 0.164.0
 

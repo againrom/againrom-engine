@@ -117,7 +117,35 @@ type editRow struct {
 	// heroRoles are the speakers whose person depends on the hero the player
 	// chose first; the speaker list labels each by role.
 	heroRoles []heroRole
+	// panelOff are the Map panel's lines the format has no field for: "mode",
+	// "start" and "metadata", the prompt the name and description open.
+	// panelReads is the word of the line that says what the game reads the
+	// name and description for; "": no such line.
+	panelOff   map[string]bool
+	panelReads string
+	// panelWords are the words of the panel's lines for a map with no win and
+	// no lose rule, "victory.none" and "defeat.none"; absent: the first
+	// game's.
+	panelWords map[string]string
+	// description reads the description the panel shows; nil: the first 64
+	// bytes of the type-0 description.
+	description func(*alm.Map) string
+	// winCount counts the nodes that win the map, whoever runs them; nil: a
+	// map is won only when a trigger names an action 4.
+	winCount func(alm.Script) int
+	// loseReasonMin is the lowest first parameter with which an action 5
+	// loses the map; 0: any.
+	loseReasonMin int32
+	// loseSlot is the roster slot a lose arm's unit must belong to; 0: any
+	// unit. addTexts are the row's words for the rows that add an arm.
+	loseSlot int
+	addTexts map[addOp]string
 }
+
+// secondPanelWords is the word of the Map panel line a second-game map adds.
+var secondPanelWords = struct{ reads, victoryNone, defeatNone, defeatSome string }{
+	reads: "editor.panel.secondreads", victoryNone: "editor.panel.second.victory.none",
+	defeatNone: "editor.panel.second.defeat.none", defeatSome: "editor.panel.second.defeat.some"}
 
 // heroRole is one speaker labelled by its role's word.
 type heroRole struct {
@@ -152,6 +180,7 @@ var editRows = map[alm.Format]*editRow{
 		kindTable:     func(x *MapInspector) bool { return x.structures != nil },
 		testRefusal:   func(x *MapInspector) error { return campaignOf(x.archives.Game()).testPlayRefusal() },
 		testMission:   func(x *MapInspector, _ string) (mod.Mission, error) { return x.testPlayGuestMission() },
+		loseSlot:      partySlot,
 		unitWindow:    true, unitTemplate: (*mapInspectionEdits).unitTemplate, spellSets: (*mapedit.Editor).SpellSets, playerRecords: true, structureOwner: true, storedKeys: true,
 		marks: mapload.FirstMarks, heroRoles: firstHeroRoles, heightZero: ui.HeightLabelZero,
 		// A message is a page file of its own; the lost notice takes 255.
@@ -180,6 +209,9 @@ var editRows = map[alm.Format]*editRow{
 			"unit-terrain": {Clamp: true, Note: "the unit stands at cell %d,%d in the border band; the game moves it to cell %d,%d, " +
 				"which its movement class cannot enter, and skips the unit"},
 			"structure-border": {Note: "; the game keeps a structure there, and the original editor's reader refuses it"},
+			// The win counter only action 4 raises is what sends victory;
+			// a defeat stays possible (R2-ENGINE-2133, Medium).
+			"victory": {Note: "no victory is sent; the map holds no action 4 node, the one action that raises the win counter, and a defeat can still be sent"},
 		},
 		stockLinks:     (*mapCheck).shopStockLinks,
 		terrainRefusal: "editor.map.secondrandomterrain",
@@ -224,7 +256,8 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionItemLook](), reflect.TypeFor[ui.InspectionStock](),
 			reflect.TypeFor[ui.InspectionUnitSettings](),
 			reflect.TypeFor[ui.InspectionTriggerCopy](), reflect.TypeFor[ui.InspectionTriggerWizard](),
-			reflect.TypeFor[ui.InspectionScriptForm](),
+			reflect.TypeFor[ui.InspectionScriptForm](), reflect.TypeFor[ui.InspectionScript](),
+			reflect.TypeFor[ui.InspectionAreaAuthor](), reflect.TypeFor[ui.InspectionMapPanel](),
 			reflect.TypeFor[ui.InspectionWholeMap](), reflect.TypeFor[ui.InspectionWorkspace](),
 			reflect.TypeFor[ui.InspectionMessages](), reflect.TypeFor[ui.InspectionMessageFit](),
 			reflect.TypeFor[ui.InspectionMessageMaker](), reflect.TypeFor[ui.InspectionDialogues](),
@@ -257,6 +290,20 @@ var editRows = map[alm.Format]*editRow{
 		marks: mapload.SecondMarks, passNoteWord: "editor.view.secondpass", passClosedWord: "editor.pass.marked",
 		passBrush:  []ui.PassBrushRow{{Value: 1, Word: "editor.brush.secondclose"}, {Value: 0, Word: "editor.brush.secondopen"}},
 		heightZero: 0, heroRoles: firstHeroRoles,
+		// The name and description are the type-0 fields of 64 and 512 bytes
+		// (R2-ENGINE-2111). The mode word and the drop location of the second
+		// game's map have no claim, so those lines and the metadata prompt
+		// stay off.
+		// The side count rests on the first game's ally word, which no claim
+		// states for this game; its diplomacy words stay Unknown. Action 5
+		// loses with a reason above 0 for any unit (R2-ENGINE-1729,
+		// R2-ENGINE-983).
+		panelOff:   map[string]bool{"mode": true, "start": true, "metadata": true, "sides": true},
+		panelReads: secondPanelWords.reads,
+		panelWords: map[string]string{"victory.none": secondPanelWords.victoryNone, "defeat.none": secondPanelWords.defeatNone,
+			"defeat.some": secondPanelWords.defeatSome},
+		description: func(m *alm.Map) string { return m.DescriptionBlock }, winCount: winNodes, loseReasonMin: 1,
+		addTexts: map[addOp]string{addLoseUnit: "add: the death of a unit loses"},
 	},
 }
 
