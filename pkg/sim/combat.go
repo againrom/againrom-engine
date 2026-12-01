@@ -66,11 +66,10 @@ func (p AttackPhase) defined() bool {
 // scheduler turns; weapon-diverted magic omits only ranged flight.
 const relaxJitter = 3
 
-// strikeDistance is the distance a blow is gated on: 1 for two bodies that touch
-// and one more for each cell of gap between them (HERO-REACH-025). Each body is
-// measured from its centre, the cell anchor plus half its side, so a body wider
-// than one cell reaches the same distance on all four of its sides. DIV-1735
-// records that the claims do not state which coordinate the original measures.
+// strikeDistance is the cell-anchor distance: 1 for bodies that touch, one more
+// per cell of gap (HERO-REACH-025), each body measured from its centre, so a wide
+// body reaches alike on all four sides. The blow is gated by blowInReach at the
+// fine point; this serves the other readers (DIV-5583).
 func strikeDistance(a, t Entity) int32 {
 	as, ts := footprintSide(a.TokenSize), footprintSide(t.TokenSize)
 	axis := func(ap, tp int32) int64 {

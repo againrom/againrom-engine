@@ -25,9 +25,9 @@ modder or developer can notice gets no entry.
 - [BASE] A blow now measures a target caught between two tiles where it actually stands, and lands when the weapon reach is at least that distance.
 - [BASE] An invisible attacker now stays invisible while it walks to its victim, and loses it the update after its swing starts, before the blow.
 - [BASE] A script-set defence or absorption is now a signed number, so a negative absorption adds to the damage of a blow, and a body's defence halves toward zero when it falls and doubles when it rises.
-- [BASE] The main character's body is now written at -50 health when its fall ends, and shows its fourth corpse stage at once.
+- [BASE] The body of each of your own heroes, the main character and the companions, is now written at -50 health when its fall ends, and shows its fourth corpse stage at once; hired units are not changed.
 - [BASE] A fight's first blow lands one update later, as in the original, and a charge of zero now lasts 256 updates in the first game too.
-- [BASE] A computer unit standing alone that is struck from beyond its sight now sees the units on the cell the blow came from for twenty-one scans and strikes one within its reach, without walking to the cell.
+- [BASE] A computer unit standing alone that is struck from beyond its sight now sees the units on the cell the blow came from for twenty-one scans and strikes one within its reach; this scan itself never walks the unit to the cell, though a unit in a group may still walk toward the attacker as before.
 - [ROM2] A script's Guard and area defence order now resets each member's orders and holds it at its own cell, and selecting the patrol programme restarts its step count.
 - [BASE] Saving a game no longer fails on the update a fallen body that a fighter was still attacking rots away.
 
