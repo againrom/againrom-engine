@@ -48,7 +48,8 @@ func secondProject(t *testing.T) (*MapInspector, string, *mapInspectionEdits) {
 	archives := t.TempDir()
 	campaign, main := filepath.Join(archives, campaignset.Archive), filepath.Join(archives, MainArchive)
 	for path, b := range map[string][]byte{campaign: synth.Archive(held),
-		main: synth.Archive([]synth.File{{Path: "text/mission5.txt", Data: []byte(secondProjectText)}})} {
+		main: synth.Archive([]synth.File{{Path: "text/mission5.txt", Data: []byte(secondProjectText)},
+			{Path: "text/mission6.txt", Data: []byte("#briefing\r\nGo south.\r\n#event5\r\nThe door opens.\r\n")}})} {
 		if err := os.WriteFile(path, b, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -208,6 +209,63 @@ func TestSecondProjectEditedTextIsDraftedAsTheInstallFile(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(file))); err == nil {
 		t.Fatal("an edit wrote the mod's folder before the save")
+	}
+}
+
+// A mission-text edit made on one map tab is written into the mod only by a
+// save of that map: a save on another tab leaves the mod's text file as it
+// was and the edit held, and a save on its own tab writes it.
+func TestSecondProjectSectionEditIsSavedOnlyWithItsOwnMap(t *testing.T) {
+	x, dir, _ := secondProject(t)
+	x.archives.Containers.Overlay("world/data/data.bin", func() ([]byte, error) { return synth.DataBinUnitsTable(nil, nil), nil })
+	x.archives.Containers.Overlay("world/data/itemname.pkt", func() ([]byte, error) { return make([]byte, 9), nil })
+	x.archives.Containers.Overlay("scenario/npc.reg", func() ([]byte, error) { return synth.NPCReg(nil), nil })
+	e := x.Editor()
+	e.Layout(1280, 800)
+	if err := e.Open(filepath.Join(dir, "map1.alm")); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.OpenModMap(2); err != nil {
+		t.Fatal(err)
+	}
+	openMapsTab(t, e, 0)
+	a := e.Document().Edits.(*mapInspectionEdits)
+	if _, err := a.SetWorkspaceField("pages", "page", "event5"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SetWorkspaceField("pages", "body", "The gate stays shut."); err != nil {
+		t.Fatal(err)
+	}
+	// The synthetic install fails the map check, so the save is read at the
+	// files it is about to write: the project with the other maps' drafts
+	// held back.
+	file := path.Join(mod.FilesDir, x.eventTextLanguage(), "main", "text", "mission5.txt")
+	written := func(s *mapInspectionEdits) []byte {
+		t.Helper()
+		_, was := s.heldDrafts()
+		defer func() { s.workspace = was }()
+		files, _, _, _, err := s.retainedPackageFiles(s.model.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return files[file]
+	}
+	openMapsTab(t, e, 1)
+	b := e.Document().Edits.(*mapInspectionEdits)
+	if got := written(b); got != nil {
+		t.Fatalf("a save on the other map writes %s: %q", file, got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(file))); err == nil {
+		t.Fatal("an edit wrote the mod's folder before the save")
+	}
+	openMapsTab(t, e, 0)
+	want := "#briefing\r\nGo north.\r\n#event5\r\nThe gate stays shut.\r\n"
+	if got := string(written(a)); got != want {
+		t.Fatalf("the save on its own map writes %q", got)
+	}
+	openMapsTab(t, e, 1)
+	if got := string(b.workspace.Project.Files[file]); got != want {
+		t.Fatalf("the edit is not held in the project: %q", got)
 	}
 }
 

@@ -99,9 +99,22 @@ func (x *MapInspector) mapDraftNames(d *editorModDocument, m mod.Mission) []stri
 // ownDraftNames is the drafts of project d that belong to this map.
 func (s *mapInspectionEdits) ownDraftNames(d *editorModDocument) []string {
 	if m, ok := s.ownMission(d); ok {
-		return s.inspector.mapDraftNames(d, m)
+		return s.ownDrafts(d, m)
 	}
 	return nil
+}
+
+// ownDrafts is mapDraftNames of row m with the install text file this map's
+// sections are written into, when the project drafts it.
+func (s *mapInspectionEdits) ownDrafts(d *editorModDocument, m mod.Mission) []string {
+	names := s.inspector.mapDraftNames(d, m)
+	if f := s.sectionDraft(); f != "" && !slices.Contains(names, f) {
+		if _, drafted := d.Files[f]; drafted {
+			names = append(names, f)
+			slices.Sort(names)
+		}
+	}
+	return names
 }
 
 // openEdits is the edits of the open maps: the ones the window last named,
@@ -146,7 +159,7 @@ func (s *mapInspectionEdits) MapDirty() bool {
 		base = saved.Project.Files
 	}
 	dirty := false
-	for _, name := range s.inspector.mapDraftNames(d, m) {
+	for _, name := range s.ownDrafts(d, m) {
 		if was, held := base[name]; name != m.Map && (!held || !bytes.Equal(was, d.Files[name])) {
 			dirty = true
 		}

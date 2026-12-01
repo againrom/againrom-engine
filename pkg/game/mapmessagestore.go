@@ -471,6 +471,15 @@ func (s *mapInspectionEdits) sectionFile(w *editorWorkspaceState) string {
 	return path.Join(mod.FilesDir, s.inspector.eventTextLanguage(), w.Sections)
 }
 
+// sectionDraft is the mod file the text file of this map's own sections goes
+// into, "" for a map whose pages are files of its own.
+func (s *mapInspectionEdits) sectionDraft() string {
+	if s.model == nil || s.row().pageFiles() {
+		return ""
+	}
+	return s.sectionFile(&editorWorkspaceState{Sections: s.row().messages.file(s.eventMission()).path})
+}
+
 // messagePageName is the name message page n has in the row's store.
 func (s *mapInspectionEdits) messagePageName(n uint32) string {
 	return fmt.Sprintf(s.row().messages.message, n)
