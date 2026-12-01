@@ -363,7 +363,8 @@ func (w *World) groupCandidates(g aiGroup, consume bool) []int {
 	// sight: a unit that is not on the map is not somewhere the stamp could
 	// show or fail to show.
 	live, dead := w.foeCandidates(foeSweep{
-		owner: decider.Owner,
+		owner:     decider.Owner,
+		traversal: w.game.worldListSweep,
 		keep: func(ci int, c *Entity) bool {
 			return w.sightShows(stamp, cellOf(c)) &&
 				w.perceives(perception{purpose: perceiveGroup, members: g.members, target: ci})

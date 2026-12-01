@@ -79,7 +79,9 @@ func TestSessionSecondShopBuyMovesTheUnitAndThePriceAndWrites(t *testing.T) {
 	for i, tc := range []struct {
 		after time.Duration
 		write bool
-	}{{0, true}, {10 * time.Second, false}, {16 * time.Second, true}} {
+	}{{16 * time.Second, true}, {10 * time.Second, false}, {16 * time.Second, true}} {
+		// The setup's kill paid experience, which wrote the file at the
+		// start time: the first deal is the first write more than 15 s on.
 		if err := os.Chtimes(path, old, old); err != nil {
 			t.Fatal(err)
 		}

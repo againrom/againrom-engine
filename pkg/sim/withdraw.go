@@ -116,7 +116,10 @@ func (w *World) withdrawalActor(i int, obs *withdrawalObs) {
 		obs.record(before, w.entities[i])
 	case withdrawBackOff:
 		before := w.entities[i]
-		if w.teleportEscape(i, hostile, int64(e.ScanRange)-1, false) {
+		// The back-off distance is the low byte of ScanRange - 1: a sight of 1
+		// casts at the caster's own cell and a sight of 0 wraps to 255
+		// (R2-ENGINE-2178).
+		if w.teleportEscape(i, hostile, int64(e.ScanRange-1), false) {
 			obs.record(before, w.entities[i])
 			return
 		}
@@ -169,14 +172,14 @@ func (w *World) teleportReady(i int) bool {
 
 // teleportEscape is the second game's computer flee and back-off by spell: a
 // unit with Teleport in its book and mana for it casts the spell at the cell
-// reach cells from the hostiles' mean point, away from the unit (R2-ENGINE-1418).
+// reach cells from the hostiles' mean point, away from the unit (R2-ENGINE-1418, R2-ENGINE-2178).
 // It reports true when the unit holds the cast, begun now or already winding
 // up; false leaves the unit to the three-cell walk. A flee needs a living
-// hostile in the list; a back-off does not. The landing cell the cast takes
-// is Unknown.
+// hostile in the list; a back-off does not, and a reach of 0 casts at the
+// unit's own cell. The landing cell the cast takes is Medium.
 func (w *World) teleportEscape(i int, hostile []int, reach int64, needLiving bool) bool {
 	e := w.entities[i]
-	if reach < 1 || !w.teleportReady(i) {
+	if !w.teleportReady(i) {
 		return false
 	}
 	id := uint32(w.spellIDOfArm(teleportArm))

@@ -752,8 +752,9 @@ func (a cell) chebyshevTo(b cell) int64 {
 // no test at all on the two cells it passes between — refusing to cut a corner is
 // the OTHER mode's rule, not a shared one.
 //
-// Before each generation the search stops if the target is labelled, if the
-// frontier is empty, or once the budget is spent. A target unlabelled then is no
+// Before each generation the profile's stop rule says whether to ask, and then
+// the search stops if the target is labelled, if the frontier is empty, or once
+// the budget is spent. A target unlabelled then is no
 // route: the wave stops in the first generation that puts ANY label on the
 // destination, so the label it reads is a minimum over routes of at most that
 // many steps and not a minimum over all routes. That is the whole reason this
@@ -812,12 +813,11 @@ func (w *World) canonicalRoute(s *routeScratch, self int, r relation, half int32
 	stopOnGoal := start == target || settle == exactGoal || goalOpen
 	// A profile that tests once per pair of generations asks the three stop
 	// questions only before an even generation, so a goal first labelled in
-	// the first generation of a pair is still relaxed by the second. Only the
-	// far search of a one-cell unit is read that way; the near search and the
-	// larger unit's far search keep a test before every generation.
+	// the first generation of a pair is still relaxed by the second. Every
+	// arm of the second game's search is read that way (R2-ENGINE-2173).
 	stop := searchStopBodies[w.game.searchStop]
 	for gens := int64(0); ; gens++ {
-		tests := stop(gens, rule)
+		tests := stop(gens)
 		if _, ok := w.label(s, start, target.x, target.y); ok && stopOnGoal && tests {
 			break
 		}
@@ -1086,13 +1086,10 @@ const (
 )
 
 // searchStopBodies holds whether each searchStopRule asks before generation
-// gens of a search under rule. The pair rule asks before every even generation
-// of the far search of a one-cell unit, so a goal first labelled in the first
-// generation of a pair is still relaxed by the second; the near search and the
-// larger unit's far search ask before every generation.
-var searchStopBodies = [...]func(gens int64, rule budgetRule) bool{
-	searchStopEvery: func(int64, budgetRule) bool { return true },
-	searchStopPairs: func(gens int64, rule budgetRule) bool {
-		return gens&1 == 0 || rule != flatBudget && rule != staticBudget
-	},
+// gens of a search. The pair rule asks before every even generation, so a goal
+// first labelled in the first generation of a pair is still relaxed by the
+// second; the other rule asks before every generation.
+var searchStopBodies = [...]func(gens int64) bool{
+	searchStopEvery: func(int64) bool { return true },
+	searchStopPairs: func(gens int64) bool { return gens&1 == 0 },
 }

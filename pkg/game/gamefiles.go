@@ -99,6 +99,9 @@ type gameFiles struct {
 	// multiplayerMaps states the multiplayer map choice filter and level
 	// column rule (SESS-100, R2-ASSET-403, R2-ENGINE-1842).
 	multiplayerMaps MultiplayerMapRule
+	// savesOnExperience: a session's experience award writes the character
+	// file when its last write is more than 15 seconds old (R2-ENGINE-2170).
+	savesOnExperience bool
 	// characters is the game's row of the character store.
 	characters characterStoreRow
 	// orderThresholds keeps each actor's Withdraw and Wimpy in its SAV Order
@@ -376,10 +379,11 @@ var secondGameFiles = gameFiles{
 	itemNamer:            mapload.RowItemNamer,
 	itemRows:             bagItemRows,
 	// R2-ASSET-085.
-	autoCastCaptions: []int{170, 171, 172, 173},
-	savePages:        secondSavePages,
-	ownSaves:         true,
-	multiplayerMaps:  MultiplayerMapRule{ShowLevel: true},
+	autoCastCaptions:  []int{170, 171, 172, 173},
+	savePages:         secondSavePages,
+	ownSaves:          true,
+	multiplayerMaps:   MultiplayerMapRule{ShowLevel: true},
+	savesOnExperience: true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
 	humanSpeakers: true,
 	heroSpeaker:   21,

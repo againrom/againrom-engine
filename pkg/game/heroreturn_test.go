@@ -181,6 +181,12 @@ func TestSessionDeathWritesNoCharacterFile(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				f, app, stored, id, xp := returnSession(t, c)
+				// The file as the session left it before the fall: the
+				// second game's setup kill autosaved its experience.
+				held, err := os.ReadFile(filepath.Join(stored, c.file))
+				if err != nil {
+					t.Fatal(err)
+				}
 				purse := f.live.world.Purse(sim.SelfSlot)
 				returnFall(t, f, id)
 				if returned {
@@ -193,7 +199,7 @@ func TestSessionDeathWritesNoCharacterFile(t *testing.T) {
 					t.Fatal(err)
 				}
 				if !returned {
-					if !bytes.Equal(b, c.record(t)) {
+					if !bytes.Equal(b, held) {
 						t.Fatal("the fallen character's file changed")
 					}
 					return

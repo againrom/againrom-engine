@@ -120,11 +120,15 @@ type gameProfile struct {
 	chargeZero chargeZeroRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
 	bookWalkNoFallback bool
-	// searchPairs: the far search of a one-cell unit tests its goal, its
-	// frontier and its budget once per pair of generations, so the second
-	// generation of a pair runs after the goal first holds a label
-	// (R2-ENGINE-1876).
-	searchStop          searchStopRule
+	// searchStop: whether a search tests its goal, its frontier and its
+	// budget once per pair of generations, so the second generation of a pair
+	// runs after the goal first holds a label (R2-ENGINE-1876,
+	// R2-ENGINE-2173).
+	searchStop searchStopRule
+	// worldListSweep: a group's candidate sweep walks the world list order,
+	// the actor traversal a save keeps, and not the entity order
+	// (R2-ENGINE-2176).
+	worldListSweep      bool
 	nearSearchFootprint bool
 	standing            standingRule
 	traceIncludesCentre bool
@@ -383,6 +387,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		chargeZero:                 chargeZeroWraps,
 		bookWalkNoFallback:         true,
 		searchStop:                 searchStopPairs,
+		worldListSweep:             true,
 		nearSearchFootprint:        true,
 		standing:                   standingAtCentreBytes,
 		traceIncludesCentre:        true,

@@ -179,6 +179,9 @@ const (
 type buildingRule struct {
 	visits bool
 	dealt  func(mw *mapWorld)
+	// awarded runs after a step in which a unit of the player gained
+	// experience.
+	awarded func(mw *mapWorld)
 }
 
 // fresh is a mission started rather than resumed.
@@ -196,7 +199,7 @@ func campaignEntry(guests guestSeats) mapEntry {
 		party:     partyHired,
 		mapFile:   mapInContainer,
 		fall:      fallDefeats,
-		buildings: buildingRule{visits: false, dealt: dealNothing},
+		buildings: buildingRule{visits: false, dealt: dealNothing, awarded: dealNothing},
 		exit:      ui.GameMenuExitToMain,
 		outposts:  nil,
 		local:     localAuthored,
@@ -218,7 +221,7 @@ func sessionEntry(s *mapSession) mapEntry {
 		party:     partyKept,
 		mapFile:   mapLooseFile,
 		fall:      fallReturns,
-		buildings: buildingRule{visits: true, dealt: s.dealt},
+		buildings: buildingRule{visits: true, dealt: s.autosave, awarded: s.awarded},
 		exit:      ui.GameMenuExitLeavesMap,
 		outposts:  &sim.OutpostMap{Rule: sim.SessionOutpostRule},
 		local:     localHuman,

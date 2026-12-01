@@ -39,22 +39,6 @@ func TestSecondFarSearchTestsTheGoalOncePerPairOfGenerations(t *testing.T) {
 	}
 }
 
-// The near search keeps a test before every generation in the second game too.
-func TestSecondNearSearchKeepsTheTestBeforeEveryGeneration(t *testing.T) {
-	b := Bounds{Width: 7, Height: 5}
-	route := func(second bool) string {
-		w := csWorld(t, b, ModeCanonical, openGrid(b), farSearchCost, DomainGround, 0, 2)
-		if second {
-			secondProfileOf(w)
-		}
-		got, _ := w.canonicalRoute(newRouteScratch(w), 0, unitRelation, dynamicWindow, scaledBudget, exactGoal, 3, 4)
-		return fmt.Sprint(got)
-	}
-	if a, c := route(false), route(true); a != c {
-		t.Fatalf("near search differs by game: %s and %s", a, c)
-	}
-}
-
 // walkSubGoal is the cell the near search of a mover at (2,10) aims at along
 // a stored route of n cells that starts at (headX,10).
 func walkSubGoal(t *testing.T, second bool, headX int32, n int) cell {

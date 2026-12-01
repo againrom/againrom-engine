@@ -840,7 +840,7 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 		"invEquipment": true, "invEquipmentItems": true,
 		"invFigureEquipment": true, "invFigureEquipmentItems": true, "invComposedEquipment": true,
 		"invDollSuppressSlot": true, "invSkill": true, "invTraining": true,
-		"invSkillSet": true, "skillPosted": true, "bodyEquipment": true,
+		"invSkillSet": true, "skillPosted": true, "xpSeen": true, "bodyEquipment": true,
 		"invWeaponEverEquipped": true, "invLayers": true, "invFigureLayers": true,
 		"stopped": true, "unpaced": true, "mission": true, "shop": true, "projectiles": true,
 		"derives": true, "derivedSkills": true, "skillBonus": true, "derivedPotions": true,

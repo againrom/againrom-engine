@@ -568,6 +568,9 @@ type mapWorld struct {
 	invSkillSet bool
 
 	skillPosted map[sim.EntityID][data.SkillSlots]int32
+	// xpSeen is each owned unit's experience as the last step left it, which
+	// the next step's award is told from.
+	xpSeen map[sim.EntityID][data.SkillSlots]int32
 
 	bodyEquipment data.Equipment
 	// weaponSwap is the weapon swap key's memory and unfinished swaps
@@ -1223,6 +1226,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 		mw.showOutcome()
 	}
 	mw.seedSkillBaseline()
+	mw.noteExperience()
 	return mw
 }
 
@@ -3426,6 +3430,34 @@ func (mw *mapWorld) seedSkillBaseline() {
 	}
 }
 
+// noteExperience records every owned unit's experience and reports whether
+// any slot of a unit seen before has risen since the last call: an award
+// that paid a nonzero amount (R2-ENGINE-2170).
+func (mw *mapWorld) noteExperience() bool {
+	if mw.xpSeen == nil {
+		mw.xpSeen = make(map[sim.EntityID][data.SkillSlots]int32)
+	}
+	gained := false
+	for _, e := range mw.world.EntityView() {
+		if e.Owner != sim.SelfSlot {
+			continue
+		}
+		last, seen := mw.xpSeen[e.ID]
+		mw.xpSeen[e.ID] = e.SkillXP
+		for slot := range e.SkillXP {
+			gained = gained || seen && e.SkillXP[slot] > last[slot]
+		}
+	}
+	return gained
+}
+
+// awardSave hands an experience award to the mission's building rule.
+func (mw *mapWorld) awardSave() {
+	if mw.mission != nil && mw.mission.buildings.awarded != nil {
+		mw.mission.buildings.awarded(mw)
+	}
+}
+
 func (mw *mapWorld) skillRises() []string {
 	var rows []string
 	var words *ui.Words
@@ -4309,6 +4341,9 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	mw.settleVisits()
 	mw.observeWeapons()
 	mw.skillRises()
+	if mw.noteExperience() {
+		mw.awardSave()
+	}
 	// THE NOTICES ARE SETTLED HERE, once per step and immediately after it.
 	// This is the granularity the latch array answers at: the pass writes it
 	// and the very next statement reads it, so a repeating trigger that fires

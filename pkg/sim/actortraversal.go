@@ -1,9 +1,36 @@
 package sim
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
+	"sort"
 )
+
+// sortCandidates puts a candidate list of entity indices in the order the
+// profile's candidate sweep walks: the world list for a profile that sweeps
+// it, ascending entity index otherwise.
+func (w *World) sortCandidates(idx []int) {
+	candidateSorts[w.game.worldListSweep](w, idx)
+}
+
+// candidateSorts holds the two candidate orders, keyed by the profile's
+// worldListSweep.
+var candidateSorts = map[bool]func(w *World, idx []int){
+	false: func(_ *World, idx []int) { sort.Ints(idx) },
+	true:  sortByWorldList,
+}
+
+func sortByWorldList(w *World, idx []int) {
+	ids := w.actorTraversalIDs()
+	at := make(map[EntityID]int, len(ids))
+	for n, id := range ids {
+		at[id] = n
+	}
+	slices.SortStableFunc(idx, func(a, b int) int {
+		return cmp.Compare(at[w.entities[a].ID], at[w.entities[b].ID])
+	})
+}
 
 func (w *World) actorTraversalIDs() []EntityID {
 	if w.actorTraversal != nil {

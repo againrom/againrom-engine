@@ -127,6 +127,8 @@ type mapSession struct {
 	wrote   bool
 	wroteAt time.Time
 	bank    bool
+	// onExperience: an experience award autosaves the character.
+	onExperience bool
 }
 
 // newMapSession reads file and pairs it with source, which must be a map of
@@ -159,6 +161,7 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	s.end = func(ms *Mission) string { return f.endSession(s, ms) }
 	s.write = func(ms *Mission) string { return f.writeSession(s, ms) }
 	s.bank = townBookOf(f.Base().Profile).hasBank()
+	s.onExperience = filesOf(f.savedGame()).savesOnExperience
 	return s, nil
 }
 
@@ -237,6 +240,9 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	}
 	gains.purse = ms.World.Purse(sim.SelfSlot)
 	gains.skillXP = party[0].Carry.SkillXP
+	// Every character write sets the time of the last write first, and a write
+	// that fails leaves it set (R2-ENGINE-2171).
+	s.wrote, s.wroteAt = true, s.file.store.now()
 	_, doc, err := f.writeCharacter(s.file.row, s.file.store, gains, s.file.name)
 	if err != nil {
 		return fmt.Sprintf("the character was not written: %v", err)
@@ -250,15 +256,24 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 
 const dealWriteGap = 15 * time.Second
 
-func (s *mapSession) dealt(mw *mapWorld) {
+// autosave writes the character file when the session has not written it, or
+// when more than dealWriteGap has passed since its last write. The clock is
+// the character store's: the gap is file output and no part of the simulation,
+// so it is measured in wall time, as the original's millisecond timer does.
+func (s *mapSession) autosave(mw *mapWorld) {
 	if s.write == nil || mw == nil || mw.mission == nil || mw.mission.state == nil {
 		return
 	}
-	now := s.file.store.now()
-	if s.wrote && now.Sub(s.wroteAt) <= dealWriteGap {
+	if s.wrote && s.file.store.now().Sub(s.wroteAt) <= dealWriteGap {
 		return
 	}
-	if s.write(mw.mission.state) == "" {
-		s.wrote, s.wroteAt = true, now
+	s.write(mw.mission.state)
+}
+
+// awarded is the autosave an experience award asks for, where the game's
+// session saves on one.
+func (s *mapSession) awarded(mw *mapWorld) {
+	if s.onExperience {
+		s.autosave(mw)
 	}
 }

@@ -1,9 +1,6 @@
 package sim
 
-import (
-	"slices"
-	"sort"
-)
+import "slices"
 
 // engagedOrder reports whether a group stored under order goes out to fight,
 // which is the population the engaged-group rule below applies to: Guard,
@@ -29,7 +26,8 @@ func (w *World) engagedFoes(owner uint32, members []int) []int {
 		}
 	}
 	foes, _ := w.foeCandidates(foeSweep{
-		owner: owner,
+		owner:     owner,
+		traversal: w.game.worldListSweep,
 		keep: func(fi int, f *Entity) bool {
 			if f.InLife(LifeDecaying) {
 				return false
@@ -81,7 +79,7 @@ func (w *World) withEngagedFoes(owner uint32, members []int, order uint8, cands 
 			merged = append(merged, fi)
 		}
 	}
-	sort.Ints(merged)
+	w.sortCandidates(merged)
 	return merged
 }
 
