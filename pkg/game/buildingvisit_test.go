@@ -186,6 +186,84 @@ func TestSessionShopDealsWriteTheFileOncePerFifteenSeconds(t *testing.T) {
 	}
 }
 
+// A deal's character write that fails still sets the time of the last write
+// first (R2-ENGINE-2171), so the next deal within 15000 ms does not write and
+// a deal after more than 15000 ms does. The first game's session follows the
+// same rule as the second game's.
+func TestSessionShopFailedDealWriteBlocksTheNextDealForFifteenSeconds(t *testing.T) {
+	now := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+	sessionNow = func() time.Time { return now }
+	t.Cleanup(func() { sessionNow = nil })
+	c := visitCases()[0]
+	f, app, dir, id, _ := returnSession(t, c)
+	mw := f.live
+	e := returnHeroEntity(t, f, id)
+	if !mw.world.CheatAddGold(uint32(e.Owner), 100) {
+		t.Fatal("purse fixture refused")
+	}
+	shop := NewShop(1000)
+	stock := ShopItem{Code: 0xe05, Price: 5, Count: 4}
+	shop.shelves[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
+	shop.inputEpoch = new(byte)
+	mw.shop.stock = shop
+	path := filepath.Join(dir, c.file)
+	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	mw.useStructure(uint32(id), uint32(mw.world.Structures()[0].ID))
+	for range 4000 {
+		if f.townUI != nil && f.townUI.MissionShopOpen() {
+			break
+		}
+		if err := app.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !f.townUI.MissionShopOpen() {
+		t.Fatal("the Shop page never opened")
+	}
+	// The character file is a folder, so the first deal's write fails.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	missionShopBuy(f.townUI)
+	if fi, err := os.Stat(path); err != nil || !fi.IsDir() {
+		t.Fatalf("the failed write changed the blocked file: %v", err)
+	}
+	// The file is whole again; only the time of the last write can stop a write.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, c.record(t), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	stamp := func() {
+		if err := os.Chtimes(path, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	written := func() bool {
+		fi, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return !fi.ModTime().Equal(old)
+	}
+	stamp()
+	for i, tc := range []struct {
+		after time.Duration
+		write bool
+	}{{10 * time.Second, false}, {5 * time.Second, false}, {time.Millisecond, true}} {
+		now = now.Add(tc.after)
+		missionShopBuy(f.townUI)
+		if got := written(); got != tc.write {
+			t.Fatalf("deal %d at +%v after the failed write: file written %v, want %v", i+2, tc.after, got, tc.write)
+		}
+		stamp()
+	}
+}
+
 func TestCampaignShopDealKeepsTheHeroOnTheMapAndWritesNothing(t *testing.T) {
 	f := missionShopFront(t, 35)
 	m := missionShopOpened(t, f)
