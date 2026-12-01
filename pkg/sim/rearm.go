@@ -150,7 +150,7 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 	// derived defence. A post-equipment recompute must not restore the full value.
 	// A newly felled actor still receives the ordinary one-time shift below.
 	if !e.Alive() && e.Decay != DecayNone {
-		combat.Defence >>= 1
+		combat.Defence = halvedDefence(combat.Defence)
 	}
 	if !w.SetCombat(id, combat) {
 		return false

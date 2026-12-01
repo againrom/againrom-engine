@@ -1553,20 +1553,16 @@ func (w *World) clearFelled(i int) {
 			}
 			w.entities[i].Decay = DecayFallen
 			w.entities[i].Dwell = dwellOf(w.entities[i])
-			// An ARITHMETIC SHIFT and not a division, which is the operation
-			// being reproduced rather than the one that reads more naturally.
-			// The two agree on every non-negative defence, and a defence is
-			// never negative on any path this tree builds, so what the shift
-			// buys is being right at the boundary rather than being right about
-			// the numbers that occur.
-			w.entities[i].setCurrentDefence(w.entities[i].Defence >> 1)
+			// The signed word halves toward zero (halvedDefence).
+			w.entities[i].setCurrentDefence(halvedDefence(w.entities[i].Defence))
 
 		}
 		// A zero-dwell body that crosses the boundary in a command or blow
 		// transfers immediately, preserving resolution order when several die
 		// in one tick. A body still playing its fall waits for decayPass.
 		if e := &w.entities[i]; e.readyForTeardown() {
-			if stage := w.game.decay.stage(e.HP); stage <= decayLast && w.dropTerminalLoot(i) {
+			if stage := w.game.decay.stage(w.corpseHealth(*e)); stage <= decayLast && w.dropTerminalLoot(i) {
+				w.writeMainCorpseHealth(i)
 				w.markCorpseDecayed(i)
 				w.entities[i].Decay = stage
 				w.detachSavedMember(w.entities[i].ID)
@@ -1678,7 +1674,7 @@ func PrepareAuthoredBody(e *Entity) {
 	}
 	e.Decay = DecayFallen
 	e.Dwell = dwellOf(*e)
-	e.setCurrentDefence(e.Defence >> 1)
+	e.setCurrentDefence(halvedDefence(e.Defence))
 }
 
 // restoreAfterHealthGain is the dedicated fallen-to-living transition shared
@@ -1693,7 +1689,7 @@ func (w *World) restoreAfterHealthGain(i int, before int32) {
 		return
 	}
 	e.clearDecay()
-	e.setCurrentDefence(e.Defence << 1)
+	e.setCurrentDefence(doubledDefence(e.Defence))
 	if e.HeldOrder.Kind == HeldOrderFrozen {
 		e.HeldOrder = HeldOrder{}
 	}

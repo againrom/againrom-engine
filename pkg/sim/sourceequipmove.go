@@ -561,7 +561,7 @@ func (w *World) sourceTerminalLoot(i int, x, y int32, validCell bool) bool {
 			return false
 		}
 		if e.Decay != DecayNone {
-			e.Defence >>= 1
+			e.Defence = halvedDefence(e.Defence)
 		}
 		e.ActorLoad.Source = e.SourceNow()
 	}

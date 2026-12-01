@@ -86,7 +86,7 @@ var blowDrawCases = []blowDrawCase{
 		second2: []int32{200, 4}, first: []int32{0, 200, 4}, hp2: 93, hp1: 93},
 	{name: "a negative absorption gives an empty physical part nothing", base: -1, spread: -1, absorption: -3,
 		answers: map[int32][]int32{200: {160}},
-		second2: []int32{200}, first: []int32{0, 200}, hp2: 100, hp1: 97},
+		second2: []int32{200}, first: []int32{0, 200}, hp2: 100, hp1: 100},
 }
 
 // runBlowDrawCase resolves tc's blow once in the game the profile names and

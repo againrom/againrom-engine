@@ -68,8 +68,15 @@ func (w *World) setAttachedEffectDuration(target EntityID, spell int32, duration
 // of one tick; a cast at oneself leaves it unchanged. Every caster kind uses it.
 func (w *World) castStartHiding(caster, target EntityID, atCell bool) {
 	if atCell || target != caster {
-		w.setAttachedEffectDuration(caster, int32(w.hidingSpell()), 1)
+		w.endHidingNextUpdate(caster)
 	}
+}
+
+// endHidingNextUpdate leaves the actor's own invisibility a remainder of one,
+// so the next effect update ends it. It is the one removal both a swing start
+// and a cast start make (AI-998, R2-ENGINE-2211).
+func (w *World) endHidingNextUpdate(id EntityID) {
+	w.setAttachedEffectDuration(id, int32(w.hidingSpell()), 1)
 }
 
 // HasEffectSpell reports whether target currently carries the lasting effect of

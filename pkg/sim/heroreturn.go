@@ -37,7 +37,7 @@ func (w *World) returnHero(i int, at CellPoint) {
 	hero.clearDecay()
 	hero.HeldOrder = HeldOrder{}
 	hero.CommandGroup = 0
-	hero.setCurrentDefence(hero.Defence << 1)
+	hero.setCurrentDefence(doubledDefence(hero.Defence))
 	sum := uint32(0)
 	for slot := int32(1); slot < skillSlots; slot++ {
 		hero.SkillXP[slot] = returnedExperience(hero.SkillXP[slot])

@@ -345,12 +345,6 @@ func (w *World) approach(s *routeScratch, i int) int {
 		w.restAt(s, i)
 		return -1
 	}
-	// INVISIBILITY ENDS AT THE APPROACH, NOT AT A LANDED BLOW. This function is
-	// that approach: it runs every tick for an actor holding an attack order on
-	// a victim the world still has. Removing it at the blow instead let an
-	// invisible attacker that missed its to-hit roll stay invisible, and let
-	// one whose victim stood out of reach stay invisible indefinitely.
-	w.removeAttachedSpell(w.entities[i].ID, w.hidingSpell())
 	if w.entities[i].PursuitIdle {
 		return -1
 	}
@@ -771,6 +765,11 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		_, weaponSpellEligible := w.weaponSpell(*e)
 		weaponSpellEligible = weaponSpellEligible && !structure
 		e.startAction(w.tick, w.chargeTicks(*e)+relaxTicks(*e))
+		if !structure {
+			// The swing start ends the attacker's invisibility on the next
+			// update, before the blow and its reach test.
+			w.endHidingNextUpdate(e.ID)
+		}
 		if weaponSpellEligible {
 			e.AttackPhase = AttackCasting
 			e.AttackCountdown = int32(w.chargeTicks(*e))
@@ -908,7 +907,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 // as advanceAttack already hands it to releaseWeaponSpell.
 func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	a, t := &w.entities[ai], &w.entities[ti]
-	if !inReach(*a, *t) || t.MaxHP <= 0 {
+	if !w.blowInReach(*a, *t) || t.MaxHP <= 0 {
 		return
 	}
 
@@ -936,7 +935,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	if !primaryAdmitted {
 		dmg = 0
 	} else {
-		if !a.AlwaysHits && (dmg > 0 || !rule.absorbsPositiveOnly) {
+		if !a.AlwaysHits && dmg > 0 {
 			dmg -= int64(t.Absorption)
 		}
 		if dmg < 0 {
@@ -1036,9 +1035,6 @@ type blowRule struct {
 	// zeroSpread: whether a part whose spread is 0 makes a draw
 	// (zeroSpreadRules, R2-ENGINE-1152).
 	zeroSpread zeroSpreadRule
-	// absorbsPositiveOnly: absorption comes off a physical part above 0 only
-	// (R2-ENGINE-1148).
-	absorbsPositiveOnly bool
 	// signedProtection: the magic part reads every sheet's protection word
 	// signed and unbounded (R2-ENGINE-1830).
 	signedProtection bool
@@ -1068,7 +1064,7 @@ var zeroSpreadRules = [...]zeroSpreadRow{
 var firstGameBlow = blowRule{riderPastCutoff: true}
 
 var secondGameBlow = blowRule{draw: blowDrawsEffectsFirst, zeroSpread: zeroSpreadSkips,
-	absorbsPositiveOnly: true, signedProtection: true, riderPastCutoff: true}
+	signedProtection: true, riderPastCutoff: true}
 
 // blowValue is the physical pair's value and makes its draws, in the order
 // the rule holds. Bless that takes effect gives base plus spread, Curse the
@@ -1180,6 +1176,24 @@ func (w *World) payExperience(ai, ti int, removed int64, aliveBefore bool) {
 
 func inReach(a, t Entity) bool {
 	return strikeDistance(a, t) <= int32(a.Reach)
+}
+
+// blowInReach is the blow's own reach test. Both bodies are measured at the
+// fine point of their position record, so a unit between tiles counts where its
+// last step left it, and the blow lands when the reach is at least the
+// distance (AI-997, R2-ENGINE-2210).
+func (w *World) blowInReach(a, t Entity) bool {
+	ax, ay := w.moverFinePoint(a)
+	tx, ty := w.moverFinePoint(t)
+	dx, dy := ax-tx, ay-ty
+	if dx < 0 {
+		dx = -dx
+	}
+	if dy < 0 {
+		dy = -dy
+	}
+	d := strikeDistanceUnits(max(dx, dy), footprintSide(a.TokenSize), footprintSide(t.TokenSize))
+	return d <= int32(a.Reach)
 }
 
 // endHeldCycleForWalk ends a loaded cycle on its last boundary tick for an

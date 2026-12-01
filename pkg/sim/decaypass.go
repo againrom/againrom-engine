@@ -1,5 +1,7 @@
 package sim
 
+import "slices"
+
 // The one corpse decay pass. Every caller walks its bodies through
 // runDecayPass; what differs is a row of decayPassRows.
 
@@ -140,12 +142,33 @@ func (w *World) decayDwellBody(i int, clk decayClock, step func(*World, *Entity,
 			return false
 		}
 		e = &w.entities[i]
+		w.writeMainCorpseHealth(i)
 		if atTeardown != nil {
 			atTeardown(w, e)
 		}
 		w.markCorpseDecayed(i)
 	}
 	return true
+}
+
+// mainCorpseHP is the health a main character's body is written at when its
+// teardown comes, whatever the blow left (AI-1001, R2-ENGINE-2214); the ladder
+// then reads it as stage 4 at once.
+const mainCorpseHP = -50
+
+// corpseHealth is the health e's body holds once its teardown has stored.
+func (w *World) corpseHealth(e Entity) int32 {
+	if slices.Contains(w.mainHeroes, e.ID) {
+		return mainCorpseHP
+	}
+	return e.HP
+}
+
+// writeMainCorpseHealth is the teardown store of a main character's body.
+func (w *World) writeMainCorpseHealth(i int) {
+	if e := &w.entities[i]; e.HP != w.corpseHealth(*e) {
+		e.setCurrentHealth(mainCorpseHP)
+	}
 }
 
 // runDecayPass advances the bodies of one row by one call and removes the ones

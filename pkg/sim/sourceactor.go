@@ -97,6 +97,14 @@ func (e *Entity) setCurrentDefence(value int32) {
 	}
 }
 
+// halvedDefence is the defence word a fall leaves: half the signed word,
+// truncated toward zero (AI-1000, R2-ENGINE-2213).
+func halvedDefence(d int32) int32 { return int32(int16(d)) / 2 }
+
+// doubledDefence is the defence word a revival leaves: the signed word shifted
+// left one bit in 16 bits, so a word that was never halved can wrap.
+func doubledDefence(d int32) int32 { return int32(int16(d << 1)) }
+
 func (w *World) sourceMutationReady(i int) bool {
 	e := w.entities[i]
 	if !e.ActorLoad.Present {

@@ -1,0 +1,295 @@
+package sim
+
+import "testing"
+
+// eachGame runs one case under each game's profile.
+func eachGame(t *testing.T, run func(t *testing.T, second bool)) {
+	t.Helper()
+	for _, second := range []bool{false, true} {
+		name := map[bool]string{false: "first", true: "second"}[second]
+		t.Run(name, func(t *testing.T) { run(t, second) })
+	}
+}
+
+// walkerWorld holds an attacker of reach 1 at (3,3) and a victim at (5,3), the
+// victim's step state set by the caller.
+func walkerWorld(t *testing.T, second bool) *World {
+	t.Helper()
+	a := asFighter(1, SelfSlot, 3, 3)
+	a.Reach, a.TokenSize = 1, 1
+	v := asFoe(2, 5, 3)
+	v.TokenSize = 1
+	return asWorld(t, second, a, v)
+}
+
+// blowHealthLost resolves one blow of entity 1 on entity 2 and returns what it
+// cost entity 2.
+func blowHealthLost(w *World) int32 {
+	before := w.entities[1].HP
+	w.resolveBlow(0, 1, nil)
+	return before - w.entities[1].HP
+}
+
+// The blow measures a unit between tiles at its fine point, and lands when the
+// reach is at least the distance, up to 256 * reach + 191 sub-steps apart.
+func TestBlowReachReadsTheFinePointOfAWalkingTarget(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		for _, c := range []struct {
+			name         string
+			total, left  uint16
+			rate         int32
+			lands        bool
+			attackerStep bool
+		}{
+			{"gap 447 lands", 10, 7, 107, true, false},
+			{"gap 448 is refused", 10, 6, 80, false, false},
+			{"attacker mid-step lands", 10, 7, 107, true, true},
+		} {
+			w := walkerWorld(t, second)
+			if c.attackerStep {
+				// The attacker walks east into (3,3) and the victim rests on (5,3).
+				w.entities[0].retainStride(cell{2, 3}, cell{3, 3}, c.rate)
+				w.entities[0].Transit, w.entities[0].TransitTotal = c.left, c.total
+			} else {
+				// The victim walks west from (6,3) into (5,3).
+				w.entities[1].retainStride(cell{6, 3}, cell{5, 3}, c.rate)
+				w.entities[1].Transit, w.entities[1].TransitTotal = c.left, c.total
+			}
+			lost := blowHealthLost(w)
+			if c.lands != (lost > 0) {
+				t.Errorf("%s: blow lost %d health, want landed=%v", c.name, lost, c.lands)
+			}
+		}
+	})
+}
+
+// hidden builds an attacker holding Invisibility beside or far from its victim.
+func hiddenAttacker(t *testing.T, second bool, victimY int32) *World {
+	t.Helper()
+	hide := SpellRule{ID: 15, Arm: InvisibilitySpellArm(), TargetsUnit: true, Defensive: true, Delivery: 1}
+	if second {
+		hide.ID = 12
+		hide = secondRow(hide)
+	}
+	a, v := cbEnt(1, 6, 4), cbEnt(2, 6, victimY)
+	a.Owner, v.Owner = SelfSlot, 3
+	a.Facing, a.Reach, a.Speed = 128, 1, 12
+	a.AttackCharge, a.AttackRelax = 3, 4
+	a.AlwaysHits, a.DamageBase = true, 12
+	a.HasAttackTarget, a.AttackTarget, a.ActorState = true, 2, 3
+	w := spWorld(t, 17, []SpellRule{hide}, a, v)
+	if second {
+		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+	}
+	if !w.attachEffect(1, 1, hide, EffectInvisible, 1, 30, EffectDuration) || !w.invisible(0) {
+		t.Fatal("invisibility did not attach")
+	}
+	return w
+}
+
+func hidingLeft(w *World) (uint16, bool) {
+	for _, e := range w.attached {
+		if e.Target == 1 && e.Spell == w.hidingSpell() {
+			return e.Remaining, true
+		}
+	}
+	return 0, false
+}
+
+// The swing start leaves the attacker's Invisibility a remainder of one, the
+// next update ends it, and the blow after that finds it gone.
+func TestSwingStartEndsInvisibilityOnTheNextUpdate(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		w := hiddenAttacker(t, second, 5)
+		Step(w, nil)
+		if w.entities[0].AttackPhase != AttackCharging {
+			t.Fatalf("the swing did not start: phase %d", w.entities[0].AttackPhase)
+		}
+		if r, ok := hidingLeft(w); !ok || r != 1 || !w.invisible(0) {
+			t.Fatalf("at the swing start remaining=%d present=%v, want 1 and still hidden", r, ok)
+		}
+		Step(w, nil)
+		if _, ok := hidingLeft(w); ok || w.invisible(0) {
+			t.Fatal("invisibility survived the update after the swing start")
+		}
+		if w.entities[1].HP != 100 {
+			t.Fatalf("the blow landed before the charge ran out: victim at %d", w.entities[1].HP)
+		}
+		for range 6 {
+			Step(w, nil)
+		}
+		if w.entities[1].HP >= 100 {
+			t.Fatal("the blow never landed")
+		}
+	})
+}
+
+// An attacker still walking to its victim keeps its Invisibility until its
+// swing starts.
+func TestInvisibleAttackerKeepsItWhileApproaching(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		w := hiddenAttacker(t, second, 12)
+		w.entities[0].HasAttackTarget, w.entities[0].ActorState = false, 0
+		Step(w, []Command{Attack(1, 2)})
+		for range 2 {
+			Step(w, nil)
+		}
+		if w.entities[0].AttackPhase == AttackCharging {
+			t.Fatal("the swing started while the victim was far")
+		}
+		if r, ok := hidingLeft(w); !ok || r < 20 || !w.invisible(0) {
+			t.Fatalf("approaching attacker: remaining=%d present=%v, want it still running", r, ok)
+		}
+	})
+}
+
+// Instant 34 stores the low 16 bits of its parameter, and the hit routine reads
+// both words signed: a defence of 40000 reads -25536, a negative absorption adds
+// its magnitude to the physical part.
+func TestScriptDefenceAndAbsorptionAreSignedWords(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		w := walkerWorld(t, second)
+		w.entities[0].X, w.entities[1].X = 4, 5
+		for _, c := range []struct {
+			selector, value int32
+			read            func(Entity) int32
+			want            int32
+		}{
+			{propertyDefence, 40000, func(e Entity) int32 { return e.Defence }, -25536},
+			{propertyDefence, -100, func(e Entity) int32 { return e.Defence }, -100},
+			{propertyDefence, 70000, func(e Entity) int32 { return e.Defence }, 4464},
+			{propertyAbsorption, -100, func(e Entity) int32 { return e.Absorption }, -100},
+			{propertyAbsorption, 32768, func(e Entity) int32 { return e.Absorption }, -32768},
+		} {
+			laNode(w, ScriptInstant{Op: ScriptInstantProperty, Unit: 2, HasUnit: true,
+				Args: [scriptParams]int32{c.selector, c.value}})
+			if got := c.read(w.entities[1]); got != c.want {
+				t.Errorf("selector %d value %d reads %d, want %d", c.selector, c.value, got, c.want)
+			}
+		}
+		// Ten physical damage against an absorption set from -100 is 110.
+		a := &w.entities[0]
+		a.AlwaysHits, a.ToHit, a.DamageBase, a.DamageSpread = false, 1000, 10, 0
+		laNode(w, ScriptInstant{Op: ScriptInstantProperty, Unit: 2, HasUnit: true,
+			Args: [scriptParams]int32{propertyAbsorption, -100}})
+		laNode(w, ScriptInstant{Op: ScriptInstantProperty, Unit: 2, HasUnit: true,
+			Args: [scriptParams]int32{propertyDefence, 0}})
+		if lost := blowHealthLost(w); lost != 110 {
+			t.Errorf("blow against absorption -100 cost %d, want 110", lost)
+		}
+	})
+}
+
+// A physical part of zero meets no absorption, so a negative one adds nothing
+// to it.
+func TestAbsorptionComesOffOnlyAPositivePhysicalPart(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		w := walkerWorld(t, second)
+		w.entities[1].X = 4
+		a := &w.entities[0]
+		a.AlwaysHits, a.ToHit, a.DamageBase, a.DamageSpread = false, 1000, 0, 0
+		w.entities[1].Absorption = -100
+		if lost := blowHealthLost(w); lost != 0 {
+			t.Errorf("a zero part against absorption -100 cost %d, want 0", lost)
+		}
+	})
+}
+
+// felledDefence fells a unit holding defence d and returns what it holds when
+// fallen, then after a health script lifts it back above zero.
+func felledDefence(t *testing.T, second bool, d int32) (fallen, revived int32) {
+	t.Helper()
+	e := Entity{ID: 1, X: 3, Y: 3, HP: 50, MaxHP: 50, TypeID: 10, Defence: d}
+	e.SourceBinding.RuntimeID = 5
+	var s *Script
+	if second {
+		s = secondGameScript(t, nil, nil, nil)
+	}
+	w, err := NewStockedSpelledWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{}, []Entity{e}, s, Relations{}, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	Step(w, []Command{Damage(1, 52)})
+	fallen = w.entities[0].Defence
+	laNode(w, ScriptInstant{Op: ScriptInstantProperty, Unit: 1, HasUnit: true,
+		Args: [scriptParams]int32{propertyHealth, 5}})
+	return fallen, w.entities[0].Defence
+}
+
+// The first fall halves defence toward zero and the revival doubles it, so an
+// odd value comes back one nearer zero.
+func TestFallHalvesDefenceTowardZeroAndRevivalDoublesIt(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		for _, c := range []struct{ d, fallen, revived int32 }{
+			{-5, -2, -4}, {-3, -1, -2}, {-1, 0, 0}, {5, 2, 4}, {4, 2, 4}, {-32768, -16384, -32768},
+		} {
+			fallen, revived := felledDefence(t, second, c.d)
+			if fallen != c.fallen || revived != c.revived {
+				t.Errorf("defence %d: fallen %d revived %d, want %d and %d", c.d, fallen, revived, c.fallen, c.revived)
+			}
+		}
+	})
+}
+
+// The doubling is a 16-bit shift: a word that was never halved wraps.
+func TestDefenceDoublingWrapsAtSixteenBits(t *testing.T) {
+	for _, c := range []struct{ in, want int32 }{{16384, -32768}, {20000, -25536}, {-16385, 32766}, {-5, -10}} {
+		if got := doubledDefence(c.in); got != c.want {
+			t.Errorf("doubledDefence(%d) = %d, want %d", c.in, got, c.want)
+		}
+	}
+}
+
+// mainBody fells the unit named main character from full health to exact health
+// hp, with a fall countdown of dwell updates, and returns the world.
+func mainBody(t *testing.T, second bool, hp int32, dwell int32, main bool) *World {
+	t.Helper()
+	typeID := int32(10)
+	if second {
+		typeID = HumanTypeID
+	}
+	e := Entity{ID: 1, X: 3, Y: 3, HP: 50, MaxHP: 50, TypeID: typeID, DyingTime: dwell}
+	e.SourceBinding.RuntimeID = 5
+	var s *Script
+	if second {
+		s = secondGameScript(t, nil, nil, nil)
+	}
+	w, err := NewStockedSpelledWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{}, []Entity{e}, s, Relations{}, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if main {
+		w.SetMainHeroes([]EntityID{1})
+	}
+	Step(w, []Command{Damage(1, 50-hp)})
+	return w
+}
+
+// The main character's corpse is written at -50 when its teardown comes, however
+// deep the blow left it, and holds stage 4 at once.
+func TestMainCharacterCorpseStartsAtMinusFifty(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		for _, dwell := range []int32{0, 3} {
+			w := mainBody(t, second, -700, dwell, true)
+			var e Entity
+			for range 8 {
+				if got := w.Entities(); len(got) == 1 && got[0].CorpseDecayed {
+					e = got[0]
+					break
+				}
+				Step(w, nil)
+			}
+			if e.ID == 0 {
+				t.Fatalf("dwell %d: the body is gone or never torn down", dwell)
+			}
+			if e.HP != -50 && e.HP != -51 || e.Decay != 4 {
+				t.Errorf("dwell %d: health %d stage %d, want -50 or -51 and stage 4", dwell, e.HP, e.Decay)
+			}
+		}
+		// Another unit keeps the health the blow left.
+		other := mainBody(t, second, -700, 0, false)
+		if got := other.Entities(); len(got) == 1 && got[0].HP == -50 {
+			t.Error("a unit that is not the main character was written at -50")
+		}
+	})
+}

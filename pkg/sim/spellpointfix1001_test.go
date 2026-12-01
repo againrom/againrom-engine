@@ -428,14 +428,9 @@ func TestShieldLightAndDarknessLandTheirDecodedMagnitudes(t *testing.T) {
 	}
 }
 
-// F1. MAGIC-SING-019 (f) cancels invisibility at the owner's own melee
-// APPROACH. Removing it at the landed blow left an attacker that missed its
-// to-hit roll invisible, and one whose victim stood out of reach invisible for
-// as long as it walked.
-//
-// TO CONFIRM IT WITNESSES THE FIX, delete the removeAttachedSpell call in
-// approach (pkg/sim/combat.go) and rerun.
-func TestAnAttackersApproachCancelsItsOwnInvisibility(t *testing.T) {
+// MAGIC-SING-019 (f) and AI-998: the owner's own melee swing start ends
+// invisibility, so an attacker still walking to a victim out of reach keeps it.
+func TestAnAttackerWalkingToItsVictimKeepsItsInvisibility(t *testing.T) {
 	caster := effectMage(1, 2, 2, 1<<15)
 	caster.Mind, caster.TokenSize, caster.Reach, caster.Speed = 100, 1, 1, 4
 	// A victim far enough that the attacker walks for many ticks and never
@@ -467,9 +462,8 @@ func TestAnAttackersApproachCancelsItsOwnInvisibility(t *testing.T) {
 			w.tick, spAt(t, w, 1), spAt(t, w, 2), w.bookCasts, w.actorCastBusy(0), w.invisibleToActor(0, 1))
 	}
 	Step(w, nil)
-	if w.hasAttackTarget(1) && w.hasAttachedSpell(1, 15) {
-		t.Fatal("an attacker walking toward its victim is still invisible; MAGIC-SING-019 (f) " +
-			"cancels it at the approach, not at a landed blow")
+	if !w.hasAttackTarget(1) || !w.hasAttachedSpell(1, 15) {
+		t.Fatal("an attacker walking toward its victim lost its invisibility before its swing started")
 	}
 }
 

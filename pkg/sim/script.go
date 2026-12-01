@@ -2174,9 +2174,9 @@ func (w *World) setUnitProperty(i int, selector, value int32) {
 			w.restoreAfterHealthGain(i, before)
 		}
 	case propertyDefence:
-		e.Defence = int32(uint16(value))
+		e.Defence = int32(int16(uint16(value)))
 	case propertyAbsorption:
-		e.Absorption = int32(uint16(value))
+		e.Absorption = int32(int16(uint16(value)))
 	}
 }
 
