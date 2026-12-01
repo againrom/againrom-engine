@@ -56,7 +56,12 @@ func TestAnArmedHealWaitsForTheRunningStrikeAndEntersAtItsExit(t *testing.T) {
 			exit, begin := uint64(0), uint64(0)
 			for k := 0; k < 60 && begin == 0; k++ {
 				ready := w.orderStateAt(indexOfEntity(w.entities, 1)).phase() == orderPhaseNone
+				mage := spAt(t, w, 1)
+				atEnd := mage.atLoadTurn()
 				Step(w, nil)
+				if exit == 0 && atEnd {
+					exit = w.Tick()
+				}
 				if hsBooked(w) {
 					begin = w.Tick()
 					if !ready {
@@ -64,15 +69,12 @@ func TestAnArmedHealWaitsForTheRunningStrikeAndEntersAtItsExit(t *testing.T) {
 					}
 					break
 				}
-				if exit == 0 && spAt(t, w, 1).AttackPhase == AttackReady {
-					exit = w.Tick()
-				}
 			}
 			if begin == 0 {
 				t.Fatal("the armed heal never began while the mage struck the hostile in its reach")
 			}
-			if begin != exit+1 {
-				t.Errorf("the heal began on tick %d, want %d, the first tick after the strike's exit on %d", begin, exit+1, exit)
+			if begin != exit {
+				t.Errorf("the heal began on tick %d, want the strike's exit tick %d, the second boundary turn", begin, exit)
 			}
 			if spAt(t, w, 3).HP >= foeHP {
 				t.Error("the charging strike was cut: the hostile took no blow before the heal")

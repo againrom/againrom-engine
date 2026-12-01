@@ -71,6 +71,7 @@ func TestFirstGameFireBallWeaponFiresAfterABlowPastMinusTen(t *testing.T) {
 	victim.Owner, victim.HP = 3, 5
 	xpWorld := spWorld(t, 1, []SpellRule{fire}, caster, victim)
 	Step(xpWorld, []Command{cbOrder(1, 2)})
+	Step(xpWorld, nil)
 	if hp := spAt(t, xpWorld, 2).HP; hp > -10 {
 		t.Fatalf("fixture: the victim is at %d, want -10 or below", hp)
 	}

@@ -33,7 +33,7 @@ func (w *World) takePendingAttacks() {
 			e.clearPendingAttack()
 			continue
 		}
-		if e.AttackPhase == AttackReady {
+		if e.atLoadTurn() {
 			w.orderAttack(i, e.PendingAttackTarget, e.PendingAttackTargetKind)
 		}
 	}

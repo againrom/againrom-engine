@@ -49,7 +49,7 @@ func TestPlayerDefendFreshGroupSelectedSubjectAndAdmission1087(t *testing.T) {
 func TestPlayerDefendCloseCoverAndAcquire1087(t *testing.T) {
 	// Only the protected owner is hostile to 3: cover must use that row.
 	w := engWorld(t, engRel(t, [3]uint32{1, 3, 1}),
-		laFighter(1, 1, 7, 20, 20), laFighter(2, 2, 8, 10, 20), laFighter(3, 3, 9, 23, 20))
+		chargeOne(laFighter(1, 1, 7, 20, 20)), chargeOne(laFighter(2, 2, 8, 10, 20)), chargeOne(laFighter(3, 3, 9, 23, 20)))
 	defendOrder1087(w, 1, 2)
 	regActorPass(w)
 	if e := laEnt(t, w, 2); !e.HasTarget || e.TargetX != 20 || e.HasAttackTarget {

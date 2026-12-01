@@ -208,6 +208,13 @@ func TestGeneratedFighterBowSecondaryDamageSurvivesAMissForEveryProtection(t *te
 			}
 
 			sim.Step(w, []sim.Command{{Kind: sim.KindAttack, Entity: attackerID, X: int32(targetID)}})
+			wait := int(attacker.AttackCharge)
+			if wait == 0 {
+				wait = 256 // a charge of zero wraps, in both games
+			}
+			for range wait + 1 {
+				sim.Step(w, nil)
+			}
 			if got := gaEntity(t, w, targetID).HP; got != 90 {
 				t.Fatalf("secondary-only ranged miss left HP %d, want 90 through selector %d's 50%% protection", got, selector)
 			}

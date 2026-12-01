@@ -115,9 +115,6 @@ type gameProfile struct {
 	// rayReach: the range bound on Prismatic Spray's side targets
 	// (rayReachRules, R2-ENGINE-1766).
 	rayReach rayReachRule
-	// chargeZero: how long a charge byte of zero lasts (chargeZeroTicks,
-	// R2-ENGINE-1763).
-	chargeZero chargeZeroRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
 	bookWalkNoFallback bool
 	// searchStop: whether a search tests its goal, its frontier and its
@@ -384,7 +381,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		castPay:                    castPayBeforeRefusal,
 		blowRelation:               blowRelationAreaGated,
 		rayReach:                   rayReachKeyed,
-		chargeZero:                 chargeZeroWraps,
 		bookWalkNoFallback:         true,
 		searchStop:                 searchStopPairs,
 		worldListSweep:             true,

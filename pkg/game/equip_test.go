@@ -895,7 +895,8 @@ func TestRearmRecomputesToHitWhenTheCreditedSkillRisesWithNoEquipThatTick(t *tes
 	}
 
 	mw.pending = append(mw.pending, sim.Command{Kind: sim.KindAttack, Entity: hero, X: int32(victim)})
-	mw.tick()
+	mw.tick() // loads the swing
+	mw.tick() // the blow lands
 
 	if got := at().Skill[data.SkillBludgen]; got != 1 {
 		t.Fatalf("setup: Bludgen reads level %d after the one blow, want 1 — FR-3's first-award rise", got)

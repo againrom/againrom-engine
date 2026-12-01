@@ -8,12 +8,12 @@ import "testing"
 // hostile has the highest id, so an ordinary decision prefers each newcomer.
 func orderedVictimWorld(t *testing.T) *World {
 	t.Helper()
-	warrior := engFighter(1, SelfSlot, 10, 10)
+	warrior := engFighterOne(1, SelfSlot, 10, 10)
 	warrior.HP, warrior.MaxHP, warrior.DamageBase = 2000, 2000, 6
-	first := engFighter(4, 9, 11, 10)
+	first := engFighterOne(4, 9, 11, 10)
 	first.HP, first.MaxHP = 60, 60
-	second := engFighter(2, 9, 10, 14)
-	third := engFighter(3, 9, 10, 17)
+	second := engFighterOne(2, 9, 10, 14)
+	third := engFighterOne(3, 9, 10, 17)
 	// The newcomers outlast the two decision cycles after the first falls.
 	second.HP, second.MaxHP, third.HP, third.MaxHP = 100, 100, 100, 100
 	return engWorld(t, engRel(t, [3]uint32{SelfSlot, 9, 1}, [3]uint32{9, SelfSlot, 1}),

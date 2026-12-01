@@ -54,8 +54,8 @@ func engFighter(id EntityID, owner uint32, x, y int32) Entity {
 		ScanRange: engSight, DamageBase: 3, AlwaysHits: true}
 }
 
-// engFighterOne is engFighter with a charge of one: the second game's charge
-// byte of zero lasts 256 steps, the first game's one step.
+// engFighterOne is engFighter with a charge of one: a charge byte of zero
+// lasts 256 steps in both games.
 func engFighterOne(id EntityID, owner uint32, x, y int32) Entity {
 	e := engFighter(id, owner, x, y)
 	e.AttackCharge = 1
@@ -110,7 +110,7 @@ func TestAHostileGroupStartsAFightNobodyOrdered(t *testing.T) {
 	t.Parallel()
 
 	w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}, [3]uint32{3, 2, 2}),
-		engFighter(1, 2, 5, 5), engFighter(2, 3, 5+engSight, 5))
+		engFighterOne(1, 2, 5, 5), engFighterOne(2, 3, 5+engSight, 5))
 	engRun(w, 1)
 	if v, held := engVictim(w, 1); !held || v != 2 {
 		t.Fatalf("after one decision the hostile unit holds victim %v/%v, want entity 2", v, held)
@@ -159,8 +159,8 @@ func TestAStruckFlippablePairEndsHostileAndTheVictimsGroupAcquiresTheStriker(t *
 	t.Parallel()
 
 	const attackerOwner, victimOwner = uint32(2), uint32(3)
-	a := engFighter(1, attackerOwner, 5, 5)
-	v := engFighter(2, victimOwner, 6, 5)
+	a := engFighterOne(1, attackerOwner, 5, 5)
+	v := engFighterOne(2, victimOwner, 6, 5)
 	w := engWorld(t, Relations{}, a, v)
 
 	// Before any blow: no relation names either direction, so a decision
@@ -173,10 +173,10 @@ func TestAStruckFlippablePairEndsHostileAndTheVictimsGroupAcquiresTheStriker(t *
 		t.Fatal("the victim's group acquired a candidate before any blow, with no relation naming it hostile")
 	}
 
-	// Entity 1 strikes entity 2 directly: engFighter always hits, and a
-	// default charge of 0 floors to 1, so the order's own advance resolves
-	// the blow.
+	// Entity 1 strikes entity 2 directly: engFighter always hits, and its
+	// charge of 1 lands the blow on the advance after the order's own.
 	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+	Step(w, nil)
 
 	rel := w.Relations()
 	if !rel.Hostile(attackerOwner, victimOwner) || !rel.Hostile(victimOwner, attackerOwner) {
@@ -706,10 +706,10 @@ func TestReEngagingTheSameVictimDoesNotRestartTheCycle(t *testing.T) {
 func TestAFriendlyRelationDoesNotEndAnAttackAlreadyIssued(t *testing.T) {
 	t.Parallel()
 
-	victim := engFighter(2, 3, 5, 6)
+	victim := engFighterOne(2, 3, 5, 6)
 	victim.HP, victim.MaxHP = 1<<20, 1<<20 // outlives the run, so its death cannot end the order
 	w := engWorld(t, engRel(t, [3]uint32{SelfSlot, 3, 2}, [3]uint32{3, SelfSlot, 2}),
-		engFighter(1, SelfSlot, 5, 5), victim)
+		engFighterOne(1, SelfSlot, 5, 5), victim)
 	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 	for i := 0; i < 100; i++ {
 		Step(w, nil)

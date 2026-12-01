@@ -333,7 +333,7 @@ func (w *World) actorActionBusy(i int) bool {
 	// HasAttackTarget is the durable instruction, not by itself an active
 	// interval. At Ready/0 the preceding strike has recovered and another
 	// attack or spell may win fresh admission before the next wind-up loads.
-	if e.AttackPhase != AttackReady || e.AttackCountdown != 0 {
+	if !e.atLoadTurn() {
 		return true
 	}
 	return w.actorCastBusy(i)
@@ -350,7 +350,7 @@ func (w *World) retainedCastBusy(i int) bool {
 		return true
 	}
 	e := w.entities[i]
-	return e.AttackPhase != AttackReady || e.AttackCountdown != 0 || w.orderState(&e).recoveryWaiting()
+	return !e.atLoadTurn() || w.orderState(&e).recoveryWaiting()
 }
 
 // strikeHoldsCast reports a computer caster busy only with its loaded strike:
@@ -359,7 +359,7 @@ func (w *World) strikeHoldsCast(i int, refusal string) bool {
 	e := w.entities[i]
 	return refusal == refusalCasterBusy && w.computerControlledUnit(e) &&
 		!w.motionActive(e.ID) && !w.stoneCursed(i) && !w.actorCastBusy(i) &&
-		(e.AttackPhase != AttackReady || e.AttackCountdown != 0)
+		!e.atLoadTurn()
 }
 
 // replaceRetainedCast is what a draw does to the retained cast order of a

@@ -133,6 +133,7 @@ func TestSkillRaiseInTheFirstTickPostsItsNotice(t *testing.T) {
 	mw, hero, victim := skillRaiseFixture(t)
 	mw.strike(uint32(hero), uint32(victim))
 	mw.tick()
+	mw.tick()
 	if e, _ := mw.entity(hero); e.Skill[data.SkillBlade] != 11 {
 		t.Fatalf("Blade is %d after the first tick, want the raise to 11", e.Skill[data.SkillBlade])
 	}

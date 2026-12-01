@@ -59,7 +59,7 @@ func (w *World) admission(i int) admission {
 		a.arm = armStep
 	case w.castHolds(i, waitCastAction):
 		a.arm = armCast
-	case e.AttackPhase != AttackReady:
+	case e.AttackPhase != AttackReady && !e.atLoadTurn():
 		a.arm = armStrike
 	}
 	// A saved byte no typed carrier holds takes the profile's table cell; an
@@ -85,12 +85,12 @@ func (w *World) admittedProgress(i int, a admission) uint8 {
 		return e.Retreat.Progress
 	}
 	if o := w.savedOrder(e.ID); o != nil {
-		if o.Raw[9] == 1 && e.AttackPhase == AttackReady && e.AttackCountdown == 0 {
+		if o.Raw[9] == 1 && e.atLoadTurn() {
 			return 0
 		}
 		// A cycle the World loaded after the order's progress byte was last
 		// written is in progress until it is ready again.
-		if o.Raw[9] == 0 && e.cycleLoaded() {
+		if o.Raw[9] == 0 && e.cycleLoaded() && !e.atLoadTurn() {
 			return 1
 		}
 		return o.Raw[9]
@@ -98,7 +98,7 @@ func (w *World) admittedProgress(i int, a admission) uint8 {
 	if a.transit || a.motion {
 		return 3
 	}
-	if e.AttackPhase != AttackReady || e.AttackCountdown != 0 {
+	if !e.atLoadTurn() {
 		return 1
 	}
 	return 0

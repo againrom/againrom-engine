@@ -31,9 +31,9 @@ func TestOriginalBoundaryOwesNoCountAndRearms(t *testing.T) {
 		Step(w, nil)
 		phases = append(phases, w.entities[0].AttackPhase)
 	}
-	// The third turn loads the next charge; this fixture's charge is short
-	// enough to strike on the same turn and enter recovery.
-	if phases[0] != AttackBoundaryTwo || phases[1] != AttackReady || phases[2] != AttackCharging && phases[2] != AttackRelaxing {
-		t.Fatalf("boundary turns %v, want boundary two, ready, then a new cycle", phases)
+	// The second boundary turn loads the next charge; this fixture's charge is
+	// short enough to strike on the turn after and enter recovery.
+	if phases[0] != AttackBoundaryTwo || phases[1] != AttackCharging || phases[2] != AttackCharging && phases[2] != AttackRelaxing {
+		t.Fatalf("boundary turns %v, want boundary two, a new cycle, then its blow", phases)
 	}
 }

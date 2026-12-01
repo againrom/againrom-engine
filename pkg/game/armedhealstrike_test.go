@@ -34,23 +34,24 @@ func TestArmedHealAfterAMidStrikeSAVEBeginsOnTheSameTick(t *testing.T) {
 
 	begin, exit := uint64(0), uint64(0)
 	for range 200 {
-		ready := pendingVictimEntity(t, w, 1).AttackPhase == sim.AttackReady
+		mage := pendingVictimEntity(t, w, 1)
+		atEnd := mage.AttackCountdown == 0 && (mage.AttackPhase == sim.AttackReady || mage.AttackPhase == sim.AttackBoundaryTwo)
 		sim.Step(w, nil)
 		sim.Step(cold.live.world, nil)
 		assertCurrentWorldEqual(t, w, cold.live.world, "armed heal mid-strike cold continuation")
+		if exit == 0 && atEnd {
+			exit = w.Tick()
+		}
 		if len(w.Actions().Books) != 0 {
 			begin = w.Tick()
-			if !ready || exit == 0 {
+			if !atEnd || exit == 0 {
 				t.Fatalf("tick %d: the heal began before the strike's exit", begin)
 			}
 			break
 		}
-		if exit == 0 && pendingVictimEntity(t, w, 1).AttackPhase == sim.AttackReady {
-			exit = w.Tick()
-		}
 	}
-	if begin == 0 || begin != exit+1 {
-		t.Fatalf("the heal began on tick %d, want the first tick after the strike's exit on %d", begin, exit)
+	if begin == 0 || begin != exit {
+		t.Fatalf("the heal began on tick %d, want the strike's exit tick %d, the second boundary turn", begin, exit)
 	}
 	if pendingVictimEntity(t, w, 3).HP >= 200 {
 		t.Fatal("the strike's blow did not land before the heal")

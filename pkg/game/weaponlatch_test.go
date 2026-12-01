@@ -403,10 +403,11 @@ func TestRecomputeRaisedSkillsReadsTheLiveLatchNotTheMissionOpenSnapshot(t *test
 	// inside this one tick — recomputeRaisedSkills' own trigger.
 	mw.pending = append(mw.pending, sim.Command{Kind: sim.KindAttack, Entity: ally, X: int32(victim)})
 	mw.tick()
+	mw.tick()
 
 	e, ok := mw.entity(ally)
 	if !ok {
-		t.Fatal("the ally is gone after one tick")
+		t.Fatal("the ally is gone after two ticks")
 	}
 	if e.Skill[data.SkillBlade] == 0 {
 		t.Fatal("setup: the ally's Blade level did not rise — recomputeRaisedSkills had nothing to recompute")

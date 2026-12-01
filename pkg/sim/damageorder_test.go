@@ -22,9 +22,11 @@ func TestDamageMessagesKeepPhysicalApplicationOrder(t *testing.T) {
 			}
 			plain, observed := cbWorld(t, 99, entities...), cbWorld(t, 99, entities...)
 			commands := []Command{cbOrder(1, 3), cbOrder(2, 3)}
-			report := StepReported(observed, commands)
+			StepReported(observed, commands)
+			report := StepReported(observed, nil)
 			Step(plain, commands)
-			if report.Tick != observed.Tick() || report.Tick != 1 {
+			Step(plain, nil)
+			if report.Tick != observed.Tick() || report.Tick != 2 {
 				t.Fatal("report lost raw tick", report.Tick)
 			}
 			want := []DamageEvent{{Target: 3, BeforeHP: 100, AfterHP: 93}, {Target: 3, BeforeHP: 93, AfterHP: 82}}
@@ -50,7 +52,8 @@ func TestDamageMessagesKeepDrainVictimAndExcludeCasterRestoration(t *testing.T) 
 	// The pair is 6/0 at power 30; the first game's Drain draws base+1
 	// (MAGIC-302), so 7 moves.
 	want := []DamageEvent{{Target: 2, BeforeHP: 100, AfterHP: 93}}
-	if got := StepReported(w, []Command{Attack(1, 2)}).Damages; !slices.Equal(got, want) || cbAt(t, w, 1).HP != 57 {
+	Step(w, []Command{Attack(1, 2)})
+	if got := StepReported(w, nil).Damages; !slices.Equal(got, want) || cbAt(t, w, 1).HP != 57 {
 		t.Fatalf("Drain victim/caster=%+v HP=%d", got, cbAt(t, w, 1).HP)
 	}
 }
@@ -124,7 +127,8 @@ func TestDamageMessagesKeepPhysicalBeforeWeaponRider(t *testing.T) {
 	a.MaxMana, a.Mana, a.DamageBase, a.DamageSpread, a.AlwaysHits = 0, 0, 40, 0, true
 	w := spWorld(t, 1, []SpellRule{rule}, a, spEnt(2, 1, 0))
 	want := []DamageEvent{{Target: 2, BeforeHP: 100, AfterHP: 60}, {Target: 2, BeforeHP: 60, AfterHP: 48}}
-	if got := StepReported(w, []Command{Attack(1, 2)}).Damages; !slices.Equal(got, want) {
+	Step(w, []Command{Attack(1, 2)})
+	if got := StepReported(w, nil).Damages; !slices.Equal(got, want) {
 		t.Fatalf("messages=%+v want %+v", got, want)
 	}
 }

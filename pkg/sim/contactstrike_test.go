@@ -119,9 +119,9 @@ func TestLargeBodiesKeepThePhysicalFlightCountdown(t *testing.T) {
 		ty     int32
 		blow   int
 	}{
-		{1, 1, 6, 6},
-		{2, 1, 6, 5},
-		{1, 2, 5, 5},
+		{1, 1, 6, 7},
+		{2, 1, 6, 6},
+		{1, 2, 5, 6},
 	} {
 		a, target := cbFighter(1, 6, 2, 1, 4), cbEnt(2, 6, tc.ty)
 		a.TokenSize, target.TokenSize = tc.as, tc.ts

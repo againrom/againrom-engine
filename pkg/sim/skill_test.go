@@ -342,6 +342,7 @@ func TestAC1ANonCarrierBlowRaisesExactlyTheCreditedSlotsLevel(t *testing.T) {
 	v.Owner, v.XPValue = 3, 10
 	w := cbWorld(t, 200, a, v)
 	Step(w, []Command{cbOrder(1, 2)})
+	Step(w, nil)
 
 	got := cbAt(t, w, 1)
 	for i, lvl := range got.Skill {

@@ -341,13 +341,13 @@ func TestTheAlwaysScoringPopulationMatchesTheGoldenDigest(t *testing.T) {
 	// takes the session cadence (script time register, report, regeneration),
 	// and the Guard Group's AI block carries live Guard's geometry, latch,
 	// counter and rolled radius (AI-739, AI-741).
-	requireStructureLegacyDigest(t, w, 13206645993470115227)
-	requireOriginalDeadLegacyDigest(t, w, 8175131524611267970)
-	requireSpellbookLegacyDigest(t, w, 14656765850780946647)
-	if got, want := fnv1a(strippedWorldOfSecondPhysical(mustMarshal(t, w))), uint64(2188578200757697772); got != want {
+	requireStructureLegacyDigest(t, w, 4889702943761147494)
+	requireOriginalDeadLegacyDigest(t, w, 6184465424401120301)
+	requireSpellbookLegacyDigest(t, w, 6877074477133621184)
+	if got, want := fnv1a(strippedWorldOfSecondPhysical(mustMarshal(t, w))), uint64(12195071871741801021); got != want {
 		t.Errorf("the digest is %d, want the golden %d captured for this story's own byte form", got, want)
 	}
-	requireHumanMovementLegacyDigest(t, w, 5765870233433611869)
+	requireHumanMovementLegacyDigest(t, w, 8927407008832080168)
 }
 
 func TestTheByteFormsVersionMatchesTheConstantAndAFixedWorldsDigestIsPinned(t *testing.T) {
@@ -380,7 +380,7 @@ func TestACommandedAttackIsNotPrivilegedUnderGuard(t *testing.T) {
 		rel := engRel(t,
 			[3]uint32{2, 3, 2}, [3]uint32{3, 2, 2},
 			[3]uint32{SelfSlot, 3, 2}, [3]uint32{3, SelfSlot, 2})
-		w := engWorld(t, rel, engFighter(1, owner, 5, 5), victim)
+		w := engWorld(t, rel, engFighterOne(1, owner, 5, 5), victim)
 		Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 		return w
 	}

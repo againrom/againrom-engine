@@ -105,6 +105,7 @@ func TestAGainingAttackerEarnsInExactlyOneSlot(t *testing.T) {
 	v.Owner, v.XPValue = 3, 10
 	w := cbWorld(t, 200, a, v)
 	Step(w, []Command{cbOrder(1, 2)})
+	Step(w, nil)
 
 	got := cbAt(t, w, 1)
 	for i, xp := range got.SkillXP {
@@ -131,6 +132,7 @@ func TestAKillingBlowStillPaysExperience(t *testing.T) {
 	v.Owner, v.XPValue = 3, 10
 	w := cbWorld(t, 200, a, v)
 	Step(w, []Command{cbOrder(1, 2)})
+	Step(w, nil)
 
 	if tv := cbAt(t, w, 2); !tv.Dead() {
 		t.Fatalf("the fixture is meant to kill outright; the target is at %d/%d", tv.HP, tv.MaxHP)
@@ -153,6 +155,8 @@ func TestPayingOrRefusingExperienceDrawsNothingEither(t *testing.T) {
 	beforePaid, beforeRefused := paid.rng.state, refused.rng.state
 	Step(paid, []Command{cbOrder(1, 2)})
 	Step(refused, []Command{cbOrder(1, 2)})
+	Step(paid, nil)
+	Step(refused, nil)
 
 	np, nr := cbDraws(t, beforePaid, paid.rng.state), cbDraws(t, beforeRefused, refused.rng.state)
 	if np != nr {

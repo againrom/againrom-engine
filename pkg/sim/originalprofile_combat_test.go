@@ -19,7 +19,7 @@ func TestOriginalProfile1107ThirdProtectionPolicyAndNativeContinuation(t *testin
 		{"retired negative unchanged", ProfileOriginalCurrent, ProfileNativeRetired, -50, 9980},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := cbFighter(1, 0, 0, 0, 10)
+			a := cbFighter(1, 0, 0, 1, 10)
 			a.DamageBase = 0
 			a.SecondaryDamage = SecondaryDamage{Base: 20}
 			a.CurrentProfileBasis = tc.attacker
@@ -28,6 +28,7 @@ func TestOriginalProfile1107ThirdProtectionPolicyAndNativeContinuation(t *testin
 			v.CurrentProfileBasis, v.Protection[0] = tc.target, tc.protection
 			w := cbWorld(t, 17, a, v)
 			Step(w, []Command{cbOrder(1, 2)})
+			Step(w, nil)
 			if got := cbAt(t, w, 2).HP; got != tc.wantHP {
 				t.Fatalf("first third-component blow HP%d want%d", got, tc.wantHP)
 			}

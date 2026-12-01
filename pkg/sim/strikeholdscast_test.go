@@ -48,7 +48,7 @@ func drawDuringStrike(t *testing.T, w *World, victim EntityID, spell uint16) {
 		case bookApproach:
 			now := w.entities[ci]
 			advanced = advanced || now.AttackPhase != e.AttackPhase || now.AttackCountdown != e.AttackCountdown
-			ready = now.AttackPhase == AttackReady && now.AttackCountdown == 0
+			ready = now.atLoadTurn()
 		case bookCharging:
 			if !advanced {
 				t.Fatal("the strike stood still while the cast waited")
@@ -76,6 +76,7 @@ func TestACreatureCastDrawnDuringAStrikeWaitsForItsEnd(t *testing.T) {
 	w := creatureWorld(t, []SpellRule{hlArrow()}, [CreatureSpellSlots]CreatureSpell{}, 1<<1, creatureArrowBook())
 	vi := indexOfEntity(w.entities, 2)
 	w.entities[vi].X = 6
+	w.entities[indexOfEntity(w.entities, 1)].AttackCharge = 6
 	loadStrike(t, w, 2)
 	w.entities[indexOfEntity(w.entities, 1)].CreatureSpells = creatureCertain
 	drawDuringStrike(t, w, 2, 1)

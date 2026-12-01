@@ -22,6 +22,7 @@ modder or developer can notice gets no entry.
 - [ROM2] In multiplayer, a character now saves its experience as it is earned, at most once every fifteen seconds.
 - [ROM2] Computer units, near ones and those of large units too, now stop their route search, count its steps and replace a route as the original does, and groups pick between equal targets in the order the units stand in the world; two points stay open: the far search's extra slack and special case, and the leftover cells of the near search of a one-cell unit.
 - [ROM2] A badly hurt caster with Teleport and a sight of 1 now teleports on its own cell, and one with sight 0 goes to the map edge, instead of walking away.
+- [BASE] A fight's first blow lands one update later, as in the original, and a charge of zero now lasts 256 updates in the first game too.
 - [BASE] A computer unit standing alone that is struck from beyond its sight now sees the units on the cell the blow came from for twenty-one scans and strikes one within its reach, without walking to the cell.
 - [ROM2] A script's Guard and area defence order now resets each member's orders and holds it at its own cell, and selecting the patrol programme restarts its step count.
 

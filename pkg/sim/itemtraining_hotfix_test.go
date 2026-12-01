@@ -22,6 +22,7 @@ func TestStaffStoneCurseRaisesEarthFromPseudoDamageOnly(t *testing.T) {
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
 	Step(w, []Command{cbOrder(1, 2)})
+	Step(w, nil)
 
 	got := spAt(t, w, 1)
 	if got.Skill[4] != 11 || got.SkillXP[4] != skillXPFor(10)+4 {
@@ -43,6 +44,7 @@ func TestItemAreaTrainsPerDamageEventWithoutHalfManaAward(t *testing.T) {
 	w := spWorld(t, 1, []SpellRule{rule}, caster, a, b)
 
 	Step(w, []Command{cbOrder(1, 2)})
+	Step(w, nil)
 
 	got := spAt(t, w, 1)
 	if got.SkillXP[1] != skillXPFor(10)+8 {

@@ -220,11 +220,12 @@ func TestStructureAttackUsesSharedRangedCadence(t *testing.T) {
 	s.Col, s.Field42, s.MaxHealth = 5, 1000, 1000
 	w := structureCombatWorld(t, 0, a, s)
 	Step(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
-	// Distance 3: (3*256+128)/200 = 4 flight ticks, plus charge 2.
-	if e := w.entities[0]; e.AttackPhase != AttackCharging || e.AttackCountdown != 5 {
+	// Distance 3: (3*256+128)/200 = 4 flight ticks, plus charge 2; the load
+	// advance pays none of it.
+	if e := w.entities[0]; e.AttackPhase != AttackCharging || e.AttackCountdown != 6 {
 		t.Fatalf("charge=%+v", e)
 	}
-	for n := 0; n < 4; n++ {
+	for n := 0; n < 5; n++ {
 		Step(w, nil)
 	}
 	if w.structures[0].Field42 != 1000 {

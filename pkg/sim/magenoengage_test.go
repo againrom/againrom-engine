@@ -101,6 +101,7 @@ func mnStand(t *testing.T, reach uint8) *World {
 	t.Helper()
 	mage := acCaster(2, 16, 18, 0, 0, 0)
 	mage.Owner, mage.Reach, mage.DamageBase, mage.AlwaysHits = SelfSlot, reach, 5, true
+	mage.AttackCharge = 1
 	foe := spEnt(3, 16, 19)
 	foe.Owner, foe.Reach = 2, 1
 	foe.HP, foe.MaxHP = 30000, 30000

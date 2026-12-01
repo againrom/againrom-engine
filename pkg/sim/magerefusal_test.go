@@ -130,7 +130,7 @@ func TestARefusedRouteAnswerOutsideTheSuppressionIsUnchanged(t *testing.T) {
 func mrDefend(t *testing.T, reach uint8, maxMana int32) *World {
 	t.Helper()
 	subject := engFighter(1, 3, 16, 16)
-	mage := engFighter(2, SelfSlot, 16, 17)
+	mage := engFighterOne(2, SelfSlot, 16, 17)
 	mage.Reach, mage.MaxMana, mage.Mana, mage.Speed = reach, maxMana, maxMana, 10
 	foe := sturdy(engFighter(3, 2, 17, 18), sturdyHP)
 	foe.DamageBase = 0

@@ -126,6 +126,14 @@ func crCreatureCertainWorld(t *testing.T) *World {
 	return creatureWorld(t, []SpellRule{hlArrow()}, creatureCertain, known, book)
 }
 
+// crCreatureStrikeWorld is that world with a creature whose strike completes
+// inside the case's window: a charge of zero lasts 256 updates in both games.
+func crCreatureStrikeWorld(t *testing.T) *World {
+	w := crCreatureCertainWorld(t)
+	w.entities[w.indexOf(1)].AttackCharge = 12
+	return w
+}
+
 func crMageRecoveryWorld(t *testing.T) *World {
 	other := hlArrow()
 	other.ID = 3
@@ -214,6 +222,7 @@ var castRequestCases = []castRequestCase{
 		world: func(t *testing.T) *World {
 			w := creatureWorld(t, []SpellRule{hlArrow()}, [CreatureSpellSlots]CreatureSpell{}, 1<<1, creatureArrowBook())
 			w.entities[indexOfEntity(w.entities, 2)].X = 6
+			w.entities[indexOfEntity(w.entities, 1)].AttackCharge = 12
 			return w
 		},
 		start: func(t *testing.T, w *World, r *castRequestRecorder) []Command {
@@ -231,7 +240,7 @@ var castRequestCases = []castRequestCase{
 			r.call(w, "draw while pending", w.orderAttack(w.indexOf(1), 2))
 			return nil
 		}},
-	{name: "creature-miss-in-recovery", caster: 1, ticks: 80, world: crCreatureCertainWorld,
+	{name: "creature-miss-in-recovery", caster: 1, ticks: 80, world: crCreatureStrikeWorld,
 		start: func(t *testing.T, w *World, r *castRequestRecorder) []Command {
 			for range scriptPassPhase + 1 {
 				r.step(w, nil)

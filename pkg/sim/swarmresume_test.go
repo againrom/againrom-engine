@@ -5,7 +5,7 @@ import "testing"
 // swarmFighter is engFighter with health enough to outlive a fight, so that a
 // test about where a member goes afterwards is not decided by its death.
 func swarmFighter(id EntityID, owner uint32, x, y int32) Entity {
-	e := engFighter(id, owner, x, y)
+	e := engFighterOne(id, owner, x, y)
 	e.HP, e.MaxHP = 5000, 5000
 	return e
 }

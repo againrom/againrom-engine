@@ -107,7 +107,7 @@ func TestAreaSafetyLeavesOrderedAndComputerCasts(t *testing.T) {
 				w.entities[2].Owner = SelfSlot
 			}
 			Step(w, commands)
-			for range 16 {
+			for range 17 {
 				Step(w, nil)
 			}
 			if spAt(t, w, 1).HP >= 1000 || spAt(t, w, 2).HP >= 5000 {

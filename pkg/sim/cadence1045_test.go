@@ -27,10 +27,10 @@ func TestCadence1045PhysicalDistanceAndSchedulerTerms(t *testing.T) {
 	if got := cbAt(t, w, 2).HP; got != 1<<20 {
 		t.Fatalf("the ranged blow landed before its flight term: hp %d", got)
 	}
-	for tick := 2; tick <= 5; tick++ {
+	for tick := 2; tick <= 6; tick++ {
 		Step(w, nil)
 		if got := cbAt(t, w, 2).HP; got != 1<<20 {
-			t.Fatalf("the ranged blow landed on advance %d, want 6", tick)
+			t.Fatalf("the ranged blow landed on advance %d, want 7", tick)
 		}
 	}
 	Step(w, nil)
@@ -40,6 +40,7 @@ func TestCadence1045PhysicalDistanceAndSchedulerTerms(t *testing.T) {
 
 	adjacent := cbWorld(t, 1045, cbFighter(1, 0, 0, 1, 0), cbEnt(2, 1, 0))
 	Step(adjacent, []Command{cbOrder(1, 2)})
+	Step(adjacent, nil)
 	first := cbAt(t, adjacent, 2).HP
 	for tick := 1; tick < 3; tick++ {
 		Step(adjacent, nil)
@@ -373,6 +374,7 @@ func TestCadence1045ActorDeathCancelsRecoveryResidue(t *testing.T) {
 	t.Run("physical", func(t *testing.T) {
 		w := cbWorld(t, 1045, cbFighter(1, 0, 0, 1, 12), cbEnt(2, 1, 0))
 		Step(w, []Command{cbOrder(1, 2)})
+		Step(w, nil)
 		if e := cbAt(t, w, 1); e.AttackPhase != AttackRelaxing {
 			t.Fatalf("physical action reached phase %d, want recovery", e.AttackPhase)
 		}
@@ -458,6 +460,7 @@ func TestCadence1045TheStrikeCrossingMinusTenClearsTheCycle(t *testing.T) {
 	victim.HP, victim.MaxHP = 4, 4
 	w := cbWorld(t, 1045, cbFighter(1, 0, 0, 1, 20), cbFighter(2, 2, 0, 1, 20), victim)
 	Step(w, []Command{cbOrder(1, 3), cbOrder(2, 3)})
+	Step(w, nil)
 	if got := cbAt(t, w, 3).HP; got != -16 {
 		t.Errorf("two ten-point strikes left target at %d, want -16", got)
 	}
@@ -498,6 +501,7 @@ func TestCadence1045NegativeLinkedTargetSurvivesUntilTeardown(t *testing.T) {
 			if tc.rider {
 				beforeBystander = spAt(t, w, 3).HP
 			}
+			Step(w, nil)
 			events := StepObserved(w, nil)
 			if got := spAt(t, w, 2).HP; got >= -1 {
 				t.Fatalf("negative linked target was not struck: hp %d", got)

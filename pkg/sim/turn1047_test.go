@@ -109,6 +109,7 @@ func TestAttackWaitsUntilTheAttackerFacesItsVictim(t *testing.T) {
 		}
 	}
 	Step(w, nil)
+	Step(w, nil)
 	if got := w.entities[1].HP; got != 93 {
 		t.Errorf("first faced attack left victim at %d, want 93", got)
 	}

@@ -13,6 +13,7 @@ func TestDrainStaffTrainsFromVictimAmountBeforeHealing(t *testing.T) {
 			DamageMin: 10, DamageMax: 10, TargetsUnit: true}
 		w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 		Step(w, []Command{cbOrder(1, 2)})
+		Step(w, nil)
 		got := spAt(t, w, 1)
 		// Pair 10/0; the first game's Drain draws base+1, 11 (MAGIC-302).
 		if got.SkillXP[2] != caster.SkillXP[2]+13 || got.HP != min(100, hp+11) || got.Mana != caster.Mana {

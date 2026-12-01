@@ -16,7 +16,7 @@ func jammedCorridor(t *testing.T, reach uint8, hostileX int32, extra ...Entity) 
 	t.Helper()
 	const width, height = 30, 10
 	b, grid := escortWallGrid(width, height)
-	walker := engFighter(1, 2, 2, 4)
+	walker := engFighterOne(1, 2, 2, 4)
 	walker.Reach = reach
 	ents := []Entity{walker, engFighter(3, 3, hostileX, 5)}
 	for k, x := range []int32{8, 9, 10, 11, 12} {

@@ -19,7 +19,7 @@ func pocketGroup(t *testing.T, size int32, order uint8, hostile cell, scan, reac
 	for _, c := range []cell{{2, 4}, hostile, {20, 4}, {21, 4}} {
 		grid[c.y*size+c.x] = 0
 	}
-	walker := engFighter(1, 2, 2, 4)
+	walker := engFighterOne(1, 2, 2, 4)
 	walker.Reach, walker.ScanRange = reach, scan
 	walker.HP, walker.MaxHP = 2000, 2000
 	h := engFighter(3, 3, hostile.x, hostile.y)

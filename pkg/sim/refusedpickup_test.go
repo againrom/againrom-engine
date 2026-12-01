@@ -14,7 +14,7 @@ func pickupBeyondWallAt(t *testing.T, hostileBeside bool, hx, hy int32, reach ui
 	for y := int32(0); y < height; y++ {
 		grid[y*width+14] = blockGround
 	}
-	walker := engFighter(1, SelfSlot, 10, 4)
+	walker := engFighterOne(1, SelfSlot, 10, 4)
 	walker.Reach = reach
 	walker.ScanRange = 100
 	if mage {

@@ -272,6 +272,7 @@ func TestDeliverySignedWeaponPowerSurvivesFlight(t *testing.T) {
 	w := spWorld(t, 1, []SpellRule{rule}, wpnCaster(1, 0, 0, 1, -1, 1, 0), spEnt(2, 1, 0))
 	deliveryRoundTrip1183(t, w)
 	Step(w, []Command{cbOrder(1, 2)})
+	Step(w, nil)
 	if len(w.deliveries) != 1 || w.deliveries[0].Power != -1 {
 		t.Fatal("signed weapon preparation")
 	}

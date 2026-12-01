@@ -116,8 +116,10 @@ func TestTerminalEscortStandDownReplayHashAndRoundTrip(t *testing.T) {
 				subject.HP = 1
 				killer := laFighter(4, asSide, 9, 11, 10)
 				killer.DamageBase = 25
+				killer.AttackCharge = 1
 				escort := laFighter(2, SelfSlot, 7, 20, 10)
 				foe := laFighter(3, asSide, 8, 21, 10)
+				foe.AttackCharge = 1
 				w := preTableEscortWorld(t, second, subCommandDefend, subject, escort, foe, killer)
 				acquired := false
 				for range 60 {

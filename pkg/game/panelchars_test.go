@@ -240,6 +240,7 @@ func TestAStepDoesNotMoveACreaturesSkillPositions(t *testing.T) {
 		{Kind: sim.KindAttack, Entity: creatureAttacker, X: int32(creatureTarget)},
 		{Kind: sim.KindAttack, Entity: personAttacker, X: int32(personTarget)},
 	})
+	sim.Step(w, nil)
 
 	creatureReadout := readChar(creatureAttacker)
 	if creatureReadout.Skills != creatureSkill {

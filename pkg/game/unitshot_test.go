@@ -426,8 +426,9 @@ func TestARestoredDelayZeroWindUpBuildsNoSecondRecord(t *testing.T) {
 
 // A unit shot's damage tick minus its record's creation tick is
 // charge - ShootDelay + floor((d*256+128)/200) for a distance d above 1, and
-// charge - ShootDelay at d = 1 (SAV-1157). The expected value is worked from
-// the claim's formula; each class and distance is a native run.
+// charge - ShootDelay at d = 1 (SAV-1157, which gives the shot release). The
+// engine releases the shot one update after the claim's value, so the expected
+// offset is the formula plus one; each class and distance is a native run.
 func TestAUnitShotOffsetFollowsChargeShootDelayAndDistance(t *testing.T) {
 	units, set := shotArchive(t)
 	const charge = 8
@@ -455,7 +456,10 @@ func TestAUnitShotOffsetFollowsChargeShootDelayAndDistance(t *testing.T) {
 			if created < 0 || damaged < 0 {
 				t.Fatalf("class %d d %d: record tick %d, damage tick %d", class.id, d, created, damaged)
 			}
-			want := charge - class.delay
+			// The shot leaves on the swing clock's tick, counted from the load
+			// update; the blow now lands one update later than it did, so the
+			// gap grows by one.
+			want := charge - class.delay + 1
 			if d > 1 {
 				want += int((d*256 + 128) / 200)
 			}

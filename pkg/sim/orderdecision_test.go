@@ -195,7 +195,7 @@ func TestFirstGameOrderCellsKeepTheirBytes(t *testing.T) {
 			want := map[string]uint64{
 				"idle":       17586582087991034016,
 				"score":      14172829896077500475,
-				"admission":  12156141118182599328,
+				"admission":  595294892229169491,
 				"empty walk": 3291890885520310301,
 			}[kind]
 			if got := w.Hash(); got != want {

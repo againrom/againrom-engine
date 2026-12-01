@@ -38,6 +38,7 @@ func TestDirectItemSpellKillUsesActualSpellForDelayedCredit(t *testing.T) {
 
 	before := spAt(t, w, 1).SkillXP[1]
 	Step(w, []Command{cbOrder(1, 2)})
+	Step(w, nil)
 
 	got := spAt(t, w, 1)
 	if v := spAt(t, w, 2); !v.Dead() || !v.HasKillCredit || v.KillCreditSource != 1 || v.KillCreditSpell != int8(rule.ID) {

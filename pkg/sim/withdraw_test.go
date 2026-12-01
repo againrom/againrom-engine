@@ -8,7 +8,7 @@ import (
 
 func withdrawalFighter(id EntityID, owner uint32, x, y, hp int32) Entity {
 	return Entity{ID: id, Owner: owner, X: x, Y: y, HP: hp, MaxHP: 100,
-		ScanRange: 5, Reach: 1, DamageBase: 1, AlwaysHits: true}
+		ScanRange: 5, Reach: 1, DamageBase: 1, AlwaysHits: true, AttackCharge: 1}
 }
 
 func TestWithdrawalTailReplacesTheDecisionMadeOnTheProductionFullTick(t *testing.T) {

@@ -62,6 +62,7 @@ func TestOriginalProfile1107ActualBlowUsesCurrentThreeComponents(t *testing.T) {
 	a, v := cbEnt(1, 1, 1), cbEnt(2, 2, 1)
 	a.ToHit = 0
 	a.DamageBase = 1
+	a.AttackCharge = 1
 	v.HP = 100
 	v.MaxHP = 100
 	w := cbWorld(t, 17, a, v)

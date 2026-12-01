@@ -81,6 +81,13 @@ func TestSecondGameVictimListCrossesSaveAndColdLoad(t *testing.T) {
 	for range 60 {
 		f.live.tick()
 	}
+	// The save wants a hero at rest: step until no attack target is held.
+	for range 600 {
+		if h, _ := f.live.world.Entity(hero); !h.HasAttackTarget {
+			break
+		}
+		f.live.tick()
+	}
 	h, _ := f.live.world.Entity(hero)
 	list := h.Values().VictimKinds
 	if want := []sim.VictimKindCount{{Kind: 9201, Count: 1}, {Kind: 9202}}; !slices.Equal(list, want) {

@@ -938,7 +938,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		if adm.waits(executeMove) {
 			continue
 		}
-		if e.Transit == 0 && !w.castHolds(i, waitCastAction) && e.AttackPhase == AttackReady && e.AttackCountdown == 0 && w.stepEscortOrder(scratch, i) {
+		if e.Transit == 0 && !w.castHolds(i, waitCastAction) && e.atLoadTurn() && w.stepEscortOrder(scratch, i) {
 			continue
 		}
 		// The head pass above is the turn's only advance. A remainder still held
@@ -1401,7 +1401,10 @@ func (w *World) attachMoveOrder(i int, x, y int32, pickup bool) {
 		e.clearPendingAttack()
 	}
 	if pickup {
-		e.PendingOrder = PendingOrder{Kind: PendingPickup, RowAdmitted: w.pendingLogicalProgress(i) == 0, X: x, Y: y}
+		// The progress is read with the pickup standing: behind a cycle's
+		// second boundary turn it is not yet admitted.
+		e.PendingOrder = PendingOrder{Kind: PendingPickup, X: x, Y: y}
+		e.PendingOrder.RowAdmitted = w.pendingLogicalProgress(i) == 0
 	}
 	// A PLAIN ORDER IS A FRESH GROUP OF ONE, and a fresh group's rate
 	// term starts at zero — there is no non-group player move in what is

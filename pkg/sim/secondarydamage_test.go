@@ -9,13 +9,14 @@ import (
 func TestSecondaryDamageSelectsExactlyOneProtectionSchool(t *testing.T) {
 	strike := func(selector uint8) int32 {
 		t.Helper()
-		a := cbFighter(1, 0, 0, 0, 10)
+		a := cbFighter(1, 0, 0, 1, 10)
 		a.DamageBase = 0
 		a.SecondaryDamage = SecondaryDamage{Base: 20, Selector: selector}
 		v := cbEnt(2, 1, 0)
 		v.Protection = [5]int32{100, 0, 0, 0, 0}
 		w := cbWorld(t, 17, a, v)
 		Step(w, []Command{cbOrder(1, 2)})
+		Step(w, nil)
 		return cbAt(t, w, 2).HP
 	}
 	if hp := strike(0); hp != 100 {

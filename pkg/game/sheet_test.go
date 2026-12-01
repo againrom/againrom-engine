@@ -271,6 +271,7 @@ func TestTheReadoutsSkillNumberRisesOnABlowAndHoldsWithoutOne(t *testing.T) {
 	// TICK 1: the attack order lands its one blow (proved by the sim-level
 	// fixture this borrows).
 	sim.Step(w, []sim.Command{{Kind: sim.KindAttack, Entity: attacker, X: int32(target)}})
+	sim.Step(w, nil)
 	level1, total1 := readSkill()
 	xp := rawXP()
 	if xp <= 0 {

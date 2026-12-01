@@ -16,7 +16,7 @@ func TestAGroupStruckFromBeyondItsNoticeCircleLeavesTheShooter(t *testing.T) {
 	t.Parallel()
 
 	members := []Entity{engFighter(1, 2, 10, 10), engFighter(2, 2, 11, 10), engFighter(3, 2, 10, 11)}
-	shooter := engFighter(4, SelfSlot, 30, 10)
+	shooter := engFighterOne(4, SelfSlot, 30, 10)
 	shooter.Reach = 25
 	shooter.DamageBase = 1
 	w := engWorld(t, Relations{}, append(members, shooter)...)
@@ -57,7 +57,7 @@ func TestAGroupWalkingHomeAnswersTheFightItIsDrawnInto(t *testing.T) {
 	first.Speed, second.Speed = 8, 8
 	decoy := engFighter(3, 3, 10, 5)
 	decoy.HP, decoy.MaxHP = 5, 5
-	striker := engFighter(4, SelfSlot, 5, 9)
+	striker := engFighterOne(4, SelfSlot, 5, 9)
 	striker.HP, striker.MaxHP, striker.DamageBase = 1<<20, 1<<20, 1
 	w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}, [3]uint32{3, 2, 2}), first, second, decoy, striker)
 

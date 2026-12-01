@@ -82,7 +82,7 @@ func (w *World) orderState(e *Entity) orderState {
 	}
 	s.queued = e.PendingOrder.IsCastRow()
 	s.step = e.Transit != 0 || w.motionActive(e.ID)
-	s.strike = e.AttackPhase != AttackReady || e.AttackCountdown != 0
+	s.strike = !e.atLoadTurn()
 	return s
 }
 

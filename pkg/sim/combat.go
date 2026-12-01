@@ -204,34 +204,23 @@ func (e *Entity) clearKillCredit() {
 	e.KillCreditSource, e.HasKillCredit = 0, false
 }
 
-type chargeZeroRule uint8
+// chargeZeroTicks is how long a charge byte of zero lasts in both games: the
+// counter wraps, so a byte of zero runs 256 updates (AI-982, R2-ENGINE-1763).
+const chargeZeroTicks int64 = 256
 
-const (
-	chargeZeroFloors chargeZeroRule = iota
-	chargeZeroWraps
-)
-
-// chargeZeroTicks is how long a charge byte of zero lasts: the first game
-// floors it at one (no tick tells nought from one there); the second game's
-// count wraps, so a byte of zero runs 256 steps (R2-ENGINE-1763).
-var chargeZeroTicks = [...]int64{chargeZeroFloors: 1, chargeZeroWraps: 256}
-
-// chargeTicks is how long e's charge lasts: its own number, a zero by the
-// game's rule, and ONE for a number below zero, which the byte form refuses.
+// chargeTicks is how long e's charge lasts: its own number, 256 for a zero,
+// and ONE for a number below zero, which the byte form refuses.
 func (w *World) chargeTicks(e Entity) int64 {
-	if e.AttackCharge == 0 {
-		return chargeZeroTicks[w.game.chargeZero]
-	}
 	return chargeCeiling(e)
 }
 
-// chargeCeiling is the longest charge e can load under either game: its own
-// number, 256 for zero, and ONE below zero. attackFault bounds a stored
-// countdown by it, since a decoded entity carries no game.
+// chargeCeiling is the longest charge e can load: its own number, 256 for
+// zero, and ONE below zero. attackFault bounds a stored countdown by it,
+// since a decoded entity carries no game.
 func chargeCeiling(e Entity) int64 {
 	switch {
 	case e.AttackCharge == 0:
-		return chargeZeroTicks[chargeZeroWraps]
+		return chargeZeroTicks
 	case e.AttackCharge < 0:
 		return 1
 	}
@@ -328,7 +317,7 @@ func attackFault(e Entity) error {
 	case e.AttackCountdown < 0:
 		return fmt.Errorf("attack countdown is %d, which no tick can leave", e.AttackCountdown)
 	case (e.AttackPhase == AttackCharging || e.AttackPhase == AttackCasting) &&
-		int64(e.AttackCountdown) >= chargeCeiling(e)+maxRangedExtra(e.AttackPhase):
+		int64(e.AttackCountdown) > chargeCeiling(e)+maxRangedExtra(e.AttackPhase):
 		return fmt.Errorf("%d tick(s) owed on a charge of %d plus its ranged bound, which no tick can leave",
 			e.AttackCountdown, chargeCeiling(e))
 	case e.AttackPhase == AttackRelaxing && int64(e.AttackCountdown) > relaxTicks(e)+relaxJitter+12:
@@ -718,7 +707,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		}
 		return
 	}
-	if !structure && (e.AttackPhase == AttackReady || e.AttackPhase == AttackCasting) {
+	if !structure && (e.AttackPhase == AttackReady || e.AttackPhase == AttackBoundaryTwo || e.AttackPhase == AttackCasting) {
 		if rule, casting := w.weaponSpell(*e); casting && w.unsafeUnorderedArea(i, ti, rule) {
 			e.AttackPhase, e.AttackCountdown = AttackReady, 0
 			if target, safe := w.autoCastTargetWithin(i, rule, int64(e.Reach), e.WeaponSpellLevel); safe {
@@ -754,8 +743,13 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		return
 	}
 	if e.AttackPhase == AttackBoundaryTwo {
+		// The second boundary turn is also the turn the next wind-up loads on,
+		// so the cycle period stays charge + relax + jitter + 2 updates. A move
+		// or a use held behind the cycle ends it here instead.
 		e.AttackPhase = AttackReady
-		return
+		if e.HasTarget || w.usingStructure(e.ID) || e.PendingOrder.Kind != PendingNone {
+			return
+		}
 	}
 	if e.AttackPhase == AttackReady {
 		if w.suppressAcquisition(i) {
@@ -784,6 +778,9 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 			e.AttackPhase = AttackCharging
 			e.AttackCountdown = int32(w.chargeTicks(*e) + flight)
 		}
+		// The load turn pays no decrement; the first one comes with the next
+		// update (AI-982, R2-ENGINE-2193).
+		return
 	}
 	if e.AttackCountdown > 0 {
 		e.AttackCountdown--

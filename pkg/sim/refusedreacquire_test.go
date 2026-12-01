@@ -6,7 +6,7 @@ func reacquireWall(t *testing.T, owner uint32, reach uint8, victimX int32, bodyX
 	t.Helper()
 	const width, height = 30, 10
 	b, grid := escortWallGrid(width, height)
-	troll := engFighter(1, owner, 2, 4)
+	troll := engFighterOne(1, owner, 2, 4)
 	troll.TokenSize = 2
 	troll.ScanRange = 100
 	troll.Reach = reach
@@ -88,7 +88,7 @@ func gapWorld(t *testing.T, owner uint32) *World {
 	t.Helper()
 	const width, height = 30, 10
 	b, grid := escortWallGrid(width, height)
-	attacker := engFighter(1, owner, 2, 4)
+	attacker := engFighterOne(1, owner, 2, 4)
 	attacker.Reach = 1
 	attacker.ScanRange = 100
 	ents := []Entity{attacker, engFighter(2, 3, 13, 4)}
@@ -142,7 +142,7 @@ func corridorAllyWorld(t *testing.T, owner uint32) *World {
 			}
 		}
 	}
-	attacker := engFighter(1, owner, 2, 4)
+	attacker := engFighterOne(1, owner, 2, 4)
 	attacker.Reach = 1
 	attacker.ScanRange = 100
 	ally := engFighter(3, owner, 10, 4)
@@ -194,7 +194,7 @@ func islandWorld(t *testing.T, hostileBeside bool, reach uint8, mage bool) *Worl
 	for y := int32(0); y < height; y++ {
 		grid[y*width+14] = blockGround
 	}
-	attacker := engFighter(1, SelfSlot, 10, 4)
+	attacker := engFighterOne(1, SelfSlot, 10, 4)
 	attacker.Reach = reach
 	attacker.ScanRange = 100
 	if mage {

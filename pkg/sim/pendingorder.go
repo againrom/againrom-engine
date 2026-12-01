@@ -45,6 +45,26 @@ func (w *World) retainsOldStrike(i int) bool {
 	return e.strikeAhead() || e.PendingOrder.Kind != PendingNone && !held || known && w.pendingLogicalProgress(i) != 0
 }
 
+// atLoadTurn reports the turn a retained order is read and its next wind-up
+// loads: ready, or the second boundary turn once the recovery has ended. A
+// pickup, release marker or pickup completion waits behind the cycle and ends
+// it on the second boundary turn, which is still a cycle turn for them; a
+// cast or scroll replaces the cycle in recovery and reads that turn as ready.
+// This is the one ready-start test.
+func (e *Entity) atLoadTurn() bool {
+	if e.AttackCountdown != 0 {
+		return false
+	}
+	if e.AttackPhase == AttackBoundaryTwo {
+		switch e.PendingOrder.Kind {
+		case PendingPickup, PendingRelease, PendingPickupComplete:
+			return false
+		}
+		return true
+	}
+	return e.AttackPhase == AttackReady
+}
+
 // cycleLoaded reports a victim with a cycle in any phase but ready: the charge
 // or release still ahead, the recovery, or the two boundary turns after it.
 func (e *Entity) cycleLoaded() bool {
@@ -135,7 +155,7 @@ func (w *World) takePendingOrders() {
 
 func (w *World) settleIdleOrderProgress(i int) {
 	e := &w.entities[i]
-	if e.Retreat.Known || e.AttackPhase != AttackReady || e.AttackCountdown != 0 {
+	if e.Retreat.Known || !e.atLoadTurn() {
 		return
 	}
 	if o := w.savedOrder(e.ID); o != nil && o.Raw[9] == 1 {

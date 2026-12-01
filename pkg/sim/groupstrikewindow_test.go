@@ -71,13 +71,20 @@ func TestSecondGameStrikeWindowHoldsTheMemberFromAJoinedFoe(t *testing.T) {
 				t.Fatalf("join pass inside the window: victim %d, want none", v)
 			}
 			for n := 1; ; n++ {
+				prev := o.Strike.Away
 				if fighting {
 					Step(w, []Command{Attack(leashHero, 2)})
 				}
 				leashRun(w, 1)
 				v, held := engVictim(w, 2)
+				// A blow landing on the group pass's own update is read by
+				// the next pass: the member walks to the cell it held before.
+				away := o.Strike.Away
+				if o.Strike.Clock+1 >= w.fineClock() {
+					away = prev
+				}
 				if w.groupClock()-stamp < 30 {
-					if held || !walksTo(w, cell{int32(o.Strike.Away & 0xff), int32(o.Strike.Away >> 8)}) {
+					if held || !walksTo(w, cell{int32(away & 0xff), int32(away >> 8)}) {
 						t.Fatalf("group pass %d inside the window: victim %d/%v; want none and the walk to +0x9c", n, v, held)
 					}
 					continue
