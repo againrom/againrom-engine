@@ -315,7 +315,8 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 		}
 		if effect.Kind == 42 || book && effect.Kind == 41 {
 			id := uint16(effect.Operand)
-			scrollID, power, scroll := sim.ScrollSpell(item)
+			scrollID, scrollPower, scroll := sim.ScrollSpell(item)
+			power := scrollPower
 			if index == 0 && scroll {
 				id = scrollID
 			}
@@ -323,7 +324,7 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 			if index == 0 && scroll {
 				for _, rule := range mapload.SpellRules(table) {
 					if rule.ID == id {
-						c := sim.SpellCharacteristicsAtPower(mapload.SpellGameOf(table), mapload.TableRules(table), rule, power)
+						c := sim.ScrollCharacteristics(mapload.SpellGameOf(table), mapload.TableRules(table), rule, power)
 						lines = spellDetailsLines([]spellKnower{{rule, c}}, lines, &words, scrollDetails, nil)
 						break
 					}

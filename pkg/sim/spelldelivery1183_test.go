@@ -269,7 +269,9 @@ func TestDeliverySignedBookCostSurvivesChargeAndFlight(t *testing.T) {
 func TestDeliverySignedWeaponPowerSurvivesFlight(t *testing.T) {
 	rule := wpnRule(6, 6, 5)
 	rule.Delivery, rule.EffectSpeed = 2, 128
-	w := spWorld(t, 1, []SpellRule{rule}, wpnCaster(1, 0, 0, 1, -1, 1, 0), spEnt(2, 1, 0))
+	target := spEnt(2, 1, 0)
+	target.Owner = 2
+	w := spWorld(t, 1, []SpellRule{rule}, wpnCaster(1, 0, 0, 1, -1, 1, 0), target)
 	deliveryRoundTrip1183(t, w)
 	Step(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)

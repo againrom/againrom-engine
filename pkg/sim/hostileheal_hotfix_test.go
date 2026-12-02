@@ -87,7 +87,7 @@ func TestAHealAtAnAllyStillRestoresHealth(t *testing.T) {
 
 	w := hostileHealWorld(t)
 	ci, ti := indexOfEntity(w.entities, 1), indexOfEntity(w.entities, 2)
-	w.entities[ti].Owner = 1
+	w.entities[ti].Owner, w.entities[ti].HealthRegenPeriod = 1, 100
 	w.ordinaryEffect(ci, ti, hlHeal(), 60)
 	if got := spAt(t, w, 2).HP; got <= 40 {
 		t.Errorf("the ally holds %d health, want more than 40", got)

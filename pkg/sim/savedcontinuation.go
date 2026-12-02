@@ -415,7 +415,15 @@ func (w *World) tickSavedArea(i int, obs *castObs) {
 		}
 	case areaModeBlast:
 		x, y := keyCell(d.Key)
-		w.applySavedAreaPayload(*d, *e, w.blastCellsInMap(x, y, int32(e.AE48[1])))
+		cells := w.blastCellsInMap(x, y, int32(e.AE48[1]))
+		if e.AE44 != nil {
+			area := cellEffect{Key: d.Key, Spell: d.Spell, Mode: areaModeBlast, Cells: canonicalCells(cells),
+				Current: &CurrentAreaPayload{Payload: *e.AE44}}
+			if w.blastHasPositiveSpread(area, SpellRule{}) {
+				w.clearBlastLayers(&area)
+			}
+		}
+		w.applySavedAreaPayload(*d, *e, cells)
 		w.retireSavedArea(i)
 		if rowIDBursts(d.Spell) {
 			w.releaseFireBallBursts(x, y, int32(e.AE48[1]), 0)

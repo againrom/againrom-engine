@@ -173,7 +173,7 @@ func TestFirstGameHealRequestsOneAboveTheBase(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			target := spEnt(2, 3, 0)
-			target.HP = 50
+			target.HP, target.HealthRegenPeriod = 50, 100
 			w := castDamageWorld(t, spEnt(1, 0, 0), target)
 			state := crtStateFor(t, tc.raw)
 			originalStream(w, state)

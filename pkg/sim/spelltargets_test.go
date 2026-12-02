@@ -13,9 +13,9 @@ func healTargetsWorld(t *testing.T, hostile bool) *World {
 	caster.Owner = 1
 	caster.AttackCharge, caster.AttackRelax = 4, 2
 	enemy := spEnt(2, 3, 3)
-	enemy.Owner, enemy.HP = 2, 40
+	enemy.Owner, enemy.HP, enemy.HealthRegenPeriod = 2, 40, 100
 	neutral := spEnt(3, 4, 4)
-	neutral.Owner, neutral.HP = 3, 40
+	neutral.Owner, neutral.HP, neutral.HealthRegenPeriod = 3, 40, 100
 	heal := hlHeal()
 	heal.HealHostile = hostile
 	return hlWorld(t, 5, acEnemies(t), []SpellRule{heal}, caster, enemy, neutral)
@@ -99,11 +99,11 @@ func unbiddenHealWorld(t *testing.T, hostile bool, ally bool) *World {
 	caster := acCaster(1, 2, 2, 50, 1<<6, 6)
 	caster.Owner = 1
 	enemy := spEnt(2, 3, 3)
-	enemy.Owner, enemy.HP = 2, 20
+	enemy.Owner, enemy.HP, enemy.HealthRegenPeriod = 2, 20, 10000
 	ents := []Entity{caster, enemy}
 	if ally {
 		friend := spEnt(3, 4, 4)
-		friend.Owner, friend.HP = 1, 60
+		friend.Owner, friend.HP, friend.HealthRegenPeriod = 1, 60, 10000
 		ents = append(ents, friend)
 	}
 	heal := hlHeal()

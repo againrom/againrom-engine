@@ -11,7 +11,7 @@ func hsMelee(t *testing.T, auto uint16, mana int32) *World {
 	mage.Owner, mage.Reach, mage.DamageBase, mage.AlwaysHits = SelfSlot, 1, 5, true
 	mage.AttackCharge, mage.AttackRelax = 6, 4
 	ally := spEnt(2, 3, 2)
-	ally.Owner = SelfSlot
+	ally.Owner, ally.HealthRegenPeriod = SelfSlot, 100
 	foe := spEnt(3, 2, 3)
 	foe.Owner, foe.Reach = 2, 1
 	foe.HP, foe.MaxHP = 30000, 30000

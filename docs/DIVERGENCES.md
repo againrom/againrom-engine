@@ -145,6 +145,7 @@ copying those counts.
 | `docs/divergences/magic-automatic-casting.md` |
 | `docs/divergences/magic.md` |
 | `docs/divergences/magic-spell-geometry.md` |
+| `docs/divergences/magic-spell-power.md` |
 | `docs/divergences/magic-spellbooks-and-quick-spells.md` |
 | `docs/divergences/misc.md` |
 | `docs/divergences/mission-screen.md` |
@@ -170,6 +171,7 @@ copying those counts.
 | `docs/divergences/rom2-combat.md` |
 | `docs/divergences/rom2-magic.md` |
 | `docs/divergences/rom2-magic-light-and-darkness.md` |
+| `docs/divergences/rom2-magic-spell-power.md` |
 | `docs/divergences/rom2-magic-staged-and-poison.md` |
 | `docs/divergences/rom2-character-generator.md` |
 | `docs/divergences/rom2-global-map.md` |

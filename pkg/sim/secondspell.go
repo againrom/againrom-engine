@@ -20,11 +20,11 @@ func secondDrawSpan(spread int64) int32 {
 }
 
 // secondDrainAmount is the second game's Drain Life roll before the cap:
-// (base + U[1, spread]) cut by the target's Astral resistance
-// (R2-ENGINE-026). draw is the 0-based draw of secondDrawSpan.
+// (base + U[1, spread]) scaled by the target's signed Astral resistance with
+// no bound (R2-ENGINE-026, R2-ENGINE-2232). draw is the 0-based draw of
+// secondDrawSpan.
 func secondDrainAmount(base int64, astral, draw int32) int64 {
-	p := int64(min(max(astral, 0), 100))
-	return (base + 1 + int64(draw)) * (100 - p) / 100
+	return scaleByResistance(base+1+int64(draw), int16(astral))
 }
 
 // secondBlankCurse is the second game's Stone Curse whose Effects string
@@ -52,15 +52,19 @@ func blankEffectRowOf(s *spellRow, spells []SpellRule, id uint16) bool {
 
 // secondCurseCeiling is the top of the second game's Stone Curse duration
 // draw: ((P*240*m)/100) * (100 - earth)/100, with m 2 for a spell cast and 1
-// for an item cast and earth the target's Earth protection held to 0..100
-// (R2-ENGINE-025). The cast draws 0..ceiling; a draw of 0 attaches nothing.
+// for an item cast and earth the target's signed Earth protection unbounded
+// (R2-ENGINE-025, R2-ENGINE-2232). The cast draws 0..ceiling; a draw of 0
+// attaches nothing.
 func secondCurseCeiling(power, earth int32, item bool) uint16 {
 	m := int64(2)
 	if item {
 		m = 1
 	}
-	p := int64(min(max(earth, 0), 100))
-	d := int64(max(power, 0)) * 240 * m / 100 * (100 - p) / 100
+	d0 := int64(uint16(int64(max(power, 0)) * 240 * m / 100))
+	d := scaleByResistance(d0, int16(earth))
+	if d <= 0 {
+		return 0
+	}
 	return uint16(min(d, durationTickCeiling))
 }
 

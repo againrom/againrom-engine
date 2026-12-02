@@ -115,7 +115,7 @@ func TestAHealSpendsManaOnceAndRaisesHealthInsideTheBand(t *testing.T) {
 	rule := hlHeal()
 	caster := spMage(1, 2, 2, 30, 50, 50, 1<<6)
 	ally := spEnt(2, 3, 3)
-	ally.HP = 40
+	ally.HP, ally.HealthRegenPeriod = 40, 100
 	w := hlAtWar(t, 7, []SpellRule{rule}, caster, ally)
 
 	before := spAt(t, w, 2).HP
@@ -126,7 +126,7 @@ func TestAHealSpendsManaOnceAndRaisesHealthInsideTheBand(t *testing.T) {
 	}
 	// Power is clamp(level + Mind - 30, 0, 100) with a level of 0 and a Mind
 	// of 30, so 0; the band at power 0 is the row's own columns exactly.
-	base, spread := spellDamage(rule.DamageMin, rule.DamageMax, 0)
+	base, spread := SpellColumnDamage(rule.DamageMin, rule.DamageMax, 0)
 	if base != 10 || spread != 10 {
 		t.Fatalf("the band at power 0 is %d..%d, want the row's own 10..20", base, base+spread)
 	}
@@ -144,7 +144,7 @@ func TestAHealNeverRaisesHealthAboveTheMaximum(t *testing.T) {
 
 	caster := spMage(1, 2, 2, 30, 50, 50, 1<<6)
 	ally := spEnt(2, 3, 3)
-	ally.HP = 99 // one below, so every draw in the band overshoots
+	ally.HP, ally.HealthRegenPeriod = 99, 100 // one below, so every draw in the band overshoots
 	w := hlAtWar(t, 3, []SpellRule{hlHeal()}, caster, ally)
 
 	spRunCast(w, spCast(1, 2, 6))
@@ -227,7 +227,7 @@ func TestAHealAtOneselfIsAppliedAndADamageCastAtOneselfIsNot(t *testing.T) {
 
 	t.Run("a heal at oneself", func(t *testing.T) {
 		caster := spMage(1, 2, 2, 30, 50, 50, (1<<6)|(1<<1))
-		caster.HP = 40
+		caster.HP, caster.HealthRegenPeriod = 40, 100
 		w := hlAtWar(t, 9, table, caster)
 
 		spRunCast(w, spCast(1, 1, 6))
@@ -398,7 +398,7 @@ func TestTheArmIsChosenByTheRowsOwnFlagAndNeverByItsID(t *testing.T) {
 	build := func() *World {
 		caster := spMage(1, 2, 2, 30, 50, 50, (1<<1)|(1<<6))
 		ally := spEnt(2, 3, 3)
-		ally.HP = 40
+		ally.HP, ally.HealthRegenPeriod = 40, 100
 		return hlAtWar(t, 47, []SpellRule{heal, arrow}, caster, ally)
 	}
 	w := build()

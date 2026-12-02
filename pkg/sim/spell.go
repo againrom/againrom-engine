@@ -243,9 +243,28 @@ const spellPowerMax = 255
 // result saturates there.
 const durationTickCeiling = 65535
 
+// pointEffectNeedsOwner reports a PointEffect payload whose tick skips its
+// child when the target unit has no owner (MAGIC-483, R2-ENGINE-2233).
+// Unique arms (Heal, Drain Life, Teleport, Control Spirit, Summon) and area
+// effects do not travel in a PointEffect.
+func pointEffectNeedsOwner(rule SpellRule) bool {
+	if rule.Area || rule.Restorative {
+		return false
+	}
+	arm := spellArmOf(rule.arm())
+	return !arm.drain && !arm.teleport && !arm.controlSpirit && !arm.summon
+}
+
 func (w *World) ordinaryEffect(ci, ti int, rule SpellRule, power int32) bool {
 	if rule.Delivery == 2 {
 		return w.queuePointDelivery(ci, ti, rule, power)
+	}
+	if rule.Delivery == 1 && pointEffectNeedsOwner(rule) && ti >= 0 && ti < len(w.entities) && w.entities[ti].Owner == 0 {
+		if !spellTargetable(w.entities[ti], rule) {
+			return false
+		}
+		w.pointAttribution(ci, ti, rule)
+		return true
 	}
 	ids := w.summonIDs(rule, ci, ti)
 	applied := w.ordinaryEffectPayload(ci, ti, rule, power, blowDirect)
@@ -370,11 +389,13 @@ const effectTimedModes = EffectDuration | EffectContinuous | EffectCharges
 // else about ti is read and no field of it is touched.
 func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, int32, uint16, EffectMode) {
 	arm := spellArmOf(rule.arm())
+	// Magnitudes read the low byte; Poison and durations the signed word.
+	low := int32(uint8(power))
 	if own := arm.own; own.kind != EffectNone {
 		mag := int32(1)
 		if own.scaled {
-			mag = ownScaledMagnitude(power)
-			if m, ok := magnitudeUnder(w.rules, rule, power); ok {
+			mag = ownScaledMagnitude(low)
+			if m, ok := magnitudeUnder(w.rules, rule, low); ok {
 				mag = m
 			}
 		}
@@ -383,7 +404,7 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 	kind, mode := rule.EffectKind, rule.EffectMode
 	mag, duration := rule.EffectMagnitude, spellDurationOf(w.spellRow(), w.rules, rule, power, durationEffect)
 	if arm.magnitude != nil {
-		mag = arm.magnitude(mag, power)
+		mag = arm.magnitude(mag, low)
 	}
 	if arm.poisonScaled {
 		mag = w.spellRow().poison(mag, power)
@@ -398,10 +419,9 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 		// floored at one tick: the only place a resistance shortens an
 		// effect instead of reducing damage.
 		if ti >= 0 && ti < len(w.entities) && !w.spellRow().second(rule).drawnDuration {
-			// MAGIC-303: the word times 100 less the signed Earth resistance
-			// in signed 32 bits, divided by 100, kept as a word; zero is one.
-			r := int32(int16(w.entities[ti].Protection[3]))
-			duration = uint16(int32(duration) * (100 - r) / 100)
+			// MAGIC-303, MAGIC-482: the word times 100 less the signed Earth
+			// resistance, divided by 100, kept as a word; zero is one.
+			duration = uint16(scaleByResistance(int64(duration), int16(w.entities[ti].Protection[3])))
 			if duration == 0 {
 				duration = 1
 			}
@@ -413,7 +433,7 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 			mode |= EffectDuration
 		}
 	}
-	if m, ok := magnitudeUnder(w.rules, rule, power); ok && arm.formulaMagnitude {
+	if m, ok := magnitudeUnder(w.rules, rule, low); ok && arm.formulaMagnitude {
 		mag = m
 	}
 	return kind, mag, duration, mode
@@ -818,20 +838,8 @@ func clampByte(v int64) uint8 {
 	return uint8(v)
 }
 
-// spellDamage is the second game's cast damage in 64-bit integers.
-func spellDamage(dmin, dmax, power int32) (base, spread int64) {
-	f := int64(power) + 30
-	base = int64(dmin) * f / 30
-	spread = int64(dmax)*f/30 - base
-	return base, spread
-}
-
-// SpellRecordDamage is the first game's spell record damage pair at power:
-// with f = power/30 + 1 in binary64 on the power's low byte, the base is the
-// low byte of trunc(dmin*f) and the spread the low byte of trunc(dmax*f -
-// base), each zero for a column at or below zero (TEXT-096, MAGIC-301). A
-// first-game cast copies this pair into its damage payload (MAGIC-300) and
-// the spellbook popup states it (DIV-1882).
+// SpellRecordDamage computes the byte damage pair at power in binary64
+// (TEXT-096, MAGIC-301, MAGIC-481, R2-ENGINE-2230, DIV-1882).
 func SpellRecordDamage(dmin, dmax, power int32) (base, spread uint8) {
 	f := doubleQuo(int64(uint8(power)), 30).add(doubleFromInt(1))
 	if dmin > 0 {
@@ -860,12 +868,22 @@ func SpellColumnDamage(dmin, dmax, power int32) (base, spread int64) {
 	return base, spread
 }
 
-// PoisonMagnitude is the first game's Poison Cloud magnitude at power: the
-// low word of trunc(magnitude * (power/30 + 1)) in binary64 on the full
-// signed power (MAGIC-302).
+// poisonMagnitude computes Poison Cloud's signed magnitude in binary64
+// (MAGIC-302, MAGIC-481 divisor 30; R2-ENGINE-2230 divisor 45).
+func poisonMagnitude(magnitude, power, divisor int32) int32 {
+	f := doubleQuo(int64(power), int64(divisor)).add(doubleFromInt(1))
+	return int32(int16(doubleFromInt(int64(int16(magnitude))).mul(f).trunc()))
+}
+
+// PoisonMagnitude is the first game's Poison Cloud magnitude at power.
 func PoisonMagnitude(magnitude, power int32) int32 {
-	f := doubleQuo(int64(power), 30).add(doubleFromInt(1))
-	return int32(int16(doubleFromInt(int64(magnitude)).mul(f).trunc()))
+	return poisonMagnitude(magnitude, power, 30)
+}
+
+// scaleByResistance scales v by (100 - r) / 100 with signed r unbounded,
+// truncating toward zero (MAGIC-482, R2-ENGINE-2232).
+func scaleByResistance(v int64, r int16) int64 {
+	return v * (100 - int64(r)) / 100
 }
 
 // ResistedSpellDamage is the first game's elemental component v after the
@@ -1254,41 +1272,24 @@ func (w *World) weaponRiderApply(ai, ti int, positiveLivingHit bool, obs *castOb
 	obs.record(w, ai, ti, rule, true)
 }
 
-// applySpellHealing is applySpellDamage's counterpart for a restorative row:
-// the same record pair and the same shared position at the tail of a cast.
-// The first game's Heal draws base+1..base+spread (MAGIC-302).
-//
-// IT DRAWS EXACTLY ONCE, on applySpellDamage's own convention: the spread
-// alone, since the base is deterministic at a fixed power and rule. That keeps
-// a replay's draw count the same whichever arm a cast took.
-//
-// THE RESULT IS CLAMPED AT THE TARGET'S MAXIMUM, which is the one thing the
-// damage arm does not do. A damage roll saturates at minHP because health is
-// carried whole below zero and a wrap would resurrect a corpse; a heal has a
-// ceiling instead, because MaxHP is the health the entity was built with.
-// A full-health target is admitted, pays mana and reaches this tail with
-// nothing to add (DIV-1655, DIV-1656).
-//
-// AN ENTITY WITH NO HEALTH SYSTEM IS NOT HEALED. MaxHP not positive is that
-// state (Entity.MaxHP's own doc, world.go), and raising such an entity's HP
-// toward a maximum it does not have would invent a health system for it. The
-// draw still happens, so the two arms keep the same generator cost.
+// applySpellHealing rolls a restorative cast (MAGIC-302, MAGIC-485,
+// R2-ENGINE-2235), skipping before the draw when MaxHP <= 0 or
+// HealthRegenPeriod == 0, and caps the gain at MaxHP - HP.
 func (w *World) applySpellHealing(vi int, rule SpellRule, power int32) {
 	target := &w.entities[vi]
+	if target.MaxHP <= 0 || int16(target.HealthRegenPeriod) == 0 {
+		return
+	}
 	before := target.HP
 	base, spread := w.spellRow().damageUnder(w.rules, rule, power)
 	if spread < 0 {
 		spread = 0
 	}
 	amount := w.spellRow().heal(w, base, spread)
-	if target.MaxHP <= 0 {
-		return
+	if cap := int64(target.MaxHP) - int64(target.HP); amount > cap {
+		amount = cap
 	}
-	if hp := int64(target.HP) + amount; hp > int64(target.MaxHP) {
-		target.setCurrentHealth(target.MaxHP)
-	} else {
-		target.setCurrentHealth(int32(hp))
-	}
+	target.setCurrentHealth(int32(int64(target.HP) + amount))
 	w.restoreAfterHealthGain(vi, before)
 }
 
@@ -1525,7 +1526,7 @@ type castRefusals struct{ heal, apply func() string }
 func noRefusal() string { return "" }
 
 // castUnitHealRefusal is the restorative arm's refusal of its target
-// (MAGIC-TARGET-017, R2-ENGINE-026).
+// (MAGIC-TARGET-017, MAGIC-485, R2-ENGINE-026, R2-ENGINE-2235).
 func castUnitHealRefusal(target Entity, rule SpellRule) string {
 	if rule.Restorative {
 		if !spellTargetable(target, rule) {

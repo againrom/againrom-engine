@@ -29,7 +29,7 @@ func shWorld(t *testing.T, sched [][]sim.Command) *mapWorld {
 	rule := sim.SpellRule{ID: 5, ManaCost: 1, School: 1, MaxRange: 6, TargetsUnit: true,
 		Defensive: true, SpellDuration: 4, EffectKind: sim.EffectProtectionFire,
 		EffectMode: sim.EffectDuration}
-	caster := sim.Entity{ID: shCaster, X: 3, Y: 3, HP: 100, MaxHP: 100,
+	caster := sim.Entity{ID: shCaster, X: 3, Y: 3, HP: 100, MaxHP: 100, Humanoid: true,
 		Mana: 100, MaxMana: 100, Mind: 60, KnownSpells: 1 << 5, TokenSize: 1,
 		Protection: [5]int32{shBaseFire, 0, 0, 0, 0},
 		Resistance: [5]uint8{40, 3, 20, 60, 80}}

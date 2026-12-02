@@ -112,6 +112,7 @@ func supportCasts(t *testing.T, w *World, n int) []CastEvent {
 func TestSecondGameSupportOrderCasterHealsThenShieldsThenHealsAnAlly(t *testing.T) {
 	w, shield, heal := computerSupportFixture(t, true, SelfSlot, 0, 60, true, true, 3)
 	w.entities[0].HP, w.entities[1].HP = 50, 50
+	w.entities[0].HealthRegenPeriod, w.entities[1].HealthRegenPeriod = 100, 100
 	first := map[[2]uint16]int{}
 	for k, ev := range supportCasts(t, w, 150) {
 		key := [2]uint16{ev.Spell, uint16(ev.Target)}

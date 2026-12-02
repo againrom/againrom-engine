@@ -517,7 +517,7 @@ spell 26 arm 11 at 100: damage 117-234 range 6/6 duration 33/192/193 effect 1 1 
 spell 26 arm 11 at 101: damage 117-235 range 6/6 duration 33/193/194 effect 1 1 33 1 rays 7
 spell 26 arm 11 at 170: damage 180-360 range 8/8 duration 33/304/305 effect 1 1 33 1 rays 7
 spell 26 arm 11 at 200: damage 207-414 range 9/9 duration 33/352/353 effect 1 1 33 1 rays 7
-spell 26 arm 11 at 255: damage 256-513 range 11/11 duration 33/440/441 effect 1 1 33 1 rays 7
+spell 26 arm 11 at 255: damage 0-1 range 11/11 duration 33/440/441 effect 1 1 33 1 rays 7
 spell 27 arm 18 power 0: 0
 spell 27 arm 18 power 31: 1
 spell 27 arm 18 power 60: 30
@@ -537,7 +537,7 @@ spell 27 arm 18 at 100: damage 121-242 range 9/9 duration 189/189/225 effect 2 1
 spell 27 arm 18 at 101: damage 122-244 range 9/9 duration 193/193/226 effect 2 13 193 1 rays 7
 spell 27 arm 18 at 170: damage 186-373 range 11/11 duration 1064/1064/337 effect 2 20 1064 1 rays 7
 spell 27 arm 18 at 200: damage 214-429 range 12/12 duration 2233/2233/385 effect 2 23 2233 1 rays 7
-spell 27 arm 18 at 255: damage 266-532 range 14/14 duration 8683/8683/473 effect 2 28 8683 1 rays 7
+spell 27 arm 18 at 255: damage 10-20 range 14/14 duration 8683/8683/473 effect 2 28 8683 1 rays 7
 spell 28 arm 27 power 0: 0
 spell 28 arm 27 power 31: 1
 spell 28 arm 27 power 60: 30
@@ -557,7 +557,7 @@ spell 28 arm 27 at 100: damage 125-251 range 12/12 duration 378/378/1 effect 10 
 spell 28 arm 27 at 101: damage 126-253 range 12/12 duration 387/387/1 effect 10 100 387 1 rays 7
 spell 28 arm 27 at 170: damage 193-386 range 14/14 duration 2129/2129/1 effect 10 156 2129 1 rays 7
 spell 28 arm 27 at 200: damage 222-444 range 15/15 duration 4466/4466/1 effect 10 180 4466 1 rays 7
-spell 28 arm 27 at 255: damage 275-551 range 17/17 duration 17367/17367/1 effect 10 224 17367 1 rays 7
+spell 28 arm 27 at 255: damage 19-39 range 17/17 duration 17367/17367/1 effect 10 224 17367 1 rays 7
 spell 29 arm 28 power 0: 0
 spell 29 arm 28 power 31: 1
 spell 29 arm 28 power 60: 30
@@ -577,4 +577,4 @@ spell 29 arm 28 at 100: damage 130-260 range 0/0 duration 567/567/193 effect 0 -
 spell 29 arm 28 at 101: damage 131-262 range 0/0 duration 581/581/194 effect 0 -7 581 1 rays 7
 spell 29 arm 28 at 170: damage 200-400 range 0/0 duration 3193/3193/305 effect 0 -12 3193 1 rays 7
 spell 29 arm 28 at 200: damage 230-460 range 0/0 duration 6699/6699/353 effect 0 -14 6699 1 rays 7
-spell 29 arm 28 at 255: damage 285-570 range 0/0 duration 26051/26051/441 effect 0 -18 26051 1 rays 7
+spell 29 arm 28 at 255: damage 29-58 range 0/0 duration 26051/26051/441 effect 0 -18 26051 1 rays 7

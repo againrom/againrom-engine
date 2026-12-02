@@ -9,9 +9,12 @@ type areaArm struct {
 	layer int8
 	// blocks: an occupied slot of this layer blocks its cell (TERR-STRUCT-078).
 	blocks bool
-	// clears: layer arms whose cells a landing takes; yieldsTo: one it skips.
+	// clears: layer arms whose cells a landing takes; yieldsTo: one it skips;
+	// cancels: opposite layer arm that removes both layers on overlapping cells
+	// (MAGIC-488, R2-ENGINE-794).
 	clears   []uint16
 	yieldsTo uint16
+	cancels  uint16
 	// stages and stage: the staged program's count and offsets (MAGIC-RING-048).
 	stages int
 	stage  func(w *World, e cellEffect, stage int) [][2]int32
@@ -55,8 +58,8 @@ var areaArms = [...]areaArm{
 	{arm: 8, layer: 2, clears: []uint16{8}, yieldsTo: 3, poison: true,
 		overlay: areaOverlay{drawn: true, slot: 3, secondPass: true}},
 	{arm: 9, layer: noAreaLayer, stages: 6, stage: acidStreamStage, firstStageDelay: 1},
-	{arm: 12, layer: 4, clears: []uint16{12, 17}, unattributed: true, heldToNextPulse: true},
-	{arm: 17, layer: 5, clears: []uint16{12, 17}, blow: true, heldToNextPulse: true},
+	{arm: 12, layer: 4, clears: []uint16{12, 17}, cancels: 17, unattributed: true, heldToNextPulse: true},
+	{arm: 17, layer: 5, clears: []uint16{12, 17}, cancels: 12, blow: true, heldToNextPulse: true},
 	{arm: 19, layer: 3, blocks: true, clears: []uint16{19}, inert: true, unattributed: true,
 		overlay: areaOverlay{drawn: true, slot: 1}},
 	{arm: 21, layer: noAreaLayer, stages: 32, stage: meteorStormStage, firstStageDelay: 1, draws: true},

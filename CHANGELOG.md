@@ -30,6 +30,10 @@ modder or developer can notice gets no entry.
 - [BASE] A computer unit standing alone that is struck from beyond its sight now sees the units on the cell the blow came from for twenty-one scans and strikes one within its reach; this scan itself never walks the unit to the cell, though a unit in a group may still walk toward the attacker as before.
 - [ROM2] A script's Guard and area defence order now resets each member's orders and holds it at its own cell, and selecting the patrol programme restarts its step count.
 - [BASE] Saving a game no longer fails on the update a fallen body that a fighter was still attacking rots away.
+- [ROM2] Scaled spell damage and Poison Cloud now chop fractions toward zero through the same rounding as the first game, and negative Astral or Earth resistance now raises Drain Life and Stone Curse duration instead of stopping at zero.
+- [BASE] Fire Arrow now deals no damage to units without an owner, elemental protection spells no longer raise live elemental resistance on non-humanoid units, and Heal now skips units with no health regeneration (such as catapults and ballistas) and caps healing at missing health.
+- [BASE] Prismatic Spray read from a scroll now takes its ray count from the signed item power word, and Poison Cloud and the status durations read it signed, and fires its whole ray fan when the cast begins instead of waiting until wind-up ends.
+- [BASE] Light and Darkness now cancel each other on overlapping tiles, Poison Cloud and other ground clouds skip blocked building tiles while still covering passable footprint tiles, and a Fire Ball with zero damage spread hits units without clearing Poison Cloud or, in the second game by its research and in the first by an owner choice, scorching the ground.
 
 ### For map makers and modders
 

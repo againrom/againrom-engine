@@ -245,6 +245,9 @@ func effectLanding(e Entity, kind EffectKind, amount int32) (Entity, int32, bool
 		e.Absorption += amount
 		return e, amount, true
 	case EffectProtectionFire, EffectProtectionWater, EffectProtectionAir, EffectProtectionEarth:
+		if !e.Humanoid {
+			return e, 0, false
+		}
 		k := int(kind - EffectProtectionFire)
 		before := e.Protection[k]
 		v := before + amount

@@ -184,6 +184,7 @@ func TestGroupSpeedReadingDoesNotWrapAfterASpeedFloorMiss(t *testing.T) {
 // recompute's own 95.
 func TestProtectionSurvivesARecomputeWhileClampedThenExpiresToTheNewBase(t *testing.T) {
 	victim := spEnt(2, 3, 2)
+	victim.Humanoid = true
 	victim.Protection[0] = 80
 	w := hlWorld(t, 0x1105, Relations{}, nil, victim)
 

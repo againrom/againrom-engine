@@ -21,7 +21,7 @@ func computerHealWorld(t *testing.T, second bool, control uint32, healHostile bo
 		heal = secondRow(heal)
 	}
 	mage := spMage(1, 2, 2, 30, 60, 60, 1<<heal.ID)
-	mage.Owner, mage.Book.State = healCasterOwner, BookPresent
+	mage.Owner, mage.Book.State, mage.HealthRegenPeriod = healCasterOwner, BookPresent, 100
 	mage.Book.Slots[heal.ID-1] = BookSpell{Range: 6, Defensive: 1, ManaCost: 3}
 	var script *Script
 	if second {
@@ -63,7 +63,7 @@ func computerHealWorld(t *testing.T, second bool, control uint32, healHostile bo
 
 func woundedOf(id EntityID, owner uint32, x int32) Entity {
 	e := spEnt(id, x, 2)
-	e.Owner, e.HP = owner, 40
+	e.Owner, e.HP, e.HealthRegenPeriod = owner, 40, 100
 	return e
 }
 

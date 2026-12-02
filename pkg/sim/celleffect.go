@@ -295,7 +295,7 @@ func (w *World) areaLandingRefusal(rule SpellRule, power uint16, x, y int32) str
 	if mode == areaModeRing && ringStageCount(rule.arm()) == 0 {
 		return "row selects a staged program its spell id has none of"
 	}
-	if spellDurationOf(w.spellRow(), w.rules, rule, int32(power), durationArea) == 0 {
+	if spellDurationOf(w.spellRow(), w.rules, rule, areaPowerWord(power), durationArea) == 0 {
 		return "area lifetime is zero"
 	}
 	if issue := w.areaPaintIssue(rule, x, y); issue != "" {
@@ -320,7 +320,7 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 		}
 		w.queueSpellDelivery(spellDelivery{Caster: caster, HasCaster: hasCaster,
 			FromX: fromX, FromY: fromY, X: x, Y: y, Rule: rule,
-			Power: int32(power), AtCell: true, Facing: facing, FixedFacing: fixedFacing, aim: aim})
+			Power: areaPowerWord(power), AtCell: true, Facing: facing, FixedFacing: fixedFacing, aim: aim})
 		return true
 	}
 	mode := areaModeFor(rule)
@@ -356,14 +356,9 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 	if mode == areaModeBlast {
 		cells := w.blastCellsInMap(x, y, int32(rule.Radius))
 		e.Cells = canonicalCells(cells)
-		w.resolveLayerConflicts(&e)
-		release := w.holdLayerCosts()
-		for _, key := range e.Cells {
-			w.recomputeSavedCell(key)
-			w.deleteEmptyAreaCell(key)
+		if w.blastHasPositiveSpread(e, rule) {
+			w.clearBlastLayers(&e)
 		}
-		release()
-		w.refreshSavedPlaneBlocks()
 		w.applyAreaCells(e, rule, cells)
 		if rowIDBursts(rule.ID) {
 			w.releaseFireBallBursts(anchorX, anchorY, int32(rule.Radius), w.casterOwner(caster, hasCaster))
@@ -373,7 +368,7 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 	if mode == areaModeRing {
 		// An actor inserts after the area pass (MAGIC-463, R2-ENGINE-812).
 		// The arm's delay keeps stage zero for the next area update.
-		e.Remaining = spellDurationOf(w.spellRow(), w.rules, rule, int32(power), durationArea)
+		e.Remaining = spellDurationOf(w.spellRow(), w.rules, rule, areaPowerWord(power), durationArea)
 		e.Phase = 0
 		if ringStageDelay(rule.arm()) == 0 {
 			cells := w.ringStageCells(e, 0)
@@ -386,7 +381,7 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 	// A cloud stores the raw counter V0, while areaLife reports the V0+1
 	// ticks over which the record is observed and removed. areaLandingRefusal
 	// has already rejected a wrapped zero life, so the subtraction is defined.
-	e.Remaining = spellDurationOf(w.spellRow(), w.rules, rule, int32(power), durationArea) - 1
+	e.Remaining = spellDurationOf(w.spellRow(), w.rules, rule, areaPowerWord(power), durationArea) - 1
 	if current != nil {
 		e.Remaining = current.Remaining
 	}
@@ -395,14 +390,7 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 	// tables and 3 through the diamond walk. Both shipped distribution-4 rows
 	// are walls — `wall_of_fire` (3) and `wall_of_earth` (19) — and forking on
 	// id 19 gave Wall of Fire a 25-cell diamond.
-	if rule.Distribution == distributionWall {
-		e.Cells = w.wallCells(x, y, e.Direction)
-		if areaArmBlocks(rule.arm()) {
-			e.Cells = w.skipOccupiedGround(e.Cells)
-		}
-	} else {
-		e.Cells = w.diamondCells(x, y, int32(rule.Radius))
-	}
+	e.Cells = w.cloudPaintCells(rule, x, y, e.Direction, int32(rule.Radius))
 	w.resolveLayerConflicts(&e)
 	w.scorchCells(rule.arm(), e.Cells)
 	return w.addAreaEffect(e)
@@ -662,20 +650,8 @@ func (w *World) wallCells(cx, cy int32, d uint8) []uint16 {
 	return w.cellsWhere(p)
 }
 
-// skipOccupiedGround drops the cells Wall of Earth refuses.
-//
-// `MAGIC-WALLEARTH-042`: the per-cell add tests the cell record's `+0x4` slot
-// for id 0x13 only and skips the cell when it is non-null. That slot takes an
-// actor of movement domain 1 or 2 (`TERR-CELLREC-146`), which is this build's
-// layer 0 — ground and ghost — so a flyer overhead does not refuse a cell and a
-// body lying on one does. Refusing on "any ground-layer occupant present" is
-// unaffected by R3-A2 below: whether the slot decodes as one actor or this
-// build widens it to several, an occupied cell is occupied either way.
-//
-// IT IS THE FOOTPRINT AND NOT THE ANCHOR. An actor's pointer is stored in every
-// cell of its n x n footprint and the entry is all-or-nothing
-// (`TERR-FOOTPRINT-147`), so a cell inside a large unit holds that unit. Testing
-// `e.X == x && e.Y == y` painted six wall cells inside a live 3x3 unit.
+// skipOccupiedGround drops cells carrying a ground or ghost footprint
+// (MAGIC-WALLEARTH-042, TERR-CELLREC-146, TERR-FOOTPRINT-147).
 func (w *World) skipOccupiedGround(cells []uint16) []uint16 {
 	out := cells[:0]
 	for _, k := range cells {
@@ -685,6 +661,59 @@ func (w *World) skipOccupiedGround(cells []uint16) []uint16 {
 		}
 	}
 	return out
+}
+
+// cloudCellBlockedByStructure reports a structure tile with plane bit 0x04 set (MAGIC-489, R2-ENGINE-793).
+func (w *World) cloudCellBlockedByStructure(key uint16) bool {
+	i, ok := w.structureSlots[key]
+	if !ok || i < 0 {
+		return false
+	}
+	if w.savedCellPlanes != nil {
+		return w.savedCellPlanes.Static[key]&4 != 0
+	}
+	b := w.structures[i]
+	return b.Blocking&footprintBit(b, key) != 0
+}
+
+func (w *World) skipBlockedStructures(cells []uint16) []uint16 {
+	out := cells[:0]
+	for _, k := range cells {
+		if !w.cloudCellBlockedByStructure(k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// cloudPaintCells is the shared cloud-layer cell painter (MAGIC-489, R2-ENGINE-793).
+func (w *World) cloudPaintCells(rule SpellRule, x, y int32, dir uint8, radius int32) []uint16 {
+	var cells []uint16
+	if rule.Distribution == distributionWall {
+		cells = w.wallCells(x, y, dir)
+		if areaArmBlocks(rule.arm()) {
+			cells = w.skipOccupiedGround(cells)
+		}
+	} else {
+		cells = w.diamondCells(x, y, radius)
+	}
+	return w.skipBlockedStructures(cells)
+}
+
+// blastHasPositiveSpread gates blast conflict removal and scorch (MAGIC-490, R2-ENGINE-2231).
+func (w *World) blastHasPositiveSpread(e cellEffect, rule SpellRule) bool {
+	if e.Current != nil {
+		p := &e.Current.Payload
+		return p.Class == "Effect_DirectDamage" && p.DirectDamage[20] > 0
+	}
+	if !rule.Damaging {
+		return false
+	}
+	_, spread := w.spellRow().damageUnder(w.rules, rule, areaPowerWord(e.Power))
+	if !w.spellRow().wholeDamageColumns(rule) {
+		spread = int64(uint8(spread))
+	}
+	return spread > 0
 }
 
 // cellLayerOccupants is every actor covering (x, y) that would reach a cell
@@ -778,10 +807,11 @@ func containsKey(a []uint16, k uint16) bool {
 }
 
 func (w *World) resolveLayerConflicts(e *cellEffect) {
-	if !areaArmClearsLayers(w.spellArm(e.Spell)) {
+	arm := w.spellArm(e.Spell)
+	if !areaArmClearsLayers(arm) {
 		return
 	}
-	if under, ok := areaArmYieldsTo(w.spellArm(e.Spell)); ok {
+	if under, ok := areaArmYieldsTo(arm); ok {
 		kept := e.Cells[:0]
 		for _, key := range e.Cells {
 			if !w.areaLayerPresent(key, under) {
@@ -790,9 +820,17 @@ func (w *World) resolveLayerConflicts(e *cellEffect) {
 		}
 		e.Cells = kept
 	}
+	var cancelled []uint16
+	if opp := areaRow(arm).cancels; opp != 0 {
+		for _, key := range e.Cells {
+			if w.areaLayerPresent(key, opp) {
+				cancelled = append(cancelled, key)
+			}
+		}
+	}
 	for i := range w.effects {
 		old := &w.effects[i]
-		if old.Mode != areaModeCloud || !areaLayerConflict(w.spellArm(e.Spell), w.spellArm(old.Spell)) {
+		if old.Mode != areaModeCloud || !areaLayerConflict(arm, w.spellArm(old.Spell)) {
 			continue
 		}
 		kept := old.Cells[:0]
@@ -805,11 +843,38 @@ func (w *World) resolveLayerConflicts(e *cellEffect) {
 	}
 	for _, key := range e.Cells {
 		for layer, spell := range areaLayerSpells {
-			if areaLayerConflict(w.spellArm(e.Spell), spell) {
+			if areaLayerConflict(arm, spell) {
 				w.clearSavedAreaLayer(key, layer)
 			}
 		}
 	}
+	if len(cancelled) != 0 {
+		kept := e.Cells[:0]
+		for _, key := range e.Cells {
+			if !containsKey(cancelled, key) {
+				kept = append(kept, key)
+			}
+		}
+		e.Cells = kept
+		if w.savedCellPlanes != nil {
+			w.recomputeLayerCells(cancelled)
+		}
+	}
+}
+
+func (w *World) clearBlastLayers(e *cellEffect) {
+	w.resolveLayerConflicts(e)
+	w.recomputeLayerCells(e.Cells)
+}
+
+func (w *World) recomputeLayerCells(keys []uint16) {
+	release := w.holdLayerCosts()
+	for _, key := range keys {
+		w.recomputeSavedCell(key)
+		w.deleteEmptyAreaCell(key)
+	}
+	release()
+	w.refreshSavedPlaneBlocks()
 }
 
 // sacrificeDamage is Fire Sacrifice's pair from the caster's signed HP and
@@ -832,8 +897,10 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 		w.applySavedAreaPayload(d, SavedSpellEffect{AE44: &e.Current.Payload}, cells, caster...)
 		return
 	}
-	w.scorchCells(rule.arm(), cells)
-	power := int32(e.Power)
+	if e.Mode != areaModeBlast || w.blastHasPositiveSpread(e, rule) {
+		w.scorchCells(rule.arm(), cells)
+	}
+	power := areaPowerWord(e.Power)
 	if e.DamageMin != 0 || e.DamageMax != 0 {
 		rule.DamageMin, rule.DamageMax, rule.Damaging = e.DamageMin, e.DamageMax, true
 		// Fire Sacrifice's stored pair is the constructed damage object,
@@ -1068,3 +1135,6 @@ func (w *World) setCellEffectTime(x, y, spell, duration int32) {
 	// here, so the arm leaves the same state whatever order its writes happen
 	// in. Nothing between here and that pass reads an area effect at all.
 }
+
+// areaPowerWord reads an area's stored power word as signed.
+func areaPowerWord(p uint16) int32 { return int32(int16(p)) }

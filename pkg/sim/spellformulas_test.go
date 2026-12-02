@@ -28,7 +28,7 @@ func TestFormulasWithoutTablesAreTheOriginalArithmetic(t *testing.T) {
 	r := Rules{}
 	rule := SpellRule{ID: 24, DamageMin: 4, DamageMax: 9, MaxRange: 7, SpellDuration: 5}
 	for _, power := range []int32{0, 29, 30, 100, 101, 255} {
-		wb, ws := spellDamage(4, 9, power)
+		wb, ws := SpellColumnDamage(4, 9, power)
 		if gb, gs := testRowOf(true).damageUnder(r, rule, power); gb != wb || gs != ws {
 			t.Errorf("damage at %d: %d %d, want %d %d", power, gb, gs, wb, ws)
 		}

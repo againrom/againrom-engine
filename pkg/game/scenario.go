@@ -373,6 +373,8 @@ type HeadlessUnitSpec struct {
 	// aimed at, so a scenario that could not author it could not drive one.
 	MaxHP int32 `json:"max_hp,omitempty"`
 
+	HealthRegen int32 `json:"health_regen,omitempty"`
+
 	Damage     int32 `json:"damage,omitempty"`
 	ScanRange  uint8 `json:"scan_range,omitempty"`
 	AlwaysHits bool  `json:"always_hits,omitempty"`
@@ -470,7 +472,7 @@ func (w *HeadlessWorldSpec) Build() (*PlayWorld, error) {
 		// An authored unit states only what its scenario measures; every
 		// other field keeps its zero.
 		ents = append(ents, sim.NewActor(sim.ActorDefinition{
-			HP: u.HP, MaxHP: headlessMaxHP(u), DamageBase: u.Damage,
+			HP: u.HP, MaxHP: headlessMaxHP(u), HealthRegenPeriod: u.HealthRegen, DamageBase: u.Damage,
 			ScanRange: u.ScanRange, AlwaysHits: u.AlwaysHits,
 			Mana: u.Mana, MaxMana: u.MaxMana, Mind: u.Mind,
 			KnownSpells: known, AutoSpell: u.Autocast,

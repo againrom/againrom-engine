@@ -284,6 +284,7 @@ func TestCadence1045InsufficientManaSeparatesOneShotAndRetainedProducers(t *test
 		caster := acCaster(1, 0, 0, 0, 1<<6, 6)
 		first, second := spEnt(2, 2, 0), spEnt(3, 4, 0)
 		first.HP, second.HP = 20, 30
+		first.HealthRegenPeriod, second.HealthRegenPeriod = 100, 100
 		w := hlWorld(t, 1045, Relations{}, []SpellRule{hlHeal()}, caster, first, second)
 		Step(w, nil)
 		if len(w.bookCasts) != 0 {

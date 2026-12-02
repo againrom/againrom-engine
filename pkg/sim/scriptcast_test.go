@@ -292,6 +292,9 @@ func TestAUnitCastAppliesTheTwoArmsThisBuildHasAndNothingElse(t *testing.T) {
 			w := scWorld(t, fireOnce(t, []ScriptInstant{unitNode(1, 1, tc.spell, 0, scTarget)}, 0))
 			ti := indexOfEntity(w.entities, scTarget)
 			w.entities[ti].HP = tc.start
+			if tc.spell == scHealSpell {
+				w.entities[ti].HealthRegenPeriod = 100
+			}
 			before := entityCopies(w)
 
 			scPass(t, w)

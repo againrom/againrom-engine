@@ -47,7 +47,7 @@ func TestAnElvenScrollRowBuildsAScrollWhoseCardNamesItsSpell(t *testing.T) {
 	if want := scrollUseCast(scrollUseElven, 1000, 100); !sim.ItemEqual(elven, want) || elven.Price != want.Price {
 		t.Fatalf("Elven Scroll row built %+v, want %+v", elven, want)
 	}
-	if id, power, ok := sim.ScrollSpell(elven); !ok || id != 1 || power != 100 {
+	if id, power, ok := sim.ScrollSpell(elven); !ok || id != 1 || power.Signed != 100 {
 		t.Fatalf("Elven Scroll reads spell %d power %d ok %v, want spell 1 at 100", id, power, ok)
 	}
 	card := itemInstanceInfoLines(elven, table, words)

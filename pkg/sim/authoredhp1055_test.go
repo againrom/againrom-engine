@@ -32,7 +32,7 @@ func TestAuthoredBodyRevivesOnceWithoutDroppingEquipmentAndRoundTrips(t *testing
 	heal := hlHeal()
 	caster := spMage(1, 2, 2, 30, 50, 50, 1<<heal.ID)
 	body := spEnt(2, 3, 3)
-	body.HP, body.Defence = 0, 40
+	body.HP, body.Defence, body.HealthRegenPeriod = 0, 40, 100
 	PrepareAuthoredBody(&body)
 	PrepareAuthoredBody(&body)
 	if body.Defence != 20 {
@@ -147,7 +147,7 @@ func TestDwellExpiredAuthoredBodyBlocksAMoverThroughRestoration(t *testing.T) {
 			caster := spMage(1, 4, 0, 30, 50, 50, 1<<heal.ID)
 			mover := spEnt(2, 1, 0)
 			body := spEnt(3, 2, 0)
-			body.HP, body.DyingTime = 0, 1
+			body.HP, body.DyingTime, body.HealthRegenPeriod = 0, 1, 100
 			PrepareAuthoredBody(&body)
 
 			w, err := NewSpelledWorld(0x1055, Bounds{Width: 5, Height: 1}, ModeCanonical,

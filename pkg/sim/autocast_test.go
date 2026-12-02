@@ -8,7 +8,9 @@ import (
 func TestIdleAutocastDoesNotAllocateSight(t *testing.T) {
 	caster := acCaster(1, 2, 2, 50, 1<<6, 6)
 	caster.HP = caster.MaxHP
-	w := hlWorld(t, 29, Relations{}, []SpellRule{hlHeal()}, caster, spEnt(2, 3, 3))
+	patient := spEnt(2, 3, 3)
+	patient.HealthRegenPeriod = 100
+	w := hlWorld(t, 29, Relations{}, []SpellRule{hlHeal()}, caster, patient)
 	before := hlBytes(t, w)
 	allocs := testing.AllocsPerRun(20, func() {
 		if id, ok := w.autoCastTarget(0, hlHeal()); ok {
@@ -119,9 +121,9 @@ func TestARestorativeAutocastUsesStableRangeOrdering(t *testing.T) {
 	t.Run("the nearest eligible ally", func(t *testing.T) {
 		caster := acCaster(1, 2, 2, 50, 1<<6, 6)
 		lightly := spEnt(2, 3, 3)
-		lightly.HP = 90
+		lightly.HP, lightly.HealthRegenPeriod = 90, 100
 		badly := spEnt(3, 4, 4)
-		badly.HP = 20
+		badly.HP, badly.HealthRegenPeriod = 20, 100
 		w := hlWorld(t, 29, Relations{}, []SpellRule{hlHeal()}, caster, lightly, badly)
 
 		spRunUnbidden(w)
@@ -137,9 +139,9 @@ func TestARestorativeAutocastUsesStableRangeOrdering(t *testing.T) {
 	t.Run("the lower id when two are equally hurt", func(t *testing.T) {
 		caster := acCaster(1, 2, 2, 50, 1<<6, 6)
 		first := spEnt(2, 3, 3)
-		first.HP = 50
+		first.HP, first.HealthRegenPeriod = 50, 100
 		second := spEnt(3, 4, 4)
-		second.HP = 50
+		second.HP, second.HealthRegenPeriod = 50, 100
 		w := hlWorld(t, 29, Relations{}, []SpellRule{hlHeal()}, caster, first, second)
 
 		spRunUnbidden(w)
@@ -154,7 +156,9 @@ func TestARestorativeAutocastUsesStableRangeOrdering(t *testing.T) {
 
 	t.Run("nothing at all when every ally is at full health", func(t *testing.T) {
 		caster := acCaster(1, 2, 2, 50, 1<<6, 6)
-		w := hlWorld(t, 29, Relations{}, []SpellRule{hlHeal()}, caster, spEnt(2, 3, 3))
+		patient := spEnt(2, 3, 3)
+		patient.HealthRegenPeriod = 100
+		w := hlWorld(t, 29, Relations{}, []SpellRule{hlHeal()}, caster, patient)
 
 		Step(w, nil)
 
@@ -169,7 +173,7 @@ func TestARestorativeAutocastUsesStableRangeOrdering(t *testing.T) {
 	t.Run("the installed defensive bit does not turn Heal into a self-only buff", func(t *testing.T) {
 		caster := acCaster(1, 2, 2, 50, 1<<6, 6)
 		hurt := spEnt(2, 3, 2)
-		hurt.HP = 40
+		hurt.HP, hurt.HealthRegenPeriod = 40, 100
 		heal := hlHeal()
 		heal.Defensive = true
 		w := hlWorld(t, 31, Relations{}, []SpellRule{heal}, caster, hurt)
@@ -191,7 +195,7 @@ func TestIdleHealUsesOwnerAllianceNeutralPriority(t *testing.T) {
 	}
 	wounded := func(id EntityID, owner uint32, x int32) Entity {
 		e := spEnt(id, x, 2)
-		e.Owner, e.HP = owner, 40
+		e.Owner, e.HP, e.HealthRegenPeriod = owner, 40, 100
 		return e
 	}
 
@@ -255,7 +259,7 @@ func TestNearbyHostilityAloneDoesNotMakeAnIdleMageParticipateInBattle(t *testing
 	caster := acCaster(1, 2, 2, 50, 1<<6, 0)
 	caster.Owner = 1
 	hurt := spEnt(2, 3, 2)
-	hurt.Owner, hurt.HP = 1, 40
+	hurt.Owner, hurt.HP, hurt.HealthRegenPeriod = 1, 40, 100
 	hostile := spEnt(3, 2, 4)
 	hostile.Owner = 2
 	w := hlWorld(t, 71, acEnemies(t), []SpellRule{hlHeal()}, caster, hurt, hostile)

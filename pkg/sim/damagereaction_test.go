@@ -185,7 +185,7 @@ func TestAttackNoticeDoesNotOverrideStandGroundOrHealing(t *testing.T) {
 		t.Fatal("notice bypassed stand-ground reach")
 	}
 	w, _ = distantSpellWorld(t)
-	w.entities[1].HP = 100
+	w.entities[1].HP, w.entities[1].HealthRegenPeriod = 100, 100
 	if !w.ordinaryEffect(0, 1, SpellRule{ID: 12, TargetsUnit: true, Restorative: true, DamageMin: 4, DamageMax: 4}, 0) {
 		t.Fatal("heal did not apply")
 	}

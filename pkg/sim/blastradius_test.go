@@ -97,6 +97,7 @@ func TestBlastBurstsCoverTheClippedSquareAndStayBounded(t *testing.T) {
 	for _, at := range [][2]int32{{0, 0}, {5, 11}, {15, 15}, {8, 8}} {
 		for _, r := range []uint8{3, 6, 9, 20, 255} {
 			rule := blastRule(r)
+			rule.DamageMax = 12
 			w := blastWorld(t, 16, 16, rule, caster)
 			w.landAreaFacing(rule, 0, 1, true, 2, 2, at[0], at[1], 0, false, nil)
 			got := burstCells(w)
@@ -129,6 +130,7 @@ func TestBlastScorchesExactlyTheCoveredCells(t *testing.T) {
 	for _, at := range [][2]int32{{0, 0}, {12, 3}, {8, 8}} {
 		for _, r := range []uint8{1, 4, 255} {
 			rule := blastRule(r)
+			rule.DamageMax = 12
 			w := blastWorld(t, 16, 16, rule, caster)
 			w.landAreaFacing(rule, 0, 1, true, 2, 2, at[0], at[1], 0, false, nil)
 			want := wantBlastCells(16, 16, at[0], at[1], int32(r))
@@ -169,6 +171,7 @@ func TestBlastHitsCasterAndAlliesOncePerCoveredCell(t *testing.T) {
 func TestBlastAtTheWidestRadiusOnTheLargestMapIsBounded(t *testing.T) {
 	caster := effectMage(1, 100, 100, 1<<fireBallSpell)
 	rule := blastRule(255)
+	rule.DamageMax = 12
 	var ents []Entity
 	ents = append(ents, caster)
 	for i := int32(0); i < 200; i++ {
@@ -193,6 +196,7 @@ func TestBlastAtTheWidestRadiusOnTheLargestMapIsBounded(t *testing.T) {
 func TestWideBlastSurvivesTheByteFormInFlightAndDuringItsBursts(t *testing.T) {
 	w, r := burstWorld(t)
 	r.Radius = 255
+	r.DamageMax = 10
 	if !w.landArea(r, 0, 1, true, 1, 1, 8, 8, nil) {
 		t.Fatal("area preparation")
 	}
@@ -235,6 +239,7 @@ func TestInstalledRadiusBlastOnA256MapWrapsAsTheByteWalkDoes(t *testing.T) {
 		caster := effectMage(1, 100, 100, 1<<fireBallSpell)
 		opposite := spEnt(2, (at[0]+255)%256, (at[1]+255)%256)
 		rule := blastRule(1)
+		rule.DamageMax = 12
 		w := blastWorld(t, 256, 256, rule, caster, opposite)
 		w.landAreaFacing(rule, 0, 1, true, 100, 100, at[0], at[1], 0, false, nil)
 		var want []uint16

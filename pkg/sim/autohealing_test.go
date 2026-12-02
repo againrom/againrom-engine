@@ -117,7 +117,7 @@ func TestAutoHealing1191NativeRoundTripAndAbsentDefault(t *testing.T) {
 	caster := acCaster(1, 2, 2, 51, 1<<6, 0)
 	caster.Owner, caster.MaxMana = SelfSlot, 100
 	hurt := spEnt(2, 3, 3)
-	hurt.Owner, hurt.HP = SelfSlot, 30
+	hurt.Owner, hurt.HP, hurt.HealthRegenPeriod = SelfSlot, 30, 100
 	w := hlWorld(t, 17, acEnemies(t), []SpellRule{hlHeal()}, caster, hurt)
 	old, err := w.MarshalBinary()
 	if err != nil || old[0] != 95 {

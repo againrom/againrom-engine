@@ -13,7 +13,7 @@ func haWorld(t *testing.T, mageKnows uint32, mageWeaponSpell uint16) *World {
 	mage.Owner = SelfSlot
 	mage.WeaponSpell = mageWeaponSpell
 	hurt := spEnt(3, 4, 2)
-	hurt.Owner, hurt.HP = SelfSlot, 40
+	hurt.Owner, hurt.HP, hurt.HealthRegenPeriod = SelfSlot, 40, 100
 	hostile := spEnt(4, 14, 2)
 	hostile.Owner = 2
 	rel := engRel(t, [3]uint32{SelfSlot, 2, relationHostile}, [3]uint32{2, SelfSlot, relationHostile})

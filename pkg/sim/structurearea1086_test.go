@@ -151,7 +151,7 @@ func TestBlastVisitOrderAndRingInsetAreDistinct(t *testing.T) {
 
 func TestAreaDirectDamageAndOrdinaryAttachmentStayDistinct(t *testing.T) {
 	cells := []uint16{0x0a0a, 0x0a0b, 0x0b0a, 0x0b0b}
-	big := Entity{ID: 1, X: 10, Y: 10, HP: 100, MaxHP: 100, TokenSize: 2}
+	big := Entity{ID: 1, X: 10, Y: 10, HP: 100, MaxHP: 100, TokenSize: 2, Humanoid: true}
 	w := structureAreaWorld(t, nil, big)
 	w.applyAreaCells(cellEffect{Mode: areaModeRing}, SpellRule{ID: 9, Damaging: true, DamageMin: 10, DamageMax: 10}, cells)
 	if got := w.entities[0].HP; got != 60 {

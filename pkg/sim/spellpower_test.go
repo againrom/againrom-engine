@@ -202,6 +202,7 @@ func TestCastAtPower255AttachesTheSegmentedAndSaturatedDurations(t *testing.T) {
 		{28, 65535, -18},
 	} {
 		victim := spEnt(2, 3, 2)
+		victim.Humanoid = true
 		victim.Speed, victim.TokenSize = 30, 1
 		w := hlWorld(t, 0x1323, Relations{}, spPowerRows(), spPowerCaster(tc.spell), victim)
 		spRunCast(w, Cast(1, 2, SpellID(tc.spell)))

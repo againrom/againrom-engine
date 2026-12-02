@@ -127,6 +127,7 @@ func TestUndyingAtNegativeHealthIsAttackedAndHealed(t *testing.T) {
 		t.Fatalf("the attacked undying unit: hp %d alive %v decay %d", e.HP, e.Alive(), e.Decay)
 	}
 	before := e.HP
+	w.entities[indexOfEntity(w.entities, 1)].HealthRegenPeriod = 100
 	w.applySpellHealing(indexOfEntity(w.entities, 1), SpellRule{DamageMin: 5, DamageMax: 5}, 0)
 	if h := w.entities[indexOfEntity(w.entities, 1)]; h.HP <= before || !h.Alive() || h.Decay != DecayNone {
 		t.Fatalf("the healed undying unit: hp %d -> %d alive %v decay %d", before, h.HP, h.Alive(), h.Decay)

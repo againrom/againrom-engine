@@ -484,8 +484,8 @@ func TestAC7DamageRisesWithTheSchoolsLevel(t *testing.T) {
 		t.Fatalf("fixture: power did not rise with level (%d vs %d)", lowPower, highPower)
 	}
 
-	lowBase, lowSpread := spellDamage(4, 8, lowPower)
-	highBase, highSpread := spellDamage(4, 8, highPower)
+	lowBase, lowSpread := SpellColumnDamage(4, 8, lowPower)
+	highBase, highSpread := SpellColumnDamage(4, 8, highPower)
 	if !(highBase >= lowBase && highBase+highSpread > lowBase+lowSpread) {
 		t.Errorf("damage did not rise with the school's level: low [%d,%d] high [%d,%d]",
 			lowBase, lowBase+lowSpread, highBase, highBase+highSpread)

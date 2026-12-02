@@ -389,9 +389,9 @@ func TestAreaLayerConflictsAreDirectional(t *testing.T) {
 			t.Fatalf("freezing left fire cells standing: %+v", w.effects)
 		}
 	}
-	// A blast is not retained as a layer, but it still clears poison and
-	// freezing in every square cell it visits.
-	w.landArea(SpellRule{ID: 2, Area: true, Radius: 2}, 0, 0, false, 1, 2, 3, 2, nil)
+	// A blast with positive spread is not retained as a layer, and still
+	// clears poison and freezing in every square cell it visits.
+	w.landArea(SpellRule{ID: 2, Area: true, Radius: 2, Damaging: true, DamageMin: 7, DamageMax: 13}, 0, 0, false, 1, 2, 3, 2, nil)
 	for _, e := range w.effects {
 		if (e.Spell == 7 || e.Spell == 8) && len(e.Cells) != 0 {
 			t.Fatalf("fireball left conflicting cells standing: %+v", w.effects)

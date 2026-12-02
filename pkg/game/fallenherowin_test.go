@@ -39,7 +39,7 @@ func fallenHeroWinMission(t *testing.T) (*Mission, *mapWorld, *mapload.Table) {
 	mage := fallenHeroEntity(2, 30, 30, 8)
 	mage.HP, mage.MaxHP, mage.TypeID = 30, 30, sim.HeroTypeID(true, false)
 	mage.Mind, mage.MaxMana, mage.Mana, mage.KnownSpells, mage.ScanRange = 30, 100, 10, 1<<6, 19
-	ally := sim.Entity{ID: 3, X: 32, Y: 30, HP: 0, MaxHP: 50, DyingTime: 8, Owner: 5, TypeID: sim.HumanTypeID, Humanoid: true}
+	ally := sim.Entity{ID: 3, X: 32, Y: 30, HP: 0, MaxHP: 50, DyingTime: 8, HealthRegenPeriod: 10000, Owner: 5, TypeID: sim.HumanTypeID, Humanoid: true}
 	sim.PrepareAuthoredBody(&ally)
 	target := sim.Entity{ID: 4, X: 21, Y: 20, HP: 1_000_000, MaxHP: 1_000_000, DyingTime: 200, Owner: 3, XPValue: 4}
 	heal := sim.SpellRule{ID: 6, ManaCost: 10, School: 5, MaxRange: 6,

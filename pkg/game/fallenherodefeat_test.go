@@ -12,7 +12,7 @@ import (
 // dying time: 0 for a body with no dwell, 8 for a hero's Humans row.
 func fallenHeroEntity(id sim.EntityID, x, y, dyingTime int32) sim.Entity {
 	return sim.Entity{ID: id, Owner: sim.SelfSlot, X: x, Y: y, HP: 40, MaxHP: 40, DyingTime: dyingTime,
-		TypeID: sim.HumanTypeID, Humanoid: true}
+		HealthRegenPeriod: 10000, TypeID: sim.HumanTypeID, Humanoid: true}
 }
 
 // The K key is the fall: mapWorld.affect issues sim.Kill, which leaves health

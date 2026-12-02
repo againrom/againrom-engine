@@ -605,7 +605,7 @@ func TestSpellDamageAtZeroPowerReproducesTheDamageColumnsExactly(t *testing.T) {
 	for _, tc := range []struct{ dmin, dmax int32 }{
 		{4, 8}, {7, 13}, {1, 3}, {8, 16}, {10, 14}, {3, 5}, {5, 15}, {5, 25},
 	} {
-		base, spread := spellDamage(tc.dmin, tc.dmax, 0)
+		base, spread := SpellColumnDamage(tc.dmin, tc.dmax, 0)
 		if base != int64(tc.dmin) {
 			t.Errorf("spellDamage(%d,%d,0) base = %d, want %d", tc.dmin, tc.dmax, base, tc.dmin)
 		}
@@ -616,7 +616,7 @@ func TestSpellDamageAtZeroPowerReproducesTheDamageColumnsExactly(t *testing.T) {
 }
 
 func TestSpellDamageTruncatesTheDivisionExactly(t *testing.T) {
-	base, spread := spellDamage(5, 15, 45)
+	base, spread := SpellColumnDamage(5, 15, 45)
 	if base != 12 {
 		t.Errorf("spellDamage(5,15,45) base = %d, want exactly 12 (375/30 truncated)", base)
 	}

@@ -15,7 +15,7 @@ func midStrikeCastFront(t *testing.T) *FrontEnd {
 	f := castOrderFront(t)
 	actors := f.live.world.Entities()
 	actors[0].HP = 40
-	actors[0].HealthRegenPeriod, actors[1].HealthRegenPeriod = 0, 0
+	actors[0].HealthRegenPeriod, actors[1].HealthRegenPeriod = 10000, 10000
 	actors[0].AttackCharge, actors[0].AttackRelax, actors[0].Reach = 40, 30, 4
 	actors[0].DamageBase, actors[0].AlwaysHits = 5, true
 	actors = append(actors, sim.Entity{ID: 3, Owner: 2, TypeID: 1, X: 11, Y: 10, HP: 200, MaxHP: 200, Capacity: 300, TokenSize: 1, Absorption: 10})

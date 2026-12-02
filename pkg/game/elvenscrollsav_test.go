@@ -49,7 +49,7 @@ func TestAnElvenScrollOfATownFileBagEntersTheMissionAsAScroll(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("mission hero pack %v holds no Elven Scroll", bagLabels(items))
 	}
-	if id, power, ok := sim.ScrollSpell(items[i]); !ok || id != 1 || power != 100 || items[i].Price != elvenSavOld.Price {
+	if id, power, ok := sim.ScrollSpell(items[i]); !ok || id != 1 || power.Signed != 100 || items[i].Price != elvenSavOld.Price {
 		t.Fatalf("mission Elven Scroll %v: spell %d power %d scroll %v, want spell 1 at 100", bagLabels(items[i:i+1]), id, power, ok)
 	}
 }

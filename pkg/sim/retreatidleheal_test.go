@@ -22,7 +22,7 @@ func TestARetreatingMageHealsOnlyWhenNoLivingHostileIsNear(t *testing.T) {
 			caster.Owner = SelfSlot
 			caster.ScanRange = 5
 			mate := spEnt(2, 3, 2)
-			mate.Owner, mate.HP = SelfSlot, 40
+			mate.Owner, mate.HP, mate.HealthRegenPeriod = SelfSlot, 40, 10000
 			ents := []Entity{caster, mate}
 			if tc.hostileX != 0 {
 				foe := spEnt(3, tc.hostileX, 2)

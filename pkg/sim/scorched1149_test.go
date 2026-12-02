@@ -64,7 +64,7 @@ func TestScorched1149FirePlacementExpiryAndContinuation(t *testing.T) {
 
 func TestScorched1149BlastAndRefusedWall(t *testing.T) {
 	w := fireWallHotfixWorld(t)
-	if !w.landArea(SpellRule{ID: 2, Area: true, Radius: 1}, 0, 0, false, 1, 1, 0, 0, nil) {
+	if !w.landArea(SpellRule{ID: 2, Area: true, Radius: 1, Damaging: true, DamageMin: 7, DamageMax: 13}, 0, 0, false, 1, 1, 0, 0, nil) {
 		t.Fatal("blast refused")
 	}
 	// The blast clips against the packed-cell boundary before the history is

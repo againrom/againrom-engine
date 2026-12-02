@@ -28,9 +28,9 @@ func TestSecondGameArmsFollowThePublishedTable(t *testing.T) {
 func TestSecondHealDrawsOneToSpread(t *testing.T) {
 	heal := secondRow(SpellRule{ID: 24, School: 5, DamageMin: 8, DamageMax: 16, TargetsUnit: true, Restorative: true})
 	target := spEnt(2, 1, 0)
-	target.HP = 10
+	target.HP, target.HealthRegenPeriod = 10, 100
 	w := spSecondWorld(t, 7, []SpellRule{heal}, spEnt(1, 0, 0), target)
-	base, spread := spellDamage(heal.DamageMin, heal.DamageMax, 0)
+	base, spread := SpellColumnDamage(heal.DamageMin, heal.DamageMax, 0)
 	probe := w.rng
 	want := int32(10 + base + 1 + int64(probe.uniform(int32(spread-1))))
 	w.applySpellHealing(1, heal, 0)
@@ -50,8 +50,8 @@ func TestSecondDrainLifeIsCutByAstralResistance(t *testing.T) {
 	if got := secondDrainAmount(4, 25, 1); got != (4+1+1)*75/100 {
 		t.Errorf("secondDrainAmount(4, astral 25, draw 1) = %d, want %d", got, (4+1+1)*75/100)
 	}
-	if got := secondDrainAmount(4, 150, 0); got != 0 {
-		t.Errorf("astral resistance above 100 left %d, want 0", got)
+	if got := secondDrainAmount(4, 150, 0); got != (4+1)*(100-150)/100 {
+		t.Errorf("astral resistance above 100 left %d, want %d", got, (4+1)*(100-150)/100)
 	}
 	drain := secondRow(SpellRule{ID: 26, School: 5, DamageMin: 40, DamageMax: 60, TargetsUnit: true})
 	if drain.Damaging || drain.ArmID() != 11 {
@@ -61,7 +61,7 @@ func TestSecondDrainLifeIsCutByAstralResistance(t *testing.T) {
 	caster.HP = 50
 	victim.Protection[4] = 50
 	w := spSecondWorld(t, 9, []SpellRule{drain}, caster, victim)
-	base, spread := spellDamage(drain.DamageMin, drain.DamageMax, 0)
+	base, spread := SpellColumnDamage(drain.DamageMin, drain.DamageMax, 0)
 	probe := w.rng
 	amount := secondDrainAmount(base, 50, probe.uniform(secondDrawSpan(spread)))
 	if !w.ordinaryEffectPayload(0, 1, drain, 0, blowDirect) {

@@ -194,6 +194,17 @@ func (w *World) bookAlreadyPaid(caster EntityID, spell uint32) bool {
 	return ok && w.bookCasts[i].Spell == uint16(spell) && w.bookCasts[i].Paid
 }
 
+// admitPrismaticFan selects Prismatic Spray's primary and secondary victims and
+// queues its deliveries at cast admission, before wind-up runs, for both book
+// and scroll casts (MAGIC-487, R2-ENGINE-2236).
+func (w *World) admitPrismaticFan(ci, ti int, rule SpellRule, power int32, itemCast bool) {
+	first := len(w.deliveries)
+	w.applyPrismaticItem(ci, ti, rule, power, itemCast)
+	if len(w.deliveries) > first {
+		w.deliveries[first].FanHead = true
+	}
+}
+
 func (w *World) admitBookPayment(ci int, rule SpellRule) {
 	if rule.Delivery == 0 {
 		return
@@ -213,11 +224,7 @@ func (w *World) admitBookPayment(ci int, rule SpellRule) {
 			if rule.School < skillSlots {
 				level = w.entities[ci].Skill[rule.School]
 			}
-			first := len(w.deliveries)
-			w.applyPrismatic(ci, ti, rule, spellPowerUnder(w.rules, rule, level, w.entities[ci].Mind))
-			if len(w.deliveries) > first {
-				w.deliveries[first].FanHead = true
-			}
+			w.admitPrismaticFan(ci, ti, rule, spellPowerUnder(w.rules, rule, level, w.entities[ci].Mind), false)
 		}
 	}
 }

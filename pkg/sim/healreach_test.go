@@ -10,9 +10,9 @@ func hrWorld(t *testing.T, mageOwner uint32, mageHP int32, auto uint16) *World {
 	t.Helper()
 	other := uint32(3) - mageOwner
 	mage := acCaster(1, 2, 2, 50, 1<<6, auto)
-	mage.Owner, mage.Reach, mage.HP = mageOwner, 1, mageHP
+	mage.Owner, mage.Reach, mage.HP, mage.HealthRegenPeriod = mageOwner, 1, mageHP, 100
 	ally := spEnt(2, 3, 2)
-	ally.Owner, ally.HP, ally.Mind = mageOwner, 40, 20
+	ally.Owner, ally.HP, ally.Mind, ally.HealthRegenPeriod = mageOwner, 40, 20, 100
 	archer := spEnt(3, 2, 9)
 	archer.Owner, archer.Reach = other, 8
 	archer.DamageBase, archer.AlwaysHits, archer.ScanRange = 3, true, 10
@@ -70,9 +70,9 @@ func TestAPlayerMageStruckFromOutsideItsReachHealsTheWoundedAlly(t *testing.T) {
 func hrMelee(t *testing.T, auto uint16, allyHP int32, striking bool) *World {
 	t.Helper()
 	mage := acCaster(1, 2, 2, 50, 1<<6, auto)
-	mage.Owner, mage.Reach, mage.DamageBase, mage.AlwaysHits = SelfSlot, 1, 5, true
+	mage.Owner, mage.Reach, mage.DamageBase, mage.AlwaysHits, mage.HealthRegenPeriod = SelfSlot, 1, 5, true, 100
 	ally := spEnt(2, 3, 2)
-	ally.Owner, ally.HP = SelfSlot, allyHP
+	ally.Owner, ally.HP, ally.HealthRegenPeriod = SelfSlot, allyHP, 100
 	foe := spEnt(3, 2, 3)
 	foe.Owner, foe.Reach = 2, 1
 	foe.HP, foe.MaxHP = 30000, 30000

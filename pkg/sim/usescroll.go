@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"slices"
 	"sort"
+
+	"againrom/pkg/rules"
 )
 
 // ScrollCast owns a detached single item from admission until release or refund.
@@ -17,7 +19,10 @@ type ScrollCast struct {
 	// Queued marks a scroll that waits as the caster's next order behind the
 	// cast in progress. It sorts after the caster's other record and owns
 	// no order until the cast and its recovery end.
-	Queued      bool
+	Queued bool
+	// FanPrepared marks a Prismatic Spray scroll whose ray fan was already
+	// selected and queued at admission, before wind-up (MAGIC-487, R2-ENGINE-2236).
+	FanPrepared bool `json:",omitempty"`
 	Remaining   uint8
 	Item        ItemInstance
 	Reservation uint64
@@ -94,13 +99,21 @@ func scrollOrder(a, b ScrollCast) int {
 	return 0
 }
 
-func ScrollSpell(item ItemInstance) (uint16, int32, bool) {
+// ScrollPower is an item power word as the signed word (Spray count, Poison,
+// durations) and as its low byte (reach, other figures).
+type ScrollPower struct{ Signed, Byte int32 }
+
+func scrollPowerOf(word uint16) ScrollPower {
+	return ScrollPower{Signed: int32(int16(word)), Byte: int32(uint8(word))}
+}
+
+func ScrollSpell(item ItemInstance) (uint16, ScrollPower, bool) {
 	if item.Kind != 4 || item.Code>>8&15 != 14 || item.Price < 0 || len(item.Effects) == 0 || len(item.Effects) > 64 || item.Effects[0].Kind != 41 {
-		return 0, 0, false
+		return 0, ScrollPower{}, false
 	}
 	e := item.Effects[0]
 	id := uint16(uint8(e.Operand))
-	return id, int32(uint8(e.Operand >> 16)), id != 0
+	return id, scrollPowerOf(uint16(e.Operand >> 16)), id != 0
 }
 
 func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell bool) bool {
@@ -201,7 +214,7 @@ func (w *World) armScroll(ci int, r castRequest, c ScrollCast, rule SpellRule) {
 	w.clearOrder(ci)
 	// A caster out of reach walks into it through the builder a book cast's
 	// approach uses; a caster in reach gets no move order (it stands and casts).
-	if _, power, _ := ScrollSpell(c.Item); !w.scrollInReach(w.entities[ci], c, spellRangeOf(w.rules, rule, power, rangeCast)) {
+	if _, power, _ := ScrollSpell(c.Item); !w.scrollInReach(w.entities[ci], c, spellRangeOf(w.rules, rule, power.Byte, rangeCast)) {
 		w.armCastApproach(ci, &bookCast{Retained: true, X: c.X, Y: c.Y}, 0, false)
 	} else {
 		w.commandGroup([]int{ci}, orderNone, cell{})
@@ -233,6 +246,17 @@ func (w *World) cancelScrollAt(ci, k int) bool {
 
 func (w *World) refundScroll(ci, k int) bool {
 	c := w.scrollCasts[k]
+	if c.FanPrepared {
+		if !w.retireSessionObject(c.Item, c.Reservation) {
+			return false
+		}
+		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
+		w.clearOrder(ci)
+		if w.entities[ci].PendingOrder.Kind == PendingScroll {
+			w.entities[ci].PendingOrder = PendingOrder{}
+		}
+		return true
+	}
 	before := w.beginLoadMutation(ci)
 	w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
 	i := min(int(c.Index), len(w.carried[ci]))
@@ -297,7 +321,7 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 			}
 			continue
 		}
-		if !c.AtCell {
+		if !c.AtCell && !c.FanPrepared {
 			ti := indexOfEntity(w.entities, c.Target)
 			if ti < 0 || !spellTargetable(w.entities[ti], rule) || prismaticBodyPrimary(w.entities[ti], rule) || w.entities[ti].OffMap {
 				if !w.cancelScrollAt(ci, k) {
@@ -341,7 +365,7 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 			continue
 		}
 		if !c.Started {
-			if !w.scrollInReach(*e, *c, spellRangeOf(w.rules, rule, power, rangeCast)) {
+			if !w.scrollInReach(*e, *c, spellRangeOf(w.rules, rule, power.Byte, rangeCast)) {
 				if !e.HasTarget {
 					// A prior search gave up. Preserve the item on this authored
 					// failure boundary rather than inventing original destruction.
@@ -383,6 +407,13 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 		}
 		if c.Remaining == castWindupTicks(*e) {
 			w.startSpellAction(ci, castScrollWindup)
+			if !c.FanPrepared && spellArmOf(rule.arm()).prismatic && rule.Delivery == 2 && !c.AtCell {
+				if ti := indexOfEntity(w.entities, c.Target); ti >= 0 {
+					w.castStartHiding(e.ID, c.Target, false)
+					w.admitPrismaticFan(ci, ti, rule, power.Signed, true)
+					c.FanPrepared = true
+				}
+			}
 		}
 		if c.Remaining > 0 {
 			c.Remaining--
@@ -402,7 +433,7 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 		// Commit before effect callbacks: damage/Control Spirit can change
 		// actor storage. An ineffective completed cast still consumes its item.
 		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
-		w.releaseScroll(ci, state, rule, power, obs)
+		w.releaseScroll(ci, state, rule, power.Signed, obs)
 		ci = indexOfEntity(w.entities, state.Caster)
 		if ci >= 0 && w.entities[ci].Alive() {
 			w.entities[ci].CastWait = uint8(w.castRecoveryTicks(ci, originScroll, rule))
@@ -442,6 +473,10 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 				obs.recordAt(w, ci, rule, c.X, c.Y)
 			}
 		}
+		return
+	}
+	if arm.prismatic && c.FanPrepared {
+		w.markSpellEffect(ci, rule.ID)
 		return
 	}
 	ti := indexOfEntity(w.entities, c.Target)
@@ -488,4 +523,11 @@ func (w *World) scrollInReach(caster Entity, c ScrollCast, reach int64) bool {
 		}
 	}
 	return cellOf(&caster).chebyshevTo(cell{x: c.X, y: c.Y}) <= reach
+}
+
+// ScrollCharacteristics projects a scroll's spell: duration from the signed word, the rest from the byte.
+func ScrollCharacteristics(game rules.SpellGame, r Rules, rule SpellRule, power ScrollPower) SpellCharacteristics {
+	c := SpellCharacteristicsAtPower(game, r, rule, power.Byte)
+	c.Duration = spellDurationOf(spellRowOf(game), r, rule, power.Signed, durationRecord)
+	return c
 }

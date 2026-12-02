@@ -103,7 +103,7 @@ func TestModDamageColumnsReachImmediateAndQueuedCasts(t *testing.T) {
 			table.Mods.Spells = d
 			caster, target := castMage(1, 0, 0), castEnt(2, 3, 0)
 			caster.Mind = 30 + power
-			target.HP, target.MaxHP = 10000, 10000
+			target.Owner, target.HP, target.MaxHP = 2, 10000, 10000
 			w, err := sim.NewSpelledWorld(7, sim.Bounds{Width: 24, Height: 24}, sim.ModeCanonical, nil,
 				[]sim.Entity{caster, target}, nil, mapload.SpellRules(table))
 			if err != nil {

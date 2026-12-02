@@ -272,7 +272,7 @@ func areaLife(rule SpellRule, power uint16) uint16 {
 	}
 	v := (int64(rule.AreaDuration) << 4)
 	if v > 0 {
-		v += (int64(power) << 4) / 10
+		v += (int64(int16(power)) << 4) / 10
 	}
 	return uint16(v + 1)
 }

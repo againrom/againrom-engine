@@ -218,7 +218,7 @@ func (w *World) SetCombat(id EntityID, c CombatBlock) bool {
 	for k := range e.Protection {
 		prior := w.effectDelta(id, EffectProtectionFire+EffectKind(k))
 		e.Protection[k] = c.Protection[k]
-		hasEffect := EffectKind(k) <= EffectProtectionEarth-EffectProtectionFire
+		hasEffect := e.Humanoid && EffectKind(k) <= EffectProtectionEarth-EffectProtectionFire
 		if hasEffect {
 			e.Protection[k] += w.effectDelta(id, EffectProtectionFire+EffectKind(k))
 		}

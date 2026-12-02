@@ -119,7 +119,7 @@ func TestOutOfBattleACasterThatKnowsAHealHealsWithNothingArmed(t *testing.T) {
 	caster := spMage(1, 2, 2, 30, 50, 50, 1<<6)
 	caster.Owner = 1
 	hurt := spEnt(2, 3, 3)
-	hurt.Owner, hurt.HP = 1, 40
+	hurt.Owner, hurt.HP, hurt.HealthRegenPeriod = 1, 40, 100
 	w := hlWorld(t, 31, acEnemies(t), []SpellRule{hlHeal()}, caster, hurt)
 
 	spRunUnbidden(w)
@@ -139,7 +139,7 @@ func TestACasterHealsItselfOutOfBattle(t *testing.T) {
 	t.Parallel()
 
 	caster := spMage(1, 2, 2, 30, 50, 50, 1<<6)
-	caster.Owner, caster.HP = 1, 50
+	caster.Owner, caster.HP, caster.HealthRegenPeriod = 1, 50, 100
 	w := hlWorld(t, 33, acEnemies(t), []SpellRule{hlHeal()}, caster)
 
 	spRunUnbidden(w)
@@ -180,7 +180,7 @@ func TestAnArmedHealTakesFirstPriorityInBattle(t *testing.T) {
 	enemy.Owner = 2
 	enemy.HasAttackTarget, enemy.AttackTarget = true, caster.ID
 	hurt := spEnt(3, 3, 3)
-	hurt.Owner, hurt.HP = 1, 30
+	hurt.Owner, hurt.HP, hurt.HealthRegenPeriod = 1, 30, 100
 	w := hlWorld(t, 37, acEnemies(t), []SpellRule{hlArrow(), hlHeal()}, caster, enemy, hurt)
 
 	spRunUnbidden(w)
@@ -202,7 +202,7 @@ func TestTheUnarmedOutOfBattleHealKeepsAManaReserveAndAnArmedOneDoesNot(t *testi
 		caster := spMage(1, 2, 2, 30, 40, 19, 1<<6)
 		caster.Owner, caster.AutoSpell = 1, auto
 		hurt := spEnt(2, 3, 3)
-		hurt.Owner, hurt.HP = 1, 30
+		hurt.Owner, hurt.HP, hurt.HealthRegenPeriod = 1, 30, 100
 		return hlWorld(t, 39, acEnemies(t), []SpellRule{hlHeal()}, caster, hurt)
 	}
 

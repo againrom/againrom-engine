@@ -183,14 +183,7 @@ func (w *World) paintSavedArea(i int) {
 	}
 	x, y := keyCell(d.Key)
 	e := cellEffect{Key: d.Key, Spell: d.Spell, Mode: AreaModeCloud, Direction: v.AE48[2] >> 5}
-	if rule.Distribution == distributionWall {
-		e.Cells = w.wallCells(x, y, e.Direction)
-		if areaArmBlocks(w.spellArm(d.Spell)) {
-			e.Cells = w.skipOccupiedGround(e.Cells)
-		}
-	} else {
-		e.Cells = w.diamondCells(x, y, int32(v.AE48[1]))
-	}
+	e.Cells = w.cloudPaintCells(rule, x, y, e.Direction, int32(v.AE48[1]))
 	w.resolveLayerConflicts(&e)
 	d.Cells = canonicalCells(e.Cells)
 	for _, key := range d.Cells {
@@ -261,6 +254,10 @@ func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffec
 	}
 	kind, mode, known := savedAreaPayload(payload)
 	if !known {
+		return
+	}
+	if w.entities[ti].Owner == 0 && pointEffectNeedsOwner(rule) {
+		w.pointAttribution(ci, ti, rule)
 		return
 	}
 	applied := false

@@ -83,14 +83,14 @@ func OriginalEffectKind(kind EffectKind) uint8 {
 func areaSavePayload(w *World, e cellEffect, rule SpellRule) SavedEffect {
 	payload := SavedEffect{Class: "Effect", E0C: uint8(e.Spell)}
 	if rule.Damaging || e.DamageMin != 0 || e.DamageMax != 0 {
-		base, spread := w.spellRow().damageUnder(w.rules, rule, int32(e.Power))
+		base, spread := w.spellRow().damageUnder(w.rules, rule, areaPowerWord(e.Power))
 		if e.DamageMin != 0 || e.DamageMax != 0 {
 			base, spread = int64(e.DamageMin), int64(e.DamageMax-e.DamageMin)
 		}
 		payload.Class = "Effect_DirectDamage"
 		payload.DirectDamage[19], payload.DirectDamage[20], payload.DirectDamage[21] = clampByte(base), clampByte(spread), rule.School
 	} else if !areaRow(w.spellArm(e.Spell)).inert {
-		kind, magnitude, duration, mode := w.pointEffect(-1, rule, int32(e.Power))
+		kind, magnitude, duration, mode := w.pointEffect(-1, rule, areaPowerWord(e.Power))
 		payload.E3C, payload.E3D = OriginalEffectKind(kind), uint8(mode)
 		payload.E40 = uint32(magnitude)
 		if mode != 0 {

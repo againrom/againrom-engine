@@ -71,7 +71,8 @@ func TestReleaseMission81PlacedScrollKeepsDescriptionAcrossSAV(t *testing.T) {
 			t.Fatal("App Grab or cold LOAD lost the placed scroll value", stacks)
 		}
 		lines := g.live.invSubject.PackInfo[index]
-		_, power, _ := sim.ScrollSpell(source)
+		_, scrollPower, _ := sim.ScrollSpell(source)
+		power := int(scrollPower.Signed)
 		rule := mapload.SpellRules(g.Table)[4]
 		want := []string{
 			fmt.Sprintf("%s: %d", g.Words.Hover[spellLabelRange], int(rule.MaxRange)+int(power)/30),

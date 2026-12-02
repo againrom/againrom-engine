@@ -50,7 +50,7 @@ func TestSecondStoneCurseCeilingFollowsTheClaim(t *testing.T) {
 		want         uint16
 	}{
 		{50, 0, false, 240}, {50, 40, false, 144}, {120, 0, false, 576}, {120, 40, false, 345},
-		{50, 0, true, 120}, {50, 40, true, 72}, {50, 150, false, 0}, {50, -20, false, 240},
+		{50, 0, true, 120}, {50, 40, true, 72}, {50, 150, false, 0}, {50, -20, false, 288},
 	} {
 		if got := secondCurseCeiling(tc.power, tc.earth, tc.item); got != tc.want {
 			t.Errorf("ceiling P %d Earth %d item %v = %d, want %d", tc.power, tc.earth, tc.item, got, tc.want)
@@ -402,7 +402,9 @@ func TestIceMissileAndDiamondDustLandAsFireArrowExceptSchool(t *testing.T) {
 			t.Fatalf("row %d does not land", r.ID)
 		}
 		caster := effectMage(1, 2, 2, 1<<r.ID)
-		w := secondWorld(t, 0x05, Bounds{Width: 16, Height: 16}, []SpellRule{r}, caster, spEnt(2, 5, 2))
+		target := spEnt(2, 5, 2)
+		target.Owner = 2
+		w := secondWorld(t, 0x05, Bounds{Width: 16, Height: 16}, []SpellRule{r}, caster, target)
 		spRunCast(w, Cast(1, 2, SpellID(r.ID)))
 		for n := 0; n < 64 && w.PendingSpellDeliveries() != 0; n++ {
 			Step(w, nil)

@@ -76,9 +76,10 @@ func init() {
 			heal: func(w *World, base, spread int64) int64 {
 				return base + 1 + int64(w.rng.uniform(secondDrawSpan(spread)))
 			},
-			columns: spellDamage,
-			poison:  func(mag, power int32) int32 { return mag * (power + 45) / 45 },
-			armRows: true,
+			columns:      SpellColumnDamage,
+			wholeColumns: true,
+			poison:       func(mag, power int32) int32 { return poisonMagnitude(mag, power, 45) },
+			armRows:      true,
 		},
 	}
 }

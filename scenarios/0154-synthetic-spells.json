@@ -13,7 +13,7 @@
     "units": [
       {"ref": "p0", "x": 4, "y": 4, "owner": 1, "hp": 60, "mana": 50, "max_mana": 50, "mind": 30, "known_spells": [1, 6], "scan_range": 5},
       {"ref": "p2", "x": 4, "y": 5, "owner": 1, "hp": 60, "mana": 50, "max_mana": 50, "mind": 30, "known_spells": [1], "scan_range": 5},
-      {"ref": "p1", "x": 5, "y": 4, "owner": 1, "hp": 54, "max_hp": 60, "scan_range": 5},
+      {"ref": "p1", "x": 5, "y": 4, "owner": 1, "hp": 54, "max_hp": 60, "health_regen": 10000, "scan_range": 5},
       {"ref": "u57", "x": 8, "y": 4, "owner": 9, "hp": 40, "damage": 1, "scan_range": 5}
     ],
     "hostile": [[1, 9], [9, 1]]

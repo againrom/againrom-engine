@@ -12,7 +12,7 @@ func TestSpellRowsComeFromTheOneTable(t *testing.T) {
 		armRows      bool
 	}{
 		{"first", ScriptROM1, true, false},
-		{"second", ScriptROM2, false, true},
+		{"second", ScriptROM2, true, true},
 	} {
 		w := spWorld(t, 1, nil, spEnt(1, 0, 0))
 		w.game = newGameProfile(c.dialect)
