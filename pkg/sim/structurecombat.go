@@ -80,7 +80,7 @@ func InStructureReach(a Entity, s Structure) bool {
 }
 
 func structureStrikeDistance(a Entity, s Structure) int32 {
-	return strikeDistanceForSizes(a, structurePosition(s), max(1, int32(a.TokenSize)), 1)
+	return strikeDistanceFrom(structureReachSource, nil, a, structurePosition(s))
 }
 
 // resolveStructureBlow is the physical countdown consumer, not the effect

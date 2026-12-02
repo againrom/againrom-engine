@@ -2377,7 +2377,7 @@ func (w *World) victimInReach(e Entity) bool {
 		return false
 	}
 	vi := indexOfEntity(w.entities, e.AttackTarget)
-	return vi >= 0 && inReach(e, w.entities[vi])
+	return vi >= 0 && inReachFrom(castStandReachSource, e, w.entities[vi])
 }
 
 // hostileInReach reports whether the stand-ground pick would name a target

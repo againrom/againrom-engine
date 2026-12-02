@@ -66,49 +66,6 @@ func (p AttackPhase) defined() bool {
 // scheduler turns; weapon-diverted magic omits only ranged flight.
 const relaxJitter = 3
 
-// strikeDistance is the cell-anchor distance: 1 for bodies that touch, one more
-// per cell of gap (HERO-REACH-025), each body measured from its centre, so a wide
-// body reaches alike on all four sides. The blow is gated by blowInReach at the
-// fine point; this serves the other readers (DIV-5583).
-func strikeDistance(a, t Entity) int32 {
-	as, ts := footprintSide(a.TokenSize), footprintSide(t.TokenSize)
-	axis := func(ap, tp int32) int64 {
-		d := int64(2*ap+as) - int64(2*tp+ts)
-		if d < 0 {
-			d = -d
-		}
-		return d << 7
-	}
-	return strikeDistanceUnits(max(axis(a.X, t.X), axis(a.Y, t.Y)), as, ts)
-}
-
-// strikeDistanceForSizes measures between two anchor cells, which is what a
-// structure's position is.
-func strikeDistanceForSizes(a, t Entity, as, ts int32) int32 {
-	dx, dy := int64(a.X)-int64(t.X), int64(a.Y)-int64(t.Y)
-	if dx < 0 {
-		dx = -dx
-	}
-	if dy < 0 {
-		dy = -dy
-	}
-	return strikeDistanceUnits(max(dx, dy)<<8, as, ts)
-}
-
-// strikeDistanceUnits turns a centre distance in 1/256 cell units into the
-// strike distance: the footprint term is 0 at one cell each.
-func strikeDistanceUnits(units int64, as, ts int32) int32 {
-	d := units - (((int64(as) + int64(ts)) << 7) - 0x100)
-	if d <= 0x180 {
-		return 1
-	}
-	d = (d + 0x40) >> 8
-	if d > 2147483647 {
-		return 2147483647
-	}
-	return int32(d)
-}
-
 // hitRollSpan and hitRollFloor are the to-hit roll's inclusive range, [-100,
 // 100], as a span the draw covers and the value it is offset by. The two are
 // written separately because the draw is over a count of outcomes and the offset
@@ -240,7 +197,7 @@ func relaxTicks(e Entity) int64 {
 // rangedExtra is the weapon-flight term. It is part of a physical wind-up
 // whenever the current strike distance exceeds one cell.
 func rangedExtra(a, t Entity) int64 {
-	return rangedExtraDistance(strikeDistance(a, t))
+	return rangedExtraDistance(strikeDistanceFrom(flightReachSource, nil, a, t))
 }
 
 func rangedExtraDistance(distance int32) int64 {
@@ -1173,8 +1130,13 @@ func (w *World) payExperience(ai, ti int, removed int64, aliveBefore bool) {
 	w.awardSkill(ai, 0, xpRaw(t.ExperienceValue(), removed, t.MaxHP), ti)
 }
 
-func inReach(a, t Entity) bool {
-	return strikeDistance(a, t) <= int32(a.Reach)
+// inReach is the approach stop's reach test.
+func inReach(a, t Entity) bool { return inReachFrom(approachReachSource, a, t) }
+
+// inReachFrom tests the attacker's Reach against the strike distance read at
+// the source a caller names.
+func inReachFrom(src reachSource, a, t Entity) bool {
+	return strikeDistanceFrom(src, nil, a, t) <= int32(a.Reach)
 }
 
 // blowInReach is the blow's own reach test. Both bodies are measured at the
@@ -1182,17 +1144,7 @@ func inReach(a, t Entity) bool {
 // last step left it, and the blow lands when the reach is at least the
 // distance (AI-997, R2-ENGINE-2210).
 func (w *World) blowInReach(a, t Entity) bool {
-	ax, ay := w.moverFinePoint(a)
-	tx, ty := w.moverFinePoint(t)
-	dx, dy := ax-tx, ay-ty
-	if dx < 0 {
-		dx = -dx
-	}
-	if dy < 0 {
-		dy = -dy
-	}
-	d := strikeDistanceUnits(max(dx, dy), footprintSide(a.TokenSize), footprintSide(t.TokenSize))
-	return d <= int32(a.Reach)
+	return strikeDistanceFrom(blowReachSource, w, a, t) <= int32(a.Reach)
 }
 
 // endHeldCycleForWalk ends a loaded cycle on its last boundary tick for an

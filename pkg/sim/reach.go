@@ -24,4 +24,4 @@ package sim
 // vanished target is a front end's question — advanceAttack ends such an
 // order at the attacker's own next turn, but that is a decision this
 // predicate has no business making on a caller's behalf.
-func InReach(a, t Entity) bool { return inReach(a, t) }
+func InReach(a, t Entity) bool { return inReachFrom(frontEndReachSource, a, t) }

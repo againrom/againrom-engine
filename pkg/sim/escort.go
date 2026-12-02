@@ -134,7 +134,7 @@ func (w *World) stepEscortOrder(s *routeScratch, i int) bool {
 			return false
 		}
 		target := w.entities[ti]
-		if int64(strikeDistance(*e, target)) <= stop {
+		if int64(strikeDistanceFrom(escortReachSource, nil, *e, target)) <= stop {
 			if !w.restAt(s, i) {
 				return true
 			}

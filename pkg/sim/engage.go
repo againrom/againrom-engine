@@ -642,7 +642,7 @@ func (w *World) candidateCost(mi, ci int, order uint8) int32 {
 	d := int32(uint8(cellOf(&m).chebyshevTo(cellOf(&c))))
 
 	if order == orderStandGround && !w.game.orders.standGroundScore && m.Owner == SelfSlot && (footprintSide(m.TokenSize) > 1 || footprintSide(c.TokenSize) > 1) {
-		d = min(d, strikeDistance(m, c))
+		d = min(d, strikeDistanceFrom(engageReachSource, nil, m, c))
 	}
 
 	// THE COLUMN CHOICE, computed before the row choice below because the row
