@@ -169,12 +169,11 @@ func checkSecondMageCreature(t *testing.T, name string, w *sim.World) sim.Entity
 // A second-game creature whose Units row holds a knownSpells mask is saved
 // with the mage bit, 4, of +0x4c in the records the original reads
 // (R2-ENGINE-652, R2-ENGINE-900, R2-SESSION-350): the necromancer's other
-// bits, its staff's Weapon Spell and its book stay as the SAVE wrote them
-// without the bit, and so does every other byte of the file, the engine
-// document included. The World keeps no mage bit, so the engine's LOAD
-// restores the World the SAVE left. A bat, a creature with no spell cell
-// and one with mana and no mask keep their byte. Fails while the SAVE
-// writes the constructor's 2.
+// bits, its staff's Weapon Spell and its book stay as the constructor holds
+// them, and so does every other byte of the file, the engine document
+// included. The constructor holds the mage bit for a mask row, so the
+// engine's LOAD restores the World the SAVE left. A bat, a creature with no
+// spell cell and one with mana and no mask keep their byte.
 func TestSecondMaskCreatureSavesTheMageBit(t *testing.T) {
 	c := secondMageMission()
 	f, app, screen, _ := secondBagFrontOf(t, nil, c)
@@ -206,8 +205,8 @@ func TestSecondMaskCreatureSavesTheMageBit(t *testing.T) {
 			t.Errorf("placement %d writes U4C %#x, want %#x", id, flags[id], expect)
 		}
 	}
-	if base[secondMageNecro]&4 != 0 {
-		t.Fatalf("without the holder the necromancer writes %#x", base[secondMageNecro])
+	if base[secondMageNecro]&4 == 0 {
+		t.Fatalf("without the holder the necromancer writes %#x, want the constructor's mage bit", base[secondMageNecro])
 	}
 	setSecondMageFlags(t, &got, base)
 	gotBytes, err := sav.EncodeDocumentData(got)
@@ -221,7 +220,7 @@ func TestSecondMaskCreatureSavesTheMageBit(t *testing.T) {
 	if !bytes.Equal(gotBytes, wantBytes) {
 		t.Fatal("bytes outside the necromancer's U4C changed")
 	}
-	if engine := secondMageFlags(t, ptrTo(engineSaveDocument(t, raw))); engine[secondMageNecro]&4 != 0 {
+	if engine := secondMageFlags(t, ptrTo(engineSaveDocument(t, raw))); engine[secondMageNecro]&4 == 0 {
 		t.Fatalf("the engine document's necromancer holds %#x", engine[secondMageNecro])
 	}
 

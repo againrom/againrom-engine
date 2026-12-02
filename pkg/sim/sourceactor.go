@@ -156,9 +156,7 @@ func (w *World) sourcePotion(i int, kind uint8, amount int32) bool {
 	case 6:
 		s.Stats[8] = uint16(potionPool(e.HP, e.MaxHP, amount))
 	case 9:
-		if !s.Fighter {
-			s.Stats[11] = uint16(potionPool(e.Mana, e.MaxMana, amount))
-		}
+		s.Stats[11] = uint16(potionPool(e.Mana, e.MaxMana, amount))
 	default:
 		return false
 	}
@@ -171,44 +169,28 @@ func (w *World) sourcePotion(i int, kind uint8, amount int32) bool {
 }
 
 func (w *World) sourceEffect(i int, kind EffectKind, amount int32) (int32, bool) {
-	return w.sourceEffectIn(i, kind, amount, true)
+	return w.sourceEffectIn(i, kind, amount, 0, true)
+}
+
+func (w *World) sourceEffectMode(i int, kind EffectKind, amount int32, mode EffectMode) (int32, bool) {
+	return w.sourceEffectIn(i, kind, amount, mode, true)
 }
 
 // sourceEffectOnCandidate is sourceEffect on a private candidate that its
 // owner discards whole on failure, so it copies nothing.
 func (w *World) sourceEffectOnCandidate(i int, kind EffectKind, amount int32) (int32, bool) {
-	return w.sourceEffectIn(i, kind, amount, false)
+	return w.sourceEffectIn(i, kind, amount, 0, false)
 }
 
-func (w *World) sourceEffectIn(i int, kind EffectKind, amount int32, isolate bool) (int32, bool) {
-	var key uint8
-	switch kind {
-	case EffectNone:
+func (w *World) sourceEffectIn(i int, kind EffectKind, amount int32, mode EffectMode, isolate bool) (int32, bool) {
+	if kind == EffectNone {
 		if w.deriveSource(i) {
 			return 0, true
 		}
 		return 0, false
-	case EffectHealth:
-		key = 6
-	case EffectHealthRegeneration:
-		key = 8
-	case EffectManaRegeneration:
-		key = 11
-	case EffectAbsorption:
-		key = 16
-	case EffectSpeed:
-		key = 17
-	case EffectScanRange:
-		key = 19
-	case EffectProtectionFire, EffectProtectionWater, EffectProtectionAir, EffectProtectionEarth:
-		key = 21 + uint8(kind-EffectProtectionFire)
-	case EffectInvisible:
-		key = 38
-	case EffectBless:
-		key = 39
-	case EffectCurse:
-		key = 40
-	default:
+	}
+	key := OriginalEffectKind(kind)
+	if key == 0 {
 		return 0, false
 	}
 	// Keep the existing non-resurrection rule for spell effects. Equipment
@@ -216,7 +198,7 @@ func (w *World) sourceEffectIn(i int, kind EffectKind, amount int32, isolate boo
 	if kind == EffectHealth && amount > 0 && !w.entities[i].Alive() {
 		return 0, true
 	}
-	effect := ItemEffect{Kind: key, Operand: uint32(amount)}
+	effect := ItemEffect{Kind: key, Mode: uint8(mode), Operand: uint32(amount)}
 	if !isolate {
 		if !w.sourceItemEffect(i, effect, 1) {
 			return 0, false

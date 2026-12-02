@@ -392,6 +392,9 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 			e.Skill[i] = int32(int16(binary.LittleEndian.Uint16(basis.Attack[2+2*i:])))
 			e.SkillXP[i] = int32(basis.SkillXP[i])
 		}
+		if class != 1 {
+			e.XPValue = int32(a.Token1C)
+		}
 		batch = append(batch, sim.OriginalLivingActor{Entity: e, New: binding.New})
 		if a.CurrentEntity {
 			current = append(current, e.ID)

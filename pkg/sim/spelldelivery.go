@@ -134,7 +134,7 @@ func (w *World) preparePrismatic(ci, ti int, rule SpellRule, power int32, itemCa
 		}
 		victims = append(victims, CellPoint{X: w.entities[i].X, Y: w.entities[i].Y})
 		if ci >= 0 && !itemCast {
-			w.awardSkill(ci, int32(rule.School), (int64(rule.ManaCost)+1)/2, -1)
+			w.awardBookCast(ci, rule.ID)
 		}
 	}
 	return victims

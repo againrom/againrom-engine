@@ -176,7 +176,11 @@ func (w *World) landingMagnitude(ti int, rule SpellRule, kind EffectKind, mag in
 // landEffectDelta lands a non-timed effect on entity ti and reports whether
 // it applied: the delta landed, or the unit has no source basis to refuse it.
 func (w *World) landEffectDelta(ti int, rule SpellRule, kind EffectKind, mag int32) bool {
-	_, ok := w.applyEffectDelta(ti, kind, w.landingMagnitude(ti, rule, kind, mag))
+	return w.landEffectDeltaMode(ti, rule, kind, mag, 0)
+}
+
+func (w *World) landEffectDeltaMode(ti int, rule SpellRule, kind EffectKind, mag int32, mode EffectMode) bool {
+	_, ok := w.applyEffectDeltaMode(ti, kind, w.landingMagnitude(ti, rule, kind, mag), mode)
 	return ok || w.entities[ti].ActorLoad.Source.Class == 0
 }
 

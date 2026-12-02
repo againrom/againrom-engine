@@ -7,13 +7,20 @@ type NativeClass struct {
 	Fighter bool
 }
 
-// skillMage selects the class arm without using a changing mana maximum.
+// skillMage reports whether e carries the actor+0x4c mage bit (bit 4), reading
+// explicit class state before falling back to a positive mana maximum.
 func skillMage(e Entity) bool {
 	if e.ActorLoad.Source.Class == 2 {
 		return !e.ActorLoad.Source.Fighter
 	}
+	if e.ActorLoad.Source.Class == 1 && e.SourceBinding.Class != 0 {
+		return e.SourceBinding.ClassFlags&4 != 0
+	}
 	if e.NativeClass.Present {
 		return !e.NativeClass.Fighter
+	}
+	if e.NativeBasis.ScalarIsKnown(ScalarU4C) {
+		return e.NativeBasis.Scalars[ScalarU4C]&4 != 0
 	}
 	return isMage(e)
 }

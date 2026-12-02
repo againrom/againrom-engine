@@ -31,7 +31,8 @@ func (w *World) usePotion(i, index int) bool {
 func (w *World) applyPotion(i, index int, item ItemInstance) bool {
 	for _, effect := range item.Effects {
 		e := &w.entities[i]
-		if effect.Mode&3 != 0 {
+		mode := EffectMode(effect.Mode)
+		if effectIsTimed(mode) {
 			if e.ActorLoad.Source.Class == 2 {
 				if !w.attachSourcePotionEffect(i, effect) {
 					return false
@@ -41,7 +42,24 @@ func (w *World) applyPotion(i, index int, item ItemInstance) bool {
 			}
 			continue
 		}
-		amount := int32(effect.Operand)
+		if mode == 0 {
+			mode = EffectSingleUse
+		}
+		amount := itemEffectScalar(effect)
+		if mode == EffectCharges {
+			if statKind, ok := itemStatEffectKind(effect.Kind); ok {
+				if _, ok := w.applyEffectDeltaMode(i, statKind, amount, EffectCharges); !ok && e.ActorLoad.Source.Class != 0 {
+					return false
+				}
+				continue
+			}
+		}
+		if effect.Kind == 6 || effect.Kind == 9 {
+			if !w.applyUntimedPotionPool(i, effect.Kind, amount) {
+				return false
+			}
+			continue
+		}
 		if e.ActorLoad.Source.Class == 2 {
 			if !w.sourcePotion(i, effect.Kind, amount) {
 				return false
@@ -62,15 +80,26 @@ func (w *World) applyPotion(i, index int, item ItemInstance) bool {
 			if slot == 0 && e.NativeBasis.BodyPresent && e.NativeBasis.BodyKnown {
 				e.NativeBasis.Body += uint16(amount)
 			}
-		case 6:
-			e.setCurrentHealth(potionPool(e.HP, e.MaxHP, amount))
-		case 9:
-			if isMage(*e) {
-				e.setCurrentMana(potionPool(e.Mana, e.MaxMana, amount))
-			}
 		}
 	}
+	w.entities[i].refreshExperienceValue()
 	return w.consumeCarriedUnit(i, index)
+}
+
+func (w *World) applyUntimedPotionPool(i int, kind uint8, amount int32) bool {
+	e := &w.entities[i]
+	if e.ActorLoad.Source.Class == 2 {
+		return w.sourcePotion(i, kind, amount)
+	}
+	switch kind {
+	case 6:
+		e.setCurrentHealth(potionPool(e.HP, e.MaxHP, amount))
+	case 9:
+		e.setCurrentMana(potionPool(e.Mana, e.MaxMana, amount))
+	default:
+		return false
+	}
+	return true
 }
 
 // UseCarriedPotion is the same atomic command operation without advancing a
@@ -87,13 +116,13 @@ func UsablePotion(item ItemInstance) bool {
 		return false
 	}
 	for _, e := range item.Effects {
-		if e.Mode&3 != 0 {
+		if effectIsTimed(EffectMode(e.Mode)) {
 			if (e.Mode != 1 && e.Mode != 2) || (e.Kind != 8 && e.Kind != 11 && e.Kind != 16) || uint16(e.Operand>>16) == 0 {
 				return false
 			}
-		} else if (e.Mode != 0 && e.Mode != 8) || (e.Kind != 6 && e.Kind != 9 && (e.Kind < 2 || e.Kind > 5)) {
+		} else if (e.Mode != 0 && e.Mode != uint8(EffectCharges) && e.Mode != uint8(EffectSingleUse)) || (e.Kind != 6 && e.Kind != 9 && (e.Kind < 2 || e.Kind > 5)) {
 			return false
-		} else if e.Kind >= 2 && e.Kind <= 5 && (int32(e.Operand) < 0 || e.Operand > 100) {
+		} else if e.Kind >= 2 && e.Kind <= 5 && e.Mode != uint8(EffectCharges) && (int32(e.Operand) < 0 || e.Operand > 100) {
 			return false
 		}
 	}

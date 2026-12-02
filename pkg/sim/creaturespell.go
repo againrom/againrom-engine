@@ -44,11 +44,12 @@ func (e Entity) hasCreatureSpells() bool {
 	return false
 }
 
-// bookCaster reports whether e may cast from its book at all: a mage, or a
-// creature whose class spellbook holds slots. Only a mage pays mana
-// (MAGIC-CAST-003): a creature casts for nothing and is not gated by a pool.
+// bookCaster reports whether e may cast from its book at all: an actor with
+// the mage bit or a mana pool, or a creature whose class spellbook holds slots.
+// Only an actor with bit 4 pays mana (MAGIC-CAST-003, R2-ENGINE-2255): a caster
+// lacking it casts for nothing.
 func bookCaster(e Entity) bool {
-	return isMage(e) || e.Book.HasInstances() && e.hasCreatureSpells()
+	return skillMage(e) || isMage(e) || e.Book.HasInstances() && e.hasCreatureSpells()
 }
 
 // creatureSpellPick is the per-slot draw (AI-341): every non-empty slot draws

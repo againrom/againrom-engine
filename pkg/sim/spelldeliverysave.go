@@ -25,7 +25,7 @@ func (w *World) preparedSpellPayload(rule SpellRule, power int32, target int) Sa
 		kind, magnitude, duration, mode := w.pointEffect(target, rule, power)
 		p.E3C, p.E3D = OriginalEffectKind(kind), uint8(mode)
 		p.E40 = uint32(magnitude)
-		if mode != 0 {
+		if mode&7 != 0 {
 			p.E40 = uint32(uint16(magnitude)) | uint32(duration)<<16
 		}
 	}

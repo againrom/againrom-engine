@@ -102,7 +102,7 @@ func TestTheLineStartSeatsOnlyTheTownPurse(t *testing.T) {
 
 // lineStartHash is the World hash of the fixture's mission 10 given purse
 // 511, as AdvanceLine's start set the purse before the line seat.
-const lineStartHash uint64 = 0xebce66e3005d76dc
+const lineStartHash uint64 = 0xf61cf79a8aaef3d3
 
 // The mission document's graph stage, run through the set, writes the World's
 // Diaries: a live Player's Diary the document has no record for refuses the

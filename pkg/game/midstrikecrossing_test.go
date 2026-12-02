@@ -18,10 +18,10 @@ func midStrikeCrossingFront(t *testing.T) *FrontEnd {
 	actors[1].X, actors[1].Y = 17, 16
 	actors[2].X, actors[2].Y = 18, 16
 	for i := range actors {
-		actors[i].SourceBinding = sim.SourceBinding{Class: sim.GeneratedUnitBinding, Identity: 7001 + uint32(i), RuntimeID: 8001 + uint32(i), TokenRow: 1, TypeID: 1}
+		actors[i].SourceBinding = sim.SourceBinding{Class: sim.GeneratedUnitBinding, Identity: 7001 + uint32(i), RuntimeID: 8001 + uint32(i), TokenRow: 1, TypeID: 1, ClassFlags: 4}
 		actors[i].Reach = max(actors[i].Reach, 1)
 		source := currentActorSource(actors[i], sim.SourceActor{})
-		source.Fighter, source.HasSpellbook, source.HasOwner, source.ManaReservePercent = true, true, true, 95
+		source.Fighter, source.HasSpellbook, source.HasOwner, source.ManaReservePercent = false, true, true, 95
 		actors[i].ActorLoad = sim.ActorLoad{Present: true, Source: source}
 	}
 	w, err := sim.NewStockedSpelledWorld(17, f.live.world.Bounds(), sim.ModeCanonical, sim.Terrain{}, actors, nil, f.live.world.Relations(), nil, nil, mapload.SpellRules(f.Table))

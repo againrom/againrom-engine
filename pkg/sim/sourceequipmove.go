@@ -113,6 +113,7 @@ func (w *World) EquipSourceItem(id EntityID, item ItemInstance, operations ...So
 	if !ok || !old.Empty() && !n.sourcePutCarriedTraced(i, old, trace, oldTicket) || !n.sourceEquipmentLoad(i, 0) || !n.savedMutationValid() {
 		return false
 	}
+	n.entities[i].refreshExperienceValue()
 	*w = n
 	operation.publish(trace, 0)
 	return true
@@ -464,7 +465,11 @@ func (w *World) sourceEquipCommandTraced(i, index int, trace *sourceEquipmentTra
 	if !ok || !displaced.Empty() && !w.sourcePutCarriedTraced(i, displaced, trace, displacedTicket) {
 		return false
 	}
-	return w.sourceEquipmentLoad(i, 0)
+	if !w.sourceEquipmentLoad(i, 0) {
+		return false
+	}
+	w.entities[i].refreshExperienceValue()
+	return true
 }
 
 func (w *World) sourceUnequipCommand(i, slot int, toPack bool) (ItemInstance, bool) {
@@ -486,7 +491,11 @@ func (w *World) sourceUnequipCommandTraced(i, slot int, toPack bool, trace *sour
 	if !toPack {
 		trace.put(ticket, SourceEquipmentExternal, 0)
 	}
-	return item, w.sourceEquipmentLoad(i, 0)
+	if !w.sourceEquipmentLoad(i, 0) {
+		return ItemInstance{}, false
+	}
+	w.entities[i].refreshExperienceValue()
+	return item, true
 }
 
 // The death routine calls removal virtuals and inserts each return; it is not

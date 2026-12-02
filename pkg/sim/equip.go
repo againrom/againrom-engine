@@ -98,6 +98,7 @@ func (w *World) equip(i, cindex, slot, displace int, retained ...ItemInstance) {
 		w.carried[i] = foldContainer(w.carried[i])
 	}
 	w.finishLoadMutation(i, before)
+	w.entities[i].refreshExperienceValue()
 	// An item replacement can remove more current health than its replacement
 	// supplies. Normalize death only after the complete container/equipment move
 	// so clearFelled drops the final loadout once and no later writer restores it.
@@ -169,6 +170,7 @@ func (w *World) unequip(i, slot int) {
 	w.takeOffWorn(i, slot, &item)
 	w.addCarried(i, StackItem(item, 1))
 	w.finishLoadMutation(i, before)
+	w.entities[i].refreshExperienceValue()
 	w.clearFelled(i)
 }
 

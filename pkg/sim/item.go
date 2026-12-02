@@ -316,7 +316,11 @@ func applyEquipmentItemState(e *Entity, removed, added ItemInstance, table []Spe
 	if len(observation) != 0 && itemDirectHealthDelta(added) < itemDirectHealthDelta(removed) {
 		observation[0].loss(before, *e)
 	}
-	e.setCurrentMana(e.Mana + mana - oldMana)
+	next := e.Mana + mana - oldMana
+	if next > e.MaxMana {
+		next = max(e.MaxMana, e.Mana)
+	}
+	e.setCurrentMana(next)
 	if mage {
 		learnItemSpells(e, added, table)
 	}

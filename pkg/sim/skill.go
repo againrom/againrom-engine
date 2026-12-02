@@ -119,6 +119,10 @@ type skillAwardProfile struct {
 	victimKinds int
 	// mind: how an amount is scaled by the actor's Mind (mindScales).
 	mind mindScaleRule
+	// attachAward: Slow, Curse and Stone Curse pay the 3% pseudo-damage award
+	// on attachment (MAGIC-ITEMTRAIN-116). The second game's point apply calls
+	// no award slot for those arms (R2-ENGINE-2257).
+	attachAward bool
 }
 
 // mindScaleRule selects a Mind scaling of mindScales.
@@ -145,7 +149,7 @@ func binaryMindGain(amount int64, mind int32) int64 {
 
 // firstGameSkillAward is the first game's award: the refusal reads the
 // victim's owner's relation toward the attacker's.
-var firstGameSkillAward = skillAwardProfile{victimRow: true, mind: mindBinary64}
+var firstGameSkillAward = skillAwardProfile{victimRow: true, mind: mindBinary64, attachAward: true}
 
 // secondGameSkillAward is the second game's award (R2-ENGINE-480,
 // R2-ENGINE-486, R2-ENGINE-488, R2-ENGINE-1156, R2-ENGINE-1157,
@@ -330,4 +334,18 @@ func (w *World) awardSpellDamage(ai, ti int, rule SpellRule, amount int64) {
 		return
 	}
 	w.awardSkill(ai, named, xpRaw(t.ExperienceValue(), amount, t.MaxHP), ti)
+}
+
+// awardBookCast is the hero book-cast school experience award (MAGIC-501,
+// R2-ENGINE-2256): it reads Mana Cost and Sphere from the world's Spells
+// table row at spellID, never from the book's cached Spell+0x0c word.
+func (w *World) awardBookCast(ci int, spellID uint16) {
+	if ci < 0 || ci >= len(w.entities) || spellID == 0 {
+		return
+	}
+	row, ok := w.findSpell(uint32(spellID))
+	if !ok || row.School == 0 {
+		return
+	}
+	w.awardSkill(ci, int32(row.School), (int64(row.ManaCost)+1)/2, -1)
 }

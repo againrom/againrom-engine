@@ -27,6 +27,10 @@ const (
 	EffectInvisible
 	EffectHealthRegeneration
 	EffectManaRegeneration
+	EffectBody
+	EffectMind
+	EffectReaction
+	EffectSpirit
 )
 
 type EffectMode uint8
@@ -295,11 +299,6 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32, b
 	if !spellTargetable(w.entities[ti], rule) {
 		return false
 	}
-	casterID := ^EntityID(0)
-	if ci >= 0 && ci < len(w.entities) {
-		casterID = w.entities[ci].ID
-	}
-	targetID := w.entities[ti].ID
 	if rule.Restorative {
 		// The apply arm refuses a target the caster's player is hostile to
 		// (MAGIC-TARGET-017). The cast itself is admitted and paid, and
@@ -359,23 +358,34 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32, b
 	if kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
 		return false
 	}
-	if mode&effectTimedModes == 0 {
-		if !w.landEffectDelta(ti, rule, kind, mag) {
-			return false
-		}
-		w.clearFelled(ti)
-		return true
-	}
-	applied := w.attachEffect(targetID, casterID, rule, kind, mag, duration, mode)
-	if applied && arm.attachAward {
+	applied := w.applyPointEffect(ci, ti, rule, kind, mag, duration, mode)
+	if applied && effectIsTimed(mode) && arm.attachAward && w.game.skillAward.attachAward {
 		w.awardSpellDamage(ci, ti, rule, int64(w.entities[ti].MaxHP)*3/100)
 	}
 	return applied
 }
 
-// MAGIC-ATTACH-016 stores all three low-bit modes. MAGIC-CONSUME-144 advances
-// only duration/continuous counters; a charges-only attachment has no clock.
-const effectTimedModes = EffectDuration | EffectContinuous | EffectCharges
+const effectTimedModes = EffectDuration | EffectContinuous
+
+func effectIsTimed(mode EffectMode) bool { return mode&effectTimedModes != 0 }
+
+func (w *World) applyPointEffect(ci, ti int, rule SpellRule, kind EffectKind, mag int32, duration uint16, mode EffectMode) bool {
+	if !effectIsTimed(mode) {
+		if mode&7 != 0 {
+			mag = int32(int16(mag))
+		}
+		if !w.landEffectDeltaMode(ti, rule, kind, mag, mode) {
+			return false
+		}
+		w.clearFelled(ti)
+		return true
+	}
+	casterID := ^EntityID(0)
+	if ci >= 0 && ci < len(w.entities) {
+		casterID = w.entities[ci].ID
+	}
+	return w.attachEffect(w.entities[ti].ID, casterID, rule, kind, mag, duration, mode)
+}
 
 // pointEffect is the kind, magnitude, duration and mode one ordinary row lands
 // on victim ti at power — MAGIC-EFFECT-015's per-arm magnitudes and
@@ -493,7 +503,7 @@ func (w *World) pointEffectRefusal(ci, vi int, rule SpellRule, power int32) stri
 	if kind == EffectNone {
 		return "row carries no effect kind"
 	}
-	if mode&effectTimedModes != 0 && duration == 0 {
+	if effectIsTimed(mode) && duration == 0 {
 		return "effect duration is zero"
 	}
 	return ""
@@ -1030,7 +1040,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		if vi >= 0 {
 			obs.recordFrom(w, ci, vi, rule, false, castFromX, castFromY)
 		}
-		w.awardSkill(ci, int32(rule.School), (int64(rule.ManaCost)+1)/2, -1)
+		w.awardBookCast(ci, rule.ID)
 		return true
 	}
 	ci, vi = w.summonIndices(summoned, ci, vi)
@@ -1059,9 +1069,9 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		obs.recordVictims(victims)
 	}
 
-	// MAGIC-TRAIN-018
+	// MAGIC-TRAIN-018, MAGIC-501, R2-ENGINE-2256
 	if !arm.prismatic {
-		w.awardSkill(ci, int32(rule.School), (int64(rule.ManaCost)+1)/2, -1)
+		w.awardBookCast(ci, rule.ID)
 	}
 	return true
 }
@@ -1112,7 +1122,7 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 	// It used to pay for Teleport alone, which is the one row reaching this arm
 	// without landing an area effect; every area row landed here and trained
 	// through applyAreaCells or not at all.
-	w.awardSkill(ci, int32(rule.School), (int64(rule.ManaCost)+1)/2, -1)
+	w.awardBookCast(ci, rule.ID)
 	return true
 }
 
@@ -2576,7 +2586,7 @@ const autoCastRefreshNum, autoCastRefreshDen = 1, 10
 // by value.
 func (w *World) autoCastImproves(ti int, rule SpellRule, power int32) bool {
 	kind, mag, duration, mode := w.pointEffect(ti, rule, power)
-	if kind == EffectNone || duration == 0 || mode&effectTimedModes == 0 {
+	if kind == EffectNone || duration == 0 || !effectIsTimed(mode) {
 		return false
 	}
 	i, standing := effectIndex(w.attached, w.entities[ti].ID, rule.ID)

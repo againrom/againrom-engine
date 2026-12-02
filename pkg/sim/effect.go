@@ -1,6 +1,10 @@
 package sim
 
-import "sort"
+import (
+	"sort"
+
+	"againrom/pkg/rules"
+)
 
 // attachedEffect is one lasting effect on an actor. The list is canonical by
 // target then spell; therefore a spell id has at most one record per actor.
@@ -126,41 +130,76 @@ func effectIndex(a []attachedEffect, target EntityID, spell uint16) (int, bool) 
 // actor produced a unit about 21x faster than the same actor unslowed.
 const minEffectSpeed int32 = 1
 
-// applyEffectDelta applies amount of kind to entity i.
-//
-// IT RETURNS WHAT ACTUALLY LANDED, and whether the kind is one it moves at
-// all. A clamp means less than amount lands, and the caller stores what landed
-// so that the expiry — which subtracts the stored number — is the exact
-// inverse of the apply. Before that, an effect that clamped on the way in
-// subtracted its whole nominal magnitude on the way out and permanently
-// rewrote the actor's base value: a power-45 Protection effect on a base of 80
-// clamped to 100 and expired to 70.
-//
-// The second result is false for a kind this function does not move. Bless,
-// Curse and Invisibility carry a magnitude that is a parameter other code
-// reads (a probability, MAGIC-SING-019 (e)) rather than a state delta, and
-// their stored magnitude must not be replaced by what this function did.
-//
-// ONE CLAMP PER CALL IS NOT ONE CLAMP PER ACTOR. A single call landing
-// exactly what it stores is correct only in isolation; the moment a SECOND
-// effect of the same kind stands on the same target, a clamp engaged by
-// their COMBINED total can strand one record's own reversal short of what it
-// promised (round3-review.md R3-A1: three EffectSpeed records, removed in
-// duration order, left a base-10 actor at 15). removeAttachedAt's own caller
-// covers that case by calling redistributeShortfall on whatever this
-// function could not deliver — this function stays a pure single-record
-// apply, and does not call it itself, so that its return value keeps meaning
-// exactly what landed FOR THIS CALL, which is what both the direct caller
-// here and the redistribution math need it to mean.
+func effectStatSlot(kind EffectKind) (int, bool) {
+	switch kind {
+	case EffectBody:
+		return 0, true
+	case EffectReaction:
+		return 1, true
+	case EffectMind:
+		return 2, true
+	case EffectSpirit:
+		return 3, true
+	}
+	return 0, false
+}
+
+func itemStatEffectKind(kind uint8) (EffectKind, bool) {
+	switch kind {
+	case 2:
+		return EffectBody, true
+	case 3:
+		return EffectMind, true
+	case 4:
+		return EffectReaction, true
+	case 5:
+		return EffectSpirit, true
+	}
+	return EffectNone, false
+}
+
+func (e Entity) statValue(slot int) int32 {
+	switch slot {
+	case 0:
+		return int32(int16(e.NativeBasis.Body))
+	case 1:
+		return e.Reaction
+	case 2:
+		return e.Mind
+	case 3:
+		return e.Spirit
+	}
+	return 0
+}
+
+func (e *Entity) setStatValue(slot int, v int32) {
+	switch slot {
+	case 0:
+		e.NativeBasis = e.NativeBasis.WithBody(uint16(v))
+	case 1:
+		e.Reaction = v
+	case 2:
+		e.Mind = v
+	case 3:
+		e.Spirit = v
+	}
+}
+
+// applyEffectDelta applies amount of kind to entity i and returns what landed
+// and whether kind moves a field at all.
 func (w *World) applyEffectDelta(i int, kind EffectKind, amount int32) (int32, bool) {
+	return w.applyEffectDeltaMode(i, kind, amount, 0)
+}
+
+func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode EffectMode) (int32, bool) {
 	if i < 0 || i >= len(w.entities) {
 		return 0, false
 	}
 	if w.entities[i].ActorLoad.Source.Class != 0 {
-		return w.sourceEffect(i, kind, amount)
+		return w.sourceEffectMode(i, kind, amount, mode)
 	}
 	before := w.entities[i]
-	next, landed, moves := effectLanding(before, kind, amount)
+	next, landed, moves := effectLandingMode(w.rules.StatClamp(), before, kind, amount, mode)
 	if !moves {
 		return 0, false
 	}
@@ -189,7 +228,27 @@ func (w *World) applyEffectDelta(i int, kind EffectKind, amount int32) (int32, b
 // IT TAKES AND RETURNS e BY VALUE. Nothing here writes through a pointer, and
 // that is what makes the gate's speculative call safe on a live actor.
 func effectLanding(e Entity, kind EffectKind, amount int32) (Entity, int32, bool) {
+	return effectLandingMode((Rules{}).StatClamp(), e, kind, amount, 0)
+}
+
+func effectLandingMode(statClamp int32, e Entity, kind EffectKind, amount int32, mode EffectMode) (Entity, int32, bool) {
 	switch kind {
+	case EffectBody, EffectMind, EffectReaction, EffectSpirit:
+		slot, _ := effectStatSlot(kind)
+		before := e.statValue(slot)
+		next := min(int32(int16(before+amount)), rules.StatCeiling)
+		if mode&EffectSingleUse == 0 {
+			e.NativeBasis.ModifierPresent = true
+			e.NativeBasis.Modifier[slot] += byte(amount)
+			e.NativeBasis.ModifierKnown |= uint64(1) << slot
+		}
+		if e.Humanoid {
+			if cap := statClamp + int32(int8(e.NativeBasis.Modifier[slot])); next > cap {
+				next = cap
+			}
+		}
+		e.setStatValue(slot, next)
+		return e, next - before, true
 	case EffectHealthRegeneration:
 		before := e.HealthRegeneration
 		e.HealthRegeneration = potionPool(before, 1<<31-1, amount)
@@ -576,7 +635,7 @@ func (w *World) stepAttachedEffects() {
 				continue
 			}
 		}
-		if e.Remaining > 9600 || e.Mode&(EffectDuration|EffectContinuous) == 0 {
+		if e.Remaining > 9600 || !effectIsTimed(e.Mode) {
 			i++
 			continue
 		}

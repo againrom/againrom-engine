@@ -46,7 +46,7 @@ func (b NativeActorBasis) BlockByteKnown(index int) bool {
 // or changing the availability of an observed native scalar.
 func NativeBasisNow(e Entity) NativeActorBasis {
 	b := e.NativeBasis
-	if !e.Humanoid && e.TypeID >= 0x1a && b.ScalarIsKnown(ScalarT1C) {
+	if (e.Humanoid || e.TypeID >= 0x1a) && b.ScalarIsKnown(ScalarT1C) {
 		b.Scalars[ScalarT1C] = uint32(e.XPValue)
 	}
 	if e.ActionClock.Known && b.ScalarIsKnown(ScalarU138) {

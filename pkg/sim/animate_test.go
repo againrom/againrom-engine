@@ -13,6 +13,7 @@ func TestSecondAnimateNamePolicyKeepsLivingPersonExperience(t *testing.T) {
 	hero.TypeID, hero.MainSkill = HumanTypeID, 1
 	victim.Humanoid, victim.SuppressCorpseLoot, victim.Owner = true, true, 8
 	victim.TypeID, victim.SkillXP[1] = 1, 400000
+	victim.XPValue = HumanExperienceValue(victim.SkillXP)
 	w := secondWorld(t, 53, Bounds{Width: 40, Height: 40}, nil, hero, victim)
 	w.payExperience(0, 1, 20, true)
 	if got := w.entities[0].SkillXP; got != ([skillSlots]int32{0, 100}) {

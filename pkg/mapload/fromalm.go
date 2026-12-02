@@ -1021,15 +1021,9 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 			capacity: der.Capacity,
 			mana:     mana, manaMax: manaMax,
 			healthPeriod: reg.HealthRegenPeriod, manaPeriod: reg.ManaRegenPeriod,
-			// THE HUMANS TABLE CARRIES NO EXPERIENCE-VALUE COLUMN EITHER: the period
-			// pair's own reason, restated for a third number — reg is the same
-			// base-constructor value already in hand, and its XPValue is the zero the
-			// constructor leaves standing for every empty units cell, not a literal
-			// chosen here. MIND IS NOT BORROWED: HumanDef carries its own column for
-			// it, the same one Hero() reads, so a person's Mind is the row's own.
-			// Training follows the constructor TypeID band, not the broad Humans
-			// table arm: mission-only low-type people do not earn.
-			xpValue: reg.XPValue, reaction: der.Reaction, mind: der.Mind, spirit: der.Spirit,
+			// Template load runs Human vt+0x54 / +0x5c, storing 1% of the five
+			// class-skill experience counters into +0x1c (HERO-216, R2-ENGINE-2258).
+			xpValue: sim.HumanExperienceValue(skillXP), reaction: der.Reaction, mind: der.Mind, spirit: der.Spirit,
 			gainsXP: sim.InPersistBand(typeID),
 			// THE SERVER TYPE ID A PERSON'S ARM WRITES. It is the field the mission
 			// boundary reads and nothing else here: the three treasure values beside

@@ -272,7 +272,7 @@ func TestNativeScalarMaintainedPartsKeepIndependentBits(t *testing.T) {
 	basis.Scalars[ScalarT1C], basis.Scalars[ScalarU6C] = 17, 63
 	e.NativeBasis = basis
 	want := basis
-	want.Scalars[ScalarUA4], want.Scalars[ScalarU4C] = 0x07ab, 0xad
+	want.Scalars[ScalarUA4], want.Scalars[ScalarU4C], want.Scalars[ScalarT1C] = 0x07ab, 0xad, 59
 	if NativeBasisNow(*e) != want || e.NativeBasis != basis {
 		t.Fatal("current scalar composition lost independent bits or changed backing history")
 	}
@@ -295,7 +295,7 @@ func TestNativeScalarMaintainedPartsKeepIndependentBits(t *testing.T) {
 	if cold.UnmarshalBinary(bad) == nil || cold.Hash() != before {
 		t.Fatal("noncanonical maintained scalar form accepted or changed state")
 	}
-	e.NativeBasis.ScalarKnown &^= 1<<ScalarUA4 | 1<<ScalarU4C
+	e.NativeBasis.ScalarKnown &^= 1<<ScalarUA4 | 1<<ScalarU4C | 1<<ScalarT1C
 	if NativeBasisNow(*e) != e.NativeBasis {
 		t.Fatal("maintained fields promoted unknown scalar history")
 	}
@@ -375,7 +375,7 @@ func TestNativeScalarCreatureExperienceKeepsOtherHistory(t *testing.T) {
 		{"creature", false, 0x1a, 12, true, 0, 12},
 		{"known zero", false, 0x2a, 0, true, 77, 0},
 		{"signed value", false, 0x2a, -1, true, 0, ^uint32(0)},
-		{"human", true, 0x2a, 12, true, 31, 31},
+		{"human", true, 0x2a, 12, true, 31, 12},
 		{"noncreature", false, 0x19, 12, true, 31, 31},
 		{"unknown scalar", false, 0x2a, 12, false, 31, 31},
 	} {

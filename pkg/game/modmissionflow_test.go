@@ -173,6 +173,7 @@ func missionFlowExperience(t *testing.T, f *FrontEnd) [6]int32 {
 	victim := h
 	victim.Owner, victim.HP, victim.MaxHP, victim.GainsXP = 2, 1, 1, false
 	victim.SkillXP = [6]int32{0, 1000000}
+	victim.XPValue = sim.HumanExperienceValue(victim.SkillXP)
 	enemy, err := w.CheatSummon(victim, nil, [sim.EquipSlots]sim.ItemInstance{}, h.X+1, h.Y)
 	if err != nil {
 		t.Fatal(err)

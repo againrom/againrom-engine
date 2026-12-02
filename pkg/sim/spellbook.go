@@ -132,7 +132,7 @@ func (w *World) bookSpell(e Entity, id uint32) (SpellRule, bool) {
 }
 
 func bookAffords(e Entity, rule SpellRule) bool {
-	if !isMage(e) && bookCaster(e) {
+	if !skillMage(e) {
 		return true
 	}
 	mana := e.Mana
@@ -143,7 +143,7 @@ func bookAffords(e Entity, rule SpellRule) bool {
 }
 
 func debitBook(e *Entity, rule SpellRule) {
-	if !isMage(*e) && bookCaster(*e) {
+	if !skillMage(*e) {
 		return
 	}
 	if rule.bookInstance {

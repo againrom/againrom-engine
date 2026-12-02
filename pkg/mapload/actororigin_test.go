@@ -137,7 +137,7 @@ func TestPartyActorCarriesItsCensusFields(t *testing.T) {
 		AttackCharge: d.Combat.AttackChargeTime, AttackRelax: d.Combat.AttackRelaxTime,
 		Protection: d.Protection, Resistance: data.DamageKindResistance(d.Resistance),
 		KnownSpells: 6, Book: p.Book,
-		Reaction: d.Reaction, Mind: reward.Mind, Spirit: d.Spirit,
+		Reaction: d.Reaction, Mind: reward.Mind, Spirit: d.Spirit, XPValue: sim.HumanExperienceValue(reward.SkillXP),
 		XPSlot: uint8(d.Combat.SkillSlot), GainsXP: sim.InPersistBand(typeID),
 		Skill: d.Skill, SkillXP: reward.SkillXP, SuppressCorpseLoot: true,
 		NativeBasis:    nativeInitialModifier(nativeInitialBase(&p.Hero.Skill), &worn, table, p.Hero.Skill[0], true, false).WithBody(uint16(d.Body)),

@@ -107,8 +107,12 @@ func scrollPowerOf(word uint16) ScrollPower {
 	return ScrollPower{Signed: int32(int16(word)), Byte: int32(uint8(word))}
 }
 
+func scrollKind(item ItemInstance) bool {
+	return item.Kind == 4 && item.Code>>8&15 == 14 && item.Price >= 0 && len(item.Effects) <= 64
+}
+
 func ScrollSpell(item ItemInstance) (uint16, ScrollPower, bool) {
-	if item.Kind != 4 || item.Code>>8&15 != 14 || item.Price < 0 || len(item.Effects) == 0 || len(item.Effects) > 64 || item.Effects[0].Kind != 41 {
+	if !scrollKind(item) || len(item.Effects) == 0 || item.Effects[0].Kind != 41 {
 		return 0, ScrollPower{}, false
 	}
 	e := item.Effects[0]
@@ -131,6 +135,16 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 		return false
 	}
 	item := w.carried[ci][index].Instance()
+	// ITEM-259, AI-617, R2-ENGINE-2259: the scroll arm takes one unit from the
+	// pack before testing the first effect; an empty list or another first kind
+	// ends the arm with no cast started and no code returning the taken unit.
+	if !scrollKind(item) {
+		return false
+	}
+	if len(item.Effects) == 0 || item.Effects[0].Kind != 41 {
+		w.consumeCarriedUnit(ci, index)
+		return false
+	}
 	id, _, ok := ScrollSpell(item)
 	r.spell = uint32(id)
 	rule, found := w.findSpell(uint32(id))

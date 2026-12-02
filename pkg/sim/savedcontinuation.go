@@ -300,10 +300,10 @@ func savedAreaContains(d SavedAreaDriver, radius int32, key uint16) bool {
 }
 
 func savedAreaPayload(e *SavedEffect) (EffectKind, EffectMode, bool) {
-	if e == nil || e.Class != "Effect" || e.E3D > 7 {
+	if e == nil || e.Class != "Effect" || e.E3D > 8 {
 		return 0, 0, false
 	}
-	kinds := map[uint8]EffectKind{6: EffectHealth, 8: EffectHealthRegeneration, 11: EffectManaRegeneration, 16: EffectAbsorption, 17: EffectSpeed, 19: EffectScanRange, 21: EffectProtectionFire, 22: EffectProtectionWater, 23: EffectProtectionAir, 24: EffectProtectionEarth, 38: EffectInvisible, 39: EffectBless, 40: EffectCurse}
+	kinds := map[uint8]EffectKind{2: EffectBody, 3: EffectMind, 4: EffectReaction, 5: EffectSpirit, 6: EffectHealth, 8: EffectHealthRegeneration, 11: EffectManaRegeneration, 16: EffectAbsorption, 17: EffectSpeed, 19: EffectScanRange, 21: EffectProtectionFire, 22: EffectProtectionWater, 23: EffectProtectionAir, 24: EffectProtectionEarth, 38: EffectInvisible, 39: EffectBless, 40: EffectCurse}
 	kind := kinds[e.E3C]
 	mode := EffectMode(e.E3D)
 	if e.E3D == 2 {
@@ -350,19 +350,12 @@ func (w *World) applySavedAreaPayload(d SavedAreaDriver, e SavedSpellEffect, cel
 				if !spellTargetable(w.entities[at], rule) || len(caster) != 0 && !w.areaHitAllowed(indexOfEntity(w.entities, caster[0]), rule, w.entities[at]) {
 					continue
 				}
-				applied := false
-				if mode == 0 {
-					applied = w.landEffectDelta(at, rule, kind, int32(e.AE44.E40))
-					if applied {
-						w.clearFelled(at)
-					}
-				} else {
-					owner := ^EntityID(0)
-					if len(caster) != 0 {
-						owner = caster[0]
-					}
-					applied = w.attachEffect(w.entities[at].ID, owner, rule, kind, int32(int16(e.AE44.E40)), uint16(e.AE44.E40>>16), mode)
+				ci := -1
+				if len(caster) != 0 {
+					ci = indexOfEntity(w.entities, caster[0])
 				}
+				mag := itemEffectScalar(ItemEffect{Mode: uint8(mode), Operand: e.AE44.E40})
+				applied := w.applyPointEffect(ci, at, rule, kind, mag, uint16(e.AE44.E40>>16), mode)
 				if applied {
 					w.markSpellEffect(at, rule.ID)
 					if w.areaHitCountsAsBlow(rule) && len(caster) != 0 {

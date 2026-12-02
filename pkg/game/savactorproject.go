@@ -408,8 +408,9 @@ func savedActorValueRecord(record sav.DocumentRecordData, e sim.Entity, fresh bo
 	// SAV-653 and UNIT-STREAM-001: a creature's experience value is the Unit's
 	// own +0x1c, which the SAVE writes as the record's T1C. The information
 	// card's spellcaster caption tests it for non-zero, so a zero here costs
-	// the original that caption on the creature. A Human keeps its own rule.
-	if record.Class == "Unit" && e.TypeID >= 0x1a {
+	// the original that caption on the creature. A Human record carries the
+	// stored kill value the same way.
+	if record.Class == "Human" || (record.Class == "Unit" && e.TypeID >= 0x1a) {
 		if err := savedActorSetValue(&next, "T1C", uint32(e.XPValue)); err != nil {
 			return sav.DocumentRecordData{}, err
 		}

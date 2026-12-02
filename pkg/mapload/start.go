@@ -952,7 +952,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 			WeaponSpell: spellID, WeaponSpellLevel: d.Combat.SpellPower, WeaponSpellSource: weaponSource,
 			// MAGIC-BOOK-002: the book is the member's own, not gated on a stat.
 			KnownSpells: p.KnownSpells | taught, Book: p.Book,
-			Reaction: d.Reaction, Mind: reward.Mind, Spirit: d.Spirit,
+			Reaction: d.Reaction, Mind: reward.Mind, Spirit: d.Spirit, XPValue: sim.HumanExperienceValue(reward.SkillXP),
 			XPSlot: uint8(d.Combat.SkillSlot), GainsXP: sim.InPersistBand(typeID),
 			Skill: d.Skill, SkillXP: reward.SkillXP, SuppressCorpseLoot: p.SuppressCorpseLoot,
 			NativeBasis:    nativeBasis.WithBody(uint16(d.Body)),

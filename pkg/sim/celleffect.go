@@ -1067,7 +1067,7 @@ func (w *World) applyPrismaticItem(ci, ti int, rule SpellRule, power int32, item
 		if w.ordinaryEffect(ci, i, rule, power) {
 			w.markSpellEffect(i, rule.ID)
 			if ci >= 0 && !itemCast {
-				w.awardSkill(ci, int32(rule.School), (int64(rule.ManaCost)+1)/2, -1)
+				w.awardBookCast(ci, rule.ID)
 			}
 		}
 	}

@@ -22,6 +22,9 @@ func spellPowerGameWorld(t *testing.T, second bool, seed uint64, spells []SpellR
 	if err != nil {
 		t.Fatalf("NewStructuredWorld: %v", err)
 	}
+	if second {
+		w.SetRules(w.rules.WithClassStatCaps())
+	}
 	return w
 }
 

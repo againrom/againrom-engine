@@ -134,7 +134,11 @@ func (w *World) equipSavedNative(i, index, slot, displace int) bool {
 			}
 		}
 	}
-	return w.finishLoadMutation(i, before)
+	if !w.finishLoadMutation(i, before) {
+		return false
+	}
+	w.entities[i].refreshExperienceValue()
+	return true
 }
 
 func (w *World) unequipSavedNative(i, slot int) bool {
@@ -154,7 +158,11 @@ func (w *World) unequipSavedNative(i, slot int) bool {
 	if !w.takeOffWorn(i, slot, &item) || !w.addCarried(i, StackItem(item, 1)) {
 		return false
 	}
-	return w.finishLoadMutation(i, before)
+	if !w.finishLoadMutation(i, before) {
+		return false
+	}
+	w.entities[i].refreshExperienceValue()
+	return true
 }
 
 // takeCarriedObject distinguishes whole moves from one-unit split virtuals.

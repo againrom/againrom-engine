@@ -80,6 +80,7 @@ type ActorValues struct {
 	AlwaysHits                                               bool
 	Undying                                                  bool `json:",omitempty"`
 	DyingTime, XPValue, GoldChance, TreasureMin, TreasureMax int32
+	XPValueKept                                              bool `json:",omitempty"`
 	GainsXP                                                  bool
 	LegacyBook                                               bool
 	LegacyBookWire                                           *[32]byte `json:",omitempty"`
@@ -130,7 +131,7 @@ func (e Entity) Values() ActorValues {
 		NativeClassPresent:      e.NativeClass.Present,
 		EquipmentRuntimePresent: e.ActorLoad.Source.EquipmentRuntimePresent, MovementPresent: e.HumanMovement.Present,
 		PotionStats: e.PotionStats, PotionHeadroom: e.PotionHeadroom, SuppressCorpseLoot: e.SuppressCorpseLoot, SuppressRewards: e.SuppressRewards, Purse: e.Purse, SeeInvisible: e.SeeInvisible,
-		AlwaysHits: e.AlwaysHits, Undying: e.Undying, DyingTime: e.DyingTime, XPValue: e.XPValue, GoldChance: e.GoldChance, TreasureMin: e.TreasureMin, TreasureMax: e.TreasureMax,
+		AlwaysHits: e.AlwaysHits, Undying: e.Undying, DyingTime: e.DyingTime, XPValue: e.XPValue, XPValueKept: e.holdsHumanExperienceValue(), GoldChance: e.GoldChance, TreasureMin: e.TreasureMin, TreasureMax: e.TreasureMax,
 		GainsXP: e.GainsXP, LegacyBook: e.Book.State == BookLegacy, ExtraSpells: e.KnownSpells & ^bookIDMask,
 		AttackNoticeCell: e.attackNotice.Cell, AttackNoticeScans: e.attackNotice.Scans, Decay: e.Decay, CorpseDecayed: terminalRegistryActor(&e), Dwell: e.Dwell,
 		VictimKinds: e.victimKinds.counts(), KindWord: e.KindWord, MainSkill: e.MainSkill, AreaHitCount: e.AreaHitCount}
@@ -331,6 +332,9 @@ func (e *Entity) restoreValues(v ActorValues) error {
 			return fmt.Errorf("sim: Human XP duplicates ordinary fields")
 		}
 		e.SkillXP = *v.UnitXP
+	}
+	if !v.XPValueKept {
+		e.refreshExperienceValue()
 	}
 	e.Decay, e.Dwell = v.Decay, v.Dwell
 	if v.CorpseDecayed && (e.Alive() || e.Decay == DecayNone || e.Decay > decayLast || e.Dwell != 0) {

@@ -34,6 +34,10 @@ modder or developer can notice gets no entry.
 - [BASE] Fire Arrow now deals no damage to units without an owner, elemental protection spells no longer raise live elemental resistance on non-humanoid units, and Heal now skips units with no health regeneration (such as catapults and ballistas) and caps healing at missing health.
 - [BASE] Prismatic Spray read from a scroll now takes its ray count from the signed item power word, and Poison Cloud and the status durations read it signed, and fires its whole ray fan when the cast begins instead of waiting until wind-up ends.
 - [BASE] Light and Darkness now cancel each other on overlapping tiles, Poison Cloud and other ground clouds skip blocked building tiles while still covering passable footprint tiles, and a Fire Ball with zero damage spread hits units without clearing Poison Cloud or, in the second game by its research and in the first by an owner choice, scorching the ground.
+- [BASE] Book casts now check and spend mana strictly by whether the caster is a mage rather than whether it has a mana pool, and school experience from a book cast always reads the spell table's mana cost instead of a cached spell cost.
+- [ROM2] Slow, Curse and Stone Curse no longer award attach skill experience from any cast source, staff and book casts included.
+- [BASE] A human character's kill experience value now stays at its stored value across skill gains until an item is equipped, removed, or used; an older save that holds no value gets it derived from the character's skill experience when loaded, and a save writes it.
+- [BASE] Casting from an item with no effects or whose first effect is not a spell now consumes one unit without starting a cast, charges-only potions and stat spells apply directly without leaving an active effect, and living fighters can drink mana potions.
 
 ### For map makers and modders
 

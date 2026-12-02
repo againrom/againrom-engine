@@ -353,13 +353,10 @@ func TestStoneCursesDurationIsShortenedByEarthProtection(t *testing.T) {
 	}
 }
 
-// E3. MAGIC-ATTACH-016's untimed gate is `+0x3d & 7 == 0`, which covers
-// `charges` (4) as well as duration and continuous. A charges row was treated
-// as untimed: applied once, stored nowhere, reversible by nothing.
-//
-// TO CONFIRM IT WITNESSES THE FIX, narrow effectTimedModes back to
-// EffectDuration|EffectContinuous (pkg/sim/spell.go) and rerun.
-func TestAChargesModeRowIsStoredRatherThanAppliedAndForgotten(t *testing.T) {
+// MAGIC-502 and R2-ENGINE-2261 establish that the attachment timed gate tests
+// bits 1 and 2 only (EffectDuration|EffectContinuous): a charges-only row
+// applies directly and stores no attachment record.
+func TestAChargesModeRowAppliesDirectlyWithoutAttaching(t *testing.T) {
 	caster := effectMage(1, 2, 2, 1<<12)
 	target := spEnt(2, 3, 2)
 	target.TokenSize, target.ScanRange = 1, 5
@@ -367,19 +364,19 @@ func TestAChargesModeRowIsStoredRatherThanAppliedAndForgotten(t *testing.T) {
 		EffectKind: EffectScanRange, EffectMode: EffectCharges, EffectDuration: 40}
 	w := hlWorld(t, 0x100b, Relations{}, []SpellRule{rule}, caster, target)
 
-	spRunCast(w, Command{Kind: KindCast, Entity: 1, X: 2, Y: 12})
-	if len(w.attached) != 1 {
-		t.Fatalf("a charges-mode row attached %d effect(s), want 1", len(w.attached))
+	spRunCast(w, Cast(1, 2, 12))
+	if len(w.attached) != 0 {
+		t.Fatalf("a charges-mode row attached %d effect(s), want 0", len(w.attached))
 	}
 	if got := spAt(t, w, 2).ScanRange; got >= 5 {
 		t.Fatalf("scan range is %d, want a fall from 5", got)
 	}
-	remaining := w.attached[0].Remaining
+	after := spAt(t, w, 2).ScanRange
 	for i := 0; i < 80; i++ {
 		Step(w, nil)
 	}
-	if len(w.attached) != 1 || w.attached[0].Remaining != remaining || spAt(t, w, 2).ScanRange >= 5 {
-		t.Fatal("charges-only attachment incorrectly used a duration timer")
+	if len(w.attached) != 0 || spAt(t, w, 2).ScanRange != after {
+		t.Fatal("charges-only apply left an attachment or changed over time")
 	}
 }
 

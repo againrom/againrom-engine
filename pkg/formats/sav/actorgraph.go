@@ -52,6 +52,7 @@ type ActorRecord struct {
 	Owner          ActorReference
 	TypeID         uint16
 	DefRow         uint16
+	Token1C        uint32
 	TokenSize      uint8
 	Domain         uint8
 	Face           uint8
@@ -297,7 +298,7 @@ func currentActorGraph(players []*Record, current []uint16, dead ...[]*Record) (
 			CurrentEntity: slices.Contains(current, record.Index),
 			ControlOff:    record.UnitControlOff, StateOff: record.UnitStateOff,
 			TokenOwnerSlot: actor.OwnerSlot, TypeID: uint16(record.value("T0E")), DefRow: uint16(record.value("T0C")),
-			TokenSize: uint8(record.value("U49")), Domain: uint8(record.value("U4A")),
+			Token1C: record.value("T1C"), TokenSize: uint8(record.value("U49")), Domain: uint8(record.value("U4A")),
 			Face: uint8(record.value("U4B")), ClassSelector: uint8(record.value("U4C")), DisplayBacking: record.value("U148"), DyingTimer: int8(record.value("U6C"))}
 		entry.PackedTemplateState = record.profile().packedActorState
 		entry.HasOrder = len(record.Raw["U158"]) != 0

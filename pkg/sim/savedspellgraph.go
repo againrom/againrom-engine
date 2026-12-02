@@ -260,19 +260,8 @@ func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffec
 		w.pointAttribution(ci, ti, rule)
 		return
 	}
-	applied := false
-	if mode == 0 {
-		applied = w.landEffectDelta(ti, rule, kind, int32(payload.E40))
-		if applied {
-			w.clearFelled(ti)
-		}
-	} else {
-		caster := ^EntityID(0)
-		if ci >= 0 {
-			caster = w.entities[ci].ID
-		}
-		applied = w.attachEffect(w.entities[ti].ID, caster, rule, kind, int32(int16(payload.E40)), uint16(payload.E40>>16), mode)
-	}
+	mag := itemEffectScalar(ItemEffect{Mode: uint8(mode), Operand: payload.E40})
+	applied := w.applyPointEffect(ci, ti, rule, kind, mag, uint16(payload.E40>>16), mode)
 	if applied {
 		w.pointAttribution(ci, ti, rule)
 		w.markSpellEffect(ti, rule.ID)

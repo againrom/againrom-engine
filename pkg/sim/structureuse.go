@@ -225,15 +225,10 @@ func (w *World) applyStructureUse(i, si int) {
 	if s.Kind == 16 {
 		kind = 9
 	}
-	if n.entities[i].ActorLoad.Source.Class == 2 {
-		if !n.sourcePotion(i, kind, s.UseAmount) {
-			return
-		}
-	} else if kind == 6 {
-		n.entities[i].setCurrentHealth(potionPool(n.entities[i].HP, n.entities[i].MaxHP, s.UseAmount))
-	} else if isMage(n.entities[i]) {
-		n.entities[i].setCurrentMana(potionPool(n.entities[i].Mana, n.entities[i].MaxMana, s.UseAmount))
+	if !n.applyUntimedPotionPool(i, kind, s.UseAmount) {
+		return
 	}
+	n.entities[i].refreshExperienceValue()
 	n.structures[si].Field42--
 	if !n.savedMutationValid() {
 		return

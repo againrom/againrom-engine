@@ -264,7 +264,7 @@ func TestOriginalActorSpellbooksLoadClearsTemplateAndConstructsSourceOnlyActor(t
 func TestOriginalActorSpellbooks1105BothDoorsNewCastAndNativeWindup(t *testing.T) {
 	a := actorBookFixture(91, &poolFixtureSpell{id: 1, rangeByte: 7, cost: 3})
 	b := actorBookFixture(92, &poolFixtureSpell{id: 1, rangeByte: 9, defensive: 2, cost: 65535})
-	a.cell, b.cell, b.human = 0x0c0c, 0x0c0f, true
+	a.cell, a.classFlags, b.cell, b.classFlags, b.human = 0x0c0c, 4, 0x0c0f, 4, true
 	payload := savedContainer(poolFixtureBody([]*poolFixturePlayer{{groups: [][]*poolFixtureActor{{a}}}, {groups: [][]*poolFixtureActor{{b}}}}, nil))
 	for _, diagnostic := range []bool{false, true} {
 		f := withCurrentMenuDefinitions(t, nonPartyBookFront1105(t))

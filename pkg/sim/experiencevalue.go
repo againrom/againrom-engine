@@ -10,13 +10,18 @@ func HumanExperienceValue(xp [skillSlots]int32) int32 {
 	return int32(total / 100)
 }
 
-// ExperienceValue supplies the target value shared by hit, spell and kill
-// awards. Humans derive it from live skill progress; flat Units retain their
-// installed template value. Reading it here also repairs old native saves
-// whose Human XPValue still contains the base constructor's zero.
+// ExperienceValue returns the stored victim valuation (HERO-216, R2-ENGINE-2258).
 func (e Entity) ExperienceValue() int32 {
-	if e.Humanoid || e.ActorLoad.Source.Class == 2 {
-		return HumanExperienceValue(e.SkillXP)
-	}
 	return e.XPValue
+}
+
+func (e Entity) holdsHumanExperienceValue() bool {
+	return e.Humanoid || e.ActorLoad.Source.Class == 2
+}
+
+// refreshExperienceValue updates a Human's stored valuation from class-skill XP.
+func (e *Entity) refreshExperienceValue() {
+	if e.holdsHumanExperienceValue() {
+		e.XPValue = HumanExperienceValue(e.SkillXP)
+	}
 }

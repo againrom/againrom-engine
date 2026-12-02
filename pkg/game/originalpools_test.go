@@ -30,6 +30,7 @@ type poolFixtureActor struct {
 	runtime                               *uint32
 	timer                                 int8
 	typeID                                uint16 // the Token's T0E; zero in the older fixtures
+	classFlags                            byte   // U4C class flags; bit 4 is the mage bit
 	spells                                []byte // nil absent; non-nil slots 1..n, zero null
 	class                                 string // explicit Humanoid fixture; otherwise the old human flag
 	profile                               *profileFixture1107
@@ -191,6 +192,7 @@ func poolFixtureBodyWithSession(players []*poolFixturePlayer, dead []*poolFixtur
 		}
 		raw(19)
 		b[len(b)-19], b[len(b)-18] = 1, 1 // literal saved footprint and ground domain
+		b[len(b)-16] = a.classFlags
 		b[len(b)-1] = byte(a.timer)
 		if a.holdings == nil {
 			u16(0)

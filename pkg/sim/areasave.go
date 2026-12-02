@@ -50,6 +50,14 @@ func (w *World) NativeAreaSaveStates() ([]AreaSaveState, error) {
 
 func OriginalEffectKind(kind EffectKind) uint8 {
 	switch kind {
+	case EffectBody:
+		return 2
+	case EffectMind:
+		return 3
+	case EffectReaction:
+		return 4
+	case EffectSpirit:
+		return 5
 	case EffectHealth:
 		return 6
 	case EffectHealthRegeneration:
