@@ -172,12 +172,14 @@ func TestPendingCommandsMissingEndpointDoesNotMintOrReplay(t *testing.T) {
 		t.Fatal("missing endpoint policy was not explicit")
 	}
 	cold := openCurrentEffectSave(t, f, raw)
-	if !bytes.Equal(before, marshalWorld(t, cold.live.world)) || !slices.Equal(cold.live.pendingIgnored, []bool{true, true, true}) {
+	if !bytes.Equal(before, marshalWorld(t, cold.live.world)) || !slices.Equal(cold.live.pendingIgnored, []bool{false, true, true}) {
 		t.Fatal("missing queue endpoint mutated World or ID floors")
 	}
 	_, _, second := saveCurrentEffect(t, cold)
-	for _, c := range second.Pending.Commands {
-		if !c.Ignored {
+	// The attack lists its unit and its absent target reaches the World; the
+	// other two are dropped for good.
+	for k, c := range second.Pending.Commands {
+		if c.Ignored != (k != 0) {
 			t.Fatal("second SAVE reactivated an ignored command")
 		}
 	}

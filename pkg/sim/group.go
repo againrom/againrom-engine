@@ -17,25 +17,38 @@ import "againrom/pkg/intmath"
 // world cannot be asked which groups it holds, because it holds none — what
 // survives an order is the per-member state the order wrote, and nothing else.
 
-// clamp is (x, y) brought inside b, per axis independently.
+// clampArea names the cells an ordered cell is brought into: the whole map for
+// a Group's commanded cell and a patrol's tail, the playable cells for a
+// member's place.
+type clampArea uint8
+
+const (
+	mapCells clampArea = iota
+	playableCells
+)
+
+// clamp is (x, y) brought into area of b, per axis independently.
 //
-// The destination of every member of a group order goes through it, on BOTH
-// arms, because the routine that issues one member's destination in the original
-// clamps into the map's playable rectangle whether or not a formation offset
-// moved it. That rectangle's own four bytes are not something this tree has; our
-// bounds are its analogue, and the clamp is the behaviour.
-//
-// An extent that is not positive has no cell to clamp into, so the low end wins
-// and the answer is zero. Such a world holds no in-bounds cell at all — its grid
-// is empty by gridCells' own rule — so every destination is equally unreachable
-// and none of them is more wrong than another.
-func (b Bounds) clamp(x, y int32) (int32, int32) {
-	return clampAxis(x, b.Width), clampAxis(y, b.Height)
+// The destination of every member of a group order goes through playableCells,
+// on BOTH arms: the routine that issues one member's destination clamps into
+// the map's playable rectangle whether or not a formation offset moved it
+// (MOVE-216, R2-ENGINE-2311).
+func (b Bounds) clamp(x, y int32, area clampArea) (int32, int32) {
+	return clampAxis(x, b.Width, area), clampAxis(y, b.Height, area)
 }
 
-// clampAxis is one axis of the clamp above: into [0, extent-1], and zero when the
-// extent names no cell.
-func clampAxis(v, extent int32) int32 {
+// clampAxis is one axis of the clamp above. A playable axis is one byte, so a
+// sum past either end wraps, and the byte is clamped into 8..extent-9. The map,
+// and an extent with no playable cell, which no shipped map has, clamp into
+// [0, extent-1], zero when the extent names no cell; an extent wider than a
+// byte does not wrap.
+func clampAxis(v, extent int32, area clampArea) int32 {
+	if area == playableCells && extent >= 17 {
+		if extent <= 256 {
+			v = int32(uint8(v))
+		}
+		return clampPlayable(int64(v), int64(extent))
+	}
 	if v < 0 || extent <= 0 {
 		return 0
 	}
@@ -70,9 +83,9 @@ const groupSpeedInit = 250
 //
 // MEMBERSHIP is every command of this kind in cmds carrying the same tag, in
 // slice order, resolved to the entities the world still holds that are ALIVE,
-// each counted once. A command naming an absent or felled entity is ignored,
-// which is what every command naming one already is, and a duplicate naming is
-// taken once so that it moves neither the centroid's divisor nor the minimum.
+// each counted once. An unlisted first unit ends the order and any other unit
+// that takes none is skipped (orderMembers); a duplicate naming is taken once
+// so that it moves neither the centroid's divisor nor the minimum.
 //
 // The ORDERED CELL is the first command's, and no other member's coordinates are
 // read. A group order carries one destination — the cell the player clicked —
@@ -80,74 +93,40 @@ const groupSpeedInit = 250
 // caller's; reading each command's own cell would let a caller hand in an order
 // no click could produce and get a formation computed against it.
 //
-// THE WRITE IS TWO CALLS NOW: commandGroup first, taking every member out of
-// whatever group — placed, or a command group an earlier order already
-// built — it stood in and putting all of them into ONE fresh command group
-// at the move order; then issueGroupDestination, unchanged, over the same
-// members and the same cell. This function's own job stays what it was
-// before 0117 — resolving WHO the order reaches and WHERE it is aimed —
-// and the write is still that pair handed both, one call longer than it used
-// to be.
+// THE WRITE IS commandGroup, taking every member out of whatever group it
+// stood in and putting all of them into ONE fresh command group, then the
+// kind's own issuer over the same members and the same cell.
 //
-// IT DOES NOT WRITE ON THE PLACED GROUP'S OWN RECORD: the law's own scenario
-// command allocates a fresh group whose byte the setter moves, this tree
-// cannot allocate THAT one, and the placed group's order — if it has a
-// record at all — is left exactly as it stood. commandGroup's write is a
-// second, player-owned group word sitting beside that record rather than
-// inside it — see CommandGroup, world.go. THE KIND IS THE FOURTH THING IT
-// RESOLVES NOW. Four command kinds reach here — the move, the two aimed
-// orders and the stance — and every one of them resolves membership and
-// aim by the identical scan above. What the kind decides is only the WRITE
-// at the foot: which order byte the fresh group is held at, whether the
-// formation distribution runs, whether the members' posts are anchored, and
-// whether they are handed to the actor layer instead of being decided for.
-// Three sibling functions would have been three copies of the scan and three
-// places for "an order names a group, not a unit" to drift.
+// What the kind decides is only the WRITE at the foot: which order byte the
+// fresh group is held at, whether the formation distribution runs, whether the
+// members' posts are anchored, and whether they are handed to the actor layer
+// instead of being decided for.
 //
 // MEMBERSHIP IS BY KIND AND TAG TOGETHER. A stance press and a move press in
 // one advance carry their own tags already, but a tag is a small counter and
 // the kinds are what keep two orders of different sorts from ever merging on
 // one.
-func (w *World) groupOrder(cmds []Command, first int, consumed []bool) {
+func (w *World) groupOrder(cmds []Command, first int, runs *orderRuns) {
 	kind, tag := cmds[first].Kind, cmds[first].Group
-	if kind == KindGroupRetreat {
-		w.retreatOrder(cmds, first, consumed)
+
+	// No unit state or effect drops a member: a fighting, casting or petrified
+	// one is still addressed, and the centroid, the formation and the rate below
+	// are computed over the set the player addressed (AI-1017, R2-ENGINE-2310).
+	members, ok := w.orderMembers(cmds, first, runs, func(c Command) bool {
+		return c.Kind == kind && c.Group == tag
+	})
+	if !ok {
 		return
 	}
-
-	// The membership scan starts at first and not at 0: any earlier command
-	// carrying this tag would have made THAT one the first, and consumed this
-	// one along with it.
-	var members []int
-	for k := first; k < len(cmds); k++ {
-		c := cmds[k]
-		if c.Kind != kind || c.Group != tag {
-			continue
-		}
-		consumed[k] = true
-		i := indexOfEntity(w.entities, c.Entity)
-		// Liveness alone. A member that is fighting, approaching, charging,
-		// relaxing or casting is still an addressed member of this order: the
-		// centroid, the formation and the rate below are all computed over the
-		// set the player addressed, and dropping members from it changes where
-		// the survivors are sent and how fast they walk.
-		if i < 0 || !w.entities[i].Alive() || w.stoneCursed(i) {
-			continue
-		}
-		if kind == KindGroupDefend && (w.entities[i].OffMap || w.entities[i].Owner == 0) {
-			continue
-		}
-		if !containsIndex(members, i) {
-			members = append(members, i)
-		}
+	if kind == KindGroupRetreat {
+		w.commandRetreat(members)
+		return
 	}
 	ordered := cell{x: cmds[first].X, y: cmds[first].Y}
 	if kind == KindGroupStance && !w.stanceAdmitted(ordered.x) {
 		return
 	}
 	if kind == KindGroupDefend {
-		// The subject must be admitted before even an in-flight scroll is
-		// canceled. Missing/off-map subjects leave the entire order intact.
 		w.commandDefend(members, EntityID(uint32(ordered.x)))
 		return
 	}
@@ -250,7 +229,7 @@ func (w *World) issueSavedGroupDestination(g *SavedGroup, members []int, ordered
 	if len(members) == 0 {
 		return
 	}
-	cx, cy := groupCentroid(w.entities, members, subCellMean)
+	cx, cy := w.groupCentroid(members, subCellMean)
 
 	// ONE FLAG, COMPUTED ONCE, read at exactly two places below. It is the whole
 	// of why the distribution and the rate term are one story: they are two
@@ -297,14 +276,8 @@ func (w *World) issueSavedGroupDestination(g *SavedGroup, members []int, ordered
 			// displacement from the centroid, so the shape the player selected
 			// is the shape that is sent.
 			//
-			// Each offset is stored as a 16-bit field and read back as a BYTE,
-			// and both narrowings are written out rather than folded away: the
-			// original stores and reads exactly that pair of widths, and a
-			// consumer that kept the full displacement would part company with
-			// it the moment a forced-formation member stood more than 127
-			// cells from the centroid. formationOffset retains the existing
-			// signed-byte interpretation; this story changes owner selection,
-			// not the offset arithmetic.
+			// The sum is one byte, so its sign extension never shows: the clamp
+			// below reads its low byte alone (MOVE-216, R2-ENGINE-2311).
 			x += formationOffset(e.X - cx)
 			y += formationOffset(e.Y - cy)
 			e.GroupSpeed = term
@@ -313,7 +286,7 @@ func (w *World) issueSavedGroupDestination(g *SavedGroup, members []int, ordered
 				setGroupWords(w, g, nil, rowSpeed, groupValues{speed: term})
 			}
 		}
-		tx, ty := w.bounds.clamp(x, y)
+		tx, ty := w.bounds.clamp(x, y, playableCells)
 		// Same rule and same reason as the plain move writer in step.go
 		// (R3-C1, round3-review.md): a stored route must end at the
 		// entity's target or be empty, and this write can move the target
@@ -368,19 +341,7 @@ func (w *World) commandGroup(members []int, order uint8, ordered cell) {
 
 // formationOffset is one axis of a member's displacement from its group's
 // centroid as the order carries it: stored as a 16-bit field and read back as a
-// SIGNED byte.
-//
-// It is its own function because the pair of narrowings is the whole content and
-// nothing in this build can reach past them: the spread gate admits only
-// displacements in [-2, +2], so an order this package can be given never sees
-// either width bite. They are here for the formation mode this tree does not
-// model — where the gate is skipped and a member may stand anywhere — and being
-// a function is what lets a test exercise the widths directly instead of
-// asserting a behaviour no order can produce.
-//
-// The byte is read SIGNED, and that is OURS: the rows this is built from say
-// "as bytes" and not which extension. Over every displacement the modelled mode
-// admits the two readings agree, so nothing measurable here separates them.
+// byte. The consumer adds it in one byte, so its extension is never visible.
 func formationOffset(delta int32) int32 { return int32(int8(int16(delta))) }
 
 // centroidRule names which of the original's centre bodies groupCentroid
@@ -405,37 +366,22 @@ func (r centroidRule) centre(x, y int32) cell {
 
 // groupCentroid is the group's centre cell, per axis, over the members named.
 //
-// IT IS COMPUTED IN SUB-CELL UNITS AND THAT IS THE WHOLE POINT. A position in
-// the original is a cell byte and a fraction byte, and a mover standing still
-// sits at the CENTRE of its cell — half the sub-cell grid — so the summands
-// already carry a half-cell each. Sum them, divide by the member count, take the
-// whole cells of the quotient, and the answer is the mean rounded to the NEAREST
-// cell, TIES UP. Nobody chose that rounding and nothing here applies one
-// afterwards; it falls out of where a resting unit stands. The independent check
-// on it is the spread threshold's own worked example — two members four cells
-// apart are in formation and five cells apart are not — which comes out that way
-// under this reading and under no other.
-//
-// The half is spelled subCell/2 rather than as a number so that the centred
-// fraction and the sub-cell grid cannot drift apart, and the arithmetic is int64
-// so that a member count times a coordinate cannot wrap into a plausible mean.
-// The result always fits an int32: the quotient is bounded by the largest
-// coordinate among the members plus a half-cell, and the second division takes
-// the half back off.
-//
-// BOTH DIVISIONS ARE FLOOR. The original divides unsigned and shifts, over
-// coordinates that are unsigned bytes; ours may be negative, where Go's own
-// division truncates toward zero instead. Floor agrees with the unsigned divide
-// over every position the original can hold and is defined outside it, which is
-// the narrower of the two ways to be wrong.
+// It is computed in sub-cell units over each member's own drawn point, so a
+// member between two cells adds its fraction and a resting one its cell's
+// centre (MOVE-217, R2-ENGINE-2312). The sum is divided by the count's low
+// byte, zero for a zero byte, and shifted to whole cells. Both divisions floor,
+// which is the original's unsigned divide over every position it can hold.
 //
 // wholeCells is live Guard's own body instead (AI-739): it sums the members'
-// cell bytes with no half-cell, in 16 bits, and divides by the count's low
-// byte, so the mean is floored. The caller tests that byte for zero first.
-// fineSubCells is the stance setter's (AI-450): the centred sub-cell sum over
-// the count's low byte, kept in sub-cell units as a 16-bit word.
+// cell bytes with no fraction, in 16 bits, and divides by the count's low byte.
+// The caller tests that byte for zero first. fineSubCells is the stance
+// setter's (AI-450): the same sub-cell mean, kept as a 16-bit word.
 func groupCentroid(ents []Entity, members []int, rule centroidRule) (int32, int32) {
-	count := len(members)
+	return (&World{entities: ents}).groupCentroid(members, rule)
+}
+
+func (w *World) groupCentroid(members []int, rule centroidRule) (int32, int32) {
+	ents, count := w.entities, len(members)
 	if rule == wholeCells {
 		var sx, sy uint16
 		for _, i := range members {
@@ -447,14 +393,16 @@ func groupCentroid(ents []Entity, members []int, rule centroidRule) (int32, int3
 	}
 	var sx, sy int64
 	for _, i := range members {
-		sx += int64(ents[i].X)*subCell + subCell/2
-		sy += int64(ents[i].Y)*subCell + subCell/2
+		x, y := w.savedProjectileTargetPoint(ents[i])
+		sx, sy = sx+int64(x), sy+int64(y)
+	}
+	n := int64(uint8(count))
+	if n == 0 {
+		return 0, 0
 	}
 	if rule == fineSubCells {
-		n := int64(uint8(count))
 		return int32(uint16(sx / n)), int32(uint16(sy / n))
 	}
-	n := int64(count)
 	return int32(floorDiv(floorDiv(sx, n), subCell)), int32(floorDiv(floorDiv(sy, n), subCell))
 }
 

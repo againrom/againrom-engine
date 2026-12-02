@@ -211,10 +211,11 @@ func TestAMoveClickDuringAPaidWindUpWalksAfterTheCastLands(t *testing.T) {
 	if got != want || clickEntity(t, w, 1).Mana != 90 {
 		t.Fatalf("cast landed at frame %d, want %d; mana %d", got, want, clickEntity(t, w, 1).Mana)
 	}
+	// The click aims left of the playable cells, so the walk ends on their edge.
 	for frame := 0; frame < 256 && clickEntity(t, w, 1).Y != 9; frame++ {
 		clickFrame(mw)
 	}
-	if e := clickEntity(t, w, 1); e.X != 2 || e.Y != 9 || e.Mana != 90 {
+	if e := clickEntity(t, w, 1); e.X != 8 || e.Y != 9 || e.Mana != 90 {
 		t.Fatalf("walk after the cast: at (%d,%d) mana %d", e.X, e.Y, e.Mana)
 	}
 }

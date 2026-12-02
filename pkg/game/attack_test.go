@@ -42,10 +42,10 @@ func TestAnAttackOrderBecomesACommandInTheQueueTheOrdersUse(t *testing.T) {
 	mw.strike(0, 100) // a victim the world does not hold
 
 	want := []sim.Command{
-		{Kind: sim.KindAttack, Entity: 0, X: 2},
-		{Kind: sim.KindAttack, Entity: 1, X: 2},
-		{Kind: sim.KindAttack, Entity: 99, X: 2},
-		{Kind: sim.KindAttack, Entity: 0, X: 100},
+		{Kind: sim.KindAttack, Entity: 0, X: 2, Group: 1},
+		{Kind: sim.KindAttack, Entity: 1, X: 2, Group: 1},
+		{Kind: sim.KindAttack, Entity: 99, X: 2, Group: 1},
+		{Kind: sim.KindAttack, Entity: 0, X: 100, Group: 2},
 	}
 	if !reflect.DeepEqual(mw.pending, want) {
 		t.Errorf("the queue holds\n %+v\nwant\n %+v", mw.pending, want)

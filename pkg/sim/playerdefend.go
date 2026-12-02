@@ -3,7 +3,8 @@ package sim
 // commandDefend implements player opcode 0x1b: a fresh order-none group,
 // selected subject acquiring in place, every other member defending it at
 // default range 3 (AI-CMD-033/054, AI-FOLLOWSET-116, AI-FOLLOWRANGE-115).
-// An absent/off-map subject is a bounded no-op, before membership is changed.
+// A subject that is not in the World regroups the units alone (AI-1018); an
+// off-map one is a no-op, before membership is changed.
 //
 // The setter stores the state, the pending order and the escort fields and no
 // attack progress, so a member holding a loaded attack cycle keeps its victim
@@ -11,7 +12,11 @@ package sim
 // (AI-CMD-054, AI-FOLLOWSET-116, AI-CMD-033, AI-ORDER-039; DIV-1577).
 func (w *World) commandDefend(members []int, subject EntityID) {
 	ti := indexOfEntity(w.entities, subject)
-	if ti < 0 || w.entities[ti].OffMap {
+	if ti < 0 {
+		w.regroupWithoutTarget(members)
+		return
+	}
+	if w.entities[ti].OffMap {
 		return
 	}
 	for _, mi := range members {

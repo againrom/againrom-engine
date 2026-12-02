@@ -6,7 +6,7 @@ import (
 )
 
 // pocketGroup is a walker 1 sealed in a one-cell pocket at (2,4) in a
-// Group at order whose members are sent to (20,4), with a hostile 3 in its
+// Group at order whose members are sent to (20,8), with a hostile 3 in its
 // own one-cell pocket at hostile: the far search finds no route, the static
 // search's refusal. The walker sees scan cells and reaches reach.
 func pocketGroup(t *testing.T, size int32, order uint8, hostile cell, scan, reach uint8) *World {
@@ -16,7 +16,7 @@ func pocketGroup(t *testing.T, size int32, order uint8, hostile cell, scan, reac
 	for k := range grid {
 		grid[k] = blockGround
 	}
-	for _, c := range []cell{{2, 4}, hostile, {20, 4}, {21, 4}} {
+	for _, c := range []cell{{2, 4}, hostile, {20, 8}, {21, 8}} {
 		grid[c.y*size+c.x] = 0
 	}
 	walker := engFighterOne(1, 2, 2, 4)
@@ -30,21 +30,21 @@ func pocketGroup(t *testing.T, size int32, order uint8, hostile cell, scan, reac
 	}
 	wakeGroups(w)
 	i := indexOfEntity(w.entities, 1)
-	w.commandGroup([]int{i}, orderMove, cell{x: 20, y: 4})
+	w.commandGroup([]int{i}, orderMove, cell{x: 20, y: 8})
 	if order == orderMove {
 		w.walkAtStateOne([]int{i})
-		w.issueGroupDestination([]int{i}, cell{x: 20, y: 4})
+		w.issueGroupDestination([]int{i}, cell{x: 20, y: 8})
 		return w
 	}
 	g := w.savedGroupFor(1)
 	g.AI[0x20] = order
-	binary.LittleEndian.PutUint16(g.AI[10:], packedCell(20, 4))
+	binary.LittleEndian.PutUint16(g.AI[10:], packedCell(20, 8))
 	if order == orderRoam {
 		binary.LittleEndian.PutUint16(g.AI[10:], packedCell(size/2, size/2))
 	}
 	e, o := &w.entities[i], w.savedOrder(1)
 	e.ActorState, o.State = actorStateAcquire, uint32(actorStateAcquire)
-	binary.LittleEndian.PutUint16(o.Raw[10:], packedCell(20, 4))
+	binary.LittleEndian.PutUint16(o.Raw[10:], packedCell(20, 8))
 	return w
 }
 
@@ -75,8 +75,8 @@ func runClaim(t *testing.T, w *World, cycles int, between func(*World)) claimRun
 		if r.claim < 0 && w.walkClaimOf(1).Arrived {
 			r.claim = k
 			c := w.walkClaimOf(1)
-			if c.Claim != packedCell(2, 4) || c.Target != packedCell(20, 4) {
-				t.Fatalf("step %d: claim %#x target %#x; want the walker's cell (2,4) for (20,4)", k, c.Claim, c.Target)
+			if c.Claim != packedCell(2, 4) || c.Target != packedCell(20, 8) {
+				t.Fatalf("step %d: claim %#x target %#x; want the walker's cell (2,4) for (20,8)", k, c.Claim, c.Target)
 			}
 		}
 		if r.claim >= 0 && r.latch < 0 && latched(o) {
@@ -177,9 +177,9 @@ func TestADynamicRefusalIsSentAgainOnEachGroupPass(t *testing.T) {
 		w := jammedCorridor(t, 1, 25)
 		wakeGroups(w)
 		i := indexOfEntity(w.entities, 1)
-		w.commandGroup([]int{i}, orderMove, cell{x: 20, y: 4})
+		w.commandGroup([]int{i}, orderMove, cell{x: 20, y: 8})
 		w.walkAtStateOne([]int{i})
-		w.issueGroupDestination([]int{i}, cell{x: 20, y: 4})
+		w.issueGroupDestination([]int{i}, cell{x: 20, y: 8})
 		return w
 	}
 	run := func(w *World, between func(*World)) (stood, resent, passes int, latch bool) {
@@ -213,7 +213,7 @@ func TestADynamicRefusalIsSentAgainOnEachGroupPass(t *testing.T) {
 	_, lossResent, lossPasses, lossLatch := run(build(), func(w *World) {
 		e := laEnt(t, w, 1)
 		if !e.HasTarget {
-			w.setWalkClaim(1, walkClaim{Target: packedCell(20, 4), Claim: packedCell(e.X, e.Y), Arrived: true})
+			w.setWalkClaim(1, walkClaim{Target: packedCell(20, 8), Claim: packedCell(e.X, e.Y), Arrived: true})
 		}
 	})
 	if !lossLatch || lossResent == lossPasses {

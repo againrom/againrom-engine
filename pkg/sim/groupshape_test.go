@@ -42,12 +42,12 @@ func TestOneTagIsOneOrderAndTwoTagsAreTwo(t *testing.T) {
 	w := mustWorld(t, 1, gsBounds, gsSpread())
 	Step(w, []Command{
 		gsMove(1, 30, 30, 7), gsMove(2, 30, 30, 7), gsMove(3, 30, 30, 7),
-		gsMove(1, 5, 6, 9),
+		gsMove(1, 9, 10, 9),
 	})
 
 	ents := w.Entities()
-	if got := ents[0]; got.TargetX != 5 || got.TargetY != 6 {
-		t.Errorf("id 1 holds (%d,%d), want (5,6) — the later tag's order must win",
+	if got := ents[0]; got.TargetX != 9 || got.TargetY != 10 {
+		t.Errorf("id 1 holds (%d,%d), want (9,10) — the later tag's order must win",
 			got.TargetX, got.TargetY)
 	}
 	for _, e := range ents[1:] {
@@ -72,28 +72,32 @@ func TestAGroupOrderTakesTheFirstCommandsCell(t *testing.T) {
 	}
 }
 
-// TestAnAbsentOrFelledMemberIsSkippedAndTheRestAreOrdered is what "ignored, not
-// an error" means for a set: the order is still the order the surviving members
-// were given, and it is issued even when the command that named the FIRST member
-// is one of the ignored ones — which is why the group arm stands before the
-// entity lookup.
+// TestAnAbsentOrFelledMemberIsSkippedAndTheRestAreOrdered: a later member that
+// is absent or felled is skipped and the others take the order; an absent first
+// member ends it for all (AI-1019, R2-ENGINE-2314).
 func TestAnAbsentOrFelledMemberIsSkippedAndTheRestAreOrdered(t *testing.T) {
-	w := mustWorld(t, 1, gsBounds, []Entity{
-		{ID: 2, X: 0, Y: 0, HP: -1, MaxHP: 10},
-		{ID: 3, X: 10, Y: 0},
-		{ID: 4, X: 20, Y: 0},
-	})
-	// Id 1 is in no world at all, and it is the command the order begins at.
-	Step(w, []Command{gsMove(1, 30, 30, 0), gsMove(2, 30, 30, 0), gsMove(3, 30, 30, 0), gsMove(4, 30, 30, 0)})
+	for _, c := range []struct {
+		name  string
+		first EntityID
+		want  bool
+	}{{"later", 3, true}, {"first", 1, false}} {
+		w := mustWorld(t, 1, gsBounds, []Entity{
+			{ID: 2, X: 0, Y: 0, HP: -1, MaxHP: 10},
+			{ID: 3, X: 10, Y: 0},
+			{ID: 4, X: 20, Y: 0},
+		})
+		// Id 1 is in no world at all.
+		Step(w, []Command{gsMove(c.first, 30, 30, 0), gsMove(1, 30, 30, 0), gsMove(2, 30, 30, 0), gsMove(3, 30, 30, 0), gsMove(4, 30, 30, 0)})
 
-	ents := w.Entities()
-	if ents[0].HasTarget {
-		t.Errorf("the felled member holds (%d,%d) — a unit that is not alive takes no order",
-			ents[0].TargetX, ents[0].TargetY)
-	}
-	for _, e := range ents[1:] {
-		if !e.HasTarget || e.TargetX != 30 || e.TargetY != 30 {
-			t.Errorf("id %d holds target %v (%d,%d), want (30,30)", e.ID, e.HasTarget, e.TargetX, e.TargetY)
+		ents := w.Entities()
+		if ents[0].HasTarget {
+			t.Errorf("%s: the felled member holds (%d,%d) — a unit that is not alive takes no order",
+				c.name, ents[0].TargetX, ents[0].TargetY)
+		}
+		for _, e := range ents[1:] {
+			if e.HasTarget != c.want || c.want && (e.TargetX != 30 || e.TargetY != 30) {
+				t.Errorf("%s: id %d holds target %v (%d,%d), want %v at (30,30)", c.name, e.ID, e.HasTarget, e.TargetX, e.TargetY, c.want)
+			}
 		}
 	}
 }
@@ -103,19 +107,20 @@ func TestAnAbsentOrFelledMemberIsSkippedAndTheRestAreOrdered(t *testing.T) {
 // computes them, in formation_test.go.
 
 // TestAGroupDestinationIsClampedIntoTheMap covers both ends of both axes. A
-// destination is clamped and never refused: an order off the map is an order to
-// the nearest cell on it, which is what the routine that issues one member's
-// destination does in the original.
+// destination is one byte per axis, clamped into the playable cells and never
+// refused (MOVE-216, R2-ENGINE-2311).
 func TestAGroupDestinationIsClampedIntoTheMap(t *testing.T) {
 	cases := []struct {
 		name         string
 		x, y         int32
 		wantX, wantY int32
 	}{
-		{"below both", -50, -1, 0, 0},
-		{"past both", 400, 40, 39, 39},
-		{"past one only", 400, 12, 39, 12},
-		{"below one only", -3, 12, 0, 12},
+		{"below both", 0, 7, 8, 8},
+		{"past both", 255, 32, 31, 31},
+		{"past one only", 200, 12, 31, 12},
+		{"below one only", 3, 12, 8, 12},
+		{"wrapped low", 12, -3, 12, 31},
+		{"wrapped high", 12, 258, 12, 8},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

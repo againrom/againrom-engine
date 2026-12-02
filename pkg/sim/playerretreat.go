@@ -1,33 +1,7 @@
 package sim
 
-// retreatOrder resolves one player selection. AI-RETREAT-270 requires a
-// resolvable first member; missing later members are skipped. The canonical
-// model has no selectable intermediate death action (DIV-574).
-func (w *World) retreatOrder(cmds []Command, first int, consumed []bool) {
-	c := cmds[first]
-	fi := indexOfEntity(w.entities, c.Entity)
-	validFirst := fi >= 0 && c.Player != 0 && c.Player < w.players() &&
-		w.entities[fi].Owner == c.Player && w.entities[fi].Alive() && !w.entities[fi].OffMap
-	var members []int
-	count := 0
-	for k := first; k < len(cmds); k++ {
-		next := cmds[k]
-		if next.Kind != c.Kind || next.Group != c.Group {
-			continue
-		}
-		consumed[k] = true
-		count++
-		if !validFirst || count > 253 || next.Player != c.Player {
-			continue
-		}
-		i := indexOfEntity(w.entities, next.Entity)
-		if i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap || w.entities[i].Owner != c.Player {
-			continue
-		}
-		if !containsIndex(members, i) {
-			members = append(members, i)
-		}
-	}
+// commandRetreat gives the listed units the Retreat order (AI-RETREAT-270).
+func (w *World) commandRetreat(members []int) {
 	w.commandGroup(members, orderNone, cell{})
 	for _, i := range members {
 		// A reserved walk-to-cast is the superseded destination, not started

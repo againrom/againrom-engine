@@ -36,11 +36,11 @@ func (mw *mapWorld) useScroll(owner uint32, index int, key string, target uint32
 	// The two orders carry the same carried index and differ in what the other
 	// two numbers are: a unit for one, a cell for the other. That is the fork a
 	// single literal hid behind one X.
-	cmd := sim.UseScroll(id, sim.ItemSlot(index), sim.EntityID(target))
-	if atCell {
-		cmd = sim.UseScrollAt(id, sim.ItemSlot(index), sim.CellPoint{X: int32(x), Y: int32(y)})
+	if !atCell {
+		mw.queueListed(sim.UseScroll(id, sim.ItemSlot(index), sim.EntityID(target)))
+		return
 	}
-	mw.pending = append(mw.pending, cmd)
+	mw.pending = append(mw.pending, sim.UseScrollAt(id, sim.ItemSlot(index), sim.CellPoint{X: int32(x), Y: int32(y)}))
 	mw.commanded[id] = true
 }
 

@@ -73,8 +73,11 @@ func TestStoneCurseRejectsFreshPlayerAndGroupActions(t *testing.T) {
 		{Kind: KindCast, Entity: 1, X: 2, Y: 1},
 		{Kind: KindGroupMoveTo, Entity: 1, X: 8, Y: 8, Group: 44},
 	})
+	// Its group's order lists it and gives it a destination its own hold keeps
+	// it from walking to (AI-1017).
 	e := w.entities[0]
-	if e.HasTarget || e.HasAttackTarget || len(w.bookCasts) != 0 || e.Mana != 50 {
+	if !e.HasTarget || e.TargetX != 8 || e.TargetY != 8 || e.X != 2 || e.Y != 2 ||
+		e.HasAttackTarget || len(w.bookCasts) != 0 || e.Mana != 50 {
 		t.Fatalf("cursed actor accepted an action: target=%v attack=%v casts=%d mana=%d",
 			e.HasTarget, e.HasAttackTarget, len(w.bookCasts), e.Mana)
 	}

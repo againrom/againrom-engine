@@ -19,6 +19,13 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] A petrified unit in a selection now takes the group's move with the others, keeps its place in the formation and walks when it is freed.
+- [BASE] A group sent near the edge of the map now gets places inside the playable area; before, a unit's place could lie in the border.
+- [BASE] A group ordered while one of its units is between two tiles now forms around the point where that unit stands.
+- [BASE] An order at a target that is already gone now puts the ordered units in one group of their own; units on the way walk on to where they were going.
+- [BASE] An order whose first unit is gone is now dropped for the whole selection; a missing later unit and a fallen one are skipped, as before.
+- [BASE] A unit that must turn before a step now keeps its next tile for itself while it turns.
+- [BASE] A flying unit no longer waits behind another flying unit, and now waits for a walking unit under the blocked tile.
 - [ROM2] In multiplayer, a character now saves its experience as it is earned, at most once every fifteen seconds.
 - [ROM2] Computer units, near ones and those of large units too, now stop their route search, count its steps and replace a route as the original does, and groups pick between equal targets in the order the units stand in the world; two points stay open: the far search's extra slack and special case, and the leftover cells of the near search of a one-cell unit.
 - [ROM2] A badly hurt caster with Teleport and a sight of 1 now teleports on its own cell, and one with sight 0 goes to the map edge, instead of walking away.

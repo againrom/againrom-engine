@@ -175,7 +175,7 @@ func setGroupWords(w *World, g *SavedGroup, members []int, o groupOrder, v group
 	// A zero low-byte count leaves the old geometry: the stance setter and
 	// live Guard both test it before dividing.
 	if o.words&wordGeometry != 0 && uint8(len(members)) != 0 {
-		cx, cy := groupCentroid(w.entities, members, o.centroid)
+		cx, cy := w.groupCentroid(members, o.centroid)
 		binary.LittleEndian.PutUint32(g.AI[0x24:], uint32(uint16(cy))<<16|uint32(uint16(cx)))
 		centre := o.centroid.centre(cx, cy)
 		binary.LittleEndian.PutUint16(g.AI[0x28:], uint16(centre.x)|uint16(centre.y)<<8)

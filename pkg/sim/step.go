@@ -25,7 +25,8 @@ import (
 // of an order does not know what the world still contains when it arrives. So is
 // one naming a kind this build does not define — a switch with no arm for it —
 // for the same reason and by the same rule.
-// Group is a group order's correlation tag, KindPlayerDropGold's amount, or
+// Group is the correlation tag of an order ListsUnits names,
+// KindPlayerDropGold's amount, or
 // the whole-stack flag for KindDropCarried and KindRearrangeCarried.
 // Every command of that kind carrying the same tag inside one advance is one
 // order over the entities they name; two different tags are two orders, and the
@@ -38,8 +39,9 @@ import (
 type Command struct {
 	Kind   uint8
 	Entity EntityID
-	// Player is the roster slot addressed by KindPlayerParameter,
-	// KindPlayerDropGold or by an explicit KindGroupRetreat selection. It is not an entity ID. Parameter
+	// Player is the roster slot addressed by KindPlayerParameter or
+	// KindPlayerDropGold, or the player whose units an order lists
+	// (ListsUnits), zero for any owner's. It is not an entity ID. Parameter
 	// commands do not require that player to own an actor.
 	Player uint32
 	X, Y   int32
@@ -533,13 +535,13 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 		commanded[id] = true
 	}
-	// consumed marks the commands a group order has already taken, and it is
-	// allocated only when one arrives — so a slice carrying no group order pays
-	// nothing for the possibility, and the phase stays the single pass in slice
-	// order it has always been.
-	var consumed []bool
+	// runs marks the commands a listed-unit order has already taken.
+	var runs *orderRuns
 	for k, c := range cmds {
-		if k < len(consumed) && consumed[k] {
+		if runs == nil {
+			runs = newOrderRuns(len(cmds))
+		}
+		if runs.consumed[k] {
 			continue
 		}
 		// Opcode 0x46 addresses a PLAYER, not an entity. Its dispatch therefore
@@ -561,21 +563,15 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			w.runScriptInstant(c.X)
 			continue
 		}
-		// The group arm stands BEFORE the entity lookup, because a group order
-		// is not one entity's: its first command may name an entity the world no
-		// longer holds, and the order over the rest of its members must still be
-		// issued. It is applied at the position of its first member, so a later
-		// order still overwrites an earlier one exactly as two single orders do.
-		//
-		// SINCE 0146 THERE ARE FOUR GROUP KINDS AND NOT ONE, and every one takes
-		// this same arm: groupOrder resolves WHO the order reaches and WHERE it is
-		// aimed identically for all four, and forks on the kind once, at the
-		// write.
+		// The listed-unit arms stand BEFORE the entity lookup, because such an
+		// order is not one entity's: the units its commands list are resolved
+		// together, at the position of the first, so a later order still
+		// overwrites an earlier one exactly as two single orders do.
 		if isGroupKind(c.Kind) {
-			if consumed == nil {
-				consumed = make([]bool, len(cmds))
-			}
-			w.groupOrder(cmds, k, consumed)
+			w.groupOrder(cmds, k, runs)
+			continue
+		}
+		if w.resolveTargetOrder(cmds, k, runs) {
 			continue
 		}
 		i := indexOfEntity(w.entities, c.Entity)
@@ -886,6 +882,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	activity := w.rom2ActivityMask()
 	var cellHeld []bool
 	for i := range w.entities {
+		if i > 0 {
+			scratch.syncClaim(w, i-1)
+		}
 		e := &w.entities[i]
 		if e.Alive() && !e.OffMap && w.runPrimaryCell(i) {
 			if cellHeld == nil {

@@ -261,14 +261,14 @@ func TestAnyPlayerOrderEndsAPatrol(t *testing.T) {
 func TestAMoveOverAPatrollerReachesTheOrderedCell(t *testing.T) {
 	t.Parallel()
 
-	w := engWorld(t, engRel(t), vocabUnit(1, SelfSlot, 5, 5))
+	w := engWorld(t, engRel(t), vocabUnit(1, SelfSlot, 9, 9))
 	Step(w, []Command{{Kind: KindGroupPatrolTo, Entity: 1, X: 40, Y: 40, Group: 1}})
-	Step(w, []Command{{Kind: KindGroupMoveTo, Entity: 1, X: 5, Y: 12, Group: 2}})
+	Step(w, []Command{{Kind: KindGroupMoveTo, Entity: 1, X: 9, Y: 16, Group: 2}})
 	engRun(w, 6)
 
 	e := w.entities[0]
-	if e.X != 5 || e.Y != 12 {
-		t.Fatalf("the unit stands at (%d,%d), want the ordered cell (5,12) — the actor pass took the order back",
+	if e.X != 9 || e.Y != 16 {
+		t.Fatalf("the unit stands at (%d,%d), want the ordered cell (9,16) — the actor pass took the order back",
 			e.X, e.Y)
 	}
 }

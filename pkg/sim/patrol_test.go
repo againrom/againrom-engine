@@ -144,7 +144,7 @@ func TestPatrolBuildsARingPerMemberFromWhereItStands(t *testing.T) {
 	w.runInstant(ScriptInstant{Op: ScriptInstantGroupOrder, Group: 1, HasGroup: true,
 		Args: [scriptParams]int32{subCommandPatrol, nodeX, nodeY}})
 
-	wantTailX, wantTailY := w.bounds.clamp(nodeX, nodeY)
+	wantTailX, wantTailY := w.bounds.clamp(nodeX, nodeY, mapCells)
 	if wantTailX == nodeX {
 		t.Fatalf("the node's own X (%d) is already in bounds — this fixture does not exercise the clamp", nodeX)
 	}

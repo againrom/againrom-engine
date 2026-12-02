@@ -111,6 +111,15 @@ func ProjectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh 
 			m.DynamicRoute = append(m.DynamicRoute, key)
 		}
 	}
+	// A listed step not yet taken is the claim a turning mover holds
+	// (MOVE-219, R2-ENGINE-2317).
+	if e.Transit == 0 && e.HasTarget && e.Walk.Listed {
+		claim, err := pack(e.Walk.NextX, e.Walk.NextY)
+		if err != nil {
+			return m, err
+		}
+		putMoverStride(&m.Mover, moverStride{Claim: claim})
+	}
 	nameClaimedRouteCell(&m.Mover)
 	m.Current, m.Active, m.Issue = true, e.Transit > 0, ""
 	return m, nil

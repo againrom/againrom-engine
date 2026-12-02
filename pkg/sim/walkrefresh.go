@@ -75,13 +75,15 @@ func (w *World) waitsBehind(s *routeScratch, i int) bool {
 // while that occupant is alive and either between cells or centred under a
 // walk that has not itself stopped to wait, unless c is the asker's own
 // listed step or its target. With no direct occupant, a mover still between
-// cells that left c waits it.
+// cells that left c waits it. Whatever the asker's domain, the units it reads
+// are the ground layer's: a flyer waits for the ground unit under the cell and
+// never for another flyer (MOVE-220, R2-ENGINE-2318).
 func (w *World) blockedVerdict(i int, c cell) uint8 {
 	a := &w.entities[i]
-	if footprintSide(a.TokenSize) != 1 || w.computerControlledUnit(*a) {
+	if footprintSide(a.TokenSize) != 1 || w.computerControlledUnit(*a) || w.stepClaimOf(i).covers(a.ID, c.x, c.y) {
 		return 0
 	}
-	layer := a.Domain.layer()
+	layer := DomainGround.layer()
 	for j := range w.entities {
 		b := &w.entities[j]
 		if j == i || !counted(b) || b.Domain.layer() != layer || !entityCoversCell(b, c.x, c.y) {

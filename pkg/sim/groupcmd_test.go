@@ -602,14 +602,14 @@ func TestAMoveCommandedGroupKeepsDecidingWhileItWalks(t *testing.T) {
 	t.Parallel()
 
 	const owner, group = uint32(9), uint32(1)
-	m := engFighter(1, owner, 5, 5)
+	m := engFighter(1, owner, 9, 5)
 	m.Group = group
 	m.Speed = 30
-	cand := engFighter(2, 3, 6, 20) // adjacent to the ordered destination alone
+	cand := engFighter(2, 3, 10, 20) // adjacent to the ordered destination alone
 	w := engWorld(t, engRel(t, [3]uint32{owner, 3, 1}), m, cand)
 
 	w.runInstant(ScriptInstant{Op: ScriptInstantGroupOrder, Group: group, HasGroup: true,
-		Args: [scriptParams]int32{int32(orderMove), 5, 20}})
+		Args: [scriptParams]int32{int32(orderMove), 9, 20}})
 
 	if e := entityAt(t, w, 1); !e.HasTarget {
 		t.Fatal("the move command did not give the member a destination — this fixture's own setup is wrong")

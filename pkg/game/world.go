@@ -3708,9 +3708,16 @@ func (mw *mapWorld) joinsGroup(kind uint8, tag uint32, id sim.EntityID, x, y int
 // with no advance behind it leaves every world field, the byte form and the digest
 // exactly where they were.
 func (mw *mapWorld) strike(entity, victim uint32) {
-	id := sim.EntityID(entity)
-	cmd := sim.Attack(id, sim.EntityID(victim))
-	mw.pending, mw.commanded[id] = append(mw.pending, cmd), true
+	mw.queueListed(sim.Attack(sim.EntityID(entity), sim.EntityID(victim)))
+}
+
+// queueListed queues one unit's part of an order at a target on its press's
+// tag, so a second press at the same target is its own order.
+func (mw *mapWorld) queueListed(order sim.Command) {
+	mw.queueGroup(func(tag uint32) sim.Command {
+		order.Group = tag
+		return order
+	})
 }
 
 // castAt is strike's SIBLING for a CAST: one spell order in, one
@@ -3725,9 +3732,7 @@ func (mw *mapWorld) strike(entity, victim uint32) {
 // order, so a caster told what to cast at has been given something to do,
 // where affect's blow is not one and leaves the set alone.
 func (mw *mapWorld) castAt(entity, victim, spell uint32) {
-	id := sim.EntityID(entity)
-	cmd := sim.Cast(id, sim.EntityID(victim), sim.SpellID(spell))
-	mw.pending, mw.commanded[id] = append(mw.pending, cmd), true
+	mw.queueListed(sim.Cast(sim.EntityID(entity), sim.EntityID(victim), sim.SpellID(spell)))
 }
 
 // attackOrCast is the ui.MapAttack the loader now hands the front-end: it
@@ -3753,9 +3758,7 @@ func (mw *mapWorld) attackOrCast(entity, victim, spell uint32, x, y int, cell bo
 		return
 	}
 	if cell {
-		id := sim.EntityID(entity)
-		mw.pending = append(mw.pending, sim.AttackStructure(id, sim.StructureID(victim)))
-		mw.commanded[id] = true
+		mw.queueListed(sim.AttackStructure(sim.EntityID(entity), sim.StructureID(victim)))
 		return
 	}
 	mw.strike(entity, victim)

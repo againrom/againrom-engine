@@ -110,6 +110,8 @@ type routeScratch struct {
 	next     []cell
 	occ      []int32
 	cells    int
+	// claims is each entity's counted step claim (syncClaim).
+	claims []stepClaim
 	// missed is set when the last search's goal stayed unlabelled, and sub
 	// is the substitute it settled for then, the zero cell when it took
 	// none; the next search's reset clears both.
@@ -190,11 +192,13 @@ func (s *routeScratch) occupy(w *World) {
 	for i := range s.occ {
 		s.occ[i] = 0
 	}
+	s.claims = append(s.claims[:0], make([]stepClaim, len(w.entities))...)
 	for j := range w.entities {
 		e := &w.entities[j]
 		if m := w.motionFor(e.ID); m != nil && m.Current {
 			continue
 		}
+		s.syncClaim(w, j)
 		if !counted(e) {
 			continue
 		}
@@ -242,6 +246,50 @@ func counted(e *Entity) bool {
 		return e.Dying() || e.restorativeTargetable()
 	}
 	return true
+}
+
+// stepClaim is the footprint a mover holds on its layer from the call that
+// listed its next cell, before any turn (MOVE-219, R2-ENGINE-2317).
+type stepClaim struct {
+	held  bool
+	id    EntityID
+	at    cell
+	layer int
+	side  uint8
+}
+
+// stepClaimOf is entity i's claim as it stands: a listed step not yet taken.
+// A wait and an in-range turn list none; a walk that ends or lists another
+// cell gives it up.
+func (w *World) stepClaimOf(i int) stepClaim {
+	e := &w.entities[i]
+	if !e.Walk.Listed || !e.HasTarget || e.Transit != 0 || !counted(e) {
+		return stepClaim{}
+	}
+	if m := w.motionFor(e.ID); m != nil && m.Current {
+		return stepClaim{}
+	}
+	return stepClaim{held: true, id: e.ID, at: cell{x: e.Walk.NextX, y: e.Walk.NextY}, layer: e.Domain.layer(), side: e.TokenSize}
+}
+
+// syncClaim brings the counts to entity i's claim as it stands.
+func (s *routeScratch) syncClaim(w *World, i int) {
+	was, now := s.claims[i], w.stepClaimOf(i)
+	if was == now {
+		return
+	}
+	if was.held {
+		s.addFootprint(w, was.layer, was.side, was.at.x, was.at.y, -1)
+	}
+	if now.held {
+		s.addFootprint(w, now.layer, now.side, now.at.x, now.at.y, 1)
+	}
+	s.claims[i] = now
+}
+
+// covers reports whether c is entity id's claim and holds (x, y).
+func (c stepClaim) covers(id EntityID, x, y int32) bool {
+	return c.held && c.id == id && footprintsOverlap(x, y, 0, c.at.x, c.at.y, c.side)
 }
 
 // moved keeps the counts answering what a walk of the entity slice would answer:
@@ -576,6 +624,10 @@ func (w *World) cellsOpen(s *routeScratch, self int, x, y int32, size uint8, rou
 	e := &w.entities[self]
 	layer := e.Domain.layer()
 	m := w.motionFor(e.ID)
+	var claim stepClaim
+	if self < len(s.claims) {
+		claim = s.claims[self]
+	}
 	return eachFootprintCell(size, x, y, edgeKeepAll, func(cx, cy int32) bool {
 		i, ok := w.cellIndex(cx, cy)
 		if !ok {
@@ -587,6 +639,9 @@ func (w *World) cellsOpen(s *routeScratch, self int, x, y int32, size uint8, rou
 			own = w.motionOwnsCell(e.ID, layer, cx, cy)
 		}
 		if own {
+			occupants--
+		}
+		if claim.covers(e.ID, cx, cy) {
 			occupants--
 		}
 		if route {

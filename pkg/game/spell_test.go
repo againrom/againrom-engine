@@ -40,8 +40,8 @@ func TestASpellSelectedRoutesToCastAndZeroRoutesToTheAttackTheSeamAlwaysIssued(t
 	mw.attackOrCast(1, 2, 0, 0, 0, false) // none selected: the attack it always did
 
 	want := []sim.Command{
-		{Kind: sim.KindCast, Entity: 0, X: 2, Y: 5},
-		{Kind: sim.KindAttack, Entity: 1, X: 2},
+		{Kind: sim.KindCast, Entity: 0, X: 2, Y: 5, Group: 1},
+		{Kind: sim.KindAttack, Entity: 1, X: 2, Group: 2},
 	}
 	if !reflect.DeepEqual(mw.pending, want) {
 		t.Errorf("the queue holds\n %+v\nwant\n %+v", mw.pending, want)

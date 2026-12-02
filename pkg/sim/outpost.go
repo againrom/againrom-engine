@@ -95,7 +95,7 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 			continue
 		}
 		o := Outpost{Owner: owner, Group: g.Selector, Reload: outpostPercent * outpostScale / 100, KeepsID: in.Rule.KeepsID}
-		o.X, o.Y = groupCentroid(w.entities, members, subCellMean)
+		o.X, o.Y = w.groupCentroid(members, subCellMean)
 		if fixed {
 			o.Reload = w.game.sessionReturn
 		}

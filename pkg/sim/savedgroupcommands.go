@@ -355,7 +355,7 @@ func (w *World) syncSavedPost(i int) {
 }
 
 func (w *World) setSavedPatrol(members []int, point cell) {
-	x, y := w.bounds.clamp(point.x, point.y)
+	x, y := w.bounds.clamp(point.x, point.y, mapCells)
 	for _, i := range members {
 		w.clearOrder(i)
 		e := &w.entities[i]
@@ -439,7 +439,7 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 				w.standScriptedMembers(members, scriptDwell)
 			}
 		case 2, 4, 5:
-			x, y := w.bounds.clamp(point.x, point.y)
+			x, y := w.bounds.clamp(point.x, point.y, mapCells)
 			setGroupWords(w, g, members, rowOrderToCell, groupValues{order: uint8(order), commanded: cell{x, y}})
 			if order == 4 || order == 5 {
 				// The move setter writes every member's destination; a member

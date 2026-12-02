@@ -150,7 +150,8 @@ func (mw *mapWorld) restoreCurrentPending(q *currentPendingQueue, actors map[uin
 	}
 	resolve := func(b *currentActionBinding) (sim.EntityID, bool, error) {
 		if b.Missing {
-			return b.ID, false, nil
+			// No ID of this World: the saved one may name another actor now.
+			return ^sim.EntityID(0), false, nil
 		}
 		objects := actors
 		if b.Structure {
@@ -170,14 +171,14 @@ func (mw *mapWorld) restoreCurrentPending(q *currentPendingQueue, actors map[uin
 			if err != nil {
 				return err
 			}
-			c.Entity, skip = id, skip || !ok
+			c.Entity, skip = id, skip || !ok && !sim.ListsUnits(c.Kind)
 		}
 		if p.Target != nil {
 			id, ok, err := resolve(p.Target)
 			if err != nil {
 				return err
 			}
-			c.X, skip = int32(uint32(id)), skip || !ok
+			c.X, skip = int32(uint32(id)), skip || !ok && !sim.ListsUnits(c.Kind)
 		}
 		commands, ignored = append(commands, c), append(ignored, skip)
 	}
@@ -196,7 +197,8 @@ func (mw *mapWorld) restoreCurrentPending(q *currentPendingQueue, actors map[uin
 }
 
 func (mw *mapWorld) pendingEndpointAbsent(c sim.Command) bool {
-	if pendingPlayerScoped(c) {
+	// World resolves a listed order's units and target itself (AI-1018, AI-1019).
+	if pendingPlayerScoped(c) || sim.ListsUnits(c.Kind) {
 		return false
 	}
 	if _, ok := mw.world.Entity(c.Entity); !ok {

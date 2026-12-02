@@ -57,8 +57,8 @@ func standingPickup(mw *mapWorld) standingPickupOrder {
 // The two cells the cases below use.
 const (
 	poHeroID           = 7
-	poHeroX, poHeroY   = 3, 3
-	poSackX, poSackY   = 8, 3
+	poHeroX, poHeroY   = 9, 9
+	poSackX, poSackY   = 14, 9
 	poEmptyX, poEmptyY = 20, 20
 )
 

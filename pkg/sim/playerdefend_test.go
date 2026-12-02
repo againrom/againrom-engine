@@ -11,7 +11,7 @@ func defendOrder1087(w *World, subject EntityID, ids ...EntityID) {
 		cmds = append(cmds, Command{Kind: KindGroupDefend, Entity: id, X: int32(subject), Group: 91})
 	}
 	if len(cmds) > 0 {
-		w.groupOrder(cmds, 0, make([]bool, len(cmds)))
+		w.groupOrder(cmds, 0, newOrderRuns(len(cmds)))
 	}
 }
 
@@ -30,11 +30,17 @@ func TestPlayerDefendFreshGroupSelectedSubjectAndAdmission1087(t *testing.T) {
 	if laEnt(t, w, 3) != outside {
 		t.Fatal("authored group peer outside selection changed")
 	}
-	before := mustMarshal(t, w)
+	// A missing subject regroups the units at order 0 and leaves their states.
 	for _, missing := range []EntityID{999, ^EntityID(0)} {
+		was := w.savedGroupFor(1).ID
 		defendOrder1087(w, missing, 1, 2)
-		if !bytes.Equal(before, mustMarshal(t, w)) {
-			t.Fatalf("missing subject %d changed world", missing)
+		g := w.savedGroupFor(1)
+		if g.ID == was || g.AI[0x20] != orderNone || w.savedGroupFor(2) != g || len(g.Members) != 2 {
+			t.Fatalf("missing subject %d: group %+v after %d", missing, g, was)
+		}
+		a.CommandGroup, b.CommandGroup = g.Selector, g.Selector
+		if laEnt(t, w, 1) != a || laEnt(t, w, 2) != b {
+			t.Fatalf("missing subject %d changed an actor", missing)
 		}
 	}
 	defendOrder1087(w, 3, 2)
@@ -154,13 +160,14 @@ func TestPlayerDefendScrollAdmissionAndRefund1087(t *testing.T) {
 	if len(w.scrollCasts) != 1 {
 		t.Fatal("scroll was not reserved")
 	}
-	before := mustMarshal(t, w)
-	defendOrder1087(w, 999, 1)
-	if !bytes.Equal(before, mustMarshal(t, w)) {
-		t.Fatal("missing Defend subject canceled a reserved scroll")
+	// The prologue returns a reserved scroll before the subject is looked up.
+	missing := mustUnmarshal(t, mustMarshal(t, w))
+	defendOrder1087(missing, 999, 1)
+	if len(missing.scrollCasts) != 0 {
+		t.Fatal("missing Defend subject kept a reserved scroll")
 	}
 	w.entities[1].OffMap = true
-	before = mustMarshal(t, w)
+	before := mustMarshal(t, w)
 	defendOrder1087(w, 2, 1)
 	if !bytes.Equal(before, mustMarshal(t, w)) {
 		t.Fatal("off-map Defend subject canceled a reserved scroll")

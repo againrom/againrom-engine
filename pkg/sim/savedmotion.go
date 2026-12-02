@@ -523,7 +523,7 @@ func (w *World) currentMotionSlot(slot SavedActorSlot) bool {
 // packed cell. Zero means absent under MOVE-CLAIM-007. No source pointer is
 // interpreted here, and the actual saved slots remain independent.
 func (w *World) motionReserves(m *SavedActorMotion, x, y int32) bool {
-	if m == nil || !m.Current || !m.Active {
+	if m == nil || !m.Current || !m.Active && !savedTurnQueued(m) {
 		return false
 	}
 	at := indexOfEntity(w.entities, m.Entity)
@@ -571,7 +571,8 @@ func (w *World) occupySavedMotions(s *routeScratch) {
 	for i := range w.savedMotion.Motions {
 		m := &w.savedMotion.Motions[i]
 		at := indexOfEntity(w.entities, m.Entity)
-		if !m.Current || !m.Active || at < 0 {
+		// A queued turn holds the cell it claimed before it (MOVE-219).
+		if !m.Current || !m.Active && !savedTurnQueued(m) || at < 0 {
 			continue
 		}
 		e := &w.entities[at]
