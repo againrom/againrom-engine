@@ -81,7 +81,7 @@ func (s *mapInspectionEdits) modMapField() ui.InspectionField {
 	for n, e := range list {
 		name := strings.TrimPrefix(e.Path, mod.MapsFolder+"/")
 		roles := x.mapRoles(e)
-		f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(n + 1), Label: name + ": " + strings.Join(roles, ", ")})
+		f.Choices = append(f.Choices, x.textChoice(int64(n+1), name+": "+strings.Join(roles, ", ")))
 		var lines []string
 		for k, role := range roles {
 			if k == 0 {

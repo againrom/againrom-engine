@@ -157,7 +157,7 @@ func (s *mapInspectionEdits) inventoryFields(index int) []ui.InspectionField {
 	// sack's items, numbered; each writes the sack the sack's own window
 	// edits.
 	out := []ui.InspectionField{{Key: "carryadd", Label: x.word("editor.inventory.add"),
-		Choices: append([]ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.inventory.choose"))}}, x.recordCatalog("item")...), Groups: x.itemGroups, Pictures: s.itemPictures}}
+		Choices: append([]ui.InspectionChoice{x.wordChoice(0, "editor.inventory.choose")}, x.recordCatalog("item")...), Groups: x.itemGroups, Pictures: s.itemPictures}}
 	if stock >= 0 {
 		ordinal := 0
 		for i, item := range loot.Records[stock].Elements {
@@ -165,9 +165,9 @@ func (s *mapInspectionEdits) inventoryFields(index int) []ui.InspectionField {
 				continue
 			}
 			ordinal++
-			choices := []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.inventory.remove"))}}
+			choices := []ui.InspectionChoice{x.wordChoice(0, "editor.inventory.remove")}
 			if bag.recipes {
-				choices = append(choices, ui.InspectionChoice{Value: -1, Label: x.inspectionUTF8(x.word("editor.inventory.duplicate"))})
+				choices = append(choices, x.wordChoice(-1, "editor.inventory.duplicate"))
 			}
 			choices = append(choices, x.recordCatalog("item")...)
 			label := fmt.Sprintf(x.word("editor.inventory.item"), ordinal)
@@ -177,7 +177,7 @@ func (s *mapInspectionEdits) inventoryFields(index int) []ui.InspectionField {
 				continue
 			}
 			out = append(out, ui.InspectionField{Key: fmt.Sprintf("carryrecipe%d", i+1), Label: label + " / " + x.word("editor.equipment.magic"), Group: x.word("editor.inventory.added"),
-				Parent: fmt.Sprintf("carry%d", i+1), Value: int64(item.TileMarkerIndex), Choices: append([]ui.InspectionChoice{{Value: -1, Label: x.inspectionUTF8(x.word("editor.equipment.newrecipe"))}}, s.RecordChoices(ui.KindStock, stock, "recipe")...)})
+				Parent: fmt.Sprintf("carry%d", i+1), Value: int64(item.TileMarkerIndex), Choices: append([]ui.InspectionChoice{x.wordChoice(-1, "editor.equipment.newrecipe")}, s.RecordChoices(ui.KindStock, stock, "recipe")...)})
 			out = append(out, s.itemRecipeFields(fmt.Sprintf("carryrecipe%d", i+1), fmt.Sprintf("carry%d", i+1), "inventory", stock, i+1)...)
 		}
 	}

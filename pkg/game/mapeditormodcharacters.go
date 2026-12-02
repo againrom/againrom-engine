@@ -22,7 +22,7 @@ func (s *mapInspectionEdits) characterSources(key, label, meaning string) ui.Ins
 	x := s.inspector
 	choices, _ := x.identityChoices(s.mission())
 	f := ui.InspectionField{Key: key, Label: label, Meaning: meaning,
-		Choices: []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.characters.choose"))}}}
+		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.characters.choose")}}
 	base := x.contextBase().table
 	for _, c := range choices {
 		id, ok := x.identityOf(c.Value)
@@ -38,7 +38,7 @@ func (s *mapInspectionEdits) characterSources(key, label, meaning string) ui.Ins
 func (s *mapInspectionEdits) characterFace(key string, r mod.CharacterRow) ui.InspectionField {
 	x := s.inspector
 	f := ui.InspectionField{Key: key, Label: x.word("editor.characters.face"), Meaning: x.word("editor.characters.face.hint"),
-		Value: int64(r.Face), Choices: []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.characters.inherit"))}}}
+		Value: int64(r.Face), Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.characters.inherit")}}
 	t := x.table
 	if r.Target != "" {
 		t = x.contextBase().table

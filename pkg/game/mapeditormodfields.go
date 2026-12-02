@@ -36,7 +36,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 			if p.Kind == mod.MissionReplace {
 				f.Value = 1
 			}
-			f.Choices = []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.mod.guestmode"))}, {Value: 1, Label: x.inspectionUTF8(x.word("editor.mod.replace"))}}
+			f.Choices = []ui.InspectionChoice{x.wordChoice(0, "editor.mod.guestmode"), x.wordChoice(1, "editor.mod.replace")}
 		case "after":
 			if x.archives == nil || x.archives.Containers == nil {
 				break
@@ -45,14 +45,14 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 			if e == nil {
 				for _, n := range c.Main {
 					if _, _, ok := c.opensTown(n); ok {
-						f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(n), Label: x.inspectionUTF8(fmt.Sprintf("%s %d", x.word("editor.mod.campaign"), n))})
+						f.Choices = append(f.Choices, x.textChoice(int64(n), fmt.Sprintf("%s %d", x.word("editor.mod.campaign"), n)))
 					}
 				}
 			}
 			if d := s.workspace.Project; d != nil {
 				for _, m := range d.Missions {
 					if !m.Off && m.Kind == mod.MissionGuest && m.Number != p.Number {
-						f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(m.Number), Label: fmt.Sprintf("%s (%d)", m.Key, m.Number)})
+						f.Choices = append(f.Choices, x.textChoice(int64(m.Number), fmt.Sprintf("%s (%d)", m.Key, m.Number)))
 					}
 				}
 			}
@@ -86,9 +86,9 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		landing = 2
 	}
 	{
-		choices := []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.mod.companion"))}, {Value: 1, Label: x.inspectionUTF8(x.word("editor.mod.party"))}}
+		choices := []ui.InspectionChoice{x.wordChoice(0, "editor.mod.companion"), x.wordChoice(1, "editor.mod.party")}
 		if campaign {
-			choices = append(choices, ui.InspectionChoice{Value: 2, Label: x.inspectionUTF8(x.word("editor.graph.mainparty"))})
+			choices = append(choices, x.wordChoice(2, "editor.graph.mainparty"))
 			auto := ""
 			if p.AutoGetMission != nil {
 				auto = strconv.Itoa(*p.AutoGetMission)
@@ -135,7 +135,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 					break
 				}
 			}
-			choices = append(choices, ui.InspectionChoice{Value: int64(i), Label: name + " (" + c.Key + ")"})
+			choices = append(choices, ui.InspectionChoice{Value: int64(i), Label: name + " (" + x.inspectionUTF8(c.Key) + ")"})
 			if c.Key == g.Character {
 				value = int64(i)
 			}
@@ -145,7 +145,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 			label += " / " + x.word("editor.mod.leader")
 		}
 		out = append(out, ui.InspectionField{Key: prefix + "character", Label: label, Value: value, Choices: choices, Column: 1})
-		levels := []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.mod.default"))}}
+		levels := []ui.InspectionChoice{x.wordChoice(0, "editor.mod.default")}
 		for level := 1; level <= 4; level++ {
 			levels = append(levels, ui.InspectionChoice{Value: int64(level), Label: strconv.Itoa(level)})
 		}
@@ -160,7 +160,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		if g.Armour != nil {
 			armour = 1
 		}
-		out = append(out, ui.InspectionField{Key: prefix + "armour", Label: x.word("editor.mod.armour"), Value: armour, Column: 1, Parent: prefix, Choices: []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.mod.template"))}, {Value: 1, Label: x.inspectionUTF8(x.word("editor.mod.override"))}}})
+		out = append(out, ui.InspectionField{Key: prefix + "armour", Label: x.word("editor.mod.armour"), Value: armour, Column: 1, Parent: prefix, Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.mod.template"), x.wordChoice(1, "editor.mod.override")}})
 		if g.Armour != nil {
 			for cell := 0; cell < 8; cell++ {
 				name := ""
@@ -270,7 +270,7 @@ func fieldLabel(f ui.InspectionField) string {
 
 func (s *mapInspectionEdits) partyItemField(prefix, key, kind string, current *string) ui.InspectionField {
 	x := s.inspector
-	f := ui.InspectionField{Key: prefix + key, Label: x.modFieldLabel(kind), Column: 1, Parent: prefix, Value: -1, Choices: []ui.InspectionChoice{{Value: -1, Label: x.inspectionUTF8(x.word("editor.mod.template"))}, {Value: 0, Label: x.inspectionUTF8(x.word("editor.mod.empty"))}}}
+	f := ui.InspectionField{Key: prefix + key, Label: x.modFieldLabel(kind), Column: 1, Parent: prefix, Value: -1, Choices: []ui.InspectionChoice{x.wordChoice(-1, "editor.mod.template"), x.wordChoice(0, "editor.mod.empty")}}
 	if kind == "armour" {
 		f.Label = fmt.Sprintf("%s %s", f.Label, strings.TrimPrefix(key, "armour"))
 		f.Choices = f.Choices[1:]
@@ -306,7 +306,7 @@ func (x *MapInspector) heroField(key, word string) ui.InspectionField {
 	}
 	f := ui.InspectionField{Key: key, Label: x.modFieldLabel(key), Column: 1}
 	for i, c := range choices {
-		f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(i), Label: x.inspectionUTF8(x.word(c[1]))})
+		f.Choices = append(f.Choices, x.wordChoice(int64(i), c[1]))
 		if c[0] == word {
 			f.Value = int64(i)
 		}

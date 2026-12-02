@@ -290,7 +290,7 @@ func (x *MapInspector) identityChoices(mission int) ([]ui.InspectionChoice, []in
 		for _, id := range ids {
 			if id.Kind != kind {
 				kind = id.Kind
-				choices = append(choices, ui.InspectionChoice{Value: identityHeading(kind), Label: x.inspectionUTF8(x.word(identityKindWords[kind].headingWord))})
+				choices = append(choices, x.wordChoice(identityHeading(kind), identityKindWords[kind].headingWord))
 			}
 			v := identityChoiceValue(id)
 			choices = append(choices, ui.InspectionChoice{Value: v, Label: x.identityName(id)})
@@ -667,7 +667,7 @@ func (s *mapInspectionEdits) identityField(u alm.Unit) ui.InspectionField {
 		}
 	} else {
 		f.Value, f.Meaning = identityNone, x.word("editor.unit.identity.choose")
-		f.Choices = append([]ui.InspectionChoice{{Value: identityNone, Label: x.inspectionUTF8(x.word("editor.unit.identity.none"))}}, f.Choices...)
+		f.Choices = append([]ui.InspectionChoice{x.wordChoice(identityNone, "editor.unit.identity.none")}, f.Choices...)
 		f.Shut = append(f.Shut, identityNone)
 	}
 	f.Icons = s.identityPictures(f.Choices)

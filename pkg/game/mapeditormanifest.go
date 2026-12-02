@@ -102,13 +102,13 @@ func (s *mapInspectionEdits) manifestFields() []ui.InspectionField {
 		if k.Bases {
 			f.Text, f.Value = false, -1
 			for n, base := range bases {
-				f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(n), Label: base})
+				f.Choices = append(f.Choices, s.inspector.textChoice(int64(n), base))
 				if base == value {
 					f.Value = int64(n)
 				}
 			}
 			if f.Value == -1 {
-				f.Choices = append(f.Choices, ui.InspectionChoice{Value: -1, Label: value})
+				f.Choices = append(f.Choices, s.inspector.textChoice(-1, value))
 			}
 		}
 		fields = append(fields, f)

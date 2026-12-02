@@ -148,7 +148,7 @@ func (s *mapInspectionEdits) handoutFields() []ui.InspectionField {
 	building := int64(slices.Index(buildings, k.Table))
 	var choices []ui.InspectionChoice
 	for i, t := range buildings {
-		choices = append(choices, ui.InspectionChoice{Value: int64(i), Label: x.inspectionUTF8(x.word("editor.handout.building." + string(t)))})
+		choices = append(choices, x.wordChoice(int64(i), "editor.handout.building."+string(t)))
 	}
 	out := []ui.InspectionField{{Key: "building", Label: x.word("editor.handout.building"), Value: building, Choices: choices}}
 	if r.Place == "" {
@@ -193,8 +193,8 @@ func (s *mapInspectionEdits) offerConditions(prefix string, table town.OfferTabl
 		exact = "editor.handout.from.list"
 	}
 	out := []ui.InspectionField{{Key: prefix + "from", Label: x.word("editor.handout.from"), Value: floor, Choices: []ui.InspectionChoice{
-		{Value: 0, Label: x.inspectionUTF8(x.word(exact))},
-		{Value: 1, Label: x.inspectionUTF8(x.word("editor.handout.from.on"))}}}}
+		x.wordChoice(0, exact),
+		x.wordChoice(1, "editor.handout.from.on")}}}
 	var listed []string
 	for _, n := range r.Won {
 		listed = append(listed, strconv.Itoa(n))
@@ -212,8 +212,8 @@ func (s *mapInspectionEdits) offerTopicFields(prefix string, table town.OfferTab
 	}
 	return []ui.InspectionField{workspaceText(prefix+"topic", x.word("editor.handout.topic"), strconv.Itoa(r.Topic)),
 		{Key: prefix + "kind", Label: x.word("editor.handout.kind"), Value: int64(r.Kind), Choices: []ui.InspectionChoice{
-			{Value: town.OfferTalk, Label: x.inspectionUTF8(x.word("editor.handout.building.inn"))},
-			{Value: town.OfferMission, Label: x.inspectionUTF8(x.word("editor.handout.mission"))}}}}
+			x.wordChoice(town.OfferTalk, "editor.handout.building.inn"),
+			x.wordChoice(town.OfferMission, "editor.handout.mission")}}}
 }
 
 // talkLine says which text file the tavern row r speaks in its chapter and

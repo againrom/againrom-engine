@@ -118,11 +118,7 @@ func enumerationChoices(names []string) func(*mapInspectionEdits, fieldChoiceAsk
 
 func wordChoices(words ...string) func(*mapInspectionEdits, fieldChoiceAsk) []ui.InspectionChoice {
 	return func(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice {
-		var out []ui.InspectionChoice
-		for i, w := range words {
-			out = append(out, ui.InspectionChoice{Value: int64(i), Label: s.inspector.inspectionUTF8(s.inspector.word(w))})
-		}
-		return out
+		return s.inspector.wordChoices(words...)
 	}
 }
 
@@ -149,7 +145,7 @@ func castSpellChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionCh
 		fields, _ = s.model.Fields(mapedit.KindEnchantment, a.index)
 	}
 	move := int64(cellMoveOf(s.model))
-	teleport := ui.InspectionChoice{Value: move, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.second.action.25.teleport"))}
+	teleport := s.inspector.wordChoice(move, "editor.second.action.25.teleport")
 	for _, f := range fields {
 		if f.Key != "spell" {
 			continue
@@ -199,7 +195,7 @@ func scriptLinkChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionC
 func castKindChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice {
 	var out []ui.InspectionChoice
 	for i := 0; i < 4; i++ {
-		out = append(out, ui.InspectionChoice{Value: int64(i), Label: s.inspector.inspectionUTF8(s.inspector.word(castWords[fmt.Sprintf("mode%d", i)].Word))})
+		out = append(out, s.inspector.wordChoice(int64(i), castWords[fmt.Sprintf("mode%d", i)].Word))
 	}
 	return out
 }
@@ -217,7 +213,7 @@ func ownerChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice
 }
 
 func faceChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionChoice {
-	out := []ui.InspectionChoice{{Value: 0, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.unit.look.inherit"))}}
+	out := []ui.InspectionChoice{s.inspector.wordChoice(0, "editor.unit.look.inherit")}
 	m, err := s.model.Map()
 	if err != nil || a.index < 0 || a.index >= len(m.Units) {
 		return out
@@ -306,7 +302,7 @@ func recipeChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoic
 		return nil
 	}
 	x := s.inspector
-	out := []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.inventory.norecipe"))}}
+	out := []ui.InspectionChoice{x.wordChoice(0, "editor.inventory.norecipe")}
 	spells := x.recordCatalog("spell")
 	for i, recipe := range m.Enchantments {
 		if recipe.X == 0 && recipe.Y == 0 {
@@ -335,7 +331,7 @@ func stockRecipeChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.Inspection
 		return shared
 	}
 	x := s.inspector
-	out := []ui.InspectionChoice{shared[0], {Value: -1, Label: x.inspectionUTF8(x.word("editor.equipment.newrecipe"))}}
+	out := []ui.InspectionChoice{shared[0], x.wordChoice(-1, "editor.equipment.newrecipe")}
 	for _, c := range shared[1:] {
 		out = append(out, ui.InspectionChoice{Value: -c.Value - 1, Label: fmt.Sprintf(x.inspectionUTF8(x.word("editor.inventory.recipecopy")), c.Label)})
 	}
@@ -363,7 +359,7 @@ func stockItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionCh
 	if !s.row().groupsSpells(ui.KindEnchantment) {
 		return s.withSecondItemChoice(rows, cur)
 	}
-	duplicate := ui.InspectionChoice{Value: stockDuplicate, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.inventory.duplicate"))}
+	duplicate := s.inspector.wordChoice(stockDuplicate, "editor.inventory.duplicate")
 	return append([]ui.InspectionChoice{rows[0], duplicate}, rows[1:]...)
 }
 

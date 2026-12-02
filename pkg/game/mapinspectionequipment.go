@@ -84,7 +84,7 @@ func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.Inspectio
 				elementIndex = i + 1
 			}
 		}
-		choices := []ui.InspectionChoice{{Value: -1, Label: x.inspectionUTF8(x.word("editor.equipment.inherit"))}, {Value: 0, Label: x.inspectionUTF8(x.word("editor.equipment.empty"))}}
+		choices := []ui.InspectionChoice{x.wordChoice(-1, "editor.equipment.inherit"), x.wordChoice(0, "editor.equipment.empty")}
 		var shut []int64
 		if r.Arm == mapload.ArmNPC {
 			choices[1].Label, shut = x.inspectionUTF8(x.word("editor.equipment.npcempty")), []int64{0}
@@ -139,7 +139,7 @@ func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.Inspectio
 				}
 			}
 			out = append(out, ui.InspectionField{Key: fmt.Sprintf("wearrecipe%d", slot.Number), Label: label + " / " + x.word("editor.equipment.magic"),
-				Group: x.word("editor.unit.group.equipment"), Value: recipe, Choices: append([]ui.InspectionChoice{{Value: -1, Label: x.inspectionUTF8(x.word("editor.equipment.newrecipe"))}}, s.RecordChoices(ui.KindStock, stock, "recipe")...)})
+				Group: x.word("editor.unit.group.equipment"), Value: recipe, Choices: append([]ui.InspectionChoice{x.wordChoice(-1, "editor.equipment.newrecipe")}, s.RecordChoices(ui.KindStock, stock, "recipe")...)})
 			out = append(out, s.itemRecipeFields(fmt.Sprintf("wearrecipe%d", slot.Number), fmt.Sprintf("wear%d", slot.Number), "equipment", stock, elementIndex)...)
 		}
 	}

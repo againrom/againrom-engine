@@ -221,6 +221,27 @@ func (x *MapInspector) inspectionUTF8(s string) string {
 	return EncodeHostText(s, selector)
 }
 
+// wordChoice is the one builder of a choice whose label is a word id: the
+// word is read in the editor language and written in the font's encoding.
+func (x *MapInspector) wordChoice(value int64, id string) ui.InspectionChoice {
+	return ui.InspectionChoice{Value: value, Label: x.inspectionUTF8(x.word(id))}
+}
+
+// textChoice is a choice whose label is host text, a mod key or a name the
+// modder typed, written in the font's encoding.
+func (x *MapInspector) textChoice(value int64, text string) ui.InspectionChoice {
+	return ui.InspectionChoice{Value: value, Label: x.inspectionUTF8(text)}
+}
+
+// wordChoices lists the word ids as choices valued 0, 1, 2 and so on.
+func (x *MapInspector) wordChoices(ids ...string) []ui.InspectionChoice {
+	out := make([]ui.InspectionChoice, len(ids))
+	for i, id := range ids {
+		out[i] = x.wordChoice(int64(i), id)
+	}
+	return out
+}
+
 // Open accepts a catalogue key or an explicit host ALM path. It returns a
 // completely prepared candidate; MapEditor commits it only on success.
 func (x *MapInspector) Open(source string) (*ui.InspectionDocument, error) {

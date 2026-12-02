@@ -403,11 +403,11 @@ func (s *mapInspectionEdits) NewRecordStep(r ui.InspectionNewRecord, key string)
 			offer := s.fieldChoiceOffer(fieldChoiceAsk{kind: ui.KindUnit, index: -1, key: key})
 			out.Choices, out.ChoicePad = offer.Choices, offer.ChoicePad
 		case "control":
-			out.Choices = []ui.InspectionChoice{{Value: 0, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.add.control.human"))},
-				{Value: 1, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.add.control.computer"))}}
+			out.Choices = []ui.InspectionChoice{s.inspector.wordChoice(0, "editor.add.control.human"),
+				s.inspector.wordChoice(1, "editor.add.control.computer")}
 		case "once":
-			out.Choices = []ui.InspectionChoice{{Value: 1, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.trigger.once.yes"))},
-				{Value: 0, Label: s.inspector.inspectionUTF8(s.inspector.word("editor.trigger.once.no"))}}
+			out.Choices = []ui.InspectionChoice{s.inspector.wordChoice(1, "editor.trigger.once.yes"),
+				s.inspector.wordChoice(0, "editor.trigger.once.no")}
 		}
 	}
 	return out

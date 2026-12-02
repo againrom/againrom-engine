@@ -132,7 +132,7 @@ func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.Insp
 		}
 	}
 	x := s.inspector
-	choices := []ui.InspectionChoice{{Value: -1, Label: x.inspectionUTF8(x.word("editor.message.nospeaker"))}}
+	choices := []ui.InspectionChoice{x.wordChoice(-1, "editor.message.nospeaker")}
 	roles := s.row().heroRoles
 	choices = append(choices, x.npcChoices(255, roles)...)
 	slices.SortFunc(choices, func(a, b ui.InspectionChoice) int {

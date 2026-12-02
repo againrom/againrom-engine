@@ -155,7 +155,7 @@ func (s *mapInspectionEdits) itemChoice(key, label, help, current string, items 
 	x := s.inspector
 	f := ui.InspectionField{Key: key, Label: label, Meaning: help, Icons: map[int64]*image.RGBA{}}
 	if prompt {
-		f.Choices = append(f.Choices, ui.InspectionChoice{Value: 0, Label: x.inspectionUTF8(x.word("editor.items.pick"))})
+		f.Choices = append(f.Choices, x.wordChoice(0, "editor.items.pick"))
 	}
 	for i, it := range items {
 		if !keep(it) {
@@ -310,7 +310,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 	choice := func(key, label, help string, value int64, words ...string) ui.InspectionField {
 		f := ui.InspectionField{Key: key, Label: x.word(label), Meaning: x.word(help), Value: value}
 		for i, w := range words {
-			f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(i + 1), Label: x.inspectionUTF8(x.word(w))})
+			f.Choices = append(f.Choices, x.wordChoice(int64(i+1), w))
 		}
 		return f
 	}

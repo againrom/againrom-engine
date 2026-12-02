@@ -35,8 +35,8 @@ func (s *mapInspectionEdits) settingsFields() []ui.InspectionField {
 		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
 	}
 	out := []ui.InspectionField{{Key: settingsAddKey, Label: x.word("editor.settings.add"), Meaning: x.word("editor.settings.add.help"), Action: true, Column: 1}}
-	kinds := []ui.InspectionChoice{{Value: int64(mod.KindInt), Label: x.word("editor.settings.type.int")},
-		{Value: int64(mod.KindBool), Label: x.word("editor.settings.type.bool")}, {Value: int64(mod.KindChoice), Label: x.word("editor.settings.type.choice")}}
+	kinds := []ui.InspectionChoice{x.wordChoice(int64(mod.KindInt), "editor.settings.type.int"),
+		x.wordChoice(int64(mod.KindBool), "editor.settings.type.bool"), x.wordChoice(int64(mod.KindChoice), "editor.settings.type.choice")}
 	for i, st := range held.Settings.Settings {
 		key := "setting." + strconv.Itoa(i) + "."
 		start := len(out)
@@ -52,7 +52,7 @@ func (s *mapInspectionEdits) settingsFields() []ui.InspectionField {
 				v = 1
 			}
 			out = append(out, ui.InspectionField{Key: key + "default", Label: x.word("editor.settings.default"), Meaning: x.word("editor.settings.default.help"), Value: v,
-				Choices: []ui.InspectionChoice{{Value: 0, Label: x.word("editor.settings.no")}, {Value: 1, Label: x.word("editor.settings.yes")}}})
+				Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.settings.no"), x.wordChoice(1, "editor.settings.yes")}})
 		case mod.KindChoice:
 			f := ui.InspectionField{Key: key + "default", Label: x.word("editor.settings.default"), Meaning: x.word("editor.settings.default.help"),
 				Value: int64(slices.Index(st.Choices, st.Default.Str))}

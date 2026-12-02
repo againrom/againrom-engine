@@ -265,7 +265,7 @@ func (s *mapInspectionEdits) chosenSpellFields(base *mapload.Table, d mod.SpellD
 	num("book_position", "editor.spells.cell", text(row.BookPosition), slot)
 	out = append(out, s.spellPictureFields(row, own[uint16(id)])...)
 	off := ui.InspectionField{Key: spellFieldPrefix + mod.OffField, Label: x.word("editor.spells.off"), Meaning: x.word("editor.spells.off.help"), Value: 1,
-		Choices: []ui.InspectionChoice{{Value: 1, Label: x.inspectionUTF8(x.word("editor.spells.no"))}, {Value: 2, Label: x.inspectionUTF8(x.word("editor.spells.off"))}}}
+		Choices: []ui.InspectionChoice{x.wordChoice(1, "editor.spells.no"), x.wordChoice(2, "editor.spells.off")}}
 	if row.Off.Set && row.Off.Val {
 		off.Value = 2
 	}

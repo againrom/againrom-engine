@@ -49,6 +49,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Map editor: the script panel adds a win arm and a lose arm for a unit's death, L draws a zone as a unit-in-rectangle check, the Map panel (M) shows the name and description with what the game reads them for, and the map check warns of a map that holds no win node; a check that protects a unit also loses the map when that unit dies, with the failure text unknown.
 - [ROM2] Map editor: Ctrl+E draws random terrain among tiles of one class inside the border band, a unit lists only its health and maximum health as overrides, Objects lists the plain building kinds, the item class limit points to the item's data row, and test play says that no party is declared.
 - [ROM2] Map editor: adding a unit asks its owner, a unit's window lists its bag and adds, changes and removes items in its sack, and a map area copies, pastes and moves, writing no height or object into the border band and clearing pasted objects the map does not accept.
+- [BASE] The choice lists of the mod window's Screens and Settings pages, and every other editor choice list, now show readable Russian text.
 
 ## 0.164.0
 

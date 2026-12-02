@@ -203,7 +203,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 	bodies, weapons := held.Bodies.Bodies, held.Bodies.Weapons
 	if rows := x.bodiesFreeRows(weapons); len(rows) > 0 {
 		pick := ui.InspectionField{Key: bodiesWeaponKey, Label: x.word("editor.bodies.weapon.add"), Meaning: x.word("editor.bodies.weapon.add.help"),
-			Choices: []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.bodies.weapon.choose"))}}}
+			Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.bodies.weapon.choose")}}
 		for _, row := range rows {
 			pick.Choices = append(pick.Choices, ui.InspectionChoice{Value: int64(row), Label: x.inspectionUTF8(x.weaponName(row))})
 		}
@@ -232,13 +232,13 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 				out = append(out, x.pageLine(key+"state", "", fmt.Sprintf(x.word("editor.bodies.state"), problem)))
 			}
 			dirs := ui.InspectionField{Key: key + "directions", Label: x.word("editor.bodies.directions"), Meaning: x.word("editor.bodies.directions.help"), Value: int64(b.Directions),
-				Choices: []ui.InspectionChoice{{Value: 8, Label: x.inspectionUTF8(x.word("editor.bodies.directions.8"))}, {Value: 5, Label: x.inspectionUTF8(x.word("editor.bodies.directions.5"))}}}
+				Choices: []ui.InspectionChoice{x.wordChoice(8, "editor.bodies.directions.8"), x.wordChoice(5, "editor.bodies.directions.5")}}
 			layer := int64(1)
 			if b.WeaponLast {
 				layer = 2
 			}
 			last := ui.InspectionField{Key: key + "weaponlast", Label: x.word("editor.bodies.weaponlast"), Meaning: x.word("editor.bodies.weaponlast.help"), Value: layer,
-				Choices: []ui.InspectionChoice{{Value: 1, Label: x.inspectionUTF8(x.word("editor.bodies.weaponlast.no"))}, {Value: 2, Label: x.inspectionUTF8(x.word("editor.bodies.weaponlast.yes"))}}}
+				Choices: []ui.InspectionChoice{x.wordChoice(1, "editor.bodies.weaponlast.no"), x.wordChoice(2, "editor.bodies.weaponlast.yes")}}
 			out = append(out, num(key+"width", "width", b.Width), num(key+"height", "height", b.Height),
 				num(key+"originx", "originx", b.OriginX), num(key+"originy", "originy", b.OriginY), dirs,
 				num(key+"moveframes", "moveframes", b.Move.Frames), num(key+"movetime", "movetime", firstTick(b.Move)),

@@ -116,13 +116,7 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 			return sets[l][cur]
 		}, 0)
 	}
-	names := func(ids ...string) []ui.InspectionChoice {
-		out := make([]ui.InspectionChoice, len(ids))
-		for i, w := range ids {
-			out[i] = ui.InspectionChoice{Value: int64(i), Label: x.word(w)}
-		}
-		return out
-	}
+	names := x.wordChoices
 	remove := func(key, label string) ui.InspectionField {
 		return ui.InspectionField{Key: key, Label: label, Meaning: x.word("editor.screens.removeline.help"), Action: true, Column: 1}
 	}

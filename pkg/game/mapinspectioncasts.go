@@ -74,7 +74,7 @@ func (s *mapInspectionEdits) cellSpellPalette(view *alm.Map) ui.InspectionNewSte
 		if len(s.model.SpellTemplateFields(int(v))) == 0 {
 			continue // the format's field table sets no record of the kind
 		}
-		out.Choices = append(out.Choices, ui.InspectionChoice{Value: v, Label: s.inspector.inspectionUTF8(s.inspector.word(t.word))})
+		out.Choices = append(out.Choices, s.inspector.wordChoice(v, t.word))
 		out.Templates[v] = ui.InspectionSpellTemplate{Constructor: v, Target: t.target}
 	}
 	out.Value = out.Choices[0].Value

@@ -169,8 +169,8 @@ func mapFacts(m *alm.Map, err error, r *editRow) ui.InspectionMapFacts {
 func (x *MapInspector) modeField(v uint32) ui.InspectionField {
 	f := ui.InspectionField{Key: ui.ModeFieldKey, Label: x.inspectionUTF8(x.word("editor.panel.mode")), Value: int64(v)}
 	f.Choices = []ui.InspectionChoice{
-		{Value: int64(ui.MapModeSingle), Label: x.inspectionUTF8(x.word("editor.mode.single"))},
-		{Value: int64(ui.MapModeMultiplayer), Label: x.inspectionUTF8(x.word("editor.mode.multi"))},
+		x.wordChoice(int64(ui.MapModeSingle), "editor.mode.single"),
+		x.wordChoice(int64(ui.MapModeMultiplayer), "editor.mode.multi"),
 	}
 	if v != ui.MapModeSingle && v != ui.MapModeMultiplayer {
 		f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(v), Label: strconv.FormatUint(uint64(v), 10)})

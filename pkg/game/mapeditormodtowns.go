@@ -218,7 +218,7 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 	d := s.workspace.Project
 	var out []ui.InspectionField
 	_, all := s.campaignMissions(d)
-	opens := []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.towns.opens.start"))}}
+	opens := []ui.InspectionChoice{x.wordChoice(0, "editor.towns.opens.start")}
 	for _, n := range all {
 		opens = append(opens, ui.InspectionChoice{Value: int64(n), Label: x.inspectionUTF8(s.missionLabel(d, n))})
 	}
@@ -267,7 +267,7 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 	main, _ := s.campaignMissions(d)
 	cur := func(n int) []ui.InspectionChoice { return s.characterChoices(n) }
 	add := ui.InspectionField{Key: "add", Label: x.word("editor.towns.offer.add"), Meaning: x.word("editor.towns.offer.add.hint"),
-		Choices: append([]ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.towns.offer.choose"))}}, cur(0)...)}
+		Choices: append([]ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.choose")}, cur(0)...)}
 	if book.offerTable() == town.InnTable && len(add.Choices) == 1 {
 		add = workspaceText("add", add.Label, "")
 		add.Meaning = x.word("editor.handout.npc")
@@ -289,12 +289,12 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 	}
 	chapters := make([]ui.InspectionChoice, 0, len(main))
 	_, allMissions := s.campaignMissions(d)
-	missions := []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.towns.offer.nothing"))}}
+	missions := []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.nothing")}
 	for _, n := range allMissions {
 		missions = append(missions, ui.InspectionChoice{Value: int64(n), Label: x.inspectionUTF8(s.missionLabel(d, n))})
 	}
 	for _, n := range main {
-		chapters = append(chapters, ui.InspectionChoice{Value: int64(n), Label: x.inspectionUTF8(fmt.Sprintf(x.word("editor.towns.chapter"), n))})
+		chapters = append(chapters, x.textChoice(int64(n), fmt.Sprintf(x.word("editor.towns.chapter"), n)))
 	}
 	type sourceText struct {
 		data      []byte
@@ -326,7 +326,7 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 		}
 		chapter := ui.InspectionField{Key: prefix + "chapter", Label: x.word("editor.towns.offer.chapter"), Meaning: x.word("editor.towns.offer.chapter.hint"), Value: int64(r.Chapter()), Choices: slices.Clone(chapters)}
 		if !slices.ContainsFunc(chapter.Choices, func(c ui.InspectionChoice) bool { return c.Value == chapter.Value }) {
-			chapter.Choices = append(chapter.Choices, ui.InspectionChoice{Value: chapter.Value, Label: x.inspectionUTF8(fmt.Sprintf(x.word("editor.towns.chapter"), r.Chapter()))})
+			chapter.Choices = append(chapter.Choices, x.textChoice(chapter.Value, fmt.Sprintf(x.word("editor.towns.chapter"), r.Chapter())))
 		}
 		out = append(out, who)
 		if k.Table == town.InnTable {

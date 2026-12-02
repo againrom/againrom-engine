@@ -171,7 +171,7 @@ func (u *unitTemplateView) describe(row *ui.InspectionField) {
 	}
 	if row.Key == "gear" {
 		row.Group = x.word("editor.unit.group.equipment")
-		row.Choices = []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.unit.meaning.gear"))}, {Value: 1, Label: x.inspectionUTF8(x.word("editor.unit.meaning.skipgear"))}}
+		row.Choices = []ui.InspectionChoice{x.wordChoice(0, "editor.unit.meaning.gear"), x.wordChoice(1, "editor.unit.meaning.skipgear")}
 		return
 	}
 	if row.Key == "facing" {
@@ -179,7 +179,7 @@ func (u *unitTemplateView) describe(row *ui.InspectionField) {
 		return
 	}
 	if row.Key == "noloot" {
-		row.Choices = []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.unit.meaning.loot"))}, {Value: 1, Label: x.inspectionUTF8(x.word("editor.unit.meaning.noloot"))}}
+		row.Choices = []ui.InspectionChoice{x.wordChoice(0, "editor.unit.meaning.loot"), x.wordChoice(1, "editor.unit.meaning.noloot")}
 		row.Meaning = x.word("editor.unit.loot.note")
 		return
 	}
