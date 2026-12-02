@@ -364,11 +364,29 @@ func (s *mapInspectionEdits) rebaseHistory(c mod.LayoutChange, from, to string) 
 
 // draftView is the open project over the mod's files: the names it holds and
 // the drafts as written, where a nil draft is a deletion, folded as the mod
-// tree matches names.
+// tree matches names. A view over no drafted map may still hold the towns
+// file a save writes.
 type draftView struct {
-	names  []string
-	drafts map[string][]byte
-	folded map[string]string
+	names        []string
+	drafts       map[string][]byte
+	folded       map[string]string
+	towns        []byte
+	townsDrafted bool
+}
+
+// townsView is a view of no drafted map that holds the towns file among
+// files, when files holds one.
+func townsView(files map[string][]byte) draftView {
+	src, ok := files[mod.TownsFile]
+	return draftView{towns: src, townsDrafted: ok}
+}
+
+// Towns is the drafted towns file and whether the project drafts it.
+func (v draftView) Towns() ([]byte, bool) {
+	if src, ok := v.Draft(mod.TownsFile); ok {
+		return src, true
+	}
+	return v.towns, v.townsDrafted
 }
 
 // Draft is the draft of the file rel names, matched as the mod tree matches
@@ -459,6 +477,9 @@ func (x *MapInspector) missionFiles(rows []mod.Mission, view draftView) error {
 	return nil
 }
 
+// checkMissionSet refuses a mission set the game would refuse. A towns file
+// the view drafts stands in for the mod's own, so a mission its rows hand
+// out is reached.
 func (x *MapInspector) checkMissionSet(missions []mod.Mission, view draftView) error {
 	if x.mod != nil && x.mod.loaded != nil && slices.ContainsFunc(missions, func(m mod.Mission) bool { return m.Kind == mod.MissionCampaign || m.Campaign() && m.GuestParty() }) {
 		rows := make([]mod.Mission, len(missions))
@@ -470,6 +491,11 @@ func (x *MapInspector) checkMissionSet(missions []mod.Mission, view draftView) e
 		}
 		result := *x.mod.loaded
 		result.Missions = mod.MissionData{Missions: rows}
+		if src, drafted := view.Towns(); drafted {
+			if err := withTownRows(x.mod.id, &result, src); err != nil {
+				return err
+			}
+		}
 		_, _, err := x.admittedFork(result)
 		return err
 	}

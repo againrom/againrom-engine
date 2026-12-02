@@ -170,6 +170,10 @@ func (g GuestMember) ID() string {
 type MissionData struct {
 	Missions []Mission
 	Order    Precedence
+	// HandedOut are the mission numbers a shop, school or tavern row of the
+	// mods' towns hands out; an added campaign mission named here is reached
+	// without an automatic link. The game sets it from the towns file.
+	HandedOut []int
 
 	// maps are the file form's replacing missions, in load order, until
 	// Listed joins them to the rows.
@@ -303,7 +307,7 @@ func MergeMissions(d MissionData) (MissionData, []Override, error) {
 	if err != nil {
 		return MissionData{}, nil, err
 	}
-	out := MissionData{Missions: slices.Clone(l.Records), Order: d.Order}
+	out := MissionData{Missions: slices.Clone(l.Records), Order: d.Order, HandedOut: slices.Clone(d.HandedOut)}
 	if err := out.checkChains(); err != nil {
 		return MissionData{}, nil, err
 	}

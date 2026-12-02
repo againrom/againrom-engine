@@ -934,7 +934,7 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 			e.message = err.Error()
 			return
 		}
-		e.graphMission, e.graphPicked = 0, true
+		e.graphMission, e.graphPicked, e.graphAdd = 0, true, false
 		e.dropObject()
 		e.loadObject()
 		e.obj.focus = len(e.obj.fields)
@@ -945,7 +945,7 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 			return
 		}
 		number := page.Nodes[n].Number
-		e.graphPicked = false
+		e.graphPicked, e.graphAdd = false, false
 		if e.graphLink {
 			if err := e.modAction("AutoGetMission", strconv.Itoa(number)); err != nil {
 				return
@@ -966,10 +966,23 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 // has selected; its "select" key names a node's Pick and is no edit.
 const graphPickScope = "handout"
 
+// GraphAddScope is the workspace scope of the graph's Add map form. Its keys
+// GraphAddOpen, GraphAddOK and GraphAddCancel open, commit and close the
+// form; every other key picks one of its lists and is no edit.
+const (
+	GraphAddScope  = "addmap"
+	GraphAddOpen   = "open"
+	GraphAddOK     = "ok"
+	GraphAddCancel = "cancel"
+)
+
 func (e *MapEditor) modFieldScope() string {
 	if e.modPage == modPageGraph {
 		if e.graphEdit && e.graphPicked {
 			return graphPickScope
+		}
+		if e.graphEdit && e.graphAdd {
+			return GraphAddScope
 		}
 		if e.graphEdit {
 			return "campaign." + strconv.Itoa(e.graphMission)
@@ -992,7 +1005,13 @@ func (e *MapEditor) graphAction(key string) error {
 		if err := e.applyModField(); err != nil {
 			return err
 		}
-		e.graphEdit, e.graphLink = !e.graphEdit, false
+		e.graphEdit, e.graphLink, e.graphAdd = !e.graphEdit, false, false
+	case "graph.add":
+		if _, err := e.commandSetMapField(mapField{Scope: GraphAddScope, Key: GraphAddOpen}); err != nil {
+			e.message = err.Error()
+			return err
+		}
+		e.graphAdd, e.graphPicked = true, false
 	case "graph.link":
 		e.graphLink = true
 	case "graph.unlink":

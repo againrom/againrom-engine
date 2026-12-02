@@ -348,6 +348,7 @@ func (s *mapInspectionEdits) modDestination(w *editorWorkspaceState) (int, bool)
 		copy := cloneWorkspace(w)
 		s.syncModDocument(copy, copy.Pages, copy.Labels, false)
 		set, _ := s.inspector.modMissions(s.inspector.mod.description(), copy.Project.Missions)
+		set.HandedOut = mod.TownData{Offers: copy.Project.Towns}.HandedOut()
 		if flow, err := c.withModMissions(set); err == nil {
 			towns := flow.missionTowns[w.Package.Number]
 			if len(towns) > 0 {

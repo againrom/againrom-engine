@@ -67,11 +67,6 @@ func (s *mapInspectionEdits) campaignFields(scope string) []ui.InspectionField {
 			out = append(out, f)
 		}
 	}
-	if w.Project.Missions[i].Campaign() {
-		add := workspaceText("insert", s.inspector.word("editor.graph.add"), "")
-		add.Meaning = s.inspector.word("editor.graph.add.hint")
-		out = append(out, add)
-	}
 	return out
 }
 
@@ -112,9 +107,9 @@ func (s *mapInspectionEdits) setCampaignField(scope, key, value string) (*ui.Ins
 		trial := *s
 		trial.workspace = w
 		switch {
-		case key != "insert" && !campaignFieldKey(key):
+		case !campaignFieldKey(key):
 			err = fmt.Errorf(x.word("editor.mod.err.packagefield"), key)
-		case key == "insert" || key == "landing" || strings.HasPrefix(key, "party."):
+		case key == "landing" || strings.HasPrefix(key, "party."):
 			err = trial.editModControl(w, key, value)
 		default:
 			err = trial.editPackageField(w, key, value)
@@ -145,30 +140,6 @@ func (s *mapInspectionEdits) setCampaignField(scope, key, value string) (*ui.Ins
 		}
 		return nil
 	})
-}
-
-func (s *mapInspectionEdits) insertCampaignMission(w *editorWorkspaceState, value string) error {
-	number, file, _ := strings.Cut(strings.TrimSpace(value), " ")
-	n, err := strconv.Atoi(number)
-	if err != nil {
-		return fmt.Errorf("%s", s.inspector.word("editor.graph.add.hint"))
-	}
-	current, err := s.missionDraft(w)
-	if err != nil {
-		return err
-	}
-	s.insertCampaignRow(w, current.campaign, n, strings.TrimSpace(file))
-	return nil
-}
-
-func (s *mapInspectionEdits) insertCampaignRow(w *editorWorkspaceState, c Campaign, n int, file string) {
-	row := mod.Mission{Mod: w.Package.ID, File: mod.MissionsFile, Kind: mod.MissionCampaign,
-		Number: n, Key: s.campaignKey(w, n), Map: file, MainParty: true}
-	if next := c.after(w.Package.Number, w.Package.Number, false).successor; next != 0 {
-		row.AutoGetMission = &next
-	}
-	w.Project.Missions = append(w.Project.Missions, row)
-	w.Package.AutoGetMission = &n
 }
 
 // missionDraft admits parsed project rows without publishing files or context.
@@ -213,24 +184,13 @@ func (s *mapInspectionEdits) missionDraft(w *editorWorkspaceState) (*campaignFlo
 		return nil, err
 	}
 	result.Files.Files = append(rest, own...)
-	// The towns draft replaces the mod's offer records, read as the game
-	// reads the file, so the check refuses a row with its file and line.
+	// The towns draft replaces the mod's offer records.
 	if towns, changed, err := d.townsDraft(); err != nil {
 		return nil, err
 	} else if changed {
-		records, offers, err := mod.ParseTowns(w.Package.ID, mod.TownsFile, towns)
-		if err != nil {
+		if err := withTownRows(w.Package.ID, &result, towns); err != nil {
 			return nil, err
 		}
-		for i := range records {
-			if j := slices.IndexFunc(result.Towns.Records, func(o mod.TownRecord) bool { return o.Entry.ID == records[i].Entry.ID }); j >= 0 {
-				records[i].Dir, records[i].Description = result.Towns.Records[j].Dir, result.Towns.Records[j].Description
-				if records[i].Description != nil {
-					records[i].Entry.Description = result.Towns.Records[j].Entry.Description
-				}
-			}
-		}
-		result.Towns.Records, result.Towns.Offers = records, offers
 	}
 	f, _, err := x.admittedFork(result)
 	if err != nil {
@@ -240,4 +200,24 @@ func (s *mapInspectionEdits) missionDraft(w *editorWorkspaceState) (*campaignFlo
 		return nil, fmt.Errorf("%s", x.word("editor.graph.unbuilt"))
 	}
 	return forkFlow(f), nil
+}
+
+// withTownRows is result with its offer records replaced by the towns file
+// src, read as the game reads the file, so a check refuses a row with its
+// file and line.
+func withTownRows(id string, result *modrt.Result, src []byte) error {
+	records, offers, err := mod.ParseTowns(id, mod.TownsFile, src)
+	if err != nil {
+		return err
+	}
+	for i := range records {
+		if j := slices.IndexFunc(result.Towns.Records, func(o mod.TownRecord) bool { return o.Entry.ID == records[i].Entry.ID }); j >= 0 {
+			records[i].Dir, records[i].Description = result.Towns.Records[j].Dir, result.Towns.Records[j].Description
+			if records[i].Description != nil {
+				records[i].Entry.Description = result.Towns.Records[j].Entry.Description
+			}
+		}
+	}
+	result.Towns.Records, result.Towns.Offers = records, offers
+	return nil
 }

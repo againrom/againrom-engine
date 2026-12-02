@@ -2,6 +2,7 @@ package mod
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -163,5 +164,36 @@ func TestMissionFlowWriterKeepsCampaignFields(t *testing.T) {
 		if err != nil || normalize(back) != normalize(MissionData{Missions: after}) {
 			t.Fatalf("campaign fields changed in write/read: %v\n%s", err, out)
 		}
+	}
+}
+
+// A campaign mission the mod adds with no link to it is reached when a shop,
+// school or tavern row hands it out; the rows' numbers are the declared
+// data's HandedOut. A row switched off, an inn row and a talk hand out none.
+func TestMissionFlowAddedMissionIsReachedByAHandOut(t *testing.T) {
+	const source = "[[mission]]\nkind = \"campaign\"\nkey = \"side\"\nnumber = 32\nmap = \"maps/side.alm\"\n"
+	d, err := ParseMissions("m", MissionsFile, []byte(source), nil, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(handed []int) error {
+		d.HandedOut = handed
+		return d.ValidateCampaign([]int{10, 20, 30}, []int{31}, nil, nil)
+	}
+	if err := check(nil); err == nil || !strings.Contains(err.Error(), "data/missions.toml:1: added mission 32 is not reached by AutoGetMission or handed out by a town row") {
+		t.Fatalf("an unreached mission: %v", err)
+	}
+	if err := check([]int{31}); err == nil {
+		t.Fatal("another mission's hand-out reached mission 32")
+	}
+	if err := check([]int{32}); err != nil {
+		t.Fatalf("a handed-out mission: %v", err)
+	}
+	_, offers, err := ParseTowns("m", TownsFile, []byte("[[shop]]\ntown = 1\nchapter = 30\nmission = 32\n[[school]]\ntown = 1\nchapter = 40\nmission = 42\n[[tavern]]\ntown = 1\nchapter = 30\nnpc = 22\noff = true\n[[tavern]]\ntown = 1\nchapter = 40\nnpc = 22\nmission = 0\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := (TownData{Offers: offers}).HandedOut(); !slices.Equal(got, []int{32, 42}) {
+		t.Fatalf("handed out %v, want [32 42]", got)
 	}
 }

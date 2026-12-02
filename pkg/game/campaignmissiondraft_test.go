@@ -50,12 +50,11 @@ func TestCampaignMissionRowEditsShareWorkspaceHistory(t *testing.T) {
 	}
 }
 
-func TestCampaignInsertedDraftUsesTheSessionWinRoute(t *testing.T) {
-	s := campaignDraftUnit(t)
+func TestCampaignAddedDraftUsesTheSessionWinRoute(t *testing.T) {
+	_, _, s, _ := graphEditFixture(t, "english")
 	c := graphCampaign(t)
 	if _, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
-		s.insertCampaignRow(w, c, 11, "maps/detour.alm")
-		return nil
+		return s.addMapRows(w, addMapForm{path: "maps/detour.alm", afterMission: true, after: 10})
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -64,9 +63,9 @@ func TestCampaignInsertedDraftUsesTheSessionWinRoute(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := graphEditableRows + "AutoGetMission = 11\n[[mission]]\nkind = \"campaign\"\nkey     = \"mission11\"\nnumber  = 11\nmap     = \"maps/detour.alm\"\nAutoGetMission = 20\nparty = \"main\"\n"
+	want := graphEditableRows + "AutoGetMission = 11\n[[mission]]\nkind = \"campaign\"\nkey     = \"detour\"\nnumber  = 11\nmap     = \"maps/detour.alm\"\nAutoGetMission = 20\nparty = \"main\"\n"
 	if string(src) != want {
-		t.Fatalf("insert bytes:\n%s\nwant:\n%s", src, want)
+		t.Fatalf("added bytes:\n%s\nwant:\n%s", src, want)
 	}
 	d, err := mod.ParseMissions("draft", mod.MissionsFile, src, nil, "en")
 	if err != nil {

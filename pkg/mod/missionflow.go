@@ -70,7 +70,6 @@ func (d MissionData) ValidateCampaign(main, side, offered []int, auto map[int]in
 			seen[next], n = true, next
 		}
 	}
-	reached := map[int]bool{}
 	for _, root := range installed {
 		current := root / 10 * 10
 		if len(retained) != 0 {
@@ -79,7 +78,6 @@ func (d MissionData) ValidateCampaign(main, side, offered []int, auto map[int]in
 			}
 		}
 		for n, steps := root, 0; steps <= len(known); steps++ {
-			reached[n] = true
 			next, ok := links[n]
 			if !ok {
 				break
@@ -99,10 +97,29 @@ func (d MissionData) ValidateCampaign(main, side, offered []int, auto map[int]in
 			n = next
 		}
 	}
+	reached := LinkReached(installed, links, len(known))
 	for _, m := range d.Missions {
-		if m.Campaign() && !slices.Contains(installed, m.Number) && !reached[m.Number] {
-			return Source{Mod: m.Mod, File: m.File, Line: m.Line}.Errorf("added mission %d is not reached by AutoGetMission", m.Number)
+		if m.Campaign() && !slices.Contains(installed, m.Number) && !reached[m.Number] && !slices.Contains(d.HandedOut, m.Number) {
+			return Source{Mod: m.Mod, File: m.File, Line: m.Line}.Errorf("added mission %d is not reached by AutoGetMission or handed out by a town row", m.Number)
 		}
 	}
 	return nil
+}
+
+// LinkReached are the missions the roots and the AutoGetMission links from
+// them reach, each chain followed for at most limit steps. A mission only a
+// town row hands out is no link's target and is not in it.
+func LinkReached(roots []int, links map[int]int, limit int) map[int]bool {
+	reached := map[int]bool{}
+	for _, root := range roots {
+		for n, steps := root, 0; steps <= limit; steps++ {
+			reached[n] = true
+			next, ok := links[n]
+			if !ok {
+				break
+			}
+			n = next
+		}
+	}
+	return reached
 }

@@ -58,7 +58,7 @@ var modDataAppliers = map[string]modDataApply{
 		return nil
 	},
 	"missions": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		overrides, warnings, err := f.setModMissions(d.Missions)
+		overrides, warnings, err := f.setModMissions(d.Missions, d.Towns.HandedOut())
 		r.override(overrides)
 		if err != nil {
 			return err

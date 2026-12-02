@@ -27,6 +27,7 @@ type modesWorkspace struct {
 	graph         CampaignGraphPage
 	graphFields   []InspectionField
 	handoutFields []InspectionField
+	addFields     []InspectionField
 	graphRefusal  error
 	// inMod makes another map open beside the open one, as in an open mod.
 	inMod       bool
@@ -66,6 +67,9 @@ func (p *modesWorkspace) WorkspaceFields(scope string) []InspectionField {
 	if strings.HasPrefix(scope, "campaign.") && scope != "campaign.0" {
 		return p.graphFields
 	}
+	if scope == GraphAddScope {
+		return p.addFields
+	}
 	if scope == graphPickScope {
 		return p.handoutFields
 	}
@@ -84,6 +88,9 @@ func (p *modesWorkspace) SetWorkspaceField(scope, key, value string) (*Inspectio
 	}
 	if scope == graphPickScope {
 		fields = p.handoutFields
+	}
+	if scope == GraphAddScope {
+		fields = p.addFields
 	}
 	if key == "folder" && p.leave != nil {
 		return nil, p.leave

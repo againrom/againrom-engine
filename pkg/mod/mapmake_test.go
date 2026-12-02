@@ -166,3 +166,24 @@ func TestReplaceNumbersAreTheHeldOnesNoRowReplaces(t *testing.T) {
 		t.Fatalf("with no install %v", got)
 	}
 }
+
+// MakeCampaign is the one row of a map placed as campaign mission n: the
+// whole waiting party plays it, its key is the stem's, and a map of a language
+// folder is declared with the language token and read in the language given.
+func TestMakeCampaignPlacesAMapAsACampaignMission(t *testing.T) {
+	files := []string{MissionsFile, "maps/detour.alm", "maps/en/vault.alm", "maps/ru/vault.alm"}
+	d := MissionData{Missions: []Mission{{Mod: "m", File: MissionsFile, Kind: MissionCampaign, Number: 10, Key: "detour"}}}
+	list := MapList(files, "m", d)
+	row := MakeCampaign("m", d, entryOf(t, list, "maps/detour.alm"), 11, "en")
+	if row.Kind != MissionCampaign || row.Number != 11 || !row.MainParty || row.Key != "detour_2" || row.Map != "maps/detour.alm" {
+		t.Fatalf("row %+v", row)
+	}
+	vault := MakeCampaign("m", d, entryOf(t, list, "maps/{lang}/vault.alm"), 12, "ru")
+	if vault.Map != "maps/ru/vault.alm" {
+		t.Fatalf("language map read as %q", vault.Map)
+	}
+	src, err := WriteMissions(nil, nil, []Mission{vault})
+	if err != nil || !strings.Contains(string(src), `map     = "maps/{lang}/vault.alm"`) {
+		t.Fatalf("written %q: %v", src, err)
+	}
+}

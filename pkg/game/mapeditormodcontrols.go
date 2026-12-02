@@ -120,8 +120,6 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		return s.addOpenMap(w)
 	case "addmaps":
 		return s.addFolderMaps(w, value)
-	case "insert":
-		return s.insertCampaignMission(w, value)
 	case "landing":
 		p.MainParty = false
 		if value == "2" && (p.Kind == mod.MissionCampaign || p.Kind == mod.MissionReplace) {

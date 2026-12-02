@@ -144,15 +144,16 @@ func (g *guestMission) clone() *guestMission {
 // lines naming the same mod, file and line. It runs once, after SetMods and
 // the other mod tables and before any game is opened.
 func (f *FrontEnd) SetModMissions(d mod.MissionData) (warnings []string, err error) {
-	_, warnings, err = f.setModMissions(d)
+	_, warnings, err = f.setModMissions(d, nil)
 	return warnings, err
 }
 
 // setModMissions is SetModMissions answering the missions a later mod
 // replaced. The file form's maps are admitted first by the counterpart test
 // campaignMap, a file without a counterpart coming back as a warning; then
-// the records merge through mod.MergeMissions.
-func (f *FrontEnd) setModMissions(declared mod.MissionData) ([]mod.Override, []string, error) {
+// the records merge through mod.MergeMissions. handed are the mission
+// numbers the mods' town rows hand out, which reach an added mission.
+func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod.Override, []string, error) {
 	if declared.Empty() {
 		return nil, nil, nil
 	}
@@ -167,6 +168,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData) ([]mod.Override, []s
 	if declared.Empty() {
 		return nil, unmatched, nil
 	}
+	declared.HandedOut = handed
 	d, overrides, err := mod.MergeMissions(declared)
 	if err != nil {
 		return nil, nil, err

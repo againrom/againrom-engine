@@ -159,6 +159,9 @@ func (e *MapEditor) loadObject() {
 						label = e.plainWord("editor.graph.openmaps")
 					}
 					o.fields = append([]InspectionField{{Key: "graph.edit", Label: label, Action: true, Column: 1}}, o.fields...)
+					if e.graphEdit && !e.graphAdd {
+						o.fields = append(o.fields, InspectionField{Key: "graph.add", Label: e.plainWord("editor.graph.addmap"), Action: true, Column: 1})
+					}
 					if e.graphEdit && slices.ContainsFunc(o.fields, func(f InspectionField) bool { return f.Key == "AutoGetMission" }) {
 						o.fields = append(o.fields, InspectionField{Key: "graph.link", Label: e.plainWord("editor.graph.link"), Action: true, Column: 1}, InspectionField{Key: "graph.unlink", Label: e.plainWord("editor.graph.unlink"), Action: true, Column: 1})
 					}

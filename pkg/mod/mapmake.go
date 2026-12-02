@@ -53,6 +53,15 @@ func MakeRow(id string, d MissionData, e MapEntry, held func(n int) error) (Miss
 		Number: e.Number, Map: e.Path}, nil
 }
 
+// MakeCampaign is the row that places map e in mod id as campaign mission n,
+// played by the whole waiting party. lang is the language a language map's
+// path is read in.
+func MakeCampaign(id string, d MissionData, e MapEntry, n int, lang string) Mission {
+	m := Mission{Mod: id, File: MissionsFile, Key: mapKey(d, e.Stem), Kind: MissionCampaign, Number: n, MainParty: true, language: lang}
+	m.place(e.Path, "")
+	return m
+}
+
 // ReplaceNumbers are the candidates, lowest first, that the install holds and
 // no mission of d replaces.
 func (d MissionData) ReplaceNumbers(candidates []int, held func(n int) error) []int {

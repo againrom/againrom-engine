@@ -84,6 +84,7 @@ type editorChrome struct {
 	graphAt, graphFrom     image.Point // the graph sheet's point W shows, and where a drag last held it
 	graphHeld              bool        // a drag holds the graph's sheet
 	graphEdit, graphLink   bool
+	graphAdd               bool
 	graphMission           int
 	graphPicked            bool // the fields are the host's selected town or hand-out
 	objectWheel, listWheel float64

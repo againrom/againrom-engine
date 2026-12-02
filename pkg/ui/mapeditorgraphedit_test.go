@@ -14,7 +14,6 @@ func modesCampaignFields() []InspectionField {
 	return []InspectionField{
 		{Key: "AutoGetMission", Label: "Successor", Text: true},
 		{Key: "landing", Label: "Party", Value: 2, Choices: []InspectionChoice{{Value: 2, Label: "Main"}, {Value: 1, Label: "Guest party"}}},
-		{Key: "insert", Label: "Insert mission", Text: true},
 	}
 }
 
@@ -150,7 +149,7 @@ func TestCampaignGraphCanvasEditsUseWorkspaceFields(t *testing.T) {
 			if got := calls.lines[len(calls.lines)-1]; got != `Workspace campaign.10 AutoGetMission "-1"` {
 				t.Fatalf("unlink: %s", got)
 			}
-			for _, row := range []struct{ key, value string }{{"insert", "11 maps/detour.alm"}, {"landing", "1"}} {
+			for _, row := range []struct{ key, value string }{{"landing", "1"}} {
 				if !e.FocusModField(row.key) {
 					t.Fatalf("no field %s", row.key)
 				}
@@ -208,5 +207,76 @@ func TestCampaignGraphWithoutAModStaysReadOnly(t *testing.T) {
 		if !strings.Contains(strings.Join(e.PopupLines(), "\n"), words.For(lang).Text("editor.graph.readonly")) || e.FocusModField("graph.edit") {
 			t.Fatalf("%s: no read-only notice or an edit control", lang)
 		}
+	}
+}
+
+// The Add map button appears with Edit missions and opens the host's one
+// form: its fields are the host's, a pick is one field edit, OK commits and
+// Cancel closes the form, and a click on the graph closes it too.
+func TestCampaignGraphAddMapFormOpensCommitsAndCloses(t *testing.T) {
+	for _, lang := range []string{"en", "ru"} {
+		t.Run(lang, func(t *testing.T) {
+			page := modesHandoutGraph()
+			e, calls := graphEditor(t, page)
+			e.SetWords(words.For(lang))
+			host := e.doc.Edits.(*modesWorkspace)
+			host.graphFields = modesCampaignFields()
+			host.addFields = []InspectionField{
+				{Key: "map", Label: "Map", Value: 0, Choices: []InspectionChoice{{Value: 0, Label: "detour.alm"}, {Value: 1, Label: "ford.alm"}}},
+				{Key: "how", Label: "How it appears", Value: 0, Choices: []InspectionChoice{{Value: 0, Label: "From a town"}, {Value: 1, Label: "After a mission"}}},
+				{Key: GraphAddOK, Label: "OK", Action: true},
+				{Key: GraphAddCancel, Label: "Cancel", Action: true},
+			}
+			e.dropObject()
+			e.loadObject()
+			has := func(key string) bool {
+				return slices.ContainsFunc(e.ObjectFields(), func(f InspectionField) bool { return f.Key == key })
+			}
+			if has("graph.add") {
+				t.Fatal("Add map is offered outside Edit missions")
+			}
+			graphEditAction(t, e, "graph.edit")
+			if !slices.ContainsFunc(e.ObjectFields(), func(f InspectionField) bool {
+				return f.Key == "graph.add" && f.Label == e.word("editor.graph.addmap")
+			}) {
+				t.Fatalf("no Add map button: %v", e.ObjectFields())
+			}
+			graphEditAction(t, e, "graph.add")
+			if got := calls.lines[len(calls.lines)-1]; got != `Workspace addmap open ""` {
+				t.Fatalf("open: %s", got)
+			}
+			if !has("map") || !has(GraphAddOK) || has("graph.add") || has("AutoGetMission") {
+				t.Fatalf("form fields: %v", e.ObjectFields())
+			}
+			if !e.FocusModField("how") {
+				t.Fatal("no how field")
+			}
+			_ = e.Key("clear")
+			e.TextInput("1")
+			if err := e.Key("enter"); err != nil {
+				t.Fatal(err)
+			}
+			if got := calls.lines[len(calls.lines)-1]; got != `Workspace addmap how "1"` {
+				t.Fatalf("pick: %s", got)
+			}
+			graphEditAction(t, e, GraphAddOK)
+			if got := calls.lines[len(calls.lines)-1]; got != `Workspace addmap ok ""` {
+				t.Fatalf("ok: %s", got)
+			}
+			if has("map") || !has("graph.add") {
+				t.Fatalf("OK left the form open: %v", e.ObjectFields())
+			}
+			graphEditAction(t, e, "graph.add")
+			graphEditAction(t, e, GraphAddCancel)
+			if got := calls.lines[len(calls.lines)-1]; got != `Workspace addmap cancel ""` || has("map") {
+				t.Fatalf("cancel: %s, fields %v", got, e.ObjectFields())
+			}
+			graphEditAction(t, e, "graph.add")
+			e.Layout(1280, 1080)
+			graphEditClick(t, e, 10)
+			if has("map") || !has("AutoGetMission") {
+				t.Fatalf("a click on a mission kept the form: %v", e.ObjectFields())
+			}
+		})
 	}
 }

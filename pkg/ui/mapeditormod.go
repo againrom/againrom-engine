@@ -173,13 +173,16 @@ func (e *MapEditor) modAction(key, value string) error {
 		fieldKey = e.obj.fields[focus].Key
 	}
 	scope := "package"
-	if e.modPage == modPageGraph && e.graphEdit && (key == "AutoGetMission" || key == "insert" || slices.ContainsFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key })) {
+	if e.modPage == modPageGraph && e.graphEdit && (key == "AutoGetMission" || slices.ContainsFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key })) {
 		scope = e.modFieldScope()
 	}
 	if own := modPageScope(e.modPage); own != "" && slices.ContainsFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key }) {
 		scope = own
 	}
 	_, err := e.commandSetMapField(mapField{Scope: scope, Key: key, Value: value})
+	if err == nil && scope == GraphAddScope && (key == GraphAddOK || key == GraphAddCancel) {
+		e.graphAdd = false
+	}
 	if err != nil {
 		var leave *WorkspaceLeave
 		if errors.As(err, &leave) {
@@ -224,7 +227,7 @@ func (e *MapEditor) modAction(key, value string) error {
 		}
 	}
 	if key == "folder" || key == "folder-open" || key == "newmod" || key == "closemod" || key == "unpack" || key == "unpack-replace" {
-		e.graphMission, e.graphLink, e.graphPicked = 0, false, false
+		e.graphMission, e.graphLink, e.graphPicked, e.graphAdd = 0, false, false, false
 		e.openModPage()
 	}
 	e.objectSpec()

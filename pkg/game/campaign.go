@@ -522,6 +522,12 @@ func (c Campaign) withModMissions(d mod.MissionData) (Campaign, error) {
 	if c.Chapters == nil {
 		c.Chapters = map[int]Chapter{}
 	}
+	linked := map[int]bool{}
+	for _, m := range d.Missions {
+		if m.AutoGetMission != nil && *m.AutoGetMission != -1 {
+			linked[*m.AutoGetMission] = true
+		}
+	}
 	for _, m := range d.Missions {
 		if !m.Campaign() {
 			continue
@@ -542,7 +548,11 @@ func (c Campaign) withModMissions(d mod.MissionData) (Campaign, error) {
 			ch.Mission, ch.Payment = m.Number, *m.Payment
 			c.Chapters[m.Number] = ch
 		}
-		if _, automatic := c.AutoAdvance(m.Number); (added || m.AutoGetMission != nil) && !automatic {
+		// A mission a town hands out that no link reaches and with no link of
+		// its own is a side mission: its win returns to the town it was taken
+		// in (DIV-5612). A link into it keeps the ordinary route.
+		handed := added && m.AutoGetMission == nil && slices.Contains(d.HandedOut, m.Number) && !linked[m.Number]
+		if _, automatic := c.AutoAdvance(m.Number); (added || m.AutoGetMission != nil) && !automatic && !handed {
 			c.TownAfter[m.Number] = true
 		}
 	}

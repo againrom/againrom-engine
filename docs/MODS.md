@@ -1179,7 +1179,8 @@ A campaign row takes `key` and `number`. Without `map` it uses the install's
 map. With `map` it replaces that map, or adds a side-numbered mission when
 the install declares no such number. An added number must not be a multiple
 of ten, must not occupy an installed map and must be reached by an automatic
-link. It has no payment unless `Payment` sets one.
+link or handed out by a town row (below). It has no payment unless `Payment`
+sets one.
 
 `AutoGetMission` uses the scenario registry's spelling. Winning the source
 opens that mission without a town between. The target must be an installed
@@ -1191,6 +1192,20 @@ requests refuse launch with the file and line. The install's links remain
 where no row overrides them. Removing a link (`AutoGetMission = -1`) runs
 the normal completion and returns to the town with the next main mission
 available. An added mission without a link does the same.
+
+A town row can hand an added mission out instead of a link (first game). When a
+`[[shop]]`, `[[school]]` or `[[tavern]]` row of the mods' `data/towns.toml`
+names the added mission's number as its `mission`, the mission needs no
+`AutoGetMission` into it. A row switched off with `off = true`, an `[[inn]]`
+row and a talk with `mission = 0` hand nothing out. The player takes the
+mission in that building's chapter. With no link of its own it plays as a side
+mission: its win returns to the town it was taken in, the chapter does not
+advance, and the party its row names plays it. A mission with its own
+`AutoGetMission` follows that link as before. A mission that another
+mission's `AutoGetMission` reaches also plays as before, even when a town row
+names it: the town row only offers it, and its win takes the ordinary route
+(the town of the next main mission). The check refuses an added mission that
+neither a link nor a town row reaches, naming file and line.
 
 For example, the main party plays 10, then the added 11, then the install's
 20. Winning 20 takes the install's normal route:
@@ -2909,14 +2924,32 @@ was and shows the check's words with the file and line. Ctrl+S writes
 order and untouched rows stay as written, a changed value is rewritten in
 its line, and a new row is appended.
 
-Insert mission takes a new number, a space and the path of a map already
-held by the mod, for example `11 maps/detour.alm`. Enter inserts it after
-the selected mission and gives it that mission's previous automatic
-successor. Its party starts as Main party. The ordinary mission check
-refuses invalid numbers, maps, links and parties with its own message.
-Each accepted field, arrow or insertion is one Undo step. The graph shows
-the draft immediately; only Ctrl+S writes it through the project writer.
-The graph does not edit the second game's campaign.
+Add map (first game, mission editing on) opens one form; nothing in it is
+typed. Map lists the `.alm` files under the mod's `maps` folder, a map a
+mission already uses marked with its roles, a language folder's map once with
+`{lang}`. How it appears is From a town or After a mission.
+
+- From a town: Town lists the campaign's towns; Handed out by lists the shop,
+  the school and the tavern visitors that town's chapter does not already
+  show. OK writes a `[[shop]]`, `[[school]]` or `[[tavern]]` row for that
+  chapter whose `mission` is the new number (the data rule above), with a tavern
+  visitor's default talk text for both languages when the install holds none.
+- After a mission: After mission lists the graph's missions by number and
+  name. The heroes go straight on from it to the new mission, with no town
+  between. The chosen mission takes `AutoGetMission` to the new number and
+  the new row takes that mission's previous automatic successor.
+
+Whole party present? Yes writes `party = "main"`; No lists the hero and the
+mod's characters and writes a one-member party (`{ hero = true }` or
+`{ character = "npc22" }`). The row is `kind = "campaign"` with the map's stem
+as its key and a free number: the first above the chosen town's chapter or the
+chosen mission that is no multiple of ten and that no installed or mod mission
+or installed map holds. OK writes the mission row and, from a town, the offer
+row as one Undo step; Cancel or a refusal writes nothing. The ordinary
+mission check refuses invalid maps, links and parties with its own message.
+Each accepted field or arrow is one Undo step too. The graph shows the draft
+immediately; only Ctrl+S writes it through the project writers. The graph
+does not edit the second game's campaign.
 
 New mods are created directly in the resolved mods folder (`<mods folder>/<id>`),
 the folder the starter and game read. Save writes into that folder; a folder

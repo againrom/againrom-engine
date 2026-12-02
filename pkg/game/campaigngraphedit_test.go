@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
+	"strconv"
 	"testing"
 
 	"againrom/internal/synth"
@@ -70,7 +70,7 @@ func TestCampaignGraphEditsAreDraftsWithOneUndo(t *testing.T) {
 			files := tree(t, dir)
 			graphAction(t, e, "graph.edit")
 			clickGraphMission(t, e, 10)
-			for _, edit := range []struct{ key, value string }{{"AutoGetMission", "-1"}, {"landing", "1"}, {"insert", "11 maps/detour.alm"}} {
+			for _, edit := range []struct{ key, value string }{{"AutoGetMission", "-1"}, {"landing", "1"}} {
 				before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
 				page := graphLines(s.CampaignGraph())
 				if err := graphField(t, e, edit.key, edit.value); err != nil {
@@ -118,7 +118,7 @@ func TestCampaignGraphSavesReopensAndPlaysTheInsertedMission(t *testing.T) {
 			_, e, s, dir := graphEditFixture(t, entry)
 			graphAction(t, e, "graph.edit")
 			clickGraphMission(t, e, 10)
-			if err := graphField(t, e, "insert", "11 maps/detour.alm"); err != nil {
+			if err := graphAddMap(t, s, e, "map", "maps/detour.alm", "how", "1", "after", "10"); err != nil {
 				t.Fatal(err)
 			}
 			before := tree(t, dir)
@@ -128,7 +128,7 @@ func TestCampaignGraphSavesReopensAndPlaysTheInsertedMission(t *testing.T) {
 			if s.Dirty() {
 				t.Fatal("save kept draft dirty")
 			}
-			want := graphEditableRows + "AutoGetMission = 11\n[[mission]]\nkind = \"campaign\"\nkey     = \"mission11\"\nnumber  = 11\nmap     = \"maps/detour.alm\"\nAutoGetMission = 20\nparty = \"main\"\n"
+			want := graphEditableRows + "AutoGetMission = 11\n[[mission]]\nkind = \"campaign\"\nkey     = \"detour\"\nnumber  = 11\nmap     = \"maps/detour.alm\"\nAutoGetMission = 20\nparty = \"main\"\n"
 			b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(mod.MissionsFile)))
 			if err != nil || string(b) != want {
 				t.Fatalf("written rows:\n%s\nwant:\n%s\n%v", b, want, err)
@@ -189,9 +189,6 @@ func TestCampaignGraphRefusesWithTheGameWordsAndNoDraft(t *testing.T) {
 			t.Fatal("refusal changed draft, history or files")
 		}
 	}
-	if _, err := s.SetWorkspaceField("campaign.10", "insert", "11 ../escape.alm"); err == nil || !strings.Contains(err.Error(), "map") {
-		t.Fatalf("bad map: %v", err)
-	}
 }
 
 func TestCampaignGraphEachFieldSavesAndReopens(t *testing.T) {
@@ -201,7 +198,7 @@ func TestCampaignGraphEachFieldSavesAndReopens(t *testing.T) {
 			{"party", "landing", "1", "party = [{ character = \"npc22\" }]\n"},
 			{"companion", "landing", "0", "guest = 22\nchapter = 30\n"},
 			{"main", "landing", "2", "party = \"main\"\n"},
-			{"language map", "insert", "11 maps/{lang}/detour.alm", "AutoGetMission = 11\n[[mission]]\nkind = \"campaign\"\nkey     = \"mission11\"\nnumber  = 11\nmap     = \"maps/{lang}/detour.alm\"\nAutoGetMission = 20\nparty = \"main\"\n"},
+			{"language map", "add", "maps/{lang}/detour.alm", "AutoGetMission = 11\n[[mission]]\nkind = \"campaign\"\nkey     = \"detour\"\nnumber  = 11\nmap     = \"maps/{lang}/detour.alm\"\nAutoGetMission = 20\nparty = \"main\"\n"},
 		} {
 			t.Run(entry+"/"+edit.name, func(t *testing.T) {
 				_, e, s, dir := graphEditFixture(t, entry)
@@ -213,7 +210,13 @@ func TestCampaignGraphEachFieldSavesAndReopens(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if err := graphField(t, e, edit.key, edit.value); err != nil {
+				var err error
+				if edit.key == "add" {
+					err = graphAddMap(t, s, e, "map", edit.value, "how", "1", "after", "10")
+				} else {
+					err = graphField(t, e, edit.key, edit.value)
+				}
+				if err != nil {
 					t.Fatal(err)
 				}
 				if !reflect.DeepEqual(files, tree(t, dir)) {
@@ -249,4 +252,38 @@ func TestCampaignGraphEachFieldSavesAndReopens(t *testing.T) {
 			})
 		}
 	}
+}
+
+// graphAddMap opens the Add map form on the graph page, sets the picks given
+// as key and value pairs and presses OK, returning the refusal. A map pick
+// names the map by its path, a town or after pick by its number.
+func graphAddMap(t *testing.T, s *mapInspectionEdits, e *ui.MapEditor, picks ...string) error {
+	t.Helper()
+	graphAction(t, e, "graph.add")
+	for i := 0; i+1 < len(picks); i += 2 {
+		key, value := picks[i], picks[i+1]
+		l, err := s.addMapLists(s.workspace, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, _ := strconv.Atoi(value)
+		switch key {
+		case "map":
+			n = slices.IndexFunc(l.maps, func(m mod.MapEntry) bool { return m.Path == value })
+		case "after":
+			n = slices.Index(l.anchors, n)
+		case "town":
+			n = slices.Index(l.towns, n)
+		}
+		if n < 0 {
+			t.Fatalf("the form lists no %s %s", key, value)
+		}
+		if err := graphField(t, e, key, strconv.Itoa(n)); err != nil {
+			t.Fatalf("%s %s: %v", key, value, err)
+		}
+	}
+	if !e.FocusModField(ui.GraphAddOK) {
+		t.Fatalf("no OK in %v", e.ObjectFields())
+	}
+	return e.Key("enter")
 }

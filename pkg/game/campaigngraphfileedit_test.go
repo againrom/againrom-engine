@@ -77,9 +77,15 @@ func TestCampaignGraphEditsAModOfNumberNamedMaps(t *testing.T) {
 				files := tree(t, dir)
 				graphAction(t, e, "graph.edit")
 				clickGraphMission(t, e, 20)
-				for _, edit := range []struct{ key, value string }{{"AutoGetMission", "-1"}, {"landing", "1"}, {"insert", "21 maps/detour.alm"}} {
+				for _, edit := range []struct{ key, value string }{{"AutoGetMission", "-1"}, {"landing", "1"}, {"add", "maps/detour.alm"}} {
 					before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
-					if err := graphField(t, e, edit.key, edit.value); err != nil {
+					var err error
+					if edit.key == "add" {
+						err = graphAddMap(t, s, e, "map", edit.value, "how", "1", "after", "20")
+					} else {
+						err = graphField(t, e, edit.key, edit.value)
+					}
+					if err != nil {
 						t.Fatalf("%s: %v", edit.key, err)
 					}
 					after := workspaceBytes(s.workspace)

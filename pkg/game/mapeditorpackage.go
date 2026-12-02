@@ -558,7 +558,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		}
 	}
 	if len(missions) > 0 {
-		if err := x.checkMissionSet(missions, draftView{}); err != nil {
+		if err := x.checkMissionSet(missions, townsView(files)); err != nil {
 			return "", err
 		}
 	}

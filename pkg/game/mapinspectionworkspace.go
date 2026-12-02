@@ -466,6 +466,7 @@ func workspaceScopeRows() []workspaceScope {
 	return []workspaceScope{
 		{"campaign.", (*edits).campaignFields, (*edits).setCampaignField, nil},
 		page("handout", (*edits).handoutFields, (*edits).setHandoutField),
+		page(ui.GraphAddScope, (*edits).addMapFields, (*edits).setAddMapField),
 		modPage(ui.ModTerrainScope, (*edits).terrainFields, (*edits).setTerrainField),
 		modPage(ui.ModCharactersScope, (*edits).charactersFields, (*edits).setCharactersField),
 		modPage(ui.ModItemsScope, (*edits).itemsFields, (*edits).setItemsField),
