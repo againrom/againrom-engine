@@ -76,6 +76,11 @@ func (s *mapInspectionEdits) MoveArea(refs []ui.RecordRef, box image.Rectangle, 
 	objects := func(m *mapedit.Editor) (bool, error) {
 		return m.PastePatch(p, mapedit.Cell{X: span.Min.X, Y: span.Min.Y})
 	}
+	// A format whose object plane takes only some values carries none: the
+	// paste would clear them, and the objects stay where they stand.
+	if rule, _ := s.model.PlaneRule(mapedit.PlaneObject); rule.Values != nil {
+		objects, moved = nil, 0
+	}
 	return s.groupEditOn(objects, items, s.inspector.word("editor.selection.moved"), func(*mapedit.Editor) []string {
 		if moved == 0 {
 			return nil

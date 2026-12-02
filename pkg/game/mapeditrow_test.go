@@ -66,10 +66,13 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 		}
 	}
 	for _, seam := range []reflect.Type{reflect.TypeFor[ui.InspectionRecords](),
-		reflect.TypeFor[ui.InspectionAreaCopy](), reflect.TypeFor[ui.InspectionDropZones]()} {
+		reflect.TypeFor[ui.InspectionDropZones]()} {
 		if offered(second, seam) || !offered(first, seam) {
 			t.Fatalf("seam %v is offered wrongly", seam)
 		}
+	}
+	if !offered(second, reflect.TypeFor[ui.InspectionAreaCopy]()) {
+		t.Fatal("the second game's row has no area copy seam")
 	}
 }
 

@@ -79,6 +79,12 @@ type section struct {
 	// moveParts are the parts a move to x and y adds to the two coordinate
 	// words.
 	moveParts func(e *Editor, w walk, i int, x, y uint32) []part
+	// stockID and stockLink, on a unit row, are the offsets of the unit's id
+	// word (its low 16 bits are the owner of its sack) and of the 1-based link
+	// to its sack.
+	stockID, stockLink int
+	// stockCell: a new sack of a unit takes the unit's cell words.
+	stockCell bool
 }
 
 var sections map[Kind]*section
@@ -113,6 +119,7 @@ func init() {
 			fields:      func(*Editor, []byte) []Field { return unitFields },
 			cardFields:  func(*Editor, []byte) []Field { return unitCardFields },
 			deleteParts: ownedStockDeletionParts,
+			stockID:     alm.UnitID, stockLink: alm.UnitLoot,
 		},
 		KindStructure: {name: "structure", typeID: alm.TypeObjects, count: alm.MetaObjectCount, x: alm.ObjectX, y: alm.ObjectY, create: true, insertAfter: alm.TypeGroups,
 			length:     structureLength,

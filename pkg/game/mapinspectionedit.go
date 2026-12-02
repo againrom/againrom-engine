@@ -468,7 +468,11 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 	}
 	if k == mapedit.KindUnit && s.row().unitTemplate != nil {
 		out = append(out, s.equipmentFields(template)...)
-		out = append(out, s.inventoryFields(template)...)
+	}
+	if k == mapedit.KindUnit && s.row().bag != nil {
+		out = append(out, s.inventoryFields(index)...)
+	}
+	if k == mapedit.KindUnit && s.row().unitTemplate != nil {
 		if gold, ok := s.goldField(template); ok {
 			out = append(out, gold)
 		}

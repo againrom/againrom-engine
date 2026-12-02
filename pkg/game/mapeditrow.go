@@ -96,7 +96,9 @@ type editRow struct {
 	// admissions are the format's cell admission rows; nil: the shared ones.
 	admissions map[admissionKey]cellAdmission
 	// The inspection of the first game's authoring model.
-	unitWindow     bool
+	unitWindow bool
+	// bag is how the unit window lists and writes the unit's sack; nil: no bag.
+	bag            *bagRow
 	unitTemplate   func(*mapInspectionEdits, mapedit.Kind, int, ...*mapedit.Editor) *unitTemplateView // a unit's lines show the overrides of its definition
 	spellSets      func(*mapedit.Editor) [][]int                                                      // cell spells group into sets, and go with their object
 	playerRecords  bool                                                                               // the Players window lists the player's fields, not a raw record
@@ -142,6 +144,12 @@ type editRow struct {
 	addTexts map[addOp]string
 }
 
+// bagRow is what a format's sack gives the unit window's bag. recipes: an item
+// of the sack links a recipe the bag shows and edits, and the bag duplicates an
+// item. worn: an item whose second word is set is worn gear the equipment rows
+// list, not a carried item.
+type bagRow struct{ recipes, worn bool }
+
 // secondPanelWords is the word of the Map panel line a second-game map adds.
 var secondPanelWords = struct{ reads, victoryNone, defeatNone, defeatSome string }{
 	reads: "editor.panel.secondreads", victoryNone: "editor.panel.second.victory.none",
@@ -181,7 +189,7 @@ var editRows = map[alm.Format]*editRow{
 		testRefusal:   func(x *MapInspector) error { return campaignOf(x.archives.Game()).testPlayRefusal() },
 		testMission:   func(x *MapInspector, _ string) (mod.Mission, error) { return x.testPlayGuestMission() },
 		loseSlot:      partySlot,
-		unitWindow:    true, unitTemplate: (*mapInspectionEdits).unitTemplate, overrides: firstOverrides, spellSets: (*mapedit.Editor).SpellSets, playerRecords: true, structureOwner: true, storedKeys: true,
+		unitWindow:    true, bag: &bagRow{recipes: true, worn: true}, unitTemplate: (*mapInspectionEdits).unitTemplate, overrides: firstOverrides, spellSets: (*mapedit.Editor).SpellSets, playerRecords: true, structureOwner: true, storedKeys: true,
 		marks: mapload.FirstMarks, heroRoles: firstHeroRoles, heightZero: ui.HeightLabelZero,
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
@@ -233,6 +241,9 @@ var editRows = map[alm.Format]*editRow{
 		playerRecords:  true,
 		structureOwner: true,
 		unitWindow:     true,
+		// Every item of the unit's sack is in the bag; the sack's recipe link
+		// has no claim for this game, so the bag shows none.
+		bag: &bagRow{},
 		// A new record's extra values are set as fields once its add call is
 		// done; each record keeps a byte-offset key across edits.
 		manyValues: true, storedKeys: true,
@@ -240,7 +251,7 @@ var editRows = map[alm.Format]*editRow{
 		unstated: "editor.map.secondunstated",
 		// A new player takes the roster's defaults; a type-9 record takes the
 		// steps its field table names.
-		newSteps: map[string]bool{"identity": true, "kind": true, "item": true, "template": true, "spell": true, "link": true, "power": true, "range": true},
+		newSteps: map[string]bool{"identity": true, "owner": true, "kind": true, "item": true, "template": true, "spell": true, "link": true, "power": true, "range": true},
 		// A type-3 byte blocks a walker inside the band; what a value shows
 		// is unread (R2-ENGINE-1667).
 		sceneryLabel: "editor.second.scenery", sceneryDetail: "editor.second.scenery.detail",
@@ -261,7 +272,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionUnitSettings](),
 			reflect.TypeFor[ui.InspectionTriggerCopy](), reflect.TypeFor[ui.InspectionTriggerWizard](),
 			reflect.TypeFor[ui.InspectionScriptForm](), reflect.TypeFor[ui.InspectionScript](),
-			reflect.TypeFor[ui.InspectionAreaAuthor](), reflect.TypeFor[ui.InspectionMapPanel](),
+			reflect.TypeFor[ui.InspectionAreaAuthor](), reflect.TypeFor[ui.InspectionAreaCopy](), reflect.TypeFor[ui.InspectionMapPanel](),
 			reflect.TypeFor[ui.InspectionWholeMap](), reflect.TypeFor[ui.InspectionWorkspace](),
 			reflect.TypeFor[ui.InspectionMessages](), reflect.TypeFor[ui.InspectionMessageFit](),
 			reflect.TypeFor[ui.InspectionMessageMaker](), reflect.TypeFor[ui.InspectionDialogues](),

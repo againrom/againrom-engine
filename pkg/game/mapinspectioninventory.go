@@ -129,16 +129,30 @@ func orderItemFields(values []ui.InspectionFieldValue, item func(string) (int, s
 	return values
 }
 
-func (s *mapInspectionEdits) inventoryFields(u *unitTemplateView) []ui.InspectionField {
-	stock, err := u.stock()
+// bagStock is the index of the sack of unit index on m, read through the
+// format's unit view when the row has one.
+func (s *mapInspectionEdits) bagStock(m *mapedit.Editor, index int) (int, error) {
+	if s.row().unitTemplate != nil {
+		return s.unitTemplate(mapedit.KindUnit, index, m).stock()
+	}
+	return m.UnitStock(index)
+}
+
+func (s *mapInspectionEdits) inventoryFields(index int) []ui.InspectionField {
+	stock, err := s.bagStock(s.model, index)
 	if err != nil {
 		return nil
 	}
 	x := s.inspector
-	loot, err := u.m.Loot()
+	view, err := s.model.Map()
 	if err != nil {
 		return nil
 	}
+	loot, err := view.Loot()
+	if err != nil {
+		return nil
+	}
+	bag := s.row().bag
 	// The bag is the item pick that adds to the unit's sack, then the
 	// sack's items, numbered; each writes the sack the sack's own window
 	// edits.
@@ -147,14 +161,21 @@ func (s *mapInspectionEdits) inventoryFields(u *unitTemplateView) []ui.Inspectio
 	if stock >= 0 {
 		ordinal := 0
 		for i, item := range loot.Records[stock].Elements {
-			if item.Field04 != 0 {
+			if bag.worn && item.Field04 != 0 {
 				continue
 			}
 			ordinal++
-			choices := append([]ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.inventory.remove"))}, {Value: -1, Label: x.inspectionUTF8(x.word("editor.inventory.duplicate"))}}, x.recordCatalog("item")...)
+			choices := []ui.InspectionChoice{{Value: 0, Label: x.inspectionUTF8(x.word("editor.inventory.remove"))}}
+			if bag.recipes {
+				choices = append(choices, ui.InspectionChoice{Value: -1, Label: x.inspectionUTF8(x.word("editor.inventory.duplicate"))})
+			}
+			choices = append(choices, x.recordCatalog("item")...)
 			label := fmt.Sprintf(x.word("editor.inventory.item"), ordinal)
 			out = append(out, ui.InspectionField{Key: fmt.Sprintf("carry%d", i+1), Label: label, Group: x.word("editor.inventory.added"),
 				Value: int64(item.ItemCode()), Choices: choices, Groups: x.itemGroups, Pictures: s.itemPictures})
+			if !bag.recipes {
+				continue
+			}
 			out = append(out, ui.InspectionField{Key: fmt.Sprintf("carryrecipe%d", i+1), Label: label + " / " + x.word("editor.equipment.magic"), Group: x.word("editor.inventory.added"),
 				Parent: fmt.Sprintf("carry%d", i+1), Value: int64(item.TileMarkerIndex), Choices: append([]ui.InspectionChoice{{Value: -1, Label: x.inspectionUTF8(x.word("editor.equipment.newrecipe"))}}, s.RecordChoices(ui.KindStock, stock, "recipe")...)})
 			out = append(out, s.itemRecipeFields(fmt.Sprintf("carryrecipe%d", i+1), fmt.Sprintf("carry%d", i+1), "inventory", stock, i+1)...)
@@ -273,13 +294,16 @@ func (s *mapInspectionEdits) setStockItem(m *mapedit.Editor, stock int, key stri
 }
 
 func (s *mapInspectionEdits) setCarried(m *mapedit.Editor, index, element int, part string, value int64) (bool, error) {
-	u := s.unitTemplate(mapedit.KindUnit, index, m)
-	stock, err := u.stock()
+	bag := s.row().bag
+	stock, err := s.bagStock(m, index)
 	if err != nil {
 		return false, err
 	}
 	if part == "add" && value == 0 {
 		return false, nil
+	}
+	if part == "recipe" && !bag.recipes {
+		return false, wordErr("editor.err.carriedselect")
 	}
 	mark := m.Mark()
 	if part == "add" && stock < 0 {
@@ -288,12 +312,16 @@ func (s *mapInspectionEdits) setCarried(m *mapedit.Editor, index, element int, p
 			return false, err
 		}
 	}
-	loot, err := u.m.Loot()
+	view, err := m.Map()
+	if err != nil {
+		return false, err
+	}
+	loot, err := view.Loot()
 	if err != nil {
 		return false, err
 	}
 	if part != "add" {
-		if stock < 0 || element < 1 || element > len(loot.Records[stock].Elements) || loot.Records[stock].Elements[element-1].Field04 != 0 {
+		if stock < 0 || element < 1 || element > len(loot.Records[stock].Elements) || bag.worn && loot.Records[stock].Elements[element-1].Field04 != 0 {
 			return false, wordErr("editor.err.carriedselect")
 		}
 	}
@@ -307,10 +335,14 @@ func (s *mapInspectionEdits) setCarried(m *mapedit.Editor, index, element int, p
 		if err := s.inspector.checkItem(value); err != nil {
 			return false, err
 		}
-		if err := s.writeStockItem(m, stock, mapload.ItemInstanceFromCode(uint16(value), s.inspector.table), 0, false); err != nil {
+		if !bag.recipes {
+			if err := m.SetField(mapedit.KindLoot, stock, "additem", value); err != nil {
+				return false, err
+			}
+		} else if err := s.writeStockItem(m, stock, mapload.ItemInstanceFromCode(uint16(value), s.inspector.table), 0, false); err != nil {
 			return false, err
 		}
-	} else if value == stockDuplicate {
+	} else if value == stockDuplicate && bag.recipes {
 		if _, err := s.duplicateStockItem(m, stock, element); err != nil {
 			return false, err
 		}

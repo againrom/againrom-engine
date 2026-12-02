@@ -35,8 +35,12 @@ func secondUnitWindow(t *testing.T, plain bool) (*ui.MapEditor, *mapInspectionEd
 }
 
 func TestSecondUnitOpensTheUnitWindowInBothModes(t *testing.T) {
-	want := []string{"owner", "definition", "hp", "hpmax", "flags", "group", "field08", "field0a", "field10", "field20"}
+	// The normal mode shows no bag; the detailed mode adds the bag's row.
 	for _, plain := range []bool{false, true} {
+		want := []string{"owner", "definition", "hp", "hpmax", "flags", "group", "field08", "field0a", "field10", "field20"}
+		if !plain {
+			want = append(want, "carryadd")
+		}
 		e, _ := secondUnitWindow(t, plain)
 		if e.PlainView() != plain {
 			t.Fatalf("plain %v: the window is in the other mode", plain)
@@ -52,7 +56,7 @@ func TestSecondUnitOpensTheUnitWindowInBothModes(t *testing.T) {
 			if f.Key == "spellbook" {
 				continue
 			}
-			if f.Section != "identity" {
+			if f.Section != "identity" && f.Key != "carryadd" {
 				t.Errorf("plain %v: field %q is in section %q", plain, f.Key, f.Section)
 			}
 			if _, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: i}); ok {

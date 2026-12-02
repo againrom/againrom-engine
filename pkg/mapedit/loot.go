@@ -110,8 +110,9 @@ func (e *Editor) AddUnitStock(index int) (int, error) {
 		return -1, err
 	}
 	at, _ := u.at(index)
-	id := uint32(binary.LittleEndian.Uint16(e.data[at+alm.UnitID:]))
-	if e.u32(at+alm.UnitLoot) != 0 {
+	row := u.sec
+	id := uint32(binary.LittleEndian.Uint16(e.data[at+row.stockID:]))
+	if e.u32(at+row.stockLink) != 0 {
 		return -1, fmt.Errorf("mapedit: unit %d already links a loot record", index)
 	}
 	w, err := e.placementSection(KindLoot, "add stock")
@@ -120,10 +121,13 @@ func (e *Editor) AddUnitStock(index int) (int, error) {
 	}
 	rec := make([]byte, e.lootHead())
 	binary.LittleEndian.PutUint32(rec[alm.LootOwner:], id)
+	if row.stockCell {
+		copy(rec[alm.LootX:alm.LootX+8], e.data[at+alm.UnitX:at+alm.UnitX+8])
+	}
 	i, ed := e.appendRecordParts(w, rec)
 	var link [4]byte
 	binary.LittleEndian.PutUint32(link[:], uint32(i+1))
-	ed = append(ed, replace(at+alm.UnitLoot, e.data[at+alm.UnitLoot:at+alm.UnitLoot+4], link[:]))
+	ed = append(ed, replace(at+row.stockLink, e.data[at+row.stockLink:at+row.stockLink+4], link[:]))
 	e.apply(ed)
 	return i, nil
 }
@@ -166,7 +170,7 @@ func (e *Editor) UnitStock(index int, allowUnowned ...bool) (int, error) {
 	if err != nil {
 		return -1, err
 	}
-	if link := binary.LittleEndian.Uint32(rec[alm.UnitLoot:]); stock >= 0 && link != 0 && link != uint32(stock+1) {
+	if link := binary.LittleEndian.Uint32(rec[e.rowOf(KindUnit).stockLink:]); stock >= 0 && link != 0 && link != uint32(stock+1) {
 		return -1, fmt.Errorf("mapedit: unit %d stock link disagrees with its owned stock", index)
 	}
 	return stock, nil

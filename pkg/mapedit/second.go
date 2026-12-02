@@ -36,6 +36,7 @@ func init() {
 			fields:      func(*Editor, []byte) []Field { return secondUnitFields },
 			removeParts: secondRemoveParts,
 			moveParts:   secondMoveUnitParts,
+			stockID:     alm.SecondUnitTag, stockLink: alm.SecondUnitSack, stockCell: true,
 		},
 		KindStructure: {name: "structure", typeID: alm.TypeObjects, count: alm.MetaObjectCount, x: alm.ObjectX, y: alm.ObjectY, create: true,
 			length:      secondStructureLength,
