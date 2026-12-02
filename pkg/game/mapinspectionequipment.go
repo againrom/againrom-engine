@@ -294,8 +294,10 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 	if first {
 		element = 1
 	}
-	if err := m.SetField(mapedit.KindLoot, stock, fmt.Sprintf("use%d", element), use); err != nil {
-		return err
+	if field := s.row().bag.wornField; field != "" {
+		if err := m.SetField(mapedit.KindLoot, stock, field+strconv.Itoa(element), use); err != nil {
+			return err
+		}
 	}
 	refuse := func() error {
 		return fmt.Errorf(s.inspector.word("editor.equipment.recipecannot"), item.Code)

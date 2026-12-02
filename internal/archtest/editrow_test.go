@@ -30,17 +30,27 @@ func TestEditRowHoldsDataAndOneKindsList(t *testing.T) {
 		t.Fatal(err)
 	}
 	bools, funcs := 0, 0
-	found := false
+	var foundRow, foundBag bool
 	ast.Inspect(f, func(n ast.Node) bool {
 		spec, ok := n.(*ast.TypeSpec)
-		if !ok || spec.Name.Name != "editRow" {
+		if !ok || spec.Name.Name != "editRow" && spec.Name.Name != "bagCodec" {
 			return true
 		}
 		st, ok := spec.Type.(*ast.StructType)
 		if !ok {
 			return true
 		}
-		found = true
+		if spec.Name.Name == "bagCodec" {
+			foundBag = true
+			for _, field := range st.Fields.List {
+				id, ok := field.Type.(*ast.Ident)
+				if _, fn := field.Type.(*ast.FuncType); fn || ok && id.Name == "bool" {
+					t.Errorf("bagCodec field %v selects logic; use the stock field names", field.Names)
+				}
+			}
+			return false
+		}
+		foundRow = true
 		for _, field := range st.Fields.List {
 			if id, ok := field.Type.(*ast.Ident); ok && id.Name == "bool" {
 				bools += len(field.Names)
@@ -51,8 +61,8 @@ func TestEditRowHoldsDataAndOneKindsList(t *testing.T) {
 		}
 		return false
 	})
-	if !found {
-		t.Fatal("editRow is not declared in mapeditrow.go")
+	if !foundRow || !foundBag {
+		t.Fatal("mapeditrow.go must declare editRow and bagCodec")
 	}
 	if bools > editRowBoolCeiling {
 		t.Errorf("editRow holds %d bool fields, ceiling %d: a format's capability is a value, a word or a seam", bools, editRowBoolCeiling)

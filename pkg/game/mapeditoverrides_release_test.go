@@ -244,8 +244,9 @@ func TestReleaseMapEditorOverrideFrames(t *testing.T) {
 	e.Select(recordOf(e.Document(), "Unit", i), true)
 	fields = objectEdits(t, e).Fields("Unit", i)
 	// The person window's bag lists the added item.
+	bag := objectEdits(t, e).row().bag
 	carried := slices.IndexFunc(fields, func(f ui.InspectionField) bool {
-		_, _, ok := carriedField(f.Key)
+		_, _, ok := bag.parseKey(f.Key)
 		return ok && f.Parent == "" && f.Key != "carryadd" && f.Value == choices[1].Value
 	})
 	if carried < 0 {

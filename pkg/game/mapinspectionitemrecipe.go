@@ -23,6 +23,10 @@ func (s *mapInspectionEdits) itemRecipeFields(prefix, parent, section string, st
 	if link == 0 || link > uint32(len(view.Enchantments)) {
 		return nil
 	}
+	return s.linkedRecipeFields(prefix, parent, section, link)
+}
+
+func (s *mapInspectionEdits) linkedRecipeFields(prefix, parent, section string, link uint32) []ui.InspectionField {
 	fields := s.Fields(ui.KindEnchantment, int(link-1))
 	for i := range fields {
 		fields[i].Key = prefix + "." + fields[i].Key
@@ -44,7 +48,7 @@ func (s *mapInspectionEdits) stockRecipeFields(stock, element int) []ui.Inspecti
 	return fields
 }
 
-func (s *mapInspectionEdits) setUnitRecipeField(m *mapedit.Editor, index int, prefix, key string, value int64) (bool, error) {
+func (s *mapInspectionEdits) setWornRecipeField(m *mapedit.Editor, index int, prefix, key string, value int64) (bool, error) {
 	u := s.unitTemplate(mapedit.KindUnit, index, m)
 	stock, err := u.stock()
 	if err != nil {
@@ -54,22 +58,17 @@ func (s *mapInspectionEdits) setUnitRecipeField(m *mapedit.Editor, index int, pr
 	if err != nil || stock < 0 {
 		return false, wordErr("editor.err.recipefirst")
 	}
-	element, part, carried := carriedField(prefix)
-	if carried && part != "recipe" {
+	slot, part := equipmentField(prefix)
+	if slot == 0 || part != "recipe" {
 		return false, fmt.Errorf("unknown item recipe field")
 	}
-	if !carried {
-		slot, part := equipmentField(prefix)
-		if slot == 0 || part != "recipe" {
-			return false, fmt.Errorf("unknown item recipe field")
-		}
-		for i, item := range loot.Records[stock].Elements {
-			if target, ok := mapload.EquipTarget(data.ItemCode(item.ItemCode()), s.inspector.table); ok && item.Field04 != 0 && target == slot {
-				element = i + 1
-			}
+	element := 0
+	for i, item := range loot.Records[stock].Elements {
+		if target, ok := mapload.EquipTarget(data.ItemCode(item.ItemCode()), s.inspector.table); ok && item.Field04 != 0 && target == slot {
+			element = i + 1
 		}
 	}
-	if element < 1 || element > len(loot.Records[stock].Elements) || carried && loot.Records[stock].Elements[element-1].Field04 != 0 {
+	if element == 0 {
 		return false, wordErr("editor.err.recipefirst")
 	}
 	return s.setItemRecipeField(m, stock, element, key, value)
@@ -134,7 +133,7 @@ func (s *mapInspectionEdits) setItemRecipeField(m *mapedit.Editor, stock, elemen
 	return changed || refs > 1, nil
 }
 
-func unitRecipeField(key string) (string, string, bool) {
+func (b *bagCodec) unitRecipeField(key string) (string, string, bool) {
 	prefix, field, ok := strings.Cut(key, ".")
-	return prefix, field, ok && (strings.HasPrefix(prefix, "wearrecipe") || strings.HasPrefix(prefix, "carryrecipe"))
+	return prefix, field, ok && (strings.HasPrefix(prefix, "wearrecipe") || b != nil && strings.HasPrefix(prefix, b.key(0, bagRecipe)))
 }

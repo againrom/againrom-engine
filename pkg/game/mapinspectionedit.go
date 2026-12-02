@@ -656,7 +656,7 @@ func unitSections(out []ui.InspectionField) []ui.InspectionField {
 				f.Parent = ""
 			}
 		}
-		if _, _, ok := carriedField(f.Key); ok || f.Key == unitGoldField || f.Key == "noloot" || f.Key == "loot" {
+		if f.Key == unitGoldField || f.Key == "noloot" || f.Key == "loot" {
 			f.Section = "inventory"
 		}
 	}
@@ -768,7 +768,7 @@ func (s *mapInspectionEdits) SetFields(kind ui.RecordKind, index int, values []u
 			}
 		}
 		if k == mapedit.KindUnit {
-			group = orderItemFields(group, carriedField)
+			group = orderItemFields(group, s.row().bag.parseKey)
 		}
 		if k == mapedit.KindLoot {
 			group = orderItemFields(group, stockItemField)
@@ -841,11 +841,17 @@ func (s *mapInspectionEdits) setFieldOn(m *mapedit.Editor, kind ui.RecordKind, k
 
 // setField is setFieldOn with the node's variable check when variable is set.
 func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k mapedit.Kind, index int, key string, value int64, variable bool) (bool, error) {
-	if prefix, field, ok := unitRecipeField(key); k == mapedit.KindUnit && ok {
-		return s.setUnitRecipeField(m, index, prefix, field, value)
-	}
-	if element, part, ok := carriedField(key); k == mapedit.KindUnit && ok {
-		return s.setCarried(m, index, element, part, value)
+	if k == mapedit.KindUnit {
+		bag := s.row().bag
+		if prefix, field, ok := bag.unitRecipeField(key); ok {
+			if element, part, ok := bag.parseKey(prefix); ok {
+				return bag.writeLine(s, m, index, element, part, &field, value)
+			}
+			return s.setWornRecipeField(m, index, prefix, field, value)
+		}
+		if element, part, ok := bag.parseKey(key); ok {
+			return bag.writeLine(s, m, index, element, part, nil, value)
+		}
 	}
 	if slot, recipe := equipmentField(key); k == mapedit.KindUnit && slot > 0 {
 		return s.setEquipment(m, index, slot, recipe, value)

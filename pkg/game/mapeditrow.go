@@ -110,7 +110,7 @@ type editRow struct {
 	// The inspection of the first game's authoring model.
 	unitWindow bool
 	// bag is how the unit window lists and writes the unit's sack; nil: no bag.
-	bag *bagRow
+	bag *bagCodec
 	// templated are the kinds whose lines show the overrides of their
 	// definition; setKinds are the kinds whose cell spells group into sets and
 	// go with their object.
@@ -177,11 +177,9 @@ type switchWords struct{ off, on, note string }
 // unit window.
 type sheetWords struct{ head, scaling string }
 
-// bagRow is what a format's sack gives the unit window's bag. recipes: an item
-// of the sack links a recipe the bag shows and edits, and the bag duplicates an
-// item. worn: an item whose second word is set is worn gear the equipment rows
-// list, not a carried item.
-type bagRow struct{ recipes, worn bool }
+// bagCodec names the unit's item keys and the optional stock fields for
+// a recipe link and a worn mark.
+type bagCodec struct{ prefix, recipeField, wornField string }
 
 // secondPanelWords is the word of the Map panel line a second-game map adds.
 var secondPanelWords = struct{ reads, victoryNone, defeatNone, defeatSome string }{
@@ -215,7 +213,7 @@ var editRows = map[alm.Format]*editRow{
 		kindSource:    kindsOfClasses,
 		testMission:   mod.MissionGuest,
 		loseSlot:      partySlot,
-		unitWindow:    true, bag: &bagRow{recipes: true, worn: true}, templated: []ui.RecordKind{ui.KindUnit}, overrides: firstOverrides, setKinds: []ui.RecordKind{ui.KindEnchantment}, playerRecords: true, structureOwner: true, storedKeys: true,
+		unitWindow:    true, bag: &bagCodec{prefix: "carry", recipeField: bagRecipe, wornField: "use"}, templated: []ui.RecordKind{ui.KindUnit}, overrides: firstOverrides, setKinds: []ui.RecordKind{ui.KindEnchantment}, playerRecords: true, structureOwner: true, storedKeys: true,
 		marks: mapload.FirstMarks, heroRoles: firstHeroRoles, heightZero: ui.HeightLabelZero,
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
@@ -273,7 +271,7 @@ var editRows = map[alm.Format]*editRow{
 		unitWindow:     true,
 		// Every item of the unit's sack is in the bag; the sack's recipe link
 		// has no claim for this game, so the bag shows none.
-		bag: &bagRow{},
+		bag: &bagCodec{prefix: "carry"},
 		// A new record's extra values are set as fields once its add call is
 		// done; each record keeps a byte-offset key across edits.
 		manyValues: true, storedKeys: true,
