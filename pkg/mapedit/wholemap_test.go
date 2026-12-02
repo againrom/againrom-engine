@@ -37,7 +37,7 @@ func terrainMap(t *testing.T) *mapedit.Editor {
 		t.Fatal(err)
 	}
 	for _, x := range []uint32{10, 26} {
-		rec, err := m.NewUnitRecord(x<<8|128, 12<<8|128, 27, 3, 2)
+		rec, err := firstUnitRecord(m, x<<8|128, 12<<8|128, 27, 3, 2)
 		if err != nil {
 			t.Fatal(err)
 		}

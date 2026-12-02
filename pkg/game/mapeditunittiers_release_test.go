@@ -97,7 +97,7 @@ func fourTierClass(t *testing.T, x *MapInspector) (int16, []unitTier) {
 
 // TestReleaseMapEditorNewUnitTakesTheChosenTier adds a unit through the Add
 // window's identity and cell steps, choosing the third Units row of a
-// four-tier class: the record the map gains is the one NewUnitRecord builds
+// four-tier class: the record the map gains is the one NewUnit builds
 // with that row's class and secondary keys.
 func TestReleaseMapEditorNewUnitTakesTheChosenTier(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
@@ -127,7 +127,7 @@ func TestReleaseMapEditorNewUnitTakesTheChosenTier(t *testing.T) {
 	}
 	owner := uint32(min(2, max(1, len(view.Groups))))
 	xw, yw := cellWords(cell, newUnitFraction, newUnitFraction)
-	rec, err := witness.NewUnitRecord(xw, yw, class, want, owner)
+	rec, err := witness.NewUnit(mapedit.UnitGiven{X: xw, Y: yw, Owner: owner, Keys: [2]uint32{uint32(uint16(class)), uint32(want)}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestReleaseMapEditorNewUnitTakesTheChosenTier(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(e.Document().SourceBytes, witness.Bytes()) {
-		t.Fatalf("the added unit is not NewUnitRecord(class %d, tier %d)", class, want)
+		t.Fatalf("the added unit is not NewUnit(class %d, tier %d)", class, want)
 	}
 	m, _ := alm.Open(e.Document().SourceBytes)
 	if len(m.Units) != 1 || m.Units[0].ClassSubID != want {

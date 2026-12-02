@@ -85,6 +85,8 @@ type section struct {
 	stockID, stockLink int
 	// stockCell: a new sack of a unit takes the unit's cell words.
 	stockCell bool
+	// fresh, on a unit row, is what NewUnit builds a new record from.
+	fresh *newUnitRow
 }
 
 var sections map[Kind]*section
@@ -122,6 +124,7 @@ func init() {
 			cardFields:  func(*Editor, []byte) []Field { return unitCardFields },
 			deleteParts: ownedStockDeletionParts,
 			stockID:     alm.UnitID, stockLink: alm.UnitLoot,
+			fresh: firstNewUnit,
 		},
 		KindStructure: {name: "structure", typeID: alm.TypeObjects, count: alm.MetaObjectCount, x: alm.ObjectX, y: alm.ObjectY, create: true, insertAfter: alm.TypeGroups,
 			length:     structureLength,

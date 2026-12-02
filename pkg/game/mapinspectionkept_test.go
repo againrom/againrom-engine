@@ -27,7 +27,7 @@ func keptMapFixture(t *testing.T) (*MapInspector, *mapInspectionEdits, string) {
 		t.Fatal(err)
 	}
 	for i := range 12 {
-		if _, err := placeNewUnit(model, image.Pt(10+2*i, 12), 0, 0); err != nil {
+		if _, err := placeNewUnit(model, image.Pt(10+2*i, 12), [2]uint32{}); err != nil {
 			t.Fatal(err)
 		}
 	}

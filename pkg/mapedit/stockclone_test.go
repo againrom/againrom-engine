@@ -10,7 +10,7 @@ import (
 
 func TestUnitCloneCopiesItsOwnedStockAsOneIndependentEdit(t *testing.T) {
 	e := freshRecords(t)
-	u, _ := e.NewUnitRecord(10*256+128, 11*256+128, 40, 2, 2)
+	u, _ := firstUnitRecord(e, 10*256+128, 11*256+128, 40, 2, 2)
 	_, _ = e.PlaceUnit(u)
 	_, _ = e.AddUnitStock(0)
 	_ = e.SetField(mapedit.KindLoot, 0, "additem", 0x0101)
@@ -56,7 +56,7 @@ func TestUnitCloneCopiesItsOwnedStockAsOneIndependentEdit(t *testing.T) {
 func TestUnitCloneDoesNotInheritForeignOrInvalidStockLinks(t *testing.T) {
 	for _, link := range []uint32{1, 99, 0xffffffff} {
 		e := freshRecords(t)
-		u, _ := e.NewUnitRecord(10*256+128, 11*256+128, 40, 2, 2)
+		u, _ := firstUnitRecord(e, 10*256+128, 11*256+128, 40, 2, 2)
 		binary.LittleEndian.PutUint32(u[0x18:], link)
 		_, _ = e.PlaceUnit(u)
 		_, _ = e.Place(mapedit.KindLoot, e.GroundSack(128, 128, 0x0101))
@@ -73,7 +73,7 @@ func TestUnitCloneDoesNotInheritForeignOrInvalidStockLinks(t *testing.T) {
 
 func TestUnitStockCloneRefusesBrokenRecipesWithoutMutation(t *testing.T) {
 	e := freshRecords(t)
-	u, _ := e.NewUnitRecord(10*256+128, 11*256+128, 40, 2, 2)
+	u, _ := firstUnitRecord(e, 10*256+128, 11*256+128, 40, 2, 2)
 	_, _ = e.PlaceUnit(u)
 	_, _ = e.AddUnitStock(0)
 	_ = e.SetField(mapedit.KindLoot, 0, "additem", 0x0101)
@@ -87,7 +87,7 @@ func TestUnitStockCloneRefusesBrokenRecipesWithoutMutation(t *testing.T) {
 
 func TestUnitWithoutStockClonesWithDuplicateIdentity(t *testing.T) {
 	e := freshRecords(t)
-	u, _ := e.NewUnitRecord(10*256+128, 11*256+128, 40, 2, 2)
+	u, _ := firstUnitRecord(e, 10*256+128, 11*256+128, 40, 2, 2)
 	_, _ = e.PlaceUnit(u)
 	_, _ = e.PlaceUnit(u)
 	_, _ = e.Place(mapedit.KindLoot, e.GroundSack(128, 128, 0x0101))

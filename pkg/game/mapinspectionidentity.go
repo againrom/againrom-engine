@@ -569,7 +569,7 @@ func (x *MapInspector) peopleArt(units []alm.Unit, t *mapload.Table) (map[sim.En
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if _, err := placeNewUnit(model, image.Pt(2, 2), 0, 0); err != nil {
+	if _, err := placeNewUnit(model, image.Pt(2, 2), [2]uint32{}); err != nil {
 		return nil, nil, nil, err
 	}
 	fresh := func() (*alm.Map, error) {

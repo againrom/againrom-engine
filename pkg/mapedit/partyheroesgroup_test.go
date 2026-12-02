@@ -48,7 +48,7 @@ func authoredGroupValues(players uint32) []uint32 {
 // the map as it was, and takes the ids either side of them.
 func TestUnitGroupFieldRefusesTheReservedValues(t *testing.T) {
 	first := freshRecords(t)
-	u, err := first.NewUnitRecord(4*256+128, 5*256+128, 40, 2, 2)
+	u, err := firstUnitRecord(first, 4*256+128, 5*256+128, 40, 2, 2)
 	if err != nil {
 		t.Fatal(err)
 	}

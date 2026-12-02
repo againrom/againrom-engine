@@ -40,7 +40,7 @@ func TestNewMapTakesUnitsStructuresAndSacksThroughTheSectionTable(t *testing.T) 
 		t.Fatal(err)
 	}
 	blank := e.Bytes()
-	rec, err := e.NewUnitRecord(5<<8|128, 6<<8|128, 27, 3, 2)
+	rec, err := e.NewUnit(UnitGiven{X: 5<<8 | 128, Y: 6<<8 | 128, Owner: 2, Keys: [2]uint32{27, 3}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestNewMapTakesUnitsStructuresAndSacksThroughTheSectionTable(t *testing.T) 
 	if err != nil || i != 0 {
 		t.Fatalf("PlaceUnit: %d %v", i, err)
 	}
-	rec2, err := e.NewUnitRecord(7<<8|128, 6<<8|128, 27, 3, 2)
+	rec2, err := e.NewUnit(UnitGiven{X: 7<<8 | 128, Y: 6<<8 | 128, Owner: 2, Keys: [2]uint32{27, 3}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestNewUnitRecordRefusesWhatItCannotBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.NewUnitRecord(0, 0, 1, 0, 0); err == nil {
+	if _, err := e.NewUnit(UnitGiven{Keys: [2]uint32{1, 0}}); err == nil {
 		t.Error("owner slot 0 was accepted")
 	}
 }

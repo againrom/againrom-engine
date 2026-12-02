@@ -12,7 +12,7 @@ import (
 // and each clone is one undo step of the target.
 func TestCloneFromAnotherMapCopiesTheRecordsItsItemsLink(t *testing.T) {
 	src := freshRecords(t)
-	u, _ := src.NewUnitRecord(10*256+128, 11*256+128, 40, 2, 2)
+	u, _ := firstUnitRecord(src, 10*256+128, 11*256+128, 40, 2, 2)
 	_, _ = src.PlaceUnit(u)
 	_, _ = src.AddUnitStock(0)
 	_ = src.SetField(mapedit.KindLoot, 0, "additem", 0x0101)

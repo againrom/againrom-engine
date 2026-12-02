@@ -14,7 +14,7 @@ import (
 // write, and Undo restores the record.
 func TestUnitSpeedSightFacingSetClearRefuseAndUndo(t *testing.T) {
 	e := freshRecords(t)
-	u, err := e.NewUnitRecord(4*256+128, 5*256+128, 40, 2, 2)
+	u, err := firstUnitRecord(e, 4*256+128, 5*256+128, 40, 2, 2)
 	if err != nil {
 		t.Fatal(err)
 	}

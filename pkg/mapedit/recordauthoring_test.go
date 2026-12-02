@@ -114,7 +114,7 @@ func TestStructureIdentityRetargetIsAtomicAndRefusesAmbiguity(t *testing.T) {
 
 func TestInitialStockAndIndependentRecipesKeepLinksAndUndoTogether(t *testing.T) {
 	e := freshRecords(t)
-	u, err := e.NewUnitRecord(4*256+128, 5*256+128, 40, 2, 2)
+	u, err := firstUnitRecord(e, 4*256+128, 5*256+128, 40, 2, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestInitialStockAndIndependentRecipesKeepLinksAndUndoTogether(t *testing.T)
 
 func TestRecordAuthoringRefusalsPreserveBytesAndHistory(t *testing.T) {
 	e := freshRecords(t)
-	u, _ := e.NewUnitRecord(128, 128, 40, 2, 2)
+	u, _ := firstUnitRecord(e, 128, 128, 40, 2, 2)
 	_, _ = e.PlaceUnit(u)
 	raw := e.Bytes()
 	e, _ = mapedit.New(raw)
@@ -288,7 +288,7 @@ func TestFirstAbsentSectionsKeepLoaderPrecedence(t *testing.T) {
 	}
 	e = newEditor(t, raw)
 	addAuthoredStructure(t, e)
-	u, _ := e.NewUnitRecord(10*256+128, 10*256+128, 40, 2, 2)
+	u, _ := firstUnitRecord(e, 10*256+128, 10*256+128, 40, 2, 2)
 	_, _ = e.PlaceUnit(u)
 	if _, err := e.AddUnitStock(0); err != nil {
 		t.Fatal(err)

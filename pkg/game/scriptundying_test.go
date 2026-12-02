@@ -51,7 +51,7 @@ func buildUndyingMap(t *testing.T, undying bool) undyingFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec, err := e.NewUnitRecord(20<<8|128, 20<<8|128, 27, 3, 2)
+	rec, err := e.NewUnit(mapedit.UnitGiven{X: 20<<8 | 128, Y: 20<<8 | 128, Owner: 2, Keys: [2]uint32{27, 3}})
 	if err != nil {
 		t.Fatal(err)
 	}

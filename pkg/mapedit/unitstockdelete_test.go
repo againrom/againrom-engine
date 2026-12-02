@@ -30,7 +30,7 @@ func stockMaps(t *testing.T) map[string]*mapedit.Editor {
 func stockedUnits(t *testing.T, e *mapedit.Editor, n int) {
 	t.Helper()
 	for i := 0; i < n; i++ {
-		u, err := e.NewUnitRecord(uint32(10+i)*256+128, 11*256+128, 40, 2, 2)
+		u, err := firstUnitRecord(e, uint32(10+i)*256+128, 11*256+128, 40, 2, 2)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -212,11 +212,11 @@ func TestDeleteUnitKeepsStockOfASharedIdentity(t *testing.T) {
 func TestDeleteUnitWithoutStockOrWithIDZeroChangesOnlyTheUnit(t *testing.T) {
 	e := freshRecords(t)
 	stockedUnits(t, e, 1)
-	u, _ := e.NewUnitRecord(20*256+128, 20*256+128, 40, 2, 2)
+	u, _ := firstUnitRecord(e, 20*256+128, 20*256+128, 40, 2, 2)
 	if _, err := e.PlaceUnit(u); err != nil {
 		t.Fatal(err)
 	}
-	z, _ := e.NewUnitRecord(21*256+128, 20*256+128, 40, 2, 2)
+	z, _ := firstUnitRecord(e, 21*256+128, 20*256+128, 40, 2, 2)
 	binary.LittleEndian.PutUint16(z[alm.UnitID:], 0)
 	if _, err := e.PlaceUnit(z); err != nil {
 		t.Fatal(err)

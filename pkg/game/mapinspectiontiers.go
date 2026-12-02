@@ -5,6 +5,7 @@ import (
 	"math"
 	"sync"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
@@ -93,11 +94,7 @@ func (s *mapInspectionEdits) AddUnitIdentity(cell image.Point, value int64) (_ *
 			_, err := s.unitFromTemplate(m, cell, id)
 			return err == nil, err
 		}
-		keys, ok := mapload.Place(alm.Unit{}, id, s.inspector.table, s.mission())
-		if !ok {
-			return false, wordErr("editor.err.identitykey")
-		}
-		i, err := placeNewUnit(m, cell, keys.ClassID, keys.ClassSubID)
+		i, err := s.addNewUnit(m, cell, id)
 		if err != nil {
 			return false, err
 		}
@@ -108,18 +105,51 @@ func (s *mapInspectionEdits) AddUnitIdentity(cell image.Point, value int64) (_ *
 	})
 }
 
-// placeNewUnit appends a new unit record with the class and secondary keys
-// at cell, owned by the map's second player (its first when it has one).
-func placeNewUnit(m *mapedit.Editor, cell image.Point, class int16, secondary uint16) (int, error) {
+// newUnitOwner is the roster slot a unit added to the map view takes: the
+// map's second (its first when it has one).
+func newUnitOwner(view *alm.Map) uint32 { return uint32(min(2, max(1, len(view.Groups)))) }
+
+// placeNewUnit builds a new unit record with the format's two key words at
+// cell, owned by newUnitOwner, and places it. The template unit is the map's
+// first.
+func placeNewUnit(m *mapedit.Editor, cell image.Point, keys [2]uint32) (int, error) {
 	view, err := m.Map()
 	if err != nil {
 		return -1, err
 	}
-	owner := uint32(min(2, max(1, len(view.Groups))))
 	x, y := cellWords(cell, newUnitFraction, newUnitFraction)
-	rec, err := m.NewUnitRecord(x, y, class, secondary, owner)
+	rec, err := m.NewUnit(mapedit.UnitGiven{X: x, Y: y, Owner: newUnitOwner(view), Keys: keys})
 	if err != nil {
 		return -1, err
 	}
 	return m.PlaceUnit(rec)
+}
+
+// addNewUnit places a new unit of the identity id at cell. A row that places
+// by copy keys it by server id and type id and refuses a map without a unit,
+// a person (971 of 1066 installed persons carry the type id), and a type id
+// of 0 (R2-ENGINE-2283), below 0 or oversize; the other row keys it by class
+// and secondary key.
+func (s *mapInspectionEdits) addNewUnit(m *mapedit.Editor, cell image.Point, id mapload.Identity) (int, error) {
+	keys, ok := mapload.Place(alm.Unit{}, id, s.inspector.table, s.mission())
+	if !rowFor(m).placesByCopy(ui.KindUnit) {
+		if !ok {
+			return -1, wordErr("editor.err.identitykey")
+		}
+		return placeNewUnit(m, cell, [2]uint32{uint32(uint16(keys.ClassID)), uint32(keys.ClassSubID)})
+	}
+	if m.UnitCount() == 0 {
+		return -1, wordErr("editor.map.secondtemplate")
+	}
+	if id.Kind == mapload.UnitPerson {
+		return -1, wordErr("editor.map.secondnewperson", s.inspector.identityName(id))
+	}
+	if !ok || keys.ServerID == 0 {
+		return -1, wordErr("editor.err.identitykey")
+	}
+	typeID, _, _ := data.UnitKeyPair(s.inspector.table.Units.EntryParams(id.Row))
+	if typeID <= 0 || typeID > math.MaxInt16 {
+		return -1, wordErr("editor.map.secondtypeid", s.inspector.identityName(id))
+	}
+	return placeNewUnit(m, cell, [2]uint32{keys.ServerID, uint32(typeID)})
 }

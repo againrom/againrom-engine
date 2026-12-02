@@ -37,6 +37,7 @@ func init() {
 			removeParts: secondRemoveParts,
 			moveParts:   secondMoveUnitParts,
 			stockID:     alm.SecondUnitTag, stockLink: alm.SecondUnitSack, stockCell: true,
+			fresh: secondNewUnit,
 		},
 		KindStructure: {name: "structure", typeID: alm.TypeObjects, count: alm.MetaObjectCount, x: alm.ObjectX, y: alm.ObjectY, create: true,
 			length:      secondStructureLength,
@@ -350,48 +351,6 @@ func secondRenumberUnit(e *Editor, _ walk, rec []byte) error {
 	x := binary.LittleEndian.Uint32(rec[alm.UnitX:])
 	binary.LittleEndian.PutUint32(rec[alm.SecondUnitTag:], id|(x&0xffff)<<16)
 	return nil
-}
-
-// NewSecondUnitRecord builds one second-game type-6 record at the words x and
-// y for a creature of the definition server id def, owned by roster slot
-// owner, with the group, flags, actor flags and sack empty and both health
-// words -1, which the definition's own health answers (R2-ENGINE-2281). The
-// word at +0x08 is class, the type id of the definition row, the value the
-// units of the installed maps carry. No claim fixes +0x0a or +0x20 (both take
-// any value, R2-ENGINE-2283) and the format has no empty value for them: they
-// are those of unit template. The unit id is the next free one. The record is
-// not placed; PlaceUnit places it.
-func (e *Editor) NewSecondUnitRecord(template int, x, y, owner, def uint32, class int16) ([]byte, error) {
-	if e.format != alm.SecondFormat {
-		return nil, fmt.Errorf("mapedit: only a second-game map builds this record")
-	}
-	w, err := e.walkIndex(KindUnit, "build a unit", template)
-	if err != nil {
-		return nil, err
-	}
-	at, l := w.at(template)
-	if l != alm.SecondUnitSize {
-		return nil, fmt.Errorf("mapedit: cannot build a unit: the template is not a type-6 record")
-	}
-	src := e.data[at : at+l]
-	rec := make([]byte, alm.SecondUnitSize)
-	le := binary.LittleEndian
-	le.PutUint16(rec[alm.SecondUnitClass:], uint16(class))
-	copy(rec[alm.SecondUnitClass+2:], src[alm.SecondUnitClass+2:alm.SecondUnitClass+4])
-	copy(rec[alm.SecondUnitField20:], src[alm.SecondUnitField20:alm.SecondUnitField20+4])
-	le.PutUint32(rec[alm.UnitX:], x)
-	le.PutUint32(rec[alm.UnitY:], y)
-	le.PutUint32(rec[alm.SecondUnitDef:], def)
-	le.PutUint32(rec[alm.SecondUnitOwner:], owner)
-	le.PutUint16(rec[alm.SecondUnitHP:], 0xFFFF)
-	le.PutUint16(rec[alm.SecondUnitHPMax:], 0xFFFF)
-	if owner < 1 {
-		return nil, fmt.Errorf("mapedit: cannot build a unit: owner slot %d", owner)
-	}
-	if err := secondRenumberUnit(e, w, rec); err != nil {
-		return nil, fmt.Errorf("mapedit: cannot build a unit: %w", err)
-	}
-	return rec, nil
 }
 
 func secondRenumberStructure(e *Editor, _ walk, rec []byte) error {

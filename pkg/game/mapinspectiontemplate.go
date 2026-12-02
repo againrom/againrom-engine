@@ -2,10 +2,7 @@ package game
 
 import (
 	"image"
-	"math"
 
-	"againrom/pkg/data"
-	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 )
@@ -38,41 +35,9 @@ func (s *mapInspectionEdits) unitFromTemplate(m *mapedit.Editor, cell image.Poin
 		if err != nil {
 			return -1, err
 		}
-		owner := int64(min(2, max(1, len(view.Groups))))
-		return at, m.SetField(mapedit.KindUnit, at, "owner", owner)
+		return at, m.SetField(mapedit.KindUnit, at, "owner", int64(newUnitOwner(view)))
 	}
-	return s.newUnit(m, view, cell, id)
-}
-
-// newUnit adds a creature of a definition the map holds no unit of: a record
-// of the definition's server id, whose word at 0x08 is the definition row's
-// type id. Its words at 0x0a and 0x20, which no claim fixes, are those of the
-// map's first unit, so a map without a unit takes none. A person is refused:
-// the installed maps give a person's 0x08 the row's type id in 971 of 1066
-// cases only. The game builds no actor of a row whose type id is 0
-// (R2-ENGINE-2283), so that row is refused; so is a negative type id.
-func (s *mapInspectionEdits) newUnit(m *mapedit.Editor, view *alm.Map, cell image.Point, id mapload.Identity) (int, error) {
-	if len(view.Units) == 0 {
-		return -1, wordErr("editor.map.secondtemplate")
-	}
-	if id.Kind == mapload.UnitPerson {
-		return -1, wordErr("editor.map.secondnewperson", s.inspector.identityName(id))
-	}
-	keys, ok := mapload.Place(alm.Unit{}, id, s.inspector.table, s.mission())
-	if !ok || keys.ServerID == 0 {
-		return -1, wordErr("editor.err.identitykey")
-	}
-	typeID, _, _ := data.UnitKeyPair(s.inspector.table.Units.EntryParams(id.Row))
-	if typeID <= 0 || typeID > math.MaxInt16 {
-		return -1, wordErr("editor.map.secondtypeid", s.inspector.identityName(id))
-	}
-	x, y := cellWords(cell, newUnitFraction, newUnitFraction)
-	owner := uint32(min(2, max(1, len(view.Groups))))
-	rec, err := m.NewSecondUnitRecord(0, x, y, owner, keys.ServerID, int16(typeID))
-	if err != nil {
-		return -1, err
-	}
-	return m.PlaceUnit(rec)
+	return s.addNewUnit(m, cell, id)
 }
 
 // structureFromTemplate adds a structure of kind: a copy of a structure of the

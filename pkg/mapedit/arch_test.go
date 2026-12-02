@@ -70,7 +70,7 @@ var almReferences = nameTable{
 	// The second game's placed-element rows read its record layout from the
 	// format's exported constants.
 	"section.go/(*Editor).insertSectionParts": {"alm.SecondFormat"},
-	"second.go/(*Editor).NewSecondUnitRecord": {"alm.SecondFormat", "alm.SecondUnitClass", "alm.SecondUnitDef", "alm.SecondUnitField20", "alm.SecondUnitHP", "alm.SecondUnitHPMax", "alm.SecondUnitOwner", "alm.SecondUnitSize"},
+	"newunit.go/" + fileScope:                 {"alm.SecondUnitField0A", "alm.SecondUnitField20", "alm.SecondUnitHP", "alm.SecondUnitHPMax", "alm.SecondUnitSize"},
 	"second.go/(*Editor).secondIDs":           {"alm.SecondUnitTag"},
 	"second.go/(*Editor).secondLists":         {"alm.SecondMeta11Count", "alm.SecondTypeLists"},
 	"second.go/(*Editor).secondMarkers":       {"alm.SecondMarkerCount", "alm.SecondMarkerEntry", "alm.SecondMarkerHead", "alm.SecondMarkerKey", "alm.SecondMarkerMode"},

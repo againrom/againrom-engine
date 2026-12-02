@@ -70,7 +70,7 @@ func scriptEditorSession(e *mapedit.Editor, h hash.Hash, step func(string, error
 		}
 	}
 	for i, class := range []int16{40, 1, 7} {
-		rec, err := e.NewUnitRecord(uint32(10+i)*256+128, uint32(11+i)*256+128, class, 2, uint32(1+i%2))
+		rec, err := firstUnitRecord(e, uint32(10+i)*256+128, uint32(11+i)*256+128, class, 2, uint32(1+i%2))
 		step("new unit", err)
 		if err == nil {
 			_, err = e.PlaceUnit(rec)
