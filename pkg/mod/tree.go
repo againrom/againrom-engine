@@ -225,6 +225,24 @@ func (t Tree) WalkDir(fn fs.WalkDirFunc) error {
 	})
 }
 
+// WalkVisible walks the tree as WalkDir does and gives fn every entry but the
+// top and what a dotted name hides: a dotted folder is not entered and a dotted
+// file is passed by. It is the one walk of the files a mod holds.
+func (t Tree) WalkVisible(fn func(rel string, d fs.DirEntry) error) error {
+	return t.WalkDir(func(rel string, d fs.DirEntry, err error) error {
+		if err != nil || rel == "." {
+			return err
+		}
+		if strings.HasPrefix(d.Name(), ".") {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		return fn(rel, d)
+	})
+}
+
 func modFilePath(name string) (string, error) {
 	if name == "" || strings.ContainsAny(name, "\\:\x00") || path.IsAbs(name) || strings.HasPrefix(name, "/") {
 		return "", fmt.Errorf("%q is not a path inside the mod folder", name)

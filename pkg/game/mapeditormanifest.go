@@ -128,8 +128,8 @@ func (s *mapInspectionEdits) setManifestField(key, text string) (*ui.InspectionD
 		if s.inspector.mod == nil && (key == "id" || key == "title") {
 			if key == "id" {
 				id := strings.TrimSpace(text)
-				if !mod.ValidID(id) || id == TestPlayModID || !editorOrdinaryFilename(id) {
-					if id == TestPlayModID || !editorOrdinaryFilename(id) {
+				if ok, reserved := admitModID(id); !ok {
+					if reserved {
 						return fmt.Errorf(s.inspector.word("editor.mod.err.reservedid"), TestPlayModID)
 					}
 					return fmt.Errorf(s.inspector.word("editor.mod.err.badid"), id)
@@ -176,8 +176,11 @@ func (s *mapInspectionEdits) setManifestField(key, text string) (*ui.InspectionD
 		if err != nil {
 			return err
 		}
-		if key == "id" && (m.ID == TestPlayModID || !editorOrdinaryFilename(m.ID)) {
-			return fmt.Errorf(s.inspector.word("editor.mod.err.reservedid"), TestPlayModID)
+		if ok, reserved := admitModID(m.ID); key == "id" && !ok {
+			if reserved {
+				return fmt.Errorf(s.inspector.word("editor.mod.err.reservedid"), TestPlayModID)
+			}
+			return fmt.Errorf(s.inspector.word("editor.mod.err.badid"), m.ID)
 		}
 		w.Package.ID, w.Package.Title, w.Package.Manifest = m.ID, m.Title, m
 		return nil

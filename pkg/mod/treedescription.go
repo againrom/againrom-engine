@@ -205,19 +205,7 @@ func (t Tree) Describe() (TreeDescription, error) {
 			}
 		}
 	}
-	err = t.WalkDir(func(rel string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if rel == "." {
-			return nil
-		}
-		if dottedPath(rel) {
-			if d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
-		}
+	err = t.WalkVisible(func(rel string, d fs.DirEntry) error {
 		if d.IsDir() {
 			return nil
 		}

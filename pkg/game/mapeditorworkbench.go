@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,6 +44,24 @@ func hostFolderName(id string) bool {
 	return !strings.HasSuffix(id, ".") && !namefold.WindowsReserved(id)
 }
 
+// admitModID is the one admission of a mod id that names a folder the editor
+// writes: a valid id, not the test play guest's, an ordinary file name and a
+// folder name every host keeps. reserved reports the two names the editor
+// keeps for itself, so a caller can word that refusal apart.
+func admitModID(id string) (ok, reserved bool) {
+	reserved = id == TestPlayModID || !editorOrdinaryFilename(id)
+	return !reserved && mod.ValidID(id) && hostFolderName(id), reserved
+}
+
+// checkModID refuses an id admitModID does not admit, in the words every
+// route to a mod folder uses.
+func (x *MapInspector) checkModID(id string) error {
+	if ok, _ := admitModID(id); !ok {
+		return fmt.Errorf(x.word("editor.mod.err.badid"), id)
+	}
+	return nil
+}
+
 // modsFolder is the mods folder the game reads, empty when none is configured.
 func (x *MapInspector) modsFolder() string {
 	if x.testPlay == nil {
@@ -56,7 +75,7 @@ func (x *MapInspector) modsFolder() string {
 // name a folder on every host.
 func (x *MapInspector) proposedModFolder(id string) string {
 	mods := x.modsFolder()
-	if mods == "" || !mod.ValidID(id) || !hostFolderName(id) {
+	if ok, _ := admitModID(id); mods == "" || !ok {
 		return ""
 	}
 	return filepath.Join(mods, id)

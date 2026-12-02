@@ -191,8 +191,8 @@ func (s *mapInspectionEdits) createNewMod() (*ui.InspectionDocument, error) {
 	x := s.inspector
 	id := strings.TrimSpace(s.workspace.Package.ID)
 	title := strings.TrimSpace(s.workspace.Package.Title)
-	if !mod.ValidID(id) || id == TestPlayModID || !editorOrdinaryFilename(id) || !hostFolderName(id) {
-		return nil, fmt.Errorf(x.word("editor.mod.err.badid"), id)
+	if err := x.checkModID(id); err != nil {
+		return nil, err
 	}
 	if title == "" {
 		return nil, errors.New(x.word("editor.mod.err.notitle"))
@@ -255,16 +255,7 @@ func (s *mapInspectionEdits) unpackMod(action, value string) (*ui.InspectionDocu
 		return nil, err
 	}
 	files := map[string][]byte{}
-	err = tree.WalkDir(func(rel string, d fs.DirEntry, err error) error {
-		if err != nil || rel == "." {
-			return err
-		}
-		if strings.HasPrefix(d.Name(), ".") {
-			if d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
-		}
+	err = tree.WalkVisible(func(rel string, d fs.DirEntry) error {
 		if d.IsDir() {
 			return nil
 		}
@@ -278,11 +269,12 @@ func (s *mapInspectionEdits) unpackMod(action, value string) (*ui.InspectionDocu
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.saveWorkspacePackage(target, packageSaveOptions{
-		unpackID:        x.mod.id,
-		unpackFiles:     files,
-		replaceExisting: replace,
-	}); err != nil {
+	folder, _, err := x.admitModFolder(modFolderTarget{Dir: target, ID: x.mod.id, Replace: replace})
+	if err != nil {
+		return nil, err
+	}
+	plan := missionPackagePlan{Check: x.admitMissionPackage, Word: x.word, ReplaceAll: replace}
+	if err := x.writeEditorProject(folder, x.mod.id, nil, files, plan, replace); err != nil {
 		return nil, err
 	}
 	d, err := s.openWorkspace(target)
@@ -395,10 +387,70 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 }
 
 type packageSaveOptions struct {
-	manifestOnly    bool
-	unpackID        string
-	unpackFiles     map[string][]byte
-	replaceExisting bool
+	manifestOnly bool
+}
+
+// modFolderTarget is what every route to a mod folder fills before it writes:
+// the folder, the id the folder is named for, whether an existing folder is to
+// be replaced, whether the folder's earlier files are owned by an earlier
+// write (the save and New mod claim them, an unpack does not) and the folders
+// the write must keep clear of.
+type modFolderTarget struct {
+	Dir       string
+	ID        string
+	Replace   bool
+	Owned     bool
+	Protected []packageGuard
+}
+
+// admitModFolder is the one set of checks before a mod folder is written, in
+// one order: the install, the id, the folder name, the parent folder, the
+// write fence, an existing folder, and the files an earlier write owns.
+// It answers the folder to write and those files.
+func (x *MapInspector) admitModFolder(t modFolderTarget) (string, []string, error) {
+	if x.archives == nil || x.archives.Containers == nil {
+		return "", nil, errors.New(x.word("editor.mod.err.noinstall"))
+	}
+	if err := x.checkModID(t.ID); err != nil {
+		return "", nil, err
+	}
+	abs, err := filepath.Abs(t.Dir)
+	if err != nil {
+		return "", nil, err
+	}
+	if !namefold.HostEqual(filepath.Base(abs), t.ID) {
+		if err := checkMissionPackageOverlap(abs, editorPackageRecord, t.Protected); err != nil {
+			return "", nil, err
+		}
+		return "", nil, fmt.Errorf(x.word("editor.mod.err.foldername"), t.ID)
+	}
+	parent, err := editorPhysicalDirectory(filepath.Dir(abs))
+	if err != nil {
+		return "", nil, err
+	}
+	folder := filepath.Join(parent, filepath.Base(abs))
+	grants := x.modWriteGrants()
+	guard, _ := admittedOnce(func(path string) error {
+		return fenceEditorWrite(x.archives.Root, path, "Save mod package", grants...)
+	})
+	if err := guard(parent); err != nil {
+		return "", nil, err
+	}
+	protected := t.Protected
+	same := x.mod != nil && sameSaveName(x.mod.dir, folder)
+	if same {
+		protected = nil
+	} else if _, err := os.Lstat(folder); err == nil && !t.Replace {
+		return "", nil, fmt.Errorf(x.word("editor.mod.err.exists"), folder)
+	}
+	var old []string
+	if t.Owned && (x.mod == nil || x.mod.owned || !same) {
+		old, err = missionPackageOwnership(folder, editorPackageRecord, protected)
+		if err != nil {
+			return "", nil, err
+		}
+	}
+	return folder, old, nil
 }
 
 func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSaveOptions) (string, error) {
@@ -407,44 +459,6 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		opts = extra[0]
 	}
 	x := s.inspector
-	if opts.unpackFiles != nil {
-		if x.archives == nil || x.archives.Containers == nil {
-			return "", errors.New(x.word("editor.mod.err.noinstall"))
-		}
-		id := opts.unpackID
-		if !mod.ValidID(id) || id == TestPlayModID || !editorOrdinaryFilename(id) {
-			return "", fmt.Errorf(x.word("editor.mod.err.badid"), id)
-		}
-		abs, err := filepath.Abs(dir)
-		if err != nil {
-			return "", err
-		}
-		if !namefold.HostEqual(filepath.Base(abs), id) {
-			return "", fmt.Errorf(x.word("editor.mod.err.foldername"), id)
-		}
-		parent, err := editorPhysicalDirectory(filepath.Dir(abs))
-		if err != nil {
-			return "", err
-		}
-		folder := filepath.Join(parent, filepath.Base(abs))
-		grants := x.modWriteGrants()
-		guard, _ := admittedOnce(func(path string) error {
-			return fenceEditorWrite(x.archives.Root, path, "Save mod package", grants...)
-		})
-		if err := guard(parent); err != nil {
-			return "", err
-		}
-		if !opts.replaceExisting {
-			if _, err := os.Lstat(folder); err == nil {
-				return "", fmt.Errorf(x.word("editor.mod.err.exists"), folder)
-			}
-		}
-		plan := missionPackagePlan{Check: x.admitMissionPackage, Word: x.word, ReplaceAll: opts.replaceExisting}
-		if err := x.writeEditorProject(folder, id, nil, opts.unpackFiles, plan, opts.replaceExisting); err != nil {
-			return "", err
-		}
-		return folder, nil
-	}
 	if err := s.prepareWorkspace(); err != nil {
 		return "", err
 	}
@@ -468,9 +482,6 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 			return "", err
 		}
 	}
-	if x.archives == nil || x.archives.Containers == nil {
-		return "", errors.New(x.word("editor.mod.err.noinstall"))
-	}
 	// A save with a map writes the guest mission test play makes of it; a
 	// mod with no map open writes its pages alone.
 	if len(b) > 0 {
@@ -479,41 +490,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		}
 	}
 	p := s.workspace.Package
-	if !mod.ValidID(p.ID) || p.ID == TestPlayModID || !editorOrdinaryFilename(p.ID) {
-		return "", fmt.Errorf(x.word("editor.mod.err.badid"), p.ID)
-	}
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return "", err
-	}
-	if !namefold.HostEqual(filepath.Base(abs), p.ID) {
-		if err := checkMissionPackageOverlap(abs, editorPackageRecord, s.packageProtected()); err != nil {
-			return "", err
-		}
-		return "", fmt.Errorf(x.word("editor.mod.err.foldername"), p.ID)
-	}
-	parent, err := editorPhysicalDirectory(filepath.Dir(abs))
-	if err != nil {
-		return "", err
-	}
-	folder := filepath.Join(parent, filepath.Base(abs))
-	grants := x.modWriteGrants()
-	guard, _ := admittedOnce(func(path string) error {
-		return fenceEditorWrite(x.archives.Root, path, "Save mod package", grants...)
-	})
-	if err := guard(parent); err != nil {
-		return "", err
-	}
-	protected := s.packageProtected()
-	if x.mod != nil && sameSaveName(x.mod.dir, folder) {
-		protected = nil
-	} else if _, err := os.Lstat(folder); err == nil {
-		return "", fmt.Errorf(x.word("editor.mod.err.exists"), folder)
-	}
-	var old []string
-	if x.mod == nil || x.mod.owned || !sameSaveName(x.mod.dir, folder) {
-		old, err = missionPackageOwnership(folder, editorPackageRecord, protected)
-	}
+	folder, old, err := x.admitModFolder(modFolderTarget{Dir: dir, ID: p.ID, Owned: true, Protected: s.packageProtected()})
 	if err != nil {
 		return "", err
 	}

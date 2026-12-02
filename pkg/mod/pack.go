@@ -8,7 +8,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"strings"
 
 	"againrom/pkg/formats/res"
 	"againrom/pkg/namefold"
@@ -43,19 +42,7 @@ func Pack(dir string) (Manifest, []byte, error) {
 		return Manifest{}, nil, err
 	}
 	var entries []res.WriteEntry
-	err = t.WalkDir(func(rel string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if rel == "." {
-			return nil
-		}
-		if strings.HasPrefix(d.Name(), ".") {
-			if d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
-		}
+	err = t.WalkVisible(func(rel string, d fs.DirEntry) error {
 		bad := func(format string, args ...any) error {
 			return Source{Mod: id, File: rel}.Errorf(format, args...)
 		}
