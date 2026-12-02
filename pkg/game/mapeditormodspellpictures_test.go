@@ -237,7 +237,8 @@ func TestSpellsPageCopiesTheOtherGamesPicturesAndPublishWarns(t *testing.T) {
 	if note := s.SaveNote(); !strings.Contains(note, x.word("editor.mod.published")) || !strings.Contains(note, strings.SplitN(x.word("editor.mod.publishedimported"), "(", 2)[0]) || !strings.Contains(note, rules.SpellKey(name)) {
 		t.Fatalf("the publish note %q carries no warning about the copied pictures", note)
 	}
-	if _, err := os.Stat(filepath.Join(x.testPlay.ModsFolder, mod.PackedName(x.mod.id))); err != nil {
+	published, _ := x.publishFolder()
+	if _, err := os.Stat(filepath.Join(published, mod.PackedName(x.mod.id))); err != nil {
 		t.Fatalf("publish wrote no packed mod: %v", err)
 	}
 }

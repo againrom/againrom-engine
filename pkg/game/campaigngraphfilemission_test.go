@@ -200,7 +200,12 @@ func TestSavingAModOfMapFilesWritesNoMissionRow(t *testing.T) {
 	if _, err := s.SaveIntoMod(); err != nil {
 		t.Fatal(err)
 	}
-	if got := tree(t, dir); !reflect.DeepEqual(got, files) {
+	got := tree(t, dir)
+	if got[editorPackageRecord] == "" {
+		t.Fatal("first save of unowned folder did not write ownership record")
+	}
+	delete(got, editorPackageRecord)
+	if !reflect.DeepEqual(got, files) {
 		t.Fatalf("saving the unchanged mod changed its files: %v", slices.Sorted(mapsKeys(got)))
 	}
 	if _, err := s.SetWorkspaceField("metadata", "description", "edited"); err != nil {
@@ -209,11 +214,12 @@ func TestSavingAModOfMapFilesWritesNoMissionRow(t *testing.T) {
 	if _, err := s.SaveIntoMod(); err != nil {
 		t.Fatal(err)
 	}
-	got := tree(t, dir)
+	got = tree(t, dir)
 	if got["10.alm"] == files["10.alm"] {
 		t.Fatal("the edited map was not written")
 	}
 	got["10.alm"] = files["10.alm"]
+	delete(got, editorPackageRecord)
 	if !reflect.DeepEqual(got, files) {
 		t.Fatalf("the save changed more than the map: %v", slices.Sorted(mapsKeys(got)))
 	}

@@ -223,7 +223,7 @@ func TestModScreensPageKeepsFileSlotsAndGatesSave(t *testing.T) {
 	src := "# screens\n[[screen]]\nkey = \"about\"  # note\nkind = \"info\"\ntitle = \"t\"\nmenu = \"m\"\nplace = \"game\"\ntext = [\"p\"]\n"
 	strs := "t = \"Title\"\nm = \"Menu\"\np = \"Text\"\n"
 	seedProject(t, x, s, map[string]string{mod.ScreensFile: src, mod.StringsFile("en"): strs, mod.StringsFile("ru"): strs})
-	pageSame(t, s, ui.ModScreensScope, "screen.0.title", "3")
+	pageSame(t, s, ui.ModScreensScope, "screen.0.title.en", "Title")
 	pageSame(t, s, ui.ModScreensScope, "screen.0.place", "1")
 	if got := string(s.workspace.Project.Files[mod.ScreensFile]); got != src {
 		t.Fatalf("no-change edits wrote %q", got)

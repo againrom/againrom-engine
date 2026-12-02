@@ -33,7 +33,8 @@ func TestEditorGraphPageDrawsInEachLanguage(t *testing.T) {
 		if lang == "ru" {
 			names = []string{"Брод", "Засада", "Подвал"}
 		}
-		for _, missions := range []string{"", graphModMissions} {
+		// With no mod open W is the start screen, which draws no graph.
+		for _, missions := range []string{graphModMissions} {
 			name, caption := "graph-"+lang, "editor.graph.install"
 			if missions != "" {
 				name, caption = name+"-mod", "editor.graph.mod"

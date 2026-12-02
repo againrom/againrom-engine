@@ -473,9 +473,9 @@ func modesAct(e *MapEditor, name string) string {
 		if r, ok := e.FindControl(ControlQuery{Role: ControlPromptButton, N: testPartyKind}); ok {
 			modesClick(e, center(r))
 		}
-	case "ui:mod-overview":
+	case "ui:mod-start":
 		if p, ok := e.doc.Edits.(*modesWorkspace); ok {
-			p.overview = modesOverview
+			p.status = ModStatus{Open: false}
 		}
 	case "ui:mod-graph":
 		if p, ok := e.doc.Edits.(*modesWorkspace); ok {
@@ -603,8 +603,7 @@ var modesPaths = []modesPath{
 	{"mod-window", []string{"package"}},
 	{"mod-choice", []string{"package", "tab", "tab", "tab", "enter"}},
 	{"mod-edit", []string{"package", "ui:mod-focus-folder", "ui:text-plain"}},
-	{"mod-overview", []string{"ui:mod-overview", "package"}},
-	{"mod-overview-fields", []string{"ui:mod-overview", "package", "package", "package"}},
+	{"mod-start", []string{"ui:mod-start", "package"}},
 	{"list", nil},
 	{"selected", []string{"ui:select0"}},
 	{"structure", []string{"ui:select2"}},

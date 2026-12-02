@@ -169,7 +169,7 @@ func (s *mapInspectionEdits) boundSpeaker(unit int) (int64, bool) {
 // editor may write and a unit missed for the reason miss gives stands at
 // mission start.
 func (s *mapInspectionEdits) speakerMissOffersRecord(miss ui.SpeakerMiss) bool {
-	if m := s.inspector.mod; m == nil || m.copyOnly {
+	if m := s.inspector.mod; m == nil || m.packed {
 		return false
 	}
 	switch miss.Cause {
@@ -266,7 +266,7 @@ func (s *mapInspectionEdits) unitSpeakerLook(unit int) ([]byte, error) {
 func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(file string) (string, []byte, error)) (int64, error) {
 	x := s.inspector
 	key, ok := s.speakerMapKey()
-	if !ok || x.mod.copyOnly {
+	if !ok || x.mod.packed {
 		return 0, x.inLanguage(wordErr("editor.speaker.err.nomod"))
 	}
 	if refusal := x.modContextRefusal(); refusal != "" {

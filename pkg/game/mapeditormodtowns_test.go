@@ -34,7 +34,7 @@ func setTowns(t *testing.T, s *mapInspectionEdits, key, value string) {
 }
 
 // The Towns page writes one town change, one tavern offer and the talk text
-// of that offer in each language as draft steps with one undo each; the
+// of that offer in each language (the page shows the editor's own) as draft steps with one undo each; the
 // towns file the draft writes reads back as the edits.
 func TestModTownsPageWritesATownAnOfferAndItsTalkTexts(t *testing.T) {
 	for _, entry := range []string{"english", "russian"} {
@@ -88,11 +88,16 @@ func TestModTownsPageWritesATownAnOfferAndItsTalkTexts(t *testing.T) {
 				t.Fatalf("the added offer is %+v", d.Towns)
 			}
 			k := townsOfferName(town.TavernTable.Key(d.Towns[0].Row))
-			for _, l := range []string{"en", "ru"} {
-				talk := townsField(t, s, k+"talk."+l)
-				if talk.TextValue == "" {
-					t.Fatalf("the new offer has no %s talk", l)
+			own := map[string]string{"english": "en", "russian": "ru"}[entry]
+			if talk := townsField(t, s, k+"talk."+own); talk.TextValue == "" {
+				t.Fatalf("the new offer has no %s talk", own)
+			}
+			for _, f := range s.WorkspaceFields(ui.ModTownsScope) {
+				if f.Key == k+"talk."+map[string]string{"en": "ru", "ru": "en"}[own] {
+					t.Fatalf("the page shows the other language's talk %s", f.Key)
 				}
+			}
+			for _, l := range []string{"en", "ru"} {
 				setTowns(t, s, k+"talk."+l, "Words in "+l)
 			}
 			for _, l := range []string{"en", "ru"} {

@@ -343,19 +343,15 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 			out = append(out, s.offerConditions(prefix, k.Table, r)...)
 		}
 		if path, section, ok := s.talkAddress(r); ok {
-			for _, l := range textLanguages() {
-				source, available, err := readTalk(l, path, section)
-				if !available {
-					continue
-				}
-				if err != nil {
-					out = append(out, x.pageLine(prefix+"talk."+l, "", err.Error()))
-					continue
-				}
+			l := x.editorTextLanguage()
+			source, available, err := readTalk(l, path, section)
+			switch {
+			case !available:
+			case err != nil:
+				out = append(out, x.pageLine(prefix+"talk."+l, "", err.Error()))
+			default:
 				value := mod.TalkBody(talkPart(source, section))
-				f := workspaceText(prefix+"talk."+l, fmt.Sprintf(x.word("editor.towns.talk"), languageLabel(l)), value)
-				f.Meaning = x.word("editor.towns.talk.hint")
-				out = append(out, f)
+				out = append(out, langTextPair(l, prefix+"talk", x.word("editor.towns.talk"), x.word("editor.towns.talk.hint"), func(string) string { return value }, 0)...)
 			}
 		}
 		label, hint := x.word("editor.towns.offer.remove"), x.word("editor.towns.offer.remove.hint")

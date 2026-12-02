@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"os"
 	"path/filepath"
@@ -77,21 +78,9 @@ func openInW(t *testing.T, s *mapInspectionEdits, dir string) *mapInspectionEdit
 	return d.Edits.(*mapInspectionEdits)
 }
 
-// overviewLines is the lines of the overview section headed heading.
-func overviewLines(page ui.ModOverviewPage, heading string) []string {
-	for _, s := range page.Sections {
-		if s.Heading == heading || strings.HasPrefix(s.Heading, heading+" (") {
-			return s.Lines
-		}
-	}
-	return nil
-}
-
 // W opens every fixture mod, whatever kinds it holds: a mod with an enabled
-// mission opens that mission's map, any other over the map in the editor
-// and on its overview. The overview's report is the lines -check prints
-// for the mod, loaded the way -check loads it; a mod the run refuses shows
-// the refusal instead.
+// mission opens that mission's map, any other over the map in the editor.
+// A mod the run refuses reports the refusal in W's status line.
 func TestEditorOpensEveryFixtureMod(t *testing.T) {
 	for _, name := range fixtureMods(t) {
 		t.Run(name, func(t *testing.T) {
@@ -106,59 +95,44 @@ func TestEditorOpensEveryFixtureMod(t *testing.T) {
 			if enabled {
 				want = filepath.Join(dir, filepath.FromSlash(entry.Map))
 			}
-			page := n.ModOverview()
-			if n.source != want || page.First == enabled {
-				t.Fatalf("opened %s, want %s; overview first %v", n.source, want, page.First)
+			status := n.ModStatus()
+			if n.source != want || !status.Open || status.Packed {
+				t.Fatalf("opened %s, want %s; status %+v", n.source, want, status)
 			}
 			mods, err := mod.Resolve(filepath.Dir(dir), []string{name})
 			if err != nil {
 				t.Fatal(err)
 			}
-			report := []string{x.word("editor.mod.overview.none")}
-			res, err := modrt.Load(mods, BaseID(InspectInstall(x.archives.Root)), nil, modrt.Options{})
-			if err == nil {
-				report = ModCheckLines(res)
-			} else if issues := overviewLines(page, x.word("editor.mod.overview.issues")); !slices.Contains(issues, x.word("editor.mod.readonly")+" "+err.Error()) {
-				t.Fatalf("refusals %q, want %q", issues, err)
-			}
-			// The game's own check lines stand folded under the details.
-			if got := overviewLines(page, x.word("editor.mod.overview.more")); len(got) < len(report) || !slices.Equal(got[:len(report)], report) {
-				t.Fatalf("report\n%q\nwant\n%q", got, report)
-			}
-			if got := overviewLines(page, x.word("editor.mod.overview.files")); !slices.Contains(got, mod.ManifestName) {
-				t.Fatalf("files %q", got)
+			_, err = modrt.Load(mods, BaseID(InspectInstall(x.archives.Root)), nil, modrt.Options{})
+			if err != nil && !slices.Contains(status.Issues, x.word("editor.mod.readonly")+" "+err.Error()) {
+				t.Fatalf("status issues %q, want %q", status.Issues, err)
 			}
 		})
 	}
 }
 
-// W shows the overview of a mod that holds only terrain first, its kinds
-// and its -check report, and the window's key turns to the mod's fields.
-func TestEditorShowsTheOverviewOfAModWithoutMissions(t *testing.T) {
+// A terrain-only mod opens directly onto Missions with its Terrain tab and
+// clean status line, without Overview or Texts tabs.
+func TestEditorOpensATerrainOnlyModWithoutOverview(t *testing.T) {
 	f, e := workspaceFixture(t)
 	withInstallTable(f.x)
 	if err := workspaceField(e, "package", 0, snowFieldMod(t, nil)); err != nil {
 		t.Fatal(err)
 	}
 	x := f.x
+	st := e.Document().Edits.(*mapInspectionEdits).ModStatus()
+	if !st.Open || st.Packed || len(st.Issues) != 0 {
+		t.Fatalf("status %+v", st)
+	}
 	lines := strings.Join(e.PopupLines(), "\n")
-	for _, want := range []string{x.word("editor.mod.overview.kinds"), x.word("editor.mod.terrain") + ": ", x.word("editor.mod.overview.report"), x.word("editor.mod.overview.more"), x.word("editor.mod.overview.files")} {
-		if !strings.Contains(lines, want) {
-			t.Fatalf("overview lacks %q:\n%s", want, lines)
-		}
-	}
-	if err := e.Key("package"); err != nil {
-		t.Fatal(err)
-	}
-	if lines := strings.Join(e.PopupLines(), "\n"); strings.Contains(lines, x.word("editor.mod.overview.report")) {
-		t.Fatalf("the window's key kept the overview:\n%s", lines)
+	if !strings.Contains(lines, x.word("editor.mod.id")) || !strings.Contains(lines, "snow-field") {
+		t.Fatalf("W lacks mod fields:\n%s", lines)
 	}
 }
 
-// A packed mod opens read-only over the map in the editor, its context
-// built as a folder's is; every W edit and Save refuses through the one
-// read-only test and the packed file stays as it was. Opening another mod
-// is no write.
+// A packed mod opens read-only over the map in the editor and offers to unpack
+// it; declining keeps it read-only, every W edit and Save refuses through the
+// one read-only test and the packed file stays as it was.
 func TestEditorOpensAPackedModReadOnly(t *testing.T) {
 	x, s := contextEditor(t)
 	_, raw, err := mod.Pack(snowFieldMod(t, nil))
@@ -169,17 +143,22 @@ func TestEditorOpensAPackedModReadOnly(t *testing.T) {
 	if err := os.WriteFile(packed, raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	n := openInW(t, s, packed)
+	d, err := s.SetWorkspaceField("package", "folder-open", packed)
+	var ask *ui.WorkspaceConfirmation
+	if d == nil || !errors.As(err, &ask) || ask.Action != "unpack" {
+		t.Fatalf("open packed: doc=%v err=%v", d != nil, err)
+	}
+	n := d.Edits.(*mapInspectionEdits)
 	if !x.mod.packed || n.source != s.source {
 		t.Fatalf("packed %v, opened %s", x.mod.packed, n.source)
 	}
 	if x.table.ModTerrain() == nil {
 		t.Fatal("the packed mod's context holds no terrain groups")
 	}
-	if page := n.ModOverview(); !page.First || !slices.ContainsFunc(overviewLines(page, x.word("editor.mod.overview.issues")), func(l string) bool {
+	if st := n.ModStatus(); !st.Open || !st.Packed || !slices.ContainsFunc(st.Issues, func(l string) bool {
 		return strings.HasPrefix(l, x.word("editor.mod.packed"))
 	}) {
-		t.Fatalf("overview %+v", page)
+		t.Fatalf("status %+v", st)
 	}
 	if got := n.ModTarget(); got != "snow-field ("+x.word("editor.mod.packedtarget")+")" {
 		t.Fatalf("target %q", got)

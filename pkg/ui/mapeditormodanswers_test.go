@@ -23,7 +23,6 @@ func answersEditor(t *testing.T, lang string) (*MapEditor, *modesCalls) {
 	})
 	e.Layout(1920, 1080)
 	host := e.doc.Edits.(*modesWorkspace)
-	host.overview = modesOverview
 	host.graph = CampaignGraphPage{Unread: true}
 	e.doc.Edits = everyPageHost{host}
 	return e, calls
@@ -36,7 +35,8 @@ type everyPageHost struct{ *modesWorkspace }
 func (h everyPageHost) WorkspaceFields(scope string) []InspectionField {
 	thing := func(key, group string) []InspectionField {
 		return []InspectionField{
-			{Key: key + ".name", Label: "Name", Text: true, TextValue: group, Group: group},
+			{Key: key + ".name.en", Label: "Name", Tag: "EN", Pair: key + ".name.ru", Text: true, TextValue: group, Group: group},
+			{Key: key + ".name.ru", Label: "Name", Tag: "RU", Text: true, TextValue: group, Group: group},
 			{Key: key + ".remove", Label: "Remove from the mod", Action: true, Group: group},
 		}
 	}
@@ -44,14 +44,6 @@ func (h everyPageHost) WorkspaceFields(scope string) []InspectionField {
 	case ModItemsScope:
 		out := []InspectionField{{Key: "new.armour", Label: "New armour", Choices: []InspectionChoice{{Value: 0, Label: "-"}, {Value: 1, Label: "Coat"}}}}
 		return append(append(out, thing("item.coat", "Armour Coat")...), thing("weapon.pike", "Weapon Pike")...)
-	case ModTextsScope:
-		// One text in two languages, Delete on each language's row.
-		return []InspectionField{
-			{Key: "en:greet", Label: "English", Text: true, TextValue: "Hello"},
-			{Key: "drop.en:greet", Label: "Delete", Action: true, Of: "en:greet"},
-			{Key: "ru:greet", Label: "Russian", Text: true, TextValue: "Privet"},
-			{Key: "drop.ru:greet", Label: "Delete", Action: true, Of: "ru:greet"},
-		}
 	case ModTerrainScope, ModCharactersScope, ModSpellsScope:
 		return []InspectionField{{Key: scope + ".name", Label: "Name", Text: true, TextValue: scope}}
 	}
@@ -74,8 +66,8 @@ func TestModWindowKeepsItsTabsOnOneRowAtOneWidth(t *testing.T) {
 	e, _ := answersEditor(t, "ru")
 	_ = e.Key("package")
 	pages := e.modPages()
-	if len(pages) != 8 {
-		t.Fatalf("W shows %d pages, want 8: %v", len(pages), pages)
+	if len(pages) != 6 {
+		t.Fatalf("W shows %d pages, want 6: %v", len(pages), pages)
 	}
 	width := 0
 	for k := range pages {

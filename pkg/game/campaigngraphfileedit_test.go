@@ -180,18 +180,9 @@ func TestCampaignFieldsThatCannotChangeAreLines(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := e.Document().Edits.(*mapInspectionEdits)
-		if _, err := s.SetWorkspaceField("package", "kind", "1"); err != nil {
-			t.Fatal(err)
-		}
-		fields := campaignFieldsOf(s, "package")
-		for _, key := range []string{"AutoGetMission", "landing"} {
-			f, ok := fields[key]
-			if !ok || !f.ReadOnly || len(f.Lines) != 1 {
-				t.Fatalf("%s no mod: field %s: shown %t, read-only %t, %d lines", entry, key, ok, f.ReadOnly, len(f.Lines))
-			}
-			if _, err := s.SetWorkspaceField("package", key, "1"); err == nil || err.Error() != s.inspector.word("editor.graph.readonly") {
-				t.Fatalf("%s no mod: %s: %v", entry, key, err)
-			}
+		// With no mod open W is the start screen: it offers no campaign field.
+		if fields := campaignFieldsOf(s, "package"); len(fields) != 0 {
+			t.Fatalf("%s no mod: the start screen shows campaign fields %v", entry, fields)
 		}
 
 		f, _, s, _ := graphEditFixture(t, entry)

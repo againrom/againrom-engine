@@ -196,7 +196,7 @@ func TestSecondModSpeakerOfAUnitTakesTheUnitWindowLook(t *testing.T) {
 	_, miss := host.UnitSpeaker(1)
 	if miss.Cause != ui.SpeakerNoFit || !host.CanAddSpeaker(1, miss) {
 		_, keyed := host.speakerMapKey()
-		t.Fatalf("the man's refusal is %+v; mod keyed %v, read-only %v, context %q", miss, keyed, x.mod.copyOnly, x.modContextRefusal())
+		t.Fatalf("the man's refusal is %+v; mod keyed %v, packed %v, context %q", miss, keyed, x.mod.packed, x.modContextRefusal())
 	}
 	_, _, view, err := host.UnitSettings(1, nil)
 	if err != nil || view == nil || view.Doll == nil {

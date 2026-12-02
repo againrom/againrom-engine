@@ -31,7 +31,6 @@ type editorMod struct {
 	report           ModDataReport
 	fileOverrides    []string
 	files, kinds     []string
-	checkLines       []string
 	refusal          string // why the game refuses the mod's missions; empty when it admits them
 	contextIssue     string
 	dir              string
@@ -42,7 +41,6 @@ type editorMod struct {
 	missions  mod.MissionData
 	owned     bool
 	packed    bool
-	copyOnly  bool
 	selected  string
 	title     string
 	// flow is the campaign and the missions of the mod's admitted fork, for
@@ -216,9 +214,6 @@ func (s *mapInspectionEdits) ModTarget() string {
 	if s.inspector.mod.packed {
 		return s.inspector.mod.id + " (" + s.inspector.word("editor.mod.packedtarget") + ")"
 	}
-	if s.inspector.mod.copyOnly {
-		return s.inspector.mod.id + " (read-only; W: copy)"
-	}
 	return s.inspector.mod.id
 }
 
@@ -232,9 +227,6 @@ func (s *mapInspectionEdits) SaveIntoMod() (string, error) {
 	}
 	if err := x.modReadOnly(); err != nil {
 		return "", err
-	}
-	if m.copyOnly {
-		return "", errors.New(x.word("editor.mod.err.imported"))
 	}
 	if s.model == nil {
 		return s.saveWorkspacePackage(m.dir)
@@ -304,7 +296,7 @@ func (s *mapInspectionEdits) SaveIntoMod() (string, error) {
 			return "", err
 		}
 	}
-	plan := missionPackagePlan{Source: m.dir}
+	plan := missionPackagePlan{Source: m.dir, Owned: true}
 	if err := x.writeEditorProject(m.dir, m.id, old, map[string][]byte{e.Map: b}, plan, true); err != nil {
 		return "", fmt.Errorf("%s: %w", fmt.Sprintf(x.word("editor.mod.err.mod"), m.id), err)
 	}

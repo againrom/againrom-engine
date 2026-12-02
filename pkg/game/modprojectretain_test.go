@@ -83,7 +83,15 @@ func TestProjectSaveTouchesOnlyItsChangedFiles(t *testing.T) {
 					t.Errorf("changed an unwritten file: %s", name)
 				}
 			}
-			if len(before) != len(after) || after[entry.Map] != string(s.model.Bytes()) || s.inspector.mod.owned != owned {
+			// The first save of an unowned folder adds the ownership record alone.
+			wantFiles := len(before)
+			if !owned {
+				wantFiles++
+				if after[editorPackageRecord] == "" {
+					t.Fatal("first save wrote no ownership record")
+				}
+			}
+			if len(after) != wantFiles || after[entry.Map] != string(s.model.Bytes()) || !s.inspector.mod.owned {
 				t.Fatal("save changed the file list, map or ownership")
 			}
 			got, err := os.Stat(readOnly)
@@ -126,7 +134,7 @@ func TestProjectSaveRefusesOnlyAnExternallyChangedTarget(t *testing.T) {
 					t.Fatal(err)
 				}
 			case mod.MissionsFile:
-				if _, err := s.SetWorkspaceField("package", missionTitleKey, "-1"); err != nil {
+				if _, err := s.SetWorkspaceField("package", missionTitleKey+".en", "Draft title"); err != nil {
 					t.Fatal(err)
 				}
 			default:
@@ -171,16 +179,17 @@ func TestProjectSaveDoesNotRecordTheAuthorsTree(t *testing.T) {
 				t.Fatal(err)
 			}
 			after := tree(t, dir)
-			if len(after) != len(before) || s.inspector.mod.owned {
-				t.Fatal("handwritten mod became owned")
+			if len(after) != len(before)+1 || !s.inspector.mod.owned {
+				t.Fatal("the first save did not add the ownership record alone")
 			}
 			for name, data := range before {
 				if name != "maps/en/map.alm" && after[name] != data {
 					t.Fatalf("changed %s", name)
 				}
 			}
-			if _, err := os.Stat(filepath.Join(dir, editorPackageRecord)); !os.IsNotExist(err) {
-				t.Fatalf("handwritten ownership record: %v", err)
+			record, err := os.ReadFile(filepath.Join(dir, editorPackageRecord))
+			if err != nil || strings.Contains(string(record), "author-notes") || len(record) > 4096 {
+				t.Fatalf("the ownership record lists the author's tree: %d bytes, %v", len(record), err)
 			}
 		})
 	}

@@ -40,11 +40,7 @@ func (s *mapInspectionEdits) settingsFields() []ui.InspectionField {
 	for i, st := range held.Settings.Settings {
 		key := "setting." + strconv.Itoa(i) + "."
 		start := len(out)
-		for _, l := range textLanguages() {
-			f := workspaceText(key+"label."+l, fmt.Sprintf(x.word("editor.settings.label"), languageLabel(l)), st.Labels[l])
-			f.Meaning = x.word("editor.settings.label.help")
-			out = append(out, f)
-		}
+		out = append(out, langTextPair(x.editorTextLanguage(), key+"label", x.word("editor.settings.label"), x.word("editor.settings.label.help"), func(l string) string { return st.Labels[l] }, 0)...)
 		out = append(out, ui.InspectionField{Key: key + "type", Label: x.word("editor.settings.type"), Meaning: x.word("editor.settings.type.help"), Value: int64(st.Kind), Choices: kinds})
 		switch st.Kind {
 		case mod.KindInt:

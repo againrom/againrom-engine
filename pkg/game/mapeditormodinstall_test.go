@@ -43,23 +43,28 @@ func modInstallFixture(t *testing.T, modsFolder string) (install string, e *ui.M
 func TestModSaveAndPublishBesideProgramsInsideTheInstall(t *testing.T) {
 	install, e, s := modInstallFixture(t, "")
 	before := installFiles(t, install)
-	working := filepath.Join(install, "Againrom", "workbench", "authored-map")
-	if got := modWindowField(t, e, "folder").TextValue; got != working {
-		t.Fatalf("proposed working folder %q, want %q", got, working)
+	working := filepath.Join(install, "mods", "authored-map")
+	if got := s.inspector.proposedModFolder("authored-map"); got != working {
+		t.Fatalf("proposed mod folder %q, want %q", got, working)
 	}
 	if _, err := s.SetWorkspaceField("package", "save", ""); err != nil {
-		t.Fatalf("Save into the proposed working folder: %v", err)
+		t.Fatalf("Save into the mods folder: %v", err)
 	}
 	s = e.Document().Edits.(*mapInspectionEdits)
 	if _, err := os.Stat(filepath.Join(working, mod.ManifestName)); err != nil {
 		t.Fatal(err)
 	}
+	out := filepath.Join(install, "Againrom", "published")
 	if _, err := s.SetWorkspaceField("package", "publish", ""); err != nil {
-		t.Fatalf("Publish into the mods folder: %v", err)
+		t.Fatalf("Publish into the profile folder: %v", err)
 	}
-	file := filepath.Join(install, "mods", "mod-authored-map.res")
+	file := filepath.Join(out, "mod-authored-map.res")
 	if st, err := os.Stat(file); err != nil || !st.Mode().IsRegular() {
 		t.Fatalf("Publish wrote no %s: %v", file, err)
+	}
+	var ask *ui.WorkspaceConfirmation
+	if _, err := s.SetWorkspaceField("package", "publish", ""); !errors.As(err, &ask) || ask.Action != "publish-replace" {
+		t.Fatal("a second Publish did not ask Replace", err)
 	}
 	after := installFiles(t, install)
 	for p, b := range before {
@@ -107,14 +112,15 @@ func TestModWritesElsewhereInTheInstallStayRefused(t *testing.T) {
 	}
 }
 
-// A mods folder named as the install root is refused.
 func TestModPublishRefusesAModsFolderAtTheInstallRoot(t *testing.T) {
 	install, e, s := modInstallFixture(t, "")
-	s.inspector.testPlay.ModsFolder = install
 	if _, err := s.SetWorkspaceField("package", "save", ""); err != nil {
 		t.Fatal(err)
 	}
 	s = e.Document().Edits.(*mapInspectionEdits)
+	if _, err := s.SetWorkspaceField("package", "output", install); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s.SetWorkspaceField("package", "publish", ""); !errors.Is(err, errWriteUnderInstall) {
 		t.Fatalf("Publish into the install root answered %v", err)
 	}
@@ -133,7 +139,7 @@ func TestOtherWritersRefuseTheAdmittedFolders(t *testing.T) {
 	if len(s.inspector.modWriteGrants()) != 2 {
 		t.Fatal("the editor's mod writers hold no grant for both folders")
 	}
-	working := filepath.Join(install, "Againrom", "workbench", "authored-map")
+	working := filepath.Join(install, "mods", "authored-map")
 	mods := filepath.Join(install, "mods")
 	fe := &FrontEnd{InstallResources: InstallResources{Archives: &Archives{Root: install}}}
 	for _, dir := range []string{filepath.Join(install, "Againrom", "workbench"), mods} {
@@ -152,7 +158,7 @@ func TestOtherWritersRefuseTheAdmittedFolders(t *testing.T) {
 			t.Errorf("modassemble -out %s answered %v", dir, err)
 		}
 	}
-	if entries, err := os.ReadDir(mods); err != nil || len(entries) != 0 {
+	if entries, err := os.ReadDir(mods); err != nil || len(entries) != 1 || entries[0].Name() != "authored-map" {
 		t.Fatalf("the mods folder holds %v, %v", entries, err)
 	}
 	if strings.TrimSpace(s.inspector.testPlay.ModsFolder) != mods {

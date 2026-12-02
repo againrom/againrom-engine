@@ -304,6 +304,7 @@ func layoutParts(s popupSpec, l popupLayout) []pagePart {
 		switch row.Kind {
 		case popupEdit, popupPick, popupMultiline, popupChoice, popupCard:
 			add(popupKindNames[row.Kind], rr.Control)
+			add(popupKindNames[row.Kind], rr.Control2)
 		case popupSwitch:
 			add("switch", rr.Control)
 		default:

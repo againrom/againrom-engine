@@ -13,20 +13,47 @@ import (
 	"againrom/pkg/pathdialog"
 )
 
-// modButtons is W's button row in its order: the action each button runs and
-// the word of its caption. Each acts on the window; a mission's own actions
-// stand on the Missions page beside it.
-var modButtons = []struct{ action, word string }{
-	{action: "open", word: "editor.mod.openmod"},
-	{action: "save", word: "editor.mod.save"},
-	{action: "publish", word: "editor.mod.publish"},
-	{action: "moveold", word: "editor.mod.moveold"},
+// modButtonRow is one button of W's bottom row.
+type modButtonRow struct{ action, word string }
+
+// modStartButtons is W's button row on the start screen (no mod open).
+var modStartButtons = []modButtonRow{
+	{action: "open", word: "editor.mod.openother"},
 	{action: "close", word: "editor.mod.close"},
 }
 
-// modButtonIndex is the place of action's button in W's row.
-func modButtonIndex(action string) int {
-	for n, b := range modButtons {
+// modButtons is W's button row with a mod open, in order. Each acts on the
+// window; a mission's own actions stand on the Missions page beside it.
+var modButtons = []modButtonRow{
+	{action: "save", word: "editor.mod.save"},
+	{action: "publish", word: "editor.mod.publish"},
+	{action: "moveold", word: "editor.mod.moveold"},
+	{action: "closemod", word: "editor.mod.closemod"},
+	{action: "close", word: "editor.mod.close"},
+}
+
+// modPackedButtons is W's button row while a packed mod is open read-only.
+var modPackedButtons = []modButtonRow{
+	{action: "unpack", word: "editor.mod.unpack"},
+	{action: "closemod", word: "editor.mod.closemod"},
+	{action: "close", word: "editor.mod.close"},
+}
+
+// activeModButtons is W's button row for its current state.
+func (e *MapEditor) activeModButtons() []modButtonRow {
+	st := e.currentModStatus()
+	if !st.Open {
+		return modStartButtons
+	}
+	if st.Packed {
+		return modPackedButtons
+	}
+	return modButtons
+}
+
+// modButtonIndex is the place of action's button in W's active button row.
+func (e *MapEditor) modButtonIndex(action string) int {
+	for n, b := range e.activeModButtons() {
 		if b.action == action {
 			return n
 		}
@@ -44,16 +71,13 @@ func (e *MapEditor) FocusModField(key string) bool {
 		return false
 	}
 	e.loadObject()
-	if n := modButtonIndex(key); n >= 0 {
+	if n := e.modButtonIndex(key); n >= 0 {
 		e.obj.focus = len(e.obj.fields) + n
 		return true
 	}
 	focus := func() bool {
 		for i, f := range e.obj.fields {
 			if f.Key == key && !f.ReadOnly {
-				if e.modPage == modPageOverview {
-					e.modPage = modPageFields
-				}
 				e.obj.detail = f.Parent
 				e.objectSpec()
 				e.focusObjectField(i)
@@ -167,6 +191,10 @@ func (e *MapEditor) modAction(key, value string) error {
 			e.modConfirm = ask.Action
 			e.modConfirmLabel = e.editorHostText(ask.Confirm)
 			e.modStatus = ask.Message
+			if key == "folder" || key == "folder-open" || key == "unpack" {
+				e.dropObject()
+				e.loadObject()
+			}
 			e.obj.focus = len(e.obj.fields)
 			return nil
 		}
@@ -195,7 +223,7 @@ func (e *MapEditor) modAction(key, value string) error {
 			}
 		}
 	}
-	if key == "folder" || key == "folder-open" {
+	if key == "folder" || key == "folder-open" || key == "newmod" || key == "closemod" || key == "unpack" || key == "unpack-replace" {
 		e.graphMission, e.graphLink, e.graphPicked = 0, false, false
 		e.openModPage()
 	}
@@ -232,10 +260,11 @@ func (e *MapEditor) modButton(n int) error {
 		}
 		return nil
 	}
-	if n < 0 || n >= len(modButtons) {
+	buttons := e.activeModButtons()
+	if n < 0 || n >= len(buttons) {
 		return nil
 	}
-	key := modButtons[n].action
+	key := buttons[n].action
 	if ask := modPathRows[key]; ask != nil {
 		// A typed field edit is applied first, as the other buttons do, so the
 		// route asks about unsaved changes with it; a field that asks a path
@@ -407,18 +436,8 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 	if e.modPage == modPageGraph && e.graphKey(key) {
 		return true, nil
 	}
-	if e.modPage == modPageOverview && key == "enter" {
-		if at := o.focus - len(o.fields) - e.modButtonCount(); at >= 0 && at < len(e.modFoldRow) {
-			e.toggleModFold(at)
-			return true, nil
-		}
-	}
 	if e.modPage != modPageFields && modPageScope(e.modPage) == "" && !(e.modPage == modPageGraph && e.graphEdit) && (key == "tab" || key == "backtab") {
 		n, step := e.modButtonCount(), 1
-		if e.modPage == modPageOverview {
-			e.modSpec()
-			n += len(e.modFoldRow)
-		}
 		if key == "backtab" {
 			step = n - 1
 		}
@@ -438,7 +457,10 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		}
 		return true, e.keyWorkspace(key)
 	case "saveas":
-		return true, e.modButton(modButtonIndex("save"))
+		if n := e.modButtonIndex("save"); n >= 0 {
+			return true, e.modButton(n)
+		}
+		return true, nil
 	case "testplay":
 		if err := e.applyModField(); err != nil {
 			return true, err
@@ -602,10 +624,16 @@ func (e *MapEditor) modNativeKeys(in editorNativeInput) (bool, error) {
 	if in.justPressed(ebiten.KeyS) {
 		return true, e.Key("saveas")
 	}
-	// Ctrl+O is W's Open mod; the File menu's Open still opens a map.
+	// Ctrl+O opens another mod through the file dialog.
 	if in.justPressed(ebiten.KeyO) {
 		if e.pathDialog.pending == nil && e.modConfirm == "" {
-			return true, e.modButton(modButtonIndex("open"))
+			if f, ok := e.modFocusField(); ok && modPathRows[f.Key] == nil {
+				if err := e.applyModField(); err != nil {
+					return true, err
+				}
+			}
+			e.askPathQuestion(e.modOpenQuestion("folder"))
+			return true, nil
 		}
 		return true, nil
 	}
@@ -639,10 +667,8 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		s.TabSwitch = true
 	}
 	s.Width = e.popupWide(popObject, min(max(modWindowWidth, tabRowWidth(e.bodyFont(), s.Tabs)), e.window.X-16))
+	status := e.currentModStatus()
 	switch e.modPage {
-	case modPageOverview:
-		page, _ := e.modOverview()
-		e.modOverviewRows(&s, &links, page)
 	case modPageGraph:
 		page, _ := e.modGraph()
 		e.modGraphRows(&s, &links, page)
@@ -677,7 +703,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			o.rowActs[index] = []string{strconv.FormatInt(f.Choices[n].Value, 10)}
 		}
 	}
-	if e.modPage == modPageFields {
+	if e.modPage == modPageFields && status.Open {
 		e.modMapRows(&s, &links)
 	}
 	// A page whose rows all stand in the first column is one column wide,
@@ -686,7 +712,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		s.Columns, s.Fit = 1, true
 	}
 	s.Buttons = nil
-	for _, b := range modButtons {
+	for _, b := range e.activeModButtons() {
 		s.Buttons = append(s.Buttons, e.word(b.word))
 	}
 	s.Disabled = nil
@@ -705,10 +731,35 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	if e.modPage == modPageGraph {
 		keys = e.plainWord("editor.graph.keys")
 	}
-	s.TitleHelp = e.editorHostText(e.plainWord(modPageWords[e.modPage].helpWord) + "\n" + keys)
+	helpWord := modPageWords[e.modPage].helpWord
+	if !status.Open {
+		helpWord = "editor.mod.start.help"
+	}
+	s.TitleHelp = e.editorHostText(e.plainWord(helpWord) + "\n" + keys)
 	s.Notes = nil
+	e.modStatusLinks = map[int]int{}
 	if note := e.modSaveState(); note != "" {
-		s.Notes = editorTextLines(e.bodyFont(), e.editorHostText(note), s.Width-20)
+		s.Notes = append(s.Notes, editorTextLines(e.bodyFont(), e.editorHostText(note), s.Width-20)...)
+	}
+	if status.Open {
+		for _, issue := range status.Issues {
+			s.Notes = append(s.Notes, editorTextLines(e.bodyFont(), e.editorHostText(issue), s.Width-20)...)
+		}
+		if e.modConfirm == "" {
+			for _, warn := range status.Warnings {
+				line := e.editorHostText(warn.Text)
+				page, ok := modPageNamed(warn.Page)
+				if ok {
+					line = "> " + line
+				}
+				for _, part := range editorTextLines(e.bodyFont(), line, s.Width-20) {
+					if ok {
+						e.modStatusLinks[len(s.Notes)] = page
+					}
+					s.Notes = append(s.Notes, part)
+				}
+			}
+		}
 	}
 	s.MaxRows = max(3, (e.popupRoom().Dy()-fontHeight(e.font, 15)-len(s.Notes)*(fontHeight(e.bodyFont(), 15)+popupRowExtra)-60)/(fontHeight(e.bodyFont(), 15)+popupRowExtra))
 	// The layout pass takes rows away until a wrapped button row fits the
@@ -914,7 +965,7 @@ func (e *MapEditor) modRowButtons(row *popupRow, n int, key string) {
 	for _, f := range o.fields {
 		if f.Action && f.Of == key {
 			row.Buttons, row.ButtonTips = append(row.Buttons, e.editorHostText(f.Label)), append(row.ButtonTips, e.editorHostText(f.Meaning))
-			o.rowActs[n], o.modKeys[n] = append(o.rowActs[n], ""), append(o.modKeys[n], f.Key)
+			o.rowActs[n], o.modKeys[n] = append(o.rowActs[n], f.TextValue), append(o.modKeys[n], f.Key)
 		}
 	}
 }
@@ -934,46 +985,6 @@ func (e *MapEditor) mapsFolderQuestion() pathQuestion {
 				e.message = e.plainWord("editor.mod.addmaps.nodialog")
 			}
 		},
-	}
-}
-
-// modOverviewRows lays W's overview page: a heading per section and its
-// lines, broken to the window's width.
-func (e *MapEditor) modOverviewRows(s *popupSpec, links *[]int, page ModOverviewPage) {
-	o := &e.obj
-	o.rowBlock, o.usesShown, o.viewOffer, o.cell, o.usesFold = nil, false, false, -1, 0
-	o.first, o.rowField = len(s.Rows), map[int]int{}
-	s.Columns = 1
-	e.modFoldRow, e.modOverviewLinks = e.modFoldRow[:0], map[int]int{}
-	at := o.focus - len(o.fields) - e.modButtonCount()
-	folds := 0
-	for _, section := range page.Sections {
-		head := popupRow{Kind: popupHeading, Label: e.editorHostText(section.Heading)}
-		if section.Fold {
-			head = blockRow(head.Label, e.modUnfolded[folds])
-			head.Focus = folds == at
-			e.modFoldRow = append(e.modFoldRow, len(s.Rows))
-			folds++
-		}
-		s.Rows, *links = append(s.Rows, head), append(*links, 0)
-		if section.Fold && !e.modUnfolded[folds-1] {
-			continue
-		}
-		for i, line := range section.Lines {
-			// A line that opens a page is one link; a press on it shows
-			// that page.
-			if i < len(section.Pages) {
-				if page, ok := modPageNamed(section.Pages[i]); ok {
-					text := e.editorHostText(line)
-					e.modOverviewLinks[len(s.Rows)] = page
-					s.Rows, *links = append(s.Rows, popupRow{Kind: popupLink, Label: "> " + text, Tip: text}), append(*links, 0)
-					continue
-				}
-			}
-			for _, part := range editorTextLines(e.bodyFont(), e.editorHostText(line), s.Width-40) {
-				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: part}), append(*links, 0)
-			}
-		}
 	}
 }
 
@@ -1000,6 +1011,14 @@ func (e *MapEditor) modPress(p image.Point) bool {
 	if e.modConfirm != "" {
 		return true
 	}
+	if part == popupNote {
+		if page, ok := e.modStatusLinks[n]; ok {
+			if k := slices.Index(e.modPages(), page); k >= 0 {
+				e.turnModPage(k)
+			}
+			return true
+		}
+	}
 	if e.carryPress(s, part, n, p) {
 		return true
 	}
@@ -1013,20 +1032,8 @@ func (e *MapEditor) modPress(p image.Point) bool {
 		}
 		return true
 	}
-	if part == popupRowButton || part == popupRowControl || part == popupRowLine {
+	if part == popupRowButton || part == popupRowControl || part == popupRowControl2 || part == popupRowLine {
 		if err := e.applyModField(); err != nil {
-			return true
-		}
-	}
-	if part == popupRowLine && e.modPage == modPageOverview {
-		if k := slices.Index(e.modFoldRow, n); k >= 0 {
-			e.toggleModFold(k)
-			return true
-		}
-		if page, ok := e.modOverviewLinks[n]; ok {
-			if k := slices.Index(e.modPages(), page); k >= 0 {
-				e.turnModPage(k)
-			}
 			return true
 		}
 	}
@@ -1056,24 +1063,16 @@ func (e *MapEditor) modPress(p image.Point) bool {
 		e.modChosen[e.modPage] = k
 		return true
 	}
-	if part == popupRowButton || part == popupRowControl || part == popupRowLine {
+	if part == popupRowButton || part == popupRowControl || part == popupRowControl2 || part == popupRowLine {
 		e.objectRowPress(part, n)
 		return true
 	}
 	return false
 }
 
-// toggleModFold unfolds the overview's folded section k, or folds it again.
-func (e *MapEditor) toggleModFold(k int) {
-	if e.modUnfolded == nil {
-		e.modUnfolded = map[int]bool{}
-	}
-	e.modUnfolded[k] = !e.modUnfolded[k]
-}
-
 func (e *MapEditor) modButtonCount() int {
 	if e.modConfirm != "" {
 		return 2
 	}
-	return len(modButtons)
+	return len(e.activeModButtons())
 }

@@ -21,8 +21,8 @@ type modesWorkspace struct {
 	leave   *WorkspaceLeave
 	// dirtyOnEdit makes any field edit leave unsaved changes behind.
 	dirtyOnEdit bool
-	// overview is the mod's overview page; empty, W has none.
-	overview ModOverviewPage
+	// status is the mod's open/packed/issues/warnings status.
+	status ModStatus
 	// graph is the campaign graph; empty, W has no graph page.
 	graph         CampaignGraphPage
 	graphFields   []InspectionField
@@ -40,20 +40,12 @@ func (p *modesWorkspace) MapDirty() bool                                 { retur
 func (p *modesWorkspace) MapSource() string                              { return "" }
 func (p *modesWorkspace) Shown(InspectionEdits, []InspectionEdits) error { return nil }
 
-// modesOverview is the overview of a mod no mission of which opens.
-var modesOverview = ModOverviewPage{First: true, Sections: []ModOverviewSection{
-	{Heading: "Kinds the mod holds", Lines: []string{"terrain: data/terrain.toml"}},
-	{Heading: "Report (againrom -check)", Lines: []string{"1 mod(s) active on rom1-en", "mod snow-field 1.0.0"}},
-	{Heading: "Files (2)", Lines: []string{"data/terrain.toml", "mod.toml"}, Fold: true},
-	{Heading: "Refusals", Lines: []string{"none"}},
-}}
-
-func (p *modesWorkspace) ModOverview() ModOverviewPage { return p.overview }
+func (p *modesWorkspace) ModStatus() ModStatus { return p.status }
 
 func (p *modesWorkspace) CampaignGraph() CampaignGraphPage { return p.graph }
 
 func newModesWorkspace() *modesWorkspace {
-	return &modesWorkspace{fields: []InspectionField{
+	return &modesWorkspace{status: ModStatus{Open: true}, fields: []InspectionField{
 		{Key: "folder", Label: "Folder", Text: true, TextValue: "working"},
 		{Key: "title", Label: "Name", Text: true, TextValue: "River"},
 		{Key: "after", Label: "After win", Value: 20, Column: 1, Choices: []InspectionChoice{{Value: 20, Label: "Campaign 20"}, {Value: 25, Label: "Crossing"}}},
@@ -193,9 +185,7 @@ func TestModWindowTabAnswersAWaitingConfirmationAsCancel(t *testing.T) {
 	for _, byKey := range []bool{false, true} {
 		e, calls := newModesEditor(t, "workspace")
 		p := e.doc.Edits.(*modesWorkspace)
-		page := modesOverview
-		page.First = false
-		p.overview, p.graph = page, modesGraph()
+		p.graph = modesGraph()
 		p.confirm = &WorkspaceConfirmation{Action: "publish-replace", Message: "Replace this target?", Confirm: "Replace"}
 		_ = e.Key("package")
 		if e.modPage != modPageFields {
@@ -216,7 +206,7 @@ func TestModWindowTabAnswersAWaitingConfirmationAsCancel(t *testing.T) {
 			r := layoutPopup(s, e.font, e.bodyFont()).Tabs[1]
 			e.modPress(r.Min.Add(r.Size().Div(2)))
 		}
-		if e.modPage != modPageOverview || e.modConfirm != "" || len(calls.lines) != before {
+		if e.modPage != modPageGraph || e.modConfirm != "" || len(calls.lines) != before {
 			t.Fatalf("byKey %v: page %d confirm %q calls %v", byKey, e.modPage, e.modConfirm, calls.lines[before:])
 		}
 	}
@@ -250,7 +240,7 @@ func TestModWindowMissionRowsHaveNoDropdownInBothLanguages(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%dx%d", lang, size.X, size.Y), func(t *testing.T) {
 				e := modesWordsEditor(t, "workspace", lang, size)
 				host := e.doc.Edits.(*modesWorkspace)
-				host.overview, host.graph = modesOverview, modesGraph()
+				host.graph = modesGraph()
 				if err := e.Key("package"); err != nil {
 					t.Fatal(err)
 				}
@@ -372,39 +362,54 @@ func TestModWindowNativeKeysReachSaveHistoryAndReverseFocus(t *testing.T) {
 	}
 }
 
-// W opens a mod whose host says so on its overview page: its sections are
-// the window's rows, the Missions tab turns to the mod's fields and the
-// window's key turns back. With no overview W keeps its fields alone.
-func TestModWindowOpensOnTheOverviewAndItsTabsTurnPages(t *testing.T) {
+// W opens on Missions with status-line issues and clickable warnings, has no
+// Overview or Texts tab, and shows the start screen without tabs when no mod
+// is open.
+func TestModWindowOpensOnMissionsWithStatusLineAndStartScreen(t *testing.T) {
 	e, _ := newModesEditor(t, "workspace")
-	e.doc.Edits.(*modesWorkspace).overview = modesOverview
+	host := e.doc.Edits.(*modesWorkspace)
+	host.graph = modesGraph()
+	host.status = ModStatus{
+		Open:     true,
+		Issues:   []string{"The game refuses its missions: bad map"},
+		Warnings: []ModStatusLine{{Text: "Check missions", Page: ModMissionsPage}},
+	}
 	_ = e.Key("package")
 	s, _, ok := e.modSpec()
-	if !ok || e.modPage != 1 || len(s.Tabs) != 2 || s.ActiveTab != 1 {
+	if !ok || e.modPage != modPageFields || len(s.Tabs) != 2 || s.ActiveTab != 0 {
 		t.Fatalf("page %d tabs %v active %d", e.modPage, s.Tabs, s.ActiveTab)
 	}
 	lines := strings.Join(e.PopupLines(), "\n")
-	for _, want := range []string{"Kinds the mod holds", "terrain: data/terrain.toml", "1 mod(s) active on rom1-en", "Files (2)"} {
+	for _, want := range []string{"The game refuses its missions: bad map", "Check missions", "River"} {
 		if !strings.Contains(lines, want) {
-			t.Fatalf("overview lacks %q:\n%s", want, lines)
+			t.Fatalf("mod window lacks %q:\n%s", want, lines)
 		}
 	}
-	l := layoutPopup(s, e.font, e.bodyFont())
-	modesClick(e, center(l.Tabs[0]))
-	if e.modPage != 0 || !e.modWindow {
-		t.Fatalf("the Missions tab left page %d", e.modPage)
+	e.turnModPage(1)
+	if e.modPage != modPageGraph {
+		t.Fatalf("tab 1 left page %d", e.modPage)
 	}
-	if !strings.Contains(strings.Join(e.PopupLines(), "\n"), "River") {
-		t.Fatal("the fields page lacks the mod's name")
+	s, _, _ = e.modSpec()
+	l := layoutPopup(s, e.font, e.bodyFont())
+	clicked := false
+	for i, rect := range l.Notes {
+		if i < len(s.Notes) && strings.Contains(s.Notes[i], "Check missions") {
+			modesClick(e, center(rect))
+			clicked = true
+			break
+		}
+	}
+	if !clicked || e.modPage != modPageFields {
+		t.Fatalf("warning note click: clicked %v page %d", clicked, e.modPage)
 	}
 	_ = e.Key("package")
-	if e.modPage != 1 || !e.modWindow {
+	if e.modPage != modPageGraph || !e.modWindow {
 		t.Fatalf("the window's key left page %d, open %v", e.modPage, e.modWindow)
 	}
-	plain, _ := newModesEditor(t, "workspace")
-	_ = plain.Key("package")
-	if s, _, _ := plain.modSpec(); plain.modPage != 0 || len(s.Tabs) != 0 {
-		t.Fatalf("without an overview: page %d tabs %v", plain.modPage, s.Tabs)
+	// With no mod open, W shows the start screen with no tabs and Open other.
+	host.status = ModStatus{Open: false}
+	if s, _, _ := e.modSpec(); len(s.Tabs) != 0 || len(s.Buttons) != len(modStartButtons) {
+		t.Fatalf("start screen: tabs %v buttons %v", s.Tabs, s.Buttons)
 	}
 }
 
@@ -416,12 +421,12 @@ func (noMapHost) SetWorkspaceField(scope, key, value string) (*InspectionDocumen
 }
 
 // With no map open W opens the mod window over the map list through the
-// mod host, on the mod's overview; its tabs and buttons answer, and what
-// edits a map's own data keeps its message.
+// mod host; its tabs and buttons answer, and what edits a map's own data
+// keeps its message.
 func TestModWindowOpensWithNoMapOpen(t *testing.T) {
 	e, _ := newModesEditor(t, "workspace")
 	host := e.doc.Edits.(*modesWorkspace)
-	host.overview = modesOverview
+	host.graph = modesGraph()
 	e.doc, e.catalog = nil, true
 	e.SetModHost(func() ModWindowHost { return noMapHost{host} })
 	if err := e.Key("pages"); err != nil || e.modWindow || e.message == "" {
@@ -434,46 +439,40 @@ func TestModWindowOpensWithNoMapOpen(t *testing.T) {
 		t.Fatalf("W with no map: field %d, control %d", field, e.obj.focus)
 	}
 	s, _, ok := e.modSpec()
-	if !ok || e.modPage != 1 || len(s.Tabs) != 2 {
+	if !ok || e.modPage != modPageFields || len(s.Tabs) != 2 {
 		t.Fatalf("page %d tabs %v", e.modPage, s.Tabs)
-	}
-	if lines := strings.Join(e.PopupLines(), "\n"); !strings.Contains(lines, "terrain: data/terrain.toml") {
-		t.Fatalf("overview lacks its lines:\n%s", lines)
 	}
 	l := layoutPopup(s, e.font, e.bodyFont())
 	_ = e.ChromeImage()
-	for _, p := range []image.Point{center(l.Tabs[0]), {X: 2, Y: 2}, {X: 900, Y: 500}} {
+	for _, p := range []image.Point{center(l.Tabs[1]), {X: 2, Y: 2}, {X: 900, Y: 500}} {
 		e.Pointer(Input{CursorX: p.X, CursorY: p.Y}, time.Unix(1, 0))
 		_ = e.ChromeImage()
 	}
-	modesClick(e, center(l.Tabs[0]))
-	if e.modPage != 0 || !e.modWindow {
-		t.Fatalf("the Missions tab left page %d", e.modPage)
+	modesClick(e, center(l.Tabs[1]))
+	if e.modPage != modPageGraph || !e.modWindow {
+		t.Fatalf("the graph tab left page %d", e.modPage)
 	}
 	for _, key := range []string{"tab", "backtab", "package", "package"} {
 		if err := e.Key(key); err != nil {
 			t.Fatalf("%s: %v", key, err)
 		}
 	}
+	// On the start screen, Open other with no path window asks for the typed path.
+	host.status = ModStatus{Open: false}
 	s, _, _ = e.modSpec()
 	l = layoutPopup(s, e.font, e.bodyFont())
-	for n := range modButtonIndex("close") {
-		modesClick(e, center(l.Buttons[n]))
-	}
+	modesClick(e, center(l.Buttons[0]))
 	if !e.modWindow || e.doc != nil {
-		t.Fatalf("a button left window %v map %v", e.modWindow, e.doc != nil)
+		t.Fatalf("Open other left window %v map %v", e.modWindow, e.doc != nil)
 	}
-	// Open mod with no path window asks for the typed path, its instruction
-	// in the prompt; the prompt is left.
 	if e.prompt.kind != promptMapsFolder || e.prompt.scope != "folder" || e.message == "" {
-		t.Fatalf("Open mod with no path window: prompt %d for %q, message %q", e.prompt.kind, e.prompt.scope, e.message)
+		t.Fatalf("Open other with no path window: prompt %d for %q, message %q", e.prompt.kind, e.prompt.scope, e.message)
 	}
 	e.dropPrompt()
 	e.message = ""
-	// A status line grows the window, which stays in the middle.
 	s, _, _ = e.modSpec()
 	l = layoutPopup(s, e.font, e.bodyFont())
-	modesClick(e, center(l.Buttons[modButtonIndex("close")]))
+	modesClick(e, center(l.Buttons[len(l.Buttons)-1]))
 	if e.modWindow || !e.catalog {
 		t.Fatalf("Close left window %v catalog %v (confirm %q, prompt %d, message %q)", e.modWindow, e.catalog, e.modConfirm, e.prompt.kind, e.message)
 	}

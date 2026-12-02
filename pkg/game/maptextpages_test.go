@@ -119,7 +119,7 @@ func TestMapPagesWriteFenceAndCollisions(t *testing.T) {
 	}
 }
 
-func TestMapPagesSaveAsKeepsUnsavedPackageRoute(t *testing.T) {
+func TestMapPagesSaveAsKeepsTheTypedNewModForm(t *testing.T) {
 	_, e := workspaceFixture(t)
 	if err := workspaceField(e, "package", 1, "unsaved-route"); err != nil {
 		t.Fatal(err)
@@ -129,8 +129,8 @@ func TestMapPagesSaveAsKeepsUnsavedPackageRoute(t *testing.T) {
 	if _, err := s.SaveAs(filepath.Join(t.TempDir(), "map.alm")); err != nil {
 		t.Fatal(err)
 	}
-	if !s.Dirty() {
-		t.Fatal("map SaveAs hid unsaved mod route")
+	if s.workspace.Package.ID != "unsaved-route" || s.Dirty() {
+		t.Fatalf("map SaveAs lost the typed form %q or left the editor unsaved", s.workspace.Package.ID)
 	}
 }
 

@@ -277,7 +277,7 @@ func TestSpellsPageRemoveButtonTakesTheChosenSpellOut(t *testing.T) {
 		t.Fatalf("the click chose %q, want %s", s, c)
 	}
 	if buttons := e.PopupButtons(); len(buttons) != 5 {
-		t.Fatalf("window buttons %q, want Open, Save, Publish, Move old paths and Close", buttons)
+		t.Fatalf("window buttons %q, want Save, Publish, Move old paths, Close mod and Close", buttons)
 	}
 	spellsPointer(e, spellsBookCell(t, e, 5), catalogCell(t, e, "Curse"))
 	if src := spellsSource(e); !strings.Contains(src, "target = \""+c+"\"\noff = true\n") {
@@ -297,7 +297,7 @@ func TestSpellsPageBookIsTheBookOfTheSavedMod(t *testing.T) {
 	spellsPointer(e, catalogCell(t, e, "Drain_Life"), spellsBookCell(t, e, 6))
 	spellsPointer(e, spellsBookCell(t, e, 9), catalogCell(t, e, "Curse"))
 	shown := pageBook(t, e)
-	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 1})
+	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 0})
 	if !ok {
 		t.Fatalf("no Save button in %q", e.PopupButtons())
 	}

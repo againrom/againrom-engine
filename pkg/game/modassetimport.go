@@ -157,19 +157,12 @@ func (x *MapInspector) notModAsset(kind, name string) error {
 	return fmt.Errorf(x.word("editor.asset.err.type"), name, mod.AssetsFolder+"/"+kind, strings.Join(takes, ", "))
 }
 
-// modWritable refuses an import into no mod, a mod the editor may not
-// write, and a packed mod the editor holds as a copy.
+// modWritable refuses an import into no mod or a packed mod.
 func (x *MapInspector) modWritable() error {
 	if x.mod == nil {
 		return errors.New(x.word("editor.mod.err.nofolder"))
 	}
-	if err := x.modReadOnly(); err != nil {
-		return err
-	}
-	if x.mod.copyOnly {
-		return errors.New(x.word("editor.mod.err.imported"))
-	}
-	return nil
+	return x.modReadOnly()
 }
 
 // hostFileBytes is the bytes of the host file source on its way into a

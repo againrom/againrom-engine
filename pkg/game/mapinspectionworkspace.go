@@ -167,6 +167,19 @@ func (s *mapInspectionEdits) checkpointPages() {
 	s.savedWorkspace = workspaceBytes(&w)
 }
 
+// checkpointForm takes the New mod form as saved.
+func (s *mapInspectionEdits) checkpointForm() {
+	if s.workspace == nil {
+		return
+	}
+	var saved editorWorkspaceState
+	_ = json.Unmarshal(s.savedWorkspace, &saved)
+	p := s.workspace.Package
+	saved.Package.ID, saved.Package.Title = p.ID, p.Title
+	saved.Package.Manifest.ID, saved.Package.Manifest.Title = p.Manifest.ID, p.Manifest.Title
+	s.savedWorkspace = workspaceBytes(&saved)
+}
+
 func (s *mapInspectionEdits) prepareWorkspace() error {
 	x := s.inspector
 	if s.workspace != nil {
@@ -193,7 +206,11 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 	}
 	w := &editorWorkspaceState{Pages: map[string][]byte{}, Package: editorPackageSpec{ID: "authored-map", Title: "Authored map", Kind: mod.MissionGuest, Manifest: defaultPackageManifest(s.inspector.installGame())}}
 	if s.model == nil {
-		// No map is open: the workspace is the opened mod's alone.
+		// No map is open: the workspace is the opened mod's alone, or empty
+		// draft fields for the New mod form on the start screen.
+		if s.inspector.mod == nil {
+			w.Package.ID, w.Package.Title = "", ""
+		}
 		s.bindWorkspaceMod(w, "")
 		w.Package.Manifest.ID, w.Package.Manifest.Title = w.Package.ID, w.Package.Title
 		s.workspace, s.workspaceImage = w, workspaceBytes(w)
@@ -450,7 +467,6 @@ func workspaceScopeRows() []workspaceScope {
 		{"campaign.", (*edits).campaignFields, (*edits).setCampaignField, nil},
 		page("handout", (*edits).handoutFields, (*edits).setHandoutField),
 		modPage(ui.ModTerrainScope, (*edits).terrainFields, (*edits).setTerrainField),
-		modPage(ui.ModTextsScope, (*edits).textsFields, (*edits).setTextsField),
 		modPage(ui.ModCharactersScope, (*edits).charactersFields, (*edits).setCharactersField),
 		modPage(ui.ModItemsScope, (*edits).itemsFields, (*edits).setItemsField),
 		modPage(ui.ModSpellsScope, (*edits).spellsFields, (*edits).setSpellsField),
@@ -510,12 +526,11 @@ func (s *mapInspectionEdits) WorkspaceFields(scope string) []ui.InspectionField 
 	case "pages":
 		return s.pageFields()
 	case "package":
-		p := s.workspace.Package
-		// A mod with no folder yet shows the working folder proposed for it.
-		dir := s.inspector.proposedModFolder(p.ID)
-		if s.inspector.mod != nil {
-			dir = s.inspector.mod.dir
+		if s.inspector.mod == nil {
+			return s.startScreenFields()
 		}
+		p := s.workspace.Package
+		dir := s.inspector.mod.dir
 		out := []ui.InspectionField{workspaceText("folder", "Mod folder: Enter creates or opens", dir), workspaceText("id", "Mod ID (new folder's name)", p.ID), workspaceText("title", "Mod title", p.Title), workspaceText("kind", "Route: guest or replace", p.Kind)}
 		for _, row := range []struct {
 			key, label string
@@ -549,13 +564,13 @@ func (s *mapInspectionEdits) WorkspaceFields(scope string) []ui.InspectionField 
 	return nil
 }
 
-// opensMod reports whether a W field change opens another mod rather than
-// writing: a folder named to open, or one that exists.
+// opensMod reports whether a W field change opens, unpacks or closes a mod
+// rather than writing into a packed archive.
 func opensMod(scope, key, value string) bool {
 	if scope != "package" {
 		return false
 	}
-	if key == "folder-open" {
+	if key == "folder-open" || key == "closemod" || key == "unpack" || key == "unpack-replace" {
 		return true
 	}
 	_, err := os.Lstat(strings.TrimSpace(value))
@@ -570,9 +585,12 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 	if r, ok := pageScope(scope); ok {
 		return r.set(s, scope, key, value)
 	}
-	if s.model == nil && (scope != "package" || !isManifestField(key) && !campaignFieldKey(key) && key != "source" && key != "map" && key != "makemission" && key != "makerow" && key != "addmaps" && key != "save" && key != modMoveOldKey && key != "output" && key != "folder" && key != missionTitleKey && key != missionBriefKey && !isModAssetKey(key)) {
+	if s.model == nil && (scope != "package" || !isManifestField(key) && !campaignFieldKey(key) && key != "source" && key != "map" && key != "makemission" && key != "makerow" && key != "addmaps" && key != "save" && key != modMoveOldKey && key != "output" && key != "folder" && key != "newmod" && key != "closemod" && key != "unpack" && key != "unpack-replace" && !isMissionTextKey(key) && !isModAssetKey(key)) {
 		if scope != "package" || !opensMod(scope, key, value) {
 			return nil, errors.New(s.inspector.word("editor.mod.nomap"))
+		}
+		if strings.TrimSpace(value) == "" {
+			return s.closeMod(true)
 		}
 		return s.openWorkspace(strings.TrimSpace(value))
 	}
@@ -595,6 +613,9 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 		return s.openOrCreateWorkspace(strings.TrimSpace(value))
 	}
 	if key == "folder-open" {
+		if strings.TrimSpace(value) == "" {
+			return s.closeMod(true)
+		}
 		return s.openWorkspace(strings.TrimSpace(value))
 	}
 	if key == "source" {
@@ -612,7 +633,11 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 		return s.openMapEntry(index)
 	}
 	if isManifestField(key) {
-		return s.setManifestField(key, value)
+		d, err := s.setManifestField(key, value)
+		if s.inspector.mod == nil && (key == "id" || key == "title") {
+			s.checkpointForm()
+		}
+		return d, err
 	}
 	if (s.workspace.Package.Kind == mod.MissionCampaign || s.workspace.Package.Kind == mod.MissionReplace) && campaignFieldKey(key) {
 		return s.setCampaignField("campaign."+strconv.Itoa(s.workspace.Package.Number), key, value)
@@ -629,10 +654,11 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 	if err := s.fileMissionFixed(w); err != nil {
 		return err
 	}
+	if isMissionTextKey(key) {
+		return s.editMissionText(w, key, value)
+	}
 	p := &w.Package
 	switch key {
-	case missionTitleKey, missionBriefKey:
-		return s.pickMissionText(w, key, value)
 	case "AutoGetMission":
 		if strings.TrimSpace(value) == "" {
 			p.AutoGetMission = nil

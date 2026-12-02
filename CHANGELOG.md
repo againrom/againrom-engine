@@ -41,6 +41,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] Map editor: the mod window (W) now opens on a start screen that creates a new mod directly in the mods folder or opens any mod there, edits mod folders in place, offers to unpack packed .res mods, shows each text field as one input in the editor's own language, leaving translation for later and loading a mod with texts in one language in every game language, and shows load errors and warnings in the status line instead of separate Overview and Texts tabs.
 - [ROM2] Map editor: a mission-text edit made on one map tab of a mod project is now saved only by a save of that map, so a save on another map tab leaves the mod's text file as it was and the edit stays held on its own tab.
 - [ROM2] Map editor: a second-game map in a mod project has the mod window's map list (no guest Make mission, as no guest can join), map tabs, save into the mod and variable labels kept beside the map, and its text sections are saved into the mod as the install file they replace.
 - [ROM2] Map editor: K on a selected Shop makes its stock entry, which you edit and save with the map, a new unit is refused in the border band, and the map check warns of owners not on the map, band placements and stock entries no Shop uses.

@@ -58,10 +58,12 @@ type objectEdit struct {
 	note    string
 	first   int // the spec row of the first field
 	cell    int // the spec row of the cell, -1 when it is not movable
-	// rowField maps a spec row to the field it edits; rowActs are the
-	// actions of a script popup row's buttons.
-	rowField map[int]int
-	rowActs  map[int][]string
+	// rowField maps a spec row to the field it edits; rowField2 maps a
+	// paired row to its second field; rowActs are the actions of a script
+	// popup row's buttons.
+	rowField  map[int]int
+	rowField2 map[int]int
+	rowActs   map[int][]string
 	// modKeys are the host keys of the mod window's row buttons, where one
 	// is not the mission choice; rowActs holds their values.
 	modKeys map[int][]string
@@ -235,6 +237,21 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 	}
 	o.first = len(s.Rows)
 	o.rowField = map[int]int{}
+	o.rowField2 = map[int]int{}
+	paired := map[int]bool{}
+	pairOf := map[int]int{}
+	for i, f := range o.fields {
+		if f.Pair == "" {
+			continue
+		}
+		for j, other := range o.fields {
+			if j != i && other.Key == f.Pair {
+				paired[j] = true
+				pairOf[i] = j
+				break
+			}
+		}
+	}
 	card, fields := e.unitSettings()
 	if card != nil {
 		// A unit with no name and no class text has no name line on its card;
@@ -298,7 +315,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		if fields != nil && !slices.ContainsFunc(fields, func(current InspectionField) bool { return current.Key == f.Key }) {
 			return -1
 		}
-		if hiddenField(r, f) || f.Grid || f.Book != nil {
+		if hiddenField(r, f) || f.Grid || f.Book != nil || paired[i] {
 			return -1
 		}
 		if heads && f.Group != group {
@@ -334,6 +351,12 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			}
 			if f.Picture != nil {
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Portrait: f.Picture, Lines: 4}), append(*links, 0)
+			}
+			if e.modWindow && len(s.Rows) > start {
+				e.modRowButtons(&s.Rows[start], start, f.Key)
+				if len(s.Rows[start].Buttons) > 0 && s.Rows[start].Tip == "" {
+					s.Rows[start].Tip = s.Rows[start].Label
+				}
 			}
 			deferColumn()
 			return -1
@@ -403,6 +426,22 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			if b := e.bodyFont(); b != nil {
 				row.Caret = b.Advance(row.Value)
 			}
+		}
+		if j, hasPair := pairOf[i]; hasPair && row.Kind == popupEdit {
+			f2 := o.fields[j]
+			val2 := o.buf[j]
+			if f2.Text {
+				val2 = e.editorHostText(val2)
+			}
+			caret2 := 0
+			if j == o.focus {
+				if b := e.bodyFont(); b != nil {
+					caret2 = b.Advance(val2)
+				}
+			}
+			row.Tag = e.editorHostText(f.Tag)
+			row.Pair = &popupRowPair{Value: val2, Tag: e.editorHostText(f2.Tag), Focus: j == o.focus, Caret: caret2}
+			o.rowField2[n] = j
 		}
 		if meaning != "" {
 			row.Help = e.editorHostText(meaning)
@@ -489,7 +528,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 	default:
 		for _, i := range fieldOrder(o.fields) {
 			f := o.fields[i]
-			if e.modWindow && e.modPage != modPageGraph && f.Action && (f.Column == 0 || f.Of != "") {
+			if e.modWindow && e.modPage != modPageGraph && f.Action && (f.Of != "" || f.Column == 0 && (f.Key == "add" || f.Key == "up" || f.Key == "down" || f.Key == "remove")) {
 				continue
 			}
 			if e.modWindow && f.Parent != "" && f.Parent != o.detail {
@@ -628,6 +667,11 @@ func (e *MapEditor) fieldRow(i int) int {
 			return r
 		}
 	}
+	for r, f := range e.obj.rowField2 {
+		if f == i {
+			return r
+		}
+	}
 	return -1
 }
 
@@ -639,15 +683,22 @@ func (e *MapEditor) nextObjectField(i int) int {
 		rows = append(rows, row)
 	}
 	sort.Ints(rows)
-	if len(rows) == 0 {
-		return -1
-	}
-	for at, row := range rows {
-		if e.obj.rowField[row] == i {
-			return e.obj.rowField[rows[(at+1)%len(rows)]]
+	var ordered []int
+	for _, row := range rows {
+		ordered = append(ordered, e.obj.rowField[row])
+		if f2, ok := e.obj.rowField2[row]; ok {
+			ordered = append(ordered, f2)
 		}
 	}
-	return e.obj.rowField[rows[0]]
+	if len(ordered) == 0 {
+		return -1
+	}
+	for at, f := range ordered {
+		if f == i {
+			return ordered[(at+1)%len(ordered)]
+		}
+	}
+	return ordered[0]
 }
 
 func (e *MapEditor) focusObjectField(i int) {
@@ -712,6 +763,9 @@ func (e *MapEditor) objectRowPress(part popupPart, n int) {
 		return
 	}
 	i, ok := o.rowField[n]
+	if part == popupRowControl2 {
+		i, ok = o.rowField2[n]
+	}
 	if len(o.fields) == 0 || !ok || i < 0 || i >= len(o.fields) {
 		return
 	}

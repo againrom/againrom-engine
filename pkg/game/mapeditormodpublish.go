@@ -16,27 +16,25 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 	x, saved := s.inspector, false
 	defer func() {
 		var confirmation *ui.WorkspaceConfirmation
-		if err != nil && !errors.As(err, &confirmation) && x.mod != nil && x.mod.owned && (saved || !s.Dirty()) {
+		if err != nil && !errors.As(err, &confirmation) && x.mod != nil && !x.mod.packed && (saved || !s.Dirty()) {
 			err = fmt.Errorf("%s %s: %w", x.word("editor.mod.savecomplete"), x.word("editor.mod.publishfailed"), err)
 		}
 	}()
-	if x.mod == nil || !x.mod.owned || x.mod.copyOnly {
+	if x.mod == nil || x.mod.packed {
 		return errors.New(x.word("editor.mod.err.nocopy"))
 	}
 	grants := x.modWriteGrants()
-	out, absent, err := x.resolvedPublishFolder()
+	out, grant, err := x.resolvedPublishFolder()
 	if err != nil {
 		return err
 	}
-	// A folder not made yet is judged where it will stand: by its parent.
-	standing := out
-	if absent {
-		standing = filepath.Dir(out)
+	if grant != nil {
+		grants = append(grants, grant)
 	}
-	if err := fenceEditorWrite(x.archives.Root, standing, "Publish", grants...); err != nil {
+	if err := fenceEditorWrite(x.archives.Root, out, "Publish", grants...); err != nil {
 		return err
 	}
-	if inside, err := sameOrDescendantPhysical(x.mod.dir, standing); err != nil {
+	if inside, err := sameOrDescendantPhysical(x.mod.dir, out); err != nil {
 		return err
 	} else if inside {
 		return errors.New(x.word("editor.mod.err.outputinside"))
@@ -85,12 +83,6 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 		return &ui.WorkspaceConfirmation{Action: "publish-replace", Message: message, Confirm: x.word("editor.mod.replacefile")}
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
-	}
-	// Every refusal and question is behind: the mods folder is made now.
-	if absent {
-		if err := os.Mkdir(out, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
-			return err
-		}
 	}
 	file, err := PackMod(x.mod.dir, out, replace, grants...)
 	if err != nil {

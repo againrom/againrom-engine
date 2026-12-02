@@ -658,6 +658,16 @@ func writePopupParts(write pagePartWriter, w uiWindow, l popupLayout, figure ima
 				shown, value = row.Hint, ink.Hint
 			}
 			part("control", popupKindNames[row.Kind], rr.Index, rr.Control, value, shown)
+			if row.Pair != nil && !rr.Control2.Empty() {
+				shown2, val2 := row.Pair.Value, row.Pair.Ink
+				if val2 == none {
+					val2 = ink.Value
+				}
+				if shown2 == "" && row.Pair.Hint != "" {
+					shown2, val2 = row.Pair.Hint, ink.Hint
+				}
+				part("control", popupKindNames[row.Kind], rr.Index, rr.Control2, val2, shown2)
+			}
 		case popupSwitch:
 			part("button", "switch", rr.Index, rr.Control, none, row.Value)
 		default:

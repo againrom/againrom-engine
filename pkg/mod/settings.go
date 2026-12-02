@@ -60,13 +60,19 @@ type Setting struct {
 }
 
 // Label is the setting's label in lang, a locale code; a language the mod
-// gave no label for reads the reference language's label, then the key.
+// gave no label for reads the reference language's label, then any other
+// language's, then the key.
 func (s Setting) Label(lang string) string {
 	if v := s.Labels[lang]; v != "" {
 		return v
 	}
 	if v := s.Labels[locale.Fallback]; v != "" {
 		return v
+	}
+	for _, l := range locale.All() {
+		if v := s.Labels[l.Code]; v != "" {
+			return v
+		}
 	}
 	return s.Key
 }

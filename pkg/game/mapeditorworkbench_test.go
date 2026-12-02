@@ -38,30 +38,28 @@ func modWindowField(t *testing.T, e *ui.MapEditor, key string) ui.InspectionFiel
 	return ui.InspectionField{}
 }
 
-// A mod with no folder shows the working folder the profile's workbench
-// proposes and the mods folder the program resolved; Save makes the first and
-// / Publish writes the packed mod into the second, with no path typed. With
-// / AGAINROM_EDITOR_FRAMES set the window is written there as a PNG and its rows
-// as text.
-func TestModWindowProposesTheWorkbenchAndPublishesIntoTheModsFolder(t *testing.T) {
+// W with no mod open shows the start screen; Save creates the mod directly in
+// the mods folder the game reads, and Publish with no path typed writes the
+// packed mod into the profile's published folder, asking before it replaces.
+func TestModWindowSavesIntoTheModsFolderAndPublishesIntoTheProfile(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		t.Run(lang, func(t *testing.T) {
 			mods := filepath.Join(t.TempDir(), "mods")
 			f, e, s := workbenchFixture(t, lang, mods)
 			book := words.For(f.x.archives.Base.Profile.Language)
-			working := filepath.Join(f.profile, "workbench", "authored-map")
-			folder, output := modWindowField(t, e, "folder"), modWindowField(t, e, "output")
-			if folder.TextValue != working || folder.Label != book.Text("editor.mod.folder") {
-				t.Fatalf("working folder %q (%q), want %q (%q)", folder.TextValue, folder.Label, working, book.Text("editor.mod.folder"))
+			working := filepath.Join(mods, "authored-map")
+			if got := f.x.proposedModFolder("authored-map"); got != working {
+				t.Fatalf("proposed mod folder %q, want %q", got, working)
 			}
-			if output.TextValue != mods || output.Label != book.Text("editor.mod.output") {
-				t.Fatalf("Publish folder %q (%q), want %q (%q)", output.TextValue, output.Label, mods, book.Text("editor.mod.output"))
+			idField := modWindowField(t, e, "id")
+			if idField.Label != book.Text("editor.mod.id") {
+				t.Fatalf("id label %q, want %q", idField.Label, book.Text("editor.mod.id"))
 			}
-			if lang == "ru" && (folder.Label == words.For("english").Text("editor.mod.folder") || output.Label == words.For("english").Text("editor.mod.output")) {
+			if lang == "ru" && idField.Label == words.For("english").Text("editor.mod.id") {
 				t.Fatal("the Russian mod window shows the English labels")
 			}
-			if _, err := os.Lstat(filepath.Join(f.profile, "workbench")); !errors.Is(err, os.ErrNotExist) {
-				t.Fatal("showing the proposal made the workbench", err)
+			if _, err := os.Lstat(mods); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("showing the start screen made the mods folder", err)
 			}
 			if dir := os.Getenv("AGAINROM_EDITOR_FRAMES"); dir != "" {
 				pic, _, err := e.HeadlessFrame()
@@ -69,22 +67,18 @@ func TestModWindowProposesTheWorkbenchAndPublishesIntoTheModsFolder(t *testing.T
 					t.Fatal(err)
 				}
 				witness.PNG(t, filepath.Join(dir, "editor-mod-window-proposed-folders-"+lang+".png"), pic)
-				// The fixture font draws no letters: the rows go beside the picture.
 				var rows strings.Builder
 				for _, field := range e.ObjectFields() {
 					fmt.Fprintf(&rows, "%s: %s\n", field.Label, field.TextValue)
 				}
 				writeTestPlayInput(t, filepath.Join(dir, "editor-mod-window-proposed-folders-"+lang+".txt"), []byte(rows.String()))
 			}
-			if got, want := s.ModOutput(), filepath.Join(mods, "mod-authored-map.res"); got != want {
-				t.Fatalf("Publish target %q, want %q", got, want)
-			}
 			if _, err := s.SetWorkspaceField("package", "save", ""); err != nil {
 				t.Fatal(err)
 			}
 			s = e.Document().Edits.(*mapInspectionEdits)
 			if s.inspector.mod == nil || !sameSaveName(s.inspector.mod.dir, working) || !s.inspector.mod.owned {
-				t.Fatalf("Save did not make the proposed working mod: %+v", s.inspector.mod)
+				t.Fatalf("Save did not make the mod in the mods folder: %+v", s.inspector.mod)
 			}
 			if _, err := os.Stat(filepath.Join(working, mod.ManifestName)); err != nil {
 				t.Fatal(err)
@@ -92,27 +86,34 @@ func TestModWindowProposesTheWorkbenchAndPublishesIntoTheModsFolder(t *testing.T
 			if !strings.Contains(s.SaveNote(), book.Text("editor.mod.saved")) {
 				t.Fatalf("Save note %q", s.SaveNote())
 			}
+			listed, err := mod.Scan(mods)
+			if err != nil || len(listed) != 1 || listed[0].Err != nil || listed[0].Manifest.ID != "authored-map" {
+				t.Fatalf("the mods folder lists %+v, %v", listed, err)
+			}
+			published := filepath.Join(f.profile, "published")
+			if got := outputField(s); got != published {
+				t.Fatalf("Publish folder %q, want %q", got, published)
+			}
+			if got, want := s.ModOutput(), filepath.Join(published, "mod-authored-map.res"); got != want {
+				t.Fatalf("Publish target %q, want %q", got, want)
+			}
+			if _, err := os.Lstat(published); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("showing the Publish folder made it", err)
+			}
 			if _, err := s.SetWorkspaceField("package", "publish", ""); err != nil {
 				t.Fatal(err)
 			}
-			file := filepath.Join(mods, "mod-authored-map.res")
+			file := filepath.Join(published, "mod-authored-map.res")
 			if st, err := os.Stat(file); err != nil || !st.Mode().IsRegular() {
 				t.Fatalf("Publish wrote no %s: %v", file, err)
 			}
 			if s.inspector.modOutput != "" || !strings.Contains(s.SaveNote(), book.Text("editor.mod.published")) {
 				t.Fatalf("Publish typed a path or left no receipt: %q %q", s.inspector.modOutput, s.SaveNote())
 			}
-			listed, err := mod.Scan(mods)
-			if err != nil || len(listed) != 1 || listed[0].Err != nil || listed[0].Manifest.ID != "authored-map" {
-				t.Fatalf("the mods folder lists %+v, %v", listed, err)
-			}
-			// The file is there now: Publish asks before it replaces it.
 			var ask *ui.WorkspaceConfirmation
 			if _, err := s.SetWorkspaceField("package", "publish", ""); !errors.As(err, &ask) || ask.Action != "publish-replace" {
 				t.Fatal("a second Publish did not ask Replace", err)
 			}
-			// A path can still be typed, and a blank field returns to the
-			// resolved folder.
 			typed := t.TempDir()
 			if _, err := s.SetWorkspaceField("package", "output", typed); err != nil {
 				t.Fatal(err)
@@ -147,8 +148,9 @@ func TestModWindowProposesNoFolderWindowsCannotKeep(t *testing.T) {
 func TestModWindowSaveRefusesATakenProposedFolder(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		t.Run(lang, func(t *testing.T) {
-			f, _, s := workbenchFixture(t, lang, filepath.Join(t.TempDir(), "mods"))
-			working := filepath.Join(f.profile, "workbench", "authored-map")
+			mods := filepath.Join(t.TempDir(), "mods")
+			f, _, s := workbenchFixture(t, lang, mods)
+			working := filepath.Join(mods, "authored-map")
 			if err := os.MkdirAll(working, 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -164,6 +166,15 @@ func TestModWindowSaveRefusesATakenProposedFolder(t *testing.T) {
 	}
 }
 
+func outputField(s *mapInspectionEdits) string {
+	for _, field := range s.WorkspaceFields("package") {
+		if field.Key == "output" {
+			return field.TextValue
+		}
+	}
+	return ""
+}
+
 // Every refusal Publish had stands when no path is typed.
 func TestModWindowPublishRefusalsStandWithNoPathTyped(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
@@ -174,7 +185,10 @@ func TestModWindowPublishRefusalsStandWithNoPathTyped(t *testing.T) {
 				book := words.For(f.x.archives.Base.Profile.Language)
 				working := filepath.Join(f.profile, "workbench", "authored-map")
 				if kind != "no-copy" {
-					if _, err := s.SetWorkspaceField("package", "save", ""); err != nil {
+					if err := os.MkdirAll(filepath.Dir(working), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := s.SetWorkspaceField("package", "folder", working); err != nil {
 						t.Fatal(err)
 					}
 					s = e.Document().Edits.(*mapInspectionEdits)
@@ -184,17 +198,25 @@ func TestModWindowPublishRefusalsStandWithNoPathTyped(t *testing.T) {
 				case "no-copy":
 					want = book.Text("editor.mod.err.nocopy")
 				case "no-folder":
-					f.x.testPlay.ModsFolder = ""
+					f.x.testPlay.Profile = nil
 					want = book.Text("editor.mod.err.nooutput")
 				case "install":
-					mods = filepath.Join(f.root, "mods")
-					f.x.testPlay.ModsFolder = mods
+					mods = f.root
+					if _, err := s.SetWorkspaceField("package", "output", f.root); err != nil {
+						t.Fatal(err)
+					}
 					want = f.root
 				case "inside":
 					mods = filepath.Join(working, "out")
-					f.x.testPlay.ModsFolder = mods
+					if err := os.Mkdir(mods, 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := s.SetWorkspaceField("package", "output", mods); err != nil {
+						t.Fatal(err)
+					}
 					want = book.Text("editor.mod.err.outputinside")
 				case "taken":
+					mods = filepath.Join(f.profile, "published")
 					if err := os.MkdirAll(filepath.Join(mods, "authored-map"), 0o755); err != nil {
 						t.Fatal(err)
 					}
@@ -243,11 +265,8 @@ func TestModWindowPublishRefusalsStandWithNoPathTyped(t *testing.T) {
 				if _, err := os.Lstat(filepath.Join(mods, "mod-authored-map.res")); !errors.Is(err, os.ErrNotExist) {
 					t.Fatal("a refused Publish left a packed mod", err)
 				}
-				// A refusal and a question not answered make no mods folder.
-				if kind != "taken" {
-					if _, err := os.Lstat(mods); !errors.Is(err, os.ErrNotExist) {
-						t.Fatalf("a refused Publish made the folder %s: %v", mods, err)
-					}
+				if _, err := os.Lstat(filepath.Join(f.profile, "published", "mod-authored-map.res")); !errors.Is(err, os.ErrNotExist) {
+					t.Fatal("a refused Publish left a packed mod in the published folder", err)
 				}
 			})
 		}

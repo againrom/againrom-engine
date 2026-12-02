@@ -16,7 +16,7 @@ func TestModMapsFolderRowHasFocusedLayoutProperties(t *testing.T) {
 	for _, size := range modPageSizes {
 		e := modesWordsEditor(t, "workspace", "en", size)
 		host := e.doc.Edits.(*modesWorkspace)
-		host.overview, host.graph = modesOverview, modesGraph()
+		host.graph = modesGraph()
 		host.actionsOpen = true
 		for i := range 9 {
 			host.actions = append(host.actions, ModMapAction{Label: fmt.Sprintf("map%d.alm: unused", i), Buttons: []ModMapButton{{Caption: "Make mission", Key: "makemission", Value: "x"}, {Caption: "Remove", Key: "removemap", Value: "x"}}})
@@ -30,17 +30,17 @@ func TestModMapsFolderRowHasFocusedLayoutProperties(t *testing.T) {
 	}
 }
 
-// The mod window has no page of the mod's maps: its tabs are the fields, the
-// overview and the graph, while the Open window still lists every map.
+// The mod window has no page of the mod's maps: its tabs are Missions and
+// the graph, while the Open window still lists every map.
 func TestModWindowHasNoMapsTab(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		e, _ := newModesEditor(t, "workspace")
 		e.SetWords(words.For(lang))
 		host := e.doc.Edits.(*modesWorkspace)
-		host.overview, host.graph = modesOverview, modesGraph()
+		host.graph = modesGraph()
 		_ = e.Key("package")
 		s, _, _ := e.modSpec()
-		if len(s.Tabs) != 3 {
+		if len(s.Tabs) != 2 {
 			t.Fatalf("%s tabs %q", lang, s.Tabs)
 		}
 		for _, tab := range s.Tabs {
@@ -169,48 +169,5 @@ func TestOpenMapKeysHaveAHelpLineEach(t *testing.T) {
 		if next, back := count(two); next != 1 || back != 1 {
 			t.Errorf("%s two maps: %d Ctrl+Tab and %d Ctrl+Shift+Tab lines, want one each", lang, next, back)
 		}
-	}
-}
-
-// The overview's Files list is folded when the page opens, its heading says
-// how many files there are, and a click or Enter on the heading unfolds it
-// and folds it again.
-func TestModOverviewFilesListStartsFoldedAndAnswersClickAndEnter(t *testing.T) {
-	lines := func(e *MapEditor) string { return strings.Join(e.PopupLines(), "\n") }
-	e, _ := newModesEditor(t, "workspace")
-	e.doc.Edits.(*modesWorkspace).overview = modesOverview
-	_ = e.Key("package")
-	if got := lines(e); !strings.Contains(got, "Files (2)") || strings.Contains(got, "mod.toml") || !strings.Contains(got, "terrain: data/terrain.toml") {
-		t.Fatalf("the page opens with the files list not folded:\n%s", got)
-	}
-	click := func() {
-		s, _, _ := e.modSpec()
-		l := layoutPopup(s, e.font, e.bodyFont())
-		for _, r := range l.Rows {
-			if r.Index == e.modFoldRow[0] {
-				modesClick(e, center(r.Label))
-				return
-			}
-		}
-		t.Fatal("the Files heading is not laid out")
-	}
-	click()
-	if got := lines(e); !strings.Contains(got, "mod.toml") {
-		t.Fatalf("a click did not unfold the files:\n%s", got)
-	}
-	click()
-	if got := lines(e); strings.Contains(got, "mod.toml") {
-		t.Fatalf("a second click did not fold the files:\n%s", got)
-	}
-	for i := 0; i < 20 && e.obj.focus != len(e.obj.fields)+e.modButtonCount(); i++ {
-		_ = e.Key("tab")
-	}
-	_ = e.Key("enter")
-	if got := lines(e); !strings.Contains(got, "mod.toml") {
-		t.Fatalf("Enter on the heading did not unfold the files:\n%s", got)
-	}
-	_ = e.Key("enter")
-	if got := lines(e); strings.Contains(got, "mod.toml") {
-		t.Fatalf("a second Enter did not fold the files:\n%s", got)
 	}
 }

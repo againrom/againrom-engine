@@ -133,15 +133,13 @@ func (p editorPrompt) fields() bool {
 type editorMode struct {
 	// dialog is the dialogue file the dialog window shows, nil when it shows
 	// message pages or is shut.
-	dialog      *dialogSource
-	modWindow   bool
-	modPage     int          // W's page shown, one of the modPage constants
-	modGridTop  int          // the first row of the mod page's grid that shows
-	modUnfolded map[int]bool // the overview's folded sections that are unfolded, by their place among the folded ones
-	modFoldRow  []int        // the row of each foldable heading of the overview page
-	// modOverviewLinks are the overview's rows that open a page, by row, to
-	// the page each opens.
-	modOverviewLinks map[int]int
+	dialog     *dialogSource
+	modWindow  bool
+	modPage    int // W's page shown, one of the modPage constants
+	modGridTop int // the first row of the mod page's grid that shows
+	// modStatusLinks maps a status note line index to the W page a press on
+	// that line opens.
+	modStatusLinks map[int]int
 	// modChosen is the thing each list page shows, by page, its place among
 	// the page's things; modListRow maps the shown list's rows to theirs.
 	modChosen, modListRow map[int]int

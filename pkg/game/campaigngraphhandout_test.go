@@ -194,7 +194,12 @@ func TestCampaignGraphHandoutsSaveAsTheHandMadeModAndReopen(t *testing.T) {
 				t.Fatal("the save kept the draft dirty")
 			}
 			files[mod.TownsFile] = handoutMade
-			if got := tree(t, dir); !reflect.DeepEqual(files, got) {
+			got := tree(t, dir)
+			if got[editorPackageRecord] == "" {
+				t.Fatal("first save did not write ownership record")
+			}
+			delete(got, editorPackageRecord)
+			if !reflect.DeepEqual(files, got) {
 				t.Fatalf("the save differs from the hand-made mod:\n%s", got[mod.TownsFile])
 			}
 			if want, got := graphLines(page), reopenedGraph(t, dir); !slices.Equal(want, got) {

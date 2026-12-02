@@ -120,6 +120,22 @@ type popupRow struct {
 	// in, at Place counted from the box's corner, instead of on the card: a
 	// matrix row's own controls left of its cells. Its label is not drawn.
 	HeadOf int
+	// Tag is a short inline tag drawn left of Control (such as "EN").
+	// Pair, when set, splits the row's control box into two side-by-side
+	// inputs (such as EN and RU).
+	Tag  string
+	Pair *popupRowPair
+}
+
+// popupRowPair is the second edit input of a side-by-side pair on one row.
+type popupRowPair struct {
+	Value string
+	Edit  *editorTextView
+	Hint  string
+	Tag   string
+	Focus bool
+	Caret int
+	Ink   color.RGBA
 }
 
 // popupHold is what a holding row keeps its place for.
@@ -556,14 +572,15 @@ type popupSpec struct {
 
 // popupRowRect is the geometry of one shown row.
 type popupRowRect struct {
-	Index                int
-	Swatch               image.Rectangle
-	LabelLines           []string
-	LabelCut             bool
-	Rect, Label, Control image.Rectangle
-	Button               image.Rectangle   // the first row button; empty otherwise
-	Buttons              []image.Rectangle // every row button, left to right
-	Off                  []bool            // the row's Disabled buttons
+	Index                          int
+	Swatch                         image.Rectangle
+	LabelLines                     []string
+	LabelCut                       bool
+	Rect, Label, Control, Control2 image.Rectangle
+	Tag, Tag2                      image.Rectangle
+	Button                         image.Rectangle   // the first row button; empty otherwise
+	Buttons                        []image.Rectangle // every row button, left to right
+	Off                            []bool            // the row's Disabled buttons
 	// Grip is a card row's drag handle and Card the card's whole box.
 	Grip, Card image.Rectangle
 	// Help is the row's (?) mark; empty for a row without Help.
@@ -927,7 +944,7 @@ func popupFlowOf(s uiWindow, title, body *text.Font, w, pitch int) popupFlow {
 		}
 		c, _ := popupRowPosition(s, i)
 		labelW := f.columnLabelW[c]
-		if rowHasControl(row) && row.Label != "" && body != nil && body.Advance(row.Label)+8+helpMarkW(row, pitch) > labelW {
+		if rowHasControl(row) && row.Label != "" && body != nil && (body.Advance(row.Label)+8+helpMarkW(row, pitch) > labelW || row.Pair != nil && rowW-labelW-4 < 2*popupFitField) {
 			f.labelOver[i], f.rowExtra[i] = true, 1
 		}
 		bws := rowButtonWidths(s, row, body, pitch)
@@ -1630,6 +1647,23 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 			rr.Help = image.Rect(rr.Label.Max.X-side-2, rr.Label.Min.Y+2, rr.Label.Max.X-2, rr.Label.Min.Y+2+side)
 			rr.Label.Max.X = rr.Help.Min.X - 2
 		}
+		if row.Pair != nil && !rr.Control.Empty() {
+			avail := rr.Control
+			gap := 6
+			half := max(1, (avail.Dx()-gap)/2)
+			tagW := 0
+			if body != nil && (row.Tag != "" || row.Pair.Tag != "") {
+				tagW = max(body.Advance(row.Tag), body.Advance(row.Pair.Tag)) + 4
+				if tagW > half-8 {
+					tagW = max(0, half-8)
+				}
+			}
+			rr.Tag = image.Rect(avail.Min.X, avail.Min.Y, avail.Min.X+tagW, avail.Max.Y)
+			rr.Control = image.Rect(avail.Min.X+tagW, avail.Min.Y, avail.Min.X+half, avail.Max.Y)
+			rightMin := avail.Min.X + half + gap
+			rr.Tag2 = image.Rect(rightMin, avail.Min.Y, rightMin+tagW, avail.Max.Y)
+			rr.Control2 = image.Rect(rightMin+tagW, avail.Min.Y, avail.Max.X, avail.Max.Y)
+		}
 		l.Rows = append(l.Rows, rr)
 		y += rowH
 	}
@@ -2014,15 +2048,17 @@ const (
 	popupClose                    // the close button
 	popupRowLine                  // a row's label or value
 	popupTabPage
-	popupRowHelp    // a row's (?) mark: its help, never its action
-	popupRowControl // a row's control
-	popupRowButton  // a row's own button
-	popupListRow    // a list row
-	popupListBar    // the list's scroll bar
-	popupButton     // a button of the button row
-	popupGridPart   // a grid cell; the index is the cell's
-	popupGridBar    // the grid's scroll bar
-	popupRowGrip    // a card's grip: a drag moves the card
+	popupRowHelp     // a row's (?) mark: its help, never its action
+	popupRowControl  // a row's control
+	popupRowControl2 // a paired row's second control
+	popupRowButton   // a row's own button
+	popupNote        // a line in the popup's status/notes band
+	popupListRow     // a list row
+	popupListBar     // the list's scroll bar
+	popupButton      // a button of the button row
+	popupGridPart    // a grid cell; the index is the cell's
+	popupGridBar     // the grid's scroll bar
+	popupRowGrip     // a card's grip: a drag moves the card
 	popupTab
 	popupSwitchButton // the button row's SwitchButton
 	popupCanvasBox    // a canvas box that takes a press; the index is the box's
@@ -2071,6 +2107,8 @@ func (l popupLayout) hit(p image.Point) (popupPart, int) {
 			return popupRowGrip, r.Index
 		case p.In(r.Control):
 			return popupRowControl, r.Index
+		case p.In(r.Control2):
+			return popupRowControl2, r.Index
 		case p.In(r.Rect):
 			return popupRowLine, r.Index
 		}
@@ -2104,6 +2142,11 @@ func (l popupLayout) hit(p image.Point) (popupPart, int) {
 	}
 	if p.In(l.SwitchButton) {
 		return popupSwitchButton, 0
+	}
+	for i, r := range l.Notes {
+		if p.In(r) {
+			return popupNote, i
+		}
 	}
 	return popupBody, 0
 }
@@ -2392,8 +2435,26 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 			}
 			drawVScrollBar(dst, frames, vScrollBar{Rect: rr.TextBar, Pos: start, Count: len(lines) - visible + 1}.withPointer(pointer, pointerOK))
 		}
+		drawPair := func() {
+			if row.Pair == nil || rr.Control2.Empty() {
+				return
+			}
+			if !rr.Tag.Empty() && row.Tag != "" {
+				bodyText(rr.Tag, row.Tag, ink.Label)
+			}
+			if !rr.Tag2.Empty() && row.Pair.Tag != "" {
+				bodyText(rr.Tag2, row.Pair.Tag, ink.Label)
+			}
+			val2 := row.Pair.Ink
+			if val2 == (color.RGBA{}) {
+				val2 = ink.Value
+			}
+			row2 := popupRow{Kind: popupEdit, Value: row.Pair.Value, Edit: row.Pair.Edit, Hint: row.Pair.Hint, Focus: row.Pair.Focus, Caret: row.Pair.Caret, FitEdit: row.FitEdit}
+			drawEditRow(dst, body, row2, rr.Control2, ink, val2)
+		}
 		if row.Edit != nil {
 			drawEditRow(dst, body, row, rr.Control, ink, value)
+			drawPair()
 			drawRowPictures(dst, body, l, rr, row)
 			for k, b := range rr.Buttons {
 				drawPushButton(dst, body, pushButton{Press: held, Rect: b, Label: rowButtons(s, row)[k], Literal: true, LabelRaise: labelRaise(body), Focus: row.Kind == popupPick && s.Pick.Armed || k < len(row.Armed) && row.Armed[k], Disabled: k < len(row.Disabled) && row.Disabled[k], Hover: pointerOK && pointer.In(b)})
@@ -2429,6 +2490,7 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 			}
 		case popupEdit, popupPick:
 			drawEditRow(dst, body, row, rr.Control, ink, value)
+			drawPair()
 		case popupSwitch:
 			// A long value ends in an ellipsis inside its button.
 			drawPushButton(dst, body, pushButton{Press: held, Rect: rr.Control, Label: editorClip(body, row.Value, rr.Control.Dx()-12), Literal: true, LabelRaise: labelRaise(body), Focus: row.Focus, Hover: pointerOK && pointer.In(rr.Control)})

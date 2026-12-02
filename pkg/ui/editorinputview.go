@@ -93,7 +93,17 @@ func (e *MapEditor) objectInputRows(s popupSpec) popupSpec {
 	if !e.objectTyping() {
 		return s
 	}
-	return e.typedRows(s, func(i int) bool { f, ok := e.obj.rowField[i]; return ok && f == e.obj.focus })
+	s = e.typedRows(s, func(i int) bool { f, ok := e.obj.rowField[i]; return ok && f == e.obj.focus })
+	if m, _ := e.inputModel(); m != nil {
+		for i := range s.Rows {
+			row := &s.Rows[i]
+			if f2, ok := e.obj.rowField2[i]; ok && f2 == e.obj.focus && row.Pair != nil && row.Kind == popupEdit {
+				row.Pair.Edit = e.inputView(editorTextSpan{0, len([]rune(m.Text))}, false)
+				row.Pair.Focus = true
+			}
+		}
+	}
+	return s
 }
 
 func (e *MapEditor) addInputRows(s popupSpec) popupSpec {
@@ -364,19 +374,30 @@ func (e *MapEditor) inputAt(p image.Point, press bool) (*editorTextView, image.R
 		l := layoutPopup(s, e.font, e.bodyFont())
 		for _, rr := range l.Rows {
 			row := s.Rows[rr.Index]
-			field, exists := e.obj.rowField[rr.Index]
-			if !exists || row.Kind != popupEdit && row.Kind != popupMultiline && row.Kind != popupPick {
+			if row.Kind != popupEdit && row.Kind != popupMultiline && row.Kind != popupPick {
 				continue
 			}
-			if !p.In(rr.Control) && (press || field != e.obj.focus) {
-				continue
+			if field, exists := e.obj.rowField[rr.Index]; exists {
+				if p.In(rr.Control) || !press && field == e.obj.focus {
+					if press && field != e.obj.focus {
+						e.obj.focus, e.obj.open = field, -1
+						row.Edit = e.inputView(editorTextSpan{0, len([]rune(e.obj.buf[field]))}, row.Kind == popupMultiline)
+					}
+					if row.Edit != nil {
+						return row.Edit, rr.Control
+					}
+				}
 			}
-			if press && field != e.obj.focus {
-				e.obj.focus, e.obj.open = field, -1
-				row.Edit = e.inputView(editorTextSpan{0, len([]rune(e.obj.buf[field]))}, row.Kind == popupMultiline)
-			}
-			if row.Edit != nil {
-				return row.Edit, rr.Control
+			if field2, exists := e.obj.rowField2[rr.Index]; exists && row.Pair != nil && !rr.Control2.Empty() {
+				if p.In(rr.Control2) || !press && field2 == e.obj.focus {
+					if press && field2 != e.obj.focus {
+						e.obj.focus, e.obj.open = field2, -1
+						row.Pair.Edit = e.inputView(editorTextSpan{0, len([]rune(e.obj.buf[field2]))}, false)
+					}
+					if row.Pair.Edit != nil {
+						return row.Pair.Edit, rr.Control2
+					}
+				}
 			}
 		}
 	}

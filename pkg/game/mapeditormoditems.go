@@ -320,13 +320,12 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		return f
 	}
 	names := func(k, nameKey string) []ui.InspectionField {
-		var fs []ui.InspectionField
-		for _, l := range textLanguages() {
-			f := workspaceText(k+"name."+l, fmt.Sprintf(x.word("editor.items.name"), languageLabel(l)), sets[l][nameKey])
-			f.Meaning = x.word("editor.items.name.help")
-			fs = append(fs, f)
-		}
-		return fs
+		return langTextPair(x.editorTextLanguage(), k+"name", x.word("editor.items.name"), x.word("editor.items.name.help"), func(l string) string {
+			if nameKey == "" {
+				return ""
+			}
+			return sets[l][nameKey]
+		}, 0)
 	}
 	sprite := func(key, rel string, code int64) []ui.InspectionField {
 		f := workspaceText(key+"sprite", x.word("editor.items.sprite"), rel)
@@ -450,6 +449,9 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 			fields = append(fields, f)
 		}
 		fields = append(fields, choice(k+"allow", "editor.items.allow", "editor.items.allow.help", allow, "editor.items.allow.yes", "editor.items.allow.no"))
+		if m.Allow {
+			fields = append(fields, names(k, m.NameKey)...)
+		}
 		name := m.Item
 		if it, ok := installFind(install, m.Item); ok {
 			name = it.shown
@@ -623,8 +625,17 @@ func (s *mapInspectionEdits) itemsEdit(key, value string) (*ui.InspectionDocumen
 		return v - 1, nil
 	}
 	return s.editItems(func(d *mod.ItemData, sets map[string]mod.Strings) error {
-		if lang, ok := strings.CutPrefix(field, "name."); ok && (record == "item" || record == "weapon") {
-			return setItemRowName(d, sets, record, id, lang, value, gone)
+		if lang, ok := strings.CutPrefix(field, "name."); ok {
+			if record == "item" || record == "weapon" {
+				return setItemRowName(d, sets, record, id, lang, value, gone)
+			}
+			if record == "material" {
+				n, err := strconv.Atoi(id)
+				if err != nil || n < 0 || n >= len(d.Materials) || !d.Materials[n].Allow {
+					return gone
+				}
+				return setItemMaterialName(&d.Materials[n], sets, lang, value, gone)
+			}
 		}
 		switch record {
 		case "item":
@@ -787,6 +798,35 @@ func setItemRowName(d *mod.ItemData, sets map[string]mod.Strings, record, id, la
 	return nil
 }
 
+// setItemMaterialName sets the optional override name of material record m in
+// lang; clearing every language clears NameKey.
+func setItemMaterialName(m *mod.ItemMaterial, sets map[string]mod.Strings, lang, value string, gone error) error {
+	if !slices.Contains(textLanguages(), lang) || sets[lang] == nil {
+		return gone
+	}
+	if value == "" {
+		if m.NameKey != "" {
+			delete(sets[lang], m.NameKey)
+			anyText := false
+			for _, l := range textLanguages() {
+				if sets[l][m.NameKey] != "" {
+					anyText = true
+					break
+				}
+			}
+			if !anyText {
+				m.NameKey = ""
+			}
+		}
+		return nil
+	}
+	if m.NameKey == "" {
+		m.NameKey = makeTextKey(sets, "item.material."+m.Item)
+	}
+	sets[lang][m.NameKey] = value
+	return nil
+}
+
 // newItemMaterial is the material record "new.material" adds for the item
 // it, named name: the first tier and material its masks do not allow, the
 // first of each for a weapon row the mod adds or a row that allows them all.
@@ -853,7 +893,7 @@ func (x *MapInspector) setItemMaterial(d *mod.ItemData, n int, field, value stri
 		}
 		m.Allow = v == 0
 		if !m.Allow {
-			m.Sprite, m.Name = "", ""
+			m.Sprite, m.Name, m.NameKey = "", "", ""
 		}
 	case "sprite":
 		m.Sprite = ""
@@ -877,7 +917,7 @@ func switchItemRow(d *mod.ItemData, key string) {
 }
 
 // removeItemRow takes the added row key out of the mod with the changes and
-// material masks that name it; its name's text stays for the texts page.
+// material masks that name it.
 func removeItemRow(d *mod.ItemData, key string) {
 	d.Rows = slices.DeleteFunc(d.Rows, func(r mod.ItemRow) bool { return r.Key == key })
 	d.Weapons = slices.DeleteFunc(d.Weapons, func(w mod.WeaponRow) bool { return w.Key == key })

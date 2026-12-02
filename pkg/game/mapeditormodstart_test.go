@@ -1,0 +1,365 @@
+package game
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"againrom/pkg/mod"
+	"againrom/pkg/modrt"
+	"againrom/pkg/ui"
+)
+
+// Creating a new mod from W's start screen with no map open creates
+// <mods folder>/<id> with mod.toml and .editor-files.json and opens it
+// writable; Close mod returns W to the start screen.
+func TestStartScreenNewModCreatesInModsFolderWithNoMapOpen(t *testing.T) {
+	x, e := noMapEditor(t)
+	mods := filepath.Join(t.TempDir(), "mods")
+	x.testPlay.ModsFolder = mods
+	if err := e.Key("package"); err != nil {
+		t.Fatal(err)
+	}
+	host := x.modHost().(*mapInspectionEdits)
+	if host.ModStatus().Open {
+		t.Fatal("start screen reports a mod open")
+	}
+	fields := host.WorkspaceFields("package")
+	if !slices.ContainsFunc(fields, func(f ui.InspectionField) bool { return f.Key == "newmod" && f.Action }) {
+		t.Fatalf("start screen lacks Create mod action: %+v", fields)
+	}
+	if _, err := host.SetWorkspaceField("package", "id", "fresh-mod"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := host.SetWorkspaceField("package", "title", "Fresh Mod"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := host.SetWorkspaceField("package", "newmod", ""); err != nil {
+		t.Fatalf("Create mod with no map open: %v", err)
+	}
+	dir := filepath.Join(mods, "fresh-mod")
+	if e.Document() != nil || x.mod == nil || !sameSaveName(x.mod.dir, dir) || !x.mod.owned || x.mod.packed {
+		t.Fatalf("after Create mod: doc=%v mod=%+v", e.Document() != nil, x.mod)
+	}
+	if !host.ModStatus().Open {
+		t.Fatal("ModStatus().Open is false after Create mod")
+	}
+	manifest, err := os.ReadFile(filepath.Join(dir, mod.ManifestName))
+	if err != nil || !strings.Contains(string(manifest), `id = "fresh-mod"`) || !strings.Contains(string(manifest), `title = "Fresh Mod"`) {
+		t.Fatalf("mod.toml: %q %v", manifest, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, editorPackageRecord)); err != nil {
+		t.Fatalf("Create mod wrote no %s: %v", editorPackageRecord, err)
+	}
+	// Close mod returns W to the start screen listing the newly created mod.
+	if _, err := host.SetWorkspaceField("package", "closemod", ""); err != nil {
+		t.Fatal(err)
+	}
+	if x.mod != nil || host.ModStatus().Open {
+		t.Fatalf("Close mod left mod open: %+v", x.mod)
+	}
+	listed := host.WorkspaceFields("package")
+	if !slices.ContainsFunc(listed, func(f ui.InspectionField) bool {
+		return f.Key == "folder" && f.Action && sameSaveName(f.TextValue, dir)
+	}) {
+		t.Fatalf("start screen does not list created mod %s: %+v", dir, listed)
+	}
+	if !slices.ContainsFunc(listed, func(f ui.InspectionField) bool {
+		return strings.HasPrefix(f.Key, "start.mod.") && strings.Contains(f.Group, mods)
+	}) {
+		t.Fatalf("start screen mods group does not name %s: %+v", mods, listed)
+	}
+}
+
+// The start screen lists folder mods, packed .res mods, and load refusal lines
+// beside any broken mod in the mods folder.
+func TestStartScreenListsModsAndLoadRefusalLines(t *testing.T) {
+	x, _ := noMapEditor(t)
+	mods := filepath.Join(t.TempDir(), "mods")
+	x.testPlay.ModsFolder = mods
+	// One valid folder mod.
+	valid := writeNamedEditorMod(t, mods, "valid-mod", "")
+	// One packed .res mod.
+	_, raw, err := mod.Pack(snowFieldMod(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	packed := filepath.Join(mods, mod.PackedName("snow-field"))
+	if err := os.WriteFile(packed, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// One broken folder mod whose manifest is invalid.
+	broken := filepath.Join(mods, "broken-mod")
+	writeModText(t, broken, mod.ManifestName, "id = \"wrong-id\"\n")
+
+	host := x.modHost().(*mapInspectionEdits)
+	fields := host.WorkspaceFields("package")
+	rows := map[string]ui.InspectionField{}
+	for _, f := range fields {
+		if strings.HasPrefix(f.Key, "start.mod.") {
+			rows[f.Key] = f
+		}
+	}
+	var hasValid, hasPacked, hasBrokenIssue bool
+	for _, f := range fields {
+		if f.Key != "folder" || !f.Action {
+			continue
+		}
+		row := rows[f.Of]
+		if sameSaveName(f.TextValue, valid) {
+			hasValid = true
+		}
+		if sameSaveName(f.TextValue, packed) && strings.Contains(row.TextValue, x.word("editor.mod.packedtarget")) {
+			hasPacked = true
+		}
+		if sameSaveName(f.TextValue, broken) && len(row.Lines) >= 2 {
+			hasBrokenIssue = true
+		}
+	}
+	if !hasValid || !hasPacked || !hasBrokenIssue {
+		t.Fatalf("start screen list: valid=%v packed=%v brokenIssue=%v fields=%+v", hasValid, hasPacked, hasBrokenIssue, fields)
+	}
+}
+
+// Opening a packed mod-<id>.res asks to unpack into <its folder>/<id>;
+// confirming writes the files, opens the folder writable, leaves the .res
+// intact, and asks before replacing an existing target folder.
+func TestPackedModUnpacksAndAsksBeforeReplacingExistingFolder(t *testing.T) {
+	x, s := contextEditor(t)
+	_, raw, err := mod.Pack(snowFieldMod(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := t.TempDir()
+	packed := filepath.Join(parent, mod.PackedName("snow-field"))
+	if err := os.WriteFile(packed, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(parent, "snow-field")
+
+	d, err := s.SetWorkspaceField("package", "folder-open", packed)
+	var ask *ui.WorkspaceConfirmation
+	if d == nil || !errors.As(err, &ask) || ask.Action != "unpack" {
+		t.Fatalf("open packed: doc=%v err=%v", d != nil, err)
+	}
+	n := d.Edits.(*mapInspectionEdits)
+	if !x.mod.packed {
+		t.Fatal("packed mod not marked packed")
+	}
+	// Confirm unpack: writes target folder, opens it writable, keeps .res intact.
+	d2, err := n.SetWorkspaceField("package", "unpack", "confirmed")
+	if err != nil || d2 == nil {
+		t.Fatalf("unpack: doc=%v err=%v", d2 != nil, err)
+	}
+	if x.mod == nil || x.mod.packed || !x.mod.owned || !sameSaveName(x.mod.dir, target) {
+		t.Fatalf("after unpack: mod=%+v", x.mod)
+	}
+	if _, err := os.Stat(filepath.Join(target, editorPackageRecord)); err != nil {
+		t.Fatalf("unpacked folder lacks %s: %v", editorPackageRecord, err)
+	}
+	if b, err := os.ReadFile(packed); err != nil || !bytes.Equal(b, raw) {
+		t.Fatal("unpack changed or removed the .res file")
+	}
+	// Verify the unpacked folder is writable and saves edits in place.
+	n2 := d2.Edits.(*mapInspectionEdits)
+	if _, err := n2.SetWorkspaceField("package", "title", "Snow Field Unpacked"); err != nil {
+		t.Fatalf("edit unpacked mod: %v", err)
+	}
+	if _, err := n2.SetWorkspaceField("package", "save", ""); err != nil {
+		t.Fatalf("save unpacked mod: %v", err)
+	}
+
+	// Reopening the .res when target already exists asks before replacing it.
+	sentinel := filepath.Join(target, "keep-until-confirmed.txt")
+	writeTestPlayInput(t, sentinel, []byte("keep"))
+	d3, err := n2.SetWorkspaceField("package", "folder-open", packed)
+	if d3 == nil || !errors.As(err, &ask) || ask.Action != "unpack" {
+		t.Fatalf("reopen packed: doc=%v err=%v", d3 != nil, err)
+	}
+	n3 := d3.Edits.(*mapInspectionEdits)
+	_, err = n3.SetWorkspaceField("package", "unpack", "confirmed")
+	if !errors.As(err, &ask) || ask.Action != "unpack-replace" {
+		t.Fatalf("unpack over existing folder did not ask replace: %v", err)
+	}
+	if _, err := os.Stat(sentinel); err != nil {
+		t.Fatal("unpack replaced existing folder before confirmation")
+	}
+	d4, err := n3.SetWorkspaceField("package", "unpack-replace", "confirmed")
+	if err != nil || d4 == nil {
+		t.Fatalf("unpack-replace: doc=%v err=%v", d4 != nil, err)
+	}
+	if x.mod == nil || x.mod.packed || !sameSaveName(x.mod.dir, target) {
+		t.Fatalf("after unpack-replace: mod=%+v", x.mod)
+	}
+	if _, err := os.Stat(sentinel); !os.IsNotExist(err) {
+		t.Fatalf("unpack-replace did not replace old folder contents: %v", err)
+	}
+}
+
+func TestStartScreenFormTypingIsNotUnsavedAndOpeningAModAsksNothing(t *testing.T) {
+	x, e := noMapEditor(t)
+	dir := snowFieldMod(t, nil)
+	x.testPlay.ModsFolder = filepath.Dir(dir)
+	if err := e.Key("package"); err != nil {
+		t.Fatal(err)
+	}
+	host := x.modHost()
+	for key, value := range map[string]string{"id": "typed-id", "title": "Typed"} {
+		if _, err := host.SetWorkspaceField("package", key, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e.Dirty() {
+		t.Fatal("typing in the New mod form marked the editor unsaved")
+	}
+	if _, err := host.SetWorkspaceField("package", "folder", dir); err != nil || x.mod == nil {
+		t.Fatalf("opening a listed mod after typing: %v, open %v", err, x.mod != nil)
+	}
+}
+
+func TestNewModWithAMapOpenAddsTheMapAsItsFirstMission(t *testing.T) {
+	mods := filepath.Join(t.TempDir(), "mods")
+	f, e, s := workbenchFixture(t, "en", mods)
+	for key, value := range map[string]string{"id": "from-map", "title": "From map"} {
+		if _, err := s.SetWorkspaceField("package", key, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.SetWorkspaceField("package", "newmod", ""); err != nil {
+		t.Fatal(err)
+	}
+	if f.x.mod == nil {
+		t.Fatal("New mod opened no mod")
+	}
+	got := tree(t, filepath.Join(mods, "from-map"))
+	if !strings.Contains(got[mod.MissionsFile], "map") || !slices.ContainsFunc(keysOf(got), func(name string) bool { return strings.HasPrefix(name, "maps/") }) {
+		t.Fatalf("the new mod holds %v, missions: %s", keysOf(got), got[mod.MissionsFile])
+	}
+	if e.Dirty() {
+		t.Fatal("the new mod is unsaved after New mod")
+	}
+}
+
+func TestTextFieldsOnScreensAndItemMaterialsShowTheEditorLanguageOnly(t *testing.T) {
+	for _, lang := range []string{"en", "ru"} {
+		other := map[string]string{"en": "ru", "ru": "en"}[lang]
+		t.Run(lang, func(t *testing.T) {
+			x, s, dir := charactersPage(t, lang)
+			if _, err := s.SetWorkspaceField(ui.ModScreensScope, screensAddKey, ""); err != nil {
+				t.Fatal(err)
+			}
+			has := func(key string) (ui.InspectionField, bool) {
+				for _, f := range s.WorkspaceFields(ui.ModScreensScope) {
+					if f.Key == key {
+						return f, true
+					}
+				}
+				return ui.InspectionField{}, false
+			}
+			own, ok := has("screen.0.title." + lang)
+			if _, shown := has("screen.0.title." + other); !ok || shown || own.Pair != "" || own.Tag != strings.ToUpper(lang) {
+				t.Fatalf("screen title fields: own %+v shown %v, other shown %v", own, ok, shown)
+			}
+			if _, err := s.SetWorkspaceField(ui.ModScreensScope, "screen.0.title."+lang, "Chronicle "+lang); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.SetWorkspaceField(ui.ModItemsScope, itemsNewMaterial, installValue(t, x, "Soft Mail")); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.SetWorkspaceField(ui.ModItemsScope, "material.0.sprite", facePNGSized(t, 16, 16)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.SetWorkspaceField(ui.ModItemsScope, "material.0.name."+lang, "Star Mail "+lang); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.SaveIntoMod(); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(mod.StringsFile(lang))))
+			if err != nil || !strings.Contains(string(got), "Chronicle "+lang) || !strings.Contains(string(got), "Star Mail "+lang) {
+				t.Fatalf("%s strings: %v: %s", lang, err, got)
+			}
+			if b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(mod.StringsFile(other)))); err == nil && strings.Contains(string(b), "Chronicle") {
+				t.Fatalf("the %s strings hold the %s text: %s", other, lang, b)
+			}
+		})
+	}
+}
+
+func TestRussianOnlyMaterialNameLoadsOnBothBases(t *testing.T) {
+	x, s, dir := charactersPage(t, "ru")
+	if _, err := s.SetWorkspaceField(ui.ModItemsScope, itemsNewMaterial, installValue(t, x, "Soft Mail")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField(ui.ModItemsScope, "material.0.sprite", facePNGSized(t, 16, 16)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField(ui.ModItemsScope, "material.0.name.ru", "Мягкая кольчуга"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := mod.Resolve(filepath.Dir(dir), []string{filepath.Base(dir)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, base := range []string{"rom1-en", "rom1-ru"} {
+		res, err := modrt.Load(entries, base, nil, modrt.Options{})
+		if err != nil {
+			t.Fatalf("%s: %v", base, err)
+		}
+		if len(res.Items.Materials) != 1 || res.Items.Materials[0].Name != "Мягкая кольчуга" {
+			t.Fatalf("%s materials %+v", base, res.Items.Materials)
+		}
+	}
+}
+
+// Creating a new mod or unpacking a packed .res into a forbidden install
+// subdirectory is still refused by the install guard.
+func TestInstallGuardRefusesNewModAndUnpackInsideInstall(t *testing.T) {
+	install, _, s := modInstallFixture(t, "")
+	sub := filepath.Join(install, "sub")
+	if err := os.Mkdir(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// Refuses New mod when mods folder points to a non-admitted install folder.
+	s.inspector.testPlay.ModsFolder = sub
+	if _, err := s.SetWorkspaceField("package", "id", "blocked-mod"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField("package", "title", "Blocked"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField("package", "newmod", ""); !errors.Is(err, errWriteUnderInstall) {
+		t.Fatalf("New mod inside install: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sub, "blocked-mod")); !os.IsNotExist(err) {
+		t.Fatalf("refused New mod created %v", err)
+	}
+	// Refuses unpacking a packed .res sitting inside a non-admitted install folder.
+	_, raw, err := mod.Pack(snowFieldMod(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	packed := filepath.Join(sub, mod.PackedName("snow-field"))
+	if err := os.WriteFile(packed, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d, err := s.SetWorkspaceField("package", "folder-open", packed)
+	var ask *ui.WorkspaceConfirmation
+	if d == nil || !errors.As(err, &ask) || ask.Action != "unpack" {
+		t.Fatalf("open packed in install: doc=%v err=%v", d != nil, err)
+	}
+	n := d.Edits.(*mapInspectionEdits)
+	if _, err := n.SetWorkspaceField("package", "unpack", "confirmed"); !errors.Is(err, errWriteUnderInstall) {
+		t.Fatalf("unpack inside install: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sub, "snow-field")); !os.IsNotExist(err) {
+		t.Fatalf("refused unpack created %v", err)
+	}
+}

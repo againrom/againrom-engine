@@ -228,7 +228,7 @@ func TestModCharactersPageFieldsHavePlainLabelsAndHints(t *testing.T) {
 		addCharacter(t, s, "new")
 		addCharacter(t, s, "change")
 		fields = append(fields, s.WorkspaceFields(ui.ModCharactersScope)...)
-		for _, key := range []string{"begin", "new", "change", "cancel", "character.0.name.en", "character.0.name.ru", "character.0.face", "character.0.remove", "character.1.name.en", "character.1.name.ru", "character.1.face", "character.1.remove"} {
+		for _, key := range []string{"begin", "new", "change", "cancel", "character.0.name." + lang, "character.0.face", "character.0.remove", "character.1.name." + lang, "character.1.face", "character.1.remove"} {
 			if !slices.ContainsFunc(fields, func(f ui.InspectionField) bool { return f.Key == key }) {
 				t.Errorf("%s: no field %s checked", lang, key)
 			}

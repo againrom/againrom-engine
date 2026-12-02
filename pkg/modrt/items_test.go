@@ -105,15 +105,15 @@ func TestDataLoadRefusesOtherFilesAndSecondLoads(t *testing.T) {
 	check("def init(game, settings):\n    game.data.nothing()\n", "nothing")
 }
 
-func TestItemRussianTextFallsBackToEnglishAndTheEnglishBaseIgnoresRussian(t *testing.T) {
+func TestItemRussianTextFallsBackToEnglishAndEnglishTextToAnyLanguage(t *testing.T) {
 	files := map[string]string{"data/items.toml": itemRowSrc, "text/en/strings.toml": "\"item.a\" = \"A\"\n"}
 	res, err := loadItemMod(t, "rom1-ru", files)
 	if err != nil || res.Items.Rows[0].Name != "A" {
 		t.Fatalf("%v %+v", err, res.Items)
 	}
 	files = map[string]string{"data/items.toml": itemRowSrc, "text/ru/strings.toml": "\"item.a\" = \"Б\"\n"}
-	if _, err := loadItemMod(t, "rom1-en", files); err == nil || !strings.Contains(err.Error(), `text key "item.a" is not in text/en/strings.toml`) {
-		t.Fatalf("an English game read Russian text: %v", err)
+	if res, err := loadItemMod(t, "rom1-en", files); err != nil || res.Items.Rows[0].Name != "Б" {
+		t.Fatalf("an English game with Russian text only: %v %+v", err, res.Items)
 	}
 }
 

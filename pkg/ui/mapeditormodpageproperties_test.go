@@ -7,20 +7,22 @@ import (
 	"testing"
 )
 
-// countedOverview is an overview whose count lines open their pages, with
-// the game's check folded under its heading.
-var countedOverview = ModOverviewPage{Sections: []ModOverviewSection{
-	{Heading: "What the mod changes", Lines: []string{"Terrain: 1", "Texts: 1", "Missions: 1"}, Pages: []string{ModTerrainScope, ModTextsScope, ModMissionsPage}},
-	{Heading: "Check details", Lines: []string{"1 mod(s) active on rom1-en"}, Fold: true},
-}}
+// warnedStatus has status-line warnings that jump to their pages.
+var warnedStatus = ModStatus{
+	Open: true,
+	Warnings: []ModStatusLine{
+		{Text: "Terrain warning", Page: ModTerrainScope},
+		{Text: "Missions warning", Page: ModMissionsPage},
+	},
+}
 
-// pagesEditor is answersEditor with the counted overview and a mission name
-// longer than its row.
+// pagesEditor is answersEditor with status warnings and a mission name longer
+// than its row.
 func pagesEditor(t *testing.T, lang string) (*MapEditor, *modesCalls) {
 	t.Helper()
 	e, calls := answersEditor(t, lang)
 	host := e.doc.Edits.(everyPageHost)
-	host.overview = countedOverview
+	host.status = warnedStatus
 	for i := range host.fields {
 		if host.fields[i].Key == "source" {
 			host.fields[i].Choices[0].Label = strings.Repeat("The long road over the northern pass ", 8) + "(25)"
@@ -47,8 +49,8 @@ func TestModPagesHaveTheirLayoutPropertiesOnTheTargetScreen(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		e, _ := pagesEditor(t, lang)
 		pages := e.modPages()
-		if len(pages) != 8 {
-			t.Fatalf("%s: W shows %d pages, want 8: %v", lang, len(pages), pages)
+		if len(pages) != 6 {
+			t.Fatalf("%s: W shows %d pages, want 6: %v", lang, len(pages), pages)
 		}
 		for k, n := range pages {
 			e.turnModPage(k)
@@ -57,10 +59,9 @@ func TestModPagesHaveTheirLayoutPropertiesOnTheTargetScreen(t *testing.T) {
 	}
 }
 
-// A press through the input path on each tab shows its page; on an
-// overview count line opens the page it counts; on a list row chooses that
-// thing; on a Texts language row's Delete reaches the host with that
-// language's text.
+// A press through the input path on each tab shows its page; on a status-line
+// warning jumps to its page; on a list row chooses that thing; on a paired
+// EN/RU row edits the Russian input directly.
 func TestModPagesAnswerPressesThroughTheInputPath(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		e, calls := pagesEditor(t, lang)
@@ -79,22 +80,22 @@ func TestModPagesAnswerPressesThroughTheInputPath(t *testing.T) {
 		for _, want := range []struct {
 			line string
 			page int
-		}{{"Terrain: 1", modPageTerrain}, {"Texts: 1", modPageTexts}, {"Missions: 1", modPageFields}} {
-			turnTo(t, e, modPageOverview)
+		}{{"Terrain warning", modPageTerrain}, {"Missions warning", modPageFields}} {
+			turnTo(t, e, modPageItems)
 			s, l := modLayout(t, e)
 			pressed := false
-			for _, r := range l.Rows {
-				if s.Rows[r.Index].Kind == popupLink && s.Rows[r.Index].Tip == want.line {
-					modesClick(e, boxMidpoint(r.Label))
+			for i, rect := range l.Notes {
+				if i < len(s.Notes) && strings.Contains(s.Notes[i], want.line) {
+					modesClick(e, boxMidpoint(rect))
 					pressed = true
 					break
 				}
 			}
 			if !pressed {
-				t.Fatalf("%s: the overview has no link %q: %+v", lang, want.line, s.Rows)
+				t.Fatalf("%s: the status line lacks %q: %+v", lang, want.line, s.Notes)
 			}
 			if e.modPage != want.page {
-				t.Errorf("%s: the link %q shows page %d, want %d", lang, want.line, e.modPage, want.page)
+				t.Errorf("%s: warning %q shows page %d, want %d", lang, want.line, e.modPage, want.page)
 			}
 		}
 
@@ -110,7 +111,7 @@ func TestModPagesAnswerPressesThroughTheInputPath(t *testing.T) {
 		if !pressed {
 			t.Fatalf("%s: the Items list has no row Weapon Pike: %+v", lang, s.Rows)
 		}
-		s, _ = modLayout(t, e)
+		s, l = modLayout(t, e)
 		chosen := ""
 		for _, r := range s.Rows {
 			if r.Column == 1 && len(r.Buttons) > 0 {
@@ -121,22 +122,23 @@ func TestModPagesAnswerPressesThroughTheInputPath(t *testing.T) {
 		if chosen != "Weapon Pike" {
 			t.Errorf("%s: after a press on its list row the chosen thing is %q", lang, chosen)
 		}
-
-		turnTo(t, e, modPageTexts)
-		s, l = modLayout(t, e)
-		pressed = false
+		// Click the RU side of the paired name input and accept an edit.
+		edited := false
 		for _, r := range l.Rows {
-			if row := s.Rows[r.Index]; strings.HasPrefix(row.Label, "Russian") && len(r.Buttons) == 1 {
-				modesClick(e, boxMidpoint(r.Buttons[0]))
-				pressed = true
+			if !r.Control2.Empty() {
+				modesClick(e, boxMidpoint(r.Control2))
+				_ = e.Key("clear")
+				e.TextInput("Pika")
+				_ = e.Key("enter")
+				edited = true
 				break
 			}
 		}
-		if !pressed {
-			t.Fatalf("%s: the Russian row of the text has no Delete: %+v", lang, s.Rows)
+		if !edited {
+			t.Fatalf("%s: Items has no paired EN/RU row", lang)
 		}
-		if got := strings.Join(calls.lines, "\n"); !strings.Contains(got, "drop.ru:greet") || strings.Contains(got, "drop.en:greet") {
-			t.Errorf("%s: Delete on the Russian row ran: %s", lang, got)
+		if got := strings.Join(calls.lines, "\n"); !strings.Contains(got, "weapon.pike.name.ru") {
+			t.Errorf("%s: paired RU input ran: %s", lang, got)
 		}
 	}
 }

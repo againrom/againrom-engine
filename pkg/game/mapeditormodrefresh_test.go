@@ -3,18 +3,15 @@ package game
 import (
 	"image/color"
 	"path/filepath"
-	"slices"
-	"strings"
 	"testing"
 
 	"againrom/pkg/mod"
 )
 
-// A speaker added to a mod that had none shows in the overview's file list
-// at once, as a fresh open of the folder shows it.
+// A speaker added to a mod that had none writes data/speakers.toml and keeps
+// the mod's status matching a fresh open of the folder.
 func TestEditorOverviewListsTheSpeakerJustAdded(t *testing.T) {
 	_, s, dir := modSpeakerEditor(t)
-	x := s.inspector
 	pngFile := filepath.Join(t.TempDir(), "face.png")
 	speakerPNG(t, pngFile, color.RGBA{R: 10, G: 200, B: 30, A: 255})
 	if _, err := s.AddSpeaker(speakerLady, "Lady", pngFile); err != nil {
@@ -27,17 +24,13 @@ func TestEditorOverviewListsTheSpeakerJustAdded(t *testing.T) {
 	if err := cold.inspector.SetMod(dir); err != nil {
 		t.Fatal(err)
 	}
-	for _, heading := range []string{"editor.mod.overview.kinds", "editor.mod.overview.files"} {
-		got := overviewLines(s.ModOverview(), x.word(heading))
-		want := overviewLines(cold.ModOverview(), x.word(heading))
-		if !slices.Equal(got, want) {
-			t.Errorf("%s after the add:\n%s\nfresh open:\n%s", heading, strings.Join(got, "\n"), strings.Join(want, "\n"))
-		}
+	got, want := s.ModStatus(), cold.ModStatus()
+	// The fresh editor's install lacks the mission's map, so only the open state and ID compare.
+	if got.Open != want.Open || got.Packed != want.Packed || got.ID != want.ID {
+		t.Errorf("status after add %+v, fresh open %+v", got, want)
 	}
-	// Speakers have no page of W, so no count line names them; the mod's
-	// folded file list does.
-	if files := overviewLines(s.ModOverview(), x.word("editor.mod.overview.files")); !slices.ContainsFunc(files, func(l string) bool { return strings.Contains(l, mod.SpeakersFile) }) {
-		t.Errorf("no speakers file: %v", files)
+	if _, ok := s.workspace.Project.Files[mod.SpeakersFile]; !ok {
+		t.Errorf("project lacks %s", mod.SpeakersFile)
 	}
 }
 

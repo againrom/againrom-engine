@@ -43,19 +43,23 @@ func hostFolderName(id string) bool {
 	return !strings.HasSuffix(id, ".") && !namefold.WindowsReserved(id)
 }
 
-// proposedModFolder is the working folder the mod window proposes for a mod
-// that has none yet: the folder id of the profile's workbench. It makes no
-// folder, and answers none without a player profile or an id that can name a
-// folder on every host.
+// modsFolder is the mods folder the game reads, empty when none is configured.
+func (x *MapInspector) modsFolder() string {
+	if x.testPlay == nil {
+		return ""
+	}
+	return strings.TrimSpace(x.testPlay.ModsFolder)
+}
+
+// proposedModFolder is the folder where a new mod is made: <mods folder>/<id>.
+// It makes no folder, and answers none without a mods folder or an id that can
+// name a folder on every host.
 func (x *MapInspector) proposedModFolder(id string) string {
-	if x.testPlay == nil || x.testPlay.Profile == nil || !mod.ValidID(id) || !hostFolderName(id) {
+	mods := x.modsFolder()
+	if mods == "" || !mod.ValidID(id) || !hostFolderName(id) {
 		return ""
 	}
-	profile, err := x.testPlay.Profile()
-	if err != nil || profile.Directory == "" {
-		return ""
-	}
-	return filepath.Join(profile.Directory, editorWorkbenchFolder, id)
+	return filepath.Join(mods, id)
 }
 
 // modWriteGrants admits a mod's writes, with the programs inside an install,
@@ -103,30 +107,59 @@ func (x *MapInspector) modWriteGrants() []*runtimeProfileAccess {
 	return append(grants, grant)
 }
 
-// makeWorkbench makes the profile's workbench when dir is a proposed working
-// folder, so the folder a new mod is saved into has its parent.
-func (x *MapInspector) makeWorkbench(dir string) {
+// ensureProposedParent creates the resolved mods folder when dir is a proposed
+// new mod folder and the mods folder does not exist yet, after checking the
+// install write fence.
+func (x *MapInspector) ensureProposedParent(dir string) error {
 	want := x.proposedModFolder(filepath.Base(dir))
-	if want != "" && namefold.HostEqual(filepath.Clean(want), filepath.Clean(dir)) {
-		x.profileFolder(editorWorkbenchFolder)
+	if want == "" || !namefold.HostEqual(filepath.Clean(want), filepath.Clean(dir)) {
+		return nil
 	}
+	mods := filepath.Dir(want)
+	if _, err := os.Lstat(mods); !errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	parent, err := editorPhysicalDirectory(filepath.Dir(mods))
+	if err != nil {
+		return err
+	}
+	root := ""
+	if x.archives != nil {
+		root = x.archives.Root
+	}
+	grants := x.modWriteGrants()
+	target := filepath.Join(parent, filepath.Base(mods))
+	if err := fenceEditorWrite(root, target, "Save mod package", grants...); err != nil {
+		return err
+	}
+	if err := os.Mkdir(target, 0o755); err != nil && !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	return nil
 }
 
+// editorPublishedFolder is the profile folder Publish writes into when no path is typed.
+const editorPublishedFolder = "published"
+
 // publishFolder is the folder Publish writes the packed mod into: the one
-// typed in the mod window, else the mods folder the editor's program
-// resolved, which the starter and the game read. typed tells them apart.
+// typed in the mod window, else the profile's published folder, which Publish
+// makes on first use. typed tells them apart.
 func (x *MapInspector) publishFolder() (dir string, typed bool) {
 	if x.modOutput != "" {
 		return x.modOutput, true
 	}
-	if x.testPlay == nil {
+	if x.testPlay == nil || x.testPlay.Profile == nil {
 		return "", false
 	}
-	return strings.TrimSpace(x.testPlay.ModsFolder), false
+	profile, err := x.testPlay.Profile()
+	if err != nil || profile.Directory == "" {
+		return "", false
+	}
+	return filepath.Join(profile.Directory, editorPublishedFolder), false
 }
 
 // setPublishFolder takes in the Publish folder field. A blank value, or the
-// resolved mods folder itself, returns Publish to the resolved folder; any
+// resolved mods folder itself, returns Publish to the published folder; any
 // other must be an existing folder.
 func (x *MapInspector) setPublishFolder(value string) error {
 	value = strings.TrimSpace(value)
@@ -142,22 +175,18 @@ func (x *MapInspector) setPublishFolder(value string) error {
 	return nil
 }
 
-// resolvedPublishFolder is the physical folder Publish writes into and makes
-// nothing. A typed folder must exist. The resolved mods folder may be absent:
-// then it is its physical parent with its name, absent is set, and Publish
-// makes it only when it writes the packed mod.
-func (x *MapInspector) resolvedPublishFolder() (out string, absent bool, err error) {
+// resolvedPublishFolder is the physical folder Publish writes into, and the
+// grant that admits the published folder, which it makes when absent.
+func (x *MapInspector) resolvedPublishFolder() (out string, grant *runtimeProfileAccess, err error) {
 	dir, typed := x.publishFolder()
 	if dir == "" {
-		return "", false, errors.New(x.word("editor.mod.err.nooutput"))
+		return "", nil, errors.New(x.word("editor.mod.err.nooutput"))
 	}
-	if _, err := os.Lstat(dir); !typed && errors.Is(err, os.ErrNotExist) {
-		parent, err := editorPhysicalDirectory(filepath.Dir(dir))
-		if err != nil {
-			return "", false, err
+	if !typed {
+		if dir, grant = x.profileFolder(editorPublishedFolder); dir == "" {
+			return "", nil, errors.New(x.word("editor.mod.err.nooutput"))
 		}
-		return filepath.Join(parent, filepath.Base(dir)), true, nil
 	}
 	out, err = editorPhysicalDirectory(dir)
-	return out, false, err
+	return out, grant, err
 }

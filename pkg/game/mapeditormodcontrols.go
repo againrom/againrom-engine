@@ -44,6 +44,18 @@ func isModMapKey(key string) bool {
 }
 
 func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDocument, bool, error) {
+	if key == "newmod" {
+		d, err := s.createNewMod()
+		return d, true, err
+	}
+	if key == "closemod" {
+		d, err := s.closeMod(false)
+		return d, true, err
+	}
+	if key == "unpack" || key == "unpack-replace" {
+		d, err := s.unpackMod(key, value)
+		return d, true, err
+	}
 	if key == "publish" || key == "publish-save" || key == "publish-replace" {
 		return nil, true, s.publishEditorMod(key, value)
 	}

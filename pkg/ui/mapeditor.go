@@ -244,6 +244,11 @@ type InspectionField struct {
 	// own.
 	CellPair string `json:",omitempty"`
 	CellOwn  bool   `json:",omitempty"`
+	// Pair, on a text field of W, names the key of a companion text field
+	// shown side by side on the same row; Tag labels each input (such as EN
+	// and RU).
+	Pair string `json:",omitempty"`
+	Tag  string `json:",omitempty"`
 }
 
 // InspectionChoice is one value a field can take; Label is in the font's bytes.

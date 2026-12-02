@@ -644,19 +644,20 @@ func (e *MapEditor) commandSetMapField(f mapField) (editorChange, error) {
 		}
 		next, err = host.SetWorkspaceField(f.Scope, f.Key, f.Value)
 	}
-	if err != nil {
+	var ask *WorkspaceConfirmation
+	if err != nil && !(next != nil && errors.As(err, &ask)) {
 		return editorChange{}, err
 	}
 	if next != nil && e.doc != nil && next.Edits != e.doc.Edits {
-		if err := checkOpened(next); err != nil {
-			return editorChange{}, err
+		if checkErr := checkOpened(next); checkErr != nil {
+			return editorChange{}, checkErr
 		}
 		if _, ok := e.mapSet(); ok && f.Scope == "package" && (f.Key == "source" || f.Key == "map") {
 			// Another mission's map opens beside the open maps.
-			if err := e.addOpenMap(next); err != nil {
-				return editorChange{}, err
+			if addErr := e.addOpenMap(next); addErr != nil {
+				return editorChange{}, addErr
 			}
-			return editorChange{doc: next}, nil
+			return editorChange{doc: next}, err
 		}
 		// Another mod opened: its map is the one map open.
 		e.openMaps, e.shownMap, e.leaveQueue = nil, 0, nil
@@ -666,15 +667,19 @@ func (e *MapEditor) commandSetMapField(f mapField) (editorChange, error) {
 	if e.doc == nil {
 		// With no map open, a mod that names a mission opens its map.
 		if next == nil {
-			return editorChange{}, nil
-		}
-		if err := checkOpened(next); err != nil {
 			return editorChange{}, err
 		}
+		if checkErr := checkOpened(next); checkErr != nil {
+			return editorChange{}, checkErr
+		}
 		e.showOpened(next)
-		return editorChange{doc: next}, nil
+		return editorChange{doc: next}, err
 	}
-	return e.adopted(next, nil)
+	change, adoptErr := e.adopted(next, nil)
+	if adoptErr != nil {
+		return editorChange{}, adoptErr
+	}
+	return change, err
 }
 
 // wholeMap is a whole-map redraw: heights when Heights, else terrain.
@@ -1481,7 +1486,7 @@ func (e *MapEditor) decodeMapField(raw json.RawMessage) (mapField, error) {
 // packageWindowOnly are the mod package fields set_map_field leaves to the
 // window: the working folder, the output folder and the project's mission
 // choice open or switch what the window edits, not a value of the package.
-var packageWindowOnly = map[string]bool{"folder": true, "folder-open": true, "output": true, "source": true, "map": true}
+var packageWindowOnly = map[string]bool{"folder": true, "folder-open": true, "newmod": true, "closemod": true, "unpack": true, "unpack-replace": true, "output": true, "source": true, "map": true}
 
 func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {
 	a, err := decodeArgs[struct {

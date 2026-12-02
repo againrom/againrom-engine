@@ -117,9 +117,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 	}
 	out = append(out, x.modLine("off", x.word(off)))
 	for _, key := range []string{missionTitleKey, missionBriefKey} {
-		if f, ok := s.missionTextField(key); ok {
-			out = append(out, f)
-		}
+		out = append(out, s.missionTextFields(key)...)
 	}
 	for n, g := range p.Party {
 		prefix := fmt.Sprintf("party.%d.", n)

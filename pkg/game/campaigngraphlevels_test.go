@@ -78,9 +78,9 @@ func TestCampaignGraphStandsByTensInKindColoursWithFilms(t *testing.T) {
 			films []string
 			mod   string
 		}{
-			{"films", []string{"start/01.smk", "m10/01.smk"}, ""},
-			{"no-films", []string{"intro/01.smk"}, ""},
-			{"mod", []string{"start/01.smk", "m10/01.smk"}, graphModMissions},
+			// W with no mod open is the start screen, so every case opens a mod.
+			{"films", []string{"start/01.smk", "m10/01.smk"}, graphModMissions},
+			{"no-films", []string{"intro/01.smk"}, graphModMissions},
 		} {
 			t.Run(lang+"-"+tc.name, func(t *testing.T) {
 				f, e := graphFixtureDrawn(t, entry, nil, graphFrameFont(), tc.films, names)

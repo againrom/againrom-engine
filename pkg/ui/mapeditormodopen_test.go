@@ -32,21 +32,24 @@ func modOpenEditor(t *testing.T, path string, err error) (*MapEditor, *modesCall
 	return e, calls, requests
 }
 
-// W's Open mod button, by key and by click, asks the host's path window for a
-// mod.toml or a packed .res and sends the chosen path down the folder field's
-// route; with unsaved changes that route asks the shared question first.
+// W's Open other button on the start screen, by key and by click, asks the
+// host's path window for a mod.toml or a packed .res and sends the chosen path
+// down the folder field's route; with unsaved changes that route asks the
+// shared question first.
 func TestModWindowOpenButtonSendsTheChosenModDownTheFolderRoute(t *testing.T) {
 	chosen := filepath.Join(t.TempDir(), "other-mod", "mod.toml")
 	for _, door := range []string{"key", "click", "unsaved"} {
 		e, calls, requests := modOpenEditor(t, chosen, nil)
+		ws := e.doc.Edits.(*modesWorkspace)
+		ws.status = ModStatus{Open: false}
 		if door == "unsaved" {
-			e.doc.Edits.(*modesWorkspace).leave = &WorkspaceLeave{Folder: chosen}
+			ws.leave = &WorkspaceLeave{Folder: chosen}
 		}
 		if door == "click" {
 			s, _, _ := e.modSpec()
-			modesClick(e, center(layoutPopup(s, e.font, e.bodyFont()).Buttons[modButtonIndex("open")]))
+			modesClick(e, center(layoutPopup(s, e.font, e.bodyFont()).Buttons[e.modButtonIndex("open")]))
 		} else if !e.FocusModField("open") || e.Key("enter") != nil {
-			t.Fatal("W has no Open mod button")
+			t.Fatal("W has no Open other button")
 		}
 		finishEditorDialog(t, e)
 		r := <-requests
@@ -139,8 +142,9 @@ func TestModWindowOpenWithoutAPathWindowAsksForTheTypedPath(t *testing.T) {
 			e, _ = newModesEditor(t, "workspace")
 			_ = e.Key("package")
 		}
+		e.doc.Edits.(*modesWorkspace).status = ModStatus{Open: false}
 		if !e.FocusModField("open") || e.Key("enter") != nil {
-			t.Fatal("W has no Open mod button")
+			t.Fatal("W has no Open other button")
 		}
 		finishEditorDialog(t, e)
 		if e.obj.focus >= len(e.obj.fields) || e.obj.fields[e.obj.focus].Key != "folder" {
@@ -355,8 +359,7 @@ func TestModWindowOpenAppliesATypedFieldAndAsksAboutUnsavedChanges(t *testing.T)
 		t.Fatal("W has no name field")
 	}
 	e.TextInput("Typed")
-	s, _, _ := e.modSpec()
-	modesClick(e, center(layoutPopup(s, e.font, e.bodyFont()).Buttons[modButtonIndex("open")]))
+	updateEditorKeys(t, e, ebiten.KeyControl, ebiten.KeyO)
 	finishEditorDialog(t, e)
 	if !asked(e) || !e.prompt.then.workspace {
 		t.Fatalf("no unsaved-changes question: %v", calls.lines)

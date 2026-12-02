@@ -134,6 +134,11 @@ func TestCampaignGraphSavesReopensAndPlaysTheInsertedMission(t *testing.T) {
 				t.Fatalf("written rows:\n%s\nwant:\n%s\n%v", b, want, err)
 			}
 			before[mod.MissionsFile] = want
+			// The first save of an unowned folder adds the editor's record.
+			if tree(t, dir)[editorPackageRecord] == "" {
+				t.Fatal("first save did not write the ownership record")
+			}
+			before[editorPackageRecord] = tree(t, dir)[editorPackageRecord]
 			if !reflect.DeepEqual(before, tree(t, dir)) {
 				t.Fatal("save changed unrelated files")
 			}
@@ -221,6 +226,10 @@ func TestCampaignGraphEachFieldSavesAndReopens(t *testing.T) {
 					t.Fatal("save did not checkpoint")
 				}
 				files[mod.MissionsFile] = graphEditableRows + edit.suffix
+				if tree(t, dir)[editorPackageRecord] == "" {
+					t.Fatal("first save did not write the ownership record")
+				}
+				files[editorPackageRecord] = tree(t, dir)[editorPackageRecord]
 				if !reflect.DeepEqual(files, tree(t, dir)) {
 					t.Fatalf("save differs from hand-made row:\n%s", tree(t, dir)[mod.MissionsFile])
 				}

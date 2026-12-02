@@ -20,8 +20,6 @@ func (h labelsHost) WorkspaceFields(scope string) []InspectionField {
 		return InspectionField{Key: key, Label: b.Text(id), Meaning: b.Text(id + ".hint"), Text: true}
 	}
 	switch scope {
-	case ModTextsScope:
-		return []InspectionField{field("new", "editor.texts.new")}
 	case ModItemsScope:
 		return []InspectionField{field("name", "editor.items.name")}
 	}

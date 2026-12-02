@@ -101,7 +101,7 @@ not `./assets/items/a.png`); the other values are read as their clean path.
 A mod's own pictures and descriptions belong under `assets/<kind>/`:
 `assets/items/`, `assets/bodies/`, `assets/speakers/`, `assets/towns/`. A file a row
 names from another place still loads, plays and packs. `againrom -check` and the map
-editor's overview of the mod print two warnings about these files:
+editor's mod status line report two warnings about these files:
 
 ```text
 warning: mod "east": data/items.toml:7: sprite art/pike.png uses an old path; use assets/items/<name>.png
@@ -130,8 +130,8 @@ kind, and a file the game would refuse is refused there, with the same message:
 The import is one undo step and writes nothing: the file is a draft of the project,
 and Ctrl+S writes it with the rest of the mod. Undo takes the draft away; after a
 save, undo and another Ctrl+S remove the file from the folder. When the mod already
-holds a file of that name, the editor asks before it replaces it. A packed mod and
-an imported read-only mod take no import.
+holds a file of that name, the editor asks before it replaces it. A packed mod
+takes no import until unpacked.
 
 Adding a speaker in the editor is this import: the face is copied to
 `assets/speakers/<id>.png`. Pages for the other kinds beyond Towns, Bodies, Companions,
@@ -2822,7 +2822,28 @@ it. Pages use UTF-8; an unrepresentable character or an oversized page is
 refused with the entered text retained. Map, page and route changes share
 Undo/Redo. Saving only an ALM refuses unsaved page or route changes.
 
-W opens the mod window. Its left column holds the working folder, ID, name,
+W opens the mod window. With no mod open it shows the start screen: New mod
+creates `<mods folder>/<id>` with `mod.toml` immediately (no open map needed),
+the list beside it shows every folder mod and packed `mod-<id>.res` in the mods
+folder together with any load refusal line (the start screen shows load
+refusals only, no page warnings), and Open other opens any mod through
+the file dialog. With a mod open, W shows Missions and the other mod pages
+(without separate Overview or Texts tabs), shows any load refusal, packed state
+or page warning in the status line (warnings jump to their page on click), and
+Close mod returns to the start screen. Typing in the New mod form marks nothing
+unsaved. With a map open, New mod also adds that map to the new mod as its first
+mission. Every translatable text field (mission name and briefing, item and
+material names, character names, screen texts, setting labels and town talks)
+shows one input, in the editor's own language (the install it runs on), and
+writes that language only; the other language's existing strings stay in their
+files untouched, and translation is left for later. Mission, item, material,
+character and screen texts are written to that language's strings file, setting
+labels inline in `settings.toml` and a town talk to the talk file of that
+language (a town shows its talk input only when that file reads). A mod with
+texts in one language loads in every game language: a text reads the game's
+language, else English, else any other language the mod holds.
+
+On the Missions page, the left column holds the mod folder, ID, name,
 mission list and Publish folder. Its scrolling right column edits the manifest's
 version, author, description, target base, requirements, conflicts and load order
 hints, followed by the selected mission's route, After win, companion or party, purse, the starting hero's
@@ -2897,11 +2918,10 @@ Each accepted field, arrow or insertion is one Undo step. The graph shows
 the draft immediately; only Ctrl+S writes it through the project writer.
 The graph does not edit the second game's campaign.
 
-A mod with no folder yet shows the working folder the editor proposes:
-`workbench/<id>` in the player profile, the folder that holds `saves` and `maps`
-(`Againrom/workbench/<id>` beside the programs when they stand in an install).
-Save makes that folder and saves the mod into it; a folder already there is
-refused and nothing is written. Another folder can be typed instead.
+New mods are created directly in the resolved mods folder (`<mods folder>/<id>`),
+the folder the starter and game read. Save writes into that folder; a folder
+already there is refused and nothing is written. Another folder can be opened or
+typed instead.
 
 Open an unregistered map and choose Add map to append it. Move up/down or
 Alt+Up/Down changes list order; After win changes the chain. Removing a chain
@@ -2971,30 +2991,33 @@ then moves a map from the mod's root to `maps/m20.alm`, and a map under
 `maps/` keeps its name. An extended map saved under such an `.alm` name is refused; rename the
 file to `.almx` in the mod folder.
 
-A handwritten mod's first Save makes a complete copy under another parent
-with the same ID. ID stays fixed. Its scripts, translations, hidden files,
-replacement/disabled declarations and unexposed fields are retained. Disabled
-declarations are marked read-only. Changes to source files outside the editor
-require a reopen. Ctrl+S stages all drafts, checks every mission and party
-through the normal loader, and replaces the working folder only after admission.
-The source-preserving manifest writer retains comments, order, unedited fields
-and an existing `entry`. New packages and base dumps need no entry script.
-Project admission checks the data in the editor's context; the target base and
-companion requirements are checked when the mod is activated by the normal
-loader. F5 and Publish retain activation checks. Custom scripts still run during
-admission and must load every edited mission under their default settings.
+Any mod folder opens writable and is edited in place: the first Save writes the
+editor's ownership record (`.editor-files.json`) into it while retaining scripts,
+translations, hidden files, replacement/disabled declarations and unexposed
+fields. Opening a packed `mod-<id>.res` loads it read-only and offers to unpack
+it into `<its folder>/<id>` (asking first if that folder already exists); on
+confirmation the unpacked folder opens writable and the `.res` stays untouched.
+ID stays fixed once opened. Disabled declarations are marked read-only. Changes
+to source files outside the editor require a reopen. Ctrl+S stages all drafts,
+checks every mission and party through the normal loader, and writes the working
+folder only after admission. The source-preserving manifest writer retains
+comments, order, unedited fields and an existing `entry`. New packages and base
+dumps need no entry script. Project admission checks the data in the editor's
+context; the target base and companion requirements are checked when the mod is
+activated by the normal loader. F5 and Publish retain activation checks. Custom
+scripts still run during admission and must load every edited mission under their
+default settings.
 
-Publish uses the same packer as `-pack-mod`. The Publish folder shows the mods
-folder the starter and the game read, and Publish writes `mod-<id>.res` there
-with no path typed; it makes that folder when it is absent. Another existing
-folder can be typed and stays selected for the session; a blank field returns to
-the mods folder. Publish refuses a handwritten mod that has no complete copy
-yet, a map that is no mission of the mod, a mod changed outside the editor, a
-folder inside an install or inside the working mod, a typed folder that does not
-exist, and the case where no mods folder is known and none is typed.
-When the programs stand in an install, Save and Publish still write beneath
-`Againrom/workbench` and beneath the `mods` folder beside the programs, and
-the editor makes both folders when it saves or publishes; every other folder
+Publish uses the same packer as `-pack-mod`. Mods live in the mods folder, so the
+Publish folder defaults to `<profile>/published`, outside it, shown in the
+Publish folder field and made on the first Publish. Another existing folder
+stays selected for the session; a blank field returns to the published folder. Publish refuses a packed mod until unpacked, a
+map that is no mission of the mod, a mod changed outside the editor, a folder
+inside an install or inside the working mod, a typed folder that does not exist,
+and the case where no profile is known and no folder is typed.
+When the programs stand in an install, Save writes beneath the `mods`
+folder beside the programs and Publish beneath `Againrom/published`, and the
+editor makes each folder when it saves or publishes; every other folder
 of the install, typed or named in the starter, stays refused.
 Publish asks Save and publish for unsaved changes, then separately asks Replace
 for an existing RES. Cancel writes nothing at that step. A folder with the same

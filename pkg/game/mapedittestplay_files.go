@@ -30,16 +30,16 @@ type testPlayFileRecord struct {
 }
 
 type missionPackagePlan struct {
-	ID, Record, Source string
-	Files              map[string][]byte
-	Check              func(modrt.Result) error
-	Expected           []mod.Mission
-	Word               func(string) string
-	Authoring          bool
-	Original           map[string][32]byte
-	Receipt            []byte
-	InPlace, Owned     bool
-	Changed            map[string][]byte
+	ID, Record, Source         string
+	Files                      map[string][]byte
+	Check                      func(modrt.Result) error
+	Expected                   []mod.Mission
+	Word                       func(string) string
+	Authoring                  bool
+	Original                   map[string][32]byte
+	Receipt                    []byte
+	InPlace, Owned, ReplaceAll bool
+	Changed                    map[string][]byte
 }
 
 func testPlayRecordBytes(names []string) []byte {
@@ -215,12 +215,14 @@ func stageMissionPackage(profileDir, folder, root, id, record string, old []stri
 				return stage, err
 			}
 		}
-	} else if _, err := os.Stat(source); err == nil {
-		if err := copyRetainedTestMod(source, dest, exclude, record, guard, &copied); err != nil {
+	} else if !(len(plans) != 0 && plans[0].ReplaceAll) {
+		if _, err := os.Stat(source); err == nil {
+			if err := copyRetainedTestMod(source, dest, exclude, record, guard, &copied); err != nil {
+				return stage, err
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
 			return stage, err
 		}
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return stage, err
 	}
 	// A nil draft removes that file from the retained tree.
 	files = maps.Clone(files)
@@ -241,6 +243,9 @@ func stageMissionPackage(profileDir, folder, root, id, record string, old []stri
 	}
 	if len(plans) != 0 && plans[0].InPlace {
 		names = slices.Clone(old)
+		if len(old) == 0 && plans[0].Owned && !slices.Contains(names, mod.ManifestName) {
+			names = append(names, mod.ManifestName)
+		}
 		for rel, data := range plans[0].Changed {
 			if data == nil {
 				names = slices.DeleteFunc(names, func(name string) bool { return name == rel })
@@ -254,7 +259,7 @@ func stageMissionPackage(profileDir, folder, root, id, record string, old []stri
 	}
 	if len(plans) == 0 || !plans[0].InPlace || plans[0].Owned {
 		receipt := testPlayRecordBytes(names)
-		if len(plans) != 0 && plans[0].InPlace && slices.Equal(names, old) {
+		if len(plans) != 0 && plans[0].InPlace && len(plans[0].Receipt) != 0 && slices.Equal(names, old) {
 			receipt = plans[0].Receipt
 		}
 		if len(names) > 4096 || len(receipt) > 65536 {
@@ -444,7 +449,8 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 	if errors.Is(err, os.ErrNotExist) {
 		replace = false
 	}
-	if err == nil {
+	inPlace := err == nil && (x.mod != nil && sameSaveName(x.mod.dir, folder) || plan.Source == folder)
+	if inPlace {
 		for rel := range files {
 			full := filepath.Join(folder, filepath.FromSlash(rel))
 			if err := checkModMapDirectory(root, folder, filepath.Dir(full), rel, grants...); err != nil {
@@ -452,9 +458,11 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 			}
 		}
 		plan.InPlace = true
-		plan.Owned = len(old) != 0
 		if x.mod != nil && sameSaveName(x.mod.dir, folder) {
 			plan.Receipt = x.mod.ownershipRecord
+			if x.mod.owned {
+				plan.Owned = true
+			}
 			if x.archives != nil {
 				plan.Original = x.mod.snapshot
 			}

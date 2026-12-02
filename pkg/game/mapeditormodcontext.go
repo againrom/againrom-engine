@@ -121,7 +121,6 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 	if err := draftTerrain(&result, m, lang, view); err != nil {
 		return err.Error()
 	}
-	m.checkLines = ModCheckLines(result)
 	m.loaded = &result
 	issue := ""
 	if err := checkMissionProjection(x.word, m.described.Missions, result.Missions); err != nil {
@@ -238,7 +237,7 @@ func (s *mapInspectionEdits) draftModContext(w *editorWorkspaceState) error {
 		return nil
 	}
 	next := *x.mod
-	next.context, next.report, next.fileOverrides, next.refusal, next.checkLines = nil, ModDataReport{}, nil, "", nil
+	next.context, next.report, next.fileOverrides, next.refusal = nil, ModDataReport{}, nil, ""
 	next.flow, next.filesCheck = nil, nil
 	next.files = slices.Clone(x.mod.files)
 	tree, err := mod.OpenTree(next.dir)

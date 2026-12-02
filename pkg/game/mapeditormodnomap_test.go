@@ -1,6 +1,8 @@
 package game
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -21,8 +23,8 @@ func noMapEditor(t *testing.T) (*MapInspector, *ui.MapEditor) {
 	return f.x, e
 }
 
-// W opens the mod window in an editor with no map, and a mod that holds no
-// mission opens there on its overview.
+// W opens the start screen in an editor with no map, opens an unowned mod
+// folder writable in place, and writes .editor-files.json on save.
 func TestEditorOpensAModWithNoMapOpen(t *testing.T) {
 	x, e := noMapEditor(t)
 	if err := e.Key("package"); err != nil {
@@ -32,7 +34,7 @@ func TestEditorOpensAModWithNoMapOpen(t *testing.T) {
 		t.Fatalf("W opened no mod window: %q", e.PopupLines())
 	}
 	dir := snowFieldMod(t, nil)
-	if err := workspaceField(e, "package", 0, dir); err != nil {
+	if _, err := x.modHost().SetWorkspaceField("package", "folder-open", dir); err != nil {
 		t.Fatal(err)
 	}
 	if e.Document() != nil {
@@ -41,23 +43,31 @@ func TestEditorOpensAModWithNoMapOpen(t *testing.T) {
 	if x.mod == nil || x.mod.dir != dir || x.table.ModTerrain() == nil {
 		t.Fatalf("the mod is not the one the editor works in: %+v", x.mod)
 	}
+	// An unowned folder mod opens writable and gains .editor-files.json on save.
+	if _, err := x.modHost().SetWorkspaceField("package", "title", "Snow Field Edited"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.modHost().SetWorkspaceField("package", "save", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, editorPackageRecord)); err != nil {
+		t.Fatalf("first save did not write %s: %v", editorPackageRecord, err)
+	}
 	lines := strings.Join(e.PopupLines(), "\n")
-	for _, want := range []string{x.word("editor.mod.overview.kinds"), x.word("editor.mod.terrain") + ": ", x.word("editor.mod.overview.report")} {
-		if !strings.Contains(lines, want) {
-			t.Fatalf("overview lacks %q:\n%s", want, lines)
-		}
+	if !strings.Contains(lines, x.word("editor.mod.id")) {
+		t.Fatalf("W lacks mod fields:\n%s", lines)
 	}
 	_ = e.ChromeImage()
 	// What edits a map's own data refuses with no map.
-	if err := e.Key("saveas"); err == nil || !strings.Contains(err.Error(), "read-only") {
-		t.Fatalf("Save with no map: %v", err)
+	if _, err := x.modHost().SetWorkspaceField("metadata", "name", "x"); err == nil || !strings.Contains(err.Error(), x.word("editor.mod.nomap")) {
+		t.Fatalf("metadata edit with no map: %v", err)
 	}
 	if e.Document() != nil || !e.ModWindowOpen() {
 		t.Fatal("Save opened a map or closed the window")
 	}
 	// A second mod opens in place of the first.
 	other := writeEditorMod(t, t.TempDir(), "")
-	if err := workspaceField(e, "package", 0, other); err != nil {
+	if _, err := x.modHost().SetWorkspaceField("package", "folder-open", other); err != nil {
 		t.Fatal(err)
 	}
 	if x.mod.dir != other || x.table.ModTerrain() != nil {

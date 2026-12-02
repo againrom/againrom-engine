@@ -64,8 +64,8 @@ func TestManifestDraftFieldsUndoAndOneSave(t *testing.T) {
 }
 
 func TestManifestFieldRefusalIsTheReadersMessage(t *testing.T) {
-	_, e := workspaceFixture(t)
-	s := e.Document().Edits.(*mapInspectionEdits)
+	// The manifest fields of an open mod; with no mod open they are the New mod form's.
+	s, _ := modSpeakerProject(t)
 	for _, row := range []struct {
 		key, value string
 		encoded    any
@@ -209,6 +209,11 @@ func TestManifestDraftWithoutAMapSharesHistory(t *testing.T) {
 	if err := s.prepareWorkspace(); err != nil {
 		t.Fatal(err)
 	}
+	for _, row := range [][2]string{{"id", "mapless"}, {"title", "Mapless"}} {
+		if _, err := s.SetWorkspaceField("package", row[0], row[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
 	before := workspaceBytes(s.workspace)
 	if next, err := s.SetWorkspaceField("package", "author", "Mapless author"); err != nil || next != nil {
 		t.Fatalf("edit %v %v", next, err)
@@ -271,8 +276,8 @@ func TestProjectSavePreservesOtherHandwrittenAndOwnedFiles(t *testing.T) {
 			if after[entry.Map] == before[entry.Map] || after[entry.Map] != string(s.model.Bytes()) {
 				t.Fatal("map change not written")
 			}
-			if _, ok := after[editorPackageRecord]; ok != owned || s.inspector.mod.owned != owned {
-				t.Fatal("save changed package ownership")
+			if _, ok := after[editorPackageRecord]; !ok || !s.inspector.mod.owned {
+				t.Fatal("in-place save did not write ownership record")
 			}
 		})
 	}

@@ -81,10 +81,12 @@ func editorPathRows(saveDir string) []pathRow {
 			fellBack: modOpenFellBack,
 		},
 		{
-			name: "Open mod button", editor: modRowsEditor,
+			name: "Open other button", editor: modRowsEditor,
 			door: func(t *testing.T, e *MapEditor) {
+				// The button stands on the start screen, with no mod open.
+				e.doc.Edits.(*modesWorkspace).status = ModStatus{Open: false}
 				if !e.FocusModField("open") || e.Key("enter") != nil {
-					t.Fatal("W has no Open mod button")
+					t.Fatal("W has no Open other button")
 				}
 			},
 			want:     func(e *MapEditor, base, maps string) pathdialog.Request { return modOpenRequest(e, orMaps(base, maps)) },

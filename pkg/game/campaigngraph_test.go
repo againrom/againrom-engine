@@ -411,12 +411,10 @@ func openSource(e *ui.MapEditor) string {
 	return e.Document().Source
 }
 
-// With no mod open W shows the install's campaign, and a click on a mission
-// opens the map the map list opens for it; a mission the install lists no
-// map of opens nothing.
-func TestEditorGraphOfTheInstallOpensAMissionsInstallMap(t *testing.T) {
+// With no mod open W is the start screen and draws no graph; the host still
+// answers with the install's campaign, unflagged.
+func TestEditorGraphOfTheInstallIsTheHostsCampaignWithNoMod(t *testing.T) {
 	f, e := graphFixture(t)
-	showGraph(t, e)
 	page := f.x.modHost().(ui.ModCampaignGraph).CampaignGraph()
 	if page.Mod || page.Refused || page.Unread {
 		t.Fatalf("the install's graph is flagged: mod %t, refused %t, unread %t", page.Mod, page.Refused, page.Unread)
@@ -425,19 +423,11 @@ func TestEditorGraphOfTheInstallOpensAMissionsInstallMap(t *testing.T) {
 	if got, want := graphLines(page), graphLines(campaignGraphOf(c, c, mod.MissionData{}, nil)); !slices.Equal(got, want) {
 		t.Fatalf("graph:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	lines := strings.Join(e.PopupLines(), "\n")
-	for _, want := range []string{"The campaign of the install.", "Start", "Mission 10 Ford", "Town 30", "Tavern, NPC 5", "Tavern, NPC 6: nothing", "Shop", "School"} {
-		if !strings.Contains(lines, want) {
-			t.Fatalf("no %q on the page:\n%s", want, lines)
-		}
+	if err := e.Key("package"); err != nil {
+		t.Fatal(err)
 	}
-	clickGraphBox(t, e, "Mission 30")
-	if e.Document() != nil {
-		t.Fatalf("a mission with no install map opened %q", openSource(e))
-	}
-	clickGraphBox(t, e, "Mission 10 Ford")
-	if got := openSource(e); got != "scenario/10.alm" || e.Document().Name != "Ford" {
-		t.Fatalf("the click opened %q", got)
+	if texts, _ := e.PopupCanvasBoxes(); len(texts) != 0 {
+		t.Fatalf("the start screen draws graph boxes %q", texts)
 	}
 }
 

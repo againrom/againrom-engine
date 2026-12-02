@@ -58,13 +58,8 @@ func openInstallMod(t *testing.T, x *MapInspector, dir string) *ui.MapEditor {
 // text and an item record edit and save, and the saved mod reloads equal.
 func TestReleaseModWindowEditsAndSavesWithNoMap(t *testing.T) {
 	x := installedInspector(t)
-	e := openInstallMod(t, x, scratchInstallMod(t, x, false))
-	// An opened mod is read-only; the copy under another parent is the
-	// one edited.
-	dir := filepath.Join(t.TempDir(), "ambush")
-	if err := workspaceField(e, "package", 0, dir); err != nil {
-		t.Fatal(err)
-	}
+	dir := scratchInstallMod(t, x, false)
+	e := openInstallMod(t, x, dir)
 	if e.Document() != nil || !e.ModWindowOpen() {
 		t.Fatal("no mod window with no map")
 	}
@@ -72,21 +67,21 @@ func TestReleaseModWindowEditsAndSavesWithNoMap(t *testing.T) {
 	if msg := x.modContextRefusal(); msg != "" {
 		t.Fatalf("the install's context refuses edits: %s", msg)
 	}
-	before := heldKeys(t, s)
-	setTexts(t, s, textsNewKey, "1")
-	k := madeKey(t, before, heldKeys(t, s))
-	setTexts(t, s, "en:"+k, "The Pass")
 	setItems(t, s, itemsNewArmour, "1")
+	nameKey := ""
 	price := ""
 	for _, f := range s.WorkspaceFields(ui.ModItemsScope) {
-		if strings.HasPrefix(f.Key, "item.") && strings.HasSuffix(f.Key, ".price") {
+		if nameKey == "" && strings.HasPrefix(f.Key, "item.") && strings.HasSuffix(f.Key, ".name.en") {
+			nameKey = f.Key
+		}
+		if price == "" && strings.HasPrefix(f.Key, "item.") && strings.HasSuffix(f.Key, ".price") {
 			price = f.Key
-			break
 		}
 	}
-	if price == "" {
-		t.Fatal("the items page offers no price of the new item")
+	if nameKey == "" || price == "" {
+		t.Fatal("the items page lacks name or price of the new item")
 	}
+	setItems(t, s, nameKey, "The Pass")
 	setItems(t, s, price, "77")
 	if _, err := s.SaveIntoMod(); err != nil {
 		t.Fatal(err)
@@ -96,8 +91,8 @@ func TestReleaseModWindowEditsAndSavesWithNoMap(t *testing.T) {
 	y := installedInspector(t)
 	openInstallMod(t, y, dir)
 	s2 := y.modHost().(*mapInspectionEdits)
-	if f, ok := textsField(s2, "en:"+k); !ok || f.TextValue != "The Pass" {
-		t.Fatalf("the reloaded text %+v", f)
+	if f, ok := itemsField(s2, nameKey); !ok || f.TextValue != "The Pass" {
+		t.Fatalf("the reloaded item name %+v", f)
 	}
 	if f, ok := itemsField(s2, price); !ok || f.TextValue != "77" {
 		t.Fatalf("the reloaded item price %+v", f)

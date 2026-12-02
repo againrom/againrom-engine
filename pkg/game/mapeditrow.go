@@ -270,7 +270,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionPlacementPreview](), reflect.TypeFor[ui.InspectionSaveNote](),
 			reflect.TypeFor[ui.InspectionMapSet](), reflect.TypeFor[ui.InspectionModSave](),
 			reflect.TypeFor[ui.InspectionModMaps](), reflect.TypeFor[ui.InspectionModMapActions](),
-			reflect.TypeFor[ui.ModWindowHost](), reflect.TypeFor[ui.ModOverview](), reflect.TypeFor[ui.ModCampaignGraph](),
+			reflect.TypeFor[ui.ModWindowHost](), reflect.TypeFor[ui.ModStatusProvider](), reflect.TypeFor[ui.ModCampaignGraph](),
 			reflect.TypeFor[ui.InspectionVariableLabels](),
 		},
 		// A campaign mission's events read its own file, any other map's

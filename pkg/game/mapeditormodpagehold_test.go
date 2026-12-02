@@ -19,7 +19,7 @@ func TestModWindowFrameBuildsNoOtherPageToShowItsTabs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	scopes := []string{ui.ModTerrainScope, ui.ModTextsScope, ui.ModCharactersScope, ui.ModItemsScope}
+	scopes := []string{ui.ModTerrainScope, ui.ModCharactersScope, ui.ModItemsScope}
 	for _, scope := range scopes {
 		if got, want := spare.WorkspaceHolds(scope), len(spare.WorkspaceFields(scope)) > 0; got != want || !got {
 			t.Fatalf("scope %s holds %v, fields say %v", scope, got, want)

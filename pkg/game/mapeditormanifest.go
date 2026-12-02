@@ -125,6 +125,21 @@ func (s *mapInspectionEdits) setManifestField(key, text string) (*ui.InspectionD
 		if key == "id" && s.inspector.mod != nil && text != w.Package.ID {
 			return errors.New(s.inspector.word("editor.mod.err.keepid"))
 		}
+		if s.inspector.mod == nil && (key == "id" || key == "title") {
+			if key == "id" {
+				id := strings.TrimSpace(text)
+				if !mod.ValidID(id) || id == TestPlayModID || !editorOrdinaryFilename(id) {
+					if id == TestPlayModID || !editorOrdinaryFilename(id) {
+						return fmt.Errorf(s.inspector.word("editor.mod.err.reservedid"), TestPlayModID)
+					}
+					return fmt.Errorf(s.inspector.word("editor.mod.err.badid"), id)
+				}
+				w.Package.ID, w.Package.Manifest.ID = id, id
+				return nil
+			}
+			w.Package.Title, w.Package.Manifest.Title = strings.TrimSpace(text), strings.TrimSpace(text)
+			return nil
+		}
 		source := []byte(nil)
 		if w.Project != nil {
 			source = w.Project.Manifest

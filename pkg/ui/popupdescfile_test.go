@@ -15,11 +15,11 @@ const fileDesc = `{
   "title": "editor.mod.window",
   "width": 900,
   "columns": 2,
-  "tabs": ["editor.mod.missions", "editor.mod.overview"],
+  "tabs": ["editor.mod.missions", "editor.mod.terrain"],
   "tab": 1,
   "rows": [
     {"kind": "file", "label": "editor.mod.output"},
-    {"kind": "text", "label": "editor.mod.overview.empty", "wrap": true, "column": 1}
+    {"kind": "text", "label": "editor.terrain.empty", "wrap": true, "column": 1}
   ],
   "canvas": {"picture": "record:1"}
 }`
@@ -48,7 +48,7 @@ func TestDescriptionFileRowTabParagraphAndCanvas(t *testing.T) {
 		}
 		lines = append(lines, strings.TrimSpace(r.Label))
 	}
-	if len(lines) < 2 || strings.Join(lines, " ") != word("editor.mod.overview.empty") {
+	if len(lines) < 2 || strings.Join(lines, " ") != word("editor.terrain.empty") {
 		t.Errorf("paragraph lines %q", lines)
 	}
 	for _, r := range m.layout.Rows {

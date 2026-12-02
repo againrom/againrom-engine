@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
+	"againrom/pkg/locale"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
@@ -23,8 +23,8 @@ const (
 func screenFiles() []string { return append([]string{mod.ScreensFile}, textFiles()...) }
 
 // screenStructure is the page's rowText: every text key reads as a text, so
-// the page holds a screen whose text is missing or too long; the gate and the
-// Texts page name that.
+// the page holds a screen whose text is missing or too long; the save gate
+// reports that.
 func (s *mapInspectionEdits) screenStructure(*editorModDocument) (func(key string) (string, bool), error) {
 	return func(string) (string, bool) { return "x", true }, nil
 }
@@ -85,32 +85,8 @@ var screensRows = modRowsPage{save: "editor.screens.err.save", rel: mod.ScreensF
 		return nil
 	}}
 
-// screenKeyChoices are the choices of a text key of the strings files sets
-// hold: none (when offered), each key by its text, then cur when it is none
-// of them. A value is the key's place in keys, from 1.
-func (x *MapInspector) screenKeyChoices(keys []string, look func(string) (string, bool), cur string, none bool) []ui.InspectionChoice {
-	var out []ui.InspectionChoice
-	if none {
-		out = append(out, ui.InspectionChoice{Value: 0, Label: x.word("editor.screens.confirm.none")})
-	}
-	label := func(k string) string {
-		text, _ := look(k)
-		if utf8.RuneCountInString(text) > 40 {
-			text = string([]rune(text)[:40]) + "..."
-		}
-		return x.inspectionUTF8(k + ": " + text)
-	}
-	for i, k := range keys {
-		out = append(out, ui.InspectionChoice{Value: int64(i + 1), Label: label(k)})
-	}
-	if cur != "" && !slices.Contains(keys, cur) {
-		out = append(out, ui.InspectionChoice{Value: int64(len(keys) + 1), Label: x.inspectionUTF8(cur + ": " + x.word("editor.screens.notext"))})
-	}
-	return out
-}
-
 // screensFields is W's Screens page: the adders, then each screen's key,
-// kind, menu, texts and removal.
+// kind, menu, inline EN/RU texts and removal.
 func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 	x := s.inspector
 	if !s.modPageHolds() {
@@ -128,22 +104,17 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 	if err != nil {
 		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
 	}
-	look, err := project.textLookup(x.pageLanguage())
-	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
-	}
-	keys := textKeys(strs.Strings)
+	sets := strs.Strings
 	out := []ui.InspectionField{
 		{Key: screensAddKey, Label: x.word("editor.screens.add"), Meaning: x.word("editor.screens.add.help"), Action: true, Column: 1},
 		{Key: screensActionKey, Label: x.word("editor.screens.addaction"), Meaning: x.word("editor.screens.addaction.help"), Action: true, Column: 1}}
-	pick := func(key, label, hint, cur string, none bool) ui.InspectionField {
-		v := int64(0)
-		if i := slices.Index(keys, cur); i >= 0 {
-			v = int64(i + 1)
-		} else if cur != "" {
-			v = int64(len(keys) + 1)
-		}
-		return ui.InspectionField{Key: key, Label: label, Meaning: hint, Value: v, Choices: x.screenKeyChoices(keys, look, cur, none)}
+	textPair := func(prefix, label, hint, cur string) []ui.InspectionField {
+		return langTextPair(x.editorTextLanguage(), prefix, label, hint, func(l string) string {
+			if cur == "" {
+				return ""
+			}
+			return sets[l][cur]
+		}, 0)
 	}
 	names := func(ids ...string) []ui.InspectionChoice {
 		out := make([]ui.InspectionChoice, len(ids))
@@ -163,35 +134,35 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 		out = append(out, keyField)
 		if mod.IsAction(sc.Kind) {
 			out = append(out, ui.InspectionField{Key: key + "action", Label: x.word("editor.screens.action"), Meaning: x.word("editor.screens.action.help"),
-				Value: int64(slices.Index(screenActions, sc.Kind)), Choices: names(screenActionWords...)},
-				pick(key+"menu", x.word("editor.screens.menu"), x.word("editor.screens.menu.help"), sc.MenuKey, false),
-				pick(key+"confirm", x.word("editor.screens.confirm"), x.word("editor.screens.confirm.help"), sc.ConfirmKey, true))
+				Value: int64(slices.Index(screenActions, sc.Kind)), Choices: names(screenActionWords...)})
+			out = append(out, textPair(key+"menu", x.word("editor.screens.menu"), x.word("editor.screens.menu.help"), sc.MenuKey)...)
+			out = append(out, textPair(key+"confirm", x.word("editor.screens.confirm"), x.word("editor.screens.confirm.help"), sc.ConfirmKey)...)
 		} else {
 			out = append(out, ui.InspectionField{Key: key + "kind", Label: x.word("editor.screens.kind"), Meaning: x.word("editor.screens.kind.help"),
 				Value: int64(slices.Index(screenKinds, sc.Kind)), Choices: names(screenKindWords...)},
 				ui.InspectionField{Key: key + "place", Label: x.word("editor.screens.place"), Meaning: x.word("editor.screens.place.help"),
-					Value: int64(screenPlace(sc)), Choices: names(screenPlaceWords...)},
-				pick(key+"title", x.word("editor.screens.title"), x.word("editor.screens.title.help"), sc.TitleKey, false),
-				pick(key+"menu", x.word("editor.screens.menu"), x.word("editor.screens.menu.help"), sc.MenuKey, false))
+					Value: int64(screenPlace(sc)), Choices: names(screenPlaceWords...)})
+			out = append(out, textPair(key+"title", x.word("editor.screens.title"), x.word("editor.screens.title.help"), sc.TitleKey)...)
+			out = append(out, textPair(key+"menu", x.word("editor.screens.menu"), x.word("editor.screens.menu.help"), sc.MenuKey)...)
 			switch sc.Kind {
 			case mod.ScreenInfo:
 				for j, k := range sc.TextKeys {
 					n := strconv.Itoa(j + 1)
-					out = append(out, pick(key+"text."+n, fmt.Sprintf(x.word("editor.screens.paragraph"), j+1), x.word("editor.screens.body.help"), k, false),
-						remove(key+"text."+n+".remove", fmt.Sprintf(x.word("editor.screens.removeparagraph"), j+1)))
+					out = append(out, textPair(key+"text."+n, fmt.Sprintf(x.word("editor.screens.paragraph"), j+1), x.word("editor.screens.body.help"), k)...)
+					out = append(out, remove(key+"text."+n+".remove", fmt.Sprintf(x.word("editor.screens.removeparagraph"), j+1)))
 				}
 			case mod.ScreenList:
 				for j, k := range sc.ItemKeys {
 					n := strconv.Itoa(j + 1)
-					out = append(out, pick(key+"items."+n, fmt.Sprintf(x.word("editor.screens.line"), j+1), x.word("editor.screens.body.help"), k, false),
-						remove(key+"items."+n+".remove", fmt.Sprintf(x.word("editor.screens.removeline"), j+1)))
+					out = append(out, textPair(key+"items."+n, fmt.Sprintf(x.word("editor.screens.line"), j+1), x.word("editor.screens.body.help"), k)...)
+					out = append(out, remove(key+"items."+n+".remove", fmt.Sprintf(x.word("editor.screens.removeline"), j+1)))
 				}
 			case mod.ScreenTable:
 				for j, r := range sc.RowKeys {
 					n := strconv.Itoa(j + 1)
-					out = append(out, pick(key+"rows."+n+".0", fmt.Sprintf(x.word("editor.screens.rowlabel"), j+1), x.word("editor.screens.body.help"), r[0], false),
-						pick(key+"rows."+n+".1", fmt.Sprintf(x.word("editor.screens.rowvalue"), j+1), x.word("editor.screens.body.help"), r[1], false),
-						remove(key+"rows."+n+".remove", fmt.Sprintf(x.word("editor.screens.removerow"), j+1)))
+					out = append(out, textPair(key+"rows."+n+".0", fmt.Sprintf(x.word("editor.screens.rowlabel"), j+1), x.word("editor.screens.body.help"), r[0])...)
+					out = append(out, textPair(key+"rows."+n+".1", fmt.Sprintf(x.word("editor.screens.rowvalue"), j+1), x.word("editor.screens.body.help"), r[1])...)
+					out = append(out, remove(key+"rows."+n+".remove", fmt.Sprintf(x.word("editor.screens.removerow"), j+1)))
 				}
 			}
 			out = append(out, ui.InspectionField{Key: key + "addline", Label: x.word("editor.screens.addline." + sc.Kind), Meaning: x.word("editor.screens.addline.help"), Action: true, Column: 1})
@@ -221,7 +192,7 @@ func (s *mapInspectionEdits) screensEdit(key, value string) (*ui.InspectionDocum
 			if !ok || kind != "screen" || i >= len(d.Screens.Screens) {
 				return gone
 			}
-			return s.editScreen(d, i, field, value, gone)
+			return s.editScreen(k.w.Project, d, i, field, value, gone)
 		})
 	})
 }
@@ -273,10 +244,100 @@ func (s *mapInspectionEdits) addScreen(d *mod.Data, action bool) error {
 	return nil
 }
 
-// editScreen makes the edit of field of screen i. A text field's value is a
-// place in the project's text keys, from 1, 0 for none.
-func (s *mapInspectionEdits) editScreen(d *mod.Data, i int, field, value string, gone error) error {
-	x := s.inspector
+// screenKeyCount counts how many slots across all screens cite key.
+func screenKeyCount(screens mod.ScreenData, key string) int {
+	if key == "" {
+		return 0
+	}
+	n := 0
+	for _, sc := range screens.Screens {
+		for _, k := range []string{sc.TitleKey, sc.MenuKey, sc.ConfirmKey} {
+			if k == key {
+				n++
+			}
+		}
+		for _, k := range sc.TextKeys {
+			if k == key {
+				n++
+			}
+		}
+		for _, k := range sc.ItemKeys {
+			if k == key {
+				n++
+			}
+		}
+		for _, r := range sc.RowKeys {
+			if r[0] == key {
+				n++
+			}
+			if r[1] == key {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// setScreenText updates one inline language string of a screen slot, forking
+// a shared key when another slot or file cites it.
+func (s *mapInspectionEdits) setScreenText(project *editorModDocument, d *mod.Data, dst *string, base, lang, value string, optional bool, gone error) error {
+	if !slices.Contains(textLanguages(), lang) {
+		return gone
+	}
+	shared := func(k string) bool {
+		return k != "" && (screenKeyCount(d.Screens, k) > 1 || s.keyCitedElsewhere(project, k, mod.ScreensFile))
+	}
+	fork := func() {
+		values := map[string]string{}
+		for _, l := range textLanguages() {
+			values[l] = d.Strings[l][*dst]
+		}
+		*dst = newModText(d.Strings, base, values)
+		for _, l := range textLanguages() {
+			if values[l] == "" {
+				delete(d.Strings[l], *dst)
+			}
+		}
+	}
+	if value == "" {
+		if *dst == "" {
+			return nil
+		}
+		if !optional && lang == locale.Fallback {
+			return errors.New(s.inspector.word("editor.screens.err.needtext"))
+		}
+		if shared(*dst) {
+			fork()
+		}
+		delete(d.Strings[lang], *dst)
+		if optional {
+			anyText := false
+			for _, l := range textLanguages() {
+				if d.Strings[l][*dst] != "" {
+					anyText = true
+					break
+				}
+			}
+			if !anyText {
+				*dst = ""
+			}
+		}
+		return nil
+	}
+	if *dst == "" {
+		*dst = makeTextKey(d.Strings, base)
+	} else if shared(*dst) {
+		fork()
+	}
+	if d.Strings[lang] == nil {
+		d.Strings[lang] = mod.Strings{}
+	}
+	d.Strings[lang][*dst] = value
+	return nil
+}
+
+// editScreen makes the edit of field of screen i.
+func (s *mapInspectionEdits) editScreen(project *editorModDocument, d *mod.Data, i int, field, value string, gone error) error {
 	sc := &d.Screens.Screens[i]
 	if field == "remove" {
 		d.Screens.Screens = slices.Delete(d.Screens.Screens, i, i+1)
@@ -286,21 +347,17 @@ func (s *mapInspectionEdits) editScreen(d *mod.Data, i int, field, value string,
 		sc.Key = value
 		return nil
 	}
-	n, numErr := strconv.Atoi(value)
-	keys := textKeys(d.Strings)
-	// textKey is the key the choice value n names, and whether the value
-	// names the key shown for a key the strings lack, which changes nothing.
-	textKey := func() (key string, same bool, err error) {
-		switch {
-		case numErr != nil || n < 0 || n > len(keys)+1:
-			return "", false, gone
-		case n == 0:
-			return "", false, nil
-		case n == len(keys)+1:
-			return "", true, nil
+	if slot, lang, ok := strings.Cut(field, "."); ok {
+		switch slot {
+		case "title":
+			return s.setScreenText(project, d, &sc.TitleKey, "screen."+sc.Key+".title", lang, value, false, gone)
+		case "menu":
+			return s.setScreenText(project, d, &sc.MenuKey, "screen."+sc.Key+".menu", lang, value, false, gone)
+		case "confirm":
+			return s.setScreenText(project, d, &sc.ConfirmKey, "screen."+sc.Key+".confirm", lang, value, true, gone)
 		}
-		return keys[n-1], false, nil
 	}
+	n, numErr := strconv.Atoi(value)
 	switch field {
 	case "kind":
 		if numErr != nil || n < 0 || n >= len(screenKinds) || mod.IsAction(sc.Kind) {
@@ -317,27 +374,10 @@ func (s *mapInspectionEdits) editScreen(d *mod.Data, i int, field, value string,
 			return gone
 		}
 		setScreenPlace(sc, n)
-	case "title", "menu", "confirm":
-		k, same, err := textKey()
-		if err != nil {
-			return err
-		}
-		switch {
-		case same:
-		case field == "title":
-			sc.TitleKey = k
-		case field == "menu":
-			sc.MenuKey = k
-		default:
-			sc.ConfirmKey = k
-		}
-		if k == "" && !same && field != "confirm" {
-			return errors.New(x.word("editor.screens.err.needtext"))
-		}
 	case "addline":
 		return s.addScreenLine(d, sc)
 	default:
-		return s.editScreenBody(sc, field, textKey, gone)
+		return s.editScreenBody(project, d, sc, field, value, gone)
 	}
 	return nil
 }
@@ -387,12 +427,12 @@ func (s *mapInspectionEdits) addScreenLine(d *mod.Data, sc *mod.Screen) error {
 	return nil
 }
 
-// editScreenBody makes the edit of a body entry field names: text.N,
-// items.N or rows.N.0 and rows.N.1, each with a .remove of the entry.
-func (s *mapInspectionEdits) editScreenBody(sc *mod.Screen, field string, textKey func() (string, bool, error), gone error) error {
+// editScreenBody makes the edit of a body entry field names: text.N.<lang>,
+// items.N.<lang>, rows.N.0.<lang> and rows.N.1.<lang>, plus .remove.
+func (s *mapInspectionEdits) editScreenBody(project *editorModDocument, d *mod.Data, sc *mod.Screen, field, value string, gone error) error {
 	x := s.inspector
 	parts := strings.Split(field, ".")
-	if len(parts) < 2 {
+	if len(parts) < 3 {
 		return gone
 	}
 	j, err := strconv.Atoi(parts[1])
@@ -419,16 +459,12 @@ func (s *mapInspectionEdits) editScreenBody(sc *mod.Screen, field string, textKe
 			sc.RowKeys = slices.Delete(sc.RowKeys, j, j+1)
 			return nil
 		}
-		k, same, err := textKey()
-		if err != nil || k == "" && !same {
-			return cmpErr(err, x.word("editor.screens.err.needtext"))
-		}
-		if !same && len(parts) == 3 && (parts[2] == "0" || parts[2] == "1") {
-			sc.RowKeys[j][int(parts[2][0]-'0')] = k
-			return nil
-		}
-		if same {
-			return nil
+		if len(parts) == 4 && (parts[2] == "0" || parts[2] == "1") {
+			base := "screen." + sc.Key + ".label"
+			if parts[2] == "1" {
+				base = "screen." + sc.Key + ".value"
+			}
+			return s.setScreenText(project, d, &sc.RowKeys[j][int(parts[2][0]-'0')], base, parts[3], value, false, gone)
 		}
 		return gone
 	default:
@@ -445,21 +481,12 @@ func (s *mapInspectionEdits) editScreenBody(sc *mod.Screen, field string, textKe
 		*keys = slices.Delete(list, j, j+1)
 		return nil
 	}
-	k, same, err := textKey()
-	if err != nil || k == "" && !same {
-		return cmpErr(err, x.word("editor.screens.err.needtext"))
+	if len(parts) != 3 {
+		return gone
 	}
-	if !same {
-		list[j] = k
-		*keys = list
-	}
-	return nil
-}
-
-// cmpErr is err when it is one, else the refusal with text.
-func cmpErr(err error, text string) error {
-	if err != nil {
+	if err := s.setScreenText(project, d, &list[j], "screen."+sc.Key+".text", parts[2], value, false, gone); err != nil {
 		return err
 	}
-	return errors.New(text)
+	*keys = list
+	return nil
 }

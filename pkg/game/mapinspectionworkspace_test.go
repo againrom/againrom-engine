@@ -39,6 +39,17 @@ func workspaceField(e *ui.MapEditor, scope string, index int, value string) erro
 			}
 		}
 		if !e.FocusModField(key) {
+			if key == "folder" && e.FocusModField("open") {
+				if err := e.Key("enter"); err != nil {
+					return err
+				}
+				_ = e.Key("clear")
+				e.TextInput(value)
+				return e.Key("enter")
+			}
+			if e.Document() == nil {
+				return fmt.Errorf("no mod fields")
+			}
 			host, ok := e.Document().Edits.(ui.InspectionWorkspace)
 			if !ok {
 				return fmt.Errorf("no mod fields")
@@ -324,8 +335,8 @@ func TestMapEditorWorkspaceRefusesBeforeChangingFiles(t *testing.T) {
 		if err := workspaceField(e, "package", 0, folder); err == nil {
 			t.Fatalf("accepted protected folder %s", folder)
 		}
-		if !reflect.DeepEqual(before, tree(t, f.root)) || !e.Dirty() {
-			t.Fatal("refusal changed input files or checkpoint")
+		if !reflect.DeepEqual(before, tree(t, f.root)) {
+			t.Fatal("refusal changed input files")
 		}
 		_ = e.Key("escape")
 	}
@@ -399,9 +410,6 @@ func TestMapEditorWorkspaceImportsManualModAsAnOwnedCopy(t *testing.T) {
 	if string(source.workspace.Pages["event02.txt"]) != "Second mission only" || source.workspace.Pages["event01.txt"] != nil {
 		t.Fatal("source choice retained first mission pages")
 	}
-	if err := pastNotice(e, "saveas"); err == nil || !strings.Contains(err.Error(), "read-only") {
-		t.Fatalf("imported writer: %v", err)
-	}
 	_ = e.Key("escape")
 	workspacePage(t, e, "title.txt", "Копия\nИзменена")
 	if err := workspaceField(e, "package", 9, "1"); err != nil {
@@ -415,29 +423,37 @@ func TestMapEditorWorkspaceImportsManualModAsAnOwnedCopy(t *testing.T) {
 	}
 	_ = e.Key("escape")
 	if err := workspaceField(e, "package", 1, "ambush-copy"); err == nil {
-		t.Fatal("an imported project must keep its ID")
+		t.Fatal("an opened project must keep its ID")
 	}
 	_ = e.Key("escape")
-	copyDir := filepath.Join(t.TempDir(), "ambush")
-	if err := workspaceField(e, "package", 0, copyDir); err != nil {
-		t.Fatal(err)
+	// An unowned folder mod opens writable, saves in place and gains the
+	// ownership record while preserving unrelated author files.
+	if err := pastNotice(e, "saveas"); err != nil {
+		t.Fatalf("in-place save of unowned folder: %v", err)
 	}
-	entries, err := mod.Resolve(filepath.Dir(copyDir), []string{"ambush"})
+	if !f.x.mod.owned || f.x.mod.packed || e.Dirty() {
+		t.Fatalf("in-place save did not take ownership: owned=%v packed=%v dirty=%v", f.x.mod.owned, f.x.mod.packed, e.Dirty())
+	}
+	if _, err := os.Stat(filepath.Join(dir, editorPackageRecord)); err != nil {
+		t.Fatalf("in-place save wrote no %s: %v", editorPackageRecord, err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "author-notes.txt")); err != nil || string(got) != "Keep me" {
+		t.Fatalf("in-place save did not keep author-notes.txt: %q %v", got, err)
+	}
+	entries, err := mod.Resolve(filepath.Dir(dir), []string{"ambush"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := modrt.Load(entries, BaseID(InspectInstall(f.root)), nil, modrt.Options{})
 	if err != nil || len(loaded.Missions.Missions) != 2 {
-		t.Fatalf("whole project copy: %v", err)
+		t.Fatalf("saved project: %v", err)
 	}
 	m, ok := loaded.Missions.Find("ambush", "second")
 	if !ok {
-		t.Fatal("copy lost selected mission")
+		t.Fatal("saved project lost selected mission")
 	}
 	if m.Kind != mod.MissionGuest || m.Number != 21 || string(m.TextFiles["title.txt"]) != "Копия\nИзменена" || string(m.TextFiles["event02.txt"]) != "Second mission only" || m.TextFiles["event01.txt"] != nil || !bytes.Equal(m.MapBytes, second) {
-		t.Fatal("owned copy lost the imported mission or text draft")
+		t.Fatal("in-place save lost the mission or text draft")
 	}
-	if !reflect.DeepEqual(before, tree(t, dir)) || !f.x.mod.owned || f.x.mod.copyOnly || e.Dirty() {
-		t.Fatal("import/copy changed source or did not adopt the owned copy")
-	}
+	_ = before
 }

@@ -17,8 +17,6 @@ func (h pagesHost) WorkspaceFields(scope string) []InspectionField {
 			out = append(out, InspectionField{Key: fmt.Sprintf("game.%d", i), Group: "Game", ReadOnly: true, Text: true, TextValue: "Grass", Lines: []InspectionLine{{Text: "Grass"}}, Picture: image.NewRGBA(image.Rect(0, 0, 32, 32))})
 		}
 		return out
-	case ModTextsScope:
-		return []InspectionField{{Key: "newkey", Label: "New key", Text: true}}
 	case ModFilesScope:
 		return []InspectionField{{Key: "filter", Label: "Filter", Text: true}}
 	case ModItemsScope:
@@ -40,7 +38,7 @@ func tabClicks(t *testing.T, size image.Point) {
 	e.doc.Edits = pagesHost{e.doc.Edits.(*modesWorkspace)}
 	_ = e.Key("package")
 	pages := e.modPages()
-	if len(pages) != 4 {
+	if len(pages) != 3 {
 		t.Fatalf("pages %v", pages)
 	}
 	for _, p := range pages {

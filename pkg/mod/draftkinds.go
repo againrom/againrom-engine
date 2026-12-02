@@ -159,7 +159,7 @@ func OverlayDrafts(r DataReader, d *Data, view DraftView) error {
 // DraftText is the text lookup of a game in lang over the strings files
 // file answers: the strings kind's read of its drafts.
 func DraftText(lang string, file func(rel string) ([]byte, bool)) (textLookup, error) {
-	return Lookup(lang, func(l string) (Strings, error) {
+	return lookupMod(lang, func(l string) (Strings, error) {
 		rel := StringsFile(l)
 		b, _ := file(rel)
 		return ParseStrings(rel, b)

@@ -294,7 +294,11 @@ func TestSpeakerFaceIsTheImport(t *testing.T) {
 			if got := tree(t, dir)[rel]; got != string(face) {
 				t.Fatalf("the save wrote %d bytes at %s", len(got), rel)
 			}
-			if lines := s.inspector.mod.checkLines; slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "warning:") }) {
+			saved, err := modrt.Load([]mod.Entry{mod.Load(dir)}, "rom1-en", nil, modrt.Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if lines := ModCheckLines(saved); slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "warning:") }) {
 				t.Fatalf("the saved mod's check warns: %q", lines)
 			}
 		})
@@ -423,13 +427,6 @@ func TestAssetWarningsReachTheCheckAndTheEditor(t *testing.T) {
 			}
 			if got := warnings(ModCheckLines(result)); !reflect.DeepEqual(got, want) {
 				t.Errorf("the check warns %q, want %q", got, want)
-			}
-			_, s := speakerPickEditor(t)
-			if err := s.inspector.SetMod(dir); err != nil {
-				t.Fatal(err)
-			}
-			if got := warnings(s.inspector.mod.checkLines); !reflect.DeepEqual(got, want) {
-				t.Errorf("the editor's check warns %q, want %q", got, want)
 			}
 		})
 	}

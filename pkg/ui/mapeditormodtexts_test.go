@@ -7,64 +7,77 @@ import (
 	"testing"
 )
 
-// textsHost is a mod host that gives the texts page's fields.
-type textsHost struct{ *modesWorkspace }
+// pairedTextsHost supplies inline EN/RU paired text fields on Missions.
+type pairedTextsHost struct{ *modesWorkspace }
 
-func (h textsHost) WorkspaceFields(scope string) []InspectionField {
-	if scope == ModTextsScope {
+func (h pairedTextsHost) WorkspaceFields(scope string) []InspectionField {
+	if scope == "package" {
 		return []InspectionField{
-			{Key: "summary", ReadOnly: true, Text: true, TextValue: "1 keys; missing: EN 0, RU 1", Lines: []InspectionLine{{Text: "1 keys; missing: EN 0, RU 1"}}},
-			{Key: "new", Label: "New key", Text: true},
+			{Key: "missiontitle.en", Label: "Name", Tag: "EN", Pair: "missiontitle.ru", Text: true, TextValue: "Crossing", Column: 1},
+			{Key: "missiontitle.ru", Label: "Name", Tag: "RU", Text: true, TextValue: "Pereprava", Column: 1},
+			{Key: "missionbriefing.en", Label: "Briefing", Tag: "EN", Pair: "missionbriefing.ru", Text: true, TextValue: "Hold the bridge", Column: 1},
+			{Key: "missionbriefing.ru", Label: "Briefing", Tag: "RU", Text: true, TextValue: "Uderzhat most", Column: 1},
 		}
 	}
 	return h.modesWorkspace.WorkspaceFields(scope)
 }
 
-// pagingTextsHost gives the texts page forty text keys, enough to page.
-type pagingTextsHost struct{ *modesWorkspace }
-
-func (h pagingTextsHost) WorkspaceFields(scope string) []InspectionField {
-	if scope != ModTextsScope {
-		return h.modesWorkspace.WorkspaceFields(scope)
-	}
-	var out []InspectionField
-	for n := range 40 {
-		out = append(out, InspectionField{Key: fmt.Sprintf("text%02d", n), Label: fmt.Sprintf("Text key %02d", n), Text: true, TextValue: "Mission briefing"})
-	}
-	return out
-}
-
-// The texts page keeps its rows, labels and buttons inside the window at each
-// size, with forty keys paging through it.
-func TestModTextsPageHasFocusedLayoutProperties(t *testing.T) {
+// Paired EN/RU fields fit side by side on one row at every window size, with
+// no Overview or Texts tab in the tab bar.
+func TestModInlinePairedTextsHaveFocusedLayoutProperties(t *testing.T) {
 	for _, size := range modPageSizes {
 		e := modesWordsEditor(t, "workspace", "en", size)
 		host := e.doc.Edits.(*modesWorkspace)
-		e.doc.Edits = pagingTextsHost{host}
+		host.graph = modesGraph()
+		e.doc.Edits = pairedTextsHost{host}
 		_ = e.Key("package")
-		e.turnModPage(1)
-		if e.modPage != modPageTexts {
-			t.Fatalf("%v: W shows page %d, not the texts page", size, e.modPage)
+		tabs, _ := e.modTabs()
+		for _, tab := range tabs {
+			if tab == "Overview" || tab == "Texts" {
+				t.Fatalf("%v: removed tab %q still shown in %v", size, tab, tabs)
+			}
 		}
 		modPageProperties(t, e, image.Rect(0, 0, size.X, size.Y), fmt.Sprint(size))
 	}
 }
 
-// W shows the texts page as a tab while the host gives its fields, and a
-// field of that page edits the texts scope.
-func TestModWindowShowsTheTextsPageOfItsHost(t *testing.T) {
-	e, _ := newModesEditor(t, "workspace")
-	e.doc.Edits = textsHost{e.doc.Edits.(*modesWorkspace)}
+// Clicking either side of an EN/RU paired row focuses and commits that
+// language's field; Tab moves from EN to RU.
+func TestModInlinePairedTextsEditBothLanguages(t *testing.T) {
+	e, calls := newModesEditor(t, "workspace")
+	host := e.doc.Edits.(*modesWorkspace)
+	host.fields = []InspectionField{
+		{Key: "missiontitle.en", Label: "Name", Tag: "EN", Pair: "missiontitle.ru", Text: true, TextValue: "Crossing", Column: 1},
+		{Key: "missiontitle.ru", Label: "Name", Tag: "RU", Text: true, TextValue: "Pereprava", Column: 1},
+		{Key: "missionbriefing.en", Label: "Briefing", Tag: "EN", Pair: "missionbriefing.ru", Text: true, TextValue: "Hold the bridge", Column: 1},
+		{Key: "missionbriefing.ru", Label: "Briefing", Tag: "RU", Text: true, TextValue: "Uderzhat most", Column: 1},
+	}
 	_ = e.Key("package")
-	tabs, _ := e.modTabs()
-	if len(tabs) != 2 || tabs[1] != "Texts" {
-		t.Fatalf("tabs %v", tabs)
+	s, l := modLayout(t, e)
+	var pairRow popupRowRect
+	found := false
+	for _, r := range l.Rows {
+		if !r.Control.Empty() && !r.Control2.Empty() {
+			pairRow, found = r, true
+			break
+		}
 	}
-	e.turnModPage(1)
-	if e.modPage != modPageTexts || e.modFieldScope() != ModTextsScope {
-		t.Fatalf("page %d scope %q", e.modPage, e.modFieldScope())
+	if !found {
+		t.Fatalf("no side-by-side paired row laid out: %+v", s.Rows)
 	}
-	if lines := strings.Join(e.PopupLines(), "\n"); !strings.Contains(lines, "New key") {
-		t.Fatalf("the texts page lacks its fields:\n%s", lines)
+	if pairRow.Control.Max.X > pairRow.Control2.Min.X {
+		t.Fatalf("EN %v overlaps RU %v", pairRow.Control, pairRow.Control2)
+	}
+	modesClick(e, boxMidpoint(pairRow.Control))
+	_ = e.Key("clear")
+	e.TextInput("Bridge")
+	_ = e.Key("enter")
+	_ = e.Key("tab")
+	_ = e.Key("clear")
+	e.TextInput("Most")
+	_ = e.Key("enter")
+	got := strings.Join(calls.lines, "\n")
+	if !strings.Contains(got, `Workspace package missiontitle.en "Bridge"`) || !strings.Contains(got, `Workspace package missiontitle.ru "Most"`) {
+		t.Fatalf("paired edits did not reach both languages:\n%s", got)
 	}
 }

@@ -383,30 +383,14 @@ func LoadStrings(dir, lang string) (Strings, error) {
 // dir and returns the lookup ParseItems takes: the language's own string, else
 // the English one.
 func TextLookup(dir, lang string) (func(key string) (string, bool), error) {
-	return Lookup(lang, func(l string) (Strings, error) { return LoadStrings(dir, l) })
+	return lookupMod(lang, func(l string) (Strings, error) { return LoadStrings(dir, l) })
 }
 
 // Lookup is the one text lookup over strings tables in the text/<lang> layout,
-// for a mod's folder and for the engine's own words alike. load returns the
-// table of one language, nil when there is none; a key reads the language's
-// own string, else the English one.
+// for the engine's own words. load returns the table of one language, nil when
+// there is none; a key reads the language's own string, else the English one.
 func Lookup(lang string, load func(lang string) (Strings, error)) (func(key string) (string, bool), error) {
-	var sets []Strings
-	for _, l := range languagesFor(lang) {
-		s, err := load(l)
-		if err != nil {
-			return nil, err
-		}
-		sets = append(sets, s)
-	}
-	return func(key string) (string, bool) {
-		for _, s := range sets {
-			if v, ok := s[key]; ok {
-				return v, true
-			}
-		}
-		return "", false
-	}, nil
+	return lookupOrder(languagesFor(lang), load)
 }
 
 func languagesFor(lang string) []string {
@@ -414,6 +398,41 @@ func languagesFor(lang string) []string {
 		return []string{locale.Fallback}
 	}
 	return []string{lang, locale.Fallback}
+}
+
+// lookupMod reads a mod's text in the game's language, else English, else any other language.
+func lookupMod(lang string, load func(lang string) (Strings, error)) (func(key string) (string, bool), error) {
+	order := languagesFor(lang)
+	for _, l := range locale.All() {
+		if !slices.Contains(order, l.Code) {
+			order = append(order, l.Code)
+		}
+	}
+	return lookupOrder(order, load)
+}
+
+// lookupOrder reads a key from the first table in order holding a non-empty text.
+func lookupOrder(order []string, load func(lang string) (Strings, error)) (func(key string) (string, bool), error) {
+	var sets []Strings
+	for _, l := range order {
+		s, err := load(l)
+		if err != nil {
+			return nil, err
+		}
+		sets = append(sets, s)
+	}
+	return func(key string) (string, bool) {
+		held := false
+		for _, s := range sets {
+			if v, ok := s[key]; ok {
+				if v != "" {
+					return v, true
+				}
+				held = true
+			}
+		}
+		return "", held
+	}, nil
 }
 
 // ParseItems reads data/items.toml of the mod id. text resolves a text key to

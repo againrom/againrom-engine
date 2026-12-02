@@ -122,8 +122,9 @@ func selectProject(t *testing.T, f *testPlayFixture, e *ui.MapEditor, dir, opene
 	if err := s.prepareWorkspace(); err != nil {
 		t.Fatal(err)
 	}
-	if s.workspace.Project == nil || s.inspector.mod.owned {
-		t.Fatal("the mod opens as no handwritten project")
+	// A folder the editor saved in place is owned; the project loads the same.
+	if s.workspace.Project == nil {
+		t.Fatal("the mod opens as no project")
 	}
 	return s
 }
@@ -187,6 +188,10 @@ func TestAnOlderLayoutModPlaysAndItsNextSaveWritesTheTree(t *testing.T) {
 					t.Errorf("%s changed", name)
 				}
 			}
+			if after[editorPackageRecord] == "" {
+				t.Error("first save did not write ownership record")
+			}
+			delete(after, editorPackageRecord)
 			if len(after) != len(before) {
 				t.Errorf("the save left %d files of %d: %q", len(after), len(before), slices.Sorted(maps.Keys(after)))
 			}
@@ -361,7 +366,12 @@ func TestATreeLayoutModSavedWithoutAnEditKeepsItsBytes(t *testing.T) {
 	if _, err := selectProject(t, f, e, dir, "maps/en/first.alm").SaveIntoMod(); err != nil {
 		t.Fatal(err)
 	}
-	if after := tree(t, dir); !reflect.DeepEqual(after, before) {
+	after := tree(t, dir)
+	if after[editorPackageRecord] == "" {
+		t.Fatal("first save did not write ownership record")
+	}
+	delete(after, editorPackageRecord)
+	if !reflect.DeepEqual(after, before) {
 		t.Fatalf("an unedited save changed the mod:\n%q\nwant\n%q", after, before)
 	}
 }

@@ -12,7 +12,7 @@ func TestModWindowButtonsLieInsideTheScreenOnEveryPageInBothLanguages(t *testing
 			t.Run(fmt.Sprintf("%s/%dx%d", lang, size.X, size.Y), func(t *testing.T) {
 				e := modesWordsEditor(t, "workspace", lang, size)
 				host := e.doc.Edits.(*modesWorkspace)
-				host.overview, host.graph = modesOverview, modesGraph()
+				host.graph = modesGraph()
 				host.actionsOpen = true
 				for i := range 9 {
 					host.actions = append(host.actions, ModMapAction{Label: fmt.Sprintf("map%d.alm: unused", i), Buttons: []ModMapButton{{Caption: "Make mission", Key: "makemission", Value: "x"}, {Caption: "Remove", Key: "removemap", Value: "x"}}})

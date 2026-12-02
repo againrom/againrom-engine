@@ -35,7 +35,7 @@ func countColour(pic *image.RGBA, r image.Rectangle, c color.RGBA) int {
 func TestModWindowDrawsNoPictureOfASelectedRecord(t *testing.T) {
 	e, _ := newModesEditor(t, "workspace")
 	host := e.doc.Edits.(*modesWorkspace)
-	host.overview, host.graph = modesOverview, modesGraph()
+	host.graph = modesGraph()
 	e.selected = 0
 	e.doc.Records[0].Preview = treeFrame()
 	_ = e.Key("package")

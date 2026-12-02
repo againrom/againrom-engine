@@ -112,14 +112,11 @@ func (s *mapInspectionEdits) charactersFields() []ui.InspectionField {
 		name = fmt.Sprintf("%s (%d)", name, i+1)
 		start := len(out)
 		if !r.Off {
-			for _, l := range textLanguages() {
-				f := workspaceText(prefix+"name."+l, fmt.Sprintf(x.word("editor.characters.name"), languageLabel(l)), sets[l][r.NameKey])
-				f.Meaning = x.word("editor.characters.name.hint")
-				if r.Target != "" && r.NameKey == "" {
-					f.Meaning = x.word("editor.characters.name.inherit.hint")
-				}
-				out = append(out, f)
+			hint := x.word("editor.characters.name.hint")
+			if r.Target != "" && r.NameKey == "" {
+				hint = x.word("editor.characters.name.inherit.hint")
 			}
+			out = append(out, langTextPair(x.editorTextLanguage(), prefix+"name", x.word("editor.characters.name"), hint, func(l string) string { return sets[l][r.NameKey] }, 0)...)
 			out = append(out, s.characterFace(prefix+"face", r))
 		}
 		out = append(out, ui.InspectionField{Key: prefix + "remove", Label: x.word("editor.characters.remove"),
@@ -249,7 +246,7 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 			}
 			shared := slices.ContainsFunc(d.Rows[:i], func(c mod.CharacterRow) bool { return c.NameKey == r.NameKey }) ||
 				slices.ContainsFunc(d.Rows[i+1:], func(c mod.CharacterRow) bool { return c.NameKey == r.NameKey })
-			shared = shared || len(s.textPlaces(k.w.Project, mod.CharactersFile)[r.NameKey]) > 0
+			shared = shared || s.keyCitedElsewhere(k.w.Project, r.NameKey, mod.CharactersFile)
 			if r.NameKey == "" || shared {
 				r.NameKey = newModText(sets, "character.name", values)
 				for _, lang := range textLanguages() {

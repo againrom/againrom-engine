@@ -62,9 +62,12 @@ func TestModPagesKeepTheirKindBytesAcrossAReopen(t *testing.T) {
 	})
 	t.Run("texts", func(t *testing.T) {
 		s, dir := terrainPage(t)
-		a := newText(t, s, "A text to show later")
-		setTexts(t, s, "en:"+a, "one")
-		setTexts(t, s, "ru:"+a, "один")
+		if _, err := s.SetWorkspaceField("package", missionTitleKey+".en", "one"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.SetWorkspaceField("package", missionTitleKey+".ru", "один"); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := s.SaveIntoMod(); err != nil {
 			t.Fatal(err)
 		}

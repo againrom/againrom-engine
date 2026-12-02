@@ -34,22 +34,18 @@ func workspaceHolds(host InspectionWorkspace, scope string) bool {
 	return len(host.WorkspaceFields(scope)) > 0
 }
 
-// ModOverviewSection is one heading of the overview page of the mod W has
-// open, with its lines. A Fold section shows its heading alone until a click
-// or Enter on the heading unfolds it.
-type ModOverviewSection struct {
-	Heading string
-	Lines   []string
-	// Pages, where set, are the page line i opens on a press: a scope of
-	// modScopePages, or ModMissionsPage; "" opens none.
-	Pages []string
-	Fold  bool
+// ModStatusLine is one warning line in W's status area; Page, where set,
+// is the page a press on the line opens: a scope of modScopePages, or
+// ModMissionsPage; "" opens none.
+type ModStatusLine struct {
+	Text string
+	Page string
 }
 
-// ModMissionsPage names the Missions page as a page an overview line opens.
+// ModMissionsPage names the Missions page as a page a status warning opens.
 const ModMissionsPage = "missions"
 
-// modPageNamed is W's page an overview line names, false for none.
+// modPageNamed is W's page a status warning names, false for none.
 func modPageNamed(name string) (int, bool) {
 	if name == ModMissionsPage {
 		return modPageFields, true
@@ -62,24 +58,28 @@ func modPageNamed(name string) (int, bool) {
 	return 0, false
 }
 
-// ModOverviewPage is that page: its sections, and whether W shows it first,
-// for a mod no mission of which opens.
-type ModOverviewPage struct {
-	Sections []ModOverviewSection
-	First    bool
+// ModStatus is the state of the mod W works in: whether one is open, its id
+// and packed flag, its refusal and packed lines ("the game will not load the
+// mod"), and its check warnings that open their page.
+type ModStatus struct {
+	Open     bool
+	ID       string
+	Packed   bool
+	Issues   []string
+	Warnings []ModStatusLine
 }
 
-// ModOverview is a document host that gives W the overview page of the mod
-// open in it; a page with no section is none.
-type ModOverview interface {
-	ModOverview() ModOverviewPage
+// ModStatusProvider is a document host that gives W the status of the mod
+// open in it.
+type ModStatusProvider interface {
+	ModStatus() ModStatus
 }
 
 // ModWindowHost is what W works through with no map open: the mod's fields
-// and overview, and the open of a mod. A map's own host answers the same.
+// and status, and the open of a mod. A map's own host answers the same.
 type ModWindowHost interface {
 	InspectionWorkspace
-	ModOverview
+	ModStatusProvider
 }
 
 // SetModHost gives the editor the host W works through with no map open.
@@ -103,25 +103,22 @@ func (e *MapEditor) modEdits() any {
 // of W with no map open.
 func (e *MapEditor) modOverCatalog() bool { return e.modWindow && e.catalog && e.doc == nil }
 
-// modOverview is the overview page of the mod W has open, false with none.
-func (e *MapEditor) modOverview() (ModOverviewPage, bool) {
-	host, ok := Seam[ModOverview](e.modEdits())
-	if !ok {
-		return ModOverviewPage{}, false
+// modStatus is the status of the mod W works in; a host that does not
+// implement ModStatusProvider is treated as an open mod.
+func (e *MapEditor) currentModStatus() ModStatus {
+	if host, ok := Seam[ModStatusProvider](e.modEdits()); ok {
+		return host.ModStatus()
 	}
-	p := host.ModOverview()
-	return p, len(p.Sections) > 0
+	return ModStatus{Open: true}
 }
 
 // W's pages, as modPage holds them.
 const (
-	modPageFields   = iota // the mod's fields and its missions
-	modPageOverview        // what the mod holds and what the game says of it
-	modPageGraph           // the campaign as a graph
-	modPageTerrain         // the mod's tile groups and their strips
-	modPageTexts           // the mod's text keys in each language
-	modPageItems           // the item rows the mod adds, changes or switches off
-	modPageFiles           // the install files the mod replaces
+	modPageFields  = iota // the start screen (no mod open) or the mod's fields and missions
+	modPageGraph          // the campaign as a graph
+	modPageTerrain        // the mod's tile groups and their strips
+	modPageItems          // the item rows the mod adds, changes or switches off
+	modPageFiles          // the install files the mod replaces
 	modPageCharacters
 	modPageSpells     // the mod's spell book and the spells' numbers
 	modPageDialogues  // the dialogues of the open map
@@ -138,10 +135,8 @@ const (
 // shows, what the page changes in the game, in the order of the pages.
 var modPageWords = []struct{ tabWord, helpWord string }{
 	{tabWord: "editor.mod.missions", helpWord: "editor.mod.missions.help"},
-	{tabWord: "editor.mod.overview", helpWord: "editor.mod.overview.help"},
 	{tabWord: "editor.graph.tab", helpWord: "editor.graph.help"},
 	{tabWord: "editor.mod.terrain", helpWord: "editor.terrain.help"},
-	{tabWord: "editor.mod.texts", helpWord: "editor.texts.help"},
 	{tabWord: "editor.mod.items", helpWord: "editor.items.help"},
 	{tabWord: "editor.mod.files", helpWord: "editor.files.help"},
 	{tabWord: "editor.mod.characters", helpWord: "editor.characters.help"},
@@ -160,8 +155,6 @@ var modPageWords = []struct{ tabWord, helpWord string }{
 const (
 	// ModTerrainScope is the fields of the tile groups the open mod adds.
 	ModTerrainScope = "terrain"
-	// ModTextsScope is the fields of the open mod's text keys.
-	ModTextsScope = "texts"
 	// ModItemsScope is the fields of the open mod's item rows.
 	ModItemsScope = "items"
 	// ModFilesScope is the fields of the install files the open mod replaces.
@@ -204,7 +197,7 @@ const (
 var modScopePages = []struct {
 	page  int
 	scope string
-}{{modPageTerrain, ModTerrainScope}, {modPageTexts, ModTextsScope}, {modPageCharacters, ModCharactersScope}, {modPageItems, ModItemsScope}, {modPageSpells, ModSpellsScope}, {modPageDialogues, ModDialoguesScope}, {modPageTowns, ModTownsScope}, {modPageBodies, ModBodiesScope}, {modPageCompanions, ModCompanionsScope}, {modPageScreens, ModScreensScope}, {modPageSettings, ModSettingsScope}, {modPageSpeakers, ModSpeakersScope}, {modPageGlobals, ModGlobalsScope}, {modPageFiles, ModFilesScope}}
+}{{modPageTerrain, ModTerrainScope}, {modPageCharacters, ModCharactersScope}, {modPageItems, ModItemsScope}, {modPageSpells, ModSpellsScope}, {modPageDialogues, ModDialoguesScope}, {modPageTowns, ModTownsScope}, {modPageBodies, ModBodiesScope}, {modPageCompanions, ModCompanionsScope}, {modPageScreens, ModScreensScope}, {modPageSettings, ModSettingsScope}, {modPageSpeakers, ModSpeakersScope}, {modPageGlobals, ModGlobalsScope}, {modPageFiles, ModFilesScope}}
 
 // modHeldPages are the pages of modScopePages kept out of W: no tab or key
 // reaches them.
@@ -221,13 +214,13 @@ func modPageScope(n int) string {
 	return ""
 }
 
-// modPages is W's pages in tab order: the mod's fields, the overview when
-// the host gives one, the campaign graph when the host draws one, then each
-// page of modScopePages the host gives fields for.
+// modPages is W's pages in tab order: the start screen alone with no mod
+// open, else the mod's fields, the campaign graph when the host draws one,
+// then each page of modScopePages the host gives fields for.
 func (e *MapEditor) modPages() []int {
 	pages := []int{modPageFields}
-	if _, ok := e.modOverview(); ok {
-		pages = append(pages, modPageOverview)
+	if !e.currentModStatus().Open {
+		return pages
 	}
 	if _, ok := e.modGraph(); ok {
 		pages = append(pages, modPageGraph)
@@ -274,7 +267,7 @@ func (e *MapEditor) turnModPage(n int) bool {
 	if e.modConfirm != "" {
 		e.modConfirm, e.modStatus = "", ""
 	}
-	if n < len(pages) && (e.modPage == modPageOverview || e.applyModField() == nil) {
+	if n < len(pages) && e.applyModField() == nil {
 		e.showModPage(pages[n])
 	}
 	return true
@@ -290,7 +283,6 @@ func (e *MapEditor) showModPage(n int) {
 		e.graphLink = false
 	}
 	e.modPage, e.objectTop, e.modGridTop, e.graphAt = n, 0, 0, image.Point{}
-	e.modUnfolded = nil
 	e.obj.focus = 0
 	if reload {
 		e.dropObject()
@@ -301,14 +293,10 @@ func (e *MapEditor) showModPage(n int) {
 	}
 }
 
-// openModPage shows the page W opens a mod on: the overview when the host
-// says so, else the mod's fields.
+// openModPage shows the page W opens a mod on: the mod's fields (or the
+// start screen when no mod is open).
 func (e *MapEditor) openModPage() {
-	if p, ok := e.modOverview(); ok && p.First {
-		e.showModPage(modPageOverview)
-	} else {
-		e.modPage = modPageFields
-	}
+	e.modPage = modPageFields
 	e.obj.focus = -1
 }
 

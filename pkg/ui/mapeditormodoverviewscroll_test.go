@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"image"
 	"reflect"
 	"regexp"
@@ -36,7 +35,7 @@ func modPageProperties(t *testing.T, e *MapEditor, screen image.Rectangle, tag s
 			t.Errorf("%s top %d: window %v lies outside %v", tag, top, l.Rect, screen)
 		}
 		for _, r := range l.Rows {
-			for _, rect := range []image.Rectangle{r.Rect, r.Label, r.Control, r.Button, r.Help} {
+			for _, rect := range []image.Rectangle{r.Rect, r.Label, r.Control, r.Control2, r.Button, r.Help} {
 				if !rect.Empty() && !rect.In(screen) {
 					t.Errorf("%s top %d: row %d element %v lies outside %v", tag, top, r.Index, rect, screen)
 				}
@@ -62,6 +61,11 @@ func modPageProperties(t *testing.T, e *MapEditor, screen image.Rectangle, tag s
 			if !r.Control.Empty() {
 				if p, at := l.hit(boxMidpoint(r.Control)); p != popupRowControl || at != r.Index {
 					t.Errorf("%s top %d: row %d control hit %v %d", tag, top, r.Index, p, at)
+				}
+			}
+			if !r.Control2.Empty() {
+				if p, at := l.hit(boxMidpoint(r.Control2)); p != popupRowControl2 || at != r.Index {
+					t.Errorf("%s top %d: row %d control2 hit %v %d", tag, top, r.Index, p, at)
 				}
 			}
 			if !r.Help.Empty() {
@@ -109,68 +113,6 @@ func modPageProperties(t *testing.T, e *MapEditor, screen image.Rectangle, tag s
 // boxMidpoint is the middle point of r, where hit is asked.
 func boxMidpoint(r image.Rectangle) image.Point {
 	return r.Min.Add(r.Size().Div(2))
-}
-
-// The overview page keeps its rows, labels and buttons inside the window at
-// each size, with longOverview's lines paging through it.
-func TestModOverviewPageHasFocusedLayoutProperties(t *testing.T) {
-	for _, size := range modPageSizes {
-		e := modesWordsEditor(t, "workspace", "en", size)
-		host := e.doc.Edits.(*modesWorkspace)
-		host.overview = longOverview()
-		_ = e.Key("package")
-		if e.modPage != modPageOverview {
-			t.Fatalf("%v: W shows page %d, not the overview", size, e.modPage)
-		}
-		modPageProperties(t, e, image.Rect(0, 0, size.X, size.Y), fmt.Sprint(size))
-	}
-}
-
-// longOverview is an overview page of more lines than the window shows.
-func longOverview() ModOverviewPage {
-	var lines []string
-	for n := 0; n < 60; n++ {
-		lines = append(lines, fmt.Sprintf("file %02d.alm", n))
-	}
-	return ModOverviewPage{First: true, Sections: []ModOverviewSection{{Heading: "Files", Lines: lines}}}
-}
-
-// The overview page scrolls inside its own lines: the wheel moves the shown
-// rows, stops at the last, and a page change after it answers as before.
-func TestModWindowOverviewScrollsAndStopsAtItsContent(t *testing.T) {
-	e, _ := newModesEditor(t, "workspace")
-	e.doc.Edits.(*modesWorkspace).overview = longOverview()
-	_ = e.Key("package")
-	if e.modPage != modPageOverview {
-		t.Fatalf("W shows page %d", e.modPage)
-	}
-	s, _, _ := e.modSpec()
-	l := layoutPopup(s, e.font, e.bodyFont())
-	first := l.Rows[0].Index
-	e.ScrollDetails(2)
-	s, _, _ = e.modSpec()
-	l = layoutPopup(s, e.font, e.bodyFont())
-	if l.Rows[0].Index == first {
-		t.Fatalf("the wheel left the overview at row %d (top %d of %d rows, %d fit)", first, s.Top, len(s.Rows), s.MaxRows)
-	}
-	e.ScrollDetails(1000)
-	s, _, _ = e.modSpec()
-	l = layoutPopup(s, e.font, e.bodyFont())
-	last := l.Rows[len(l.Rows)-1].Index
-	if last != len(s.Rows)-1 || e.objectTop > len(s.Rows)-s.MaxRows {
-		t.Fatalf("the overview ends at row %d of %d, top %d, %d fit", last, len(s.Rows), e.objectTop, s.MaxRows)
-	}
-	for turn := 0; turn < 4; turn++ {
-		if err := e.Key("package"); err != nil {
-			t.Fatal(err)
-		}
-		if !e.modWindow {
-			t.Fatalf("turn %d: the window closed", turn)
-		}
-		if _, _, ok := e.modSpec(); !ok {
-			t.Fatalf("turn %d: no window spec", turn)
-		}
-	}
 }
 
 // Every label of W's graph page is drawn once through the host's encoding:
