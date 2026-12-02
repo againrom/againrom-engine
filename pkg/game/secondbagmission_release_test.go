@@ -211,7 +211,7 @@ func secondBagComeHome(t *testing.T, f *FrontEnd, app *ui.App, bag []string, rep
 	}
 	c.shop.filled, c.shop.tables = 2, tables
 	gold, units := f.Town.gold, len(*c.heroBag())
-	if !c.shop.offer(c.heroBag(), 0) || !c.shop.sellBag(c.heroBag(), &f.Town.gold) || len(*c.heroBag()) >= units || f.Town.gold < gold {
+	if !c.shop.offer(c.heroBag(), 0) || !c.shop.sellBag(&f.Town.gold) || len(*c.heroBag()) >= units || f.Town.gold < gold {
 		t.Fatalf("the sale at town 2: gold %d -> %d, units %d -> %d", gold, f.Town.gold, units, len(*c.heroBag()))
 	}
 }

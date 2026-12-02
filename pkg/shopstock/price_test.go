@@ -5,6 +5,8 @@ import "testing"
 func TestEffectsPriceMatchesBothGamesRows(t *testing.T) {
 	magic := make(castPriceRows, 50)
 	magic[5] = []int32{1}
+	magic[1] = []int32{0}
+	magic[6] = []int32{-1}
 	magic[41] = []int32{1}
 	magic[44] = []int32{5}
 
@@ -41,9 +43,16 @@ func TestEffectsPriceMatchesBothGamesRows(t *testing.T) {
 		{"mixed weapon", 1000, ItemWeapon, mixed, 12849, 12849},
 		{"mixed armour", 1000, ItemArmor, mixed, 13079, 13079},
 		{"mixed shield", 1000, ItemShield, mixed, 13079, 13079},
-		{"fixed effect add vs replace weapon", 1000, ItemWeapon, withFixed, 13599, 500},
-		{"fixed effect add vs replace armour", 1000, ItemArmor, withFixed, 13829, 500},
-		{"negative cast power skipped vs unsigned", 1000, ItemWeapon, negPower, 9750, 19_999_999},
+		// SHOP-163: kind 1 is an ordinary effect of Magic row 1's cost 0.
+		{"fixed effect ordinary vs replace weapon", 1000, ItemWeapon, withFixed, 12849, 500},
+		{"fixed effect ordinary vs replace armour", 1000, ItemArmor, withFixed, 13079, 500},
+		// R2-ENGINE-2336, R2-ENGINE-2337: the first one's dword, no cap.
+		{"fixed effect past the cap", 1000, ItemArmor, []Effect{{Kind: 1, Operand: 30_000_000}}, 1000, 30_000_000},
+		// R2-ENGINE-2336: the level is a signed word.
+		{"negative cast power skipped vs signed", 1000, ItemWeapon, negPower, 9750, 9750 + 250},
+		// SHOP-163, R2-ENGINE-2337: a negative sum adds its negative surcharge.
+		{"negative points", 1000, ItemArmor, []Effect{{Kind: 5, Mode: 1, Operand: 0xffba}}, -4833, -4833},
+		{"negative cost", 10000, ItemArmor, []Effect{{Kind: 6, Operand: 70}}, 4167, 4167},
 		{"between caps 9999999 and 19999999", 1000, ItemWeapon, midCap, 9_999_999, 16_440_262},
 		{"above both caps", 1000, ItemWeapon, overBothCaps, 9_999_999, 19_999_999},
 	} {

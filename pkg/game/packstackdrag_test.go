@@ -251,18 +251,17 @@ func TestReleasePackStackDragGestures(t *testing.T) {
 			before := r.pack(t)
 			want := slices.Clone(before)
 			switch {
-			case tc.target == 1:
+			case tc.target == 1 || tc.target == 3:
+				// The first equal cell takes it wherever it lands (ITEM-269).
 				take := uint32(1)
 				if tc.whole {
 					take = count
 				}
-				want[1].Count += take
+				want[0].Count += take
 				want[2].Count -= take
 				if want[2].Count == 0 {
 					want = slices.Delete(want, 2, 3)
 				}
-			case tc.target == 3 && (tc.whole || tc.single):
-				want[2], want[3] = want[3], want[2]
 			case tc.target < 0:
 				want[2].Count--
 				if tc.whole {
@@ -384,7 +383,7 @@ func TestReleasePackStackDragPendingSAVEAndCancellation(t *testing.T) {
 	}
 	cold.drain(t)
 	want := slices.Clone(before)
-	want[1].Count += want[2].Count
+	want[0].Count += want[2].Count
 	want = slices.Delete(want, 2, 3)
 	packDragRequire(t, "resumed queued drag", cold.pack(t), want)
 }

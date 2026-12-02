@@ -158,19 +158,17 @@ func TestReleasePackStackDragTownGestures(t *testing.T) {
 				total += stack.Count
 			}
 			switch {
-			case tc.source == 2 && tc.target == 1:
+			case tc.source == 2 && (tc.target == 1 || tc.target == 3):
+				// The first equal cell takes it wherever it lands (ITEM-269).
 				take := uint32(1)
 				if tc.whole {
 					take = count
 				}
-				want[1].Count += take
+				want[0].Count += take
 				want[2].Count -= take
 				if want[2].Count == 0 {
 					want, wantIDs = slices.Delete(want, 2, 3), slices.Delete(wantIDs, 2, 3)
 				}
-			case tc.target == 3 && (tc.whole || tc.single):
-				want[2], want[3] = want[3], want[2]
-				wantIDs[2], wantIDs[3] = wantIDs[3], wantIDs[2]
 			}
 			r.drag(t, tc.source, tc.target, tc.whole)
 			packDragTownRequire(t, r, want, wantIDs)
@@ -219,7 +217,7 @@ func TestReleasePackStackDragTownControlsAndTrading(t *testing.T) {
 		source, target int
 		whole          bool
 	}{
-		{"unequal partial", 2, 3, false},
+		{"unequal partial", 3, 1, false},
 		{"self", 2, 2, true},
 		{"onto purse", 2, -1, true},
 		{"from purse", -1, 2, true},
@@ -238,7 +236,8 @@ func TestReleasePackStackDragTownControlsAndTrading(t *testing.T) {
 		r := packDragTownFixture(t, 3, false)
 		pack, _ := r.cells(t)
 		want := slices.Clone(pack)
-		want[2], want[3] = want[3], want[2]
+		want[0].Count += want[2].Count
+		want = slices.Delete(want, 2, 3)
 		r.f.Town.cityObjects = nil
 		r.drag(t, 2, 3, true)
 		if r.f.Town.cityObjects == nil {
@@ -261,7 +260,7 @@ func TestReleasePackStackDragTownControlsAndTrading(t *testing.T) {
 			t.Fatal("shop pack wheel did not move one position", r.s.packBase)
 		}
 		r.drag(t, 2, 1, false)
-		want[1].Count++
+		want[0].Count++
 		want[2].Count--
 		packDragTownRequire(t, r, want, ids)
 		packDragTownArrow(t, r.app, ui.ShopControlPackRight)

@@ -218,18 +218,33 @@ func equipmentInstance(code data.ItemCode, effects []sim.ItemEffect, collection 
 	case 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12:
 		item.Kind = 1
 	}
-	item.Price = storedItemPrice(item.Price, effects, sumsCast(code, table), table)
+	item.Price = storedItemPrice(item.Price, effects, itemClass(code), table)
 	return item
 }
 
-// sumsCast selects the edition's armour and shield price rule (SHOP-158).
-func sumsCast(code data.ItemCode, table *Table) bool {
-	return code.B() >= 2 && code.B() <= 12 && TableEdition(table).ArmourCastPoints()
+// itemClass is the cast-pricing class of code's equipment part.
+func itemClass(code data.ItemCode) shopstock.ItemClass {
+	switch part := code.B(); {
+	case part == 2:
+		return shopstock.ItemShield
+	case part >= 3 && part <= 12:
+		return shopstock.ItemArmor
+	}
+	return shopstock.ItemWeapon
+}
+
+// itemPriceRow is the effect-price row of the table's edition, the first
+// game's for an edition that names none.
+func itemPriceRow(table *Table) shopstock.ItemPriceRow {
+	if row, ok := shopstock.ItemPriceRows[TableEdition(table).ItemPrices]; ok {
+		return row
+	}
+	return shopstock.FirstItemPrice
 }
 
 // storedItemPrice prices base and effects through the shared effect-price rule
-// using the first game's row.
-func storedItemPrice(base int32, effects []sim.ItemEffect, castInPoints bool, table *Table) int32 {
+// in the row of the table's edition.
+func storedItemPrice(base int32, effects []sim.ItemEffect, class shopstock.ItemClass, table *Table) int32 {
 	var magic, spells shopstock.Params
 	if table != nil {
 		if table.Magic != nil {
@@ -239,11 +254,7 @@ func storedItemPrice(base int32, effects []sim.ItemEffect, castInPoints bool, ta
 			spells = table.Spells
 		}
 	}
-	class := shopstock.ItemWeapon
-	if castInPoints {
-		class = shopstock.ItemArmor
-	}
-	return int32(shopstock.EffectsPrice(int64(base), effects, class, magic, spells, shopstock.FirstItemPrice))
+	return int32(shopstock.EffectsPrice(int64(base), effects, class, magic, spells, itemPriceRow(table)))
 }
 
 func baseItemPrice(code data.ItemCode, table *Table) (int32, bool) {
@@ -313,7 +324,7 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 	if !ok {
 		return item.Price
 	}
-	if item.Kind == 3 {
+	if item.Kind == 3 || item.Kind == 4 && itemPriceRow(table).RowScrolls {
 		return base // ITEM-MAGVAL-090: ordinary MagicItems keep their row value.
 	}
 	if item.Kind == 4 {
@@ -343,7 +354,7 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 		}
 		return base
 	}
-	return storedItemPrice(base, item.Effects, sumsCast(data.ItemCode(item.Code), table), table)
+	return storedItemPrice(base, item.Effects, itemClass(data.ItemCode(item.Code)), table)
 }
 
 func itemEquipmentCodes(items [sim.EquipSlots]sim.ItemInstance) (codes [sim.EquipSlots]uint16) {

@@ -594,10 +594,10 @@ func sacksFrom(m *alm.Map, t *Table) ([]sim.Sack, error) {
 	return out, nil
 }
 
-// stockFrom joins owned records to unique placement IDs and retains element
+// stockFrom joins owned records to placement IDs and retains element
 // order and the zero/nonzero dispatch predicate. Coordinates belong only to
 // the ground arm; an owned record's gold is Againrom's purse of its unit
-// (DIV-4946). Unmatched or ambiguous owners contribute no stock.
+// (DIV-4946). Unmatched owners contribute no stock.
 type ownedStockItem struct {
 	item sim.ItemInstance
 	use  bool
@@ -619,11 +619,8 @@ func stockFrom(m *alm.Map, t *Table) ([]ownedStock, error) {
 	}
 
 	byUnitID := make(map[uint32]int, len(m.Units))
-	count := make(map[uint32]int, len(m.Units))
 	for i, u := range m.Units {
-		id := uint32(u.UnitID)
-		byUnitID[id] = i
-		count[id]++
+		byUnitID[uint32(u.UnitID)] = i // the later unit wins (ITEM-270, R2-ENGINE-2345)
 	}
 
 	var out []ownedStock
@@ -632,7 +629,7 @@ func stockFrom(m *alm.Map, t *Table) ([]ownedStock, error) {
 			continue
 		}
 		idx, ok := byUnitID[r.Owner]
-		if !ok || count[r.Owner] != 1 {
+		if !ok {
 			continue
 		}
 		items := make([]ownedStockItem, len(r.Elements))

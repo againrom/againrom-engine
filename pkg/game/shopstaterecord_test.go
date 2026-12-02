@@ -79,8 +79,8 @@ func shopStateRecord(t *testing.T) string {
 	merchant.Price = 0
 	merchant.Owners = []shopOwnerQuantity{{PartyID: "hero", Count: merchant.Count}}
 	unpriced.PutOnTable(merchant)
-	paid, back, ok := unpriced.SellBack()
-	raw, _ := json.Marshal([]any{paid, back, ok, unpriced.Table()})
+	paid, ok := unpriced.Sell()
+	raw, _ := json.Marshal([]any{paid, []ShopItem(nil), ok, unpriced.Table()})
 	line("first unpriced %s", raw)
 	for _, id := range []int{1, 2, 3} {
 		f, s := sleepTown(id)

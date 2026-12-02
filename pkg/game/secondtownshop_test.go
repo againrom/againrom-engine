@@ -57,7 +57,7 @@ func TestSecondShopDealSettlesGoldAndItems(t *testing.T) {
 	if s.buyBag(bag, &gold) || gold != 50 || len(s.buying()) != 1 {
 		t.Fatalf("unaffordable buy settled: gold %d buying %v", gold, s.buying())
 	}
-	if !s.offer(bag, 1) || !s.sellBag(bag, &gold) || gold != 50+125 || s.shelves[0][0].Count != 2 {
+	if !s.offer(bag, 1) || !s.sellBag(&gold) || gold != 50+125 || s.shelves[0][0].Count != 2 {
 		t.Fatalf("sell: gold %d stock %v", gold, s.shelves[0])
 	}
 	s.leave(bag)
@@ -69,7 +69,7 @@ func TestSecondShopDealSettlesGoldAndItems(t *testing.T) {
 	*bag, _ = secondShopTestTables.Units(secondshop.Item{Table: secondshop.Magic, Row: 70, Count: 3, Price: 83})
 	gold = 0
 	s.offer(bag, 0)
-	s.sellBag(bag, &gold)
+	s.sellBag(&gold)
 	if gold != 125 || len(*bag) != 0 {
 		t.Fatalf("sale credit of 3 at 83 = %d, want 125; bag %d", gold, len(*bag))
 	}

@@ -26,6 +26,15 @@ modder or developer can notice gets no entry.
 - [BASE] An order whose first unit is gone is now dropped for the whole selection; a missing later unit and a fallen one are skipped, as before.
 - [BASE] A unit that must turn before a step now keeps its next tile for itself while it turns.
 - [BASE] A flying unit no longer waits behind another flying unit, and now waits for a walking unit under the blocked tile.
+- [BASE] Dragging an item inside the pack now takes it out and inserts it at the place you drop it, and equal stacks join into the first one; before, the two items swapped places.
+- [BASE] Dropping a dragged item past the last item, on the purse or beside the cells of the mission pack now moves it to that end.
+- [BASE] Goods a map gives to a unit number two units share now go to the later unit; before, nobody got them.
+- [BASE] Equipment whose magic adds up to less than zero now has its price lowered, and the shop buys an item of a negative price for that negative amount when your purse covers it and sells it back the same way; the first game's Quest Documents still stay out of a sale.
+- [ROM1] The price effect of enchanted equipment no longer changes its price, and taking back a purchase puts it on the shelf of its type.
+- [ROM2] Items found on a map are now priced by the second game's rules: its price limit, its price effect without a limit, and scrolls by their own price.
+- [ROM2] A purchase you take back returns to the shelf it came from, and an unpriced item put up for sale stays on the table.
+- [ROM2] Dragging an item inside the shop's pack now moves it; before, it stayed where it was with an error message.
+- [ROM2] A script that gives all of a unit's goods to a unit holding 1024 or more entries now loses them, as in the original.
 - [ROM2] In multiplayer, a character now saves its experience as it is earned, at most once every fifteen seconds.
 - [ROM2] Computer units, near ones and those of large units too, now stop their route search, count its steps and replace a route as the original does, and groups pick between equal targets in the order the units stand in the world; two points stay open: the far search's extra slack and special case, and the leftover cells of the near search of a one-cell unit.
 - [ROM2] A badly hurt caster with Teleport and a sight of 1 now teleports on its own cell, and one with sight 0 goes to the map edge, instead of walking away.

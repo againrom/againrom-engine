@@ -136,9 +136,6 @@ func SaleCredit(price int64, q int) int64 { return (price*int64(q) + 1) / 2 }
 // (P+1)/2 (R2-ENGINE-267).
 func SaleCell(price int64) int64 { return (price + 1) / 2 }
 
-// priceCap is the total price ceiling (R2-ENGINE-267).
-const priceCap = 19999999
-
 // EffectPrice is the one surcharge an item's ordinary effects add, S being
 // the sum of their sizes: trunc((1.5^(S/70)+1)*S*50), the first
 // multiplication in that order (R2-ENGINE-1764, R2-ENGINE-1824). A sum past
@@ -222,9 +219,9 @@ func itemClass(k Kind) shopstock.ItemClass {
 }
 
 // Price is the unit price P of an item (R2-ENGINE-267): equipment
-// trunc(base product + 0.5) plus its effects' prices, or the value of its
-// first tag 1 effect; a magic item its column 0, a book its spell's column
-// 21; capped at 19999999.
+// trunc(base product + 0.5) plus its effects' prices, capped at 19999999, or
+// the value of its first tag 1 effect; a magic item its column 0, a book its
+// spell's column 21, neither capped (R2-ENGINE-2335).
 func (t Tables) Price(it Item) int64 {
 	var p int64
 	switch it.Table {
@@ -242,7 +239,7 @@ func (t Tables) Price(it Item) int64 {
 	case Book:
 		p = int64(param(t.Spells, it.Spell, colBook))
 	}
-	return min(p, priceCap)
+	return p
 }
 
 // levelProduct is trunc(material level x class level), the enchant level

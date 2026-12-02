@@ -7,6 +7,8 @@ import (
 	"againrom/pkg/secondshop"
 	"againrom/pkg/shopitem"
 	"againrom/pkg/sim"
+	"math"
+	"slices"
 	"strings"
 )
 
@@ -579,10 +581,9 @@ func shopHalfUp(n int32) int32 {
 //
 // THE GUARD IS THE CLIENT'S AND IT RUNS FIRST (SHOP-TRAY-026): nothing is sent
 // unless the total is non-zero and the purse covers the WHOLE basket. That is
-// what makes SHOP-BUY-009's per-element abort unreachable — the commit below
-// debits monotonically, so an accepted basket makes every prefix affordable —
-// and the abort is written all the same, because it is the routine's own shape
-// and a purse that disagreed with the total would otherwise buy on credit.
+// what makes SHOP-BUY-009's per-element abort unreachable while no price is
+// below 0: the debits then only grow. Beside a price below 0 the purse left at
+// a place is read in table order, as the routine reads it.
 //
 // It reports what the player receives and what he pays. On a refusal it reports
 // nothing and changes nothing: the table, the shelves and the purse are all as
@@ -608,22 +609,16 @@ func (s *Shop) Buy(purse int32) (bought []ShopItem, spend int32, ok bool) {
 // (SHOP-SELL-010's return path switches on item+0x44 and ends in a default arm
 // that logs and files the item under Magic Items). A sold item may never have
 // been on a shelf at all, so there is no origin to put it back to.
-func (s *Shop) Sell() (paid int32, ok bool) {
+func (s *Shop) Sell() (paid int32, ok bool) { return s.SellFor(math.MaxInt32) }
+
+// SellFor is Sell against the customer's purse, which a negative payout may
+// not take below 0.
+func (s *Shop) SellFor(purse int32) (paid int32, ok bool) {
 	if s == nil {
 		return 0, false
 	}
-	paid, _, ok = s.SellBack()
-	return paid, ok
-}
-
-// SellBack is Sell reporting too the customer's places the rules return to
-// him unpriced (the second game's); the first game's rules return none.
-func (s *Shop) SellBack() (paid int32, back []ShopItem, ok bool) {
-	if s == nil {
-		return 0, nil, false
-	}
-	got, back, ok := s.sell(s.rules())
-	return int32(got), back, ok
+	got, ok := s.sell(s.rules(), int64(purse))
+	return int32(got), ok
 }
 
 // shopShelfFor is which shelf an item sold to the merchant lands on
@@ -715,7 +710,7 @@ func (s *Shop) rules() shopRules[ShopItem, ShopShelf] {
 	p := s.profile()
 	return shopRules[ShopItem, ShopShelf]{
 		places: ShopTablePlaces, wholeBasket: p.wholeBasket,
-		unpricedBack: p.unpricedBack, keepEmptied: p.keepEmptied, fallback: p.fallback,
+		keepEmptied: p.keepEmptied, fallback: p.fallback,
 		count:     func(i ShopItem) int64 { return int64(i.Count) },
 		price:     func(i ShopItem) int64 { return int64(i.Price) },
 		withCount: func(i ShopItem, n int64) ShopItem { i.Count = int32(n); return i },
@@ -725,5 +720,6 @@ func (s *Shop) rules() shopRules[ShopItem, ShopShelf] {
 		shelve:    func(i ShopItem) ShopShelf { return p.shelve(s, i) },
 		put:       func(items []ShopItem, i ShopItem) []ShopItem { return p.put(s, items, i) },
 		order:     p.order(s), join: p.join,
+		unsold: func(i ShopItem) bool { return slices.Contains(p.unsold, i.Code) },
 	}
 }

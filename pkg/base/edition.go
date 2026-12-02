@@ -56,8 +56,8 @@ type Edition struct {
 	// cast shows the move cursor and a click moves.
 	CastNeedsSight bool
 
-	// ArmourCastInPoints counts spell power toward an armour or shield's magic points.
-	ArmourCastInPoints bool
+	// ItemPrices names the effect-price row of shopstock.ItemPriceRows.
+	ItemPrices string
 
 	// Tips names the tip table: every tip popup the game shows, its text,
 	// rectangle, raising event, once-only rule and pointer owner.
@@ -172,9 +172,6 @@ func (e Edition) TavernType(id int) bool { return slices.Contains(e.TavernTypes(
 
 func (e Edition) TavernUnit(id int) bool { return slices.Contains(e.PartyProfile.TavernUnits, id) }
 
-// ArmourCastPoints reports whether spell power counts toward an armour or shield's magic points (SHOP-158).
-func (e Edition) ArmourCastPoints() bool { return e.ArmourCastInPoints }
-
 func (e Edition) ComposedCompanion(id int) bool {
 	return slices.Contains(e.PartyProfile.ComposedNPCs, id)
 }
@@ -246,7 +243,7 @@ var firstEdition = Edition{
 	CreatureResistanceHeading: true,
 	FirstData:                 true,
 	CastNeedsSight:            true,
-	ArmourCastInPoints:        true,
+	ItemPrices:                "rom1",
 	Tips:                      "rom1",
 	Options:                   "rom1",
 	Spells:                    "rom1",
@@ -272,6 +269,7 @@ var secondEdition = Edition{
 
 	Towns:        "rom2",
 	Generator:    "rom2",
+	ItemPrices:   "rom2",
 	Music:        "rom2",
 	Screens:      "rom2",
 	WorldMap:     "rom2",

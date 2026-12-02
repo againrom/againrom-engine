@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
@@ -58,6 +59,31 @@ func TestOwnedStockGoldIsTheUnitsPurse(t *testing.T) {
 	m.LootSection = alm.LootSection{Body: llHead(0, 7, 0, 0, 0)}
 	if w, err = mapload.FromALMWith(m, table, mapload.DifficultyNormal); err != nil || w.Entities()[0].Purse != 0 {
 		t.Fatalf("no owned gold: purse %d err %v, want 0", w.Entities()[0].Purse, err)
+	}
+}
+
+// Goods of a unit number two placements hold go whole to the later placement
+// (ITEM-270, R2-ENGINE-2345).
+func TestOwnedStockOfARepeatedUnitNumberGoesToTheLaterUnit(t *testing.T) {
+	for _, g := range []base.Game{base.GameROM1, base.GameROM2} {
+		edition := g.Edition()
+		table := wearTable([]string{"Sword"}, wearWeapons(), wearShields(), wearArmors())
+		table.Edition = &edition
+		m := humanMap()
+		m.Units[0].UnitID = 7
+		m.Units = append(m.Units, m.Units[0])
+		m.FormatVersion, m.Meta.Word2C = 990, 1
+		m.LootSection = alm.LootSection{Body: llJoin(llHead(1, 7, 0, 0, 250), llElement(0x0101, 0, 0))}
+		w, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := w.Entities()
+		first, _ := w.CarriedItems(e[0].ID)
+		later, _ := w.CarriedItems(e[1].ID)
+		if e[0].Purse != 0 || e[1].Purse != 250 || len(first) != 0 || len(later) != 1 {
+			t.Errorf("%s: purses %d and %d, packs %v and %v; want the goods on the later unit", g, e[0].Purse, e[1].Purse, first, later)
+		}
 	}
 }
 

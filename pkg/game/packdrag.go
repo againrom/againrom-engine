@@ -12,47 +12,69 @@ func (t *shopController) shopMoveWithinPack(source, target int, whole bool) ui.T
 	if source == target || source < 0 || target < 0 || source >= len(stacks) || target >= len(stacks) {
 		return ui.TownAction{}
 	}
+	if !t.row.cityGraph {
+		t.shopMoveShown(source, target, whole)
+		return ui.TownAction{}
+	}
 	return t.withCityShopMutation(func(n *shopController) (ui.TownAction, error) {
 		return ui.TownAction{}, n.cityShopMovePack(source, target, whole)
 	})
 }
 
+// shopMoveShown moves within the units the shop shows, for goods the town's
+// item graph does not hold: the campaign's bag, or a companion's shown units.
+func (t *shopController) shopMoveShown(source, target int, whole bool) {
+	plan, ok := sim.PlanPackDrag(t.shopPackStacks(), source, target, whole, func(v sim.ItemInstance) sim.ItemInstance { return v })
+	if !ok {
+		return
+	}
+	units := t.shopPackUnits()
+	if plan.Merge {
+		units[source] = units[source][plan.Count:]
+		for range plan.Count {
+			units[plan.Target] = append(units[plan.Target], plan.Form.Clone())
+		}
+	} else {
+		units = sim.MovePackElement(units, source, plan.Target)
+	}
+	t.setShopPackItemInstances(slices.Concat(units...))
+}
+
 func (t *shopController) cityShopMovePack(source, target int, whole bool) error {
-	from, incoming, err := t.cityShopPackSelection(source)
+	if _, _, err := t.cityShopPackSelection(source); err != nil {
+		return err
+	}
+	memberIndex := t.shopMemberIndex()
+	member := t.sess.Carried[memberIndex]
+	stacks := slices.Clone(cityMemberStacks(member, t.in.Table))
+	root, err := cityMutationParty(t.sess.Town.cityObjects, member.ID)
 	if err != nil {
 		return err
 	}
-	to, held, err := t.cityShopPackSelection(target)
-	if err != nil {
-		return err
+	pack := slices.Clone(stacks)
+	for k := range pack {
+		pack[k].ObjectID = root.Pack[k]
 	}
-	held.ObjectID, incoming.ObjectID = to.ID, from.ID
-	plan, ok := sim.PlanPackDrag(held, incoming, whole, func(v sim.ItemInstance) sim.ItemInstance {
+	plan, ok := sim.PlanPackDrag(pack, source, target, whole, func(v sim.ItemInstance) sim.ItemInstance {
 		return cityConstructItem(v, t.in.Table)
 	})
 	if !ok {
 		return shopRefusal("pack move refused")
 	}
-	memberIndex := t.shopMemberIndex()
+	target = plan.Target
 	if !plan.Merge {
-		member := t.sess.Carried[memberIndex]
-		stacks := slices.Clone(cityMemberStacks(member, t.in.Table))
-		root, err := cityMutationParty(t.sess.Town.cityObjects, member.ID)
-		if err != nil {
-			return err
-		}
-		stacks[source], stacks[target] = stacks[target], stacks[source]
-		root.Pack[source], root.Pack[target] = root.Pack[target], root.Pack[source]
-		return t.sess.partyItems(t.in.Table).writeShopStacks(memberIndex, stacks, true)
+		root.Pack = sim.MovePackElement(root.Pack, source, target)
+		return t.sess.partyItems(t.in.Table).writeShopStacks(memberIndex, sim.MovePackElement(stacks, source, target), true)
 	}
-	item, err := t.cityShopTakePack(source, plan.Count == incoming.Count, false)
+	all := plan.Count == pack[source].Count
+	item, err := t.cityShopTakePack(source, all, false)
 	if err != nil {
 		return err
 	}
-	if plan.Count == incoming.Count && source < target {
+	if all && source < target {
 		target--
 	}
-	to, held, err = t.cityShopPackSelection(target)
+	to, held, err := t.cityShopPackSelection(target)
 	if err != nil {
 		return err
 	}

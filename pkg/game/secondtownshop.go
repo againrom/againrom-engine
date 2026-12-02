@@ -236,15 +236,14 @@ func (s *Shop) buyBag(bag *[]sim.ItemInstance, gold *int) bool {
 	return len(bought) > 0
 }
 
-// sell settles the sale (R2-ENGINE-266): each priced item credits its sale
-// credit and goes to its category (R2-ENGINE-333); an unpriced one returns
-// to the bag.
-func (s *Shop) sellBag(bag *[]sim.ItemInstance, gold *int) bool {
-	paid, back, ok := s.shopDeal.sell(s.rules())
+// sellBag settles the sale (R2-ENGINE-266): each priced item credits its sale
+// credit and goes to its category (R2-ENGINE-333); one of price 0 stays on
+// the table (R2-ENGINE-2339).
+func (s *Shop) sellBag(gold *int) bool {
+	paid, ok := s.shopDeal.sell(s.rules(), int64(*gold))
 	if !ok {
 		return false
 	}
-	s.toBag(bag, back)
 	*gold += int(paid)
 	return true
 }
@@ -392,7 +391,7 @@ func (c *currentSecondShop) validate() error {
 	}
 	units := 0
 	for _, it := range c.Hero {
-		if it.Kind < secondshop.Armor || it.Kind > secondshop.Book || it.Quantity < 0 || it.Price < 0 {
+		if it.Kind < secondshop.Armor || it.Kind > secondshop.Book || it.Quantity < 0 || it.Price < 0 && it.Kind > secondshop.Weapon {
 			return fmt.Errorf("current second campaign shop holds an invalid item")
 		}
 		if units += it.Quantity; units > maxSecondBagUnits {

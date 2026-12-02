@@ -39,7 +39,7 @@ func (t Tables) Instance(it Item) (sim.ItemInstance, bool) {
 // unit is Instance over the item's equipment part, which the tables answer
 // for a shop item and the ID for a worn one.
 func unit(it Item, part int) (sim.ItemInstance, bool) {
-	out := sim.ItemInstance{Price: min(it.Price, priceCap), Kind: typeOf(it.Table)}
+	out := sim.ItemInstance{Price: it.Price, Kind: typeOf(it.Table)}
 	switch it.Table {
 	case Armor, Shield, Weapon:
 		if part < partWeapon || part >= partMagic || it.Row < 0 || it.Row > 0x1f || it.Class < 0 || it.Class > 7 || it.Material < 0 || it.Material > 0xf {
@@ -127,7 +127,10 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 	if !ok {
 		return in.Clone()
 	}
-	it.Price = max(0, in.Price)
+	it.Price = in.Price
+	if !signedPrice(it.Table) {
+		it.Price = max(0, in.Price)
+	}
 	if it.Table != Magic && it.Table != Book {
 		if spell, level, cast := in.CastSpell(); cast && level > 0 {
 			it.Effects = []sim.ItemEffect{{Kind: tagCastSpell, Operand: uint32(spell) | uint32(level)<<16}}
@@ -165,7 +168,7 @@ func MissionUnit(u sim.ItemInstance, decode func(code uint16) sim.ItemInstance) 
 // unit comes as Unit(in) when MissionUnit turns that back into in's ID,
 // type, price and effects; the weight and equipment a mission derives from
 // the ID do not count. It refuses a unit bound to a saved object or a native
-// record, one at a price below 0 or past the cap, and one whose effects or
+// record, a magic item or book at a price below 0, and one whose effects or
 // type the mission form does not reproduce. A potion or scroll with no
 // effects, as a save written before the decoder gave a scroll its spell holds
 // it, comes as its bag form, which holds none either.
@@ -191,11 +194,15 @@ func KeptUnit(in sim.ItemInstance, decode func(code uint16) sim.ItemInstance) (s
 	return out, true
 }
 
+// signedPrice reports whether table k's price can be below 0: equipment's
+// can, by a negative size sum (R2-ENGINE-2337).
+func signedPrice(k Kind) bool { return k == Armor || k == Shield || k == Weapon }
+
 // FromInstance reads one bag unit back as a shop item of quantity 1, or
 // false when the instance is not one Instance writes.
 func FromInstance(in sim.ItemInstance) (Item, bool) {
 	it, ok := idItem(in.Code)
-	if !ok || in.Kind != typeOf(it.Table) || in.Price < 0 || in.ObjectID != 0 || in.NativeRecord != nil || in.WeightPresent || in.Weight != 0 || in.SourceEquipment != (sim.SourceEquipment{}) {
+	if !ok || in.Kind != typeOf(it.Table) || in.Price < 0 && !signedPrice(it.Table) || in.ObjectID != 0 || in.NativeRecord != nil || in.WeightPresent || in.Weight != 0 || in.SourceEquipment != (sim.SourceEquipment{}) {
 		return Item{}, false
 	}
 	it.Price = in.Price

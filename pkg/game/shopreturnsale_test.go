@@ -1,0 +1,194 @@
+package game
+
+import (
+	"testing"
+
+	"againrom/pkg/data"
+	"againrom/pkg/sim"
+)
+
+// A sale skips a price of 0 alone, which stays on the table for the undo, and
+// takes a negative price at trunc(q x P / 2 + 1/2), in both games (SHOP-161,
+// R2-ENGINE-2339). A payout past the purse refuses.
+func TestSaleSkipsPriceZeroAndTakesANegativePrice(t *testing.T) {
+	for name, policy := range map[string]*shopProfile{"first": &chapterShopProfile, "second": &bankShopProfile} {
+		free := ShopItem{Code: 0x0e4d, Kind: 3, Price: 0, Count: 1}
+		sword := ShopItem{Code: 0x0101, Kind: 2, Price: 50, Count: 1}
+		cursed := ShopItem{Code: 0x0301, Kind: 1, Price: -9, Count: 2, Effects: []sim.ItemEffect{{Kind: 5, Operand: 1}}}
+
+		s := NewShop(1000)
+		s.policy = policy
+		s.PutOnTable(free)
+		if paid, ok := s.Sell(); ok || paid != 0 || len(s.Table()) != 1 {
+			t.Errorf("%s: a table of price 0 alone sold for %d, %v, %d places left", name, paid, ok, len(s.Table()))
+		}
+		s.PutOnTable(sword)
+		s.PutOnTable(cursed)
+		if paid, ok := s.Sell(); !ok || paid != 25-8 || len(s.Table()) != 1 || s.Table()[0].ShopItem.Code != free.Code {
+			t.Errorf("%s: sold for %d, %v, table %+v; want 17 and the price 0 item left", name, paid, ok, s.Table())
+		}
+		if back := s.ClearTable(); len(back) != 1 || back[0].Code != free.Code {
+			t.Errorf("%s: the undo returned %+v, want the price 0 item", name, back)
+		}
+
+		s = NewShop(1000)
+		s.policy = policy
+		s.PutOnTable(cursed)
+		if paid, ok := s.SellFor(7); ok || len(s.Table()) != 1 {
+			t.Errorf("%s: a purse of 7 paid a sale of %d", name, paid)
+		}
+		if paid, ok := s.SellFor(8); !ok || paid != -8 {
+			t.Errorf("%s: a purse of 8 got %d, %v, want -8", name, paid, ok)
+		}
+	}
+}
+
+// A merchant's item of a negative price is bought, and worn off the shelf and
+// off the table, with the town's item graph as without it, beside an ordinary
+// item in one basket (SHOP-BUY-009). An item of no units is refused.
+func TestMerchantItemOfANegativePriceSellsWithAndWithoutTheGraph(t *testing.T) {
+	for _, graph := range []bool{false, true} {
+		room := func() (*FrontEnd, *townScreen) {
+			f, screen := shopRoom(t, nil)
+			f.Carried[0].ID = "hero"
+			f.Shop = NewShop(1000)
+			f.Shop.shelves[ShelfWeapons] = []ShopItem{{Code: 0x0101, Kind: 2, Price: -9, Count: 2}, {Code: 0x0102, Kind: 2, Price: 50, Count: 1}}
+			if graph {
+				cityShopSetTestPack(t, f, 0, sim.StackItem(sim.ItemInstance{Code: 0x0301, Kind: 1, Price: 5}, 1))
+				cityShopGraph(t, f)
+			}
+			screen.shopShelf, screen.shopChosen = ShelfWeapons, 0
+			for k, rack := range screen.rack() {
+				if rack.stocked && rack.shelf == ShelfWeapons {
+					screen.shopChosen = k
+				}
+			}
+			return f, screen
+		}
+		f, screen := room()
+		gold, held := f.Town.Gold(), len(screen.shopPackStacks())
+		screen.shopFromShelf(0, true)
+		screen.shopFromShelf(0, true)
+		if len(f.Shop.Table()) != 2 || f.Shop.BuyTotal() != 32 {
+			t.Fatalf("graph=%v: table %+v", graph, f.Shop.Table())
+		}
+		if a := screen.shopBuy(); len(f.Shop.Table()) != 0 || f.Town.Gold() != gold-32 || len(screen.shopPackStacks()) != held+2 {
+			t.Errorf("graph=%v: the buy answered %q, left %d places, gold %d", graph, a.Msg, len(f.Shop.Table()), f.Town.Gold())
+		}
+		for _, table := range []bool{false, true} {
+			f, screen := room()
+			if table {
+				screen.shopFromShelf(0, false)
+				screen.shopEquipFromTable(0)
+			} else {
+				screen.shopEquipFromShelf(0)
+			}
+			if worn := *screen.shopWornSlots(0); f.Town.Gold() != gold+9 || worn[0] != 0x0101 {
+				t.Errorf("graph=%v table=%v: gold %d worn %#x, want %d and the item", graph, table, f.Town.Gold(), worn[0], gold+9)
+			}
+		}
+	}
+	r := NewShop(1000).rules()
+	for _, count := range []int32{0, -1} {
+		if r.sells(ShopItem{Code: 0x0101, Price: 5, Count: count}, int64(max(count, 1)), 100) || r.sells(ShopItem{Code: 0x0101, Price: 5, Count: count}, int64(count), 100) {
+			t.Errorf("an item of %d units is sold", count)
+		}
+	}
+}
+
+// The first game's sale leaves the Quest Documents on the table beside an
+// item it sells, with the town's item graph as without it, and the undo
+// returns them (DIV-5650). The second game's sale has no such item.
+func TestQuestDocumentsStayOutOfTheSale(t *testing.T) {
+	for _, graph := range []bool{false, true} {
+		f, screen := shopRoom(t, nil)
+		f.Carried[0].ID = "hero"
+		f.Shop = NewShop(1000)
+		doc := sim.ItemInstance{Code: uint16(data.QuestDocumentCode), Price: -1}
+		cityShopSetTestPack(t, f, 0, sim.StackItem(doc, 1), sim.StackItem(sim.ItemInstance{Code: 0x0101, Kind: 2, Price: 50}, 1))
+		if graph {
+			cityShopGraph(t, f)
+		}
+		gold := f.Town.Gold()
+		screen.shopFromPack(0, true)
+		screen.shopSell()
+		if len(f.Shop.Table()) != 1 || f.Town.Gold() != gold {
+			t.Errorf("graph=%v: a sale of the documents alone left %+v, gold %d", graph, f.Shop.Table(), f.Town.Gold())
+		}
+		screen.shopFromPack(0, true)
+		screen.shopSell()
+		left := f.Shop.Table()
+		if len(left) != 1 || left[0].ShopItem.Code != data.QuestDocumentCode || f.Town.Gold() != gold+25 {
+			t.Errorf("graph=%v: the sale left %+v, gold %d, want the documents and %d", graph, left, f.Town.Gold(), gold+25)
+		}
+		screen.shopClear()
+		if pack := screen.shopPackStacks(); len(pack) != 1 || pack[0].Code != doc.Code || pack[0].Price != -1 {
+			t.Errorf("graph=%v: the undo returned %+v", graph, pack)
+		}
+	}
+	s := NewShop(1000)
+	s.policy = &bankShopProfile
+	s.PutOnTable(ShopItem{Code: data.QuestDocumentCode, Price: -9, Count: 1})
+	if s.SellPayout() != -4 {
+		t.Errorf("second game: the payout is %d, want -4", s.SellPayout())
+	}
+}
+
+// The undo and the drag back file a merchant's item by its type in the first
+// game (SHOP-162, SHOP-164) and on the shelf it came off in the second
+// (R2-ENGINE-2340).
+func TestUndoneMerchantItemsShelf(t *testing.T) {
+	item := ShopItem{Code: 0x0101, Kind: 2, Price: 50, Count: 1, Effects: []sim.ItemEffect{{Kind: 41, Operand: 1 | 2<<16}}}
+	from := ShelfWeapons
+	for name, want := range map[string]struct {
+		policy *shopProfile
+		shelf  ShopShelf
+	}{"first": {&chapterShopProfile, ShelfMagic}, "second": {&bankShopProfile, ShelfWeapons}} {
+		s := NewShop(1000)
+		s.policy = want.policy
+		if got := s.rules().home(ShopPlace{ShopItem: item, From: from}); got != want.shelf {
+			t.Errorf("%s: home shelf %d, want %d", name, got, want.shelf)
+		}
+	}
+	for _, graph := range []bool{false, true} {
+		for _, undo := range []bool{false, true} {
+			f, screen := shopRoom(t, nil)
+			f.Carried[0].ID = "hero"
+			f.Shop = NewShop(1000)
+			f.Shop.shelves[from] = []ShopItem{item}
+			if graph {
+				cityShopSetTestPack(t, f, 0, sim.StackItem(sim.ItemInstance{Code: 0x0102, Kind: 2, Price: 5}, 1))
+				cityShopGraph(t, f)
+			}
+			screen.shopShelf = from
+			screen.shopFromShelf(0, true)
+			if len(f.Shop.Table()) != 1 {
+				t.Fatal("the item did not reach the table")
+			}
+			if undo {
+				screen.shopClear()
+			} else {
+				screen.shopOffTable(0, true)
+			}
+			if len(f.Shop.Shelf(from)) != 0 || len(f.Shop.Shelf(ShelfMagic)) != 1 {
+				t.Errorf("graph=%v undo=%v: shelves %v and magic %v, want the magic shelf", graph, undo, f.Shop.Shelf(from), f.Shop.Shelf(ShelfMagic))
+			}
+		}
+	}
+}
+
+// Equal merchant items off two shelves keep two table places
+// (R2-ENGINE-2340).
+func TestMerchantPlacesOfTwoShelvesStayApart(t *testing.T) {
+	s := NewShop(1000)
+	s.policy = &bankShopProfile
+	r := s.rules()
+	r.join = func(a, b ShopItem) bool { return a.Code == b.Code }
+	lot := ShopItem{Code: 0x0301, Kind: 1, Price: 50, Count: 1}
+	for _, from := range []ShopShelf{ShelfWeapons, ShelfArmour, ShelfWeapons} {
+		s.addPlace(r, ShopPlace{ShopItem: lot, From: from})
+	}
+	if len(s.table) != 2 || s.table[0].ShopItem.Count != 2 || s.table[1].From != ShelfArmour {
+		t.Errorf("table %+v, want two places", s.table)
+	}
+}

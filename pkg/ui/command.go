@@ -1258,9 +1258,9 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 						break
 					}
 					box, onPane := v.heldItemBox()
-					target, inPack := v.inventoryPackCellAt(in.CursorX, in.CursorY)
+					target, inPack := v.packDropIndexAt(in.CursorX, in.CursorY)
 					switch {
-					case inPack && target != v.dragCandIdx && !v.isPurseCell(target):
+					case inPack && target != v.dragCandIdx:
 						v.invPackMove.source, v.invPackMove.target = v.dragCandIdx, target
 						v.invPackMove.whole, v.invPackMove.pending = v.dragWhole, true
 					case onPane && p.In(box):

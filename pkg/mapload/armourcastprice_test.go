@@ -53,8 +53,9 @@ func TestArmourAndShieldCastPriceByEdition(t *testing.T) {
 		power         int
 		buckler, coat int32
 	}{
-		{base.GameROM2, 10, 1504, 1542},
-		{base.GameROM2, 100, 131846, 131884},
+		{base.GameROM2, 10, 1041, 1079}, // R2-ENGINE-1824
+		{base.GameROM2, 100, 13935, 13973},
+		{base.GameROM2, 6000, 19_999_999, 19_999_999},
 		{base.GameROM1, 10, 1041, 1079},
 		{base.GameROM1, 6000, 9_999_999, 9_999_999},
 		{base.GameROM1, 32767, 9_999_999, 9_999_999},

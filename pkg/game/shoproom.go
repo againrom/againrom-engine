@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"reflect"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -88,16 +89,7 @@ func (t *shopController) shopSell() ui.TownAction {
 	}
 	before, gold := t.deal().Table(), t.sess.Town.Gold()
 	shop := cloneShopMutation(t.deal())
-	paid, back, ok := shop.SellBack()
-	if ok && len(back) > 0 {
-		items := t.shopPackItemInstances()
-		for _, item := range back {
-			for n := int32(0); n < item.Count; n++ {
-				items = append(items, item.Instance())
-			}
-		}
-		ok = t.setShopPackItemInstancesRefresh(items, false)
-	}
+	paid, ok := shop.SellFor(int32(gold))
 	if !ok {
 		if t.sess.originalCity != nil {
 			t.sess.originalCity.trade = candidate
@@ -115,7 +107,7 @@ func (t *shopController) shopSell() ui.TownAction {
 }
 
 // shopClear returns player places to the selected member's pack and merchant
-// places to their source shelves. The current graph path commits the whole
+// places to their home shelves. The current graph path commits the whole
 // transfer atomically, including any destination merges.
 func (t *shopController) shopClear() ui.TownAction {
 	if t.hasCityShopTopology() {
@@ -170,7 +162,7 @@ func (t *shopController) shopOffTable(i int, whole bool) ui.TownAction {
 		return ui.TownAction{}
 	}
 	if !place.Mine {
-		shop.returnToShelf(place.From, place.ShopItem)
+		shop.returnToShelf(shop.rules().home(place), place.ShopItem)
 		*t.deal() = *shop
 		return ui.TownInfo("back on his shelf")
 	}
@@ -824,6 +816,11 @@ func (t *shopController) shopEquipFromShelf(i int) ui.TownAction {
 	return t.withCityBookMutation(func(n *shopController) ui.TownAction { return n.shopEquipFromShelfValues(i) })
 }
 
+// merchantSells reports that the shop sells the customer one unit of item.
+func (t *shopController) merchantSells(item ShopItem) bool {
+	return t.deal().rules().sells(item, 1, int64(t.sess.Town.Gold()))
+}
+
 func (t *shopController) shopEquipFromShelfValues(i int) ui.TownAction {
 	if t.shopChosen < 0 || t.shopChosen >= len(t.rack()) {
 		return ui.TownAction{}
@@ -842,7 +839,7 @@ func (t *shopController) shopEquipFromShelfValues(i int) ui.TownAction {
 		if user == nil {
 			return refusal
 		}
-		if item.Price > 0 && int32(t.sess.Town.Gold()) < item.Price {
+		if !t.merchantSells(item) {
 			return ui.TownAction{}
 		}
 		if _, ok := t.deal().RemoveFromShelf(room.shelf, k, 1); !ok {
@@ -855,7 +852,7 @@ func (t *shopController) shopEquipFromShelfValues(i int) ui.TownAction {
 		if reader == nil {
 			return refusal
 		}
-		if item.Price > 0 && int32(t.sess.Town.Gold()) < item.Price {
+		if !t.merchantSells(item) {
 			return ui.TownAction{}
 		}
 		if !t.shopReadBook(reader, spell, func() bool {
@@ -873,7 +870,7 @@ func (t *shopController) shopEquipFromShelfValues(i int) ui.TownAction {
 	if !ok {
 		return refusal
 	}
-	if item.Price > 0 && int32(t.sess.Town.Gold()) < item.Price {
+	if !t.merchantSells(item) {
 		return ui.TownAction{}
 	}
 	member := t.shopPartyMember(t.shopMemberIndex())
@@ -918,7 +915,7 @@ func (t *shopController) shopEquipFromTableValues(i int) ui.TownAction {
 		if user == nil {
 			return refusal
 		}
-		if !place.Mine && place.ShopItem.Price > 0 && int32(t.sess.Town.Gold()) < place.ShopItem.Price {
+		if !place.Mine && !t.merchantSells(place.ShopItem) {
 			return ui.TownAction{}
 		}
 		taken, ok := t.deal().TakeOffTable(i, 1)
@@ -934,7 +931,7 @@ func (t *shopController) shopEquipFromTableValues(i int) ui.TownAction {
 		if reader == nil {
 			return refusal
 		}
-		if !place.Mine && place.ShopItem.Price > 0 && int32(t.sess.Town.Gold()) < place.ShopItem.Price {
+		if !place.Mine && !t.merchantSells(place.ShopItem) {
 			return ui.TownAction{}
 		}
 		var taken ShopPlace
@@ -959,7 +956,7 @@ func (t *shopController) shopEquipFromTableValues(i int) ui.TownAction {
 	if !ok {
 		return refusal
 	}
-	if !place.Mine && place.ShopItem.Price > 0 && int32(t.sess.Town.Gold()) < place.ShopItem.Price {
+	if !place.Mine && !t.merchantSells(place.ShopItem) {
 		return ui.TownAction{}
 	}
 	member := t.shopPartyMember(t.shopMemberIndex())
@@ -1198,19 +1195,24 @@ func (t *shopController) shopPackStacks() []sim.ItemStack {
 		return out
 	}
 	var out []sim.ItemStack
+	for _, units := range t.shopPackUnits() {
+		out = append(out, sim.StackItem(units[0], uint32(len(units))))
+	}
+	return out
+}
+
+// shopPackUnits is the shown units, those of one stack together.
+func (t *shopController) shopPackUnits() [][]sim.ItemInstance {
+	var out [][]sim.ItemInstance
 	join := t.shopJoin(true)
 	for _, item := range t.shopPackItemInstances() {
-		found := -1
-		for i := range out {
-			if join(shopItemFromInstance(out[i].Instance(), 1), shopItemFromInstance(item, 1)) {
-				found = i
-				break
-			}
-		}
+		found := slices.IndexFunc(out, func(units []sim.ItemInstance) bool {
+			return join(shopItemFromInstance(units[0], 1), shopItemFromInstance(item, 1))
+		})
 		if found >= 0 {
-			out[found].Count++
+			out[found] = append(out[found], item)
 		} else {
-			out = append(out, sim.StackItem(item, 1))
+			out = append(out, []sim.ItemInstance{item})
 		}
 	}
 	return out

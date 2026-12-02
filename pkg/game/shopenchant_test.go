@@ -212,10 +212,11 @@ func TestShopCellsKeepDistinctEffectsAndCloneAcrossEveryModelTransfer(t *testing
 		t.Fatal("Table exposed an effect alias")
 	}
 	shop.ClearTable()
-	if shelf := shop.Shelf(ShelfWeapons); len(shelf) != 1 || shelf[0].Count != 2 || shelf[0].Effects[0].Operand != 4 {
+	// The undo files the enchanted weapon by its type (SHOP-162).
+	if shelf := shop.Shelf(ShelfMagic); len(shelf) != 1 || shelf[0].Count != 1 || shelf[0].Effects[0].Operand != 4 {
 		t.Fatalf("cancellation did not restore the complete shelf instance: %+v", shelf)
 	}
-	shop.TakeFromShelf(ShelfWeapons, 0, 1)
+	shop.TakeFromShelf(ShelfMagic, 0, 1)
 	bought, _, ok := shop.Buy(1000)
 	if !ok || len(bought) != 1 || bought[0].Effects[0].Operand != 4 {
 		t.Fatalf("buy did not return the complete instance: %+v", bought)

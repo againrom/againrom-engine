@@ -1888,6 +1888,12 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 			n.carried[ri] = cloneStacks(w.carried[ri])
 			w = &n
 		}
+		// A receiver at its game's entry bound, read once before the first
+		// item, keeps its pack and the giver's goods are lost (R2-ENGINE-2344).
+		bound := w.game.scriptLimits().GiveAllEntries
+		if bound > 0 && len(w.carried[ri]) >= bound && !w.disposeSavedPack(gi) {
+			return
+		}
 		for len(w.carried[gi]) > 0 {
 			whole := w.carried[gi][0].ObjectID == 0
 			item, ok := w.takeCarriedObject(gi, 0, whole)

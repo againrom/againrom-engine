@@ -33,9 +33,9 @@ func TestSecondShopPriceAddsOneSurchargeOnTheSummedSize(t *testing.T) {
 			t.Errorf("surcharge of size %d is %d, want %d", s, got, want)
 		}
 	}
-	it := Item{Table: Weapon, Row: 1, Effects: []sim.ItemEffect{effect(1 << 30), effect(1 << 30)}}
-	if got := tb.Price(it); got != priceCap {
-		t.Errorf("huge sum: price %d, want the cap %d", got, priceCap)
+	it := Item{Table: Weapon, Row: 1, Effects: []sim.ItemEffect{effect(1 << 29), effect(1 << 29)}}
+	if got := tb.Price(it); got != 19_999_999 {
+		t.Errorf("huge sum: price %d, want the cap 19999999", got)
 	}
 }
 

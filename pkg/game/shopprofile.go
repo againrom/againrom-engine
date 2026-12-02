@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/random"
 	"againrom/pkg/secondshop"
@@ -15,7 +16,7 @@ type shopProfile struct {
 	arrivalRefill                                      func(*Shop, shopArrival) bool
 	resetCategoryOnFill                                bool
 	binding                                            func(*townScreen) shopBinding
-	wholeBasket, unpricedBack, keepEmptied             bool
+	wholeBasket, keepEmptied                           bool
 	fallback                                           ShopShelf
 	split                                              func(ShopItem, int64) (ShopItem, ShopItem)
 	home                                               func(*Shop, ShopPlace) ShopShelf
@@ -27,6 +28,7 @@ type shopProfile struct {
 	rawStream, ordinalSeed, clickEpoch, derivedRecords bool
 	blockRestock, refillOnEntry, undoOnEntry           bool
 	departures, stages, unlocks                        []shopRecordPatch
+	unsold                                             []data.ItemCode
 }
 
 var chapterShopProfile = shopProfile{
@@ -35,13 +37,15 @@ var chapterShopProfile = shopProfile{
 	binding:       (*townScreen).chapterShopRow,
 	wholeBasket:   true, fallback: ShelfMagic,
 	ordinalSeed: true, clickEpoch: true, derivedRecords: true, blockRestock: true,
+	unsold: []data.ItemCode{data.QuestDocumentCode}, // DIV-5650
 	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {
 		moved, rest := i, i
 		moved.Count, rest.Count = int32(n), i.Count-int32(n)
 		moved.Owners, rest.Owners = takeShopOwners(i.Owners, int32(n))
 		return moved, rest
 	},
-	home:   func(_ *Shop, p ShopPlace) ShopShelf { return p.From },
+	// The undo and the drag back file by type (SHOP-162, SHOP-164).
+	home:   func(s *Shop, p ShopPlace) ShopShelf { return shopShelfForItem(p.ShopItem, s.tbl) },
 	shelve: func(s *Shop, i ShopItem) ShopShelf { return shopShelfForItem(i, s.tbl) },
 	put: func(s *Shop, items []ShopItem, i ShopItem) []ShopItem {
 		i.Owners = nil
@@ -63,16 +67,17 @@ var bankShopProfile = shopProfile{
 	shown:         (*townScreen).bankShopShown,
 	arrivalRefill: (*Shop).refill, visits: bankVisits,
 	blockRestock: true, resetCategoryOnFill: true,
-	binding:      (*townScreen).bankShopRow,
-	wholeBasket:  true,
-	unpricedBack: true, keepEmptied: true, fallback: ShelfBooks,
+	binding:     (*townScreen).bankShopRow,
+	wholeBasket: true,
+	keepEmptied: true, fallback: ShelfBooks,
 	rawStream: true, refillOnEntry: true, undoOnEntry: true,
 	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {
 		moved, rest := i, i
 		moved.Count, rest.Count = int32(n), i.Count-int32(n)
 		return moved, rest
 	},
-	home:   func(s *Shop, p ShopPlace) ShopShelf { return bankShopPlace(s, p.ShopItem) },
+	// The undo and the drag back return an item to its shelf (R2-ENGINE-2340).
+	home:   func(_ *Shop, p ShopPlace) ShopShelf { return p.From },
 	shelve: bankShopPlace,
 	put: func(s *Shop, items []ShopItem, i ShopItem) []ShopItem {
 		var shelf []ShopItem

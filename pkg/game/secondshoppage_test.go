@@ -208,7 +208,8 @@ func TestSecondShopPageTableHoldsFive(t *testing.T) {
 	if len(c.shop.Table()) != 0 || len(*c.heroBag()) != 3 || units(69) != 2 || units(70) != 1 || units(71) != 1 {
 		t.Fatalf("undo: table %d, bag %d, stock units %d %d %d", len(c.shop.Table()), len(*c.heroBag()), units(69), units(70), units(71))
 	}
-	s.click(ui.ShopControlShelfCell, 0)
+	// The undo returned each unit to the shelf it came off (R2-ENGINE-2340).
+	s.click(ui.ShopControlShelfCell, len(c.shop.Shelf(0))-2)
 	s.click(ui.ShopControlButton, 1)
 	if len(c.shop.Table()) != 0 || s.sess.Town.gold != 1000-13 || len(*c.heroBag()) != 4 || c.shop.shelves[0][3].Count != 0 {
 		t.Fatalf("the lot after undo, bought: table %d gold %d bag %d", len(c.shop.Table()), s.sess.Town.gold, len(*c.heroBag()))

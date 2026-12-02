@@ -135,7 +135,7 @@ func DropCarriedStack(actor EntityID, item ItemSlot, at CellPoint) Command {
 	return Command{Kind: KindDropCarried, Entity: actor, X: at.X, Y: at.Y, Spell: uint16(item), Group: 1}
 }
 
-// RearrangeCarried joins the selected destination, or swaps unequal whole stacks.
+// RearrangeCarried joins the first equal stack, or inserts a whole stack at target.
 func RearrangeCarried(actor EntityID, source, target ItemSlot, whole bool) Command {
 	return Command{Kind: KindRearrangeCarried, Entity: actor, X: int32(source), Y: int32(target), Group: uint32(boolFlag(whole))}
 }

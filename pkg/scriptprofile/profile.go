@@ -81,10 +81,13 @@ type Profile struct {
 	TickRegister   int    // register incremented on each script pass
 	// Players is the relation matrix width: Player numbers 0 through
 	// Players-1 index it, and every per-Player value is bounded by it.
-	Players  uint32
-	Latches  int    // fire-once latch bytes
-	Triggers int    // triggers a map holds
-	MaxID    uint32 // the highest node id a slot names
+	Players uint32
+	// GiveAllEntries is the pack entry count from which a Give All receiver
+	// takes nothing (R2-ENGINE-2344), 0 for no bound (TRIG-GIVEALL-025).
+	GiveAllEntries int
+	Latches        int    // fire-once latch bytes
+	Triggers       int    // triggers a map holds
+	MaxID          uint32 // the highest node id a slot names
 	// Variables is the variable array kept apart from the check results;
 	// 0 where the variables are the check-result registers.
 	Variables int
@@ -211,7 +214,7 @@ var (
 		Registers: FirstRegisters, TickRegister: FirstTickRegister, Players: FirstPlayers, Latches: Latches,
 		Triggers: Triggers, MaxID: MaxID, Empty: EmptyNil}
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
-		Registers: SecondRegisters, TickRegister: SecondTickRegister, Players: SecondPlayers, Latches: Latches,
+		Registers: SecondRegisters, TickRegister: SecondTickRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
 		Triggers: Triggers, MaxID: MaxID,
 		OmittedActions: OmittedBuildTime, Drops: DropPacked, Consts: ConstValue, Omit: OmitByAnyFailure,
 		TriggerOmit: TriggersOmitOnCheck, Units: UnitByRole, Late: LateReferences,

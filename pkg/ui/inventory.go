@@ -944,23 +944,49 @@ func (v *Viewer) inventoryPairTarget(x, y int) int {
 // empty cell names nothing to equip — which is what keeps "a double-click on
 // empty bar raises no request" true with no separate exclusion written for it.
 func (v *Viewer) inventoryPackCellAt(x, y int) (int, bool) {
+	idx, ok := v.packPlaceAt(x, y)
+	if !ok || idx >= len(v.invSubject.Pack) {
+		return 0, false
+	}
+	return idx, true
+}
+
+// packPlaceAt is the pack place of the bar cell under (x, y), filled or not.
+func (v *Viewer) packPlaceAt(x, y int) (int, bool) {
 	bar, cols, ok := v.packBar()
 	if !ok {
 		return 0, false
 	}
-	scroll := v.packScrollAt(cols)
 	p := image.Pt(x, y)
 	for i, r := range packCellRects(bar, cols) {
-		if !p.In(r) {
-			continue
+		if p.In(r) {
+			return v.packScrollAt(cols) + i, true
 		}
-		idx := scroll + i
-		if idx >= len(v.invSubject.Pack) {
-			return 0, false
-		}
-		return idx, true
 	}
 	return 0, false
+}
+
+// packDropIndexAt is the pack place a release at (x, y) on the bar names: the
+// cell under it, the scroll base left of the first cell, the last visible
+// cell right of the last, and the last item past the pack's end, which keeps
+// the purse cell after it (ITEM-271).
+func (v *Viewer) packDropIndexAt(x, y int) (int, bool) {
+	items := len(v.invSubject.Pack)
+	for items > 0 && v.isPurseCell(items-1) {
+		items--
+	}
+	place, ok := v.packPlaceAt(x, y)
+	if end, strip := v.packArrowAt(x, y); strip {
+		_, cols, _ := v.packBar()
+		place, ok = v.packScrollAt(cols), true
+		if end > 0 {
+			place += cols - 1
+		}
+	}
+	if !ok || items == 0 {
+		return 0, false
+	}
+	return min(place, items-1), true
 }
 
 // packArrowAt reports which decoded end strip, if any, the window pixel names:

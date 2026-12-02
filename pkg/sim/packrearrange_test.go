@@ -5,7 +5,44 @@ import (
 	"testing"
 )
 
-func TestRearrangeCarriedKeepsSelectedDestination(t *testing.T) {
+// A whole element is taken out and inserted at the destination's place, one
+// past the pack at its end; the elements between shift by one (ITEM-269,
+// ITEM-271, R2-ENGINE-2338).
+func TestRearrangeCarriedInsertsAtTheDestination(t *testing.T) {
+	const first = 0x1101
+	bow := func(mark uint16) ItemStack {
+		v := packMergeBow
+		v.Code = first + mark
+		return StackItem(v, 1)
+	}
+	for _, bound := range []bool{false, true} {
+		for _, dialect := range []ScriptDialect{ScriptROM1, ScriptROM2} {
+			for _, tc := range []struct {
+				source, target int
+				want           []uint32
+			}{
+				{0, 2, []uint32{2, 3, 1, 4}},
+				{3, 1, []uint32{1, 4, 2, 3}},
+				{0, 3, []uint32{2, 3, 4, 1}},
+				{1, 9, []uint32{1, 3, 4, 2}},
+				{2, 0, []uint32{3, 1, 2, 4}},
+			} {
+				w := effectiveMergeWorld(t, true, bound, []ItemStack{bow(1), bow(2), bow(3), bow(4)}, nil)
+				w.game = newGameProfile(dialect)
+				w.rearrangeCarried(0, tc.source, tc.target, true)
+				var got []uint32
+				for _, s := range w.carried[0] {
+					got = append(got, uint32(s.Code-first))
+				}
+				if !reflect.DeepEqual(got, tc.want) || !w.savedMutationValid() {
+					t.Errorf("bound=%v move %d to %d: %v, want %v", bound, tc.source, tc.target, got, tc.want)
+				}
+			}
+		}
+	}
+}
+
+func TestRearrangeCarriedJoinsTheFirstEqualElement(t *testing.T) {
 	for _, bound := range []bool{false, true} {
 		for _, whole := range []bool{false, true} {
 			w := effectiveMergeWorld(t, true, bound, []ItemStack{StackItem(packMergeBow, 3), StackItem(packMergeBuiltBow(false), 2), StackItem(packMergeBow, 4)}, nil)
@@ -16,12 +53,9 @@ func TestRearrangeCarriedKeepsSelectedDestination(t *testing.T) {
 			if whole {
 				n = 2
 			}
-			target := 2
-			if whole {
-				target--
-			}
-			if !reflect.DeepEqual(pack[0], before[0]) || pack[target].Count != 4+n || pack[target].ObjectID != before[2].ObjectID || !ItemEqual(pack[target].Instance(), before[2].Instance()) {
-				t.Fatalf("bound=%v whole=%v selected merge = %+v", bound, whole, pack)
+			last := len(pack) - 1
+			if !reflect.DeepEqual(pack[last], before[2]) || pack[0].Count != 3+n || pack[0].ObjectID != before[0].ObjectID || !ItemEqual(pack[0].Instance(), before[0].Instance()) {
+				t.Fatalf("bound=%v whole=%v merge = %+v, want it in the first equal element", bound, whole, pack)
 			}
 			if !whole && (pack[1].Count != 1 || pack[1].ObjectID != before[1].ObjectID) {
 				t.Fatalf("partial source = %+v", pack[1])

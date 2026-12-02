@@ -580,7 +580,7 @@ func (t *shopController) cityShopOffTable(index int, whole bool) (ui.TownAction,
 	if place.Mine {
 		err = t.cityShopPutPack(place.ShopItem, true)
 	} else {
-		err = t.cityShopReturnToShelf(place.From, place.ShopItem)
+		err = t.cityShopReturnToShelf(t.sess.Shop.rules().home(place), place.ShopItem)
 	}
 	return ui.TownInfo("returned"), err
 }
@@ -647,14 +647,9 @@ func (t *shopController) cityShopBuy() (ui.TownAction, error) {
 	if len(t.sess.Shop.table) == 0 {
 		return ui.TownAction{}, nil
 	}
-	for _, place := range t.sess.Shop.table {
-		if !place.Mine && (place.ShopItem.Count <= 0 || place.ShopItem.Price < 0) {
-			return ui.TownAction{}, fmt.Errorf("invalid merchant quantity or price")
-		}
-	}
 	decision := cloneShopMutation(t.sess.Shop)
 	bought, spend, ok := decision.buy(t.sess.Shop.rules(), int64(t.sess.Town.Gold()))
-	if !ok || spend > 1<<31-1 {
+	if !ok {
 		return ui.TownAction{}, shopRefusal("he will not sell you that: check the table and your purse")
 	}
 	gone, err := cityShopDecided(t.sess.Shop.table, decision.table)
@@ -698,14 +693,14 @@ func (t *shopController) cityShopSell() (ui.TownAction, error) {
 		return ui.TownAction{}, nil
 	}
 	for _, place := range t.sess.Shop.table {
-		if place.Mine && place.ShopItem.Price > 0 && place.ShopItem.Count <= 0 {
+		if place.Mine && place.ShopItem.Price != 0 && place.ShopItem.Count <= 0 {
 			return ui.TownAction{}, fmt.Errorf("invalid sale quantity")
 		}
 	}
 	r := t.sess.Shop.rules()
 	decision := cloneShopMutation(t.sess.Shop)
-	paid, back, ok := decision.sell(r)
-	if !ok || len(back) != 0 || paid <= 0 || paid > 1<<31-1 || int64(t.sess.Town.Gold())+paid > 1<<31-1 {
+	paid, ok := decision.sell(r, int64(t.sess.Town.Gold()))
+	if !ok || paid > 1<<31-1 || int64(t.sess.Town.Gold())+paid > 1<<31-1 {
 		return ui.TownAction{}, fmt.Errorf("sale has no valid payout")
 	}
 	gone, err := cityShopDecided(t.sess.Shop.table, decision.table)
@@ -1158,10 +1153,7 @@ func (t *shopController) cityShopEquipShelf(index int) (ui.TownAction, error) {
 		return ui.TownAction{}, fmt.Errorf("shelf selection is outside stock")
 	}
 	item := t.sess.Shop.shelves[shelf][index]
-	if item.Price < 0 {
-		return ui.TownAction{}, fmt.Errorf("merchant item has no valid price")
-	}
-	if item.Price > 0 && int64(t.sess.Town.Gold()) < int64(item.Price) {
+	if !t.merchantSells(item) {
 		return ui.TownAction{}, shopRefusal("you cannot afford that")
 	}
 	action, err := t.cityShopUse(item, func() (ShopItem, error) { return t.cityShopTakeShelf(shelf, index, false) }, -1)
@@ -1177,10 +1169,7 @@ func (t *shopController) cityShopEquipTable(index int) (ui.TownAction, error) {
 		return ui.TownAction{}, fmt.Errorf("table selection is outside places")
 	}
 	place := t.sess.Shop.table[index]
-	if !place.Mine && place.ShopItem.Price < 0 {
-		return ui.TownAction{}, fmt.Errorf("merchant item has no valid price")
-	}
-	if !place.Mine && place.ShopItem.Price > 0 && int64(t.sess.Town.Gold()) < int64(place.ShopItem.Price) {
+	if !place.Mine && !t.merchantSells(place.ShopItem) {
 		return ui.TownAction{}, shopRefusal("you cannot afford that")
 	}
 	action, err := t.cityShopUse(place.ShopItem, func() (ShopItem, error) {

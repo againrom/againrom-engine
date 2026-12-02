@@ -150,6 +150,9 @@ func TestKeptUnitLosesNothing(t *testing.T) {
 		{sim.ItemInstance{Code: 0x0e8c, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}, sim.ItemInstance{Code: 0x0e8c, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}},
 		{sim.ItemInstance{Code: 0x0e01, Kind: 3, Price: 20, Effects: []sim.ItemEffect{{Kind: 6, Operand: 30}}}, sim.ItemInstance{Code: 0x0e01, Price: 20}},
 		{crown, crown},
+		// Equipment keeps a price below 0 and one past the cap (R2-ENGINE-2337).
+		{sim.ItemInstance{Code: 0x2101, Kind: 2, Price: -40, Effects: cast}, sim.ItemInstance{Code: 0x2101, Kind: 2, Price: -40, Effects: cast}},
+		{sim.ItemInstance{Code: 0x2101, Kind: 2, Price: 30_000_000, Effects: cast}, sim.ItemInstance{Code: 0x2101, Kind: 2, Price: 30_000_000, Effects: cast}},
 	} {
 		if got, ok := KeptUnit(tc.in, bagTestDecode); !ok || !reflect.DeepEqual(got, tc.want) {
 			t.Fatalf("KeptUnit(%+v) = %+v, %v; want %+v", tc.in, got, ok, tc.want)

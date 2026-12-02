@@ -32,9 +32,6 @@ type shopRules[T any, S ~int] struct {
 	// total is non-zero and the purse covers all of it. Without it a buy
 	// takes the shop's places before the first one the purse cannot pay.
 	wholeBasket bool
-	// unpricedBack returns an unpriced customer place to the customer when a
-	// sale settles; without it the place stays on the table.
-	unpricedBack bool
 	// keepEmptied keeps a shelf entry taken down to no units as a
 	// placeholder until the customer leaves; without it the entry leaves
 	// the shelf.
@@ -58,6 +55,21 @@ type shopRules[T any, S ~int] struct {
 	// join, when set, lets a lot put on the table join an equal place of
 	// the same side instead of opening a new one.
 	join func(a, b T) bool
+	// unsold names an item the sale leaves on the table; one of price 0
+	// stays under any rules.
+	unsold func(T) bool
+}
+
+// sells is the one check of a merchant's item: n units in stock and a purse
+// that covers their price. A price below 0 pays the customer.
+func (r shopRules[T, S]) sells(item T, n, purse int64) bool {
+	cost := n * r.price(item)
+	return n > 0 && n <= r.count(item) && (cost <= 0 || cost <= purse)
+}
+
+// sold reports a customer's place the sale takes.
+func (r shopRules[T, S]) sold(p shopPlace[T, S]) bool {
+	return p.Mine && r.price(p.ShopItem) != 0 && (r.unsold == nil || !r.unsold(p.ShopItem))
 }
 
 func (d *shopDeal[T, S]) full(r shopRules[T, S]) bool {
@@ -145,11 +157,11 @@ func (d *shopDeal[T, S]) takeFromShelf(r shopRules[T, S], shelf S, i int, n int6
 }
 
 // addPlace opens place p, or grows the first place of its side its item
-// joins.
+// joins, the shop's only off one shelf.
 func (d *shopDeal[T, S]) addPlace(r shopRules[T, S], p shopPlace[T, S]) {
 	if r.join != nil {
 		for i := range d.table {
-			if d.table[i].Mine == p.Mine && r.join(d.table[i].ShopItem, p.ShopItem) {
+			if d.table[i].Mine == p.Mine && (p.Mine || d.table[i].From == p.From) && r.join(d.table[i].ShopItem, p.ShopItem) {
 				d.growPlace(r, i, r.count(p.ShopItem))
 				return
 			}
@@ -228,35 +240,31 @@ func (d *shopDeal[T, S]) buyTotal(r shopRules[T, S]) int64 {
 	return total
 }
 
-// sellTotal is the customer's places as the cells show them: sum of
+// sellTotal is the sale's places as the cells show them: sum of
 // quantity x (P+1)/2.
 func (d *shopDeal[T, S]) sellTotal(r shopRules[T, S]) int64 {
 	var total int64
 	for _, place := range d.table {
-		if place.Mine {
+		if r.sold(place) {
 			total += ((r.price(place.ShopItem) + 1) / 2) * r.count(place.ShopItem)
 		}
 	}
 	return total
 }
 
-// sellPayout is what a sale credits: ceil(quantity x price / 2) a place.
+// sellPayout is what a sale credits: trunc(quantity x price / 2 + 1/2) a
+// place, below 0 for a negative price.
 func (d *shopDeal[T, S]) sellPayout(r shopRules[T, S]) int64 {
 	var total int64
 	for _, place := range d.table {
-		if place.Mine {
+		if r.sold(place) {
 			total += shopHalfUp64(r.count(place.ShopItem) * r.price(place.ShopItem))
 		}
 	}
 	return total
 }
 
-func shopHalfUp64(n int64) int64 {
-	if n < 0 {
-		return 0
-	}
-	return (n + 1) / 2
-}
+func shopHalfUp64(n int64) int64 { return (n + 1) / 2 }
 
 // buy settles the shop's places in table order against purse: each is
 // debited quantity x price, and the walk stops at the first one the purse
@@ -281,49 +289,37 @@ func (d *shopDeal[T, S]) buy(r shopRules[T, S], purse int64) (bought []T, spend 
 			kept = append(kept, place)
 			continue
 		}
-		cost := r.count(place.ShopItem) * r.price(place.ShopItem)
-		if cost > left {
+		n := r.count(place.ShopItem)
+		if !r.sells(place.ShopItem, n, left) {
 			kept = append(kept, d.table[k:]...)
 			break
 		}
-		left -= cost
+		left -= n * r.price(place.ShopItem)
 		bought = append(bought, place.ShopItem)
 	}
 	d.table = kept
 	return bought, purse - left, true
 }
 
-// sell settles the customer's places: each priced place credits
-// ceil(quantity x price / 2) and goes to the shelf shelve names; an unpriced
-// one comes back to the caller under unpricedBack and otherwise stays.
-// Without unpricedBack a sale with nothing priced refuses.
-func (d *shopDeal[T, S]) sell(r shopRules[T, S]) (paid int64, back []T, ok bool) {
-	mine := false
-	for _, place := range d.table {
-		mine = mine || place.Mine
-	}
-	if !mine || !r.unpricedBack && d.sellTotal(r) == 0 {
-		return 0, nil, false
+// sell settles the customer's places: each the sale takes credits its payout
+// and goes to the shelf shelve names; one of price 0 stays (SHOP-161,
+// R2-ENGINE-2339), as does an unsold one (DIV-5650). A sale of total 0, or
+// one the purse cannot cover, refuses.
+func (d *shopDeal[T, S]) sell(r shopRules[T, S], purse int64) (paid int64, ok bool) {
+	if d.sellTotal(r) == 0 || purse+d.sellPayout(r) < 0 {
+		return 0, false
 	}
 	kept := make([]shopPlace[T, S], 0, len(d.table))
 	for _, place := range d.table {
-		if !place.Mine {
+		if !r.sold(place) {
 			kept = append(kept, place)
-			continue
-		}
-		if r.price(place.ShopItem) <= 0 {
-			if r.unpricedBack {
-				back = append(back, r.clone(place.ShopItem))
-			} else {
-				kept = append(kept, place)
-			}
 			continue
 		}
 		paid += shopHalfUp64(r.count(place.ShopItem) * r.price(place.ShopItem))
 		d.returnToShelf(r, r.shelve(place.ShopItem), place.ShopItem)
 	}
 	d.table = kept
-	return paid, back, true
+	return paid, true
 }
 
 // dropEmptied removes the shelf entries left with no units, the customer's

@@ -19,7 +19,7 @@ func TestProfilesHoldTheEnginesLimits(t *testing.T) {
 	want.OmittedActions, want.Drops, want.Consts, want.Omit = OmittedBuildTime, DropPacked, ConstValue, OmitByAnyFailure
 	want.TriggerOmit, want.Units, want.Late = TriggersOmitOnCheck, UnitByRole, LateReferences
 	want.InstantSlots, want.AliveHeldBody, want.UntypedAsInt = true, true, true
-	want.LateLow, want.LateHigh = 8000, 9999
+	want.LateLow, want.LateHigh, want.GiveAllEntries = 8000, 9999, 1024
 	if Second != want {
 		t.Errorf("Second = %+v, want %+v", Second, want)
 	}

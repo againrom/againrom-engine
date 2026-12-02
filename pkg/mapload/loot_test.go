@@ -164,7 +164,7 @@ func TestAStockRecordMatchingNoUnitContributesNothing(t *testing.T) {
 	}
 }
 
-func TestAStockRecordMatchingTwoUnitsContributesNothing(t *testing.T) {
+func TestAStockRecordMatchingTwoUnitsGoesToTheLater(t *testing.T) {
 	body := llHead(1, 3, llCell(4), llCell(4), 0)
 	body = llJoin(body, llElement(0x0104, 0, 0))
 	m := &alm.Map{
@@ -182,10 +182,10 @@ func TestAStockRecordMatchingTwoUnitsContributesNothing(t *testing.T) {
 		t.Fatal("a map whose stock record names two units failed to load a world")
 	}
 	if got, ok := w.Carried(0); !ok || len(got) != 0 {
-		t.Errorf("Carried(0) = %v, ok=%v, want an empty container — the owner (3) is ambiguous", got, ok)
+		t.Errorf("Carried(0) = %v, ok=%v, want an empty container — the later unit of owner 3 takes it", got, ok)
 	}
-	if got, ok := w.Carried(1); !ok || len(got) != 0 {
-		t.Errorf("Carried(1) = %v, ok=%v, want an empty container — the owner (3) is ambiguous", got, ok)
+	if got, ok := w.Carried(1); !ok || len(got) != 1 || got[0] != 0x0104 {
+		t.Errorf("Carried(1) = %v, ok=%v, want the record's item", got, ok)
 	}
 	if got := w.Sacks(); len(got) != 0 {
 		t.Errorf("Sacks() = %+v, want none", got)

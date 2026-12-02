@@ -6,6 +6,54 @@ import (
 	"testing"
 )
 
+// A release on the bar past the last item, on the purse cell or beside the
+// cells names a place by its column (ITEM-271).
+func TestPackStackDragReleaseOffTheItemsNamesAPlace(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		source, target int
+		at             func(bar image.Rectangle, cells []image.Rectangle) image.Point
+	}{
+		{"past the last item", 0, 2, func(_ image.Rectangle, c []image.Rectangle) image.Point { return c[6].Min.Add(image.Pt(3, 3)) }},
+		{"the purse", 0, 2, func(_ image.Rectangle, c []image.Rectangle) image.Point { return c[3].Min.Add(image.Pt(3, 3)) }},
+		{"left of the cells", 2, 0, func(b image.Rectangle, c []image.Rectangle) image.Point {
+			return image.Pt(c[0].Min.X-1, c[0].Min.Y+3)
+		}},
+		{"right of the cells", 0, 2, func(b image.Rectangle, c []image.Rectangle) image.Point {
+			return image.Pt(c[len(c)-1].Max.X+1, c[0].Min.Y+3)
+		}},
+	} {
+		a := inventoryTestApp(t)
+		v := a.flow.viewer
+		layoutViewport(v, MenuWindowW, MenuWindowH)
+		v.SetEntities([]MapEntity{{ID: 5, Cell: image.Pt(1, 1)}})
+		v.sel = selection{5}
+		pic := solidPic(8, 8, color.RGBA{R: 255, A: 255})
+		s := packOf(5, pic, pic, pic, pic)
+		s.PackCount = []uint32{1, 1, 1, 90}
+		s.PackPurse = []bool{false, false, false, true}
+		v.SetInventorySubject(s)
+		bar, cols, ok := v.packBar()
+		if !ok || cols < 7 {
+			t.Fatal("no pack bar", cols)
+		}
+		to := tc.at(bar, packCellRects(bar, cols))
+		x, y := packCellCenter(t, v, tc.source)
+		for _, edge := range []string{"press", "move", "release"} {
+			if edge != "press" {
+				x, y = to.X, to.Y
+			}
+			if err := a.HeadlessPointer(edge, x, y); err != nil {
+				t.Fatal(err)
+			}
+		}
+		source, target, _, ok := v.TakeInventoryPackMove()
+		if !ok || source != tc.source || target != tc.target {
+			t.Errorf("%s: request %d to %d (%v), want %d to %d", tc.name, source, target, ok, tc.source, tc.target)
+		}
+	}
+}
+
 func TestPackStackDragLatchesQuantityAndPreviewsRemainder(t *testing.T) {
 	for _, whole := range []bool{false, true} {
 		a := inventoryTestApp(t)
