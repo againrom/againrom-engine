@@ -37,7 +37,7 @@ func secondUnitWindow(t *testing.T, plain bool) (*ui.MapEditor, *mapInspectionEd
 func TestSecondUnitOpensTheUnitWindowInBothModes(t *testing.T) {
 	// The normal mode shows no bag; the detailed mode adds the bag's row.
 	for _, plain := range []bool{false, true} {
-		want := []string{"owner", "definition", "hp", "hpmax", "flags", "group", "field08", "field0a", "field10", "field20"}
+		want := []string{"owner", "definition", "hp", "hpmax", "flags", "group", "field08", "field0a", "person", "offer1", "offer2", "offer4", "nodrop", "field10", "field20"}
 		if !plain {
 			want = append(want, "carryadd")
 		}

@@ -741,6 +741,11 @@ func lateReference(p scriptprofile.Profile, t, v uint32) bool {
 	return lateBodies[p.Late](p, t, v)
 }
 
+// LateReference reports whether value v of the parameter type code t is left
+// for the session table under profile p, so that it names no placement the map
+// can be checked against.
+func LateReference(p scriptprofile.Profile, t, v uint32) bool { return lateReference(p, t, v) }
+
 // scriptItemCodeBase is what the builder ADDS to a Target_Item value to get
 // the packed item code the compiled record carries.
 //

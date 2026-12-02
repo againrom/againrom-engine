@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"maps"
@@ -18,11 +19,27 @@ import (
 // InspectionGroups is implemented by a host that sets units' group numbers.
 // SetUnitsGroup writes group on every unit refs names as one edit, 0 taking
 // them out of their groups; it refuses units of two players and a number a
-// unit of another player carries. FreeGroup is the lowest number no unit of
-// the map carries.
+// unit of another player carries, unless the document's groups are by owner.
+// FreeGroup is the lowest number no unit of the map carries.
 type InspectionGroups interface {
 	SetUnitsGroup(refs []RecordRef, group int) (*InspectionDocument, error)
 	FreeGroup() int
+}
+
+// InspectionOwnerGroups is implemented by a host whose groups are by owner:
+// FreeGroupOf is the lowest number none of player's units carries.
+type InspectionOwnerGroups interface {
+	FreeGroupOf(player int) int
+}
+
+// freeGroup is the number a new group of player's units takes: the lowest
+// number the owner carries when the document's groups are by owner, else the
+// lowest the map carries.
+func (e *MapEditor) freeGroup(h InspectionGroups, player int) int {
+	if o, ok := h.(InspectionOwnerGroups); ok && e.doc != nil && e.doc.GroupsByOwner {
+		return o.FreeGroupOf(player)
+	}
+	return h.FreeGroup()
 }
 
 func (e *MapEditor) groupsHost() (InspectionGroups, bool) {
@@ -99,6 +116,21 @@ func (e *MapEditor) groupNumbered(n int) []editorGroup {
 	return out
 }
 
+// nextNumbered is the group a select of a number chooses among the groups
+// that hold it: the first, or where the document's groups are by owner and the
+// selection is one of them, the next owner's.
+func (e *MapEditor) nextNumbered(have []editorGroup) editorGroup {
+	if !e.doc.GroupsByOwner || !e.groupSel.set {
+		return have[0]
+	}
+	for i, g := range have {
+		if g.player == e.groupSel.player && g.group == e.groupSel.group && len(e.selection.refs) == len(g.members) {
+			return have[(i+1)%len(have)]
+		}
+	}
+	return have[0]
+}
+
 // groupUsers are the script rows that name group n, as the group popup's
 // Used by section names them: each trigger with its nodes, then each node no
 // trigger runs.
@@ -120,8 +152,8 @@ func (e *MapEditor) groupUsers(n int) []string {
 // groupWarning is a group a trigger names that an edit would leave with no
 // unit, and the triggers.
 type groupWarning struct {
-	group int
-	users []string
+	group, player int
+	users         []string
 }
 
 // groupEmptied are the groups a trigger names that moving units to group
@@ -141,8 +173,9 @@ func (e *MapEditor) groupEmptied(units []RecordRef, group int) []groupWarning {
 			continue
 		}
 		left := slices.ContainsFunc(g.members, func(id int) bool { return !moving[id] })
-		if users := e.groupUsers(g.group); !left && len(users) > 0 && !slices.ContainsFunc(out, func(w groupWarning) bool { return w.group == g.group }) {
-			out = append(out, groupWarning{group: g.group, users: users})
+		same := func(w groupWarning) bool { return w.group == g.group && (!e.doc.GroupsByOwner || w.player == g.player) }
+		if users := e.groupUsers(g.group); !left && len(users) > 0 && !slices.ContainsFunc(out, same) {
+			out = append(out, groupWarning{group: g.group, player: g.player, users: users})
 		}
 	}
 	return out
@@ -183,7 +216,7 @@ func (e *MapEditor) toGroupAsk() {
 		e.noteSelection(e.word("editor.group.none"), nil)
 		return
 	}
-	free := h.FreeGroup()
+	free := e.freeGroup(h, s.player)
 	p := &groupPrompt{units: s.units, player: s.player, skips: e.skipNotes(s), groups: []int{0}}
 	rows := []PickerRow{{Text: fmt.Sprintf(e.word("editor.group.new"), free), Choosable: true}}
 	for _, g := range e.groups() {
@@ -241,7 +274,7 @@ func (e *MapEditor) toGroupChosen() {
 		if !ok {
 			return
 		}
-		group = h.FreeGroup()
+		group = e.freeGroup(h, q.player)
 	}
 	e.leave(leavePrompt)
 	e.groupTo(q.units, group, q.player, q.skips, false)
@@ -291,7 +324,11 @@ func (e *MapEditor) groupTo(units []RecordRef, group, player int, skips []string
 func (e *MapEditor) groupWarnSpec() popupSpec {
 	var notes []string
 	for _, w := range e.prompt.group.warn {
-		notes = append(append(notes, fmt.Sprintf(e.word("editor.group.warnhead"), w.group)), w.users...)
+		head := fmt.Sprintf(e.word("editor.group.warnhead"), w.group)
+		if e.doc.GroupsByOwner {
+			head = fmt.Sprintf(e.word("editor.group.warnheadowner"), w.group, w.player)
+		}
+		notes = append(append(notes, head), w.users...)
 	}
 	return e.questionSpec(question{title: e.word("editor.group.warntitle"), notes: notes,
 		buttons: []string{e.word("editor.group.warngo"), e.word("editor.button.cancel")}})
@@ -371,7 +408,10 @@ func (e *MapEditor) removeGroupOf(g editorGroup) {
 
 // groupKey is a number key: 1..9 selects group n and frames it, Ctrl+1..9
 // puts the selection's units in group n, the units of the group's player
-// when it has one, else of the first unit's player.
+// when it has one, else of the first unit's player. Where the document's
+// groups are by owner the group is the pair of owner and number: the put takes
+// the first selected unit's owner, and a repeated select of a number that
+// several owners hold goes to the next owner's group.
 func (e *MapEditor) groupKey(key string) error {
 	if e.doc == nil || e.catalog {
 		return nil
@@ -388,11 +428,11 @@ func (e *MapEditor) groupKey(key string) error {
 			return nil
 		}
 		e.leave(leaveDrag | leavePick)
-		e.chooseGroup(have[0], true)
+		e.chooseGroup(e.nextNumbered(have), true)
 		return nil
 	}
 	player := 0
-	if len(have) > 0 {
+	if len(have) > 0 && !e.doc.GroupsByOwner {
 		player = have[0].player
 	}
 	s := e.splitGroup(e.selectionRefs(), player)
@@ -560,12 +600,16 @@ func (e *MapEditor) selectionSpec() (popupSpec, bool) {
 	}
 	sc := &popupScope{Values: map[string]string{"selected": strconv.Itoa(len(e.selection.refs))}, Lists: map[string][]popupScope{}}
 	counts := map[RecordKind]int{}
-	groups := map[int]bool{}
+	groups := map[[2]int]bool{}
 	at := e.recordIndex()
 	for _, ref := range e.selection.refs {
 		counts[ref.Kind]++
 		if i, ok := at[ref]; ok && ref.Kind == KindUnit && e.doc.Records[i].Group != 0 {
-			groups[e.doc.Records[i].Group] = true
+			key := [2]int{0, e.doc.Records[i].Group}
+			if e.doc.GroupsByOwner {
+				key[0] = e.doc.Records[i].Player
+			}
+			groups[key] = true
 		}
 	}
 	for _, k := range []struct {
@@ -577,8 +621,13 @@ func (e *MapEditor) selectionSpec() (popupSpec, bool) {
 		}
 	}
 	var numbers []string
-	for _, n := range slices.Sorted(maps.Keys(groups)) {
-		numbers = append(numbers, strconv.Itoa(n))
+	keys := slices.SortedFunc(maps.Keys(groups), func(a, b [2]int) int { return cmp.Or(cmp.Compare(a[1], b[1]), cmp.Compare(a[0], b[0])) })
+	for _, k := range keys {
+		if e.doc.GroupsByOwner {
+			numbers = append(numbers, fmt.Sprintf("%d (P%d)", k[1], k[0]))
+		} else {
+			numbers = append(numbers, strconv.Itoa(k[1]))
+		}
 	}
 	if len(numbers) > 0 {
 		sc.Values["groups"] = strings.Join(numbers, ", ")

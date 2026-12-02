@@ -22,6 +22,17 @@ type groupsUnit struct {
 type groupsProbe struct {
 	modesFull
 	units []groupsUnit
+	// byOwner makes the document key a group by its owner and its number.
+	byOwner bool
+}
+
+// FreeGroupOf is the lowest group number no unit of player carries.
+func (p *groupsProbe) FreeGroupOf(player int) int {
+	n := 1
+	for slices.ContainsFunc(p.units, func(u groupsUnit) bool { return u.group == n && u.player == player }) {
+		n++
+	}
+	return n
 }
 
 func (p *groupsProbe) SetUnitsGroup(refs []RecordRef, group int) (*InspectionDocument, error) {
@@ -54,7 +65,7 @@ func groupsEditor(t *testing.T) (*MapEditor, *groupsProbe) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		d := &InspectionDocument{Viewer: v, Source: source, Width: 50, Height: 50, SourceBytes: []byte("map"), Edits: p}
+		d := &InspectionDocument{Viewer: v, Source: source, Width: 50, Height: 50, SourceBytes: []byte("map"), Edits: p, GroupsByOwner: p.byOwner}
 		members := map[int]int{}
 		for i, u := range p.units {
 			d.Records = append(d.Records, InspectionRecord{Kind: "Unit", Index: i, Section: 6, Cell: u.cell, Spatial: true, Size: image.Pt(1, 1), Label: fmt.Sprintf("unit%d", i), Player: u.player, Group: u.group})
@@ -356,6 +367,34 @@ func TestMapEditorToGroupNewAndExistingSkipsOtherPlayers(t *testing.T) {
 	chromeClick(e, center(ok2))
 	if got := p.calls.lines[len(p.calls.lines)-1]; got != "SetUnitsGroup [{Unit 2}] 1" {
 		t.Fatalf("the existing group wrote %q", got)
+	}
+}
+
+// Where a group is the pair of its owner and its number, a new group takes the
+// lowest number the unit's owner does not hold, and the warning before a group
+// is emptied names the group's player.
+func TestMapEditorGroupsByOwnerScopeTheNewNumberAndTheWarning(t *testing.T) {
+	e, p := groupsEditor(t)
+	p.byOwner = true
+	if err := e.Open("map0"); err != nil {
+		t.Fatal(err)
+	}
+	chromeClick(e, barPoint(t, e, "groups"))
+	e.setSelection([]RecordRef{{"Unit", 2}})
+	e.toGroupAsk()
+	rows := e.prompt.group.list.Rows()
+	if len(rows) == 0 || rows[0].Text != "New (group 2)" {
+		t.Fatalf("the question offers %v, want a new group 2: player 1 holds group 1 alone", rows)
+	}
+	e.cancelPopup()
+	e.setSelection([]RecordRef{{"Unit", 0}, {"Unit", 1}})
+	_ = e.Key("togroup4")
+	if e.prompt.kind != promptGroupWarn {
+		t.Fatalf("moving group 1's members out asked nothing: %v", p.calls.lines)
+	}
+	s, _ := e.promptSpec()
+	if text := strings.Join(s.Notes, " "); !strings.Contains(text, "Group 1 of player 1 will have no units") {
+		t.Fatalf("the warning reads %q", text)
 	}
 }
 

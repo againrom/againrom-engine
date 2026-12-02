@@ -454,9 +454,14 @@ func (e *MapEditor) decodeSetUnitsGroup(raw json.RawMessage) (unitsGroup, error)
 		return unitsGroup{}, fmt.Errorf("units must name at least one unit")
 	}
 	g := unitsGroup{Group: a.Group}
+	player := 0
 	for i, u := range a.Units {
-		if _, err := e.recordOf(KindUnit, u); err != nil {
+		r, err := e.recordOf(KindUnit, u)
+		if err != nil {
 			return g, err
+		}
+		if i == 0 {
+			player = r.Player
 		}
 		if slices.Contains(a.Units[:i], u) {
 			return g, fmt.Errorf("unit %d is named twice", u)
@@ -465,7 +470,7 @@ func (e *MapEditor) decodeSetUnitsGroup(raw json.RawMessage) (unitsGroup, error)
 	}
 	switch {
 	case a.Group == -1:
-		g.Group = h.FreeGroup()
+		g.Group = e.freeGroup(h, player)
 	case a.Group < 0:
 		return g, fmt.Errorf("group is a number, 0 to take the units out or -1 for a new group")
 	}

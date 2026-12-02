@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -131,14 +132,14 @@ func (x *MapInspector) unitDefinition(u alm.Unit, r mapload.Resolution) string {
 // sheetLines are the unit popup's characteristics and loot sections for
 // placement u resolved as r, with headings, in the font's encoding: each
 // word is encoded and every installed name keeps its own bytes.
-func (x *MapInspector) sheetLines(u alm.Unit, r mapload.Resolution, s unitSheet) []ui.InspectionLine {
+func (x *MapInspector) sheetLines(u alm.Unit, r mapload.Resolution, s unitSheet, words sheetWords) []ui.InspectionLine {
 	v := s.Values
 	enc := x.inspectionUTF8
 	var out []ui.InspectionLine
 	head := func(text string) { out = append(out, ui.InspectionLine{Text: text, Role: "heading"}) }
 	line := func(text string) { out = append(out, ui.InspectionLine{Text: text}) }
-	head(enc(x.word("editor.unit.sheet")))
-	line(enc(x.word("editor.unit.scaling")))
+	head(enc(x.word(cmp.Or(words.head, "editor.unit.sheet"))))
+	line(enc(x.word(cmp.Or(words.scaling, "editor.unit.scaling"))))
 	switch {
 	case r.Arm == mapload.ArmUnits && r.Found():
 		line(fmt.Sprintf(enc(x.word("editor.unit.row")), r.Index, x.table.Units.EntryName(r.Index)))

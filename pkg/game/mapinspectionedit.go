@@ -442,6 +442,10 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 		if err != nil {
 			return nil
 		}
+		if sw, ok := s.row().unitSwitches[f.Key]; ok && k == mapedit.KindUnit {
+			row.Choices = []ui.InspectionChoice{{Value: 0, Label: s.inspector.inspectionUTF8(s.inspector.word(sw.off))}, {Value: 1, Label: s.inspector.inspectionUTF8(s.inspector.word(sw.on))}}
+			row.Meaning = s.inspector.inspectionUTF8(s.inspector.word(sw.note))
+		}
 		if template != nil {
 			template.unitFieldValue(&row)
 			template.describe(&row)

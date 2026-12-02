@@ -103,6 +103,10 @@ type InspectionDocument struct {
 	PassBrush []PassBrushRow
 	// RawHeights shows a stored height as it is, not from the first game's zero.
 	RawHeights bool
+	// GroupsByOwner says a group is the pair of its owner and its number: one
+	// number of two owners is two groups, so the group list, the new group
+	// number and each group warning are the owner's alone.
+	GroupsByOwner bool
 	// Refused is, in a placement's preview, each record the placement
 	// refuses, with its footprint where it would have stood.
 	Refused []SelectionRefusal

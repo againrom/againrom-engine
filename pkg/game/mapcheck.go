@@ -91,7 +91,7 @@ var mapRules = []mapRule{
 		Authority: "ALM-UNIT-040, ALM-OBJ-019, ALM-SACK-065",
 		Meaning:   "a unit, structure or ground sack lies outside the map",
 		run:       (*mapCheck).recordOutside},
-	{ID: "script-reference", Error: true,
+	{ID: "script-reference", Error: true, Second: true,
 		Authority: "ALM-TRIG-046, ALM-TRIG-047; the script compile's unresolved references",
 		Meaning:   "a script names a unit, structure, group or player the map does not hold",
 		run:       (*mapCheck).scriptReference},
@@ -123,7 +123,7 @@ var mapRules = []mapRule{
 		Authority: "AI-476, ALM-OWN-039; mapload.WithdrawBorderPlacements",
 		Meaning:   "a unit names an owner slot the roster does not hold: the mission does not place it",
 		run:       (*mapCheck).unitOwner},
-	{ID: "structure-overlap", Error: false,
+	{ID: "structure-overlap", Error: false, Second: true,
 		Authority: "mapload.StructureCensus; terrain.StructurePlacements",
 		Meaning:   "a structure's footprint takes cells an earlier structure took",
 		run:       (*mapCheck).structureOverlap},
@@ -500,7 +500,7 @@ func (c *mapCheck) scriptReference() []mapHit {
 				continue
 			}
 			out = append(out, mapHit{Kind: kind, Index: i,
-				Text: fmt.Sprintf("%s %d (opcode %#x) names %s %d, which the map does not hold", strings.ToLower(kind.String()), u.NodeID, u.Opcode, u.Kind, u.Value)})
+				Text: fmt.Sprintf("%s %d (opcode %#x) names %s %d, which the map does not hold%s", strings.ToLower(kind.String()), u.NodeID, u.Opcode, u.Kind, u.Value, c.tail("script-reference", ""))})
 		}
 	}
 	groups := map[uint32]bool{}
@@ -513,14 +513,14 @@ func (c *mapCheck) scriptReference() []mapHit {
 	}{{ui.KindAction, c.script.Actions}, {ui.KindCondition, c.script.Conditions}} {
 		for i, n := range family.nodes {
 			for p, tag := range n.Type {
-				if tag == 3 && rosterSlotError(c.m, n.Value[p]) != nil {
+				if tag == 3 && !mapload.LateReference(c.model.Profile(), uint32(tag), n.Value[p]) && rosterSlotError(c.m, n.Value[p]) != nil {
 					out = append(out, mapHit{Kind: family.kind, Index: i,
-						Text: fmt.Sprintf("%s %d (opcode %#x) parameter %d names player %d, which the map does not hold", strings.ToLower(family.kind.String()), n.ID, n.Opcode, p, n.Value[p])})
+						Text: fmt.Sprintf("%s %d (opcode %#x) parameter %d names player %d, which the map does not hold%s", strings.ToLower(family.kind.String()), n.ID, n.Opcode, p, n.Value[p], c.tail("script-reference", ""))})
 				}
 				// A reserved value names a set of the party or a player, not a unit group.
-				if tag == scriptGroupParam && n.Value[p] != 0 && !groups[n.Value[p]] && !c.model.Profile().ReservedGroup(n.Value[p]) {
+				if tag == scriptGroupParam && n.Value[p] != 0 && !groups[n.Value[p]] && !c.model.Profile().ReservedGroup(n.Value[p]) && !mapload.LateReference(c.model.Profile(), uint32(tag), n.Value[p]) {
 					out = append(out, mapHit{Kind: family.kind, Index: i,
-						Text: fmt.Sprintf("%s %d (opcode %#x) names group %d, which no unit holds", strings.ToLower(family.kind.String()), n.ID, n.Opcode, n.Value[p])})
+						Text: fmt.Sprintf("%s %d (opcode %#x) names group %d, which no unit holds%s", strings.ToLower(family.kind.String()), n.ID, n.Opcode, n.Value[p], c.tail("script-reference", ""))})
 				}
 			}
 		}
@@ -660,7 +660,7 @@ func (c *mapCheck) structureOverlap() []mapHit {
 		if refused > prev {
 			o := c.m.Objects[i]
 			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true,
-				Text: fmt.Sprintf("the structure's footprint takes %d cells an earlier structure took", refused-prev)})
+				Text: fmt.Sprintf("the structure's footprint takes %d cells an earlier structure took%s", refused-prev, c.tail("structure-overlap", ""))})
 		}
 		prev = refused
 	}

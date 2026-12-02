@@ -54,6 +54,17 @@ type editRow struct {
 	structureName func(*MapInspector, alm.Object) string
 	// newSteps are the keys of a new record the palettes offer; nil: all.
 	newSteps map[string]bool
+	// groups says what a unit's group number is unique within: the map, or
+	// its owner. The group list, the new group number and each group warning
+	// are scoped by it.
+	groups groupScope
+	// unitSwitches are the unit window's named bits by field key, each with
+	// the words of its two choices and its note; nil: none.
+	unitSwitches map[string]switchWords
+	// sheetWords are the words of the unit window's definition part for a
+	// format whose difficulty block is not the first game's; zero: the first
+	// game's.
+	sheetWords sheetWords
 	// sceneryLabel and sceneryDetail word a cell's type-3 byte record; ""
 	// names the byte as an object class.
 	sceneryLabel, sceneryDetail string
@@ -147,6 +158,25 @@ type editRow struct {
 	addTexts map[addOp]string
 }
 
+// groupScope is what a unit's group number is unique within.
+type groupScope int
+
+const (
+	// groupsOfMap: a script names a group by its number alone, so one number
+	// belongs to one owner's units.
+	groupsOfMap groupScope = iota
+	// groupsOfOwner: a group is the pair of owner and number, so one number
+	// of two owners is two groups.
+	groupsOfOwner
+)
+
+// switchWords are the words of a named bit: its two choices and its note.
+type switchWords struct{ off, on, note string }
+
+// sheetWords are the heading and the scaling line of the definition part of a
+// unit window.
+type sheetWords struct{ head, scaling string }
+
 // bagRow is what a format's sack gives the unit window's bag. recipes: an item
 // of the sack links a recipe the bag shows and edits, and the bag duplicates an
 // item. worn: an item whose second word is set is worn gear the equipment rows
@@ -217,6 +247,10 @@ var editRows = map[alm.Format]*editRow{
 			// The win counter only action 4 raises is what sends victory;
 			// a defeat stays possible (R2-ENGINE-2133, Medium).
 			"victory": {Note: "no victory is sent; the map holds no action 4 node, the one action that raises the win counter, and a defeat can still be sent"},
+			// The load refuses neither a missing script object nor a
+			// structure over a held cell (R2-ENGINE-2287, R2-ENGINE-044).
+			"script-reference":  {Warn: true, Note: "; the game does not refuse the map, and a literal reference it cannot resolve can leave the node out of the compiled script (Medium)"},
+			"structure-overlap": {Note: "; the game does not refuse the map. A bridge (kind 33) keeps the cells before the first held cell; the later cells an earlier structure held stay with it and the others are kept by neither. The result for other kinds is not read"},
 		},
 		scriptRefusal: "editor.map.secondscript",
 		centre:        0x80,
@@ -247,7 +281,20 @@ var editRows = map[alm.Format]*editRow{
 		unstated: "editor.map.secondunstated",
 		// A new player takes the roster's defaults; a type-9 record takes the
 		// steps its field table names.
-		newSteps: map[string]bool{"identity": true, "owner": true, "kind": true, "item": true, "template": true, "spell": true, "link": true, "power": true, "range": true},
+		newSteps: map[string]bool{"identity": true, "owner": true, "group": true, "kind": true, "item": true, "template": true, "spell": true, "link": true, "power": true, "range": true},
+		// The builder joins a unit to the group of its own owner that holds
+		// its number (R2-ENGINE-2280).
+		groups: groupsOfOwner,
+		// The bits a claim names an effect for (R2-ENGINE-2282, R2-ENGINE-513,
+		// R2-ENGINE-537, R2-ENGINE-535); every other bit stays in the raw word.
+		unitSwitches: map[string]switchWords{
+			"person": {off: "editor.second.unit.person.off", on: "editor.second.unit.person.on", note: "editor.second.unit.person.note"},
+			"offer1": {off: "editor.second.unit.offer.off", on: "editor.second.unit.offer.on", note: "editor.second.unit.offer1.note"},
+			"offer2": {off: "editor.second.unit.offer.off", on: "editor.second.unit.offer.on", note: "editor.second.unit.offer2.note"},
+			"offer4": {off: "editor.second.unit.offer.off", on: "editor.second.unit.offer.on", note: "editor.second.unit.offer4.note"},
+			"nodrop": {off: "editor.second.unit.nodrop.off", on: "editor.second.unit.nodrop.on", note: "editor.second.unit.nodrop.note"},
+		},
+		sheetWords: sheetWords{head: "editor.second.unit.sheet", scaling: "editor.second.unit.scaling"},
 		// A type-3 byte blocks a walker inside the band; what a value shows
 		// is unread (R2-ENGINE-1667).
 		sceneryLabel: "editor.second.scenery", sceneryDetail: "editor.second.scenery.detail",

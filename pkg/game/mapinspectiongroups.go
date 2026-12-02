@@ -37,7 +37,7 @@ func (s *mapInspectionEdits) SetUnitsGroup(refs []ui.RecordRef, group int) (_ *u
 		}
 		owner, in[ref.Index] = int64(u.Owner), true
 	}
-	if group != 0 {
+	if group != 0 && s.row().groups == groupsOfMap {
 		for i, u := range view.AuthoredUnits {
 			if !in[i] && int64(u.GroupID) == int64(group) && int64(u.Owner) != owner {
 				return nil, fmt.Errorf(s.inspector.word("editor.add.group.other"), group, u.Owner)
@@ -62,4 +62,10 @@ func (s *mapInspectionEdits) SetUnitsGroup(refs []ui.RecordRef, group int) (_ *u
 }
 
 // FreeGroup is the lowest group number no unit of the map carries.
-func (s *mapInspectionEdits) FreeGroup() int { return int(s.freeGroup()) }
+func (s *mapInspectionEdits) FreeGroup() int { return int(s.freeGroup(-1)) }
+
+// FreeGroupOf is the lowest group number no unit of player carries, where a
+// group is the pair of its owner and its number; otherwise it is FreeGroup.
+func (s *mapInspectionEdits) FreeGroupOf(player int) int {
+	return int(s.freeGroup(int64(player)))
+}

@@ -63,7 +63,7 @@ func TestSecondUnitFieldsEditSingleFieldSaveReloadAndUndo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantKeys := []string{"owner", "definition", "hp", "hpmax", "flags", "group", "field08", "field0a", "field10", "field20"}
+	wantKeys := []string{"owner", "definition", "hp", "hpmax", "flags", "group", "field08", "field0a", "person", "offer1", "offer2", "offer4", "nodrop", "field10", "field20"}
 	if got := fieldKeys(fs); !slices.Equal(got, wantKeys) {
 		t.Fatalf("unit fields = %v, want %v", got, wantKeys)
 	}

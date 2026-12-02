@@ -467,19 +467,29 @@ func (s *mapInspectionEdits) newFieldDefault(r ui.InspectionNewRecord, key strin
 // owner): the lowest group no unit of the map carries, so that a new unit
 // is a script group of its own until it is given another.
 func (s *mapInspectionEdits) newUnitGroup(r ui.InspectionNewRecord) int64 {
-	return s.freeGroup()
+	owner := int64(-1)
+	for _, v := range r.Values {
+		if v.Key == "owner" {
+			owner = v.Value
+		}
+	}
+	return s.freeGroup(owner)
 }
 
 // freeGroup is the lowest group number no unit of the map carries, whoever
-// owns it: a script names a group by its number alone.
-func (s *mapInspectionEdits) freeGroup() int64 {
+// owns it: a script names a group by its number alone. Where the row keys a
+// group by its owner as well, only the units of owner count.
+func (s *mapInspectionEdits) freeGroup(owner int64) int64 {
 	view, err := s.model.Map()
 	if err != nil {
 		return 1
 	}
+	scoped := s.row().groups == groupsOfOwner && owner >= 0
 	used := map[int64]bool{}
 	for _, u := range view.AuthoredUnits {
-		used[int64(u.GroupID)] = true
+		if !scoped || int64(u.Owner) == owner {
+			used[int64(u.GroupID)] = true
+		}
 	}
 	n := int64(1)
 	for used[n] {

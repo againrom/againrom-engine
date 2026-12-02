@@ -20,8 +20,8 @@ func secondHost(t *testing.T) (*MapInspector, *mapInspectionEdits) {
 	return x, d.Edits.(*mapInspectionEdits)
 }
 
-// The second game's Add unit asks the owner among the roster's slots, keeps the
-// group step off, and writes the owner the player gave.
+// The second game's Add unit asks the owner among the roster's slots, asks the
+// group, and writes the owner the player gave.
 func TestSecondUnitAddAsksTheOwnerAndWritesIt(t *testing.T) {
 	x, host := secondHost(t)
 	identity := int64(-1)
@@ -38,8 +38,8 @@ func TestSecondUnitAddAsksTheOwnerAndWritesIt(t *testing.T) {
 	if step.Absent || len(step.Choices) != 2 {
 		t.Fatalf("the owner step is %+v, want a choice of the two roster slots", step)
 	}
-	if !host.NewRecordStep(r, "group").Absent {
-		t.Fatal("the group step is on for a second-game unit")
+	if host.NewRecordStep(r, "group").Absent {
+		t.Fatal("the group step is off for a second-game unit")
 	}
 	r.Cell, r.HasCell = image.Pt(20, 20), true
 	r.Values = append(r.Values, ui.InspectionFieldValue{Key: "owner", Value: 9})
