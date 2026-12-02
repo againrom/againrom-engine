@@ -13,8 +13,12 @@ import (
 // the row; the count may only fall.
 const editRowBoolCeiling = 5
 
-// The row holds no more bool fields than the ceiling, and the Add palette's
-// record kinds are listed once, in the row.
+// editRowFuncCeiling is the number of func-typed fields the row holds. The
+// logic lives in one builder that reads the row; the count may only fall.
+const editRowFuncCeiling = 3
+
+// The row holds no more bool or func fields than the ceilings, and the Add
+// palette's record kinds are listed once, in the row.
 func TestEditRowHoldsDataAndOneKindsList(t *testing.T) {
 	files := gameSources(t)
 	src, ok := files["mapeditrow.go"]
@@ -25,7 +29,7 @@ func TestEditRowHoldsDataAndOneKindsList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bools := 0
+	bools, funcs := 0, 0
 	found := false
 	ast.Inspect(f, func(n ast.Node) bool {
 		spec, ok := n.(*ast.TypeSpec)
@@ -41,6 +45,9 @@ func TestEditRowHoldsDataAndOneKindsList(t *testing.T) {
 			if id, ok := field.Type.(*ast.Ident); ok && id.Name == "bool" {
 				bools += len(field.Names)
 			}
+			if _, ok := field.Type.(*ast.FuncType); ok {
+				funcs += len(field.Names)
+			}
 		}
 		return false
 	})
@@ -49,6 +56,9 @@ func TestEditRowHoldsDataAndOneKindsList(t *testing.T) {
 	}
 	if bools > editRowBoolCeiling {
 		t.Errorf("editRow holds %d bool fields, ceiling %d: a format's capability is a value, a word or a seam", bools, editRowBoolCeiling)
+	}
+	if funcs > editRowFuncCeiling {
+		t.Errorf("editRow holds %d func fields, ceiling %d: a function in the row is a second builder", funcs, editRowFuncCeiling)
 	}
 	for name, text := range files {
 		if strings.Contains(text, "addKinds") {

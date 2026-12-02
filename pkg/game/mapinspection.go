@@ -496,8 +496,8 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		add(r)
 	}
 	spellSetSizes := map[int]int{}
-	if sets := rowFor(model).spellSets; sets != nil {
-		for _, set := range sets(model) {
+	if rowFor(model).groupsSpells(ui.KindEnchantment) {
+		for _, set := range model.SpellSets() {
 			for _, i := range set {
 				spellSetSizes[i] = len(set)
 			}

@@ -297,7 +297,7 @@ func (s *mapInspectionEdits) checkNewValue(r ui.InspectionNewRecord, key string)
 				return err
 			}
 		case "kind":
-			if err := s.row().structureKind(s.inspector, v); err != nil {
+			if err := s.row().checkStructureKind(s.inspector, v); err != nil {
 				return err
 			}
 		case "item":

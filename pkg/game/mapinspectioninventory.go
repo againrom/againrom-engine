@@ -132,7 +132,7 @@ func orderItemFields(values []ui.InspectionFieldValue, item func(string) (int, s
 // bagStock is the index of the sack of unit index on m, read through the
 // format's unit view when the row has one.
 func (s *mapInspectionEdits) bagStock(m *mapedit.Editor, index int) (int, error) {
-	if s.row().unitTemplate != nil {
+	if s.row().hasTemplate(ui.KindUnit) {
 		return s.unitTemplate(mapedit.KindUnit, index, m).stock()
 	}
 	return m.UnitStock(index)

@@ -397,8 +397,8 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 		}
 	}
 	var template *unitTemplateView
-	if unitTemplate := s.row().unitTemplate; unitTemplate != nil {
-		template = unitTemplate(s, k, index)
+	if s.row().hasTemplate(ui.KindUnit) {
+		template = s.unitTemplate(k, index)
 	}
 	if template != nil && s.inspector.table.ClassPlacementFields() {
 		out = append(out, s.identityField(template.m.AuthoredUnits[index]))
@@ -454,7 +454,7 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 	if locked && k == mapedit.KindPlayer {
 		out = append(out, s.inspector.playerNote())
 	}
-	if k == mapedit.KindUnit && s.row().unitTemplate != nil {
+	if k == mapedit.KindUnit && s.row().hasTemplate(ui.KindUnit) {
 		out = append(out, s.nameField(index))
 	}
 	if k == mapedit.KindTrigger {
@@ -466,13 +466,13 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 			out = append(out, keys)
 		}
 	}
-	if k == mapedit.KindUnit && s.row().unitTemplate != nil {
+	if k == mapedit.KindUnit && s.row().hasTemplate(ui.KindUnit) {
 		out = append(out, s.equipmentFields(template)...)
 	}
 	if k == mapedit.KindUnit && s.row().bag != nil {
 		out = append(out, s.inventoryFields(index)...)
 	}
-	if k == mapedit.KindUnit && s.row().unitTemplate != nil {
+	if k == mapedit.KindUnit && s.row().hasTemplate(ui.KindUnit) {
 		if gold, ok := s.goldField(template); ok {
 			out = append(out, gold)
 		}
@@ -781,7 +781,7 @@ func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k m
 	if id, ok := unitBookSpell(key); k == mapedit.KindUnit && ok {
 		return s.setUnitBook(m, index, id, value)
 	}
-	if k == mapedit.KindUnit && s.row().unitTemplate != nil && unitKeyFields[key] {
+	if k == mapedit.KindUnit && s.row().hasTemplate(ui.KindUnit) && unitKeyFields[key] {
 		return false, wordErr("editor.err.unitkey", key)
 	}
 	if k == mapedit.KindLoot {
@@ -857,7 +857,7 @@ func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k m
 	}
 	switch f.Check {
 	case mapedit.CheckStructureKind:
-		err = s.row().structureKind(s.inspector, value)
+		err = s.row().checkStructureKind(s.inspector, value)
 	case mapedit.CheckItemCode:
 		if value != 0 {
 			err = s.inspector.checkItem(value)

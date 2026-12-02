@@ -300,7 +300,7 @@ func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string,
 	row := rowFor(model)
 	var skipped []string
 	for _, rule := range x.ruleTable() {
-		if row.rules != nil && !row.rules(rule) {
+		if !row.holdsRule(rule) {
 			skipped = append(skipped, rule.ID)
 			continue
 		}
@@ -579,12 +579,12 @@ func (c *mapCheck) itemCode() []mapHit {
 
 func (c *mapCheck) structureKind() []mapHit {
 	row := rowFor(c.model)
-	if !row.kindTable(c.x) {
+	if !row.hasKindTable(c.x) {
 		return nil
 	}
 	var out []mapHit
 	for i, o := range c.m.Objects {
-		if err := row.structureKind(c.x, int64(byte(o.Kind))); err != nil {
+		if err := row.checkStructureKind(c.x, int64(byte(o.Kind))); err != nil {
 			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true, Text: err.Error()})
 		}
 	}
@@ -778,10 +778,10 @@ const unitStockLink = 0x18
 
 // stockLink is the format's check of how a stock reaches its owner.
 func (c *mapCheck) stockLink() []mapHit {
-	if links := rowFor(c.model).stockLinks; links != nil {
-		return links(c)
+	if rowFor(c.model).stockOwner == ui.KindUnit {
+		return c.unitStockLinks()
 	}
-	return nil
+	return c.shopStockLinks()
 }
 
 // shopStockLinks names each type-11b entry the game does not read: one bound

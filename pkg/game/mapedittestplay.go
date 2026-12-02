@@ -245,7 +245,7 @@ func (x *MapInspector) testPlayMission(source string, b []byte, pkg *editorPacka
 	model, err := mapedit.New(b)
 	if pkg == nil {
 		var rowErr error
-		if m, rowErr = rowFor(model).testMission(x, source); rowErr != nil {
+		if m, rowErr = x.testMissionOf(rowFor(model), source); rowErr != nil {
 			return mod.Mission{}, rowErr
 		}
 	}
@@ -702,8 +702,17 @@ func (s *mapInspectionEdits) TestPlayParty(hero int, choice []ui.TestPlayMember)
 // TestPlayRefusal is the campaign's refusal of every test play, nil when the
 // install's campaign allows it or no install is open.
 func (s *mapInspectionEdits) TestPlayRefusal() error {
-	if s.inspector.archives == nil || s.row().testRefusal == nil {
+	if s.inspector.archives == nil || s.row().testMission != mod.MissionGuest {
 		return nil
 	}
-	return s.row().testRefusal(s.inspector)
+	return campaignOf(s.inspector.archives.Game()).testPlayRefusal()
+}
+
+// testMissionOf is the mission row the test mod plays a map of row's format
+// under, of the kind the row names.
+func (x *MapInspector) testMissionOf(row *editRow, source string) (mod.Mission, error) {
+	if row.testMission == mod.MissionReplace {
+		return x.testPlayReplaceMission(source)
+	}
+	return x.testPlayGuestMission()
 }

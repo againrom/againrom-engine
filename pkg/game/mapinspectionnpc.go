@@ -352,7 +352,7 @@ func (x *MapInspector) heroLabels(format, roleFormat string, encode func(string)
 	}
 	h.Roles = map[int64]string{}
 	for n := int64(1); n <= 6; n++ {
-		if label, ok := x.speakerLabel(firstHeroRoles, 20+n); ok {
+		if label, ok := x.speakerLabel(editRows[alm.SecondFormat].heroRoles, 20+n); ok {
 			h.Roles[n] = encode(label)
 		}
 	}
