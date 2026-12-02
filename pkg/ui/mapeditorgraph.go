@@ -4,10 +4,14 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+
+	"againrom/pkg/render/text"
+	"againrom/pkg/words"
 )
 
 // GraphNodeKind is what a node of the campaign graph stands for.
@@ -216,7 +220,7 @@ func (e *MapEditor) modGraphRows(s *popupSpec, links *[]int, page CampaignGraphP
 	o.first, o.rowField = len(s.Rows), map[int]int{}
 	s.Columns = 1
 	text := func(words string) {
-		for _, part := range editorTextLines(e.bodyFont(), words, s.Width-40) {
+		for _, part := range e.modLines(words, s.Width-40) {
 			s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: part}), append(*links, 0)
 		}
 	}
@@ -346,7 +350,75 @@ func (e *MapEditor) graphBox(n CampaignGraphNode) canvasBox {
 	return b
 }
 
-// graphCanvas is the campaign graph of page as a canvas: one box a node, at
+// graphKeep is the canvas built of one graph page and the editor state the
+// canvas reads, kept while neither changes.
+type graphKeep struct {
+	page   CampaignGraphPage
+	key    graphKey
+	canvas *popupCanvas
+}
+
+// wrapKey is one text and the width it is broken to.
+type wrapKey struct {
+	words string
+	width int
+}
+
+// wrapKept is the texts of the mod window broken to a width in one font.
+type wrapKept struct {
+	font  *text.Font
+	lines map[wrapKey][]string
+}
+
+// modLines is words broken to width in the body font. The mod window asks
+// for the same notes and captions on every pointer move and frame, so each
+// is broken once per font; the lines are shared and are not written to.
+func (e *MapEditor) modLines(words string, width int) []string {
+	font, k := e.bodyFont(), &e.wrapKept
+	if k.lines == nil || k.font != font || len(k.lines) > 512 {
+		*k = wrapKept{font: font, lines: map[wrapKey][]string{}}
+	}
+	at := wrapKey{words, width}
+	if lines, ok := k.lines[at]; ok {
+		return lines
+	}
+	lines := editorTextLines(font, words, width)
+	k.lines[at] = lines
+	return lines
+}
+
+// graphKey is what graphCanvas reads of the editor besides the page: the
+// fonts that measure it, the word book that names it and the selection that
+// marks it. The sheet's scroll point is not one: it is set on each read.
+type graphKey struct {
+	font, body *text.Font
+	book       words.Book
+	hasBook    bool
+	edit       bool
+	picked     bool
+	mission    int
+}
+
+// GraphBuilds is the number of graph canvases the editor has built: the
+// tests count it to see that a pan or a frame builds none.
+func (e *MapEditor) GraphBuilds() int { return e.graphBuilds }
+
+// graphCanvas is the canvas of page, built again only when the page or the
+// editor state it reads changed; a pan reads the kept sheet at its new point.
+func (e *MapEditor) graphCanvas(page CampaignGraphPage) *popupCanvas {
+	if len(page.Nodes) == 0 {
+		return nil
+	}
+	key := graphKey{font: e.font, body: e.bodyFont(), book: e.book, hasBook: e.hasBook, edit: e.graphEdit, picked: e.graphPicked, mission: e.graphMission}
+	k := &e.graphKept
+	if k.canvas == nil || k.key != key || !reflect.DeepEqual(k.page, page) {
+		e.graphBuilds++
+		*k = graphKeep{page: page, key: key, canvas: e.buildGraphCanvas(page)}
+	}
+	return k.canvas.scrolledTo(e.graphAt)
+}
+
+// buildGraphCanvas is the campaign graph of page as a canvas: one box a node, at
 // its column and row, each column as wide as its longest text; one line an
 // edge. A town is an area round its region's hand-outs and missions and the
 // lines between them, its box the area's caption in the top-left corner; a
@@ -357,10 +429,7 @@ func (e *MapEditor) graphBox(n CampaignGraphNode) canvasBox {
 // Lines to one target from one gap share a lane. A line that holds for some
 // heroes only takes a lane, leaves its node at a level of its own and
 // carries the heroes' words there, in the gap left of the lanes.
-func (e *MapEditor) graphCanvas(page CampaignGraphPage) *popupCanvas {
-	if len(page.Nodes) == 0 {
-		return nil
-	}
+func (e *MapEditor) buildGraphCanvas(page CampaignGraphPage) *popupCanvas {
 	body := e.bodyFont()
 	advance := func(s string) int {
 		if body == nil {

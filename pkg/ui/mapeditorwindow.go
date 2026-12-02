@@ -83,6 +83,9 @@ type editorChrome struct {
 	objectTop              int
 	graphAt, graphFrom     image.Point // the graph sheet's point W shows, and where a drag last held it
 	graphHeld              bool        // a drag holds the graph's sheet
+	graphKept              graphKeep   // the canvas built of the graph page last drawn
+	graphBuilds            int         // the canvases built, for the tests that count them
+	wrapKept               wrapKept    // the mod window's notes and captions, broken to their width
 	graphEdit, graphLink   bool
 	graphAdd               bool
 	graphMission           int

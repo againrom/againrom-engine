@@ -50,6 +50,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Map editor: Ctrl+E draws random terrain among tiles of one class inside the border band, a unit lists only its health and maximum health as overrides, Objects lists the plain building kinds, the item class limit points to the item's data row, and test play says that no party is declared.
 - [ROM2] Map editor: adding a unit asks its owner, a unit's window lists its bag and adds, changes and removes items in its sack, and a map area copies, pastes and moves, writing no height or object into the border band and clearing pasted objects the map does not accept.
 - [BASE] The choice lists of the mod window's Screens and Settings pages, and every other editor choice list, now show readable Russian text.
+- [BASE] The campaign graph page of the mod window pans, hovers and selects without the delay it had on a mod with many missions.
 
 ## 0.164.0
 

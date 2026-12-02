@@ -178,6 +178,13 @@ func (c *popupCanvas) labels() []string {
 	return out
 }
 
+// scrolledTo is canvas c with its view at sheet point at; c itself is kept.
+func (c *popupCanvas) scrolledTo(at image.Point) *popupCanvas {
+	shown := *c
+	shown.At = at
+	return &shown
+}
+
 // fitCanvas is popup s's canvas with the height its view takes, the rest
 // of the popup rest pixels high and its legend head pixels over the view:
 // the free height of a sized popup; else the sheet's height, up to the

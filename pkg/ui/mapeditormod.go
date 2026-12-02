@@ -742,11 +742,11 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	s.Notes = nil
 	e.modStatusLinks = map[int]int{}
 	if note := e.modSaveState(); note != "" {
-		s.Notes = append(s.Notes, editorTextLines(e.bodyFont(), e.editorHostText(note), s.Width-20)...)
+		s.Notes = append(s.Notes, e.modLines(e.editorHostText(note), s.Width-20)...)
 	}
 	if status.Open {
 		for _, issue := range status.Issues {
-			s.Notes = append(s.Notes, editorTextLines(e.bodyFont(), e.editorHostText(issue), s.Width-20)...)
+			s.Notes = append(s.Notes, e.modLines(e.editorHostText(issue), s.Width-20)...)
 		}
 		if e.modConfirm == "" {
 			for _, warn := range status.Warnings {
@@ -755,7 +755,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 				if ok {
 					line = "> " + line
 				}
-				for _, part := range editorTextLines(e.bodyFont(), line, s.Width-20) {
+				for _, part := range e.modLines(line, s.Width-20) {
 					if ok {
 						e.modStatusLinks[len(s.Notes)] = page
 					}
@@ -910,7 +910,7 @@ func (e *MapEditor) modListRows(s *popupSpec, links *[]int, fieldRows func(int, 
 	if len(groups) == 0 {
 		at := len(s.Rows)
 		if word := modListEmptyWord(e.modPage); word != "" {
-			for _, part := range editorTextLines(e.bodyFont(), e.editorHostText(e.plainWord(word)), s.Width/2-40) {
+			for _, part := range e.modLines(e.editorHostText(e.plainWord(word)), s.Width/2-40) {
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: part}), append(*links, 0)
 			}
 		}

@@ -362,7 +362,7 @@ func (e *MapEditor) Selected() int                 { return e.selected }
 // SetHostTextEncoder supplies the install's UTF-8-to-font encoding outside the
 // UI tier. Record and item strings are already font-encoded by the loader.
 func (e *MapEditor) SetHostTextEncoder(encode func(string) string, decode ...func(string) string) {
-	e.hostText = encode
+	e.hostText, e.graphKept = encode, graphKeep{}
 	if len(decode) > 0 {
 		e.hostDecode = decode[0]
 	}
