@@ -298,7 +298,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	if w != nil {
 		labels = w.Labels
 	}
-	m, err := model.Map()
+	m, err := model.View()
 	if err != nil {
 		return nil, err
 	}
@@ -343,12 +343,12 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	var entities []ui.MapEntity
 	// The tier each placement draws at, and the actor it spawns as, are the
 	// game's: entityTiers and the world built at Normal difficulty. The build
-	// takes a fresh decode, being free to change the map it is given.
+	// takes a copy, being free to change the map it is given.
 	tiers := entityTiers(m, x.table)
 	var sheets, templates []unitSheet
 	sheetErr := wordErr("editor.err.notables")
 	if x.table != nil {
-		if built, err := model.Map(); err != nil {
+		if built, err := model.ViewCopy(); err != nil {
 			sheetErr = err
 		} else {
 			sheets, sheetErr = unitSheets(built, x.table)
@@ -356,9 +356,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		// The template sheets beside the override section: built only for a
 		// map that has a placement with an override.
 		if slices.ContainsFunc(m.Units, hasTail) {
-			if built, err := model.Map(); err == nil {
-				templates, _ = templateSheets(built, x.table)
-			}
+			templates, _ = templateSheets(m, x.table)
 		}
 	}
 	// A person is drawn with the sheet the mission starting this map draws

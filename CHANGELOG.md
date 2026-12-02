@@ -52,6 +52,7 @@ modder or developer can notice gets no entry.
 - [BASE] The choice lists of the mod window's Screens and Settings pages, and every other editor choice list, now show readable Russian text.
 - [BASE] The campaign graph page of the mod window pans, hovers and selects without the delay it had on a mod with many missions.
 - [ROM2] Map editor: adding a unit asks its group among the owner's own groups, a creature of a definition the map does not hold yet can be placed, Ctrl+1..9 and 1..9 keep to the unit's owner, the unit window names the person, Inn offer and no-drop switches and says what the definition gives, and the map check reads script references and structure overlap with what the game does.
+- [BASE] Make mission on the mod window's map list answers at once on a mod with many maps; the editor no longer reads every map of the mod again for each change.
 
 ## 0.164.0
 

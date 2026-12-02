@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -19,7 +20,10 @@ import (
 	"againrom/pkg/locale"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
+	"againrom/pkg/render/terrain"
+	"againrom/pkg/render/text"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
@@ -84,6 +88,7 @@ type mapInspectionEdits struct {
 	// modDir is the folder of the mod these edits belong to: the mod open
 	// when the map was opened or last saved into, empty for none.
 	modDir string
+	built  *builtDocument // nil: none built
 }
 
 func (s *mapInspectionEdits) Dirty() bool {
@@ -109,7 +114,7 @@ func (s *mapInspectionEdits) project(m *mapedit.Editor) (*ui.InspectionDocument,
 	if m == nil {
 		return nil, nil
 	}
-	d, err := s.inspector.inspectModel(m, s.source, s.workspace)
+	d, err := s.keptDocument(m)
 	if err == nil {
 		d.Edits = s
 		if d.Script != nil {
@@ -117,6 +122,78 @@ func (s *mapInspectionEdits) project(m *mapedit.Editor) (*ui.InspectionDocument,
 		}
 	}
 	return d, err
+}
+
+// documentInputs is all inspectModel reads beside the labels, the mod's
+// globals and the message pages. view stands for the map's bytes: any edit drops it.
+type documentInputs struct {
+	model      *mapedit.Editor
+	view       *alm.Map
+	source     string
+	mission    int
+	language   string
+	mod        *editorMod
+	archives   *Archives
+	table      *mapload.Table
+	tiles      *terrain.Tileset
+	statics    *terrain.StaticSet
+	structures *terrain.StructureSet
+	units      *terrain.UnitSet
+	font       *text.Font
+	panelWords *ui.Words
+}
+
+// builtDocument is the document project built last, with what it was built
+// from. doc is a copy: what is set on the document handed out stays off it.
+type builtDocument struct {
+	inputs  documentInputs
+	labels  map[uint32]string
+	globals []mod.Global
+	doc     ui.InspectionDocument
+}
+
+// keptDocument is the map's document, built again only when something it
+// shows changed. The message targets are written each time.
+func (s *mapInspectionEdits) keptDocument(m *mapedit.Editor) (*ui.InspectionDocument, error) {
+	x, w := s.inspector, s.workspace
+	view, err := m.View()
+	if err != nil {
+		return nil, err
+	}
+	in := documentInputs{model: m, view: view, source: s.source, mission: x.testPlayNumber(w), mod: x.mod, archives: x.archives,
+		table: x.table, tiles: x.tiles, statics: x.statics, structures: x.structures, units: x.units, font: x.font, panelWords: x.panelWords}
+	if x.archives != nil {
+		in.language = x.archives.Base.Profile.Language
+	}
+	globals := x.modGlobalList()
+	var labels map[uint32]string
+	if w != nil {
+		labels = w.Labels
+	}
+	if k := s.built; k != nil && k.inputs == in && maps.Equal(k.labels, labels) && reflect.DeepEqual(k.globals, globals) {
+		d := ownDocument(&k.doc)
+		if d.Script != nil {
+			x.messageTargets(d.Script.Targets, w, rowFor(m).messages)
+		}
+		return d, nil
+	}
+	s.built = nil
+	d, err := x.inspectModel(m, s.source, w)
+	if err == nil {
+		s.built = &builtDocument{inputs: in, labels: maps.Clone(labels), globals: slices.Clone(globals), doc: *ownDocument(d)}
+	}
+	return d, err
+}
+
+// ownDocument is d with every part an owner writes as its own copy.
+func ownDocument(d *ui.InspectionDocument) *ui.InspectionDocument {
+	own := *d
+	if d.Script != nil {
+		script := *d.Script
+		script.Targets = maps.Clone(script.Targets)
+		own.Script = &script
+	}
+	return &own
 }
 
 func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (*ui.InspectionDocument, error) {

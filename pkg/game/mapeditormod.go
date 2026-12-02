@@ -436,21 +436,23 @@ func (s *mapInspectionEdits) projectFiles(d *editorModDocument) []string {
 	return projectView(base, d.Files).names
 }
 
-func (x *MapInspector) rowFiles(m *mod.Mission, view draftView) error {
+func (x *MapInspector) rowFiles(m *mod.Mission, view draftView, stamps *mod.MissionStamps) error {
 	if view.drafts == nil || m.Map == "" {
-		return m.ReadFiles(x.mod.dir)
+		return x.mod.checks.readFiles(m, x.mod.dir, stamps)
 	}
 	b, drafted := view.Draft(m.Map)
 	missing := fmt.Errorf("%s: %s", m.Key, x.word("editor.mod.err.mapmissing"))
 	if drafted && len(b) == 0 {
 		return missing
 	}
-	err := m.ReadFiles(x.mod.dir)
-	if _, _, e := mod.MissionMap.ReadIn(x.mod.dir, m.Map); e != nil {
-		if !drafted {
-			return missing
+	err := x.mod.checks.readFiles(m, x.mod.dir, stamps)
+	if err != nil {
+		if _, _, e := mod.MissionMap.ReadIn(x.mod.dir, m.Map); e != nil {
+			if !drafted {
+				return missing
+			}
+			err = nil
 		}
-		err = nil
 	}
 	if drafted {
 		m.MapBytes = bytes.Clone(b)
@@ -459,17 +461,14 @@ func (x *MapInspector) rowFiles(m *mod.Mission, view draftView) error {
 }
 
 func (x *MapInspector) missionFiles(rows []mod.Mission, view draftView) error {
+	stamps := mod.StampMissions(x.mod.dir)
 	for i := range rows {
 		m := &rows[i]
 		if m.Off || m.Map == "" {
 			continue
 		}
-		if view.drafts != nil {
-			if err := x.rowFiles(m, view); err != nil {
-				return err
-			}
-		} else if len(m.MapBytes) == 0 {
-			if err := m.ReadFiles(x.mod.dir); err != nil {
+		if view.drafts != nil || len(m.MapBytes) == 0 {
+			if err := x.rowFiles(m, view, stamps); err != nil {
 				return err
 			}
 		}
@@ -496,7 +495,7 @@ func (x *MapInspector) checkMissionSet(missions []mod.Mission, view draftView) e
 				return err
 			}
 		}
-		_, _, err := x.admittedFork(result)
+		_, _, err := x.admittedFork(result, x.mod.checks)
 		return err
 	}
 	if len(missions) == 1 {
@@ -512,7 +511,7 @@ func (x *MapInspector) checkMissionSet(missions []mod.Mission, view draftView) e
 	}
 	for _, m := range d.Missions {
 		if len(m.MapBytes) == 0 && x.mod != nil {
-			if e := x.rowFiles(&m, view); e != nil {
+			if e := x.rowFiles(&m, view, mod.StampMissions(x.mod.dir)); e != nil {
 				return e
 			}
 		}

@@ -19,12 +19,12 @@
 // edits applied to it, and a cursor into that log for undo and redo. Nothing
 // derived is stored — offsets, record spans, the map dimensions and the unit
 // count are computed from the current bytes at each use — so a length-changing
-// edit has no cached index to invalidate. Acceptance is alm.OpenDocument's
-// alone and is taken once, at load; every mutation validates its own arguments
-// first and is atomic, leaving the bytes, the view and the history untouched
-// when it rejects them. The serialized bytes and the interpreted view are both
-// functions of the buffer, each handed out as a fresh value that no later edit
-// disturbs.
+// edit has no cached index to invalidate. The decoded map alone is kept, and
+// every edit of the bytes drops it. Acceptance is alm.OpenDocument's alone
+// and is taken once, at load; every mutation validates its own arguments first
+// and is atomic, leaving the bytes, the view and the history untouched when it
+// rejects them. The serialized bytes and the interpreted view are both
+// functions of the buffer, and no later edit disturbs one handed out.
 //
 // A map need not carry every record. alm accepts three and up with only
 // type-0, type-1 and type-2 guaranteed, so the overlay plane and the unit

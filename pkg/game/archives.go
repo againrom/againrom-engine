@@ -108,6 +108,10 @@ type Archives struct {
 	// while no mod serves one (modfiles.go). Archives that carry it belong
 	// to one front end.
 	mods *modFiles
+
+	// mapChecks keeps the mission checks' answers between the drafts of the
+	// editor's mod; nil everywhere else.
+	mapChecks *modMapChecks
 }
 
 // InstallPath is the host path of the install file rel names under Root,

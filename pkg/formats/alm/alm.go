@@ -428,6 +428,9 @@ func Open(data []byte) (*Map, error) { return open(data, dialectROM1) }
 func OpenFormat(data []byte, f Format) (*Map, error) { return open(data, f) }
 
 func open(data []byte, d dialect) (*Map, error) {
+	if f := opens.Load(); f != nil {
+		(*f)(data)
+	}
 	f, err := walkRecordsIn(data, d)
 	if err != nil {
 		return nil, err

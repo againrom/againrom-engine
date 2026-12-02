@@ -289,7 +289,7 @@ func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string,
 	if pages != nil && pages.Err != nil {
 		return nil, &mapStop{Rule: ruleTextsFolder, Err: pages.Err}
 	}
-	m, err := model.Map()
+	m, err := model.ViewCopy()
 	if err != nil {
 		return nil, &mapStop{Rule: ruleMapDecode, Err: err}
 	}
@@ -387,8 +387,8 @@ func (c *mapCheck) missionBuild() []mapHit {
 	if c.terrainErr != nil {
 		return nil // reported by terrain-planes
 	}
-	// A fresh decode: the build is free to change the map it is given.
-	m, err := c.model.Map()
+	// A copy: the build is free to change the map it is given.
+	m, err := c.model.ViewCopy()
 	if err != nil {
 		return []mapHit{{Text: err.Error()}}
 	}

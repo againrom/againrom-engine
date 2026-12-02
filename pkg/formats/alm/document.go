@@ -30,19 +30,30 @@ type Document struct {
 // format, defaulting to the first game's. Its physical spans use the reader's
 // actual payload extents; declared lengths can differ in the second game.
 func OpenDocument(data []byte, formats ...Format) (*Document, error) {
-	buf := cloneBytes(data)
+	d, _, err := OpenDocumentMap(data, formats...)
+	return d, err
+}
+
+// OpenDocumentMap is OpenDocument with the map its one decode read.
+func OpenDocumentMap(data []byte, formats ...Format) (*Document, *Map, error) {
 	format := selectedFormat(formats)
-	m, err := open(buf, format)
+	m, err := open(cloneBytes(data), format)
 	if err != nil {
-		return nil, fmt.Errorf("alm: document rejected: %w", err)
+		return nil, nil, fmt.Errorf("alm: document rejected: %w", err)
 	}
+	return DocumentOf(m, data, format), m, nil
+}
+
+// DocumentOf is the document of data, which the format's reader read as m.
+func DocumentOf(m *Map, data []byte, format Format) *Document {
+	buf := cloneBytes(data)
 	d := &Document{data: buf, format: format, spans: make([]recordSpan, 0, len(m.Records))}
 	cursor := FileHeaderSize
 	for _, rec := range m.Records {
 		d.spans = append(d.spans, recordSpan{headerOff: cursor, payloadSize: int(rec.PayloadSize)})
 		cursor += RecordHeaderSize + int(rec.PayloadSize)
 	}
-	return d, nil
+	return d
 }
 
 // Write serializes the document into a fresh buffer. The writer emits the

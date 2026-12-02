@@ -61,8 +61,9 @@ func (x *MapInspector) setEditorMod(m *editorMod) {
 // mods' install files served, their rules set by SetMods and their data
 // applied by SetModData. Admission before a package is written and the
 // context a mod opens in both read it. It answers nil with no install table
-// or archives open.
-func (x *MapInspector) admittedFork(result modrt.Result) (*FrontEnd, ModDataReport, error) {
+// or archives open. kept are the answers the rows of the same run gave; nil
+// keeps none.
+func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*FrontEnd, ModDataReport, error) {
 	base := x.contextBase()
 	if base.table == nil || x.archives == nil || x.archives.Containers == nil {
 		return nil, ModDataReport{}, nil
@@ -74,6 +75,8 @@ func (x *MapInspector) admittedFork(result modrt.Result) (*FrontEnd, ModDataRepo
 	table, archives := *base.table, *x.archives
 	table.Mods = mapload.ModContext{}
 	archives.Containers, archives.mods = archives.Containers.Fork(), nil
+	archives.mapChecks = kept.within(modMapContext{base: base.table, source: x.archives, language: archives.Base.Profile.Language,
+		files: result.Files.Files, towns: result.Towns})
 	f := &FrontEnd{InstallResources: InstallResources{Table: &table, Archives: &archives, Campaign: resolved(c, nil), Humans: table.Humans}}
 	if x.font != nil {
 		f.Font = resolved(x.font, nil)
@@ -121,17 +124,17 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 	if err := draftTerrain(&result, m, lang, view); err != nil {
 		return err.Error()
 	}
-	m.loaded = &result
+	m.loaded, m.checks = &result, &modMapChecks{}
 	issue := ""
 	if err := checkMissionProjection(x.word, m.described.Missions, result.Missions); err != nil {
 		issue = err.Error()
 	}
-	f, report, err := x.admittedFork(result)
+	f, report, err := x.admittedFork(result, m.checks)
 	if err != nil && !result.Missions.Empty() {
 		m.refusal = err.Error()
 		others := result
 		others.Missions = mod.MissionData{}
-		f, report, err = x.admittedFork(others)
+		f, report, err = x.admittedFork(others, m.checks)
 	}
 	if err != nil {
 		return err.Error()

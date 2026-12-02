@@ -165,6 +165,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 		return nil, nil, err
 	}
 	f.Table.Mods.Set = f.Table.Mods.Set.Settled(declared)
+	f.Archives.mapChecks.settle(f.Table.Mods.Set)
 	if declared.Empty() {
 		return nil, unmatched, nil
 	}
@@ -615,7 +616,7 @@ func grantGuestMember(p *mapload.PartyMember, g mod.GuestMember, table *mapload.
 // modMapInspector is the map editor's inspector over this front end's tables,
 // the rule table's one reader at the mod load.
 func (f *FrontEnd) modMapInspector() (*MapInspector, error) {
-	structures, err := LoadStructures(f.Archives.Containers)
+	structures, err := f.Archives.mapChecks.structureSet(f.Archives.Containers)
 	if errors.Is(err, fs.ErrNotExist) {
 		structures, err = nil, nil // the structure-kind rule has no table to hold the map against
 	}
@@ -629,18 +630,25 @@ func (f *FrontEnd) modMapInspector() (*MapInspector, error) {
 // the mods declare, with the texts that mission ships. An error finding
 // refuses the mission; the lines of the warnings come back.
 func (f *FrontEnd) checkModMaps(d mod.MissionData) ([]string, error) {
-	x, err := f.modMapInspector()
-	if err != nil {
-		return nil, err
-	}
+	var x *MapInspector
 	var warnings []string
 	for _, m := range d.Missions {
 		if m.Campaign() && m.Map == "" {
 			continue
 		}
-		address, _ := MissionMap(m.Number)
+		kept := f.Archives.mapChecks.answer(m)
+		if !kept.checked {
+			if x == nil {
+				var err error
+				if x, err = f.modMapInspector(); err != nil {
+					return nil, err
+				}
+			}
+			address, _ := MissionMap(m.Number)
+			kept.findings, kept.checked = x.CheckModMap(m, address), true
+		}
 		var refusals []string
-		for _, finding := range x.CheckModMap(m, address) {
+		for _, finding := range kept.findings {
 			if finding.Error {
 				refusals = append(refusals, finding.Line())
 				continue
@@ -668,9 +676,14 @@ func (f *FrontEnd) checkReplacing(m mod.Mission, address string) error {
 	if m.Map == "" {
 		return nil
 	}
+	kept := f.Archives.mapChecks.answer(m)
+	if kept.opened {
+		return nil
+	}
 	if _, err := MapOpener(f.Archives.Game())(m.MapBytes); err != nil {
 		return fmt.Errorf("map %s: %v", m.Map, err)
 	}
+	kept.opened = true
 	return nil
 }
 

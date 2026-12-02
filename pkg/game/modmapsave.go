@@ -47,6 +47,8 @@ type editorMod struct {
 	// W's graph; nil when no fork was built.
 	flow   *campaignFlow
 	loaded *modrt.Result
+	// checks are the answers the mission checks gave the rows over loaded.
+	checks *modMapChecks
 	// strips is the frame count of each strip the mod's files and drafts
 	// hold for a tile group past the install's, by column; 0 for none.
 	strips map[int][4]int

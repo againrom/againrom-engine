@@ -103,7 +103,10 @@ func (t Tree) Packed() bool { return t.packed != nil }
 // name first, then a name equal under namefold.ModTree. A name the listing
 // does not hold under that rule is not found, whatever the host's own folding
 // would open, so a folder and its pack answer one way.
-func (t Tree) host(name string) (string, error) {
+func (t Tree) host(name string) (string, error) { return t.hostIn(name, os.ReadDir) }
+
+// hostIn is host over the listings list answers.
+func (t Tree) hostIn(name string, list func(string) ([]fs.DirEntry, error)) (string, error) {
 	cur := t.path
 	if name == "." || name == "" {
 		return cur, nil
@@ -112,7 +115,7 @@ func (t Tree) host(name string) (string, error) {
 		if c == "" || c == "." {
 			continue
 		}
-		entries, err := os.ReadDir(cur)
+		entries, err := list(cur)
 		if err != nil {
 			return "", &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 		}

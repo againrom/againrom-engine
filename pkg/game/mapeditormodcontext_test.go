@@ -194,7 +194,7 @@ func TestEditorModContextFollowsSecondGameProfile(t *testing.T) {
 			}},
 		},
 	}
-	f, _, err := x.admittedFork(res)
+	f, _, err := x.admittedFork(res, nil)
 	if err != nil {
 		t.Fatalf("admittedFork: %v", err)
 	}

@@ -521,7 +521,7 @@ func (x *MapInspector) placedArt(model *mapedit.Editor, units []alm.Unit, missio
 			return c.art
 		}
 		if len(keys) >= len(c.keys) && len(changed) <= placedArtRestart {
-			started, err := model.Map()
+			started, err := model.ViewCopy()
 			if err != nil {
 				return nil
 			}
@@ -543,7 +543,7 @@ func (x *MapInspector) placedArt(model *mapedit.Editor, units []alm.Unit, missio
 			return out
 		}
 	}
-	started, err := model.Map()
+	started, err := model.ViewCopy()
 	if err != nil {
 		return nil
 	}

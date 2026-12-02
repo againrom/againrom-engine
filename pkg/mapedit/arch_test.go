@@ -30,9 +30,11 @@ type nameTable map[string][]string
 // deliberately spread one file per setter family, so a reference moving between
 // files is a change worth declaring rather than a refactor to absorb silently.
 var almReferences = nameTable{
-	"editor.go/New":                         {"alm.FormatOf", "alm.OpenDocument"},
-	"editor.go/" + fileScope:                {"alm.Format"},
-	"editor.go/(*Editor).Document":          {"alm.Document", "alm.OpenDocument"},
+	"editor.go/New":                         {"alm.FormatOf", "alm.OpenDocumentMap"},
+	"editor.go/" + fileScope:                {"alm.Format", "alm.Map"},
+	"editor.go/(*Editor).Document":          {"alm.Document", "alm.DocumentOf"},
+	"editor.go/(*Editor).View":              {"alm.Map"},
+	"editor.go/(*Editor).ViewCopy":          {"alm.Map"},
 	"editor.go/(*Editor).Format":            {"alm.Format"},
 	"section.go/" + fileScope:               {"alm.Format"},
 	"editor.go/(*Editor).SaveBytes":         {"alm.SaveForm"},
@@ -410,8 +412,8 @@ func TestTheScanReadsParsedSyntaxAndNotFileText(t *testing.T) {
 		text += strings.Count(string(b), "alm.OpenDocument")
 	}
 
-	if parsed != 2 {
-		t.Errorf("the scan found alm.OpenDocument %d times, want acceptance and physical inspection", parsed)
+	if parsed != 1 {
+		t.Errorf("the scan found alm.OpenDocument %d times, want acceptance alone", parsed)
 	}
 	if text <= parsed {
 		t.Errorf("the sources name alm.OpenDocument %d times as text and %d as syntax; with no prose mention left, this case witnesses nothing",

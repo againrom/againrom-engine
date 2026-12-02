@@ -327,7 +327,7 @@ func (s *mapInspectionEdits) travelWorkspace(undo bool) (*ui.InspectionDocument,
 	}
 	*to = append(*to, editorWorkspaceSnapshot{workspace: s.workspace, model: s.model, source: s.source, carried: s.carried})
 	*from = (*from)[:len(*from)-1]
-	s.model, s.workspace, s.source = last.model, last.workspace, last.source
+	s.model, s.workspace, s.source, s.built = last.model, last.workspace, last.source, trial.built
 	if d != nil {
 		d.Edits = s
 	}

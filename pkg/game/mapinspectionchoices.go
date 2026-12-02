@@ -201,7 +201,7 @@ func castKindChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionCho
 }
 
 func ownerChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice {
-	m, err := s.model.Map()
+	m, err := s.model.View()
 	if err != nil {
 		return nil
 	}
@@ -214,7 +214,7 @@ func ownerChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice
 
 func faceChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionChoice {
 	out := []ui.InspectionChoice{s.inspector.wordChoice(0, "editor.unit.look.inherit")}
-	m, err := s.model.Map()
+	m, err := s.model.View()
 	if err != nil || a.index < 0 || a.index >= len(m.Units) {
 		return out
 	}
@@ -251,7 +251,7 @@ func (x *MapInspector) figureFaceChoices(dir data.FigureDir) []ui.InspectionChoi
 }
 
 func recipeItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionChoice {
-	m, err := s.model.Map()
+	m, err := s.model.View()
 	if err != nil {
 		return nil
 	}
@@ -297,7 +297,7 @@ func (s *mapInspectionEdits) ItemLook(code int64) (string, *image.RGBA) {
 var _ ui.InspectionItemLook = (*mapInspectionEdits)(nil)
 
 func recipeChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice {
-	m, err := s.model.Map()
+	m, err := s.model.View()
 	if err != nil {
 		return nil
 	}
@@ -348,7 +348,7 @@ func stockItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionCh
 		return rows
 	}
 	var cur uint16
-	if m, err := s.model.Map(); err == nil {
+	if m, err := s.model.View(); err == nil {
 		if loot, err := m.Loot(); err == nil && a.index >= 0 && a.index < len(loot.Records) && element <= len(loot.Records[a.index].Elements) {
 			cur = loot.Records[a.index].Elements[element-1].ItemCode()
 			if loot.Records[a.index].Owner != 0 && loot.Records[a.index].Elements[element-1].Field04 != 0 {
@@ -470,7 +470,7 @@ var secondChoiceCatalogs = editorChoiceCatalogs{
 }
 
 func secondUnitDefArm(s *mapInspectionEdits, a fieldChoiceAsk) (choiceCatalog, bool) {
-	m, err := s.model.Map()
+	m, err := s.model.View()
 	if err != nil || a.index < 0 || a.index >= len(m.Units) {
 		return choiceCatalog{}, false
 	}
@@ -484,7 +484,7 @@ func extendedBuildingChoice(s *mapInspectionEdits, a fieldChoiceAsk) (ui.Inspect
 	if a.index < 0 {
 		return ui.InspectionChoice{}, false
 	}
-	m, err := s.model.Map()
+	m, err := s.model.View()
 	if err != nil || a.index >= len(m.Objects) {
 		return ui.InspectionChoice{}, false
 	}

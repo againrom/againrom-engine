@@ -830,29 +830,40 @@ func (m Mission) ReadTexts(dir, lang string) (files map[string][]byte, other map
 			record.other[page] = b
 		}
 	}
+	at := m.pageFolders(lang)
+	files, other, err = readMissionTexts(dir, at.fallback, at.declared, at.own, at.other, record)
+	if errors.Is(err, os.ErrNotExist) && m.Texts == "" {
+		return map[string][]byte{}, nil, nil
+	}
+	return files, other, err
+}
+
+// missionPageFolders are the folders a mission's pages are read from, in
+// order: own for the language, other for the other one's.
+type missionPageFolders struct {
+	own, other         []string
+	fallback, declared string
+}
+
+func (m Mission) pageFolders(lang string) missionPageFolders {
+	otherLang := locale.Other(lang)
 	place := MissionPlace{Map: m.Map}
-	folders := []string{place.Pages(lang), place.Pages("")}
-	foldersOther := []string{place.Pages(otherLang)}
-	fallback, declared := "", ""
+	at := missionPageFolders{own: []string{place.Pages(lang), place.Pages("")}, other: []string{place.Pages(otherLang)}}
 	if m.Texts != "" {
-		declared = missionPath(m.Texts, lang)
-		folders = append(folders, declared)
-		if tail := path.Base(declared); locale.Known(tail) {
-			fallback = path.Dir(declared)
+		at.declared = missionPath(m.Texts, lang)
+		at.own = append(at.own, at.declared)
+		if tail := path.Base(at.declared); locale.Known(tail) {
+			at.fallback = path.Dir(at.declared)
 		}
 		template := m.textsTemplate
 		if template == "" {
 			template = m.Texts
 		}
-		if declaredOther := path.Clean(missionPath(template, otherLang)); declaredOther != declared {
-			foldersOther = append(foldersOther, declaredOther)
+		if declaredOther := path.Clean(missionPath(template, otherLang)); declaredOther != at.declared {
+			at.other = append(at.other, declaredOther)
 		}
 	}
-	files, other, err = readMissionTexts(dir, fallback, declared, folders, foldersOther, record)
-	if errors.Is(err, os.ErrNotExist) && m.Texts == "" {
-		return map[string][]byte{}, nil, nil
-	}
-	return files, other, err
+	return at
 }
 
 // mapTexts is the page tree the map's texts record holds, keyed as in its

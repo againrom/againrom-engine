@@ -48,6 +48,6 @@ func (x *MapInspector) admitMissionPackage(result modrt.Result) error {
 		}
 		return nil
 	}
-	_, _, err := x.admittedFork(result)
+	_, _, err := x.admittedFork(result, nil)
 	return err
 }

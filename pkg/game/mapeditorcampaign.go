@@ -192,7 +192,7 @@ func (s *mapInspectionEdits) missionDraft(w *editorWorkspaceState) (*campaignFlo
 			return nil, err
 		}
 	}
-	f, _, err := x.admittedFork(result)
+	f, _, err := x.admittedFork(result, x.mod.checks)
 	if err != nil {
 		return nil, err
 	}

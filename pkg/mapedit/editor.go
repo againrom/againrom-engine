@@ -15,14 +15,16 @@ import (
 // Editor holds one accepted map; a format without a writer is view-only.
 //
 // Bytes and their edit log own map state. Session-only record sets follow the
-// same history; they are never serialized. Decoded values are read on demand.
+// same history; they are never serialized. The decoded map is read
+// on demand and kept only while the bytes stand.
 //
 // An Editor is a single-goroutine session and is not safe for concurrent use.
 type Editor struct {
 	format  alm.Format
-	data    []byte // the accepted stream
-	log     []edit // the accepted mutations, oldest first
-	cursor  int    // len(log) with nothing undone; the redo boundary otherwise
+	data    []byte   // the accepted stream
+	view    *alm.Map // what data decodes to; nil: not read since the last splice
+	log     []edit   // the accepted mutations, oldest first
+	cursor  int      // len(log) with nothing undone; the redo boundary otherwise
 	setsAt  []spellSets
 	keysAt  []map[int]recordIdentity
 	nextKey *uint64
@@ -49,11 +51,11 @@ type Editor struct {
 // state, and mutating it afterwards changes nothing here.
 func New(data []byte) (*Editor, error) {
 	format := alm.FormatOf(data)
-	doc, err := alm.OpenDocument(data, format)
+	doc, m, err := alm.OpenDocumentMap(data, format)
 	if err != nil {
 		return nil, fmt.Errorf("mapedit: %w", err)
 	}
-	e := &Editor{format: format, data: doc.Write(), setsAt: []spellSets{nil}, keysAt: []map[int]recordIdentity{{}}, nextKey: new(uint64)}
+	e := &Editor{format: format, data: doc.Write(), view: m, setsAt: []spellSets{nil}, keysAt: []map[int]recordIdentity{{}}, nextKey: new(uint64)}
 	if !bytes.Equal(e.data, data) {
 		e.noSave = "the map does not write back as the file it was read from"
 	}
@@ -63,9 +65,13 @@ func New(data []byte) (*Editor, error) {
 // Format is the map's file format, the key of the format's row.
 func (e *Editor) Format() alm.Format { return e.format }
 
-// Document reads physical records with the same format as Map.
+// Document reads physical records as View decoded them.
 func (e *Editor) Document() (*alm.Document, error) {
-	return alm.OpenDocument(e.Bytes(), e.format)
+	m, err := e.View()
+	if err != nil {
+		return nil, err
+	}
+	return alm.DocumentOf(m, e.data, e.format), nil
 }
 
 // Bytes returns the current serialized map in a fresh buffer. Mutating it
@@ -109,7 +115,33 @@ func (e *Editor) onlySpellEdits() bool {
 func (e *Editor) Clone() *Editor {
 	keys := slices.Clone(e.keysAt)
 	keys[e.cursor] = maps.Clone(keys[e.cursor])
-	return &Editor{format: e.format, data: e.Bytes(), log: slices.Clone(e.log), cursor: e.cursor, setsAt: slices.Clone(e.setsAt), keysAt: keys, nextKey: e.nextKey, noSave: e.noSave, idNext: e.idNext}
+	return &Editor{format: e.format, data: e.Bytes(), view: e.view, log: slices.Clone(e.log), cursor: e.cursor, setsAt: slices.Clone(e.setsAt), keysAt: keys, nextKey: e.nextKey, noSave: e.noSave, idNext: e.idNext}
+}
+
+// View is the map of the current bytes, decoded once and shared by every
+// caller until the bytes change. It is read only: a caller that changes a map
+// takes ViewCopy or Map.
+func (e *Editor) View() (*alm.Map, error) {
+	if e.view == nil {
+		m, err := e.Map()
+		if err != nil {
+			return nil, err
+		}
+		e.view = m
+	}
+	return e.view, nil
+}
+
+// ViewCopy is View with a unit list of the caller's own, all that a world
+// build writes to.
+func (e *Editor) ViewCopy() (*alm.Map, error) {
+	m, err := e.View()
+	if err != nil {
+		return nil, err
+	}
+	own := *m
+	own.Units = slices.Clone(m.Units)
+	return &own, nil
 }
 
 // Map reads a fresh byte copy in the map's format.
@@ -242,6 +274,7 @@ const (
 // hold only because the parts of one edit never overlap, which is the rule the
 // setters owe this function.
 func (e *Editor) splice(ed edit, dir direction) {
+	e.view = nil
 	ordered := slices.Clone(ed)
 	slices.SortFunc(ordered, func(a, b part) int { return cmp.Compare(a.off, b.off) })
 	if dir == forward {
