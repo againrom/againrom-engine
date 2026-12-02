@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] Units can walk over a corpse again once its cell is free, including after loading a save.
 - [BASE] A petrified unit in a selection now takes the group's move with the others, keeps its place in the formation and walks when it is freed.
 - [BASE] A group sent near the edge of the map now gets places inside the playable area; before, a unit's place could lie in the border.
 - [BASE] A group ordered while one of its units is between two tiles now forms around the point where that unit stands.
