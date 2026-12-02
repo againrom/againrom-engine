@@ -20,26 +20,28 @@ import (
 // SetUnitsGroup writes group on every unit refs names as one edit, 0 taking
 // them out of their groups; it refuses units of two players and a number a
 // unit of another player carries, unless the document's groups are by owner.
-// FreeGroup is the lowest number no unit of the map carries.
+// FreeGroupOf is the lowest number no unit of the group key of player carries:
+// of the player's own units where the document's groups are by owner, of the
+// whole map otherwise.
 type InspectionGroups interface {
 	SetUnitsGroup(refs []RecordRef, group int) (*InspectionDocument, error)
-	FreeGroup() int
-}
-
-// InspectionOwnerGroups is implemented by a host whose groups are by owner:
-// FreeGroupOf is the lowest number none of player's units carries.
-type InspectionOwnerGroups interface {
 	FreeGroupOf(player int) int
 }
 
-// freeGroup is the number a new group of player's units takes: the lowest
-// number the owner carries when the document's groups are by owner, else the
-// lowest the map carries.
-func (e *MapEditor) freeGroup(h InspectionGroups, player int) int {
-	if o, ok := h.(InspectionOwnerGroups); ok && e.doc != nil && e.doc.GroupsByOwner {
-		return o.FreeGroupOf(player)
+// groupID is a group's key: its owner and its number. Where the document's
+// groups are not by owner, owner is 0 for every unit and owned is false.
+type groupID struct {
+	owner, number int
+	owned         bool
+}
+
+// groupIDOf is the one place the document's group scope is read: the key of
+// the group with number that player's unit carries.
+func (e *MapEditor) groupIDOf(player, number int) groupID {
+	if e.doc != nil && e.doc.GroupsByOwner {
+		return groupID{player, number, true}
 	}
-	return h.FreeGroup()
+	return groupID{number: number}
 }
 
 func (e *MapEditor) groupsHost() (InspectionGroups, bool) {
@@ -117,14 +119,15 @@ func (e *MapEditor) groupNumbered(n int) []editorGroup {
 }
 
 // nextNumbered is the group a select of a number chooses among the groups
-// that hold it: the first, or where the document's groups are by owner and the
-// selection is one of them, the next owner's.
+// that hold it: the first, or where the selection is one of them, the next
+// key's.
 func (e *MapEditor) nextNumbered(have []editorGroup) editorGroup {
-	if !e.doc.GroupsByOwner || !e.groupSel.set {
+	if !e.groupSel.set {
 		return have[0]
 	}
+	sel := e.groupIDOf(e.groupSel.player, e.groupSel.group)
 	for i, g := range have {
-		if g.player == e.groupSel.player && g.group == e.groupSel.group && len(e.selection.refs) == len(g.members) {
+		if e.groupIDOf(g.player, g.group) == sel && len(e.selection.refs) == len(g.members) {
 			return have[(i+1)%len(have)]
 		}
 	}
@@ -173,7 +176,9 @@ func (e *MapEditor) groupEmptied(units []RecordRef, group int) []groupWarning {
 			continue
 		}
 		left := slices.ContainsFunc(g.members, func(id int) bool { return !moving[id] })
-		same := func(w groupWarning) bool { return w.group == g.group && (!e.doc.GroupsByOwner || w.player == g.player) }
+		same := func(w groupWarning) bool {
+			return e.groupIDOf(w.player, w.group) == e.groupIDOf(g.player, g.group)
+		}
 		if users := e.groupUsers(g.group); !left && len(users) > 0 && !slices.ContainsFunc(out, same) {
 			out = append(out, groupWarning{group: g.group, player: g.player, users: users})
 		}
@@ -216,7 +221,7 @@ func (e *MapEditor) toGroupAsk() {
 		e.noteSelection(e.word("editor.group.none"), nil)
 		return
 	}
-	free := e.freeGroup(h, s.player)
+	free := h.FreeGroupOf(s.player)
 	p := &groupPrompt{units: s.units, player: s.player, skips: e.skipNotes(s), groups: []int{0}}
 	rows := []PickerRow{{Text: fmt.Sprintf(e.word("editor.group.new"), free), Choosable: true}}
 	for _, g := range e.groups() {
@@ -274,7 +279,7 @@ func (e *MapEditor) toGroupChosen() {
 		if !ok {
 			return
 		}
-		group = e.freeGroup(h, q.player)
+		group = h.FreeGroupOf(q.player)
 	}
 	e.leave(leavePrompt)
 	e.groupTo(q.units, group, q.player, q.skips, false)
@@ -325,7 +330,7 @@ func (e *MapEditor) groupWarnSpec() popupSpec {
 	var notes []string
 	for _, w := range e.prompt.group.warn {
 		head := fmt.Sprintf(e.word("editor.group.warnhead"), w.group)
-		if e.doc.GroupsByOwner {
+		if e.groupIDOf(w.player, w.group).owned {
 			head = fmt.Sprintf(e.word("editor.group.warnheadowner"), w.group, w.player)
 		}
 		notes = append(append(notes, head), w.users...)
@@ -432,7 +437,7 @@ func (e *MapEditor) groupKey(key string) error {
 		return nil
 	}
 	player := 0
-	if len(have) > 0 && !e.doc.GroupsByOwner {
+	if len(have) > 0 && !e.groupIDOf(have[0].player, n).owned {
 		player = have[0].player
 	}
 	s := e.splitGroup(e.selectionRefs(), player)
@@ -600,16 +605,12 @@ func (e *MapEditor) selectionSpec() (popupSpec, bool) {
 	}
 	sc := &popupScope{Values: map[string]string{"selected": strconv.Itoa(len(e.selection.refs))}, Lists: map[string][]popupScope{}}
 	counts := map[RecordKind]int{}
-	groups := map[[2]int]bool{}
+	groups := map[groupID]bool{}
 	at := e.recordIndex()
 	for _, ref := range e.selection.refs {
 		counts[ref.Kind]++
 		if i, ok := at[ref]; ok && ref.Kind == KindUnit && e.doc.Records[i].Group != 0 {
-			key := [2]int{0, e.doc.Records[i].Group}
-			if e.doc.GroupsByOwner {
-				key[0] = e.doc.Records[i].Player
-			}
-			groups[key] = true
+			groups[e.groupIDOf(e.doc.Records[i].Player, e.doc.Records[i].Group)] = true
 		}
 	}
 	for _, k := range []struct {
@@ -621,12 +622,14 @@ func (e *MapEditor) selectionSpec() (popupSpec, bool) {
 		}
 	}
 	var numbers []string
-	keys := slices.SortedFunc(maps.Keys(groups), func(a, b [2]int) int { return cmp.Or(cmp.Compare(a[1], b[1]), cmp.Compare(a[0], b[0])) })
+	keys := slices.SortedFunc(maps.Keys(groups), func(a, b groupID) int {
+		return cmp.Or(cmp.Compare(a.number, b.number), cmp.Compare(a.owner, b.owner))
+	})
 	for _, k := range keys {
-		if e.doc.GroupsByOwner {
-			numbers = append(numbers, fmt.Sprintf("%d (P%d)", k[1], k[0]))
+		if k.owned {
+			numbers = append(numbers, fmt.Sprintf("%d (P%d)", k.number, k.owner))
 		} else {
-			numbers = append(numbers, strconv.Itoa(k[1]))
+			numbers = append(numbers, strconv.Itoa(k.number))
 		}
 	}
 	if len(numbers) > 0 {

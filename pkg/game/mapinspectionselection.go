@@ -373,7 +373,7 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 		if n := m.Count(mapedit.KindEnchantment) - recipes; n > 0 {
 			out = append(out, fmt.Sprintf(s.inspector.word("editor.selection.recipes"), n))
 		}
-		if n := pastedGroups(m, groups, s.row().groups == groupsOfOwner); n > 0 {
+		if n := pastedGroups(m, groups, rowFor(m)); n > 0 {
 			out = append(out, fmt.Sprintf(s.inspector.word("editor.selection.regrouped"), n))
 		}
 		return out
@@ -412,9 +412,9 @@ func (s *mapInspectionEdits) pasteGroups(clip *selectionClip, same bool) (map[in
 	return groups, nil
 }
 
-// pastedGroups is how many groups of the fresh group ids m holds: a group is
-// a number, or with byOwner the pair of owner and number.
-func pastedGroups(m *mapedit.Editor, groups map[int64]int64, byOwner bool) int {
+// pastedGroups is how many groups of the fresh group ids m holds, each
+// counted by the row's group key.
+func pastedGroups(m *mapedit.Editor, groups map[int64]int64, row *editRow) int {
 	if len(groups) == 0 {
 		return 0
 	}
@@ -429,11 +429,7 @@ func pastedGroups(m *mapedit.Editor, groups map[int64]int64, byOwner bool) int {
 	held := map[[2]int64]bool{}
 	for _, u := range view.Units {
 		if g := int64(u.GroupID); fresh[g] {
-			key := [2]int64{0, g}
-			if byOwner {
-				key[0] = int64(u.Owner)
-			}
-			held[key] = true
+			held[row.groupKey(int64(u.Owner), g)] = true
 		}
 	}
 	return len(held)

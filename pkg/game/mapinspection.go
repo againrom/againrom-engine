@@ -331,7 +331,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	row := rowFor(model)
 	row.inspectPassability(d, m, x.table)
 	d.RawHeights = row.heightZero != ui.HeightLabelZero
-	d.GroupsByOwner = row.groups == groupsOfOwner
+	d.GroupsByOwner = row.groupsByOwner()
 	d.Playable = mapload.Playable(m)
 	feet := x.feet(m)
 	add := func(r ui.InspectionRecord) {

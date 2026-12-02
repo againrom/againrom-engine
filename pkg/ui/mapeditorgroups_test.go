@@ -26,10 +26,11 @@ type groupsProbe struct {
 	byOwner bool
 }
 
-// FreeGroupOf is the lowest group number no unit of player carries.
+// FreeGroupOf is the lowest group number no unit of player carries, or no
+// unit of the map where the document's groups are not by owner.
 func (p *groupsProbe) FreeGroupOf(player int) int {
 	n := 1
-	for slices.ContainsFunc(p.units, func(u groupsUnit) bool { return u.group == n && u.player == player }) {
+	for slices.ContainsFunc(p.units, func(u groupsUnit) bool { return u.group == n && (!p.byOwner || u.player == player) }) {
 		n++
 	}
 	return n
@@ -42,14 +43,6 @@ func (p *groupsProbe) SetUnitsGroup(refs []RecordRef, group int) (*InspectionDoc
 	}
 	p.dirty = true
 	return p.doc(p.self), nil
-}
-
-func (p *groupsProbe) FreeGroup() int {
-	n := 1
-	for slices.ContainsFunc(p.units, func(u groupsUnit) bool { return u.group == n }) {
-		n++
-	}
-	return n
 }
 
 // groupsEditor opens the probe's map: units 0 and 1 of player 1 in group 1,

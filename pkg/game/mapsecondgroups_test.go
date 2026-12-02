@@ -218,10 +218,12 @@ func TestSecondPastedGroupsCountOwnersApart(t *testing.T) {
 		}
 	}
 	fresh := map[int64]int64{5: 77}
-	if got := pastedGroups(host.model, fresh, true); got != 2 {
+	if got := pastedGroups(host.model, fresh, rowFor(host.model)); got != 2 {
 		t.Errorf("two owners' groups of number 77 counted %d by owner, want 2", got)
 	}
-	if got := pastedGroups(host.model, fresh, false); got != 1 {
+	byNumber := *rowFor(host.model)
+	byNumber.groups = groupsOfMap
+	if got := pastedGroups(host.model, fresh, &byNumber); got != 1 {
 		t.Errorf("counted %d by number, want 1", got)
 	}
 }

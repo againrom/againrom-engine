@@ -470,7 +470,7 @@ func (e *MapEditor) decodeSetUnitsGroup(raw json.RawMessage) (unitsGroup, error)
 	}
 	switch {
 	case a.Group == -1:
-		g.Group = e.freeGroup(h, player)
+		g.Group = h.FreeGroupOf(player)
 	case a.Group < 0:
 		return g, fmt.Errorf("group is a number, 0 to take the units out or -1 for a new group")
 	}
