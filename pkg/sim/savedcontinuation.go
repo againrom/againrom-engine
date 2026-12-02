@@ -281,7 +281,7 @@ func (w *World) retireSavedArea(index int) {
 // SAV-1033: direct damage carries frozen base/spread/school at bytes19..21.
 // Other combat operands have no constructor writer in the traced population.
 func SavedAreaPayloadSupported(e *SavedEffect) bool {
-	if e != nil && e.Class == "Effect_DirectDamage" {
+	if e.IsDirectDamage() {
 		for _, v := range e.DirectDamage[:19] {
 			if v != 0 {
 				return false
@@ -291,6 +291,15 @@ func SavedAreaPayloadSupported(e *SavedEffect) bool {
 	}
 	_, _, ok := savedAreaPayload(e)
 	return ok
+}
+
+// applySavedDirectDamage writes a frozen direct-damage payload's base, spread
+// and school onto the rule that carries it.
+func applySavedDirectDamage(rule *SpellRule, p *SavedEffect) {
+	rule.Damaging, rule.Restorative = true, false
+	rule.DamageMin = int32(p.DirectDamage[19])
+	rule.DamageMax = rule.DamageMin + int32(p.DirectDamage[20])
+	rule.School = p.DirectDamage[21]
 }
 
 func savedAreaContains(d SavedAreaDriver, radius int32, key uint16) bool {
@@ -316,12 +325,9 @@ func (w *World) applySavedAreaPayload(d SavedAreaDriver, e SavedSpellEffect, cel
 	if areaRow(w.spellArm(d.Spell)).inert {
 		return
 	}
-	if e.AE44 != nil && e.AE44.Class == "Effect_DirectDamage" && SavedAreaPayloadSupported(e.AE44) {
+	if e.AE44.IsDirectDamage() && SavedAreaPayloadSupported(e.AE44) {
 		if rule, ok := w.findSpell(uint32(d.Spell)); ok {
-			rule.Damaging, rule.Restorative = true, false
-			rule.DamageMin = int32(e.AE44.DirectDamage[19])
-			rule.DamageMax = rule.DamageMin + int32(e.AE44.DirectDamage[20])
-			rule.School = e.AE44.DirectDamage[21]
+			applySavedDirectDamage(&rule, e.AE44)
 			area := cellEffect{Key: d.Key, Spell: d.Spell, Mode: d.Mode}
 			if len(caster) != 0 {
 				area.Caster, area.HasCaster = caster[0], true
@@ -412,9 +418,7 @@ func (w *World) tickSavedArea(i int, obs *castObs) {
 		if e.AE44 != nil {
 			area := cellEffect{Key: d.Key, Spell: d.Spell, Mode: areaModeBlast, Cells: canonicalCells(cells),
 				Current: &CurrentAreaPayload{Payload: *e.AE44}}
-			if w.blastHasPositiveSpread(area, SpellRule{}) {
-				w.clearBlastLayers(&area)
-			}
+			w.settleBlastLayers(&area, SpellRule{})
 		}
 		w.applySavedAreaPayload(*d, *e, cells)
 		w.retireSavedArea(i)

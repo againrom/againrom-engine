@@ -356,9 +356,7 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 	if mode == areaModeBlast {
 		cells := w.blastCellsInMap(x, y, int32(rule.Radius))
 		e.Cells = canonicalCells(cells)
-		if w.blastHasPositiveSpread(e, rule) {
-			w.clearBlastLayers(&e)
-		}
+		w.settleBlastLayers(&e, rule)
 		w.applyAreaCells(e, rule, cells)
 		if rowIDBursts(rule.ID) {
 			w.releaseFireBallBursts(anchorX, anchorY, int32(rule.Radius), w.casterOwner(caster, hasCaster))
@@ -704,7 +702,7 @@ func (w *World) cloudPaintCells(rule SpellRule, x, y int32, dir uint8, radius in
 func (w *World) blastHasPositiveSpread(e cellEffect, rule SpellRule) bool {
 	if e.Current != nil {
 		p := &e.Current.Payload
-		return p.Class == "Effect_DirectDamage" && p.DirectDamage[20] > 0
+		return p.IsDirectDamage() && p.DirectDamage[20] > 0
 	}
 	if !rule.Damaging {
 		return false
@@ -862,7 +860,12 @@ func (w *World) resolveLayerConflicts(e *cellEffect) {
 	}
 }
 
-func (w *World) clearBlastLayers(e *cellEffect) {
+// settleBlastLayers removes the layer conflicts of a blast that deals a
+// positive spread, for the live landing and the saved continuation alike.
+func (w *World) settleBlastLayers(e *cellEffect, rule SpellRule) {
+	if !w.blastHasPositiveSpread(*e, rule) {
+		return
+	}
 	w.resolveLayerConflicts(e)
 	w.recomputeLayerCells(e.Cells)
 }

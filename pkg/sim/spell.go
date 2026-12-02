@@ -259,16 +259,28 @@ func pointEffectNeedsOwner(rule SpellRule) bool {
 	return !arm.drain && !arm.teleport && !arm.controlSpirit && !arm.summon
 }
 
+// ownerlessPointTarget is the owner check both spell paths share. A point
+// effect on a target with no owner skips its child and only attributes the
+// cast: handled is true then, and applied reports whether the target took it.
+func (w *World) ownerlessPointTarget(ci, ti int, rule SpellRule) (handled, applied bool) {
+	if !pointEffectNeedsOwner(rule) || ti < 0 || ti >= len(w.entities) || w.entities[ti].Owner != 0 {
+		return false, false
+	}
+	if !spellTargetable(w.entities[ti], rule) {
+		return true, false
+	}
+	w.pointAttribution(ci, ti, rule)
+	return true, true
+}
+
 func (w *World) ordinaryEffect(ci, ti int, rule SpellRule, power int32) bool {
 	if rule.Delivery == 2 {
 		return w.queuePointDelivery(ci, ti, rule, power)
 	}
-	if rule.Delivery == 1 && pointEffectNeedsOwner(rule) && ti >= 0 && ti < len(w.entities) && w.entities[ti].Owner == 0 {
-		if !spellTargetable(w.entities[ti], rule) {
-			return false
+	if rule.Delivery == 1 {
+		if handled, applied := w.ownerlessPointTarget(ci, ti, rule); handled {
+			return applied
 		}
-		w.pointAttribution(ci, ti, rule)
-		return true
 	}
 	ids := w.summonIDs(rule, ci, ti)
 	applied := w.ordinaryEffectPayload(ci, ti, rule, power, blowDirect)

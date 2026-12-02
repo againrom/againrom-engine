@@ -13,6 +13,11 @@ type SavedEffect struct {
 	DirectDamage [24]byte
 }
 
+// IsDirectDamage reports the frozen direct-damage payload class.
+func (e *SavedEffect) IsDirectDamage() bool {
+	return e != nil && e.Class == "Effect_DirectDamage"
+}
+
 // SavedSpellEffect retains the historical typed wire shape. SavedSpellGraph
 // owns executable node identity; the game Document retains untouched Token fields.
 type SavedSpellEffect struct {
