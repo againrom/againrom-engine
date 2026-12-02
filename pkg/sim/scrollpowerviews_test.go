@@ -109,6 +109,22 @@ func TestScrollPoisonReadsTheSignedWordInBothGames(t *testing.T) {
 	}
 }
 
+func TestScrollDescriptionDurationReadsTheLowByte(t *testing.T) {
+	rule := SpellRule{ID: 20, School: 4, TargetsUnit: true, SpellDuration: 10}
+	for _, word := range []uint16{0, 256, 300, 0xffe2} {
+		power := scrollPowerOf(word)
+		got := ScrollCharacteristics(testFirstGame, Rules{}, rule, power)
+		want := SpellCharacteristicsAtPower(testFirstGame, Rules{}, rule, power.Byte)
+		if got != want {
+			t.Errorf("word %d: description %+v, want the byte view %+v", word, got, want)
+		}
+	}
+	zero := ScrollCharacteristics(testFirstGame, Rules{}, rule, scrollPowerOf(256))
+	if zero.Duration != 160 {
+		t.Errorf("power byte 0 describes duration %d, want 160", zero.Duration)
+	}
+}
+
 func TestScrollAreaPowerKeepsItsSign(t *testing.T) {
 	for _, pair := range scrollPowerPairs {
 		for _, power := range pair {

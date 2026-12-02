@@ -539,9 +539,7 @@ func (w *World) scrollInReach(caster Entity, c ScrollCast, reach int64) bool {
 	return cellOf(&caster).chebyshevTo(cell{x: c.X, y: c.Y}) <= reach
 }
 
-// ScrollCharacteristics projects a scroll's spell: duration from the signed word, the rest from the byte.
+// ScrollCharacteristics reads the power byte for every figure (TEXT-117).
 func ScrollCharacteristics(game rules.SpellGame, r Rules, rule SpellRule, power ScrollPower) SpellCharacteristics {
-	c := SpellCharacteristicsAtPower(game, r, rule, power.Byte)
-	c.Duration = spellDurationOf(spellRowOf(game), r, rule, power.Signed, durationRecord)
-	return c
+	return SpellCharacteristicsAtPower(game, r, rule, power.Byte)
 }

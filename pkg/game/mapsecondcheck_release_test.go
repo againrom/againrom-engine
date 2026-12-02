@@ -12,8 +12,8 @@ import (
 	"againrom/pkg/ui"
 )
 
-// secondHost opens source and answers its edit host and the checker seam.
-func secondHost(t *testing.T, x *MapInspector, source string) (*mapInspectionEdits, ui.InspectionChecker) {
+// secondCheckHost opens source and returns its edit host and checker.
+func secondCheckHost(t *testing.T, x *MapInspector, source string) (*mapInspectionEdits, ui.InspectionChecker) {
 	t.Helper()
 	d, err := x.Open(source)
 	if err != nil {
@@ -33,7 +33,7 @@ func TestReleaseSecondMapCheckRunsOnEveryInstalledMap(t *testing.T) {
 	errs, warns := 0, 0
 	byRule := map[string]int{}
 	for _, source := range sources {
-		_, c := secondHost(t, x, source)
+		_, c := secondCheckHost(t, x, source)
 		rows := c.Report()
 		skipped := false
 		for _, r := range rows {
@@ -63,7 +63,7 @@ func TestReleaseSecondMapPlantedErrorIsReportedAndSaveAsks(t *testing.T) {
 	x := installedInspector(t)
 	sources, _ := installedSecondMaps(t, x)
 	for _, source := range sources {
-		host, c := secondHost(t, x, source)
+		host, c := secondCheckHost(t, x, source)
 		m, err := host.model.Map()
 		if err != nil {
 			t.Fatal(err)

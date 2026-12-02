@@ -54,6 +54,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Slow, Curse and Stone Curse no longer award attach skill experience from any cast source, staff and book casts included.
 - [BASE] A human character's kill experience value now stays at its stored value across skill gains until an item is equipped, removed, or used; an older save that holds no value gets it derived from the character's skill experience when loaded, and a save writes it.
 - [BASE] Casting from an item with no effects or whose first effect is not a spell now consumes one unit without starting a cast, charges-only potions and stat spells apply directly without leaving an active effect, and living fighters can drink mana potions.
+- [BASE] A scroll's description now states its duration from the item power's low byte, as the original does, so a stored power above 255 or below 0 no longer shows a capped or wrong duration; the cast itself still reads the signed power.
 
 ### For map makers and modders
 
