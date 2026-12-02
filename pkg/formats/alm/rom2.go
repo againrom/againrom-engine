@@ -218,8 +218,16 @@ func ShopStockID(identity uint16) uint32 { return uint32(int32(int16(identity)))
 // the four category rows of its twenty words (R2-ASSET-131).
 type ShopStock struct {
 	ID         uint32
-	Categories [4]ShopCategory
+	Categories [ShopStockCategories]ShopCategory
 }
+
+// ShopStockCategories is the number of category rows of a type-11b record.
+const ShopStockCategories = 4
+
+// ShopStockWords are the record offsets of the five word rows of a type-11b
+// record, one word per category in each row: the mask, the minimum price, the
+// maximum price, the draws and the quantity bound. The id sits at offset 0.
+var ShopStockWords = [5]int{0x04, 0x14, 0x24, 0x34, 0x44}
 
 // ShopCategory is one category of a ShopStock: its mask word, the minimum and
 // maximum price, the number of draws and the quantity bound.
@@ -243,8 +251,9 @@ func (m *Map) ShopStocks() (out []ShopStock, ok bool) {
 		rec := p[at+k*rom2Type11B:]
 		s := ShopStock{ID: le.Uint32(rec)}
 		for i := range s.Categories {
-			s.Categories[i] = ShopCategory{Mask: le.Uint32(rec[4+4*i:]), MinPrice: le.Uint32(rec[0x14+4*i:]),
-				MaxPrice: le.Uint32(rec[0x24+4*i:]), Draws: le.Uint32(rec[0x34+4*i:]), Quantity: le.Uint32(rec[0x44+4*i:])}
+			w := ShopStockWords
+			s.Categories[i] = ShopCategory{Mask: le.Uint32(rec[w[0]+4*i:]), MinPrice: le.Uint32(rec[w[1]+4*i:]),
+				MaxPrice: le.Uint32(rec[w[2]+4*i:]), Draws: le.Uint32(rec[w[3]+4*i:]), Quantity: le.Uint32(rec[w[4]+4*i:])}
 		}
 		out = append(out, s)
 	}

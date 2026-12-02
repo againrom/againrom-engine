@@ -392,7 +392,7 @@ func (e *Editor) locate() frame {
 			f.present[tid] = true
 		} else if tid == alm.ScriptRecordTypeID {
 			f.script, f.scripted = sp, true
-		} else if tid == alm.SecondTypeLists && e.format == alm.SecondFormat {
+		} else if tid == alm.SecondTypeLists && formatRows[e.format].lists {
 			f.lists, f.hasLists = sp, true
 		}
 		cursor = start + int(size)

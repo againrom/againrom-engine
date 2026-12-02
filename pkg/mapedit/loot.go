@@ -97,39 +97,9 @@ func lootCardFields(e *Editor, rec []byte) []Field {
 	return out
 }
 
+// AddUnitStock makes the stock of the unit at index, on a map of any format.
 func (e *Editor) AddUnitStock(index int) (int, error) {
-	stock, err := e.UnitStock(index)
-	if err != nil {
-		return -1, err
-	}
-	if stock >= 0 {
-		return -1, fmt.Errorf("mapedit: unit %d already has stock %d", index, stock)
-	}
-	u, err := e.walkIndex(KindUnit, "add stock to", index)
-	if err != nil {
-		return -1, err
-	}
-	at, _ := u.at(index)
-	row := u.sec
-	id := uint32(binary.LittleEndian.Uint16(e.data[at+row.stockID:]))
-	if e.u32(at+row.stockLink) != 0 {
-		return -1, fmt.Errorf("mapedit: unit %d already links a loot record", index)
-	}
-	w, err := e.placementSection(KindLoot, "add stock")
-	if err != nil {
-		return -1, err
-	}
-	rec := make([]byte, e.lootHead())
-	binary.LittleEndian.PutUint32(rec[alm.LootOwner:], id)
-	if row.stockCell {
-		copy(rec[alm.LootX:alm.LootX+8], e.data[at+alm.UnitX:at+alm.UnitX+8])
-	}
-	i, ed := e.appendRecordParts(w, rec)
-	var link [4]byte
-	binary.LittleEndian.PutUint32(link[:], uint32(i+1))
-	ed = append(ed, replace(at+row.stockLink, e.data[at+row.stockLink:at+row.stockLink+4], link[:]))
-	e.apply(ed)
-	return i, nil
+	return e.addStock(KindUnit, unitStockRule, index)
 }
 
 func (e *Editor) UnitStock(index int, allowUnowned ...bool) (int, error) {

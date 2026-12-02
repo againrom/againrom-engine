@@ -80,7 +80,7 @@ func init() {
 	// stores 5 over the bit's 1 (R2-ENGINE-1340), so the passability stroke
 	// clears it to leave the cell closed to move kind 1 alone or open
 	// (R2-ENGINE-1805).
-	formatRows[alm.SecondFormat] = formatRow{own: own, ops: scriptprofile.OpsSecond, stocks: map[Kind]stockAdder{KindStructure: (*Editor).addShopStock}, planes: map[Plane]PlaneRule{
+	formatRows[alm.SecondFormat] = formatRow{own: own, ops: scriptprofile.OpsSecond, stocks: map[Kind]stockRule{KindStructure: shopStockRule}, lists: true, planes: map[Plane]PlaneRule{
 		PlaneTile:       {},
 		PlaneHeight:     {Band: secondBand},
 		PlaneImpassable: {Band: secondBand, ClearsObjects: true},

@@ -99,9 +99,11 @@ type formatRow struct {
 	own    map[Kind]*section
 	ops    scriptprofile.Ops
 	planes map[Plane]PlaneRule
-	// stocks are the owner kinds the format gives a stock; nil: the first
-	// game's.
-	stocks map[Kind]stockAdder
+	// stocks are the owner kinds the format gives a stock, each with its
+	// rule; nil: the first game's.
+	stocks map[Kind]stockRule
+	// lists: the format's type-11 record is framed as the lists record.
+	lists bool
 	// tiles is the tile classifier the random fill draws look-alikes by; nil:
 	// the first game's corner table.
 	tiles *tileClassifier

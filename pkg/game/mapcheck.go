@@ -772,77 +772,86 @@ func (c *mapCheck) fallbackDrop(cells []mapload.Cell) []mapHit {
 // dropActionOpcode is the script action whose first two values are a drop cell.
 const dropActionOpcode = 0x10002
 
-// unitStockLink is the type-6 word at +0x18: the 1-based type-8 record that
-// holds the unit's stock, 0 for none.
-const unitStockLink = 0x18
+// stockOwnerRef is one record that can own a stock: its id and the finding
+// that points at it.
+type stockOwnerRef struct {
+	id  uint32
+	hit mapHit
+}
 
-// stockLink is the format's check of how a stock reaches its owner.
+// stockLink is the one check of how a stock reaches its owner, read from the
+// format's row: the owner kind, the stock kind and, when the owner carries a
+// 1-based link word, where it sits. A linked owner is checked by its link and
+// each stock by the count of owners that carry its id; an unlinked owner is
+// found by id, and a stock entry that no owner carries, or that repeats an
+// earlier entry's id, is the game's ignored entry (R2-ENGINE-2110).
 func (c *mapCheck) stockLink() []mapHit {
-	if rowFor(c.model).stockOwner == ui.KindUnit {
-		return c.unitStockLinks()
-	}
-	return c.shopStockLinks()
-}
-
-// shopStockLinks names each type-11b entry the game does not read: one bound
-// to no Shop, or repeating the id of an earlier entry (R2-ENGINE-2110).
-func (c *mapCheck) shopStockLinks() []mapHit {
-	shops := map[uint32]bool{}
-	for _, o := range c.m.Objects {
-		if alm.IsShopKind(uint32(byte(o.Kind))) {
-			shops[alm.ShopStockID(o.Field12)] = true
+	row := rowFor(c.model)
+	var owners []stockOwnerRef
+	var entries []uint32
+	if row.stockOwner == ui.KindUnit {
+		for i, u := range c.m.Units {
+			owners = append(owners, stockOwnerRef{id: uint32(u.UnitID),
+				hit: mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true}})
+		}
+		for _, r := range c.loot.Records {
+			entries = append(entries, r.Owner)
+		}
+	} else {
+		for _, o := range c.m.Objects {
+			if alm.IsShopKind(uint32(byte(o.Kind))) {
+				owners = append(owners, stockOwnerRef{id: alm.ShopStockID(o.Field12)})
+			}
+		}
+		stocks, _ := c.m.ShopStocks()
+		for _, s := range stocks {
+			entries = append(entries, s.ID)
 		}
 	}
-	stocks, _ := c.m.ShopStocks()
+	counts := make(map[uint32]int, len(owners))
+	for _, o := range owners {
+		counts[o.id]++
+	}
 	var out []mapHit
+	if row.stockLinkAt > 0 {
+		for i, o := range owners {
+			rec, err := c.model.Record(mapedit.KindUnit, i)
+			if err != nil || len(rec) < row.stockLinkAt+4 {
+				continue
+			}
+			link := int(binary.LittleEndian.Uint32(rec[row.stockLinkAt:]))
+			if link == 0 {
+				continue
+			}
+			hit := o.hit
+			switch {
+			case link > len(c.loot.Records):
+				hit.Text = fmt.Sprintf("the unit's stock link %d names no type-8 record of the %d the map holds", link, len(c.loot.Records))
+			case c.loot.Records[link-1].Owner != o.id:
+				hit.Text = fmt.Sprintf("the unit's stock link %d names type-8 record %d, which belongs to unit id %d and not to this unit (id %d)",
+					link, link-1, c.loot.Records[link-1].Owner, o.id)
+			default:
+				continue
+			}
+			out = append(out, hit)
+		}
+	}
 	seen := map[uint32]bool{}
-	for i, s := range stocks {
+	for i, id := range entries {
 		text := ""
 		switch {
-		case !shops[s.ID]:
-			text = fmt.Sprintf("the stock entry names id %d, which no Shop carries; the game ignores the entry and the file keeps it", int32(s.ID))
-		case seen[s.ID]:
-			text = fmt.Sprintf("the stock entry repeats the id %d of an earlier entry; the game reads the first entry only", int32(s.ID))
+		case row.stockLinkAt > 0:
+			if id != 0 && counts[id] != 1 {
+				text = fmt.Sprintf("stock owner unit id %d resolves to %d placed units; its inventory has no unique actor", id, counts[id])
+			}
+		case counts[id] == 0:
+			text = fmt.Sprintf("the stock entry names id %d, which no Shop carries; the game ignores the entry and the file keeps it", int32(id))
+		case seen[id]:
+			text = fmt.Sprintf("the stock entry repeats the id %d of an earlier entry; the game reads the first entry only", int32(id))
 		}
-		seen[s.ID] = true
+		seen[id] = true
 		if text != "" {
-			out = append(out, mapHit{Kind: ui.KindShopStock, Index: i, Text: text})
-		}
-	}
-	return out
-}
-
-func (c *mapCheck) unitStockLinks() []mapHit {
-	var out []mapHit
-	for i, u := range c.m.Units {
-		rec, err := c.model.Record(mapedit.KindUnit, i)
-		if err != nil || len(rec) < unitStockLink+4 {
-			continue
-		}
-		link := int(binary.LittleEndian.Uint32(rec[unitStockLink:]))
-		if link == 0 {
-			continue
-		}
-		text := ""
-		switch {
-		case link > len(c.loot.Records):
-			text = fmt.Sprintf("the unit's stock link %d names no type-8 record of the %d the map holds", link, len(c.loot.Records))
-		case c.loot.Records[link-1].Owner != uint32(u.UnitID):
-			text = fmt.Sprintf("the unit's stock link %d names type-8 record %d, which belongs to unit id %d and not to this unit (id %d)",
-				link, link-1, c.loot.Records[link-1].Owner, u.UnitID)
-		default:
-			continue
-		}
-		out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: text})
-	}
-	owners := make(map[uint32]int, len(c.m.Units))
-	for _, u := range c.m.Units {
-		owners[uint32(u.UnitID)]++
-	}
-	for i, stock := range c.loot.Records {
-		if stock.Owner != 0 && owners[stock.Owner] != 1 {
-			out = append(out, mapHit{Kind: ui.KindStock, Index: i,
-				Text: fmt.Sprintf("stock owner unit id %d resolves to %d placed units; its inventory has no unique actor", stock.Owner, owners[stock.Owner])})
+			out = append(out, mapHit{Kind: row.stockKind, Index: i, Text: text})
 		}
 	}
 	return out

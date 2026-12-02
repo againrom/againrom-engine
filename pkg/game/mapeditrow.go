@@ -36,7 +36,12 @@ type editRow struct {
 	fieldKinds kindSet
 	// stockOwner is the kind of the record that owns a stock on this format's
 	// map, and stockWord the refusal for any other kind selected.
-	stockOwner    ui.RecordKind
+	stockOwner ui.RecordKind
+	// stockKind is the kind of the stock record, and stockLinkAt the offset
+	// in the owner record of its 1-based link to the stock; 0: the stock
+	// names its owner by id only.
+	stockKind     ui.RecordKind
+	stockLinkAt   int
 	stockWord     string
 	stockMadeWord string // the message after the stock is made
 	unitNoRowWord string
@@ -174,7 +179,7 @@ var editRows = map[alm.Format]*editRow{
 		manyValues: true,
 		adds: []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
 			ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition},
-		stockOwner: ui.KindUnit, stockWord: "editor.stock.selectunit", stockMadeWord: "editor.stock.created",
+		stockOwner: ui.KindUnit, stockKind: ui.KindStock, stockLinkAt: 0x18, stockWord: "editor.stock.selectunit", stockMadeWord: "editor.stock.created",
 		unitNoRowWord: "editor.unit.nodef",
 		unitNoRowKeys: []unitKeyField{unitKeyDef, unitKeyClass},
 		kindSource:    kindsOfClasses,
@@ -225,7 +230,7 @@ var editRows = map[alm.Format]*editRow{
 		sets:    kindSet{ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true},
 		// A trigger's 184 bytes are the first game's fields (R2-ENGINE-1316).
 		fieldKinds: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindStock: true, ui.KindShopStock: true, ui.KindPlayer: true, ui.KindTrigger: true, ui.KindEnchantment: true},
-		stockOwner: ui.KindStructure, stockWord: "editor.stock.selectshop", stockMadeWord: "editor.stock.createdshop",
+		stockOwner: ui.KindStructure, stockKind: ui.KindShopStock, stockWord: "editor.stock.selectshop", stockMadeWord: "editor.stock.createdshop",
 		unitNoRowWord:  "editor.unit.norow",
 		unitNoRowKeys:  []unitKeyField{unitKeyServer},
 		structureName:  (*MapInspector).structureCatalogLine,
