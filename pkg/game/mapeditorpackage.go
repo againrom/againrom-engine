@@ -368,7 +368,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	}
 	w.Project.Selected, w.Project.Loose = index-1, loose
 	w.Package = modPackageSpec(entry, s.workspace.Package)
-	w.Pages, w.Sections = next.workspace.Pages, next.workspace.Sections
+	w.takePages(next.workspace)
 	w.Labels = next.workspace.Labels
 	if b, drafted := w.Project.Files[mod.MapLabelFile(entry.Map)]; drafted {
 		if labels, err := decodeMapLabels(mod.MapLabelFile(entry.Map), b); err == nil && len(b) > 0 {
@@ -384,9 +384,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 			}
 		}
 	}
-	if b := w.Project.Files[s.sectionFile(w)]; w.Sections != "" && b != nil {
-		w.Pages[w.Sections] = bytes.Clone(b)
-	}
+	s.restoreSection(w)
 	s.model, s.source, s.workspace, s.textsInside, s.savedInside = next.model, source, w, next.textsInside, next.savedInside
 	s.saved = next.saved
 	s.eventBase, s.eventFrom, s.eventNote = next.eventBase, next.eventFrom, next.eventNote
@@ -553,8 +551,8 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		if err != nil {
 			return "", err
 		}
-		if w := s.workspace; w.Sections != "" && !bytes.Equal(w.Pages[w.Sections], s.eventBase) {
-			files[s.sectionFile(w)] = bytes.Clone(w.Pages[w.Sections])
+		if rel, text, edited := s.editedSection(s.workspace); edited {
+			files[rel] = text
 		}
 	}
 	if len(missions) > 0 {

@@ -468,7 +468,12 @@ func (s *mapInspectionEdits) sectionsForSave() modTexts {
 
 // sectionFile is the mod file the edited text file of w goes into.
 func (s *mapInspectionEdits) sectionFile(w *editorWorkspaceState) string {
-	return path.Join(mod.FilesDir, s.inspector.eventTextLanguage(), w.Sections)
+	return s.modTextFile(w.Sections)
+}
+
+// modTextFile is the mod file the install text file at place goes into.
+func (s *mapInspectionEdits) modTextFile(place string) string {
+	return path.Join(mod.FilesDir, s.inspector.eventTextLanguage(), place)
 }
 
 // sectionDraft is the mod file the text file of this map's own sections goes
@@ -477,7 +482,64 @@ func (s *mapInspectionEdits) sectionDraft() string {
 	if s.model == nil || s.row().pageFiles() {
 		return ""
 	}
-	return s.sectionFile(&editorWorkspaceState{Sections: s.row().messages.file(s.eventMission()).path})
+	return s.modTextFile(s.row().messages.file(s.eventMission()).path)
+}
+
+// ownPages are the map's page files: Pages without the text file whose
+// sections are the map's pages, which goes into the mod as an install file.
+func (w *editorWorkspaceState) ownPages() map[string][]byte {
+	if w.Sections == "" {
+		return w.Pages
+	}
+	out := make(map[string][]byte, len(w.Pages))
+	for name, b := range w.Pages {
+		if name != w.Sections {
+			out[name] = b
+		}
+	}
+	return out
+}
+
+// sectionPage is the mod file page name of w is written into when the store
+// holds it as the install text file; false for a page file of the map.
+func (s *mapInspectionEdits) sectionPage(w *editorWorkspaceState, name string) (string, bool) {
+	if w.Sections == "" || name != w.Sections {
+		return "", false
+	}
+	return s.sectionFile(w), true
+}
+
+// takePages makes the pages and the text file of w those of next.
+func (w *editorWorkspaceState) takePages(next *editorWorkspaceState) {
+	w.Pages, w.Sections = next.Pages, next.Sections
+}
+
+// restoreSection puts the text file the project drafts back into the pages.
+func (s *mapInspectionEdits) restoreSection(w *editorWorkspaceState) {
+	if w.Sections == "" {
+		return
+	}
+	if b := w.Project.Files[s.sectionFile(w)]; b != nil {
+		w.Pages[w.Sections] = bytes.Clone(b)
+	}
+}
+
+// editedSection is the mod file and text of the text file when it differs
+// from the install's; false for page files or an unedited text.
+func (s *mapInspectionEdits) editedSection(w *editorWorkspaceState) (string, []byte, bool) {
+	if w.Sections == "" || bytes.Equal(w.Pages[w.Sections], s.eventBase) {
+		return "", nil, false
+	}
+	return s.sectionFile(w), bytes.Clone(w.Pages[w.Sections]), true
+}
+
+// pageSource is text read through the store, or the bytes of page name when
+// the pages are files of the map.
+func (w *editorWorkspaceState) pageSource(name, text string) string {
+	if w.Sections == "" {
+		return string(w.Pages[name])
+	}
+	return text
 }
 
 // messagePageName is the name message page n has in the row's store.

@@ -99,21 +99,6 @@ type editorWorkspaceState struct {
 	Dialogues map[string][]byte `json:",omitempty"`
 }
 
-// ownPages are the map's page files: Pages without the text file whose
-// sections are the map's pages, which goes into the mod as an install file.
-func (w *editorWorkspaceState) ownPages() map[string][]byte {
-	if w.Sections == "" {
-		return w.Pages
-	}
-	out := make(map[string][]byte, len(w.Pages))
-	for name, b := range w.Pages {
-		if name != w.Sections {
-			out[name] = b
-		}
-	}
-	return out
-}
-
 type editorWorkspaceSnapshot struct {
 	workspace *editorWorkspaceState
 	model     *mapedit.Editor

@@ -170,10 +170,7 @@ func (s *mapInspectionEdits) copyMessagePage(n *alm.ScriptNode) error {
 	if !exists {
 		return nil
 	}
-	if w.Sections == "" {
-		text = string(w.Pages[name])
-	}
-	n.Value[0], err = s.addMessageChecked(w, text, false)
+	n.Value[0], err = s.addMessageChecked(w, w.pageSource(name, text), false)
 	return err
 }
 
