@@ -32,6 +32,7 @@ modder or developer can notice gets no entry.
 - [BASE] When Heal costs more than a computer mage's mana, the mage that chose to heal now waits; before, it could cast another spell instead.
 - [ROM1] A healing escort with 2 or 3 maximum mana now heals its charge below half health instead of at any wound when its player has no healing percentage.
 - [BASE] Automatic healing now reads mana above 32767 as a signed 16-bit number.
+- [ROM2] A second-game mission that was loaded from a save with spells in flight and saved again can now be saved a second time; before, the second save was refused.
 
 ## 0.165.0
 

@@ -274,9 +274,12 @@ func secondSavedWorldOf(mission uint32, money uint32, hero *secondOriginalHero, 
 type secondSavedFlight struct {
 	cloud     bool
 	blast     bool
+	lasting   bool
 	cell      uint16
 	spell     uint16
 	countdown uint16
+	// remaining is a lasting cloud's AE4C countdown.
+	remaining uint16
 	target    uint32
 	damage    [24]byte
 }
@@ -401,6 +404,24 @@ func secondSavedPartyOf(mission uint32, money uint32, party []secondOriginalHero
 			s.u16(0)
 			continue
 		}
+		if f.lasting {
+			// A lasting cloud is one top-level AreaEffect of the cloud mode with
+			// an identity and a countdown, nesting its damage payload.
+			s.obj("AreaEffect")
+			s.token(0, f.spell, 1, 0, key)
+			s.u8(0)
+			s.u8(1)
+			s.raw(4) // AE48
+			s.u16(f.remaining)
+			s.obj("Effect_DirectDamage")
+			s.token(0, 0, 0, 0, key+1)
+			s.u8(0)
+			s.u8(0)
+			s.u32(0)
+			s.u16(0)
+			s.b = append(s.b, f.damage[:]...)
+			continue
+		}
 		if f.blast {
 			// A blast is one top-level AreaEffect at its cell key, radius
 			// 1, nesting its damage payload.
@@ -411,7 +432,7 @@ func secondSavedPartyOf(mission uint32, money uint32, party []secondOriginalHero
 			s.u8(0)
 			s.u8(1)
 			s.b = append(s.b, 0, 1, 0, 0) // AE48: radius 1
-			s.u16(0)                      // AE4C
+			s.u16(f.remaining)            // AE4C
 			s.obj("Effect_DirectDamage")
 			s.token(0, 0, 0, 0, key+1)
 			s.u8(0)

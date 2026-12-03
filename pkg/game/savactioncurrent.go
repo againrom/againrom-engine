@@ -1388,6 +1388,12 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	if a.GroupsConstructed {
 		ms.World.AdoptConstructedGroups(a.GroupsNative)
 	}
+	// The ordinary records of every area and delivery the restores above made
+	// native are the World's now: leave them out of the retained document, as
+	// the document of a save does (retireCurrentAreaDocument).
+	if err := retireCurrentAreaDocument(ms, a.NativeAreas, a.NativeDeliveries); err != nil {
+		return err
+	}
 	*original.World = *ms.World
 	ms.World = original.World
 	*original = *ms
