@@ -39,9 +39,11 @@ func (w *World) ImportOriginalCellPlanes(planes *SavedCellPlanes) error {
 	if err := savedCellPlaneFault(planes); err != nil {
 		return err
 	}
-	for _, tail := range w.cellTails {
-		if tail.Bytes != [cellTailLen]byte{} && w.motionCell(tail.Key) == nil && planes.CostKnown[tail.Key] == 0 {
-			return fmt.Errorf("native cell-tail construction lacks known current cost at %04x", tail.Key)
+	if !w.game.cellEntries {
+		for _, tail := range w.cellTails {
+			if tail.Bytes != [cellTailLen]byte{} && w.motionCell(tail.Key) == nil && planes.CostKnown[tail.Key] == 0 {
+				return fmt.Errorf("native cell-tail construction lacks known current cost at %04x", tail.Key)
+			}
 		}
 	}
 	out := *planes
@@ -51,8 +53,10 @@ func (w *World) ImportOriginalCellPlanes(planes *SavedCellPlanes) error {
 	for _, tail := range w.cellTails {
 		w.syncSavedCellTail(tail.Key, tail.Bytes)
 	}
-	for _, c := range w.cellRecords {
-		w.syncSavedStructureCell(c)
+	if !w.game.cellEntries {
+		for _, c := range w.cellRecords {
+			w.syncSavedStructureCell(c)
+		}
 	}
 	w.syncNativeSavedPlaneGrid()
 	w.refreshSavedPlaneBlocks()
@@ -111,26 +115,28 @@ func (w *World) savedCellPlaneStateFault() error {
 	if err := savedCellPlaneFault(p); err != nil || p == nil {
 		return err
 	}
-	for _, tail := range w.cellTails {
-		if c := w.motionCell(tail.Key); c != nil {
-			for j, value := range tail.Bytes {
-				if c.Payload[0x2c+j] != value {
-					return fmt.Errorf("saved cell payload disagrees with current tail at %04x", tail.Key)
-				}
-			}
-		} else if tail.Bytes != [cellTailLen]byte{} {
-			// An unresolved later native tail creation remains saveable only
-			// with the explicit unknown-cost motion issue that disclosed it.
-			knownGap := false
-			if p.CostKnown[tail.Key] == 0 && w.savedMotion != nil {
-				for _, m := range w.savedMotion.Motions {
-					if m.Issue == "new cell construction lacks known current cost" {
-						knownGap = true
+	if !w.game.cellEntries {
+		for _, tail := range w.cellTails {
+			if c := w.motionCell(tail.Key); c != nil {
+				for j, value := range tail.Bytes {
+					if c.Payload[0x2c+j] != value {
+						return fmt.Errorf("saved cell payload disagrees with current tail at %04x", tail.Key)
 					}
 				}
-			}
-			if !knownGap {
-				return fmt.Errorf("current nonzero cell tail has no Cell record at %04x", tail.Key)
+			} else if tail.Bytes != [cellTailLen]byte{} {
+				// An unresolved later native tail creation remains saveable only
+				// with the explicit unknown-cost motion issue that disclosed it.
+				knownGap := false
+				if p.CostKnown[tail.Key] == 0 && w.savedMotion != nil {
+					for _, m := range w.savedMotion.Motions {
+						if m.Issue == "new cell construction lacks known current cost" {
+							knownGap = true
+						}
+					}
+				}
+				if !knownGap {
+					return fmt.Errorf("current nonzero cell tail has no Cell record at %04x", tail.Key)
+				}
 			}
 		}
 	}
@@ -167,7 +173,7 @@ func (w *World) syncSavedCellTail(key uint16, tail [cellTailLen]byte) {
 		return
 	}
 	created := false
-	if w.motionCell(key) == nil && tail != [cellTailLen]byte{} {
+	if !w.game.cellEntries && w.motionCell(key) == nil && tail != [cellTailLen]byte{} {
 		if issue := w.createSavedCell(key); issue != "" {
 			if w.savedMotion != nil {
 				for i := range w.savedMotion.Motions {
@@ -271,11 +277,50 @@ func (w *World) refreshSavedPlaneBlocks() {
 	w.savedMotion.Blocks = w.planeBlocks(len(w.savedMotion.Blocks))
 }
 
+// refreshPlaneBlocks brings the Block records of the square of the given side
+// at (x, y) to the planes, where the rest of the records agree with them.
+func (w *World) refreshPlaneBlocks(x, y int32, side uint8) {
+	if w.savedCellPlanes == nil || w.savedMotion == nil {
+		return
+	}
+	blocks, owned := w.savedMotion.Blocks, false
+	eachFootprintCell(side, x, y, edgeKeepAll, func(cx, cy int32) bool {
+		key, ok := savedPlaneKey(cx, cy)
+		if !ok || key < planeBlockFirst || key > planeBlockLast {
+			return true
+		}
+		want := SavedActorBlock{Cell: key, Dyn: w.savedCellPlanes.Dynamic[key], Static: w.savedCellPlanes.Static[key]}
+		at := sort.Search(len(blocks), func(i int) bool { return blocks[i].Cell >= key })
+		present := at < len(blocks) && blocks[at].Cell == key
+		if present && blocks[at] == want || !present && want.Dyn <= 15 {
+			return true
+		}
+		if !owned {
+			blocks, owned = slices.Clone(blocks), true
+		}
+		switch {
+		case want.Dyn <= 15:
+			blocks = slices.Delete(blocks, at, at+1)
+		case present:
+			blocks[at] = want
+		default:
+			blocks = slices.Insert(blocks, at, want)
+		}
+		return true
+	})
+	w.savedMotion.Blocks = blocks
+}
+
+const (
+	planeBlockFirst = 0x807
+	planeBlockLast  = 0xeded
+)
+
 // planeBlocks is the World's Block records: every cell of the flat range whose
 // Dynamic byte exceeds 15, with its Static byte (TERR-PASS-053).
 func (w *World) planeBlocks(capacity int) []SavedActorBlock {
 	out := make([]SavedActorBlock, 0, capacity)
-	for k := 0x807; k <= 0xeded; k++ {
+	for k := planeBlockFirst; k <= planeBlockLast; k++ {
 		if d := w.savedCellPlanes.Dynamic[k]; d > 15 {
 			out = append(out, SavedActorBlock{Cell: uint16(k), Dyn: d, Static: w.savedCellPlanes.Static[k]})
 		}
@@ -348,7 +393,11 @@ func (w *World) recomputeSavedCell(key uint16) string {
 	}
 	c.Payload = w.savedCellPayload(*c)
 	cost, terrain := w.savedCellCost(*c), c.Payload[1]|0x20
-	parts := cellPlaneParts{ground: cellSlotTaken(c.Ground), air: cellSlotTaken(c.Air), keep: p.Static[key] & 0x10}
+	ground, air := cellSlotTaken(c.Ground), cellSlotTaken(c.Air)
+	if w.game.cellEntries {
+		ground, air = w.savedCellFootprintBits(key)
+	}
+	parts := cellPlaneParts{ground: ground, air: air, keep: p.Static[key] & 0x10}
 	if buildingKey := binary.LittleEndian.Uint32(c.Payload[12:]); buildingKey != 0 {
 		b, s, _ := w.savedCellBuilding(buildingKey)
 		parts.footprint, parts.blocking = true, s.Blocking&footprintBit(b, key) != 0
@@ -409,6 +458,7 @@ func (w *World) createSavedCell(key uint16) string {
 	copy(w.cellRecords[at+1:], w.cellRecords[at:])
 	w.cellRecords[at] = c
 	p.Static[key] |= 0x20
+	w.touchCellChain(key)
 	w.syncSavedStructureCell(c)
 	w.syncNativeSavedPlaneCell(key)
 	return ""
@@ -429,12 +479,17 @@ func (w *World) deleteEmptySavedCell(key uint16) bool {
 		return false
 	}
 	c.Payload = w.savedCellPayload(*c)
-	if !motionCellDeletionEligible(c.Payload) || cellSlotTaken(c.Ground) || cellSlotTaken(c.Air) || w.nativeAreaCellPresent(key) {
+	if !motionCellDeletionEligible(c.Payload) || cellSlotTaken(c.Ground) || cellSlotTaken(c.Air) || w.nativeAreaCellPresent(key) || w.holdsCellEntry(key) {
 		return false
 	}
 	parts := cellPlaneParts{keep: p.Static[key] & 0x10}
 	w.writeSavedCost(key, c.Payload[0])
-	p.Static[key], p.Dynamic[key] = parts.static(c.Payload[1]), parts.dynamic(c.Payload[1])
+	dynamic := parts.dynamic(c.Payload[1])
+	if w.game.cellEntries {
+		// Plane two keeps the last refresh (R2-ENGINE-1214).
+		dynamic = p.Dynamic[key] | parts.keep
+	}
+	p.Static[key], p.Dynamic[key] = parts.static(c.Payload[1]), dynamic
 	at := sort.Search(len(w.cellRecords), func(i int) bool { return w.cellRecords[i].Cell >= key })
 	w.cellRecords = append(w.cellRecords[:at], w.cellRecords[at+1:]...)
 	w.removeCurrentCellRecord(key)
@@ -450,6 +505,17 @@ func (w *World) deleteEmptySavedCell(key uint16) bool {
 	}
 	w.syncNativeSavedPlaneCell(key)
 	return true
+}
+
+// holdsCellEntry reports whether the cell's footprints or its unresolved
+// Building reference keep an otherwise empty entry.
+func (w *World) holdsCellEntry(key uint16) bool {
+	at := sort.Search(len(w.savedCellRecords), func(i int) bool { return w.savedCellRecords[i].Cell >= key })
+	if !w.game.cellEntries || at == len(w.savedCellRecords) || w.savedCellRecords[at].Cell != key {
+		return false
+	}
+	r := &w.savedCellRecords[at]
+	return r.UnresolvedBuilding != 0 || r.FootGround.Bound || r.FootGround.Key != 0 || r.FootAir.Bound || r.FootAir.Key != 0
 }
 
 func (w *World) planeMotionBoundaryIssue(i int, to uint16) string {

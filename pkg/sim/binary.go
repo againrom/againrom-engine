@@ -1658,7 +1658,7 @@ func (w *World) tailCapacity(body int) int {
 // wider game's Players past the first game's width outermost. Hash digests
 // these bytes.
 func (w *World) encodeInto(b []byte) []byte {
-	return w.appendWidePlayers(w.appendCorpseDecayed(w.appendOutposts(w.appendWalkRefresh(w.appendScriptGlobals(w.appendStructureOwners(w.appendWideRegisters(w.appendAreaHitCounts(w.appendBeyondBooks(w.appendActorKinds(w.appendDeadRanks(w.appendPurses(w.appendVictimKinds(w.appendBuildingCasters(w.appendDeathItems(w.appendExtendedScript(w.appendRewardMarks(w.appendSummonKeys(w.appendTokenRows(w.appendScriptSlots(w.appendRuntimeIDs(w.appendPassiveBodies(w.encodePlayInto(b)))))))))))))))))))))))
+	return w.appendROM2MissionSave(w.appendWidePlayers(w.appendCorpseDecayed(w.appendOutposts(w.appendWalkRefresh(w.appendScriptGlobals(w.appendStructureOwners(w.appendWideRegisters(w.appendAreaHitCounts(w.appendBeyondBooks(w.appendActorKinds(w.appendDeadRanks(w.appendPurses(w.appendVictimKinds(w.appendBuildingCasters(w.appendDeathItems(w.appendExtendedScript(w.appendRewardMarks(w.appendSummonKeys(w.appendTokenRows(w.appendScriptSlots(w.appendRuntimeIDs(w.appendPassiveBodies(w.encodePlayInto(b))))))))))))))))))))))))
 }
 
 func (w *World) appendCorpseDecayed(b []byte) []byte {
@@ -3377,7 +3377,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 			structures[i].Blocking = savedStructures[i].Blocking
 		}
 	}
-	motionCheck := World{entities: ents, savedMotion: motion, cellRecords: cellRecords, bounds: b, grid: grid, savedCellPlanes: planes, cellTails: cellTails}
+	motionCheck := World{game: game, entities: ents, savedMotion: motion, cellRecords: cellRecords, bounds: b, grid: grid, savedCellPlanes: planes, cellTails: cellTails}
 	if err := motionCheck.savedMotionFault(); err != nil {
 		return err
 	}

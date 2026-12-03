@@ -28,8 +28,9 @@ type documentForm struct {
 	// results and diplomacyHead are session values a rule or the session
 	// constructor gives: a result slot past the hundred by index, and the
 	// diplomacy block's first bytes.
-	results       map[int]int32
-	diplomacyHead []byte
+	results        map[int]int32
+	diplomacyHead  []byte
+	diplomacyOwner uint32
 	// sightBit is the bit of the matrix cell M[owner][viewer] that lets
 	// viewer see by owner's bodies; zero where the profile stores none.
 	sightBit uint8
@@ -116,6 +117,7 @@ type terrainForm struct {
 	// original mission file holds them. The original's refresh of an entry
 	// cell takes plane two's occupancy bits from them (R2-ENGINE-758).
 	groundAt, airAt int
+	eventAt         int
 }
 
 // formRetype writes a record of class from, named in a ProfileKeeps, as
@@ -150,7 +152,11 @@ type ProfileKeeps struct {
 	// Stances is the World's whole relation, row-major at its width; the
 	// profile's matrix entries outside 50x50 come from it when its width is
 	// the profile's, and are zero otherwise.
-	Stances []byte
+	Stances          []byte
+	DiplomacyOwner   uint32
+	CellFootprints   map[uint16][2]uint32
+	CellEmbeddedKeys map[uint16]uint16
+	CellOrder        []uint16
 }
 
 // killGrades writes block into the profile's kill-grade raw member of the
@@ -453,10 +459,6 @@ func dropClassRecords(data *DocumentData, classes []string) {
 // zero there but what its terrain rule writes and the stances keeps holds,
 // and its cells no first-game trigger tail (DIV-4350).
 func (p *Profile) worldForm(w *DocumentWorldData, keeps ProfileKeeps) {
-	for i := range w.Cells {
-		c := &w.Cells[i]
-		c.Operation, c.Power, c.SourceX, c.SourceY, c.TargetX, c.TargetY, c.Residue32 = 0, 0, 0, 0, 0, 0, 0
-	}
 	if n := p.cellRest() * len(w.Cells); len(w.CellRest) != n {
 		w.CellRest = make([]byte, n)
 	}
@@ -483,8 +485,17 @@ func (p *Profile) worldForm(w *DocumentWorldData, keeps ProfileKeeps) {
 		}
 	}
 	copy(w.Session.DiplomacyHeader[:], p.form.diplomacyHead)
+	if keeps.DiplomacyOwner != 0 {
+		put32(w.Session.DiplomacyHeader[:], 4, keeps.DiplomacyOwner)
+	} else if u32(w.Session.DiplomacyHeader[:], 4) == 0 && p.form.diplomacyOwner != 0 {
+		put32(w.Session.DiplomacyHeader[:], 4, p.form.diplomacyOwner)
+	}
 	if t := p.form.terrain; t != nil {
-		t.write(w, p.cellRest(), keeps.BuildingPlanes)
+		t.write(w, p.cellRest(), keeps)
+	}
+	for i := range w.Cells {
+		c := &w.Cells[i]
+		c.Operation, c.Power, c.SourceX, c.SourceY, c.TargetX, c.TargetY, c.Residue32 = 0, 0, 0, 0, 0, 0, 0
 	}
 }
 
@@ -528,8 +539,8 @@ func (f *documentForm) sight(data *DocumentData, side int, sees func(viewer, own
 // entry names a Building takes its two plane bytes from planes: the
 // original's refresh of an entry cell folds the Building's blocking bit
 // into both (R2-ENGINE-758).
-func (t *terrainForm) write(w *DocumentWorldData, rest int, planes func(cell uint16, static, dynamic byte) (s, d byte, held bool)) {
-	if planes != nil {
+func (t *terrainForm) write(w *DocumentWorldData, rest int, keeps ProfileKeeps) {
+	if planes := keeps.BuildingPlanes; planes != nil {
 		building := map[uint16]bool{}
 		for _, c := range w.Cells {
 			building[c.Cell] = c.Building != 0
@@ -543,6 +554,10 @@ func (t *terrainForm) write(w *DocumentWorldData, rest int, planes func(cell uin
 	w.Blocks = slices.DeleteFunc(w.Blocks, func(b BlockRecord) bool {
 		return b.Cell < t.from || b.Cell >= t.to || b.Dyn <= t.above
 	})
+	rank := make(map[uint16]int, len(keeps.CellOrder))
+	for i, key := range keeps.CellOrder {
+		rank[key] = i + 1
+	}
 	type entry struct {
 		cell DocumentCellData
 		rest []byte
@@ -550,14 +565,31 @@ func (t *terrainForm) write(w *DocumentWorldData, rest int, planes func(cell uin
 	entries := make([]entry, len(w.Cells))
 	for i, c := range w.Cells {
 		r := slices.Clone(w.CellRest[i*rest : (i+1)*rest])
-		r[t.keyAt], r[t.keyAt+1] = byte(c.Cell), byte(c.Cell>>8)
-		put32(r, t.groundAt, c.GroundActor)
-		put32(r, t.airAt, c.AirActor)
+		emb := c.Cell
+		if v, ok := keeps.CellEmbeddedKeys[c.Cell]; ok {
+			emb = v
+		}
+		r[t.keyAt], r[t.keyAt+1] = byte(emb), byte(emb>>8)
+		ground, air := c.GroundActor, c.AirActor
+		if fp, ok := keeps.CellFootprints[c.Cell]; ok {
+			ground, air = fp[0], fp[1]
+		}
+		put32(r, t.groundAt, ground)
+		put32(r, t.airAt, air)
+		r[t.eventAt] = c.Operation
+		r[t.eventAt+1] = c.Power
+		r[t.eventAt+2] = c.SourceX
+		r[t.eventAt+3] = c.SourceY
+		r[t.eventAt+4] = c.TargetX
+		r[t.eventAt+5] = c.TargetY
 		entries[i] = entry{c, r}
 	}
 	bucket := func(key uint16) int { return int(key>>4) % t.buckets }
 	slices.SortStableFunc(entries, func(a, b entry) int {
 		if d := bucket(a.cell.Cell) - bucket(b.cell.Cell); d != 0 {
+			return d
+		}
+		if d := rank[b.cell.Cell] - rank[a.cell.Cell]; d != 0 {
 			return d
 		}
 		return int(b.cell.Cell) - int(a.cell.Cell)

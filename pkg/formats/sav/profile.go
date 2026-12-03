@@ -26,10 +26,11 @@ type Profile struct {
 	// extent of the session block (R2-SESSION-019, R2-ENGINE-603).
 	cellLen, sessionLen int
 	// cellTail is that a cell entry carries the first game's trigger tail
-	// and residue at payload +0x2c..+0x33. The second game's 62-byte entry
-	// (a u16 key and 60 raw bytes, R2-ENGINE-603) is read through the first
-	// game's fields up to +0x2b only (DIV-4171).
-	cellTail bool
+	// and residue at payload +0x2c..+0x33.
+	cellTail          bool
+	cellTriggerAt     int
+	cellFootprintAt   int
+	cellEmbeddedKeyAt int
 	// leafState is that StateData checks a mission file's state store by
 	// its grammar and root alone, leaving each leaf to the reader that takes
 	// it: the second game's store holds an empty shortcut array (DIV-4154)
@@ -73,7 +74,7 @@ const KillGradeBlock = "PRaw2560"
 
 // FirstGame is the first game's profile, the one every engine document uses.
 var FirstGame = &Profile{Magic: Magic, programmes: programmes, group: groupProgramme,
-	cellLen: cellRecLen, cellTail: true, sessionLen: sessionLen, session: firstSessionLayout, maxSpellID: bookIDCeiling,
+	cellLen: cellRecLen, cellTail: true, cellTriggerAt: 0x2c, sessionLen: sessionLen, session: firstSessionLayout, maxSpellID: bookIDCeiling,
 	shortcutBytes: 16, playerFormation: PlayerTailName, creatureSpells: firstCreatureSpells}
 
 // SecondGame is the second game's `Bsg&` profile. Its Token head stores the
@@ -84,7 +85,7 @@ var FirstGame = &Profile{Magic: Magic, programmes: programmes, group: groupProgr
 // (R2-ENGINE-603). Humanoid's raw 24 holds the main skill and the five school
 // experiences (R2-ENGINE-320).
 var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgrammes(), group: groupProgramme,
-	cellLen: secondCellLen, sessionLen: secondSessionLen, session: secondSessionLayout, leafState: true,
+	cellLen: secondCellLen, cellTriggerAt: 0x34, cellFootprintAt: 0x2c, cellEmbeddedKeyAt: 0x3a, sessionLen: secondSessionLen, session: secondSessionLayout, leafState: true,
 	extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true, shortcutBytes: -1, scenarioTail: true, form: secondForm,
 	creatureSpells: secondCreatureSpells}
 
@@ -109,8 +110,8 @@ var secondForm = &documentForm{marker: 0xbadface1, global: 0xbadface1, emptyArra
 	// 1 1 0 0, the constructor's bytes (R2-ENGINE-760). The server gives
 	// Player P sight by Player Q's bodies from bit 0x10 of M[Q][P]
 	// (R2-ENGINE-826).
-	terrain: &terrainForm{from: 0x807, to: 0xedee, above: 0x0f, buckets: 100, keyAt: 0x3a - 0x2c, groundAt: 0x2c - 0x2c, airAt: 0x30 - 0x2c},
-	results: map[int]int32{901: 1}, diplomacyHead: []byte{1, 1, 0, 0}, sightBit: 0x10,
+	terrain: &terrainForm{from: 0x807, to: 0xedee, above: 0x0f, buckets: 100, keyAt: 0x3a - 0x2c, groundAt: 0x2c - 0x2c, airAt: 0x30 - 0x2c, eventAt: 0x34 - 0x2c},
+	results: map[int]int32{901: 1}, diplomacyHead: []byte{1, 1, 0, 0}, diplomacyOwner: 0x50000001, sightBit: 0x10,
 	// The original's attack planner reads the target of order 3 before any
 	// null test (R2-ENGINE-936), and its order-3 setter stores a target
 	// (R2-ENGINE-937). An attack with no target to write is the record of

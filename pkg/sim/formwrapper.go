@@ -54,6 +54,7 @@ var formWrappers []formWrapper
 
 func init() {
 	formWrappers = []formWrapper{
+		{rom2MissionSaveFormVersion, "R2M1", trailerSpan32, baseOlder, (*World).unmarshalROM2MissionSave},
 		{widePlayersFormVersion, "WPL1", trailerSpan32, baseOlder, (*World).unmarshalWidePlayers},
 		{corpseDecayedFormVersion, "CRD1", trailerSpan32, baseOlder, (*World).unmarshalCorpseDecayed},
 		{outpostFormVersion, "OPS1", trailerSpan32, baseOlder, (*World).unmarshalOutposts},

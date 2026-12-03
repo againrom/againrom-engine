@@ -50,9 +50,8 @@ func TestTheSecondGameSessionReadsByPosition(t *testing.T) {
 	}
 }
 
-// A second-game cell entry is a key and 60 bytes read through the first
-// game's fields to +0x2b: no trigger tail, and no cell entry is written
-// (DIV-4171).
+// A second-game cell entry is a key and 60 bytes: base fields through +0x2b,
+// footprints at +0x2c/+0x30, six event bytes at +0x34 and embedded key at +0x3a.
 func TestTheSecondGameCellsReadToTheirBuildingKey(t *testing.T) {
 	cell := make([]byte, SecondGame.cellLen)
 	binary.LittleEndian.PutUint16(cell, 0x0203)
@@ -69,15 +68,18 @@ func TestTheSecondGameCellsReadToTheirBuildingKey(t *testing.T) {
 		t.Fatalf("Cells %d %v %v", len(cells), present, err)
 	}
 	c := cells[1]
-	if c.Key != 0x0203 || c.BaselineCost != 5 || c.BaselineStatic != 6 || c.LayerCount != 1 || c.Building != 0xa0000042 || c.Trigger != [6]byte{} || c.Residue1 != [2]byte{} {
+	wantTrigger := [6]byte{0x77, 0x77, 0x77, 0x77, 0x77, 0x77}
+	if c.Key != 0x0203 || c.BaselineCost != 5 || c.BaselineStatic != 6 || c.LayerCount != 1 || c.Building != 0xa0000042 ||
+		c.Trigger != wantTrigger || c.Residue1 != [2]byte{} || !c.HasFootprints || c.FootGround != 0x77777777 || c.FootAir != 0x77777777 ||
+		!c.HasEmbeddedKey || c.EmbeddedKey != 0x7777 {
 		t.Fatalf("cell %+v", c)
 	}
 	structures, _, err := f.StructureCells()
 	if err != nil || len(structures) != 2 || structures[1].BuildingKey != 0xa0000042 || structures[1].Cell != 0x0203 {
 		t.Fatalf("StructureCells %+v %v", structures, err)
 	}
-	if triggers, present, err := f.CellTriggers(); triggers != nil || present || err != nil {
-		t.Fatalf("CellTriggers %v %v %v", triggers, present, err)
+	if triggers, present, err := f.CellTriggers(); err != nil || !present || len(triggers) != 2 || triggers[1].Cell != 0x0203 || triggers[1].Bytes != wantTrigger {
+		t.Fatalf("CellTriggers %+v %v %v", triggers, present, err)
 	}
 	if err := f.SetCell(0, c); err == nil {
 		t.Fatal("a second-game cell entry is written")

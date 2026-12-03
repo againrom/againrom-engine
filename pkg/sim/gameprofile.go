@@ -258,6 +258,8 @@ type gameProfile struct {
 	// showMapFullCard: a card is drawn at the full level while the
 	// show-map cheat is on (R2-ENGINE-1269).
 	showMapFullCard   bool
+	sessionFields     bool
+	cellEntries       bool
 	walkAgeListedOnly bool
 	rawRetreat        rawRetreatRule
 	retreatProgress   retreatProgressRule
@@ -430,6 +432,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		residueOverBookCasts:       true,
 		savesMissionFog:            true,
 		noCompanionObjective:       true,
+		sessionFields:              true,
+		cellEntries:                true,
 		orders: orderProfile{
 			defendStep:       defendStepFine,
 			collectSacks:     true,
@@ -477,3 +481,19 @@ func (w *World) ShowMapFullCard() bool { return w.game.showMapFullCard }
 // RestoresCompanionObjective reports whether a current-SAV LOAD restores a
 // mission companion objective into the script.
 func (w *World) RestoresCompanionObjective() bool { return !w.game.noCompanionObjective }
+
+func (w *World) UsesCellEntries() bool { return w.game.cellEntries }
+
+func (w *World) EntityFootprintTarget(id EntityID) (CellPoint, bool) {
+	i := indexOfEntity(w.entities, id)
+	if i < 0 {
+		return CellPoint{}, false
+	}
+	if c, ok := w.entities[i].heldCell(); ok {
+		return CellPoint{X: c.x, Y: c.y}, true
+	}
+	if claim := w.stepClaimOf(i); claim.held {
+		return CellPoint{X: claim.at.x, Y: claim.at.y}, true
+	}
+	return CellPoint{}, false
+}

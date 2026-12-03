@@ -393,6 +393,11 @@ func originalSessionState(f *sav.File) (sim.OriginalSession, bool, error) {
 		Diplomacy:      state.Diplomacy,
 		Won:            state.Won,
 		Lost:           state.Lost,
+		DiplomacyOwner: state.DiplomacyOwner,
+		FlagA48:        state.FlagA48,
+		FlagA49:        state.FlagA49,
+		SessionCounter: state.ValueA4C,
+		OutcomeMid:     state.ValueB3B0,
 	}
 	participants := 0
 	for _, p := range f.Players {

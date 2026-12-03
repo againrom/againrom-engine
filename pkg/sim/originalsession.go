@@ -1,10 +1,19 @@
 package sim
 
 import (
+	"encoding/binary"
 	"fmt"
 
 	"againrom/pkg/scriptprofile"
 )
+
+type SessionExtras struct {
+	DiplomacyOwner uint32
+	FlagA48        uint8
+	FlagA49        uint8
+	Counter        uint32
+	OutcomeMid     uint32
+}
 
 // OriginalSession is the supported canonical state imported from an original
 // mid-mission save. The Player outcome is independent of the session counters:
@@ -28,6 +37,11 @@ type OriginalSession struct {
 	Diplomacy      []byte
 	Won, Lost      uint32
 	Outcome        Outcome
+	DiplomacyOwner uint32
+	FlagA48        uint8
+	FlagA49        uint8
+	SessionCounter uint32
+	OutcomeMid     uint32
 }
 
 // ValidateOriginalSession checks the whole foreign handoff without changing a
@@ -122,9 +136,51 @@ func (w *World) ImportOriginalSession(s OriginalSession) error {
 	w.relations = relations
 	w.won, w.lost, w.outcome = s.Won, s.Lost, s.Outcome
 	w.rawSessionHead, w.rawSessionMid = s.RawHead, s.RawMid
+	if w.game.sessionFields {
+		w.sessionExtras = SessionExtras{
+			DiplomacyOwner: s.DiplomacyOwner,
+			FlagA48:        s.FlagA48,
+			FlagA49:        s.FlagA49,
+			Counter:        s.SessionCounter,
+			OutcomeMid:     s.OutcomeMid,
+		}
+	}
 	if s.HasClock {
 		w.hasSessionClock = true
 		w.tick, w.fullTick = uint64(s.Clock.SubTick), s.Clock.FullTick
 	}
 	return nil
+}
+
+func (w *World) SessionExtras() (SessionExtras, bool) {
+	return w.sessionExtras, w.game.sessionFields
+}
+
+func (w *World) advanceSessionTimer() {
+	h := &w.rawSessionHead
+	freq := binary.LittleEndian.Uint64(h[16:24])
+	if freq == 0 {
+		freq = 10000000
+		binary.LittleEndian.PutUint64(h[16:24], freq)
+	}
+	div := binary.LittleEndian.Uint32(h[32:36])
+	if div == 0 {
+		div = uint32(freq / 1000)
+		if div == 0 {
+			div = 1
+		}
+		binary.LittleEndian.PutUint32(h[32:36], div)
+	}
+	step := uint64(div)
+	if step == 0 {
+		step = 1
+	}
+	start := binary.LittleEndian.Uint64(h[8:16]) + step
+	stop := start + step
+	ticks := uint32(stop - start)
+	ms := ticks / div
+	binary.LittleEndian.PutUint64(h[0:8], start)
+	binary.LittleEndian.PutUint64(h[8:16], stop)
+	binary.LittleEndian.PutUint32(h[24:28], ticks)
+	binary.LittleEndian.PutUint32(h[28:32], ms)
 }

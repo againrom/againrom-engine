@@ -124,6 +124,35 @@ func secondFormKeeps(s Snapshot, doc *sav.DocumentData) (sav.ProfileKeeps, error
 		BuildingPlanes: w.BuildingCellPlanes,
 		SessionResults: w.ScriptRegistersBeyond(),
 		Stances:        w.Relations().Cells(),
+		CellOrder:      w.SavedCellOrder(),
+	}
+	if ex, ok := w.SessionExtras(); ok {
+		keeps.DiplomacyOwner = ex.DiplomacyOwner
+	}
+	actions, err := readCurrentActions(doc)
+	if err != nil {
+		return sav.ProfileKeeps{}, err
+	}
+	actorKey := func(id sim.EntityID) uint32 {
+		if actions == nil {
+			return 0
+		}
+		for _, b := range actions.Bindings {
+			if b.ID == id && !b.Structure && !b.Missing && b.Object != 0 && int(b.Object) <= len(doc.Objects) {
+				v, _ := savedStructureValue(&doc.Objects[b.Object-1], "Identity")
+				return v
+			}
+		}
+		return 0
+	}
+	keeps.CellFootprints = worldCellFootprints(&w, actorKey)
+	for _, row := range w.SavedCellRecords() {
+		if row.HasEmbeddedKey {
+			if keeps.CellEmbeddedKeys == nil {
+				keeps.CellEmbeddedKeys = map[uint16]uint16{}
+			}
+			keeps.CellEmbeddedKeys[row.Cell] = row.EmbeddedKey
+		}
 	}
 	casters, err := virtualCasterRecords(&w, doc)
 	if err != nil {

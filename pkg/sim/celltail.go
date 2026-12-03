@@ -111,7 +111,15 @@ func (w *World) ImportOriginalCellTails(tails []CellTail) error {
 // only byte-addressable cells inside the world. DeclareCellTails applies the
 // initial installed-data writer's separate block-plane gate.
 func (w *World) setCellTail(in ScriptInstant) {
-	w.writeCellTail(tailKey(in.Args[2], in.Args[3]), w.cellTailBytes(in.Args))
+	key := tailKey(in.Args[2], in.Args[3])
+	entry := w.game.cellEntries && w.savedCellPlanes != nil && w.createSavedCell(key) == ""
+	w.writeCellTail(key, w.cellTailBytes(in.Args))
+	if entry {
+		// A written event owns its cell's entry, and the write refreshes the
+		// cell (R2-ENGINE-758, R2-ENGINE-1776).
+		w.recomputeSavedCell(key)
+		w.refreshPlaneBlocks(int32(key&255), int32(key>>8), 1)
+	}
 }
 
 type cellTailRule uint8
@@ -169,6 +177,9 @@ func (w *World) repairRelocatingCellEvents() {
 }
 
 func (w *World) writeCellTail(key uint16, bytes [cellTailLen]byte) {
+	if bytes != [cellTailLen]byte{} {
+		w.touchCellChain(key)
+	}
 	i := sort.Search(len(w.cellTails), func(i int) bool { return w.cellTails[i].Key >= key })
 	if i < len(w.cellTails) && w.cellTails[i].Key == key {
 		w.cellTails[i].Bytes = bytes

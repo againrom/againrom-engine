@@ -19,17 +19,12 @@ func (f *File) CellTriggers() ([]CellTrigger, bool, error) {
 	if err != nil || !present {
 		return nil, present, err
 	}
-	if !f.profile().cellTail {
-		// An entry without the first game's tail holds no trigger this
-		// package reads; the map's own cells stand (DIV-4171).
-		return nil, false, nil
-	}
-	w := doc.world
+	w, p := doc.world, f.profile()
 	out := make([]CellTrigger, w.CellRecCount)
 	for i := range out {
-		off := w.CellRecDataOff + i*cellRecLen
+		off := w.CellRecDataOff + i*p.cellLen
 		out[i].Cell = uint16(f.Body[off]) | uint16(f.Body[off+1])<<8
-		copy(out[i].Bytes[:], f.Body[off+2+0x2c:off+2+0x32])
+		copy(out[i].Bytes[:], f.Body[off+2+p.cellTriggerAt:off+2+p.cellTriggerAt+6])
 	}
 	return out, true, nil
 }

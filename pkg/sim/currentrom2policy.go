@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"sort"
 
 	"againrom/pkg/scriptprofile"
 )
@@ -15,6 +16,16 @@ type CurrentROM2GroupActivity struct {
 	Forced       bool
 }
 
+type CurrentROM2CellExtra struct {
+	Cell               uint16
+	UnresolvedBuilding uint32             `json:",omitempty"`
+	HasFootprints      bool               `json:",omitempty"`
+	FootGround         SavedCellActorSlot `json:",omitempty"`
+	FootAir            SavedCellActorSlot `json:",omitempty"`
+	HasEmbeddedKey     bool               `json:",omitempty"`
+	EmbeddedKey        uint16             `json:",omitempty"`
+}
+
 type CurrentROM2Policy struct {
 	innRecords
 	Scenario  [1024]int32
@@ -22,7 +33,10 @@ type CurrentROM2Policy struct {
 	Registers []int32 `json:",omitempty"`
 	// WideStances are the relation's cells outside the first game's square,
 	// in the wide Players form's order; absent when every one is zero.
-	WideStances []byte `json:",omitempty"`
+	WideStances []byte                 `json:",omitempty"`
+	Session     *SessionExtras         `json:",omitempty"`
+	CellExtras  []CurrentROM2CellExtra `json:",omitempty"`
+	CellOrder   []uint16               `json:",omitempty"`
 }
 
 // wideStanceLen is how many cells of the second game's relation lie outside
@@ -36,6 +50,9 @@ func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 		Groups      json.RawMessage
 		Registers   json.RawMessage
 		WideStances []byte
+		Session     *SessionExtras
+		CellExtras  json.RawMessage
+		CellOrder   json.RawMessage
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
@@ -58,7 +75,24 @@ func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 			return err
 		}
 	}
-	next := CurrentROM2Policy{Groups: groups, Registers: registers, WideStances: fields.WideStances}
+	var cellExtras []CurrentROM2CellExtra
+	if len(fields.CellExtras) != 0 {
+		cellExtras, err = currentROM2Rows[CurrentROM2CellExtra](fields.CellExtras, 65536)
+		if err != nil {
+			return err
+		}
+	}
+	var cellOrder []uint16
+	if len(fields.CellOrder) != 0 {
+		cellOrder, err = currentROM2Rows[uint16](fields.CellOrder, 65536)
+		if err != nil {
+			return err
+		}
+	}
+	next := CurrentROM2Policy{
+		Groups: groups, Registers: registers, WideStances: fields.WideStances,
+		Session: fields.Session, CellExtras: cellExtras, CellOrder: cellOrder,
+	}
 	if next.innRecords, err = fields.decode(); err != nil {
 		return err
 	}
@@ -91,6 +125,26 @@ func (p *CurrentROM2Policy) validate() error {
 	if len(p.WideStances) != 0 && len(p.WideStances) != wideStanceLen {
 		return fmt.Errorf("sim: current ROM2 wide stances must hold %d values, got %d", wideStanceLen, len(p.WideStances))
 	}
+	if len(p.CellExtras) > 65536 || len(p.CellOrder) > 65536 {
+		return fmt.Errorf("sim: current ROM2 cell extras exceed cell space")
+	}
+	for i, c := range p.CellExtras {
+		if i > 0 && c.Cell <= p.CellExtras[i-1].Cell {
+			return fmt.Errorf("sim: current ROM2 cell extras are not canonical")
+		}
+		if (!c.FootGround.Bound && c.FootGround.Entity != 0) || (!c.FootAir.Bound && c.FootAir.Entity != 0) {
+			return fmt.Errorf("sim: current ROM2 cell footprint carries unbound entity")
+		}
+	}
+	if len(p.CellOrder) != 0 {
+		seen := make(map[uint16]bool, len(p.CellOrder))
+		for _, k := range p.CellOrder {
+			if seen[k] {
+				return fmt.Errorf("sim: current ROM2 cell order has duplicate key %04x", k)
+			}
+			seen[k] = true
+		}
+	}
 	return nil
 }
 
@@ -105,6 +159,23 @@ func (w *World) currentROM2Policy() *CurrentROM2Policy {
 	}
 	for _, g := range w.rom2.Groups {
 		p.Groups = append(p.Groups, CurrentROM2GroupActivity{g.Owner, g.Group, g.Forced})
+	}
+	if w.sessionExtras != (SessionExtras{}) {
+		ex := w.sessionExtras
+		p.Session = &ex
+	}
+	for _, r := range w.savedCellRecords {
+		if !r.hasROM2Extra() {
+			continue
+		}
+		p.CellExtras = append(p.CellExtras, CurrentROM2CellExtra{
+			Cell: r.Cell, UnresolvedBuilding: r.UnresolvedBuilding,
+			HasFootprints: r.HasFootprints, FootGround: r.FootGround, FootAir: r.FootAir,
+			HasEmbeddedKey: r.HasEmbeddedKey, EmbeddedKey: r.EmbeddedKey,
+		})
+	}
+	if len(w.cellChain) != 0 {
+		p.CellOrder = slices.Clone(w.cellChain)
 	}
 	return p
 }
@@ -138,6 +209,37 @@ func (w *World) restoreCurrentROM2Policy(p *CurrentROM2Policy) error {
 	if len(p.Registers) != 0 {
 		copy(w.scriptVars, p.Registers)
 	}
+	if p.Session != nil {
+		w.sessionExtras = *p.Session
+	} else {
+		w.sessionExtras = SessionExtras{}
+	}
+	for i := range w.savedCellRecords {
+		w.savedCellRecords[i].UnresolvedBuilding = 0
+		w.savedCellRecords[i].HasFootprints = false
+		w.savedCellRecords[i].FootGround = SavedCellActorSlot{}
+		w.savedCellRecords[i].FootAir = SavedCellActorSlot{}
+		w.savedCellRecords[i].HasEmbeddedKey = false
+		w.savedCellRecords[i].EmbeddedKey = 0
+	}
+	if len(p.CellExtras) != 0 {
+		records := slices.Clone(w.savedCellRecords)
+		for _, c := range p.CellExtras {
+			idx := sort.Search(len(records), func(i int) bool { return records[i].Cell >= c.Cell })
+			if idx == len(records) || records[idx].Cell != c.Cell {
+				records = append(records, SavedCellRecord{})
+				copy(records[idx+1:], records[idx:])
+				records[idx] = SavedCellRecord{Cell: c.Cell}
+			}
+			records[idx].UnresolvedBuilding = c.UnresolvedBuilding
+			records[idx].HasFootprints = c.HasFootprints
+			records[idx].FootGround, records[idx].FootAir = c.FootGround, c.FootAir
+			records[idx].HasEmbeddedKey = c.HasEmbeddedKey
+			records[idx].EmbeddedKey = c.EmbeddedKey
+		}
+		w.savedCellRecords = records
+	}
+	w.cellChain = slices.Clone(p.CellOrder)
 	return nil
 }
 

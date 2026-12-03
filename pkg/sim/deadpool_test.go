@@ -21,6 +21,7 @@ func TestSecondDeadRankByteForm(t *testing.T) {
 	// The tick register is non-default after a step and would add its own
 	// wrapper; this test reads the dead-rank wrapper outermost.
 	w.setRegisterAt(999, 0)
+	w.sessionExtras = SessionExtras{}
 	if got := w.DeadList(); !reflect.DeepEqual(got, []EntityID{3, 2}) {
 		t.Fatalf("dead list %v, want [3 2]", got)
 	}

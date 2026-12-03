@@ -145,6 +145,7 @@ var nstPinned = []struct {
 		{"globals", "[]sim.ScriptGlobal"},
 		{"rawSessionHead", "[48]uint8"},
 		{"rawSessionMid", "[400]uint8"},
+		{"sessionExtras", "sim.SessionExtras"},
 		{"casts", "[]sim.scriptCast"},
 		{"bookCasts", "[]sim.bookCast"},
 		// engageDrew is pass scratch, cleared at the start of each decision pass
@@ -193,6 +194,7 @@ var nstPinned = []struct {
 		// 1131: carried-not-wire-form, the same class as rawSessionHead/
 		// rawSessionMid above.
 		{"savedCellRecords", "[]sim.SavedCellRecord"},
+		{"cellChain", "[]uint16"},
 		// 1132: carried-not-wire-form, the same class immediately above.
 		{"savedSpellEffects", "[]sim.SavedSpellEffect"},
 		// 1133: same class again.

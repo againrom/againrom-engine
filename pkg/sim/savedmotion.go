@@ -679,7 +679,7 @@ func (w *World) advanceSavedMotion(i int, scratch *routeScratch) bool {
 		}
 	}
 	m.Position = next
-	e.X, e.Y = int32(next.Cell&255), int32(next.Cell>>8)
+	w.setActorCell(i, int32(next.Cell&255), int32(next.Cell>>8))
 	putStrideElapsed(&m.Mover, elapsed)
 	if arrives {
 		m.Active = false

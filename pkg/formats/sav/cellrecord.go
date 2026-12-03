@@ -37,6 +37,11 @@ type Cell struct {
 
 	// Residue1 (+0x32..+0x33) is constructor-zero with no known consumer.
 	Residue1 [2]byte
+
+	FootGround, FootAir uint32
+	HasFootprints       bool
+	EmbeddedKey         uint16
+	HasEmbeddedKey      bool
 }
 
 // Cells returns the complete cell-record table in archive order, one entry
@@ -55,14 +60,12 @@ func (f *File) Cells() ([]Cell, bool, error) {
 	out := make([]Cell, w.CellRecCount)
 	for i := range out {
 		off := w.CellRecDataOff + i*p.cellLen
-		out[i] = decodeCell(f.Body[off:off+p.cellLen], p.cellTail)
+		out[i] = decodeCell(f.Body[off:off+p.cellLen], p)
 	}
 	return out, true, nil
 }
 
-// decodeCell reads one entry; without tail it leaves Trigger and Residue1
-// zero.
-func decodeCell(rec []byte, tail bool) Cell {
+func decodeCell(rec []byte, prof *Profile) Cell {
 	var c Cell
 	c.Key = u16(rec, 0)
 	p := rec[2:]
@@ -71,9 +74,18 @@ func decodeCell(rec []byte, tail bool) Cell {
 	for i := range c.SpellEffects {
 		c.SpellEffects[i] = u32(p, 20+4*i)
 	}
-	if tail {
-		copy(c.Trigger[:], p[0x2c:0x32])
+	copy(c.Trigger[:], p[prof.cellTriggerAt:prof.cellTriggerAt+6])
+	if prof.cellTail {
 		copy(c.Residue1[:], p[0x32:0x34])
+	}
+	if prof.cellFootprintAt != 0 {
+		c.FootGround = u32(p, prof.cellFootprintAt)
+		c.FootAir = u32(p, prof.cellFootprintAt+4)
+		c.HasFootprints = true
+	}
+	if prof.cellEmbeddedKeyAt != 0 {
+		c.EmbeddedKey = u16(p, prof.cellEmbeddedKeyAt)
+		c.HasEmbeddedKey = true
 	}
 	return c
 }

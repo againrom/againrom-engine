@@ -209,7 +209,10 @@ func secondMissionMapOf(w, h int, c secondMissionContent) []byte {
 	for _, r := range c.casters {
 		casters = le.AppendUint32(le.AppendUint32(le.AppendUint32(casters, r.Tag), r.X), r.Y)
 		casters = le.AppendUint16(le.AppendUint16(le.AppendUint16(casters, r.A), r.B), r.C)
-		casters = le.AppendUint32(le.AppendUint32(casters, r.SpellRaw), 0)
+		casters = le.AppendUint32(le.AppendUint32(casters, r.SpellRaw), uint32(len(r.Elements)))
+		for _, el := range r.Elements {
+			casters = le.AppendUint16(le.AppendUint16(le.AppendUint16(casters, el.Kind), el.Low), el.High)
+		}
 	}
 	var outposts []byte
 	for _, r := range c.outposts {

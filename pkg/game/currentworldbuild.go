@@ -486,7 +486,7 @@ func currentLocalPlayerRoot(w *sim.World, s Snapshot, containers map[sim.EntityI
 func heldActorKey(w *sim.World, id sim.EntityID) uint32 {
 	var key uint32
 	for _, row := range w.SavedCellRecords() {
-		for _, slot := range []sim.SavedCellActorSlot{row.Ground, row.Air} {
+		for _, slot := range []sim.SavedCellActorSlot{row.Ground, row.Air, row.FootGround, row.FootAir} {
 			if slot.Bound && slot.Entity == id && slot.Key != 0 {
 				if key != 0 && key != slot.Key {
 					return 0

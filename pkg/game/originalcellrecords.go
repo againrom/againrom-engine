@@ -58,19 +58,35 @@ func applyOriginalCellRecords(ms *Mission, cells []sav.Cell, present bool, regis
 		}
 		return slot
 	}
+	resolvedBuilding := map[uint16]bool{}
+	if _, structCells, ok := ms.World.SavedStructures(); ok {
+		for _, sc := range structCells {
+			if sc.HasStructure {
+				resolvedBuilding[sc.Cell] = true
+			}
+		}
+	}
+	first := make([]uint16, 0, len(cells))
 	last := make(map[uint16]int, len(cells))
 	for i, c := range cells {
+		if _, seen := last[c.Key]; !seen {
+			first = append(first, c.Key)
+		}
 		last[c.Key] = i
 	}
-	records := make([]sim.SavedCellRecord, 0, len(last))
-	for i, c := range cells {
-		if last[c.Key] != i {
-			continue // Archive order, last-write-wins: an earlier duplicate is shadowed.
-		}
-		records = append(records, sim.SavedCellRecord{
+	records := make([]sim.SavedCellRecord, 0, len(first))
+	for _, key := range first {
+		c := cells[last[key]]
+		rec := sim.SavedCellRecord{
 			Cell: c.Key, LayerCount: c.LayerCount, Residue0: c.Residue0, Residue1: c.Residue1,
 			Ground: rebind(c.Ground), Air: rebind(c.Air), Sack: c.Sack, SpellEffects: c.SpellEffects,
-		})
+			HasFootprints: c.HasFootprints, FootGround: rebind(c.FootGround), FootAir: rebind(c.FootAir),
+			HasEmbeddedKey: c.HasEmbeddedKey, EmbeddedKey: c.EmbeddedKey,
+		}
+		if ms.World.UsesCellEntries() && c.Building != 0 && !resolvedBuilding[c.Key] {
+			rec.UnresolvedBuilding = c.Building
+		}
+		records = append(records, rec)
 	}
 	if err := ms.World.ImportOriginalCellRecords(records); err != nil {
 		return fmt.Errorf("original cell records: %w", err)

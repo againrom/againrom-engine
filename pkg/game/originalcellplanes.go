@@ -19,15 +19,30 @@ func importOriginalCellPlanes(ms *Mission, source entrySource, groups *mod.Terra
 		return nil
 	}
 	doc := ms.savedDocument.Document
-	if doc == nil && held != nil && held.doc.World != nil && len(held.doc.World.Effects) > 0 {
+	fromHeld := false
+	if doc == nil && held != nil && held.doc.World != nil {
 		doc = held.doc
+		fromHeld = true
 	}
 	if doc == nil || doc.World == nil {
 		return nil
 	}
 	base, err := readOriginalCellPlanes(ms.Map, source, groups)
-	if err != nil || base == nil {
+	if err != nil {
 		return err
+	}
+	if base == nil {
+		wantNative := fromHeld
+		if !wantNative {
+			if actions, _ := readCurrentActions(doc); actions != nil && actions.Policy.PlaneCarrier {
+				wantNative = true
+			}
+		}
+		if !ms.World.UsesCellEntries() || !wantNative || ms.Map == nil {
+			return nil
+		}
+		base = ms.World.CellPlanes(sim.CellPlaneStart{Overlay: ms.Map.Overlay})
+		base.Costs[0] = 255
 	}
 	blocks := make([]sim.SavedActorBlock, 0, len(doc.World.Blocks))
 	for _, block := range doc.World.Blocks {

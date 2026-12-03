@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/binary"
 	"fmt"
 	"slices"
 	"strings"
@@ -299,6 +300,15 @@ func snapshotSavedDocument(ms *Mission, fresh ...bool) (*SnapshotSAVDocument, er
 	state.Document.Head.CounterA, state.Document.Head.CounterB = clock.SubTick, clock.FullTick
 	state.Document.World.Session.Raw08 = savedSessionHead(ms.World.RawSessionHead(), state.Document.World.Session.Raw08)
 	state.Document.World.Session.RawA828 = ms.World.RawSessionMid()
+	if ex, ok := ms.World.SessionExtras(); ok {
+		if ex.DiplomacyOwner != 0 {
+			binary.LittleEndian.PutUint32(state.Document.World.Session.DiplomacyHeader[4:8], ex.DiplomacyOwner)
+		}
+		state.Document.World.Session.FlagA48 = ex.FlagA48
+		state.Document.World.Session.FlagA49 = ex.FlagA49
+		state.Document.World.Session.ValueA4C = ex.Counter
+		state.Document.World.Session.ValueB3B0 = ex.OutcomeMid
+	}
 	state.Document.World.Session.Won, state.Document.World.Session.Lost = ms.World.ScriptCounters()
 	for i := range state.Document.World.Session.Latches {
 		state.Document.World.Session.Latches[i] = 0

@@ -27,6 +27,7 @@ func (w *World) takeOffMap(i int) bool {
 		return false
 	}
 	w.unlinkActorTraversal(w.entities[i].ID)
+	w.releaseFootprint(i)
 	w.leavePresenceCells(i)
 	w.entities[i].OffMap = true
 	w.invalidateActorMotion(w.entities[i].ID, "native removal supersedes original cell membership")
@@ -151,7 +152,7 @@ func (w *World) placeAt(i int, x, y int32) bool {
 		return false
 	}
 	e := &w.entities[i]
-	e.X, e.Y = x, y
+	w.setActorCell(i, x, y)
 	w.invalidateActorMotion(e.ID, "native placement supersedes original movement")
 	e.clearStride()
 	// The placed body stands at its cell's centre; a known native position
@@ -165,6 +166,7 @@ func (w *World) placeAt(i int, x, y int32) bool {
 	e.OffMap = false
 	w.insertActorRuntimeID(e.ID)
 	w.enterPresenceCells(i)
+	w.syncFootprint(i)
 	return true
 }
 

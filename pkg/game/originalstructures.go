@@ -157,9 +157,12 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 				var ok bool
 				x.ID, ok = byKey[c.BuildingKey]
 				if !ok {
-					return fmt.Errorf("original structures: cell %04x has unresolved Building identity %#x", c.Cell, c.BuildingKey)
+					if !ms.World.UsesCellEntries() {
+						return fmt.Errorf("original structures: cell %04x has unresolved Building identity %#x", c.Cell, c.BuildingKey)
+					}
+				} else {
+					x.HasStructure = true
 				}
-				x.HasStructure = true
 			}
 			cells = append(cells, x)
 		}

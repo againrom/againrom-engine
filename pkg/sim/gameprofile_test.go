@@ -30,15 +30,15 @@ var gameProfileRows = map[string]gameProfileRow{
 	"first loaded decoded":          {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x9d503846558ecf57, stepped: 0x676af55d80577c88},
 	"first loaded script copy":      {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x9d503846558ecf57, stepped: 0x676af55d80577c88},
 	"first script copy":             {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x65b50eb30e0d455b, stepped: 0x35b5c02bdcd1d60f},
-	"first script copy other game":  {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x45f7647e8f50bb5e},
+	"first script copy other game":  {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x972a0840b637f80b},
 	"first start":                   {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x65b50eb30e0d455b, stepped: 0x35b5c02bdcd1d60f},
-	"second decoded":                {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x45f7647e8f50bb5e},
-	"second loaded":                 {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x687df14b7092c10b, stepped: 0x708458b0bd86fa95},
-	"second loaded decoded":         {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x687df14b7092c10b, stepped: 0x708458b0bd86fa95},
-	"second loaded script copy":     {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x687df14b7092c10b, stepped: 0x708458b0bd86fa95},
-	"second script copy":            {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x45f7647e8f50bb5e},
+	"second decoded":                {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x972a0840b637f80b},
+	"second loaded":                 {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x687df14b7092c10b, stepped: 0xf20f6dbe869e89ba},
+	"second loaded decoded":         {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x687df14b7092c10b, stepped: 0xf20f6dbe869e89ba},
+	"second loaded script copy":     {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x687df14b7092c10b, stepped: 0xf20f6dbe869e89ba},
+	"second script copy":            {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x972a0840b637f80b},
 	"second script copy other game": {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x65b50eb30e0d455b, stepped: 0x35b5c02bdcd1d60f},
-	"second start":                  {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x45f7647e8f50bb5e},
+	"second start":                  {second: true, native: false, route: "second", aim: "second", spell: 1, built: 0x1916bc2a70486da1, stepped: 0x972a0840b637f80b},
 }
 
 // gameProfileFixture is a hero and a hostile fighter two cells apart, each in

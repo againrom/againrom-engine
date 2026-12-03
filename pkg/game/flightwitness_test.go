@@ -24,14 +24,14 @@ var flightWitnessDigests = map[string]string{
 	"first/client-lightning":  "d5fc23b3b3c0a1cf",
 	"first/client-chain":      "0c9de92bd9ba1ec4",
 	"first/teleport-moved":    "2bb7fd4ab8154a58",
-	"second/shot":             "d95d23ef1a8f81b8",
-	"second/book":             "31616840ab79c322",
-	"second/staff":            "711b14c05065be5b",
-	"second/staged":           "f7e47378c74cb5b8",
-	"second/fire-ball":        "558d9ed2ef19404f",
-	"second/client-lightning": "34d1053bb5d7e59a",
-	"second/client-chain":     "0f278b7db209a004",
-	"second/teleport-moved":   "817ac0e05d0c4373",
+	"second/shot":             "28d74779d016a2d1",
+	"second/book":             "3a84d09066149ece",
+	"second/staff":            "8c01b3c57a381bd9",
+	"second/staged":           "769f29f882f12468",
+	"second/fire-ball":        "32f333fcfdd538bf",
+	"second/client-lightning": "0503af6954cc3fb6",
+	"second/client-chain":     "da4dde41eb7cc611",
+	"second/teleport-moved":   "0eee5c94ecb86458",
 }
 
 // The second game's release clock is profile data: the client's swing clock

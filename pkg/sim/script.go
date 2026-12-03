@@ -1068,6 +1068,10 @@ func (w *World) scriptPassObserved(tr *ScriptTrace, obs *castObs) {
 	} else {
 		w.setRegisterAt(tickReg, w.registerAt(tickReg)+1)
 	}
+	if w.game.sessionFields {
+		w.sessionExtras.Counter++
+		w.advanceSessionTimer()
+	}
 	if s == nil {
 		return
 	}

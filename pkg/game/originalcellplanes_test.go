@@ -60,8 +60,8 @@ func TestOriginalCellPlanes1115ParameterFailuresDoNotPartlyAdopt(t *testing.T) {
 	}
 }
 
-// A held document that carries saved area effects supplies the block rows the
-// cell planes need; one with no area effect leaves the World without planes.
+// A held document supplies the block rows for the cell planes whether or not
+// it carries saved area effects (R2-ENGINE-759).
 func TestOriginalCellPlanesHeldDocumentFollowsItsAreaEffects(t *testing.T) {
 	for _, effects := range []int{0, 1} {
 		f, _, _ := crossingCellOriginalDoor1115(t, false, false)
@@ -76,8 +76,8 @@ func TestOriginalCellPlanesHeldDocumentFollowsItsAreaEffects(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, present := ms.World.SavedCellPlanes()
-		if present != (effects > 0) {
-			t.Fatalf("%d area effects: planes present=%v", effects, present)
+		if !present {
+			t.Fatalf("%d area effects: planes present=%v, want true", effects, present)
 		}
 	}
 }

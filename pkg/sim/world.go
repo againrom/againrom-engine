@@ -2035,6 +2035,7 @@ type World struct {
 	// this package reads (SAV-SESS-031, docs/1130/story.md).
 	rawSessionHead [sessionRawHeadLen]byte
 	rawSessionMid  [sessionRawMidLen]byte
+	sessionExtras  SessionExtras
 
 	// THE SCRIPT'S TWO NEW KINDS OF STATE (0165). casts is the mission
 	// script's pending casts — the temporary casters instants 21 and 24
@@ -2123,6 +2124,7 @@ type World struct {
 	// 1131: the cell-record residue no earlier story carries in its own typed
 	// form (savedcellrecord.go).
 	savedCellRecords []SavedCellRecord
+	cellChain        []uint16
 
 	// 1132: the top-level SpellEffect-list graph no earlier story carries
 	// (savedspelleffect.go). DIV-938/DIV-939's own question — shared

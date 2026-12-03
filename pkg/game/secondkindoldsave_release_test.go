@@ -25,7 +25,7 @@ func withoutKindSection(t *testing.T, world []byte) []byte {
 		world = out
 		return true
 	}
-	for cut("SOW1") || cut("WRG1") {
+	for cut("R2M1") || cut("SOW1") || cut("WRG1") {
 	}
 	if !cut("AKW1") {
 		t.Fatalf("the World form does not end in a kind section")

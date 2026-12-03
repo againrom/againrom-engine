@@ -864,6 +864,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	w.rechargeStructures()
 	w.pruneStructureUses()
 	w.takePendingAttacks()
+	w.syncFootprints()
 
 	// One scratch for the whole tick, holding both planes. Per-unit scratch would
 	// allocate the map's size once per moving unit; planes on the world would be
@@ -884,6 +885,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	for i := range w.entities {
 		if i > 0 {
 			scratch.syncClaim(w, i-1)
+			w.syncFootprint(i - 1)
 		}
 		e := &w.entities[i]
 		if e.Alive() && !e.OffMap && w.runPrimaryCell(i) {
@@ -990,6 +992,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 					}
 				}
 			}
+			w.syncFootprint(i)
 			continue
 		}
 		// A computer player's actor at zero progress whose Group lies outside
@@ -1324,6 +1327,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 	}
 	w.syncCurrentActionCarriers()
+	w.syncFootprints()
 	w.presentAdmittedCasts()
 	w.produceFlights(obs)
 }
@@ -1565,6 +1569,7 @@ func (w *World) clearFelled(i int) {
 				w.joinDeadList(i)
 			}
 		}
+		w.syncFootprint(i)
 		w.clearInvalidTargetReferences(w.entities[i].ID)
 	}
 }
@@ -2044,6 +2049,9 @@ func (w *World) remove(gone []EntityID) bool {
 		})
 	}
 	for _, id := range gone {
+		if at := indexOfEntity(w.entities, id); at >= 0 {
+			w.releaseFootprint(at)
+		}
 		w.unlinkActorTraversal(id)
 		w.detachSavedProjectileTargets(id)
 		w.invalidateActorMotion(id, "native actor removal supersedes original movement")
@@ -2131,7 +2139,7 @@ func (w *World) payStride(s *routeScratch, i int) {
 	if e.Transit > 0 && !st.committed(int32(e.TransitTotal-e.Transit), int32(e.TransitTotal)) {
 		return
 	}
-	e.X, e.Y = st.ToX, st.ToY
+	w.setActorCell(i, st.ToX, st.ToY)
 	if e.Transit > 0 {
 		return
 	}
@@ -2140,6 +2148,7 @@ func (w *World) payStride(s *routeScratch, i int) {
 	} else if counted(e) {
 		s.addFootprint(w, e.Domain.layer(), e.TokenSize, st.FromX, st.FromY, -1)
 	}
+	w.syncFootprint(i)
 	w.stepCentred(i)
 }
 
@@ -2163,6 +2172,7 @@ func (w *World) advanceStep(scratch *routeScratch, i int, next cell, heldFirstCa
 	// unit resolved would route straight onto an occupied cell.
 	from := cell{x: e.X, y: e.Y}
 	facingBefore := e.Facing
+	w.syncFootprint(i)
 	if w.turnToStep(i, next.x, next.y) {
 		return stepTurned
 	}
@@ -2196,7 +2206,8 @@ func (w *World) advanceStep(scratch *routeScratch, i int, next cell, heldFirstCa
 	// without one has no crossing: it commits now and requests the entered
 	// footprint's traps now (MOVE-194).
 	if !e.stepping() {
-		e.X, e.Y = next.x, next.y
+		w.setActorCell(i, next.x, next.y)
+		w.syncFootprint(i)
 		w.requestFootprintCasts(i, e.X, e.Y)
 		w.stepCentred(i)
 	}

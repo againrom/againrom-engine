@@ -158,6 +158,7 @@ func (w *World) clearTerminalRegistry(ids map[EntityID]bool, keys map[uint32]boo
 		if w.savedCellPlanes != nil {
 			w.savedCellPlanes.Dynamic[cell] &^= mask
 		}
+		w.refreshCellEntry(cell)
 		if w.savedMotion != nil {
 			for i := range w.savedMotion.Blocks {
 				if w.savedMotion.Blocks[i].Cell == cell {

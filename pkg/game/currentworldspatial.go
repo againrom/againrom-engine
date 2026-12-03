@@ -138,7 +138,18 @@ func (b *generatedDocumentBuilder) currentActorCells(w *sim.World, m *alm.Map, s
 	for _, cell := range cells {
 		b.doc.World.Cells = append(b.doc.World.Cells, cell)
 	}
-	b.doc.World.Blocks = currentBlockPlaneDelta(planes, cells, clouds)
+	_, loadedPlanes := w.SavedCellPlanes()
+	var footprints map[uint16][2]uint32
+	if w.UsesCellEntries() {
+		footprints = worldCellFootprints(w, func(id sim.EntityID) uint32 {
+			if idx := indices[id]; idx != 0 {
+				v, _ := savedStructureValue(&b.doc.Objects[idx-1], "Identity")
+				return v
+			}
+			return 0
+		})
+	}
+	b.doc.World.Blocks = currentBlockPlaneDelta(planes, cells, clouds, w.UsesCellEntries(), loadedPlanes, footprints)
 	slices.SortFunc(b.doc.World.Cells, func(a, b sav.DocumentCellData) int { return int(a.Cell) - int(b.Cell) })
 	return nil
 }
@@ -372,6 +383,9 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 		v.LayerCount, v.Residue03 = row.LayerCount, row.Residue0
 		v.Residue32 = binary.LittleEndian.Uint16(row.Residue1[:])
 		v.GroundActor, v.AirActor, v.Layers = row.Ground.Key, row.Air.Key, row.SpellEffects
+		if v.Building == 0 && row.UnresolvedBuilding != 0 {
+			v.Building = row.UnresolvedBuilding
+		}
 		if row.Sack != 0 {
 			v.Sack = row.Sack
 		}
@@ -409,19 +423,89 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 			}
 		}
 	}
+	useFootprints := w.UsesCellEntries()
+	_, loadedPlanes := w.SavedCellPlanes()
+	var footprints map[uint16][2]uint32
+	if useFootprints {
+		actorKey := func(id sim.EntityID) uint32 {
+			for _, a := range b.state.Actors {
+				if a.EntityID == id && !a.Retired {
+					v, _ := savedStructureValue(&b.doc.Objects[a.ObjectIndex-1], "Identity")
+					return v
+				}
+			}
+			return 0
+		}
+		footprints = worldCellFootprints(w, actorKey)
+		for key, fp := range footprints {
+			if fp[0] != 0 || fp[1] != 0 {
+				cells[key] = cellAt(key)
+			}
+		}
+	}
 	recordCells := map[uint16]sav.DocumentCellData{}
 	for _, v := range cells {
 		b.doc.World.Cells = append(b.doc.World.Cells, v)
 		// TERR-PASS-051/SAV-BLOCK-011: bit5 marks a cell with a hash-table
 		// record (every sack, actor or Building cell has one); bit6/bit7 mark
 		// a ground or air occupant on the dynamic plane only.
-		if v.Sack != 0 || v.GroundActor != 0 || v.AirActor != 0 || v.Building != 0 || clouds[v.Cell] {
+		if v.Sack != 0 || v.GroundActor != 0 || v.AirActor != 0 || v.Building != 0 || clouds[v.Cell] ||
+			(useFootprints && (v.Operation != 0 || footprints[v.Cell][0] != 0 || footprints[v.Cell][1] != 0)) {
 			recordCells[v.Cell] = v
 		}
 	}
-	b.doc.World.Blocks = currentBlockPlaneDelta(planes, recordCells, clouds)
+	b.doc.World.Blocks = currentBlockPlaneDelta(planes, recordCells, clouds, useFootprints, loadedPlanes, footprints)
 	slices.SortFunc(b.doc.World.Cells, func(a, b sav.DocumentCellData) int { return int(a.Cell) - int(b.Cell) })
 	return nil
+}
+
+func worldCellFootprints(w *sim.World, actorKey func(sim.EntityID) uint32) map[uint16][2]uint32 {
+	out := map[uint16][2]uint32{}
+	mark := func(ax, ay int32, size uint8, layer int, key uint32) {
+		if key == 0 {
+			return
+		}
+		side := int32(max(uint8(1), size))
+		for y := int32(0); y < side; y++ {
+			for x := int32(0); x < side; x++ {
+				cell := uint16(ax+x) | uint16(ay+y)<<8
+				fp := out[cell]
+				if fp[layer] == 0 {
+					fp[layer] = key
+					out[cell] = fp
+				}
+			}
+		}
+	}
+	for _, e := range w.Entities() {
+		if !e.Alive() || e.OffMap {
+			continue
+		}
+		layer := 0
+		if e.Domain == sim.DomainAir {
+			layer = 1
+		}
+		key := actorKey(e.ID)
+		mark(e.X, e.Y, e.TokenSize, layer, key)
+		if target, ok := w.EntityFootprintTarget(e.ID); ok {
+			mark(target.X, target.Y, e.TokenSize, layer, key)
+		}
+	}
+	resolve := func(slot sim.SavedCellActorSlot) uint32 {
+		if slot.Bound {
+			if k := actorKey(slot.Entity); k != 0 {
+				return k
+			}
+		}
+		return slot.Key
+	}
+	for _, row := range w.SavedCellRecords() {
+		if !row.HasFootprints {
+			continue
+		}
+		out[row.Cell] = [2]uint32{resolve(row.FootGround), resolve(row.FootAir)}
+	}
+	return out
 }
 
 // currentBlockPlaneDelta is TERR-PASS-053/SAV-BLOCK-011's own writer: a row
@@ -433,24 +517,35 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 // ground/air occupant. It is never the map's own full per-cell census: the
 // array is a delta, and a plain terrain cell an ordinary LOAD already
 // ingests correctly stays unlisted, exactly as the original writer leaves it.
-func currentBlockPlaneDelta(planes *sim.SavedCellPlanes, record map[uint16]sav.DocumentCellData, clouds map[uint16]bool) []sav.BlockRecord {
+func currentBlockPlaneDelta(planes *sim.SavedCellPlanes, record map[uint16]sav.DocumentCellData, clouds map[uint16]bool, useFootprints, loadedPlanes bool, footprints map[uint16][2]uint32) []sav.BlockRecord {
 	const sweepStart, sweepLen = 0x0807, 0xe5e7
 	var out []sav.BlockRecord
 	for i := 0; i < sweepLen; i++ {
 		cell := uint16(sweepStart + i)
 		static, dynamic := planes.Static[cell], planes.Dynamic[cell]
-		if v, ok := record[cell]; ok {
-			static |= 0x20
-			if clouds[cell] && v.GroundActor|v.AirActor|v.Building|v.Sack == 0 {
-				dynamic |= 0x20
-			} else {
-				dynamic = static
-			}
-			if v.GroundActor != 0 {
-				dynamic |= 0x40
-			}
-			if v.AirActor != 0 {
-				dynamic |= 0x80
+		if !(useFootprints && loadedPlanes) {
+			if v, ok := record[cell]; ok {
+				static |= 0x20
+				if clouds[cell] && v.GroundActor|v.AirActor|v.Building|v.Sack == 0 {
+					dynamic |= 0x20
+				} else {
+					dynamic = static
+				}
+				if useFootprints {
+					if fp := footprints[cell]; fp[0] != 0 {
+						dynamic |= 0x40
+					}
+					if fp := footprints[cell]; fp[1] != 0 {
+						dynamic |= 0x80
+					}
+				} else {
+					if v.GroundActor != 0 {
+						dynamic |= 0x40
+					}
+					if v.AirActor != 0 {
+						dynamic |= 0x80
+					}
+				}
 			}
 		}
 		if dynamic <= 0x0f {

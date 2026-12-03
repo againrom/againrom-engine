@@ -232,10 +232,11 @@ func (w *World) relocateActor(i int, x, y int32, obs *castObs) bool {
 		return false
 	}
 	e := &w.entities[i]
-	e.X, e.Y = x, y
+	w.moveActorCell(i, x, y)
 	w.invalidateActorMotion(e.ID, "native teleport supersedes original movement")
 	e.clearStride()
 	e.dropWalk()
+	w.syncFootprint(i)
 	w.routes[i] = nil
 	obs.recordRelocation(*e, fromX, fromY)
 	return true

@@ -92,6 +92,7 @@ func (w *World) syncNativeActorCells(bindings map[EntityID]uint32) {
 		return
 	}
 	changed := false
+	var left []uint16
 	for i := range w.cellRecords {
 		c := &w.cellRecords[i]
 		for layer, slot := range []*SavedActorSlot{&c.Ground, &c.Air} {
@@ -110,10 +111,14 @@ func (w *World) syncNativeActorCells(bindings map[EntityID]uint32) {
 			changed = true
 			binary.LittleEndian.PutUint32(c.Payload[4+4*layer:], 0)
 			w.syncCurrentCellActor(c.Cell, layer, *slot)
+			left = append(left, c.Cell)
 			if !w.motionReservedByOther(e.ID, layer, int32(c.Cell&255), int32(c.Cell>>8)) {
 				w.savedCellPlanes.Dynamic[c.Cell] &^= 0x40 << layer
 			}
 		}
+	}
+	for _, key := range left {
+		w.refreshCellEntry(key)
 	}
 	for _, e := range w.entities {
 		if _, ok := actors[e.ID]; !ok || e.OffMap || keys[e.ID] == 0 && !native[e.ID] {
@@ -134,7 +139,11 @@ func (w *World) syncNativeActorCells(bindings map[EntityID]uint32) {
 			if slot.Key != 0 && slot.Key != want || slot.Key == 0 && slot.Bound && slot.Entity != e.ID {
 				return true
 			}
-			if slot.Bound && slot.Entity == e.ID && w.savedCellPlanes.Dynamic[key]&(0x20|0x40<<e.Domain.layer()) == 0x20|0x40<<e.Domain.layer() {
+			bits := byte(0x20 | 0x40<<e.Domain.layer())
+			if w.game.cellEntries {
+				bits = 0 // the footprints drive them
+			}
+			if slot.Bound && slot.Entity == e.ID && w.savedCellPlanes.Dynamic[key]&bits == bits {
 				return true
 			}
 			changed = true
@@ -142,6 +151,7 @@ func (w *World) syncNativeActorCells(bindings map[EntityID]uint32) {
 			binary.LittleEndian.PutUint32(c.Payload[4+4*e.Domain.layer():], slot.Key)
 			w.syncCurrentCellActor(key, e.Domain.layer(), *slot)
 			w.savedCellPlanes.Dynamic[key] |= 0x20 | 0x40<<e.Domain.layer()
+			w.refreshCellEntry(key)
 			return true
 		})
 	}

@@ -27,7 +27,12 @@ type SessionState struct {
 	RawHead        [rawHeadLen]byte
 	RawMid         [rawMidLen]byte
 	Diplomacy      []byte
+	DiplomacyOwner uint32
+	FlagA48        uint8
+	FlagA49        uint8
+	ValueA4C       uint32
 	Won, Lost      uint32
+	ValueB3B0      uint32
 	// Unheld counts the nonzero result slots past the hundred Registers
 	// hold. Only the second game's block has such slots (DIV-4170).
 	Unheld int
@@ -104,5 +109,11 @@ func (f *File) SessionState() (SessionState, error) {
 			out.Diplomacy[from*l.diplomacySide+to] = v
 		}
 	}
+	off := f.World.SessionOff
+	out.DiplomacyOwner = u32(f.Body, off+l.diplomacy-4)
+	out.FlagA48 = f.Body[off+l.won-6]
+	out.FlagA49 = f.Body[off+l.won-5]
+	out.ValueA4C = u32(f.Body, off+l.won-4)
+	out.ValueB3B0 = u32(f.Body, off+l.won+4)
 	return out, nil
 }

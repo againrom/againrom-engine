@@ -254,6 +254,14 @@ func projectSavedActorMotions(state *SnapshotSAVDocument, world *sim.World) erro
 	cells = documentCellKeys(cells, bindings, next.Objects)
 	last := make(map[uint16]int, len(next.World.Cells))
 	_, currentPlanes := world.SavedCellPlanes()
+	if currentPlanes && world.UsesCellEntries() {
+		next.World.Blocks = make([]sav.BlockRecord, 0, len(blocks))
+		for _, block := range blocks {
+			next.World.Blocks = append(next.World.Blocks, sav.BlockRecord{Cell: block.Cell, Dyn: block.Dyn, Static: block.Static})
+		}
+		*state.Document = next
+		return nil
+	}
 	if currentPlanes {
 		// Current node membership supersedes archive history. Remove every
 		// earlier overlay of a deleted key, or LOAD would resurrect it.

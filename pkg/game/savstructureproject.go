@@ -102,6 +102,17 @@ func projectSavedStructures(document *sav.DocumentData, world *sim.World) error 
 	for i, cell := range next.World.Cells {
 		last[cell.Cell] = i
 	}
+	var unresolved map[uint16]uint32
+	if world.UsesCellEntries() {
+		for _, rec := range world.SavedCellRecords() {
+			if rec.UnresolvedBuilding != 0 {
+				if unresolved == nil {
+					unresolved = map[uint16]uint32{}
+				}
+				unresolved[rec.Cell] = rec.UnresolvedBuilding
+			}
+		}
+	}
 	currentCells := make(map[uint16]bool, len(cells))
 	for i, cell := range cells {
 		currentCells[cell.Cell] = true
@@ -117,13 +128,15 @@ func projectSavedStructures(document *sav.DocumentData, world *sim.World) error 
 			}
 		} else if cell.ID != 0 {
 			return fmt.Errorf("saved SAV cell %04x has a non-null cleared binding", cell.Cell)
+		} else if world.UsesCellEntries() {
+			key = unresolved[cell.Cell]
 		}
 		next.World.Cells[index].Building = key
 		next.World.Cells[index].Cost = cell.BaselineCost
 		next.World.Cells[index].Static = cell.BaselineStatic
 	}
 	for key, index := range last {
-		if !currentCells[key] && next.World.Cells[index].Building != 0 {
+		if !currentCells[key] && next.World.Cells[index].Building != 0 && !(world.UsesCellEntries() && unresolved[key] == next.World.Cells[index].Building) {
 			return fmt.Errorf("saved SAV cell %04x has an unbound structure", key)
 		}
 	}

@@ -647,7 +647,7 @@ func (w *World) cellsOpen(s *routeScratch, self int, x, y int32, size uint8, rou
 		if route {
 			if key, ok := savedPlaneKey(cx, cy); ok && w.savedCellPlanes != nil {
 				mask := savedStaticMask(e.Domain)
-				if !own {
+				if !own && !w.ownsSavedFootprint(e.ID, layer, key) {
 					mask |= 0x40 << layer
 				}
 				if w.savedCellPlanes.Dynamic[key]&mask != 0 || e.Domain != DomainAir && w.grid[i]&blockMagicWall != 0 {
