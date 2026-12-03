@@ -40,7 +40,9 @@ func TestSavedSpellPathUsesSharedHelpers(t *testing.T) {
 		{"pkg/sim/spell.go", "w.ownerlessPointTarget("},
 		{"pkg/sim/savedspellgraph.go", "w.ownerlessPointTarget("},
 		{"pkg/sim/celleffect.go", "w.settleBlastLayers("},
-		{"pkg/sim/savedcontinuation.go", "w.settleBlastLayers("},
+		{"pkg/sim/savedcontinuation.go", "w.fireAreaBlast("},
+		{"pkg/sim/savedcontinuation.go", "w.pulseAreaCloud("},
+		{"pkg/sim/savedcontinuation.go", "w.paintAreaRingStage("},
 		{"pkg/sim/savedspellgraph.go", "applySavedDirectDamage("},
 		{"pkg/sim/savedcontinuation.go", "applySavedDirectDamage("},
 	} {
@@ -50,7 +52,7 @@ func TestSavedSpellPathUsesSharedHelpers(t *testing.T) {
 	}
 	for _, name := range []string{"pkg/sim/savedspellgraph.go", "pkg/sim/savedcontinuation.go"} {
 		s := src(name)
-		for _, copyOf := range []string{"pointEffectNeedsOwner(", "clearBlastLayers("} {
+		for _, copyOf := range []string{"pointEffectNeedsOwner(", "clearBlastLayers(", "cloudPulseCells(", "ringStageCells(", "blastCellsInMap("} {
 			if strings.Contains(s, copyOf) {
 				t.Errorf("%s holds its own copy of a shared rule: %s", name, copyOf)
 			}

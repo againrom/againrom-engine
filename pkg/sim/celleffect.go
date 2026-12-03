@@ -175,25 +175,17 @@ func (w *World) tickCellEffect(index int, obs *castObs) bool {
 	}
 	e.Remaining--
 	if rule, ok := w.findSpell(uint32(e.Spell)); ok {
-		if e.Current != nil {
-			rule.Radius = e.Current.Radius
-		}
 		switch e.Mode {
 		case areaModeCloud:
 			e.Phase++
 			if e.Remaining%cloudPulseTicks == 0 {
-				w.applyAreaCells(e, rule, w.cloudPulseCells(e.Key, w.spellArm(e.Spell), int32(rule.Radius)))
+				w.pulseAreaCloud(e, rule)
 			}
 		case areaModeRing:
 			e.Phase++
 			phase := int(e.Phase) - int(ringStageDelay(w.spellArm(e.Spell)))
 			if phase >= 0 && phase%3 == 0 {
-				stage := phase / 3
-				cells := w.ringStageCells(e, stage)
-				e.Cells = canonicalCells(cells)
-				obs.recordPaint(w, e, cells)
-				w.applyAreaCells(e, rule, cells)
-				if stage+1 >= ringStageCount(w.spellArm(e.Spell)) {
+				if w.paintAreaRingStage(&e, rule, phase/3, obs) {
 					w.clearAreaCells(e)
 					return false
 				}
@@ -202,6 +194,42 @@ func (w *World) tickCellEffect(index int, obs *castObs) bool {
 	}
 	w.effects[index] = e
 	return true
+}
+
+// areaRule gives the rule the area's own radius when it carries one.
+func areaRule(e cellEffect, rule SpellRule) SpellRule {
+	if e.Current != nil {
+		rule.Radius = e.Current.Radius
+	}
+	return rule
+}
+
+// pulseAreaCloud is one pulse of a cloud or wall.
+func (w *World) pulseAreaCloud(e cellEffect, rule SpellRule) {
+	rule = areaRule(e, rule)
+	w.applyAreaCells(e, rule, w.cloudPulseCells(e.Key, w.spellArm(e.Spell), int32(rule.Radius)))
+}
+
+// paintAreaRingStage paints and hits one stage and reports the last stage.
+func (w *World) paintAreaRingStage(e *cellEffect, rule SpellRule, stage int, obs *castObs) bool {
+	rule = areaRule(*e, rule)
+	cells := w.ringStageCells(*e, stage)
+	e.Cells = canonicalCells(cells)
+	obs.recordPaint(w, *e, cells)
+	w.applyAreaCells(*e, rule, cells)
+	return stage+1 >= ringStageCount(w.spellArm(e.Spell))
+}
+
+// fireAreaBlast is one blast centred on (x, y).
+func (w *World) fireAreaBlast(e *cellEffect, rule SpellRule, x, y int32) {
+	rule = areaRule(*e, rule)
+	cells := w.blastCellsInMap(x, y, int32(rule.Radius))
+	e.Cells = canonicalCells(cells)
+	w.settleBlastLayers(e, rule)
+	w.applyAreaCells(*e, rule, cells)
+	if rowIDBursts(e.Spell) {
+		w.releaseFireBallBursts(x, y, int32(rule.Radius), w.casterOwner(e.Caster, e.HasCaster))
+	}
 }
 
 // cloudPulseTicks is the period of a cloud's pulse, in ticks.
@@ -354,13 +382,7 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 		}
 	}
 	if mode == areaModeBlast {
-		cells := w.blastCellsInMap(x, y, int32(rule.Radius))
-		e.Cells = canonicalCells(cells)
-		w.settleBlastLayers(&e, rule)
-		w.applyAreaCells(e, rule, cells)
-		if rowIDBursts(rule.ID) {
-			w.releaseFireBallBursts(anchorX, anchorY, int32(rule.Radius), w.casterOwner(caster, hasCaster))
-		}
+		w.fireAreaBlast(&e, rule, x, y)
 		return true
 	}
 	if mode == areaModeRing {

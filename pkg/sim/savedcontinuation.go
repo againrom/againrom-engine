@@ -373,6 +373,15 @@ func (w *World) applySavedAreaPayload(d SavedAreaDriver, e SavedSpellEffect, cel
 	}
 }
 
+// savedAreaCell reads a saved record as an area; no payload applies nothing.
+func savedAreaCell(d SavedAreaDriver, e SavedSpellEffect) cellEffect {
+	current := &CurrentAreaPayload{Radius: e.AE48[1], Stopped: e.SE40 != 0}
+	if e.AE44 != nil {
+		current.Payload = *e.AE44
+	}
+	return cellEffect{Key: d.Key, Spell: d.Spell, Mode: d.Mode, Direction: e.AE48[2] >> 5, Remaining: e.AE4C, Current: current}
+}
+
 func (w *World) tickSavedArea(i int, obs *castObs) {
 	s := w.savedWorldEffects
 	d := &s.Areas[i]
@@ -384,6 +393,8 @@ func (w *World) tickSavedArea(i int, obs *castObs) {
 		w.retireSavedArea(i)
 		return
 	}
+	area := savedAreaCell(*d, *e)
+	rule, _ := w.findSpell(uint32(d.Spell))
 	switch d.Mode {
 	case areaModeCloud:
 		if e.AE48[0] == 0 {
@@ -395,8 +406,8 @@ func (w *World) tickSavedArea(i int, obs *castObs) {
 			return
 		}
 		e.AE4C--
-		if e.AE4C%16 == 0 {
-			w.applySavedAreaPayload(*d, *e, w.cloudPulseCells(d.Key, w.spellArm(d.Spell), int32(e.AE48[1])))
+		if e.AE4C%cloudPulseTicks == 0 {
+			w.pulseAreaCloud(area, rule)
 		}
 	case areaModeRing:
 		if e.AE4C > 0 {
@@ -404,27 +415,16 @@ func (w *World) tickSavedArea(i int, obs *castObs) {
 			return
 		}
 		e.AE4C = 2
-		native := cellEffect{Key: d.Key, Spell: d.Spell, Mode: areaModeRing, Direction: e.AE48[2] >> 5}
-		cells := w.ringStageCells(native, int(e.AE48[3]))
-		obs.recordPaint(w, native, cells)
-		w.applySavedAreaPayload(*d, *e, cells)
-		e.AE48[3]++
-		if int(e.AE48[3]) >= ringStageCount(w.spellArm(d.Spell)) {
+		if w.paintAreaRingStage(&area, rule, int(e.AE48[3]), obs) {
+			e.AE48[3]++
 			w.retireSavedArea(i)
+			return
 		}
+		e.AE48[3]++
 	case areaModeBlast:
 		x, y := keyCell(d.Key)
-		cells := w.blastCellsInMap(x, y, int32(e.AE48[1]))
-		if e.AE44 != nil {
-			area := cellEffect{Key: d.Key, Spell: d.Spell, Mode: areaModeBlast, Cells: canonicalCells(cells),
-				Current: &CurrentAreaPayload{Payload: *e.AE44}}
-			w.settleBlastLayers(&area, SpellRule{})
-		}
-		w.applySavedAreaPayload(*d, *e, cells)
+		w.fireAreaBlast(&area, rule, x, y)
 		w.retireSavedArea(i)
-		if rowIDBursts(d.Spell) {
-			w.releaseFireBallBursts(x, y, int32(e.AE48[1]), 0)
-		}
 	}
 }
 
