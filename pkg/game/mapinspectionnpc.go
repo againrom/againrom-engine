@@ -16,20 +16,43 @@ import (
 	"againrom/pkg/ui"
 )
 
+type npcChoiceKeep struct {
+	table    *mapload.Table
+	mod      *editorMod
+	mission  int
+	selector int
+	language string
+	records  int
+	lists    map[string][]ui.InspectionChoice
+}
+
 func (x *MapInspector) npcChoices(maxID int64, roles []heroRole) []ui.InspectionChoice {
-	var choices []ui.InspectionChoice
 	if x.table == nil {
-		return choices
+		return nil
 	}
-	for _, e := range x.table.NPCCatalog.Records() {
-		id := int64(e.ID)
-		if id < 0 || id > maxID && e.Mod == "" {
-			continue
+	k := &x.npcLists
+	selector, language := x.pageCode().Selector, ""
+	if x.archives != nil {
+		language = x.archives.Base.Profile.Language
+	}
+	records := len(x.table.NPCCatalog.Records())
+	if k.lists == nil || k.table != x.table || k.mod != x.mod || k.mission != x.identityMission || k.selector != selector || k.language != language || k.records != records {
+		*k = npcChoiceKeep{table: x.table, mod: x.mod, mission: x.identityMission, selector: selector, language: language, records: records, lists: map[string][]ui.InspectionChoice{}}
+	}
+	key := fmt.Sprint(maxID, roles)
+	list, ok := k.lists[key]
+	if !ok {
+		for _, e := range x.table.NPCCatalog.Records() {
+			id := int64(e.ID)
+			if id < 0 || id > maxID && e.Mod == "" {
+				continue
+			}
+			list = append(list, ui.InspectionChoice{Value: id, Label: fmt.Sprintf("%d: %s", id, x.inspectionUTF8(x.npcName(e, roles)))})
 		}
-		choices = append(choices, ui.InspectionChoice{Value: id, Label: fmt.Sprintf("%d: %s", id, x.inspectionUTF8(x.npcName(e, roles)))})
+		slices.SortFunc(list, func(a, b ui.InspectionChoice) int { return int(a.Value - b.Value) })
+		k.lists[key] = list
 	}
-	slices.SortFunc(choices, func(a, b ui.InspectionChoice) int { return int(a.Value - b.Value) })
-	return choices
+	return slices.Clone(list)
 }
 
 // editorSpeakers is the map at mission start as a dialogue's speaker

@@ -170,7 +170,7 @@ func (e *MapEditor) dockedToolbarLayout() popupLayout {
 	return popupLayout{Rect: bounds}
 }
 
-func (e *MapEditor) toolbarRect() image.Rectangle { return e.dockedToolbarLayout().Rect }
+func (e *MapEditor) toolbarRect() image.Rectangle { return e.barRectsOf().docked }
 
 func (e *MapEditor) toolbarSpec() (popupSpec, bool) {
 	if !e.toolbarFloats() || !e.toolbarOn() {

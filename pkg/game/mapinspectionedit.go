@@ -85,6 +85,7 @@ type mapInspectionEdits struct {
 	// another open map (Shown).
 	carried   int
 	dirtyKeep mapDirtyKeep
+	sameKeep  workspaceSameKeep
 	// modDir is the folder of the mod these edits belong to: the mod open
 	// when the map was opened or last saved into, empty for none.
 	modDir string
@@ -92,8 +93,28 @@ type mapInspectionEdits struct {
 }
 
 func (s *mapInspectionEdits) Dirty() bool {
-	return s.model != nil && (!bytes.Equal(s.saved, s.model.Bytes()) || s.TextsInside() != s.savedInside) || !sameWorkspace(s.savedWorkspace, s.workspaceImage)
+	return s.model != nil && (!bytes.Equal(s.saved, s.model.Bytes()) || s.TextsInside() != s.savedInside) || !s.workspaceSame()
 }
+
+func (s *mapInspectionEdits) workspaceSame() bool {
+	if len(s.savedWorkspace) == 0 || len(s.workspaceImage) == 0 {
+		return sameWorkspace(s.savedWorkspace, s.workspaceImage)
+	}
+	k := &s.sameKeep
+	if k.saved == &s.savedWorkspace[0] && k.image == &s.workspaceImage[0] && k.savedLen == len(s.savedWorkspace) && k.imageLen == len(s.workspaceImage) {
+		return k.same
+	}
+	same := sameWorkspace(s.savedWorkspace, s.workspaceImage)
+	*k = workspaceSameKeep{saved: &s.savedWorkspace[0], image: &s.workspaceImage[0], savedLen: len(s.savedWorkspace), imageLen: len(s.workspaceImage), same: same}
+	return same
+}
+
+type workspaceSameKeep struct {
+	saved, image       *byte
+	savedLen, imageLen int
+	same               bool
+}
+
 func (s *mapInspectionEdits) CanUndo() bool {
 	if s.workspaceHistory {
 		return len(s.undoWorkspace) > 0

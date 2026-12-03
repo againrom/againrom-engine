@@ -205,7 +205,7 @@ func TargetRect(nativeX, nativeY, nativeW, nativeH int, scale, originX, originY 
 // of the frame; it is never the background art, which the screen blend of
 // dst supplies (the package doc gives the colour space).
 func Composite(dst *image.RGBA, calls []text.DrawCall, scale, originX, originY float64) {
-	composite(dst, calls, scale, originX, originY, nil)
+	composite(dst, calls, scale, originX, originY, nil, nil)
 }
 
 // Cache keeps each glyph's resampled output across frames. The resample is
@@ -213,7 +213,13 @@ func Composite(dst *image.RGBA, calls []text.DrawCall, scale, originX, originY f
 // the dominant per-frame cost of the overlay: every frame redrew every
 // visible glyph from scratch. The zero value is ready to use.
 type Cache struct {
-	plans map[planKey][]planDot
+	plans   map[planKey][]planDot
+	rasters map[planKey]rasterEntry
+}
+
+type rasterEntry struct {
+	colours []color.RGBA
+	plan    []planDot
 }
 
 // cacheLimit bounds the plans a Cache holds; past it the cache starts over
@@ -221,11 +227,12 @@ type Cache struct {
 const cacheLimit = 2048
 
 type planKey struct {
-	g    *text.Glyph
-	c    color.RGBA
-	flat bool
-	tint color.RGBA
-	w, h int
+	g      *text.Glyph
+	c      color.RGBA
+	flat   bool
+	tint   color.RGBA
+	w, h   int
+	raster uint64
 }
 
 // planDot is one output pixel a glyph's resample paints, at its offset
@@ -243,10 +250,24 @@ func (c *Cache) Composite(dst *image.RGBA, calls []text.DrawCall, scale, originX
 	if c.plans == nil || len(c.plans) > cacheLimit {
 		c.plans = make(map[planKey][]planDot)
 	}
-	return composite(dst, calls, scale, originX, originY, c.plans)
+	if c.rasters == nil || len(c.rasters) > cacheLimit {
+		c.rasters = make(map[planKey]rasterEntry)
+	}
+	return composite(dst, calls, scale, originX, originY, c.plans, c.rasters)
 }
 
-func composite(dst *image.RGBA, calls []text.DrawCall, scale, originX, originY float64, plans map[planKey][]planDot) image.Rectangle {
+func colourHash(cs []color.RGBA) uint64 {
+	h := uint64(14695981039346656037)
+	for _, c := range cs {
+		h = (h ^ uint64(c.R)) * 1099511628211
+		h = (h ^ uint64(c.G)) * 1099511628211
+		h = (h ^ uint64(c.B)) * 1099511628211
+		h = (h ^ uint64(c.A)) * 1099511628211
+	}
+	return h
+}
+
+func composite(dst *image.RGBA, calls []text.DrawCall, scale, originX, originY float64, plans map[planKey][]planDot, rasters map[planKey]rasterEntry) image.Rectangle {
 	var dirty image.Rectangle
 	if dst == nil {
 		return dirty
@@ -268,10 +289,20 @@ func composite(dst *image.RGBA, calls []text.DrawCall, scale, originX, originY f
 		if !call.Clip.Empty() {
 			limit = rect.Intersect(TargetRect(call.Clip.Min.X, call.Clip.Min.Y, call.Clip.Dx(), call.Clip.Dy(), scale, originX, originY))
 		}
-		key := planKey{g, call.Color, call.Flat, call.Tint, dw, dh}
+		key := planKey{g, call.Color, call.Flat, call.Tint, dw, dh, 0}
 		plan, ok := plans[key]
 		if len(call.RasterColors) > 0 {
-			plan = rasterPlan(call, dw, dh)
+			if rasters == nil {
+				plan = rasterPlan(call, dw, dh)
+			} else {
+				rkey := planKey{g, call.Color, true, call.Tint, dw, dh, colourHash(call.RasterColors)}
+				if e, held := rasters[rkey]; held && slices.Equal(e.colours, call.RasterColors) {
+					plan = e.plan
+				} else {
+					plan = rasterPlan(call, dw, dh)
+					rasters[rkey] = rasterEntry{colours: slices.Clone(call.RasterColors), plan: plan}
+				}
+			}
 		} else if !ok {
 			plan = resamplePlan(g, call.Color, call.Flat, call.Tint, dw, dh)
 			if plans != nil {
@@ -860,9 +891,11 @@ func clipOf(call text.DrawCall, bounds image.Rectangle) image.Rectangle {
 // index is built on first use: a frame in which no glyph overlaps another
 // never pays for it.
 type owners struct {
-	list  []text.DrawCall
-	built int
-	cells map[image.Point]color.RGBA
+	list   []text.DrawCall
+	built  int
+	area   image.Rectangle
+	colour []color.RGBA
+	taken  []bool
 }
 
 // add records a kept glyph. Glyphs are added latest first, so the first
@@ -871,8 +904,9 @@ func (o *owners) add(call text.DrawCall) { o.list = append(o.list, call) }
 
 // at answers the colour the topmost kept glyph painted on p.
 func (o *owners) at(p image.Point, bounds image.Rectangle) (color.RGBA, bool) {
-	if o.built < len(o.list) && o.cells == nil {
-		o.cells = make(map[image.Point]color.RGBA)
+	if o.built < len(o.list) && (o.taken == nil || o.area != bounds) {
+		o.area, o.built = bounds, 0
+		o.colour, o.taken = make([]color.RGBA, bounds.Dx()*bounds.Dy()), make([]bool, bounds.Dx()*bounds.Dy())
 	}
 	for ; o.built < len(o.list); o.built++ {
 		call := o.list[o.built]
@@ -882,17 +916,26 @@ func (o *owners) at(p image.Point, bounds image.Rectangle) (color.RGBA, bool) {
 				continue
 			}
 			r := block(call, n, clip)
+			var ink color.RGBA
+			inked := false
 			for y := r.Min.Y; y < r.Max.Y; y++ {
+				row := (y-bounds.Min.Y)*bounds.Dx() - bounds.Min.X
 				for x := r.Min.X; x < r.Max.X; x++ {
-					if _, taken := o.cells[image.Pt(x, y)]; !taken {
-						o.cells[image.Pt(x, y)] = call.NativeColor(px.Level, n)
+					if !o.taken[row+x] {
+						if !inked {
+							ink, inked = call.NativeColor(px.Level, n), true
+						}
+						o.taken[row+x], o.colour[row+x] = true, ink
 					}
 				}
 			}
 		}
 	}
-	c, ok := o.cells[p]
-	return c, ok
+	if !p.In(o.area) || o.taken == nil {
+		return color.RGBA{}, false
+	}
+	i := (p.Y-o.area.Min.Y)*o.area.Dx() + p.X - o.area.Min.X
+	return o.colour[i], o.taken[i]
 }
 
 // Erase puts back, in frame, the cells every kept glyph painted, from what

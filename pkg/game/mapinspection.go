@@ -75,7 +75,8 @@ type MapInspector struct {
 	guestNumber     *int
 	// npcRows holds the Humans row name of each npc record, built once per
 	// table and mission (npcRowName).
-	npcRows npcRowCache
+	npcRows  npcRowCache
+	npcLists npcChoiceKeep
 	// speakerPictures and speakerFigures are the speaker list's class
 	// portraits by address and composed figures by figure and worn set.
 	speakerPictures map[string]*image.RGBA

@@ -86,6 +86,7 @@ type editorChrome struct {
 	graphKept              graphKeep   // the canvas built of the graph page last drawn
 	graphBuilds            int         // the canvases built, for the tests that count them
 	wrapKept               wrapKept    // the mod window's notes and captions, broken to their width
+	barRects               barRectsKeep
 	graphEdit, graphLink   bool
 	graphAdd               bool
 	graphMission           int
@@ -172,7 +173,36 @@ func (e *MapEditor) barRowHeight() int {
 }
 
 func (e *MapEditor) barHeight() int {
-	return e.topBarLayout().Rect.Dy()
+	return e.barRectsOf().top.Dy()
+}
+
+type barRectsKey struct {
+	window     image.Point
+	font, body *text.Font
+	book       words.Book
+	hasBook    bool
+	tabs       bool
+	floats     bool
+	hidden     bool
+	tools      int
+}
+
+type barRectsKeep struct {
+	key         barRectsKey
+	held        bool
+	top, docked image.Rectangle
+}
+
+func (e *MapEditor) barRectsOf() *barRectsKeep {
+	key := barRectsKey{window: e.window, font: e.font, body: e.bodyFont(), book: e.book, hasBook: e.hasBook,
+		tabs: len(e.openMaps) >= 2, floats: e.toolbarFloats(), hidden: !e.toolbarOn(), tools: len(toolButtons)}
+	k := &e.barRects
+	if !k.held || k.key != key {
+		*k = barRectsKeep{key: key, held: true}
+		k.top = e.topBarLayout().Rect
+		k.docked = e.dockedToolbarLayout().Rect
+	}
+	return k
 }
 
 // mapArea is the window rectangle the map fills: the window between the
@@ -2200,7 +2230,7 @@ func (e *MapEditor) chromeHitBuilt(p image.Point) editorPopupID {
 	if _, ok := e.areaLabelAt(p); ok && e.pick == pickNone && !e.blocksCanvas() {
 		return popArea
 	}
-	if p.In(e.topBarLayout().Rect) {
+	if p.In(e.barRectsOf().top) {
 		return popBar
 	}
 	if p.In(e.mapTabsRect()) {

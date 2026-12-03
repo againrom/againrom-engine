@@ -29,6 +29,7 @@ type CutsceneBank struct {
 	known               bool
 	once                sync.Once
 	index               *vfs.FS
+	sizes               map[string]int64
 	err                 error
 	logos               *CutsceneBank
 }
@@ -89,6 +90,15 @@ func (b *CutsceneBank) open() error {
 			return
 		}
 		b.index, b.err = vfs.OpenFileBacked([]string{path}, nil)
+		if b.err == nil {
+			entries := b.index.Entries()
+			b.sizes = make(map[string]int64, len(entries))
+			for _, e := range entries {
+				if _, dup := b.sizes[e.Address]; !dup {
+					b.sizes[e.Address] = int64(e.Size)
+				}
+			}
+		}
 	})
 	return b.err
 }
@@ -119,12 +129,9 @@ func (b *CutsceneBank) find(name string) (*CutsceneBank, string, error) {
 		return nil, "", err
 	}
 	address := b.archive + "/" + name
-	for _, e := range b.index.Entries() {
-		if e.Address != address {
-			continue
-		}
-		if e.Size <= 0 || e.Size > video.MaxMediaBytes {
-			return nil, "", fmt.Errorf("video: media size %d outside permitted range", e.Size)
+	if size, ok := b.sizes[address]; ok {
+		if size <= 0 || size > video.MaxMediaBytes {
+			return nil, "", fmt.Errorf("video: media size %d outside permitted range", size)
 		}
 		return b, address, nil
 	}

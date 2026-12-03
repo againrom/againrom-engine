@@ -62,6 +62,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] Map editor: the mod window's Campaign graph page with a mission form open answers faster: typing a digit, choosing a companion, panning and scrolling no longer rebuild the form and the campaign data several times per frame, and an idle frame is cheaper.
 - [ROM1] On the campaign graph you can drag an added mission between two others, change its number, or remove it while keeping its map. A numbered map such as 11.almx can go straight after mission 10.
 
 - [BASE] Map editor: the mod window (W) now opens on a start screen that creates a new mod directly in the mods folder or opens any mod there, edits mod folders in place, offers to unpack packed .res mods, shows each text field as one input in the editor's own language, leaving translation for later and loading a mod with texts in one language in every game language, and shows load errors and warnings in the status line instead of separate Overview and Texts tabs.
