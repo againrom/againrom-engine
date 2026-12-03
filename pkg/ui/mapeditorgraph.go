@@ -943,7 +943,7 @@ func (e *MapEditor) graphPan(d image.Point) {
 	}
 	l := layoutPopup(s, e.font, e.bodyFont())
 	room, at := s.Canvas.Sheet.Sub(l.Canvas.Size()), l.CanvasAt.Add(d)
-	e.graphAt = image.Pt(max(0, min(at.X, room.X)), max(0, min(at.Y, room.Y)))
+	e.graphAt, e.canvasMoved = image.Pt(max(0, min(at.X, room.X)), max(0, min(at.Y, room.Y))), true
 }
 
 // graphShown reports W open on its graph page.

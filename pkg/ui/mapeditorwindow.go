@@ -82,10 +82,15 @@ type editorChrome struct {
 	scroll                 editorScroll
 	objectTop              int
 	graphAt, graphFrom     image.Point // the graph sheet's point W shows, and where a drag last held it
-	graphHeld              bool        // a drag holds the graph's sheet
-	graphKept              graphKeep   // the canvas built of the graph page last drawn
-	graphBuilds            int         // the canvases built, for the tests that count them
-	wrapKept               wrapKept    // the mod window's notes and captions, broken to their width
+	canvasMoved            bool        // the graph canvas moved since the chrome was last composed
+	chromeObj              chromeObject
+	chromeWhole            bool // the chrome is always composed whole, never in a region
+	chromeCanvasFrames     int
+	chromePartFrames       int
+	graphHeld              bool      // a drag holds the graph's sheet
+	graphKept              graphKeep // the canvas built of the graph page last drawn
+	graphBuilds            int       // the canvases built, for the tests that count them
+	wrapKept               wrapKept  // the mod window's notes and captions, broken to their width
 	barRects               barRectsKeep
 	graphEdit, graphLink   bool
 	graphAdd               bool
@@ -1786,6 +1791,7 @@ func (e *MapEditor) ChromeImage() *image.RGBA {
 // that float over the map are left out: the docked panels, the bar and the
 // strip are drawn as they are, and chromeFaded draws the floating windows.
 func (e *MapEditor) chromeCompose(fade bool) *image.RGBA {
+	e.chromeObj = chromeObject{}
 	e.chromeWindows = e.chromeWindows[:0]
 	e.tip.windows = e.tip.windows[:0]
 	pic := e.chromeBlank()
@@ -1840,6 +1846,7 @@ func (e *MapEditor) drawFloating(pic *image.RGBA) {
 		case popObject:
 			if s, _, ok := e.objectSpec(); ok {
 				e.drawWindow(pic, s)
+				e.noteObject(s)
 				e.drawObjectFigure(pic, s)
 				e.drawCarry(pic, s)
 			}
@@ -2082,7 +2089,7 @@ func (e *MapEditor) statusParts(note string) []string {
 // drawChrome uploads the chrome over screen and reports the text calls the
 // smoothed overlay draws.
 func (e *MapEditor) drawChrome(screen *ebiten.Image) []text.DrawCall {
-	pic, blit, calls, kept := e.chromePicture()
+	pic, blit, calls, kept, step := e.chromePicture()
 	log := &pixelLog{}
 	log.reset(screen.Bounds())
 	log.over(pic, image.Point{})
@@ -2090,35 +2097,76 @@ func (e *MapEditor) drawChrome(screen *ebiten.Image) []text.DrawCall {
 	e.textLayers = append(e.textLayers, textLayer{calls, screen.Bounds(), log})
 	e.textCaptured, e.textKept = len(calls), len(kept)
 	ensureLayerImage(&e.chromeImage, pic.Bounds().Size())
-	if e.chromeUploaded != blit || e.chromeUploadedTo != e.chromeImage {
+	switch {
+	case e.chromeUploadedTo == e.chromeImage && step.gen != 0 && step.gen == e.chromeUploadedGen:
+	case e.chromeUploadedTo == e.chromeImage && step.gen != 0 && step.from == e.chromeUploadedGen && !step.dirty.Empty():
+		uploadRect(e.chromeImage, blit, step.dirty, &e.chromeScratch)
+	default:
 		e.chromeImage.WritePixels(blit.Pix)
-		e.chromeUploaded, e.chromeUploadedTo = blit, e.chromeImage
 	}
+	e.chromeUploadedTo, e.chromeUploadedGen = e.chromeImage, step.gen
+	e.chromeStep = step
 	screen.DrawImage(e.chromeImage, &ebiten.DrawImageOptions{})
 	return kept
 }
 
+// chromeStep names the settled text a chromePicture holds (gen, 0 for none)
+// and the generation it differs from only inside dirty (from).
+type chromeStep struct {
+	gen, from uint64
+	dirty     image.Rectangle
+}
+
 // chromePicture is the chrome as composed, the picture uploaded after the
 // smoothed text's cells are settled, every captured text call and the calls
-// the overlay draws.
-func (e *MapEditor) chromePicture() (pic, blit *image.RGBA, calls, kept []text.DrawCall) {
+// the overlay draws. A composition that differs only in a region is settled
+// there alone.
+func (e *MapEditor) chromePicture() (pic, blit *image.RGBA, calls, kept []text.DrawCall, step chromeStep) {
+	e.specKeep = specKeep{on: true}
+	defer func() { e.specKeep = specKeep{} }()
 	if !e.textSmoothingEnabled {
 		pic = e.ChromeImage()
-		return pic, pic, nil, nil
+		return pic, pic, nil, nil, chromeStep{}
 	}
 	fade := e.dragFades()
+	c := &e.chromeSettled
+	if e.canvasMoved {
+		e.canvasMoved = false
+		if pic, blit, calls, kept, step, ok := e.chromeCanvas(); ok {
+			return pic, blit, calls, kept, step
+		}
+	}
 	calls = text.Record(func() { pic = e.chromeCompose(fade) })
 	if fade {
-		e.chromeSettled = chromeSettled{}
-	} else if c := &e.chromeSettled; c.pic != nil && c.pic.Rect == pic.Rect && bytes.Equal(c.pic.Pix, pic.Pix) && sameCalls(c.calls, calls, true) {
-		// The composition is the one already settled: its settled upload and
-		// kept text are the answer, and this picture is free for the next frame.
-		e.chromeSpare = pic
-		return c.pic, c.blit, c.calls, c.kept
+		e.dropSettled()
+	} else if c.pic != nil && c.pic.Rect == pic.Rect {
+		region := diffRect(c.pic, pic)
+		grown, hashes, ok := textsmooth.Grow(c.settled, calls, region)
+		if ok && grown.Empty() {
+			// The composition is the one already settled: its settled upload and
+			// kept text are the answer, and this picture is free for the next frame.
+			e.chromeRelease(pic)
+			e.chromeObj.gen = c.gen
+			return c.pic, c.blit, c.calls, c.kept, chromeStep{gen: c.gen}
+		}
+		if ok {
+			settled, within := textsmooth.Resettle(c.settled, calls, hashes, pic, grown)
+			copyRect(c.blit, pic, grown)
+			textsmooth.Erase(c.blit, within)
+			from := c.gen
+			e.chromeRelease(c.pic)
+			e.chromePartFrames++
+			*c = chromeSettled{pic: pic, blit: c.blit, calls: calls, kept: text.MarkErased(settled.Kept()), settled: settled, gen: e.chromeGen + 1}
+			e.chromeGen++
+			e.chromeObj.gen = c.gen
+			return c.pic, c.blit, calls, c.kept, chromeStep{gen: c.gen, from: from, dirty: grown}
+		}
 	}
-	blit = image.NewRGBA(pic.Bounds())
-	copy(blit.Pix, pic.Pix)
-	kept = textsmooth.Settle(blit, calls)
+	blit = e.chromeCopy(pic)
+	settled, keptCalls := textsmooth.Judge(pic, calls)
+	settled.Hashes = textsmooth.Hashes(calls)
+	textsmooth.Erase(blit, keptCalls)
+	kept = keptCalls
 	composed := len(e.chromeWindows)
 	if layer := e.chromeFaded(); layer != nil {
 		// The faded windows lie over every call the chrome captured.
@@ -2132,32 +2180,106 @@ func (e *MapEditor) chromePicture() (pic, blit *image.RGBA, calls, kept []text.D
 	}
 	kept = text.MarkErased(kept)
 	if !fade {
-		e.chromeSettled = chromeSettled{pic: pic, blit: blit, calls: calls, kept: kept}
+		e.dropSettled()
+		e.chromeGen++
+		*c = chromeSettled{pic: pic, blit: blit, calls: calls, kept: kept, settled: settled, gen: e.chromeGen}
+		e.chromeObj.gen = c.gen
+		return pic, blit, calls, kept, chromeStep{gen: c.gen}
 	}
-	return pic, blit, calls, kept
+	return pic, blit, calls, kept, chromeStep{}
 }
 
 // chromeSettled is the last composition chromePicture settled: the picture
 // and the text calls it was composed from, the upload and the kept text it
-// settled to. A composition that equals it is not settled again.
+// settled to, and what each call settled to. A composition that equals it is
+// not settled again, and one that differs in a region is settled there only.
 type chromeSettled struct {
 	pic, blit *image.RGBA
 	calls     []text.DrawCall
 	kept      []text.DrawCall
+	settled   textsmooth.Settled
+	gen       uint64
 }
 
-// chromeBlank is a transparent window-size picture to compose the chrome on:
-// the picture of an unchanged frame, which nothing else holds, when there is
-// one.
-func (e *MapEditor) chromeBlank() *image.RGBA {
-	r := image.Rect(0, 0, e.window.X, e.window.Y)
-	if spare := e.chromeSpare; spare != nil && spare.Rect == r {
-		e.chromeSpare = nil
-		clear(spare.Pix)
-		return spare
+// dropSettled forgets the settled composition, keeping its pictures.
+func (e *MapEditor) dropSettled() {
+	c := &e.chromeSettled
+	e.chromeRelease(c.pic)
+	e.chromeRelease(c.blit)
+	*c = chromeSettled{}
+}
+
+// chromePoolMax is how many pictures of the chrome's size are kept to
+// compose on and settle into.
+const chromePoolMax = 4
+
+// chromeRelease keeps picture p for a later frame.
+func (e *MapEditor) chromeRelease(p *image.RGBA) {
+	if p != nil && len(e.chromePool) < chromePoolMax {
+		e.chromePool = append(e.chromePool, p)
 	}
-	e.chromeSpare = nil
+}
+
+// chromeTake is a kept picture of rectangle r with whatever it held, or a
+// new one.
+func (e *MapEditor) chromeTake(r image.Rectangle) *image.RGBA {
+	for len(e.chromePool) > 0 {
+		p := e.chromePool[len(e.chromePool)-1]
+		e.chromePool = e.chromePool[:len(e.chromePool)-1]
+		if p.Rect == r {
+			return p
+		}
+	}
 	return image.NewRGBA(r)
+}
+
+func (e *MapEditor) chromeCopy(pic *image.RGBA) *image.RGBA {
+	blit := e.chromeTake(pic.Rect)
+	copy(blit.Pix, pic.Pix)
+	return blit
+}
+
+// chromeBlank is a transparent window-size picture to compose the chrome on.
+func (e *MapEditor) chromeBlank() *image.RGBA {
+	p := e.chromeTake(image.Rect(0, 0, e.window.X, e.window.Y))
+	clear(p.Pix)
+	return p
+}
+
+// diffRect is the smallest rectangle outside which a and b, pictures of one
+// size, hold the same pixels; empty when they are equal.
+func diffRect(a, b *image.RGBA) image.Rectangle {
+	r := image.Rectangle{}
+	w := 4 * a.Rect.Dx()
+	for y := 0; y < a.Rect.Dy(); y++ {
+		ra, rb := a.Pix[y*a.Stride:y*a.Stride+w], b.Pix[y*b.Stride:y*b.Stride+w]
+		if bytes.Equal(ra, rb) {
+			continue
+		}
+		lo := 0
+		for ra[lo] == rb[lo] {
+			lo++
+		}
+		hi := w - 1
+		for ra[hi] == rb[hi] {
+			hi--
+		}
+		row := image.Rect(a.Rect.Min.X+lo/4, a.Rect.Min.Y+y, a.Rect.Min.X+hi/4+1, a.Rect.Min.Y+y+1)
+		if r.Empty() {
+			r = row
+		} else {
+			r = r.Union(row)
+		}
+	}
+	return r
+}
+
+// copyRect copies rectangle r of src over the same rectangle of dst.
+func copyRect(dst, src *image.RGBA, r image.Rectangle) {
+	r = r.Intersect(dst.Rect).Intersect(src.Rect)
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		copy(dst.Pix[dst.PixOffset(r.Min.X, y):dst.PixOffset(r.Max.X, y)], src.Pix[src.PixOffset(r.Min.X, y):src.PixOffset(r.Max.X, y)])
+	}
 }
 
 // chromeHit is the foremost chrome part under p. Within a hover sample (chromePointer)

@@ -327,14 +327,22 @@ func Append(calls []DrawCall, dx, dy int) {
 // recordUnder snapshots the destination cells g will replace at (x, y).
 func recordUnder(dst *image.RGBA, g *Glyph, x, y int) []color.RGBA {
 	under := make([]color.RGBA, len(g.Pixels))
-	b := dst.Bounds()
-	for i, p := range g.Pixels {
-		if !p.Painted || g.Width == 0 {
+	if g.Width <= 0 {
+		return under
+	}
+	b := dst.Rect
+	for row := 0; row*g.Width < len(g.Pixels); row++ {
+		at := y + row
+		if at < b.Min.Y || at >= b.Max.Y {
 			continue
 		}
-		at := image.Pt(x+i%g.Width, y+i/g.Width)
-		if at.In(b) {
-			under[i] = dst.RGBAAt(at.X, at.Y)
+		first := row * g.Width
+		for i, p := range g.Pixels[first:min(first+g.Width, len(g.Pixels))] {
+			if px := x + i; p.Painted && px >= b.Min.X && px < b.Max.X {
+				o := dst.PixOffset(px, at)
+				s := dst.Pix[o : o+4 : o+4]
+				under[first+i] = color.RGBA{R: s[0], G: s[1], B: s[2], A: s[3]}
+			}
 		}
 	}
 	return under

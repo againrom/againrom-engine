@@ -10,13 +10,13 @@ import (
 // settled again: the second call answers the first call's upload.
 func TestMapEditorChromeSettledOnceWhileUnchanged(t *testing.T) {
 	e, _ := selectedTextEditor(t, panelFont(), image.Pt(1280, 800))
-	_, first, calls, _ := e.chromePicture()
+	_, _, calls, _, first := e.chromePicture()
 	if len(calls) == 0 {
 		t.Fatal("fixture chrome captured no text")
 	}
 	for range 3 {
-		_, again, _, _ := e.chromePicture()
-		if again != first {
+		_, _, _, _, again := e.chromePicture()
+		if again.gen != first.gen {
 			t.Fatal("an unchanged chrome was settled again")
 		}
 	}
@@ -58,11 +58,11 @@ func TestMapEditorChromeSettledAgainOnEachChange(t *testing.T) {
 			}
 		}},
 	}
-	_, last, _, _ := e.chromePicture()
+	_, _, _, _, last := e.chromePicture()
 	for _, c := range changes {
 		c.do()
-		pic, blit, _, _ := e.chromePicture()
-		if blit == last {
+		pic, _, _, _, step := e.chromePicture()
+		if step.gen == last.gen {
 			t.Fatalf("%s: the chrome was not settled again", c.name)
 		}
 		fresh := e.ChromeImage()
@@ -70,11 +70,11 @@ func TestMapEditorChromeSettledAgainOnEachChange(t *testing.T) {
 			t.Fatalf("%s: the chrome is not what a fresh composition draws", c.name)
 		}
 		assertEditorPanelUpload(t, e, size.Y)
-		_, again, _, _ := e.chromePicture()
-		if again != blit {
+		_, _, _, _, again := e.chromePicture()
+		if again.gen != step.gen {
 			t.Fatalf("%s: the changed chrome was settled twice", c.name)
 		}
-		last = blit
+		last = step
 	}
 }
 

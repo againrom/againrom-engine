@@ -28,6 +28,17 @@ func (e *MapEditor) resizable(id editorPopupID) bool {
 
 // listSpec is the list popup as data, at the size it was dragged to.
 func (e *MapEditor) listSpec() (popupSpec, bool) {
+	if k := &e.specKeep; k.on {
+		if !k.listSet {
+			k.list, k.listOK = e.listSpecBuilt()
+			k.listSet = true
+		}
+		return k.list, k.listOK
+	}
+	return e.listSpecBuilt()
+}
+
+func (e *MapEditor) listSpecBuilt() (popupSpec, bool) {
 	e.dropForeignSize(popList, e.windowKey(popList, ""))
 	s, ok := e.listSpecBase()
 	if !ok {
@@ -58,6 +69,17 @@ func (e *MapEditor) listSpec() (popupSpec, bool) {
 // objectSpec is the selected record's popup as data, at the size it was
 // dragged to, and the reference each link row opens.
 func (e *MapEditor) objectSpec() (popupSpec, []int, bool) {
+	if k := &e.specKeep; k.on {
+		if !k.set {
+			k.s, k.links, k.ok = e.objectSpecBuilt()
+			k.set = true
+		}
+		return k.s, k.links, k.ok
+	}
+	return e.objectSpecBuilt()
+}
+
+func (e *MapEditor) objectSpecBuilt() (popupSpec, []int, bool) {
 	s, links, ok := e.objectSpecBase()
 	e.slackSpec(popObject, &s)
 	if !ok {

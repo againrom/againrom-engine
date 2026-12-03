@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"unicode/utf8"
 )
 
@@ -241,11 +242,39 @@ func encodeInstallRunes(s string, selector int, fallback bool) []byte {
 // codec's Substitute policy draws '?' for a rune with no byte or a byte that
 // draws another letter. Other selectors encode as before.
 func EncodeHostText(s string, selector int) string {
-	if locale.FontRemaps(selector) {
-		s = plainForm(s)
+	k := hostTextKey{s, selector}
+	hostTexts.Lock()
+	b, ok := hostTexts.m[k]
+	hostTexts.Unlock()
+	if ok {
+		return b
 	}
-	b, _ := textinput.EncodeText(s, selector, textinput.Substitute)
+	t := s
+	if locale.FontRemaps(selector) {
+		t = plainForm(t)
+	}
+	b, _ = textinput.EncodeText(t, selector, textinput.Substitute)
+	hostTexts.Lock()
+	if len(hostTexts.m) >= hostTextKept {
+		clear(hostTexts.m)
+	}
+	hostTexts.m[k] = b
+	hostTexts.Unlock()
 	return b
+}
+
+// hostTexts keeps the texts EncodeHostText encoded last: the editor asks for
+// the same labels every time it builds a form.
+var hostTexts = struct {
+	sync.Mutex
+	m map[hostTextKey]string
+}{m: map[hostTextKey]string{}}
+
+const hostTextKept = 4096
+
+type hostTextKey struct {
+	s        string
+	selector int
 }
 
 // ModTextDropped reports the first rune of a mod's text file that the base

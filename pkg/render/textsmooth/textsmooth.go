@@ -415,12 +415,7 @@ func blendPixel(dst *image.RGBA, x, y int, c color.RGBA, alpha float64) {
 // place fails the test and stays baked, pixel-exact. Repeated identical draws
 // are kept once. frame is modified in place.
 func Settle(frame *image.RGBA, calls []text.DrawCall) []text.DrawCall {
-	kept, _ := Decide(calls, frame.Bounds(), func(x, y int, want color.RGBA) Verdict {
-		if frame.RGBAAt(x, y) == want {
-			return Matches
-		}
-		return Differs
-	})
+	_, kept := Judge(frame, calls)
 	Erase(frame, kept)
 	return kept
 }

@@ -16,6 +16,12 @@ import (
 
 func graphFormState(t *testing.T) (*ui.MapEditor, *mapInspectionEdits) {
 	t.Helper()
+	return graphFormStateIn(t, "")
+}
+
+// graphFormStateIn is graphFormState over the mod in dir, a new one for "".
+func graphFormStateIn(t *testing.T, dir string) (*ui.MapEditor, *mapInspectionEdits) {
+	t.Helper()
 	firstgame.SkipOnSecondGame(t)
 	root := os.Getenv("AGAINROM_ASSETS")
 	if root == "" {
@@ -35,7 +41,9 @@ func graphFormState(t *testing.T) (*ui.MapEditor, *mapInspectionEdits) {
 			break
 		}
 	}
-	dir := fileFormMod(t, map[string][]byte{"10.almx": graphExtendedMap(t), "11.almx": graphExtendedMap(t), "12.almx": graphExtendedMap(t)})
+	if dir == "" {
+		dir = fileFormMod(t, map[string][]byte{"10.almx": graphExtendedMap(t), "11.almx": graphExtendedMap(t), "12.almx": graphExtendedMap(t)})
+	}
 	if err := workspaceField(e, "package", 0, dir); err != nil {
 		t.Fatal(err)
 	}

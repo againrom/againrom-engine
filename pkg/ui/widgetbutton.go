@@ -270,12 +270,17 @@ func drawPushButton(dst *image.RGBA, f *text.Font, b pushButton) {
 			}
 			c.Under = make([]color.RGBA, len(c.Glyph.Pixels))
 			c.RasterColors = make([]color.RGBA, len(c.Glyph.Pixels))
+			var shades [256]color.RGBA
+			var known [256]bool
 			for n, p := range c.Glyph.Pixels {
 				at := image.Pt(c.X+n%c.Glyph.Width, c.Y+n/c.Glyph.Width)
-				shade := c.CellColor(p.Level)
-				if !c.Flat {
-					shade = quantize(shade)
+				if !known[p.Level] {
+					shades[p.Level], known[p.Level] = c.CellColor(p.Level), true
+					if !c.Flat {
+						shades[p.Level] = quantize(shades[p.Level])
+					}
 				}
+				shade := shades[p.Level]
 				c.RasterColors[n] = shade
 				if p.Painted && at.In(dst.Bounds()) {
 					c.Under[n] = dst.RGBAAt(at.X, at.Y)

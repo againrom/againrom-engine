@@ -2523,17 +2523,11 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 		drawPopupGrid(dst, body, frames, g, l, ink, pointer, pointerOK, held)
 	}
 	if c := s.Canvas; c != nil && !l.Canvas.Empty() {
-		over := l.canvasOver(pointer, pointerOK)
-		drawCanvasSheet(dst, c, l, ink)
-		clip := dst.SubImage(l.Canvas.Inset(1)).(*image.RGBA)
-		for _, b := range l.canvasButtons(c, over, held) {
-			drawPushButton(clip, body, b)
-		}
-		drawCanvasWords(dst, body, c, l, ink, over)
+		canvasSpan[0] = text.CapturedLen()
+		drawCanvasView(dst, body, c, l, ink, pointer, pointerOK, held)
+		canvasSpan[1] = text.CapturedLen()
 		drawCanvasLegend(dst, body, c, l, ink)
-		if !l.CanvasBar.Empty() {
-			drawVScrollBar(dst, frames, l.canvasBar(c).withPointer(pointer, pointerOK))
-		}
+		drawCanvasBar(dst, frames, c, l, pointer, pointerOK)
 	}
 	if l.HasList {
 		box := l.List

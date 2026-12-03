@@ -283,6 +283,8 @@ type InspectionOpener func(string) (*InspectionDocument, error)
 type MapEditor struct {
 	mcp                         editorMCP
 	hitKeep                     chromeHitKeep // the chrome hit answer within one hover sample
+	specKeep                    specKeep      // the object spec built once within one chrome composition
+	hostTextSets                int           // how many host text encoders were set
 	doc                         *InspectionDocument
 	font                        *text.Font
 	maps                        []EditorMap
@@ -317,8 +319,11 @@ type MapEditor struct {
 	textLayers                  []textLayer
 	chromeWindows               []ChromeWindow // what ChromeWindows reads: the windows the last captured chrome drew
 	chromeSettled               chromeSettled
-	chromeSpare                 *image.RGBA // a composed picture that equalled the settled one
-	chromeUploaded              *image.RGBA // the settled upload chromeImage holds
+	chromePool                  []*image.RGBA // pictures kept to compose on and settle into
+	chromeGen                   uint64
+	chromeStep                  chromeStep
+	chromeScratch               []byte
+	chromeUploadedGen           uint64 // the settled text chromeImage holds
 	chromeUploadedTo            *ebiten.Image
 	textCaptured, textKept      int
 	placementKey                string
@@ -368,6 +373,7 @@ func (e *MapEditor) Selected() int                 { return e.selected }
 // UI tier. Record and item strings are already font-encoded by the loader.
 func (e *MapEditor) SetHostTextEncoder(encode func(string) string, decode ...func(string) string) {
 	e.hostText, e.graphKept, e.barRects = encode, graphKeep{}, barRectsKeep{}
+	e.hostTextSets++
 	if len(decode) > 0 {
 		e.hostDecode = decode[0]
 	}
@@ -876,7 +882,7 @@ func (e *MapEditor) drawPoints(screen *ebiten.Image) {
 		if e.textAtWindow() {
 			e.windowText = kept
 		} else {
-			e.textOverlay.draw(screen, kept, 1, 0, 0)
+			e.textOverlay.drawChrome(screen, kept, e.chromeStep)
 		}
 	}
 	e.drawMCP(screen)

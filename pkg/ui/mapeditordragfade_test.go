@@ -152,7 +152,7 @@ func TestEditorMovedDragFadesSmoothedWindowText(t *testing.T) {
 	e.textSmoothingEnabled = true
 	dragFadePress(e, e.CellPoint(image.Pt(10, 10)), true)
 	dragFadePress(e, e.CellPoint(image.Pt(14, 12)), true)
-	pic, blit, _, kept := e.chromePicture()
+	pic, blit, _, kept, _ := e.chromePicture()
 	for _, c := range kept {
 		if image.Pt(c.X, c.Y).In(l.Rect) {
 			t.Fatalf("a smoothed glyph at %d,%d stays at full opacity in the faded window", c.X, c.Y)

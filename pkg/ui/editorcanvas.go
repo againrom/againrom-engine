@@ -455,3 +455,23 @@ func canvasTipAt(bounds image.Rectangle, body *text.Font, c *popupCanvas, l popu
 	}
 	return popupTip{}, false
 }
+
+// drawCanvasView paints a canvas's view: sheet, box buttons and words, all
+// cut at the view's edge, so a picture clipped to the view gets the same pixels.
+func drawCanvasView(dst *image.RGBA, body *text.Font, c *popupCanvas, l popupLayout, ink popupInk, pointer image.Point, pointerOK bool, held *buttonPress) {
+	over := l.canvasOver(pointer, pointerOK)
+	drawCanvasSheet(dst, c, l, ink)
+	clip := dst.SubImage(l.Canvas.Inset(1)).(*image.RGBA)
+	for _, b := range l.canvasButtons(c, over, held) {
+		drawPushButton(clip, body, b)
+	}
+	drawCanvasWords(dst, body, c, l, ink, over)
+}
+
+// drawCanvasBar paints the scroll bar of a canvas whose sheet is taller than
+// its view.
+func drawCanvasBar(dst *image.RGBA, frames []*image.RGBA, c *popupCanvas, l popupLayout, pointer image.Point, pointerOK bool) {
+	if !l.CanvasBar.Empty() {
+		drawVScrollBar(dst, frames, l.canvasBar(c).withPointer(pointer, pointerOK))
+	}
+}

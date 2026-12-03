@@ -91,6 +91,8 @@ type textOverlay struct {
 	tex     *ebiten.Image
 	cache   textsmooth.Cache
 	calls   []text.DrawCall
+	gen     uint64 // the settled text the overlay holds when it was composited from a chrome step; 0 for none
+	stale   bool   // calls is not what the buffer holds
 	scale   float64
 	origin  [2]float64
 	dirty   image.Rectangle
@@ -376,4 +378,36 @@ func scaleCapture(start int, at image.Point, k int, within image.Rectangle) {
 		return
 	}
 	text.ScaleCaptured(start, at, k, within)
+}
+
+// drawChrome is draw for the chrome's kept text: the generation the overlay
+// holds is not composited again, one differing inside dirty only there.
+func (o *textOverlay) drawChrome(screen *ebiten.Image, kept []text.DrawCall, step chromeStep) {
+	w, h := screen.Bounds().Dx(), screen.Bounds().Dy()
+	held := step.gen != 0 && o.valid && o.gen == step.gen && o.scale == 1 && o.origin == [2]float64{} && o.buf != nil && o.buf.Rect == image.Rect(0, 0, w, h)
+	partial := step.gen != 0 && step.from != 0 && !step.dirty.Empty() && o.valid && o.gen == step.from && o.scale == 1 && o.origin == [2]float64{} && o.buf != nil && o.buf.Rect == image.Rect(0, 0, w, h)
+	switch {
+	case held:
+		drawRect(screen, o.tex, o.dirty)
+		return
+	case partial:
+		clearRect(o.buf, step.dirty)
+		var within []text.DrawCall
+		for _, c := range kept {
+			if e := textsmooth.Extent(c); !e.Intersect(step.dirty).Empty() {
+				within = append(within, c)
+			}
+		}
+		now := o.cache.Composite(o.buf, within, 1, 0, 0)
+		uploadRect(o.tex, o.buf, step.dirty, &o.scratch)
+		o.dirty = o.dirty.Union(now)
+		o.stale, o.gen = true, step.gen
+		drawRect(screen, o.tex, o.dirty)
+		return
+	}
+	if o.stale {
+		o.valid, o.stale = false, false
+	}
+	o.draw(screen, kept, 1, 0, 0)
+	o.gen = step.gen
 }

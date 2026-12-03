@@ -227,7 +227,7 @@ func (e *MapEditor) objectAreas() []scrollArea {
 			bar := l.canvasBar(s.Canvas)
 			pitch := max(1, l.Pitch)
 			a.Bar, a.Spec, a.Visible = bar, editorList, max(1, l.Canvas.Dy()/pitch)
-			a.Set = func(n int) { e.graphAt.Y = n * pitch }
+			a.Set = func(n int) { e.graphAt.Y, e.canvasMoved = n*pitch, true }
 		}
 		if !e.graphShown() {
 			a.Over = []image.Rectangle{a.Bar.Rect}

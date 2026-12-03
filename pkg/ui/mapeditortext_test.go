@@ -68,7 +68,7 @@ func selectedTextEditor(t *testing.T, font *text.Font, size image.Point) (*MapEd
 
 func assertEditorPanelUpload(t *testing.T, e *MapEditor, h int) (captured, kept, partial int) {
 	t.Helper()
-	pic, blit, calls, showing := e.chromePicture()
+	pic, blit, calls, showing, _ := e.chromePicture()
 	if !bytes.Equal(pic.Pix, e.ChromeImage().Pix) {
 		t.Fatal("capture changed the final native panel")
 	}
@@ -156,7 +156,7 @@ func TestMapEditorModalCoversSurviveTextPreparationAndDraw(t *testing.T) {
 					}
 					e.SetTextSmoothing(false)
 					e.Draw(screen)
-					pic, blit, calls, showing := e.chromePicture()
+					pic, blit, calls, showing, _ := e.chromePicture()
 					if !bytes.Equal(pic.Pix, blit.Pix) || len(calls) != 0 || len(showing) != 0 {
 						t.Fatal("smoothing off changed the native upload")
 					}

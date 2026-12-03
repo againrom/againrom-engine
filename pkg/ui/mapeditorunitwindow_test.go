@@ -203,7 +203,7 @@ func TestEditorUnitCardTextIsDrawnByTheOverlayScaled(t *testing.T) {
 			}
 			// A card glyph cell whose every pixel still shows its ink in the
 			// frame the scaler gets is baked; a cell an input covers is not.
-			_, blit, calls, _ := e.chromePicture()
+			_, blit, calls, _, _ := e.chromePicture()
 			baked := 0
 			for _, c := range calls {
 				if !image.Pt(c.X, c.Y).In(card) {

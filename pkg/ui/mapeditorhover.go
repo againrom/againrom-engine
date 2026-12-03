@@ -238,6 +238,7 @@ func (e *MapEditor) TipShown() string {
 // drawTip draws the shown tip over everything else in the editor.
 func (e *MapEditor) drawTip(pic *image.RGBA) {
 	if tip, ok := e.shownTip(); ok {
+		e.chromeObj.tipDrawn = true
 		drawPopupTip(pic, e.bodyFont(), tip, editorPopupInk)
 	}
 }
