@@ -603,3 +603,50 @@ func TestMapEditorGroupsWindowLayoutProperties(t *testing.T) {
 		}
 	}
 }
+
+func TestMapEditorGroupScopeFormatsWarningSelectionAndCtrlNumber(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		byOwner        bool
+		wantSelection  string
+		wantWarnSubstr string
+		wantCtrlCall   string
+	}{
+		{"by_map", false, "1, 2", "Group 1 will have no units", "SetUnitsGroup [{Unit 4}] 2"},
+		{"by_owner", true, "1 (P1), 2 (P2)", "Group 1 of player 1 will have no units", "SetUnitsGroup [{Unit 2}] 2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e, p := groupsEditor(t)
+			p.byOwner = tc.byOwner
+			if err := e.Open("map0"); err != nil {
+				t.Fatal(err)
+			}
+			e.setSelection([]RecordRef{{"Unit", 0}, {"Unit", 3}})
+			spec, ok := e.selectionSpec()
+			if !ok {
+				t.Fatal("selection popup not open")
+			}
+			if text := fmt.Sprintf("%+v", spec); !strings.Contains(text, tc.wantSelection) {
+				t.Fatalf("selection spec %q does not contain %q", text, tc.wantSelection)
+			}
+			e.setSelection([]RecordRef{{"Unit", 2}, {"Unit", 4}})
+			if err := e.Key("togroup2"); err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(p.calls.lines, "|"); got != tc.wantCtrlCall {
+				t.Fatalf("Ctrl+2 wrote %q, want %q", got, tc.wantCtrlCall)
+			}
+			e.setSelection([]RecordRef{{"Unit", 0}, {"Unit", 1}})
+			if err := e.Key("togroup4"); err != nil {
+				t.Fatal(err)
+			}
+			if e.prompt.kind != promptGroupWarn {
+				t.Fatal("emptying group 1 did not open warning")
+			}
+			warnSpec, _ := e.promptSpec()
+			if joined := strings.Join(warnSpec.Notes, " "); !strings.Contains(joined, tc.wantWarnSubstr) {
+				t.Fatalf("warning notes %q do not contain %q", joined, tc.wantWarnSubstr)
+			}
+		})
+	}
+}

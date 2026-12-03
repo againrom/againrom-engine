@@ -135,5 +135,18 @@ func (s *mapInspectionEdits) setItemRecipeField(m *mapedit.Editor, stock, elemen
 
 func (b *bagCodec) unitRecipeField(key string) (string, string, bool) {
 	prefix, field, ok := strings.Cut(key, ".")
-	return prefix, field, ok && (strings.HasPrefix(prefix, "wearrecipe") || b != nil && strings.HasPrefix(prefix, b.key(0, bagRecipe)))
+	if !ok {
+		return "", "", false
+	}
+	if strings.HasPrefix(prefix, "wearrecipe") {
+		return prefix, field, true
+	}
+	if b != nil {
+		for _, r := range b.recipeFields {
+			if strings.HasPrefix(prefix, b.key(0, r)) {
+				return prefix, field, true
+			}
+		}
+	}
+	return "", "", false
 }

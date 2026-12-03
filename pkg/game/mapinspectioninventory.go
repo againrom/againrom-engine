@@ -29,12 +29,18 @@ func (b *bagCodec) parseKey(key string) (int, string, bool) {
 	if key == b.key(0, "add") {
 		return 0, "add", true
 	}
-	for _, part := range []string{bagRecipe, ""} {
+	for _, part := range b.recipeFields {
 		if text, ok := strings.CutPrefix(key, b.key(0, part)); ok {
 			i, err := strconv.Atoi(text)
 			if err == nil && i > 0 {
 				return i, part, true
 			}
+		}
+	}
+	if text, ok := strings.CutPrefix(key, b.key(0, "")); ok {
+		i, err := strconv.Atoi(text)
+		if err == nil && i > 0 {
+			return i, "", true
 		}
 	}
 	return 0, "", false
@@ -168,10 +174,10 @@ func (b *bagCodec) readLine(view *alm.Map, loot alm.Loot, stock, element int) (b
 		return bagItemLine{}, false
 	}
 	line := bagItemLine{record: loot.Records[stock].Elements[element-1]}
-	if b.wornField != "" && line.record.Field04 != 0 {
+	if line.record.Field04 > b.maxWorn {
 		return line, false
 	}
-	if link := line.record.TileMarkerIndex; b.recipeField != "" && link > 0 && link <= uint32(len(view.Enchantments)) {
+	if link := line.record.TileMarkerIndex; link > 0 && link <= uint32(len(view.Enchantments)) {
 		line.recipe = &view.Enchantments[link-1]
 	}
 	return line, true
@@ -204,22 +210,21 @@ func (s *mapInspectionEdits) inventoryFields(index int) []ui.InspectionField {
 			}
 			ordinal++
 			choices := []ui.InspectionChoice{x.wordChoice(0, "editor.inventory.remove")}
-			if bag.recipeField != "" {
-				choices = append(choices, x.wordChoice(-1, "editor.inventory.duplicate"))
+			for _, c := range s.row().stockChoices {
+				choices = append(choices, x.wordChoice(c.value, c.word))
 			}
 			choices = append(choices, x.recordCatalog("item")...)
 			label := fmt.Sprintf(x.word("editor.inventory.item"), ordinal)
 			key := bag.key(element, "")
 			out = append(out, ui.InspectionField{Key: key, Section: "inventory", Label: label, Group: x.word("editor.inventory.added"),
 				Value: int64(line.record.ItemCode()), Choices: choices, Groups: x.itemGroups, Pictures: s.itemPictures})
-			if bag.recipeField == "" {
-				continue
-			}
-			recipe := bag.key(element, bag.recipeField)
-			out = append(out, ui.InspectionField{Key: recipe, Section: "inventory", Label: label + " / " + x.word("editor.equipment.magic"), Group: x.word("editor.inventory.added"),
-				Parent: key, Value: int64(line.record.TileMarkerIndex), Choices: append([]ui.InspectionChoice{x.wordChoice(-1, "editor.equipment.newrecipe")}, s.RecordChoices(ui.KindStock, stock, bag.recipeField)...)})
-			if line.recipe != nil {
-				out = append(out, s.linkedRecipeFields(recipe, key, "inventory", line.record.TileMarkerIndex)...)
+			for _, recipeField := range bag.recipeFields {
+				recipe := bag.key(element, recipeField)
+				out = append(out, ui.InspectionField{Key: recipe, Section: "inventory", Label: label + " / " + x.word("editor.equipment.magic"), Group: x.word("editor.inventory.added"),
+					Parent: key, Value: int64(line.record.TileMarkerIndex), Choices: append([]ui.InspectionChoice{x.wordChoice(-1, "editor.equipment.newrecipe")}, s.RecordChoices(ui.KindStock, stock, recipeField)...)})
+				if line.recipe != nil {
+					out = append(out, s.linkedRecipeFields(recipe, key, "inventory", line.record.TileMarkerIndex)...)
+				}
 			}
 		}
 	}
@@ -343,9 +348,6 @@ func (b *bagCodec) writeLine(s *mapInspectionEdits, m *mapedit.Editor, index, el
 	if part == "add" && value == 0 {
 		return false, nil
 	}
-	if part == bagRecipe && b.recipeField == "" {
-		return false, wordErr("editor.err.carriedselect")
-	}
 	mark := m.Mark()
 	if part == "add" && stock < 0 {
 		stock, err = m.AddUnitStock(index)
@@ -372,7 +374,7 @@ func (b *bagCodec) writeLine(s *mapInspectionEdits, m *mapedit.Editor, index, el
 			return s.setItemRecipeField(m, stock, element, *field, value)
 		case part == bagRecipe:
 			return s.setStockRecipe(m, stock, element, value)
-		case value == stockDuplicate && b.recipeField != "":
+		case value == stockDuplicate && s.row().hasStockChoice(value):
 			return s.duplicateStockItem(m, stock, element)
 		case value > 0 && value == int64(line.record.ItemCode()):
 			return false, nil

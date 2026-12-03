@@ -38,7 +38,6 @@ type editRow struct {
 	// map, and stockWord the refusal for any other kind selected.
 	stockOwner    ui.RecordKind
 	stockKind     ui.RecordKind
-	stockLinks    []int
 	stockChecks   []stockCheck
 	stockWord     string
 	stockMadeWord string // the message after the stock is made
@@ -75,14 +74,13 @@ type editRow struct {
 	// refuses an operation whose slots no claim states. "" scriptRefusal: a
 	// script node or trigger takes every field edit.
 	scriptRefusal, undecoded, unstated string
-	structureTable                     structureTable
 	reportRules                        map[string]bool
 	// outcomes are the rules whose outcome in the game differs from the first
 	// game's, by rule id.
 	outcomes map[string]ruleOutcome
 	// testMission is the kind of mission row the test mod plays the map under;
 	// a guest mission is refused by a campaign that has no guest missions.
-	testMission missionPlan
+	testMission string
 	// testNoteWord is the word added to the line a test play answers when the
 	// map declares no party and the party window stays off; "": none.
 	testNoteWord string
@@ -105,7 +103,7 @@ type editRow struct {
 	identityKeys    map[string]bool
 	spellSetMembers []ui.RecordKind
 	castOwners      []mapedit.Kind
-	stockChoices    []stockChoice
+	stockChoices    []wordChoice
 	// messages is where the map's pages and messages are kept. scopesOff are
 	// the workspace scopes the row leaves off; nil: none.
 	messages  messageStore
@@ -161,11 +159,21 @@ type switchWords struct{ off, on, note string }
 // unit window.
 type sheetWords struct{ head, scaling string }
 
-// bagCodec names the unit's item keys and the optional stock fields for
-// a recipe link and a worn mark.
+// wordChoice is one extra choice row on an item dropdown: its value and word
+// book key.
+type wordChoice struct {
+	value int64
+	word  string
+}
+
+// bagCodec names the unit's item keys, the highest Field04 value shown in the
+// bag, and the optional stock fields for recipe links and worn marks.
 type bagCodec struct {
-	prefix, recipeField, wornField string
-	stockRefusals                  map[stockPlacement]string
+	prefix        string
+	maxWorn       uint16
+	recipeFields  []string
+	wornFields    []string
+	stockRefusals map[stockPlacement]string
 }
 
 // secondPanelWords is the word of the Map panel line a second-game map adds.
@@ -195,30 +203,28 @@ var editRows = map[alm.Format]*editRow{
 		unitDefaults:     []string{"identity"},
 		adds: []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
 			ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition},
-		stockOwner: ui.KindUnit, stockKind: ui.KindStock, stockLinks: []int{alm.UnitLoot}, stockWord: "editor.stock.selectunit", stockMadeWord: "editor.stock.created",
+		stockOwner: ui.KindUnit, stockKind: ui.KindStock, stockWord: "editor.stock.selectunit", stockMadeWord: "editor.stock.created",
 		stockChecks: []stockCheck{{firstID: 1, leastOwners: 1, mostOwners: 1, mostPrior: math.MaxInt,
 			text: "stock owner unit id %[1]d resolves to %[2]d placed units; its inventory has no unique actor"}},
 		unitNoRowWord:    "editor.unit.nodef",
 		unitNoRowKeys:    []unitKeyField{unitKeyDef, unitKeyClass},
-		structureTable:   structureClasses,
 		descriptionField: shortDescription,
-		testMission:      missionPlan{kind: mod.MissionGuest, candidates: []missionCandidate{guestOfTown}},
+		testMission:      mod.MissionGuest,
 		loseSlot:         partySlot,
-		bag:              &bagCodec{prefix: "carry", recipeField: bagRecipe, wornField: "use", stockRefusals: humanStockRefusals},
+		bag:              &bagCodec{prefix: "carry", maxWorn: 0, recipeFields: []string{bagRecipe}, wornFields: []string{"use"}, stockRefusals: humanStockRefusals},
 		unitParts:        []unitFieldPart{unitDefinition, unitRecordFields, unitName, unitSpeakerKeys, unitEquipment, unitBag, unitDrops},
 		identityKeys:     unitKeyFields,
 		overrides:        firstOverrides,
 		spellSetMembers:  []ui.RecordKind{ui.KindEnchantment},
 		castOwners:       []mapedit.Kind{mapedit.KindUnit, mapedit.KindStructure},
-		stockChoices:     []stockChoice{duplicateStockItem},
+		stockChoices:     []wordChoice{{value: stockDuplicate, word: "editor.inventory.duplicate"}},
 		marks:            mapload.FirstMarks, heroRoles: firstHeroRoles, heightZero: ui.HeightLabelZero,
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
 			fresh: newMessagePage, markup: true, firstPage: "title.txt", name: missionPageNamed},
 	},
 	alm.SecondFormat: {
-		moves:        placedKinds,
-		stockChoices: []stockChoice{currentStockItem},
+		moves: placedKinds,
 		// A new node holds zero in the words no compiler read names
 		// (R2-ENGINE-1728); a new trigger is the first game's 184 bytes. A
 		// type-9 record is the cell move its field table admits.
@@ -277,7 +283,7 @@ var editRows = map[alm.Format]*editRow{
 		structureLabels: []structureLabel{{named: "editor.structure.row", missing: "editor.structure.norow"}},
 		// Every item of the unit's sack is in the bag; the sack's recipe link
 		// has no claim for this game, so the bag shows none.
-		bag: &bagCodec{prefix: "carry"}, unitParts: []unitFieldPart{unitRecordFields, unitBag},
+		bag: &bagCodec{prefix: "carry", maxWorn: math.MaxUint16}, unitParts: []unitFieldPart{unitRecordFields, unitBag},
 		refusal: "editor.map.secondtool", undecoded: "editor.map.secondundecoded",
 		unstated: "editor.map.secondunstated",
 		// A new player takes the roster's defaults; a type-9 record takes the
@@ -301,9 +307,8 @@ var editRows = map[alm.Format]*editRow{
 		sceneryLabel: "editor.second.scenery", sceneryDetail: "editor.second.scenery.detail",
 		// The mode-below-4 arm reads no mode bit; the spell picks the
 		// entering unit or the target cell (R2-ENGINE-1698).
-		trapWord:       "editor.cast.secondtrap",
-		structureTable: buildingRows,
-		testMission:    missionPlan{kind: mod.MissionReplace, candidates: []missionCandidate{sourceOfCampaign, firstOfCampaign}},
+		trapWord:    "editor.cast.secondtrap",
+		testMission: mod.MissionReplace,
 		seams: []reflect.Type{
 			reflect.TypeFor[ui.InspectionChecker](), reflect.TypeFor[ui.InspectionErrorSave](), reflect.TypeFor[ui.InspectionTestPlay](),
 			reflect.TypeFor[ui.InspectionSaveFolder](), reflect.TypeFor[ui.InspectionInPlace](),
@@ -427,6 +432,11 @@ func (r *editRow) offersAdd(kind ui.RecordKind) bool {
 // offersScope reports whether the row's workspace offers scope.
 func (r *editRow) offersScope(scope string) bool {
 	return !slices.Contains(r.scopesOff, scope)
+}
+
+// hasStockChoice reports whether the row's item dropdown offers value.
+func (r *editRow) hasStockChoice(value int64) bool {
+	return slices.ContainsFunc(r.stockChoices, func(c wordChoice) bool { return c.value == value })
 }
 
 // refuse is the error of a tool the row leaves off.

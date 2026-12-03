@@ -79,10 +79,11 @@ type section struct {
 	// moveParts are the parts a move to x and y adds to the two coordinate
 	// words.
 	moveParts func(e *Editor, w walk, i int, x, y uint32) []part
-	// stockID and stockLink, on a unit row, are the offsets of the unit's id
-	// word (its low 16 bits are the owner of its sack) and of the 1-based link
+	// stockID and stockLinks, on a unit row, are the offsets of the unit's id
+	// word (its low 16 bits are the owner of its sack) and of each 1-based link
 	// to its sack.
-	stockID, stockLink int
+	stockID    int
+	stockLinks []int
 	// stockCell: a new sack of a unit takes the unit's cell words.
 	stockCell bool
 	// fresh, on a unit row, is what NewUnit builds a new record from.
@@ -106,8 +107,8 @@ type formatRow struct {
 	// stocks are the owner kinds the format gives a stock, each with its
 	// rule; nil: the first game's.
 	stocks map[Kind]stockRule
-	// lists: the format's type-11 record is framed as the lists record.
-	lists bool
+	// extraTypes are the record type ids beyond alm.TypeIDCount framed by locate.
+	extraTypes []uint32
 	// tiles is the tile classifier the random fill draws look-alikes by; nil:
 	// the first game's corner table.
 	tiles *tileClassifier
@@ -125,7 +126,7 @@ func init() {
 			fields:      func(*Editor, []byte) []Field { return unitFields },
 			cardFields:  func(*Editor, []byte) []Field { return unitCardFields },
 			deleteParts: ownedStockDeletionParts,
-			stockID:     alm.UnitID, stockLink: alm.UnitLoot,
+			stockID:     alm.UnitID, stockLinks: []int{alm.UnitLoot},
 			fresh: firstNewUnit, identityKeys: [2]string{"class", "tier"},
 		},
 		KindStructure: {name: "structure", typeID: alm.TypeObjects, count: alm.MetaObjectCount, x: alm.ObjectX, y: alm.ObjectY, create: true, insertAfter: alm.TypeGroups,
@@ -194,6 +195,14 @@ func originalSection(k Kind, f frame) (*section, error) {
 func (e *Editor) rowOf(k Kind) *section {
 	s, _ := sectionFor(k, e.locate())
 	return s
+}
+
+// StockLinks returns the owner-record offsets of k's 1-based stock links.
+func (e *Editor) StockLinks(k Kind) []int {
+	if s := e.rowOf(k); s != nil {
+		return slices.Clone(s.stockLinks)
+	}
+	return nil
 }
 
 // walk is one section located in the current buffer: its record and the

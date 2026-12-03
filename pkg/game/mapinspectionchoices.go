@@ -338,16 +338,9 @@ func stockRecipeChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.Inspection
 	return append(out, shared[1:]...)
 }
 
-type stockChoice int
-
-const (
-	currentStockItem stockChoice = iota
-	duplicateStockItem
-)
-
-// stockItemChoices are a sack item's choices: remove it, duplicate it (not
-// a unit's worn item, whose slot holds one, and not on a format without item
-// recipes), or another item.
+// stockItemChoices are a sack item's choices: remove it, any extra choice
+// the row offers (not for a unit's worn item, whose slot holds one), or
+// another item.
 func stockItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionChoice {
 	rows := catalogChoices("item", "Remove this item")(s, a)
 	element, part, ok := stockItemField(a.key)
@@ -355,24 +348,24 @@ func stockItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionCh
 		return rows
 	}
 	var cur uint16
+	worn := false
 	if m, err := s.model.View(); err == nil {
 		if loot, err := m.Loot(); err == nil && a.index >= 0 && a.index < len(loot.Records) && element <= len(loot.Records[a.index].Elements) {
 			cur = loot.Records[a.index].Elements[element-1].ItemCode()
-			if loot.Records[a.index].Owner != 0 && loot.Records[a.index].Elements[element-1].Field04 != 0 {
-				return s.withSecondItemChoice(rows, cur)
-			}
+			worn = loot.Records[a.index].Owner != 0 && loot.Records[a.index].Elements[element-1].Field04 != 0
 		}
 	}
-	for _, offer := range s.row().stockChoices {
-		switch offer {
-		case currentStockItem:
-			rows = s.withSecondItemChoice(rows, cur)
-		case duplicateStockItem:
-			duplicate := s.inspector.wordChoice(stockDuplicate, "editor.inventory.duplicate")
-			rows = append([]ui.InspectionChoice{rows[0], duplicate}, rows[1:]...)
-		}
+	rows = s.withSecondItemChoice(rows, cur)
+	if worn {
+		return rows
 	}
-	return rows
+	extra := s.row().stockChoices
+	out := make([]ui.InspectionChoice, 0, len(rows)+len(extra))
+	out = append(out, rows[0])
+	for _, c := range extra {
+		out = append(out, s.inspector.wordChoice(c.value, c.word))
+	}
+	return append(out, rows[1:]...)
 }
 
 // withSecondItemChoice adds the Data.bin row name for a second-game sack item
@@ -412,8 +405,13 @@ type choiceCatalog struct {
 }
 
 type editorChoiceCatalogs struct {
-	unitDefinitions func(s *mapInspectionEdits, a fieldChoiceAsk) (choiceCatalog, bool)
-	structureKinds  choiceCatalog
+	unitDefinitions   func(s *mapInspectionEdits, a fieldChoiceAsk) (choiceCatalog, bool)
+	structureKinds    choiceCatalog
+	hasStructureTable func(x *MapInspector) bool
+	structureEntry    func(x *MapInspector, kind uint32) structureEntry
+	// structureKindMin is the least kind the format accepts; the second
+	// game's only bound is the table lookup.
+	structureKindMin int64
 }
 
 func serverIDCatalog(cache, zeroLabel string, pick func(*mapload.Table) data.Collection, serverID func([]int32) (int32, bool), skipUnnamed, encode bool) choiceCatalog {
@@ -464,6 +462,15 @@ var firstChoiceCatalogs = editorChoiceCatalogs{
 			}
 		},
 	},
+	structureKindMin:  1,
+	hasStructureTable: func(x *MapInspector) bool { return x.structures != nil },
+	structureEntry: func(x *MapInspector, kind uint32) structureEntry {
+		id := int(byte(kind))
+		if x.structures != nil && id > 0 && x.structures.Classes[id] != nil {
+			return structureEntry{id, x.structures.Classes[id].Name, true}
+		}
+		return structureEntry{}
+	},
 }
 
 var secondChoiceCatalogs = editorChoiceCatalogs{
@@ -478,6 +485,12 @@ var secondChoiceCatalogs = editorChoiceCatalogs{
 			}
 		},
 		currentRow: extendedBuildingChoice,
+	},
+	structureKindMin:  math.MinInt64,
+	hasStructureTable: func(x *MapInspector) bool { return x.table != nil },
+	structureEntry: func(x *MapInspector, kind uint32) structureEntry {
+		row, name, ok := mapload.BuildingName(x.table, kind)
+		return structureEntry{row, name, ok}
 	},
 }
 

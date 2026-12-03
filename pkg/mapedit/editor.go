@@ -326,25 +326,21 @@ type frame struct {
 	record   [alm.TypeIDCount]span
 	present  [alm.TypeIDCount]bool
 	physical []span
-	// script is the Againrom script record, the one id past the original's
-	// ten this model addresses; scripted says the stream carries it.
-	script   span
-	scripted bool
-	// lists is the second format's type-11 record, past the first game's ten.
-	lists    span
-	hasLists bool
-	format   alm.Format
+	// extra holds records past alm.TypeIDCount framed for this format.
+	past   span
+	extra  map[uint32]span
+	format alm.Format
 }
 
 // at is the record carrying tid and whether the stream carries it.
 func (f frame) at(tid uint32) (span, bool) {
-	if tid == alm.ScriptRecordTypeID {
-		return f.script, f.scripted
+	if tid < alm.TypeIDCount {
+		return f.record[tid], f.present[tid]
 	}
-	if tid == alm.SecondTypeLists {
-		return f.lists, f.hasLists
+	if sp, ok := f.extra[tid]; ok {
+		return sp, true
 	}
-	return f.record[tid], f.present[tid]
+	return f.past, false
 }
 
 // required returns the record carrying typeId tid, for the three ids
@@ -403,8 +399,7 @@ func (e *Editor) locate() frame {
 	for tid := range f.record {
 		f.record[tid] = span{headerOff: past, payloadOff: past}
 	}
-	f.script = span{headerOff: past, payloadOff: past}
-	f.lists = f.script
+	f.past = span{headerOff: past, payloadOff: past}
 
 	n := e.u32(alm.FileRecordCount)
 	cursor := alm.FileHeaderSize
@@ -423,10 +418,11 @@ func (e *Editor) locate() frame {
 		if tid < alm.TypeIDCount {
 			f.record[tid] = sp
 			f.present[tid] = true
-		} else if tid == alm.ScriptRecordTypeID {
-			f.script, f.scripted = sp, true
-		} else if tid == alm.SecondTypeLists && formatRows[e.format].lists {
-			f.lists, f.hasLists = sp, true
+		} else if tid == alm.ScriptRecordTypeID || slices.Contains(formatRows[e.format].extraTypes, tid) {
+			if f.extra == nil {
+				f.extra = map[uint32]span{}
+			}
+			f.extra[tid] = sp
 		}
 		cursor = start + int(size)
 	}

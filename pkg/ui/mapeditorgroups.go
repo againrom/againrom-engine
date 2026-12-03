@@ -29,19 +29,38 @@ type InspectionGroups interface {
 }
 
 // groupID is a group's key: its owner and its number. Where the document's
-// groups are not by owner, owner is 0 for every unit and owned is false.
+// groups are not by owner, owner is 0 for every unit.
 type groupID struct {
 	owner, number int
-	owned         bool
 }
 
-// groupIDOf is the one place the document's group scope is read: the key of
-// the group with number that player's unit carries.
+// groupScopeData holds the format's presentation and key mask for a group:
+// ownerMask is 0 when a number alone names a group and 1 when owner and
+// number name it; args is how many key parts (1 or 2) each pattern formats.
+type groupScopeData struct {
+	ownerMask int
+	warnWord  string
+	label     string
+	args      int
+}
+
+func (g groupScopeData) format(pattern string, number, owner int) string {
+	return fmt.Sprintf(pattern, []any{number, owner}[:g.args]...)
+}
+
+var groupScopes = map[bool]groupScopeData{
+	false: {ownerMask: 0, warnWord: "editor.group.warnhead", label: "%d", args: 1},
+	true:  {ownerMask: 1, warnWord: "editor.group.warnheadowner", label: "%d (P%d)", args: 2},
+}
+
+// groupScope is the one place the document's group scope is read.
+func (e *MapEditor) groupScope() groupScopeData {
+	return groupScopes[e.doc != nil && e.doc.GroupsByOwner]
+}
+
+// groupIDOf is the key of the group with number that player's unit carries.
 func (e *MapEditor) groupIDOf(player, number int) groupID {
-	if e.doc != nil && e.doc.GroupsByOwner {
-		return groupID{player, number, true}
-	}
-	return groupID{number: number}
+	return groupID{owner: player * e.groupScope().ownerMask, number: number}
 }
 
 func (e *MapEditor) groupsHost() (InspectionGroups, bool) {
@@ -328,11 +347,9 @@ func (e *MapEditor) groupTo(units []RecordRef, group, player int, skips []string
 // a head line per group, then a line per script row that names it.
 func (e *MapEditor) groupWarnSpec() popupSpec {
 	var notes []string
+	scope := e.groupScope()
 	for _, w := range e.prompt.group.warn {
-		head := fmt.Sprintf(e.word("editor.group.warnhead"), w.group)
-		if e.groupIDOf(w.player, w.group).owned {
-			head = fmt.Sprintf(e.word("editor.group.warnheadowner"), w.group, w.player)
-		}
+		head := scope.format(e.word(scope.warnWord), w.group, w.player)
 		notes = append(append(notes, head), w.users...)
 	}
 	return e.questionSpec(question{title: e.word("editor.group.warntitle"), notes: notes,
@@ -436,9 +453,13 @@ func (e *MapEditor) groupKey(key string) error {
 		e.chooseGroup(e.nextNumbered(have), true)
 		return nil
 	}
+	first := e.splitGroup(e.selectionRefs(), 0).player
 	player := 0
-	if len(have) > 0 && !e.groupIDOf(have[0].player, n).owned {
-		player = have[0].player
+	for _, g := range have {
+		if e.groupIDOf(g.player, n) == e.groupIDOf(first, n) {
+			player = g.player
+			break
+		}
 	}
 	s := e.splitGroup(e.selectionRefs(), player)
 	e.leave(leaveDrag | leavePick)
@@ -625,12 +646,9 @@ func (e *MapEditor) selectionSpec() (popupSpec, bool) {
 	keys := slices.SortedFunc(maps.Keys(groups), func(a, b groupID) int {
 		return cmp.Or(cmp.Compare(a.number, b.number), cmp.Compare(a.owner, b.owner))
 	})
+	scope := e.groupScope()
 	for _, k := range keys {
-		if k.owned {
-			numbers = append(numbers, fmt.Sprintf("%d (P%d)", k.number, k.owner))
-		} else {
-			numbers = append(numbers, strconv.Itoa(k.number))
-		}
+		numbers = append(numbers, scope.format(scope.label, k.number, k.owner))
 	}
 	if len(numbers) > 0 {
 		sc.Values["groups"] = strings.Join(numbers, ", ")

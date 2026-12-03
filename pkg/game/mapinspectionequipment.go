@@ -294,7 +294,7 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 	if first {
 		element = 1
 	}
-	if field := s.row().bag.wornField; field != "" {
+	for _, field := range s.row().bag.wornFields {
 		if err := m.SetField(mapedit.KindLoot, stock, field+strconv.Itoa(element), use); err != nil {
 			return err
 		}

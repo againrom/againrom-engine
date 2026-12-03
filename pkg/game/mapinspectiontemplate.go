@@ -49,7 +49,7 @@ func (s *mapInspectionEdits) placeRecord(m *mapedit.Editor, cell image.Point, ki
 				}
 			}
 		case rosterStructure:
-			if err = rowFor(m).checkStructureKind(s.inspector, value); err == nil {
+			if err = s.inspector.checkStructureKind(value); err == nil {
 				index, err = newRosterStructure(m, cell, value)
 			}
 		}

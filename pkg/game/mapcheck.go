@@ -575,14 +575,12 @@ func (c *mapCheck) itemCode() []mapHit {
 }
 
 func (c *mapCheck) structureKind() []mapHit {
-	row := rowFor(c.model)
-	available := [...]bool{structureClasses: c.x.structures != nil, buildingRows: c.x.table != nil}
-	if !available[row.structureTable] {
+	if !c.x.hasStructureTable() {
 		return nil
 	}
 	var out []mapHit
 	for i, o := range c.m.Objects {
-		if err := row.checkStructureKind(c.x, int64(byte(o.Kind))); err != nil {
+		if err := c.x.checkStructureKind(int64(byte(o.Kind))); err != nil {
 			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true, Text: err.Error()})
 		}
 	}
@@ -810,7 +808,7 @@ func (c *mapCheck) stockLink() []mapHit {
 	var out []mapHit
 	for _, o := range owners[row.stockOwner] {
 		counts[o.id]++
-		for _, offset := range row.stockLinks {
+		for _, offset := range c.model.StockLinks(editKinds[o.hit.Kind]) {
 			rec, err := c.model.Record(editKinds[o.hit.Kind], o.hit.Index)
 			if err != nil || len(rec) < offset+4 {
 				continue

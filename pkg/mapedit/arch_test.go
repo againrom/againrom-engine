@@ -61,8 +61,7 @@ var almReferences = nameTable{
 	// The Againrom script record: the frame finds it by its typeId, its
 	// trigger row measures and writes through the record's one trigger
 	// decoder and encoder, and the two form moves frame and decode it.
-	"editor.go/(*Editor).locate":    {"alm.PayloadExtent", "alm.ScriptRecordTypeID", "alm.SecondTypeLists"},
-	"editor.go/(frame).at":          {"alm.ScriptRecordTypeID", "alm.SecondTypeLists"},
+	"editor.go/(*Editor).locate":    {"alm.PayloadExtent", "alm.ScriptRecordTypeID"},
 	"shopstock.go/" + fileScope:     {"alm.IsShopKind", "alm.SecondType11B", "alm.ShopStockCategories", "alm.ShopStockID", "alm.ShopStockWords"},
 	"shopstock.go/shopStockLayout":  {"alm.SecondMeta11Count", "alm.SecondType11A", "alm.SecondType11C"},
 	"shopstock.go/shopStockSection": {"alm.SecondMeta11Count", "alm.SecondType11B", "alm.SecondTypeLists"},
@@ -77,7 +76,7 @@ var almReferences = nameTable{
 	"second.go/" + fileScope: {"alm.SecondType11A", "alm.SecondType11B", "alm.SecondType11C", "alm.SecondUnitClass", "alm.SecondUnitDef", "alm.SecondUnitField0A", "alm.SecondUnitField20",
 		"alm.SecondUnitFlagHuman", "alm.SecondUnitFlags", "alm.SecondUnitFlags10", "alm.SecondUnitGroup", "alm.SecondUnitHP", "alm.SecondUnitHPMax", "alm.SecondUnitOwner"},
 	"second.go/reshapeSecondStructure":           {"alm.SecondObjectExtBit"},
-	"second.go/init":                             {"alm.SecondFormat", "alm.SecondMetaScriptCount", "alm.SecondUnitSack", "alm.SecondUnitSize", "alm.SecondUnitTag"},
+	"second.go/init":                             {"alm.SecondFormat", "alm.SecondMetaScriptCount", "alm.SecondTypeLists", "alm.SecondUnitSack", "alm.SecondUnitSize", "alm.SecondUnitTag"},
 	"second.go/secondCloneUnitParts":             {"alm.SecondUnitSack", "alm.SecondUnitTag"},
 	"second.go/secondMoveUnitParts":              {"alm.SecondUnitTag"},
 	"second.go/secondRenumberUnit":               {"alm.SecondUnitTag"},

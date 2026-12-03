@@ -987,7 +987,7 @@ func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k m
 	}
 	switch f.Check {
 	case mapedit.CheckStructureKind:
-		err = s.row().checkStructureKind(s.inspector, value)
+		err = s.inspector.checkStructureKind(value)
 	case mapedit.CheckItemCode:
 		if value != 0 {
 			err = s.inspector.checkItem(value)

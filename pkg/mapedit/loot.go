@@ -140,8 +140,10 @@ func (e *Editor) UnitStock(index int, allowUnowned ...bool) (int, error) {
 	if err != nil {
 		return -1, err
 	}
-	if link := binary.LittleEndian.Uint32(rec[e.rowOf(KindUnit).stockLink:]); stock >= 0 && link != 0 && link != uint32(stock+1) {
-		return -1, fmt.Errorf("mapedit: unit %d stock link disagrees with its owned stock", index)
+	for _, offset := range e.rowOf(KindUnit).stockLinks {
+		if link := binary.LittleEndian.Uint32(rec[offset:]); stock >= 0 && link != 0 && link != uint32(stock+1) {
+			return -1, fmt.Errorf("mapedit: unit %d stock link disagrees with its owned stock", index)
+		}
 	}
 	return stock, nil
 }

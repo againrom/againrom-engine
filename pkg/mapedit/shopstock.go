@@ -9,9 +9,8 @@ import (
 )
 
 // stockRule is what a format says about one owner kind's stock: the kind of
-// the stock record, its length, where it names its owner, how the owner's id
-// is read, and whether the owner carries a 1-based link to the stock. The
-// owner's link and cell offsets come from the owner's section row.
+// the stock record, its length, where it names its owner, and how the owner's
+// id is read. The owner's link and cell offsets come from the owner's section row.
 type stockRule struct {
 	stock Kind
 	// size is the length of a new stock record.
@@ -22,15 +21,13 @@ type stockRule struct {
 	// record is not an owner.
 	id       func(e *Editor, at int, row *section) (uint32, bool)
 	notOwner string
-	// linked: the owner row has a link word that the new stock fills.
-	linked bool
 	// check refuses an owner before the stock is placed; nil: none.
 	check func(e *Editor, index int) error
 }
 
 // unitStockRule is a unit's stock: a loot record that names the unit's id and
 // that the unit's link word points at.
-var unitStockRule = stockRule{stock: KindLoot, size: (*Editor).lootHead, owner: alm.LootOwner, linked: true,
+var unitStockRule = stockRule{stock: KindLoot, size: (*Editor).lootHead, owner: alm.LootOwner,
 	id: func(e *Editor, at int, row *section) (uint32, bool) {
 		return uint32(binary.LittleEndian.Uint16(e.data[at+row.stockID:])), true
 	},
@@ -94,8 +91,10 @@ func (e *Editor) addStock(owner Kind, rule stockRule, index int) (int, error) {
 	if !ok {
 		return -1, fmt.Errorf("mapedit: %s %d is not %s", row.name, index, rule.notOwner)
 	}
-	if rule.linked && e.u32(at+row.stockLink) != 0 {
-		return -1, fmt.Errorf("mapedit: unit %d already links a loot record", index)
+	for _, offset := range row.stockLinks {
+		if e.u32(at+offset) != 0 {
+			return -1, fmt.Errorf("mapedit: %s %d already links a loot record", row.name, index)
+		}
 	}
 	w, err := e.placementSection(rule.stock, "add stock")
 	if err != nil {
@@ -112,10 +111,10 @@ func (e *Editor) addStock(owner Kind, rule stockRule, index int) (int, error) {
 		copy(rec[alm.LootX:alm.LootX+8], e.data[at+alm.UnitX:at+alm.UnitX+8])
 	}
 	i, ed := e.appendRecordParts(w, rec)
-	if rule.linked {
+	for _, offset := range row.stockLinks {
 		var link [4]byte
 		binary.LittleEndian.PutUint32(link[:], uint32(i+1))
-		ed = append(ed, replace(at+row.stockLink, e.data[at+row.stockLink:at+row.stockLink+4], link[:]))
+		ed = append(ed, replace(at+offset, e.data[at+offset:at+offset+4], link[:]))
 	}
 	e.apply(ed)
 	return i, nil

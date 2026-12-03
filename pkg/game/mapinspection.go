@@ -458,7 +458,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		}
 		var names []string
 		for _, label := range row.structureLabels {
-			names = append(names, label.line(x, x.structureEntries(o.Kind)[row.structureTable], o))
+			names = append(names, label.line(x, x.structureEntry(o.Kind), o))
 		}
 		r.Name = strings.Join(names, "\n")
 		r.Hover = r.Name
