@@ -34,16 +34,21 @@ func editorChainReleaseProject(t *testing.T) *ui.MapEditor {
 	return e
 }
 
-// The chain mod the editor publishes with no path typed lands in the mods
-// folder the one resolver gives a program folder with no starter.ini. The
-// starter reads that folder: it lists the mod, and the mission its list would
-// name to the game is the chain's first. The chain then plays from that folder.
+// The chain mod the editor publishes with no path typed lands in the profile's
+// published folder. The player puts it into the mods folder the starter reads:
+// it lists the mod, and the mission its list names first is the chain's first.
 func TestReleaseEditorPublishedModChainSAV(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	e := editorChainReleaseProject(t)
 	mods := launch.ModsFolder("", t.TempDir())
 	s := e.Document().Edits.(*mapInspectionEdits)
-	s.inspector.SetTestPlay(TestPlayHost{ModsFolder: mods})
+	profile, root := t.TempDir(), s.inspector.archives.Root
+	s.inspector.SetTestPlay(TestPlayHost{
+		ModsFolder: mods,
+		Profile: func() (RuntimeProfile, error) {
+			return ResolveRuntimeProfile(filepath.Join(profile, "saves"), "", "", root)
+		},
+	})
 	if err := e.Key("package"); err != nil {
 		t.Fatal(err)
 	}
@@ -53,9 +58,19 @@ func TestReleaseEditorPublishedModChainSAV(t *testing.T) {
 	if err := e.Key("enter"); err != nil {
 		t.Fatal(err)
 	}
-	file := filepath.Join(mods, mod.PackedName(chainModID))
-	if st, err := os.Stat(file); err != nil || !st.Mode().IsRegular() {
-		t.Fatalf("Publish wrote no %s: %v", file, err)
+	published := filepath.Join(profile, "published", mod.PackedName(chainModID))
+	packed, err := os.ReadFile(published)
+	if err != nil {
+		t.Fatalf("Publish wrote no %s: %v", published, err)
+	}
+	if _, err := os.Stat(filepath.Join(mods, mod.PackedName(chainModID))); err == nil {
+		t.Fatal("Publish wrote into the mods folder")
+	}
+	if err := os.MkdirAll(mods, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mods, mod.PackedName(chainModID)), packed, 0o644); err != nil {
+		t.Fatal(err)
 	}
 	listed, err := mod.Scan(mods)
 	if err != nil || len(listed) != 1 || listed[0].Err != nil || listed[0].Manifest.ID != chainModID {

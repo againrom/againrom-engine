@@ -103,6 +103,17 @@ func TestReleaseMission81QuestItemHandoverAndColdSAV(t *testing.T) {
 			// given on a tick that takes it.
 			move := func(cell [2]int32) {
 				t.Helper()
+				// Club: the holder stays at full health through its cycle (AI-982).
+				for n := 0; n < 64; n++ {
+					e, ok := f.live.entity(holder)
+					if !ok || e.AttackPhase == sim.AttackReady {
+						break
+					}
+					if mode == "club" && e.Alive() && e.HP < e.MaxHP {
+						quest81OK(t, w.HeadlessHeal(holder))
+					}
+					f.live.tick()
+				}
 				finishLoadedCycle(t, f.live, holder)
 				livePlaceAndWalk(t, f.live, holder, cell[0], cell[1])
 			}
