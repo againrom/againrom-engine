@@ -64,3 +64,31 @@ func TestLoadedCorpseCellReleasesOnlyUnclaimedBit(t *testing.T) {
 		t.Fatalf("released cell flags %#x, want 0xa0", got)
 	}
 }
+
+func TestTakenSackCellOpensAfterTheTakerLeaves(t *testing.T) {
+	w := cellPlaneSlotWorld(t, []Entity{
+		{ID: 1, X: 2, Y: 2, HP: 10, MaxHP: 10},
+		{ID: 2, X: 3, Y: 3, HP: 10, MaxHP: 10},
+	}, []Sack{{X: 2, Y: 2, Gold: 5}})
+	w.registerPlacedSackCell(2, 2)
+	if err := w.TakeSack(1, 2, 2); err != nil {
+		t.Fatal(err)
+	}
+	key := cellKey(2, 2)
+	if c := w.motionCell(key); c == nil || !cellSlotTaken(c.Ground) || w.savedCellPlanes.Dynamic[key]&0x40 == 0 {
+		t.Fatalf("the taker lost the cell: %+v", c)
+	}
+	Step(w, []Command{MoveTo(1, CellPoint{X: 2, Y: 5})})
+	for range 64 {
+		Step(w, nil)
+	}
+	if e := w.entities[0]; e.X != 2 || e.Y != 5 {
+		t.Fatalf("taker at (%d,%d)", e.X, e.Y)
+	}
+	if got := w.savedCellPlanes.Dynamic[key]; got&0x40 != 0 {
+		t.Fatalf("cell stays occupied: flags %#x", got)
+	}
+	if s := newRouteScratch(w); !w.cellsOpen(s, 1, 2, 2, 0, true) {
+		t.Fatal("cell closed to a route")
+	}
+}

@@ -83,7 +83,7 @@ func (w *World) removeSavedSackCell(cell uint16) (bool, string) {
 		return false, issue
 	}
 	w.syncCurrentCellSack(cell, 0)
-	if motionCellDeletionEligible(c.Payload) && !w.nativeAreaCellPresent(cell) {
+	if motionCellDeletionEligible(c.Payload) && !cellSlotTaken(c.Ground) && !cellSlotTaken(c.Air) && !w.nativeAreaCellPresent(cell) {
 		p := w.savedCellPlanes
 		carry := p.Static[cell] & 0x10
 		p.Cost[cell], p.CostKnown[cell], p.Static[cell] = c.Payload[0], 1, c.Payload[1]|carry
