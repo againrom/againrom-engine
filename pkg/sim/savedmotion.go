@@ -453,8 +453,7 @@ func (w *World) releaseMotionClaim(m *SavedActorMotion) {
 	e := &w.entities[at]
 	layer := e.Domain.layer()
 	changed := false
-	for _, offset := range []int{0x80, 0xa6} {
-		packed := binary.LittleEndian.Uint16(m.Mover[offset:])
+	for _, packed := range moverClaimWords(&m.Mover) {
 		if packed == 0 {
 			continue
 		}
@@ -523,20 +522,24 @@ func (w *World) currentMotionSlot(slot SavedActorSlot) bool {
 // packed cell. Zero means absent under MOVE-CLAIM-007. No source pointer is
 // interpreted here, and the actual saved slots remain independent.
 func (w *World) motionReserves(m *SavedActorMotion, x, y int32) bool {
-	if m == nil || !m.Current || !m.Active && !savedTurnQueued(m) {
+	if m == nil {
 		return false
 	}
-	at := indexOfEntity(w.entities, m.Entity)
-	if at < 0 {
+	return w.savedClaimOf(indexOfEntity(w.entities, m.Entity), m).covers(m.Entity, x, y)
+}
+
+// currentSlotOwns reports that the current slot of layer at (x, y) is id's.
+func (w *World) currentSlotOwns(id EntityID, layer int, x, y int32) bool {
+	m := w.motionFor(id)
+	if m == nil || !m.Current || x < 0 || x >= 256 || y < 0 || y >= 256 {
 		return false
 	}
-	for _, offset := range []int{0x80, 0xa6} {
-		key := binary.LittleEndian.Uint16(m.Mover[offset:])
-		if key != 0 && footprintsOverlap(x, y, 1, int32(key&255), int32(key>>8), w.entities[at].TokenSize) {
-			return true
-		}
+	c := w.motionCell(uint16(y)<<8 | uint16(x))
+	if c == nil {
+		return false
 	}
-	return false
+	slot := motionSlot(c, layer)
+	return slot.Bound && slot.Entity == id
 }
 
 func (w *World) motionOwnsCell(id EntityID, layer int, x, y int32) bool {
@@ -544,15 +547,7 @@ func (w *World) motionOwnsCell(id EntityID, layer int, x, y int32) bool {
 	if m == nil || !m.Current {
 		return false
 	}
-	if x >= 0 && x < 256 && y >= 0 && y < 256 {
-		if c := w.motionCell(uint16(y)<<8 | uint16(x)); c != nil {
-			slot := motionSlot(c, layer)
-			if slot.Bound && slot.Entity == id {
-				return true
-			}
-		}
-	}
-	return w.motionReserves(m, x, y)
+	return w.currentSlotOwns(id, layer, x, y) || w.motionReserves(m, x, y)
 }
 
 func (w *World) occupySavedMotions(s *routeScratch) {
@@ -570,32 +565,7 @@ func (w *World) occupySavedMotions(s *routeScratch) {
 	}
 	for i := range w.savedMotion.Motions {
 		m := &w.savedMotion.Motions[i]
-		at := indexOfEntity(w.entities, m.Entity)
-		// A queued turn holds the cell it claimed before it (MOVE-219).
-		if !m.Current || !m.Active && !savedTurnQueued(m) || at < 0 {
-			continue
-		}
-		e := &w.entities[at]
-		seen := map[uint16]bool{}
-		for _, offset := range []int{0x80, 0xa6} {
-			key := binary.LittleEndian.Uint16(m.Mover[offset:])
-			if key == 0 {
-				continue
-			}
-			eachFootprintCell(e.TokenSize, int32(key&255), int32(key>>8), edgeClipTo(w.bounds), func(x, y int32) bool {
-				n, _ := w.cellIndex(x, y)
-				k := uint16(y)<<8 | uint16(x)
-				if seen[k] {
-					return true
-				}
-				seen[k] = true
-				c := w.motionCell(k)
-				if c == nil || !motionSlot(c, e.Domain.layer()).Bound || motionSlot(c, e.Domain.layer()).Entity != e.ID {
-					s.occ[int(e.Domain.layer())*int(gridCells(w.bounds))+n]++
-				}
-				return true
-			})
-		}
+		s.addClaim(w, w.savedClaimOf(indexOfEntity(w.entities, m.Entity), m), 1)
 	}
 }
 
@@ -616,8 +586,8 @@ func (w *World) advanceSavedMotion(i int, scratch *routeScratch) bool {
 			// Route handoff releases imported occupancy just as crossing
 			// completion does. The native actor now owns its current cell.
 			touched := []uint16{m.Position.Cell}
-			for _, offset := range []int{0x80, 0xa6} {
-				if key := binary.LittleEndian.Uint16(m.Mover[offset:]); key != 0 {
+			for _, key := range moverClaimWords(&m.Mover) {
+				if key != 0 {
 					touched = append(touched, key)
 				}
 			}
@@ -633,8 +603,9 @@ func (w *World) advanceSavedMotion(i int, scratch *routeScratch) bool {
 	m.ActorAction = 1
 	p := m.Position
 	touched := []uint16{p.Cell}
-	for _, offset := range []int{0x70, 0x80, 0xa6} {
-		if key := binary.LittleEndian.Uint16(m.Mover[offset:]); key != 0 {
+	words := moverClaimWords(&m.Mover)
+	for _, key := range []uint16{binary.LittleEndian.Uint16(m.Mover[0x70:]), words[0], words[1]} {
+		if key != 0 {
 			touched = append(touched, key)
 		}
 	}

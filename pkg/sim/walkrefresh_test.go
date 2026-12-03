@@ -168,7 +168,9 @@ func TestLoadedWalkersWithOneHeadCellDoNotStall(t *testing.T) {
 		for range 6 {
 			Step(w, nil)
 			p, q := w.stepClaimOf(0), w.stepClaimOf(1)
-			if p.held && q.held && p.at == q.at {
+			pa, pheld := p.first()
+			qa, qheld := q.first()
+			if pheld && qheld && pa == qa {
 				t.Fatalf("%s: both hold the claim %+v", tc.name, p)
 			}
 		}

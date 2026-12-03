@@ -492,8 +492,8 @@ func (w *World) EntityFootprintTarget(id EntityID) (CellPoint, bool) {
 	if c, ok := w.entities[i].heldCell(); ok {
 		return CellPoint{X: c.x, Y: c.y}, true
 	}
-	if claim := w.stepClaimOf(i); claim.held {
-		return CellPoint{X: claim.at.x, Y: claim.at.y}, true
+	if at, held := w.stepClaimOf(i).first(); held {
+		return CellPoint{X: at.x, Y: at.y}, true
 	}
 	return CellPoint{}, false
 }

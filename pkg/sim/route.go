@@ -250,10 +250,12 @@ func counted(e *Entity) bool {
 
 // stepClaim is the footprint a mover holds on its layer from the call that
 // listed its next cell, before any turn (MOVE-219, R2-ENGINE-2317).
+// Bit k of held is cell k: a live walker's listed step, or the loaded mover
+// word +0x80 (k 0) and +0xa6 (k 1).
 type stepClaim struct {
-	held  bool
+	held  uint8
 	id    EntityID
-	at    cell
+	at    [2]cell
 	layer int
 	side  uint8
 }
@@ -269,7 +271,60 @@ func (w *World) stepClaimOf(i int) stepClaim {
 	if m := w.motionFor(e.ID); m != nil && m.Current {
 		return stepClaim{}
 	}
-	return stepClaim{held: true, id: e.ID, at: cell{x: e.Walk.NextX, y: e.Walk.NextY}, layer: e.Domain.layer(), side: e.TokenSize}
+	return stepClaim{held: 1, id: e.ID, at: [2]cell{{x: e.Walk.NextX, y: e.Walk.NextY}}, layer: e.Domain.layer(), side: e.TokenSize}
+}
+
+// savedClaimOf is entity i's claim while the loaded motion m owns its body, held
+// while it crosses or a turn is queued (MOVE-219).
+func (w *World) savedClaimOf(i int, m *SavedActorMotion) stepClaim {
+	if m == nil || !m.Current || !m.Active && !savedTurnQueued(m) || i < 0 {
+		return stepClaim{}
+	}
+	e := &w.entities[i]
+	c := stepClaim{id: e.ID, layer: e.Domain.layer(), side: e.TokenSize}
+	for k, packed := range moverClaimWords(&m.Mover) {
+		if packed != 0 {
+			c.held |= 1 << k
+			c.at[k] = cell{x: int32(packed & 255), y: int32(packed >> 8)}
+		}
+	}
+	return c
+}
+
+func (c stepClaim) first() (cell, bool) {
+	for k := range c.at {
+		if c.held&(1<<k) != 0 {
+			return c.at[k], true
+		}
+	}
+	return cell{}, false
+}
+
+func (c stepClaim) eachCell(w *World, visit func(x, y int32)) {
+	for k := range c.at {
+		if c.held&(1<<k) == 0 {
+			continue
+		}
+		eachFootprintCell(c.side, c.at[k].x, c.at[k].y, edgeClipTo(w.bounds), func(x, y int32) bool {
+			if k == 1 && c.held&1 != 0 && footprintsOverlap(x, y, 0, c.at[0].x, c.at[0].y, c.side) {
+				return true
+			}
+			visit(x, y)
+			return true
+		})
+	}
+}
+
+// addClaim moves the counts on the claim's cells by d, a cell once; a cell the
+// unit's own current slot counts is left to the slot.
+func (s *routeScratch) addClaim(w *World, c stepClaim, d int32) {
+	c.eachCell(w, func(x, y int32) {
+		if w.currentSlotOwns(c.id, c.layer, x, y) {
+			return
+		}
+		i, _ := w.cellIndex(x, y)
+		s.add(c.layer, i, d)
+	})
 }
 
 // syncClaim brings the counts to entity i's claim as it stands.
@@ -278,18 +333,22 @@ func (s *routeScratch) syncClaim(w *World, i int) {
 	if was == now {
 		return
 	}
-	if was.held {
-		s.addFootprint(w, was.layer, was.side, was.at.x, was.at.y, -1)
-	}
-	if now.held {
-		s.addFootprint(w, now.layer, now.side, now.at.x, now.at.y, 1)
-	}
+	s.addClaim(w, was, -1)
+	s.addClaim(w, now, 1)
 	s.claims[i] = now
 }
 
 // covers reports whether c is entity id's claim and holds (x, y).
 func (c stepClaim) covers(id EntityID, x, y int32) bool {
-	return c.held && c.id == id && footprintsOverlap(x, y, 0, c.at.x, c.at.y, c.side)
+	if c.id != id {
+		return false
+	}
+	for k := range c.at {
+		if c.held&(1<<k) != 0 && footprintsOverlap(x, y, 0, c.at[k].x, c.at[k].y, c.side) {
+			return true
+		}
+	}
+	return false
 }
 
 // moved keeps the counts answering what a walk of the entity slice would answer:

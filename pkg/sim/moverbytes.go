@@ -265,6 +265,11 @@ func moverClaim(m *[MoverLen]byte) uint16 {
 	return binary.LittleEndian.Uint16(m[0x80:])
 }
 
+// moverClaimWords are the claim +0x80 and the origin +0xa6, each a cell or zero.
+func moverClaimWords(m *[MoverLen]byte) [2]uint16 {
+	return [2]uint16{moverClaim(m), binary.LittleEndian.Uint16(m[0xa6:])}
+}
+
 func putWalkRefresh(m *[MoverLen]byte, searches, age byte) {
 	m[0x09], m[0x78] = searches, age
 }
