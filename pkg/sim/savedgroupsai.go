@@ -10,8 +10,46 @@ func savedActorStateSupported(state uint32) bool {
 	return state == 0 || state == 1 || state == 3 || state == 0xa || state == 0xb || state == 0xc
 }
 
-func savedActorOrderSupported(o SavedActorOrder) bool {
-	return savedActorStateSupported(o.State) || o.State == 8 || o.State == 0x11 || o.Authored && o.State == 0x16
+// rawRetreatRule is the rule for a raw original state 0x16 order.
+type rawRetreatRule uint8
+
+const (
+	rawRetreatAdmitted rawRetreatRule = iota
+	rawRetreatRefused
+)
+
+type rawRetreatRow struct {
+	supported func() bool
+	issue     func(w *World, i int, o SavedActorOrder) string
+}
+
+var rawRetreatRows = [...]rawRetreatRow{
+	rawRetreatAdmitted: {supported: func() bool { return true }, issue: (*World).admittedRawRetreatIssue},
+	rawRetreatRefused: {supported: func() bool { return false }, issue: func(_ *World, _ int, o SavedActorOrder) string {
+		return fmt.Sprintf("actor %d state %d continuation unsupported", o.Entity, o.State)
+	}},
+}
+
+func (w *World) savedActorOrderSupported(o SavedActorOrder) bool {
+	return savedActorStateSupported(o.State) || o.State == 8 || o.State == 0x11 ||
+		o.State == 0x16 && (o.Authored || rawRetreatRows[w.game.rawRetreat].supported())
+}
+
+func (w *World) savedRawRetreatIssue(i int, o SavedActorOrder) string {
+	return rawRetreatRows[w.game.rawRetreat].issue(w, i, o)
+}
+
+func (w *World) admittedRawRetreatIssue(i int, o SavedActorOrder) string {
+	if o.RepairStage != 0 {
+		return fmt.Sprintf("actor %d retreat repair skipped by source stage %d", o.Entity, o.RepairStage)
+	}
+	if w.entities[i].Owner == 0 {
+		return fmt.Sprintf("actor %d retreat lacks an owning player", o.Entity)
+	}
+	if o.Raw[9] > 4 {
+		return fmt.Sprintf("actor %d retreat progress %d continuation unsupported", o.Entity, o.Raw[9])
+	}
+	return ""
 }
 
 func savedEscortBindingValid(o SavedActorOrder, entities []Entity, dead []originalDeadRecord) bool {
@@ -104,8 +142,13 @@ func (w *World) savedPrimaryIssue(g *SavedGroup) string {
 				return fmt.Sprintf("actor %d guard post is outside map", o.Entity)
 			}
 		}
-		if order == 0 && !savedActorOrderSupported(*o) {
+		if order == 0 && !w.savedActorOrderSupported(*o) {
 			return fmt.Sprintf("actor %d state %d continuation unsupported", o.Entity, o.State)
+		}
+		if order == 0 && o.State == 0x16 && !o.Authored {
+			if issue := w.savedRawRetreatIssue(i, *o); issue != "" {
+				return issue
+			}
 		}
 		if order == 0 && o.State == 3 && !o.Authored {
 			if o.RepairStage != 0 {

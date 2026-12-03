@@ -207,6 +207,9 @@ type moverBody struct {
 	fleeRadius  func(w *World, e *Entity) (int64, bool)
 	acceptsForm func() bool
 	keepMotion  func(kept *savedActorMotionState, noRows bool) *savedActorMotionState
+	storeWalk   func(e Entity, m *[MoverLen]byte)
+	loadWalk    func(e *Entity, m *[MoverLen]byte)
+	listClaim   func(w *World, s *routeScratch, i int, m *SavedActorMotion)
 }
 
 // moverBodies holds the body each moverRule runs.
@@ -236,6 +239,17 @@ var moverBodies = [...]moverBody{
 		fleeRadius:  func(*World, *Entity) (int64, bool) { return 0, false },
 		acceptsForm: func() bool { return true },
 		keepMotion:  func(kept *savedActorMotionState, _ bool) *savedActorMotionState { return kept },
+		storeWalk: func(e Entity, m *[MoverLen]byte) {
+			// A pursuit's passes are another count (AI-415, DIV-5125).
+			if e.HasTarget && !e.Pursuit.Held && e.Walk != (WalkRefresh{}) {
+				putWalkRefresh(m, e.Walk.Searches, e.Walk.Age)
+			}
+		},
+		loadWalk: func(e *Entity, m *[MoverLen]byte) {
+			e.Walk = WalkRefresh{}
+			e.Walk.Searches, e.Walk.Age = walkRefreshOf(m)
+		},
+		listClaim: (*World).listSavedClaim,
 	},
 	moversNative: {
 		construct: func(*World) {},
@@ -246,6 +260,9 @@ var moverBodies = [...]moverBody{
 			return int64(e.ScanRange), true
 		},
 		acceptsForm: func() bool { return false },
+		storeWalk:   func(Entity, *[MoverLen]byte) {},
+		loadWalk:    func(*Entity, *[MoverLen]byte) {},
+		listClaim:   func(*World, *routeScratch, int, *SavedActorMotion) {},
 		keepMotion: func(kept *savedActorMotionState, noRows bool) *savedActorMotionState {
 			if noRows {
 				return nil

@@ -93,5 +93,26 @@ func (w *World) beginSavedRouteContinuation(i int, m *SavedActorMotion) bool {
 	w.cancelTurnForTargetChange(i, last.x, last.y)
 	w.routes[i] = route
 	e.HasTarget, e.TargetX, e.TargetY = true, last.x, last.y
+	moverBodies[w.game.movers].loadWalk(e, &m.Mover)
 	return true
+}
+
+// listSavedClaim lists the step a loaded turn claimed, unless an adjacent route
+// head replaces it (MOVE-219). A held cell clears the walk.
+func (w *World) listSavedClaim(s *routeScratch, i int, m *SavedActorMotion) {
+	e := &w.entities[i]
+	claim := moverClaim(&m.Mover)
+	here, next := cell{x: e.X, y: e.Y}, cell{x: int32(claim & 255), y: int32(claim >> 8)}
+	if claim == 0 || !e.HasTarget || here.chebyshevTo(next) != 1 {
+		return
+	}
+	if head := w.routes[i][0]; head != next && here.chebyshevTo(head) == 1 {
+		return
+	}
+	if !w.cellsOpen(s, i, next.x, next.y, e.TokenSize, true) {
+		e.Walk = WalkRefresh{}
+		return
+	}
+	e.Walk.Listed, e.Walk.NextX, e.Walk.NextY = true, next.x, next.y
+	s.syncClaim(w, i)
 }

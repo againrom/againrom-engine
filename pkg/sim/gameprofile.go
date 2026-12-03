@@ -257,7 +257,10 @@ type gameProfile struct {
 	diaryCountCap uint32
 	// showMapFullCard: a card is drawn at the full level while the
 	// show-map cheat is on (R2-ENGINE-1269).
-	showMapFullCard bool
+	showMapFullCard   bool
+	walkAgeListedOnly bool
+	rawRetreat        rawRetreatRule
+	retreatProgress   retreatProgressRule
 }
 
 type scriptRegisterSeed struct{ register, value int32 }
@@ -414,6 +417,9 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		diary:                      diaryServerKeyed,
 		diaryCountCap:              secondGameDiaryCountCap,
 		showMapFullCard:            true,
+		walkAgeListedOnly:          true,
+		rawRetreat:                 rawRetreatRefused,
+		retreatProgress:            retreatProgressEvery,
 		nativeRegen:                true,
 		regenLife:                  LifeStanding,
 		regenBodyLoss:              true,

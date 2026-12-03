@@ -320,3 +320,258 @@ func TestRetreatCompletionClearRemainsSerializable(t *testing.T) {
 		}
 	}
 }
+
+func TestRawOriginalRetreatAdmissionFollowsControllerAndActorGates(t *testing.T) {
+	setup := func(t *testing.T, owner uint32, activity uint8, stage, progress uint8, safeMode bool, dialect ScriptDialect) *World {
+		t.Helper()
+		w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}),
+			withdrawalFighter(1, 2, 20, 20, 100),
+			withdrawalFighter(2, 3, 24, 20, 100),
+			withdrawalFighter(3, 2, 20, 22, 100))
+		if dialect == ScriptROM2 {
+			w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+		}
+		w.safeMode = safeMode
+		w.entities[0].Owner = owner
+		if owner != 0 {
+			w.relations.Set(owner, 3, 1)
+		}
+		if activity != 0 && owner != SelfSlot && owner != 0 {
+			w.entities[2].Owner = SelfSlot
+		}
+		g := SavedGroup{ID: 41, Selector: 27, Members: []SavedGroupMember{{Entity: 1, Bound: true}}}
+		g.AI[0x45] = activity
+		o := SavedActorOrder{Entity: 1, State: 0x16, RepairStage: stage}
+		o.Raw[9] = progress
+		o.Raw[0x15] = 7
+		if err := w.ImportSavedGroups([]SavedGroup{g}, []SavedActorOrder{o}); err != nil {
+			t.Fatal(err)
+		}
+		w.tick = scriptPassPhase
+		return w
+	}
+
+	t.Run("admitted active group dispatches retreat", func(t *testing.T) {
+		for _, tc := range []struct {
+			name     string
+			owner    uint32
+			activity uint8
+			safeMode bool
+		}{
+			{name: "self active group", owner: SelfSlot, activity: 1},
+			{name: "computer active group", owner: 4, activity: 1},
+			{name: "controller override", owner: 4, activity: 0, safeMode: true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				w := setup(t, tc.owner, tc.activity, 0, 0, tc.safeMode, ScriptROM1)
+				if issues := w.SavedGroupIssues(); len(issues) != 0 {
+					t.Fatalf("unexpected issues: %v", issues)
+				}
+				Step(w, nil)
+				e := w.entities[0]
+				if e.ActorState != actorStateRetreat || !e.HasTarget || (e.X == 20 && e.Y == 20 && e.Transit == 0) || !e.Retreat.Known || w.savedOrder(1).Authored {
+					t.Fatalf("raw 0x16 did not dispatch through retreat executor: entity=%+v order=%+v", e, w.savedOrder(1))
+				}
+				var cold World
+				if err := cold.UnmarshalBinary(mustMarshal(t, w)); err != nil || cold.Hash() != w.Hash() {
+					t.Fatalf("raw 0x16 state failed round-trip: %v", err)
+				}
+			})
+		}
+	})
+
+	t.Run("blocked gates stay withheld", func(t *testing.T) {
+		for _, tc := range []struct {
+			name     string
+			owner    uint32
+			activity uint8
+			stage    uint8
+			progress uint8
+			dialect  ScriptDialect
+			wantMsg  string
+		}{
+			{name: "inactive group", owner: 4, activity: 0, stage: 0, progress: 0, dialect: ScriptROM1},
+			{name: "unrepaired stage", owner: SelfSlot, activity: 1, stage: 7, progress: 0, dialect: ScriptROM1, wantMsg: "retreat repair skipped by source stage 7"},
+			{name: "ownerless actor", owner: 0, activity: 1, stage: 0, progress: 0, dialect: ScriptROM1, wantMsg: "retreat lacks an owning player"},
+			{name: "unsupported progress", owner: SelfSlot, activity: 1, stage: 0, progress: 5, dialect: ScriptROM1, wantMsg: "retreat progress 5 continuation unsupported"},
+			{name: "second game unsupported", owner: SelfSlot, activity: 1, stage: 0, progress: 0, dialect: ScriptROM2, wantMsg: "state 22 continuation unsupported"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				w := setup(t, tc.owner, tc.activity, tc.stage, tc.progress, false, tc.dialect)
+				beforeIssues := w.SavedGroupIssues()
+				before := *w.savedOrder(1)
+				Step(w, nil)
+				if w.entities[0].HasTarget || w.entities[0].X != 20 || !reflect.DeepEqual(before, *w.savedOrder(1)) {
+					t.Fatalf("gated raw 0x16 dispatched: entity=%+v order=%+v", w.entities[0], w.savedOrder(1))
+				}
+				if tc.wantMsg != "" && (len(beforeIssues) == 0 || !bytes.Contains([]byte(beforeIssues[0]), []byte(tc.wantMsg))) {
+					t.Fatalf("issues = %v, want %q", beforeIssues, tc.wantMsg)
+				}
+			})
+		}
+	})
+}
+
+func TestRetreatProgressCounterIncrementsOnlyInStrikeAndCastArms(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		progress     uint8
+		complete     bool
+		heldComplete uint32
+		busy         bool
+		strike       bool
+		wantCounter  uint8
+		wantProgress uint8
+		wantCleared  bool
+	}{
+		{name: "progress 1 incomplete", progress: 1, strike: true, wantCounter: 8, wantProgress: 1, wantCleared: false},
+		{name: "progress 1 without a strike", progress: 1, wantCounter: 8, wantProgress: 0, wantCleared: true},
+		{name: "progress 1 complete", progress: 1, strike: true, complete: true, wantCounter: 8, wantProgress: 0, wantCleared: true},
+		{name: "progress 1 saved completion residue", progress: 1, strike: true, heldComplete: 1, wantCounter: 8, wantProgress: 0, wantCleared: true},
+		{name: "progress 2 cast held", progress: 2, busy: true, wantCounter: 8, wantProgress: 2, wantCleared: false},
+		{name: "progress 2 without a cast", progress: 2, wantCounter: 8, wantProgress: 0, wantCleared: true},
+		{name: "progress 3 active crossing", progress: 3, busy: true, wantCounter: 7, wantProgress: 3, wantCleared: false},
+		{name: "progress 3 centred", progress: 3, busy: false, wantCounter: 7, wantProgress: 0, wantCleared: true},
+		{name: "progress 4 stone held", progress: 4, busy: true, wantCounter: 7, wantProgress: 4, wantCleared: false},
+		{name: "progress 4 stone released", progress: 4, busy: false, wantCounter: 7, wantProgress: 0, wantCleared: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := selectionWorld(t)
+			e := &w.entities[0]
+			e.ActorState = actorStateRetreat
+			e.Retreat = RetreatContinuation{Known: true, Progress: tc.progress, Counter: 7, Complete: tc.complete}
+			if tc.heldComplete != 0 {
+				e.HeldOrder = HeldOrder{Kind: HeldOrderResidue, Complete: tc.heldComplete}
+			}
+			if tc.strike {
+				e.HasAttackTarget = true
+			}
+			if tc.progress == 2 && tc.busy {
+				e.CastWait = 9
+			}
+			if tc.progress == 3 && tc.busy {
+				e.Transit, e.TransitTotal = 2, 4
+			}
+			if tc.progress == 4 && tc.busy {
+				w.attached = []attachedEffect{{Target: e.ID, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 5}}
+			}
+			cleared := w.consumeRetreatProgress(0)
+			if cleared != tc.wantCleared || e.Retreat.Counter != tc.wantCounter || e.Retreat.Progress != tc.wantProgress {
+				t.Fatalf("got cleared=%v counter=%d progress=%d, want cleared=%v counter=%d progress=%d",
+					cleared, e.Retreat.Counter, e.Retreat.Progress, tc.wantCleared, tc.wantCounter, tc.wantProgress)
+			}
+		})
+	}
+
+	t.Run("second game keeps counter on progress 3 and 4", func(t *testing.T) {
+		for _, prog := range []uint8{3, 4} {
+			w := selectionWorld(t)
+			w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+			e := &w.entities[0]
+			e.ActorState = actorStateRetreat
+			e.Retreat = RetreatContinuation{Known: true, Progress: prog, Counter: 7}
+			w.consumeRetreatProgress(0)
+			if e.Retreat.Counter != 8 {
+				t.Fatalf("second game progress %d counter = %d, want 8", prog, e.Retreat.Counter)
+			}
+		}
+	})
+}
+
+func TestRetreatCastEndedInAnyWayLetsTheCasterFlee(t *testing.T) {
+	for _, rule := range []retreatProgressRule{retreatProgressStrikeCast, retreatProgressEvery} {
+		for _, tc := range []struct {
+			name string
+			blow bool
+			end  func(w *World)
+		}{
+			{name: "target felled by an ally's blow", blow: true},
+			{name: "target felled", end: func(w *World) { w.entities[1].HP = -20; w.clearFelled(1) }},
+			{name: "target reference cleared", end: func(w *World) { w.entities[1].OffMap = true; w.clearInvalidTargetReferences(2) }},
+			{name: "spell removed", end: func(w *World) { w.entities[0].KnownSpells = 0 }},
+			{name: "cast record dropped", end: func(w *World) { w.bookCasts = nil }},
+		} {
+			e := spMage(1, 13, 13, 60, 1000, 1000, 1<<1)
+			e.Owner, e.AttackCharge, e.AttackRelax, e.ScanRange = 2, 24, 12, 8
+			b, c := spEnt(2, 14, 13), spEnt(3, 13, 16)
+			b.Owner, c.Owner = 3, 3
+			entities := []Entity{e, b, c}
+			cmds := []Command{Cast(1, 2, 1)}
+			if tc.blow {
+				f := withdrawalFighter(4, 2, 15, 13, 100)
+				f.DamageBase, f.AttackCharge = 300, 4
+				entities, cmds = append(entities, f), append(cmds, Attack(4, 2))
+			}
+			w := spWorld(t, 42, []SpellRule{{ID: 1, ManaCost: 5, MaxRange: 10, DamageMin: 4, DamageMax: 4, TargetsUnit: true, Damaging: true}}, entities...)
+			w.game.retreatProgress = rule
+			w.relations.Set(2, 3, 1)
+			w.relations.Set(3, 2, 1)
+			Step(w, cmds)
+			Step(w, []Command{GroupRetreat(1, 2, 91)})
+			if len(w.bookCasts) != 1 || w.entities[0].Retreat.Progress != 2 {
+				t.Fatalf("rule %d %s: no cast under Retreat: %+v", rule, tc.name, w.entities[0].Retreat)
+			}
+			if tc.end != nil {
+				tc.end(w)
+			}
+			for range 300 {
+				Step(w, nil)
+			}
+			if got := w.entities[0]; got.X == 13 && got.Y == 13 || got.Retreat.Progress != 0 || got.Retreat.Pending {
+				t.Errorf("rule %d %s: caster at (%d,%d), %+v", rule, tc.name, got.X, got.Y, got.Retreat)
+			}
+		}
+	}
+}
+
+func TestRawRetreatProgressResumesWithOrWithoutItsCarrier(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		progress, castWait uint8
+		lead               uint64
+		phase              AttackPhase
+	}{
+		{name: "progress 0"},
+		{name: "progress 1 no strike", progress: 1},
+		{name: "progress 1 strike at the pass", progress: 1, phase: AttackCharging},
+		{name: "progress 1 strike before the pass", progress: 1, lead: 10, phase: AttackCharging},
+		{name: "progress 1 strike ends before the pass", progress: 1, lead: 10, phase: AttackRelaxing},
+		{name: "progress 2 no cast", progress: 2},
+		{name: "progress 2 recovery ends before the pass", progress: 2, castWait: 3, lead: 10},
+		{name: "progress 2 recovery spans the pass", progress: 2, castWait: 30, lead: 10},
+		{name: "progress 3", progress: 3},
+		{name: "progress 4", progress: 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}),
+				withdrawalFighter(1, SelfSlot, 20, 20, 100),
+				withdrawalFighter(2, 3, 21, 20, 100),
+				withdrawalFighter(3, 2, 20, 22, 100))
+			w.relations.Set(SelfSlot, 3, 1)
+			g := SavedGroup{ID: 41, Selector: 27, Members: []SavedGroupMember{{Entity: 1, Bound: true}}}
+			g.AI[0x45] = 1
+			o := SavedActorOrder{Entity: 1, State: 0x16}
+			o.Raw[9] = tc.progress
+			if err := w.ImportSavedGroups([]SavedGroup{g}, []SavedActorOrder{o}); err != nil {
+				t.Fatal(err)
+			}
+			e := &w.entities[0]
+			if tc.phase != AttackReady {
+				e.AttackCharge, e.AttackRelax = 5, 5
+				e.HasAttackTarget, e.AttackTarget, e.AttackTargetKind = true, 2, AttackTargetUnit
+				e.AttackPhase, e.AttackCountdown = tc.phase, 3
+			}
+			e.CastWait = tc.castWait
+			w.tick = 16 + scriptPassPhase - tc.lead
+			if issues := w.SavedGroupIssues(); len(issues) != 0 {
+				t.Fatalf("issues %v", issues)
+			}
+			for range 200 {
+				Step(w, nil)
+			}
+			if got := w.entities[0]; got.X == 20 || got.Retreat.Progress != 0 || got.Retreat.Pending {
+				t.Fatalf("actor at (%d,%d), %+v", got.X, got.Y, got.Retreat)
+			}
+		})
+	}
+}

@@ -90,7 +90,7 @@ func keptFromMission(world *sim.World, e sim.Entity, motions map[sim.EntityID]si
 			return k, nil
 		}
 	}
-	m, err := sim.ProjectActorMotion(e, old, world.Route(e.ID), !present || constructed)
+	m, err := world.ProjectMotion(e, old, !present || constructed)
 	if err != nil {
 		return nil, fmt.Errorf("kept actor %d motion: %w", e.ID, err)
 	}

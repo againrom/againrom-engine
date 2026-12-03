@@ -19,8 +19,9 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] Saving during a walk now keeps the unit's route refresh counts in the save, and loading a plain first-game save continues a walk with the saved counts; a chasing unit's counts are still left out. A waiting unit now counts each pass even without a queued step.
+- [ROM1] Loading a plain first-game save with an active Retreat order now resumes the retreat when the group is active, the unit has an owner and its saved order is in a supported state. Waiting for a step or for petrification to end no longer advances the Retreat retry count.
 - [ROM2] Inns on maps can offer parcels and escorts. Bring the delivery within four cells of its destination, then return to the giving inn to collect gold, an item or skill training. Your quest survives a save and load.
-
 - [BASE] Units can walk over a corpse again once its cell is free, including after loading a save.
 - [BASE] A petrified unit in a selection now takes the group's move with the others, keeps its place in the formation and walks when it is freed.
 - [BASE] A group sent near the edge of the map now gets places inside the playable area; before, a unit's place could lie in the border.

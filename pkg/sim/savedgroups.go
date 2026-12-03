@@ -312,8 +312,15 @@ func (w *World) SavedGroupIssues() []string {
 		}
 	}
 	for _, o := range w.savedGroups.Orders {
-		if !savedActorOrderSupported(o) && !w.supportState(o.State) {
+		if !w.savedActorOrderSupported(o) && !w.supportState(o.State) {
 			out = append(out, fmt.Sprintf("actor %d: saved state %d continuation unsupported", o.Entity, o.State))
+		}
+		if o.State == 0x16 && !o.Authored && rawRetreatRows[w.game.rawRetreat].supported() {
+			if i := indexOfEntity(w.entities, o.Entity); i >= 0 {
+				if issue := w.savedRawRetreatIssue(i, o); issue != "" {
+					out = append(out, issue)
+				}
+			}
 		}
 		if o.State == 0xa && !slices.Contains(o.Patrol, binary.LittleEndian.Uint16(o.Raw[2:])) {
 			out = append(out, fmt.Sprintf("actor %d: patrol cursor is absent from ring", o.Entity))
@@ -518,13 +525,25 @@ func (w *World) savedActorDispatch(i int) {
 	case 0xc:
 		w.savedAcquire(i, o)
 	case 0x16:
-		// Only this build's player setter supplies Retreat's native order.
-		// The same raw source number remains an unsupported continuation.
-		if o.Authored {
-			w.armRetreat(i)
-			if w.entities[i].HasTarget {
-				w.syncSavedDestination(i)
+		if !o.Authored {
+			if w.savedRawRetreatIssue(i, *o) != "" {
+				return
 			}
+			e := &w.entities[i]
+			e.ActorState = actorStateRetreat
+			if !e.Retreat.Known {
+				progress := o.Raw[9]
+				if progress == 0 {
+					progress = w.executorProgress(i)
+				}
+				complete := e.AttackPhase == AttackBoundaryOne ||
+					e.HeldOrder.Kind == HeldOrderResidue && e.HeldOrder.Complete != 0
+				e.Retreat = RetreatContinuation{Known: true, Progress: progress, Counter: o.Raw[0x15], Complete: complete}
+			}
+		}
+		w.armRetreat(i)
+		if w.entities[i].HasTarget {
+			w.syncSavedDestination(i)
 		}
 	case 8, 0x11:
 		if w.entities[i].OffMap || w.castHolds(i, waitCastAction) || w.stoneCursed(i) {

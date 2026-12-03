@@ -181,7 +181,7 @@ func TestMoverBytesRecordSim(t *testing.T) {
 		e, _ := hw.Entity(id)
 		old := SavedActorMotion{Entity: id}
 		hw.ApplyMover(id, &old.Mover)
-		if mm, err := ProjectActorMotion(e, old, hw.Route(id), true); err == nil {
+		if mm, err := hw.ProjectMotion(e, old, true); err == nil {
 			got[fmt.Sprintf("walk/%d", id)] = moverDigest(mm.SavedMover())
 		}
 	}
@@ -210,7 +210,7 @@ var simMoverRecords = map[string]string{
 	"crossing/4":                    "245dff59fc2fb1b3",
 	"crossing/5":                    "f37ae1826b3692c2",
 	"crossing/6":                    "f37ae1826b3692c2",
-	"crossing/hash":                 "5b6b24c03dd0d411",
+	"crossing/hash":                 "ea2f7d62e808602c",
 	"motion/idle/1/false":           "a4dd43d876278044/a4dd43d876278044",
 	"motion/idle/1/true":            "811a34ac9d40ed98/811a34ac9d40ed98",
 	"motion/idle/2/false":           "5717e9c9483c9180/5717e9c9483c9180",
@@ -267,9 +267,9 @@ var simMoverRecords = map[string]string{
 	"turn/4":                        "90cdafef5ee756c7",
 	"turn/5":                        "dd294db5839bcc03",
 	"turn/6":                        "e0ccdb3617e91504",
-	"turn/7":                        "c6210336acb18902",
-	"turn/hash":                     "413456b85b10e017",
-	"walk/1":                        "8536d2a521071fa4",
+	"turn/7":                        "ea3083eb6d6fb695",
+	"turn/hash":                     "9ceb6e4b5fe9d85b",
+	"walk/1":                        "94a2c278c5ef9ecc",
 	"walk/2":                        "ae1ddd969bcdc990",
 	"walk/3":                        "4f800573d01727e8",
 	"walk/hash":                     "72b67d69992f069e",

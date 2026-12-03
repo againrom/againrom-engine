@@ -119,8 +119,8 @@ func TestSavedTactical1115RetreatDispatchAndOriginalUnknown(t *testing.T) {
 		savedTacticalContinue1115(t, w, 65)
 	}
 
-	// The matching raw source number is still an unsupported continuation.
-	// A native setter, not LOAD, is what grants the new dispatch authority.
+	// Unrepaired raw state 0x16 stays withheld; repaired stage-0 raw 0x16
+	// dispatches under the established controller and actor gates.
 	w := retreatWorld1089(t)
 	savedTacticalRegistry(t, w, true)
 	w.savedOrder(1).State = 0x16
@@ -128,10 +128,10 @@ func TestSavedTactical1115RetreatDispatchAndOriginalUnknown(t *testing.T) {
 	w.tick = scriptPassPhase
 	Step(w, nil)
 	if w.entities[0].HasTarget || w.entities[0].X != 20 || !reflect.DeepEqual(before, *w.savedOrder(1)) {
-		t.Fatal("raw original state 0x16 acquired native Retreat authority")
+		t.Fatal("unrepaired raw original state 0x16 acquired native Retreat authority")
 	}
-	if !strings.Contains(strings.Join(w.SavedGroupIssues(), "\n"), "state 22 continuation unsupported") {
-		t.Fatal("raw original state 0x16 lost its explicit unsupported boundary")
+	if !strings.Contains(strings.Join(w.SavedGroupIssues(), "\n"), "retreat repair skipped by source stage 7") {
+		t.Fatal("unrepaired raw original state 0x16 lost its explicit stage boundary")
 	}
 	savedTacticalContinue1115(t, w, 33)
 }

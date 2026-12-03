@@ -125,6 +125,15 @@ func ProjectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh 
 	return m, nil
 }
 
+// ProjectMotion is ProjectActorMotion with the walk counts.
+func (w *World) ProjectMotion(e Entity, old SavedActorMotion, fresh bool) (SavedActorMotion, error) {
+	m, err := ProjectActorMotion(e, old, w.Route(e.ID), fresh)
+	if err == nil {
+		moverBodies[w.game.movers].storeWalk(e, &m.Mover)
+	}
+	return m, err
+}
+
 // SavedMover is the mover block a SAV record carries for m. MOVE-CLAIM-007:
 // the route step reads the next route cell into +06 and stores that cell as
 // the claim +0x80, so while a claim is outstanding +06 names it. SAV-1119: a

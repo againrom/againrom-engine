@@ -623,6 +623,7 @@ func (w *World) advanceSavedMotion(i int, scratch *routeScratch) bool {
 			}
 			w.refreshMotionBlocks(i, touched)
 			scratch.occupy(w)
+			moverBodies[w.game.movers].listClaim(w, scratch, i, m)
 		}
 		return advanced
 	}

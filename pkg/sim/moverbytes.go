@@ -259,3 +259,16 @@ func clearRetreatFailure(m *[MoverLen]byte) {
 func clearPursuitVictim(m *[MoverLen]byte) {
 	clear(m[0x7c:0x80])
 }
+
+// moverClaim is the claim +0x80.
+func moverClaim(m *[MoverLen]byte) uint16 {
+	return binary.LittleEndian.Uint16(m[0x80:])
+}
+
+func putWalkRefresh(m *[MoverLen]byte, searches, age byte) {
+	m[0x09], m[0x78] = searches, age
+}
+
+func walkRefreshOf(m *[MoverLen]byte) (searches, age byte) {
+	return m[0x09], m[0x78]
+}

@@ -1051,12 +1051,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 
 		// A centred walk pass counts one on the dynamic refresh counter
-		// (MOVE-130), which is read only while a near route is listed and is
-		// held at zero otherwise; a stored route that has served more than
-		// sixteen near searches is searched again (MOVE-REFRESH-012).
-		if e.Walk.Listed {
-			e.Walk.Age++
-		}
+		// (MOVE-130); a stored route that has served more than sixteen near
+		// searches is searched again (MOVE-REFRESH-012).
+		w.countWalkPass(i)
 		sub, serves := w.subGoal(scratch, i)
 		if !serves && w.heldClaim(i) {
 			// The walk stands on the cell its claim was refused for: it ends

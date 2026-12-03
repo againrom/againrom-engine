@@ -19,6 +19,13 @@ type WalkRefresh struct {
 	NextX, NextY  int32
 }
 
+func (w *World) countWalkPass(i int) {
+	e := &w.entities[i]
+	if e.Walk.Listed || !w.game.walkAgeListedOnly {
+		e.Walk.Age++
+	}
+}
+
 // walkNext is the listed step of entity i while it is still one cell off.
 func (w *World) walkNext(i int) (cell, bool) {
 	e := &w.entities[i]

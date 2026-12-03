@@ -111,16 +111,51 @@ func (w *World) stepRetreatExecutor(i int) bool {
 	return cleared && e.Retreat.Progress == 0
 }
 
+// retreatStrikeEnded reports a completed strike, or none left to complete.
+func (w *World) retreatStrikeEnded(i int) bool {
+	e := w.entities[i]
+	return e.Retreat.Complete || e.HeldOrder.Kind == HeldOrderResidue && e.HeldOrder.Complete != 0 ||
+		e.PendingOrder.Kind == PendingNone && !e.HasAttackTarget && e.AttackPhase == AttackReady
+}
+
+// retreatProgressRule is the rule for how the retained progress counts
+// invocations and when its strike arm completes.
+type retreatProgressRule uint8
+
+const (
+	retreatProgressStrikeCast retreatProgressRule = iota
+	retreatProgressEvery
+)
+
+type retreatProgressRow struct {
+	counts     func(progress uint8) bool
+	strikeDone func(w *World, i int) bool
+}
+
+var retreatProgressRows = [...]retreatProgressRow{
+	retreatProgressStrikeCast: {
+		counts:     func(progress uint8) bool { return progress == 1 || progress == 2 },
+		strikeDone: (*World).retreatStrikeEnded,
+	},
+	retreatProgressEvery: {
+		counts:     func(uint8) bool { return true },
+		strikeDone: func(w *World, i int) bool { return w.entities[i].Retreat.Complete },
+	},
+}
+
 func (w *World) consumeRetreatProgress(i int) bool {
 	e := &w.entities[i]
 	if e.Retreat.Progress == 0 {
 		return false
 	}
-	e.Retreat.Counter++
+	row := &retreatProgressRows[w.game.retreatProgress]
+	if row.counts(e.Retreat.Progress) {
+		e.Retreat.Counter++
+	}
 	complete := false
 	switch e.Retreat.Progress {
 	case 1:
-		complete = e.Retreat.Complete && e.Retreat.Counter > 2
+		complete = row.strikeDone(w, i) && e.Retreat.Counter > 2
 	case 2:
 		complete = !w.castHolds(i, waitRetreatProgress) && e.Retreat.Counter > 2
 	case 3:
