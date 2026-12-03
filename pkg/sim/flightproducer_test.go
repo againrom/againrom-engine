@@ -95,7 +95,9 @@ func TestFlightProducerOrdinaryRangedOrders(t *testing.T) {
 						t.Fatal("one physical run released a duplicate record")
 					}
 				}
-				if want := max(int(delay), 1); first != want || !retired {
+				// The swing loads on the command's tick, the original's start tick,
+				// and the record is built ShootDelay ticks after it (SAV-1153).
+				if want := int(delay) + 1; first != want || !retired {
 					t.Fatalf("first record tick %d, want %d; retired=%v", first, want, retired)
 				}
 				if !structure {

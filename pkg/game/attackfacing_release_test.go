@@ -69,7 +69,7 @@ func TestReleaseAttackFacingMissionTrace(t *testing.T) {
 			}
 			for _, e := range w.Entities() {
 				c, ok := f.Table.FlightInputs.Classes[e.Class]
-				if !ok || c.Projectile <= 0 || !e.HasAttackTarget || !e.FlightRun.Active || e.FlightRun.Kind != sim.AttackCharging || int64(e.FlightRun.Elapsed) != max(int64(c.ShootDelay)-1, 0) {
+				if !ok || c.Projectile <= 0 || !e.HasAttackTarget || !e.FlightRun.Active || e.FlightRun.Kind != sim.AttackCharging || int64(e.FlightRun.Elapsed) != int64(c.ShootDelay) {
 					continue
 				}
 				target, ok := w.Entity(e.AttackTarget)

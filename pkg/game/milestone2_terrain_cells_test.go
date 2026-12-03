@@ -10,8 +10,14 @@ import (
 	"againrom/pkg/sim"
 )
 
+// terminalTerrainAcceptance is the plane a LOAD builds from the file's Blocks:
+// a finished body gives up the ground bit under its slot, and under its own
+// cell when no slot holds that cell. A finished body is one at stage 2 or later
+// with health of -10 or below; the bit under it is stale because teardown has
+// released the footprint (HERO-DEATH-026, HERO-DWELL-065, DIV-033).
 func terminalTerrainAcceptance(rows []terrainAcceptanceRecord, doc sav.DocumentData) []terrainAcceptanceRecord {
 	terminal := map[uint32]bool{}
+	bodyCell := map[uint16]bool{}
 	for _, index := range doc.DeadActors {
 		r := &doc.Objects[index-1]
 		hp, _ := savedStructureValue(r, "Health")
@@ -19,6 +25,9 @@ func terminalTerrainAcceptance(rows []terrainAcceptanceRecord, doc sav.DocumentD
 		key, _ := savedStructureValue(r, "Identity")
 		if int16(hp) <= -10 && stage >= 2 && key != 0 {
 			terminal[key] = true
+			if position, err := savedActorRaw(r, "Block12", 12); err == nil {
+				bodyCell[binary.LittleEndian.Uint16(position)] = true
+			}
 		}
 	}
 	cells := map[uint16]sav.DocumentCellData{}
@@ -28,7 +37,7 @@ func terminalTerrainAcceptance(rows []terrainAcceptanceRecord, doc sav.DocumentD
 	out := append([]terrainAcceptanceRecord(nil), rows...)
 	for i := range out {
 		cell := cells[out[i].cell]
-		if terminal[cell.GroundActor] {
+		if terminal[cell.GroundActor] || cell.GroundActor == 0 && bodyCell[out[i].cell] {
 			out[i].dynamic &^= 0x40
 		}
 		if terminal[cell.AirActor] {
@@ -59,6 +68,36 @@ func TestTerminalTerrainAcceptanceOnlyReleasesExactDeadSlots(t *testing.T) {
 	for i, want := range []byte{0xa7, 0x67, 0xe7, 0xe7, 0xe7} {
 		if got[i].dynamic != want || got[i].static != 0x27 || wants[i].dynamic != 0xe7 {
 			t.Fatal("terminal oracle altered a nonterminal layer, static bits or source", got)
+		}
+	}
+}
+
+func TestTerminalTerrainAcceptanceReleasesTheBodyCellOnlyWhenNoSlotHoldsIt(t *testing.T) {
+	doc := sav.DocumentData{World: &sav.DocumentWorldData{Cells: []sav.DocumentCellData{
+		{Cell: 0x0808}, {Cell: 0x0809, GroundActor: 9}, {Cell: 0x080a},
+	}}}
+	for i, tuple := range []struct {
+		hp    int16
+		stage uint32
+		cell  uint16
+	}{{-40, 4, 0x0808}, {-40, 4, 0x0809}, {-5, 4, 0x080a}} {
+		r := mustNewRecord("Human")
+		mustSetValue(&r, "Identity", uint32(i+1))
+		mustSetValue(&r, "Health", uint32(uint16(tuple.hp)))
+		mustSetValue(&r, "Stage", tuple.stage)
+		position, err := savedActorRaw(&r, "Block12", 12)
+		if err != nil {
+			t.Fatal(err)
+		}
+		binary.LittleEndian.PutUint16(position, tuple.cell)
+		doc.Objects = append(doc.Objects, r)
+		doc.DeadActors = append(doc.DeadActors, uint16(i+1))
+	}
+	wants := []terrainAcceptanceRecord{{0x0808, 0x27, 0xe7}, {0x0809, 0x27, 0xe7}, {0x080a, 0x27, 0xe7}, {0x080b, 0x27, 0xe7}}
+	got := terminalTerrainAcceptance(wants, doc)
+	for i, want := range []byte{0xa7, 0xe7, 0xe7, 0xe7} {
+		if got[i].dynamic != want {
+			t.Fatalf("cell %#x dynamic %#x, want %#x", got[i].cell, got[i].dynamic, want)
 		}
 	}
 }

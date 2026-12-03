@@ -13,9 +13,11 @@ import (
 // blow record, the server word +0 (World tick / 16), its Group's programme
 // byte +0x20 and radius +0x2d, and the hero beside it. SideArea reports an
 // area effect of a caster on the member's own side painting a cell of the
-// member's footprint on a step since the previous row.
+// member's footprint on a step since the previous row. Casting reports the
+// member winding up a spell of its own or waiting out the recovery of one.
 type guardStrikeRow struct {
 	SideArea        bool
+	Casting         bool
 	Phase           string
 	Tick            uint64
 	Clock           uint16
@@ -137,6 +139,8 @@ func runGuardStrike(t *testing.T, archives *Archives) guardStrikeRun {
 				row.Pursuit, row.Strike = o.Raw[8], o.Strike
 			}
 		}
+		_, _, winding := w.CastingSpell(member)
+		row.Casting = winding || e.CastWait > 0
 		run.Rows = append(run.Rows, row)
 		sideArea = false
 		return row
@@ -208,6 +212,10 @@ func runGuardStrike(t *testing.T, archives *Archives) guardStrikeRun {
 // same-side Bat_Sonic's Darkness painting the troll: its blow leaves the
 // target (R2-ENGINE-989), what the effect does to sight is Unknown there, so
 // the test admits the loss and asks the striker back by the last group tick.
+// The troll's own slot draw can also pick a spell, whose order replaces the
+// pursuit until the cast and its recovery end (AI-376); the draw reads the
+// shared stream, so which group tick it falls on is not the subject, and
+// the same last-tick ask covers it.
 func TestReleaseSecondGuardStruckWalksAwayInsideTheStampWindow(t *testing.T) {
 	run := runGuardStrike(t, secondGameRoot(t))
 	if run.Refused != "" {
@@ -234,7 +242,7 @@ func TestReleaseSecondGuardStruckWalksAwayInsideTheStampWindow(t *testing.T) {
 			if r.Chasing && r.Victim == run.Hero && r.Pursuit == 5 {
 				continue
 			}
-			if after == 1 || !r.SideArea {
+			if !r.Casting && (after == 1 || !r.SideArea) {
 				t.Fatalf("group tick %d after the blow: victim %d/%v, cmd +8 %d, same-side area %v; want the striker in pursuit", after, r.Victim, r.Chasing, r.Pursuit, r.SideArea)
 			}
 			lost++
@@ -246,5 +254,5 @@ func TestReleaseSecondGuardStruckWalksAwayInsideTheStampWindow(t *testing.T) {
 	if !last.Chasing || last.Victim != run.Hero || last.Pursuit != 5 {
 		t.Fatalf("the last group tick holds victim %d/%v with cmd +8 %d, want the striker in pursuit", last.Victim, last.Chasing, last.Pursuit)
 	}
-	t.Logf("%d of %d group ticks without the striker under a same-side area effect", lost, after)
+	t.Logf("%d of %d group ticks without the striker under a same-side area effect or the member's own cast", lost, after)
 }

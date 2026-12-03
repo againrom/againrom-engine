@@ -99,7 +99,7 @@ func corpseSAVContinuationWitness(t *testing.T, mage bool) {
 			f.live.tick()
 		}
 		want.State.HP -= 4
-		if want.State.HP < -20 {
+		if want.State.HP < -20 && want.State.Stage < 3 {
 			want.State.Stage = 3
 		}
 		want.Purse, want.Sacks = f.live.world.Purse(sim.SelfSlot), len(f.live.world.Sacks())
@@ -142,7 +142,14 @@ func corpseSAVContinuationWitness(t *testing.T, mage bool) {
 			break
 		}
 	}
-	if victim.Decay != sim.DecayBones || victim.HP < -19 || victim.HP > -16 {
+	// The fixture's fighter leads the party, so it is the main character: its
+	// body is written at -50 and holds the last stage at once (AI-1001). The
+	// mage companion keeps the health its blow left and starts at bones.
+	stage, lowest, highest := sim.DecayBones, int32(-19), int32(-16)
+	if !mage {
+		stage, lowest, highest = sim.DecayStage(4), -51, -50
+	}
+	if victim.Decay != stage || victim.HP < lowest || victim.HP > highest {
 		t.Fatalf("death did not reach the early corpse witness: %+v", victim)
 	}
 	want := corpseContinuationWitness{State: sim.DeadActorState{RuntimeID: victim.SourceBinding.RuntimeID,

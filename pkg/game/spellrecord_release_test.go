@@ -211,10 +211,12 @@ func TestReleaseSpellbookPopupStatesTheCastAtTheActorsPower(t *testing.T) {
 
 // TestReleaseSecondGameSpellbookPopupStatesTheCastPair holds the popup's
 // damage pair on every installed second-game row to the second game's cast
-// arithmetic, column times (power + 30) / 30 in integers with the spread
-// above the base, for every skill and Mind sum from 0 to 290. The popup is the
-// one composer for both games (spellbookOf). Loss control: the former popup's
-// binary64 byte fold states a different pair on some installed row and power.
+// arithmetic (R2-ENGINE-2230): each column times f = power / 30.0 + 1.0 in
+// binary64, truncated toward zero to a byte, the spread the maximum product
+// less the stored base, for every skill and Mind sum from 0 to 290. The popup
+// is the one composer for both games (spellbookOf). Loss control: integer
+// arithmetic, column times (power + 30) / 30, states a different pair on some
+// installed row and power.
 func TestReleaseSecondGameSpellbookPopupStatesTheCastPair(t *testing.T) {
 	archives := secondGameRoot(t)
 	defs, err := LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
@@ -225,7 +227,7 @@ func TestReleaseSecondGameSpellbookPopupStatesTheCastPair(t *testing.T) {
 	if len(rules) != 29 {
 		t.Fatalf("SpellRules = %d rows, want 29", len(rules))
 	}
-	formerDiffers := 0
+	integerDiffers := 0
 	for sum := 0; sum <= 290; sum++ {
 		power := int64(min(max(sum-30, 0), 255))
 		for _, r := range rules {
@@ -234,36 +236,32 @@ func TestReleaseSecondGameSpellbookPopupStatesTheCastPair(t *testing.T) {
 				e.Mind, e.Skill[r.School] = 30, int32(sum-30)
 			}
 			c := sim.SpellCharacteristicsFor(testSecondGame, sim.Rules{}, e, r)
-			base := int64(r.DamageMin) * (power + 30) / 30
-			top := max(int64(r.DamageMax)*(power+30)/30, base)
+			f := float64(power)/30.0 + 1.0
+			var lo, spread int64
+			if r.DamageMin > 0 {
+				lo = int64(uint8(int(float64(r.DamageMin) * f)))
+			}
+			if r.DamageMax > 0 {
+				spread = int64(uint8(int(float64(r.DamageMax)*f - float64(lo))))
+			}
+			base, top := lo, lo+spread
 			if int64(c.Power) != power || c.DamageMin != base || c.DamageMax != top {
 				t.Fatalf("skill plus Mind %d, spell %d: power %d pair %d-%d, want power %d pair %d-%d", sum, r.ID, c.Power, c.DamageMin, c.DamageMax, power, base, top)
 			}
 			if lo, hi := sim.SpellDamagePair(testSecondGame, sim.Rules{}, r, c.Power); lo != c.DamageMin || hi != c.DamageMax {
 				t.Fatalf("skill plus Mind %d, spell %d: the cast's pair %d-%d, the popup %d-%d", sum, r.ID, lo, hi, c.DamageMin, c.DamageMax)
 			}
-			if sum < 30 || sum > 285 {
-				continue
-			}
-			product := func(column int32) int {
-				return int(float64(float64(column) * (float64(power)/30.0 + 1.0)))
-			}
-			var lo, spread int
-			if r.DamageMin > 0 {
-				lo = int(uint8(product(r.DamageMin)))
-			}
-			if r.DamageMax > 0 {
-				spread = int(uint8(product(r.DamageMax) - lo))
-			}
-			if int64(lo) != base || int64(lo+spread) != top {
-				formerDiffers++
+			intBase := int64(r.DamageMin) * (power + 30) / 30
+			intTop := max(int64(r.DamageMax)*(power+30)/30, intBase)
+			if intBase != base || intTop != top {
+				integerDiffers++
 			}
 		}
 	}
-	if formerDiffers == 0 {
-		t.Error("loss control: the former byte fold states every installed row and power as the cast does")
+	if integerDiffers == 0 {
+		t.Error("loss control: integer arithmetic states every installed row and power as the cast does")
 	}
-	t.Logf("29 installed rows x 291 sums; at sums 30..285 the former popup differed at %d row and power pairs", formerDiffers)
+	t.Logf("29 installed rows x 291 sums; integer arithmetic differed at %d row and power pairs", integerDiffers)
 }
 
 // TestReleaseSpellbookPopupStatesTheCastPairUnderADamageFactorTable gives every

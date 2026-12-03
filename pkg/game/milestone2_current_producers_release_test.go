@@ -314,6 +314,19 @@ func producerBasis(t *testing.T, w *sim.World, id sim.EntityID, building bool) {
 	}
 }
 
+// producerFighterBasis sets the class arm of actor id's source basis.
+func producerFighterBasis(t *testing.T, w *sim.World, id sim.EntityID, fighter bool) {
+	t.Helper()
+	load := producerEntity(t, w, id).CurrentActorLoad()
+	if load == nil {
+		t.Fatal("controlled source basis absent")
+	}
+	load.Inventory.Source.Fighter = fighter
+	if err := w.RestoreActorLoad(id, *load); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func cellProducer1162Differences(w *sim.World, state *SnapshotSAVDocument) []string {
 	if state == nil || state.Document == nil {
 		return []string{"missing cell Document"}
@@ -483,6 +496,11 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 		installTestScript(t, f, quiet)
 		const actor, target sim.EntityID = 35, 3
 		producerBasis(t, f.live.world, actor, false)
+		// The pool passes are measured on a mage: the actor's saved Heal order
+		// waits for mana, and one mana point cannot pay it. An actor without the
+		// mage bit casts without paying (MAGIC-CAST-003, R2-ENGINE-2255), so the
+		// fighter basis is restored once the pool passes are read.
+		producerFighterBasis(t, f.live.world, actor, false)
 		if clock := producerEntity(t, f.live.world, actor).ActionClock; clock != (sim.ActionClock{Known: true, End: 0}) {
 			t.Fatal("source Fergard U138 deadline", clock)
 		}
@@ -516,6 +534,7 @@ func TestReleaseMilestone2CurrentProducers1162(t *testing.T) {
 		// This controlled first attack removes5 physical HP and then6 rider HP:
 		// the rider payload's resolver takes the physical step's draws before
 		// its spread draw (MAGIC-301), so the spread reads a later word.
+		producerFighterBasis(t, f.live.world, actor, true)
 		if err := f.live.world.ImportOriginalActorPools([]sim.OriginalActorPools{{ID: actor, HP: 30, MaxHP: 123}}); err != nil {
 			t.Fatal(err)
 		}

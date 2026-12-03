@@ -176,8 +176,10 @@ func (c FlightClass) castOffset(facing uint8, second bool) (int32, int32) {
 	return x + a, y + a
 }
 
-// shotTick is the run's swing count a class's shot leaves on (SAV-1153).
-func (c FlightClass) shotTick() int64 { return max(int64(c.ShootDelay)-1, 0) }
+// shotTick is the run's swing count a class's shot leaves on: the swing loads
+// on count zero, the original's start tick, and the shot is built ShootDelay
+// ticks after it (SAV-1153, SAV-1157).
+func (c FlightClass) shotTick() int64 { return max(int64(c.ShootDelay), 0) }
 
 // unitSegments is the life of a unit caster's cast object.
 func (p FlightPicture) unitSegments(dx, dy int32) int32 {
@@ -358,14 +360,10 @@ func (w *World) shotInReach(e Entity) bool {
 	return false
 }
 
-// releaseShot: a ShootDelay-0 shot has missed one driver call.
+// releaseShot builds the record of a shot that leaves on this tick.
 func (w *World) releaseShot(e Entity, c FlightClass, obs *castObs) {
 	dx, dy, _ := c.shotOffset(e.Facing)
-	late := 0
-	if c.ShootDelay == 0 {
-		late = 1
-	}
-	w.ReleaseUnitShot(UnitShot{Shooter: e.ID, Picture: c.Projectile, Phases: w.flightInputs.Pictures[c.Projectile].Phases, OffsetX: dx, OffsetY: dy, Late: late, PreMove: w.flightPreMove(obs, w.savedProjectiles.FreeIndex, c.Projectile)})
+	w.ReleaseUnitShot(UnitShot{Shooter: e.ID, Picture: c.Projectile, Phases: w.flightInputs.Pictures[c.Projectile].Phases, OffsetX: dx, OffsetY: dy, PreMove: w.flightPreMove(obs, w.savedProjectiles.FreeIndex, c.Projectile)})
 }
 
 func (w *World) produceUnitShots(obs *castObs) {

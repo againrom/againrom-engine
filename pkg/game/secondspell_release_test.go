@@ -161,8 +161,19 @@ func TestReleaseSecondGameMissionTwentyOneMageCastsIceMissile(t *testing.T) {
 	var atRelease int32
 	for tick := 0; tick < 2000; tick++ {
 		caster, _ := w.Entity(mage.ID)
+		// The mage draws its spell from the shared stream, so the cast that
+		// answers the hero can come after the fight has worn him down. Until the
+		// cast is out, the hero is healed whenever he is below half his health;
+		// afterwards his health is the damage the test reads.
+		if h, _ := w.Entity(hero); released < 0 && h.Alive() && h.HP < h.MaxHP/2 {
+			if err := w.HeadlessHeal(hero); err != nil {
+				t.Fatal(err)
+			}
+		}
 		events := sim.StepObserved(w, nil)
-		if now, _ := w.Entity(mage.ID); paid < 0 && now.Mana < caster.Mana {
+		// The payment is the latest drop of the mage's mana: a cast pays when it
+		// begins and releases on a later step, and no other cast pays between.
+		if now, _ := w.Entity(mage.ID); released < 0 && now.Mana < caster.Mana {
 			paid = caster.Mana - now.Mana
 		}
 		for _, ev := range events {

@@ -56,7 +56,7 @@ func producerShotStart(c terrain.UnitClass, facing uint8) image.Point {
 	w.SetFlightInputs(buildFlightInputs(data.FirstSpellPresentation(), sim.FlightProfile{Release: sim.ReleaseAtClient}, flightClassRule,
 		[]flightPictureRow{{ID: 1, Present: true, Drawn: true, Phases: 1}},
 		syntheticClassRows(&terrain.UnitSet{Classes: map[int32]*terrain.UnitClass{class: &c}})))
-	starts := w.ReleaseClientShots(func(sim.EntityID) (int, bool) { return 0, true }).FlightStarts
+	starts := w.ReleaseClientShots(func(sim.EntityID) (int, bool) { return int(c.ShootDelay), true }).FlightStarts
 	if len(starts) == 0 {
 		panic("the producer released no shot")
 	}

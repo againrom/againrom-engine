@@ -26,6 +26,8 @@ modder or developer can notice gets no entry.
 - [ROM1] Loading a plain first-game save with an active Retreat order now resumes the retreat when the group is active, the unit has an owner and its saved order is in a supported state. Waiting for a step or for petrification to end no longer advances the Retreat retry count.
 - [ROM2] Inns on maps can offer parcels and escorts. Bring the delivery within four cells of its destination, then return to the giving inn to collect gold, an item or skill training. Your quest survives a save and load.
 - [BASE] Units can walk over a corpse again once its cell is free, including after loading a save.
+- [BASE] A ranged unit's shot now leaves as many updates after the swing starts as its class says, as in the original, so arrows and bolts fly one update later than before.
+- [BASE] The party leader's body now shows the last stage of decay as soon as it is laid down, as in the original; before, it started at bones like any companion's.
 - [BASE] A petrified unit in a selection now takes the group's move with the others, keeps its place in the formation and walks when it is freed.
 - [BASE] A group sent near the edge of the map now gets places inside the playable area; before, a unit's place could lie in the border.
 - [BASE] A group ordered while one of its units is between two tiles now forms around the point where that unit stands.

@@ -174,9 +174,9 @@ func TestARangedSwingDrawsItsClassShotFromTheInstalledSheet(t *testing.T) {
 		t.Fatalf("the arrow was drawn on %d ticks, want %d: %+v", len(flight), life, flight)
 	}
 	for k, f := range flight {
-		// Built on the swing count ShootDelay less one (SAV-1153).
-		if f.swing != shotArcherDelay-1+k {
-			t.Errorf("flight tick %d stands at swing %d, want %d", k, f.swing, shotArcherDelay-1+k)
+		// Built on the swing count ShootDelay (SAV-1153).
+		if f.swing != shotArcherDelay+k {
+			t.Errorf("flight tick %d stands at swing %d, want %d", k, f.swing, shotArcherDelay+k)
 		}
 		if f.bolt.Frame != EffectFacing(4, 0) || f.bolt.Mirror {
 			t.Errorf("flight tick %d draws frame %d mirror %t, want the east facing %d",
@@ -211,8 +211,8 @@ func TestAShotLeavingAfterItsBlowStillFliesToItsTarget(t *testing.T) {
 	}
 	relaxed := 0
 	for k, f := range flight {
-		if f.swing != shotLateDelay-1+k {
-			t.Errorf("flight tick %d stands at swing %d, want %d", k, f.swing, shotLateDelay-1+k)
+		if f.swing != shotLateDelay+k {
+			t.Errorf("flight tick %d stands at swing %d, want %d", k, f.swing, shotLateDelay+k)
 		}
 		if f.phase != sim.AttackCharging {
 			relaxed++
@@ -238,8 +238,9 @@ func firstRecord(t *testing.T, mw *mapWorld) (sim.SavedProjectile, int) {
 	return sim.SavedProjectile{}, 0
 }
 
-// A ShootDelay 0 record has made two driver calls when it is built, a record
-// with a delay one (SAV-1153); each case controls the other.
+// A record has made one driver call when it is built, on its creation tick,
+// whatever its ShootDelay (SAV-1153); the swing count it is built on is the
+// ShootDelay itself.
 func TestAShotRecordHasMadeTheDriverCallsOfItsCreationTick(t *testing.T) {
 	units, set := shotArchive(t)
 	for _, tc := range []struct {
@@ -248,8 +249,8 @@ func TestAShotRecordHasMadeTheDriverCallsOfItsCreationTick(t *testing.T) {
 		swing int
 		calls int32
 	}{
-		{"delay 0", shotClassNow, 0, 2},
-		{"delay 2", shotClassArcher, shotArcherDelay - 1, 1},
+		{"delay 0", shotClassNow, 0, 1},
+		{"delay 2", shotClassArcher, shotArcherDelay, 1},
 	} {
 		mw := shotWorld(t, units, set, nil, shotShooter(1, tc.class, 1, 4, 8), shotVictim(2, 5, 4))
 		p, swing := firstRecord(t, mw)
@@ -261,8 +262,8 @@ func TestAShotRecordHasMadeTheDriverCallsOfItsCreationTick(t *testing.T) {
 }
 
 // A wind-up restored mid-run counts the native swing clock and builds its shot
-// on the same tick; the action clock counts from the original's swing start,
-// one tick before the native zero.
+// on the same tick; the action clock and the native swing clock both count from
+// the swing's load update.
 func TestARestoredWindUpCountsTheNativeSwingClockAndBuildsItsShotOnTheSameTick(t *testing.T) {
 	units, set := shotArchive(t)
 	shooter := shotShooter(1, shotClassLate, 1, 4, 8)
@@ -294,8 +295,8 @@ func TestARestoredWindUpCountsTheNativeSwingClockAndBuildsItsShotOnTheSameTick(t
 		}
 		return -1
 	}
-	if n, r := built(native), built(restored); n != shotLateDelay-1-3 || r != n {
-		t.Errorf("shot built %d ticks on after the sample natively and %d restored, want %d for both", n, r, shotLateDelay-1-3)
+	if n, r := built(native), built(restored); n != shotLateDelay-3 || r != n {
+		t.Errorf("shot built %d ticks on after the sample natively and %d restored, want %d for both", n, r, shotLateDelay-3)
 	}
 }
 
@@ -426,9 +427,8 @@ func TestARestoredDelayZeroWindUpBuildsNoSecondRecord(t *testing.T) {
 
 // A unit shot's damage tick minus its record's creation tick is
 // charge - ShootDelay + floor((d*256+128)/200) for a distance d above 1, and
-// charge - ShootDelay at d = 1 (SAV-1157, which gives the shot release). The
-// engine releases the shot one update after the claim's value, so the expected
-// offset is the formula plus one; each class and distance is a native run.
+// charge - ShootDelay at d = 1 (SAV-1157). The expected value is worked from
+// the claim's formula; each class and distance is a native run.
 func TestAUnitShotOffsetFollowsChargeShootDelayAndDistance(t *testing.T) {
 	units, set := shotArchive(t)
 	const charge = 8
@@ -456,10 +456,7 @@ func TestAUnitShotOffsetFollowsChargeShootDelayAndDistance(t *testing.T) {
 			if created < 0 || damaged < 0 {
 				t.Fatalf("class %d d %d: record tick %d, damage tick %d", class.id, d, created, damaged)
 			}
-			// The shot leaves on the swing clock's tick, counted from the load
-			// update; the blow now lands one update later than it did, so the
-			// gap grows by one.
-			want := charge - class.delay + 1
+			want := charge - class.delay
 			if d > 1 {
 				want += int((d*256 + 128) / 200)
 			}
@@ -498,7 +495,7 @@ func TestStoneHeldSwingDoesNotReleaseUnitShots(t *testing.T) {
 		t.Fatalf("Stone Curse did not retain the admitted physical swing: %+v", held)
 	}
 	mw.shots.begin(1, sim.AttackCharging)
-	mw.swing[1], mw.phase[1] = max(shotArcherDelay-1, 0), sim.AttackCharging
+	mw.swing[1], mw.phase[1] = shotArcherDelay, sim.AttackCharging
 	before := mw.world.Hash()
 	for call := 0; call < 8; call++ {
 		mw.advanceUnitShots()

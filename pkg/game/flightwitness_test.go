@@ -16,7 +16,7 @@ import (
 // tick's records, hash, drivers, SAV rows, trails and looks, as the window
 // producers built them.
 var flightWitnessDigests = map[string]string{
-	"first/shot":              "177005b93d3062d7",
+	"first/shot":              "5238227a4d487227",
 	"first/book":              "c565915d03b6a39d",
 	"first/staff":             "e4f9a5085843adc7",
 	"first/staged":            "7295f0355966c8cf",
@@ -24,7 +24,7 @@ var flightWitnessDigests = map[string]string{
 	"first/client-lightning":  "d5fc23b3b3c0a1cf",
 	"first/client-chain":      "0c9de92bd9ba1ec4",
 	"first/teleport-moved":    "2bb7fd4ab8154a58",
-	"second/shot":             "28d74779d016a2d1",
+	"second/shot":             "aa82a4abccee4d88",
 	"second/book":             "3a84d09066149ece",
 	"second/staff":            "8c01b3c57a381bd9",
 	"second/staged":           "769f29f882f12468",
@@ -67,7 +67,7 @@ func TestFlightProfilesAreGameData(t *testing.T) {
 		}
 		mw.bindFlightInputs()
 		mw.shots.begin(1, sim.AttackCharging)
-		mw.swing[1] = shotArcherDelay - 1
+		mw.swing[1] = shotArcherDelay
 		mw.advanceUnitShots()
 		if got, want := len(w.SavedProjectiles().Items), map[bool]int{false: 0, true: 1}[second]; got != want {
 			t.Errorf("second game %v: the client's swing clock released %d shots, want %d", second, got, want)
