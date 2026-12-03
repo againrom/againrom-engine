@@ -4679,7 +4679,7 @@ func (a *App) composeTownRoom() (*image.RGBA, error) {
 	pix, err := composeTownRoom(a.flow.town, msg, a.townCursor, a.hasTownCursor, a.townSurfacePressed(), dragIcon, hasDrag, townOwnSeatFrame, &a.shopStars, a.shopDragOrigin, a.shopDragOriginBase, true,
 		townRoomPointerState{shopPress: a.shopButtonPress, tipPress: a.townTipPress, tipOwner: a.townTipPressOwner})
 	if errors.Is(err, errTownRowList) {
-		return composeTownList(a.flow.town, a.flow.townList, a.flow.msg), nil
+		return a.flow.composeTownList(msg), nil
 	}
 	return pix, err
 }

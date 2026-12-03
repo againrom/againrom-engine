@@ -23,6 +23,17 @@ type SourceBinding struct {
 
 const sourceBindingLen = 35
 
+// RetainedU148 is the actor field shared by SAV projection and the escort kill guard.
+func (e *Entity) RetainedU148() uint32 {
+	if e.SourceBinding.Class != 0 {
+		return e.SourceBinding.DisplayBacking
+	}
+	if e.NativeBasis.ScalarIsKnown(ScalarU148) {
+		return e.NativeBasis.Scalars[ScalarU148]
+	}
+	return 0
+}
+
 const (
 	GeneratedUnitBinding  uint8 = 4
 	GeneratedHumanBinding uint8 = 5

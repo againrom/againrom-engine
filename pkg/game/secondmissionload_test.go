@@ -107,6 +107,8 @@ type secondMissionContent struct {
 	// scenario are more files of the scenario archive, other missions maps.
 	scenario  []synth.File
 	pointers  []alm.StructureAction
+	innWords  [][3]uint32
+	buildings dbCollection
 	main      []synth.File
 	graphics  []synth.File
 	font      bool
@@ -138,6 +140,7 @@ func secondMissionMapOf(w, h int, c secondMissionContent) []byte {
 	le.PutUint32(meta[0x1c:], uint32(players))
 	le.PutUint32(meta[0x20:], uint32(len(c.objects)))
 	le.PutUint32(meta[0x24:], uint32(len(c.units)))
+	le.PutUint32(meta[0x34:], uint32(len(c.innWords)))
 	le.PutUint32(meta[0x3c:], uint32(len(c.pointers)))
 	le.PutUint32(meta[0x30:], uint32(len(c.outposts)))
 	le.PutUint32(meta[0x84:], c.gate)
@@ -194,6 +197,11 @@ func secondMissionMapOf(w, h int, c secondMissionContent) []byte {
 		units = append(units, rec...)
 	}
 	var pointers []byte
+	for _, row := range c.innWords {
+		for _, v := range row {
+			pointers = le.AppendUint32(pointers, v)
+		}
+	}
 	for _, r := range c.pointers {
 		pointers = le.AppendUint32(le.AppendUint32(le.AppendUint32(pointers, r.ID), r.Gate), r.Position)
 	}
@@ -215,7 +223,7 @@ func secondMissionMapOf(w, h int, c secondMissionContent) []byte {
 	if len(c.outposts) != 0 {
 		order = append(order, 10)
 	}
-	if len(c.pointers) != 0 {
+	if len(pointers) != 0 {
 		order = append(order, 11)
 	}
 	out := make([]byte, 20)
@@ -309,6 +317,9 @@ func secondMissionFrontOf(t *testing.T, c secondMissionContent) *FrontEnd {
 		rows[id] = row
 	}
 	f.Table.Spells = rows
+	if c.buildings != nil {
+		f.Table.Buildings = c.buildings
+	}
 	if len(c.humans) != 0 {
 		humans := slices.Clone(f.Table.Humans.(dbCollection))
 		for row, e := range c.humans {

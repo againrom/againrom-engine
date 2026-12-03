@@ -2080,6 +2080,7 @@ type World struct {
 	structureUses []StructureUse
 	visits        bool
 	visitors      []EntityID
+	innMap        InnMap
 	// mainHeroes are the entities of the party's permanent members, set by the
 	// session from the party and never saved: a load sets them again.
 	mainHeroes []EntityID

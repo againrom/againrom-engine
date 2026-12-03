@@ -1,6 +1,10 @@
 package sim
 
-import "againrom/pkg/rules"
+import (
+	"encoding/binary"
+
+	"againrom/pkg/rules"
+)
 
 // Rules is the immutable set of game parameters a mod may change. The zero
 // Rules is the original game's.
@@ -217,6 +221,14 @@ func (p skillAwardProfile) heldLevel(r Rules, xp int32) int32 {
 }
 
 func (w *World) writeTrainedSkill(i int, e *Entity, slot, level int32) {
+	if s := &e.ActorLoad.Source; s.Class == 2 {
+		at := 2 + 2*slot
+		binary.LittleEndian.PutUint16(s.Base[at:], uint16(level))
+		bonus := int32(int16(binary.LittleEndian.Uint16(s.Modifier[20+2*slot:])))
+		e.Skill[slot] = w.rules.EffectiveSkill(level, bonus)
+		binary.LittleEndian.PutUint16(s.Attack[at:], uint16(e.Skill[slot]))
+		return
+	}
 	if !e.NativeTraining.Present {
 		e.NativeTraining = NativeTraining{Present: true, Levels: e.TrainedSkills(w.nativeSkillBonuses(i))}
 	}

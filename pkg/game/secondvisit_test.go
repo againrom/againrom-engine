@@ -122,7 +122,15 @@ func TestSessionSecondInnListsTheSinglePlayerOffers(t *testing.T) {
 				listed = listed || strings.Contains(r.Text, fmt.Sprint(tc.innOffered))
 			}
 			if !listed {
-				t.Fatalf("the page's rows %v list no offer of NPC %d", s.Rows(), tc.innOffered)
+				t.Errorf("the page's rows %v list no offer of NPC %d", s.Rows(), tc.innOffered)
+			}
+			if rows := s.innRows(true); len(rows) == 0 || rows[0].verb != innSleep {
+				t.Errorf("the inn lost Sleep: %v", s.Rows())
+			}
+			s.composed.seat, c.innBits = -1, map[int]bool{tc.innOffered: true}
+			s.enterSeats()
+			if s.composed.seat != 0 || c.innBits != nil {
+				t.Fatal("inn entry did not select the first seat and refresh the hire state")
 			}
 			var o innOffer
 			for _, offer := range c.innOptions() {

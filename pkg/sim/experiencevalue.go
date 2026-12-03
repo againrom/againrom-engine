@@ -1,5 +1,21 @@
 package sim
 
+// SkillExperienceTotal reads actor +0x130. A fresh Human has only its six
+// skill counters until a producer needs to retain an independent aggregate.
+func (e Entity) SkillExperienceTotal() uint32 {
+	if e.ActorLoad.Source.Class != 0 {
+		return e.ActorLoad.Source.Experience
+	}
+	if e.NativeBasis.ScalarIsKnown(ScalarU130) {
+		return e.NativeBasis.Scalars[ScalarU130]
+	}
+	var total uint32
+	for _, xp := range e.SkillXP {
+		total += uint32(xp)
+	}
+	return total
+}
+
 // HumanExperienceValue is ITEM-ARMFOLD-033's actor+0x1c value: one percent
 // of the five class-skill experience counters. General is excluded.
 func HumanExperienceValue(xp [skillSlots]int32) int32 {

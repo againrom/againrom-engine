@@ -1937,7 +1937,7 @@ func (w *World) runNativeTickPhase(tr *ScriptTrace, obs *castObs, withdrawals *w
 		w.buildingCasterPass()
 	case worldPassPhase:
 		w.summonCapPass()
-		w.outpostPass()
+		w.periodicBuildings()
 	case scriptReportPhase:
 		if tr != nil {
 			tr.Report = true

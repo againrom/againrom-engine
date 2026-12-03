@@ -14,13 +14,14 @@ import (
 // stock is a copy of the town's current stock taken at the first visit, or the
 // stock the town would draw when the session holds none (DIV-4218).
 type missionShopState struct {
-	customer sim.EntityID
-	waiting  bool
-	class    sim.VisitClass
-	town     int
-	stock    *Shop
-	open     bool
-	inside   []sim.EntityID
+	structure sim.StructureID
+	customer  sim.EntityID
+	waiting   bool
+	class     sim.VisitClass
+	town      int
+	stock     *Shop
+	open      bool
+	inside    []sim.EntityID
 }
 
 type worldAdmission struct {
@@ -42,6 +43,7 @@ func (mw *mapWorld) observeVisits(visits []sim.BuildingVisit) {
 		mw.noteReturnCell(v.Entity)
 		if mw.view != nil {
 			mw.shop.customer, mw.shop.waiting, mw.shop.class, mw.shop.town = v.Entity, true, v.Class, v.Town
+			mw.shop.structure = v.Structure
 			mw.view.RaiseCover(ui.CoverShop)
 		}
 	}
@@ -81,14 +83,16 @@ func (mw *mapWorld) observeShopUses(uses []sim.StructureUse) {
 // it stood before, the mission's world, and the customer's pack as the page
 // trades with it.
 type missionShopVisit struct {
-	saved townScreen
-	live  *mapWorld
-	hero  sim.EntityID
-	owner uint32
-	room  string
-	rule  *visitRule
-	pack  *[]sim.ItemInstance
-	end   func()
+	building  sim.BuildingVisit
+	questText lineText
+	saved     townScreen
+	live      *mapWorld
+	hero      sim.EntityID
+	owner     uint32
+	room      string
+	rule      *visitRule
+	pack      *[]sim.ItemInstance
+	end       func()
 }
 
 type visitRule struct {
@@ -160,7 +164,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	rule := &t.townShopProfile().visits
 	room := rule.rooms[mw.shop.class]
 	if room == "" || mw.world == nil || mw.mission == nil || !mw.shop.waiting ||
-		!rule.campaign && !mw.mission.buildings.visits {
+		!rule.campaign && !mw.mission.buildings.visits && mw.shop.class != sim.VisitInn {
 		return false
 	}
 	mw.shop.waiting = false
@@ -179,6 +183,19 @@ func (t *townScreen) OpenMissionShop() bool {
 	}
 	owner := uint32(e.Owner)
 	v := &missionShopVisit{saved: *t, live: mw, hero: hero, owner: owner, room: room, rule: rule}
+	v.building = sim.BuildingVisit{Entity: hero, Structure: mw.shop.structure, Class: mw.shop.class, Town: mw.shop.town}
+	if v.building.Class == sim.VisitInn {
+		var privilege byte
+		if owner < uint32(len(mw.cheats.privilege)) {
+			privilege = mw.cheats.privilege[owner]
+		}
+		v.building.OpenInn(mw.world, privilege)
+		var src entrySource
+		if t.in.Archives != nil && t.in.Archives.Containers != nil {
+			src = t.in.Archives.Containers
+		}
+		v.questText = installText(src, questTextSource.at(), t.in.textCode())
+	}
 	n := *t.sess
 	town := *t.sess.Town
 	town.cityObjects, town.open, town.gold = nil, false, int(mw.world.Purse(owner))
@@ -220,7 +237,9 @@ func (t *townScreen) MissionShopOpen() bool { return t != nil && t.visit != nil 
 func (t *townScreen) closeMissionShop() bool {
 	v := t.visit
 	t.squareView().ExitRoom(v.room)
-	t.commitMissionDeal(v)
+	if v.building.Class != sim.VisitInn {
+		t.commitMissionDeal(v)
+	}
 	t.dropMissionShop()
 	v.live.last = time.Time{}
 	return true

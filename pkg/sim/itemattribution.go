@@ -102,6 +102,7 @@ func (w *World) tailSpell(target *Entity, rule SpellRule) {
 func (w *World) processNewKillCredits(standing map[EntityID]bool) {
 	for i := range w.entities {
 		if standing[w.entities[i].ID] && w.entities[i].Dead() {
+			w.innEscortDeath(w.entities[i])
 			w.recordDiaryKill(i)
 			w.processKillCredit(i)
 			delete(standing, w.entities[i].ID)

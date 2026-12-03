@@ -5,6 +5,7 @@ import (
 	"image"
 
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -38,7 +39,7 @@ func (t *townScreen) AtTownShop() bool {
 }
 
 func (t *townScreen) AtTownSquare() bool {
-	if t == nil {
+	if t == nil || t.visit != nil && t.visit.building.Class == sim.VisitInn {
 		return false
 	}
 	d, room, loaded := t.composedRoom()

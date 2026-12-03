@@ -16,6 +16,7 @@ type CurrentROM2GroupActivity struct {
 }
 
 type CurrentROM2Policy struct {
+	innRecords
 	Scenario  [1024]int32
 	Groups    []CurrentROM2GroupActivity
 	Registers []int32 `json:",omitempty"`
@@ -30,6 +31,7 @@ var wideStanceLen = scriptprofile.OuterCellCount(scriptprofile.SecondPlayers)
 
 func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 	var fields struct {
+		innRecordFields
 		Scenario    json.RawMessage
 		Groups      json.RawMessage
 		Registers   json.RawMessage
@@ -57,6 +59,9 @@ func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 		}
 	}
 	next := CurrentROM2Policy{Groups: groups, Registers: registers, WideStances: fields.WideStances}
+	if next.innRecords, err = fields.decode(); err != nil {
+		return err
+	}
 	copy(next.Scenario[:], bank)
 	if err := next.validate(); err != nil {
 		return err
@@ -66,6 +71,9 @@ func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 }
 
 func (p *CurrentROM2Policy) validate() error {
+	if err := p.innRecords.validate(); err != nil {
+		return err
+	}
 	if len(p.Groups) > maxROM2Groups {
 		return fmt.Errorf("sim: current ROM2 group activity exceeds its bound")
 	}
@@ -91,6 +99,7 @@ func (w *World) currentROM2Policy() *CurrentROM2Policy {
 		return nil
 	}
 	p := &CurrentROM2Policy{Scenario: w.rom2.Scenario, Registers: w.ScriptRegistersBeyond()}
+	p.innRecords = w.rom2.innRecords.clone()
 	if outer := w.relations.appendOuter(nil); slices.ContainsFunc(outer, func(c byte) bool { return c != 0 }) {
 		p.WideStances = outer
 	}
@@ -121,6 +130,7 @@ func (w *World) restoreCurrentROM2Policy(p *CurrentROM2Policy) error {
 		}
 	}
 	state := &rom2ScriptState{Scenario: p.Scenario}
+	state.innRecords = p.innRecords.clone()
 	for _, g := range p.Groups {
 		state.Groups = append(state.Groups, rom2GroupActivity{g.Owner, g.Group, g.Forced})
 	}

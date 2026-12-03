@@ -88,8 +88,9 @@ type gameProfile struct {
 	nativeTargetOrders bool
 	// shopUse: a shop structure takes the ordinary use, not the
 	// recorded shop use.
-	shopUse   shopUseRule
-	buildings buildingKinds
+	shopUse       shopUseRule
+	buildings     buildingKinds
+	innDeliveries bool
 
 	// nativeWalkRefusal keeps near-search give-up separate from a known
 	// empty-route result (R2-ENGINE-1108).
@@ -346,6 +347,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		outposts:                   true,
 		sessionReturn:              sessionReturnPasses,
 		buildings:                  secondGameBuildings,
+		innDeliveries:              true,
 		scriptRows:                 secondGameRows,
 		dialect:                    ScriptROM2,
 		holdsScriptState:           true,

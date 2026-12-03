@@ -5,6 +5,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -62,13 +63,18 @@ func hostInnProfile(m town.InnMode) innProfile {
 	return *hostInnProfiles[town.InnChapter]
 }
 
-// innPageSeats is the inn page's seats as the edition's profile seats them,
-// the hire seats then the talk seats (R2-ENGINE-497), and the number of
-// hire seats.
+// innPageSeats keeps hires and talkers in campaign order, then adds the visited inn's deliveries.
 func (t *townScreen) innPageSeats() ([]innSeat, int) {
 	p := t.innProfile()
 	options, hires := t.campaignTown().innInput(p)
-	return innSeats(p, t.sess.Town, options, hires)
+	var choices []innOffer
+	if v := t.visit; v != nil && v.building.Class == sim.VisitInn {
+		choices = innOffers(nil, innState{mapChoices: v.building.InnOptions(v.live.world)})
+		for i := range choices {
+			choices[i].caption = t.innChoiceText(v.questText, *choices[i].choice)
+		}
+	}
+	return innSeats(p, t.sess.Town, options, hires, choices...)
 }
 
 // innPage reports whether room r is an inn page. The key is the page and
@@ -97,6 +103,21 @@ func (t *townScreen) innRows(exit bool) []innRow {
 	return innPageRows(t.innProfile().rows, t.in.Words.TavernSleep, seats, hires, hired, exit)
 }
 
+func (t *townScreen) innChoiceText(resource lineText, o sim.InnOption) string {
+	label, found := resource.sectionText(o.Key)
+	if !found {
+		label = o.Key
+	}
+	switch {
+	case o.Item != 0:
+		return fmt.Sprintf("%s (%s)", label, itemName(data.ItemCode(o.Item), t.in.Table))
+	case o.Amount != 0:
+		return fmt.Sprintf("%s (%d)", label, o.Amount)
+	default:
+		return fmt.Sprintf("%s (%d,%d)", label, o.Col, o.Row)
+	}
+}
+
 // innPageRows lists seats, the first hires of them hire seats, under row
 // profile p with the Sleep word sleep; hired answers whether a hire seat's
 // NPC is hired.
@@ -106,6 +127,10 @@ func innPageRows(p innRowProfile, sleep string, seats []innSeat, hires int, hire
 		rows = append(rows, innRow{TownRow: ui.TownRow{Text: sleep, Choosable: true}, verb: innSleep})
 	}
 	for i := range seats {
+		if seats[i].word.choice != nil {
+			rows = append(rows, innRow{TownRow: ui.TownRow{Text: seats[i].word.caption, Choosable: true}, verb: innMapChoice, index: seats[i].index})
+			continue
+		}
 		npc, topic := seats[i].word.npc, p.topic[0]
 		if seats[i].word.topic > 0 {
 			topic = p.topic[1]
@@ -145,6 +170,15 @@ func innRowTexts(rows []innRow) []ui.TownRow {
 // nothing.
 func (t *townScreen) innAct(rows []innRow, i int) ui.TownAction {
 	if i < 0 || i >= len(rows) || !rows[i].Choosable {
+		return ui.TownAction{}
+	}
+	if v := t.visit; rows[i].verb == innMapChoice && v != nil {
+		if v.building.ChooseInn(v.live.world, uint32(rows[i].index)) {
+			v.live.refreshPack()
+			v.live.push()
+			v.live.mission.buildings.dealt(v.live)
+			t.Back()
+		}
 		return ui.TownAction{}
 	}
 	return t.innAction(t.innProfile(), rows[i].seat, rows[i].verb)
@@ -260,9 +294,8 @@ func innCanTalk(home *Town, offer TownOffer) bool {
 	return offer.Index >= 0 || offer.Mission <= 0 || home == nil || home.progress == nil || home.progress.record(offer.Mission) != nil
 }
 
-// innSeats partitions the displayed seats into hires then talkers. The profile
-// controls completed retained offers; the input order survives both partitions.
-func innSeats(p innProfile, home *Town, options, hires []innOffer) ([]innSeat, int) {
+// innSeats lists hires, talkers and deliveries. Each delivery keeps its request index.
+func innSeats(p innProfile, home *Town, options, hires []innOffer, choices ...innOffer) ([]innSeat, int) {
 	var out []innSeat
 	for _, o := range hires {
 		out = append(out, innSeat{word: o})
@@ -275,6 +308,9 @@ func innSeats(p innProfile, home *Town, options, hires []innOffer) ([]innSeat, i
 			continue
 		}
 		out = append(out, s)
+	}
+	for i, o := range choices {
+		out = append(out, innSeat{word: o, index: i})
 	}
 	return out, n
 }
@@ -362,6 +398,7 @@ const (
 	innTalk
 	innExit
 	innActivate
+	innMapChoice
 )
 
 func innButtons(p innProfile, home *Town, seat *innSeat, sleep bool) [4]bool {

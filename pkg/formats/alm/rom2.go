@@ -190,15 +190,14 @@ type StructureAction struct {
 // file order, after its 11a and 11b records. ok is false when the map carries
 // no type-11 record or its length disagrees with the type-0 counts.
 func (m *Map) StructureActions() (out []StructureAction, ok bool) {
-	p := m.Extension[1]
-	n := m.Meta.Count11
-	at := uint64(rom2Type11A)*uint64(n[0]) + uint64(rom2Type11B)*uint64(n[1])
-	if len(p) == 0 || uint64(len(p)) != at+uint64(rom2Type11C)*uint64(n[2]) {
+	p := m.listRecords(2)
+	if p == nil {
 		return nil, false
 	}
 	le := binary.LittleEndian
-	for k := uint64(0); k < uint64(n[2]); k++ {
-		rec := p[at+k*rom2Type11C:]
+	for len(p) > 0 {
+		rec := p
+		p = p[rom2Type11C:]
 		out = append(out, StructureAction{ID: le.Uint32(rec), Gate: le.Uint32(rec[4:]), Position: le.Uint32(rec[8:])})
 	}
 	return out, true
@@ -239,16 +238,14 @@ type ShopCategory struct {
 // records. ok is false when the map carries no type-11 record or its length
 // disagrees with the type-0 counts.
 func (m *Map) ShopStocks() (out []ShopStock, ok bool) {
-	p := m.Extension[1]
-	n := m.Meta.Count11
-	at := uint64(rom2Type11A) * uint64(n[0])
-	total := at + uint64(rom2Type11B)*uint64(n[1]) + uint64(rom2Type11C)*uint64(n[2])
-	if len(p) == 0 || uint64(len(p)) != total {
+	p := m.listRecords(1)
+	if p == nil {
 		return nil, false
 	}
 	le := binary.LittleEndian
-	for k := uint64(0); k < uint64(n[1]); k++ {
-		rec := p[at+k*rom2Type11B:]
+	for len(p) > 0 {
+		rec := p
+		p = p[rom2Type11B:]
 		s := ShopStock{ID: le.Uint32(rec)}
 		for i := range s.Categories {
 			w := ShopStockWords
@@ -258,6 +255,34 @@ func (m *Map) ShopStocks() (out []ShopStock, ok bool) {
 		out = append(out, s)
 	}
 	return out, true
+}
+
+func (m *Map) listRecords(index int) []byte {
+	var offsets [4]uint64
+	for i, width := range [...]uint64{rom2Type11A, rom2Type11B, rom2Type11C} {
+		offsets[i+1] = offsets[i] + width*uint64(m.Meta.Count11[i])
+	}
+	p := m.Extension[1]
+	if len(p) == 0 || uint64(len(p)) != offsets[3] {
+		return nil
+	}
+	return p[offsets[index]:offsets[index+1]]
+}
+
+func (m *Map) InnItems() map[uint32]uint16 {
+	var words map[uint32]uint16
+	for p := m.listRecords(0); len(p) > 0; p = p[rom2Type11A:] {
+		if words == nil {
+			words = make(map[uint32]uint16)
+		}
+		id := binary.LittleEndian.Uint32(p)
+		word := binary.LittleEndian.Uint16(p[8:])
+		if binary.LittleEndian.Uint32(p[4:])&2 == 0 {
+			word = 0
+		}
+		words[id] = word
+	}
+	return words
 }
 
 // OutpostEntry is one type-10 record: the group number it names, the reload

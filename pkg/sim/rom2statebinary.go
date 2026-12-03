@@ -2,6 +2,7 @@ package sim
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 )
 
@@ -20,6 +21,9 @@ func (w *World) rom2ScriptStateFault() error {
 	}
 	if w.rom2 == nil {
 		return nil
+	}
+	if err := w.rom2.innRecords.validate(); err != nil {
+		return err
 	}
 	if len(w.rom2.Groups) > maxROM2Groups {
 		return fmt.Errorf("sim: ROM2 group activity count exceeds %d", maxROM2Groups)
@@ -53,13 +57,17 @@ func (w *World) appendROM2ScriptState(b []byte) []byte {
 		}
 		b = append(b, flag)
 	}
-	// The late checks' indices follow the groups, only when there is one, so
-	// a program without late references keeps its earlier bytes.
-	if late := w.lateCheckIndices(); len(late) > 0 {
+	// A count separates the late indices from the optional inn records.
+	// A world with neither suffix keeps its original bytes.
+	if late := w.lateCheckIndices(); len(late) > 0 || w.rom2.innRecords.present() {
 		b = binary.LittleEndian.AppendUint32(b, uint32(len(late)))
 		for _, i := range late {
 			b = binary.LittleEndian.AppendUint32(b, uint32(i))
 		}
+	}
+	if w.rom2.innRecords.present() {
+		raw, _ := json.Marshal(w.rom2.innRecords)
+		b = append(b, raw...)
 	}
 	return endWrapper(b, ws, rom2ScriptFormVersion)
 }
@@ -93,17 +101,31 @@ func (w *World) unmarshalROM2ScriptState(data []byte, proof formProof) error {
 		return fail()
 	}
 	var late []uint32
+	state := &rom2ScriptState{}
 	if span > groupsEnd {
 		o := start + int(groupsEnd)
 		n := uint64(binary.LittleEndian.Uint32(data[o:]))
-		if n == 0 || span != groupsEnd+4+4*n {
+		end := groupsEnd + 4 + 4*n
+		if end > span {
+			return fail()
+		}
+		if end < span {
+			var fields innRecordFields
+			if err := json.Unmarshal(env.section()[end:], &fields); err != nil {
+				return fail()
+			}
+			records, err := fields.decode()
+			if err != nil || !records.present() || records.validate() != nil {
+				return fail()
+			}
+			state.innRecords = records
+		} else if n == 0 {
 			return fail()
 		}
 		for k := uint64(0); k < n; k++ {
 			late = append(late, binary.LittleEndian.Uint32(data[o+4+4*int(k):]))
 		}
 	}
-	state := &rom2ScriptState{}
 	for i := range state.Scenario {
 		state.Scenario[i] = int32(binary.LittleEndian.Uint32(data[start+4*i:]))
 	}

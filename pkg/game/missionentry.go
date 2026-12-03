@@ -361,11 +361,11 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 			return preparedMap{}, err
 		}
 	}
-	ms.World.SetBuildingVisits(r.fill.buildings.visits, ms.Start.IDs)
 	err = seatWorld(r, ports.rules(), ports.install.missionTable(), ms, mv.Viewer)
 	if err != nil {
 		return preparedMap{}, err
 	}
+	ms.World.SetBuildingVisits(r.fill.buildings.visits, ms.Start.IDs)
 	mv.Viewer.SetMissionCutscene(r.n)
 	// The install words, fonts and pictures reach the viewer before openMission
 	// builds the initial inventory descriptions. ui.flow.enter writes the words
@@ -410,6 +410,9 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	mw.bindFlightInputs()
 	if err := settleMission(r, mw, mv.Viewer, ms, fog, ports.profile); err != nil {
 		return preparedMap{}, err
+	}
+	if placements := ports.rules().files().innPlacements; placements != nil {
+		mw.observeVisits(placements(ms.Map, ports.install.missionTable()).Bind(mw.world))
 	}
 	if ports.display.chicken {
 		mw.launchUnlock(r.fresh())

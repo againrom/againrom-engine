@@ -3,13 +3,30 @@ package ui
 import (
 	"image"
 	"image/draw"
+	"unicode/utf8"
 
 	"againrom/pkg/render/debugtext"
 	"againrom/pkg/render/frame"
 )
 
-func paintTownList(pix *image.RGBA, town TownScreen, list *Picker, msg string) {
-	print := func(s string, x, y int) { debugtext.Draw(pix, s, x, y) }
+func (f *flow) composeTownList(msg string) *image.RGBA {
+	town, list := f.town, f.townList
+	pix := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
+	draw.Draw(pix, pix.Bounds(), image.NewUniform(pickerBackground), image.Point{}, draw.Src)
+	print := func(s string, x, y int) {
+		if f.menuFont == nil {
+			debugtext.Draw(pix, s, x, y)
+			return
+		}
+		f.menuFont.Draw(pix, s, x, y, townShellText)
+	}
+	rowText := func(i int) string {
+		s := list.RowText(i)
+		if f.menuFont != nil && utf8.ValidString(s) {
+			return f.menuText(s)
+		}
+		return s
+	}
 	button := func(r image.Rectangle, selected bool) {
 		drawPushButton(pix, nil, pushButton{Rect: r, Style: &pushButtonRowList, Selected: selected})
 	}
@@ -22,7 +39,7 @@ func paintTownList(pix *image.RGBA, town TownScreen, list *Picker, msg string) {
 		for i := 0; i < n && i < 4; i++ {
 			x, by, w, h := townSquareRect(i)
 			button(image.Rect(x, by, x+w, by+h), list.Selection() == i)
-			print(list.RowText(i), x+14, by+h/2-8)
+			print(rowText(i), x+14, by+h/2-8)
 		}
 		y = townSquareTop + 2*(townSquareH+townSquareGap) + pickerLine
 	} else {
@@ -33,7 +50,7 @@ func paintTownList(pix *image.RGBA, town TownScreen, list *Picker, msg string) {
 				button(image.Rect(pickerLeft-6, by, pickerLeft-6+580, by+pickerLine-1),
 					list.Selection() == row)
 			}
-			print(list.RowText(row), pickerLeft, pickerTop+k*pickerLine)
+			print(rowText(row), pickerLeft, pickerTop+k*pickerLine)
 		}
 	}
 
@@ -49,12 +66,5 @@ func paintTownList(pix *image.RGBA, town TownScreen, list *Picker, msg string) {
 	if msg != "" {
 		print(clipRunes(msg, pickerCols), pickerLeft, pickerMessageY)
 	}
-
-}
-
-func composeTownList(town TownScreen, list *Picker, msg string) *image.RGBA {
-	pix := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
-	draw.Draw(pix, pix.Bounds(), image.NewUniform(pickerBackground), image.Point{}, draw.Src)
-	paintTownList(pix, town, list, msg)
 	return pix
 }

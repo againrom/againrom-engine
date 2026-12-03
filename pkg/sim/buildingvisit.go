@@ -52,10 +52,11 @@ func (k buildingKinds) of(kind uint16) buildingKind {
 func (k buildingKinds) class(kind uint16) VisitClass { return k.of(kind).class }
 
 func (w *World) visitClass(kind uint16) VisitClass {
-	if !w.visits {
+	class := w.game.buildings.class(kind)
+	if !w.visits && !(class == VisitInn && len(w.innMap.Sites) > 0) {
 		return VisitNone
 	}
-	return w.game.buildings.class(kind)
+	return class
 }
 
 func (w *World) StructureUsable(s Structure) bool {
@@ -66,14 +67,20 @@ func (w *World) enterBuilding(i int, s Structure, class VisitClass) {
 	if !w.takeOffMap(i) {
 		return
 	}
+	v := BuildingVisit{Entity: w.entities[i].ID, Structure: s.ID, Class: class, Town: w.game.buildings.of(s.Kind).town}
+	if class == VisitInn && w.game.innDeliveries {
+		w.rom2.InnGuests = append(w.rom2.InnGuests, v)
+	}
 	if o := w.castObservation; o != nil {
-		o.visits = append(o.visits, BuildingVisit{Entity: w.entities[i].ID, Structure: s.ID, Class: class,
-			Town: w.game.buildings.of(s.Kind).town})
+		o.visits = append(o.visits, v)
 	}
 }
 
 func (w *World) leaveBuilding(i int) {
 	e := w.entities[i]
+	if w.game.innDeliveries {
+		w.rom2.InnGuests = slices.DeleteFunc(w.rom2.InnGuests, func(v BuildingVisit) bool { return v.Entity == e.ID })
+	}
 	if !e.OffMap || w.returnToMap(i) {
 		return
 	}

@@ -261,7 +261,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 		mustSetValue(&r, "T08", uint32(e.MapUnitID))
 		mustSetRaw(&r, "Block12", constructedPositionBlock(e.X, e.Y, b.doc.World.TerrainIdentity))
 		mustSetText(&r, "Name", name)
-		for _, v := range []sav.DocumentValueData{{Name: "U4B", Value: uint32(source.Face)}, {Name: "U4C", Value: uint32(source.ClassFlags)}, {Name: "U148", Value: source.DisplayBacking}, {Name: "U49", Value: uint32(e.TokenSize)}, {Name: "U4A", Value: uint32(e.Domain) + 1}, {Name: "Inventory1C", Value: e.ActorLoad.InsertIndex}, {Name: "Inventory20", Value: uint32(e.ActorLoad.Accumulator)}} {
+		for _, v := range []sav.DocumentValueData{{Name: "U4B", Value: uint32(source.Face)}, {Name: "U4C", Value: uint32(source.ClassFlags)}, {Name: "U148", Value: basis.RetainedU148()}, {Name: "U49", Value: uint32(e.TokenSize)}, {Name: "U4A", Value: uint32(e.Domain) + 1}, {Name: "Inventory1C", Value: e.ActorLoad.InsertIndex}, {Name: "Inventory20", Value: uint32(e.ActorLoad.Accumulator)}} {
 			mustSetValue(&r, v.Name, v.Value)
 		}
 		r, err = savedActorValueRecord(r, basis, true)
@@ -675,23 +675,8 @@ func currentActorSource(e sim.Entity, source sim.SourceActor) sim.SourceActor {
 			}
 		}
 	}
-	if source.Class == 2 {
-		// HERO-XP-077: actor+0x130 is the wrapping u32 sum of the six
-		// per-skill experience counters, maintained at that value from
-		// creation, not derived fresh at read time. A Human or Humanoid
-		// with no source basis yet (a freshly minted mission actor) has no
-		// loaded aggregate to keep, so it is built here from the live
-		// SkillXP slots the same way famestate.go's campaign score already
-		// sums them (DIV-1267). A record with a source basis returns
-		// earlier through SourceNow and keeps its own loaded aggregate.
-		var experience uint32
-		for _, xp := range e.SkillXP {
-			experience += uint32(xp)
-		}
-		source.Experience = experience
-	}
-	if e.NativeBasis.ScalarIsKnown(sim.ScalarU130) {
-		source.Experience = e.NativeBasis.Scalars[sim.ScalarU130]
+	if source.Class == 2 || e.NativeBasis.ScalarIsKnown(sim.ScalarU130) {
+		source.Experience = e.SkillExperienceTotal()
 	}
 	binary.LittleEndian.PutUint16(source.Attack[:], uint16(e.ToHit))
 	source.Attack[14], source.Attack[15], source.Attack[16] = uint8(e.DamageBase), uint8(e.DamageSpread), e.XPSlot

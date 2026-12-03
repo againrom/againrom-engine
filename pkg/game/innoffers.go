@@ -6,6 +6,7 @@ import (
 	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 )
 
@@ -19,6 +20,8 @@ type innOffer struct {
 	high                   bool
 	count, capacity, price int
 	affordable             bool
+	choice                 *sim.InnOption
+	caption                string
 }
 
 func (o innOffer) speaker() bool { return o.kind == town.OfferTalk || o.kind == town.OfferMission }
@@ -31,15 +34,16 @@ func (o innOffer) speaker() bool { return o.kind == town.OfferTalk || o.kind == 
 // the actor table. won answers whether a mission is won; nil admits every
 // row whatever is won, which is the census of a stage's rows.
 type innState struct {
-	town  int
-	every bool
-	stage int
-	won   func(mission int) bool
-	bank  *[innBankSlots]int32
-	hero  herokind.Kind
-	hire  *hireProfile
-	home  *Town
-	table *mapload.Table
+	mapChoices []sim.InnOption
+	town       int
+	every      bool
+	stage      int
+	won        func(mission int) bool
+	bank       *[innBankSlots]int32
+	hero       herokind.Kind
+	hire       *hireProfile
+	home       *Town
+	table      *mapload.Table
 }
 
 func (s innState) slot(i int) int32 {
@@ -89,6 +93,9 @@ func (s innState) admits(r town.OfferRow) bool {
 // hire. It changes no state.
 func innOffers(rows []town.OfferRow, s innState) []innOffer {
 	var out []innOffer
+	for i := range s.mapChoices {
+		out = append(out, innOffer{choice: &s.mapChoices[i]})
+	}
 	for _, r := range rows {
 		if s.admits(r) {
 			out = append(out, innOffer{kind: r.Kind, topic: r.Topic, npc: r.NPC, place: r.Place})

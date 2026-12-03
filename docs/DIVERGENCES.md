@@ -189,6 +189,7 @@ copying those counts.
 | `docs/divergences/rom2-shop.md` |
 | `docs/divergences/rom2-spellbooks.md` |
 | `docs/divergences/rom2-text.md` |
+| `docs/divergences/rom2-map-inns.md` |
 | `docs/divergences/rom2-town.md` |
 | `docs/divergences/school.md` |
 | `docs/divergences/shop.md` |

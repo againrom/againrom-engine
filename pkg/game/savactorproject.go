@@ -350,7 +350,7 @@ func savedActorValueRecord(record sav.DocumentRecordData, e sim.Entity, fresh bo
 		if err := savedActorSetValue(&next, "T0C", uint32(e.SourceBinding.TokenRow)); err != nil {
 			return sav.DocumentRecordData{}, err
 		}
-		if err := savedActorSetValue(&next, "U148", e.SourceBinding.DisplayBacking); err != nil {
+		if err := savedActorSetValue(&next, "U148", e.RetainedU148()); err != nil {
 			return sav.DocumentRecordData{}, err
 		}
 	}

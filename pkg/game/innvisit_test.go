@@ -1,0 +1,216 @@
+package game
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"againrom/internal/synth"
+	"againrom/pkg/formats/alm"
+	"againrom/pkg/sim"
+	"againrom/pkg/ui"
+)
+
+func TestMapInnPreservesFirstGameSAVAndHash(t *testing.T) {
+	f := currentPoolFixtureFront(t, 91, 92)
+	app := f.App("first game inn")
+	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+		t.Fatal(err)
+	}
+	save := func() []byte {
+		t.Helper()
+		s, _, err := f.Snapshot(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _, err := f.playerMissionSave(s, "first game inn")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	w := f.live.world
+	before, hash := save(), w.Hash()
+	m := sim.InnMap{Sites: []sim.InnSite{{Structure: 0, Key: 7, Word: 3661}, {Structure: 1, Key: 9}}}
+	if guests := m.Bind(w); len(guests) != 0 {
+		t.Fatal("first-game fixture admitted an inn visitor", guests)
+	}
+	v := sim.BuildingVisit{Class: sim.VisitInn, Structure: 0}
+	v.OpenInn(w, 0)
+	if len(v.InnOptions(w)) != 0 || w.Hash() != hash || !bytes.Equal(before, save()) {
+		t.Fatal("inn binding or visit changed first-game options, hash or SAV bytes")
+	}
+	t.Logf("%d identical SAV bytes, world hash %x", len(before), hash)
+}
+
+func TestMapInnTextReadsTheQuestAndRewardSections(t *testing.T) {
+	c := secondMissionContent{main: []synth.File{{Path: "text/quest.txt", Data: []byte("#quest6\r\nMessage\r\n#treasurexp\r\nPractice\r\n")}}}
+	f, _, screen, _ := secondBagFrontOf(t, nil, c)
+	resource := installText(f.Archives.Containers, questTextSource.at(), f.textCode())
+	for _, tc := range []struct {
+		choice sim.InnOption
+		want   string
+	}{
+		{sim.InnOption{Key: "quest6", Col: 4, Row: 7}, "Message (4,7)"},
+		{sim.InnOption{Key: "treasurexp", Amount: 1000}, "Practice (1000)"},
+	} {
+		if got := screen.innChoiceText(resource, tc.choice); got != tc.want {
+			t.Errorf("%s = %q, want %q", tc.choice.Key, got, tc.want)
+		}
+	}
+}
+
+func TestMapInnQuestsSurviveMissionSaveAndPayOnce(t *testing.T) {
+	for _, kind := range []string{"parcel", "escort", "stored message"} {
+		t.Run(kind, func(t *testing.T) { mapInnCycle(t, kind) })
+	}
+}
+
+func mapInnCycle(t *testing.T, kind string) {
+	t.Helper()
+	c := secondMissionContent{side: 128, objects: []alm.Object{{X: 58 << 8, Y: 100 << 8, Kind: 67, Field0C: 1, Field12: 7}, {X: 68 << 8, Y: 100 << 8, Kind: 67, Field0C: 1, Field12: 9}}, innWords: [][3]uint32{{7, 2, 3}},
+		buildings: make(dbCollection, 68), main: []synth.File{{Path: "text/quest.txt", Data: []byte("#quest4\r\nEscort the knight\r\n#quest5\r\nCarry the parcel\r\n#quest6\r\nDeliver the message\r\n#treasuremoney\r\nCoins\r\n#treasurexp\r\nTraining\r\n")}}}
+	want := "Carry the parcel"
+	if kind == "escort" {
+		knights := secondGuardMission()
+		c.humans, c.units = knights.humans, knights.units[:1]
+		u := &c.units[0]
+		u.X, u.Y = 59<<8|0x80, 99<<8|0x80
+		u.DefID, u.Owner, u.GroupID = 4, 1, 0
+		c.innWords = nil
+		c.objects[0].Field0E = 1
+		want = "Escort the knight"
+	}
+	c.buildings[67] = dbEntry{name: "Inn", params: []int32{1, 1, 0, 100, 1, 1}}
+	f, app, screen, _ := secondBagFrontOf(t, nil, c)
+	secondBagEnter(t, f, app, screen)
+	hero := f.live.mission.ids[0]
+	if kind == "stored message" {
+		w := f.live.world
+		policy := w.CurrentPolicy()
+		policy.ROM2.InnQuests = []sim.InnQuest{{Kind: 6, State: 3, Owner: 1, Giver: 7, Target: 9, Subject: uint32(hero), Duration: 100000, Reward: 1249}}
+		if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+			t.Fatal(err)
+		}
+		want = "Deliver the message"
+	}
+	open := func(id uint32) {
+		t.Helper()
+		mw := f.live
+		var result sim.Report
+		for i := 0; i < 2400; i++ {
+			var cmds []sim.Command
+			if i == 0 {
+				cmds = []sim.Command{sim.UseStructure(hero, sim.StructureID(id))}
+			}
+			result = sim.StepReported(mw.world, cmds)
+			if len(result.Visits) > 0 {
+				break
+			}
+		}
+		mw.observeVisits(result.Visits)
+		mw.push()
+		if !screen.OpenMissionShop() {
+			unit, _ := mw.world.Entity(hero)
+			t.Fatalf("inn %d did not open, visitor at %d,%d, visits %+v structures %+v", id, unit.X, unit.Y, result.Visits, mw.world.Structures())
+		}
+	}
+	leave := func() {
+		t.Helper()
+		if screen.MissionShopOpen() {
+			screen.Back()
+		}
+		sim.Step(f.live.world, []sim.Command{sim.LeaveBuilding(hero)})
+		f.live.push()
+		f.live.shop.inside = nil
+	}
+	cold := func() {
+		t.Helper()
+		raw := secondPageSave(t, f, app)
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "game0001.sav"), raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		f, app = secondMissionLoadOf(t, c, dir, "game0001.sav")
+		if f.live == nil {
+			t.Fatalf("mission LOAD failed: %s", app.HeadlessMessage())
+		}
+		screen = f.TownScreen().(*townScreen)
+	}
+	open(0)
+	findOffer := func() int {
+		t.Helper()
+		rows := screen.Rows()
+		index := slices.IndexFunc(rows, func(r ui.TownRow) bool { return strings.Contains(r.Text, want) })
+		if index < 1 || rows[0].Text != f.Words.TavernSleep {
+			t.Fatalf("Sleep or quest.txt offer %q missing in the inn: %+v", want, rows)
+		}
+		return index
+	}
+	rows := screen.Rows()
+	index := findOffer()
+	if !slices.ContainsFunc(rows[1:index], func(r ui.TownRow) bool { return strings.HasPrefix(r.Text, "TALK ") }) {
+		t.Fatalf("no campaign speaker beside the delivery: %+v", rows)
+	}
+	cold()
+	if !screen.MissionShopOpen() && !screen.OpenMissionShop() {
+		t.Fatal("LOAD lost the visitor at the giving inn")
+	}
+	if restored := screen.Rows(); !slices.Equal(restored, rows) {
+		t.Fatalf("restored inn choices %+v", restored)
+	}
+	leave()
+	cold()
+	open(0)
+	screen.Choose(findOffer())
+	leave()
+	if pack, _ := missionShopPack(f, hero); slices.Contains(pack, 0xe03) != (kind == "parcel") {
+		t.Fatalf("accepted %s has pack %x", kind, pack)
+	}
+	cold()
+	if kind == "escort" {
+		w := f.live.world
+		sim.Step(w, []sim.Command{sim.MoveTo(0, sim.CellPoint{X: 67, Y: 99})})
+		for i := 0; i < 500; i++ {
+			e, _ := w.Entity(0)
+			if e.X >= 64 {
+				break
+			}
+			sim.Step(w, nil)
+		}
+	}
+	if kind != "escort" {
+		open(1)
+		leave()
+	}
+	for range 17 {
+		sim.Step(f.live.world, nil)
+	}
+	if pack, _ := missionShopPack(f, hero); slices.Contains(pack, 0xe03) {
+		t.Fatalf("target left parcel in bag: %x", pack)
+	}
+	cold()
+	unit, _ := f.live.world.Entity(hero)
+	f.live.cheats.privilege[unit.Owner] = 51
+	open(0)
+	choices := screen.Rows()
+	gold := slices.IndexFunc(choices, func(r ui.TownRow) bool { return strings.Contains(r.Text, "Coins") })
+	if gold < 0 {
+		t.Fatalf("no resource-backed payment at giver: %+v", choices)
+	}
+	before := f.live.world.Purse(unit.Owner)
+	screen.Choose(gold)
+	leave()
+	after := f.live.world.Purse(unit.Owner)
+	if after <= before {
+		t.Fatalf("purse %d after was %d", after, before)
+	}
+	cold()
+	open(0)
+	if got := screen.Rows(); slices.ContainsFunc(got, func(r ui.TownRow) bool { return strings.Contains(r.Text, "Coins") }) || f.live.world.Purse(unit.Owner) != after {
+		t.Fatalf("reward repeated or disappeared after LOAD: %+v", got)
+	}
+}

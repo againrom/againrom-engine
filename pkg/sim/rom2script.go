@@ -34,6 +34,7 @@ const (
 type rom2ScriptState struct {
 	Scenario ScenarioBank
 	Groups   []rom2GroupActivity
+	innRecords
 }
 
 type rom2GroupActivity struct {
