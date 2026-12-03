@@ -274,7 +274,7 @@ func (s *mapInspectionEdits) setHandoutField(key, value string) (*ui.InspectionD
 		if err != nil {
 			return err
 		}
-		var next town.OfferRow
+		var before, next town.OfferRow
 		op := key
 		if !isRow {
 			next, err = s.newHandout(rows, chapter, key, value)
@@ -283,6 +283,7 @@ func (s *mapInspectionEdits) setHandoutField(key, value string) (*ui.InspectionD
 			if !ok {
 				return errors.New(s.inspector.word("editor.handout.gone"))
 			}
+			before = r
 			next, err = s.editHandout(r, key, value)
 		}
 		if err != nil {
@@ -295,6 +296,15 @@ func (s *mapInspectionEdits) setHandoutField(key, value string) (*ui.InspectionD
 		pick, err = s.putHandout(w, rows, k, isRow, held, next, op)
 		if err != nil {
 			return err
+		}
+		if isRow {
+			after := next
+			if op == "off" || op == "remove" {
+				after = town.OfferRow{}
+			}
+			if err := s.moveOfferTalk(w, before, after); err != nil {
+				return err
+			}
 		}
 		if k.Table == town.InnTable && op != "off" && op != "remove" {
 			if err := s.ensureTalk(w, next); err != nil {

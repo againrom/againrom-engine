@@ -36,11 +36,11 @@ func TestDraftViewSecondRoutesAreFound(t *testing.T) {
 	files["pkg/game/modmapsave.go"] = strings.Replace(files["pkg/game/modmapsave.go"],
 		"files = projectView(files, drafts).names", "files = slices.DeleteFunc(files, func(string) bool { return drafts == nil })", 1)
 	files["pkg/game/mapeditormodcontext.go"] = strings.Replace(files["pkg/game/mapeditormodcontext.go"],
-		"root string, view draftView)", "root string, view draftView, extra map[string][]byte)", 1)
+		"view draftView, draft *editorWorkspaceState)", "view draftView, draft *editorWorkspaceState, extra map[string][]byte)", 1)
 	files["pkg/game/mapeditormod.go"] = strings.Replace(files["pkg/game/mapeditormod.go"],
 		"rows []mod.Mission, view draftView)", "rows []mod.Mission, pending map[string][]byte)", 1)
 	files["pkg/game/mapeditorcampaign.go"] = strings.Replace(files["pkg/game/mapeditorcampaign.go"],
-		"projectView(x.mod.files, d.Files)", "d.Files", 1)
+		"projectView(x.mod.files, w.Project.Files)", "w.Project.Files", 1)
 	files["pkg/game/mapeditormodcontext.go"] = strings.Replace(files["pkg/game/mapeditormodcontext.go"],
 		"drafted := view.drafts != nil", "drafted := view.drafts[\"files\"] != nil", 1)
 	got, err := DraftViewFindings(files)

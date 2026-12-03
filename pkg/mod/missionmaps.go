@@ -24,7 +24,9 @@ type missionMap struct {
 	err error
 }
 
-// missionMapNumber is the mission a file name of the file form names.
+// NamedNumber is the mission number named by the map file.
+func (p MissionPlace) NamedNumber() (int, bool) { return missionMapNumber(path.Base(p.Map)) }
+
 func missionMapNumber(name string) (int, bool) {
 	sub := missionMapName.FindStringSubmatch(name)
 	if sub == nil {
@@ -123,6 +125,10 @@ func missionMapFiles(t Tree, id, lang string, rows []Mission) ([]Mission, error)
 // row names is that row's map; a second declaration of a kept file's
 // mission is refused naming both.
 func (d MissionData) Listed(held func(n int) error) (MissionData, []string, error) {
+	return d.ListedWithOffers(held, nil)
+}
+
+func (d MissionData) ListedWithOffers(held func(int) error, offer func(Mission, string)) (MissionData, []string, error) {
 	if len(d.maps) == 0 {
 		return d, nil, nil
 	}
@@ -138,7 +144,11 @@ func (d MissionData) Listed(held func(n int) error) (MissionData, []string, erro
 		}
 		if held != nil {
 			if err := held(m.Number); err != nil {
-				warnings = append(warnings, fmt.Sprintf("mod %q: %s: %v; the file replaces nothing", m.Mod, m.File, err))
+				line := fmt.Sprintf("mod %q: %s: %v; the file replaces nothing", m.Mod, m.File, err)
+				warnings = append(warnings, line)
+				if offer != nil {
+					offer(m.Mission, line)
+				}
 				continue
 			}
 		}

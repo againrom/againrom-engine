@@ -16,7 +16,7 @@ import (
 // DraftViewFiles are the files that hold the readers, each with its readers.
 var DraftViewFiles = map[string][]string{
 	"pkg/game/mapeditormod.go":        {"projectFiles", "rowFiles", "missionFiles", "checkMissionSet"},
-	"pkg/game/mapeditorcampaign.go":   {"missionDraft"},
+	"pkg/game/mapeditorcampaign.go":   {"missionDraft", "campaignDraftRows"},
 	"pkg/game/modmapsave.go":          {"readInventory"},
 	"pkg/game/mapeditormodcontext.go": {"openModContext", "draftTerrain", "draftModContext"},
 	"pkg/game/mapeditormodfiles.go":   {"filesOverrides", "modFileOverrides"},

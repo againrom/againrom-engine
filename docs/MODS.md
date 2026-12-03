@@ -369,14 +369,13 @@ The install path is the archive name and the path inside it, as the
 install's resource files hold it: `main/`, `graphics/`, `scenario/`,
 `world/`, `movies/` or `sfx/`, then the path. Case does not matter.
 
-A file replaces a file the install holds. One folder also takes new files:
-`main/text/inn/npc/`, for the talk texts of the tavern rows a mod adds or
-changes (see "Tavern rows"). A new file there is a text named as the game
-names a talk text, `npc<NN>m<M>.txt`: the NPC record in at least two digits
-and the mission, or the chapter for a talk with nothing to give
-(`npc41m50.txt`). The terrain strips of a group the mod adds are new
-files too (see "New terrain tiles"). A new path anywhere else is refused as
-before.
+A file can replace a file the install holds. Added missions can also supply
+their numbered pages in `main/text/battle/m<M>/` and `main/text/mission<M>.txt`.
+Tavern dialogue uses `main/text/inn/npc/npc<NN>m<M>.txt`, with at least two
+digits for the NPC and the mission number, or the chapter for a talk with no
+mission. Shop and school dialogue use `main/text/shop/npc31m<M>.txt` and
+`main/text/training/npc34m<M>.txt`. The terrain strips of an added group
+can also use new paths (see "New terrain tiles").
 
 Language folders are `common`, `en` and `ru`. On an install the game reads
 the folder of the install's language (`en` on `rom1-en` and `rom2-en`, `ru`
@@ -2872,11 +2871,11 @@ adding new tiles are outside this window.
 
 The Campaign graph tab shows the install's campaign, or the open mod's
 current draft. With no mod open it says Read-only. In a mod, Edit missions
-changes clicks from opening maps to selecting missions. Select a mission,
-choose Draw arrow to a mission, then click its automatic successor. Remove
-automatic arrow writes `AutoGetMission = -1`; an empty Follows at once field
-keeps the install's link. Esc cancels a pending arrow. Open maps restores
-the map-opening clicks.
+changes clicks from opening maps to selecting missions. Select a mission to see
+what leads to it and what follows at once. Choose a successor from the list,
+or choose Draw arrow and click the destination. Remove automatic arrow ends
+the automatic link. Choose the inherited link to use the install's route.
+Esc cancels a pending arrow. Open maps restores the map-opening clicks.
 
 The graph stands in levels by tens: missions 10 to 19 share one row in number
 order, 20 to 29 the row below, and so on. A chapter's town stands at the left
@@ -2893,14 +2892,14 @@ it is won (`m<N>/01.smk` and on). Films stand in the graph's first column, on
 the row of their node and dropped a little below it; no arrow ties a film to
 its node. A level with two films stacks the second under the first. The graph asks the same lookup the game
 plays from, the install's video archive, so a film the install does not hold
-gets no node. A mod cannot add or replace a film. The second game has no
-graph.
+gets no node. A mod cannot add or replace a film. A second-game mod graph
+shows incoming links from its catalog towns and hand-outs.
 
 The selected mission uses the Missions page's party fields: Main party,
 Guest companion with its town grant, or a Party of one to eight named
 members, with the same level and equipment controls. These write only the
-existing `party`, `guest`, `chapter` and `gold` keys. No guest `after` chain
-is edited from this graph.
+existing `party`, `guest`, `chapter` and `gold` keys. Moving an added guest
+mission to a new place keeps the party and puts the mission on the campaign route.
 
 With Edit missions on, a click on a town or a hand-out selects it. A town
 offers Add a tavern talk (an NPC record and a mission, `22 31`), Add a shop
@@ -2924,10 +2923,11 @@ was and shows the check's words with the file and line. Ctrl+S writes
 order and untouched rows stay as written, a changed value is rewritten in
 its line, and a new row is appended.
 
-Add map (first game, mission editing on) opens one form; nothing in it is
-typed. Map lists the `.alm` files under the mod's `maps` folder, a map a
-mission already uses marked with its roles, a language folder's map once with
-`{lang}`. How it appears is From a town or After a mission.
+Add map lists maps under the mod's `maps` folder and numbered maps beside
+`mod.toml`, including `.almx`. A numbered map that no mission uses and that
+replaces nothing has an Add button on the graph. The form selects that map
+and suggests the last available mission below its number in the same chapter.
+How it appears is From a town or After a mission.
 
 - From a town: Town lists the campaign's towns; Handed out by lists the shop,
   the school and the tavern visitors that town's chapter does not already
@@ -2942,14 +2942,30 @@ mission already uses marked with its roles, a language folder's map once with
 Whole party present? Yes writes `party = "main"`; No lists the hero and the
 mod's characters and writes a one-member party (`{ hero = true }` or
 `{ character = "npc22" }`). The row is `kind = "campaign"` with the map's stem
-as its key and a free number: the first above the chosen town's chapter or the
-chosen mission that is no multiple of ten and that no installed or mod mission
-or installed map holds. OK writes the mission row and, from a town, the offer
-row as one Undo step; Cancel or a refusal writes nothing. The ordinary
-mission check refuses invalid maps, links and parties with its own message.
-Each accepted field or arrow is one Undo step too. The graph shows the draft
-immediately; only Ctrl+S writes it through the project writers. The graph
-does not edit the second game's campaign.
+as its key. A free, lawful number in the map's filename takes priority.
+A mission being moved otherwise keeps its number if possible, then takes
+the first free side number after its new predecessor or town chapter.
+For example, place `11.almx` after 10 and `12.almx` after 11 to play
+10, 11, 12 and then 20.
+
+To move an added mission, select its Place or drag its box onto a mission
+or its outgoing arrow. Dropping on a building's offer arrow inserts the mission
+before the one it gives, when the campaign allows that route. The old gap
+closes and the new route opens. Place also lists town buildings.
+Number accepts a free side number at the chosen
+place. The editor explains a refusal, including a move behind the mission's
+own added successor. Remove mission closes the gap and removes its offer.
+The map stays in the mod, together with its own pages under `battle/m<N>/`
+and its `mission<N>.txt`. Handwritten offer dialogue also stays. Only added
+missions have these controls.
+
+A number change on either the Missions page or the graph updates links,
+town offers, win conditions and numbered text files together. Tavern, shop
+and school dialogue follows its offer. If a separate scenario or script names
+the old mission in a reference the editor recognises but cannot update, its filename appears
+in the refusal. Save files from an earlier mission number are not migrated.
+Each accepted change takes one Undo step. A refused change keeps the draft
+as it was. Ctrl+S saves the draft.
 
 New mods are created directly in the resolved mods folder (`<mods folder>/<id>`),
 the folder the starter and game read. Save writes into that folder; a folder

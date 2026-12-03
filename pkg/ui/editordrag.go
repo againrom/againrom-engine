@@ -39,7 +39,7 @@ func (s popupSpec) carries(part popupPart, n int) bool {
 		case part == popupGridPart && s.Grid != nil && n >= 0 && n < len(s.Grid.Cells):
 			return !s.Grid.Cells[n].Inert
 		case part == popupCanvasBox && s.Canvas != nil && n >= 0 && n < len(s.Canvas.Boxes):
-			return !s.Canvas.Boxes[n].Empty
+			return !s.Canvas.Boxes[n].Empty && !s.Canvas.Boxes[n].Fixed
 		}
 	}
 	return false
@@ -53,6 +53,12 @@ func (s popupSpec) carries(part popupPart, n int) bool {
 func (s popupSpec) dropAt(l popupLayout, c popupCarry, p image.Point) (popupDrop, int, image.Rectangle, bool) {
 	part, i := l.hit(p)
 	for _, d := range s.Drops {
+		if d.From == c.from && d.To == popupCanvasLine && part == popupCanvasGround {
+			shift := l.Canvas.Min.Sub(l.CanvasAt)
+			if row, ok := s.Canvas.lineTarget(p.Sub(shift)); ok {
+				return d, row.id, row.rect.Add(shift).Intersect(l.Canvas), true
+			}
+		}
 		if d.From != c.from || d.To != part && !(d.To == popupGridPart && part == popupGridBar) {
 			continue
 		}
@@ -74,7 +80,11 @@ func (s popupSpec) carried(part popupPart, n int) (*image.RGBA, string) {
 	case part == popupGridPart && s.Grid != nil && n >= 0 && n < len(s.Grid.Cells):
 		return s.Grid.Cells[n].Icon, s.Grid.Cells[n].Label
 	case part == popupCanvasBox && s.Canvas != nil && n >= 0 && n < len(s.Canvas.Boxes):
-		return s.Canvas.Boxes[n].Held, ""
+		b := s.Canvas.Boxes[n]
+		if len(b.Lines) > 0 {
+			return b.Held, b.Lines[0]
+		}
+		return b.Held, ""
 	}
 	return nil, ""
 }
@@ -110,11 +120,21 @@ func (e *MapEditor) carryMove(p image.Point, down bool) {
 		return
 	}
 	if !c.moved {
+		if e.graphShown() {
+			e.graphPress(c.from, c.index, p)
+			return
+		}
 		e.modCarryClick(s, c.from, c.index)
 		return
 	}
 	if d, to, _, ok := s.dropAt(layoutPopup(s, e.font, e.bodyFont()), *c, p); ok {
-		e.modCarryDrop(s, d, *c, to)
+		if e.graphShown() {
+			e.graphDrop(d.To, c.index, to)
+		} else {
+			e.modCarryDrop(s, d, *c, to)
+		}
+	} else if e.graphShown() {
+		e.message = e.plainWord("editor.graph.badtarget")
 	}
 }
 

@@ -396,6 +396,29 @@ func ReadHeadlessScenario(path string) (HeadlessScenario, error) {
 	if err != nil {
 		return HeadlessScenario{}, err
 	}
+	s, err := decodeHeadlessScenario(raw)
+	if err != nil {
+		return HeadlessScenario{}, err
+	}
+	base, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return HeadlessScenario{}, err
+	}
+	if s.OriginalSaves != "" && !filepath.IsAbs(s.OriginalSaves) {
+		s.OriginalSaves = filepath.Clean(filepath.Join(base, s.OriginalSaves))
+	}
+	if s.Saves != "" && !filepath.IsAbs(s.Saves) {
+		s.Saves = filepath.Clean(filepath.Join(base, s.Saves))
+	}
+	for i := range s.Steps {
+		if p := s.Steps[i].Path; p != "" && !filepath.IsAbs(p) {
+			s.Steps[i].Path = filepath.Clean(filepath.Join(base, p))
+		}
+	}
+	return s, nil
+}
+
+func decodeHeadlessScenario(raw []byte) (HeadlessScenario, error) {
 	if err := checkScenarioKeys(raw); err != nil {
 		return HeadlessScenario{}, fmt.Errorf("decode scenario: %w", err)
 	}
@@ -414,21 +437,6 @@ func ReadHeadlessScenario(path string) (HeadlessScenario, error) {
 	}
 	if err := s.Validate(); err != nil {
 		return HeadlessScenario{}, err
-	}
-	base, err := filepath.Abs(filepath.Dir(path))
-	if err != nil {
-		return HeadlessScenario{}, err
-	}
-	if s.OriginalSaves != "" && !filepath.IsAbs(s.OriginalSaves) {
-		s.OriginalSaves = filepath.Clean(filepath.Join(base, s.OriginalSaves))
-	}
-	if s.Saves != "" && !filepath.IsAbs(s.Saves) {
-		s.Saves = filepath.Clean(filepath.Join(base, s.Saves))
-	}
-	for i := range s.Steps {
-		if p := s.Steps[i].Path; p != "" && !filepath.IsAbs(p) {
-			s.Steps[i].Path = filepath.Clean(filepath.Join(base, p))
-		}
 	}
 	return s, nil
 }

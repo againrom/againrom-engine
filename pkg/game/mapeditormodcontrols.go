@@ -101,7 +101,8 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 		return s.editModControl(w, key, value)
 	})
 	if err == nil && key == "remove" {
-		d, err = s.activateWorkspaceMission(s.workspace.Project.Selected+1, false)
+		project := s.workspace.Project
+		d, err = s.activateWorkspaceMission(project.Selected+1, false, project.Loose)
 	}
 	return d, true, err
 }
@@ -184,23 +185,28 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		if i < 0 || i >= len(d.Missions) {
 			return errors.New(s.inspector.word("editor.mod.err.nomission"))
 		}
-		if !slices.ContainsFunc(append(slices.Clone(d.Missions[:i]), d.Missions[i+1:]...), func(m mod.Mission) bool { return !m.Off }) {
-			return errors.New(s.inspector.word("editor.mod.err.lastmission"))
-		}
 		m := d.Missions[i]
-		if !m.Off && m.Kind != mod.MissionReplace {
+		remaining := slices.ContainsFunc(d.Missions[:i], func(m mod.Mission) bool { return !m.Off }) ||
+			slices.ContainsFunc(d.Missions[i+1:], func(m mod.Mission) bool { return !m.Off })
+		if s.addedRow(w, m.Number) == i {
 			for _, next := range d.Missions {
 				if next.After == m.Number && next.After != m.After && value != "confirmed" {
 					return &ui.WorkspaceConfirmation{Action: "remove", Message: s.inspector.word("editor.mod.reconnect")}
 				}
 			}
-			for n := range d.Missions {
-				if d.Missions[n].After == m.Number {
-					d.Missions[n].After = m.After
-				}
+			if err := s.placeMission(w, m.Number, missionPlacement{op: "remove"}); err != nil {
+				return err
 			}
+			if !remaining {
+				return nil
+			}
+		} else {
+			if !remaining {
+				return errors.New(s.inspector.word("editor.mod.err.lastmission"))
+			}
+			d.removeMissionRow(i)
 		}
-		d.Missions = append(d.Missions[:i], d.Missions[i+1:]...)
+		d.Loose = ""
 		d.Selected = min(i, len(d.Missions)-1)
 		for d.Missions[d.Selected].Off {
 			d.Selected = (d.Selected + 1) % len(d.Missions)

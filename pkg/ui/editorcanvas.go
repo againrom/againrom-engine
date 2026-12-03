@@ -28,8 +28,21 @@ type popupCanvas struct {
 	Areas     []canvasArea
 	Boxes     []canvasBox
 	Lines     []canvasLine
+	segments  controlLayout
 	Legend    []canvasMark
 	head      int
+}
+
+func (c *popupCanvas) lineTarget(p image.Point) (controlRow, bool) {
+	if c.segments == nil {
+		for i, line := range c.Lines {
+			for k := 1; k < len(line.Points); k++ {
+				a, b := line.Points[k-1], line.Points[k]
+				c.segments = append(c.segments, controlRow{i, image.Rect(a.X, a.Y, b.X, b.Y).Inset(-3)})
+			}
+		}
+	}
+	return c.segments.hit(p)
 }
 
 // canvasBox is one box of a canvas, Area in sheet pixels: its text lines
@@ -49,6 +62,7 @@ type canvasBox struct {
 	Inert      bool
 	Bare       bool
 	Empty      bool
+	Fixed      bool
 	Fill, Edge color.RGBA
 	Band       color.RGBA
 	Tip        string

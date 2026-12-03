@@ -53,6 +53,8 @@ type CampaignGraphNode struct {
 	Place       GraphPlace
 	Number      int
 	Title       string
+	MissionKey  string
+	GuestAfter  int
 	Column, Row int
 	// Dropped marks a film that stands a third of its own height below its
 	// row, so it reads as after the node of its row.
@@ -94,6 +96,7 @@ type CampaignGraphEdge struct {
 type CampaignGraphPage struct {
 	Nodes   []CampaignGraphNode
 	Edges   []CampaignGraphEdge
+	Routes  []CampaignGraphEdge // Includes links the enclosing town region shows without a line.
 	Mod     bool
 	Refused bool
 	Unbuilt bool
@@ -239,7 +242,7 @@ func (e *MapEditor) modGraphRows(s *popupSpec, links *[]int, page CampaignGraphP
 		text(e.word("editor.graph.readonly"))
 	}
 	if page.Mod {
-		for _, m := range e.graphMarks(CampaignGraphNode{MapMark: true, FlowMark: true, AddedMark: true, PartyMark: true}) {
+		for _, m := range e.graphMarks(CampaignGraphNode{MapMark: !e.graphEdit, FlowMark: !e.graphEdit, AddedMark: !e.graphEdit, PartyMark: !e.graphEdit}) {
 			row := popupRow{Kind: popupText, Label: m.Text, Value: e.word("editor.graph.legend." + m.key), Ink: m.Ink}
 			s.Rows, *links = append(s.Rows, row), append(*links, 0)
 		}
@@ -260,6 +263,9 @@ func (e *MapEditor) modGraphRows(s *popupSpec, links *[]int, page CampaignGraphP
 	s.Room = e.popupRoom()
 	text(e.word("editor.graph.levels"))
 	s.Canvas = e.graphCanvas(page)
+	if e.graphEdit && page.Mod && !page.Refused && !page.Unbuilt && !e.graphLink {
+		s.Drops = []popupDrop{{From: popupCanvasBox, To: popupCanvasBox, Word: "place"}, {From: popupCanvasBox, To: popupCanvasLine, Word: "place"}}
+	}
 }
 
 // graphMark is a mod mark of a node: its word, its ink and its word-book key.
@@ -468,6 +474,7 @@ func (e *MapEditor) buildGraphCanvas(page CampaignGraphPage) *popupCanvas {
 	taken := map[image.Point]bool{}
 	for i, n := range page.Nodes {
 		b := e.graphBox(n)
+		b.Fixed = n.Kind != GraphMission || !n.AddedMark
 		if e.graphEdit && page.Mod && !page.Refused && !page.Unbuilt && (n.Kind == GraphMission || n.Pick != "") {
 			b.Inert = false
 			if n.Kind == GraphMission && n.Number == e.graphMission || n.Kind != GraphMission && e.graphPicked && n.Selected {
@@ -1031,6 +1038,36 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 	e.openGraphNode(page.Nodes[n])
 }
 
+func (e *MapEditor) graphDrop(part popupPart, from, to int) {
+	page, _ := e.modGraph()
+	var place string
+	if part == popupCanvasLine {
+		edge := page.Edges[to]
+		to = edge.From
+		if page.Nodes[to].Kind == GraphHandout && page.Nodes[edge.To].Kind == GraphMission {
+			place = page.Nodes[to].Pick
+		}
+		if page.Nodes[to].Kind == GraphMission && page.Nodes[edge.To].GuestAfter == page.Nodes[to].Number {
+			e.message = e.plainWord("editor.graph.badtarget")
+			return
+		}
+	}
+	if page.Nodes[to].Kind == GraphMission {
+		place = strconv.Itoa(page.Nodes[to].Number)
+	}
+	if place == "" || !page.Nodes[from].AddedMark {
+		e.message = e.plainWord("editor.graph.badtarget")
+		return
+	}
+	if e.applyModField() != nil {
+		return
+	}
+	e.graphMission, e.graphPicked, e.graphAdd = page.Nodes[from].Number, false, false
+	e.dropObject()
+	e.loadObject()
+	_ = e.modAction("place", place)
+}
+
 // graphPickScope is the workspace scope of the town or hand-out the graph
 // has selected; its "select" key names a node's Pick and is no edit.
 const graphPickScope = "handout"
@@ -1039,10 +1076,12 @@ const graphPickScope = "handout"
 // GraphAddOpen, GraphAddOK and GraphAddCancel open, commit and close the
 // form; every other key picks one of its lists and is no edit.
 const (
-	GraphAddScope  = "addmap"
-	GraphAddOpen   = "open"
-	GraphAddOK     = "ok"
-	GraphAddCancel = "cancel"
+	GraphIncoming    = "graph.incoming"
+	GraphOfferPrefix = "graph.offer."
+	GraphAddScope    = "addmap"
+	GraphAddOpen     = "open"
+	GraphAddOK       = "ok"
+	GraphAddCancel   = "cancel"
 )
 
 func (e *MapEditor) modFieldScope() string {
@@ -1064,12 +1103,27 @@ func (e *MapEditor) modFieldScope() string {
 	return "package"
 }
 
-func (e *MapEditor) graphAction(key string) error {
+func (e *MapEditor) graphAction(key, value string) error {
 	page, _ := e.modGraph()
 	if !page.Mod || page.Unread || page.Refused || page.Unbuilt {
 		return nil
 	}
+	if rel, ok := strings.CutPrefix(key, GraphOfferPrefix); ok {
+		if _, err := e.commandSetMapField(mapField{Scope: GraphAddScope, Key: GraphAddOpen, Value: rel}); err != nil {
+			return err
+		}
+		e.graphEdit, e.graphAdd, e.graphPicked, e.graphLink = true, true, false, false
+	}
 	switch key {
+	case GraphIncoming:
+		i, err := strconv.Atoi(value)
+		if err == nil && i >= 0 && i < len(page.Nodes) && (page.Nodes[i].Kind == GraphMission || page.Nodes[i].Pick != "") {
+			e.dropObject()
+			e.loadObject()
+			e.graphLink = false
+			e.graphPress(popupCanvasBox, i, image.Point{})
+			return nil
+		}
 	case "graph.edit":
 		if err := e.applyModField(); err != nil {
 			return err

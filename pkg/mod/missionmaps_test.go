@@ -126,6 +126,30 @@ func TestAMapARowNamesIsThatRowsMap(t *testing.T) {
 	}
 }
 
+func TestGraphFileOffersFollowDraftRows(t *testing.T) {
+	dir := mapMod(t, map[string]string{
+		"11.almx": "map", "maps/12.alm": "map",
+		MissionsFile: "[[mission]]\nkind = \"campaign\"\nkey = \"detour\"\nnumber = 21\nmap = \"11.almx\"\n",
+	})
+	d, _, err := DescribeMissions(dir, "m", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(rows []Mission, want []string) {
+		t.Helper()
+		var files, lines []string
+		_, warnings, err := d.WithMissions(rows).ListedWithOffers(campaignOf(10, 20), func(m Mission, line string) {
+			files = append(files, m.Map)
+			lines = append(lines, line)
+		})
+		if err != nil || !reflect.DeepEqual(files, want) || !reflect.DeepEqual(warnings, lines) {
+			t.Fatalf("files %q, warnings %q, offered %q: %v", files, warnings, lines, err)
+		}
+	}
+	check(d.Missions, []string{"maps/12.alm"})
+	check(nil, []string{"11.almx", "maps/12.alm"})
+}
+
 // Rule 3: a row of mission N with another map beside an unnamed N file, and
 // two files of one number, are refused naming both files.
 func TestTwoDeclarationsOfOneReplacedMissionAreRefusedNamingBoth(t *testing.T) {

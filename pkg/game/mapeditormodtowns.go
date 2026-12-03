@@ -1,7 +1,6 @@
 package game
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"image"
@@ -88,13 +87,20 @@ func (s *mapInspectionEdits) missionLabel(d *editorModDocument, n int) string {
 	if n == 0 {
 		return x.word("editor.towns.offer.nothing")
 	}
+	var mapName string
 	for _, m := range d.Missions {
-		if m.Number == n && !m.Off && m.Title != "" {
-			return fmt.Sprintf("%s (%d)", m.Title, n)
+		if m.Number == n && !m.Off {
+			if m.Title != "" {
+				return fmt.Sprintf("%s (%d)", m.Title, n)
+			}
+			mapName = m.Map
 		}
 	}
 	if title, _ := x.graphMission(n); title != "" {
 		return fmt.Sprintf("%s (%d)", title, n)
+	}
+	if mapName != "" {
+		return fmt.Sprintf("%s (%d)", mapName, n)
 	}
 	return fmt.Sprintf(x.word("editor.towns.mission"), n)
 }
@@ -125,6 +131,15 @@ func talkPath(r town.OfferRow) (string, bool) {
 }
 
 func (s *mapInspectionEdits) talkAddress(r town.OfferRow) (path, section string, ok bool) {
+	if r.Place != "" {
+		for building, place := range offerPlaces {
+			if r.Place == place {
+				path, ok = TownBuildingTextPath(building, r.Topic)
+				return path, "", ok
+			}
+		}
+		return "", "", false
+	}
 	if s.townsBook().offerTable() == town.InnTable {
 		return secondTownText, secondTalkKey(r.NPC, r.Topic), true
 	}
@@ -690,36 +705,10 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 	if _, err := s.putHandout(w, rows, k, true, game, next, field); err != nil {
 		return err
 	}
-	if err := s.ensureTalk(w, next); err != nil {
+	if err := s.moveOfferTalk(w, r, next); err != nil {
 		return err
 	}
-	return s.dropTalk(w, r)
-}
-
-// dropTalk removes the talk texts the page made for the offer r from the
-// project when no remaining offer speaks the same text path. A file that
-// differs from the page's own text format was not made by it and stays.
-func (s *mapInspectionEdits) dropTalk(w *editorWorkspaceState, r town.OfferRow) error {
-	path, section, ok := s.talkAddress(r)
-	if !ok || section != "" {
-		return nil
-	}
-	rows, _, err := s.handoutRows(w)
-	if err != nil {
-		return err
-	}
-	for _, o := range rows {
-		if p, has := talkPath(o); has && p == path {
-			return nil
-		}
-	}
-	for _, l := range textLanguages() {
-		rel, held := talkFile(w.Project, l, path)
-		if held && bytes.Equal(w.Project.Files[rel], mod.TalkText(r.NPC, mod.TalkBody(w.Project.Files[rel]))) {
-			delete(w.Project.Files, rel)
-		}
-	}
-	return nil
+	return s.ensureTalk(w, next)
 }
 
 // ensureTalk gives row r a talk text in each language where neither the
@@ -728,6 +717,9 @@ func (s *mapInspectionEdits) ensureTalk(w *editorWorkspaceState, r town.OfferRow
 	x := s.inspector
 	path, section, ok := s.talkAddress(r)
 	if !ok {
+		return nil
+	}
+	if _, common := talkFile(w.Project, mod.CommonFiles, path); common && section == "" {
 		return nil
 	}
 	for _, l := range textLanguages() {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
 
@@ -111,9 +112,7 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 	code := InstallTextCode(a.Containers, a.Game().Edition())
 	for _, file := range files {
 		installed, err := b.installed(file.Address)
-		if errors.Is(err, fs.ErrNotExist) && file.Kind == mod.FileText && isTavernTalkLeaf(file.Address) {
-			// A tavern row a mod adds speaks a talk text the install
-			// lacks; only that folder takes a new path.
+		if errors.Is(err, fs.ErrNotExist) && file.Kind == mod.FileText && isCampaignTextLeaf(file.Address) {
 			err = nil
 		}
 		if _, _, strip := terrain.ModGroupStrip(mod.FoldAddress(file.Address)); errors.Is(err, fs.ErrNotExist) && file.Kind == mod.FilePicture && strip {
@@ -129,7 +128,7 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 			continue
 		}
 		if errors.Is(err, fs.ErrNotExist) {
-			return file.Errorf("the install holds no file %s; a mod shadows a file the archives %s hold, and adds a file only as a tavern talk text %s or a terrain strip of a group it adds (%s)", file.Address, strings.Join(shadowedArchives(), ", "), tavernTalkLeafForm, terrain.GroupStripPath(mod.FirstModTerrainGroup, 0))
+			return file.Errorf("the install holds no file %s; a mod shadows a file the archives %s hold, and may add a numbered mission page, offer dialogue or terrain strip of a group it adds (%s)", file.Address, strings.Join(shadowedArchives(), ", "), terrain.GroupStripPath(mod.FirstModTerrainGroup, 0))
 		}
 		if err != nil {
 			return file.Errorf("the install's file %s: %v", file.Address, err)
@@ -166,8 +165,26 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 	return nil
 }
 
-// tavernTalkLeafForm is the form of a tavern talk text's path.
-const tavernTalkLeafForm = mainPrefix + "text/inn/npc/npc<NN>m<M>.txt"
+func isCampaignTextLeaf(address string) bool {
+	if isTavernTalkLeaf(address) {
+		return true
+	}
+	folded := mod.FoldAddress(address)
+	missionPath := func(row *textSource, address string) bool {
+		n, ok := row.numbersIn(address, 1)
+		return ok && n[0] > 0 && n[0] <= 65535 && row.at(n...).path == address
+	}
+	for _, row := range townBuildingTalkSource {
+		if missionPath(row, folded) {
+			return true
+		}
+	}
+	if missionPath(missionTextSource, folded) {
+		return true
+	}
+	dir, leaf := path.Split(folded)
+	return missionPath(missionPageDirSource, dir) && missionPageName(leaf)
+}
 
 // isTavernTalkLeaf reports whether address is a tavern talk text's path as
 // TownNPCTextPath forms it, case folded.

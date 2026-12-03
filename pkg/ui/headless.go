@@ -1188,6 +1188,12 @@ func headlessWorldMapMissionNumber(target string) (int, bool) {
 	return 0, false
 }
 
+// ScenarioMissionTarget reads a mission named by a scenario's activation target.
+func ScenarioMissionTarget(target string) (int, bool) {
+	n, town, ok := headlessWorldMapRecord(target)
+	return n, ok && !town
+}
+
 // headlessWorldMapRecord also reads a record named by its kind, "mission N"
 // or "town N"; town reports a town record.
 func headlessWorldMapRecord(target string) (number int, town bool, ok bool) {

@@ -389,6 +389,9 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		}
 		if f.Action {
 			row.Kind = popupChoice
+			if e.modWindow && e.modPage == modPageGraph {
+				row.Kind = popupText
+			}
 			row.Label = ""
 			row.Value = ""
 			row.Buttons = []string{e.editorHostText(f.Label)}

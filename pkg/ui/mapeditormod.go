@@ -151,7 +151,7 @@ func (e *MapEditor) applyModField() error {
 
 func (e *MapEditor) modAction(key, value string) error {
 	if strings.HasPrefix(key, "graph.") {
-		return e.graphAction(key)
+		return e.graphAction(key, value)
 	}
 	if _, ok := e.workspace(); !ok {
 		return nil
@@ -179,7 +179,27 @@ func (e *MapEditor) modAction(key, value string) error {
 	if own := modPageScope(e.modPage); own != "" && slices.ContainsFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key }) {
 		scope = own
 	}
+	var missionKey string
+	if e.graphShown() && (key == "place" || key == "number" || key == "remove") {
+		page, _ := e.modGraph()
+		for _, node := range page.Nodes {
+			if node.Kind == GraphMission && node.Number == e.graphMission {
+				missionKey = node.MissionKey
+				break
+			}
+		}
+	}
 	_, err := e.commandSetMapField(mapField{Scope: scope, Key: key, Value: value})
+	if err == nil && missionKey != "" {
+		e.graphMission = 0
+		page, _ := e.modGraph()
+		for _, node := range page.Nodes {
+			if node.Kind == GraphMission && node.MissionKey == missionKey {
+				e.graphMission = node.Number
+				break
+			}
+		}
+	}
 	if err == nil && scope == GraphAddScope && (key == GraphAddOK || key == GraphAddCancel) {
 		e.graphAdd = false
 	}
@@ -776,7 +796,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	// alone; every other page is one list of rows that the wheel and the
 	// bar move together, so a one-column page shows the rows it scrolled to.
 	if e.modPage == modPageGraph {
-		s.ColumnTops = []int{0, e.objectTop}
+		s.ColumnTops = []int{e.objectTop}
 	}
 	// modPress hits this spec itself, so it stands where objectSpec does.
 	e.keepInRoom(popObject, &s)

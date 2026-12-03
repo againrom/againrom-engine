@@ -28,7 +28,7 @@ func DescribeMissions(dir, id, lang string) (d MissionData, source []byte, err e
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return MissionData{}, nil, err
 	}
-	found, err := missionMapFiles(tree, id, lang, d.Missions)
+	found, err := missionMapFiles(tree, id, lang, nil)
 	if err != nil {
 		return MissionData{}, nil, err
 	}

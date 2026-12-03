@@ -26,6 +26,7 @@ type addMapForm struct {
 	table        town.OfferTable
 	npc          int
 	after        int
+	offer        town.OfferKey
 	// one says a single member plays it: the party's hero when member is
 	// empty, else the character member.
 	one    bool
@@ -46,7 +47,6 @@ type addMapLists struct {
 	towns   []int
 	givers  []addMapGiver
 	anchors []int
-	titles  map[int]string
 	members []string
 	named   map[string]string
 }
@@ -60,12 +60,12 @@ func (s *mapInspectionEdits) addMapLists(w *editorWorkspaceState, f *addMapForm)
 	list, _ := s.mapList(w.Project)
 	for _, e := range list {
 		role := e.Role()
-		if (role == mod.MapUnused || role == mod.MapRows) && e.Ext == mod.MapExt &&
-			strings.HasPrefix(namefold.ModTree(e.Path), mod.MapsFolder+"/") {
+		_, numbered := (mod.MissionPlace{Map: e.Path}).NamedNumber()
+		if (role == mod.MapUnused || role == mod.MapRows) &&
+			(strings.HasPrefix(namefold.ModTree(e.Path), mod.MapsFolder+"/") || numbered && !strings.Contains(e.Path, "/")) {
 			l.maps = append(l.maps, e)
 		}
 	}
-	l.titles = map[int]string{}
 	reached, err := s.linkReached(w)
 	if err != nil {
 		return l, err
@@ -77,7 +77,6 @@ func (s *mapInspectionEdits) addMapLists(w *editorWorkspaceState, f *addMapForm)
 			l.towns = append(l.towns, n.Number)
 		case n.Kind == ui.GraphMission && reached[n.Number] && s.campaignAnchor(w, n.Number):
 			l.anchors = append(l.anchors, n.Number)
-			l.titles[n.Number] = n.Title
 		}
 	}
 	slices.Sort(l.towns)
@@ -238,11 +237,7 @@ func (s *mapInspectionEdits) addMapFields() []ui.InspectionField {
 	if f.afterMission {
 		var labels []string
 		for _, n := range l.anchors {
-			label := fmt.Sprintf(x.word("editor.graph.mission"), n)
-			if title := l.titles[n]; title != "" {
-				label += ": " + title
-			}
-			labels = append(labels, label)
+			labels = append(labels, s.missionLabel(s.workspace.Project, n))
 		}
 		out = append(out, choice("after", "editor.graph.addmap.after", slices.Index(l.anchors, f.after), labels))
 	} else {
@@ -287,6 +282,20 @@ func (s *mapInspectionEdits) setAddMapField(key, value string) (*ui.InspectionDo
 	switch key {
 	case ui.GraphAddOpen, ui.GraphAddCancel:
 		s.addMap = nil
+		if key == ui.GraphAddOpen && value != "" {
+			f := s.addMapPicks()
+			l, err := s.addMapLists(s.workspace, f)
+			if err != nil {
+				return nil, err
+			}
+			f.path = value
+			n, _ := (mod.MissionPlace{Map: value}).NamedNumber()
+			for _, a := range l.anchors {
+				if a < n && a/mainMissionStride == n/mainMissionStride && a > f.after {
+					f.afterMission, f.after = true, a
+				}
+			}
+		}
 		return nil, nil
 	}
 	f := s.addMapPicks()
@@ -349,101 +358,69 @@ func (s *mapInspectionEdits) setAddMapField(key, value string) (*ui.InspectionDo
 	return nil, err
 }
 
-// addMapRows writes the form f into the draft w: the mission row of its map
-// and, for a town, the offer row of the building that hands it out, or, for
-// a mission, the link that leads from that mission to it. The draft is
-// admitted as a whole, so a refusal leaves nothing written.
 func (s *mapInspectionEdits) addMapRows(w *editorWorkspaceState, f addMapForm) error {
-	x, d := s.inspector, w.Project
-	l, err := s.addMapLists(w, nil)
-	if err != nil {
-		return err
-	}
-	i := slices.IndexFunc(l.maps, func(e mod.MapEntry) bool { return e.Path == f.path })
-	if i < 0 {
-		return errors.New(x.word("editor.graph.addmap.nomaps"))
-	}
-	e := l.maps[i]
-	flow, err := s.draftOf(w)
-	if err != nil {
-		return err
-	}
-	from := f.chapter
-	if f.afterMission {
-		from = f.after
-	}
-	n, err := s.freeMissionNumber(w, flow.campaign, from)
-	if err != nil {
-		return err
-	}
-	row := mod.MakeCampaign(w.Package.ID, mod.MissionData{Missions: d.Missions}, e, n, x.pageLanguage())
-	switch {
-	case !f.one:
-	case f.member == "":
-		row.MainParty, row.Party = false, []mod.GuestMember{{Hero: true}}
-	default:
-		row.MainParty, row.Party = false, []mod.GuestMember{{Character: f.member}}
-	}
-	if f.afterMission {
-		at, err := s.campaignRow(w, f.after)
-		if err != nil {
-			return err
-		}
-		if next := flow.campaign.after(f.after, f.after, false).successor; next != 0 {
-			row.AutoGetMission = &next
-		}
-		d.Missions[at].AutoGetMission = &n
-	} else if err := s.handOut(w, f, n); err != nil {
-		return err
-	}
-	d.Missions = append(d.Missions, row)
-	if d.Selected >= 0 && d.Selected < len(d.Missions) {
-		w.Package = modPackageSpec(d.Missions[d.Selected], w.Package)
-	}
-	_, err = s.missionDraft(w)
-	return err
+	return s.placeMission(w, 0, missionPlacement{op: "place", place: f})
 }
 
-// handOut writes the offer row by which the building of f hands mission n
-// out in the town of f's chapter, with the talk text a tavern visitor
-// speaks.
-func (s *mapInspectionEdits) handOut(w *editorWorkspaceState, f addMapForm, n int) error {
-	rows, _, err := s.handoutRows(w)
-	if err != nil {
-		return err
-	}
+// handOut writes the offer for the selected building and returns its talk address as a row.
+func (s *mapInspectionEdits) handOut(w *editorWorkspaceState, rows []town.OfferRow, f addMapForm, n int, previous []town.OfferRow) (town.OfferRow, error) {
 	value := strconv.Itoa(n)
 	if f.table.Place() == "" {
 		value = strconv.Itoa(f.npc) + " " + value
 	}
 	next, err := s.newHandout(rows, f.chapter, "add."+string(f.table), value)
 	if err != nil {
-		return err
+		return next, err
 	}
-	if _, err := s.putHandout(w, rows, town.OfferKey{Table: s.townsBook().offerTable()}, false, false, next, "add."+string(f.table)); err != nil {
-		return err
+	if len(previous) == 1 {
+		next.Won = slices.Clone(previous[0].Won)
 	}
-	if f.table.Place() == "" {
-		return s.ensureTalk(w, next)
-	}
-	return nil
+	_, err = s.putHandout(w, rows, town.OfferKey{Table: s.townsBook().offerTable()}, false, false, next, "add."+string(f.table))
+	return next, err
 }
 
-// freeMissionNumber is the first number above from that no mission of the
-// campaign c or of the draft w holds, that no install map is named for, and
-// that is no main mission's.
-func (s *mapInspectionEdits) freeMissionNumber(w *editorWorkspaceState, c Campaign, from int) (int, error) {
-	src := s.inspector.archives.Containers
-	for n := from + 1; n <= 65535; n++ {
-		if n%mainMissionStride == 0 || c.holds(n) || slices.ContainsFunc(w.Project.Missions, func(m mod.Mission) bool { return m.Number == n }) {
-			continue
+func (s *mapInspectionEdits) freeMissionNumber(w *editorWorkspaceState, c Campaign, from, until, old int, file, requested string) (int, error) {
+	lo, hi := from+1, 65535
+	if until > 0 {
+		hi = min(hi, until-1)
+	}
+	reason := func(n int) string {
+		switch {
+		case n < lo || n > hi:
+			return "bounds"
+		case n%mainMissionStride == 0:
+			return "main"
+		case n == old:
+			return ""
+		case c.holds(n) || slices.ContainsFunc(w.Project.Missions, func(m mod.Mission) bool { return m.Number == n }):
+			return "used"
 		}
-		if address, _ := MissionMap(n); address != "" {
-			if _, err := src.ReadFile(address); err == nil {
-				continue
+		address, _ := MissionMap(n)
+		if _, err := s.inspector.archives.Containers.ReadFile(address); err == nil {
+			return "map"
+		}
+		return ""
+	}
+	if requested != "" {
+		n, err := strconv.Atoi(strings.TrimSpace(requested))
+		why := "integer"
+		if err == nil {
+			if why = reason(n); why == "" {
+				return n, nil
 			}
 		}
-		return n, nil
+		return 0, fmt.Errorf(s.inspector.word("editor.graph.range"), requested, s.inspector.word("editor.graph.number."+why), lo, hi)
 	}
-	return 0, errors.New(s.inspector.word("editor.graph.addmap.err.nonumber"))
+	if named, ok := (mod.MissionPlace{Map: file}).NamedNumber(); ok && reason(named) == "" {
+		return named, nil
+	}
+	if reason(old) == "" {
+		return old, nil
+	}
+	for n := lo; n <= hi; n++ {
+		if reason(n) == "" {
+			return n, nil
+		}
+	}
+	return 0, errors.New(s.inspector.word("editor.graph.chainfull"))
 }

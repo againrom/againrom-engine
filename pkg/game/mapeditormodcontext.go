@@ -108,7 +108,7 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 // A mod the game refuses for its missions still opens: the missions are the
 // document the editor edits, and Save admits them again. The refusal is kept
 // for the overview and the context holds every other kind.
-func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, view draftView) string {
+func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, view draftView, draft *editorWorkspaceState) string {
 	base := BaseID(InspectInstall(root))
 	m.base = base
 	result, err := modrt.Load([]mod.Entry{e}, base, nil, modrt.Options{})
@@ -129,10 +129,17 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 	if err := checkMissionProjection(x.word, m.described.Missions, result.Missions); err != nil {
 		issue = err.Error()
 	}
-	f, report, err := x.admittedFork(result, m.checks)
-	if err != nil && !result.Missions.Empty() {
+	admission := result
+	if draft != nil && draft.Project != nil {
+		candidate := result
+		if x.campaignDraftRows(&candidate, draft, view) == nil {
+			admission = candidate
+		}
+	}
+	f, report, err := x.admittedFork(admission, m.checks)
+	if err != nil && !admission.Missions.Empty() {
 		m.refusal = err.Error()
-		others := result
+		others := admission
 		others.Missions = mod.MissionData{}
 		f, report, err = x.admittedFork(others, m.checks)
 	}
@@ -258,7 +265,7 @@ func (s *mapInspectionEdits) draftModContext(w *editorWorkspaceState) error {
 	if x.archives != nil {
 		root = x.archives.Root
 	}
-	if issue := x.openModContext(&next, mod.Load(next.dir), root, projectView(next.files, files)); issue != "" {
+	if issue := x.openModContext(&next, mod.Load(next.dir), root, projectView(next.files, files), w); issue != "" {
 		return fmt.Errorf("%s: %s", fmt.Sprintf(x.word("editor.mod.err.mod"), next.id), issue)
 	}
 	x.setEditorMod(&next)

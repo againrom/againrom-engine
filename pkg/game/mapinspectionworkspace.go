@@ -644,6 +644,12 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 		return s.editMissionText(w, key, value)
 	}
 	p := &w.Package
+	if key == "number" && s.inspector.mod != nil && w.Project != nil && w.Project.Selected >= 0 && w.Project.Selected < len(w.Project.Missions) {
+		m := w.Project.Missions[w.Project.Selected]
+		if m.Kind != mod.MissionReplace {
+			return s.placeMission(w, m.Number, missionPlacement{op: "number", number: value})
+		}
+	}
 	switch key {
 	case "AutoGetMission":
 		if strings.TrimSpace(value) == "" {

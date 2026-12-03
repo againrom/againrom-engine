@@ -129,6 +129,7 @@ func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShel
 			e.Heroes = 0
 		}
 	}
+	g.page.Routes = slices.Clone(g.page.Edges)
 	g.regions()
 	g.films(films)
 	g.levels()
@@ -172,6 +173,9 @@ func (g *campaignGraph) missionNode(n int) (int, bool) {
 			node.AddedMark = true
 		case m.Map != "":
 			node.MapMark = true
+		}
+		if m.Kind == mod.MissionGuest {
+			node.GuestAfter = m.After
 		}
 		node.FlowMark = node.FlowMark || m.Campaign() && m.AutoGetMission != nil
 		node.PartyMark = node.PartyMark || m.GuestParty()
@@ -623,9 +627,9 @@ func (x *MapInspector) graphMission(n int) (title, source string) {
 	return "", ""
 }
 
-func (x *MapInspector) graphUnread() bool {
+func (x *MapInspector) graphUnread(stock Campaign) bool {
 	book := townBookOf(x.archives.Base.Profile)
-	return book != nil && book.catalog != nil && !townCatalogTakesLayer(book.catalog)
+	return book != nil && book.catalog != nil && !townCatalogTakesLayer(book.catalog) && (x.mod == nil || !graphRowOf(stock).standalone)
 }
 
 // CampaignGraph reads the admitted project draft, or the install when the
@@ -637,7 +641,7 @@ func (s *mapInspectionEdits) CampaignGraph() ui.CampaignGraphPage {
 		return ui.CampaignGraphPage{}
 	}
 	page := ui.CampaignGraphPage{Mod: x.mod != nil}
-	if x.graphUnread() && (x.mod == nil || !graphRowOf(stock.campaign).standalone) {
+	if x.graphUnread(stock.campaign) {
 		page.Unread = true
 		return page
 	}
@@ -670,6 +674,7 @@ func (s *mapInspectionEdits) CampaignGraph() ui.CampaignGraphPage {
 				if m.Off || m.Number != n.Number {
 					continue
 				}
+				n.MissionKey = m.RowID()
 				if m.Title != "" {
 					n.Title = m.Title
 				}
@@ -681,7 +686,7 @@ func (s *mapInspectionEdits) CampaignGraph() ui.CampaignGraphPage {
 		}
 		flow.graph = &built
 	}
-	page.Nodes, page.Edges = slices.Clone(flow.graph.Nodes), flow.graph.Edges
+	page.Nodes, page.Edges, page.Routes = slices.Clone(flow.graph.Nodes), flow.graph.Edges, flow.graph.Routes
 	for i := range page.Nodes {
 		if n := &page.Nodes[i]; n.ModMission < 0 {
 			n.ModMission = s.modMissionRow(n.Number)

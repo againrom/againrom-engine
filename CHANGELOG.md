@@ -60,6 +60,8 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [ROM1] On the campaign graph you can drag an added mission between two others, change its number, or remove it while keeping its map. A numbered map such as 11.almx can go straight after mission 10.
+
 - [BASE] Map editor: the mod window (W) now opens on a start screen that creates a new mod directly in the mods folder or opens any mod there, edits mod folders in place, offers to unpack packed .res mods, shows each text field as one input in the editor's own language, leaving translation for later and loading a mod with texts in one language in every game language, and shows load errors and warnings in the status line instead of separate Overview and Texts tabs.
 - [BASE] Map editor: on the campaign graph of a first-game mod, Add map opens one form that places a map from the mod's maps folder, from a town (a shop, the school or a tavern visitor hands it out) or after a mission, for the whole party or one hero or character, and writes both rows in one Undo step; it replaces the typed Insert mission, and a mission a town row hands out now needs no link into it.
 - [ROM2] Map editor: a mission-text edit made on one map tab of a mod project is now saved only by a save of that map, so a save on another map tab leaves the mod's text file as it was and the edit stays held on its own tab.

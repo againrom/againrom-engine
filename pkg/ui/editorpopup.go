@@ -2063,7 +2063,8 @@ const (
 	popupSwitchButton // the button row's SwitchButton
 	popupCanvasBox    // a canvas box that takes a press; the index is the box's
 	popupCanvasGround // the canvas's ground: a drag moves the sheet
-	popupCanvasBar    // the canvas's scroll bar
+	popupCanvasLine
+	popupCanvasBar // the canvas's scroll bar
 	popupBarCellPart
 )
 

@@ -27,7 +27,16 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 	if m.refusal != "" {
 		st.Issues = append(st.Issues, x.word("editor.mod.overview.refused")+" "+m.refusal)
 	}
+	graphWarnings := map[string]bool{}
+	if len(m.report.Warnings) != 0 && s.campaignLocked() == nil {
+		_, _, _ = m.description().WithMissions(nil).ListedWithOffers(x.missionAnswer(), func(_ mod.Mission, line string) {
+			graphWarnings[line] = true
+		})
+	}
 	for _, w := range m.report.Warnings {
+		if graphWarnings[w] {
+			continue
+		}
 		page, onPage := warningPage(w)
 		line := w
 		if onPage {

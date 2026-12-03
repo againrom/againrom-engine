@@ -25,6 +25,16 @@ func (l controlLayout) rect(id int) image.Rectangle {
 	return image.Rectangle{}
 }
 
+// hit returns the first control row that contains p.
+func (l controlLayout) hit(p image.Point) (controlRow, bool) {
+	for _, r := range l {
+		if p.In(r.rect) {
+			return r, true
+		}
+	}
+	return controlRow{}, false
+}
+
 // holds reports whether p is inside control id.
 func (l controlLayout) holds(id int, p image.Point) bool { return p.In(l.rect(id)) }
 

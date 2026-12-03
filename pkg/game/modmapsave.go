@@ -134,7 +134,7 @@ func (x *MapInspector) SetMod(dir string) error {
 		}
 		m.snapshot[editorPackageRecord] = sha256.Sum256(m.ownershipRecord)
 	}
-	m.contextIssue = x.openModContext(m, e, root, draftView{})
+	m.contextIssue = x.openModContext(m, e, root, draftView{}, nil)
 	x.setEditorMod(m)
 	return nil
 }
