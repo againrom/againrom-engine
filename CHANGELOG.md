@@ -17,6 +17,8 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+## 0.165.0
+
 ### For players
 
 - [ROM2] Loading an original town save and saving it again now keeps the pack's order mark and weight, each item's stored word, the kill total, the automatic-casting byte, the selection, the hotkey cells and the map points of the places.
