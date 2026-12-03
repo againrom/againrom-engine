@@ -188,7 +188,7 @@ func (w *World) armPatrol(i int) {
 
 	// step 2: consume the derived latch, then guard.
 	if !interrupted {
-		e.PostX, e.PostY = e.X, e.Y
+		w.latchPost(i)
 	}
 	w.armGuard(i)
 

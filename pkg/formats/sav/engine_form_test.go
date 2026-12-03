@@ -119,8 +119,8 @@ func TestEngineTownDocumentWritesTheSecondGameForm(t *testing.T) {
 	if p := documentRaw(t, player, "PRaw36"); len(p) != 36 || p[0x1f] != 2 || p[0x20] != 0xff {
 		t.Fatalf("Player's preference bytes % x", p)
 	}
-	if u := documentRaw(t, human, "URaw184"); len(u) != 184 || u16(u, 0x16) != 65500 || slices.ContainsFunc(slices.Concat(u[:0x16], u[0x18:]), func(b byte) bool { return b != 0 }) {
-		t.Fatal("Unit's sixth raw block is not the command word 65500 at +0x16 and zero bytes")
+	if u := documentRaw(t, human, "URaw184"); len(u) != 184 || u16(u, 0x16) != 65500 || u[0x71] != 1 || slices.ContainsFunc(slices.Concat(u[:0x16], u[0x18:0x71], u[0x72:]), func(b byte) bool { return b != 0 }) {
+		t.Fatal("Unit's sixth raw block is not the command word 65500 at +0x16, the detector byte 1 and zero bytes")
 	}
 	if len(player.Inline) != 0 || slices.ContainsFunc(human.RefSlots, func(v DocumentRefsData) bool { return v.Name == "Diary" }) {
 		t.Fatal("a Diary site survived")

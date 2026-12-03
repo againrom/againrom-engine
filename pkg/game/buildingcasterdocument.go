@@ -9,8 +9,8 @@ import (
 // virtualCasterRecords builds the records of the world's caster list for the
 // second game's list after the Sacks (R2-ENGINE-1011): the Token head holds the
 // building's location and the owner's Player key, the reach byte and the
-// six-byte block hold the rest. The Token's other words and the block's last two
-// bytes have no source in the world and are written zero (DIV-4718).
+// six-byte block hold the rest. The Token's other words have no source in the
+// world and are written zero (DIV-4718).
 func virtualCasterRecords(w *sim.World, doc *sav.DocumentData) ([]sav.DocumentRecordData, error) {
 	list := w.BuildingCasters()
 	if len(list) == 0 || doc.World == nil {
@@ -35,7 +35,7 @@ func virtualCasterRecords(w *sim.World, doc *sav.DocumentData) ([]sav.DocumentRe
 		mustSetValue(&r, "Identity", key)
 		mustSetValue(&r, "VC3C", uint32(c.Reach))
 		mustSetRaw(&r, "Block12", constructedPositionBlock(int32(c.Cell&0xff), int32(c.Cell>>8), doc.World.TerrainIdentity))
-		mustSetRaw(&r, "VC40", []byte{c.Spell, c.Power, c.X, c.Y, 0, 0})
+		mustSetRaw(&r, "VC40", []byte{c.Spell, c.Power, c.X, c.Y, byte(c.Tail), byte(c.Tail >> 8)})
 		for _, object := range doc.Players {
 			player := &doc.Objects[object-1]
 			slot, err := savedStructureValue(player, "Slot")
@@ -86,7 +86,7 @@ func applyOriginalBuildingCasters(ms *Mission, casters []sav.VirtualCaster) {
 		if !c.OwnerKnown {
 			owner = owners[c.Cell]
 		}
-		list[i] = sim.BuildingCaster{X: c.X, Y: c.Y, Spell: c.Spell, Power: c.Power, Reach: c.Reach, Owner: owner, Cell: c.Cell}
+		list[i] = sim.BuildingCaster{X: c.X, Y: c.Y, Spell: c.Spell, Power: c.Power, Reach: c.Reach, Owner: owner, Cell: c.Cell, Tail: c.Tail}
 	}
 	ms.World.DeclareBuildingCasters(list)
 }

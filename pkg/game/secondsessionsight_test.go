@@ -61,8 +61,18 @@ func checkSecondSessionSight(t *testing.T, name string, raw []byte, rel sim.Rela
 	}
 }
 
+// secondCommandByte is byte at of a fresh command block past its words: the
+// reach an order reset stores at +0x14 and a Human's detector at +0x71.
+func secondCommandByte(class string, at int) byte {
+	if at == 0x14 || at == 0x71 && class == "Human" {
+		return 1
+	}
+	return 0
+}
+
 // checkSecondCommandWords: every Unit and Human record's command block holds
-// the command word at +0x16, the post at +0 and zero in every other byte.
+// the command word at +0x16, the post at +0, the range and the detector and
+// zero in every other byte.
 func checkSecondCommandWords(t *testing.T, name string, raw []byte) {
 	t.Helper()
 	doc, err := sav.DecodeDocumentData(raw)
@@ -83,7 +93,7 @@ func checkSecondCommandWords(t *testing.T, name string, raw []byte) {
 			t.Fatalf("%s: %s record %d writes command word %d, want %d", name, r.Class, i+1, w, secondCommandWord)
 		}
 		for at, v := range block {
-			if at >= 2 && (at < 0x16 || at > 0x17) && v != 0 {
+			if at >= 2 && (at < 0x16 || at > 0x17) && v != secondCommandByte(r.Class, at) {
 				t.Fatalf("%s: %s record %d command block byte %#x is %#x", name, r.Class, i+1, at, v)
 			}
 		}

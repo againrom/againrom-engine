@@ -9,7 +9,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-// The second game's local Player record holds its kill grades in the raw
+// The second game's Player record holds its kill grades in the raw
 // member sav.KillGradeBlock: 2,560 bytes at Player +0x44, one byte per
 // creature serverID, byte 0 never a count and serverIDs above 0x9ff without
 // a byte (R2-ENGINE-1272, R2-SESSION-417). The engine counts a kill under
@@ -22,55 +22,111 @@ const (
 	killGradeLastID = killGradeLen - 1
 )
 
-// localPlayerDiaryRecord is the Diary record of the document's local Player,
-// the Player whose Participant word is 0; nil when the document has none.
-func localPlayerDiaryRecord(doc *sav.DocumentData) (*sav.DocumentRecordData, error) {
-	for i := range doc.Objects {
-		r := &doc.Objects[i]
-		if r.Class != "Player" {
-			continue
-		}
-		participant, err := savedStructureValue(r, "Participant")
-		if err != nil {
-			return nil, err
-		}
-		if participant != 0 {
-			continue
-		}
-		for j := range r.Inline {
-			if r.Inline[j].Record.Class == "Diary" {
-				return &r.Inline[j].Record, nil
-			}
+// playerDiaryRecord is the Diary record of a Player record; nil without one.
+func playerDiaryRecord(r *sav.DocumentRecordData) *sav.DocumentRecordData {
+	for j := range r.Inline {
+		if r.Inline[j].Record.Class == "Diary" {
+			return &r.Inline[j].Record
 		}
 	}
-	return nil, nil
+	return nil
 }
 
 // diaryUntouchedRemaining is the word a Diary row holds before any kill; the
 // remainder falls once per kill, so the kills a row holds are the fall.
 const diaryUntouchedRemaining = 1024
 
-// secondKillGrades is the kill-grade block of the local Player's Diary in
-// doc, the document a SAVE has projected the current Diary into. A row
-// without a serverID in 1..killGradeLastID has no byte. A nil block keeps
-// the zero block a Player is built with.
-func secondKillGrades(doc *sav.DocumentData, table *mapload.Table) ([]byte, error) {
-	block, _, err := secondKillRecord(doc, table)
-	return block, err
+// secondPlayerTables is each Player's kill-grade block and preference bytes
+// in doc, the document a SAVE has projected the current Diaries into: the
+// loaded tables, the local Player's the campaign's and any other's w's, under
+// the Diary's grades, the formation doc holds for the slot and the stored
+// auto-cast setting (R2-ENGINE-675, R2-SESSION-150). A Player with none
+// keeps the tables a Player is built with.
+func secondPlayerTables(s Snapshot, w *sim.World, doc *sav.DocumentData, table *mapload.Table) (map[uint16]sav.PlayerKeep, error) {
+	var loaded []sim.SavedPlayerTable
+	if w != nil {
+		loaded = w.SavedPlayerTables()
+	}
+	out, seen, local := map[uint16]sav.PlayerKeep{}, map[uint32]uint16{}, false
+	for _, object := range doc.Players {
+		if object == 0 || int(object) > len(doc.Objects) {
+			continue
+		}
+		r := &doc.Objects[object-1]
+		slot, err := savedStructureValue(r, "Slot")
+		if err != nil {
+			return nil, err
+		}
+		participant, err := savedStructureValue(r, "Participant")
+		if err != nil {
+			return nil, err
+		}
+		nth := seen[slot]
+		seen[slot]++
+		tail, err := savedActorRaw(r, sav.PlayerTailName, sav.PlayerTailLen)
+		if err != nil {
+			return nil, err
+		}
+		built := sav.BuiltPlayerPreference(tail)
+		preference := built[:]
+		grades := make([]byte, killGradeLen)
+		keep := func(raw []byte, rows [][2]uint16) {
+			switch len(raw) {
+			case len(preference):
+				copy(preference, raw)
+				if nth == 0 && w != nil && w.HoldsFormation(slot) {
+					preference[sav.PlayerTailFormationByte] = tail[sav.PlayerTailFormationByte]
+				}
+			case len(preference) - sav.PlayerTailLen:
+				copy(preference[sav.PlayerTailLen:], raw)
+			}
+			for _, g := range rows {
+				if g[0] < killGradeLen {
+					grades[g[0]] = byte(g[1])
+				}
+			}
+		}
+		if participant == 0 && !local {
+			local = true
+			if kept := s.second.keptRecords(); kept != nil {
+				var rows [][2]uint16
+				if kept.Kills != nil {
+					rows = kept.Kills.Grades
+				}
+				keep(kept.Preference, rows)
+			}
+		} else if at := slices.IndexFunc(loaded, func(t sim.SavedPlayerTable) bool { return t.Slot == slot && t.Nth == nth }); at >= 0 {
+			keep(loaded[at].Preference, loaded[at].Grades)
+		}
+		if w != nil && w.AutoCastStored(slot) {
+			preference[sav.PlayerAutoCastByte] = byte(w.AutoCast(slot))
+		}
+		block, _, err := secondKillRecord(r, table)
+		if err != nil {
+			return nil, err
+		}
+		for id, g := range block {
+			if g != 0 {
+				grades[id] = g
+			}
+		}
+		out[object] = sav.PlayerKeep{KillGrades: grades, Preference: preference}
+	}
+	return out, nil
 }
 
-// secondKillRecord is the one reading of the local Player's Diary a SAVE
-// writes from: the grade block, each byte capped by the Diary's count, and
+// secondKillRecord is the one reading of a Player's Diary a SAVE writes
+// from: the grade block, each byte capped by the Diary's count, and
 // the owner's +0xa48 count, one per counted kill with no cap
 // (R2-ENGINE-772). A victim whose class word, the Units row's type id, lies
 // in 0x21..0x3f goes to +0xa4c, not +0xa48, so its row adds a grade byte and
 // no kill to the count. A row's kills are the larger of its capped count and
 // the fall of its remainder, which an original's file holds in the same
 // pair.
-func secondKillRecord(doc *sav.DocumentData, table *mapload.Table) ([]byte, uint32, error) {
-	rec, err := localPlayerDiaryRecord(doc)
-	if err != nil || rec == nil || table == nil || table.Units == nil {
-		return nil, 0, err
+func secondKillRecord(player *sav.DocumentRecordData, table *mapload.Table) ([]byte, uint32, error) {
+	rec := playerDiaryRecord(player)
+	if rec == nil || table == nil || table.Units == nil {
+		return nil, 0, nil
 	}
 	d, err := sav.ReadDocumentDiary(*rec)
 	if err != nil {
@@ -123,4 +179,67 @@ func killGradeDiary(player *sav.Record, table *mapload.Table) (sim.SavedDiary, b
 	}
 	slices.SortFunc(entries, func(a, b sim.SavedDiaryEntry) int { return a.Index - b.Index })
 	return sim.SavedDiary{Owner: sim.SavedDiaryOwner{Player: true}, Length: table.Units.Len(), Entries: entries}, true
+}
+
+// importSecondPlayers reads the Player records of a held document: each
+// Player's formation into its slot, and the tables of every Player but the
+// first, whose tables the campaign keeps.
+func importSecondPlayers(ms *Mission, held *heldDocument) error {
+	if held == nil {
+		return nil
+	}
+	var rows []sim.SavedPlayerTable
+	seen, local := map[uint32]uint16{}, false
+	for _, object := range held.doc.Players {
+		if object == 0 || int(object) > len(held.doc.Objects) {
+			continue
+		}
+		r := &held.doc.Objects[object-1]
+		preference, err := savedActorRaw(r, sav.PlayerPreferenceName, sav.PlayerPreferenceLen)
+		if err != nil {
+			continue
+		}
+		slot, err := savedStructureValue(r, "Slot")
+		if err != nil {
+			return err
+		}
+		row := sim.SavedPlayerTable{Slot: slot, Nth: seen[slot], Preference: preference}
+		seen[slot]++
+		if row.Nth == 0 {
+			ms.World.ImportPlayerFormation(slot, preference[sav.PlayerTailFormationByte])
+		}
+		if !local {
+			local = true
+			continue
+		}
+		if block, err := savedActorRaw(r, sav.KillGradeBlock, killGradeLen); err == nil {
+			row.Grades = heldKillGrades(block)
+		}
+		if len(row.Grades) != 0 || heldPreference(preference) {
+			rows = append(rows, row)
+		}
+	}
+	return ms.World.ImportSavedPlayerTables(rows)
+}
+
+// heldKillGrades is each nonzero byte of a kill-grade block by its place.
+func heldKillGrades(block []byte) (rows [][2]uint16) {
+	for id, g := range block {
+		if g != 0 {
+			rows = append(rows, [2]uint16{uint16(id), uint16(g)})
+		}
+	}
+	return rows
+}
+
+// newPlayerFormation is the formation byte a Player is built with
+// (AI-FORM-037).
+const newPlayerFormation = 2
+
+// heldPreference reports preference bytes other than a new Player's.
+func heldPreference(raw []byte) bool {
+	var tail [sav.PlayerTailLen]byte
+	tail[sav.PlayerTailFormationByte] = newPlayerFormation
+	built := sav.BuiltPlayerPreference(tail[:])
+	return !slices.Equal(raw, built[:])
 }

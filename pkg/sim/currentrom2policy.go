@@ -37,6 +37,8 @@ type CurrentROM2Policy struct {
 	Session     *SessionExtras         `json:",omitempty"`
 	CellExtras  []CurrentROM2CellExtra `json:",omitempty"`
 	CellOrder   []uint16               `json:",omitempty"`
+	Commands    []SavedCommand         `json:",omitempty"`
+	Players     []SavedPlayerTable     `json:",omitempty"`
 }
 
 // wideStanceLen is how many cells of the second game's relation lie outside
@@ -53,6 +55,8 @@ func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 		Session     *SessionExtras
 		CellExtras  json.RawMessage
 		CellOrder   json.RawMessage
+		Commands    json.RawMessage
+		Players     json.RawMessage
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
@@ -89,9 +93,23 @@ func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 			return err
 		}
 	}
+	var commands []SavedCommand
+	if len(fields.Commands) != 0 {
+		commands, err = currentROM2Rows[SavedCommand](fields.Commands, 65536)
+		if err != nil {
+			return err
+		}
+	}
+	var players []SavedPlayerTable
+	if len(fields.Players) != 0 {
+		players, err = currentROM2Rows[SavedPlayerTable](fields.Players, maxSavedPlayerTables)
+		if err != nil {
+			return err
+		}
+	}
 	next := CurrentROM2Policy{
 		Groups: groups, Registers: registers, WideStances: fields.WideStances,
-		Session: fields.Session, CellExtras: cellExtras, CellOrder: cellOrder,
+		Session: fields.Session, CellExtras: cellExtras, CellOrder: cellOrder, Commands: commands, Players: players,
 	}
 	if next.innRecords, err = fields.decode(); err != nil {
 		return err
@@ -136,6 +154,12 @@ func (p *CurrentROM2Policy) validate() error {
 			return fmt.Errorf("sim: current ROM2 cell footprint carries unbound entity")
 		}
 	}
+	if err := validSavedCommands(p.Commands); err != nil {
+		return err
+	}
+	if err := validSavedPlayerTables(p.Players); err != nil {
+		return err
+	}
 	if len(p.CellOrder) != 0 {
 		seen := make(map[uint16]bool, len(p.CellOrder))
 		for _, k := range p.CellOrder {
@@ -177,6 +201,7 @@ func (w *World) currentROM2Policy() *CurrentROM2Policy {
 	if len(w.cellChain) != 0 {
 		p.CellOrder = slices.Clone(w.cellChain)
 	}
+	p.Commands, p.Players = w.SavedCommands(), w.SavedPlayerTables()
 	return p
 }
 
@@ -240,6 +265,8 @@ func (w *World) restoreCurrentROM2Policy(p *CurrentROM2Policy) error {
 		w.savedCellRecords = records
 	}
 	w.cellChain = slices.Clone(p.CellOrder)
+	w.savedCommands = cloneSavedCommands(p.Commands)
+	w.savedPlayerTables = cloneSavedPlayerTables(p.Players)
 	return nil
 }
 

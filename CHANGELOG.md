@@ -17,6 +17,13 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [ROM2] Loading an original mission save and saving it again now keeps each living unit's stored orders data: its post, attack range, sight of the invisible and the rest of its command.
+- [ROM2] A creature in a loaded original mission save now sees invisible units as far as that save says.
+- [ROM2] A mission save now keeps every player's kill grades, preferences, formation and automatic-casting choices; before, only the own player's kill grades were kept.
+- [ROM2] Each player in a loaded original mission save now uses the formation saved for that player.
+
 ## 0.165.0
 
 ### For players

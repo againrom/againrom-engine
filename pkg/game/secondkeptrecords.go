@@ -81,7 +81,8 @@ func validateSecondCells(cells []sav.SecondBuffer) error {
 // that no current state produces. A member is 0 for the hero, else the
 // identity word of his record.
 type secondKeptRecords struct {
-	// Preference is the preference bytes past the engine's 32.
+	// Preference is the preference bytes; an older SAVE holds the four past
+	// the engine's 32.
 	Preference []byte `json:",omitempty"`
 	// Kills is the Player's own kill total and the grades it stood beside.
 	Kills *secondKeptKills `json:",omitempty"`
@@ -125,7 +126,7 @@ func (k *secondKeptRecords) validate() error {
 	if k == nil {
 		return nil
 	}
-	if len(k.Preference) != 0 && len(k.Preference) != 4 || len(k.Bags) > maxSecondKeptRows ||
+	if len(k.Preference) != 0 && len(k.Preference) != sav.PlayerPreferenceLen && len(k.Preference) != sav.PlayerPreferenceLen-sav.PlayerTailLen || len(k.Bags) > maxSecondKeptRows ||
 		k.Kills != nil && len(k.Kills.Grades) > killGradeLen || k.Selected != nil && len(k.Selected.Members) > maxSecondKeptRows {
 		return fmt.Errorf("current second campaign keeps malformed record fields")
 	}
@@ -136,7 +137,7 @@ func (k *secondKeptRecords) validate() error {
 func (k *secondKeptKills) counted(table *mapload.Table) (kills uint32) {
 	for _, g := range k.Grades {
 		row := data.FindUnitByServerID(table.Units, int32(g[0]))
-		if row <= 0 {
+		if row <= 0 || g[0] == 0 {
 			continue
 		}
 		if typeID, _, ok := data.UnitKeyPair(table.Units.EntryParams(row)); !ok || !sim.InPersistBand(typeID) {
@@ -154,16 +155,12 @@ func secondLoadedRecords(sf *sav.File, town bool) (*secondKeptRecords, error) {
 		return nil, nil
 	}
 	out := &secondKeptRecords{}
-	if raw := player.Raw["PRaw36"]; len(raw) == 36 && binary.LittleEndian.Uint32(raw[32:]) != 0xff {
-		out.Preference = slices.Clone(raw[32:])
+	if raw := player.Raw[sav.PlayerPreferenceName]; len(raw) == sav.PlayerPreferenceLen && heldPreference(raw) {
+		out.Preference = slices.Clone(raw)
 	}
 	kills := &secondKeptKills{Total: player.Value["F48"]}
 	if block := player.Raw[sav.KillGradeBlock]; len(block) == killGradeLen {
-		for id, g := range block {
-			if id != 0 && g != 0 {
-				kills.Grades = append(kills.Grades, [2]uint16{uint16(id), uint16(g)})
-			}
-		}
+		kills.Grades = heldKillGrades(block)
 	}
 	if kills.Total != 0 || len(kills.Grades) != 0 {
 		out.Kills = kills

@@ -5,8 +5,8 @@ import "testing"
 func TestSecondGameUnitCommandPreservesAreaHitCounter(t *testing.T) {
 	doc := attackDocument(t, 11, 0x30)
 	keeps := ProfileKeeps{
-		Commands: map[uint32]CommandStrike{
-			0x20: {Stamp: commandWord, AreaHits: 7},
+		Commands: map[uint32]CommandKeep{
+			0x20: {CommandStrike: CommandStrike{Stamp: commandWord, AreaHits: 7}, Struck: true},
 		},
 	}
 	out, changed, err := DocumentInProfile(doc, SecondGame, keeps)

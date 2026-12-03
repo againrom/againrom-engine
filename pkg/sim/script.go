@@ -1688,7 +1688,7 @@ func (w *World) standScriptedUnit(i int, state uint8, destination orderDestinati
 	w.standScriptedMembers([]int{i}, scriptStand)
 	e := &w.entities[i]
 	e.ActorState = state
-	e.PostX, e.PostY = e.X, e.Y
+	w.latchPost(i)
 	o := w.syncSavedActorCommand(i)
 	if destination == clearOrderDestination {
 		o.clearDestination()
@@ -2282,7 +2282,7 @@ func (w *World) acquireInPlace(i int) {
 	e := &w.entities[i]
 	w.clearEscort(i)
 	e.ActorState = actorStateAcquire
-	e.PostX, e.PostY = e.X, e.Y
+	w.latchPost(i)
 }
 
 // targetVetoed is sub-command 10's gate: whether the preference matrix

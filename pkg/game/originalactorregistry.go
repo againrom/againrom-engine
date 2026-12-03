@@ -382,6 +382,9 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		if withdraw, wimpy, ok := a.WithdrawalThresholds(); ok && tableFiles(table).orderThresholds {
 			e.Withdraw, e.Wimpy = withdraw, wimpy
 		}
+		if a.HasCommand && class == 1 {
+			e.SeeInvisible = a.CommandDetector()
+		}
 		e.Speed, e.Load, e.Capacity, e.ActorLoad, e.HumanMovement = load.Speed, load.Load, load.Capacity, load.Inventory, load.Movement
 		// The high byte of the stored +0xa4 word is the whole-cell scan range;
 		// SAV-795 (Medium) reads the low byte zero on every Unit record and the

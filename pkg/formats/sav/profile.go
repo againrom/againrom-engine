@@ -78,6 +78,22 @@ type Profile struct {
 // grades at +0x44: 2,560 bytes, one per creature serverID.
 const KillGradeBlock = "PRaw2560"
 
+// PlayerPreferenceName is the second game's Player member that holds the
+// preference bytes: the first game's block, its formation byte at the same
+// place, then the auto-cast mask and three bytes (R2-SESSION-150,
+// R2-ENGINE-2312).
+const (
+	PlayerPreferenceName = "PRaw36"
+	PlayerPreferenceLen  = 36
+	PlayerAutoCastByte   = 0x20
+)
+
+// BuiltPlayerPreference is the preference bytes of a Player record whose
+// engine block is tail.
+func BuiltPlayerPreference(tail []byte) [PlayerPreferenceLen]byte {
+	return [PlayerPreferenceLen]byte(preferenceFill(tail))
+}
+
 // FirstGame is the first game's profile, the one every engine document uses.
 var FirstGame = &Profile{Magic: Magic, programmes: programmes, group: groupProgramme,
 	cellLen: cellRecLen, cellTail: true, cellTriggerAt: 0x2c, sessionLen: sessionLen, session: firstSessionLayout, maxSpellID: bookIDCeiling,
@@ -97,12 +113,10 @@ var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgram
 
 // secondForm is the second game's records written from an engine document:
 // the trailer's two words are 0xBADFACE1 (R2-SESSION-018); Player's 2,560
-// raw bytes are the zero a new Player is built with (R2-ENGINE-675) until
-// the local Player's take the kill grades the document keeps (killBlock), and its
-// 36 preference bytes follow the engine's 32 (DIV-4305); Unit's sixth raw
-// block is the engine order's command post and creature spell slots, the
-// command word and zero bytes (DIV-4305, DIV-4471, DIV-4479, DIV-4490); the
-// Diary sites drop; the Token and
+// raw bytes and 36 preference bytes are a new Player's (R2-ENGINE-675,
+// DIV-4305) until ProfileKeeps.Players holds its own; Unit's sixth raw
+// block is the engine order's fields and the constructor's under the kept
+// ones (DIV-4471, DIV-4479, DIV-5689); the Diary sites drop; the Token and
 // Effect words keep their low 16 bits (R2-ENGINE-209). The town writer's
 // SpellBook/Shortcuts array has no element (R2-SESSION-285). A Building the
 // World holds as a Pointer is a Pointer record with its word (R2-ENGINE-603).
@@ -122,11 +136,17 @@ var secondForm = &documentForm{marker: 0xbadface1, global: 0xbadface1, emptyArra
 	// null test (R2-ENGINE-936), and its order-3 setter stores a target
 	// (R2-ENGINE-937). An attack with no target to write is the record of
 	// a unit with no order: order 12, state 0 (R2-SESSION-356).
-	killBlock: KillGradeBlock,
+	killBlock: KillGradeBlock, preference: PlayerPreferenceName,
 	order: &formOrder{code: "U50", state: "U54", phase: "U58", from: "U158", into: "URaw184", attack: 3, idle: 12, target: 0x0c,
-		walk: &formWalk{programmeAt: 0x20, programme: 4, state: 1, order: 1, prepared: 1, held: 0xb}},
+		walk: &formWalk{programmeAt: 0x20, programme: 4, state: 1, order: 1, prepared: 1, held: 0xb},
+		// The cast orders' target, spell and cell (R2-ENGINE-541) and the
+		// escort orders' target (R2-ENGINE-1726).
+		operands: map[uint32][]formOperand{
+			0xd: {{0x28, 4}, {0x30, 4}}, 0xe: {{0x30, 4}, {commandCell, 2}},
+			8: {{0x10, 4}, {0x70, 1}}, 0x11: {{0x10, 4}, {0x70, 1}},
+		}},
 	fields: []formField{
-		{site: formRaw, name: PlayerTailName, into: []formAdd{{KillGradeBlock, zeroFill(2560)}, {"PRaw36", preferenceFill}}},
+		{site: formRaw, name: PlayerTailName, into: []formAdd{{KillGradeBlock, zeroFill(2560)}, {PlayerPreferenceName, preferenceFill}}},
 		{site: formRaw, name: "U158", into: []formAdd{{"URaw184", commandFill}}},
 		{site: formInline, name: "Diary"},
 		{site: formSlot, name: "Diary"},
@@ -254,7 +274,7 @@ func secondProgrammes() map[string][]step {
 		{op: stpRun, members: playerMembers},
 		{op: stpRun, members: []Member{{Name: KillGradeBlock, Kind: KindRaw, Len: 2560}}},
 		{op: stpGroups, name: "Groups"},
-		{op: stpRun, members: []Member{{Name: "PRaw36", Kind: KindRaw, Len: 36}}},
+		{op: stpRun, members: []Member{{Name: PlayerPreferenceName, Kind: KindRaw, Len: PlayerPreferenceLen}}},
 	}
 	out["Pointer"] = []step{
 		{op: stpClass, class: "Building"},

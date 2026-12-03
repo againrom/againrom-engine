@@ -4,12 +4,12 @@ import "fmt"
 
 // VirtualCaster is one caster of the second game's list after the Sacks
 // (R2-ENGINE-1011): the Token head's location and owner reference, the reach
-// byte and the spell, power and cell of the six-byte block. OwnerKnown says the
+// byte and the spell, power, cell and last word of the six-byte block. OwnerKnown says the
 // reference names a Player of this file; a caster whose reference names none
 // carries no owner slot here.
 type VirtualCaster struct {
 	Reach, Spell, Power, X, Y uint8
-	Cell                      uint16
+	Cell, Tail                uint16
 	OwnerSlot                 uint32
 	OwnerKnown                bool
 }
@@ -31,7 +31,7 @@ func (f *File) VirtualCasters() ([]VirtualCaster, error) {
 		if len(block) != 6 || len(position) != 12 {
 			return nil, fmt.Errorf("sav: VirtualCaster %d has no complete block or Position", i)
 		}
-		c := VirtualCaster{Reach: uint8(record.value("VC3C")), Spell: block[0], Power: block[1], X: block[2], Y: block[3], Cell: u16(position, 2)}
+		c := VirtualCaster{Reach: uint8(record.value("VC3C")), Spell: block[0], Power: block[1], X: block[2], Y: block[3], Cell: u16(position, 2), Tail: u16(block, 4)}
 		reference := record.value("Reference")
 		for _, player := range doc.players {
 			if reference != 0 && player.value("This") == reference {

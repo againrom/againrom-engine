@@ -64,6 +64,7 @@ func (w *World) pooledDead() (EntityID, bool) {
 // contents its body held and its retained basis go, as the arm unlinks the
 // unit from the corpse list and frees its holdings (R2-ENGINE-781).
 func (w *World) takePooledDead(id EntityID) {
+	w.dropSavedCommand(id)
 	other := func(v EntityID) bool { return v == id }
 	w.currentTerminalActors = slices.DeleteFunc(slices.Clone(w.currentTerminalActors), func(r CurrentTerminalActor) bool { return other(r.ID) })
 	w.originalDead = slices.DeleteFunc(slices.Clone(w.originalDead), func(r originalDeadRecord) bool { return other(r.ID) })

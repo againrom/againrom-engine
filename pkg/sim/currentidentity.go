@@ -62,6 +62,7 @@ func (w *World) RestoreActorIdentities(ids map[EntityID]EntityID, floor *uint64)
 		}
 		return cmp.Compare(a.Spell, b.Spell)
 	})
+	slices.SortFunc(n.savedCommands, savedCommandOrder)
 	slices.SortFunc(n.movers, func(a, b moverRecord) int { return cmp.Compare(a.Entity, b.Entity) })
 	if n.savedMotion != nil {
 		slices.SortFunc(n.savedMotion.Motions, func(a, b SavedActorMotion) int { return cmp.Compare(a.Entity, b.Entity) })
@@ -201,6 +202,13 @@ func (w *World) actorIdentityFields(ref func(*EntityID)) {
 	if w.savedMotion != nil {
 		for i := range w.savedMotion.Motions {
 			ref(&w.savedMotion.Motions[i].Entity)
+		}
+	}
+	for i := range w.savedCommands {
+		r := &w.savedCommands[i]
+		ref(&r.Entity)
+		for j := range r.Refs {
+			optional(&r.Refs[j].Entity, r.Refs[j].Spell == 0)
 		}
 	}
 	for i := range w.cellRecords {

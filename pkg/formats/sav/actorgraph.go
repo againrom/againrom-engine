@@ -75,7 +75,11 @@ type ActorRecord struct {
 	HasCommand    bool
 	// CommandWithdraw and CommandWimpy are the command's +0x40 and +0x44.
 	CommandWithdraw, CommandWimpy int32
-	DyingTimer                    int8 // Unit +0x6c, serialized independently (SAV-DEADLOAD-126).
+	// Command is the whole command, and CommandSpells the number of the
+	// actor's own book spell each reference slot names.
+	Command       []byte
+	CommandSpells [len(commandSlots)]uint16
+	DyingTimer    int8 // Unit +0x6c, serialized independently (SAV-DEADLOAD-126).
 	// Byte locators only; consumers can read independent layouts at these
 	// substructure starts without using decoded field values.
 	ControlOff, StateOff int
@@ -312,6 +316,15 @@ func currentActorGraph(players []*Record, current []uint16, dead ...[]*Record) (
 				entry.CommandStrike, entry.HasCommand = strike, true
 				copy(entry.CommandNotice[:], command[commandAlarm:commandNoticeEnd])
 				entry.CommandWithdraw, entry.CommandWimpy, _ = OrderWithdrawalThresholds(command)
+				entry.Command = slices.Clone(command)
+				for slot := range commandSlots {
+					key := entry.CommandRef(slot)
+					for n, spell := range record.SpellSlots {
+						if key != 0 && spell != nil && spell.Class == "Spell" && spell.value("This") == key {
+							entry.CommandSpells[slot] = uint16(n + 1)
+						}
+					}
+				}
 			}
 		}
 		if len(record.Raw["U50"]) == 4 {
@@ -436,4 +449,20 @@ func currentActorGraph(players []*Record, current []uint16, dead ...[]*Record) (
 		}
 	}
 	return out, nil
+}
+
+// CommandRef is the key the second game's command holds in a reference slot,
+// and CommandDetector its detection radius; zero for a record without one.
+func (a ActorRecord) CommandRef(slot int) uint32 {
+	if slot < 0 || slot >= len(commandSlots) || len(a.Command) != secondCreatureSpells.width {
+		return 0
+	}
+	return u32(a.Command, commandSlots[slot])
+}
+
+func (a ActorRecord) CommandDetector() uint8 {
+	if len(a.Command) != secondCreatureSpells.width {
+		return 0
+	}
+	return a.Command[commandDetector]
 }

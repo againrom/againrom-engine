@@ -195,6 +195,8 @@ var nstPinned = []struct {
 		// rawSessionMid above.
 		{"savedCellRecords", "[]sim.SavedCellRecord"},
 		{"cellChain", "[]uint16"},
+		{"savedCommands", "[]sim.SavedCommand"},
+		{"savedPlayerTables", "[]sim.SavedPlayerTable"},
 		// 1132: carried-not-wire-form, the same class immediately above.
 		{"savedSpellEffects", "[]sim.SavedSpellEffect"},
 		// 1133: same class again.

@@ -93,11 +93,11 @@ func TestTheSecondGameUnitRecordNeverHoldsAnAttackOrderWithoutItsTarget(t *testi
 				t.Fatalf("order %d state %d phase %d target %#x, want %d %d %d %#x",
 					order, state, phase, u32(command, 0x0c), c.order, c.state, c.phase, c.target)
 			}
-			if command[8] != 0 || command[0x14] != 0 || u16(command, 0x16) != commandWord {
+			if command[8] != 0 || command[0x14] != 6 || command[0x71] != 1 || u16(command, 0x16) != commandWord {
 				t.Fatalf("command +8 %d +0x14 %d +0x16 %d", command[8], command[0x14], u16(command, 0x16))
 			}
-			if rest := slices.Concat(command[:0x0c], command[0x10:0x16], command[0x18:]); slices.ContainsFunc(rest, func(b byte) bool { return b != 0 }) {
-				t.Fatal("the command block holds bytes beyond its target and word")
+			if rest := slices.Concat(command[:0x0c], command[0x10:0x14], command[0x18:0x71], command[0x72:]); slices.ContainsFunc(rest, func(b byte) bool { return b != 0 }) {
+				t.Fatal("the command block holds bytes beyond its target, range, word and detector")
 			}
 			if engine := documentRaw(t, doc.Objects[1], "U50"); binary.LittleEndian.Uint32(engine) != c.code {
 				t.Fatal("the producer changed the engine document")

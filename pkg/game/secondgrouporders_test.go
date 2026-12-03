@@ -59,7 +59,8 @@ func secondGuardGroup(t *testing.T, doc sav.DocumentData) []byte {
 
 // secondMemberPosts is the command posts of each Player's Group members'
 // records, sorted, by the Player's slot, and the knights' by map unit ID.
-// Every command block byte past words +0 and +0x16 is the zero it was
+// Every command block byte past words +0 and +0x16, the range and the
+// detector is the zero it was
 // before the post had a source.
 func secondMemberPosts(t *testing.T, doc sav.DocumentData) (map[uint32][]uint16, map[uint16]uint16) {
 	t.Helper()
@@ -79,8 +80,8 @@ func secondMemberPosts(t *testing.T, doc sav.DocumentData) (map[uint32][]uint16,
 						t.Fatalf("%s record %d holds a %d-byte command block", a.Class, m, len(block))
 					}
 					for at, b := range block {
-						if at >= 2 && (at < 0x16 || at > 0x17) && b != 0 {
-							t.Fatalf("%s record %d command block byte %#x is %#x; only words +0 and +0x16 have a source", a.Class, m, at, b)
+						if at >= 2 && (at < 0x16 || at > 0x17) && b != secondCommandByte(a.Class, at) {
+							t.Fatalf("%s record %d command block byte %#x is %#x", a.Class, m, at, b)
 						}
 					}
 					post := binary.LittleEndian.Uint16(block)
@@ -135,7 +136,8 @@ func secondGuardKnights(t *testing.T, w *sim.World) map[uint16]uint16 {
 // and each member, the party among them, the post the World holds for it
 // (R2-ENGINE-507, R2-ENGINE-824). The engine's LOAD of the file and the
 // LOAD of its records alone, as of the original's file, restore both. Every
-// command block byte past words +0 and +0x16 stays zero and the Group's
+// command block byte past words +0 and +0x16, the range and the detector
+// stays zero and the Group's
 // replaced list pointer stays zero. Fails while the SAVE writes programme
 // byte 1, group post 0 and command post 0 (R2-SESSION-337).
 func TestSecondMissionGroupWritesItsProgrammeAndPosts(t *testing.T) {

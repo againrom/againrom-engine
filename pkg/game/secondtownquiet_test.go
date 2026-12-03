@@ -91,7 +91,7 @@ func quietRead(t *testing.T, doc *sav.DocumentData) quietFields {
 		t.Fatal(err)
 	}
 	out := quietFields{Index: quietValue(t, hero, "Inventory1C"), Weight: quietValue(t, hero, "Inventory20"), Total: quietValue(t, player, "F48"),
-		Preference: documentRawBytes(t, player, "PRaw36")[32:], Selected: append([]byte{}, leaf.Bytes...),
+		Preference: documentRawBytes(t, player, "PRaw36"), Selected: append([]byte{}, leaf.Bytes...),
 		Words: map[uint32][][2]uint32{}, Cells: doc.SecondTail.Buffers, Places: doc.SecondTail.Locations}
 	for i := range out.Cells {
 		out.Cells[i].Data = append([]byte{}, out.Cells[i].Data...)
@@ -133,6 +133,7 @@ func TestSecondTownQuietSaveKeepsTheLoadedFields(t *testing.T) {
 	quietSet(t, player, "F48", 17)
 	copyRaw := slices.Clone(documentRawBytes(t, player, "PRaw36"))
 	copy(copyRaw[32:], []byte{0x19, 1, 2, 3})
+	copyRaw[3], copyRaw[0x1e], copyRaw[0x1f] = 0x44, 0x45, 1
 	mustSetRaw(player, "PRaw36", copyRaw)
 	quietSelection(t, &doc)
 	words := uint32(100)

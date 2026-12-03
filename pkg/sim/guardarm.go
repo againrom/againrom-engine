@@ -112,7 +112,7 @@ func (w *World) armGuard(i int) {
 	}
 	e := &w.entities[i]
 	if e.PostX == 0 && e.PostY == 0 {
-		e.PostX, e.PostY = e.X, e.Y
+		w.latchPost(i)
 	}
 	switch w.guardDecide(i) {
 	case guardReturn:

@@ -1682,6 +1682,7 @@ func (w *World) queueBookCast(c bookCast) bool {
 	w.bookCasts = append(w.bookCasts, bookCast{})
 	copy(w.bookCasts[i+1:], w.bookCasts[i:])
 	w.bookCasts[i] = c
+	w.noteCommandOrder(c.Caster)
 	return true
 }
 

@@ -3,18 +3,21 @@ package sim
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 )
 
 // BuildingCaster is one caster a map binds to a building through a type-9
 // record of mode mask 4 (R2-ENGINE-1006, R2-ENGINE-1009). Owner is the roster
 // slot of the building; Cell is the building's location cell word, which is
-// what removal matches (R2-ENGINE-1010). X and Y are the record's own cell.
+// what removal matches (R2-ENGINE-1010). X and Y are the record's own cell. Tail
+// is the last word of a loaded record's block, which no rule reads.
 type BuildingCaster struct {
 	X, Y         uint8
 	Spell, Power uint8
 	Reach        uint8
 	Owner        uint32
 	Cell         uint16
+	Tail         uint16 `json:",omitempty"`
 }
 
 // StructureCellWord is a structure's location cell word.
@@ -154,6 +157,11 @@ func (w *World) appendBuildingCasters(b []byte) []byte {
 		b = binary.LittleEndian.AppendUint16(b, uint16(c.Owner))
 		b = binary.LittleEndian.AppendUint16(b, c.Cell)
 	}
+	if slices.ContainsFunc(w.buildingCasters, func(c BuildingCaster) bool { return c.Tail != 0 }) {
+		for _, c := range w.buildingCasters {
+			b = binary.LittleEndian.AppendUint16(b, c.Tail)
+		}
+	}
 	return endWrapper(b, ws, buildingCasterFormVersion)
 }
 
@@ -165,7 +173,8 @@ func (w *World) unmarshalBuildingCasters(data []byte, proof formProof) error {
 		return fail()
 	}
 	count := uint64(binary.LittleEndian.Uint32(payload))
-	if count == 0 || uint64(len(payload)) != 4+buildingCasterRecordLen*count {
+	tails := uint64(len(payload)) == 4+(buildingCasterRecordLen+2)*count
+	if count == 0 || !tails && uint64(len(payload)) != 4+buildingCasterRecordLen*count {
 		return fail()
 	}
 	next := *w
@@ -177,6 +186,9 @@ func (w *World) unmarshalBuildingCasters(data []byte, proof formProof) error {
 		r := payload[4+buildingCasterRecordLen*i:]
 		next.buildingCasters[i] = BuildingCaster{X: r[0], Y: r[1], Spell: r[2], Power: r[3], Reach: r[4],
 			Owner: uint32(binary.LittleEndian.Uint16(r[5:])), Cell: binary.LittleEndian.Uint16(r[7:])}
+		if tails {
+			next.buildingCasters[i].Tail = binary.LittleEndian.Uint16(payload[4+buildingCasterRecordLen*count+2*uint64(i):])
+		}
 	}
 	if !next.marshalsTo(data, proof) {
 		return fail()

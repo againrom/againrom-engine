@@ -1388,6 +1388,7 @@ func (w *World) attachMoveOrder(i int, x, y int32, pickup bool) {
 	}
 	w.cancelTurnForTargetChange(i, x, y)
 	e.TargetX, e.TargetY, e.HasTarget = x, y, true
+	w.noteCommandOrder(e.ID)
 	// AND IT ENDS THE FIGHT THIS UNIT WAS IN BETWEEN CYCLES. Walking and
 	// attacking are ONE state and not two, so an entity holds a
 	// destination or a victim and never both — the state byte being
@@ -1436,6 +1437,7 @@ func (w *World) attachMoveOrder(i int, x, y int32, pickup bool) {
 // forgot one would build a world this package can marshal and then not read back.
 func (w *World) clearOrder(i int) {
 	w.noteActorMotionOrder(w.entities[i].ID)
+	w.noteCommandOrder(w.entities[i].ID)
 	w.entities[i].clearTarget()
 	w.routes[i] = nil
 }
@@ -2057,6 +2059,9 @@ func (w *World) remove(gone []EntityID) bool {
 		w.invalidateActorMotion(id, "native actor removal supersedes original movement")
 		w.detachTerminalRegistry(id, true)
 		w.detachSavedMember(id)
+		if !w.holdsOriginalBody(id) {
+			w.dropSavedCommand(id)
+		}
 		w.savedGroups.Orders = slices.DeleteFunc(w.savedGroups.Orders, func(o SavedActorOrder) bool { return o.Entity == id })
 		for i := range w.savedGroups.Orders {
 			o := &w.savedGroups.Orders[i]

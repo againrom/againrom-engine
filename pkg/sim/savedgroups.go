@@ -440,6 +440,7 @@ func (w *World) savedPatrol(i int, o *SavedActorOrder) {
 	if binary.LittleEndian.Uint32(o.Raw[4:]) != 0 {
 		binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
 		binary.LittleEndian.PutUint32(o.Raw[4:], 0)
+		w.latchPost(i)
 	}
 	e.PostX, e.PostY = int32(o.Raw[0]), int32(o.Raw[1])
 	w.savedGuard(i, o)

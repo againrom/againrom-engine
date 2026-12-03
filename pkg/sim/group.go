@@ -180,7 +180,7 @@ func (w *World) commandStance(members []int, order int32) {
 	}()
 	w.commandGroup(members, uint8(order), cell{})
 	for _, mi := range members {
-		w.entities[mi].PostX, w.entities[mi].PostY = w.entities[mi].X, w.entities[mi].Y
+		w.latchPost(mi)
 	}
 	switch order {
 	case OrderStandGround:

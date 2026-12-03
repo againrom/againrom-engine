@@ -28,12 +28,12 @@ type savedForm struct {
 	holders []savedFormHolder
 	// keeps is what the profile's records hold that the World keeps; nil
 	// for a document with no World.
-	keeps func(s Snapshot, doc *sav.DocumentData) (sav.ProfileKeeps, error)
+	keeps func(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, error)
 	// tail writes the campaign tail after the state store; nil writes none.
 	tail func(s Snapshot) (*sav.SecondTail, error)
-	// killGrades is the kill-grade block the profile's local Player holds,
-	// read from the Diary the document carries; nil writes none.
-	killGrades func(doc *sav.DocumentData, table *mapload.Table) ([]byte, error)
+	// players is each Player's tables in the profile's records; nil writes
+	// none.
+	players func(s Snapshot, w *sim.World, doc *sav.DocumentData, table *mapload.Table) (map[uint16]sav.PlayerKeep, error)
 	// leaf is that the engine's own document travels in the AgainromForm
 	// leaf, which a LOAD reads (DIV-4304).
 	leaf bool
@@ -54,8 +54,8 @@ var firstSavedForms = savedForms{
 // SAVE has no World (exportable refuses one), so its records keep nothing
 // from it.
 var secondSavedForms = savedForms{
-	missionRecord: {records: sav.SecondGame, holders: secondFormHolders, keeps: secondFormKeeps, tail: secondCampaignTail, killGrades: secondKillGrades, leaf: true},
-	townRecord:    {records: sav.SecondGame, holders: secondFormHolders, tail: secondCampaignTail, killGrades: secondKillGrades, leaf: true},
+	missionRecord: {records: sav.SecondGame, holders: secondFormHolders, keeps: secondFormKeeps, tail: secondCampaignTail, players: secondPlayerTables, leaf: true},
+	townRecord:    {records: sav.SecondGame, holders: secondFormHolders, tail: secondCampaignTail, players: secondPlayerTables, leaf: true},
 }
 
 // savedFormKind is the document kind a snapshot writes.
@@ -78,19 +78,21 @@ func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.
 		}
 	}
 	var keeps sav.ProfileKeeps
-	if form.keeps != nil {
-		var err error
-		if keeps, err = form.keeps(s, &doc); err != nil {
+	var w *sim.World
+	if form.keeps != nil && len(s.World) != 0 {
+		w = new(sim.World)
+		err := w.UnmarshalBinary(s.World)
+		if err == nil {
+			keeps, err = form.keeps(w, &doc)
+		}
+		if err != nil {
 			return sav.DocumentData{}, false, err
 		}
 	}
-	if form.killGrades != nil {
+	if form.players != nil {
 		var err error
-		if keeps.KillGrades, err = form.killGrades(&doc, f.Table); err != nil {
+		if keeps.Players, err = form.players(s, w, &doc, f.Table); err != nil {
 			return sav.DocumentData{}, false, err
-		}
-		if kept := s.second.keptRecords(); kept != nil {
-			keeps.Preference = kept.Preference
 		}
 	}
 	out, formed, err := sav.DocumentInProfile(doc, form.records, keeps)
@@ -112,16 +114,8 @@ func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.
 // World keeps beside the engine's records: the word of each structure of a
 // Pointer kind, its action slot, by its Token key, and the fog's owner gate
 // for the session matrix's sight, the whole relation for its stances, and
-// each member order's blow record and stamp by its record's key
-// (secondCommandStrikes).
-func secondFormKeeps(s Snapshot, doc *sav.DocumentData) (sav.ProfileKeeps, error) {
-	if len(s.World) == 0 {
-		return sav.ProfileKeeps{}, nil
-	}
-	var w sim.World
-	if err := w.UnmarshalBinary(s.World); err != nil {
-		return sav.ProfileKeeps{}, err
-	}
+// each actor's command fields by its record's key (secondCommands).
+func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, error) {
 	keeps := sav.ProfileKeeps{
 		Sees:           w.RevealsOwner,
 		BuildingPlanes: w.BuildingCellPlanes,
@@ -148,7 +142,7 @@ func secondFormKeeps(s Snapshot, doc *sav.DocumentData) (sav.ProfileKeeps, error
 		}
 		return 0
 	}
-	keeps.CellFootprints = worldCellFootprints(&w, actorKey)
+	keeps.CellFootprints = worldCellFootprints(w, actorKey)
 	for _, row := range w.SavedCellRecords() {
 		if row.HasEmbeddedKey {
 			if keeps.CellEmbeddedKeys == nil {
@@ -157,7 +151,7 @@ func secondFormKeeps(s Snapshot, doc *sav.DocumentData) (sav.ProfileKeeps, error
 			keeps.CellEmbeddedKeys[row.Cell] = row.EmbeddedKey
 		}
 	}
-	casters, err := virtualCasterRecords(&w, doc)
+	casters, err := virtualCasterRecords(w, doc)
 	if err != nil {
 		return sav.ProfileKeeps{}, err
 	}
@@ -176,64 +170,92 @@ func secondFormKeeps(s Snapshot, doc *sav.DocumentData) (sav.ProfileKeeps, error
 			keeps.Pointers[st.SourceKey] = word
 		}
 	}
-	keeps.Commands, err = secondCommandStrikes(&w, doc)
+	keeps.Commands, err = secondCommands(w, doc)
 	return keeps, err
 }
 
-// secondCommandStrikes is each member order's blow record and stamp in w,
-// by the Token Identity of its actor's record in doc (R2-ENGINE-845,
-// R2-ENGINE-846): +0x16 as the order holds it; +0x94 the
-// striker's record key, 0 when doc holds no record of it.
-func secondCommandStrikes(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.CommandStrike, error) {
-	_, orders, _ := w.SavedGroups()
-	hasStrike := slices.ContainsFunc(orders, func(o sim.SavedActorOrder) bool { return o.Strike != (sim.SavedStrike{}) })
-	hasAreaHits := slices.ContainsFunc(w.EntityView(), func(e sim.Entity) bool { return e.AreaHitCount != 0 })
-	if !hasStrike && !hasAreaHits {
-		return nil, nil
-	}
+// secondCommands is each actor's kept command fields in w, by the Token
+// Identity of its record in doc: an order's blow record and stamp
+// (R2-ENGINE-845, R2-ENGINE-846), +0x94 the striker's record key, 0 when doc
+// holds no record of it; the range, post, area hits and a creature's
+// detection radius; and the block a LOAD held, each reference slot keyed by
+// the record it names now.
+func secondCommands(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.CommandKeep, error) {
 	a, err := readCurrentActions(doc)
 	if err != nil || a == nil {
 		return nil, err
 	}
+	records := map[sim.EntityID]*sav.DocumentRecordData{}
+	for _, b := range a.Bindings {
+		if _, seen := records[b.ID]; !seen && !b.Structure && !b.Missing && b.Object != 0 && int(b.Object) <= len(doc.Objects) {
+			records[b.ID] = &doc.Objects[b.Object-1]
+		}
+	}
 	key := func(id sim.EntityID) uint32 {
-		for _, b := range a.Bindings {
-			if b.ID == id && !b.Structure && !b.Missing && b.Object != 0 && int(b.Object) <= len(doc.Objects) {
-				v, _ := savedStructureValue(&doc.Objects[b.Object-1], "Identity")
-				return v
+		r := records[id]
+		if r == nil {
+			return 0
+		}
+		v, _ := savedStructureValue(r, "Identity")
+		return v
+	}
+	_, orders, _ := w.SavedGroups()
+	byActor := map[sim.EntityID]sim.SavedActorOrder{}
+	for _, o := range orders {
+		byActor[o.Entity] = o
+	}
+	loaded := map[sim.EntityID]sim.SavedCommand{}
+	for _, row := range w.SavedCommands() {
+		loaded[row.Entity] = row
+	}
+	held := func(id sim.EntityID, row sim.SavedCommand) {
+		for _, ref := range row.Refs {
+			var to uint32
+			if ref.Spell == 0 {
+				to = key(ref.Entity)
+			} else if spells, ok := savedObjectRefs(records[id], "Spells"); ok {
+				if at := int(ref.Spell); at <= len(spells) && spells[at-1] != 0 && int(spells[at-1]) <= len(doc.Objects) {
+					to, _ = savedStructureValue(&doc.Objects[spells[at-1]-1], "This")
+				}
+			}
+			if to != 0 {
+				sav.PutCommandRef(row.Bytes, int(ref.Slot), to)
 			}
 		}
-		return 0
 	}
-	out := map[uint32]sav.CommandStrike{}
-	for _, o := range orders {
-		k := o.Strike
-		if k == (sim.SavedStrike{}) {
-			continue
-		}
-		victim := key(o.Entity)
-		if victim == 0 {
-			continue
-		}
-		c := sav.CommandStrike{Stamp: k.CommandStamp(), Clock: k.Clock, Away: k.Away}
-		if k.Attacker != 0 {
-			c.Striker = key(k.Attacker)
-		}
-		out[victim] = c
-	}
+	out := map[uint32]sav.CommandKeep{}
 	for _, e := range w.EntityView() {
-		if e.AreaHitCount == 0 {
+		identity := key(e.ID)
+		if identity == 0 {
 			continue
 		}
-		victim := key(e.ID)
-		if victim == 0 {
-			continue
-		}
-		c, exists := out[victim]
-		if !exists {
-			c.Stamp = (sim.SavedStrike{}).CommandStamp()
-		}
+		c := sav.CommandKeep{Reach: e.Reach, Post: uint16(uint8(e.PostX)) | uint16(uint8(e.PostY))<<8}
 		c.AreaHits = e.AreaHitCount
-		out[victim] = c
+		c.Range, _ = w.CommandRange(e.ID)
+		if records[e.ID].Class == "Unit" {
+			c.Detector = &e.SeeInvisible
+		}
+		o, ordered := byActor[e.ID]
+		c.Order = ordered
+		if k := o.Strike; k != (sim.SavedStrike{}) {
+			c.Struck, c.Stamp, c.Clock, c.Away = true, k.CommandStamp(), k.Clock, k.Away
+			if k.Attacker != 0 {
+				c.Striker = key(k.Attacker)
+			}
+		}
+		if row, ok := loaded[e.ID]; ok {
+			c.Loaded, c.Ordered, c.Posted = row.Bytes, row.Ordered, row.Posted
+			if k := o.Strike; c.Struck {
+				if !k.Stamped {
+					c.Stamp = binary.LittleEndian.Uint16(row.Bytes[0x16:])
+				}
+				if k.Held && k.Attacker == 0 && k.Clock == binary.LittleEndian.Uint32(row.Bytes[0x98:]) {
+					c.Striker = binary.LittleEndian.Uint32(row.Bytes[0x94:])
+				}
+			}
+			held(e.ID, row)
+		}
+		out[identity] = c
 	}
 	return out, nil
 }
@@ -660,7 +682,7 @@ func secondPlayerKills(h *formHolding, i int) (uint32, bool) {
 	if !localSecondPlayer(h, i) {
 		return 0, true
 	}
-	_, kills, err := secondKillRecord(h.doc, h.table)
+	_, kills, err := secondKillRecord(&h.doc.Objects[i], h.table)
 	if kept := h.keptRecords(); kept != nil && kept.Kills != nil && h.table != nil && h.table.Units != nil {
 		kills += kept.Kills.Total - kept.Kills.counted(h.table)
 	}

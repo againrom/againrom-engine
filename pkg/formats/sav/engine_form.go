@@ -38,8 +38,9 @@ type documentForm struct {
 	// writes the engine's order code unchanged.
 	order *formOrder
 	// killBlock is the Player raw member that holds the kill grades, one
-	// byte per serverID; empty where the profile holds none.
-	killBlock string
+	// byte per serverID, and preference the one that holds the preference
+	// bytes; empty where the profile holds none.
+	killBlock, preference string
 }
 
 // formOrder writes a Unit record's attack order with its target: an
@@ -53,6 +54,13 @@ type formOrder struct {
 	attack, idle                   uint32
 	target                         int
 	walk                           *formWalk
+	// operands are the spans an order's engine command keeps in the
+	// profile's, a key only where the document holds its record.
+	operands map[uint32][]formOperand
+}
+
+type formOperand struct {
+	at, width int
 }
 
 // formWalk is the order of a member walking in a Group of programme
@@ -130,9 +138,9 @@ type formRetype struct{ from, to, word string }
 // sight its session matrix holds.
 type ProfileKeeps struct {
 	Pointers map[uint32]uint32
-	// Commands is each second-game Unit command's blow record and stamp,
-	// by the record's Token Identity.
-	Commands map[uint32]CommandStrike
+	// Commands is each second-game Unit command's kept fields, by the
+	// record's Token Identity.
+	Commands map[uint32]CommandKeep
 	// Sees answers whether Player slot viewer sees by the bodies of slot
 	// owner, the World's fog; nil sees nothing.
 	Sees func(viewer, owner uint32) bool
@@ -143,12 +151,8 @@ type ProfileKeeps struct {
 	// held is false where the World has no building there. nil keeps the
 	// document's bytes.
 	BuildingPlanes func(cell uint16, static, dynamic byte) (s, d byte, held bool)
-	// KillGrades is the local Player's kill-grade block, one byte per
-	// serverID; nil keeps the zero block a new Player holds.
-	KillGrades []byte
-	// Preference is the local Player's preference bytes past the engine's
-	// 32; nil keeps the constructor's.
-	Preference []byte
+	// Players is each Player record's own tables, by its object number.
+	Players map[uint16]PlayerKeep
 	// SessionResults holds the result slots past the first hundred from the
 	// World's current state; nil falls back to the profile's defaults.
 	SessionResults []int32
@@ -162,28 +166,35 @@ type ProfileKeeps struct {
 	CellOrder        []uint16
 }
 
-// killGrades writes block into the profile's kill-grade raw member of the
-// local Player's record, the Player whose Participant word is 0.
-func (f *documentForm) killGrades(out *DocumentData, block []byte) error {
-	if f.killBlock == "" || block == nil {
-		return nil
-	}
-	return writeLocalPlayerBlock(out, f.killBlock, 0, block)
+// PlayerKeep is a Player's kill-grade block, one byte per serverID, and its
+// preference bytes; a nil one keeps what a new Player holds.
+type PlayerKeep struct {
+	KillGrades, Preference []byte
 }
 
-// writeLocalPlayerBlock writes block at offset at of the raw member name of
-// the local Player's record; the member must end where block does.
-func writeLocalPlayerBlock(out *DocumentData, name string, from int, block []byte) error {
-	for i := range out.Objects {
-		r := &out.Objects[i]
-		if r.Class != "Player" || !slices.ContainsFunc(r.Values, func(v DocumentValueData) bool { return v.Name == "Participant" && v.Value == 0 }) {
-			continue
+// players writes each Player's tables into the members the profile names.
+func (f *documentForm) players(out *DocumentData, keeps map[uint16]PlayerKeep) error {
+	if f.killBlock == "" {
+		return nil
+	}
+	for object, k := range keeps {
+		if object == 0 || int(object) > len(out.Objects) || out.Objects[object-1].Class != "Player" {
+			return fmt.Errorf("sav: the kept tables name no Player")
 		}
-		at := slices.IndexFunc(r.Raw, func(v DocumentRawData) bool { return v.Name == name })
-		if at < 0 || len(r.Raw[at].Bytes) != from+len(block) {
-			return fmt.Errorf("sav: the Player has no %d-byte %s block", from+len(block), name)
+		r := &out.Objects[object-1]
+		for _, m := range []struct {
+			name  string
+			block []byte
+		}{{f.killBlock, k.KillGrades}, {f.preference, k.Preference}} {
+			if m.block == nil {
+				continue
+			}
+			at := slices.IndexFunc(r.Raw, func(v DocumentRawData) bool { return v.Name == m.name })
+			if at < 0 || len(r.Raw[at].Bytes) != len(m.block) {
+				return fmt.Errorf("sav: the Player has no %d-byte %s block", len(m.block), m.name)
+			}
+			r.Raw[at].Bytes = bytes.Clone(m.block)
 		}
-		r.Raw[at].Bytes = append(bytes.Clone(r.Raw[at].Bytes[:from]), block...)
 	}
 	return nil
 }
@@ -250,21 +261,20 @@ func zeroFill(n int) func([]byte) []byte {
 
 // commandWord is word +0x16 of the second game's Unit command, 65500 in
 // every original-made record (R2-SESSION-339) and the constructor's value
-// (R2-ENGINE-846); writeCommandStrikes writes an order's stamp over it
+// (R2-ENGINE-846); writeCommands writes an order's stamp over it
 // (DIV-4479).
 const commandWord = 65500
 
 // commandFill is the second game's 184-byte Unit command: word +0, the
 // command post the Group's mode-1 arm moves to (R2-ENGINE-824), is the
-// engine order's post, its word +0; word +0x0a, the goal the walk stores
-// and the Move programme walks a member to (R2-ENGINE-844, AI-MOVE-023),
-// is the engine order's goal; word +0x16 is commandWord; the alarm
-// +0x54 and the notice +0x58..+0x5a are the engine order's (R2-ENGINE-845);
-// the Withdraw and Wimpy at +0x40 and +0x44 are the engine order's, at the
-// same offsets (R2-ENGINE-1001); the three creature spell slots are the
-// engine order's, in the second game's window; every other byte is zero
-// (DIV-4305, DIV-4490). writeCommandStrikes writes the blow record and the
-// stamp over it.
+// engine order's post; word +0x0a, the goal the walk stores and the Move
+// programme walks a member to (R2-ENGINE-844, AI-MOVE-023), the range
+// +0x14, the Withdraw and Wimpy +0x40 and +0x44 (R2-ENGINE-1001) and the
+// alarm +0x54 and notice +0x58..+0x5a (R2-ENGINE-845) are the engine
+// order's at the same offsets; +0x16 is commandWord and +0x71 the
+// constructor's 1 (R2-ENGINE-1001); the three creature spell slots are the
+// engine order's, in the second game's window. writeCommands writes the
+// kept fields over it.
 func commandFill(engine []byte) []byte {
 	out := make([]byte, secondCreatureSpells.width)
 	copy(out[:2], engine)
@@ -274,7 +284,11 @@ func commandFill(engine []byte) []byte {
 	if withdraw, wimpy, ok := OrderWithdrawalThresholds(engine); ok {
 		PutOrderWithdrawalThresholds(out, withdraw, wimpy)
 	}
+	if len(engine) > commandRange {
+		out[commandRange] = engine[commandRange]
+	}
 	put16(out, 0x16, commandWord)
+	out[commandDetector] = 1
 	if len(engine) > commandNoticeEnd {
 		copy(out[commandAlarm:commandNoticeEnd], engine[commandAlarm:commandNoticeEnd])
 	}
@@ -292,16 +306,26 @@ const (
 	// cell and count +0x58..+0x5a, at the same place in both games' blocks.
 	commandAlarm     = 0x54
 	commandNoticeEnd = 0x5b
+	// commandRange is the range byte, commandDetector the detection radius.
+	commandRange    = 0x14
+	commandDetector = 0x71
+	// commandCell is the cell a cast at a cell aims at.
+	commandCell = 0x3c
 )
+
+// commandSlots are the seven reference slots the original's LOAD resolves
+// (R2-ENGINE-937).
+var commandSlots = [7]int{0x0c, 0x10, 0x18, 0x20, 0x28, 0x30, 0x68}
 
 // CommandStrike is the blow record and pursuit stamp of a second-game Unit
 // command (R2-ENGINE-845, R2-ENGINE-846): the stamp +0x16, the striker's
 // record key +0x94, the fine clock at the blow +0x98 and the cell +0x9c.
 type CommandStrike struct {
-	Stamp    uint16
-	Striker  uint32
-	Clock    uint32
-	Away     uint16
+	Stamp   uint16
+	Striker uint32
+	Clock   uint32
+	Away    uint16
+	// AreaHits is the area-hit counter +0xac.
 	AreaHits int32
 }
 
@@ -317,10 +341,88 @@ func readCommandStrike(b []byte) (CommandStrike, bool) {
 	}, true
 }
 
-// writeCommandStrikes writes each keeps entry into the command block of
-// the record its Token Identity names. A record without the block keeps
-// what it holds.
-func writeCommandStrikes(out *DocumentData, keeps map[uint32]CommandStrike) {
+// CommandKeep is what a SAVE writes over the command block a record's
+// engine order fills. Struck marks an order's own blow record and stamp,
+// Order an actor whose order the World holds; Range and Reach are the range
+// an order reset stores and the actor's reach, Post its post. Detector is a
+// creature's detection radius.
+type CommandKeep struct {
+	CommandStrike
+	Struck, Order bool
+	Range, Reach  uint8
+	Post          uint16
+	Detector      *uint8
+	// Loaded is the block a LOAD held, with each reference slot resolved;
+	// Ordered and Posted mark an order reset and a post stored since.
+	Loaded          []byte
+	Ordered, Posted bool
+}
+
+// PutCommandRef writes key in reference slot of a command block.
+func PutCommandRef(command []byte, slot int, key uint32) {
+	if slot >= 0 && slot < len(commandSlots) && len(command) == secondCreatureSpells.width {
+		put32(command, commandSlots[slot], key)
+	}
+}
+
+// write is the block from fresh, the engine order's fill. A loaded block
+// keeps each byte no current state holds; an order reset stores +8, +0x50
+// and +0x60 zero and the range (R2-ENGINE-541, R2-ENGINE-2191).
+func (k CommandKeep) write(fresh []byte) []byte {
+	out := slices.Clone(fresh)
+	if len(k.Loaded) == len(fresh) {
+		out = slices.Clone(k.Loaded)
+		if k.Posted || u16(out, 0) != 0 && u16(out, 0) != k.Post {
+			put16(out, 0, k.Post)
+		}
+		for _, at := range []int{commandGoal, commandCell} {
+			if v := u16(fresh, at); v != 0 {
+				put16(out, at, v)
+			}
+		}
+		for _, at := range commandSlots {
+			if v := u32(fresh, at); v != 0 {
+				put32(out, at, v)
+			}
+		}
+		if k.Ordered {
+			out[8], out[0x60] = 0, 0
+			put32(out, 0x50, 0)
+		}
+		if fresh[8] != 0 {
+			out[8] = fresh[8]
+		}
+		copy(out[OrderWithdrawOffset:OrderWimpyOffset+4], fresh[OrderWithdrawOffset:])
+		if k.Order {
+			copy(out[commandAlarm:commandNoticeEnd], fresh[commandAlarm:])
+		}
+		if slots, ok := secondCreatureSpells.slots(fresh); ok && slots != [CreatureSpellSlots]SavedCreatureSpell{} {
+			secondCreatureSpells.put(out, slots)
+		}
+	}
+	if len(k.Loaded) != len(fresh) || k.Ordered {
+		out[commandRange] = fresh[commandRange]
+		if out[commandRange] == 0 || out[commandRange] == k.Reach {
+			out[commandRange] = k.Range
+		}
+	}
+	if k.Detector != nil {
+		out[commandDetector] = *k.Detector
+	}
+	if k.Struck {
+		put16(out, 0x16, k.Stamp)
+		put32(out, 0x94, k.Striker)
+		put32(out, 0x98, k.Clock)
+		put16(out, 0x9c, k.Away)
+	}
+	put32(out, 0xac, uint32(k.AreaHits))
+	return out
+}
+
+// writeCommands writes each keeps entry into the command block of the
+// record its Token Identity names. A record without the block keeps what it
+// holds.
+func writeCommands(out *DocumentData, keeps map[uint32]CommandKeep) {
 	if len(keeps) == 0 {
 		return
 	}
@@ -336,11 +438,7 @@ func writeCommandStrikes(out *DocumentData, keeps map[uint32]CommandStrike) {
 		}
 		for j := range r.Raw {
 			if b := r.Raw[j].Bytes; r.Raw[j].Name == secondCreatureSpells.block && len(b) == secondCreatureSpells.width {
-				put16(b, 0x16, k.Stamp)
-				put32(b, 0x94, k.Striker)
-				put32(b, 0x98, k.Clock)
-				put16(b, 0x9c, k.Away)
-				put32(b, 0xac, uint32(k.AreaHits))
+				r.Raw[j].Bytes = k.write(b)
 			}
 		}
 	}
@@ -350,9 +448,9 @@ func writeCommandStrikes(out *DocumentData, keeps map[uint32]CommandStrike) {
 // whose byte 0x1f is the formation, then 0xff and three zero bytes, the
 // values of every EN original (DIV-4305).
 func preferenceFill(engine []byte) []byte {
-	out := make([]byte, 36)
+	out := make([]byte, PlayerPreferenceLen)
 	copy(out, engine)
-	out[32] = 0xff
+	out[PlayerAutoCastByte] = 0xff
 	return out
 }
 
@@ -386,6 +484,9 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 		if at := slices.IndexFunc(r.Values, func(v DocumentValueData) bool { return v.Name == "Identity" }); at >= 0 && !slices.Contains(p.form.dropClasses, r.Class) {
 			held[r.Values[at].Value] = true
 		}
+		if at := slices.IndexFunc(r.Values, func(v DocumentValueData) bool { return v.Name == "This" }); at >= 0 && r.Class == "Spell" {
+			held[r.Values[at].Value] = true
+		}
 	}
 	for i := range out.Objects {
 		if _, ok := p.programmes[out.Objects[i].Class]; !ok && !slices.Contains(p.form.dropClasses, out.Objects[i].Class) {
@@ -396,16 +497,11 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 	if err := p.form.pointer.retype(&out, keeps.Pointers); err != nil {
 		return DocumentData{}, false, err
 	}
-	if err := p.form.killGrades(&out, keeps.KillGrades); err != nil {
+	if err := p.form.players(&out, keeps.Players); err != nil {
 		return DocumentData{}, false, err
 	}
-	if len(keeps.Preference) != 0 {
-		if err := writeLocalPlayerBlock(&out, "PRaw36", 32, keeps.Preference); err != nil {
-			return DocumentData{}, false, err
-		}
-	}
 	p.form.order.walks(&out)
-	writeCommandStrikes(&out, keeps.Commands)
+	writeCommands(&out, keeps.Commands)
 	dropClassRecords(&out, p.form.dropClasses)
 	out.Game = p.Game
 	out.Campaign = CityCampaignData{}
@@ -620,6 +716,10 @@ func (t *terrainForm) write(w *DocumentWorldData, rest int, keeps ProfileKeeps) 
 // form changes.
 func (f *documentForm) record(r DocumentRecordData, held map[uint32]bool) DocumentRecordData {
 	attack, key := f.order.read(r)
+	var engine []byte
+	if f.order != nil {
+		engine = f.order.raw(r, f.order.from, 0)
+	}
 	for _, field := range f.fields {
 		switch field.site {
 		case formRaw:
@@ -627,10 +727,10 @@ func (f *documentForm) record(r DocumentRecordData, held map[uint32]bool) Docume
 			if at < 0 {
 				continue
 			}
-			engine := r.Raw[at].Bytes
+			was := r.Raw[at].Bytes
 			r.Raw = slices.Delete(r.Raw, at, at+1)
 			for _, add := range field.into {
-				r.Raw = append(r.Raw, DocumentRawData{Name: add.name, Bytes: add.fill(engine)})
+				r.Raw = append(r.Raw, DocumentRawData{Name: add.name, Bytes: add.fill(was)})
 			}
 			slices.SortFunc(r.Raw, func(a, b DocumentRawData) int { return strings.Compare(a.Name, b.Name) })
 		case formInline:
@@ -648,7 +748,7 @@ func (f *documentForm) record(r DocumentRecordData, held map[uint32]bool) Docume
 			}
 		}
 	}
-	f.order.write(&r, attack, key, held)
+	f.order.write(&r, engine, attack, key, held)
 	return r
 }
 
@@ -675,9 +775,22 @@ func (o *formOrder) read(r DocumentRecordData) (bool, uint32) {
 }
 
 // write gives the profile's record of an attack order its target key, or
-// the idle order when the key names no other record held.
-func (o *formOrder) write(r *DocumentRecordData, attack bool, key uint32, held map[uint32]bool) {
+// the idle order when the key names no other record held, and the record of
+// another order its operands from engine, the command the engine wrote.
+func (o *formOrder) write(r *DocumentRecordData, engine []byte, attack bool, key uint32, held map[uint32]bool) {
+	if o == nil {
+		return
+	}
 	if !attack {
+		code, into := o.raw(*r, o.code, 4), o.raw(*r, o.into, o.target+4)
+		if code == nil || into == nil {
+			return
+		}
+		for _, p := range o.operands[u32(code, 0)] {
+			if p.at+p.width <= min(len(engine), len(into)) && (p.width != 4 || held[u32(engine, p.at)]) {
+				copy(into[p.at:p.at+p.width], engine[p.at:])
+			}
+		}
 		return
 	}
 	self := slices.IndexFunc(r.Values, func(v DocumentValueData) bool { return v.Name == "Identity" })

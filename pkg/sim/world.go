@@ -2125,6 +2125,9 @@ type World struct {
 	// form (savedcellrecord.go).
 	savedCellRecords []SavedCellRecord
 	cellChain        []uint16
+	// savedCommands is sorted by Entity.
+	savedCommands     []SavedCommand
+	savedPlayerTables []SavedPlayerTable
 
 	// 1132: the top-level SpellEffect-list graph no earlier story carries
 	// (savedspelleffect.go). DIV-938/DIV-939's own question — shared

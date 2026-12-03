@@ -366,7 +366,7 @@ func (w *World) setSavedPatrol(members []int, point cell) {
 		e.ActorState = actorStatePatrol
 		e.PatrolHeadX, e.PatrolHeadY, e.PatrolTailX, e.PatrolTailY = e.X, e.Y, x, y
 		e.PatrolLeg = patrolLegTail
-		e.PostX, e.PostY = e.X, e.Y
+		w.latchPost(i)
 		o := w.ensureSavedOrder(i)
 		o.State = 0xa
 		o.authorNative()
@@ -430,7 +430,7 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 			}
 			setGroupWords(w, g, members, row, v)
 			for _, i := range members {
-				w.entities[i].PostX, w.entities[i].PostY = w.entities[i].X, w.entities[i].Y
+				w.latchPost(i)
 				w.syncSavedPost(i)
 			}
 			if order == 3 {

@@ -492,7 +492,8 @@ func (w *World) stopWalkOrder(i int, latch bool) {
 	}
 	o := w.ensureSavedOrder(i)
 	if !latch || w.game.orders.stopEmptyWalk {
-		e.ActorState, e.PostX, e.PostY = actorStateAcquire, e.X, e.Y
+		e.ActorState = actorStateAcquire
+		w.latchPost(i)
 		o.State = uint32(actorStateAcquire)
 		binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
 		o.Raw[8] = 0

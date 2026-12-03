@@ -13,6 +13,8 @@ const (
 	rom2SaveFlagSession byte = 1 << 0
 	rom2SaveFlagCells   byte = 1 << 1
 	rom2SaveFlagChain   byte = 1 << 2
+	rom2SaveFlagCommand byte = 1 << 3
+	rom2SaveFlagPlayers byte = 1 << 4
 )
 
 const (
@@ -41,6 +43,12 @@ func (w *World) appendROM2MissionSave(b []byte) []byte {
 	}
 	if len(w.cellChain) > 0 {
 		flags |= rom2SaveFlagChain
+	}
+	if len(w.savedCommands) > 0 {
+		flags |= rom2SaveFlagCommand
+	}
+	if len(w.savedPlayerTables) > 0 {
+		flags |= rom2SaveFlagPlayers
 	}
 	if flags == 0 {
 		return b
@@ -90,6 +98,12 @@ func (w *World) appendROM2MissionSave(b []byte) []byte {
 			b = binary.LittleEndian.AppendUint16(b, k)
 		}
 	}
+	if flags&rom2SaveFlagCommand != 0 {
+		b = appendSavedCommands(b, w.savedCommands)
+	}
+	if flags&rom2SaveFlagPlayers != 0 {
+		b = appendSavedPlayerTables(b, w.savedPlayerTables)
+	}
 	return endWrapper(b, ws, rom2MissionSaveFormVersion)
 }
 
@@ -131,7 +145,7 @@ func (w *World) unmarshalROM2MissionSave(data []byte, proof formProof) error {
 		return fail()
 	}
 	flags := s[0]
-	if flags == 0 || flags&^(rom2SaveFlagSession|rom2SaveFlagCells|rom2SaveFlagChain) != 0 {
+	if flags == 0 || flags&^(rom2SaveFlagSession|rom2SaveFlagCells|rom2SaveFlagChain|rom2SaveFlagCommand|rom2SaveFlagPlayers) != 0 {
 		return fail()
 	}
 	next := *w
@@ -241,6 +255,20 @@ func (w *World) unmarshalROM2MissionSave(data []byte, proof formProof) error {
 			chain[i] = k
 		}
 		next.cellChain = chain
+	}
+	if flags&rom2SaveFlagCommand != 0 {
+		rows, rest, ok := decodeSavedCommands(s[at:])
+		if !ok {
+			return fail()
+		}
+		next.savedCommands, at = rows, len(s)-len(rest)
+	}
+	if flags&rom2SaveFlagPlayers != 0 {
+		rows, rest, ok := decodeSavedPlayerTables(s[at:])
+		if !ok {
+			return fail()
+		}
+		next.savedPlayerTables, at = rows, len(s)-len(rest)
 	}
 	if at != len(s) || !next.marshalsTo(data, proof) {
 		return fail()

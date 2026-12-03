@@ -25,8 +25,8 @@ var campaignRecordBaseDigests = map[string]string{
 	// at the Units length.
 	"mission progress/sav":               "08a8c99095caf3a2af822e75",
 	"mission progress/snapshot campaign": "d1b0dad36e60fe233e101fa6",
-	"second mission file/resave":         "f2feb925a06f2c988a38ec7e",
-	"second mission file/sav":            "f2feb925a06f2c988a38ec7e",
+	"second mission file/resave":         "02265bc37924a5c29e681210",
+	"second mission file/sav":            "02265bc37924a5c29e681210",
 	"town chapter/sav":                   "e389207f3b64c63e1b653762",
 	"town chapter/snapshot campaign":     "be2e971a485a96bdb461ac08",
 	"town chapter/snapshot labels":       "0ca964b9fe0dc5fa909b358c",
@@ -121,8 +121,8 @@ func TestCampaignRecordRoutesWriteTheBaseBytes(t *testing.T) {
 		if len(command) != 184 {
 			t.Fatalf("mission file hero URaw184 has %d bytes, want 184", len(command))
 		}
-		if post, stamp := binary.LittleEndian.Uint16(command), binary.LittleEndian.Uint16(command[0x16:]); post != 0 || stamp != 65500 {
-			t.Errorf("mission file hero URaw184 post = %#04x, stamp +0x16 = %d, want 0 and 65500", post, stamp)
+		if post, stamp := binary.LittleEndian.Uint16(command), binary.LittleEndian.Uint16(command[0x16:]); post != 0 || stamp != 0 {
+			t.Errorf("mission file hero URaw184 post = %#04x, stamp +0x16 = %d, want the file's 0 and 0", post, stamp)
 		}
 	}
 	if a, b := savedOfferChapter(first), savedOfferChapter(second); a != "10" || b != "10" {

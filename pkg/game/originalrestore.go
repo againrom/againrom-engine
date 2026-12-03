@@ -519,6 +519,9 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 			if err := importOriginalCellPlanes(ms, in.archives.Containers, in.table.ModTerrain(), src.heldDocument); err != nil {
 				return err
 			}
+			if err := importSecondPlayers(ms, src.heldDocument); err != nil {
+				return err
+			}
 			if err := importSavedSackObjects(ms, ms.savedDocument); err != nil {
 				return err
 			}

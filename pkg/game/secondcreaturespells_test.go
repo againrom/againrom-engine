@@ -100,7 +100,7 @@ func checkSecondCreatureSlots(t *testing.T, name string, raw []byte, want [sim.C
 		}
 		for at, v := range block {
 			kept := at < 2 || at == 0x16 || at == 0x17 || at >= secondCommandSlotIDs && at < secondCommandSlotEnd
-			if !kept && v != 0 {
+			if !kept && v != secondCommandByte(r.Class, at) {
 				t.Fatalf("%s: %s record %d command block byte %#x is %#x", name, r.Class, i+1, at, v)
 			}
 		}

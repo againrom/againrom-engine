@@ -15,7 +15,8 @@ func (w *World) stopTargetOrder(i int) {
 	w.clearOrder(i)
 	e.clearTurn()
 	if e.ActorState == actorStateEngage || e.ActorState == 0xd || e.ActorState == 0xe {
-		e.ActorState, e.PostX, e.PostY = actorStateAcquire, e.X, e.Y
+		e.ActorState = actorStateAcquire
+		w.latchPost(i)
 	}
 	if o := w.savedOrder(e.ID); o != nil {
 		o.authorNative()
