@@ -24,20 +24,62 @@ func (t *shopController) shopMoveWithinPack(source, target int, whole bool) ui.T
 // shopMoveShown moves within the units the shop shows, for goods the town's
 // item graph does not hold: the campaign's bag, or a companion's shown units.
 func (t *shopController) shopMoveShown(source, target int, whole bool) {
-	plan, ok := sim.PlanPackDrag(t.shopPackStacks(), source, target, whole, func(v sim.ItemInstance) sim.ItemInstance { return v })
-	if !ok {
-		return
+	_, _ = sim.ExecutePackDrag(t.shopPackStacks(), source, target, whole, func(v sim.ItemInstance) sim.ItemInstance { return v }, shownPackStore{t})
+}
+
+// shownPackStore is the store of the shown units.
+type shownPackStore struct{ t *shopController }
+
+func (s shownPackStore) Reorder(source, target int) error {
+	units := sim.MovePackElement(s.t.shopPackUnits(), source, target)
+	s.t.setShopPackItemInstances(slices.Concat(units...))
+	return nil
+}
+
+func (s shownPackStore) Merge(source int, plan sim.PackDragPlan) error {
+	units := s.t.shopPackUnits()
+	units[source] = units[source][plan.Count:]
+	for range plan.Count {
+		units[plan.Target] = append(units[plan.Target], plan.Form.Clone())
 	}
-	units := t.shopPackUnits()
-	if plan.Merge {
-		units[source] = units[source][plan.Count:]
-		for range plan.Count {
-			units[plan.Target] = append(units[plan.Target], plan.Form.Clone())
-		}
-	} else {
-		units = sim.MovePackElement(units, source, plan.Target)
+	s.t.setShopPackItemInstances(slices.Concat(units...))
+	return nil
+}
+
+// cityPackStore is the store of the town's item graph: the party root's
+// object ids stay in the graph, the stacks are written back to the party.
+type cityPackStore struct {
+	t           *shopController
+	memberIndex int
+	stacks      []sim.ItemStack
+	root        *cityPartyObjectRoots
+}
+
+func (s *cityPackStore) Reorder(source, target int) error {
+	s.root.Pack = sim.MovePackElement(s.root.Pack, source, target)
+	return s.t.sess.partyItems(s.t.in.Table).writeShopStacks(s.memberIndex, sim.MovePackElement(s.stacks, source, target), true)
+}
+
+func (s *cityPackStore) Merge(source int, plan sim.PackDragPlan) error {
+	t, target := s.t, plan.Target
+	all := plan.Count == s.stacks[source].Count
+	item, err := t.cityShopTakePack(source, all, false)
+	if err != nil {
+		return err
 	}
-	t.setShopPackItemInstances(slices.Concat(units...))
+	if all && source < target {
+		target--
+	}
+	to, held, err := t.cityShopPackSelection(target)
+	if err != nil {
+		return err
+	}
+	destination := shopItemFromInstance(held.Instance(), int32(held.Count))
+	destination.CityID = to.ID
+	if _, err := t.cityShopMerge(destination, item); err != nil {
+		return err
+	}
+	return t.sess.partyItems(t.in.Table).writeShopStacks(s.memberIndex, cityMemberStacks(t.sess.Carried[s.memberIndex], t.in.Table), true)
 }
 
 func (t *shopController) cityShopMovePack(source, target int, whole bool) error {
@@ -55,33 +97,12 @@ func (t *shopController) cityShopMovePack(source, target int, whole bool) error 
 	for k := range pack {
 		pack[k].ObjectID = root.Pack[k]
 	}
-	plan, ok := sim.PlanPackDrag(pack, source, target, whole, func(v sim.ItemInstance) sim.ItemInstance {
+	store := &cityPackStore{t: t, memberIndex: memberIndex, stacks: stacks, root: root}
+	planned, err := sim.ExecutePackDrag(pack, source, target, whole, func(v sim.ItemInstance) sim.ItemInstance {
 		return cityConstructItem(v, t.in.Table)
-	})
-	if !ok {
+	}, store)
+	if !planned {
 		return shopRefusal("pack move refused")
 	}
-	target = plan.Target
-	if !plan.Merge {
-		root.Pack = sim.MovePackElement(root.Pack, source, target)
-		return t.sess.partyItems(t.in.Table).writeShopStacks(memberIndex, sim.MovePackElement(stacks, source, target), true)
-	}
-	all := plan.Count == pack[source].Count
-	item, err := t.cityShopTakePack(source, all, false)
-	if err != nil {
-		return err
-	}
-	if all && source < target {
-		target--
-	}
-	to, held, err := t.cityShopPackSelection(target)
-	if err != nil {
-		return err
-	}
-	destination := shopItemFromInstance(held.Instance(), int32(held.Count))
-	destination.CityID = to.ID
-	if _, err := t.cityShopMerge(destination, item); err != nil {
-		return err
-	}
-	return t.sess.partyItems(t.in.Table).writeShopStacks(memberIndex, cityMemberStacks(t.sess.Carried[memberIndex], t.in.Table), true)
+	return err
 }

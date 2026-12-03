@@ -1,6 +1,9 @@
 package sim
 
-import "slices"
+import (
+	"errors"
+	"slices"
+)
 
 // PackDragPlan is where a pack move ends: merged as Form into element Target
 // of the pack before the move, or inserted at Target of the pack without the
@@ -56,6 +59,77 @@ func MovePackElement[T any](pack []T, source, target int) []T {
 	return slices.Insert(slices.Delete(slices.Clone(pack), source, source+1), target, moved)
 }
 
+// PackDragStore applies a planned pack move to one store of stacks: the
+// mission world, the town's item graph or the shown bag. Reorder inserts
+// element source at place target of the pack without it; Merge joins source
+// into element plan.Target as plan.Form.
+type PackDragStore interface {
+	Reorder(source, target int) error
+	Merge(source int, plan PackDragPlan) error
+}
+
+// ExecutePackDrag is the one executor of a pack move: it plans the move over
+// pack and hands the plan to store. It reports false, without touching the
+// store, when the plan refuses the move.
+func ExecutePackDrag(pack []ItemStack, source, target int, whole bool, construct func(ItemInstance) ItemInstance, store PackDragStore) (bool, error) {
+	plan, ok := PlanPackDrag(pack, source, target, whole, construct)
+	if !ok {
+		return false, nil
+	}
+	if !plan.Merge {
+		return true, store.Reorder(source, plan.Target)
+	}
+	return true, store.Merge(source, plan)
+}
+
+var errCarriedMerge = errors.New("carried pack merge refused")
+
+// carriedPackStore is the mission world's store: it moves in a copy of the
+// world that replaces it only when the load mutation closes.
+type carriedPackStore struct {
+	w      *World
+	i      int
+	n      World
+	before loadMutation
+}
+
+func (s *carriedPackStore) begin() {
+	s.n = s.w.sourceMutationCopy(s.i)
+	s.before = s.n.beginLoadMutation(s.i)
+}
+
+func (s *carriedPackStore) Reorder(source, target int) error {
+	s.begin()
+	s.n.carried[s.i] = MovePackElement(s.n.carried[s.i], source, target)
+	return nil
+}
+
+func (s *carriedPackStore) Merge(source int, plan PackDragPlan) error {
+	s.begin()
+	n, i := &s.n, s.i
+	held := s.w.carried[i][plan.Target]
+	all := plan.Count == s.w.carried[i][source].Count
+	item, ok := n.takeCarriedObject(i, source, all)
+	if !ok {
+		return errCarriedMerge
+	}
+	target := plan.Target
+	if all && source < target {
+		target--
+	}
+	v := StackItem(plan.Form, item.Count)
+	v.ObjectID = item.ObjectID
+	if held.ObjectID != 0 && item.ObjectID != 0 {
+		ok = n.mergeBoundIntoHeld(i, target, item, v)
+	} else {
+		ok = n.mergeIntoHeld(i, target, v, 0)
+	}
+	if !ok {
+		return errCarriedMerge
+	}
+	return nil
+}
+
 func (w *World) rearrangeCarried(i, source, target int, whole bool) {
 	if !w.sourceMutationReady(i) {
 		return
@@ -69,37 +143,12 @@ func (w *World) rearrangeCarried(i, source, target int, whole bool) {
 		}
 		return constructItemWith(w.mergeOperands, v)
 	}
-	plan, ok := PlanPackDrag(w.carried[i], source, target, whole, construct)
-	if !ok {
+	store := &carriedPackStore{w: w, i: i}
+	planned, err := ExecutePackDrag(w.carried[i], source, target, whole, construct, store)
+	if !planned || err != nil {
 		return
 	}
-	n := w.sourceMutationCopy(i)
-	before := n.beginLoadMutation(i)
-	if !plan.Merge {
-		n.carried[i] = MovePackElement(n.carried[i], source, plan.Target)
-	} else {
-		held := w.carried[i][plan.Target]
-		all := plan.Count == w.carried[i][source].Count
-		item, ok := n.takeCarriedObject(i, source, all)
-		if !ok {
-			return
-		}
-		target := plan.Target
-		if all && source < target {
-			target--
-		}
-		v := StackItem(plan.Form, item.Count)
-		v.ObjectID = item.ObjectID
-		if held.ObjectID != 0 && item.ObjectID != 0 {
-			ok = n.mergeBoundIntoHeld(i, target, item, v)
-		} else {
-			ok = n.mergeIntoHeld(i, target, v, 0)
-		}
-		if !ok {
-			return
-		}
-	}
-	if n.finishLoadMutation(i, before) && n.savedMutationValid() {
-		*w = n
+	if store.n.finishLoadMutation(i, store.before) && store.n.savedMutationValid() {
+		*w = store.n
 	}
 }
