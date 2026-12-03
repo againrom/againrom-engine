@@ -142,7 +142,10 @@ func (w *World) AutoCastLevelOfSpell(id uint16) AutoCastSetting {
 type supportCastPolicy struct {
 	minimumMana  int32
 	requiresHeal bool
-	idleOnly     bool
+	// freeHeal: the Heal arms ask no cost. A Heal the caster cannot pay for
+	// ends the attempt (AI-963, R2-ENGINE-2041, DIV-5719).
+	freeHeal bool
+	idleOnly bool
 	// pick: candidates are Heal's area list, and support past Heal goes to one
 	// drawn candidate (AI-785, AI-786, R2-ENGINE-1244).
 	pick supportPickRule
@@ -207,7 +210,7 @@ func (w *World) supportCast(ci int) {
 	} else if caster.Owner != SelfSlot {
 		return
 	}
-	if caster.Mana < policy.minimumMana || s&autoCastTiers[0].bit == 0 || policy.idleOnly && w.supportHeld(ci, policy) {
+	if !manaWordCovers(caster.Mana, policy.minimumMana) || s&autoCastTiers[0].bit == 0 || policy.idleOnly && w.supportHeld(ci, policy) {
 		return
 	}
 	if policy.yieldsToWithdrawal && w.withdrawalHolds(ci) {
@@ -223,17 +226,17 @@ func (w *World) supportCast(ci int) {
 		}
 		healRule = rule
 	}
-	if caster.HP != caster.MaxHP && w.autoCastAt(ci, ci, heal, false) {
+	if caster.HP != caster.MaxHP && w.autoCastAt(ci, ci, heal, false, policy.freeHeal) {
 		return
 	}
-	if policy.shield == shieldBeforeCandidates && w.autoCastAt(ci, ci, autoCastRoleArm(autoCastShielder), true) {
+	if policy.shield == shieldBeforeCandidates && w.autoCastAt(ci, ci, autoCastRoleArm(autoCastShielder), true, false) {
 		return
 	}
 	pick := supportPicks[policy.pick]
 	candidates := pick.candidates(w, ci, s, healRule, policy)
 	for _, ti := range candidates {
 		if t := w.entities[ti]; t.MaxHP > 0 && t.HP/t.MaxHP < 1 {
-			if w.autoCastAt(ci, ti, heal, false) {
+			if w.autoCastAt(ci, ti, heal, false, policy.freeHeal) {
 				return
 			}
 			break
@@ -273,13 +276,13 @@ var supportPicks = [...]supportPick{
 						if spellArmOf(arm).autoCast.role == autoCastHider && (ti == ci || w.autoCastNeutral(ci, ti)) {
 							continue
 						}
-						if w.autoCastAt(ci, ti, arm, true) {
+						if w.autoCastAt(ci, ti, arm, true, false) {
 							return
 						}
 					}
 				}
 			}
-			w.autoCastAt(ci, ci, autoCastRoleArm(autoCastHider), true)
+			w.autoCastAt(ci, ci, autoCastRoleArm(autoCastHider), true, false)
 		},
 	},
 	supportPicksDrawn: {
@@ -287,7 +290,7 @@ var supportPicks = [...]supportPick{
 			return w.areaListOrder(ci, w.autoCastCandidates(ci, s, heal.HealHostile), int64(heal.MaxRange), policy.groundSlotOnly)
 		},
 		finish: func(w *World, ci int, _ AutoCastSetting, candidates []int, policy supportCastPolicy) {
-			if policy.shield == shieldAfterCandidateHeal && w.autoCastAt(ci, ci, autoCastRoleArm(autoCastShielder), true) {
+			if policy.shield == shieldAfterCandidateHeal && w.autoCastAt(ci, ci, autoCastRoleArm(autoCastShielder), true, false) {
 				return
 			}
 			w.supportDraw(ci, candidates, policy)
@@ -296,9 +299,10 @@ var supportPicks = [...]supportPick{
 }
 
 // autoCastAt attempts arm on the actor at ti. A buff whose effect stands on
-// the target is not attempted.
-func (w *World) autoCastAt(ci, ti int, arm uint16, buff bool) bool {
-	rule, ok := w.autoCastAdmits(ci, ti, arm)
+// the target is not attempted. A free attempt asks no cost and reports an
+// unpaid arm as done.
+func (w *World) autoCastAt(ci, ti int, arm uint16, buff, free bool) bool {
+	rule, ok := w.autoCastAdmits(ci, ti, arm, free)
 	if !ok {
 		return false
 	}
@@ -309,14 +313,17 @@ func (w *World) autoCastAt(ci, ti int, arm uint16, buff bool) bool {
 	if w.unsafeUnorderedArea(ci, ti, rule) {
 		return false
 	}
+	if free && !bookAffords(w.entities[ci], rule) {
+		return true
+	}
 	return w.castOrder(ci, Cast(w.entities[ci].ID, w.entities[ti].ID, SpellID(id)))
 }
 
 // autoCastAdmits is autoCastAt's book, cost and target admission of arm.
-func (w *World) autoCastAdmits(ci, ti int, arm uint16) (SpellRule, bool) {
+func (w *World) autoCastAdmits(ci, ti int, arm uint16, free bool) (SpellRule, bool) {
 	id := w.spellIDOfArm(arm)
 	rule, ok := w.bookSpell(w.entities[ci], uint32(id))
-	if !ok || !rule.runsArm(arm) || !knowsSpell(w.entities[ci], uint32(id)) || w.entities[ci].Mana < int32(rule.ManaCost) {
+	if !ok || !rule.runsArm(arm) || !knowsSpell(w.entities[ci], uint32(id)) || !free && !manaWordCovers(w.entities[ci].Mana, rule.ManaCost) {
 		return SpellRule{}, false
 	}
 	return rule, w.autoCastArmAdmits(arm, w.entities[ti])
@@ -333,7 +340,7 @@ func (w *World) supportDraw(ci int, candidates []int, policy supportCastPolicy) 
 	ti := candidates[w.rng.aiRange(int32(len(candidates)))]
 	caster, t := w.entities[ci], w.entities[ti]
 	heal, shield := autoCastRoleArm(autoCastHealer), autoCastRoleArm(autoCastShielder)
-	if t.Owner != caster.Owner || t.HP != t.MaxHP && w.autoCastAt(ci, ti, heal, false) || caster.Mana != caster.MaxMana {
+	if t.Owner != caster.Owner || t.HP != t.MaxHP && w.autoCastAt(ci, ti, heal, false, policy.freeHeal) || caster.Mana != caster.MaxMana {
 		return
 	}
 	var kept []uint16
@@ -342,12 +349,12 @@ func (w *World) supportDraw(ci int, candidates []int, policy supportCastPolicy) 
 		if arm == heal || arm == shield && policy.shield != shieldNone || !autoCastable(row) {
 			continue
 		}
-		if rule, ok := w.autoCastAdmits(ci, ti, arm); ok && rule.ID == row.ID && rule.Defensive {
+		if rule, ok := w.autoCastAdmits(ci, ti, arm, false); ok && rule.ID == row.ID && rule.Defensive {
 			kept = append(kept, arm)
 		}
 	}
 	if len(kept) > 0 {
-		w.autoCastAt(ci, ti, kept[w.rng.aiRange(int32(len(kept)))], true)
+		w.autoCastAt(ci, ti, kept[w.rng.aiRange(int32(len(kept)))], true, false)
 	}
 }
 

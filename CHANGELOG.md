@@ -28,6 +28,10 @@ modder or developer can notice gets no entry.
 - [ROM2] A companion whose own name is written out in a loaded save keeps it there; before, saving again cleared it.
 - [ROM2] Saving again now keeps the stored orders data of the corpses in a loaded original mission save.
 - [ROM2] Each player in a loaded original mission save now uses the formation saved for that player.
+- [BASE] A computer mage that is not escorting now chooses Heal only with more than 10 mana also after loading a save; before, a healing percentage carried by its player could let it heal with less.
+- [BASE] When Heal costs more than a computer mage's mana, the mage that chose to heal now waits; before, it could cast another spell instead.
+- [ROM1] A healing escort with 2 or 3 maximum mana now heals its charge below half health instead of at any wound when its player has no healing percentage.
+- [BASE] Automatic healing now reads mana above 32767 as a signed 16-bit number.
 
 ## 0.165.0
 

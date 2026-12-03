@@ -1,0 +1,163 @@
+package sim
+
+import (
+	"fmt"
+	"testing"
+)
+
+var healGames = []bool{false, true}
+
+// hurtComputerMage is a wounded computer mage that books Heal at cost.
+func hurtComputerMage(t *testing.T, second bool, mana int32, cost uint16) *World {
+	t.Helper()
+	w, heal, _, _ := drawWorld(t, second, 60)
+	e := &w.entities[0]
+	e.Mana, e.MaxMana, e.HP = mana, 65535, e.MaxHP-10
+	e.Book.Slots[heal-1].ManaCost = cost
+	return w
+}
+
+func TestComputerHealReadsTheSignedManaWord(t *testing.T) {
+	for _, second := range healGames {
+		for _, tc := range []struct {
+			mana int32
+			want bool
+		}{{10, false}, {11, true}, {12, true}, {32767, true}, {32768, false}} {
+			w := hurtComputerMage(t, second, tc.mana, 3)
+			before := w.rng
+			w.supportCast(0)
+			if got := len(w.bookCasts) == 1; got != tc.want || w.rng != before {
+				t.Errorf("second %v mana %d: cast %v, want %v; drew %v", second, tc.mana, got, tc.want, w.rng != before)
+			}
+		}
+	}
+}
+
+// A Heal above the mana ends the attempt: no cast and no draw.
+func TestComputerHealAsksNoCost(t *testing.T) {
+	for _, second := range healGames {
+		for _, cost := range []uint16{14, 15, 16} {
+			w := hurtComputerMage(t, second, 15, cost)
+			before := w.rng
+			w.supportCast(0)
+			if got := len(w.bookCasts) == 1; got != (cost <= 15) || w.rng != before {
+				t.Errorf("second %v cost %d at mana 15: cast %v, drew %v", second, cost, got, w.rng != before)
+			}
+		}
+	}
+}
+
+// A drawn unit above its maximum health takes the Heal arm, which asks no
+// cost, so the attempt ends before the Defensive draw.
+func TestComputerDrawnHealAsksNoCost(t *testing.T) {
+	for _, second := range healGames {
+		for _, cost := range []uint16{60, 61} {
+			w, heal, _, _ := drawWorld(t, second, 60, ownUnit(2, 3, 2, 101))
+			w.entities[0].Book.Slots[heal-1].ManaCost = cost
+			w.supportDraw(0, []int{1}, w.game.computerSupport)
+			for _, c := range w.bookCasts {
+				if c.Spell != heal {
+					t.Errorf("second %v cost %d: the draw went on to spell %d", second, cost, c.Spell)
+				}
+			}
+			if got := len(w.bookCasts) == 1; got != (cost <= 60) {
+				t.Errorf("second %v cost %d at mana 60: cast %v", second, cost, got)
+			}
+		}
+	}
+}
+
+func TestComputerMageReadsNoHealPercentage(t *testing.T) {
+	for _, second := range healGames {
+		for _, mana := range []int32{9, 10, 11} {
+			w := hurtComputerMage(t, second, mana, 3)
+			w.ImportAutoHealing(7, 0)
+			w.autoCast(0)
+			if got := len(w.bookCasts) == 1; got != (mana >= 11) {
+				t.Errorf("second %v mana %d: cast %v", second, mana, got)
+			}
+		}
+	}
+}
+
+func TestParticipantHealComparesSignedWords(t *testing.T) {
+	for _, tc := range []struct {
+		mana  int32
+		floor uint16
+		want  bool
+	}{{49, 50, false}, {50, 50, false}, {51, 50, true}, {0, 0xffff, false}, {1, 0xffff, true},
+		{32767, 50, true}, {32768, 50, false}, {65535, 0xfffe, true}, {65534, 0xfffe, false}} {
+		caster := acCaster(1, 2, 2, tc.mana, 1<<6, 0)
+		caster.Owner, caster.MaxMana = SelfSlot, 65535
+		caster.ActorLoad.Source = SourceActor{Class: 1, HasSpellbook: true, ManaFloor: tc.floor}
+		w := &World{entities: []Entity{caster}, game: newGameProfile(ScriptROM1)}
+		w.ImportAutoHealing(SelfSlot, 50)
+		if got := w.globalHealAllowed(0); got != tc.want {
+			t.Errorf("mana %d floor %#x: allowed %v, want %v", tc.mana, tc.floor, got, tc.want)
+		}
+	}
+}
+
+func TestEscortHealComparesSignedWords(t *testing.T) {
+	for _, tc := range []struct {
+		hp, mana, maxMana int32
+		percent           uint32
+		want              bool
+	}{
+		{49, 9, 50, 0, false}, {49, 10, 50, 0, true}, {49, 11, 50, 0, true},
+		{49, 32767, 50, 0, true}, {49, 32768, 50, 0, false},
+		{49, 10, 100, 102, true}, {49, 10, 100, 103, false}, {49, 10, 100, 104, false},
+		{49, 10, 32767, 50, true}, {49, 10, 40000, 50, false},
+		{99, 10, 100, 1, false}, {49, 10, 100, 1, true}, {99, 10, 99, 1, true},
+	} {
+		t.Run(fmt.Sprint(tc), func(t *testing.T) {
+			w := residueDefender(t, tc.hp, tc.mana, tc.percent)
+			w.entities[1].MaxMana = tc.maxMana
+			if got := w.escortHeal(1, 0); got != tc.want {
+				t.Fatalf("escort heal %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// Without a percentage the first game's floor is the constructor's 95 percent;
+// the second game, which no claim reaches, keeps the quarter.
+func TestEscortHealFloorWithoutAPercentage(t *testing.T) {
+	for _, tc := range []struct {
+		second      bool
+		hp, maxMana int32
+		want        bool
+	}{
+		{false, 99, 1, true}, {false, 99, 2, false}, {false, 99, 3, false}, {false, 49, 2, true}, {false, 99, 4, false},
+		{true, 99, 3, true}, {true, 99, 4, false},
+	} {
+		w, _ := secondHealWorld(t, tc.second)
+		w.autoHealing[2] = autoHealingPolicy{}
+		w.entities[0].HP, w.entities[1].MaxMana = tc.hp, tc.maxMana
+		if got := w.escortHeal(1, 0); got != tc.want {
+			t.Errorf("second %v health %d maximum mana %d: %v, want %v", tc.second, tc.hp, tc.maxMana, got, tc.want)
+		}
+	}
+}
+
+func TestSecondGameHumanHealReadsTheSignedManaWord(t *testing.T) {
+	for _, tc := range []struct {
+		mana int32
+		cost uint16
+		want bool
+	}{{4, 3, false}, {5, 3, true}, {6, 3, true}, {19, 20, false}, {20, 20, true}, {21, 20, true},
+		{32767, 3, true}, {32768, 3, false}} {
+		w, _, heal := computerSupportFixture(t, true, SelfSlot, 0, tc.mana, true, false, 3)
+		e := &w.entities[0]
+		e.MaxMana, e.HP, e.Book = 65535, e.MaxHP-10, Spellbook{}
+		for i := range w.spells {
+			if w.spells[i].ID == heal {
+				w.spells[i].ManaCost = int32(tc.cost)
+			}
+		}
+		w.supportCast(0)
+		if got := len(w.bookCasts) == 1; got != tc.want {
+			t.Errorf("mana %d cost %d: cast %v, want %v", tc.mana, tc.cost, got, tc.want)
+		}
+	}
+}

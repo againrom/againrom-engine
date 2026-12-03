@@ -255,7 +255,7 @@ func (w *World) deriveSource(i int) bool {
 	if s.Class == 1 {
 		s.ManaFloor = s.Stats[12]
 		if s.HasOwner {
-			s.ManaFloor = uint16(int32(int16(s.Stats[12])) * int32(s.ManaReservePercent) / 100)
+			s.ManaFloor = manaFloorWord(int32(s.Stats[12]), s.ManaReservePercent)
 		}
 		e.ActorLoad.Source = s
 		return true

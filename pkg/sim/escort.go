@@ -92,29 +92,19 @@ const (
 	escortOrderIdle
 )
 
-// AI-FOLLOWHEAL-118, HERO-MP-006
+// AI-965, AI-968
 func (w *World) escortHeal(i, ti int) bool {
 	e, target := w.entities[i], w.entities[ti]
 	if !e.Book.WirePresent(e.KnownSpells) || w.computerHealRefuses(e, target) {
 		return false
 	}
-	floor := e.MaxMana / 4
-	if percent, present := w.AutoHealing(e.Owner); present {
-		floor = int32(int16(uint16(int64(e.MaxMana) * int64(percent) / 100)))
-	}
-	if e.ActorLoad.Source.Class != 0 {
-		floor = int32(int16(e.ActorLoad.Source.ManaFloor))
-	}
-	if !(floor == 0 && target.HP < target.MaxHP || int64(floor) < int64(e.MaxMana)+3 && target.HP < target.MaxHP>>1) {
+	floor := w.manaFloor(e)
+	if floor == 0 && target.HP >= target.MaxHP || floor != 0 && (floor >= int32(int16(e.MaxMana))+3 || target.HP >= target.MaxHP>>1) {
 		return false
 	}
 	heal := uint32(w.healSpell())
 	rule, ok := w.bookSpell(e, heal)
-	mana := e.Mana
-	if rule.bookInstance {
-		mana = int32(int16(mana))
-	}
-	if !ok || !rule.Restorative || rule.ManaCost > mana || w.castRefusal(castRequest{issuer: castAuto, caster: i, spell: heal, aim: castAim{target: target.ID}}, false) != "" {
+	if !ok || !rule.Restorative || !manaWordCovers(e.Mana, rule.ManaCost) || w.castRefusal(castRequest{issuer: castAuto, caster: i, spell: heal, aim: castAim{target: target.ID}}, false) != "" {
 		return false
 	}
 	w.clearOrder(i)

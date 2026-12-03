@@ -70,18 +70,35 @@ func (w *World) SetAutoHealing(player uint32, value int32) bool {
 
 func (w *World) globalHealAllowed(ci int) bool {
 	e := w.entities[ci]
-	percent, present := w.AutoHealing(e.Owner)
-	if !present || e.KnownSpells == 0 || e.Mana == 0 {
+	_, present := w.AutoHealing(e.Owner)
+	if !present || e.KnownSpells == 0 || int16(e.Mana) == 0 {
 		return false
 	}
-	floor := int32(int16(uint16(int32(int16(e.MaxMana)) * int32(percent) / 100)))
-	if s := e.ActorLoad.Source; s.Class != 0 {
-		if !s.HasSpellbook {
-			return false
-		}
-		floor = int32(int16(s.ManaFloor))
+	if s := e.ActorLoad.Source; s.Class != 0 && !s.HasSpellbook {
+		return false
 	}
-	return e.Mana > floor
+	return !manaWordCovers(w.manaFloor(e), e.Mana) // AI-964
+}
+
+// manaWordCovers compares two mana words, signed 16-bit (AI-963 to AI-965,
+// R2-ENGINE-2041).
+func manaWordCovers(held, need int32) bool { return int16(need) <= int16(held) }
+
+// manaFloorWord is the share of the maximum mana word (AI-968).
+func manaFloorWord(maxMana int32, percent uint32) uint16 {
+	return uint16(int32(int16(maxMana)) * int32(percent) / 100)
+}
+
+// manaFloor is the unit's floor word, derived where it stores none.
+func (w *World) manaFloor(e Entity) int32 {
+	if s := e.ActorLoad.Source; s.Class != 0 {
+		return int32(int16(s.ManaFloor))
+	}
+	percent, present := w.AutoHealing(e.Owner)
+	if !present {
+		percent = w.game.absentFloorPercent
+	}
+	return int32(int16(manaFloorWord(e.MaxMana, percent)))
 }
 
 func (w *World) unarmedHeal(ci int) (SpellRule, bool) {
@@ -105,7 +122,7 @@ func (w *World) inheritAutoHealing(i int) {
 		return
 	}
 	e.ActorLoad.Source.ManaReservePercent = percent
-	e.ActorLoad.Source.ManaFloor = uint16(int32(int16(e.MaxMana)) * int32(percent) / 100)
+	e.ActorLoad.Source.ManaFloor = manaFloorWord(e.MaxMana, percent)
 	e.retireCurrentProfile()
 }
 

@@ -185,6 +185,9 @@ type gameProfile struct {
 	// DefaultAutoCast (DIV-3007); the first game reads Off (DIV-3006).
 	autoCastDefault autoCastDefaultRule
 	computerSupport supportCastPolicy
+	// absentFloorPercent: the floor's share of maximum mana for a Player that
+	// carries no percentage (DIV-2600).
+	absentFloorPercent uint32
 	// computerHealOwnSide: a computer mage's automatic heal reaches its own
 	// owner and allied owners alone (DIV-4756).
 	computerHealOwnSide bool
@@ -333,7 +336,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 			scoreEffectSpell:    20,
 			blow:                firstGameBlow,
 			skillAward:          firstGameSkillAward,
-			computerSupport:     supportCastPolicy{minimumMana: 11, requiresHeal: true, idleOnly: true, pick: supportPicksDrawn, hold: supportHeldInCombat, groundSlotOnly: true, shield: shieldNone},
+			computerSupport:     supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, hold: supportHeldInCombat, groundSlotOnly: true, shield: shieldNone},
+			absentFloorPercent:  95,
 			cellEvent:           cellEventRelocating,
 			cellMoveStand:       scriptedOrderReset{state: actorStateAcquire, destination: clearOrderDestination},
 			cellMoveSkipsOrigin: true,
@@ -413,7 +417,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		autoCastSight:              autoCastAlliedSight,
 		weaponSpell:                weaponSpellKept,
 		autoCastDefault:            autoCastDefaultFull,
-		computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, idleOnly: true, pick: supportPicksDrawn, yieldsToWithdrawal: true, groundSlotOnly: true, shield: shieldAfterCandidateHeal},
+		computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, yieldsToWithdrawal: true, groundSlotOnly: true, shield: shieldAfterCandidateHeal},
+		absentFloorPercent:         25,
 		computerHealOwnSide:        true,
 		spareMageTypes:             secondGameSpareMageTypes,
 		diary:                      diaryServerKeyed,

@@ -135,11 +135,10 @@ func bookAffords(e Entity, rule SpellRule) bool {
 	if !skillMage(e) {
 		return true
 	}
-	mana := e.Mana
 	if rule.bookInstance {
-		mana = int32(int16(mana))
+		return manaWordCovers(e.Mana, rule.ManaCost)
 	}
-	return int64(rule.ManaCost) <= int64(mana)
+	return rule.ManaCost <= e.Mana
 }
 
 func debitBook(e *Entity, rule SpellRule) {
