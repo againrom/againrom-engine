@@ -71,7 +71,8 @@ func TestEditorUndoOfARemovedMissionAfterATabSwitch(t *testing.T) {
 		{"the first mission", 0, "[21] 23", "Map1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, e := workspaceFixture(t)
+			f, e := workspaceFixture(t)
+			builtCampaign(t, f)
 			e.SetWords(words.For(""))
 			e.Layout(1280, 800)
 			dir := openMapsNamed(t, e, 3)

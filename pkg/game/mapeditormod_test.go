@@ -398,7 +398,8 @@ func TestEditorMissionSelectionResolvesPagesForDeclarationsSharingAMap(t *testin
 }
 
 func TestEditorRemovingAMissionOpensItsSuccessorWithoutOverwritingItsMap(t *testing.T) {
-	_, e := workspaceFixture(t)
+	f, e := workspaceFixture(t)
+	builtCampaign(t, f)
 	first := bytes.Clone(e.Document().SourceBytes)
 	second := bytes.Clone(first)
 	offset := inspectionSectionOffsets(t, second)[0]
@@ -464,6 +465,7 @@ func TestEditorRemovingOnlyGuestMissionsReconnectsSuccessors(t *testing.T) {
 				s.workspace.Project.Selected = 0
 				s.workspace.Package = modPackageSpec(s.workspace.Project.Missions[0], s.workspace.Package)
 			}
+			builtCampaign(t, f)
 			_, err := s.SetWorkspaceField("package", "remove", "")
 			if kind == "guest" {
 				if _, ok := err.(*ui.WorkspaceConfirmation); !ok || len(s.workspace.Project.Missions) != 2 || s.workspace.Project.Missions[1].After != 26 {
@@ -558,4 +560,10 @@ func TestEditorCopiesTheWholeHandwrittenModWithoutChangingAnySourceFile(t *testi
 	if !reflect.DeepEqual(unchanged, tree(t, copyDir)) {
 		t.Fatal("no-op save wrote files")
 	}
+}
+
+func builtCampaign(t *testing.T, f *testPlayFixture) {
+	t.Helper()
+	f.x.table = companionTable(t)
+	f.x.archives.Containers.Overlay(ScenarioRegistry, func() ([]byte, error) { return testPlayRegistry(), nil })
 }

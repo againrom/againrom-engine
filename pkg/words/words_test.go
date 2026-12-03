@@ -197,6 +197,16 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 							args = append(args, n.Value)
 						case key.Name == "Label" || key.Name == "save" || key.Name == "refusal" || key.Name == "Refusal" || key.Name == "terrainRefusal" || key.Name == "scriptRefusal" || key.Name == "undecoded" || key.Name == "unstated":
 							args = append(args, n.Value)
+						case slices.Contains([]string{"off", "on", "note", "head", "scaling", "named", "missing", "stockUnavailable", "stockOther"}, key.Name):
+							args = append(args, n.Value)
+						case key.Name == "unitRefusals":
+							if list, ok := n.Value.(*ast.CompositeLit); ok {
+								for _, e := range list.Elts {
+									if kv, ok := e.(*ast.KeyValueExpr); ok {
+										args = append(args, kv.Value)
+									}
+								}
+							}
 						case key.Name == "itemSuits":
 							if list, ok := n.Value.(*ast.CompositeLit); ok {
 								for _, suit := range list.Elts {
@@ -246,6 +256,12 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 								args = append(args, &ast.BasicLit{Kind: token.STRING, Value: strconv.Quote("editor.second." + kind + "." + num.Value)})
 							}
 						}
+					}
+					if ok && sel.Sel.Name == "Or" && len(n.Args) == 2 {
+						args = append(args, n.Args[1])
+					}
+					if ok && sel.Sel.Name == "wordChoice" && len(n.Args) == 2 {
+						args = append(args, n.Args[1])
 					}
 					if fn, ok := n.Fun.(*ast.Ident); ok && fn.Name == "worded" && len(n.Args) == 2 {
 						args = append(args, n.Args[1])
