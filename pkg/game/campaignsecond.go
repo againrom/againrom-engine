@@ -415,6 +415,12 @@ func (c destinationTownCampaign) bank() *secondCampaign {
 // no install, and the default of the campaign's inn rows.
 func secondBook() *townBook { return townBooks["rom2"] }
 
+// secondCatalog is the second game's catalogue in rebuild order
+// (R2-ENGINE-418), the records its global map draws.
+func secondCatalog() []WorldMapCatalogRecord {
+	return worldMapDescriptions["rom2"].Catalog
+}
+
 // book is the mods' layered book when a layer applies, the profile's
 // shipped book otherwise.
 func (c destinationTownCampaign) book() *townBook {

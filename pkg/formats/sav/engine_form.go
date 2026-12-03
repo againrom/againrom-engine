@@ -146,6 +146,9 @@ type ProfileKeeps struct {
 	// KillGrades is the local Player's kill-grade block, one byte per
 	// serverID; nil keeps the zero block a new Player holds.
 	KillGrades []byte
+	// Preference is the local Player's preference bytes past the engine's
+	// 32; nil keeps the constructor's.
+	Preference []byte
 	// SessionResults holds the result slots past the first hundred from the
 	// World's current state; nil falls back to the profile's defaults.
 	SessionResults []int32
@@ -165,16 +168,22 @@ func (f *documentForm) killGrades(out *DocumentData, block []byte) error {
 	if f.killBlock == "" || block == nil {
 		return nil
 	}
+	return writeLocalPlayerBlock(out, f.killBlock, 0, block)
+}
+
+// writeLocalPlayerBlock writes block at offset at of the raw member name of
+// the local Player's record; the member must end where block does.
+func writeLocalPlayerBlock(out *DocumentData, name string, from int, block []byte) error {
 	for i := range out.Objects {
 		r := &out.Objects[i]
 		if r.Class != "Player" || !slices.ContainsFunc(r.Values, func(v DocumentValueData) bool { return v.Name == "Participant" && v.Value == 0 }) {
 			continue
 		}
-		at := slices.IndexFunc(r.Raw, func(v DocumentRawData) bool { return v.Name == f.killBlock })
-		if at < 0 || len(r.Raw[at].Bytes) != len(block) {
-			return fmt.Errorf("sav: the Player has no %d-byte %s block", len(block), f.killBlock)
+		at := slices.IndexFunc(r.Raw, func(v DocumentRawData) bool { return v.Name == name })
+		if at < 0 || len(r.Raw[at].Bytes) != from+len(block) {
+			return fmt.Errorf("sav: the Player has no %d-byte %s block", from+len(block), name)
 		}
-		r.Raw[at].Bytes = bytes.Clone(block)
+		r.Raw[at].Bytes = append(bytes.Clone(r.Raw[at].Bytes[:from]), block...)
 	}
 	return nil
 }
@@ -389,6 +398,11 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 	}
 	if err := p.form.killGrades(&out, keeps.KillGrades); err != nil {
 		return DocumentData{}, false, err
+	}
+	if len(keeps.Preference) != 0 {
+		if err := writeLocalPlayerBlock(&out, "PRaw36", 32, keeps.Preference); err != nil {
+			return DocumentData{}, false, err
+		}
 	}
 	p.form.order.walks(&out)
 	writeCommandStrikes(&out, keeps.Commands)

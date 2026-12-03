@@ -450,7 +450,6 @@ func TestSecondCampaignThirdTown(t *testing.T) {
 		func(c *currentSecondCampaign) { room := secondTownShop + 1; c.Room = &room },
 		func(c *currentSecondCampaign) { c.Room = nil },
 		func(c *currentSecondCampaign) { c.Available = c.Available[:2] },
-		func(c *currentSecondCampaign) { c.Bank[775] = 1 },
 		func(c *currentSecondCampaign) { c.Available = append(c.Available, c.Available[0]) },
 	} {
 		changed := cold.clone()

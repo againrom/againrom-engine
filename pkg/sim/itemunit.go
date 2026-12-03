@@ -83,12 +83,12 @@ func unitCell[T ItemUnit](v T) ItemStack {
 	case ItemStack:
 		return v
 	case ItemInstance:
-		return ItemStack{ObjectID: v.ObjectID, Code: v.Code, Kind: v.Kind, Effects: v.Effects, Price: v.Price, Weight: v.Weight, WeightPresent: v.WeightPresent, SourceEquipment: v.SourceEquipment, NativeRecord: v.NativeRecord}
+		return ItemStack{ObjectID: v.ObjectID, Code: v.Code, Kind: v.Kind, Effects: v.Effects, Price: v.Price, Weight: v.Weight, WeightPresent: v.WeightPresent, SourceEquipment: v.SourceEquipment, NativeRecord: v.NativeRecord, LoadedWord: v.LoadedWord}
 	}
 	panic("sim: unknown item unit")
 }
 
 // view is the cell's item sharing its slices and record, for reading only.
 func (s ItemStack) view() ItemInstance {
-	return ItemInstance{ObjectID: s.ObjectID, Code: s.Code, Kind: s.Kind, Effects: s.Effects, Price: s.Price, Weight: s.Weight, WeightPresent: s.WeightPresent, SourceEquipment: s.SourceEquipment, NativeRecord: s.NativeRecord}
+	return ItemInstance{ObjectID: s.ObjectID, Code: s.Code, Kind: s.Kind, Effects: s.Effects, Price: s.Price, Weight: s.Weight, WeightPresent: s.WeightPresent, SourceEquipment: s.SourceEquipment, NativeRecord: s.NativeRecord, LoadedWord: s.LoadedWord}
 }

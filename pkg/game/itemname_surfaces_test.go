@@ -40,16 +40,16 @@ var itemNameSurfaceDigests = map[string]string{
 	"none/itemName":             "e5d96da823d08b119e1825172454e0c7a3d2294ffdb72ccef88ab0fb32d81899",
 	"none/pickup":               "0b6c9f0f45b616e0af2b7d773c3f8568b86138c5e0b4ab2b9349ff0ab5da2e3c",
 	"none/shopBookLabel":        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-	"none/shopItemName":         "ed9c405a6d25943f689722fc6ce8a1a4e4d54a33bc825e665b97933fb9fa3d66",
+	"none/shopItemName":         "fb03a46971f9beab0256663b2adab25cb2e6b58395076a5ffe000c8a0a7c98ac",
 	"none/weapon":               "50b1801fa2ee152388041320db20bab832ae4472fb2c8c49e3e781286c96c7b3",
 	"second/itemInfoLines":      "5d6846cda0e9800d6673d1cecd87bd5b6df16af6476f43190033604fda0d9fc9",
 	"second/itemName":           "da3e60ff41327c1a138a7e175a2205e2b5aa4289910cde4ba7cf58e47b44e44d",
 	"second/pickup":             "f97c484f6c5315bc31b5f89339f369542a978a78aa70cc8ae5bc7e9dce67f4c5",
 	"second/shopBookLabel":      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-	"second/shopItemName":       "e5c3e4ddb277d7aa5c8ec07c45a9da7367b9684cce005acd53fd03ef56397ea5",
+	"second/shopItemName":       "d2c7cf8054c89a3396e1ecb74aba44d7c3fbec9c69ea5ee8ba113b26b068c91b",
 	"second/weapon":             "382ac5eb2bd14aeff0bea5605c6db453a43d861d1d2a798307bd8ffbdb992bd8",
-	"secondNoShop/shopItemName": "fca0903d14ec28bf762f141c5f289f1eef97d1062200a62294eac7d00a1c1c2c",
-	"secondRaw/shopItemName":    "e5c3e4ddb277d7aa5c8ec07c45a9da7367b9684cce005acd53fd03ef56397ea5",
+	"secondNoShop/shopItemName": "78911998bfa34fcd1b4de02b151a877488f0e19d8e36ceba8e0056275e3bbf5e",
+	"secondRaw/shopItemName":    "d2c7cf8054c89a3396e1ecb74aba44d7c3fbec9c69ea5ee8ba113b26b068c91b",
 }
 
 // surfaceRows is a data.bin collection that answers every reader the two

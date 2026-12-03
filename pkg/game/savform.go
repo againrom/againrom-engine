@@ -89,6 +89,9 @@ func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.
 		if keeps.KillGrades, err = form.killGrades(&doc, f.Table); err != nil {
 			return sav.DocumentData{}, false, err
 		}
+		if kept := s.second.keptRecords(); kept != nil {
+			keeps.Preference = kept.Preference
+		}
 	}
 	out, formed, err := sav.DocumentInProfile(doc, form.records, keeps)
 	if err != nil {
@@ -282,6 +285,8 @@ type formHolding struct {
 	// values are the current values of the actor each record index holds.
 	values map[int]sim.ActorValues
 	keys   map[uint32]uint32
+	// items are the current items' rows.
+	items []currentOwnedObject
 }
 
 // secondFormHolders are the fields the second game's records hold that the
@@ -302,7 +307,7 @@ var secondFormHolders = []savedFormHolder{
 	// party Human of the originals' town files holds his row's value.
 	{class: "Human", field: "T1C", site: holderValue, value: secondRowExperienceHeld},
 	// R2-ENGINE-410: the bag constructor's insert index, which appends.
-	{class: "Human", field: "Inventory1C", site: holderPresentValue, value: holderConstant(0x7fff)},
+	{class: "Human", field: "Inventory1C", site: holderPresentValue, value: secondBagIndex},
 	// DIV-4153: the campaign's bag in the hero's Inventory.
 	{class: "Human", field: "Inventory", site: holderRecords, records: secondCampaignBag},
 	// R2-ENGINE-772: a kill adds 1 to the owner's +0xa48 and to the victim's
@@ -314,6 +319,7 @@ var secondFormHolders = []savedFormHolder{
 	// An Effect holds the constructor's +0xe = 0 (R2-ENGINE-403); an Item
 	// constructor stores none, and the originals hold 0 in most.
 	{class: "Effect", field: "T0E", site: holderValue, value: holderConstant(0)},
+	// A loaded piece takes its own word back below.
 	{class: "Armor", field: "T0E", site: holderValue, value: holderConstant(0)},
 	{class: "Weapon", field: "T0E", site: holderValue, value: holderConstant(0)},
 	{class: "Shield", field: "T0E", site: holderValue, value: holderConstant(0)},
@@ -338,6 +344,7 @@ var secondFormHolders = []savedFormHolder{
 	// R2-ENGINE-402: a bag's weight is the sum of its Items' unit weight
 	// times quantity.
 	{class: "Human", field: "Inventory20", site: holderPresentValue, value: secondBagWeight},
+	{field: "T0E", site: holderRecords, records: secondItemWords},
 	// R2-SESSION-322: a town file's selection holds the hero's +4.
 	{field: "Selection", site: holderRecords, records: secondTownSelection},
 	// R2-ENGINE-614, R2-SESSION-245: the selection and a projectile's
@@ -511,6 +518,7 @@ func writeSecondTownHolders(doc *sav.DocumentData, holders []savedFormHolder, s 
 		return err
 	}
 	if actions != nil {
+		h.items = actions.Ownership
 		h.values = make(map[int]sim.ActorValues)
 		for _, b := range actions.Bindings {
 			if v, present := actions.Values[b.ID]; present && !b.Structure && !b.Missing && b.Object != 0 {
@@ -653,6 +661,9 @@ func secondPlayerKills(h *formHolding, i int) (uint32, bool) {
 		return 0, true
 	}
 	_, kills, err := secondKillRecord(h.doc, h.table)
+	if kept := h.keptRecords(); kept != nil && kept.Kills != nil && h.table != nil && h.table.Units != nil {
+		kills += kept.Kills.Total - kept.Kills.counted(h.table)
+	}
 	return kills, err == nil
 }
 
@@ -667,8 +678,8 @@ func secondPlayerRaw(h *formHolding, i int) ([]byte, bool) {
 	return raw, len(raw) == 8
 }
 
-// secondTownSelection writes a town file's selection as the hero's +4 where
-// the engine holds none: the original's town files hold that one key in ten
+// secondTownSelection writes a town file's selection as the loaded town's,
+// else as the hero's +4: the original's town files hold that one key in ten
 // of eleven (R2-SESSION-322). A mission's selection is the client's.
 func secondTownSelection(h *formHolding) error {
 	if h.s.Mission != 0 || h.hero == 0 {
@@ -678,10 +689,21 @@ func secondTownSelection(h *formHolding) error {
 	if err != nil || key == 0 {
 		return nil
 	}
+	entries := binary.LittleEndian.AppendUint32(nil, key)
+	if kept := h.keptRecords(); kept != nil && kept.Selected != nil {
+		entries = nil
+		for _, member := range kept.Selected.Members {
+			if i := h.memberRecord(member); i >= 0 {
+				if key, err := savedStructureValue(&h.doc.Objects[i], "RuntimeID"); err == nil && key != 0 {
+					entries = binary.LittleEndian.AppendUint32(entries, key)
+				}
+			}
+		}
+	}
 	st := &h.doc.State
 	_, err = patchStateLeaf(st.RootKind, st.DirectoryRecords, st.ValueRecords, "/Objects/Selection", func(leaf *sav.CityStateValueData) error {
 		if len(leaf.Bytes) == 0 {
-			leaf.Bytes = binary.LittleEndian.AppendUint32(nil, key)
+			leaf.Bytes = entries
 		}
 		return nil
 	})
@@ -695,7 +717,7 @@ func secondCampaignBag(h *formHolding) error {
 	if len(bag.CarriedItems) == 0 {
 		return nil
 	}
-	return writeSecondTownBag(h.doc, h.hero, bag, h.table)
+	return writeSecondTownBag(h, bag)
 }
 
 // secondMagicItemRow is the row a magic Item's ID names; false for an Item
@@ -727,12 +749,16 @@ func secondBagWeight(h *formHolding, i int) (uint32, bool) {
 			}
 		}
 	}
+	if kept := h.keptBag(i); kept != nil {
+		weight += kept.Excess
+	}
 	return weight, true
 }
 
 // writeSecondTownBag writes the campaign's bag as Item records after the
 // hero record's Inventory, each owned by the hero's Player (R2-ENGINE-403).
-func writeSecondTownBag(doc *sav.DocumentData, hero uint16, bag mapload.PartyMember, table *mapload.Table) error {
+func writeSecondTownBag(h *formHolding, bag mapload.PartyMember) error {
+	doc, hero, table := h.doc, h.hero, h.table
 	projection, err := newCityObjectProjection(nil, []mapload.PartyMember{bag}, table)
 	if err != nil {
 		return err
@@ -761,8 +787,17 @@ func writeSecondTownBag(doc *sav.DocumentData, hero uint16, bag mapload.PartyMem
 			mustSetValue(&b.doc.Objects[ref-1], "Reference", owner)
 		}
 	}
-	*doc, _, err = sav.ReindexDocumentData(b.doc)
-	return err
+	var moved []uint16
+	if *doc, moved, err = sav.ReindexDocumentData(b.doc); err != nil {
+		return err
+	}
+	h.items = append(slices.Clone(h.items), actions.Ownership...)
+	for i := range h.items {
+		if int(h.items[i].Object) < len(moved) {
+			h.items[i].Object = moved[h.items[i].Object]
+		}
+	}
+	return nil
 }
 
 // secondTownHeroRecord is the record of the Human the first Player names as
@@ -818,11 +853,11 @@ func secondTemplateHero(r *sav.DocumentRecordData, table *mapload.Table) (data.H
 // secondCampaignTail is the campaign tail of a town or mission SAVE: the
 // scenario bank, the shop records, the availability list and the current
 // location's ordinal (R2-SESSION-021, R2-SESSION-155); a mission's bank is
-// its World's live one (R2-SESSION-031). No current state and
-// no claim gives the pair list or a location's 16 raw bytes: they are the
-// loaded tail's, else the [[1,1]] every original town holds and zero. The
-// two words after the pair list are the snapshot's Hall words
-// (R2-SESSION-384). The nine client buffers are empty (DIV-4306).
+// its World's live one (R2-SESSION-031). The pair
+// list is the loaded tail's, else the [[1,1]] every original town holds. A
+// location's 16 bytes are its catalogue point's, and no match writes ordinal 0
+// (R2-SESSION-032). The two words after the pair list are the snapshot's Hall
+// words (R2-SESSION-384). The nine client buffers are the loaded tail's (DIV-4306).
 func secondCampaignTail(s Snapshot) (*sav.SecondTail, error) {
 	c := s.second
 	t := &sav.SecondTail{Bank: c.Bank, Pairs: slices.Clone(secondNewPairs)}
@@ -841,12 +876,12 @@ func secondCampaignTail(s Snapshot) (*sav.SecondTail, error) {
 			t.Shops[l][k] = sav.SecondShopCell(cell)
 		}
 	}
-	current := slices.Index(c.Available, c.Current)
-	if current < 0 {
-		return nil, fmt.Errorf("second-game town save: the current location is not available")
+	if c.Kept != nil {
+		copy(t.Buffers[:], cloneSecondCells(c.Kept.Cells))
 	}
+	current := max(0, slices.Index(c.Available, c.Current))
 	for _, l := range c.Available {
-		t.Locations = append(t.Locations, sav.SecondLocation{ID: uint32(l.ID), Kind: uint32(l.Kind), Raw: c.Kept.raw(l)})
+		t.Locations = append(t.Locations, sav.SecondLocation{ID: uint32(l.ID), Kind: uint32(l.Kind), Raw: secondCatalogRaw(l)})
 	}
 	t.Current = uint32(current)
 	return t, nil

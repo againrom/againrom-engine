@@ -275,7 +275,7 @@ func (w *World) deathSackRefuses(x, y int32) bool {
 		return false
 	}
 	j := w.savedGroundIndex(x, y)
-	return j >= 0 && len(FoldItems(w.sacks[j].ItemInstances)) >= w.build.DeathSackCap
+	return j >= 0 && len(foldContainer(appendItems(nil, w.sacks[j].ItemInstances))) >= w.build.DeathSackCap
 }
 
 // deathBagAt is the items a death drop pours at (x, y): none where the

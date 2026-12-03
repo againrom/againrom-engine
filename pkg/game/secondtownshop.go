@@ -198,11 +198,14 @@ func (s *Shop) take(i int) bool {
 
 // offer moves the bag's stack i, every unit of it, into the sale.
 func (s *Shop) offer(bag *[]sim.ItemInstance, i int) bool {
-	left, _, stack, ok := secondshop.TakeUnits(*bag, i)
+	left, taken, stack, ok := secondshop.TakeUnits(*bag, i)
 	if !ok {
 		return false
 	}
 	item, ok := secondShopItem(s.tables, stack)
+	if ok && len(taken) != 0 {
+		item.LoadedWord = taken[0].LoadedWord
+	}
 	if !ok || !s.putOnTable(s.rules(), item) {
 		return false
 	}
@@ -210,11 +213,25 @@ func (s *Shop) offer(bag *[]sim.ItemInstance, i int) bool {
 	return true
 }
 
-// toBag puts items into the bag as units.
+// units is the bag units of shop item it.
+func (s *Shop) units(it ShopItem) ([]sim.ItemInstance, bool) {
+	units, ok := s.tables.Units(secondItem(it))
+	for i := range units {
+		units[i].LoadedWord = it.LoadedWord
+	}
+	return units, ok
+}
+
+// toBag puts items into the bag as units, each with the loaded word of the
+// bag's unit it joins.
 func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem) {
 	for _, it := range items {
-		if units, ok := s.tables.Units(secondItem(it)); ok {
-			*bag = append(*bag, units...)
+		units, _ := s.units(it)
+		for _, u := range units {
+			if at := slices.IndexFunc(*bag, func(v sim.ItemInstance) bool { return sim.SameUnit(v, u, sim.UnitMerge) }); at >= 0 {
+				u.LoadedWord = (*bag)[at].LoadedWord
+			}
+			*bag = append(*bag, u)
 		}
 	}
 }

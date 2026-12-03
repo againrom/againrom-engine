@@ -9,7 +9,11 @@ import (
 // foldContainer sums equal unbound values with the same retained native record.
 // Independent native records need a complete alias census before merging.
 // Bound objects retain their graph roots; returned values own their metadata.
-func foldContainer(c []ItemStack) []ItemStack {
+func foldContainer(c []ItemStack) []ItemStack { return foldStacks(c, false) }
+
+// foldStacks is foldContainer; with words, cells of unequal loaded words stay
+// apart.
+func foldStacks(c []ItemStack, words bool) []ItemStack {
 	var out []ItemStack
 	for _, st := range c {
 		if st.Count == 0 {
@@ -19,7 +23,7 @@ func foldContainer(c []ItemStack) []ItemStack {
 		for k := range out {
 			// A value fold cannot retire an object or preserve its child
 			// edges. Bound objects merge only through SavedObjects.Insert.
-			if st.ObjectID != 0 || out[k].ObjectID != 0 {
+			if st.ObjectID != 0 || out[k].ObjectID != 0 || words && st.LoadedWord != out[k].LoadedWord {
 				continue
 			}
 			// ItemEqual deliberately excludes transaction price for every
@@ -71,7 +75,7 @@ func appendItems(c []ItemStack, items []ItemInstance) []ItemStack {
 // (ITEM-MERGE-129). The city graph, a SAV and mission entry all fold a flat
 // party pack with it, so all three show the same cells.
 func FoldItems(items []ItemInstance) []ItemStack {
-	return foldContainer(appendItems(nil, items))
+	return foldStacks(appendItems(nil, items), true)
 }
 
 func appendCodes(c []ItemStack, codes []uint16) []ItemStack {

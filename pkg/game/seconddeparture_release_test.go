@@ -280,13 +280,11 @@ func secondLaterEmitProof(t *testing.T, path string, proof secondLaterProof) {
 
 func secondLaterLossControls(t *testing.T, f *FrontEnd, raw []byte) {
 	t.Helper()
-	for _, loss := range []string{"restoration", "stage", "completed", "unknown input", "foreign current", "duplicate", "unavailable21", "completed21"} {
+	for _, loss := range []string{"stage", "completed", "unknown input", "foreign current", "duplicate", "unavailable21", "completed21"} {
 		changed := secondTownChangeJSON(t, raw, func(a map[string]any) {
 			c := a["Session"].(map[string]any)["Second"].(map[string]any)
 			bank := c["Bank"].([]any)
 			switch loss {
-			case "restoration":
-				bank[775] = 1
 			case "stage":
 				bank[768] = 40
 			case "completed":

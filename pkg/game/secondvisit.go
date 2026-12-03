@@ -37,7 +37,7 @@ var bankVisits = visitRule{
 		return secondPartyItems.missionForm(u, table)
 	},
 	table: func(s *Shop, p ShopPlace) []sim.ItemInstance {
-		units, _ := s.tables.Units(secondItem(p.ShopItem))
+		units, _ := s.units(p.ShopItem)
 		return units
 	},
 }

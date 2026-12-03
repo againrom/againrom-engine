@@ -77,6 +77,10 @@ func (c *secondCampaign) leaveTown() bool {
 		return false
 	}
 	c.entryTown = c.current
+	if c.kept != nil && c.kept.Records != nil {
+		c.kept = c.kept.clone()
+		c.kept.Records.Selected = nil
+	}
 	if c.current.id == 1 {
 		remaining := c.available[:0]
 		for _, l := range c.available {
@@ -134,9 +138,8 @@ func (c *secondCampaign) finish(n int, w *sim.World, won bool) error {
 	if !secondContinues(n) || c.current != (partyPlace{kind: placeMission, id: n}) || !c.has(c.current) || w == nil || !won {
 		return fmt.Errorf("campaign continuation after mission %d is unavailable", n)
 	}
-	bank, ok := w.ROM2ScenarioState()
-	if !ok || bank[775] != 0 {
-		return fmt.Errorf("campaign continuation requires ordinary state without bank775 restoration")
+	if _, ok := w.ROM2ScenarioState(); !ok {
+		return fmt.Errorf("campaign continuation requires a scenario bank")
 	}
 	return nil
 }
@@ -168,6 +171,7 @@ func (c *secondCampaign) completeBank(bank [1024]int32, fallen ...int) int {
 	n := c.current.id
 	output := -1
 	c.bank = bank
+	c.restoreAvailable()
 	secondDepartureReset(&c.bank)
 	departHires(&c.bank, fallen)
 	sim.SetScenario(&c.bank, int64(896+n), 1)
@@ -196,6 +200,30 @@ func (c *secondCampaign) completeBank(bank [1024]int32, fallen ...int) int {
 	c.entryTown = partyPlace{}
 	c.entryParty, c.entryBag = nil, nil
 	return output
+}
+
+// restoreAvailable is the departure's bank 775 branch: it clears the slot and
+// replaces the list by the 43 records of R2-ENGINE-419.
+func (c *secondCampaign) restoreAvailable() {
+	if c.bank[775] == 0 {
+		return
+	}
+	sim.SetScenario(&c.bank, 775, 0)
+	arm := 93
+	switch {
+	case c.bank[776] != 0 && c.bank[781] != 0:
+		arm = 95
+	case c.bank[776] != 0:
+		arm = 96
+	case c.bank[781] != 0:
+		arm = 94
+	}
+	c.available = []partyPlace{secondTown(2), secondTown(3)}
+	for _, l := range secondCatalog() {
+		if l.Kind == placeMission && l.ID > 20 && (l.ID < 93 || l.ID > 96 || l.ID == arm) {
+			c.available = append(c.available, secondMission(l.ID))
+		}
+	}
 }
 
 func (f *FrontEnd) startSecondCampaign() error {

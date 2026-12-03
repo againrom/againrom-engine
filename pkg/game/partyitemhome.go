@@ -262,7 +262,11 @@ func (h partyItemHome) writeShopView(i int, items []sim.ItemInstance, refresh bo
 		}
 	}
 	for _, it := range items {
-		at := slices.IndexFunc(shown, func(u sim.ItemInstance) bool { return sim.SameUnit(u, it, sim.UnitForm) })
+		same := func(u sim.ItemInstance) bool { return sim.SameUnit(u, it, sim.UnitForm) }
+		at := slices.IndexFunc(shown, func(u sim.ItemInstance) bool { return same(u) && u.LoadedWord == it.LoadedWord })
+		if at < 0 {
+			at = slices.IndexFunc(shown, same)
+		}
 		if at < 0 {
 			out = append(out, h.profile.missionForm(h.profile.shopUnit(it), h.table))
 			continue
@@ -421,7 +425,7 @@ func secondHeroBag(chars []sav.Character) ([]sim.ItemInstance, error) {
 			continue
 		}
 		for _, p := range c.Items {
-			unit := sim.ItemInstance{Code: p.Code, Kind: p.Kind, Price: p.Price}
+			unit := sim.ItemInstance{Code: p.Code, Kind: p.Kind, Price: p.Price, LoadedWord: p.Word}
 			for _, e := range p.Effects {
 				unit.Effects = append(unit.Effects, sim.ItemEffect{Kind: e.Kind, Mode: e.Mode, Operand: e.Operand})
 			}

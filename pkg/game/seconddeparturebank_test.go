@@ -58,7 +58,7 @@ func TestSecondDepartureBankDigests(t *testing.T) {
 	sort.Strings(got)
 	sum := sha256.Sum256([]byte(strings.Join(got, "\n")))
 	t.Logf("digest %x over %d probes", sum[:], len(got))
-	const want = "b006338a209f6f2b8e17a9cab523513ed0d422a535a534d6758135b93694fb8b"
+	const want = "ae4acb71e544d6e01669857fff288b10d3e846243e430c84d92c04df96a60ae1"
 	if have := fmt.Sprintf("%x", sum[:]); have != want {
 		t.Fatalf("departure banks changed: %s", have)
 	}

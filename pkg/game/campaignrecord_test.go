@@ -25,8 +25,8 @@ var campaignRecordBaseDigests = map[string]string{
 	// at the Units length.
 	"mission progress/sav":               "08a8c99095caf3a2af822e75",
 	"mission progress/snapshot campaign": "d1b0dad36e60fe233e101fa6",
-	"second mission file/resave":         "811d7dfb62f108144fb12e37",
-	"second mission file/sav":            "811d7dfb62f108144fb12e37",
+	"second mission file/resave":         "f2feb925a06f2c988a38ec7e",
+	"second mission file/sav":            "f2feb925a06f2c988a38ec7e",
 	"town chapter/sav":                   "e389207f3b64c63e1b653762",
 	"town chapter/snapshot campaign":     "be2e971a485a96bdb461ac08",
 	"town chapter/snapshot labels":       "0ca964b9fe0dc5fa909b358c",

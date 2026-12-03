@@ -95,7 +95,7 @@ func captureSecondParty(c *secondCampaign) []currentPartyMember {
 	}
 	var back []sim.ItemInstance
 	_ = deal.settle(c.shop.rules(), func(_ int, it ShopItem) error {
-		units, _ := c.shop.tables.Units(secondItem(it))
+		units, _ := c.shop.units(it)
 		back = append(units, back...)
 		return nil
 	})

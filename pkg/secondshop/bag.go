@@ -143,6 +143,7 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 		}
 	}
 	if out, ok := unit(it, int(in.Code>>8)&0xf); ok {
+		out.LoadedWord = in.LoadedWord
 		return out
 	}
 	return in.Clone()
@@ -156,7 +157,7 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 // reads no install table.
 func MissionUnit(u sim.ItemInstance, decode func(code uint16) sim.ItemInstance) sim.ItemInstance {
 	out := decode(u.Code)
-	out.Code, out.Price = u.Code, u.Price
+	out.Code, out.Price, out.LoadedWord = u.Code, u.Price, u.LoadedWord
 	if len(u.Effects) != 0 {
 		out.Effects = slices.Clone(u.Effects)
 	}

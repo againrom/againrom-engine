@@ -57,7 +57,8 @@ func scrollStackLine(tb Tables, seed uint32, factor int) (string, []Item) {
 				rows = append(rows, it)
 				continue
 			}
-			fmt.Fprintf(h, "%d %+v;", k, it)
+			// The record was drawn before an item held a loaded word; a drawn row holds none.
+			h.Write([]byte(strings.ReplaceAll(fmt.Sprintf("%d %+v;", k, it), " LoadedWord:0", "")))
 		}
 	}
 	return fmt.Sprintf("seed %d x%d state %d rows %x scrolls %s", seed, factor, g.State, h.Sum(nil)[:8], strings.Join(scrolls, " ")), rows

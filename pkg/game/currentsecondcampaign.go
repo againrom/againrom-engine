@@ -27,17 +27,21 @@ type currentSecondCampaign struct {
 	EntryTown *currentSecondLocation `json:",omitempty"`
 }
 
-// secondTailKept is what a loaded campaign tail held: the pair list and each
-// location record's 16 raw bytes (R2-SESSION-032), which no current state
-// and no claim produces and a SAVE writes back (DIV-4306), and the two Hall
-// words after the pair list (R2-SESSION-384), which a SAVE takes from the
-// session's counters. PlayerRaw is the first Player's nonzero raw 8 at +0x10,
-// which no current state and no claim produces (R2-ENGINE-675).
+// secondTailKept is what a loaded campaign tail and its records held that a
+// SAVE writes back: the pair list (DIV-4306), the two Hall words after it
+// (R2-SESSION-384), which a SAVE takes from the session's counters, and the
+// client cells. Locations is read from older documents and dropped: a place's
+// 16 bytes are the catalogue's (R2-SESSION-032). PlayerRaw is the first
+// Player's nonzero raw 8 at +0x10, which no current state and no claim
+// produces (R2-ENGINE-675).
 type secondTailKept struct {
 	Pairs     [][2]uint32
 	PairTail  [2]uint32
 	Locations []secondKeptLocation `json:",omitempty"`
 	PlayerRaw []byte               `json:",omitempty"`
+	// Cells are the nine client cells, absent when all are empty.
+	Cells   []sav.SecondBuffer `json:",omitempty"`
+	Records *secondKeptRecords `json:",omitempty"`
 }
 
 type secondKeptLocation struct {
@@ -49,7 +53,7 @@ func (k *secondTailKept) clone() *secondTailKept {
 	if k == nil {
 		return nil
 	}
-	return &secondTailKept{Pairs: slices.Clone(k.Pairs), PairTail: k.PairTail, Locations: slices.Clone(k.Locations), PlayerRaw: slices.Clone(k.PlayerRaw)}
+	return &secondTailKept{Pairs: slices.Clone(k.Pairs), PairTail: k.PairTail, PlayerRaw: slices.Clone(k.PlayerRaw), Cells: cloneSecondCells(k.Cells), Records: k.Records.clone()}
 }
 
 // secondNewPairs is the pair list every original town holds, written when no
@@ -83,23 +87,10 @@ func (k *secondTailKept) withHall(time, events uint32) *secondTailKept {
 // new game's tail that withHall builds from the Hall words alone, so a loaded
 // new game holds the state the saved one did and a SAVE builds it again.
 func (k *secondTailKept) held() *secondTailKept {
-	if k != nil && len(k.Locations) == 0 && slices.Equal(k.Pairs, secondNewPairs) && k.PairTail != [2]uint32{} && !slices.ContainsFunc(k.PlayerRaw, func(b byte) bool { return b != 0 }) {
+	if k != nil && len(k.Cells) == 0 && k.Records == nil && slices.Equal(k.Pairs, secondNewPairs) && k.PairTail != [2]uint32{} && !slices.ContainsFunc(k.PlayerRaw, func(b byte) bool { return b != 0 }) {
 		return nil
 	}
 	return k.clone()
-}
-
-// raw is the 16 bytes the loaded tail held for the location, zero for one it
-// did not list.
-func (k *secondTailKept) raw(l currentSecondLocation) [16]byte {
-	if k != nil {
-		for _, kl := range k.Locations {
-			if kl.Kind == l.Kind && kl.ID == l.ID {
-				return kl.Raw
-			}
-		}
-	}
-	return [16]byte{}
 }
 
 const maxSecondAvailable = 130
@@ -131,6 +122,9 @@ func (c *currentSecondCampaign) UnmarshalJSON(raw []byte) error {
 	}
 	next := currentSecondCampaign{Current: fields.Current, Available: available, Room: fields.Room, Shop: fields.Shop, Party: fields.Party, Kept: fields.Kept, EntryTown: fields.EntryTown}
 	copy(next.Bank[:], bank)
+	if next.Kept != nil {
+		next.Kept.Locations = nil
+	}
 	if next.Aux, err = decodeSecondAux(fields.Aux); err != nil {
 		return err
 	}
@@ -172,8 +166,16 @@ func (c *currentSecondCampaign) validate() error {
 	if c.Kept != nil && len(c.Kept.PlayerRaw) != 0 && len(c.Kept.PlayerRaw) != 8 {
 		return fmt.Errorf("current second campaign keeps a %d-byte Player block", len(c.Kept.PlayerRaw))
 	}
-	if c.Kept != nil && (len(c.Kept.Pairs) > maxSecondAvailable || len(c.Kept.Locations) > maxSecondAvailable) {
+	if c.Kept != nil && (len(c.Kept.Pairs) > maxSecondAvailable) {
 		return fmt.Errorf("current second campaign keeps too many tail records")
+	}
+	if c.Kept != nil {
+		if err := validateSecondCells(c.Kept.Cells); err != nil {
+			return err
+		}
+		if err := c.Kept.Records.validate(); err != nil {
+			return err
+		}
 	}
 	if c.Shop != nil {
 		if err := c.Shop.validate(); err != nil {
@@ -200,21 +202,14 @@ func (c *currentSecondCampaign) validate() error {
 	if mission.Kind != 1 || !secondSaveMission(mission.ID) || c.Room != nil {
 		return fmt.Errorf("current second campaign requires a supported ordinary mission")
 	}
-	if mission.ID == 10 || mission.ID == 20 { // R2-SESSION-023, DIV-2633
-		if len(c.Available) != 1 || c.Available[0] != mission {
-			return fmt.Errorf("current second campaign requires the selected mission")
-		}
-	} else {
-		return c.validateOrdinaryAvailable()
-	}
-	return nil
+	return c.validateOrdinaryAvailable()
 }
 
 func secondSaveMission(id int) bool { return id > 0 && id < 128 }
 
 func (c *currentSecondCampaign) validateOrdinaryAvailable() error {
-	// R2-ENGINE-149, R2-ENGINE-330, DIV-2633: bank 775 zero, towns 1..3.
-	if c.Bank[775] != 0 || len(c.Available) == 0 || len(c.Available) > maxSecondAvailable {
+	// R2-ENGINE-418, DIV-2633: towns 1..3.
+	if len(c.Available) == 0 || len(c.Available) > maxSecondAvailable {
 		return fmt.Errorf("current second campaign requires bounded ordinary availability")
 	}
 	seen := make(map[currentSecondLocation]bool, len(c.Available))
@@ -232,18 +227,11 @@ func (c *currentSecondCampaign) validateOrdinaryAvailable() error {
 }
 
 func (c *currentSecondCampaign) validateTown() error {
-	// R2-ENGINE-231, R2-SESSION-077, DIV-2412, DIV-2633.
-	if c.Current == (currentSecondLocation{2, 2}) || c.Current == (currentSecondLocation{2, 3}) {
-		if c.Room == nil || *c.Room > secondTownShop {
-			return fmt.Errorf("current second campaign requires a quiet later town")
-		}
-		return c.validateOrdinaryAvailable()
+	// R2-ENGINE-418, DIV-2412, DIV-2633.
+	if c.Current.Kind != 2 || c.Room == nil || *c.Room > secondTownShop {
+		return fmt.Errorf("current second campaign requires a quiet town")
 	}
-	town, mission := (currentSecondLocation{2, 1}), (currentSecondLocation{1, 10})
-	if c.Current != town || c.Bank[768] != 10 || c.Room == nil || *c.Room > secondTownShop || len(c.Available) < 1 || len(c.Available) > 2 || c.Available[0] != town || len(c.Available) == 2 && c.Available[1] != mission {
-		return fmt.Errorf("current second campaign requires a quiet first town")
-	}
-	return nil
+	return c.validateOrdinaryAvailable()
 }
 
 func captureSecondCampaign(c *secondCampaign) *currentSecondCampaign {
@@ -348,8 +336,8 @@ func secondFileSession(sf *sav.File) (*currentSessionData, error) {
 	if err != nil {
 		return nil, err
 	}
-	current, ok := tail.CurrentLocation()
-	if !ok {
+	available := secondCatalogPlaces(tail.Locations)
+	if uint64(tail.Current) >= uint64(len(available)) {
 		return nil, fmt.Errorf("second-game save names no current location")
 	}
 	shop := newSecondShop()
@@ -358,19 +346,16 @@ func secondFileSession(sf *sav.File) (*currentSessionData, error) {
 			shop.records[l][k] = secondshop.Category(cell)
 		}
 	}
-	c := &currentSecondCampaign{Bank: tail.Bank, Current: currentSecondLocation{int(current.Kind), int(current.ID)},
+	c := &currentSecondCampaign{Bank: tail.Bank, Current: available[tail.Current], Available: available,
 		Shop: captureSecondShop(shop, nil), Kept: &secondTailKept{Pairs: slices.Clone(tail.Pairs), PairTail: tail.PairTail}}
-	if uint64(len(tail.Locations)) > maxSecondAvailable {
-		return nil, fmt.Errorf("second-game save holds %d locations", len(tail.Locations))
-	}
 	if player, err := sf.Walk(); err == nil && player != nil {
 		if raw := player.Raw["Raw10"]; len(raw) == 8 && slices.ContainsFunc(raw, func(b byte) bool { return b != 0 }) {
 			c.Kept.PlayerRaw = slices.Clone(raw)
 		}
 	}
-	for _, l := range tail.Locations {
-		c.Available = append(c.Available, currentSecondLocation{int(l.Kind), int(l.ID)})
-		c.Kept.Locations = append(c.Kept.Locations, secondKeptLocation{int(l.Kind), int(l.ID), l.Raw})
+	c.Kept.Cells = heldSecondCells(tail.Buffers)
+	if c.Kept.Records, err = secondLoadedRecords(sf, c.Current.Kind == placeTown); err != nil {
+		return nil, err
 	}
 	if c.Current.Kind == placeTown {
 		room := secondTownSquare

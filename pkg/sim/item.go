@@ -56,6 +56,9 @@ type ItemInstance struct {
 	WeightPresent   bool
 	SourceEquipment SourceEquipment
 	NativeRecord    *NativeItemRecord
+	// LoadedWord is the Item +0xe a second-game file held (R2-SESSION-314);
+	// no rule reads it and a merge keeps the held piece's.
+	LoadedWord uint16 `json:",omitempty"`
 }
 
 // NativeItemRecord travels with an unregistered item after its ordinary
@@ -382,13 +385,14 @@ type ItemStack struct {
 	WeightPresent   bool
 	SourceEquipment SourceEquipment
 	NativeRecord    *NativeItemRecord
+	LoadedWord      uint16 `json:",omitempty"`
 }
 
 // StackItem constructs a container cell without exposing the embedding detail
 // to callers that already have a complete instance.
 func StackItem(item ItemInstance, count uint32) ItemStack {
 	item = item.Clone()
-	return ItemStack{ObjectID: item.ObjectID, Code: item.Code, Kind: item.Kind, Effects: item.Effects, Price: item.Price, Count: count, Weight: item.Weight, WeightPresent: item.WeightPresent, SourceEquipment: item.SourceEquipment, NativeRecord: item.NativeRecord}
+	return ItemStack{ObjectID: item.ObjectID, Code: item.Code, Kind: item.Kind, Effects: item.Effects, Price: item.Price, Count: count, Weight: item.Weight, WeightPresent: item.WeightPresent, SourceEquipment: item.SourceEquipment, NativeRecord: item.NativeRecord, LoadedWord: item.LoadedWord}
 }
 
 // PlainStack is the compatibility constructor for code-only producers.
@@ -405,7 +409,7 @@ func (s ItemStack) Clone() ItemStack {
 
 // Instance returns the complete object represented by this cell.
 func (s ItemStack) Instance() ItemInstance {
-	return ItemInstance{ObjectID: s.ObjectID, Code: s.Code, Kind: s.Kind, Effects: append([]ItemEffect(nil), s.Effects...), Price: s.Price, Weight: s.Weight, WeightPresent: s.WeightPresent, SourceEquipment: s.SourceEquipment, NativeRecord: cloneNativeItemRecord(s.NativeRecord)}
+	return ItemInstance{ObjectID: s.ObjectID, Code: s.Code, Kind: s.Kind, Effects: append([]ItemEffect(nil), s.Effects...), Price: s.Price, Weight: s.Weight, WeightPresent: s.WeightPresent, SourceEquipment: s.SourceEquipment, NativeRecord: cloneNativeItemRecord(s.NativeRecord), LoadedWord: s.LoadedWord}
 }
 
 // StackStateEqual compares the complete persisted cell, including the stored

@@ -35,6 +35,7 @@ type Item struct {
 	Weight          int16
 	WeightPresent   bool
 	SourceEquipment sim.SourceEquipment
+	LoadedWord      uint16 `json:"-"`
 
 	Table    Table `json:"-"`
 	Row      int   `json:"-"`
@@ -46,7 +47,7 @@ type Item struct {
 
 func (i Item) Instance() sim.ItemInstance {
 	return sim.ItemInstance{ObjectID: i.ObjectID, Code: uint16(i.Code), Kind: i.Kind,
-		Effects: append([]sim.ItemEffect(nil), i.Effects...), Price: i.Price, Weight: i.Weight, WeightPresent: i.WeightPresent, SourceEquipment: i.SourceEquipment}
+		Effects: append([]sim.ItemEffect(nil), i.Effects...), Price: i.Price, Weight: i.Weight, WeightPresent: i.WeightPresent, SourceEquipment: i.SourceEquipment, LoadedWord: i.LoadedWord}
 }
 
 func (i Item) Clone() Item {

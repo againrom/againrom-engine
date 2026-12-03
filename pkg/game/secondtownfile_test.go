@@ -209,9 +209,9 @@ func TestSecondTownFileLoadKeepsEachCompanionsPack(t *testing.T) {
 	}
 }
 
-// The pair list, the two words after it and each location's 16 raw bytes
-// of a loaded tail are written back by the town SAVE and by the SAVE after
-// a LOAD of that file; a location the file did not list writes zero.
+// The pair list and the two words after it of a loaded tail are written back,
+// and each location's catalogue point is written, by the town SAVE and by the SAVE after
+// a LOAD of that file; a location the file did not list writes its catalogue point.
 func TestSecondTownTailWritesTheLoadedWords(t *testing.T) {
 	doc, err := sav.DecodeDocumentData(withoutEngineDocument(t, identityTownSave(t)))
 	if err != nil {
@@ -243,7 +243,7 @@ func TestSecondTownTailWritesTheLoadedWords(t *testing.T) {
 		}
 		g := got.SecondTail
 		if !slices.Equal(g.Pairs, tail.Pairs) || g.PairTail != tail.PairTail || len(g.Locations) != 4 ||
-			!slices.Equal(g.Locations[:3], tail.Locations) || g.Locations[3].Raw != ([16]byte{}) {
+			!slices.Equal(g.Locations[:3], tail.Locations) || g.Locations[3].Raw != raw16(457, 202) {
 			t.Fatalf("%s: pairs %v, words %#x, locations %+v", name, g.Pairs, g.PairTail, g.Locations)
 		}
 	}

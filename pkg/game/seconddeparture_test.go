@@ -184,7 +184,6 @@ func TestCurrentSecondLaterAdmissionIsAtomic(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, mutate := range []func(*currentSecondCampaign){
-		func(c *currentSecondCampaign) { c.Bank[775] = 1 },
 		func(c *currentSecondCampaign) { c.Current.ID = 30 },
 		func(c *currentSecondCampaign) { c.Available = append(c.Available, c.Available[1]) },
 	} {

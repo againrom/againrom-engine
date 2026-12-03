@@ -84,6 +84,9 @@ func checkArchiveContainerSpan(b []byte) error {
 		return fmt.Errorf("sav: container size %d outside archive bounds", len(b))
 	}
 	end := uint64(binary.LittleEndian.Uint32(b[4:]))
+	if p, ok := ProfileOf(b); ok && p.localHeader {
+		end = headerLen + uint64(binary.LittleEndian.Uint32(b[12:]))
+	}
 	if end < headerLen+4 || end > uint64(len(b)) {
 		return fmt.Errorf("sav: invalid archive blob extent %d", end)
 	}

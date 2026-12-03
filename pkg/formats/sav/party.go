@@ -190,6 +190,8 @@ type Piece struct {
 	// would corrupt the code's own shape field (ITEM-APPEAR-023).
 	Row   uint8
 	Stack uint16
+	// Word is +0xe under a profile with itemWord, else zero.
+	Word uint16
 
 	// Kind and Price are Item's concrete-kind byte and Token value. Effects
 	// preserves every supported record — class "Effect", state 0 — in archive
@@ -318,6 +320,9 @@ func (f *File) PartyWalk() ([]Character, *Record, error) {
 			}
 			continue
 		}
+		if f.profile().itemWord {
+			c.readItemWords(a)
+		}
 		c.Hero = hero != 0 && c.Key == hero
 		c.Basis = effective[a.Off]
 		if owner, known := owners[a.Off]; c.Basis == nil && known {
@@ -445,6 +450,19 @@ func actorCharacter(r *Record) (Character, error) {
 		c.Diary = diary
 	}
 	return c, nil
+}
+
+func (c *Character) readItemWords(r *Record) {
+	worn := 0
+	for _, site := range EquipmentFields() {
+		for _, ref := range r.Refs[site] {
+			c.Worn[worn].Word = uint16(ref.value("T0E"))
+			worn++
+		}
+	}
+	for i, ref := range r.Refs["Inventory"] {
+		c.Items[i].Word = uint16(ref.value("T0E"))
+	}
 }
 
 // piece reads one item record into the view above.

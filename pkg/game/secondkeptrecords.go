@@ -1,0 +1,292 @@
+package game
+
+import (
+	"encoding/binary"
+	"fmt"
+	"slices"
+
+	"againrom/pkg/data"
+	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
+)
+
+func secondCatalogAt(l currentSecondLocation) int {
+	return slices.IndexFunc(secondCatalog(), func(r WorldMapCatalogRecord) bool { return r.Kind == l.Kind && r.ID == l.ID })
+}
+
+// secondCatalogPlaces is the availability list a LOAD rebuilds: kind 1 takes
+// the mission of that ID and any other kind the town, a miss adds nothing and
+// a repeat keeps its first place (R2-SESSION-033).
+func secondCatalogPlaces(saved []sav.SecondLocation) []currentSecondLocation {
+	var out []currentSecondLocation
+	for _, l := range saved {
+		if l.ID > 0xffff {
+			continue
+		}
+		at := currentSecondLocation{placeTown, int(l.ID)}
+		if l.Kind == placeMission {
+			at.Kind = placeMission
+		}
+		if secondCatalogAt(at) >= 0 && !slices.Contains(out, at) {
+			out = append(out, at)
+		}
+	}
+	return out
+}
+
+// secondCatalogRaw is a place's 16 bytes: the empty rectangle at its
+// catalogue point (R2-SESSION-032, R2-SESSION-595), zero for a place a mod
+// adds.
+func secondCatalogRaw(l currentSecondLocation) (raw [16]byte) {
+	if at := secondCatalogAt(l); at >= 0 {
+		p := secondCatalog()[at].Point
+		for i, v := range []int{p[0], p[1], p[0], p[1]} {
+			binary.LittleEndian.PutUint32(raw[4*i:], uint32(v))
+		}
+	}
+	return raw
+}
+
+// maxSecondCellBytes bounds the client cells a campaign keeps.
+const maxSecondCellBytes = 1 << 20
+
+func heldSecondCells(cells [9]sav.SecondBuffer) []sav.SecondBuffer {
+	if !slices.ContainsFunc(cells[:], func(b sav.SecondBuffer) bool { return b.A != 0 || b.B != 0 || len(b.Data) != 0 }) {
+		return nil
+	}
+	return cloneSecondCells(cells[:])
+}
+
+func cloneSecondCells(cells []sav.SecondBuffer) []sav.SecondBuffer {
+	out := slices.Clone(cells)
+	for i := range out {
+		out[i].Data = slices.Clone(out[i].Data)
+	}
+	return out
+}
+
+func validateSecondCells(cells []sav.SecondBuffer) error {
+	total := 0
+	for _, c := range cells {
+		total += len(c.Data)
+	}
+	if len(cells) != 0 && len(cells) != 9 || total > maxSecondCellBytes {
+		return fmt.Errorf("current second campaign keeps %d client cells of %d bytes", len(cells), total)
+	}
+	return nil
+}
+
+// secondKeptRecords is what a loaded file's Player and Human records held
+// that no current state produces. A member is 0 for the hero, else the
+// identity word of his record.
+type secondKeptRecords struct {
+	// Preference is the preference bytes past the engine's 32.
+	Preference []byte `json:",omitempty"`
+	// Kills is the Player's own kill total and the grades it stood beside.
+	Kills *secondKeptKills `json:",omitempty"`
+	// Selected is a town file's selection; absent while none was loaded.
+	Selected *secondKeptSelection `json:",omitempty"`
+	Bags     []secondKeptBag      `json:",omitempty"`
+}
+
+type secondKeptKills struct {
+	Total  uint32
+	Grades [][2]uint16 `json:",omitempty"`
+}
+
+type secondKeptSelection struct{ Members []uint16 }
+
+// secondKeptBag is a bag's stored insert index and its stored weight less
+// the weight of its pieces: a bag operation adds and takes a piece's weight
+// alone (R2-ENGINE-402).
+type secondKeptBag struct {
+	Member        uint16
+	Index, Excess uint32
+}
+
+const maxSecondKeptRows = 8192
+
+func (k *secondKeptRecords) clone() *secondKeptRecords {
+	if k == nil {
+		return nil
+	}
+	out := &secondKeptRecords{Preference: slices.Clone(k.Preference), Bags: slices.Clone(k.Bags)}
+	if k.Kills != nil {
+		out.Kills = &secondKeptKills{Total: k.Kills.Total, Grades: slices.Clone(k.Kills.Grades)}
+	}
+	if k.Selected != nil {
+		out.Selected = &secondKeptSelection{Members: slices.Clone(k.Selected.Members)}
+	}
+	return out
+}
+
+func (k *secondKeptRecords) validate() error {
+	if k == nil {
+		return nil
+	}
+	if len(k.Preference) != 0 && len(k.Preference) != 4 || len(k.Bags) > maxSecondKeptRows ||
+		k.Kills != nil && len(k.Kills.Grades) > killGradeLen || k.Selected != nil && len(k.Selected.Members) > maxSecondKeptRows {
+		return fmt.Errorf("current second campaign keeps malformed record fields")
+	}
+	return nil
+}
+
+// counted is the kills the engine counts from the loaded grades alone.
+func (k *secondKeptKills) counted(table *mapload.Table) (kills uint32) {
+	for _, g := range k.Grades {
+		row := data.FindUnitByServerID(table.Units, int32(g[0]))
+		if row <= 0 {
+			continue
+		}
+		if typeID, _, ok := data.UnitKeyPair(table.Units.EntryParams(row)); !ok || !sim.InPersistBand(typeID) {
+			kills += uint32(g[1])
+		}
+	}
+	return kills
+}
+
+// secondLoadedRecords reads sf's first Player and, for a town file, its
+// members; nil when each field holds what the engine writes without it.
+func secondLoadedRecords(sf *sav.File, town bool) (*secondKeptRecords, error) {
+	player, err := sf.Walk()
+	if err != nil || player == nil {
+		return nil, nil
+	}
+	out := &secondKeptRecords{}
+	if raw := player.Raw["PRaw36"]; len(raw) == 36 && binary.LittleEndian.Uint32(raw[32:]) != 0xff {
+		out.Preference = slices.Clone(raw[32:])
+	}
+	kills := &secondKeptKills{Total: player.Value["F48"]}
+	if block := player.Raw[sav.KillGradeBlock]; len(block) == killGradeLen {
+		for id, g := range block {
+			if id != 0 && g != 0 {
+				kills.Grades = append(kills.Grades, [2]uint16{uint16(id), uint16(g)})
+			}
+		}
+	}
+	if kills.Total != 0 || len(kills.Grades) != 0 {
+		out.Kills = kills
+	}
+	if town {
+		var selected []int32
+		stated := false
+		if store, ok := sf.StateStore(); ok {
+			selected, stated = store.GetIntArray("Objects", "Selection")
+		}
+		if len(selected) > maxSecondKeptRows {
+			return nil, fmt.Errorf("second-game save selects %d actors", len(selected))
+		}
+		members := map[uint32]uint16{}
+		heroSelected := secondKeptSelection{}
+		seen := map[*sav.Record]bool{}
+		for _, a := range player.Refs["Actors"] {
+			if a.Class != "Human" || seen[a] {
+				continue
+			}
+			seen[a] = true
+			member := uint16(a.Value["U148"])
+			if hero := player.Value["Hero"]; hero != 0 && a.Value["Identity"] == hero {
+				member = 0
+				heroSelected.Members = []uint16{0}
+			} else if member == 0 {
+				continue
+			}
+			if key := a.Value["RuntimeID"]; key != 0 {
+				members[key] = member
+			}
+			out.keepMember(member, a)
+		}
+		out.Selected = &secondKeptSelection{}
+		for _, key := range selected {
+			if member, found := members[uint32(key)]; found {
+				out.Selected.Members = append(out.Selected.Members, member)
+			}
+		}
+		if !stated || slices.Equal(out.Selected.Members, heroSelected.Members) {
+			out.Selected = nil
+		}
+	}
+	if len(out.Preference) == 0 && out.Kills == nil && out.Selected == nil && len(out.Bags) == 0 {
+		return nil, nil
+	}
+	return out, out.validate()
+}
+
+// keepMember notes a member's bag fields.
+func (k *secondKeptRecords) keepMember(member uint16, a *sav.Record) {
+	if index, held := a.Value["Inventory1C"]; held {
+		var sum uint32
+		for _, it := range a.Refs["Inventory"] {
+			sum += uint32(int16(it.Value["F4A"])) * it.Value["F42"]
+		}
+		if excess := a.Value["Inventory20"] - sum; index != 0x7fff || excess != 0 {
+			k.Bags = append(k.Bags, secondKeptBag{member, index, excess})
+		}
+	}
+}
+
+func (c *currentSecondCampaign) keptRecords() *secondKeptRecords {
+	if c == nil || c.Kept == nil {
+		return nil
+	}
+	return c.Kept.Records
+}
+
+func (h *formHolding) keptRecords() *secondKeptRecords { return h.s.second.keptRecords() }
+
+// member is the kept member record i is; a mission's is the hero alone.
+func (h *formHolding) member(i int) (uint16, bool) {
+	if uint16(i+1) == h.hero {
+		return 0, true
+	}
+	if h.s.Mission != 0 || h.doc.Objects[i].Class != "Human" {
+		return 0, false
+	}
+	v, err := savedStructureValue(&h.doc.Objects[i], "U148")
+	return uint16(v), err == nil && uint16(v) != 0
+}
+
+func (h *formHolding) memberRecord(member uint16) int {
+	for i := range h.doc.Objects {
+		if m, ok := h.member(i); ok && m == member {
+			return i
+		}
+	}
+	return -1
+}
+
+func (h *formHolding) keptBag(i int) *secondKeptBag {
+	kept := h.keptRecords()
+	member, ok := h.member(i)
+	if kept == nil || !ok {
+		return nil
+	}
+	at := slices.IndexFunc(kept.Bags, func(b secondKeptBag) bool { return b.Member == member })
+	if at < 0 {
+		return nil
+	}
+	return &kept.Bags[at]
+}
+
+// secondBagIndex is a bag's insert index: the loaded one, which an insert or
+// a take leaves, else the constructor's, which appends (R2-SESSION-165).
+func secondBagIndex(h *formHolding, i int) (uint32, bool) {
+	if kept := h.keptBag(i); kept != nil {
+		return kept.Index, true
+	}
+	return 0x7fff, true
+}
+
+// secondItemWords writes each current item's +0xe to its record.
+func secondItemWords(h *formHolding) error {
+	for _, row := range h.items {
+		if row.Kind != 1 || row.Word == 0 || row.Object == 0 || int(row.Object) > len(h.doc.Objects) {
+			continue
+		}
+		if err := savedStructureSetValue(&h.doc.Objects[row.Object-1], "T0E", uint32(row.Word)); err != nil {
+			return err
+		}
+	}
+	return nil
+}

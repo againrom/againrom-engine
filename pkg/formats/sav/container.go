@@ -124,20 +124,24 @@ func Open(b []byte) (*File, error) {
 	blobEnd := binary.LittleEndian.Uint32(b[4:])
 	version := binary.LittleEndian.Uint32(b[8:])
 	blobBytes := binary.LittleEndian.Uint32(b[12:])
-	if version < MinVersion {
+	if version < MinVersion || profile.localHeader && int32(version) < int32(MinVersion) {
 		return nil, fmt.Errorf("sav: version %#08x is older than %#08x", version, MinVersion)
 	}
 	if blobEnd < headerLen+4 || int64(blobEnd) > int64(len(b)) {
 		return nil, fmt.Errorf("sav: blob ends at %d, outside a %d-byte file", blobEnd, len(b))
 	}
-	if blobBytes != blobEnd-headerLen {
+	if profile.localHeader {
+		if uint64(blobBytes) > uint64(len(b)-headerLen) {
+			return nil, fmt.Errorf("sav: blob length %d exceeds a %d-byte file", blobBytes, len(b))
+		}
+	} else if blobBytes != blobEnd-headerLen {
 		return nil, fmt.Errorf("sav: blob length %d disagrees with its end %d", blobBytes, blobEnd)
 	}
 	if int64(blobEnd)+labelLen > int64(len(b)) {
 		return nil, fmt.Errorf("sav: %d bytes leaves no room for the %d-byte label region after %d",
 			len(b), labelLen, blobEnd)
 	}
-	body, err := Decompress(b[headerLen:blobEnd])
+	body, err := Decompress(b[headerLen : headerLen+int(blobBytes)])
 	if err != nil {
 		return nil, err
 	}

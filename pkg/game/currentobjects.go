@@ -40,6 +40,7 @@ type currentOwnedObject struct {
 	Definition                    sim.SourceWeaponDefinition
 	DefinitionRow                 *uint8 `json:",omitempty"`
 	EffectsUnsupported            bool
+	Word                          uint16                 `json:",omitempty"`
 	IdentityPresent               *bool                  `json:",omitempty"`
 	IdentityAnchor                *uint32                `json:",omitempty"`
 	Item                          *sim.SavedItemObject   `json:",omitempty"`
@@ -62,7 +63,7 @@ type currentSpellRange struct {
 
 func currentItemPolicy(v sim.ItemStack, object uint16) currentOwnedObject {
 	row := currentOwnedObject{ID: v.ObjectID, Object: object, Kind: 1, WeightKnown: v.WeightPresent,
-		EquipmentKnown: v.SourceEquipment.Class != 0, Definition: v.SourceEquipment.Definition, EffectsUnsupported: v.SourceEquipment.EffectsUnsupported, NativeRecordKnown: v.NativeRecord != nil}
+		EquipmentKnown: v.SourceEquipment.Class != 0, Definition: v.SourceEquipment.Definition, EffectsUnsupported: v.SourceEquipment.EffectsUnsupported, NativeRecordKnown: v.NativeRecord != nil, Word: v.LoadedWord}
 	if v.SourceEquipment.Class == sim.SourceWeapon {
 		def := v.SourceEquipment.DefinitionRow
 		row.DefinitionRow = &def
@@ -110,7 +111,7 @@ func readCurrentItem(doc *sav.DocumentData, row currentOwnedObject, table *maplo
 			}
 		}
 	}
-	v.ID, v.Value.ObjectID = row.ID, row.ID
+	v.ID, v.Value.ObjectID, v.Value.LoadedWord = row.ID, row.ID, row.Word
 	if row.ID == 0 {
 		weightEdited := record.Class != 0 && !row.WeightKnown && v.Value.WeightPresent
 		if row.NativeRecordKnown || row.NativeRecordAnchor == nil || *row.NativeRecordAnchor != nativeItemAbsenceAnchor(doc, record, row.NativeRecordAnchorVersion) || weightEdited {

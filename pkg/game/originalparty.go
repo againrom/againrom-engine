@@ -847,7 +847,7 @@ func originalItemInstance(p sav.Piece, r *RestoredParty, tables ...*mapload.Tabl
 	if source.Class != 0 {
 		source.EffectsUnsupported = len(p.UnsupportedEffectStates) != 0
 	}
-	item := sim.ItemInstance{Code: p.Code, Kind: p.Kind, Effects: effects, Price: p.Price, Weight: p.Weight, WeightPresent: true, SourceEquipment: source}
+	item := sim.ItemInstance{Code: p.Code, Kind: p.Kind, Effects: effects, Price: p.Price, Weight: p.Weight, WeightPresent: true, SourceEquipment: source, LoadedWord: p.Word}
 	if len(tables) != 0 {
 		item = mapload.BindSourceItemDefinition(item, tables[0])
 	}

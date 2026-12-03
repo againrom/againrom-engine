@@ -555,7 +555,7 @@ func TestReleaseSecondTownSaveLossControls(t *testing.T) {
 	f, app := secondTownNew(t, false, false)
 	secondTownMutate(f)
 	raw := secondTownNamedSave(t, f, app, out, "Controls")
-	for _, loss := range []string{"bank short", "bank long", "bank absent", "bank overflow", "duplicate", "foreign", "missing list", "missing current", "foreign current", "stage", "room", "missing room", "game absent", "game wrong", "game unknown", "party absent", "city absent", "base absent", "program", "policy", "fog", "mission gold", "return", "pending", "options", "visual next", "difficulty range", "difficulty conflict"} {
+	for _, loss := range []string{"bank short", "bank long", "bank absent", "bank overflow", "duplicate", "foreign", "missing list", "missing current", "foreign current", "room", "missing room", "game absent", "game wrong", "game unknown", "party absent", "city absent", "base absent", "program", "policy", "fog", "mission gold", "return", "pending", "options", "visual next", "difficulty range", "difficulty conflict"} {
 		t.Run(loss, func(t *testing.T) {
 			changed := secondTownChangeJSON(t, raw, func(a map[string]any) {
 				s := a["Session"].(map[string]any)
@@ -572,15 +572,13 @@ func TestReleaseSecondTownSaveLossControls(t *testing.T) {
 				case "duplicate":
 					c["Available"] = append(c["Available"].([]any), map[string]any{"Kind": 2, "ID": 1})
 				case "foreign":
-					c["Available"] = append(c["Available"].([]any), map[string]any{"Kind": 1, "ID": 20})
+					c["Available"] = append(c["Available"].([]any), map[string]any{"Kind": 1, "ID": 200})
 				case "missing list":
 					delete(c, "Available")
 				case "missing current":
 					delete(c, "Current")
 				case "foreign current":
 					c["Current"] = map[string]any{"Kind": 2, "ID": 2}
-				case "stage":
-					c["Bank"].([]any)[768] = 20
 				case "room":
 					c["Room"] = 8
 				case "missing room":

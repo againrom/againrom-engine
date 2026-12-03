@@ -57,6 +57,12 @@ type Profile struct {
 	// pair list, the Scenario record and the nine client buffers
 	// (R2-SESSION-021), not the first game's campaign record.
 	scenarioTail bool
+	// localHeader is that LOAD compares the version signed, decodes the
+	// header's blob length and seeks the tail by its blob end, with no test
+	// of one against the other (R2-ENGINE-723).
+	localHeader bool
+	// itemWord is that LOAD reads an Item's +0xe (R2-SESSION-314).
+	itemWord bool
 	// form is how a SAVE turns an engine document into this profile's
 	// records; nil for the first game, whose records the engine writes.
 	form *documentForm
@@ -86,7 +92,7 @@ var FirstGame = &Profile{Magic: Magic, programmes: programmes, group: groupProgr
 // experiences (R2-ENGINE-320).
 var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgrammes(), group: groupProgramme,
 	cellLen: secondCellLen, cellTriggerAt: 0x34, cellFootprintAt: 0x2c, cellEmbeddedKeyAt: 0x3a, sessionLen: secondSessionLen, session: secondSessionLayout, leafState: true,
-	extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true, shortcutBytes: -1, scenarioTail: true, form: secondForm,
+	extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true, shortcutBytes: -1, scenarioTail: true, localHeader: true, itemWord: true, form: secondForm,
 	creatureSpells: secondCreatureSpells}
 
 // secondForm is the second game's records written from an engine document:

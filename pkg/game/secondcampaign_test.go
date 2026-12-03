@@ -313,79 +313,68 @@ func TestSecondCampaignLeaveBankAlgebraAndUnknownBoundary(t *testing.T) {
 		t.Fatal("unclaimed successor inferred")
 	}
 	c.current = partyPlace{kind: placeMission, id: 10}
+	c.available = append(c.available, c.current)
 	incoming[775] = 1
 	w.SetROM2ScenarioState(incoming)
-	if err := c.finish(10, w, w.Outcome() == sim.OutcomeWon); err == nil {
-		t.Fatal("unknown restored availability branch admitted")
+	if err := c.finish(10, w, w.Outcome() == sim.OutcomeWon); err != nil {
+		t.Fatal("restored availability branch refused", err)
 	}
 }
 
 func TestSecondCampaignUnclaimedVictoryRetainsPanel(t *testing.T) {
-	for _, restored := range []bool{false, true} {
-		t.Run(fmt.Sprint(restored), func(t *testing.T) {
-			f, app, _ := secondCampaignFixture(t, true)
-			c := newSecondCampaign()
-			// 128 is outside the bank, so no ordinary departure applies.
-			n := 128
-			if restored {
-				n = 10
-			}
-			c.current, c.available = partyPlace{kind: placeMission, id: n}, []partyPlace{{kind: 1, id: n}}
-			f.Town.second = c
-			w := secondGameScriptWorld(t, []sim.ScriptInstant{{Op: sim.ScriptInstantWin}}, []sim.ScriptTrigger{missionTrigger(3, 1, true, 0)})
-			if restored {
-				bank, _ := w.ROM2ScenarioState()
-				bank[775] = 1
-				w.SetROM2ScenarioState(bank)
-			}
-			mw, view := missionDriverFor(t, w, nil, nil)
-			mw.mission.table = readUnder(base.GameROM2, &mapload.Table{})
-			view.SetGameMenuContext(func() ui.GameMenuContext { return gameMenuContext(mw, true, "") })
-			ms := &Mission{Number: n, World: w}
-			advance := continueMission(frontTransitions{f}, n, ms, mw.advanceNotice)
-			f.live, f.liveMission = mw, n
-			if err := app.OpenMission(openPrepared(preparedMap{viewer: view, tick: mw.deterministicFrame, cadence: mw.setCadenceMode, advance: advance}, func() {})); err != nil {
+	f, app, _ := secondCampaignFixture(t, true)
+	c := newSecondCampaign()
+	// 128 is outside the bank, so no ordinary departure applies.
+	n := 128
+	c.current, c.available = partyPlace{kind: placeMission, id: n}, []partyPlace{{kind: 1, id: n}}
+	f.Town.second = c
+	w := secondGameScriptWorld(t, []sim.ScriptInstant{{Op: sim.ScriptInstantWin}}, []sim.ScriptTrigger{missionTrigger(3, 1, true, 0)})
+	mw, view := missionDriverFor(t, w, nil, nil)
+	mw.mission.table = readUnder(base.GameROM2, &mapload.Table{})
+	view.SetGameMenuContext(func() ui.GameMenuContext { return gameMenuContext(mw, true, "") })
+	ms := &Mission{Number: n, World: w}
+	advance := continueMission(frontTransitions{f}, n, ms, mw.advanceNotice)
+	f.live, f.liveMission = mw, n
+	if err := app.OpenMission(openPrepared(preparedMap{viewer: view, tick: mw.deterministicFrame, cadence: mw.setCadenceMode, advance: advance}, func() {})); err != nil {
+		t.Fatal(err)
+	}
+	for ticks := 0; ticks < 32 && !mw.mission.open; ticks++ {
+		if err := app.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !mw.mission.open || mw.mission.kind != ui.NoticeSuccess {
+		t.Fatal("fixture victory did not reach production panel")
+	}
+	before := w.Hash()
+	for presses := 0; presses < 2; presses++ {
+		if err := app.HeadlessActivate("notice"); err != nil {
+			t.Fatal(err)
+		}
+		if app.Screen() != ui.ScreenMap || !mw.mission.open || mw.mission.kind != ui.NoticeSuccess || c.current.id != n || c.bank[906] != 0 || w.Hash() != before || app.HeadlessMessage() == "" {
+			t.Fatalf("unclaimed victory state: screen=%v open=%v kind=%v current=%v completed=%d hash=%v message=%q", app.Screen(), mw.mission.open, mw.mission.kind, c.current, c.bank[906], w.Hash() == before, app.HeadlessMessage())
+		}
+		if lines := view.MessageLines(); len(lines) == 0 || !strings.Contains(lines[len(lines)-1].Text, "unavailable") && !strings.Contains(lines[len(lines)-1].Text, "bank775") {
+			t.Fatalf("continuation refusal absent from visible message line: %+v", lines)
+		}
+	}
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	if mw.mission.open || !mw.mission.delayedVictory || mw.mission.victoryTaken || c.current.id != n || c.bank[906] != 0 {
+		t.Fatal("Continue completed or retained the unclaimed victory panel")
+	}
+	for attempts := 0; attempts < 2; attempts++ {
+		if err := app.HeadlessKey("escape"); err != nil {
+			t.Fatal(err)
+		}
+		for _, action := range []string{"end", "victory"} {
+			if err := app.HeadlessGameMenuAction(action); err != nil {
 				t.Fatal(err)
 			}
-			for ticks := 0; ticks < 32 && !mw.mission.open; ticks++ {
-				if err := app.HeadlessStep(); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if !mw.mission.open || mw.mission.kind != ui.NoticeSuccess {
-				t.Fatal("fixture victory did not reach production panel")
-			}
-			before := w.Hash()
-			for presses := 0; presses < 2; presses++ {
-				if err := app.HeadlessActivate("notice"); err != nil {
-					t.Fatal(err)
-				}
-				if app.Screen() != ui.ScreenMap || !mw.mission.open || mw.mission.kind != ui.NoticeSuccess || c.current.id != n || c.bank[906] != 0 || w.Hash() != before || app.HeadlessMessage() == "" {
-					t.Fatalf("unclaimed victory state: screen=%v open=%v kind=%v current=%v completed=%d hash=%v message=%q", app.Screen(), mw.mission.open, mw.mission.kind, c.current, c.bank[906], w.Hash() == before, app.HeadlessMessage())
-				}
-				if lines := view.MessageLines(); len(lines) == 0 || !strings.Contains(lines[len(lines)-1].Text, "unavailable") && !strings.Contains(lines[len(lines)-1].Text, "bank775") {
-					t.Fatalf("continuation refusal absent from visible message line: %+v", lines)
-				}
-			}
-			if err := app.HeadlessKey("escape"); err != nil {
-				t.Fatal(err)
-			}
-			if mw.mission.open || !mw.mission.delayedVictory || mw.mission.victoryTaken || c.current.id != n || c.bank[906] != 0 {
-				t.Fatal("Continue completed or retained the unclaimed victory panel")
-			}
-			for attempts := 0; attempts < 2; attempts++ {
-				if err := app.HeadlessKey("escape"); err != nil {
-					t.Fatal(err)
-				}
-				for _, action := range []string{"end", "victory"} {
-					if err := app.HeadlessGameMenuAction(action); err != nil {
-						t.Fatal(err)
-					}
-				}
-				if app.Screen() != ui.ScreenMap || !mw.mission.delayedVictory || mw.mission.victoryTaken || c.current.id != n || c.bank[906] != 0 || app.HeadlessMessage() == "" {
-					t.Fatal("refused End Quest Victory consumed completion or campaign state")
-				}
-			}
-		})
+		}
+		if app.Screen() != ui.ScreenMap || !mw.mission.delayedVictory || mw.mission.victoryTaken || c.current.id != n || c.bank[906] != 0 || app.HeadlessMessage() == "" {
+			t.Fatal("refused End Quest Victory consumed completion or campaign state")
+		}
 	}
 }

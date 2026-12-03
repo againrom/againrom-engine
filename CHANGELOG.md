@@ -19,6 +19,9 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] Loading an original town save and saving it again now keeps the pack's order mark and weight, each item's stored word, the kill total, the automatic-casting byte, the selection, the hotkey cells and the map points of the places.
+- [ROM2] A town save whose list of places repeats a place, names an unknown one or holds another early order now loads with the places the original shows; before, it was refused.
+- [ROM2] A campaign whose save asks for the full list of places now continues after a victory; before, the victory was refused.
 - [ROM1] Saving during a walk now keeps the unit's route refresh counts in the save, and loading a plain first-game save continues a walk with the saved counts; a chasing unit's counts are still left out. A waiting unit now counts each pass even without a queued step.
 - [ROM1] Loading a plain first-game save with an active Retreat order now resumes the retreat when the group is active, the unit has an owner and its saved order is in a supported state. Waiting for a step or for petrification to end no longer advances the Retreat retry count.
 - [ROM2] Inns on maps can offer parcels and escorts. Bring the delivery within four cells of its destination, then return to the giving inn to collect gold, an item or skill training. Your quest survives a save and load.
