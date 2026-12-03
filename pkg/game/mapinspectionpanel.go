@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"image"
+	"slices"
 	"strconv"
 
 	"againrom/pkg/formats/alm"
@@ -45,10 +46,10 @@ func armTriggers(sc alm.Script, opcode uint32, reasoned bool) []int {
 }
 
 // winNodes counts the action nodes that run instant 4.
-func winNodes(sc alm.Script) int {
+func (r *editRow) winNodes(sc alm.Script) int {
 	n := 0
 	for _, a := range sc.Actions {
-		if a.Opcode == scriptOpWin {
+		if slices.Contains(r.winOpcodes, a.Opcode) {
 			n++
 		}
 	}
@@ -63,11 +64,7 @@ func (c *mapCheck) victory() []mapHit {
 	if c.scriptErr != nil {
 		return nil
 	}
-	if count := rowFor(c.model).winCount; count != nil {
-		if count(c.script) > 0 {
-			return nil
-		}
-	} else if len(armTriggers(c.script, scriptOpWin, false)) > 0 {
+	if rowFor(c.model).winNodes(c.script) > 0 || len(armTriggers(c.script, scriptOpWin, false)) > 0 {
 		return nil
 	}
 	return []mapHit{{Text: "nothing wins this map: " + c.tail(ui.RuleVictory,
@@ -129,15 +126,18 @@ func (s *mapInspectionEdits) MapFacts() ui.InspectionMapFacts {
 	return f
 }
 
+const (
+	shortDescription = iota
+	blockDescription
+)
+
 func mapFacts(m *alm.Map, err error, r *editRow) ui.InspectionMapFacts {
 	if err != nil {
 		return ui.InspectionMapFacts{}
 	}
-	f := ui.InspectionMapFacts{Name: alm.MapNameText.Decode([]byte(m.Name)), Description: m.Description, Mode: m.Meta.Word70,
+	descriptions := [...]string{shortDescription: m.Description, blockDescription: m.DescriptionBlock}
+	f := ui.InspectionMapFacts{Name: alm.MapNameText.Decode([]byte(m.Name)), Description: descriptions[r.descriptionField], Mode: m.Meta.Word70,
 		Players: len(m.Groups), Sides: mapSides(m.Groups)}
-	if r.description != nil {
-		f.Description = r.description(m)
-	}
 	for _, d := range mapload.DropCells(m) {
 		f.Drops = append(f.Drops, image.Pt(int(d.X), int(d.Y)))
 	}
@@ -145,9 +145,7 @@ func mapFacts(m *alm.Map, err error, r *editRow) ui.InspectionMapFacts {
 	if err != nil {
 		return f
 	}
-	if r.winCount != nil {
-		f.WinNodes = r.winCount(sc)
-	}
+	f.WinNodes = r.winNodes(sc)
 	for _, i := range armTriggers(sc, scriptOpWin, false) {
 		f.Wins = append(f.Wins, sc.Triggers[i].Name)
 	}

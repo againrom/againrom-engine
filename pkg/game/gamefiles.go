@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"image"
 	"image/color"
 
@@ -9,6 +10,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/databin"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/render/menu"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -18,7 +20,9 @@ import (
 // differently, each a value the one body calls. The last three are handed to
 // the definition table for the placement decoder.
 type gameFiles struct {
-	hover ui.HoverProfile
+	heroLabelSpeakers   []int64
+	testMissionRefusals map[string]error
+	hover               ui.HoverProfile
 	// dollSounds state how the mission inventory decides a figure change and
 	// the sfx.res members it plays; empty sources stay silent.
 	dollSounds     dollSoundProfile
@@ -229,6 +233,7 @@ func (g *gameFiles) spellcasterValue(value, maxMana int32, spells uint32, person
 const terrainCostsAddress = worldPrefix + "data/map.reg"
 
 var firstGameFiles = gameFiles{
+	heroLabelSpeakers: []int64{21, 22, 23, 24, 25, 26},
 	editorTables:      firstEditorTables,
 	choiceCatalogs:    firstChoiceCatalogs,
 	hire:              &tavernHires,
@@ -284,6 +289,7 @@ var secondGameMenu = ui.GameMenuProfile{Rows: ui.SecondGameMenuRows, TownRootPan
 	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, WindowsCloseMenu: true, EndQuestFocus: 1, AbortGameFocus: 2}
 
 var secondGameFiles = gameFiles{
+	testMissionRefusals:  map[string]error{mod.MissionGuest: errors.New("Test play plays first-game maps only: this campaign has no guest missions")},
 	characters:           secondCharacterFiles,
 	catalogPalettes:      true,
 	editorTables:         secondEditorTables,

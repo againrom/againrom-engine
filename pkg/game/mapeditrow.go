@@ -36,12 +36,10 @@ type editRow struct {
 	fieldKinds kindSet
 	// stockOwner is the kind of the record that owns a stock on this format's
 	// map, and stockWord the refusal for any other kind selected.
-	stockOwner ui.RecordKind
-	// stockKind is the kind of the stock record, and stockLinkAt the offset
-	// in the owner record of its 1-based link to the stock; 0: the stock
-	// names its owner by id only.
+	stockOwner    ui.RecordKind
 	stockKind     ui.RecordKind
-	stockLinkAt   int
+	stockLinks    []int
+	stockChecks   []stockCheck
 	stockWord     string
 	stockMadeWord string // the message after the stock is made
 	unitNoRowWord string
@@ -50,8 +48,8 @@ type editRow struct {
 	unitNoRowKeys []unitKeyField
 	// unitBookWord is the word the unit window states for the unit's spell
 	// book and maximum mana and the refusal of a book edit; "" offers both.
-	unitBookWord  string
-	structureName func(*MapInspector, alm.Object) string
+	unitBookWord    string
+	structureLabels []structureLabel
 	// newSteps are the keys of a new record the palettes offer; nil: all.
 	newSteps map[string]bool
 	// groups says what a unit's group number is unique within: the map, or
@@ -71,53 +69,43 @@ type editRow struct {
 	// trapWord words a trap's view from its spell, power, source and target;
 	// "" words it from the kinds its mode names.
 	trapWord string
-	// manyValues: one new record takes several values; off, a sack still
-	// takes its items and a type-9 record its template and spell.
-	manyValues bool
 	// scriptRefusal, undecoded and unstated are the words of the narrower
 	// script write: an edit writes a node's label and texts, the operation
 	// and parameter words of a decoded node, or moves a trigger; unstated
 	// refuses an operation whose slots no claim states. "" scriptRefusal: a
 	// script node or trigger takes every field edit.
 	scriptRefusal, undecoded, unstated string
-	// kindSource is the install table whose rows name the structure kinds a
-	// structure takes.
-	kindSource kindSource
-	// rulesHeld says which rules of the map report run, by the rule's Second
-	// flag; nil: every rule.
-	rulesHeld map[bool]bool
+	structureTable                     structureTable
+	reportRules                        map[string]bool
 	// outcomes are the rules whose outcome in the game differs from the first
 	// game's, by rule id.
 	outcomes map[string]ruleOutcome
 	// testMission is the kind of mission row the test mod plays the map under;
 	// a guest mission is refused by a campaign that has no guest missions.
-	testMission string
+	testMission missionPlan
 	// testNoteWord is the word added to the line a test play answers when the
 	// map declares no party and the party window stays off; "": none.
 	testNoteWord string
 	// overrides are the rows of a unit's override section; nil: no section.
 	overrides *overrideSet
 	// seams are the optional host seams the editor may use; nil: all.
-	seams []reflect.Type
-	// placeCopies are the kinds a new record is made by copying a record the
-	// map holds; for the others it is built from the roster and the kind tables.
-	placeCopies []ui.RecordKind
+	seams            []reflect.Type
+	placementSources map[ui.RecordKind][]placementSource
+	unitDefaults     []string
+	minTemplateUnits int
+	unitRefusals     map[mapload.UnitKind]string
 	// centre is the fraction of its cell a placed record sits at; 0: the
 	// fraction the caller gives.
 	centre uint32
 	// admissions are the format's cell admission rows; nil: the shared ones.
 	admissions map[admissionKey]cellAdmission
-	// The inspection of the first game's authoring model.
-	unitWindow bool
 	// bag is how the unit window lists and writes the unit's sack; nil: no bag.
-	bag *bagCodec
-	// templated are the kinds whose lines show the overrides of their
-	// definition; setKinds are the kinds whose cell spells group into sets and
-	// go with their object.
-	templated, setKinds []ui.RecordKind
-	playerRecords       bool // the Players window lists the player's fields, not a raw record
-	structureOwner      bool // a structure record has an owner field
-	storedKeys          bool // each record has a key the model keeps
+	bag             *bagCodec
+	unitParts       []unitFieldPart
+	identityKeys    map[string]bool
+	spellSetMembers []ui.RecordKind
+	castOwners      []mapedit.Kind
+	stockChoices    []stockChoice
 	// messages is where the map's pages and messages are kept. scopesOff are
 	// the workspace scopes the row leaves off; nil: none.
 	messages  messageStore
@@ -142,13 +130,9 @@ type editRow struct {
 	// panelWords are the words of the panel's lines for a map with no win and
 	// no lose rule, "victory.none" and "defeat.none"; absent: the first
 	// game's.
-	panelWords map[string]string
-	// description reads the description the panel shows; nil: the first 64
-	// bytes of the type-0 description.
-	description func(*alm.Map) string
-	// winCount counts the nodes that win the map, whoever runs them; nil: a
-	// map is won only when a trigger names an action 4.
-	winCount func(alm.Script) int
+	panelWords       map[string]string
+	descriptionField int
+	winOpcodes       []uint32
 	// loseReasonMin is the lowest first parameter with which an action 5
 	// loses the map; 0: any.
 	loseReasonMin int32
@@ -179,7 +163,10 @@ type sheetWords struct{ head, scaling string }
 
 // bagCodec names the unit's item keys and the optional stock fields for
 // a recipe link and a worn mark.
-type bagCodec struct{ prefix, recipeField, wornField string }
+type bagCodec struct {
+	prefix, recipeField, wornField string
+	stockRefusals                  map[stockPlacement]string
+}
 
 // secondPanelWords is the word of the Map panel line a second-game map adds.
 var secondPanelWords = struct{ reads, victoryNone, defeatNone, defeatSome string }{
@@ -204,33 +191,51 @@ var firstHeroRoles = []heroRole{
 // editRows is the one table of rows, keyed by the map's format.
 var editRows = map[alm.Format]*editRow{
 	alm.FirstFormat: {
-		manyValues: true,
+		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {definitionUnit}, ui.KindStructure: {rosterStructure}},
+		unitDefaults:     []string{"identity"},
 		adds: []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer,
 			ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition},
-		stockOwner: ui.KindUnit, stockKind: ui.KindStock, stockLinkAt: 0x18, stockWord: "editor.stock.selectunit", stockMadeWord: "editor.stock.created",
-		unitNoRowWord: "editor.unit.nodef",
-		unitNoRowKeys: []unitKeyField{unitKeyDef, unitKeyClass},
-		kindSource:    kindsOfClasses,
-		testMission:   mod.MissionGuest,
-		loseSlot:      partySlot,
-		unitWindow:    true, bag: &bagCodec{prefix: "carry", recipeField: bagRecipe, wornField: "use"}, templated: []ui.RecordKind{ui.KindUnit}, overrides: firstOverrides, setKinds: []ui.RecordKind{ui.KindEnchantment}, playerRecords: true, structureOwner: true, storedKeys: true,
-		marks: mapload.FirstMarks, heroRoles: firstHeroRoles, heightZero: ui.HeightLabelZero,
+		stockOwner: ui.KindUnit, stockKind: ui.KindStock, stockLinks: []int{alm.UnitLoot}, stockWord: "editor.stock.selectunit", stockMadeWord: "editor.stock.created",
+		stockChecks: []stockCheck{{firstID: 1, leastOwners: 1, mostOwners: 1, mostPrior: math.MaxInt,
+			text: "stock owner unit id %[1]d resolves to %[2]d placed units; its inventory has no unique actor"}},
+		unitNoRowWord:    "editor.unit.nodef",
+		unitNoRowKeys:    []unitKeyField{unitKeyDef, unitKeyClass},
+		structureTable:   structureClasses,
+		descriptionField: shortDescription,
+		testMission:      missionPlan{kind: mod.MissionGuest, candidates: []missionCandidate{guestOfTown}},
+		loseSlot:         partySlot,
+		bag:              &bagCodec{prefix: "carry", recipeField: bagRecipe, wornField: "use", stockRefusals: humanStockRefusals},
+		unitParts:        []unitFieldPart{unitDefinition, unitRecordFields, unitName, unitSpeakerKeys, unitEquipment, unitBag, unitDrops},
+		identityKeys:     unitKeyFields,
+		overrides:        firstOverrides,
+		spellSetMembers:  []ui.RecordKind{ui.KindEnchantment},
+		castOwners:       []mapedit.Kind{mapedit.KindUnit, mapedit.KindStructure},
+		stockChoices:     []stockChoice{duplicateStockItem},
+		marks:            mapload.FirstMarks, heroRoles: firstHeroRoles, heightZero: ui.HeightLabelZero,
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
 			fresh: newMessagePage, markup: true, firstPage: "title.txt", name: missionPageNamed},
 	},
 	alm.SecondFormat: {
-		moves: placedKinds,
+		moves:        placedKinds,
+		stockChoices: []stockChoice{currentStockItem},
 		// A new node holds zero in the words no compiler read names
 		// (R2-ENGINE-1728); a new trigger is the first game's 184 bytes. A
 		// type-9 record is the cell move its field table admits.
 		// The palette lists the units, structures and sacks of the catalog and
 		// the type-9 cell records the format's field table admits; a trigger
 		// and its nodes are added through the script routes.
-		adds:        []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer, ui.KindMessage},
-		addsBeyond:  kindSet{ui.KindTrigger: true, ui.KindAction: true, ui.KindCondition: true},
-		rulesHeld:   map[bool]bool{true: true},
-		placeCopies: []ui.RecordKind{ui.KindUnit, ui.KindStructure},
+		adds:       []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStructure, ui.KindSack, ui.KindPlayer, ui.KindMessage},
+		addsBeyond: kindSet{ui.KindTrigger: true, ui.KindAction: true, ui.KindCondition: true},
+		reportRules: map[string]bool{
+			"terrain-planes": true, ruleTextsFolder: true, ruleMapDecode: true, "mission-build": true,
+			"record-outside": true, "script-reference": true, "owner-slot": true, "item-code": true,
+			"structure-kind": true, "global-undeclared": true, "unit-terrain": true, "unit-owner": true,
+			"structure-overlap": true, "structure-border": true, ui.RuleVictory: true, "stock-link": true,
+		},
+		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {matchingRecord, definitionUnit}, ui.KindStructure: {matchingRecord}},
+		minTemplateUnits: 1,
+		unitRefusals:     map[mapload.UnitKind]string{mapload.UnitPerson: "editor.map.secondnewperson"},
 		// The game skips a unit of an unresolved owner with a log line, keeps
 		// a structure of one, moves a unit in the band to the nearest inner
 		// cell and tests it there, and reads a structure in the band; its
@@ -263,18 +268,16 @@ var editRows = map[alm.Format]*editRow{
 		// A trigger's 184 bytes are the first game's fields (R2-ENGINE-1316).
 		fieldKinds: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindStock: true, ui.KindShopStock: true, ui.KindPlayer: true, ui.KindTrigger: true, ui.KindEnchantment: true},
 		stockOwner: ui.KindStructure, stockKind: ui.KindShopStock, stockWord: "editor.stock.selectshop", stockMadeWord: "editor.stock.createdshop",
-		unitNoRowWord:  "editor.unit.norow",
-		unitNoRowKeys:  []unitKeyField{unitKeyServer},
-		structureName:  (*MapInspector).structureCatalogLine,
-		playerRecords:  true,
-		structureOwner: true,
-		unitWindow:     true,
+		stockChecks: []stockCheck{
+			{leastOwners: 1, mostOwners: math.MaxInt, mostPrior: math.MaxInt, text: "the stock entry names id %[1]d, which no Shop carries; the game ignores the entry and the file keeps it"},
+			{mostOwners: math.MaxInt, mostPrior: 0, text: "the stock entry repeats the id %[1]d of an earlier entry; the game reads the first entry only"},
+		},
+		unitNoRowWord:   "editor.unit.norow",
+		unitNoRowKeys:   []unitKeyField{unitKeyServer},
+		structureLabels: []structureLabel{{named: "editor.structure.row", missing: "editor.structure.norow"}},
 		// Every item of the unit's sack is in the bag; the sack's recipe link
 		// has no claim for this game, so the bag shows none.
-		bag: &bagCodec{prefix: "carry"},
-		// A new record's extra values are set as fields once its add call is
-		// done; each record keeps a byte-offset key across edits.
-		manyValues: true, storedKeys: true,
+		bag: &bagCodec{prefix: "carry"}, unitParts: []unitFieldPart{unitRecordFields, unitBag},
 		refusal: "editor.map.secondtool", undecoded: "editor.map.secondundecoded",
 		unstated: "editor.map.secondunstated",
 		// A new player takes the roster's defaults; a type-9 record takes the
@@ -298,9 +301,9 @@ var editRows = map[alm.Format]*editRow{
 		sceneryLabel: "editor.second.scenery", sceneryDetail: "editor.second.scenery.detail",
 		// The mode-below-4 arm reads no mode bit; the spell picks the
 		// entering unit or the target cell (R2-ENGINE-1698).
-		trapWord:    "editor.cast.secondtrap",
-		kindSource:  kindsOfBuildings,
-		testMission: mod.MissionReplace,
+		trapWord:       "editor.cast.secondtrap",
+		structureTable: buildingRows,
+		testMission:    missionPlan{kind: mod.MissionReplace, candidates: []missionCandidate{sourceOfCampaign, firstOfCampaign}},
 		seams: []reflect.Type{
 			reflect.TypeFor[ui.InspectionChecker](), reflect.TypeFor[ui.InspectionErrorSave](), reflect.TypeFor[ui.InspectionTestPlay](),
 			reflect.TypeFor[ui.InspectionSaveFolder](), reflect.TypeFor[ui.InspectionInPlace](),
@@ -328,12 +331,7 @@ var editRows = map[alm.Format]*editRow{
 		// quest.txt (R2-ENGINE-049, R2-ENGINE-047); event IDs 250, 253, 254
 		// and 255 open no event section (R2-ENGINE-050).
 		messages: messageStore{
-			file: func(mission int) textAddress {
-				if mission > 0 {
-					return missionTextSource.at(mission)
-				}
-				return questTextSource.at()
-			},
+			files:   missionTextFiles{{min: 1, source: missionTextSource}, {min: math.MinInt, source: questTextSource}},
 			message: "event%d", label: "event%d", reserved: []uint32{250, 253, 254, 255}, name: sectionKeyNamed,
 		},
 		// The map's name and description are the panel's, not a prompt.
@@ -362,7 +360,7 @@ var editRows = map[alm.Format]*editRow{
 		panelReads: secondPanelWords.reads,
 		panelWords: map[string]string{"victory.none": secondPanelWords.victoryNone, "defeat.none": secondPanelWords.defeatNone,
 			"defeat.some": secondPanelWords.defeatSome},
-		description: func(m *alm.Map) string { return m.DescriptionBlock }, winCount: winNodes, loseReasonMin: 1,
+		descriptionField: blockDescription, winOpcodes: []uint32{scriptOpWin}, loseReasonMin: 1,
 		addTexts: map[addOp]string{addLoseUnit: "add: the death of a unit loses"},
 	},
 }
@@ -396,45 +394,6 @@ func (r *editRow) unitNoRowID(u alm.Unit) int64 {
 	return id
 }
 
-// kindSource is the install table that names the structure kinds of a format.
-type kindSource int
-
-const (
-	kindsOfClasses kindSource = iota
-	kindsOfBuildings
-)
-
-// hasKindTable says the install holds the table the row's kinds are named by.
-func (r *editRow) hasKindTable(x *MapInspector) bool {
-	if r.kindSource == kindsOfBuildings {
-		return x.table != nil
-	}
-	return x.structures != nil
-}
-
-// checkStructureKind refuses a structure kind the row's table does not name.
-func (r *editRow) checkStructureKind(x *MapInspector, kind int64) error {
-	if r.kindSource == kindsOfBuildings {
-		if _, _, ok := mapload.BuildingName(x.table, uint32(kind)); !ok || kind > math.MaxUint8 {
-			return wordErr("editor.err.structurekind", kind)
-		}
-		return nil
-	}
-	return x.checkStructureKind(kind)
-}
-
-// placesByCopy says a new record of kind k is made from a record the map holds.
-func (r *editRow) placesByCopy(k ui.RecordKind) bool { return slices.Contains(r.placeCopies, k) }
-
-// hasTemplate says a record of kind k shows the overrides of its definition.
-func (r *editRow) hasTemplate(k ui.RecordKind) bool { return slices.Contains(r.templated, k) }
-
-// groupsSpells says the cell spells of kind k group into sets.
-func (r *editRow) groupsSpells(k ui.RecordKind) bool { return slices.Contains(r.setKinds, k) }
-
-// holdsRule says the row's report runs rule.
-func (r *editRow) holdsRule(rule mapRule) bool { return r.rulesHeld == nil || r.rulesHeld[rule.Second] }
-
 // placedKinds are the records the second game's palettes place: units,
 // structures and ground sacks.
 var placedKinds = kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true}
@@ -457,7 +416,7 @@ func (r *editRow) narrowScripts() bool { return r.scriptRefusal != "" }
 
 // pageFiles: the map's pages are files beside it, not sections of an install
 // text file.
-func (r *editRow) pageFiles() bool { return r.messages.file == nil }
+func (r *editRow) pageFiles() bool { return len(r.messages.files) == 0 }
 
 // offersAdd reports whether a clone, an add or a check of a new record of
 // kind is in the row.

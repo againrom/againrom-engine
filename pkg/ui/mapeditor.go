@@ -69,6 +69,7 @@ type InspectionDocument struct {
 	Source, Name  string
 	Width, Height int
 	Records       []InspectionRecord
+	HeroRoles     map[int64]string
 	AddedRecord   RecordRef
 	SourceBytes   []byte // exact current model bytes, not a re-encoded map
 	ScriptNotice  string

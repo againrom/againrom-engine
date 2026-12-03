@@ -5,6 +5,7 @@ import (
 
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/ui"
 )
 
 // fromTemplate places a record on cell of the map m as a copy of the
@@ -19,38 +20,86 @@ func (s *mapInspectionEdits) fromTemplate(m *mapedit.Editor, k mapedit.Kind, tem
 	return m.CloneRecord(k, template, nx, ny)
 }
 
-// unitFromTemplate adds a unit who is id: a copy of a unit of the map who is
-// id, owned by the map's second roster slot when it has one; where the map
-// holds none, a new record of that definition.
-func (s *mapInspectionEdits) unitFromTemplate(m *mapedit.Editor, cell image.Point, id mapload.Identity) (int, error) {
-	view, err := m.Map()
-	if err != nil {
-		return -1, err
-	}
-	for i, u := range view.Units {
-		if got, _, ok := mapload.IdentifyAt(u, s.inspector.table, s.mission()); !ok || got != id {
-			continue
+type placementSource int
+
+const (
+	matchingRecord placementSource = iota
+	definitionUnit
+	rosterStructure
+)
+
+func (s *mapInspectionEdits) placeRecord(m *mapedit.Editor, cell image.Point, kind ui.RecordKind, value int64, id mapload.Identity) (bool, error) {
+	k := editKinds[kind]
+	for _, source := range rowFor(m).placementSources[kind] {
+		var index int
+		var err error
+		switch source {
+		case matchingRecord:
+			index, err = s.matchingTemplate(m, k, cell, value, id)
+			if index < 0 && err == nil {
+				continue
+			}
+		case definitionUnit:
+			index, err = s.addNewUnit(m, cell, id)
+			if err == nil {
+				for _, field := range rowFor(m).unitDefaults {
+					if _, err = s.setFieldOn(m, kind, k, index, field, value); err != nil {
+						return false, err
+					}
+				}
+			}
+		case rosterStructure:
+			if err = rowFor(m).checkStructureKind(s.inspector, value); err == nil {
+				index, err = newRosterStructure(m, cell, value)
+			}
 		}
-		at, err := s.fromTemplate(m, mapedit.KindUnit, i, cell)
 		if err != nil {
-			return -1, err
+			return false, err
 		}
-		return at, m.SetField(mapedit.KindUnit, at, "owner", int64(newUnitOwner(view)))
+		return true, s.checkPlacement(admissionFor(m, kind, admitAdd), k, m, index, image.Rectangle{})
 	}
-	return s.addNewUnit(m, cell, id)
+	return false, wordErr("editor.map.secondtemplate")
 }
 
-// structureFromTemplate adds a structure of kind: a copy of a structure of the
-// map of that kind.
-func (s *mapInspectionEdits) structureFromTemplate(m *mapedit.Editor, cell image.Point, kind int64) (int, error) {
+func newRosterStructure(m *mapedit.Editor, cell image.Point, kind int64) (int, error) {
 	view, err := m.Map()
 	if err != nil {
 		return -1, err
 	}
-	for i, o := range view.Objects {
-		if int64(uint8(o.Kind)) == kind {
-			return s.fromTemplate(m, mapedit.KindStructure, i, cell)
+	if err := rosterSlotError(view, 1); err != nil {
+		return -1, err
+	}
+	x, y := cellWords(cell, newSackFraction, newSackFraction)
+	rec, err := m.NewStructureRecord(x, y, uint32(kind), 1)
+	if err != nil {
+		return -1, err
+	}
+	return m.Place(mapedit.KindStructure, rec)
+}
+
+func (s *mapInspectionEdits) matchingTemplate(m *mapedit.Editor, k mapedit.Kind, cell image.Point, kind int64, id mapload.Identity) (int, error) {
+	view, err := m.Map()
+	if err != nil {
+		return -1, err
+	}
+	switch k {
+	case mapedit.KindUnit:
+		for i, u := range view.Units {
+			if got, _, ok := mapload.IdentifyAt(u, s.inspector.table, s.mission()); !ok || got != id {
+				continue
+			}
+			at, err := s.fromTemplate(m, k, i, cell)
+			if err != nil {
+				return -1, err
+			}
+			return at, m.SetField(k, at, "owner", int64(newUnitOwner(view)))
+		}
+	case mapedit.KindStructure:
+		for i, o := range view.Objects {
+			if int64(uint8(o.Kind)) == kind {
+				return s.fromTemplate(m, k, i, cell)
+			}
 		}
 	}
-	return -1, wordErr("editor.map.secondtemplate")
+	return -1, nil
 }

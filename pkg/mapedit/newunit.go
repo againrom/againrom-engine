@@ -16,12 +16,9 @@ type recFill struct {
 	value uint32
 }
 
-// newUnitRow is what a format fixes of a new type-6 record: its size, the
-// unit fields (by key) that take the given keys, the words whose new value is
-// not zero and the words taken from a template unit.
+// newUnitRow holds the size, fixed words and template words of a new type-6 record.
 type newUnitRow struct {
 	size         int
-	keys         [2]string
 	fill         []recFill
 	fromTemplate []recWord
 }
@@ -34,7 +31,6 @@ const absentU16 = 0xFFFF
 // resolves. Keys: class and secondary.
 var firstNewUnit = &newUnitRow{
 	size: alm.UnitSize,
-	keys: [2]string{"class", "tier"},
 	fill: []recFill{
 		{recWord{alm.UnitHP, 2}, absentU16}, {recWord{alm.UnitHP + 2, 2}, absentU16},
 		{recWord{alm.UnitMana, 2}, absentU16}, {recWord{alm.UnitMana + 2, 2}, absentU16},
@@ -45,12 +41,14 @@ var firstNewUnit = &newUnitRow{
 // are the template's. Keys: server id and the type id at +0x08.
 var secondNewUnit = &newUnitRow{
 	size: alm.SecondUnitSize,
-	keys: [2]string{"definition", "field08"},
 	fill: []recFill{{recWord{alm.SecondUnitHP, 2}, 0xFFFF}, {recWord{alm.SecondUnitHPMax, 2}, 0xFFFF}},
 	fromTemplate: []recWord{
 		{alm.SecondUnitField0A, 2}, {alm.SecondUnitField20, 4},
 	},
 }
+
+// NewUnitKeys names the two identity words NewUnit writes in order.
+func (e *Editor) NewUnitKeys() [2]string { return e.rowOf(KindUnit).identityKeys }
 
 // UnitGiven is what a caller gives a new unit record: the cell words, the
 // owner's roster slot, the values of the format's two keys and the template
@@ -94,8 +92,9 @@ func (e *Editor) NewUnit(g UnitGiven) ([]byte, error) {
 	}
 	rec := make([]byte, row.size)
 	fields := w.sec.fields(e, rec)
-	given := map[string]uint32{"owner": g.Owner, row.keys[0]: g.Keys[0], row.keys[1]: g.Keys[1]}
-	for _, key := range []string{"owner", row.keys[0], row.keys[1]} {
+	keys := w.sec.identityKeys
+	given := map[string]uint32{"owner": g.Owner, keys[0]: g.Keys[0], keys[1]: g.Keys[1]}
+	for _, key := range []string{"owner", keys[0], keys[1]} {
 		f, ok := fieldByKey(fields, key)
 		if !ok {
 			return nil, fmt.Errorf("mapedit: the unit row has no field %q", key)

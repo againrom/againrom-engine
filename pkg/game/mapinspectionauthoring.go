@@ -4,6 +4,7 @@ import (
 	"image"
 
 	"againrom/pkg/mapedit"
+	"againrom/pkg/mapload"
 	"againrom/pkg/ui"
 )
 
@@ -13,30 +14,7 @@ func (s *mapInspectionEdits) AddStructure(cell image.Point, kind int64) (_ *ui.I
 		if err := s.admitCell(m, cell, "structure cell", ui.KindStructure, admitAdd); err != nil {
 			return false, err
 		}
-		if rowFor(m).placesByCopy(ui.KindStructure) {
-			_, err := s.structureFromTemplate(m, cell, kind)
-			return err == nil, err
-		}
-		if err := s.inspector.checkStructureKind(kind); err != nil {
-			return false, err
-		}
-		view, err := m.Map()
-		if err != nil {
-			return false, err
-		}
-		if err := rosterSlotError(view, 1); err != nil {
-			return false, err
-		}
-		x, y := cellWords(cell, newSackFraction, newSackFraction)
-		rec, err := m.NewStructureRecord(x, y, uint32(kind), 1)
-		if err != nil {
-			return false, err
-		}
-		i, err := m.Place(mapedit.KindStructure, rec)
-		if err != nil {
-			return false, err
-		}
-		return true, s.checkPlacement(admissionOf(ui.KindStructure, admitAdd), mapedit.KindStructure, m, i, image.Rectangle{})
+		return s.placeRecord(m, cell, ui.KindStructure, kind, mapload.Identity{})
 	})
 }
 

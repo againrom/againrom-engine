@@ -814,6 +814,21 @@ type textAddress struct {
 	held []byte
 }
 
+// missionTextFiles selects the text source for a mission number, in order.
+type missionTextFiles []struct {
+	min    int
+	source *textSource
+}
+
+func (files missionTextFiles) at(mission int) textAddress {
+	for _, r := range files {
+		if mission >= r.min {
+			return r.source.at(mission)
+		}
+	}
+	return textAddress{}
+}
+
 // at is the row's fixed address, or its pattern filled with n.
 func (s *textSource) at(n ...int) textAddress {
 	if !s.numbered {

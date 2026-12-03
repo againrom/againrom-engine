@@ -8,7 +8,6 @@ import (
 	"math/bits"
 	"slices"
 
-	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/herokind"
@@ -338,21 +337,18 @@ func (x *MapInspector) speakerLabel(roles []heroRole, id int64) (string, bool) {
 // roleFormat, each text passed through encode. On a first-game install heroes
 // 1 to 6 name speakers 21 to 26 (TRIG-HEROTPL-076), and each carries that
 // speaker's label; on a second-game install the label stays a number.
-func (x *MapInspector) heroLabels(format, roleFormat string, encode func(string) string) ui.HeroLabels {
+func (x *MapInspector) heroLabels(roles []heroRole, format, roleFormat string, encode func(string) string) ui.HeroLabels {
 	h := ui.HeroLabels{Format: encode(format), RoleFormat: encode(roleFormat)}
 	if x == nil {
 		return h
 	}
-	var profile base.Profile
-	if x.archives != nil {
-		profile = x.archives.Base.Profile
+	speakers := filesOf(x.installGame()).heroLabelSpeakers
+	if len(speakers) > 0 {
+		h.Roles = make(map[int64]string, len(speakers))
 	}
-	if !profile.HasFirstData() {
-		return h
-	}
-	h.Roles = map[int64]string{}
-	for n := int64(1); n <= 6; n++ {
-		if label, ok := x.speakerLabel(editRows[alm.SecondFormat].heroRoles, 20+n); ok {
+	for i, speaker := range speakers {
+		n := int64(i + 1)
+		if label, ok := x.speakerLabel(roles, speaker); ok {
 			h.Roles[n] = encode(label)
 		}
 	}
@@ -361,8 +357,8 @@ func (x *MapInspector) heroLabels(format, roleFormat string, encode func(string)
 
 // editorHeroLabels are the hero band's labels in the editor's words and the
 // font's bytes.
-func (x *MapInspector) editorHeroLabels() ui.HeroLabels {
-	return x.heroLabels(x.word("editor.param.hero"), x.word("editor.param.herorole"), x.inspectionUTF8)
+func (x *MapInspector) editorHeroLabels(roles []heroRole) ui.HeroLabels {
+	return x.heroLabels(roles, x.word("editor.param.hero"), x.word("editor.param.herorole"), x.inspectionUTF8)
 }
 
 // editorHero is the player's hero the editor's speakers are built with: a

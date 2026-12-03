@@ -107,9 +107,6 @@ type campaignService interface {
 	// missionNumbers are the numbers a mod mission may name as a campaign
 	// mission, over campaign c and the install's maps.
 	missionNumbers(c Campaign, fsys *vfs.FS) campaignset.Numbers
-	// testPlayRefusal refuses the map editor's test play, which plays a map
-	// as a guest mission after a won chapter mission.
-	testPlayRefusal() error
 	// testPlayParty are the companions the party window before a test play
 	// offers beside the hero, in the window's order.
 	testPlayParty() []testPlayCompanion

@@ -23,8 +23,8 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 		t.Fatal("a format has no row")
 	}
 	if first.moves != nil || first.addsBeyond != nil || first.deletes != nil || first.sets != nil || first.fieldKinds != nil || first.seams != nil || first.newSteps != nil || first.admissions != nil ||
-		first.overrides == nil || first.narrowScripts() || first.rulesHeld != nil || !first.manyValues || !first.hasTemplate(ui.KindUnit) || !first.groupsSpells(ui.KindEnchantment) || !first.playerRecords ||
-		!first.storedKeys || !first.pageFiles() || first.placesByCopy(ui.KindUnit) || first.placesByCopy(ui.KindStructure) || first.centre != 0 || first.heightZero != ui.HeightLabelZero || first.kindSource != kindsOfClasses {
+		first.overrides == nil || first.narrowScripts() || first.reportRules != nil || !slices.Contains(first.unitParts, unitDefinition) || !slices.Contains(first.spellSetMembers, ui.KindEnchantment) ||
+		!first.pageFiles() || slices.Contains(first.placementSources[ui.KindUnit], matchingRecord) || slices.Contains(first.placementSources[ui.KindStructure], matchingRecord) || first.centre != 0 || first.heightZero != ui.HeightLabelZero || first.structureTable != structureClasses {
 		t.Fatalf("the first game's row leaves a capability off: %+v", first)
 	}
 	for _, k := range []ui.RecordKind{ui.KindUnit, ui.KindStructure, ui.KindSack} {
@@ -43,7 +43,7 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 			t.Fatalf("the second game's row lists no fields for %v", k)
 		}
 	}
-	if second.fieldKinds.has(ui.KindScenery) || first.unitNoRowWord == "" || second.unitNoRowWord == "" || len(first.unitNoRowKeys) == 0 || len(second.unitNoRowKeys) == 0 || !second.playerRecords || !second.structureOwner || !first.structureOwner {
+	if second.fieldKinds.has(ui.KindScenery) || first.unitNoRowWord == "" || second.unitNoRowWord == "" || len(first.unitNoRowKeys) == 0 || len(second.unitNoRowKeys) == 0 {
 		t.Fatalf("the second game's row lists the wrong fields: %+v", second)
 	}
 	for _, k := range []ui.RecordKind{ui.KindAction, ui.KindCondition, ui.KindTrigger} {

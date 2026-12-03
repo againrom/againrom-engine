@@ -303,7 +303,7 @@ func structureBindingID(o alm.Object) uint32 {
 // selects them (ALM-EDITDEL-299). Item recipes (cell 0,0) and other kinds are
 // not among them.
 func objectSpells(m *mapedit.Editor, k mapedit.Kind, index int) ([]int, error) {
-	if k != mapedit.KindStructure && k != mapedit.KindUnit {
+	if !slices.Contains(rowFor(m).castOwners, k) {
 		return nil, nil
 	}
 	view, err := m.Map()
@@ -334,9 +334,6 @@ func objectSpells(m *mapedit.Editor, k mapedit.Kind, index int) ([]int, error) {
 // (ALM-EDITLINK-298), so one Undo restores every byte. A refused part
 // leaves m as it was.
 func deleteObject(m *mapedit.Editor, k mapedit.Kind, index int) error {
-	if !rowFor(m).groupsSpells(ui.KindEnchantment) {
-		return m.Delete(k, index)
-	}
 	spells, err := objectSpells(m, k, index)
 	if err != nil {
 		return err

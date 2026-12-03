@@ -172,8 +172,6 @@ func (firstCampaignRules) ownsGame(g base.Game) error {
 	return errOtherGame
 }
 
-func (firstCampaignRules) testPlayRefusal() error { return nil }
-
 func (firstCampaignRules) loadCampaign(fsys *vfs.FS) (Campaign, error) { return LoadCampaign(fsys) }
 
 func (firstCampaignRules) missionNumbers(c Campaign, _ *vfs.FS) campaignset.Numbers {

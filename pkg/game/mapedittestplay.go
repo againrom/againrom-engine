@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"againrom/pkg/base"
+	"againrom/pkg/campaignset"
 	"againrom/pkg/data"
 	"againrom/pkg/herokind"
 	"againrom/pkg/launch"
@@ -283,27 +284,17 @@ func (x *MapInspector) testPlayGuestMission() (mod.Mission, error) {
 	return testPlayGuest(c, x.archives.Containers)
 }
 
-// testPlayReplaceMission is the mission row a second-game test mod plays its
-// map under: it replaces the campaign mission the source map is, else the
-// campaign's first.
-func (x *MapInspector) testPlayReplaceMission(source string) (mod.Mission, error) {
-	if x.archives == nil {
-		return mod.Mission{}, wordErr("editor.err.noinstall")
-	}
-	rules := campaignOf(x.archives.Game())
-	c, err := rules.loadCampaign(x.archives.Containers)
-	if err != nil {
-		return mod.Mission{}, err
-	}
-	held := rules.missionNumbers(c, x.archives.Containers)
-	n := sourceMission(source)
-	if !slices.Contains(held.Main, n) && !slices.Contains(held.Side, n) && !slices.Contains(held.Offered, n) {
-		if len(held.Main) == 0 {
-			return mod.Mission{}, wordErr("editor.err.tp.noguest")
-		}
-		n = held.Main[0]
-	}
-	return mod.Mission{Mod: TestPlayModID, File: mod.MissionsFile, Kind: mod.MissionReplace, Key: "map", Number: n}, nil
+type missionCandidate int
+
+const (
+	guestOfTown missionCandidate = iota
+	sourceOfCampaign
+	firstOfCampaign
+)
+
+type missionPlan struct {
+	kind       string
+	candidates []missionCandidate
 }
 
 // testPlayNumber is the mission number test play starts the map of
@@ -702,17 +693,46 @@ func (s *mapInspectionEdits) TestPlayParty(hero int, choice []ui.TestPlayMember)
 // TestPlayRefusal is the campaign's refusal of every test play, nil when the
 // install's campaign allows it or no install is open.
 func (s *mapInspectionEdits) TestPlayRefusal() error {
-	if s.inspector.archives == nil || s.row().testMission != mod.MissionGuest {
+	if s.inspector.archives == nil {
 		return nil
 	}
-	return campaignOf(s.inspector.archives.Game()).testPlayRefusal()
+	return filesOf(s.inspector.archives.Game()).testMissionRefusals[s.row().testMission.kind]
 }
 
 // testMissionOf is the mission row the test mod plays a map of row's format
 // under, of the kind the row names.
 func (x *MapInspector) testMissionOf(row *editRow, source string) (mod.Mission, error) {
-	if row.testMission == mod.MissionReplace {
-		return x.testPlayReplaceMission(source)
+	if x.archives == nil {
+		return mod.Mission{}, wordErr("editor.err.noinstall")
 	}
-	return x.testPlayGuestMission()
+	var held *campaignset.Numbers
+	for _, candidate := range row.testMission.candidates {
+		if candidate == guestOfTown {
+			return x.testPlayGuestMission()
+		}
+		if held == nil {
+			rules := campaignOf(x.archives.Game())
+			c, err := rules.loadCampaign(x.archives.Containers)
+			if err != nil {
+				return mod.Mission{}, err
+			}
+			numbers := rules.missionNumbers(c, x.archives.Containers)
+			held = &numbers
+		}
+		var number int
+		switch candidate {
+		case sourceOfCampaign:
+			number = sourceMission(source)
+			if !slices.Contains(held.Main, number) && !slices.Contains(held.Side, number) && !slices.Contains(held.Offered, number) {
+				continue
+			}
+		case firstOfCampaign:
+			if len(held.Main) == 0 {
+				continue
+			}
+			number = held.Main[0]
+		}
+		return mod.Mission{Mod: TestPlayModID, File: mod.MissionsFile, Kind: row.testMission.kind, Key: "map", Number: number}, nil
+	}
+	return mod.Mission{}, wordErr("editor.err.tp.noguest")
 }

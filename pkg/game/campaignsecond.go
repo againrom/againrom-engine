@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 
 	"againrom/pkg/base"
@@ -341,10 +340,6 @@ func (secondCampaignRules) missionNumbers(_ Campaign, fsys *vfs.FS) campaignset.
 		}
 	}
 	return held
-}
-
-func (secondCampaignRules) testPlayRefusal() error {
-	return errors.New("Test play plays first-game maps only: this campaign has no guest missions")
 }
 
 type destinationTownCampaign struct{ t *townScreen }

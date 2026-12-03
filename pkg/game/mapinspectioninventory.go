@@ -145,8 +145,15 @@ func orderItemFields(values []ui.InspectionFieldValue, item func(string) (int, s
 
 // An inline recipe edit requires the unit template that owns its fields.
 func (s *mapInspectionEdits) bagStock(m *mapedit.Editor, index int, inlineRecipe bool) (int, error) {
-	if inlineRecipe || s.row().hasTemplate(ui.KindUnit) {
-		return s.unitTemplate(mapedit.KindUnit, index, m).stock()
+	refusals := s.row().bag.stockRefusals
+	if inlineRecipe {
+		refusals = humanStockRefusals
+	}
+	if len(refusals) > 0 {
+		template := s.unitTemplate(mapedit.KindUnit, index, m)
+		if word := refusals[template.stockPlacement()]; word != "" {
+			return -1, wordErr(word)
+		}
 	}
 	return m.UnitStock(index)
 }

@@ -289,7 +289,11 @@ func (h HeroLabels) Label(shown, hero int64) string {
 
 // heroLabel is hero n's label in the editor's words.
 func (e *MapEditor) heroLabel(n int64) string {
-	return HeroLabels{Format: e.word("editor.param.hero"), RoleFormat: e.word("editor.param.herorole"), Roles: e.heroRoles}.Label(n, n)
+	roles := e.heroRoles
+	if e.doc != nil && e.doc.HeroRoles != nil {
+		roles = e.doc.HeroRoles
+	}
+	return HeroLabels{Format: e.word("editor.param.hero"), RoleFormat: e.word("editor.param.herorole"), Roles: roles}.Label(n, n)
 }
 
 // targetText names value v of a parameter of type t: a unit, a group with its

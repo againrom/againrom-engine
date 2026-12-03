@@ -37,7 +37,7 @@ func init() {
 			removeParts: secondRemoveParts,
 			moveParts:   secondMoveUnitParts,
 			stockID:     alm.SecondUnitTag, stockLink: alm.SecondUnitSack, stockCell: true,
-			fresh: secondNewUnit,
+			fresh: secondNewUnit, identityKeys: [2]string{"definition", "field08"},
 		},
 		KindStructure: {name: "structure", typeID: alm.TypeObjects, count: alm.MetaObjectCount, x: alm.ObjectX, y: alm.ObjectY, create: true,
 			length:      secondStructureLength,

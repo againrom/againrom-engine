@@ -14,7 +14,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc alm.Script, limits scriptprofile.Profile, w *editorWorkspaceState, st messageStore) map[uint32][]ui.InspectionScriptTarget {
+func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc alm.Script, limits scriptprofile.Profile, w *editorWorkspaceState, st messageStore, heroes ui.HeroLabels) map[uint32][]ui.InspectionScriptTarget {
 	out := map[uint32][]ui.InspectionScriptTarget{}
 	add := func(kind, value uint32, record int, name, choice string, members int) {
 		out[kind] = append(out[kind], ui.InspectionScriptTarget{Value: value, Record: record, Name: name, Choice: choice, Members: members})
@@ -63,7 +63,6 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 			add(mapload.ScriptPlayer, uint32(r.Index+1), i, r.Label, fmt.Sprintf(x.inspectionUTF8(x.word("editor.param.playerchoice")), r.Label), 0)
 		}
 	}
-	heroes := x.editorHeroLabels()
 	for id := uint32(10001); id <= 11000; id++ {
 		add(mapload.ScriptUnit, id, -1, heroes.Label(int64(id)-10000, int64(id)-10000), "", 0)
 	}

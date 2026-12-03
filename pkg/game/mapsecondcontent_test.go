@@ -162,7 +162,7 @@ func TestSecondTestPlayLineNamesTheUnknownParty(t *testing.T) {
 // Objects kind, the three suits and the plain test play line.
 func TestFirstGameEditorRowsKeepTheirContent(t *testing.T) {
 	row := editRows[alm.FirstFormat]
-	if row.overrides != firstOverrides || row.testNoteWord != "" || !slices.Equal(firstOverrides.keys, overrideKeys) || firstOverrides.absent("hpmax") != 0 || firstOverrides.absent("hp") != -1 {
+	if row.overrides != firstOverrides || row.testNoteWord != "" || !slices.Equal(firstOverrides.keys, overrideKeys) || firstOverrides.absent["hpmax"] != 0 || firstOverrides.absent["hp"] != -1 {
 		t.Fatalf("the first game's row: %+v", row)
 	}
 	if got := filesOf(base.GameROM1).editorTables.objectKinds; !slices.Equal(got, []int32{27}) {

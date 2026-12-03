@@ -257,7 +257,7 @@ func TestEditorUnitChoicesTellUnitsOfOneKindApart(t *testing.T) {
 	if labels[1] == "" || strip(1) == strip(4) {
 		t.Errorf("two wolves read alike but for the number: %q, %q", labels[1], labels[4])
 	}
-	heroes := s.inspector.editorHeroLabels()
+	heroes := s.inspector.editorHeroLabels(s.row().heroRoles)
 	for _, tg := range d.Script.Targets[mapload.ScriptUnit] {
 		if tg.Value == 10001 && tg.ChoiceText() != heroes.Label(1, 1) {
 			t.Errorf("hero 1 reads %q, want its role label %q", tg.ChoiceText(), heroes.Label(1, 1))

@@ -185,7 +185,6 @@ func (x *MapInspector) Editor() *ui.MapEditor {
 		e.SetCommandWords(x.panelWords.Command)
 	}
 	e.SetHostTextEncoder(x.inspectionUTF8, func(value string) string { return x.messageUTF8([]byte(value)) })
-	e.SetHeroRoles(x.editorHeroLabels().Roles)
 	return e
 }
 
@@ -329,6 +328,8 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		d.Drops = append(d.Drops, image.Pt(int(c.X), int(c.Y)))
 	}
 	row := rowFor(model)
+	heroes := x.editorHeroLabels(row.heroRoles)
+	d.HeroRoles = heroes.Roles
 	row.inspectPassability(d, m, x.table)
 	d.RawHeights = row.heightZero != ui.HeightLabelZero
 	d.GroupsByOwner = row.groupsByOwner()
@@ -454,10 +455,12 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		if counts.Cells.Outside > 0 {
 			r.Warning = joinInspectionWarning(r.Warning, "Footprint crosses map boundary")
 		}
-		if row.structureName != nil {
-			r.Name = row.structureName(x, o)
-			r.Hover = r.Name
+		var names []string
+		for _, label := range row.structureLabels {
+			names = append(names, label.line(x, x.structureEntries(o.Kind)[row.structureTable], o))
 		}
+		r.Name = strings.Join(names, "\n")
+		r.Hover = r.Name
 		r.Details = fieldEdits.recordFieldDetails(ui.KindStructure, i)
 		add(r)
 	}
@@ -515,26 +518,22 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		}
 		add(r)
 	}
-	spellSetSizes := map[int]int{}
-	if rowFor(model).groupsSpells(ui.KindEnchantment) {
+	spellSetSizes := map[ui.RecordRef]int{}
+	for _, kind := range row.spellSetMembers {
 		for _, set := range model.SpellSets() {
 			for _, i := range set {
-				spellSetSizes[i] = len(set)
+				spellSetSizes[ui.RecordRef{Kind: kind, Index: i}] = len(set)
 			}
 		}
 	}
 	for i, e := range m.Enchantments {
 		// These coordinates can name item metadata, not a world placement.
 		// Do not fabricate a spatial marker from an undecided interpretation.
-		add(x.inspectionEnchantment(i, e, m, spellSetSizes[i], castViewOf(model)))
+		add(x.inspectionEnchantment(i, e, m, spellSetSizes[ui.RecordRef{Kind: ui.KindEnchantment, Index: i}], castViewOf(model)))
 	}
 	for i, g := range m.Groups {
 		name := x.inspectionUTF8(alm.PlayerNameText.Decode([]byte(g.Name)))
-		if rowFor(model).playerRecords {
-			add(inspectionPlayer(model, i, name))
-		} else {
-			add(ui.InspectionRecord{Kind: ui.KindPlayer, Section: 5, Index: i, Label: fmt.Sprintf("%d: %s", i+1, name), Details: []string{fmt.Sprintf("Player raw: %+v", g)}})
-		}
+		add(inspectionPlayer(model, i, name))
 	}
 	script, scriptErr := m.Script()
 	if scriptErr == nil {
@@ -542,7 +541,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		inspectScript(d, m, script, limits, x.inspectionUTF8)
 		x.inspectNodeTexts(d.Script, model)
 		d.Script.Labels = liveLabels(script, limits, labels)
-		d.Script.Targets = x.scriptTargets(d, m, script, limits, w, rowFor(model).messages)
+		d.Script.Targets = x.scriptTargets(d, m, script, limits, w, row.messages, heroes)
 		inspectScriptUses(d)
 		d.ScriptNotice = fmt.Sprintf("%d triggers / %d conditions / %d actions / %d registers", len(script.Triggers), len(script.Conditions), len(script.Actions), max(limits.Registers, limits.Variables))
 		if len(script.Triggers) == 0 {
@@ -596,10 +595,6 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	}
 	for i := range d.Records {
 		r := &d.Records[i]
-		if !rowFor(model).storedKeys {
-			r.Key = uint64(i + 1)
-			continue
-		}
 		switch r.Kind {
 		case ui.KindScenery:
 			r.Key = model.SceneryKey(r.Index)

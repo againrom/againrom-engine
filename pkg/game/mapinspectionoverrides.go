@@ -40,10 +40,7 @@ func overrideGroup(x *MapInspector, key string) string {
 
 // overrideAbsent is the value that leaves key's template value standing.
 func overrideAbsent(key string) int64 {
-	if key == "hp" || key == "mana" || key == "manamax" {
-		return -1
-	}
-	return 0
+	return firstOverrides.absent[key]
 }
 
 // overrideTemplate is the value the template actor v holds for key.
@@ -167,14 +164,34 @@ func (s *mapInspectionEdits) unitTemplate(k mapedit.Kind, index int, models ...*
 	return &unitTemplateView{s: s, m: m, model: model, index: index}
 }
 
-func (u *unitTemplateView) stock() (int, error) {
+type stockPlacement int
+
+const (
+	stockHuman stockPlacement = iota
+	stockUnavailable
+	stockOther
+)
+
+var humanStockRefusals = map[stockPlacement]string{
+	stockUnavailable: "editor.err.humanplacement",
+	stockOther:       "editor.err.humanrows",
+}
+
+func (u *unitTemplateView) stockPlacement() stockPlacement {
 	if u == nil || u.model == nil || u.s == nil || u.m == nil || u.index < 0 || u.index >= len(u.m.AuthoredUnits) {
-		return -1, wordErr("editor.err.humanplacement")
+		return stockUnavailable
 	}
 	t := u.s.inspector.table
 	r := mapload.Resolve(u.m.AuthoredUnits[u.index], t)
 	if !t.ClassPlacementFields() || !r.Found() || r.Arm == mapload.ArmUnits {
-		return -1, wordErr("editor.err.humanrows")
+		return stockOther
+	}
+	return stockHuman
+}
+
+func (u *unitTemplateView) stock() (int, error) {
+	if word := humanStockRefusals[u.stockPlacement()]; word != "" {
+		return -1, wordErr(word)
 	}
 	return u.model.UnitStock(u.index)
 }
@@ -191,7 +208,7 @@ func (u *unitTemplateView) label(f mapedit.Field) (label string, offered bool) {
 	if u == nil {
 		return "", true
 	}
-	if unitKeyFields[f.Key] {
+	if u.s.row().identityKeys[f.Key] {
 		return "", false
 	}
 	x := u.s.inspector
@@ -237,7 +254,7 @@ func (x *MapInspector) overrideLines(model *mapedit.Editor, i int, template unit
 	rows := rowFor(model).overrides
 	for _, key := range rows.keys {
 		v, err := model.FieldValue(mapedit.KindUnit, i, key)
-		if err != nil || v == rows.absent(key) {
+		if err != nil || v == rows.absent[key] {
 			continue
 		}
 		was, _ := overrideTemplate(template.Values, key)
@@ -259,14 +276,14 @@ func (x *MapInspector) overrideLines(model *mapedit.Editor, i int, template unit
 // definition's standing, and the word of the closing note.
 type overrideSet struct {
 	keys     []string
-	absent   func(key string) int64
+	absent   map[string]int64
 	noteWord string
 }
 
 // firstOverrides are the first game's rows: the whole override block.
-var firstOverrides = &overrideSet{keys: overrideKeys, absent: overrideAbsent, noteWord: "editor.unit.override.note"}
+var firstOverrides = &overrideSet{keys: overrideKeys, absent: map[string]int64{"hp": -1, "mana": -1, "manamax": -1}, noteWord: "editor.unit.override.note"}
 
 // secondOverrides are the second game's: the health and maximum health words
 // of the type-6 record, each -1 when absent (R2-ENGINE-2153).
-var secondOverrides = &overrideSet{keys: []string{"hp", "hpmax"}, absent: func(string) int64 { return -1 },
+var secondOverrides = &overrideSet{keys: []string{"hp", "hpmax"}, absent: map[string]int64{"hp": -1, "hpmax": -1},
 	noteWord: "editor.second.unit.override.note"}

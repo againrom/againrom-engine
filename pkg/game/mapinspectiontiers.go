@@ -90,18 +90,7 @@ func (s *mapInspectionEdits) AddUnitIdentity(cell image.Point, value int64) (_ *
 		if !ok {
 			return false, wordErr("editor.err.identity")
 		}
-		if rowFor(m).placesByCopy(ui.KindUnit) {
-			_, err := s.unitFromTemplate(m, cell, id)
-			return err == nil, err
-		}
-		i, err := s.addNewUnit(m, cell, id)
-		if err != nil {
-			return false, err
-		}
-		if _, err := s.keyIdentity(m, i, id); err != nil {
-			return false, err
-		}
-		return true, s.checkPlacement(admissionOf(ui.KindUnit, admitAdd), mapedit.KindUnit, m, i, image.Rectangle{})
+		return s.placeRecord(m, cell, ui.KindUnit, value, id)
 	})
 }
 
@@ -131,25 +120,36 @@ func placeNewUnit(m *mapedit.Editor, cell image.Point, keys [2]uint32) (int, err
 // of 0 (R2-ENGINE-2283), below 0 or oversize; the other row keys it by class
 // and secondary key.
 func (s *mapInspectionEdits) addNewUnit(m *mapedit.Editor, cell image.Point, id mapload.Identity) (int, error) {
-	keys, ok := mapload.Place(alm.Unit{}, id, s.inspector.table, s.mission())
-	if !rowFor(m).placesByCopy(ui.KindUnit) {
-		if !ok {
-			return -1, wordErr("editor.err.identitykey")
-		}
-		return placeNewUnit(m, cell, [2]uint32{uint32(uint16(keys.ClassID)), uint32(keys.ClassSubID)})
-	}
-	if m.UnitCount() == 0 {
+	r := rowFor(m)
+	if m.UnitCount() < r.minTemplateUnits {
 		return -1, wordErr("editor.map.secondtemplate")
 	}
-	if id.Kind == mapload.UnitPerson {
-		return -1, wordErr("editor.map.secondnewperson", s.inspector.identityName(id))
+	if word := r.unitRefusals[id.Kind]; word != "" {
+		return -1, wordErr(word, s.inspector.identityName(id))
 	}
-	if !ok || keys.ServerID == 0 {
+	placement, ok := mapload.Place(alm.Unit{}, id, s.inspector.table, s.mission())
+	if !ok {
 		return -1, wordErr("editor.err.identitykey")
 	}
-	typeID, _, _ := data.UnitKeyPair(s.inspector.table.Units.EntryParams(id.Row))
-	if typeID <= 0 || typeID > math.MaxInt16 {
-		return -1, wordErr("editor.map.secondtypeid", s.inspector.identityName(id))
+	var keys [2]uint32
+	for i, field := range m.NewUnitKeys() {
+		switch field {
+		case "class":
+			keys[i] = uint32(uint16(placement.ClassID))
+		case "tier":
+			keys[i] = uint32(placement.ClassSubID)
+		case "definition":
+			if placement.ServerID == 0 {
+				return -1, wordErr("editor.err.identitykey")
+			}
+			keys[i] = placement.ServerID
+		case "field08":
+			typeID, _, _ := data.UnitKeyPair(s.inspector.table.Units.EntryParams(id.Row))
+			if typeID <= 0 || typeID > math.MaxInt16 {
+				return -1, wordErr("editor.map.secondtypeid", s.inspector.identityName(id))
+			}
+			keys[i] = uint32(typeID)
+		}
 	}
-	return placeNewUnit(m, cell, [2]uint32{keys.ServerID, uint32(typeID)})
+	return placeNewUnit(m, cell, keys)
 }

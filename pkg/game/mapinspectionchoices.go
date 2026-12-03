@@ -338,6 +338,13 @@ func stockRecipeChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.Inspection
 	return append(out, shared[1:]...)
 }
 
+type stockChoice int
+
+const (
+	currentStockItem stockChoice = iota
+	duplicateStockItem
+)
+
 // stockItemChoices are a sack item's choices: remove it, duplicate it (not
 // a unit's worn item, whose slot holds one, and not on a format without item
 // recipes), or another item.
@@ -356,11 +363,16 @@ func stockItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionCh
 			}
 		}
 	}
-	if !s.row().groupsSpells(ui.KindEnchantment) {
-		return s.withSecondItemChoice(rows, cur)
+	for _, offer := range s.row().stockChoices {
+		switch offer {
+		case currentStockItem:
+			rows = s.withSecondItemChoice(rows, cur)
+		case duplicateStockItem:
+			duplicate := s.inspector.wordChoice(stockDuplicate, "editor.inventory.duplicate")
+			rows = append([]ui.InspectionChoice{rows[0], duplicate}, rows[1:]...)
+		}
 	}
-	duplicate := s.inspector.wordChoice(stockDuplicate, "editor.inventory.duplicate")
-	return append([]ui.InspectionChoice{rows[0], duplicate}, rows[1:]...)
+	return rows
 }
 
 // withSecondItemChoice adds the Data.bin row name for a second-game sack item

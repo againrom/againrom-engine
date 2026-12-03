@@ -25,9 +25,7 @@ import (
 // R2-ENGINE-050). The pages window, the message targets, the text check and
 // the save read it; what differs between the formats is this data.
 type messageStore struct {
-	// file is the install text file whose #key sections are the pages, by
-	// the map's campaign mission, 0 for none; nil: the pages are files.
-	file func(mission int) textAddress
+	files missionTextFiles
 	// message is the page name of message n and label its target's name,
 	// formats of n; least is the lowest number a message takes.
 	message, label string
@@ -100,7 +98,7 @@ func (s *mapInspectionEdits) eventMission() int {
 func (s *mapInspectionEdits) openSectionFile(w *editorWorkspaceState) {
 	x := s.inspector
 	s.eventFrom, s.eventNote = "", ""
-	a := s.row().messages.file(s.eventMission())
+	a := s.row().messages.files.at(s.eventMission())
 	w.Sections = a.path
 	s.eventBase, _ = x.installEventText(a)
 	text, from, err := x.eventTextFile(a, s.source)
@@ -482,7 +480,7 @@ func (s *mapInspectionEdits) sectionDraft() string {
 	if s.model == nil || s.row().pageFiles() {
 		return ""
 	}
-	return s.modTextFile(s.row().messages.file(s.eventMission()).path)
+	return s.modTextFile(s.row().messages.files.at(s.eventMission()).path)
 }
 
 // ownPages are the map's page files: Pages without the text file whose

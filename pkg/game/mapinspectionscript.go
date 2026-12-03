@@ -166,7 +166,7 @@ func (s *mapInspectionEdits) Goals() []ui.InspectionGoal {
 		return nil
 	}
 	var out []ui.InspectionGoal
-	heroes := s.inspector.heroLabels("party role %d", "party role %d: %s", func(s string) string { return s })
+	heroes := s.inspector.heroLabels(s.row().heroRoles, "party role %d", "party role %d: %s", func(s string) string { return s })
 	for _, g := range goalRows(s.model, sc) {
 		out = append(out, goalListing(m, sc, heroes, g))
 	}

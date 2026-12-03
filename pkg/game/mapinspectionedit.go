@@ -465,22 +465,75 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 	if err != nil || k == mapedit.KindEnchantment && spellRecordBound(s.model, index) != nil {
 		return nil
 	}
+	if k == mapedit.KindUnit {
+		return s.unitFields(index, fields)
+	}
+	return s.recordFields(kind, k, index, fields, nil, nil)
+}
+
+type unitFieldPart uint8
+
+const (
+	unitDefinition unitFieldPart = iota
+	unitRecordFields
+	unitName
+	unitSpeakerKeys
+	unitEquipment
+	unitBag
+	unitDrops
+)
+
+func (s *mapInspectionEdits) unitFields(index int, fields []mapedit.Field) []ui.InspectionField {
 	var out []ui.InspectionField
+	var template *unitTemplateView
+	for _, part := range s.row().unitParts {
+		switch part {
+		case unitDefinition:
+			template = s.unitTemplate(mapedit.KindUnit, index)
+			if template != nil && s.inspector.table.ClassPlacementFields() {
+				u := template.m.AuthoredUnits[index]
+				out = append(out, s.identityField(u))
+				if level, ok := s.levelField(u); ok {
+					out = append(out, level)
+				}
+			}
+		case unitRecordFields:
+			out = s.recordFields(ui.KindUnit, mapedit.KindUnit, index, fields, template, out)
+			if out == nil {
+				return nil
+			}
+		case unitName:
+			out = append(out, s.nameField(index))
+		case unitSpeakerKeys:
+			if template != nil {
+				out = append(out, s.speakerField(index))
+				if keys, ok := s.inspector.keysField(template.m.AuthoredUnits[index]); ok {
+					out = append(out, keys)
+				}
+			}
+		case unitEquipment:
+			out = append(out, s.equipmentFields(template)...)
+		case unitBag:
+			out = append(out, s.inventoryFields(index)...)
+		case unitDrops:
+			if gold, ok := s.goldField(template); ok {
+				out = append(out, gold)
+			}
+			if sheets := s.unitViewSheets(); template != nil && index < len(sheets) {
+				out = append(out, ui.InspectionField{Key: "loot", ReadOnly: true, Lines: s.inspector.corpseDropLines(sheets[index])})
+			}
+		}
+	}
+	return append(unitSections(out), s.unitBookFields(index)...)
+}
+
+func (s *mapInspectionEdits) recordFields(kind ui.RecordKind, k mapedit.Kind, index int, fields []mapedit.Field, template *unitTemplateView, out []ui.InspectionField) []ui.InspectionField {
+	var err error
 	var script *alm.Script
 	if scriptKind(k) {
 		if view, e := s.model.Map(); e == nil {
 			sc, _ := view.Script()
 			script = &sc
-		}
-	}
-	var template *unitTemplateView
-	if s.row().hasTemplate(ui.KindUnit) {
-		template = s.unitTemplate(k, index)
-	}
-	if template != nil && s.inspector.table.ClassPlacementFields() {
-		out = append(out, s.identityField(template.m.AuthoredUnits[index]))
-		if level, ok := s.levelField(template.m.AuthoredUnits[index]); ok {
-			out = append(out, level)
 		}
 	}
 	locked := false
@@ -535,39 +588,8 @@ func (s *mapInspectionEdits) Fields(kind ui.RecordKind, index int) []ui.Inspecti
 	if locked && k == mapedit.KindPlayer {
 		out = append(out, s.inspector.playerNote())
 	}
-	if k == mapedit.KindUnit && s.row().hasTemplate(ui.KindUnit) {
-		out = append(out, s.nameField(index))
-	}
 	if k == mapedit.KindTrigger {
 		out = append(out, ui.InspectionField{Key: "order", Label: "Trigger order (0 first)", Value: int64(index)})
-	}
-	if template != nil {
-		out = append(out, s.speakerField(index))
-		if keys, ok := s.inspector.keysField(template.m.AuthoredUnits[index]); ok {
-			out = append(out, keys)
-		}
-	}
-	if k == mapedit.KindUnit && s.row().hasTemplate(ui.KindUnit) {
-		out = append(out, s.equipmentFields(template)...)
-	}
-	if k == mapedit.KindUnit && s.row().bag != nil {
-		out = append(out, s.inventoryFields(index)...)
-	}
-	if k == mapedit.KindUnit && s.row().hasTemplate(ui.KindUnit) {
-		if gold, ok := s.goldField(template); ok {
-			out = append(out, gold)
-		}
-		// The unit's corpse drops stand with its bag; its stats are the
-		// card's, which edits each map value.
-		if sheets := s.unitViewSheets(); template != nil && index < len(sheets) {
-			out = append(out, ui.InspectionField{Key: "loot", ReadOnly: true, Lines: s.inspector.corpseDropLines(sheets[index])})
-		}
-	}
-	if k == mapedit.KindUnit && s.row().unitWindow {
-		out = unitSections(out)
-	}
-	if k == mapedit.KindUnit {
-		out = append(out, s.unitBookFields(index)...)
 	}
 	return out
 }
@@ -868,7 +890,7 @@ func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k m
 	if id, ok := unitBookSpell(key); k == mapedit.KindUnit && ok {
 		return s.setUnitBook(m, index, id, value)
 	}
-	if k == mapedit.KindUnit && s.row().hasTemplate(ui.KindUnit) && unitKeyFields[key] {
+	if k == mapedit.KindUnit && s.row().identityKeys[key] {
 		return false, wordErr("editor.err.unitkey", key)
 	}
 	if k == mapedit.KindLoot {
@@ -1082,16 +1104,6 @@ func (s *mapInspectionEdits) placementError(view *alm.Map, feet recordFeet, k ma
 		if j != index && !group[placedRecord{k, j}] && r.Overlaps(o) {
 			return placementRefusal(fmt.Sprintf(s.inspector.word("editor.placement.overlap"), r.Min.X, r.Min.Y, r.Dx(), r.Dy(), s.recordName(ui.RecordRef{Kind: name, Index: j})))
 		}
-	}
-	return nil
-}
-
-// checkStructureKind refuses a kind the installed structures.reg does not
-// hold. A class a mod adds is not consulted.
-func (x *MapInspector) checkStructureKind(kind int64) error {
-	set := x.structures
-	if set == nil || kind <= 0 || kind >= int64(len(set.Classes)) || set.Classes[kind] == nil {
-		return wordErr("editor.err.structurekind", kind)
 	}
 	return nil
 }
