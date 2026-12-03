@@ -340,14 +340,26 @@ func identityMissionRecord() secondOriginalHero {
 // rows.
 func identityMissionLoad(t *testing.T) (*FrontEnd, *ui.App) {
 	t.Helper()
-	party := []secondOriginalHero{secondMissionFixtureHero(), identityMissionRecord()}
-	file := labelledContainer(sav.SecondGame.Magic, "mission", secondSavedPartyOf(30, 44, party, true, 0, nil),
+	return identityMissionLoadOf(t, secondMissionContent{font: true, mission: 30}, identityMissionFile(identityMissionRecord()))
+}
+
+// identityMissionFile is an original mission 30 file holding the hero, the
+// companion and structures.
+func identityMissionFile(companion secondOriginalHero, structures ...secondSavedPointer) []byte {
+	party := []secondOriginalHero{secondMissionFixtureHero(), companion}
+	return labelledContainer(sav.SecondGame.Magic, "mission", secondSavedPartyOf(30, 44, party, true, 0, structures),
 		append(secondMissionStore(4, 0, -1), secondSavedTail(0, [2]uint32{30, placeMission})...))
+}
+
+// identityMissionLoadOf is identityMissionLoad of file in the mission c.
+func identityMissionLoadOf(t *testing.T, c secondMissionContent, file []byte) (*FrontEnd, *ui.App) {
+	t.Helper()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "game0001.sav"), file, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f := secondMissionFrontOf(t, secondMissionContent{font: true, mission: 30})
+	f := secondMissionFrontOf(t, c)
+	f.Table.NPCNames = identityNameLines()
 	humans := slices.Clone(f.Table.Humans.(dbCollection))
 	rows := identityTable().Humans.(dbCollection)
 	for len(humans) < len(rows) {

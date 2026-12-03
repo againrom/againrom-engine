@@ -23,10 +23,13 @@ const (
 	// SavedPointer is the second game's Pointer: a Building with one more
 	// word, +0x6c (R2-ENGINE-603). It keeps the Building's policy.
 	SavedPointer
+	// SavedInn is the second game's Inn (R2-ENGINE-1820); its record is a
+	// Building's and it keeps the Building's policy.
+	SavedInn
 )
 
 // Known reports a class the saved structure section holds.
-func (c SavedStructureClass) Known() bool { return c >= SavedBuilding && c <= SavedPointer }
+func (c SavedStructureClass) Known() bool { return c >= SavedBuilding && c <= SavedInn }
 
 func (c SavedStructureClass) Generated() bool { return c >= GeneratedBuilding && c <= GeneratedShop }
 func (c SavedStructureClass) BaseClass() SavedStructureClass {

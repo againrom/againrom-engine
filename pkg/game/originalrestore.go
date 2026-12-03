@@ -507,7 +507,7 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 			if err := applyOriginalActorSpellbooks(ms, slices.DeleteFunc(slices.Clone(books), func(b sav.ActorSpellbook) bool { return !b.Corpse }), &r); err != nil {
 				return err
 			}
-			if err := applyOriginalGroups(ms, &r); err != nil {
+			if err := applyOriginalGroups(ms, src.dead, &r); err != nil {
 				return err
 			}
 			if err := importSavedDocument(ms, missionDocument, documentOrigins); err != nil {

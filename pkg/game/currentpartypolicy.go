@@ -12,6 +12,7 @@ type currentPartyPolicy struct {
 	CampaignHire                              uint8 `json:",omitempty"`
 	CampaignUnit                              bool  `json:",omitempty"`
 	CompanionNPC                              int
+	OwnName                                   bool `json:",omitempty"`
 	Body, BodyDir, FigureDir                  []byte
 	Mage                                      bool
 	HealthColumn, ManaColumn                  bool
@@ -55,7 +56,7 @@ func capturePartyPolicy(p mapload.PartyMember, c sav.DocumentCharacter, table *m
 	out := &currentPartyPolicy{
 		Temporary: p.Temporary, PlayerCharacter: p.PlayerCharacter, MercenaryType: p.MercenaryType,
 		CampaignHire: p.CampaignHire, CampaignUnit: p.CampaignUnit,
-		CompanionNPC: p.CompanionNPC, Body: []byte(body), BodyDir: []byte(p.BodyDir), FigureDir: []byte(p.FigureDir),
+		CompanionNPC: p.CompanionNPC, OwnName: p.OwnName, Body: []byte(body), BodyDir: []byte(p.BodyDir), FigureDir: []byte(p.FigureDir),
 		Mage: p.Mage, HealthColumn: p.Profile.HealthColumn, ManaColumn: p.Profile.ManaColumn,
 		HiredRotationSpeed: p.HiredRotationSpeed, SpellbookRestored: p.SpellbookRestored,
 		LegacySpellbookPresent: p.SpellbookPresent, StartingWeaponSpent: p.WeaponMaterialized,
@@ -74,7 +75,7 @@ func (p currentPartyPolicy) member() mapload.PartyMember {
 	out := mapload.PartyMember{
 		Temporary: p.Temporary, PlayerCharacter: p.PlayerCharacter, MercenaryType: p.MercenaryType,
 		CampaignHire: p.CampaignHire, CampaignUnit: p.CampaignUnit,
-		CompanionNPC: p.CompanionNPC, Body: string(p.Body), BodyDir: string(p.BodyDir), FigureDir: string(p.FigureDir),
+		CompanionNPC: p.CompanionNPC, OwnName: p.OwnName, Body: string(p.Body), BodyDir: string(p.BodyDir), FigureDir: string(p.FigureDir),
 		Mage: p.Mage, Profile: data.Profile{Fighter: p.UnitFighter, HealthColumn: p.HealthColumn, ManaColumn: p.ManaColumn},
 		HiredRotationSpeed: p.HiredRotationSpeed, SpellbookRestored: p.SpellbookRestored,
 		SpellbookPresent: p.LegacySpellbookPresent, MainSkill: p.MainSkill,

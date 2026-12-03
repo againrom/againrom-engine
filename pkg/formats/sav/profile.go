@@ -104,8 +104,9 @@ var FirstGame = &Profile{Magic: Magic, programmes: programmes, group: groupProgr
 // raw block; Humanoid has no Diary reference (R2-ENGINE-208); Player writes
 // 2,560 raw bytes before its groups and 36 after them, with no Diary
 // (R2-SESSION-020); Pointer is a Building with one more DWORD
-// (R2-ENGINE-603). Humanoid's raw 24 holds the main skill and the five school
-// experiences (R2-ENGINE-320).
+// (R2-ENGINE-603); Outpost and Inn write a Building alone (R2-SESSION-502,
+// R2-ENGINE-2372) and Building has no Tavern (R2-ENGINE-1820). Humanoid's raw
+// 24 holds the main skill and the five school experiences (R2-ENGINE-320).
 var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgrammes(), group: groupProgramme,
 	cellLen: secondCellLen, cellTriggerAt: 0x34, cellFootprintAt: 0x2c, cellEmbeddedKeyAt: 0x3a, sessionLen: secondSessionLen, session: secondSessionLayout, leafState: true,
 	extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true, shortcutBytes: -1, scenarioTail: true, localHeader: true, itemWord: true, form: secondForm,
@@ -119,8 +120,10 @@ var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgram
 // ones (DIV-4471, DIV-4479, DIV-5689); the Diary sites drop; the Token and
 // Effect words keep their low 16 bits (R2-ENGINE-209). The town writer's
 // SpellBook/Shortcuts array has no element (R2-SESSION-285). A Building the
-// World holds as a Pointer is a Pointer record with its word (R2-ENGINE-603).
-var secondForm = &documentForm{marker: 0xbadface1, global: 0xbadface1, emptyArrays: []string{"/SpellBook/Shortcuts"}, dropClasses: []string{"Diary"}, pointer: formRetype{from: "Building", to: "Pointer", word: "P6C"},
+// World holds as a Pointer is a Pointer record with its word (R2-ENGINE-603),
+// one it holds as an Inn an Inn record.
+var secondForm = &documentForm{marker: 0xbadface1, global: 0xbadface1, emptyArrays: []string{"/SpellBook/Shortcuts"}, dropClasses: []string{"Diary"},
+	pointer: formRetype{from: "Building", to: "Pointer", word: "P6C"}, inn: formRetype{from: "Building", to: "Inn"},
 	// The key list holds the cells 0x807 up to 0xedee whose plane-two byte
 	// exceeds 0x0f (R2-SESSION-019); the entry map is written bucket by
 	// bucket, (key >> 4) mod 100, each entry holding its own key at +0x3a
@@ -150,6 +153,11 @@ var secondForm = &documentForm{marker: 0xbadface1, global: 0xbadface1, emptyArra
 		{site: formRaw, name: "U158", into: []formAdd{{"URaw184", commandFill}}},
 		{site: formInline, name: "Diary"},
 		{site: formSlot, name: "Diary"},
+		{site: formRaw, name: "O6C"},
+		{site: formValue, name: "O80"},
+		{site: formValue, name: "O84"},
+		{site: formValue, name: "O88"},
+		{site: formValue, name: "O8C"},
 		{site: formWord, name: "T0C"},
 		{site: formWord, name: "E0C"},
 	}}
@@ -280,6 +288,9 @@ func secondProgrammes() map[string][]step {
 		{op: stpClass, class: "Building"},
 		{op: stpRun, members: []Member{{Name: "P6C", Kind: KindU32}}},
 	}
+	out["Outpost"] = []step{{op: stpClass, class: "Building"}}
+	out["Inn"] = []step{{op: stpClass, class: "Building"}}
+	delete(out, "Tavern")
 	delete(out, "Diary")
 	return out
 }

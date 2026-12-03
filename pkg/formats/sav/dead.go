@@ -28,6 +28,7 @@ type DeadActor struct {
 	// confirming the field is populated for a dead-list object and not only a
 	// live one.
 	TypeID uint16
+	UnitCommand
 }
 
 // DeadActors advances one shared class/object index through all Players and
@@ -67,6 +68,7 @@ func (f *File) DeadActors() ([]DeadActor, error) {
 			ContainerPresent: r.value("HasInventory") != 0,
 			References:       [5]uint32{r.value("U5C"), r.value("U64"), r.value("U44"), 0, r.value("U40")},
 			ContainerTail:    [2]uint32{r.value("Inventory1C"), r.value("Inventory20")},
+			UnitCommand:      readUnitCommand(r),
 		}
 		for _, field := range EquipmentFields() {
 			d.Worn += len(r.Refs[field])

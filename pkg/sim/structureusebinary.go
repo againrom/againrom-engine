@@ -67,7 +67,7 @@ func splitStructureUses(data []byte) ([]byte, []structureUseMetadata, []Structur
 	for k := uint64(0); k < n; k++ {
 		r := structureUseMetadata{StructureID(binary.LittleEndian.Uint32(data[at:])), binary.LittleEndian.Uint16(data[at+4:]), int32(binary.LittleEndian.Uint32(data[at+6:]))}
 		at += 10
-		if r.Kind == 0 || r.Amount < 0 || (len(metadata) > 0 && metadata[len(metadata)-1].ID >= r.ID) {
+		if r.Kind == 0 || !useAmountValid(r.Kind, r.Amount) || (len(metadata) > 0 && metadata[len(metadata)-1].ID >= r.ID) {
 			return fail()
 		}
 		metadata = append(metadata, r)
@@ -94,7 +94,7 @@ func splitStructureUses(data []byte) ([]byte, []structureUseMetadata, []Structur
 
 func (w *World) structureUseFault() error {
 	for _, s := range w.structures {
-		if s.UseAmount < 0 || s.Kind == 0 && s.UseAmount != 0 {
+		if !useAmountValid(s.Kind, s.UseAmount) || s.Kind == 0 && s.UseAmount != 0 {
 			return fmt.Errorf("sim: invalid structure-use metadata %d", s.ID)
 		}
 	}

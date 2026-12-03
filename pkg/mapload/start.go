@@ -85,6 +85,10 @@ type PartyMember struct {
 	// presentation state and does not enter the canonical simulation form.
 	Name string
 
+	// OwnName reports that a companion's loaded record stored Name, where an
+	// empty one shows his identity's line (R2-ENGINE-908).
+	OwnName bool `json:",omitempty"`
+
 	// PlayerCharacter distinguishes persistent full heroes from mercenaries.
 	PlayerCharacter bool
 

@@ -1,6 +1,8 @@
 package mapload
 
 import (
+	"slices"
+
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/sim"
 )
@@ -8,8 +10,9 @@ import (
 // PointerSlots is the action slot of each map object, by object index, that
 // a type-11c record with a nonzero gate names; the last record wins
 // (R2-ENGINE-512). The slot counts the first Position action nodes that
-// runtimeAction admits, the compiler's own source slot (R2-ENGINE-520). It is
-// nil for a map without such a record.
+// runtimeAction admits, the compiler's own source slot (R2-ENGINE-520), and
+// may be 0. An object no record names holds PointerUnnamed; a map without
+// such a record gives nil.
 func PointerSlots(m *alm.Map) []int32 {
 	if m == nil {
 		return nil
@@ -42,7 +45,7 @@ func pointerSlots(objects []alm.Object, recs []alm.StructureAction, actions []al
 				continue
 			}
 			if out == nil {
-				out = make([]int32, len(objects))
+				out = slices.Repeat([]int32{sim.PointerUnnamed}, len(objects))
 			}
 			out[i] = slot
 		}
@@ -53,6 +56,9 @@ func pointerSlots(objects []alm.Object, recs []alm.StructureAction, actions []al
 // StructureUseMetadata resolves the two named original potion identities from
 // the installed table. Only their ordinary one-shot pool effects are admitted.
 func StructureUseMetadata(s *sim.Structure, kind uint16, table *Table) {
+	if s.Kind != kind && sim.PointerKind(kind) {
+		s.UseAmount = sim.PointerUnnamed
+	}
 	s.Kind = kind
 	if kind != 15 && kind != 16 {
 		return

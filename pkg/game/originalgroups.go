@@ -5,6 +5,7 @@ import (
 	"againrom/pkg/sim"
 	"encoding/binary"
 	"fmt"
+	"slices"
 )
 
 func originalGroupReference(r sav.ActorReference) sim.SavedGroupReference {
@@ -20,7 +21,7 @@ func originalGroupReference(r sav.ActorReference) sim.SavedGroupReference {
 
 // Apply after both living and late-dead admission, before candidate adoption.
 // Dead identity is joined on the decoded archive identity, never MapUnitID.
-func applyOriginalGroups(ms *Mission, report *OriginalSaveResume) error {
+func applyOriginalGroups(ms *Mission, dead []sav.DeadActor, report *OriginalSaveResume) error {
 	if ms == nil || ms.actorRegistry == nil {
 		return fmt.Errorf("original Groups: missing actor registry")
 	}
@@ -93,6 +94,17 @@ func applyOriginalGroups(ms *Mission, report *OriginalSaveResume) error {
 	// alarm (R2-ENGINE-845, R2-ENGINE-846); +0x94 names the striker's key.
 	var strikes []sim.LoadedStrike
 	var commands []sim.SavedCommand
+	keepCommand := func(id sim.EntityID, c sav.UnitCommand, body bool) {
+		command := sim.SavedCommand{Entity: id, Bytes: c.Command, Body: body}
+		for slot, spell := range c.CommandSpells {
+			if target, held := targets[c.CommandRef(slot)]; held {
+				command.Refs = append(command.Refs, sim.SavedCommandRef{Slot: uint8(slot), Entity: target})
+			} else if spell != 0 {
+				command.Refs = append(command.Refs, sim.SavedCommandRef{Slot: uint8(slot), Spell: spell})
+			}
+		}
+		commands = append(commands, command)
+	}
 	for _, a := range r.sources {
 		id, bound := bindings[a.ArchiveIndex]
 		if bound && a.HasCommand {
@@ -104,17 +116,17 @@ func applyOriginalGroups(ms *Mission, report *OriginalSaveResume) error {
 				row.Attacker = 0
 			}
 			strikes = append(strikes, row)
+			keepCommand(id, a.UnitCommand, false)
 		}
-		if bound && a.HasCommand {
-			command := sim.SavedCommand{Entity: id, Bytes: a.Command}
-			for slot, spell := range a.CommandSpells {
-				if target, held := targets[a.CommandRef(slot)]; held {
-					command.Refs = append(command.Refs, sim.SavedCommandRef{Slot: uint8(slot), Entity: target})
-				} else if spell != 0 {
-					command.Refs = append(command.Refs, sim.SavedCommandRef{Slot: uint8(slot), Spell: spell})
-				}
+	}
+	// A dead-list body past its dying has no actor record above.
+	for _, d := range dead {
+		for _, body := range ms.World.OriginalDeadActors() {
+			if len(d.Command) == 0 || body.Source.Identity != d.Identity || body.Source.ArchiveIndex != d.ArchiveIndex ||
+				slices.ContainsFunc(commands, func(c sim.SavedCommand) bool { return c.Entity == body.ID }) {
+				continue
 			}
-			commands = append(commands, command)
+			keepCommand(body.ID, d.UnitCommand, true)
 		}
 	}
 	if err := ms.World.ImportLoadedStrikes(strikes); err != nil {

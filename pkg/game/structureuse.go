@@ -29,14 +29,20 @@ func (mw *mapWorld) restoreStructureUseMetadata(table *mapload.Table) {
 }
 
 // restorePointerSlots gives a loaded Pointer the action slot its map placement
-// derives, matched by ID, kind and cell, when the loaded form carried none.
+// derives, matched by ID, kind and cell, when the loaded form carried none;
+// one the map does not place and no form gave a slot is PointerUnnamed.
 func restorePointerSlots(w *sim.World, m *alm.Map, table *mapload.Table) {
 	placed := mapload.Structures(m, table)
 	fresh := w.Structures()
 	for i, s := range fresh {
 		id := int(s.ID)
-		if sim.PointerKind(s.Kind) && id < len(placed) && placed[id].Kind == s.Kind && placed[id].Col == s.Col && placed[id].Row == s.Row {
+		if !sim.PointerKind(s.Kind) {
+			continue
+		}
+		if id < len(placed) && placed[id].Kind == s.Kind && placed[id].Col == s.Col && placed[id].Row == s.Row {
 			fresh[i].UseAmount = placed[id].UseAmount
+		} else if s.UseAmount == 0 {
+			fresh[i].UseAmount = sim.PointerUnnamed
 		}
 	}
 	w.RestoreStructureUseMetadata(fresh)

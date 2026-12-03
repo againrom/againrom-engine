@@ -30,7 +30,7 @@ func TestPointerSlotsCountTheNodesBeforeThePosition(t *testing.T) {
 		{ID: 46, Gate: 2, Position: 2},
 	}
 	got := pointerSlots(objects, recs, actions)
-	if want := []int32{2, 0, 0, 0, 1}; !reflect.DeepEqual(got, want) {
+	if want := []int32{2, -1, -1, -1, 1}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("slots %v, want %v", got, want)
 	}
 	if got := pointerSlots(objects, []alm.StructureAction{{ID: 44, Gate: 0, Position: 4}}, actions); got != nil {

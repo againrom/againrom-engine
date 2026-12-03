@@ -148,7 +148,7 @@ func groundClass(class, base string) bool {
 	case "Unit":
 		return class == "Human" || class == "Humanoid"
 	case "Building":
-		return class == "Outpost" || class == "Tavern" || class == "Shop" || class == "Pointer"
+		return class == "Outpost" || class == "Tavern" || class == "Inn" || class == "Shop" || class == "Pointer"
 	case "SpellEffect":
 		return class == "PointEffect" || class == "AreaEffect" || class == "SpellTransport"
 	case "Item":

@@ -22,6 +22,11 @@ modder or developer can notice gets no entry.
 - [ROM2] Loading an original mission save and saving it again now keeps each living unit's stored orders data: its post, attack range, sight of the invisible and the rest of its command.
 - [ROM2] A creature in a loaded original mission save now sees invisible units as far as that save says.
 - [ROM2] A mission save now keeps every player's kill grades, preferences, formation and automatic-casting choices; before, only the own player's kill grades were kept.
+- [ROM2] A mission save holding an outpost or an inn now loads and saves; before, it could not be opened.
+- [ROM2] A mission save now stores each inn building as an inn, as the original does; before, it was stored as a plain building.
+- [ROM2] A signpost whose action number is zero now keeps that zero in a save.
+- [ROM2] A companion whose own name is written out in a loaded save keeps it there; before, saving again cleared it.
+- [ROM2] Saving again now keeps the stored orders data of the corpses in a loaded original mission save.
 - [ROM2] Each player in a loaded original mission save now uses the formation saved for that player.
 
 ## 0.165.0

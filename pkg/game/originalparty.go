@@ -232,7 +232,8 @@ func restorePartyCharacters(chars []sav.Character, err error, fresh []mapload.Pa
 	for i, c := range chars {
 		if id, ok := originalPartyIdentity(c, t); ok {
 			out[i].CompanionNPC, out[i].ID = id, (mapload.Membership{Kind: mapload.CompanionMember, Identity: id}).ID(0)
-			if out[i].Name == "" && id-1 < len(t.NPCNames) {
+			out[i].OwnName = out[i].Name != ""
+			if !out[i].OwnName && id-1 < len(t.NPCNames) {
 				out[i].Name = t.NPCNames[id-1]
 			}
 		}

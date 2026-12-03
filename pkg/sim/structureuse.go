@@ -14,8 +14,19 @@ type StructureUse struct {
 func (w *World) StructureUses() []StructureUse { return slices.Clone(w.structureUses) }
 
 // PointerKind reports a second-game Pointer kind (R2-ENGINE-517). A Pointer's
-// UseAmount is its compiled action slot, Pointer +0x6c (R2-ENGINE-512).
+// UseAmount is its +0x6c word: the compiled action slot (R2-ENGINE-512), or
+// PointerUnnamed.
 func PointerKind(kind uint16) bool { return kind >= 0x46 && kind <= 0x4b }
+
+// PointerUnnamed is the +0x6c word a Pointer's constructor stores, which the
+// type-4 pass keeps when no gated type-11c record names the Pointer
+// (R2-ENGINE-512, R2-ENGINE-517).
+const PointerUnnamed int32 = -1
+
+// useAmountValid reports an amount a structure of kind can hold.
+func useAmountValid(kind uint16, amount int32) bool {
+	return amount >= 0 || amount == PointerUnnamed && PointerKind(kind)
+}
 
 // pointerSlot is the action slot a use runs; a slot at or below 0 runs
 // nothing (R2-ENGINE-518).
@@ -26,18 +37,13 @@ func (s Structure) pointerSlot() int32 {
 	return s.UseAmount
 }
 
-// PointerWord is the +0x6c word of a Pointer's record: its action slot, or
-// -1, the constructor's value, which the type-4 pass keeps when no type-11c
-// record names the Pointer (R2-ENGINE-512, R2-ENGINE-517). It is false for
-// a structure of another kind.
+// PointerWord is the +0x6c word of a Pointer's record. It is false for a
+// structure of another kind.
 func (s Structure) PointerWord() (uint32, bool) {
 	if !PointerKind(s.Kind) {
 		return 0, false
 	}
-	if slot := s.pointerSlot(); slot > 0 {
-		return uint32(slot), true
-	}
-	return 0xffffffff, true
+	return uint32(s.UseAmount), true
 }
 
 func (s Structure) Usable() bool {
@@ -265,8 +271,9 @@ func (w *World) rechargeStructures() {
 
 // RestoreStructureUseMetadata fills only fields older forms did not store.
 // Existing current metadata remains part of the saved world's identity. A
-// Pointer without a slot takes the slot of the same Pointer in fresh, which a
-// form older than the slot did not store.
+// Pointer without a slot takes the word of the same Pointer in fresh: a form
+// older than the slot stored none, and one older than PointerUnnamed held it
+// as 0.
 func (w *World) RestoreStructureUseMetadata(fresh []Structure) {
 	for _, s := range fresh {
 		i := indexOfStructure(w.structures, s.ID)
@@ -276,7 +283,7 @@ func (w *World) RestoreStructureUseMetadata(fresh []Structure) {
 		if w.structures[i].Kind == 0 {
 			w.structures[i].Kind = s.Kind
 			w.structures[i].UseAmount = s.UseAmount
-		} else if w.structures[i].Kind == s.Kind && w.structures[i].pointerSlot() == 0 && s.pointerSlot() > 0 {
+		} else if w.structures[i].Kind == s.Kind && PointerKind(s.Kind) && w.structures[i].UseAmount <= 0 {
 			w.structures[i].UseAmount = s.UseAmount
 		}
 	}

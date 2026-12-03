@@ -112,7 +112,7 @@ func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.
 
 // secondFormKeeps is what the second game's records hold that a mission's
 // World keeps beside the engine's records: the word of each structure of a
-// Pointer kind, its action slot, by its Token key, and the fog's owner gate
+// Pointer kind, its action slot, by its Token key, the Inns, and the fog's owner gate
 // for the session matrix's sight, the whole relation for its stances, and
 // each actor's command fields by its record's key (secondCommands).
 func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, error) {
@@ -160,7 +160,7 @@ func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 	live := w.Structures()
 	for _, st := range source {
 		at := slices.IndexFunc(live, func(l sim.Structure) bool { return l.ID == st.ID })
-		if at < 0 {
+		if at < 0 || savedStructureClass(st.Class) != "Building" {
 			continue
 		}
 		if word, ok := live[at].PointerWord(); ok {
@@ -168,6 +168,11 @@ func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 				keeps.Pointers = map[uint32]uint32{}
 			}
 			keeps.Pointers[st.SourceKey] = word
+		} else if w.InnKind(live[at].Kind) || st.Class == sim.SavedInn {
+			if keeps.Inns == nil {
+				keeps.Inns = map[uint32]uint32{}
+			}
+			keeps.Inns[st.SourceKey] = 0
 		}
 	}
 	keeps.Commands, err = secondCommands(w, doc)
@@ -224,9 +229,17 @@ func secondCommands(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.Command
 		}
 	}
 	out := map[uint32]sav.CommandKeep{}
+	// A body in the dead list keeps what the LOAD held.
+	for id, row := range loaded {
+		e, entity := w.Entity(id)
+		if identity := key(id); identity != 0 && (!entity || row.Body && !e.Alive()) {
+			held(id, row)
+			out[identity] = sav.CommandKeep{Loaded: row.Bytes, Ordered: row.Ordered, Body: true}
+		}
+	}
 	for _, e := range w.EntityView() {
 		identity := key(e.ID)
-		if identity == 0 {
+		if identity == 0 || out[identity].Body {
 			continue
 		}
 		c := sav.CommandKeep{Reach: e.Reach, Post: uint16(uint8(e.PostX)) | uint16(uint8(e.PostY))<<8}
@@ -307,6 +320,9 @@ type formHolding struct {
 	// values are the current values of the actor each record index holds.
 	values map[int]sim.ActorValues
 	keys   map[uint32]uint32
+	// ownNames are the record indices whose name is the actor's own, not
+	// his identity's line.
+	ownNames map[int]bool
 	// items are the current items' rows.
 	items []currentOwnedObject
 }
@@ -354,7 +370,6 @@ var secondFormHolders = []savedFormHolder{
 	// no map structure.
 	{class: "Building", field: "RuntimeID", site: holderValue, value: secondStructureKey},
 	{class: "Outpost", field: "RuntimeID", site: holderValue, value: secondStructureKey},
-	{class: "Tavern", field: "RuntimeID", site: holderValue, value: secondStructureKey},
 	{class: "Shop", field: "RuntimeID", site: holderValue, value: secondStructureKey},
 	// R2-ENGINE-156, R2-ENGINE-950: a mission's map-built creature or person
 	// holds its map id plus 0x6000 at +4, whoever owns it, the key the
@@ -508,10 +523,11 @@ func secondActorTemplateKey(h *formHolding, i int) (uint32, bool) {
 	return packed | uint32(kind), true
 }
 
-// secondCompanionName empties a companion's name that is his identity's line.
+// secondCompanionName empties a companion's name that is his identity's line
+// and not his own.
 func secondCompanionName(h *formHolding, i int) (string, bool) {
 	r := &h.doc.Objects[i]
-	if h.table == nil || uint16(i+1) == h.hero {
+	if h.table == nil || uint16(i+1) == h.hero || h.ownNames[i] {
 		return "", false
 	}
 	packed, err := savedStructureValue(r, "U148")
@@ -525,6 +541,20 @@ func secondCompanionName(h *formHolding, i int) (string, bool) {
 	}
 	at := slices.IndexFunc(r.Texts, func(v sav.DocumentTextData) bool { return v.Name == "Name" })
 	return "", at >= 0 && r.Texts[at].Value != "" && r.Texts[at].Value == h.table.NPCNames[id-1]
+}
+
+// ownName reports that the actor's record holds his own name: a companion's
+// loaded one, and that of a loaded actor outside the party, whose name no
+// line fills.
+func (a *currentActionData) ownName(id sim.EntityID) bool {
+	for _, rows := range [][]currentPartyMember{a.Party, a.Roster} {
+		for _, p := range rows {
+			if p.Entity == id && (p.Policy != nil || p.Member != nil) {
+				return p.restore().OwnName
+			}
+		}
+	}
+	return a.Values[id].SourceBound
 }
 
 // writeSecondTownHolders writes each holder's field in doc's records from
@@ -545,6 +575,12 @@ func writeSecondTownHolders(doc *sav.DocumentData, holders []savedFormHolder, s 
 		for _, b := range actions.Bindings {
 			if v, present := actions.Values[b.ID]; present && !b.Structure && !b.Missing && b.Object != 0 {
 				h.values[int(b.Object)-1] = v
+			}
+			if !b.Structure && !b.Missing && b.Object != 0 && actions.ownName(b.ID) {
+				if h.ownNames == nil {
+					h.ownNames = map[int]bool{}
+				}
+				h.ownNames[int(b.Object)-1] = true
 			}
 		}
 	}

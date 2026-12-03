@@ -22,6 +22,8 @@ type documentForm struct {
 	// pointer is the class a Building the World holds as a Pointer takes in
 	// the profile's records, and the word that class adds.
 	pointer formRetype
+	// inn is the same for one it holds as an Inn.
+	inn formRetype
 	// terrain is the profile's key list and entry map rule; nil keeps the
 	// engine's own.
 	terrain *terrainForm
@@ -129,7 +131,7 @@ type terrainForm struct {
 }
 
 // formRetype writes a record of class from, named in a ProfileKeeps, as
-// class to with one more value, word.
+// class to, with one more value where word names it.
 type formRetype struct{ from, to, word string }
 
 // ProfileKeeps are values a profile's records hold that the engine's
@@ -138,6 +140,9 @@ type formRetype struct{ from, to, word string }
 // sight its session matrix holds.
 type ProfileKeeps struct {
 	Pointers map[uint32]uint32
+	// Inns are the Buildings the second game holds as an Inn, by Token
+	// Identity (R2-ENGINE-512).
+	Inns map[uint32]uint32
 	// Commands is each second-game Unit command's kept fields, by the
 	// record's Token Identity.
 	Commands map[uint32]CommandKeep
@@ -199,13 +204,13 @@ func (f *documentForm) players(out *DocumentData, keeps map[uint16]PlayerKeep) e
 	return nil
 }
 
-// retype writes each record keeps names as the Pointer class with its word.
+// retype writes each record keeps names as the form's class with its word.
 func (f formRetype) retype(out *DocumentData, keeps map[uint32]uint32) error {
 	if len(keeps) == 0 {
 		return nil
 	}
 	if f.from == "" {
-		return fmt.Errorf("sav: the profile has no Pointer record")
+		return fmt.Errorf("sav: the profile has no record of the kept class")
 	}
 	found := 0
 	for i := range out.Objects {
@@ -220,11 +225,14 @@ func (f formRetype) retype(out *DocumentData, keeps map[uint32]uint32) error {
 		}
 		found++
 		r.Class = f.to
+		if f.word == "" {
+			continue
+		}
 		r.Values = append(r.Values, DocumentValueData{Name: f.word, Value: word})
 		slices.SortFunc(r.Values, func(a, b DocumentValueData) int { return strings.Compare(a.Name, b.Name) })
 	}
 	if found != len(keeps) {
-		return fmt.Errorf("sav: %d Pointers name %d Building records", len(keeps), found)
+		return fmt.Errorf("sav: %d %s keeps name %d %s records", len(keeps), f.to, found, f.from)
 	}
 	return nil
 }
@@ -232,12 +240,15 @@ func (f formRetype) retype(out *DocumentData, keeps map[uint32]uint32) error {
 type formSite uint8
 
 const (
-	// formRaw drops a raw field and writes each of into in its place.
+	// formRaw drops a raw field and its count and writes each of into in its
+	// place.
 	formRaw formSite = iota + 1
 	// formInline drops an inline record and its count.
 	formInline
 	// formSlot drops a reference slot.
 	formSlot
+	// formValue drops a value.
+	formValue
 	// formWord keeps the low 16 bits of a value.
 	formWord
 )
@@ -353,9 +364,10 @@ type CommandKeep struct {
 	Post          uint16
 	Detector      *uint8
 	// Loaded is the block a LOAD held, with each reference slot resolved;
-	// Ordered and Posted mark an order reset and a post stored since.
-	Loaded          []byte
-	Ordered, Posted bool
+	// Ordered and Posted mark an order reset and a post stored since. Body
+	// marks a dead-list body, which no current state but a reset changes.
+	Loaded                []byte
+	Ordered, Posted, Body bool
 }
 
 // PutCommandRef writes key in reference slot of a command block.
@@ -370,6 +382,14 @@ func PutCommandRef(command []byte, slot int, key uint32) {
 // and +0x60 zero and the range (R2-ENGINE-541, R2-ENGINE-2191).
 func (k CommandKeep) write(fresh []byte) []byte {
 	out := slices.Clone(fresh)
+	if k.Body && len(k.Loaded) == len(fresh) {
+		out = slices.Clone(k.Loaded)
+		if k.Ordered {
+			out[8], out[0x60] = 0, 0
+			put32(out, 0x50, 0)
+		}
+		return out
+	}
 	if len(k.Loaded) == len(fresh) {
 		out = slices.Clone(k.Loaded)
 		if k.Posted || u16(out, 0) != 0 && u16(out, 0) != k.Post {
@@ -495,6 +515,9 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 		out.Objects[i] = p.form.record(out.Objects[i], held)
 	}
 	if err := p.form.pointer.retype(&out, keeps.Pointers); err != nil {
+		return DocumentData{}, false, err
+	}
+	if err := p.form.inn.retype(&out, keeps.Inns); err != nil {
 		return DocumentData{}, false, err
 	}
 	if err := p.form.players(&out, keeps.Players); err != nil {
@@ -729,6 +752,7 @@ func (f *documentForm) record(r DocumentRecordData, held map[uint32]bool) Docume
 			}
 			was := r.Raw[at].Bytes
 			r.Raw = slices.Delete(r.Raw, at, at+1)
+			r.Counts = slices.DeleteFunc(r.Counts, func(v DocumentCountData) bool { return v.Name == field.name })
 			for _, add := range field.into {
 				r.Raw = append(r.Raw, DocumentRawData{Name: add.name, Bytes: add.fill(was)})
 			}
@@ -740,6 +764,8 @@ func (f *documentForm) record(r DocumentRecordData, held map[uint32]bool) Docume
 			}
 		case formSlot:
 			r.RefSlots = slices.DeleteFunc(r.RefSlots, func(v DocumentRefsData) bool { return v.Name == field.name })
+		case formValue:
+			r.Values = slices.DeleteFunc(r.Values, func(v DocumentValueData) bool { return v.Name == field.name })
 		case formWord:
 			for i := range r.Values {
 				if r.Values[i].Name == field.name {

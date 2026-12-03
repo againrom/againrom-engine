@@ -243,14 +243,14 @@ func secondSavedWorld(mission uint32, money uint32, hero *secondOriginalHero, wo
 }
 
 // secondSavedPointer is one Pointer of a fixture world's Buildings: its
-// cell, kind, map id, Token identity, Token row and +0x6c word. A building
-// one is a Building record, without the word.
+// cell, kind, map id, Token identity, Token row and +0x6c word. A class
+// names the record's, without the word.
 type secondSavedPointer struct {
 	col, row, kind uint8
 	id, key        uint32
 	token0C        uint16
 	word           uint32
-	building       bool
+	class          string
 	// runtime is the record's +4; zero gives 300 plus the record's index.
 	runtime uint32
 }
@@ -347,8 +347,8 @@ func secondSavedPartyOf(mission uint32, money uint32, party []secondOriginalHero
 	for i, p := range pointers {
 		// A Building is the Token head, the 40 Building bytes and, for a
 		// Pointer, its +0x6c word (R2-ENGINE-603).
-		if p.building {
-			s.obj("Building")
+		if p.class != "" {
+			s.obj(p.class)
 		} else {
 			s.obj("Pointer")
 		}
@@ -377,7 +377,7 @@ func secondSavedPartyOf(mission uint32, money uint32, party []secondOriginalHero
 		s.u8(1) // height
 		s.u32(0)
 		s.u32(0)
-		if !p.building {
+		if p.class == "" {
 			s.u32(p.word)
 		}
 	}

@@ -14,7 +14,7 @@ import (
 
 // signpostPlacement is one Pointer of a fixture map: its map id, kind and
 // cell, the action node its type-11c record names, and the slot that node
-// gives. A placement with noRecord has no type-11c record and slot 0.
+// gives. A placement with noRecord has no type-11c record and no slot.
 type signpostPlacement struct {
 	id             uint16
 	kind           uint32
@@ -72,7 +72,7 @@ func twentiethMissionSignposts() []signpostPlacement {
 	}
 }
 
-// checkSignpostWorld: w holds each sign as a Pointer with its slot.
+// checkSignpostWorld: w holds each sign as a Pointer with its word.
 func checkSignpostWorld(t *testing.T, name string, w *sim.World, signs []signpostPlacement) {
 	t.Helper()
 	found := 0
@@ -82,8 +82,8 @@ func checkSignpostWorld(t *testing.T, name string, w *sim.World, signs []signpos
 		}
 		found++
 		for _, p := range signs {
-			if uint32(s.Col) == p.col && uint32(s.Row) == p.row && (s.UseAmount != int32(p.slot) || uint32(s.Kind) != p.kind) {
-				t.Fatalf("%s: the Pointer at %d/%d is kind %#x slot %d, want kind %#x slot %d", name, p.col, p.row, s.Kind, s.UseAmount, p.kind, p.slot)
+			if uint32(s.Col) == p.col && uint32(s.Row) == p.row && (uint32(s.UseAmount) != p.word() || uint32(s.Kind) != p.kind) {
+				t.Fatalf("%s: the Pointer at %d/%d is kind %#x slot %d, want kind %#x word %#x", name, p.col, p.row, s.Kind, s.UseAmount, p.kind, p.word())
 			}
 		}
 	}
@@ -197,7 +197,7 @@ func signpostLoad(t *testing.T, c secondMissionContent, raw []byte) (*FrontEnd, 
 // Building back.
 func TestSecondMissionLoadOfASignpostBuildingWritesAPointer(t *testing.T) {
 	p := pointerSaveRecord()
-	p.building, p.word = true, 0
+	p.class, p.word = "Building", 0
 	f, raw := secondBuildingMission(t, p)
 	if sign := pointerSaveSign(t, f.live.world); sign.UseAmount != 1 || !sign.Usable() {
 		t.Fatalf("the LOAD holds %+v, want the Pointer with slot 1", sign)

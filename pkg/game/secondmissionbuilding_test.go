@@ -5,8 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // secondBuildingMission LOADs the fixture mission file holding p in the
@@ -69,7 +71,7 @@ func secondRecordValue(r sav.DocumentRecordData, name string) (uint32, bool) {
 // too. Fails while a structure keeps one byte of the row (330 > 74).
 func TestSecondMissionKeepsABuildingRowAbove255(t *testing.T) {
 	p := pointerSaveRecord()
-	p.building, p.token0C, p.word = true, 330, 0
+	p.class, p.token0C, p.word = "Building", 330, 0
 	f, raw := secondBuildingMission(t, p)
 	checkSecondStructure(t, "the LOAD", f.live.world, sim.SavedBuilding, 330, 0)
 	r := secondFileStructure(t, "the SAVE", raw)
@@ -128,4 +130,113 @@ func TestSecondMissionWritesAPointerBackAsAPointer(t *testing.T) {
 		t.Fatal("the SAVE's records alone do not LOAD")
 	}
 	check("the records' resave", secondPageSave(t, bare, bareApp))
+}
+
+// secondStructuresFile is the fixture mission file with the hero and
+// structures in its Buildings.
+func secondStructuresFile(structures ...secondSavedPointer) []byte {
+	hero := secondMissionFixtureHero()
+	body := secondSavedWorldOf(10, 44, &hero, true, 0, structures)
+	return labelledContainer(sav.SecondGame.Magic, "mission", body,
+		append(secondMissionStore(4, 0, -1), secondSavedTail(0, [2]uint32{10, placeMission})...))
+}
+
+// secondStructureLoad LOADs raw as a mission file of content c.
+func secondStructureLoad(t *testing.T, name string, c secondMissionContent, raw []byte) (*FrontEnd, *ui.App) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "game0001.sav"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, app := secondMissionLoadOf(t, c, dir, "game0001.sav")
+	if f.live == nil || f.live.world == nil {
+		t.Fatalf("%s does not LOAD: %s", name, app.HeadlessMessage())
+	}
+	return f, app
+}
+
+// A named Outpost and a named Inn each write a Building's record and no word
+// more (R2-SESSION-502, R2-ENGINE-2372), so the record after each reads whole.
+// The SAVE, its LOAD and a LOAD of its records alone keep the classes.
+func TestSecondMissionKeepsANamedOutpostAndInn(t *testing.T) {
+	outpost := secondSavedPointer{col: 5, row: 5, kind: 1, id: 0, key: 0x0b000011, token0C: 7, class: "Outpost"}
+	inn := secondSavedPointer{col: 7, row: 5, kind: 2, id: 0, key: 0x0b000012, token0C: 8, class: "Inn"}
+	raw := secondStructuresFile(outpost, inn, pointerSaveRecord())
+	classes := []sim.SavedStructureClass{sim.SavedOutpost, sim.SavedInn, sim.SavedPointer}
+	c := pointerSaveMission()
+	for _, name := range []string{"the original file", "the SAVE", "the SAVE's records"} {
+		if name == "the SAVE's records" {
+			raw = withoutEngineDocument(t, raw)
+		}
+		f, app := secondStructureLoad(t, name, c, raw)
+		source, _, _ := f.live.world.SavedStructures()
+		got := map[uint32]sim.SavedStructureClass{}
+		for _, s := range source {
+			got[s.SourceKey] = s.Class
+		}
+		for i, p := range []secondSavedPointer{outpost, inn, pointerSaveRecord()} {
+			if got[p.key] != classes[i] {
+				t.Fatalf("%s: structure %#x has class %d, want %d", name, p.key, got[p.key], classes[i])
+			}
+		}
+		raw = secondPageSave(t, f, app)
+		file, err := sav.Open(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		buildings, _, err := file.Buildings()
+		if err != nil || len(buildings) != 3 {
+			t.Fatalf("%s: the SAVE holds %d structures: %v", name, len(buildings), err)
+		}
+		for _, b := range buildings {
+			want := map[uint32]string{outpost.key: "Outpost", inn.key: "Inn", pointerSaveRecord().key: "Pointer"}[b.Identity]
+			if b.Class != want || b.Identity == outpost.key && (b.Token0C != 7 || b.Kind != 1) || b.Identity == inn.key && (b.Token0C != 8 || b.Kind != 2) ||
+				b.Identity == pointerSaveRecord().key && b.Pointer6C != 1 {
+				t.Fatalf("%s: the SAVE writes %+v, want a %s", name, b, want)
+			}
+		}
+	}
+}
+
+// A structure of a map Inn's kind is an Inn record (R2-ENGINE-512), whatever
+// class the loaded record had.
+func TestSecondMissionWritesAnInnKindAsAnInn(t *testing.T) {
+	p := secondSavedPointer{col: 5, row: 5, kind: 0x45, key: pointerSaveRecord().key, class: "Building"}
+	f, app := secondStructureLoad(t, "the file", secondMissionContent{}, secondStructuresFile(p))
+	if r := secondFileStructure(t, "the SAVE", secondPageSave(t, f, app)); r.Class != "Inn" {
+		t.Fatalf("the SAVE writes a %s, want an Inn", r.Class)
+	}
+}
+
+// A gated type-11c record before every qualifying node stores 0 in the
+// Pointer's word (R2-ENGINE-518); a Pointer no record names keeps its
+// constructor's -1 (R2-ENGINE-512). Neither runs an action.
+func TestSecondMissionKeepsAPointersZeroCount(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		pointers []alm.StructureAction
+		want     uint32
+	}{
+		{"a count of zero", []alm.StructureAction{{ID: 42, Gate: 1, Position: 0}}, 0},
+		{"no gated record", []alm.StructureAction{{ID: 41, Gate: 1, Position: 1}}, 0xffffffff},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, p := pointerSaveMission(), pointerSaveRecord()
+			c.pointers, p.word = tc.pointers, tc.want
+			raw := secondStructuresFile(p)
+			for _, name := range []string{"the original file", "the SAVE", "the SAVE's records"} {
+				if name == "the SAVE's records" {
+					raw = withoutEngineDocument(t, raw)
+				}
+				f, app := secondStructureLoad(t, name, c, raw)
+				if sign := pointerSaveSign(t, f.live.world); sign.Usable() {
+					t.Fatalf("%s: the Pointer %+v is usable", name, sign)
+				}
+				raw = secondPageSave(t, f, app)
+				if word, ok := secondRecordValue(secondFileStructure(t, name, raw), "P6C"); !ok || word != tc.want {
+					t.Fatalf("%s: the SAVE writes the word %#x, want %#x", name, word, tc.want)
+				}
+			}
+		})
+	}
 }

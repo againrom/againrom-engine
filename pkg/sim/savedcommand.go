@@ -14,13 +14,15 @@ const savedCommandSlots = 7
 
 // SavedCommand is a loaded second-game Unit command: the bytes of the block,
 // and the actor or own-book spell each resolved reference slot names.
-// Ordered marks an order reset since the LOAD, Posted a stored post.
+// Ordered marks an order reset since the LOAD, Posted a stored post, Body a
+// command a dead-list record held.
 type SavedCommand struct {
 	Entity  EntityID
 	Bytes   []byte
 	Refs    []SavedCommandRef `json:",omitempty"`
 	Ordered bool              `json:",omitempty"`
 	Posted  bool              `json:",omitempty"`
+	Body    bool              `json:",omitempty"`
 }
 
 // SavedCommandRef is reference slot Slot's actor, or with a Spell the
@@ -129,6 +131,7 @@ func (w *World) dropSavedCommand(id EntityID) {
 const (
 	savedCommandOrdered byte = 1 << iota
 	savedCommandPosted
+	savedCommandBody
 )
 
 func appendSavedCommands(b []byte, rows []SavedCommand) []byte {
@@ -140,6 +143,9 @@ func appendSavedCommands(b []byte, rows []SavedCommand) []byte {
 		}
 		if r.Posted {
 			flags |= savedCommandPosted
+		}
+		if r.Body {
+			flags |= savedCommandBody
 		}
 		b = binary.LittleEndian.AppendUint32(b, uint32(r.Entity))
 		b = append(append(b, flags, byte(len(r.Refs))), r.Bytes...)
@@ -165,11 +171,11 @@ func decodeSavedCommands(s []byte) ([]SavedCommand, []byte, bool) {
 	}
 	rows := make([]SavedCommand, 0, n)
 	for range n {
-		if len(s) < fixed || s[4]&^(savedCommandOrdered|savedCommandPosted) != 0 || int(s[5]) > savedCommandSlots || len(s) < fixed+refLen*int(s[5]) {
+		if len(s) < fixed || s[4]&^(savedCommandOrdered|savedCommandPosted|savedCommandBody) != 0 || int(s[5]) > savedCommandSlots || len(s) < fixed+refLen*int(s[5]) {
 			return nil, nil, false
 		}
 		r := SavedCommand{Entity: EntityID(binary.LittleEndian.Uint32(s)), Bytes: slices.Clone(s[6:fixed]),
-			Ordered: s[4]&savedCommandOrdered != 0, Posted: s[4]&savedCommandPosted != 0}
+			Ordered: s[4]&savedCommandOrdered != 0, Posted: s[4]&savedCommandPosted != 0, Body: s[4]&savedCommandBody != 0}
 		refs := s[5]
 		s = s[fixed:]
 		for range refs {

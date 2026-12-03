@@ -97,6 +97,9 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 		case "Tavern":
 			ss.Class = sim.SavedTavern
 			counts.Subclasses++
+		case "Inn":
+			ss.Class = sim.SavedInn
+			counts.Subclasses++
 		case "Shop":
 			ss.Class = sim.SavedShop
 			counts.Subclasses++
@@ -106,10 +109,10 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 		if subjects != nil && subjects[s.Identity].Class.Generated() {
 			ss.Class, ss.ArchiveIndex = subjects[s.Identity].Class, 0
 		}
-		// The engine's records hold a Pointer as a Building; its binding
-		// row holds the class and the word.
-		if row := subjects[s.Identity]; subjects != nil && row.Class == sim.SavedPointer && ss.Class == sim.SavedBuilding {
-			ss.Class, ss.Pointer6C = sim.SavedPointer, row.Pointer6C
+		// The engine's records hold a Pointer or an Inn as a Building; its
+		// binding row holds the class and the Pointer's word.
+		if row := subjects[s.Identity]; subjects != nil && (row.Class == sim.SavedPointer || row.Class == sim.SavedInn) && ss.Class == sim.SavedBuilding {
+			ss.Class, ss.Pointer6C = row.Class, row.Pointer6C
 		}
 		ss.ID = id
 		if _, exists := byKey[s.Identity]; exists || s.Identity == 0 {

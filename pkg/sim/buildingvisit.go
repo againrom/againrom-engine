@@ -51,6 +51,10 @@ func (k buildingKinds) of(kind uint16) buildingKind {
 
 func (k buildingKinds) class(kind uint16) VisitClass { return k.of(kind).class }
 
+// InnKind reports a structure kind the world's game constructs as its map Inn
+// (R2-ENGINE-512); the first game has none.
+func (w *World) InnKind(kind uint16) bool { return w.game.buildings.class(kind) == VisitInn }
+
 func (w *World) visitClass(kind uint16) VisitClass {
 	class := w.game.buildings.class(kind)
 	if !w.visits && !(class == VisitInn && len(w.innMap.Sites) > 0) {
