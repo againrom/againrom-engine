@@ -85,14 +85,30 @@ func genDeclName(d *ast.GenDecl) string {
 	return ""
 }
 
+var innOfferSourceMarkers = map[string]bool{
+	"choice": true, "InnOption": true, "InnOptions": true, "ChooseInn": true, "innMapChoice": true,
+}
+
 func innPageForks(body ast.Node, owner string, at func(ast.Node) string) []Violation {
 	var vs []Violation
 	report := func(n ast.Node, reason string) { vs = append(vs, Violation{From: at(n), Reason: reason}) }
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch x := n.(type) {
+		case *ast.TypeSpec:
+			if x.Name.Name == "innOffer" {
+				ast.Inspect(x.Type, func(m ast.Node) bool {
+					if id, ok := m.(*ast.Ident); ok && (id.Name == "choice" || id.Name == "InnOption") {
+						report(id, "innOffer declares source-only "+id.Name+"; map choices fill innOfferRow")
+					}
+					return true
+				})
+			}
 		case *ast.Ident:
 			if x.Name == innProfileTable && owner != innProfileTable && owner != innProfilePicker {
 				report(x, owner+" reads "+innProfileTable+"; an inn profile is picked by "+innProfilePicker+" only")
+			}
+			if (owner == innRowProducer || owner == "innAct") && innOfferSourceMarkers[x.Name] {
+				report(x, owner+" branches on offer source "+x.Name+"; read the one innOfferRow")
 			}
 		case *ast.CompositeLit:
 			if id, ok := x.Type.(*ast.Ident); ok && innProfileTypes[id.Name] && owner != innProfileTable {

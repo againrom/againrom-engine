@@ -30,6 +30,9 @@ func TestCheckInnPageNamesEachPlantedShape(t *testing.T) {
 		{"a page that is not an inn", "package game\nfunc f(r *town.RoomSpec) bool { return r.Page == \"school\" }\n", ""},
 		{"a room name", "package game\nfunc f(t *townScreen) bool { return t.roomName() == \"inn\" }\n", ""},
 		{"the picker", "package game\nfunc g() innProfile { return hostInnProfile(0) }\n", ""},
+		{"offer carries choice", "package game\ntype innOffer struct{ choice *int }\n", "innOffer declares source-only choice"},
+		{"list branches on choice", "package game\nfunc innPageRows(s []seat) { if s[0].choice != nil {} }\n", "innPageRows branches on offer source choice"},
+		{"press branches on map choice", "package game\nfunc (t *townScreen) innAct() { _ = innMapChoice }\n", "innAct branches on offer source innMapChoice"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

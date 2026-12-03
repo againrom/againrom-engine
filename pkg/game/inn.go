@@ -63,18 +63,11 @@ func hostInnProfile(m town.InnMode) innProfile {
 	return *hostInnProfiles[town.InnChapter]
 }
 
-// innPageSeats keeps hires and talkers in campaign order, then adds the visited inn's deliveries.
+// innPageSeats keeps hires and talkers in campaign order.
 func (t *townScreen) innPageSeats() ([]innSeat, int) {
 	p := t.innProfile()
 	options, hires := t.campaignTown().innInput(p)
-	var choices []innOffer
-	if v := t.visit; v != nil && v.building.Class == sim.VisitInn {
-		choices = innOffers(nil, innState{mapChoices: v.building.InnOptions(v.live.world)})
-		for i := range choices {
-			choices[i].caption = t.innChoiceText(v.questText, *choices[i].choice)
-		}
-	}
-	return innSeats(p, t.sess.Town, options, hires, choices...)
+	return innSeats(p, t.sess.Town, options, hires)
 }
 
 // innPage reports whether room r is an inn page. The key is the page and
@@ -82,25 +75,96 @@ func (t *townScreen) innPageSeats() ([]innSeat, int) {
 // with no seat grid, which still lists and chooses its rows.
 func innPage(r *town.RoomSpec) bool { return r.Page == "tavern" || r.Page == "inn" }
 
-// innRow is one row of the inn page's list, the verb choosing it runs and
-// the seat that verb takes, nil on a row of no seat; index is the seat's.
+// innOfferRow is one choosable offer of an inn page: caption, optional seat
+// and press application.
+type innOfferRow struct {
+	caption string
+	seat    *innSeat
+	index   int
+	apply   func(*townScreen) ui.TownAction
+}
+
+// innRow is one row of the inn page's list, its verb, optional seat and
+// press application.
 type innRow struct {
 	ui.TownRow
 	verb  innVerb
 	seat  *innSeat
 	index int
+	apply func(*townScreen) ui.TownAction
+}
+
+func innSeatOfferRows(p innProfile, seats []innSeat, hires int, hired func(npc int) bool) []innOfferRow {
+	var out []innOfferRow
+	if p.rows.hires {
+		for i := range seats[:hires] {
+			seat := &seats[i]
+			caption := fmt.Sprintf(p.rows.hire, seat.word.npc)
+			if hired(seat.word.npc) {
+				caption = fmt.Sprintf(p.rows.fire, seat.word.npc)
+			}
+			out = append(out, innOfferRow{
+				caption: caption,
+				seat:    seat,
+				index:   i,
+				apply:   func(t *townScreen) ui.TownAction { return t.innAction(p, seat, innActivate) },
+			})
+		}
+	}
+	for i := hires; i < len(seats); i++ {
+		seat := &seats[i]
+		topic := p.rows.topic[0]
+		if seat.word.topic > 0 {
+			topic = p.rows.topic[1]
+		}
+		out = append(out, innOfferRow{
+			caption: fmt.Sprintf(p.rows.talk, seat.word.npc, topic),
+			seat:    seat,
+			index:   i,
+			apply:   func(t *townScreen) ui.TownAction { return t.innAction(p, seat, innActivate) },
+		})
+	}
+	return out
+}
+
+func (t *townScreen) innMapChoiceRows() []innOfferRow {
+	v := t.visit
+	if v == nil || v.building.Class != sim.VisitInn {
+		return nil
+	}
+	choices := v.building.InnOptions(v.live.world)
+	out := make([]innOfferRow, len(choices))
+	for i, o := range choices {
+		index := uint32(i)
+		out[i] = innOfferRow{
+			caption: t.innChoiceText(v.questText, o),
+			index:   i,
+			apply: func(t *townScreen) ui.TownAction {
+				if v.building.ChooseInn(v.live.world, index) {
+					v.live.refreshPack()
+					v.live.push()
+					v.live.mission.buildings.dealt(v.live)
+					t.Back()
+				}
+				return ui.TownAction{}
+			},
+		}
+	}
+	return out
 }
 
 // innRows is the inn page's one row list as the edition's profile lists
-// it: Sleep, a row per listed seat, the quiet row when no other row is
-// listed, and with exit the last row.
+// it: Sleep, a row per offer, the quiet row when no other row is listed,
+// and with exit the last row.
 func (t *townScreen) innRows(exit bool) []innRow {
+	p := t.innProfile()
 	seats, hires := t.innPageSeats()
 	hired := func(int) bool { return false }
 	if c := t.state(); c != nil {
 		hired = c.hired
 	}
-	return innPageRows(t.innProfile().rows, t.in.Words.TavernSleep, seats, hires, hired, exit)
+	offers := append(innSeatOfferRows(p, seats, hires, hired), t.innMapChoiceRows()...)
+	return innPageRows(p, t.in.Words.TavernSleep, offers, exit)
 }
 
 func (t *townScreen) innChoiceText(resource lineText, o sim.InnOption) string {
@@ -118,40 +182,34 @@ func (t *townScreen) innChoiceText(resource lineText, o sim.InnOption) string {
 	}
 }
 
-// innPageRows lists seats, the first hires of them hire seats, under row
-// profile p with the Sleep word sleep; hired answers whether a hire seat's
-// NPC is hired.
-func innPageRows(p innRowProfile, sleep string, seats []innSeat, hires int, hired func(npc int) bool, exit bool) []innRow {
+// innPageRows lists offers under profile p with Sleep word sleep.
+func innPageRows(p innProfile, sleep string, offers []innOfferRow, exit bool) []innRow {
 	var rows []innRow
-	if p.sleep {
-		rows = append(rows, innRow{TownRow: ui.TownRow{Text: sleep, Choosable: true}, verb: innSleep})
+	if p.rows.sleep {
+		rows = append(rows, innRow{
+			TownRow: ui.TownRow{Text: sleep, Choosable: true},
+			verb:    innSleep,
+			apply:   func(t *townScreen) ui.TownAction { return t.innAction(p, nil, innSleep) },
+		})
 	}
-	for i := range seats {
-		if seats[i].word.choice != nil {
-			rows = append(rows, innRow{TownRow: ui.TownRow{Text: seats[i].word.caption, Choosable: true}, verb: innMapChoice, index: seats[i].index})
-			continue
-		}
-		npc, topic := seats[i].word.npc, p.topic[0]
-		if seats[i].word.topic > 0 {
-			topic = p.topic[1]
-		}
-		text := fmt.Sprintf(p.talk, npc, topic)
-		if i < hires {
-			if !p.hires {
-				continue
-			}
-			text = fmt.Sprintf(p.hire, npc)
-			if hired(npc) {
-				text = fmt.Sprintf(p.fire, npc)
-			}
-		}
-		rows = append(rows, innRow{TownRow: ui.TownRow{Text: text, Choosable: true}, verb: innActivate, seat: &seats[i], index: i})
+	for _, o := range offers {
+		rows = append(rows, innRow{
+			TownRow: ui.TownRow{Text: o.caption, Choosable: true},
+			verb:    innActivate,
+			seat:    o.seat,
+			index:   o.index,
+			apply:   o.apply,
+		})
 	}
-	if len(rows) == 0 && p.quiet != "" {
-		rows = append(rows, innRow{TownRow: ui.TownRow{Text: p.quiet}})
+	if len(rows) == 0 && p.rows.quiet != "" {
+		rows = append(rows, innRow{TownRow: ui.TownRow{Text: p.rows.quiet}})
 	}
-	if exit && p.exit != "" {
-		rows = append(rows, innRow{TownRow: ui.TownRow{Text: p.exit, Choosable: true}, verb: innExit})
+	if exit && p.rows.exit != "" {
+		rows = append(rows, innRow{
+			TownRow: ui.TownRow{Text: p.rows.exit, Choosable: true},
+			verb:    innExit,
+			apply:   func(t *townScreen) ui.TownAction { return t.innAction(p, nil, innExit) },
+		})
 	}
 	return rows
 }
@@ -165,23 +223,14 @@ func innRowTexts(rows []innRow) []ui.TownRow {
 	return out
 }
 
-// innAct runs row i's verb on its seat (Hire, Fire, TALK: R2-ENGINE-496;
+// innAct runs row i's application (Hire, Fire, TALK: R2-ENGINE-496;
 // the room events: DIV-4372); a row out of range or not choosable runs
 // nothing.
 func (t *townScreen) innAct(rows []innRow, i int) ui.TownAction {
 	if i < 0 || i >= len(rows) || !rows[i].Choosable {
 		return ui.TownAction{}
 	}
-	if v := t.visit; rows[i].verb == innMapChoice && v != nil {
-		if v.building.ChooseInn(v.live.world, uint32(rows[i].index)) {
-			v.live.refreshPack()
-			v.live.push()
-			v.live.mission.buildings.dealt(v.live)
-			t.Back()
-		}
-		return ui.TownAction{}
-	}
-	return t.innAction(t.innProfile(), rows[i].seat, rows[i].verb)
+	return rows[i].apply(t)
 }
 
 type innSeat struct {
@@ -294,8 +343,8 @@ func innCanTalk(home *Town, offer TownOffer) bool {
 	return offer.Index >= 0 || offer.Mission <= 0 || home == nil || home.progress == nil || home.progress.record(offer.Mission) != nil
 }
 
-// innSeats lists hires, talkers and deliveries. Each delivery keeps its request index.
-func innSeats(p innProfile, home *Town, options, hires []innOffer, choices ...innOffer) ([]innSeat, int) {
+// innSeats lists hires and talkers.
+func innSeats(p innProfile, home *Town, options, hires []innOffer) ([]innSeat, int) {
 	var out []innSeat
 	for _, o := range hires {
 		out = append(out, innSeat{word: o})
@@ -308,9 +357,6 @@ func innSeats(p innProfile, home *Town, options, hires []innOffer, choices ...in
 			continue
 		}
 		out = append(out, s)
-	}
-	for i, o := range choices {
-		out = append(out, innSeat{word: o, index: i})
 	}
 	return out, n
 }
@@ -398,7 +444,6 @@ const (
 	innTalk
 	innExit
 	innActivate
-	innMapChoice
 )
 
 func innButtons(p innProfile, home *Town, seat *innSeat, sleep bool) [4]bool {
@@ -522,7 +567,7 @@ func innButtonVerb(name string) (innVerb, bool) {
 	return verb, ok
 }
 
-func innControl(p innProfile, home *Town, seats []innSeat, selected int, name string, button int) (ui.TownSquareControl, bool) {
+func innControl(p innProfile, home *Town, seats []innSeat, selected, exitRow int, name string, button int) (ui.TownSquareControl, bool) {
 	var seat *innSeat
 	if selected >= 0 && selected < len(seats) {
 		seat = &seats[selected]
@@ -536,7 +581,7 @@ func innControl(p innProfile, home *Town, seats []innSeat, selected int, name st
 		row = 0
 	}
 	if verb == innExit {
-		row = len(seats) + 1
+		row = exitRow
 	}
 	if verb == innTalk && seat.hire() {
 		return ui.TownSquareControl{Kind: ui.TownSquareControlButton, Door: button}, true

@@ -335,3 +335,76 @@ func TestInnQuestRewardUsesTheVisitingUnitOnce(t *testing.T) {
 		})
 	}
 }
+
+func TestSkillGainCapCarryAndRaise(t *testing.T) {
+	rule := SpellRule{ID: 1, School: 1, MaxRange: 10}
+	newWorld := func() *World {
+		t.Helper()
+		w, _, _ := innVisitWorld(t)
+		w.spells = []SpellRule{rule}
+		e := &w.entities[1]
+		e.TypeID, e.GainsXP, e.Mind, e.MaxMana, e.Mana = HeroTypeID(true, false), true, 30, 50, 50
+		e.KnownSpells = 1 << 1
+		e.Book = Spellbook{State: BookPresent}
+		e.Book.Slots[0] = BookSpell{Range: 1, ManaCost: 5}
+		return w
+	}
+
+	t.Run("below cap with raise keeps book and total", func(t *testing.T) {
+		w := newWorld()
+		w.innTraining(1, 1000)
+		e := w.entities[1]
+		if e.SkillXP != [6]int32{0, 200, 25, 25, 25, 200} {
+			t.Fatalf("SkillXP = %v", e.SkillXP)
+		}
+		if e.Skill != [6]int32{0, 1, 0, 0, 0, 1} {
+			t.Fatalf("Skill = %v, want [0 1 0 0 0 1]", e.Skill)
+		}
+		if e.SkillExperienceTotal() != 0 {
+			t.Fatalf("total = %d, want 0", e.SkillExperienceTotal())
+		}
+		if e.Book.Slots[0].Range != 1 {
+			t.Fatalf("book range = %d, want untouched 1", e.Book.Slots[0].Range)
+		}
+	})
+
+	t.Run("at cap carries excess and skips capped raise", func(t *testing.T) {
+		w := newWorld()
+		capXP := w.rules.SkillXP(100)
+		e := &w.entities[1]
+		e.Skill[1], e.SkillXP[1] = 90, capXP-40
+		e.Skill[4], e.SkillXP[4] = 95, capXP+50
+		w.innTraining(1, 1000)
+		e = &w.entities[1]
+		wantXP := [6]int32{0, capXP, 45, 25, capXP, 225}
+		if e.SkillXP != wantXP {
+			t.Fatalf("SkillXP = %v, want %v", e.SkillXP, wantXP)
+		}
+		if e.Skill[1] != 90 || e.Skill[4] != 95 || e.Skill[5] != 2 {
+			t.Fatalf("Skill = %v, want slot1=90 slot4=95 slot5=2", e.Skill)
+		}
+	})
+
+	t.Run("award row pays one slot raises and refreshes book", func(t *testing.T) {
+		w := newWorld()
+		if !w.awardSkill(1, 1, 500, -1) {
+			t.Fatal("awardSkill did not raise slot 1")
+		}
+		e := w.entities[1]
+		wantGain := w.rules.SkillXP(1) - w.rules.SkillXP(0)
+		if e.SkillXP != [6]int32{0, wantGain, 0, 0, 0, 0} || e.Skill[1] != 1 {
+			t.Fatalf("SkillXP=%v Skill=%v", e.SkillXP, e.Skill)
+		}
+		if e.SkillExperienceTotal() != uint32(wantGain) {
+			t.Fatalf("total = %d, want %d", e.SkillExperienceTotal(), wantGain)
+		}
+		if e.Book.Slots[0].Range == 1 {
+			t.Fatalf("awardSkill did not refresh book range")
+		}
+		w.writeTrainedSkill(1, &w.entities[1], 1, w.rules.SkillCap())
+		before := w.entities[1].SkillXP
+		if w.awardSkill(1, 1, 500, -1) || w.entities[1].SkillXP != before {
+			t.Fatalf("awardSkill paid at cap: %v", w.entities[1].SkillXP)
+		}
+	})
+}

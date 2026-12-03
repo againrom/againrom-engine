@@ -58,8 +58,9 @@ func (c *secondCampaign) speakers() []innOffer {
 // innRows is the second game's inn page rows over campaign c, without the
 // exit row, with Sleep word sleep.
 func (c *secondCampaign) innRows(sleep string) []ui.TownRow {
-	seats, hires := innSeats(secondInnProfile(), nil, c.innOptions(), c.hires())
-	return innRowTexts(innPageRows(secondInnProfile().rows, sleep, seats, hires, c.hired, false))
+	p := secondInnProfile()
+	seats, hires := innSeats(p, nil, c.innOptions(), c.hires())
+	return innRowTexts(innPageRows(p, sleep, innSeatOfferRows(p, seats, hires, c.hired), false))
 }
 
 // resolveTavernTalk answers which object InnNPC value npc stands for under

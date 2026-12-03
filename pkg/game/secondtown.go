@@ -496,9 +496,10 @@ func (v roomPageView) ControlAt(p image.Point) (ui.TownSquareControl, bool) {
 
 func (v roomPageView) controls(r *town.RoomSpec) ([]innSeat, int, []ui.RoomControl) {
 	list, hires := v.t.innPageSeats()
+	exitRow := len(list) + len(v.t.innMapChoiceRows()) + 1
 	var targets []ui.RoomControl
 	for i, b := range r.Buttons {
-		target, _ := innControl(v.t.innProfile(), v.t.sess.Town, list, v.t.composed.seat, b.Name, i)
+		target, _ := innControl(v.t.innProfile(), v.t.sess.Town, list, v.t.composed.seat, exitRow, b.Name, i)
 		targets = append(targets, ui.RoomControl{Square: target})
 	}
 	return list, hires, targets

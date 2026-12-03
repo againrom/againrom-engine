@@ -294,3 +294,59 @@ func TestSecondGameModRefusesMissingReferences(t *testing.T) {
 		})
 	}
 }
+
+func TestInnPageRowsReadsOneOfferRowShape(t *testing.T) {
+	p := secondInnProfile()
+	options := []innOffer{{kind: 3, topic: 30, npc: 22}, {kind: 0, topic: 0, npc: 207}}
+	hires := []innOffer{{kind: 1, npc: 1}, {kind: 1, npc: 2, high: true}}
+	seats, nhires := innSeats(p, nil, options, hires)
+	hired := func(npc int) bool { return npc == 2 }
+	pressed := 0
+	offers := append(innSeatOfferRows(p, seats, nhires, hired), innOfferRow{
+		caption: "Carry the parcel (68,100)",
+		index:   0,
+		apply: func(*townScreen) ui.TownAction {
+			pressed++
+			return ui.TownAction{Msg: "applied"}
+		},
+	})
+	rows := innPageRows(p, "Sleep", offers, true)
+	want := []ui.TownRow{
+		{Text: "Sleep", Choosable: true},
+		{Text: "HIRE 1", Choosable: true},
+		{Text: "FIRE 2", Choosable: true},
+		{Text: "TALK 22", Choosable: true},
+		{Text: "TALK 207", Choosable: true},
+		{Text: "Carry the parcel (68,100)", Choosable: true},
+		{Text: secondInnExit, Choosable: true},
+	}
+	if got := innRowTexts(rows); !reflect.DeepEqual(got, want) {
+		t.Fatalf("rows = %+v, want %+v", got, want)
+	}
+	if rows[0].seat != nil || rows[1].seat == nil || rows[4].seat == nil || rows[5].seat != nil || rows[6].seat != nil {
+		t.Fatalf("seat binding mismatch across sources")
+	}
+	var screen townScreen
+	if act := screen.innAct(rows, 5); act.Msg != "applied" || pressed != 1 {
+		t.Fatalf("innAct(5) = %+v pressed=%d", act, pressed)
+	}
+	if act := screen.innAct(rows, -1); !reflect.DeepEqual(act, ui.TownAction{}) || pressed != 1 {
+		t.Fatalf("out-of-range innAct = %+v pressed=%d", act, pressed)
+	}
+	if screen.innMapChoiceRows() != nil {
+		t.Fatalf("innMapChoiceRows without a visit returned rows")
+	}
+	ctrl, ok := innControl(p, nil, seats, 0, len(seats)+1+1, "exit", 0)
+	if !ok || ctrl.Door != len(rows)-1 {
+		t.Fatalf("exit control = %+v ok=%v, want door %d", ctrl, ok, len(rows)-1)
+	}
+	first := firstInnProfile()
+	firstSeats, firstHires := innSeats(first, nil, nil, hires)
+	firstRows := innPageRows(first, "Sleep", innSeatOfferRows(first, firstSeats, firstHires, hired), true)
+	if len(firstRows) != 1 || firstRows[0].Choosable || firstRows[0].Text != first.rows.quiet {
+		t.Fatalf("first game quiet rows = %+v", firstRows)
+	}
+	if act := screen.innAct(firstRows, 0); !reflect.DeepEqual(act, ui.TownAction{}) {
+		t.Fatalf("non-choosable quiet row acted: %+v", act)
+	}
+}
