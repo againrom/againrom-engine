@@ -88,14 +88,25 @@ func PointsSumPrice(points []int32, cap int64) int64 {
 	return PointsMarkup(sum, cap)
 }
 
-// SpellPrice is trunc(10*c20*2^(ln(1+L/30)/ln 1.2)), 0 outside a 64-bit
+// SpellRankFactor is 2^(ln(1+L/30)/ln 1.2), the price growth of a spell cast
+// at power L.
+func SpellRankFactor(level int32) float64 {
+	return math.Pow(2, math.Log(1+float64(level)/30)/math.Log(1.2))
+}
+
+// SpellTruncate is trunc(v), false for a NaN or a value outside a 64-bit
 // integer.
-func SpellPrice(c20, level int32) int64 {
-	v := 10 * float64(c20) * math.Pow(2, math.Log(1+float64(level)/30)/math.Log(1.2))
+func SpellTruncate(v float64) (int64, bool) {
 	if math.IsNaN(v) || v >= 1<<63 || v < -1<<63 {
-		return 0
+		return 0, false
 	}
-	return int64(v)
+	return int64(v), true
+}
+
+// SpellPrice is trunc(10*c20*SpellRankFactor(L)), 0 outside a 64-bit integer.
+func SpellPrice(c20, level int32) int64 {
+	v, _ := SpellTruncate(10 * float64(c20) * SpellRankFactor(level))
+	return v
 }
 
 func effectScalar(mode uint8, operand uint32) int32 {
@@ -106,16 +117,11 @@ func effectScalar(mode uint8, operand uint32) int32 {
 }
 
 // EffectsPrice prices base and effects under row.
-func EffectsPrice[T ~struct {
-	Kind    uint8
-	Mode    uint8
-	Operand uint32
-}](base int64, effects []T, class ItemClass, magic, spells Params, row ItemPriceRow) int64 {
+func EffectsPrice(base int64, effects []Effect, class ItemClass, magic, spells Params, row ItemPriceRow) int64 {
 	castInPoints := class&row.OrdinaryCastKinds != 0
 	var points int32
 	var cast int64
-	for _, raw := range effects {
-		e := Effect(raw)
+	for _, e := range effects {
 		if e.Kind == fixedPriceKind && row.Fixed == FixedReplace {
 			return int64(int32(e.Operand))
 		}

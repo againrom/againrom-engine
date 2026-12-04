@@ -1,6 +1,10 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+
+	"againrom/pkg/shopstock"
+)
 
 // WeaponSpellSource is the persisted provenance tag for Entity's cached
 // weapon-spell pair. The numeric values are format 61's wire values.
@@ -31,14 +35,9 @@ func secondaryDamageFault(d SecondaryDamage) error {
 	return nil
 }
 
-// ItemEffect is one ordered effect attached to an item instance. The three
-// fields reproduce the persisted Effect value established by ITEM-EFFOBJ-072
-// and ITEM-EFFSAVE-077. Order and duplicates are significant.
-type ItemEffect struct {
-	Kind    uint8
-	Mode    uint8
-	Operand uint32
-}
+// ItemEffect is one ordered effect attached to an item instance: the persisted
+// Effect value established by ITEM-EFFOBJ-072 and ITEM-EFFSAVE-077.
+type ItemEffect = shopstock.Effect
 
 // ItemInstance is one item object. Price is the signed value stored by the
 // producer. Kind is the original Item+0x44 byte used by the stackability rule;

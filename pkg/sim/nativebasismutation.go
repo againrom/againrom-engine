@@ -133,7 +133,7 @@ func (w *World) applyNativeEquipmentChange(e *Entity, removed, added ItemInstanc
 	if removed.ObjectID == 0 || removed.ObjectID != added.ObjectID || oldRaw != newRaw {
 		w.applyNativeEquipmentBasis(e, removed, NativeModifierRemove)
 		w.applyNativeEquipmentBasis(e, added, NativeModifierAttach)
-	} else if !sameItemEffects(removed.Effects, added.Effects) {
+	} else if !itemEffectsEqual(removed.Effects, added.Effects) {
 		nativeItemEffects(e, removed, -1)
 		nativeItemEffects(e, added, 1)
 	}
@@ -208,16 +208,4 @@ func formNativeWeaponArm(basis NativeActorBasis, worn [EquipSlots]ItemInstance, 
 		}
 	}
 	return basis
-}
-
-func sameItemEffects(a, b []ItemEffect) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for n := range a {
-		if a[n] != b[n] {
-			return false
-		}
-	}
-	return true
 }

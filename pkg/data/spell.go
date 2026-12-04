@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
@@ -295,15 +296,8 @@ func parseSpellEffect(s string) SpellEffect {
 	if eq <= 0 || colon <= eq {
 		return SpellEffect{}
 	}
-	kinds := map[string]SpellEffectKind{
-		"health": SpellEffectHealth, "speed": SpellEffectSpeed,
-		"scanrange": SpellEffectScanRange, "absorbtion": SpellEffectAbsorption,
-		"protectionfire":  SpellEffectProtectionFire,
-		"protectionwater": SpellEffectProtectionWater,
-		"protectionair":   SpellEffectProtectionAir,
-		"protectionearth": SpellEffectProtectionEarth,
-	}
-	kind := kinds[strings.ToLower(strings.TrimSpace(first[:eq]))]
+	k, _ := rules.SpellEffectKinds.InstallValue(strings.ToLower(strings.TrimSpace(first[:eq])))
+	kind := SpellEffectKind(k)
 	if kind == SpellEffectNone {
 		return SpellEffect{}
 	}
@@ -315,12 +309,8 @@ func parseSpellEffect(s string) SpellEffect {
 	if len(tail) != 2 {
 		return SpellEffect{}
 	}
-	modes := map[string]SpellEffectMode{
-		"duration": SpellEffectDuration, "continuous": SpellEffectContinuous,
-		"charges": SpellEffectCharges, "singleuse": SpellEffectSingleUse,
-		"single": SpellEffectSingleUse,
-	}
-	mode := modes[strings.ToLower(tail[0])]
+	m, _ := rules.SpellEffectModes.InstallValue(strings.ToLower(tail[0]))
+	mode := SpellEffectMode(m)
 	dur, err := strconv.ParseUint(tail[1], 10, 16)
 	if mode == 0 || err != nil {
 		return SpellEffect{}

@@ -567,16 +567,6 @@ func (s *Shop) SellPayout() int32 {
 	return int32(s.sellPayout(s.rules()))
 }
 
-// shopHalfUp is ceil(n/2) for a non-negative n — the integer form of
-// SHOP-SELL-010's ftol(0.5 x n + 0.5), which that claim establishes is exact
-// with no representation error.
-func shopHalfUp(n int32) int32 {
-	if n < 0 {
-		return 0
-	}
-	return (n + 1) / 2
-}
-
 // Buy commits the merchant's places (SHOP-BUY-009, SHOP-TRAY-026).
 //
 // THE GUARD IS THE CLIENT'S AND IT RUNS FIRST (SHOP-TRAY-026): nothing is sent
@@ -626,13 +616,10 @@ func (s *Shop) SellFor(purse int32) (paid int32, ok bool) {
 // armour shelf, and anything else on the Magic Items shelf — the original's own
 // default arm, the one that logs "Item of strange type is returned to shop".
 func shopShelfFor(c data.ItemCode) ShopShelf {
-	switch c.B() {
-	case shopWeaponClass:
+	switch c.Family() {
+	case data.ItemWeapon:
 		return ShelfWeapons
-	case shopShieldClass:
-		return ShelfArmour
-	}
-	if c.B() >= 1 && c.B() <= shopArmourMaxSlot {
+	case data.ItemShield, data.ItemArmour:
 		return ShelfArmour
 	}
 	return ShelfMagic
@@ -645,7 +632,7 @@ func shopShelfForItem(item ShopItem, table *mapload.Table) ShopShelf {
 	if item.Instance().HasEnchantment() {
 		return ShelfMagic
 	}
-	if item.Code.B() == shopWeaponClass {
+	if item.Code.Family() == data.ItemWeapon {
 		var suitability data.Suitability
 		known := false
 		source := item.SourceEquipment

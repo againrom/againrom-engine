@@ -164,7 +164,7 @@ func (t Tables) make(it Item, cat Category, src shopstock.Source) (Item, bool) {
 		if !ok {
 			return it, false
 		}
-		it.Effects = shopstock.EffectsAs[sim.ItemEffect](effects)
+		it.Effects = effects
 	}
 	p := t.Price(it)
 	it.Price = int32(p)

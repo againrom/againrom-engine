@@ -78,7 +78,7 @@ func shopEnchant(c data.ShopCandidate, ceiling int32, t *mapload.Table, r shopDr
 		return ShopItem{}, false
 	}
 	price := int32(shopstock.EffectsPrice(int64(c.Price), effects, class, rules.Effects, rules.Spells, shopstock.FirstItemPrice))
-	return shopItemFromInstance(sim.ItemInstance{Code: uint16(c.Code), Kind: c.ItemKind, Price: price, Effects: shopstock.EffectsAs[sim.ItemEffect](effects)}, 1), true
+	return shopItemFromInstance(sim.ItemInstance{Code: uint16(c.Code), Kind: c.ItemKind, Price: price, Effects: effects}, 1), true
 }
 
 func shopOrdinaryEffect(magic data.Collection, kind uint8, budget int64, capacity int32, r shopDrawSource) (generatedEffect, bool) {

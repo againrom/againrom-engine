@@ -20,14 +20,9 @@ const (
 	SpellMaxRays      = 100
 )
 
-func SpellEffectKinds() []string {
-	return []string{"none", "health", "speed", "scanrange", "absorption",
-		"protectionfire", "protectionwater", "protectionair", "protectionearth"}
-}
+func SpellEffectKinds() []string { return rules.SpellEffectKinds.Names() }
 
-func SpellEffectModes() []string {
-	return []string{"duration", "continuous", "charges", "singleuse"}
-}
+func SpellEffectModes() []string { return rules.SpellEffectModes.Names() }
 
 type SpellInt struct {
 	Set  bool

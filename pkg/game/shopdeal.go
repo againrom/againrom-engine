@@ -246,7 +246,7 @@ func (d *shopDeal[T, S]) sellTotal(r shopRules[T, S]) int64 {
 	var total int64
 	for _, place := range d.table {
 		if r.sold(place) {
-			total += ((r.price(place.ShopItem) + 1) / 2) * r.count(place.ShopItem)
+			total += shopHalfUp(r.price(place.ShopItem)) * r.count(place.ShopItem)
 		}
 	}
 	return total
@@ -258,13 +258,15 @@ func (d *shopDeal[T, S]) sellPayout(r shopRules[T, S]) int64 {
 	var total int64
 	for _, place := range d.table {
 		if r.sold(place) {
-			total += shopHalfUp64(r.count(place.ShopItem) * r.price(place.ShopItem))
+			total += shopHalfUp(r.count(place.ShopItem) * r.price(place.ShopItem))
 		}
 	}
 	return total
 }
 
-func shopHalfUp64(n int64) int64 { return (n + 1) / 2 }
+// shopHalfUp is the sell rule (SHOP-SELL-010): (n+1)/2 with truncating
+// division, which is ceil(n/2) for a non-negative n and clamps nothing.
+func shopHalfUp[N int32 | int64](n N) N { return (n + 1) / 2 }
 
 // buy settles the shop's places in table order against purse: each is
 // debited quantity x price, and the walk stops at the first one the purse
@@ -315,7 +317,7 @@ func (d *shopDeal[T, S]) sell(r shopRules[T, S], purse int64) (paid int64, ok bo
 			kept = append(kept, place)
 			continue
 		}
-		paid += shopHalfUp64(r.count(place.ShopItem) * r.price(place.ShopItem))
+		paid += shopHalfUp(r.count(place.ShopItem) * r.price(place.ShopItem))
 		d.returnToShelf(r, r.shelve(place.ShopItem), place.ShopItem)
 	}
 	d.table = kept

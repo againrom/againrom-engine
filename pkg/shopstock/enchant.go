@@ -2,28 +2,13 @@ package shopstock
 
 import "math"
 
-// Effect is one item effect as the enchant draws it, field for field the
-// simulation's item effect, so a caller converts it.
+// Effect is one ordered effect attached to an item. The three fields are the
+// persisted Effect value (ITEM-EFFOBJ-072, ITEM-EFFSAVE-077). Order and
+// duplicates are significant. The simulation's item effect is this type.
 type Effect struct {
 	Kind    uint8
 	Mode    uint8
 	Operand uint32
-}
-
-// EffectsAs is effects as the caller's item effect type, nil for none.
-func EffectsAs[T ~struct {
-	Kind    uint8
-	Mode    uint8
-	Operand uint32
-}](effects []Effect) []T {
-	if effects == nil {
-		return nil
-	}
-	out := make([]T, len(effects))
-	for i, x := range effects {
-		out[i] = T(x)
-	}
-	return out
 }
 
 // Params is a data.bin table as the enchant reads it: rows of parameters.

@@ -2,7 +2,6 @@ package mapload
 
 import (
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 	"unicode"
@@ -212,22 +211,43 @@ func equipmentInstance(code data.ItemCode, effects []sim.ItemEffect, collection 
 		Code: uint16(code), Effects: append([]sim.ItemEffect(nil), effects...),
 		Price: itemPrice(code, collection, table),
 	}
-	switch code.B() {
-	case 1:
-		item.Kind = 2
-	case 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12:
-		item.Kind = 1
-	}
+	item.Kind = equipmentItemKind(code)
 	item.Price = storedItemPrice(item.Price, effects, itemClass(code), table)
 	return item
 }
 
+// equipmentItemKind is the stored kind of an equipment code: 2 for a weapon, 1
+// for a shield or an armour, 0 for any other code.
+func equipmentItemKind(code data.ItemCode) uint8 {
+	switch code.Family() {
+	case data.ItemWeapon:
+		return 2
+	case data.ItemShield, data.ItemArmour:
+		return 1
+	}
+	return 0
+}
+
+// equipmentCollection is the table collection that defines an equipment code's
+// row, nil for any other code.
+func equipmentCollection(code data.ItemCode, table *Table) data.Collection {
+	switch code.Family() {
+	case data.ItemWeapon:
+		return table.Weapons
+	case data.ItemShield:
+		return table.Shields
+	case data.ItemArmour:
+		return table.Armors
+	}
+	return nil
+}
+
 // itemClass is the cast-pricing class of code's equipment part.
 func itemClass(code data.ItemCode) shopstock.ItemClass {
-	switch part := code.B(); {
-	case part == 2:
+	switch code.Family() {
+	case data.ItemShield:
 		return shopstock.ItemShield
-	case part >= 3 && part <= 12:
+	case data.ItemArmour:
 		return shopstock.ItemArmor
 	}
 	return shopstock.ItemWeapon
@@ -261,15 +281,8 @@ func baseItemPrice(code data.ItemCode, table *Table) (int32, bool) {
 	if table == nil {
 		return 0, false
 	}
-	var collection data.Collection
-	switch code.B() {
-	case 1:
-		collection = table.Weapons
-	case 2:
-		collection = table.Shields
-	case 3, 4, 5, 6, 7, 8, 9, 10, 11, 12:
-		collection = table.Armors
-	case data.ItemClassCarried:
+	collection := equipmentCollection(code, table)
+	if code.Family() == data.ItemCarried {
 		row := int(uint8(code)) // ITEM-CODE-029: class 14 uses the whole low byte.
 		if table.MagicItems == nil || row <= 0 || row >= table.MagicItems.Len() {
 			return 0, false
@@ -279,8 +292,6 @@ func baseItemPrice(code data.ItemCode, table *Table) (int32, bool) {
 			return 0, false
 		}
 		return params[0], true
-	default:
-		return 0, false
 	}
 	if table.Shapes == nil || table.Materials == nil || collection == nil || code.D() <= 0 || code.D() >= collection.Len() {
 		return 0, false
@@ -341,13 +352,11 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 			if len(params) <= 20 {
 				continue
 			}
-			power := float64(int16(e.Operand >> 16))
-			rank := math.Log(1+power/30) / math.Log(1.2)
-			term := float64(params[20]) * math.Pow(2, rank) / 50
-			if math.IsNaN(term) || term >= 1<<63 || term < -1<<63 {
+			term, ok := shopstock.SpellTruncate(float64(params[20]) * shopstock.SpellRankFactor(int32(int16(e.Operand>>16))) / 50)
+			if !ok {
 				continue
 			}
-			value += int32(int64(term)) // ITEM-191
+			value += int32(term) // ITEM-191
 		}
 		if value != 0 {
 			return value
@@ -416,28 +425,16 @@ var magicItemKinds = []struct {
 func ItemInstanceFromCode(code uint16, table *Table) sim.ItemInstance {
 	item := sim.PlainItem(code)
 	c := data.ItemCode(code)
-	switch c.B() {
-	case 1:
-		item.Kind = 2
-	case 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12:
-		item.Kind = 1
-	}
+	item.Kind = equipmentItemKind(c)
 	if table == nil {
 		return item
 	}
-	switch {
-	case c.B() == 1:
-		item.Price = itemPrice(c, table.Weapons, table)
-		return item
-	case c.B() == 2:
-		item.Price = itemPrice(c, table.Shields, table)
-		return item
-	case c.B() >= 3 && c.B() <= 12:
-		item.Price = itemPrice(c, table.Armors, table)
+	if c.Family().Equipment() {
+		item.Price = itemPrice(c, equipmentCollection(c, table), table)
 		return item
 	}
 	row := int(uint8(c))
-	if c.B() != data.ItemClassCarried || table.MagicItems == nil || row <= 0 || row >= table.MagicItems.Len() {
+	if c.Family() != data.ItemCarried || table.MagicItems == nil || row <= 0 || row >= table.MagicItems.Len() {
 		return item
 	}
 	name := table.MagicItems.EntryName(row)

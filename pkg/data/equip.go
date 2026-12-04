@@ -67,8 +67,7 @@ func validEquipSlot(n int) bool { return n >= 1 && n <= EquipSlots }
 // EquipSlots and 0 is below it. The two named non-slots are therefore a
 // CONSEQUENCE of one test, not two special cases written beside it.
 func EquipSlotFor(c ItemCode) (int, bool) {
-	n := c.B()
-	return n, validEquipSlot(n)
+	return c.B(), c.Family().Equipment()
 }
 
 // Code is the item code equipment slot n carries, and whether n named a slot

@@ -721,7 +721,7 @@ func shopClientPrice(code data.ItemCode, price int32) int32 {
 func shopGridPrice(code data.ItemCode, price int32, mine bool) int32 {
 	price = shopClientPrice(code, price)
 	if mine {
-		return int32((int64(price) + 1) / 2)
+		return int32(shopHalfUp(int64(price)))
 	}
 	return price
 }

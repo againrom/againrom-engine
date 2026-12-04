@@ -23,14 +23,14 @@ func SourceConstructedItem(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	}
 	s := sim.SourceEquipment{DefinitionRow: uint8(c.D())}
 	var weight int32
-	switch c.B() {
-	case 1:
+	switch c.Family() {
+	case data.ItemWeapon:
 		v, err := data.WeaponFromCode(c, t.Shapes, t.Materials, t.Weapons)
 		if err != nil || v.Code != c {
 			return item
 		}
 		return sourceWeaponItem(item, v, t)
-	case 2:
+	case data.ItemShield:
 		v, err := data.ShieldFromCode(c, t.Shapes, t.Materials, t.Shields)
 		if err != nil {
 			return item
@@ -38,7 +38,7 @@ func SourceConstructedItem(item sim.ItemInstance, t *Table) sim.ItemInstance {
 		s.Class, weight = sim.SourceShield, v.Weight
 		binary.LittleEndian.PutUint16(s.Defence[:], uint16(v.Defence))
 		binary.LittleEndian.PutUint16(s.Defence[2:], uint16(v.Absorption))
-	case 3, 4, 5, 6, 7, 8, 9, 10, 11, 12:
+	case data.ItemArmour:
 		v, err := data.ArmorFromCode(c, t.Shapes, t.Materials, t.Armors)
 		if err != nil {
 			return item

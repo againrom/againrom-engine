@@ -21,8 +21,8 @@ func FoldLayers(mod *EquipMod, codes []ItemCode, shapes, materials ScaleTable, s
 }
 
 func foldPiece(mod *EquipMod, code ItemCode, shapes, materials ScaleTable, shields, armors Collection) {
-	switch code.B() {
-	case shieldItemClass:
+	switch code.Family() {
+	case ItemShield:
 		if shields == nil {
 			return
 		}

@@ -59,7 +59,7 @@ func DecodeItem(t *Table, code data.ItemCode) ItemDecoding {
 		}
 		return d
 	}
-	if code.B() == data.ItemClassCarried {
+	if code.Family() == data.ItemCarried {
 		d.Carried = ItemInstanceFromCode(uint16(code), t).Kind
 		if row, ok := carriedKindRows[d.Carried]; ok {
 			d.Kind, d.KindKey = row.name, row.key

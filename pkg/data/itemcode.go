@@ -19,6 +19,36 @@ type ItemCode uint16
 // original's own namer can address — only the whole byte they sit in does.
 const ItemClassCarried = 14
 
+// ItemFamily is the kind of thing field B names: a weapon, a shield, an
+// armour of one of the other equipment slots, a carried item, or none of them.
+type ItemFamily uint8
+
+// The families Family answers.
+const (
+	ItemOther ItemFamily = iota
+	ItemWeapon
+	ItemShield
+	ItemArmour
+	ItemCarried
+)
+
+// itemFamilies is the family of each value of field B.
+var itemFamilies = func() (t [16]ItemFamily) {
+	t[weaponItemClass] = ItemWeapon
+	t[shieldItemClass] = ItemShield
+	for b := shieldItemClass + 1; b <= EquipSlots; b++ {
+		t[b] = ItemArmour
+	}
+	t[ItemClassCarried] = ItemCarried
+	return t
+}()
+
+// Family is the one reader of an item code's class: the family field B names.
+func (c ItemCode) Family() ItemFamily { return itemFamilies[c.B()] }
+
+// Equipment reports a weapon, a shield or an armour.
+func (f ItemFamily) Equipment() bool { return f >= ItemWeapon && f <= ItemArmour }
+
 // QuestDocumentCode is the carried-item code whose use opens the campaign
 // documents panel (ITEM-DOC-053). It is named here because the code is a fact
 // about the item identity, while who presents the campaign document stack is
@@ -53,7 +83,7 @@ const (
 // apply are both fields of the code itself. DIV-323 is the row for the
 // dropped test.
 func RaisesDocuments(c ItemCode) bool {
-	return c.B() == ItemClassCarried && int(c)&documentRowMask == documentRow
+	return c.Family() == ItemCarried && int(c)&documentRowMask == documentRow
 }
 
 // A, B, C and D read ItemCode's four fields, TOTAL over every one of the
@@ -103,7 +133,7 @@ func ComposeItemCode(material, class, shape, row int) ItemCode {
 // are looking at. Name must be spelled to be reached, so a caller and a
 // reader of its code both see which form of the value they are holding.
 func (c ItemCode) Name() string {
-	if c.B() == ItemClassCarried {
+	if c.Family() == ItemCarried {
 		return fmt.Sprintf("%02d%02d%03d", c.A(), c.B(), int(c&0xff))
 	}
 	return fmt.Sprintf("%02d%02d%1d%02d", c.A(), c.B(), c.C(), c.D())

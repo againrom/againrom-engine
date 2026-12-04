@@ -277,37 +277,26 @@ func scaleSpell(v int64, r mod.SpellRatio, max int64) int32 {
 	return int32(n)
 }
 
-var effectKindsByName = map[string]data.SpellEffectKind{
-	"none": data.SpellEffectNone, "health": data.SpellEffectHealth, "speed": data.SpellEffectSpeed,
-	"scanrange": data.SpellEffectScanRange, "absorption": data.SpellEffectAbsorption,
-	"protectionfire": data.SpellEffectProtectionFire, "protectionwater": data.SpellEffectProtectionWater,
-	"protectionair": data.SpellEffectProtectionAir, "protectionearth": data.SpellEffectProtectionEarth,
+func effectKindFor(name string) data.SpellEffectKind {
+	v, _ := rules.SpellEffectKinds.Value(name)
+	return data.SpellEffectKind(v)
 }
 
-var effectModesByName = map[string]data.SpellEffectMode{
-	"duration": data.SpellEffectDuration, "continuous": data.SpellEffectContinuous,
-	"charges": data.SpellEffectCharges, "singleuse": data.SpellEffectSingleUse,
+func effectModeFor(name string) data.SpellEffectMode {
+	v, _ := rules.SpellEffectModes.Value(name)
+	return data.SpellEffectMode(v)
 }
-
-func effectKindFor(name string) data.SpellEffectKind { return effectKindsByName[name] }
-func effectModeFor(name string) data.SpellEffectMode { return effectModesByName[name] }
 
 func effectKindName(k data.SpellEffectKind) string {
-	for n, v := range effectKindsByName {
-		if v == k {
-			return n
-		}
+	if n, ok := rules.SpellEffectKinds.NameOf(uint8(k)); ok {
+		return n
 	}
 	return "none"
 }
 
 func effectModeName(m data.SpellEffectMode) string {
-	for n, v := range effectModesByName {
-		if v == m {
-			return n
-		}
-	}
-	return ""
+	n, _ := rules.SpellEffectModes.NameOf(uint8(m))
+	return n
 }
 
 // ModSpellProfile is t's game profile under d's switches, book positions and
