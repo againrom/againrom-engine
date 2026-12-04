@@ -194,7 +194,7 @@ var allow = map[string][]string{
 	// classdump's -databin verb reaches the definition table through the vfs
 	// tier and resolves a map's placements through the map-loading tier, so its
 	// row grows by those two and by the table's own parser.
-	"cmd/classdump": {"pkg/data", "pkg/formats/reg", "pkg/formats/res", "pkg/formats/alm",
+	"cmd/classdump": {"internal/toolwalk", "pkg/data", "pkg/formats/reg", "pkg/formats/res", "pkg/formats/alm",
 		"pkg/formats/databin", "pkg/vfs", "pkg/mapload", "pkg/namefold"},
 	// almtool's pass verb censuses the passability plane a map describes, and
 	// it counts through the derivation's own classifier rather than a copy of
@@ -258,7 +258,7 @@ var allow = map[string][]string{
 	// definition table out of an archive with. pkg/data is not on the row: a
 	// parsed collection satisfies that tier's interface implicitly, so the
 	// table crosses as behaviour rather than as a named type.
-	"cmd/mapview": {"pkg/ui", "pkg/render/terrain", "pkg/formats/res", "pkg/formats/alm", "pkg/game",
+	"cmd/mapview": {"internal/toolwalk", "pkg/ui", "pkg/render/terrain", "pkg/formats/res", "pkg/formats/alm", "pkg/game",
 		"pkg/mapload", "pkg/formats/databin", "pkg/vfs"},
 	// paneldump composes the unit panel against a lawful install and measures
 	// the box, so it reaches the tier that draws one and the tier that starts a
@@ -275,7 +275,7 @@ var allow = map[string][]string{
 	// tiers cmd/paneldump does for the same reason: pkg/game opens the install
 	// and runs the campaign session that opens a town, and pkg/ui composes the
 	// screen whose pixels are the evidence. It names no simulation type.
-	"cmd/shopdump": {"pkg/ui", "pkg/game", "pkg/random", "pkg/secondshop"},
+	"cmd/shopdump": {"internal/toolwalk", "pkg/ui", "pkg/game", "pkg/random", "pkg/secondshop"},
 	// a read-only installed-data witness over the headless app seams.
 	"cmd/innsleep": {"pkg/ui", "pkg/game", "pkg/vfs"},
 	// editormockup writes an editor window's description as a page or a
@@ -291,7 +291,7 @@ var allow = map[string][]string{
 	// the campaign documents panel (data.RaisesDocuments). The drive has to
 	// find that item in the pack bar to reach the screen through the production
 	// double-click rather than through a seam of its own.
-	"cmd/screenshot":   {"pkg/ui", "pkg/game", "pkg/data"},
+	"cmd/screenshot":   {"internal/toolwalk", "pkg/ui", "pkg/game", "pkg/data"},
 	"cmd/screencensus": {"pkg/ui", "internal/gatedtests"},
 	// tooltipshot is TEXT-HOVERTEXT-052's own instrument: it opens an install
 	// through pkg/game and paints the map-list and monster-spell hints through
@@ -383,7 +383,7 @@ var allow = map[string][]string{
 	// (ComposeTownSurface, ComposeChargenFrame, ComposeShopScreen), so what
 	// it renders is what the game itself draws. It names no simulation
 	// type.
-	"cmd/plaquescreens": {"pkg/game", "pkg/ui"},
+	"cmd/plaquescreens": {"internal/toolwalk", "pkg/game", "pkg/ui"},
 	"cmd/wearcheck":     {"pkg/data", "pkg/game", "pkg/mapload"},
 	"cmd/animatecheck":  {"pkg/game", "pkg/mapload", "pkg/sim"},
 	// spellcheck is 0161's own instrument: it opens an install through

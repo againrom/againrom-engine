@@ -6,11 +6,11 @@ import (
 	"os"
 	"path/filepath"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/databin"
 	"againrom/pkg/game"
 	"againrom/pkg/mapload"
-	"againrom/pkg/vfs"
 )
 
 // worldArchive and dataBinPath are where the definition table lives: the node
@@ -89,22 +89,9 @@ func resolveDataArchive(assetsFlag, dataBinFlag string) (string, error) {
 // consulted; handing over only what is used is what keeps the failure surface to
 // the one node this feature needs.
 func buildingsTable(archivePath string) (*mapload.Table, error) {
-	identity, err := vfs.Identity(archivePath)
+	f, _, _, err := toolwalk.ReadDataBin(archivePath)
 	if err != nil {
 		return nil, err
-	}
-	fsys, err := vfs.Open([]string{archivePath}, nil)
-	if err != nil {
-		return nil, err
-	}
-	address := identity + "/" + dataBinPath
-	b, err := fsys.ReadFile(address)
-	if err != nil {
-		return nil, err
-	}
-	f, err := databin.Parse(b)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", address, err)
 	}
 	return &mapload.Table{Buildings: f.Collection(databin.Buildings)}, nil
 }

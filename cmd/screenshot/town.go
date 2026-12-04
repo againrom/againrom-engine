@@ -2,9 +2,9 @@ package main
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/ui"
 )
@@ -17,7 +17,7 @@ import (
 func driveTown(f *game.FrontEnd) map[string]capturedFrame {
 	out := map[string]capturedFrame{}
 
-	n, err := openTown(f)
+	n, err := toolwalk.OpenTown(f, toolwalk.TownWalk{Mercenary: true})
 	if err != nil {
 		return failAll(out, err, "town-square", "town-tavern", "town-tavern-selected", "town-tavern-next-frame", "town-tavern-talk", "town-shop", "town-shop-stats")
 	}
@@ -30,7 +30,7 @@ func driveTown(f *game.FrontEnd) map[string]capturedFrame {
 	pix, err := ui.ComposeTownScreen(t, "")
 	out["town-square"] = capturedFrame{pix: pix, err: err, tried: true}
 
-	tavernOpen, err := enterRoom(t, "TAVERN")
+	tavernOpen, err := toolwalk.EnterRoom(t, "TAVERN")
 	if err != nil || !tavernOpen {
 		if err == nil {
 			err = fmt.Errorf("this campaign's town room lists no TAVERN door")
@@ -57,7 +57,7 @@ func driveTown(f *game.FrontEnd) map[string]capturedFrame {
 		t.Back()
 	}
 
-	shopOpen, err := enterShop(t)
+	shopOpen, err := toolwalk.EnterShop(t)
 	if err != nil {
 		out["town-shop"] = capturedFrame{err: fmt.Errorf("open the shop door: %w", err)}
 		out["town-shop-stats"] = capturedFrame{err: fmt.Errorf("open the shop door: %w", err)}
@@ -123,103 +123,4 @@ func captureSelectedTavern(out map[string]capturedFrame, t ui.TownScreen) {
 		}
 	}
 	out["town-tavern-talk"] = capturedFrame{err: fmt.Errorf("the selected mercenary has no enabled Talk button")}
-}
-
-// openTown finishes the first campaign mission the registry marks as
-// offering a town, using this front end's own default new-game party — the
-// same derivation cmd/shopdump and cmd/plaquescreens use (openTown there).
-// It never plays the mission through the sim: FinishMission applies its
-// declared outcome directly, which is the production shortcut those two
-// tools already established for reaching a town with no full mission run.
-func openTown(f *game.FrontEnd) (int, error) {
-	party := f.NextParty()
-	if target, ok := mercenaryTownTarget(f.Campaign.Value()); ok {
-		var prior []int
-		for mission := range f.Campaign.Value().Chapters {
-			if mission < target {
-				prior = append(prior, mission)
-			}
-		}
-		sort.Ints(prior)
-		for _, mission := range prior {
-			f.FinishMission(mission, party, nil, nil)
-			party = f.NextParty()
-		}
-		if f.Town != nil && f.Town.Open() && f.Town.Chapter() == target {
-			return target, nil
-		}
-	}
-	for n := 1; n < 200; n++ {
-		offer, ok := f.Campaign.Value().NextMission(n)
-		if !ok || !offer.Town {
-			continue
-		}
-		f.FinishMission(n, party, nil, nil)
-		if f.Town == nil {
-			return 0, fmt.Errorf("mission %d declares a town and none opened", n)
-		}
-		return n, nil
-	}
-	return 0, fmt.Errorf("this install's campaign declares no town")
-}
-
-func mercenaryTownTarget(c game.Campaign) (int, bool) {
-	for _, target := range c.Main {
-		i := sort.SearchInts(c.Offered, target)
-		if i >= len(c.Offered) || c.Offered[i] != target {
-			continue
-		}
-		unlocked := make(map[int]bool)
-		for mission, chapter := range c.Chapters {
-			if mission >= target {
-				continue
-			}
-			for _, typ := range chapter.EnableMercenary {
-				unlocked[typ] = true
-			}
-		}
-		for _, typ := range c.Chapters[target].Mercenaries {
-			if unlocked[typ] && typ > 0 && typ <= len(c.MercenaryCount) && c.MercenaryCount[typ-1] > 0 {
-				return target, true
-			}
-		}
-	}
-	return 0, false
-}
-
-// enterShop presses the square's own SHOP door, exactly as ui.App's own hit
-// test would (TownScreen.Choose), and pages the merchant's greeting to its
-// end if entering the shop opened one. It reports false, not an error, when
-// the room lists no SHOP door at all — that is a fact about this campaign's
-// first town room, not a drive failure.
-func enterShop(t ui.TownScreen) (bool, error) {
-	pressed, err := enterRoom(t, "SHOP")
-	if err != nil {
-		return false, err
-	}
-	if !pressed {
-		return false, nil
-	}
-	d, ok := t.(ui.TownDialogueScreen)
-	if !ok {
-		return true, nil
-	}
-	for i := 0; i < 32; i++ {
-		if _, shown := d.TownDialogue(); !shown {
-			return true, nil
-		}
-		d.AdvanceTownDialogue()
-	}
-	return false, fmt.Errorf("the merchant's greeting did not end")
-}
-
-func enterRoom(t ui.TownScreen, name string) (bool, error) {
-	for i, row := range t.Rows() {
-		if !row.Choosable || !strings.HasPrefix(strings.TrimSpace(row.Text), name) {
-			continue
-		}
-		t.Choose(i)
-		return true, nil
-	}
-	return false, nil
 }

@@ -240,14 +240,16 @@ func (w *World) witnessWorld(entities []Entity) (*World, error) {
 }
 
 func witnessMage(id EntityID, x, y int32, spell uint16) Entity {
-	return Entity{ID: id, X: x, Y: y, HP: 100, MaxHP: 100, Mana: 1000, MaxMana: 1000,
-		Speed: 10, ScanRange: 20, TokenSize: 1, Owner: SelfSlot, Mind: 100,
-		AttackCharge: 8, AttackRelax: 4, KnownSpells: uint32(1) << spell, GainsXP: true}
+	return NewActor(ActorDefinition{HP: 100, MaxHP: 100, Mana: 1000, MaxMana: 1000,
+		Speed: 10, ScanRange: 20, TokenSize: 1, Mind: 100,
+		AttackCharge: 8, AttackRelax: 4, KnownSpells: uint32(1) << spell, GainsXP: true},
+		ActorPlacement{ID: id, X: x, Y: y, Owner: SelfSlot})
 }
 
 func witnessUnit(id EntityID, x, y int32, domain Domain, owner uint32) Entity {
-	return Entity{ID: id, X: x, Y: y, HP: 1000, MaxHP: 1000, Speed: 10,
-		ScanRange: 20, TokenSize: 1, Domain: domain, Owner: owner}
+	return NewActor(ActorDefinition{HP: 1000, MaxHP: 1000, Speed: 10,
+		ScanRange: 20, TokenSize: 1, Domain: domain},
+		ActorPlacement{ID: id, X: x, Y: y, Owner: owner})
 }
 
 func witnessCast(w *World, command Command) (CastEvent, error) {

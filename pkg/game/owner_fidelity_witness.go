@@ -211,10 +211,8 @@ func (f *FrontEnd) witnessOwnerFidelity(root, output string, report io.Writer) e
 		return err
 	}
 	for click := 0; click < 2; click++ {
-		for _, edge := range []string{"press", "release"} {
-			if err := a.HeadlessPointer(edge, 140, 158); err != nil {
-				return err
-			}
+		if _, err := clickEdges(a, pressReleaseEdges, image.Pt(140, 158), nil); err != nil {
+			return err
 		}
 		if click == 0 && a.Screen() != ui.ScreenLoad {
 			return fmt.Errorf("fidelity witness: single click loaded a save")
@@ -362,10 +360,8 @@ func (f *FrontEnd) witnessBottomHUD(a *ui.App, output string, report io.Writer) 
 		if err != nil || x != 216+38*(slot%12) || y != 617+38*(slot/12) {
 			return fmt.Errorf("fidelity witness: book slot %d ID %d point=(%d,%d): %v", slot, id, x, y, err)
 		}
-		for _, edge := range []string{"press", "release"} {
-			if err := a.HeadlessPointer(edge, x, y); err != nil {
-				return err
-			}
+		if _, err := clickEdges(a, pressReleaseEdges, image.Pt(x, y), nil); err != nil {
+			return err
 		}
 		if got := f.live.view.SaveApplication().PressedSpell; got != uint32(id) {
 			actor, _ := f.live.entity(f.live.mission.ids[0])

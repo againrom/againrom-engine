@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/random"
 	"againrom/pkg/secondshop"
@@ -54,14 +55,14 @@ func run() error {
 		return reportStock(f, uint32(*seed))
 	}
 
-	town, err := openTown(f)
+	town, err := toolwalk.OpenTown(f, toolwalk.TownWalk{Shop: true})
 	if err != nil {
 		return err
 	}
 	fmt.Printf("town opened after mission %d, chapter %d, purse %d\n", town, f.Town.Chapter(), f.Town.Gold())
 
 	screen := f.TownScreen()
-	if err := enterShop(screen); err != nil {
+	if err := toolwalk.EnterShopDoor(screen); err != nil {
 		return err
 	}
 	shop, ok := screen.(ui.TownShopScreen)
@@ -138,52 +139,6 @@ func reportStock(f *game.FrontEnd, seed uint32) error {
 		}
 	}
 	return nil
-}
-
-// openTown finishes the first campaign mission whose successor the registry
-// marks as offering the town, which is the one path FrontEnd opens a town on.
-func openTown(f *game.FrontEnd) (int, error) {
-	party := f.NextParty()
-	for n := 1; n < 200; n++ {
-		offer, ok := f.Campaign.Value().NextMission(n)
-		if !ok || !offer.Town {
-			continue
-		}
-		f.FinishMission(n, party, nil, nil)
-		if f.Town == nil || f.Shop == nil {
-			return 0, fmt.Errorf("mission %d declares a town and none opened", n)
-		}
-		return n, nil
-	}
-	return 0, fmt.Errorf("this install's campaign declares no town")
-}
-
-// enterShop presses the square's own SHOP door and pages the merchant's
-// greeting to its end, which is where the shop room itself is standing.
-func enterShop(t ui.TownScreen) error {
-	pressed := false
-	for i, row := range t.Rows() {
-		if !row.Choosable || !strings.HasPrefix(strings.TrimSpace(row.Text), "SHOP") {
-			continue
-		}
-		t.Choose(i)
-		pressed = true
-		break
-	}
-	if !pressed {
-		return fmt.Errorf("the town square lists no shop door")
-	}
-	d, ok := t.(ui.TownDialogueScreen)
-	if !ok {
-		return nil
-	}
-	for n := 0; n < 32; n++ {
-		if _, shown := d.TownDialogue(); !shown {
-			return nil
-		}
-		d.AdvanceTownDialogue()
-	}
-	return fmt.Errorf("the merchant's greeting did not end")
 }
 
 // report prints the composed state: which member is shown, what each grid holds,

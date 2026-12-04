@@ -15,11 +15,10 @@ import (
 // TableReadersAllowed are the production files that may name the terrain cost
 // table's file or parse a definition table directly, each with its reason.
 var TableReadersAllowed = map[string]string{
-	"pkg/game/table.go":         "the one terrain cost reader and the one definition table parse",
-	"pkg/game/gamefiles.go":     "the game rows that hold the terrain cost table's address",
-	"cmd/classdump/campaign.go": "a dump tool that parses a bare archive's definition table",
-	"cmd/classdump/databin.go":  "a dump tool that parses a bare archive's definition table",
-	"cmd/mapview/blocked.go":    "the viewer builds a buildings-only table from a bare world archive",
+	"pkg/game/table.go":             "the one terrain cost reader and the one definition table parse",
+	"pkg/game/gamefiles.go":         "the game rows that hold the terrain cost table's address",
+	"cmd/classdump/campaign.go":     "a dump tool that parses a bare archive's definition table",
+	"internal/toolwalk/toolwalk.go": "the tools' one opener of a bare archive's definition table",
 
 	"internal/archtest/tablereaders.go": "this scan names what it looks for",
 }

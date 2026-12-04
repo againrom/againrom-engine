@@ -23,8 +23,8 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"strings"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/ui"
 )
@@ -135,13 +135,11 @@ func writeChargen(f *game.FrontEnd, dir string, class int, name string) error {
 }
 
 func writeShop(f *game.FrontEnd, dir string) error {
-	n, err := openTown(f)
-	if err != nil {
+	if _, err := toolwalk.OpenTown(f, toolwalk.TownWalk{Shop: true}); err != nil {
 		return err
 	}
-	_ = n
 	screen := f.TownScreen()
-	if err := enterShop(screen); err != nil {
+	if err := toolwalk.EnterShopDoor(screen); err != nil {
 		return err
 	}
 	shop, ok := screen.(ui.TownShopScreen)
@@ -151,50 +149,6 @@ func writeShop(f *game.FrontEnd, dir string) error {
 	v := shop.ShopScreen()
 	pic := ui.ComposeShopScreen(v, image.Point{}, false, nil, false)
 	return writePNG(filepath.Join(dir, "shop.png"), pic)
-}
-
-// openTown finishes the first campaign mission whose successor the registry
-// marks as offering the town — the same derivation cmd/shopdump uses.
-func openTown(f *game.FrontEnd) (int, error) {
-	party := f.NextParty()
-	for n := 1; n < 200; n++ {
-		offer, ok := f.Campaign.Value().NextMission(n)
-		if !ok || !offer.Town {
-			continue
-		}
-		f.FinishMission(n, party, nil, nil)
-		if f.Town == nil || f.Shop == nil {
-			return 0, fmt.Errorf("mission %d declares a town and none opened", n)
-		}
-		return n, nil
-	}
-	return 0, fmt.Errorf("this install's campaign declares no town")
-}
-
-func enterShop(t ui.TownScreen) error {
-	pressed := false
-	for i, row := range t.Rows() {
-		if !row.Choosable || !strings.HasPrefix(strings.TrimSpace(row.Text), "SHOP") {
-			continue
-		}
-		t.Choose(i)
-		pressed = true
-		break
-	}
-	if !pressed {
-		return fmt.Errorf("the town square lists no shop door")
-	}
-	d, ok := t.(ui.TownDialogueScreen)
-	if !ok {
-		return nil
-	}
-	for i := 0; i < 32; i++ {
-		if _, shown := d.TownDialogue(); !shown {
-			return nil
-		}
-		d.AdvanceTownDialogue()
-	}
-	return fmt.Errorf("the merchant's greeting did not end")
 }
 
 func characterPanes(f *game.FrontEnd) game.TownCharacterPaneArt {

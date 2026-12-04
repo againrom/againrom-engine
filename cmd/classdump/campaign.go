@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/databin"
@@ -54,18 +55,11 @@ type campaign struct {
 func openCampaign(root string) (*campaign, error) {
 	scenarioPath := filepath.Join(root, scenarioArchive)
 	worldPath := filepath.Join(root, worldArchive)
-	fsys, err := vfs.Open([]string{scenarioPath, worldPath}, nil)
+	fsys, ids, err := toolwalk.OpenArchives(scenarioPath, worldPath)
 	if err != nil {
 		return nil, err
 	}
-	scenarioID, err := vfs.Identity(scenarioPath)
-	if err != nil {
-		return nil, err
-	}
-	worldID, err := vfs.Identity(worldPath)
-	if err != nil {
-		return nil, err
-	}
+	scenarioID, worldID := ids[0], ids[1]
 
 	tableAddr := worldID + "/" + dataBinPath
 	b, err := fsys.ReadFile(tableAddr)

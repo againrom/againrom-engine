@@ -7,11 +7,11 @@ import (
 	"sort"
 	"strconv"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/databin"
 	"againrom/pkg/mapload"
-	"againrom/pkg/vfs"
 )
 
 // dataBinPath is where the definition table lives inside its archive, below the
@@ -37,24 +37,11 @@ type table struct {
 // openDataBin resolves the table out of the archive and parses it. Reading is
 // the only IO; the walk is a pure function of the bytes.
 func openDataBin(archivePath string) (*table, error) {
-	identity, err := vfs.Identity(archivePath)
+	f, address, size, err := toolwalk.ReadDataBin(archivePath)
 	if err != nil {
 		return nil, err
 	}
-	fsys, err := vfs.Open([]string{archivePath}, nil)
-	if err != nil {
-		return nil, err
-	}
-	address := identity + "/" + dataBinPath
-	b, err := fsys.ReadFile(address)
-	if err != nil {
-		return nil, err
-	}
-	f, err := databin.Parse(b)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", address, err)
-	}
-	return &table{file: f, address: address, nodeSize: len(b)}, nil
+	return &table{file: f, address: address, nodeSize: size}, nil
 }
 
 // runDataBin is the verb: the table's census, and — when a map is named — every

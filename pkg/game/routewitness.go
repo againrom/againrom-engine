@@ -678,16 +678,38 @@ func (w *routeWitness) hoverNote(control string, rect image.Rectangle, p image.P
 	w.record(control, rect, "hover", w.result(before, extra))
 }
 
+// routeClickEdges are the pointer edges of one route click, in order.
+var routeClickEdges = []string{"hover", "press", "release"}
+
+// pressReleaseEdges are the pointer edges of one click that never hovers.
+var pressReleaseEdges = []string{"press", "release"}
+
+// clickEdges sends each edge at p and calls after once the edge has landed.
+// A failure names the edge that failed.
+func clickEdges(a *ui.App, edges []string, p image.Point, after func(edge string)) (string, error) {
+	for _, edge := range edges {
+		if err := a.HeadlessPointer(edge, p.X, p.Y); err != nil {
+			return edge, err
+		}
+		if after != nil {
+			after(edge)
+		}
+	}
+	return "", nil
+}
+
 // click presses and releases at p, composing a frame after each edge, runs
 // settle steps and records the step; note adds the change the caller reads.
 func (w *routeWitness) click(control string, rect image.Rectangle, p image.Point, settle int, note func() string) {
 	p = w.windowPoint(p)
 	before := w.screen()
-	for _, edge := range []string{"hover", "press", "release"} {
-		w.pointer(edge, p)
+	edge, err := clickEdges(w.app, routeClickEdges, p, func(edge string) {
 		if _, _, err := w.app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame}); err != nil && w.app.HeadlessGameplayScreen() != ui.ScreenMap {
 			w.t.Errorf("%s %s: frame after %s: %v", w.stage, control, edge, err)
 		}
+	})
+	if err != nil {
+		w.t.Fatalf("%s: pointer %s at %v: %v", w.stage, edge, p, err)
 	}
 	w.run(settle)
 	extra := ""
