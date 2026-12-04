@@ -109,7 +109,7 @@ func TestSecondMapBrushRefusesTheEdgeRing(t *testing.T) {
 }
 
 // The parts no claim reads stay refused in the second game's words: an object
-// class, a forest and a bridge. Random heights write the
+// class, a forest and a bridge value other than paint and erase. Random heights write the
 // height plane inside the edge ring alone.
 func TestSecondMapBrushRefusalsAndRandomHeights(t *testing.T) {
 	x, host, was := secondBrushHost(t)
@@ -119,7 +119,7 @@ func TestSecondMapBrushRefusalsAndRandomHeights(t *testing.T) {
 	}{
 		{ui.BrushStroke{Plane: ui.BrushPlaneObjects, Value: 3, Cells: []image.Point{{X: 12, Y: 12}}}, "editor.map.secondobjects"},
 		{ui.BrushStroke{Plane: ui.BrushPlaneObjects, Value: 0, Forest: ui.BrushForest{Kinds: []int{3}, Share: 50}, Cells: []image.Point{{X: 12, Y: 12}}}, "editor.map.secondobjects"},
-		{ui.BrushStroke{Plane: ui.BrushPlaneBridge, Value: 1, Cells: []image.Point{{X: 12, Y: 12}}}, "editor.map.secondbridge"},
+		{ui.BrushStroke{Plane: ui.BrushPlaneBridge, Value: 2, Cells: []image.Point{{X: 12, Y: 12}}}, "editor.map.secondbridge"},
 	}
 	for _, r := range refusals {
 		if _, err := host.Paint(r.op); err == nil || err.Error() != x.word(r.word) {
@@ -148,5 +148,93 @@ func TestSecondMapBrushRefusalsAndRandomHeights(t *testing.T) {
 	}
 	if moved == 0 {
 		t.Fatal("random heights changed no cell")
+	}
+}
+
+// On a second-game map the bridge brush lays kind 0x21, a building of a by b
+// cells from its record's cell (R2-ENGINE-2137, R2-ENGINE-2291): the saved
+// records cover the stroke's cells, hold word 0x0c zero and an id of their
+// own, the fixture's bridge out of the stroke's reach keeps its bytes, and the
+// right button erases the bridges.
+func TestSecondMapBridgeBrushLaysKind33Buildings(t *testing.T) {
+	_, host, was := secondBrushHost(t)
+	cells := []image.Point{{X: 12, Y: 24}, {X: 14, Y: 24}}
+	if _, err := host.Paint(ui.BrushStroke{Plane: ui.BrushPlaneBridge, Value: 1, Cells: cells}); err != nil {
+		t.Fatalf("the bridge stroke: %v", err)
+	}
+	got := paintedSecond(t, host)
+	if len(got.Objects) <= len(was.Objects) || fmt.Sprint(got.Objects[:len(was.Objects)]) != fmt.Sprint(was.Objects) {
+		t.Fatalf("structures after the stroke %+v, before %+v", got.Objects, was.Objects)
+	}
+	ids := map[uint16]bool{}
+	for _, o := range was.Objects {
+		ids[o.Field12] = true
+	}
+	covered := map[image.Point]bool{}
+	for _, o := range got.Objects[len(was.Objects):] {
+		w, h, ok := o.VariableExtent()
+		if o.Kind != alm.ObjectExtKind || !ok || o.Field0C != 0 || uint16(o.Field0E) != 1 || o.Field12 == 0 || ids[o.Field12] {
+			t.Fatalf("bridge record %+v", o)
+		}
+		ids[o.Field12] = true
+		for y := range h {
+			for x := range w {
+				covered[image.Pt(int(o.X>>8)+x, int(o.Y>>8)+y)] = true
+			}
+		}
+	}
+	want := map[image.Point]bool{}
+	for y := 24; y < 26; y++ {
+		for x := 11; x < 16; x++ {
+			want[image.Pt(x, y)] = true
+		}
+	}
+	if fmt.Sprint(covered) != fmt.Sprint(want) {
+		t.Fatalf("the bridges cover %v, want %v", covered, want)
+	}
+	if _, err := host.Paint(ui.BrushStroke{Plane: ui.BrushPlaneBridge, Value: 0, Cells: cells}); err != nil {
+		t.Fatalf("the erasing stroke: %v", err)
+	}
+	if erased := paintedSecond(t, host); len(erased.Objects) != len(was.Objects) {
+		t.Fatalf("%d structures after the erase, want %d", len(erased.Objects), len(was.Objects))
+	}
+}
+
+// A kind dword with bit 24 is read as kind 0x21 (R2-ENGINE-1288): the bridge
+// brush joins a stroke beside the fixture's 0x1000021 bridge at 16,16, 4 by 5,
+// to that record, and erasing its middle rows leaves the top 4 by 2. The record
+// keeps its kind dword.
+func TestSecondMapBridgeBrushTakesABit24Bridge(t *testing.T) {
+	bridge := func(t *testing.T, host *mapInspectionEdits, count int) (int, int, int, int) {
+		t.Helper()
+		m := paintedSecond(t, host)
+		if len(m.Objects) != count {
+			t.Fatalf("%d structures, want %d: %+v", len(m.Objects), count, m.Objects)
+		}
+		o := m.Objects[1]
+		w, h, ok := o.VariableExtent()
+		if o.Kind != 0x1000021 || !ok {
+			t.Fatalf("the bit-24 bridge is %+v", o)
+		}
+		return int(o.X >> 8), int(o.Y >> 8), w, h
+	}
+	_, host, was := secondBrushHost(t)
+	if x, y, w, h := bridge(t, host, len(was.Objects)); x != 16 || y != 16 || w != 4 || h != 5 {
+		t.Fatalf("the fixture's bridge is at %d,%d, %d by %d", x, y, w, h)
+	}
+	join := []image.Point{{X: 21, Y: 16}, {X: 21, Y: 18}, {X: 21, Y: 19}}
+	if _, err := host.Paint(ui.BrushStroke{Plane: ui.BrushPlaneBridge, Value: 1, Cells: join}); err != nil {
+		t.Fatalf("the joining stroke: %v", err)
+	}
+	if x, y, w, h := bridge(t, host, len(was.Objects)); x != 16 || y != 16 || w != 7 || h != 5 {
+		t.Fatalf("after the joining stroke the bridge is at %d,%d, %d by %d, want 16,16, 7 by 5", x, y, w, h)
+	}
+	_, host, _ = secondBrushHost(t)
+	erase := []image.Point{{X: 17, Y: 18}, {X: 18, Y: 18}}
+	if _, err := host.Paint(ui.BrushStroke{Plane: ui.BrushPlaneBridge, Value: 0, Cells: erase}); err != nil {
+		t.Fatalf("the erasing stroke: %v", err)
+	}
+	if x, y, w, h := bridge(t, host, len(was.Objects)); x != 16 || y != 16 || w != 4 || h != 2 {
+		t.Fatalf("after the erase the bridge is at %d,%d, %d by %d, want 16,16, 4 by 2", x, y, w, h)
 	}
 }

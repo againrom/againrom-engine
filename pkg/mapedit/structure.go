@@ -117,6 +117,22 @@ func (e *Editor) structureIdentityParts(index int, old, value int64) ([]part, er
 	return out, nil
 }
 
+// StructureKind is the kind the game reads of structure i, by the format's
+// row; the bridge brush and its fence take it.
+func (e *Editor) StructureKind(i int) (uint32, error) {
+	rec, err := e.Record(KindStructure, i)
+	if err != nil {
+		return 0, err
+	}
+	kind := binary.LittleEndian.Uint32(rec[alm.ObjectKind:])
+	if read := e.rowOf(KindStructure).readKind; read != nil {
+		return read(kind), nil
+	}
+	return kind, nil
+}
+
+// NewStructureRecord builds a structure record of kind for owner at x, y: the
+// format's row gives its identity, its extension and its word 0x0c.
 func (e *Editor) NewStructureRecord(x, y, kind uint32, owner uint16) ([]byte, error) {
 	w, err := e.placementSection(KindStructure, "build a structure")
 	if err != nil {
@@ -129,12 +145,12 @@ func (e *Editor) NewStructureRecord(x, y, kind uint32, owner uint16) ([]byte, er
 	binary.LittleEndian.PutUint32(rec, x)
 	binary.LittleEndian.PutUint32(rec[4:], y)
 	binary.LittleEndian.PutUint32(rec[8:], kind)
-	binary.LittleEndian.PutUint16(rec[alm.ObjectPlacement:], 1)
+	binary.LittleEndian.PutUint16(rec[alm.ObjectPlacement:], w.sec.freshWord)
 	binary.LittleEndian.PutUint16(rec[alm.ObjectOwner:], owner)
-	if err := renumberStructure(e, w, rec); err != nil {
+	if err := w.sec.renumber(e, w, rec); err != nil {
 		return nil, err
 	}
-	rec = reshapeStructure(rec)
+	rec = w.sec.reshape(rec)
 	if len(rec) > alm.ObjectSize {
 		// A bridge with a zero extension is one closed table cell. A new
 		// one spans the smallest rectangle an installed map uses; the

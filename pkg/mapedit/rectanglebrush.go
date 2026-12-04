@@ -41,11 +41,11 @@ func (e *Editor) rectangleStroke(b Brush, at []Cell, w, h int) (edit, error) {
 	}
 	var records []rectangleRecord
 	for i := 0; i < e.Count(KindStructure); i++ {
-		kind, err := e.FieldValue(KindStructure, i, "kind")
+		kind, err := e.StructureKind(i)
 		if err != nil {
 			return nil, err
 		}
-		if uint32(kind) != p.Kind {
+		if kind != p.Kind {
 			continue
 		}
 		width, err := e.FieldValue(KindStructure, i, "width")

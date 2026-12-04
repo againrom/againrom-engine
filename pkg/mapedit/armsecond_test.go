@@ -20,10 +20,8 @@ func TestSecondGameArmsAreWrittenAsOneEditEach(t *testing.T) {
 		t.Fatalf("lose arm: %v", err)
 	}
 	before := string(e.Bytes())
-	for _, kind := range []mapedit.ArmKind{mapedit.ArmWinGroup, mapedit.ArmWinStructure} {
-		if err := e.AddArm(kind, 3); err == nil {
-			t.Errorf("arm %d is written on a second-game map", kind)
-		}
+	if err := e.AddArm(mapedit.ArmWinStructure, 3); err == nil {
+		t.Error("a structure arm is written on a second-game map")
 	}
 	if string(e.Bytes()) != before {
 		t.Fatal("a refused arm moved the map")
@@ -47,7 +45,7 @@ func TestSecondGameArmsAreWrittenAsOneEditEach(t *testing.T) {
 			t.Errorf("arm %d trigger %+v", i, tr)
 		}
 	}
-	if !e.HasArm(mapedit.ArmWinUnit) || e.HasArm(mapedit.ArmWinGroup) {
-		t.Error("HasArm does not state the second game's two rows")
+	if !e.HasArm(mapedit.ArmWinUnit) || !e.HasArm(mapedit.ArmWinGroup) || e.HasArm(mapedit.ArmWinStructure) {
+		t.Error("HasArm does not state the second game's three rows")
 	}
 }

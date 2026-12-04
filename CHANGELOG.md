@@ -39,6 +39,10 @@ modder or developer can notice gets no entry.
 ### For map makers and modders
 
 - [BASE] Map editor: variable 93 counts the script passes, so a new variable is never offered there and an action that sets it is refused; before, an event that set variable 93 and another that tested it never worked as built.
+- [ROM2] Map editor: on a second-game map the player name, script node name and node texts now stop at the bytes their file field holds: 32 for a player name, 64 for the others. The trigger name stops at 64 bytes of its 128-byte field, the editor's choice.
+- [ROM2] Map editor: on a second-game map the pack title now stops at 1024 bytes, and a message page refuses at typing a letter its font cannot show.
+- [ROM2] Map editor: the script panel of a second-game map now adds a win when a picked unit's group has no living or unconscious member left.
+- [ROM2] Map editor: the Bridge brush now paints, joins and erases bridges on a second-game map, the installed ones included; before, it was refused.
 
 ## 0.165.0
 

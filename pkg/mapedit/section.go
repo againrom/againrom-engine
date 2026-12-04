@@ -88,6 +88,11 @@ type section struct {
 	stockCell bool
 	// fresh, on a unit row, is what NewUnit builds a new record from.
 	fresh *newUnitRow
+	// freshWord, on a structure row, is the word 0x0c of a new record.
+	freshWord uint16
+	// readKind, on a structure row, is the kind the game reads from the
+	// record's kind dword; nil: the dword.
+	readKind func(kind uint32) uint32
 	// identityKeys name the unit fields filled from UnitGiven.Keys, in order.
 	identityKeys [2]string
 }
@@ -135,6 +140,7 @@ func init() {
 			fields:     structureFields,
 			cardFields: structureCardFields,
 			renumber:   renumberStructure,
+			freshWord:  1,
 		},
 		KindLoot: {name: "sack", typeID: alm.TypeLoot, count: alm.MetaLootCount, x: alm.LootX, y: alm.LootY, create: true, insertAfter: alm.TypeTileMarkers,
 			length:      lootLength,

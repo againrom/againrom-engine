@@ -179,7 +179,16 @@ func paintStroke(m *mapedit.Editor, op ui.BrushStroke, table *mapload.Table) (bo
 			return false, err
 		}
 		other := *doc
-		other.Objects = slices.DeleteFunc(slices.Clone(doc.Objects), func(o alm.Object) bool { return o.Kind == b.Rectangles.Kind })
+		other.Objects = nil
+		for i, o := range doc.Objects {
+			kind, err := m.StructureKind(i)
+			if err != nil {
+				return false, err
+			}
+			if kind != b.Rectangles.Kind {
+				other.Objects = append(other.Objects, o)
+			}
+		}
 		b.Rectangles.Fenced = mapload.StructureCells(&other, table)
 	}
 	if op.Plane == ui.BrushPlaneObjects && len(op.Forest.Kinds) > 0 {

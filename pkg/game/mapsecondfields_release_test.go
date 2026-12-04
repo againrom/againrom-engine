@@ -216,10 +216,10 @@ func TestReleaseSecondMapEditsUnitStructureAndSackFields(t *testing.T) {
 		}
 		bHost := bd.Edits.(*mapInspectionEdits)
 		bf := bHost.Fields(ui.KindStructure, bridgeIdx)
-		if _, ok := fieldOf(bf, "field14"); !ok {
+		if _, ok := fieldOf(bf, "width"); !ok {
 			t.Fatalf("%s bridge %d lacks field14", sources[bridgeMap], bridgeIdx)
 		}
-		if _, ok := fieldOf(bf, "field18"); !ok {
+		if _, ok := fieldOf(bf, "height"); !ok {
 			t.Fatalf("%s bridge %d lacks field18", sources[bridgeMap], bridgeIdx)
 		}
 	}

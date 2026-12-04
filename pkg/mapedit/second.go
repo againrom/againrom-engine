@@ -45,6 +45,10 @@ func init() {
 			renumber:    secondRenumberStructure,
 			fields:      secondStructureFields,
 			removeParts: secondRemoveParts,
+			readKind:    secondReadKind,
+			// The Building arm copies a zero word 0x0c to +0x42; what a
+			// nonzero word leaves is not stated (R2-ENGINE-1802, R2-ENGINE-2285).
+			freshWord: 0,
 		},
 		KindLoot: {name: "sack", typeID: alm.TypeLoot, count: alm.MetaLootCount, x: alm.LootX, y: alm.LootY, create: true,
 			length:      lootLength,
@@ -77,16 +81,18 @@ func init() {
 	}
 	// The type-1 word's bit 0x2000 and the height plane are read by the game;
 	// the object brush only clears, since what a type-3 value shows is unread
-	// (R2-ENGINE-1667); the type-4 bridge is unread. A nonzero type-3 byte
-	// stores 5 over the bit's 1 (R2-ENGINE-1340), so the passability stroke
-	// clears it to leave the cell closed to move kind 1 alone or open
-	// (R2-ENGINE-1805).
+	// (R2-ENGINE-1667). A nonzero type-3 byte stores 5 over the bit's 1
+	// (R2-ENGINE-1340), so the passability stroke clears it to leave the cell
+	// closed to move kind 1 alone or open (R2-ENGINE-1805). The bridge brush
+	// paints and erases what the game reads as kind 0x21, a building of a by b
+	// cells from its record's cell (R2-ENGINE-1288, R2-ENGINE-2137); the stamp
+	// is the first game's (DIV-5746).
 	formatRows[alm.SecondFormat] = formatRow{own: own, ops: scriptprofile.OpsSecond, stocks: map[Kind]stockRule{KindStructure: shopStockRule}, extraTypes: []uint32{alm.SecondTypeLists}, planes: map[Plane]PlaneRule{
 		PlaneTile:       {},
 		PlaneHeight:     {Band: secondBand},
 		PlaneImpassable: {Band: secondBand, ClearsObjects: true},
 		PlaneObject:     {Values: []int{0}, Refusal: "editor.map.secondobjects", Band: secondBand},
-		PlaneStructure:  {Values: []int{}, Refusal: "editor.map.secondbridge"},
+		PlaneStructure:  {Values: []int{0, 1}, Refusal: "editor.map.secondbridge"},
 	}, tiles: secondTiles.build()}
 }
 
@@ -201,9 +207,11 @@ var secondStructureFieldsBase = []Field{
 	{Key: "field0c", Label: "editor.second.structure.word0c", Offset: alm.ObjectPlacement, Width: 2, Min: 0, Max: math.MaxUint16},
 }
 
+// The two size words take the first game's keys, which the bridge brush
+// resizes a record through; the game reads their low bytes (R2-ENGINE-2137).
 var secondStructureExtFields = []Field{
-	{Key: "field14", Label: "editor.second.structure.sizex", Offset: alm.ObjectWidth, Width: 4, Min: 0, Max: math.MaxUint32},
-	{Key: "field18", Label: "editor.second.structure.sizey", Offset: alm.ObjectHeight, Width: 4, Min: 0, Max: math.MaxUint32},
+	{Key: "width", Label: "editor.second.structure.sizex", Offset: alm.ObjectWidth, Width: 4, Min: 0, Max: math.MaxUint32},
+	{Key: "height", Label: "editor.second.structure.sizey", Offset: alm.ObjectHeight, Width: 4, Min: 0, Max: math.MaxUint32},
 }
 
 // secondUnreadWordKinds are the kinds the type-4 pass builds a Shop, an Inn
@@ -229,11 +237,20 @@ func secondStructureFields(_ *Editor, rec []byte) []Field {
 	return append(out, secondStructureExtFields...)
 }
 
+// secondReadKind is the kind the type-4 load stores: 0x21 for a kind dword
+// with bit 24, which reads the 8-byte extension as kind 0x21 does
+// (R2-ENGINE-1288); the dword itself otherwise.
+func secondReadKind(kind uint32) uint32 {
+	if kind&alm.SecondObjectExtBit != 0 {
+		return alm.ObjectExtKind
+	}
+	return kind
+}
+
 // reshapeSecondStructure adds or drops the 8-byte extension when a structure
 // kind enters or leaves kind 0x21 or bit 24 (R2-ASSET-317).
 func reshapeSecondStructure(rec []byte) []byte {
-	kind := binary.LittleEndian.Uint32(rec[alm.ObjectKind:])
-	ext := kind == alm.ObjectExtKind || kind&alm.SecondObjectExtBit != 0
+	ext := secondReadKind(binary.LittleEndian.Uint32(rec[alm.ObjectKind:])) == alm.ObjectExtKind
 	switch {
 	case ext && len(rec) == alm.ObjectSize:
 		return append(rec, make([]byte, alm.ObjectExtSize)...)
@@ -280,8 +297,7 @@ func secondStructureLength(_ *Editor, b []byte) int {
 	if len(b) < alm.ObjectSize {
 		return -1
 	}
-	kind := binary.LittleEndian.Uint32(b[alm.ObjectKind:])
-	if kind == alm.ObjectExtKind || kind&alm.SecondObjectExtBit != 0 {
+	if secondReadKind(binary.LittleEndian.Uint32(b[alm.ObjectKind:])) == alm.ObjectExtKind {
 		return fixedLength(b, alm.ObjectSize+alm.ObjectExtSize)
 	}
 	return alm.ObjectSize

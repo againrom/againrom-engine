@@ -125,8 +125,8 @@ func TestReleaseSecondMapTerrainEditSavesAndReloads(t *testing.T) {
 				t.Fatalf("%s: other tool not refused with its line: %v", source, err)
 			}
 		}
-		if _, err := host.Paint(ui.BrushStroke{Plane: ui.BrushPlaneBridge, Value: 1, Cells: []image.Point{cell}}); err == nil || err.Error() != x.word("editor.map.secondbridge") {
-			t.Fatalf("%s: the bridge brush is not refused with its line: %v", source, err)
+		if _, err := host.Paint(ui.BrushStroke{Plane: ui.BrushPlaneBridge, Value: 2, Cells: []image.Point{cell}}); err == nil || err.Error() != x.word("editor.map.secondbridge") {
+			t.Fatalf("%s: a bridge value other than paint and erase is not refused with its line: %v", source, err)
 		}
 		if !host.Dirty() || !host.CanUndo() {
 			t.Fatalf("%s: edit left no history", source)

@@ -15,6 +15,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -263,7 +264,7 @@ func TestSecondEditorFieldsAndCardsForUnitStructureAndSack(t *testing.T) {
 	if _, err := host.SetField(ui.KindStructure, 0, "kind", 5); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.SetField(ui.KindStructure, 1, "field14", 6); err != nil {
+	if _, err := host.SetField(ui.KindStructure, 1, "width", 6); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := host.SetField(ui.KindSack, 0, "item1", 0x0f01); err == nil {
@@ -330,6 +331,38 @@ func TestFirstEditorUnitFieldListUnchanged(t *testing.T) {
 		}
 		if f.Section == "" {
 			t.Fatalf("first-game unit field %q lost its section", key)
+		}
+	}
+}
+
+// A second-game text field takes its file width as its input limit: player
+// name 32, node name and texts 64, map name 63 and its zero (R2-ENGINE-2288);
+// the trigger name 64 (DIV-5745). A rune the code page has no byte for takes
+// no byte (DIV-5744).
+func TestSecondMapTextFieldsTakeTheirFileWidths(t *testing.T) {
+	d, err := secondTestInspector(t).inspect(secondFixtureMap(), "second.alm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, ok := ui.Seam[ui.InspectionInputRules](d.Edits)
+	if !ok {
+		t.Fatal("the second-game map offers no input rules")
+	}
+	for _, c := range []struct {
+		scope string
+		kind  ui.RecordKind
+		key   string
+		limit int
+	}{
+		{"", ui.KindPlayer, "name", 32},
+		{"", ui.KindAction, "name", 64},
+		{"", ui.KindCondition, scriptprofile.TextKey(9), 64},
+		{"", ui.KindTrigger, "name", 64},
+		{"metadata", "", "name", 63},
+	} {
+		limit, size := rules.InputRule(c.scope, c.kind, c.key)
+		if limit != c.limit || size == nil || size('A') != 1 || size('Ж') != 1 || size('中') != 0 {
+			t.Errorf("%s %s %s: limit %d, want %d", c.scope, c.kind, c.key, limit, c.limit)
 		}
 	}
 }

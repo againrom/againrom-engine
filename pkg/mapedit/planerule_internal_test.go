@@ -25,7 +25,7 @@ func TestSecondFormatPlaneRowsHoldBandAndValues(t *testing.T) {
 	if r, ok := e.PlaneRule(PlaneObject); !ok || !slices.Equal(r.Values, []int{0}) || r.Refusal != "editor.map.secondobjects" {
 		t.Errorf("object row = %+v, %v", r, ok)
 	}
-	if r, ok := e.PlaneRule(PlaneStructure); !ok || r.Values == nil || len(r.Values) != 0 || r.Refusal != "editor.map.secondbridge" {
+	if r, ok := e.PlaneRule(PlaneStructure); !ok || !slices.Equal(r.Values, []int{0, 1}) || r.Refusal != "editor.map.secondbridge" {
 		t.Errorf("bridge row = %+v, %v", r, ok)
 	}
 	if r, ok := e.PlaneRule(PlaneTile); !ok || r.Values != nil {

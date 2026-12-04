@@ -18,7 +18,7 @@ type ArmKind int
 
 const (
 	ArmWinUnit      ArmKind = iota // won when the target unit dies
-	ArmWinGroup                    // won when the target group has no living member
+	ArmWinGroup                    // won when the target group has no member its game counts
 	ArmWinStructure                // won when the target structure's health is at or below zero
 	ArmLoseUnit                    // lost when the target unit dies
 )
@@ -73,11 +73,14 @@ const secondLoseReason = 5
 
 // armTable holds each game's rows. The second game's unit arms measure check
 // 5, which is 0 once the unit's state is 16, the state its death sets
-// (R2-ENGINE-1315, R2-ENGINE-627); its group and structure arms are absent,
-// as no claim states what check 1 counts or what word 0x42 of a structure is.
+// (R2-ENGINE-1315, R2-ENGINE-627). Its group arm measures check 1, the count
+// of the group's living and unconscious members (R2-ENGINE-2285). Its
+// structure arm is absent: no claim ties word 0x42 to one kind.
 var armTable = map[armKey]Arm{
 	{scriptprofile.OpsSecond, ArmWinUnit}: {Name: "win", Instant: instantWin, ActionLabel: "Win: add to win counter", TriggerName: "Win",
 		Check: checkAlive, CheckLabel: "Win unit alive?", Target: paramUnit, Compare: cmpEqual},
+	{scriptprofile.OpsSecond, ArmWinGroup}: {Name: "win", Instant: instantWin, ActionLabel: "Win: add to win counter", TriggerName: "Win",
+		Check: checkGroupCount, CheckLabel: "Win group count", Target: paramGroup, Compare: cmpEqual},
 	{scriptprofile.OpsSecond, ArmLoseUnit}: {Name: "lose", Instant: instantLose, ActionLabel: "Lose: store failure reason", TriggerName: "Lose",
 		Check: checkAlive, CheckLabel: "Lose unit alive?", Target: paramUnit, Compare: cmpEqual,
 		ActionParams: []ScriptParam{{Type: paramInt, Value: secondLoseReason}}},

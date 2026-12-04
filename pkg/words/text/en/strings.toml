@@ -563,7 +563,7 @@
 "editor.object.readonly" = "This record has no editable fields."
 "editor.map.secondtool" = "This tool is off on a second-game map: it takes terrain, height, passability and object-clearing brush edits, units, structures, ground sacks and the parameters of decoded operations."
 "editor.map.secondobjects" = "On a second-game map the object brush only clears: which object a plane value shows is not read."
-"editor.map.secondbridge" = "Bridges are off on a second-game map: how the game reads a bridge element is not read."
+"editor.map.secondbridge" = "On a second-game map the bridge brush only paints and erases."
 "editor.map.secondtemplate" = "The map holds no placement of this kind to copy; a second-game placement is a copy of one the map holds."
 "editor.map.secondbook" = "Maximum mana and the spell book are off on a second-game map: its unit record holds no mana word, and what the record of a unit's spell book gives the unit is not read."
 "editor.map.secondscript" ="This script edit is off on a second-game map: the fields it writes are not read."

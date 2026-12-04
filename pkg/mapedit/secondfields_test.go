@@ -154,7 +154,7 @@ func TestSecondStructureFieldsEditSingleFieldReshapeSaveReloadAndUndo(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fieldKeys(extFields); !slices.Equal(got, []string{"kind", "owner", "field0c", "field14", "field18"}) {
+	if got := fieldKeys(extFields); !slices.Equal(got, []string{"kind", "owner", "field0c", "width", "height"}) {
 		t.Fatalf("28-byte structure fields = %v", got)
 	}
 
@@ -169,8 +169,8 @@ func TestSecondStructureFieldsEditSingleFieldReshapeSaveReloadAndUndo(t *testing
 		{0, "owner", 2, structBase + alm.ObjectOwner, structBase + alm.ObjectOwner + 2},
 		{0, "field0c", 50, structBase + alm.ObjectPlacement, structBase + alm.ObjectPlacement + 2},
 		{0, "kind", 5, structBase + alm.ObjectKind, structBase + alm.ObjectKind + 4},
-		{1, "field14", 7, structBase + alm.ObjectSize + alm.ObjectWidth, structBase + alm.ObjectSize + alm.ObjectWidth + 4},
-		{1, "field18", 9, structBase + alm.ObjectSize + alm.ObjectHeight, structBase + alm.ObjectSize + alm.ObjectHeight + 4},
+		{1, "width", 7, structBase + alm.ObjectSize + alm.ObjectWidth, structBase + alm.ObjectSize + alm.ObjectWidth + 4},
+		{1, "height", 9, structBase + alm.ObjectSize + alm.ObjectHeight, structBase + alm.ObjectSize + alm.ObjectHeight + 4},
 	}
 	for _, tc := range fixedCases {
 		if err := e.SetField(mapedit.KindStructure, tc.rec, tc.key, tc.value); err != nil {

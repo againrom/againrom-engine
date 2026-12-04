@@ -50,8 +50,8 @@ func secondArcScript(t *testing.T, host *mapInspectionEdits) (alm.Script, *alm.M
 	return sc, view
 }
 
-// The second game's script panel offers the arms its table has: the unit win
-// and the unit lose, no group or structure win. A unit's death wins through
+// The second game's script panel offers the arms its table has: the unit win,
+// the group win and the unit lose, no structure win. A unit's death wins through
 // action 4 and loses through action 5 with a reason above 0 (R2-ENGINE-1729),
 // measured by check 5, which reads 0 once the unit's state is 16
 // (R2-ENGINE-1315, R2-ENGINE-627). Both arms are written, saved and read back,
@@ -62,7 +62,8 @@ func TestSecondMapWinAndLoseArmsAreWrittenAndReadBack(t *testing.T) {
 	for _, g := range host.Goals() {
 		arms = append(arms, g.Arm+"/"+g.Text)
 	}
-	want := "Win/add: the death of a unit wins Lose/add: the death of a unit loses Protect/add a check that loses the mission when a unit dies"
+	want := "Win/add: the death of a unit wins Win/add: a group with no living or unconscious member wins " +
+		"Lose/add: the death of a unit loses Protect/add a check that loses the mission when a unit dies"
 	if got := strings.Join(arms, " "); got != want {
 		t.Fatalf("goal rows %q, want %q", got, want)
 	}
@@ -118,19 +119,48 @@ func TestSecondMapWinAndLoseArmsAreWrittenAndReadBack(t *testing.T) {
 	}
 }
 
-// The group and structure arms have no row in the second game: no claim
-// states what check 1 counts or what word 0x42 of a structure is. The panel
-// offers none and the table refuses them.
+// The structure arm has no row in the second game: no claim ties word 0x42
+// of a structure to one kind (R2-ENGINE-2285). The panel offers none and the
+// table refuses it.
 func TestSecondMapRefusesTheArmsItsTableLacks(t *testing.T) {
 	host := secondArcHost(t)
-	if err := host.model.AddArm(mapedit.ArmWinGroup, 5); err == nil {
-		t.Error("a group arm is written on a second-game map")
-	}
 	if err := host.model.AddArm(mapedit.ArmWinStructure, 1); err == nil {
 		t.Error("a structure arm is written on a second-game map")
 	}
-	if !host.model.HasArm(mapedit.ArmWinUnit) || !host.model.HasArm(mapedit.ArmLoseUnit) || host.model.HasArm(mapedit.ArmWinGroup) {
-		t.Error("the second game's arm rows are not the two unit arms")
+	if !host.model.HasArm(mapedit.ArmWinUnit) || !host.model.HasArm(mapedit.ArmLoseUnit) || !host.model.HasArm(mapedit.ArmWinGroup) ||
+		host.model.HasArm(mapedit.ArmWinStructure) {
+		t.Error("the second game's arm rows are not the unit arms and the group win")
+	}
+}
+
+// The second game's group win is check 1 on the picked unit's group, equal
+// to 0 once, with action 4: check 1 counts the group's living and
+// unconscious members (R2-ENGINE-2285). It is written as one edit and read
+// back from the saved bytes.
+func TestSecondMapGroupWinArmIsWrittenAndReadBack(t *testing.T) {
+	b := secondFixtureMap()
+	binary.LittleEndian.PutUint32(b[secondPayloads(b)(6)+alm.SecondUnitGroup:], 7)
+	d, err := secondTestInspector(t).inspect(b, "second.alm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := d.Edits.(*mapInspectionEdits)
+	if _, err := host.SetGoalTarget(goalIndex(t, host.Goals(), "Win", "no living or unconscious member"), ui.KindUnit, 0); err != nil {
+		t.Fatalf("group win arm: %v", err)
+	}
+	sc, _ := secondArcScript(t, host)
+	if len(sc.Actions) != 1 || len(sc.Conditions) != 2 || len(sc.Triggers) != 1 {
+		t.Fatalf("script holds %d actions, %d checks, %d triggers", len(sc.Actions), len(sc.Conditions), len(sc.Triggers))
+	}
+	check, limit, tr := sc.Conditions[0], sc.Conditions[1], sc.Triggers[0]
+	if a := sc.Actions[0]; a.Opcode != 4 || a.Type != [10]uint32{} {
+		t.Errorf("win action %+v", a)
+	}
+	if check.Opcode != 1 || check.Type[0] != 2 || check.Value[0] != 7 || limit.Opcode != 0x10002 || limit.Type[0] != 1 || limit.Value[0] != 0 {
+		t.Errorf("check %+v constant %+v", check, limit)
+	}
+	if tr.Left[0] != check.ID || tr.Right[0] != limit.ID || tr.Cmp[0] != 0 || tr.Acts[0] != sc.Actions[0].ID || tr.Once != 1 {
+		t.Errorf("trigger %+v", tr)
 	}
 }
 

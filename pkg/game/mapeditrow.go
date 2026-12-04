@@ -331,6 +331,11 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionModMaps](), reflect.TypeFor[ui.InspectionModMapActions](),
 			reflect.TypeFor[ui.ModWindowHost](), reflect.TypeFor[ui.ModStatusProvider](), reflect.TypeFor[ui.ModCampaignGraph](),
 			reflect.TypeFor[ui.InspectionVariableLabels](),
+			// A text field takes its file width: player name 32, node name and
+			// texts 64, map name 64 with its zero (R2-ENGINE-2288). The trigger
+			// name keeps 64 of the 128-byte prefix (DIV-5745) and every field
+			// the first game's code page (DIV-5744).
+			reflect.TypeFor[ui.InspectionInputRules](),
 		},
 		// A campaign mission's events read its own file, any other map's
 		// quest.txt (R2-ENGINE-049, R2-ENGINE-047); event IDs 250, 253, 254
@@ -366,7 +371,9 @@ var editRows = map[alm.Format]*editRow{
 		panelWords: map[string]string{"victory.none": secondPanelWords.victoryNone, "defeat.none": secondPanelWords.defeatNone,
 			"defeat.some": secondPanelWords.defeatSome},
 		descriptionField: blockDescription, winOpcodes: []uint32{scriptOpWin}, loseReasonMin: 1,
-		addTexts: map[addOp]string{addLoseUnit: "add: the death of a unit loses"},
+		// Check 1 counts the living and unconscious members (R2-ENGINE-2285).
+		addTexts: map[addOp]string{addLoseUnit: "add: the death of a unit loses",
+			addWinGroup: "add: a group with no living or unconscious member wins"},
 	},
 }
 
