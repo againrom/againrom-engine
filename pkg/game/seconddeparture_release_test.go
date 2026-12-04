@@ -458,6 +458,9 @@ func TestReleaseSecondTownTwoContinuation(t *testing.T) {
 						companion := mapload.CloneParty(f.Carried)[0]
 						companion.ID, companion.Name = "retained", "Retained companion"
 						companion.StartingHero = false
+						// A member of no collection is no hire and holds no Humans row after
+						// a LOAD; the clone does not keep the hero's.
+						companion.DefinitionRow = 0
 						companion.Hero.Body++
 						f.Carried = append(f.Carried, companion)
 					}

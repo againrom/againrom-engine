@@ -141,9 +141,8 @@ func secondShopSaved(t *testing.T, raw []byte, saved *currentSecondCampaign) *cu
 
 // secondShopColdProof is the separate process: the LOAD restores the town's
 // shop page, gold, records and the hero's items, and draws the stock anew
-// from the town's record on a fresh shop stock stream; the stock the live
-// shop held at SAVE does not come back. A purchase then settles at the
-// fresh stock's price.
+// from a seed the SAV does not fix; the stock the live shop held at SAVE does
+// not come back. A purchase then settles at the new stock's price.
 func secondShopColdProof(t *testing.T, path string, id int) {
 	t.Helper()
 	raw, err := os.ReadFile(path + ".json")
@@ -165,14 +164,16 @@ func secondShopColdProof(t *testing.T, path string, id int) {
 	if !ok {
 		t.Fatal("no shop tables")
 	}
-	fresh := tables.Fill(*c.shop.records[id], random.NewService(f.randomService().Session()).Stream(random.ShopStock).Raw)
-	if c.shop.filled != id || !reflect.DeepEqual(c.shop.stock(), fresh) {
-		t.Fatalf("cold LOAD: filled %d, stock equals a fresh draw %v", c.shop.filled, reflect.DeepEqual(c.shop.stock(), fresh))
+	// A LOAD draws the stock from a seed the SAV does not fix (DIV-3045,
+	// R2-SESSION-187): it is filled for the town and is not the draw the
+	// session seed gives.
+	seeded := tables.Fill(*c.shop.records[id], random.NewService(f.randomService().Session()).Stream(random.ShopStock).Raw)
+	fresh := c.shop.stock()
+	if c.shop.filled != id || len(fresh[0]) == 0 || len(fresh[1]) == 0 || len(fresh[2]) == 0 {
+		t.Fatalf("cold LOAD: filled %d, %d/%d/%d/%d entries", c.shop.filled, len(fresh[0]), len(fresh[1]), len(fresh[2]), len(fresh[3]))
 	}
-	// Loss control: the stock the SAVE saw is not the fresh draw, so a
-	// restored stock would fail the check above.
-	if reflect.DeepEqual(proof.Old, fresh) {
-		t.Fatal("loss control: the stock at SAVE equals the fresh draw")
+	if reflect.DeepEqual(fresh, seeded) {
+		t.Fatal("cold LOAD: the stock is the draw the session seed fixes")
 	}
 	first := c.shop.shownShelf()[c.shop.visibleShelf()[0]]
 	hero := len(c.heroItems())
