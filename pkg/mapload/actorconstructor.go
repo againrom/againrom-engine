@@ -20,6 +20,41 @@ const maxTokenRow = 0xffff
 // humanRow, when positive, is the caller's own resolved Humans row for a
 // party Human with no placement; the class search below cannot tell a
 // companion's PC_ row from the first creature row sharing its TypeID.
+// humanBasis is what humanFromEntity takes beyond the entity.
+type humanBasis struct {
+	Body       uint16
+	Fighter    bool
+	Base       data.HumanAttack
+	Modifier   data.HumanModifier
+	Resistance uint8
+}
+
+func humanFromEntity(e sim.Entity, in humanBasis) data.HumanState {
+	h := data.HumanState{Body: in.Body, Reaction: uint16(e.Reaction), Mind: uint16(e.Mind), Spirit: uint16(e.Spirit),
+		Speed: uint16(e.Speed), Capacity: uint16(e.Capacity), Health: uint16(e.HP), HealthMax: uint16(e.MaxHP), Mana: uint16(e.Mana), ManaMax: uint16(e.MaxMana),
+		HealthPeriod: uint16(e.HealthRegenPeriod), ManaPeriod: uint16(e.ManaRegenPeriod), Sight: uint16(e.ScanRange) << 8,
+		Fighter: in.Fighter, HasSpellbook: e.Book.WirePresent(e.KnownSpells), HasOwner: e.Owner != 0, ManaReservePercent: 95, TypeID: uint16(e.TypeID), MoverSpeed: uint8(e.RotationSpeed),
+		Base: in.Base, Modifier: in.Modifier}
+	for i, v := range e.Skill {
+		h.Attack.Skill[i] = uint16(v)
+		h.SkillXP[i] = uint32(e.SkillXP[i])
+		h.Experience += uint32(e.SkillXP[i])
+	}
+	h.Attack.ToHit, h.Attack.DamageBase, h.Attack.DamageSpread, h.Attack.Active = uint16(e.ToHit), uint8(e.DamageBase), uint8(e.DamageSpread), e.XPSlot
+	h.Attack.SecondBase, h.Attack.SecondSpread = e.SecondBase, e.SecondSpread
+	h.Attack.ElementalBase, h.Attack.ElementalSpread = e.SecondaryDamage.Base, e.SecondaryDamage.Spread
+	if h.Attack.ElementalBase != 0 || h.Attack.ElementalSpread != 0 {
+		h.Attack.ElementalKind = e.SecondaryDamage.Selector + 1
+	}
+	h.Defence.Defence, h.Defence.Absorption = uint16(e.Defence), uint16(e.Absorption)
+	h.Defence.Resistance[0] = in.Resistance
+	for i, v := range e.Protection {
+		h.Defence.Protection[i+1] = uint16(v)
+		h.Defence.Resistance[i+1] = e.Resistance[i]
+	}
+	return h
+}
+
 func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, t *Table, key, runtime uint32, human *data.HumanState, humanRow int) (sim.Entity, string, error) {
 	if t == nil {
 		return e, "", fmt.Errorf("actor constructor lacks definitions")
@@ -83,29 +118,13 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 	// The initial Document supplies the zero deadline. The common clock
 	// importer binds it once, atomically with motion, before the first tick.
 	e.ActionClock = sim.ActionClock{}
-	h := data.HumanState{Body: uint16(body), Reaction: uint16(e.Reaction), Mind: uint16(e.Mind), Spirit: uint16(e.Spirit),
-		Speed: uint16(e.Speed), Capacity: uint16(e.Capacity), Health: uint16(e.HP), HealthMax: uint16(e.MaxHP), Mana: uint16(e.Mana), ManaMax: uint16(e.MaxMana),
-		HealthPeriod: uint16(e.HealthRegenPeriod), ManaPeriod: uint16(e.ManaRegenPeriod), Sight: uint16(e.ScanRange) << 8,
-		Fighter: !e.Humanoid || member.Profile.Fighter, HasSpellbook: e.Book.WirePresent(e.KnownSpells), HasOwner: e.Owner != 0, ManaReservePercent: 95, TypeID: uint16(e.TypeID), MoverSpeed: uint8(e.RotationSpeed)}
-	for i, v := range e.Skill {
-		h.Attack.Skill[i] = uint16(v)
-		if e.Humanoid {
-			h.Base.Skill[i] = uint16(v)
+	var base data.HumanAttack
+	if e.Humanoid {
+		for i, v := range e.Skill {
+			base.Skill[i] = uint16(v)
 		}
-		h.SkillXP[i] = uint32(e.SkillXP[i])
-		h.Experience += uint32(e.SkillXP[i])
 	}
-	h.Attack.ToHit, h.Attack.DamageBase, h.Attack.DamageSpread, h.Attack.Active = uint16(e.ToHit), uint8(e.DamageBase), uint8(e.DamageSpread), e.XPSlot
-	h.Attack.SecondBase, h.Attack.SecondSpread = e.SecondBase, e.SecondSpread
-	h.Attack.ElementalBase, h.Attack.ElementalSpread = e.SecondaryDamage.Base, e.SecondaryDamage.Spread
-	if h.Attack.ElementalBase != 0 || h.Attack.ElementalSpread != 0 {
-		h.Attack.ElementalKind = e.SecondaryDamage.Selector + 1
-	}
-	h.Defence.Defence, h.Defence.Absorption = uint16(e.Defence), uint16(e.Absorption)
-	for i, v := range e.Protection {
-		h.Defence.Protection[i+1] = uint16(v)
-		h.Defence.Resistance[i+1] = e.Resistance[i]
-	}
+	h := humanFromEntity(e, humanBasis{Body: uint16(body), Fighter: !e.Humanoid || member.Profile.Fighter, Base: base})
 	if e.Humanoid {
 		if human == nil {
 			return e, "", fmt.Errorf("actor %d lacks its maintained Human constructor basis", e.ID)

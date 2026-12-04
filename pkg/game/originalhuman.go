@@ -31,48 +31,13 @@ func equalCurrentCityTrainingMember(a, b mapload.PartyMember) bool {
 	return equalTrainingMember(a, b)
 }
 
-func readHumanAttack(b []byte) data.HumanAttack {
-	a := data.HumanAttack{ToHit: binary.LittleEndian.Uint16(b), DamageBase: b[14], DamageSpread: b[15], Active: b[16],
-		SecondBase: b[17], SecondSpread: b[18], ElementalBase: b[19], ElementalSpread: b[20], ElementalKind: b[21], Tail: [2]byte{b[22], b[23]}}
-	for i := range a.Skill {
-		a.Skill[i] = binary.LittleEndian.Uint16(b[2+2*i:])
-	}
-	return a
-}
-
-func writeHumanAttack(b []byte, a data.HumanAttack) {
-	binary.LittleEndian.PutUint16(b, a.ToHit)
-	for i, v := range a.Skill {
-		binary.LittleEndian.PutUint16(b[2+2*i:], v)
-	}
-	copy(b[14:], []byte{a.DamageBase, a.DamageSpread, a.Active, a.SecondBase, a.SecondSpread, a.ElementalBase, a.ElementalSpread, a.ElementalKind, a.Tail[0], a.Tail[1]})
-}
-
-func readHumanDefence(b []byte) data.HumanDefence {
-	d := data.HumanDefence{Defence: binary.LittleEndian.Uint16(b), Absorption: binary.LittleEndian.Uint16(b[2:])}
-	for i := range d.Protection {
-		d.Protection[i] = binary.LittleEndian.Uint16(b[4+2*i:])
-		d.Resistance[i] = b[16+i]
-	}
-	return d
-}
-
-func writeHumanDefence(b []byte, d data.HumanDefence) {
-	binary.LittleEndian.PutUint16(b, d.Defence)
-	binary.LittleEndian.PutUint16(b[2:], d.Absorption)
-	for i, v := range d.Protection {
-		binary.LittleEndian.PutUint16(b[4+2*i:], v)
-		b[16+i] = d.Resistance[i]
-	}
-}
-
 func cityHumanState(c sav.CityCharacter, source sav.CityHuman) data.HumanState {
 	s, f := c.Stats, source.Fields
 	h := data.HumanState{Body: s[sav.StatBody], Reaction: s[sav.StatReaction], Mind: s[sav.StatMind], Spirit: s[sav.StatSpirit],
 		Speed: s[sav.StatSpeed], Weight: s[sav.StatOwnWeight], Load: s[sav.StatLoad], Capacity: s[sav.StatCapacity],
 		Health: s[sav.StatHealth], HealthMax: s[sav.StatHealthMax], HealthPeriod: s[sav.StatHealthRegen],
 		Mana: s[sav.StatMana], ManaMax: s[sav.StatManaMax], ManaPeriod: s[sav.StatManaRegen], ManaFloor: f.ManaFloor, Sight: f.Sight,
-		Attack: readHumanAttack(f.Attack[:]), Base: readHumanAttack(f.Base[:]), Defence: readHumanDefence(f.Defence[:]),
+		Attack: data.ReadHumanAttack(f.Attack[:]), Base: data.ReadHumanAttack(f.Base[:]), Defence: data.ReadHumanDefence(f.Defence[:]),
 		SkillXP: c.SkillXP, Experience: c.Experience, MoverSpeed: f.MoverSpeed,
 		Fighter: source.Fighter, HasSpellbook: source.HasSpellbook, TypeID: source.TypeID,
 		InventoryWeight: source.InventoryWeight, HasOwner: source.HasOwner, ManaReservePercent: source.ManaReservePercent}
@@ -83,7 +48,7 @@ func cityHumanState(c sav.CityCharacter, source sav.CityHuman) data.HumanState {
 	h.Modifier.Speed, h.Modifier.Capacity = binary.LittleEndian.Uint16(b[4:]), binary.LittleEndian.Uint16(b[6:])
 	h.Modifier.HealthMax, h.Modifier.HealthRegeneration = binary.LittleEndian.Uint16(b[8:]), binary.LittleEndian.Uint16(b[10:])
 	h.Modifier.ManaMax, h.Modifier.ManaRegeneration, h.Modifier.Sight = binary.LittleEndian.Uint16(b[12:]), binary.LittleEndian.Uint16(b[14:]), binary.LittleEndian.Uint16(b[16:])
-	h.Modifier.Attack, h.Modifier.Defence = readHumanAttack(b[18:42]), readHumanDefence(b[42:64])
+	h.Modifier.Attack, h.Modifier.Defence = data.ReadHumanAttack(b[18:42]), data.ReadHumanDefence(b[42:64])
 	return h
 }
 
@@ -93,9 +58,9 @@ func cityHumanUpdate(c sav.CityCharacter, h data.HumanState) sav.CityCharacterUp
 		h.Health, h.HealthMax, h.HealthPeriod, h.Mana, h.ManaMax, h.ManaPeriod}
 	u.SkillLevels, u.SkillXP, u.Experience = h.Attack.Skill, h.SkillXP, h.Experience
 	f := &sav.CityHumanFields{ManaFloor: h.ManaFloor, Sight: h.Sight, MoverSpeed: h.MoverSpeed}
-	writeHumanAttack(f.Attack[:], h.Attack)
-	writeHumanAttack(f.Base[:], h.Base)
-	writeHumanDefence(f.Defence[:], h.Defence)
+	h.Attack.Put(f.Attack[:])
+	h.Base.Put(f.Base[:])
+	h.Defence.Put(f.Defence[:])
 	b := f.Modifier[:]
 	for i, v := range h.Modifier.StatCap {
 		b[i] = byte(v)
@@ -103,8 +68,8 @@ func cityHumanUpdate(c sav.CityCharacter, h data.HumanState) sav.CityCharacterUp
 	for i, v := range []uint16{h.Modifier.Speed, h.Modifier.Capacity, h.Modifier.HealthMax, h.Modifier.HealthRegeneration, h.Modifier.ManaMax, h.Modifier.ManaRegeneration, h.Modifier.Sight} {
 		binary.LittleEndian.PutUint16(b[4+2*i:], v)
 	}
-	writeHumanAttack(b[18:42], h.Modifier.Attack)
-	writeHumanDefence(b[42:64], h.Modifier.Defence)
+	h.Modifier.Attack.Put(b[18:42])
+	h.Modifier.Defence.Put(b[42:64])
 	u.Human = f
 	return u
 }

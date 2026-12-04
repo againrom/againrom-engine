@@ -1,6 +1,7 @@
 package data
 
 import (
+	"encoding/binary"
 	"fmt"
 	"math"
 
@@ -23,6 +24,58 @@ type HumanDefence struct {
 	Defence, Absorption uint16
 	Protection          [6]uint16
 	Resistance          [6]uint8
+}
+
+const (
+	HumanAttackSize  = 24
+	HumanDefenceSize = 22
+)
+
+func ReadHumanAttack(b []byte) HumanAttack {
+	a := HumanAttack{ToHit: binary.LittleEndian.Uint16(b), DamageBase: b[14], DamageSpread: b[15], Active: b[16],
+		SecondBase: b[17], SecondSpread: b[18], ElementalBase: b[19], ElementalSpread: b[20], ElementalKind: b[21], Tail: [2]byte{b[22], b[23]}}
+	for i := range a.Skill {
+		a.Skill[i] = binary.LittleEndian.Uint16(b[2+2*i:])
+	}
+	return a
+}
+
+// Put writes only the first HumanAttackSize bytes of b.
+func (a HumanAttack) Put(b []byte) {
+	binary.LittleEndian.PutUint16(b, a.ToHit)
+	for i, v := range a.Skill {
+		binary.LittleEndian.PutUint16(b[2+2*i:], v)
+	}
+	copy(b[14:], []byte{a.DamageBase, a.DamageSpread, a.Active, a.SecondBase, a.SecondSpread, a.ElementalBase, a.ElementalSpread, a.ElementalKind, a.Tail[0], a.Tail[1]})
+}
+
+func (a HumanAttack) Bytes() (b [HumanAttackSize]byte) {
+	a.Put(b[:])
+	return
+}
+
+func ReadHumanDefence(b []byte) HumanDefence {
+	d := HumanDefence{Defence: binary.LittleEndian.Uint16(b), Absorption: binary.LittleEndian.Uint16(b[2:])}
+	for i := range d.Protection {
+		d.Protection[i] = binary.LittleEndian.Uint16(b[4+2*i:])
+		d.Resistance[i] = b[16+i]
+	}
+	return d
+}
+
+// Put writes only the first HumanDefenceSize bytes of b.
+func (d HumanDefence) Put(b []byte) {
+	binary.LittleEndian.PutUint16(b, d.Defence)
+	binary.LittleEndian.PutUint16(b[2:], d.Absorption)
+	for i, v := range d.Protection {
+		binary.LittleEndian.PutUint16(b[4+2*i:], v)
+		b[16+i] = d.Resistance[i]
+	}
+}
+
+func (d HumanDefence) Bytes() (b [HumanDefenceSize]byte) {
+	d.Put(b[:])
+	return
 }
 
 type HumanModifier struct {

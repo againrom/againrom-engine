@@ -317,7 +317,7 @@ type ScriptReport struct {
 
 // The message action's second parameter: 0 shows the event text page as the
 // original does, InteractiveMessage names a dialogue file in the node's label.
-const InteractiveMessage int32 = 1
+const InteractiveMessage int32 = scriptprofile.InteractiveParam
 
 // interactiveEventBase is where the event numbers of interactive dialogues
 // begin, far above any event text number an install or a mod names.
@@ -454,7 +454,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			continue
 		}
 		instantOf[n.ID] = int32(len(instants))
-		if src.Extended && int32(n.Opcode) == scriptMessageOpcode && args[1] == InteractiveMessage {
+		if src.Extended && scriptprofile.InteractiveDialogue(n.Opcode, args[1]) {
 			at := slices.Index(rep.Dialogues, n.Label)
 			if at < 0 {
 				at = len(rep.Dialogues)

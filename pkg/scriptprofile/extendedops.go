@@ -63,6 +63,27 @@ func ExtendedOpAt(condition bool, id uint32, interactive bool) int {
 	return -1
 }
 
+// InteractiveParam is the second parameter that makes a message interactive.
+const InteractiveParam = 1
+
+// InteractiveDialogue reports whether an action node of opcode id with second plain parameter second is the interactive dialogue.
+func InteractiveDialogue(id uint32, second int32) bool {
+	if second != InteractiveParam {
+		return false
+	}
+	for _, o := range ExtendedOps {
+		if !o.Interactive {
+			continue
+		}
+		for _, op := range o.Ops {
+			if op == (OpID{false, id}) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // ExtendedRuns reports whether Againrom's simulation runs a node of the
 // family with opcode id that the row of an extended-record operation
 // names, on the extended machine where extended, else on the original.

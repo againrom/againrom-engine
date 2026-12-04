@@ -191,26 +191,6 @@ func PartyLoad(p PartyMember, t *Table) int32 {
 	if p.Carry != nil && p.Carry.LiveLoad != nil {
 		return p.Carry.LiveLoad.Load
 	}
-	weight := func(item sim.ItemInstance) int32 {
-		if item.WeightPresent {
-			return int32(item.Weight)
-		}
-		code := item.Code
-		if code == 0 || t == nil {
-			return 0
-		}
-		w, ok, err := data.ItemCodeWeight(data.ItemCode(code), t.Shapes, t.Materials, t.Armors, t.Shields, t.Weapons)
-		if err != nil || !ok {
-			return 0
-		}
-		return w
-	}
-	var worn, container int32
-	for _, item := range MemberItemEquipment(p, t) {
-		worn += weight(item)
-	}
-	for _, item := range MemberCarriedItems(p, t) {
-		container += weight(item)
-	}
+	worn, container := partyWeightSums(p, t)
 	return sim.CarriedLoad(worn, container)
 }

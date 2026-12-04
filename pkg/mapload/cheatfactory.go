@@ -190,27 +190,6 @@ func (serverKeys) cheatPlacement(name string, t, local *Table, placement alm.Uni
 }
 
 func cheatHumanState(e sim.Entity) data.HumanState {
-	h := data.HumanState{Body: e.NativeBasis.Body, Reaction: uint16(e.Reaction), Mind: uint16(e.Mind), Spirit: uint16(e.Spirit),
-		Speed: uint16(e.Speed), Capacity: uint16(e.Capacity), Health: uint16(e.HP), HealthMax: uint16(e.MaxHP), HealthPeriod: uint16(e.HealthRegenPeriod),
-		Mana: uint16(e.Mana), ManaMax: uint16(e.MaxMana), ManaPeriod: uint16(e.ManaRegenPeriod), Sight: uint16(e.ScanRange) << 8,
-		TypeID: uint16(e.TypeID), MoverSpeed: uint8(e.RotationSpeed), Fighter: e.NativeClass.Fighter,
-		HasSpellbook: e.Book.WirePresent(e.KnownSpells), HasOwner: e.Owner != 0, ManaReservePercent: 95}
-	h.Base = sourceAttack(e.NativeBasis.Base)
-	h.Modifier = SourceHumanState(sim.SourceActor{Modifier: e.NativeBasis.Modifier}, 0).Modifier
-	for i, level := range e.Skill {
-		h.Attack.Skill[i], h.SkillXP[i] = uint16(level), uint32(e.SkillXP[i])
-		h.Experience += h.SkillXP[i]
-	}
-	h.Attack.ToHit, h.Attack.DamageBase, h.Attack.DamageSpread, h.Attack.Active = uint16(e.ToHit), uint8(e.DamageBase), uint8(e.DamageSpread), e.XPSlot
-	h.Attack.SecondBase, h.Attack.SecondSpread = e.SecondBase, e.SecondSpread
-	h.Attack.ElementalBase, h.Attack.ElementalSpread = e.SecondaryDamage.Base, e.SecondaryDamage.Spread
-	if e.SecondaryDamage.Base != 0 || e.SecondaryDamage.Spread != 0 {
-		h.Attack.ElementalKind = e.SecondaryDamage.Selector + 1
-	}
-	h.Defence.Defence, h.Defence.Absorption = uint16(e.Defence), uint16(e.Absorption)
-	h.Defence.Resistance[0] = e.NativeBasis.Defence[16]
-	for i := range e.Protection {
-		h.Defence.Protection[i+1], h.Defence.Resistance[i+1] = uint16(e.Protection[i]), e.Resistance[i]
-	}
-	return h
+	return humanFromEntity(e, humanBasis{Body: e.NativeBasis.Body, Fighter: e.NativeClass.Fighter, Base: data.ReadHumanAttack(e.NativeBasis.Base[:]),
+		Modifier: SourceHumanState(sim.SourceActor{Modifier: e.NativeBasis.Modifier}, 0).Modifier, Resistance: e.NativeBasis.Defence[16]})
 }
