@@ -77,12 +77,12 @@ func (s *mapInspectionEdits) terrainFields() []ui.InspectionField {
 	}
 	var kinds []ui.InspectionChoice
 	for i := range mod.TerrainKinds {
-		kinds = append(kinds, ui.InspectionChoice{Value: int64(i + 1), Label: x.inspectionUTF8(x.terrainKindWord(uint8(i + 1)))})
+		kinds = append(kinds, x.textChoice(int64(i+1), x.terrainKindWord(uint8(i+1))))
 	}
 	grid := ui.InspectionField{Key: terrainGridKey, Label: x.word("editor.terrain.grounds"), Grid: true, Value: int64(s.ground),
 		Icons: map[int64]*image.RGBA{}, Variations: map[int64][]*image.RGBA{}}
 	cell := func(value int64, name string, words []uint16) {
-		grid.Choices = append(grid.Choices, ui.InspectionChoice{Value: value, Label: x.inspectionUTF8(name)})
+		grid.Choices = append(grid.Choices, x.textChoice(value, name))
 		for _, w := range words {
 			if pic := swatchOf(x.tiles, w); pic != nil {
 				grid.Variations[value] = append(grid.Variations[value], pic)

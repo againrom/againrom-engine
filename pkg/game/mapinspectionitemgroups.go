@@ -45,13 +45,18 @@ func (x *MapInspector) itemChoiceGroups(choices []ui.InspectionChoice) []ui.Insp
 // itemGroupWord is the caption of a kind, material or tier row: the word
 // its row key names, else the row's own name.
 func (x *MapInspector) itemGroupWord(axis, name, key string) string {
+	return x.inspectionUTF8(x.itemGroupText(axis, name, key))
+}
+
+// itemGroupText is itemGroupWord before encoding.
+func (x *MapInspector) itemGroupText(axis, name, key string) string {
 	if key != "" {
 		id := "editor.item." + axis + "." + key
 		if caption := x.word(id); caption != id {
-			return x.inspectionUTF8(caption)
+			return caption
 		}
 	}
-	return x.inspectionUTF8(name)
+	return name
 }
 
 func (s *mapInspectionEdits) itemPictures(choices []ui.InspectionChoice) map[int64]*image.RGBA {

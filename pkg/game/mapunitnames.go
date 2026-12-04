@@ -17,13 +17,6 @@ import (
 	"againrom/pkg/ui"
 )
 
-// unitNamesPage is the mission page naming placed units: one line
-// "<unit id>=<name>" per named unit, the unit id the type-6 record's +0x40
-// word. It lives with the mission's other pages: the editor holds it in
-// UTF-8 in the map's texts folder, a mod serves it in the install's text
-// bytes, and the game reads it there by mission number.
-const unitNamesPage = "units.txt"
-
 // unitNameField is the unit window's field of the authored name.
 const unitNameField = "name"
 

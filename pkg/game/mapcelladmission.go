@@ -75,13 +75,6 @@ var defaultAdmissions = map[cellRoute]cellAdmission{
 	admitAdd: {bounds: true}, admitMove: {bounds: true}, admitGroup: {bounds: true},
 }
 
-func admissionOf(kind ui.RecordKind, route cellRoute) cellAdmission {
-	if a, ok := cellAdmissions[admissionKey{kind, route}]; ok {
-		return a
-	}
-	return defaultAdmissions[route]
-}
-
 // secondAdmissions are the second game's rows: a cell in the map, and for a
 // structure, more than 8 cells from every edge. A new unit is refused in the
 // band the game moves a unit out of (R2-ENGINE-2094), on every route the first
@@ -101,13 +94,10 @@ var secondAdmissions = map[admissionKey]cellAdmission{
 
 // admissionFor is the row of m's format.
 func admissionFor(m *mapedit.Editor, kind ui.RecordKind, route cellRoute) cellAdmission {
-	if rows := rowFor(m).admissions; rows != nil {
-		if a, ok := rows[admissionKey{kind, route}]; ok {
-			return a
-		}
-		return defaultAdmissions[route]
+	if a, ok := rowFor(m).admissions[admissionKey{kind, route}]; ok {
+		return a
 	}
-	return admissionOf(kind, route)
+	return defaultAdmissions[route]
 }
 
 // cellVerdict is an admission's judgement of a cell's bounds and ring.

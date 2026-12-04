@@ -17,7 +17,7 @@ import (
 // admissionAnswer is what the admission of kind on route answers for cell:
 // "outside", "ring", "closed" by the ground arms, or "open".
 func admissionAnswer(view *alm.Map, arms []mapload.GroundArm, kind string, route cellRoute, cell image.Point) string {
-	a := admissionOf(ui.RecordKind(kind), route)
+	a := admissionFor(nil, ui.RecordKind(kind), route)
 	switch a.verdict(view, cell) {
 	case cellOutside:
 		return "outside"
@@ -79,8 +79,8 @@ func TestCellAdmissionRowsAnswerEachCell(t *testing.T) {
 		for i, c := range []image.Point{inside, edge, outside} {
 			got[i] = admissionAnswer(view, arms, r.kind, r.route, c)
 		}
-		if got != r.want || admissionOf(ui.RecordKind(r.kind), r.route).footprint != r.feet {
-			t.Errorf("%s on route %d answers %v, footprint %v; want %v, %v", r.kind, r.route, got, admissionOf(ui.RecordKind(r.kind), r.route).footprint, r.want, r.feet)
+		if got != r.want || admissionFor(nil, ui.RecordKind(r.kind), r.route).footprint != r.feet {
+			t.Errorf("%s on route %d answers %v, footprint %v; want %v, %v", r.kind, r.route, got, admissionFor(nil, ui.RecordKind(r.kind), r.route).footprint, r.want, r.feet)
 		}
 	}
 }

@@ -120,7 +120,7 @@ func (s *mapInspectionEdits) characterLabel(npc int) string {
 func (s *mapInspectionEdits) characterChoices(cur int) []ui.InspectionChoice {
 	out := s.inspector.npcChoices(math.MaxInt32, nil)
 	if cur > 0 && !slices.ContainsFunc(out, func(c ui.InspectionChoice) bool { return c.Value == int64(cur) }) {
-		out = append(out, ui.InspectionChoice{Value: int64(cur), Label: s.inspector.inspectionUTF8(s.characterLabel(cur))})
+		out = append(out, s.inspector.textChoice(int64(cur), s.characterLabel(cur)))
 	}
 	return out
 }
@@ -235,7 +235,7 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 	_, all := s.campaignMissions(d)
 	opens := []ui.InspectionChoice{x.wordChoice(0, "editor.towns.opens.start")}
 	for _, n := range all {
-		opens = append(opens, ui.InspectionChoice{Value: int64(n), Label: x.inspectionUTF8(s.missionLabel(d, n))})
+		opens = append(opens, x.textChoice(int64(n), s.missionLabel(d, n)))
 	}
 	for _, id := range townIDs(book, d) {
 		base, now, rec, _ := townValues(book, d, id)
@@ -256,7 +256,7 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 			out = append(out, f)
 			o := ui.InspectionField{Key: prefix + "opens", Label: x.word("editor.towns.opens"), Meaning: x.word("editor.towns.opens.hint"), Value: int64(now.OpensAfter), Choices: slices.Clone(opens)}
 			if !slices.ContainsFunc(o.Choices, func(c ui.InspectionChoice) bool { return c.Value == o.Value }) {
-				o.Choices = append(o.Choices, ui.InspectionChoice{Value: o.Value, Label: x.inspectionUTF8(s.missionLabel(d, now.OpensAfter))})
+				o.Choices = append(o.Choices, x.textChoice(o.Value, s.missionLabel(d, now.OpensAfter)))
 			}
 			out = append(out, o)
 			px, py := "", ""
@@ -306,7 +306,7 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 	_, allMissions := s.campaignMissions(d)
 	missions := []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.nothing")}
 	for _, n := range allMissions {
-		missions = append(missions, ui.InspectionChoice{Value: int64(n), Label: x.inspectionUTF8(s.missionLabel(d, n))})
+		missions = append(missions, x.textChoice(int64(n), s.missionLabel(d, n)))
 	}
 	for _, n := range main {
 		chapters = append(chapters, x.textChoice(int64(n), fmt.Sprintf(x.word("editor.towns.chapter"), n)))
@@ -337,7 +337,7 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 		who := ui.InspectionField{Key: prefix + "npc", Label: x.word("editor.towns.offer.who"), Meaning: x.word("editor.towns.offer.who.hint"), Value: int64(r.NPC), Choices: cur(r.NPC)}
 		mission := ui.InspectionField{Key: prefix + "mission", Label: x.word("editor.towns.offer.mission"), Meaning: x.word("editor.towns.offer.mission.hint"), Value: int64(r.Topic), Choices: slices.Clone(missions)}
 		if !slices.ContainsFunc(mission.Choices, func(c ui.InspectionChoice) bool { return c.Value == mission.Value }) {
-			mission.Choices = append(mission.Choices, ui.InspectionChoice{Value: mission.Value, Label: x.inspectionUTF8(s.missionLabel(d, r.Topic))})
+			mission.Choices = append(mission.Choices, x.textChoice(mission.Value, s.missionLabel(d, r.Topic)))
 		}
 		chapter := ui.InspectionField{Key: prefix + "chapter", Label: x.word("editor.towns.offer.chapter"), Meaning: x.word("editor.towns.offer.chapter.hint"), Value: int64(r.Chapter()), Choices: slices.Clone(chapters)}
 		if !slices.ContainsFunc(chapter.Choices, func(c ui.InspectionChoice) bool { return c.Value == chapter.Value }) {

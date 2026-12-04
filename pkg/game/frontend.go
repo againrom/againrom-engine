@@ -970,10 +970,7 @@ func (f *FrontEnd) App(title string) *ui.App {
 	// names in full (MENU-KEY-013); declared once here so the map-list
 	// hover hint's own re-encode, immediately below, and SetWords share it
 	// rather than resolving the font a second time.
-	selector := 0
-	if f.Font.Value() != nil {
-		selector = f.Font.Value().Selector
-	}
+	selector := f.textSelector()
 	// THE MAP-LIST HOVER HINT'S ROW-OWNED TEXT (TEXT-HOVERTEXT-052) IS
 	// RE-ENCODED HERE, not carried as alm.Info decoded it. Description is
 	// UTF-8 (alm.Info's own documented shape); every other hover string in

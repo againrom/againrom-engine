@@ -171,7 +171,7 @@ func (x *MapInspector) modeField(v uint32) ui.InspectionField {
 		x.wordChoice(int64(ui.MapModeMultiplayer), "editor.mode.multi"),
 	}
 	if v != ui.MapModeSingle && v != ui.MapModeMultiplayer {
-		f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(v), Label: strconv.FormatUint(uint64(v), 10)})
+		f.Choices = append(f.Choices, x.textChoice(int64(v), strconv.FormatUint(uint64(v), 10)))
 	}
 	return f
 }

@@ -224,7 +224,7 @@ func (x *MapInspector) inspectionUTF8(s string) string {
 // wordChoice is the one builder of a choice whose label is a word id: the
 // word is read in the editor language and written in the font's encoding.
 func (x *MapInspector) wordChoice(value int64, id string) ui.InspectionChoice {
-	return ui.InspectionChoice{Value: value, Label: x.inspectionUTF8(x.word(id))}
+	return x.textChoice(value, x.word(id))
 }
 
 // textChoice is a choice whose label is host text, a mod key or a name the

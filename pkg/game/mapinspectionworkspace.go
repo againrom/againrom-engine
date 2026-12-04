@@ -537,7 +537,7 @@ func (s *mapInspectionEdits) WorkspaceFields(scope string) []ui.InspectionField 
 				if entry.Kind == mod.MissionReplace {
 					name += " / " + s.inspector.word("editor.mod.replace")
 				}
-				field.Choices = append(field.Choices, ui.InspectionChoice{Value: int64(n + 1), Label: s.inspector.inspectionUTF8(fmt.Sprintf("%s: %d", name, entry.Number))})
+				field.Choices = append(field.Choices, s.inspector.textChoice(int64(n+1), fmt.Sprintf("%s: %d", name, entry.Number)))
 				if n == m.Selected {
 					field.Value = int64(n + 1)
 				}

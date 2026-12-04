@@ -191,7 +191,7 @@ func scriptParameterChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.Inspec
 		found = found || target.ChoiceValue() == current
 	}
 	if kind == ui.ScriptMessageParameter && !found {
-		out = append(out, ui.InspectionChoice{Value: current, Label: strconv.FormatInt(current, 10)})
+		out = append(out, s.inspector.textChoice(current, strconv.FormatInt(current, 10)))
 	}
 	return out
 }

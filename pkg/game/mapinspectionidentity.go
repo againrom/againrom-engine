@@ -688,7 +688,7 @@ func (s *mapInspectionEdits) levelField(u alm.Unit) (ui.InspectionField, bool) {
 	}
 	f := ui.InspectionField{Key: "level", Label: x.word("editor.unit.field.level"), Value: int64(level), Meaning: x.word("editor.unit.level.note")}
 	for _, l := range slices.Sorted(maps.Keys(x.mercenaryLevels[typ])) {
-		f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(l), Label: strconv.Itoa(l)})
+		f.Choices = append(f.Choices, x.textChoice(int64(l), strconv.Itoa(l)))
 	}
 	return f, true
 }
@@ -840,5 +840,5 @@ func (s *mapInspectionEdits) keyIdentity(m *mapedit.Editor, index int, id maploa
 	if err := m.SetFields(mapedit.KindUnit, index, sets...); err != nil {
 		return false, err
 	}
-	return true, s.checkPlacement(admissionOf(ui.KindUnit, admitField), mapedit.KindUnit, m, index, was)
+	return true, s.checkPlacement(admissionFor(m, ui.KindUnit, admitField), mapedit.KindUnit, m, index, was)
 }

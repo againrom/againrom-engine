@@ -5,10 +5,7 @@ import "againrom/pkg/ui"
 // mapChoiceWords resolves the multiplayer map choice page's title, button and
 // empty-list captions from the engine's word tables (DIV-5197).
 func (f *FrontEnd) mapChoiceWords() ui.MapChoiceWords {
-	selector := 0
-	if f.Font.Value() != nil {
-		selector = f.Font.Value().Selector
-	}
+	selector := f.textSelector()
 	return ui.MapChoiceWords{
 		Title:  encodeEngineWord(f.Words.Engine.Text("mapchoice.title"), selector),
 		OK:     encodeEngineWord(f.Words.Engine.Text("mapchoice.ok"), selector),
@@ -20,10 +17,7 @@ func (f *FrontEnd) mapChoiceWords() ui.MapChoiceWords {
 // MultiplayerMapChoice filters the front end's map list by the installed game's
 // multiplayer map rule and builds its rows through MapPickerRows.
 func (f *FrontEnd) MultiplayerMapChoice() (items []ui.MapChoiceItem, failed int) {
-	selector := 0
-	if f.Font.Value() != nil {
-		selector = f.Font.Value().Selector
-	}
+	selector := f.textSelector()
 	rule := filesOf(f.savedGame()).multiplayerMaps
 	kept, failed := MultiplayerMaps(f.Maps, rule)
 	return MultiplayerMapItems(kept, selector, rule, f.Words.Engine.Text("mapchoice.level")), failed

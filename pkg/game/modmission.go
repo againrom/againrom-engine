@@ -248,12 +248,12 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 			}
 		}
 		if m.Title != "" {
-			if err := serve(dir+"title.txt", []byte(EncodeModText(m.Title, selector))); err != nil {
+			if err := serve(dir+titlePage, []byte(EncodeModText(m.Title, selector))); err != nil {
 				return nil, nil, err
 			}
 		}
 		if m.Brief != "" {
-			if err := serve(dir+"briefing.txt", []byte(EncodeModText(m.Brief, selector))); err != nil {
+			if err := serve(dir+briefingPage, []byte(EncodeModText(m.Brief, selector))); err != nil {
 				return nil, nil, err
 			}
 		}

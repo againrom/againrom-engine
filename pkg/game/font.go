@@ -50,16 +50,18 @@ var LanguagePath = installinfo.LanguagePath
 // LanguageSelector forwards to the one language selector.
 func LanguageSelector(src terrain.EntrySource) int { return installinfo.LanguageSelector(src) }
 
-// textSelector is the running FrontEnd's own install selector, the same value
-// frontend.go's SAVE/LOAD wiring already reads off f.Font.Selector — pulled
-// out once here so a SAV label writer and reader do not each re-derive it.
-// A FrontEnd with no readable font (FontErr, or one hand-built by a test)
-// answers 0, LanguageSelector's own "no language named" identity value.
-func (f *FrontEnd) textSelector() int {
-	if f != nil && f.Font.Value() != nil {
-		return f.Font.Value().Selector
+// FontSelector is font's selector, or fallback with no font.
+func FontSelector(font *text.Font, fallback int) int {
+	if font != nil {
+		return font.Selector
 	}
-	return 0
+	return fallback
+}
+
+// textSelector is the install's text selector; with no readable font it is 0,
+// LanguageSelector's "no language named" value.
+func (in *InstallResources) textSelector() int {
+	return FontSelector(in.Font.Value(), 0)
 }
 
 // FontAtlasClass is how a font's atlas ships: its extension and its decoder.

@@ -205,7 +205,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 		pick := ui.InspectionField{Key: bodiesWeaponKey, Label: x.word("editor.bodies.weapon.add"), Meaning: x.word("editor.bodies.weapon.add.help"),
 			Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.bodies.weapon.choose")}}
 		for _, row := range rows {
-			pick.Choices = append(pick.Choices, ui.InspectionChoice{Value: int64(row), Label: x.inspectionUTF8(x.weaponName(row))})
+			pick.Choices = append(pick.Choices, x.textChoice(int64(row), x.weaponName(row)))
 		}
 		out = append(out, pick)
 	}
@@ -260,7 +260,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 		names := x.bodyChoices(bodies, w.Body)
 		f := ui.InspectionField{Key: key + "body", Label: x.word("editor.bodies.weapon.body"), Meaning: x.word("editor.bodies.weapon.body.help"), Value: int64(slices.Index(names, w.Body) + 1)}
 		for n, name := range names {
-			f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(n + 1), Label: x.inspectionUTF8(name)})
+			f.Choices = append(f.Choices, x.textChoice(int64(n+1), name))
 		}
 		out = append(out, f, ui.InspectionField{Key: key + "remove", Label: x.word("editor.bodies.weapon.remove"), Meaning: x.word("editor.bodies.weapon.remove.help"), Action: true, Column: 1})
 		for j := start; j < len(out); j++ {

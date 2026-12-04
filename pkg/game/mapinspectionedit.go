@@ -594,7 +594,7 @@ func (s *mapInspectionEdits) recordFields(kind ui.RecordKind, k mapedit.Kind, in
 			return nil
 		}
 		if sw, ok := s.row().unitSwitches[f.Key]; ok && k == mapedit.KindUnit {
-			row.Choices = []ui.InspectionChoice{{Value: 0, Label: s.inspector.inspectionUTF8(s.inspector.word(sw.off))}, {Value: 1, Label: s.inspector.inspectionUTF8(s.inspector.word(sw.on))}}
+			row.Choices = []ui.InspectionChoice{s.inspector.wordChoice(0, sw.off), s.inspector.wordChoice(1, sw.on)}
 			row.Meaning = s.inspector.inspectionUTF8(s.inspector.word(sw.note))
 		}
 		if template != nil {

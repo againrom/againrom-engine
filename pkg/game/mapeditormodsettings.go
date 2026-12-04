@@ -57,7 +57,7 @@ func (s *mapInspectionEdits) settingsFields() []ui.InspectionField {
 			f := ui.InspectionField{Key: key + "default", Label: x.word("editor.settings.default"), Meaning: x.word("editor.settings.default.help"),
 				Value: int64(slices.Index(st.Choices, st.Default.Str))}
 			for j, c := range st.Choices {
-				f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(j), Label: x.inspectionUTF8(c)})
+				f.Choices = append(f.Choices, x.textChoice(int64(j), c))
 			}
 			choices := workspaceText(key+"choices", x.word("editor.settings.choices"), strings.Join(st.Choices, ", "))
 			choices.Meaning = x.word("editor.settings.choices.help")

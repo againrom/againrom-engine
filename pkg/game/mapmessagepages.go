@@ -146,7 +146,7 @@ func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.Insp
 		found = found || c.Value == speaker
 	}
 	if !found {
-		choices = append(choices, ui.InspectionChoice{Value: speaker, Label: strconv.FormatInt(speaker, 10)})
+		choices = append(choices, x.textChoice(speaker, strconv.FormatInt(speaker, 10)))
 	}
 	icons, notes := s.npcPortraits(choices), x.heroFaceNotes(roles)
 	if len(source) > 1 {

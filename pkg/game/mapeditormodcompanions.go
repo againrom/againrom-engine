@@ -95,7 +95,7 @@ func (x *MapInspector) joinChoices(vals []int, cur int, label func(int) string) 
 	}
 	out := make([]ui.InspectionChoice, len(vals))
 	for i, v := range vals {
-		out[i] = ui.InspectionChoice{Value: int64(v), Label: x.inspectionUTF8(label(v))}
+		out[i] = x.textChoice(int64(v), label(v))
 	}
 	return out
 }

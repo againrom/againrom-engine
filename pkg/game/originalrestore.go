@@ -195,10 +195,7 @@ type originalInstall struct {
 // originalInstall is this install's values for a restore of an original SAV.
 // The selector is read here, when the restore starts.
 func (in *InstallResources) originalInstall() originalInstall {
-	selector := 0
-	if in.Font.Value() != nil {
-		selector = in.Font.Value().Selector
-	}
+	selector := in.textSelector()
 	return originalInstall{table: in.Table, bodies: in.Bodies, startWeapon: in.StartWeapon.Value(),
 		archives: in.Archives, selector: selector}
 }

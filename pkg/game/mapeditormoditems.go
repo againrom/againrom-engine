@@ -163,7 +163,7 @@ func (s *mapInspectionEdits) itemChoice(key, label, help, current string, items 
 		}
 		v := int64(i + 1)
 		_, icon := s.ItemLook(it.code)
-		f.Choices = append(f.Choices, ui.InspectionChoice{Value: v, Label: x.inspectionUTF8(it.shown)})
+		f.Choices = append(f.Choices, x.textChoice(v, it.shown))
 		if icon != nil {
 			f.Icons[v] = icon
 		}
@@ -173,7 +173,7 @@ func (s *mapInspectionEdits) itemChoice(key, label, help, current string, items 
 	}
 	for j, w := range own {
 		v := int64(len(items) + 1 + j)
-		f.Choices = append(f.Choices, ui.InspectionChoice{Value: v, Label: x.inspectionUTF8(itemPlaceName(w.Name, w.Key))})
+		f.Choices = append(f.Choices, x.textChoice(v, itemPlaceName(w.Name, w.Key)))
 		if w.Key == current {
 			f.Value = v
 		}
@@ -364,7 +364,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		k := "item." + r.Key + "."
 		slot := ui.InspectionField{Key: k + "slot", Label: x.word("editor.items.slot"), Meaning: x.word("editor.items.slot.help"), Value: int64(slices.Index(slots, r.Slot) + 1)}
 		for i, n := range slots {
-			slot.Choices = append(slot.Choices, ui.InspectionChoice{Value: int64(i + 1), Label: x.inspectionUTF8(x.equipmentSlotLabel(n))})
+			slot.Choices = append(slot.Choices, x.textChoice(int64(i+1), x.equipmentSlotLabel(n)))
 		}
 		suit := int64(slices.IndexFunc(suits, func(v itemSuit) bool { return v.suit == r.Suit }) + 1)
 		forField := line(k+"for", x.word(x.editorTables().suitsNone()))
@@ -476,7 +476,7 @@ func (s *mapInspectionEdits) scaleChoice(key, label, help, axis string, sc data.
 	at := -1
 	for i := 0; sc != nil && i < sc.Len() && i < n; i++ {
 		name := sc.EntryName(i)
-		f.Choices = append(f.Choices, ui.InspectionChoice{Value: int64(i + 1), Label: x.itemGroupWord(axis, name, data.RowKey(name))})
+		f.Choices = append(f.Choices, x.textChoice(int64(i+1), x.itemGroupText(axis, name, data.RowKey(name))))
 		if name == current {
 			f.Value, at = int64(i+1), i
 		}

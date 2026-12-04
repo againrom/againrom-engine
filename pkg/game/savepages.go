@@ -80,10 +80,7 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 		t.Focus = true
 		return t
 	}
-	selector := 0
-	if f.Font.Value() != nil {
-		selector = f.Font.Value().Selector
-	}
+	selector := f.textSelector()
 	// The question is patch.txt row 50, the label and row 51 (R2-ENGINE-438);
 	// its answers are the engine's words.
 	confirm := ui.PageConfirm{Before: row(patch, 50, "Delete"), After: row(patch, 51, "?"), Window: secondPageQuestion,

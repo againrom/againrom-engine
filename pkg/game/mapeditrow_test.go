@@ -22,7 +22,7 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 	if first == nil || second == nil || rowFor(nil) != first {
 		t.Fatal("a format has no row")
 	}
-	if first.moves != nil || first.addsBeyond != nil || first.deletes != nil || first.sets != nil || first.fieldKinds != nil || first.seams != nil || first.newSteps != nil || first.admissions != nil ||
+	if first.moves != nil || first.addsBeyond != nil || first.deletes != nil || first.sets != nil || first.fieldKinds != nil || first.seams != nil || first.newSteps != nil ||
 		first.overrides == nil || first.narrowScripts() || first.reportRules != nil || !slices.Contains(first.unitParts, unitDefinition) || !slices.Contains(first.spellSetMembers, ui.KindEnchantment) ||
 		!first.pageFiles() || slices.Contains(first.placementSources[ui.KindUnit], matchingRecord) || slices.Contains(first.placementSources[ui.KindStructure], matchingRecord) || first.centre != 0 || first.heightZero != ui.HeightLabelZero {
 		t.Fatalf("the first game's row leaves a capability off: %+v", first)

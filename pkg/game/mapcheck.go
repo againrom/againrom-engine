@@ -629,7 +629,7 @@ func (c *mapCheck) unitTerrain() []mapHit {
 				continue
 			}
 			text := fmt.Sprintf("the unit stands on cell %d,%d, which its movement class cannot enter", cell.X, cell.Y)
-			if admissionOf(ui.KindUnit, admitCheck).verdict(c.m, cell) == cellInRing {
+			if admissionFor(c.model, ui.KindUnit, admitCheck).verdict(c.m, cell) == cellInRing {
 				text += "; the cell is in the border ring, and the game removes a unit placed there when the mission loads"
 			}
 			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true, Text: text})
@@ -960,7 +960,7 @@ func (c *mapCheck) modMissingPages(p *mod.MissionPages) []mapHit {
 			continue
 		}
 		seen[r.Event] = true
-		name := fmt.Sprintf("event%02d.txt", r.Event)
+		name := fmt.Sprintf(rowFor(c.model).messages.message, r.Event)
 		if _, ok := p.Pages[name]; ok {
 			continue
 		}

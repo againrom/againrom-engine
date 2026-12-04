@@ -35,10 +35,7 @@ func (f *FrontEnd) wireLoadWindow(a *ui.App) {
 // caption and last row, as the original's texts are not read (DIV-5193), and
 // the game's Delete.
 func (f *FrontEnd) characterPage() ui.CharacterPage {
-	selector := 0
-	if f.Font.Value() != nil {
-		selector = f.Font.Value().Selector
-	}
+	selector := f.textSelector()
 	files := filesOf(f.Archives.Game())
 	return ui.CharacterPage{
 		Title:  encodeEngineWord(f.Words.Engine.Text("characters.title"), selector),

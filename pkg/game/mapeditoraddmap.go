@@ -213,7 +213,7 @@ func (s *mapInspectionEdits) addMapFields() []ui.InspectionField {
 	choice := func(key, label string, value int, labels []string) ui.InspectionField {
 		out := ui.InspectionField{Key: key, Label: x.word(label), Value: int64(value)}
 		for i, name := range labels {
-			out.Choices = append(out.Choices, ui.InspectionChoice{Value: int64(i), Label: x.inspectionUTF8(name)})
+			out.Choices = append(out.Choices, x.textChoice(int64(i), name))
 		}
 		return out
 	}

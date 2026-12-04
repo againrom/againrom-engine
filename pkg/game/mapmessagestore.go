@@ -43,8 +43,21 @@ type messageStore struct {
 	name func(string) (string, error)
 }
 
-// messagePageForm is the first game's message page name.
-const messagePageForm = "event%02d.txt"
+// The names of a mission's own page files.
+const (
+	titlePage    = "title.txt"
+	briefingPage = "briefing.txt"
+	briefMapPage = "briefmap.txt"
+	// unitNamesPage is the page naming placed units: one line
+	// "<unit id>=<name>" per named unit, the unit id the type-6 record's
+	// +0x40 word. The editor holds it in UTF-8 in the map's texts folder, a
+	// mod serves it in the install's text bytes, and the game reads it there
+	// by mission number.
+	unitNamesPage   = "units.txt"
+	eventPagePrefix = "event"
+	// messagePageForm is the first game's message page name.
+	messagePageForm = eventPagePrefix + "%02d.txt"
+)
 
 // missionPageNamed is a typed name as a mission page file.
 func missionPageNamed(value string) (string, error) {
@@ -213,7 +226,7 @@ func (s *mapInspectionEdits) pageFields() []ui.InspectionField {
 	page := workspaceText("page", fmt.Sprintf(x.word("editor.pages.file"), place), s.page)
 	readers := s.pageReaders()
 	for i, name := range names {
-		page.Choices = append(page.Choices, ui.InspectionChoice{Value: int64(i + 1), Label: x.inspectionUTF8(name + ": " + readers(name))})
+		page.Choices = append(page.Choices, x.textChoice(int64(i+1), name+": "+readers(name)))
 	}
 	body, _ := x.pageText(s.workspace, s.page)
 	return []ui.InspectionField{page, workspaceText("body", x.word("editor.pages.body"), body)}
@@ -271,13 +284,11 @@ func (s *mapInspectionEdits) setPageField(key, value string) (*ui.InspectionDocu
 // textSelector is the selector the game shows this install's text under:
 // the editor font's, which the install's language sets.
 func (x *MapInspector) textSelector() int {
-	if x.font != nil {
-		return x.font.Selector
-	}
+	language := 0
 	if x.archives != nil && x.archives.Containers != nil {
-		return LanguageSelector(x.archives.Containers)
+		language = LanguageSelector(x.archives.Containers)
 	}
-	return 0
+	return FontSelector(x.font, language)
 }
 
 // checkPageText refuses text the game would not show as written: not UTF-8

@@ -15,10 +15,10 @@ import (
 )
 
 func missionPageName(name string) bool {
-	if name == "title.txt" || name == "briefing.txt" || name == "briefmap.txt" || name == unitNamesPage {
+	if name == titlePage || name == briefingPage || name == briefMapPage || name == unitNamesPage {
 		return true
 	}
-	prefixes := []string{"event"}
+	prefixes := []string{eventPagePrefix}
 	for _, table := range tipTables {
 		if path, ok := table.MissionTip(1, 0); ok {
 			prefixes = append(prefixes, strings.TrimSuffix(filepath.Base(path), "00.txt"))

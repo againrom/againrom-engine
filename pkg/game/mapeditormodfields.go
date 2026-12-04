@@ -147,7 +147,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		out = append(out, ui.InspectionField{Key: prefix + "character", Label: label, Value: value, Choices: choices, Column: 1})
 		levels := []ui.InspectionChoice{x.wordChoice(0, "editor.mod.default")}
 		for level := 1; level <= 4; level++ {
-			levels = append(levels, ui.InspectionChoice{Value: int64(level), Label: strconv.Itoa(level)})
+			levels = append(levels, x.textChoice(int64(level), strconv.Itoa(level)))
 		}
 		out = append(out, ui.InspectionField{Key: prefix + "level", Label: x.word("editor.mod.level"), Value: int64(g.Level), Choices: levels, Column: 1, Parent: prefix})
 		for _, cell := range []struct {
@@ -292,7 +292,7 @@ func (s *mapInspectionEdits) partyItemField(prefix, key, kind string, current *s
 		}
 	}
 	if f.Value == -2 {
-		f.Choices = append(f.Choices, ui.InspectionChoice{Value: -2, Label: x.inspectionUTF8(*current)})
+		f.Choices = append(f.Choices, x.textChoice(-2, *current))
 	}
 	return f
 }

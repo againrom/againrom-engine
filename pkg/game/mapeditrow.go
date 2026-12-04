@@ -96,7 +96,7 @@ type editRow struct {
 	// centre is the fraction of its cell a placed record sits at; 0: the
 	// fraction the caller gives.
 	centre uint32
-	// admissions are the format's cell admission rows; nil: the shared ones.
+	// admissions are the format's cell admission rows.
 	admissions map[admissionKey]cellAdmission
 	// bag is how the unit window lists and writes the unit's sack; nil: no bag.
 	bag             *bagCodec
@@ -220,9 +220,10 @@ var editRows = map[alm.Format]*editRow{
 		castOwners:       []mapedit.Kind{mapedit.KindUnit, mapedit.KindStructure},
 		stockChoices:     []wordChoice{{value: stockDuplicate, word: "editor.inventory.duplicate"}},
 		marks:            mapload.FirstMarks, heroRoles: firstHeroRoles, heightZero: ui.HeightLabelZero,
+		admissions: cellAdmissions,
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
-			fresh: newMessagePage, markup: true, firstPage: "title.txt", name: missionPageNamed},
+			fresh: newMessagePage, markup: true, firstPage: titlePage, name: missionPageNamed},
 	},
 	alm.SecondFormat: {
 		// The placed records and a type-3 byte, which moves and deletes as

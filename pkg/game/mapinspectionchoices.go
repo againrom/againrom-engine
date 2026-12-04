@@ -41,7 +41,7 @@ var fieldChoiceRows = []fieldChoiceRow{
 	{scripted: true, field: "opcode", script: true, supply: scriptOperationChoices},
 	{scripted: true, field: "type", prefix: true, script: true, supply: enumerationChoices(mapload.ScriptParameterNames[:])},
 	{scripted: true, field: "cmp", prefix: true, script: true, supply: enumerationChoices(mapload.ScriptComparisons[:])},
-	{scripted: true, field: "once", script: true, supply: fixedChoices(ui.InspectionChoice{Value: 0, Label: "Repeat while true"}, ui.InspectionChoice{Value: 1, Label: "At most once"})},
+	{scripted: true, field: "once", script: true, supply: fixedChoices(fixedChoice{0, "Repeat while true"}, fixedChoice{1, "At most once"})},
 	{kinds: []ui.RecordKind{ui.KindTrigger}, field: "left", prefix: true, script: true, supply: scriptLinkChoices},
 	{kinds: []ui.RecordKind{ui.KindTrigger}, field: "right", prefix: true, script: true, supply: scriptLinkChoices},
 	{kinds: []ui.RecordKind{ui.KindTrigger}, field: "action", prefix: true, script: true, supply: scriptLinkChoices},
@@ -102,15 +102,26 @@ func (s *mapInspectionEdits) RecordChoices(kind ui.RecordKind, index int, key st
 
 func noChoices(*mapInspectionEdits, fieldChoiceAsk) []ui.InspectionChoice { return nil }
 
-func fixedChoices(rows ...ui.InspectionChoice) func(*mapInspectionEdits, fieldChoiceAsk) []ui.InspectionChoice {
-	return func(*mapInspectionEdits, fieldChoiceAsk) []ui.InspectionChoice { return slices.Clone(rows) }
+type fixedChoice struct {
+	value int64
+	text  string
+}
+
+func fixedChoices(rows ...fixedChoice) func(*mapInspectionEdits, fieldChoiceAsk) []ui.InspectionChoice {
+	return func(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice {
+		out := make([]ui.InspectionChoice, len(rows))
+		for i, r := range rows {
+			out[i] = s.inspector.textChoice(r.value, r.text)
+		}
+		return out
+	}
 }
 
 func enumerationChoices(names []string) func(*mapInspectionEdits, fieldChoiceAsk) []ui.InspectionChoice {
-	return func(*mapInspectionEdits, fieldChoiceAsk) []ui.InspectionChoice {
+	return func(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice {
 		var out []ui.InspectionChoice
 		for i, name := range names {
-			out = append(out, ui.InspectionChoice{Value: int64(i), Label: name})
+			out = append(out, s.inspector.textChoice(int64(i), name))
 		}
 		return out
 	}
@@ -126,7 +137,7 @@ func catalogChoices(category, remove string) func(*mapInspectionEdits, fieldChoi
 	return func(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice {
 		rows := s.inspector.recordCatalog(category)
 		if remove != "" {
-			rows = append([]ui.InspectionChoice{{Value: 0, Label: remove}}, rows...)
+			rows = append([]ui.InspectionChoice{s.inspector.textChoice(0, remove)}, rows...)
 		}
 		return rows
 	}
@@ -165,16 +176,16 @@ func castSpellChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionCh
 	return keyCatalogChoices(s, a)
 }
 
-func scriptOperationChoices(_ *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionChoice {
+func scriptOperationChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionChoice {
 	var out []ui.InspectionChoice
 	for _, row := range mapload.ScriptOperations(a.kind == ui.KindCondition) {
-		out = append(out, ui.InspectionChoice{Value: int64(row.Opcode), Label: row.Name})
+		out = append(out, s.inspector.textChoice(int64(row.Opcode), row.Name))
 	}
 	return out
 }
 
 func scriptLinkChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionChoice {
-	out := []ui.InspectionChoice{{Value: 0, Label: "Empty"}}
+	out := []ui.InspectionChoice{s.inspector.textChoice(0, "Empty")}
 	action := strings.HasPrefix(a.key, "action")
 	nodes := a.script.Conditions
 	if action {
@@ -186,7 +197,7 @@ func scriptLinkChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionC
 	}
 	for _, n := range nodes {
 		if n.ID > 0 && counts[n.ID] == 1 && !(action && n.Opcode >= 0x10000) {
-			out = append(out, ui.InspectionChoice{Value: int64(n.ID), Label: fmt.Sprintf("%d: %s", n.ID, s.inspector.inspectionUTF8(n.Label))})
+			out = append(out, s.inspector.textChoice(int64(n.ID), fmt.Sprintf("%d: %s", n.ID, n.Label)))
 		}
 	}
 	return out
@@ -207,7 +218,7 @@ func ownerChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice
 	}
 	var out []ui.InspectionChoice
 	for i, p := range m.Groups {
-		out = append(out, ui.InspectionChoice{Value: int64(i + 1), Label: fmt.Sprintf("%d: %s", i+1, s.inspector.inspectionUTF8(alm.PlayerNameText.Decode([]byte(p.Name))))})
+		out = append(out, s.inspector.textChoice(int64(i+1), fmt.Sprintf("%d: %s", i+1, alm.PlayerNameText.Decode([]byte(p.Name)))))
 	}
 	return out
 }
@@ -238,7 +249,7 @@ func (x *MapInspector) figureFaceChoices(dir data.FigureDir) []ui.InspectionChoi
 	for face := int64(1); face <= 127; face++ {
 		doll, _ := composeFigure(x.archives.artSource(), figureOptions{Equipment: data.Equipment{}, Fig: figureID{Dir: dir, Face: int(face)}})
 		if doll.Figure != nil {
-			choices = append(choices, ui.InspectionChoice{Value: face, Label: fmt.Sprintf("%d", face)})
+			choices = append(choices, x.textChoice(face, fmt.Sprintf("%d", face)))
 			pictures[face] = doll.Figure
 		}
 	}
@@ -382,8 +393,8 @@ func (s *mapInspectionEdits) withSecondItemChoice(rows []ui.InspectionChoice, co
 			return rows
 		}
 	}
-	name := x.inspectionUTF8(mapload.ItemDisplayName(x.table, subject))
-	return append(rows, ui.InspectionChoice{Value: int64(code), Label: fmt.Sprintf("%d: %s", code, name)})
+	name := mapload.ItemDisplayName(x.table, subject)
+	return append(rows, x.textChoice(int64(code), fmt.Sprintf("%d: %s", code, name)))
 }
 
 // editorItemSubject is the item the editor names for code: a code the game's
@@ -518,7 +529,7 @@ func extendedBuildingChoice(s *mapInspectionEdits, a fieldChoiceAsk) (ui.Inspect
 		return ui.InspectionChoice{}, false
 	}
 	if row, name, ok := mapload.BuildingName(s.inspector.table, raw); ok {
-		return ui.InspectionChoice{Value: int64(raw), Label: fmt.Sprintf("%d: %s", row, s.inspector.inspectionUTF8(name))}, true
+		return s.inspector.textChoice(int64(raw), fmt.Sprintf("%d: %s", row, name)), true
 	}
 	return ui.InspectionChoice{}, false
 }

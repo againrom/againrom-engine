@@ -77,10 +77,7 @@ func runLabels(args []string) error {
 	if err != nil {
 		return err
 	}
-	selector := -1 // -1 marks "no font" rather than colliding with a real 0
-	if f.Font.Value() != nil {
-		selector = f.Font.Value().Selector
-	}
+	selector := game.FontSelector(f.Font.Value(), -1) // -1 marks "no font" rather than colliding with a real 0
 	fmt.Printf("font selector: %d (font err: %v)\n", selector, f.Font.Err())
 
 	rows := []struct{ name, s string }{

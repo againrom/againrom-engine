@@ -47,7 +47,7 @@ func (x *MapInspector) npcChoices(maxID int64, roles []heroRole) []ui.Inspection
 			if id < 0 || id > maxID && e.Mod == "" {
 				continue
 			}
-			list = append(list, ui.InspectionChoice{Value: id, Label: fmt.Sprintf("%d: %s", id, x.inspectionUTF8(x.npcName(e, roles)))})
+			list = append(list, x.textChoice(id, fmt.Sprintf("%d: %s", id, x.npcName(e, roles))))
 		}
 		slices.SortFunc(list, func(a, b ui.InspectionChoice) int { return int(a.Value - b.Value) })
 		k.lists[key] = list
