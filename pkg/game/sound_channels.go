@@ -2,13 +2,13 @@ package game
 
 import (
 	"fmt"
-	"strconv"
 
 	"againrom/pkg/audio"
 	"againrom/pkg/ui"
 )
 
-var soundChannelKeys = [...]string{"MusicVolume", "EffectsVolume", "SpeechVolume"}
+var soundChannelOptions = [...]optionInt{
+	{"MusicVolume", 0, audio.MasterUnit}, {"EffectsVolume", 0, audio.MasterUnit}, {"SpeechVolume", 0, audio.MasterUnit}}
 var soundChannelVolumes = audio.FullChannelVolumes()
 
 // SetSoundChannelVolumes supplies startup preferences before devices open,
@@ -25,9 +25,8 @@ func (s OptionsStore) SoundChannelVolumes() (audio.ChannelVolumes, error) {
 	if err != nil {
 		return volumes, err
 	}
-	for channel, key := range soundChannelKeys {
-		volume, err := strconv.Atoi(values[key])
-		if err == nil && volume >= 0 && volume <= audio.MasterUnit {
+	for channel, option := range soundChannelOptions {
+		if volume, ok := option.read(values); ok {
 			volumes[channel] = volume
 		}
 	}
@@ -35,15 +34,11 @@ func (s OptionsStore) SoundChannelVolumes() (audio.ChannelVolumes, error) {
 }
 
 func (s OptionsStore) SetSoundChannelVolumes(volumes audio.ChannelVolumes) error {
-	if !volumes.Valid() {
-		return fmt.Errorf("sound channel volume outside [0,%d]", audio.MasterUnit)
+	var set [len(soundChannelOptions)]optionValue
+	for channel, option := range soundChannelOptions {
+		set[channel] = option.at(volumes[channel])
 	}
-	return s.update(func(values map[string]string) error {
-		for channel, key := range soundChannelKeys {
-			values[key] = strconv.Itoa(volumes[channel])
-		}
-		return nil
-	})
+	return s.setInts(set[:]...)
 }
 
 func (f *FrontEnd) setSoundChannel(channel audio.Channel, volume int) error {

@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"againrom/pkg/mapload"
@@ -257,10 +256,7 @@ func (s OptionsStore) gameOptions() (ui.GameOptionValues, [len(gameOptionKeys)]b
 		return values, present, err
 	}
 	for i, key := range gameOptionKeys {
-		v, err := strconv.Atoi(m[key])
-		if err == nil && v >= 0 && v < ui.GameOption(i).Choices() {
-			values[i], present[i] = v, true
-		}
+		values[i], present[i] = optionInt{key, 0, ui.GameOption(i).Choices() - 1}.read(m)
 	}
 	return values, present, nil
 }
@@ -274,13 +270,10 @@ func (s OptionsStore) gameOptionValue(o ui.GameOption) (int, error) {
 }
 
 func (s OptionsStore) setGameOption(o ui.GameOption, value int) error {
-	if value < 0 || value >= o.Choices() {
-		return fmt.Errorf("invalid game option %d value %d", o, value)
+	if int(o) >= len(gameOptionKeys) {
+		return fmt.Errorf("invalid game option %d", o)
 	}
-	return s.update(func(m map[string]string) error {
-		m[gameOptionKeys[o]] = strconv.Itoa(value)
-		return nil
-	})
+	return s.setInts(optionInt{gameOptionKeys[o], 0, o.Choices() - 1}.at(value))
 }
 
 // sessionValue is the row's value without the profile or the live map.

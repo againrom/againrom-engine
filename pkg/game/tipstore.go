@@ -95,6 +95,51 @@ func (s OptionsStore) readAll() (map[string]string, error) {
 	return m, nil
 }
 
+// optionInt is an integer options key with its range: outside it a stored
+// value reads as absent and a write is refused.
+type optionInt struct {
+	key    string
+	lo, hi int
+}
+
+type optionValue struct {
+	optionInt
+	value int
+}
+
+func (k optionInt) at(value int) optionValue { return optionValue{k, value} }
+
+func (k optionInt) read(m map[string]string) (int, bool) {
+	v, err := strconv.Atoi(m[k.key])
+	return v, err == nil && v >= k.lo && v <= k.hi
+}
+
+func (s OptionsStore) readInt(k optionInt, fallback int) (int, error) {
+	m, err := s.readAll()
+	if err != nil {
+		return fallback, err
+	}
+	if v, ok := k.read(m); ok {
+		return v, nil
+	}
+	return fallback, nil
+}
+
+// setInts refuses any value out of range, then writes all in one update.
+func (s OptionsStore) setInts(values ...optionValue) error {
+	for _, v := range values {
+		if v.value < v.lo || v.value > v.hi {
+			return fmt.Errorf("option %s value %d outside [%d,%d]", v.key, v.value, v.lo, v.hi)
+		}
+	}
+	return s.update(func(m map[string]string) error {
+		for _, v := range values {
+			m[v.key] = strconv.Itoa(v.value)
+		}
+		return nil
+	})
+}
+
 func (s OptionsStore) writeAll(m map[string]string) error {
 	if s.Path == "" {
 		return errors.New("no options path configured")
@@ -171,6 +216,11 @@ const (
 	wimpyModeOff = iota
 	wimpyModeLow
 	wimpyModeHigh
+)
+
+var (
+	gameSpeedOption = optionInt{gameSpeedKey, terrain.CadenceRungMin, terrain.CadenceRungMax}
+	wimpyModeOption = optionInt{wimpyModeKey, wimpyModeOff, wimpyModeHigh}
 )
 
 func defaultGameSpeedRung() int {
@@ -250,75 +300,25 @@ func (s OptionsStore) SetTipsMode(on bool) error {
 // speed merely because it was out of range. The unpaced selector has no key
 // and cannot be restored through this method.
 func (s OptionsStore) GameSpeed() (int, error) {
-	fallback := defaultGameSpeedRung()
-	if s.Path == "" {
-		return fallback, nil
-	}
-	m, err := s.readAll()
-	if err != nil {
-		return fallback, err
-	}
-	raw, ok := m[gameSpeedKey]
-	if !ok {
-		return fallback, nil
-	}
-	rung, err := strconv.Atoi(raw)
-	if err != nil || rung < terrain.CadenceRungMin || rung > terrain.CadenceRungMax {
-		return fallback, nil
-	}
-	return rung, nil
+	return s.readInt(gameSpeedOption, defaultGameSpeedRung())
 }
 
 // SetGameSpeed persists one normal cadence rung while preserving every other
 // option. Invalid caller values are refused rather than clamped: clamping a
 // corrupted value here would make a later process treat an unintended ladder
 // edge as a deliberate player choice.
-func (s OptionsStore) SetGameSpeed(rung int) error {
-	if rung < terrain.CadenceRungMin || rung > terrain.CadenceRungMax {
-		return fmt.Errorf("game speed rung %d outside [%d,%d]", rung,
-			terrain.CadenceRungMin, terrain.CadenceRungMax)
-	}
-	return s.update(func(m map[string]string) error {
-		m[gameSpeedKey] = strconv.Itoa(rung)
-		return nil
-	})
-}
+func (s OptionsStore) SetGameSpeed(rung int) error { return s.setInts(gameSpeedOption.at(rung)) }
 
 // WimpyMode reads Ctrl+W's current persisted label. Missing, malformed and
 // out-of-range values all answer Off, the inert fallback: a damaged process
 // preference must not silently arm retreat. This method returns only the
 // cycle state and never applies it to a world.
-func (s OptionsStore) WimpyMode() (int, error) {
-	if s.Path == "" {
-		return wimpyModeOff, nil
-	}
-	m, err := s.readAll()
-	if err != nil {
-		return wimpyModeOff, err
-	}
-	raw, ok := m[wimpyModeKey]
-	if !ok {
-		return wimpyModeOff, nil
-	}
-	mode, err := strconv.Atoi(raw)
-	if err != nil || mode < wimpyModeOff || mode > wimpyModeHigh {
-		return wimpyModeOff, nil
-	}
-	return mode, nil
-}
+func (s OptionsStore) WimpyMode() (int, error) { return s.readInt(wimpyModeOption, wimpyModeOff) }
 
 // SetWimpyMode persists one decoded retreat-mode label while preserving every
 // other option. Invalid values are refused rather than folded onto a real
 // label.
-func (s OptionsStore) SetWimpyMode(mode int) error {
-	if mode < wimpyModeOff || mode > wimpyModeHigh {
-		return fmt.Errorf("wimpy mode %d outside [%d,%d]", mode, wimpyModeOff, wimpyModeHigh)
-	}
-	return s.update(func(m map[string]string) error {
-		m[wimpyModeKey] = strconv.Itoa(mode)
-		return nil
-	})
-}
+func (s OptionsStore) SetWimpyMode(mode int) error { return s.setInts(wimpyModeOption.at(mode)) }
 
 // LoadOptions reads the process preferences cached by FrontEnd. Called once
 // after Options is set (cmd/againrom's own wiring, on SaveSeams's own

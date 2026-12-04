@@ -1,17 +1,14 @@
 package game
 
-import (
-	"fmt"
-	"strconv"
-
-	"againrom/pkg/audio"
-)
+import "againrom/pkg/audio"
 
 // These local master controls are authored preferences, not ROM1 registry
 // names. Independent channel percentages are stored by sound_channels.go.
-const (
-	soundEnabledKey = "SoundEnabled"
-	masterVolumeKey = "MasterVolume"
+const soundEnabledKey = "SoundEnabled"
+
+var (
+	soundEnabledOption = optionInt{soundEnabledKey, 0, 1}
+	masterVolumeOption = optionInt{"MasterVolume", 0, audio.MasterUnit}
 )
 
 // SoundOptions overlays valid saved values on the caller's defaults. Reading
@@ -28,7 +25,7 @@ func (s OptionsStore) SoundOptions(fallback SoundOptions) (SoundOptions, error) 
 	case "1":
 		fallback.Enabled = true
 	}
-	if volume, err := strconv.Atoi(m[masterVolumeKey]); err == nil && volume >= 0 && volume <= audio.MasterUnit {
+	if volume, ok := masterVolumeOption.read(m); ok {
 		fallback.Volume = volume
 	}
 	return fallback, nil
@@ -38,15 +35,5 @@ func (s OptionsStore) SoundOptions(fallback SoundOptions) (SoundOptions, error) 
 // An unreadable existing store is an error, not permission to replace its
 // other preferences with an empty map.
 func (s OptionsStore) SetSoundOptions(sound SoundOptions) error {
-	if sound.Volume < 0 || sound.Volume > audio.MasterUnit {
-		return fmt.Errorf("master volume %d outside [0,%d]", sound.Volume, audio.MasterUnit)
-	}
-	return s.update(func(m map[string]string) error {
-		m[soundEnabledKey] = "0"
-		if sound.Enabled {
-			m[soundEnabledKey] = "1"
-		}
-		m[masterVolumeKey] = strconv.Itoa(sound.Volume)
-		return nil
-	})
+	return s.setInts(soundEnabledOption.at(boolOption(sound.Enabled)), masterVolumeOption.at(sound.Volume))
 }
