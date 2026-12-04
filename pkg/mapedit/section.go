@@ -90,9 +90,9 @@ type section struct {
 	fresh *newUnitRow
 	// freshWord, on a structure row, is the word 0x0c of a new record.
 	freshWord uint16
-	// readKind, on a structure row, is the kind the game reads from the
-	// record's kind dword; nil: the dword.
-	readKind func(kind uint32) uint32
+	// extBit, on a structure row, is the kind bit that reads as the
+	// extension kind; 0: none.
+	extBit uint32
 	// identityKeys name the unit fields filled from UnitGiven.Keys, in order.
 	identityKeys [2]string
 }

@@ -125,10 +125,17 @@ func (e *Editor) StructureKind(i int) (uint32, error) {
 		return 0, err
 	}
 	kind := binary.LittleEndian.Uint32(rec[alm.ObjectKind:])
-	if read := e.rowOf(KindStructure).readKind; read != nil {
-		return read(kind), nil
+	return structureKind(kind, e.rowOf(KindStructure).extBit), nil
+}
+
+// structureKind is the kind the load stores for a kind dword: the extension
+// kind for a dword with the row's extension bit (0: the row has none), the
+// dword itself otherwise.
+func structureKind(kind, extBit uint32) uint32 {
+	if kind&extBit != 0 {
+		return alm.ObjectExtKind
 	}
-	return kind, nil
+	return kind
 }
 
 // NewStructureRecord builds a structure record of kind for owner at x, y: the

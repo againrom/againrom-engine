@@ -50,7 +50,7 @@ func init() {
 			renumber:    secondRenumberStructure,
 			fields:      secondStructureFields,
 			removeParts: secondRemoveParts,
-			readKind:    secondReadKind,
+			extBit:      alm.SecondObjectExtBit,
 			// The Building arm copies a zero word 0x0c to +0x42; what a
 			// nonzero word leaves is not stated (R2-ENGINE-1802, R2-ENGINE-2285).
 			freshWord: 0,
@@ -243,20 +243,10 @@ func secondStructureFields(_ *Editor, rec []byte) []Field {
 	return append(out, secondStructureExtFields...)
 }
 
-// secondReadKind is the kind the type-4 load stores: 0x21 for a kind dword
-// with bit 24, which reads the 8-byte extension as kind 0x21 does
-// (R2-ENGINE-1288); the dword itself otherwise.
-func secondReadKind(kind uint32) uint32 {
-	if kind&alm.SecondObjectExtBit != 0 {
-		return alm.ObjectExtKind
-	}
-	return kind
-}
-
 // reshapeSecondStructure adds or drops the 8-byte extension when a structure
 // kind enters or leaves kind 0x21 or bit 24 (R2-ASSET-317).
 func reshapeSecondStructure(rec []byte) []byte {
-	ext := secondReadKind(binary.LittleEndian.Uint32(rec[alm.ObjectKind:])) == alm.ObjectExtKind
+	ext := structureKind(binary.LittleEndian.Uint32(rec[alm.ObjectKind:]), alm.SecondObjectExtBit) == alm.ObjectExtKind
 	switch {
 	case ext && len(rec) == alm.ObjectSize:
 		return append(rec, make([]byte, alm.ObjectExtSize)...)
@@ -303,7 +293,7 @@ func secondStructureLength(_ *Editor, b []byte) int {
 	if len(b) < alm.ObjectSize {
 		return -1
 	}
-	if secondReadKind(binary.LittleEndian.Uint32(b[alm.ObjectKind:])) == alm.ObjectExtKind {
+	if structureKind(binary.LittleEndian.Uint32(b[alm.ObjectKind:]), alm.SecondObjectExtBit) == alm.ObjectExtKind {
 		return fixedLength(b, alm.ObjectSize+alm.ObjectExtSize)
 	}
 	return alm.ObjectSize
