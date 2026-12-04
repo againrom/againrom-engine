@@ -62,8 +62,9 @@ type editRow struct {
 	// format whose difficulty block is not the first game's; zero: the first
 	// game's.
 	sheetWords sheetWords
-	// sceneryLabel and sceneryDetail word a cell's type-3 byte record; ""
-	// names the byte as an object class.
+	// sceneryLabel and sceneryDetail word a cell's type-3 byte record and
+	// sceneryLabel the object brush's one nonzero row, with no value shown;
+	// "" names the byte as an object class.
 	sceneryLabel, sceneryDetail string
 	// trapWord words a trap's view from its spell, power, source and target;
 	// "" words it from the kinds its mode names.
@@ -224,7 +225,9 @@ var editRows = map[alm.Format]*editRow{
 			fresh: newMessagePage, markup: true, firstPage: "title.txt", name: missionPageNamed},
 	},
 	alm.SecondFormat: {
-		moves: placedKinds,
+		// The placed records and a type-3 byte, which moves and deletes as
+		// blocking.
+		moves: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindScenery: true},
 		// A new node holds zero in the words no compiler read names
 		// (R2-ENGINE-1728); a new trigger is the first game's 184 bytes. A
 		// type-9 record is the cell move its field table admits.
@@ -269,7 +272,7 @@ var editRows = map[alm.Format]*editRow{
 		// definition's values (R2-ENGINE-2153).
 		overrides: secondOverrides,
 		// A node goes as the first game's does; the type-7 rows keep +0x28.
-		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindEnchantment: true, ui.KindShopStock: true},
+		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindEnchantment: true, ui.KindShopStock: true, ui.KindScenery: true},
 		sets:    kindSet{ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true},
 		// A trigger's 184 bytes are the first game's fields (R2-ENGINE-1316).
 		fieldKinds: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindStock: true, ui.KindShopStock: true, ui.KindPlayer: true, ui.KindTrigger: true, ui.KindEnchantment: true},
@@ -302,8 +305,9 @@ var editRows = map[alm.Format]*editRow{
 			"nodrop": {off: "editor.second.unit.nodrop.off", on: "editor.second.unit.nodrop.on", note: "editor.second.unit.nodrop.note"},
 		},
 		sheetWords: sheetWords{head: "editor.second.unit.sheet", scaling: "editor.second.unit.scaling"},
-		// A type-3 byte blocks a walker inside the band; what a value shows
-		// is unread (R2-ENGINE-1667).
+		// A nonzero type-3 byte blocks a walker inside the band, and no
+		// reader tells one value from another (R2-ENGINE-1667,
+		// R2-ENGINE-2291): the record and the brush row read as blocking.
 		sceneryLabel: "editor.second.scenery", sceneryDetail: "editor.second.scenery.detail",
 		// The mode-below-4 arm reads no mode bit; the spell picks the
 		// entering unit or the target cell (R2-ENGINE-1698).
@@ -336,6 +340,10 @@ var editRows = map[alm.Format]*editRow{
 			// name keeps 64 of the 128-byte prefix (DIV-5745) and every field
 			// the first game's code page (DIV-5744).
 			reflect.TypeFor[ui.InspectionInputRules](),
+			// The pages ride in the texts record of an extended map, which
+			// the loaders pass over as every type above 12 (R2-ENGINE-2290,
+			// DIV-5751).
+			reflect.TypeFor[ui.InspectionTextsInside](),
 		},
 		// A campaign mission's events read its own file, any other map's
 		// quest.txt (R2-ENGINE-049, R2-ENGINE-047); event IDs 250, 253, 254
@@ -405,10 +413,6 @@ func (r *editRow) unitNoRowID(u alm.Unit) int64 {
 	}
 	return id
 }
-
-// placedKinds are the records the second game's palettes place: units,
-// structures and ground sacks.
-var placedKinds = kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true}
 
 // rowFor is the row of m's format.
 func rowFor(m *mapedit.Editor) *editRow {

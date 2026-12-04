@@ -119,7 +119,7 @@ func TestReleaseSecondMapTerrainEditSavesAndReloads(t *testing.T) {
 		tried++
 		line := x.word("editor.map.secondtool")
 		_, moveErr := host.Move(ui.KindEnchantment, 0, cell)
-		_, deleteErr := host.Delete(ui.KindScenery, 0)
+		_, deleteErr := host.Delete(ui.KindStock, 0)
 		for _, err := range []error{moveErr, deleteErr} {
 			if err == nil || err.Error() != line {
 				t.Fatalf("%s: other tool not refused with its line: %v", source, err)

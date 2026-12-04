@@ -118,7 +118,7 @@ func TestSecondUnitWindowEditsTheSackAndTheSavedMapHoldsIt(t *testing.T) {
 }
 
 // The second game offers the area copy, and its paste writes no height or
-// object byte into the edge ring and clears the object bytes it carries.
+// object byte into the edge ring and carries the object bytes it holds.
 func TestSecondAreaCopyPastesBesideTheEdgeRing(t *testing.T) {
 	_, host := secondHost(t)
 	if !host.Offers(reflect.TypeFor[ui.InspectionAreaCopy]()) {

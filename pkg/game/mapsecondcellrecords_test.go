@@ -71,9 +71,9 @@ func secondCellRecordFields(host *mapInspectionEdits, index int) map[string]int6
 
 // On a second-game map a trap reads as its cell event's spell, power, cell,
 // source and target (R2-ENGINE-1698), a structure caster as its spell, power
-// and scan radius (R2-ENGINE-1009, R2-ENGINE-1560), and a type-3 byte by its
-// value with what the game does with it (R2-ENGINE-1667); an item record
-// lists no field.
+// and scan radius (R2-ENGINE-1009, R2-ENGINE-1560), and a type-3 byte as
+// blocking with what the game does with it (R2-ENGINE-1667,
+// R2-ENGINE-2291); an item record lists no field.
 func TestSecondMapCellRecordsReadWithNamedFields(t *testing.T) {
 	raw, _ := secondCellRecordsMap()
 	if m, err := alm.OpenROM2(raw); err != nil || m.Overlay[15*32+15] != 52 || len(m.Enchantments) != 4 {
@@ -100,7 +100,7 @@ func TestSecondMapCellRecordsReadWithNamedFields(t *testing.T) {
 		t.Fatalf("the trap reads %q", got)
 	}
 	scenery := recordByKind(t, d, ui.KindScenery, 15*32+15)
-	if scenery.Label != "Type-3 byte 52" || !slices.Contains(scenery.Details, x.word("editor.second.scenery.detail")) {
+	if scenery.Label != x.word("editor.second.scenery") || !slices.Equal(scenery.Details, []string{x.word("editor.second.scenery.detail")}) {
 		t.Fatalf("the type-3 byte reads %q %q", scenery.Label, scenery.Details)
 	}
 }

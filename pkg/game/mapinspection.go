@@ -499,18 +499,20 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	}
 	v.SetSackFrames(x.sacks)
 	v.SetSacks(sacks)
-	sceneryLabel, sceneryDetail := "class %d", ""
+	// A row with a scenery word names every nonzero byte by it, with no value.
+	sceneryText := func(b byte) (string, []string) {
+		return fmt.Sprintf("class %d", b), []string{fmt.Sprintf("Overlay byte: %d", b)}
+	}
 	if row := rowFor(model); row.sceneryLabel != "" {
-		sceneryLabel, sceneryDetail = x.inspectionUTF8(x.word(row.sceneryLabel)), x.inspectionUTF8(x.word(row.sceneryDetail))
+		label, detail := x.inspectionUTF8(x.word(row.sceneryLabel)), x.inspectionUTF8(x.word(row.sceneryDetail))
+		sceneryText = func(byte) (string, []string) { return label, []string{detail} }
 	}
 	for i, b := range m.Overlay {
 		if b == 0 {
 			continue
 		}
-		r := ui.InspectionRecord{Kind: ui.KindScenery, Section: 3, Index: i, Cell: image.Pt(i%m.Width, i/m.Width), Spatial: true, Size: image.Pt(1, 1), Label: fmt.Sprintf(sceneryLabel, b), Details: []string{fmt.Sprintf("Overlay byte: %d", b)}}
-		if sceneryDetail != "" {
-			r.Details = append(r.Details, sceneryDetail)
-		}
+		label, details := sceneryText(b)
+		r := ui.InspectionRecord{Kind: ui.KindScenery, Section: 3, Index: i, Cell: image.Pt(i%m.Width, i/m.Width), Spatial: true, Size: image.Pt(1, 1), Label: label, Details: details}
 		if x.statics != nil && x.statics.Classes[b] != nil {
 			r.Preview = x.statics.Classes[b].Frame
 		}

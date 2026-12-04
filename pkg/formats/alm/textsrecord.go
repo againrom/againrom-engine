@@ -160,10 +160,10 @@ func FrameTextsRecord(pages map[string][]byte) ([]byte, error) {
 
 // AppendTextsRecord returns stream with pages as one more record after its
 // last one, the file header's record count raised by one. stream must be a
-// map Open accepts that carries the script record and no texts record: the
-// texts ride only in an extended map.
+// map of the format its header declares (FormatOf) that carries the script
+// record and no texts record: the texts ride only in an extended map.
 func AppendTextsRecord(stream []byte, pages map[string][]byte) ([]byte, error) {
-	m, err := Open(stream)
+	m, err := open(stream, FormatOf(stream))
 	if err != nil {
 		return nil, err
 	}
@@ -182,9 +182,10 @@ func AppendTextsRecord(stream []byte, pages map[string][]byte) ([]byte, error) {
 
 // WithoutTextsRecord returns stream with every texts record taken out and
 // the file header's record count lowered to match, and whether it carried
-// one. A stream the record walk refuses comes back as it is.
+// one. A stream the record walk of its own format refuses comes back as it
+// is.
 func WithoutTextsRecord(stream []byte) ([]byte, bool) {
-	f, err := walkRecords(stream)
+	f, err := walkRecordsIn(stream, FormatOf(stream))
 	if err != nil || f.textsRecords == 0 {
 		return stream, false
 	}
@@ -203,10 +204,10 @@ func WithoutTextsRecord(stream []byte) ([]byte, bool) {
 }
 
 // TextsOf is the pages the texts record of stream holds, and whether stream
-// carries one. A stream the record walk refuses carries none; two texts
-// records, or one DecodeTextsRecord refuses, is an error.
+// carries one. A stream the record walk of its own format refuses carries
+// none; two texts records, or one DecodeTextsRecord refuses, is an error.
 func TextsOf(stream []byte) (map[string][]byte, bool, error) {
-	f, err := walkRecords(stream)
+	f, err := walkRecordsIn(stream, FormatOf(stream))
 	if err != nil || f.textsRecords == 0 {
 		return nil, false, nil
 	}

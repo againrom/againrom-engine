@@ -572,9 +572,9 @@ type recordFrame struct {
 	textsRecords  int
 }
 
-// walkRecords validates the file header and walks the recordCount
-// length-prefixed records, returning each typeId's payload and per-map
-// constant.
+// walkRecordsIn validates the file header and walks the recordCount
+// length-prefixed records in dialect d, returning each typeId's payload and
+// per-map constant.
 //
 // This is the part of a decode that is common to every caller: it establishes
 // that the stream is a well-framed .alm and hands back the pieces, without
@@ -600,8 +600,6 @@ type recordFrame struct {
 //   - records that do not tile exactly to EOF. The loop bound is recordCount,
 //     so a trailer past the last record is never reached.
 //   - any typeId other than 0, 1 and 2 being absent.
-func walkRecords(data []byte) (recordFrame, error) { return walkRecordsIn(data, dialectROM1) }
-
 func walkRecordsIn(data []byte, d dialect) (recordFrame, error) {
 	var f recordFrame
 	fh := &f.fh

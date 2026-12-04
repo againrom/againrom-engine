@@ -43,11 +43,12 @@ const (
 )
 
 // againromRecords is, per format, which Againrom records its reader takes:
-// both games carry the extended script record (DIV-4599), the texts record
-// is the first game's alone.
+// both games carry the extended script record (DIV-4599) and the texts
+// record, which the second game's loaders pass over as every type above 12
+// (R2-ENGINE-2290, DIV-5751).
 var againromRecords = [...]struct{ script, texts bool }{
 	FirstFormat:  {script: true, texts: true},
-	SecondFormat: {script: true},
+	SecondFormat: {script: true, texts: true},
 }
 
 func selectedFormat(formats []Format) Format {

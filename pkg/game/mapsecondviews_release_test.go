@@ -14,7 +14,7 @@ import (
 // On every installed second-game map the passability view switches on with
 // its note's word, the ring cells carry the border arm, the trigger areas are
 // cells, and the search, the legend and the height numbers answer; a new map
-// says it is a first-game map.
+// is a second-game map.
 func TestReleaseSecondMapViewsDrawOnlyWhatIsDecoded(t *testing.T) {
 	x := installedInspector(t)
 	sources, _ := installedSecondMaps(t, x)
@@ -61,8 +61,8 @@ func TestReleaseSecondMapViewsDrawOnlyWhatIsDecoded(t *testing.T) {
 	_ = e.Key("new")
 	_ = e.Key("enter")
 	_ = e.Key("enter")
-	if got := e.Message(); got != x.word("editor.new.second") {
-		t.Errorf("new map message %q", got)
+	if host, ok := e.Document().Edits.(*mapInspectionEdits); !ok || host.model.Format() != alm.SecondFormat {
+		t.Errorf("the new map is not a second-game map; message %q", e.Message())
 	}
 	t.Logf("PASS: %d second-game maps, passability noted, ring and marked arms, cell areas (%s)", len(sources), installLanguage(x))
 }

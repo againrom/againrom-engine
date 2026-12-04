@@ -205,6 +205,7 @@ copying those counts.
 | `docs/divergences/ui-map-editor-areas.md` |
 | `docs/divergences/ui-map-editor-bridge.md` |
 | `docs/divergences/ui-map-editor-new-map.md` |
+| `docs/divergences/ui-map-editor-objects.md` |
 | `docs/divergences/ui-map-editor-terrain.md` |
 | `docs/divergences/ui-map-editor-type-9-records.md` |
 | `docs/divergences/ui-map-editor-units.md` |

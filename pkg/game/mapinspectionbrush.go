@@ -75,9 +75,31 @@ func (row *editRow) inspectPassability(d *ui.InspectionDocument, m *alm.Map, t *
 }
 
 // BrushObjects lists the rows of the objects list: the clear row, then each
-// class the installed registry names and the game can draw, by placement byte.
+// class the installed registry names and the game can draw, by placement
+// byte. A format whose object plane takes only some values lists those, a
+// nonzero one under its row's scenery word.
 func (s *mapInspectionEdits) BrushObjects() []ui.BrushObject {
-	return s.inspector.objectRows
+	values := s.objectValues()
+	if values == nil {
+		return s.inspector.objectRows
+	}
+	rows := make([]ui.BrushObject, len(values))
+	for i, v := range values {
+		rows[i].Code = v
+		if v != 0 {
+			rows[i].Name = s.inspector.inspectionUTF8(s.inspector.word(s.row().sceneryLabel))
+		}
+	}
+	return rows
+}
+
+// objectValues are the values the open map's object plane takes; nil: any.
+func (s *mapInspectionEdits) objectValues() []int {
+	if s.model == nil {
+		return nil
+	}
+	rule, _ := s.model.PlaneRule(mapedit.PlaneObject)
+	return rule.Values
 }
 
 // Paint applies one stroke to the model as one edit.
@@ -92,7 +114,7 @@ func (s *mapInspectionEdits) Paint(op ui.BrushStroke) (_ *ui.InspectionDocument,
 	defer s.worded(&said)
 	if op.Plane == ui.BrushPlaneObjects {
 		for i, code := range append([]int{op.Value}, op.Forest.Kinds...) {
-			if !slices.ContainsFunc(s.inspector.objectRows, func(r ui.BrushObject) bool { return r.Code == code }) || i > 0 && code == 0 {
+			if !slices.ContainsFunc(s.BrushObjects(), func(r ui.BrushObject) bool { return r.Code == code }) || i > 0 && code == 0 {
 				return nil, wordErr("editor.err.notclass", code)
 			}
 		}
@@ -107,8 +129,12 @@ func (s *mapInspectionEdits) Paint(op ui.BrushStroke) (_ *ui.InspectionDocument,
 }
 
 // BrushObjectIcon is the picture of an object class the forest grid shows:
-// its frame from the installed sprites, nil where the install has none.
+// its frame from the installed sprites, nil where the install has none or
+// the format's object plane takes only some values, which name no class.
 func (s *mapInspectionEdits) BrushObjectIcon(code int) *image.RGBA {
+	if s.objectValues() != nil {
+		return nil
+	}
 	if set := s.inspector.statics; set != nil && code > 0 && code < len(set.Classes) && set.Classes[code] != nil && set.Classes[code].Frame != nil {
 		return set.Classes[code].Frame.RGBA()
 	}

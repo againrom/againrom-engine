@@ -20,6 +20,11 @@ import (
 // table by the sign-extended low word (R2-ENGINE-1326).
 const secondMaxID = math.MaxInt16
 
+// secondBlocking is the type-3 byte the object brush paints: the terrain
+// build and the server read every nonzero byte alike, as a blocked cell
+// (R2-ENGINE-2291); 1 is the least of them (DIV-5752).
+const secondBlocking = 1
+
 // secondWriteOrder is the record order of the original editor's full save
 // (R2-ASSET-231); a record the map lacks is inserted after its predecessors.
 var secondWriteOrder = []uint32{0, 1, 2, 3, 5, 11, 4, 9, 8, 6, 7, 10, 12}
@@ -80,18 +85,19 @@ func init() {
 		own[k] = s
 	}
 	// The type-1 word's bit 0x2000 and the height plane are read by the game;
-	// the object brush only clears, since what a type-3 value shows is unread
-	// (R2-ENGINE-1667). A nonzero type-3 byte stores 5 over the bit's 1
-	// (R2-ENGINE-1340), so the passability stroke clears it to leave the cell
-	// closed to move kind 1 alone or open (R2-ENGINE-1805). The bridge brush
-	// paints and erases what the game reads as kind 0x21, a building of a by b
-	// cells from its record's cell (R2-ENGINE-1288, R2-ENGINE-2137); the stamp
-	// is the first game's (DIV-5746).
+	// no reader tells one nonzero type-3 value from another (R2-ENGINE-2291),
+	// so the object brush paints secondBlocking or clears. A nonzero type-3
+	// byte stores 5 over the bit's 1 (R2-ENGINE-1340), so the passability
+	// stroke clears it to leave the cell closed to move kind 1 alone or open
+	// (R2-ENGINE-1805). The bridge brush paints and erases what the game
+	// reads as kind 0x21, a building of a by b cells from its record's cell
+	// (R2-ENGINE-1288, R2-ENGINE-2137); the stamp is the first game's
+	// (DIV-5746).
 	formatRows[alm.SecondFormat] = formatRow{own: own, ops: scriptprofile.OpsSecond, stocks: map[Kind]stockRule{KindStructure: shopStockRule}, extraTypes: []uint32{alm.SecondTypeLists}, planes: map[Plane]PlaneRule{
 		PlaneTile:       {},
 		PlaneHeight:     {Band: secondBand},
 		PlaneImpassable: {Band: secondBand, ClearsObjects: true},
-		PlaneObject:     {Values: []int{0}, Refusal: "editor.map.secondobjects", Band: secondBand},
+		PlaneObject:     {Values: []int{0, secondBlocking}, Refusal: "editor.map.secondobjects", Band: secondBand},
 		PlaneStructure:  {Values: []int{0, 1}, Refusal: "editor.map.secondbridge"},
 	}, tiles: secondTiles.build()}
 }

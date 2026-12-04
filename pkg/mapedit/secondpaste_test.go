@@ -9,9 +9,9 @@ import (
 )
 
 // A paste on a second-game map writes the height and object planes only inside
-// the 8-cell edge ring, and an object byte the plane takes no value of is
-// cleared rather than copied, as the brushes of those planes do.
-func TestSecondMapPasteKeepsTheEdgeRingAndClearsObjects(t *testing.T) {
+// the 8-cell edge ring, as the brushes of those planes do, and carries each
+// object byte as it stands: the game reads every nonzero byte alike.
+func TestSecondMapPasteKeepsTheEdgeRingAndCarriesObjects(t *testing.T) {
 	const side = 24
 	raw := secondPlanesMap()
 	e, err := mapedit.New(raw)
@@ -36,8 +36,8 @@ func TestSecondMapPasteKeepsTheEdgeRingAndClearsObjects(t *testing.T) {
 	}
 	for i := range was.Altitudes {
 		if inBand(i) {
-			if got.Altitudes[i] != 9 || got.Overlay[i] != 0 {
-				t.Fatalf("cell (%d,%d) inside the ring holds height %d and object %d, want 9 and 0", i%side, i/side, got.Altitudes[i], got.Overlay[i])
+			if got.Altitudes[i] != 9 || got.Overlay[i] != 5 {
+				t.Fatalf("cell (%d,%d) inside the ring holds height %d and object %d, want 9 and 5", i%side, i/side, got.Altitudes[i], got.Overlay[i])
 			}
 			continue
 		}

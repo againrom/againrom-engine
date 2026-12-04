@@ -32,7 +32,10 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 			t.Fatalf("the second game's row refuses kind %v", k)
 		}
 	}
-	for _, k := range []ui.RecordKind{ui.KindScenery, ui.KindStock, ui.KindEnchantment, ui.KindPlayer, ui.KindAction, ui.KindCondition} {
+	if !second.moves.has(ui.KindScenery) || !second.deletes.has(ui.KindScenery) || second.offersAdd(ui.KindScenery) {
+		t.Fatal("the second game's row does not move and delete a type-3 byte alone")
+	}
+	for _, k := range []ui.RecordKind{ui.KindStock, ui.KindEnchantment, ui.KindPlayer, ui.KindAction, ui.KindCondition} {
 		node := k == ui.KindAction || k == ui.KindCondition || k == ui.KindEnchantment
 		if second.moves.has(k) || second.deletes.has(k) != node || second.offersAdd(k) != (k == ui.KindPlayer || node) {
 			t.Fatalf("the second game's row takes kind %v", k)
@@ -108,8 +111,8 @@ func TestSecondRowDerivesTheRingAndTheMarksAndNotesThePassabilityView(t *testing
 	if second.passNoteWord == "" || first.passNoteWord != "" || second.heightZero != 0 || first.heightZero != ui.HeightLabelZero {
 		t.Errorf("rows: second %q zero %v, first %q zero %v", second.passNoteWord, second.heightZero, first.passNoteWord, first.heightZero)
 	}
-	if filesOf(base.GameROM2).newMapNote == "" || filesOf(base.GameROM1).newMapNote != "" {
-		t.Errorf("new map notes: second %q, first %q", filesOf(base.GameROM2).newMapNote, filesOf(base.GameROM1).newMapNote)
+	if filesOf(base.GameROM2).newMapFormat != alm.SecondFormat || filesOf(base.GameROM1).newMapFormat != alm.FirstFormat {
+		t.Errorf("new map formats: second %v, first %v", filesOf(base.GameROM2).newMapFormat, filesOf(base.GameROM1).newMapFormat)
 	}
 }
 

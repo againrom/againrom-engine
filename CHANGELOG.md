@@ -44,6 +44,9 @@ modder or developer can notice gets no entry.
 - [ROM2] Map editor: on a second-game map the pack title now stops at 1024 bytes, and a message page refuses at typing a letter its font cannot show.
 - [ROM2] Map editor: the script panel of a second-game map now adds a win when a picked unit's group has no living or unconscious member left.
 - [ROM2] Map editor: the Bridge brush now paints, joins and erases bridges on a second-game map, the installed ones included; before, it was refused.
+- [ROM2] Map editor: a new map can now be made for the second game, at the size the author chooses, and it saves and opens as a second-game map; before, a new map was always a first-game map.
+- [ROM2] Map editor: Texts inside now works on an extended second-game map and stores the map's text pages in the map file.
+- [ROM2] Map editor: the object brush of a second-game map now paints and clears one value named Blocking, and each blocked cell reads Blocking; it can be moved and deleted, and a move or paste keeps the cell's own value.
 
 ## 0.165.0
 

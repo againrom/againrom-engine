@@ -2,7 +2,6 @@ package mapedit
 
 import (
 	"fmt"
-	"slices"
 
 	"againrom/pkg/formats/alm"
 )
@@ -49,8 +48,8 @@ func (e *Editor) CopyPatch(x, y, w, h int) (Patch, error) {
 // original's paste writes them (ALM-EDITPASTE-300), each cell of p that falls
 // off the grid left out. A patch object byte of 0 clears the cell. A format
 // whose planes carry an edge ring (PlaneRule, Band) takes no cell of that plane
-// inside the ring, and one whose object plane takes only some values clears an
-// object byte outside them instead of copying it. The tile
+// inside the ring; the values a plane's brush takes do not bound a paste,
+// which carries each object byte as it stands. The tile
 // plane takes the save normalisation (tileEdit). A patch with objects on a map
 // with no type-3 record is refused, as is a patch whose planes do not match
 // its size. It reports whether a byte changed.
@@ -79,9 +78,8 @@ func (e *Editor) PastePatch(p Patch, at Cell) (bool, error) {
 		oldO = append([]byte(nil), e.data[objects.payloadOff:objects.payloadOff+gw*gh]...)
 		nextO = append([]byte(nil), oldO...)
 	}
-	// Each plane keeps the edge ring and the values its row on the format
-	// names, as a brush stroke of that plane does.
-	objectRule, _ := e.PlaneRule(PlaneObject)
+	// Each plane keeps the edge ring its row on the format names, as a brush
+	// stroke of that plane does.
 	inside := func(x, y, band int) bool { return x >= band && y >= band && x < gw-band && y < gh-band }
 	tileBand, heightBand, objectBand := e.Band(PlaneTile), e.Band(PlaneHeight), e.Band(PlaneObject)
 	for py := range p.H {
@@ -99,9 +97,6 @@ func (e *Editor) PastePatch(p Patch, at Cell) (bool, error) {
 			}
 			if nextO != nil && inside(x, y, objectBand) {
 				nextO[i] = p.Objects[k]
-				if objectRule.Values != nil && !slices.Contains(objectRule.Values, int(p.Objects[k])) {
-					nextO[i] = 0
-				}
 			}
 		}
 	}

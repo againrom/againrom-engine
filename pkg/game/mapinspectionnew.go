@@ -70,40 +70,46 @@ func newMapSpec(source string) (alm.NewMapSpec, uint32, error) {
 
 // newAuthorMap is the map an author starts from (DIV-3597): the original
 // editor's new map in the mode asked for, single-player by default, with its
-// drop cell at the centre so the party has a start point. The defaults are
+// drop cell at the centre so the party has a start point. A format whose
+// edit row keeps the mode or the start line off has no such word to write:
+// its map takes neither, and a multiplayer map is refused. The defaults are
 // the map's first bytes, not edits in its history.
 func newAuthorMap(spec alm.NewMapSpec, mode uint32) (*mapedit.Editor, error) {
 	model, err := mapedit.NewMap(spec)
 	if err != nil {
 		return nil, err
 	}
-	if err := model.SetWord70(mode); err != nil {
-		return nil, err
+	row := rowFor(model)
+	if row.panelOff["mode"] && mode != ui.MapModeSingle {
+		return nil, wordErr("editor.err.newmapmode")
 	}
-	if err := model.SetDropCell(uint32(spec.Width/2), uint32(spec.Height/2)); err != nil {
-		return nil, err
+	if !row.panelOff["mode"] {
+		if err := model.SetWord70(mode); err != nil {
+			return nil, err
+		}
+	}
+	if !row.panelOff["start"] {
+		if err := model.SetDropCell(uint32(spec.Width/2), uint32(spec.Height/2)); err != nil {
+			return nil, err
+		}
 	}
 	return mapedit.New(model.Bytes())
 }
 
-// openNew builds the new map of source and inspects it as any opened map.
+// openNew builds the new map of source in the install's map grammar and
+// inspects it as any opened map.
 func (x *MapInspector) openNew(source string) (*ui.InspectionDocument, error) {
 	spec, mode, err := newMapSpec(source)
 	if err != nil {
 		return nil, err
 	}
+	spec.Format = filesOf(x.installGame()).newMapFormat
 	model, err := newAuthorMap(spec, mode)
 	if err != nil {
 		return nil, err
 	}
 	s := &mapInspectionEdits{inspector: x, model: model, source: source, saved: model.Bytes(), modDir: x.modFolder()}
-	d, err := s.project(model)
-	if err == nil && d.OpenNote == "" {
-		if word := filesOf(x.installGame()).newMapNote; word != "" {
-			d.OpenNote = x.word(word)
-		}
-	}
-	return d, err
+	return s.project(model)
 }
 
 // WriteNewMap writes the blank map of source to the new file path, through the

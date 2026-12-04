@@ -76,11 +76,6 @@ func (s *mapInspectionEdits) MoveArea(refs []ui.RecordRef, box image.Rectangle, 
 	objects := func(m *mapedit.Editor) (bool, error) {
 		return m.PastePatch(p, mapedit.Cell{X: span.Min.X, Y: span.Min.Y})
 	}
-	// A format whose object plane takes only some values carries none: the
-	// paste would clear them, and the objects stay where they stand.
-	if rule, _ := s.model.PlaneRule(mapedit.PlaneObject); rule.Values != nil {
-		objects, moved = nil, 0
-	}
 	return s.groupEditOn(objects, items, s.inspector.word("editor.selection.moved"), func(*mapedit.Editor) []string {
 		if moved == 0 {
 			return nil
@@ -100,11 +95,25 @@ func (s *mapInspectionEdits) sceneryCell(index int) (image.Rectangle, error) {
 	return image.Rectangle{Min: c, Max: c.Add(image.Pt(1, 1))}, nil
 }
 
+func (s *mapInspectionEdits) sceneryRing(cells ...image.Point) error {
+	w, h := s.model.GridSize()
+	band := s.model.Band(mapedit.PlaneObject)
+	for _, c := range cells {
+		if c.X < band || c.Y < band || c.X >= w-band || c.Y >= h-band {
+			return wordErr("editor.err.brushband", band)
+		}
+	}
+	return nil
+}
+
 // moveScenery moves the map object of Scenery record index onto cell as one
 // edit: MoveArea of its one cell with no records.
 func (s *mapInspectionEdits) moveScenery(index int, cell image.Point) (*ui.InspectionDocument, error) {
 	box, err := s.sceneryCell(index)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.sceneryRing(box.Min, cell); err != nil {
 		return nil, err
 	}
 	r, err := s.MoveArea(nil, box, cell.Sub(box.Min))
@@ -116,6 +125,9 @@ func (s *mapInspectionEdits) moveScenery(index int, cell image.Point) (*ui.Inspe
 func (s *mapInspectionEdits) deleteScenery(index int) (*ui.InspectionDocument, error) {
 	box, err := s.sceneryCell(index)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.sceneryRing(box.Min); err != nil {
 		return nil, err
 	}
 	p, span, _, err := s.objectPatch(box, image.Point{}, false)

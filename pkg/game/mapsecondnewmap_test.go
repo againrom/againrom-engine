@@ -1,0 +1,67 @@
+package game
+
+import (
+	"bytes"
+	"encoding/binary"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"againrom/pkg/formats/alm"
+	"againrom/pkg/ui"
+)
+
+// A new map on a second-game install is a second-game map of the size the
+// author chose: the record set the original editor saves for a map with no
+// placed element, version 0x640, a type-0 record of 660 bytes declaring
+// 644, and the tile and height planes. It saves and loads back as a
+// second-game map with no open note, and a multiplayer one is refused
+// (R2-ASSET-231, R2-ENGINE-2292, DIV-5750).
+func TestSecondMapNewMapOfAChosenSizeSavesAndLoads(t *testing.T) {
+	x := secondTestInspector(t)
+	d, err := x.Open(NewMapSource("48x40"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := d.Edits.(*mapInspectionEdits)
+	if host.model.Format() != alm.SecondFormat || d.OpenNote != "" {
+		t.Fatalf("the new map is format %v with note %q", host.model.Format(), d.OpenNote)
+	}
+	target, err := host.SaveAs(filepath.Join(t.TempDir(), "new.alm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := alm.OpenROM2(saved)
+	if err != nil {
+		t.Fatalf("the saved new map does not load as a second-game map: %v", err)
+	}
+	if m.Width != 48 || m.Height != 40 || m.FormatVersion != 0x640 || !m.Present(alm.TypeTiles) || !m.Present(alm.TypeAltitude) {
+		t.Fatalf("saved map %dx%d version %#x, types 1 and 2 %v %v", m.Width, m.Height, m.FormatVersion, m.Present(alm.TypeTiles), m.Present(alm.TypeAltitude))
+	}
+	var order []uint32
+	for _, r := range m.Records {
+		order = append(order, r.TypeID)
+	}
+	if want := []uint32{0, 1, 2, 3, 5, 11, 9, 8, 7, 10, 12}; !slices.Equal(order, want) {
+		t.Fatalf("record order %v, want %v", order, want)
+	}
+	if declared := binary.LittleEndian.Uint32(saved[alm.FileHeaderSize+alm.RecordPayloadSize:]); declared != 644 {
+		t.Fatalf("the type-0 header declares %d, want 644", declared)
+	}
+	if len(m.Tiles) != 48*40 || !bytes.Equal(m.Altitudes, bytes.Repeat([]byte{64}, 48*40)) || m.Meta.Word70 != 1 || m.Meta.Word74 != 1 {
+		t.Fatalf("planes %d cells; dwords 0x84 %d, 0x88 %d", len(m.Tiles), m.Meta.Word70, m.Meta.Word74)
+	}
+	again, err := x.inspect(saved, "new.alm")
+	if err != nil || again.Edits.(*mapInspectionEdits).model.Format() != alm.SecondFormat {
+		t.Fatalf("the saved new map does not reopen as a second-game map: %v", err)
+	}
+	_, err = x.Open(NewMapSource("48x40") + ui.NewMapMultiplayer)
+	if err == nil || x.inLanguage(err).Error() != x.word("editor.err.newmapmode") {
+		t.Fatalf("a multiplayer second-game map is not refused with its line: %v", err)
+	}
+}
