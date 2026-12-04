@@ -152,6 +152,10 @@ func TestReleaseMapEditor1118MoveUndoRedoSaveAsReopen(t *testing.T) {
 				t.Fatalf("pointer selected record %d, want unit record %d", e.Selected(), recordIndex)
 			}
 			closeSettings(e)
+			_ = e.Key("escape")
+			if e.Selected() != recordIndex {
+				t.Fatalf("closing the unit card dropped the selection: %d, want %d", e.Selected(), recordIndex)
+			}
 			to := from.Add(image.Pt(3, 2))
 			before, note, err := e.HeadlessFrame()
 			if err != nil {
