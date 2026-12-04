@@ -506,16 +506,16 @@ func (w *HeadlessWorldSpec) Build() (*PlayWorld, error) {
 	}
 	spells := make([]sim.SpellRule, 0, len(w.Spells))
 	for _, sp := range w.Spells {
-		rule := sim.SpellRule{ID: sp.ID, ManaCost: sp.ManaCost, School: sp.School,
-			MaxRange: sp.MaxRange, DamageMin: sp.DamageMin, DamageMax: sp.DamageMax,
+		row := data.Spell{ManaCost: sp.ManaCost, School: int32(sp.School),
+			MaxRange: int32(sp.MaxRange), DamageMin: sp.DamageMin, DamageMax: sp.DamageMax,
 			TargetsUnit: sp.TargetsUnit, Area: sp.Area, AreaDuration: sp.AreaDuration}
 		switch strings.ToLower(strings.TrimSpace(sp.Arm)) {
 		case "damage":
-			rule.Damaging = true
+			row.Damaging = true
 		case "heal":
-			rule.Restorative = true
+			row.Restorative = true
 		}
-		spells = append(spells, rule)
+		spells = append(spells, mapload.SpellRuleOf(sp.ID, row))
 	}
 	world, err := sim.NewStockedSpelledWorld(w.Seed, sim.Bounds{Width: w.Width, Height: w.Height},
 		sim.ModeCanonical, sim.Terrain{}, ents, nil, rel, nil, nil, spells)

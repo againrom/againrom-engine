@@ -242,39 +242,45 @@ func bookSpell(rule sim.SpellRule) sim.BookSpell {
 func spellRules(spells []data.Spell) []sim.SpellRule {
 	out := make([]sim.SpellRule, len(spells))
 	for i, sp := range spells {
-		out[i] = sim.SpellRule{
-			ID:           uint16(i + 1),
-			Delivery:     sp.Delivery,
-			EffectSpeed:  sp.EffectSpeed,
-			Complication: uint8(sp.Complication),
-			ManaCost:     sp.ManaCost,
-			School:       uint8(sp.School),
-			MaxRange:     uint8(sp.MaxRange),
-			DamageMin:    sp.DamageMin,
-			DamageMax:    sp.DamageMax,
-			TargetsUnit:  sp.TargetsUnit,
-			Damaging:     sp.Damaging,
-			Defensive:    sp.Defensive,
-			Restorative:  sp.Restorative,
-			// The two shape columns, carried through unaltered: pkg/data reads them
-			// off the row and this function is the one place they cross into pkg/sim.
-			Area:            sp.Area,
-			Distribution:    sp.Distribution,
-			Radius:          sp.Radius,
-			AreaDuration:    sp.AreaDuration,
-			SpellDuration:   sp.SpellDuration,
-			EffectKind:      sim.EffectKind(sp.Effect.Kind),
-			EffectMode:      sim.EffectMode(sp.Effect.Mode),
-			EffectMagnitude: sp.Effect.Magnitude,
-			EffectDuration:  sp.Effect.Duration,
-		}
-		// Numerical modes store low16(16*N) in both games (MAGIC-397,
-		// R2-ENGINE-697).
-		if sp.Effect.Mode&(data.SpellEffectDuration|data.SpellEffectContinuous|data.SpellEffectCharges) != 0 {
-			out[i].EffectDuration = uint16(uint32(sp.Effect.Duration) << 4)
-		}
+		out[i] = SpellRuleOf(uint16(i+1), sp)
 	}
 	return out
+}
+
+// SpellRuleOf converts one spell row to its rule under the given id.
+func SpellRuleOf(id uint16, sp data.Spell) sim.SpellRule {
+	rule := sim.SpellRule{
+		ID:           id,
+		Delivery:     sp.Delivery,
+		EffectSpeed:  sp.EffectSpeed,
+		Complication: uint8(sp.Complication),
+		ManaCost:     sp.ManaCost,
+		School:       uint8(sp.School),
+		MaxRange:     uint8(sp.MaxRange),
+		DamageMin:    sp.DamageMin,
+		DamageMax:    sp.DamageMax,
+		TargetsUnit:  sp.TargetsUnit,
+		Damaging:     sp.Damaging,
+		Defensive:    sp.Defensive,
+		Restorative:  sp.Restorative,
+		// The two shape columns, carried through unaltered: pkg/data reads them
+		// off the row and this function is the one place they cross into pkg/sim.
+		Area:            sp.Area,
+		Distribution:    sp.Distribution,
+		Radius:          sp.Radius,
+		AreaDuration:    sp.AreaDuration,
+		SpellDuration:   sp.SpellDuration,
+		EffectKind:      sim.EffectKind(sp.Effect.Kind),
+		EffectMode:      sim.EffectMode(sp.Effect.Mode),
+		EffectMagnitude: sp.Effect.Magnitude,
+		EffectDuration:  sp.Effect.Duration,
+	}
+	// Numerical modes store low16(16*N) in both games (MAGIC-397,
+	// R2-ENGINE-697).
+	if sp.Effect.Mode&(data.SpellEffectDuration|data.SpellEffectContinuous|data.SpellEffectCharges) != 0 {
+		rule.EffectDuration = uint16(uint32(sp.Effect.Duration) << 4)
+	}
+	return rule
 }
 
 // SecondGameSpellArms gives each second-game row its arm and classifies its
