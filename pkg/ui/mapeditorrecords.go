@@ -173,6 +173,10 @@ func (e *MapEditor) recordKey(key string) error {
 		e.loadObject()
 		if e.nativeUnitWindow() {
 			e.objectHidden = false
+			if e.unitSummaryOpen && e.unitWindowShown() {
+				// The card has no field to edit: the view switch turns it to the profile's mode.
+				e.switchView()
+			}
 			e.objectSpec()
 			e.focusObjectField(e.nextObjectField(-1))
 			return nil
