@@ -237,3 +237,16 @@ func (f *File) Delete(section, key string) bool {
 	f.lines = append(f.lines[:i], f.lines[i+1:]...)
 	return true
 }
+
+// Bool reads the settings spelling of a switch, ignoring case and blanks
+// around it: 1, true, yes and on are on; 0, false, no and off are off. The
+// second answer is false for any other text.
+func Bool(text string) (on, ok bool) {
+	switch strings.ToLower(strings.TrimSpace(text)) {
+	case "1", "true", "yes", "on":
+		return true, true
+	case "0", "false", "no", "off":
+		return false, true
+	}
+	return false, false
+}

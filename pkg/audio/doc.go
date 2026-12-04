@@ -20,7 +20,7 @@
 //
 // # Why the cheap algorithm and not a nicer one
 //
-// resample and Place both pick the cheapest correct approach on purpose:
+// resample and the placement both pick the cheapest correct approach on purpose:
 // this subsystem's own spec puts breadth before fidelity (spec "Why"), and
 // an interpolating resampler or a curved falloff would be exactly the
 // fidelity work this story defers.

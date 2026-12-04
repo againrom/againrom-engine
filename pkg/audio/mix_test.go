@@ -20,9 +20,8 @@ func TestStereoMuteAndZeroMasterYieldNoPlay(t *testing.T) {
 	if buf := Stereo(s, p, Settings{Master: 0, Muted: false}); buf != nil {
 		t.Fatalf("master zero: got a %d-byte buffer, want nil", len(buf))
 	}
-	// A Placement beyond the falloff radius, built directly with both sides at
-	// zero (as Place itself never returns, since it reports false instead —
-	// see placement_test.go), plays nothing either, for the same reason.
+	// A Placement with both sides at zero plays nothing either, for the same
+	// reason.
 	if buf := Stereo(s, Placement{}, DefaultSettings); buf != nil {
 		t.Fatalf("zero Placement: got a %d-byte buffer, want nil", len(buf))
 	}

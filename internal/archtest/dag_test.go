@@ -172,9 +172,9 @@ func TestCheckNamesOffendingEdge(t *testing.T) {
 			wantReason: "dependency DAG",
 		},
 		{
-			name:       "the mod reader is a leaf",
-			imports:    map[string][]string{"pkg/mod": {"againrom/pkg/ini"}},
-			wantEdge:   "pkg/mod -> pkg/ini",
+			name:       "the mod reader reaches no simulation",
+			imports:    map[string][]string{"pkg/mod": {"againrom/pkg/sim"}},
+			wantEdge:   "pkg/mod -> pkg/sim",
 			wantReason: "dependency DAG",
 		},
 		{

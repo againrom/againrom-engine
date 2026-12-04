@@ -1,8 +1,6 @@
 package res
 
 import (
-	"encoding/binary"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -32,26 +30,15 @@ func OpenFileIndex(path string) (*FileArchive, error) {
 		return nil, err
 	}
 	total := info.Size()
-	if total < headerSize {
-		return nil, fmt.Errorf("res: archive too small: %d bytes", total)
-	}
-	header := make([]byte, headerSize)
+	header := make([]byte, min(total, headerSize))
 	if _, err := io.ReadFull(f, header); err != nil {
 		return nil, err
 	}
-	if sig := binary.LittleEndian.Uint32(header[0x00:0x04]); sig != signature {
-		return nil, fmt.Errorf("res: bad signature %#08x", sig)
-	}
-	regOffset := int64(binary.LittleEndian.Uint32(header[0x10:0x14]))
-	headerNodeCount := int64(binary.LittleEndian.Uint32(header[0x14:0x18]))
-	if regOffset < headerSize || regOffset > total {
-		return nil, fmt.Errorf("res: regOffset %d outside [%d, %d]", regOffset, headerSize, total)
+	regOffset, headerNodeCount, err := checkHeader(header, total)
+	if err != nil {
+		return nil, err
 	}
 	nodeBytes := headerNodeCount * nodeSize
-	if regOffset+nodeBytes > total {
-		return nil, fmt.Errorf("res: registry of %d nodes at %d ends at %d, past the archive's %d bytes",
-			headerNodeCount, regOffset, regOffset+nodeBytes, total)
-	}
 	records := make([]byte, int(nodeBytes))
 	if n, err := f.ReadAt(records, regOffset); err != nil || int64(n) != nodeBytes {
 		if err == nil {

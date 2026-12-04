@@ -46,8 +46,8 @@ func TestComposerHoldsNoGameFact(t *testing.T) {
 		checked++
 		for _, imp := range f.Imports {
 			path, _ := strconv.Unquote(imp.Path.Value)
-			if first, _, _ := strings.Cut(path, "/"); (strings.Contains(first, ".") || first == "againrom") && path != "againrom/pkg/screenart" {
-				t.Errorf("%s imports %s; the composer imports only the standard library and the screen art loader", name, path)
+			if first, _, _ := strings.Cut(path, "/"); (strings.Contains(first, ".") || first == "againrom") && path != "againrom/pkg/screenart" && path != "againrom/pkg/random" {
+				t.Errorf("%s imports %s; the composer imports only the standard library, the screen art loader and the generator leaf", name, path)
 			}
 		}
 		ast.Inspect(f, func(n ast.Node) bool {

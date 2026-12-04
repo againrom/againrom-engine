@@ -36,10 +36,10 @@ func DecodeTrackWAV(b []byte, rate int) (Track, error) {
 		// the data slice avoids a second roughly track-sized allocation.
 		return Track{Rate: rate, StereoPCM: p.Data[:frames*4]}, nil
 	}
-	outFrames := int64(frames) * int64(rate) / int64(p.Rate)
-	out := make([]byte, int(outFrames)*4)
-	for i := int64(0); i < outFrames; i++ {
-		from := int(i * int64(p.Rate) / int64(rate))
+	outFrames := resampledFrames(frames, p.Rate, rate)
+	out := make([]byte, outFrames*4)
+	for i := 0; i < outFrames; i++ {
+		from := sourceFrame(i, p.Rate, rate)
 		binary.LittleEndian.PutUint16(out[4*i:], uint16(p.Sample(from, 0)))
 		binary.LittleEndian.PutUint16(out[4*i+2:], uint16(p.Sample(from, 1)))
 	}

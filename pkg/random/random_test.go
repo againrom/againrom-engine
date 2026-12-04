@@ -316,3 +316,19 @@ func TestOriginalModeNeedsAnImplementedGenerator(t *testing.T) {
 		t.Fatal("the seeded mode reported a fallback")
 	}
 }
+
+// The CRT draw is the general step with the original's constants: a table of
+// seeds gives the closed-form recurrence's sequence draw by draw.
+func TestMSVCRandIsTheGeneralStep(t *testing.T) {
+	for _, seed := range []uint32{0, 1, 42, 0x7fffffff, 0x80000000, 0xffffffff, 123456789} {
+		r := MSVC{State: seed}
+		state := seed
+		for i := 0; i < 64; i++ {
+			state = state*214013 + 2531011
+			want := int32(state>>16) & 0x7fff
+			if got := r.Rand(); got != want || r.State != state {
+				t.Fatalf("seed %d draw %d: got %d state %d, want %d state %d", seed, i, got, r.State, want, state)
+			}
+		}
+	}
+}

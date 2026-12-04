@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"againrom/pkg/ini"
 	"againrom/pkg/locale"
 	"errors"
 	"fmt"
@@ -90,11 +91,8 @@ func (s Setting) Parse(text string) (Value, error) {
 		}
 		return Value{Kind: KindInt, Int: n}, nil
 	case KindBool:
-		switch strings.ToLower(strings.TrimSpace(text)) {
-		case "true", "on", "yes", "1":
-			return Value{Kind: KindBool, Bool: true}, nil
-		case "false", "off", "no", "0":
-			return Value{Kind: KindBool, Bool: false}, nil
+		if on, ok := ini.Bool(text); ok {
+			return Value{Kind: KindBool, Bool: on}, nil
 		}
 		return Value{}, fmt.Errorf("%q is not true or false", text)
 	}

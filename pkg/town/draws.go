@@ -1,6 +1,10 @@
 package town
 
-import "time"
+import (
+	"time"
+
+	"againrom/pkg/random"
+)
 
 func (s *Scene) random(name string) *RandomSpec {
 	for i := range s.spec.Random {
@@ -152,8 +156,7 @@ func (g *lcg) next(seed int64) int {
 	if !g.seeded {
 		g.state, g.seeded = uint32(seed), true
 	}
-	g.state = g.state*g.spec.Multiplier + g.spec.Increment
-	return int(g.state>>g.spec.Shift) & int(g.spec.Mask)
+	return random.LCG{Multiplier: g.spec.Multiplier, Increment: g.spec.Increment, Shift: g.spec.Shift, Mask: g.spec.Mask}.Step(&g.state)
 }
 
 // Wait is a flock's process-scoped wait latch.

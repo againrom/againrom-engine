@@ -64,24 +64,10 @@ func OpenBytes(b []byte) (*Archive, error) {
 	// archive. The one thing the length decides is whether those records are
 	// present — checked here, before the count is narrowed to int, so a
 	// crafted 0x14 can neither drive a read past EOF nor overflow int.
-	if len(b) < headerSize {
-		return nil, fmt.Errorf("res: archive too small: %d bytes", len(b))
-	}
-	if sig := binary.LittleEndian.Uint32(b[0x00:0x04]); sig != signature {
-		return nil, fmt.Errorf("res: bad signature %#08x", sig)
-	}
 	total := int64(len(b))
-	regOffset := int64(binary.LittleEndian.Uint32(b[0x10:0x14]))
-	// int64 throughout: the widest header count, 0xFFFFFFFF records of 32 bytes,
-	// is under 2^37, so neither the product nor the sum below can wrap.
-	headerNodeCount := int64(binary.LittleEndian.Uint32(b[0x14:0x18]))
-	if regOffset < headerSize || regOffset > total {
-		return nil, fmt.Errorf("res: regOffset %d outside [%d, %d]", regOffset, headerSize, total)
-	}
-	nodeBytes := headerNodeCount * nodeSize
-	if regOffset+nodeBytes > total {
-		return nil, fmt.Errorf("res: registry of %d nodes at %d ends at %d, past the archive's %d bytes",
-			headerNodeCount, regOffset, regOffset+nodeBytes, total)
+	regOffset, headerNodeCount, err := checkHeader(b, total)
+	if err != nil {
+		return nil, err
 	}
 	nodeCount := int(headerNodeCount)
 
@@ -94,6 +80,31 @@ func OpenBytes(b []byte) (*Archive, error) {
 		return nil, err
 	}
 	return &Archive{data: b, entries: entries, index: index, nodes: nodes, roots: roots}, nil
+}
+
+// checkHeader answers the registry geometry a header states, refusing a
+// header the archive's total size cannot hold. header holds the archive's
+// leading bytes, at least headerSize of them unless the archive is shorter.
+func checkHeader(header []byte, total int64) (regOffset, nodeCount int64, err error) {
+	if total < headerSize || len(header) < headerSize {
+		return 0, 0, fmt.Errorf("res: archive too small: %d bytes", total)
+	}
+	if sig := binary.LittleEndian.Uint32(header[0x00:0x04]); sig != signature {
+		return 0, 0, fmt.Errorf("res: bad signature %#08x", sig)
+	}
+	regOffset = int64(binary.LittleEndian.Uint32(header[0x10:0x14]))
+	// int64 throughout: the widest header count, 0xFFFFFFFF records of 32 bytes,
+	// is under 2^37, so neither the product nor the sum below can wrap.
+	nodeCount = int64(binary.LittleEndian.Uint32(header[0x14:0x18]))
+	if regOffset < headerSize || regOffset > total {
+		return 0, 0, fmt.Errorf("res: regOffset %d outside [%d, %d]", regOffset, headerSize, total)
+	}
+	nodeBytes := nodeCount * nodeSize
+	if regOffset+nodeBytes > total {
+		return 0, 0, fmt.Errorf("res: registry of %d nodes at %d ends at %d, past the archive's %d bytes",
+			nodeCount, regOffset, regOffset+nodeBytes, total)
+	}
+	return regOffset, nodeCount, nil
 }
 
 // indexNodes validates the registry tree and builds its file index and the

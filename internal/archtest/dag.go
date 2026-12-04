@@ -144,7 +144,7 @@ var allow = map[string][]string{
 	// game fact and imports only the standard library; a game supplies its
 	// descriptions, art and hooks. Its art is read by the one screen art
 	// loader.
-	"pkg/town": {"pkg/screenart"},
+	"pkg/town": {"pkg/screenart", "pkg/random"},
 	// The screen art loader reads a screen's art manifest through a source
 	// a game supplies. It holds no game fact and imports only the standard
 	// library.
@@ -435,7 +435,7 @@ var allow = map[string][]string{
 	// condition and action bounds and a mod global's id are the script limits
 	// of pkg/scriptprofile.
 	"pkg/ini": {},
-	"pkg/mod": {"pkg/rules", "pkg/locale", "pkg/base", "pkg/town", "pkg/formats/res", "pkg/formats/alm", "pkg/namefold", "pkg/herokind", "pkg/scriptprofile"},
+	"pkg/mod": {"pkg/ini", "pkg/rules", "pkg/locale", "pkg/base", "pkg/town", "pkg/formats/res", "pkg/formats/alm", "pkg/namefold", "pkg/herokind", "pkg/scriptprofile"},
 	// The install languages: one record per language, read by every surface
 	// that depends on the install's language. A stdlib-only leaf.
 	"pkg/locale": {},

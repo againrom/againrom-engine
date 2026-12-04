@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"againrom/pkg/ini"
 )
 
 // Kind is the shape of a launch setting: how the starter keeps its value and
@@ -394,11 +396,8 @@ func One(value func(Setting) string) func(Setting) []string {
 
 // ParseBool reads the settings file's spellings of a switch, else def.
 func ParseBool(v string, def bool) bool {
-	switch strings.ToLower(strings.TrimSpace(v)) {
-	case "1", "true", "yes", "on":
-		return true
-	case "0", "false", "no", "off":
-		return false
+	if on, ok := ini.Bool(v); ok {
+		return on
 	}
 	return def
 }

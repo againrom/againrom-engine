@@ -12,6 +12,8 @@ const (
 	msvcIncrement  = 2531011
 )
 
+var msvcStep = LCG{msvcMultiplier, msvcIncrement, 16, RandMax}
+
 // RandMax is the largest value Rand answers.
 const RandMax = 0x7fff
 
@@ -20,8 +22,7 @@ const OriginalStartSeed = 1
 
 // Rand is one raw rand() draw, 0..RandMax.
 func (r *MSVC) Rand() int32 {
-	r.State = r.State*msvcMultiplier + msvcIncrement
-	return int32(r.State>>16) & RandMax
+	return int32(msvcStep.Step(&r.State))
 }
 
 // Range is the integer-range wrapper (MAGIC-284): 0 without a draw when n is

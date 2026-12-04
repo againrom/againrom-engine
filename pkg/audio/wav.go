@@ -55,10 +55,19 @@ func resample(in []int16, from, to int) []int16 {
 	if from == to {
 		return in
 	}
-	n := int64(len(in)) * int64(to) / int64(from)
-	out := make([]int16, n)
+	out := make([]int16, resampledFrames(len(in), from, to))
 	for i := range out {
-		out[i] = in[int64(i)*int64(from)/int64(to)]
+		out[i] = in[sourceFrame(i, from, to)]
 	}
 	return out
+}
+
+// resampledFrames is the output length for n input frames, in int64.
+func resampledFrames(n, from, to int) int {
+	return int(int64(n) * int64(to) / int64(from))
+}
+
+// sourceFrame is the input frame output frame i takes, in int64.
+func sourceFrame(i, from, to int) int {
+	return int(int64(i) * int64(from) / int64(to))
 }
