@@ -230,6 +230,9 @@ refusal names the users. The trigger wizard and the Dialog window's replies
 offer "A global compared", "Set a global" and "Add to a global" by name, with
 a choice that adds a global and puts it in the slot.
 
+A town's offer row can also wait on a global: see "Offer rows that wait on a
+global" under Towns.
+
 ## mod.toml
 
 `mod.toml` holds top-level `key = value` lines; a `[table]` header ends the
@@ -2056,6 +2059,39 @@ topic = 39
 npc   = 2110
 off   = true
 ```
+
+### Offer rows that wait on a global
+
+A `[[tavern]]`, `[[shop]]`, `[[school]]` or `[[inn]]` row may carry one
+condition on a global its mod declares (see "Global variables"):
+
+| key | value |
+|---|---|
+| `global` | `{ id = N, cmp = C, value = V }`: the global's id, a trigger comparison code (0 equals, 1 does not equal, 2 is greater than, 3 is less than, 4 is at least, 5 is at most; 0 when absent) and an int32 value (0 when absent) |
+
+The row is offered only while the global compares true with the value. The
+value read is the campaign's: the one the last won mission left, else the
+declared initial. It is read each time the building or inn builds its list, so a row
+leaves the list when a won mission changes the global and comes back when the
+condition holds again. A row whose condition fails is not offered and cannot
+be taken. A row without `global` is offered as before. The launch refuses a
+row naming a global its mod does not declare, naming the mod, the file, the
+line and the row. A save holds no copy of the condition; the global's value
+is saved as every global's is (`DIV-5765`).
+
+```toml
+# The school hands out mission 33 while the mod's global 2 is at least 3.
+[[school]]
+town    = 1
+chapter = 30
+mission = 33
+global  = { id = 2, cmp = 4, value = 3 }
+```
+
+In the map editor the Campaign graph's hand-out form shows "While global"
+when the mod declares a global: the global by name, then the comparison by
+word and the value. The Globals page lists such a row among the global's
+users, so a global a row names is not removed.
 
 ### Town description format
 

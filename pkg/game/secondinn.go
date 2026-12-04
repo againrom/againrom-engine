@@ -10,12 +10,12 @@ import (
 
 // innOptions is EnterInn: the inn rows of the campaign's town catalog the
 // current town, the stage in slot 768, the starting hero the catalog's
-// hero slots hold and the bank admit, in row order, then the hire options
-// of the hire bank (R2-ENGINE-215, R2-ENGINE-217, R2-ENGINE-221). It
-// changes no state.
+// hero slots hold, the bank and the mod globals admit, in row order, then
+// the hire options of the hire bank (R2-ENGINE-215, R2-ENGINE-217,
+// R2-ENGINE-221). It changes no state.
 func (c *secondCampaign) innOptions() []innOffer {
 	hero := mapload.StartingHeroKind(mapload.HeroHold{Slots: secondBook().catalog.HeroSlots, Bank: c.bank[:]})
-	return innOffers(c.offerRows(), innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) }, bank: &c.bank, hero: hero, hire: &bankHires})
+	return innOffers(c.offerRows(), innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) }, globals: &c.globals, bank: &c.bank, hero: hero, hire: &bankHires})
 }
 
 // offerRows are the inn rows the campaign admits: the rows of the book its

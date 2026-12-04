@@ -51,6 +51,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Map editor: a new map can now be made for the second game, at the size the author chooses, and it saves and opens as a second-game map; before, a new map was always a first-game map.
 - [ROM2] Map editor: Texts inside now works on an extended second-game map and stores the map's text pages in the map file.
 - [ROM2] Map editor: the object brush of a second-game map now paints and clears one value named Blocking, and each blocked cell reads Blocking; it can be moved and deleted, and a move or paste keeps the cell's own value.
+- [BASE] Mods: a tavern, shop, school or inn row of a mod's towns file can now name one of the mod's global variables, a comparison and a value; the row is offered only while the comparison holds, and the map editor's hand-out form sets it by the global's name.
 
 ## 0.165.0
 

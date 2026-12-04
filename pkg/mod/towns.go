@@ -3,11 +3,13 @@ package mod
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/town"
 )
 
@@ -255,6 +257,46 @@ func offerFloor(instead string) offerKey {
 
 var offerWon = offerList("won", 1, func(r *town.OfferRow) *[]int { return &r.Won })
 
+// offerGlobal is the row's condition on a global its mod declares, the
+// inline table { id = N, cmp = C, value = V } with a trigger's comparison
+// code; cmp and value default to 0.
+var offerGlobal = offerKey{name: "global",
+	read: func(file string, p tomlPair, r *town.OfferRow) error {
+		bad := func(format string, args ...any) error {
+			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
+		}
+		if p.val.kind != tomlInline {
+			return bad("global must be an inline table { id = N, cmp = C, value = V }, not %s", p.val.kind)
+		}
+		var g town.OfferGlobal
+		for _, q := range p.val.tbl {
+			field, lo, hi := map[string]*int32{"id": &g.ID, "cmp": &g.Cmp, "value": &g.Value}[q.key], int64(math.MinInt32), int64(math.MaxInt32)
+			switch q.key {
+			case "id":
+				lo, hi = FirstGlobal, LastGlobal
+			case "cmp":
+				lo, hi = 0, scriptprofile.MaxCompare
+			}
+			switch {
+			case field == nil:
+				return bad("unknown key %q in global (keys: id, cmp, value)", q.key)
+			case q.val.kind != tomlInt || q.val.num < lo || q.val.num > hi:
+				return bad("global %s must be an integer from %d to %d", q.key, lo, hi)
+			}
+			*field = int32(q.val.num)
+		}
+		if !g.Set() {
+			return bad("global has no id")
+		}
+		r.Global = g
+		return nil
+	},
+	copy: func(dst *town.OfferRow, src town.OfferRow) { dst.Global = src.Global },
+	write: func(r town.OfferRow) string {
+		return fmt.Sprintf("{ id = %d, cmp = %d, value = %d }", r.Global.ID, r.Global.Cmp, r.Global.Value)
+	},
+	has: func(r town.OfferRow) bool { return r.Global.Set() }}
+
 // offerMission is the mission a chapter row gives, from min; key says that
 // it names the row.
 func offerMission(key bool, min int64) offerKey {
@@ -282,6 +324,7 @@ var buildingOffers = []offerKey{
 	offerFloor("chapter"),
 	offerMission(true, 1),
 	offerWon,
+	offerGlobal,
 }
 
 // offerTables are the keys of each offer table, in the order a dump writes
@@ -296,6 +339,7 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerInt("npc", true, 0, func(r *town.OfferRow) *int { return &r.NPC }),
 		offerMission(false, 0),
 		offerWon,
+		offerGlobal,
 	},
 	town.ShopTable:   buildingOffers,
 	town.SchoolTable: buildingOffers,
@@ -312,6 +356,7 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerList("nonzero", 0, func(r *town.OfferRow) *[]int { return &r.Nonzero }),
 		offerList("one", 0, func(r *town.OfferRow) *[]int { return &r.One }),
 		offerList("any", 0, func(r *town.OfferRow) *[]int { return &r.Any }),
+		offerGlobal,
 	},
 }
 
@@ -470,6 +515,9 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 		if !slices.Contains(keys, p.key) {
 			r.Fields = append(r.Fields, PatchField{Name: p.key, Line: p.line})
 		}
+	}
+	if r.Row.Global.Set() {
+		r.Row.Global.Mod = id
 	}
 	for _, k := range offerTables[table] {
 		switch {

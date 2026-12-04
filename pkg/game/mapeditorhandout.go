@@ -10,6 +10,7 @@ import (
 
 	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -202,7 +203,58 @@ func (s *mapInspectionEdits) offerConditions(prefix string, table town.OfferTabl
 	won := workspaceText(prefix+"won", x.word("editor.handout.won"), strings.Join(listed, ", "))
 	won.Meaning = x.word("editor.handout.won.hint")
 	out = append(out, won)
-	return out
+	return append(out, s.offerGlobalFields(prefix, r)...)
+}
+
+// offerGlobalFields are the fields of row r's global condition, when the mod
+// declares a global or r names one: the global by name, then, once one is
+// picked, the comparison by word and the value.
+func (s *mapInspectionEdits) offerGlobalFields(prefix string, r town.OfferRow) []ui.InspectionField {
+	x := s.inspector
+	declared := x.modGlobalList()
+	if len(declared) == 0 && !r.Global.Set() {
+		return nil
+	}
+	pick := ui.InspectionField{Key: prefix + "global", Label: x.word("editor.handout.global"), Meaning: x.word("editor.handout.global.hint"),
+		Value: int64(r.Global.ID), Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.handout.global.none")}}
+	for _, g := range declared {
+		pick.Choices = append(pick.Choices, x.textChoice(int64(g.ID), g.Name))
+	}
+	if r.Global.Set() && !slices.ContainsFunc(declared, func(g mod.Global) bool { return g.ID == r.Global.ID }) {
+		pick.Choices = append(pick.Choices, x.textChoice(pick.Value, fmt.Sprintf(x.word("editor.handout.global.missing"), r.Global.ID)))
+	}
+	if !r.Global.Set() {
+		return []ui.InspectionField{pick}
+	}
+	cmp := ui.InspectionField{Key: prefix + "globalcmp", Label: x.word("editor.handout.global.cmp"), Value: int64(r.Global.Cmp)}
+	for c := int64(0); c <= scriptprofile.MaxCompare; c++ {
+		id, _ := ui.CmpWordID(c)
+		cmp.Choices = append(cmp.Choices, x.wordChoice(c, id))
+	}
+	return []ui.InspectionField{pick, cmp, workspaceText(prefix+"globalvalue", x.word("editor.handout.global.value"), strconv.Itoa(int(r.Global.Value)))}
+}
+
+// editOfferGlobal is row r with field key of its global condition set to
+// value: global picks a declared global of the open mod or none, globalcmp
+// a comparison code and globalvalue the value.
+func (s *mapInspectionEdits) editOfferGlobal(r town.OfferRow, key, value string) (town.OfferRow, error) {
+	x := s.inspector
+	n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 32)
+	switch {
+	case key == "global" && err == nil && n == 0:
+		r.Global = town.OfferGlobal{}
+	case key == "global" && err == nil && x.mod != nil && slices.ContainsFunc(x.modGlobalList(), func(g mod.Global) bool { return int64(g.ID) == n }):
+		r.Global.Mod, r.Global.ID = x.mod.id, int32(n)
+	case key == "global" || !r.Global.Set():
+		return r, errors.New(x.word("editor.handout.global.err"))
+	case key == "globalcmp" && err == nil && n >= 0 && n <= scriptprofile.MaxCompare:
+		r.Global.Cmp = int32(n)
+	case key == "globalvalue" && err == nil:
+		r.Global.Value = int32(n)
+	default:
+		return r, errors.New(x.word("editor.handout.global.err.number"))
+	}
+	return r, nil
 }
 
 func (s *mapInspectionEdits) offerTopicFields(prefix string, table town.OfferTable, r town.OfferRow) []ui.InspectionField {
@@ -380,6 +432,8 @@ func (s *mapInspectionEdits) editHandout(r town.OfferRow, key, value string) (to
 	switch key {
 	case "off", "remove":
 		return r, nil
+	case "global", "globalcmp", "globalvalue":
+		return s.editOfferGlobal(r, key, value)
 	case "building":
 		i, err := s.number(key, value)
 		buildings := s.inspector.editorTables().handoutBuildings
@@ -519,6 +573,16 @@ func (s *mapInspectionEdits) putHandout(w *editorWorkspaceState, rows []town.Off
 				}
 			case "npc", "topic":
 				return rowPick(key), nil
+			case "global", "globalcmp", "globalvalue":
+				field = "global"
+				if rec.Fields = slices.DeleteFunc(rec.Fields, func(f mod.PatchField) bool { return f.Name == field }); !next.Global.Set() {
+					if len(rec.Fields) == 0 && i >= 0 {
+						d.Towns = slices.Delete(d.Towns, i, i+1)
+					} else if len(rec.Fields) > 0 {
+						put(i, rec)
+					}
+					return rowPick(key), nil
+				}
 			}
 			if !slices.ContainsFunc(rec.Fields, func(f mod.PatchField) bool { return f.Name == field }) {
 				rec.Fields = append(rec.Fields, mod.PatchField{Name: field})

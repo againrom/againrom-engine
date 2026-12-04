@@ -24,8 +24,8 @@ func globalLabel(g mod.Global) string { return g.Name }
 
 // globalUsers is where the open project names each global id: the open
 // map as the editor holds it, every other map of the mod as its file or
-// draft holds it, and the dialogues beside each. A place is named once per
-// id. A map or dialogue the game cannot read names nothing.
+// draft holds it, the dialogues beside each and the offer rows. A place is
+// named once per id. A map or dialogue the game cannot read names nothing.
 func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]string {
 	out := map[int32][]string{}
 	x := s.inspector
@@ -110,6 +110,11 @@ func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]st
 					out[u.ID] = append(out[u.ID], place)
 				}
 			}
+		}
+	}
+	for _, r := range d.Towns {
+		if g := r.Row.Global; g.Set() && !r.Off && (g.Mod == "" || g.Mod == x.mod.id) {
+			out[g.ID] = append(out[g.ID], fmt.Sprintf(x.word("editor.globals.use.offer"), mod.TownsFile, r.Table, r.Key()))
 		}
 	}
 	return out

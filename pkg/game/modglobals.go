@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
+	"againrom/pkg/town"
 )
 
 // modGlobalStore is the campaign's values of the mod globals, keyed by the
@@ -39,6 +40,37 @@ func (s modGlobalStore) with(modID string, values []sim.ScriptGlobal) modGlobalS
 	}
 	out[modID] = slices.Clone(values)
 	return out
+}
+
+// globalReader reads the campaign's value of a mod global outside a
+// mission: the store's value, else the declared initial; a global its mod
+// does not declare reads 0, as in a mission.
+type globalReader struct {
+	store    modGlobalStore
+	declared mod.GlobalData
+}
+
+// value is global id of mod modID.
+func (g globalReader) value(modID string, id int32) int32 {
+	i := slices.IndexFunc(g.declared.Globals, func(d mod.Global) bool { return d.Mod == modID && d.ID == id })
+	if i < 0 {
+		return 0
+	}
+	return g.store.valueOf(modID, g.declared.Globals[i])
+}
+
+// valueOf is the store's value of global d of mod modID, else d's initial.
+func (s modGlobalStore) valueOf(modID string, d mod.Global) int32 {
+	if i := slices.IndexFunc(s[modID], func(h sim.ScriptGlobal) bool { return h.ID == d.ID }); i >= 0 {
+		return s[modID][i].Value
+	}
+	return d.Initial
+}
+
+// holds reports whether global condition c holds, by the trigger's one
+// comparison.
+func (g globalReader) holds(c town.OfferGlobal) bool {
+	return sim.ScriptCompare(c.Cmp, g.value(c.Mod, c.ID), c.Value)
 }
 
 // admitted is the store a LOAD keeps under the active mods: an active mod

@@ -41,7 +41,22 @@ type OfferRow struct {
 	From int `json:"from,omitempty"`
 	// Won are the missions that must all be won before the row is offered.
 	Won []int `json:"won,omitempty"`
+	// Global, when set, offers the row only while a mod global holds.
+	Global OfferGlobal `json:"global,omitzero"`
 }
+
+// OfferGlobal is a row's condition on a global of mod Mod (DIV-5765): the
+// row is offered while global ID compares by Cmp, a script comparison code,
+// with Value. ID 0 states no condition.
+type OfferGlobal struct {
+	Mod   string `json:"mod,omitempty"`
+	ID    int32  `json:"id,omitempty"`
+	Cmp   int32  `json:"cmp,omitempty"`
+	Value int32  `json:"value,omitempty"`
+}
+
+// Set reports that g states a condition.
+func (g OfferGlobal) Set() bool { return g.ID != 0 }
 
 const (
 	PlaceShop   = "shop"
@@ -172,7 +187,7 @@ func (r OfferRow) Equal(o OfferRow) bool {
 	return r.Kind == o.Kind && r.Topic == o.Topic && r.NPC == o.NPC && r.Town == o.Town && r.After == o.After &&
 		slices.Equal(r.Stages, o.Stages) && slices.Equal(r.Zero, o.Zero) && slices.Equal(r.Nonzero, o.Nonzero) &&
 		slices.Equal(r.One, o.One) && slices.Equal(r.Any, o.Any) && r.Class == o.Class && r.Sex == o.Sex &&
-		r.Place == o.Place && r.From == o.From && slices.Equal(r.Won, o.Won)
+		r.Place == o.Place && r.From == o.From && slices.Equal(r.Won, o.Won) && r.Global == o.Global
 }
 
 func (r OfferRow) Gates() [][]int { return [][]int{r.Zero, r.Nonzero, r.One, r.Any} }

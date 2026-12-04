@@ -404,9 +404,11 @@ func (c destinationTownCampaign) bank() *secondCampaign {
 		// The campaign binds the rows of a layered book; the shipped
 		// book's are its default.
 		s.offers = nil
-		if b := c.book(); b != nil && b.catalog != secondBook().catalog {
+		b := c.book()
+		if b != nil && b.catalog != secondBook().catalog {
 			s.offers = b.offerRows()
 		}
+		s.globals = *b.globalsOver(tw.globals)
 	}
 	return s
 }

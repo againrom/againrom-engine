@@ -7,21 +7,23 @@ import "strings"
 
 // cmpWordOf is a comparison code in words.
 func (e *MapEditor) cmpWordOf(k int64) (string, bool) {
-	switch k {
-	case 0:
-		return e.word("editor.cmp.0"), true
-	case 1:
-		return e.word("editor.cmp.1"), true
-	case 2:
-		return e.word("editor.cmp.2"), true
-	case 3:
-		return e.word("editor.cmp.3"), true
-	case 4:
-		return e.word("editor.cmp.4"), true
-	case 5:
-		return e.word("editor.cmp.5"), true
+	id, ok := CmpWordID(k)
+	if !ok {
+		return "", false
 	}
-	return "", false
+	return e.word(id), true
+}
+
+// cmpWords are the word ids of the comparison codes, by code.
+var cmpWords = [...]string{"editor.cmp.0", "editor.cmp.1", "editor.cmp.2", "editor.cmp.3", "editor.cmp.4", "editor.cmp.5"}
+
+// CmpWordID is the word id of a comparison code, for every form that names
+// one; false for a code above 5.
+func CmpWordID(k int64) (string, bool) {
+	if k < 0 || k >= int64(len(cmpWords)) {
+		return "", false
+	}
+	return cmpWords[k], true
 }
 
 var commandPanelSlots = map[uint32]int{10: 0, 4: 1, 1: 2, 11: 3, 5: 5, 3: 6}

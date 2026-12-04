@@ -54,6 +54,9 @@ type secondCampaign struct {
 	// offers are the inn rows of the mods' layered book the town screen
 	// binds, nil for the shipped book's; they are not saved.
 	offers []town.OfferRow
+	// globals read the rows' global conditions over the town's store, bound
+	// with offers; they are not saved.
+	globals globalReader
 }
 
 func newSecondCampaign() *secondCampaign {

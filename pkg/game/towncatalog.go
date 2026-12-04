@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"againrom/pkg/base"
+	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -69,6 +70,17 @@ type townBook struct {
 	loads map[*town.Description]*townArtLoads
 	// addedOffers are the catalog's offer rows a mod added over layer 0.
 	addedOffers map[town.OfferKey]bool
+	// globals are the declarations the offer rows' global conditions read.
+	globals mod.GlobalData
+}
+
+// globalsOver is the reader of b's rows' global conditions over store.
+func (b *townBook) globalsOver(store modGlobalStore) *globalReader {
+	g := &globalReader{store: store}
+	if b != nil {
+		g.declared = b.globals
+	}
+	return g
 }
 
 // modArt is the files a mod carries for description d's art; nil for a

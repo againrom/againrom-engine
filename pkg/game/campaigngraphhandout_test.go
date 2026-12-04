@@ -22,9 +22,10 @@ var handoutTalks = []string{"main/text/inn/npc/npc05m30.txt", "main/text/inn/npc
 	"main/text/inn/npc/npc05m32.txt", "main/text/inn/npc/npc00m30.txt"}
 
 // handoutEditFixture is the graph registry's install with a mod holding
-// mission 10's row and map, and towns when it is not empty, open in the
-// editor on the campaign graph with Edit missions on.
-func handoutEditFixture(t *testing.T, entry, towns string) (*ui.MapEditor, *mapInspectionEdits, string) {
+// mission 10's row and map, towns when it is not empty and each of files,
+// a path and its text, open in the editor on the campaign graph with Edit
+// missions on.
+func handoutEditFixture(t *testing.T, entry, towns string, files ...[2]string) (*ui.MapEditor, *mapInspectionEdits, string) {
 	t.Helper()
 	f, e := graphFixtureIn(t, entry, nil, []string{"Ford", "Ambush", "Vault"})
 	f.x.table = companionTable(t)
@@ -35,6 +36,9 @@ func handoutEditFixture(t *testing.T, entry, towns string) (*ui.MapEditor, *mapI
 	writeFileAll(t, filepath.Join(dir, "maps", "first.alm"), synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "first"}))
 	if towns != "" {
 		writeFileAll(t, filepath.Join(dir, filepath.FromSlash(mod.TownsFile)), []byte(towns))
+	}
+	for _, file := range files {
+		writeFileAll(t, filepath.Join(dir, filepath.FromSlash(file[0])), []byte(file[1]))
 	}
 	if err := f.x.SetMod(dir); err != nil {
 		t.Fatal(err)

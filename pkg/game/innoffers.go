@@ -29,17 +29,19 @@ func (o innOffer) speaker() bool { return o.kind == town.OfferTalk || o.kind == 
 // class and sex are chosen by, and the hire the hire options come from,
 // absent when hire is nil, read over the bank, the town's pools in home and
 // the actor table. won answers whether a mission is won; nil admits every
-// row whatever is won, which is the census of a stage's rows.
+// row whatever is won, which is the census of a stage's rows. globals reads
+// a row's global condition; nil admits it, as won does.
 type innState struct {
-	town  int
-	every bool
-	stage int
-	won   func(mission int) bool
-	bank  *[innBankSlots]int32
-	hero  herokind.Kind
-	hire  *hireProfile
-	home  *Town
-	table *mapload.Table
+	town    int
+	every   bool
+	stage   int
+	won     func(mission int) bool
+	globals *globalReader
+	bank    *[innBankSlots]int32
+	hero    herokind.Kind
+	hire    *hireProfile
+	home    *Town
+	table   *mapload.Table
 }
 
 func (s innState) slot(i int) int32 {
@@ -50,15 +52,17 @@ func (s innState) slot(i int) int32 {
 }
 
 // admits is the rows' predicates over s: the town, the stage, the stage
-// floors, the won missions, the starting hero and every bank gate. A row
-// that stands from a stage on is offered until its own mission is won.
+// floors, the won missions, the starting hero, the global and every bank
+// gate. A row that stands from a stage on is offered until its own mission
+// is won.
 func (s innState) admits(r town.OfferRow) bool {
 	switch {
 	case r.Town != 0 && !s.every && r.Town != s.town,
 		len(r.Stages) > 0 && !slices.Contains(r.Stages, s.stage),
 		r.After > 0 && s.stage <= r.After,
 		r.From > 0 && s.stage < r.From,
-		!herokind.Named(r.Class, r.Sex).Holds(s.hero):
+		!herokind.Named(r.Class, r.Sex).Holds(s.hero),
+		r.Global.Set() && s.globals != nil && !s.globals.holds(r.Global):
 		return false
 	}
 	if s.won != nil {

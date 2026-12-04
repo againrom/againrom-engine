@@ -690,7 +690,7 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 		}
 		return s.dropTalk(w, r)
 	}
-	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages"}, field) {
+	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages", "global", "globalcmp", "globalvalue"}, field) {
 		return gone
 	}
 	next, err := s.editHandout(r, field, value)

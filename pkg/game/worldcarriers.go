@@ -429,14 +429,12 @@ func seatModGlobals(c carrierSeat) error {
 	if m == nil {
 		return nil
 	}
-	held, stored := c.ms.World.ScriptGlobals(), c.r.town.modGlobals()[m.Mod]
+	held, stored := c.ms.World.ScriptGlobals(), c.r.town.modGlobals()
 	var list []sim.ScriptGlobal
 	for _, g := range c.table.Mods.Globals.Of(m.Mod) {
-		v := g.Initial
-		for _, from := range [][]sim.ScriptGlobal{stored, held} {
-			if i := slices.IndexFunc(from, func(h sim.ScriptGlobal) bool { return h.ID == g.ID }); i >= 0 {
-				v = from[i].Value
-			}
+		v := stored.valueOf(m.Mod, g)
+		if i := slices.IndexFunc(held, func(h sim.ScriptGlobal) bool { return h.ID == g.ID }); i >= 0 {
+			v = held[i].Value
 		}
 		list = append(list, sim.ScriptGlobal{ID: g.ID, Value: v})
 	}

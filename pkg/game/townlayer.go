@@ -80,7 +80,7 @@ func (f *FrontEnd) SetModTowns(d mod.TownData) (overrides []string, err error) {
 		in.NPC = func(npc int) bool { _, ok := f.NPCFaces[int32(npc)]; return ok }
 	}
 	if f.Table != nil {
-		in.Joins = f.Table.Mods.Companions
+		in.Joins, in.Globals = f.Table.Mods.Companions, &f.Table.Mods.Globals
 	}
 	if desc := WorldMapDescriptionFor(profile); desc != nil && desc.Records == "catalog" {
 		in.Mission = func(n int) bool { _, ok := desc.point(placeMission, n); return ok }
@@ -381,6 +381,9 @@ type modTownInstall struct {
 	// Joins are the companion joins the companions kind, which applies
 	// before the towns kind, recorded.
 	Joins mod.CompanionData
+	// Globals are the globals the globals kind, which applies before the
+	// towns kind, declared; nil does not judge a row's global.
+	Globals *mod.GlobalData
 }
 
 // check refuses a description that names an art entry, a music track or a

@@ -61,11 +61,12 @@ func chapterRowIn(rows []town.OfferRow, n int, b TownBuilding, npc, mission int)
 }
 
 // shows reports whether building b's element of the live chapter is on
-// offer now: the row's test over what the campaign has won.
+// offer now: the row's test over what the campaign has won and the mod
+// globals it holds.
 func (t *Town) shows(b TownBuilding, npc, mission int) bool {
 	n := t.ChapterData().Mission
 	r, ok := t.camp.chapterRow(n, b, npc, mission)
-	return !ok || innState{every: true, stage: n, won: t.Done}.admits(r)
+	return !ok || innState{every: true, stage: n, won: t.Done, globals: t.camp.Towns.globalsOver(t.globals)}.admits(r)
 }
 
 // chapterForms are chapter n's merged pairs, then the scenario's when a
@@ -144,12 +145,16 @@ type offerRules struct {
 	offers   func(id, n int) bool
 	npc      func(n int) bool
 	talk     func(r town.OfferRow) (string, bool)
+	declares func(modID string, id int32) bool
 }
 
 // offerRulesFor are table's rules: a tavern row's by the scenario and its
 // inn talk file, an inn row's by the world map and the town text.
 func offerRulesFor(table town.OfferTable, c Campaign, towns []town.Entry, in modTownInstall) offerRules {
 	r := offerRules{npc: in.NPC}
+	if in.Globals != nil {
+		r.declares = in.Globals.Declares
+	}
 	switch table {
 	case town.TavernTable:
 		r.stage = func(n int) bool { return containsMission(c.Main, n) }
@@ -216,6 +221,9 @@ func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 	if rules.npc != nil && !rules.npc(r.NPC) {
 		return bad("npc %d is not a record of the install's NPC table", r.NPC)
 	}
+	if g := r.Global; g.Set() && rules.declares != nil && !rules.declares(g.Mod, g.ID) {
+		return bad("global %d is not a global mod %q declares", g.ID, g.Mod)
+	}
 	if rules.talk != nil {
 		if where, ok := rules.talk(r); !ok {
 			return bad("its talk text %s is neither in the install nor served by a loaded mod", where)
@@ -241,6 +249,9 @@ func (b *townBook) baseOffers(c Campaign) []town.OfferRow {
 // row bounds, the bank and offerRules for each added or changed row.
 func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) ([]mod.Override, error) {
 	table := book.catalog.OfferTable
+	if in.Globals != nil {
+		book.globals = *in.Globals
+	}
 	for _, r := range d.Offers {
 		if r.Table.Catalog() != table {
 			return nil, r.Errorf("catalog %s takes [[%s]] offer rows, not [[%s]] ones", book.catalog.Catalog, table, r.Table)

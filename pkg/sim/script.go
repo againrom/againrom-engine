@@ -1164,7 +1164,7 @@ func (w *World) triggerHolds(t ScriptTrigger, tr *ScriptTrace, run int) bool {
 // dialogue reply's availability both ask it.
 func (w *World) pairHolds(p ScriptPair) (left, right int32, holds bool) {
 	left, right = w.checkResult(p.Left), w.checkResult(p.Right)
-	return left, right, scriptCompare(p.Cmp, left, right)
+	return left, right, ScriptCompare(p.Cmp, left, right)
 }
 
 // ConditionHolds reports whether pair p holds on the check results as the
@@ -1193,13 +1193,14 @@ func (w *World) runScriptInstant(k int32) {
 	w.runInstant(w.script.instants[k])
 }
 
-// scriptCompare applies one comparison code to two register values.
+// ScriptCompare applies one comparison code to two register values; a mod
+// offer row's global condition is tested here too.
 //
 // A code outside the alphabet is FALSE, and that is the engine's own bound test
 // rather than a defensive default: the dispatch is bounded at 5 and everything
 // above it takes the failing arm. The corpus contains such a pair, so this is a
 // path a shipped map reaches and not a hypothetical.
-func scriptCompare(code, a, b int32) bool {
+func ScriptCompare(code, a, b int32) bool {
 	switch code {
 	case ScriptCmpEQ:
 		return a == b
