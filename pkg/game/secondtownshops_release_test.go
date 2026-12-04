@@ -159,7 +159,7 @@ func TestReleaseSecondTownShopLaterTowns(t *testing.T) {
 			}
 			gold := f.Town.gold
 			secondShopActivate(t, f, app, fmt.Sprintf("MINE %d", held+1), "SELL")
-			if f.Town.gold != gold+int(secondshop.SaleCredit(int64(first.Price), 1)) || len(c.heroItems()) != held {
+			if f.Town.gold != gold+int(shopHalfUp(int64(first.Price))) || len(c.heroItems()) != held {
 				t.Fatalf("sale of one at %d: gold %d -> %d", first.Price, gold, f.Town.gold)
 			}
 			secondShopActivate(t, f, app, "SHELF 2", "ITEM 1", "BUY", "SHELF 1", "ITEM 2")
@@ -196,7 +196,7 @@ func TestReleaseSecondTownShopLaterTowns(t *testing.T) {
 				t.Fatalf("escape left room %d with %d pending", c.room, len(c.shop.buying()))
 			}
 			t.Logf("town %d shop: %d/%d/%d/%d entries; bought at %d, sold for %d; SAV %d bytes", tc.id, len(old[0]),
-				len(old[1]), len(old[2]), len(old[3]), first.Price, secondshop.SaleCredit(int64(first.Price), 1), len(raw))
+				len(old[1]), len(old[2]), len(old[3]), first.Price, shopHalfUp(int64(first.Price)), len(raw))
 		})
 	}
 }

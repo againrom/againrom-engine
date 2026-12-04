@@ -152,12 +152,12 @@ func TestReleaseSecondShopPageInput(t *testing.T) {
 				t.Fatalf("a drag from the pack offered %v", c.shop.selling())
 			}
 			secondShopActivate(t, f, app, "SELL")
-			if f.Town.gold != gold+int(secondshop.SaleCredit(int64(want.Price), 1)) || len(c.heroItems()) != held {
+			if f.Town.gold != gold+int(shopHalfUp(int64(want.Price))) || len(c.heroItems()) != held {
 				t.Fatalf("sale at %d: gold %d -> %d", want.Price, gold, f.Town.gold)
 			}
 			secondShopWitness(t, app, map[int]string{1: "town1", 2: "town2", 3: "town3"}[tc.id]+"-shop-input")
 			t.Logf("town %d: category %d entry %d of %d units; bought at %d, sold for %d", tc.id, k, entry,
-				want.Count, want.Price, secondshop.SaleCredit(int64(want.Price), 1))
+				want.Count, want.Price, shopHalfUp(int64(want.Price)))
 		})
 	}
 }

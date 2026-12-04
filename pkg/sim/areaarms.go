@@ -188,10 +188,6 @@ func fireSacrificeStage(_ *World, _ cellEffect, stage int) [][2]int32 {
 // row is the symmetric wedge (R2-ENGINE-797).
 type StraightCone [5][]int32
 
-func (w *World) SetStraightCone(c StraightCone) { w.straightCone = c }
-
-func (w *World) StraightCone() StraightCone { return w.straightCone }
-
 // Acid Stream: alternating straight and diagonal wedges.
 func acidStreamStage(w *World, e cellEffect, stage int) [][2]int32 {
 	var offsets [][2]int32
@@ -200,7 +196,7 @@ func acidStreamStage(w *World, e cellEffect, stage int) [][2]int32 {
 	}
 	if e.Direction&1 == 0 {
 		if stage < 5 {
-			xs := w.straightCone[stage]
+			xs := w.build.StraightCone[stage]
 			if xs == nil {
 				for x := -stage; x <= stage; x++ {
 					xs = append(xs, int32(x))

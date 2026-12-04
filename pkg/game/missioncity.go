@@ -169,13 +169,8 @@ func repairGeneratedHeroDefRow(doc *sav.DocumentData, ref uint16, member mapload
 	if !ok || row <= 0 || row > 255 {
 		return
 	}
-	obj := &doc.Objects[ref-1]
-	for i := range obj.Values {
-		if obj.Values[i].Name == "T0C" {
-			obj.Values[i].Value = uint32(row)
-			return
-		}
-	}
+	ignoreMissing := func(savedFault, string) error { return nil }
+	_ = savedValueField(&doc.Objects[ref-1], "T0C", uint32(row), savedValueRule{fault: ignoreMissing})
 }
 
 func nativeMissionItems(objects []sav.CityObjectData, unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table, owner uint32, seq *int, ordered []sim.ItemStack) ([]sav.CityObjectData, error) {

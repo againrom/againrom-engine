@@ -219,13 +219,20 @@ func (t *townScreen) stopMapSounds() {
 	}
 }
 
+// worldMapFontRoles maps a font word to its role; any other word is fontInstall.
+var worldMapFontRoles = map[string]fontRole{"document": fontName, "install": fontInstall}
+
 // worldMapFont is the font a description's font word names: font4 for
 // "document", the install's main font for "install".
 func (t *townScreen) worldMapFont(word string) *text.Font {
-	if word == "document" {
+	role, ok := worldMapFontRoles[word]
+	if !ok {
+		role = fontInstall
+	}
+	if role == fontName {
 		return t.art.documentFont()
 	}
-	return t.in.Font.Value()
+	return t.in.presentationFont(role, true)
 }
 
 func (p *worldMapPage) WorldMapView() ui.WorldMapView {

@@ -16,20 +16,6 @@ func Buy(pending []Item, gold int64) (bought, left []Item, after int64) {
 	return bought, nil, gold
 }
 
-// Sell settles a pending sale list (R2-ENGINE-266): each item with a nonzero
-// price credits floor(q*P/2+0.5) and goes to its shelf by Place.
-func Sell(s Stock, r Record, sold []Item, gold int64) (Stock, int64) {
-	for _, it := range sold {
-		if it.Price == 0 {
-			continue
-		}
-		gold += SaleCredit(int64(it.Price), int(it.Count))
-		c := Place(r, it)
-		s[c] = insert(s[c], it)
-	}
-	return s, gold
-}
-
 // Take moves n units of entry i of category c into a deal (R2-ENGINE-375):
 // the shelf keeps Q-n and the taken clone holds n. n is clamped to 1..Q.
 func Take(s Stock, c, i, n int) (Stock, Item, bool) {

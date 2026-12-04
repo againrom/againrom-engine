@@ -128,10 +128,6 @@ type Table struct {
 	// World; nil, the first game's, gives none.
 	DeathItems sim.DeathItemDraw
 
-	// StraightCone is the build's straight Acid Stream rows.
-	StraightCone sim.StraightCone
-	// OutpostSpread: the build keeps a type-10 group's spread as its radius.
-	OutpostSpread bool
 	// Build is the build's rules beside its game's.
 	Build sim.BuildRules
 
@@ -1269,7 +1265,6 @@ func (t *Table) bindTableInputs(w *sim.World) {
 	w.SetRules(t.rules())
 	if t != nil {
 		w.SetDeathItemDraw(t.DeathItems)
-		w.SetStraightCone(t.StraightCone)
 		w.SetBuildRules(t.Build)
 	}
 }

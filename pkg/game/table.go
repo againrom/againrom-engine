@@ -63,11 +63,16 @@ type Definitions struct {
 func LoadDefinitionsOf(fsys *vfs.FS, p base.Profile) (*Definitions, error) {
 	d, err := loadDefinitionsFor(fsys, p.GameOf())
 	if err == nil {
-		d.Table.StraightCone = sim.StraightCone(p.StraightCone)
-		d.Table.OutpostSpread = p.OutpostSpread
-		d.Table.Build.HeroBodyRaise, d.Table.Build.DeathSackCap = p.HeroBodyRaise, p.DeathSackCap
+		setProfileRules(&d.Table.Build, p)
 	}
 	return d, err
+}
+
+// setProfileRules sets the build rules a profile names.
+func setProfileRules(b *sim.BuildRules, p base.Profile) {
+	b.StraightCone = sim.StraightCone(p.StraightCone)
+	b.OutpostSpread = p.OutpostSpread
+	b.HeroBodyRaise, b.DeathSackCap = p.HeroBodyRaise, p.DeathSackCap
 }
 
 // loadDefinitionsFor reads the table layout of g; the empty game is the first.
@@ -234,24 +239,10 @@ func LoadNPCCatalog(fsys *vfs.FS) (*data.NPCCatalog, error) {
 	return data.LoadNPCCatalog(r), nil
 }
 
-// readRegistry reads and parses the registry at path out of src: the one read
-// every install registry loader starts from. A parse failure names the path.
-// A read failure comes back raw, or, with wrapRead, as "read path: cause" (the
-// container filesystem readers' own wording); the caller keeps its own
-// answer to either.
+// readRegistry reads and parses the registry at path out of src through the
+// shared reader; the caller keeps its own answer to a failure.
 func readRegistry(src entrySource, path string, wrapRead bool) (*reg.Reg, error) {
-	stream, err := src.ReadFile(path)
-	if err != nil {
-		if wrapRead {
-			return nil, fmt.Errorf("read %s: %w", path, err)
-		}
-		return nil, err
-	}
-	r, err := reg.Parse(stream)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	return r, nil
+	return reg.Read(src, path, wrapRead)
 }
 
 // npcNamesPath is the text file the npc arm names a map placement from.

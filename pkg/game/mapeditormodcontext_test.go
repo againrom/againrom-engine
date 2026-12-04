@@ -210,7 +210,7 @@ func TestEditorModContextFollowsSecondGameProfile(t *testing.T) {
 	if f.Table.ItemRecords == nil {
 		t.Error("ItemRecords = nil, want parsed itemname.pkt")
 	}
-	if !reflect.DeepEqual(f.Table.StraightCone, sim.StraightCone(profile.StraightCone)) {
-		t.Errorf("StraightCone = %+v, want %+v", f.Table.StraightCone, sim.StraightCone(profile.StraightCone))
+	if !reflect.DeepEqual(f.Table.Build.StraightCone, sim.StraightCone(profile.StraightCone)) {
+		t.Errorf("StraightCone = %+v, want %+v", f.Table.Build.StraightCone, sim.StraightCone(profile.StraightCone))
 	}
 }

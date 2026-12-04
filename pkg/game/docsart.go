@@ -164,8 +164,8 @@ func (p *Presentation) documentFont(in *InstallResources) *text.Font {
 		return nil
 	}
 	// Share the generator's name font: same font, same selector.
-	if in.ChargenAssets != nil && in.ChargenAssets.Presentation != nil && in.ChargenAssets.Presentation.NameFont != nil {
-		return p.docFontCache.store(in.ChargenAssets.Presentation.NameFont)
+	if name := in.presentationFont(fontName, false); name != nil {
+		return p.docFontCache.store(name)
 	}
 	font, err := LoadFont(in.Archives.Containers, DocumentFont, FontCoverage)
 	if err != nil {

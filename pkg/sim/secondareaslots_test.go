@@ -148,7 +148,7 @@ func TestAcidStreamStraightPulseTwoFollowsTheBoundRows(t *testing.T) {
 			t.Fatalf("unbound rows: %v, want each of x -2..2 once", ru)
 		}
 	}
-	w.SetStraightCone(StraightCone{2: {-1, -1, 0, 1, 2}})
+	w.SetBuildRules(BuildRules{StraightCone: StraightCone{2: {-1, -1, 0, 1, 2}}})
 	en := strikes(w)
 	if en[[2]int32{-1, -2}] != 2 || en[[2]int32{-2, -2}] != 0 || len(en) != 4 {
 		t.Fatalf("bound rows: %v, want x -1 twice, 0, 1, 2 once and no -2", en)

@@ -71,12 +71,11 @@ func loadedActorRecord(loaded *SnapshotSAVDocument, id sim.EntityID, class strin
 
 func sameLoadedOrderWords(r, source *sav.DocumentRecordData) bool {
 	raw := func(record *sav.DocumentRecordData, name string) []byte {
-		for _, field := range record.Raw {
-			if field.Name == name {
-				return field.Bytes
-			}
+		b, err := savedRawField(record, name, -1, savedRawRule{first: true})
+		if err != nil {
+			return nil
 		}
-		return nil
+		return b
 	}
 	for _, name := range loadedOrderRaw {
 		if a, b := raw(r, name), raw(source, name); a == nil || !bytes.Equal(a, b) {

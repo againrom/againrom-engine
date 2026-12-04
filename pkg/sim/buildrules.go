@@ -12,6 +12,10 @@ type BuildRules struct {
 	// this many entries or more, and its items are lost while its gold is
 	// still added; 0 is no bound (R2-ENGINE-1828).
 	DeathSackCap int
+	// StraightCone: see the type.
+	StraightCone StraightCone
+	// OutpostSpread: the type-10 pass keeps the members' spread (R2-ENGINE-511).
+	OutpostSpread bool
 	// Path is the install's [Path Finding] route values; nil runs the shipped
 	// ones (ShippedPathFinding). Like the rest it is input: it is not in the
 	// world hash or the save, so a save loads under the values of the install
@@ -83,7 +87,8 @@ func (w *World) pathFinding() PathFinding {
 	return *w.build.Path
 }
 
-// SetBuildRules sets the build's rules (base.Profile, through the table).
+// SetBuildRules sets all of the build's rules in one call (base.Profile and
+// the install's map.reg, through the table); a decode carries them as one.
 func (w *World) SetBuildRules(r BuildRules) { w.build = r }
 
 // BuildRules is the build's rules (SetBuildRules).

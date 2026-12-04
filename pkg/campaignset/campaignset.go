@@ -151,13 +151,9 @@ func Open(root string) (*Held, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := fsys.ReadFile(Registry)
+	r, err := reg.Read(fsys, Registry, true)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", Registry, err)
-	}
-	r, err := reg.Parse(b)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", Registry, err)
+		return nil, err
 	}
 	return &Held{numbers: Read(r), fsys: fsys}, nil
 }

@@ -255,15 +255,24 @@ const (
 	fontCard fontRole = iota
 	// fontTip is the tip and card panels' font.
 	fontTip
+	// fontName is the generator's name font, which the document text shares.
+	fontName
+	// fontInstall names no generator font: the install's own font.
+	fontInstall
 )
 
 // presentationFont is the generation screen's font for a role. Without one it
 // is the install's font when fallback is set, else nil.
 func (in *InstallResources) presentationFont(role fontRole, fallback bool) *text.Font {
 	if a := in.ChargenAssets; a != nil && a.Presentation != nil {
-		f := a.Presentation.Font
-		if role == fontTip {
+		var f *text.Font
+		switch role {
+		case fontCard:
+			f = a.Presentation.Font
+		case fontTip:
 			f = a.Presentation.TipFont
+		case fontName:
+			f = a.Presentation.NameFont
 		}
 		if f != nil {
 			return f

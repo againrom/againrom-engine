@@ -36,7 +36,7 @@ func startOutpostMap(t *testing.T, m *alm.Map, second, spread bool) *sim.World {
 		}
 	}
 	tbl := cwTable(nil)
-	tbl.OutpostSpread = spread
+	tbl.Build.OutpostSpread = spread
 	w, _, err := mapload.StartMissionScripted(m, tbl, mapload.DifficultyNormal, nil, s)
 	if err != nil {
 		t.Fatalf("StartMissionScripted: %v", err)
@@ -83,7 +83,7 @@ func TestMissionStartBuildsTheMapsOutposts(t *testing.T) {
 // The type-10 records decode in file order; a payload that is not whole
 // records gives none.
 func TestOutpostsDecodeTheTypeTenEntries(t *testing.T) {
-	got := mapload.Outposts(outpostMap(2, [4]uint32{7, 0xFFFFFFFC, 3, 9}, [4]uint32{8, 40, 0, 0}), &mapload.Table{OutpostSpread: true})
+	got := mapload.Outposts(outpostMap(2, [4]uint32{7, 0xFFFFFFFC, 3, 9}, [4]uint32{8, 40, 0, 0}), &mapload.Table{Build: sim.BuildRules{OutpostSpread: true}})
 	want := []sim.OutpostEntry{{Group: 7, Percent: -4, Flags: 3}, {Group: 8, Percent: 40}}
 	if !got.Runs || !got.Spread || len(got.Entries) != 2 || got.Entries[0] != want[0] || got.Entries[1] != want[1] {
 		t.Fatalf("Outposts = %+v, want %+v", got, want)

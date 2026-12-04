@@ -128,14 +128,6 @@ func stackable(a Item) bool {
 	return a.Table == Magic || a.Table != Book && len(a.Effects) == 0
 }
 
-// SaleCredit is the gold a sale of q units at unit price P credits:
-// floor(q*P/2+0.5) (R2-ENGINE-266, R2-ENGINE-267).
-func SaleCredit(price int64, q int) int64 { return (price*int64(q) + 1) / 2 }
-
-// SaleCell is the unit price a shop cell shows for an item offered for sale:
-// (P+1)/2 (R2-ENGINE-267).
-func SaleCell(price int64) int64 { return (price + 1) / 2 }
-
 // EffectPrice is the one surcharge an item's ordinary effects add, S being
 // the sum of their sizes: trunc((1.5^(S/70)+1)*S*50), the first
 // multiplication in that order (R2-ENGINE-1764, R2-ENGINE-1824). A sum past

@@ -202,15 +202,6 @@ func TestReleaseSecondShopTownOneFill(t *testing.T) {
 }
 
 func TestSecondShopSettlement(t *testing.T) {
-	if got := SaleCredit(83, 3); got != 125 {
-		t.Errorf("sale credit of 3 at 83 = %d, want floor(249/2+0.5) = 125", got)
-	}
-	if got := SaleCell(83) * 3; got != 126 {
-		t.Errorf("client sale total of 3 at 83 = %d, want ((83+1)/2)*3 = 126", got)
-	}
-	if got := SaleCredit(84, 3); got != 126 {
-		t.Errorf("sale credit of 3 at 84 = %d, want 126", got)
-	}
 	pending := []Item{{Table: Weapon, Row: 2, Price: 100, Count: 2}, {Table: Armor, Row: 3, Price: 500, Count: 1}, {Table: Magic, Row: 69, Price: 1, Count: 1}}
 	bought, left, gold := Buy(pending, 600)
 	if len(bought) != 1 || len(left) != 2 || gold != 400 {
@@ -224,9 +215,10 @@ func TestSecondShopSettlement(t *testing.T) {
 	if !ok || taken.Count != 2 || s[0][0].Count != 1 {
 		t.Errorf("take 2 of 3: taken %d, shelf %d", taken.Count, s[0][0].Count)
 	}
-	s, gold = Sell(s, NewGameRecords[1], []Item{taken}, 0)
-	if s[0][0].Count != 3 || len(s[0]) != 1 || gold != 10 {
-		t.Errorf("sale of 2 at 10 back: shelf %+v, gold %d; want merged 3 and 10", s[0], gold)
+	c := Place(NewGameRecords[1], taken)
+	s[c] = insert(s[c], taken)
+	if s[0][0].Count != 3 || len(s[0]) != 1 {
+		t.Errorf("2 units put back at 10: shelf %+v; want merged 3", s[0])
 	}
 	enchanted := Item{Table: Weapon, Row: 13, Material: 8, Effects: []sim.ItemEffect{{Kind: tagCastSpell, Operand: 1 | 3<<16}}}
 	if c := Place(NewGameRecords[1], enchanted); c != 2 {
