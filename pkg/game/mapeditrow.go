@@ -120,11 +120,12 @@ type editRow struct {
 	// heroRoles are the speakers whose person depends on the hero the player
 	// chose first; the speaker list labels each by role.
 	heroRoles []heroRole
-	// panelOff are the Map panel's lines the format has no field for: "mode",
-	// "start" and "metadata", the prompt the name and description open.
-	// panelReads is the word of the line that says what the game reads the
-	// name and description for; "": no such line.
-	panelOff   map[string]bool
+	// panelOff are the Map panel's lines the format has no field for. A new
+	// map of the format writes neither the mode word (and refuses a
+	// multiplayer map) nor the start cell when its line is off. panelReads
+	// is the word of the line that says what the game reads the name and
+	// description for; "": no such line.
+	panelOff   map[panelLine]bool
 	panelReads string
 	// panelWords are the words of the panel's lines for a map with no win and
 	// no lose rule, "victory.none" and "defeat.none"; absent: the first
@@ -375,7 +376,7 @@ var editRows = map[alm.Format]*editRow{
 		// states for this game; its diplomacy words stay Unknown. Action 5
 		// loses with a reason above 0 for any unit (R2-ENGINE-1729,
 		// R2-ENGINE-983).
-		panelOff:   map[string]bool{"mode": true, "start": true, "metadata": true, "sides": true},
+		panelOff:   map[panelLine]bool{panelMode: true, panelStart: true, panelMetadata: true, panelSides: true},
 		panelReads: secondPanelWords.reads,
 		panelWords: map[string]string{"victory.none": secondPanelWords.victoryNone, "defeat.none": secondPanelWords.defeatNone,
 			"defeat.some": secondPanelWords.defeatSome},
@@ -385,6 +386,18 @@ var editRows = map[alm.Format]*editRow{
 			addWinGroup: "add: a group with no living or unconscious member wins"},
 	},
 }
+
+// panelLine is a line of the Map panel a format's row can switch off: the
+// mode, the start line, the prompt the name and description open, and the side
+// count.
+type panelLine int
+
+const (
+	panelMode panelLine = iota
+	panelStart
+	panelMetadata
+	panelSides
+)
 
 // unitKeyField names a key of a unit record.
 type unitKeyField int

@@ -80,15 +80,15 @@ func newAuthorMap(spec alm.NewMapSpec, mode uint32) (*mapedit.Editor, error) {
 		return nil, err
 	}
 	row := rowFor(model)
-	if row.panelOff["mode"] && mode != ui.MapModeSingle {
+	if row.panelOff[panelMode] && mode != ui.MapModeSingle {
 		return nil, wordErr("editor.err.newmapmode")
 	}
-	if !row.panelOff["mode"] {
+	if !row.panelOff[panelMode] {
 		if err := model.SetWord70(mode); err != nil {
 			return nil, err
 		}
 	}
-	if !row.panelOff["start"] {
+	if !row.panelOff[panelStart] {
 		if err := model.SetDropCell(uint32(spec.Width/2), uint32(spec.Height/2)); err != nil {
 			return nil, err
 		}

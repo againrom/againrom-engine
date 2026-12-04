@@ -136,10 +136,10 @@ func NewMap(spec NewMapSpec) (*Document, error) {
 	if err := spec.Validate(); err != nil {
 		return nil, err
 	}
-	form := newMapForms[spec.Format]
+	form := &newMapForms[spec.Format]
 	cells := spec.Width * spec.Height
 	le := binary.LittleEndian
-	meta, err := form.meta(spec)
+	meta, err := form.metaOf(spec)
 	if err != nil {
 		return nil, err
 	}
@@ -151,8 +151,13 @@ func NewMap(spec NewMapSpec) (*Document, error) {
 	for i := range heights {
 		heights[i] = spec.Altitude
 	}
-	payload := form.payloads()
-	payload[TypeMeta], payload[TypeTiles], payload[TypeAltitude], payload[TypeOverlay] = meta, tiles, heights, make([]byte, cells)
+	payload := map[uint32][]byte{TypeMeta: meta, TypeTiles: tiles, TypeAltitude: heights, TypeOverlay: make([]byte, cells)}
+	for id, p := range form.fixed {
+		payload[id] = p
+	}
+	if len(form.roster) > 0 {
+		payload[TypeGroups] = form.rosterBytes()
+	}
 
 	out := make([]byte, FileHeaderSize)
 	le.PutUint32(out[FileMagicAt:], fileMagic)
@@ -175,16 +180,20 @@ func NewMap(spec NewMapSpec) (*Document, error) {
 	return OpenDocument(out, spec.Format)
 }
 
-// newMapForm is one format's new map besides its three planes: the file
-// version, the record order, the type-0 payload with the size its header
-// declares (0: the payload's length), and the payload of every record other
-// than types 0 to 3.
+// newMapForm is one format's new map besides its three planes, as data: the
+// file version, the record order, the type-0 record's size and the size its
+// header declares (0: its length), the defaulted type-0 words, the type-0
+// name ("": none), the roster, and the fixed payload of every record other
+// than types 0 to 3 and the roster's. A record absent from fixed is empty.
 type newMapForm struct {
 	version      uint32
 	records      []uint32
-	meta         func(NewMapSpec) ([]byte, error)
+	metaSize     int
 	metaDeclared uint32
-	payloads     func() map[uint32][]byte
+	metaWords    []newMapWord
+	name         string
+	roster       []newMapPlayer
+	fixed        map[uint32][]byte
 }
 
 // newMapForms is the new map of each format. The second game's is the
@@ -192,37 +201,48 @@ type newMapForm struct {
 // version 0x640 and a type-0 record of 660 bytes declaring 644
 // (R2-ASSET-231); its contents are DIV-5750.
 var newMapForms = [...]newMapForm{
-	FirstFormat:  {version: newMapVersion, records: newMapRecords[:], meta: firstNewMeta, payloads: firstNewPayloads},
-	SecondFormat: {version: rom2MaxVersion, records: secondNewRecords, meta: secondNewMeta, metaDeclared: rom2MetaDeclared, payloads: secondNewPayloads},
+	FirstFormat: {
+		version: newMapVersion, records: newMapRecords[:], metaSize: MetaSize,
+		metaWords: newMapMeta, name: newMapName, roster: newMapRoster,
+		fixed: map[uint32][]byte{9: make([]byte, newMapType9Size), 7: make([]byte, newMapType7Size)},
+	},
+	SecondFormat: {
+		version: rom2MaxVersion, records: secondNewRecords, metaSize: rom2MetaSize, metaDeclared: rom2MetaDeclared,
+		metaWords: secondNewMeta,
+		fixed:     map[uint32][]byte{9: make([]byte, newMapType9Size), 7: make([]byte, newMapType7Size), 12: secondNewHead()},
+	},
 }
 
 // rom2MetaDeclared is the size the second game's editor declares for the
 // 660-byte type-0 record (R2-ASSET-231).
 const rom2MetaDeclared = 644
 
-// firstNewMeta is the first game's new type-0 record.
-func firstNewMeta(spec NewMapSpec) ([]byte, error) {
-	meta := make([]byte, MetaSize)
+// metaOf is the form's type-0 record for spec: the sides, the tile group
+// mask both formats' writers compute, the form's defaulted words and its name.
+func (f *newMapForm) metaOf(spec NewMapSpec) ([]byte, error) {
+	meta := make([]byte, f.metaSize)
 	le := binary.LittleEndian
 	le.PutUint32(meta[MetaWidth:], uint32(spec.Width))
 	le.PutUint32(meta[MetaHeight:], uint32(spec.Height))
-	for _, w := range newMapMeta {
+	for _, w := range f.metaWords {
 		le.PutUint32(meta[w.off:], w.value)
 	}
 	le.PutUint32(meta[MetaBitmask:], TileGroupMask([]uint16{spec.Tile}))
-	name, err := EncodeName(newMapName)
-	if err != nil {
-		return nil, err
+	if f.name != "" {
+		name, err := EncodeName(f.name)
+		if err != nil {
+			return nil, err
+		}
+		copy(meta[MetaName:], name)
 	}
-	copy(meta[MetaName:], name)
 	return meta, nil
 }
 
-// firstNewPayloads are the first game's records past the planes.
-func firstNewPayloads() map[uint32][]byte {
+// rosterBytes is the form's type-5 record.
+func (f *newMapForm) rosterBytes() []byte {
 	le := binary.LittleEndian
-	roster := make([]byte, 0, GroupSize*len(newMapRoster))
-	for i, p := range newMapRoster {
+	roster := make([]byte, 0, GroupSize*len(f.roster))
+	for i, p := range f.roster {
 		rec := make([]byte, GroupSize)
 		le.PutUint32(rec[GroupColour:], p.id)
 		le.PutUint32(rec[GroupControl:], p.side)
@@ -237,10 +257,7 @@ func firstNewPayloads() map[uint32][]byte {
 		}
 		roster = append(roster, rec...)
 	}
-	return map[uint32][]byte{
-		5: roster, 4: nil, 6: nil, 8: nil,
-		9: make([]byte, newMapType9Size), 7: make([]byte, newMapType7Size),
-	}
+	return roster
 }
 
 // secondNewRecords is the second game's editor's record order without
@@ -248,35 +265,22 @@ func firstNewPayloads() map[uint32][]byte {
 // (R2-ASSET-231).
 var secondNewRecords = []uint32{0, 1, 2, 3, 5, 11, 9, 8, 7, 10, 12}
 
-// secondNewMeta is the second game's new type-0 record: the sides, the
-// tile group mask both of its writers compute (R2-ASSET-231), and 1 in the
-// dwords 0x84 and 0x88, the values the loader leaves with no type-0 record
-// (R2-ENGINE-2292, Medium for the fields). The name, the description and
-// every count are zero.
-func secondNewMeta(spec NewMapSpec) ([]byte, error) {
-	meta := make([]byte, rom2MetaSize)
-	le := binary.LittleEndian
-	le.PutUint32(meta[MetaWidth:], uint32(spec.Width))
-	le.PutUint32(meta[MetaHeight:], uint32(spec.Height))
-	le.PutUint32(meta[MetaBitmask:], TileGroupMask([]uint16{spec.Tile}))
-	le.PutUint32(meta[rom2WordsAt:], 1)
-	le.PutUint32(meta[SecondMetaLevel:], 1)
-	return meta, nil
+// secondNewMeta are the second game's type-0 words besides the sides and the
+// tile group mask: 1 in the dwords 0x84 and 0x88, the values the loader
+// leaves with no type-0 record (R2-ENGINE-2292, Medium for the fields). The
+// name, the description and every count are zero.
+var secondNewMeta = []newMapWord{
+	{rom2WordsAt, 1, "R2-ENGINE-2292"},
+	{SecondMetaLevel, 1, "R2-ENGINE-2292"},
 }
 
-// secondNewPayloads are the second game's records past the planes: no
-// player, element or list; the type-9 and type-7 zero counts; and the
-// type-12 head the loader stores before its record loop, three zeros and
-// four -1 (R2-ENGINE-2292): a head at cell 0, 0 of radius 0 with no theme
-// (R2-ASSET-084).
-func secondNewPayloads() map[uint32][]byte {
-	le := binary.LittleEndian
+// secondNewHead is the type-12 head the second game's loader stores before
+// its record loop, three zeros and four -1 (R2-ENGINE-2292): a head at
+// cell 0, 0 of radius 0 with no theme (R2-ASSET-084).
+func secondNewHead() []byte {
 	head := make([]byte, 0, rom2Type12Head)
 	for _, v := range []int32{0, 0, 0, -1, -1, -1, -1} {
-		head = le.AppendUint32(head, uint32(v))
+		head = binary.LittleEndian.AppendUint32(head, uint32(v))
 	}
-	return map[uint32][]byte{
-		5: nil, SecondTypeLists: nil, 8: nil, 10: nil,
-		9: make([]byte, newMapType9Size), 7: make([]byte, newMapType7Size), 12: head,
-	}
+	return head
 }

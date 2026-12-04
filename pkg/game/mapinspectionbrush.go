@@ -76,13 +76,13 @@ func (row *editRow) inspectPassability(d *ui.InspectionDocument, m *alm.Map, t *
 
 // BrushObjects lists the rows of the objects list: the clear row, then each
 // class the installed registry names and the game can draw, by placement
-// byte. A format whose object plane takes only some values lists those, a
-// nonzero one under its row's scenery word.
+// byte. A format whose row names a scenery word lists the values its object
+// plane takes, a nonzero one under that word.
 func (s *mapInspectionEdits) BrushObjects() []ui.BrushObject {
-	values := s.objectValues()
-	if values == nil {
+	if s.row().sceneryLabel == "" {
 		return s.inspector.objectRows
 	}
+	values := s.objectValues()
 	rows := make([]ui.BrushObject, len(values))
 	for i, v := range values {
 		rows[i].Code = v
@@ -94,6 +94,7 @@ func (s *mapInspectionEdits) BrushObjects() []ui.BrushObject {
 }
 
 // objectValues are the values the open map's object plane takes; nil: any.
+// Only a row with a scenery word lists them.
 func (s *mapInspectionEdits) objectValues() []int {
 	if s.model == nil {
 		return nil
@@ -132,7 +133,7 @@ func (s *mapInspectionEdits) Paint(op ui.BrushStroke) (_ *ui.InspectionDocument,
 // its frame from the installed sprites, nil where the install has none or
 // the format's object plane takes only some values, which name no class.
 func (s *mapInspectionEdits) BrushObjectIcon(code int) *image.RGBA {
-	if s.objectValues() != nil {
+	if s.row().sceneryLabel != "" {
 		return nil
 	}
 	if set := s.inspector.statics; set != nil && code > 0 && code < len(set.Classes) && set.Classes[code] != nil && set.Classes[code].Frame != nil {

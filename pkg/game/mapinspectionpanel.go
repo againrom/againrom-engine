@@ -114,7 +114,7 @@ func (s *mapInspectionEdits) MapFacts() ui.InspectionMapFacts {
 	r := s.row()
 	m, err := s.model.Map()
 	f := mapFacts(m, err, r)
-	f.NoMode, f.NoStart, f.NoMetadata, f.NoSides = r.panelOff["mode"], r.panelOff["start"], r.panelOff["metadata"], r.panelOff["sides"]
+	f.NoMode, f.NoStart, f.NoMetadata, f.NoSides = r.panelOff[panelMode], r.panelOff[panelStart], r.panelOff[panelMetadata], r.panelOff[panelSides]
 	f.VictoryNone, f.DefeatNone, f.DefeatSome = r.panelWords["victory.none"], r.panelWords["defeat.none"], r.panelWords["defeat.some"]
 	if f.NoSides {
 		f.Sides = 0
