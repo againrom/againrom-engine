@@ -96,7 +96,7 @@ func init() {
 	worldWriters = append(worldWriters, "SetEquipmentClassRule")
 	worldMethods = append(worldMethods, "ImportOriginalDyingActors")
 	worldWriters = append(worldWriters, "ImportOriginalDyingActors")
-	worldMethods = append(worldMethods, "ConstructSavedCellPlanes", "ConstructSavedStructures", "ImportOriginalActorActions")
+	worldMethods = append(worldMethods, "CellFootprints", "ConstructSavedCellPlanes", "ConstructSavedStructures", "ImportOriginalActorActions")
 	worldWriters = append(worldWriters, "ConstructSavedCellPlanes", "ConstructSavedStructures", "ImportOriginalActorActions")
 	worldMethods = append(worldMethods, "StructureOccupancy")
 	// The spawner's constructor facings, drawn once on an unadvanced World.
@@ -176,6 +176,7 @@ func init() {
 // sample has no rated mover; steprate_test.go covers its rated composition.
 var worldArgReaders = map[string][]reflect.Value{
 	"ROM2ScenarioValue":    {reflect.ValueOf(int32(753))},
+	"CellFootprints":       {reflect.ValueOf(map[EntityID]uint32{})},
 	"CellPlanes":           {reflect.ValueOf(CellPlaneStart{Base: &SavedCellPlanes{}, Overlay: []byte{1}})},
 	"BuildingCellPlanes":   {reflect.ValueOf(uint16(0)), reflect.ValueOf(byte(0x21)), reflect.ValueOf(byte(0x21))},
 	"ActorOrderProgress":   {reflect.ValueOf(EntityID(7))},

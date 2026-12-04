@@ -211,3 +211,32 @@ func TestSavedEventWriteCreatesItsCellEntry(t *testing.T) {
 		t.Fatal("a loaded event made a cell entry of its own")
 	}
 }
+
+func TestCellFootprintsOneTableHoldsOccupiedFootprintOnlyAndLoadedCells(t *testing.T) {
+	w := trapWorld(t, Entity{ID: 1, X: 5, Y: 5}, Entity{ID: 2, X: 9, Y: 9, TokenSize: 2})
+	w.SetSavedCellRecords([]SavedCellRecord{
+		{Cell: cellKey(7, 7), HasFootprints: true, FootGround: SavedCellActorSlot{Key: 77}, FootAir: SavedCellActorSlot{Key: 78}},
+		{Cell: cellKey(9, 9), HasFootprints: true, FootGround: SavedCellActorSlot{Key: 5, Entity: 2, Bound: true}},
+		{Cell: cellKey(3, 3), FootGround: SavedCellActorSlot{Key: 99}},
+	})
+	got := w.CellFootprints(map[EntityID]uint32{1: 0xA1, 2: 0xA2})
+	want := map[uint16][2]uint32{
+		cellKey(5, 5):   {0xA1, 0},
+		cellKey(9, 9):   {0xA2, 0},
+		cellKey(10, 9):  {0xA2, 0},
+		cellKey(9, 10):  {0xA2, 0},
+		cellKey(10, 10): {0xA2, 0},
+		cellKey(7, 7):   {77, 78},
+	}
+	if len(got) != len(want) {
+		t.Fatal("table", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Fatal("cell", k, got[k], v)
+		}
+	}
+	if got := w.CellFootprints(map[EntityID]uint32{})[cellKey(9, 9)]; got != [2]uint32{5, 0} {
+		t.Fatal("bound slot without a live key keeps its own", got)
+	}
+}

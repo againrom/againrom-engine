@@ -135,19 +135,15 @@ func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 	if err != nil {
 		return sav.ProfileKeeps{}, err
 	}
-	actorKey := func(id sim.EntityID) uint32 {
-		if actions == nil {
-			return 0
-		}
+	objects := map[sim.EntityID]uint16{}
+	if actions != nil {
 		for _, b := range actions.Bindings {
-			if b.ID == id && !b.Structure && !b.Missing && b.Object != 0 && int(b.Object) <= len(doc.Objects) {
-				v, _ := savedStructureValue(&doc.Objects[b.Object-1], "Identity")
-				return v
+			if _, seen := objects[b.ID]; !seen && !b.Structure && !b.Missing && b.Object != 0 {
+				objects[b.ID] = b.Object
 			}
 		}
-		return 0
 	}
-	keeps.CellFootprints = worldCellFootprints(w, actorKey)
+	keeps.CellFootprints = w.CellFootprints(recordKeys(doc, objects))
 	for _, row := range w.SavedCellRecords() {
 		if row.HasEmbeddedKey {
 			if keeps.CellEmbeddedKeys == nil {

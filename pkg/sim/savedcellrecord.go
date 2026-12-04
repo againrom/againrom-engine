@@ -399,3 +399,57 @@ func (w *World) ImportOriginalCellRecords(records []SavedCellRecord) error {
 	}
 	return nil
 }
+
+// CellFootprints is the footprint table of a SAVE: for each cell the record
+// key of its ground and air footprint holder. Live actors mark the squares
+// they cover and head for, the first holder keeping a cell; a loaded cell
+// record then overrides its cell with its footprint slots, a slot bound to a
+// live actor taking that actor's key where it has one. keys names each live
+// actor's record key.
+func (w *World) CellFootprints(keys map[EntityID]uint32) map[uint16][2]uint32 {
+	out := map[uint16][2]uint32{}
+	mark := func(ax, ay int32, size uint8, layer int, key uint32) {
+		if key == 0 {
+			return
+		}
+		side := int32(max(uint8(1), size))
+		for y := int32(0); y < side; y++ {
+			for x := int32(0); x < side; x++ {
+				cell := uint16(ax+x) | uint16(ay+y)<<8
+				fp := out[cell]
+				if fp[layer] == 0 {
+					fp[layer] = key
+					out[cell] = fp
+				}
+			}
+		}
+	}
+	for _, e := range w.Entities() {
+		if !e.Alive() || e.OffMap {
+			continue
+		}
+		layer := 0
+		if e.Domain == DomainAir {
+			layer = 1
+		}
+		key := keys[e.ID]
+		mark(e.X, e.Y, e.TokenSize, layer, key)
+		if target, ok := w.EntityFootprintTarget(e.ID); ok {
+			mark(target.X, target.Y, e.TokenSize, layer, key)
+		}
+	}
+	resolve := func(slot SavedCellActorSlot) uint32 {
+		if slot.Bound {
+			if k := keys[slot.Entity]; k != 0 {
+				return k
+			}
+		}
+		return slot.Key
+	}
+	for _, row := range w.SavedCellRecords() {
+		if row.HasFootprints {
+			out[row.Cell] = [2]uint32{resolve(row.FootGround), resolve(row.FootAir)}
+		}
+	}
+	return out
+}
