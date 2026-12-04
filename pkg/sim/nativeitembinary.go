@@ -8,9 +8,9 @@ import (
 const nativeItemFormVersion byte = 113
 const nativeItemRecordLen = 47
 
-func (w *World) eachNativeItemRecord(visit func(uint32, uint16, SavedObjectID, **NativeItemRecord)) {
+func (w *World) eachItemValue(visit func(uint32, uint16, SavedObjectID, **NativeItemRecord, *LoadedItemBytes)) {
 	var ordinal uint32
-	item := func(i *ItemInstance) { visit(ordinal, i.Code, i.ObjectID, &i.NativeRecord); ordinal++ }
+	item := func(i *ItemInstance) { visit(ordinal, i.Code, i.ObjectID, &i.NativeRecord, &i.LoadedWord); ordinal++ }
 	for si := range w.sacks {
 		for ii := range w.sacks[si].ItemInstances {
 			item(&w.sacks[si].ItemInstances[ii])
@@ -19,7 +19,7 @@ func (w *World) eachNativeItemRecord(visit func(uint32, uint16, SavedObjectID, *
 	for ei := range w.carried {
 		for si := range w.carried[ei] {
 			s := &w.carried[ei][si]
-			visit(ordinal, s.Code, s.ObjectID, &s.NativeRecord)
+			visit(ordinal, s.Code, s.ObjectID, &s.NativeRecord, &s.LoadedWord)
 			ordinal++
 		}
 	}
@@ -34,7 +34,7 @@ func (w *World) eachNativeItemRecord(visit func(uint32, uint16, SavedObjectID, *
 }
 
 func (w *World) nativeItemsFault() (fault error) {
-	w.eachNativeItemRecord(func(_ uint32, code uint16, id SavedObjectID, v **NativeItemRecord) {
+	w.eachItemValue(func(_ uint32, code uint16, id SavedObjectID, v **NativeItemRecord, _ *LoadedItemBytes) {
 		if *v != nil && (code == 0 || id != 0 || (*v).Class > SourceShield || (*v).Token.T1C != 0) {
 			fault = fmt.Errorf("sim: native Item record has no unregistered item owner")
 		}
@@ -44,7 +44,7 @@ func (w *World) nativeItemsFault() (fault error) {
 
 func (w *World) appendNativeItemRecords(b []byte) []byte {
 	ws := beginWrapper(b)
-	w.eachNativeItemRecord(func(o uint32, _ uint16, _ SavedObjectID, v **NativeItemRecord) {
+	w.eachItemValue(func(o uint32, _ uint16, _ SavedObjectID, v **NativeItemRecord, _ *LoadedItemBytes) {
 		if *v == nil {
 			return
 		}
@@ -75,7 +75,7 @@ func (w *World) unmarshalNativeItemRecords(data []byte, proof formProof) error {
 		}
 	}
 	at := start
-	next.eachNativeItemRecord(func(o uint32, code uint16, id SavedObjectID, v **NativeItemRecord) {
+	next.eachItemValue(func(o uint32, code uint16, id SavedObjectID, v **NativeItemRecord, _ *LoadedItemBytes) {
 		if at == env.end || binary.LittleEndian.Uint32(data[at:]) != o {
 			return
 		}

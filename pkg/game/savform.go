@@ -110,11 +110,16 @@ func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.
 	return out, form.leaf, nil
 }
 
+// secondShopWord is the +0xc0 each Shop constructor stores; no read path
+// changes it in play (R2-ENGINE-2456).
+const secondShopWord = 10000000
+
 // secondFormKeeps is what the second game's records hold that a mission's
 // World keeps beside the engine's records: the word of each structure of a
-// Pointer kind, its action slot, by its Token key, the Inns, and the fog's owner gate
-// for the session matrix's sight, the whole relation for its stances, and
-// each actor's command fields by its record's key (secondCommands).
+// Pointer kind, its action slot, by its Token key, the Inns, the Shops with
+// their word, the fog's owner gate for the session matrix's sight, the whole
+// relation for its stances, and each actor's command fields by its record's
+// key (secondCommands).
 func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, error) {
 	keeps := sav.ProfileKeeps{
 		Sees:           w.RevealsOwner,
@@ -168,11 +173,16 @@ func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 				keeps.Pointers = map[uint32]uint32{}
 			}
 			keeps.Pointers[st.SourceKey] = word
-		} else if w.InnKind(live[at].Kind) || st.Class == sim.SavedInn {
+		} else if built := w.BuiltClass(live[at].Kind); built == sim.VisitInn || st.Class == sim.SavedInn {
 			if keeps.Inns == nil {
 				keeps.Inns = map[uint32]uint32{}
 			}
 			keeps.Inns[st.SourceKey] = 0
+		} else if built == sim.VisitShop {
+			if keeps.Shops == nil {
+				keeps.Shops = map[uint32]uint32{}
+			}
+			keeps.Shops[st.SourceKey] = secondShopWord
 		}
 	}
 	keeps.Commands, err = secondCommands(w, doc)

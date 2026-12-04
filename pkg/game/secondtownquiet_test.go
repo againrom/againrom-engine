@@ -219,6 +219,36 @@ func TestSecondTownEqualPiecesKeepTheirWords(t *testing.T) {
 	}
 }
 
+// The +0x47 of each loaded piece, worn and carried, comes back through a
+// LOAD of the records and of the engine's document (R2-ENGINE-210).
+func TestSecondTownPiecesKeepTheirLastByte(t *testing.T) {
+	doc := quietTown(t)
+	want := map[uint32]uint32{}
+	for i := range doc.Objects {
+		if r := &doc.Objects[i]; slices.Contains([]string{"Item", "Weapon", "Armor", "Shield"}, r.Class) {
+			last := 108 + uint32(len(want))
+			quietSet(t, r, "F47", last)
+			want[last]++
+		}
+	}
+	if len(want) < 3 {
+		t.Fatalf("%d pieces", len(want))
+	}
+	first := exportTown(t, coldIdentityTown(t, quietBytes(t, doc)))
+	again := exportTown(t, coldIdentityTown(t, first))
+	for _, raw := range [][]byte{first, again, exportTown(t, coldIdentityTown(t, withoutEngineDocument(t, again)))} {
+		file, got := quietDoc(t, raw), map[uint32]uint32{}
+		for i := range file.Objects {
+			if r := &file.Objects[i]; slices.Contains([]string{"Item", "Weapon", "Armor", "Shield"}, r.Class) {
+				got[quietValue(t, r, "F47")]++
+			}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("+0x47 %v, want %v", got, want)
+		}
+	}
+}
+
 // Four bag units of one ID with words 0, 0, 777, 777 leave and come back
 // each with its own; the two cells hold them.
 func TestSecondTownBagUnitsKeepTheirWords(t *testing.T) {
@@ -226,7 +256,7 @@ func TestSecondTownBagUnitsKeepTheirWords(t *testing.T) {
 	bag := cold.Town.second.heroBag()
 	unit := (*bag)[0].Clone()
 	*bag = nil
-	for _, w := range []uint16{0, 0, 777, 777} {
+	for _, w := range []sim.LoadedItemBytes{0, 0, 777, 777} {
 		unit.LoadedWord = w
 		*bag = append(*bag, unit.Clone())
 	}
@@ -244,13 +274,13 @@ func TestSecondTownBagUnitsKeepTheirWords(t *testing.T) {
 		}
 		cold = coldIdentityTown(t, quietBytes(t, doc))
 	}
-	var words []uint16
+	var words []sim.LoadedItemBytes
 	for _, u := range *cold.Town.second.heroBag() {
 		if back, ok := secondPartyItems.keptForm(secondPartyItems.missionForm(u, cold.Table), cold.Table); ok {
 			words = append(words, back.LoadedWord)
 		}
 	}
-	if !slices.Equal(words, []uint16{0, 0, 777, 777}) {
+	if !slices.Equal(words, []sim.LoadedItemBytes{0, 0, 777, 777}) {
 		t.Fatalf("a mission and home again: words %v", words)
 	}
 }
@@ -260,8 +290,8 @@ func TestSecondTownBagUnitsKeepTheirWords(t *testing.T) {
 func TestSecondShopUnitsTakeTheirWords(t *testing.T) {
 	c := secondShopSample()
 	s, bag, gold := &c.shop, c.heroBag(), 1000
-	words := func() []uint16 {
-		var out []uint16
+	words := func() []sim.LoadedItemBytes {
+		var out []sim.LoadedItemBytes
 		for _, u := range *bag {
 			out = append(out, u.LoadedWord)
 		}
@@ -272,18 +302,18 @@ func TestSecondShopUnitsTakeTheirWords(t *testing.T) {
 			t.Fatal("no purchase")
 		}
 	}
-	for i, w := range []uint16{5, 5, 7, 7} {
+	for i, w := range []sim.LoadedItemBytes{5, 5, 7, 7} {
 		(*bag)[i].LoadedWord = w
 	}
 	buy()
 	(*bag)[4].LoadedWord = 9
 	buy()
-	if got := words(); !slices.Equal(got, []uint16{5, 5, 7, 7, 9, 9}) {
+	if got := words(); !slices.Equal(got, []sim.LoadedItemBytes{5, 5, 7, 7, 9, 9}) {
 		t.Fatalf("bought beside a loaded unit: %v", got)
 	}
 	s.offer(bag, 0)
 	s.leave(bag)
-	if got := words(); !slices.Equal(got, []uint16{9, 9, 5, 5, 5, 5}) {
+	if got := words(); !slices.Equal(got, []sim.LoadedItemBytes{9, 9, 5, 5, 5, 5}) {
 		t.Fatalf("offered and taken back: %v", got)
 	}
 	*bag = (*bag)[2:]

@@ -24,6 +24,8 @@ type documentForm struct {
 	pointer formRetype
 	// inn is the same for one it holds as an Inn.
 	inn formRetype
+	// shop writes a Building the World holds as a Shop.
+	shop formRetype
 	// terrain is the profile's key list and entry map rule; nil keeps the
 	// engine's own.
 	terrain *terrainForm
@@ -143,6 +145,9 @@ type ProfileKeeps struct {
 	// Inns are the Buildings the second game holds as an Inn, by Token
 	// Identity (R2-ENGINE-512).
 	Inns map[uint32]uint32
+	// Shops is the +0xc0 word of each Building the second game holds as a
+	// Shop, by Token Identity (R2-ENGINE-2455).
+	Shops map[uint32]uint32
 	// Commands is each second-game Unit command's kept fields, by the
 	// record's Token Identity.
 	Commands map[uint32]CommandKeep
@@ -518,6 +523,9 @@ func DocumentInProfile(data DocumentData, p *Profile, keeps ProfileKeeps) (Docum
 		return DocumentData{}, false, err
 	}
 	if err := p.form.inn.retype(&out, keeps.Inns); err != nil {
+		return DocumentData{}, false, err
+	}
+	if err := p.form.shop.retype(&out, keeps.Shops); err != nil {
 		return DocumentData{}, false, err
 	}
 	if err := p.form.players(&out, keeps.Players); err != nil {

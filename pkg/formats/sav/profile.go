@@ -61,7 +61,8 @@ type Profile struct {
 	// header's blob length and seeks the tail by its blob end, with no test
 	// of one against the other (R2-ENGINE-723).
 	localHeader bool
-	// itemWord is that LOAD reads an Item's +0xe (R2-SESSION-314).
+	// itemWord is that LOAD reads an Item's +0xe (R2-SESSION-314) and +0x47
+	// (R2-ENGINE-210).
 	itemWord bool
 	// form is how a SAVE turns an engine document into this profile's
 	// records; nil for the first game, whose records the engine writes.
@@ -121,9 +122,9 @@ var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgram
 // Effect words keep their low 16 bits (R2-ENGINE-209). The town writer's
 // SpellBook/Shortcuts array has no element (R2-SESSION-285). A Building the
 // World holds as a Pointer is a Pointer record with its word (R2-ENGINE-603),
-// one it holds as an Inn an Inn record.
+// one it holds as an Inn an Inn record, as a Shop a Shop with its word.
 var secondForm = &documentForm{marker: 0xbadface1, global: 0xbadface1, emptyArrays: []string{"/SpellBook/Shortcuts"}, dropClasses: []string{"Diary"},
-	pointer: formRetype{from: "Building", to: "Pointer", word: "P6C"}, inn: formRetype{from: "Building", to: "Inn"},
+	pointer: formRetype{from: "Building", to: "Pointer", word: "P6C"}, inn: formRetype{from: "Building", to: "Inn"}, shop: formRetype{from: "Building", to: "Shop", word: "S70"},
 	// The key list holds the cells 0x807 up to 0xedee whose plane-two byte
 	// exceeds 0x0f (R2-SESSION-019); the entry map is written bucket by
 	// bucket, (key >> 4) mod 100, each entry holding its own key at +0x3a

@@ -425,7 +425,7 @@ func secondHeroBag(chars []sav.Character) ([]sim.ItemInstance, error) {
 			continue
 		}
 		for _, p := range c.Items {
-			unit := sim.ItemInstance{Code: p.Code, Kind: p.Kind, Price: p.Price, LoadedWord: p.Word}
+			unit := sim.ItemInstance{Code: p.Code, Kind: p.Kind, Price: p.Price, LoadedWord: sim.LoadedItem(p.Word, p.Last)}
 			for _, e := range p.Effects {
 				unit.Effects = append(unit.Effects, sim.ItemEffect{Kind: e.Kind, Mode: e.Mode, Operand: e.Operand})
 			}

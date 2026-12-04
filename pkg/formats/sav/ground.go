@@ -42,7 +42,7 @@ func (f *File) GroundSacks() ([]GroundSack, bool, error) {
 	if err != nil || !present {
 		return nil, present, err
 	}
-	return groundSacks(doc, present)
+	return groundSacks(doc, present, f.profile().itemWord)
 }
 
 // ExtraTokens counts the entries of the second game's Token list after the
@@ -55,7 +55,7 @@ func (f *File) ExtraTokens() (int, error) {
 	return len(doc.extra), nil
 }
 
-func groundSacks(doc *document, present bool) ([]GroundSack, bool, error) {
+func groundSacks(doc *document, present, words bool) ([]GroundSack, bool, error) {
 	records := uniqueSackRecords(doc.sacks)
 	out := make([]GroundSack, 0, len(records))
 	identities := make(map[uint32]bool, len(records))
@@ -88,7 +88,11 @@ func groundSacks(doc *document, present bool) ([]GroundSack, bool, error) {
 			// names both classes on an item, but no claim states either is
 			// expected here specifically) is per-item unsupported, on piece's
 			// own ground — never a reason to refuse the rest of this Sack.
-			sack.Items = append(sack.Items, piece(item))
+			p := piece(item)
+			if words {
+				p.readLoaded(item)
+			}
+			sack.Items = append(sack.Items, p)
 		}
 		out = append(out, sack)
 	}

@@ -31,7 +31,7 @@ func init() {
 	worldMethods = append(worldMethods, "RestoreCurrentSpellDurations")
 	worldWriters = append(worldWriters, "ImportCurrentTerminalActors", "RestoreCurrentTerminalActors", "RetireUnboundConstructors")
 	worldWriters = append(worldWriters, "RestoreCurrentContinuation", "ReplaceCurrentObjects", "RestoreCurrentAreas", "RestoreCurrentSpellDeliveries", "RestoreCurrentPlayerSlots")
-	worldMethods = append(worldMethods, "InnKind", "InsertActorRuntimeIDs", "InsertSackRuntimeIDs", "RestoreRuntimeIDs", "RestoreGroundSackRuntimeIDs", "RestoreActorRuntimeIDs", "NextRuntimeID", "RuntimeIDMarks", "SackRuntimeIDs")
+	worldMethods = append(worldMethods, "BuiltClass", "InsertActorRuntimeIDs", "InsertSackRuntimeIDs", "RestoreRuntimeIDs", "RestoreGroundSackRuntimeIDs", "RestoreActorRuntimeIDs", "NextRuntimeID", "RuntimeIDMarks", "SackRuntimeIDs")
 	worldWriters = append(worldWriters, "InsertActorRuntimeIDs", "InsertSackRuntimeIDs", "RestoreRuntimeIDs", "RestoreGroundSackRuntimeIDs", "RestoreActorRuntimeIDs")
 	worldWriters = append(worldWriters, "RestoreCurrentSpellDurations")
 	worldMethods = append(worldMethods, "RestoreAbsentStructureCells", "RestoreActorIdentities", "RestoreCurrentClock", "RestoreGroupCarrierPresence")
@@ -218,7 +218,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"SpellArm":             {reflect.ValueOf(uint16(15))},
 	"BlankEffectRow":       {reflect.ValueOf(uint16(18))},
 	"DropLanding":          {reflect.ValueOf(EntityID(7)), reflect.ValueOf(int32(0)), reflect.ValueOf(int32(0))},
-	"InnKind":              {reflect.ValueOf(uint16(0x43))},
+	"BuiltClass":           {reflect.ValueOf(uint16(0x43))},
 	"InvisibleTo":          {reflect.ValueOf(EntityID(7)), reflect.ValueOf(uint32(1))},
 	"CastingSpell":         {reflect.ValueOf(EntityID(7))},
 	"FormationMode":        {reflect.ValueOf(uint32(0))},

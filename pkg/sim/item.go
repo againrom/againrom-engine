@@ -56,10 +56,21 @@ type ItemInstance struct {
 	WeightPresent   bool
 	SourceEquipment SourceEquipment
 	NativeRecord    *NativeItemRecord
-	// LoadedWord is the Item +0xe a second-game file held (R2-SESSION-314);
-	// no rule reads it and a merge keeps the held piece's.
-	LoadedWord uint16 `json:",omitempty"`
+	// LoadedWord is the Item's loaded bytes; no rule reads them and a merge
+	// keeps the held piece's.
+	LoadedWord LoadedItemBytes `json:",omitempty"`
 }
+
+// LoadedItemBytes is the Item +0xe, the low word (R2-SESSION-314), and the
+// byte at +0x47 above it (R2-ENGINE-210) a second-game file held.
+type LoadedItemBytes uint32
+
+func LoadedItem(word uint16, last uint8) LoadedItemBytes {
+	return LoadedItemBytes(word) | LoadedItemBytes(last)<<16
+}
+
+func (b LoadedItemBytes) Word() uint16 { return uint16(b) }
+func (b LoadedItemBytes) Last() uint8  { return uint8(b >> 16) }
 
 // NativeItemRecord travels with an unregistered item after its ordinary
 // record is observed. Gameplay fields and child values keep their own owners.
@@ -385,7 +396,7 @@ type ItemStack struct {
 	WeightPresent   bool
 	SourceEquipment SourceEquipment
 	NativeRecord    *NativeItemRecord
-	LoadedWord      uint16 `json:",omitempty"`
+	LoadedWord      LoadedItemBytes `json:",omitempty"`
 }
 
 // StackItem constructs a container cell without exposing the embedding detail

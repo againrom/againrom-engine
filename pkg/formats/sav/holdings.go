@@ -55,10 +55,10 @@ func (f *File) ActorHoldings(current ...uint16) ([]ActorHoldings, error) {
 	if err != nil {
 		return nil, err
 	}
-	return actorHoldings(doc, current)
+	return actorHoldings(doc, current, f.profile().itemWord)
 }
 
-func actorHoldings(doc *document, current []uint16) ([]ActorHoldings, error) {
+func actorHoldings(doc *document, current []uint16, words bool) ([]ActorHoldings, error) {
 	graph, err := currentActorGraph(doc.players, current, doc.dead)
 	if err != nil {
 		return nil, err
@@ -105,6 +105,9 @@ func actorHoldings(doc *document, current []uint16) ([]ActorHoldings, error) {
 			// per-item, never-whole-refusing bucket a nonzero Token state
 			// already used (party.go's own class/state dispatch).
 			p := piece(item)
+			if words {
+				p.readLoaded(item)
+			}
 			return &p, nil
 		}
 		for _, place := range EquipmentPlaces() {

@@ -40,7 +40,7 @@ type currentOwnedObject struct {
 	Definition                    sim.SourceWeaponDefinition
 	DefinitionRow                 *uint8 `json:",omitempty"`
 	EffectsUnsupported            bool
-	Word                          uint16                 `json:",omitempty"`
+	Word                          sim.LoadedItemBytes    `json:",omitempty"`
 	IdentityPresent               *bool                  `json:",omitempty"`
 	IdentityAnchor                *uint32                `json:",omitempty"`
 	Item                          *sim.SavedItemObject   `json:",omitempty"`

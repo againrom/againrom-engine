@@ -15,6 +15,7 @@ const (
 	rom2SaveFlagChain   byte = 1 << 2
 	rom2SaveFlagCommand byte = 1 << 3
 	rom2SaveFlagPlayers byte = 1 << 4
+	rom2SaveFlagItems   byte = 1 << 5
 )
 
 const (
@@ -49,6 +50,10 @@ func (w *World) appendROM2MissionSave(b []byte) []byte {
 	}
 	if len(w.savedPlayerTables) > 0 {
 		flags |= rom2SaveFlagPlayers
+	}
+	items := w.loadedItemRows()
+	if len(items) > 0 {
+		flags |= rom2SaveFlagItems
 	}
 	if flags == 0 {
 		return b
@@ -104,6 +109,9 @@ func (w *World) appendROM2MissionSave(b []byte) []byte {
 	if flags&rom2SaveFlagPlayers != 0 {
 		b = appendSavedPlayerTables(b, w.savedPlayerTables)
 	}
+	if flags&rom2SaveFlagItems != 0 {
+		b = appendLoadedItemRows(b, items)
+	}
 	return endWrapper(b, ws, rom2MissionSaveFormVersion)
 }
 
@@ -145,7 +153,7 @@ func (w *World) unmarshalROM2MissionSave(data []byte, proof formProof) error {
 		return fail()
 	}
 	flags := s[0]
-	if flags == 0 || flags&^(rom2SaveFlagSession|rom2SaveFlagCells|rom2SaveFlagChain|rom2SaveFlagCommand|rom2SaveFlagPlayers) != 0 {
+	if flags == 0 || flags&^(rom2SaveFlagSession|rom2SaveFlagCells|rom2SaveFlagChain|rom2SaveFlagCommand|rom2SaveFlagPlayers|rom2SaveFlagItems) != 0 {
 		return fail()
 	}
 	next := *w
@@ -269,6 +277,13 @@ func (w *World) unmarshalROM2MissionSave(data []byte, proof formProof) error {
 			return fail()
 		}
 		next.savedPlayerTables, at = rows, len(s)-len(rest)
+	}
+	if flags&rom2SaveFlagItems != 0 {
+		rest, ok := next.readLoadedItemRows(s[at:])
+		if !ok {
+			return fail()
+		}
+		at = len(s) - len(rest)
 	}
 	if at != len(s) || !next.marshalsTo(data, proof) {
 		return fail()

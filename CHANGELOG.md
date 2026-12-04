@@ -33,6 +33,8 @@ modder or developer can notice gets no entry.
 - [ROM1] A healing escort with 2 or 3 maximum mana now heals its charge below half health instead of at any wound when its player has no healing percentage.
 - [BASE] Automatic healing now reads mana above 32767 as a signed 16-bit number.
 - [ROM2] A second-game mission that was loaded from a save with spells in flight and saved again can now be saved a second time; before, the second save was refused.
+- [ROM2] A mission save now stores each shop building as a shop, as the original does; before, it was stored as a plain building.
+- [ROM2] Saving a loaded save again now keeps the last stored byte of every item, in towns and missions, and in missions also each item's other stored word; before, they became zero.
 
 ## 0.165.0
 

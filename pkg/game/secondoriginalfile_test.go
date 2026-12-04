@@ -71,12 +71,18 @@ func (s *secondStream) token(runtimeID uint32, row uint16, mapUnitID uint16, pri
 	s.u32(0) // no Reference
 }
 
+// secondSavedSacks are the one-piece ground Sacks the next fixture document
+// holds.
+var secondSavedSacks []secondPiece
+
 // secondPiece is one item a fixture hero wears or carries.
 type secondPiece struct {
 	class       string
 	code, stack uint16
 	row, kind   uint8
 	price       uint32
+	// last is the record's +0x47.
+	last uint8
 }
 
 func (s *secondStream) item(p secondPiece) {
@@ -90,7 +96,7 @@ func (s *secondStream) item(p secondPiece) {
 	s.u8(0)
 	s.u16(0)
 	s.u16(0)
-	s.u8(0)
+	s.u8(p.last)
 	switch p.class {
 	case "Shield":
 		s.raw(22)
@@ -380,7 +386,8 @@ func secondSavedPartyOf(mission uint32, money uint32, party []secondOriginalHero
 		s.u8(1) // height
 		s.u32(0)
 		s.u32(0)
-		if p.class == "" {
+		// A Shop adds its +0xc0 (R2-ENGINE-2455).
+		if p.class == "" || p.class == "Shop" {
 			s.u32(p.word)
 		}
 	}
@@ -464,7 +471,19 @@ func secondSavedPartyOf(mission uint32, money uint32, party []secondOriginalHero
 	s.u16(0) // terrain blocks
 	s.u16(0) // terrain cells
 	s.raw(4 + 10374)
-	s.u32(0) // Sacks
+	s.u32(uint32(len(secondSavedSacks)))
+	for i, p := range secondSavedSacks {
+		s.obj("Sack")
+		at := len(s.b)
+		s.token(0, 0, 0, 0, 0x0e200001+uint32(i))
+		binary.LittleEndian.PutUint16(s.b[at:], 0x0606)
+		binary.LittleEndian.PutUint16(s.b[at+2:], 0x0606)
+		s.u32(0) // no gold
+		s.u32(1)
+		s.item(p)
+		s.u32(0x7fff)
+		s.u32(0)
+	}
 	s.u32(uint32(extra + len(secondSavedExtraCasters)))
 	for i := range extra {
 		s.obj("Token")

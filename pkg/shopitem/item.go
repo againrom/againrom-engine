@@ -35,7 +35,7 @@ type Item struct {
 	Weight          int16
 	WeightPresent   bool
 	SourceEquipment sim.SourceEquipment
-	LoadedWord      uint16 `json:"-"`
+	LoadedWord      sim.LoadedItemBytes `json:"-"`
 
 	Table    Table `json:"-"`
 	Row      int   `json:"-"`

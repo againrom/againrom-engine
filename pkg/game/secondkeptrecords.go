@@ -275,14 +275,19 @@ func secondBagIndex(h *formHolding, i int) (uint32, bool) {
 	return 0x7fff, true
 }
 
-// secondItemWords writes each current item's +0xe to its record.
+// secondItemWords writes each current item's +0xe and +0x47 to its record.
 func secondItemWords(h *formHolding) error {
 	for _, row := range h.items {
-		if row.Kind != 1 || row.Word == 0 || row.Object == 0 || int(row.Object) > len(h.doc.Objects) {
+		if row.Kind != 1 || row.Object == 0 || int(row.Object) > len(h.doc.Objects) {
 			continue
 		}
-		if err := savedStructureSetValue(&h.doc.Objects[row.Object-1], "T0E", uint32(row.Word)); err != nil {
-			return err
+		for _, v := range []sav.DocumentValueData{{Name: "T0E", Value: uint32(row.Word.Word())}, {Name: "F47", Value: uint32(row.Word.Last())}} {
+			if v.Value == 0 {
+				continue
+			}
+			if err := savedStructureSetValue(&h.doc.Objects[row.Object-1], v.Name, v.Value); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
