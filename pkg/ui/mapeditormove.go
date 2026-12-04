@@ -259,8 +259,9 @@ func (e *MapEditor) hitsAt(p image.Point) []int {
 }
 
 // selectAt is a map press at p: a record under it is selected, the next of
-// several under it on a second press. Bare ground clears the selection,
-// inside a trigger area too: only the area's label selects the trigger.
+// several under it on a second press, a unit's window opening in its summary
+// mode. Bare ground clears the selection, inside a trigger area too: only
+// the area's label selects the trigger.
 func (e *MapEditor) selectAt(p image.Point) {
 	hits := e.hitsAt(p)
 	if len(hits) == 0 {
@@ -276,6 +277,7 @@ func (e *MapEditor) selectAt(p image.Point) {
 		}
 	}
 	e.Select(chosen, false)
+	e.unitSummaryOpen = e.doc.Records[chosen].Kind == KindUnit
 }
 
 // dragFades reports that a map drag has moved: the floating windows are

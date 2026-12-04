@@ -508,6 +508,7 @@ func (e *MapEditor) Select(index int, jump bool) bool {
 		e.tree.entry, e.tree.followed = false, ""
 	}
 	e.messagePage, e.dialog = 0, nil
+	e.unitSummaryOpen = false
 	_, variable := e.scriptVariableRow(index)
 	if !variable && (e.doc == nil || index < 0 || index >= len(e.doc.Records)) {
 		return false

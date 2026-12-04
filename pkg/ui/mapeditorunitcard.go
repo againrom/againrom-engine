@@ -7,38 +7,89 @@ import (
 	"strings"
 )
 
-// The unit window is one window in two modes. The detailed mode shows every
+// The unit window is one window in three modes. The detailed mode shows every
 // section a unit has data for, each in its column: who the unit is with its
 // card, the doll, the equipment and the bag. The normal mode is the same
-// window less the parts unitModes names. The card is drawn cardScale times
-// its size and edits each value it states in place: an input stands where the
-// card draws the value. The switch changes what shows, never a value: both
-// modes edit the one draft and Apply writes it through applyObject.
+// window less the parts unitModes names, and the summary mode is the doll
+// alone under the unit's name, with Details as its switch. The card is drawn
+// cardScale times its size and edits each value it states in place: an input
+// stands where the card draws the value. The switch changes what shows, never
+// a value: the modes edit the one draft and Apply writes it through
+// applyObject.
 
-// unitMode is what one mode of the unit window leaves out of the detailed
-// window: whole sections and single fields.
+// unitMode is one mode of the unit window: what it leaves out of the detailed
+// window, whole sections and single fields, or the only sections it shows;
+// whether it shows the character card and the edits (Apply, Cancel, Reset
+// and the triggers that use the unit); and its switch's caption, empty for
+// the view switch's.
 type unitMode struct {
+	name           string
 	sections, keys []string
+	only           []string
+	card, edits    bool
+	switchWord     string
 }
 
+// The unit window's modes, by their place in unitModes.
+const (
+	unitModeDetailed = iota
+	unitModeNormal
+	unitModeSummary
+)
+
 // unitModes are the unit window's detailed mode, the profile's "technical"
-// view, and its normal mode, the profile's "plain" view.
-var unitModes = [2]unitMode{
-	{},
-	{sections: []string{"equipment", "inventory"}, keys: []string{"face", "sex"}},
+// view; its normal mode, the profile's "plain" view; and the summary mode a
+// map click on the unit opens.
+var unitModes = [...]unitMode{
+	unitModeDetailed: {name: "detailed", card: true, edits: true},
+	unitModeNormal:   {name: "normal", sections: []string{"equipment", "inventory"}, keys: []string{"face", "sex"}, card: true, edits: true},
+	unitModeSummary:  {name: "summary", only: []string{"doll"}, switchWord: "editor.unit.details"},
 }
 
 // leaves reports that the mode does not show field f.
 func (m unitMode) leaves(f InspectionField) bool {
-	return slices.Contains(m.sections, f.Section) || slices.Contains(m.keys, f.Key)
+	return slices.Contains(m.sections, f.Section) || slices.Contains(m.keys, f.Key) || m.only != nil && !slices.Contains(m.only, f.Section)
 }
 
-// unitModeShown is the mode the profile chose for the unit window.
+// unitModeShown is the mode the unit window shows: the summary while a map
+// click opened it, else the mode the profile chose.
 func (e *MapEditor) unitModeShown() unitMode {
-	if e.props.plain {
-		return unitModes[1]
+	switch {
+	case e.unitSummaryOpen:
+		return unitModes[unitModeSummary]
+	case e.props.plain:
+		return unitModes[unitModeNormal]
 	}
-	return unitModes[0]
+	return unitModes[unitModeDetailed]
+}
+
+// UnitWindowMode names the mode the shown unit window shows: "detailed",
+// "normal" or "summary"; empty when no unit window shows.
+func (e *MapEditor) UnitWindowMode() string {
+	if _, _, ok := e.objectSpec(); !ok || !e.unitWindowShown() {
+		return ""
+	}
+	return e.unitModeShown().name
+}
+
+// UnitFace is the window rectangle the shown unit window draws the unit's
+// face in: a person's figure, else the speaker's portrait; false when it
+// draws none.
+func (e *MapEditor) UnitFace() (image.Rectangle, bool) {
+	s, _, ok := e.objectSpec()
+	if !ok || !e.unitWindowShown() {
+		return image.Rectangle{}, false
+	}
+	l := layoutPopup(s, e.font, e.bodyFont())
+	if p := e.obj.unit.picture; p != nil && p.Doll != nil && unitDoll(e.unitSubject(s)) {
+		return figureRoom(s, l, e.unitFigureSize()), true
+	}
+	for _, rr := range l.Rows {
+		if s.Rows[rr.Index].Portrait != nil {
+			return rr.Rect, true
+		}
+	}
+	return image.Rectangle{}, false
 }
 
 // unitColumns are the unit window's sections in column order. The card
@@ -53,6 +104,9 @@ func (e *MapEditor) unitSectionsShown(m unitMode, card *PanelSubject) []string {
 	r := e.doc.Records[e.selected]
 	var out []string
 	for _, section := range unitColumns {
+		if m.only != nil && !slices.Contains(m.only, section) {
+			continue
+		}
 		has := section == "identity" || section == "doll" && unitDoll(card)
 		if section == "doll" {
 			has = has || slices.ContainsFunc(e.obj.unit.fields, func(f InspectionField) bool { return f.Key == "speaker" && f.Picture != nil })
@@ -110,10 +164,20 @@ func (e *MapEditor) unitColumnWidth(s popupSpec) int {
 	if s.Card != nil {
 		w = max(w, compactPanelW*cardScale+2*popupPad)
 	}
-	if unitDoll(s.Card) {
+	if unitDoll(e.unitSubject(s)) {
 		w = max(w, figureAside(e.unitFigureSize())+2*popupPad)
 	}
 	return w
+}
+
+// unitSubject is the character card the unit window s is built on: its own
+// card, or the unit's in a mode that shows no card.
+func (e *MapEditor) unitSubject(s popupSpec) *PanelSubject {
+	if s.Card != nil || e.unitModeShown().card {
+		return s.Card
+	}
+	card, _ := e.unitSettings()
+	return card
 }
 
 // cardPastRoom reports that the rows of the card's column, down to the end

@@ -270,16 +270,22 @@ func (e *MapEditor) unitWindowShown() bool {
 }
 
 // switchView turns the object window to the other view and keeps the
-// choice in the editor profile. The draft stays as typed.
+// choice in the editor profile; the unit window's summary mode turns to the
+// mode the profile chose. The draft stays as typed.
 func (e *MapEditor) switchView() {
-	if e.unitWindowShown() {
+	unit := e.unitWindowShown()
+	if unit {
 		if s, _, ok := e.objectSpec(); ok {
 			e.holdPopup(popObject, layoutPopup(s, e.font, e.bodyFont()).Rect.Min)
 		}
 	}
-	e.props.plain = !e.props.plain
 	e.obj.open, e.obj.focus = -1, -1
 	e.objectTop = 0
+	if unit && e.unitSummaryOpen {
+		e.unitSummaryOpen = false
+		return
+	}
+	e.props.plain = !e.props.plain
 	e.savePanels()
 }
 
@@ -310,7 +316,7 @@ func (e *MapEditor) PlainView() bool {
 		e.loadObject()
 	}
 	_, ok := e.plainTable()
-	return ok || e.props.plain && e.unitWindowShown()
+	return ok || e.unitWindowShown() && e.unitModeShown().name == unitModes[unitModeNormal].name
 }
 
 // viewOffered reports that the shown record's window offers the view
@@ -348,8 +354,12 @@ func (e *MapEditor) PlainFieldBlocks() map[string]string {
 	return out
 }
 
-// viewCaption is the switch button's caption: the view shown.
+// viewCaption is the switch button's caption: the view shown, or the unit
+// window mode's own caption.
 func (e *MapEditor) viewCaption() string {
+	if w := e.unitModeShown().switchWord; w != "" && e.unitWindowShown() {
+		return e.word(w)
+	}
 	view := e.word("editor.view.detailed")
 	if e.props.plain {
 		view = e.word("editor.view.basic")

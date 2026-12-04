@@ -42,6 +42,7 @@ modder or developer can notice gets no entry.
 - [BASE] Map editor: the Objects brush entry that erases objects is now called "Clear objects" and its help says so, and the random heights and random tiles help lines name the Tools menu where those entries are; before, the entry read "No object" and the help pointed at the Map menu.
 - [BASE] Map editor: the group of a group command no longer offers a Player's group, which the editor refuses to write; the lists offer Main Heroes and the map's groups.
 - [BASE] Map editor: a group command given to Main Heroes in the trigger window now applies; before, Apply refused it as a number out of range.
+- [BASE] Map editor: a click on a placed unit now opens a small card with the unit's face, its name and a Details button that opens the full unit window, on first-game and second-game maps.
 - [BASE] Map editor: variable 93 counts the script passes, so a new variable is never offered there and an action that sets it is refused; before, an event that set variable 93 and another that tested it never worked as built.
 - [ROM2] Map editor: on a second-game map the player name, script node name and node texts now stop at the bytes their file field holds: 32 for a player name, 64 for the others. The trigger name stops at 64 bytes of its 128-byte field, the editor's choice.
 - [ROM2] Map editor: on a second-game map the pack title now stops at 1024 bytes, and a message page refuses at typing a letter its font cannot show.

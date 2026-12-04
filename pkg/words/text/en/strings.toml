@@ -496,6 +496,7 @@
 "editor.unit.look.female" = "Female"
 "editor.unit.look.note" = "Changing sex fixes the current face in the placement. NPC records keep their own look."
 "editor.unit.look.missing" = "No figure preview"
+"editor.unit.details" = "Details"
 "editor.unit.meaning.tier" = "Unit type variant: %d"
 "editor.unit.meaning.class" = "Resolve from the unit class"
 "editor.unit.meaning.definition" = "Human definition ID: %d"

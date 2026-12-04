@@ -65,6 +65,7 @@ type editorChrome struct {
 	commandWords           [8]string
 	listShown              bool
 	objectHidden           bool
+	unitSummaryOpen        bool                    // a map click opened the unit window in its summary mode, and Details has not left it
 	places                 [popCount]popupStanding // where each movable popup stands, its size and its policy: the placement store
 	model                  *Picker
 	modelKey               string
@@ -1496,8 +1497,9 @@ func (e *MapEditor) objectSpecRows() (popupSpec, []int, bool) {
 	e.objectFieldRows(&s, &links)
 	if e.nativeUnitWindow() {
 		// The person window lists the triggers that use the unit under its
-		// fields on every section; a unit no trigger uses shows no list.
-		if e.hasUsedBy() && !e.obj.usesShown {
+		// fields on every section, in a mode that shows the edits; a unit no
+		// trigger uses shows no list.
+		if e.hasUsedBy() && !e.obj.usesShown && e.unitModeShown().edits {
 			if rows := e.usedByRows(); len(rows) > 0 {
 				e.usedBySection(&s, &links, rows)
 			}
@@ -1875,7 +1877,7 @@ func (e *MapEditor) drawObjectFigure(pic *image.RGBA, s popupSpec) {
 		return // group popup, mod window
 	}
 	r := e.doc.Records[e.selected]
-	if r.Kind != KindUnit || s.Card == nil || s.Card.Char.Band != CharacterBandPerson {
+	if r.Kind != KindUnit || !unitDoll(e.unitSubject(s)) {
 		return
 	}
 	var doll *image.RGBA

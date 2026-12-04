@@ -1539,6 +1539,13 @@ func (e *MapEditor) PopupButtons() []string {
 	return s.Buttons
 }
 
+// PopupSwitch is the caption of the object popup's switch button, empty for
+// none.
+func (e *MapEditor) PopupSwitch() string {
+	s, _, _ := e.objectSpec()
+	return s.SwitchButton
+}
+
 // controlRowButtonRect is the window rectangle of button k of the shown row that
 // edits field n; n -1 with actions false is the add-pair row's button (k 1
 // adds an OR group), with actions true the add-action row's. In the dialog editor n 2c+1 is card

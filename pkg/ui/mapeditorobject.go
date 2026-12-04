@@ -256,7 +256,11 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		}
 	}
 	card, fields := e.unitSettings()
-	if card != nil {
+	// The unit window shows each section its mode keeps in a column, as
+	// many columns as the window's width holds; the card stands under the
+	// identity section in a mode that shows it.
+	mode := e.unitModeShown()
+	if card != nil && (!native || mode.card) {
 		// A unit with no name and no class text has no name line on its card;
 		// a blank name keeps the line, so the name input stands on the card.
 		if _, named := PanelSubjectName(*card); !named && slices.ContainsFunc(fields, func(f InspectionField) bool { return f.Key == "name" && !f.ReadOnly }) {
@@ -267,19 +271,15 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		s.Card = card
 		s.CardFont = e.cardFont
 	}
-	// The unit window shows each section its mode keeps in a column, as
-	// many columns as the window's width holds; the card stands under the
-	// identity section.
-	mode := e.unitModeShown()
 	var shown []string
 	if native {
-		shown = e.unitSectionsShown(mode, s.Card)
+		shown = e.unitSectionsShown(mode, card)
 		s.Width = e.unitWindowWidth() - 32
 		column := e.unitColumnWidth(*s)
 		s.ColumnWidth = column - 2*popupPad
-		full := min(len(e.unitSectionsShown(unitModes[0], s.Card)), max(1, s.Width/column))
+		full := min(len(e.unitSectionsShown(unitModes[unitModeDetailed], card)), max(1, s.Width/column))
 		s.CentreSize = image.Pt(min(e.popupBounds().Dx(), full*column+widgetSpriteSize+2), e.popupRoom().Dy()-16)
-		s.Columns = min(len(shown), max(1, s.Width/column))
+		s.Columns = max(1, min(len(shown), s.Width/column))
 		if o.band {
 			s.Columns = 1
 		}
@@ -543,9 +543,12 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			fieldRows(i, "", true)
 		}
 	}
-	s.Buttons = []string{e.word("editor.button.apply"), e.word("editor.button.cancel")}
-	s.Disabled = []bool{!e.objectDirty() || r.Kind == KindPlayer, false}
-	if native {
+	// A unit window mode without the edits has its switch as its one button.
+	if !native || mode.edits {
+		s.Buttons = []string{e.word("editor.button.apply"), e.word("editor.button.cancel")}
+		s.Disabled = []bool{!e.objectDirty() || r.Kind == KindPlayer, false}
+	}
+	if native && mode.edits {
 		s.Buttons = append(s.Buttons, e.word("editor.person.reset"))
 	}
 	o.viewOffer = e.viewOffered()
@@ -1171,7 +1174,7 @@ func (e *MapEditor) closeObject() {
 	e.graphLink = false
 	e.modConfirm = ""
 	e.messagePage, e.dialog = 0, nil
-	e.objectHidden = true
+	e.objectHidden, e.unitSummaryOpen = true, false
 	e.obj.open, e.obj.focus = -1, -1
 	e.groupSel = editorGroup{}
 	e.objectBack = nil
