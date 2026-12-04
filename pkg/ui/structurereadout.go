@@ -83,11 +83,14 @@ func (v *Viewer) structureReadoutLines(ref InspectionSubject) ([3]string, bool) 
 	return [3]string{panel.Name, v.words.PanelCaptions[readoutHealthString], fmt.Sprintf("%d/%d", panel.HP, maxHP)}, true
 }
 
-// composeStructureReadout draws the three lines at their relative heights,
-// each shadow first.
-func composeStructureReadout(lines [3]string, f *text.Font) *image.RGBA {
+// structureReadoutLayout is the three centred lines as a placed panel layout:
+// one row per line at its relative height, its own centred x a value of the
+// row, the shadow and the two inks the layout's. The name and the caption are
+// the rows' labels and the ratio is the row's value. It is false when the font
+// has no room for the lines.
+func structureReadoutLayout(lines [3]string, f *text.Font) (PanelLayout, bool) {
 	if f == nil || f.Height() <= 0 {
-		return nil
+		return PanelLayout{}, false
 	}
 	width := 0
 	for _, l := range lines {
@@ -95,18 +98,41 @@ func composeStructureReadout(lines [3]string, f *text.Font) *image.RGBA {
 		width = max(width, w, f.Advance(l))
 	}
 	if width <= 0 {
-		return nil
+		return PanelLayout{}, false
 	}
+	fields := [3]PanelField{PanelFieldName, PanelFieldHealthHeading, PanelFieldHealth}
 	ys := [3]int{0, readoutCaptionY - readoutNameY, readoutRatioY - readoutNameY}
-	inks := [3]color.RGBA{readoutNameInk, readoutNameInk, readoutRatioInk}
-	img := image.NewRGBA(image.Rect(0, 0, width+readoutShadow, ys[2]+f.Height()+readoutShadow))
+	rows := make([]PanelRow, len(lines))
 	for i, l := range lines {
 		w, _ := f.Measure(l)
-		x := width/2 - w/2
-		f.DrawFlat(img, l, x+readoutShadow, ys[i]+readoutShadow, messageShadowColor)
-		f.Draw(img, l, x, ys[i], inks[i])
+		rows[i] = PanelRow{Field: fields[i], At: image.Pt(width/2-w/2, ys[i])}
+		if fields[i] != PanelFieldHealth {
+			rows[i].Label = l
+		}
 	}
-	return img
+	return PanelLayout{
+		Size:       image.Pt(width+readoutShadow, ys[2]+f.Height()+readoutShadow),
+		Background: &image.RGBA{},
+		LabelColor: readoutNameInk,
+		ValueColor: readoutRatioInk,
+		Shadow:     &TextShadow{Ink: messageShadowColor, At: image.Pt(readoutShadow, readoutShadow)},
+		Rows:       rows,
+	}, true
+}
+
+// composeStructureReadout draws the three lines through the panel's own row
+// resolver and painter.
+func composeStructureReadout(lines [3]string, f *text.Font) *image.RGBA {
+	l, ok := structureReadoutLayout(lines, f)
+	if !ok {
+		return nil
+	}
+	return composeItems(l, f, resolveRows(l, rowReader{text: func(field PanelField) (string, bool) {
+		if field == PanelFieldHealth {
+			return lines[2], true
+		}
+		return "", true
+	}}))
 }
 
 // structureReadoutPresent anchors the centred lines to the card box, or

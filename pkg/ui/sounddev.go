@@ -34,13 +34,22 @@ type deviceShell struct {
 	st  audio.Settings
 }
 
-// open takes the process-wide context, which opens once, and the settings.
-func (s *deviceShell) open(st audio.Settings) error {
+// attach takes the process-wide context, which opens once.
+func (s *deviceShell) attach() error {
 	ctx, err := openAudioContext()
 	if err != nil {
 		return err
 	}
-	s.ctx, s.st = ctx, st
+	s.ctx = ctx
+	return nil
+}
+
+// open attaches the context and stores the settings.
+func (s *deviceShell) open(st audio.Settings) error {
+	if err := s.attach(); err != nil {
+		return err
+	}
+	s.st = st
 	return nil
 }
 

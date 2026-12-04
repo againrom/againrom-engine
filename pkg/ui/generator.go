@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -9,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"againrom/pkg/strictjson"
 )
 
 // The character generator is one builder over a description. A description is
@@ -518,19 +519,17 @@ var generatorCommandRoles = [generatorCommandsMax]string{"play", "reset", "back"
 // DecodeGenerator reads one description strictly: an unknown field, a
 // trailing value or a failed check is an error naming the description.
 func DecodeGenerator(data []byte) (*GeneratorDescription, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	var d GeneratorDescription
-	if err := dec.Decode(&d); err != nil {
-		return nil, fmt.Errorf("generator description: %w", err)
+	d, rest, err := strictjson.Decode[GeneratorDescription](data, "generator description", strictjson.More)
+	if err != nil {
+		return nil, err
 	}
-	if dec.More() {
+	if rest != nil {
 		return nil, fmt.Errorf("generator description %s: trailing data", d.Generator)
 	}
 	if err := d.validate(); err != nil {
 		return nil, fmt.Errorf("generator description %s: %w", d.Generator, err)
 	}
-	return &d, nil
+	return d, nil
 }
 
 func (d *GeneratorDescription) validate() error {

@@ -68,26 +68,29 @@ type DeliveryBackendState struct {
 	Receipts           []DeliveryBufferReceipt
 }
 
+// SharedAudio is the delivery device: the shared shell plus one settings value
+// per channel group and the delivery buffers its service plays.
 type SharedAudio struct {
+	deviceShell
 	Service       *audio.Service
-	mu            sync.Mutex
 	factory       DeliveryPlayerFactory
 	next          uint64
 	closed        uint64
 	seq           uint64
 	buffers       map[uint64]*deliveryBuffer
 	log           []DeliveryBufferReceipt
-	st            [audio.ChannelCount]audio.Settings
+	groups        [audio.ChannelCount]audio.Settings
 	globalScope   audio.ScopeID
 	globalSamples map[string]audio.SampleID
 	sampleMu      sync.Mutex
 }
 
 func OpenSharedAudio(effects, speech audio.Settings) (*SharedAudio, error) {
-	ctx, err := openAudioContext()
-	if err != nil {
+	s := &SharedAudio{buffers: make(map[uint64]*deliveryBuffer)}
+	if err := s.attach(); err != nil {
 		return nil, err
 	}
+	ctx := s.ctx
 	deliveryFactory.Lock()
 	factory := deliveryFactory.value
 	deliveryFactory.Unlock()
@@ -100,7 +103,7 @@ func OpenSharedAudio(effects, speech audio.Settings) (*SharedAudio, error) {
 			return newDevicePlayer(player), nil
 		}
 	}
-	s := &SharedAudio{factory: factory, buffers: make(map[uint64]*deliveryBuffer)}
+	s.factory = factory
 	s.Service = audio.NewDelivery(audio.Limits{}, s.newBuffer)
 	s.globalScope = s.Service.NewScope()
 	s.globalSamples = make(map[string]audio.SampleID)
@@ -283,7 +286,7 @@ func sharedDeviceState(owner *SharedAudio, group audio.Channel) (audio.Settings,
 		return audio.Settings{}, nil, false
 	}
 	owner.mu.Lock()
-	settings := owner.st[group]
+	settings := owner.groups[group]
 	owner.mu.Unlock()
 	var gains []float64
 	for _, buffer := range owner.BackendState().Buffers {
@@ -299,7 +302,7 @@ func (s *SharedAudio) SetSettings(group audio.Channel, st audio.Settings) {
 		return
 	}
 	s.mu.Lock()
-	s.st[group] = st
+	s.groups[group] = st
 	s.mu.Unlock()
 	s.Service.SetSettings(group, st)
 }

@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -189,5 +192,51 @@ func TestAPlainClickDoesNotSelectAnIndestructibleStructure(t *testing.T) {
 	}
 	if got, ok := a.HeadlessSelectedStructure(); ok {
 		t.Errorf("an indestructible structure was selected: %+v", got)
+	}
+}
+
+// structureReadoutHash is the picture's bounds and every byte of it.
+func structureReadoutHash(img *image.RGBA) string {
+	if img == nil {
+		return "nil"
+	}
+	h := sha256.New()
+	fmt.Fprint(h, img.Bounds())
+	h.Write(img.Pix)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// The picture of the centred lines is pinned byte for byte, for widths of
+// either parity and every length order.
+func TestStructureReadoutPictureIsPinned(t *testing.T) {
+	f := &text.Font{Spacing: 1, Glyphs: make([]text.Glyph, 224)}
+	for i := range f.Glyphs {
+		w := 4 + i%4
+		g := text.Glyph{Width: w, Height: 9, Advance: 3 + i%5, Pixels: make([]text.Pixel, w*9)}
+		for p := range g.Pixels {
+			g.Pixels[p] = text.Pixel{Level: uint8(1 + (i+p)%15), Painted: (i+p)%3 != 0}
+		}
+		f.Glyphs[i] = g
+	}
+	pinned := []string{
+		"37489ac7f275edadacba9ec274bf3db4ca9b24217c1631b5f3acf3690febe990",
+		"e4bbc80b16b7ec818663da74d76aecd4faf7155672446523a5fd3894ce687529",
+		"4c9345724b0576300e4e15b641f889691341dd8b6476775170df86b3ff2b6a70",
+		"3af28e28540c9bfab4608195cc382332c73ef491b06272904046d7d53d430c20",
+		"a944c62aedcbce5449552a7fa3118b063ad3c717dd94d802c02a8eccfa0f0b7b",
+		"509cb943197a9fb241d364a67712b81fdd19ad6cb5fa052d1b4e063a9abc0449",
+	}
+	cases := [][3]string{
+		{"Tower", "Health", "100/1000"},
+		{"Barracks of the Guard", "Health", "7/9"},
+		{"Gate", "Health", "1000/1000"},
+		{"Wall", "Health", "12/1000"},
+		{"A", "B", "C"},
+		{"Keep", "Hlth", "55/70"},
+	}
+	for i, lines := range cases {
+		if got := structureReadoutHash(composeStructureReadout(lines, f)); got != pinned[i] {
+			t.Errorf("case %d %q: picture hash %s, want %s", i, lines, got, pinned[i])
+		}
 	}
 }
