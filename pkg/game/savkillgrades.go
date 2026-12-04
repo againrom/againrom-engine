@@ -43,10 +43,6 @@ const diaryUntouchedRemaining = 1024
 // auto-cast setting (R2-ENGINE-675, R2-SESSION-150). A Player with none
 // keeps the tables a Player is built with.
 func secondPlayerTables(s Snapshot, w *sim.World, doc *sav.DocumentData, table *mapload.Table) (map[uint16]sav.PlayerKeep, error) {
-	var loaded []sim.SavedPlayerTable
-	if w != nil {
-		loaded = w.SavedPlayerTables()
-	}
 	out, seen, local := map[uint16]sav.PlayerKeep{}, map[uint32]uint16{}, false
 	for _, object := range doc.Players {
 		if object == 0 || int(object) > len(doc.Objects) {
@@ -86,17 +82,10 @@ func secondPlayerTables(s Snapshot, w *sim.World, doc *sav.DocumentData, table *
 				}
 			}
 		}
-		if participant == 0 && !local {
-			local = true
-			if kept := s.second.keptRecords(); kept != nil {
-				var rows [][2]uint16
-				if kept.Kills != nil {
-					rows = kept.Kills.Grades
-				}
-				keep(kept.Preference, rows)
-			}
-		} else if at := slices.IndexFunc(loaded, func(t sim.SavedPlayerTable) bool { return t.Slot == slot && t.Nth == nth }); at >= 0 {
-			keep(loaded[at].Preference, loaded[at].Grades)
+		first := participant == 0 && !local
+		local = local || first
+		if row, ok := loadedPlayerTable(s, w, first, slot, nth); ok {
+			keep(row.Preference, row.Grades)
 		}
 		if w != nil && w.AutoCastStored(slot) {
 			preference[sav.PlayerAutoCastByte] = byte(w.AutoCast(slot))
@@ -113,6 +102,25 @@ func secondPlayerTables(s Snapshot, w *sim.World, doc *sav.DocumentData, table *
 		out[object] = sav.PlayerKeep{KillGrades: grades, Preference: preference}
 	}
 	return out, nil
+}
+
+// loadedPlayerTable is the table a LOAD held for the Player: the local
+// Player's, which the campaign keeps across missions, or the Nth Player of
+// slot's, which w holds.
+func loadedPlayerTable(s Snapshot, w *sim.World, local bool, slot uint32, nth uint16) (sim.SavedPlayerTable, bool) {
+	if local {
+		kept := s.second.keptRecords()
+		return kept.playerTable(slot, nth), kept != nil
+	}
+	if w == nil {
+		return sim.SavedPlayerTable{}, false
+	}
+	rows := w.SavedPlayerTables()
+	at := slices.IndexFunc(rows, func(t sim.SavedPlayerTable) bool { return t.Slot == slot && t.Nth == nth })
+	if at < 0 {
+		return sim.SavedPlayerTable{}, false
+	}
+	return rows[at], true
 }
 
 // secondKillRecord is the one reading of a Player's Diary a SAVE writes

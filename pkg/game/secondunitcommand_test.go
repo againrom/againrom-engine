@@ -496,3 +496,39 @@ func TestSecondKillGradesOverlayACountThatChanged(t *testing.T) {
 		t.Fatalf("grades %v, want %v", got, want)
 	}
 }
+
+// A loaded unit played for 100 ticks under one new order is saved with the
+// order's range and its loaded payload: the field play changed is written
+// from play, every byte it left alone keeps the file's.
+func TestSecondCommandSavesTheChangedFieldAndKeepsTheLoadedBytes(t *testing.T) {
+	c := secondCommandMission()
+	var want []byte
+	f, app := secondCommandLoad(t, c, func(doc *sav.DocumentData) {
+		b := secondCommandBlock(secondKnightRecord(t, doc, 7))
+		secondCommandMark(b, 5)
+		b[0x14] = 0xee
+		want = secondCommandPayload(b)
+	})
+	var knight sim.Entity
+	found := false
+	for _, e := range f.live.world.Entities() {
+		if e.MapUnitID == 7 {
+			knight, found = e, true
+		}
+	}
+	if !found || knight.Reach == 0xee {
+		t.Fatalf("knight 7 is %+v", knight)
+	}
+	sim.Step(f.live.world, []sim.Command{sim.MoveTo(knight.ID, sim.CellPoint{X: knight.X + 2, Y: knight.Y})})
+	for range 99 {
+		sim.Step(f.live.world, nil)
+	}
+	doc := checkSecondMissionFile(t, secondPageSave(t, f, app), 10)
+	b := secondCommandBlock(secondKnightRecord(t, &doc, 7))
+	if b[0x14] != knight.Reach {
+		t.Fatalf("range %#x, want the ordered knight's reach %#x", b[0x14], knight.Reach)
+	}
+	if got := secondCommandPayload(b); !bytes.Equal(got, want) {
+		t.Fatalf("the payload is % x, want the file's % x", got, want)
+	}
+}

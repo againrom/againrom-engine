@@ -133,6 +133,18 @@ func (k *secondKeptRecords) validate() error {
 	return nil
 }
 
+// playerTable is the local Player's table as the other Players' are held.
+func (k *secondKeptRecords) playerTable(slot uint32, nth uint16) sim.SavedPlayerTable {
+	row := sim.SavedPlayerTable{Slot: slot, Nth: nth}
+	if k != nil {
+		row.Preference = k.Preference
+		if k.Kills != nil {
+			row.Grades = k.Kills.Grades
+		}
+	}
+	return row
+}
+
 // counted is the kills the engine counts from the loaded grades alone.
 func (k *secondKeptKills) counted(table *mapload.Table) (kills uint32) {
 	for _, g := range k.Grades {
