@@ -92,7 +92,7 @@ func TestSecondInstallSectionEditIsSavedOnlyWithItsOwnMap(t *testing.T) {
 	if _, err := a.SetWorkspaceField("pages", "body", strings.Join(lines, "\n")); err != nil {
 		t.Fatal(err)
 	}
-	file := filepath.Join(dir, filepath.FromSlash(path.Join(mod.FilesDir, x.eventTextLanguage(), a.workspace.Sections)))
+	file := filepath.Join(dir, filepath.FromSlash(path.Join(mod.FilesDir, x.pageLanguage(), a.workspace.Sections)))
 
 	openMapsTab(t, e, 1)
 	b := e.Document().Edits.(*mapInspectionEdits)

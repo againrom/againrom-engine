@@ -11,8 +11,10 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/pkg/base"
 	"againrom/pkg/campaignset"
 	"againrom/pkg/mod"
+	"againrom/pkg/modrt"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -196,7 +198,7 @@ func TestSecondProjectEditedTextIsDraftedAsTheInstallFile(t *testing.T) {
 	}
 	// The project drafts the text as the install file the mod replaces; the
 	// map's page files hold none of it.
-	file := path.Join(mod.FilesDir, x.eventTextLanguage(), "main", "text", "mission5.txt")
+	file := path.Join(mod.FilesDir, x.pageLanguage(), "main", "text", "mission5.txt")
 	want := "#briefing\r\nGo north.\r\n#event5\r\nThe gate stays shut.\r\n"
 	if got := string(host.workspace.Project.Files[file]); got != want {
 		t.Fatalf("the project's draft of %s is %q", file, got)
@@ -239,7 +241,7 @@ func TestSecondProjectSectionEditIsSavedOnlyWithItsOwnMap(t *testing.T) {
 	// The synthetic install fails the map check, so the save is read at the
 	// files it is about to write: the project with the other maps' drafts
 	// held back.
-	file := path.Join(mod.FilesDir, x.eventTextLanguage(), "main", "text", "mission5.txt")
+	file := path.Join(mod.FilesDir, x.pageLanguage(), "main", "text", "mission5.txt")
 	written := func(s *mapInspectionEdits) []byte {
 		t.Helper()
 		_, was := s.heldDrafts()
@@ -305,5 +307,17 @@ func TestSecondProjectSaveIntoModKeepsTheMapBytes(t *testing.T) {
 	got, err := os.ReadFile(target)
 	if err != nil || !bytes.Equal(got, secondFixtureMap()) || !strings.HasPrefix(target, dir) {
 		t.Fatalf("the saved map %s differs from the opened one: %v", target, err)
+	}
+}
+
+// TestInstallLanguageByProfile pins that the language the editor reads from a
+// profile's entry is the language the mod loader derives from its base id.
+func TestInstallLanguageByProfile(t *testing.T) {
+	profiles := append([]base.Profile{{}, base.Undetected()}, base.Profiles...)
+	for _, p := range profiles {
+		x := &MapInspector{archives: &Archives{Base: base.Match{Profile: p}}}
+		if got, want := x.pageLanguage(), modrt.LanguageFor(p.ID); got != want {
+			t.Errorf("%q: editor language %q, loader language %q", p.ID, got, want)
+		}
 	}
 }

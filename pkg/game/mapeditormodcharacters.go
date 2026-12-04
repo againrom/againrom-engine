@@ -240,7 +240,7 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 			values := map[string]string{}
 			for _, lang := range textLanguages() {
 				values[lang] = sets[lang][r.NameKey]
-				if values[lang] == "" && lang != l && r.Target != "" && (lang == s.installTextLanguage() || lang == locale.Fallback) {
+				if values[lang] == "" && lang != l && r.Target != "" && (lang == s.inspector.pageLanguage() || lang == locale.Fallback) {
 					values[lang] = s.gameCharacterName(r.Target)
 				}
 			}
@@ -264,16 +264,6 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 		}
 	}
 	return nil
-}
-
-// installTextLanguage is the text language of the install the editor reads.
-func (s *mapInspectionEdits) installTextLanguage() string {
-	if x := s.inspector; x.archives != nil {
-		if l, ok := locale.ByEntry(x.archives.Base.Profile.Language); ok {
-			return l.Code
-		}
-	}
-	return locale.Fallback
 }
 
 // gameCharacterName is the name the install gives the game character whose

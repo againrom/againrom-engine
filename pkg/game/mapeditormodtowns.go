@@ -158,7 +158,7 @@ func (s *mapInspectionEdits) talkSource(d *editorModDocument, lang, path, sectio
 	if rel, held := talkFile(d, mod.CommonFiles, path); held {
 		return d.Files[rel], true, nil
 	}
-	if lang != s.installTextLanguage() {
+	if lang != s.inspector.pageLanguage() {
 		return nil, false, nil
 	}
 	b, err := s.inspector.installEventText(townTextSource.at())
@@ -730,7 +730,7 @@ func (s *mapInspectionEdits) ensureTalk(w *editorWorkspaceState, r town.OfferRow
 		if !available || len(talkPart(src, section)) > 0 {
 			continue
 		}
-		if section == "" && l == s.installTextLanguage() && x.archives != nil && x.archives.Containers != nil &&
+		if section == "" && l == x.pageLanguage() && x.archives != nil && x.archives.Containers != nil &&
 			installText(x.archives.Containers, townDialogueSource.named(path), TextCode{}).ok {
 			continue
 		}

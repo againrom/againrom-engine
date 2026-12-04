@@ -69,11 +69,7 @@ type tierCache struct {
 
 // word is the install language's editor word id as UTF-8 text.
 func (x *MapInspector) word(id string) string {
-	lang := ""
-	if x.archives != nil {
-		lang = x.archives.Base.Profile.Language
-	}
-	return words.For(lang).Text(id)
+	return words.For(x.pageLanguage()).Text(id)
 }
 
 // AddUnitIdentity adds a unit at cell who is the identity choice value: a

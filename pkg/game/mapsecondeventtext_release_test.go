@@ -166,7 +166,7 @@ func TestReleaseSecondMapEditedEventTextShowsInTheGame(t *testing.T) {
 		t.Fatalf("event %d shows %q, want the edited %q", event, message, edited)
 	}
 	t.Logf("PASS (%s): %s event %d, edited in the pages window and saved into %s, shows %q in mission %d",
-		installLanguage(x), source, event, filepath.ToSlash(filepath.Join("files", x.eventTextLanguage(), host.workspace.Sections)), message, number)
+		installLanguage(x), source, event, filepath.ToSlash(filepath.Join("files", x.pageLanguage(), host.workspace.Sections)), message, number)
 }
 
 // TestReleaseSecondMapEditorRefusesTextTheGameShowsAsOtherLetters types the

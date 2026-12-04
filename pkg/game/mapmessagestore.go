@@ -14,7 +14,6 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/mod"
-	"againrom/pkg/modrt"
 	"againrom/pkg/render/textfit"
 	"againrom/pkg/ui"
 )
@@ -132,7 +131,7 @@ func (x *MapInspector) eventTextFile(a textAddress, source string) ([]byte, stri
 	}
 	if ui.ParseMapSource(source).Kind == ui.SourceHost {
 		if folder, ok := modFolderOf(source); ok {
-			files, err := mod.ReadInstallFiles(filepath.Base(folder), folder, x.eventTextLanguage())
+			files, err := mod.ReadInstallFiles(filepath.Base(folder), folder, x.pageLanguage())
 			if err != nil {
 				return nil, "", err
 			}
@@ -164,16 +163,6 @@ func (x *MapInspector) installEventText(a textAddress) ([]byte, error) {
 		return nil, errors.New(x.word("editor.text.codec"))
 	}
 	return text, nil
-}
-
-// eventTextLanguage is the language folder of a mod's install files that
-// this install reads.
-func (x *MapInspector) eventTextLanguage() string {
-	root := ""
-	if x.archives != nil {
-		root = x.archives.Root
-	}
-	return modrt.LanguageFor(BaseID(InspectInstall(root)))
 }
 
 // eventSectionKeys are the text's section keys in order.
@@ -482,7 +471,7 @@ func (s *mapInspectionEdits) sectionFile(w *editorWorkspaceState) string {
 
 // modTextFile is the mod file the install text file at place goes into.
 func (s *mapInspectionEdits) modTextFile(place string) string {
-	return path.Join(mod.FilesDir, s.inspector.eventTextLanguage(), place)
+	return path.Join(mod.FilesDir, s.inspector.pageLanguage(), place)
 }
 
 // sectionDraft is the mod file the text file of this map's own sections goes
