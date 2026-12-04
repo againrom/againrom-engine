@@ -509,15 +509,31 @@ func scriptGroupOrderAllowed(p scriptprofile.Profile, condition bool, opcode uin
 	if row, ok := scriptprofile.GroupRow(p.Ops); condition || !ok || row.ID != opcode {
 		return nil
 	}
-	for slot, t := range types {
-		if t == mapload.ScriptGroup {
-			if p.ReservedGroup(values[slot]) && values[slot] != scriptprofile.PartyHeroesGroup {
-				return wordErr("editor.err.groupordervalue", values[slot])
-			}
-			return nil
-		}
+	if slot, ok := groupOrderSlot(types); ok && !p.OrderGroup(values[slot]) {
+		return wordErr("editor.err.groupordervalue", values[slot])
 	}
 	return nil
+}
+
+// groupOrderSlot is the first group slot of a group command's types.
+func groupOrderSlot(types [10]uint32) (int, bool) {
+	for slot, t := range types {
+		if t == mapload.ScriptGroup {
+			return slot, true
+		}
+	}
+	return 0, false
+}
+
+// scriptGroupOrderSlot reports that slot of a node is the group a group
+// command orders, the slot scriptGroupOrderAllowed holds.
+func scriptGroupOrderSlot(p scriptprofile.Profile, condition bool, opcode uint32, types [10]uint32, slot int) bool {
+	row, ok := scriptprofile.GroupRow(p.Ops)
+	if condition || !ok || row.ID != opcode {
+		return false
+	}
+	at, found := groupOrderSlot(types)
+	return found && at == slot
 }
 
 // scriptParamAllowed is the parameter check of the narrower node write: the

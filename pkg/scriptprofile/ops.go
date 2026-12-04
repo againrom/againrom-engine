@@ -369,6 +369,13 @@ func (p Profile) ReservedGroup(v uint32) bool {
 	return ok
 }
 
+// OrderGroup reports a group value a group command can name in p's game: Main
+// Heroes and every authored group, not a Player's group. It is the one rule of
+// both the write that refuses a Player's group and the lists that offer groups.
+func (p Profile) OrderGroup(v uint32) bool {
+	return v == PartyHeroesGroup || !p.ReservedGroup(v)
+}
+
 // GroupRow is the game's action row whose first parameter is a group
 // command, false where it has none.
 func GroupRow(ops Ops) (Op, bool) {

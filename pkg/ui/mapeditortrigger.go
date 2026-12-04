@@ -634,6 +634,11 @@ func (e *MapEditor) nodeFields(v scriptView, types [10]uint32, opcode, command u
 		case objectParameter(kind), kind >= ScriptSpellParameter && kind <= ScriptPropertyParameter:
 			f.Choices = e.parameterChoices(kind, f.Value)
 		}
+		if t == scriptGroup && e.groupCommandNode(v.condition, opcode) {
+			f.Choices = slices.DeleteFunc(f.Choices, func(c InspectionChoice) bool {
+				return c.Value != f.Value && !e.doc.Script.Profile().OrderGroup(uint32(c.Value))
+			})
+		}
 		out = append(out, f)
 	}
 	out = append(out, n.Texts...)

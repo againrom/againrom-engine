@@ -186,7 +186,11 @@ func scriptParameterChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.Inspec
 	var out []ui.InspectionChoice
 	kind := scriptParameterKind(k == mapedit.KindCondition, n.Opcode, n.Type, slot)
 	current, found := int64(int32(n.Value[slot])), false
+	order := s.model != nil && scriptGroupOrderSlot(s.model.Profile(), k == mapedit.KindCondition, n.Opcode, n.Type, slot)
 	for _, target := range s.scriptTargets[kind] {
+		if order && !s.model.Profile().OrderGroup(target.Value) {
+			continue
+		}
 		out = append(out, ui.InspectionChoice{Value: target.ChoiceValue(), Label: target.ChoiceText()})
 		found = found || target.ChoiceValue() == current
 	}

@@ -55,6 +55,8 @@ type wizParam struct {
 	right     bool
 	at        int
 	slot      uint32
+	// order marks the group a group command orders: no Player's group.
+	order bool
 }
 
 // wizPin is one node slot an item holds at a fixed value.
@@ -219,6 +221,9 @@ func opItems(rows []scriptprofile.Op) []wizItem {
 				}
 				pins, follows := formPins(op, c, slots)
 				params := slotParams(slots, int64(c), preset, pins, follows)
+				for k := range params {
+					params[k].order = op.Grouped && params[k].kind == wpGroup
+				}
 				it := wizItem{
 					pins: pins, follows: follows,
 					order: preset.Order, opcode: op.ID, labelWord: op.Word, hintWord: preset.Hint,
@@ -1102,7 +1107,9 @@ func (e *MapEditor) wizardTargets(p wizParam) []InspectionChoice {
 		}
 	case wpGroup:
 		for _, t := range e.doc.Script.Targets[scriptGroup] {
-			add(int64(t.Value), t.ChoiceText())
+			if !p.order || e.doc.Script.Profile().OrderGroup(t.Value) {
+				add(int64(t.Value), t.ChoiceText())
+			}
 		}
 	case wpRelation:
 		for v, r := range relationValues {
@@ -1619,7 +1626,8 @@ func (e *MapEditor) wizardParam(it wizItem, k int, text string) ([]int64, error)
 			nums = nil
 			break
 		}
-		if x < math.MinInt32 || x > math.MaxInt32 {
+		// A group is a dword: Main Heroes is the value past the signed range.
+		if x < math.MinInt32 || x > math.MaxInt32 && (p.kind != wpGroup || x > math.MaxUint32) {
 			return nil, fmt.Errorf("%s: %s", label, e.plainWord("editor.wizard.range"))
 		}
 		nums = append(nums, x)
