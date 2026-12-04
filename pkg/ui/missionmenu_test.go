@@ -385,3 +385,50 @@ func TestNativeMissionModPageUsesSharedHost(t *testing.T) {
 		t.Fatal("drawn Back button did not close the mod page")
 	}
 }
+
+// The rectangle of the window a screen and page show is the one its own panel
+// gives, as each window drew it before they shared one.
+func TestMissionMenuRectIsTheShownWindowsPanel(t *testing.T) {
+	for _, page := range []gameMenuPage{gameMenuRoot, gameMenuGameOptionsPage, gameMenuSoundOptionsPage, gameMenuQuestObjectivesPage, gameMenuEndQuestConfirmation, gameMenuAbortGameConfirmation, gameMenuDiplomacyPage, gameMenuModActionConfirmation} {
+		a := nativeMenuApp(t, image.Pt(1024, 768))
+		a.flow.rebuildGameMenu(page, 0)
+		if page == gameMenuGameOptionsPage {
+			a.flow.gameOptions.Read = func(bool) GameOptionValues { return GameOptionValues{} }
+		}
+		if page == gameMenuSoundOptionsPage {
+			a.flow.soundOptions.Read = func() audio.ChannelVolumes { return audio.ChannelVolumes{} }
+		}
+		f := a.flow
+		var want image.Rectangle
+		switch p, settings := f.settingsPage(); {
+		case settings:
+			want = p.dialog.Rectangle
+		case page == gameMenuQuestObjectivesPage:
+			want = windowFrame(f.questLayout().Panel, f.menuArt).rect()
+		default:
+			want = windowFrame(gameMenuPanelRectFor(f.menuPanelSurface(), f.menuRows(), f.menuGeometryProfile()), f.menuArt).rect()
+		}
+		if got := a.missionMenuRect(); got != want {
+			t.Fatalf("page %v: rectangle %v, want %v", page, got, want)
+		}
+	}
+	fake := &pageSeamsFake{entries: []SaveEntry{{Name: "game0000.sav", Label: "Alpha"}}}
+	a := lookApp(t, fake)
+	a.flow.viewer = backdropViewer(t)
+	a.SetGameMenuProfile(GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, WindowsCloseMenu: true})
+	a.Layout(1024, 768)
+	a.flow.setMenuUp(true)
+	f := a.flow
+	f.screen, f.loadBack = ScreenSave, ScreenGameMenu
+	if got, want := a.missionMenuRect(), windowFrame(f.saveScreen.page.Panel, f.menuArt).rect(); got != want {
+		t.Fatalf("save rectangle %v, want %v", got, want)
+	}
+	f.screen = ScreenLoad
+	if got, want := a.missionMenuRect(), windowFrame(f.loadView().page.Panel, f.menuArt).rect(); got != want {
+		t.Fatalf("load rectangle %v, want %v", got, want)
+	}
+	f.screen = ScreenMod
+	if got, want := a.missionMenuRect(), windowFrame(modPanel, f.menuArt).rect(); got != want {
+		t.Fatalf("mod rectangle %v, want %v", got, want)
+	}
+}

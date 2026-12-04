@@ -41,8 +41,29 @@ func playUISound(p audio.Player, b SoundBank, slot UISoundSlot) audio.Voice {
 	if !ok {
 		return nil
 	}
-	return audio.Dispatch(p, s, audio.FixedRequest("fixed-interface", "registry:"+strconv.Itoa(int(slot)),
-		audio.EffectsChannel, 220, false, audio.Placement{Left: audio.GainUnit, Right: audio.GainUnit}))
+	return interfaceVoice{source: "fixed-interface", key: "registry:" + strconv.Itoa(int(slot)),
+		channel: audio.EffectsChannel, priority: interfacePriority}.dispatch(p, s)
+}
+
+// Priorities of the interface voices: the fixed interface sounds and the
+// character generator's own surface requests.
+const (
+	interfacePriority = 220
+	surfacePriority   = 128
+)
+
+// interfaceVoice is the one request every interface sound makes: centred, one
+// shot, at its channel's own volume. Source, key, channel and priority are its
+// data.
+type interfaceVoice struct {
+	source, key string
+	channel     audio.Channel
+	priority    uint8
+}
+
+func (v interfaceVoice) dispatch(p audio.Player, s audio.Sample) audio.Voice {
+	return audio.Dispatch(p, s, audio.FixedRequest(v.source, v.key, v.channel, v.priority, false,
+		audio.Placement{Left: audio.GainUnit, Right: audio.GainUnit}))
 }
 
 // The hurt events a strike, a wound, a bleed and a fall emit (ANIM-095),

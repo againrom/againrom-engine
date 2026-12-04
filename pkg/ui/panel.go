@@ -1495,21 +1495,48 @@ func (it panelItem) String() string {
 // like the shipped layout's SKILL/XP row — a hero who trained nothing has
 // no SKILL and still has XP — needs no rule of its own at the call site.
 func panelItems(l PanelLayout, s PanelSubject) []panelItem {
+	return resolveRows(l, rowReader{
+		text:  func(f PanelField) (string, bool) { return panelText(s, f) },
+		label: func(f PanelField, fallback string) string { return panelLabel(s, f, fallback) },
+		blank: func(f PanelField) bool { return l.CompactCard && s.Char.Mage && f == PanelFieldToHit },
+	})
+}
+
+// rowReader is a subject's field reader as data: the text of a field and
+// whether it has one, the caption a field states under its layout fallback,
+// and which left cells state their caption and value as empty. A nil label
+// states the fallback and a nil blank blanks nothing.
+type rowReader struct {
+	text  func(PanelField) (string, bool)
+	label func(PanelField, string) string
+	blank func(PanelField) bool
+}
+
+// resolveRows resolves the layout's rows against a reader in row order, the
+// one resolver of the unit panel and of the readout.
+func resolveRows(l PanelLayout, rd rowReader) []panelItem {
 	out := make([]panelItem, 0, len(l.Rows))
+	caption := func(f PanelField, fallback string) string {
+		if rd.label == nil {
+			return fallback
+		}
+		return rd.label(f, fallback)
+	}
 	for _, r := range l.Rows {
-		value, ok := panelText(s, r.Field)
-		if l.CompactCard && s.Char.Mage && r.Field == PanelFieldToHit {
+		value, ok := rd.text(r.Field)
+		blank := rd.blank != nil && rd.blank(r.Field)
+		if blank {
 			value = ""
 		}
 
 		var rLabel, rValue string
 		var rOK bool
 		if r.Right != nil {
-			rValue, rOK = panelText(s, r.Right.Field)
-			rLabel = panelLabel(s, r.Right.Field, r.Right.Label)
+			rValue, rOK = rd.text(r.Right.Field)
+			rLabel = caption(r.Right.Field, r.Right.Label)
 		}
-		label := panelLabel(s, r.Field, r.Label)
-		if l.CompactCard && s.Char.Mage && r.Field == PanelFieldToHit {
+		label := caption(r.Field, r.Label)
+		if blank {
 			label = ""
 		}
 

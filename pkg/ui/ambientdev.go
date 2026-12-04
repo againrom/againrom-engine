@@ -2,7 +2,6 @@ package ui
 
 import (
 	"bytes"
-	"sync"
 	"time"
 
 	ebitenaudio "github.com/hajimehoshi/ebiten/v2/audio"
@@ -18,20 +17,18 @@ type ambientStream struct {
 // ambientDevice owns one retained stream for each recovered loop selector.
 // Placement changes rebuild only that stream and seek to its prior phase.
 type ambientDevice struct {
-	ctx   deviceOutput
-	mu    sync.Mutex
-	st    audio.Settings
+	deviceShell
 	loops [ambientLoopCount]ambientStream
 }
 
 // OpenAmbient opens the retained ambience device on the process-wide context.
 // Failure is optional and callers degrade it to silence.
 func OpenAmbient(st audio.Settings) (AmbientDevice, error) {
-	ctx, err := openAudioContext()
-	if err != nil {
+	d := &ambientDevice{}
+	if err := d.open(st); err != nil {
 		return nil, err
 	}
-	return &ambientDevice{ctx: ctx, st: st}, nil
+	return d, nil
 }
 
 func (d *ambientDevice) StartLoop(kind AmbientLoop, sample audio.Sample, placement audio.Placement) {
@@ -84,14 +81,13 @@ func (d *ambientDevice) SetSettings(st audio.Settings) {
 	if d == nil {
 		return
 	}
-	d.mu.Lock()
-	d.st = st
-	for i := range d.loops {
-		if d.loops[i].player != nil {
-			d.loops[i].player.SetVolume(musicVolume(st))
+	d.retune(st, func() {
+		for i := range d.loops {
+			if d.loops[i].player != nil {
+				d.loops[i].player.SetVolume(d.gain())
+			}
 		}
-	}
-	d.mu.Unlock()
+	})
 }
 
 func (d *ambientDevice) startLoopLocked(kind AmbientLoop, sample audio.Sample, placement audio.Placement, position time.Duration) {
@@ -112,7 +108,7 @@ func (d *ambientDevice) startLoopLocked(kind AmbientLoop, sample audio.Sample, p
 	if position > 0 && duration > 0 {
 		_ = player.Seek(position % duration)
 	}
-	player.SetVolume(musicVolume(d.st))
+	player.SetVolume(d.gain())
 	player.Play()
 	d.loops[kind] = ambientStream{sample: sample, player: player}
 }

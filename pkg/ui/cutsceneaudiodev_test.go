@@ -90,7 +90,7 @@ func (p *heldPlayer) Volume() float64 {
 
 func heldCutsceneDevice(st audio.Settings, fill int) (*cutsceneAudioDevice, *heldPlayer) {
 	player := &heldPlayer{fill: fill, playing: make(chan struct{})}
-	return &cutsceneAudioDevice{st: st, newPlayer: func(src io.Reader) (cutscenePlayer, error) {
+	return &cutsceneAudioDevice{deviceShell: deviceShell{st: st}, newPlayer: func(src io.Reader) (cutscenePlayer, error) {
 		player.src = &heldFillSource{q: src.(*cutsceneAudioQueue), fill: fill}
 		return player, nil
 	}}, player

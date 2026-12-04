@@ -110,7 +110,7 @@ func TestUnreadPlayerFailsTheDeviceStateChecks(t *testing.T) {
 		playing := voice.Playing()
 		phased := waitRead(750*time.Millisecond, func() bool { return voice.Phase() != 0 })
 
-		music := &musicDevice{ctx: d, st: audio.DefaultSettings}
+		music := &musicDevice{deviceShell: deviceShell{ctx: d, st: audio.DefaultSettings}}
 		music.Start(audio.Track{Rate: audio.DeviceRate, StereoPCM: make([]byte, 4*audio.DeviceRate)})
 		_, gains, ok := AudioDeviceState(music)
 		active := ok && len(gains) == 1

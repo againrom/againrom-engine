@@ -198,7 +198,7 @@ func TestMusicOffDuringFadeStopsImmediatelyAndRetainsFade(t *testing.T) {
 }
 
 func TestMusicDeviceFadeUsesTheSharedDecibelGainAndRetainsSettings(t *testing.T) {
-	d := &musicDevice{ctx: newReadingDevice(audio.DeviceRate), st: audio.Settings{Master: audio.MasterUnit / 2}}
+	d := &musicDevice{deviceShell: deviceShell{ctx: newReadingDevice(audio.DeviceRate), st: audio.Settings{Master: audio.MasterUnit / 2}}}
 	t.Cleanup(d.Stop)
 	d.SelectMusic(audio.Track{Rate: audio.DeviceRate, StereoPCM: make([]byte, 4*audio.DeviceRate*10)}, false)
 	if d.MusicVolume() != -602 {

@@ -89,8 +89,7 @@ func (s *SFXVoices) start(source string, p audio.Player, b NamedSoundBank, membe
 	if s.scope != nil {
 		p = s.scope.Player(audio.EffectsChannel)
 	}
-	v := audio.Dispatch(p, sample, audio.FixedRequest(source, member, audio.EffectsChannel, 128, false,
-		audio.Placement{Left: audio.GainUnit, Right: audio.GainUnit}))
+	v := interfaceVoice{source: source, key: member, channel: audio.EffectsChannel, priority: surfacePriority}.dispatch(p, sample)
 	if i := s.index(member); i >= 0 {
 		s.voices[i] = v
 		return

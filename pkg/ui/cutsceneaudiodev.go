@@ -14,18 +14,19 @@ import (
 // optional and callers degrade it to silence (following sounddev.go's own
 // OpenAudio contract).
 func OpenCutsceneAudio(st audio.Settings) (CutsceneAudioDevice, error) {
-	ctx, err := openAudioContext()
-	if err != nil {
+	d := &cutsceneAudioDevice{}
+	if err := d.open(st); err != nil {
 		return nil, err
 	}
-	return &cutsceneAudioDevice{st: st, newPlayer: func(src io.Reader) (cutscenePlayer, error) {
-		raw, err := ctx.NewPlayer(src)
+	d.newPlayer = func(src io.Reader) (cutscenePlayer, error) {
+		raw, err := d.ctx.NewPlayer(src)
 		if err != nil {
 			return nil, err
 		}
 		raw.SetBufferSize(cutsceneAudioBufferSize(runtime.GOOS))
 		return newDevicePlayer(raw), nil
-	}}, nil
+	}
+	return d, nil
 }
 
 func cutsceneAudioBufferSize(goos string) time.Duration {
@@ -49,9 +50,8 @@ type cutscenePlayer interface {
 // track is duplicated into interleaved stereo before it ever reaches the
 // queue, matching every other device in this package (musicVolume, Track).
 type cutsceneAudioDevice struct {
+	deviceShell
 	newPlayer func(io.Reader) (cutscenePlayer, error)
-	mu        sync.Mutex
-	st        audio.Settings
 	s         *cutsceneSession
 }
 
@@ -112,7 +112,7 @@ func (d *cutsceneAudioDevice) Start(rate, channels int) {
 	if err != nil {
 		return
 	}
-	pl.SetVolume(musicVolume(d.st))
+	pl.SetVolume(d.gain())
 	d.s = &cutsceneSession{q: q, pl: pl, stop: make(chan struct{}), played: make(chan struct{})}
 	go d.s.run()
 }
@@ -155,12 +155,11 @@ func (d *cutsceneAudioDevice) SetSettings(st audio.Settings) {
 	if d == nil {
 		return
 	}
-	d.mu.Lock()
-	d.st = st
-	if d.s != nil {
-		d.s.setGain(musicVolume(d.st))
-	}
-	d.mu.Unlock()
+	d.retune(st, func() {
+		if d.s != nil {
+			d.s.setGain(d.gain())
+		}
+	})
 }
 
 type cutsceneAudioQueue struct {

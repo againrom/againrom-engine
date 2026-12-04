@@ -26,10 +26,39 @@ type soundVoicePlayer interface {
 	Close() error
 }
 
+// deviceShell is what every retained output device keeps: the process-wide
+// context, one lock and the settings. The stream each device plays is its own.
+type deviceShell struct {
+	ctx deviceOutput
+	mu  sync.Mutex
+	st  audio.Settings
+}
+
+// open takes the process-wide context, which opens once, and the settings.
+func (s *deviceShell) open(st audio.Settings) error {
+	ctx, err := openAudioContext()
+	if err != nil {
+		return err
+	}
+	s.ctx, s.st = ctx, st
+	return nil
+}
+
+// gain is the volume the settings give a retained stream.
+func (s *deviceShell) gain() float64 { return musicVolume(s.st) }
+
+// retune stores the settings and lets the device apply them to its own
+// streams, all under the device lock.
+func (s *deviceShell) retune(st audio.Settings, apply func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.st = st
+	apply()
+}
+
 type device struct {
+	deviceShell
 	newPlayer func([]byte) soundVoicePlayer
-	mu        sync.Mutex
-	st        audio.Settings
 	voices    map[*deviceVoice]struct{}
 }
 
@@ -38,23 +67,23 @@ func (d *device) SetSettings(st audio.Settings) {
 	if d == nil {
 		return
 	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.st = st
-	d.pruneLocked()
-	for voice := range d.voices {
-		voice.player.SetVolume(musicVolume(st))
-	}
+	d.retune(st, func() {
+		d.pruneLocked()
+		for voice := range d.voices {
+			voice.player.SetVolume(d.gain())
+		}
+	})
 }
 
 func OpenAudio(st audio.Settings) (audio.Player, error) {
-	ctx, err := openAudioContext()
-	if err != nil {
+	d := &device{}
+	if err := d.open(st); err != nil {
 		return nil, err
 	}
-	return &device{st: st, newPlayer: func(buf []byte) soundVoicePlayer {
-		return newDevicePlayer(ctx.NewPlayerFromBytes(buf))
-	}}, nil
+	d.newPlayer = func(buf []byte) soundVoicePlayer {
+		return newDevicePlayer(d.ctx.NewPlayerFromBytes(buf))
+	}
+	return d, nil
 }
 
 // readingDeviceSelected reports whether the process reads its players with
@@ -107,7 +136,7 @@ func (d *device) StartVoice(sample audio.Sample, placement audio.Placement) audi
 	if player == nil {
 		return nil
 	}
-	player.SetVolume(musicVolume(d.st))
+	player.SetVolume(d.gain())
 	player.Play()
 	voice := &deviceVoice{device: d, player: player}
 	if d.voices == nil {

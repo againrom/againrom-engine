@@ -621,3 +621,42 @@ func TestWoundsAndRepliesShareOneVoiceTimestamp(t *testing.T) {
 		t.Fatal("another drawable's reply shared the timestamp")
 	}
 }
+
+// requestStream records the whole request of every interface voice.
+type requestStream struct{ got []audio.Request }
+
+func (r *requestStream) Play(audio.Sample, audio.Placement) {}
+
+func (r *requestStream) RequestSample(_ audio.Sample, request audio.Request) audio.Voice {
+	r.got = append(r.got, request)
+	return nil
+}
+
+// The fixed interface sound, the surface member and the speech test each make
+// one request of their own priority, channel and key, centred and one shot.
+func TestInterfaceVoicesMakeOneRequestEach(t *testing.T) {
+	centre := audio.Placement{Left: audio.GainUnit, Right: audio.GainUnit}
+	sample := audio.Sample{PCM: []int16{1}, Rate: audio.DeviceRate}
+	rec := &requestStream{}
+	playUISound(rec, stubBank{int(UISoundCommonControl): sample}, UISoundCommonControl)
+	var voices SFXVoices
+	bank := namedStubBank{names: map[string]audio.Sample{"a.wav": sample}}
+	voices.Request(rec, bank, "a.wav")
+	want := []audio.Request{
+		audio.FixedRequest("fixed-interface", "registry:2", audio.EffectsChannel, 220, false, centre),
+		audio.FixedRequest("character-generator", "a.wav", audio.EffectsChannel, 128, false, centre),
+	}
+	if len(rec.got) != len(want) {
+		t.Fatalf("requests %d, want %d", len(rec.got), len(want))
+	}
+	for i := range want {
+		if rec.got[i] != want[i] {
+			t.Fatalf("request %d: %+v, want %+v", i, rec.got[i], want[i])
+		}
+	}
+	rec.got = nil
+	interfaceVoice{source: "fixed-interface", key: "voice:x", channel: audio.SpeechChannel, priority: interfacePriority}.dispatch(rec, sample)
+	if w := audio.FixedRequest("fixed-interface", "voice:x", audio.SpeechChannel, 220, false, centre); len(rec.got) != 1 || rec.got[0] != w {
+		t.Fatalf("speech request %+v", rec.got)
+	}
+}

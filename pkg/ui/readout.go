@@ -675,16 +675,8 @@ func (v *Viewer) readoutPresent(frames int) (*image.RGBA, image.Point, bool) {
 }
 
 // readoutItems resolves the layout's rows against the subject in row order,
-// dropping every row whose field has no value — panelItems' twin, over the other
-// resolver.
+// dropping every row whose field has no value, through the unit panel's own
+// row resolver.
 func readoutItems(l PanelLayout, s readoutSubject) []panelItem {
-	out := make([]panelItem, 0, len(l.Rows))
-	for _, r := range l.Rows {
-		val, ok := readoutText(s, r.Field)
-		if !ok {
-			continue
-		}
-		out = append(out, panelItem{label: r.Label, value: val, at: r.At})
-	}
-	return out
+	return resolveRows(l, rowReader{text: func(f PanelField) (string, bool) { return readoutText(s, f) }})
 }

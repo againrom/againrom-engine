@@ -288,24 +288,76 @@ func (f *flow) menuWindowShown() bool {
 
 func (f *flow) menuGeometryProfile() menuWindowPlacement { return f.menuPlacement() }
 
-func (a *App) missionMenuRect() image.Rectangle {
-	f := a.flow
-	if f.screen == ScreenSave && f.saveScreen != nil {
-		return windowFrame(f.saveScreen.page.Panel, f.menuArt).rect()
+// menuWindow names a window drawn in the menu's frame; each has one panel
+// rectangle, which its draw and the mission menu's rectangle both read.
+type menuWindow int
+
+const (
+	windowGameMenu menuWindow = iota
+	windowSave
+	windowLoad
+	windowMod
+	windowQuest
+	windowSettings
+)
+
+// windowPanel is the rectangle a page draws its window frame in: its own frame
+// where it has one, else its panel.
+func (p SavePage) windowPanel() image.Rectangle {
+	if !p.frame.Empty() {
+		return p.frame
 	}
-	if f.screen == ScreenLoad {
-		return windowFrame(f.loadView().page.Panel, f.menuArt).rect()
+	return p.Panel
+}
+
+// shownWindow is the window the current screen and menu page show.
+func (f *flow) shownWindow() menuWindow {
+	switch {
+	case f.screen == ScreenSave && f.saveScreen != nil:
+		return windowSave
+	case f.screen == ScreenLoad:
+		return windowLoad
+	case f.screen == ScreenMod:
+		return windowMod
+	case f.settingsShown():
+		return windowSettings
+	case f.menuPage == gameMenuQuestObjectivesPage:
+		return windowQuest
 	}
-	if f.screen == ScreenMod {
-		return windowFrame(modPanel, f.menuArt).rect()
-	}
-	if p, ok := f.settingsPage(); ok {
+	return windowGameMenu
+}
+
+func (f *flow) settingsShown() bool {
+	_, ok := f.settingsPage()
+	return ok
+}
+
+// windowPanel is the one panel rectangle of a window. A settings window is
+// framed by its own dialog, so its rectangle is the dialog's.
+func (f *flow) windowPanel(w menuWindow) image.Rectangle {
+	switch w {
+	case windowSave:
+		return f.saveScreen.page.windowPanel()
+	case windowLoad:
+		return f.loadView().page.windowPanel()
+	case windowMod:
+		return modPanel
+	case windowQuest:
+		return f.questLayout().Panel
+	case windowSettings:
+		p, _ := f.settingsPage()
 		return p.dialog.Rectangle
 	}
-	if f.menuPage == gameMenuQuestObjectivesPage {
-		return windowFrame(f.questLayout().Panel, f.menuArt).rect()
+	return gameMenuPanelRectFor(f.menuPanelSurface(), f.menuRows(), f.menuGeometryProfile())
+}
+
+func (a *App) missionMenuRect() image.Rectangle {
+	f := a.flow
+	w := f.shownWindow()
+	if w == windowSettings {
+		return f.windowPanel(w)
 	}
-	return windowFrame(gameMenuPanelRectFor(f.menuPanelSurface(), f.menuRows(), f.menuGeometryProfile()), f.menuArt).rect()
+	return windowFrame(f.windowPanel(w), f.menuArt).rect()
 }
 
 func (a *App) missionMenuPlacement() (frame.Placement, image.Point) {

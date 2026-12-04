@@ -160,8 +160,8 @@ func (a *App) playSpeechTest() {
 	if !ok {
 		return
 	}
-	audio.Dispatch(a.speechPlayer, sample, audio.FixedRequest("fixed-interface", "voice:"+speechTestSample,
-		audio.SpeechChannel, 220, false, audio.Placement{Left: audio.GainUnit, Right: audio.GainUnit}))
+	interfaceVoice{source: "fixed-interface", key: "voice:" + speechTestSample,
+		channel: audio.SpeechChannel, priority: interfacePriority}.dispatch(a.speechPlayer, sample)
 }
 
 // isSoundCheck reports whether a Sound Options row is a checkbox.

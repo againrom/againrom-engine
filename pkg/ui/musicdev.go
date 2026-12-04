@@ -2,7 +2,6 @@ package ui
 
 import (
 	"math"
-	"sync"
 	"time"
 
 	"againrom/pkg/audio"
@@ -11,10 +10,8 @@ import (
 // musicDevice retains exactly one player. Replacing or stopping closes the
 // previous player before another stream can start.
 type musicDevice struct {
-	ctx deviceOutput
-	mu  sync.Mutex
-	st  audio.Settings
-	pl  *devicePlayer
+	deviceShell
+	pl *devicePlayer
 	// paused: pl is held at its position and has not ended.
 	paused     bool
 	duration   time.Duration
@@ -25,11 +22,11 @@ type musicDevice struct {
 // OpenMusic opens a retained player on the process-wide audio context. Failure
 // is optional and callers degrade it to a nil device.
 func OpenMusic(st audio.Settings) (MusicDevice, error) {
-	ctx, err := openAudioContext()
-	if err != nil {
+	d := &musicDevice{}
+	if err := d.open(st); err != nil {
 		return nil, err
 	}
-	return &musicDevice{ctx: ctx, st: st}, nil
+	return d, nil
 }
 
 func (d *musicDevice) Start(track audio.Track) {
@@ -114,10 +111,7 @@ func (d *musicDevice) SetSettings(st audio.Settings) {
 	if d == nil {
 		return
 	}
-	d.mu.Lock()
-	d.st = st
-	d.applyVolumeLocked()
-	d.mu.Unlock()
+	d.retune(st, d.applyVolumeLocked)
 }
 
 func (d *musicDevice) MusicVolume() int {
@@ -126,7 +120,7 @@ func (d *musicDevice) MusicVolume() int {
 	if d.fadeVolume {
 		return d.volume
 	}
-	gain := musicVolume(d.st)
+	gain := d.gain()
 	if gain <= 0 {
 		return -10000
 	}
@@ -151,7 +145,7 @@ func (d *musicDevice) applyVolumeLocked() {
 	if d.pl == nil {
 		return
 	}
-	gain := musicVolume(d.st)
+	gain := d.gain()
 	if d.fadeVolume {
 		gain = float64(audio.SpatialPlacement(audio.SpatialTerms{Attenuation: d.volume}).Left) / audio.GainUnit
 		if d.st.Muted || d.st.Master <= 0 {

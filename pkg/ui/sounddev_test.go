@@ -25,7 +25,7 @@ func TestSoundDeviceUpdatesActiveVoicesWithoutRestart(t *testing.T) {
 	sample := audio.Sample{Rate: audio.DeviceRate, PCM: []int16{8192, -4096}}
 	placement := audio.Placement{Left: audio.GainUnit, Right: audio.GainUnit / 2}
 	var players []*testSoundVoice
-	d := &device{st: audio.Settings{Master: 50}, newPlayer: func(pcm []byte) soundVoicePlayer {
+	d := &device{deviceShell: deviceShell{st: audio.Settings{Master: 50}}, newPlayer: func(pcm []byte) soundVoicePlayer {
 		if !bytes.Equal(pcm, audio.Stereo(sample, placement, audio.DefaultSettings)) {
 			t.Fatal("master gain was baked into PCM; later volume changes cannot recover it")
 		}
@@ -73,7 +73,7 @@ func TestSoundDeviceUpdatesActiveVoicesWithoutRestart(t *testing.T) {
 }
 
 func TestSoundDeviceConcurrentStopAndVolume(t *testing.T) {
-	d := &device{st: audio.DefaultSettings, newPlayer: func([]byte) soundVoicePlayer { return &testSoundVoice{} }}
+	d := &device{deviceShell: deviceShell{st: audio.DefaultSettings}, newPlayer: func([]byte) soundVoicePlayer { return &testSoundVoice{} }}
 	sample := audio.Sample{Rate: audio.DeviceRate, PCM: []int16{1, -1}}
 	placement := audio.Placement{Left: audio.GainUnit, Right: audio.GainUnit}
 	var wg sync.WaitGroup

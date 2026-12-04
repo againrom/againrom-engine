@@ -154,7 +154,7 @@ func (a *App) questPicture() *image.RGBA {
 	f := a.flow
 	pix := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
 	l := f.questLayout()
-	drawFrame(pix, windowFrame(l.Panel, f.menuArt))
+	drawFrame(pix, windowFrame(f.windowPanel(windowQuest), f.menuArt))
 	for _, r := range l.Rows {
 		if mark := f.menuArt.objectiveMark(r.Mark); mark != nil {
 			draw.Draw(pix, image.Rectangle{Min: r.MarkRect.Min, Max: r.MarkRect.Min.Add(mark.Bounds().Size())}, mark, mark.Bounds().Min, draw.Over)

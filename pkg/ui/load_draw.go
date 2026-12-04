@@ -74,12 +74,8 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 	if page.fill.A != 0 {
 		drawFrame(s.pix, panelFrame(page.Panel, page.fill, page.border))
 	}
-	r := page.frame
-	if r.Empty() {
-		r = page.Panel
-	}
 	if !page.artOnly || a.flow.menuArt != nil {
-		drawFrame(s.pix, windowFrame(r, a.flow.menuArt))
+		drawFrame(s.pix, windowFrame(page.windowPanel(), a.flow.menuArt))
 	}
 	ink := townShellText
 	if page.ink != (color.RGBA{}) {

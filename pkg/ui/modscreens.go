@@ -337,7 +337,7 @@ func (a *App) composeModScreen() (*image.RGBA, error) {
 	s := f.modUI.screens[f.modUI.open]
 	pix := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
 	f.menuPlacement().backdrop.paint(a, pix)
-	drawFrame(pix, windowFrame(modPanel, f.menuArt))
+	drawFrame(pix, windowFrame(f.windowPanel(windowMod), f.menuArt))
 	a.drawModCentered(pix, s.Title, modTitleBox)
 
 	lines := a.modLines(s)
