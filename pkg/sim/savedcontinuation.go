@@ -389,11 +389,11 @@ func (w *World) tickSavedArea(i int, obs *castObs) {
 		return
 	}
 	e := &w.savedSpellEffects[d.Root]
-	if e.SE40 != 0 {
+	area := savedAreaCell(*d, *e)
+	if area.stopped() {
 		w.retireSavedArea(i)
 		return
 	}
-	area := savedAreaCell(*d, *e)
 	rule, _ := w.findSpell(uint32(d.Spell))
 	switch d.Mode {
 	case areaModeCloud:
@@ -401,12 +401,13 @@ func (w *World) tickSavedArea(i int, obs *castObs) {
 			w.paintSavedArea(i)
 			return
 		}
-		if e.AE4C == 0 {
+		spent, pulse := area.advanceCloud()
+		if spent {
 			w.retireSavedArea(i)
 			return
 		}
-		e.AE4C--
-		if e.AE4C%cloudPulseTicks == 0 {
+		e.AE4C = area.Remaining
+		if pulse {
 			w.pulseAreaCloud(area, rule)
 		}
 	case areaModeRing:

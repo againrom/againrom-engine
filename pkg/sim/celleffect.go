@@ -168,32 +168,51 @@ func (w *World) decayCellEffects(obs *castObs) {
 
 func (w *World) tickCellEffect(index int, obs *castObs) bool {
 	e := w.effects[index]
-	if e.Current != nil && e.Current.Stopped || e.Mode == areaModeCloud && e.Remaining == 0 || e.Mode != areaModeCloud && e.Remaining <= 1 {
+	if e.stopped() || e.Mode != areaModeCloud && e.Remaining <= 1 {
 		w.effects[index].Cells = nil
 		w.clearAreaCells(e)
 		return false
 	}
+	rule, ok := w.findSpell(uint32(e.Spell))
+	if e.Mode == areaModeCloud {
+		spent, pulse := e.advanceCloud()
+		if spent {
+			w.effects[index].Cells = nil
+			w.clearAreaCells(e)
+			return false
+		}
+		if ok && pulse {
+			w.pulseAreaCloud(e, rule)
+		}
+		w.effects[index] = e
+		return true
+	}
 	e.Remaining--
-	if rule, ok := w.findSpell(uint32(e.Spell)); ok {
-		switch e.Mode {
-		case areaModeCloud:
-			e.Phase++
-			if e.Remaining%cloudPulseTicks == 0 {
-				w.pulseAreaCloud(e, rule)
-			}
-		case areaModeRing:
-			e.Phase++
-			phase := int(e.Phase) - int(ringStageDelay(w.spellArm(e.Spell)))
-			if phase >= 0 && phase%3 == 0 {
-				if w.paintAreaRingStage(&e, rule, phase/3, obs) {
-					w.clearAreaCells(e)
-					return false
-				}
+	if ok && e.Mode == areaModeRing {
+		e.Phase++
+		phase := int(e.Phase) - int(ringStageDelay(w.spellArm(e.Spell)))
+		if phase >= 0 && phase%3 == 0 {
+			if w.paintAreaRingStage(&e, rule, phase/3, obs) {
+				w.clearAreaCells(e)
+				return false
 			}
 		}
 	}
 	w.effects[index] = e
 	return true
+}
+
+func (e cellEffect) stopped() bool { return e.Current != nil && e.Current.Stopped }
+
+// advanceCloud is the one clock of a cloud or wall, live or loaded: spent at a
+// zero counter, otherwise one tick down with a pulse every cloudPulseTicks.
+func (e *cellEffect) advanceCloud() (spent, pulse bool) {
+	if e.Remaining == 0 {
+		return true, false
+	}
+	e.Remaining--
+	e.Phase++
+	return false, e.Remaining%cloudPulseTicks == 0
 }
 
 // areaRule gives the rule the area's own radius when it carries one.
