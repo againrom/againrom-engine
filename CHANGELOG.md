@@ -36,6 +36,10 @@ modder or developer can notice gets no entry.
 - [ROM2] A mission save now stores each shop building as a shop, as the original does; before, it was stored as a plain building.
 - [ROM2] Saving a loaded save again now keeps the last stored byte of every item, in towns and missions, and in missions also each item's other stored word; before, they became zero.
 
+### For map makers and modders
+
+- [BASE] Map editor: variable 93 counts the script passes, so a new variable is never offered there and an action that sets it is refused; before, an event that set variable 93 and another that tested it never worked as built.
+
 ## 0.165.0
 
 ### For players

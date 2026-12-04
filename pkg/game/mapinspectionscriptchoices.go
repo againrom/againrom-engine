@@ -143,10 +143,11 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 	// 100 registers cannot hold both.
 	// On an extended map the checks take no register; past the hundred the
 	// new variable is the first one no node addresses, which on an original
-	// map asks to extend the script.
+	// map asks to extend the script. The register the script pass counts in
+	// is never offered: a variable set there is overwritten on the next pass.
 	fresh := false
 	for r := uint32(99); r < 100 && !fresh; r-- {
-		if !registers[r] && (sc.Extended || uint64(r) >= uint64(len(sc.Conditions))) {
+		if !registers[r] && r != uint32(limits.TickRegister) && (sc.Extended || uint64(r) >= uint64(len(sc.Conditions))) {
 			add(ui.ScriptVariableParameter, r, -1, x.inspectionUTF8(x.word("editor.param.newvariable")), "", 0)
 			fresh = true
 		}

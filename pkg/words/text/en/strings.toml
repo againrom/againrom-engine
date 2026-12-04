@@ -1423,6 +1423,7 @@
 "editor.err.opsupport" = "Operation %d is not supported for authoring."
 "editor.err.nodeused" = "Node id %d is already used."
 "editor.err.noderename" = "Node id %d is referenced; clear its references before renaming."
+"editor.err.tickregister" = "Variable %d counts the script passes and cannot be set; use another variable."
 "editor.err.regoverwrite" = "Variable register %d is overwritten by condition %d; use a constant or preset slot or a free register."
 "editor.err.coordinate" = "Coordinate %d must be from 0 to %d."
 "editor.err.fieldrange" = "%s: %d must be from 0 to %d."

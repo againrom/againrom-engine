@@ -388,6 +388,9 @@ func scriptVariableAllowed(m *mapedit.Editor, k mapedit.Kind, index int) error {
 	if !scriptAddressesVariable(k == mapedit.KindCondition, n.Opcode) {
 		return nil
 	}
+	if k == mapedit.KindAction && scriptVariable(n) == uint32(m.Profile().TickRegister) {
+		return wordErr("editor.err.tickregister", scriptVariable(n))
+	}
 	return scriptRegisterAllowed(sc, m.Profile(), scriptVariable(n))
 }
 
