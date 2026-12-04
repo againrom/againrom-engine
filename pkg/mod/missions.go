@@ -34,6 +34,8 @@ const CarryJoin = "join"
 const (
 	maxMissionNumber = 65535
 	maxMissionGold   = 1_000_000
+	// MaxMissionNumber is the highest number a mission row runs as.
+	MaxMissionNumber = maxMissionNumber
 	// MaxMissionTexts bounds the files a mission's text directory may hold.
 	MaxMissionTexts = 64
 	// MaxGuestParty bounds the members of a guest party.
@@ -49,6 +51,10 @@ const (
 
 // missionTextName is the name of a file a mission's text directory serves.
 var missionTextName = regexp.MustCompile(`^[a-z0-9_]{1,32}\.txt$`)
+
+// ReportPlaces are the room pages a mission's report may name: the rooms
+// whose entry steps play a waiting report.
+var ReportPlaces = []string{"tavern", "inn"}
 
 // Mission is one mission a mod declares: it runs as mission Number with the
 // map Map and the texts of Texts, both inside the mod folder. A guest mission
@@ -78,6 +84,12 @@ type Mission struct {
 	Chapter int
 	Gold    int
 	Carry   string
+	// Report names the dialogue file of the map's dialogue folder that the
+	// town plays once after the mission's win; ReportPlace is the room page
+	// it plays in, empty for the town's talk room; ReportLine declares Report.
+	Report      string `json:",omitempty"`
+	ReportPlace string `json:",omitempty"`
+	ReportLine  int    `json:",omitempty"`
 	// TitleKey and BriefKey are the text keys the row's title and briefing
 	// cite; Title and Brief are their text in the row's language.
 	TitleKey string `json:",omitempty"`
@@ -481,6 +493,15 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				if err = pathIn(MissionTexts, &m.Texts); err == nil && p.val.kind == tomlString {
 					m.textsTemplate = p.val.str
 				}
+			case "report":
+				if m.Report, err = str(); err == nil && !ValidDialogueName(m.Report) {
+					err = bad(p.line, "report %q is no dialogue name: use lower-case letters, digits and '_'", m.Report)
+				}
+				m.ReportLine = p.line
+			case "report-place":
+				if m.ReportPlace, err = str(); err == nil && !slices.Contains(ReportPlaces, m.ReportPlace) {
+					err = bad(p.line, "report-place is %q; use %q", m.ReportPlace, strings.Join(ReportPlaces, `" or "`))
+				}
 			case "title":
 				err = text(&m.Title, &m.TitleKey)
 			case "briefing":
@@ -540,6 +561,12 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			m.Carry = ""
 			out.Missions = append(out.Missions, m)
 			continue
+		}
+		if have["report-place"] && m.Report == "" {
+			return MissionData{}, bad(t.line, "report-place requires report")
+		}
+		if m.Report != "" && !have["map"] {
+			return MissionData{}, bad(m.ReportLine, "report names a dialogue of the mission's map folder; the row names no map")
 		}
 		need := []string{"key", "number", "map", "after", "guest", "chapter"}
 		if m.Campaign() {
@@ -750,6 +777,11 @@ func (m *Mission) ReadFiles(dir string) error {
 		if m.DialogueFiles, err = m.readDialogues(dir); err != nil {
 			return err
 		}
+		if m.Report != "" {
+			if _, err := m.ReportPages(); err != nil {
+				return err
+			}
+		}
 	}
 	if m.Map == "" && m.Texts == "" {
 		return nil
@@ -760,6 +792,22 @@ func (m *Mission) ReadFiles(dir string) error {
 		return bad("texts: %v", err)
 	}
 	return nil
+}
+
+// ReportPages are the pages of m's report dialogue in the order the town
+// plays them (Dialogue.Pages). A report naming no dialogue file of the map's
+// folder is refused by the row's file and line.
+func (m Mission) ReportPages() ([]DialogueNode, error) {
+	folder := MissionPlace{Map: m.Map}.Dialogs()
+	b, ok := m.DialogueFiles[m.Report]
+	if !ok {
+		return nil, &ItemFileError{File: m.File, Line: m.ReportLine, Msg: fmt.Sprintf("report names dialogue %q, which %s does not hold", m.Report, folder)}
+	}
+	d, err := ParseDialogue(folder+"/"+m.Report+".toml", b)
+	if err != nil {
+		return nil, err
+	}
+	return d.Pages()
 }
 
 // readDialogues reads the dialogue files beside the map, each parsed once so

@@ -7,6 +7,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 )
 
@@ -215,8 +216,8 @@ type carrierTown struct {
 	// table is the definition table an original city LOAD reads the second
 	// game's kill-grade block through.
 	table *mapload.Table
-	// mod is the mod whose map the won mission of townWin played.
-	mod string
+	// won is the mod mission whose map the won mission of townWin played.
+	won *mod.Mission
 }
 
 // carrierLoad is what a LOAD transform reads: the loaded World, its map and
@@ -301,6 +302,14 @@ func worldCarrierSet() []worldCarrier {
 				townGuestReturn: restoreModGlobals,
 				townWinRefused:  restoreModGlobals,
 				townWin:         carryModGlobals}},
+		{home: "World win of a mod mission whose row names a report, waiting on the town until a talk room plays it (DIV-5771)",
+			town: map[carrierTownPoint]func(carrierTown) error{
+				townCapture:     func(c carrierTown) error { c.s.reports = c.t.reports; return nil },
+				townRestore:     restoreModReports,
+				townMarked:      restoreModReports,
+				townGuestReturn: restoreModReports,
+				townWinRefused:  restoreModReports,
+				townWin:         carryModReport}},
 		{home: "World purse of the local Player, unless the loaded record binds the Player purses",
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatTownPurse, lineSeat: seatTownPurse}},
 		{home: "World saved Diaries, by owner (sim.CompareSavedDiaryOwners)",
@@ -451,8 +460,8 @@ func restoreModGlobals(c carrierTown) error {
 // store, the globals the won mission's World holds; a World that holds none
 // leaves the store as it is.
 func carryModGlobals(c carrierTown) error {
-	if c.t != nil && c.w != nil && c.mod != "" {
-		c.t.globals = c.t.globals.with(c.mod, c.w.ScriptGlobals())
+	if c.t != nil && c.w != nil && c.won != nil {
+		c.t.globals = c.t.globals.with(c.won.Mod, c.w.ScriptGlobals())
 	}
 	return nil
 }

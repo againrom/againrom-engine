@@ -407,7 +407,7 @@ func TestGlobalsCampaignMissingModKeepsItsValues(t *testing.T) {
 	raw := millWonTown(t, f)
 	doc, _ := savedMark(t, raw)
 	store := modGlobalStore{millGlobalsName: millWonGlobals, "gone": {{ID: 7, Value: 42}, {ID: 900, Value: -3}}}
-	if err := markDocumentForMods(&doc, f.ModSet().Marked(), nil, nil, store); err != nil {
+	if err := markDocumentForMods(&doc, f.ModSet().Marked(), nil, nil, store, nil); err != nil {
 		t.Fatal(err)
 	}
 	marked, err := sav.EncodeDocumentData(doc)
@@ -422,7 +422,7 @@ func TestGlobalsCampaignMissingModKeepsItsValues(t *testing.T) {
 		t.Fatalf("the reader gave %v, want %v", load.globals, store)
 	}
 	first, _, _ := sav.NativeMods(doc.State)
-	if err := markDocumentForMods(&doc, f.ModSet().Marked(), nil, nil, load.globals); err != nil {
+	if err := markDocumentForMods(&doc, f.ModSet().Marked(), nil, nil, load.globals, nil); err != nil {
 		t.Fatal(err)
 	}
 	if again, _, _ := sav.NativeMods(doc.State); !bytes.Equal(first, again) {
@@ -430,7 +430,7 @@ func TestGlobalsCampaignMissingModKeepsItsValues(t *testing.T) {
 	}
 	// An id outside the range is refused, naming the mod.
 	bad := modGlobalStore{"gone": {{ID: 2000, Value: 1}}}
-	if err := markDocumentForMods(&doc, f.ModSet().Marked(), nil, nil, bad); err != nil {
+	if err := markDocumentForMods(&doc, f.ModSet().Marked(), nil, nil, bad, nil); err != nil {
 		t.Fatal(err)
 	}
 	if marked, err = sav.EncodeDocumentData(doc); err != nil {

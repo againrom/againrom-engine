@@ -2,12 +2,14 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
 )
 
@@ -110,6 +112,17 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		if len(p.Party) == 0 && p.Guest != 0 {
 			out = append(out, x.modLine("carry", x.word("editor.mod.carryjoin")))
 		}
+	}
+	if names := s.reportNames(s.workspace); len(names) > 0 {
+		choices := []ui.InspectionChoice{x.wordChoice(0, "editor.mod.reportnone")}
+		value := int64(0)
+		for i, name := range names {
+			choices = append(choices, x.textChoice(int64(i+1), name))
+			if name == p.Report {
+				value = int64(i + 1)
+			}
+		}
+		out = append(out, ui.InspectionField{Key: "report", Label: x.word("editor.mod.report"), Value: value, Column: 1, Choices: choices})
 	}
 	off := "editor.mod.offno"
 	if d := s.workspace.Project; d != nil && d.Selected >= 0 && d.Selected < len(d.Missions) && d.Missions[d.Selected].Off {
@@ -237,6 +250,52 @@ func (s *mapInspectionEdits) missionBlock(out []ui.InspectionField) []ui.Inspect
 		at = len(out)
 	}
 	return slices.Insert(out, at, head...)
+}
+
+// reportNames are the dialogues the selected mission's report can name, in
+// name order: the dialogue files of its map's folder in the open mod with the
+// project's drafts over them, the report the row names among them; with no
+// mod open, the open map's dialogues. A mission with no map has none.
+func (s *mapInspectionEdits) reportNames(w *editorWorkspaceState) []string {
+	if w == nil {
+		return nil
+	}
+	held := w.dialogueFiles()
+	d := w.Project
+	if s.inspector.mod != nil && d != nil && d.Selected >= 0 && d.Selected < len(d.Missions) {
+		m := d.Missions[d.Selected]
+		if m.Map == "" {
+			return nil
+		}
+		prefix := namefold.ModTree(mod.MissionPlace{Map: m.Map}.Dialogs()) + "/"
+		var entries []string
+		for _, name := range projectView(s.inspector.mod.files, d.Files).names {
+			if e := path0(name); namefold.ModTree(name) == prefix+namefold.ModTree(e) {
+				entries = append(entries, e)
+			}
+		}
+		held = mod.DialogueFiles(entries, 0, func(string) ([]byte, bool) { return nil, true })
+		if w.Package.Report != "" {
+			held[w.Package.Report] = nil
+		}
+	}
+	return slices.Sorted(maps.Keys(held))
+}
+
+// setReport sets the package's report to the dialogue the choice value
+// names, 0 for none; a row without a report names no place either.
+func (s *mapInspectionEdits) setReport(w *editorWorkspaceState, value string) error {
+	names := s.reportNames(w)
+	n, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || n < 0 || n > len(names) {
+		return fmt.Errorf(s.inspector.word("editor.mod.err.range"), s.inspector.modFieldLabel("report"), 0, len(names))
+	}
+	if n == 0 {
+		w.Package.Report, w.Package.ReportPlace = "", ""
+		return nil
+	}
+	w.Package.Report = names[n-1]
+	return nil
 }
 
 // modFieldHelp is the (?) help of the Missions page field key, the word

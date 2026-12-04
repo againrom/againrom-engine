@@ -46,7 +46,8 @@ func missionPairs(m Mission) ([]missionPair, error) {
 	if m.Payment != nil {
 		p = append(p, missionPair{"Payment", strconv.Itoa(*m.Payment)})
 	}
-	for _, v := range []missionPair{{"texts", m.declared(m.Texts, m.textsTemplate)}, {"title", m.TitleKey}, {"briefing", m.BriefKey}} {
+	for _, v := range []missionPair{{"texts", m.declared(m.Texts, m.textsTemplate)}, {"title", m.TitleKey}, {"briefing", m.BriefKey},
+		{"report", m.Report}, {"report-place", m.ReportPlace}} {
 		if v.value != "" {
 			p = append(p, missionPair{v.key, str(v.key, v.value)})
 		}

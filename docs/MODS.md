@@ -1096,6 +1096,8 @@ add a mission; see Campaign flow below.
 | `carry` | optional; only `"join"`: the guest joins in the town of `chapter` through its own grant, as he or she ended the chain |
 | `class` | optional, guest missions only; `"fighter"` or `"mage"`: the mission plays only when the starting hero is of that class (see Missions by starting hero) |
 | `sex` | optional, guest missions only; `"male"` or `"female"`: the mission plays only when the starting hero is of that sex |
+| `report` | optional, a row with a `map`; the name of a dialogue file in the map's dialogue folder (`<stem>.dialogs/<name>.toml`, see Interactive dialogues) whose nodes offer no replies. The town plays it once after the mission's win (see Mission reports) |
+| `report-place` | optional, only with `report`; `"tavern"` or `"inn"`: the room page the report plays in. Without it the report plays in the town's talk room: the tavern in the first game, the inn in the second |
 | `off` | `true` switches off the mission of `number` another mod declares; the table holds only `number`, `off` and `kind` |
 
 `{lang}` in `map` or `texts` becomes the language the game runs in (`en`,
@@ -1302,6 +1304,30 @@ map    = "maps/second.alm"
 after  = 25
 gold   = 100
 party  = [{ character = "npc22" }, { character = "sellsword", level = 2, weapon = "Iron Short Sword", armour = ["Hard Leather Mail"] }]
+```
+
+### Mission reports
+
+A row's `report` names a dialogue of its own map. After the mission's win the
+report waits; the next entry to the talk room the row names plays it once,
+without loading a map. Its pages are the dialogue's nodes from the first,
+following `next`. Each page shows the node's text in the running language,
+including its hero variants, and a node with `speaker` shows that NPC's face.
+The town marks the report played as it opens. The waiting and played marks are
+saved with the mod's campaign state, so a LOAD neither plays a played report
+again nor loses a waiting one. A report whose mod is not active waits. A
+dialogue whose shown node offers replies is refused at load with its file and
+line. A row without `report` behaves as before. The map editor's Missions page
+picks the report from the map's dialogues by name; None removes it
+(`DIV-5771`).
+
+```toml
+[[mission]]
+kind   = "replace"
+key    = "mill"
+number = 10
+map    = "maps/mill.almx"
+report = "debrief"
 ```
 
 ### Missions by starting hero
@@ -2147,7 +2173,7 @@ town: `[480, 238, 640, 480]`, the book in the shop only, the game's own font.
 `page` is `tavern`, `shop`, `school` or `world-map`. Hooks are
 `gate-closed`, `release-audio`, `set-room`, `talk-clear`, `tip`,
 `school-reset`, `shop-shelf`, `shop-interior`, `faces`, `offer-on-entry`,
-`tavern-interior`, `tavern-detail-clear`, `tavern-selection`, `navigate`,
+`mission-report`, `tavern-interior`, `tavern-detail-clear`, `tavern-selection`, `navigate`,
 `inn-queue-commit`, `trade-cancel`, `dialogue-reset`, `tavern-leave`,
 `shop-reset` and `school-leave`. The conditions are `gate-open` and
 `save-admitted`; the values are `shop-chosen`, `member-class` and

@@ -31,6 +31,9 @@ type editorPackageSpec struct {
 	// Class and Sex are the guest row's hero words, empty when the row
 	// names none.
 	Class, Sex string `json:",omitempty"`
+	// Report is the row's report dialogue and ReportPlace its room page,
+	// both empty when the row names none.
+	Report, ReportPlace string `json:",omitempty"`
 	// Kept is the route held under the other kind of the kind choice.
 	Kept *editorRouteSpec `json:",omitempty"`
 }
@@ -678,6 +681,8 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 				s.defaultGuestRoute(p)
 			}
 		}
+	case "report":
+		return s.setReport(w, value)
 	case "class", "sex":
 		word, ok := s.inspector.editorTables().heroWord(key, value)
 		if !ok {
@@ -792,6 +797,7 @@ func (p editorPackageSpec) mission(b []byte, pages map[string][]byte, place mod.
 		}
 	}
 	m.AutoGetMission, m.MainParty = p.AutoGetMission, p.MainParty
+	m.Report, m.ReportPlace = p.Report, p.ReportPlace
 	return m
 }
 

@@ -249,7 +249,8 @@
        {"hook": "tavern-interior", "cite": ["TOWN-468"]},
        {"hook": "tavern-detail-clear", "cite": ["TOWN-468"]},
        {"hook": "faces", "cite": ["TOWN-468"]},
-       {"hook": "tavern-selection", "cite": ["TOWN-468"]}
+       {"hook": "tavern-selection", "cite": ["TOWN-468"]},
+       {"hook": "mission-report", "cite": ["DIV-5771"]}
      ],
      "exit": [{"hook": "inn-queue-commit", "cite": ["SAV-CAMPAIGN-081"]}],
      "art": [

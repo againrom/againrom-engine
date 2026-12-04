@@ -70,6 +70,9 @@ type Snapshot struct {
 	// globals is the town's store of mod globals at capture; the mod mark
 	// writes it.
 	globals modGlobalStore
+	// reports is the town's reports of won mod missions at capture; the mod
+	// mark writes it.
+	reports modReportStore
 	// townOptions are the loaded town's option and view leaves, captured with
 	// the Snapshot as a mission captures its application state.
 	townOptions []sav.CityStateRecordData

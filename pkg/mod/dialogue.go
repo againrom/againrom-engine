@@ -161,6 +161,28 @@ func (d Dialogue) Node(id int) (DialogueNode, bool) {
 	return d.Nodes[i], true
 }
 
+// Pages are the dialogue's pages in the order a talk without choices shows
+// them: the first node, then each page's next, every node once. A shown page
+// that offers replies is refused by the file and the reply's line.
+func (d Dialogue) Pages() ([]DialogueNode, error) {
+	var out []DialogueNode
+	seen := map[int]bool{}
+	for i := 0; i >= 0 && i < len(d.Nodes); {
+		n := d.Nodes[i]
+		if len(n.Replies) != 0 {
+			return nil, &ItemFileError{File: d.File, Line: n.Replies[0].Line,
+				Msg: fmt.Sprintf("node %d offers replies; a talk without choices shows its pages one after another", n.ID)}
+		}
+		seen[n.ID] = true
+		out = append(out, n)
+		if n.Next == 0 || seen[n.Next] {
+			break
+		}
+		i = slices.IndexFunc(d.Nodes, func(o DialogueNode) bool { return o.ID == n.Next })
+	}
+	return out, nil
+}
+
 // ParseDialogue reads the dialogue file named file. A refusal names the file
 // and the line.
 func ParseDialogue(file string, data []byte) (Dialogue, error) {

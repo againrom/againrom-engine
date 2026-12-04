@@ -37,6 +37,8 @@ type modMark struct {
 	// Globals are the campaign store of mod globals by mod; in a mission
 	// save, the values the mission entered with.
 	Globals map[string][]modMarkGlobal `json:"globals,omitempty"`
+	// Reports are the campaign's reports of won mod missions by mod.
+	Reports modReportStore `json:"reports,omitempty"`
 }
 
 // modMarkLayer is one worn clothing layer: the party member's identity, the
@@ -270,7 +272,7 @@ func projectModDomain(doc *sav.DocumentData) ([]modMarkObject, error) {
 // encoded: every actor field is projected into the original domain and the true
 // values go into the AgainromMods leaf, beside the campaign store of mod
 // globals. Without an active mod set the document is left exactly as it is.
-func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkLayer, globals modGlobalStore) error {
+func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkLayer, globals modGlobalStore, reports modReportStore) error {
 	if set.Empty() {
 		return nil
 	}
@@ -283,7 +285,7 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 		return err
 	}
 	mark := modMark{Format: modMarkFormat, SetDigest: set.Digest(), SetRecord: set.Record(), Domain: domain, Items: standIns, Layers: layers,
-		Globals: globals.mark()}
+		Globals: globals.mark(), Reports: reports.mark()}
 	payload, err := json.Marshal(mark)
 	if err != nil {
 		return err
@@ -440,6 +442,9 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
 	load.globals = globals.admitted(ctx)
+	if load.reports, err = markedReports(mark.Reports); err != nil {
+		return modMarkLoad{}, modMarkRefusal("%v", err)
+	}
 	if len(mark.Domain) == 0 && len(mark.Items) == 0 {
 		return load, nil
 	}
@@ -468,6 +473,8 @@ type modMarkLoad struct {
 	// globals is the campaign store of mod globals the mark holds, as the
 	// active mods admit it.
 	globals modGlobalStore
+	// reports are the campaign's mission reports the mark holds.
+	reports modReportStore
 	lowered []modLoweredSkill
 	// gone are the stamped item objects whose mod and key no active mod
 	// declares now; each still holds its stand-in, and the town takes it away.

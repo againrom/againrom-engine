@@ -13,7 +13,7 @@ import (
 
 func campaignFieldKey(key string) bool {
 	return key == "AutoGetMission" || key == "landing" || key == "guest" || key == "chapter" ||
-		key == "gold" || key == "class" || key == "sex" || strings.HasPrefix(key, "party.")
+		key == "gold" || key == "class" || key == "sex" || key == "report" || strings.HasPrefix(key, "party.")
 }
 
 func (s *mapInspectionEdits) campaignRow(w *editorWorkspaceState, n int) (int, error) {

@@ -113,7 +113,7 @@ func (f *FrontEnd) finishWin(in winInput) (int, string) {
 		_ = seatTownCarriers(townCapture, carrierTown{t: town, s: kept})
 	}
 	if m := f.missionIdentity(in.n).mapMission(); m != nil {
-		_ = seatTownCarriers(townWin, carrierTown{t: town, w: in.w, mod: m.Mod})
+		_ = seatTownCarriers(townWin, carrierTown{t: town, w: in.w, won: m})
 	}
 	next, line := f.finishWinRows(in)
 	if next < 0 && town != nil {

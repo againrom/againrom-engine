@@ -143,7 +143,8 @@
      "enter": [
        {"composer": "reset", "cite": ["R2-ENGINE-250"]},
        {"hook": "set-room", "cite": ["R2-ENGINE-250"]},
-       {"hook": "tip", "cite": ["R2-ENGINE-308", "R2-ENGINE-310"]}
+       {"hook": "tip", "cite": ["R2-ENGINE-308", "R2-ENGINE-310"]},
+       {"hook": "mission-report", "cite": ["R2-ENGINE-250", "DIV-5771"]}
      ],
      "art": [
        {"name": "hire-back", "format": "picture", "key": "graphics/interface/inn/manback.bmp", "size": [48, 64], "required": true,
