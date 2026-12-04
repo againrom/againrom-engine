@@ -1,6 +1,11 @@
 package game
 
 import (
+	"fmt"
+	"image"
+	"image/color"
+
+	"againrom/pkg/formats/spr16"
 	"againrom/pkg/formats/spr256"
 	"againrom/pkg/render/terrain"
 )
@@ -117,46 +122,157 @@ type sheetCache struct {
 // sheet answers the decoded sheet a registry File path names, or nil for the two
 // exclusions that are about the STREAM: an absent entry and one spr256 refuses.
 //
-// The registry's own path is what the memo is KEYED by, and the graphics
-// identity is prefixed onto it AT THE READ: the registry names an entry
-// inside its own container, and the address that reaches it is that name
-// plus the segment saying which container. A class resolving no File at all
-// arrives here as the empty path, which addresses a bare identity with no
-// remainder and is absent by the grammar's own rule — the absent-sheet
-// case, still needing no branch of its own. Neither failure is reported: the
-// caller's answer to both is the same nil frame, and a load that stopped on
-// either would fail a run on data the contract says to skip.
+// The memo is keyed by the registry's own path; the graphics prefix is added
+// at the read. An empty path is absent by the address grammar. Neither failure
+// is reported: the caller's answer to both is the same nil frame.
 func (c *sheetCache) sheet(path string) *spr256.Sprite {
 	if s, tried := c.decoded[path]; tried {
 		return s
 	}
 	var s *spr256.Sprite
-	if raw, err := c.src.ReadFile(graphicsPrefix + path); err == nil {
-		if decoded, err := spr256.Decode(raw); err == nil {
-			s = decoded
-		}
+	if sheet, err := readInstallSheet(c.src, graphicsPrefix+path, sheetKind256); err == nil {
+		s = sheet.b
 	}
 	c.decoded[path] = s
 	return s
 }
 
+// sheetKind names the two sprite sheet formats an install carries.
+type sheetKind uint8
+
+const (
+	sheetKind16A sheetKind = iota
+	sheetKind256
+)
+
+// installSheet is one decoded sprite sheet of either format. The two
+// pictures a caller asks of it, an RGBA frame and a colour row, go through the
+// one place that checks a frame has area.
+type installSheet struct {
+	addr string
+	a    *spr16.SpriteA
+	b    *spr256.Sprite
+}
+
+// decodeInstallSheet decodes raw as a sheet of the given kind, wrapping a
+// decode error with the address. The .16a palette is declared present.
+func decodeInstallSheet(addr string, raw []byte, kind sheetKind) (*installSheet, error) {
+	switch kind {
+	case sheetKind16A:
+		sprite, err := spr16.DecodeA(raw, true)
+		if err != nil || sprite == nil {
+			return nil, fmt.Errorf("%s: %w", addr, err)
+		}
+		return &installSheet{addr: addr, a: sprite}, nil
+	case sheetKind256:
+		sprite, err := spr256.Decode(raw)
+		if err != nil || sprite == nil {
+			return nil, fmt.Errorf("%s: %w", addr, err)
+		}
+		return &installSheet{addr: addr, b: sprite}, nil
+	}
+	return nil, fmt.Errorf("%s: unhandled format", addr)
+}
+
+// readInstallSheet reads addr from src and decodes it. A read error comes back
+// unwrapped, so the source's own path error still names the address.
+func readInstallSheet(src entrySource, addr string, kind sheetKind) (*installSheet, error) {
+	raw, err := src.ReadFile(addr)
+	if err != nil {
+		return nil, err
+	}
+	return decodeInstallSheet(addr, raw, kind)
+}
+
+func (s *installSheet) count() int {
+	if s.a != nil {
+		return len(s.a.Frames)
+	}
+	return len(s.b.Frames)
+}
+
+func (s *installSheet) size(i int) (int, int) {
+	if s.a != nil {
+		return s.a.Frames[i].Width, s.a.Frames[i].Height
+	}
+	return s.b.Frames[i].Width, s.b.Frames[i].Height
+}
+
+// ownTable is the sheet's own 256 colours; a .16a sheet and a .256 sheet
+// without a palette have none.
+func (s *installSheet) ownTable() *[256]color.RGBA {
+	if s.b == nil {
+		return nil
+	}
+	table, _ := s.b.Table()
+	return table
+}
+
+// colors is frame i's colour row through the sheet's palette, or through table
+// for a .256 sheet.
+func (s *installSheet) colors(i int, table *[256]color.RGBA) []color.RGBA {
+	if s.a != nil {
+		return s.a.Frames[i].Colors(s.a.Palette)
+	}
+	return s.b.Frames[i].Colors(table)
+}
+
+// picture is frame i as a premultiplied picture. A sheet without frames and a
+// frame without area are errors: either would draw nothing, which a caller
+// could not tell from a missing mode.
+func (s *installSheet) picture(i int, table *[256]color.RGBA) (*image.RGBA, error) {
+	if s.count() == 0 {
+		return nil, fmt.Errorf("%s holds no frames", s.addr)
+	}
+	if w, h := s.size(i); w <= 0 || h <= 0 {
+		return nil, fmt.Errorf("%s frame %d is %dx%d and would draw nothing", s.addr, i, w, h)
+	}
+	if s.a != nil {
+		return s.a.Frames[i].RGBA(s.a.Palette), nil
+	}
+	return s.b.Frames[i].RGBA(table), nil
+}
+
+// pictures is every frame as a picture.
+func (s *installSheet) pictures(table *[256]color.RGBA) ([]*image.RGBA, error) {
+	out := make([]*image.RGBA, s.count())
+	for i := range out {
+		p, err := s.picture(i, table)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = p
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s holds no frames", s.addr)
+	}
+	return out, nil
+}
+
+// effectFrames is every frame as an effect frame, or nil for a sheet without
+// frames or without a table.
+func (s *installSheet) effectFrames(table *[256]color.RGBA) []*terrain.EffectFrame {
+	if s.a != nil && len(s.a.Palette) == 0 || s.b != nil && table == nil {
+		return nil
+	}
+	out := make([]*terrain.EffectFrame, 0, s.count())
+	for i := 0; i < s.count(); i++ {
+		w, h := s.size(i)
+		out = append(out, &terrain.EffectFrame{Width: w, Height: h, Pixels: s.colors(i, table)})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // frame converts the one frame a class's Index selects into the render tier's
 // own frame type, or answers nil for any of the four exclusions.
 //
-// A NON-NIL FRAME IS THE WHOLE DRAWABILITY RULE, and this function is where
-// that rule is decided. What it refuses is exactly the contract's list —
-// no sheet, no palette, an Index outside the sheet — and nothing else. In
-// particular a frame of no area, or one whose pixels are empty, IS returned:
-// the blit draws nothing for it and the placement builder still places it,
-// so the census records a cell that resolved rather than one that was
-// skipped. Refusing such a frame here would move a decision into a place
-// where the count can no longer say why a cell drew nothing.
-//
-// Index is int32 off the registry and is range-checked at BOTH ends. The
-// negative end is not defensive: pkg/data's absent-everywhere default for Index
-// is -1, so a class that omits the key reaches this with a negative selector,
-// and a check written as a single unsigned comparison would select frame
-// 4294967295's neighbourhood instead.
+// A non-nil frame is the whole drawability rule: only no sheet, no palette or
+// an Index outside the sheet is refused. A frame of no area is returned, so the
+// census records a cell that resolved. Index is range-checked at both ends: the
+// registry's default for an omitted Index is -1.
 //
 // The palette is the SHEET'S own and rides on the frame. Its entries are
 // written at full opacity: the format's fourth palette byte is reserved and

@@ -5,7 +5,6 @@ import (
 	"image"
 
 	"againrom/pkg/data"
-	"againrom/pkg/formats/spr16"
 	"againrom/pkg/formats/spr256"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
@@ -558,23 +557,11 @@ func newFigureSlotMask(b image.Rectangle) *ui.SlotMask {
 // address, and the two must refuse alike or a caller could not treat their
 // errors the same way.
 func loadItemIcon(src entrySource, addr string) (*image.RGBA, error) {
-	b, err := src.ReadFile(addr)
+	sheet, err := readInstallSheet(src, addr, sheetKind16A)
 	if err != nil {
 		return nil, err
 	}
-	sprite, err := spr16.DecodeA(b, true)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", addr, err)
-	}
-	if len(sprite.Frames) == 0 {
-		return nil, fmt.Errorf("%s holds no frames", addr)
-	}
-	f := sprite.Frames[0]
-	if f.Width <= 0 || f.Height <= 0 {
-		return nil, fmt.Errorf("%s frame 0 is %dx%d and would draw nothing", addr, f.Width, f.Height)
-	}
-
-	return f.RGBA(sprite.Palette), nil
+	return sheet.picture(0, nil)
 }
 
 // itemTemplateCode is the code whose picture and name an item shows. It is

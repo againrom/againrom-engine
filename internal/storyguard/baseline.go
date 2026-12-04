@@ -39,7 +39,7 @@ var Committed = Baseline{
 		"structtags.test":        0,
 		"stringliterals.nontest": 1,
 		"stringliterals.test":    28,
-		"longcommentgroups":      1607,
+		"longcommentgroups":      1606,
 	},
-	CommentBytes: 11507407,
+	CommentBytes: 11507305,
 }

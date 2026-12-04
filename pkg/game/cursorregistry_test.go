@@ -24,6 +24,15 @@ import (
 	"againrom/pkg/vfs"
 )
 
+// decodeCursor256Frames is the cursor picture path over the bytes of a .256 sheet.
+func decodeCursor256Frames(path string, raw []byte) ([]*image.RGBA, error) {
+	sheet, err := decodeInstallSheet(path, raw, sheetKind256)
+	if err != nil {
+		return nil, err
+	}
+	return cursorPictures(sheet)
+}
+
 func regGraphicsContainers(t *testing.T, files []synth.File) vfsFSCloser {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), GraphicsArchive)

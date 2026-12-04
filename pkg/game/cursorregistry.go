@@ -5,19 +5,17 @@ import (
 	"image"
 
 	"againrom/pkg/base"
-	"againrom/pkg/formats/spr16"
-	"againrom/pkg/formats/spr256"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
 )
 
 // Cursor art and periods use SPR16A-CURSOR-046 and SPR256-CURSOR-046.
 // AI-771 and R2-ENGINE-852 supply each game's hotspots through gameFiles.
-type cursorFormat int
+type cursorFormat = sheetKind
 
 const (
-	cursor16a cursorFormat = iota
-	cursor256
+	cursor16a = sheetKind16A
+	cursor256 = sheetKind256
 )
 
 // cursorRegistration names one art sheet and animation period.
@@ -145,65 +143,19 @@ func loadCursorArt(src terrain.EntrySource, games ...base.Game) cursorArt {
 // error comes back unwrapped, naming the address; a decode error is wrapped
 // with it.
 func loadCursorSlot(src terrain.EntrySource, reg cursorRegistration) ([]*image.RGBA, error) {
-	path := graphicsPrefix + reg.path
-	b, err := src.ReadFile(path)
+	sheet, err := readInstallSheet(src, graphicsPrefix+reg.path, reg.format)
 	if err != nil {
 		return nil, err
 	}
-	switch reg.format {
-	case cursor16a:
-		return decodeCursor16AFrames(path, b)
-	case cursor256:
-		return decodeCursor256Frames(path, b)
-	}
-	return nil, fmt.Errorf("%s: unhandled format", path)
+	return cursorPictures(sheet)
 }
 
-// decodeCursor16AFrames decodes every frame of a .16a cursor sheet to a
-// premultiplied picture through the one .16a frame converter. THE PALETTE IS
-// DECLARED PRESENT: the container's trailer carries a has-palette flag set on
-// every palette-bearing sheet in the archive, and every cursor sheet is one. A
-// zero-area frame is refused: it would draw nothing, indistinguishable at the
-// draw from a missing mode.
-func decodeCursor16AFrames(path string, b []byte) ([]*image.RGBA, error) {
-	sprite, err := spr16.DecodeA(b, true)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+// cursorPictures is every frame of a cursor sheet as a picture. A .256 sheet
+// is drawn through its own palette and is refused without one.
+func cursorPictures(sheet *installSheet) ([]*image.RGBA, error) {
+	table := sheet.ownTable()
+	if sheet.b != nil && table == nil {
+		return nil, fmt.Errorf("%s: no palette", sheet.addr)
 	}
-	if len(sprite.Frames) == 0 {
-		return nil, fmt.Errorf("%s holds no frames", path)
-	}
-	out := make([]*image.RGBA, len(sprite.Frames))
-	for i, f := range sprite.Frames {
-		if f.Width <= 0 || f.Height <= 0 {
-			return nil, fmt.Errorf("%s frame %d is %dx%d and would draw nothing", path, i, f.Width, f.Height)
-		}
-		out[i] = f.RGBA(sprite.Palette)
-	}
-	return out, nil
-}
-
-// decodeCursor256Frames decodes every frame of a .256 cursor sheet through the
-// sheet's own palette and the one .256 frame converter: a pixel is opaque at
-// its entry or a hole. A sheet without a palette is refused.
-func decodeCursor256Frames(path string, b []byte) ([]*image.RGBA, error) {
-	sprite, err := spr256.Decode(b)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	table, ok := sprite.Table()
-	if !ok {
-		return nil, fmt.Errorf("%s: no palette", path)
-	}
-	if len(sprite.Frames) == 0 {
-		return nil, fmt.Errorf("%s holds no frames", path)
-	}
-	out := make([]*image.RGBA, len(sprite.Frames))
-	for i, f := range sprite.Frames {
-		if f.Width <= 0 || f.Height <= 0 {
-			return nil, fmt.Errorf("%s frame %d is %dx%d and would draw nothing", path, i, f.Width, f.Height)
-		}
-		out[i] = f.RGBA(table)
-	}
-	return out, nil
+	return sheet.pictures(table)
 }

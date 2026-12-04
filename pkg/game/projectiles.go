@@ -11,7 +11,6 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/pal"
-	"againrom/pkg/formats/spr16"
 	"againrom/pkg/formats/spr256"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
@@ -365,27 +364,36 @@ func effectClock(game rules.SpellGame, picture int32) terrain.EffectClock {
 // THE BLEND IS the one .16a frame converter's (spr16.FrameA.Colors), the same
 // resolution the attack pointer and the inventory icon take.
 func effectFrames(src terrain.EntrySource, addr string) []*terrain.EffectFrame {
-	b, err := src.ReadFile(addr)
+	return loadEffectFrames(src, addr, sheetKind16A, false, nil)
+}
+
+// loadEffectFrames is the one effect sheet reader: every frame of the sheet at
+// addr, or nil when it cannot be built. A failure is never reported.
+func loadEffectFrames(src entrySource, addr string, kind sheetKind, shared bool, sharedTable *[256]color.RGBA) []*terrain.EffectFrame {
+	sheet, err := readInstallSheet(src, addr, kind)
 	if err != nil {
 		return nil
 	}
-	return effectSheetFrames(b)
+	return sheetEffectFrames(sheet, shared, sharedTable)
+}
+
+// sheetEffectFrames resolves a decoded sheet's frames through the shared table
+// when shared is set and through the sheet's own otherwise.
+func sheetEffectFrames(sheet *installSheet, shared bool, sharedTable *[256]color.RGBA) []*terrain.EffectFrame {
+	table := sheet.ownTable()
+	if shared {
+		table = sharedTable
+	}
+	return sheet.effectFrames(table)
 }
 
 // effectSheetFrames is effectFrames over the bytes of a sheet.
 func effectSheetFrames(b []byte) []*terrain.EffectFrame {
-	sprite, err := spr16.DecodeA(b, true)
-	if err != nil || sprite == nil || len(sprite.Palette) == 0 {
+	sheet, err := decodeInstallSheet("", b, sheetKind16A)
+	if err != nil {
 		return nil
 	}
-	out := make([]*terrain.EffectFrame, 0, len(sprite.Frames))
-	for _, f := range sprite.Frames {
-		out = append(out, &terrain.EffectFrame{Width: f.Width, Height: f.Height, Pixels: f.Colors(sprite.Palette)})
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
+	return sheetEffectFrames(sheet, false, nil)
 }
 
 // projectileTableEntry is the shared colour table a .256 row with Palette 0
@@ -418,11 +426,7 @@ func sharedProjectileTable(src terrain.EntrySource) *[256]color.RGBA {
 // table's tint and the "b" sibling sheet are not applied: which shade level
 // the engine passes is not published (DIV-1454).
 func indexedEffectFrames(src terrain.EntrySource, addr string, shared bool, sharedTable *[256]color.RGBA) []*terrain.EffectFrame {
-	b, err := src.ReadFile(addr)
-	if err != nil {
-		return nil
-	}
-	return indexedSheetFrames(b, shared, sharedTable)
+	return loadEffectFrames(src, addr, sheetKind256, shared, sharedTable)
 }
 
 // effectSheetCheck is the projectile loader's test of a mod's sheet read as
@@ -433,8 +437,8 @@ func effectSheetCheck(a16 bool) func([]byte) error {
 		read := false
 		if a16 {
 			read = len(effectSheetFrames(b)) > 0
-		} else if sprite, err := spr256.Decode(b); err == nil {
-			read = len(sprite.Frames) > 0
+		} else if sheet, err := decodeInstallSheet("", b, sheetKind256); err == nil {
+			read = sheet.count() > 0
 		}
 		if !read {
 			return wordErr("editor.spells.err.sheet")
@@ -445,23 +449,9 @@ func effectSheetCheck(a16 bool) func([]byte) error {
 
 // indexedSheetFrames is indexedEffectFrames over the bytes of a sheet.
 func indexedSheetFrames(b []byte, shared bool, sharedTable *[256]color.RGBA) []*terrain.EffectFrame {
-	sprite, err := spr256.Decode(b)
+	sheet, err := decodeInstallSheet("", b, sheetKind256)
 	if err != nil {
 		return nil
 	}
-	table := sharedTable
-	if !shared {
-		table, _ = sprite.Table()
-	}
-	if table == nil {
-		return nil
-	}
-	out := make([]*terrain.EffectFrame, 0, len(sprite.Frames))
-	for _, f := range sprite.Frames {
-		out = append(out, &terrain.EffectFrame{Width: f.Width, Height: f.Height, Pixels: f.Colors(table)})
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
+	return sheetEffectFrames(sheet, shared, sharedTable)
 }
