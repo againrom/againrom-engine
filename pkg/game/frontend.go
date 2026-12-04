@@ -1300,7 +1300,7 @@ func (f *FrontEnd) loadMap(index int) (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.M
 	// and the mod groups' minimap colours, in that order, and none of the
 	// words, dialog frame or pane filler a mission viewer receives. The readout
 	// is off in the game; F1 brings it back.
-	pickerArtSource{in: &f.InstallResources, pr: &f.Presentation}.resolve().apply(mv.Viewer)
+	viewerArtSource{in: &f.InstallResources, pr: &f.Presentation, scope: pickerScope}.resolve().apply(mv.Viewer)
 	// A nil SoundBank is lawful: the viewer then plays nothing.
 	audio := f.runtimeAudio()
 	audio.attach(mv.Viewer)

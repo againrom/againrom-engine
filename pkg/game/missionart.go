@@ -19,6 +19,7 @@ import (
 // A nil member is the ordinary case for an install whose art would not read:
 // the viewer then draws its own authored mark, or nothing, exactly as before.
 type viewerArt struct {
+	scope                         artScope
 	words                         ui.Words
 	dialogFrame                   *ui.MenuPanelArt
 	font                          *text.Font
@@ -38,22 +39,36 @@ type viewerArt struct {
 	minimapPaint                  *ui.MinimapPaint
 }
 
+// artScope is what differs between viewers; the zero value is a mission
+// viewer. A picker map has no words, frame, tip dress or pane filler, and only
+// the groups' minimap colours: the flow gives it the crystal.
+type artScope struct {
+	bare     bool
+	cardRole fontRole
+	noLookup bool
+}
+
+var pickerScope = artScope{bare: true, cardRole: fontTip, noLookup: true}
+
 // viewerArtSource resolves a viewer's art from the install and the
-// presentation's first-use caches. It holds the two components and nothing
-// else.
+// presentation's first-use caches.
 type viewerArtSource struct {
-	in *InstallResources
-	pr *Presentation
-	pc *PersistenceContext
+	in    *InstallResources
+	pr    *Presentation
+	pc    *PersistenceContext
+	scope artScope
 }
 
 // resolve reads the art a mission viewer needs from the install and warms the
 // presentation's caches.
 func (s viewerArtSource) resolve() viewerArt {
-	art := viewerArt{words: s.in.Words, dialogFrame: s.pr.gameMenuArt(s.in)}
-	art.minimapPaint = missionMinimapPaint(s.in)
+	art := viewerArt{scope: s.scope}
+	if !s.scope.bare {
+		art.words, art.dialogFrame = s.in.Words, s.pr.gameMenuArt(s.in)
+	}
+	art.minimapPaint = missionMinimapPaint(s.in, !s.scope.noLookup)
 	art.font = s.in.Font.Value()
-	art.cardFont = s.in.missionCardFont()
+	art.cardFont = s.in.presentationFont(s.scope.cardRole, true)
 	art.preserveCreatureSkillsHeading = !s.in.profile().CreatureResistanceHeading()
 	art.castNeedsSight = s.in.profile().CastNeedsSight()
 	art.attackPointer = s.in.AttackPointer.Value()
@@ -62,8 +77,11 @@ func (s viewerArtSource) resolve() viewerArt {
 	panes := s.pr.characterPanes(s.in)
 	art.paneFigure, art.paneStats = panes.Figure, panes.Stats
 	art.paneCorners = s.pr.characterPaneCorners(s.in)
-	art.paneFiller = s.pr.characterPaneFiller(s.in)
 	art.sackFrames, art.sackBoundaries = s.in.SackFrames, s.in.SackBoundaries
+	if s.scope.bare {
+		return art
+	}
+	art.paneFiller = s.pr.characterPaneFiller(s.in)
 	art.missionTip = ui.MissionTipDress{
 		Art:         s.pr.tipArt(s.in),
 		Font:        s.in.tipFont(),
@@ -84,65 +102,10 @@ func (s viewerArtSource) resolve() viewerArt {
 // apply dresses a viewer with the resolved art and turns its debug readout
 // off, which the game does and the standalone developer viewer does not.
 func (a viewerArt) apply(v *ui.Viewer) {
-	v.SetWords(a.words)
-	v.SetDialogFrame(a.dialogFrame)
-	v.SetFont(a.font)
-	v.SetCardFont(a.cardFont)
-	v.ShowReadout(false)
-	v.SetAttackPointer(a.attackPointer)
-	v.SetCommandPanelArt(a.commandPanel)
-	v.SetBottomHUDArt(a.bottomHUD)
-	v.SetCharacterPaneArt(a.paneFigure, a.paneStats, a.paneCorners)
-	v.SetCharacterPaneFillerArt(a.paneFiller)
-	v.SetSackFrames(a.sackFrames)
-	v.SetSackBoundaries(a.sackBoundaries)
-	v.SetMissionTipDress(a.missionTip)
-	v.SetMinimapPaint(a.minimapPaint)
-	v.SetPreserveCreatureSkillsHeading(a.preserveCreatureSkillsHeading)
-	v.SetCastNeedsSight(a.castNeedsSight)
-}
-
-// pickerArt is the art a debug picker map is dressed with: viewerArt without
-// the words, dialog frame and pane filler.
-type pickerArt struct {
-	font                          *text.Font
-	cardFont                      *text.Font
-	preserveCreatureSkillsHeading bool
-	castNeedsSight                bool
-	attackPointer                 *image.RGBA
-	commandPanel                  *ui.CommandPanelArt
-	bottomHUD                     *ui.BottomHUDArt
-	paneFigure                    ui.TownPane
-	paneStats                     ui.TownPane
-	paneCorners                   *ui.CharacterPaneCornerArt
-	sackFrames                    []*terrain.StaticFrame
-	sackBoundaries                []*terrain.StaticFrame
-	minimapPaint                  *ui.MinimapPaint
-}
-
-// pickerArtSource resolves a picker map's art.
-type pickerArtSource struct {
-	in *InstallResources
-	pr *Presentation
-}
-
-func (s pickerArtSource) resolve() pickerArt {
-	art := pickerArt{font: s.in.Font.Value(), cardFont: s.in.tipFont()}
-	art.preserveCreatureSkillsHeading = !s.in.profile().CreatureResistanceHeading()
-	art.castNeedsSight = s.in.profile().CastNeedsSight()
-	art.attackPointer = s.in.AttackPointer.Value()
-	art.commandPanel = s.in.CommandPanelArt.Value()
-	art.bottomHUD = s.in.BottomHUDArt.Value()
-	panes := s.pr.characterPanes(s.in)
-	art.paneFigure, art.paneStats = panes.Figure, panes.Stats
-	art.paneCorners = s.pr.characterPaneCorners(s.in)
-	art.sackFrames, art.sackBoundaries = s.in.SackFrames, s.in.SackBoundaries
-	art.minimapPaint = pickerMinimapPaint(s.in)
-	return art
-}
-
-// apply dresses a picker viewer and turns its debug readout off.
-func (a pickerArt) apply(v *ui.Viewer) {
+	if !a.scope.bare {
+		v.SetWords(a.words)
+		v.SetDialogFrame(a.dialogFrame)
+	}
 	v.SetFont(a.font)
 	v.SetCardFont(a.cardFont)
 	v.ShowReadout(false)
@@ -152,6 +115,10 @@ func (a pickerArt) apply(v *ui.Viewer) {
 	v.SetCharacterPaneArt(a.paneFigure, a.paneStats, a.paneCorners)
 	v.SetSackFrames(a.sackFrames)
 	v.SetSackBoundaries(a.sackBoundaries)
+	if !a.scope.bare {
+		v.SetCharacterPaneFillerArt(a.paneFiller)
+		v.SetMissionTipDress(a.missionTip)
+	}
 	v.SetMinimapPaint(a.minimapPaint)
 	v.SetPreserveCreatureSkillsHeading(a.preserveCreatureSkillsHeading)
 	v.SetCastNeedsSight(a.castNeedsSight)
@@ -166,12 +133,16 @@ const minimapShadeEntry = 164
 // missionMinimapPaint is the minimap data a viewer is dressed with: the
 // edition's lookup and owner shades when its install has them, and the mod
 // groups' colours. Nil when there is neither; a paint without the lookup
-// keeps the symbolic picture and still colours the mod groups.
-func missionMinimapPaint(in *InstallResources) *ui.MinimapPaint {
+// keeps the symbolic picture and still colours the mod groups. Without
+// withLookup the lookup is not read.
+func missionMinimapPaint(in *InstallResources, withLookup bool) *ui.MinimapPaint {
 	if in == nil {
 		return nil
 	}
-	p := missionMinimapLookup(in)
+	var p *ui.MinimapPaint
+	if withLookup {
+		p = missionMinimapLookup(in)
+	}
 	if p == nil {
 		p = &ui.MinimapPaint{}
 	}
@@ -210,16 +181,4 @@ func missionMinimapLookup(in *InstallResources) *ui.MinimapPaint {
 		p.OwnerShades[k] = color.RGBA{R: c.R, G: c.G, B: c.B, A: 0xff}
 	}
 	return p
-}
-
-// pickerMinimapPaint is a picker map's minimap data: only the mod groups'
-// colours, from the same paint a mission viewer takes. The flow gives a picker
-// map the crystal, so a paint with the lookup would turn its picture into the
-// installed one.
-func pickerMinimapPaint(in *InstallResources) *ui.MinimapPaint {
-	p := missionMinimapPaint(in)
-	if p == nil || p.GroupColours == ([32]color.RGBA{}) {
-		return nil
-	}
-	return &ui.MinimapPaint{GroupColours: p.GroupColours}
 }

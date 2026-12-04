@@ -247,33 +247,44 @@ func (f *FrontEnd) tipFont() *text.Font {
 	return f.InstallResources.tipFont()
 }
 
-// tipFont is the font tip and card panels draw in: the generation screen's
-// text font when its description says the tips draw in it, else the
-// install's.
-func (in *InstallResources) tipFont() *text.Font {
-	if a := in.ChargenAssets; a != nil && a.Presentation != nil && a.Presentation.TipFont != nil {
-		return a.Presentation.TipFont
+// fontRole names which of the generation screen's fonts a widget draws in.
+type fontRole int
+
+const (
+	// fontCard is the text font of the card, column and price texts.
+	fontCard fontRole = iota
+	// fontTip is the tip and card panels' font.
+	fontTip
+)
+
+// presentationFont is the generation screen's font for a role. Without one it
+// is the install's font when fallback is set, else nil.
+func (in *InstallResources) presentationFont(role fontRole, fallback bool) *text.Font {
+	if a := in.ChargenAssets; a != nil && a.Presentation != nil {
+		f := a.Presentation.Font
+		if role == fontTip {
+			f = a.Presentation.TipFont
+		}
+		if f != nil {
+			return f
+		}
+	}
+	if !fallback {
+		return nil
 	}
 	return in.Font.Value()
 }
 
-// missionCardFont is the font the mission screen's character card and
-// column texts draw in: the generation screen's text font, in which both
-// originals draw the statistics sheet (R2-ASSET-148) and a shop cell's price
-// (R2-ENGINE-713), else the install's.
-func (in *InstallResources) missionCardFont() *text.Font {
-	if a := in.ChargenAssets; a != nil && a.Presentation != nil && a.Presentation.Font != nil {
-		return a.Presentation.Font
-	}
-	return in.Font.Value()
-}
+func (in *InstallResources) tipFont() *text.Font { return in.presentationFont(fontTip, true) }
+
+func (in *InstallResources) missionCardFont() *text.Font { return in.presentationFont(fontCard, true) }
 
 // hoverStyle is the generator description's hover style, which every hover
 // box of the game draws in, and the text font it names; nil where the
 // description names none or the generator did not load.
 func (in *InstallResources) hoverStyle() (*ui.GeneratorHover, *text.Font) {
 	if a := in.ChargenAssets; a != nil && a.Presentation != nil && a.Presentation.Layout != nil {
-		return a.Presentation.Layout.Hover, a.Presentation.Font
+		return a.Presentation.Layout.Hover, in.presentationFont(fontCard, false)
 	}
 	return nil, nil
 }

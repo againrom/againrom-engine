@@ -35,7 +35,7 @@ func TestBothGamesPaintTheMinimapFromTheirLookup(t *testing.T) {
 			Archives: &Archives{Containers: fsys, Base: base.Match{Profile: base.Profile{Game: g}}},
 			Units:    units,
 		}
-		p := missionMinimapPaint(in)
+		p := missionMinimapPaint(in, true)
 		if p == nil || p.Colours == nil {
 			t.Fatalf("%s: no minimap paint from the install's lookup", g)
 		}

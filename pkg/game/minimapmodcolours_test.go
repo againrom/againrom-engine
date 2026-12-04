@@ -20,7 +20,7 @@ func TestModGroupColoursReachAViewerWithNoPaintData(t *testing.T) {
 		{Group: 21},
 	}}
 	in := &InstallResources{Table: table}
-	p := missionMinimapPaint(in)
+	p := missionMinimapPaint(in, true)
 	if p == nil || p.Colours != nil {
 		t.Fatalf("paint %+v, want a paint with no lookup", p)
 	}
@@ -30,12 +30,12 @@ func TestModGroupColoursReachAViewerWithNoPaintData(t *testing.T) {
 	if p.GroupColours[21] != (color.RGBA{}) {
 		t.Errorf("a row without a colour and no lookup: %v, want none", p.GroupColours[21])
 	}
-	picker := pickerMinimapPaint(in)
+	picker := missionMinimapPaint(in, false)
 	if picker == nil || picker.Colours != nil || picker.GroupColours != p.GroupColours {
 		t.Fatalf("picker paint %+v, want only the group colours %v", picker, p.GroupColours)
 	}
 	empty := &InstallResources{Table: &mapload.Table{}}
-	if missionMinimapPaint(empty) != nil || pickerMinimapPaint(empty) != nil {
+	if missionMinimapPaint(empty, true) != nil || missionMinimapPaint(empty, false) != nil {
 		t.Error("loss control: a table with no mod terrain produced a paint")
 	}
 }

@@ -117,7 +117,7 @@ func TestReleaseMissionMinimapPaintsTheInstalledPicture(t *testing.T) {
 	// installed paint.
 	f.live.view.SetMinimapPaint(nil)
 	symbolic, _, err := app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartMinimap})
-	f.live.view.SetMinimapPaint(missionMinimapPaint(&f.InstallResources))
+	f.live.view.SetMinimapPaint(missionMinimapPaint(&f.InstallResources, true))
 	if err != nil {
 		t.Fatal(err)
 	}
