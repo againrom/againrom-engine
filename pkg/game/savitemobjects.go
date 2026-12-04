@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"bytes"
 	"cmp"
 	"errors"
@@ -193,7 +194,7 @@ func savedSpellRecord(r *sav.DocumentRecordData) (sim.SavedSpellObject, error) {
 
 func savedEffectRecord(r *sav.DocumentRecordData) (sim.SavedEffectObject, error) {
 	var out sim.SavedEffectObject
-	if r.Class != "Effect" {
+	if r.Class != savedclass.EffectName {
 		return out, fmt.Errorf("saved SAV Item child is not Effect")
 	}
 	var err error
@@ -657,7 +658,7 @@ func cloneSavedItemBindings(src *SnapshotSAVObjectBindings, doc *sav.DocumentDat
 		in    []SnapshotSAVObjectBinding
 		dst   *[]SnapshotSAVObjectBinding
 		class string
-	}{{src.Items, &out.Items, "Item"}, {src.Effects, &out.Effects, "Effect"}, {src.Spells, &out.Spells, "Spell"}} {
+	}{{src.Items, &out.Items, "Item"}, {src.Effects, &out.Effects, savedclass.EffectName}, {src.Spells, &out.Spells, "Spell"}} {
 		if len(group.in) > sim.MaxSavedObjects {
 			return fmt.Errorf("saved SAV child metadata exceeds bounds")
 		}

@@ -1,8 +1,10 @@
 package sim
 
+import "againrom/pkg/savedclass"
+
 // SavedEffect holds ordinary Effect fields and the frozen direct-damage block.
 type SavedEffect struct {
-	Class string // savedClassEffect or savedClassDirectDamage.
+	Class string // savedclass.EffectName or savedclass.DirectDamageName.
 
 	E3C, E3D uint8
 	E40      uint32
@@ -13,56 +15,18 @@ type SavedEffect struct {
 	DirectDamage [24]byte
 }
 
-// Class names are written bytes.
-const (
-	savedClassEffect       = "Effect"
-	savedClassDirectDamage = "Effect_DirectDamage"
-	savedClassSpell        = "SpellEffect"
-	savedClassPoint        = "PointEffect"
-	savedClassArea         = "AreaEffect"
-	savedClassTransport    = "SpellTransport"
-)
-
-type savedClassTag struct {
-	Name string
-	Tag  byte
-}
-
-var (
-	savedEffectClassTags = []savedClassTag{{savedClassEffect, 0}, {savedClassDirectDamage, 1}}
-	savedSpellClassTags  = []savedClassTag{{savedClassSpell, 0}, {savedClassPoint, 1}, {savedClassArea, 2}, {savedClassTransport, 3}}
-)
-
-func savedClassTagOf(table []savedClassTag, name string) (byte, bool) {
-	for _, c := range table {
-		if c.Name == name {
-			return c.Tag, true
-		}
-	}
-	return 0, false
-}
-
-func savedClassOfTag(table []savedClassTag, tag byte) (string, bool) {
-	for _, c := range table {
-		if c.Tag == tag {
-			return c.Name, true
-		}
-	}
-	return "", false
-}
-
 func (e *SavedEffect) IsPlain() bool {
-	return e != nil && e.Class == savedClassEffect
+	return e != nil && e.Class == savedclass.EffectName
 }
 
 // IsDirectDamage reports the frozen direct-damage payload class.
 func (e *SavedEffect) IsDirectDamage() bool {
-	return e != nil && e.Class == savedClassDirectDamage
+	return e != nil && e.Class == savedclass.DirectDamageName
 }
 
-func (e SavedSpellEffect) IsPoint() bool     { return e.Class == savedClassPoint }
-func (e SavedSpellEffect) IsArea() bool      { return e.Class == savedClassArea }
-func (e SavedSpellEffect) IsTransport() bool { return e.Class == savedClassTransport }
+func (e SavedSpellEffect) IsPoint() bool     { return e.Class == savedclass.PointEffectName }
+func (e SavedSpellEffect) IsArea() bool      { return e.Class == savedclass.AreaEffectName }
+func (e SavedSpellEffect) IsTransport() bool { return e.Class == savedclass.SpellTransportName }
 
 // SavedSpellEffect retains the historical typed wire shape. SavedSpellGraph
 // owns executable node identity; the game Document retains untouched Token fields.

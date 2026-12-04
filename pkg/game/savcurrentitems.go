@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"cmp"
 	"encoding/binary"
 	"encoding/json"
@@ -913,7 +914,7 @@ func currentUnreachableItems(doc sav.DocumentData, retiredSacks map[uint16]bool)
 			return nil, fmt.Errorf("current graph retains retired Sack node %d", i+1)
 		}
 		if !seen[uint16(i+1)] {
-			if !savedItemClass(r.Class) && r.Class != "Effect" && r.Class != "Spell" && !(r.Class == "Sack" && retiredSacks[uint16(i+1)]) {
+			if !savedItemClass(r.Class) && r.Class != savedclass.EffectName && r.Class != "Spell" && !(r.Class == "Sack" && retiredSacks[uint16(i+1)]) {
 				return nil, fmt.Errorf("current graph lost %s node %d", r.Class, i+1)
 			}
 			retired = append(retired, uint16(i+1))

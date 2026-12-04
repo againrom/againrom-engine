@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/savedclass"
+
 // A prepared effect keeps its power, rule and destination while its own clock
 // runs. It owns no renderer object (MAGIC-DELIVERY-170). Target/source lifetime
 // and the cell-centre metric are the bounded native policy in DIV-1271.
@@ -151,7 +153,7 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 			if ci := indexOfEntity(w.entities, d.Caster); d.HasCaster && ci >= 0 {
 				base, spread := sacrificeDamage(w.entities[ci], uint16(d.Power))
 				if base != 0 || spread != 0 {
-					v.Payload = SavedEffect{Class: savedClassDirectDamage, E0C: uint8(d.Rule.ID)}
+					v.Payload = SavedEffect{Class: savedclass.DirectDamageName, E0C: uint8(d.Rule.ID)}
 					v.Payload.DirectDamage[19], v.Payload.DirectDamage[20], v.Payload.DirectDamage[21] = uint8(base), uint8(spread), d.Rule.School
 				}
 			}

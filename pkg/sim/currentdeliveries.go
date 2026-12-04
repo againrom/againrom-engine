@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"againrom/pkg/savedclass"
 	"fmt"
 	"slices"
 )
@@ -155,7 +156,7 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 			}
 		}
 		if d.AtCell && p.DerivedArea && d.Current != nil && !areaRow(w.spellArm(child.Spell)).sacrifice {
-			expected := SavedEffect{Class: savedClassEffect, E0C: uint8(child.Spell)}
+			expected := SavedEffect{Class: savedclass.EffectName, E0C: uint8(child.Spell)}
 			probe := cellEffect{Spell: child.Spell, Power: uint16(d.Power)}
 			expected = areaSavePayload(&n, probe, baseRule)
 			if !spellDamageExceedsPayload(n.spellRow(), n.rules, baseRule, d.Power) && d.Current.Radius == baseRule.Radius && d.Current.Payload == expected {

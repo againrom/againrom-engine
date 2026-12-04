@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -22,7 +23,7 @@ func currentSpellToken(doc *sav.DocumentData, identity uint32, spell uint16, key
 func currentSpellPayload(p sim.SavedEffect, token sim.SavedObjectToken) sav.DocumentRecordData {
 	r := savedCurrentEffectRecord(sim.SavedEffectObject{Token: token, E0C: p.E0C, Value: sim.ItemEffect{Kind: p.E3C, Mode: p.E3D, Operand: p.E40}})
 	r.Class = p.Class
-	if p.Class == "Effect_DirectDamage" {
+	if p.Class == savedclass.DirectDamageName {
 		r.Raw = append(r.Raw, sav.DocumentRawData{Name: "EDD48", Bytes: slices.Clone(p.DirectDamage[:])})
 	}
 	return r
@@ -67,7 +68,7 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 		a := d.Area
 		t := currentSpellToken(doc, keys[3*i], 0, uint16(d.FromX)|uint16(d.FromY)<<8)
 		t.T0E = 0
-		root := savedObjectRecord("SpellTransport", &t)
+		root := savedObjectRecord(savedclass.SpellTransportName, &t)
 		savedObjectSetValue(&root, "SE40", 0)
 		if d.TransportStopped {
 			savedObjectSetValue(&root, "SE40", 1)
@@ -75,9 +76,9 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 		savedObjectSetValue(&root, "SE41", 1)
 		savedObjectSetValue(&root, "ST4C", uint32(d.Remaining))
 		t = currentSpellToken(doc, keys[3*i+1], a.Spell, a.Key)
-		class := "PointEffect"
+		class := savedclass.PointEffectName
 		if d.AtCell {
-			class = "AreaEffect"
+			class = savedclass.AreaEffectName
 			if a.Mode == sim.AreaModeCloud {
 				t.T08 = 1
 			} else if a.Mode == sim.AreaModeRing {
@@ -170,7 +171,7 @@ func restoreCurrentSpellDeliveries(ms *Mission, rows []currentNativeDelivery) er
 		}
 		id := uint32(at + 1)
 		child := id
-		if graph.Nodes[at].Value.Class == "SpellTransport" {
+		if graph.Nodes[at].Value.Class == savedclass.SpellTransportName {
 			child = graph.Nodes[at].Primary
 			if child == 0 {
 				child = graph.Nodes[at].Fallback

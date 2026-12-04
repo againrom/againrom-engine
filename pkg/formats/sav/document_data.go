@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/savedclass"
 	"bytes"
 	"fmt"
 	"reflect"
@@ -1104,7 +1105,7 @@ func validateDocumentRoots(data DocumentData) error {
 				return fmt.Errorf("sav: document block keys are not strictly ordered")
 			}
 		}
-		lists = append(lists, rootList{w.Buildings, "Building", false}, rootList{w.Effects, "SpellEffect", false}, rootList{w.Sacks, "Sack", false}, rootList{w.Extra, "Token", false})
+		lists = append(lists, rootList{w.Buildings, "Building", false}, rootList{w.Effects, savedclass.SpellEffectName, false}, rootList{w.Sacks, "Sack", false}, rootList{w.Extra, "Token", false})
 	}
 	for _, list := range lists {
 		for _, id := range list.ids {

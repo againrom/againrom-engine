@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"fmt"
 	"slices"
 
@@ -72,7 +73,7 @@ func checkCityEquipmentGraph(g *sav.CityEquipmentGraph, p mapload.PartyMember) e
 	}
 	doc := sav.DocumentData{Objects: g.Objects}
 	for i := range g.Objects {
-		if g.Objects[i].Class == "Effect" {
+		if g.Objects[i].Class == savedclass.EffectName {
 			value, err := savedStructureValue(&g.Objects[i], "E0C")
 			if err != nil || value != 0 {
 				return fmt.Errorf("city current worn set has unsupported Effect lifetime")
@@ -251,7 +252,7 @@ func checkCityItemGraph(g *sav.CityItemGraph, p mapload.PartyMember) error {
 	}
 	doc := sav.DocumentData{Objects: g.Objects}
 	for i := range g.Objects {
-		if g.Objects[i].Class == "Effect" {
+		if g.Objects[i].Class == savedclass.EffectName {
 			value, err := savedStructureValue(&g.Objects[i], "E0C")
 			if err != nil || value != 0 {
 				return fmt.Errorf("city current pack has unsupported Effect lifetime")

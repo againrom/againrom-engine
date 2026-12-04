@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/json"
 	"fmt"
 
@@ -48,7 +49,7 @@ func finalizeCurrentObjectIdentityAbsence(doc *sav.DocumentData) error {
 			return fmt.Errorf("current identity absence has no ordinary object")
 		}
 		r := &doc.Objects[row.Object-1]
-		if row.Kind == 1 && !savedItemClass(r.Class) || row.Kind == 2 && r.Class != "Effect" || row.Kind == 3 && r.Class != "Spell" || row.Kind == 4 && r.Class != "Sack" {
+		if row.Kind == 1 && !savedItemClass(r.Class) || row.Kind == 2 && r.Class != savedclass.EffectName || row.Kind == 3 && r.Class != "Spell" || row.Kind == 4 && r.Class != "Sack" {
 			return fmt.Errorf("current identity absence has a different ordinary class")
 		}
 		field := "Identity"

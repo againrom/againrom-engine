@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
 	"slices"
@@ -362,7 +363,7 @@ var secondFormHolders = []savedFormHolder{
 	{class: "Player", field: "Raw10", site: holderRawBlock, block: secondPlayerRaw},
 	// An Effect holds the constructor's +0xe = 0 (R2-ENGINE-403); an Item
 	// constructor stores none, and the originals hold 0 in most.
-	{class: "Effect", field: "T0E", site: holderValue, value: holderConstant(0)},
+	{class: savedclass.EffectName, field: "T0E", site: holderValue, value: holderConstant(0)},
 	// A loaded piece takes its own word back below.
 	{class: "Armor", field: "T0E", site: holderValue, value: holderConstant(0)},
 	{class: "Weapon", field: "T0E", site: holderValue, value: holderConstant(0)},

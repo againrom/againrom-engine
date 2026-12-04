@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/savedclass"
 	"fmt"
 
 	"againrom/pkg/scriptprofile"
@@ -276,7 +277,7 @@ func secondProgrammes() map[string][]step {
 			effect[i].Kind = KindU16
 		}
 	}
-	out["Effect"] = []step{{op: stpClass, class: "Token"}, {op: stpRun, members: effect}}
+	out[savedclass.EffectName] = []step{{op: stpClass, class: "Token"}, {op: stpRun, members: effect}}
 	out["Unit"] = unitProgramme(Member{Name: "URaw184", Kind: KindRaw, Len: 184})
 	out["Humanoid"] = humanoidProgramme(false)
 	out["Player"] = []step{

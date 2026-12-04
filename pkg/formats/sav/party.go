@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/savedclass"
 	"errors"
 	"fmt"
 )
@@ -500,7 +501,7 @@ func piece(r *Record) Piece {
 		// every subtype opens with), so the diverted value is real, not
 		// fabricated — it is the reason for the class, not the state, that is
 		// Unknown.
-		if effect.Class != "Effect" || state != 0 {
+		if effect.Class != savedclass.EffectName || state != 0 {
 			p.UnsupportedEffectStates = append(p.UnsupportedEffectStates, state)
 			continue
 		}

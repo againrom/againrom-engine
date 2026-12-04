@@ -1,6 +1,9 @@
 package sav
 
-import "fmt"
+import (
+	"againrom/pkg/savedclass"
+	"fmt"
+)
 
 // A CLASS LAYOUT IS A TABLE THIS PACKAGE'S DECODER IS DRIVEN BY, and not a hole
 // an opaque byte slice sits in.
@@ -277,7 +280,7 @@ var Classes = map[string]Class{
 	// stepping 44 lands back inside the enclosing record and never on a tag.
 	// The length is right and the chain is impossible; those are two facts and
 	// this row now carries both.
-	"Effect": {Name: "Effect", Head: true, Members: effectMembers, Extent: 7},
+	savedclass.EffectName: {Name: savedclass.EffectName, Head: true, Members: effectMembers, Extent: 7},
 	// Read, and decoded here as far as its own straight run goes. Its tail —
 	// a counted list of group records and 32 raw bytes — is not, because a
 	// group record embeds an object at +0x4c whose class is unread.
@@ -326,15 +329,15 @@ var Classes = map[string]Class{
 	// own references with the same skipped-index idiom `Humanoid` uses.
 	"Spellbook": {Name: "Spellbook", Extent: ExtentComputable},
 	// The two array classes the Diary embeds.
-	"CDWordArray":   {Name: "CDWordArray", Extent: ExtentComputable},
-	"CWordArray":    {Name: "CWordArray", Extent: ExtentComputable},
-	"TableLine":     {Name: "TableLine", Extent: ExtentUnread},
-	"Token":         {Name: "Token", Head: true, Extent: 0},
-	"VirtualCaster": {Name: "VirtualCaster", Head: true, Extent: ExtentUnread},
-	"SpellEffect":   {Name: "SpellEffect", Head: true, Extent: ExtentUnread},
-	"PointEffect":   {Name: "PointEffect", Head: true, Base: "SpellEffect", Extent: ExtentUnread},
-	"AreaEffect":    {Name: "AreaEffect", Head: true, Base: "SpellEffect", Extent: ExtentUnread},
-	"SpellTransport": {Name: "SpellTransport", Head: true, Base: "SpellEffect",
+	"CDWordArray":              {Name: "CDWordArray", Extent: ExtentComputable},
+	"CWordArray":               {Name: "CWordArray", Extent: ExtentComputable},
+	"TableLine":                {Name: "TableLine", Extent: ExtentUnread},
+	"Token":                    {Name: "Token", Head: true, Extent: 0},
+	"VirtualCaster":            {Name: "VirtualCaster", Head: true, Extent: ExtentUnread},
+	savedclass.SpellEffectName: {Name: savedclass.SpellEffectName, Head: true, Extent: ExtentUnread},
+	savedclass.PointEffectName: {Name: savedclass.PointEffectName, Head: true, Base: savedclass.SpellEffectName, Extent: ExtentUnread},
+	savedclass.AreaEffectName:  {Name: savedclass.AreaEffectName, Head: true, Base: savedclass.SpellEffectName, Extent: ExtentUnread},
+	savedclass.SpellTransportName: {Name: savedclass.SpellTransportName, Head: true, Base: savedclass.SpellEffectName,
 		Extent: ExtentUnread},
 	"Outpost": {Name: "Outpost", Head: true, Base: "Building", Extent: ExtentUnread},
 	"Tavern":  {Name: "Tavern", Head: true, Base: "Building", Extent: ExtentUnread},

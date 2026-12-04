@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
 	"reflect"
@@ -28,7 +29,7 @@ func cityItemGraphRoots(g *CityItemGraph) ([]*cityObject, map[uint16]*cityObject
 	objects := make([]*Record, len(g.Objects))
 	for i, r := range g.Objects {
 		switch r.Class {
-		case "Item", "Weapon", "Armor", "Shield", "Effect", "Spell":
+		case "Item", "Weapon", "Armor", "Shield", savedclass.EffectName, "Spell":
 		default:
 			return nil, nil, fmt.Errorf("sav: current city pack contains %s", r.Class)
 		}
@@ -48,7 +49,7 @@ func cityItemGraphRoots(g *CityItemGraph) ([]*cityObject, map[uint16]*cityObject
 		seen[r] = true
 		if class == "Item" {
 			for _, child := range r.RefSlots["Effects"] {
-				if err := visit(child, "Effect"); err != nil {
+				if err := visit(child, savedclass.EffectName); err != nil {
 					return err
 				}
 			}
@@ -127,7 +128,7 @@ func cityEquipmentGraphRoots(g *CityEquipmentGraph) ([12]*cityObject, map[uint16
 	objects := make([]*Record, len(g.Objects))
 	for i, r := range g.Objects {
 		switch r.Class {
-		case "Item", "Weapon", "Armor", "Shield", "Effect", "Spell":
+		case "Item", "Weapon", "Armor", "Shield", savedclass.EffectName, "Spell":
 		default:
 			return empty, nil, fmt.Errorf("sav: current city worn set contains %s", r.Class)
 		}
@@ -147,7 +148,7 @@ func cityEquipmentGraphRoots(g *CityEquipmentGraph) ([12]*cityObject, map[uint16
 		seen[r] = true
 		if class == "Item" {
 			for _, child := range r.RefSlots["Effects"] {
-				if err := visit(child, "Effect"); err != nil {
+				if err := visit(child, savedclass.EffectName); err != nil {
 					return err
 				}
 			}

@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/savedclass"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -114,7 +115,7 @@ func documentFragment(data DocumentFragment, strict bool) (DocumentFragment, []u
 	objects := make([]*Record, len(data.Objects))
 	for i, r := range data.Objects {
 		actor := r.Class == "Unit" || r.Class == "Human" || r.Class == "Humanoid"
-		if actor != (uint16(i+1) == data.Actor) || !actor && r.Class != "Item" && r.Class != "Weapon" && r.Class != "Armor" && r.Class != "Shield" && r.Class != "Effect" && r.Class != "Spell" && r.Class != "Diary" {
+		if actor != (uint16(i+1) == data.Actor) || !actor && r.Class != "Item" && r.Class != "Weapon" && r.Class != "Armor" && r.Class != "Shield" && r.Class != savedclass.EffectName && r.Class != "Spell" && r.Class != "Diary" {
 			return DocumentFragment{}, nil, fmt.Errorf("sav: fragment object %d has invalid class %s", i+1, r.Class)
 		}
 		objects[i] = newRecord(r.Class, 0, uint16(i+1))
@@ -134,7 +135,7 @@ func documentFragment(data DocumentFragment, strict bool) (DocumentFragment, []u
 				case HeldWeaponField, HeldShieldField, WornField, "Inventory":
 					valid = class == "Item" || class == "Weapon" || class == "Armor" || class == "Shield"
 				case "Effects":
-					valid = class == "Effect"
+					valid = class == savedclass.EffectName
 				case "Spells", "WeaponSpell":
 					valid = class == "Spell"
 				case "Diary":

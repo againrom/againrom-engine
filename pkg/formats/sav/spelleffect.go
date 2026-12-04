@@ -1,6 +1,9 @@
 package sav
 
-import "fmt"
+import (
+	"againrom/pkg/savedclass"
+	"fmt"
+)
 
 // SpellEffect is the typed projection of one object in the top-level
 // SpellEffect-list graph (SAV-DOC-053): a bare SpellEffect, or a
@@ -107,19 +110,19 @@ func spellEffectFromRecord(r *Record, depth int) (*SpellEffect, error) {
 	if depth > spellEffectMaxDepth {
 		return nil, fmt.Errorf("sav: SpellEffect nesting past %d at %d", spellEffectMaxDepth, r.Off)
 	}
-	if !groundClass(r.Class, "SpellEffect") {
+	if !groundClass(r.Class, savedclass.SpellEffectName) {
 		return nil, fmt.Errorf("sav: %s is not a SpellEffect reference", r.Class)
 	}
 	s := &SpellEffect{Off: r.Off, Class: r.Class,
 		SE40: uint8(r.value("SE40")), SE41: uint8(r.value("SE41"))}
 	switch r.Class {
-	case "PointEffect":
+	case savedclass.PointEffectName:
 		child, err := effectFromRecord(oneRef(r, "PE48"))
 		if err != nil {
 			return nil, err
 		}
 		s.PE48, s.PE44 = child, r.value("PE44")
-	case "AreaEffect":
+	case savedclass.AreaEffectName:
 		copy(s.AE48[:], r.Raw["AE48"])
 		s.AE4C = uint16(r.value("AE4C"))
 		child, err := effectFromRecord(oneRef(r, "AE44"))
@@ -127,7 +130,7 @@ func spellEffectFromRecord(r *Record, depth int) (*SpellEffect, error) {
 			return nil, err
 		}
 		s.AE44 = child
-	case "SpellTransport":
+	case savedclass.SpellTransportName:
 		st44, err := spellEffectFromRecordOrNil(oneRef(r, "ST44"), depth+1)
 		if err != nil {
 			return nil, err
@@ -156,13 +159,13 @@ func effectFromRecord(r *Record) (*Effect, error) {
 	if r == nil {
 		return nil, nil
 	}
-	if r.Class != "Effect" && r.Class != "Effect_DirectDamage" {
+	if r.Class != savedclass.EffectName && r.Class != savedclass.DirectDamageName {
 		return nil, fmt.Errorf("sav: %s is not an Effect reference", r.Class)
 	}
 	e := &Effect{Off: r.Off, Class: r.Class,
 		E3C: uint8(r.value("E3C")), E3D: uint8(r.value("E3D")),
 		E40: r.value("E40"), E0C: uint8(r.value("E0C"))}
-	if r.Class == "Effect_DirectDamage" {
+	if r.Class == savedclass.DirectDamageName {
 		copy(e.DirectDamage[:], r.Raw["EDD48"])
 	}
 	return e, nil
@@ -227,7 +230,7 @@ func (f *File) patchSpellEffect(r *Record, s SpellEffect) error {
 	p[base], p[base+1] = s.SE40, s.SE41
 	off := base + 2
 	switch r.Class {
-	case "PointEffect":
+	case savedclass.PointEffectName:
 		child := oneRef(r, "PE48")
 		if (child == nil) != (s.PE48 == nil) {
 			return fmt.Errorf("PE48 reference presence does not match the record")
@@ -239,7 +242,7 @@ func (f *File) patchSpellEffect(r *Record, s SpellEffect) error {
 			}
 		}
 		put32(p, end, s.PE44)
-	case "AreaEffect":
+	case savedclass.AreaEffectName:
 		copy(p[off:off+4], s.AE48[:])
 		put16(p, off+4, s.AE4C)
 		child := oneRef(r, "AE44")
@@ -249,7 +252,7 @@ func (f *File) patchSpellEffect(r *Record, s SpellEffect) error {
 		if _, fresh := refSpan(off+6, child); fresh {
 			return f.patchEffect(child, *s.AE44)
 		}
-	case "SpellTransport":
+	case savedclass.SpellTransportName:
 		st44 := oneRef(r, "ST44")
 		if (st44 == nil) != (s.ST44 == nil) {
 			return fmt.Errorf("ST44 reference presence does not match the record")
@@ -289,7 +292,7 @@ func (f *File) patchEffect(r *Record, e Effect) error {
 	p[base], p[base+1] = e.E3C, e.E3D
 	put32(p, base+2, e.E40)
 	p[base+6] = e.E0C
-	if r.Class == "Effect_DirectDamage" {
+	if r.Class == savedclass.DirectDamageName {
 		copy(p[base+7:base+31], e.DirectDamage[:])
 	}
 	return nil

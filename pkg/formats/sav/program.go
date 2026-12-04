@@ -1,6 +1,9 @@
 package sav
 
-import "fmt"
+import (
+	"againrom/pkg/savedclass"
+	"fmt"
+)
 
 // The object programmes serve both the exact envelope index and narrower
 // semantic projections. Raw members are never searched for object tags.
@@ -269,7 +272,7 @@ var programmes = map[string][]step{
 		{op: stpClass, class: "Token"},
 		{op: stpRun, members: buildingMembers},
 	},
-	"Effect": {
+	savedclass.EffectName: {
 		{op: stpClass, class: "Token"},
 		{op: stpRun, members: effectMembers},
 	},
@@ -286,28 +289,28 @@ var programmes = map[string][]step{
 		{op: stpClass, class: "Token"},
 		{op: stpRun, members: []Member{{Name: "VC3C", Kind: KindU8}, {Name: "VC40", Kind: KindRaw, Len: 6}}},
 	},
-	"SpellEffect": {
+	savedclass.SpellEffectName: {
 		{op: stpClass, class: "Token"},
 		{op: stpRun, members: []Member{{Name: "SE40", Kind: KindU8}, {Name: "SE41", Kind: KindU8}}},
 	},
-	"PointEffect": {
-		{op: stpClass, class: "SpellEffect"},
+	savedclass.PointEffectName: {
+		{op: stpClass, class: savedclass.SpellEffectName},
 		{op: stpObjRef, name: "PE48"},
 		{op: stpRun, members: []Member{{Name: "PE44", Kind: KindReference}}},
 	},
-	"AreaEffect": {
-		{op: stpClass, class: "SpellEffect"},
+	savedclass.AreaEffectName: {
+		{op: stpClass, class: savedclass.SpellEffectName},
 		{op: stpRun, members: []Member{{Name: "AE48", Kind: KindRaw, Len: 4}, {Name: "AE4C", Kind: KindU16}}},
 		{op: stpObjRef, name: "AE44"},
 	},
-	"SpellTransport": {
-		{op: stpClass, class: "SpellEffect"},
+	savedclass.SpellTransportName: {
+		{op: stpClass, class: savedclass.SpellEffectName},
 		{op: stpObjRef, name: "ST44"},
 		{op: stpObjRef, name: "ST48"},
 		{op: stpRun, members: []Member{{Name: "ST4C", Kind: KindU16}}},
 	},
-	"Effect_DirectDamage": {
-		{op: stpClass, class: "Effect"},
+	savedclass.DirectDamageName: {
+		{op: stpClass, class: savedclass.EffectName},
 		{op: stpRun, members: []Member{{Name: "EDD48", Kind: KindRaw, Len: 24}}},
 	},
 	"Outpost": {

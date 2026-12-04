@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"bytes"
 	"fmt"
 	"slices"
@@ -299,7 +300,7 @@ func cityRecordKind(class string) uint8 {
 		return 1
 	}
 	switch class {
-	case "Effect":
+	case savedclass.EffectName:
 		return 2
 	case "Spell":
 		return 3

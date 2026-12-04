@@ -1,6 +1,8 @@
 package sim
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestEffectNumberTableKeepsItsPartialDomains(t *testing.T) {
 	for _, r := range effectNumbers {
@@ -32,24 +34,6 @@ func TestEffectNumberTableKeepsItsPartialDomains(t *testing.T) {
 	}
 	if s, _ := effectStatSlot(EffectMind); s != 2 || OriginalEffectKind(EffectMind) != 3 {
 		t.Error("Mind is slot 2, number 3")
-	}
-}
-
-func TestSavedClassTagsRoundTrip(t *testing.T) {
-	for _, table := range [][]savedClassTag{savedEffectClassTags, savedSpellClassTags} {
-		for _, c := range table {
-			tag, ok := savedClassTagOf(table, c.Name)
-			name, back := savedClassOfTag(table, c.Tag)
-			if !ok || tag != c.Tag || !back || name != c.Name {
-				t.Errorf("class %q tag %d does not round trip", c.Name, c.Tag)
-			}
-		}
-		if _, ok := savedClassOfTag(table, byte(len(table))); ok {
-			t.Error("a tag past the table names a class")
-		}
-	}
-	if _, ok := savedClassTagOf(savedEffectClassTags, savedClassArea); ok {
-		t.Error("a spell node class is not a payload class")
 	}
 }
 

@@ -1,6 +1,9 @@
 package sav
 
-import "fmt"
+import (
+	"againrom/pkg/savedclass"
+	"fmt"
+)
 
 // GroundSack is one top-level Sack, not a dead actor's container. Identity is
 // local to this archive. Position uses the packed cell that Sack placement
@@ -153,8 +156,8 @@ func groundClass(class, base string) bool {
 		return class == "Human" || class == "Humanoid"
 	case "Building":
 		return class == "Outpost" || class == "Tavern" || class == "Inn" || class == "Shop" || class == "Pointer"
-	case "SpellEffect":
-		return class == "PointEffect" || class == "AreaEffect" || class == "SpellTransport"
+	case savedclass.SpellEffectName:
+		return class == savedclass.PointEffectName || class == savedclass.AreaEffectName || class == savedclass.SpellTransportName
 	case "Item":
 		return class == "Weapon" || class == "Armor" || class == "Shield"
 	}

@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
 	"sort"
@@ -336,7 +337,7 @@ func (r *cityArchiveReader) body(what string, obj *cityObject) error {
 		i, err := r.readItem(what, obj.class)
 		obj.item = i
 		return err
-	case "Effect":
+	case savedclass.EffectName:
 		token, err := cityCopyField(r.c, 37, what+" Token")
 		if err != nil {
 			return err
@@ -929,14 +930,14 @@ func (w *cityArchiveWriter) body(obj *cityObject) error {
 			return w.reference(i.weaponExtra)
 		}
 		return nil
-	case "Effect":
+	case savedclass.EffectName:
 		if obj.effect == nil {
 			return fmt.Errorf("sav: city Effect has no body")
 		}
-		if err := cityRequireLen("Effect", "Token", obj.effect.token, 37); err != nil {
+		if err := cityRequireLen(savedclass.EffectName, "Token", obj.effect.token, 37); err != nil {
 			return err
 		}
-		if err := cityRequireLen("Effect", "fields", obj.effect.fields, 7); err != nil {
+		if err := cityRequireLen(savedclass.EffectName, "fields", obj.effect.fields, 7); err != nil {
 			return err
 		}
 		w.b = append(w.b, obj.effect.token...)

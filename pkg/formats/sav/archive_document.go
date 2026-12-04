@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/savedclass"
 	"bytes"
 	"encoding/binary"
 	"fmt"
@@ -280,7 +281,7 @@ func parseArchiveDocumentFor(body []byte, prof *Profile) (*archiveDocument, erro
 		if err != nil {
 			return nil, err
 		}
-		world.effects, err = w.completeCountedRoots("SpellEffects", "SpellEffect")
+		world.effects, err = w.completeCountedRoots("SpellEffects", savedclass.SpellEffectName)
 		if err != nil {
 			return nil, err
 		}
@@ -499,7 +500,7 @@ func (w *archiveWriter) worldDocument(world *archiveWorld) error {
 	if err := w.rootList(world.buildings, "Building", false); err != nil {
 		return err
 	}
-	if err := w.rootList(world.effects, "SpellEffect", false); err != nil {
+	if err := w.rootList(world.effects, savedclass.SpellEffectName, false); err != nil {
 		return err
 	}
 	if err := w.countedLength(len(world.blocks)); err != nil {

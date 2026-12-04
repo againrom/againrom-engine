@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"fmt"
 
 	"againrom/pkg/sim"
@@ -43,7 +44,7 @@ func restoreCurrentSpellCasters(ms *Mission, rows []currentSpellCaster) error {
 				continue
 			}
 			n := &g.Nodes[i]
-			if n.Retired || n.Value.Class != "PointEffect" {
+			if n.Retired || n.Value.Class != savedclass.PointEffectName {
 				return fmt.Errorf("current spell caster has an invalid node")
 			}
 			var ok bool

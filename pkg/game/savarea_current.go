@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -43,7 +44,7 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 		} else if a.Mode == sim.AreaModeRing {
 			token.T08 = 2
 		}
-		root := savedObjectRecord("AreaEffect", &token)
+		root := savedObjectRecord(savedclass.AreaEffectName, &token)
 		stopped := uint32(0)
 		if a.Stopped {
 			stopped = 1
@@ -57,7 +58,7 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 		child := savedCurrentEffectRecord(sim.SavedEffectObject{Token: sim.SavedObjectToken{Identity: keys[2*n+1]}, E0C: payload.E0C,
 			Value: sim.ItemEffect{Kind: payload.E3C, Mode: payload.E3D, Operand: payload.E40}})
 		child.Class = payload.Class
-		if child.Class == "Effect_DirectDamage" {
+		if child.Class == savedclass.DirectDamageName {
 			child.Raw = append(child.Raw, sav.DocumentRawData{Name: "EDD48", Bytes: slices.Clone(payload.DirectDamage[:])})
 		}
 		index := uint16(len(doc.Objects) + 1)

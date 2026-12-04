@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"bytes"
 	"encoding/binary"
 	"fmt"
@@ -137,7 +138,7 @@ func savedCurrentItemRecord(row sim.SavedItemObject, indices map[sim.SavedObject
 }
 
 func savedCurrentEffectRecord(row sim.SavedEffectObject) sav.DocumentRecordData {
-	r := savedObjectRecord("Effect", &row.Token)
+	r := savedObjectRecord(savedclass.EffectName, &row.Token)
 	for _, f := range []sav.DocumentValueData{{Name: "E3C", Value: uint32(row.Value.Kind)}, {Name: "E3D", Value: uint32(row.Value.Mode)}, {Name: "E40", Value: row.Value.Operand}, {Name: "E0C", Value: uint32(row.E0C)}} {
 		savedObjectSetValue(&r, f.Name, f.Value)
 	}
@@ -154,7 +155,7 @@ func finalizeCurrentTownEffectOwners(doc *sav.DocumentData) {
 		}
 	}
 	for i := range doc.Objects {
-		if doc.Objects[i].Class != "Effect" {
+		if doc.Objects[i].Class != savedclass.EffectName {
 			continue
 		}
 		for j := range doc.Objects[i].Values {
@@ -232,7 +233,7 @@ func finalizeLoadedTokenReferences(doc *sav.DocumentData, misses []SnapshotSAVRe
 // tokenReferenceClass is a class whose serializer reaches Token::Serialize
 // for its Reference (SAV-1376); Effect_DirectDamage calls the Effect one.
 func tokenReferenceClass(class string) bool {
-	return savedItemClass(class) || class == "Effect" || class == "Effect_DirectDamage"
+	return savedItemClass(class) || class == savedclass.EffectName || class == savedclass.DirectDamageName
 }
 
 func savedCurrentSpellRecord(row sim.SavedSpellObject) sav.DocumentRecordData {

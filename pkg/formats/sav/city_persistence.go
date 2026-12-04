@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
 	"reflect"
@@ -338,7 +339,7 @@ func validateCityDataGraph(data CityData) error {
 			valid = x.Unit != nil
 		case "Item", "Armor", "Shield", "Weapon":
 			valid = x.Item != nil
-		case "Effect":
+		case savedclass.EffectName:
 			valid = x.Effect != nil
 		case "Spell":
 			valid = x.Spell != nil

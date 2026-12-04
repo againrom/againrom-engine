@@ -1,6 +1,9 @@
 package sav
 
-import "fmt"
+import (
+	"againrom/pkg/savedclass"
+	"fmt"
+)
 
 // document retains the exact envelope index and shared archive objects.
 type document struct {
@@ -56,7 +59,7 @@ func (f *File) exactDocument() (*document, bool, error) {
 			return nil, true, err
 		}
 		buildingsEnd := w.p
-		doc.effects, err = w.groundCountedList("SpellEffects", "SpellEffect")
+		doc.effects, err = w.groundCountedList("SpellEffects", savedclass.SpellEffectName)
 		if err != nil {
 			return nil, true, err
 		}

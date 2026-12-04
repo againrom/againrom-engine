@@ -22,6 +22,7 @@
 package main
 
 import (
+	"againrom/pkg/savedclass"
 	"flag"
 	"fmt"
 	"io"
@@ -184,9 +185,9 @@ func reportEffects(w *sim.World, when string, watched *[]sim.EntityID, stdout io
 			n := g.Nodes[id-1]
 			s := fmt.Sprintf("%s spell %d", n.Value.Class, n.Spell)
 			switch n.Value.Class {
-			case "SpellTransport":
+			case savedclass.SpellTransportName:
 				s += fmt.Sprintf(" countdown %d primary (%s) fallback (%s)", n.Value.ST4C, node(n.Primary), node(n.Fallback))
-			case "PointEffect":
+			case savedclass.PointEffectName:
 				s += fmt.Sprintf(" key %d", n.Value.PE44)
 				if n.HasTarget {
 					s += " " + health(n.Target)

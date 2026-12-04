@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"againrom/pkg/savedclass"
 	"fmt"
 	"slices"
 )
@@ -118,7 +119,7 @@ func (w *World) stepWorldSpellEffects(obs *castObs) {
 				break
 			}
 			switch n.Value.Class {
-			case savedClassTransport:
+			case savedclass.SpellTransportName:
 				n.Value.ST4C--
 				if int16(n.Value.ST4C) > 0 {
 					if n.Value.SE40 != 0 {
@@ -135,14 +136,14 @@ func (w *World) stepWorldSpellEffects(obs *castObs) {
 					g.Roots = append(g.Roots, child)
 					appendRef(WorldEffectRef{EffectSavedGraph, child})
 				}
-			case savedClassPoint:
+			case savedclass.PointEffectName:
 				w.applySavedPoint(*n)
 				w.retireSavedSpellNode(r.Index)
-			case savedClassArea:
+			case savedclass.AreaEffectName:
 				w.refreshSavedSpellGraph()
 				w.tickSavedAreaID(r.Index, obs)
 				w.captureSavedGraphAreas()
-			case savedClassSpell:
+			case savedclass.SpellEffectName:
 				if n.Value.SE40 != 0 {
 					w.retireSavedSpellNode(r.Index)
 				}

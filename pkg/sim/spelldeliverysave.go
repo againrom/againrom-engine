@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/savedclass"
+
 type SpellDeliverySaveState struct {
 	Remaining                      uint16
 	Released                       bool
@@ -16,10 +18,10 @@ type SpellDeliverySaveState struct {
 }
 
 func (w *World) preparedSpellPayload(rule SpellRule, power int32, target int) SavedEffect {
-	p := SavedEffect{Class: savedClassEffect, E0C: uint8(rule.ID)}
+	p := SavedEffect{Class: savedclass.EffectName, E0C: uint8(rule.ID)}
 	if rule.Damaging {
 		base, spread := w.spellRow().damageUnder(w.rules, rule, power)
-		p.Class = savedClassDirectDamage
+		p.Class = savedclass.DirectDamageName
 		p.DirectDamage[19], p.DirectDamage[20], p.DirectDamage[21] = clampByte(base), clampByte(spread), rule.School
 	} else {
 		kind, magnitude, duration, mode := w.pointEffect(target, rule, power)
@@ -48,7 +50,7 @@ func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
 		} else if d.AtCell && areaRow(d.Rule.arm()).sacrifice {
 			// Sacrifice constructs its payload from impact-time pools. The
 			// queued table payload is not yet the effect that will be applied.
-			a.Payload = SavedEffect{Class: savedClassEffect, E0C: uint8(d.Rule.ID)}
+			a.Payload = SavedEffect{Class: savedclass.EffectName, E0C: uint8(d.Rule.ID)}
 		}
 		p := CurrentDeliveryPolicy{BirthTick: d.BirthTick, FanHead: d.FanHead, Caster: d.Caster, HasCaster: d.HasCaster, Power: d.Power,
 			DerivedArea: d.Current == nil, Restorative: d.Rule.Restorative, Distribution: d.Rule.Distribution}

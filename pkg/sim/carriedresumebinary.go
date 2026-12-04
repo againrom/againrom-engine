@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
 )
@@ -283,7 +284,7 @@ func appendSavedEffectPtr(dst []byte, e *SavedEffect) []byte {
 		return append(dst, 0)
 	}
 	dst = append(dst, 1)
-	tag, ok := savedClassTagOf(savedEffectClassTags, e.Class)
+	tag, ok := savedclass.TagOf(savedclass.FamilyEffect, e.Class)
 	if !ok {
 		panic("sim: invalid SavedEffect class") // carriedResumeStateFault already refused this.
 	}
@@ -299,7 +300,7 @@ func readSavedEffectPtr(r *savedObjectReader) *SavedEffect {
 	}
 	tag := r.u8()
 	e := &SavedEffect{}
-	class, ok := savedClassOfTag(savedEffectClassTags, tag)
+	class, ok := savedclass.OfTag(savedclass.FamilyEffect, tag)
 	if !ok {
 		r.err = fmt.Errorf("sim: invalid carried Effect class tag %d", tag)
 		return nil
@@ -343,7 +344,7 @@ func appendSpellEffectPtr(dst []byte, s *SavedSpellEffect) []byte {
 }
 
 func appendSpellEffectNode(dst []byte, s SavedSpellEffect) []byte {
-	tag, ok := savedClassTagOf(savedSpellClassTags, s.Class)
+	tag, ok := savedclass.TagOf(savedclass.FamilySpell, s.Class)
 	if !ok {
 		panic("sim: invalid SavedSpellEffect class") // carriedResumeStateFault already refused this.
 	}
@@ -380,7 +381,7 @@ func readSpellEffectNode(r *savedObjectReader, depth int) SavedSpellEffect {
 	}
 	tag := r.u8()
 	var s SavedSpellEffect
-	class, ok := savedClassOfTag(savedSpellClassTags, tag)
+	class, ok := savedclass.OfTag(savedclass.FamilySpell, tag)
 	if !ok {
 		r.err = fmt.Errorf("sim: invalid carried SpellEffect class tag %d", tag)
 		return SavedSpellEffect{}
@@ -413,15 +414,15 @@ func readSpellEffectNode(r *savedObjectReader, depth int) SavedSpellEffect {
 // (savedSpellEffectTreeFault) and decode-time (readSpellEffectNode).
 func savedSpellEffectShapeFault(s SavedSpellEffect) error {
 	switch s.Class {
-	case savedClassPoint:
+	case savedclass.PointEffectName:
 		if s.AE48 != [4]byte{} || s.AE4C != 0 || s.AE44 != nil || s.ST44 != nil || s.ST48 != nil || s.ST4C != 0 {
 			return fmt.Errorf("sim: carried PointEffect carries AreaEffect or SpellTransport state")
 		}
-	case savedClassArea:
+	case savedclass.AreaEffectName:
 		if s.PE48 != nil || s.PE44 != 0 || s.ST44 != nil || s.ST48 != nil || s.ST4C != 0 {
 			return fmt.Errorf("sim: carried AreaEffect carries PointEffect or SpellTransport state")
 		}
-	case savedClassTransport:
+	case savedclass.SpellTransportName:
 		if s.PE48 != nil || s.PE44 != 0 || s.AE48 != [4]byte{} || s.AE4C != 0 || s.AE44 != nil {
 			return fmt.Errorf("sim: carried SpellTransport carries PointEffect or AreaEffect state")
 		}
@@ -438,7 +439,7 @@ func savedSpellEffectTreeFault(s SavedSpellEffect, depth int) error {
 	if depth > savedSpellEffectMaxDepth {
 		return fmt.Errorf("sim: SpellEffect nesting past %d", savedSpellEffectMaxDepth)
 	}
-	if _, ok := savedClassTagOf(savedSpellClassTags, s.Class); !ok {
+	if _, ok := savedclass.TagOf(savedclass.FamilySpell, s.Class); !ok {
 		return fmt.Errorf("sim: invalid SpellEffect class %q", s.Class)
 	}
 	if err := savedSpellEffectShapeFault(s); err != nil {

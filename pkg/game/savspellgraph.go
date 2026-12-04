@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
 	"reflect"
@@ -91,7 +92,7 @@ func needsSpellGraph(doc *sav.DocumentData) bool {
 	incoming := savedDocumentIncoming(doc)
 	for _, id := range doc.World.Effects {
 		r := &doc.Objects[id-1]
-		if r.Class != "AreaEffect" || incoming[id] != 1 {
+		if r.Class != savedclass.AreaEffectName || incoming[id] != 1 {
 			return true
 		}
 		refs, _ := savedObjectRefs(r, "AE44")
@@ -149,7 +150,7 @@ func bindSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World, meta *Sna
 		}
 		var payload uint16
 		switch r.Class {
-		case "SpellTransport":
+		case savedclass.SpellTransportName:
 			v.ST4C = uint16(value("ST4C"))
 			var err error
 			n.Primary, err = visit(ref("ST44"))
@@ -160,11 +161,11 @@ func bindSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World, meta *Sna
 			if err != nil {
 				return 0, err
 			}
-		case "PointEffect":
+		case savedclass.PointEffectName:
 			v.PE44 = value("PE44")
 			n.Target, n.HasTarget = actor[v.PE44]
 			payload = ref("PE48")
-		case "AreaEffect":
+		case savedclass.AreaEffectName:
 			payload = ref("AE44")
 			v.AE4C = uint16(value("AE4C"))
 			block, err := savedMotionRaw(r, "AE48", 4)
@@ -194,27 +195,27 @@ func bindSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World, meta *Sna
 			}
 			drivers.Areas = append(drivers.Areas, d)
 			meta.Areas = append(meta.Areas, SnapshotSAVArea{ID: id, ObjectIndex: index, ChildIndex: payload})
-		case "SpellEffect":
+		case savedclass.SpellEffectName:
 		default:
 			return 0, fmt.Errorf("invalid spell node class %s", r.Class)
 		}
 		if payload != 0 {
 			p := &doc.Objects[payload-1]
 			plain := *p
-			plain.Class = "Effect"
+			plain.Class = savedclass.EffectName
 			row, err := savedEffectRecord(&plain)
 			if err != nil {
 				return 0, err
 			}
 			e := &sim.SavedEffect{Class: p.Class, E0C: row.E0C, E3C: row.Value.Kind, E3D: row.Value.Mode, E40: row.Value.Operand}
-			if p.Class == "Effect_DirectDamage" {
+			if p.Class == savedclass.DirectDamageName {
 				block, err := savedMotionRaw(p, "EDD48", 24)
 				if err != nil {
 					return 0, err
 				}
 				copy(e.DirectDamage[:], block)
 			}
-			if r.Class == "AreaEffect" {
+			if r.Class == savedclass.AreaEffectName {
 				v.AE44 = e
 			} else {
 				v.PE48 = e
@@ -270,13 +271,13 @@ func projectSpellGraphFields(state *SnapshotSAVDocument, graph *sim.SavedSpellGr
 		savedObjectSetValue(r, "SE40", uint32(v.SE40))
 		savedObjectSetValue(r, "SE41", uint32(v.SE41))
 		switch v.Class {
-		case "SpellTransport":
+		case savedclass.SpellTransportName:
 			savedObjectSetValue(r, "ST4C", uint32(v.ST4C))
 			savedObjectSetRefs(r, "ST44", []uint16{index(n.Primary)}, false)
 			savedObjectSetRefs(r, "ST48", []uint16{index(n.Fallback)}, false)
-		case "PointEffect":
+		case savedclass.PointEffectName:
 			savedObjectSetValue(r, "PE44", v.PE44)
-		case "AreaEffect":
+		case savedclass.AreaEffectName:
 			savedObjectSetValue(r, "AE4C", uint32(v.AE4C))
 			block, err := savedMotionRaw(r, "AE48", 4)
 			if err != nil {
@@ -335,14 +336,14 @@ func validateSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World) error
 					return fmt.Errorf("spell payload %s differs", field.Name)
 				}
 			}
-			if child.Class == "Effect_DirectDamage" {
+			if child.Class == savedclass.DirectDamageName {
 				raw, err := savedMotionRaw(child, "EDD48", 24)
 				if err != nil || !slices.Equal(raw, payload.DirectDamage[:]) {
 					return fmt.Errorf("spell damage payload differs")
 				}
 			}
 			field := "PE48"
-			if n.Value.Class == "AreaEffect" {
+			if n.Value.Class == savedclass.AreaEffectName {
 				field = "AE44"
 			}
 			refs, ok := savedObjectRefs(r, field)
@@ -350,7 +351,7 @@ func validateSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World) error
 				return fmt.Errorf("spell payload reference differs")
 			}
 		}
-		if n.Value.Class == "PointEffect" {
+		if n.Value.Class == savedclass.PointEffectName {
 			var target sim.EntityID
 			found := false
 			for _, actor := range state.Actors {
@@ -379,7 +380,7 @@ func validateSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World) error
 	}
 	if drivers := world.SavedWorldEffectDrivers(); drivers != nil {
 		for _, d := range drivers.Areas {
-			if d.ID == 0 || int(d.ID) > len(g.Nodes) || g.Nodes[d.ID-1].Value.Class != "AreaEffect" || d.Root != int32(slices.Index(g.Roots, d.ID)) {
+			if d.ID == 0 || int(d.ID) > len(g.Nodes) || g.Nodes[d.ID-1].Value.Class != savedclass.AreaEffectName || d.Root != int32(slices.Index(g.Roots, d.ID)) {
 				return fmt.Errorf("spell area root binding differs")
 			}
 			row := state.WorldEffects.SpellNodes[d.ID-1]

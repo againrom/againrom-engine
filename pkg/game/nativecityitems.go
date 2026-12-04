@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"math"
 
@@ -333,7 +334,7 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 			fields := make([]byte, 7)
 			fields[0], fields[1] = effect.Kind, effect.Mode
 			binary.LittleEndian.PutUint32(fields[2:6], effect.Operand)
-			objects = append(objects, sav.CityObjectData{Class: "Effect", Effect: &sav.CityEffectData{
+			objects = append(objects, sav.CityObjectData{Class: savedclass.EffectName, Effect: &sav.CityEffectData{
 				Token: nativeCityToken(mint(), owner, 0, 0), Fields: fields,
 			}})
 			obj.Item.Effects = append(obj.Item.Effects, uint16(len(objects)))

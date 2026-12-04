@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
 	"slices"
@@ -34,7 +35,7 @@ func worldEffectRecords(doc *sav.DocumentData) ([]uint16, error) {
 			return fmt.Errorf("world effect is outside the loaded graph")
 		}
 		r := &doc.Objects[index-1]
-		if !strings.HasSuffix(r.Class, "Effect") && r.Class != "SpellTransport" && !strings.HasPrefix(r.Class, "Effect_") {
+		if !strings.HasSuffix(r.Class, savedclass.EffectName) && r.Class != savedclass.SpellTransportName && !strings.HasPrefix(r.Class, "Effect_") {
 			return fmt.Errorf("world effect reaches a %s record", r.Class)
 		}
 		seen[index] = true
@@ -151,7 +152,7 @@ func (b *generatedDocumentBuilder) projectWorldEffectTokens(meta *SnapshotSAVWor
 		for _, v := range []sav.DocumentValueData{{Name: "E0C", Value: uint32(p.E0C)}, {Name: "E3C", Value: uint32(p.E3C)}, {Name: "E3D", Value: uint32(p.E3D)}, {Name: "E40", Value: p.E40}} {
 			savedObjectSetValue(r, v.Name, v.Value)
 		}
-		if p.Class == "Effect_DirectDamage" {
+		if p.Class == savedclass.DirectDamageName {
 			raw, err := savedMotionRaw(r, "EDD48", 24)
 			if err != nil {
 				return err

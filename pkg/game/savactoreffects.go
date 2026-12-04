@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"fmt"
 	"slices"
 	"strings"
@@ -179,7 +180,7 @@ func cloneSavedActorEffects(src *SnapshotSAVActorEffects, doc *sav.DocumentData,
 		if row.ObjectIndex == 0 {
 			continue
 		}
-		if objects[row.ObjectIndex] || doc.Objects[row.ObjectIndex-1].Class != "Effect" {
+		if objects[row.ObjectIndex] || doc.Objects[row.ObjectIndex-1].Class != savedclass.EffectName {
 			return nil, fmt.Errorf("aliased saved actor Effect")
 		}
 		objects[row.ObjectIndex] = true

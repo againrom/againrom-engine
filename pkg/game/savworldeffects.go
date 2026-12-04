@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
 	"math"
@@ -121,7 +122,7 @@ func bindOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySource
 			break
 		}
 		object := &state.Document.Objects[index-1]
-		if object.Class != "AreaEffect" || incoming[index] != 1 {
+		if object.Class != savedclass.AreaEffectName || incoming[index] != 1 {
 			meta.unavailable("SpellTransport/PointEffect scheduling, PE44 and shared world-effect lifetimes remain unbound")
 			continue
 		}
@@ -421,7 +422,7 @@ func cloneSavedWorldEffects(src *SnapshotSAVWorldEffects, doc *sav.DocumentData)
 		seen[row.ObjectIndex], seen[row.ChildIndex] = true, true
 		object := &doc.Objects[row.ObjectIndex-1]
 		refs, ok := savedObjectRefs(object, "AE44")
-		if object.Class != "AreaEffect" || len(out.SpellNodes) == 0 && !slices.Contains(doc.World.Effects, row.ObjectIndex) || !ok || !slices.Equal(refs, []uint16{row.ChildIndex}) {
+		if object.Class != savedclass.AreaEffectName || len(out.SpellNodes) == 0 && !slices.Contains(doc.World.Effects, row.ObjectIndex) || !ok || !slices.Equal(refs, []uint16{row.ChildIndex}) {
 			return fail()
 		}
 	}
@@ -544,7 +545,7 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 				return fmt.Errorf("native area payload %s differs", field.name)
 			}
 		}
-		if child.Class == "Effect_DirectDamage" {
+		if child.Class == savedclass.DirectDamageName {
 			block, err := savedMotionRaw(child, "EDD48", 24)
 			if err != nil || !slices.Equal(block, e.AE44.DirectDamage[:]) {
 				return fmt.Errorf("native area direct payload differs")
