@@ -38,13 +38,16 @@ const starlarkModule = "go.starlark.net"
 // is a fail-closed violation, so packages added later cannot silently escape the
 // DAG.
 var allow = map[string][]string{
-	"pkg/formats/res":     {"pkg/namefold"},
-	"pkg/formats/reg":     {"pkg/namefold"},
-	"pkg/formats/alm":     {"pkg/scriptprofile"},
-	"pkg/formats/spr256":  {"pkg/formats/pal"},
-	"pkg/formats/spr16":   {"pkg/formats/pal"},
-	"pkg/formats/databin": {},
-	"pkg/formats/pal":     {},
+	"pkg/formats/res":    {"pkg/namefold"},
+	"pkg/formats/reg":    {"pkg/namefold"},
+	"pkg/formats/alm":    {"pkg/scriptprofile"},
+	"pkg/formats/spr256": {"pkg/formats/pal"},
+	"pkg/formats/spr16":  {"pkg/formats/pal"},
+	// The byte-cursor leaf is the one bounded little-endian reader; the SAV
+	// and databin decoders share it and keep their own error texts.
+	"pkg/formats/bytecursor": {},
+	"pkg/formats/databin":    {"pkg/formats/bytecursor"},
+	"pkg/formats/pal":        {},
 	// The bitmap and sprite decoders read their colour entries through the
 	// palette leaf, the one owner of the blue-green-red entry layout.
 	"pkg/formats/bmp": {"pkg/formats/pal"},
@@ -72,7 +75,7 @@ var allow = map[string][]string{
 	// could import the map tier would be one refactor from resolving that delta
 	// itself instead of reporting it. That reasoning is untouched and
 	// pkg/mapload is still denied here.
-	"pkg/formats/sav": {"pkg/formats/reg", "pkg/graphcopy", "pkg/scriptprofile", "pkg/savedclass", "pkg/itemvalue"},
+	"pkg/formats/sav": {"pkg/formats/bytecursor", "pkg/formats/reg", "pkg/graphcopy", "pkg/scriptprofile", "pkg/savedclass", "pkg/itemvalue"},
 	// The graph copier is a reflection leaf a decoder uses to hand each
 	// reader its own copy of one decoded value.
 	"pkg/graphcopy":  {},
@@ -536,9 +539,10 @@ func intraAllowed(allowed []string, rel string) bool {
 // stdlib-only for the same reason and stays unenforced here, because widening
 // this map is a change to another story's package.
 var noExternalFormats = map[string]bool{
-	"pkg/formats/reg":     true,
-	"pkg/formats/spr16":   true,
-	"pkg/formats/databin": true,
+	"pkg/formats/reg":        true,
+	"pkg/formats/spr16":      true,
+	"pkg/formats/databin":    true,
+	"pkg/formats/bytecursor": true,
 	// A colour table carries no strings at all — 256 entries of three read
 	// bytes and a reserved one — so this format converts no text and takes no
 	// text-encoding dependency.

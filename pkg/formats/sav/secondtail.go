@@ -3,6 +3,8 @@ package sav
 import (
 	"encoding/binary"
 	"fmt"
+
+	"againrom/pkg/formats/bytecursor"
 )
 
 // SecondTail is the second game's campaign tail after the state store: the
@@ -95,52 +97,52 @@ func (t SecondTail) CurrentLocation() (SecondLocation, bool) {
 
 // parseSecondTail reads b to its end and refuses a tail that does not tile.
 func parseSecondTail(b []byte) (*SecondTail, error) {
-	r := tailReader{b: b}
+	r := bytecursor.Cursor{B: b, Fail: secondTailOverrun}
 	out := &SecondTail{}
-	n := r.u32()
-	if r.err == nil && (n > maxSecondTailN || uint64(n)*8 > uint64(len(b))) {
+	n := r.Dword("")
+	if r.Err == nil && (n > maxSecondTailN || uint64(n)*8 > uint64(len(b))) {
 		return nil, fmt.Errorf("sav: second-game pair count %d exceeds the tail", n)
 	}
-	for i := uint32(0); i < n && r.err == nil; i++ {
-		out.Pairs = append(out.Pairs, [2]uint32{r.u32(), r.u32()})
+	for i := uint32(0); i < n && r.Err == nil; i++ {
+		out.Pairs = append(out.Pairs, [2]uint32{r.Dword(""), r.Dword("")})
 	}
-	out.PairTail = [2]uint32{r.u32(), r.u32()}
-	if bank := r.take(secondBankLen); bank != nil {
+	out.PairTail = [2]uint32{r.Dword(""), r.Dword("")}
+	if bank := r.Bytes(secondBankLen, ""); bank != nil {
 		for i := range out.Bank {
 			out.Bank[i] = int32(binary.LittleEndian.Uint32(bank[4*i:]))
 		}
 	}
-	if grid := r.take(secondGridLen); grid != nil {
+	if grid := r.Bytes(secondGridLen, ""); grid != nil {
 		for i := range 16 {
 			c := grid[i*secondCellBytes:]
 			out.Shops[i/4][i%4] = SecondShopCell{Min: int32(binary.LittleEndian.Uint32(c)), Max: int32(binary.LittleEndian.Uint32(c[4:])),
 				Draws: int32(binary.LittleEndian.Uint32(c[8:])), Bound: int32(binary.LittleEndian.Uint32(c[12:])), Mask: binary.LittleEndian.Uint32(c[16:])}
 		}
 	}
-	n = r.u32()
-	if r.err == nil && (n > maxSecondTailN || uint64(n)*secondNodeLen > uint64(len(b))) {
+	n = r.Dword("")
+	if r.Err == nil && (n > maxSecondTailN || uint64(n)*secondNodeLen > uint64(len(b))) {
 		return nil, fmt.Errorf("sav: second-game location count %d exceeds the tail", n)
 	}
-	for i := uint32(0); i < n && r.err == nil; i++ {
-		l := SecondLocation{ID: r.u32(), Kind: r.u32()}
-		copy(l.Raw[:], r.take(16))
+	for i := uint32(0); i < n && r.Err == nil; i++ {
+		l := SecondLocation{ID: r.Dword(""), Kind: r.Dword("")}
+		copy(l.Raw[:], r.Bytes(16, ""))
 		out.Locations = append(out.Locations, l)
 	}
-	out.Current = r.u32()
+	out.Current = r.Dword("")
 	for i := range out.Buffers {
-		buf := SecondBuffer{A: r.u16(), B: r.u16()}
-		size := r.u32()
-		if r.err == nil && uint64(size) > uint64(len(b)) {
+		buf := SecondBuffer{A: r.Word(""), B: r.Word("")}
+		size := r.Dword("")
+		if r.Err == nil && uint64(size) > uint64(len(b)) {
 			return nil, fmt.Errorf("sav: second-game buffer %d declares %d bytes", i, size)
 		}
-		buf.Data = append([]byte(nil), r.take(int(size))...)
+		buf.Data = append([]byte(nil), r.Bytes(int(size), "")...)
 		out.Buffers[i] = buf
 	}
-	if r.err != nil {
-		return nil, r.err
+	if r.Err != nil {
+		return nil, r.Err
 	}
-	if r.p != len(b) {
-		return nil, fmt.Errorf("sav: second-game tail ends at %d of %d bytes", r.p, len(b))
+	if r.Off != len(b) {
+		return nil, fmt.Errorf("sav: second-game tail ends at %d of %d bytes", r.Off, len(b))
 	}
 	return out, nil
 }
@@ -203,36 +205,6 @@ func serializeSecondTail(t *SecondTail) ([]byte, error) {
 	return out, nil
 }
 
-// tailReader reads little-endian fields and keeps the first overrun.
-type tailReader struct {
-	b   []byte
-	p   int
-	err error
-}
-
-func (r *tailReader) take(n int) []byte {
-	if r.err != nil {
-		return nil
-	}
-	if n < 0 || r.p+n > len(r.b) {
-		r.err = fmt.Errorf("sav: second-game tail overruns at %d", r.p)
-		return nil
-	}
-	out := r.b[r.p : r.p+n]
-	r.p += n
-	return out
-}
-
-func (r *tailReader) u16() uint16 {
-	if b := r.take(2); b != nil {
-		return binary.LittleEndian.Uint16(b)
-	}
-	return 0
-}
-
-func (r *tailReader) u32() uint32 {
-	if b := r.take(4); b != nil {
-		return binary.LittleEndian.Uint32(b)
-	}
-	return 0
+func secondTailOverrun(off, _, _ int, _ string) error {
+	return fmt.Errorf("sav: second-game tail overruns at %d", off)
 }

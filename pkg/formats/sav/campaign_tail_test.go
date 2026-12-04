@@ -280,6 +280,22 @@ func TestCampaignProjectionRejectsMalformedSetsWithoutAValue(t *testing.T) {
 	}
 }
 
+// A marker picture whose whole text is present but longer than the element
+// ceiling is refused by the projection, while the city model, which keeps the
+// text as read, accepts it.
+func TestCampaignProjectionBoundsAMarkerPictureTheCityModelKeeps(t *testing.T) {
+	want, _ := campaignProjectionFixture()
+	want.Markers[0].Picture = strings.Repeat("p", maxCampaignElements)
+	body := encodeCampaignProjection(want, 0xfeedbeef, 0xdeadbeef)
+	if _, err := parseCityCampaign(body); err != nil {
+		t.Fatalf("city model: %v", err)
+	}
+	got, err := parseCampaignProjection(body)
+	if err == nil || !strings.Contains(err.Error(), "exceeds 4096") {
+		t.Fatalf("projection = %+v, err %v, want the element ceiling", got, err)
+	}
+}
+
 // LOAD places the party on MapPoint 0 for any nonzero first-MapPoint word
 // (SAV-1331): 2 reads as set, and the raw record keeps the word for a byte
 // round trip. 0 reads as clear.

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+
+	"againrom/pkg/formats/bytecursor"
 )
 
 // CampaignRecord is the common campaign mission record written once for the
@@ -135,251 +137,325 @@ func cloneCampaignProjection(in CampaignProjection) CampaignProjection {
 
 const maxCampaignElements = 4096
 
-type campaignCursor struct {
-	b   []byte
-	off int
+func campaignRecord(b cityCampaignBase) CampaignRecord {
+	return CampaignRecord{
+		Mission: b.dwords[0], MapObject: b.dwords[1], Payment: b.dwords[2],
+		ShopMin: b.dwords[3], ShopMax: b.dwords[4], Announced: b.dwords[5] != 0,
+		AddHero: b.arrays[0], EnableMercenary: b.arrays[1],
+	}
 }
 
-func (c *campaignCursor) need(n int, what string) error {
-	if n < 0 || c.off > len(c.b)-n {
-		return fmt.Errorf("sav: campaign %s at %d overruns %d bytes", what, c.off, len(c.b))
+func parseCampaignProjection(b []byte) (CampaignProjection, error) {
+	cc, err := parseCampaignTail(b, campaignTailVoice{})
+	if err != nil {
+		return CampaignProjection{}, err
+	}
+	return projectCityCampaign(cc), nil
+}
+
+// projectCityCampaign names the fields of one tail parse; its slices are the
+// parse's own.
+func projectCityCampaign(cc *cityCampaign) CampaignProjection {
+	out := CampaignProjection{
+		Main:                 campaignRecord(cc.base),
+		Children:             make([]CampaignRecord, len(cc.children)),
+		MercenaryWorking:     cc.parallel[0],
+		MercenaryPristine:    cc.parallel[1],
+		MercenaryHired:       make([]bool, len(cc.dwords)),
+		Mercenaries:          cc.arrays[0],
+		PermanentMercenaries: cc.arrays[1],
+		InnNPC:               cc.arrays[2],
+		InnMission:           cc.arrays[3],
+		TCMission:            cc.arrays[4],
+		ShopMission:          cc.arrays[5],
+		Documents:            make([]CampaignDocument, len(cc.documents)),
+		SelectedMission:      cc.scalars[0],
+		AutoGetMission:       cc.scalars[2],
+		LastMission:          cc.scalars[3],
+		// LOAD places the party on MapPoint 0 for any nonzero word (SAV-1331).
+		FirstMapPoint:    cc.scalars[4] != 0,
+		MissionTime:      cc.scalars[5],
+		ScoreEvents:      cc.scalars[6],
+		ScoreEventsKnown: true,
+		Markers:          make([]CampaignMarker, len(cc.markers)),
+	}
+	for i, child := range cc.children {
+		out.Children[i] = campaignRecord(child.base)
+		out.Children[i].Age = child.age
+	}
+	for i, v := range cc.dwords {
+		out.MercenaryHired[i] = v != 0
+	}
+	for i, pair := range cc.documents {
+		out.Documents[i] = CampaignDocument{Value: pair[0], Kind: pair[1]}
+	}
+	out.Payload, out.PayloadError = decodeCarrierPairs(cc.carriers)
+	out.CarrierRecords = len(cc.carriers)
+	for i, m := range cc.markers {
+		out.Markers[i] = CampaignMarker{
+			Value:   m.value,
+			Picture: string(m.text[:len(m.text)-1]),
+			Field0:  binary.LittleEndian.Uint32(m.tail[:4]),
+			Field1:  binary.LittleEndian.Uint32(m.tail[4:]),
+		}
+	}
+	return out
+}
+
+type tailSite int
+
+const (
+	siteRecordArray tailSite = iota // the two word arrays of a mission record
+	siteChildren
+	siteParallel
+	siteHire
+	siteArray // the six top-level word arrays
+	siteDocuments
+	siteMarkers
+)
+
+// tailVoice words the failures of the one tail parser; each caller keeps its
+// own texts.
+type tailVoice interface {
+	overrun(off, n, size int, what string) error
+	// child is -1 for the main record, else the child ordinal.
+	dword(child, i int) string
+	announced(child int, v uint32) error
+	countLabel(site tailSite, child, i int) string
+	ceiling(site tailSite) uint32
+	bound(site tailSite, child, i int, n uint32, remaining int) error
+	child(i int, err error) error
+	childAge(i int) string
+	hireLabel(i int) string
+	hireFlag(i int, v uint32) error
+	documentLabel(i, field int) string
+	documents(err error) error
+	scalarLabel(i int) string
+	markerLabel(i, field int) string
+	markerLength(i int, n uint32, remaining int) error
+	markerText(i int, text []byte) error
+	markerTail(c *bytecursor.Cursor, i int, tail *[8]byte) error
+	consumed(at, total int) error
+}
+
+type cityTailVoice struct{}
+
+func (cityTailVoice) overrun(off, n, size int, what string) error {
+	return fmt.Errorf("sav: city %s at %d needs %d bytes (size %d)", what, off, n, size)
+}
+
+func cityTailWho(child int) string {
+	if child < 0 {
+		return "base"
+	}
+	return fmt.Sprintf("child %d", child)
+}
+
+func (cityTailVoice) dword(child, i int) string {
+	return fmt.Sprintf("%s dword %d", cityTailWho(child), i)
+}
+
+func (cityTailVoice) announced(child int, v uint32) error {
+	return fmt.Errorf("sav: city campaign %s announced flag is %d", cityTailWho(child), v)
+}
+
+func (cityTailVoice) countLabel(site tailSite, child, i int) string {
+	switch site {
+	case siteRecordArray:
+		return fmt.Sprintf("%s array %d count", cityTailWho(child), i)
+	case siteChildren:
+		return "children count"
+	case siteParallel:
+		return "parallel count"
+	case siteHire:
+		return "mercenary hire count"
+	case siteArray:
+		return fmt.Sprintf("array %d count", i)
+	case siteDocuments:
+		return "document count"
+	}
+	return "marker count"
+}
+
+func (cityTailVoice) ceiling(site tailSite) uint32 { return tailCeiling(site) }
+
+func (v cityTailVoice) bound(site tailSite, child, i int, n uint32, _ int) error {
+	name := v.countLabel(site, child, i)
+	switch site {
+	case siteChildren:
+		name = "child count"
+	case siteParallel:
+		name = "parallel count"
+	case siteHire:
+		name = "hire count"
+	}
+	return fmt.Errorf("sav: city campaign %s %d exceeds its bounded remaining data", name, n)
+}
+
+func (cityTailVoice) child(_ int, err error) error { return err }
+func (cityTailVoice) childAge(i int) string        { return fmt.Sprintf("child %d age", i) }
+func (cityTailVoice) hireLabel(i int) string       { return fmt.Sprintf("hire flag %d", i) }
+
+func (cityTailVoice) hireFlag(i int, v uint32) error {
+	return fmt.Errorf("sav: city campaign hire flag %d is %d", i, v)
+}
+
+func (cityTailVoice) documentLabel(i, field int) string {
+	return fmt.Sprintf("document %d %s", i, [...]string{"value", "kind"}[field])
+}
+
+func (cityTailVoice) documents(err error) error { return fmt.Errorf("sav: city campaign %w", err) }
+func (cityTailVoice) scalarLabel(i int) string  { return fmt.Sprintf("scalar %d", i) }
+
+func (cityTailVoice) markerLabel(i, field int) string {
+	return fmt.Sprintf("marker %d %s", i, [...]string{"value", "text length", "text"}[field])
+}
+
+func (cityTailVoice) markerLength(i int, n uint32, remaining int) error {
+	if n == 0 || uint64(n) > uint64(remaining) {
+		return fmt.Errorf("sav: city campaign marker %d text length is %d", i, n)
 	}
 	return nil
 }
 
-func (c *campaignCursor) u32(what string) (uint32, error) {
-	if err := c.need(4, what); err != nil {
-		return 0, err
+func (cityTailVoice) markerText(i int, text []byte) error {
+	if text[len(text)-1] != 0 || bytes.IndexByte(text[:len(text)-1], 0) >= 0 || len(text) == 1 {
+		return fmt.Errorf("sav: city campaign marker %d is not one nonempty NUL-terminated string", i)
 	}
-	v := binary.LittleEndian.Uint32(c.b[c.off:])
-	c.off += 4
-	return v, nil
+	return nil
 }
 
-func (c *campaignCursor) count(what string, minimumBytes int) (int, error) {
-	v, err := c.u32(what + " count")
+func (cityTailVoice) markerTail(c *bytecursor.Cursor, i int, tail *[8]byte) error {
+	b, err := c.Take(8, fmt.Sprintf("marker %d tail", i))
 	if err != nil {
-		return 0, err
+		return err
 	}
-	if v > maxCampaignElements {
-		return 0, fmt.Errorf("sav: campaign %s count %d exceeds %d", what, v, maxCampaignElements)
-	}
-	n := int(v)
-	if minimumBytes > 0 && n > (len(c.b)-c.off)/minimumBytes {
-		return 0, fmt.Errorf("sav: campaign %s count %d exceeds the remaining %d bytes", what, n, len(c.b)-c.off)
-	}
-	return n, nil
+	copy(tail[:], b)
+	return nil
 }
 
-// documentCount reads the document list count. The bound covers vanilla pairs
-// and carriers together; splitDocumentPairs bounds the vanilla pairs alone.
-func (c *campaignCursor) documentCount() (int, error) {
-	v, err := c.u32("documents count")
-	if err != nil {
-		return 0, err
-	}
-	if v > maxCampaignDocumentPairs {
-		return 0, fmt.Errorf("sav: campaign documents count %d exceeds %d", v, maxCampaignDocumentPairs)
-	}
-	if int(v) > (len(c.b)-c.off)/8 {
-		return 0, fmt.Errorf("sav: campaign documents count %d exceeds the remaining %d bytes", v, len(c.b)-c.off)
-	}
-	return int(v), nil
+func (cityTailVoice) consumed(at, total int) error {
+	return fmt.Errorf("sav: city campaign consumed %d of %d bytes", at, total)
 }
 
-func (c *campaignCursor) u16s(what string) ([]uint16, error) {
-	n, err := c.count(what, 2)
-	if err != nil {
-		return nil, err
+func tailCeiling(site tailSite) uint32 {
+	if site == siteDocuments {
+		return maxCampaignDocumentPairs
 	}
-	if err := c.need(2*n, what); err != nil {
-		return nil, err
-	}
-	out := make([]uint16, n)
-	for i := range out {
-		out[i] = binary.LittleEndian.Uint16(c.b[c.off+2*i:])
-	}
-	c.off += 2 * n
-	return out, nil
+	return maxCampaignElements
 }
 
-func (c *campaignCursor) record(child bool) (CampaignRecord, error) {
-	var r CampaignRecord
-	fields := []*uint32{&r.Mission, &r.MapObject, &r.Payment, &r.ShopMin, &r.ShopMax}
-	for i, dst := range fields {
-		v, err := c.u32(fmt.Sprintf("record field %d", i))
-		if err != nil {
-			return CampaignRecord{}, err
-		}
-		*dst = v
-	}
-	announced, err := c.u32("record announcement latch")
-	if err != nil {
-		return CampaignRecord{}, err
-	}
-	if announced > 1 {
-		return CampaignRecord{}, fmt.Errorf("sav: campaign announcement latch is %d, want 0 or 1", announced)
-	}
-	r.Announced = announced != 0
-	if r.AddHero, err = c.u16s("record AddHero"); err != nil {
-		return CampaignRecord{}, err
-	}
-	if r.EnableMercenary, err = c.u16s("record EnableMercenary"); err != nil {
-		return CampaignRecord{}, err
-	}
-	if child {
-		r.Age, err = c.u32("child age")
-		if err != nil {
-			return CampaignRecord{}, err
-		}
-	}
-	return r, nil
+type campaignTailVoice struct{}
+
+var campaignArrayNames = [...]string{"Mercenaries", "permanent mercenaries", "InnNPC", "InnMission", "TCMission", "ShopMission"}
+
+func (campaignTailVoice) overrun(off, _, size int, what string) error {
+	return fmt.Errorf("sav: campaign %s at %d overruns %d bytes", what, off, size)
 }
 
-func parseCampaignProjection(b []byte) (CampaignProjection, error) {
-	c := campaignCursor{b: b}
-	var out CampaignProjection
-	var err error
-	if out.Main, err = c.record(false); err != nil {
-		return CampaignProjection{}, err
+func (campaignTailVoice) dword(_, i int) string {
+	if i == 5 {
+		return "record announcement latch"
 	}
-	children, err := c.count("children", 36)
-	if err != nil {
-		return CampaignProjection{}, err
+	return fmt.Sprintf("record field %d", i)
+}
+
+func (campaignTailVoice) announced(_ int, v uint32) error {
+	return fmt.Errorf("sav: campaign announcement latch is %d, want 0 or 1", v)
+}
+
+func (campaignTailVoice) countName(site tailSite, i int) string {
+	switch site {
+	case siteRecordArray:
+		return [...]string{"record AddHero", "record EnableMercenary"}[i]
+	case siteChildren:
+		return "children"
+	case siteParallel:
+		return "mercenary pool"
+	case siteHire:
+		return "mercenary hire flags"
+	case siteArray:
+		return campaignArrayNames[i]
+	case siteDocuments:
+		return "documents"
 	}
-	out.Children = make([]CampaignRecord, children)
-	for i := range out.Children {
-		if out.Children[i], err = c.record(true); err != nil {
-			return CampaignProjection{}, fmt.Errorf("sav: campaign child %d: %w", i, err)
-		}
+	return "markers"
+}
+
+func (v campaignTailVoice) countLabel(site tailSite, _, i int) string {
+	return v.countName(site, i) + " count"
+}
+
+func (campaignTailVoice) ceiling(site tailSite) uint32 { return tailCeiling(site) }
+
+func (v campaignTailVoice) bound(site tailSite, _, i int, n uint32, remaining int) error {
+	return campaignCountError(v.countName(site, i), n, tailCeiling(site), remaining)
+}
+
+func campaignCountError(name string, n, ceiling uint32, remaining int) error {
+	if n > ceiling {
+		return fmt.Errorf("sav: campaign %s count %d exceeds %d", name, n, ceiling)
 	}
-	parallel, err := c.count("mercenary pool", 4)
-	if err != nil {
-		return CampaignProjection{}, err
+	return fmt.Errorf("sav: campaign %s count %d exceeds the remaining %d bytes", name, n, remaining)
+}
+
+func (campaignTailVoice) child(i int, err error) error {
+	return fmt.Errorf("sav: campaign child %d: %w", i, err)
+}
+
+func (campaignTailVoice) childAge(int) string  { return "child age" }
+func (campaignTailVoice) hireLabel(int) string { return "mercenary hire flag" }
+
+func (campaignTailVoice) hireFlag(i int, v uint32) error {
+	return fmt.Errorf("sav: campaign mercenary hire flag %d is %d, want 0 or 1", i, v)
+}
+
+func (campaignTailVoice) documentLabel(_, field int) string {
+	return [...]string{"document value", "document kind"}[field]
+}
+
+func (campaignTailVoice) documents(err error) error { return fmt.Errorf("sav: campaign %w", err) }
+
+func (campaignTailVoice) scalarLabel(i int) string {
+	return [...]string{"selected mission", "difficulty word", "AutoGetMission", "LastMission",
+		"first MapPoint flag", "mission time", "score event counter"}[i]
+}
+
+func (campaignTailVoice) markerLabel(_, field int) string {
+	return [...]string{"marker value", "marker picture count", "marker picture"}[field]
+}
+
+func (campaignTailVoice) markerLength(i int, n uint32, remaining int) error {
+	if n > maxCampaignElements || uint64(n) > uint64(remaining) {
+		return campaignCountError("marker picture", n, maxCampaignElements, remaining)
 	}
-	if err := c.need(parallel*4, "paired mercenary pools"); err != nil {
-		return CampaignProjection{}, err
+	if n == 0 {
+		return fmt.Errorf("sav: campaign marker %d picture has no NUL byte", i)
 	}
-	out.MercenaryWorking = make([]uint16, parallel)
-	out.MercenaryPristine = make([]uint16, parallel)
-	for i := range out.MercenaryWorking {
-		out.MercenaryWorking[i] = binary.LittleEndian.Uint16(c.b[c.off+2*i:])
+	return nil
+}
+
+func (campaignTailVoice) markerText(i int, text []byte) error {
+	if text[len(text)-1] != 0 || bytes.IndexByte(text[:len(text)-1], 0) >= 0 {
+		return fmt.Errorf("sav: campaign marker %d picture is not one NUL-terminated string", i)
 	}
-	c.off += 2 * parallel
-	for i := range out.MercenaryPristine {
-		out.MercenaryPristine[i] = binary.LittleEndian.Uint16(c.b[c.off+2*i:])
+	if len(text) == 1 {
+		return fmt.Errorf("sav: campaign marker %d picture is empty", i)
 	}
-	c.off += 2 * parallel
-	hired, err := c.count("mercenary hire flags", 4)
-	if err != nil {
-		return CampaignProjection{}, err
-	}
-	out.MercenaryHired = make([]bool, hired)
-	for i := range out.MercenaryHired {
-		v, err := c.u32("mercenary hire flag")
+	return nil
+}
+
+func (campaignTailVoice) markerTail(c *bytecursor.Cursor, _ int, tail *[8]byte) error {
+	for field := range 2 {
+		v, err := c.U32(fmt.Sprintf("marker field %d", field))
 		if err != nil {
-			return CampaignProjection{}, err
+			return err
 		}
-		if v > 1 {
-			return CampaignProjection{}, fmt.Errorf("sav: campaign mercenary hire flag %d is %d, want 0 or 1", i, v)
-		}
-		out.MercenaryHired[i] = v != 0
+		binary.LittleEndian.PutUint32(tail[4*field:], v)
 	}
-	arrays := []*[]uint16{&out.Mercenaries, &out.PermanentMercenaries, &out.InnNPC,
-		&out.InnMission, &out.TCMission, &out.ShopMission}
-	names := [...]string{"Mercenaries", "permanent mercenaries", "InnNPC", "InnMission", "TCMission", "ShopMission"}
-	for i := range arrays {
-		*arrays[i], err = c.u16s(names[i])
-		if err != nil {
-			return CampaignProjection{}, err
-		}
-	}
-	documents, err := c.documentCount()
-	if err != nil {
-		return CampaignProjection{}, err
-	}
-	pairs := make([][2]uint32, documents)
-	for i := range pairs {
-		if pairs[i][0], err = c.u32("document value"); err != nil {
-			return CampaignProjection{}, err
-		}
-		if pairs[i][1], err = c.u32("document kind"); err != nil {
-			return CampaignProjection{}, err
-		}
-	}
-	vanilla, carriers, err := splitDocumentPairs(pairs)
-	if err != nil {
-		return CampaignProjection{}, fmt.Errorf("sav: campaign %w", err)
-	}
-	out.Documents = make([]CampaignDocument, len(vanilla))
-	for i, pair := range vanilla {
-		out.Documents[i] = CampaignDocument{Value: pair[0], Kind: pair[1]}
-	}
-	out.Payload, out.PayloadError = decodeCarrierPairs(carriers)
-	out.CarrierRecords = len(carriers)
-	if out.SelectedMission, err = c.u32("selected mission"); err != nil {
-		return CampaignProjection{}, err
-	}
-	if _, err = c.u32("difficulty word"); err != nil {
-		return CampaignProjection{}, err
-	}
-	if out.AutoGetMission, err = c.u32("AutoGetMission"); err != nil {
-		return CampaignProjection{}, err
-	}
-	if out.LastMission, err = c.u32("LastMission"); err != nil {
-		return CampaignProjection{}, err
-	}
-	first, err := c.u32("first MapPoint flag")
-	if err != nil {
-		return CampaignProjection{}, err
-	}
-	// LOAD places the party on MapPoint 0 for any nonzero word (SAV-1331).
-	out.FirstMapPoint = first != 0
-	if out.MissionTime, err = c.u32("mission time"); err != nil {
-		return CampaignProjection{}, err
-	}
-	if out.ScoreEvents, err = c.u32("score event counter"); err != nil {
-		return CampaignProjection{}, err
-	}
-	out.ScoreEventsKnown = true
-	markers, err := c.count("markers", 17)
-	if err != nil {
-		return CampaignProjection{}, err
-	}
-	out.Markers = make([]CampaignMarker, markers)
-	for i := range out.Markers {
-		m := &out.Markers[i]
-		if m.Value, err = c.u32("marker value"); err != nil {
-			return CampaignProjection{}, err
-		}
-		n, err := c.count("marker picture", 1)
-		if err != nil {
-			return CampaignProjection{}, err
-		}
-		if n == 0 {
-			return CampaignProjection{}, fmt.Errorf("sav: campaign marker %d picture has no NUL byte", i)
-		}
-		if err := c.need(n, "marker picture"); err != nil {
-			return CampaignProjection{}, err
-		}
-		text := c.b[c.off : c.off+n]
-		if text[n-1] != 0 || bytes.IndexByte(text[:n-1], 0) >= 0 {
-			return CampaignProjection{}, fmt.Errorf("sav: campaign marker %d picture is not one NUL-terminated string", i)
-		}
-		if n == 1 {
-			return CampaignProjection{}, fmt.Errorf("sav: campaign marker %d picture is empty", i)
-		}
-		m.Picture = string(text[:n-1])
-		c.off += n
-		if m.Field0, err = c.u32("marker field 0"); err != nil {
-			return CampaignProjection{}, err
-		}
-		if m.Field1, err = c.u32("marker field 1"); err != nil {
-			return CampaignProjection{}, err
-		}
-	}
-	if c.off != len(c.b) {
-		return CampaignProjection{}, fmt.Errorf("sav: campaign record consumed %d of %d bytes", c.off, len(c.b))
-	}
-	return out, nil
+	return nil
+}
+
+func (campaignTailVoice) consumed(at, total int) error {
+	return fmt.Errorf("sav: campaign record consumed %d of %d bytes", at, total)
 }

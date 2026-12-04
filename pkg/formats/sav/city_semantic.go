@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/formats/bytecursor"
 	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
@@ -112,12 +113,14 @@ type cityCursor struct {
 }
 
 func (c *cityCursor) take(n int, what string) ([]byte, error) {
-	if n < 0 || c.p < 0 || c.p+n > len(c.b) {
-		return nil, fmt.Errorf("sav: city %s at %d needs %d bytes (size %d)", what, c.p, n, len(c.b))
+	view := bytecursor.Cursor{B: c.b, Off: c.p, Fail: func(off, n, size int, what string) error {
+		return fmt.Errorf("sav: city %s at %d needs %d bytes (size %d)", what, off, n, size)
+	}}
+	b, err := view.Take(n, what)
+	if err == nil {
+		c.p = view.Off
 	}
-	b := c.b[c.p : c.p+n]
-	c.p += n
-	return b, nil
+	return b, err
 }
 
 func (c *cityCursor) byte(what string) (byte, error) {
@@ -194,14 +197,11 @@ func cityWords(c *cityCursor, what string) ([]uint16, error) {
 	if n > maxListElements || uint64(n) > uint64((len(c.b)-c.p)/2) {
 		return nil, fmt.Errorf("sav: city %s count %d exceeds its bounded remaining data", what, n)
 	}
-	out := make([]uint16, int(n))
-	for i := range out {
-		out[i], err = c.u16(fmt.Sprintf("%s value %d", what, i))
-		if err != nil {
-			return nil, err
-		}
+	raw, err := c.take(2*int(n), what)
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	return leWords(raw), nil
 }
 
 func cityReadDiary(c *cityCursor, what string) (cityDiary, error) {
@@ -213,13 +213,11 @@ func cityReadDiary(c *cityCursor, what string) (cityDiary, error) {
 	if n > maxListElements || uint64(n) > uint64((len(c.b)-c.p)/4) {
 		return d, fmt.Errorf("sav: city %s dword count %d exceeds its bounded remaining data", what, n)
 	}
-	d.dwords = make([]uint32, int(n))
-	for i := range d.dwords {
-		d.dwords[i], err = c.u32(fmt.Sprintf("%s dword %d", what, i))
-		if err != nil {
-			return d, err
-		}
+	raw, err := c.take(4*int(n), what+" dwords")
+	if err != nil {
+		return d, err
 	}
+	d.dwords = leDwords(raw)
 	d.words, err = cityWords(c, what+" words")
 	if err != nil {
 		return d, err
@@ -686,10 +684,7 @@ func cityAppendWords(dst []byte, values []uint16) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, v := range values {
-		dst = cityAppendU16(dst, v)
-	}
-	return dst, nil
+	return appendLEWords(dst, values), nil
 }
 
 func cityAppendDiary(dst []byte, d cityDiary) ([]byte, error) {
@@ -698,9 +693,7 @@ func cityAppendDiary(dst []byte, d cityDiary) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, v := range d.dwords {
-		dst = cityAppendU32(dst, v)
-	}
+	dst = appendLEDwords(dst, d.dwords)
 	if dst, err = cityAppendWords(dst, d.words); err != nil {
 		return nil, err
 	}

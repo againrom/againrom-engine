@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"strings"
+
+	"againrom/pkg/formats/bytecursor"
 )
 
 // cityCampaign retains the two not-yet-named campaign scalars as typed u32s,
@@ -41,38 +43,48 @@ type cityCampaign struct {
 }
 
 func parseCityCampaign(raw []byte) (*cityCampaign, error) {
-	c := &cityCursor{b: raw}
-	readArray := func(what string) ([]uint16, error) {
-		n, err := c.u32(what + " count")
+	return parseCampaignTail(raw, cityTailVoice{})
+}
+
+// parseCampaignTail is the one parser of the campaign tail. The voice only
+// words the failures; it never changes what is accepted.
+func parseCampaignTail(raw []byte, v tailVoice) (*cityCampaign, error) {
+	c := &bytecursor.Cursor{B: raw, Fail: v.overrun}
+	count := func(site tailSite, child, i int, min int) (int, error) {
+		n, err := c.U32(v.countLabel(site, child, i))
+		if err != nil {
+			return 0, err
+		}
+		if n > v.ceiling(site) || uint64(n) > uint64(c.Remaining()/min) {
+			return 0, v.bound(site, child, i, n, c.Remaining())
+		}
+		return int(n), nil
+	}
+	readArray := func(site tailSite, child, i int) ([]uint16, error) {
+		n, err := count(site, child, i, 2)
 		if err != nil {
 			return nil, err
 		}
-		if n > maxCampaignElements || uint64(n) > uint64((len(c.b)-c.p)/2) {
-			return nil, fmt.Errorf("sav: city campaign %s count %d exceeds its bounded remaining data", what, n)
+		b, err := c.Take(2*n, v.countLabel(site, child, i))
+		if err != nil {
+			return nil, err
 		}
-		values := make([]uint16, int(n))
-		for i := range values {
-			values[i], err = c.u16(fmt.Sprintf("%s value %d", what, i))
-			if err != nil {
-				return nil, err
-			}
-		}
-		return values, nil
+		return leWords(b), nil
 	}
-	readBase := func(what string) (cityCampaignBase, error) {
+	readBase := func(child int) (cityCampaignBase, error) {
 		var b cityCampaignBase
 		var err error
 		for i := range b.dwords {
-			b.dwords[i], err = c.u32(fmt.Sprintf("%s dword %d", what, i))
+			b.dwords[i], err = c.U32(v.dword(child, i))
 			if err != nil {
 				return b, err
 			}
 		}
 		if b.dwords[5] > 1 {
-			return b, fmt.Errorf("sav: city campaign %s announced flag is %d", what, b.dwords[5])
+			return b, v.announced(child, b.dwords[5])
 		}
 		for i := range b.arrays {
-			b.arrays[i], err = readArray(fmt.Sprintf("%s array %d", what, i))
+			b.arrays[i], err = readArray(siteRecordArray, child, i)
 			if err != nil {
 				return b, err
 			}
@@ -82,127 +94,108 @@ func parseCityCampaign(raw []byte) (*cityCampaign, error) {
 
 	p := &cityCampaign{}
 	var err error
-	if p.base, err = readBase("base"); err != nil {
+	if p.base, err = readBase(-1); err != nil {
 		return nil, err
 	}
-	children, err := c.u32("children count")
+	children, err := count(siteChildren, 0, 0, 36)
 	if err != nil {
 		return nil, err
 	}
-	if children > maxCampaignElements || uint64(children) > uint64((len(raw)-c.p)/36) {
-		return nil, fmt.Errorf("sav: city campaign child count %d exceeds its bounded remaining data", children)
-	}
-	p.children = make([]cityCampaignChild, int(children))
+	p.children = make([]cityCampaignChild, children)
 	for i := range p.children {
-		if p.children[i].base, err = readBase(fmt.Sprintf("child %d", i)); err != nil {
-			return nil, err
+		if p.children[i].base, err = readBase(i); err != nil {
+			return nil, v.child(i, err)
 		}
-		if p.children[i].age, err = c.u32(fmt.Sprintf("child %d age", i)); err != nil {
-			return nil, err
+		if p.children[i].age, err = c.U32(v.childAge(i)); err != nil {
+			return nil, v.child(i, err)
 		}
 	}
-	parallel, err := c.u32("parallel count")
+	parallel, err := count(siteParallel, 0, 0, 4)
 	if err != nil {
 		return nil, err
-	}
-	if parallel > maxCampaignElements || uint64(parallel) > uint64((len(raw)-c.p)/4) {
-		return nil, fmt.Errorf("sav: city campaign parallel count %d exceeds its bounded remaining data", parallel)
 	}
 	for side := range p.parallel {
-		p.parallel[side] = make([]uint16, int(parallel))
-		for i := range p.parallel[side] {
-			p.parallel[side][i], err = c.u16(fmt.Sprintf("parallel %d value %d", side, i))
-			if err != nil {
-				return nil, err
-			}
+		b, err := c.Take(2*parallel, "")
+		if err != nil {
+			return nil, err
 		}
+		p.parallel[side] = leWords(b)
 	}
-	dwords, err := c.u32("mercenary hire count")
+	hires, err := count(siteHire, 0, 0, 4)
 	if err != nil {
 		return nil, err
 	}
-	if dwords > maxCampaignElements || uint64(dwords) > uint64((len(raw)-c.p)/4) {
-		return nil, fmt.Errorf("sav: city campaign hire count %d exceeds its bounded remaining data", dwords)
-	}
-	p.dwords = make([]uint32, int(dwords))
+	p.dwords = make([]uint32, hires)
 	for i := range p.dwords {
-		p.dwords[i], err = c.u32(fmt.Sprintf("hire flag %d", i))
+		p.dwords[i], err = c.U32(v.hireLabel(i))
 		if err != nil {
 			return nil, err
 		}
 		if p.dwords[i] > 1 {
-			return nil, fmt.Errorf("sav: city campaign hire flag %d is %d", i, p.dwords[i])
+			return nil, v.hireFlag(i, p.dwords[i])
 		}
 	}
 	for i := range p.arrays {
-		p.arrays[i], err = readArray(fmt.Sprintf("array %d", i))
+		p.arrays[i], err = readArray(siteArray, 0, i)
 		if err != nil {
 			return nil, err
 		}
 	}
-	documents, err := c.u32("document count")
+	documents, err := count(siteDocuments, 0, 0, 8)
 	if err != nil {
 		return nil, err
 	}
-	if documents > maxCampaignDocumentPairs || uint64(documents) > uint64((len(raw)-c.p)/8) {
-		return nil, fmt.Errorf("sav: city campaign document count %d exceeds its bounded remaining data", documents)
-	}
-	pairs := make([][2]uint32, int(documents))
+	pairs := make([][2]uint32, documents)
 	for i := range pairs {
-		if pairs[i][0], err = c.u32(fmt.Sprintf("document %d value", i)); err != nil {
+		if pairs[i][0], err = c.U32(v.documentLabel(i, 0)); err != nil {
 			return nil, err
 		}
-		if pairs[i][1], err = c.u32(fmt.Sprintf("document %d kind", i)); err != nil {
+		if pairs[i][1], err = c.U32(v.documentLabel(i, 1)); err != nil {
 			return nil, err
 		}
 	}
 	if p.documents, p.carriers, err = splitDocumentPairs(pairs); err != nil {
-		return nil, fmt.Errorf("sav: city campaign %w", err)
+		return nil, v.documents(err)
 	}
 	if p.documents == nil {
 		p.documents = [][2]uint32{}
 	}
 	for i := range p.scalars {
-		if p.scalars[i], err = c.u32(fmt.Sprintf("scalar %d", i)); err != nil {
+		if p.scalars[i], err = c.U32(v.scalarLabel(i)); err != nil {
 			return nil, err
 		}
 	}
-	markers, err := c.u32("marker count")
+	markers, err := count(siteMarkers, 0, 0, 17)
 	if err != nil {
 		return nil, err
 	}
-	if markers > maxCampaignElements || uint64(markers) > uint64((len(raw)-c.p)/17) {
-		return nil, fmt.Errorf("sav: city campaign marker count %d exceeds its bounded remaining data", markers)
-	}
-	p.markers = make([]cityCampaignMarker, int(markers))
+	p.markers = make([]cityCampaignMarker, markers)
 	for i := range p.markers {
 		m := &p.markers[i]
-		if m.value, err = c.u32(fmt.Sprintf("marker %d value", i)); err != nil {
+		if m.value, err = c.U32(v.markerLabel(i, 0)); err != nil {
 			return nil, err
 		}
-		n, err := c.u32(fmt.Sprintf("marker %d text length", i))
+		n, err := c.U32(v.markerLabel(i, 1))
 		if err != nil {
 			return nil, err
 		}
-		if n == 0 || uint64(n) > uint64(len(raw)-c.p) {
-			return nil, fmt.Errorf("sav: city campaign marker %d text length is %d", i, n)
+		if err := v.markerLength(i, n, c.Remaining()); err != nil {
+			return nil, err
 		}
-		text, err := c.take(int(n), fmt.Sprintf("marker %d text", i))
+		text, err := c.Take(int(n), "")
 		if err != nil {
 			return nil, err
 		}
-		if text[len(text)-1] != 0 || bytes.IndexByte(text[:len(text)-1], 0) >= 0 || len(text) == 1 {
-			return nil, fmt.Errorf("sav: city campaign marker %d is not one nonempty NUL-terminated string", i)
+		if err := v.markerText(i, text); err != nil {
+			return nil, err
 		}
 		m.text = append([]byte(nil), text...)
-		tail, err := c.take(8, fmt.Sprintf("marker %d tail", i))
-		if err != nil {
+		if err := v.markerTail(c, i, &m.tail); err != nil {
 			return nil, err
 		}
-		copy(m.tail[:], tail)
 	}
-	if c.p != len(raw) {
-		return nil, fmt.Errorf("sav: city campaign consumed %d of %d bytes", c.p, len(raw))
+	if c.Off != len(raw) {
+		return nil, v.consumed(c.Off, len(raw))
 	}
 	return p, nil
 }

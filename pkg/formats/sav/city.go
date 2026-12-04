@@ -537,18 +537,7 @@ func (p *CityProvenance) Marshal(update CityUpdate) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	blob := Compress(body)
-	out := make([]byte, headerLen, headerLen+len(blob)+labelLen+len(store)+len(campaignBytes))
-	copy(out, Magic)
-	binary.LittleEndian.PutUint32(out[4:8], uint32(headerLen+len(blob)))
-	binary.LittleEndian.PutUint32(out[8:12], p.version)
-	binary.LittleEndian.PutUint32(out[12:16], uint32(len(blob)))
-	out = append(out, blob...)
-	label := make([]byte, labelLen)
-	copy(label, update.Label)
-	out = append(out, label...)
-	out = append(out, store...)
-	out = append(out, campaignBytes...)
+	out := assembleFile(Magic, p.version, Compress(body), update.Label, store, campaignBytes)
 
 	// The ordinary production reader is the final structural gate. It checks
 	// the container, codec, head, Players, state extent and campaign framing.

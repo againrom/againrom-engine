@@ -1,8 +1,10 @@
 package sav
 
 import (
-	"againrom/pkg/savedclass"
 	"fmt"
+
+	"againrom/pkg/formats/bytecursor"
+	"againrom/pkg/savedclass"
 )
 
 // The object programmes serve both the exact envelope index and narrower
@@ -998,28 +1000,43 @@ func (w *walker) count() (int, error) {
 	return int(big), nil
 }
 
+func (w *walker) walkerStream(fail bytecursor.Overrun) *bytecursor.Cursor {
+	return &bytecursor.Cursor{B: w.b, Off: w.p, Fail: fail}
+}
+
+func pastStream(off, _, size int, what string) error {
+	return fmt.Errorf("sav: %s at %d is past the %d-byte stream", what, off, size)
+}
+
+func overrunStream(off, n, _ int, what string) error {
+	return fmt.Errorf("%s of %d bytes at %d overruns the stream", what, n, off)
+}
+
 func (w *walker) u16() (uint16, error) {
-	if w.p+2 > len(w.b) {
-		return 0, fmt.Errorf("sav: a word at %d is past the %d-byte stream", w.p, len(w.b))
+	c := w.walkerStream(pastStream)
+	v, err := c.U16("a word")
+	if err != nil {
+		return 0, err
 	}
-	v := u16(w.b, w.p)
-	w.p += 2
+	w.p = c.Off
 	return v, nil
 }
 
 func (w *walker) u32() (uint32, error) {
-	if w.p+4 > len(w.b) {
-		return 0, fmt.Errorf("sav: a dword at %d is past the %d-byte stream", w.p, len(w.b))
+	c := w.walkerStream(pastStream)
+	v, err := c.U32("a dword")
+	if err != nil {
+		return 0, err
 	}
-	v := u32(w.b, w.p)
-	w.p += 4
+	w.p = c.Off
 	return v, nil
 }
 
 func (w *walker) skip(what string, n int) error {
-	if n < 0 || w.p+n > len(w.b) {
-		return fmt.Errorf("%s of %d bytes at %d overruns the stream", what, n, w.p)
+	c := w.walkerStream(overrunStream)
+	if _, err := c.Take(n, what); err != nil {
+		return err
 	}
-	w.p += n
+	w.p = c.Off
 	return nil
 }

@@ -174,20 +174,9 @@ func serializeSaveDocument(d *saveDocument) ([]byte, error) {
 	if uint64(headerLen)+uint64(len(blob))+labelLen+uint64(len(state))+uint64(len(campaign)) > maxArchiveOutput {
 		return nil, fmt.Errorf("sav: complete output exceeds %d bytes", maxArchiveOutput)
 	}
-	out := make([]byte, headerLen, headerLen+len(blob)+labelLen+len(state)+len(campaign))
-	copy(out, prof.Magic)
-	binary.LittleEndian.PutUint32(out[4:], uint32(headerLen+len(blob)))
-	binary.LittleEndian.PutUint32(out[8:], d.version)
-	binary.LittleEndian.PutUint32(out[12:], uint32(len(blob)))
-	out = append(out, blob...)
 	// SAV-LABELTAIL-236: only the NUL-terminated name has source provenance.
 	// A new output buffer is allowed; source label debris is not game state.
-	region := make([]byte, labelLen)
-	copy(region, d.label)
-	out = append(out, region...)
-	out = append(out, state...)
-	out = append(out, campaign...)
-	return out, nil
+	return assembleFile(prof.Magic, d.version, blob, d.label, state, campaign), nil
 }
 
 func archiveCampaignSize(c *cityCampaign) (uint64, error) {

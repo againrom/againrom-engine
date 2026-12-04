@@ -250,25 +250,33 @@ func (f *File) index() error {
 // write, so a writer that carried the values it read would be right only for as
 // long as nothing changed length.
 func (f *File) Marshal() []byte {
-	blob := Compress(f.Body)
-	region := f.LabelRegion
-	if len(region) != labelLen {
-		grown := make([]byte, labelLen)
-		copy(grown, region)
-		region = grown
-	}
-	out := make([]byte, headerLen, headerLen+len(blob)+labelLen+len(f.Store)+len(f.TailRest))
-	copy(out, f.profile().Magic)
-	binary.LittleEndian.PutUint32(out[4:], uint32(headerLen+len(blob)))
-	binary.LittleEndian.PutUint32(out[8:], f.Version)
-	binary.LittleEndian.PutUint32(out[12:], uint32(len(blob)))
-	out = append(out, blob...)
-	out = append(out, region...)
 	// THE TWO TAIL REGIONS GO BACK IN ORDER, and their concatenation is the
 	// one slice this file carried before 0150 split it: the split moved no
 	// byte, so a re-emit is byte-identical for the same reason it was.
-	out = append(out, f.Store...)
-	out = append(out, f.TailRest...)
+	return assembleFile(f.profile().Magic, f.Version, Compress(f.Body), f.LabelRegion, f.Store, f.TailRest)
+}
+
+// assembleFile is the one writer of the file layout: the header with its
+// recomputed blob extent and length, the blob, the fixed label region, then
+// the tail parts in the order given. label is copied into a labelLen region,
+// cut or zero-padded to fit; bytes the caller does not name are not changed.
+func assembleFile(magic string, version uint32, blob, label []byte, tail ...[]byte) []byte {
+	region := make([]byte, labelLen)
+	copy(region, label)
+	size := headerLen + len(blob) + labelLen
+	for _, part := range tail {
+		size += len(part)
+	}
+	out := make([]byte, headerLen, size)
+	copy(out, magic)
+	binary.LittleEndian.PutUint32(out[4:], uint32(headerLen+len(blob)))
+	binary.LittleEndian.PutUint32(out[8:], version)
+	binary.LittleEndian.PutUint32(out[12:], uint32(len(blob)))
+	out = append(out, blob...)
+	out = append(out, region...)
+	for _, part := range tail {
+		out = append(out, part...)
+	}
 	return out
 }
 

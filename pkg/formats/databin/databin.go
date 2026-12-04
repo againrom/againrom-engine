@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+
+	"againrom/pkg/formats/bytecursor"
 )
 
 // ID names one collection. The order is the file's own: the eight groups in
@@ -318,7 +320,7 @@ var (
 
 // ParseWith is Parse over the given layout.
 func ParseWith(data []byte, layout Layout) (*File, error) {
-	c := &cursor{b: data, entry: -1}
+	c := newCursor(data)
 	f := &File{Collections: make([]Collection, NumCollections)}
 
 	// titles carries the current group's array across its collections: a group's
@@ -336,7 +338,7 @@ func ParseWith(data []byte, layout Layout) (*File, error) {
 			}
 		}
 
-		n, err := c.u32()
+		n, err := c.U32("")
 		if err != nil {
 			return nil, err
 		}
@@ -344,8 +346,8 @@ func ParseWith(data []byte, layout Layout) (*File, error) {
 		// count above the bytes left cannot be satisfied however the entries are
 		// shaped. Testing it before allocating is what keeps a corrupt count
 		// word from becoming an allocation instead of an error.
-		if uint64(n) > uint64(c.remaining()) {
-			return nil, c.errf("collection count %d cannot be satisfied by the %d byte(s) left", n, c.remaining())
+		if uint64(n) > uint64(c.Remaining()) {
+			return nil, c.errf("collection count %d cannot be satisfied by the %d byte(s) left", n, c.Remaining())
 		}
 
 		col := Collection{ID: row.id, Titles: titles, OneBased: row.oneBased, Entries: make([]Entry, n)}
@@ -368,11 +370,11 @@ func ParseWith(data []byte, layout Layout) (*File, error) {
 		f.Collections[row.id] = col
 	}
 
-	if c.remaining() != 0 {
+	if c.Remaining() != 0 {
 		return nil, fmt.Errorf("databin: %d byte(s) left over after the last group, at +%#x of %d",
-			c.remaining(), c.off, len(data))
+			c.Remaining(), c.Off, len(data))
 	}
-	f.Consumed = c.off
+	f.Consumed = c.Off
 	return f, nil
 }
 
@@ -422,64 +424,35 @@ func (c *cursor) readEntry(row collectionGrammar) (Entry, error) {
 // rather than reslicing past the end, and the cursor carries the group, the
 // collection and the entry it is inside, so every error names where it was.
 type cursor struct {
-	b     []byte
-	off   int
+	bytecursor.Cursor
 	group string
 	coll  string
 	entry int // -1 when the cursor is not inside an entry
 }
-
-func (c *cursor) remaining() int { return len(c.b) - c.off }
 
 func (c *cursor) errf(format string, a ...any) error {
 	where := "group " + c.group + " " + c.coll
 	if c.entry >= 0 {
 		where = fmt.Sprintf("%s entry %d", where, c.entry)
 	}
-	return fmt.Errorf("databin: %s at +%#x: %s", where, c.off, fmt.Sprintf(format, a...))
+	return fmt.Errorf("databin: %s at +%#x: %s", where, c.Off, fmt.Sprintf(format, a...))
 }
 
-// take advances over n bytes and returns them as a window into the input; every
-// caller that keeps them copies first.
-func (c *cursor) take(n int) ([]byte, error) {
-	if n < 0 || n > c.remaining() {
-		return nil, c.errf("wants %d byte(s), %d left", n, c.remaining())
+func newCursor(data []byte) *cursor {
+	c := &cursor{entry: -1}
+	c.B = data
+	c.Fail = func(_, n, size int, _ string) error {
+		return c.errf("wants %d byte(s), %d left", n, size-c.Off)
 	}
-	b := c.b[c.off : c.off+n]
-	c.off += n
-	return b, nil
-}
-
-func (c *cursor) u8() (byte, error) {
-	b, err := c.take(1)
-	if err != nil {
-		return 0, err
-	}
-	return b[0], nil
-}
-
-func (c *cursor) u16() (uint16, error) {
-	b, err := c.take(2)
-	if err != nil {
-		return 0, err
-	}
-	return binary.LittleEndian.Uint16(b), nil
-}
-
-func (c *cursor) u32() (uint32, error) {
-	b, err := c.take(4)
-	if err != nil {
-		return 0, err
-	}
-	return binary.LittleEndian.Uint32(b), nil
+	return c
 }
 
 // raw copies n bytes out of the input, so a parsed file shares no memory with
 // the slice it was parsed from.
 func (c *cursor) raw(n int) ([]byte, error) {
-	b, err := c.take(n)
+	b, err := c.Take(n, "")
 	if err != nil {
-		return nil, c.errf("raw record of %d byte(s) runs past the end (%d left)", n, c.remaining())
+		return nil, c.errf("raw record of %d byte(s) runs past the end (%d left)", n, c.Remaining())
 	}
 	return append([]byte(nil), b...), nil
 }
@@ -487,13 +460,13 @@ func (c *cursor) raw(n int) ([]byte, error) {
 // str reads one length-prefixed string. Converting the bytes to a string copies
 // them, so the result does not alias the input.
 func (c *cursor) str() (string, error) {
-	n, err := c.u8()
+	n, err := c.U8("")
 	if err != nil {
 		return "", err
 	}
 	length := int(n)
 	if n == stringEscape {
-		w, werr := c.u16()
+		w, werr := c.U16("")
 		if werr != nil {
 			return "", werr
 		}
@@ -502,9 +475,9 @@ func (c *cursor) str() (string, error) {
 		}
 		length = int(w)
 	}
-	b, err := c.take(length)
+	b, err := c.Take(length, "")
 	if err != nil {
-		return "", c.errf("string of %d byte(s) runs past the end (%d left)", length, c.remaining())
+		return "", c.errf("string of %d byte(s) runs past the end (%d left)", length, c.Remaining())
 	}
 	return string(b), nil
 }
@@ -512,13 +485,13 @@ func (c *cursor) str() (string, error) {
 // strArray reads a u16-counted array of strings. It is the GROUP TITLES' shape
 // and no entry's: an entry's trailing strings are a fixed run with no count.
 func (c *cursor) strArray() ([]string, error) {
-	n, err := c.u16()
+	n, err := c.U16("")
 	if err != nil {
 		return nil, err
 	}
 	// Each string costs at least its own length byte.
-	if int(n) > c.remaining() {
-		return nil, c.errf("string array of %d cannot be satisfied by the %d byte(s) left", n, c.remaining())
+	if int(n) > c.Remaining() {
+		return nil, c.errf("string array of %d cannot be satisfied by the %d byte(s) left", n, c.Remaining())
 	}
 	out := make([]string, n)
 	for i := range out {
@@ -532,13 +505,13 @@ func (c *cursor) strArray() ([]string, error) {
 // params reads a u16-counted array of raw u32s as int32, so a -1 cell reads as
 // -1 rather than as 4294967295.
 func (c *cursor) params() ([]int32, error) {
-	n, err := c.u16()
+	n, err := c.U16("")
 	if err != nil {
 		return nil, err
 	}
-	b, err := c.take(int(n) * 4)
+	b, err := c.Take(int(n)*4, "")
 	if err != nil {
-		return nil, c.errf("parameter array of %d value(s) runs past the end (%d byte(s) left)", n, c.remaining())
+		return nil, c.errf("parameter array of %d value(s) runs past the end (%d byte(s) left)", n, c.Remaining())
 	}
 	out := make([]int32, n)
 	for i := range out {

@@ -1,6 +1,9 @@
 package sav
 
-import "fmt"
+import (
+	"encoding/binary"
+	"fmt"
+)
 
 // DiaryEntry is one element pair from a Diary's own two parallel arrays
 // (SAV-DIARY-042) that departs from their shared construction default:
@@ -72,9 +75,10 @@ func diaryFromRecord(r *Record) (Diary, error) {
 		return Diary{}, fmt.Errorf("sav: diary at %d has %d/%d array bytes for %d elements",
 			r.Off, len(dwords), len(words), n)
 	}
+	arrays := decodeDiaryArrays(dwords, words)
 	d := Diary{Length: n, Self: r.value("D2C")}
 	for i := 0; i < n; i++ {
-		count, remaining := u32(dwords, 4*i), u16(words, 2*i)
+		count, remaining := arrays.dwords[i], arrays.words[i]
 		if count == 0 && remaining == 1024 {
 			continue
 		}
@@ -110,10 +114,9 @@ func PlayerDiary(rec *Record) (Diary, bool, error) {
 // projection: encoding a Diary this package decoded reproduces the original
 // dwords/words bytes exactly, whether or not any index departs from default.
 func encodeDiaryArrays(d Diary) (dwords, words []byte, err error) {
-	dwords, words = make([]byte, 4*d.Length), make([]byte, 2*d.Length)
-	for i := range d.Length {
-		put32(dwords, 4*i, 0)
-		put16(words, 2*i, 1024)
+	arrays := diaryArrays{dwords: make([]uint32, d.Length), words: make([]uint16, d.Length)}
+	for i := range arrays.words {
+		arrays.words[i] = 1024
 	}
 	seen := make(map[int]bool, len(d.Entries))
 	for _, e := range d.Entries {
@@ -124,10 +127,58 @@ func encodeDiaryArrays(d Diary) (dwords, words []byte, err error) {
 			return nil, nil, fmt.Errorf("sav: diary entry index %d repeated", e.Index)
 		}
 		seen[e.Index] = true
-		put32(dwords, 4*e.Index, e.Count)
-		put16(words, 2*e.Index, e.Remaining)
+		arrays.dwords[e.Index] = e.Count
+		arrays.words[e.Index] = e.Remaining
 	}
+	dwords, words = arrays.encode()
 	return dwords, words, nil
+}
+
+// diaryArrays is a Diary's two arrays as values. It is the one codec between
+// those values and the little-endian array bytes, for the record walk and for
+// the city document alike; the two arrays may differ in length, and the
+// sparse default rule above is the record path's own.
+type diaryArrays struct {
+	dwords []uint32
+	words  []uint16
+}
+
+func decodeDiaryArrays(dwords, words []byte) diaryArrays {
+	return diaryArrays{dwords: leDwords(dwords), words: leWords(words)}
+}
+
+func (a diaryArrays) encode() (dwords, words []byte) {
+	return appendLEDwords(make([]byte, 0, 4*len(a.dwords)), a.dwords), appendLEWords(make([]byte, 0, 2*len(a.words)), a.words)
+}
+
+func leDwords(raw []byte) []uint32 {
+	out := make([]uint32, len(raw)/4)
+	for i := range out {
+		out[i] = binary.LittleEndian.Uint32(raw[4*i:])
+	}
+	return out
+}
+
+func leWords(raw []byte) []uint16 {
+	out := make([]uint16, len(raw)/2)
+	for i := range out {
+		out[i] = binary.LittleEndian.Uint16(raw[2*i:])
+	}
+	return out
+}
+
+func appendLEDwords(dst []byte, values []uint32) []byte {
+	for _, v := range values {
+		dst = binary.LittleEndian.AppendUint32(dst, v)
+	}
+	return dst
+}
+
+func appendLEWords(dst []byte, values []uint16) []byte {
+	for _, v := range values {
+		dst = binary.LittleEndian.AppendUint16(dst, v)
+	}
+	return dst
 }
 
 // SetDiary overwrites one Diary record's two array bodies in place, from a
