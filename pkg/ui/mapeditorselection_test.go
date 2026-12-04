@@ -275,7 +275,7 @@ func TestMapEditorBrushWordsAreTheInstallsLanguage(t *testing.T) {
 	en, b := brushEditor(t)
 	en.doc.Edits = &paletteHost{*b}
 	gotEN := brushWords(t, en)
-	for _, want := range []string{"Terrain brush", "Height brush", "Grass", "Road", "Raise", "Lower", "Block", "Unblock", "No object", "Terrain", "Height", "Size", "Shape", "Strength", "T: off / Drag: paint / [ ]: size", "Passable", "Water"} {
+	for _, want := range []string{"Terrain brush", "Height brush", "Grass", "Road", "Raise", "Lower", "Block", "Unblock", "Clear objects", "Terrain", "Height", "Size", "Shape", "Strength", "T: off / Drag: paint / [ ]: size", "Passable", "Water"} {
 		if !slices.Contains(gotEN, want) {
 			t.Errorf("English install lacks %q", want)
 		}

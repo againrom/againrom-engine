@@ -2,10 +2,12 @@ package ui
 
 import (
 	"image"
+	"strings"
 	"testing"
 	"time"
 
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/words"
 )
 
 // brushProbe is a host that paints: a stroke returns a document whose tiles
@@ -190,5 +192,23 @@ func TestMapEditorObjectsBrushStrokeCarriesTheRowCode(t *testing.T) {
 	drag(e, image.Pt(20, 20))
 	if len(p.strokes) != 1 || p.strokes[0].Plane != BrushPlaneObjects || p.strokes[0].Value != 3 {
 		t.Fatalf("strokes %+v", p.strokes)
+	}
+}
+
+func TestMapEditorObjectsBrushClearEntryAndRandomHeightsHelpNameTheirPlaces(t *testing.T) {
+	for _, c := range []struct{ entry, clear, tools string }{
+		{"", "Clear objects", "(Tools)"},
+		{"ru", "Очистить от объектов", "(Инструменты)"},
+	} {
+		b := words.For(c.entry)
+		if got := b.Text("editor.brush.noobject"); got != c.clear {
+			t.Errorf("%q: brush entry %q, want %q", c.entry, got, c.clear)
+		}
+		if got := b.Text("editor.bar.objects.help"); !strings.Contains(got, c.clear) {
+			t.Errorf("%q: objects help %q does not name %q", c.entry, got, c.clear)
+		}
+		if got := b.Text("editor.keys.randomheights"); !strings.HasSuffix(got, c.tools) {
+			t.Errorf("%q: random heights help %q does not end with %q", c.entry, got, c.tools)
+		}
 	}
 }
