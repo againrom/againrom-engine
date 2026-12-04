@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"againrom/pkg/savedclass"
 	"fmt"
 	"slices"
 )
@@ -55,21 +54,16 @@ func OriginalEffectKind(kind EffectKind) uint8 {
 }
 
 func areaSavePayload(w *World, e cellEffect, rule SpellRule) SavedEffect {
-	payload := SavedEffect{Class: savedclass.EffectName, E0C: uint8(e.Spell)}
+	parts := savedSpellParts{timedMask: 0xff}
 	if rule.Damaging || e.DamageMin != 0 || e.DamageMax != 0 {
 		base, spread := w.spellRow().damageUnder(w.rules, rule, areaPowerWord(e.Power))
 		if e.DamageMin != 0 || e.DamageMax != 0 {
 			base, spread = int64(e.DamageMin), int64(e.DamageMax-e.DamageMin)
 		}
-		payload.Class = savedclass.DirectDamageName
-		payload.DirectDamage[19], payload.DirectDamage[20], payload.DirectDamage[21] = clampByte(base), clampByte(spread), rule.School
+		parts.direct, parts.base, parts.spread, parts.school = true, clampByte(base), clampByte(spread), rule.School
 	} else if !areaRow(w.spellArm(e.Spell)).inert {
 		kind, magnitude, duration, mode := w.pointEffect(-1, rule, areaPowerWord(e.Power))
-		payload.E3C, payload.E3D = OriginalEffectKind(kind), uint8(mode)
-		payload.E40 = uint32(magnitude)
-		if mode != 0 {
-			payload.E40 = uint32(uint16(magnitude)) | uint32(duration)<<16
-		}
+		parts.point, parts.kind, parts.magnitude, parts.duration, parts.mode = true, kind, magnitude, duration, mode
 	}
-	return payload
+	return savedSpellEffect(uint8(e.Spell), parts)
 }

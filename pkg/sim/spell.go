@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"againrom/pkg/rules"
+	"againrom/pkg/savedclass"
 )
 
 // EffectKind is the installed spell-effect vocabulary this simulation
@@ -861,6 +862,34 @@ func clampByte(v int64) uint8 {
 		return 255
 	}
 	return uint8(v)
+}
+
+type savedSpellParts struct {
+	school       uint8
+	direct       bool
+	base, spread uint8
+	point        bool
+	kind         EffectKind
+	magnitude    int32
+	duration     uint16
+	mode         EffectMode
+	timedMask    EffectMode
+}
+
+func savedSpellEffect(spell uint8, p savedSpellParts) SavedEffect {
+	out := SavedEffect{Class: savedclass.EffectName, E0C: spell}
+	switch {
+	case p.direct:
+		out.Class = savedclass.DirectDamageName
+		out.DirectDamage[19], out.DirectDamage[20], out.DirectDamage[21] = p.base, p.spread, p.school
+	case p.point:
+		out.E3C, out.E3D = OriginalEffectKind(p.kind), uint8(p.mode)
+		out.E40 = uint32(p.magnitude)
+		if p.mode&p.timedMask != 0 {
+			out.E40 = uint32(uint16(p.magnitude)) | uint32(p.duration)<<16
+		}
+	}
+	return out
 }
 
 // SpellRecordDamage computes the byte damage pair at power in binary64

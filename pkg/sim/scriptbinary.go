@@ -147,10 +147,14 @@ func (w *World) encodeScript(b []byte, off int) int {
 	if s := w.sectionScript(); s != nil {
 		checks, instants, triggers = s.checks, s.instants, s.triggers
 	}
-	binary.LittleEndian.PutUint32(b[off:off+4], uint32(len(checks)))
-	binary.LittleEndian.PutUint32(b[off+4:off+8], uint32(len(instants)))
-	binary.LittleEndian.PutUint32(b[off+8:off+12], uint32(len(triggers)))
-	off += scriptCountsLen
+	return putScriptSection(b, off, nil, checks, instants, triggers)
+}
+
+func putScriptSection(b []byte, off int, lead []int, checks []ScriptCheck, instants []ScriptInstant, triggers []ScriptTrigger) int {
+	for _, n := range append(lead, len(checks), len(instants), len(triggers)) {
+		binary.LittleEndian.PutUint32(b[off:off+4], uint32(n))
+		off += 4
+	}
 	return putScriptRecords(b, off, checks, instants, triggers)
 }
 
@@ -502,12 +506,9 @@ func (w *World) appendExtendedScript(b []byte) []byte {
 	}
 	le := binary.LittleEndian
 	ws := beginWrapper(b)
-	for _, n := range [4]int{int(s.machine.variables), len(s.checks), len(s.instants), len(s.triggers)} {
-		b = le.AppendUint32(b, uint32(n))
-	}
 	at := len(b)
-	b = append(b, make([]byte, scriptCheckLen*len(s.checks)+scriptInstantLen*len(s.instants)+scriptTriggerLen*len(s.triggers))...)
-	putScriptRecords(b, at, s.checks, s.instants, s.triggers)
+	b = append(b, make([]byte, extendedScriptHeadLen+scriptCheckLen*len(s.checks)+scriptInstantLen*len(s.instants)+scriptTriggerLen*len(s.triggers))...)
+	putScriptSection(b, at, []int{int(s.machine.variables)}, s.checks, s.instants, s.triggers)
 	for _, t := range s.triggers {
 		b = le.AppendUint32(b, uint32(len(t.Conditions)))
 		b = le.AppendUint32(b, uint32(len(t.Actions)))

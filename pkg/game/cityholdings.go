@@ -24,9 +24,14 @@ func cloneCityItemGraph(g *sav.CityItemGraph) *sav.CityItemGraph {
 	}
 	n := *g
 	n.Inventory = slices.Clone(g.Inventory)
-	n.Objects = slices.Clone(g.Objects)
-	for i := range n.Objects {
-		r := &n.Objects[i]
+	n.Objects = cloneCityObjects(g.Objects)
+	return &n
+}
+
+func cloneCityObjects(objects []sav.DocumentRecordData) []sav.DocumentRecordData {
+	out := slices.Clone(objects)
+	for i := range out {
+		r := &out[i]
 		r.Values = slices.Clone(r.Values)
 		r.Counts = slices.Clone(r.Counts)
 		r.Raw = slices.Clone(r.Raw)
@@ -38,7 +43,7 @@ func cloneCityItemGraph(g *sav.CityItemGraph) *sav.CityItemGraph {
 			r.RefSlots[k].Objects = slices.Clone(r.RefSlots[k].Objects)
 		}
 	}
-	return &n
+	return out
 }
 
 func cloneCityEquipmentGraph(g *sav.CityEquipmentGraph) *sav.CityEquipmentGraph {
@@ -46,20 +51,7 @@ func cloneCityEquipmentGraph(g *sav.CityEquipmentGraph) *sav.CityEquipmentGraph 
 		return nil
 	}
 	n := *g
-	n.Objects = slices.Clone(g.Objects)
-	for i := range n.Objects {
-		r := &n.Objects[i]
-		r.Values = slices.Clone(r.Values)
-		r.Counts = slices.Clone(r.Counts)
-		r.Raw = slices.Clone(r.Raw)
-		for k := range r.Raw {
-			r.Raw[k].Bytes = slices.Clone(r.Raw[k].Bytes)
-		}
-		r.RefSlots = slices.Clone(r.RefSlots)
-		for k := range r.RefSlots {
-			r.RefSlots[k].Objects = slices.Clone(r.RefSlots[k].Objects)
-		}
-	}
+	n.Objects = cloneCityObjects(g.Objects)
 	return &n
 }
 
@@ -133,23 +125,8 @@ func captureCityEquipmentGraphs(party []mapload.PartyMember, w *sim.World, ids [
 // Empty worn slots have no ItemRoot; an all-zero fragment is valid.
 func cityEquipmentGraphFromWorld(r *sim.SavedObjects, entity sim.EntityID) (*sav.CityEquipmentGraph, error) {
 	g := &sav.CityEquipmentGraph{}
-	owned := func(row sim.SavedItemObject) bool {
-		return slices.ContainsFunc(r.ItemRoots, func(root sim.SavedItemRoot) bool {
-			return root.ID == row.ID && root.Owner.Kind == sim.SavedOwnerActorWorn && root.Owner.Entity == entity
-		})
-	}
-	indices := make(map[sim.SavedObjectID]uint16)
-	var items []sim.SavedItemObject
-	var effects []sim.SavedEffectObject
-	var spells []sim.SavedSpellObject
-	add := func(id sim.SavedObjectID) error {
-		if id == 0 || indices[id] != 0 || len(indices) >= 4096 {
-			return fmt.Errorf("city return worn set has aliased/absent item child")
-		}
-		indices[id] = uint16(len(indices) + 1)
-		return nil
-	}
 	var slots [12]sim.SavedObjectID
+	var rows []sim.SavedItemObject
 	for _, root := range r.ItemRoots {
 		if root.Owner.Kind != sim.SavedOwnerActorWorn || root.Owner.Entity != entity {
 			continue
@@ -163,72 +140,18 @@ func cityEquipmentGraphFromWorld(r *sim.SavedObjects, entity sim.EntityID) (*sav
 			return nil, fmt.Errorf("city return worn slot %d repeats", position)
 		}
 		slots[position] = row.ID
-		if err := add(row.ID); err != nil {
-			return nil, err
-		}
-		items = append(items, row)
-		for _, childID := range row.Effects {
-			if err := add(childID); err != nil {
-				return nil, err
-			}
-			found := false
-			for _, child := range r.Effects {
-				if child.ID == childID && !child.Retired && child.ExternalReferences == 0 && child.E0C == 0 && child.Coverage == (sim.SavedObjectCoverage{}) {
-					effects, found = append(effects, child), true
-				}
-			}
-			if !found {
-				return nil, fmt.Errorf("city return has unavailable Effect child")
-			}
-		}
-		if row.Spell != 0 {
-			if err := add(row.Spell); err != nil {
-				return nil, err
-			}
-			found := false
-			for _, child := range r.Spells {
-				if child.ID == row.Spell && !child.Retired && child.ExternalReferences == 0 && child.Coverage == (sim.SavedObjectCoverage{}) {
-					spells, found = append(spells, child), true
-				}
-			}
-			if !found {
-				return nil, fmt.Errorf("city return has unavailable Spell child")
-			}
-		}
+		rows = append(rows, row)
 	}
-	// A child borrowed by a different current item is not a closed worn graph.
-	for _, row := range r.Items {
-		if owned(row) || row.Retired {
-			continue
-		}
-		for _, id := range row.Effects {
-			if indices[id] != 0 {
-				return nil, fmt.Errorf("city return worn Effect has an external owner")
-			}
-		}
-		if row.Spell != 0 && indices[row.Spell] != 0 {
-			return nil, fmt.Errorf("city return worn Spell has an external owner")
-		}
+	objects, indices, err := cityGraphFromWorld(r, rows, "worn set")
+	if err != nil {
+		return nil, err
 	}
 	for i, id := range slots {
 		if id != 0 {
 			g.Slots[i] = indices[id]
 		}
 	}
-	g.Objects = make([]sav.DocumentRecordData, len(indices))
-	for _, row := range items {
-		record, err := savedCurrentItemRecord(row, indices)
-		if err != nil {
-			return nil, err
-		}
-		g.Objects[indices[row.ID]-1] = record
-	}
-	for _, row := range effects {
-		g.Objects[indices[row.ID]-1] = savedCurrentEffectRecord(row)
-	}
-	for _, row := range spells {
-		g.Objects[indices[row.ID]-1] = savedCurrentSpellRecord(row)
-	}
+	g.Objects = objects
 	if err := sav.ValidateCityEquipmentGraph(g); err != nil {
 		return nil, err
 	}
@@ -328,30 +251,47 @@ func cityItemGraphFromWorld(r *sim.SavedObjects, entity sim.EntityID) (*sav.City
 		return nil, fmt.Errorf("city return pack lacks complete registry")
 	}
 	g := &sav.CityItemGraph{Present: container.Present, InsertIndex: container.InsertIndex, Accumulator: container.Accumulator}
-	indices := make(map[sim.SavedObjectID]uint16)
-	var items []sim.SavedItemObject
-	var effects []sim.SavedEffectObject
-	var spells []sim.SavedSpellObject
-	add := func(id sim.SavedObjectID) error {
-		if id == 0 || indices[id] != 0 || len(indices) >= 4096 {
-			return fmt.Errorf("city return has aliased/absent item child")
-		}
-		indices[id] = uint16(len(indices) + 1)
-		return nil
-	}
+	var rows []sim.SavedItemObject
 	for position, id := range container.Items {
 		row, ok := r.Item(id)
 		if !ok || row.Retired || !r.HasLocation(id, sim.SavedItemLocation{Owner: owner, Index: uint32(position)}) || row.Coverage != (sim.SavedObjectCoverage{}) {
 			return nil, fmt.Errorf("city return has foreign or unsupported item")
 		}
-		if err := add(id); err != nil {
-			return nil, err
+		rows = append(rows, row)
+	}
+	objects, indices, err := cityGraphFromWorld(r, rows, "pack")
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		g.Inventory = append(g.Inventory, indices[row.ID])
+	}
+	g.Objects = objects
+	if err := sav.ValidateCityItemGraph(g); err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
+// cityGraphFromWorld builds a closed city return graph from its root items.
+func cityGraphFromWorld(r *sim.SavedObjects, roots []sim.SavedItemObject, noun string) ([]sav.DocumentRecordData, map[sim.SavedObjectID]uint16, error) {
+	indices := make(map[sim.SavedObjectID]uint16)
+	var effects []sim.SavedEffectObject
+	var spells []sim.SavedSpellObject
+	add := func(id sim.SavedObjectID) error {
+		if id == 0 || indices[id] != 0 || len(indices) >= 4096 {
+			return fmt.Errorf("city return %s has aliased/absent item child", noun)
 		}
-		g.Inventory = append(g.Inventory, indices[id])
-		items = append(items, row)
+		indices[id] = uint16(len(indices) + 1)
+		return nil
+	}
+	for _, row := range roots {
+		if err := add(row.ID); err != nil {
+			return nil, nil, err
+		}
 		for _, childID := range row.Effects {
 			if err := add(childID); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			found := false
 			for _, child := range r.Effects {
@@ -360,12 +300,12 @@ func cityItemGraphFromWorld(r *sim.SavedObjects, entity sim.EntityID) (*sav.City
 				}
 			}
 			if !found {
-				return nil, fmt.Errorf("city return has unavailable Effect child")
+				return nil, nil, fmt.Errorf("city return has unavailable Effect child")
 			}
 		}
 		if row.Spell != 0 {
 			if err := add(row.Spell); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			found := false
 			for _, child := range r.Spells {
@@ -374,40 +314,36 @@ func cityItemGraphFromWorld(r *sim.SavedObjects, entity sim.EntityID) (*sav.City
 				}
 			}
 			if !found {
-				return nil, fmt.Errorf("city return has unavailable Spell child")
+				return nil, nil, fmt.Errorf("city return has unavailable Spell child")
 			}
 		}
 	}
-	// A child borrowed by a different current item is not a closed pack graph.
 	for _, row := range r.Items {
-		if slices.Contains(container.Items, row.ID) || row.Retired {
+		if indices[row.ID] != 0 || row.Retired {
 			continue
 		}
 		for _, id := range row.Effects {
 			if indices[id] != 0 {
-				return nil, fmt.Errorf("city return Effect has an external owner")
+				return nil, nil, fmt.Errorf("city return %s Effect has an external owner", noun)
 			}
 		}
 		if row.Spell != 0 && indices[row.Spell] != 0 {
-			return nil, fmt.Errorf("city return Spell has an external owner")
+			return nil, nil, fmt.Errorf("city return %s Spell has an external owner", noun)
 		}
 	}
-	g.Objects = make([]sav.DocumentRecordData, len(indices))
-	for _, row := range items {
+	objects := make([]sav.DocumentRecordData, len(indices))
+	for _, row := range roots {
 		record, err := savedCurrentItemRecord(row, indices)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		g.Objects[indices[row.ID]-1] = record
+		objects[indices[row.ID]-1] = record
 	}
 	for _, row := range effects {
-		g.Objects[indices[row.ID]-1] = savedCurrentEffectRecord(row)
+		objects[indices[row.ID]-1] = savedCurrentEffectRecord(row)
 	}
 	for _, row := range spells {
-		g.Objects[indices[row.ID]-1] = savedCurrentSpellRecord(row)
+		objects[indices[row.ID]-1] = savedCurrentSpellRecord(row)
 	}
-	if err := sav.ValidateCityItemGraph(g); err != nil {
-		return nil, err
-	}
-	return g, nil
+	return objects, indices, nil
 }
