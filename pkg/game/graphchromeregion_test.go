@@ -252,6 +252,10 @@ func TestCampaignGraphChromeOverCanvasEqualsWhole(t *testing.T) {
 	}
 	frame("first")
 	both(func(e *ui.MapEditor) {
+		pickGraphAdded(t, e, 12)
+		if err := graphField(t, e, "landing", "0"); err != nil {
+			t.Fatal(err)
+		}
 		if !e.FocusModField("guest") {
 			t.Fatal("no guest field")
 		}

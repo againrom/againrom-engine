@@ -198,7 +198,7 @@ func TestMapEditorObjectsBrushStrokeCarriesTheRowCode(t *testing.T) {
 func TestMapEditorObjectsBrushClearEntryAndRandomHeightsHelpNameTheirPlaces(t *testing.T) {
 	for _, c := range []struct{ entry, clear, tools string }{
 		{"", "Clear objects", "(Tools)"},
-		{"ru", "Очистить от объектов", "(Инструменты)"},
+		{"ru", "Очистить от объектов", "(Инстр.)"},
 	} {
 		b := words.For(c.entry)
 		if got := b.Text("editor.brush.noobject"); got != c.clear {
