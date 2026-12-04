@@ -18,7 +18,7 @@ type spellSoundPlay struct {
 
 func recordSpellSounds(mw *mapWorld) *[]spellSoundPlay {
 	plays := new([]spellSoundPlay)
-	mw.spellSound = func(slot int, owner uint32, cell image.Point) {
+	mw.semanticSound = func(_ string, slot int, owner uint32, cell, _ image.Point) {
 		*plays = append(*plays, spellSoundPlay{slot: slot, owner: owner, cell: cell})
 	}
 	return plays
@@ -332,7 +332,7 @@ func TestWeaponCastAnimationUsesAttackDelayOnceAtSpellRange(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), caster, target)
 
 	var plays []spellSoundPlay
-	mw.setSwingSound(map[int32]UnitSound{1: {Slots: []int32{77}, AttackDelay: 0}},
+	mw.recordSounds(map[int32]UnitSound{1: {Slots: []int32{77}, AttackDelay: 0}},
 		func(slot int, owner uint32, cell image.Point) {
 			plays = append(plays, spellSoundPlay{slot: slot, owner: owner, cell: cell})
 		})

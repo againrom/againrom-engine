@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"image"
 	"io"
 	"strings"
 	"time"
@@ -188,10 +189,8 @@ func (f *FrontEnd) witnessCommandAcknowledgmentsWithClockControl(report io.Write
 		if err != nil {
 			return err
 		}
-		for _, edge := range []string{"press", "release"} {
-			if err := a.HeadlessPointer(edge, x, y); err != nil {
-				return err
-			}
+		if _, err := clickEdges(a, pressReleaseEdges, image.Pt(x, y), nil); err != nil {
+			return err
 		}
 		if observed.plays-selection != boolOption(enabled) {
 			return fmt.Errorf("command voice witness: enabled=%v command requests=%d", enabled, observed.plays-selection)

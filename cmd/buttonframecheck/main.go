@@ -21,9 +21,9 @@ import (
 	"io"
 	"os"
 	"runtime"
-	"strings"
 	"sync"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/formats/bmp"
 	"againrom/pkg/game"
 	"againrom/pkg/intmath"
@@ -387,13 +387,9 @@ func driveRooms(root string, w io.Writer) (bool, error) {
 	for _, name := range []string{"SCHOOL", "TAVERN"} {
 		screen := f.TownScreen()
 		screen.Back() // the screen is remembered across rooms; start at the square
-		entered := false
-		for i, row := range screen.Rows() {
-			if row.Choosable && strings.Contains(strings.ToUpper(row.Text), name) {
-				screen.Choose(i)
-				entered = true
-				break
-			}
+		entered, err := toolwalk.EnterRoom(screen, name)
+		if err != nil {
+			return bad, err
 		}
 		if !entered {
 			return bad, fmt.Errorf("drive: the town square offers no %s row", name)

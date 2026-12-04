@@ -55,19 +55,15 @@ func (f *FrontEnd) witnessMusicPlayback(output string, report io.Writer) error {
 	_, prior := a.MusicPlaybackState()
 	// The fourth visible row is selected by the actual pointer hit test.
 	row := ui.SoundTrackPoint(3)
-	for _, edge := range []string{"press", "release"} {
-		if err := a.HeadlessPointer(edge, row.X, row.Y); err != nil {
-			return err
-		}
+	if _, err := clickEdges(a, pressReleaseEdges, row, nil); err != nil {
+		return err
 	}
 	if err := check(prior); err != nil {
 		return err
 	}
 	play := ui.SoundButtonPoint("play")
-	for _, edge := range []string{"press", "release"} {
-		if err := a.HeadlessPointer(edge, play.X, play.Y); err != nil {
-			return err
-		}
+	if _, err := clickEdges(a, pressReleaseEdges, play, nil); err != nil {
+		return err
 	}
 	if err := check("B03.wav"); err != nil {
 		return err

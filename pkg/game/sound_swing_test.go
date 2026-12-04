@@ -18,6 +18,13 @@ func swingSoundUnit(id sim.EntityID, x, y int32) sim.Entity {
 		AttackCharge: 20, AttackRelax: 8}
 }
 
+// recordSounds installs the per-class sound table and a recorder as the one
+// mission sound sink; play hears the slot, owner and cell of every family.
+func (mw *mapWorld) recordSounds(sounds map[int32]UnitSound, play func(slot int, owner uint32, cell image.Point)) {
+	mw.sounds = sounds
+	mw.semanticSound = func(_ string, slot int, owner uint32, cell, _ image.Point) { play(slot, owner, cell) }
+}
+
 // swingSoundPlay is one recorded call to the swing's play callback.
 type swingSoundPlay struct {
 	slot int
@@ -35,7 +42,7 @@ func TestSwingSoundFiresOncePerRun(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), swingSoundUnit(1, 4, 4), swingSoundUnit(2, 5, 4))
 
 	var plays []swingSoundPlay
-	mw.setSwingSound(
+	mw.recordSounds(
 		map[int32]UnitSound{1: {Slots: []int32{swingSoundSlot, 0, 0}, AttackDelay: swingSoundDelay}},
 		func(slot int, owner uint32, cell image.Point) { plays = append(plays, swingSoundPlay{slot, cell}) },
 	)
@@ -71,7 +78,7 @@ func TestSwingSoundSilentOnAZeroSlot(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), swingSoundUnit(1, 4, 4), swingSoundUnit(2, 5, 4))
 
 	var plays []swingSoundPlay
-	mw.setSwingSound(
+	mw.recordSounds(
 		map[int32]UnitSound{1: {Slots: []int32{0, 0, 0}, AttackDelay: 5}},
 		func(slot int, owner uint32, cell image.Point) { plays = append(plays, swingSoundPlay{slot, cell}) },
 	)
@@ -112,7 +119,7 @@ func TestSwingSoundIsSilentWhileTheVictimIsOutOfReach(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), swingSoundUnit(1, 4, 4), swingSoundUnit(2, 12, 4))
 
 	var plays []swingSoundPlay
-	mw.setSwingSound(
+	mw.recordSounds(
 		map[int32]UnitSound{1: {Slots: []int32{swingSoundSlot, 0, 0}, AttackDelay: swingSoundDelay}},
 		func(slot int, owner uint32, cell image.Point) { plays = append(plays, swingSoundPlay{slot, cell}) },
 	)
@@ -141,7 +148,7 @@ func TestSwingSoundStillFiresWithTheVictimAdjacent(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), swingSoundUnit(1, 4, 4), swingSoundUnit(2, 5, 4))
 
 	var plays []swingSoundPlay
-	mw.setSwingSound(
+	mw.recordSounds(
 		map[int32]UnitSound{1: {Slots: []int32{77, 0, 0}, AttackDelay: swingSoundDelay}},
 		func(slot int, owner uint32, cell image.Point) { plays = append(plays, swingSoundPlay{slot, cell}) },
 	)
@@ -163,7 +170,7 @@ func TestSwingSoundIsSilentForAVictimTheWorldNoLongerHolds(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), swingSoundUnit(1, 4, 4), swingSoundUnit(2, 5, 4))
 
 	var plays []swingSoundPlay
-	mw.setSwingSound(
+	mw.recordSounds(
 		map[int32]UnitSound{1: {Slots: []int32{77, 0, 0}, AttackDelay: 5}},
 		func(slot int, owner uint32, cell image.Point) { plays = append(plays, swingSoundPlay{slot, cell}) },
 	)
@@ -182,7 +189,7 @@ func TestSwingSoundIsSilentForAVictimTheWorldNoLongerHolds(t *testing.T) {
 
 // TestSwingSoundNilCallbackCostsNothing is the other half of "the tier stays
 // testable with no viewer" (plan T3): every hand-built mapWorld in this
-// package's OTHER test files never calls setSwingSound at all, and this
+// package's OTHER test files never calls recordSounds at all, and this
 // asserts the state such a world is actually left in — advanceSwings runs,
 // the counter still counts, and nothing panics or fires.
 func TestSwingSoundNilCallbackCostsNothing(t *testing.T) {

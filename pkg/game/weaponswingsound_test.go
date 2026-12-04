@@ -63,7 +63,7 @@ func swingSlotsOf(t *testing.T, c swingCase) []int {
 		mw.mission.state = &Mission{Start: mapload.Start{Roster: map[sim.EntityID]mapload.PartyMember{1: member}}}
 	}
 	var plays []swingSoundPlay
-	mw.setSwingSound(swingSoundTable(), func(slot int, owner uint32, cell image.Point) {
+	mw.recordSounds(swingSoundTable(), func(slot int, owner uint32, cell image.Point) {
 		plays = append(plays, swingSoundPlay{slot, cell})
 	})
 	mw.strike(1, 2)

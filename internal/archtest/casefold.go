@@ -29,12 +29,10 @@ import (
 var CaseFoldAllowed = map[string]string{
 	"cmd/againrom/main.go#skillNames":                             "lists skill names typed on the command line, lower case",
 	"cmd/againrom/main.go#skillSlot":                              "matches a skill name typed on the command line",
-	"cmd/buttonframecheck/main.go#driveRooms":                     "matches a dialog row's text in a witness",
 	"cmd/divcensus/main.go#main":                                  "reads a ledger row's status text",
 	"cmd/divcensus/main.go#visible":                               "reads a ledger row's subsystem text",
 	"pkg/editorapp/run.go#runAs":                                  "matches a record kind typed on the command line",
 	"cmd/savtool/document.go#sameLeaves":                          "folds the record paths of a save's state tree, which are not file names",
-	"cmd/schoolcheck/main.go#driveSchoolRoom":                     "matches a dialog row's text in a witness",
 	"cmd/screenshot/town.go#captureSelectedTavern":                "matches a button label in a witness",
 	"cmd/starter/app.go#app.layout":                               "compares ini keys of the starter's bases",
 	"cmd/starter/settings.go#settings.basePath":                   "compares ini keys of the starter's bases",

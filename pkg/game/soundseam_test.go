@@ -8,7 +8,7 @@ import (
 
 func TestPushCarriesTheClassSoundSlots(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), swingSoundUnit(1, 4, 4), swingSoundUnit(2, 5, 4))
-	mw.setSwingSound(map[int32]UnitSound{
+	mw.recordSounds(map[int32]UnitSound{
 		// Class 1 is the class both fixture units are placed under. Class 2 is
 		// a row NO entity holds, and it carries a distinct array so a lookup
 		// that keyed on anything but the entity's own class id would be
@@ -36,7 +36,7 @@ func TestPushCarriesTheClassSoundSlots(t *testing.T) {
 func TestPushCarriesNoSlotsForAnUnnamedClass(t *testing.T) {
 	t.Run("a table naming another class", func(t *testing.T) {
 		mw := swingWorld(t, swingAnimDesc(), swingSoundUnit(1, 4, 4), swingSoundUnit(2, 5, 4))
-		mw.setSwingSound(map[int32]UnitSound{7: {Slots: []int32{11}}}, func(int, uint32, image.Point) {})
+		mw.recordSounds(map[int32]UnitSound{7: {Slots: []int32{11}}}, func(int, uint32, image.Point) {})
 		if got := swingDraw(t, mw, 1).Sound; got != nil {
 			t.Fatalf("Sound = %v, want nil", got)
 		}

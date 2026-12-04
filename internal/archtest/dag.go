@@ -350,7 +350,7 @@ var allow = map[string][]string{
 	// pkg/formats/bmp to decode the sixteen rotation frames the front end
 	// does not load, and pkg/render/terrain only for the EntrySource type
 	// pkg/game already hands it. It names no simulation type.
-	"cmd/schoolcheck": {"pkg/game", "pkg/ui", "pkg/formats/bmp", "pkg/render/terrain", "pkg/intmath"},
+	"cmd/schoolcheck": {"internal/toolwalk", "pkg/game", "pkg/ui", "pkg/formats/bmp", "pkg/render/terrain", "pkg/intmath"},
 	// buttonframecheck is 1017's own instrument, on schoolcheck's own
 	// pattern: it opens an install through pkg/game (OpenArchives) and asks
 	// pkg/game for the room button rows and pkg/ui for ShopButtonRect, so the correlation it measures off the shipped art is
@@ -358,7 +358,7 @@ var allow = map[string][]string{
 	// decode the area pictures and button bitmaps directly, and
 	// pkg/render/terrain only for the EntrySource type pkg/game already
 	// hands it. It names no simulation type.
-	"cmd/buttonframecheck": {"pkg/game", "pkg/ui", "pkg/formats/bmp", "pkg/render/terrain", "pkg/intmath"},
+	"cmd/buttonframecheck": {"internal/toolwalk", "pkg/game", "pkg/ui", "pkg/formats/bmp", "pkg/render/terrain", "pkg/intmath"},
 	// townsquarecheck is 1016's own instrument, on schoolcheck's own pattern:
 	// it opens an install through pkg/game (OpenArchives, LoadTownSquareArtFor,
 	// NewFrontEnd) and asks pkg/ui for the production town square constants

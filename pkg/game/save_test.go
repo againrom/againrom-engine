@@ -831,7 +831,7 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 		"fame":              true,
 		"projectileCounter": true,
 		"sched":             true, "units": true, "view": true, "clock": true, "last": true,
-		"sounds": true, "swingSound": true, "spellSound": true, "semanticSound": true, "tiers": true, "chars": true, "art": true,
+		"sounds": true, "semanticSound": true, "tiers": true, "chars": true, "art": true,
 		"figures": true, "npcFaces": true, "speakerActors": true, "actorNames": true,
 		"invParty": true, "spellNames": true, "bookRows": true, "bookIcons": true,
 		"portraits": true, "figurePics": true, "figureMasks": true, "ownerFrames": true, "structureStateScratch": true, "structureOwners": true, "invIconCache": true,

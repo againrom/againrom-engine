@@ -160,10 +160,8 @@ func (f *FrontEnd) WitnessSoundOptions(root, output string, report io.Writer) er
 	want := audio.ChannelVolumes{25, 50, 75}
 	for channel, value := range want {
 		at := ui.SoundSliderPoint(audio.Channel(channel), value)
-		for _, edge := range []string{"press", "release"} {
-			if err := a.HeadlessPointer(edge, at.X, at.Y); err != nil {
-				return err
-			}
+		if _, err := clickEdges(a, pressReleaseEdges, at, nil); err != nil {
+			return err
 		}
 		if f.SoundChannels[channel] != value {
 			return fmt.Errorf("sound witness: slider %d did not commit %d", channel, value)

@@ -372,25 +372,11 @@ type mapWorld struct {
 	// markElements owns attached and projectile target-mark countdowns.
 	markElements []markElement
 
-	// sounds, swingSound and spellSound are the map's class-timed and
-	// positional sound seam, installed together by setSwingSound: sounds is
-	// LoadUnitSounds' own per-class table (sound.go), holding the sound-slot
-	// array and the attack delay swingSlot's own emission below reads, and
-	// swingSound is the play callback bound to a running viewer's PlaySlotAt.
-	//
-	// BOTH ARE NIL UNTIL setSwingSound RUNS, and neither newMapWorld nor
-	// newMapWorldWith ever calls it: openMapWorld and openMission — the only
-	// two production callers of either constructor — leave both fields at
-	// their zero value on return, and frontend.go installs them afterwards,
-	// at the same two sites that hand a viewer its font (loadMap,
-	// MissionOpener). That is what keeps close to forty existing tests in
-	// this package, every one of which builds a mapWorld through
-	// newMapWorld or newMapWorldWith directly, untouched by this story: a
-	// nil callbacks are the sound paths' own guard for "say nothing", not a
-	// state those tests have to arrange.
+	// sounds is LoadUnitSounds' per-class table (sound.go): the slot array
+	// and the attack delay swingSlot reads. semanticSound is the one sink of
+	// every mission sound, bound to the viewer's PlayEffectAtFine. Both stay
+	// nil until the front end installs them, and nil says nothing.
 	sounds        map[int32]UnitSound
-	swingSound    func(slot int, owner uint32, cell image.Point)
-	spellSound    func(slot int, owner uint32, cell image.Point)
 	semanticSound func(source string, slot int, owner uint32, cell, fine image.Point)
 
 	// spellSoundCues are delayed one-shot selectors owned by simulation-tick
@@ -2386,8 +2372,7 @@ func openMapWorld(m *alm.Map, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 	mw.figures = entityFigures(m, t)
 	// THE BOOK'S OWN NAMES, off the SAME table t already resolved a spell
 	// column from: resolved once, here, and never again — set directly on the
-	// struct rather than through the constructor, on setSwingSound's own
-	// reasoning one call below (frontend.go): widening newMapWorldWith for one
+	// struct rather than through the constructor, because widening newMapWorldWith for one
 	// value only this function and openMission ever supply would touch every
 	// one of the package's own tests that build a mapWorld through it directly.
 	mw.spellNames = spellNamesFrom(t, v.Words().SpellBookNames)
@@ -4624,7 +4609,7 @@ func (mw *mapWorld) advanceSwings() {
 		// cycle (ANIM-CLOCK-024). The attacker must also be able to reach its
 		// victim: the cycle runs out of reach, and a sound that cannot match a blow
 		// is not played. That narrows the voicing only; no phase, countdown or
-		// hashed state changes. mw.swingSound is nil in hand-built test worlds.
+		// hashed state changes. mw.semanticSound is nil in hand-built test worlds.
 		if windUp(e.AttackPhase) {
 			if snd, ok := mw.sounds[mw.spellClientClass(e.ID, e.Class)]; ok && mw.swing[e.ID] == int(snd.AttackDelay) {
 				// A weapon replacement is the cast arm, not a physical
@@ -4634,7 +4619,7 @@ func (mw *mapWorld) advanceSwings() {
 					mw.playActorSound("weapon-cast-animation", castSpellSoundSlot(mw.spells(), e.WeaponSpell), *e)
 					continue
 				}
-				if mw.swingSound == nil && mw.semanticSound == nil || !mw.swingTargetInReach(ents, *e) {
+				if mw.semanticSound == nil || !mw.swingTargetInReach(ents, *e) {
 					continue
 				}
 				// A SLOT OF 0 OR LESS IS SILENCE, and this is where that is
@@ -4722,27 +4707,6 @@ func swingSlot(snd UnitSound) int {
 		return 0
 	}
 	return int(snd.Slots[0])
-}
-
-// setSwingSound installs the per-class sound table and the map's positional
-// swing/spell play callback: sounds is LoadUnitSounds' own answer (sound.go)
-// and play is (*ui.Viewer).PlaySlotAt, bound to the running map's own viewer
-// — frontend.go's loadMap and MissionOpener are the two production
-// callers, at the same two sites that hand that viewer its font.
-//
-// IT IS A SETTER AND NOT A CONSTRUCTOR ARGUMENT, on purpose. newMapWorldWith
-// already takes six positional arguments and close to forty call sites
-// across this package's own tests build a mapWorld through it or through
-// newMapWorld, its narrower wrapper; widening either for two values only
-// openMapWorld's and openMission's production caller ever supplies would
-// touch every one of those tests for a feature none of them exercises.
-// Called from neither constructor, both fields this method fills stay at
-// their zero value — nil — for every one of them, and advanceSwings' own
-// nil guards make that a silent map rather than a broken one.
-func (mw *mapWorld) setSwingSound(sounds map[int32]UnitSound, play func(slot int, owner uint32, cell image.Point)) {
-	mw.sounds = sounds
-	mw.swingSound = play
-	mw.spellSound = play
 }
 
 // pushHeldState is what push writes besides the viewer's replaceable lists:
@@ -5165,7 +5129,7 @@ func chebyshevDist(dx, dy int) int {
 // both types are in scope.
 //
 // A CLASS THE TABLE DOES NOT NAME RESOLVES TO NIL, sounds itself nil
-// among them (a front-end that never wired setSwingSound, or one whose
+// among them (a front-end that never wired the sounds, or one whose
 // LoadUnitSounds came back empty): nil crosses exactly like every entity
 // built before this story, and ui.MapEntity's own comment states that a
 // nil slice answers "silence at every index" with no caller having to

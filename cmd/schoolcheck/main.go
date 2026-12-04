@@ -65,9 +65,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/formats/bmp"
 	"againrom/pkg/game"
 	"againrom/pkg/intmath"
@@ -646,13 +646,9 @@ func driveSchoolRoom(root string, w io.Writer) (bool, error) {
 	}
 	f.Town.Arrive()
 	screen := f.TownScreen()
-	entered := false
-	for i, row := range screen.Rows() {
-		if row.Choosable && strings.Contains(strings.ToUpper(row.Text), "SCHOOL") {
-			screen.Choose(i)
-			entered = true
-			break
-		}
+	entered, err := toolwalk.EnterRoom(screen, "SCHOOL")
+	if err != nil {
+		return false, err
 	}
 	if !entered {
 		return false, fmt.Errorf("drive: the town square offers no school row")

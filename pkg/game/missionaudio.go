@@ -63,7 +63,7 @@ func (a runtimeMissionAudio) wireReplies(mw *mapWorld) {
 }
 
 func (a runtimeMissionAudio) wireEffects(mw *mapWorld, v *ui.Viewer) {
-	mw.setSwingSound(a.in.SoundClasses, v.PlaySlotAt)
+	mw.sounds = a.in.SoundClasses
 	mw.semanticSound = v.PlayEffectAtFine
 }
 

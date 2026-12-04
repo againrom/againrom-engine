@@ -47,18 +47,14 @@ func effectSpellSoundSlot(set *data.SpellPresentation, spell uint16) int {
 }
 
 func (mw *mapWorld) playSpellSound(slot int, owner uint32, cell image.Point, source ...string) {
-	if mw.spellSound == nil && mw.semanticSound == nil || slot <= 0 {
+	if mw.semanticSound == nil || slot <= 0 {
 		return
 	}
 	family := "spell-effect"
 	if len(source) != 0 {
 		family = source[0]
 	}
-	if mw.semanticSound != nil {
-		mw.semanticSound(family, slot, owner, cell, cell.Mul(256).Add(image.Pt(128, 128)))
-	} else {
-		mw.spellSound(slot, owner, cell)
-	}
+	mw.semanticSound(family, slot, owner, cell, cell.Mul(256).Add(image.Pt(128, 128)))
 }
 
 // actorSoundFine places an actor's sound on its drawn cell, the cell the
@@ -80,8 +76,6 @@ func (mw *mapWorld) semanticAt(source string, slot int, owner uint32, cell, fine
 	}
 	if mw.semanticSound != nil {
 		mw.semanticSound(source, slot, owner, cell, fine)
-	} else if mw.spellSound != nil {
-		mw.spellSound(slot, owner, cell)
 	}
 }
 
@@ -89,13 +83,8 @@ func (mw *mapWorld) playActorSound(source string, slot int, e sim.Entity) {
 	if slot <= 0 {
 		return
 	}
-	cell := drawnCell(e)
 	if mw.semanticSound != nil {
-		mw.semanticSound(source, slot, e.Owner, cell, mw.actorSoundFine(e))
-	} else if source == "unit-swing" && mw.swingSound != nil {
-		mw.swingSound(slot, e.Owner, cell)
-	} else if mw.spellSound != nil {
-		mw.spellSound(slot, e.Owner, cell)
+		mw.semanticSound(source, slot, e.Owner, drawnCell(e), mw.actorSoundFine(e))
 	}
 }
 
@@ -105,7 +94,7 @@ func (mw *mapWorld) playActorSound(source string, slot int, e sim.Entity) {
 // constructed with audio disabled cannot accumulate old sounds for a device
 // attached later.
 func (mw *mapWorld) queueSpellSound(slot int, owner uint32, cell image.Point, ticks int, source ...string) {
-	if mw.spellSound == nil && mw.semanticSound == nil || slot <= 0 {
+	if mw.semanticSound == nil || slot <= 0 {
 		return
 	}
 	if ticks <= 0 {
@@ -179,7 +168,7 @@ func (mw *mapWorld) scheduleBookCastSound(ev sim.CastEvent, span int) {
 	r, running := mw.castRun[ev.Caster]
 	snd, ok := mw.sounds[mw.spellClientClass(e.ID, e.Class)]
 	if !running || r.identity == nil || !ok || snd.AttackDelay < 0 || int(snd.AttackDelay) >= span ||
-		mw.spellSound == nil && mw.semanticSound == nil {
+		mw.semanticSound == nil {
 		return
 	}
 	slot := castSpellSoundSlot(mw.spells(), ev.Spell)
