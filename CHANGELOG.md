@@ -36,9 +36,11 @@ modder or developer can notice gets no entry.
 - [ROM2] A mission save now stores each shop building as a shop, as the original does; before, it was stored as a plain building.
 - [ROM2] Saving a loaded save again now keeps the last stored byte of every item, in towns and missions, and in missions also each item's other stored word; before, they became zero.
 - [ROM1] After the first mission and its movie, the world map now shows the road to the next mission and the mission starts where the road ends; before, the next mission started at once.
+- [ROM2] A unit ordered to retreat that has no way out now keeps the retreat order and attacks an enemy within reach, or stands still; before, it dropped the order.
 
 ### For map makers and modders
 
+- [BASE] A creature entry whose damage type is 4 or above now ignores its damage columns, as the originals do: in the first game it keeps the base damage of 1 and spread of 1, in the second game it deals no damage.
 - [BASE] Map editor: pressing E on a unit card opened by a map click now switches the window to the mode your profile chose and focuses its first field; before, the card stayed a card with no field to edit.
 - [BASE] A mod mission can name a report dialogue of its map; after the mission is won, the town plays it once on the next visit to the tavern, or the inn in the second game, and a save keeps it played. The map editor's Missions page picks the report by name.
 - [BASE] Map editor: the Objects brush entry that erases objects is now called "Clear objects" and its help says so, and the random heights and random tiles help lines name the Tools menu where those entries are; before, the entry read "No object" and the help pointed at the Map menu.

@@ -547,11 +547,13 @@ type CreatureDifficulty struct {
 	// ByteDamage: the row's damage pair is the one its two attack bytes
 	// give back (data.UnitDef.ByteStoredDamage, R2-ENGINE-483).
 	ByteDamage bool
+	// UnstoredDamage: the constructed pair (UNIT-176, R2-ENGINE-2592).
+	UnstoredDamage [2]int32
 }
 
 var (
 	// FirstGameCreatureDifficulty is two thirds of the health.
-	FirstGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 66, EasyHealthDen: 100}
+	FirstGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 66, EasyHealthDen: 100, UnstoredDamage: [2]int32{1, 1}}
 	// SecondGameCreatureDifficulty is half the health and half the Wimpy.
 	SecondGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 1, EasyHealthDen: 2, EasyHalvesWimpy: true, MapKeepsRows: true, ByteDamage: true}
 )
@@ -693,6 +695,9 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 	// is not copied into the equip modifier and added twice.
 	general := d.ToHit
 	rule := t.creatureDifficulty()
+	if d.DamageUnstored {
+		d.DamageBase, d.DamageSpread = rule.UnstoredDamage[0], rule.UnstoredDamage[1]
+	}
 	if rule.ByteDamage {
 		d = d.ByteStoredDamage()
 	}

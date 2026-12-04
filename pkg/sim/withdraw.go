@@ -250,11 +250,19 @@ func (w *World) walkLatched(i int) bool {
 	return o != nil && (o.Raw[0x50]|o.Raw[0x51]|o.Raw[0x52]|o.Raw[0x53]) != 0
 }
 
-// stopAfterRefusedFlee is the second game's answer: the unit stops at its
-// cell (R2-ENGINE-1498).
+// stopAfterRefusedFlee is the second game's answer: Retreat takes the re-pick
+// and keeps its order, patrol list and target (R2-ENGINE-2530); any other
+// order stops the unit at its cell (R2-ENGINE-1498).
 func (w *World) stopAfterRefusedFlee(i int) {
 	e := &w.entities[i]
 	if !w.fleeRefused(i) {
+		return
+	}
+	if e.ActorState == actorStateRetreat {
+		w.clearOrder(i)
+		if e.AttackPhase == AttackReady {
+			w.reacquireWithinReach(i)
+		}
 		return
 	}
 	w.clearEscort(i)

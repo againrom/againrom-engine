@@ -106,6 +106,8 @@ type UnitDef struct {
 	// Flame Thrower reaches this triple through the ordinary weapon fold.
 	SecondaryDamage SecondaryDamage
 	AlwaysHits      bool
+	// DamageUnstored: selector 4 or above stores no pair (UNIT-176).
+	DamageUnstored bool
 
 	ToHit      int32
 	Defence    int32
@@ -326,14 +328,16 @@ func NewUnitDef(name string, params []int32) (UnitDef, error) {
 			c.store(&dmgMax)
 		case 13:
 			c.store(&selector)
-			switch selector {
-			case damageArmSecondPair, damageArmThirdPair:
+			switch {
+			case selector == damageArmSecondPair, selector == damageArmThirdPair:
 				return UnitDef{}, fmt.Errorf(
 					"data: unit definition %q: damage selector %d routes to a field pair this contract does not model",
 					name, selector)
-			case damageArmAlwaysHits:
+			case selector == damageArmAlwaysHits:
 				d.DamageBase, d.DamageSpread = dmgMin, dmgMax-dmgMin
 				d.AlwaysHits = true
+			case selector > damageArmAlwaysHits:
+				d.DamageUnstored = true
 			default:
 				d.DamageBase, d.DamageSpread = dmgMin, dmgMax-dmgMin
 			}

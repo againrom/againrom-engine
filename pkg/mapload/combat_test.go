@@ -71,7 +71,7 @@ const (
 	armSecondPair = 1 // refused
 	armThirdPair  = 2 // refused
 	armAlwaysHits = 3 // the pair this tree models, and the mark
-	armUnknown    = 7 // no arm names it, so the switch's own default carries it
+	armUnknown    = 7 // no arm names it: the row stores no pair (UNIT-176)
 )
 
 // combatRow is a Units row carrying all nine source columns. armSet false leaves
@@ -180,25 +180,22 @@ func TestTheDamagePairAndTheMarkComeOffOneColumnGroup(t *testing.T) {
 
 	marked := 0
 	for _, tc := range []struct {
-		name   string
-		arm    int32
-		armSet bool
-		mark   bool
+		name         string
+		arm          int32
+		armSet       bool
+		mark         bool
+		base, spread int32
 	}{
-		{"empty cell", 0, false, false},
-		{"first pair", armFirstPair, true, false},
-		{"always hits", armAlwaysHits, true, true},
-		{"no arm names it", armUnknown, true, false},
+		{"empty cell", 0, false, false, wantDamageBase, wantDamageSpread},
+		{"first pair", armFirstPair, true, false, wantDamageBase, wantDamageSpread},
+		{"always hits", armAlwaysHits, true, true, wantDamageBase, wantDamageSpread},
+		{"no arm names it", armUnknown, true, false, 1, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := loadOne(t, combatTable("k40", combatRow(tc.arm, tc.armSet)), mapload.DifficultyNormal)
 
-			if e.DamageBase != wantDamageBase {
-				t.Errorf("the damage base is %d, want the minimum column %d", e.DamageBase, wantDamageBase)
-			}
-			if e.DamageSpread != wantDamageSpread {
-				t.Errorf("the damage spread is %d, want the maximum less the minimum, %d",
-					e.DamageSpread, wantDamageSpread)
+			if e.DamageBase != tc.base || e.DamageSpread != tc.spread {
+				t.Errorf("the damage pair is %d %d, want %d %d", e.DamageBase, e.DamageSpread, tc.base, tc.spread)
 			}
 			if e.AlwaysHits != tc.mark {
 				t.Errorf("AlwaysHits is %v, want %v", e.AlwaysHits, tc.mark)

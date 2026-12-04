@@ -76,3 +76,23 @@ func TestASecondGameCreatureDealsTheDamageItsRowBytesHold(t *testing.T) {
 		})
 	}
 }
+
+// UNIT-176, R2-ENGINE-2592
+func TestACreatureRowOfDamageKindFourOrAboveKeepsTheConstructedPair(t *testing.T) {
+	for _, selector := range []int32{4, 9} {
+		for _, game := range []struct {
+			name string
+			r    *CreatureDifficulty
+			want [2]int32
+		}{
+			{"first game", nil, [2]int32{1, 1}},
+			{"second game", SecondGameCreatureDifficulty, [2]int32{0, 0}},
+		} {
+			base, spread, always := placedDamage(t, damageRowTable(game.r, 10, 20, selector))
+			if base != game.want[0] || spread != game.want[1] || always {
+				t.Errorf("%s, kind %d: base %d spread %d always hits %v, want %d %d false",
+					game.name, selector, base, spread, always, game.want[0], game.want[1])
+			}
+		}
+	}
+}
