@@ -526,38 +526,26 @@ func savedActorValueRecord(record sav.DocumentRecordData, e sim.Entity, fresh bo
 	return next, nil
 }
 
+var savedActorValueRule = savedValueRule{unique: true, fault: func(kind savedFault, name string) error {
+	if kind == savedFieldRepeated {
+		return fmt.Errorf("duplicate actor value %s", name)
+	}
+	return fmt.Errorf("missing actor value %s", name)
+}}
+
 func savedActorSetValue(record *sav.DocumentRecordData, name string, value uint32) error {
-	index := -1
-	for i, field := range record.Values {
-		if field.Name == name {
-			if index != -1 {
-				return fmt.Errorf("duplicate actor value %s", name)
-			}
-			index = i
-		}
-	}
-	if index < 0 {
-		return fmt.Errorf("missing actor value %s", name)
-	}
-	record.Values[index].Value = value
-	return nil
+	return savedValueField(record, name, value, savedActorValueRule)
 }
 
+var savedActorRawRule = savedRawRule{clone: true, fault: func(_ *sav.DocumentRecordData, kind savedFault, name string, width int) error {
+	if kind == savedFieldRepeated {
+		return fmt.Errorf("duplicate actor block %s", name)
+	}
+	return fmt.Errorf("actor block %s does not have width %d", name, width)
+}}
+
 func savedActorRaw(record *sav.DocumentRecordData, name string, width int) ([]byte, error) {
-	index := -1
-	for i, field := range record.Raw {
-		if field.Name == name {
-			if index != -1 {
-				return nil, fmt.Errorf("duplicate actor block %s", name)
-			}
-			index = i
-		}
-	}
-	if index < 0 || len(record.Raw[index].Bytes) != width {
-		return nil, fmt.Errorf("actor block %s does not have width %d", name, width)
-	}
-	record.Raw[index].Bytes = slices.Clone(record.Raw[index].Bytes)
-	return record.Raw[index].Bytes, nil
+	return savedRawField(record, name, width, savedActorRawRule)
 }
 
 func currentActorClassMatches(e sim.Entity, class string) bool {

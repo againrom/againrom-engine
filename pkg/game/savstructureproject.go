@@ -245,14 +245,12 @@ func savedStructureValue(record *sav.DocumentRecordData, name string) (uint32, e
 	return 0, fmt.Errorf("missing structure value %s", name)
 }
 
-func savedStructureSetValue(record *sav.DocumentRecordData, name string, value uint32) error {
-	for i := range record.Values {
-		if record.Values[i].Name == name {
-			record.Values[i].Value = value
-			return nil
-		}
-	}
+var savedStructureValueRule = savedValueRule{fault: func(_ savedFault, name string) error {
 	return fmt.Errorf("missing structure value %s", name)
+}}
+
+func savedStructureSetValue(record *sav.DocumentRecordData, name string, value uint32) error {
+	return savedValueField(record, name, value, savedStructureValueRule)
 }
 
 func savedStructureSetText(record *sav.DocumentRecordData, name, value string) error {

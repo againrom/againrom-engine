@@ -139,21 +139,15 @@ func readSavedActorMotion(record *sav.DocumentRecordData, entity sim.EntityID) (
 	return motion, err
 }
 
+var savedMotionRawRule = savedRawRule{fault: func(_ *sav.DocumentRecordData, kind savedFault, name string, _ int) error {
+	if kind == savedFieldMissing {
+		return fmt.Errorf("saved actor motion lacks %s", name)
+	}
+	return fmt.Errorf("saved actor motion has invalid %s width", name)
+}}
+
 func savedMotionRaw(record *sav.DocumentRecordData, name string, width int) ([]byte, error) {
-	var raw []byte
-	found := false
-	for _, field := range record.Raw {
-		if field.Name == name {
-			if found || len(field.Bytes) != width {
-				return nil, fmt.Errorf("saved actor motion has invalid %s width", name)
-			}
-			raw, found = field.Bytes, true
-		}
-	}
-	if !found {
-		return nil, fmt.Errorf("saved actor motion lacks %s", name)
-	}
-	return raw, nil
+	return savedRawField(record, name, width, savedMotionRawRule)
 }
 
 func savedMotionWords(record *sav.DocumentRecordData, name string) ([]uint16, error) {

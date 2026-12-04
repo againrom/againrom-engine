@@ -309,22 +309,14 @@ func cityRecordKind(class string) uint8 {
 	return 0
 }
 
+var cityTopologyRefsRule = savedRefsRule{
+	unique: true, maxSites: 128, maxObjects: sim.MaxSavedObjects,
+	tooMany: func() error { return fmt.Errorf("city object record has too many reference sites") },
+	refused: func(name string) error { return fmt.Errorf("city object record has repeated/oversized %s", name) },
+}
+
 func cityTopologyRefs(r *sav.DocumentRecordData, name string) ([]uint16, bool, error) {
-	if len(r.RefSlots) > 128 {
-		return nil, false, fmt.Errorf("city object record has too many reference sites")
-	}
-	var found []uint16
-	ok := false
-	for _, row := range r.RefSlots {
-		if row.Name != name {
-			continue
-		}
-		if ok || len(row.Objects) > sim.MaxSavedObjects {
-			return nil, false, fmt.Errorf("city object record has repeated/oversized %s", name)
-		}
-		found, ok = row.Objects, true
-	}
-	return found, ok, nil
+	return savedRefsField(r, name, cityTopologyRefsRule)
 }
 
 // The object/party join is explicit. Existing nonzero IDs are reserved before

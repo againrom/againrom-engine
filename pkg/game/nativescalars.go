@@ -3,7 +3,6 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
-	"slices"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
@@ -50,20 +49,6 @@ func observeNativeScalars(b sim.NativeActorBasis, r *sav.DocumentRecordData) (si
 	return b, b.Validate()
 }
 
-func nativeScalarRawCopy(r *sav.DocumentRecordData, name string, size int) ([]byte, error) {
-	raw, err := savedActorRaw(r, name, size)
-	if err != nil {
-		return nil, err
-	}
-	for i := range r.Raw {
-		if r.Raw[i].Name == name {
-			r.Raw[i].Bytes = slices.Clone(raw)
-			return r.Raw[i].Bytes, nil
-		}
-	}
-	return nil, fmt.Errorf("native scalar raw field is missing")
-}
-
 func projectNativeScalars(r *sav.DocumentRecordData, b sim.NativeActorBasis) error {
 	for slot, value := range b.Scalars {
 		if !b.ScalarIsKnown(slot) {
@@ -71,7 +56,7 @@ func projectNativeScalars(r *sav.DocumentRecordData, b sim.NativeActorBasis) err
 		}
 		name := nativeScalarFields[slot]
 		if slot >= sim.ScalarU50 {
-			raw, err := nativeScalarRawCopy(r, name, 4)
+			raw, err := savedActorRaw(r, name, 4)
 			if err != nil {
 				return err
 			}
@@ -90,7 +75,7 @@ func projectNativeScalars(r *sav.DocumentRecordData, b sim.NativeActorBasis) err
 		}
 	}
 	if b.BlockKnown != 0 {
-		raw, err := nativeScalarRawCopy(r, "Block12", 12)
+		raw, err := savedActorRaw(r, "Block12", 12)
 		if err != nil {
 			return err
 		}

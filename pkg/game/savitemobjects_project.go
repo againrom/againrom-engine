@@ -24,15 +24,10 @@ func savedObjectRecord(class string, token *sim.SavedObjectToken) sav.DocumentRe
 	return r
 }
 
+var savedObjectValueRule = savedValueRule{appendMissing: true}
+
 func savedObjectSetValue(r *sav.DocumentRecordData, name string, value uint32) {
-	for i := range r.Values {
-		if r.Values[i].Name == name {
-			r.Values[i].Value = value
-			return
-		}
-	}
-	r.Values = append(r.Values, sav.DocumentValueData{Name: name, Value: value})
-	slices.SortFunc(r.Values, func(a, b sav.DocumentValueData) int { return strings.Compare(a.Name, b.Name) })
+	savedValueField(r, name, value, savedObjectValueRule)
 }
 
 func savedObjectSetRefs(r *sav.DocumentRecordData, name string, refs []uint16, counted bool) {

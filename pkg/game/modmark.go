@@ -158,13 +158,11 @@ func originalSkillDomain() (level int32, xp uint32) {
 	return r.SkillCap(), uint32(r.SkillXP(r.SkillCap()))
 }
 
+var modBlockRule = savedRawRule{first: true}
+
 func modBlock(r *sav.DocumentRecordData, name string) []byte {
-	for _, raw := range r.Raw {
-		if raw.Name == name {
-			return raw.Bytes
-		}
-	}
-	return nil
+	raw, _ := savedRawField(r, name, -1, modBlockRule)
+	return raw
 }
 
 // readModObject reads the skill state of a document object. ok is false for an

@@ -3,8 +3,10 @@ package game
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
@@ -15,22 +17,136 @@ type SnapshotSAVContainerBinding struct {
 	Unavailable string
 }
 
-func savedObjectRefs(r *sav.DocumentRecordData, name string) ([]uint16, bool) {
-	for _, refs := range r.RefSlots {
-		if refs.Name == name {
-			return refs.Objects, true
+type savedFault int
+
+const (
+	savedFieldMissing savedFault = iota
+	savedFieldWidth
+	savedFieldRepeated
+)
+
+// first takes the first block of the width and skips others; otherwise a
+// repeated name is refused. clone returns a fresh copy the record now holds.
+type savedRawRule struct {
+	first bool
+	clone bool
+	fault func(r *sav.DocumentRecordData, kind savedFault, name string, width int) error
+}
+
+var errSavedFieldAbsent = errors.New("saved record field is absent")
+
+func savedRawField(r *sav.DocumentRecordData, name string, width int, rule savedRawRule) ([]byte, error) {
+	fail := func(kind savedFault) error {
+		if rule.fault == nil {
+			return errSavedFieldAbsent
+		}
+		return rule.fault(r, kind, name, width)
+	}
+	index := -1
+	for i := range r.Raw {
+		field := &r.Raw[i]
+		if field.Name != name {
+			continue
+		}
+		if rule.first {
+			if width >= 0 && len(field.Bytes) != width {
+				continue
+			}
+			index = i
+			break
+		}
+		if index != -1 {
+			return nil, fail(savedFieldRepeated)
+		}
+		index = i
+	}
+	if index < 0 {
+		return nil, fail(savedFieldMissing)
+	}
+	if width >= 0 && len(r.Raw[index].Bytes) != width {
+		return nil, fail(savedFieldWidth)
+	}
+	if rule.clone {
+		r.Raw[index].Bytes = slices.Clone(r.Raw[index].Bytes)
+	}
+	return r.Raw[index].Bytes, nil
+}
+
+type savedValueRule struct {
+	unique        bool
+	appendMissing bool
+	fault         func(kind savedFault, name string) error
+}
+
+func savedValueField(r *sav.DocumentRecordData, name string, value uint32, rule savedValueRule) error {
+	index := -1
+	for i := range r.Values {
+		if r.Values[i].Name != name {
+			continue
+		}
+		if rule.unique && index != -1 {
+			return rule.fault(savedFieldRepeated, name)
+		}
+		index = i
+		if !rule.unique {
+			break
 		}
 	}
-	return nil, false
+	if index < 0 {
+		if !rule.appendMissing {
+			return rule.fault(savedFieldMissing, name)
+		}
+		r.Values = append(r.Values, sav.DocumentValueData{Name: name, Value: value})
+		slices.SortFunc(r.Values, func(a, b sav.DocumentValueData) int { return strings.Compare(a.Name, b.Name) })
+		return nil
+	}
+	r.Values[index].Value = value
+	return nil
+}
+
+type savedRefsRule struct {
+	unique     bool
+	maxSites   int
+	maxObjects int
+	tooMany    func() error
+	refused    func(name string) error
+}
+
+func savedRefsField(r *sav.DocumentRecordData, name string, rule savedRefsRule) ([]uint16, bool, error) {
+	if rule.unique && len(r.RefSlots) > rule.maxSites {
+		return nil, false, rule.tooMany()
+	}
+	var found []uint16
+	ok := false
+	for _, row := range r.RefSlots {
+		if row.Name != name {
+			continue
+		}
+		if !rule.unique {
+			return row.Objects, true, nil
+		}
+		if ok || len(row.Objects) > rule.maxObjects {
+			return nil, false, rule.refused(name)
+		}
+		found, ok = row.Objects, true
+	}
+	return found, ok, nil
+}
+
+var (
+	savedObjectRefsRule = savedRefsRule{}
+	savedObjectRawRule  = savedRawRule{first: true, fault: func(r *sav.DocumentRecordData, _ savedFault, name string, width int) error {
+		return fmt.Errorf("saved SAV %s lacks %s[%d]", r.Class, name, width)
+	}}
+)
+
+func savedObjectRefs(r *sav.DocumentRecordData, name string) ([]uint16, bool) {
+	refs, ok, _ := savedRefsField(r, name, savedObjectRefsRule)
+	return refs, ok
 }
 
 func savedObjectRaw(r *sav.DocumentRecordData, name string, size int) ([]byte, error) {
-	for _, raw := range r.Raw {
-		if raw.Name == name && len(raw.Bytes) == size {
-			return raw.Bytes, nil
-		}
-	}
-	return nil, fmt.Errorf("saved SAV %s lacks %s[%d]", r.Class, name, size)
+	return savedRawField(r, name, size, savedObjectRawRule)
 }
 
 // ITEM-SAVE-014: every Token operand is distinct from the archive object index.
