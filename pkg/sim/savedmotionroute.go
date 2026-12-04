@@ -113,6 +113,6 @@ func (w *World) listSavedClaim(s *routeScratch, i int, m *SavedActorMotion) {
 		e.Walk = WalkRefresh{}
 		return
 	}
-	e.Walk.Listed, e.Walk.NextX, e.Walk.NextY = true, next.x, next.y
+	e.Walk.list(next)
 	s.syncClaim(w, i)
 }

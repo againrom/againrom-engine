@@ -253,7 +253,7 @@ func (w *World) footprintSquares(i int) (squares [2]cell, n int) {
 		squares[1] = h
 		return squares, 2
 	}
-	if at, held := w.stepClaimOf(i).first(); held {
+	if at, held := w.claimOf(i).first(); held {
 		squares[1] = at
 		return squares, 2
 	}

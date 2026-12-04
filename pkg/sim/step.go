@@ -1204,7 +1204,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		if w.advanceStep(scratch, i, next, heldFirstCall) != stepTaken {
 			continue
 		}
-		e.Walk.Listed, e.Walk.Age, e.Walk.NextX, e.Walk.NextY = false, 0, 0, 0
+		e.Walk.Age, e.Walk.Listed, e.Walk.NextX, e.Walk.NextY = 0, false, 0, 0
 
 		if next.x == e.TargetX && next.y == e.TargetY {
 			w.restAt(scratch, i)

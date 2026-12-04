@@ -525,7 +525,7 @@ func (w *World) motionReserves(m *SavedActorMotion, x, y int32) bool {
 	if m == nil {
 		return false
 	}
-	return w.savedClaimOf(indexOfEntity(w.entities, m.Entity), m).covers(m.Entity, x, y)
+	return w.claimOf(indexOfEntity(w.entities, m.Entity)).covers(m.Entity, x, y)
 }
 
 // currentSlotOwns reports that the current slot of layer at (x, y) is id's.
@@ -559,13 +559,6 @@ func (w *World) occupySavedMotions(s *routeScratch) {
 				}
 			}
 		}
-	}
-	if w.savedMotion == nil {
-		return
-	}
-	for i := range w.savedMotion.Motions {
-		m := &w.savedMotion.Motions[i]
-		s.addClaim(w, w.savedClaimOf(indexOfEntity(w.entities, m.Entity), m), 1)
 	}
 }
 

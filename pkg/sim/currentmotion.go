@@ -113,8 +113,8 @@ func ProjectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh 
 	}
 	// A listed step not yet taken is the claim a turning mover holds
 	// (MOVE-219, R2-ENGINE-2317).
-	if e.Transit == 0 && e.HasTarget && e.Walk.Listed {
-		claim, err := pack(e.Walk.NextX, e.Walk.NextY)
+	if at, ok := e.listedStep(); ok {
+		claim, err := pack(at.x, at.y)
 		if err != nil {
 			return m, err
 		}

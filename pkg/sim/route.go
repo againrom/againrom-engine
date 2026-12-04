@@ -195,10 +195,10 @@ func (s *routeScratch) occupy(w *World) {
 	s.claims = append(s.claims[:0], make([]stepClaim, len(w.entities))...)
 	for j := range w.entities {
 		e := &w.entities[j]
+		s.syncClaim(w, j)
 		if m := w.motionFor(e.ID); m != nil && m.Current {
 			continue
 		}
-		s.syncClaim(w, j)
 		if !counted(e) {
 			continue
 		}
@@ -260,35 +260,33 @@ type stepClaim struct {
 	side  uint8
 }
 
-// stepClaimOf is entity i's claim as it stands: a listed step not yet taken.
-// A wait and an in-range turn list none; a walk that ends or lists another
-// cell gives it up.
-func (w *World) stepClaimOf(i int) stepClaim {
-	e := &w.entities[i]
-	if !e.Walk.Listed || !e.HasTarget || e.Transit != 0 || !counted(e) {
-		return stepClaim{}
-	}
-	if m := w.motionFor(e.ID); m != nil && m.Current {
-		return stepClaim{}
-	}
-	return stepClaim{held: 1, id: e.ID, at: [2]cell{{x: e.Walk.NextX, y: e.Walk.NextY}}, layer: e.Domain.layer(), side: e.TokenSize}
-}
-
-// savedClaimOf is entity i's claim while the loaded motion m owns its body, held
-// while it crosses or a turn is queued (MOVE-219).
-func (w *World) savedClaimOf(i int, m *SavedActorMotion) stepClaim {
-	if m == nil || !m.Current || !m.Active && !savedTurnQueued(m) || i < 0 {
+// claimOf is entity i's claim as it stands. A loaded mover holds its two
+// words while it crosses or a turn is queued; a native walker holds its listed
+// step as the first word. A wait and an in-range turn list none; a walk that
+// ends or lists another cell gives it up.
+func (w *World) claimOf(i int) stepClaim {
+	if i < 0 {
 		return stepClaim{}
 	}
 	e := &w.entities[i]
 	c := stepClaim{id: e.ID, layer: e.Domain.layer(), side: e.TokenSize}
-	for k, packed := range moverClaimWords(&m.Mover) {
-		if packed != 0 {
-			c.held |= 1 << k
-			c.at[k] = cell{x: int32(packed & 255), y: int32(packed >> 8)}
+	if m := w.motionFor(e.ID); m != nil && m.Current {
+		if !m.Active && !savedTurnQueued(m) {
+			return stepClaim{}
 		}
+		for k, packed := range moverClaimWords(&m.Mover) {
+			if packed != 0 {
+				c.held |= 1 << k
+				c.at[k] = cell{x: int32(packed & 255), y: int32(packed >> 8)}
+			}
+		}
+		return c
 	}
-	return c
+	if at, ok := e.listedStep(); ok && counted(e) {
+		c.held, c.at[0] = 1, at
+		return c
+	}
+	return stepClaim{}
 }
 
 func (c stepClaim) first() (cell, bool) {
@@ -329,7 +327,7 @@ func (s *routeScratch) addClaim(w *World, c stepClaim, d int32) {
 
 // syncClaim brings the counts to entity i's claim as it stands.
 func (s *routeScratch) syncClaim(w *World, i int) {
-	was, now := s.claims[i], w.stepClaimOf(i)
+	was, now := s.claims[i], w.claimOf(i)
 	if was == now {
 		return
 	}
@@ -693,16 +691,17 @@ func (w *World) cellsOpen(s *routeScratch, self int, x, y int32, size uint8, rou
 			return false
 		}
 		occupants := s.at(layer, i)
-		own := (m == nil || !m.Current) && counted(e) && entityCoversCell(e, cx, cy)
-		if m != nil && m.Current {
-			own = w.motionOwnsCell(e.ID, layer, cx, cy)
-		}
+		loaded := m != nil && m.Current
+		slot := w.currentSlotOwns(e.ID, layer, cx, cy)
+		claimed := claim.covers(e.ID, cx, cy)
+		own := slot || !loaded && counted(e) && entityCoversCell(e, cx, cy)
 		if own {
 			occupants--
 		}
-		if claim.covers(e.ID, cx, cy) {
+		if claimed && !slot {
 			occupants--
 		}
+		own = own || loaded && claimed
 		if route {
 			if key, ok := savedPlaneKey(cx, cy); ok && w.savedCellPlanes != nil {
 				mask := savedStaticMask(e.Domain)

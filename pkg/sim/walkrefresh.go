@@ -19,6 +19,16 @@ type WalkRefresh struct {
 	NextX, NextY  int32
 }
 
+// list is the one writer of a listed step.
+func (r *WalkRefresh) list(c cell) {
+	r.Listed, r.NextX, r.NextY = true, c.x, c.y
+}
+
+// listedStep is the step e has listed and not yet taken.
+func (e *Entity) listedStep() (cell, bool) {
+	return cell{x: e.Walk.NextX, y: e.Walk.NextY}, e.Walk.Listed && e.HasTarget && e.Transit == 0
+}
+
 func (w *World) countWalkPass(i int) {
 	e := &w.entities[i]
 	if e.Walk.Listed || !w.game.walkAgeListedOnly {
@@ -53,7 +63,7 @@ func (w *World) nearStep(s *routeScratch, i int, goal cell, settle settleRule) (
 	if !ok || len(step) == 0 {
 		return cell{}, false
 	}
-	r.Listed, r.NextX, r.NextY = true, step[0].x, step[0].y
+	r.list(step[0])
 	return step[0], true
 }
 
@@ -87,7 +97,7 @@ func (w *World) waitsBehind(s *routeScratch, i int) bool {
 // never for another flyer (MOVE-220, R2-ENGINE-2318).
 func (w *World) blockedVerdict(i int, c cell) uint8 {
 	a := &w.entities[i]
-	if footprintSide(a.TokenSize) != 1 || w.computerControlledUnit(*a) || w.stepClaimOf(i).covers(a.ID, c.x, c.y) {
+	if footprintSide(a.TokenSize) != 1 || w.computerControlledUnit(*a) || w.claimOf(i).covers(a.ID, c.x, c.y) {
 		return 0
 	}
 	layer := DomainGround.layer()

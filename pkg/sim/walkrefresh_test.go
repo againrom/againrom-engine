@@ -167,7 +167,7 @@ func TestLoadedWalkersWithOneHeadCellDoNotStall(t *testing.T) {
 		}
 		for range 6 {
 			Step(w, nil)
-			p, q := w.stepClaimOf(0), w.stepClaimOf(1)
+			p, q := w.claimOf(0), w.claimOf(1)
 			pa, pheld := p.first()
 			qa, qheld := q.first()
 			if pheld && qheld && pa == qa {

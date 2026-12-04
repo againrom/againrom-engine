@@ -37,7 +37,7 @@ walking units.
 | formation place | `pkg/sim/group.go` `Bounds.clamp` | one byte per axis, playable cells; the map for the rest |
 | formation centre | `pkg/sim/group.go` `groupCentroid` | reads `savedProjectileTargetPoint` |
 | attack order entry | `pkg/sim/ordermembers.go` `resolveTargetOrder` | target looked up after the units |
-| step start and tile claim | `pkg/sim/route.go` `routeScratch` | `stepClaimOf` derived from the saved walk |
+| step start and tile claim | `pkg/sim/route.go` `routeScratch` | `claimOf` derived from the saved walk |
 | wait verdict | `pkg/sim/walkrefresh.go` `blockedVerdict` | ground layer, own claim |
 | mover bytes | `pkg/sim/currentmotion.go` `ProjectActorMotion` | a turning walker's claim |
 | pending orders | `pkg/game/pendingcommands.go`, `queueGroup` | a listed order reaches the World with its press's tag |
