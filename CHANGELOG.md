@@ -35,6 +35,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A second-game mission that was loaded from a save with spells in flight and saved again can now be saved a second time; before, the second save was refused.
 - [ROM2] A mission save now stores each shop building as a shop, as the original does; before, it was stored as a plain building.
 - [ROM2] Saving a loaded save again now keeps the last stored byte of every item, in towns and missions, and in missions also each item's other stored word; before, they became zero.
+- [ROM1] After the first mission and its movie, the world map now shows the road to the next mission and the mission starts where the road ends; before, the next mission started at once.
 
 ### For map makers and modders
 

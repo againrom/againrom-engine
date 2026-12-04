@@ -426,15 +426,24 @@ func (t *townScreen) enterWorldMap() {
 	p.openWorldMap(p.opening(), p.records())
 }
 
+func (t *townScreen) closeWorldMap() {
+	t.atSquare()
+	t.stopMapSounds()
+	t.worldMap = nil
+}
+
+func (t *townScreen) openGatesMap() {
+	t.room = roomGates
+	t.enterWorldMap()
+}
+
 // beginWorldMapReturn is the owner-directed post-Victory trigger (DIV-137).
 // TOWN-121 supplies route completion into the party's town: the town it left
 // for the mission. Campaign completion has already happened; neither this
 // method nor arrival pays again.
 func (t *townScreen) beginWorldMapReturn(mission int) {
 	a := t.art.worldMap()
-	t.atSquare()
-	t.stopMapSounds()
-	t.worldMap = nil
+	t.closeWorldMap()
 	t.worldPosition, t.worldPositionSet = worldMapHome(t.partyTown(), a), true
 	if a.data == nil {
 		return // Registry-less diagnostics have no mission location to traverse.
@@ -444,10 +453,42 @@ func (t *townScreen) beginWorldMapReturn(mission int) {
 		return
 	}
 	t.worldPosition = m.Anchor
-	t.room = roomGates
-	t.enterWorldMap() // Town.Available now excludes the completed mission.
+	t.openGatesMap() // Town.Available now excludes the completed mission.
 	t.worldMap.returnMission = mission
 	t.worldMap.route = worldMapRoute(a.mode(t.worldMap.mode).graph, t.worldPosition, t.worldMap.home(), worldMapFallbackStep)
+}
+
+func (d *globalMapData) mapsMission(n int) bool {
+	if d == nil {
+		return false
+	}
+	object, ok := d.Missions[n]
+	return ok && object >= 0 && object < len(d.Objects) && d.Objects[object].Valid
+}
+
+// beginWorldMapTravel opens the map with the road from the party to mission,
+// the successor of won mission n; arrival opens it as a scroll pick does. A
+// party that has not travelled stands on mission n's point.
+func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
+	a := t.art.worldMap()
+	if a.data == nil {
+		return false
+	}
+	if !t.worldPositionSet {
+		if m := (worldMapEntryBuilder{assets: a}).record(worldMapEntry{place: partyPlace{id: n}, point: "registry"}); m.Enabled {
+			t.worldPosition, t.worldPositionSet = m.Anchor, true
+		}
+	}
+	t.closeWorldMap()
+	t.openGatesMap()
+	t.worldMap.returnMission = 0
+	for i, m := range t.worldMap.missions {
+		if m.Enabled && m.Kind != placeTown && m.Number == mission {
+			t.mapPage().chooseWorldRecord(i)
+			return t.worldMap.travellingTo(i)
+		}
+	}
+	return false
 }
 
 func worldMapOptionalImage(pic *image.RGBA) image.Image {

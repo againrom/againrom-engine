@@ -201,6 +201,7 @@ func TestReleaseMissionTenWinSAVRoutesMissionTwentyHome(t *testing.T) {
 	}
 	f.live.enqueue(uint32(hero), 66, 16)
 	autoGetVictory(t, f, app, 4000, "the hero walks to (66,16)")
+	roadToMission(t, f, app, 20)
 	if f.liveMission != 20 || f.live == nil {
 		t.Fatalf("mission-10 Victory opened mission %d, want 20", f.liveMission)
 	}

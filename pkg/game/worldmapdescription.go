@@ -103,6 +103,9 @@ type WorldMapPagePolicy struct {
 	EscapeSkipsTravel bool                  `json:"escape-skips-travel"`
 	Leave             string                `json:"leave"`
 	Arrival           WorldMapArrivalPolicy `json:"arrival"`
+
+	// WinTravel shows the road to a won mission's declared successor.
+	WinTravel bool `json:"win-travel"`
 }
 
 type WorldMapArrivalPolicy struct {

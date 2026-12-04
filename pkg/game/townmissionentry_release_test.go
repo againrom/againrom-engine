@@ -132,9 +132,10 @@ func townEntryMageShop(t *testing.T) (*FrontEnd, *ui.App, *townScreen) {
 		t.Fatal(err)
 	}
 	documentsObjective(t, f, app, 10)
-	if err := app.HeadlessActivate("notice"); err != nil || f.liveMission != 20 {
-		t.Fatal("mission 10 victory did not enter mission 20", err, f.liveMission)
+	if err := app.HeadlessActivate("notice"); err != nil {
+		t.Fatal("mission 10 victory", err)
 	}
+	roadToMission(t, f, app, 20)
 	documentsObjective(t, f, app, 20)
 	campaignReturn(t, f, app)
 	f.Town.gold = 1 << 30

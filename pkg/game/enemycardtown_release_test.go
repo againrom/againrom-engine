@@ -37,9 +37,10 @@ func enemyCardWonTown(t *testing.T, count uint32) (*FrontEnd, *ui.App) {
 	}
 	enemyCardSetCount(f.live.world, enemyCardRow, count)
 	chainWin(t, f, app, 10)
-	if err := app.HeadlessActivate("notice"); err != nil || f.liveMission != 20 {
-		t.Fatal("mission 10 victory did not enter mission 20", err, f.liveMission)
+	if err := app.HeadlessActivate("notice"); err != nil {
+		t.Fatal("mission 10 victory", err)
 	}
+	roadToMission(t, f, app, 20)
 	if got := enemyCardCount(f.live.world, enemyCardRow); got != count {
 		t.Fatalf("mission 20 opened with count %d, want %d", got, count)
 	}

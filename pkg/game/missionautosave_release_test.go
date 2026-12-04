@@ -367,6 +367,7 @@ func TestReleaseMissionStartAutosaveSuccessor(t *testing.T) {
 	}
 	f.live.enqueue(uint32(hero), 66, 16)
 	autoGetVictory(t, f, app, 4000, "hero completes mission 10")
+	roadToMission(t, f, app, 20)
 	missionAutosaveWitness(t, f, app, store, 20)
 	if after, err := store.Read("game0004.sav"); err != nil || !bytes.Equal(raw, after) {
 		t.Fatal("successor replaced the original source SAV", err)

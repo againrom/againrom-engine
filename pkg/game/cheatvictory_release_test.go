@@ -82,6 +82,7 @@ func TestReleaseCheatVictoryUsesCampaignCompletion(t *testing.T) {
 				t.Fatalf("cheat acknowledgment: screen=%s done(%d)=%t chapter=%d nextDone=%t gold=%d, want chapter=%d gold=%d", a.Screen(), tc.mission, f.Town.Done(tc.mission), f.Town.Chapter(), f.Town.Done(tc.chapter), f.Town.Gold(), tc.chapter, gold)
 			}
 			if tc.successor != 0 {
+				roadToMission(t, f, a, tc.successor)
 				if a.Screen() != ui.ScreenMap || f.live == nil || f.liveMission != tc.successor || f.live.world == w {
 					t.Fatalf("cheat Victory destination: screen=%s live=%d, want successor %d", a.Screen(), f.liveMission, tc.successor)
 				}

@@ -49,10 +49,18 @@ func TestReleaseLoadedZeroAutoGetMissionTravelsToMissionTen(t *testing.T) {
 	f.live.mission.outcome = sim.OutcomeWon
 	list := func(...ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) { return ui.NoticeToMapList, "", nil }
 	dest, line, open := continueMission(frontTransitions{f}, f.liveMission, f.live.mission.state, list)()
-	if dest != ui.NoticeToMission || open == nil {
-		t.Fatalf("mission-10 Victory leads to %v (%q), want mission 10 opened again", dest, line)
+	if dest != ui.NoticeToTown || open != nil {
+		t.Fatalf("mission-10 Victory leads to %v (%q), want the world map with the road to mission 10", dest, line)
 	}
-	if err := app.OpenMission(open); err != nil {
+	screen := f.TownScreen().(*townScreen)
+	if v := screen.WorldMapView(); !screen.AtWorldMap() || v.Selected < 0 || v.Missions[v.Selected].Number != 10 || len(v.Route) == 0 {
+		t.Fatalf("world map: at map %v, selected %d, road of %d points, want a road to mission 10", screen.AtWorldMap(), v.Selected, len(v.Route))
+	}
+	var arrival ui.TownAction
+	for i := 0; i < 4000 && arrival.Open == nil; i++ {
+		arrival = screen.WorldMapTick()
+	}
+	if err := app.OpenMission(arrival.Open); err != nil {
 		t.Fatal(err)
 	}
 	if f.liveMission != 10 || f.live == nil || f.live.world == won || app.Screen() != ui.ScreenMap {

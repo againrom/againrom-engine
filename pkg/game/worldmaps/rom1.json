@@ -3,7 +3,7 @@
   "page": {
     "open": "gates", "build": "entry", "mode": "first", "point": "retained",
     "records": ["available-missions", "travel-towns"], "font": "document",
-    "home-title": true, "task": true, "history": true, "leave": "square",
+    "home-title": true, "task": true, "history": true, "leave": "square", "win-travel": true,
     "arrival": {"return-home": true, "keep-position": true, "town": "town-state", "mission": "mission-action"}
   },
   "art": [

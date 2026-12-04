@@ -284,6 +284,8 @@ const (
 	winMission
 	// winTown travels to the town, which is standing already.
 	winTown
+	// winTravel shows the road to the successor on the world map.
+	winTravel
 )
 
 // routeAfterWin answers where winning mission n leads, given successor, the

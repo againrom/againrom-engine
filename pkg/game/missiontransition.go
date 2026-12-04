@@ -17,6 +17,8 @@ type missionTransitions interface {
 	route(n, successor int) winRoute
 	// opener builds the opener of mission n over the party the campaign holds.
 	opener(n int) ui.MapOpener
+	// travelOn shows the road from won mission n to successor.
+	travelOn(n, successor int) bool
 	// returnToTown rebuilds the reused gates screen after mission n and
 	// travels home.
 	returnToTown(n int)
@@ -60,6 +62,11 @@ func continueMission(t missionTransitions, n int, ms *Mission, advance ui.MapAdv
 				return ui.NoticeStay, line, nil
 			case winEnding:
 				return ui.NoticeToEnding, "", nil
+			case winTravel:
+				if t.travelOn(n, successor) {
+					return ui.NoticeToTown, line, nil
+				}
+				fallthrough
 			case winMission:
 				return ui.NoticeToMission, line, t.opener(successor)
 			case winTown:
@@ -117,5 +124,10 @@ func (t frontTransitions) route(n, successor int) winRoute {
 }
 
 func (t frontTransitions) opener(n int) ui.MapOpener { return t.f.MissionOpener(n) }
+
+func (t frontTransitions) travelOn(n, successor int) bool {
+	set := t.f.winRows(true)
+	return set.travel != nil && set.travel(t.f, n, successor)
+}
 
 func (t frontTransitions) returnToTown(n int) { t.f.winRows(true).home(t.f, n) }

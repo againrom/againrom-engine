@@ -229,9 +229,10 @@ func TestReleaseProcessProjectileCounterFollowsTheCampaign(t *testing.T) {
 	if want == 0 {
 		t.Fatal("installed mission produced no counter increment")
 	}
-	if err := app.HeadlessActivate("notice"); err != nil || f.liveMission != 20 {
-		t.Fatal("direct successor", err, f.liveMission)
+	if err := app.HeadlessActivate("notice"); err != nil {
+		t.Fatal("successor", err)
 	}
+	roadToMission(t, f, app, 20)
 	got := f.live.world.SavedProjectiles().FreeIndex
 	receipts = append(receipts, counterTransitionReceipt{"mission10 to direct successor20", want, got})
 	if got != want {

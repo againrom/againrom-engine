@@ -18,6 +18,7 @@ type fakeTransitions struct {
 	successor int
 	decide    winRoute
 	leaveDest ui.NoticeDest
+	travels   bool
 }
 
 func (f *fakeTransitions) leave(n int, _ *Mission, action ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) {
@@ -42,6 +43,11 @@ func (f *fakeTransitions) opener(n int) ui.MapOpener {
 	}
 }
 
+func (f *fakeTransitions) travelOn(n, successor int) bool {
+	f.calls = append(f.calls, "travel")
+	return f.travels
+}
+
 func (f *fakeTransitions) returnToTown(n int) { f.calls = append(f.calls, "town") }
 
 func TestContinueMissionRunsOverAFakeTransitionRule(t *testing.T) {
@@ -56,6 +62,8 @@ func TestContinueMissionRunsOverAFakeTransitionRule(t *testing.T) {
 		calls []string
 	}{
 		{"win into a mission", won, &fakeTransitions{successor: 20, decide: winMission}, nil, ui.NoticeToMission, []string{"finish", "route", "opener"}},
+		{"win into a mission by its road", won, &fakeTransitions{successor: 20, decide: winTravel, travels: true}, nil, ui.NoticeToTown, []string{"finish", "route", "travel"}},
+		{"a road the map cannot show opens the mission", won, &fakeTransitions{successor: 20, decide: winTravel}, nil, ui.NoticeToMission, []string{"finish", "route", "travel", "opener"}},
 		{"win into the town", won, &fakeTransitions{decide: winTown}, nil, ui.NoticeToTown, []string{"finish", "route", "town"}},
 		{"win into the ending", won, &fakeTransitions{decide: winEnding}, nil, ui.NoticeToEnding, []string{"finish", "route"}},
 		{"unfinished win stays", won, &fakeTransitions{successor: -1, decide: winStay}, nil, ui.NoticeStay, []string{"finish", "route"}},

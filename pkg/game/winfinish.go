@@ -63,6 +63,8 @@ type winRowSet struct {
 	rows  []winRow
 	route func(f *FrontEnd, n, successor int) winRoute
 	home  func(f *FrontEnd, n int)
+	// travel shows the road to a declared successor; nil opens it directly.
+	travel func(f *FrontEnd, n, successor int) bool
 }
 
 // winRowSets is the one declaration of what follows a win, in the order the
@@ -83,7 +85,7 @@ func winRowSets() []winRowSet {
 					exits:  []winExit{{gate: guestFollows, place: guestNext}, {place: guestHome}}},
 				{exits: []winExit{{place: chapterPlace}}},
 			},
-			route: chapterRoute, home: chapterHome},
+			route: chapterRoute, home: chapterHome, travel: chapterTravel},
 	}
 }
 
@@ -298,7 +300,19 @@ func chapterPlace(f *FrontEnd, in winInput, s *winState) (int, string) {
 }
 
 func chapterRoute(f *FrontEnd, n, successor int) winRoute {
-	return f.CampaignSession.routeAfterWin(f.Campaign.Value(), n, successor)
+	route := f.CampaignSession.routeAfterWin(f.Campaign.Value(), n, successor)
+	if route != winMission || !WorldMapDescriptionFor(f.Base().Profile).Page.WinTravel {
+		return route
+	}
+	if a := f.worldMapAssets(); a != nil && a.data.mapsMission(successor) && slices.Contains(f.Town.Available(), successor) {
+		return winTravel
+	}
+	return route
+}
+
+// chapterTravel shows the road from won mission n to its successor.
+func chapterTravel(f *FrontEnd, n, successor int) bool {
+	return f.TownScreen().(*townScreen).beginWorldMapTravel(n, successor)
 }
 
 // chapterHome travels home on the world map from the mission the identity

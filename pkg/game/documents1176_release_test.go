@@ -483,9 +483,10 @@ func TestReleaseDocuments1176ActualGrantsReturnShopColdSave(t *testing.T) {
 	documentsPanel1176(t, f, app, 3)
 	f, app, _ = documentsUISave(t, f, app, 3)
 	documentsObjective(t, f, app, 10)
-	if err := app.HeadlessActivate("notice"); err != nil || f.liveMission != 20 {
-		t.Fatal("mission10 Victory did not auto-enter20", err)
+	if err := app.HeadlessActivate("notice"); err != nil {
+		t.Fatal("mission10 Victory", err)
 	}
+	roadToMission(t, f, app, 20)
 	requireDocuments(t, f, true, 3)
 	documentsObjective(t, f, app, 20)
 	campaignReturn(t, f, app)
