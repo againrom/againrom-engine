@@ -1795,27 +1795,10 @@ func (e *MapEditor) chromeCompose(fade bool) *image.RGBA {
 	e.chromeWindows = e.chromeWindows[:0]
 	e.tip.windows = e.tip.windows[:0]
 	pic := e.chromeBlank()
-	e.drawTopBar(pic)
-	e.drawMapTabs(pic)
-	e.drawToolbar(pic, false)
-	e.drawWindow(pic, e.statusSpec())
-	e.drawMapLabels(pic)
-	e.drawPlayerLegend(pic)
-	e.drawSidePanels(pic, panelsDocked)
-	if e.reportDocked() {
-		if s, ok := e.listSpec(); ok {
-			e.drawListWindow(pic, s)
-		}
+	layers, _ := e.chromeLayers(fade)
+	for _, l := range layers {
+		l.draw(pic)
 	}
-	e.drawSearchBar(pic)
-	if !fade {
-		e.drawFloating(pic)
-	}
-	if b, ok := e.openMenuEntry(); ok {
-		e.drawEditorDropdown(pic, e.font, e.menuDropdown(b, true))
-	}
-	e.drawTip(pic)
-	e.buttonPress.finish(pic)
 	return pic
 }
 
@@ -1833,30 +1816,10 @@ func (e *MapEditor) drawBar(pic *image.RGBA, l popupLayout) {
 
 // drawFloating draws the windows that float over the map in stacking order.
 func (e *MapEditor) drawFloating(pic *image.RGBA) {
-	e.drawSidePanels(pic, panelsFloating)
-	e.drawToolbar(pic, true)
-	for _, id := range e.popupStack() {
-		switch id {
-		case popList:
-			if !e.reportDocked() {
-				if s, ok := e.listSpec(); ok {
-					e.drawListWindow(pic, s)
-				}
-			}
-		case popObject:
-			if s, _, ok := e.objectSpec(); ok {
-				e.drawWindow(pic, s)
-				e.noteObject(s)
-				e.drawObjectFigure(pic, s)
-				e.drawCarry(pic, s)
-			}
-		case popPrompt:
-			if s, ok := e.promptSpec(); ok {
-				e.drawWindow(pic, s)
-			}
-		}
+	layers, _ := e.floatingLayers(nil)
+	for _, l := range layers {
+		l.draw(pic)
 	}
-	e.drawRowDropdowns(pic)
 }
 
 // ChromeWindow is one panel, floating window or open drop-down list the

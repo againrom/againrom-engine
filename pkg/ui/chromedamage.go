@@ -50,7 +50,7 @@ func (e *MapEditor) SetChromeRegions(on bool) { e.chromeWhole = !on }
 func (e *MapEditor) chromeCanvas() (pic, blit *image.RGBA, calls, kept []text.DrawCall, step chromeStep, ok bool) {
 	c, o := &e.chromeSettled, &e.chromeObj
 	if e.chromeWhole || !e.textSmoothingEnabled || e.dragFades() || c.pic == nil || !o.valid || o.gen != c.gen || o.tipDrawn ||
-		c.pic.Rect != image.Rect(0, 0, e.window.X, e.window.Y) || !e.graphShown() || e.message != "" || e.chromeOverCanvas() {
+		c.pic.Rect != image.Rect(0, 0, e.window.X, e.window.Y) || !e.graphShown() || e.message != "" {
 		return
 	}
 	s, _, shown := e.objectSpec()
@@ -63,7 +63,7 @@ func (e *MapEditor) chromeCanvas() (pic, blit *image.RGBA, calls, kept []text.Dr
 		return !image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}.Intersect(area).Empty()
 	}
 	if l.Canvas.Empty() || l.Rect != o.rect || l.Canvas != o.view || l.CanvasBar != o.bar || !slices.Equal(l.CanvasLegend, o.legend) ||
-		!slices.Equal(s.Canvas.Legend, o.marks) || (e.pointerOK && !over(e.pointer)) || (o.pointerOK && !over(o.pointer)) {
+		!slices.Equal(s.Canvas.Legend, o.marks) || (e.pointerOK && !over(e.pointer)) || (o.pointerOK && !over(o.pointer)) || e.chromeOverCanvas(area) {
 		return
 	}
 	if !reflect.DeepEqual(e.chromeSpecKey(s), o.spec) || o.encoder != e.hostTextSets || o.tip >= len(e.tip.windows) {
@@ -106,31 +106,6 @@ func (e *MapEditor) chromeCanvas() (pic, blit *image.RGBA, calls, kept []text.Dr
 	o.calls = [2]int{a, a + len(drawn)}
 	o.pointer, o.pointerOK, o.gen = e.pointer, e.pointerOK, c.gen
 	return c.pic, c.blit, calls, c.kept, chromeStep{gen: c.gen, from: from, dirty: grown}, true
-}
-
-// chromeOverCanvas reports a part drawn after the object window that may
-// lie over its canvas.
-func (e *MapEditor) chromeOverCanvas() bool {
-	if _, open := e.openMenuEntry(); open {
-		return true
-	}
-	for _, open := range []func() (dropdown, bool){e.openDropdown, e.promptDropdown, e.placeOwnerDropdown} {
-		if d, ok := open(); ok && d.Open {
-			return true
-		}
-	}
-	if e.carry != nil && e.carry.moved || e.buttonPress.latch.Holds() || e.buttonPress.capturing {
-		return true
-	}
-	if k := e.tip.clock.key; k != "" && e.tip.clock.visible(k) {
-		return true
-	}
-	if stack := e.popupStack(); stack[1] != popObject {
-		if _, ok := e.listSpec(); ok {
-			return true
-		}
-	}
-	return false
 }
 
 // ChromeWitness is the last drawn chrome and its text, as the window shows it.

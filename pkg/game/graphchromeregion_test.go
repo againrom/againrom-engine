@@ -223,3 +223,57 @@ func pickGraphAdded(t *testing.T, e *ui.MapEditor, n int) {
 	}
 	clickCanvasBox(t, e, row[n-11])
 }
+
+// With a drop-down open over or beside the canvas, a pan draws the pixels
+// the whole composition draws.
+func TestCampaignGraphChromeOverCanvasEqualsWhole(t *testing.T) {
+	dir := fileFormMod(t, map[string][]byte{"10.almx": graphExtendedMap(t), "11.almx": graphExtendedMap(t), "12.almx": graphExtendedMap(t)})
+	a, _ := graphFormStateIn(t, dir)
+	b, _ := graphFormStateIn(t, dir)
+	b.SetChromeRegions(false)
+	screens := [2]*ebiten.Image{ebiten.NewImage(2000, 1087), ebiten.NewImage(2000, 1087)}
+	editors := [2]*ui.MapEditor{a, b}
+	at := time.Unix(1, 0)
+	frame := func(name string) {
+		t.Helper()
+		for i, e := range editors {
+			_ = e.PopupLines()
+			e.Draw(screens[i])
+		}
+		x, y := a.ChromeWitness(), b.ChromeWitness()
+		if x.Pic == nil || y.Pic == nil || !bytes.Equal(x.Pic.Pix, y.Pic.Pix) || !bytes.Equal(x.Blit.Pix, y.Blit.Pix) || !bytes.Equal(x.Text.Pix, y.Text.Pix) {
+			t.Fatalf("%s: the region chrome differs from the whole one", name)
+		}
+	}
+	both := func(f func(e *ui.MapEditor)) {
+		for _, e := range editors {
+			f(e)
+		}
+	}
+	frame("first")
+	both(func(e *ui.MapEditor) {
+		if !e.FocusModField("guest") {
+			t.Fatal("no guest field")
+		}
+		n, _, _ := e.FieldFocus()
+		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: n})
+		if !ok {
+			t.Fatal("no guest control")
+		}
+		p := r.Min.Add(r.Size().Div(2))
+		e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: true}, at)
+		e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y}, at)
+	})
+	frame("dropdown open")
+	view := a.PopupCanvasView()
+	mid := view.Min.Add(view.Size().Div(2))
+	for i := range 6 {
+		both(func(e *ui.MapEditor) {
+			e.Pointer(ui.Input{CursorX: mid.X, CursorY: mid.Y, WheelY: float64(1 - 2*(i%2))}, at)
+		})
+		frame("wheel over the open drop-down")
+	}
+	if row, ok := a.FindControl(ui.ControlQuery{Role: ui.ControlDropdownRow, N: 0}); ok && row.Intersect(view).Empty() && a.ChromeWitness().Canvas == 0 {
+		t.Fatal("a drop-down clear of the canvas kept the canvas from being drawn alone")
+	}
+}
