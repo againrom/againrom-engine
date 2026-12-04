@@ -4407,18 +4407,10 @@ func (a *App) drawList() {
 		return
 	}
 	a.fillCanvas(pickerBackground)
-	list, header := v.list, a.loadHeader()
-	if list == nil {
+	if v.list == nil {
 		return
 	}
-	a.printCanvas(header, pickerLeft, pickerHeaderY)
-	top, n := list.Visible()
-	for k := 0; k < n; k++ {
-		a.printCanvas(list.RowText(top+k), pickerLeft, pickerTop+k*pickerLine)
-	}
-	if message := a.loadMessage(); message != "" {
-		a.printCanvas(clipRunes(message, pickerCols), pickerLeft, pickerMessageY)
-	}
+	a.printPicker(v.list, a.loadHeader(), a.loadMessage())
 }
 
 // loadHeader names the window and how many saves it found.
@@ -4437,19 +4429,22 @@ func (a *App) loadHeader() string {
 func (a *App) drawPicker() {
 	a.hasMenu = false // the canvas no longer holds a composed menu frame
 	a.fillCanvas(pickerBackground)
+	a.printPicker(a.flow.picker, a.flow.picker.HeaderText(), a.flow.msg)
+}
 
-	a.printCanvas(a.flow.picker.HeaderText(), pickerLeft, pickerHeaderY)
+func (a *App) printPicker(p *Picker, header, message string) {
+	a.printCanvas(header, pickerLeft, pickerHeaderY)
 
-	top, n := a.flow.picker.Visible()
+	top, n := p.Visible()
 	for k := 0; k < n; k++ {
 		row := top + k
-		entry := a.flow.picker.Rows()[row]
+		entry := p.Rows()[row]
 		if !entry.HasColumns() {
-			a.printCanvas(a.flow.picker.RowText(row), pickerLeft, pickerTop+k*pickerLine)
+			a.printCanvas(p.RowText(row), pickerLeft, pickerTop+k*pickerLine)
 			continue
 		}
 		// The description column ends where the size column starts.
-		a.printCanvas(clipRunes(a.flow.picker.RowText(row), pickerColumnSize/pickerAdvance-1), pickerLeft, pickerTop+k*pickerLine)
+		a.printCanvas(clipRunes(p.RowText(row), pickerColumnSize/pickerAdvance-1), pickerLeft, pickerTop+k*pickerLine)
 		columns := entry.ColumnTexts()
 		for i, edge := range [3]int{pickerColumnSize, pickerColumnWord, pickerColumnLast} {
 			cell := columns[i]
@@ -4459,8 +4454,8 @@ func (a *App) drawPicker() {
 			a.printCanvas(cell, pickerLeft+edge, pickerTop+k*pickerLine)
 		}
 	}
-	if a.flow.msg != "" {
-		a.printCanvas(clipRunes(a.flow.msg, pickerCols), pickerLeft, pickerMessageY)
+	if message != "" {
+		a.printCanvas(clipRunes(message, pickerCols), pickerLeft, pickerMessageY)
 	}
 }
 
