@@ -1,11 +1,11 @@
 package town
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"image"
 	"slices"
+
+	"againrom/pkg/strictjson"
 )
 
 // Catalog is the list of towns a game offers, as data. Each game fills one
@@ -143,19 +143,17 @@ type CatalogVocabulary struct {
 // catalog, a hook set or offer source outside vocab, or an entry that fails
 // Validate is a named error.
 func DecodeCatalog(data []byte, vocab CatalogVocabulary) (*Catalog, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	var c Catalog
-	if err := dec.Decode(&c); err != nil {
-		return nil, fmt.Errorf("town catalog: %w", err)
+	c, rest, err := strictjson.Decode[Catalog](data, "town catalog", strictjson.Rest)
+	if err != nil {
+		return nil, err
 	}
-	if rest := bytes.TrimSpace(data[dec.InputOffset():]); len(rest) > 0 {
+	if rest != nil {
 		return nil, fmt.Errorf("town catalog %s: trailing data %q", c.Catalog, firstBytes(rest))
 	}
 	if err := c.Check(vocab); err != nil {
 		return nil, err
 	}
-	return &c, nil
+	return c, nil
 }
 
 // Check is the decode's rules over a catalog built in memory: Validate, and

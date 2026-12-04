@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"againrom/pkg/data"
-	"againrom/pkg/formats/reg"
 	"againrom/pkg/render/terrain"
 )
 
@@ -31,13 +30,9 @@ func LoadObjectCatalog(src terrain.EntrySource) (*ObjectCatalog, error) {
 	if src == nil {
 		return nil, fmt.Errorf("%s: no graphics archive", ObjectRegistry)
 	}
-	stream, err := src.ReadFile(ObjectRegistry)
+	r, err := readRegistry(src, ObjectRegistry, false)
 	if err != nil {
 		return nil, err
-	}
-	r, err := reg.Parse(stream)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", ObjectRegistry, err)
 	}
 	classes, err := data.LoadObjectClasses(r)
 	if err != nil {

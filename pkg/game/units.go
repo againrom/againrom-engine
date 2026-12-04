@@ -7,7 +7,6 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/pal"
-	"againrom/pkg/formats/reg"
 	"againrom/pkg/formats/spr256"
 	"againrom/pkg/render/terrain"
 )
@@ -74,13 +73,9 @@ func loadUnitClasses(src terrain.EntrySource) (*data.UnitClasses, error) {
 	if src == nil {
 		return nil, fmt.Errorf("%s: no graphics archive", UnitRegistry)
 	}
-	stream, err := src.ReadFile(UnitRegistry)
+	r, err := readRegistry(src, UnitRegistry, false)
 	if err != nil {
 		return nil, err
-	}
-	r, err := reg.Parse(stream)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", UnitRegistry, err)
 	}
 	classes, err := data.LoadUnitClasses(r)
 	if err != nil {

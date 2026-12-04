@@ -232,14 +232,9 @@ type worldMapCatalog struct {
 // readWorldMapCatalog reads and parses the registry out of src.
 func readWorldMapCatalog(src entrySource) *worldMapCatalog {
 	c := &worldMapCatalog{}
-	raw, err := src.ReadFile(globalMapRegistry)
+	parsed, err := readRegistry(src, globalMapRegistry, false)
 	if err != nil {
 		c.problem = err.Error()
-		return c
-	}
-	parsed, err := reg.Parse(raw)
-	if err != nil {
-		c.problem = fmt.Sprintf("%s: %v", globalMapRegistry, err)
 		return c
 	}
 	if c.data, err = ReadGlobalMap(parsed); err != nil {
@@ -842,10 +837,10 @@ func containsMission(list []int, mission int) bool {
 // chapter while this check expands the live set temporarily to exercise every
 // data row and both marker outcomes.
 func (f *FrontEnd) WorldMapSweep() (string, error) {
-	if f == nil || f.Town == nil || f.Archives == nil || f.Archives.Containers == nil {
-		return "", fmt.Errorf("world map sweep: incomplete front end")
+	a, err := f.worldMapWitnessAssets("world map sweep", true)
+	if err != nil {
+		return "", err
 	}
-	a := f.worldMapAssets()
 	if a.data == nil {
 		return "", fmt.Errorf("world map sweep: %s", a.problem)
 	}
@@ -970,12 +965,28 @@ func (f *FrontEnd) WorldMapSweep() (string, error) {
 // WorldMapGraphWitness reports the installed route graph's corpus counts. It
 // reads the same assets the world map itself loads and changes no state.
 func (f *FrontEnd) WorldMapGraphWitness() (string, error) {
-	if f == nil || f.Archives == nil || f.Archives.Containers == nil {
-		return "", fmt.Errorf("world map graph witness: incomplete front end")
+	return f.worldMapPathDigest("world map graph witness", worldMapGraphDigest)
+}
+
+// worldMapWitnessAssets is the front end check every world map witness opens
+// with, named by the witness's own label, and the assets it then reads. A
+// witness that drives the town as well asks for it.
+func (f *FrontEnd) worldMapWitnessAssets(label string, needTown bool) (*worldMapAssets, error) {
+	if f == nil || (needTown && f.Town == nil) || f.Archives == nil || f.Archives.Containers == nil {
+		return nil, fmt.Errorf("%s: incomplete front end", label)
 	}
-	a := f.worldMapAssets()
+	return f.worldMapAssets(), nil
+}
+
+// worldMapPathDigest is the prelude the two graph witnesses share: the path
+// mask and the valid object points, handed to the witness's own digest.
+func (f *FrontEnd) worldMapPathDigest(label string, digest func(*image.Paletted, []image.Point) string) (string, error) {
+	a, err := f.worldMapWitnessAssets(label, false)
+	if err != nil {
+		return "", err
+	}
 	if a.mode(0).path == nil {
-		return "", fmt.Errorf("world map graph witness: path mask did not decode: %s", a.problem)
+		return "", fmt.Errorf("%s: path mask did not decode: %s", label, a.problem)
 	}
 	var points []image.Point
 	if a.data != nil {
@@ -985,7 +996,7 @@ func (f *FrontEnd) WorldMapGraphWitness() (string, error) {
 			}
 		}
 	}
-	return worldMapGraphDigest(a.mode(0).path, points), nil
+	return digest(a.mode(0).path, points), nil
 }
 
 // WorldMapCriterionWitness reports how far apart the two readings of
@@ -993,22 +1004,7 @@ func (f *FrontEnd) WorldMapGraphWitness() (string, error) {
 // production route uses. See worldMapCriterionDigest for why it is committed
 // rather than measured by a probe when a document needs the number.
 func (f *FrontEnd) WorldMapCriterionWitness() (string, error) {
-	if f == nil || f.Archives == nil || f.Archives.Containers == nil {
-		return "", fmt.Errorf("world map criterion witness: incomplete front end")
-	}
-	a := f.worldMapAssets()
-	if a.mode(0).path == nil {
-		return "", fmt.Errorf("world map criterion witness: path mask did not decode: %s", a.problem)
-	}
-	var points []image.Point
-	if a.data != nil {
-		for _, o := range a.data.Objects {
-			if o.Valid {
-				points = append(points, o.Point)
-			}
-		}
-	}
-	return worldMapCriterionDigest(a.mode(0).path, points), nil
+	return f.worldMapPathDigest("world map criterion witness", worldMapCriterionDigest)
 }
 
 type worldMapEntry struct {

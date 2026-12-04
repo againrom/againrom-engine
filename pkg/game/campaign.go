@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 	"sort"
@@ -409,13 +408,9 @@ func (c Campaign) townGrants(npc int) bool {
 // in the campaign container, and a tool pointed at one archive must be able to
 // read this without being handed a whole install.
 func LoadCampaign(fsys *vfs.FS) (Campaign, error) {
-	b, err := fsys.ReadFile(ScenarioRegistry)
+	r, err := readRegistry(fsys, ScenarioRegistry, true)
 	if err != nil {
-		return Campaign{}, fmt.Errorf("read %s: %w", ScenarioRegistry, err)
-	}
-	r, err := reg.Parse(b)
-	if err != nil {
-		return Campaign{}, fmt.Errorf("%s: %w", ScenarioRegistry, err)
+		return Campaign{}, err
 	}
 	campaign := ReadCampaign(r)
 	campaign.worldMap = readWorldMapCatalog(fsys)

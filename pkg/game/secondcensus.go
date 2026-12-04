@@ -740,7 +740,7 @@ func secondEngineReach() map[int]bool {
 // reaches gets its own town visits. The speakers are the talk seats of the
 // inn profile the second game's town host names.
 func secondEngineReachFrom(c *secondCampaign) map[int]bool {
-	p := hostInnProfile(townDescriptions["rom2-town1"].Host.Inn)
+	p := hostInnProfile(secondDefaultTownDescription().Host.Inn)
 	visit := func() {
 		for _, s := range innRoster(p, nil, c.innOptions()) {
 			c.talkTo(s.word)

@@ -1,12 +1,12 @@
 package ui
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"image"
 	"slices"
 	"strings"
+
+	"againrom/pkg/strictjson"
 )
 
 // TipTable is one game's tip popups as data: every popup the engine shows is
@@ -115,19 +115,17 @@ var PreCreateTipEvents = []string{"pre-create-enter", "portrait-click", "level-c
 // DecodeTipTable reads one table strictly: an unknown field, trailing data
 // or a failed check is an error naming the table.
 func DecodeTipTable(data []byte) (*TipTable, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	var t TipTable
-	if err := dec.Decode(&t); err != nil {
-		return nil, fmt.Errorf("tip table: %w", err)
+	t, rest, err := strictjson.Decode[TipTable](data, "tip table", strictjson.More)
+	if err != nil {
+		return nil, err
 	}
-	if dec.More() {
+	if rest != nil {
 		return nil, fmt.Errorf("tip table %s: trailing data", t.Name)
 	}
 	if err := t.validate(); err != nil {
 		return nil, fmt.Errorf("tip table %s: %w", t.Name, err)
 	}
-	return &t, nil
+	return t, nil
 }
 
 func (t *TipTable) validate() error {

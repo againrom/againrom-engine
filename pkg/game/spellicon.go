@@ -31,14 +31,7 @@ import (
 // missing the node would otherwise be re-read on every frame that recomposes a
 // book.
 func loadSpellAtlas(src entrySource) *bmp.Image {
-	if src == nil {
-		return nil
-	}
-	b, err := src.ReadFile(graphicsPrefix + data.SpellIconAtlasPath)
-	if err != nil {
-		return nil
-	}
-	im, err := bmp.Decode(b)
+	im, err := readInstallPicture(src, graphicsPrefix+data.SpellIconAtlasPath, bmp.Decode)
 	if err != nil {
 		return nil
 	}

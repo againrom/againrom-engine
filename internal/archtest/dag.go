@@ -146,7 +146,12 @@ var allow = map[string][]string{
 	// game fact and imports only the standard library; a game supplies its
 	// descriptions, art and hooks. Its art is read by the one screen art
 	// loader.
-	"pkg/town": {"pkg/screenart", "pkg/random"},
+	"pkg/town": {"pkg/screenart", "pkg/random", "pkg/strictjson"},
+	// The strict description decoder is the one decode every embedded
+	// description goes through; the trailing-data rule is its caller's data.
+	// It imports only the standard library, so town, ui and game can all use
+	// it where none may import another.
+	"pkg/strictjson": {},
 	// The screen art loader reads a screen's art manifest through a source
 	// a game supplies. It holds no game fact and imports only the standard
 	// library.
@@ -170,7 +175,7 @@ var allow = map[string][]string{
 	"pkg/ui": {"pkg/render", "pkg/render/", "pkg/audio", "pkg/video", "pkg/random", "pkg/words", "pkg/locale",
 		"pkg/ui/cursorclip",
 		"pkg/ui/systemclick", "pkg/ui/heldkey", "pkg/ui/widgetkit", "pkg/pathdialog", "pkg/editormcp", "pkg/intmath", "pkg/namefold", "pkg/herokind",
-		"pkg/scriptprofile", "pkg/savename"},
+		"pkg/scriptprofile", "pkg/savename", "pkg/strictjson"},
 	"pkg/savename":   {"pkg/namefold"},
 	"pkg/pathdialog": {},
 	// The system's double-click setting is a platform leaf: it reads the

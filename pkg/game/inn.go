@@ -659,7 +659,7 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 	if p.sectionText {
 		if t.adapter == nil {
 			t.adapter = destinationTownCampaign{t}
-			t.defaults = townDescriptions["rom2-town1"]
+			t.defaults = secondDefaultTownDescription()
 		}
 		if req.word != nil {
 			t.state().talking = req.word

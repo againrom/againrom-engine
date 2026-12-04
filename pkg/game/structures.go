@@ -7,7 +7,6 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/databin"
-	"againrom/pkg/formats/reg"
 	"againrom/pkg/formats/spr256"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
@@ -53,13 +52,9 @@ func LoadStructures(src terrain.EntrySource) (*terrain.StructureSet, error) {
 	if src == nil {
 		return nil, fmt.Errorf("%s: no graphics archive", StructureRegistry)
 	}
-	stream, err := src.ReadFile(StructureRegistry)
+	r, err := readRegistry(src, StructureRegistry, false)
 	if err != nil {
 		return nil, err
-	}
-	r, err := reg.Parse(stream)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", StructureRegistry, err)
 	}
 	classes, err := data.LoadStructureClasses(r)
 	if err != nil {

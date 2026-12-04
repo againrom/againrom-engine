@@ -1,9 +1,7 @@
 package game
 
 import (
-	"bytes"
 	_ "embed"
-	"encoding/json"
 	"fmt"
 	"image"
 	"strings"
@@ -14,6 +12,7 @@ import (
 	"againrom/pkg/namefold"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/screenart"
+	"againrom/pkg/strictjson"
 	"againrom/pkg/ui"
 )
 
@@ -83,12 +82,11 @@ var screensDescriptions = map[string]*Screens{
 }
 
 func mustDecodeScreens(data []byte) *Screens {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	var s Screens
-	if err := dec.Decode(&s); err != nil {
-		panic(fmt.Errorf("screen art description: %w", err))
+	d, _, err := strictjson.Decode[Screens](data, "screen art description", strictjson.Ignore)
+	if err != nil {
+		panic(err)
 	}
+	s := *d
 	seen := map[string]bool{}
 	for _, m := range s.Manifests {
 		if m.Screen == "" || seen[m.Screen] {
@@ -217,41 +215,34 @@ func (a *Archives) artSource() terrain.EntrySource {
 	return installArt{EntrySource: a.Containers, lib: a.art}
 }
 
-// decodeInstallBMP decodes a 24-bit bitmap read from addr.
-func decodeInstallBMP(data []byte, addr string) (*image.RGBA, error) {
-	pic, err := bmp.DecodeRGBA(data)
+// readInstallPicture reads the entry at addr and decodes it with decode: the
+// one read every install picture loader shares. The decoder is the caller's,
+// and so is what a failure means: the screen art loaders report the error,
+// the portrait and the spell atlas turn it into an absence.
+func readInstallPicture[T any](src entrySource, addr string, decode func([]byte) (T, error)) (T, error) {
+	var none T
+	if src == nil {
+		return none, fmt.Errorf("%s: no archive", addr)
+	}
+	b, err := src.ReadFile(addr)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", addr, err)
+		return none, fmt.Errorf("%s: %w", addr, err)
+	}
+	pic, err := decode(b)
+	if err != nil {
+		return none, fmt.Errorf("%s: %w", addr, err)
 	}
 	return pic, nil
 }
 
 // readInstallBMP reads and decodes the 24-bit bitmap at addr.
 func readInstallBMP(src terrain.EntrySource, addr string) (*image.RGBA, error) {
-	if src == nil {
-		return nil, fmt.Errorf("%s: no archive", addr)
-	}
-	b, err := src.ReadFile(addr)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", addr, err)
-	}
-	return decodeInstallBMP(b, addr)
+	return readInstallPicture(src, addr, bmp.DecodeRGBA)
 }
 
 // readInstallMask reads the 8-bit bitmap at addr as its palette indices.
 func readInstallMask(src terrain.EntrySource, addr string) (*image.Paletted, error) {
-	if src == nil {
-		return nil, fmt.Errorf("%s: no archive", addr)
-	}
-	b, err := src.ReadFile(addr)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", addr, err)
-	}
-	mask, err := bmp.DecodePaletted(b)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", addr, err)
-	}
-	return mask, nil
+	return readInstallPicture(src, addr, bmp.DecodePaletted)
 }
 
 // keyBlack clears the alpha of every pure-black pixel, in place, and answers

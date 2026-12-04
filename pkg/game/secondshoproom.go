@@ -64,6 +64,16 @@ func (t *townScreen) settleSecondTable() {
 	c.shop.undo(c.heroBag())
 }
 
+// secondDefaultTown is the description the second game's composed town rooms
+// start from when a screen carries no description of its own.
+const secondDefaultTown = "rom2-town1"
+
+// secondDefaultTownDescription is that description, the one place the key is
+// named.
+func secondDefaultTownDescription() *town.Description {
+	return townDescriptions[secondDefaultTown]
+}
+
 // bankShopRow is the composed town's shop room as the one shop page's row: the
 // second campaign's deal and bag, the campaign party as the customers whose
 // doll the pane shows, the room's art, scene and rectangles from
@@ -74,7 +84,7 @@ func (t *townScreen) bankShopRow() shopBinding {
 		adopt: func() {
 			if t.adapter == nil {
 				t.adapter = destinationTownCampaign{t}
-				t.defaults = townDescriptions["rom2-town1"]
+				t.defaults = secondDefaultTownDescription()
 			}
 		},
 		fresh:  true,

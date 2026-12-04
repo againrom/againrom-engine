@@ -11,7 +11,6 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/pal"
-	"againrom/pkg/formats/reg"
 	"againrom/pkg/formats/spr16"
 	"againrom/pkg/formats/spr256"
 	"againrom/pkg/render/terrain"
@@ -206,13 +205,9 @@ func loadProjectileRecords(src terrain.EntrySource) (*data.Projectiles, error) {
 	if src == nil {
 		return nil, fmt.Errorf("%s: no graphics archive", ProjectileRegistry)
 	}
-	stream, err := src.ReadFile(ProjectileRegistry)
+	r, err := readRegistry(src, ProjectileRegistry, false)
 	if err != nil {
 		return nil, err
-	}
-	r, err := reg.Parse(stream)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", ProjectileRegistry, err)
 	}
 	records, err := data.LoadProjectiles(r)
 	if err != nil {

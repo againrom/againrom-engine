@@ -120,14 +120,10 @@ func composeMemberPortraitLayered(src entrySource, units *terrain.UnitSet, id ui
 // sections naming a node `GRAPHICS.RES` does not have (`REG-PICT-083`) — so an
 // error return here would be an invitation to log a shipped condition.
 func loadPortrait(src entrySource, addr string) *image.RGBA {
-	if src == nil || addr == "" {
+	if addr == "" {
 		return nil
 	}
-	b, err := src.ReadFile(addr)
-	if err != nil {
-		return nil
-	}
-	pic, err := bmp.DecodeRGBA(b)
+	pic, err := readInstallPicture(src, addr, bmp.DecodeRGBA)
 	if err != nil {
 		return nil
 	}

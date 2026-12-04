@@ -227,15 +227,31 @@ func readUnder(g base.Game, t *mapload.Table) *mapload.Table {
 // pointed at one of them must be able to load the other's half without being
 // handed a whole install.
 func LoadNPCCatalog(fsys *vfs.FS) (*data.NPCCatalog, error) {
-	b, err := fsys.ReadFile(NPCRegistry)
+	r, err := readRegistry(fsys, NPCRegistry, true)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", NPCRegistry, err)
-	}
-	r, err := reg.Parse(b)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", NPCRegistry, err)
+		return nil, err
 	}
 	return data.LoadNPCCatalog(r), nil
+}
+
+// readRegistry reads and parses the registry at path out of src: the one read
+// every install registry loader starts from. A parse failure names the path.
+// A read failure comes back raw, or, with wrapRead, as "read path: cause" (the
+// container filesystem readers' own wording); the caller keeps its own
+// answer to either.
+func readRegistry(src entrySource, path string, wrapRead bool) (*reg.Reg, error) {
+	stream, err := src.ReadFile(path)
+	if err != nil {
+		if wrapRead {
+			return nil, fmt.Errorf("read %s: %w", path, err)
+		}
+		return nil, err
+	}
+	r, err := reg.Parse(stream)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return r, nil
 }
 
 // npcNamesPath is the text file the npc arm names a map placement from.

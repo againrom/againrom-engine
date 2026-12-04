@@ -9,13 +9,12 @@
 package town
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"image"
 	"slices"
 
 	"againrom/pkg/screenart"
+	"againrom/pkg/strictjson"
 )
 
 // Description is a town as data. Cite lists name its claims and rulings.
@@ -696,16 +695,14 @@ func (v Vocabulary) has(list []string, name string) bool {
 
 // Parse reads the description structure, refusing unknown fields and trailing data.
 func Parse(data []byte) (*Description, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	var d Description
-	if err := dec.Decode(&d); err != nil {
-		return nil, fmt.Errorf("town description: %w", err)
+	d, rest, err := strictjson.Decode[Description](data, "town description", strictjson.Rest)
+	if err != nil {
+		return nil, err
 	}
-	if rest := bytes.TrimSpace(data[dec.InputOffset():]); len(rest) > 0 {
+	if rest != nil {
 		return nil, fmt.Errorf("town description: trailing data %q", firstBytes(rest))
 	}
-	return &d, nil
+	return d, nil
 }
 
 // Decode parses and validates the description and its vocabulary.

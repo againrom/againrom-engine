@@ -1,14 +1,13 @@
 package game
 
 import (
-	"bytes"
 	_ "embed"
-	"encoding/json"
 	"fmt"
 	"image"
 
 	"againrom/pkg/base"
 	"againrom/pkg/screenart"
+	"againrom/pkg/strictjson"
 	"againrom/pkg/ui"
 )
 
@@ -212,12 +211,11 @@ func mustDecodeWorldMap(data []byte) *WorldMapDescription {
 }
 
 func decodeWorldMap(data []byte) (*WorldMapDescription, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	var d WorldMapDescription
-	if err := dec.Decode(&d); err != nil {
-		return nil, fmt.Errorf("world-map description: %w", err)
+	decoded, _, err := strictjson.Decode[WorldMapDescription](data, "world-map description", strictjson.Ignore)
+	if err != nil {
+		return nil, err
 	}
+	d := *decoded
 	fail := func(format string, args ...any) (*WorldMapDescription, error) {
 		return nil, fmt.Errorf("world-map description %s: "+format, append([]any{d.Name}, args...)...)
 	}

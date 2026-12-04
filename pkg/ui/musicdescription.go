@@ -1,10 +1,10 @@
 package ui
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"strings"
+
+	"againrom/pkg/strictjson"
 )
 
 // The music controller is one builder over a description. A description is
@@ -101,19 +101,17 @@ var musicSceneNames = map[string]MusicScene{
 
 // DecodeMusic decodes and checks one music description.
 func DecodeMusic(data []byte) (*MusicDescription, error) {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	var d MusicDescription
-	if err := dec.Decode(&d); err != nil {
-		return nil, fmt.Errorf("music description: %w", err)
+	d, rest, err := strictjson.Decode[MusicDescription](data, "music description", strictjson.More)
+	if err != nil {
+		return nil, err
 	}
-	if dec.More() {
+	if rest != nil {
 		return nil, fmt.Errorf("music description %s: trailing data", d.Music)
 	}
 	if err := d.validate(); err != nil {
 		return nil, fmt.Errorf("music description %s: %w", d.Music, err)
 	}
-	return &d, nil
+	return d, nil
 }
 
 func (d *MusicDescription) validate() error {

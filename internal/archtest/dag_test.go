@@ -351,11 +351,11 @@ func TestUITierAllowanceIsPinned(t *testing.T) {
 	// pkg/ui/heldkey and pkg/ui/widgetkit are its leaves: held keys, shared widgets.
 	// pkg/pathdialog is the shared system path service; it imports no game state.
 	// pkg/herokind is the shared selector and order leaf; pkg/scriptprofile
-	// the stdlib-only table of the map script's limits.
+	// the stdlib-only table of the map script's limits; pkg/strictjson the decoder.
 	want := []string{"pkg/render", "pkg/render/", "pkg/audio", "pkg/video", "pkg/random", "pkg/words", "pkg/locale",
 		"pkg/ui/cursorclip",
 		"pkg/ui/systemclick", "pkg/ui/heldkey", "pkg/ui/widgetkit", "pkg/pathdialog", "pkg/editormcp", "pkg/intmath", "pkg/namefold", "pkg/herokind",
-		"pkg/scriptprofile", "pkg/savename"}
+		"pkg/scriptprofile", "pkg/savename", "pkg/strictjson"}
 
 	got, registered := allow["pkg/ui"]
 	if !registered {

@@ -70,11 +70,7 @@ func OpenSounds(root string) *SoundBank {
 	if err != nil {
 		return nil
 	}
-	stream, err := containers.ReadFile(SfxRegistry)
-	if err != nil {
-		return nil
-	}
-	r, err := reg.Parse(stream)
+	r, err := readRegistry(containers, SfxRegistry, false)
 	if err != nil {
 		return nil
 	}

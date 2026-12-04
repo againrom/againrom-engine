@@ -1,13 +1,13 @@
 package game
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
+	"againrom/pkg/strictjson"
 	"againrom/pkg/ui"
 )
 
@@ -32,11 +32,9 @@ type secondGenerator struct {
 
 // decodeSecondGenerator reads a description's campaign part strictly.
 func decodeSecondGenerator(raw json.RawMessage) (*secondGenerator, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	var g secondGenerator
-	if err := dec.Decode(&g); err != nil {
-		return nil, fmt.Errorf("second generator campaign: %w", err)
+	g, _, err := strictjson.Decode[secondGenerator](raw, "second generator campaign", strictjson.Ignore)
+	if err != nil {
+		return nil, err
 	}
 	var bank [1024]int32
 	switch {
@@ -47,7 +45,7 @@ func decodeSecondGenerator(raw json.RawMessage) (*secondGenerator, error) {
 	case g.Gold < 0:
 		return nil, fmt.Errorf("second generator campaign: gold %d", g.Gold)
 	}
-	return &g, nil
+	return g, nil
 }
 
 // secondGeneratorCampaigns are the decoded campaign parts of the generator
