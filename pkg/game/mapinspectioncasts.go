@@ -213,7 +213,7 @@ func (s *mapInspectionEdits) spellCellAllowed(m *mapedit.Editor, index int, f ma
 			return err
 		}
 	}
-	return s.admitCell(m, image.Pt(int(x), int(y)), "spell cell", ui.KindEnchantment, admitField)
+	return s.admitCell(m, image.Pt(int(x), int(y)), wordRef("editor.cell.spell"), ui.KindEnchantment, admitField)
 }
 
 func spellTemplateKind(m *mapedit.Editor, v int64) (uint16, bool) {

@@ -126,15 +126,15 @@ func (a cellAdmission) verdict(view *alm.Map, cell image.Point) cellVerdict {
 	return cellOpen
 }
 
-// refusal words the verdict on cell; what names the cell.
-func (a cellAdmission) refusal(view *alm.Map, cell image.Point, what string) error {
+// refusal words the verdict on cell; what is the word id that names the cell.
+func (a cellAdmission) refusal(view *alm.Map, cell image.Point, what wordRef) error {
 	switch a.verdict(view, cell) {
 	case cellOutside:
-		return fmt.Errorf("%s %d,%d is outside the map", what, cell.X, cell.Y)
+		return wordErr("editor.err.cell.outside", what, cell.X, cell.Y)
 	case cellAtEdge:
-		return fmt.Errorf("%s %d,%d is within %d cells of the map edge", what, cell.X, cell.Y, a.edge)
+		return wordErr("editor.err.cell.edge", what, cell.X, cell.Y, a.edge)
 	case cellInRing:
-		return fmt.Errorf("%s %d,%d is in the border ring; the playable area is %s", what, cell.X, cell.Y, ui.PlayableText(mapload.Playable(view)))
+		return wordErr("editor.err.cell.ring", what, cell.X, cell.Y, ui.PlayableText(mapload.Playable(view)))
 	}
 	return nil
 }
@@ -162,7 +162,7 @@ func (a cellAdmission) closedArms(arms mapload.GroundArm, plane byte, d sim.Doma
 // refusal. Its arms are judged on m too: a sack does not shape them. A
 // refused arm is named as a group edit names it, the record by the index the
 // new record would take.
-func (s *mapInspectionEdits) admitCell(m *mapedit.Editor, cell image.Point, what string, kind ui.RecordKind, route cellRoute) error {
+func (s *mapInspectionEdits) admitCell(m *mapedit.Editor, cell image.Point, what wordRef, kind ui.RecordKind, route cellRoute) error {
 	view, err := m.Map()
 	if err != nil {
 		return err
@@ -194,7 +194,7 @@ func (s *mapInspectionEdits) closedNote(ref ui.RecordRef, cell image.Point, arms
 // refuses the ring, on a map whose ring covers every cell.
 func playableAreaError(view *alm.Map, admission cellAdmission) error {
 	if admission.ring && mapload.Playable(view).Empty() {
-		return fmt.Errorf("the map has no playable area: its border ring covers every cell")
+		return wordErr("editor.err.cell.noarea")
 	}
 	return nil
 }

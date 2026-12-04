@@ -225,7 +225,7 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 	}
 	if labels, err := x.mapLabels(s.source); err != nil {
 		s.labelsUnread = true
-		s.openNote = fmt.Sprintf(words.For(x.pageLanguage()).Text("editor.labels.unread"), err)
+		s.openNote = fmt.Sprintf(words.For(x.pageLanguage()).Text("editor.labels.unread"), x.inLanguage(err))
 	} else if _, sc, err := wizardScript(s.model); err == nil {
 		w.Labels = liveLabels(sc, s.model.Profile(), labels)
 	}

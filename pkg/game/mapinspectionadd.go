@@ -88,7 +88,7 @@ func (s *mapInspectionEdits) addCellSpell(r ui.InspectionNewRecord) (int, error)
 	if !ok {
 		return -1, wordErr("editor.err.spelltemplate")
 	}
-	if err := s.admitCell(s.batch, r.Cell, "spell cell", ui.KindEnchantment, admitAdd); err != nil {
+	if err := s.admitCell(s.batch, r.Cell, wordRef("editor.cell.spell"), ui.KindEnchantment, admitAdd); err != nil {
 		return -1, err
 	}
 	link := recordValue(r, "link")
@@ -310,7 +310,7 @@ func (s *mapInspectionEdits) checkNewValue(r ui.InspectionNewRecord, key string)
 		}
 	}
 	if key == "cell" && r.HasCell {
-		return s.admitCell(s.model, r.Cell, "cell", r.Kind, admitAdd)
+		return s.admitCell(s.model, r.Cell, wordRef("editor.cell.plain"), r.Kind, admitAdd)
 	}
 	return nil
 }

@@ -530,7 +530,7 @@ func (c *mapCheck) scriptReference() []mapHit {
 func rosterSlotError(m *alm.Map, owner uint32) error {
 	slots := mapload.RosterSlots(m)
 	if owner < 1 || int(owner) > slots {
-		return fmt.Errorf("owner slot %d is not in the map's roster of %d", owner, slots)
+		return wordErr("editor.err.roster", owner, slots)
 	}
 	return nil
 }
@@ -539,7 +539,7 @@ func (c *mapCheck) unitOwner() []mapHit {
 	var out []mapHit
 	for i, u := range c.m.Units {
 		if err := rosterSlotError(c.m, u.Owner); err != nil {
-			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: "the unit's " + err.Error() + strings.ReplaceAll(c.tail("unit-owner", "; the mission does not place it"), "{unit}", fmt.Sprint(u.UnitID))})
+			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: "the unit's " + c.x.inLanguage(err).Error() + strings.ReplaceAll(c.tail("unit-owner", "; the mission does not place it"), "{unit}", fmt.Sprint(u.UnitID))})
 		}
 	}
 	return out
@@ -549,7 +549,7 @@ func (c *mapCheck) ownerSlot() []mapHit {
 	var out []mapHit
 	for i, o := range c.m.Objects {
 		if err := rosterSlotError(c.m, o.Field0E&0xffff); err != nil {
-			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true, Text: "the structure's " + err.Error() + c.tail("owner-slot", "")})
+			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true, Text: "the structure's " + c.x.inLanguage(err).Error() + c.tail("owner-slot", "")})
 		}
 	}
 	return out

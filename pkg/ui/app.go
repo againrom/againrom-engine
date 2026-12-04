@@ -3378,6 +3378,7 @@ func (a *App) SetWords(w Words, f *text.Font, encode func(rune) (byte, bool)) {
 	a.flow.words, a.flow.menuFont, a.flow.encodeMenuKey = w, f, encode
 	if a.flow.viewer != nil {
 		a.flow.viewer.SetWords(w)
+		a.flow.viewer.engineText = a.flow.menuText
 	}
 }
 
@@ -4415,7 +4416,7 @@ func (a *App) drawList() {
 
 // loadHeader names the window and how many saves it found.
 func (a *App) loadHeader() string {
-	return fmt.Sprintf("LOAD GAME  (%d saved)", len(a.flow.saves))
+	return a.flow.menuText(fmt.Sprintf(a.flow.word("load.header"), len(a.flow.saves)))
 }
 
 // drawPicker paints the map list: a header carrying the list's extent, the

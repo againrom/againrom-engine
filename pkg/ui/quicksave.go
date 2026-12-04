@@ -1,7 +1,7 @@
 package ui
 
 import (
-	"fmt"
+	"errors"
 	"time"
 )
 
@@ -37,7 +37,7 @@ func (a *App) stepQuickSave(save bool) {
 	failed := f.menuWord("quick.save_failed")
 	if save {
 		if f.loadUI.quick.Save == nil {
-			err = fmt.Errorf("quicksave is unavailable")
+			err = errors.New(f.word("quick.save_unavailable"))
 		} else {
 			err = f.loadUI.quick.Save(f.screen == ScreenMap)
 		}
@@ -45,7 +45,7 @@ func (a *App) stepQuickSave(save bool) {
 		message = f.menuWord("quick.load_done")
 		failed = f.menuWord("quick.load_failed")
 		if f.loadUI.quick.Load == nil {
-			err = fmt.Errorf("quickload is unavailable")
+			err = errors.New(f.word("quick.load_unavailable"))
 		} else {
 			var open MapOpener
 			var town bool

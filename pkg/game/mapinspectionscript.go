@@ -449,7 +449,7 @@ func (s *mapInspectionEdits) SetDropCell(cell image.Point) (_ *ui.InspectionDocu
 		return nil, s.refuse()
 	}
 	return s.change(func(m *mapedit.Editor) (bool, error) {
-		if err := s.admitCell(m, cell, "drop cell", ringDrop, admitAdd); err != nil {
+		if err := s.admitCell(m, cell, wordRef("editor.cell.drop"), ringDrop, admitAdd); err != nil {
 			return false, err
 		}
 		view, err := m.Map()

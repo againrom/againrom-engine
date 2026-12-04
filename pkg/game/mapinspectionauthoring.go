@@ -11,7 +11,7 @@ import (
 func (s *mapInspectionEdits) AddStructure(cell image.Point, kind int64) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	return s.change(func(m *mapedit.Editor) (bool, error) {
-		if err := s.admitCell(m, cell, "structure cell", ui.KindStructure, admitAdd); err != nil {
+		if err := s.admitCell(m, cell, wordRef("editor.cell.structure"), ui.KindStructure, admitAdd); err != nil {
 			return false, err
 		}
 		return s.placeRecord(m, cell, ui.KindStructure, kind, mapload.Identity{})

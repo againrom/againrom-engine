@@ -444,7 +444,7 @@ func (s *mapInspectionEdits) fixedDropCell(m *mapedit.Editor, cell image.Point) 
 	if cell.X == 0 || cell.Y == 0 {
 		return wordErr("editor.err.dropcell", cell.X, cell.Y)
 	}
-	return s.admitCell(m, cell, "drop cell", ringDrop, admitAdd)
+	return s.admitCell(m, cell, wordRef("editor.cell.drop"), ringDrop, admitAdd)
 }
 
 // AddDropZone adds a drop zone on cell as the shipped maps write one.

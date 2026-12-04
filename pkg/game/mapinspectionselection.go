@@ -80,7 +80,7 @@ func (s *mapInspectionEdits) refusalNote(ref ui.RecordRef, err error) string {
 	if errors.As(err, &r) {
 		return string(r)
 	}
-	return fmt.Sprintf(s.inspector.word("editor.selection.refused"), s.recordName(ref), err)
+	return fmt.Sprintf(s.inspector.word("editor.selection.refused"), s.recordName(ref), s.inspector.inLanguage(err))
 }
 
 // selectionNote is the lead of a group edit's status note: what it did to how
@@ -170,7 +170,7 @@ func (s *mapInspectionEdits) placeGroup(m *mapedit.Editor, items []groupPlacemen
 				refusals = append(refusals, fmt.Sprintf(s.inspector.word("editor.selection.outside"), s.recordName(it.ref), it.cell.X, it.cell.Y))
 				continue
 			case cellInRing, cellAtEdge:
-				refusals = append(refusals, s.refusalNote(it.ref, a.refusal(view, it.cell, "cell")))
+				refusals = append(refusals, s.refusalNote(it.ref, a.refusal(view, it.cell, wordRef("editor.cell.plain"))))
 				continue
 			}
 			before := m.Mark()

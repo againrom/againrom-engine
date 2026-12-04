@@ -139,7 +139,7 @@ func (s *mapInspectionEdits) unitNameAllowed(name string) error {
 		selector = x.font.Selector
 	}
 	if r, dropped := ModTextDropped([]byte(name), selector); dropped {
-		return fmt.Errorf("this install cannot display %U", r)
+		return wordErr("editor.err.unitname.glyph", fmt.Sprintf("%U", r))
 	}
 	return nil
 }
@@ -165,7 +165,7 @@ func (s *mapInspectionEdits) setUnitName(m *mapedit.Editor, index int, name stri
 		return false, nil
 	}
 	if id == 0 {
-		return false, fmt.Errorf("unit %d has unit id 0, which no name can address", index)
+		return false, wordErr("editor.err.unitname.noid", index)
 	}
 	if err := s.unitNameAllowed(name); err != nil {
 		return false, err

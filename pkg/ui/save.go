@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -385,7 +386,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		if f.menuPage == gameMenuGameOptionsPage && f.gameOptions.draft != nil {
 			if err := f.commitGameOptions(); err != nil {
 				f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
-				f.sayEngine(gameOptionsFailure(err))
+				f.sayEngine(f.gameOptionsFailure(err))
 				return
 			}
 		}
@@ -411,7 +412,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 			return
 		}
 		if f.saveGame == nil {
-			f.sayEngine("this build has nowhere to save to")
+			f.sayEngine(f.word("save.nowhere"))
 			return
 		}
 		_, err := f.saveGame(f.menuBack == ScreenMap)
@@ -511,7 +512,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		err := f.setMenuSound(enabled, volume)
 		f.rebuildGameMenu(gameMenuSoundOptionsPage, selection)
 		if err != nil {
-			f.sayInstallThenEngine("Sound settings not saved: ", err.Error())
+			f.sayInstallThenEngine(f.menuWord("sound.not_saved"), err.Error())
 			if f.soundOptions.Read != nil {
 				f.sayInstallThenEngine(f.soundOptions.Words.NotSaved, err.Error())
 			}
@@ -846,7 +847,7 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 	// old session, including a terminal failure panel, to return to.
 	if town {
 		if f.town == nil {
-			return fmt.Errorf("this build has no town to load into")
+			return errors.New(f.word("load.err.notown"))
 		}
 		f.leaveMap()
 		f.showTown("")
@@ -855,7 +856,7 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 		return nil
 	}
 	if open == nil {
-		return fmt.Errorf("the save named no game")
+		return errors.New(f.word("load.err.nogame"))
 	}
 	if err := f.enterOpened(open); err != nil {
 		return err

@@ -38,6 +38,9 @@ var recaptioned = map[string]bool{"keys.action.spell": true}
 var laterIDs = map[string]bool{"keys.action.bind-item": true, "keys.action.bind-spell": true,
 	"characters.title": true, "characters.ok": true, "characters.new": true, "characters.left": true,
 	"characters.full": true, "characters.unstored": true,
+	"gold.title": true, "quick.save_unavailable": true, "quick.load_unavailable": true, "save.nowhere": true,
+	"load.err.notown": true, "load.err.nogame": true, "options.not_saved": true, "load.header": true,
+	"load.window.title": true, "load.window.subtitle": true, "load.window.confirm": true,
 	"mapchoice.title": true, "mapchoice.ok": true, "mapchoice.cancel": true,
 	"mapchoice.level": true, "mapchoice.empty": true, "session.return": true,
 	"quick.save_failed": true, "quick.load_done": true, "quick.load_failed": true}
@@ -226,7 +229,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					if ok && sel.Sel.Name == "modGone" && len(n.Args) >= 1 {
 						args = append(args, n.Args[0])
 					}
-					if ok && len(n.Args) == 1 && (sel.Sel.Name == "Text" || sel.Sel.Name == "word" || sel.Sel.Name == "plainWord" || sel.Sel.Name == "menuWord") {
+					if ok && len(n.Args) == 1 && (sel.Sel.Name == "Text" || sel.Sel.Name == "word" || sel.Sel.Name == "plainWord" || sel.Sel.Name == "menuWord" || sel.Sel.Name == "goldWord") {
 						args = append(args, n.Args[0])
 					}
 					if fn, ok := n.Fun.(*ast.Ident); ok && (fn.Name == "wordChoices" || fn.Name == "num" || fn.Name == "choice") {

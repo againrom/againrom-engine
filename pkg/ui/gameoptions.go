@@ -270,7 +270,7 @@ func (f *flow) setGameOption(o GameOption, value int) {
 		f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
 	}
 	if err != nil {
-		f.sayEngine(gameOptionsFailure(err))
+		f.sayEngine(f.gameOptionsFailure(err))
 		if f.screen == ScreenMap {
 			f.showTextNotice(f.msg)
 		}

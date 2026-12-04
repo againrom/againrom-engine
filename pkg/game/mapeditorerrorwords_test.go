@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"image"
 	"math"
 	"os"
 	"path/filepath"
@@ -10,14 +11,15 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
 
 // The files whose errors reach an editor window note: the map inspection
-// host (every mapinspection file), the speaker host, the test play host and
-// the mod, spells and terrain hosts.
+// host (every mapinspection file), every map editor file, the speaker host,
+// the test play host and the files the hosts call.
 func editorHostWordFiles(t *testing.T) []string {
 	t.Helper()
 	files, err := filepath.Glob("mapinspection*.go")
@@ -33,8 +35,17 @@ func editorHostWordFiles(t *testing.T) []string {
 	if len(out) < 20 {
 		t.Fatalf("the scan found only %d host files", len(out))
 	}
-	return append(out, "modspeakers.go", "mapedittestplay.go", "mapedittestplay_files.go", "mapeditormod.go",
-		"mapeditormodcontext.go", "mapeditormodpublish.go", "mapeditormodspells.go", "mapeditormodspellpictures.go", "mapeditormodterrain.go")
+	editor, err := filepath.Glob("mapeditor*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range editor {
+		if !strings.HasSuffix(f, "_test.go") {
+			out = append(out, f)
+		}
+	}
+	return append(out, "modspeakers.go", "mapedittestplay.go", "mapedittestplay_files.go", "mapcelladmission.go", "mapcheck.go",
+		"mapunitnames.go", "maptextpages.go")
 }
 
 // Errors that never reach a window as a note: a name the editor itself
@@ -53,6 +64,9 @@ var editorHostEnglishErrors = map[string][]string{
 	"mapinspectionsheet.go":        {"the world holds no actor for placement %d"},
 	"mapinspectionunitsettings.go": {"unit %d has no actor"},
 	"mapinspectionworkspace.go":    {"unknown workspace %q", "unknown map metadata %q"},
+	"mapeditorhandout.go":          {"no town or hand-out %q"},
+	"mapeditorpackage.go":          {"mapedit: %s does not open for editing"},
+	"mapunitnames.go":              {"unit %d has no unit id", "a unit's name is not set here"},
 	"modspeakers.go":               {"the install has no speaker records for the mods to add to"},
 }
 
@@ -202,6 +216,27 @@ func TestEditorTestPlayAndModRefusalsAreInTheEditorsLanguage(t *testing.T) {
 			}
 			if !errors.Is(changed, library) {
 				t.Errorf("the library error is lost under the worded one")
+			}
+		})
+	}
+}
+
+func TestEditorCellRefusalIsInTheEditorsLanguage(t *testing.T) {
+	for _, lang := range []string{"en", "ru"} {
+		t.Run(lang, func(t *testing.T) {
+			s, _, book := modAssetProject(t, lang)
+			view := &alm.Map{Width: 32, Height: 32}
+			err := cellAdmission{bounds: true}.refusal(view, image.Pt(40, 3), "editor.cell.sack")
+			got := s.inspector.inLanguage(err)
+			want := fmt.Sprintf(book.Text("editor.err.cell.outside"), book.Text("editor.cell.sack"), 40, 3)
+			if got.Error() != want {
+				t.Errorf("the refusal is %q, want %q", got, want)
+			}
+			if lang == "ru" && !cyrillic.MatchString(got.Error()) {
+				t.Errorf("the Russian refusal reads %q", got)
+			}
+			if lang == "en" && got.Error() != "sack cell 40,3 is outside the map" {
+				t.Errorf("the English refusal reads %q", got)
 			}
 		})
 	}

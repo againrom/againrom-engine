@@ -136,7 +136,7 @@ func readPageTree(dir, root string, files map[string][]byte, strict bool, lang s
 			}
 			count++
 			if count > mod.MaxMissionTexts {
-				return nil, fmt.Errorf("%s: at most %d pages", relative, mod.MaxMissionTexts)
+				return nil, fmt.Errorf(words.For(lang).Text("editor.err.pages.many"), relative, mod.MaxMissionTexts)
 			}
 			b, _, err := mod.ReadInside(dir, relative+"/"+e.Name())
 			if err != nil {
@@ -268,7 +268,7 @@ func (x *MapInspector) mapLabels(source string) (map[uint32]string, error) {
 		return nil, err
 	}
 	if !fi.Mode().IsRegular() || fi.Size() > maxLabelFileBytes {
-		return nil, fmt.Errorf("%s is not an ordinary file of at most %d bytes", name, maxLabelFileBytes)
+		return nil, wordErr("editor.err.labels.file", name, maxLabelFileBytes)
 	}
 	b, err := os.ReadFile(name)
 	if err != nil {
@@ -286,14 +286,14 @@ func decodeMapLabels(name string, b []byte) (map[uint32]string, error) {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("%s: data after the labels", name)
+		return nil, wordErr("editor.err.labels.trailing", name)
 	}
 	out := map[uint32]string{}
 	for _, v := range f.Variables {
 		// The bound is the extended array's; liveLabels keeps the labels
 		// the map's form holds.
 		if _, twice := out[v.Register]; twice || v.Register >= scriptprofile.ExtendedVariables || !labelAllowed(v.Label) {
-			return nil, fmt.Errorf("%s: register %d", name, v.Register)
+			return nil, wordErr("editor.err.labels.register", name, v.Register)
 		}
 		out[v.Register] = v.Label
 	}

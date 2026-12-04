@@ -12,7 +12,9 @@ import (
 )
 
 func (f *FrontEnd) wireLoadWindow(a *ui.App) {
-	w := ui.LoadWindowWords{Title: "Load Saved Game", Subtitle: "Load the Game", OK: "OK", Delete: "Delete", Cancel: "Cancel", Confirm: "Delete selected#saved game"}
+	book := f.Words.Engine
+	w := ui.LoadWindowWords{Title: book.Text("load.window.title"), Subtitle: book.Text("load.window.subtitle"), OK: book.Text("mapchoice.ok"),
+		Delete: book.Text("save.delete"), Cancel: book.Text("save.cancel"), Confirm: book.Text("load.window.confirm")}
 	if f.Archives != nil {
 		t := LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode())
 		for i, p := range map[int]*string{151: &w.Title, 24: &w.Subtitle, 0: &w.OK, 157: &w.Delete, 1: &w.Cancel, 158: &w.Confirm} {

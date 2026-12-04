@@ -375,12 +375,14 @@ func (a *App) HeadlessGoldControlPoint(name string) (int, int, error) {
 
 var goldFill = color.RGBA{R: 0x10, G: 0x12, B: 0x18, A: 0xff}
 
-// Authored labels. The installed strings of the Drop Gold dialog are not
-// established, so the editor states its own English words.
-const (
-	goldTitleWord  = "Drop gold"
-	goldCancelWord = "Cancel"
-)
+// goldWord is an engine word in the installed font.
+func (v *Viewer) goldWord(id string) string {
+	s := v.words.Engine.Text(id)
+	if v.engineText != nil {
+		s = v.engineText(s)
+	}
+	return s
+}
 
 func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 	if !v.gold.open || v.frameW <= 0 || v.frameH <= 0 {
@@ -407,7 +409,7 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 		line := func(s string, at image.Point) dialogLine {
 			return dialogLine{Runs: []inkRun{{Text: s}}, At: at, Ink: shopPriceInk, Shadow: shopPriceShadow}
 		}
-		spec.Lines = []dialogLine{line(goldTitleWord, image.Pt(16, 16))}
+		spec.Lines = []dialogLine{line(v.goldWord("gold.title"), image.Pt(16, 16))}
 		text := line(g.text, image.Point{})
 		spec.Edit = &dialogEdit{Field: e, Line: &text}
 	}
@@ -419,7 +421,7 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 	for i, b := range []struct {
 		r image.Rectangle
 		s string
-	}{{action, ok}, {cancel, goldCancelWord}} {
+	}{{action, ok}, {cancel, v.goldWord("save.cancel")}} {
 		inside := pointerOK && pointer.In(b.r)
 		spec.Pushes = append(spec.Pushes, pushButton{Rect: b.r, Label: b.s, Literal: true, Hover: inside, Inside: inside,
 			Focus: g.focus == goldFocusAction+goldFocus(i), Pressed: g.press.Pressed(int(goldFocusAction) + i)})

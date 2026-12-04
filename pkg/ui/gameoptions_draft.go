@@ -244,4 +244,6 @@ func onOff(on bool) string {
 }
 
 // gameOptionsFailure is the line a failed OK reports.
-func gameOptionsFailure(err error) string { return fmt.Sprintf("Setting not saved: %v", err) }
+func (f *flow) gameOptionsFailure(err error) string {
+	return fmt.Sprintf(f.word("options.not_saved"), err)
+}

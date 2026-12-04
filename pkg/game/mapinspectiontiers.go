@@ -79,7 +79,7 @@ func (x *MapInspector) word(id string) string {
 func (s *mapInspectionEdits) AddUnitIdentity(cell image.Point, value int64) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	return s.change(func(m *mapedit.Editor) (bool, error) {
-		if err := s.admitCell(m, cell, "unit cell", ui.KindUnit, admitAdd); err != nil {
+		if err := s.admitCell(m, cell, wordRef("editor.cell.unit"), ui.KindUnit, admitAdd); err != nil {
 			return false, err
 		}
 		id, ok := s.identityOf(value)

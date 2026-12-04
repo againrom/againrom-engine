@@ -360,7 +360,7 @@ func (s *mapInspectionEdits) Move(kind ui.RecordKind, index int, cell image.Poin
 		if x == nx && y == ny {
 			return false, nil // a record left on its own cell, even one in the border ring
 		}
-		if err := s.admitCell(m, cell, "destination", kind, admitMove); err != nil {
+		if err := s.admitCell(m, cell, wordRef("editor.cell.destination"), kind, admitMove); err != nil {
 			return false, err
 		}
 		if err := m.Move(k, index, nx, ny); err != nil {
@@ -387,7 +387,7 @@ func (s *mapInspectionEdits) Clone(kind ui.RecordKind, index int, cell image.Poi
 				return false, err
 			}
 		}
-		if err := s.admitCell(m, cell, "clone cell", kind, admitMove); err != nil {
+		if err := s.admitCell(m, cell, wordRef("editor.cell.clone"), kind, admitMove); err != nil {
 			return false, err
 		}
 		x, y, err := m.Position(k, index)
@@ -454,7 +454,7 @@ func deleteRecord(m *mapedit.Editor, k mapedit.Kind, index int) error {
 func (s *mapInspectionEdits) AddSack(cell image.Point, item int64) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	return s.change(func(m *mapedit.Editor) (bool, error) {
-		if err := s.admitCell(m, cell, "sack cell", ui.KindSack, admitAdd); err != nil {
+		if err := s.admitCell(m, cell, wordRef("editor.cell.sack"), ui.KindSack, admitAdd); err != nil {
 			return false, err
 		}
 		if item <= 0 || item > math.MaxUint16 {
