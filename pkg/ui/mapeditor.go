@@ -836,9 +836,8 @@ func (e *MapEditor) Layout(w, h int) (int, int) {
 		v := e.doc.Viewer
 		area := e.mapArea()
 		fw, fh := area.Dx(), area.Dy()
-		if (v.frameW != fw || v.frameH != fh) && v.canvas != nil {
-			disposeFrameCanvas(v.canvas)
-			v.canvas = nil
+		if v.frameW != fw || v.frameH != fh {
+			releaseFrameCanvas(&v.canvas)
 		}
 		// The frame is the map area: centred at scale 1 in a window the map
 		// area's top above and below it, its top is the map area's top. Its
@@ -861,9 +860,7 @@ func (e *MapEditor) drawPoints(screen *ebiten.Image) {
 	if e.doc != nil {
 		v := e.doc.Viewer
 		v.syncMapViewport()
-		if v.canvas == nil {
-			v.canvas = ebiten.NewImage(v.frameW, v.frameH)
-		}
+		ensureLayerImage(&v.canvas, image.Pt(v.frameW, v.frameH))
 		v.canvas.Clear()
 		e.applyPlayerTint()
 		v.drawFrame(v.canvas)

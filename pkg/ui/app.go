@@ -527,9 +527,8 @@ func onlyKey(key ebiten.Key) func(ebiten.Key) bool {
 // keys but Esc — it is driven by the pointer, and keyboard navigation of the
 // brooch is not part of this front-end.
 func readAppInput(keys missionKeyAction, player *PlayerMissionKeys) appInput {
-	cx, cy := ebiten.CursorPosition()
+	dev := readInput()
 	_, wy := ebiten.Wheel()
-	shiftHeld := heldkey.Pressed(ebiten.KeyShiftLeft) || heldkey.Pressed(ebiten.KeyShiftRight)
 	// The keys of other kinds: text fields, lists, dialogues, the menu and the
 	// window. Every mission key is a row of missionBindings.
 	in := appInput{
@@ -537,9 +536,9 @@ func readAppInput(keys missionKeyAction, player *PlayerMissionKeys) appInput {
 		Keys:              inpututil.AppendJustPressedKeys(nil),
 		AnyHeld:           len(heldkey.AppendPressed(nil)) != 0,
 		Close:             ebiten.IsWindowBeingClosed(),
-		Viewer:            readInput(),
-		CursorX:           cx,
-		CursorY:           cy,
+		Viewer:            dev,
+		CursorX:           dev.CursorX,
+		CursorY:           dev.CursorY,
 		WheelY:            wy,
 		PrimaryPressed:    inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft),
 		PrimaryReleased:   inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft),
@@ -550,16 +549,16 @@ func readAppInput(keys missionKeyAction, player *PlayerMissionKeys) appInput {
 		Down:              inpututil.IsKeyJustPressed(ebiten.KeyArrowDown),
 		Enter:             enterPressed(inpututil.IsKeyJustPressed),
 		Typed:             string(ebiten.AppendInputChars(nil)),
-		AltLetter:         readAltLetter(altHeld(), inpututil.IsKeyJustPressed),
+		AltLetter:         readAltLetter(dev.Alt, inpututil.IsKeyJustPressed),
 		Backspace:         inpututil.IsKeyJustPressed(ebiten.KeyBackspace),
 		Delete:            inpututil.IsKeyJustPressed(ebiten.KeyDelete),
 		Home:              inpututil.IsKeyJustPressed(ebiten.KeyHome),
 		End:               inpututil.IsKeyJustPressed(ebiten.KeyEnd),
-		SelectText:        inpututil.IsKeyJustPressed(ebiten.KeyA) && ctrlHeld(),
+		SelectText:        inpututil.IsKeyJustPressed(ebiten.KeyA) && dev.Ctrl,
 		Left:              inpututil.IsKeyJustPressed(ebiten.KeyArrowLeft),
 		Right:             inpututil.IsKeyJustPressed(ebiten.KeyArrowRight),
 		// Bare L is the main menu's Load; the map's Ctrl+L is a row.
-		Load: inpututil.IsKeyJustPressed(ebiten.KeyL) && !ctrlHeld(),
+		Load: inpututil.IsKeyJustPressed(ebiten.KeyL) && !dev.Ctrl,
 		// THE MODIFIER, and Ctrl is a BINDING rather than a reading. What is
 		// decoded is the latch and which of three globals gates the attack cursor;
 		// naming that global's virtual key Ctrl is the Windows platform contract,
@@ -569,21 +568,21 @@ func readAppInput(keys missionKeyAction, player *PlayerMissionKeys) appInput {
 		//
 		// EITHER Ctrl key, the two being one modifier and not two — the same
 		// reading Viewer.Input already gives Shift.
-		AttackHeld: ctrlHeld(),
+		AttackHeld: dev.Ctrl,
 		// Negated at the binding, so the field's zero value is a focused tick.
 		// This is the one read of the engine's focus in the front-end.
-		Unfocused: !ebiten.IsFocused(),
+		Unfocused: dev.Unfocused,
 		PageUp:    inpututil.IsKeyJustPressed(ebiten.KeyPageUp),
 		PageDown:  inpututil.IsKeyJustPressed(ebiten.KeyPageDown),
 		// Tab, the character pane's own mode key — see the PaneMode field.
 		PaneMode: inpututil.IsKeyJustPressed(ebiten.KeyTab),
 		// EITHER Shift key, the two being one modifier and not two — the same
 		// reading Viewer.Input already gives Shift (readInput, viewer.go).
-		ShiftHeld: shiftHeld,
+		ShiftHeld: dev.Shift,
 	}
 	in.layout = player
-	in.readMissionKeyRows(keys, inpututil.IsKeyJustPressed, heldkey.Pressed, ctrlHeld())
-	in.Enter, in.WindowToggle = splitAltEnter(altHeld(), in.Enter)
+	in.readMissionKeyRows(keys, inpututil.IsKeyJustPressed, heldkey.Pressed, dev.Ctrl)
+	in.Enter, in.WindowToggle = splitAltEnter(dev.Alt, in.Enter)
 	return in
 }
 
@@ -4034,8 +4033,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 		return
 	}
 
-	if a.canvas == nil {
-		a.canvas = ebiten.NewImage(frame.W, frame.H)
+	if canvas := a.canvas; ensureLayerImage(&a.canvas, image.Pt(frame.W, frame.H)) != canvas {
 		a.canvasLog.stale = true
 	}
 	a.canvasLog.begin(a.canvas.Bounds())
@@ -4180,21 +4178,52 @@ func (a *App) paintGameMenuOnWideCanvas(dst *ebiten.Image) {
 	if p, ok := popupDim(dst.Bounds(), AuthoredNoticeBackdrop()); ok {
 		paintPopupDim(dst, &a.presentLog, p)
 	}
-	if a.menuCanvas == nil {
-		a.menuCanvas = ebiten.NewImage(frame.W, frame.H)
-	}
+	a.composeMenuCanvas(menuCompose{message: (*App).wideMenuMessageShown})
+	plan := newWideFrameLayout(dst.Bounds().Dx(), wideFrameCentered).plan()
+	blitNativeIntoWide(dst, a.menuCanvas, plan)
+	logNativeIntoWide(&a.presentLog, &a.menuLog, plan)
+}
+
+// menuCompose is whether the panel's glyphs are captured and when the message
+// line is drawn.
+type menuCompose struct {
+	capture bool
+	message func(*App) bool
+}
+
+// wideMenuMessageShown: a settings notice takes the line instead.
+func (a *App) wideMenuMessageShown() bool {
+	p, ok := a.flow.settingsPage()
+	return a.flow.msg != "" && a.gameMenuAcknowledgement() == "" && !(ok && !p.notice.Empty())
+}
+
+func (a *App) overlayMenuMessageShown() bool {
+	return a.flow.screen == ScreenGameMenu && a.flow.msg != "" && a.gameMenuAcknowledgement() == ""
+}
+
+// composeMenuCanvas paints the menu and its message line on the menu canvas.
+func (a *App) composeMenuCanvas(c menuCompose) []text.DrawCall {
+	ensureLayerImage(&a.menuCanvas, image.Pt(frame.W, frame.H))
 	a.menuCanvas.Clear()
 	a.menuLog.reset(a.menuCanvas.Bounds())
 	a.menuLog.fill(a.menuCanvas.Bounds(), color.RGBA{})
+	// Glyphs are captured in the menu canvas's own coordinates.
+	captureAt := -1
+	if c.capture {
+		captureAt = beginTextCapture(a.textSmoothingEnabled)
+	}
 	a.paintCurrentGameMenu(a.menuCanvas)
-	if p, ok := a.flow.settingsPage(); a.flow.msg != "" && a.gameMenuAcknowledgement() == "" && !(ok && !p.notice.Empty()) {
+	if c.message(a) {
 		msg := clipRunes(a.flow.msg, pickerCols)
 		drawDebugText(a.menuCanvas, &a.menuLog, msg, pickerLeft, pickerMessageY)
 	}
 	a.menuLog.end()
-	plan := newWideFrameLayout(dst.Bounds().Dx(), wideFrameCentered).plan()
-	blitNativeIntoWide(dst, a.menuCanvas, plan)
-	logNativeIntoWide(&a.presentLog, &a.menuLog, plan)
+	var captured []text.DrawCall
+	if captureAt >= 0 {
+		text.StopCapture()
+		captured = append(captured, text.Captured()[captureAt:]...)
+	}
+	return captured
 }
 
 // applyPointerMode refreshes confinement on updates and visibility before drawing.
@@ -4305,26 +4334,7 @@ func (a *App) drawGameMenuOverMap(screen *ebiten.Image) {
 
 // drawMenuLayerOverMap composes the menu layer and blits it over the map.
 func (a *App) drawMenuLayerOverMap(screen *ebiten.Image) {
-	if a.menuCanvas == nil {
-		a.menuCanvas = ebiten.NewImage(frame.W, frame.H)
-	}
-	a.menuCanvas.Clear()
-	a.menuLog.reset(a.menuCanvas.Bounds())
-	a.menuLog.fill(a.menuCanvas.Bounds(), color.RGBA{})
-	// The panel is the one layer the menu composes, so its glyphs are captured
-	// for the overlay in the menu canvas's own coordinates.
-	captureAt := beginTextCapture(a.textSmoothingEnabled)
-	a.paintCurrentGameMenu(a.menuCanvas)
-	if a.flow.screen == ScreenGameMenu && a.flow.msg != "" && a.gameMenuAcknowledgement() == "" {
-		msg := clipRunes(a.flow.msg, pickerCols)
-		drawDebugText(a.menuCanvas, &a.menuLog, msg, pickerLeft, pickerMessageY)
-	}
-	a.menuLog.end()
-	var captured []text.DrawCall
-	if captureAt >= 0 {
-		text.StopCapture()
-		captured = append(captured, text.Captured()[captureAt:]...)
-	}
+	captured := a.composeMenuCanvas(menuCompose{capture: true, message: (*App).overlayMenuMessageShown})
 	a.textLayers = append(a.textLayers, textLayer{captured, a.menuCanvas.Bounds(), &a.menuLog})
 	menuCanvas, kept := settleText(a.menuCanvas, &a.menuLog, captured, &a.menuEraser,
 		&a.menuBuf, &a.menuTex, &a.textSettleFallbacks)

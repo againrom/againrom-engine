@@ -297,9 +297,8 @@ func (e *MapEditor) dropOpenMapAt(n int) {
 		}
 		e.nameOpenMaps(nil)
 	}
-	if v := left.Viewer; v != nil && v.canvas != nil {
-		disposeFrameCanvas(v.canvas)
-		v.canvas = nil
+	if v := left.Viewer; v != nil {
+		releaseFrameCanvas(&v.canvas)
 	}
 }
 

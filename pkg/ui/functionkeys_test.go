@@ -61,11 +61,11 @@ func TestFunctionKeysHavePhysicalBindingsAndKeepDiagnostics(t *testing.T) {
 			t.Errorf("first-game key %v Shift %v Ctrl %v changed", tc.key, tc.shift, tc.ctrl)
 		}
 	}
-	if bindings["ShiftHeld"] != "shiftHeld" {
+	if bindings["ShiftHeld"] != "dev.Shift" {
 		t.Errorf("ShiftHeld = %q, want the shared Shift level", bindings["ShiftHeld"])
 	}
-	if got, want := bindingLocalSource(t, "shiftHeld"), "heldkey.Pressed(ebiten.KeyShiftLeft) || heldkey.Pressed(ebiten.KeyShiftRight)"; got != want {
-		t.Errorf("shiftHeld = %q, want %q", got, want)
+	if got, want := deviceSampleSource(t, "Shift"), "heldkey.Pressed(ebiten.KeyShiftLeft) || heldkey.Pressed(ebiten.KeyShiftRight)"; got != want {
+		t.Errorf("sampled shift = %q, want %q", got, want)
 	}
 	for field, expr := range bindings {
 		if strings.Contains(expr, "ebiten.KeyF2)") && field != "SaveGame" ||
@@ -85,31 +85,30 @@ func TestFunctionKeysHavePhysicalBindingsAndKeepDiagnostics(t *testing.T) {
 	}
 }
 
-func bindingLocalSource(t *testing.T, name string) string {
+func deviceSampleSource(t *testing.T, field string) string {
 	t.Helper()
 	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, "app.go", nil, 0)
+	f, err := parser.ParseFile(fset, "viewer.go", nil, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	src, err := os.ReadFile("app.go")
+	src, err := os.ReadFile("viewer.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var out string
 	for _, decl := range f.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "readAppInput" {
+		if !ok || fn.Name.Name != "readInput" {
 			continue
 		}
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
-			assign, ok := n.(*ast.AssignStmt)
-			if !ok || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 {
+			kv, ok := n.(*ast.KeyValueExpr)
+			if !ok {
 				return true
 			}
-			id, ok := assign.Lhs[0].(*ast.Ident)
-			if ok && id.Name == name {
-				lo, hi := fset.Position(assign.Rhs[0].Pos()).Offset, fset.Position(assign.Rhs[0].End()).Offset
+			if id, ok := kv.Key.(*ast.Ident); ok && id.Name == field {
+				lo, hi := fset.Position(kv.Value.Pos()).Offset, fset.Position(kv.Value.End()).Offset
 				out = string(src[lo:hi])
 			}
 			return true

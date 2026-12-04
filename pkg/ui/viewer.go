@@ -2701,10 +2701,7 @@ func (v *Viewer) Layout(outsideWidth, outsideHeight int) (int, int) {
 		frameW := frame.ExpandedWidth(MissionFrameW, frameH, outsideWidth, outsideHeight)
 		if frameW != v.frameW || v.frameH != frameH {
 			v.frameW, v.frameH = frameW, frameH
-			if v.canvas != nil {
-				disposeFrameCanvas(v.canvas)
-				v.canvas = nil
-			}
+			releaseFrameCanvas(&v.canvas)
 		}
 		v.place = frame.Fit(v.frameW, v.frameH, outsideWidth, outsideHeight)
 		v.syncMapViewport()
@@ -2814,7 +2811,8 @@ type Input struct {
 	MiddleDown bool
 }
 
-// readInput samples this tick's viewer input from the engine.
+// readInput samples this tick's viewer input from the engine; the front-end
+// input takes its cursor, focus and modifiers from it.
 func readInput() Input {
 	cx, cy := ebiten.CursorPosition()
 	_, wy := ebiten.Wheel()
@@ -2842,7 +2840,7 @@ func readInput() Input {
 		SecondaryDown: ebiten.IsMouseButtonPressed(ebiten.MouseButtonRight),
 		MiddleDown:    ebiten.IsMouseButtonPressed(ebiten.MouseButtonMiddle),
 		Ctrl:          ctrlHeld(),
-		Alt:           heldkey.Pressed(ebiten.KeyAltLeft) || heldkey.Pressed(ebiten.KeyAltRight),
+		Alt:           altHeld(),
 	}
 }
 
@@ -3318,9 +3316,7 @@ func (v *Viewer) Draw(screen *ebiten.Image) {
 	// already run for this frame. Refresh the actual map surface before any
 	// world pixel is composed.
 	v.syncMapViewport()
-	if v.canvas == nil {
-		v.canvas = ebiten.NewImage(v.frameW, v.frameH)
-	}
+	ensureLayerImage(&v.canvas, image.Pt(v.frameW, v.frameH))
 	// Clear the whole frame so neither the map nor HUD leaves pixels from the
 	// previous composition after state or logical width changes.
 	v.canvas.Clear()
@@ -3466,7 +3462,42 @@ var blitFrameCanvas = func(screen, canvas *ebiten.Image, op *ebiten.DrawImageOpt
 // disposeFrameCanvas releases the old GPU backing when Layout changes the
 // logical bounds. Kept as a package variable so the geometry test observes the
 // production disposal call without relying on Ebitengine internals.
-var disposeFrameCanvas = func(canvas *ebiten.Image) { canvas.Dispose() }
+var disposeFrameCanvas = func(canvas *ebiten.Image) { disposeLayerImage(canvas) }
+
+// releaseFrameCanvas disposes the canvas and forgets it.
+func releaseFrameCanvas(canvas **ebiten.Image) {
+	if *canvas != nil {
+		disposeFrameCanvas(*canvas)
+		*canvas = nil
+	}
+}
+
+// hudLayer places a composed layer: its texture, the flag that gates its upload
+// (nil uploads every draw) and its column blit name (empty draws straight).
+type hudLayer struct {
+	img    **ebiten.Image
+	fresh  *bool
+	column string
+}
+
+// drawHUDLayer uploads a composed layer, draws it at at and logs it.
+func (v *Viewer) drawHUDLayer(screen *ebiten.Image, l hudLayer, pic *image.RGBA, at image.Point) {
+	if l.fresh == nil || *l.fresh {
+		uploadLayerImage(l.img, pic)
+		if l.fresh != nil {
+			*l.fresh = false
+		}
+	}
+	var op ebiten.DrawImageOptions
+	op.Filter = ebiten.FilterNearest
+	op.GeoM.Translate(float64(at.X), float64(at.Y))
+	if l.column != "" {
+		blitColumnLayer(screen, *l.img, &op, l.column)
+	} else {
+		screen.DrawImage(*l.img, &op)
+	}
+	v.canvasLog.over(pic, at)
+}
 
 var blitColumnLayer = func(screen, img *ebiten.Image, op *ebiten.DrawImageOptions, layer string) {
 	screen.DrawImage(img, op)
@@ -3541,7 +3572,7 @@ func (v *Viewer) layerNumerals(screen *ebiten.Image, f *windowPass) {
 			pic = p.Blit
 			text.Append(p.Calls, p.At.X, p.At.Y)
 		}
-		ensureLayerImage(&v.numeralImgs[i], pic.Bounds().Size()).WritePixels(pic.Pix)
+		uploadLayerImage(&v.numeralImgs[i], pic)
 		var op ebiten.DrawImageOptions
 		op.Filter = ebiten.FilterNearest
 		op.GeoM.Translate(float64(p.At.X), float64(p.At.Y))
@@ -3590,15 +3621,7 @@ func (v *Viewer) layerPanel(screen *ebiten.Image, f *windowPass) {
 	pic, at, ok := v.panelPresent()
 	endTextCapture(panelCapture, at)
 	if ok {
-		if v.panelFresh {
-			ensureLayerImage(&v.panelImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-			v.panelFresh = false
-		}
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		blitColumnLayer(screen, v.panelImg, &op, "panel")
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.panelImg, &v.panelFresh, "panel"}, pic, at)
 	}
 }
 
@@ -3622,12 +3645,7 @@ func (v *Viewer) layerSpellbook(screen *ebiten.Image, f *windowPass) {
 	pic, at, ok := v.spellbookPresent()
 	endTextCapture(bookCapture, at)
 	if ok {
-		ensureLayerImage(&v.spellbookImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		screen.DrawImage(v.spellbookImg, &op)
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.spellbookImg, nil, ""}, pic, at)
 	}
 }
 
@@ -3646,30 +3664,14 @@ func (v *Viewer) layerReadout(screen *ebiten.Image, f *windowPass) {
 	pic, at, ok := v.readoutPresent(int(ebiten.ActualFPS() + 0.5))
 	endTextCapture(readoutCapture, at)
 	if ok {
-		if v.readoutFresh {
-			ensureLayerImage(&v.readoutImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-			v.readoutFresh = false
-		}
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		screen.DrawImage(v.readoutImg, &op)
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.readoutImg, &v.readoutFresh, ""}, pic, at)
 	}
 }
 
 func (v *Viewer) layerFrameRate(screen *ebiten.Image, f *windowPass) {
 	_, pic, at, ok := v.FPSReadout(time.Now().UnixMilli())
 	if ok {
-		if v.fpsFresh {
-			ensureLayerImage(&v.fpsImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-			v.fpsFresh = false
-		}
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		screen.DrawImage(v.fpsImg, &op)
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.fpsImg, &v.fpsFresh, ""}, pic, at)
 	}
 }
 
@@ -3693,12 +3695,7 @@ func (v *Viewer) layerMinimap(screen *ebiten.Image, f *windowPass) {
 	// popup already darkens along with everything else, not an exception carved
 	// out for it.
 	if pic, at, ok := v.minimapPresent(); ok {
-		ensureLayerImage(&v.minimapImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		blitColumnLayer(screen, v.minimapImg, &op, "minimap")
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.minimapImg, nil, "minimap"}, pic, at)
 	}
 }
 
@@ -3745,30 +3742,14 @@ func (v *Viewer) layerMissionCard(screen *ebiten.Image, f *windowPass) {
 	pic, at, ok := v.missionCardPresentWith(f.readoutShown)
 	endTextCapture(missionCardCapture, at)
 	if ok {
-		if v.missionCardFresh {
-			ensureLayerImage(&v.missionCardImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-			v.missionCardFresh = false
-		}
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		blitColumnLayer(screen, v.missionCardImg, &op, "missionCard")
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.missionCardImg, &v.missionCardFresh, "missionCard"}, pic, at)
 	}
 }
 
 func (v *Viewer) layerStructureReadout(screen *ebiten.Image, f *windowPass) {
 	if f.readoutShown {
 		pic, at := f.readoutPic, f.readoutAt
-		if v.structFresh {
-			ensureLayerImage(&v.structImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-			v.structFresh = false
-		}
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		blitColumnLayer(screen, v.structImg, &op, "structureReadout")
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.structImg, &v.structFresh, "structureReadout"}, pic, at)
 	}
 }
 
@@ -3780,15 +3761,7 @@ func (v *Viewer) layerWorn(screen *ebiten.Image, f *windowPass) {
 	// drawing at 1024x768 — the recorder was blind to the very layer the
 	// assertion was about, not agreeing with it.
 	if pic, at, ok := v.wornPresent(); ok {
-		if v.invFresh {
-			ensureLayerImage(&v.invImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-			v.invFresh = false
-		}
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		blitColumnLayer(screen, v.invImg, &op, "worn")
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.invImg, &v.invFresh, "worn"}, pic, at)
 	}
 }
 
@@ -3799,12 +3772,7 @@ func (v *Viewer) layerPackBar(screen *ebiten.Image, f *windowPass) {
 	pic, at, ok := v.packBarPresent()
 	endTextCapture(packCapture, at)
 	if ok {
-		ensureLayerImage(&v.packImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		screen.DrawImage(v.packImg, &op)
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.packImg, nil, ""}, pic, at)
 	}
 }
 
@@ -3816,12 +3784,7 @@ func (v *Viewer) layerCommandPanel(screen *ebiten.Image, f *windowPass) {
 	// order costs nothing today and is what keeps the guarantee true if a later
 	// box lands on the same pixels.
 	if pic, at, ok := v.commandPanelPresent(); ok {
-		ensureLayerImage(&v.commandPanelImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		blitColumnLayer(screen, v.commandPanelImg, &op, "controlPanel")
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.commandPanelImg, nil, "controlPanel"}, pic, at)
 	}
 }
 
@@ -3832,12 +3795,7 @@ func (v *Viewer) layerGold(screen *ebiten.Image, f *windowPass) {
 	pic, at, ok := v.goldModalPresent()
 	endTextCapture(goldCapture, at)
 	if ok {
-		ensureLayerImage(&v.goldImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		screen.DrawImage(v.goldImg, &op)
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.goldImg, nil, ""}, pic, at)
 	}
 }
 
@@ -3856,15 +3814,7 @@ func (v *Viewer) layerMessage(screen *ebiten.Image, f *windowPass) {
 	endTextCapture(messageCapture, at)
 	if ok {
 		blit := v.messageBlitOf(pic)
-		if v.messageFresh {
-			ensureLayerImage(&v.messageImg, blit.Bounds().Size()).WritePixels(blit.Pix)
-			v.messageFresh = false
-		}
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		screen.DrawImage(v.messageImg, &op)
-		v.canvasLog.over(blit, at)
+		v.drawHUDLayer(screen, hudLayer{&v.messageImg, &v.messageFresh, ""}, blit, at)
 	}
 }
 
@@ -3876,11 +3826,7 @@ func (v *Viewer) layerTooltip(screen *ebiten.Image, f *windowPass) {
 	pic, at, ok := v.tooltipPresent()
 	endTextCapture(tooltipCapture, at)
 	if ok {
-		ensureLayerImage(&v.itemPopupImg, pic.Bounds().Size()).WritePixels(pic.Pix)
-		var op ebiten.DrawImageOptions
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		screen.DrawImage(v.itemPopupImg, &op)
-		v.canvasLog.over(pic, at)
+		v.drawHUDLayer(screen, hudLayer{&v.itemPopupImg, nil, ""}, pic, at)
 	}
 }
 
@@ -3958,7 +3904,7 @@ func (v *Viewer) drawPointer(dst *ebiten.Image, scale, originX, originY float64)
 	// drag in progress is the one thing on this screen the player is actively
 	// moving. It is the one of the three that already stood over the boxes.
 	if pic, at, ok := v.dragItemPresent(); ok {
-		ensureLayerImage(&v.dragImg, pic.Bounds().Size()).WritePixels(pic.Pix)
+		uploadLayerImage(&v.dragImg, pic)
 		blit(v.dragImg, at, "heldItem")
 	}
 }
@@ -4377,7 +4323,7 @@ func (v *Viewer) paintNotice(screen *ebiten.Image) {
 		v.dialogueBackdrop.drawFrameShadows(screen, &v.canvasLog, l.Frame, body, at, scale, text.Captured()[:max(0, noticeCapture)])
 	}
 	if v.noticeFresh {
-		ensureLayerImage(&v.noticeImg, pic.Bounds().Size()).WritePixels(pic.Pix)
+		uploadLayerImage(&v.noticeImg, pic)
 		v.noticeFresh = false
 	}
 	var op ebiten.DrawImageOptions

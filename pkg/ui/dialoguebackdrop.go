@@ -39,10 +39,7 @@ type dialogueBackdropState struct {
 func (s *dialogueBackdropState) shadowTable() *backdrop.Lookup {
 	if s.shadowLookup == nil || s.shadowLookup.Layout != s.policy.Layout || s.shadowLookup.Mode != s.policy.Mode {
 		s.shadowLookup = s.policy.shadowTable()
-		if s.shadowTexture != nil {
-			s.shadowTexture.Dispose()
-			s.shadowTexture = nil
-		}
+		dropLayerImage(&s.shadowTexture)
 	}
 	return s.shadowLookup
 }
@@ -164,15 +161,11 @@ func (s *dialogueBackdropState) drawShadowPlan(dst *ebiten.Image, log *pixelLog,
 		}
 	}
 	if s.shadowTexture == nil {
-		s.shadowTexture = ebiten.NewImageFromImage(l.Texture())
+		uploadLayerImage(&s.shadowTexture, l.Texture())
 	}
-	if s.shadowMaskTexture == nil || s.shadowMaskTexture.Bounds().Size() != mask.Rect.Size() {
-		if s.shadowMaskTexture != nil {
-			s.shadowMaskTexture.Dispose()
-		}
-		s.shadowMaskTexture = ebiten.NewImageFromImage(mask)
-	} else if s.shadowMask == nil || !bytes.Equal(s.shadowMask.Pix, mask.Pix) {
-		s.shadowMaskTexture.WritePixels(mask.Pix)
+	if s.shadowMaskTexture == nil || s.shadowMaskTexture.Bounds().Size() != mask.Rect.Size() ||
+		s.shadowMask == nil || !bytes.Equal(s.shadowMask.Pix, mask.Pix) {
+		uploadLayerImage(&s.shadowMaskTexture, mask)
 	}
 	s.shadowMask = mask
 	b := dst.Bounds()
@@ -198,10 +191,7 @@ func (s *dialogueBackdropState) table() *backdrop.Lookup {
 		if err != nil {
 			panic(err)
 		}
-		if s.texture != nil {
-			s.texture.Dispose()
-			s.texture = nil
-		}
+		dropLayerImage(&s.texture)
 	}
 	return s.lookup
 }
@@ -376,7 +366,7 @@ func (s *dialogueBackdropState) drawWithCalls(dst *ebiten.Image, log *pixelLog, 
 		}
 	}
 	if s.texture == nil {
-		s.texture = ebiten.NewImageFromImage(l.Texture())
+		uploadLayerImage(&s.texture, l.Texture())
 	}
 	b := dst.Bounds()
 	ensureLayerImage(&s.scratch, b.Size())
