@@ -106,12 +106,14 @@ func EffectMarkRecords(program, picture int, countdown uint16, tileSize int) []E
 		return shieldMarks(firstShield, picture, countdown, tileSize)
 	case MarkProgramSecondShield:
 		return shieldMarks(secondShield, picture, countdown, tileSize)
-	case MarkBless, MarkCurse:
-		return blessCurseMarks(program, picture, countdown, tileSize)
+	case MarkBless:
+		return ringMarks(firstBlessRing, picture, countdown, tileSize)
+	case MarkCurse:
+		return ringMarks(firstCurseRing, picture, countdown, tileSize)
 	case MarkProgramSecondBless:
-		return secondRingMarks(blessFirstStep, -blessStepDegree, picture, countdown, tileSize)
+		return ringMarks(secondBlessRing, picture, countdown, tileSize)
 	case MarkProgramSecondCurse:
-		return secondRingMarks(0, blessStepDegree, picture, countdown, tileSize)
+		return ringMarks(secondCurseRing, picture, countdown, tileSize)
 	}
 	return nil
 }
@@ -172,7 +174,8 @@ const (
 	blessSteps      = 5
 )
 
-// blessCurseMarks builds one of the two twenty-mark rings.
+// ringMarks is the one builder of the four twenty-mark rings; the Bless and
+// Curse difference, and the second game's, are the rows of ringProgram.
 //
 // THE GEOMETRY'S FRAME INDEX IS `4 - step/18`, which establishes the five
 // available frames but is not used as a shared static frame for the four stars
@@ -194,49 +197,71 @@ const (
 // first-quadrant sweep of the five steps into a full circle of twenty marks —
 // the reading that agrees with the claim's own "twenty marks on a rotating
 // circle". DIV-075.
-func blessCurseMarks(kind, picture int, countdown uint16, tileSize int) []EffectMark {
+func ringMarks(ring ringProgram, picture int, countdown uint16, tileSize int) []EffectMark {
 	base := markBase(tileSize)
-	out := make([]EffectMark, 0, blessSteps*4)
-	clock := int(^countdown) % blessSteps
+	clock := int(countdown^ring.clockMask) % blessSteps
+	out := make([]EffectMark, 0, blessSteps*len(ring.corners))
 	for i := 0; i < blessSteps; i++ {
-		step := blessFirstStep - i*blessStepDegree
-		if kind == MarkCurse {
-			step = i * blessStepDegree
-		}
-		rad := float64(step) * math.Pi / 180
-		c := ftol(math.Cos(rad) * blessRadius)
-		s := ftol(math.Sin(rad) * blessRadius)
-		for _, sign := range [4][2]int{{1, 1}, {-1, 1}, {1, -1}, {-1, -1}} {
-			index := len(out)
+		step := ring.firstStep + i*ring.stepDelta
+		rad := float64(step+ring.spin*clock) * math.Pi / 180
+		u := ftol(math.Cos(rad) * blessRadius)
+		v := ftol(math.Sin(rad) * blessRadius)
+		for _, k := range ring.corners {
 			out = append(out, EffectMark{
-				DX:     sign[0] * c,
+				DX:     k[0]*u + k[1]*v,
 				DY:     -base,
-				Depth:  sign[1] * s,
+				Depth:  k[2]*u + k[3]*v,
 				Record: picture,
-				Phase:  (blessInitialPhase(kind, index) + clock) % blessSteps,
+				Phase:  (ring.seed(len(out), step) + ring.phaseClock*clock) % blessSteps,
 			})
 		}
 	}
 	return out
 }
 
-// secondRingMarks builds Bless and Curse from their base-angle sequences
-// (R2-ENGINE-693/698). Both have twenty radius-20 sparks and a five-update cycle.
-func secondRingMarks(firstStep, stepDelta, picture int, countdown uint16, tileSize int) []EffectMark {
-	base := markBase(tileSize)
-	clock := int(countdown % blessSteps)
-	out := make([]EffectMark, 0, blessSteps*4)
-	for i := 0; i < blessSteps; i++ {
-		step := firstStep + i*stepDelta
-		rad := float64(step+blessStepDegree*clock) * math.Pi / 180
-		u := ftol(math.Cos(rad) * blessRadius)
-		v := ftol(math.Sin(rad) * blessRadius)
-		for _, p := range [4][2]int{{u, v}, {v, -u}, {-u, -v}, {-v, u}} {
-			out = append(out, EffectMark{DX: p[0], DY: -base, Depth: p[1], Record: picture,
-				Phase: blessSteps - 1 - step/blessStepDegree})
-		}
+// ringProgram is the data of one twenty-spark ring: the base angle of its
+// first step and the delta between steps, the degrees the sweep turns per
+// clock tick, the mask the countdown is XORed with before the five-tick clock
+// is read, how much of that clock shifts a spark's frame, the four corner
+// matrices (a, b, c, d: dx = a*u + b*v, depth = c*u + d*v) and the frame seed
+// of a spark from its index and base angle.
+type ringProgram struct {
+	firstStep, stepDelta int
+	spin                 int
+	clockMask            uint16
+	phaseClock           int
+	corners              [4][4]int
+	seed                 func(index, step int) int
+}
+
+var (
+	// The first game's rings take the four sign combinations of (cos, sin) and
+	// a per-star seeded frame advanced by the complemented countdown.
+	firstRingCorners = [4][4]int{{1, 0, 0, 1}, {-1, 0, 0, 1}, {1, 0, 0, -1}, {-1, 0, 0, -1}}
+	// The second game's rings turn each spark a quarter turn and rotate the
+	// whole sweep with the countdown.
+	secondRingCorners = [4][4]int{{1, 0, 0, 1}, {0, 1, -1, 0}, {-1, 0, 0, -1}, {0, -1, 1, 0}}
+
+	firstBlessRing  = firstRing(MarkBless, blessFirstStep, -blessStepDegree)
+	firstCurseRing  = firstRing(MarkCurse, 0, blessStepDegree)
+	secondBlessRing = secondRing(blessFirstStep, -blessStepDegree)
+	secondCurseRing = secondRing(0, blessStepDegree)
+)
+
+func firstRing(kind, firstStep, stepDelta int) ringProgram {
+	return ringProgram{
+		firstStep: firstStep, stepDelta: stepDelta,
+		clockMask: 0xffff, phaseClock: 1, corners: firstRingCorners,
+		seed: func(index, _ int) int { return blessInitialPhase(kind, index) },
 	}
-	return out
+}
+
+func secondRing(firstStep, stepDelta int) ringProgram {
+	return ringProgram{
+		firstStep: firstStep, stepDelta: stepDelta,
+		spin: blessStepDegree, corners: secondRingCorners,
+		seed: func(_, step int) int { return blessSteps - 1 - step/blessStepDegree },
+	}
 }
 
 // blessInitialPhase is a deterministic pseudo-random phase per star. Its input

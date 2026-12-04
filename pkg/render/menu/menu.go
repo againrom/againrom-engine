@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/draw"
 
+	"againrom/pkg/maskhit"
 	"againrom/pkg/screenart"
 )
 
@@ -160,20 +161,21 @@ func less(a, b placement) bool {
 	return a.x < b.x
 }
 
-// maskButton maps every 8-bit mask index to the button it selects, 0 meaning
-// none. Eight values are hot; index 0 (background), the anti-aliased edge ramp
-// and every stray value fall through to none.
+// maskRow names the button one hot mask index selects.
+type maskRow struct{ index, button int }
+
+// maskRows lists the eight hot mask indices and the button each selects, 1 to
+// ButtonCount. Index 0 (background), the anti-aliased edge ramp and every stray
+// value match no row and select none.
 //
-// It is written as eight literals rather than the equivalent idx/16-7 arithmetic
-// so the rule is falsifiable by inspection and total by construction: an
-// arithmetic form would silently accept values the research does not list as hot.
-var maskButton = func() [256]uint8 {
-	var t [256]uint8
-	for i, idx := range [ButtonCount]byte{0x80, 0x90, 0xa0, 0xb0, 0xc0, 0xd0, 0xe0, 0xf0} {
-		t[idx] = uint8(i + 1)
-	}
-	return t
-}()
+// They are eight literals rather than the equivalent idx/16-7 arithmetic so the
+// rule is falsifiable by inspection and total by construction: an arithmetic
+// form would silently accept values the research does not list as hot.
+var maskRows = []maskRow{
+	{0x80, 1}, {0x90, 2}, {0xa0, 3}, {0xb0, 4}, {0xc0, 5}, {0xd0, 6}, {0xe0, 7}, {0xf0, 8},
+}
+
+func maskRowIndex(r maskRow) int { return r.index }
 
 // Layout is one game's main-menu row: where each button's hover and pressed
 // overlay is drawn, the art entries of its captions, and what releasing each
@@ -257,14 +259,11 @@ func picture(set *screenart.Set, name string) (*image.RGBA, error) {
 // edge ramp around each region, and any stray value. So does any position outside
 // the frame, which is what a cursor in the window's letterbox maps to.
 func (a *Assets) ButtonAt(p image.Point) int {
-	if a == nil || a.Mask == nil {
+	if a == nil {
 		return 0
 	}
-	b := a.Mask.Bounds()
-	if p.X < 0 || p.Y < 0 || p.X >= b.Dx() || p.Y >= b.Dy() {
-		return 0
-	}
-	return int(maskButton[a.Mask.Pix[p.Y*a.Mask.Stride+p.X]])
+	r, _ := maskhit.At(a.Mask, p, maskRows, maskRowIndex)
+	return r.button
 }
 
 // Overlay returns the single overlay a state asks for: the bitmap and the frame
@@ -327,8 +326,8 @@ func (a *Assets) MaskRegions() [ButtonCount]int {
 	for y := 0; y < b.Dy(); y++ {
 		row := a.Mask.Pix[y*a.Mask.Stride : y*a.Mask.Stride+b.Dx()]
 		for _, idx := range row {
-			if n := maskButton[idx]; n != 0 {
-				counts[n-1]++
+			if r, ok := maskhit.Lookup(maskRows, int(idx), maskRowIndex); ok {
+				counts[r.button-1]++
 			}
 		}
 	}

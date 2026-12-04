@@ -10,9 +10,7 @@ package archtest
 var CellProjectionDebt = map[string]int{
 	"pkg/render/camera/camera.go":       3,
 	"pkg/render/debugtext/debugtext.go": 2,
-	"pkg/render/terrain/composite.go":   2,
 	"pkg/render/terrain/effectmark.go":  1,
-	"pkg/render/terrain/lit.go":         2,
 	"pkg/render/terrain/shadow.go":      2,
 	"pkg/render/terrain/statics.go":     2,
 	"pkg/render/terrain/statusbar.go":   5,

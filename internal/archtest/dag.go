@@ -122,7 +122,10 @@ var allow = map[string][]string{
 	"pkg/render/backdrop":   {},
 	"pkg/render/camera":     {},
 	"pkg/render/frame":      {},
-	"pkg/render/menu":       {"pkg/screenart", "pkg/render/latch"},
+	// The menu reads its hit mask through the one mask hit test.
+	"pkg/render/menu": {"pkg/screenart", "pkg/render/latch", "pkg/maskhit"},
+	// The mask hit test is a leaf shared by the town composer and the menu.
+	"pkg/maskhit": {},
 	// latch is the one press latch every push button uses; it imports nothing.
 	"pkg/render/latch": {},
 	// The text tier is a LEAF: it holds the font model, the placement rule and
@@ -151,7 +154,8 @@ var allow = map[string][]string{
 	// game fact and imports only the standard library; a game supplies its
 	// descriptions, art and hooks. Its art is read by the one screen art
 	// loader.
-	"pkg/town": {"pkg/screenart", "pkg/random", "pkg/strictjson"},
+	// It tests hotspots through the one mask hit test.
+	"pkg/town": {"pkg/screenart", "pkg/random", "pkg/strictjson", "pkg/maskhit"},
 	// The strict description decoder is the one decode every embedded
 	// description goes through; the trailing-data rule is its caller's data.
 	// It imports only the standard library, so town, ui and game can all use

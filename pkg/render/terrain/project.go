@@ -234,7 +234,7 @@ func (p Projection) OutputSize(scale int) (w, h int64) {
 //
 //	worldCorner(c,r) = ( c*CellSize , V(c,r) - MinV )
 //
-// It is the same translation compositeProjected applies as offsetY = -MinV*scale
+// It is the same translation composeTerrain applies as offsetY = -MinV*scale
 // at scale 1; naming it is what keeps a caller from inventing a second one.
 // World x carries no altitude term, because the projection has none
 // (TERR-GEOM-035).
@@ -412,16 +412,15 @@ const srcFracBits = 16
 // It takes a height grid where Composite takes none, and validates its length
 // like the shaded pair does. That is not shading creeping in: the altitudes are
 // what the GEOMETRY is made of here, and a projected render without them has no
-// mesh to draw on. Nothing else about the pixels differs from Composite's — no
-// level grid is built and no attenuation is applied, so a terrain pixel is the
-// palette colour, or the dirt overlay's where an impassable cell shows it, and
-// nothing more.
+// mesh to draw on. Nothing else about the pixels differs from Composite's — the
+// unit light attenuates nothing, so a terrain pixel is the palette colour, or
+// the dirt overlay's where an impassable cell shows it, and nothing more.
 //
 // On a map whose altitudes are all equal it is byte-identical to Composite
 // — same pixels, same dimensions, same placeholder count — at every
 // scale, with OriginY the negated altitude (AC-1).
 func CompositeProjected(ts *Tileset, g Grid, heights []uint8, scale int) (*Render, error) {
-	return compositeProjected(ts, g, heights, Light{}, scale, withoutShading)
+	return composeTerrain(ts, g, heights, withHeights, heightMesh, unitLight, scale)
 }
 
 // CompositeProjectedLit draws a whole map's terrain, relief-shaded, onto the
@@ -449,61 +448,72 @@ func CompositeProjected(ts *Tileset, g Grid, heights []uint8, scale int) (*Rende
 // spread widely can be refused at a scale the flat raster accepts (R-1); the
 // error recommends a smaller scale, and the flat entry points remain.
 func CompositeProjectedLit(ts *Tileset, g Grid, heights []uint8, lt Light, scale int) (*Render, error) {
-	return compositeProjected(ts, g, heights, lt, scale, withShading)
+	return composeTerrain(ts, g, heights, withHeights, heightMesh, litBy(lt), scale)
 }
 
-// The two values compositeProjected's needShading parameter takes, so an entry
-// point names the one axis it stands on rather than passing a bare boolean —
-// withHeights and withoutHeights being the same idiom one tier down.
-const (
-	withShading    = true
-	withoutShading = false
-)
+// meshOf answers the altitudes a terrain mesh is drawn from: the height grid
+// itself for a displaced mesh, all zero for the flat raster.
+type meshOf func(heights []uint8, cells int) []uint8
+
+func heightMesh(heights []uint8, _ int) []uint8 { return heights }
+
+func flatMesh(_ []uint8, cells int) []uint8 { return make([]uint8, cells) }
+
+// shading is a light as a value: the sky tint and one relief level per mesh
+// vertex.
+type shading struct {
+	tint   [3]uint8
+	levels []uint8
+}
+
+// lightOf builds the shading of a w*h height grid.
+type lightOf func(heights []uint8, w, h int) shading
+
+// litBy is the relief light lt casts on the height grid.
+func litBy(lt Light) lightOf {
+	return func(heights []uint8, w, h int) shading {
+		return shading{tint: lt.SkyTint, levels: LevelGrid(heights, w, h, lt)}
+	}
+}
+
+// unitLight is the light that changes no pixel: no tint and the identity row at
+// every vertex, which ShadeChannel maps to the channel itself.
+func unitLight(_ []uint8, w, h int) shading {
+	levels := make([]uint8, w*h)
+	for i := range levels {
+		levels[i] = identityLevel
+	}
+	return shading{levels: levels}
+}
 
 // cellShading is the level input of one cell's blit: the light's sky tint and the
 // cell's four corner relief levels, l00 top-left, l10 top-right, l01 bottom-left,
-// l11 bottom-right. A NIL *cellShading is the unshaded path — not a zero level,
-// which would be the brightest row there is, but no level at all: the pixel is
-// written as composed, and no level is computed for it.
-//
-// It exists so that "whether a level grid is consulted" is one nil test
-// carried down to the pixel, rather than a second copy of the cell loop and
-// of the span blitter differing in one call.
+// l11 bottom-right.
 type cellShading struct {
 	tint               [3]uint8
 	l00, l10, l01, l11 uint8
 }
 
-// compositeProjected is the one core both projected entry points draw with,
-// and the only place the height-displaced cell loop is written. The single
-// thing they differ in is its last parameter: shaded builds a level grid and
-// consults it per cell and per pixel, unshaded builds none and consults
-// none. Everything else — the mesh, the canvas, the selector, both
-// blitters, the paint order, the placeholder fill and its count, and the
-// whole rejection set — is one implementation serving both, so a change to
-// any of it cannot reach one entry point and miss the other.
-func compositeProjected(ts *Tileset, g Grid, heights []uint8, lt Light, scale int, needShading bool) (*Render, error) {
+// composeTerrain is the one terrain composite walk, and the only place the
+// height-displaced cell loop is written. The four public entry points differ
+// only in the values they pass: the mesh the cells are projected onto and the
+// light that shades them. The flat raster is the mesh of equal altitudes and the
+// unshaded render is the unit light. Everything else — the canvas, the selector,
+// both blitters, the paint order, the placeholder fill and its count, and the
+// whole rejection set — is one implementation serving all four.
+func composeTerrain(ts *Tileset, g Grid, heights []uint8, needHeights bool, mesh meshOf, light lightOf, scale int) (*Render, error) {
 	var p Projection
-	wpx, hpx, err := validateComposite(ts, g, heights, withHeights, scale, func() int {
-		p = Project(heights, g.Width, g.Height)
+	wpx, hpx, err := validateComposite(ts, g, heights, needHeights, scale, func() int {
+		p = Project(mesh(heights, g.Width*g.Height), g.Width, g.Height)
 		return p.CanvasHeight()
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	// The level grid and the per-cell shading input are the shaded path's alone.
-	// sh stays nil on the unshaded one, all the way down to the pixel, and levels
-	// stays a nil slice that is never read: LevelGrid is not merely ignored, it is
-	// not called.
-	var levels []uint8
-	var cellSh cellShading
-	var sh *cellShading
-	if needShading {
-		levels = LevelGrid(heights, g.Width, g.Height, lt)
-		cellSh.tint = lt.SkyTint
-		sh = &cellSh
-	}
+	shade := light(heights, g.Width, g.Height)
+	var sh cellShading
+	sh.tint = shade.tint
 
 	img := image.NewRGBA(image.Rect(0, 0, int(wpx), int(hpx)))
 	out := &Render{Image: img, OriginY: p.MinV}
@@ -549,22 +559,15 @@ func compositeProjected(ts *Tileset, g Grid, heights []uint8, lt Light, scale in
 			// read within this iteration and never retained. The far-edge +1 corner
 			// is clamped into the grid by CornerLevels, the same read CompositeLit
 			// makes.
-			if sh != nil {
-				cl := CornerLevels(levels, g.Width, g.Height, col, row)
-				sh.l00, sh.l10, sh.l01, sh.l11 = cl[0], cl[1], cl[2], cl[3]
-			}
+			cl := CornerLevels(shade.levels, g.Width, g.Height, col, row)
+			sh.l00, sh.l10, sh.l01, sh.l11 = cl[0], cl[1], cl[2], cl[3]
 
 			if flat {
-				// The rectangle blitters are the flat compositors' own, called rather
-				// than copied: a flat cell is the same 32x32 rectangle wherever the
-				// geometry puts its origin, which is the whole reason both take a
+				// A flat cell is the same 32x32 rectangle wherever the geometry puts
+				// its origin, which is the whole reason the blitter takes a
 				// destination origin.
 				originY := offsetY + q.yTL*scale
-				if sh == nil {
-					drawCell(img, originX, originY, scale, src, dirt)
-				} else {
-					drawCellLit(img, originX, originY, scale, src, dirt, sh.tint, sh.l00, sh.l10, sh.l01, sh.l11)
-				}
+				drawCellLit(img, originX, originY, scale, src, dirt, sh.tint, sh.l00, sh.l10, sh.l01, sh.l11)
 			} else {
 				drawCellSpans(img, originX, offsetY, scale, q, src, dirt, sh)
 			}
@@ -574,11 +577,8 @@ func compositeProjected(ts *Tileset, g Grid, heights []uint8, lt Light, scale in
 }
 
 // drawCellSpans blits one 32x32 sub-cell as the 32 per-column vertical spans
-// of a sloped cell, relief-shaded where sh is non-nil. It is the sloped
-// counterpart of drawCell and drawCellLit, which stay the blitters for a
-// flat cell — one function covering both of them, because the shading is a
-// per-pixel multiply at the end of a pixel's composition and nothing about
-// the geometry above it changes when there is none.
+// of a sloped cell, relief-shaded by sh. It is the sloped counterpart of
+// drawCellLit, which stays the blitter for a flat cell.
 //
 // originX is the destination pixel of the cell's first column and offsetY the
 // output row native row 0 falls on — the canvas translation, -MinV*scale — so
@@ -598,7 +598,7 @@ func compositeProjected(ts *Tileset, g Grid, heights []uint8, lt Light, scale in
 // level, where there is one, is InterpSpan across the cell's 32 columns and
 // down the column's own S rows, so the ramp lives inside the pixels actually
 // drawn.
-func drawCellSpans(dst *image.RGBA, originX, offsetY, scale int, q cellQuad, src, dirt *image.Paletted, sh *cellShading) {
+func drawCellSpans(dst *image.RGBA, originX, offsetY, scale int, q cellQuad, src, dirt *image.Paletted, sh cellShading) {
 	sb := src.Bounds()
 	for i := 0; i < CellSize; i++ {
 		top, s := q.span(i)
@@ -615,9 +615,7 @@ func drawCellSpans(dst *image.RGBA, originX, offsetY, scale int, q cellQuad, src
 				db := dirt.Bounds()
 				c = overlayPixel(c, dirt, db.Min.X+i, db.Min.Y+srcRow)
 			}
-			if sh != nil {
-				c = ShadeRGBA(c, sh.tint, InterpSpan(sh.l00, sh.l10, sh.l01, sh.l11, i, j, CellSize, s))
-			}
+			c = ShadeRGBA(c, sh.tint, InterpSpan(sh.l00, sh.l10, sh.l01, sh.l11, i, j, CellSize, s))
 
 			y := offsetY + (top+j)*scale
 			for sy := 0; sy < scale; sy++ {

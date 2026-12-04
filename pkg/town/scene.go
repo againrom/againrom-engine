@@ -5,6 +5,8 @@ import (
 	"image"
 	"strings"
 	"time"
+
+	"againrom/pkg/maskhit"
 )
 
 // SceneSpec is one scene as data: the square, or a room page's centre, whose
@@ -583,16 +585,14 @@ func (s *Scene) Event(name string, args ...int) bool {
 // the mask; nil off the mask or over an unmapped byte.
 func (s *Scene) HotspotAt(p image.Point) *HotspotSpec {
 	art := s.host.Art()
-	if art == nil || art.Mask == nil || !p.In(art.Mask.Bounds()) {
+	if art == nil {
 		return nil
 	}
-	b := int(art.Mask.ColorIndexAt(p.X, p.Y))
-	for _, m := range s.spec.Mask.Bytes {
-		if m.Byte == b {
-			return s.spots[m.Hotspot]
-		}
+	m, ok := maskhit.At(art.Mask, p, s.spec.Mask.Bytes, func(m MaskByte) int { return m.Byte })
+	if !ok {
+		return nil
 	}
-	return nil
+	return s.spots[m.Hotspot]
 }
 
 // Hotspot answers the named hotspot.

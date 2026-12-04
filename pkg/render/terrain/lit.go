@@ -1,10 +1,6 @@
 package terrain
 
-import (
-	"image"
-
-	"againrom/pkg/formats/alm"
-)
+import "image"
 
 // CompositeLit draws a whole map's terrain with relief shading. It is the shaded
 // sibling of Composite (which stays available, unshaded, for comparison): each
@@ -33,43 +29,7 @@ import (
 // — it is a diagnostic fill, not terrain), so an off-corpus word still
 // lands as a reported placeholder, never a crash.
 func CompositeLit(ts *Tileset, g Grid, heights []uint8, lt Light, scale int) (*Render, error) {
-	wpx, hpx, err := validateComposite(ts, g, heights, withHeights, scale, func() int { return g.Height * CellSize })
-	if err != nil {
-		return nil, err
-	}
-
-	levels := LevelGrid(heights, g.Width, g.Height, lt)
-
-	img := image.NewRGBA(image.Rect(0, 0, int(wpx), int(hpx)))
-	// OriginY stays 0: shading changes a pixel's colour, never its position.
-	out := &Render{Image: img}
-
-	cellpx := CellSize * scale
-	for row := 0; row < g.Height; row++ {
-		for col := 0; col < g.Width; col++ {
-			word := g.Tiles[row*g.Width+col]
-			ref := Resolve(word)
-
-			src := ts.Slot(ref.Slot).SubCell(ref.Sub)
-			if src == nil {
-				fillCell(img, col*cellpx, row*cellpx, cellpx, PlaceholderColor)
-				out.Placeholders++
-				continue
-			}
-
-			var dirt *image.Paletted
-			if alm.Impassable(word) && !ref.Water {
-				dirt = ts.Dirt.SubCell(DirtSubCell(col, row))
-			}
-			// The far-edge +1 corner is clamped into the grid by CornerLevels -- the
-			// read this function and compositeProjected wrote independently before it
-			// was made the one place (see the file doc comment).
-			cl := CornerLevels(levels, g.Width, g.Height, col, row)
-			drawCellLit(img, col*cellpx, row*cellpx, scale, src, dirt, lt.SkyTint,
-				cl[0], cl[1], cl[2], cl[3])
-		}
-	}
-	return out, nil
+	return composeTerrain(ts, g, heights, withHeights, flatMesh, litBy(lt), scale)
 }
 
 // drawCellLit blits one 32x32 sub-cell as an axis-aligned rectangle whose
@@ -79,8 +39,8 @@ func CompositeLit(ts *Tileset, g Grid, heights []uint8, lt Light, scale int) (*R
 // then replicated scale x scale. The four corner levels are l00 top-left, l10
 // top-right, l01 bottom-left, l11 bottom-right.
 //
-// It takes the destination origin for the same reason drawCell does: the cell's
-// rectangle is the same shape wherever the geometry puts it.
+// It takes the destination origin because the cell's rectangle is the same
+// shape wherever the geometry puts it.
 func drawCellLit(dst *image.RGBA, originX, originY, scale int, src, dirt *image.Paletted, tint [3]uint8, l00, l10, l01, l11 uint8) {
 	sb := src.Bounds()
 	for y := 0; y < CellSize; y++ {

@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-
-	"againrom/pkg/formats/alm"
 )
 
 // maxRenderPixels caps a composite so a hostile or mistaken width/height/scale
@@ -149,69 +147,7 @@ func validateComposite(ts *Tileset, g Grid, heights []uint8, needHeights bool, s
 // non-positive dimension, a grid whose length is not Width*Height, a scale below
 // 1, or an output larger than maxRenderPixels yields a nil render and an error.
 func Composite(ts *Tileset, g Grid, scale int) (*Render, error) {
-	// The flat raster's canvas is Height cells tall whatever the altitudes are,
-	// which is the whole of what makes it flat — a multiplication, not a
-	// measurement, but taken through the same parameter so both geometries reach
-	// the budget check by one path.
-	wpx, hpx, err := validateComposite(ts, g, nil, withoutHeights, scale, func() int { return g.Height * CellSize })
-	if err != nil {
-		return nil, err
-	}
-
-	img := image.NewRGBA(image.Rect(0, 0, int(wpx), int(hpx)))
-	// OriginY stays 0: this canvas begins at native row 0.
-	out := &Render{Image: img}
-
-	cellpx := CellSize * scale
-	for row := 0; row < g.Height; row++ {
-		for col := 0; col < g.Width; col++ {
-			word := g.Tiles[row*g.Width+col]
-			ref := Resolve(word)
-
-			// Slot and SubCell are both bounds-checked and nil-safe, so an
-			// off-corpus word lands here as a nil sub-cell, not a panic.
-			src := ts.Slot(ref.Slot).SubCell(ref.Sub)
-			if src == nil {
-				fillCell(img, col*cellpx, row*cellpx, cellpx, PlaceholderColor)
-				out.Placeholders++
-				continue
-			}
-
-			var dirt *image.Paletted
-			if alm.Impassable(word) && !ref.Water {
-				dirt = ts.Dirt.SubCell(DirtSubCell(col, row))
-			}
-			drawCell(img, col*cellpx, row*cellpx, scale, src, dirt)
-		}
-	}
-	return out, nil
-}
-
-// drawCell blits one 32x32 sub-cell as an axis-aligned rectangle whose top-left
-// destination pixel is (originX, originY), replicating each source pixel
-// scale x scale. A non-nil dirt sub-cell makes this the impassable composite
-// (see overlayPixel).
-//
-// The origin is the caller's, not (col, row): the flat raster puts a cell at
-// (col*32, row*32)*scale, while a height-displaced render puts a flat cell
-// at its own projected top edge, in the same rectangle at a destination row
-// the cell grid alone does not give.
-func drawCell(dst *image.RGBA, originX, originY, scale int, src, dirt *image.Paletted) {
-	sb := src.Bounds()
-	for y := 0; y < CellSize; y++ {
-		for x := 0; x < CellSize; x++ {
-			c := paletteColor(src, sb.Min.X+x, sb.Min.Y+y)
-			if dirt != nil {
-				db := dirt.Bounds()
-				c = overlayPixel(c, dirt, db.Min.X+x, db.Min.Y+y)
-			}
-			for sy := 0; sy < scale; sy++ {
-				for sx := 0; sx < scale; sx++ {
-					dst.SetRGBA(originX+x*scale+sx, originY+y*scale+sy, c)
-				}
-			}
-		}
-	}
+	return composeTerrain(ts, g, nil, withoutHeights, flatMesh, unitLight, scale)
 }
 
 // paletteColor resolves a paletted pixel to RGBA. An index past the palette
@@ -233,7 +169,7 @@ func paletteColor(img *image.Paletted, x, y int) color.RGBA {
 
 // fillCell paints one scaled cell — the square of side cellpx whose top-left
 // destination pixel is (originX, originY) — a single colour: the placeholder
-// path. Like drawCell it takes the destination origin rather than a cell
+// path. Like drawCellLit it takes the destination origin rather than a cell
 // position, so a placeholder can be placed wherever the cell it replaces is.
 func fillCell(dst *image.RGBA, originX, originY, cellpx int, c color.RGBA) {
 	for y := 0; y < cellpx; y++ {
