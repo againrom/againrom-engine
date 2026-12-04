@@ -54,12 +54,12 @@ func (b PassiveBody) empty() bool {
 }
 
 // passiveItem is an item value in the form its SAV record gives back: no
-// registry or record identity, a stated weight, and no weapon definition or
-// effects marker, which an item record does not carry. The SAV writer gives
-// every passive item a fresh record.
+// registry or record identity, no loaded bytes, a stated weight, and no weapon
+// definition or effects marker, which an item record does not carry. The SAV
+// writer gives every passive item a fresh record.
 func (w *World) passiveItem(item ItemInstance) ItemInstance {
 	item = item.Clone()
-	item.ObjectID, item.NativeRecord = 0, nil
+	item.ObjectID, item.NativeRecord, item.LoadedWord = 0, nil, 0
 	if !item.WeightPresent {
 		item.Weight, item.WeightPresent = int16(w.itemWeightOf(item.Code)), true
 	}

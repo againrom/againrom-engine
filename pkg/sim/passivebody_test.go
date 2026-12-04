@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"hash/fnv"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -162,6 +163,30 @@ func TestPassiveBodyItemMovesHash(t *testing.T) {
 	}
 	if a.Hash() == b.Hash() {
 		t.Fatalf("one passive item left the digest unchanged: %x", a.Hash())
+	}
+}
+
+// A kept item's loaded bytes are not in the digest.
+func TestPassiveBodyItemDropsLoadedBytes(t *testing.T) {
+	a, b := passiveBodyWorld(t, true), passiveBodyWorld(t, true)
+	Step(a, nil)
+	Step(b, nil)
+	rows := a.PassiveBodies()
+	if got := a.passiveItem(ItemInstance{Code: 0x2345, LoadedWord: 0x65012d}); got.LoadedWord != 0 {
+		t.Fatalf("passive item kept loaded bytes %x", got.LoadedWord)
+	}
+	withBytes := slices.Clone(rows[1:])
+	withBytes[0].Worn[0] = ItemInstance{Code: 0x2345, LoadedWord: 0x65012d}
+	plain := slices.Clone(rows[1:])
+	plain[0].Worn[0] = ItemInstance{Code: 0x2345}
+	if err := a.RestorePassiveBodies(withBytes); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.RestorePassiveBodies(plain); err != nil {
+		t.Fatal(err)
+	}
+	if a.Hash() != b.Hash() {
+		t.Fatalf("loaded bytes moved the digest: %x %x", a.Hash(), b.Hash())
 	}
 }
 
