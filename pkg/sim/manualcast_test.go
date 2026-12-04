@@ -181,7 +181,7 @@ func TestInvalidManualCastPreservesCurrentAction(t *testing.T) {
 			case "bounds":
 				cmd.X = -1
 			case "stone":
-				w.attached = []attachedEffect{{Target: 1, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 200}}
+				w.attached = []ActiveEffect{{Target: 1, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 200}}
 			case "off-map":
 				w.entities[0].OffMap = true
 			}

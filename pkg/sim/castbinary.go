@@ -104,7 +104,7 @@ func (w *World) encodeCasting(b []byte, off int) int {
 	return off
 }
 
-func decodeCasting(row *spellRow, data []byte, spells []SpellRule) ([]scriptCast, []bookCast, []cellEffect, []attachedEffect, int, error) {
+func decodeCasting(row *spellRow, data []byte, spells []SpellRule) ([]scriptCast, []bookCast, []cellEffect, []ActiveEffect, int, error) {
 	need := func(off, n int, what string) error {
 		if off < 0 || n < 0 || off > len(data)-n {
 			return fmt.Errorf("sim: byte form truncated: %s needs %d byte(s), %d left", what, n, len(data)-off)
@@ -143,7 +143,7 @@ func decodeCasting(row *spellRow, data []byte, spells []SpellRule) ([]scriptCast
 	nstate := int(binary.LittleEndian.Uint32(data[off : off+4]))
 	off += 4
 	effects := make([]cellEffect, 0, nstate)
-	attached := make([]attachedEffect, 0, nstate)
+	attached := make([]ActiveEffect, 0, nstate)
 	book := make([]bookCast, 0, nstate)
 	legacyKey, legacyCount, legacySeen := uint16(0), 0, false
 	seenArea := false
@@ -200,7 +200,7 @@ func decodeCasting(row *spellRow, data []byte, spells []SpellRule) ([]scriptCast
 			if err := need(off, attachedRecordLen, "an attached-effect record"); err != nil {
 				return nil, nil, nil, nil, 0, err
 			}
-			e := attachedEffect{Target: EntityID(binary.LittleEndian.Uint32(data[off : off+4])), Caster: EntityID(binary.LittleEndian.Uint32(data[off+4 : off+8])), Spell: binary.LittleEndian.Uint16(data[off+9 : off+11]), Kind: EffectKind(data[off+11]), Mode: EffectMode(data[off+12]), Magnitude: int32(binary.LittleEndian.Uint32(data[off+13 : off+17])), Remaining: binary.LittleEndian.Uint16(data[off+17 : off+19])}
+			e := ActiveEffect{Target: EntityID(binary.LittleEndian.Uint32(data[off : off+4])), Caster: EntityID(binary.LittleEndian.Uint32(data[off+4 : off+8])), Spell: binary.LittleEndian.Uint16(data[off+9 : off+11]), Kind: EffectKind(data[off+11]), Mode: EffectMode(data[off+12]), Magnitude: int32(binary.LittleEndian.Uint32(data[off+13 : off+17])), Remaining: binary.LittleEndian.Uint16(data[off+17 : off+19])}
 			switch data[off+8] {
 			case 0:
 			case 1:

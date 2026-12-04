@@ -17,7 +17,7 @@ func TestASpellPayloadWithoutACasterSkipsBlessCurseAndAttribution(t *testing.T) 
 		t.Helper()
 		w := cbWorld(t, 1, cbEnt(1, 0, 0), cbEnt(2, 1, 0), cbEnt(3, 2, 0))
 		for _, spell := range []uint16{w.blessingSpell(), w.cursingSpell()} {
-			w.attached = append(w.attached, attachedEffect{Target: 1, Spell: spell, Mode: EffectDuration,
+			w.attached = append(w.attached, ActiveEffect{Target: 1, Spell: spell, Mode: EffectDuration,
 				Magnitude: 50, Remaining: 100, Caster: 3, HasCaster: true})
 		}
 		sort.Slice(w.attached, func(i, j int) bool { return w.attached[i].Spell < w.attached[j].Spell })

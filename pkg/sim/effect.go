@@ -6,20 +6,8 @@ import (
 	"againrom/pkg/rules"
 )
 
-// attachedEffect is one lasting effect on an actor. The list is canonical by
+// ActiveEffect is one lasting effect on an actor. The list is canonical by
 // target then spell; therefore a spell id has at most one record per actor.
-type attachedEffect struct {
-	Target    EntityID
-	Caster    EntityID
-	HasCaster bool
-	Spell     uint16
-	Kind      EffectKind
-	Mode      EffectMode
-	Magnitude int32
-	Remaining uint16
-}
-
-// ActiveEffect is the read-only public shape used by presentation and tools.
 type ActiveEffect struct {
 	Target    EntityID
 	Caster    EntityID
@@ -33,9 +21,7 @@ type ActiveEffect struct {
 
 func (w *World) ActiveEffects() []ActiveEffect {
 	out := make([]ActiveEffect, len(w.attached))
-	for i, e := range w.attached {
-		out[i] = ActiveEffect(e)
-	}
+	copy(out, w.attached)
 	return out
 }
 
@@ -111,7 +97,7 @@ func (w *World) InvisibleTo(target EntityID, owner uint32) bool {
 	return !w.perceives(perception{purpose: perceiveGroup, owner: owner, byOwner: true, target: indexOfEntity(w.entities, target)})
 }
 
-func effectIndex(a []attachedEffect, target EntityID, spell uint16) (int, bool) {
+func effectIndex(a []ActiveEffect, target EntityID, spell uint16) (int, bool) {
 	i := sort.Search(len(a), func(i int) bool {
 		return a[i].Target > target || a[i].Target == target && a[i].Spell >= spell
 	})
@@ -130,32 +116,71 @@ func effectIndex(a []attachedEffect, target EntityID, spell uint16) (int, bool) 
 // actor produced a unit about 21x faster than the same actor unslowed.
 const minEffectSpeed int32 = 1
 
-func effectStatSlot(kind EffectKind) (int, bool) {
-	switch kind {
-	case EffectBody:
-		return 0, true
-	case EffectReaction:
-		return 1, true
-	case EffectMind:
-		return 2, true
-	case EffectSpirit:
-		return 3, true
+// effectNumber is one row: kind, original number, stat slot (stat kinds only).
+type effectNumber struct {
+	Kind   EffectKind
+	Number uint8
+	Slot   int
+	Stat   bool
+}
+
+var effectNumbers = [...]effectNumber{
+	{EffectBody, 2, 0, true},
+	{EffectMind, 3, 2, true},
+	{EffectReaction, 4, 1, true},
+	{EffectSpirit, 5, 3, true},
+	{EffectHealth, 6, 0, false},
+	{EffectHealthRegeneration, 8, 0, false},
+	{EffectManaRegeneration, 11, 0, false},
+	{EffectAbsorption, 16, 0, false},
+	{EffectSpeed, 17, 0, false},
+	{EffectScanRange, 19, 0, false},
+	{EffectProtectionFire, 21, 0, false},
+	{EffectProtectionWater, 22, 0, false},
+	{EffectProtectionAir, 23, 0, false},
+	{EffectProtectionEarth, 24, 0, false},
+	{EffectInvisible, 38, 0, false},
+	{EffectBless, 39, 0, false},
+	{EffectCurse, 40, 0, false},
+}
+
+func effectNumberOfKind(kind EffectKind) (effectNumber, bool) {
+	for _, r := range effectNumbers {
+		if r.Kind == kind {
+			return r, true
+		}
 	}
-	return 0, false
+	return effectNumber{}, false
+}
+
+func effectNumberOfNumber(number uint8) (effectNumber, bool) {
+	for _, r := range effectNumbers {
+		if r.Number == number {
+			return r, true
+		}
+	}
+	return effectNumber{}, false
+}
+
+func effectStatSlot(kind EffectKind) (int, bool) {
+	r, ok := effectNumberOfKind(kind)
+	if !ok || !r.Stat {
+		return 0, false
+	}
+	return r.Slot, true
 }
 
 func itemStatEffectKind(kind uint8) (EffectKind, bool) {
-	switch kind {
-	case 2:
-		return EffectBody, true
-	case 3:
-		return EffectMind, true
-	case 4:
-		return EffectReaction, true
-	case 5:
-		return EffectSpirit, true
+	r, ok := effectNumberOfNumber(kind)
+	if !ok || !r.Stat {
+		return EffectNone, false
 	}
-	return EffectNone, false
+	return r.Kind, true
+}
+
+func effectKindOfNumber(number uint8) EffectKind {
+	r, _ := effectNumberOfNumber(number)
+	return r.Kind
 }
 
 func (e Entity) statValue(slot int) int32 {
@@ -559,13 +584,13 @@ func (w *World) attachEffectTransaction(ti int, caster EntityID, rule SpellRule,
 		return false
 	}
 	i, _ = effectIndex(w.attached, target, rule.ID)
-	e := attachedEffect{Target: target, Caster: caster, HasCaster: indexOfEntity(w.entities, caster) >= 0, Spell: rule.ID, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
+	e := ActiveEffect{Target: target, Caster: caster, HasCaster: indexOfEntity(w.entities, caster) >= 0, Spell: rule.ID, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
 	if !e.HasCaster && backing.zeroAbsentCaster {
 		// An absent source is not an entity reference. Keep the same canonical
 		// zero payload used by imported attachments and detached casters.
 		e.Caster = 0
 	}
-	w.attached = append(w.attached, attachedEffect{})
+	w.attached = append(w.attached, ActiveEffect{})
 	copy(w.attached[i+1:], w.attached[i:])
 	w.attached[i] = e
 	if backing.setPresent != nil {

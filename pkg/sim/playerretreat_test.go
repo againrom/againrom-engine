@@ -188,7 +188,7 @@ func TestPlayerRetreat1089TransitAndStoneHoldSurviveAdmission(t *testing.T) {
 		e := &w.entities[0]
 		e.Speed, e.Transit, e.TransitTotal = 10, 3, 4
 		if stone {
-			w.attached = []attachedEffect{{Target: 1, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 20}}
+			w.attached = []ActiveEffect{{Target: 1, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 20}}
 		}
 		w.tick = scriptPassPhase
 		Step(w, retreat1089(1))

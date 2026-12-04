@@ -66,7 +66,7 @@ func TestMissionReturn1169FelledInverseDoesNotMutateSharedActions(t *testing.T) 
 		{ID: 1, Owner: SelfSlot, TypeID: HumanTypeID, HP: 5, MaxHP: 100},
 		{ID: 2, Owner: SelfSlot, TypeID: HumanTypeID, HP: 80, MaxHP: 100},
 	})
-	w.attached = []attachedEffect{{Target: 1, Spell: 1, Kind: EffectHealth, Mode: EffectDuration, Magnitude: 20, Remaining: 10}}
+	w.attached = []ActiveEffect{{Target: 1, Spell: 1, Kind: EffectHealth, Mode: EffectDuration, Magnitude: 20, Remaining: 10}}
 	w.bookCasts = []bookCast{{Caster: 1, Target: 2, Spell: 1}, {Caster: 2, Target: 1, Spell: 18}}
 	w.casts = []scriptCast{{Target: 1, AtUnit: true, Spell: 18}}
 	w.structureUses = []StructureUse{{Entity: 1, Structure: 1}, {Entity: 2, Structure: 1}}

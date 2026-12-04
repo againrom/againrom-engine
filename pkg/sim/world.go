@@ -2054,7 +2054,7 @@ type World struct {
 	deliveries  []spellDelivery
 	scrollCasts []ScrollCast
 	effects     []cellEffect
-	attached    []attachedEffect
+	attached    []ActiveEffect
 
 	// THE SCRIPT'S TWO MORE KINDS OF STATE (0166). formations is the
 	// per-player formation mode instant 7 writes and the group-move

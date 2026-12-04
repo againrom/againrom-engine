@@ -508,7 +508,7 @@ func TestSecondGameLightAndWallOfEarthCellsRunNoHitHook(t *testing.T) {
 func TestSecondGamePoisonTickTurnsNeutralVictimAtOnce(t *testing.T) {
 	t.Parallel()
 	w, _, fire := areaHostilityWorld(t, true, 100, 100, Relations{})
-	w.attached = append(w.attached, attachedEffect{
+	w.attached = append(w.attached, ActiveEffect{
 		Target: 2, Caster: 1, HasCaster: true, Spell: uint16(fire.ID),
 		Kind: EffectHealth, Mode: EffectContinuous, Magnitude: 2, Remaining: 100,
 	})

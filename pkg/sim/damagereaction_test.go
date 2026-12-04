@@ -134,7 +134,7 @@ func TestAttackNoticeKeepsAcquisitionLimits(t *testing.T) {
 			w.flipOnBlow(0, 1, blowDirect)
 			switch name {
 			case "invisible":
-				w.attached = []attachedEffect{{Target: 1, Spell: 15, Remaining: 32}}
+				w.attached = []ActiveEffect{{Target: 1, Spell: 15, Remaining: 32}}
 			case "off-map":
 				w.entities[0].OffMap = true
 			case "moved":
@@ -153,7 +153,7 @@ func TestPoisonDamageAlertsOnlyWithLivingKnownSource(t *testing.T) {
 			w, rule := distantSpellWorld(t)
 			rule.ID = 8
 			w.spells = []SpellRule{rule}
-			w.attached = []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 8}}
+			w.attached = []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 8}}
 			damage := int64(4)
 			switch name {
 			case "casterless":

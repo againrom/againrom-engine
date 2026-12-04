@@ -154,7 +154,7 @@ var nstPinned = []struct {
 		{"deliveries", "[]sim.spellDelivery"},
 		{"scrollCasts", "[]sim.ScrollCast"},
 		{"effects", "[]sim.cellEffect"},
-		{"attached", "[]sim.attachedEffect"},
+		{"attached", "[]sim.ActiveEffect"},
 		{"formations", "[70]uint8"},
 		{"autoHealing", "[70]sim.autoHealingPolicy"},
 		{"autoCastSetting", "[70]sim.AutoCastSetting"},

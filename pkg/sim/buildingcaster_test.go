@@ -174,13 +174,13 @@ func TestBuildingCasterStepQueuesOnTheTurnPhaseOnly(t *testing.T) {
 func TestBuildingCasterSkipsTheExcludedEffect(t *testing.T) {
 	w := casterWorld(t, false)
 	w.DeclareBuildingCasters([]BuildingCaster{oneCaster()})
-	w.attached = []attachedEffect{{Target: 1, Spell: buildingCasterExcludedEffect + 1}}
+	w.attached = []ActiveEffect{{Target: 1, Spell: buildingCasterExcludedEffect + 1}}
 	w.buildingCasterPass()
 	if casts := w.ScriptCasts(); len(casts) != 1 || casts[0].Target != 1 {
 		t.Fatalf("another effect changed the pick: %+v", casts)
 	}
 	w.casts = nil
-	w.attached = []attachedEffect{{Target: 1, Spell: buildingCasterExcludedEffect}}
+	w.attached = []ActiveEffect{{Target: 1, Spell: buildingCasterExcludedEffect}}
 	w.buildingCasterPass()
 	if casts := w.ScriptCasts(); len(casts) != 0 {
 		t.Fatalf("the excluded effect was picked: %+v", casts)

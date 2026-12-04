@@ -56,7 +56,7 @@ func (w *World) RestoreActorIdentities(ids map[EntityID]EntityID, floor *uint64)
 	slices.SortFunc(n.bookCasts, func(a, b bookCast) int { return cmp.Compare(a.Caster, b.Caster) })
 	slices.SortStableFunc(n.scrollCasts, scrollOrder)
 	slices.SortFunc(n.structureUses, func(a, b StructureUse) int { return cmp.Compare(a.Entity, b.Entity) })
-	slices.SortFunc(n.attached, func(a, b attachedEffect) int {
+	slices.SortFunc(n.attached, func(a, b ActiveEffect) int {
 		if c := cmp.Compare(a.Target, b.Target); c != 0 {
 			return c
 		}

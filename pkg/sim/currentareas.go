@@ -60,7 +60,7 @@ func (w *World) RestoreCurrentAreas(rows []CurrentAreaRestore) error {
 			return fmt.Errorf("sim: repeated native area binding")
 		}
 		node := &n.savedSpellGraph.Nodes[id-1]
-		if node.Retired || node.Value.Class != "AreaEffect" || node.Value.AE44 == nil {
+		if node.Retired || !node.Value.IsArea() || node.Value.AE44 == nil {
 			return fmt.Errorf("sim: native area node changed class")
 		}
 		count := 0

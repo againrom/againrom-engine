@@ -156,7 +156,7 @@ func (w *World) CopyPotionEffects(source *World) {
 				w.attached[k] = e
 				continue
 			}
-			w.attached = append(w.attached, attachedEffect{})
+			w.attached = append(w.attached, ActiveEffect{})
 			copy(w.attached[k+1:], w.attached[k:])
 			w.attached[k] = e
 		}
@@ -179,8 +179,8 @@ func (w *World) attachPotionEffect(id EntityID, incoming ItemEffect) {
 		w.removeAttachedAt(k)
 		k, _ = effectIndex(w.attached, id, 0)
 	}
-	effect := attachedEffect{Target: id, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
-	w.attached = append(w.attached, attachedEffect{})
+	effect := ActiveEffect{Target: id, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
+	w.attached = append(w.attached, ActiveEffect{})
 	copy(w.attached[k+1:], w.attached[k:])
 	w.attached[k] = effect
 	if ti := indexOfEntity(w.entities, id); ti >= 0 {
@@ -222,9 +222,9 @@ func (w *World) RestoreAppliedPotionEffect(id EntityID, effect ActiveEffect) boo
 	if exists {
 		return false
 	}
-	w.attached = append(w.attached, attachedEffect{})
+	w.attached = append(w.attached, ActiveEffect{})
 	copy(w.attached[k+1:], w.attached[k:])
-	w.attached[k] = attachedEffect{Target: id, Kind: effect.Kind, Mode: effect.Mode,
+	w.attached[k] = ActiveEffect{Target: id, Kind: effect.Kind, Mode: effect.Mode,
 		Magnitude: effect.Magnitude, Remaining: effect.Remaining}
 	return true
 }
@@ -352,8 +352,8 @@ func (w *World) attachSourcePotionEffect(i int, incoming ItemEffect) bool {
 		magnitude = landed
 	}
 	k, _ = effectIndex(w.attached, id, 0)
-	w.attached = append(w.attached, attachedEffect{})
+	w.attached = append(w.attached, ActiveEffect{})
 	copy(w.attached[k+1:], w.attached[k:])
-	w.attached[k] = attachedEffect{Target: id, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
+	w.attached[k] = ActiveEffect{Target: id, Kind: kind, Mode: mode, Magnitude: magnitude, Remaining: duration}
 	return true
 }

@@ -151,7 +151,7 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 			if ci := indexOfEntity(w.entities, d.Caster); d.HasCaster && ci >= 0 {
 				base, spread := sacrificeDamage(w.entities[ci], uint16(d.Power))
 				if base != 0 || spread != 0 {
-					v.Payload = SavedEffect{Class: "Effect_DirectDamage", E0C: uint8(d.Rule.ID)}
+					v.Payload = SavedEffect{Class: savedClassDirectDamage, E0C: uint8(d.Rule.ID)}
 					v.Payload.DirectDamage[19], v.Payload.DirectDamage[20], v.Payload.DirectDamage[21] = uint8(base), uint8(spread), d.Rule.School
 				}
 			}
@@ -160,7 +160,7 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 			// placeholder for a deferred sacrifice. Let the impact-time rule
 			// build the area in that case; an edited direct-damage payload stays
 			// explicit and is therefore retained through the landing.
-			if d.Current.Payload.Class == "Effect" && d.Current.Payload.E0C == uint8(d.Rule.ID) {
+			if d.Current.Payload.IsPlain() && d.Current.Payload.E0C == uint8(d.Rule.ID) {
 				current = nil
 			}
 		}

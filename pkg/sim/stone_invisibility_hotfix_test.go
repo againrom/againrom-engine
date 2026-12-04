@@ -23,7 +23,7 @@ func TestStoneCurseFreezesMovementAttackAndAnAdmittedCastUntilExpiry(t *testing.
 	w.bookCasts = []bookCast{{Caster: 4, Target: 3, Spell: 1, X: 5, Y: 4,
 		Remaining: 2, Phase: bookCharging}}
 	for _, id := range []EntityID{1, 2, 4} {
-		w.attached = append(w.attached, attachedEffect{Target: id, Spell: 20, Kind: EffectAbsorption,
+		w.attached = append(w.attached, ActiveEffect{Target: id, Spell: 20, Kind: EffectAbsorption,
 			Mode: EffectDuration, Remaining: 2})
 	}
 
@@ -65,7 +65,7 @@ func TestStoneCurseRejectsFreshPlayerAndGroupActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.attached = []attachedEffect{{Target: 1, Spell: 20, Kind: EffectAbsorption,
+	w.attached = []ActiveEffect{{Target: 1, Spell: 20, Kind: EffectAbsorption,
 		Mode: EffectDuration, Remaining: 20}}
 	Step(w, []Command{
 		{Kind: KindMoveTo, Entity: 1, X: 9, Y: 9},
@@ -93,7 +93,7 @@ func TestInvisibleTargetCannotBeAcquiredAndBreaksAnExistingAttack(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.attached = []attachedEffect{{Target: 2, Spell: 15, Kind: EffectInvisible,
+	w.attached = []ActiveEffect{{Target: 2, Spell: 15, Kind: EffectInvisible,
 		Mode: EffectDuration, Remaining: 20}}
 	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 	if w.entities[0].HasAttackTarget {
@@ -121,7 +121,7 @@ func TestSeeInvisibleKeepsTheTargetAttackable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.attached = []attachedEffect{{Target: 2, Spell: 15, Kind: EffectInvisible,
+	w.attached = []ActiveEffect{{Target: 2, Spell: 15, Kind: EffectInvisible,
 		Mode: EffectDuration, Remaining: 20}}
 	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 	if !w.entities[0].HasAttackTarget {

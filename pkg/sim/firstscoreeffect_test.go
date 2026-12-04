@@ -12,11 +12,11 @@ func TestTheFirstGameOrdinaryScoreAddsTheEffectCost(t *testing.T) {
 		self.Facing, self.Mind = 64, 0
 		w := asWorld(t, second, self, asFighter(asFoeA, SelfSlot, 30, 39))
 		base, standing := w.candidateCost(0, 1, orderGuard), w.candidateCost(0, 1, orderStandGround)
-		w.attached = append(w.attached, attachedEffect{Target: asFoeA, Spell: 19, Remaining: 100})
+		w.attached = append(w.attached, ActiveEffect{Target: asFoeA, Spell: 19, Remaining: 100})
 		if w.candidateCost(0, 1, orderGuard) != base {
 			t.Fatalf("second %v: another effect changed the score", second)
 		}
-		w.attached = append(w.attached[:0], attachedEffect{Target: asFoeA, Spell: 20, Remaining: 100})
+		w.attached = append(w.attached[:0], ActiveEffect{Target: asFoeA, Spell: 20, Remaining: 100})
 		want := base
 		if !second {
 			want = max(base+0x7f, 1)

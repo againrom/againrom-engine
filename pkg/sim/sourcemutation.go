@@ -39,7 +39,7 @@ func (w *World) sourceMutationCopy(i int) World {
 	for j := range n.equipment {
 		n.equipment[j] = cloneEquipment(w.equipment[j])
 	}
-	n.attached = append([]attachedEffect(nil), w.attached...)
+	n.attached = append([]ActiveEffect(nil), w.attached...)
 	n.scrollCasts = append([]ScrollCast(nil), w.scrollCasts...)
 	n.routes = append([][]cell(nil), w.routes...)
 	return n

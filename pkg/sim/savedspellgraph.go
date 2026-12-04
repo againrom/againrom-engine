@@ -81,7 +81,7 @@ func (w *World) savedSpellGraphFault(compare bool) error {
 		if n.Value.ST44 != nil || n.Value.ST48 != nil || savedSpellEffectTreeFault(n.Value, 1) != nil || !n.HasTarget && n.Target != 0 || !n.HasCaster && n.Caster != 0 {
 			return fail()
 		}
-		if n.Value.Class != "SpellTransport" && (n.Primary != 0 || n.Fallback != 0) {
+		if !n.Value.IsTransport() && (n.Primary != 0 || n.Fallback != 0) {
 			return fail()
 		}
 		for _, id := range []uint32{n.Primary, n.Fallback} {
@@ -89,7 +89,7 @@ func (w *World) savedSpellGraphFault(compare bool) error {
 				return fail()
 			}
 		}
-		if n.Fallback != 0 && g.Nodes[n.Fallback-1].Value.Class != "AreaEffect" {
+		if n.Fallback != 0 && !g.Nodes[n.Fallback-1].Value.IsArea() {
 			return fail()
 		}
 	}

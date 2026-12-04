@@ -16,11 +16,11 @@ func TestTheSecondGameOrdinaryScoreAddsTheEffectCost(t *testing.T) {
 		if second {
 			other = 20
 		}
-		w.attached = append(w.attached, attachedEffect{Target: asFoeA, Spell: other, Remaining: 100})
+		w.attached = append(w.attached, ActiveEffect{Target: asFoeA, Spell: other, Remaining: 100})
 		if w.candidateCost(0, 1, orderGuard) != base {
 			t.Fatalf("second %v: another effect changed the score", second)
 		}
-		w.attached = append(w.attached[:0], attachedEffect{Target: asFoeA, Spell: 18, Remaining: 100})
+		w.attached = append(w.attached[:0], ActiveEffect{Target: asFoeA, Spell: 18, Remaining: 100})
 		want := base
 		if second {
 			want += 0x7f

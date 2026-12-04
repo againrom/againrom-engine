@@ -332,7 +332,7 @@ func TestWithdrawalEligibilityAndHostileVisibilityPopulation(t *testing.T) {
 		{"off-map actor", func(w *World) { w.entities[0].OffMap = true }},
 		{"owner-zero actor", func(w *World) { w.entities[0].Owner = 0 }},
 		{"Stone actor", func(w *World) {
-			w.attached = []attachedEffect{{Target: 1, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 20}}
+			w.attached = []ActiveEffect{{Target: 1, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 20}}
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -354,7 +354,7 @@ func TestWithdrawalEligibilityAndHostileVisibilityPopulation(t *testing.T) {
 		self.Withdraw, self.ScanRange, self.SeeInvisible = 10, 0, 0
 		hostile := withdrawalFighter(2, 3, 21, 20, 100)
 		w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}), self, hostile)
-		w.attached = []attachedEffect{{Target: hostile.ID, Spell: 15, Kind: EffectInvisible,
+		w.attached = []ActiveEffect{{Target: hostile.ID, Spell: 15, Kind: EffectInvisible,
 			Mode: EffectDuration, Remaining: 20}}
 		regWithdrawalPass(w, nil)
 		if got := w.entities[0]; got.HasTarget {

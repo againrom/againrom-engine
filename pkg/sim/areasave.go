@@ -49,53 +49,18 @@ func (w *World) NativeAreaSaveStates() ([]AreaSaveState, error) {
 }
 
 func OriginalEffectKind(kind EffectKind) uint8 {
-	switch kind {
-	case EffectBody:
-		return 2
-	case EffectMind:
-		return 3
-	case EffectReaction:
-		return 4
-	case EffectSpirit:
-		return 5
-	case EffectHealth:
-		return 6
-	case EffectHealthRegeneration:
-		return 8
-	case EffectManaRegeneration:
-		return 11
-	case EffectAbsorption:
-		return 16
-	case EffectSpeed:
-		return 17
-	case EffectScanRange:
-		return 19
-	case EffectProtectionFire:
-		return 21
-	case EffectProtectionWater:
-		return 22
-	case EffectProtectionAir:
-		return 23
-	case EffectProtectionEarth:
-		return 24
-	case EffectInvisible:
-		return 38
-	case EffectBless:
-		return 39
-	case EffectCurse:
-		return 40
-	}
-	return 0
+	r, _ := effectNumberOfKind(kind)
+	return r.Number
 }
 
 func areaSavePayload(w *World, e cellEffect, rule SpellRule) SavedEffect {
-	payload := SavedEffect{Class: "Effect", E0C: uint8(e.Spell)}
+	payload := SavedEffect{Class: savedClassEffect, E0C: uint8(e.Spell)}
 	if rule.Damaging || e.DamageMin != 0 || e.DamageMax != 0 {
 		base, spread := w.spellRow().damageUnder(w.rules, rule, areaPowerWord(e.Power))
 		if e.DamageMin != 0 || e.DamageMax != 0 {
 			base, spread = int64(e.DamageMin), int64(e.DamageMax-e.DamageMin)
 		}
-		payload.Class = "Effect_DirectDamage"
+		payload.Class = savedClassDirectDamage
 		payload.DirectDamage[19], payload.DirectDamage[20], payload.DirectDamage[21] = clampByte(base), clampByte(spread), rule.School
 	} else if !areaRow(w.spellArm(e.Spell)).inert {
 		kind, magnitude, duration, mode := w.pointEffect(-1, rule, areaPowerWord(e.Power))

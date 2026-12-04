@@ -43,7 +43,7 @@ func gmTargets(t *testing.T, w *World, want map[EntityID]cell) {
 func TestAPetrifiedMemberTakesTheGroupMove(t *testing.T) {
 	eachGame(t, func(t *testing.T, second bool) {
 		w := gmWorld(t, second, gmUnit(1, 20, 20), gmUnit(2, 22, 20))
-		w.attached = []attachedEffect{{Target: 2, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 200}}
+		w.attached = []ActiveEffect{{Target: 2, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 200}}
 		if !w.stoneCursed(1) || w.stoneCursed(0) {
 			t.Fatal("fixture: unit 2 alone must be petrified")
 		}

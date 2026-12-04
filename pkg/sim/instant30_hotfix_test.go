@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-func instant30Effect(target EntityID, spell, remaining uint16) attachedEffect {
-	return attachedEffect{
+func instant30Effect(target EntityID, spell, remaining uint16) ActiveEffect {
+	return ActiveEffect{
 		Target: target, Caster: 2, HasCaster: true, Spell: spell,
 		Kind: EffectBless, Mode: EffectDuration, Magnitude: 9, Remaining: remaining,
 	}
@@ -16,7 +16,7 @@ func instant30Effect(target EntityID, spell, remaining uint16) attachedEffect {
 func instant30World(t *testing.T) *World {
 	t.Helper()
 	w := engWorld(t, engRel(t), engFighter(1, 1, 5, 5), engFighter(2, 1, 6, 5))
-	w.attached = []attachedEffect{
+	w.attached = []ActiveEffect{
 		instant30Effect(1, 20, 111),
 		instant30Effect(1, 21, 222),
 		instant30Effect(1, 276, 333),
@@ -173,7 +173,7 @@ func TestAttachedEffectDecoderAllowsZeroDurationAndRejectsEmptyIdentity(t *testi
 	t.Parallel()
 
 	w := instant30World(t)
-	w.attached = []attachedEffect{instant30Effect(1, 20, 0)}
+	w.attached = []ActiveEffect{instant30Effect(1, 20, 0)}
 	data := make([]byte, w.castingSectionLen())
 	if used := w.encodeCasting(data, 0); used != len(data) {
 		t.Fatalf("encodeCasting used %d bytes of %d", used, len(data))
@@ -221,25 +221,25 @@ func TestInstantThirtyNoOpPopulationIsByteIdentical(t *testing.T) {
 		}},
 		{"absent compiled reference", func(t *testing.T) (*World, ScriptInstant) {
 			w := engWorld(t, engRel(t), engFighter(1, 1, 5, 5), engFighter(2, 1, 6, 5))
-			w.attached = []attachedEffect{instant30Effect(1, 7, 90)}
+			w.attached = []ActiveEffect{instant30Effect(1, 7, 90)}
 			return w, ScriptInstant{Op: ScriptInstantUnitEffectAge, Unit: 1,
 				Args: [scriptParams]int32{7, 60000}}
 		}},
 		{"unit no longer exists", func(t *testing.T) (*World, ScriptInstant) {
 			w := engWorld(t, engRel(t), engFighter(1, 1, 5, 5), engFighter(2, 1, 6, 5))
-			w.attached = []attachedEffect{instant30Effect(1, 7, 90)}
+			w.attached = []ActiveEffect{instant30Effect(1, 7, 90)}
 			return w, ScriptInstant{Op: ScriptInstantUnitEffectAge, Unit: 99, HasUnit: true,
 				Args: [scriptParams]int32{7, 60000}}
 		}},
 		{"nonmatching spell", func(t *testing.T) (*World, ScriptInstant) {
 			w := engWorld(t, engRel(t), engFighter(1, 1, 5, 5), engFighter(2, 1, 6, 5))
-			w.attached = []attachedEffect{instant30Effect(1, 8, 90)}
+			w.attached = []ActiveEffect{instant30Effect(1, 8, 90)}
 			return w, ScriptInstant{Op: ScriptInstantUnitEffectAge, Unit: 1, HasUnit: true,
 				Args: [scriptParams]int32{7, 60000}}
 		}},
 		{"matching spell on a second target", func(t *testing.T) (*World, ScriptInstant) {
 			w := engWorld(t, engRel(t), engFighter(1, 1, 5, 5), engFighter(2, 1, 6, 5))
-			w.attached = []attachedEffect{instant30Effect(2, 7, 90)}
+			w.attached = []ActiveEffect{instant30Effect(2, 7, 90)}
 			return w, ScriptInstant{Op: ScriptInstantUnitEffectAge, Unit: 1, HasUnit: true,
 				Args: [scriptParams]int32{7, 60000}}
 		}},
@@ -275,7 +275,7 @@ func TestInstantThirtyUsesByteEffectIDFullParameterAndWordDuration(t *testing.T)
 		t.Run(strconv.FormatInt(int64(duration), 10), func(t *testing.T) {
 			t.Parallel()
 			w := engWorld(t, engRel(t), engFighter(1, 1, 5, 5), engFighter(2, 1, 6, 5))
-			w.attached = []attachedEffect{instant30Effect(1, 263, 90)}
+			w.attached = []ActiveEffect{instant30Effect(1, 263, 90)}
 			laNode(w, ScriptInstant{Op: ScriptInstantUnitEffectAge, Unit: 1, HasUnit: true,
 				Args: [scriptParams]int32{7, duration}})
 			if got := w.attached[0].Remaining; got != uint16(duration) {
@@ -310,7 +310,7 @@ func TestInstantThirtyUsesByteEffectIDFullParameterAndWordDuration(t *testing.T)
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			w := engWorld(t, engRel(t), engFighter(1, 1, 5, 5), engFighter(2, 1, 6, 5))
-			w.attached = []attachedEffect{instant30Effect(1, tc.stored, 90)}
+			w.attached = []ActiveEffect{instant30Effect(1, tc.stored, 90)}
 			laNode(w, ScriptInstant{Op: ScriptInstantUnitEffectAge, Unit: 1, HasUnit: true,
 				Args: [scriptParams]int32{tc.author, 60000}})
 			want := uint16(90)
@@ -329,7 +329,7 @@ func TestInstantThirtyDurationPersistsHashesAndTicksFromAuthoredValue(t *testing
 	t.Parallel()
 
 	w := engWorld(t, engRel(t), engFighter(1, 1, 5, 5), engFighter(2, 1, 6, 5))
-	w.attached = []attachedEffect{instant30Effect(1, 20, 400)}
+	w.attached = []ActiveEffect{instant30Effect(1, 20, 400)}
 	beforeHash := w.Hash()
 	laNode(w, ScriptInstant{Op: ScriptInstantUnitEffectAge, Unit: 1, HasUnit: true,
 		Args: [scriptParams]int32{20, 256}})

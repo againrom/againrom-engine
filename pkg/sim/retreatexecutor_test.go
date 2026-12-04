@@ -453,7 +453,7 @@ func TestRetreatProgressCounterIncrementsOnlyInStrikeAndCastArms(t *testing.T) {
 				e.Transit, e.TransitTotal = 2, 4
 			}
 			if tc.progress == 4 && tc.busy {
-				w.attached = []attachedEffect{{Target: e.ID, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 5}}
+				w.attached = []ActiveEffect{{Target: e.ID, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 5}}
 			}
 			cleared := w.consumeRetreatProgress(0)
 			if cleared != tc.wantCleared || e.Retreat.Counter != tc.wantCounter || e.Retreat.Progress != tc.wantProgress {

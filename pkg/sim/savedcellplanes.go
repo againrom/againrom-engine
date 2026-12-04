@@ -464,24 +464,14 @@ func (w *World) createSavedCell(key uint16) string {
 	return ""
 }
 
-func (w *World) deleteEmptySavedCell(key uint16) bool {
-	c := w.motionCell(key)
+// savedCellDrop: full is false without planes (the slot record alone drops).
+type savedCellDrop struct {
+	full   bool
+	planes func(w *World, c *SavedActorCell, key uint16)
+}
+
+func restoreCellPlanes(w *World, c *SavedActorCell, key uint16) {
 	p := w.savedCellPlanes
-	if c != nil && p == nil {
-		if !motionCellDeletionEligible(c.Payload) || cellSlotTaken(c.Ground) || cellSlotTaken(c.Air) {
-			return false
-		}
-		at := sort.Search(len(w.cellRecords), func(i int) bool { return w.cellRecords[i].Cell >= key })
-		w.cellRecords = append(w.cellRecords[:at], w.cellRecords[at+1:]...)
-		return true
-	}
-	if c == nil || p == nil {
-		return false
-	}
-	c.Payload = w.savedCellPayload(*c)
-	if !motionCellDeletionEligible(c.Payload) || cellSlotTaken(c.Ground) || cellSlotTaken(c.Air) || w.nativeAreaCellPresent(key) || w.holdsCellEntry(key) {
-		return false
-	}
 	parts := cellPlaneParts{keep: p.Static[key] & 0x10}
 	w.writeSavedCost(key, c.Payload[0])
 	dynamic := parts.dynamic(c.Payload[1])
@@ -490,8 +480,32 @@ func (w *World) deleteEmptySavedCell(key uint16) bool {
 		dynamic = p.Dynamic[key] | parts.keep
 	}
 	p.Static[key], p.Dynamic[key] = parts.static(c.Payload[1]), dynamic
+}
+
+func carryCellPlanes(w *World, c *SavedActorCell, key uint16) {
+	p := w.savedCellPlanes
+	carry := p.Static[key] & 0x10
+	p.Cost[key], p.CostKnown[key], p.Static[key] = c.Payload[0], 1, c.Payload[1]|carry
+	// The actor-detach helper restores Dynamic too. Sack deletion does
+	// not: its recomputed bit5/layer result survives the node removal.
+	p.Dynamic[key] |= carry
+}
+
+func (w *World) dropEmptySavedCell(c *SavedActorCell, key uint16, d savedCellDrop) bool {
+	if !motionCellDeletionEligible(c.Payload) || cellSlotTaken(c.Ground) || cellSlotTaken(c.Air) {
+		return false
+	}
+	if d.full && (w.nativeAreaCellPresent(key) || w.holdsCellEntry(key)) {
+		return false
+	}
+	if d.full {
+		d.planes(w, c, key)
+	}
 	at := sort.Search(len(w.cellRecords), func(i int) bool { return w.cellRecords[i].Cell >= key })
 	w.cellRecords = append(w.cellRecords[:at], w.cellRecords[at+1:]...)
+	if !d.full {
+		return true
+	}
 	w.removeCurrentCellRecord(key)
 	if j := sort.Search(len(w.cellTails), func(i int) bool { return w.cellTails[i].Key >= key }); j < len(w.cellTails) && w.cellTails[j].Key == key {
 		w.cellTails = append(w.cellTails[:j], w.cellTails[j+1:]...)
@@ -505,6 +519,18 @@ func (w *World) deleteEmptySavedCell(key uint16) bool {
 	}
 	w.syncNativeSavedPlaneCell(key)
 	return true
+}
+
+func (w *World) deleteEmptySavedCell(key uint16) bool {
+	c := w.motionCell(key)
+	if c == nil {
+		return false
+	}
+	if w.savedCellPlanes == nil {
+		return w.dropEmptySavedCell(c, key, savedCellDrop{})
+	}
+	c.Payload = w.savedCellPayload(*c)
+	return w.dropEmptySavedCell(c, key, savedCellDrop{full: true, planes: restoreCellPlanes})
 }
 
 // holdsCellEntry reports whether the cell's footprints or its unresolved

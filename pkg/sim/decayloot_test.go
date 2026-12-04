@@ -190,7 +190,7 @@ func TestLegacyMinusTenBodyLoadExpiresItsAttachments(t *testing.T) {
 		if legacy {
 			e := &w.entities[0]
 			e.CorpseDecayed, e.deadRank = false, 0
-			w.attached = append(w.attached, attachedEffect{Target: 1, Spell: 27, Remaining: 3000, Kind: EffectAbsorption, Mode: EffectDuration, Magnitude: 3})
+			w.attached = append(w.attached, ActiveEffect{Target: 1, Spell: 27, Remaining: 3000, Kind: EffectAbsorption, Mode: EffectDuration, Magnitude: 3})
 			raw, err := w.MarshalBinary()
 			if err != nil {
 				t.Fatal(err)

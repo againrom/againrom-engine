@@ -3745,7 +3745,7 @@ func (mw *mapWorld) attackOrCast(entity, victim, spell uint32, x, y int, cell bo
 		if cell {
 			// Sight gates the cursor, not this seam; a Teleport point outside
 			// a populated fog plane is still dropped.
-			arm := spellArmOf(mw.world.Spells(), spell)
+			arm := sim.SpellArmOfID(mw.world.Spells(), spell)
 			if uint32(uint16(arm)) == arm && sim.SpellArmTeleports(uint16(arm)) && !mw.fog.contains(x, y) {
 				return
 			}

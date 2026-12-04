@@ -28,7 +28,7 @@ func TestSourceEffectRefusedReplacementLeavesWorldUnchanged(t *testing.T) {
 				return s, nil
 			})
 			hash, actor := w.Hash(), w.entities[0]
-			attached := append([]attachedEffect(nil), w.attached...)
+			attached := append([]ActiveEffect(nil), w.attached...)
 			objects := w.SavedObjects()
 			if w.attachEffect(w.entities[0].ID, ^EntityID(0), rule, EffectSpeed, 5, 40, EffectDuration) {
 				t.Fatal("replacement with a refused derive was accepted")

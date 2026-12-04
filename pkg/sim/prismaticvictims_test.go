@@ -98,7 +98,7 @@ func TestPrismaticSprayNeverChoosesAnAllyNeutralSelfOrUndetectedInvisibleSeconda
 		prismaticFoeAt(5, 2, 2), // invisible, outside the caster's zero detector
 		prismaticFoeAt(6, 6, 6),
 	)
-	w.attached = []attachedEffect{{Target: 5, Spell: 15, Kind: EffectInvisible, Mode: EffectDuration, Remaining: 500}}
+	w.attached = []ActiveEffect{{Target: 5, Spell: 15, Kind: EffectInvisible, Mode: EffectDuration, Remaining: 500}}
 	if _, ids := prismaticCast(t, w, 2); !reflect.DeepEqual(ids, []EntityID{2, 6}) {
 		t.Fatalf("victims %v, want only the primary and the visible foe", ids)
 	}

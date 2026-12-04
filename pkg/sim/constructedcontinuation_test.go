@@ -97,7 +97,7 @@ func TestCurrentActorProfileAndEffectCasterComponents(t *testing.T) {
 	e := &w.entities[0]
 	e.Class, e.TypeID = 12, 33
 	e.CurrentProfileBasis, e.RotationSpeed, e.SpellFX, e.SpellFXSpell = ProfileNative, 7, 4, 3
-	w.attached = []attachedEffect{{Target: e.ID, Caster: 2, HasCaster: true, Spell: 13, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: 4, Remaining: 17}}
+	w.attached = []ActiveEffect{{Target: e.ID, Caster: 2, HasCaster: true, Spell: 13, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: 4, Remaining: 17}}
 	a := actionCopy(t, w.Actions())
 	e.CurrentProfileBasis, e.RotationSpeed, e.SpellFX, e.SpellFXSpell = ProfileOriginalCurrent, 31, 0, 0
 	e.Class = 33

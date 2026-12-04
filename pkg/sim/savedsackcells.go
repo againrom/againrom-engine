@@ -2,7 +2,6 @@ package sim
 
 import (
 	"encoding/binary"
-	"sort"
 )
 
 // registerSavedSackCell applies SAV-SACKENTRY-590 to an already validated
@@ -83,28 +82,7 @@ func (w *World) removeSavedSackCell(cell uint16) (bool, string) {
 		return false, issue
 	}
 	w.syncCurrentCellSack(cell, 0)
-	if motionCellDeletionEligible(c.Payload) && !cellSlotTaken(c.Ground) && !cellSlotTaken(c.Air) && !w.nativeAreaCellPresent(cell) && !w.holdsCellEntry(cell) {
-		p := w.savedCellPlanes
-		carry := p.Static[cell] & 0x10
-		p.Cost[cell], p.CostKnown[cell], p.Static[cell] = c.Payload[0], 1, c.Payload[1]|carry
-		// The actor-detach helper restores Dynamic too. Sack deletion does
-		// not: its recomputed bit5/layer result survives the node removal.
-		p.Dynamic[cell] |= carry
-		at := sort.Search(len(w.cellRecords), func(i int) bool { return w.cellRecords[i].Cell >= cell })
-		w.cellRecords = append(w.cellRecords[:at], w.cellRecords[at+1:]...)
-		w.removeCurrentCellRecord(cell)
-		if at := sort.Search(len(w.cellTails), func(i int) bool { return w.cellTails[i].Key >= cell }); at < len(w.cellTails) && w.cellTails[at].Key == cell {
-			w.cellTails = append(w.cellTails[:at], w.cellTails[at+1:]...)
-		}
-		if w.hasSavedStructures {
-			at := sort.Search(len(w.savedStructureCells), func(i int) bool { return w.savedStructureCells[i].Cell >= cell })
-			if at < len(w.savedStructureCells) && w.savedStructureCells[at].Cell == cell {
-				w.savedStructureCells = append(w.savedStructureCells[:at], w.savedStructureCells[at+1:]...)
-			}
-			w.rebuildStructureSlots()
-		}
-		w.syncNativeSavedPlaneCell(cell)
-	}
+	w.dropEmptySavedCell(c, cell, savedCellDrop{full: true, planes: carryCellPlanes})
 	w.refreshSavedPlaneBlocks()
 	return true, ""
 }

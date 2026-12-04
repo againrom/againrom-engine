@@ -164,7 +164,7 @@ func TestSecondGameEffectChecksReadCurrentMembership(t *testing.T) {
 	}, nil, nil)
 	w := scriptWorld(t, s, []Entity{{ID: 1, HP: 10, MaxHP: 10}, {ID: 2, X: 1, HP: 10, MaxHP: 10}})
 	w.effects = []cellEffect{{Key: cellKey(8, 8), Spell: 3, Remaining: 30, Cells: []uint16{cellKey(1, 2)}}, {Key: cellKey(8, 8), Spell: 6, Remaining: 30, Cells: []uint16{cellKey(1, 2)}}}
-	w.attached = []attachedEffect{{Target: 1, Spell: 12, Kind: EffectBless, Mode: EffectDuration, Remaining: 30}}
+	w.attached = []ActiveEffect{{Target: 1, Spell: 12, Kind: EffectBless, Mode: EffectDuration, Remaining: 30}}
 	w.scriptPass(nil)
 	for i, want := range []int32{1, 1, 0, 0, 1, 0} {
 		if got := w.ScriptRegister(int32(i)); got != want {

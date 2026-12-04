@@ -14,8 +14,8 @@ func TestEffectAttachmentRecordsForBothBackings(t *testing.T) {
 		duration  uint16
 		mode      EffectMode
 		caster    EntityID
-		want      []attachedEffect
-		source    []attachedEffect
+		want      []ActiveEffect
+		source    []ActiveEffect
 	}
 	bless := secondRow(SpellRule{ID: 20})
 	curse := secondRow(SpellRule{ID: 28})
@@ -28,48 +28,48 @@ func TestEffectAttachmentRecordsForBothBackings(t *testing.T) {
 	}{
 		{"sequence", []step{
 			{rule: bless, kind: EffectBless, magnitude: 5, duration: 100, mode: EffectDuration, caster: 1,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 20, Kind: EffectBless, Mode: EffectDuration, Magnitude: 5, Remaining: 100}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 20, Kind: EffectBless, Mode: EffectDuration, Magnitude: 5, Remaining: 100}}},
 			{rule: bless, kind: EffectBless, magnitude: 2, duration: 300, mode: EffectDuration, caster: 99,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 20, Kind: EffectBless, Mode: EffectDuration, Magnitude: 5, Remaining: 300}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 20, Kind: EffectBless, Mode: EffectDuration, Magnitude: 5, Remaining: 300}}},
 			{rule: bless, kind: EffectBless, magnitude: 8, duration: 200, mode: EffectDuration, caster: 99,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 20, Kind: EffectBless, Mode: EffectDuration, Magnitude: 8, Remaining: 300}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 20, Kind: EffectBless, Mode: EffectDuration, Magnitude: 8, Remaining: 300}}},
 			{rule: bless, kind: EffectBless, magnitude: -4, duration: 400, mode: EffectDuration, caster: 99,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 20, Kind: EffectBless, Mode: EffectDuration, Magnitude: 8, Remaining: 400}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 20, Kind: EffectBless, Mode: EffectDuration, Magnitude: 8, Remaining: 400}}},
 			{rule: curse, kind: EffectCurse, magnitude: 7, duration: 100, mode: EffectDuration, caster: 1},
 			{rule: haste, kind: EffectSpeed, magnitude: -5, duration: 300, mode: EffectDuration, caster: 1,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -5, Remaining: 300}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -5, Remaining: 300}}},
 			{rule: haste, kind: EffectSpeed, magnitude: -2, duration: 100, mode: EffectDuration, caster: 1,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -2, Remaining: 100}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -2, Remaining: 100}}},
 		}},
 		{"negative renewal", []step{
 			{rule: slow, kind: EffectSpeed, magnitude: -8, duration: 300, mode: EffectDuration, caster: 1,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 29, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -8, Remaining: 300}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 29, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -8, Remaining: 300}}},
 			{rule: slow, kind: EffectSpeed, magnitude: -3, duration: 100, mode: EffectDuration, caster: 99,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 29, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -3, Remaining: 300}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 29, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -3, Remaining: 300}}},
 			{rule: slow, kind: EffectSpeed, magnitude: -6, duration: 400, mode: EffectDuration, caster: 99,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 29, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -3, Remaining: 400}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 29, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -3, Remaining: 400}}},
 		}},
 		{"clamp", []step{
 			{rule: haste, kind: EffectSpeed, magnitude: -20, duration: 100, mode: EffectDuration, caster: 1,
-				want:   []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -9, Remaining: 100}},
-				source: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -20, Remaining: 100}}},
+				want:   []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -9, Remaining: 100}},
+				source: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: -20, Remaining: 100}}},
 		}},
 		{"absent caster", []step{
 			{rule: haste, kind: EffectSpeed, magnitude: 3, duration: 100, mode: EffectDuration, caster: 99,
-				want:   []attachedEffect{{Target: 2, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: 3, Remaining: 100}},
-				source: []attachedEffect{{Target: 2, Caster: 99, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: 3, Remaining: 100}}},
+				want:   []ActiveEffect{{Target: 2, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: 3, Remaining: 100}},
+				source: []ActiveEffect{{Target: 2, Caster: 99, Spell: 24, Kind: EffectSpeed, Mode: EffectDuration, Magnitude: 3, Remaining: 100}}},
 		}},
 		{"continuous refresh", []step{
 			{rule: haste, kind: EffectSpeed, magnitude: 3, duration: 100, mode: EffectContinuous, caster: 1,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectContinuous, Magnitude: 3, Remaining: 100}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectContinuous, Magnitude: 3, Remaining: 100}}},
 			{rule: haste, kind: EffectAbsorption, magnitude: 9, duration: 20, mode: EffectContinuous, caster: 99,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectContinuous, Magnitude: 3, Remaining: 20}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 24, Kind: EffectSpeed, Mode: EffectContinuous, Magnitude: 3, Remaining: 20}}},
 		}},
 		{"poison renewal", []step{
 			{rule: poison, kind: EffectHealth, magnitude: -6, duration: 100, mode: EffectContinuous, caster: 1,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 6, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -6, Remaining: 100}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 6, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -6, Remaining: 100}}},
 			{rule: poison, kind: EffectHealth, magnitude: -3, duration: 300, mode: EffectContinuous, caster: 99,
-				want: []attachedEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 6, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -3, Remaining: 300}}},
+				want: []ActiveEffect{{Target: 2, Caster: 1, HasCaster: true, Spell: 6, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -3, Remaining: 300}}},
 		}},
 	} {
 		for _, source := range []bool{false, true} {

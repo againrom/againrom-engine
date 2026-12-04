@@ -95,17 +95,6 @@ func spellSelfOnly(rule sim.SpellRule) bool {
 	return !rule.TargetsUnit && !rule.Area && rule.MaxRange == 0
 }
 
-// spellArmOf is the first-game arm of the table row id, or id itself when the
-// table carries no such row.
-func spellArmOf(table []sim.SpellRule, id uint32) uint32 {
-	for _, r := range table {
-		if uint32(r.ID) == id {
-			return uint32(r.ArmID())
-		}
-	}
-	return id
-}
-
 // spellSelfKind is the cast cursor's self kind: Shield by its row, Fire
 // Sacrifice by its arm, whose row is an area and keeps its cell order. Only
 // the cursor and the click gate read it; the order a click makes follows

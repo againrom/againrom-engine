@@ -89,7 +89,7 @@ func TestARefusedRouteWhoseOrderIsNotWrittenIdlesOnlyAPursuit(t *testing.T) {
 			retreat = &RetreatContinuation{Known: true, Progress: 1, Counter: 2, Complete: true}
 		}
 		w, i := refusedRouteWalker(t, 5, 4, retreat)
-		w.attached = []attachedEffect{{Target: 1, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 20}}
+		w.attached = []ActiveEffect{{Target: 1, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 20}}
 		if !w.stoneCursed(i) {
 			t.Fatal("fixture: the walker is not stone-cursed")
 		}

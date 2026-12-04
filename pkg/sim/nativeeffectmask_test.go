@@ -38,7 +38,7 @@ func TestNativeEffectMaskExpiryKeepsUnrelatedObservedBits(t *testing.T) {
 	basis.Scalars[ScalarU144] = 1<<20 | 1<<31
 	w.entities[0].NativeBasis = basis
 	// The loaded attachment is already applied; its zero delta is independent.
-	w.attached = []attachedEffect{{Target: 0, Spell: 20, Kind: EffectSpeed, Mode: EffectDuration, Remaining: 2}}
+	w.attached = []ActiveEffect{{Target: 0, Spell: 20, Kind: EffectSpeed, Mode: EffectDuration, Remaining: 2}}
 	nativeEffectMaskCold(t, w, basis)
 	Step(w, nil)
 	if len(w.attached) != 1 || w.attached[0].Remaining != 1 {

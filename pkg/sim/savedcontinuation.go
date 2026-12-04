@@ -115,7 +115,7 @@ func (w *World) savedWorldEffectsFault() error {
 			roots[a.Root] = true
 		}
 		e, bound := w.savedAreaValue(a)
-		if bound && e.Class != "AreaEffect" || a.Mode == areaModeRing && ringStageCount(w.spellArm(a.Spell)) == 0 {
+		if bound && !e.IsArea() || a.Mode == areaModeRing && ringStageCount(w.spellArm(a.Spell)) == 0 {
 			return fail()
 		}
 
@@ -309,11 +309,10 @@ func savedAreaContains(d SavedAreaDriver, radius int32, key uint16) bool {
 }
 
 func savedAreaPayload(e *SavedEffect) (EffectKind, EffectMode, bool) {
-	if e == nil || e.Class != "Effect" || e.E3D > 8 {
+	if e == nil || !e.IsPlain() || e.E3D > 8 {
 		return 0, 0, false
 	}
-	kinds := map[uint8]EffectKind{2: EffectBody, 3: EffectMind, 4: EffectReaction, 5: EffectSpirit, 6: EffectHealth, 8: EffectHealthRegeneration, 11: EffectManaRegeneration, 16: EffectAbsorption, 17: EffectSpeed, 19: EffectScanRange, 21: EffectProtectionFire, 22: EffectProtectionWater, 23: EffectProtectionAir, 24: EffectProtectionEarth, 38: EffectInvisible, 39: EffectBless, 40: EffectCurse}
-	kind := kinds[e.E3C]
+	kind := effectKindOfNumber(e.E3C)
 	mode := EffectMode(e.E3D)
 	if e.E3D == 2 {
 		mode = EffectContinuous

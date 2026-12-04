@@ -323,7 +323,7 @@ func TestInstantThirtyRetimesTheAttachedEffect(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			w := engWorld(t, engRel(t), engFighter(1, 2, 5, 5), engFighter(2, 2, 6, 5))
-			w.attached = []attachedEffect{instant30Effect(1, tc.carries, spellFXLife)}
+			w.attached = []ActiveEffect{instant30Effect(1, tc.carries, spellFXLife)}
 			w.markSpellEffect(0, tc.carries)
 			laNode(w, ScriptInstant{Op: ScriptInstantUnitEffectAge, Unit: 1, HasUnit: true,
 				Args: [scriptParams]int32{tc.spell, 60000}})
@@ -356,7 +356,7 @@ func TestInstantThirtyWritesAZeroDuration(t *testing.T) {
 	t.Parallel()
 
 	w := engWorld(t, engRel(t), engFighter(1, 2, 5, 5), engFighter(2, 2, 6, 5))
-	w.attached = []attachedEffect{instant30Effect(1, 7, 90)}
+	w.attached = []ActiveEffect{instant30Effect(1, 7, 90)}
 	laNode(w, ScriptInstant{Op: ScriptInstantUnitEffectAge, Unit: 1, HasUnit: true,
 		Args: [scriptParams]int32{7, 0}})
 	if got := w.ActiveEffects()[0].Remaining; got != 0 {

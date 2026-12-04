@@ -77,7 +77,7 @@ func TestComputerSupportUsesTheExistingAdmission(t *testing.T) {
 	}{
 		{"self Heal precedes Shield", func(w *World) { w.entities[0].HP = 50 }, true},
 		{"a standing Shield is not refreshed", func(w *World) {
-			w.attached = append(w.attached, attachedEffect{Target: 1, Spell: 27, Remaining: 200, Kind: EffectAbsorption, Mode: EffectDuration, Magnitude: 3})
+			w.attached = append(w.attached, ActiveEffect{Target: 1, Spell: 27, Remaining: 200, Kind: EffectAbsorption, Mode: EffectDuration, Magnitude: 3})
 		}, false},
 		{"a paid cast keeps the caster", func(w *World) {
 			if !w.beginBookSpellOnce(0, 1, 27) {

@@ -79,7 +79,7 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 		d := spellDelivery{BirthTick: p.BirthTick, FanHead: p.FanHead, Caster: p.Caster, HasCaster: p.HasCaster, Power: p.Power,
 			FromX: row.From.X, FromY: row.From.Y, X: row.Destination.X, Y: row.Destination.Y}
 		child := root
-		if root.Value.Class == "SpellTransport" {
+		if root.Value.IsTransport() {
 			childID := root.Primary
 			if childID == 0 {
 				childID = root.Fallback
@@ -101,12 +101,12 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 				d.Remaining = *p.ReleasedTimer
 			}
 		}
-		if child.Retired || child.Value.Class != "PointEffect" && child.Value.Class != "AreaEffect" {
+		if child.Retired || !child.Value.IsPoint() && !child.Value.IsArea() {
 			return fmt.Errorf("sim: invalid current delivery child")
 		}
 		rule, _ := n.findSpell(uint32(child.Spell))
 		baseRule := rule
-		rule.ID, rule.Delivery, rule.Area, rule.Defensive = child.Spell, 1, child.Value.Class == "AreaEffect", child.Value.SE41 == 0
+		rule.ID, rule.Delivery, rule.Area, rule.Defensive = child.Spell, 1, child.Value.IsArea(), child.Value.SE41 == 0
 		if p.School != nil {
 			rule.School = *p.School
 		}
@@ -145,7 +145,7 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 			d.Rule.Damaging = x.Damaging
 			d.Rule.DamageMin, d.Rule.DamageMax, d.Rule.EffectKind, d.Rule.EffectMode = x.DamageMin, x.DamageMax, x.Kind, x.Mode
 			d.Rule.EffectMagnitude, d.Rule.EffectDuration, d.Rule.SpellDuration = x.Magnitude, x.Duration, x.SpellDuration
-		} else if v.Class == "Effect_DirectDamage" {
+		} else if v.IsDirectDamage() {
 			d.Rule.Damaging, d.Rule.Restorative, d.Rule.School = true, false, v.DirectDamage[21]
 		} else if kind, mode, ok := savedAreaPayload(&v); ok {
 			d.Rule.Damaging, d.Rule.EffectKind, d.Rule.EffectMode = false, kind, mode
@@ -155,7 +155,7 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 			}
 		}
 		if d.AtCell && p.DerivedArea && d.Current != nil && !areaRow(w.spellArm(child.Spell)).sacrifice {
-			expected := SavedEffect{Class: "Effect", E0C: uint8(child.Spell)}
+			expected := SavedEffect{Class: savedClassEffect, E0C: uint8(child.Spell)}
 			probe := cellEffect{Spell: child.Spell, Power: uint16(d.Power)}
 			expected = areaSavePayload(&n, probe, baseRule)
 			if !spellDamageExceedsPayload(n.spellRow(), n.rules, baseRule, d.Power) && d.Current.Radius == baseRule.Radius && d.Current.Payload == expected {
@@ -185,7 +185,7 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 
 func childNodeID(g *SavedSpellGraph, root uint32) uint32 {
 	n := g.Nodes[root-1]
-	if n.Value.Class != "SpellTransport" {
+	if !n.Value.IsTransport() {
 		return root
 	}
 	if n.Primary != 0 {

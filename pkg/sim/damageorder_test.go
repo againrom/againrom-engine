@@ -185,7 +185,7 @@ func TestDamageMessagesCoverHealthApplicationsAndExcludeRestoration(t *testing.T
 	w.stepAttachedEffects()
 	w.setUnitProperty(0, propertyHealth, 90)
 	w.setUnitProperty(0, propertyHealth, 100)
-	w.attached = []attachedEffect{{Target: 1, Spell: 8, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -2, Remaining: 8}}
+	w.attached = []ActiveEffect{{Target: 1, Spell: 8, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -2, Remaining: 8}}
 	w.applyPoisonAttachment(0, 0)
 	w.stepAttachedEffects()
 	applyEquipmentItemState(&w.entities[0], ItemInstance{Effects: []ItemEffect{{Kind: 6, Operand: 3}}}, ItemInstance{}, nil, w.damageObservation)
@@ -229,7 +229,7 @@ func TestDamageMessagesCoverSessionScriptBeforeCommand(t *testing.T) {
 func TestDamageMessagesKeepNonzeroPoisonRestoration(t *testing.T) {
 	w := cbWorld(t, 1, cbEnt(1, 1, 1))
 	w.entities[0].Protection[1] = 150
-	w.attached = []attachedEffect{{Target: 1, Spell: 8, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -7, Remaining: 8}}
+	w.attached = []ActiveEffect{{Target: 1, Spell: 8, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -7, Remaining: 8}}
 	want := []DamageEvent{{Target: 1, BeforeHP: 100, AfterHP: 103}}
 	if got := StepReported(w, nil).Damages; !slices.Equal(got, want) {
 		t.Fatalf("nonzero Token8=%+v want %+v", got, want)

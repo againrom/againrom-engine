@@ -118,7 +118,7 @@ func (w *World) stepWorldSpellEffects(obs *castObs) {
 				break
 			}
 			switch n.Value.Class {
-			case "SpellTransport":
+			case savedClassTransport:
 				n.Value.ST4C--
 				if int16(n.Value.ST4C) > 0 {
 					if n.Value.SE40 != 0 {
@@ -135,14 +135,14 @@ func (w *World) stepWorldSpellEffects(obs *castObs) {
 					g.Roots = append(g.Roots, child)
 					appendRef(WorldEffectRef{EffectSavedGraph, child})
 				}
-			case "PointEffect":
+			case savedClassPoint:
 				w.applySavedPoint(*n)
 				w.retireSavedSpellNode(r.Index)
-			case "AreaEffect":
+			case savedClassArea:
 				w.refreshSavedSpellGraph()
 				w.tickSavedAreaID(r.Index, obs)
 				w.captureSavedGraphAreas()
-			case "SpellEffect":
+			case savedClassSpell:
 				if n.Value.SE40 != 0 {
 					w.retireSavedSpellNode(r.Index)
 				}
@@ -261,7 +261,7 @@ func (w *World) retireUnreachableSpellNodes() {
 	}
 	for i := range g.Nodes {
 		if !live[uint32(i+1)] {
-			if !g.Nodes[i].Retired && g.Nodes[i].Value.Class == "AreaEffect" {
+			if !g.Nodes[i].Retired && g.Nodes[i].Value.IsArea() {
 				for j, d := range w.savedWorldEffects.Areas {
 					if d.ID == uint32(i+1) {
 						w.retireSavedArea(j)

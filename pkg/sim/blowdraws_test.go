@@ -116,7 +116,7 @@ func runBlowDrawCase(t *testing.T, tc blowDrawCase, second bool) ([]int32, int32
 	}
 	attach := func(target EntityID, spell uint16, kind EffectKind, m int32) {
 		if m != 0 {
-			w.attached = append(w.attached, attachedEffect{Target: target, Spell: spell, Kind: kind, Mode: EffectDuration, Magnitude: m, Remaining: 100})
+			w.attached = append(w.attached, ActiveEffect{Target: target, Spell: spell, Kind: kind, Mode: EffectDuration, Magnitude: m, Remaining: 100})
 		}
 	}
 	attach(1, w.blessingSpell(), EffectBless, tc.bless)

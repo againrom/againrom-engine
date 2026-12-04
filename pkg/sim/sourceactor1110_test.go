@@ -41,7 +41,7 @@ func TestSourceActor1110SkillSinkUsesBaseAndCommitsBeforeReturn(t *testing.T) {
 func TestSourceActor1110MissingRuleFreezesTimerBeforeAnyMutation(t *testing.T) {
 	w := cbWorld(t, 1, skAwarder(1, 1))
 	w.entities[0].ActorLoad = ActorLoad{Present: true, ContainerPresent: true, Source: SourceActor{Class: 2}}
-	w.attached = []attachedEffect{{Target: 1, Kind: EffectAbsorption, Mode: EffectDuration, Magnitude: 50, Remaining: 1}}
+	w.attached = []ActiveEffect{{Target: 1, Kind: EffectAbsorption, Mode: EffectDuration, Magnitude: 50, Remaining: 1}}
 	before := w.Hash()
 	Step(w, nil)
 	if w.Hash() != before || w.Tick() != 0 || len(w.attached) != 1 {

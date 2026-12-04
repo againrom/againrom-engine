@@ -123,15 +123,18 @@ const ArmNone = rules.SpellArmNone
 // ArmID is the first-game id of the behaviour the row runs.
 func (r SpellRule) ArmID() uint16 { return r.arm() }
 
-// spellArm is the arm of the table row id, or id itself when the table
-// carries no such row.
-func (w *World) spellArm(id uint16) uint16 {
-	for _, r := range w.spells {
-		if r.ID == id {
-			return r.arm()
+// SpellArmOfID is the arm of the table row id, or id itself when no row has it.
+func SpellArmOfID(table []SpellRule, id uint32) uint32 {
+	for _, r := range table {
+		if uint32(r.ID) == id {
+			return uint32(r.arm())
 		}
 	}
 	return id
+}
+
+func (w *World) spellArm(id uint16) uint16 {
+	return uint16(SpellArmOfID(w.spells, uint32(id)))
 }
 
 const MaxRays = 100

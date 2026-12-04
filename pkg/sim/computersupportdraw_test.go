@@ -93,7 +93,7 @@ func TestFirstGameComputerHealKeepsNoReserveAndTakesTheAreaListOrder(t *testing.
 
 func TestFirstGameComputerEmptyDrawCastsNothing(t *testing.T) {
 	w, _, bless, slow := drawWorld(t, false, 60, ownUnit(2, 3, 2, 100))
-	w.attached = append(w.attached, attachedEffect{Target: 2, Spell: bless, Remaining: 400, Kind: EffectProtectionFire, Mode: EffectDuration, Magnitude: 5})
+	w.attached = append(w.attached, ActiveEffect{Target: 2, Spell: bless, Remaining: 400, Kind: EffectProtectionFire, Mode: EffectDuration, Magnitude: 5})
 	if casts := mageCasts(w, 300); len(casts) != 0 {
 		t.Fatalf("casts %+v while every kept spell stands or is refused, want none", casts)
 	}
