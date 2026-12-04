@@ -274,7 +274,7 @@ func recipeItemChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionC
 	for i, item := range loot.Records[a.index].Elements {
 		name := mapload.ItemDisplayName(s.inspector.table, mapload.ItemSubject{Code: data.ItemCode(item.ItemCode()), Form: mapload.ItemNameEditorList})
 		place := s.inspector.inspectionUTF8(fmt.Sprintf(s.inspector.word("editor.plain.item"), i+1))
-		out = append(out, ui.InspectionChoice{Value: int64(i + 1), Label: place + ": " + name})
+		out = append(out, encodedChoice(int64(i+1), place+": "+name))
 	}
 	return out
 }
@@ -325,7 +325,7 @@ func recipeChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoic
 					break
 				}
 			}
-			out = append(out, ui.InspectionChoice{Value: int64(i + 1), Label: fmt.Sprintf(x.inspectionUTF8(x.word("editor.inventory.recipe")), i+1, spell, len(recipe.Elements))})
+			out = append(out, encodedChoice(int64(i+1), fmt.Sprintf(x.inspectionUTF8(x.word("editor.inventory.recipe")), i+1, spell, len(recipe.Elements))))
 		}
 	}
 	return out
@@ -344,7 +344,7 @@ func stockRecipeChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.Inspection
 	x := s.inspector
 	out := []ui.InspectionChoice{shared[0], x.wordChoice(-1, "editor.equipment.newrecipe")}
 	for _, c := range shared[1:] {
-		out = append(out, ui.InspectionChoice{Value: -c.Value - 1, Label: fmt.Sprintf(x.inspectionUTF8(x.word("editor.inventory.recipecopy")), c.Label)})
+		out = append(out, encodedChoice(-c.Value-1, fmt.Sprintf(x.inspectionUTF8(x.word("editor.inventory.recipecopy")), c.Label)))
 	}
 	return append(out, shared[1:]...)
 }
@@ -411,12 +411,14 @@ func editorItemSubject(t *mapload.Table, code uint16) mapload.ItemSubject {
 type choiceCatalog struct {
 	cache      string
 	zeroLabel  string
+	dedup      bool
+	built      func(x *MapInspector, rows []ui.InspectionChoice)
 	rows       func(x *MapInspector, emit func(value int64, name string))
 	currentRow func(s *mapInspectionEdits, a fieldChoiceAsk) (ui.InspectionChoice, bool)
 }
 
 type editorChoiceCatalogs struct {
-	unitDefinitions   func(s *mapInspectionEdits, a fieldChoiceAsk) (choiceCatalog, bool)
+	unitDefinitions   []unitDefinitionRow
 	structureKinds    choiceCatalog
 	hasStructureTable func(x *MapInspector) bool
 	structureEntry    func(x *MapInspector, kind uint32) structureEntry
@@ -429,6 +431,7 @@ func serverIDCatalog(cache, zeroLabel string, pick func(*mapload.Table) data.Col
 	return choiceCatalog{
 		cache:     cache,
 		zeroLabel: zeroLabel,
+		dedup:     true,
 		rows: func(x *MapInspector, emit func(int64, string)) {
 			if x.table == nil {
 				return
@@ -459,9 +462,10 @@ var (
 )
 
 var firstChoiceCatalogs = editorChoiceCatalogs{
-	unitDefinitions: func(*mapInspectionEdits, fieldChoiceAsk) (choiceCatalog, bool) { return firstDefinitionCatalog, true },
+	unitDefinitions: []unitDefinitionRow{{catalog: firstDefinitionCatalog}},
 	structureKinds: choiceCatalog{
 		cache: "kind",
+		dedup: true,
 		rows: func(x *MapInspector, emit func(int64, string)) {
 			if x.structures == nil {
 				return
@@ -485,9 +489,13 @@ var firstChoiceCatalogs = editorChoiceCatalogs{
 }
 
 var secondChoiceCatalogs = editorChoiceCatalogs{
-	unitDefinitions: secondUnitDefArm,
+	unitDefinitions: []unitDefinitionRow{
+		{flags: alm.SecondUnitFlagHuman, catalog: secondHumanDefCatalog},
+		{catalog: secondUnitDefCatalog},
+	},
 	structureKinds: choiceCatalog{
 		cache: "kind",
+		dedup: true,
 		rows: func(x *MapInspector, emit func(int64, string)) {
 			for row := 1; x.table != nil && x.table.Buildings != nil && row < x.table.Buildings.Len(); row++ {
 				if _, name, ok := mapload.BuildingName(x.table, uint32(row)); ok && row <= math.MaxUint8 {
@@ -505,15 +513,28 @@ var secondChoiceCatalogs = editorChoiceCatalogs{
 	},
 }
 
-func secondUnitDefArm(s *mapInspectionEdits, a fieldChoiceAsk) (choiceCatalog, bool) {
-	m, err := s.model.View()
-	if err != nil || a.index < 0 || a.index >= len(m.Units) {
-		return choiceCatalog{}, false
+// unitDefinitionRow is the catalog of the units that meet flags; no flags
+// meets every unit.
+type unitDefinitionRow struct {
+	flags   uint32
+	catalog choiceCatalog
+}
+
+// unitDefinitionCatalog is the catalog of the first row the asked unit meets.
+func unitDefinitionCatalog(rows []unitDefinitionRow, s *mapInspectionEdits, a fieldChoiceAsk) (choiceCatalog, bool) {
+	for _, r := range rows {
+		if r.flags == 0 {
+			return r.catalog, true
+		}
+		m, err := s.model.View()
+		if err != nil || a.index < 0 || a.index >= len(m.Units) {
+			return choiceCatalog{}, false
+		}
+		if m.Units[a.index].Flags&r.flags != 0 {
+			return r.catalog, true
+		}
 	}
-	if m.Units[a.index].Flags&alm.SecondUnitFlagHuman != 0 {
-		return secondHumanDefCatalog, true
-	}
-	return secondUnitDefCatalog, true
+	return choiceCatalog{}, false
 }
 
 func extendedBuildingChoice(s *mapInspectionEdits, a fieldChoiceAsk) (ui.InspectionChoice, bool) {
@@ -552,7 +573,7 @@ func (x *MapInspector) buildChoiceList(cat choiceCatalog) []ui.InspectionChoice 
 	var rows []ui.InspectionChoice
 	seen := map[int64]bool{}
 	add := func(value int64, name string) {
-		if seen[value] {
+		if cat.dedup && seen[value] {
 			return
 		}
 		seen[value] = true
@@ -577,6 +598,9 @@ func (x *MapInspector) buildChoiceList(cat choiceCatalog) []ui.InspectionChoice 
 		return 0
 	})
 	x.recordOptions[cat.cache] = slices.Clone(rows)
+	if cat.built != nil {
+		cat.built(x, rows)
+	}
 	return rows
 }
 
@@ -591,7 +615,7 @@ func (s *mapInspectionEdits) choiceList(cat choiceCatalog, a fieldChoiceAsk) []u
 }
 
 func unitDefinitionChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionChoice {
-	cat, ok := s.inspector.choiceCatalogs().unitDefinitions(s, a)
+	cat, ok := unitDefinitionCatalog(s.inspector.choiceCatalogs().unitDefinitions, s, a)
 	if !ok {
 		return nil
 	}
@@ -602,98 +626,90 @@ func structureKindChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.Inspecti
 	return s.choiceList(s.inspector.choiceCatalogs().structureKinds, a)
 }
 
+// recordCatalog is the choice list of the record catalog named category: a row
+// of recordCatalogRows or the game's structure kind row.
 func (x *MapInspector) recordCatalog(category string) []ui.InspectionChoice {
-	if category == "kind" {
-		return x.buildChoiceList(x.choiceCatalogs().structureKinds)
+	cats := append([]choiceCatalog{x.choiceCatalogs().structureKinds}, recordCatalogRows...)
+	i := slices.IndexFunc(cats, func(c choiceCatalog) bool { return c.cache == category })
+	if i < 0 {
+		return nil
 	}
-	if x.recordOptions == nil {
-		x.recordOptions = make(map[string][]ui.InspectionChoice)
-	}
-	if rows, ok := x.recordOptions[category]; ok {
-		return slices.Clone(rows)
-	}
-	var rows []ui.InspectionChoice
-	add := func(value int64, name string) {
-		if name == "" {
-			name = fmt.Sprintf("raw %s %d", category, value)
+	return x.buildChoiceList(cats[i])
+}
+
+// recordCatalogRows are the editor's record catalogs, duplicates kept.
+var recordCatalogRows = []choiceCatalog{
+	{cache: "class", rows: func(x *MapInspector, emit func(int64, string)) {
+		if x.units == nil {
+			return
 		}
-		rows = append(rows, ui.InspectionChoice{Value: value, Label: fmt.Sprintf("%d: %s", value, name)})
-	}
-	switch category {
-	case "class":
-		if x.units != nil {
-			for id, c := range x.units.Classes {
-				if id >= math.MinInt16 && id <= math.MaxInt16 && c != nil {
-					if _, err := x.secondaryKey(int16(id)); err == nil {
-						add(int64(id), c.Name)
-					}
+		for id, c := range x.units.Classes {
+			if id >= math.MinInt16 && id <= math.MaxInt16 && c != nil {
+				if _, err := x.secondaryKey(int16(id)); err == nil {
+					emit(int64(id), c.Name)
 				}
 			}
 		}
-	case "item":
-		if x.table != nil {
-			for _, code := range mapload.ShippedItemCodes(x.table) {
-				if code != 0 {
-					add(int64(code), mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: code, Form: mapload.ItemNameEditorList}))
-				}
+	}},
+	{cache: "item", rows: func(x *MapInspector, emit func(int64, string)) {
+		if x.table == nil {
+			return
+		}
+		for _, code := range mapload.ShippedItemCodes(x.table) {
+			if code != 0 {
+				emit(int64(code), mapload.ItemDisplayName(x.table, mapload.ItemSubject{Code: code, Form: mapload.ItemNameEditorList}))
 			}
 		}
-	case "spell":
-		add(0, x.inspectionUTF8(x.word("editor.param.nospell")))
+	}, built: func(x *MapInspector, rows []ui.InspectionChoice) { x.itemGroups = x.itemChoiceGroups(rows) }},
+	{cache: "spell", rows: func(x *MapInspector, emit func(int64, string)) {
+		emit(0, x.inspectionUTF8(x.word("editor.param.nospell")))
 		var names *TextTable
 		if x.archives != nil {
 			names = LoadTextTable(x.archives.Containers, SpellNamesTextPath, InstallTextCode(x.archives.Containers, x.archives.Game().Edition()))
 		}
-		if x.table != nil && x.table.Spells != nil {
-			for i := 1; i < x.table.Spells.Len() && i <= math.MaxInt16; i++ {
-				name := x.table.Spells.EntryName(i)
-				if x.archives != nil {
-					var ok bool
-					name, ok = names.At(i - 1)
-					if !ok {
-						continue
-					}
-				}
-				add(int64(i), name)
-			}
+		if x.table == nil || x.table.Spells == nil {
+			return
 		}
-	case "effect", "head":
-		if category == "head" {
-			add(0, "Raw head A 0")
-		}
-		if x.table != nil && x.table.Magic != nil {
-			for i := 1; i < x.table.Magic.Len() && i <= math.MaxUint8; i++ {
-				id, nameID := i, i
-				if category == "head" {
-					if i <= 43 {
-						continue
-					}
-					id = i - 43
-				} else if i == 41 {
-					nameID = 49
-				}
-				if nameID < x.table.Magic.Len() {
-					add(int64(id), x.table.Magic.EntryName(nameID))
+		for i := 1; i < x.table.Spells.Len() && i <= math.MaxInt16; i++ {
+			name := x.table.Spells.EntryName(i)
+			if x.archives != nil {
+				var ok bool
+				name, ok = names.At(i - 1)
+				if !ok {
+					continue
 				}
 			}
+			emit(int64(i), name)
 		}
-	default:
-		return nil
-	}
-	slices.SortFunc(rows, func(a, b ui.InspectionChoice) int {
-		if a.Value < b.Value {
-			return -1
+	}},
+	magicCatalog("effect", false),
+	magicCatalog("head", true),
+}
+
+// magicCatalog lists the magic table as effects, or as head kinds.
+func magicCatalog(cache string, head bool) choiceCatalog {
+	return choiceCatalog{cache: cache, rows: func(x *MapInspector, emit func(int64, string)) {
+		if head {
+			emit(0, "Raw head A 0")
 		}
-		if a.Value > b.Value {
-			return 1
+		if x.table == nil || x.table.Magic == nil {
+			return
 		}
-		return 0
-	})
-	x.recordOptions[category] = slices.Clone(rows)
-	if category == "item" {
-		x.itemGroups = x.itemChoiceGroups(rows)
-	}
-	return rows
+		for i := 1; i < x.table.Magic.Len() && i <= math.MaxUint8; i++ {
+			id, nameID := i, i
+			if head {
+				if i <= 43 {
+					continue
+				}
+				id = i - 43
+			} else if i == 41 {
+				nameID = 49
+			}
+			if nameID < x.table.Magic.Len() {
+				emit(int64(id), x.table.Magic.EntryName(nameID))
+			}
+		}
+	}}
 }
 
 // catalogPalettes reports that the install's palettes list every catalog row.

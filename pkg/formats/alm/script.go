@@ -20,6 +20,8 @@ package alm
 import (
 	"encoding/binary"
 	"fmt"
+
+	"againrom/pkg/scriptprofile"
 )
 
 // ScriptNode is one 796-byte type-7 node — an action or a condition, which have
@@ -379,15 +381,12 @@ func readScriptTriggers(b []byte, off int, n int64) ([]ScriptTrigger, int, error
 // matching the compiler's bound arguments. The node's label names the
 // dialogue. Only the Againrom script record honours it.
 func (n ScriptNode) InteractiveMessage(untypedAsInt bool) bool {
-	if n.Opcode != 2 {
-		return false
-	}
 	plain := 0
 	for i, t := range n.Type {
 		if t == 1 || t == 5 || t == 6 || t == 7 || untypedAsInt && t == 0 {
 			plain++
 			if plain == 2 {
-				return n.Value[i] == 1
+				return scriptprofile.InteractiveDialogue(n.Opcode, int32(n.Value[i]))
 			}
 		}
 	}

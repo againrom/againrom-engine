@@ -191,6 +191,20 @@ func LoadMapViewer(tiles *terrain.Tileset, data []byte, fallbackTitle string, ma
 	return LoadMapViewerFor("", tiles, data, fallbackTitle, markers, layer, structures)
 }
 
+// mapGrid is the one terrain grid of a decoded map, with block as the
+// passability plane (nil where the view shows border cells).
+func mapGrid(m *alm.Map, block []uint8) terrain.Grid {
+	return terrain.Grid{
+		Width:      m.Width,
+		Height:     m.Height,
+		Tiles:      terrain.RenderTileWords(m.Tiles),
+		Altitudes:  m.Altitudes,
+		Overlay:    m.Overlay,
+		Block:      block,
+		Structures: StructureRecords(m.Objects),
+	}
+}
+
 // MapOpener is the decoder of game g's maps; the empty game is the first.
 func MapOpener(g base.Game) func([]byte) (*alm.Map, error) { return filesOf(g).openMap }
 
@@ -240,15 +254,7 @@ func LoadMapViewerFor(g base.Game, tiles *terrain.Tileset, data []byte, fallback
 	// an empty list for a nil bundle whatever the records hold. Gating them on
 	// the bundle would make the map layers a viewer sees depend on what the
 	// caller loaded rather than on what the map contains.
-	viewer, err := ui.NewViewerWithStatics(title, terrain.Grid{
-		Width:      m.Width,
-		Height:     m.Height,
-		Tiles:      terrain.RenderTileWords(m.Tiles),
-		Altitudes:  m.Altitudes,
-		Overlay:    m.Overlay,
-		Block:      mapload.Passability(m),
-		Structures: StructureRecords(m.Objects),
-	}, tiles.Admit(m.Meta.Bitmask), layer.Set, layer.Art, markers.Statics, layer.AnimGate, structures.Set, structures.Art)
+	viewer, err := ui.NewViewerWithStatics(title, mapGrid(m, mapload.Passability(m)), tiles.Admit(m.Meta.Bitmask), layer.Set, layer.Art, markers.Statics, layer.AnimGate, structures.Set, structures.Art)
 	if err != nil {
 		return nil, err
 	}

@@ -128,7 +128,7 @@ func (s *mapInspectionEdits) spellsFields() []ui.InspectionField {
 			label = x.inspectionUTF8(fmt.Sprintf(x.word("editor.spells.lacking"), strings.ReplaceAll(name, "_", " ")))
 			grid.Shut = append(grid.Shut, v)
 		}
-		grid.Choices = append(grid.Choices, ui.InspectionChoice{Value: v, Label: label})
+		grid.Choices = append(grid.Choices, encodedChoice(v, label))
 		if pic := cutBookIcon(look.atlas, ground, own, uint16(id)); ok && pic != nil {
 			grid.Icons[v] = pic
 		}

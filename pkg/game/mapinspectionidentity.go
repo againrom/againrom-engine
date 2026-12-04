@@ -293,7 +293,7 @@ func (x *MapInspector) identityChoices(mission int) ([]ui.InspectionChoice, []in
 				choices = append(choices, x.wordChoice(identityHeading(kind), identityKindWords[kind].headingWord))
 			}
 			v := identityChoiceValue(id)
-			choices = append(choices, ui.InspectionChoice{Value: v, Label: x.identityName(id)})
+			choices = append(choices, encodedChoice(v, x.identityName(id)))
 			x.identities[v] = id
 		}
 		x.recordOptions["identity"] = choices

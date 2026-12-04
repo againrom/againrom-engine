@@ -148,7 +148,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 					break
 				}
 			}
-			choices = append(choices, ui.InspectionChoice{Value: int64(i), Label: name + " (" + x.inspectionUTF8(c.Key) + ")"})
+			choices = append(choices, encodedChoice(int64(i), name+" ("+x.inspectionUTF8(c.Key)+")"))
 			if c.Key == g.Character {
 				value = int64(i)
 			}
@@ -345,7 +345,7 @@ func (s *mapInspectionEdits) partyItemField(prefix, key, kind string, current *s
 		if !ok {
 			continue
 		}
-		f.Choices = append(f.Choices, ui.InspectionChoice{Value: item.Value, Label: item.Label})
+		f.Choices = append(f.Choices, encodedChoice(item.Value, item.Label))
 		if current != nil && *current == name {
 			f.Value = item.Value
 		}

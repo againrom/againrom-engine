@@ -191,7 +191,7 @@ func scriptParameterChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.Inspec
 		if order && !s.model.Profile().OrderGroup(target.Value) {
 			continue
 		}
-		out = append(out, ui.InspectionChoice{Value: target.ChoiceValue(), Label: target.ChoiceText()})
+		out = append(out, encodedChoice(target.ChoiceValue(), target.ChoiceText()))
 		found = found || target.ChoiceValue() == current
 	}
 	if kind == ui.ScriptMessageParameter && !found {

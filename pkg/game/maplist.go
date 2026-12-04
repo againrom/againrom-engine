@@ -335,10 +335,20 @@ func DirMaps(root string, loose *vfs.FS) (NamedReader, error) {
 func (d *dirMaps) Names() []string { return d.names }
 
 func (d *dirMaps) Read(name string) ([]byte, error) {
-	if d.loose == nil {
-		return nil, fmt.Errorf("no loose filesystem")
+	return readMapSource(nil, d.loose, ui.SourceLoose, name)
+}
+
+// readMapSource is the one read of an install's map by source kind, for the
+// lists and the editor.
+func readMapSource(containers, loose *vfs.FS, kind ui.MapSourceKind, name string) ([]byte, error) {
+	fsys, address, missing := loose, name, "no loose filesystem"
+	if kind == ui.SourceScenario {
+		fsys, address, missing = containers, scenarioPrefix+name, "no container filesystem"
 	}
-	return d.loose.ReadFile(name)
+	if fsys == nil {
+		return nil, fmt.Errorf("%s", missing)
+	}
+	return fsys.ReadFile(address)
 }
 
 // archiveMaps lists the maps the campaign container holds, over the container
@@ -387,10 +397,7 @@ func ArchiveMaps(containers *vfs.FS) NamedReader {
 func (m *archiveMaps) Names() []string { return m.names }
 
 func (m *archiveMaps) Read(name string) ([]byte, error) {
-	if m.containers == nil {
-		return nil, fmt.Errorf("no container filesystem")
-	}
-	return m.containers.ReadFile(scenarioPrefix + name)
+	return readMapSource(m.containers, nil, ui.SourceScenario, name)
 }
 
 // MultiplayerMapRule is one game's rule for the multiplayer map choice list:

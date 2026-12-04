@@ -126,7 +126,7 @@ func (s *mapInspectionEdits) equipmentFields(u *unitTemplateView) []ui.Inspectio
 						v, same = candidate.C(), candidate.A() == code.A()
 					}
 					if candidate.B() == code.B() && candidate.D() == code.D() && same && !seen[v] {
-						variants, seen[v] = append(variants, ui.InspectionChoice{Value: int64(v), Label: choice.Label}), true
+						variants, seen[v] = append(variants, encodedChoice(int64(v), choice.Label)), true
 					}
 				}
 				if len(variants) > 1 {

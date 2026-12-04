@@ -230,7 +230,13 @@ func (x *MapInspector) wordChoice(value int64, id string) ui.InspectionChoice {
 // textChoice is a choice whose label is host text, a mod key or a name the
 // modder typed, written in the font's encoding.
 func (x *MapInspector) textChoice(value int64, text string) ui.InspectionChoice {
-	return ui.InspectionChoice{Value: value, Label: x.inspectionUTF8(text)}
+	return encodedChoice(value, x.inspectionUTF8(text))
+}
+
+// encodedChoice is the one builder of a choice: its label is already in the
+// font's encoding.
+func encodedChoice(value int64, label string) ui.InspectionChoice {
+	return ui.InspectionChoice{Value: value, Label: label}
 }
 
 // wordChoices lists the word ids as choices valued 0, 1, 2 and so on.
@@ -250,10 +256,8 @@ func (x *MapInspector) Open(source string) (*ui.InspectionDocument, error) {
 	switch src := ui.ParseMapSource(source); src.Kind {
 	case ui.SourceNew:
 		return x.openNew(source)
-	case ui.SourceScenario:
-		b, err = x.archives.Containers.ReadFile(source)
-	case ui.SourceLoose:
-		b, err = x.archives.Loose.ReadFile(src.Path)
+	case ui.SourceScenario, ui.SourceLoose:
+		b, err = readMapSource(x.archives.Containers, x.archives.Loose, src.Kind, src.Path)
 	default:
 		b, err = os.ReadFile(source)
 	}
@@ -304,8 +308,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	}
 	// No block plane: the editor must show border cells too. No fog plane,
 	// scripts, mission party substitution or runtime spawns.
-	g := terrain.Grid{Width: m.Width, Height: m.Height, Tiles: terrain.RenderTileWords(m.Tiles),
-		Altitudes: m.Altitudes, Overlay: m.Overlay, Structures: StructureRecords(m.Objects)}
+	g := mapGrid(m, nil)
 	v, err := ui.NewViewerWithStatics(source, g, x.tiles.Admit(m.Meta.Bitmask), x.statics, true, false,
 		terrain.AnimGateTiles, x.structures, true)
 	if err != nil {
