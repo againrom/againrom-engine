@@ -106,12 +106,12 @@ func SuitabilityFromParams(p []int32) (Suitability, bool) {
 // outright, since no resolver in this tree answers one from a bare code.
 func SuitabilityFromCode(c ItemCode, weapons, shields, armors Collection) (Suitability, bool) {
 	var coll Collection
-	switch b := c.B(); {
-	case b == weaponItemClass:
+	switch c.Family() {
+	case ItemWeapon:
 		coll = weapons
-	case b == shieldItemClass:
+	case ItemShield:
 		coll = shields
-	case validEquipSlot(b):
+	case ItemArmour:
 		coll = armors
 	default:
 		return Suitability{}, false

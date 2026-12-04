@@ -93,8 +93,8 @@ func ItemCodeWeight(c ItemCode, shapes, materials ScaleTable, armors, shields, w
 	if shapes == nil || materials == nil {
 		return 0, false, nil
 	}
-	switch b := c.B(); {
-	case b == weaponItemClass:
+	switch c.Family() {
+	case ItemWeapon:
 		if weapons == nil {
 			return 0, false, nil
 		}
@@ -103,7 +103,7 @@ func ItemCodeWeight(c ItemCode, shapes, materials ScaleTable, armors, shields, w
 			return 0, false, fmt.Errorf("data: weight of item code 0x%04x: %w", uint16(c), err)
 		}
 		return w.Weight, true, nil
-	case b == shieldItemClass:
+	case ItemShield:
 		if shields == nil {
 			return 0, false, nil
 		}
@@ -112,7 +112,7 @@ func ItemCodeWeight(c ItemCode, shapes, materials ScaleTable, armors, shields, w
 			return 0, false, fmt.Errorf("data: weight of item code 0x%04x: %w", uint16(c), err)
 		}
 		return s.Weight, true, nil
-	case validEquipSlot(b):
+	case ItemArmour:
 		if armors == nil {
 			return 0, false, nil
 		}

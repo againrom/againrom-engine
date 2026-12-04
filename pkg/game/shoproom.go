@@ -1249,12 +1249,12 @@ func (t *shopController) tableItemValue(item sim.ItemInstance) int32 {
 		return 0
 	}
 	var coll data.Collection
-	switch b := c.B(); {
-	case b == shopWeaponClass:
+	switch c.Family() {
+	case data.ItemWeapon:
 		coll = table.Weapons
-	case b == shopShieldClass:
+	case data.ItemShield:
 		coll = table.Shields
-	case b >= 3 && b <= shopArmourMaxSlot:
+	case data.ItemArmour:
 		coll = table.Armors
 	default:
 		return mapload.ItemInstanceFromCode(item.Code, table).Price

@@ -69,7 +69,7 @@ func TestASavedMemberWithNoStatedCellTakesTheDrop(t *testing.T) {
 	}
 }
 
-// TestASavedMembersPoolsAreTheFilesAndNotTheFolds. PartySpawn folds one
+// TestASavedMembersPoolsAreTheFilesAndNotTheFolds. PartySpawnWithTable folds one
 // health number out of the profile and the mint writes it into both HP and
 // MaxHP, so every party member this tree has ever built arrived at full
 // health. A resumed character wounded to a third of his health has to arrive

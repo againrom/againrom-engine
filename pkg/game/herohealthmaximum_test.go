@@ -11,7 +11,7 @@ import (
 // TestMissionPartyHealthMaximumComesFromTheDerivation is this story's own
 // regression. Before it, a party built through MissionParty's Table-less
 // fallback (chargenProfile's "no base row resolves" arm, pkg/game/hero.go)
-// carried HealthColumn false, so mapload.PartySpawn minted the hero at the
+// carried HealthColumn false, so mapload.PartySpawnWithTable minted the hero at the
 // provisional mapload.SpawnHP (100) regardless of his authored Body and
 // trained skill -- the owner's own witnessed defect (docs/1224, docs/1225).
 // HealthColumn now reads true on this exact arm, so the same party's health
@@ -28,7 +28,7 @@ func TestMissionPartyHealthMaximumComesFromTheDerivation(t *testing.T) {
 	if !m.Profile.HealthColumn {
 		t.Fatalf("Profile.HealthColumn = false, want true")
 	}
-	d, health, _ := mapload.PartySpawn(m)
+	d, health, _ := mapload.PartySpawnWithTable(m, nil)
 	if health == mapload.SpawnHP {
 		t.Fatalf("health = %d, the provisional constant -- want the derivation's own maximum", health)
 	}

@@ -838,12 +838,12 @@ func currentItemRecordValue(item sim.ItemInstance, held bool, weights map[uint16
 		}
 		if item.SourceEquipment.Class == 0 {
 			code := data.ItemCode(item.Code)
-			switch code.B() {
-			case 1:
+			switch code.Family() {
+			case data.ItemWeapon:
 				item.SourceEquipment.Class = sim.SourceWeapon
-			case 2:
+			case data.ItemShield:
 				item.SourceEquipment.Class = sim.SourceShield
-			case 3, 4, 5, 6, 7, 8, 9, 10, 11, 12:
+			case data.ItemArmour:
 				item.SourceEquipment.Class = sim.SourceArmor
 			}
 			if item.SourceEquipment.Class != 0 {

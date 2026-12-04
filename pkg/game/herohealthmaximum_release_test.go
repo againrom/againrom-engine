@@ -97,7 +97,7 @@ func TestReleaseGeneratedHeroAggregateExperienceMatchesItsSkillSlots(t *testing.
 // return values: a party opened with no chargen screen at all -- the exact
 // MissionParty(nil, nil, nil) recipe the prior owner kit used, and the
 // recipe behind the owner's own witnessed constant 100 -- writes the
-// SAME positive maximum mapload.PartySpawn derives onto both the current and
+// SAME positive maximum mapload.PartySpawnWithTable derives onto both the current and
 // the maximum health fields of the exported hero record, for missions 10 and
 // 20 alike. It does not assert a literal number: Hero.Recompute's own value
 // for this fixture is asserted once, in
@@ -109,13 +109,13 @@ func TestReleaseGeneratedHeroHealthMaximumFollowsTheDerivation(t *testing.T) {
 		t.Run(missionSubtestName(mission), func(t *testing.T) {
 			f := releaseFront(t)
 			party := MissionParty(nil, data.BodyList{}, nil)
-			d, wantHealth, _ := mapload.PartySpawn(party[0])
+			d, wantHealth, _ := mapload.PartySpawnWithTable(party[0], f.Table)
 			if wantHealth != d.HealthMax || wantHealth == mapload.SpawnHP {
-				t.Fatalf("setup: PartySpawn health=%d HealthMax=%d SpawnHP=%d", wantHealth, d.HealthMax, mapload.SpawnHP)
+				t.Fatalf("setup: PartySpawnWithTable health=%d HealthMax=%d SpawnHP=%d", wantHealth, d.HealthMax, mapload.SpawnHP)
 			}
 			health, healthMax := heroExportedHealth(t, f, party, mission, "generated hero health maximum")
 			if int32(healthMax) != wantHealth {
-				t.Errorf("exported health maximum = %d, want %d (mapload.PartySpawn's own derived maximum)", healthMax, wantHealth)
+				t.Errorf("exported health maximum = %d, want %d (mapload.PartySpawnWithTable's own derived maximum)", healthMax, wantHealth)
 			}
 			if int32(health) != wantHealth {
 				t.Errorf("exported current health = %d, want %d (current equals maximum at creation, HERO-HP-072)", health, wantHealth)

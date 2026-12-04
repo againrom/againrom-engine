@@ -218,10 +218,23 @@ func ResolveWeapon(name string, shapes, materials ScaleTable, weapons Collection
 	if row == NotFound {
 		return Weapon{}, fmt.Errorf("data: weapon %q: no Weapons entry named %q", name, rest)
 	}
+	w, err := fillWeapon(name, rest, shape, material, row, shapes, materials, weapons)
+	if err != nil {
+		return Weapon{}, err
+	}
+	w.SpellName, w.SpellPower = spellName, spellPower
+	return w, nil
+}
+
+// fillWeapon is the one builder of a weapon piece: the Weapons row at index
+// row scaled by the shape and material at their indices. A name resolves to
+// those three indices by search, a code carries them as fields, and both hand
+// them here; rowName only words the refusal of a row too short to read.
+func fillWeapon(name, rowName string, shape, material, row int, shapes, materials ScaleTable, weapons Collection) (Weapon, error) {
 	p := weapons.EntryParams(row)
 	if len(p) <= weaponRelaxSlot {
 		return Weapon{}, fmt.Errorf("data: weapon %q: row %q carries %d cell(s); slots 0 to %d are read",
-			name, rest, len(p), weaponRelaxSlot)
+			name, rowName, len(p), weaponRelaxSlot)
 	}
 
 	kind := p[weaponAttackTypeSlot]
@@ -256,62 +269,44 @@ func ResolveWeapon(name string, shapes, materials ScaleTable, weapons Collection
 		ChargeTime:   p[weaponChargeSlot],
 		RelaxTime:    p[weaponRelaxSlot],
 		Range:        cellOr(p[weaponRangeSlot], defaultRange),
-		SpellName:    spellName,
-		SpellPower:   spellPower,
 		Weight:       itemWeight(p, shape, material, shapes, materials),
 	}, nil
 }
 
-// WeaponFromCode turns an item code BACK into the weapon it names — the
-// exact reverse of the composition Code documents on Weapon and
-// ResolveWeapon performs at the end of its own resolution (AC-2).
+// WeaponFromCode turns an item code into the weapon it names: field A is the
+// material, field C the shape and field D the row, handed to the weapon piece
+// builder as indices. The name is derived from the three entries afterwards
+// and never parsed back, so the result is the row the code's own index names.
 //
-// A weapon's code carries the three collection indices its own composition
-// wrote into it, nothing this function has to recompute: field A the
-// material, field C the shape, field D the row. Each is turned back into
-// that collection's own entry NAME — shapes.EntryName(c.C()),
-// materials.EntryName(c.A()), weapons.EntryName(c.D()) — and the NON-EMPTY
-// names are joined with a single space IN THAT ORDER: shape, then material,
-// then the row's own name, because that is the order ResolveWeapon's own
-// prefix walk consumes them in (stripSuffix, then a shape word, then a
-// material word, then the remainder). The joined string is handed to
-// ResolveWeapon ITSELF rather than scaled here a second time: THIS FUNCTION
-// HOLDS NO ARITHMETIC OF ITS OWN for a scale, a damage byte or a cadence —
-// there is one weapon resolver in this tree, and re-entering it is the whole
-// of the pay-off, because a name the resolver accepts and the code it was
-// composed from now agree BY CONSTRUCTION rather than by two calculations
-// kept in step by hand. The result therefore reads identically to what
-// ResolveWeapon answers for the name the code was built from, field for
-// field, that name apart — a code's own entry index and a table's index-0
-// default resolve through the same factor either way, so a name the join
-// recomposes need not be the literal one ResolveWeapon first saw.
-//
-// A code whose field B is not weaponItemClass names no weapon at all — some
-// other slot, or the class carried and never worn — and is refused before
-// either table is read. Past that gate this function invents no error of its
-// own: a row index of 0, an entry with no name, or a joined string the
-// resolver's own search does not match all come back as RESOLVEWEAPON'S OWN
-// error, because there is nothing this function knows about the code that
-// ResolveWeapon does not already know about the name it composes.
+// A shape or material that names no entry reads the index a missing word reads
+// in ResolveWeapon. A code whose field B is not weaponItemClass names no
+// weapon, and a row with no name names none either; both are refused.
 func WeaponFromCode(c ItemCode, shapes, materials ScaleTable, weapons Collection) (Weapon, error) {
 	if c.B() != weaponItemClass {
 		return Weapon{}, fmt.Errorf("data: item code 0x%04x: field B is %d, not the weapon class %d",
 			uint16(c), c.B(), weaponItemClass)
 	}
-
-	shapeName := ""
-	if shapes != nil && c.C() < shapes.Len() {
-		shapeName = shapes.EntryName(c.C())
+	row := c.D()
+	if weapons == nil || row >= weapons.Len() || weapons.EntryName(row) == "" {
+		return Weapon{}, fmt.Errorf("data: item code 0x%04x: row %d names no Weapons entry",
+			uint16(c), row)
 	}
 	rows := ItemRows(c, weapons, nil, nil, materials)
-	var parts []string
-	for _, name := range []string{shapeName, rows.Material, rows.Kind} {
-		if name != "" {
-			parts = append(parts, name)
-		}
-	}
+	return fillWeapon(codeItemName(c, shapes, rows), rows.Kind, namedIndex(shapes, c.C(), 0), namedIndex(materials, c.A(), absentMaterial), row, shapes, materials, weapons)
+}
 
-	return ResolveWeapon(strings.Join(parts, " "), shapes, materials, weapons)
+// absentMaterial is the material index an item carries when no material word
+// names an entry: the table's last row, which ships as `None`.
+const absentMaterial = 15
+
+// namedIndex is the index i of a scale table when it names an entry with a
+// name, else absent: the index a missing word resolves to (0 for a shape,
+// absentMaterial for a material).
+func namedIndex(t ScaleTable, i, absent int) int {
+	if t != nil && i < t.Len() && t.EntryName(i) != "" {
+		return i
+	}
+	return absent
 }
 
 // WeaponRange resolves name to its weapon's RANGE ALONE: for ANY attack

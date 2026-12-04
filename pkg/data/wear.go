@@ -58,14 +58,10 @@ type Shield struct {
 }
 
 type Armor struct {
-	// Name is the literal this armour was resolved from. EMPTY WHEN THE PIECE
-	// WAS ANSWERED FROM A BARE CODE INSTEAD (ArmorFromCode below): a code
-	// carries no literal to attach, and inventing one — recomposing shape,
-	// material and row name and handing the join back to the name resolver,
-	// WeaponFromCode's own trick — is exactly what ArmorFromCode's own doc
-	// rules out for an armour. Past Name, a piece answered by ArmorFromCode
-	// reads identically to the same piece answered by ResolveArmor, field for
-	// field (0136 AC-3).
+	// Name is the literal this armour was resolved from, or the shape, material
+	// and row names its code spells when it was answered by ArmorFromCode. Past
+	// Name, a piece answered by ArmorFromCode reads identically to the same
+	// piece answered by ResolveArmor, field for field.
 	Name string
 
 	// Row is the Armors collection's own index for this piece.
@@ -176,11 +172,10 @@ func shieldRowParams(shields Collection, row int) []int32 {
 // bare-code counterpart to ResolveShield, and the shield arm of
 // ItemCodeWeight's own dispatch.
 //
-// IT READS THE THREE INDICES STRAIGHT OFF THE CODE, ArmorFromCode's own
-// treatment and not WeaponFromCode's: a shield's name parse has the same
-// two re-attachment steps an armour's has — impliedShapePrefix and the
-// trailing ` Shield` cut — so recomposing a name and handing it back to
-// ResolveShield would apply both a second time.
+// IT READS THE THREE INDICES STRAIGHT OFF THE CODE, as WeaponFromCode and
+// ArmorFromCode do: a shield's name parse has two re-attachment steps,
+// impliedShapePrefix and the trailing ` Shield` cut, so handing a derived name
+// back to ResolveShield would apply both a second time.
 //
 // FIELD B IS THE CLASS GATE, checked before the collection opens: a B other
 // than shieldItemClass names a weapon, an armour or no equipment at all, and
@@ -189,8 +184,8 @@ func shieldRowParams(shields Collection, row int) []int32 {
 // on the same terms, because a shield answered from an unwritten row would
 // carry a scaled zero that reads exactly like a real weightless shield.
 //
-// The result carries no Name, for ArmorFromCode's own reason. Past Name it
-// reads identically to what ResolveShield answers for the name the code was
+// The name is derived from the three entries. Past Name the result reads
+// identically to what ResolveShield answers for the name the code was
 // composed from.
 func ShieldFromCode(c ItemCode, shapes, materials ScaleTable, shields Collection) (Shield, error) {
 	if b := c.B(); b != shieldItemClass {

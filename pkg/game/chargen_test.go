@@ -693,7 +693,7 @@ func TestAC1TheNoFlagPartyMatchesTodaysHeroLiterally(t *testing.T) {
 // The fallback now keeps the requested archetype's own Fighter bit AND now
 // reports HealthColumn true, which is this story's own fix: the owner's
 // witnessed constant 100 (docs/1224, docs/1225) traced to this exact Profile
-// still gating PartySpawn's health arm shut even though the graph had
+// still gating PartySpawnWithTable's health arm shut even though the graph had
 // everything it needed.
 func TestMissionPartyWithNoHumansCollectionCarriesTheRequestedArchetype(t *testing.T) {
 	p := MissionParty(nil, data.BodyList{}, nil)
@@ -737,9 +737,9 @@ func TestChargenDerivedShowsTheMintsOwnNumbers(t *testing.T) {
 		}
 	}
 
-	// THE CROSS-CHECK, and the whole reason PartySpawn is exported: the
+	// THE CROSS-CHECK, and the whole reason PartySpawnWithTable is exported: the
 	// preview's numbers are the mint's numbers, for the same member.
-	d, health, mana := mapload.PartySpawn(f.ChargenParty(res)[0])
+	d, health, mana := mapload.PartySpawnWithTable(f.ChargenParty(res)[0], f.Table)
 	want := map[string]string{
 		chargenDerivedHealth:  strconv.FormatInt(int64(health), 10),
 		chargenDerivedMana:    strconv.FormatInt(int64(mana), 10),
@@ -803,7 +803,7 @@ func TestChargenDerivedUsesTheLiveStaffSpellAsDamage(t *testing.T) {
 	}
 
 	member := f.ChargenParty(res)[0]
-	d, _, mana := mapload.PartySpawn(member)
+	d, _, mana := mapload.PartySpawnWithTable(member, table)
 	spellID, ok := mapload.SpellIDByToken(table, d.Combat.SpellName)
 	if !ok {
 		t.Fatal("fixture weapon spell did not resolve")
@@ -1216,9 +1216,9 @@ func TestChargenDerivedShowsEverySkillSlot(t *testing.T) {
 			res := ui.ChargenResult{Choices: []int{0, tc.class, tc.skill}, Stats: []int{25, 25, 25, 25}}
 
 			// THE MINT'S OWN ARRAY FIRST. Every claim below is about what
-			// PartySpawn derived for this very member, not about a second
+			// PartySpawnWithTable derived for this very member, not about a second
 			// derivation this test performs.
-			d, _, _ := mapload.PartySpawn(f.ChargenParty(res)[0])
+			d, _, _ := mapload.PartySpawnWithTable(f.ChargenParty(res)[0], f.Table)
 			trained := 0
 			for slot := int32(data.SkillBlade); slot < data.SkillSlots; slot++ {
 				if d.Skill[slot] != 0 {
@@ -1291,7 +1291,7 @@ func TestChargenDerivedShowsSightAndTheMagicResistances(t *testing.T) {
 	for _, l := range f.ChargenDerived(res) {
 		lines[l.Name] = l.Value
 	}
-	d, _, _ := mapload.PartySpawn(f.ChargenParty(res)[0])
+	d, _, _ := mapload.PartySpawnWithTable(f.ChargenParty(res)[0], f.Table)
 
 	if got, want := lines[chargenDerivedSight], strconv.FormatInt(int64(d.Sight), 10); got != want {
 		t.Errorf("%s = %q, want the mint's own %q", chargenDerivedSight, got, want)
@@ -1311,7 +1311,7 @@ func TestChargenDerivedShowsSightAndTheMagicResistances(t *testing.T) {
 	}
 
 	// IT IS THE WRONG ARRAY THAT WOULD BE ALL ZEROS. HERO-RESIST-012: the five
-	// damage-kind resistances are never re-derived for a human, and PartySpawn
+	// damage-kind resistances are never re-derived for a human, and PartySpawnWithTable
 	// folds no EquipMod, so a block that had reached for d.Resistance would show
 	// five zeros under a label a reader would take for the one he wanted. Both
 	// halves are asserted, because "Protection is nonzero" alone would pass on a

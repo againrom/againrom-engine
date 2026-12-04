@@ -200,7 +200,7 @@ func TestAGeneratedCasterAttacksAtRangeWithNoToHitRoll(t *testing.T) {
 		// carries, not because anything under test reads it.
 		{Class: 100, Hero: data.NewCampaignHero(data.SkillBlade), Weapon: &staff,
 			Profile: data.Profile{ManaColumn: true}, Mage: true},
-		// THE VICTIM: the zero profile, so PartySpawn mints him at the
+		// THE VICTIM: the zero profile, so PartySpawnWithTable mints him at the
 		// provisional SpawnHP (100) — comfortably more than either damage
 		// source could remove in one release.
 		{Class: 101, Hero: data.NewCampaignHero(data.SkillAxe)},

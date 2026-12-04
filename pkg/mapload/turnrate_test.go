@@ -30,14 +30,9 @@ func TestNativePartyTurnRateUsesDerivedSpeed(t *testing.T) {
 		if hired {
 			p.MercenaryType = 3
 		}
-		for _, spawn := range []func(mapload.PartyMember) (data.Derived, int32, int32){
-			mapload.PartySpawn,
-			func(p mapload.PartyMember) (data.Derived, int32, int32) { return mapload.PartySpawnWithTable(p, nil) },
-		} {
-			d, _, _ := spawn(p)
-			if d.Speed != 21 || d.RotationSpeed != 21 {
-				t.Errorf("hired = %v: speed/turn rate = %d/%d, want 21/21", hired, d.Speed, d.RotationSpeed)
-			}
+		d, _, _ := mapload.PartySpawnWithTable(p, nil)
+		if d.Speed != 21 || d.RotationSpeed != 21 {
+			t.Errorf("hired = %v: speed/turn rate = %d/%d, want 21/21", hired, d.Speed, d.RotationSpeed)
 		}
 	}
 }

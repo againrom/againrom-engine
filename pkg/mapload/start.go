@@ -165,7 +165,7 @@ type PartyMember struct {
 	// before 0119-chargen: no flag, neither column present. THAT IS THE MINT'S
 	// OWN DECISION, NOT THE GRAPH'S: as of 0133-person-health the graph derives
 	// a real HealthMax for such a member whenever his Body is nonzero
-	// (recompute.go step 3 reads no column), and PartySpawn below is what still
+	// (recompute.go step 3 reads no column), and PartySpawnWithTable below is what still
 	// holds him at the provisional number instead of that real one.
 	Profile data.Profile
 
@@ -320,7 +320,7 @@ type PartyMember struct {
 	// ANOTHER PROGRAM wrote inside a mission, and the two arrive on
 	// different paths and can both be nil. Where it is set it overrides two
 	// things the mint would otherwise decide for itself: the cell (which
-	// the drop walk chooses) and the two pool pairs (which PartySpawn folds
+	// the drop walk chooses) and the two pool pairs (which PartySpawnWithTable folds
 	// out of the profile).
 	Saved *Saved
 	// A non-spell effect carried over a town/mission boundary. Native live
@@ -423,7 +423,7 @@ func PartyEntity(m *alm.Map, index int) sim.EntityID {
 	return sim.EntityID(placed + index)
 }
 
-// PartySpawn is the ONE derivation of what a party member is minted with: the
+// PartySpawnWithTable is the ONE derivation of what a party member is minted with: the
 // recompute every number he carries comes off, and the two pools that
 // recompute is read through.
 //
@@ -473,25 +473,11 @@ func PartyEntity(m *alm.Map, index int) sim.EntityID {
 // a positive number in the first two; the serialized byte form does not move
 // and its version constant is not spent.
 //
-// IT READS ONLY ITS ARGUMENT: no map, no table, no world, no clock. The same
-// member yields the same three values in every process, so a preview computed
-// on the generation screen and a mint performed a second later cannot differ.
-func PartySpawn(p PartyMember) (d data.Derived, health, mana int32) {
-	if d, health, mana, ok := originalHumanSpawn(p, nil); ok {
-		return d, health, mana
-	}
-	equipped := memberItemEquipment(p)
-	loadout := data.Loadout{Weapon: p.Weapon, RotationSpeed: RotationSpeedBase(p.Hired(), p.HiredRotationSpeed, p.Class, nil)}
-	ApplyItemEffects(&loadout, equipped, p.Profile.Fighter)
-	d, health, mana = partySpawn(p, loadout)
-	directHealth, directMana, _ := EquippedPoolEffects(equipped)
-	return d, adjustedSpawnPool(health, directHealth, p.Profile.HealthColumn, d.HealthMax),
-		adjustedSpawnPool(mana, directMana, p.Profile.ManaColumn, d.ManaMax)
-}
-
-// PartySpawnWithTable is the production mission-start derivation. Unlike the
-// table-free preview seam above, it folds the member's owned worn set into the
-// same loadout Rearm uses after an equip or unequip.
+// IT READS ONLY ITS ARGUMENTS: no map, no world, no clock. The same member over
+// the same table yields the same three values in every process, so a preview
+// computed on the generation screen and a mint performed a second later cannot
+// differ. It folds the member's owned worn set into the same loadout Rearm uses
+// after an equip or unequip.
 func PartySpawnWithTable(p PartyMember, t *Table) (d data.Derived, health, mana int32) {
 	if d, health, mana, ok := originalHumanSpawn(p, t); ok {
 		return d, health, mana
@@ -607,7 +593,7 @@ func partySpawn(p PartyMember, loadout data.Loadout) (d data.Derived, health, ma
 // party member is minted with.
 //
 // It exists because a resume from an original save has to override all six
-// together and PartySpawn answers two of them — see restoredPools.
+// together and PartySpawnWithTable answers two of them — see restoredPools.
 type pools struct {
 	hp, maxHP                int32
 	mana, maxMana            int32
@@ -838,7 +824,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 			continue
 		}
 		// THE ONE DERIVATION OF WHAT THIS MEMBER IS MINTED WITH — see
-		// PartySpawn below, which is where the recompute and the two pool
+		// PartySpawnWithTable below, which is where the recompute and the two pool
 		// gates now live so that a caller wanting to know what a member WOULD
 		// be minted with (the generation screen's consequence block) reads the
 		// same expression this loop mints from, rather than a second copy of

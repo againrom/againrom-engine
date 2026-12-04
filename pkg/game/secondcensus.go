@@ -360,14 +360,14 @@ func SecondItemRow(code uint16, t *mapload.Table) bool {
 	c := data.ItemCode(code)
 	var col data.Collection
 	row := c.D()
-	switch {
-	case c.B() == 1:
+	switch c.Family() {
+	case data.ItemWeapon:
 		col = t.Weapons
-	case c.B() == 2:
+	case data.ItemShield:
 		col = t.Shields
-	case c.B() >= 3 && c.B() <= 12:
+	case data.ItemArmour:
 		col = t.Armors
-	case c.B() == data.ItemClassCarried:
+	case data.ItemCarried:
 		col, row = t.MagicItems, int(uint8(code))
 	}
 	return col != nil && row > 0 && row < col.Len()
