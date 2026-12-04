@@ -72,18 +72,19 @@ var allow = map[string][]string{
 	// could import the map tier would be one refactor from resolving that delta
 	// itself instead of reporting it. That reasoning is untouched and
 	// pkg/mapload is still denied here.
-	"pkg/formats/sav": {"pkg/formats/reg", "pkg/graphcopy", "pkg/scriptprofile", "pkg/savedclass"},
+	"pkg/formats/sav": {"pkg/formats/reg", "pkg/graphcopy", "pkg/scriptprofile", "pkg/savedclass", "pkg/itemvalue"},
 	// The graph copier is a reflection leaf a decoder uses to hand each
 	// reader its own copy of one decoded value.
 	"pkg/graphcopy":  {},
 	"pkg/savedclass": {},
+	"pkg/itemvalue":  {},
 	"pkg/vfs":        {"pkg/formats/res", "pkg/installpath", "pkg/namefold"},
 	// The data tier classifies a spell row's damage pair by asking the
 	// simulation's spell-arm table, the one owner of which arm heals or drains.
 	"pkg/data": {"pkg/vfs", "pkg/formats/reg", "pkg/rules", "pkg/namefold", "pkg/sim", "pkg/herokind"},
 	// The simulation's item effect is the shop stock generator's effect record,
 	// one type for the item and for the enchant that draws it.
-	"pkg/sim": {"pkg/rules", "pkg/random", "pkg/intmath", "pkg/herokind", "pkg/scriptprofile", "pkg/shopstock", "pkg/savedclass"},
+	"pkg/sim": {"pkg/rules", "pkg/random", "pkg/intmath", "pkg/herokind", "pkg/scriptprofile", "pkg/shopstock", "pkg/savedclass", "pkg/itemvalue"},
 	// The chooser by the starting hero's class and sex is a leaf every tier
 	// that chooses a record by the hero can name.
 	"pkg/herokind": {},
@@ -101,7 +102,7 @@ var allow = map[string][]string{
 	// Their stock is drawn by the shared stock generator.
 	"pkg/secondshop": {"pkg/sim", "pkg/shopitem", "pkg/shopstock", "pkg/formats/itempkt"},
 	// The one shop item of both games holds the simulation's item unit.
-	"pkg/shopitem": {"pkg/data", "pkg/sim"},
+	"pkg/shopitem": {"pkg/data", "pkg/sim", "pkg/itemvalue"},
 	// The shop stock generator of both games is a leaf: each game supplies
 	// its rules as a profile.
 	"pkg/shopstock": {},

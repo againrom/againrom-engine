@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/savedclass"
 	"errors"
 	"fmt"
@@ -191,10 +192,9 @@ type Piece struct {
 	// would corrupt the code's own shape field (ITEM-APPEAR-023).
 	Row   uint8
 	Stack uint16
-	// Word is +0xe and Last the byte at +0x47, the record's last, under a
+	// Loaded is +0xe and the byte at +0x47, the record's last, under a
 	// profile with itemWord, else zero.
-	Word uint16
-	Last uint8
+	Loaded itemvalue.Bytes
 
 	// Kind and Price are Item's concrete-kind byte and Token value. Effects
 	// preserves every supported record — class "Effect", state 0 — in archive
@@ -469,7 +469,7 @@ func (c *Character) readItemWords(r *Record) {
 }
 
 func (p *Piece) readLoaded(r *Record) {
-	p.Word, p.Last = uint16(r.value("T0E")), uint8(r.value("F47"))
+	p.Loaded = itemvalue.New(uint16(r.value("T0E")), uint8(r.value("F47")))
 }
 
 // piece reads one item record into the view above.

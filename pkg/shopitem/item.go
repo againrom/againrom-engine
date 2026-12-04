@@ -4,6 +4,7 @@ package shopitem
 
 import (
 	"againrom/pkg/data"
+	"againrom/pkg/itemvalue"
 	"againrom/pkg/sim"
 )
 
@@ -35,7 +36,7 @@ type Item struct {
 	Weight          int16
 	WeightPresent   bool
 	SourceEquipment sim.SourceEquipment
-	LoadedWord      sim.LoadedItemBytes `json:"-"`
+	LoadedWord      itemvalue.Bytes `json:"-"`
 
 	Table    Table `json:"-"`
 	Row      int   `json:"-"`

@@ -1,12 +1,16 @@
 package sim
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"againrom/pkg/itemvalue"
+)
 
 // eachLoadedItem visits the loaded bytes of every Item value the World holds:
 // the containers, then the saved objects' own values.
-func (w *World) eachLoadedItem(visit func(uint32, *LoadedItemBytes)) {
+func (w *World) eachLoadedItem(visit func(uint32, *itemvalue.Bytes)) {
 	var next uint32
-	w.eachItemValue(func(o uint32, _ uint16, _ SavedObjectID, _ **NativeItemRecord, v *LoadedItemBytes) {
+	w.eachItemValue(func(o uint32, _ uint16, _ SavedObjectID, _ **NativeItemRecord, v *itemvalue.Bytes) {
 		visit(o, v)
 		next = o + 1
 	})
@@ -20,7 +24,7 @@ func (w *World) eachLoadedItem(visit func(uint32, *LoadedItemBytes)) {
 
 // loadedItemRows is each nonzero loaded value with its place in the visit.
 func (w *World) loadedItemRows() (rows [][2]uint32) {
-	w.eachLoadedItem(func(o uint32, v *LoadedItemBytes) {
+	w.eachLoadedItem(func(o uint32, v *itemvalue.Bytes) {
 		if *v != 0 {
 			rows = append(rows, [2]uint32{o, uint32(*v)})
 		}
@@ -47,9 +51,9 @@ func (w *World) readLoadedItemRows(s []byte) ([]byte, bool) {
 		return nil, false
 	}
 	rows, rest := s[:8*n], s[8*n:]
-	w.eachLoadedItem(func(o uint32, v *LoadedItemBytes) {
+	w.eachLoadedItem(func(o uint32, v *itemvalue.Bytes) {
 		if len(rows) != 0 && binary.LittleEndian.Uint32(rows) == o {
-			*v, rows = LoadedItemBytes(binary.LittleEndian.Uint32(rows[4:])), rows[8:]
+			*v, rows = itemvalue.Bytes(binary.LittleEndian.Uint32(rows[4:])), rows[8:]
 		}
 	})
 	return rest, len(rows) == 0

@@ -27,19 +27,19 @@ func TestLoadedItemBytesTravelInTheWorldForm(t *testing.T) {
 		t.Fatal("a World with no loaded bytes writes the section")
 	}
 	w := world()
-	w.carried[0][1].LoadedWord, w.equipment[0][0].LoadedWord = LoadedItem(0, 2), LoadedItem(5, 108)
+	w.carried[0][1].LoadedWord, w.equipment[0][0].LoadedWord = 0x20000, 0x6c0005
 	raw := bytesOf(w)
 	var back World
 	if err := back.UnmarshalBinary(raw); err != nil {
 		t.Fatal(err)
 	}
-	if back.carried[0][0].LoadedWord != 0 || back.carried[0][1].LoadedWord != LoadedItem(0, 2) || back.equipment[0][0].LoadedWord != LoadedItem(5, 108) {
+	if back.carried[0][0].LoadedWord != 0 || back.carried[0][1].LoadedWord != 0x20000 || back.equipment[0][0].LoadedWord != 0x6c0005 {
 		t.Fatalf("carried %+v, worn %+v", back.carried[0], back.equipment[0][0])
 	}
 	if !bytes.Equal(bytesOf(&back), raw) {
 		t.Fatal("the form is not canonical")
 	}
-	row := binary.LittleEndian.AppendUint32(binary.LittleEndian.AppendUint32(nil, 2), uint32(LoadedItem(5, 108)))
+	row := binary.LittleEndian.AppendUint32(binary.LittleEndian.AppendUint32(nil, 2), uint32(0x6c0005))
 	at := bytes.Index(raw, row)
 	if at < 0 {
 		t.Fatal("the form holds no worn row")

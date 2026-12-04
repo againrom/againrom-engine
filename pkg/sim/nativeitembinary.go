@@ -3,12 +3,14 @@ package sim
 import (
 	"encoding/binary"
 	"fmt"
+
+	"againrom/pkg/itemvalue"
 )
 
 const nativeItemFormVersion byte = 113
 const nativeItemRecordLen = 47
 
-func (w *World) eachItemValue(visit func(uint32, uint16, SavedObjectID, **NativeItemRecord, *LoadedItemBytes)) {
+func (w *World) eachItemValue(visit func(uint32, uint16, SavedObjectID, **NativeItemRecord, *itemvalue.Bytes)) {
 	var ordinal uint32
 	item := func(i *ItemInstance) { visit(ordinal, i.Code, i.ObjectID, &i.NativeRecord, &i.LoadedWord); ordinal++ }
 	for si := range w.sacks {
@@ -34,7 +36,7 @@ func (w *World) eachItemValue(visit func(uint32, uint16, SavedObjectID, **Native
 }
 
 func (w *World) nativeItemsFault() (fault error) {
-	w.eachItemValue(func(_ uint32, code uint16, id SavedObjectID, v **NativeItemRecord, _ *LoadedItemBytes) {
+	w.eachItemValue(func(_ uint32, code uint16, id SavedObjectID, v **NativeItemRecord, _ *itemvalue.Bytes) {
 		if *v != nil && (code == 0 || id != 0 || (*v).Class > SourceShield || (*v).Token.T1C != 0) {
 			fault = fmt.Errorf("sim: native Item record has no unregistered item owner")
 		}
@@ -44,7 +46,7 @@ func (w *World) nativeItemsFault() (fault error) {
 
 func (w *World) appendNativeItemRecords(b []byte) []byte {
 	ws := beginWrapper(b)
-	w.eachItemValue(func(o uint32, _ uint16, _ SavedObjectID, v **NativeItemRecord, _ *LoadedItemBytes) {
+	w.eachItemValue(func(o uint32, _ uint16, _ SavedObjectID, v **NativeItemRecord, _ *itemvalue.Bytes) {
 		if *v == nil {
 			return
 		}
@@ -75,7 +77,7 @@ func (w *World) unmarshalNativeItemRecords(data []byte, proof formProof) error {
 		}
 	}
 	at := start
-	next.eachItemValue(func(o uint32, code uint16, id SavedObjectID, v **NativeItemRecord, _ *LoadedItemBytes) {
+	next.eachItemValue(func(o uint32, code uint16, id SavedObjectID, v **NativeItemRecord, _ *itemvalue.Bytes) {
 		if at == env.end || binary.LittleEndian.Uint32(data[at:]) != o {
 			return
 		}
