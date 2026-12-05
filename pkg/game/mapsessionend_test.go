@@ -30,7 +30,7 @@ func sessionEndCases() []sessionCase {
 		binary.LittleEndian.PutUint32(b[alm.FileHeaderSize+alm.RecordHeaderSize+alm.MetaWord70:], 2)
 		return b
 	}
-	cases[1].mapB = func(t *testing.T) []byte { return secondMissionMapOf(128, 128, secondMissionContent{}) }
+	cases[1].mapB = func(t *testing.T) []byte { return secondMissionMapOf(128, 128, secondMissionContent{level: 1}) }
 	for i := range cases {
 		front := cases[i].front
 		cases[i].front = func(t *testing.T) *FrontEnd {

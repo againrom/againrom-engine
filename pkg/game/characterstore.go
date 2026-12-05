@@ -60,6 +60,9 @@ type characterStoreRow struct {
 	record   func(f *FrontEnd, c storedCharacter, at int) ([]byte, error)
 	// read decodes a whole file as the character a map entry takes.
 	read func(f *FrontEnd, b []byte) (storedCharacter, error)
+	// levels are the map level bounds by best skill a file's character may
+	// enter; none admits every level.
+	levels []levelBound
 }
 
 // characterStats are the generator's four statistics in the order both
@@ -109,7 +112,7 @@ var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c", order: ne
 	// The name is the identity pair's two numbers, as the original's; the
 	// pair is (1, at) in place of a counter reading (DIV-5242).
 	fileName: func(at int) (string, bool) { return fmt.Sprintf("1%d.a2c", at), at <= lastCharacterName },
-	record:   secondCharacterRecord, read: secondStoredCharacter}
+	record:   secondCharacterRecord, read: secondStoredCharacter, levels: secondLevelBounds}
 
 // firstCharacterRecord is the AlCh file's four statistics over the loaded
 // document. A new file is the short form with flags 5, the name, the class
@@ -441,10 +444,15 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 			}
 			return rows, fmt.Sprintf(left, skipped)
 		},
-		// A character row opens the game's multiplayer map choice, and the
-		// chosen map is entered with that character (DIV-5196, DIV-2369).
-		Maps: func() []ui.MapChoiceItem {
-			items, _ := f.MultiplayerMapChoice()
+		// A character row opens the game's multiplayer map choice within the
+		// character's level bounds, and the chosen map is entered with that
+		// character (DIV-5196, DIV-2369, DIV-5248).
+		Maps: func(character string) []ui.MapChoiceItem {
+			bounds := levelBounds{}
+			if c, err := f.readStoredCharacter(store, row, character); err == nil {
+				bounds = f.levelBounds(row, c)
+			}
+			items, _ := f.MultiplayerMapChoice(bounds)
 			return items
 		},
 		Enter: func(character, source string) (ui.MapOpener, error) {

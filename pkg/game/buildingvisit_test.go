@@ -35,7 +35,7 @@ func visitCasesOf(kind uint32) []sessionCase {
 		return f
 	}
 	cases[1].mapB = func(t *testing.T) []byte {
-		return secondMissionMapOf(128, 128, secondMissionContent{
+		return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
 			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: kind, Field0C: 1}}})
 	}
 	second := cases[1].front

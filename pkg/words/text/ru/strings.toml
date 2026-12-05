@@ -171,6 +171,9 @@
 "mapchoice.cancel" = "Отмена"
 "mapchoice.level" = "Уровень %d"
 "mapchoice.empty" = "Нет карт"
+# The entry's refusal of a map below and above the character's level bounds.
+"mapchoice.toostrong" = "Персонаж слишком силен для этой карты."
+"mapchoice.tooweak" = "Персонаж слишком слаб для этой карты."
 
 # Multiplayer map message line while the fallen hero waits for a return.
 "session.return" = "Ваш герой пал. Нажмите Пробел, чтобы вернуться в игру."

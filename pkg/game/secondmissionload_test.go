@@ -119,8 +119,10 @@ type secondMissionContent struct {
 	creatures map[int]dbEntry
 	spells    map[int]dbEntry
 	casters   []alm.Enchantment
-	// gate is type-0 dword 0x84; outposts are type-10 records.
+	// gate is type-0 dword 0x84 and level dword 0x88; outposts are type-10
+	// records.
 	gate     uint32
+	level    uint32
 	outposts [][4]uint32
 	// extended is the appended extended script record, nil for none.
 	extended *alm.ScriptRecord
@@ -144,6 +146,7 @@ func secondMissionMapOf(w, h int, c secondMissionContent) []byte {
 	le.PutUint32(meta[0x3c:], uint32(len(c.pointers)))
 	le.PutUint32(meta[0x30:], uint32(len(c.outposts)))
 	le.PutUint32(meta[0x84:], c.gate)
+	le.PutUint32(meta[alm.SecondMetaLevel:], c.level)
 	copy(meta[0x44:], "second")
 	group := make([]byte, 76*players)
 	copy(group[0x0c:], "Self")

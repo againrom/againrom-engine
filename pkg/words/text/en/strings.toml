@@ -173,6 +173,9 @@
 "mapchoice.cancel" = "Cancel"
 "mapchoice.level" = "Level %d"
 "mapchoice.empty" = "No maps"
+# The entry's refusal of a map below and above the character's level bounds.
+"mapchoice.toostrong" = "Character is too strong for this map."
+"mapchoice.tooweak" = "Character is too weak for this map."
 
 # Multiplayer map message line while the fallen hero waits for a return.
 "session.return" = "Your hero has fallen. Press Space to return to the game."

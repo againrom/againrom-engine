@@ -122,8 +122,8 @@ func routeChargenPress(t *testing.T, app *ui.App, kind string) {
 
 // routeInstalled walks the owner's multiplayer route headless on the installed
 // root of f: Multiplayer, New with the generator's default choices and a name,
-// the new character's row, the first installed map, a kill, leaving to the
-// character list, and the same character on the second installed map.
+// the new character's row, the first admitted installed map, a kill, leaving
+// to the character list, and the same character on the next admitted map.
 // The first game keeps experience and gold only within one run (the file holds
 // the four statistics), so the second entry stays within this one run.
 func routeInstalled(t *testing.T, f *FrontEnd) {
@@ -191,17 +191,28 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 	if len(maps) < 2 {
 		t.Fatalf("step 2: %d installed maps listed, want at least 2", len(maps))
 	}
+	// The route takes the rows the character's level bounds admit (DIV-5248).
+	var open []int
+	for i, r := range maps {
+		if r.Choosable {
+			open = append(open, i)
+		}
+	}
+	if len(open) < 2 {
+		t.Fatalf("step 2: %d of %d listed maps admit the new character, want at least 2", len(open), len(maps))
+	}
 
 	// Steps 3 and 4: a listed map is entered, the hero stands on it, and a kill
-	// through the attack order raises experience. The first listed map is taken;
-	// where a new hero kills no monster on it in routeTries entries (a monster of
-	// an installed map can fell a new hero, and the map is then left and entered
-	// again with the next monster of the ranking), the next listed map follows
+	// through the attack order raises experience. The first admitted map is
+	// taken; where a new hero kills no monster on it in routeTries entries (a
+	// monster of an installed map can fell a new hero, and the map is then left
+	// and entered again with the next monster), the next admitted map follows
 	// and the maps passed over are named in the log.
 	entered, first := -1, true
 	var purse0 uint32
 	var xp0 int64
-	for m := 0; m < min(len(maps), routeMaps) && entered < 0; m++ {
+	for k := 0; k < min(len(open), routeMaps) && entered < 0; k++ {
+		m := open[k]
 		for attempt := 0; attempt < routeTries; attempt++ {
 			// The map choice is open on the first entry; later entries come from
 			// the character list.
@@ -236,7 +247,7 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 		}
 	}
 	if entered < 0 {
-		t.Skipf("step 4: the new hero killed no monster on the first %d listed maps", min(len(maps), routeMaps))
+		t.Skipf("step 4: the new hero killed no monster on the first %d admitted maps", min(len(open), routeMaps))
 	}
 	t.Logf("step 4: killed a monster on map %d %q", entered, maps[entered].Text)
 	left := secondMissionActor(t, f.live.world)
@@ -270,8 +281,8 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 		t.Logf("step 5: the rewritten file holds the same bytes (statistics only)")
 	}
 
-	// Step 6: the same character on the second installed map.
-	second := (entered + 1) % len(maps)
+	// Step 6: the same character on the next admitted installed map.
+	second := open[(slices.Index(open, entered)+1)%len(open)]
 	sessionKey(t, app, "enter")
 	for range second {
 		sessionKey(t, app, "down")

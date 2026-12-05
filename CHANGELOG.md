@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [ROM2] A multiplayer character now enters only maps that suit its best skill, as in the original: the map choice greys out maps of a level outside its range, and entering one is refused as too strong or too weak.
+
 ## 0.166.0
 
 ### For players

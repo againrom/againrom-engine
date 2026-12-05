@@ -43,6 +43,7 @@ var laterIDs = map[string]bool{"keys.action.bind-item": true, "keys.action.bind-
 	"load.window.title": true, "load.window.subtitle": true, "load.window.confirm": true,
 	"mapchoice.title": true, "mapchoice.ok": true, "mapchoice.cancel": true,
 	"mapchoice.level": true, "mapchoice.empty": true, "session.return": true,
+	"mapchoice.toostrong": true, "mapchoice.tooweak": true,
 	"quick.save_failed": true, "quick.load_done": true, "quick.load_failed": true,
 	"picker.title": true, "picker.help": true, "picker.none": true, "picker.extent": true, "picker.refuse.loader": true,
 	"chargen.refuse.hero": true, "chargen.refuse.spread": true, "chargen.refuse.begin": true, "chargen.refuse.name": true,

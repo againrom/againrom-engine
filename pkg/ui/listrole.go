@@ -1,6 +1,9 @@
 package ui
 
-import "fmt"
+import (
+	"fmt"
+	"image/color"
+)
 
 // listRole is one role of the list page: the screen it shows on, its page,
 // where its rows come from, what Ok does, whom closing answers and which rows
@@ -85,7 +88,8 @@ func characterListRole() *listRole {
 }
 
 // mapListRole is the multiplayer map choice over items: Ok and Cancel close
-// the page and answer onDone; no row is deleted.
+// the page and answer onDone; no row is deleted. A row that cannot be chosen
+// is drawn in the unavailable ink and Ok on it does nothing.
 func mapListRole(items []MapChoiceItem, onDone func(MapChoiceResult)) *listRole {
 	return &listRole{
 		roleName: "maps",
@@ -97,6 +101,9 @@ func mapListRole(items []MapChoiceItem, onDone func(MapChoiceResult)) *listRole 
 			for i, item := range items {
 				entries[i] = SaveEntry{Name: item.Source, Label: item.Row.Text}
 				rows[i] = item.Row
+				if !rows[i].Choosable && rows[i].Ink == (color.RGBA{}) {
+					rows[i].Ink = mapUnavailableInk
+				}
 			}
 			message := ""
 			if len(items) == 0 {
@@ -310,7 +317,7 @@ func (f *flow) chooseCharacterMap(character string) {
 			f.sayEngine(message)
 		}
 	}
-	f.openListPage(back, mapListRole(c.Maps(), func(res MapChoiceResult) {
+	f.openListPage(back, mapListRole(c.Maps(character), func(res MapChoiceResult) {
 		if !res.OK {
 			again("")
 			return

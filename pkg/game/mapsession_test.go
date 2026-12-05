@@ -66,7 +66,7 @@ func sessionCases() []sessionCase {
 			return secondMissionFront(t)
 		},
 		mapAt: "duel.alm",
-		mapB:  func(t *testing.T) []byte { return secondMissionMapOf(40, 40, secondMissionContent{}) },
+		mapB:  func(t *testing.T) []byte { return secondMissionMapOf(40, 40, secondMissionContent{level: 1}) },
 		dir:   "rom2", file: "10.a2c",
 		record: func(t *testing.T) []byte {
 			c := a2c.Character{

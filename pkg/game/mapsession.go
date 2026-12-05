@@ -169,7 +169,8 @@ type mapSession struct {
 }
 
 // newMapSession reads file and pairs it with source, which must be a map of
-// the game's multiplayer map choice. When this process's last session of the
+// the game's multiplayer map choice within the character's level bounds
+// (R2-ENGINE-2633). When this process's last session of the
 // file wrote the bytes it holds, the party and purse are the ones that
 // session carried; otherwise they are the file's.
 func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, error) {
@@ -185,6 +186,9 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	}
 	c, err := f.readStoredCharacter(file.store, file.row, file.name)
 	if err != nil {
+		return nil, err
+	}
+	if err := f.refuseLevel(f.levelBounds(file.row, c), kept[at].Word74); err != nil {
 		return nil, err
 	}
 	party, purse := f.storedParty(c), c.purse

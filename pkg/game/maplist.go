@@ -465,8 +465,9 @@ func MapPickerRows(entries []MapEntry, selector int, levelFmt string) []ui.Picke
 	return rows
 }
 
-// MultiplayerMapItems pairs each entry with its row from MapPickerRows.
-func MultiplayerMapItems(entries []MapEntry, selector int, rule MultiplayerMapRule, levelFmt string) []ui.MapChoiceItem {
+// MultiplayerMapItems pairs each entry with its row from MapPickerRows; a row
+// whose level bounds refuse is not choosable.
+func MultiplayerMapItems(entries []MapEntry, selector int, rule MultiplayerMapRule, levelFmt string, bounds levelBounds) []ui.MapChoiceItem {
 	fmtStr := ""
 	if rule.ShowLevel {
 		fmtStr = levelFmt
@@ -474,6 +475,7 @@ func MultiplayerMapItems(entries []MapEntry, selector int, rule MultiplayerMapRu
 	rows := MapPickerRows(entries, selector, fmtStr)
 	items := make([]ui.MapChoiceItem, len(entries))
 	for i, e := range entries {
+		rows[i].Choosable = rows[i].Choosable && bounds.refusal(e.Word74) == 0
 		items[i] = ui.MapChoiceItem{Source: e.Source, Row: rows[i]}
 	}
 	return items

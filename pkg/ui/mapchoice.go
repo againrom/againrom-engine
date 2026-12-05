@@ -31,6 +31,8 @@ var (
 	mapChoiceMessage  = image.Rect(120, 314, 520, 334)
 	mapChoiceOKRect   = image.Rect(154, 338, 250, 362)
 	mapChoiceNoRect   = image.Rect(398, 338, 494, 362)
+	// mapUnavailableInk draws a map the character's level bounds refuse.
+	mapUnavailableInk = popupHintInk
 )
 
 // SetMapChoiceWords installs the multiplayer map choice page's words.

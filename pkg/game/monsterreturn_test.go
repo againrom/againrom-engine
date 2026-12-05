@@ -36,7 +36,11 @@ func monsterCases() []sessionCase {
 		f.Font = resolved(missionFont(), nil)
 		return f
 	}
-	cases[1].mapB = func(t *testing.T) []byte { return secondMissionMapOf(128, 128, secondGuardMission()) }
+	cases[1].mapB = func(t *testing.T) []byte {
+		c := secondGuardMission()
+		c.level = 1
+		return secondMissionMapOf(128, 128, c)
+	}
 	return cases
 }
 
