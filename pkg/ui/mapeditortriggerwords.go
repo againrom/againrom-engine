@@ -95,6 +95,7 @@ var signatureRoleWords = map[string]string{
 	"global":   "editor.role.global",
 	"delta":    "editor.role.delta",
 	"reason":   "editor.role.reason",
+	"limit":    "editor.role.limit",
 	// The roles of a teleport (cell event 23).
 	"event":       "editor.role.event",
 	"unreadpower": "editor.role.unreadpower",

@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [ROM1] Items with a General bonus no longer raise a hero's General skill, as in the original.
+- [ROM2] The script window of a map now names the remaining checks and actions of the second game, shows the ones that do nothing as such, and lets their parameters be edited.
 - [ROM2] An item that casts Slow no longer shows a speed line on its card, as in the original.
 - [BASE] The Drop gold window, the quick save and quick load messages, the save and load refusals, the load list header and the map editor's cell, unit name and label refusals, the map check's findings, the map list header and the character screen's refusals now read in the install's language; before, they stayed English in a Russian install.
 - [ROM2] Loading an original mission save and saving it again now keeps each living unit's stored orders data: its post, attack range, sight of the invisible and the rest of its command.

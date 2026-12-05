@@ -58,7 +58,7 @@
 0 false 0x4100|Set undying (Againrom)|DOA|4:unit,1:undying
 1 true 0x1|Group member count|DO-|2:group
 1 true 0x2|Unit in rectangle|DO-|4:unit,5:corner,6:,5:corner2,6:
-1 true 0x3|Unknown operation|---|none
+1 true 0x3|Terrain metric at unit is at most the limit|DO-|4:unit,1:,1:,1:limit
 1 true 0x4|Unit field by selector|DO-|4:unit,1:
 1 true 0x5|Unit state is not 16|DO-|4:unit
 1 true 0x6|Location metric between units|DO-|4:unit,4:unit2
@@ -66,34 +66,34 @@
 1 true 0x8|Member count of a player's groups|DO-|3:player
 1 true 0x9|Unit's kind-5 record word|DO-|4:unit
 1 true 0xa|Relation between players|DO-|3:player,3:player2
-1 true 0xb|Unknown operation|---|none
-1 true 0xc|Unknown operation|---|none
-1 true 0xd|Unknown operation|---|none
+1 true 0xb|Does nothing|D--|none
+1 true 0xc|Item is in unit's bag|DO-|4:unit,8:item
+1 true 0xd|Does nothing|D--|none
 1 true 0xe|Terrain test at cell|DO-|5:cell,6:
 1 true 0xf|Nearest metric from a player's units to cell|DO-|3:player,5:cell,6:
 1 true 0x10|Metric from a unit's item to cell|DO-|4:unit,8:item,5:cell,6:
 1 true 0x11|Unit holds item|DO-|4:unit,8:item
 1 true 0x12|Failure counter while unit is in state 16|DO-|4:unit
 1 true 0x13|Map register|DO-|1:variable
-1 true 0x14|Unknown operation|---|none
+1 true 0x14|Count of a player's buildings with word 0x42 above 0|DO-|3:player
 1 true 0x15|Word 0x42 of the object with a type-4 id|DO-|9:
-1 true 0x16|Unknown operation|---|none
+1 true 0x16|Terrain cell exists|DO-|5:cell,6:,1:,1:
 1 true 0x17|Scenario variable|DO-|1:
 1 true 0x18|Scenario variable 752+n|DO-|1:
 1 true 0x19|Cell effect layer present|DO-|5:cell,6:,1:
 1 true 0x1a|Unit effect active|DO-|4:unit,1:
 1 true 0x1b|Unit tile position|DO-|none
 1 true 0x10002|Compiler parameter|DO-|none
-1 false 0x1|Unknown operation|---|none
+1 false 0x1|Add 1 to a session counter and to register 902|DO-|empty
 1 false 0x2|Send event|DO-|1:
 1 false 0x3|Set map register|DO-|1:variable,1:value
 1 false 0x4|Win: add to win counter|DO-|empty
 1 false 0x5|Lose: store failure reason|DO-|1:reason
 1 false 0x6|Group arm by selector|DO-|none
 1 false 0x8|Increment map register|DO-|1:variable
-1 false 0x9|Unknown operation|---|none
+1 false 0x9|Does nothing|D--|none
 1 false 0xa|Set relation|DO-|1:,1:,1:value
-1 false 0xb|Unknown operation|---|none
+1 false 0xb|Item from first unit's bag to second unit's bag (effect not read)|DO-|4:unit,4:unit2,8:item
 1 false 0xc|Build item into unit's bag|DO-|4:unit,8:item
 1 false 0xd|Take item out of unit's bag and destroy it|DO-|4:unit,8:item
 1 false 0x10|Take unit off the map|DO-|4:unit
@@ -106,8 +106,8 @@
 1 false 0x17|Add gold to player|DO-|3:player,1:money
 1 false 0x18|Cast spell from cell at unit|DO-|5:cell,6:,4:unit,1:spell,1:power
 1 false 0x19|Cell descriptor of eight bytes|DO-|1:,1:,5:cell,6:,5:cell2,6:,5:,6:
-1 false 0x1a|Unknown operation|---|none
-1 false 0x1b|Unknown operation|---|none
+1 false 0x1a|Set word 0x42 of the referenced object|DO-|9:structure,1:value
+1 false 0x1b|Move unit to cell|DO-|4:unit,5:cell,6:
 1 false 0x1c|Move unit's bag into the second unit's bag|DO-|4:unit,4:unit2
 1 false 0x1d|Set time left of a spell's area effects at cell|DO-|5:cell,6:,1:spell,1:time
 1 false 0x1e|Set duration of a spell's effects on unit|DO-|4:unit,1:spell,1:time
@@ -120,3 +120,6 @@
 1 false 0x26|Take item out of listed units' bags|DO-|8:item
 1 false 0x27|Clear group forced activity|DO-|2:group
 1 false 0x10002|Compiler parameter|DO-|5:,6:
+1 false 0x7|Player helper call (effect not read)|DO-|3:player,1:
+1 false 0xe|Unit helper call (effect not read)|DO-|4:unit
+1 false 0xf|Unit helper call, same as action 14 (effect not read)|DO-|4:unit

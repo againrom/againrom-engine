@@ -4,6 +4,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -54,6 +55,8 @@ func TestReleaseSecondMapScriptRowsAreNamedOrNotDecoded(t *testing.T) {
 					}
 				}
 				switch {
+				case op == nil && slices.Contains(secondNamedOperations(family.condition), n.Opcode) && !strings.HasSuffix(line, "not decoded"):
+					named++
 				case op != nil && op.Named:
 					named++
 					if n.Opcode == mapload.ScriptConstant {
@@ -64,6 +67,9 @@ func TestReleaseSecondMapScriptRowsAreNamedOrNotDecoded(t *testing.T) {
 					}
 				case op == nil && strings.HasSuffix(line, fmt.Sprintf("Operation %d, not decoded", n.Opcode)):
 					undecoded++
+					if slices.Contains(secondNamedOperations(family.condition), n.Opcode) {
+						t.Errorf("%s: opcode %d is named by the table but shown as not decoded: %q", entry.Source, n.Opcode, line)
+					}
 				default:
 					t.Errorf("%s: opcode %d is neither named nor not decoded: %q", entry.Source, n.Opcode, line)
 				}
@@ -74,6 +80,13 @@ func TestReleaseSecondMapScriptRowsAreNamedOrNotDecoded(t *testing.T) {
 		t.Fatal("no maps")
 	}
 	t.Logf("PASS %s: %d maps, %d triggers, %d named rows (%d compiler parameters), %d not-decoded rows", installLanguage(x), maps, triggers, named, compiler, undecoded)
+}
+
+func secondNamedOperations(condition bool) []uint32 {
+	if condition {
+		return []uint32{3, 11, 12, 13, 20, 22}
+	}
+	return []uint32{1, 7, 9, 11, 14, 15, 26, 27}
 }
 
 // The first game's window keeps its profile, its register limit and its names.
