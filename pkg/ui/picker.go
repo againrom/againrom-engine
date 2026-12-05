@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/render/textfit"
+	"againrom/pkg/words"
 )
 
 // Map-picker layout, in frame pixels of the 640x480 virtual frame.
@@ -396,12 +397,10 @@ func clampIndex(i, n int) int {
 // Like every string on this screen they are placeholder debug text: rendering the
 // game's own fonts is a later story and no font asset is read here.
 const (
-	// SELECT A MISSION OR MAP names both kinds of row this screen lists now:
-	// the whole distinction between a mission row and a map row is expressible
-	// in the row's own text, so the title's only job is to say that both are on
-	// offer, not to gain a second field or a second key.
-	pickerTitle = "SELECT A MISSION OR MAP"
-	pickerHelp  = "up/down + enter, or click a row   esc: back"
+// The title ("picker.title") names both kinds of row this screen lists now:
+// the whole distinction between a mission row and a map row is expressible
+// in the row's own text, so the title's only job is to say that both are on
+// offer, not to gain a second field or a second key.
 )
 
 // HeaderText is the map list's one-line header: what the screen is, how much of
@@ -416,12 +415,12 @@ const (
 // list: nothing on screen says otherwise, and a user who does not think to
 // scroll concludes the install is short. That is what was reported, so the count
 // is not decoration.
-func (p *Picker) HeaderText() string {
-	extent := "no maps"
+func (p *Picker) HeaderText(book words.Book) string {
+	extent := book.Text("picker.none")
 	if top, n := p.Visible(); len(p.rows) > 0 {
-		extent = fmt.Sprintf("maps %d-%d of %d", top+1, top+n, len(p.rows))
+		extent = fmt.Sprintf(book.Text("picker.extent"), top+1, top+n, len(p.rows))
 	}
-	return clipRunes(pickerTitle+"   "+extent+"   "+pickerHelp, pickerCols)
+	return clipRunes(book.Text("picker.title")+"   "+extent+"   "+book.Text("picker.help"), pickerCols)
 }
 
 // pickerBackground is the map list's fill. It is the project's own choice, not a

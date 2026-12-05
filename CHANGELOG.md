@@ -20,7 +20,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [ROM2] An item that casts Slow no longer shows a speed line on its card, as in the original.
-- [BASE] The Drop gold window, the quick save and quick load messages, the save and load refusals, the load list header and the map editor's cell, unit name and label refusals now read in the install's language; before, they stayed English in a Russian install.
+- [BASE] The Drop gold window, the quick save and quick load messages, the save and load refusals, the load list header and the map editor's cell, unit name and label refusals, the map check's findings, the map list header and the character screen's refusals now read in the install's language; before, they stayed English in a Russian install.
 - [ROM2] Loading an original mission save and saving it again now keeps each living unit's stored orders data: its post, attack range, sight of the invisible and the rest of its command.
 - [ROM2] A creature in a loaded original mission save now sees invisible units as far as that save says.
 - [ROM2] A mission save now keeps every player's kill grades, preferences, formation and automatic-casting choices; before, only the own player's kill grades were kept.

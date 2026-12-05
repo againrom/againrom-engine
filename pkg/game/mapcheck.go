@@ -36,24 +36,31 @@ type mapRule struct {
 }
 
 // ruleOutcome is what a format's game does with the defect a rule finds, where
-// that differs from the first game's: Warn lowers an error to a warning; Note
+// that differs from the first game's: Warn lowers an error to a warning; note
 // replaces the tail of the finding's text; Clamp says the game moves a unit in
 // the border band to the nearest inner cell.
 type ruleOutcome struct {
 	Warn  bool
-	Note  string
+	note  string
 	Clamp bool
 }
 
 // outcome is the row's outcome of rule id; the zero value is the first game's.
 func (c *mapCheck) outcome(id string) ruleOutcome { return rowFor(c.model).outcomes[id] }
 
-// tail is the row's note of rule id, or first where the row has none.
+// tail is the row's note of rule id, or the word first.
 func (c *mapCheck) tail(id, first string) string {
-	if o := c.outcome(id); o.Note != "" {
-		return o.Note
+	if o := c.outcome(id); o.note != "" {
+		return c.x.word(o.note)
 	}
-	return first
+	if first == "" {
+		return ""
+	}
+	return c.x.word(first)
+}
+
+func (c *mapCheck) say(id string, args ...any) string {
+	return fmt.Sprintf(c.x.word(id), args...)
 }
 
 // mapHit is where a rule found its record: Kind and Index address an
@@ -406,7 +413,7 @@ func (c *mapCheck) recordOutside() []mapHit {
 	for i, u := range c.m.Units {
 		if cell := unitCell(u); !c.inside(cell) {
 			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true,
-				Text: fmt.Sprintf("the unit stands at cell %d,%d, outside the %dx%d map", cell.X, cell.Y, c.width(), c.height())})
+				Text: c.say("editor.check.outside.unit", cell.X, cell.Y, c.width(), c.height())})
 		}
 	}
 	for i, st := range mapload.Structures(c.m, c.x.table) {
@@ -415,10 +422,10 @@ func (c *mapCheck) recordOutside() []mapHit {
 		switch {
 		case !c.inside(anchor):
 			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: anchor, HasCell: true,
-				Text: fmt.Sprintf("the structure stands at cell %d,%d, outside the %dx%d map", anchor.X, anchor.Y, c.width(), c.height())})
+				Text: c.say("editor.check.outside.structure", anchor.X, anchor.Y, c.width(), c.height())})
 		case !r.In(image.Rect(0, 0, c.width(), c.height())):
 			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: anchor, HasCell: true,
-				Text: fmt.Sprintf("the structure's footprint %d,%d %dx%d leaves the %dx%d map", r.Min.X, r.Min.Y, r.Dx(), r.Dy(), c.width(), c.height())})
+				Text: c.say("editor.check.outside.footprint", r.Min.X, r.Min.Y, r.Dx(), r.Dy(), c.width(), c.height())})
 		}
 	}
 	for i, r := range c.loot.Records {
@@ -427,7 +434,7 @@ func (c *mapCheck) recordOutside() []mapHit {
 		}
 		if cell := image.Pt(int(r.CellX()), int(r.CellY())); !c.inside(cell) {
 			out = append(out, mapHit{Kind: ui.KindSack, Index: i, Cell: cell, HasCell: true,
-				Text: fmt.Sprintf("the sack lies at cell %d,%d, outside the %dx%d map", cell.X, cell.Y, c.width(), c.height())})
+				Text: c.say("editor.check.outside.sack", cell.X, cell.Y, c.width(), c.height())})
 		}
 	}
 	return out
@@ -452,7 +459,7 @@ func (c *mapCheck) structureBorder() []mapHit {
 		}
 		anchor := image.Pt(int(c.m.Objects[i].X>>8), int(c.m.Objects[i].Y>>8))
 		out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: anchor, HasCell: true,
-			Text: fmt.Sprintf("the structure's footprint %d,%d %dx%d meets the border ring; the playable area is %s%s", r.Min.X, r.Min.Y, r.Dx(), r.Dy(), ui.PlayableText(play), c.tail("structure-border", ""))})
+			Text: c.say("editor.check.border.footprint", r.Min.X, r.Min.Y, r.Dx(), r.Dy(), c.playableText(play), c.tail("structure-border", ""))})
 	}
 	return out
 }
@@ -497,7 +504,7 @@ func (c *mapCheck) scriptReference() []mapHit {
 				continue
 			}
 			out = append(out, mapHit{Kind: kind, Index: i,
-				Text: fmt.Sprintf("%s %d (opcode %#x) names %s %d, which the map does not hold%s", strings.ToLower(kind.String()), u.NodeID, u.Opcode, u.Kind, u.Value, c.tail("script-reference", ""))})
+				Text: c.say("editor.check.ref.missing", c.nodeKind(kind), u.NodeID, u.Opcode, c.x.word("editor.check.ref."+u.Kind.String()), u.Value, c.tail("script-reference", ""))})
 		}
 	}
 	groups := map[uint32]bool{}
@@ -512,12 +519,12 @@ func (c *mapCheck) scriptReference() []mapHit {
 			for p, tag := range n.Type {
 				if tag == 3 && !mapload.LateReference(c.model.Profile(), uint32(tag), n.Value[p]) && rosterSlotError(c.m, n.Value[p]) != nil {
 					out = append(out, mapHit{Kind: family.kind, Index: i,
-						Text: fmt.Sprintf("%s %d (opcode %#x) parameter %d names player %d, which the map does not hold%s", strings.ToLower(family.kind.String()), n.ID, n.Opcode, p, n.Value[p], c.tail("script-reference", ""))})
+						Text: c.say("editor.check.ref.player.param", c.nodeKind(family.kind), n.ID, n.Opcode, p, n.Value[p], c.tail("script-reference", ""))})
 				}
 				// A reserved value names a set of the party or a player, not a unit group.
 				if tag == scriptGroupParam && n.Value[p] != 0 && !groups[n.Value[p]] && !c.model.Profile().ReservedGroup(n.Value[p]) && !mapload.LateReference(c.model.Profile(), uint32(tag), n.Value[p]) {
 					out = append(out, mapHit{Kind: family.kind, Index: i,
-						Text: fmt.Sprintf("%s %d (opcode %#x) names group %d, which no unit holds%s", strings.ToLower(family.kind.String()), n.ID, n.Opcode, n.Value[p], c.tail("script-reference", ""))})
+						Text: c.say("editor.check.ref.group.empty", c.nodeKind(family.kind), n.ID, n.Opcode, n.Value[p], c.tail("script-reference", ""))})
 				}
 			}
 		}
@@ -539,7 +546,7 @@ func (c *mapCheck) unitOwner() []mapHit {
 	var out []mapHit
 	for i, u := range c.m.Units {
 		if err := rosterSlotError(c.m, u.Owner); err != nil {
-			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: "the unit's " + c.x.inLanguage(err).Error() + strings.ReplaceAll(c.tail("unit-owner", "; the mission does not place it"), "{unit}", fmt.Sprint(u.UnitID))})
+			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: c.say("editor.check.owner.unit", c.x.inLanguage(err).Error(), strings.ReplaceAll(c.tail("unit-owner", "editor.check.note.unitowner.default"), "{unit}", fmt.Sprint(u.UnitID)))})
 		}
 	}
 	return out
@@ -549,7 +556,7 @@ func (c *mapCheck) ownerSlot() []mapHit {
 	var out []mapHit
 	for i, o := range c.m.Objects {
 		if err := rosterSlotError(c.m, o.Field0E&0xffff); err != nil {
-			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true, Text: "the structure's " + c.x.inLanguage(err).Error() + c.tail("owner-slot", "")})
+			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true, Text: c.say("editor.check.owner.structure", c.x.inLanguage(err).Error(), c.tail("owner-slot", ""))})
 		}
 	}
 	return out
@@ -563,7 +570,7 @@ func (c *mapCheck) itemCode() []mapHit {
 	for i, r := range c.loot.Records {
 		for n, e := range r.Elements {
 			if err := c.x.checkItem(int64(e.ItemCode())); err != nil {
-				h := mapHit{Kind: lootKind(r), Index: i, Text: fmt.Sprintf("element %d: %v", n, err)}
+				h := mapHit{Kind: lootKind(r), Index: i, Text: c.say("editor.check.item.element", n, err)}
 				if r.Ground() {
 					h.Cell, h.HasCell = image.Pt(int(r.CellX()), int(r.CellY())), true
 				}
@@ -625,12 +632,12 @@ func (c *mapCheck) unitTerrain() []mapHit {
 		if ents[i].Domain.BlockedBy(c.plane[tested.Y*c.width()+tested.X]) {
 			if moved {
 				out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true,
-					Text: fmt.Sprintf(c.outcome("unit-terrain").Note, cell.X, cell.Y, tested.X, tested.Y)})
+					Text: c.say(c.outcome("unit-terrain").note, cell.X, cell.Y, tested.X, tested.Y)})
 				continue
 			}
-			text := fmt.Sprintf("the unit stands on cell %d,%d, which its movement class cannot enter", cell.X, cell.Y)
+			text := c.say("editor.check.unit.blocked", cell.X, cell.Y)
 			if admissionFor(c.model, ui.KindUnit, admitCheck).verdict(c.m, cell) == cellInRing {
-				text += "; the cell is in the border ring, and the game removes a unit placed there when the mission loads"
+				text += c.x.word("editor.check.unit.blocked.ring")
 			}
 			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true, Text: text})
 		}
@@ -656,7 +663,7 @@ func (c *mapCheck) structureOverlap() []mapHit {
 		if refused > prev {
 			o := c.m.Objects[i]
 			out = append(out, mapHit{Kind: ui.KindStructure, Index: i, Cell: image.Pt(int(o.X>>8), int(o.Y>>8)), HasCell: true,
-				Text: fmt.Sprintf("the structure's footprint takes %d cells an earlier structure took%s", refused-prev, c.tail("structure-overlap", ""))})
+				Text: c.say("editor.check.structure.overlap", refused-prev, c.tail("structure-overlap", ""))})
 		}
 		prev = refused
 	}
@@ -676,7 +683,7 @@ func (c *mapCheck) sackDuplicate() []mapHit {
 		}
 		if first, ok := seen[cell]; ok {
 			out = append(out, mapHit{Kind: ui.KindSack, Index: i, Cell: cell, HasCell: true,
-				Text: fmt.Sprintf("the sack shares cell %d,%d with sack %d; the world merges them into one", cell.X, cell.Y, first)})
+				Text: c.say("editor.check.sack.shared", cell.X, cell.Y, first)})
 			continue
 		}
 		seen[cell] = i
@@ -704,9 +711,9 @@ func (c *mapCheck) dropCell() []mapHit {
 		text := ""
 		switch {
 		case !c.inside(cell):
-			text = fmt.Sprintf("the drop cell %d,%d lies outside the %dx%d map", cell.X, cell.Y, c.width(), c.height())
+			text = c.say("editor.check.drop.outside", cell.X, cell.Y, c.width(), c.height())
 		case len(c.plane) == c.width()*c.height() && sim.DomainGround.BlockedBy(c.plane[cell.Y*c.width()+cell.X]):
-			text = fmt.Sprintf("the drop cell %d,%d is a cell the party cannot stand on", cell.X, cell.Y)
+			text = c.say("editor.check.drop.blocked", cell.X, cell.Y)
 		default:
 			continue
 		}
@@ -748,9 +755,9 @@ func (c *mapCheck) fallbackDrop(cells []mapload.Cell) []mapHit {
 		}
 	}
 	if len(cells) == 0 {
-		text := fmt.Sprintf("the map has no start point: the party lands on a random cell of %d to %d on each axis", low, high)
+		text := c.say("editor.check.drop.nostart", low, high)
 		if lost > 0 {
-			text += fmt.Sprintf(", and %d of its %d cells are outside the %dx%d map or blocked", lost, total, c.width(), c.height())
+			text += c.say("editor.check.drop.nostart.lost", lost, total, c.width(), c.height())
 		}
 		return []mapHit{{Text: text}}
 	}
@@ -758,10 +765,10 @@ func (c *mapCheck) fallbackDrop(cells []mapload.Cell) []mapHit {
 		return nil
 	}
 	if zero > 0 && zero < len(cells) {
-		return []mapHit{{Text: fmt.Sprintf("%d of the map's %d drop cells have a zero coordinate; the start picks one drop cell at random, and such a pick sends the party to a random cell of %d to %d on each axis: %d of its %d cells are outside the %dx%d map or blocked",
+		return []mapHit{{Text: c.say("editor.check.drop.zero",
 			zero, len(cells), low, high, lost, total, c.width(), c.height())}}
 	}
-	return []mapHit{{Text: fmt.Sprintf("no drop cell of the map is usable, and the party lands on a random cell of %d to %d on each axis: %d of its %d cells are outside the %dx%d map or blocked",
+	return []mapHit{{Text: c.say("editor.check.drop.unusable",
 		low, high, lost, total, c.width(), c.height())}}
 }
 
@@ -778,7 +785,21 @@ type stockOwnerRef struct {
 type stockCheck struct {
 	firstID                            uint32
 	leastOwners, mostOwners, mostPrior int
-	text                               string
+	note                               string
+}
+
+func (c *mapCheck) nodeKind(kind ui.RecordKind) string {
+	if kind == ui.KindCondition {
+		return c.x.word("editor.check.kind.condition")
+	}
+	return c.x.word("editor.check.kind.action")
+}
+
+func (c *mapCheck) playableText(r image.Rectangle) string {
+	if r.Empty() {
+		return c.x.word("editor.check.playable.none")
+	}
+	return ui.PlayableText(r)
 }
 
 func (c *mapCheck) stockLink() []mapHit {
@@ -819,9 +840,9 @@ func (c *mapCheck) stockLink() []mapHit {
 			case link == 0:
 				continue
 			case link > len(ids):
-				hit.Text = fmt.Sprintf("the unit's stock link %d names no type-8 record of the %d the map holds", link, len(ids))
+				hit.Text = c.say("editor.check.stock.nolink", link, len(ids))
 			case uint32(ids[link-1]) != o.id:
-				hit.Text = fmt.Sprintf("the unit's stock link %d names type-8 record %d, which belongs to unit id %d and not to this unit (id %d)",
+				hit.Text = c.say("editor.check.stock.otherlink",
 					link, link-1, ids[link-1], o.id)
 			default:
 				continue
@@ -835,7 +856,7 @@ func (c *mapCheck) stockLink() []mapHit {
 		for _, rule := range row.stockChecks {
 			count := counts[id]
 			if id >= rule.firstID && (count < rule.leastOwners || count > rule.mostOwners || prior[id] > rule.mostPrior) {
-				out = append(out, mapHit{Kind: row.stockKind, Index: i, Text: fmt.Sprintf(rule.text, display, count)})
+				out = append(out, mapHit{Kind: row.stockKind, Index: i, Text: c.say(rule.note, display, count)})
 				break
 			}
 		}
@@ -938,7 +959,7 @@ func (c *mapCheck) modDroppedCharacters(p *mod.MissionPages) []mapHit {
 	var out []mapHit
 	for _, name := range names {
 		if r, dropped := ModTextDropped(p.Pages[name].Bytes, selector); dropped {
-			out = append(out, mapHit{Text: fmt.Sprintf("mod %q: %s/%s holds the character %q (U+%04X), which this base cannot show; it is dropped from the page", p.ID, folder, name, r, r)})
+			out = append(out, mapHit{Text: c.say("editor.check.mod.dropped", p.ID, folder, name, r, r)})
 		}
 	}
 	return out

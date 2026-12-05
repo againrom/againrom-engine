@@ -24,6 +24,7 @@ import (
 	"againrom/pkg/render/text"
 	"againrom/pkg/render/textsmooth"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 type debugFontLine struct {
@@ -321,7 +322,7 @@ func TestReleaseDebugFontMapPickerFailureIsSmoothedAtWindowScale(t *testing.T) {
 	}
 	p := ui.NewPicker([]ui.PickerRow{{Text: row.Text()}})
 	debugFontWindowProof(t, a, "picker-failed-load", []debugFontLine{
-		{p.HeaderText(), 8, 8}, {p.RowText(0), 8, 40}, {"48x32", 308, 40}, {"3", 398, 40}, {"12", 428, 40},
+		{p.HeaderText(words.Book{}), 8, 8}, {p.RowText(0), 8, 40}, {"48x32", 308, 40}, {"3", 398, 40}, {"12", 428, 40},
 		{debugFontClippedLine(message), 8, 452},
 	})
 	t.Log("reachability: explicit -picker wiring, NEW GAME and Enter use the installed App's real loose-file loader; only map metadata names a missing file, no installed file is changed")

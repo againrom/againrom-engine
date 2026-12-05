@@ -9,6 +9,7 @@ import (
 
 	"againrom/pkg/render/textfit"
 	"againrom/pkg/sim"
+	"againrom/pkg/words"
 )
 
 func TestMalformedFlightContinuationFitsTheLoadFailureLine(t *testing.T) {
@@ -39,13 +40,13 @@ func TestMalformedFlightContinuationFitsTheLoadFailureLine(t *testing.T) {
 	}
 	name := strings.Repeat("s", refusalNameWidth)
 	for _, err := range reasons {
-		line := loadFailure(name, err)
+		line := loadFailure(words.Book{}, name, err)
 		if line != name+": malformed flight continuation" || len([]rune(line)) > pickerCols || clipRunes(line, pickerCols) != line || strings.Contains(line, "sim:") {
 			t.Fatal("flight LOAD reason leaked a prefix or was clipped", line)
 		}
 	}
 	unknown := errors.New("sim: unrelated decoder error")
-	if line := loadFailure(name, unknown); line != name+": "+unknown.Error() {
+	if line := loadFailure(words.Book{}, name, unknown); line != name+": "+unknown.Error() {
 		t.Fatal("unrelated LOAD reason changed", line)
 	}
 }
@@ -83,7 +84,7 @@ func TestMalformedTacticalContinuationFitsTheLoadFailureLine(t *testing.T) {
 		if err == nil {
 			t.Fatal("corrupt tactical form was accepted")
 		}
-		line := loadFailure(name, err)
+		line := loadFailure(words.Book{}, name, err)
 		if line != name+": malformed tactical continuation" || len([]rune(line)) > pickerCols || clipRunes(line, pickerCols) != line || strings.Contains(line, "sim:") {
 			t.Fatal("tactical LOAD reason leaked a prefix or was clipped", line)
 		}
@@ -126,7 +127,7 @@ func TestEveryRefusedVersionsMessageFitsTheLineTheWindowDraws(t *testing.T) {
 		}
 		refused++
 
-		line := loadFailure(name, err)
+		line := loadFailure(words.Book{}, name, err)
 		if !strings.HasPrefix(line, name+": ") {
 			t.Errorf("version %d: the line does not name the save: %q", v, line)
 		}
@@ -152,7 +153,7 @@ func TestEveryRefusedVersionsMessageFitsTheLineTheWindowDraws(t *testing.T) {
 // being the only thing standing between the player and a silent cut: if a
 // future refusal does not fit, the draw still says so.
 func TestARefusalTooLongForTheLineIsMarkedWhereItIsCut(t *testing.T) {
-	line := loadFailure(strings.Repeat("s", refusalNameWidth), errTooLongForTheLine)
+	line := loadFailure(words.Book{}, strings.Repeat("s", refusalNameWidth), errTooLongForTheLine)
 	if len([]rune(line)) <= pickerCols {
 		t.Fatal("the fixture fits the line; it cannot show a cut")
 	}

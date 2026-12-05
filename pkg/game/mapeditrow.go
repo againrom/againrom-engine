@@ -207,7 +207,7 @@ var editRows = map[alm.Format]*editRow{
 			ui.KindTrigger, ui.KindMessage, ui.KindAction, ui.KindCondition},
 		stockOwner: ui.KindUnit, stockKind: ui.KindStock, stockWord: "editor.stock.selectunit", stockMadeWord: "editor.stock.created",
 		stockChecks: []stockCheck{{firstID: 1, leastOwners: 1, mostOwners: 1, mostPrior: math.MaxInt,
-			text: "stock owner unit id %[1]d resolves to %[2]d placed units; its inventory has no unique actor"}},
+			note: "editor.check.stock.owner"}},
 		unitNoRowWord:    "editor.unit.nodef",
 		unitNoRowKeys:    []unitKeyField{unitKeyDef, unitKeyClass},
 		descriptionField: shortDescription,
@@ -253,18 +253,17 @@ var editRows = map[alm.Format]*editRow{
 		// stock is the type-11b entry of a Shop (R2-ENGINE-1325, R2-ENGINE-1288,
 		// R2-ENGINE-2092 to R2-ENGINE-2096, R2-ENGINE-2110).
 		outcomes: map[string]ruleOutcome{
-			"owner-slot": {Warn: true, Note: "; the game keeps the structure and logs a warning"},
-			"unit-owner": {Note: "; the game logs that it cannot resolve the player of unit {unit}, skips the unit and still loads the map"},
-			"unit-terrain": {Clamp: true, Note: "the unit stands at cell %d,%d in the border band; the game moves it to cell %d,%d, " +
-				"which its movement class cannot enter, and skips the unit"},
-			"structure-border": {Note: "; the game keeps a structure there, and the original editor's reader refuses it"},
+			"owner-slot":       {Warn: true, note: "editor.check.note.ownerslot"},
+			"unit-owner":       {note: "editor.check.note.unitowner"},
+			"unit-terrain":     {Clamp: true, note: "editor.check.note.unitterrain"},
+			"structure-border": {note: "editor.check.note.structureborder"},
 			// The win counter only action 4 raises is what sends victory;
 			// a defeat stays possible (R2-ENGINE-2133, Medium).
-			"victory": {Note: "no victory is sent; the map holds no action 4 node, the one action that raises the win counter, and a defeat can still be sent"},
+			"victory": {note: "editor.check.note.victory"},
 			// The load refuses neither a missing script object nor a
 			// structure over a held cell (R2-ENGINE-2287, R2-ENGINE-044).
-			"script-reference":  {Warn: true, Note: "; the game does not refuse the map, and a literal reference it cannot resolve can leave the node out of the compiled script (Medium)"},
-			"structure-overlap": {Note: "; the game does not refuse the map. A bridge (kind 33) keeps the cells before the first held cell; the later cells an earlier structure held stay with it and the others are kept by neither. The result for other kinds is not read"},
+			"script-reference":  {Warn: true, note: "editor.check.note.scriptref"},
+			"structure-overlap": {note: "editor.check.note.structureoverlap"},
 		},
 		scriptRefusal: "editor.map.secondscript",
 		centre:        0x80,
@@ -280,8 +279,8 @@ var editRows = map[alm.Format]*editRow{
 		fieldKinds: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindStock: true, ui.KindShopStock: true, ui.KindPlayer: true, ui.KindTrigger: true, ui.KindEnchantment: true},
 		stockOwner: ui.KindStructure, stockKind: ui.KindShopStock, stockWord: "editor.stock.selectshop", stockMadeWord: "editor.stock.createdshop",
 		stockChecks: []stockCheck{
-			{leastOwners: 1, mostOwners: math.MaxInt, mostPrior: math.MaxInt, text: "the stock entry names id %[1]d, which no Shop carries; the game ignores the entry and the file keeps it"},
-			{mostOwners: math.MaxInt, mostPrior: 0, text: "the stock entry repeats the id %[1]d of an earlier entry; the game reads the first entry only"},
+			{leastOwners: 1, mostOwners: math.MaxInt, mostPrior: math.MaxInt, note: "editor.check.stock.unowned"},
+			{mostOwners: math.MaxInt, mostPrior: 0, note: "editor.check.stock.repeat"},
 		},
 		unitNoRowWord:   "editor.unit.norow",
 		unitNoRowKeys:   []unitKeyField{unitKeyServer},

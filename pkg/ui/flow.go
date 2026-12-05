@@ -1058,13 +1058,13 @@ func (f *flow) choose() {
 	if f.chargenGate != nil {
 		if e := f.chargenGate(i); e != nil {
 			if !f.armChargen(e.Model, e.Begin, ScreenPicker) {
-				f.sayEngine("cannot generate a character for this row")
+				f.sayEngine(f.word("chargen.refuse.row"))
 			}
 			return
 		}
 	}
 	if f.load == nil {
-		f.sayEngine("cannot load maps: no loader configured")
+		f.sayEngine(f.word("picker.refuse.loader"))
 		f.picker.SetUnusable(i)
 		return
 	}

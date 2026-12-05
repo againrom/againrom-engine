@@ -3456,7 +3456,7 @@ func (a *App) AcceptChargenHero(female, mage bool) {
 		return
 	}
 	if !c.ChooseHero(female, mage) {
-		a.flow.sayEngine("cannot choose the hero this start names")
+		a.flow.sayEngine(a.flow.word("chargen.refuse.hero"))
 		return
 	}
 	if c.setup.PreCreate != nil {
@@ -3471,11 +3471,11 @@ func (a *App) AcceptChargenHero(female, mage bool) {
 func (a *App) confirmChargen(c *Chargen) {
 	result, ok := c.Result()
 	if !ok {
-		a.flow.sayEngine("cannot confirm: the spread is not legal")
+		a.flow.sayEngine(a.flow.word("chargen.refuse.spread"))
 		return
 	}
 	if a.flow.chargenBegin == nil {
-		a.flow.sayEngine("cannot begin: no callback configured")
+		a.flow.sayEngine(a.flow.word("chargen.refuse.begin"))
 		return
 	}
 	open, err := a.flow.chargenBegin(result)
@@ -3692,7 +3692,7 @@ func (a *App) playChargen(c *Chargen) {
 		if c.setup.Detailed != nil {
 			a.flow.sayInstall(c.setup.Detailed.EmptyName)
 		} else {
-			a.flow.sayEngine("cannot confirm: name is empty")
+			a.flow.sayEngine(a.flow.word("chargen.refuse.name"))
 		}
 		return
 	}
@@ -3700,17 +3700,17 @@ func (a *App) playChargen(c *Chargen) {
 		if c.setup.Detailed != nil {
 			a.flow.sayInstall(c.setup.Detailed.ReservedName)
 		} else {
-			a.flow.sayEngine("cannot confirm: reserved name")
+			a.flow.sayEngine(a.flow.word("chargen.refuse.reserved"))
 		}
 		return
 	}
 	result, ok := c.Result()
 	if !ok {
-		a.flow.sayEngine("cannot confirm: the spread is not legal")
+		a.flow.sayEngine(a.flow.word("chargen.refuse.spread"))
 		return
 	}
 	if a.flow.chargenBegin == nil {
-		a.flow.sayEngine("cannot begin: no callback configured")
+		a.flow.sayEngine(a.flow.word("chargen.refuse.begin"))
 		return
 	}
 	open, err := a.flow.chargenBegin(result)
@@ -4430,7 +4430,7 @@ func (a *App) loadHeader() string {
 func (a *App) drawPicker() {
 	a.hasMenu = false // the canvas no longer holds a composed menu frame
 	a.fillCanvas(pickerBackground)
-	a.printPicker(a.flow.picker, a.flow.picker.HeaderText(), a.flow.msg)
+	a.printPicker(a.flow.picker, a.flow.menuText(a.flow.picker.HeaderText(a.flow.words.Engine)), a.flow.msg)
 }
 
 func (a *App) printPicker(p *Picker, header, message string) {

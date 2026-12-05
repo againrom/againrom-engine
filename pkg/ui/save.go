@@ -10,6 +10,7 @@ import (
 	"againrom/pkg/render/frame"
 	"againrom/pkg/render/text"
 	"againrom/pkg/render/textfit"
+	"againrom/pkg/words"
 )
 
 // SaveGame is the legacy automatic-save seam. Applications configuring only
@@ -801,7 +802,7 @@ func (f *flow) loadChosen() {
 		return
 	}
 	if err != nil {
-		f.sayEngine(loadFailure(f.saves[i].Name, err))
+		f.sayEngine(loadFailure(f.words.Engine, f.saves[i].Name, err))
 	}
 }
 
@@ -873,11 +874,11 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 // who pressed the wrong row reads a sentence about a save and cannot tell which
 // one it is about. The line is clipped to pickerCols by the draw, which now
 // marks the cut.
-func loadFailure(name string, err error) string {
+func loadFailure(book words.Book, name string, err error) string {
 	reason := err.Error()
 	switch reason {
 	case "sim: malformed flight release run span", "sim: invalid flight release run":
-		reason = "malformed flight continuation"
+		reason = book.Text("load.failure.flight")
 	}
 	return name + ": " + reason
 }

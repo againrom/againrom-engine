@@ -67,8 +67,7 @@ func (c *mapCheck) victory() []mapHit {
 	if rowFor(c.model).winNodes(c.script) > 0 || len(armTriggers(c.script, scriptOpWin, false)) > 0 {
 		return nil
 	}
-	return []mapHit{{Text: "nothing wins this map: " + c.tail(ui.RuleVictory,
-		"it is endless; no trigger runs instant 4, the one action that wins a map")}}
+	return []mapHit{{Text: c.say("editor.check.victory", c.tail(ui.RuleVictory, "editor.check.note.victory.default"))}}
 }
 
 // mapSides counts the roster's sides: two players are on one side when each

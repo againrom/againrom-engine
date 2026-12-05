@@ -64,7 +64,6 @@ var CaseFoldAllowed = map[string]string{
 	"pkg/game/headlesspointer.go#headlessPointer":                 "reads an action token of a scenario pointer step",
 	"pkg/game/installtext.go#lineText.sectionKeys":                "deduplicates section keys inside a text payload",
 	"pkg/game/installtext.go#sectionSpan":                         "matches a section key inside a text payload",
-	"pkg/game/mapcheck.go#mapCheck.scriptReference":               "report text",
 	"pkg/game/mapeditorgraphrefs.go#externalMissionReference":     "reads the activation command of a scenario",
 	"pkg/game/mapeditormodtexts.go#languageLabel":                 "shows a language code in capitals on the texts page",
 	"pkg/game/mapinspection.go#MapInspector.Editor":               "orders map titles of an inspection list",

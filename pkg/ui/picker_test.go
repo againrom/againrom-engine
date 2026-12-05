@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/render/textfit"
+	"againrom/pkg/words"
 )
 
 const pickerTestRows = 38
@@ -607,11 +608,11 @@ func TestPickerHeaderText(t *testing.T) {
 
 	check := func(t *testing.T, p *Picker, what string) {
 		t.Helper()
-		got := p.HeaderText()
+		got := p.HeaderText(words.Book{})
 		if want := wantExtent(p); !strings.Contains(got, want) {
 			t.Fatalf("%s: header %q does not carry %q", what, got, want)
 		}
-		if !strings.Contains(got, pickerTitle) {
+		if !strings.Contains(got, words.Book{}.Text("picker.title")) {
 			t.Errorf("%s: header %q does not name the screen", what, got)
 		}
 		if n := utf8.RuneCountInString(got); n > pickerCols {
@@ -625,11 +626,11 @@ func TestPickerHeaderText(t *testing.T) {
 		// Top of the list: rows 1..25 of 38, and the total is what makes the
 		// difference between "a 25-row install" and "a 38-row list showing 25".
 		check(t, p, "at the top")
-		if got := p.HeaderText(); !strings.Contains(got, "of 38") {
+		if got := p.HeaderText(words.Book{}); !strings.Contains(got, "of 38") {
 			t.Fatalf("at the top: header %q does not state the total of 38", got)
 		}
-		if strings.Contains(p.HeaderText(), "1-38") {
-			t.Fatalf("at the top: header %q claims to be showing all 38 rows", p.HeaderText())
+		if strings.Contains(p.HeaderText(words.Book{}), "1-38") {
+			t.Fatalf("at the top: header %q claims to be showing all 38 rows", p.HeaderText(words.Book{}))
 		}
 
 		// Mid-scroll and at the bottom: the range tracks the window.
@@ -650,14 +651,14 @@ func TestPickerHeaderText(t *testing.T) {
 	t.Run("a list that fits reports its whole self", func(t *testing.T) {
 		p := NewPicker(pickerFixture(pickerVisible - 3))
 		check(t, p, "short list")
-		if got, want := p.HeaderText(), fmt.Sprintf("maps 1-%d of %d", pickerVisible-3, pickerVisible-3); !strings.Contains(got, want) {
+		if got, want := p.HeaderText(words.Book{}), fmt.Sprintf("maps 1-%d of %d", pickerVisible-3, pickerVisible-3); !strings.Contains(got, want) {
 			t.Fatalf("short list: header %q does not carry %q", got, want)
 		}
 	})
 
 	t.Run("an empty list reports no range", func(t *testing.T) {
 		p := NewPicker(nil)
-		got := p.HeaderText()
+		got := p.HeaderText(words.Book{})
 		if strings.Contains(got, "-") || strings.Contains(got, " of ") {
 			t.Fatalf("empty list: header %q reports a range over no rows", got)
 		}

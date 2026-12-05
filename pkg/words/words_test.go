@@ -43,7 +43,10 @@ var laterIDs = map[string]bool{"keys.action.bind-item": true, "keys.action.bind-
 	"load.window.title": true, "load.window.subtitle": true, "load.window.confirm": true,
 	"mapchoice.title": true, "mapchoice.ok": true, "mapchoice.cancel": true,
 	"mapchoice.level": true, "mapchoice.empty": true, "session.return": true,
-	"quick.save_failed": true, "quick.load_done": true, "quick.load_failed": true}
+	"quick.save_failed": true, "quick.load_done": true, "quick.load_failed": true,
+	"picker.title": true, "picker.help": true, "picker.none": true, "picker.extent": true, "picker.refuse.loader": true,
+	"chargen.refuse.hero": true, "chargen.refuse.spread": true, "chargen.refuse.begin": true, "chargen.refuse.name": true,
+	"chargen.refuse.reserved": true, "chargen.refuse.row": true, "load.failure.flight": true}
 
 func TestTablesEqualTheReplacedWords(t *testing.T) {
 	f, err := os.Open(filepath.Join("testdata", "replaced.tsv"))
@@ -228,6 +231,12 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					sel, ok := n.Fun.(*ast.SelectorExpr)
 					if ok && sel.Sel.Name == "modGone" && len(n.Args) >= 1 {
 						args = append(args, n.Args[0])
+					}
+					if ok && sel.Sel.Name == "say" && len(n.Args) >= 1 {
+						args = append(args, n.Args[0])
+					}
+					if ok && sel.Sel.Name == "tail" && len(n.Args) == 2 {
+						args = append(args, n.Args[1])
 					}
 					if ok && len(n.Args) == 1 && (sel.Sel.Name == "Text" || sel.Sel.Name == "word" || sel.Sel.Name == "plainWord" || sel.Sel.Name == "menuWord" || sel.Sel.Name == "goldWord") {
 						args = append(args, n.Args[0])
