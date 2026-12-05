@@ -80,6 +80,7 @@ func travelKilledCompanion130(t *testing.T, f *FrontEnd, app *ui.App) {
 	t.Helper()
 	won := f.live.world
 	winCompanion130(t, f, app)
+	roadOfPointsToMission(t, f, app, 130, 1)
 	if app.Screen() != ui.ScreenMap || f.liveMission != 130 || f.live == nil || f.live.world == won ||
 		f.live.world.Outcome() != sim.OutcomeUndecided || f.Town.Done(130) {
 		t.Fatal("Victory did not open mission 130 again", app.Screen(), f.liveMission, f.Town.Done(130))

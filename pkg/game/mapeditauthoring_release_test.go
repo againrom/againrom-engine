@@ -154,7 +154,10 @@ func authoredRecordsMod(t *testing.T, arm string) (string, uint16) {
 	refusal := tool("add_record", map[string]any{"kind": "Unit", "x": 25, "y": 20,
 		"values": map[string]any{"identity": classIdentity(t, x, int64(class))}})
 	e.CloseMCP()
-	if !refusal.IsError || !strings.Contains(fmt.Sprint(refusal), "border ring") || !bytes.Equal(before, e.Document().SourceBytes) {
+	// The refusal reads in the install's language: the words table's own
+	// text between the cell and the playable area.
+	ringText := strings.SplitN(strings.SplitN(x.word("editor.err.cell.ring"), "%d,%d ", 2)[1], "%s", 2)[0]
+	if !refusal.IsError || !strings.Contains(fmt.Sprint(refusal), ringText) || !bytes.Equal(before, e.Document().SourceBytes) {
 		t.Fatalf("ring placement changed the map or did not explain the refusal: %+v", refusal)
 	}
 	wantSaved, err := alm.SaveForm(before)

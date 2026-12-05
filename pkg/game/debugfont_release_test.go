@@ -20,16 +20,32 @@ import (
 
 	"againrom/internal/firstgame"
 	"againrom/internal/witness"
+	"againrom/pkg/formats/textinput"
 	"againrom/pkg/render/frame"
 	"againrom/pkg/render/text"
 	"againrom/pkg/render/textsmooth"
 	"againrom/pkg/ui"
-	"againrom/pkg/words"
 )
 
 type debugFontLine struct {
 	text string
 	x, y int
+}
+
+// debugFontInstallBytes is a list header as the map list hands it to the debug
+// face: the install's own bytes, '?' for a rune the install cannot spell. The
+// debug face has glyphs for runes below 256 only, so an install byte that is
+// not valid UTF-8 keeps its cell and paints nothing.
+func debugFontInstallBytes(f *FrontEnd, s string) string {
+	var out []byte
+	for _, r := range s {
+		b, ok := textinput.EncodeRune(r, f.textSelector())
+		if !ok {
+			b = '?'
+		}
+		out = append(out, b)
+	}
+	return string(out)
 }
 
 func debugFontClippedLine(s string) string {
@@ -322,7 +338,7 @@ func TestReleaseDebugFontMapPickerFailureIsSmoothedAtWindowScale(t *testing.T) {
 	}
 	p := ui.NewPicker([]ui.PickerRow{{Text: row.Text()}})
 	debugFontWindowProof(t, a, "picker-failed-load", []debugFontLine{
-		{p.HeaderText(words.Book{}), 8, 8}, {p.RowText(0), 8, 40}, {"48x32", 308, 40}, {"3", 398, 40}, {"12", 428, 40},
+		{debugFontInstallBytes(f, p.HeaderText(f.Words.Engine)), 8, 8}, {p.RowText(0), 8, 40}, {"48x32", 308, 40}, {"3", 398, 40}, {"12", 428, 40},
 		{debugFontClippedLine(message), 8, 452},
 	})
 	t.Log("reachability: explicit -picker wiring, NEW GAME and Enter use the installed App's real loose-file loader; only map metadata names a missing file, no installed file is changed")

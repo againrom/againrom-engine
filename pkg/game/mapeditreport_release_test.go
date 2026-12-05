@@ -163,7 +163,7 @@ func TestReleaseMapEditorRefusesASaveThatLeavesAScriptDangling(t *testing.T) {
 	}
 	found := false
 	for _, f := range refused.Findings {
-		found = found || f.Error && f.Rule == "script-reference" && strings.Contains(f.Text, "unit "+strconv.Itoa(int(id)))
+		found = found || f.Error && f.Rule == "script-reference" && strings.Contains(f.Text, x.word("editor.check.ref.unit")+" "+strconv.Itoa(int(id)))
 	}
 	if _, statErr := os.Stat(target); statErr == nil || !found {
 		t.Fatalf("file written %v, finding for unit %d %v: %+v", statErr == nil, id, found, refused.Findings)

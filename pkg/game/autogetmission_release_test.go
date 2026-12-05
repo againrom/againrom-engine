@@ -280,6 +280,7 @@ func TestReleaseOwnerMissionTwentyEndSAVTravelsToMissionTwenty(t *testing.T) {
 	}
 	won := g.live.world
 	autoGetVictory(t, g, gapp, 256, "owner mission 20")
+	roadOfPointsToMission(t, g, gapp, 20, 1)
 	if gapp.Screen() != ui.ScreenMap || g.liveMission != 20 || g.live == nil || g.live.world == won ||
 		g.live.world.Outcome() != sim.OutcomeUndecided {
 		t.Fatalf("Victory left screen %s at mission %d; want mission 20 opened again", gapp.Screen(), g.liveMission)

@@ -10,12 +10,20 @@ import (
 // roadToMission follows the road to mission to its end, which opens it.
 func roadToMission(t *testing.T, f *FrontEnd, app *ui.App, mission int) {
 	t.Helper()
+	roadOfPointsToMission(t, f, app, mission, 2)
+}
+
+// roadOfPointsToMission follows the road to mission, which holds at least
+// points points, to its end. A party sent back to the map point it stands on
+// has a road of one point.
+func roadOfPointsToMission(t *testing.T, f *FrontEnd, app *ui.App, mission, points int) {
+	t.Helper()
 	if app.Screen() != ui.ScreenTown {
 		t.Fatalf("after the win the screen is %s, want the world map on the town screen", app.Screen())
 	}
 	s := f.TownScreen().(*townScreen)
 	v := s.WorldMapView()
-	if !s.AtWorldMap() || v.Selected < 0 || v.Missions[v.Selected].Number != mission || len(v.Route) < 2 {
+	if !s.AtWorldMap() || v.Selected < 0 || v.Missions[v.Selected].Number != mission || len(v.Route) < points {
 		t.Fatalf("world map: at map %v, selected %d, road of %d points, want a road to mission %d", s.AtWorldMap(), v.Selected, len(v.Route), mission)
 	}
 	for i := 0; i < 4000 && app.Screen() == ui.ScreenTown; i++ {
