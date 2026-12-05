@@ -442,6 +442,11 @@ func showsText(condition bool, opcode uint32, types [10]uint32, slot int) bool {
 	return !condition && opcode == 2 && slot == 0 && types[slot] == mapload.ScriptInt
 }
 
+// scriptKindIn is the kind of a node parameter in the vocabulary of p.
+func scriptKindIn(p scriptprofile.Profile, condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
+	return kindRuleBodies[scriptprofile.VocabularyOf(p.Ops).Kinds].parameterKind(condition, opcode, types, slot)
+}
+
 func scriptParameterKind(condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
 	if slot == 0 && scriptprofile.AddressesGlobal(condition, opcode) {
 		return ui.ScriptGlobalParameter
@@ -506,33 +511,22 @@ func scriptCoordinateAllowed(view *alm.Map, p scriptprofile.Profile, k mapedit.K
 // Heroes is ordered through a new command Group of the heroes. A count, a stop
 // and the other group nodes still take both.
 func scriptGroupOrderAllowed(p scriptprofile.Profile, condition bool, opcode uint32, types, values [10]uint32) error {
-	if row, ok := scriptprofile.GroupRow(p.Ops); condition || !ok || row.ID != opcode {
-		return nil
-	}
-	if slot, ok := groupOrderSlot(types); ok && !p.OrderGroup(values[slot]) {
-		return wordErr("editor.err.groupordervalue", values[slot])
-	}
-	return nil
-}
-
-// groupOrderSlot is the first group slot of a group command's types.
-func groupOrderSlot(types [10]uint32) (int, bool) {
-	for slot, t := range types {
-		if t == mapload.ScriptGroup {
-			return slot, true
+	if row, ok := scriptprofile.OpRow(p.Ops, condition, opcode); ok {
+		if slot, ok := row.OrderSlot(types); ok && !p.OrderGroup(values[slot]) {
+			return wordErr("editor.err.groupordervalue", values[slot])
 		}
 	}
-	return 0, false
+	return nil
 }
 
 // scriptGroupOrderSlot reports that slot of a node is the group a group
 // command orders, the slot scriptGroupOrderAllowed holds.
 func scriptGroupOrderSlot(p scriptprofile.Profile, condition bool, opcode uint32, types [10]uint32, slot int) bool {
-	row, ok := scriptprofile.GroupRow(p.Ops)
-	if condition || !ok || row.ID != opcode {
+	row, ok := scriptprofile.OpRow(p.Ops, condition, opcode)
+	if !ok {
 		return false
 	}
-	at, found := groupOrderSlot(types)
+	at, found := row.OrderSlot(types)
 	return found && at == slot
 }
 

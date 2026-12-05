@@ -251,20 +251,24 @@ func (x *MapInspector) CheckMap(model *mapedit.Editor, source string) ([]ui.Insp
 // editor's report share. A map the editor's model cannot open is one
 // mission-build error.
 func (x *MapInspector) CheckModMap(m mod.Mission, source string) []ui.InspectionFinding {
+	return x.checkModMap(m, source, nil)
+}
+
+func (x *MapInspector) checkModMap(m mod.Mission, source string, w *editorWorkspaceState) []ui.InspectionFinding {
 	model, err := mapedit.New(m.MapBytes)
 	if err != nil {
 		return []ui.InspectionFinding{{Error: true, Rule: ruleMapDecode, Text: err.Error()}}
 	}
-	return x.reportNamed(model, source, m.Map, m.HeldPages(), x.modMapGlobals(m))
+	return x.reportNamed(model, source, m.Map, m.HeldPages(), x.modMapGlobals(m, w))
 }
 
 // report answers the findings for the map the model holds, a failed check being
 // one error of the rule that names where it stopped. The pages' mission row
 // names the mod whose globals the global rule reads, as CheckModMap reads them.
-func (x *MapInspector) report(model *mapedit.Editor, source string, pages *mod.MissionPages) []ui.InspectionFinding {
+func (x *MapInspector) report(model *mapedit.Editor, source string, pages *mod.MissionPages, w *editorWorkspaceState) []ui.InspectionFinding {
 	var globals *modMapGlobals
 	if pages != nil {
-		globals = x.modMapGlobals(pages.Entry)
+		globals = x.modMapGlobals(pages.Entry, w)
 	}
 	return x.reportNamed(model, source, "", pages, globals)
 }
@@ -873,7 +877,7 @@ func (s *mapInspectionEdits) Report() []ui.InspectionFinding {
 	if s.reported != nil && bytes.Equal(s.reportedFor, b) && s.reportedTexts == stamp {
 		return s.reported
 	}
-	rows := s.inspector.report(s.model, s.source, s.currentPages())
+	rows := s.inspector.report(s.model, s.source, s.currentPages(), s.workspace)
 	s.reported, s.reportedFor, s.reportedTexts = rows, append([]byte(nil), b...), stamp
 	return rows
 }

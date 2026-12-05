@@ -104,7 +104,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		add(ui.ScriptPropertyParameter, p.selector, -1, x.inspectionUTF8(x.word(p.word)), "", 0)
 	}
 	if x.mod != nil {
-		for _, g := range x.modGlobalList() {
+		for _, g := range x.modGlobalList(w) {
 			add(ui.ScriptGlobalParameter, uint32(g.ID), -1, x.inspectionUTF8(g.Name), "", 0)
 		}
 		out[ui.ScriptGlobalParameter] = append(out[ui.ScriptGlobalParameter], ui.InspectionScriptTarget{Record: -1, Name: x.inspectionUTF8(x.word("editor.param.newglobal")), NewChoice: ui.NewGlobalChoice})
@@ -184,7 +184,7 @@ func scriptParameterChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.Inspec
 	}
 	n := scriptNodes(*a.script, k)[a.index]
 	var out []ui.InspectionChoice
-	kind := scriptParameterKind(k == mapedit.KindCondition, n.Opcode, n.Type, slot)
+	kind := scriptKindIn(s.model.Profile(), k == mapedit.KindCondition, n.Opcode, n.Type, slot)
 	current, found := int64(int32(n.Value[slot])), false
 	order := s.model != nil && scriptGroupOrderSlot(s.model.Profile(), k == mapedit.KindCondition, n.Opcode, n.Type, slot)
 	for _, target := range s.scriptTargets[kind] {

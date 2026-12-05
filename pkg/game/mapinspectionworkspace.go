@@ -79,7 +79,7 @@ func (s *mapInspectionEdits) defaultGuestRoute(p *editorPackageSpec) {
 	if x.archives == nil || x.archives.Containers == nil {
 		return
 	}
-	if c, err := LoadCampaign(x.archives.Containers); err == nil {
+	if c, err := x.loadCampaign(); err == nil {
 		if m, err := testPlayGuest(c, x.archives.Containers); err == nil {
 			p.Number = m.Number
 			p.After, p.Guest, p.Chapter = m.After, m.Guest, m.Chapter

@@ -189,7 +189,7 @@ func scriptCatalog(limits scriptprofile.Profile) ui.InspectionScriptCatalog {
 	commands, _ := scriptprofile.OpRow(limits.Ops, false, mapload.ScriptGroupCommand)
 	return ui.InspectionScriptCatalog{Checks: family(true), Actions: family(false), GroupCommands: commands.Values(),
 		ParameterKind: func(condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
-			return kindRuleBodies[scriptprofile.VocabularyOf(limits.Ops).Kinds].parameterKind(condition, opcode, types, slot)
+			return scriptKindIn(limits, condition, opcode, types, slot)
 		},
 		Signature: func(condition bool, opcode, command uint32) ([10]ui.InspectionScriptSlot, bool) {
 			sig, ok := mapload.ScriptSignatureIn(limits.Ops, condition, opcode, command)

@@ -166,6 +166,21 @@ func (o Op) Variant(value uint32) (Variant, bool) {
 	return Variant{}, false
 }
 
+const groupSlotType = 2
+
+// OrderSlot is the first group slot of types when o is the group command row.
+func (o Op) OrderSlot(types [10]uint32) (int, bool) {
+	if !o.Grouped {
+		return 0, false
+	}
+	for slot, t := range types {
+		if t == groupSlotType {
+			return slot, true
+		}
+	}
+	return 0, false
+}
+
 // Values are the variants' first-parameter values, in order.
 func (o Op) Values() []uint32 {
 	var out []uint32

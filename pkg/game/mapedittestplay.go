@@ -155,7 +155,7 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 		// The game loads the test mod through the same rule table; an error there
 		// would refuse the mod before the mission opens.
 		address, _ := MissionMap(m.Number)
-		if rows := x.CheckModMap(m, address); hasError(rows) {
+		if rows := x.checkModMap(m, address, ws); hasError(rows) {
 			return "", s.loaderRefusal(rows)
 		}
 	}
@@ -276,7 +276,7 @@ func (x *MapInspector) testPlayGuestMission() (mod.Mission, error) {
 	if x.archives == nil {
 		return mod.Mission{}, wordErr("editor.err.noinstall")
 	}
-	c, err := LoadCampaign(x.archives.Containers)
+	c, err := x.loadCampaign()
 	if err != nil {
 		return mod.Mission{}, err
 	}
@@ -491,7 +491,7 @@ func (s *mapInspectionEdits) testPlayFirstLink(after int) int {
 	if !slices.ContainsFunc(w.Project.Missions, func(m mod.Mission) bool { return !m.Off && m.Number == after }) {
 		return after
 	}
-	c, err := LoadCampaign(x.archives.Containers)
+	c, err := x.loadCampaign()
 	if err != nil {
 		return after
 	}
@@ -693,12 +693,11 @@ var testMissionPlans = map[string]func(x *MapInspector, source string) (mod.Miss
 		return x.testPlayGuestMission()
 	},
 	mod.MissionReplace: func(x *MapInspector, source string) (mod.Mission, error) {
-		rules := campaignOf(x.archives.Game())
-		c, err := rules.loadCampaign(x.archives.Containers)
+		c, err := x.loadCampaign()
 		if err != nil {
 			return mod.Mission{}, err
 		}
-		held := rules.missionNumbers(c, x.archives.Containers)
+		held := campaignOf(x.installGame()).missionNumbers(c, x.archives.Containers)
 		number := sourceMission(source)
 		if !slices.Contains(held.Main, number) && !slices.Contains(held.Side, number) && !slices.Contains(held.Offered, number) {
 			if len(held.Main) == 0 {

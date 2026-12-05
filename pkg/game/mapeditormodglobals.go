@@ -273,20 +273,18 @@ func (s *mapInspectionEdits) editGlobal(d *mod.GlobalData, i int, field, value s
 	return nil
 }
 
-// modGlobalList is the globals the open mod declares, the project's drafts
-// over its folder's file; nil outside a mod.
-func (x *MapInspector) modGlobalList() []mod.Global {
-	m := x.mod
-	if m == nil {
+// modGlobalList is the globals the open mod declares in the draft of w.
+func (x *MapInspector) modGlobalList(w *editorWorkspaceState) []mod.Global {
+	if x.mod == nil {
 		return nil
 	}
-	if m.loaded != nil {
-		return m.loaded.Data.Globals.Of(m.id)
+	var d *editorModDocument
+	if w != nil {
+		d = w.Project
 	}
-	if src, err := modDataFile(m.dir, mod.GlobalsFile); err == nil && src != nil {
-		if d, err := mod.ParseGlobals(m.id, mod.GlobalsFile, src); err == nil {
-			return d.Globals
-		}
+	held, err := x.heldRows(d, nil, mod.GlobalsFile)
+	if err != nil {
+		return nil
 	}
-	return nil
+	return held.Globals.Globals
 }

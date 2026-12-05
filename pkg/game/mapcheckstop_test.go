@@ -22,7 +22,7 @@ func TestMapReportNamesAMisnamedTextFile(t *testing.T) {
 		}
 		x := checkInspector()
 		m := built(t, cleanOptions(), nil, nil)
-		rows := x.report(m, source, x.editorPages(source))
+		rows := x.report(m, source, x.editorPages(source), nil)
 		if len(rows) != 1 || !rows[0].Error || rows[0].Rule != ruleTextsFolder || rows[0].Kind != "" || !strings.Contains(rows[0].Text, name) {
 			t.Fatalf("%s: %+v", name, rows)
 		}
@@ -32,7 +32,7 @@ func TestMapReportNamesAMisnamedTextFile(t *testing.T) {
 	}
 	x := checkInspector()
 	m := built(t, cleanOptions(), nil, nil)
-	if rows := x.report(m, source, x.editorPages(source)); len(rows) != 0 {
+	if rows := x.report(m, source, x.editorPages(source), nil); len(rows) != 0 {
 		t.Fatalf("an empty texts folder reports %+v", rows)
 	}
 }

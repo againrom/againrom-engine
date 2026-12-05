@@ -539,7 +539,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	}
 	address, _ := MissionMap(m.Number)
 	if m.Map != "" {
-		if rows := x.CheckModMap(m, address); hasError(rows) {
+		if rows := x.checkModMap(m, address, s.workspace); hasError(rows) {
 			return "", s.loaderRefusal(rows)
 		}
 	}

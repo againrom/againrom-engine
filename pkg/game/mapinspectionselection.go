@@ -518,6 +518,9 @@ func (s *mapInspectionEdits) DeleteRecords(refs []ui.RecordRef) (_ ui.SelectionE
 		for _, ref := range order {
 			k, err := selectionKind(ref.Kind)
 			if err == nil {
+				err = s.deleteGate(ref.Kind)
+			}
+			if err == nil {
 				err = deleteRecord(m, k, ref.Index)
 			}
 			if err != nil {

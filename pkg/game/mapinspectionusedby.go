@@ -28,7 +28,7 @@ func inspectScriptUses(d *ui.InspectionDocument) {
 				}
 			}
 			for slot, value := range n.Values {
-				kind := scriptParameterKind(family.condition, n.Opcode, n.Types, slot)
+				kind := scriptKindIn(m.Profile(), family.condition, n.Opcode, n.Types, slot)
 				if target := m.OpenTarget(kind, value); target != nil {
 					target.Uses = append(target.Uses, ui.InspectionScriptUse{Node: n.Record, Slot: slot, Triggers: triggers})
 				}

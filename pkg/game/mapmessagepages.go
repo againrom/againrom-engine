@@ -770,7 +770,7 @@ func (s *mapInspectionEdits) pointedMessage(owner ui.InspectionMessageOwner, n u
 				}
 				node.Opcode, node.Types, node.Values = sc.Actions[i].Opcode, sc.Actions[i].Type, sc.Actions[i].Value
 			}
-			if scriptParameterKind(false, node.Opcode, node.Types, 0) != ui.ScriptMessageParameter {
+			if scriptKindIn(s.model.Profile(), false, node.Opcode, node.Types, 0) != ui.ScriptMessageParameter {
 				return false, wordErr("editor.message.unavailable")
 			}
 			node.Keep, node.Values[0] = false, n
@@ -778,7 +778,7 @@ func (s *mapInspectionEdits) pointedMessage(owner ui.InspectionMessageOwner, n u
 			if err := writeWizardTrigger(next, plan); err != nil {
 				return false, err
 			}
-		} else if k != mapedit.KindAction || index < 0 || index >= len(sc.Actions) || key != "value0" || scriptParameterKind(false, sc.Actions[index].Opcode, sc.Actions[index].Type, 0) != ui.ScriptMessageParameter {
+		} else if k != mapedit.KindAction || index < 0 || index >= len(sc.Actions) || key != "value0" || scriptKindIn(s.model.Profile(), false, sc.Actions[index].Opcode, sc.Actions[index].Type, 0) != ui.ScriptMessageParameter {
 			return false, wordErr("editor.message.unavailable")
 		} else if _, err := s.setFieldOn(next, kind, k, index, key, int64(n)); err != nil {
 			return false, err

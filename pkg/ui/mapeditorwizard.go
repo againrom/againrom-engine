@@ -221,8 +221,13 @@ func opItems(rows []scriptprofile.Op) []wizItem {
 				}
 				pins, follows := formPins(op, c, slots)
 				params := slotParams(slots, int64(c), preset, pins, follows)
+				var types [10]uint32
+				for k, slot := range slots {
+					types[k] = slot.Type
+				}
+				at, ordered := op.OrderSlot(types)
 				for k := range params {
-					params[k].order = op.Grouped && params[k].kind == wpGroup
+					params[k].order = ordered && params[k].kind == wpGroup && params[k].inNode && params[k].at == at+1
 				}
 				it := wizItem{
 					pins: pins, follows: follows,

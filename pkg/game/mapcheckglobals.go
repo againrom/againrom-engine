@@ -19,18 +19,19 @@ type modMapGlobals struct {
 	dialogues map[string][]byte
 }
 
-// modMapGlobals is the global rule's view of mission m, nil when the
-// inspector's table does not run m's mod and so cannot say what it
-// declares; the launch and the staged package's admission run it then.
-func (x *MapInspector) modMapGlobals(m mod.Mission) *modMapGlobals {
-	if x == nil || x.table == nil || m.Mod == "" {
+// modMapGlobals is the global rule's view of mission m: the draft of w for the
+// open mod, else the table's; nil when neither can say.
+func (x *MapInspector) modMapGlobals(m mod.Mission, w *editorWorkspaceState) *modMapGlobals {
+	if x == nil || m.Mod == "" {
 		return nil
 	}
-	mods := x.table.Mods
-	if !slices.ContainsFunc(mods.Set.Mods, func(e mod.SetEntry) bool { return e.ID == m.Mod }) {
+	if w != nil && x.mod != nil && x.mod.id == m.Mod {
+		return &modMapGlobals{mod: m.Mod, declared: mod.GlobalData{Globals: x.modGlobalList(w)}, dialogues: m.DialogueFiles}
+	}
+	if x.table == nil || !slices.ContainsFunc(x.table.Mods.Set.Mods, func(e mod.SetEntry) bool { return e.ID == m.Mod }) {
 		return nil
 	}
-	return &modMapGlobals{mod: m.Mod, declared: mods.Globals, dialogues: m.DialogueFiles}
+	return &modMapGlobals{mod: m.Mod, declared: x.table.Mods.Globals, dialogues: m.DialogueFiles}
 }
 
 // globalUse is one place a script names a global: a trigger (Trigger >= 0)

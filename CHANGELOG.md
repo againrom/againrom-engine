@@ -42,6 +42,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] The map editor now knows a global added in the mod window before the mod is saved: the script choices offer it and the map check no longer calls it undeclared.
 - [BASE] Mods: a dialogue page can name a voice, a WAV file of the mod's files folder; a mission report plays each page's voice in the tavern or inn and shows the NPC who hands the mission out, and the map editor's Dialog window picks a line's voice by name.
 - [BASE] A creature entry whose damage type is 4 or above now ignores its damage columns, as the originals do: in the first game it keeps the base damage of 1 and spread of 1, in the second game it deals no damage.
 - [BASE] Map editor: pressing E on a unit card opened by a map click now switches the window to the mode your profile chose and focuses its first field; before, the card stayed a card with no field to edit.

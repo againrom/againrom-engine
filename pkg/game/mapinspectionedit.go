@@ -186,7 +186,7 @@ func (s *mapInspectionEdits) keptDocument(m *mapedit.Editor) (*ui.InspectionDocu
 	if x.archives != nil {
 		in.language = x.archives.Base.Profile.Language
 	}
-	globals := x.modGlobalList()
+	globals := x.modGlobalList(w)
 	var labels map[uint32]string
 	if w != nil {
 		labels = w.Labels
@@ -406,8 +406,8 @@ func (s *mapInspectionEdits) Clone(kind ui.RecordKind, index int, cell image.Poi
 // Delete removes the record as one edit; a Scenery record, a map object, goes
 // as deleteScenery clears it.
 func (s *mapInspectionEdits) Delete(kind ui.RecordKind, index int) (_ *ui.InspectionDocument, said error) {
-	if !s.row().deletes.has(kind) {
-		return nil, s.refuse()
+	if err := s.deleteGate(kind); err != nil {
+		return nil, err
 	}
 	defer s.worded(&said)
 	if kind == ui.KindScenery {
@@ -421,6 +421,13 @@ func (s *mapInspectionEdits) Delete(kind ui.RecordKind, index int) (_ *ui.Inspec
 		err := deleteRecord(m, k, index)
 		return err == nil, err
 	})
+}
+
+func (s *mapInspectionEdits) deleteGate(kind ui.RecordKind) error {
+	if !s.row().deletes.has(kind) {
+		return s.refuse()
+	}
+	return nil
 }
 
 // deleteRecord removes record index of kind k as one history entry: a record
@@ -750,7 +757,7 @@ func (s *mapInspectionEdits) SetField(kind ui.RecordKind, index int, key string,
 	defer s.worded(&said)
 	if hosted {
 		if view, err := s.model.Map(); err == nil {
-			if sc, err := view.Script(); err == nil && index >= 0 && index < len(sc.Actions) && scriptParameterKind(false, sc.Actions[index].Opcode, sc.Actions[index].Type, 0) == param {
+			if sc, err := view.Script(); err == nil && index >= 0 && index < len(sc.Actions) && scriptKindIn(s.model.Profile(), false, sc.Actions[index].Opcode, sc.Actions[index].Type, 0) == param {
 				return create(s, ui.InspectionMessageOwner{Kind: kind, Index: index, Key: key})
 			}
 		}

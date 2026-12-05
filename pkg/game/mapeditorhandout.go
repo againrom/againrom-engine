@@ -211,7 +211,7 @@ func (s *mapInspectionEdits) offerConditions(prefix string, table town.OfferTabl
 // picked, the comparison by word and the value.
 func (s *mapInspectionEdits) offerGlobalFields(prefix string, r town.OfferRow) []ui.InspectionField {
 	x := s.inspector
-	declared := x.modGlobalList()
+	declared := x.modGlobalList(s.workspace)
 	if len(declared) == 0 && !r.Global.Set() {
 		return nil
 	}
@@ -243,7 +243,7 @@ func (s *mapInspectionEdits) editOfferGlobal(r town.OfferRow, key, value string)
 	switch {
 	case key == "global" && err == nil && n == 0:
 		r.Global = town.OfferGlobal{}
-	case key == "global" && err == nil && x.mod != nil && slices.ContainsFunc(x.modGlobalList(), func(g mod.Global) bool { return int64(g.ID) == n }):
+	case key == "global" && err == nil && x.mod != nil && slices.ContainsFunc(x.modGlobalList(s.workspace), func(g mod.Global) bool { return int64(g.ID) == n }):
 		r.Global.Mod, r.Global.ID = x.mod.id, int32(n)
 	case key == "global" || !r.Global.Set():
 		return r, errors.New(x.word("editor.handout.global.err"))

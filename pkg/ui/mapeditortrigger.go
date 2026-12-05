@@ -348,6 +348,15 @@ func (e *MapEditor) groupCommandNode(condition bool, opcode uint32) bool {
 	return ok && op.Grouped
 }
 
+func (e *MapEditor) orderSlot(condition bool, opcode uint32, types [10]uint32) int {
+	if op, ok := scriptprofile.OpRow(e.doc.Script.Profile().Ops, condition, opcode); ok {
+		if slot, ok := op.OrderSlot(types); ok {
+			return slot
+		}
+	}
+	return -1
+}
+
 // nodeParams are a node's parameters by meaning, one "label value" text each.
 func (e *MapEditor) nodeParams(condition bool, opcode uint32, types, values [10]uint32) []string {
 	var out []string
@@ -634,7 +643,7 @@ func (e *MapEditor) nodeFields(v scriptView, types [10]uint32, opcode, command u
 		case objectParameter(kind), kind >= ScriptSpellParameter && kind <= ScriptPropertyParameter:
 			f.Choices = e.parameterChoices(kind, f.Value)
 		}
-		if t == scriptGroup && e.groupCommandNode(v.condition, opcode) {
+		if order := e.orderSlot(v.condition, opcode, types); order == s && t == scriptGroup {
 			f.Choices = slices.DeleteFunc(f.Choices, func(c InspectionChoice) bool {
 				return c.Value != f.Value && !e.doc.Script.Profile().OrderGroup(uint32(c.Value))
 			})

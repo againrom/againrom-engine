@@ -429,11 +429,15 @@ type rowText func(d *editorModDocument) (func(key string) (string, bool), error)
 // (nil: the mod's), each read by its kind's row; text, when set, is the
 // lookup a kind citing text asks.
 func (s *mapInspectionEdits) heldRows(d *editorModDocument, text rowText, rels ...string) (mod.Data, error) {
-	m := s.inspector.mod
+	return s.inspector.heldRows(d, text, rels...)
+}
+
+func (x *MapInspector) heldRows(d *editorModDocument, text rowText, rels ...string) (mod.Data, error) {
+	m := x.mod
 	if d == nil {
 		d = m.document()
 	}
-	r := mod.DataReader{Mod: m.id, Lang: s.inspector.pageLanguage(), Draft: projectView(nil, d.Files).Draft}
+	r := mod.DataReader{Mod: m.id, Lang: x.pageLanguage(), Draft: projectView(nil, d.Files).Draft}
 	var out mod.Data
 	if text != nil {
 		look, err := text(d)
