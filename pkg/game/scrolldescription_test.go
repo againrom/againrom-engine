@@ -48,7 +48,7 @@ func scrollDescriptionExpectedDetails(id uint16, power int32, c sim.SpellCharact
 }
 
 func scrollDescriptionFixture() (*mapload.Table, ui.Words) {
-	spells := make(dbCollection, 29)
+	spells := make(dbCollection, 30)
 	words := captionWords()
 	words.ItemSpellOf = "of"
 	for id := 1; id < len(spells); id++ {

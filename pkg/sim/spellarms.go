@@ -192,6 +192,7 @@ type secondArmRow struct {
 	drawnDuration, blankCurse, keepsLarger, powerDuration bool
 	// skipsFirstHealth: the first attach changes no health (R2-ENGINE-986).
 	skipsFirstHealth bool
+	noCaption        bool
 	raise            *corpseRaiseProfile
 }
 
@@ -247,7 +248,8 @@ var spellArms = [...]spellArm{
 	{arm: 27, applies: true, atActor: true, own: ownEffect{EffectCurse, true}, opposite: 23, attachAward: true, formulaMagnitude: true,
 		lastingDuration: true, creatureAim: creatureAimVictim, caption: captionRow{kind: SpellCaptionCurse}, second: renews},
 	{arm: 28, applies: true, atActor: true, attachAward: true, magnitude: slowMagnitude, formulaMagnitude: true, lastingDuration: true,
-		creatureAim: creatureAimVictim, caption: captionRow{kind: SpellCaptionSpeed}, second: renews},
+		creatureAim: creatureAimVictim, caption: captionRow{kind: SpellCaptionSpeed},
+		second: secondArmRow{keepsLarger: true, noCaption: true}},
 	{arm: armSummon, applies: true, atActor: true, summon: true, second: renews},
 }
 
@@ -278,6 +280,9 @@ func ownScaledMagnitude[T int32 | int64](power T) T { return power*4/5 + 20 }
 func SpellCaptionOf(rule SpellRule, c SpellCharacteristics) (SpellCaption, int64) {
 	row := spellArmOf(rule.arm())
 	kind := row.caption.kind
+	if row.second.noCaption && rule.runsSecondGameArm() {
+		kind = SpellCaptionNone
+	}
 	switch {
 	case kind == SpellCaptionNone:
 		return kind, 0
@@ -335,6 +340,10 @@ func (r SpellRule) arm() uint16 {
 		return r.Arm
 	}
 	return r.ID
+}
+
+func (r SpellRule) runsSecondGameArm() bool {
+	return r.Arm != 0 && SecondGameSpellArm(r.ID) == r.Arm
 }
 
 // runsArm reports a table row running arm.

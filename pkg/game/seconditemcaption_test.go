@@ -46,7 +46,10 @@ func scrollCaptionTable(second bool) *mapload.Table {
 func TestSecondGameScrollCaptionStatLine(t *testing.T) {
 	const lightning = 10
 	const heal = 24
-	getter := map[uint16]int{21: 182, 20: 185, 28: 187, 4: 183, 11: 186, 14: 184, 15: 184, lightning: 0, heal: 0}
+	const slow = 29
+	const shield = 27
+	getter := map[uint16]int{21: 182, 20: 185, 28: 187, 4: 183, 8: 183, 13: 183, 19: 183, 11: 186, 14: 184, 15: 184,
+		slow: 0, shield: 0, lightning: 0, heal: 0}
 	for install, words := range captionInstallWords() {
 		for id, label := range getter {
 			item := sim.ItemInstance{Code: 0x0e10, Kind: 4, Price: 137,
@@ -83,6 +86,17 @@ func TestSecondGameScrollCaptionStatLine(t *testing.T) {
 			if got := itemInstanceInfoLines(item, first, words); !slices.Equal(got, want) {
 				t.Errorf("%s spell %d: first game caption %q, want %q", install, id, got, want)
 			}
+		}
+	}
+}
+
+func TestFirstGameSlowScrollKeepsItsStatLine(t *testing.T) {
+	for install, words := range captionInstallWords() {
+		item := sim.ItemInstance{Code: 0x0e10, Kind: 4, Effects: []sim.ItemEffect{{Kind: 41, Operand: 28 | 100<<16}}}
+		got := itemInstanceInfoLines(item, scrollCaptionTable(false), words)
+		prefix := words.Hover[182] + ":"
+		if len(got) == 0 || len(got[len(got)-1]) < len(prefix) || got[len(got)-1][:len(prefix)] != prefix {
+			t.Errorf("%s: first game Slow caption %q, want a last line starting %q", install, got, prefix)
 		}
 	}
 }
