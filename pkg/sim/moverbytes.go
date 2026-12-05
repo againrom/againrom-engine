@@ -300,6 +300,13 @@ func moverPursuitOf(m *[MoverLen]byte) moverPursuit {
 
 func moverPursuitKey(m *[MoverLen]byte) uint32 { return binary.LittleEndian.Uint32(m[0x7c:]) }
 
+// putPointApproach stores the byte +0x6c = 1 the point approach writes
+// before it walks to the cell (MAGIC-538). Its width and its other writers
+// are unread, so only the byte is written and nothing clears it (DIV-5846).
+func putPointApproach(m *[MoverLen]byte) {
+	m[0x6c] = 1
+}
+
 func putWalkRefresh(m *[MoverLen]byte, searches, age byte) {
 	m[0x09], m[0x78] = searches, age
 }

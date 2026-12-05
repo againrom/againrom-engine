@@ -1,20 +1,51 @@
 package sim
 
-// pursuesHeldVictim reports whether e's held search is for the unit it attacks.
-func (e *Entity) pursuesHeldVictim() bool {
+// pursuitWalk is what actor e walks beside its held search: searched, the
+// held search itself, for the unit it attacks or for the target of its cast
+// approach; point, a cast approach to a cell.
+type pursuitWalk struct{ searched, point bool }
+
+func (w *World) pursuitWalkOf(e Entity) pursuitWalk {
 	p := e.Pursuit
-	return p.Held && e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && e.AttackTarget == p.Victim
+	if way, ok := w.castApproachEntry(&e); ok {
+		target := !way.atCell && w.entities[way.entry.target].ID == p.Victim
+		return pursuitWalk{searched: p.Held && target, point: way.atCell}
+	}
+	return pursuitWalk{searched: p.Held && e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && e.AttackTarget == p.Victim}
 }
 
 // ProjectPursuit writes actor e's pursuit search into the mover m a SAVE
 // writes (SAV-1465). key gives an actor's document identity; known reports
 // whether a key names an actor there. A search holding no victim clears a key
-// naming an actor and keeps any other, as LOAD keeps a key it cannot map.
+// naming an actor and keeps any other, as LOAD keeps a key it cannot map. A
+// cast approach to a cell stores +0x6c = 1 (MAGIC-538).
 func (w *World) ProjectPursuit(e Entity, m *[MoverLen]byte, key func(EntityID) uint32, known func(uint32) bool) {
-	moverBodies[w.game.movers].storePursuit(e, m, key, known)
+	moverBodies[w.game.movers].storePursuit(e, w.pursuitWalkOf(e), m, key, known)
 }
 
-func storeMoverPursuit(e Entity, m *[MoverLen]byte, key func(EntityID) uint32, known func(uint32) bool) {
+// livePursuitKeys names an actor by the identity its source binding holds,
+// the key a SAVE writes for an actor that came from a document, and says
+// whether a key names a living actor of this world.
+func (w *World) livePursuitKeys() (func(EntityID) uint32, func(uint32) bool) {
+	return func(id EntityID) uint32 {
+			if i := indexOfEntity(w.entities, id); i >= 0 {
+				return w.entities[i].SourceBinding.Identity
+			}
+			return 0
+		}, func(key uint32) bool {
+			for i := range w.entities {
+				if w.entities[i].SourceBinding.Identity == key {
+					return true
+				}
+			}
+			return false
+		}
+}
+
+func storeMoverPursuit(e Entity, walk pursuitWalk, m *[MoverLen]byte, key func(EntityID) uint32, known func(uint32) bool) {
+	if walk.point {
+		putPointApproach(m)
+	}
 	p := e.Pursuit
 	if !p.Held {
 		if k := moverPursuitKey(m); k != 0 && known(k) {
@@ -25,7 +56,7 @@ func storeMoverPursuit(e Entity, m *[MoverLen]byte, key func(EntityID) uint32, k
 	end, endIn := savCell(p.EndX, p.EndY)
 	aim, aimIn := savCell(p.AimX, p.AimY)
 	if endIn && aimIn {
-		putMoverPursuit(m, moverPursuit{Key: key(p.Victim), Count: p.Count, Aim: aim, End: end, Passes: p.Passes, Age: e.Walk.Age}, e.pursuesHeldVictim())
+		putMoverPursuit(m, moverPursuit{Key: key(p.Victim), Count: p.Count, Aim: aim, End: end, Passes: p.Passes, Age: e.Walk.Age}, walk.searched)
 	}
 }
 

@@ -129,7 +129,7 @@ func ProjectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh 
 func (w *World) ProjectMotion(e Entity, old SavedActorMotion, fresh bool) (SavedActorMotion, error) {
 	m, err := ProjectActorMotion(e, old, w.Route(e.ID), fresh)
 	if err == nil {
-		moverBodies[w.game.movers].storeWalk(e, &m.Mover)
+		moverBodies[w.game.movers].storeWalk(e, w.pursuitWalkOf(e), &m.Mover)
 	}
 	return m, err
 }

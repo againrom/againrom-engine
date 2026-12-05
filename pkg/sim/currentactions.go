@@ -122,7 +122,11 @@ func (w *World) syncCurrentActorCarriers(i int) {
 		}
 	}
 	if m != nil && !m.Current && e.Alive() && !e.OffMap {
-		moverBodies[w.game.movers].storeWalk(*e, &m.Mover)
+		moverBodies[w.game.movers].storeWalk(*e, w.pursuitWalkOf(*e), &m.Mover)
+		// The kept mover carries the search and the cast approach a SAVE
+		// writes, so LOAD returns the world this one is.
+		key, known := w.livePursuitKeys()
+		w.ProjectPursuit(*e, &m.Mover, key, known)
 	}
 	w.syncCurrentActorOrder(i)
 
