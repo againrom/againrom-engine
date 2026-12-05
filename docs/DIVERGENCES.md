@@ -143,6 +143,7 @@ copying those counts.
 | `docs/divergences/inventory.md` |
 | `docs/divergences/magic-area-movement-cost.md` |
 | `docs/divergences/magic-automatic-casting.md` |
+| `docs/divergences/magic-cast-execution.md` |
 | `docs/divergences/magic.md` |
 | `docs/divergences/magic-spell-geometry.md` |
 | `docs/divergences/magic-spell-power.md` |
