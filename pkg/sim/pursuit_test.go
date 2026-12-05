@@ -159,9 +159,11 @@ func TestAnApproachRoundTrips(t *testing.T) {
 	// added no field of its own to make it move. The message said 13 for two
 	// bumps after the literal said 14, which is the same thing the version-refusal
 	// test's own doc block is on record about: a number carried by prose drifts.
-	if b[0] != pursuitSearchFormVersion || b[len(b)-5] != formatVersion {
+	// The search shares its aim and route end with the walk claim, so the
+	// claim form wraps the search form.
+	if b[0] != walkClaimFormVersion || b[len(b)-5] != pursuitSearchFormVersion {
 		t.Errorf("the byte form reads version %d over %d, want the %d over %d this tree writes",
-			b[0], b[len(b)-5], pursuitSearchFormVersion, formatVersion)
+			b[0], b[len(b)-5], walkClaimFormVersion, pursuitSearchFormVersion)
 	}
 	var got World
 	if err := got.UnmarshalBinary(b); err != nil {

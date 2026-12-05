@@ -237,8 +237,7 @@ func (w *World) Actions() ActionContinuations {
 			Current: &ActorCurrentContinuation{Class: &class, AdmittedBookSpell: e.AdmittedBookSpell, RotationSpeed: e.RotationSpeed, WeaponSpell: e.WeaponSpell, WeaponSpellLevel: e.WeaponSpellLevel, WeaponSpellSource: e.WeaponSpellSource, SpellFX: e.SpellFX, SpellFXSpell: e.SpellFXSpell},
 		})
 		if e.Pursuit.Held {
-			p := e.Pursuit
-			a.Actors[len(a.Actors)-1].Pursuit = &p
+			a.Actors[len(a.Actors)-1].Pursuit = moverBodies[w.game.movers].supplementPursuit(e.Pursuit)
 		}
 		if e.Walk != (WalkRefresh{}) {
 			r := e.Walk
@@ -526,7 +525,7 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 		e.PendingAttackTarget, e.PendingAttackTargetKind, e.HasPendingAttackTarget = v.PendingAttackTarget, v.PendingAttackTargetKind, v.HasPendingAttackTarget
 		e.PendingOrder = v.PendingOrder
 		e.AcquirePursuit, e.PursuitIdle = v.AcquirePursuit, v.PursuitIdle
-		e.Pursuit = PursuitSearch{}
+		// A supplement without the search keeps the one the mover gave.
 		if v.Pursuit != nil {
 			e.Pursuit = *v.Pursuit
 		}
@@ -632,7 +631,7 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 		}
 		_, endIn := cellIndexIn(n.bounds, e.Pursuit.EndX, e.Pursuit.EndY)
 		_, aimIn := cellIndexIn(n.bounds, e.Pursuit.AimX, e.Pursuit.AimY)
-		if p := e.Pursuit; p.Held && (!e.HasAttackTarget || e.AttackTargetKind != AttackTargetUnit || !endIn || !aimIn) || !p.Held && p != (PursuitSearch{}) {
+		if p := e.Pursuit; p.Held && (!endIn || !aimIn || p.Victim == e.ID || indexOfEntity(n.entities, p.Victim) < 0) || !p.Held && p != (PursuitSearch{}) {
 			return fmt.Errorf("sim: invalid pursuit search record")
 		}
 		if e.Walk != (WalkRefresh{}) && !e.HasTarget {

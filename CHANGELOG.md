@@ -23,6 +23,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A multiplayer character now enters only maps that suit its best skill, as in the original: the map choice greys out maps of a level outside its range, and entering one is refused as too strong or too weak.
 - [ROM1] Units ordered to attack together now leave their old groups and stay together in one new group after the fight, as in the original, so a unit that was on Guard no longer goes back to guarding once its target dies. A unit whose pursuit was refused now follows its target again when the way opens, and a map group's scripted march no longer takes a unit you ordered to attack.
 - [ROM1] A town save now keeps the campaign's unlocked mercenaries in the order the original records them, a repeated unlock included, and hired mercenaries saved in town come back with the identity numbers and type their saved records hold.
+- [ROM1] A unit chasing an enemy when you save keeps chasing it the same way after loading, also from a save the original game made, instead of planning its way afresh; saves this game writes carry that chase for the original too.
 
 ## 0.166.0
 

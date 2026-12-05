@@ -102,6 +102,8 @@ func init() {
 	worldWriters = append(worldWriters, "ConstructPlacementFacings")
 	// The Mover records: built once at mission start, written into a SAV's Mover.
 	worldMethods = append(worldMethods, "ConstructMissionMovers", "ApplyMover", "ProjectMotion")
+	worldMethods = append(worldMethods, "ProjectPursuit", "ImportOriginalPursuits")
+	worldWriters = append(worldWriters, "ImportOriginalPursuits")
 	worldWriters = append(worldWriters, "ConstructMissionMovers")
 	worldMethods = append(worldMethods, "HasEffectArm", "SpellArm")
 	// Summon's creature list is install-derived input, declared once per world.
@@ -195,14 +197,16 @@ var worldArgReaders = map[string][]reflect.Value{
 	"ActorFinePosition":    {reflect.ValueOf(EntityID(7))},
 	"ApplyMover":           {reflect.ValueOf(EntityID(7)), reflect.ValueOf(new([180]byte))},
 	"ProjectMotion":        {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(SavedActorMotion{Entity: 7}), reflect.ValueOf(true)},
-	"ActorMotionActive":    {reflect.ValueOf(EntityID(7))},
-	"WindUpElapsed":        {reflect.ValueOf(EntityID(7))},
-	"WornWeight":           {reflect.ValueOf(EntityID(7))},
-	"WornWeaponArm":        {reflect.ValueOf(EntityID(7)), reflect.ValueOf(func(ItemInstance) SourceEquipment { return SourceEquipment{} })},
-	"ContainerWeight":      {reflect.ValueOf(EntityID(7))},
-	"ProjectilePoint":      {reflect.ValueOf(EntityID(7))},
-	"BookScrolls":          {reflect.ValueOf(EntityID(7))},
-	"BookSpellRefusal":     {reflect.ValueOf(EntityID(7)), reflect.ValueOf(EntityID(9)), reflect.ValueOf(uint32(1))},
+	"ProjectPursuit": {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(new([MoverLen]byte)),
+		reflect.ValueOf(func(EntityID) uint32 { return 0 }), reflect.ValueOf(func(uint32) bool { return false })},
+	"ActorMotionActive": {reflect.ValueOf(EntityID(7))},
+	"WindUpElapsed":     {reflect.ValueOf(EntityID(7))},
+	"WornWeight":        {reflect.ValueOf(EntityID(7))},
+	"WornWeaponArm":     {reflect.ValueOf(EntityID(7)), reflect.ValueOf(func(ItemInstance) SourceEquipment { return SourceEquipment{} })},
+	"ContainerWeight":   {reflect.ValueOf(EntityID(7))},
+	"ProjectilePoint":   {reflect.ValueOf(EntityID(7))},
+	"BookScrolls":       {reflect.ValueOf(EntityID(7))},
+	"BookSpellRefusal":  {reflect.ValueOf(EntityID(7)), reflect.ValueOf(EntityID(9)), reflect.ValueOf(uint32(1))},
 	// The cell form is swept at the caster sample() holds and a cell beside
 	// where it stands, so the call reaches the row and the landing predicate
 	// rather than stopping at "caster absent".

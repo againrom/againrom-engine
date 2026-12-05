@@ -1,9 +1,26 @@
 package game
 
 import (
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
 	"encoding/binary"
 )
+
+// pursuitKeys gives the document identity of each bound actor and whether a
+// key names one, for the pursuit key a mover carries (SAV-1465).
+func pursuitKeys(bound []SnapshotSAVActor, objects []sav.DocumentRecordData) (func(sim.EntityID) uint32, func(uint32) bool) {
+	identities := map[sim.EntityID]uint32{}
+	named := map[uint32]bool{}
+	for _, a := range bound {
+		if a.Retired || a.ObjectIndex == 0 || int(a.ObjectIndex) > len(objects) {
+			continue
+		}
+		if key, err := savedStructureValue(&objects[a.ObjectIndex-1], "Identity"); err == nil && key != 0 {
+			identities[a.EntityID], named[key] = key, true
+		}
+	}
+	return func(id sim.EntityID) uint32 { return identities[id] }, func(key uint32) bool { return named[key] }
+}
 
 func projectMotion(state *SnapshotSAVDocument, world *sim.World) error {
 	motions, _, _, present := world.SavedActorMotions()
@@ -31,6 +48,7 @@ func projectMotion(state *SnapshotSAVDocument, world *sim.World) error {
 	for _, a := range state.Actors {
 		actors[a.EntityID] = a.ObjectIndex
 	}
+	identityOf, names := pursuitKeys(state.Actors, state.Document.Objects)
 	entities := map[sim.EntityID]sim.Entity{}
 	for _, e := range world.Entities() {
 		entities[e.ID] = e
@@ -80,6 +98,11 @@ func projectMotion(state *SnapshotSAVDocument, world *sim.World) error {
 			if err != nil {
 				return err
 			}
+		}
+		// Whichever bytes the mover takes, projected or the old ones, it
+		// carries the live search (SAV-1465).
+		if live {
+			world.ProjectPursuit(e, &m.Mover, identityOf, names)
 		}
 		r := &state.Document.Objects[index-1]
 		p, err := savedMotionRaw(r, "Block12", 12)

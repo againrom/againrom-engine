@@ -270,6 +270,36 @@ func moverClaimWords(m *[MoverLen]byte) [2]uint16 {
 	return [2]uint16{moverClaim(m), binary.LittleEndian.Uint16(m[0xa6:])}
 }
 
+// moverPursuit is a pursuit search's seven mover fields (SAV-1465): the victim
+// key +0x7c, the static count +0x8a, the victim's cell at the last full search
+// +0x8c and +0x74, the route end +0x76, the pass count +0x09 and the
+// centred-pass count +0x78 (AI-413, AI-415, AI-417, MAGIC-538).
+type moverPursuit struct {
+	Key             uint32
+	Count, Aim, End uint16
+	Passes, Age     byte
+}
+
+// putMoverPursuit stores f. A walk writes +0x09, +0x74, +0x76 and +0x78 too,
+// so they are stored only for a search its actor pursues (shared).
+func putMoverPursuit(m *[MoverLen]byte, f moverPursuit, shared bool) {
+	binary.LittleEndian.PutUint32(m[0x7c:], f.Key)
+	binary.LittleEndian.PutUint16(m[0x8a:], f.Count)
+	binary.LittleEndian.PutUint16(m[0x8c:], f.Aim)
+	if shared {
+		binary.LittleEndian.PutUint16(m[0x74:], f.Aim)
+		binary.LittleEndian.PutUint16(m[0x76:], f.End)
+		m[0x09], m[0x78] = f.Passes, f.Age
+	}
+}
+
+func moverPursuitOf(m *[MoverLen]byte) moverPursuit {
+	return moverPursuit{Key: moverPursuitKey(m), Count: binary.LittleEndian.Uint16(m[0x8a:]), Aim: binary.LittleEndian.Uint16(m[0x8c:]),
+		End: binary.LittleEndian.Uint16(m[0x76:]), Passes: m[0x09], Age: m[0x78]}
+}
+
+func moverPursuitKey(m *[MoverLen]byte) uint32 { return binary.LittleEndian.Uint32(m[0x7c:]) }
+
 func putWalkRefresh(m *[MoverLen]byte, searches, age byte) {
 	m[0x09], m[0x78] = searches, age
 }

@@ -210,6 +210,12 @@ type moverBody struct {
 	storeWalk   func(e Entity, m *[MoverLen]byte)
 	loadWalk    func(e *Entity, m *[MoverLen]byte)
 	listClaim   func(w *World, s *routeScratch, i int, m *SavedActorMotion)
+	// The pursuit search travels in the mover where one exists, else in the
+	// action supplement (DIV-1369).
+	storePursuit      func(e Entity, m *[MoverLen]byte, key func(EntityID) uint32, known func(uint32) bool)
+	adoptPursuits     func(w *World, victims map[EntityID]EntityID)
+	shareSearch       func(w *World, i int)
+	supplementPursuit func(p PursuitSearch) *PursuitSearch
 }
 
 // moverBodies holds the body each moverRule runs.
@@ -241,7 +247,7 @@ var moverBodies = [...]moverBody{
 		keepMotion:  func(kept *savedActorMotionState, _ bool) *savedActorMotionState { return kept },
 		storeWalk: func(e Entity, m *[MoverLen]byte) {
 			// A pursuit's passes are another count (AI-415, DIV-5125).
-			if e.HasTarget && !e.Pursuit.Held && e.Walk != (WalkRefresh{}) {
+			if e.HasTarget && !e.pursuesHeldVictim() && e.Walk != (WalkRefresh{}) {
 				putWalkRefresh(m, e.Walk.Searches, e.Walk.Age)
 			}
 		},
@@ -249,7 +255,11 @@ var moverBodies = [...]moverBody{
 			e.Walk = WalkRefresh{}
 			e.Walk.Searches, e.Walk.Age = walkRefreshOf(m)
 		},
-		listClaim: (*World).listSavedClaim,
+		listClaim:         (*World).listSavedClaim,
+		storePursuit:      storeMoverPursuit,
+		adoptPursuits:     adoptMoverPursuits,
+		shareSearch:       shareSearchClaim,
+		supplementPursuit: func(PursuitSearch) *PursuitSearch { return nil },
 	},
 	moversNative: {
 		construct: func(*World) {},
@@ -263,6 +273,11 @@ var moverBodies = [...]moverBody{
 		storeWalk:   func(Entity, *[MoverLen]byte) {},
 		loadWalk:    func(*Entity, *[MoverLen]byte) {},
 		listClaim:   func(*World, *routeScratch, int, *SavedActorMotion) {},
+		storePursuit: func(Entity, *[MoverLen]byte, func(EntityID) uint32, func(uint32) bool) {
+		},
+		adoptPursuits:     func(*World, map[EntityID]EntityID) {},
+		shareSearch:       func(*World, int) {},
+		supplementPursuit: func(p PursuitSearch) *PursuitSearch { return &p },
 		keepMotion: func(kept *savedActorMotionState, noRows bool) *savedActorMotionState {
 			if noRows {
 				return nil

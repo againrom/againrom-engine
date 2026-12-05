@@ -36,6 +36,7 @@ func importSavedActorMotions(ms *Mission, state *SnapshotSAVDocument, rowsOnly b
 		byKey[key] = id
 	}
 	var motions []sim.SavedActorMotion
+	pursuitKeys := make(map[sim.EntityID]uint32)
 	deadlines := make(map[sim.EntityID]uint32, len(state.Actors))
 	for _, binding := range state.Actors {
 		if binding.Retired || binding.ObjectIndex == 0 || int(binding.ObjectIndex) > len(doc.Objects) {
@@ -57,6 +58,9 @@ func importSavedActorMotions(ms *Mission, state *SnapshotSAVDocument, rowsOnly b
 		}
 		bind(key, binding.EntityID)
 		motions = append(motions, motion)
+		if victim, mapped := savedPursuitKey(record, motion); mapped {
+			pursuitKeys[binding.EntityID] = victim
+		}
 	}
 	// A key colliding with another archive object cannot resolve as an actor.
 	// Unrepresented corpse slots remain literal unresolved keys, not a guessed
@@ -111,7 +115,24 @@ func importSavedActorMotions(ms *Mission, state *SnapshotSAVDocument, rowsOnly b
 	if err := ms.World.ImportOriginalActorMotions(motions, cells, blocks); err != nil {
 		return err
 	}
+	// A key the identity map lacks stays in the mover as read (SAV-1465).
+	victims := make(map[sim.EntityID]sim.EntityID, len(pursuitKeys))
+	for id, key := range pursuitKeys {
+		if s := slot(key); s.Bound {
+			victims[id] = s.Entity
+		}
+	}
+	ms.World.ImportOriginalPursuits(victims)
 	return ms.World.ImportOriginalActionClocks(deadlines)
+}
+
+// savedPursuitKey is the pursuit victim key mover +0x7c of a loaded actor
+// record, and whether LOAD maps it: the post-load repair maps a nonzero key
+// only for an actor at stage zero, actor +0x13c (SAV-1465, SAV-1406).
+func savedPursuitKey(record *sav.DocumentRecordData, motion sim.SavedActorMotion) (uint32, bool) {
+	key := binary.LittleEndian.Uint32(motion.Mover[0x7c:])
+	stage, err := savedStructureValue(record, "Stage")
+	return key, key != 0 && err == nil && stage == 0
 }
 
 func readSavedActorMotion(record *sav.DocumentRecordData, entity sim.EntityID) (sim.SavedActorMotion, error) {
@@ -198,6 +219,7 @@ func projectSavedActorMotions(state *SnapshotSAVDocument, world *sim.World) erro
 	for _, e := range world.Entities() {
 		entities[e.ID] = e
 	}
+	identityOf, names := pursuitKeys(state.Actors, next.Objects)
 	for _, motion := range motions {
 		if !motion.Current {
 			continue
@@ -231,7 +253,9 @@ func projectSavedActorMotions(state *SnapshotSAVDocument, world *sim.World) erro
 		}
 		// These two independently current fields were projected by the actor
 		// value owner. Retaining the original crossing must not undo them.
-		sim.CopyMover(mover, motion.SavedMover(), sim.KeepFacing|sim.KeepRate)
+		held := motion.SavedMover()
+		world.ProjectPursuit(e, &held, identityOf, names)
+		sim.CopyMover(mover, held, sim.KeepFacing|sim.KeepRate)
 		action, err := sites.fixedRaw(&record, "U54", 4)
 		if err != nil {
 			return err

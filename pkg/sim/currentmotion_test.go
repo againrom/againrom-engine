@@ -70,7 +70,8 @@ func TestProjectMotionWritesLiveWalkRefreshCounters(t *testing.T) {
 	}
 	idle := Entity{ID: 8, Owner: 4, X: 12, Y: 14, PostX: 4, PostY: 5, HP: 100, MaxHP: 100, RotationSpeed: 19}
 	pursuer := walker
-	pursuer.Pursuit.Held = true
+	pursuer.Pursuit.Held, pursuer.Pursuit.Victim = true, 8
+	pursuer.HasAttackTarget, pursuer.AttackTarget, pursuer.AttackTargetKind = true, 8, AttackTargetUnit
 	for _, tc := range []struct {
 		name          string
 		game          ScriptDialect

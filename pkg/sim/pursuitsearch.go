@@ -65,6 +65,7 @@ func (w *World) pursue(s *routeScratch, i, ti int, heldFirstCall bool) {
 			return
 		}
 		p.Held, p.Victim, p.Passes = true, t.ID, 0
+		moverBodies[w.game.movers].shareSearch(w, i)
 	}
 	w.walkTo(s, i, p.EndX, p.EndY)
 	if e.X == p.EndX && e.Y == p.EndY && p.AimX == victim.x && p.AimY == victim.y {

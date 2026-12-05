@@ -262,7 +262,9 @@ func TestAHeldPursuitSearchRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b[0] != pursuitSearchFormVersion || b[len(b)-5] != formatVersion {
+	// The search's aim and route end are the walk claim's words, so the claim
+	// form wraps the search form.
+	if b[0] != walkClaimFormVersion || b[len(b)-5] != pursuitSearchFormVersion {
 		t.Fatalf("the form reads %d over base %d", b[0], b[len(b)-5])
 	}
 	var got World
@@ -334,11 +336,20 @@ func TestPursuitEndsWhenTheOrderTurnsToAStructure(t *testing.T) {
 
 // Both actor remaps carry the held victim with the attack target, so the
 // next pass continues the search instead of starting a new one.
+// legacyPursuitActions is w's action supplement as a SAV written before the
+// mover carried the search held it: with the first actor's search.
+func legacyPursuitActions(w *World) ActionContinuations {
+	a := w.Actions()
+	p := w.entities[0].Pursuit
+	a.Actors[0].Pursuit = &p
+	return a
+}
+
 func TestPursuitVictimFollowsActorRemaps(t *testing.T) {
 	t.Run("action supplement", func(t *testing.T) {
 		w := pursuitLine(t, 12)
 		Step(w, []Command{Attack(1, 2)})
-		a := w.Actions()
+		a := legacyPursuitActions(w)
 		if err := a.RemapActors(func(id EntityID, _ bool) (EntityID, error) { return id + 10, nil }); err != nil {
 			t.Fatal(err)
 		}
@@ -376,7 +387,7 @@ func TestPursuitVictimFollowsActorRemaps(t *testing.T) {
 		Step(w, []Command{Attack(1, 2)})
 		w.entities[0].Pursuit.Victim = 0
 		w.entities[0].AttackTarget = 0
-		a := w.Actions()
+		a := legacyPursuitActions(w)
 		if err := a.RemapActors(func(id EntityID, _ bool) (EntityID, error) { return id + 10, nil }); err != nil {
 			t.Fatal(err)
 		}

@@ -60,7 +60,9 @@ func (w *World) unmarshalPursuitSearches(data []byte, proof formProof) error {
 	for n := 0; n < int(count); n++ {
 		at := start + 4 + pursuitSearchRecordLen*n
 		i := indexOfEntity(next.entities, EntityID(binary.LittleEndian.Uint32(data[at:])))
-		if i < 0 || !next.entities[i].HasAttackTarget || next.entities[i].AttackTargetKind != AttackTargetUnit {
+		// A search a LOAD adopted from a mover is held before the first
+		// order pass gives the actor its victim (SAV-1465).
+		if i < 0 {
 			return fail()
 		}
 		p := PursuitSearch{
@@ -78,6 +80,9 @@ func (w *World) unmarshalPursuitSearches(data []byte, proof formProof) error {
 			return fail()
 		}
 		if _, ok := cellIndexIn(next.bounds, p.AimX, p.AimY); !ok {
+			return fail()
+		}
+		if p.Victim == next.entities[i].ID || indexOfEntity(next.entities, p.Victim) < 0 {
 			return fail()
 		}
 		next.entities[i].Pursuit = p

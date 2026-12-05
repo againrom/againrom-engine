@@ -873,8 +873,10 @@ func (w *World) attachAttack(i int, victim EntityID, kind AttackTargetKind, queu
 	}
 	// A reissue at the victim a pursuit holds keeps its route, as the
 	// original's order rewrite leaves the mover alone (AI-REISSUE-077,
-	// DIV-2558).
-	keep := kind == AttackTargetUnit && e.HasAttackTarget && e.AttackTargetKind == kind && e.AttackTarget == victim && e.Pursuit.Held
+	// DIV-2558). The first order at the victim of a search a LOAD adopted
+	// keeps it as well (SAV-1465).
+	keep := kind == AttackTargetUnit && e.Pursuit.Held && e.Pursuit.Victim == victim &&
+		(!e.HasAttackTarget || e.AttackTargetKind == kind && e.AttackTarget == victim)
 	route, tx, ty, has, walk := w.routes[i], e.TargetX, e.TargetY, e.HasTarget, e.Walk
 	w.clearOrder(i)
 	if keep {
@@ -889,8 +891,10 @@ func (w *World) attachAttack(i int, victim EntityID, kind AttackTargetKind, queu
 	if !e.HasAttackTarget || e.AttackTarget != victim || e.AttackTargetKind != kind {
 		// A replaced victim, unit or structure, ends the held pursuit search
 		// (DIV-2557).
-		e.clearTurn()
-		e.Pursuit = PursuitSearch{}
+		if !keep {
+			e.clearTurn()
+			e.Pursuit = PursuitSearch{}
+		}
 		e.AttackTarget, e.HasAttackTarget = victim, true
 		e.AttackTargetKind = kind
 		e.AttackPhase, e.AttackCountdown = AttackReady, 0
