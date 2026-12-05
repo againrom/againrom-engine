@@ -137,12 +137,12 @@ func TestSecondMapCheckAdmitsFiveRulesWithTheGamesOutcome(t *testing.T) {
 	if len(skipped) != 1 {
 		t.Fatalf("skipped notes %+v", skipped)
 	}
-	for _, id := range []string{"extended-name", "sack-duplicate", "drop-cell", "mod-message-text", "message-overlap"} {
+	for _, id := range []string{"sack-duplicate", "drop-cell", "mod-message-text", "message-overlap"} {
 		if !strings.Contains(skipped[0].Text, id) {
 			t.Errorf("rule %s is not named as off: %q", id, skipped[0].Text)
 		}
 	}
-	for _, id := range []string{"script-reference", "structure-overlap", "owner-slot", "unit-owner", "unit-terrain", "structure-border", "stock-link", "victory"} {
+	for _, id := range []string{"script-reference", "structure-overlap", "owner-slot", "unit-owner", "unit-terrain", "structure-border", "stock-link", "victory", ruleExtendedName} {
 		if strings.Contains(skipped[0].Text, id) {
 			t.Errorf("rule %s is named as off: %q", id, skipped[0].Text)
 		}

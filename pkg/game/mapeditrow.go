@@ -227,9 +227,8 @@ var editRows = map[alm.Format]*editRow{
 			fresh: newMessagePage, markup: true, firstPage: titlePage, name: missionPageNamed},
 	},
 	alm.SecondFormat: {
-		// The placed records and a type-3 byte, which moves and deletes as
-		// blocking.
-		moves: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindScenery: true},
+		// The placed records, a type-9 record and a type-3 byte.
+		moves: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindScenery: true, ui.KindEnchantment: true},
 		// A new node holds zero in the words no compiler read names
 		// (R2-ENGINE-1728); a new trigger is the first game's 184 bytes. A
 		// type-9 record is the cell move its field table admits.
@@ -243,6 +242,7 @@ var editRows = map[alm.Format]*editRow{
 			"record-outside": true, "script-reference": true, "owner-slot": true, "item-code": true,
 			"structure-kind": true, "global-undeclared": true, "unit-terrain": true, "unit-owner": true,
 			"structure-overlap": true, "structure-border": true, ui.RuleVictory: true, "stock-link": true,
+			ruleExtendedName: true,
 		},
 		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {matchingRecord, definitionUnit}, ui.KindStructure: {matchingRecord}},
 		minTemplateUnits: 1,
@@ -272,8 +272,8 @@ var editRows = map[alm.Format]*editRow{
 		// Only health and maximum health of the record replace the
 		// definition's values (R2-ENGINE-2153).
 		overrides: secondOverrides,
-		// A node goes as the first game's does; the type-7 rows keep +0x28.
-		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindEnchantment: true, ui.KindShopStock: true, ui.KindScenery: true},
+		// A node and a trigger go as the first game's; type-7 rows keep +0x28.
+		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true, ui.KindShopStock: true, ui.KindScenery: true},
 		sets:    kindSet{ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true},
 		// A trigger's 184 bytes are the first game's fields (R2-ENGINE-1316).
 		fieldKinds: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindStock: true, ui.KindShopStock: true, ui.KindPlayer: true, ui.KindTrigger: true, ui.KindEnchantment: true},
