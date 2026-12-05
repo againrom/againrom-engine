@@ -17,6 +17,8 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+## 0.166.0
+
 ### For players
 
 - [BASE] A multiplayer character now keeps its sex, class, first skill, money and the items it wears and carries in its character file, in the original's file format, and enters the next map with them; a second-game character from the game folder now keeps the items and skill its file stores instead of the start outfit; the first game still forgets experience and carried items when the program closes.
