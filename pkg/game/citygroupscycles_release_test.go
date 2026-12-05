@@ -40,7 +40,7 @@ func cityGroupsColdApp(t *testing.T, raw []byte) (*FrontEnd, *ui.App, SaveStore)
 // that is.
 func cityGroupsToggle(t *testing.T, f *FrontEnd, typ int) {
 	t.Helper()
-	f.Town.mercEnabled[typ] = true
+	f.Town.addPermanentMercenaries([]int{typ})
 	s := f.TownScreen().(*townScreen)
 	s.room = roomTavern
 	was := f.Town.MercenaryHired(typ)

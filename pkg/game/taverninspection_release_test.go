@@ -199,7 +199,7 @@ func TestReleaseEveryShippedMercenaryPriceFitsAndMatchesTheHireAction(t *testing
 	}
 	town.open = true
 	town.gold = 2_000_000
-	town.mercEnabled[13] = true
+	town.addPermanentMercenaries([]int{13})
 	f.Town = town
 	s := f.TownScreen().(*townScreen)
 	s.room = roomTavern

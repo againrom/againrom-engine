@@ -684,15 +684,11 @@ func TestReleaseSaveDialog1173NewGameMission30RepairsPermanentMercenaryList(t *t
 	if len(implied) == 0 {
 		t.Fatal("impliedMercenaryUnlocks found nothing for the campaign's own first town chapter")
 	}
-	var want [16]bool
+	var want []int
 	for _, m := range implied {
-		for _, typ := range f.Campaign.Value().Chapters[m].EnableMercenary {
-			if typ > 0 && typ < len(want) {
-				want[typ] = true
-			}
-		}
+		want = appendMercenaries(want, f.Campaign.Value().Chapters[m].EnableMercenary)
 	}
-	wantList := mercEnabledU16s(f.Campaign.Value(), nil, want)
+	wantList := u16sFromInts(want)
 	if len(wantList) == 0 {
 		t.Fatal("the implied missions carry no EnableMercenary keys; this witness cannot tell the repair from a no-op")
 	}

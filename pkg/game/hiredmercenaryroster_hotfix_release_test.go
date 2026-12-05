@@ -83,7 +83,7 @@ func releaseHiredMercenaryAfterSaveLoad(t *testing.T, typ int, duplicate bool) {
 	f.Town = town
 	f.Carried = f.NextParty()
 	f.arriveInTown()
-	f.Town.mercEnabled[typ] = true
+	f.Town.addPermanentMercenaries([]int{typ})
 	s := f.TownScreen().(*townScreen)
 	s.room = roomTavern
 	s.composeShopFaces()

@@ -8,23 +8,12 @@ import (
 
 const legacyCityHireRebuildCap = 12
 
-// restoreHiredMercenaries rebuilds a hired squad a loaded town SAV could not
-// restore from its own actor record. SAV-616 retracts that finding for
-// classKey 58 specifically — a Human-type hire (tavern type 3..15) now has
-// its own real record, decoded by RestoreParty/restoredMember through
-// mercenaryHireTypeFromName (originalparty.go) and already installed in
-// the session's Carried by the time this runs (RestoreOriginal). This function is now
-// that path's FALLBACK only: per type, it rebuilds through
-// hireMembers — the same hire producer the
-// live hire action itself calls — only when no member of that type already
-// reached f.Carried some other way. Two shapes still take the fallback: a
-// siege engine (typ 1 or 2, Catapult/Ballista) whose file holds no Unit actor
-// on a siege row, such as a file with only the legacy Human actor of Units row
-// 0 (the Unit actor is read by restoredMember); and a file written before
-// native hire records, whose set hire flag has no persisted record at all for
-// any type, native or siege. The saved working-pool cell
-// stays authoritative while hired; a rebuilt party row must not consume it
-// (MERC-POOL-012, SAV-1085).
+// restoreHiredMercenaries rebuilds a hired type whose hire flag is set but
+// whose file held no party member of that type: an engine save written before
+// hire actor records, or a siege hire held only as the legacy Human actor of
+// Units row 0 (DIV-5836). Every other hire loads from its record. It builds
+// through hireMembers, the live hire's producer, from the saved working-pool
+// count, which stays authoritative while hired (MERC-POOL-012, SAV-1085).
 func (s *CampaignSession) restoreHiredMercenaries(table *mapload.Table) error {
 	if s == nil || s.Town == nil {
 		return nil
@@ -65,20 +54,10 @@ func (s *CampaignSession) restoreHiredMercenaries(table *mapload.Table) error {
 		grown = append(grown, s.Carried[:insertAt]...)
 		grown = append(grown, members...)
 		grown = append(grown, s.Carried[insertAt:]...)
-		// THE SHIFTED TAIL'S OWN STABLE IDS GO STALE HERE, NOT ONLY THE
-		// SQUAD THIS LOOP JUST BUILT. mapload.NameParty (party.go) mints a
-		// hired member's id from its own ARRAY POSITION
-		// (mercenary:<type>:<index+1>) and never renames a member that
-		// already carries one -- correct for RestoreParty's own earlier
-		// OwnParty call, which had no siege member in front yet to shift
-		// anything. Inserting here moves every already-restored Human hire
-		// at or past insertAt down by len(members); clearing their own ID
-		// (never anything before insertAt, which does not move) lets
-		// OwnParty re-derive them against their TRUE final position -- the
-		// same position mapload.NameParty's own single mint already gives
-		// the live, never-reloaded party, so the reload keeps the exact ids
-		// a fresh hire in this same visit order would carry, not the ones
-		// an incomplete intermediate array happened to mint first.
+		// mapload.NameParty mints a hired member's id from his array
+		// position and never renames one that holds an id. The insert moves
+		// every member at or past insertAt, so their ids are cleared and
+		// minted again at their final positions.
 		for i := insertAt + len(members); i < len(grown); i++ {
 			grown[i].ID = ""
 		}

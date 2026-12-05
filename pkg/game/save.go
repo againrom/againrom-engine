@@ -136,10 +136,11 @@ type Snapshot struct {
 	ConsumedHeroGrants []int
 
 	// MercenaryState marks captured tavern stock and hired types.
-	MercenaryState   bool
-	MercenaryPool    [16]int
-	MercenaryEnabled [16]bool
-	MercenaryHired   [16]bool
+	// MercenaryPermanent is the permanent mercenary list in append order.
+	MercenaryState     bool
+	MercenaryPool      [16]int
+	MercenaryPermanent []int
+	MercenaryHired     [16]bool
 
 	// Documents is the campaign document collection. DocumentMission is the
 	// monotonic guard that prevents collecting it twice on mission entry.
@@ -311,7 +312,7 @@ func snapshotTown(t *Town, s *Snapshot, rules campaignService) {
 	}
 	sortInts(s.ConsumedHeroGrants)
 	s.MercenaryState = true
-	s.MercenaryPool, s.MercenaryEnabled, s.MercenaryHired = t.mercPool, t.mercEnabled, t.mercHired
+	s.MercenaryPool, s.MercenaryPermanent, s.MercenaryHired = t.mercPool, slices.Clone(t.permanentMercenaries()), t.mercHired
 	for n := range t.won {
 		s.Won = append(s.Won, n)
 	}
@@ -396,7 +397,7 @@ func restoreTown(c Campaign, s Snapshot) (*Town, error) {
 	t.tavernStockIDs = slices.Clone(s.tavernStockIDs)
 	t.gold = s.Gold
 	if s.MercenaryState && !restoredCampaign {
-		t.mercPool, t.mercEnabled, t.mercHired = s.MercenaryPool, s.MercenaryEnabled, s.MercenaryHired
+		t.mercPool, t.mercPermanent, t.mercHired = s.MercenaryPool, slices.Clone(s.MercenaryPermanent), s.MercenaryHired
 	}
 	for _, n := range s.Won {
 		t.won[n] = true

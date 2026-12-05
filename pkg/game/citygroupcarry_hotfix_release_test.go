@@ -137,7 +137,7 @@ func hireInTown(t *testing.T, f *FrontEnd, types ...int) {
 	s.room = roomTavern
 	s.composeShopFaces()
 	for _, typ := range types {
-		f.Town.mercEnabled[typ] = true
+		f.Town.addPermanentMercenaries([]int{typ})
 		if msg, ok := s.toggleMercenary(typ); !ok {
 			t.Fatalf("hire type %d refused: %s", typ, msg)
 		}

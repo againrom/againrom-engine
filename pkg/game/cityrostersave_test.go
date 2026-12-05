@@ -29,7 +29,14 @@ func cityRosterHiredFixture(t *testing.T, types, counts []int) (*FrontEnd, func(
 // leaves the loaded town's original provenance unavailable.
 func cityRosterFixtureWith(t *testing.T, types, counts []int, matching bool) (*FrontEnd, func() *FrontEnd) {
 	t.Helper()
+	return cityRosterFixtureOver(t, types, counts, matching, func(raw []byte) []byte { return raw })
+}
+
+// cityRosterFixtureOver is cityRosterFixtureWith over a rewritten source.
+func cityRosterFixtureOver(t *testing.T, types, counts []int, matching bool, rewrite func([]byte) []byte) (*FrontEnd, func() *FrontEnd) {
+	t.Helper()
 	raw, base := cityProjectionSource(t)
+	raw = rewrite(raw)
 	var nodes []synth.RegNode
 	for _, typ := range types {
 		nodes = append(nodes, synth.RegNode{Name: fmt.Sprintf("npc%d", typ), Kind: kindDir, Children: []synth.RegNode{
@@ -79,7 +86,8 @@ func cityRosterFixtureWith(t *testing.T, types, counts []int, matching bool) (*F
 	total := len(f.Carried)
 	for i, typ := range types {
 		count := counts[i]
-		f.Town.mercPool[typ], f.Town.mercCapacity[typ], f.Town.mercEnabled[typ] = count, count, true
+		f.Town.mercPool[typ], f.Town.mercCapacity[typ] = count, count
+		f.Town.addPermanentMercenaries([]int{typ})
 		total += count
 		if msg, ok := s.toggleMercenary(typ); !ok || len(f.Carried) != total {
 			t.Fatal("production whole-squad hire", typ, msg, len(f.Carried), total)

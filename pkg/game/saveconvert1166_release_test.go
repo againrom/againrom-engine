@@ -25,7 +25,7 @@ func city1166Check(t *testing.T, f *FrontEnd, want Snapshot) {
 		}
 	}
 	for typ := 1; typ < 16; typ++ {
-		if f.Town.MercenaryPool(typ) != want.MercenaryPool[typ] || f.Town.MercenaryEnabled(typ) != want.MercenaryEnabled[typ] || f.Town.MercenaryHired(typ) != want.MercenaryHired[typ] {
+		if f.Town.MercenaryPool(typ) != want.MercenaryPool[typ] || f.Town.MercenaryEnabled(typ) != slices.Contains(want.MercenaryPermanent, typ) || f.Town.MercenaryHired(typ) != want.MercenaryHired[typ] {
 			t.Fatalf("current mercenary state%d", typ)
 		}
 	}
@@ -88,11 +88,9 @@ func TestReleaseGeneratedCityConversion1166(t *testing.T) {
 	// unconditionally, so from here on "want" must name the state a native
 	// SAV of this city carries, not the narrower state the live session
 	// happened to reach on its own.
-	for _, implied := range impliedMercenaryUnlocks(f.Campaign.Value(), f.Town.Chapter()) {
-		for _, typ := range f.Campaign.Value().Chapters[implied].EnableMercenary {
-			if typ > 0 && typ < len(want.MercenaryEnabled) {
-				want.MercenaryEnabled[typ] = true
-			}
+	if len(want.MercenaryPermanent) == 0 {
+		for _, implied := range impliedMercenaryUnlocks(f.Campaign.Value(), f.Town.Chapter()) {
+			want.MercenaryPermanent = appendMercenaries(want.MercenaryPermanent, f.Campaign.Value().Chapters[implied].EnableMercenary)
 		}
 	}
 	fresh := releaseFront(t)

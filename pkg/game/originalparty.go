@@ -616,6 +616,10 @@ func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 	if !hired {
 		look := heroAppearance(nil, 0, member, bodies, heroCreated)
 		member.Class, member.Body, member.BodyDir = look.Class, string(look.Body), look.Dir
+	} else if c.Basis != nil {
+		// A loaded hire keeps the word his record holds; LOAD binds the
+		// definition from it without rerunning the constructor (SAV-1474).
+		member.Class = int32(c.Basis.Human.TypeID)
 	}
 	member.DefinitionRow = heroRecordRow(member, c.DefRow, t)
 	return member

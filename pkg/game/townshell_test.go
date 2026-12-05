@@ -497,11 +497,15 @@ func TestTavernOfferRequiresMissionUnlockAndStockAndUnaffordableHireIsAtomic(t *
 	}
 	chapter.Mercenaries = []int{3}
 	f.Town.camp.Chapters[30] = chapter
-	f.Town.mercEnabled[3] = false
+	if f.Town.progress != nil {
+		f.Town.progress.permanent = nil
+	}
+	f.Town.mercPermanent = nil
 	if got := s.tavernMercenaries(); len(got) != 0 {
 		t.Fatalf("locked type is visible: %#v", got)
 	}
-	f.Town.mercEnabled[3], f.Town.mercPool[3] = true, 0
+	f.Town.addPermanentMercenaries([]int{3})
+	f.Town.mercPool[3] = 0
 	if got := s.tavernMercenaries(); len(got) != 0 {
 		t.Fatalf("empty type is visible: %#v", got)
 	}

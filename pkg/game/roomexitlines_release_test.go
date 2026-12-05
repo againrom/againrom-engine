@@ -374,7 +374,8 @@ func hireControl(t *testing.T, f *FrontEnd, app *ui.App, s *townScreen) bool {
 		chapter := f.Town.camp.Chapters[f.Town.Chapter()]
 		chapter.Mercenaries = []int{typ}
 		f.Town.camp.Chapters[f.Town.Chapter()] = chapter
-		f.Town.mercEnabled[typ], f.Town.mercPool[typ] = true, 2
+		f.Town.addPermanentMercenaries([]int{typ})
+		f.Town.mercPool[typ] = 2
 	}
 	for _, cell := range s.TownSurface().Cells {
 		if !strings.HasPrefix(cell.Semantic, "Mercenary ") {

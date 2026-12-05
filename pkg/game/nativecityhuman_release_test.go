@@ -179,7 +179,7 @@ func TestReleaseNativeCityKnownHumanHireFields(t *testing.T) {
 	for _, kind := range []int{3, 10, 14} {
 		t.Run(fmt.Sprint(kind), func(t *testing.T) {
 			f, screen := hireForSiegeOrderTest(t, "Hire fields")
-			f.Town.mercEnabled[kind] = true
+			f.Town.addPermanentMercenaries([]int{kind})
 			if _, ok := screen.toggleMercenary(kind); !ok {
 				t.Fatal("hire", kind)
 			}

@@ -26,7 +26,7 @@ func TestReleaseFreshPartyBodyKeepsItsRowDwell(t *testing.T) {
 	f.Town = town
 	f.Carried = f.ChargenParty(ui.ChargenResult{Name: "Dwell", Choices: []int{0, 0, 4}, Stats: []int{31, 27, 24, 29}})
 	f.arriveInTown()
-	f.Town.mercEnabled[healer] = true
+	f.Town.addPermanentMercenaries([]int{healer})
 	s := f.TownScreen().(*townScreen)
 	s.room = roomTavern
 	s.composeShopFaces()

@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
@@ -137,7 +138,15 @@ func projectCurrentRuntimeIDs(doc *sav.DocumentData, s Snapshot) error {
 // mintCityRuntimeID is the runtime id the next Unit of a city document takes:
 // the lowest clear bit over the Tokens its objects carry.
 func mintCityRuntimeID(objects []sav.CityObjectData) (uint32, error) {
+	return mintCityRuntimeIDHolding(objects, nil)
+}
+
+// mintCityRuntimeIDHolding also treats the held ids as taken (DIV-1419).
+func mintCityRuntimeIDHolding(objects []sav.CityObjectData, held []uint32) (uint32, error) {
 	set := sim.NewRuntimeIDSet()
+	for _, id := range held {
+		markSavedRuntimeID(set, "Item", id)
+	}
 	for _, o := range objects {
 		var token []byte
 		switch {
@@ -157,6 +166,68 @@ func mintCityRuntimeID(objects []sav.CityObjectData) (uint32, error) {
 		return 0, fmt.Errorf("city document has no free runtime id")
 	}
 	return id, nil
+}
+
+// cityRuntimeIDs is what a town SAVE tells the city constructor about the
+// loaded file: the id each bound member keeps and the ids held (SAV-1371).
+type cityRuntimeIDs struct {
+	kept map[string]uint32
+	held []uint32
+}
+
+// mint is a member's saved id, else the lowest clear id.
+func (r *cityRuntimeIDs) mint(objects []sav.CityObjectData, member mapload.PartyMember) (uint32, error) {
+	if r == nil {
+		return mintCityRuntimeID(objects)
+	}
+	if id, ok := r.kept[member.ID]; ok {
+		return id, nil
+	}
+	return mintCityRuntimeIDHolding(objects, r.held)
+}
+
+// townRuntimeIDs: each actor the loaded file binds keeps its saved id; those
+// and the loaded Item and Effect ids are held before a new member takes the
+// lowest clear id (SAV-TOKEN-034, SAV-1474, SAV-1371, MOVE-ID-016, DIV-1419).
+func townRuntimeIDs(party []mapload.PartyMember, loaded *SnapshotOriginalCity) *cityRuntimeIDs {
+	ids := &cityRuntimeIDs{kept: map[string]uint32{}}
+	if loaded == nil || loaded.Unavailable != "" {
+		return ids
+	}
+	byIdentity := map[uint32]uint32{}
+	for _, o := range loaded.Document.Objects {
+		var token []byte
+		switch {
+		case o.Unit != nil:
+			token = o.Unit.Token
+			if cityGraftActorClass(o.Class) && len(token) == 37 {
+				byIdentity[binary.LittleEndian.Uint32(token[29:33])] = binary.LittleEndian.Uint32(token[12:16])
+			}
+		case o.Item != nil:
+			token = o.Item.Token
+		case o.Effect != nil:
+			token = o.Effect.Token
+		}
+		if o.Unit == nil && len(token) >= 16 {
+			ids.held = append(ids.held, binary.LittleEndian.Uint32(token[12:16]))
+		}
+	}
+	listed := map[string]bool{}
+	for _, p := range party {
+		listed[p.ID] = true
+	}
+	taken := map[uint32]bool{}
+	for _, b := range loaded.Bindings {
+		id := byIdentity[b.Identity]
+		if id != 0 && id <= 0xFFFF && b.PartyID != "" && listed[b.PartyID] && !taken[id] {
+			if _, dup := ids.kept[b.PartyID]; !dup {
+				ids.kept[b.PartyID] = id
+				taken[id] = true
+				ids.held = append(ids.held, id)
+			}
+		}
+	}
+	return ids
 }
 
 // runtimeIDLoads lists the Token-derived records of a loaded document in

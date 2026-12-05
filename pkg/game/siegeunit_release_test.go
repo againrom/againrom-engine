@@ -45,7 +45,8 @@ func hireSiegeSquads(t *testing.T, name string) *FrontEnd {
 	t.Helper()
 	f, screen := hireForSiegeOrderTest(t, name)
 	for _, typ := range []int{1, 2} {
-		f.Town.mercPool[typ], f.Town.mercCapacity[typ], f.Town.mercEnabled[typ] = 1, 1, true
+		f.Town.mercPool[typ], f.Town.mercCapacity[typ] = 1, 1
+		f.Town.addPermanentMercenaries([]int{typ})
 		if msg, ok := screen.toggleMercenary(typ); !ok {
 			t.Fatalf("tavern hire of siege type %d refused: %s", typ, msg)
 		}

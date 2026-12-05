@@ -380,7 +380,9 @@ func (p *campaignProgress) loadMain(c Campaign, main int, announced bool) {
 
 // complete advances the current main record or removes a retained side
 // record. The original record has no completed-side set
-// (SAV-CAMPAIGN-077/SAV-CAMPAIGN-082).
+// (SAV-CAMPAIGN-077/SAV-CAMPAIGN-082). The completed record's
+// EnableMercenary drains onto the permanent list's tail and empties
+// (SAV-1471).
 func (p *campaignProgress) complete(c Campaign, mission int) (side bool, ok bool) {
 	if p == nil || p.lowerMainBlocked(mission) {
 		return false, false
@@ -389,11 +391,7 @@ func (p *campaignProgress) complete(c Campaign, mission int) (side bool, ok bool
 		if p.children[i].mission != mission {
 			continue
 		}
-		for _, typ := range p.children[i].enableMercenary {
-			if !containsMission(p.permanent, typ) {
-				p.permanent = append(p.permanent, typ)
-			}
-		}
+		p.permanent = appendMercenaries(p.permanent, p.children[i].enableMercenary)
 		copy(p.children[i:], p.children[i+1:])
 		p.children = p.children[:len(p.children)-1]
 		p.selected = p.main.mission
@@ -404,11 +402,7 @@ func (p *campaignProgress) complete(c Campaign, mission int) (side bool, ok bool
 		return true, true
 	}
 	if mission == p.main.mission {
-		for _, typ := range p.main.enableMercenary {
-			if !containsMission(p.permanent, typ) {
-				p.permanent = append(p.permanent, typ)
-			}
-		}
+		p.permanent = appendMercenaries(p.permanent, p.main.enableMercenary)
 		p.main.enableMercenary = nil
 		a := c.after(mission, p.main.mission, true)
 		if a.declared || a.record != 0 {

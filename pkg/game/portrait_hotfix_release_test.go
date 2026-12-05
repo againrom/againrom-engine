@@ -13,7 +13,7 @@ func TestReleaseTownCompanionAndPlatoonPortraitsSurviveNativeSave(t *testing.T) 
 	f := releaseFront(t)
 	f.Carried = f.ChargenParty(ui.ChargenResult{Name: "Portrait hero", Choices: []int{1, 1, 3}, Stats: []int{31, 27, 24, 29}})
 	f.arriveInTown()
-	f.Town.mercEnabled[14] = true
+	f.Town.addPermanentMercenaries([]int{14})
 	f.addChapterCompanions(f.Town.Chapter())
 	for _, npc := range []int32{23, 24, 25} {
 		member, ok := mapload.CampaignNPCMember(f.Table, npc, 0, f.Carried)

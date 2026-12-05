@@ -193,7 +193,7 @@ func TestReleaseNativeTownSaveFighterWornSlotTwelveRoundTrips(t *testing.T) {
 	// chapter 30 declares Mercenaries [14] and AddHero [22], so a freshly
 	// arrived Town mismatches (R-2's own predecessor) and would refuse for a
 	// session-state reason this witness is not about.
-	f.Town.mercEnabled[14] = true
+	f.Town.addPermanentMercenaries([]int{14})
 	wantChapter := f.Town.Chapter()
 	f.addChapterCompanions(wantChapter)
 	f.Town.gold = 1000
@@ -298,7 +298,7 @@ func TestReleaseNativeTownSaveRealPartyEmitsNativeSAVAndRoundTrips(t *testing.T)
 		t.Fatal("a campaign started in Againrom must never bind an original city baseline")
 	}
 
-	f.Town.mercEnabled[14] = true
+	f.Town.addPermanentMercenaries([]int{14})
 
 	wantChapter := f.Town.Chapter()
 	f.addChapterCompanions(wantChapter)
@@ -653,7 +653,7 @@ func TestReleaseNativeCitySAVDismissalPreservesLoadedWorkingPool(t *testing.T) {
 
 	const hireType = 14
 	// Arrays say 3; persisted party carries only 2 of the hired type.
-	f.Town.mercEnabled[hireType] = true
+	f.Town.addPermanentMercenaries([]int{hireType})
 	f.Town.mercPool[hireType] = 3
 	f.Town.mercCapacity[hireType] = 3
 	if _, ok := screen.toggleMercenary(hireType); !ok {
@@ -909,7 +909,7 @@ func TestReleaseNativeTownSaveShopBaredSessionRoundTripsAsSAV(t *testing.T) {
 	// The state at the moment of SAVE is what the SAV producer must
 	// reproduce exactly.
 	wantHero := f.Carried[0]
-	wantMercEnabled := f.Town.mercEnabled
+	wantMercEnabled := slices.Clone(f.Town.permanentMercenaries())
 	wantWon := make(map[int]bool, len(f.Town.won))
 	for k, v := range f.Town.won {
 		wantWon[k] = v
@@ -968,8 +968,8 @@ func TestReleaseNativeTownSaveShopBaredSessionRoundTripsAsSAV(t *testing.T) {
 	if restoredHero.Hero != wantHero.Hero {
 		t.Fatalf("restored hero stats = %+v, want %+v", restoredHero.Hero, wantHero.Hero)
 	}
-	if restored.Town.mercEnabled != wantMercEnabled {
-		t.Fatalf("restored mercenary-enabled set = %v, want %v", restored.Town.mercEnabled, wantMercEnabled)
+	if !slices.Equal(restored.Town.permanentMercenaries(), wantMercEnabled) {
+		t.Fatalf("restored permanent mercenary list = %v, want %v", restored.Town.permanentMercenaries(), wantMercEnabled)
 	}
 	if len(restored.Town.won) != len(wantWon) {
 		t.Fatalf("restored Town.won = %v, want %v", restored.Town.won, wantWon)

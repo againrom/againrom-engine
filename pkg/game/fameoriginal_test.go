@@ -210,7 +210,7 @@ func TestReleaseFame1181OriginalCityCounterExportRoundTrip(t *testing.T) {
 	f := releaseFront(t)
 	f.Carried = f.ChargenParty(ui.ChargenResult{Name: "Counter Hero", Choices: []int{1, 1, 3}, Stats: []int{31, 27, 24, 29}})
 	f.arriveInTown()
-	f.Town.mercEnabled[14] = true
+	f.Town.addPermanentMercenaries([]int{14})
 	f.addChapterCompanions(f.Town.Chapter())
 	f.fame = SnapshotFame{Known: true, Time: 0xfffffff1, Events: 0x80000007}
 	snapshot, label, err := f.Snapshot(false)

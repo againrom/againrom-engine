@@ -117,7 +117,7 @@ func (s *CampaignSession) missionCityProvenance(in townInstall, city, captured S
 		if err := nativeCityWideRows(city.Party, in.table); err != nil {
 			return nil, err
 		}
-		cityData, err = nativeCityDataConstruct(nativeCityRosterMembers(city.Party), nativeCityHumanHiredMembers(city.Party), in.table, city.Difficulty, attach, apply)
+		cityData, err = nativeCityDataConstruct(nativeCityRosterMembers(city.Party), nativeCityHumanHiredMembers(city.Party), in.table, city.Difficulty, attach, apply, nil)
 		if err == nil {
 			err = nativeCityPlayerFormation(&cityData, captured.ApplicationState, world, nil)
 		}

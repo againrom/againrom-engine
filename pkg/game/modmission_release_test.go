@@ -239,14 +239,15 @@ func guestDigest(t *testing.T, f *FrontEnd) string {
 		QuickSpells                               ui.ShortcutSlots
 		Fame                                      *SnapshotFame
 		Pool                                      [16]int
-		Enabled, Hired                            [16]bool
+		Enabled                                   []int
+		Hired                                     [16]bool
 		Documents                                 []SnapshotDocument
 		Taken                                     []SnapshotOffer
 		LastMap                                   string
 		Chapter                                   int
 	}{party, s.Gold, s.MainMission, s.SelectedMission, s.Offered, s.DocumentMission,
 		s.Won, s.Available, pending, s.Difficulty, s.QuickSpells, s.Fame, s.MercenaryPool,
-		s.MercenaryEnabled, s.MercenaryHired, s.Documents, s.Taken, s.LastMap, f.Town.Chapter()})
+		s.MercenaryPermanent, s.MercenaryHired, s.Documents, s.Taken, s.LastMap, f.Town.Chapter()})
 	if err != nil {
 		t.Fatal(err)
 	}

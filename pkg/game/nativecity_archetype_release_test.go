@@ -31,7 +31,7 @@ func TestReleaseNativeCityOriginalArchetypeAndMageSprites(t *testing.T) {
 			f := releaseFront(t)
 			f.Carried = f.ChargenParty(ui.ChargenResult{Name: tc.name, Choices: []int{tc.sex, tc.class, 3}, Stats: []int{31, 27, 24, 29}})
 			f.arriveInTown()
-			f.Town.mercEnabled[14] = true
+			f.Town.addPermanentMercenaries([]int{14})
 			f.addChapterCompanions(f.Town.Chapter())
 			if len(f.Carried) != 2 {
 				t.Fatalf("expected hero plus chapter companion, got %d", len(f.Carried))

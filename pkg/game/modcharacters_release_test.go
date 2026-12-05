@@ -82,7 +82,7 @@ func characterTown(t *testing.T, f *FrontEnd) *townScreen {
 	f.Carried = f.NextParty()
 	f.arriveInTown()
 	for typ := 1; typ <= 15; typ++ {
-		f.Town.mercEnabled[typ] = true
+		f.Town.addPermanentMercenaries([]int{typ})
 	}
 	s := f.TownScreen().(*townScreen)
 	s.room = roomTavern

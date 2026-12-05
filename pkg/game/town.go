@@ -132,10 +132,11 @@ type Town struct {
 
 	available map[int]bool
 
-	// mercEnabled is the campaign's mercenary unlocks, one flag per type,
-	// index zero unused. A won mission's unlock enables the type in every
-	// chapter town, as the original keeps one PermanentMercenaries list.
-	mercEnabled [16]bool
+	// mercPermanent is the campaign's permanent mercenary list of a town
+	// without loaded campaign progress, which keeps it in progress instead
+	// (permanentMercenaries). One list serves every chapter town. Replaced
+	// whole, never edited in place.
+	mercPermanent []int
 
 	// townState is the state of the town the party belongs to: its consumed
 	// offers and its tavern's mercenaries, keyed by the town's catalog ID.
@@ -234,7 +235,7 @@ type townState struct {
 	taken map[offerRef]bool
 
 	// mercPool, mercCapacity and mercHired are the town's tavern records per
-	// type; Town.mercEnabled is the campaign's. Index zero is unused because
+	// type; the permanent list is the campaign's. Index zero is unused because
 	// the shipped type ids are one-based.
 	mercPool     [16]int
 	mercCapacity [16]int
@@ -336,11 +337,6 @@ func newTownFromCampaignProgress(c Campaign, p *campaignProgress) *Town {
 	t.mercPool = p.mercenaryWorking
 	t.mercCapacity = p.mercenaryPristine
 	t.mercHired = p.mercenaryHired
-	for _, typ := range p.permanent {
-		if typ > 0 && typ < len(t.mercEnabled) {
-			t.mercEnabled[typ] = true
-		}
-	}
 	for _, r := range append([]campaignProgressRecord{p.main}, p.children...) {
 		if r.announced {
 			t.available[r.mission] = true
@@ -500,7 +496,6 @@ func (t *Town) Won(n int) (side bool, accepted bool) {
 			return false, false
 		}
 		payment := r.payment
-		unlocks := append([]int(nil), r.enableMercenary...)
 		side, accepted = t.progress.complete(t.camp, n)
 		if !accepted {
 			return false, false
@@ -512,11 +507,6 @@ func (t *Town) Won(n int) (side bool, accepted bool) {
 		// separately authored transition reward remains a product rule and is
 		// applied on the same boundary as it is for a fresh campaign.
 		t.gold += payment + t.camp.TransitionRewards[n]
-		for _, typ := range unlocks {
-			if typ > 0 && typ < len(t.mercEnabled) {
-				t.mercEnabled[typ] = true
-			}
-		}
 		// Announced records are the restored availability source. A main
 		// advance may age children out and load new unannounced candidates, so
 		// rebuild the set from the records that survived the transition.
@@ -578,15 +568,54 @@ func (t *Town) activateMission(mission int) {
 	}
 }
 
+// applyMercenaryUnlocks appends a won mission's EnableMercenary to the
+// permanent list of a town without loaded records; a town over loaded
+// progress drains the record in complete instead.
 func (t *Town) applyMercenaryUnlocks(mission int) {
 	if t == nil {
 		return
 	}
-	for _, typ := range t.camp.Chapters[mission].EnableMercenary {
-		if typ > 0 && typ < len(t.mercEnabled) {
-			t.mercEnabled[typ] = true
+	t.addPermanentMercenaries(t.camp.Chapters[mission].EnableMercenary)
+}
+
+// permanentMercenaries is the campaign's permanent mercenary list in append
+// order, repeats included: the loaded progress's list, or the town's own.
+func (t *Town) permanentMercenaries() []int {
+	if t == nil {
+		return nil
+	}
+	if t.progress != nil {
+		return t.progress.permanent
+	}
+	return t.mercPermanent
+}
+
+// addPermanentMercenaries appends types to the list permanentMercenaries
+// reads.
+func (t *Town) addPermanentMercenaries(types []int) {
+	if t == nil {
+		return
+	}
+	if t.progress != nil {
+		t.progress.permanent = appendMercenaries(t.progress.permanent, types)
+		return
+	}
+	t.mercPermanent = appendMercenaries(t.mercPermanent, types)
+}
+
+// appendMercenaries is the one append to a permanent mercenary list: each
+// type at the tail in the order given, with no test for a type already
+// listed, so a repeat is appended again (SAV-1471). A value outside the
+// tavern's types 1..15 is skipped, as the campaign reader refuses one.
+// The result never shares list's backing array.
+func appendMercenaries(list, types []int) []int {
+	out := slices.Clip(list)
+	for _, typ := range types {
+		if typ > 0 && typ < len(Town{}.mercHired) {
+			out = append(out, typ)
 		}
 	}
+	return out
 }
 
 // MercenaryPool reports the surviving stock for one type.
@@ -607,10 +636,11 @@ func (t *Town) MercenaryCapacity(typ int) int {
 	return t.mercCapacity[typ]
 }
 
-// MercenaryEnabled reports whether a completed mission permanently unlocked
-// one type.
+// MercenaryEnabled reports whether the permanent list holds one type. The
+// shelf asks membership only, so a repeated type admits it once
+// (MERC-SHELF-002).
 func (t *Town) MercenaryEnabled(typ int) bool {
-	return t != nil && typ > 0 && typ < len(t.mercEnabled) && t.mercEnabled[typ]
+	return typ > 0 && slices.Contains(t.permanentMercenaries(), typ)
 }
 
 // MercenaryHired reports the immediate tavern toggle state for one type.
@@ -1017,12 +1047,4 @@ func (t *Town) selectedMarkerMissions() []int {
 		return nil
 	}
 	return t.progress.selectedMarkers()
-}
-
-// permanentLoaded is the loaded append-ordered unlock list, nil without one.
-func (t *Town) permanentLoaded() []int {
-	if t == nil || t.progress == nil {
-		return nil
-	}
-	return t.progress.permanent
 }

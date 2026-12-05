@@ -43,7 +43,7 @@ func labyrinthFront(t *testing.T) (*FrontEnd, *ui.App) {
 	f.Town = town
 	f.Carried = f.ChargenParty(ui.ChargenResult{Name: "Labyrinth", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
 	f.arriveInTown()
-	f.Town.mercEnabled[maceBearer] = true
+	f.Town.addPermanentMercenaries([]int{maceBearer})
 	s := f.TownScreen().(*townScreen)
 	s.room = roomTavern
 	s.composeShopFaces()

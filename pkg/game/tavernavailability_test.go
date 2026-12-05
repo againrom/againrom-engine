@@ -203,7 +203,7 @@ func TestTavernTalkPreservesLiveSentinelHistoricalAndMercenaryControls(t *testin
 				if mission, accepted := town.Take(TownTavern, 0); !accepted || mission != 31 {
 					t.Fatal("historical control did not accept mission 31")
 				}
-				town.mercEnabled[3] = true
+				town.addPermanentMercenaries([]int{3})
 				f.Town = town
 				if f.Town.progress != nil || f.Town.TavernRoster()[0].Index >= 0 {
 					t.Fatal("historical control lacks a kept speaker with nil progress")

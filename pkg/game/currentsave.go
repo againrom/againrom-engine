@@ -188,7 +188,7 @@ func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int
 		}
 		return nil
 	}
-	city, err := nativeCityDataConstruct(s.Party, nil, table, s.Difficulty, empty, applyHuman)
+	city, err := nativeCityDataConstruct(s.Party, nil, table, s.Difficulty, empty, applyHuman, townRuntimeIDs(s.Party, s.OriginalCity))
 	if err != nil {
 		return sav.DocumentData{}, nil, err
 	}

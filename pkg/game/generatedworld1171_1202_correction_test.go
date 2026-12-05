@@ -24,10 +24,8 @@ func TestReleaseGeneratedWorld1171Mission20SecondNewGameOpensAfterEmptyUnlockWin
 	if got := impliedMercenaryUnlocks(f.Campaign.Value(), 20); len(got) != 0 {
 		t.Fatalf("this fixture assumes chapter 20 implies no mercenary unlock of its own, got %v", got)
 	}
-	for typ, enabled := range f.Town.mercEnabled {
-		if enabled {
-			t.Fatalf("this fixture assumes an empty permanent mercenary list after mission 20 alone; type %d is already enabled", typ)
-		}
+	if got := f.Town.permanentMercenaries(); len(got) != 0 {
+		t.Fatalf("this fixture assumes an empty permanent mercenary list after mission 20 alone; it holds %v", got)
 	}
 	res2 := ui.ChargenResult{Name: "Second mission 20", Choices: []int{1, 0, 3}, Stats: []int{31, 27, 24, 29}}
 	if err := app.OpenMission(f.NewGameOpener(20, res2)); err != nil {

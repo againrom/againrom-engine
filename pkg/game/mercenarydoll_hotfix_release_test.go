@@ -27,7 +27,7 @@ func releaseHiredMissionDoll(t *testing.T, typ int) {
 	f.Town = town
 	f.Carried = f.NextParty()
 	f.arriveInTown()
-	f.Town.mercEnabled[typ] = true
+	f.Town.addPermanentMercenaries([]int{typ})
 	s := f.TownScreen().(*townScreen)
 	s.room = roomTavern
 	s.composeShopFaces()

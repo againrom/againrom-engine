@@ -266,7 +266,7 @@ func nativeCityData(roster, hired []mapload.PartyMember, table *mapload.Table, d
 	if err := nativeCityWideRows(slices.Concat(roster, hired), table); err != nil {
 		return sav.CityData{}, err
 	}
-	return nativeCityDataConstruct(roster, hired, table, difficulty, nativeCityAttachItems, nativeCityApplyHuman)
+	return nativeCityDataConstruct(roster, hired, table, difficulty, nativeCityAttachItems, nativeCityApplyHuman, nil)
 }
 
 // nativeCityDataApproximate is nativeCityData's DIV-1320/DIV-1321 fallback:
@@ -277,12 +277,12 @@ func nativeCityDataApproximate(roster, hired []mapload.PartyMember, table *maplo
 	if err := nativeCityWideRows(slices.Concat(roster, hired), table); err != nil {
 		return sav.CityData{}, err
 	}
-	return nativeCityDataConstruct(roster, hired, table, difficulty, nativeCityAttachItems, nativeCityApplyHumanApproximate)
+	return nativeCityDataConstruct(roster, hired, table, difficulty, nativeCityAttachItems, nativeCityApplyHumanApproximate, nil)
 }
 
 func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload.Table, difficulty mapload.Difficulty,
 	attach func([]sav.CityObjectData, *sav.CityUnitData, mapload.PartyMember, *mapload.Table, uint32, *int) ([]sav.CityObjectData, error),
-	human func(*sav.CityUnitData, mapload.PartyMember, *mapload.Table) error) (sav.CityData, error) {
+	human func(*sav.CityUnitData, mapload.PartyMember, *mapload.Table) error, ids *cityRuntimeIDs) (sav.CityData, error) {
 	const maxActors = 0x7fff - 1
 	if len(roster) == 0 || len(roster) > maxActors || len(hired) > maxActors-len(roster) {
 		return sav.CityData{}, originalCityUnsupportedf("native city actor population exceeds archive object space")
@@ -331,7 +331,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 			if err != nil {
 				return sav.CityData{}, err
 			}
-			runtimeID, err := mintCityRuntimeID(objects)
+			runtimeID, err := ids.mint(objects, member)
 			if err != nil {
 				return sav.CityData{}, err
 			}
@@ -342,7 +342,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 		}
 		unit := nativeCityUnitData(identity, nativeCityPlayerIdentity, member, combined[heroIndex], table,
 			[sav.UnitStatWords]uint16{}, [sav.CharacterSkillSlots]uint16{})
-		runtimeID, err := mintCityRuntimeID(objects)
+		runtimeID, err := ids.mint(objects, member)
 		if err != nil {
 			return sav.CityData{}, err
 		}
@@ -470,10 +470,9 @@ func nativeCampaignProjectionForChapter(f *FrontEnd, s Snapshot, chapter int) (s
 	out := sav.CampaignProjection{
 		Main: main, Children: children,
 		// The shelf is the current chapter's own declared list (SAV-CAMPAIGN-083/
-		// SAV-606); the permanent unlock array is the session's live
-		// accumulated set instead (MERC-SHELF-002) — two different fields,
-		// closing DIV-886.
-		Mercenaries: u16sFromInts(buildingData.Mercenaries), PermanentMercenaries: mercEnabledU16s(f.Campaign.Value(), t.permanentLoaded(), t.mercEnabled),
+		// SAV-606); the permanent list is the campaign's, in append order
+		// with its repeats (MERC-SHELF-002, SAV-1471).
+		Mercenaries: u16sFromInts(buildingData.Mercenaries), PermanentMercenaries: u16sFromInts(t.permanentMercenaries()),
 		InnNPC: u16sFromInts(innMissions.npc), InnMission: u16sFromInts(innMissions.mission),
 		TCMission: u16sFromInts(filterOffered(TownSchool, buildingData.School)), ShopMission: u16sFromInts(filterOffered(TownShop, buildingData.Shop)),
 		SelectedMission: uint32(t.selectedMission()),
@@ -487,15 +486,11 @@ func nativeCampaignProjectionForChapter(f *FrontEnd, s Snapshot, chapter int) (s
 		LastMission:    lastMissionValue(f.Campaign.Value(), chapter),
 	}
 	if len(out.PermanentMercenaries) == 0 {
-		merc := t.mercEnabled
-		for _, implied := range impliedMercenaryUnlocks(f.Campaign.Value(), chapter) {
-			for _, typ := range f.Campaign.Value().Chapters[implied].EnableMercenary {
-				if typ > 0 && typ < len(merc) {
-					merc[typ] = true
-				}
-			}
+		var implied []int
+		for _, mission := range impliedMercenaryUnlocks(f.Campaign.Value(), chapter) {
+			implied = appendMercenaries(implied, f.Campaign.Value().Chapters[mission].EnableMercenary)
 		}
-		out.PermanentMercenaries = mercEnabledU16s(f.Campaign.Value(), nil, merc)
+		out.PermanentMercenaries = u16sFromInts(implied)
 	}
 	out.MissionTime, out.ScoreEvents, out.ScoreEventsKnown = fame.Time, fame.Events, true
 	out.Payload = t.docPayload.Clone()
@@ -526,68 +521,13 @@ func (f *FrontEnd) currentCampaignMarkers(campaign sav.CampaignProjection, selec
 	return campaign
 }
 
-// mercEnabledU16s converts the tavern's own live per-type unlock set into the
-// permanent list PermanentMercenaries carries (DIV-886), in ROM1's append
-// order: the loaded list, then campaign declarations by mission, then the rest.
-func mercEnabledU16s(c Campaign, loaded []int, enabled [16]bool) []uint16 {
-	var out []uint16
-	var seen [16]bool
-	add := func(typ int) {
-		if typ > 0 && typ < len(enabled) && enabled[typ] && !seen[typ] {
-			seen[typ] = true
-			out = append(out, uint16(typ))
-		}
-	}
-	for _, typ := range loaded {
-		add(typ)
-	}
-	missions := make([]int, 0, len(c.Chapters))
-	for mission := range c.Chapters {
-		missions = append(missions, mission)
-	}
-	slices.Sort(missions)
-	for _, mission := range missions {
-		for _, typ := range c.Chapters[mission].EnableMercenary {
-			add(typ)
-		}
-	}
-	for typ := 1; typ < len(enabled); typ++ {
-		add(typ)
-	}
-	return out
-}
-
-// impliedMercenaryUnlocks answers exactly the main missions ROM1's own
-// campaign data says MUST have been won for a settled town to exist AT ALL,
-// regardless of which chapter that town currently sits at — never a guess,
-// and never the literal mission numbers a probe happens to show. It walks
-// forward from the campaign's own first main mission (camp.Main[0]) along the
-// successor chain each [Mission<n>] section declares under its own
-// AutoGetMission key (Campaign.AutoAdvance — the same chain
-// `againrom.exe -check` reports as "winning mission 10 opens mission 20"),
-// which is the campaign's own automatic, no-town-choice prologue: every
-// mission on it happens in a fixed order with no building ever offering it
-// (Campaign.Offered's own doc). The walk stops at camp.TownBegins() itself
-// (the campaign's own first town-offered mission) without adding it: nothing
-// but finishing the entire automatic prologue ever reaches a town at all, so
-// everything visited strictly before that boundary is implied by the town
-// existing, independent of how many town-offered missions have been won
-// since.
-//
-// This is safe to apply at any chapter at or after TownBegins() because
-// Town.Arrive (frontend.go) only ever sets the open flag — it never runs
-// Town.Won for a pre-town mission, and this engine's Town object does not
-// exist to run one earlier than that. So a mission on the automatic prologue
-// never has its own EnableMercenary drained by the ordinary Town.Won path
-// (town.go) the way a town-offered mission's does, on ANY route that reaches
-// a settled town, not only the one that just crossed the boundary.
-//
-// chapter itself must sit at TownBegins() or later in camp.Main (or be 0,
-// meaning every main mission is already won) for the walk to mean anything
-// about it: a chapter that is still one of the automatic-prologue missions
-// (mid-play, never yet won) implies nothing about its own predecessors
-// finishing, and neither does a chapter camp.Main does not carry at all
-// (e.g. a side mission) — the caller's own refusal stays live for both.
+// impliedMercenaryUnlocks is the campaign's automatic prologue: the main
+// missions on the AutoGetMission chain from camp.Main[0] up to, not
+// including, TownBegins, which a town cannot exist without winning. The
+// town never runs Won for them, so their EnableMercenary reaches the
+// permanent list only through this walk, in chain order. A chapter before
+// the town boundary, or one camp.Main does not hold, implies nothing;
+// chapter 0 means every main mission is won.
 func impliedMercenaryUnlocks(camp Campaign, chapter int) []int {
 	begins, ok := camp.TownBegins()
 	if !ok || len(camp.Main) == 0 {

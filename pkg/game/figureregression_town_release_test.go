@@ -64,7 +64,7 @@ func openFigureTown(t *testing.T, chapter int, hero figureHero) *figureTownRig {
 	s.composeShopFaces()
 	hired := 0
 	for _, typ := range figureTownHires {
-		f.Town.mercEnabled[typ] = true
+		f.Town.addPermanentMercenaries([]int{typ})
 		if _, ok := s.toggleMercenary(typ); ok {
 			hired++
 		}
