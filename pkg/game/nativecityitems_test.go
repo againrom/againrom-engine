@@ -260,6 +260,17 @@ func TestNativeCityItemsRefuseMissingAndRetainedOperands(t *testing.T) {
 	}
 }
 
+func TestNativeCityEmptyPackWritesAPresentEmptyContainer(t *testing.T) {
+	var unit sav.CityUnitData
+	seq := 0
+	if _, err := nativeCityAttachItems(nil, &unit, mapload.PartyMember{}, nil, 123, &seq); err != nil {
+		t.Fatal(err)
+	}
+	if unit.ContainerFlag != 1 || len(unit.Container) != 0 {
+		t.Fatalf("empty pack flag %d with %d records, want present and empty", unit.ContainerFlag, len(unit.Container))
+	}
+}
+
 // A flat pack writes one record per cell: two equal Potions are one record
 // counted two (ITEM-MERGE-129, ITEM-SAVE-014).
 func TestNativeCityItemsWriteEqualFlatUnitsAsOneRecord(t *testing.T) {

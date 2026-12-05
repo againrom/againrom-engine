@@ -596,7 +596,8 @@ func TestSelectionAfterZeroMarkerImportRoundTripsToTheProductionWorldMap(t *test
 	}
 	// Selection starts travel; the party still stands on MapPoint 0 (SAV-1331).
 	if !snapshot.Campaign.FirstMapPoint || !snapshot.CampaignMarkerSelected || len(snapshot.Campaign.Markers) != 1 ||
-		snapshot.Campaign.Markers[0].Value != 30 || snapshot.Campaign.Markers[0].Picture != `main\graphics\Global.Map\absent-marker.256` {
+		snapshot.Campaign.Markers[0].Value != 30 || snapshot.Campaign.Markers[0].Picture != `main\graphics\Global.Map\absent-marker.256` ||
+		snapshot.Campaign.Markers[0].Field0 != 0 || snapshot.Campaign.Markers[0].Field1 != 0 {
 		t.Fatalf("selected current marker was not projected: %v/%+v",
 			snapshot.CampaignMarkerSelected, snapshot.Campaign.Markers)
 	}
