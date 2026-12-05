@@ -45,7 +45,7 @@ func nativeHumanState(c humanRouteCase, d data.Derived) data.HumanState {
 	bonus := [4]int32{mod.Body, mod.Reaction, mod.Mind, mod.Spirit}
 	var stat [4]uint16
 	for i := range base {
-		stat[i] = uint16(min(min(base[i], data.StatCap)+bonus[i], 100))
+		stat[i] = uint16(min(min(base[i], c.loadout.Rules.StatClamp())+bonus[i], 100))
 	}
 	h := data.HumanState{Body: stat[0], Reaction: stat[1], Mind: stat[2], Spirit: stat[3],
 		Fighter: c.profile.Fighter, TypeID: 0x21, Experience: uint32(d.Experience), InventoryWeight: 2 * c.load}
