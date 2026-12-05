@@ -148,6 +148,32 @@ func (s *mapInspectionEdits) DialogueNames() []string {
 	return out
 }
 
+// DialogueVoices are the install paths of the open mod's WAV files under
+// files/, each once, sorted; the project's drafts and removals count.
+func (s *mapInspectionEdits) DialogueVoices() []string {
+	x := s.inspector
+	if x == nil || x.mod == nil {
+		return nil
+	}
+	d := x.mod.document()
+	if s.workspace != nil && s.workspace.Project != nil {
+		d = s.workspace.Project
+	}
+	seen := map[string]bool{}
+	var out []string
+	for name, b := range d.Files {
+		rest, ok := strings.CutPrefix(name, mod.FilesDir+"/")
+		_, address, two := strings.Cut(rest, "/")
+		if kind, sound := mod.InstallFileKind(address); !ok || !two || b == nil || !sound || kind != mod.FileSound || !mod.ValidVoice(address) || seen[mod.FoldAddress(address)] {
+			continue
+		}
+		seen[mod.FoldAddress(address)] = true
+		out = append(out, address)
+	}
+	slices.Sort(out)
+	return out
+}
+
 // ReadDialogue is dialogue name; every node a reply names is kept as it stands.
 func (s *mapInspectionEdits) ReadDialogue(name string) (ui.DialogueData, error) {
 	b := s.dialogueHeld()[name]
@@ -160,7 +186,7 @@ func (s *mapInspectionEdits) ReadDialogue(name string) (ui.DialogueData, error) 
 	}
 	var out ui.DialogueData
 	for _, n := range f.Nodes {
-		node := ui.DialogueNodeData{ID: n.ID, Name: n.Name, Text: maps.Clone(n.Text), Speaks: n.Speaks, Speaker: n.Speaker, Next: n.Next}
+		node := ui.DialogueNodeData{ID: n.ID, Name: n.Name, Text: maps.Clone(n.Text), Speaks: n.Speaks, Speaker: n.Speaker, Next: n.Next, Voice: n.Voice}
 		for k, v := range n.Variants {
 			if node.Variants == nil {
 				node.Variants = map[string]map[string]string{}
@@ -239,7 +265,7 @@ func dialogueVariables(m *mapedit.Editor) int {
 func toDialogue(name string, d ui.DialogueData, pairs [][][]mod.DialogueCondition, outs [][][]int) mod.Dialogue {
 	f := mod.Dialogue{File: name + ".toml"}
 	for i, n := range d.Nodes {
-		node := mod.DialogueNode{ID: n.ID, Name: n.Name, Text: mod.DialogueText(maps.Clone(n.Text)), Speaks: n.Speaks, Speaker: n.Speaker, Next: n.Next}
+		node := mod.DialogueNode{ID: n.ID, Name: n.Name, Text: mod.DialogueText(maps.Clone(n.Text)), Speaks: n.Speaks, Speaker: n.Speaker, Next: n.Next, Voice: n.Voice}
 		for k, v := range n.Variants {
 			if node.Variants == nil {
 				node.Variants = map[string]mod.DialogueText{}

@@ -2,6 +2,7 @@ package mod
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -108,5 +109,31 @@ func TestCheckDialogueRefusesEachRuleWithItsIssue(t *testing.T) {
 	ok := Dialogue{Nodes: []DialogueNode{{ID: 1, Name: "a", Text: DialogueText{"ru": "я"}, Replies: []DialogueReply{{Text: DialogueText{"en": "b"}, Once: true, Mark: 99}}}}}
 	if issues := CheckDialogue(ok, 100, true); len(issues) != 0 {
 		t.Errorf("a text in one language and a mark below the variables is refused: %+v", issues)
+	}
+}
+
+// A page's voice is written as the voice key and reads back; a page without
+// one writes no key, and a voice that is no sound path is refused by line.
+func TestDialoguePageVoiceWritesAndReadsBack(t *testing.T) {
+	d := Dialogue{File: "v.toml", Nodes: []DialogueNode{
+		{ID: 1, Next: 2, Text: DialogueText{"en": "one"}, Voice: "sfx/voice/Report1.wav"},
+		{ID: 2, Text: DialogueText{"en": "two"}},
+	}}
+	out, err := WriteDialogue(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := ParseDialogue("v.toml", out)
+	if err != nil || back.Nodes[0].Voice != "sfx/voice/Report1.wav" || back.Nodes[1].Voice != "" || !sameRows(dialogueRows(d), dialogueRows(back)) {
+		t.Fatalf("reads back %v, %+v\n%s", err, back, out)
+	}
+	if n := strings.Count(string(out), "voice ="); n != 1 {
+		t.Fatalf("the file holds %d voice keys:\n%s", n, out)
+	}
+	for _, v := range []string{`"speech/inn/a.wav"`, `"sfx/voice/a.bmp"`, `"sfx/../a.wav"`, `"sfx\\voice\\a.wav"`, `""`, `3`} {
+		_, err := ParseDialogue("x.toml", []byte("[[node]]\nid = 1\nen = \"a\"\nvoice = "+v+"\n"))
+		if err == nil || !strings.Contains(err.Error(), "x.toml") || !strings.Contains(err.Error(), "4") {
+			t.Errorf("voice %s: %v", v, err)
+		}
 	}
 }

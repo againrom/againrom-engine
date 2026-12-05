@@ -471,6 +471,9 @@ says how to start the game to load the save (with the save's mods, or with
 Escape. A refusal outside the Load page, such as a headless run's, keeps
 the one line of text that names the same differences.
 
+A new sound file is served only under `sfx/voice/`, as a dialogue voice (see
+Interactive dialogues); a replacement sound must decode as before.
+
 Not served: `speech.res`, `music.res`, loose files beside the install's
 resource files, and pictures in `.256`, `.16a`, `.16`, `.pal`, `.reg`,
 `.alm` form.
@@ -1319,7 +1322,13 @@ again nor loses a waiting one. A report whose mod is not active waits. A
 dialogue whose shown node offers replies is refused at load with its file and
 line. A row without `report` behaves as before. The map editor's Missions page
 picks the report from the map's dialogues by name; None removes it
-(`DIV-5771`).
+(`DIV-5771`). A node's `voice` plays while its page shows (see Interactive
+dialogues). When the tavern or inn where the report plays offers a talk row
+for the mission at the current stage, counted as if the mission were not yet
+won, the report shows the first such row's NPC as its giver; a row of another
+town or stage does not count. A page naming no
+`speaker` shows the giver's face, and the first game's tavern draws the
+giver's figure as its talk does (`DIV-5799`).
 
 ```toml
 [[mission]]
@@ -1708,6 +1717,17 @@ Remove; Alt+Up and Alt+Down move the row in focus among the rows of its kind. A
 65th row is refused with a note. The window's right column scrolls apart from
 the list of lines when its rows pass the window's height. A dialogue map is
 saved as `.almx` and cannot fold back to `.alm`. The first game only.
+
+A node may also carry `voice = "sfx/voice/hello.wav"`: the install path of a
+WAV sound under `sfx/` that the page speaks. The sound comes from the mod's
+`files/` folder (`files/common/sfx/voice/hello.wav` or a language folder); a
+new sound the install does not hold is served only under `sfx/voice/`. The
+launch refuses a voice naming no sound of the same mod, or a sound the loader
+cannot read, with the dialogue file and the node's line. A mission report
+(see Mission reports) plays each page's voice through the town talk in both
+games; the next page, Escape or leaving the talk stops it. The in-map
+dialogue does not play voices yet. The Dialog window's Voice list offers None
+and the open mod's WAV files under `sfx/` by name (`DIV-5798`).
 
 ### Saves of an extended map
 

@@ -3,6 +3,7 @@ package mod
 import (
 	"fmt"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -99,7 +100,9 @@ type DialogueReply struct {
 // is the speaker record whose face the page shows when Speaks. Variants are
 // the page's words for the hero's sex or class, by variant key, each in the
 // languages the file wrote; Text is the words for every other hero. Next is the
-// node a page with no replies continues to (0 ends the dialogue).
+// node a page with no replies continues to (0 ends the dialogue). Voice is
+// the install path of the sound the page speaks, a WAV the mod carries under
+// files/, "" for none.
 type DialogueNode struct {
 	Line     int
 	ID       int
@@ -110,7 +113,23 @@ type DialogueNode struct {
 	Variants map[string]DialogueText
 	Next     int
 	Replies  []DialogueReply
+	Voice    string
 }
+
+// VoiceFolder is the sound folder where a mod adds a sound the install does
+// not hold; only a dialogue page's voice reads one (DIV-5798).
+const VoiceFolder = "sfx/voice/"
+
+// ValidVoice reports that address can name a page's voice: a slash path of
+// the sound archive, no folder named "." or "..", ending in .wav.
+func ValidVoice(address string) bool {
+	low := FoldAddress(address)
+	return len(address) <= 200 && strings.HasPrefix(low, "sfx/") && strings.HasSuffix(low, ".wav") &&
+		!strings.ContainsAny(address, `\:`) && path.Clean(address) == address && !strings.HasPrefix(path.Base(low), ".")
+}
+
+// IsVoiceFile reports that address stands in VoiceFolder.
+func IsVoiceFile(address string) bool { return strings.HasPrefix(FoldAddress(address), VoiceFolder) }
 
 // The hero variant keys, by the hero's sex, class or both. A node uses the
 // keys of one family.
@@ -318,6 +337,13 @@ func readDialogueNode(t tomlTable, bad dialogueBad) (DialogueNode, error) {
 				return n, bad(p.line, "name must be a non-empty string")
 			}
 			n.Name = p.val.str
+			continue
+		}
+		if p.key == "voice" {
+			if p.val.kind != tomlString || !ValidVoice(p.val.str) {
+				return n, bad(p.line, "voice must name a .wav sound of the mod's files by its install path, such as \"%ssay1.wav\"", VoiceFolder)
+			}
+			n.Voice = p.val.str
 			continue
 		}
 		if p.key != "id" {

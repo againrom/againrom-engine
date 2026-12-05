@@ -179,6 +179,9 @@ func townSpeechOverride(tag string) string {
 // townSpeechSource is what the profile's speech rule names a page's recording
 // from: the open section's key under families, else the text path.
 func (t *townScreen) townSpeechSource() (string, bool) {
+	if t.dialogue.voices != nil {
+		return loadedTalkVoices, true
+	}
 	if t.talkProfile().speech.families == nil {
 		return t.townTextPath()
 	}
@@ -188,7 +191,17 @@ func (t *townScreen) townSpeechSource() (string, bool) {
 	return "", false
 }
 
+// loadedTalkVoices is the speech source of a loaded talk that carries its
+// pages' voices.
+const loadedTalkVoices = "voices"
+
 func (t *townScreen) townSpeechPath() (string, bool) {
+	if v, part := t.dialogue.voices, t.dialogue.displayPart; v != nil {
+		if part < 1 || part > len(v) || v[part-1] == "" {
+			return "", false
+		}
+		return v[part-1], true
+	}
 	textPath, ok := t.townSpeechSource()
 	if !ok {
 		return "", false
@@ -339,8 +352,18 @@ func (t *townScreen) TownDialogueActive(active bool) {
 	t.startTownVoice(name)
 }
 
+// voiceSample is the recording a town page's voice names, out of the archive
+// its path names: a sound of the sound archive, which a mod serves, else
+// speech.res.
+func (in *InstallResources) voiceSample(name string) (audio.Sample, bool) {
+	if rest, ok := strings.CutPrefix(namefold.Archive(name), sfxPrefix); ok {
+		return in.SoundBank.namedSample(rest)
+	}
+	return in.SpeechBank.Sample(name)
+}
+
 func (t *townScreen) startTownVoice(name string) bool {
-	if sample, found := t.in.SpeechBank.Sample(name); found {
+	if sample, found := t.in.voiceSample(name); found {
 		source := "town-dialogue"
 		if !t.campaignTown().talking() {
 			source = "town-response"

@@ -23,6 +23,10 @@ type townCampaignAdapter interface {
 	// innInput is what the inn page seats under profile p: the campaign's
 	// inn options and hire offers.
 	innInput(p innProfile) (options, hires []innOffer)
+	// reportGiver is the NPC of the first talk row that the town's offer
+	// list admits for mission n at the current stage, its own win left
+	// out; 0 for none (DIV-5799).
+	reportGiver(n int) int
 	// townShop is the shop the town's Sleep restocks; nil is none.
 	townShop() *Shop
 	chapter() int

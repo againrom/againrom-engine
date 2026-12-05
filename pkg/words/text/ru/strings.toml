@@ -2841,6 +2841,9 @@
 "editor.speakers.err.nopicture" = "у говорящего нет картинки. Выберите для него PNG 72x96"
 "editor.speakers.err.used" = "%s нельзя убрать: его называет %s. Сначала смените говорящего в этих сообщениях."
 "editor.speakers.err.nopath" = "Введите путь к файлу PNG."
+"editor.dialogue.voice" = "Голос"
+"editor.dialogue.voice.none" = "Нет"
+"editor.dialogue.voice.help" = "Звук, которым звучит реплика: файл WAV из папки files мода."
 
 # Words that were English literals in refusals and labels.
 "editor.cell.spell" = "клетка заклинания"

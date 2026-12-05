@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -127,8 +128,16 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 			}
 			continue
 		}
+		if errors.Is(err, fs.ErrNotExist) && file.Kind == mod.FileSound && mod.IsVoiceFile(file.Address) {
+			// A new sound of the voice folder is read only as a page's
+			// voice; checkDialogueVoices holds it to the sound check there.
+			if err := b.serveBytes(file.Mod, file.File, file.Address, file.Bytes); err != nil {
+				return err
+			}
+			continue
+		}
 		if errors.Is(err, fs.ErrNotExist) {
-			return file.Errorf("the install holds no file %s; a mod shadows a file the archives %s hold, and may add a numbered mission page, offer dialogue or terrain strip of a group it adds (%s)", file.Address, strings.Join(shadowedArchives(), ", "), terrain.GroupStripPath(mod.FirstModTerrainGroup, 0))
+			return file.Errorf("the install holds no file %s; a mod shadows a file the archives %s hold, and may add a numbered mission page, offer dialogue or terrain strip of a group it adds (%s), or a dialogue voice under %s", file.Address, strings.Join(shadowedArchives(), ", "), terrain.GroupStripPath(mod.FirstModTerrainGroup, 0), mod.VoiceFolder)
 		}
 		if err != nil {
 			return file.Errorf("the install's file %s: %v", file.Address, err)
@@ -138,9 +147,7 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 		case mod.FilePicture:
 			err = checkModPicture(installed, body)
 		case mod.FileSound:
-			if _, derr := audio.DecodeWAV(body, audio.DeviceRate); derr != nil {
-				err = fmt.Errorf("the game cannot decode this sound: %v", derr)
-			}
+			err = modSoundError(body)
 		case mod.FileText:
 			if r, dropped := ModTextDropped(body, selector); dropped {
 				err = fmt.Errorf("the install's alphabet has no %q (%U)", r, r)
@@ -160,6 +167,52 @@ func (b *modFiles) serveInstallFiles(a *Archives, files []mod.InstallFile) error
 		}
 		if err := b.serveBytes(file.Mod, file.File, file.Address, body); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// modSoundError is the one sound check of a mod's sound: nil when the sound
+// loader decodes it.
+func modSoundError(b []byte) error {
+	if _, err := audio.DecodeWAV(b, audio.DeviceRate); err != nil {
+		return fmt.Errorf("the game cannot decode this sound: %v", err)
+	}
+	return nil
+}
+
+// checkDialogueVoices refuses a page of m's dialogues whose voice names no
+// sound m's mod serves, or one the sound check refuses, naming the dialogue
+// file, the page's line and its node.
+func (b *modFiles) checkDialogueVoices(m mod.Mission) error {
+	folder := mod.MissionPlace{Map: m.Map}.Dialogs()
+	for _, name := range slices.Sorted(maps.Keys(m.DialogueFiles)) {
+		d, err := mod.ParseDialogue(folder+"/"+name+".toml", m.DialogueFiles[name])
+		if err != nil {
+			return itemFileError(m.Mod, m.File, m.Line, "%v", err)
+		}
+		for _, n := range d.Nodes {
+			if n.Voice == "" {
+				continue
+			}
+			bad := func(format string, args ...any) error {
+				return itemFileError(m.Mod, d.File, n.Line, "node %d: voice %s %s", n.ID, n.Voice, fmt.Sprintf(format, args...))
+			}
+			var e modFileEntry
+			held := false
+			if b != nil {
+				e, held = b.owners[mod.FoldAddress(n.Voice)]
+			}
+			if !held || e.mod != m.Mod {
+				return bad("names no sound mod %q carries under %s/ on this install", m.Mod, mod.FilesDir)
+			}
+			raw, err := e.read()
+			if err == nil {
+				err = modSoundError(raw)
+			}
+			if err != nil {
+				return bad("names %s: %v", e.file, err)
+			}
 		}
 	}
 	return nil

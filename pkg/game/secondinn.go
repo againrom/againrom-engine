@@ -14,8 +14,17 @@ import (
 // the hire options of the hire bank (R2-ENGINE-215, R2-ENGINE-217,
 // R2-ENGINE-221). It changes no state.
 func (c *secondCampaign) innOptions() []innOffer {
+	s := c.offerState()
+	s.hire = &bankHires
+	return innOffers(c.offerRows(), s)
+}
+
+// offerState is the state the inn's rows are admitted over: the current
+// town, the stage, the won missions, the mod globals, the bank and the
+// starting hero.
+func (c *secondCampaign) offerState() innState {
 	hero := mapload.StartingHeroKind(mapload.HeroHold{Slots: secondBook().catalog.HeroSlots, Bank: c.bank[:]})
-	return innOffers(c.offerRows(), innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) }, globals: &c.globals, bank: &c.bank, hero: hero, hire: &bankHires})
+	return innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) }, globals: &c.globals, bank: &c.bank, hero: hero}
 }
 
 // offerRows are the inn rows the campaign admits: the rows of the book its

@@ -215,6 +215,9 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 	files := f.modFileLayer(mod.Precedence{}, nil)
 	selector := LanguageSelector(src)
 	for _, m := range d.Missions {
+		if err := files.checkDialogueVoices(m); err != nil {
+			return nil, nil, err
+		}
 		serve := func(address string, b []byte) error {
 			return files.serveBytes(m.Mod, m.File, address, b)
 		}

@@ -19,6 +19,9 @@ type InspectionDialogues interface {
 	DialogueIssues(d DialogueData) []DialogueIssue
 	// FreeMark is a script variable no node and no dialogue uses, -1 for none.
 	FreeMark(d DialogueData) int
+	// DialogueVoices are the install paths of the sounds a page may speak:
+	// the open mod's WAV files, sorted; none with no mod open.
+	DialogueVoices() []string
 }
 
 // validDialogueName reports that name can name a dialogue file: one to 32
@@ -65,6 +68,8 @@ type DialogueNodeData struct {
 	Variants map[string]map[string]string
 	Next     int
 	Replies  []DialogueReplyData
+	// Voice is the install path of the sound the page speaks, "" for none.
+	Voice string
 }
 
 // DialogueReplyData is one reply: its texts, the node it leads to (0 ends

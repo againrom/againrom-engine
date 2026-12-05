@@ -7,6 +7,7 @@ import (
 
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
+	"againrom/pkg/town"
 )
 
 // modReportStore is the campaign's reports of mod missions, keyed by the mod
@@ -137,24 +138,62 @@ func (t *townScreen) playMissionReport(room string) {
 		if m == nil || m.Mod != w.mod || m.Report == "" || m.ReportPlace != "" && m.ReportPlace != r.Page {
 			continue
 		}
-		payload, ok := t.reportTalk(*m)
+		giver := t.campaignTown().reportGiver(w.mission)
+		payload, voices, ok := t.reportTalk(*m, giver)
 		if !ok {
 			continue
 		}
-		if _, opened := t.startInnTalk(t.innProfile(), innTalkRequest{building: TownTavern, plain: true, loaded: true, payload: payload}); opened {
+		req := innTalkRequest{building: TownTavern, plain: true, loaded: true, payload: payload, voices: voices, giver: giver}
+		if _, opened := t.startInnTalk(t.innProfile(), req); opened {
 			home.reports = home.reports.played(w.mod, w.mission)
 			return
 		}
 	}
 }
 
+// reportGiver reads the chapter's tavern pairs, which the offer builder
+// admits by stage whatever is won, kept to the party's town as the tavern
+// seats are.
+func (c chapterTownCampaign) reportGiver(n int) int {
+	home := c.t.sess.Town
+	if home == nil {
+		return 0
+	}
+	ch := home.camp.chapter(home.ChapterData().Mission)
+	for i := range min(len(ch.Inn), len(ch.InnNPC)) {
+		if npc := ch.InnNPC[i]; ch.Inn[i] == n && npc > 0 && home.tavernHere(npc, n) {
+			return npc
+		}
+	}
+	return 0
+}
+
+// reportGiver reads the inn's rows the offer builder admits over the
+// campaign's state with the won missions left out.
+func (c destinationTownCampaign) reportGiver(n int) int {
+	s := c.bank()
+	if s == nil {
+		return 0
+	}
+	at := s.offerState()
+	at.won = nil
+	for _, o := range innOffers(s.offerRows(), at) {
+		if o.kind == town.OfferMission && o.topic == n && o.place == "" && o.npc > 0 {
+			return o.npc
+		}
+	}
+	return 0
+}
+
 // reportTalk is m's report dialogue as a talk text of the install: one part
-// per page, its speaker the page's, its words the page's in the install's
-// language for the party's hero, encoded into the install's bytes.
-func (t *townScreen) reportTalk(m mod.Mission) ([]byte, bool) {
+// per page, its speaker the page's or, on a page naming none, giver's when
+// it is not 0, its words the page's in the install's language for the
+// party's hero, encoded into the install's bytes; and the pages' voices by
+// part, nil when no page has one.
+func (t *townScreen) reportTalk(m mod.Mission, giver int) ([]byte, []string, bool) {
 	pages, err := m.ReportPages()
 	if err != nil || len(pages) == 0 || t.in.Archives == nil || t.in.Archives.Containers == nil {
-		return nil, false
+		return nil, nil, false
 	}
 	selector := LanguageSelector(t.in.Archives.Containers)
 	lang := ""
@@ -163,8 +202,18 @@ func (t *townScreen) reportTalk(m mod.Mission) ([]byte, bool) {
 	}
 	hero := t.talkAudience()
 	parts := make([]mod.TalkPart, len(pages))
+	var voices []string
 	for i, n := range pages {
 		parts[i] = mod.TalkPart{Speaks: n.Speaks, NPC: n.Speaker, Body: n.TextFor(lang, hero.HeroFemale, hero.HeroMage)}
+		if !n.Speaks && giver != 0 {
+			parts[i].Speaks, parts[i].NPC = true, giver
+		}
+		if n.Voice != "" && voices == nil {
+			voices = make([]string, len(pages))
+		}
+		if n.Voice != "" {
+			voices[i] = n.Voice
+		}
 	}
-	return EncodeInstallTextFile(mod.TalkParts(parts), selector), true
+	return EncodeInstallTextFile(mod.TalkParts(parts), selector), voices, true
 }

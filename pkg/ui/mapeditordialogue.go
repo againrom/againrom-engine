@@ -29,6 +29,7 @@ const (
 	dlgNext        = "d.rnext"
 	dlgOnce        = "d.ronce"
 	dlgUnavailable = "d.runavail"
+	dlgVoice       = "d.voice"
 )
 
 // The row actions of the reply part.
@@ -59,14 +60,15 @@ type dlgReply struct {
 }
 
 // dlgLine is what the window keeps of a line beside its card: what follows
-// it, its replies and the one shown open (-1 for none), the node name and
-// the node as the file held it, for the languages and variants the window
-// does not edit.
+// it, its replies and the one shown open (-1 for none), the node name, its
+// voice and the node as the file held it, for the languages and variants
+// the window does not edit.
 type dlgLine struct {
 	after   afterKind
 	replies []dlgReply
 	open    int
 	name    string
+	voice   string
 	keep    *DialogueNodeData
 }
 
@@ -429,7 +431,7 @@ func (e *MapEditor) dialogueParts(data DialogueData) ([]InspectionMessagePart, m
 	lines := map[int]*dlgLine{}
 	for i, n := range data.Nodes {
 		node := n
-		line := &dlgLine{open: -1, name: n.Name, keep: &node}
+		line := &dlgLine{open: -1, name: n.Name, voice: n.Voice, keep: &node}
 		sex, class := false, false
 		for key := range n.Variants {
 			switch {
@@ -543,7 +545,7 @@ func (e *MapEditor) dialogData() (DialogueData, error) {
 		if line == nil {
 			line = &dlgLine{open: -1}
 		}
-		node := DialogueNodeData{ID: ids[c.number], Name: line.name}
+		node := DialogueNodeData{ID: ids[c.number], Name: line.name, Voice: line.voice}
 		if named && node.Name == "" {
 			node.Name = e.nodeName(node.ID)
 		}
@@ -1036,6 +1038,7 @@ func (e *MapEditor) dialogFields() {
 		}
 	}
 	add(InspectionField{Key: dlgAfter, Label: e.word("editor.dialogue.one.after"), Value: value, Choices: choices})
+	add(e.voiceField(line.voice))
 	r := e.openReply()
 	if r == nil {
 		return
@@ -1054,6 +1057,27 @@ func (e *MapEditor) dialogFields() {
 	add(InspectionField{Key: dlgUnavailable, Label: e.word("editor.dialogue.unavailable"), Value: boolInt(r.disabled), Choices: []InspectionChoice{{Value: 0, Label: e.word("editor.dialogue.hidden")}, {Value: 1, Label: e.word("editor.dialogue.disabled")}}})
 	o.wiz = &wizardState{rows: r.rows, draw: -1, drawRadius: -1}
 	e.wizardRowFields()
+}
+
+// voiceField is the line's voice choice: None, then the host's sounds by
+// name, a voice the host no longer offers kept as its own choice.
+func (e *MapEditor) voiceField(voice string) InspectionField {
+	var names []string
+	if h, ok := e.dialogueHost(); ok {
+		names = h.DialogueVoices()
+	}
+	if voice != "" && !slices.Contains(names, voice) {
+		names = append(names, voice)
+	}
+	choices := []InspectionChoice{{Value: 0, Label: e.word("editor.dialogue.voice.none")}}
+	value := int64(0)
+	for i, n := range names {
+		choices = append(choices, InspectionChoice{Value: int64(i + 1), Label: n})
+		if n == voice {
+			value = int64(i + 1)
+		}
+	}
+	return InspectionField{Key: dlgVoice, Label: e.word("editor.dialogue.voice"), Meaning: e.word("editor.dialogue.voice.help"), Value: value, Choices: choices}
 }
 
 // dialogSyncRows keeps the open reply's rows as the wizard holds them.
@@ -1093,6 +1117,10 @@ func (e *MapEditor) dialogPull() {
 			e.dialog.file = strings.TrimSpace(v)
 		case f.Key == dlgAfter && err == nil && n >= 0 && n <= int(afterEnd):
 			line.after = afterKind(n)
+		case f.Key == dlgVoice && err == nil && n == 0:
+			line.voice = ""
+		case f.Key == dlgVoice && err == nil && n > 0 && n < len(f.Choices):
+			line.voice = f.Choices[n].Label
 		case r == nil:
 		case f.Key == dlgReplyText:
 			if r.text == nil {
@@ -1368,6 +1396,10 @@ func (e *MapEditor) dialogRows(s *popupSpec, width int) {
 	if f := e.dialogFieldAt(dlgAfter); f >= 0 {
 		o.rowField[len(s.Rows)] = f
 		s.Rows = append(s.Rows, popupRow{Kind: popupChoice, Column: 1, Label: e.word("editor.dialogue.one.after"), Value: choiceText(o.fields[f], o.buf[f]), Focus: o.focus == f, Help: e.word("editor.dialogue.one.after.help")})
+	}
+	if f := e.dialogFieldAt(dlgVoice); f >= 0 {
+		o.rowField[len(s.Rows)] = f
+		s.Rows = append(s.Rows, popupRow{Kind: popupChoice, Column: 1, Label: o.fields[f].Label, Value: choiceText(o.fields[f], o.buf[f]), Focus: o.focus == f, Help: o.fields[f].Meaning})
 	}
 	if line.after != afterReply {
 		return

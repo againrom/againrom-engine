@@ -23,6 +23,11 @@ type townDialogueState struct {
 	face        *image.RGBA
 	faceWindow  image.Rectangle
 	closeTips   int
+	// voices are a loaded talk's voices by part from 1, nil for a talk
+	// whose speech its text names; giver is the NPC record a mission
+	// report's talk row names, 0 for none.
+	voices []string
+	giver  int
 }
 
 // dialogueDefaultText is the first game's dialogue panel text before a page

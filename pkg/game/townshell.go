@@ -296,6 +296,11 @@ func (t *townScreen) TownSurface() ui.TownSurfaceView {
 	if merc {
 		// TOWN-469: the tavern button panel numbers are grouped.
 		value = ui.GroupDigits(int64(o.Price))
+	}
+	if giver := t.dialogue.giver; t.room == roomTalk && giver != 0 {
+		// A mission report shows its giver as a talk cell's speaker.
+		t.renderTavernTalkDetail(&v, giver)
+	} else if merc {
 		if candidate, mask, info, ok := t.tavernCandidateDetail(o.Type); ok {
 			v.Candidate, v.CandidateSlotMask, v.CandidateSlotInfo = candidate, mask, info
 			v.CandidatePixels, v.CandidateText = t.tavernDetailPixels, t.tavernDetailText

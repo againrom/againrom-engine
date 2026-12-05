@@ -41,7 +41,7 @@ func dialogueRows(d Dialogue) []sourceRow {
 		return p
 	}
 	for _, n := range d.Nodes {
-		p := []missionPair{{"id", strconv.Itoa(n.ID)}, {"name", n.Name}, {"next", strconv.Itoa(n.Next)}}
+		p := []missionPair{{"id", strconv.Itoa(n.ID)}, {"name", n.Name}, {"next", strconv.Itoa(n.Next)}, {"voice", n.Voice}}
 		if n.Speaks {
 			p = append(p, missionPair{"speaker", strconv.Itoa(n.Speaker)})
 		}
@@ -82,6 +82,13 @@ func layDialogue(d Dialogue) ([]byte, error) {
 		}
 		if n.Next != 0 {
 			b.WriteString("next = " + strconv.Itoa(n.Next) + "\n")
+		}
+		if n.Voice != "" {
+			q, err := writeString(n.Voice)
+			if err != nil {
+				return nil, fmt.Errorf("dialogue %s: voice: %w", d.File, err)
+			}
+			b.WriteString("voice = " + q + "\n")
 		}
 		if err := writeDialogueText(&b, n.Text); err != nil {
 			return nil, fmt.Errorf("dialogue %s: %w", d.File, err)

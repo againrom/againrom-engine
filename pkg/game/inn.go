@@ -615,6 +615,9 @@ type innTalkRequest struct {
 	word           *innOffer
 	plain, loaded  bool
 	payload        []byte
+	// voices and giver go to the talk's page state (townDialogueState).
+	voices []string
+	giver  int
 }
 
 // startInnTalk opens one cursor and applies the profile's quest timing.
@@ -677,6 +680,7 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 		t.resolver = t.townSpeakers()
 	}
 	read := t.openTalk(t, payload, wasOpen)
+	t.dialogue.voices, t.dialogue.giver = req.voices, req.giver
 	if req.candidate != 0 {
 		t.dialogue.hasPortrait = true
 		if !read {

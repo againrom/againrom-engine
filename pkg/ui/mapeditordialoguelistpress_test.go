@@ -42,6 +42,7 @@ func (d *dialogueListEdits) RemoveDialogue(string) (*InspectionDocument, error) 
 func (d *dialogueListEdits) DialogueUsers(string) []string               { return nil }
 func (d *dialogueListEdits) DialogueIssues(DialogueData) []DialogueIssue { return nil }
 func (d *dialogueListEdits) FreeMark(DialogueData) int                   { return -1 }
+func (d *dialogueListEdits) DialogueVoices() []string                    { return nil }
 
 // A press anywhere on a drawn line row of the Dialog window's list, grip
 // included, shows that line, at every scroll position; a press outside the

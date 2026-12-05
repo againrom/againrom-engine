@@ -2845,6 +2845,9 @@
 "editor.speakers.err.nopicture" = "the speaker has no picture. Choose a 72x96 PNG for it"
 "editor.speakers.err.used" = "%s cannot be removed: it is named in %s. Change the speaker of those messages first."
 "editor.speakers.err.nopath" = "Enter the path of a PNG file."
+"editor.dialogue.voice" = "Voice"
+"editor.dialogue.voice.none" = "None"
+"editor.dialogue.voice.help" = "The sound the line speaks: a WAV file of the mod's files folder."
 
 # Words that were English literals in refusals and labels.
 "editor.cell.spell" = "spell cell"
