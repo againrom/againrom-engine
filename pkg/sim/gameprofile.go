@@ -91,6 +91,9 @@ type gameProfile struct {
 	shopUse       shopUseRule
 	buildings     buildingKinds
 	innDeliveries bool
+	// sessionLeave: the positioning row a Shop or Inn leave runs on a
+	// session map; the zero row is the return's search.
+	sessionLeave placeSearch
 
 	// nativeWalkRefusal keeps near-search give-up separate from a known
 	// empty-route result (R2-ENGINE-1108).
@@ -357,6 +360,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		sessionReturn:              sessionReturnPasses,
 		buildings:                  secondGameBuildings,
 		innDeliveries:              true,
+		sessionLeave:               secondGameSearch,
 		scriptRows:                 secondGameRows,
 		dialect:                    ScriptROM2,
 		holdsScriptState:           true,

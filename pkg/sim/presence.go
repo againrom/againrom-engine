@@ -49,6 +49,36 @@ const (
 
 func attemptsAt(r int32) int { return int((r*r)/2 + 2) }
 
+// returnRadii are the radii a return runs positioning at, in order.
+var returnRadii = [...]int32{placeExact, placeRadius}
+
+// placeSearch is a positioning call's row data: the axis a random try draws
+// first (0 x, 1 y), the map band a candidate is clamped out of, and the lowest
+// row a candidate may stand on while the world is a session map. The zero row
+// is instant 17's search: x first, no clamp, no row bound.
+type placeSearch struct {
+	firstAxis int
+	band      int32
+	minRow    int32
+}
+
+// secondGameSearch is the second game's positioning row (R2-ENGINE-531,
+// R2-ENGINE-2094): y first, an 8-cell band, and no candidate below row 12 on
+// a session map.
+var secondGameSearch = placeSearch{firstAxis: 1, band: 8, minRow: 12}
+
+func (s placeSearch) clamp(w *World, x, y int32) (int32, int32) {
+	if s.band == 0 {
+		return x, y
+	}
+	return min(max(x, s.band), w.bounds.Width-1-s.band), min(max(y, s.band), w.bounds.Height-1-s.band)
+}
+
+// skips reports a candidate row the search may not stand on: the row bound
+// holds only while the world is a session map, as the original reads it from
+// its session.
+func (s placeSearch) skips(w *World, y int32) bool { return s.minRow > 0 && w.visits && y < s.minRow }
+
 // returnToMap is instant 17's arm: it puts the entity at index i back on the
 // map at the cell it retained, through the bounded search.
 //
@@ -72,15 +102,30 @@ func attemptsAt(r int32) int { return int((r*r)/2 + 2) }
 // test — it would append an already-listed actor a second time — and that is
 // undefined behaviour rather than behaviour, refused here on registerAt's and
 // the give-all self-transfer's own precedent.
-func (w *World) returnToMap(i int) bool {
+func (w *World) returnToMap(i int) bool { return w.returnBy(i, placeSearch{}) }
+
+// returnBy runs positioning by row s at each return radius from the retained
+// cell. A failed radius hands the next its clamped origin, where the original's
+// failed call leaves the position.
+func (w *World) returnBy(i int, s placeSearch) bool {
 	if !w.entities[i].OffMap {
 		return false
 	}
 	x, y := w.entities[i].X, w.entities[i].Y
-	if w.tryAttempts(i, x, y, placeExact) {
-		return true
+	for _, r := range returnRadii {
+		if w.position(i, x, y, r, s) {
+			return true
+		}
+		x, y = s.clamp(w, x, y)
 	}
-	return w.placeNear(i, x, y)
+	return false
+}
+
+// position is one positioning call that puts the entity at index i on the
+// first cell the search finds.
+func (w *World) position(i int, x, y, r int32, s placeSearch) bool {
+	_, _, ok := w.placementCell(x, y, r, s, func(cx, cy int32) bool { return w.placeAt(i, cx, cy) })
+	return ok
 }
 
 // placeNear is the placement half alone: the six random attempts around (x,
@@ -88,56 +133,62 @@ func (w *World) returnToMap(i int) bool {
 // rather than read off the entity. It is what instant 18 reaches, and what
 // returnToMap falls through to once the exact cell has been tried twice.
 func (w *World) placeNear(i int, x, y int32) bool {
-	if w.tryAttempts(i, x, y, placeRadius) {
-		return true
-	}
-	return w.trySquare(i, x, y, placeRadius)
+	return w.position(i, x, y, placeRadius, placeSearch{})
 }
 
-// tryAttempts is the random stage at one radius: attemptsAt(r) draws of
-// (x - r/2 + uniform(r), y - r/2 + uniform(r)), each offered to the fit test,
-// stopping at the first that fits.
+// placementCell is the one positioning search, for both games' callers: the
+// entity-placing calls above, the second game's Summon and the Outposts. At
+// radius r it makes attemptsAt(r) random tries, each drawn as (x - r/2 +
+// uniform(r), y - r/2 + uniform(r)) in the row's axis order, then, when r is
+// above 0, scans [x-r/2, x+r/2] by [y-r/2, y+r/2], x outer and y inner. Each
+// candidate is offered to fits and the first that fits is returned. It writes
+// nothing itself.
 //
-// EVERY ATTEMPT DRAWS TWICE, radius 0 included. The original's helper calls
-// its random routine at every attempt whatever the radius, and this
-// package's uniform draws even where the answer is fixed, for the same
-// reason: how many draws an advance makes must follow from the world's state
-// and never from a value a draw produced. At radius 0 both draws return 0
-// and both are consumed, so the two attempts are the exact cell twice.
+// EVERY TRY DRAWS TWICE, radius 0 included. The original's helper calls its
+// random routine at every try whatever the radius, and this package's uniform
+// draws even where the answer is fixed, for the same reason: how many draws an
+// advance makes must follow from the world's state and never from a value a
+// draw produced. At radius 0 both draws return 0 and both are consumed, so the
+// two tries are the exact cell twice.
 //
 // THE WINDOW IS THE CLAIM'S OWN ARITHMETIC and not its prose summary (spec
-// SC-5). `TRIG-RETURN-042` quotes the attempt as (x - r/2 + rand(r), ...), which
-// at r = 3 reaches x - 1 through x + 2, and separately summarises the six
-// attempts as falling inside the 3x3 square. The quoted expression is the
-// instruction-level fact and is what is implemented; the exhaustive stage below
-// is 3x3 in both readings.
-func (w *World) tryAttempts(i int, x, y int32, r int32) bool {
+// SC-5). `TRIG-RETURN-042` quotes the try as (x - r/2 + rand(r), ...), which at
+// r = 3 reaches x - 1 through x + 2, and separately summarises the six tries as
+// falling inside the 3x3 square. The quoted expression is the instruction-level
+// fact and is what is implemented; the scan is 3x3 in both readings.
+//
+// THE SCAN'S AXIS ORDER IS AUTHORED for the first game (spec SC-6): its claim
+// says "in order" and not which axis is outer. The second game's claim states
+// x outer.
+//
+// Row s orders the two draws, clamps a drawn cell, and skips a clamped row
+// below its bound in the random tries (a skipped try has drawn both values) and
+// an unclamped row below it in the scan, before the clamp.
+func (w *World) placementCell(x, y, r int32, s placeSearch, fits func(cx, cy int32) bool) (int32, int32, bool) {
 	half := r / 2
 	for n := attemptsAt(r); n > 0; n-- {
-		cx := x - half + w.rng.uniform(r)
-		cy := y - half + w.rng.uniform(r)
-		if w.placeAt(i, cx, cy) {
-			return true
+		var drawn [2]int32
+		drawn[s.firstAxis] = w.rng.uniform(r)
+		drawn[1-s.firstAxis] = w.rng.uniform(r)
+		cx, cy := s.clamp(w, x-half+drawn[0], y-half+drawn[1])
+		if !s.skips(w, cy) && fits(cx, cy) {
+			return cx, cy, true
 		}
 	}
-	return false
-}
-
-// trySquare is the exhaustive stage: every cell of [x-r/2, x+r/2] x [y-r/2,
-// y+r/2] in order, stopping at the first that fits. It draws nothing.
-//
-// THE AXIS ORDER IS AUTHORED (spec SC-6). The claim says the square is scanned
-// "in order" and does not say which axis is outer; this is x outer, y inner.
-func (w *World) trySquare(i int, x, y int32, r int32) bool {
-	half := r / 2
+	if r == 0 {
+		return 0, 0, false
+	}
 	for cx := x - half; cx <= x+half; cx++ {
 		for cy := y - half; cy <= y+half; cy++ {
-			if w.placeAt(i, cx, cy) {
-				return true
+			if s.skips(w, cy) {
+				continue
+			}
+			if px, py := s.clamp(w, cx, cy); fits(px, py) {
+				return px, py, true
 			}
 		}
 	}
-	return false
+	return 0, 0, false
 }
 
 // placeAt offers one anchor: if the entity at index i fits there with its whole

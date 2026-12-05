@@ -178,6 +178,7 @@ copying those counts.
 | `docs/divergences/rom2-global-map.md` |
 | `docs/divergences/rom2-humans.md` |
 | `docs/divergences/rom2-menu-and-save-pages.md` |
+| `docs/divergences/rom2-multiplayer-map-play.md` |
 | `docs/divergences/rom2-music.md` |
 | `docs/divergences/rom2-names.md` |
 | `docs/divergences/rom2-orders.md` |

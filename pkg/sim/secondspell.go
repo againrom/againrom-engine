@@ -244,36 +244,13 @@ func (w *World) summonCapPass() {
 }
 
 // secondPlacement is the second game's positioning search around (x, y)
-// (R2-ENGINE-531): with half = r/2, r*r/2 + 2 tries each draw y then x as
-// the centre less half plus a draw of 0..r; then, for r above 0, a scan of x
-// from x-half to x+half, y inner. Every candidate is held to 8..dimension-9
-// and passes when the actor's footprint is free there. The original also
-// skips a candidate whose byte value is below 12 while a session flag is set,
-// neither read; this search never skips (DIV-2618).
+// (R2-ENGINE-531): the one placement search, run on the second game's row. It
+// draws y then x, holds every candidate to 8..dimension-9, skips a row below 12
+// on a session map (R2-ENGINE-2094), and passes where the actor's footprint is
+// free. The Shop and Inn leave runs the same search through its row.
 func secondPlacement(x, y, r int32) actorSearch {
 	return func(n *World, i int) (int32, int32, bool) {
-		half := r / 2
-		held := func(cx, cy int32) (int32, int32) {
-			return min(max(cx, 8), n.bounds.Width-9), min(max(cy, 8), n.bounds.Height-9)
-		}
-		for k := int32(0); k <= r*r/2+1; k++ {
-			cy := y - half + n.rng.uniform(r)
-			cx := x - half + n.rng.uniform(r)
-			if px, py := held(cx, cy); n.placeFree(i, px, py) {
-				return px, py, true
-			}
-		}
-		if r == 0 {
-			return 0, 0, false
-		}
-		for cx := x - half; cx <= x+half; cx++ {
-			for cy := y - half; cy <= y+half; cy++ {
-				if px, py := held(cx, cy); n.placeFree(i, px, py) {
-					return px, py, true
-				}
-			}
-		}
-		return 0, 0, false
+		return n.placementCell(x, y, r, secondGameSearch, func(cx, cy int32) bool { return n.placeFree(i, cx, cy) })
 	}
 }
 

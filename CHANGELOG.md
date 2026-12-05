@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] On a multiplayer map a hero leaving a Shop or an Inn now stands where the original puts him: on his own cell when it is free, else on a nearby cell chosen in the original's order, never in the map's top rows.
 - [ROM2] A multiplayer character now enters only maps that suit its best skill, as in the original: the map choice greys out maps of a level outside its range, and entering one is refused as too strong or too weak.
 
 ## 0.166.0

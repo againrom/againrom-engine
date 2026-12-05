@@ -85,7 +85,11 @@ func (w *World) leaveBuilding(i int) {
 	if w.game.innDeliveries {
 		w.rom2.InnGuests = slices.DeleteFunc(w.rom2.InnGuests, func(v BuildingVisit) bool { return v.Entity == e.ID })
 	}
-	if !e.OffMap || w.returnToMap(i) {
+	search := placeSearch{}
+	if w.visits {
+		search = w.game.sessionLeave
+	}
+	if !e.OffMap || w.returnBy(i, search) {
 		return
 	}
 	if x, y, ok := nearestFreeCell(e.X, e.Y)(w, i); ok {
