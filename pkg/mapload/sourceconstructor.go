@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 
 	"againrom/pkg/data"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
@@ -96,7 +97,7 @@ func SourceEquippedItem(item sim.ItemInstance, t *Table) sim.ItemInstance {
 		if effect.Kind != 41 {
 			continue
 		}
-		id := uint8(effect.Operand)
+		id := uint8(shopstock.OperandLow(effect.Operand))
 		rules := SpellRules(t)
 		if id == 0 || int(id) > len(rules) || rules[id-1].ID != uint16(id) {
 			return item

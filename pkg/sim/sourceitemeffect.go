@@ -1,6 +1,10 @@
 package sim
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"againrom/pkg/shopstock"
+)
 
 // The admitted item model has stable, ordered state0 Effect values, not an
 // arbitrary original callback graph. ITEM-EFFDISP-075 and SAV-EQUIPEFFECT-553
@@ -118,7 +122,7 @@ func (w *World) sourceItemEffect(i int, effect ItemEffect, sign int32) bool {
 	case kind >= 44 && kind <= 48:
 		// Both apply and remove COPY the packed original bytes. The signed
 		// scalar computed above is not the source of these stores.
-		s.Modifier[37], s.Modifier[38], s.Modifier[39] = byte(effect.Operand), byte(effect.Operand>>8), kind-43
+		s.Modifier[37], s.Modifier[38], s.Modifier[39] = uint8(shopstock.OperandLow(effect.Operand)), shopstock.OperandSpread(effect.Operand), kind-43
 	default:
 		return false
 	}

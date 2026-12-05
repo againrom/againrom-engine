@@ -137,7 +137,7 @@ func EffectsPrice(base int64, effects []Effect, class ItemClass, magic, spells P
 			if len(params) <= row.SpellCol || params[row.SpellCol] <= 0 {
 				continue
 			}
-			power := int32(int16(e.Operand >> 16))
+			power := OperandPower(e.Operand)
 			if power < 0 && row.SkipNegativePower {
 				continue
 			}
@@ -158,9 +158,9 @@ func EffectsPrice(base int64, effects []Effect, class ItemClass, magic, spells P
 		magnitude := effectScalar(e.Mode, e.Operand)
 		switch {
 		case e.Kind == castSpell:
-			magnitude = int32(int16(e.Operand >> 16))
+			magnitude = OperandPower(e.Operand)
 		case e.Kind >= damageFirst && e.Kind <= damageLast:
-			magnitude = int32(uint8(e.Operand)) + int32(uint8(e.Operand>>8))
+			magnitude = int32(OperandBase(e.Operand)) + int32(OperandSpread(e.Operand))
 		}
 		points += magnitude * params[row.CostCol]
 	}

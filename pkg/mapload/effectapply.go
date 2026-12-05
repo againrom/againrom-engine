@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 
 	"againrom/pkg/data"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
@@ -83,7 +84,7 @@ func ApplyItemEffects(loadout *data.Loadout, equipped [sim.EquipSlots]sim.ItemIn
 				loadout.Mod.DamageBase += scalar
 			case 44, 45, 46, 47, 48:
 				loadout.Mod.SecondaryDamage = data.SecondaryDamage{
-					Base: uint8(effect.Operand), Spread: uint8(effect.Operand >> 8),
+					Base: uint8(shopstock.OperandLow(effect.Operand)), Spread: shopstock.OperandSpread(effect.Operand),
 					Selector: effect.Kind - 44,
 				}
 				loadout.Mod.HasSecondaryDamage = true
@@ -136,7 +137,7 @@ func itemEffectScalar(effect sim.ItemEffect) int32 {
 	if effect.Mode == 0 || effect.Mode == 8 {
 		return int32(effect.Operand)
 	}
-	return int32(int16(effect.Operand))
+	return int32(int16(shopstock.OperandLow(effect.Operand)))
 }
 
 func simSecondaryDamage(d data.SecondaryDamage) sim.SecondaryDamage {
@@ -154,7 +155,7 @@ func EquippedPoolEffects(equipped [sim.EquipSlots]sim.ItemInstance) (health, man
 			case 9:
 				mana += itemEffectScalar(effect)
 			case 42:
-				id := uint16(effect.Operand)
+				id := shopstock.OperandLow(effect.Operand)
 				if id < 32 {
 					taught |= uint32(1) << id
 				}

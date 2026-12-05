@@ -1,6 +1,10 @@
 package sim
 
-import "againrom/pkg/rules"
+import (
+	"againrom/pkg/rules"
+
+	"againrom/pkg/shopstock"
+)
 
 // bookForm is how one game's item names the spell its book teaches. A form
 // with an effect kind is an item of kind whose one effect of that kind names
@@ -62,7 +66,7 @@ func (i ItemInstance) BookSpell(game rules.SpellGame) (uint16, bool) {
 		if found || e.Operand == 0 || e.Operand >= 32 {
 			return 0, false
 		}
-		spell, found = uint16(e.Operand), true
+		spell, found = shopstock.OperandLow(e.Operand), true
 	}
 	return spell, found
 }

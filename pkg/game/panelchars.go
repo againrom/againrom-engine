@@ -4,6 +4,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/rules"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -188,7 +189,7 @@ func castCardDamage(game rules.SpellGame, weapon sim.ItemInstance, rules sim.Rul
 	if !ok {
 		return 0, 0, false
 	}
-	id, power := uint16(uint8(cast.Operand)), int32(uint8(cast.Operand>>16))
+	id, power := uint16(uint8(shopstock.OperandLow(cast.Operand))), int32(uint8(shopstock.OperandHigh(cast.Operand)))
 	for _, rule := range spells {
 		if rule.ID != id {
 			continue

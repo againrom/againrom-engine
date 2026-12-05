@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"againrom/pkg/rules"
+	"againrom/pkg/shopstock"
 )
 
 // ScrollCast owns a detached single item from admission until release or refund.
@@ -116,8 +117,8 @@ func ScrollSpell(item ItemInstance) (uint16, ScrollPower, bool) {
 		return 0, ScrollPower{}, false
 	}
 	e := item.Effects[0]
-	id := uint16(uint8(e.Operand))
-	return id, scrollPowerOf(uint16(e.Operand >> 16)), id != 0
+	id := uint16(uint8(shopstock.OperandLow(e.Operand)))
+	return id, scrollPowerOf(shopstock.OperandHigh(e.Operand)), id != 0
 }
 
 func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell bool) bool {

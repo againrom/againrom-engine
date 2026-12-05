@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 
 	"againrom/pkg/rules"
+	"againrom/pkg/shopstock"
 )
 
 // Rules is the immutable set of game parameters a mod may change. The zero
@@ -76,7 +77,7 @@ func (w *World) wornSkillBonus(i int, slot int32) int32 {
 			if effect.Mode == 0 || effect.Mode == 8 {
 				total += int32(effect.Operand)
 			} else {
-				total += int32(int16(effect.Operand))
+				total += int32(int16(shopstock.OperandLow(effect.Operand)))
 			}
 		}
 	}

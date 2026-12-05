@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
@@ -668,7 +669,7 @@ func ItemInstanceFromLoot(element alm.LootElement, m *alm.Map, t *Table) (sim.It
 	if recipe.A != 0 {
 		// The head constructor stores B and C as the first two operand bytes.
 		// They are already base and spread; C is not an upper endpoint.
-		operand := uint32(uint8(recipe.B)) | uint32(uint8(recipe.C))<<8
+		operand := shopstock.PackRange(uint8(recipe.B), uint8(recipe.C), 0)
 		// ALM-T9CONTROL-175 narrows the head result before construction.
 		// The separate authored tail keeps its own width validation below.
 		if err := appendEffect(uint32(uint8(uint32(recipe.A)+43)), operand); err != nil {
@@ -690,7 +691,7 @@ func ItemInstanceFromLoot(element alm.LootElement, m *alm.Map, t *Table) (sim.It
 		// A tail entry is copied as its two authored words. Scalar entries in
 		// the shipped links carry zero in the high word; preserving that layout
 		// is what turns raw 5:0 into +5 instead of an underflowed byte range.
-		operand := uint32(effect.Low) | uint32(effect.High)<<16
+		operand := shopstock.PackOperand(uint16(effect.Low), uint16(effect.High))
 		if err := appendEffect(uint32(kind), operand); err != nil {
 			return sim.ItemInstance{}, err
 		}

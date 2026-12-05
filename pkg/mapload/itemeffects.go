@@ -93,7 +93,7 @@ func parseItemEffect(kind uint8, value string, table *Table) (sim.ItemEffect, bo
 			}
 			effect.Operand = uint32(int32(n))
 		} else {
-			effect.Operand = uint32(uint16(int16(n))) | uint32(ticks)<<16
+			effect.Operand = shopstock.PackOperand(uint16(int16(n)), uint16(ticks))
 		}
 	case kind == 41:
 		spell, ok := SpellIDByToken(table, operandText)
@@ -104,13 +104,13 @@ func parseItemEffect(kind uint8, value string, table *Table) (sim.ItemEffect, bo
 		if err != nil {
 			return effect, false, err
 		}
-		effect.Operand = uint32(spell) | uint32(uint16(int16(power)))<<16
+		effect.Operand = shopstock.PackCast(uint16(spell), int32(power))
 	case kind == 42:
 		spell, ok := SpellIDByToken(table, operandText)
 		if !ok {
 			return effect, false, nil
 		}
-		effect.Operand = uint32(spell) | uint32(ticks)<<16
+		effect.Operand = shopstock.PackOperand(uint16(spell), uint16(ticks))
 	case kind >= 43 && kind <= 48:
 		dash := strings.IndexByte(operandText, '-')
 		if dash < 0 {
@@ -123,7 +123,7 @@ func parseItemEffect(kind uint8, value string, table *Table) (sim.ItemEffect, bo
 		}
 		base := uint8(low)
 		spread := uint8(high - int64(base))
-		effect.Operand = uint32(base) | uint32(spread)<<8 | uint32(ticks)<<16
+		effect.Operand = shopstock.PackRange(base, spread, uint16(ticks))
 	}
 	return effect, true, nil
 }
@@ -325,7 +325,7 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 		if len(item.Effects) == 0 {
 			return 0
 		}
-		price, ok := SpellBookCost(uint16(item.Effects[0].Operand), table)
+		price, ok := SpellBookCost(shopstock.OperandLow(item.Effects[0].Operand), table)
 		if !ok {
 			return item.Price
 		}
@@ -352,7 +352,7 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 			if len(params) <= 20 {
 				continue
 			}
-			term, ok := shopstock.SpellTruncate(float64(params[20]) * shopstock.SpellRankFactor(int32(int16(e.Operand>>16))) / 50)
+			term, ok := shopstock.SpellTruncate(float64(params[20]) * shopstock.SpellRankFactor(shopstock.OperandPower(e.Operand)) / 50)
 			if !ok {
 				continue
 			}
@@ -481,10 +481,10 @@ func resolveWeaponCell(cell string, table *Table) (data.Weapon, sim.ItemInstance
 		if effect.Kind != 41 {
 			continue
 		}
-		spellID := int(uint16(effect.Operand))
+		spellID := int(shopstock.OperandLow(effect.Operand))
 		if table.Spells != nil && spellID > 0 && spellID < table.Spells.Len() {
 			w.SpellName = strings.ReplaceAll(table.Spells.EntryName(spellID), " ", "_")
-			w.SpellPower = int32(int16(effect.Operand >> 16))
+			w.SpellPower = shopstock.OperandPower(effect.Operand)
 		}
 		break
 	}

@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/shopstock"
+
 // usePotion shares the base Item application boundary, not the spellbook:
 // ITEM-EQUIP-006 refuses health <= 0 before applying any ordered effect.
 // Unsupported payloads are refused as a whole before either item or actor
@@ -117,7 +119,7 @@ func UsablePotion(item ItemInstance) bool {
 	}
 	for _, e := range item.Effects {
 		if effectIsTimed(EffectMode(e.Mode)) {
-			if (e.Mode != 1 && e.Mode != 2) || (e.Kind != 8 && e.Kind != 11 && e.Kind != 16) || uint16(e.Operand>>16) == 0 {
+			if (e.Mode != 1 && e.Mode != 2) || (e.Kind != 8 && e.Kind != 11 && e.Kind != 16) || shopstock.OperandHigh(e.Operand) == 0 {
 				return false
 			}
 		} else if (e.Mode != 0 && e.Mode != uint8(EffectCharges) && e.Mode != uint8(EffectSingleUse)) || (e.Kind != 6 && e.Kind != 9 && (e.Kind < 2 || e.Kind > 5)) {
@@ -168,7 +170,7 @@ func (w *World) CopyPotionEffects(source *World) {
 // (MAGIC-CONSUME-143). No spell cast or spell-book mark is produced here.
 func (w *World) attachPotionEffect(id EntityID, incoming ItemEffect) {
 	kind := map[uint8]EffectKind{8: EffectHealthRegeneration, 11: EffectManaRegeneration, 16: EffectAbsorption}[incoming.Kind]
-	mode, magnitude, duration := EffectMode(incoming.Mode), int32(int16(incoming.Operand)), uint16(incoming.Operand>>16)
+	mode, magnitude, duration := EffectMode(incoming.Mode), int32(int16(shopstock.OperandLow(incoming.Operand))), shopstock.OperandHigh(incoming.Operand)
 	k, exists := effectIndex(w.attached, id, 0)
 	if exists {
 		if mode == EffectContinuous {
@@ -282,7 +284,7 @@ func potionAttachment(effect ActiveEffect) (ItemEffect, bool) {
 	default:
 		return ItemEffect{}, false
 	}
-	item := ItemInstance{Kind: 3, Effects: []ItemEffect{{Kind: kind, Mode: uint8(effect.Mode), Operand: uint32(uint16(effect.Magnitude)) | uint32(effect.Remaining)<<16}}}
+	item := ItemInstance{Kind: 3, Effects: []ItemEffect{{Kind: kind, Mode: uint8(effect.Mode), Operand: shopstock.PackOperand(uint16(effect.Magnitude), effect.Remaining)}}}
 	return item.Effects[0], UsablePotion(item)
 }
 
@@ -328,7 +330,7 @@ func (w *World) consumeCarriedUnit(i, index int) bool {
 func (w *World) attachSourcePotionEffect(i int, incoming ItemEffect) bool {
 	id := w.entities[i].ID
 	kind := map[uint8]EffectKind{8: EffectHealthRegeneration, 11: EffectManaRegeneration, 16: EffectAbsorption}[incoming.Kind]
-	mode, magnitude, duration := EffectMode(incoming.Mode), int32(int16(incoming.Operand)), uint16(incoming.Operand>>16)
+	mode, magnitude, duration := EffectMode(incoming.Mode), int32(int16(shopstock.OperandLow(incoming.Operand))), shopstock.OperandHigh(incoming.Operand)
 	k, exists := effectIndex(w.attached, id, 0)
 	if exists {
 		if mode == EffectContinuous {

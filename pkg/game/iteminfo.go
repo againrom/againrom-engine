@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -94,7 +95,7 @@ func itemInfoLinesWithWeaponDamage(code data.ItemCode, table *mapload.Table, res
 }
 
 func castSpellEffect(spell uint16, power int32) sim.ItemEffect {
-	return sim.ItemEffect{Kind: 41, Operand: uint32(spell) | uint32(uint16(int16(power)))<<16}
+	return sim.ItemEffect{Kind: 41, Operand: shopstock.PackCast(spell, power)}
 }
 
 // itemBaseInfoLines is the name and the base characteristics of an item
@@ -179,7 +180,7 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 			switch effect.Kind {
 			case 41:
 			case 42:
-				lines[len(lines)-1] += itemSpellFragment(uint16(effect.Operand), table, words)
+				lines[len(lines)-1] += itemSpellFragment(shopstock.OperandLow(effect.Operand), table, words)
 			default:
 				lines = append(lines, itemEffectInfoLine(effect, table, words))
 			}
@@ -194,7 +195,7 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 	for _, effect := range item.Effects {
 		switch effect.Kind {
 		case 41:
-			spell, power := uint16(uint8(effect.Operand)), int32(uint8(effect.Operand>>16))
+			spell, power := uint16(uint8(shopstock.OperandLow(effect.Operand))), int32(uint8(shopstock.OperandHigh(effect.Operand)))
 			name := weaponSpellName(spell, table)
 			if int(spell) < len(words.ItemSpellNames) && words.ItemSpellNames[spell] != "" {
 				name = words.ItemSpellNames[spell]
@@ -210,7 +211,7 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 			knower.c.Range = int64(uint8(w.Range))
 			lines = spellDetailsLines([]spellKnower{knower}, lines, &labels, weaponDetails, nil)
 		case 42:
-			lines[len(lines)-1] += itemSpellFragment(uint16(effect.Operand), table, words)
+			lines[len(lines)-1] += itemSpellFragment(shopstock.OperandLow(effect.Operand), table, words)
 		default:
 			lines = append(lines, itemEffectInfoLine(effect, table, words))
 		}
@@ -314,7 +315,7 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 			magic = true
 		}
 		if effect.Kind == 42 || book && effect.Kind == 41 {
-			id := uint16(effect.Operand)
+			id := shopstock.OperandLow(effect.Operand)
 			scrollID, scrollPower, scroll := sim.ScrollSpell(item)
 			power := scrollPower
 			if index == 0 && scroll {
@@ -389,17 +390,17 @@ func itemEffectInfoLine(effect sim.ItemEffect, table *mapload.Table, installed .
 	suffix := itemEffectModeInfo(effect)
 	switch {
 	case effect.Kind == 41:
-		spell := uint16(effect.Operand)
+		spell := shopstock.OperandLow(effect.Operand)
 		name := weaponSpellName(spell, table)
 		if int(spell) < len(words.ItemSpellNames) && words.ItemSpellNames[spell] != "" {
 			name = words.ItemSpellNames[spell]
 		}
 		return "#" + words.ItemCasts + " " + name
 	case effect.Kind == 42:
-		return itemSpellFragment(uint16(effect.Operand), table, words)
+		return itemSpellFragment(shopstock.OperandLow(effect.Operand), table, words)
 	case effect.Kind >= 43 && effect.Kind <= 48:
-		base := uint8(effect.Operand)
-		spread := uint8(effect.Operand >> 8)
+		base := shopstock.OperandBase(effect.Operand)
+		spread := shopstock.OperandSpread(effect.Operand)
 		if effect.Kind >= 44 {
 			return fmt.Sprintf("#%s %d-%d", name, base, uint16(base)+uint16(spread)) + suffix
 		}
@@ -407,7 +408,7 @@ func itemEffectInfoLine(effect sim.ItemEffect, table *mapload.Table, installed .
 	default:
 		value := int32(effect.Operand)
 		if effect.Mode != 0 && effect.Mode != 8 {
-			value = int32(int16(effect.Operand))
+			value = int32(int16(shopstock.OperandLow(effect.Operand)))
 		}
 		switch effect.Mode {
 		case 1:
@@ -435,7 +436,7 @@ func itemEffectModeInfo(effect sim.ItemEffect) string {
 		return " (single use)"
 	case 1, 2, 4:
 		name := map[uint8]string{1: "duration", 2: "continuous", 4: "charges"}[effect.Mode]
-		return fmt.Sprintf(" (%s %d)", name, uint16(effect.Operand>>16)>>4)
+		return fmt.Sprintf(" (%s %d)", name, shopstock.OperandHigh(effect.Operand)>>4)
 	default:
 		return fmt.Sprintf(" (mode %d)", effect.Mode)
 	}

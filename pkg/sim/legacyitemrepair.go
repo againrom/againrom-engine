@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/shopstock"
+
 // LegacyLinkedItemPopulation identifies one canonical World item container.
 type LegacyLinkedItemPopulation uint8
 
@@ -36,11 +38,11 @@ func legacyLinkedScalarOperand(effect ItemEffect) (uint32, bool) {
 	if effect.Mode != 0 || !((effect.Kind >= 1 && effect.Kind <= 40) || effect.Kind == 49) {
 		return 0, false
 	}
-	if effect.Operand&0xffff0000 != 0 {
+	if shopstock.OperandHigh(effect.Operand) != 0 {
 		return 0, false
 	}
-	magnitude := uint8(effect.Operand)
-	if magnitude == 0 || uint8(effect.Operand>>8) != uint8(-int(magnitude)) {
+	magnitude := uint8(shopstock.OperandLow(effect.Operand))
+	if magnitude == 0 || shopstock.OperandSpread(effect.Operand) != uint8(-int(magnitude)) {
 		return 0, false
 	}
 	return uint32(magnitude), true

@@ -6,6 +6,7 @@ import (
 	"againrom/pkg/herokind"
 	"againrom/pkg/random"
 	"againrom/pkg/rules"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
@@ -539,7 +540,7 @@ func MemberItemEquipment(p PartyMember, t *Table) [sim.EquipSlots]sim.ItemInstan
 	if p.Weapon != nil && out[0].Code != 0 && p.Weapon.SpellName != "" {
 		if spell, ok := SpellIDByToken(t, p.Weapon.SpellName); ok {
 			out[0].Effects = append(out[0].Effects, sim.ItemEffect{Kind: 41,
-				Operand: uint32(spell) | uint32(uint16(int16(p.Weapon.SpellPower)))<<16})
+				Operand: shopstock.PackCast(uint16(spell), int32(p.Weapon.SpellPower))})
 			out[0].Price = RepriceItemInstance(out[0], t)
 		}
 	}

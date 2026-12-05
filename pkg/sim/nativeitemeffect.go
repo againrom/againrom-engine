@@ -1,6 +1,10 @@
 package sim
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"againrom/pkg/shopstock"
+)
 
 func nativeModifierUpdate(b NativeActorBasis) NativeModifierEquipmentUpdate {
 	r := NativeModifierEquipmentUpdate{Value: b.Modifier}
@@ -94,8 +98,8 @@ func nativeItemEffects(e *Entity, item ItemInstance, sign int) {
 		case kind >= 32 && kind <= 37:
 			gatedWord(20+2*int(kind-32), false)
 		case kind >= 44 && kind <= 48:
-			r.store(37, byte(effect.Operand), admitted)
-			r.store(38, byte(effect.Operand>>8), admitted)
+			r.store(37, uint8(shopstock.OperandLow(effect.Operand)), admitted)
+			r.store(38, shopstock.OperandSpread(effect.Operand), admitted)
 			r.store(39, kind-43, admitted)
 		}
 		publishNativeModifier(&e.NativeBasis, r)

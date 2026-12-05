@@ -133,7 +133,7 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 	}
 	if it.Table != Magic && it.Table != Book {
 		if spell, level, cast := in.CastSpell(); cast && level > 0 {
-			it.Effects = []sim.ItemEffect{{Kind: tagCastSpell, Operand: uint32(spell) | uint32(level)<<16}}
+			it.Effects = []sim.ItemEffect{{Kind: tagCastSpell, Operand: shopstock.PackOperand(uint16(spell), uint16(level))}}
 		} else {
 			for _, e := range in.Effects {
 				if e.Mode == 0 && e.Kind != 0 && e.Kind != tagCastSpell && e.Kind != tagTeach {
@@ -227,7 +227,7 @@ func FromInstance(in sim.ItemInstance) (Item, bool) {
 // gave more, such as the Gold Crown 0x46c6's five, is a bag unit as well.
 func enchantForm(effects []sim.ItemEffect) bool {
 	for _, e := range effects {
-		if e.Mode != 0 || e.Kind == 0 || e.Kind == tagTeach || e.Kind == tagCastSpell && (len(effects) != 1 || e.Operand>>16 == 0) {
+		if e.Mode != 0 || e.Kind == 0 || e.Kind == tagTeach || e.Kind == tagCastSpell && (len(effects) != 1 || shopstock.OperandHigh(e.Operand) == 0) {
 			return false
 		}
 	}

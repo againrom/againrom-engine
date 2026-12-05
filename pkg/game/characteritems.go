@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/formats/alch"
 	"againrom/pkg/formats/itemrec"
 	"againrom/pkg/mapload"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -56,14 +57,7 @@ func (f *FrontEnd) generatedItems(res ui.ChargenResult) *storedItems {
 func recordEffects(effects []sim.ItemEffect) []itemrec.Effect {
 	var out []itemrec.Effect
 	for _, e := range effects {
-		r := itemrec.Effect{Tag: e.Kind, Value: byte(e.Operand)}
-		switch {
-		case e.Kind == itemrec.TagCast:
-			r.Extra = byte(e.Operand >> 16)
-		case e.Kind >= 0x2c && e.Kind <= 0x30:
-			r.Extra = byte(e.Operand >> 8)
-		}
-		out = append(out, r)
+		out = append(out, itemrec.Effect{Tag: e.Kind, Value: uint8(shopstock.OperandLow(e.Operand)), Extra: shopstock.RecordExtra(e.Kind, e.Operand)})
 	}
 	return out
 }
@@ -79,14 +73,7 @@ func recordItem(word uint16, effects []itemrec.Effect, price *uint32, t *mapload
 	if len(effects) > 0 {
 		item.Effects = nil
 		for _, e := range effects {
-			op := uint32(e.Value)
-			switch {
-			case e.Tag == itemrec.TagCast:
-				op |= uint32(e.Extra) << 16
-			case e.Tag >= 0x2c && e.Tag <= 0x30:
-				op |= uint32(e.Extra) << 8
-			}
-			item.Effects = append(item.Effects, sim.ItemEffect{Kind: e.Tag, Operand: op})
+			item.Effects = append(item.Effects, sim.ItemEffect{Kind: e.Tag, Operand: shopstock.RecordOperand(e.Tag, e.Value, e.Extra)})
 		}
 		item.Price = mapload.RepriceItemInstance(item, t)
 	}

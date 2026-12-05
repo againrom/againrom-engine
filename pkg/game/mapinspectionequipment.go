@@ -11,6 +11,7 @@ import (
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -330,19 +331,19 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 				}
 				if err := m.SetFields(mapedit.KindEnchantment, recipe,
 					mapedit.FieldSet{Key: "head", Value: a},
-					mapedit.FieldSet{Key: "base", Value: int64(uint8(effect.Operand))},
-					mapedit.FieldSet{Key: "spread", Value: int64(uint8(effect.Operand >> 8))}); err != nil {
+					mapedit.FieldSet{Key: "base", Value: int64(shopstock.OperandBase(effect.Operand))},
+					mapedit.FieldSet{Key: "spread", Value: int64(shopstock.OperandSpread(effect.Operand))}); err != nil {
 					return err
 				}
 				continue
 			}
 			if i == head {
-				if i > 1 || effect.Kind == 41 && item.Kind == 5 || uint16(effect.Operand) == 0 {
+				if i > 1 || effect.Kind == 41 && item.Kind == 5 || shopstock.OperandLow(effect.Operand) == 0 {
 					return refuse()
 				}
 				if err := m.SetFields(mapedit.KindEnchantment, recipe,
-					mapedit.FieldSet{Key: "spell", Value: int64(uint16(effect.Operand))},
-					mapedit.FieldSet{Key: "power", Value: int64(int16(effect.Operand >> 16))}); err != nil {
+					mapedit.FieldSet{Key: "spell", Value: int64(shopstock.OperandLow(effect.Operand))},
+					mapedit.FieldSet{Key: "power", Value: int64(int16(shopstock.OperandHigh(effect.Operand)))}); err != nil {
 					return refuse()
 				}
 				continue
@@ -355,8 +356,8 @@ func (s *mapInspectionEdits) writeStockItem(m *mapedit.Editor, stock int, item s
 				return err
 			}
 			if err := m.SetFields(mapedit.KindEnchantment, recipe,
-				mapedit.FieldSet{Key: fmt.Sprintf("low%d", tail), Value: int64(uint16(effect.Operand))},
-				mapedit.FieldSet{Key: fmt.Sprintf("high%d", tail), Value: int64(effect.Operand >> 16)}); err != nil {
+				mapedit.FieldSet{Key: fmt.Sprintf("low%d", tail), Value: int64(shopstock.OperandLow(effect.Operand))},
+				mapedit.FieldSet{Key: fmt.Sprintf("high%d", tail), Value: int64(shopstock.OperandHigh(effect.Operand))}); err != nil {
 				return err
 			}
 		}

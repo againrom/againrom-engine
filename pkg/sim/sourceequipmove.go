@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"sort"
+
+	"againrom/pkg/shopstock"
 )
 
 // Only native code-constructed items without an explicit saved weight may
@@ -236,7 +238,7 @@ func (w *World) sourcePrepareWeaponTraced(item *ItemInstance, trace *sourceEquip
 		if effect.Kind != 41 {
 			continue
 		}
-		rule, ok := w.findSpell(uint32(uint8(effect.Operand)))
+		rule, ok := w.findSpell(uint32(uint8(shopstock.OperandLow(effect.Operand))))
 		if !ok {
 			return false
 		}

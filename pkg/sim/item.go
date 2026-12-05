@@ -235,7 +235,7 @@ func EffectiveJoin(held, incoming ItemInstance, construct func(ItemInstance) Ite
 func (i ItemInstance) CastSpell() (uint16, int32, bool) {
 	for _, e := range i.Effects {
 		if e.Kind == 41 {
-			return uint16(e.Operand), int32(int16(e.Operand >> 16)), true
+			return shopstock.OperandLow(e.Operand), shopstock.OperandPower(e.Operand), true
 		}
 	}
 	return 0, 0, false
@@ -344,7 +344,7 @@ func learnItemSpells(e *Entity, item ItemInstance, table []SpellRule) {
 		if effect.Kind != 42 {
 			continue
 		}
-		spell := uint16(effect.Operand)
+		spell := shopstock.OperandLow(effect.Operand)
 		LearnBookSpell(e, spell, table)
 	}
 }
@@ -368,7 +368,7 @@ func itemEffectScalar(effect ItemEffect) int32 {
 	if effect.Mode == 0 || effect.Mode == 8 {
 		return int32(effect.Operand)
 	}
-	return int32(int16(effect.Operand))
+	return int32(int16(shopstock.OperandLow(effect.Operand)))
 }
 
 // ItemStack is one container cell. Its instance fields are flattened to keep

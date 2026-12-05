@@ -74,7 +74,7 @@ func (e Enchant) castPoints(g EffectDraw) EffectDraw {
 			cost = p[0]
 		}
 	}
-	g.Points, g.Cast = int32(int16(g.Effect.Operand>>16))*cost, 0
+	g.Points, g.Cast = OperandPower(g.Effect.Operand)*cost, 0
 	return g
 }
 
@@ -255,13 +255,13 @@ func (e Enchant) Ordinary(kind uint8, budget int64, capacity int32, src Source) 
 	}
 	draw, _ := Inclusive(src, 1, int(payloadMax))
 	payload := max(int32(draw), minimum)
-	if kind >= 44 && kind <= 48 {
+	if Ranged(kind) {
 		base, _ := Inclusive(src, 1, int(min(payloadMax, 255)))
 		spread, ok := Inclusive(src, 1, int(min(payloadMax, 255)/2))
 		if !ok {
 			return EffectDraw{}, false
 		}
-		return EffectDraw{Effect: Effect{Kind: kind, Operand: uint32(uint8(base)) | uint32(uint8(spread))<<8},
+		return EffectDraw{Effect: Effect{Kind: kind, Operand: PackRange(uint8(base), uint8(spread), 0)},
 			Points: int32(base+spread) * cost}, true
 	}
 	return EffectDraw{Effect: Effect{Kind: kind, Operand: uint32(payload)}, Points: payload * cost}, true
@@ -303,5 +303,5 @@ func (e Enchant) Cast(fighter bool, budget int64, capacity int32, src Source) (E
 	power, _ := Inclusive(src, 1, int(powerMax))
 	cast := int32(SpellPrice(scalar, int32(power)))
 	return EffectDraw{Effect: Effect{Kind: castSpell,
-		Operand: uint32(id) | uint32(uint16(int16(power)))<<16}, Cast: cast}, true
+		Operand: PackCast(uint16(id), int32(power))}, Cast: cast}, true
 }

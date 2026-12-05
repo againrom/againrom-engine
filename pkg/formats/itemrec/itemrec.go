@@ -12,6 +12,10 @@ const (
 	// effect's +0x42 byte.
 	TagCast      = 0x29
 	TagCastPower = 0x32
+	// TagRangedFirst and TagRangedLast bound the tags whose operand is a base
+	// and a spread.
+	TagRangedFirst = 0x2c
+	TagRangedLast  = 0x30
 )
 
 // Effect is one effect as a record holds it: the tag (effect +0x3c), the
@@ -22,7 +26,10 @@ type Effect struct{ Tag, Value, Extra byte }
 // ErrPair is a cast or a tag 0x2c..0x30 with no second pair.
 var ErrPair = errors.New("itemrec: an effect lacks its second pair")
 
-func paired(tag byte) bool { return tag == TagCast || tag >= 0x2c && tag <= 0x30 }
+// Ranged reports whether a tag carries a base and a spread.
+func Ranged(tag byte) bool { return tag >= TagRangedFirst && tag <= TagRangedLast }
+
+func paired(tag byte) bool { return tag == TagCast || Ranged(tag) }
 
 // Pairs is the pairs of effects in order and whether one is a cast.
 func Pairs(effects []Effect) (pairs [][2]byte, cast bool) {

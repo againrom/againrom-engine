@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
@@ -159,7 +160,7 @@ func nativeCityWeaponSpell(item sim.ItemInstance, equipped bool, table *mapload.
 		if effect.Kind != 41 {
 			continue
 		}
-		id := uint8(effect.Operand)
+		id := uint8(shopstock.OperandLow(effect.Operand))
 		// A first kind-41 effect with ID zero is an explicit empty
 		// attachment. It is preserved as an Effect but creates no owned Spell,
 		// matching SourceEquippedItem and the ordinary item reader.

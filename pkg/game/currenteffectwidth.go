@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
@@ -52,7 +53,7 @@ func matchingCurrentEffectWidths(doc *sav.DocumentData, rows []currentEffectWidt
 		if !ok {
 			return nil, fmt.Errorf("current effect width owner has no Effects slots")
 		}
-		if value.E0C != row.Spell || uint16(value.Value.Operand) != row.Wire || currentEffectWidthAnchor(value) != row.Anchor || !slices.Contains(refs, row.Object) || incoming[row.Object] != 1 {
+		if value.E0C != row.Spell || shopstock.OperandLow(value.Value.Operand) != row.Wire || currentEffectWidthAnchor(value) != row.Anchor || !slices.Contains(refs, row.Object) || incoming[row.Object] != 1 {
 			continue
 		}
 		if _, err := originalActorEffect(value, 0); err != nil {

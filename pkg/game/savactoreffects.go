@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
@@ -26,7 +27,7 @@ type SnapshotSAVActorEffect struct {
 }
 
 func originalActorEffect(value sim.SavedEffectObject, target sim.EntityID) (sim.ActiveEffect, error) {
-	e := sim.ActiveEffect{Target: target, Spell: uint16(value.E0C), Magnitude: int32(int16(value.Value.Operand)), Remaining: uint16(value.Value.Operand >> 16)}
+	e := sim.ActiveEffect{Target: target, Spell: uint16(value.E0C), Magnitude: int32(int16(shopstock.OperandLow(value.Value.Operand))), Remaining: shopstock.OperandHigh(value.Value.Operand)}
 	e.Mode = sim.EffectMode(value.Value.Mode)
 	kinds := map[uint8]sim.EffectKind{6: sim.EffectHealth, 8: sim.EffectHealthRegeneration, 11: sim.EffectManaRegeneration, 16: sim.EffectAbsorption, 17: sim.EffectSpeed, 19: sim.EffectScanRange, 21: sim.EffectProtectionFire, 22: sim.EffectProtectionWater, 23: sim.EffectProtectionAir, 24: sim.EffectProtectionEarth, 38: sim.EffectInvisible, 39: sim.EffectBless, 40: sim.EffectCurse}
 	e.Kind = kinds[value.Value.Kind]
