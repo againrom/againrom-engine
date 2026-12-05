@@ -37,14 +37,13 @@ var firstNewUnit = &newUnitRow{
 	},
 }
 
-// secondNewUnit: health -1 (R2-ENGINE-2281); +0x0a and +0x20 (R2-ENGINE-2283)
-// are the template's. Keys: server id and the type id at +0x08.
+// secondNewUnit: health -1 (R2-ENGINE-2281); +0x0a and +0x20 are 0, which the
+// actor builders do not read (R2-ENGINE-2653, Medium), so a map with no unit
+// takes a new one. Keys: server id and the lookup index at +0x08, which the
+// builders do not read either (R2-ENGINE-2654).
 var secondNewUnit = &newUnitRow{
 	size: alm.SecondUnitSize,
 	fill: []recFill{{recWord{alm.SecondUnitHP, 2}, 0xFFFF}, {recWord{alm.SecondUnitHPMax, 2}, 0xFFFF}},
-	fromTemplate: []recWord{
-		{alm.SecondUnitField0A, 2}, {alm.SecondUnitField20, 4},
-	},
 }
 
 // NewUnitKeys names the two identity words NewUnit writes in order.

@@ -127,12 +127,13 @@ const secondBand = 8
 
 // secondUnitFields are the settable fields of a second-game type-6 unit record
 // (R2-ENGINE-1510 to R2-ENGINE-1512, R2-ASSET-313 to R2-ASSET-316). The load
-// looks 0x08 up to pick the object it builds (R2-ENGINE-513); 0x10 carries the
-// Inn offer bits and the no-drop bit (R2-ENGINE-537, R2-ENGINE-535); no reader
-// of 0x0a or 0x20 is found (R2-ENGINE-1801).
+// client load looks 0x08 up, and the actor builders read it not
+// (R2-ENGINE-513, R2-ENGINE-2654); 0x10 carries the Inn offer bits and the
+// no-drop bit (R2-ENGINE-537, R2-ENGINE-535); the actor builders read neither
+// 0x0a nor 0x20 (R2-ENGINE-1801, R2-ENGINE-2653).
 var secondUnitFields = []Field{
 	{Key: "owner", Label: "editor.plain.owner", Offset: alm.SecondUnitOwner, Width: 4, Min: 1, Max: math.MaxUint16, Check: CheckRosterSlot},
-	{Key: "definition", Label: "editor.second.unit.definition", Offset: alm.SecondUnitDef, Width: 4, Min: 0, Max: math.MaxUint32},
+	{Key: "definition", Label: "editor.second.unit.definition.server", Offset: alm.SecondUnitDef, Width: 4, Min: 0, Max: math.MaxUint32},
 	{Key: "hp", Label: "editor.second.unit.hp", Offset: alm.SecondUnitHP, Width: 2, Signed: true, Min: -1, Max: math.MaxInt16},
 	{Key: "hpmax", Label: "editor.second.unit.hpmax", Offset: alm.SecondUnitHPMax, Width: 2, Signed: true, Min: -1, Max: math.MaxInt16},
 	{Key: "flags", Label: "editor.second.unit.flags", Offset: alm.SecondUnitFlags, Width: 4, Min: 0, Max: math.MaxUint32},
@@ -227,6 +228,15 @@ var (
 	secondUnreadWordKinds = [][2]uint16{{0x22, 0x23}, {0x5d, 0x5f}, {0x69, 0x6b}, {0x43, 0x45}, {0x63, 0x65}, {0x6f, 0x71}, {0x46, 0x4b}}
 	secondUnreadWord      = Field{Key: "field0c", Label: "editor.second.structure.word0c.unread", Offset: alm.ObjectPlacement, Width: 2, Min: 0, Max: math.MaxUint16}
 )
+
+// SecondKeepsOnZeroWord reports that a placement of kind is a Shop, an Inn or
+// a Pointer, whose load leaves the row's parameter 3 in word +0x42 whatever
+// file word 0x0c holds; a Building-arm kind has it cleared by a zero word.
+func SecondKeepsOnZeroWord(kind uint32) bool {
+	return slices.ContainsFunc(secondUnreadWordKinds, func(r [2]uint16) bool {
+		return uint16(byte(kind)) >= r[0] && uint16(byte(kind)) <= r[1]
+	})
+}
 
 func secondStructureFields(_ *Editor, rec []byte) []Field {
 	out := append([]Field(nil), secondStructureFieldsBase...)

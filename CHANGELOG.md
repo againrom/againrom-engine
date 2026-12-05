@@ -45,6 +45,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [ROM2] The map editor now shows a second-game map's mode, start cells and sides in its panel, opens the drop tool on D, offers a win arm on a structure and reports two sacks on one cell or no start, and takes a new unit on a map with none; its unit, structure and script words say what the game reads and what stays unread.
 - [ROM2] The map editor places any plain structure kind on a second-game map, not only a copy of one the map already holds.
 - [ROM2] The map editor now edits a second-game map's name and description in the map panel and saves them with the map.
 - [BASE] The map editor now knows a global added in the mod window before the mod is saved: the script choices offer it and the map check no longer calls it undeclared.

@@ -97,6 +97,15 @@ type StructureCounts struct {
 // buildings is the collection a placement resolves against, or nil for a table
 // that carries none. A nil Table and a nil field are both "no table", exactly as
 // they are for the two collections a unit placement searches.
+// keepsOnZeroWord reports that a placement of kind keeps the row's health
+// whatever its word 0x0c holds.
+func (t *Table) keepsOnZeroWord(kind uint32) bool {
+	if t != nil && t.KeepsOnZeroWord != nil {
+		return t.KeepsOnZeroWord(kind)
+	}
+	return uint16(kind) == 34 || uint16(kind) == 35
+}
+
 func (t *Table) buildings() data.Collection {
 	if t == nil {
 		return nil

@@ -71,8 +71,9 @@ func (c *mapCheck) victory() []mapHit {
 }
 
 // mapSides counts the roster's sides: two players are on one side when each
-// names the other an ally, and a side holds every player such pairs join.
-func mapSides(groups []alm.Group) int {
+// names the other an ally, and a side holds every player such pairs join. A
+// word names an ally when the word masked by keep is is.
+func mapSides(groups []alm.Group, keep, is uint16) int {
 	side := make([]int, len(groups))
 	for i := range side {
 		side[i] = i
@@ -86,7 +87,7 @@ func mapSides(groups []alm.Group) int {
 	}
 	for i := range groups {
 		for j := i + 1; j < len(groups) && j < len(groups[i].Relation); j++ {
-			if i < len(groups[j].Relation) && groups[i].Relation[j] == alliedRelation && groups[j].Relation[i] == alliedRelation {
+			if i < len(groups[j].Relation) && groups[i].Relation[j]&keep == is && groups[j].Relation[i]&keep == is {
 				side[find(j)] = find(i)
 			}
 		}
@@ -115,11 +116,17 @@ func (s *mapInspectionEdits) MapFacts() ui.InspectionMapFacts {
 	f := mapFacts(m, err, r)
 	f.NoMode, f.NoStart, f.NoMetadata, f.NoSides = r.panelOff[panelMode], r.panelOff[panelStart], r.panelOff[panelMetadata], r.panelOff[panelSides]
 	f.VictoryNone, f.DefeatNone, f.DefeatSome = r.panelWords["victory.none"], r.panelWords["defeat.none"], r.panelWords["defeat.some"]
+	f.ModeShown = !alm.HasMetaWords(s.model.Format())
 	if f.NoSides {
 		f.Sides = 0
 	}
 	if r.panelReads != "" {
 		f.Reads = s.inspector.word(r.panelReads)
+	}
+	for line, dst := range map[panelLine]*string{panelMode: &f.ModeNote, panelStart: &f.StartNote, panelSides: &f.SidesNote} {
+		if word := r.panelNotes[line]; word != "" {
+			*dst = s.inspector.word(word)
+		}
 	}
 	s.facts, s.factsFor = &f, b
 	return f
@@ -136,7 +143,7 @@ func mapFacts(m *alm.Map, err error, r *editRow) ui.InspectionMapFacts {
 	}
 	descriptions := [...]string{shortDescription: m.Description, blockDescription: m.DescriptionBlock}
 	f := ui.InspectionMapFacts{Name: alm.MapNameText.Decode([]byte(m.Name)), Description: descriptions[r.descriptionField], Mode: m.Meta.Word70,
-		Players: len(m.Groups), Sides: mapSides(m.Groups)}
+		Players: len(m.Groups), Sides: mapSides(m.Groups, r.allyKeep, r.allyIs)}
 	for _, d := range mapload.DropCells(m) {
 		f.Drops = append(f.Drops, image.Pt(int(d.X), int(d.Y)))
 	}

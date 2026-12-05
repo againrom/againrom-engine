@@ -111,15 +111,12 @@ func placeNewUnit(m *mapedit.Editor, cell image.Point, keys [2]uint32) (int, err
 }
 
 // addNewUnit places a new unit of the identity id at cell. A row that places
-// by copy keys it by server id and type id and refuses a map without a unit,
-// a person (971 of 1066 installed persons carry the type id), and a type id
-// of 0 (R2-ENGINE-2283), below 0 or oversize; the other row keys it by class
-// and secondary key.
+// by copy keys it by server id and lookup word and refuses a person
+// (R2-ENGINE-2654), and a type id of 0, below 0 or oversize for the lookup
+// word (R2-ENGINE-2283); a map with no unit takes one. The other row keys it
+// by class and secondary key.
 func (s *mapInspectionEdits) addNewUnit(m *mapedit.Editor, cell image.Point, id mapload.Identity) (int, error) {
 	r := rowFor(m)
-	if m.UnitCount() < r.minTemplateUnits {
-		return -1, wordErr("editor.map.secondtemplate")
-	}
 	if word := r.unitRefusals[id.Kind]; word != "" {
 		return -1, wordErr(word, s.inspector.identityName(id))
 	}

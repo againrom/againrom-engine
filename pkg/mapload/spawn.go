@@ -102,6 +102,10 @@ type Table struct {
 	// counts all six slots.
 	SchoolPoolExperience bool
 
+	// KeepsOnZeroWord says which structure kinds keep the row's health when
+	// the placement's word 0x0c is 0; nil is the first game's two Shop kinds.
+	KeepsOnZeroWord func(kind uint32) bool
+
 	// ClassStatCaps caps each statistic at its class-and-sex base
 	// (R2-ENGINE-290); false is the first game's 50.
 	ClassStatCaps bool

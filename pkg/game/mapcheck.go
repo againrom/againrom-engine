@@ -687,7 +687,7 @@ func (c *mapCheck) sackDuplicate() []mapHit {
 		}
 		if first, ok := seen[cell]; ok {
 			out = append(out, mapHit{Kind: ui.KindSack, Index: i, Cell: cell, HasCell: true,
-				Text: c.say("editor.check.sack.shared", cell.X, cell.Y, first)})
+				Text: c.say("editor.check.sack.shared", cell.X, cell.Y, first) + c.tail("sack-duplicate", "")})
 			continue
 		}
 		seen[cell] = i
@@ -695,7 +695,17 @@ func (c *mapCheck) sackDuplicate() []mapHit {
 	return out
 }
 
+// dropCell is the drop-cell findings, each ending in the row's note of where
+// the party's start list comes from.
 func (c *mapCheck) dropCell() []mapHit {
+	out := c.dropHits()
+	for i := range out {
+		out[i].Text += c.tail("drop-cell", "")
+	}
+	return out
+}
+
+func (c *mapCheck) dropHits() []mapHit {
 	cells := mapload.DropCells(c.m)
 	if c.plane == nil {
 		c.plane = mapload.Passability(c.m)

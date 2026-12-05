@@ -75,12 +75,16 @@ const secondLoseReason = 5
 // 5, which is 0 once the unit's state is 16, the state its death sets
 // (R2-ENGINE-1315, R2-ENGINE-627). Its group arm measures check 1, the count
 // of the group's living and unconscious members (R2-ENGINE-2285). Its
-// structure arm is absent: no claim ties word 0x42 to one kind.
+// structure arm measures check 21, the signed word +0x42 the load leaves at
+// the row's parameter 3, or 0 for a Building-arm kind whose file word 0x0c is
+// 0 (R2-ENGINE-2656); the editor refuses a structure the load leaves at 0.
 var armTable = map[armKey]Arm{
 	{scriptprofile.OpsSecond, ArmWinUnit}: {Name: "win", Instant: instantWin, ActionLabel: "Win: add to win counter", TriggerName: "Win",
 		Check: checkAlive, CheckLabel: "Win unit alive?", Target: paramUnit, Compare: cmpEqual},
 	{scriptprofile.OpsSecond, ArmWinGroup}: {Name: "win", Instant: instantWin, ActionLabel: "Win: add to win counter", TriggerName: "Win",
 		Check: checkGroupCount, CheckLabel: "Win group count", Target: paramGroup, Compare: cmpEqual},
+	{scriptprofile.OpsSecond, ArmWinStructure}: {Name: "win", Instant: instantWin, ActionLabel: "Win: add to win counter", TriggerName: "Win",
+		Check: checkStructField, CheckLabel: "Win structure health", Target: paramStructure, Compare: cmpLessEqual},
 	{scriptprofile.OpsSecond, ArmLoseUnit}: {Name: "lose", Instant: instantLose, ActionLabel: "Lose: store failure reason", TriggerName: "Lose",
 		Check: checkAlive, CheckLabel: "Lose unit alive?", Target: paramUnit, Compare: cmpEqual,
 		ActionParams: []ScriptParam{{Type: paramInt, Value: secondLoseReason}}},

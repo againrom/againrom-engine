@@ -49,6 +49,12 @@ type InspectionMapFacts struct {
 	VictoryNone, DefeatNone, DefeatSome string
 	// Reads says what the game reads the name and description for; "": no line.
 	Reads string
+	// ModeNote, StartNote and SidesNote state what a claim leaves Unknown
+	// about the line, as the format's row words it; "": no note.
+	ModeNote, StartNote, SidesNote string
+	// ModeShown is that the mode line states the word and opens no field: the
+	// format keeps no writable mode word.
+	ModeShown bool
 }
 
 // InspectionMapPanel is implemented by edits whose host states the facts of
@@ -141,12 +147,19 @@ func (e *MapEditor) panelLines(f InspectionMapFacts, findings []InspectionFindin
 	if f.NoSides {
 		players.value = fmt.Sprintf(e.word("editor.panel.playersonly"), f.Players)
 	}
+	players.value = noted(players.value, f.SidesNote)
 	lines = append(lines, players)
 	if !f.NoMode {
-		lines = append(lines, mapLine{label: e.word("editor.panel.mode"), value: e.modeWord(f.Mode), link: link(linkMode)})
+		mode := mapLine{label: e.word("editor.panel.mode"), value: noted(e.modeWord(f.Mode), f.ModeNote), link: link(linkMode)}
+		if f.ModeShown {
+			mode.link = linkNone
+		}
+		lines = append(lines, mode)
 	}
 	if !f.NoStart {
-		lines = append(lines, e.startLine(f.Drops, ruled[RuleDropCell]))
+		start := e.startLine(f.Drops, ruled[RuleDropCell])
+		start.value = noted(start.value, f.StartNote)
+		lines = append(lines, start)
 	}
 	lines = append(lines, e.victoryLine(f, ruled[RuleVictory]), e.defeatLine(f))
 	errs, warnings := CountFindings(findings)
@@ -157,6 +170,15 @@ func (e *MapEditor) panelLines(f InspectionMapFacts, findings []InspectionFindin
 		mapLine{label: e.word("editor.panel.report"), value: fmt.Sprintf(e.word("editor.panel.reportvalue"), errs, warnings), link: linkReport, warn: errs > 0},
 		mapLine{label: e.word("editor.panel.testplay"), value: e.word("editor.panel.testplayvalue"), link: linkTestPlay})
 	return lines
+}
+
+// noted is a line's value followed by the note that states what a claim
+// leaves Unknown; the popup keeps the whole text as the row's tip.
+func noted(value, note string) string {
+	if note == "" {
+		return value
+	}
+	return value + "\n" + note
 }
 
 // startLine is the start point: the drop cell, or the random cell the party

@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"image"
+	"math"
 	"slices"
 	"testing"
 
@@ -136,7 +137,7 @@ func TestMapSidesJoinMutualAllies(t *testing.T) {
 		{"one-way ally", []alm.Group{g(2, 2), g(1, 2)}, 2},
 		{"a chain of three", []alm.Group{g(2, 2, 1), g(2, 2, 2), g(1, 2, 2)}, 1},
 	} {
-		if got := mapSides(c.groups); got != c.want {
+		if got := mapSides(c.groups, math.MaxUint16, alliedRelation); got != c.want {
 			t.Errorf("%s: %d sides, want %d", c.name, got, c.want)
 		}
 	}

@@ -63,6 +63,7 @@ func TestSecondMapWinAndLoseArmsAreWrittenAndReadBack(t *testing.T) {
 		arms = append(arms, g.Arm+"/"+g.Text)
 	}
 	want := "Win/add: the death of a unit wins Win/add: a group with no living or unconscious member wins " +
+		"Win/add: a structure whose word +0x42 falls to 0 or below wins (Medium: the word is its health) " +
 		"Lose/add: the death of a unit loses Protect/add a check that loses the mission when a unit dies"
 	if got := strings.Join(arms, " "); got != want {
 		t.Fatalf("goal rows %q, want %q", got, want)
@@ -119,17 +120,22 @@ func TestSecondMapWinAndLoseArmsAreWrittenAndReadBack(t *testing.T) {
 	}
 }
 
-// The structure arm has no row in the second game: no claim ties word 0x42
-// of a structure to one kind (R2-ENGINE-2285). The panel offers none and the
-// table refuses it.
-func TestSecondMapRefusesTheArmsItsTableLacks(t *testing.T) {
+// The structure arm has a row in the second game: check 21 hands word +0x42
+// of the structure to the script unchanged (R2-ENGINE-2656). The table holds
+// every arm and writes the structure arm as check 21 against 0.
+func TestSecondMapHoldsTheStructureArmRow(t *testing.T) {
 	host := secondArcHost(t)
-	if err := host.model.AddArm(mapedit.ArmWinStructure, 1); err == nil {
-		t.Error("a structure arm is written on a second-game map")
+	if err := host.model.AddArm(mapedit.ArmWinStructure, 1); err != nil {
+		t.Errorf("a structure arm is refused on a second-game map: %v", err)
 	}
-	if !host.model.HasArm(mapedit.ArmWinUnit) || !host.model.HasArm(mapedit.ArmLoseUnit) || !host.model.HasArm(mapedit.ArmWinGroup) ||
-		host.model.HasArm(mapedit.ArmWinStructure) {
-		t.Error("the second game's arm rows are not the unit arms and the group win")
+	for _, arm := range []mapedit.ArmKind{mapedit.ArmWinUnit, mapedit.ArmLoseUnit, mapedit.ArmWinGroup, mapedit.ArmWinStructure} {
+		if !host.model.HasArm(arm) {
+			t.Errorf("the second game has no row for arm %d", arm)
+		}
+	}
+	sc, _ := secondArcScript(t, host)
+	if len(sc.Conditions) != 2 || sc.Conditions[0].Opcode != 21 || sc.Conditions[0].Type[0] != 9 || sc.Triggers[0].Cmp[0] != 5 {
+		t.Errorf("structure arm script %+v", sc)
 	}
 }
 
@@ -164,10 +170,10 @@ func TestSecondMapGroupWinArmIsWrittenAndReadBack(t *testing.T) {
 	}
 }
 
-// The objectives view of a second-game map holds no drop row: an action
-// 65538 of the second game is the compiler's parameter, and no claim states a
-// drop-zone record, so D and the panel's start line stay off.
-func TestSecondMapShowsNoDropZone(t *testing.T) {
+// The objectives view of a second-game map holds a drop row for each action
+// 65538, the compiler's entry of the party's drop list (R2-ENGINE-2650), and
+// none for any other node; the drop cell is written as an action 65538.
+func TestSecondMapShowsTheDropZonesItHolds(t *testing.T) {
 	host := secondArcHost(t)
 	if _, err := host.AddRecord(ui.InspectionNewRecord{Kind: ui.KindAction}); err != nil {
 		t.Fatal(err)
@@ -175,15 +181,13 @@ func TestSecondMapShowsNoDropZone(t *testing.T) {
 	if rows := host.DropGoals(); len(rows) != 0 {
 		t.Errorf("drop rows %+v", rows)
 	}
-	if _, err := host.SetDropCell(image.Pt(5, 5)); err == nil {
-		t.Error("a drop cell is written on a second-game map")
+	if _, err := host.SetDropCell(image.Pt(5, 5)); err != nil {
+		t.Errorf("a drop cell is refused on a second-game map: %v", err)
 	}
-	for _, seam := range []reflect.Type{reflect.TypeFor[ui.InspectionDropZones]()} {
-		if host.Offers(seam) {
-			t.Errorf("seam %v is offered", seam)
-		}
+	if rows := host.DropGoals(); len(rows) != 1 || rows[0].Cell != image.Pt(5, 5) {
+		t.Errorf("drop rows after the cell is set %+v", rows)
 	}
-	for _, seam := range []reflect.Type{reflect.TypeFor[ui.InspectionScript](), reflect.TypeFor[ui.InspectionAreaAuthor](), reflect.TypeFor[ui.InspectionMapPanel]()} {
+	for _, seam := range []reflect.Type{reflect.TypeFor[ui.InspectionDropZones](), reflect.TypeFor[ui.InspectionScript](), reflect.TypeFor[ui.InspectionAreaAuthor](), reflect.TypeFor[ui.InspectionMapPanel]()} {
 		if !host.Offers(seam) {
 			t.Errorf("seam %v is off", seam)
 		}
@@ -237,7 +241,7 @@ func TestSecondMapPanelStatesWhatTheMapHolds(t *testing.T) {
 	if f.Name != "Arc Map" || f.Description != "Win by the death of unit 12." || !reflect.DeepEqual(f.Wins, []string{"Win"}) {
 		t.Errorf("facts %+v", f)
 	}
-	if !f.NoMode || !f.NoStart || f.NoMetadata || !strings.Contains(f.Reads, "network-game announcement") || !strings.Contains(f.Reads, "description") {
+	if f.NoMode || f.NoStart || f.NoMetadata || !strings.Contains(f.Reads, "network-game announcement") || !strings.Contains(f.Reads, "description") {
 		t.Errorf("panel lines %+v", f)
 	}
 }

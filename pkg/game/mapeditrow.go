@@ -91,7 +91,6 @@ type editRow struct {
 	seams            []reflect.Type
 	placementSources map[ui.RecordKind][]placementSource
 	unitDefaults     []string
-	minTemplateUnits int
 	unitRefusals     map[mapload.UnitKind]string
 	// centre is the fraction of its cell a placed record sits at; 0: the
 	// fraction the caller gives.
@@ -120,13 +119,16 @@ type editRow struct {
 	// heroRoles are the speakers whose person depends on the hero the player
 	// chose first; the speaker list labels each by role.
 	heroRoles []heroRole
-	// panelOff are the Map panel's lines the format has no field for. A new
-	// map of the format writes neither the mode word (and refuses a
-	// multiplayer map) nor the start cell when its line is off. panelReads
-	// is the word of the line that says what the game reads the name and
-	// description for; "": no such line.
-	panelOff   map[panelLine]bool
-	panelReads string
+	// panelOff are the Map panel's lines the format has no field for;
+	// newMapOff the lines a new map does not write (no mode word and a
+	// multiplayer map refused, no start cell). panelReads is the word of the
+	// line that says what the game reads the name and description for; "":
+	// none. panelNotes word what a claim leaves Unknown beside a line.
+	panelOff, newMapOff map[panelLine]bool
+	panelReads          string
+	panelNotes          map[panelLine]string
+	// A relation word names an ally when word&allyKeep == allyIs.
+	allyKeep, allyIs uint16
 	// panelWords are the words of the panel's lines for a map with no win and
 	// no lose rule, "victory.none" and "defeat.none"; absent: the first
 	// game's.
@@ -189,6 +191,11 @@ type heroRole struct {
 	Word string
 }
 
+// secondNoteWords are the words stating what a claim leaves Unknown beside a
+// line of the second game's Map panel.
+var secondNoteWords = map[panelLine]string{panelMode: "editor.panel.second.modenote", panelStart: "editor.panel.second.startnote",
+	panelSides: "editor.panel.second.sidesnote"}
+
 // firstHeroRoles are speakers 21 to 24. The second game's row holds the same
 // list (DIV-5474).
 var firstHeroRoles = []heroRole{
@@ -221,6 +228,7 @@ var editRows = map[alm.Format]*editRow{
 		castOwners:       []mapedit.Kind{mapedit.KindUnit, mapedit.KindStructure},
 		stockChoices:     []wordChoice{{value: stockDuplicate, word: "editor.inventory.duplicate"}},
 		marks:            mapload.FirstMarks, heroRoles: firstHeroRoles, heightZero: ui.HeightLabelZero,
+		allyKeep: math.MaxUint16, allyIs: alliedRelation,
 		admissions: cellAdmissions,
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
@@ -242,10 +250,9 @@ var editRows = map[alm.Format]*editRow{
 			"record-outside": true, "script-reference": true, "owner-slot": true, "item-code": true,
 			"structure-kind": true, "global-undeclared": true, "unit-terrain": true, "unit-owner": true,
 			"structure-overlap": true, "structure-border": true, ui.RuleVictory: true, "stock-link": true,
-			ruleExtendedName: true,
+			ruleExtendedName: true, "sack-duplicate": true, ui.RuleDropCell: true,
 		},
 		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {matchingRecord, definitionUnit}, ui.KindStructure: {matchingRecord, rosterStructure}},
-		minTemplateUnits: 1,
 		unitRefusals:     map[mapload.UnitKind]string{mapload.UnitPerson: "editor.map.secondnewperson"},
 		// The game skips a unit of an unresolved owner with a log line, keeps
 		// a structure of one, moves a unit in the band to the nearest inner
@@ -264,6 +271,10 @@ var editRows = map[alm.Format]*editRow{
 			// structure over a held cell (R2-ENGINE-2287, R2-ENGINE-044).
 			"script-reference":  {Warn: true, note: "editor.check.note.scriptref"},
 			"structure-overlap": {note: "editor.check.note.structureoverlap"},
+			// Two sacks on one cell load as one (R2-ENGINE-2655); the party
+			// starts from the compiled drop list (R2-ENGINE-2650).
+			"sack-duplicate": {note: "editor.check.note.sackduplicate"},
+			"drop-cell":      {note: "editor.check.note.dropcell"},
 		},
 		scriptRefusal: "editor.map.secondscript",
 		centre:        0x80,
@@ -318,7 +329,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionChecker](), reflect.TypeFor[ui.InspectionErrorSave](), reflect.TypeFor[ui.InspectionTestPlay](),
 			reflect.TypeFor[ui.InspectionSaveFolder](), reflect.TypeFor[ui.InspectionInPlace](),
 			reflect.TypeFor[ui.InspectionNewRecords](), reflect.TypeFor[ui.InspectionBrush](),
-			reflect.TypeFor[ui.InspectionBrushFill](), reflect.TypeFor[ui.InspectionBrushIcons](),
+			reflect.TypeFor[ui.InspectionBrushFill](), reflect.TypeFor[ui.InspectionBrushIcons](), reflect.TypeFor[ui.InspectionDropZones](),
 			reflect.TypeFor[ui.InspectionFieldSet](), reflect.TypeFor[ui.InspectionTextFields](),
 			reflect.TypeFor[ui.InspectionSelection](), reflect.TypeFor[ui.InspectionGroups](),
 			reflect.TypeFor[ui.InspectionItemLook](), reflect.TypeFor[ui.InspectionStock](),
@@ -366,22 +377,26 @@ var editRows = map[alm.Format]*editRow{
 		passBrush:  []ui.PassBrushRow{{Value: 1, Word: "editor.brush.secondclose"}, {Value: 0, Word: "editor.brush.secondopen"}},
 		heightZero: 0, heroRoles: firstHeroRoles,
 		// The name and description are the type-0 fields of 64 and 512 bytes
-		// (R2-ENGINE-2111). The mode word and the drop location of the second
-		// game's map have no claim, so those lines stay off.
-		// The side count rests on the first game's ally word, which no claim
-		// states for this game; its diplomacy words stay Unknown. Action 5
-		// loses with a reason above 0 for any unit (R2-ENGINE-1729,
-		// R2-ENGINE-983).
-		panelOff:   map[panelLine]bool{panelMode: true, panelStart: true, panelSides: true},
+		// (R2-ENGINE-2111). Mode: R2-ENGINE-2651; start: R2-ENGINE-2650;
+		// sides join on bit 2, bit 0x10 is vision (R2-ENGINE-2652). Action 5
+		// loses with a reason above 0 (R2-ENGINE-1729, R2-ENGINE-983).
+		newMapOff: map[panelLine]bool{panelMode: true, panelStart: true},
+		allyKeep:  secondAllyBit, allyIs: secondAllyBit,
 		panelReads: secondPanelWords.reads,
+		panelNotes: secondNoteWords,
 		panelWords: map[string]string{"victory.none": secondPanelWords.victoryNone, "defeat.none": secondPanelWords.defeatNone,
 			"defeat.some": secondPanelWords.defeatSome},
 		descriptionField: blockDescription, winOpcodes: []uint32{scriptOpWin}, loseReasonMin: 1,
 		// Check 1 counts the living and unconscious members (R2-ENGINE-2285).
+		// Check 21 reads word +0x42 (R2-ENGINE-2656).
 		addTexts: map[addOp]string{addLoseUnit: "add: the death of a unit loses",
-			addWinGroup: "add: a group with no living or unconscious member wins"},
+			addWinGroup:     "add: a group with no living or unconscious member wins",
+			addWinStructure: "add: a structure whose word +0x42 falls to 0 or below wins (Medium: the word is its health)"},
 	},
 }
+
+// secondAllyBit is the relation bit of an alliance (R2-ENGINE-2652).
+const secondAllyBit = 2
 
 // panelLine is a line of the Map panel a format's row can switch off: the
 // mode, the start line, the prompt the name and description open, and the side

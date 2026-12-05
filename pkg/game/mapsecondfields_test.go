@@ -212,14 +212,14 @@ func TestSecondEditorFieldsAndCardsForUnitStructureAndSack(t *testing.T) {
 			}
 		}
 	}
-	checkCard(recordByKind(t, d, ui.KindUnit, 0), "Owner: 1: PlayerOne", "Definition: 600: Goblin_Pike",
-		"Lookup index 0x08 (picks the object the load builds): 7", "Word 0x0a, 0 to 7 in the installed maps (Medium: no game reader found): 2",
-		"Flags 0x10: 1, 2, 4 offered at an Inn, 8 drops nothing at death (Medium): 0", "Dword 0x20, 0 to 14 in the installed maps (Medium: no game reader found): 10")
-	checkCard(recordByKind(t, d, ui.KindUnit, 1), "Owner: 2: PlayerTwo", "Definition: 2113: 2F_Knight1", "Health (-1 = default): 150", "Maximum health (-1 = default): 150")
-	checkCard(recordByKind(t, d, ui.KindStructure, 0), "Type: 34: Shop", "Owner: 1: PlayerOne", "Word 0x0c (no game reader found for a Shop, Inn or Pointer): 100")
+	checkCard(recordByKind(t, d, ui.KindUnit, 0), "Owner: 1: PlayerOne", "Definition (server ID; a person's Humans row is the one with this server ID): 600: Goblin_Pike",
+		"Lookup index 0x08 (the client load looks a record up by it; the actor builders do not read it, and what the record changes is unread): 7", "Word 0x0a, 0 to 7 in the installed maps (the actor builders of the client and the server do not read it; Medium: no other reader found): 2",
+		"Flags 0x10: 1, 2, 4 offered at an Inn, 8 drops nothing at death (Medium): 0", "Dword 0x20, 0 to 14 in the installed maps (the actor builders of the client and the server do not read it; Medium: no other reader found): 10")
+	checkCard(recordByKind(t, d, ui.KindUnit, 1), "Owner: 2: PlayerTwo", "Definition (server ID; a person's Humans row is the one with this server ID): 2113: 2F_Knight1", "Health (-1 = default): 150", "Maximum health (-1 = default): 150")
+	checkCard(recordByKind(t, d, ui.KindStructure, 0), "Type: 34: Shop", "Owner: 1: PlayerOne", "Word 0x0c (a Shop, an Inn or a Pointer does not read it: the load keeps the row's parameter 3 in word +0x42): 100")
 	checkCard(recordByKind(t, d, ui.KindStructure, 1), "Type: 33: Vertical Wooden Bridge", "Owner: 2: PlayerTwo",
-		"Word 0x0c: 0 clears the building's word +0x42 (no reader of another value found): 100",
-		"Size X (replaces the building row's, Medium): 4", "Size Y (replaces the building row's, Medium): 5")
+		"Word 0x0c: 0 clears the building's word +0x42; any other value leaves the row's parameter 3 there (Medium: its health maximum): 100",
+		"Size X: cells from the record's cell toward larger x (replaces the building row's; only a kind 0x21 record carries it; Medium for the Russian server): 4", "Size Y: cells from the record's cell toward larger y (replaces the building row's; only a kind 0x21 record carries it; Medium for the Russian server): 5")
 	checkCard(recordByKind(t, d, ui.KindSack, 0), "Word 0x10 (the ground bag is placed with it): 100", "Item 1: 258: Dagger",
 		"Item 1: word 0x04 (no game reader found for a ground sack): 0")
 
@@ -290,9 +290,9 @@ func TestSecondEditorFieldsAndCardsForUnitStructureAndSack(t *testing.T) {
 	if err != nil || !bytes.Equal(reloaded.SourceBytes, saved) {
 		t.Fatalf("reload: %v", err)
 	}
-	checkCard(recordByKind(t, reloaded, ui.KindUnit, 0), "Owner: 2: PlayerTwo", "Definition: 601: Goblin_Pike.2", "Health (-1 = default): 75", "Word 0x0a, 0 to 7 in the installed maps (Medium: no game reader found): 4")
+	checkCard(recordByKind(t, reloaded, ui.KindUnit, 0), "Owner: 2: PlayerTwo", "Definition (server ID; a person's Humans row is the one with this server ID): 601: Goblin_Pike.2", "Health (-1 = default): 75", "Word 0x0a, 0 to 7 in the installed maps (the actor builders of the client and the server do not read it; Medium: no other reader found): 4")
 	checkCard(recordByKind(t, reloaded, ui.KindStructure, 0), "Type: 5: Mill", "Word 0x0c: 0 clears the building's word +0x42")
-	checkCard(recordByKind(t, reloaded, ui.KindStructure, 1), "Type: 33: Vertical Wooden Bridge", "Size X (replaces the building row's, Medium): 6")
+	checkCard(recordByKind(t, reloaded, ui.KindStructure, 1), "Type: 33: Vertical Wooden Bridge", "Size X: cells from the record's cell toward larger x (replaces the building row's; only a kind 0x21 record carries it; Medium for the Russian server): 6")
 	checkCard(recordByKind(t, reloaded, ui.KindSack, 0), "Word 0x10 (the ground bag is placed with it): 250", "Item 1: 258: Dagger", "Item 2: 3649: Potion Body")
 
 	// Undo all 8 edits back to exact original bytes.

@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/databin"
+	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/menu"
@@ -153,6 +154,9 @@ type gameFiles struct {
 	classStatCaps bool
 	// actorKindWords gives every actor a kind word and a main skill.
 	actorKindWords bool
+	// structureKeepsZeroWord names the structure kinds that keep the row's
+	// health when their word 0x0c is 0; nil: the first game's Shop kinds.
+	structureKeepsZeroWord func(kind uint32) bool
 	// fallbackSpeakers adds data.FallbackSpeakerFace for every key that has
 	// no other record.
 	fallbackSpeakers    bool
@@ -401,6 +405,8 @@ var secondGameFiles = gameFiles{
 	classStatCaps: true,
 	// R2-ENGINE-319, R2-ENGINE-320, R2-ENGINE-525.
 	actorKindWords: true,
+	// R2-ENGINE-2656.
+	structureKeepsZeroWord: mapedit.SecondKeepsOnZeroWord,
 	// R2-ASSET-150.
 	purseMoneyWord: true,
 	// R2-ENGINE-580.

@@ -237,6 +237,38 @@ type Vocabulary struct {
 	Region InspectRule
 	// Edges: a box condition's edge rules are noted as unknown.
 	Edges InspectRule
+	// ActionCells is the last action with a dispatch cell, ActionNoCell the
+	// ones inside that range with none; 0: not read.
+	ActionCells  uint32
+	ActionNoCell []uint32
+}
+
+// ActionOutcome is what the game does with an action no row decodes.
+type ActionOutcome uint8
+
+const (
+	// ActionUnread: no claim states it.
+	ActionUnread ActionOutcome = iota
+	// ActionNoBody: it compiles and the dispatch runs an arm with no body.
+	ActionNoBody
+	// ActionDropped: the compiler gives it no slot.
+	ActionDropped
+)
+
+// ActionOutcomeOf is the outcome of operation op (R2-ENGINE-2657,
+// R2-ENGINE-2503): above the compiler parameter's number the signed operation
+// is dropped, below it compiles.
+func (v Vocabulary) ActionOutcomeOf(op uint32) ActionOutcome {
+	if v.ActionCells == 0 {
+		return ActionUnread
+	}
+	switch signed := int32(op); {
+	case signed > constantOp:
+		return ActionDropped
+	case signed < 1 || signed > int32(v.ActionCells) || slices.Contains(v.ActionNoCell, op):
+		return ActionNoBody
+	}
+	return ActionUnread
 }
 
 // InspectRule is whether the inspection makes one of its notes.
@@ -308,7 +340,7 @@ var vocabularies = [...]Vocabulary{
 	// +0x48 nowhere found, so a new node holds zero there and in its texts
 	// (R2-ENGINE-1728).
 	OpsSecond: {CheckWord: "editor.op.undecoded", ActionWord: "editor.op.undecoded", Naming: NumberedUndecoded, Fields: UndecodedReadOnly, ObjectType: 9,
-		CellMove: CellMoveEvent, Kinds: EventKinds},
+		CellMove: CellMoveEvent, Kinds: EventKinds, ActionCells: 39, ActionNoCell: []uint32{37}},
 }
 
 // VocabularyOf is the vocabulary of a game's operations.
@@ -711,15 +743,16 @@ var secondActions = []Op{
 	{Ops: OpsSecond, ID: 5, Name: "Lose: store failure reason", Word: "editor.second.action.5", Decoded: true, Offered: true, Signature: sig(number("reason"))}, // R2-ENGINE-1729
 	{Ops: OpsSecond, ID: 6, Name: "Group arm by selector", Word: "editor.second.action.6", Decoded: true, Offered: true, Grouped: true, Fallback: 3,
 		Variants: worded(secondCommandVariants, "editor.second.command.%d")}, // R2-ENGINE-1726
-	{Ops: OpsSecond, ID: 7, Name: "Player helper call (effect not read)", Word: "editor.second.action.7", Decoded: true, Offered: true, EffectUnread: true, Signature: sig(player("player"), number(""))},
+	// Actions 7, 14 and 15 are read (R2-ENGINE-2657).
+	{Ops: OpsSecond, ID: 7, Name: "Set the player's preference byte 0x1f", Word: "editor.second.action.7", Decoded: true, Offered: true, Signature: sig(player("player"), number(""))},
 	{Ops: OpsSecond, ID: 8, Name: "Increment map register", Word: "editor.second.action.8", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable"))},
 	{Ops: OpsSecond, ID: 9, Name: "Does nothing", Word: "editor.second.action.9", Decoded: true},
 	{Ops: OpsSecond, ID: 10, Name: "Set relation", Word: "editor.second.action.10", Decoded: true, Offered: true, Signature: sig(number(""), number(""), number("value"))},
 	{Ops: OpsSecond, ID: 11, Name: "Item from first unit's bag to second unit's bag (effect not read)", Word: "editor.second.action.11", Decoded: true, Offered: true, EffectUnread: true, Signature: sig(unit("unit"), unit("unit2"), item)},
 	{Ops: OpsSecond, ID: 12, Name: "Build item into unit's bag", Word: "editor.second.action.12", Decoded: true, Offered: true, Signature: sig(unit("unit"), item)},                 // R2-ENGINE-1747
 	{Ops: OpsSecond, ID: 13, Name: "Take item out of unit's bag and destroy it", Word: "editor.second.action.13", Decoded: true, Offered: true, Signature: sig(unit("unit"), item)}, // R2-ENGINE-1747
-	{Ops: OpsSecond, ID: 14, Name: "Unit helper call (effect not read)", Word: "editor.second.action.14", Decoded: true, Offered: true, EffectUnread: true, Signature: sig(unit("unit"))},
-	{Ops: OpsSecond, ID: 15, Name: "Unit helper call, same as action 14 (effect not read)", Word: "editor.second.action.15", Decoded: true, Offered: true, EffectUnread: true, Signature: sig(unit("unit"))},
+	{Ops: OpsSecond, ID: 14, Name: "Resend the unit's worn items to its owner", Word: "editor.second.action.14", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
+	{Ops: OpsSecond, ID: 15, Name: "Resend the unit's worn items to its owner, same as action 14", Word: "editor.second.action.15", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
 	{Ops: OpsSecond, ID: 16, Name: "Take unit off the map", Word: secondWord(false, 16), Decoded: true, Offered: true, Signature: sig(unit("unit"))},                                                             // R2-ENGINE-1743
 	{Ops: OpsSecond, ID: 17, Name: "Put unit back on the map", Word: "editor.second.action.17", Decoded: true, Offered: true, Signature: sig(unit("unit"))},                                                      // R2-ENGINE-1744
 	{Ops: OpsSecond, ID: 18, Name: "Replace unit by the second unit", Word: "editor.second.action.18", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))},                                // R2-ENGINE-1744
@@ -758,8 +791,8 @@ var secondActions = []Op{
 	addGlobalRow(OpsSecond),
 	// The compiler appends the node's value slots 0 and 1 as bytes to a list
 	// whatever trigger names it (R2-ENGINE-042, R2-ENGINE-1727): a trigger
-	// copy names the same node, so the list gains no entry. The list's reader
-	// is unread.
+	// copy names the same node, so the list gains no entry. The list is the
+	// party placement's drop list (R2-ENGINE-2650).
 	{Ops: OpsSecond, ID: constantOp, Name: "Compiler parameter", Word: "editor.second.action.65538", Decoded: true, Offered: true, Signature: sig(cell("")),
-		CopyNamed: true, EffectUnread: true},
+		CopyNamed: true},
 }

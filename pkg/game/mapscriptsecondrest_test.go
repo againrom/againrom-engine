@@ -36,9 +36,12 @@ func TestSecondMapRemainingScriptOperationsAreNamedAndEdit(t *testing.T) {
 			t.Errorf("condition %v operation %d is labelled %q", c.condition, c.id, w)
 		}
 	}
-	for _, id := range []uint32{7, 11, 14, 15} {
-		if w := word(false, id); !strings.Contains(w, "not read") {
-			t.Errorf("action %d is labelled %q", id, w)
+	// Action 11's effect on the first unit's bag is unread; the effects of
+	// actions 7, 14 and 15 are read (R2-ENGINE-2657).
+	for id, unread := range map[uint32]bool{7: false, 11: true, 14: false, 15: false} {
+		row, _ := scriptprofile.OpRow(scriptprofile.OpsSecond, false, id)
+		if w := word(false, id); row.EffectUnread != unread || id == 11 && !strings.Contains(w, "not read") || id != 11 && strings.Contains(w, "not read") {
+			t.Errorf("action %d is labelled %q, effect unread %v, want %v", id, w, row.EffectUnread, unread)
 		}
 	}
 

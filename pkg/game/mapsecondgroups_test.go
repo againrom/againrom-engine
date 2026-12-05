@@ -116,8 +116,8 @@ func TestSecondNewUnitOfADefinitionTheMapLacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, first := view.Units[count], view.Units[0]; got.ClassID != 9 || got.ClassSubID != first.ClassSubID {
-		t.Errorf("new creature class %d, sub %d; want the definition's type id 9 and the first unit's sub %d", got.ClassID, got.ClassSubID, first.ClassSubID)
+	if got := view.Units[count]; got.ClassID != 9 || got.ClassSubID != 0 {
+		t.Errorf("new creature class %d, sub %d; want the definition's type id 9 and sub 0", got.ClassID, got.ClassSubID)
 	}
 	// A person of a definition the map lacks is refused, and so is a type id
 	// of 0 or below; nothing is written.

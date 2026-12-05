@@ -50,7 +50,15 @@ func TestSecondFieldsNameTheirReaders(t *testing.T) {
 	}
 	unread := func(what, key string) {
 		t.Helper()
-		if !strings.Contains(en.Text(key), "no game reader found") || !strings.Contains(ru.Text(key), "чтение игрой") {
+		noReader := func(book words.Book, marks ...string) bool {
+			for _, m := range marks {
+				if strings.Contains(book.Text(key), m) {
+					return true
+				}
+			}
+			return false
+		}
+		if !noReader(en, "no game reader found", "do not read it", "does not read it") || !noReader(ru, "чтение игрой", "не читают") {
 			t.Errorf("%s: %q / %q lacks the no-reader mark", what, en.Text(key), ru.Text(key))
 		}
 	}

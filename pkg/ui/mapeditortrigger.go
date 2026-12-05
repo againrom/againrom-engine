@@ -455,11 +455,20 @@ func (e *MapEditor) nodeEditFields(v scriptView, types [10]uint32, opcode, comma
 }
 
 // nodeRuleBody is the body of a field rule: the fields a node popup shows,
-// whether a condition is listed, and whether an undecoded node is noticed.
+// whether a condition is listed, and the word of the notice an undecoded node
+// carries ("": none).
 type nodeRuleBody struct {
 	fields func(e *MapEditor, v scriptView, fields []InspectionField) []InspectionField
 	listed func(e *MapEditor, v scriptView) bool
-	notice func(e *MapEditor, v scriptView) bool
+	notice func(e *MapEditor, v scriptView) string
+}
+
+// undecodedNoticeWords are the notice words of an undecoded node by what the game
+// does with an action of its operation.
+var undecodedNoticeWords = map[scriptprofile.ActionOutcome]string{
+	scriptprofile.ActionUnread:  "editor.second.undecoded.reason",
+	scriptprofile.ActionNoBody:  "editor.second.undecoded.nobody",
+	scriptprofile.ActionDropped: "editor.second.undecoded.dropped",
 }
 
 // nodeRuleBodies is the body of each field rule, by its value.
@@ -469,13 +478,20 @@ var nodeRuleBodies = [...]nodeRuleBody{
 		listed: func(e *MapEditor, v scriptView) bool {
 			return slices.Contains(e.scriptSections()[2], v.node.Record)
 		},
-		notice: func(*MapEditor, scriptView) bool { return false },
+		notice: func(*MapEditor, scriptView) string { return "" },
 	},
 	scriptprofile.UndecodedReadOnly: {
 		fields: (*MapEditor).secondNodeFields,
 		listed: func(*MapEditor, scriptView) bool { return false },
-		notice: func(e *MapEditor, v scriptView) bool {
-			return !e.doc.Script.Catalog.named(v.condition, v.node.Opcode)
+		notice: func(e *MapEditor, v scriptView) string {
+			if e.doc.Script.Catalog.named(v.condition, v.node.Opcode) {
+				return ""
+			}
+			outcome := scriptprofile.ActionUnread
+			if !v.condition {
+				outcome = scriptprofile.VocabularyOf(e.doc.Script.Profile().Ops).ActionOutcomeOf(v.node.Opcode)
+			}
+			return undecodedNoticeWords[outcome]
 		},
 	},
 }
@@ -907,8 +923,8 @@ func (e *MapEditor) scriptSpec(v scriptView) (popupSpec, []int) {
 			add(popupRow{Kind: popupHeading, Label: e.word("editor.node.parameters")}, -1)
 		}
 	}
-	if e.nodeRule().notice(e, v) {
-		text(e.word("editor.second.undecoded.reason"), "warning")
+	if word := e.nodeRule().notice(e, v); word != "" {
+		text(e.word(word), "warning")
 	}
 	s.Buttons = []string{e.word("editor.button.apply"), e.word("editor.button.cancel")}
 	s.Disabled = []bool{!e.objectDirty() && !e.listedCondition(v), false}

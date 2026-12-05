@@ -36,7 +36,4 @@ func TestNewUnitWritesTheBytesOfBothFormats(t *testing.T) {
 	if got := hex.EncodeToString(r2); got != second {
 		t.Errorf("second-game record\n got %s\nwant %s", got, second)
 	}
-	if _, err := s.NewUnit(mapedit.UnitGiven{Template: 99, X: 1, Y: 1, Owner: 2}); err == nil {
-		t.Error("a template the map does not hold was accepted")
-	}
 }

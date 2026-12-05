@@ -546,7 +546,7 @@ func Structures(m *alm.Map, t *Table) []sim.Structure {
 			out[i].Field42 = uint16(hp)
 			out[i].MaxHealth = uint16(hp)
 		}
-		if o.Field0C == 0 && uint16(o.Kind) != 34 && uint16(o.Kind) != 35 {
+		if o.Field0C == 0 && !t.keepsOnZeroWord(o.Kind) {
 			out[i].Field42 = 0
 		}
 		if f, ok := resolve(o, c, &StructureCounts{}); ok {

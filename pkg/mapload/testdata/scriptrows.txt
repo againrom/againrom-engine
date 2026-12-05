@@ -120,6 +120,6 @@
 1 false 0x26|Take item out of listed units' bags|DO-|8:item
 1 false 0x27|Clear group forced activity|DO-|2:group
 1 false 0x10002|Compiler parameter|DO-|5:,6:
-1 false 0x7|Player helper call (effect not read)|DO-|3:player,1:
-1 false 0xe|Unit helper call (effect not read)|DO-|4:unit
-1 false 0xf|Unit helper call, same as action 14 (effect not read)|DO-|4:unit
+1 false 0x7|Set the player's preference byte 0x1f|DO-|3:player,1:
+1 false 0xe|Resend the unit's worn items to its owner|DO-|4:unit
+1 false 0xf|Resend the unit's worn items to its owner, same as action 14|DO-|4:unit
