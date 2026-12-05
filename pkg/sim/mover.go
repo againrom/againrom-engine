@@ -207,12 +207,12 @@ type moverBody struct {
 	fleeRadius  func(w *World, e *Entity) (int64, bool)
 	acceptsForm func() bool
 	keepMotion  func(kept *savedActorMotionState, noRows bool) *savedActorMotionState
-	storeWalk   func(e Entity, m *[MoverLen]byte)
+	storeWalk   func(e Entity, walk pursuitWalk, m *[MoverLen]byte)
 	loadWalk    func(e *Entity, m *[MoverLen]byte)
 	listClaim   func(w *World, s *routeScratch, i int, m *SavedActorMotion)
 	// The pursuit search travels in the mover where one exists, else in the
 	// action supplement (DIV-1369).
-	storePursuit      func(e Entity, m *[MoverLen]byte, key func(EntityID) uint32, known func(uint32) bool)
+	storePursuit      func(e Entity, walk pursuitWalk, m *[MoverLen]byte, key func(EntityID) uint32, known func(uint32) bool)
 	adoptPursuits     func(w *World, victims map[EntityID]EntityID)
 	shareSearch       func(w *World, i int)
 	supplementPursuit func(p PursuitSearch) *PursuitSearch
@@ -245,9 +245,9 @@ var moverBodies = [...]moverBody{
 		fleeRadius:  func(*World, *Entity) (int64, bool) { return 0, false },
 		acceptsForm: func() bool { return true },
 		keepMotion:  func(kept *savedActorMotionState, _ bool) *savedActorMotionState { return kept },
-		storeWalk: func(e Entity, m *[MoverLen]byte) {
+		storeWalk: func(e Entity, walk pursuitWalk, m *[MoverLen]byte) {
 			// A pursuit's passes are another count (AI-415, DIV-5125).
-			if e.HasTarget && !e.pursuesHeldVictim() && e.Walk != (WalkRefresh{}) {
+			if e.HasTarget && !walk.searched && e.Walk != (WalkRefresh{}) {
 				putWalkRefresh(m, e.Walk.Searches, e.Walk.Age)
 			}
 		},
@@ -270,10 +270,10 @@ var moverBodies = [...]moverBody{
 			return int64(e.ScanRange), true
 		},
 		acceptsForm: func() bool { return false },
-		storeWalk:   func(Entity, *[MoverLen]byte) {},
+		storeWalk:   func(Entity, pursuitWalk, *[MoverLen]byte) {},
 		loadWalk:    func(*Entity, *[MoverLen]byte) {},
 		listClaim:   func(*World, *routeScratch, int, *SavedActorMotion) {},
-		storePursuit: func(Entity, *[MoverLen]byte, func(EntityID) uint32, func(uint32) bool) {
+		storePursuit: func(Entity, pursuitWalk, *[MoverLen]byte, func(EntityID) uint32, func(uint32) bool) {
 		},
 		adoptPursuits:     func(*World, map[EntityID]EntityID) {},
 		shareSearch:       func(*World, int) {},

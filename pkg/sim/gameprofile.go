@@ -121,6 +121,8 @@ type gameProfile struct {
 	rayReach rayReachRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
 	bookWalkNoFallback bool
+	// castApproach: how an armed cast approach walks (castApproachRules).
+	castApproach castApproachRule
 	// searchStop: whether a search tests its goal, its frontier and its
 	// budget once per pair of generations, so the second generation of a pair
 	// runs after the goal first holds a label (R2-ENGINE-1876,
@@ -398,6 +400,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		blowRelation:               blowRelationAreaGated,
 		rayReach:                   rayReachKeyed,
 		bookWalkNoFallback:         true,
+		castApproach:               castApproachOwnWalk,
 		searchStop:                 searchStopPairs,
 		worldListSweep:             true,
 		nearSearchFootprint:        true,

@@ -22,11 +22,16 @@ var pickerDirections = [12]cell{
 // the first strictly lowest label its two walkers probe; the first ring that
 // finds one ends the scan. The mover's own start cell carries label 0 and may
 // be returned, which leaves the near search with no step (MOVE-099,
-// MOVE-100, MOVE-ALT-020).
+// MOVE-100, MOVE-ALT-020). The victim is the unit the held search pursues,
+// a cast entry's target included, else the attack's.
 func (w *World) pickerB(s *routeScratch, self int, start cell) (cell, bool) {
 	m := w.entities[self]
-	ti := indexOfEntity(w.entities, m.AttackTarget)
-	if !m.HasAttackTarget || m.AttackTargetKind != AttackTargetUnit || ti < 0 {
+	victim, ok := m.AttackTarget, m.HasAttackTarget && m.AttackTargetKind == AttackTargetUnit
+	if m.Pursuit.Held {
+		victim, ok = m.Pursuit.Victim, true
+	}
+	ti := indexOfEntity(w.entities, victim)
+	if !ok || ti < 0 {
 		return cell{}, false
 	}
 	t := w.entities[ti]

@@ -122,7 +122,7 @@ func (w *World) syncCurrentActorCarriers(i int) {
 		}
 	}
 	if m != nil && !m.Current && e.Alive() && !e.OffMap {
-		moverBodies[w.game.movers].storeWalk(*e, &m.Mover)
+		moverBodies[w.game.movers].storeWalk(*e, w.pursuitWalkOf(*e), &m.Mover)
 	}
 	w.syncCurrentActorOrder(i)
 

@@ -121,18 +121,18 @@ func TestPursuitRefreshCountsCentredCalls(t *testing.T) {
 	e.Walk = WalkRefresh{Age: 31, Listed: true, NextX: e.X, NextY: e.Y + 1}
 	passes := e.Pursuit.Passes
 	s := newRouteScratch(w)
-	w.pursue(s, 0, 1, false)
+	w.pursue(s, 0, pursuitEntry{target: 1}, false)
 	e = &w.entities[0]
 	if e.Walk.Age != 32 || e.Pursuit.Passes != passes || e.Y != 10 {
 		t.Fatalf("call 32: age %d, passes %d (was %d), cell %d,%d", e.Walk.Age, e.Pursuit.Passes, passes, e.X, e.Y)
 	}
-	w.pursue(s, 0, 1, false)
+	w.pursue(s, 0, pursuitEntry{target: 1}, false)
 	if e.Walk.Age != 0 || e.Pursuit.Passes != passes+1 {
 		t.Fatalf("call 33: age %d, passes %d", e.Walk.Age, e.Pursuit.Passes)
 	}
 	e.Pursuit.EndX, e.Pursuit.EndY = e.X, e.Y
 	e.Walk.Age = 7
-	w.pursue(s, 0, 1, false)
+	w.pursue(s, 0, pursuitEntry{target: 1}, false)
 	if e.Pursuit.Held || e.Walk.Age != 8 {
 		t.Fatalf("endpoint match: held %t, age %d", e.Pursuit.Held, e.Walk.Age)
 	}

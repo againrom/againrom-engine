@@ -19,7 +19,17 @@ type PursuitSearch struct {
 	AimX, AimY int32
 }
 
-// pursue is one pursuit pass of attacker i on its unit victim ti, run for a
+// pursuitEntry is what a pursuit pass is entered for: the unit at index
+// target, the attack's victim or, with cast, the target of an armed cast
+// order at a unit. The actor approach passes the order's target and reach to
+// the pursuit step (MAGIC-538); the cast starts once in reach, so a cast
+// entry never strikes (stepBookCasts).
+type pursuitEntry struct {
+	target int
+	cast   bool
+}
+
+// pursue is one pursuit pass of actor i on its entry's unit, run for a
 // mover on its cell centre and outside its stop distance (AI-414). A changed
 // victim starts afresh (AI-413). Passes above a third of the static count plus
 // one re-search: in full toward the victim's cell while the last count is above
@@ -29,9 +39,9 @@ type PursuitSearch struct {
 // it forgets the victim (AI-415). The near search aims at the route end, the
 // head or the configured lookup node. An empty search aimed at the end cancels
 // (AI-373, MOVE-100). A listed step survives a turn until its age expires (AI-885).
-func (w *World) pursue(s *routeScratch, i, ti int, heldFirstCall bool) {
+func (w *World) pursue(s *routeScratch, i int, entry pursuitEntry, heldFirstCall bool) {
 	e := &w.entities[i]
-	t := w.entities[ti]
+	t := w.entities[entry.target]
 	victim := cell{x: t.X, y: t.Y}
 	p := &e.Pursuit
 	e.Walk.Age++
@@ -97,7 +107,8 @@ func (w *World) pursue(s *routeScratch, i, ti int, heldFirstCall bool) {
 			}
 			e.Stall++
 			if e.Stall >= stallLimit {
-				refused := w.pursuitRefused(s, i)
+				// A cast entry answers no attack refusal.
+				refused := !entry.cast && w.pursuitRefused(s, i)
 				if w.restAt(s, i) && refused {
 					w.answerRefusedPursuit(i, searchNear)
 				}

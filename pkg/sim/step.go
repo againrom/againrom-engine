@@ -1035,10 +1035,30 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 				heldFirstCall = true
 			}
 			if e.HasAttackTarget {
+				way, cast := w.castApproachEntry(e)
 				if ti := w.approach(scratch, i); ti >= 0 && !w.usingStructure(e.ID) {
-					w.pursue(scratch, i, ti, heldFirstCall)
+					if !cast {
+						way.entry = pursuitEntry{target: ti}
+					}
+					if !way.atCell {
+						w.pursue(scratch, i, way.entry, heldFirstCall)
+						continue
+					}
+					// A cast at a cell walks to its cell below.
+					if !e.HasTarget {
+						w.walkTo(scratch, i, way.cell.x, way.cell.y)
+					}
+				} else if cast && way.atCell {
+					// An approach that does not pursue does not walk either.
 					continue
 				}
+			}
+		}
+		// A caster holding no attack enters the pursuit for its cast at a unit.
+		if !e.HasAttackTarget {
+			if way, cast := w.castApproachEntry(e); cast && !way.atCell {
+				w.pursue(scratch, i, way.entry, false)
+				continue
 			}
 		}
 		if w.advanceStructureUse(scratch, i) {
