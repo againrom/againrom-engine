@@ -24,12 +24,31 @@ type orderProfile struct {
 	defendStep       defendStepRule
 	// supportOrder admits L's order: programme 0x13 over member order 0x17.
 	supportOrder bool
-	// attackRegroupsAlone keeps the unit attack order's own regroup: only an
-	// attacker in an escort, acquire, retreat, pickup-complete or support
-	// state or a Move Group leaves its Group, alone, and a self-target is
-	// ignored. Clear, the order's resolved units move into one fresh order-0
-	// Group and a self-target acquires in place (AI-1111, AI-CMD-054).
-	attackRegroupsAlone bool
+	// attackRegroup is the unit attack order's regroup, read at the prologue
+	// and at each unit's step (AI-1111, AI-CMD-054).
+	attackRegroup attackRegroupRule
+}
+
+// attackRegroupRule is the data of the attack order's regroup, read by the
+// World's attack regroup methods (ordermembers.go). The first game moves the
+// order's resolved units into one fresh order-0 Group and resets each accepted
+// member; the second game regroups a unit by itself at its step.
+type attackRegroupRule struct {
+	// prologueGroup moves the order's resolved units into one fresh order-0
+	// Group before the step.
+	prologueGroup bool
+	// resetMembers resets the saved order of each unit the step accepts.
+	resetMembers bool
+	// vetoRegroup puts a unit whose order the veto refuses alone into a new
+	// Group.
+	vetoRegroup bool
+	// attachLeaveStates are the actor states whose attacker leaves its Group,
+	// alone, at the attach arm; moveGroupLeaves adds an attacker of a Move
+	// Group. Both empty, the attach arm regroups nothing.
+	attachLeaveStates []uint8
+	moveGroupLeaves   bool
+	// ignoresSelf drops an order whose victim is its own unit.
+	ignoresSelf bool
 }
 
 // chooseTarget ranks an ordered candidate population without changing it;

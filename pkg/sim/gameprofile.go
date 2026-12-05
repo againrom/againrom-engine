@@ -343,6 +343,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 			absentFloorPercent:  95,
 			cellEvent:           cellEventRelocating,
 			cellMoveStand:       scriptedOrderReset{state: actorStateAcquire, destination: clearOrderDestination},
+			orders:              orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}},
 			cellMoveSkipsOrigin: true,
 		}
 	}
@@ -444,18 +445,23 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		sessionFields:              true,
 		cellEntries:                true,
 		orders: orderProfile{
-			defendStep:          defendStepFine,
-			collectSacks:        true,
-			idleRanking:         targetIdleDistance,
-			attackReach:         attackReachLive,
-			acquisition:         acquisitionMageException,
-			stopEmptyWalk:       true,
-			standGroundScore:    true,
-			lookAround:          lookAroundOn,
-			emptyRoute:          emptyRouteRepicks,
-			primaryCells:        true,
-			supportOrder:        true,
-			attackRegroupsAlone: true,
+			defendStep:       defendStepFine,
+			collectSacks:     true,
+			idleRanking:      targetIdleDistance,
+			attackReach:      attackReachLive,
+			acquisition:      acquisitionMageException,
+			stopEmptyWalk:    true,
+			standGroundScore: true,
+			lookAround:       lookAroundOn,
+			emptyRoute:       emptyRouteRepicks,
+			primaryCells:     true,
+			supportOrder:     true,
+			attackRegroup: attackRegroupRule{
+				vetoRegroup:       true,
+				attachLeaveStates: []uint8{actorStateDefend, actorStateFollow, actorStateAcquire, actorStateRetreat, actorStatePickupComplete, actorStateSupport},
+				moveGroupLeaves:   true,
+				ignoresSelf:       true,
+			},
 		},
 	}
 }

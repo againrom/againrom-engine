@@ -675,14 +675,14 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			// world does not hold is ignored for the reason the other two are —
 			// the sender of an order does not know what the world still
 			// contains. A self-target is the veto arm's below; the second game
-			// ignores it (attackRegroupsAlone).
+			// ignores it (attackRegroup.ignoresSelf).
 			victim := EntityID(uint32(c.X))
 			kind := AttackTargetUnit
 			if c.Kind == KindAttackStructure {
 				kind = AttackTargetStructure
 			}
 			selfTarget := kind == AttackTargetUnit && victim == c.Entity
-			if !e.Alive() || w.stoneCursed(i) || w.orderStateAt(i).scrollPending() || (kind == AttackTargetUnit && (selfTarget && w.game.orders.attackRegroupsAlone || indexOfEntity(w.entities, victim) < 0)) {
+			if !e.Alive() || w.stoneCursed(i) || w.orderStateAt(i).scrollPending() || (kind == AttackTargetUnit && (selfTarget && w.game.orders.attackRegroup.ignoresSelf || indexOfEntity(w.entities, victim) < 0)) {
 				continue
 			}
 			if kind == AttackTargetStructure && indexOfStructure(w.structures, StructureID(victim)) < 0 {
@@ -731,9 +731,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 					// clearOrder preserves an already admitted crossing.
 					w.clearOrder(i)
 					e.clearAttack()
-					if w.game.orders.attackRegroupsAlone {
-						w.commandGroup([]int{i}, orderNone, cell{})
-					}
+					w.regroupAttackVeto(i)
 					w.acquireInPlace(i)
 					w.syncSavedActorCommand(i)
 					w.syncSavedPost(i)
@@ -744,11 +742,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			}
 			if w.attachAttack(i, victim, kind, true) {
 				w.cancelStructureUse(w.entities[i].ID)
-				// The first game's attacker already stands in the order's own
-				// Group (groupAttackOrder); this regroup is the second game's.
-				if w.game.orders.attackRegroupsAlone && (escortState(e.ActorState) || e.ActorState == actorStateAcquire || e.ActorState == actorStateRetreat || e.ActorState == actorStatePickupComplete || e.ActorState == actorStateSupport || w.savedMoveGroup(e.ID)) {
-					w.commandGroup([]int{i}, orderNone, cell{})
-				}
+				w.regroupAttackAttach(i)
 				// THE ORDER CARRIES THE ENGAGE STATE (1141). `AI-CMD-054`
 				// reads the player's order `0x19` writing `actor+0x50 = 3`
 				// at `L00014` for every member it sends at the target.

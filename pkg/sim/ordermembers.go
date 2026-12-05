@@ -110,7 +110,7 @@ func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns) b
 // batch leaves out of the order keeps its Group (DIV-1736).
 func (w *World) groupAttackOrder(cmds []Command, first int, members []int) {
 	c := cmds[first]
-	if c.Kind != KindAttack && c.Kind != KindAttackStructure || w.game.orders.attackRegroupsAlone {
+	if c.Kind != KindAttack && c.Kind != KindAttackStructure || !w.game.orders.attackRegroup.prologueGroup {
 		return
 	}
 	grouped := slices.DeleteFunc(slices.Clone(members), func(i int) bool {
@@ -129,10 +129,29 @@ func (w *World) groupAttackOrder(cmds []Command, first int, members []int) {
 
 // resetAttackMember ends the patrol and escort of a unit the attack step
 // accepts and starts its saved order afresh, as a command Group does for its
-// members. The second game's per-unit regroup does it already.
+// members, when the order's rule resets members.
 func (w *World) resetAttackMember(i int) {
-	if !w.game.orders.attackRegroupsAlone {
+	if w.game.orders.attackRegroup.resetMembers {
 		w.resetCommandOrder(i, orderNone, cell{})
+	}
+}
+
+// regroupAttackVeto puts a unit whose attack order the veto refuses alone into
+// a new Group, when the order's rule says so.
+func (w *World) regroupAttackVeto(i int) {
+	if w.game.orders.attackRegroup.vetoRegroup {
+		w.commandGroup([]int{i}, orderNone, cell{})
+	}
+}
+
+// regroupAttackAttach puts an attacker alone into a new Group when its actor
+// state is one the order's rule lists, or it belongs to a Move Group the rule
+// names.
+func (w *World) regroupAttackAttach(i int) {
+	r := w.game.orders.attackRegroup
+	e := &w.entities[i]
+	if slices.Contains(r.attachLeaveStates, e.ActorState) || r.moveGroupLeaves && w.savedMoveGroup(e.ID) {
+		w.commandGroup([]int{i}, orderNone, cell{})
 	}
 }
 
