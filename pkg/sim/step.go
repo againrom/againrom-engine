@@ -672,16 +672,17 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			// The same refusals a move order gets, and two more. A unit that is
 			// not alive takes no order; an order for an entity the world does not
 			// hold was already dropped at the lookup above; and a victim the
-			// world does not hold, or one that is the attacker itself, is ignored
-			// for the reason the other two are — the sender of an order does not
-			// know what the world still contains, and nothing here attacks
-			// itself.
+			// world does not hold is ignored for the reason the other two are —
+			// the sender of an order does not know what the world still
+			// contains. A self-target is the veto arm's below; the second game
+			// ignores it (attackRegroupsAlone).
 			victim := EntityID(uint32(c.X))
 			kind := AttackTargetUnit
 			if c.Kind == KindAttackStructure {
 				kind = AttackTargetStructure
 			}
-			if !e.Alive() || w.stoneCursed(i) || w.orderStateAt(i).scrollPending() || (kind == AttackTargetUnit && (victim == c.Entity || indexOfEntity(w.entities, victim) < 0)) {
+			selfTarget := kind == AttackTargetUnit && victim == c.Entity
+			if !e.Alive() || w.stoneCursed(i) || w.orderStateAt(i).scrollPending() || (kind == AttackTargetUnit && (selfTarget && w.game.orders.attackRegroupsAlone || indexOfEntity(w.entities, victim) < 0)) {
 				continue
 			}
 			if kind == AttackTargetStructure && indexOfStructure(w.structures, StructureID(victim)) < 0 {
@@ -716,18 +717,23 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			//
 			// AI-CMD-054's ordinary target-cost veto faces the named actor
 			// and acquires in place. It does not install a named engagement.
+			// A self-target takes the same arm (AI-1111); facing itself, it
+			// keeps its heading.
 			if kind == AttackTargetUnit {
 				ti := indexOfEntity(w.entities, victim)
-				if w.targetVetoed(i, ti) {
+				if selfTarget || w.targetVetoed(i, ti) {
 					if w.castHolds(i, waitCastAction) {
 						continue
 					}
 					w.cancelStructureUse(e.ID)
+					w.resetAttackMember(i)
 					// Replace the previous primary action before acquiring.
 					// clearOrder preserves an already admitted crossing.
 					w.clearOrder(i)
 					e.clearAttack()
-					w.commandGroup([]int{i}, orderNone, cell{})
+					if w.game.orders.attackRegroupsAlone {
+						w.commandGroup([]int{i}, orderNone, cell{})
+					}
 					w.acquireInPlace(i)
 					w.syncSavedActorCommand(i)
 					w.syncSavedPost(i)
@@ -738,7 +744,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			}
 			if w.attachAttack(i, victim, kind, true) {
 				w.cancelStructureUse(w.entities[i].ID)
-				if escortState(e.ActorState) || e.ActorState == actorStateAcquire || e.ActorState == actorStateRetreat || e.ActorState == actorStatePickupComplete || e.ActorState == actorStateSupport || w.savedMoveGroup(e.ID) {
+				// The first game's attacker already stands in the order's own
+				// Group (groupAttackOrder); this regroup is the second game's.
+				if w.game.orders.attackRegroupsAlone && (escortState(e.ActorState) || e.ActorState == actorStateAcquire || e.ActorState == actorStateRetreat || e.ActorState == actorStatePickupComplete || e.ActorState == actorStateSupport || w.savedMoveGroup(e.ID)) {
 					w.commandGroup([]int{i}, orderNone, cell{})
 				}
 				// THE ORDER CARRIES THE ENGAGE STATE (1141). `AI-CMD-054`
@@ -750,6 +758,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 				// population the per-actor guard arm decides — and that arm
 				// would break this order off on the next tick, five cells
 				// from the unit's post.
+				w.resetAttackMember(i)
 				w.publishEngagementOrder(i)
 				claim(e.ID)
 			}

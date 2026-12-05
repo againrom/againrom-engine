@@ -57,17 +57,21 @@ func TestARefusedPursuitKeepsTheVictimAndGoesIdle(t *testing.T) {
 		t.Fatalf("idle attacker: victim %v/%d, walk %v, stall %d, route %d; want victim 2 kept and no walk",
 			e.HasAttackTarget, e.AttackTarget, e.HasTarget, e.Stall, len(w.Route(1)))
 	}
-	// A human participant's order is not rewritten by any decision, the route
-	// opening changes nothing, and the idle order neither walks nor strikes.
+	// No decision rewrites the human participant's victim. The attack order's
+	// Group is at order 0, whose state-3 arm re-issues the same victim on each
+	// AI call (AI-1111, AI-642), which ends the idle and walks again.
 	w.entities[indexOfEntity(w.entities, 10)].HP = 0
 	for k := 0; k < 160; k++ {
 		Step(w, nil)
 		e = refusedAttacker(w)
-		if !e.PursuitIdle || !e.HasAttackTarget || e.AttackTarget != 2 || e.HasTarget || e.X != x || e.Y != y {
-			t.Fatalf("tick %d: idle %v victim %v/%d walk %v at %d,%d; want the idle order unchanged at %d,%d",
-				k, e.PursuitIdle, e.HasAttackTarget, e.AttackTarget, e.HasTarget, e.X, e.Y, x, y)
+		if !e.HasAttackTarget || e.AttackTarget != 2 {
+			t.Fatalf("tick %d: victim %v/%d, want victim 2 kept", k, e.HasAttackTarget, e.AttackTarget)
+		}
+		if !e.PursuitIdle && e.HasTarget {
+			return
 		}
 	}
+	t.Fatalf("the state-3 arm never re-issued the pursuit from %d,%d", x, y)
 }
 
 func TestAnIdleRefusedPursuitEndsOnTheNextOrder(t *testing.T) {

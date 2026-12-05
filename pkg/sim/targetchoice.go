@@ -24,6 +24,12 @@ type orderProfile struct {
 	defendStep       defendStepRule
 	// supportOrder admits L's order: programme 0x13 over member order 0x17.
 	supportOrder bool
+	// attackRegroupsAlone keeps the unit attack order's own regroup: only an
+	// attacker in an escort, acquire, retreat, pickup-complete or support
+	// state or a Move Group leaves its Group, alone, and a self-target is
+	// ignored. Clear, the order's resolved units move into one fresh order-0
+	// Group and a self-target acquires in place (AI-1111, AI-CMD-054).
+	attackRegroupsAlone bool
 }
 
 // chooseTarget ranks an ordered candidate population without changing it;

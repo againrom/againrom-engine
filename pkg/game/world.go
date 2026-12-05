@@ -3677,8 +3677,9 @@ func (mw *mapWorld) joinsGroup(kind uint8, tag uint32, id sim.EntityID, x, y int
 //
 // IT LOOKS NOTHING UP, where affect does. The blow seam has to read the victim to
 // decide the amount; an order carries no amount, and what the world still holds is
-// a question the advance already answers — a command naming an absent entity, an
-// absent victim or the attacker itself is a no-op at the arm that applies it. So
+// a question the advance already answers — a command naming an absent entity or
+// an absent victim is a no-op at the arm that applies it, and the attacker
+// itself is that arm's to decide. So
 // there is no world read on this path at all, and no ownership test either: who
 // may be attacked is not decided here, and in what is being reconstructed it is
 // not decided at the click at all.

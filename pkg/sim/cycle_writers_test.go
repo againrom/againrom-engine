@@ -7,8 +7,8 @@ import "testing"
 // original's order machine consumes nonzero attack progress before any pending
 // order, so a charge already loaded resolves its blow first (AI-ORDER-039,
 // AI-RETREAT-272, HERO-CADENCE-112). The fixtures load the cycle the ordinary
-// way, through an attack order and production ticks, and read the blow off the
-// victim's health.
+// way, through the engagement decision's attack order and production ticks,
+// and read the blow off the victim's health.
 
 const lcGroup = uint32(5)
 
@@ -40,7 +40,8 @@ func lcBuild(t *testing.T, owner uint32, saved bool, order uint8, extra ...Entit
 			t.Fatalf("ImportSavedGroups: %v", err)
 		}
 	}
-	Step(w, []Command{Attack(lcArcherID, lcVictimID)})
+	decideAttack(t, w, lcArcherID, lcVictimID)
+	Step(w, nil)
 	lcRequireLoaded(t, w, lcArcherID, lcVictimID)
 	return w
 }
@@ -272,7 +273,8 @@ func TestTheseOrdersBetweenCyclesStillReplaceTheAttackAtOnce(t *testing.T) {
 			archer := lcArcher(lcArcherID, SelfSlot, 20, 20)
 			archer.Group = lcGroup
 			w := engWorld(t, rel, archer, lcVictim(lcVictimID, 2, 32, 20), lcCompanion(SelfSlot))
-			Step(w, []Command{Attack(lcArcherID, lcVictimID)})
+			decideAttack(t, w, lcArcherID, lcVictimID)
+			Step(w, nil)
 			if e := laEnt(t, w, lcArcherID); !e.HasAttackTarget || e.AttackPhase != AttackReady {
 				t.Fatalf("fixture: attack %t phase %d, want an archer still approaching", e.HasAttackTarget, e.AttackPhase)
 			}

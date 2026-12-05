@@ -381,7 +381,14 @@ func TestACommandedAttackIsNotPrivilegedUnderGuard(t *testing.T) {
 			[3]uint32{2, 3, 2}, [3]uint32{3, 2, 2},
 			[3]uint32{SelfSlot, 3, 2}, [3]uint32{3, SelfSlot, 2})
 		w := engWorld(t, rel, engFighterOne(1, owner, 5, 5), victim)
-		Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+		if owner == SelfSlot {
+			Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+			return w
+		}
+		// A unit the player's attack order reaches leaves its Guard Group
+		// (AI-1111); the guard member's victim comes from its own decision.
+		decideAttack(t, w, 1, 2)
+		Step(w, nil)
 		return w
 	}
 
@@ -392,7 +399,7 @@ func TestACommandedAttackIsNotPrivilegedUnderGuard(t *testing.T) {
 			Step(w, nil)
 		}
 		if got := w.Entities()[0]; got.HasAttackTarget {
-			t.Error("a guard member kept a command-issued victim under a peaceful relation")
+			t.Error("a guard member kept a decision-loaded victim under a peaceful relation")
 		}
 	})
 	t.Run("the exempt stance keeps it", func(t *testing.T) {

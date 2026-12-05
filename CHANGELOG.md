@@ -21,6 +21,7 @@ modder or developer can notice gets no entry.
 
 - [ROM2] On a multiplayer map a hero leaving a Shop or an Inn now stands where the original puts him: on his own cell when it is free, else on a nearby cell chosen in the original's order, never in the map's top rows.
 - [ROM2] A multiplayer character now enters only maps that suit its best skill, as in the original: the map choice greys out maps of a level outside its range, and entering one is refused as too strong or too weak.
+- [ROM1] Units ordered to attack together now leave their old groups and stay together in one new group after the fight, as in the original, so a unit that was on Guard no longer goes back to guarding once its target dies. A unit whose pursuit was refused now follows its target again when the way opens, and a map group's scripted march no longer takes a unit you ordered to attack.
 
 ## 0.166.0
 

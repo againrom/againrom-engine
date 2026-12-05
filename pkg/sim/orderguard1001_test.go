@@ -139,7 +139,8 @@ func TestAScriptedGroupMarchTakesItsFightingMembers(t *testing.T) {
 	m2.Owner = 9
 	victim := cbEnt(3, 2, 7)
 	w := cbWorld(t, 7, m1, m2, victim)
-	Step(w, []Command{cbOrder(2, 3)})
+	decideAttack(t, w, 2, 3)
+	Step(w, nil)
 	Step(w, nil)
 	if e := cbAt(t, w, 2); e.AttackPhase == AttackReady && e.AttackCountdown == 0 {
 		t.Fatalf("the fixture produced no loaded attack cycle on member 2: %+v", e)

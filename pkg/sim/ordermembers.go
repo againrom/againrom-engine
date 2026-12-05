@@ -1,5 +1,7 @@
 package sim
 
+import "slices"
+
 // orderListMax is the most units one order lists (AI-FANOUT-064).
 const orderListMax = 253
 
@@ -90,6 +92,7 @@ func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns) b
 		return true
 	}
 	if found {
+		w.groupAttackOrder(cmds, first, members)
 		return false
 	}
 	w.regroupWithoutTarget(members)
@@ -97,6 +100,40 @@ func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns) b
 		runs.consumed[k] = runs.consumed[k] || runs.resolved[k] && ofOrder(cmds[k])
 	}
 	return true
+}
+
+// groupAttackOrder is the attack order's prologue: its resolved units leave
+// their Groups for one fresh order-0 Group, in list order, through the command
+// Group builder, with no order reset; the Groups they leave stay listed
+// (AI-1111, AI-CMD-033). The order step resets and gives state 3 or 0xc to the
+// units it accepts; a unit it refuses keeps its state. A staffless healer the
+// batch leaves out of the order keeps its Group (DIV-1736).
+func (w *World) groupAttackOrder(cmds []Command, first int, members []int) {
+	c := cmds[first]
+	if c.Kind != KindAttack && c.Kind != KindAttackStructure || w.game.orders.attackRegroupsAlone {
+		return
+	}
+	grouped := slices.DeleteFunc(slices.Clone(members), func(i int) bool {
+		if c.Kind != KindAttack || !w.stafflessHealer(i) {
+			return false
+		}
+		k := slices.IndexFunc(cmds, func(n Command) bool { return n.Kind == KindAttack && n.X == c.X && n.Entity == w.entities[i].ID })
+		return k >= 0 && attackedTogether(cmds, k)
+	})
+	for _, i := range grouped {
+		w.noteActorMotionOrder(w.entities[i].ID)
+	}
+	grouped = slices.DeleteFunc(grouped, func(i int) bool { return w.entities[i].Owner == 0 })
+	w.newSavedCommandGroup(grouped, orderNone, cell{}, false, w.savedCommandContainer(grouped), true)
+}
+
+// resetAttackMember ends the patrol and escort of a unit the attack step
+// accepts and starts its saved order afresh, as a command Group does for its
+// members. The second game's per-unit regroup does it already.
+func (w *World) resetAttackMember(i int) {
+	if !w.game.orders.attackRegroupsAlone {
+		w.resetCommandOrder(i, orderNone, cell{})
+	}
 }
 
 // groupHoldsStateOne reports an actor whose Move or Swarm 2 Group alone holds

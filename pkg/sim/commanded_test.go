@@ -100,9 +100,9 @@ func TestACommandedUnitStaysACandidateForOthers(t *testing.T) {
 // victim, and a destination the approach wrote toward it, is a DECIDER — not
 // under command, because HasAttackTarget is set — and the decision proves it
 // by re-scoring the unit mid-pursuit: a nearer hostile comes into sight and the
-// victim changes out from under the one issued by hand. If underCommand read
-// HasTarget alone this unit would be wrongly skipped and the victim would
-// never move off the one the attack command named.
+// victim changes out from under the one the engagement decision loaded. If
+// underCommand read HasTarget alone this unit would be wrongly skipped and the
+// victim would never move off the one the decision named.
 func TestACommandedFighterStillDecidesForItsGroup(t *testing.T) {
 	t.Parallel()
 
@@ -111,10 +111,11 @@ func TestACommandedFighterStillDecidesForItsGroup(t *testing.T) {
 	near := engFighter(3, 3, 6, 11) // within sight, and nearer once the chase closes
 	w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}), member, far, near)
 
-	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+	decideAttack(t, w, 1, 2)
+	Step(w, nil)
 	got := cmdEntity(t, w, 1)
 	if !got.HasAttackTarget || got.AttackTarget != 2 || !got.HasTarget {
-		t.Fatalf("the attack order did not leave entity 1 chasing entity 2 with a destination: %+v", got)
+		t.Fatalf("the loaded attack did not leave entity 1 chasing entity 2 with a destination: %+v", got)
 	}
 
 	cmdToDecision(w)

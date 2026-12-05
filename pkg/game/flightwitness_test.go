@@ -16,9 +16,9 @@ import (
 // tick's records, hash, drivers, SAV rows, trails and looks, as the window
 // producers built them.
 var flightWitnessDigests = map[string]string{
-	"first/shot":              "5238227a4d487227",
+	"first/shot":              "b259be8145a5384c",
 	"first/book":              "c565915d03b6a39d",
-	"first/staff":             "e4f9a5085843adc7",
+	"first/staff":             "3b11e10adc48cd2e",
 	"first/staged":            "7295f0355966c8cf",
 	"first/fire-ball":         "a8b952d509e466c3",
 	"first/client-lightning":  "d5fc23b3b3c0a1cf",

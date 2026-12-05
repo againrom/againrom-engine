@@ -239,33 +239,42 @@ func (w *World) newSavedCommandGroup(members []int, order uint8, ordered cell, r
 		g.Members = append(g.Members, SavedGroupMember{Archive: e.SourceBinding.ArchiveIndex, Entity: e.ID, Bound: true})
 		g.Owner = SavedGroupReference{Class: 1, Owner: e.Owner}
 		e.CommandGroup = selector
-		if !resetOrder {
-			continue
+		if resetOrder {
+			w.resetCommandOrder(i, order, ordered)
 		}
-		e.clearPatrol()
-		w.clearEscort(i)
-		if order == orderStandGround || e.ActorState == actorStateSupport {
-			// The Stand Ground setter stores state 0xc for every member (AI-351);
-			// a new command Group ends L's order the same way (DIV-4895).
-			e.ActorState = actorStateAcquire
-		}
-		o := w.ensureSavedOrder(i)
-		o.State, o.Patrol = uint32(e.ActorState), nil
-		o.authorNative()
-		binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
-		binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
-		binary.LittleEndian.PutUint16(o.Raw[10:], uint16(ordered.x)|uint16(ordered.y)<<8)
 	}
 	w.appendSavedCommandGroup(g)
 	w.syncSourceGroupSelectors()
 	return true
 }
 
+// resetCommandOrder is what a new command Group does to each member's own
+// order: the patrol and the escort end, the state follows the order, and the
+// saved order starts from the member's cell and the ordered cell.
+func (w *World) resetCommandOrder(i int, order uint8, ordered cell) {
+	e := &w.entities[i]
+	e.clearPatrol()
+	w.clearEscort(i)
+	if order == orderStandGround || e.ActorState == actorStateSupport {
+		// The Stand Ground setter stores state 0xc for every member (AI-351);
+		// a new command Group ends L's order the same way (DIV-4895).
+		e.ActorState = actorStateAcquire
+	}
+	o := w.ensureSavedOrder(i)
+	o.State, o.Patrol = uint32(e.ActorState), nil
+	o.authorNative()
+	binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
+	binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
+	binary.LittleEndian.PutUint16(o.Raw[10:], uint16(ordered.x)|uint16(ordered.y)<<8)
+}
+
 // syncSourceGroupSelectors keeps each inline-Group actor's retained selector
 // where LOAD reads it back: the selector of the Group now holding the source
-// Group's identity, else of the Group the actor stands in. A command moves
-// actors between Groups and may delete an emptied one, which changes both.
+// Group's identity, else the binding of the Group the actor stands in. A
+// command moves actors between Groups and may delete an emptied one, which
+// changes both.
 func (w *World) syncSourceGroupSelectors() {
+	gone := map[uint32]bool{}
 	for i := range w.entities {
 		e := &w.entities[i]
 		if e.SourceBinding.GroupIndex == 0 {
@@ -279,12 +288,13 @@ func (w *World) syncSourceGroupSelectors() {
 			}
 		}
 		if held == nil {
-			held = w.savedGroupFor(e.ID)
+			gone[e.SourceBinding.GroupIndex] = true
+			continue
 		}
-		if held != nil {
-			e.SourceBinding.GroupSelector = held.Selector
-		}
+		e.SourceBinding.GroupSelector = held.Selector
 	}
+	// A deleted source Group rebinds as SAVE's prune of an empty one does.
+	w.rebindDroppedSourceGroups(gone)
 }
 
 func (w *World) handOverSaved(i int, player uint32) {

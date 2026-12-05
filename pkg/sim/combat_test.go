@@ -169,7 +169,6 @@ func TestAnAttackOrderIsIgnoredWhereAnyOtherOrderWouldBe(t *testing.T) {
 	}{
 		{"an attacker the world does not hold", cbOrder(99, 4)},
 		{"a victim the world does not hold", cbOrder(1, 99)},
-		{"an attacker naming itself", cbOrder(1, 1)},
 		{"a downed attacker", cbOrder(2, 4)},
 		{"a dead attacker", cbOrder(3, 4)},
 	}
