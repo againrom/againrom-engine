@@ -2,6 +2,7 @@ package game
 
 import (
 	"cmp"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -111,30 +112,55 @@ var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c", order: ne
 	record:   secondCharacterRecord, read: secondStoredCharacter}
 
 // firstCharacterRecord is the AlCh file's four statistics over the loaded
-// document; a new file is the short form: flag bit 0, the name, every other
-// span zero (HERO-213, DIV-5240). The short form holds no experience, purse
-// or item (DIV-5259).
-func firstCharacterRecord(_ *FrontEnd, c storedCharacter, _ int) ([]byte, error) {
-	file := alch.Character{Name: []byte(c.result.Name), Flags: alch.FlagShort}
+// document. A new file is the short form with flags 5, the name, the class
+// and sex bits, the statistics, the skill slot and the face (HERO-241,
+// DIV-5240). A rewrite with items is the long form: money and the worn
+// entries over the loaded long form's other rows (HERO-247, ITEM-281); the
+// experience and the carried items have no named field (DIV-5805).
+func firstCharacterRecord(f *FrontEnd, c storedCharacter, _ int) ([]byte, error) {
+	file := alch.Character{Name: []byte(c.result.Name), Flags: newFirstCharacterFlags}
 	if c.doc != nil {
 		var err error
 		if file, err = alch.Read(c.doc); err != nil {
 			return nil, err
 		}
+	} else {
+		file.Store74 = uint32(chargenChoiceIndex(c.result, chargenChoiceSex))<<7 | uint32(chargenChoiceIndex(c.result, chargenChoiceClass))<<6
+		face := 1
+		if party := f.generatorParty(c.result); len(party) > 0 {
+			face = party[0].FigureFace
+		}
+		binary.LittleEndian.PutUint32(file.Store90[:], uint32(skillSlot(c.result)))
+		binary.LittleEndian.PutUint32(file.Store90[4:], uint32(face))
 	}
 	stats, err := recordStats(c.result)
 	if err != nil {
 		return nil, err
 	}
 	file.Stats = stats
+	if c.items != nil {
+		var long alch.Long
+		if file.Flags&alch.FlagShort == 0 && len(file.Long) > 0 {
+			if long, err = alch.ReadLong(file.Long); err != nil {
+				return nil, err
+			}
+		}
+		file.Flags &^= alch.FlagShort
+		if file.Long, err = alch.WriteLong(firstLong(long, file, c.purse, c.items)); err != nil {
+			return nil, err
+		}
+	}
 	return alch.Write(file)
 }
 
 // secondCharacterRecord is the .a2c file's E statistics, money and skill
-// experience over the loaded document, every other section and field kept
-// (R2-SESSION-517, DIV-5259). A new file is A with the identity pair, the
-// name and the start unit row of the chosen sex and class, B and C empty, E
-// with the start money and the four statistics; D is left out (DIV-5241).
+// experience over the loaded document; with items, D and F are the worn and
+// carried records and A +0x2f is the server's 4; every other section and
+// field is kept (R2-SESSION-517, R2-SESSION-671, DIV-5259). A new file is A
+// with the identity pair, the name, the start unit row of the chosen sex and
+// class, the chosen skill slot and +0x2f = 5, B and C empty, D the
+// generator's hero's worn records and E with the start money and the four
+// statistics (R2-SESSION-670, R2-SESSION-672, DIV-5241).
 func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, error) {
 	var file a2c.Character
 	if c.doc == nil {
@@ -142,10 +168,17 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 		if unit < 0 {
 			return nil, fmt.Errorf("no start unit row for the generated character")
 		}
+		a := a2c.A{ID0: 1, ID1: uint32(at), ListKey: a2c.ListKeyAny, Name: []byte(c.result.Name), Unit: byte(unit) << 6}
+		a.Rest[1], a.Rest[2] = skillSlot(c.result), newSecondCharacter
+		worn, _, err := secondRecords(f.generatedItems(c.result))
+		if err != nil {
+			return nil, err
+		}
 		file = a2c.Character{
-			A:       a2c.A{ID0: 1, ID1: uint32(at), ListKey: a2c.ListKeyAny, Name: []byte(c.result.Name), Unit: byte(unit) << 6},
+			A:       a,
 			Kills:   make([]byte, a2c.KillsSize),
 			Hotkeys: make([]byte, a2c.HotkeysSize),
+			Worn:    worn,
 			E:       a2c.E{Money: secondCharacterMoney},
 		}
 	} else {
@@ -160,6 +193,12 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 				return nil, fmt.Errorf("skill %d experience %d is out of range", i+1, xp)
 			}
 			file.E.SkillXP[i] = uint32(xp)
+		}
+		if c.items != nil {
+			if file.Worn, file.Bag, err = secondRecords(c.items); err != nil {
+				return nil, err
+			}
+			file.A.Rest[2] = writtenSecondCharacter
 		}
 	}
 	stats, err := recordStats(c.result)

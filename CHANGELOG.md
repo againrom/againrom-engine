@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] A multiplayer character now keeps its sex, class, first skill, money and the items it wears and carries in its character file, in the original's file format, and enters the next map with them; a second-game character from the game folder now keeps the items and skill its file stores instead of the start outfit; the first game still forgets experience and carried items when the program closes.
 - [ROM1] Items with a General bonus no longer raise a hero's General skill, as in the original.
 - [ROM2] The script window of a map now names the remaining checks and actions of the second game, shows the ones that do nothing as such, and lets their parameters be edited.
 - [ROM2] An item that casts Slow no longer shows a speed line on its card, as in the original.

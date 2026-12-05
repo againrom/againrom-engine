@@ -7,6 +7,8 @@ import (
 	"math/bits"
 	"reflect"
 	"testing"
+
+	"againrom/pkg/formats/itemrec"
 )
 
 // scrambled is a section body stored as the format page states it: byte i
@@ -275,5 +277,30 @@ func TestReadIdentityAndReadShareSectionA(t *testing.T) {
 	}
 	if id.ID0 != c.A.ID0 || id.ID1 != c.A.ID1 || !bytes.Equal(id.Name, c.A.Name) {
 		t.Errorf("identity %v, A %v", id, c.A)
+	}
+}
+
+// An item with effects takes the 0x20 form: flags, price and its pairs; it
+// reads back with its effects and a count of 1. An item whose effects need
+// more than fifteen units is written with the effects that fit.
+func TestItemRecordsKeepEffectsAndFitTheirUnits(t *testing.T) {
+	fx := []itemrec.Effect{{Tag: 0x20, Value: 5}, {Tag: itemrec.TagCast, Value: 7, Extra: 9}}
+	body, err := EncodeItems([]Item{{Word: 0x1234, Count: 1, Price: 300, Effects: fx}})
+	if want := []byte{0x34, 0x12, 0x33, 0x2c, 1, 0, 0, 0x20, 5, 0x29, 7, 0x32, 9}; err != nil || !bytes.Equal(body[ListHeaderSize:], want) {
+		t.Fatalf("body %x, %v; want %x", body, err, want)
+	}
+	got, err := DecodeItems(body)
+	if err != nil || len(got) != 1 || got[0].Price != 300 || got[0].Count != 1 || !reflect.DeepEqual(got[0].Effects, fx) {
+		t.Fatalf("read %+v, %v", got, err)
+	}
+	var many []itemrec.Effect
+	for range 20 {
+		many = append(many, itemrec.Effect{Tag: 0x21, Value: 1})
+	}
+	if body, err = EncodeItems([]Item{{Word: 0x1234, Count: 1, Effects: many}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = DecodeItems(body); err != nil || len(got[0].Effects) != maxUnits {
+		t.Fatalf("read %+v, %v; want %d effects", got, err, maxUnits)
 	}
 }

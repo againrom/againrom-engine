@@ -59,7 +59,7 @@ func sessionCases() []sessionCase {
 			}
 			return b
 		},
-		stats: [4]int32{31, 27, 22, 26},
+		stats: [4]int32{31, 27, 22, 26}, purse: 100,
 	}, {
 		name: base.ROM2EN,
 		front: func(t *testing.T) *FrontEnd {

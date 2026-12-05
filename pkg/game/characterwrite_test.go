@@ -14,14 +14,17 @@ import (
 	"againrom/pkg/ui"
 )
 
-// newAlchFile is a new first-game file from the hero format page: the short
-// form with flag bit 0, the name and the four creation statistics opening the
-// first 28-byte block at +0x54, every other byte zero.
+// newAlchFile is a new first-game file from HERO-241: the short form with
+// flags 5, the name, the male fighter's class bits 0, the four creation
+// statistics at +0x54, skill slot 1 at +0x64 and face 1 at +0x68, every
+// other byte zero.
 func newAlchFile(name string, stats [4]int) []byte {
 	f := alchFile(name, 0x8c)
+	f[0x4c] = 5
 	for i, v := range stats {
 		binary.LittleEndian.PutUint32(f[0x54+4*i:], uint32(v))
 	}
+	f[0x64], f[0x68] = 1, 1
 	return f
 }
 
@@ -64,6 +67,7 @@ func newA2CFile(id1 uint32, name string, stats [4]int) []byte {
 	binary.LittleEndian.PutUint32(a[4:], id1)
 	binary.LittleEndian.PutUint32(a[8:], 0x529c0291)
 	copy(a[0x0c:], name)
+	a[0x2e], a[0x2f] = 1, 5
 	f := binary.LittleEndian.AppendUint32(nil, 0x04507989)
 	f = append(f, pageSection(0xAAAAAAAA, a)...)
 	b := binary.LittleEndian.AppendUint32(nil, 2560)
@@ -72,6 +76,11 @@ func newA2CFile(id1 uint32, name string, stats [4]int) []byte {
 	}
 	f = append(f, pageSection(0x55555555, append(b, 0x80|20, 0))...)
 	f = append(f, pageSection(0x40A40A40, make([]byte, 72))...)
+	d := []byte{0, 0, 0, 0, 0, 0, 0, 36, 0}
+	for range 12 {
+		d = append(d, 0, 0, 0x81)
+	}
+	f = append(f, pageSection(0xDE0DE0DE, d)...)
 	plain := make([]byte, 0x34)
 	binary.LittleEndian.PutUint32(plain[0x10:], 1000)
 	v := [4]uint8{uint8(stats[0]), uint8(stats[1]), uint8(stats[2]), uint8(stats[3])}
@@ -232,7 +241,7 @@ func TestStoredCharacterReadsBackAsGenerated(t *testing.T) {
 		t.Fatalf("the taken name's file is %q, %v", b, err)
 	}
 	b, _ := os.ReadFile(filepath.Join(store.Dir, "rom1", name))
-	if c, err := alch.Read(b); err != nil || string(c.Name) != "Aeryn" || c.Stats != [4]uint32{21, 22, 23, 24} || c.Flags != alch.FlagShort {
+	if c, err := alch.Read(b); err != nil || string(c.Name) != "Aeryn" || c.Stats != [4]uint32{21, 22, 23, 24} || c.Flags != 5 || c.Store74 != 0xc0 {
 		t.Fatalf("first game read %+v, %v", c, err)
 	}
 	row := firstCharacterFiles

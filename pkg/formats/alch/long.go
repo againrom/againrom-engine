@@ -1,0 +1,147 @@
+package alch
+
+import (
+	"encoding/binary"
+	"errors"
+
+	"againrom/pkg/formats/itemrec"
+)
+
+const (
+	// Slots is the long form's twelve slot dwords at file +0x140 (HERO-247).
+	Slots = 12
+	// slotsAt and entriesAt are the slot dwords and the first item entry,
+	// counted from the end of the header.
+	slotsAt   = 0x140 - HeaderSize
+	entriesAt = 0x170 - HeaderSize
+	// CreationAt is file +0xa4, where the writer repeats the 28 creation
+	// bytes of file +0x54..+0x6f, counted from +0x90.
+	CreationAt = 0xa4 - 0x90
+	// markerTag opens the effect pairs of an item's stream (ITEM-152).
+	markerTag = 0x33
+)
+
+var ErrLong = errors.New("alch: the long form is out of bounds")
+
+// Item is one item entry (ITEM-281): the picture word, the flags, the
+// attribute count and the attribute stream.
+type Item struct {
+	Word   uint16
+	Flags  byte
+	Count  byte
+	Stream []byte
+}
+
+// Long is the long form after the header (HERO-247): money at +0x8c, the
+// rows +0x90..+0x13f kept whole, the slot dwords, one entry per nonzero
+// slot, the payload (16 Player bytes, then the archive) and any bytes after.
+type Long struct {
+	Money   uint32
+	Rows    [slotsAt - 4]byte
+	Slots   [Slots]uint32
+	Items   [Slots]Item
+	Payload []byte
+	Tail    []byte
+}
+
+// ReadLong decodes b, the bytes after a long form's header.
+func ReadLong(b []byte) (Long, error) {
+	var l Long
+	if len(b) < entriesAt {
+		return l, ErrLong
+	}
+	l.Money = binary.LittleEndian.Uint32(b)
+	copy(l.Rows[:], b[4:])
+	at := entriesAt
+	for i := range l.Slots {
+		l.Slots[i] = binary.LittleEndian.Uint32(b[slotsAt+4*i:])
+		if l.Slots[i] == 0 {
+			continue
+		}
+		if len(b)-at < 5 || len(b)-at-5 < int(b[at+4]) {
+			return l, ErrLong
+		}
+		n := int(b[at+4])
+		l.Items[i] = Item{Word: binary.LittleEndian.Uint16(b[at:]), Flags: b[at+2], Count: b[at+3],
+			Stream: append([]byte{}, b[at+5:at+5+n]...)}
+		at += 5 + n
+	}
+	if len(b)-at < 4 {
+		return l, ErrLong
+	}
+	words := uint64(binary.LittleEndian.Uint32(b[at:]))
+	at += 4
+	if 2*words > uint64(len(b)-at) {
+		return l, ErrLong
+	}
+	l.Payload = append([]byte{}, b[at:at+int(2*words)]...)
+	l.Tail = append([]byte{}, b[at+int(2*words):]...)
+	return l, nil
+}
+
+// WriteLong is the bytes after the header of l; an entry follows each
+// nonzero slot dword.
+func WriteLong(l Long) ([]byte, error) {
+	if len(l.Payload)%2 != 0 {
+		return nil, ErrLong
+	}
+	b := binary.LittleEndian.AppendUint32(nil, l.Money)
+	b = append(b, l.Rows[:]...)
+	for _, s := range l.Slots {
+		b = binary.LittleEndian.AppendUint32(b, s)
+	}
+	for i, s := range l.Slots {
+		if s == 0 {
+			continue
+		}
+		it := l.Items[i]
+		if len(it.Stream) > 0xff {
+			return nil, ErrLong
+		}
+		b = binary.LittleEndian.AppendUint16(b, it.Word)
+		b = append(append(b, it.Flags, it.Count, byte(len(it.Stream))), it.Stream...)
+	}
+	b = binary.LittleEndian.AppendUint32(b, uint32(len(l.Payload)/2))
+	return append(append(b, l.Payload...), l.Tail...), nil
+}
+
+// NewItem is the entry of an item: tag 1 with the price, then, when it has
+// effects, the marker pair and the effect pairs, flags 0x20 and, for a cast,
+// 0x10 (ITEM-PRICETAG-144, ITEM-152).
+func NewItem(word uint16, price uint32, effects []itemrec.Effect) Item {
+	it := Item{Word: word, Count: 1, Stream: binary.LittleEndian.AppendUint32([]byte{itemrec.TagPrice}, price)}
+	pairs, cast := itemrec.Pairs(effects)
+	if len(pairs) == 0 {
+		return it
+	}
+	it.Flags, it.Count = 0x20, it.Count+1+byte(len(pairs))
+	if cast {
+		it.Flags |= 0x10
+	}
+	it.Stream = append(it.Stream, markerTag, 0)
+	for _, p := range pairs {
+		it.Stream = append(it.Stream, p[0], p[1])
+	}
+	return it
+}
+
+// Parse reads the stream: tag 1 a dword price, the marker skipped, every
+// other tag one byte, in effect pairs.
+func (it Item) Parse() (price uint32, hasPrice bool, effects []itemrec.Effect, err error) {
+	var pairs [][2]byte
+	for s := it.Stream; len(s) > 0; {
+		switch {
+		case s[0] == itemrec.TagPrice && len(s) >= 5:
+			price, hasPrice, s = binary.LittleEndian.Uint32(s[1:]), true, s[5:]
+		case len(s) < 2 || s[0] == itemrec.TagPrice:
+			return 0, false, nil, ErrLong
+		default:
+			if s[0] != markerTag {
+				pairs = append(pairs, [2]byte{s[0], s[1]})
+			}
+			s = s[2:]
+		}
+	}
+	effects, err = itemrec.Effects(pairs)
+	return price, hasPrice, effects, err
+}

@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"math"
 	"slices"
@@ -25,6 +26,9 @@ type storedCharacter struct {
 	// hasXP is a record that states experience; a record of zeros keeps the
 	// generator's start skills.
 	hasXP bool
+	// items are the hero's items a file holds for the join, or nil where the
+	// join takes the generator's stock; a write with items stores them.
+	items *storedItems
 	// doc is the loaded document a rewrite keeps; nil is a new file.
 	doc []byte
 }
@@ -33,21 +37,47 @@ type storedCharacter struct {
 // generator's pages hold.
 const maxStoredStat = 255
 
-// firstStoredCharacter reads an AlCh file: its name and four statistics. The
-// short form holds no sex, class, skill or purse (HERO-213, DIV-5247).
-func firstStoredCharacter(_ *FrontEnd, b []byte) (storedCharacter, error) {
+// firstStoredCharacter reads an AlCh file: its name, class and sex bits 7
+// and 6, four statistics and skill slot (HERO-241). A short form joins with
+// the purse 100 and its statistics, all four 25 past the budget (HERO-244);
+// a long form gives its money and worn entries (HERO-247, ITEM-281).
+func firstStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	c, err := alch.Read(b)
 	if err != nil {
 		return storedCharacter{}, err
 	}
-	var stats [4]uint32
-	copy(stats[:], c.Stats[:])
-	return storedFrom(string(c.Name), make([]int, chargenChoiceCount), stats)
+	stats := c.Stats
+	long := c.Flags&alch.FlagShort == 0 && len(c.Long) > 0
+	spread := data.Spread{Body: int32(stats[0]), Reaction: int32(stats[1]), Mind: int32(stats[2]), Spirit: int32(stats[3])}
+	if !long && stats[0]|stats[1]|stats[2]|stats[3] <= maxStoredStat && spread.Remaining() < 0 {
+		v := uint32(data.ChargenStat)
+		stats = [4]uint32{v, v, v, v}
+	}
+	choices := make([]int, chargenChoiceCount)
+	choices[chargenChoiceSex], choices[chargenChoiceClass] = int(c.Store74>>7&1), int(c.Store74>>6&1)
+	choices[chargenChoiceSkill] = skillChoice(binary.LittleEndian.Uint32(c.Store90[:]))
+	s, err := storedFrom(string(c.Name), choices, stats)
+	if err != nil {
+		return storedCharacter{}, err
+	}
+	s.purse = initialPlayerPurse
+	if long {
+		l, err := alch.ReadLong(c.Long)
+		if err != nil {
+			return storedCharacter{}, err
+		}
+		if s.items, err = firstItems(l, f.Table); err != nil {
+			return storedCharacter{}, err
+		}
+		s.purse = l.Money
+	}
+	return s, nil
 }
 
 // secondStoredCharacter reads an .a2c file: the start unit row of A picks the
-// sex and class, E gives the statistics, the money and the experience of
-// skills one to five (R2-SESSION-514, R2-SESSION-517).
+// sex and class, A +0x2e the skill, E gives the statistics, the money and
+// the experience of skills one to five (R2-SESSION-514, R2-SESSION-517).
+// With A +0x2f bit 0 clear, D and F are the hero's items (R2-ENGINE-2630).
 func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	c, err := a2c.Read(b)
 	if err != nil {
@@ -58,6 +88,13 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	if !found {
 		return storedCharacter{}, fmt.Errorf("no generator row names the start unit row %s", start)
 	}
+	choices[chargenChoiceSkill] = skillChoice(uint32(c.A.Rest[1]))
+	var items *storedItems
+	if c.A.Rest[2]&joinsFromChoices == 0 && c.Worn != nil {
+		if items, err = secondFileItems(c.Worn, c.Bag, f.Table); err != nil {
+			return storedCharacter{}, err
+		}
+	}
 	var stats [4]uint32
 	for i, v := range c.E.Base {
 		stats[i] = uint32(v)
@@ -66,7 +103,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	if err != nil {
 		return storedCharacter{}, err
 	}
-	s.purse = c.E.Money
+	s.purse, s.items = c.E.Money, items
 	for i, xp := range c.E.SkillXP {
 		if xp > math.MaxInt32 {
 			return storedCharacter{}, fmt.Errorf("skill %d experience %d is out of range", i+1, xp)
@@ -166,18 +203,36 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 }
 
 // storedParty is the generator's party for the stored character. Where the
-// record states experience, skills one to five hold it and the levels it
-// gives, and the carry keeps it whole into the map.
+// record holds items, they replace the generator's worn set and pack and the
+// figure follows them; where it states experience, skills one to five hold
+// it and the levels it gives, and the carry keeps both whole into the map.
 func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 	party := f.generatorParty(c.result)
-	if len(party) == 0 || !c.hasXP {
+	if len(party) == 0 || !c.hasXP && c.items == nil {
 		return party
 	}
-	p := mapload.MaterializePartyCarry(party[0], f.Table)
-	r, dialect := mapload.TableRules(f.Table), tableFiles(f.Table).scriptDialect
-	for s := data.SkillBlade; s < data.SkillSlots; s++ {
-		p.Carry.SkillXP[s] = c.skillXP[s]
-		p.Hero.Skill[s] = sim.HeldSkillLevel(dialect, r, c.skillXP[s])
+	p := party[0]
+	if c.items != nil {
+		p.WornItems, p.Carried, p.CarriedItems = c.items.worn, nil, nil
+		for i, item := range c.items.worn {
+			p.Worn[i] = item.Code
+		}
+		for _, s := range c.items.carried {
+			for range s.Count {
+				p.Carried, p.CarriedItems = append(p.Carried, s.Code), append(p.CarriedItems, s.Instance())
+			}
+		}
+		materializeStartingWeapon(&p)
+		look := heroAppearance(nil, 0, p, f.Bodies, heroCreated)
+		p.Class, p.Body, p.BodyDir = look.Class, string(look.Body), look.Dir
+	}
+	p = mapload.MaterializePartyCarry(p, f.Table)
+	if c.hasXP {
+		r, dialect := mapload.TableRules(f.Table), tableFiles(f.Table).scriptDialect
+		for s := data.SkillBlade; s < data.SkillSlots; s++ {
+			p.Carry.SkillXP[s] = c.skillXP[s]
+			p.Hero.Skill[s] = sim.HeldSkillLevel(dialect, r, c.skillXP[s])
+		}
 	}
 	party[0] = p
 	return party
@@ -240,6 +295,7 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	}
 	gains.purse = ms.World.Purse(sim.SelfSlot)
 	gains.skillXP = party[0].Carry.SkillXP
+	gains.items = partyItems(party[0], f.Table)
 	// Every character write sets the time of the last write first, and a write
 	// that fails leaves it set (R2-ENGINE-2171).
 	s.wrote, s.wroteAt = true, s.file.store.now()

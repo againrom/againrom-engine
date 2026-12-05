@@ -1,0 +1,214 @@
+package game
+
+import (
+	"fmt"
+	"math"
+
+	"againrom/pkg/data"
+	"againrom/pkg/formats/a2c"
+	"againrom/pkg/formats/alch"
+	"againrom/pkg/formats/itemrec"
+	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
+	"againrom/pkg/ui"
+)
+
+// storedItems is what a character file holds of the hero's items: the
+// twelve worn slots, slot 1 first, and the carried stacks.
+type storedItems struct {
+	worn    [sim.EquipSlots]sim.ItemInstance
+	carried []sim.ItemStack
+}
+
+// The A +0x2f values: a new file joins with the stored statistics and
+// skill (bit 0, R2-SESSION-670, R2-ENGINE-2630); the server's write stores 4
+// and the next join loads the file's items (R2-SESSION-514).
+const (
+	newSecondCharacter     = 5
+	writtenSecondCharacter = 4
+	joinsFromChoices       = 1
+)
+
+// newFirstCharacterFlags is a new first-game file's flags: bit 0 the short
+// form, bit 2 Play (HERO-241).
+const newFirstCharacterFlags = 5
+
+// maxStoredItems bounds the items D and F may hold together, counting every
+// unit of a stack, before the party expands them.
+const maxStoredItems = 4096
+
+// partyItems is what member holds: worn instances and folded carried stacks.
+func partyItems(member mapload.PartyMember, t *mapload.Table) *storedItems {
+	return &storedItems{worn: mapload.MemberItemEquipment(member, t), carried: sim.FoldItems(mapload.MemberCarriedItems(member, t))}
+}
+
+// generatedItems is the generator's hero's items for res, the preview hero
+// of the second game's Accept (R2-SESSION-672); no party holds nothing.
+func (f *FrontEnd) generatedItems(res ui.ChargenResult) *storedItems {
+	party := f.generatorParty(res)
+	if len(party) == 0 {
+		return &storedItems{}
+	}
+	return partyItems(party[0], f.Table)
+}
+
+// recordEffects is an item's effects as a record holds them.
+func recordEffects(effects []sim.ItemEffect) []itemrec.Effect {
+	var out []itemrec.Effect
+	for _, e := range effects {
+		r := itemrec.Effect{Tag: e.Kind, Value: byte(e.Operand)}
+		switch {
+		case e.Kind == itemrec.TagCast:
+			r.Extra = byte(e.Operand >> 16)
+		case e.Kind >= 0x2c && e.Kind <= 0x30:
+			r.Extra = byte(e.Operand >> 8)
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// recordItem is the item a record names, built as a fresh item of its word;
+// a record's effects replace the word's and reprice it, and a stored price,
+// where the game's reader keeps one, replaces the price (DIV-5805).
+func recordItem(word uint16, effects []itemrec.Effect, price *uint32, t *mapload.Table) sim.ItemInstance {
+	if word == 0 {
+		return sim.ItemInstance{}
+	}
+	item := mapload.ItemInstanceFromCode(word, t)
+	if len(effects) > 0 {
+		item.Effects = nil
+		for _, e := range effects {
+			op := uint32(e.Value)
+			switch {
+			case e.Tag == itemrec.TagCast:
+				op |= uint32(e.Extra) << 16
+			case e.Tag >= 0x2c && e.Tag <= 0x30:
+				op |= uint32(e.Extra) << 8
+			}
+			item.Effects = append(item.Effects, sim.ItemEffect{Kind: e.Tag, Operand: op})
+		}
+		item.Price = mapload.RepriceItemInstance(item, t)
+	}
+	if price != nil {
+		item.Price = int32(*price)
+	}
+	return mapload.SourceConstructedItem(item, t)
+}
+
+// secondRecords are D's twelve records and F's records of items.
+func secondRecords(items *storedItems) (worn, bag []byte, err error) {
+	rec := func(item sim.ItemInstance, count uint32) (a2c.Item, error) {
+		if count > math.MaxUint16 {
+			return a2c.Item{}, fmt.Errorf("a stack of %d items does not fit its record", count)
+		}
+		return a2c.Item{Word: item.Code, Kind: item.Kind, Count: uint16(count), Price: uint32(item.Price), Effects: recordEffects(item.Effects)}, nil
+	}
+	var d, fs []a2c.Item
+	for _, item := range items.worn {
+		r, _ := rec(item, 1)
+		d = append(d, r)
+	}
+	for _, s := range items.carried {
+		r, err := rec(s.Instance(), s.Count)
+		if err != nil {
+			return nil, nil, err
+		}
+		fs = append(fs, r)
+	}
+	if worn, err = a2c.EncodeItems(d); err == nil {
+		bag, err = a2c.EncodeItems(fs)
+	}
+	return worn, bag, err
+}
+
+// secondFileItems reads D and F; a D record past the twelfth and more than
+// maxStoredItems items are refused.
+func secondFileItems(worn, bag []byte, t *mapload.Table) (*storedItems, error) {
+	d, err := a2c.DecodeItems(worn)
+	if err != nil {
+		return nil, err
+	}
+	if len(d) > a2c.WornRecords {
+		return nil, fmt.Errorf("section D holds %d records, past %d", len(d), a2c.WornRecords)
+	}
+	out := &storedItems{}
+	total := len(d)
+	for i, r := range d {
+		out.worn[i] = recordItem(r.Word, r.Effects, nil, t)
+	}
+	if bag == nil {
+		return out, nil
+	}
+	fs, err := a2c.DecodeItems(bag)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range fs {
+		if r.Word != 0 && r.Count != 0 {
+			if total += int(r.Count); total > maxStoredItems {
+				return nil, fmt.Errorf("sections D and F hold more than %d items", maxStoredItems)
+			}
+			out.carried = append(out.carried, sim.StackItem(recordItem(r.Word, r.Effects, nil, t), uint32(r.Count)))
+		}
+	}
+	return out, nil
+}
+
+// firstLong is l with the money, the creation bytes and the worn entries of
+// items; each occupied slot dword holds 1 (DIV-5805).
+func firstLong(l alch.Long, c alch.Character, money uint32, items *storedItems) alch.Long {
+	l.Money = money
+	if len(l.Payload) < 16 {
+		l.Payload = append(l.Payload, make([]byte, 16-len(l.Payload))...)
+	}
+	l.Payload[0], l.Payload[1], l.Payload[2], l.Payload[3] = byte(money), byte(money>>8), byte(money>>16), byte(money>>24)
+	at := alch.CreationAt
+	for _, s := range c.Stats {
+		l.Rows[at], l.Rows[at+1], l.Rows[at+2], l.Rows[at+3] = byte(s), byte(s>>8), byte(s>>16), byte(s>>24)
+		at += 4
+	}
+	copy(l.Rows[at:], c.Store90[:])
+	for i, item := range items.worn {
+		l.Slots[i], l.Items[i] = 0, alch.Item{}
+		if item.Code != 0 {
+			l.Slots[i], l.Items[i] = 1, alch.NewItem(item.Code, uint32(item.Price), recordEffects(item.Effects))
+		}
+	}
+	return l
+}
+
+// firstItems are the long form's worn entries, each a count of 1; the form
+// names no carried item (HERO-247, DIV-5805).
+func firstItems(l alch.Long, t *mapload.Table) (*storedItems, error) {
+	out := &storedItems{}
+	for i, s := range l.Slots {
+		if s == 0 {
+			continue
+		}
+		price, has, effects, err := l.Items[i].Parse()
+		if err != nil {
+			return nil, err
+		}
+		var p *uint32
+		if has {
+			p = &price
+		}
+		out.worn[i] = recordItem(l.Items[i].Word, effects, p, t)
+	}
+	return out, nil
+}
+
+// skillSlot is the chosen skill as both files store it, the skill slot
+// 1..5; skillChoice is the generator's choice a stored slot names, the first
+// for any other value.
+func skillSlot(res ui.ChargenResult) uint8 {
+	return uint8(data.SkillBlade + int32(chargenChoiceIndex(res, chargenChoiceSkill)))
+}
+
+func skillChoice(slot uint32) int {
+	if slot > uint32(data.SkillGeneral) && slot < uint32(data.SkillSlots) {
+		return int(slot) - int(data.SkillBlade)
+	}
+	return 0
+}

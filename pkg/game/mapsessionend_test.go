@@ -171,11 +171,24 @@ func sessionFirstMap(t *testing.T, c sessionCase, route string) (*FrontEnd, *ui.
 func sessionWantFile(t *testing.T, c sessionCase, g sessionGains) {
 	t.Helper()
 	stored := c.record(t)
+	var worn [sim.EquipSlots]uint16
+	for i, item := range g.worn {
+		worn[i] = item.Code
+	}
 	if c.name == base.ROM1EN {
 		got, err := alch.Read(g.file)
 		want, _ := alch.Read(stored)
-		if err != nil || got.Stats != [4]uint32{31, 27, 22, 26} || !bytes.Equal(g.file, stored) {
-			t.Fatalf("first game file %+v, %v; want the stored document with its statistics %+v", got, err, want)
+		long, lerr := alch.ReadLong(got.Long)
+		var entries [sim.EquipSlots]uint16
+		for i, s := range long.Slots {
+			if s != 0 {
+				entries[i] = long.Items[i].Word
+			}
+		}
+		want.Flags, want.Long, got.Long = 0, nil, nil
+		if err != nil || lerr != nil || !reflect.DeepEqual(got, want) || long.Money != g.purse ||
+			worn != [sim.EquipSlots]uint16{} && entries != worn {
+			t.Fatalf("first game file %+v %+v, %v %v; want the stored document's long form with money %d, worn %v", got, long, err, lerr, g.purse, worn)
 		}
 		return
 	}
@@ -185,12 +198,20 @@ func sessionWantFile(t *testing.T, c sessionCase, g sessionGains) {
 	}
 	want, _ := a2c.Read(stored)
 	want.E.Money = g.purse
+	want.A.Rest[2] = 4
 	for i := range want.E.SkillXP {
 		want.E.SkillXP[i] = uint32(g.xp[data.SkillBlade+int32(i)])
 	}
-	if got.E != want.E || string(got.A.Name) != "Stored" || !reflect.DeepEqual(got.A, want.A) ||
-		!bytes.Equal(got.Kills, want.Kills) || !bytes.Equal(got.Hotkeys, want.Hotkeys) || got.Worn != nil || got.Bag != nil {
-		t.Fatalf("second game file %+v, want %+v", got, want)
+	d, derr := a2c.DecodeItems(got.Worn)
+	_, ferr := a2c.DecodeItems(got.Bag)
+	var records [sim.EquipSlots]uint16
+	for i, r := range d {
+		records[i] = r.Word
+	}
+	if got.E != want.E || string(got.A.Name) != "Stored" || !reflect.DeepEqual(got.A, want.A) || derr != nil || ferr != nil ||
+		!bytes.Equal(got.Kills, want.Kills) || !bytes.Equal(got.Hotkeys, want.Hotkeys) || len(d) != a2c.WornRecords ||
+		worn != [sim.EquipSlots]uint16{} && records != worn {
+		t.Fatalf("second game file %+v, want %+v and worn %v", got, want, worn)
 	}
 }
 
