@@ -27,8 +27,8 @@ func TestChargenRefusalsAndPickerHeaderReadInTheInstallLanguage(t *testing.T) {
 			if got := cyrillicRune.MatchString(book.Text("chargen.refuse.spread")); got != (lang == "russian") {
 				t.Fatalf("the refusal word has Cyrillic %v in %s", got, lang)
 			}
-			header := a.flow.picker.HeaderText(book)
-			if !strings.Contains(header, book.Text("picker.title")) || cyrillicRune.MatchString(header) != (lang == "russian") {
+			header := a.flow.pickerHeader()
+			if !strings.Contains(header, words.For("").Text("picker.title")) || cyrillicRune.MatchString(header) {
 				t.Fatalf("the map list header reads %q in %s", header, lang)
 			}
 			failure := loadFailure(book, "s", errors.New("sim: invalid flight release run"))
@@ -36,5 +36,19 @@ func TestChargenRefusalsAndPickerHeaderReadInTheInstallLanguage(t *testing.T) {
 				t.Fatalf("the load failure reads %q, want %q", failure, want)
 			}
 		})
+	}
+}
+
+// The debug map list is drawn in a face with glyphs below code 256 only, so its
+// header is the engine's English on an install whose words are Russian.
+func TestPickerHeaderIsEnglishWithRussianWords(t *testing.T) {
+	a := newTestApp(t, appRows(3), okLoader(t))
+	a.flow.words.Engine = words.For("russian")
+	header := a.flow.pickerHeader()
+	if want := words.For("").Text("picker.title"); !strings.Contains(header, want) {
+		t.Fatalf("the map list header reads %q, want the English %q", header, want)
+	}
+	if cyrillicRune.MatchString(header) {
+		t.Fatalf("the map list header %q carries Cyrillic", header)
 	}
 }

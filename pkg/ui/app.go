@@ -20,6 +20,7 @@ import (
 	"againrom/pkg/ui/heldkey"
 	"againrom/pkg/ui/systemclick"
 	"againrom/pkg/video"
+	"againrom/pkg/words"
 )
 
 // Window geometry for the front-end.
@@ -4430,7 +4431,14 @@ func (a *App) loadHeader() string {
 func (a *App) drawPicker() {
 	a.hasMenu = false // the canvas no longer holds a composed menu frame
 	a.fillCanvas(pickerBackground)
-	a.printPicker(a.flow.picker, a.flow.menuText(a.flow.picker.HeaderText(a.flow.words.Engine)), a.flow.msg)
+	a.printPicker(a.flow.picker, a.flow.pickerHeader(), a.flow.msg)
+}
+
+// pickerHeader is the one place the debug map list's header text is chosen.
+// The list is drawn in the debug face, which has glyphs below code 256 only, so
+// its header is the engine's English words on every install, not the install's.
+func (f *flow) pickerHeader() string {
+	return f.picker.HeaderText(words.For(""))
 }
 
 func (a *App) printPicker(p *Picker, header, message string) {
