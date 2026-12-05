@@ -138,7 +138,7 @@ func (t *townScreen) playMissionReport(room string) {
 		if m == nil || m.Mod != w.mod || m.Report == "" || m.ReportPlace != "" && m.ReportPlace != r.Page {
 			continue
 		}
-		giver := t.campaignTown().reportGiver(w.mission)
+		giver := reportGiverOf(t.campaignTown().giverRows(), w.mission)
 		payload, voices, ok := t.reportTalk(*m, giver)
 		if !ok {
 			continue
@@ -151,38 +151,55 @@ func (t *townScreen) playMissionReport(room string) {
 	}
 }
 
-// reportGiver reads the chapter's tavern pairs, which the offer builder
-// admits by stage whatever is won, kept to the party's town as the tavern
-// seats are.
-func (c chapterTownCampaign) reportGiver(n int) int {
-	home := c.t.sess.Town
-	if home == nil {
-		return 0
-	}
-	ch := home.camp.chapter(home.ChapterData().Mission)
-	for i := range min(len(ch.Inn), len(ch.InnNPC)) {
-		if npc := ch.InnNPC[i]; ch.Inn[i] == n && npc > 0 && home.tavernHere(npc, n) {
-			return npc
+// giverRow is one talk row a town's campaign offers a report giver from: the
+// NPC, the mission its talk is about, and whether the row is shown in the
+// party's town.
+type giverRow struct {
+	npc, mission int
+	shown        bool
+}
+
+// reportGiverOf is the one report giver builder: the NPC of the first of
+// rows that is shown and offers mission n; 0 for none.
+func reportGiverOf(rows []giverRow, n int) int {
+	for _, r := range rows {
+		if r.mission == n && r.npc > 0 && r.shown {
+			return r.npc
 		}
 	}
 	return 0
 }
 
-// reportGiver reads the inn's rows the offer builder admits over the
-// campaign's state with the won missions left out.
-func (c destinationTownCampaign) reportGiver(n int) int {
+// giverRows are the chapter's tavern pairs, which the offer builder admits
+// by stage whatever is won, kept to the party's town as the tavern seats are.
+func (c chapterTownCampaign) giverRows() []giverRow {
+	home := c.t.sess.Town
+	if home == nil {
+		return nil
+	}
+	ch := home.camp.chapter(home.ChapterData().Mission)
+	var out []giverRow
+	for i := range min(len(ch.Inn), len(ch.InnNPC)) {
+		npc := ch.InnNPC[i]
+		out = append(out, giverRow{npc: npc, mission: ch.Inn[i], shown: npc > 0 && home.tavernHere(npc, ch.Inn[i])})
+	}
+	return out
+}
+
+// giverRows are the inn's mission rows without a place that the offer
+// builder admits over the campaign's state with the won missions left out.
+func (c destinationTownCampaign) giverRows() []giverRow {
 	s := c.bank()
 	if s == nil {
-		return 0
+		return nil
 	}
 	at := s.offerState()
 	at.won = nil
+	var out []giverRow
 	for _, o := range innOffers(s.offerRows(), at) {
-		if o.kind == town.OfferMission && o.topic == n && o.place == "" && o.npc > 0 {
-			return o.npc
-		}
+		out = append(out, giverRow{npc: o.npc, mission: o.topic, shown: o.kind == town.OfferMission && o.place == ""})
 	}
-	return 0
+	return out
 }
 
 // reportTalk is m's report dialogue as a talk text of the install: one part
