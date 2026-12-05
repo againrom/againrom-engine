@@ -45,7 +45,7 @@ func (e *Editor) SetWord74(v uint32) error { return e.setWord(alm.MetaWord74, v)
 // tile words uses alm.TileGroupMask.
 func (e *Editor) SetBitmask(v uint32) error { return e.setWord(alm.MetaBitmask, v) }
 
-// SetName sets the type-0 name field at +0x30 to s.
+// SetName sets the type-0 name field (+0x30 in the first game) to s.
 //
 // The bytes come from pkg/formats/alm, which owns both directions of this
 // field's rule — which codec it is, how wide the field is, and that it stays
@@ -59,12 +59,14 @@ func (e *Editor) SetName(s string) error {
 	if err != nil {
 		return fmt.Errorf("mapedit: %w", err)
 	}
-	e.writeMeta(alm.MetaName, img)
+	name, _ := alm.MetaTexts(e.format)
+	e.writeMeta(name.At, img)
 	return nil
 }
 
 func (e *Editor) SetEncodedName(value []byte) error {
-	img, err := alm.EncodeName("")
+	name, _ := alm.MetaTexts(e.format)
+	img, err := name.Field.Image("")
 	if err != nil {
 		return err
 	}
@@ -76,18 +78,19 @@ func (e *Editor) SetEncodedName(value []byte) error {
 		return fmt.Errorf("mapedit: name bytes do not round trip through Windows-1251")
 	}
 	copy(img, value)
-	e.writeMeta(alm.MetaName, img)
+	e.writeMeta(name.At, img)
 	return nil
 }
 
-// SetDescription sets the type-0 description field at +0x78 to s, on exactly
-// SetName's terms and through that field's own encoder.
+// SetDescription sets the type-0 description field to s, on SetName's terms
+// and through the format's own field; an over-wide text is refused, not cut.
 func (e *Editor) SetDescription(s string) error {
-	img, err := alm.EncodeDescription(s)
+	_, desc := alm.MetaTexts(e.format)
+	img, err := desc.Field.Image(s)
 	if err != nil {
 		return fmt.Errorf("mapedit: %w", err)
 	}
-	e.writeMeta(alm.MetaDesc, img)
+	e.writeMeta(desc.At, img)
 	return nil
 }
 

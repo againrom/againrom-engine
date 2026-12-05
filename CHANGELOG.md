@@ -42,6 +42,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [ROM2] The map editor now edits a second-game map's name and description in the map panel and saves them with the map.
 - [BASE] The map editor now knows a global added in the mod window before the mod is saved: the script choices offer it and the map check no longer calls it undeclared.
 - [BASE] Mods: a dialogue page can name a voice, a WAV file of the mod's files folder; a mission report plays each page's voice in the tavern or inn and shows the NPC who hands the mission out, and the map editor's Dialog window picks a line's voice by name.
 - [BASE] A creature entry whose damage type is 4 or above now ignores its damage columns, as the originals do: in the first game it keeps the base damage of 1 and spread of 1, in the second game it deals no damage.

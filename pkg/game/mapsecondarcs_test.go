@@ -226,7 +226,8 @@ func TestSecondMapZoneIsACheckTwoNodeWithTheDrawnEdges(t *testing.T) {
 
 // The Map panel of a second-game map states the type-0 name and description,
 // says what the game reads them for, and leaves off the lines no claim backs:
-// the mode word, the start point and the metadata prompt.
+// the mode word and the start point; its name and description open the
+// metadata prompt.
 func TestSecondMapPanelStatesWhatTheMapHolds(t *testing.T) {
 	host := secondArcHost(t)
 	if _, err := host.SetGoalTarget(goalIndex(t, host.Goals(), "Win", "death of a unit"), ui.KindUnit, 1); err != nil {
@@ -236,7 +237,7 @@ func TestSecondMapPanelStatesWhatTheMapHolds(t *testing.T) {
 	if f.Name != "Arc Map" || f.Description != "Win by the death of unit 12." || !reflect.DeepEqual(f.Wins, []string{"Win"}) {
 		t.Errorf("facts %+v", f)
 	}
-	if !f.NoMode || !f.NoStart || !f.NoMetadata || !strings.Contains(f.Reads, "network-game announcement") || !strings.Contains(f.Reads, "description") {
+	if !f.NoMode || !f.NoStart || f.NoMetadata || !strings.Contains(f.Reads, "network-game announcement") || !strings.Contains(f.Reads, "description") {
 		t.Errorf("panel lines %+v", f)
 	}
 }

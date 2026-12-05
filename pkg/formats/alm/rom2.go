@@ -27,6 +27,32 @@ const (
 	rom2DescAt   = 0x94
 )
 
+// MetaText is a type-0 text field: its payload offset and its field.
+type MetaText struct {
+	At    int
+	Field TextField
+}
+
+// metaTexts is, per format, the type-0 name and description fields. The second
+// game reads 64 and 512 raw bytes with no length test, so the width is the
+// limit (R2-ENGINE-2111, R2-ENGINE-2288).
+var metaTexts = [...]struct {
+	name, desc MetaText
+	words      bool
+}{
+	FirstFormat:  {MetaText{MetaName, MapNameText}, MetaText{MetaDesc, DescriptionText}, true},
+	SecondFormat: {MetaText{rom2NameAt, MapNameText}, MetaText{rom2DescAt, TextField{Name: "description", Width: MetaDescBlockLen, Terminated: true}}, false},
+}
+
+// HasMetaWords: f keeps the raw type-0 words at the first game's offsets.
+func HasMetaWords(f Format) bool { return metaTexts[f].words }
+
+// MetaTexts is the name and description fields of format f.
+func MetaTexts(f Format) (name, desc MetaText) {
+	r := metaTexts[f]
+	return r.name, r.desc
+}
+
 // Format selects the map grammar of an install.
 type Format uint8
 

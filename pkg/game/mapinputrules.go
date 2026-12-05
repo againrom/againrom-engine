@@ -24,13 +24,23 @@ func mapInputRule(codec alm.TextField) (int, func(rune) int) {
 	}
 }
 
+// metaTexts is the type-0 name and description fields of the open map's format.
+func (s *mapInspectionEdits) metaTexts() (name, desc alm.MetaText) {
+	if s.model == nil {
+		return alm.MetaTexts(alm.FirstFormat)
+	}
+	return alm.MetaTexts(s.model.Format())
+}
+
 func (s *mapInspectionEdits) InputRule(scope string, kind ui.RecordKind, key string) (int, func(rune) int) {
 	if scope == "metadata" {
 		switch key {
 		case "name":
-			return mapInputRule(alm.MapNameText)
+			name, _ := s.metaTexts()
+			return mapInputRule(name.Field)
 		case "description":
-			return mapInputRule(alm.DescriptionText)
+			_, desc := s.metaTexts()
+			return mapInputRule(desc.Field)
 		}
 	}
 	if scope == "package" && key == "title" {

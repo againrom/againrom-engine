@@ -353,8 +353,6 @@ var editRows = map[alm.Format]*editRow{
 			files:   missionTextFiles{{min: 1, source: missionTextSource}, {min: math.MinInt, source: questTextSource}},
 			message: "event%d", label: "event%d", reserved: []uint32{250, 253, 254, 255}, name: sectionKeyNamed,
 		},
-		// The map's name and description are the panel's, not a prompt.
-		scopesOff:  []string{"metadata"},
 		admissions: secondAdmissions,
 		// The unit record holds no mana word, and what the mode-8 record
 		// gives a unit is unread (R2-ENGINE-1292, R2-SESSION-162).
@@ -369,13 +367,12 @@ var editRows = map[alm.Format]*editRow{
 		heightZero: 0, heroRoles: firstHeroRoles,
 		// The name and description are the type-0 fields of 64 and 512 bytes
 		// (R2-ENGINE-2111). The mode word and the drop location of the second
-		// game's map have no claim, so those lines and the metadata prompt
-		// stay off.
+		// game's map have no claim, so those lines stay off.
 		// The side count rests on the first game's ally word, which no claim
 		// states for this game; its diplomacy words stay Unknown. Action 5
 		// loses with a reason above 0 for any unit (R2-ENGINE-1729,
 		// R2-ENGINE-983).
-		panelOff:   map[panelLine]bool{panelMode: true, panelStart: true, panelMetadata: true, panelSides: true},
+		panelOff:   map[panelLine]bool{panelMode: true, panelStart: true, panelSides: true},
 		panelReads: secondPanelWords.reads,
 		panelWords: map[string]string{"victory.none": secondPanelWords.victoryNone, "defeat.none": secondPanelWords.defeatNone,
 			"defeat.some": secondPanelWords.defeatSome},
