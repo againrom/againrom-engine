@@ -179,9 +179,6 @@ func townSpeechOverride(tag string) string {
 // townSpeechSource is what the profile's speech rule names a page's recording
 // from: the open section's key under families, else the text path.
 func (t *townScreen) townSpeechSource() (string, bool) {
-	if t.dialogue.voices != nil {
-		return loadedTalkVoices, true
-	}
 	if t.talkProfile().speech.families == nil {
 		return t.townTextPath()
 	}
@@ -191,16 +188,10 @@ func (t *townScreen) townSpeechSource() (string, bool) {
 	return "", false
 }
 
-// loadedTalkVoices is the speech source of a loaded talk that carries its
-// pages' voices.
-const loadedTalkVoices = "voices"
-
+// townSpeechPath is the one name of a page: its voice list entry, else the speech rule.
 func (t *townScreen) townSpeechPath() (string, bool) {
-	if v, part := t.dialogue.voices, t.dialogue.displayPart; v != nil {
-		if part < 1 || part > len(v) || v[part-1] == "" {
-			return "", false
-		}
-		return v[part-1], true
+	if part, v := t.dialogue.displayPart, t.dialogue.voices; part >= 1 && part <= len(v) {
+		return v[part-1], v[part-1] != ""
 	}
 	textPath, ok := t.townSpeechSource()
 	if !ok {
@@ -328,11 +319,7 @@ func (t *townScreen) TownDialogueActive(active bool) {
 		t.stopTownSpeech()
 		return
 	}
-	textPath, ok := t.townSpeechSource()
-	if !ok {
-		t.stopTownSpeech()
-		return
-	}
+	textPath, _ := t.townSpeechSource()
 	key := fmt.Sprintf("%s#%d", textPath, t.dialogue.displayPart)
 	if t.speech.key == key {
 		if !t.resumeTownSpeech() {
