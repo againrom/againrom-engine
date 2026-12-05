@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"againrom/pkg/formats/alm"
 )
@@ -24,6 +25,16 @@ func (x *MapInspector) structureEntry(kind uint32) structureEntry {
 func (x *MapInspector) checkStructureKind(kind int64) error {
 	if kind < x.choiceCatalogs().structureKindMin || kind > math.MaxUint8 || !x.structureEntry(uint32(kind)).present {
 		return wordErr("editor.err.structurekind", kind)
+	}
+	return nil
+}
+
+func (x *MapInspector) checkRosterKind(kind int64) error {
+	if err := x.checkStructureKind(kind); err != nil {
+		return err
+	}
+	if kinds := x.editorTables().rosterKinds; kinds != nil && !slices.Contains(kinds, int32(kind)) {
+		return wordErr("editor.err.structureplain", kind)
 	}
 	return nil
 }

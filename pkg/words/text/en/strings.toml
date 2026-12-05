@@ -1424,6 +1424,7 @@
 "editor.err.triggerposition" = "There is no trigger position %d."
 "editor.err.castrange" = "%s: %d must be from %d to %d."
 "editor.err.structurekind" = "Structure kind %d is not in the installed structure table."
+"editor.err.structureplain" = "Structure kind %d cannot be placed without a copy of one on the map: its treatment in the game is not known."
 "editor.err.noclass" = "Class %d names no installed definition."
 "editor.err.nofile" = "The map has no file of its own to save over."
 "editor.err.nofolder" = "The folder %s does not exist; a save creates no folder."

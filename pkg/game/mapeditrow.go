@@ -244,7 +244,7 @@ var editRows = map[alm.Format]*editRow{
 			"structure-overlap": true, "structure-border": true, ui.RuleVictory: true, "stock-link": true,
 			ruleExtendedName: true,
 		},
-		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {matchingRecord, definitionUnit}, ui.KindStructure: {matchingRecord}},
+		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {matchingRecord, definitionUnit}, ui.KindStructure: {matchingRecord, rosterStructure}},
 		minTemplateUnits: 1,
 		unitRefusals:     map[mapload.UnitKind]string{mapload.UnitPerson: "editor.map.secondnewperson"},
 		// The game skips a unit of an unresolved owner with a log line, keeps

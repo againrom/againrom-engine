@@ -24,6 +24,7 @@ type editorTables struct {
 	// objectKinds are the structure kinds listed in Objects, which their
 	// class fields cannot separate from the fixed bridges and floor marks.
 	objectKinds []int32
+	rosterKinds []int32
 	// handoutBuildings are the offer tables of the building choice, in its
 	// order.
 	handoutBuildings []town.OfferTable
@@ -80,6 +81,7 @@ func secondPlainKinds() []int32 {
 // offered.
 var secondEditorTables = editorTables{
 	objectKinds:      secondPlainKinds(),
+	rosterKinds:      secondPlainKinds(),
 	handoutBuildings: []town.OfferTable{town.InnTable},
 	suitsWord:        "editor.items.for.datarow",
 }

@@ -42,6 +42,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [ROM2] The map editor places any plain structure kind on a second-game map, not only a copy of one the map already holds.
 - [ROM2] The map editor now edits a second-game map's name and description in the map panel and saves them with the map.
 - [BASE] The map editor now knows a global added in the mod window before the mod is saved: the script choices offer it and the map check no longer calls it undeclared.
 - [BASE] Mods: a dialogue page can name a voice, a WAV file of the mod's files folder; a mission report plays each page's voice in the tavern or inn and shows the NPC who hands the mission out, and the map editor's Dialog window picks a line's voice by name.

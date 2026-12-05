@@ -49,7 +49,7 @@ func (s *mapInspectionEdits) placeRecord(m *mapedit.Editor, cell image.Point, ki
 				}
 			}
 		case rosterStructure:
-			if err = s.inspector.checkStructureKind(value); err == nil {
+			if err = s.inspector.checkRosterKind(value); err == nil {
 				index, err = newRosterStructure(m, cell, value)
 			}
 		}
@@ -66,7 +66,7 @@ func newRosterStructure(m *mapedit.Editor, cell image.Point, kind int64) (int, e
 	if err != nil {
 		return -1, err
 	}
-	if err := rosterSlotError(view, 1); err != nil {
+	if err := rosterSlotError(view, 1); err != nil && !rowFor(m).outcomes["owner-slot"].Warn {
 		return -1, err
 	}
 	x, y := cellWords(cell, newSackFraction, newSackFraction)
