@@ -297,3 +297,14 @@ func TestNativeCityItemsWriteEqualFlatUnitsAsOneRecord(t *testing.T) {
 		t.Fatalf("container accumulator %d, want 6", int32(unit.ContainerTails[1]))
 	}
 }
+
+func TestNativeCityItemsEmptyContainerKeepsConstructorTail(t *testing.T) {
+	var unit sav.CityUnitData
+	seq := 0
+	if _, err := nativeCityAttachItems(nil, &unit, mapload.PartyMember{}, nil, 123, &seq); err != nil {
+		t.Fatal(err)
+	}
+	if unit.ContainerFlag != 1 || len(unit.Container) != 0 || unit.ContainerTails != [2]uint32{10000, 0} {
+		t.Fatalf("empty container flag=%d refs=%v tails=%v, want 1 [] [10000 0]", unit.ContainerFlag, unit.Container, unit.ContainerTails)
+	}
+}

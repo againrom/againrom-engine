@@ -15,7 +15,7 @@ import (
 // Ballista, and the hired Human squads of the same files hold the same four.
 const (
 	siegeHireStateWord   = 0x0b
-	siegeHireInsertIndex = 10000
+	siegeHireInsertIndex = nativeCityEmptyContainerIndex
 	siegeHireU136        = 1
 )
 
