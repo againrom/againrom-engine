@@ -120,14 +120,14 @@ func EquippedSkillBonus(equipped [sim.EquipSlots]sim.ItemInstance, fighter bool)
 
 // TrainedSkills is the trained base inside a hero's effective levels: the
 // effective levels less the bonus included in them. A trained level is never
-// negative; slot 0 is not floored, as the restore does not floor it.
+// negative; slot 0 is kept as given.
 func TrainedSkills(effective, bonus [data.SkillSlots]int32) [data.SkillSlots]int32 {
 	base := effective
 	for i := range base {
-		base[i] -= bonus[i]
-		if i != int(data.SkillGeneral) && base[i] < data.SkillFloor {
-			base[i] = data.SkillFloor
+		if i == int(data.SkillGeneral) {
+			continue
 		}
+		base[i] = max(base[i]-bonus[i], data.SkillFloor)
 	}
 	return base
 }

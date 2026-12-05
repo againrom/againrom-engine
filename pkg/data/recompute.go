@@ -358,8 +358,6 @@ func (h Hero) recompute(p Profile, l Loadout, live *[SkillSlots]int32) Derived {
 	// its own speed producer (rules.NativeHumanSpeed).
 	out, _ := DeriveHuman(in)
 	skill := out.Skill
-	// DIV-2784: the General bonus raises a native hero's live General level.
-	skill[SkillGeneral] += mod.SkillBonus[SkillGeneral]
 
 	combat.ToHit, combat.DamageBase, combat.DamageSpread = out.ToHit, int32(out.DamageBase), int32(out.DamageSpread)
 	combat.Defence, combat.Absorption = out.Defence, out.Absorption

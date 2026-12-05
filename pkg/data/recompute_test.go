@@ -349,15 +349,15 @@ func TestAC13TheSkillRestore(t *testing.T) {
 			raised.Combat.DamageSpread, bare.Combat.DamageSpread)
 	}
 
-	// SLOT 0 is the shared general-skill modifier. It is restored before the
-	// class-specific five slots and is not clamped.
+	// SLOT 0 is the shared general-skill modifier. It is not read by the
+	// restore and the level is not clamped.
 	var zeroMod data.EquipMod
 	zeroMod.SkillBonus[data.SkillGeneral] = 40
 	g := data.Hero{Body: 30, Reaction: 30}
 	g.Skill[data.SkillGeneral] = 200
 	dg := g.Recompute(data.Profile{}, data.Loadout{Weapon: &w, Mod: zeroMod})
-	if dg.Skill[data.SkillGeneral] != 240 {
-		t.Errorf("slot 0 restored to %d, want incoming 200 plus modifier 40", dg.Skill[data.SkillGeneral])
+	if dg.Skill[data.SkillGeneral] != 200 {
+		t.Errorf("slot 0 restored to %d, want the incoming 200 with the modifier unread", dg.Skill[data.SkillGeneral])
 	}
 
 	// The clamp, both ends. The original clamps base plus bonus to [0,100]
@@ -449,5 +449,22 @@ func TestRecomputeKeepsAnAuthoredHealthMax(t *testing.T) {
 	}
 	if got.ManaMax != plain.ManaMax || got.Speed != plain.Speed {
 		t.Fatalf("the authored maximum moved another value: %+v vs %+v", got, plain)
+	}
+}
+
+// A General bonus moves neither the General level nor the to-hit.
+func TestGeneralBonusDoesNotRaiseTheGeneralLevel(t *testing.T) {
+	h := data.Hero{Body: 30, Reaction: 30}
+	h.Skill[data.SkillGeneral] = 17
+	bare := h.Recompute(data.Profile{}, data.Loadout{})
+	var mod data.EquipMod
+	mod.SkillBonus[data.SkillGeneral] = 23
+	worn := h.Recompute(data.Profile{}, data.Loadout{Mod: mod})
+	if worn.Skill != bare.Skill || worn.Combat.ToHit != bare.Combat.ToHit {
+		t.Errorf("General %d to-hit %d, want %d and %d", worn.Skill[0], worn.Combat.ToHit, bare.Skill[0], bare.Combat.ToHit)
+	}
+	mod.SkillBonus[data.SkillBlade] = 20
+	if got := h.Recompute(data.Profile{}, data.Loadout{Mod: mod}).Skill[data.SkillBlade]; got != 20 {
+		t.Errorf("slot 1 level %d, want 20", got)
 	}
 }

@@ -57,9 +57,10 @@ func (w *World) RepairNativeSkillLevels(id EntityID, levels [skillSlots]int32) b
 	return w.SetSkillLevels(id, levels)
 }
 
-// wornSkillBonus folds the class-selected skill family of the worn items.
+// wornSkillBonus folds the class-selected skill family of the worn items;
+// the General slot takes none.
 func (w *World) wornSkillBonus(i int, slot int32) int32 {
-	if i >= len(w.equipment) {
+	if i >= len(w.equipment) || slot == 0 {
 		return 0
 	}
 	first := uint8(26)

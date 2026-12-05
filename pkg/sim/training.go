@@ -15,9 +15,8 @@ func (e Entity) TrainedSkills(bonus [skillSlots]int32) [skillSlots]int32 {
 	}
 	base := e.Skill
 	for j := range base {
-		base[j] -= bonus[j]
 		if j > 0 {
-			base[j] = max(0, base[j])
+			base[j] = max(0, base[j]-bonus[j])
 		}
 	}
 	return base

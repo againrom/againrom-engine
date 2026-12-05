@@ -95,7 +95,7 @@ func TestResolvedHumanInitialModifierFollowsOrderedTypedEvents(t *testing.T) {
 	// General +100 enters raw word20; the mage +200 arm is not selected.
 	// The final ordered Effect45 assigns3/5/2 over the weapon and Effect44.
 	assertInitialModifier(t, e, [64]byte{0: 5, 18: 11, 20: 100, 22: 7, 32: 5, 33: 9, 37: 3, 38: 5, 39: 2, 42: 7})
-	if e.Skill[0] != 161 || e.Skill[1] != 18 {
+	if e.Skill[0] != 61 || e.Skill[1] != 18 {
 		t.Fatalf("fixture did not apply the independently authored initial effects: %+v", e)
 	}
 }

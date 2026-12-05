@@ -272,10 +272,7 @@ func TestHumanRoutesCompareSynthetic(t *testing.T) {
 	var tally humanRouteTally
 	for _, c := range humanRouteSyntheticCases() {
 		for _, d := range tally.add(t, c, nil) {
-			// DIV-2784: only a native hero's General level carries its bonus.
-			if c.label != "General bonus" || d.field != "Skill0" {
-				t.Errorf("%s: %s native=%d stored=%d", c.label, d.field, d.native, d.stored)
-			}
+			t.Errorf("%s: %s native=%d stored=%d", c.label, d.field, d.native, d.stored)
 		}
 	}
 	tally.report(t, "synthetic")
