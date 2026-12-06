@@ -23,23 +23,29 @@ func (w *World) ProjectPursuit(e Entity, m *[MoverLen]byte, key func(EntityID) u
 	moverBodies[w.game.movers].storePursuit(e, w.pursuitWalkOf(e), m, key, known)
 }
 
-// livePursuitKeys names an actor by the identity its source binding holds,
+// livePursuitKeys names an actor by the key its loaded binding gives it, its
+// source identity or the key of the cell slots bound to it (motionActorKey),
 // the key a SAVE writes for an actor that came from a document, and says
 // whether a key names a living actor of this world.
 func (w *World) livePursuitKeys() (func(EntityID) uint32, func(uint32) bool) {
-	return func(id EntityID) uint32 {
-			if i := indexOfEntity(w.entities, id); i >= 0 {
-				return w.entities[i].SourceBinding.Identity
+	return w.motionActorKey, func(key uint32) bool {
+		if key == 0 {
+			return false
+		}
+		for i := range w.entities {
+			if w.entities[i].SourceBinding.Identity == key {
+				return true
 			}
-			return 0
-		}, func(key uint32) bool {
-			for i := range w.entities {
-				if w.entities[i].SourceBinding.Identity == key {
+		}
+		for _, c := range w.cellRecords {
+			for _, slot := range [2]SavedActorSlot{c.Ground, c.Air} {
+				if slot.Bound && slot.Key == key && w.motionActorKey(slot.Entity) == key {
 					return true
 				}
 			}
-			return false
 		}
+		return false
+	}
 }
 
 func storeMoverPursuit(e Entity, walk pursuitWalk, m *[MoverLen]byte, key func(EntityID) uint32, known func(uint32) bool) {

@@ -306,16 +306,12 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 	if state == nil || state.Document == nil {
 		return nil
 	}
-	byKey := map[uint32]sim.EntityID{}
-	for _, b := range state.Actors {
-		key, err := savedStructureValue(&state.Document.Objects[b.ObjectIndex-1], "Identity")
-		if err != nil {
-			return err
-		}
-		if _, exists := byKey[key]; exists || key == 0 {
-			return fmt.Errorf("SAV action actor key is ambiguous")
-		}
-		byKey[key] = b.EntityID
+	keys := savedActorKeysOf(state)
+	if keys.err != nil {
+		return keys.err
+	}
+	if keys.repeated {
+		return fmt.Errorf("SAV action actor key is ambiguous")
 	}
 	// The byte form's own UnmarshalBinary (binary.go, normaliseTargetReferences)
 	// silently drops every attack reference naming a body no longer
@@ -335,7 +331,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 	held := map[sim.EntityID]sim.HeldOrder{}
 	bodyKeys := map[uint32]sim.EntityID{}
 	for _, d := range ms.World.OriginalDeadActors() {
-		if _, actor := byKey[d.Source.Identity]; !actor && d.Source.Identity != 0 {
+		if !keys.Holds(d.Source.Identity) && d.Source.Identity != 0 {
 			bodyKeys[d.Source.Identity] = d.ID
 		}
 	}
@@ -379,7 +375,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		r := &state.Document.Objects[b.ObjectIndex-1]
 		value := func(name string) uint32 { v, _ := savedStructureValue(r, name); return v }
 		a := sim.OriginalActorAction{Entity: b.EntityID, CreditSpell: int8(value("U48"))}
-		a.Credit, a.HasCredit = byKey[value("U40")]
+		a.Credit, a.HasCredit = keys.Resolve(value("U40"))
 		// LOAD maps the credit through every registered object, a body's
 		// included (SAV-908); a body the World holds as an entity keeps it.
 		if body, ok := bodyKeys[value("U40")]; ok && !a.HasCredit {
@@ -438,7 +434,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 				X: int32(value("U60")), Y: int32(value("U61")), Countdown: uint8(value("U6C"))})
 		}
 		if action == 0 || action == 1 || action == 2 || action == 3 {
-			a.Target, a.HasTarget = byKey[value("U5C")]
+			a.Target, a.HasTarget = keys.Resolve(value("U5C"))
 			if body, ok := bodyKeys[value("U5C")]; ok && !a.HasTarget && (phase == 5 || phase == 7) {
 				// A late corpse has no action record; its order stays on the body.
 				holdBodyOrder(held, byIDForTargeting, b.EntityID, body, phase, value("U6C"), value("U136"))
@@ -490,7 +486,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 			}
 		}
 		if a.HasTarget && a.Phase != sim.AttackReady && a.ActorState == 3 && value("Stage") == 0 && order[9] == 1 && (order[8] == 0 || order[8] == 2 || order[8] == 5 || order[8] == 6) {
-			pending, present := byKey[binary.LittleEndian.Uint32(order[0x0c:])]
+			pending, present := keys.Resolve(binary.LittleEndian.Uint32(order[0x0c:]))
 			actor, actorPresent := byIDForTargeting[a.Entity]
 			if target, ok := byIDForTargeting[pending]; present && ok && target.OrdinaryTargetable() && pending != a.Entity && pending != a.Target && actorPresent && !actor.HasTarget && actor.Transit == 0 {
 				a.PendingAttackTarget, a.HasPendingAttackTarget = pending, true

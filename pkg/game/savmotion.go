@@ -24,16 +24,9 @@ func importSavedActorMotions(ms *Mission, state *SnapshotSAVDocument, rowsOnly b
 	}
 	// Resolve only exact, unique actor keys. Zero and unresolved keys remain
 	// explicit payload state; a map/unit/archive ordinal is not a replacement.
-	byKey := make(map[uint32]sim.EntityID)
-	ambiguous := make(map[uint32]bool)
-	bind := func(key uint32, id sim.EntityID) {
-		if key == 0 {
-			return
-		}
-		if prior, exists := byKey[key]; exists && prior != id {
-			ambiguous[key] = true
-		}
-		byKey[key] = id
+	keys := savedActorKeysOf(state)
+	if keys.err != nil {
+		return keys.err
 	}
 	var motions []sim.SavedActorMotion
 	pursuitKeys := make(map[sim.EntityID]uint32)
@@ -52,37 +45,15 @@ func importSavedActorMotions(ms *Mission, state *SnapshotSAVDocument, rowsOnly b
 		if err != nil {
 			return err
 		}
-		key, err := savedStructureValue(record, "Identity")
-		if err != nil {
-			return err
-		}
-		bind(key, binding.EntityID)
 		motions = append(motions, motion)
 		if victim, mapped := savedPursuitKey(record, motion); mapped {
 			pursuitKeys[binding.EntityID] = victim
 		}
 	}
-	// A key colliding with another archive object cannot resolve as an actor.
-	// Unrepresented corpse slots remain literal unresolved keys, not a guessed
-	// living-motion binding.
-	keyObjects := make(map[uint32]int)
-	for i, record := range doc.Objects {
-		for _, value := range record.Values {
-			if value.Name != "This" && value.Name != "Identity" {
-				continue
-			}
-			if prior, exists := keyObjects[value.Value]; value.Value != 0 && exists && prior != i {
-				ambiguous[value.Value] = true
-			}
-			keyObjects[value.Value] = i
-		}
-	}
-	if _, exists := byKey[doc.World.TerrainIdentity]; exists {
-		ambiguous[doc.World.TerrainIdentity] = true
-	}
+	// An unresolved key stays a literal slot key: unrepresented corpse slots are
+	// not a guessed living-motion binding.
 	slot := func(key uint32) sim.SavedActorSlot {
-		id, found := byKey[key]
-		if found && !ambiguous[key] {
+		if id, found := keys.Resolve(key); found {
 			return sim.SavedActorSlot{Key: key, Entity: id, Bound: true}
 		}
 		return sim.SavedActorSlot{Key: key}
@@ -219,7 +190,8 @@ func projectSavedActorMotions(state *SnapshotSAVDocument, world *sim.World) erro
 	for _, e := range world.Entities() {
 		entities[e.ID] = e
 	}
-	identityOf, names := pursuitKeys(state.Actors, next.Objects)
+	actorKeys := newSavedActorKeys(state.Actors, next.Objects, next.World.TerrainIdentity)
+	identityOf, named := actorKeys.Key, actorKeys.Holds
 	for _, motion := range motions {
 		if !motion.Current {
 			continue
@@ -254,7 +226,7 @@ func projectSavedActorMotions(state *SnapshotSAVDocument, world *sim.World) erro
 		// These two independently current fields were projected by the actor
 		// value owner. Retaining the original crossing must not undo them.
 		held := motion.SavedMover()
-		world.ProjectPursuit(e, &held, identityOf, names)
+		world.ProjectPursuit(e, &held, identityOf, named)
 		sim.CopyMover(mover, held, sim.KeepFacing|sim.KeepRate)
 		action, err := sites.fixedRaw(&record, "U54", 4)
 		if err != nil {

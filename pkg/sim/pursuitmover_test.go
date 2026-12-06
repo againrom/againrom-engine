@@ -156,3 +156,17 @@ func TestLoadAdoptsTheSearchTheIdentityMapNames(t *testing.T) {
 		t.Fatal("miss: the mover lost its key")
 	}
 }
+
+// A target holding no source identity is keyed by the cell slots its loaded
+// binding gave it, the key a SAVE writes for it.
+func TestLivePursuitKeysFollowTheLoadedBinding(t *testing.T) {
+	w := pursuitLine(t, 14)
+	key, known := w.livePursuitKeys()
+	if key(2) != 0 || known(0x5002) {
+		t.Fatal("an unbound actor was keyed")
+	}
+	w.cellRecords = []SavedActorCell{{Cell: 1, Ground: SavedActorSlot{Key: 0x5002, Entity: 2, Bound: true}}}
+	if key(2) != 0x5002 || !known(0x5002) || known(0x5003) || known(0) {
+		t.Fatalf("a slot-keyed actor: key %#x", key(2))
+	}
+}

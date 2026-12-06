@@ -344,14 +344,11 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 // or that do not resolve, leave the cast following its order.
 func readCurrentCastFlights(state *SnapshotSAVDocument, a *currentActionData) error {
 	doc := state.Document
-	byKey := map[uint32]sim.EntityID{}
+	keys := savedActorKeysOf(state)
 	objects := map[sim.EntityID]uint16{}
 	for _, b := range state.Actors {
 		if b.Retired || b.ObjectIndex == 0 || int(b.ObjectIndex) > len(doc.Objects) {
 			continue
-		}
-		if key, err := savedStructureValue(&doc.Objects[b.ObjectIndex-1], "Identity"); err == nil && key != 0 {
-			byKey[key] = b.EntityID
 		}
 		objects[b.EntityID] = b.ObjectIndex
 	}
@@ -373,7 +370,7 @@ func readCurrentCastFlights(state *SnapshotSAVDocument, a *currentActionData) er
 			continue
 		}
 		if !f.AtCell {
-			target, ok := byKey[value("U5C")]
+			target, ok := keys.Resolve(value("U5C"))
 			if !ok {
 				continue
 			}
