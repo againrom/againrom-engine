@@ -53,6 +53,36 @@ func TestThePursuitSearchTravelsInTheMoverBytes(t *testing.T) {
 	}
 }
 
+// A mover that already holds the actor's search keeps the words the search
+// state does not carry, +0x74 and +0x78; a changed search rewrites them
+// (SAV-1465).
+func TestAMoverHoldingTheSearchKeepsItsUncarriedWords(t *testing.T) {
+	w := pursuitLine(t, 14)
+	Step(w, []Command{cbOrder(1, 2)})
+	Step(w, nil)
+	e := cbAt(t, w, 1)
+	if !e.Pursuit.Held {
+		t.Fatal("the fixture needs a held pursuit")
+	}
+	key := func(id EntityID) uint32 { return 0x5000 + uint32(id) }
+	known := func(k uint32) bool { return k == 0x5002 }
+	var m [MoverLen]byte
+	w.ProjectPursuit(e, &m, key, known)
+	binary.LittleEndian.PutUint16(m[0x74:], 0x7a79)
+	m[0x78] = e.Walk.Age + 3
+	want := m
+	w.ProjectPursuit(e, &m, key, known)
+	if m != want {
+		t.Fatalf("mover % x, want % x", m[0x70:0x90], want[0x70:0x90])
+	}
+	moved := e
+	moved.Pursuit.Passes++
+	w.ProjectPursuit(moved, &m, key, known)
+	if binary.LittleEndian.Uint16(m[0x74:]) != binary.LittleEndian.Uint16(m[0x8c:]) {
+		t.Fatalf("a changed search kept +0x74: % x", m[0x70:0x90])
+	}
+}
+
 // A search a LOAD adopted is held before the actor has its victim: the byte
 // form keeps it, and the first order at that victim keeps the search and its
 // route (SAV-1465, AI-REISSUE-077).

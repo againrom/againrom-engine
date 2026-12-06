@@ -56,7 +56,15 @@ func storeMoverPursuit(e Entity, walk pursuitWalk, m *[MoverLen]byte, key func(E
 	end, endIn := savCell(p.EndX, p.EndY)
 	aim, aimIn := savCell(p.AimX, p.AimY)
 	if endIn && aimIn {
-		putMoverPursuit(m, moverPursuit{Key: key(p.Victim), Count: p.Count, Aim: aim, End: end, Passes: p.Passes, Age: e.Walk.Age}, walk.searched)
+		held := moverPursuit{Key: key(p.Victim), Count: p.Count, Aim: aim, End: end, Passes: p.Passes, Age: e.Walk.Age}
+		// A mover already holding this search keeps its bytes as read: the
+		// search state carries neither +0x74 nor the centred-pass count
+		// +0x78 (AI-413, SAV-1465).
+		kept := moverPursuitOf(m)
+		kept.Age = held.Age
+		if kept != held {
+			putMoverPursuit(m, held, walk.searched)
+		}
 	}
 }
 
