@@ -97,8 +97,8 @@ func cardCells(t *testing.T, e *ui.MapEditor, label string) (labels, texts []str
 	for k, r := range rows[1:] {
 		label := ""
 		for _, id := range append(slices.Clone(heroLabels), "editor.message.hero.woman", "editor.message.hero.man", "editor.message.hero.mage", "editor.message.hero.fighter") {
-			word := variantWord(id)
-			if (lines[r] == word || strings.HasPrefix(lines[r], word+" ")) && len(word) > len(variantWord(label)) {
+			word := variantWord(strings.Replace(id, "message.hero.", "message.herocell.", 1))
+			if (lines[r] == word || strings.HasPrefix(lines[r], word+" ")) && len(word) > len(variantWord(strings.Replace(label, "message.hero.", "message.herocell.", 1))) {
 				label = id
 			}
 		}

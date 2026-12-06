@@ -194,7 +194,7 @@ func TestMessageWindowEndCellHasNoSpeakerAndNoText(t *testing.T) {
 	ended, ends, texts := false, false, 0
 	for _, r := range s.Rows {
 		switch {
-		case r.Label == e.word(HeroWord(cells[0])):
+		case r.Label == e.word(HeroCellWord(cells[0])):
 			ended = true
 			if r.Kind != popupText || r.Value != "" || len(r.Buttons) != 0 {
 				t.Errorf("the ended hero's row has a speaker: %+v", r)
@@ -323,6 +323,39 @@ func TestVariableWindowSaysUnusedInANote(t *testing.T) {
 	for _, n := range l.Notes {
 		if !n.In(l.Rect) {
 			t.Errorf("the note at %v leaves the window %v", n, l.Rect)
+		}
+	}
+}
+
+// The hero cells of a sex split and of a class split read as the player's
+// hero in both languages, and the split buttons say so too.
+func TestMessageWindowHeroCellsNameThePlayersHero(t *testing.T) {
+	sex := []InspectionMessagePart{
+		{Source: 0, Number: 1, Body: "A", Speaker: 5, Heroes: HeroWomanMage | HeroWomanFighter},
+		{Source: 1, Number: 1, Body: "B", Speaker: 5, Heroes: HeroManMage | HeroManFighter},
+	}
+	class := []InspectionMessagePart{
+		{Source: 0, Number: 1, Body: "A", Speaker: 5, Heroes: HeroWomanMage | HeroManMage},
+		{Source: 1, Number: 1, Body: "B", Speaker: 5, Heroes: HeroWomanFighter | HeroManFighter},
+	}
+	for _, lang := range []string{"en", "ru"} {
+		for name, parts := range map[string][]InspectionMessagePart{"sex": sex, "class": class} {
+			e := messageWindowEditor(t, lang, parts)
+			s, _, _ := e.messageSpec()
+			found := 0
+			for _, r := range s.Rows {
+				for _, h := range []HeroAudience{parts[0].Heroes, parts[1].Heroes} {
+					if r.Label == e.word(HeroCellWord(h)) {
+						found++
+						if !strings.Contains(r.Label, e.word("editor.message.herocell.man")[:4]) {
+							t.Errorf("%s %s: label %q lacks the hero wording", lang, name, r.Label)
+						}
+					}
+				}
+			}
+			if found != 2 {
+				t.Errorf("%s %s split shows %d hero labels, want 2", lang, name, found)
+			}
 		}
 	}
 }

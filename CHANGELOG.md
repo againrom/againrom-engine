@@ -25,6 +25,10 @@ modder or developer can notice gets no entry.
 - [ROM2] Ranged wind-up, blows on a felled body, placement defence and absorption, owned gold and script health changes now follow the original second game
 - [ROM1] Selling in town after abandoning a mission that was loaded from a save no longer crashes the game.
 
+### For map makers and modders
+
+- [ROM1] In the map editor's dialog window, the variant rows of a split message now read "Hero: woman", "Hero: man mage" and so on, and the buttons read "By hero's sex" and "By hero's class", so they are not taken for the speaker's sex.
+
 ## 0.167.0
 
 ### For players

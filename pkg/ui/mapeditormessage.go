@@ -213,15 +213,27 @@ func messageTags(cells []InspectionMessagePart) []InspectionMessagePart {
 var heroWords = []struct {
 	Heroes HeroAudience
 	Word   string
+	Cell   string
 }{
-	{Heroes: HeroWomanMage, Word: "editor.message.hero.womanmage"},
-	{Heroes: HeroWomanFighter, Word: "editor.message.hero.womanfighter"},
-	{Heroes: HeroManMage, Word: "editor.message.hero.manmage"},
-	{Heroes: HeroManFighter, Word: "editor.message.hero.manfighter"},
-	{Heroes: HeroWomanMage | HeroWomanFighter, Word: "editor.message.hero.woman"},
-	{Heroes: HeroManMage | HeroManFighter, Word: "editor.message.hero.man"},
-	{Heroes: HeroWomanMage | HeroManMage, Word: "editor.message.hero.mage"},
-	{Heroes: HeroWomanFighter | HeroManFighter, Word: "editor.message.hero.fighter"},
+	{Heroes: HeroWomanMage, Word: "editor.message.hero.womanmage", Cell: "editor.message.herocell.womanmage"},
+	{Heroes: HeroWomanFighter, Word: "editor.message.hero.womanfighter", Cell: "editor.message.herocell.womanfighter"},
+	{Heroes: HeroManMage, Word: "editor.message.hero.manmage", Cell: "editor.message.herocell.manmage"},
+	{Heroes: HeroManFighter, Word: "editor.message.hero.manfighter", Cell: "editor.message.herocell.manfighter"},
+	{Heroes: HeroWomanMage | HeroWomanFighter, Word: "editor.message.hero.woman", Cell: "editor.message.herocell.woman"},
+	{Heroes: HeroManMage | HeroManFighter, Word: "editor.message.hero.man", Cell: "editor.message.herocell.man"},
+	{Heroes: HeroWomanMage | HeroManMage, Word: "editor.message.hero.mage", Cell: "editor.message.herocell.mage"},
+	{Heroes: HeroWomanFighter | HeroManFighter, Word: "editor.message.hero.fighter", Cell: "editor.message.herocell.fighter"},
+}
+
+// HeroCellWord is the word that labels a cell of heroes h on the dialog
+// window's message page: it names the player's hero, not the speaker.
+func HeroCellWord(h HeroAudience) string {
+	for _, w := range heroWords {
+		if w.Heroes == h {
+			return w.Cell
+		}
+	}
+	return ""
 }
 
 // HeroOf is the one hero of the class and sex given.
@@ -571,7 +583,7 @@ func (e *MapEditor) messageCard(s *popupSpec, i, end, number, live int) {
 		if part.Ends {
 			// The heroes' dialog ends here: no speaker and no text.
 			if branched {
-				s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: e.word(HeroWord(part.Heroes))})
+				s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: e.word(HeroCellWord(part.Heroes))})
 			}
 			s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: e.word("editor.message.ends")})
 			continue
@@ -581,10 +593,10 @@ func (e *MapEditor) messageCard(s *popupSpec, i, end, number, live int) {
 			speaker = 2*first + 1
 		}
 		if branched && one {
-			s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: e.word(HeroWord(part.Heroes))})
+			s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: e.word(HeroCellWord(part.Heroes))})
 		} else if branched {
 			o.rowField[len(s.Rows)], o.rowActs[len(s.Rows)] = speaker, []string{actPickParam}
-			s.Rows = append(s.Rows, popupRow{Kind: popupChoice, Label: e.word(HeroWord(part.Heroes)), Value: choiceText(o.fields[speaker], o.buf[speaker]), Focus: o.focus == speaker, Buttons: []string{e.actWord(actPickParam)}})
+			s.Rows = append(s.Rows, popupRow{Kind: popupChoice, Label: e.word(HeroCellWord(part.Heroes)), Value: choiceText(o.fields[speaker], o.buf[speaker]), Focus: o.focus == speaker, Buttons: []string{e.actWord(actPickParam)}})
 		}
 		if part.Other != "" {
 			o.rowOpen[len(s.Rows)], o.rowActs[len(s.Rows)] = c, []string{actDropOther}
