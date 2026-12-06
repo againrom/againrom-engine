@@ -2,15 +2,31 @@ package ui
 
 import "againrom/pkg/render/terrain"
 
-// The three fog states a cell holds, per participant (spec Terms "Fog
-// state"). The decoded law's fourth combination, visible-but-unexplored, has
-// no representative here on purpose (spec Terms: "A cell cannot be visible
-// without having been explored").
+// The fog states a cell holds, per participant (spec Terms "Fog state").
+// FogLit is the raw pair 01, in sight but never explored. The engine's own
+// writers never produce it; the plane keeps it so the cast cursor's aggregate
+// reads the raw bits. Every other reader sees it through fogAt as FogUnseen,
+// the original's default shroud level for that pair.
 const (
 	FogUnseen   uint8 = 0
 	FogExplored uint8 = 1
 	FogVisible  uint8 = 2
+	FogLit      uint8 = 3
 )
+
+// fogPairBits is the high pair of a tile word for one plane state: 0x8000 is
+// the explored bit, 0x4000 the in-sight bit.
+func fogPairBits(state uint8) uint16 {
+	switch state {
+	case FogVisible:
+		return 0xc000
+	case FogExplored:
+		return 0x8000
+	case FogLit:
+		return 0x4000
+	}
+	return 0
+}
 
 // SetFog projects an ordinary fog sample without changing its backing slice.
 // Cheat exploration and transient visibility live only in the client plane.
@@ -24,6 +40,8 @@ func (v *Viewer) SetFog(plane []byte, cols, rows int) {
 				plane[i] = FogVisible
 			} else if v.cheatExplored[i] != 0 && plane[i] == FogUnseen {
 				plane[i] = FogExplored
+			} else if v.cheatExplored[i] != 0 && plane[i] == FogLit {
+				plane[i] = FogVisible
 			}
 		}
 	}
@@ -51,8 +69,17 @@ func (v *Viewer) RefreshCheatFog() {
 }
 
 // fogAt applies reveal, then reads a bounded cell in the client plane.
-// An empty plane is fog-free; cells outside a nonempty plane are unseen.
+// An empty plane is fog-free; cells outside a nonempty plane are unseen. The
+// raw pair 01 reads as unseen here, as the shroud classifier reads it.
 func (v *Viewer) fogAt(col, row int) uint8 {
+	if s := v.rawFogAt(col, row); s != FogLit {
+		return s
+	}
+	return FogUnseen
+}
+
+// rawFogAt is the plane's state with the raw pair 01 kept as FogLit.
+func (v *Viewer) rawFogAt(col, row int) uint8 {
 	if v.fogReveal {
 		return FogVisible
 	}

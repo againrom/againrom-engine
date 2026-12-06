@@ -197,3 +197,32 @@ func TestTeleportAimsOnlyAtGroundInSight(t *testing.T) {
 		}
 	}
 }
+
+// The cell's aggregate is the OR of its four corners' raw pairs against
+// 0xc000: an explored corner beside an in-sight-only corner passes, and a
+// lit corner alone, or explored corners alone, do not.
+func TestCastCursorTestsTheFourCornerAggregate(t *testing.T) {
+	cell := castCells.ground
+	corners := [][2]int{{cell[0], cell[1]}, {cell[0] + 1, cell[1]}, {cell[0], cell[1] + 1}, {cell[0] + 1, cell[1] + 1}}
+	for _, c := range []struct {
+		name string
+		lit  int
+		want string
+	}{
+		{"explored and lit corners, 0x8000|0x4000", 1, "cast"},
+		{"lit corners only, 0x4000", 4, "move"},
+		{"explored corners only, 0x8000", 0, "move"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a, v, _ := castSightFixture(t, "area", true)
+			plane := castSightPlane()
+			for _, k := range corners[:c.lit] {
+				plane[k[1]*60+k[0]] = FogLit
+			}
+			v.SetFog(plane, 60, 60)
+			if got := cursorAtCell(t, a, v, cell[0], cell[1]); got != c.want {
+				t.Fatalf("cursor %q, want %q", got, c.want)
+			}
+		})
+	}
+}

@@ -117,8 +117,9 @@ func (p *fogPlane) refresh(w *sim.World, owner uint32) {
 }
 
 // project returns the three-state plane pkg/ui's SetFog wants: ui.FogVisible
-// where p's visible layer is lit, else ui.FogExplored where p's explored
-// layer is lit, else ui.FogUnseen — one fresh slice per call, so the
+// where both layers are lit, ui.FogLit where only the visible layer is,
+// else ui.FogExplored where p's explored layer is lit, else ui.FogUnseen — one
+// fresh slice per call, so the
 // caller may hand it across the render seam without either side aliasing the
 // other's memory.
 //
@@ -133,6 +134,8 @@ func (p *fogPlane) project() []byte {
 	out := make([]byte, len(p.visible))
 	for i, v := range p.visible {
 		switch {
+		case v != 0 && p.explored[i] == 0:
+			out[i] = ui.FogLit
 		case v != 0:
 			out[i] = ui.FogVisible
 		case p.explored[i] != 0:

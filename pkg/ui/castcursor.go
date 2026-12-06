@@ -75,19 +75,18 @@ func (v *Viewer) castSightAt(x, y int) bool {
 // castSightCell is TERR-CLICK-262's hover predicate on the client fog plane.
 // The plane holds one state per lattice vertex, as the shroud reads it: cell
 // (col,row) has the corners (col,row), (col+1,row), (col+1,row+1) and
-// (col,row+1). FogVisible is the pair 11, FogExplored 10, FogUnseen 00. The
-// plane has no raw pair 01, so the corners' OR is 11 exactly when one corner
-// is in sight now. DIV-3324.
+// (col,row+1). The test ORs the corners' raw high pairs and passes only on
+// 0xc000, so an explored corner beside a lit corner passes without any
+// corner holding both bits. DIV-3324.
 func (v *Viewer) castSightCell(col, row int) bool {
 	if !v.castNeedsSight {
 		return true
 	}
+	var pair uint16
 	for _, c := range [4][2]int{{col, row}, {col + 1, row}, {col + 1, row + 1}, {col, row + 1}} {
-		if v.fogAt(c[0], c[1]) == FogVisible {
-			return true
-		}
+		pair |= fogPairBits(v.rawFogAt(c[0], c[1]))
 	}
-	return false
+	return pair == 0xc000
 }
 
 // castVictimAt is the unit decide would name for a cast click, less a unit the

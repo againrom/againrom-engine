@@ -225,3 +225,17 @@ func TestFogRefreshesOnlyEveryFogPeriodWorldTicks(t *testing.T) {
 		t.Fatalf("world tick %d (a multiple of fogPeriod) left the sentinel in place — refresh did not run", fogPeriod)
 	}
 }
+
+// A cell lit in the visible layer alone projects as the raw pair 01 rather
+// than as visible.
+func TestFogProjectKeepsLitWithoutExplored(t *testing.T) {
+	p := newFogPlane(2, 2)
+	p.visible[0], p.explored[0] = 1, 1
+	p.visible[1] = 1
+	p.explored[2] = 1
+	got := p.project()
+	want := []byte{ui.FogVisible, ui.FogLit, ui.FogExplored, ui.FogUnseen}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("project = %v, want %v", got, want)
+	}
+}
