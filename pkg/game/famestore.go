@@ -11,6 +11,7 @@ import (
 
 	"againrom/pkg/formats/fame"
 	"againrom/pkg/hostfile"
+	"againrom/pkg/random"
 )
 
 // The mutable hall belongs to the player profile. OriginalDir is a read-only
@@ -62,6 +63,39 @@ func (s fameStore) read() ([]fame.Record, error) {
 		return nil, os.ErrNotExist
 	}
 	return readInstalledFame(s.OriginalDir)
+}
+
+// fallsBack is the original's start-up predicate (FAME-SEED-015): the first
+// source that exists decides, and the default hall is taken when its open
+// fails or its length is 0. A non-empty file takes none, whatever it holds.
+func (s fameStore) fallsBack() bool {
+	paths := make([]string, 0, 2)
+	if s.Dir != "" {
+		paths = append(paths, filepath.Join(s.Dir, fameFileName))
+	}
+	if s.OriginalDir != "" {
+		if p, err := InstallFile(s.OriginalDir, fameFileName); err == nil {
+			paths = append(paths, p)
+		}
+	}
+	for _, p := range paths {
+		info, err := os.Stat(p)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		return err != nil || !info.Mode().IsRegular() || info.Size() == 0
+	}
+	return true
+}
+
+// startupDraws answers the draws start-up takes from the stream before the
+// item-star grids: the default hall's, from its one producer, when the hall
+// falls back, and none otherwise.
+func (s fameStore) startupDraws() func(*random.MSVC) {
+	if !s.fallsBack() {
+		return nil
+	}
+	return func(r *random.MSVC) { fame.DefaultRecords(nil, r.Rand) }
 }
 
 // readInstalledFame reads the hall the install ships, whatever the case of its

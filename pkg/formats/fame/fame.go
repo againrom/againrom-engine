@@ -100,3 +100,20 @@ func Parse(b []byte) ([]Record, error) {
 	}
 	return out, nil
 }
+
+// DefaultRecords is the hall the original builds when its file is missing or
+// empty (FAME-SEED-015): ten records from the string-table names in order.
+// The first nine score 70000 down by 7000 plus rand()%5000, one draw each; the
+// tenth scores 0 and draws nothing. A name the caller does not supply is empty.
+func DefaultRecords(names []string, rand func() int32) []Record {
+	out := make([]Record, 10)
+	for i := range out {
+		if i < len(names) {
+			out[i].Name = names[i]
+		}
+		if i < 9 {
+			out[i].Score = int32(70000-7000*i) + rand()%5000
+		}
+	}
+	return out
+}

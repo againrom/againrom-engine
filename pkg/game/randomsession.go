@@ -30,7 +30,11 @@ func (f *FrontEnd) SetRandomLaunch(seed uint64, fixed, original bool) (notice st
 		notice = "original random: this game has no evidence for its original generator; the default mode runs (DIV-2748)"
 		fmt.Fprintln(os.Stderr, notice)
 	}
-	ui.SetOriginalItemStars(svc.Mode() == random.Original)
+	store := f.hallStore
+	if store.OriginalDir == "" && f.Archives != nil {
+		store.OriginalDir = f.Archives.Root
+	}
+	ui.SetOriginalItemStarsAfter(svc.Mode() == random.Original, store.startupDraws())
 	return notice
 }
 

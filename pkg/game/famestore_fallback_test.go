@@ -1,0 +1,46 @@
+package game
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"againrom/pkg/random"
+)
+
+func drawsOf(lead func(*random.MSVC)) int {
+	if lead == nil {
+		return 0
+	}
+	r := random.MSVC{State: random.OriginalStartSeed}
+	lead(&r)
+	probe := random.MSVC{State: random.OriginalStartSeed}
+	for n := 0; n < 100; n++ {
+		if probe.State == r.State {
+			return n
+		}
+		probe.Rand()
+	}
+	return -1
+}
+
+func TestFameStartupDrawsFollowTheHallSource(t *testing.T) {
+	dir := t.TempDir()
+	s := fameStore{Dir: dir}
+	if got := drawsOf(s.startupDraws()); got != 9 {
+		t.Fatalf("absent hall: %d draws, want 9", got)
+	}
+	path := filepath.Join(dir, fameFileName)
+	if err := os.WriteFile(path, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := drawsOf(s.startupDraws()); got != 9 {
+		t.Fatalf("empty hall: %d draws, want 9", got)
+	}
+	if err := os.WriteFile(path, []byte{0, 0, 0, 0}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := drawsOf(s.startupDraws()); got != 0 {
+		t.Fatalf("non-empty hall: %d draws, want 0", got)
+	}
+}

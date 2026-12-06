@@ -23,12 +23,16 @@ type itemStarField struct {
 // Four grids are enough for the complete measured production population:
 // mission pack, shop shelf, shop table and shop shown-member pack. Keeping
 // one table per grid preserves ITEM-STARPIX-098's constructor ownership.
-var itemStarFields = itemStarGrids(0)
+var itemStarFields = itemStarGrids(0, nil)
 
-// itemStarGrids builds the four grids in order from one stream at seed.
-func itemStarGrids(seed uint32) [4]itemStarField {
+// itemStarGrids builds the four grids in order from one stream at seed. before,
+// when set, takes the start-up draws that precede the grids from that stream.
+func itemStarGrids(seed uint32, before func(*random.MSVC)) [4]itemStarField {
 	var fields [4]itemStarField
 	r := random.MSVC{State: seed}
+	if before != nil {
+		before(&r)
+	}
 	for i := range fields {
 		fields[i] = makeItemStarField(&r)
 	}
@@ -38,11 +42,20 @@ func itemStarGrids(seed uint32) [4]itemStarField {
 // SetOriginalItemStars builds the grids from the original's start seed when
 // on, and from the seeded mode's state zero otherwise.
 func SetOriginalItemStars(on bool) {
+	SetOriginalItemStarsAfter(on, nil)
+}
+
+// SetOriginalItemStarsAfter is SetOriginalItemStars where, in original mode,
+// before first takes the start-up draws that precede the grids (the default
+// hall of fame's, DIV-2735). Seeded mode ignores before.
+func SetOriginalItemStarsAfter(on bool, before func(*random.MSVC)) {
 	seed := uint32(0)
 	if on {
 		seed = random.OriginalStartSeed
+	} else {
+		before = nil
 	}
-	itemStarFields = itemStarGrids(seed)
+	itemStarFields = itemStarGrids(seed, before)
 }
 
 func makeItemStarField(r *random.MSVC) itemStarField {
