@@ -1042,6 +1042,19 @@ func (t *Town) firstMapPoint() (bool, bool) {
 	return t.progress.firstMapPoint, true
 }
 
+// markerPath is the picture path of mission's first restored marker entry.
+func (t *Town) markerPath(mission int) (string, bool) {
+	if t == nil || t.progress == nil {
+		return "", false
+	}
+	for _, m := range t.progress.markers {
+		if m.value == mission {
+			return m.picture, true
+		}
+	}
+	return "", false
+}
+
 func (t *Town) selectedMarkerMissions() []int {
 	if t == nil || t.progress == nil {
 		return nil

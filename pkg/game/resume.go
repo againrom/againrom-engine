@@ -109,6 +109,7 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 		s.Campaign.ScoreEventsKnown = true
 	}
 	snapshotWorldSelectedOnce(f.townUI, &s)
+	snapshotWorldPosition(f.townUI, &s)
 	if s.CampaignState {
 		s.Campaign = f.currentCampaignMarkers(s.Campaign, s.WorldSelectedOnce)
 	}
@@ -329,7 +330,7 @@ func (f *FrontEnd) resetTownSurface(c *restoreCandidate) {
 		screen := f.TownScreen().(*townScreen)
 		screen.worldSelectedOnce = cloneWorldSelectedOnce(c.worldSelectedOnce)
 		for _, mission := range selected {
-			screen.markWorldSelected(mission)
+			screen.addWorldMarker(mission)
 		}
 	}
 }

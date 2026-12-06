@@ -220,6 +220,12 @@ func TestWorldMapRouteFallsBackWhenEndpointIsNotANodeOrMaskIsMissing(t *testing.
 
 func worldMapFixtureFS(t *testing.T) *vfs.FS {
 	t.Helper()
+	return worldMapFixtureFSWith(t, worldMapRegistryFixture())
+}
+
+// worldMapFixtureFSWith is worldMapFixtureFS's install over registry.
+func worldMapFixtureFSWith(t *testing.T, registry []byte) *vfs.FS {
+	t.Helper()
 	dir := t.TempDir()
 	write := func(name string, files []synth.File) string {
 		path := filepath.Join(dir, name)
@@ -247,7 +253,7 @@ func worldMapFixtureFS(t *testing.T) *vfs.FS {
 		{Path: "text/battle/m30/briefmap.txt", Data: []byte("A shipped briefing")},
 	})
 	graphics := write(GraphicsArchive, []synth.File{{Path: "global.map/pathmap.bmp", Data: synth.BMP8(mask)}})
-	scenario := write(ScenarioArchive, []synth.File{{Path: "globalmap.reg", Data: worldMapRegistryFixture()}})
+	scenario := write(ScenarioArchive, []synth.File{{Path: "globalmap.reg", Data: registry}})
 	fsys, err := vfs.Open([]string{main, graphics, scenario}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -359,8 +365,13 @@ func TestGatesShowLiveScrollTextSelectRouteAndUseTheMissionDoor(t *testing.T) {
 	if want := []int{30}; !reflect.DeepEqual(after.WorldSelectedOnce, want) {
 		t.Fatalf("selected marker history = %v, want %v", after.WorldSelectedOnce, want)
 	}
+	// The visit leaves the party on its town's point, which the snapshot now
+	// records beside the history.
+	if after.WorldMapHome == nil || !*after.WorldMapHome {
+		t.Fatalf("world-map position after the return = %v, want home", after.WorldMapHome)
+	}
 	withoutHistory := after
-	withoutHistory.WorldSelectedOnce = nil
+	withoutHistory.WorldSelectedOnce, withoutHistory.WorldMapHome = nil, nil
 	if !reflect.DeepEqual(before, withoutHistory) {
 		t.Fatal("world-map visit changed saved state beyond the selected-marker history")
 	}
@@ -424,7 +435,7 @@ func TestWorldMapMarkerPaintsOnlyAfterSelection(t *testing.T) {
 			{Point: image.Pt(5, 5), Valid: true},
 			{Point: image.Pt(9, 9), Valid: true, Picture: "boss"},
 		}, Missions: map[int]int{30: 1}},
-		markers: map[int]*image.RGBA{30: pic}, markerTried: map[int]bool{30: true},
+		markers: map[string]*image.RGBA{"boss": pic}, markerTried: map[string]bool{"boss": true},
 	}
 	f := &FrontEnd{InstallResources: InstallResources{Archives: &Archives{Containers: worldMapFixtureFS(t)}}}
 	s := f.bindTown(&townScreen{worldMap: &worldMapState{

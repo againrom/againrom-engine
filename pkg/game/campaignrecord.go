@@ -50,6 +50,9 @@ const (
 	homeTail
 	// homeTown sets the word: the party stands in town.
 	homeTown
+	// homePosition sets the word from the party's current world-map point,
+	// and as homeTail where the snapshot holds none.
+	homePosition
 )
 
 // campaignRecordOverlays are what a source's record takes, in field order.
@@ -95,8 +98,8 @@ func campaignRecordRouteOf(kind campaignRecordKind) campaignRecordRoute {
 		}},
 		townRecord: {chapter: nativeCampaignProjection, steps: []campaignRecordStep{
 			{source: recordStated, overlays: campaignRecordOverlays{markerPaths: true}},
-			{source: recordCarried, overlays: campaignRecordOverlays{home: homeTail, markerPaths: true}},
-			{source: recordChapter, overlays: campaignRecordOverlays{home: homeTail, markerPaths: true, mapObjects: true}},
+			{source: recordCarried, overlays: campaignRecordOverlays{home: homePosition, markerPaths: true}},
+			{source: recordChapter, overlays: campaignRecordOverlays{home: homePosition, markerPaths: true, mapObjects: true}},
 		}},
 		resumedMissionRecord: {chapter: generatedChapterProjection, steps: []campaignRecordStep{
 			{source: recordChapter, overlays: campaignRecordOverlays{playedSelected: true, onMissionObject: true}},
@@ -192,6 +195,14 @@ func (f *FrontEnd) overlayCampaignRecord(record sav.CampaignProjection, s Snapsh
 		record = f.campaignTail(record)
 	case homeTown:
 		record.FirstMapPoint = true
+	case homePosition:
+		// The word is set on the party's town's point, the first game's
+		// MapPoint 0, and clear anywhere else (SAV-1331).
+		if s.WorldMapHome != nil {
+			record.FirstMapPoint = *s.WorldMapHome
+		} else {
+			record = f.campaignTail(record)
+		}
 	}
 	if o.markerPaths {
 		record = f.cityCampaignMarkerPaths(record)

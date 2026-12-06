@@ -173,6 +173,13 @@ type Snapshot struct {
 	// own presentation gate without inventing an original-format record.
 	WorldSelectedOnce []int
 
+	// WorldMapHome is whether the party stands on its town's point on the
+	// world map, where the town screen holds a position; the first game's one
+	// town stands on MapPoint 0 (SAV-1331). It is nil where the party has not
+	// travelled since the game began or loaded; the record's own relation
+	// then places it (SAV-CAMPPOS-072).
+	WorldMapHome *bool
+
 	// WorldMapReturn reads legacy travel saves. LOAD resolves it to the city;
 	// current saves never write it.
 	WorldMapReturn *SnapshotMapReturn
@@ -351,6 +358,21 @@ func snapshotTown(t *Town, s *Snapshot, rules campaignService) {
 // its members entered it; a member installed without an order follows in
 // ascending order. False map values are not members of the set and are not
 // serialized merely because a test or future caller left a key behind.
+// snapshotWorldPosition records in s whether the town screen's world-map
+// position, where it holds one, is the party's town's point: what a town
+// SAVE's first-MapPoint word is written from (SAV-1331).
+func snapshotWorldPosition(t *townScreen, s *Snapshot) {
+	if t == nil || s == nil || !t.worldPositionSet || t.art == nil {
+		return
+	}
+	home := worldMapHome(t.partyTown(), t.art.worldMap())
+	if home == worldMapNoPoint {
+		return
+	}
+	at := t.worldPosition == home
+	s.WorldMapHome = &at
+}
+
 func snapshotWorldSelectedOnce(t *townScreen, s *Snapshot) {
 	if t == nil || s == nil {
 		return

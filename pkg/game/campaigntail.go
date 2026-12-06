@@ -1,6 +1,10 @@
 package game
 
-import "againrom/pkg/formats/sav"
+import (
+	"image"
+
+	"againrom/pkg/formats/sav"
+)
 
 // lastMissionValue is the campaign +0x11c word the record loader stores when
 // it loads main record n: the section's own LastMission, default 0
@@ -12,21 +16,38 @@ func lastMissionValue(c Campaign, n int) uint32 {
 	return 0
 }
 
-// missionAtFirstMapPoint reports whether mission's map object stands on the
-// point of MapPoint 0. A mission the registry does not map takes object 0,
-// as the original's lookup defaults to 1 (SAV-1331).
-func (d *globalMapData) missionAtFirstMapPoint(mission int) bool {
-	if d == nil || len(d.Objects) == 0 || !d.Objects[0].Valid {
-		return false
+// relationPoint is the point a campaign record's first-MapPoint word and
+// selected mission place the party on (SAV-1331, SAV-CAMPPOS-072): a set word
+// places it on MapPoint 0, a clear one on the selected mission's map object. A
+// mission the registry does not map takes object 0, as the original's lookup
+// defaults to 1.
+func (d *globalMapData) relationPoint(first bool, mission int) (image.Point, bool) {
+	if d == nil {
+		return image.Point{}, false
 	}
-	object, ok := d.Missions[mission]
-	if !ok {
-		object = 0
+	object := 0
+	if o, ok := d.Missions[mission]; ok && !first {
+		object = o
 	}
 	if object < 0 || object >= len(d.Objects) || !d.Objects[object].Valid {
-		return false
+		return image.Point{}, false
 	}
-	return d.Objects[object].Point == d.Objects[0].Point
+	return d.Objects[object].Point, true
+}
+
+// atFirstMapPoint reports whether p is MapPoint 0's point, the comparison the
+// SAVE writer makes before it writes the word (SAV-1331).
+func (d *globalMapData) atFirstMapPoint(p image.Point) (at, ok bool) {
+	first, ok := d.relationPoint(true, 0)
+	return ok && p == first, ok
+}
+
+// missionAtFirstMapPoint reports whether mission's map object stands on the
+// point of MapPoint 0.
+func (d *globalMapData) missionAtFirstMapPoint(mission int) bool {
+	p, ok := d.relationPoint(false, mission)
+	at, _ := d.atFirstMapPoint(p)
+	return ok && at
 }
 
 // campaignTail sets the position-dependent tail word of a campaign record a

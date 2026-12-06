@@ -540,10 +540,11 @@ func restoredWorldMapFront(t *testing.T, first, importedMarker bool) *FrontEnd {
 	return &FrontEnd{InstallResources: InstallResources{Campaign: resolved(c, nil), Archives: &Archives{Containers: worldMapFixtureFS(t)}, Font: resolved(missionFont(), nil)}, CampaignSession: CampaignSession{Town: newTownFromCampaignProgress(c, progress)}}
 }
 
-func seedWorldMapMarker(f *FrontEnd) *image.RGBA {
+// seedWorldMapMarker stands in a decoded picture for the marker picture name.
+func seedWorldMapMarker(f *FrontEnd, name string) *image.RGBA {
 	pic := image.NewRGBA(image.Rect(0, 0, 1, 1))
-	f.worldMapCache.Value().markers[30] = pic
-	f.worldMapCache.Value().markerTried[30] = true
+	f.worldMapCache.Value().markers[name] = pic
+	f.worldMapCache.Value().markerTried[name] = true
 	return pic
 }
 
@@ -569,7 +570,7 @@ func TestRestoredMapPointAndImportedMarkerReachTheProductionWorldMap(t *testing.
 	f := restoredWorldMapFront(t, false, true)
 	s := f.TownScreen().(*townScreen)
 	s.Choose(3)
-	want := seedWorldMapMarker(f)
+	want := seedWorldMapMarker(f, "boss")
 	view := s.WorldMapView()
 	if len(view.Missions) != 1 || view.Missions[0].Marker != want {
 		t.Fatalf("imported marker cache did not cross production view: %+v", view.Missions)
@@ -582,7 +583,7 @@ func TestSelectionAfterZeroMarkerImportRoundTripsToTheProductionWorldMap(t *test
 	f.Table, f.Carried = seed.Table, mapload.CloneParty(seed.Carried)
 	s := f.TownScreen().(*townScreen)
 	s.Choose(3)
-	seedWorldMapMarker(f)
+	seedWorldMapMarker(f, "absent-marker")
 	card := ui.WorldMapCardRect(0)
 	centre := image.Pt((card.Min.X+card.Max.X)/2, (card.Min.Y+card.Max.Y)/2)
 	s.WorldMapClick(centre)
@@ -615,7 +616,7 @@ func TestSelectionAfterZeroMarkerImportRoundTripsToTheProductionWorldMap(t *test
 	}
 	back := g.TownScreen().(*townScreen)
 	back.Choose(3)
-	want := seedWorldMapMarker(g)
+	want := seedWorldMapMarker(g, "absent-marker")
 	view := back.WorldMapView()
 	if view.Position != image.Pt(2, 3) || len(view.Missions) != 1 || view.Missions[0].Number != 30 || view.Missions[0].Anchor != image.Pt(32, 23) || view.Missions[0].Marker != want {
 		t.Fatalf("round-trip world map = position %v missions %+v", view.Position, view.Missions)

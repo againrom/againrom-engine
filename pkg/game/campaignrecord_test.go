@@ -85,7 +85,7 @@ func TestCampaignRecordRoutesWriteTheBaseBytes(t *testing.T) {
 	carried.Table, carried.Carried = seed.Table, mapload.CloneParty(seed.Carried)
 	screen := carried.TownScreen().(*townScreen)
 	screen.Choose(3)
-	seedWorldMapMarker(carried)
+	seedWorldMapMarker(carried, "absent-marker")
 	card := ui.WorldMapCardRect(0)
 	screen.WorldMapClick(image.Pt((card.Min.X+card.Max.X)/2, (card.Min.Y+card.Max.Y)/2))
 	exportTown("town progress", carried)

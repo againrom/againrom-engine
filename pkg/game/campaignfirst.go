@@ -107,7 +107,7 @@ func (firstCampaignRules) enterMission(*Town, int) {}
 func (firstCampaignRules) seatWorld(missionRequest, *Mission) error { return nil }
 
 func (firstCampaignRules) selectedMarkers(f *FrontEnd, src *originalSource) (map[int]bool, error) {
-	return worldSelectedOnceFromSnapshot(worldMapMarkerMissions(src.campaign.town, coldWorldMapData(f.worldMapCache, f.Archives, f.Campaign.Value().worldMap)))
+	return worldSelectedOnceFromSnapshot(worldMapMarkerMissions(src.campaign.town))
 }
 
 func (firstCampaignRules) arriveLoaded(f *FrontEnd, c *restoreCandidate) {

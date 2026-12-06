@@ -1,6 +1,7 @@
 package game
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -105,15 +106,31 @@ func TestColdWorldMapDataDoesNotWarmTheCacheItIsGiven(t *testing.T) {
 	}
 }
 
-func TestWorldMapMarkerMissionsKeepsOnlyMissionsWithAPicture(t *testing.T) {
-	data := &globalMapData{Missions: map[int]int{30: 0, 40: 1},
-		Objects: []globalMapObject{{Valid: true, Picture: "mark"}, {Valid: true, Picture: "nothing"}}}
+// A restored marker entry enters the session's marker set when its own path
+// names a picture, whatever the registry's row for its mission says.
+func TestWorldMapMarkerMissionsKeepsRestoredEntriesThatNameAPicture(t *testing.T) {
 	town := NewTown(Campaign{})
-	if got := worldMapMarkerMissions(town, data); len(got) != 0 {
+	if got := worldMapMarkerMissions(town); len(got) != 0 {
 		t.Fatalf("markers = %v, want none for a town with no selection", got)
 	}
-	if got := worldMapMarkerMissions(nil, data); len(got) != 0 {
+	if got := worldMapMarkerMissions(nil); len(got) != 0 {
 		t.Fatalf("markers = %v, want none for no town", got)
+	}
+	town.progress = &campaignProgress{markers: []campaignProgressMarker{
+		{value: 50, picture: `main\graphics\Global.Map\mark.256`},
+		{value: 40, picture: "bare"},
+		{value: 30, picture: `other\mark.bmp`},
+	}}
+	if got := worldMapMarkerMissions(town); !reflect.DeepEqual(got, []int{40, 50}) {
+		t.Fatalf("markers = %v, want [40 50]", got)
+	}
+	for path, want := range map[string]string{
+		`main\graphics\Global.Map\mark.256`: "mark", `MAIN\GRAPHICS\GLOBAL.MAP\Mark.256`: "Mark",
+		"bare": "bare", `other\mark.bmp`: "", `main\graphics\Global.Map\.256`: "",
+	} {
+		if got := markerPictureName(path); got != want {
+			t.Errorf("markerPictureName(%q) = %q, want %q", path, got, want)
+		}
 	}
 }
 

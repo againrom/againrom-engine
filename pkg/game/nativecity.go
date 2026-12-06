@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"slices"
+	"strings"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
@@ -599,8 +600,27 @@ func nativeCityMarkerPicture(f *FrontEnd, mission int) (string, bool) {
 	return originalCityMarkerPath(row.Picture), true
 }
 
+// markerPathPrefix and markerPathSuffix enclose the picture name in the path
+// a marker entry carries (TOWN-041, SAV-1473).
+const markerPathPrefix, markerPathSuffix = `main\graphics\Global.Map\`, ".256"
+
 func originalCityMarkerPath(name string) string {
-	return `main\graphics\Global.Map\` + name + ".256"
+	return markerPathPrefix + name + markerPathSuffix
+}
+
+// markerPictureName is the picture name a marker entry's path names: the
+// path the appender builds, or the bare name this build's older saves wrote.
+// Any other path names no picture this build can bind.
+func markerPictureName(path string) string {
+	if !strings.ContainsAny(path, `\/`) {
+		return path
+	}
+	end := len(path) - len(markerPathSuffix)
+	if end > len(markerPathPrefix) && namefold.ArchiveEqual(path[:len(markerPathPrefix)], markerPathPrefix) &&
+		namefold.ArchiveEqual(path[end:], markerPathSuffix) {
+		return path[len(markerPathPrefix):end]
+	}
+	return ""
 }
 
 // cityCampaignMarkerPaths repairs the bare names written by older Againrom

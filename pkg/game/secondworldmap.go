@@ -183,12 +183,7 @@ func (p *worldMapPage) openWorldMap(from worldMapEntry, records []worldMapEntry)
 	if row.Point == "retained" {
 		home := worldMapHome(t.partyTown(), a)
 		if !t.worldPositionSet {
-			t.worldPosition, t.worldPositionSet = home, true
-			if first, restored := t.sess.Town.firstMapPoint(); restored && !first {
-				if m := builder.record(worldMapEntry{place: partyPlace{id: t.sess.Town.selectedMission()}, point: "registry"}); m.Enabled {
-					t.worldPosition = m.Anchor
-				}
-			}
+			t.worldPosition, t.worldPositionSet = t.restoredWorldPosition(a, home), true
 		}
 		s.current, s.homeTown = t.worldPosition, t.partyTown()
 		if s.current != home && t.sess.Town.restoredCampaign() {
@@ -197,8 +192,8 @@ func (p *worldMapPage) openWorldMap(from worldMapEntry, records []worldMapEntry)
 		}
 	}
 	if row.History && t.worldSelectedOnce == nil {
-		for _, mission := range t.sess.Town.selectedMarkerMissions() {
-			t.markWorldSelected(mission)
+		for _, mission := range worldMapMarkerMissions(t.sess.Town) {
+			t.addWorldMarker(mission)
 		}
 	}
 	if row.TravelOnOpen {
@@ -261,7 +256,7 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 		for i := range v.Missions {
 			if v.Missions[i].Enabled && v.Missions[i].Kind != placeTown && t.worldSelectedOnce[v.Missions[i].Number] {
 				obj := a.data.Objects[v.Missions[i].Object]
-				v.Missions[i].Marker = worldMapOptionalImage(a.marker(v.Missions[i].Number, obj))
+				v.Missions[i].Marker = worldMapOptionalImage(a.marker(t.worldMarkerPicture(v.Missions[i].Number, obj)))
 			}
 		}
 		if a.data != nil {
@@ -277,7 +272,7 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 					continue
 				}
 				obj := a.data.Objects[object]
-				if picture := worldMapOptionalImage(a.marker(mission, obj)); picture != nil {
+				if picture := worldMapOptionalImage(a.marker(t.worldMarkerPicture(mission, obj))); picture != nil {
 					v.Markers = append(v.Markers, ui.WorldMapMarker{Anchor: obj.Point, Picture: picture})
 				}
 			}

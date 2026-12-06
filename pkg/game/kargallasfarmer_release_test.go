@@ -104,14 +104,14 @@ func TestReleaseKargallasWorldMapObjectBuildsNoMarker(t *testing.T) {
 	if row.Picture != "" || row.Point != image.Pt(478, 298) {
 		t.Fatalf("mission 90 object %d = picture %q point %v, want no picture at (478,298)", object, row.Picture, row.Point)
 	}
-	if m := a.marker(90, row); m != nil {
+	if m := a.marker(row.Picture); m != nil {
 		t.Fatalf("mission 90 built a %v marker without a picture", m.Bounds())
 	}
 	if path, built := nativeCityMarkerPicture(f, 90); built {
 		t.Fatalf("mission 90 resolved marker path %q", path)
 	}
 	control := a.data.Objects[a.data.Missions[100]]
-	if control.Picture == "" || a.marker(100, control) == nil {
+	if control.Picture == "" || a.marker(control.Picture) == nil {
 		t.Fatalf("control mission 100 object %+v built no marker", control)
 	}
 }

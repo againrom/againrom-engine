@@ -120,8 +120,8 @@ type worldMapAssets struct {
 	markCycle, partyCycle int
 	scroll                [3]*image.RGBA
 	pressed               [3]*image.RGBA
-	markers               map[int]*image.RGBA
-	markerTried           map[int]bool
+	markers               map[string]*image.RGBA
+	markerTried           map[string]bool
 	texts                 map[int]worldMapText
 	// recordText is the decoded text source of a description's text block.
 	recordText      string
@@ -249,7 +249,7 @@ func readWorldMapCatalog(src entrySource) *worldMapCatalog {
 // optional: one that does not read is absent and drawn as nothing.
 func loadWorldMapAssets(archives *Archives, catalog *worldMapCatalog) *worldMapAssets {
 	a := &worldMapAssets{
-		markers: make(map[int]*image.RGBA), markerTried: make(map[int]bool),
+		markers: make(map[string]*image.RGBA), markerTried: make(map[string]bool),
 		texts: make(map[int]worldMapText), reads: make(map[string]int),
 	}
 	if archives == nil || archives.Containers == nil {
@@ -318,26 +318,39 @@ func (c countedSource) ReadFile(path string) ([]byte, error) {
 	return c.src.ReadFile(path)
 }
 
-// marker is mission's own picture: frame 0 of the sheet its registry row
-// names, bound into the gates room's marker entry, read once.
-func (a *worldMapAssets) marker(mission int, obj globalMapObject) *image.RGBA {
-	if a.markerTried[mission] {
-		return a.markers[mission]
+// marker is the marker picture a registry picture name names: frame 0 of its
+// sheet, bound into the gates room's marker entry, read once.
+func (a *worldMapAssets) marker(name string) *image.RGBA {
+	if a.markerTried[name] {
+		return a.markers[name]
 	}
-	a.markerTried[mission] = true
-	if obj.Picture == "" || namefold.ArchiveEqual(obj.Picture, "nothing") || a.art == nil {
+	a.markerTried[name] = true
+	if name == "" || namefold.ArchiveEqual(name, "nothing") || a.art == nil {
 		return nil
 	}
 	if a.desc == nil || a.desc.RecordArt == "" {
 		return nil
 	}
-	frames, err := a.art.Bind("world-map", a.manifest, a.desc.RecordArt, obj.Picture)
+	frames, err := a.art.Bind("world-map", a.manifest, a.desc.RecordArt, name)
 	if err != nil || len(frames) == 0 {
 		return nil
 	}
 	pic := rgbaOf(frames[0])
-	a.markers[mission] = pic
+	a.markers[name] = pic
 	return pic
+}
+
+// worldMarkerPicture is the picture name of mission's marker: the one its
+// restored marker entry names, whose picture world-map entry builds from the
+// entry's own path (TOWN-123), else its map object's Picture, the name the
+// appender builds a new entry from.
+func (t *townScreen) worldMarkerPicture(mission int, obj globalMapObject) string {
+	if t.sess != nil {
+		if path, ok := t.sess.Town.markerPath(mission); ok {
+			return markerPictureName(path)
+		}
+	}
+	return obj.Picture
 }
 
 func WorldMapTextPaths(mission int) (title, briefing string, ok bool) {
@@ -414,6 +427,21 @@ func (t *townScreen) partyTown() town.Entry {
 		return chapterTownEntry
 	}
 	return t.sess.Town.townEntry()
+}
+
+// restoredWorldPosition is where the party stands on map a before it has
+// travelled since the game began or loaded: on its town's point home, the
+// first game's MapPoint 0, for a set first-MapPoint word or no loaded record,
+// and on the selected mission's map object for a clear word (relationPoint).
+func (t *townScreen) restoredWorldPosition(a *worldMapAssets, home image.Point) image.Point {
+	first, restored := t.sess.Town.firstMapPoint()
+	if !restored || first || a == nil {
+		return home
+	}
+	if p, ok := a.data.relationPoint(first, t.sess.Town.selectedMission()); ok {
+		return p
+	}
+	return home
 }
 
 func (t *townScreen) enterWorldMap() {
@@ -565,6 +593,13 @@ func (t *townScreen) markWorldSelected(mission int) {
 	if !worldMapMarkerHasPicture(data, mission) {
 		return
 	}
+	t.addWorldMarker(mission)
+}
+
+// addWorldMarker adds mission to the session's marker set once, at the end of
+// its order (SAV-1333). A new entry passes markWorldSelected's picture test
+// first; a restored entry enters as loaded (worldMapMarkerMissions).
+func (t *townScreen) addWorldMarker(mission int) {
 	if t.worldSelectedOnce == nil {
 		t.worldSelectedOnce = make(map[int]bool)
 	}
@@ -599,19 +634,16 @@ func frontWorldMapFilteredMarkers(front *FrontEnd) []int {
 	if front == nil || front.Town == nil {
 		return nil
 	}
-	var data *globalMapData
-	if assets := front.worldMapAssets(); assets != nil {
-		data = assets.data
-	}
-	return worldMapMarkerMissions(front.Town, data)
+	return worldMapMarkerMissions(front.Town)
 }
 
-// worldMapMarkerMissions is the sorted list of the town's selected-marker
-// missions that have a picture in data.
-func worldMapMarkerMissions(town *Town, data *globalMapData) []int {
+// worldMapMarkerMissions is the sorted list of the town's restored marker
+// missions whose entry's path names a picture. Each paints the picture its
+// own entry names (TOWN-123, SAV-1473), whatever the registry's row says.
+func worldMapMarkerMissions(town *Town) []int {
 	var out []int
 	for _, mission := range town.selectedMarkerMissions() {
-		if worldMapMarkerHasPicture(data, mission) {
+		if path, _ := town.markerPath(mission); markerPictureName(path) != "" {
 			out = append(out, mission)
 		}
 	}
