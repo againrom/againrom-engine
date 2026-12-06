@@ -874,9 +874,11 @@ func (w *World) attachAttack(i int, victim EntityID, kind AttackTargetKind, queu
 	// A reissue at the victim a pursuit holds keeps its route, as the
 	// original's order rewrite leaves the mover alone (AI-REISSUE-077,
 	// DIV-2558). The first order at the victim of a search a LOAD adopted
-	// keeps it as well (SAV-1465).
+	// keeps it as well (SAV-1465), unless a walk since the LOAD holds another
+	// destination: its route is not the search's.
 	keep := kind == AttackTargetUnit && e.Pursuit.Held && e.Pursuit.Victim == victim &&
-		(!e.HasAttackTarget || e.AttackTargetKind == kind && e.AttackTarget == victim)
+		(e.HasAttackTarget && e.AttackTargetKind == kind && e.AttackTarget == victim ||
+			!e.HasAttackTarget && (!e.HasTarget || e.TargetX == e.Pursuit.EndX && e.TargetY == e.Pursuit.EndY))
 	route, tx, ty, has, walk := w.routes[i], e.TargetX, e.TargetY, e.HasTarget, e.Walk
 	w.clearOrder(i)
 	if keep {

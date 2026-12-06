@@ -48,7 +48,9 @@ func storeMoverPursuit(e Entity, walk pursuitWalk, m *[MoverLen]byte, key func(E
 	}
 	p := e.Pursuit
 	if !p.Held {
-		if k := moverPursuitKey(m); k != 0 && known(k) {
+		// LOAD maps a key only for an actor at stage zero (SAV-1406): a
+		// dying actor's key stays as read.
+		if k := moverPursuitKey(m); k != 0 && e.Decay == DecayNone && known(k) {
 			clearPursuitVictim(m)
 		}
 		return

@@ -66,7 +66,7 @@ func beforeRuntimeIDForm(t *testing.T, form []byte) []byte {
 	t.Helper()
 	form = beforeWalkRefreshForm(t, form)
 	if len(form) == 0 || form[0] != 128 {
-		return form
+		return beforeWalkClaimForm(t, form)
 	}
 	end := len(form)
 	if end < 47 || string(form[end-4:]) != "RID1" || form[end-5] >= 128 {
@@ -79,7 +79,7 @@ func beforeRuntimeIDForm(t *testing.T, form []byte) []byte {
 	base := form[end-5]
 	form = bytes.Clone(form[:end-9-int(span)])
 	form[0] = base
-	return form
+	return beforeWalkClaimForm(t, form)
 }
 
 // formWithLoadedAllocator is adoptLoadedAllocator over two World byte forms.

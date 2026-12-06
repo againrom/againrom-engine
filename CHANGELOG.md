@@ -31,6 +31,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A unit chasing an enemy when you save keeps chasing it the same way after loading, also from a save the original game made, instead of planning its way afresh; saves this game writes carry that chase for the original too.
 - [ROM1] A game loaded from a save no longer drifts from the uninterrupted game when creatures were chasing a target at the save.
 - [ROM1] A unit walking in a Move, Swarm or Roam group now remembers where its route ends, and saves this game writes keep that for the original too; a unit stopped mid-step by a route with no way through is sent again by its group, strikes the enemy in reach, and only then holds its place.
+- [ROM1] A game saved while a unit that was loaded from a save walks on and is then ordered to attack no longer refuses the save, and a save made while a creature is dying loads back the same as it was.
 
 ## 0.166.0
 
