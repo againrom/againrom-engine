@@ -16,7 +16,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-func TestReleaseKeptTurtleOfferAvailabilitySurvivesCurrentSAV(t *testing.T) {
+func TestReleaseAcceptedTurtleOfferStaysGoneThroughCurrentSAV(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	root := os.Getenv("AGAINROM_TAVERN_REVIEW_DIR")
 	if root == "" {
@@ -170,89 +170,24 @@ func checkTurtleTavernApp(t *testing.T, f *FrontEnd, app *ui.App, current bool) 
 	if s.room != roomTavern {
 		t.Fatal("App did not enter the tavern", s.room)
 	}
-	index := -1
-	var offer TownOffer
-	for i, candidate := range s.tavernCandidates() {
+	// The accepted pair is not in the live arrays, so the tavern lists no
+	// NPC 32 cell and no activation reaches his conversation.
+	for _, candidate := range s.tavernCandidates() {
 		if candidate.key.kind == tavernCandidateOffer && candidate.offer.NPC == 32 && candidate.offer.Mission == 51 {
-			index, offer = i, candidate.offer
-			break
+			t.Fatalf("the tavern lists the accepted NPC32/m51 speaker: %+v", f.Town.TavernRoster())
 		}
 	}
-	if !current && f.Town.Done(51) {
-		before := f.Town.progress.projection()
-		gold := f.Town.Gold()
-		if index >= 0 || app.HeadlessActivate("NPC 32") == nil || s.room != roomTavern ||
-			len(s.innQueue) != 0 || f.Town.Gold() != gold || !reflect.DeepEqual(before, f.Town.progress.projection()) {
-			t.Fatal("explicit completed turtle quest still exposes a talker or activation changes state")
-		}
-		if _, _, err := app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame}); err != nil {
-			t.Fatal("completed turtle tavern paint", err)
-		}
-		t.Logf("explicit Done51: no NPC32 cell, unchanged chapter%d campaign", f.Town.Chapter())
-		return [32]byte{}
-	}
-	if index < 0 && !current && f.Town.Chapter() == 60 {
-		if err := app.HeadlessActivate("NPC 32"); err == nil || s.room != roomTavern {
-			t.Fatal("the later chapter manufactured an old NPC32 cell")
-		}
-		t.Logf("honest later-source control: no NPC32 row; roster %+v, record51 absent", f.Town.TavernRoster())
-		return [32]byte{}
-	}
-	if index < 0 || !current && offer.Index >= 0 {
-		t.Fatalf("source does not bind the kept NPC32/m51 route: %+v", f.Town.TavernRoster())
-	}
-	p := turtleCellPoint(t, s.TownSurface(), index)
-	turtleTap(t, app, p)
-	v := s.TownSurface()
-	if !v.Cells[index].Selected || !v.Cells[index].Enabled || v.Cells[index].Picture == nil || v.CandidatePixels == nil {
-		t.Fatal("NPC32 lost his selected cell or body")
-	}
-	body := bytes.Clone(v.CandidatePixels.Pix)
 	before := f.Town.progress.projection()
-	gold, queued := f.Town.Gold(), len(s.innQueue)
-	if current {
-		if !v.Buttons[tavernButtonTalk].Enabled || app.HeadlessActivate(f.Words.TavernTalk) != nil || s.room != roomTalk || s.dialogue.displayPart != 1 {
-			t.Fatal("a retained active turtle record cannot replay its dialogue")
-		}
-		payload, err := f.Archives.Containers.ReadFile(mainPrefix + "text/inn/npc/npc32m51.txt")
-		if err != nil || !bytes.Equal(s.talkPage().payload, payload) {
-			t.Fatal("active turtle record opened different text", err)
-		}
-		for n := 0; s.room == roomTalk && n < 8; n++ {
-			if err := app.HeadlessKey("enter"); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if s.room != roomTavern {
-			t.Fatal("the active conversation did not return to the tavern")
-		}
-	} else {
-		if v.Buttons[tavernButtonTalk].Enabled {
-			t.Fatal("Talk remains enabled for kept NPC32 without a current mission51 record")
-		}
-		r := TownRoomButtonRect(v.Kind, tavernButtonTalk)
-		turtleTap(t, app, r.Min.Add(r.Max).Div(2))
-		turtleTap(t, app, p)
-		turtleTap(t, app, p)
-		if err := app.HeadlessKey("enter"); err != nil {
-			t.Fatal(err)
-		}
-		if err := app.HeadlessActivate("NPC 32"); err == nil {
-			t.Fatal("semantic activation bypassed disabled Talk")
-		}
-		if s.room != roomTavern || len(s.innQueue) != queued {
-			t.Fatal("an alternate App activation opened obsolete turtle text or queued its mission")
-		}
-	}
-	v = s.TownSurface()
-	if !v.Cells[index].Selected || v.CandidatePixels == nil || !bytes.Equal(body, v.CandidatePixels.Pix) || f.Town.Gold() != gold || !reflect.DeepEqual(before, f.Town.progress.projection()) {
-		t.Fatal("hearing availability changed NPC32's body, purse or campaign")
+	gold := f.Town.Gold()
+	if app.HeadlessActivate("NPC 32") == nil || s.room != roomTavern ||
+		len(s.innQueue) != 0 || f.Town.Gold() != gold || !reflect.DeepEqual(before, f.Town.progress.projection()) {
+		t.Fatal("an absent NPC32 cell was activated or changed campaign state")
 	}
 	if _, _, err := app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame}); err != nil {
 		t.Fatal("actual App town paint", err)
 	}
-	t.Logf("NPC32 index%d offerIndex%d current51=%v Done51=%v Talk=%v, body %x", index, offer.Index, current, f.Town.Done(51), v.Buttons[tavernButtonTalk].Enabled, sha256.Sum256(body))
-	return sha256.Sum256(body)
+	t.Logf("no NPC32 cell: roster %+v, current51=%v Done51=%v", f.Town.TavernRoster(), current, f.Town.Done(51))
+	return [32]byte{}
 }
 
 func turtleCellPoint(t *testing.T, v ui.TownSurfaceView, index int) image.Point {

@@ -73,8 +73,8 @@ func talkToSelected(t *testing.T, s *townScreen) (ui.TownAction, string) {
 // A speaker whose conversation queued a mission is still in the roster, still
 // selected and can be heard again, and every live hearing queues the identity.
 // Nothing is committed inside the tavern: leaving it registers the queue, and
-// the next visit still lists each speaker.
-func TestAcceptedTavernSpeakerStaysAndRepeats(t *testing.T) {
+// the next visit no longer lists the accepted speakers.
+func TestAcceptedTavernSpeakerRepeatsUntilTheTavernIsLeft(t *testing.T) {
 	f := speakerFrontEnd(t)
 	s := f.townUI
 	want := []string{"Mercenary 3", "NPC 9", "NPC 22", "NPC 90"}
@@ -123,25 +123,20 @@ func TestAcceptedTavernSpeakerStaysAndRepeats(t *testing.T) {
 		t.Fatalf("available %v, queued %v, %d live offers; want [31 32], nothing queued and only the sentinel", got, s.innQueue, len(f.Town.Offers(TownTavern)))
 	}
 
-	// The next visit keeps every speaker; a kept speaker hands over nothing.
+	// The next visit lists only the pairs the arrays still hold, in their order.
 	s.Choose(0)
 	if s.room != roomTavern {
 		t.Fatalf("the tavern door opened room %v", s.room)
 	}
-	if got := tavernLabels(s); !reflect.DeepEqual(got, want) {
-		t.Fatalf("roster on the next visit = %v, want %v", got, want)
-	}
-	act = hearSpeaker(t, s, 2)
-	if act.Msg != "" || !reflect.DeepEqual(f.Town.Available(), []int{31, 32}) || len(s.innQueue) != 0 || f.Town.Gold() != gold {
-		t.Fatalf("hearing kept NPC 22: %q, available %v, queued %v, gold %d; want no line and nothing more handed over", act.Msg, f.Town.Available(), s.innQueue, f.Town.Gold())
+	if got, next := tavernLabels(s), []string{"Mercenary 3", "NPC 90"}; !reflect.DeepEqual(got, next) {
+		t.Fatalf("roster on the next visit = %v, want %v", got, next)
 	}
 }
 
-// The roster keeps the speaker whose pair an accepted mission took out of the
-// live arrays, in the native model and in a model restored from a save. The
-// live offers stay what they were, a kept speaker cannot be taken again, a
-// save still holds the shortened arrays, and the chapter's advance ends it.
-func TestTavernRosterKeepsAnAcceptedSpeakerInBothModels(t *testing.T) {
+// The roster drops the speaker whose pair an accepted mission took out of the
+// live arrays, in the native model and in a model restored from a save: it
+// lists exactly the live offers, and a save holds the shortened arrays.
+func TestTavernRosterDropsAnAcceptedSpeakerInBothModels(t *testing.T) {
 	for _, restored := range []bool{false, true} {
 		name := "native"
 		if restored {
@@ -159,17 +154,12 @@ func TestTavernRosterKeepsAnAcceptedSpeakerInBothModels(t *testing.T) {
 			if m, ok := town.Take(TownTavern, 0); !ok || m != 30 {
 				t.Fatalf("Take = %d/%v, want mission 30", m, ok)
 			}
-			after := []TownOffer{{Index: -1, Mission: 30, NPC: 22}, {Index: 1, NPC: 90}}
+			after := before[1:]
 			if got := town.TavernRoster(); !reflect.DeepEqual(got, after) {
-				t.Fatalf("roster after acceptance = %+v, want %+v", got, after)
+				t.Fatalf("roster after acceptance = %+v, want only the sentinel %+v", got, after)
 			}
-			if got := town.Offers(TownTavern); !reflect.DeepEqual(got, after[1:]) {
-				t.Fatalf("live offers = %+v, want only the sentinel %+v", got, after[1:])
-			}
-			gold := town.Gold()
-			if m, ok := town.Take(TownTavern, after[0].Index); ok || m != 0 ||
-				!reflect.DeepEqual(town.Available(), []int{30}) || town.Gold() != gold {
-				t.Fatalf("Take of a kept speaker = %d/%v, available %v, gold %d", m, ok, town.Available(), town.Gold())
+			if got := town.Offers(TownTavern); !reflect.DeepEqual(got, after) {
+				t.Fatalf("live offers = %+v, want only the sentinel %+v", got, after)
 			}
 			if restored {
 				p := town.progress.projection()
@@ -182,19 +172,14 @@ func TestTavernRosterKeepsAnAcceptedSpeakerInBothModels(t *testing.T) {
 			if !reflect.DeepEqual(next, town.Offers(TownTavern)) || len(next) == 0 {
 				t.Fatalf("roster after the chapter advanced = %+v, want the next chapter's live offers %+v", next, town.Offers(TownTavern))
 			}
-			for _, o := range next {
-				if o.Index < 0 {
-					t.Fatalf("the next chapter lists a kept speaker %+v", o)
-				}
-			}
 		})
 	}
 }
 
 // A save an original game wrote after it accepted a mission already lacks the
-// pair. The roster still lists that speaker, in registry order, and reading it
-// changes nothing the save holds.
-func TestTavernRosterListsTheSpeakerAnOriginalSaveAlreadyAccepted(t *testing.T) {
+// pair. The roster lists only the pairs the save holds, in their order, and
+// reading it changes nothing the save holds.
+func TestTavernRosterOmitsTheSpeakerAnOriginalSaveAlreadyAccepted(t *testing.T) {
 	c, projection := restoredCampaignFixture()
 	projection.InnNPC, projection.InnMission = []uint16{1, 3}, []uint16{0, 51}
 	projection.Main.Announced = true
@@ -203,11 +188,11 @@ func TestTavernRosterListsTheSpeakerAnOriginalSaveAlreadyAccepted(t *testing.T) 
 		t.Fatal(err)
 	}
 	town := newTownFromCampaignProgress(c, progress)
-	want := []TownOffer{{Index: 0, NPC: 1}, {Index: -2, Mission: 50, NPC: 2}, {Index: 1, Mission: 51, NPC: 3}}
+	want := []TownOffer{{Index: 0, NPC: 1}, {Index: 1, Mission: 51, NPC: 3}}
 	if got := town.TavernRoster(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("roster = %+v, want %+v", got, want)
 	}
-	if got := town.Offers(TownTavern); !reflect.DeepEqual(got, []TownOffer{want[0], want[2]}) {
+	if got := town.Offers(TownTavern); !reflect.DeepEqual(got, want) {
 		t.Fatalf("live offers = %+v, want the two rows the save still holds", got)
 	}
 	if got := progress.projection(); !reflect.DeepEqual(got.InnNPC, projection.InnNPC) || !reflect.DeepEqual(got.InnMission, projection.InnMission) {

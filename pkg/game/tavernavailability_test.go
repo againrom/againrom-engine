@@ -2,7 +2,6 @@ package game
 
 import (
 	"image"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -63,127 +62,8 @@ func tavernAvailabilityFrontEnd(t *testing.T, retained bool) *FrontEnd {
 	return f
 }
 
-func tavernAvailabilityActivate(s *townScreen, route string, offer TownOffer) bool {
-	switch route {
-	case "button":
-		s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlButton, Index: tavernButtonTalk}, false)
-	case "double":
-		s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlCell, Index: 1}, true)
-	case "legacy":
-		s.Choose(0)
-	case "direct":
-		return s.openOfferDialogue(TownTavern, offer, offer.NPC)
-	}
-	return s.room == roomTalk
-}
-
-func TestKeptTavernSpeakerWithoutCurrentRecordRetainsSelectionAndBody(t *testing.T) {
-	f := tavernAvailabilityFrontEnd(t, false)
-	s := f.townUI
-	before := f.Town.progress.projection()
-	if offer := f.Town.TavernRoster()[0]; offer.Index >= 0 || offer.Mission != 31 || f.Town.Done(31) {
-		t.Fatalf("kept offer/current completion = %+v/%v", offer, f.Town.Done(31))
-	}
-	s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlCell, Index: 1}, false)
-	v := s.TownSurface()
-	if len(v.Cells) != 3 || v.Cells[1].Semantic != "NPC 22" || !v.Cells[1].Enabled ||
-		!v.Cells[1].Selected || v.RosterUnpainted {
-		t.Fatalf("kept speaker is not selectable: cells %+v unpainted %v", v.Cells, v.RosterUnpainted)
-	}
-	if v.Candidate.Figure != s.resolver.playerFigure || v.CandidatePixels == nil {
-		t.Fatal("kept speaker lost its selected body")
-	}
-	if v.Buttons[tavernButtonTalk].Enabled {
-		t.Error("Talk is enabled for a kept mission with no current record")
-	}
-	if !reflect.DeepEqual(f.Town.progress.projection(), before) {
-		t.Fatal("selecting the kept speaker changed current campaign state")
-	}
-}
-
-func TestKeptTavernSpeakerWithoutCurrentRecordCannotOpenDialogue(t *testing.T) {
-	for _, route := range []string{"button", "double", "legacy", "direct"} {
-		t.Run(route, func(t *testing.T) {
-			f := tavernAvailabilityFrontEnd(t, false)
-			s := f.townUI
-			offer := f.Town.TavernRoster()[0]
-			s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlCell, Index: 1}, false)
-			before := f.Town.progress.projection()
-			selection, revision, gold := s.tavernSelection, s.TownDialogueRevision(), f.Town.Gold()
-			body := s.TownSurface().Candidate.Figure
-			if opened := tavernAvailabilityActivate(s, route, offer); opened || s.room != roomTavern ||
-				s.TownDialogueRevision() != revision {
-				t.Errorf("stale request opened through %s: opened %v room %v revision %d, want tavern revision %d",
-					route, opened, s.room, s.TownDialogueRevision(), revision)
-			}
-			if s.tavernSelection != selection || len(s.innQueue) != 0 || f.Town.Gold() != gold ||
-				len(f.Town.Available()) != 0 || f.Town.Done(31) ||
-				!reflect.DeepEqual(f.Town.progress.projection(), before) {
-				t.Fatal("blocked replay changed selection, queue, money or campaign state")
-			}
-			v := s.TownSurface()
-			if len(v.Cells) != 3 || !v.Cells[1].Selected || v.Candidate.Figure != body || v.CandidatePixels == nil {
-				t.Fatal("blocked replay removed the selected cell or body")
-			}
-		})
-	}
-}
-
-func TestKeptTavernSpeakerWithActiveRecordReplaysDialogue(t *testing.T) {
-	for _, route := range []string{"button", "double", "legacy", "direct"} {
-		t.Run(route, func(t *testing.T) {
-			f := tavernAvailabilityFrontEnd(t, true)
-			s := f.townUI
-			offer := f.Town.TavernRoster()[0]
-			if offer.Index >= 0 || f.Town.progress.record(offer.Mission) == nil {
-				t.Fatalf("active kept offer = %+v", offer)
-			}
-			s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlCell, Index: 1}, false)
-			before, gold := f.Town.progress.projection(), f.Town.Gold()
-			selection := s.tavernSelection
-			for hearing := 0; hearing < 2; hearing++ {
-				if !s.TownSurface().Buttons[tavernButtonTalk].Enabled {
-					t.Fatal("Talk is disabled for an active accepted mission")
-				}
-				if !tavernAvailabilityActivate(s, route, offer) || s.room != roomTalk {
-					t.Fatalf("active mission replay through %s left room %v", route, s.room)
-				}
-				if path, ok := s.townTextPath(); !ok || path != "main/text/inn/npc/npc22m31.txt" ||
-					!strings.Contains(s.dialogue.text, "Quest request.") {
-					t.Fatalf("active replay opened %q with %q", path, s.dialogue.text)
-				}
-				s.AdvanceTownDialogue()
-				if s.room != roomTavern || s.tavernSelection != selection || len(s.innQueue) != 0 ||
-					f.Town.Gold() != gold || !reflect.DeepEqual(f.Town.Available(), []int{31}) ||
-					!reflect.DeepEqual(f.Town.progress.projection(), before) {
-					t.Fatal("active kept replay changed selection, queue, money or campaign state")
-				}
-			}
-		})
-	}
-}
-
-func TestExpiredTavernMissionCannotReplayOrBecomeDone(t *testing.T) {
-	f := tavernAvailabilityFrontEnd(t, true)
-	f.Town.progress.record(31).age = 1
-	if side, accepted := f.Town.Won(30); side || !accepted {
-		t.Fatalf("main completion = %v/%v", side, accepted)
-	}
-	if f.Town.Chapter() != 40 || f.Town.progress.record(31) != nil || f.Town.Done(31) {
-		t.Fatal("expired side mission was retained or marked done")
-	}
-	s := f.townUI
-	before := f.Town.progress.projection()
-	if s.openOfferDialogue(TownTavern, TownOffer{Index: -1, Mission: 31, NPC: 22}, 22) || s.room != roomTavern {
-		t.Error("expired mission opened its stale request")
-	}
-	if f.Town.Done(31) || len(s.innQueue) != 0 || !reflect.DeepEqual(f.Town.progress.projection(), before) {
-		t.Fatal("suppressing an expired request changed its completion or current campaign state")
-	}
-}
-
-func TestTavernTalkPreservesLiveSentinelHistoricalAndMercenaryControls(t *testing.T) {
-	for _, control := range []string{"live_without_record", "zero_sentinel", "historical_kept", "mercenary"} {
+func TestTavernTalkPreservesLiveSentinelAndMercenaryControls(t *testing.T) {
+	for _, control := range []string{"live_without_record", "zero_sentinel", "mercenary"} {
 		t.Run(control, func(t *testing.T) {
 			f := tavernAvailabilityFrontEnd(t, false)
 			s := f.townUI
@@ -196,18 +76,7 @@ func TestTavernTalkPreservesLiveSentinelHistoricalAndMercenaryControls(t *testin
 				}
 				wantQueue = 1
 			case "zero_sentinel":
-				cell, wantPath, wantText = 2, "main/text/inn/npc/npc90m30.txt", "Town greeting."
-			case "historical_kept":
-				town := NewTown(f.Campaign.Value())
-				town.Arrive()
-				if mission, accepted := town.Take(TownTavern, 0); !accepted || mission != 31 {
-					t.Fatal("historical control did not accept mission 31")
-				}
-				town.addPermanentMercenaries([]int{3})
-				f.Town = town
-				if f.Town.progress != nil || f.Town.TavernRoster()[0].Index >= 0 {
-					t.Fatal("historical control lacks a kept speaker with nil progress")
-				}
+				cell, wantPath, wantText = 1, "main/text/inn/npc/npc90m30.txt", "Town greeting."
 			case "mercenary":
 				cell, wantPath, wantText = 0, "main/text/inn/mercenary/npc03.txt", "Mercenary dialogue unavailable: npc03"
 				f.Town.gold = 0

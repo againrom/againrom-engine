@@ -11,15 +11,15 @@ import (
 )
 
 type innProfile struct {
-	keepSpeakers, uniqueSpeakers, hideCompleted bool
-	tokenActors, identityActors, keyedActors    bool
-	disablePoorHire, squadHire                  bool
-	sectionText, joinOnOpen, applyTalk          bool
-	queueOffers                                 bool
-	leaveScene, soundBeforeTalk                 bool
-	hire                                        *hireProfile
-	hireTalkKey                                 string
-	rows                                        innRowProfile
+	liveOffers, uniqueSpeakers               bool
+	tokenActors, identityActors, keyedActors bool
+	disablePoorHire, squadHire               bool
+	sectionText, joinOnOpen, applyTalk       bool
+	queueOffers                              bool
+	leaveScene, soundBeforeTalk              bool
+	hire                                     *hireProfile
+	hireTalkKey                              string
+	rows                                     innRowProfile
 }
 
 // innRowProfile is how an inn page lists its rows: a Sleep row first, the
@@ -42,7 +42,7 @@ type innRowProfile struct {
 // chapter's rows are its talk seats only, one with nothing to say listed
 // and choosable, which is REG-SCN-064's zero arm.
 var hostInnProfiles = map[town.InnMode]*innProfile{
-	town.InnChapter: {keepSpeakers: true, hideCompleted: true,
+	town.InnChapter: {liveOffers: true,
 		tokenActors: true, disablePoorHire: true, squadHire: true, joinOnOpen: true, queueOffers: true, hire: &tavernHires,
 		rows: innRowProfile{talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
 			quiet: "the tavern is quiet - nobody here has work in this chapter"}},
@@ -252,11 +252,13 @@ func innTalkRows(rows []TownOffer) []innSeat {
 	return out
 }
 
-// innRoster projects talk options once; registry retention and key uniqueness
-// are independent policies. Neither policy changes the saved offer arrays.
+// innRoster projects talk options once, in the order of the live offer arrays:
+// a pair leaves them when the tavern is left with its mission queued, so the
+// next visit lists only the pairs they still hold. Key uniqueness is an
+// independent policy; neither changes the saved offer arrays.
 func innRoster(p innProfile, home *Town, options []innOffer) []innSeat {
 	var live []innSeat
-	if p.keepSpeakers {
+	if p.liveOffers {
 		live = innTalkRows(home.Offers(TownTavern))
 	} else {
 		for _, o := range options {
@@ -264,29 +266,6 @@ func innRoster(p innProfile, home *Town, options []innOffer) []innSeat {
 				live = append(live, innSeat{word: o})
 			}
 		}
-	}
-	if p.keepSpeakers && home.Open() {
-		forms := home.camp.chapterForms(home.ChapterData().Mission)
-		if home.progress == nil {
-			forms = forms[:1]
-		}
-		var first, whole []innSeat
-		for i, registry := range forms {
-			out, ok := innRegistry(home, registry, live)
-			if len(forms) == 1 || ok && innKeptAccepted(home, out) {
-				return out
-			}
-			if i == 0 {
-				first = out
-			}
-			if ok && whole == nil {
-				whole = out
-			}
-		}
-		if whole != nil {
-			return whole
-		}
-		return first
 	}
 	if !p.uniqueSpeakers {
 		return live
@@ -302,47 +281,6 @@ func innRoster(p innProfile, home *Town, options []innOffer) []innSeat {
 	return out
 }
 
-func innRegistry(home *Town, registry Chapter, live []innSeat) ([]innSeat, bool) {
-	rows := min(len(registry.Inn), len(registry.InnNPC))
-	out := make([]innSeat, 0, max(rows, len(live)))
-	next, sub := 0, true
-	for i := 0; i < rows; i++ {
-		npc, mission := registry.InnNPC[i], registry.Inn[i]
-		if !home.tavernHere(npc, mission) || !home.shows(TownTavern, npc, mission) {
-			continue
-		}
-		found := -1
-		for j := next; j < len(live); j++ {
-			if live[j].word.npc == npc && live[j].word.topic == mission {
-				found = j
-				break
-			}
-		}
-		if found >= 0 {
-			sub = sub && found == next
-			out = append(out, live[next:found+1]...)
-			next = found + 1
-		} else if mission > 0 {
-			out = append(out, innSeat{word: innOffer{topic: mission, npc: npc}, index: -1 - i})
-		}
-	}
-	return append(out, live[next:]...), sub && next == len(live)
-}
-
-func innKeptAccepted(home *Town, seats []innSeat) bool {
-	for _, s := range seats {
-		o := s.offer()
-		if o.Index < 0 && home.progress.record(o.Mission) == nil && !home.available[o.Mission] && !home.Done(o.Mission) {
-			return false
-		}
-	}
-	return true
-}
-
-func innCanTalk(home *Town, offer TownOffer) bool {
-	return offer.Index >= 0 || offer.Mission <= 0 || home == nil || home.progress == nil || home.progress.record(offer.Mission) != nil
-}
-
 // innSeats lists hires and talkers.
 func innSeats(p innProfile, home *Town, options, hires []innOffer) ([]innSeat, int) {
 	var out []innSeat
@@ -351,11 +289,6 @@ func innSeats(p innProfile, home *Town, options, hires []innOffer) ([]innSeat, i
 	}
 	n := len(out)
 	for _, s := range innRoster(p, home, options) {
-		o := s.offer()
-		if p.hideCompleted && !innCanTalk(home, o) && home.Done(o.Mission) && o.Mission > 0 &&
-			!containsMission(home.camp.Main, o.Mission) && (containsMission(home.camp.Side, o.Mission) || containsMission(home.camp.Offered, o.Mission)) {
-			continue
-		}
 		out = append(out, s)
 	}
 	return out, n
@@ -450,7 +383,7 @@ func innButtons(p innProfile, home *Town, seat *innSeat, sleep bool) [4]bool {
 	buttons := [4]bool{sleep, false, false, true}
 	if seat != nil {
 		buttons[innHire] = seat.hire() && (!p.disablePoorHire || seat.word.high || seat.word.affordable)
-		buttons[innTalk] = seat.hire() || !p.keepSpeakers || innCanTalk(home, seat.offer())
+		buttons[innTalk] = true
 	}
 	return buttons
 }
@@ -623,9 +556,6 @@ type innTalkRequest struct {
 // startInnTalk opens one cursor and applies the profile's quest timing.
 // File and section sources retain their distinct missing-text policies.
 func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownAction, bool) {
-	if !req.plain && p.keepSpeakers && req.building == TownTavern && req.candidate == 0 && !innCanTalk(t.sess.Town, req.offer) {
-		return ui.TownAction{}, false
-	}
 	if !req.plain && p.joinOnOpen && req.building == TownTavern && req.candidate == 0 && t.sess.joinAtTalk(t.in.townInstall(), req.offer.NPC) {
 		t.composeShopFaces()
 	}

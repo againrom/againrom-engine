@@ -61,8 +61,8 @@ func hearTavernSpeaker(t *testing.T, app *ui.App, s *townScreen, speaker TownOff
 
 // hearTavernSpeakerTwice hears one speaker twice inside one tavern visit. The
 // mission is queued and is at the gates only once the visit ends by Escape; the
-// second press queues another hearing, and hearing the speaker again in the next
-// visit hands over nothing.
+// second press queues another hearing, and the next visit lists the speaker no
+// more.
 func hearTavernSpeakerTwice(t *testing.T, app *ui.App, f *FrontEnd, s *townScreen, speaker TownOffer) {
 	t.Helper()
 	gold := f.Town.Gold()
@@ -82,9 +82,11 @@ func hearTavernSpeakerTwice(t *testing.T, app *ui.App, f *FrontEnd, s *townScree
 	if err := app.HeadlessActivate("TAVERN"); err != nil {
 		t.Fatal(err)
 	}
-	hearTavernSpeaker(t, app, s, speaker)
+	if slices.Contains(f.Town.TavernRoster(), speaker) || slices.ContainsFunc(s.tavernVisibleOffers(), func(o TownOffer) bool { return o.NPC == speaker.NPC && o.Mission == speaker.Mission }) {
+		t.Fatalf("the next visit still lists npc%d with mission %d", speaker.NPC, speaker.Mission)
+	}
 	if got := f.Town.Available(); !reflect.DeepEqual(got, gates) || len(s.innQueue) != 0 {
-		t.Fatalf("hearing the kept speaker changed the gates from %v to %v or queued %v", gates, got, s.innQueue)
+		t.Fatalf("the next visit changed the gates from %v to %v or queued %v", gates, got, s.innQueue)
 	}
 	t.Logf("npc%d handed over mission %d when the visit ended; gates %v; purse %d", speaker.NPC, speaker.Mission, f.Town.Available(), f.Town.Gold())
 	if f.Town.Gold() != gold {
@@ -92,28 +94,24 @@ func hearTavernSpeakerTwice(t *testing.T, app *ui.App, f *FrontEnd, s *townScree
 	}
 }
 
-// hearKeptTavernSpeakerTwice hears a speaker whose pair a loaded SAV already
-// lacks, twice: each press opens his conversation and the gates and the purse
-// stay what the load left.
-func hearKeptTavernSpeakerTwice(t *testing.T, app *ui.App, f *FrontEnd, s *townScreen, speaker TownOffer) {
+// checkSpeakerAbsent checks that a speaker whose pair a loaded SAV already
+// lacks is not in the roster, and that the gates and the purse are what the load
+// left.
+func checkSpeakerAbsent(t *testing.T, f *FrontEnd, s *townScreen, speaker TownOffer) {
 	t.Helper()
-	gates, gold := f.Town.Available(), f.Town.Gold()
-	if !containsMission(gates, speaker.Mission) {
-		t.Fatalf("the loaded game has %v at the gates, want mission %d", gates, speaker.Mission)
+	if !containsMission(f.Town.Available(), speaker.Mission) {
+		t.Fatalf("the loaded game has %v at the gates, want mission %d", f.Town.Available(), speaker.Mission)
 	}
-	for press := 1; press <= 2; press++ {
-		hearTavernSpeaker(t, app, s, speaker)
-		if got := f.Town.Available(); !reflect.DeepEqual(got, gates) || len(s.innQueue) != 0 || f.Town.Gold() != gold {
-			t.Fatalf("press %d on the kept speaker: gates %v, queued %v, purse %d; want %v, nothing queued and %d", press, got, s.innQueue, f.Town.Gold(), gates, gold)
-		}
+	if slices.ContainsFunc(s.tavernVisibleOffers(), func(o TownOffer) bool { return o.NPC == speaker.NPC && o.Mission == speaker.Mission }) {
+		t.Fatalf("the loaded tavern lists npc%d with mission %d", speaker.NPC, speaker.Mission)
 	}
 }
 
-// A tavern speaker who handed a mission over stays in the roster, and a second
-// press opens the same conversation again, through App input on the installed
-// first town: in the game the speaker was heard in, and in the game a SAV
-// reloads, where the pair is already gone from the campaign arrays.
-func TestReleaseTavernSpeakerStaysAndRepeats(t *testing.T) {
+// A tavern speaker who handed a mission over can be heard again until the
+// tavern is left and is gone at the next visit, through App input on the
+// installed first town: in the game the speaker was heard in, and in the game a
+// SAV reloads, where the pair is already gone from the campaign arrays.
+func TestReleaseTavernSpeakerRepeatsUntilTheTavernIsLeft(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
 	f.Carried = f.NextParty()
@@ -159,8 +157,8 @@ func TestReleaseTavernSpeakerStaysAndRepeats(t *testing.T) {
 		t.Fatalf("the SAV still holds the pair of npc%d, mission %d", speaker.NPC, speaker.Mission)
 	}
 	arrays := [2][]int{slices.Clone(g.Town.progress.innNPC), slices.Clone(g.Town.progress.innMission)}
-	hearKeptTavernSpeakerTwice(t, app, g, s, speaker)
+	checkSpeakerAbsent(t, g, s, speaker)
 	if got := [2][]int{g.Town.progress.innNPC, g.Town.progress.innMission}; !reflect.DeepEqual(got, arrays) {
-		t.Fatalf("hearing the speaker again changed the campaign arrays from %v to %v", arrays, got)
+		t.Fatalf("listing the tavern changed the campaign arrays from %v to %v", arrays, got)
 	}
 }

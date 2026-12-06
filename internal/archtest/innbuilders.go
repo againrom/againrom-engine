@@ -12,8 +12,8 @@ import (
 const innBuilderFile = "pkg/game/inn.go"
 
 var innBuilders = map[string]string{
-	"innRoster": "talker roster", "innRegistry": "talker roster", "innKeptAccepted": "talker roster",
-	"innSeats": "seat list", "innActor": "selected NPC", "platoonTalkObject": "selected NPC",
+	"innRoster": "talker roster",
+	"innSeats":  "seat list", "innActor": "selected NPC", "platoonTalkObject": "selected NPC",
 	"innButtons": "seat dispatch", "innAction": "seat dispatch", "innControl": "seat dispatch",
 	"startInnTalk": "talk start",
 }

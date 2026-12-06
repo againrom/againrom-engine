@@ -41,7 +41,7 @@ const (
 )
 
 // tavernCandidateKey survives list compaction: mission offers use their
-// chapter-local offer index (a kept speaker its negative one) and mercenaries
+// chapter-local offer index and mercenaries
 // use their researched type id.
 type tavernCandidateKey struct {
 	kind tavernCandidateKind
@@ -57,7 +57,7 @@ type tavernCandidate struct {
 }
 
 // tavernCandidates puts mercenary cells before visible talk-only cells.
-// Talkers keep their registry order, including kept speakers (DIV-1529, DIV-2170).
+// Talkers keep the order of the live offer arrays.
 func (t *townScreen) tavernCandidates() []tavernCandidate {
 	mercenaries := map[int]TavernOffer{}
 	for _, o := range t.tavernMercenaries() {

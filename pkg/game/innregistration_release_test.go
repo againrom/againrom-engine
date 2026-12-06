@@ -220,22 +220,13 @@ func TestReleaseInnRegistrationSAVAndNextAction(t *testing.T) {
 						t.Fatal("next city action did not remove remaining identity", got)
 					}
 				} else {
-					keptIndex := 0
-					found := false
 					for _, candidate := range gs.tavernCandidates() {
-						if candidate.offer.Mission == main && candidate.offer.Index < 0 {
-							keptIndex, found = candidate.offer.Index, true
-							break
+						if candidate.offer.Mission == main {
+							t.Fatal("accepted speaker is listed again", main, candidate.offer)
 						}
 					}
-					if !found {
-						t.Fatal("kept speaker missing", main)
-					}
-					for n := 0; n < 2; n++ {
-						hearInnOfferIndex(t, gapp, gs, main, keptIndex)
-					}
 					if len(gs.innQueue) != 0 || !reflect.DeepEqual(g.Town.Offers(TownTavern), want) {
-						t.Fatal("kept speaker changed paired offers or queued registration")
+						t.Fatal("the tavern changed paired offers or queued registration")
 					}
 				}
 				if g.Town.Gold() != gold {

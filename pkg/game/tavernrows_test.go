@@ -89,8 +89,8 @@ func TestTavernLayerAddsChangesAndSwitchesOff(t *testing.T) {
 	if m, ok := tw.Take(TownTavern, 2); !ok || m != 31 || !slices.Contains(tw.Available(), 31) {
 		t.Fatalf("the mod quest: took %d %v, available %v", m, ok, tw.Available())
 	}
-	if got := tw.TavernRoster(); len(got) != 3 || got[2].Index >= 0 || got[2].NPC != 52 {
-		t.Fatalf("the roster keeps the mod quest's speaker: %+v", got)
+	if got := tw.TavernRoster(); len(got) != 2 || got[1].NPC != 41 {
+		t.Fatalf("the roster lists the mod quest's speaker after its acceptance: %+v", got)
 	}
 }
 

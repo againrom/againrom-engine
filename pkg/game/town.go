@@ -70,9 +70,6 @@ type offerRef struct {
 // original's zero arm speaks a line and queues nothing. So a zero here is a
 // row that is shown, can be spoken to, and yields no mission — not a row that
 // is missing.
-//
-// Index is negative only for a kept speaker (TavernRoster), which is not an
-// offer and is never taken.
 type TownOffer struct {
 	Index   int
 	Mission int

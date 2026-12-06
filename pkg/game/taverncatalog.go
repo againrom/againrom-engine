@@ -69,17 +69,6 @@ func (t *Town) shows(b TownBuilding, npc, mission int) bool {
 	return !ok || innState{every: true, stage: n, won: t.Done, globals: t.camp.Towns.globalsOver(t.globals)}.admits(r)
 }
 
-// chapterForms are chapter n's merged pairs, then the scenario's when a
-// layer changes them.
-func (c Campaign) chapterForms(n int) []Chapter {
-	merged := c.chapter(n)
-	base := c.Chapters[n]
-	if slices.Equal(merged.InnNPC, base.InnNPC) && slices.Equal(merged.Inn, base.Inn) {
-		return []Chapter{merged}
-	}
-	return []Chapter{merged, base}
-}
-
 func (b *townBook) offerTable() town.OfferTable {
 	if c := b.entries(); c != nil && c.OfferTable != "" {
 		return c.OfferTable
