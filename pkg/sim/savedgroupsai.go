@@ -381,11 +381,15 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 					o.Raw[8] = 0xb
 				}
 			}
-		} else if order == orderStandGround && human && !underCommand(w.entities[i]) {
-			// A participant's member idles with the pending order 0, not the idle
-			// turn (AI-349, AI-353). A member walking to a cell it was sent to
-			// keeps its walk, as in a native group's decision (aiGroups).
-			w.standDown(i)
+		} else if (order == orderStandGround || order == orderSwarm2 && w.healArmRules(w.entities[i])) && human && !underCommand(w.entities[i]) {
+			// A participant's member takes the one heal arm, else the pending
+			// order 0, not the idle turn (AI-349, AI-353, AI-1113); order 3 stands it,
+			// order 5 stores nothing more. The word stays 0 under a heal: the
+			// cast's own writer projects it. A member walking to a cell it was
+			// sent to keeps its walk, as in a native group's decision (aiGroups).
+			if !(w.healArmRules(w.entities[i]) && w.idleHealArm(i)) && order == orderStandGround {
+				w.standDown(i)
+			}
 			if o != nil {
 				o.Raw[8] = 0
 			}

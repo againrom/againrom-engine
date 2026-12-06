@@ -2524,6 +2524,22 @@ func (w *World) affordsAutoHeal(ci int, rule SpellRule) bool {
 	return int64(e.Mana)-int64(rule.ManaCost) >= reserve
 }
 
+// autoCastRule orders rule at its chosen target and reports whether it did.
+func (w *World) autoCastRule(ci int, rule SpellRule) bool {
+	target, found := w.autoCastTarget(ci, rule)
+	return found && w.castOrder(ci, Cast(w.entities[ci].ID, target, SpellID(rule.ID)))
+}
+
+// idleHealArm is a mage's unarmed heal at the idle choice's patient, the one
+// arm the idle sweep and a participant's group pass reach (MAGIC-320).
+func (w *World) idleHealArm(ci int) bool {
+	if !isMage(w.entities[ci]) {
+		return false
+	}
+	heal, ok := w.unarmedHeal(ci)
+	return ok && w.autoCastRule(ci, heal)
+}
+
 // autoCast is one unbidden attempt. It chooses a target and then reaches
 // castSpell — THE SAME ROUTINE A KindCast COMMAND REACHES — so an
 // autocast can do nothing a player could not have ordered by hand, and the
@@ -2544,11 +2560,7 @@ func (w *World) autoCast(ci int) {
 		order = nil
 	}
 	for _, rule := range order {
-		target, found := w.autoCastTarget(ci, rule)
-		if !found {
-			continue
-		}
-		if w.castOrder(ci, Cast(w.entities[ci].ID, target, SpellID(rule.ID))) {
+		if w.autoCastRule(ci, rule) {
 			return
 		}
 	}

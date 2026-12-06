@@ -234,15 +234,22 @@ func (w *World) supportCast(ci int) {
 	}
 	pick := supportPicks[policy.pick]
 	candidates := pick.candidates(w, ci, s, healRule, policy)
-	for _, ti := range candidates {
-		if t := w.entities[ti]; t.MaxHP > 0 && t.HP/t.MaxHP < 1 {
-			if w.autoCastAt(ci, ti, heal, false, policy.freeHeal) {
-				return
-			}
-			break
-		}
+	if ti, ok := w.firstHurt(candidates); ok && w.autoCastAt(ci, ti, heal, false, policy.freeHeal) {
+		return
 	}
 	pick.finish(w, ci, s, candidates, policy)
+}
+
+// firstHurt is the heal arms' patient past the caster: the first candidate
+// in list order whose integer health quotient is below 1 and that has a
+// health system (AI-785, AI-789, MAGIC-485).
+func (w *World) firstHurt(candidates []int) (int, bool) {
+	for _, ti := range candidates {
+		if t := w.entities[ti]; t.MaxHP > 0 && t.HP/t.MaxHP < 1 {
+			return ti, true
+		}
+	}
+	return -1, false
 }
 
 // supportPickRule selects how support past Heal chooses its target: every

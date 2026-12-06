@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] A healer in your group on Hold Position or on an attack move with no enemy of its own to fight now heals as an idle healer does: itself when hurt, else the unit idle healing ranks first (own side, then allies and neutrals, nearest first), and otherwise stands idle.
 - [ROM1] A spellcasting creature that picks a new spell while it is still winding up a cast now finishes that cast and then casts the new pick, and a pick made while it rests after a cast is cast once the rest ends instead of being forgotten; a save made at such a moment keeps both.
 - [ROM1] A save made while the party is out on the world map now records that it is away from the town, and loading a save puts the party on the town or on the chosen mission's spot as the original does; a map marker loaded from a save shows the picture the save names.
 - [ROM1] A caster told to cast at a far unit now chases that unit until it is in reach, and a creature casting at a far spot walks to that spot instead of toward the enemy it picked; both keep doing so after a save and a load.

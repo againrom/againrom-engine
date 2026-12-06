@@ -69,9 +69,15 @@ func (w *World) SetAutoHealing(player uint32, value int32) bool {
 }
 
 func (w *World) globalHealAllowed(ci int) bool {
+	_, present := w.AutoHealing(w.entities[ci].Owner)
+	return present && w.healArmMana(ci)
+}
+
+// healArmMana is the heal arm's own gate: a book, a nonzero mana word and
+// mana above the floor word.
+func (w *World) healArmMana(ci int) bool {
 	e := w.entities[ci]
-	_, present := w.AutoHealing(e.Owner)
-	if !present || e.KnownSpells == 0 || int16(e.Mana) == 0 {
+	if e.KnownSpells == 0 || int16(e.Mana) == 0 {
 		return false
 	}
 	if s := e.ActorLoad.Source; s.Class != 0 && !s.HasSpellbook {
