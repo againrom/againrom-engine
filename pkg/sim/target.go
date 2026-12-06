@@ -69,7 +69,7 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 	books, walkers := w.bookCasts[:0], []EntityID(nil)
 	for _, cast := range w.bookCasts {
 		// A lost target ends the wind-up aimed at it, or else the order.
-		f := ActorCast{Target: cast.Target, Spell: cast.Spell, AtCell: cast.AtCell}
+		f := cast.order()
 		if cast.Phase == bookCharging {
 			f = cast.flight()
 		}

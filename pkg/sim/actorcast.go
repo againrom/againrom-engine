@@ -17,35 +17,43 @@ type ActorCast struct {
 	AtCell bool
 }
 
+// OrderCast is how an order's operands become the actor's cast: the one
+// conversion every site uses. A cast at a cell holds no target actor, and the
+// cell keeps the order's own width; a record that stores the cell in a byte
+// narrows it at its own wire.
+func OrderCast(target EntityID, x, y int32, spell uint16, atCell bool) ActorCast {
+	if atCell {
+		target = 0
+	}
+	return ActorCast{Target: target, X: x, Y: y, Spell: spell, AtCell: atCell}
+}
+
+// order is the cast the order of record c asks for.
+func (c bookCast) order() ActorCast {
+	return OrderCast(c.Target, c.X, c.Y, c.Spell, c.AtCell)
+}
+
 // flight is the cast in flight of record c: the operands the actor holds
 // since a draw rewrote the order, or the order's own operands when none did.
 func (c bookCast) flight() ActorCast {
 	if c.HoldsFlight {
 		return c.Flight
 	}
-	return ActorCast{Target: c.Target, X: c.X, Y: c.Y, Spell: c.Spell, AtCell: c.AtCell}
+	return c.order()
 }
 
 // holdFlight keeps the actor's operands apart before a write to the order.
-// An approach has installed nothing, so it holds none. A cast at a cell
-// holds no target actor.
+// An approach has installed nothing, so it holds none.
 func (c *bookCast) holdFlight() {
 	if c.Phase != bookApproach && !c.HoldsFlight {
 		c.Flight, c.HoldsFlight = c.flight(), true
-		if c.Flight.AtCell {
-			c.Flight.Target = 0
-		}
 	}
 }
 
 // settleFlight lets a held cast in flight that names the order's operands
 // follow the order again, so the actor fields alone restore it.
 func (c *bookCast) settleFlight() {
-	order := ActorCast{Target: c.Target, X: c.X, Y: c.Y, Spell: c.Spell, AtCell: c.AtCell}
-	if order.AtCell {
-		order.Target = 0
-	}
-	if c.HoldsFlight && c.Flight == order {
+	if c.HoldsFlight && c.Flight == c.order() {
 		c.installFlight()
 	}
 }

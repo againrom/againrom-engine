@@ -140,3 +140,30 @@ func TestAHitDuringAOneShotRecoveryIsCastAfterTheRecovery(t *testing.T) {
 	}
 	t.Fatal("the drawn cast never released")
 }
+
+// A cast at a cell holds no target actor, whatever the order names, and the
+// cell keeps its full width. An order at a unit keeps its target.
+func TestOrderCastAtCellRuleAndWidth(t *testing.T) {
+	got := OrderCast(7, 300, -2, 5, true)
+	if want := (ActorCast{X: 300, Y: -2, Spell: 5, AtCell: true}); got != want {
+		t.Fatalf("at a cell: %+v, want %+v", got, want)
+	}
+	got = OrderCast(7, 300, 2, 5, false)
+	if want := (ActorCast{Target: 7, X: 300, Y: 2, Spell: 5}); got != want {
+		t.Fatalf("at a unit: %+v, want %+v", got, want)
+	}
+}
+
+// The cast in flight of a cast at a cell that holds no flight is the same
+// cast a held one gives: no target actor, the byte cell untouched.
+func TestFlightOfCellCastWithoutHeldFlightHoldsNoTarget(t *testing.T) {
+	c := bookCast{Caster: 1, Target: 9, Spell: 3, X: 200, Y: 17, AtCell: true}
+	free := c.flight()
+	c.holdFlight()
+	if !c.HoldsFlight {
+		t.Fatal("no flight held")
+	}
+	if free != c.flight() || free.Target != 0 || free.X != 200 || free.Y != 17 {
+		t.Fatalf("free %+v, held %+v", free, c.flight())
+	}
+}

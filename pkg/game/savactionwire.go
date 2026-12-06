@@ -266,7 +266,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 	}
 	for _, c := range actions.Books {
 		caster, _ := w.Entity(c.Caster)
-		f := sim.ActorCast{Target: c.Target, X: c.X, Y: c.Y, Spell: c.Spell, AtCell: c.AtCell}
+		f := sim.OrderCast(c.Target, c.X, c.Y, c.Spell, c.AtCell)
 		if c.Flight != nil {
 			f = *c.Flight
 		}
@@ -329,7 +329,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		if c.Started {
 			phase = 1
 		}
-		f := sim.ActorCast{Target: c.Target, X: c.X, Y: c.Y, Spell: id, AtCell: c.AtCell}
+		f := sim.OrderCast(c.Target, c.X, c.Y, id, c.AtCell)
 		if err := write(c.Caster, c.Target, c.AtCell, c.X, c.Y, id, f, c.Remaining, phase, 0, false, false, false); err != nil {
 			return err
 		}
@@ -386,10 +386,9 @@ func readCurrentCastFlights(state *SnapshotSAVDocument, a *currentActionData) er
 				break
 			}
 		}
-		order := sim.ActorCast{Target: c.Target, X: int32(uint8(c.X)), Y: int32(uint8(c.Y)), Spell: c.Spell, AtCell: c.AtCell}
-		if c.AtCell {
-			order.Target = 0
-		}
+		// The record keeps the cell in a byte, so the order is narrowed to it here.
+		order := sim.OrderCast(c.Target, c.X, c.Y, c.Spell, c.AtCell)
+		order.X, order.Y = int32(uint8(order.X)), int32(uint8(order.Y))
 		if f.Spell == 0 || f == order {
 			continue
 		}
