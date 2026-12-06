@@ -16,8 +16,9 @@ const (
 )
 
 // The three destinations of the damage-routing slot this contract models, and
-// the two it refuses. Arms 1 and 2 write a DIFFERENT field pair — a second and
-// third damage record nothing here reads — so an entry carrying either is
+// the two others. Arm 1 writes the second blow pair, which the definition
+// carries and a game that reads it applies (UnitDef.SecondPairRow); arm 2
+// writes a third damage record nothing here reads, so an entry carrying it is
 // refused by name rather than silently given no damage: unexercised on both
 // shipped roots, so the cost is measured, and loudly wrong beats quietly wrong.
 const (
@@ -106,6 +107,11 @@ type UnitDef struct {
 	// Flame Thrower reaches this triple through the ordinary weapon fold.
 	SecondaryDamage SecondaryDamage
 	AlwaysHits      bool
+	// SecondBase and SecondSpread are the second blow pair a row of attack
+	// kind 1 stores as the low bytes of its minimum and of maximum minus
+	// minimum; SecondPairRow marks that row.
+	SecondBase, SecondSpread uint8
+	SecondPairRow            bool
 	// DamageUnstored: selector 4 or above stores no pair (UNIT-176).
 	DamageUnstored bool
 
@@ -329,7 +335,12 @@ func NewUnitDef(name string, params []int32) (UnitDef, error) {
 		case 13:
 			c.store(&selector)
 			switch {
-			case selector == damageArmSecondPair, selector == damageArmThirdPair:
+			case selector == damageArmSecondPair:
+				// The pair belongs to the second blow pair; the primary pair
+				// stays at the constructor's values (R2-ENGINE-2920).
+				d.SecondBase, d.SecondSpread = uint8(dmgMin), uint8(dmgMax-dmgMin)
+				d.SecondPairRow = true
+			case selector == damageArmThirdPair:
 				return UnitDef{}, fmt.Errorf(
 					"data: unit definition %q: damage selector %d routes to a field pair this contract does not model",
 					name, selector)
@@ -423,6 +434,8 @@ func (d UnitDef) Combat() Combat {
 		DamageBase:       d.DamageBase,
 		DamageSpread:     d.DamageSpread,
 		SecondaryDamage:  d.SecondaryDamage,
+		SecondBase:       d.SecondBase,
+		SecondSpread:     d.SecondSpread,
 		ToHit:            d.ToHit,
 		Defence:          d.Defence,
 		Absorption:       d.Absorption,

@@ -57,7 +57,7 @@ func storedStat(v int32, override uint8) int32 {
 // withTailWords applies the stores that follow the derivation to the actor
 // definition of placement u, resolved on arm. An NPC-arm placement keeps its
 // derived defence, absorption, skills and protections (DIV-3580).
-func withTailWords(d sim.ActorDefinition, u alm.Unit, arm Arm) sim.ActorDefinition {
+func withTailWords(d sim.ActorDefinition, u alm.Unit, arm Arm, r *CreatureDifficulty) sim.ActorDefinition {
 	if u.HasCurrentHP {
 		d.HP = int32(u.CurrentHP)
 	}
@@ -92,10 +92,10 @@ func withTailWords(d sim.ActorDefinition, u alm.Unit, arm Arm) sim.ActorDefiniti
 	if arm == ArmNPC {
 		return d
 	}
-	if t.Defence != 0 {
+	if t.Defence != 0 && !r.RowWordStats {
 		d.Defence = int32(t.Defence)
 	}
-	if t.Absorption != 0 {
+	if t.Absorption != 0 && !r.RowWordStats {
 		d.Absorption = int32(t.Absorption)
 	}
 	for i, v := range t.Skill {

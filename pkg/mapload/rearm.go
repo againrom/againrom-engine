@@ -90,7 +90,7 @@ func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Pr
 			if err != nil {
 				return nil, false
 			}
-			definition := withTailWords(b.actorDefinition(t), p.Placement, Resolve(p.Placement, t).Arm)
+			definition := withTailWords(b.actorDefinition(t), p.Placement, Resolve(p.Placement, t).Arm, t.creatureDifficulty())
 			definition.NativeTraining = sim.NativeTraining{Present: true, Levels: h.Skill}
 			if p.HealthDelta != 0 {
 				definition.HP = min(definition.MaxHP, definition.HP+p.HealthDelta)

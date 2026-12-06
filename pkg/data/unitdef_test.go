@@ -270,7 +270,20 @@ func TestTheDamageSelectorRoutesAndRefuses(t *testing.T) {
 		})
 	}
 
-	for _, selector := range []int32{1, 2} {
+	// Arm 1 stores the low bytes of the minimum and of the spread in the
+	// second blow pair and leaves the primary pair at the constructor's
+	// values (R2-ENGINE-2920).
+	t.Run("arm 1 fills the second pair", func(t *testing.T) {
+		d, err := NewUnitDef("Beast", row(1))
+		if err != nil {
+			t.Fatalf("NewUnitDef: %v", err)
+		}
+		if !d.SecondPairRow || d.SecondBase != 40 || d.SecondSpread != 30 || d.DamageBase != 0 || d.DamageSpread != 0 {
+			t.Errorf("arm 1 gave %+v, want second pair (40, 30) and a primary pair of zero", d)
+		}
+	})
+
+	for _, selector := range []int32{2} {
 		t.Run(fmt.Sprintf("arm %d is refused", selector), func(t *testing.T) {
 			d, err := NewUnitDef("Beast", row(selector))
 			if err == nil {

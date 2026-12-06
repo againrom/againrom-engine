@@ -62,6 +62,24 @@ func TestOwnedStockGoldIsTheUnitsPurse(t *testing.T) {
 	}
 }
 
+// The second game's owned record gold reaches no purse, so neither the unit
+// nor its death sack carries it (R2-ENGINE-2912).
+func TestSecondGameOwnedStockGoldReachesNoPurse(t *testing.T) {
+	table := wearTable([]string{"Sword"}, wearWeapons(), wearShields(), wearArmors())
+	table.CreatureDifficulty = mapload.SecondGameCreatureDifficulty
+	m := humanMap()
+	m.Units[0].UnitID = 7
+	m.FormatVersion, m.Meta.Word2C = 990, 1
+	m.LootSection = alm.LootSection{Body: llHead(0, 7, 0, 0, 250)}
+	w, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := w.Entities()[0].Purse; got != 0 {
+		t.Fatalf("purse %d, want 0", got)
+	}
+}
+
 // Goods of a unit number two placements hold go whole to the later placement
 // (ITEM-270, R2-ENGINE-2345).
 func TestOwnedStockOfARepeatedUnitNumberGoesToTheLaterUnit(t *testing.T) {

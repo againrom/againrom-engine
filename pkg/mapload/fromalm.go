@@ -309,7 +309,7 @@ func FromALMRoster(m *alm.Map, t *Table, diff Difficulty) (*sim.World, map[sim.E
 	// The gold of a unit's own sack is its purse (DIV-4946).
 	purses := make(map[sim.EntityID]uint32)
 	for _, stock := range authoredStock {
-		if stock.gold != 0 {
+		if stock.gold != 0 && !t.creatureDifficulty().OwnedGoldUnread {
 			purses[stock.id] = stock.gold
 		}
 	}
@@ -340,7 +340,7 @@ func FromALMRoster(m *alm.Map, t *Table, diff Difficulty) (*sim.World, map[sim.E
 		// hold whether or not the placement resolved. UNIT-PLACE-034: the
 		// tail's words and bytes after the derivation, an authored current
 		// health signed and verbatim; difficulty scales only the maximum.
-		def := withTailWords(b.actorDefinition(t), u, Resolve(u, t).Arm)
+		def := withTailWords(b.actorDefinition(t), u, Resolve(u, t).Arm, t.creatureDifficulty())
 		if member, ok := roster[sim.EntityID(i)]; ok {
 			def.NativeTraining = sim.NativeTraining{Present: true, Levels: member.Hero.Skill}
 		}

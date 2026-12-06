@@ -170,6 +170,20 @@ func (w *World) chargeTicks(e Entity) int64 {
 	return chargeCeiling(e)
 }
 
+// windUpTicks is the count a physical swing loads: the charge and the flight
+// term, and where the build stores the sum as one byte (blowRule.windUpByte)
+// its low byte, which waits 256 steps at 0.
+func (w *World) windUpTicks(e Entity, flight int64) int64 {
+	n := w.chargeTicks(e) + flight
+	if !w.game.blow.windUpByte {
+		return n
+	}
+	if n &= 0xff; n == 0 {
+		return chargeZeroTicks
+	}
+	return n
+}
+
 // chargeCeiling is the longest charge e can load: its own number, 256 for
 // zero, and ONE below zero. attackFault bounds a stored countdown by it,
 // since a decoded entity carries no game.
@@ -650,13 +664,19 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		if s, ok := w.attackStructure(*e); ok {
 			position, closed, valid = structurePosition(s), InStructureReach(*e, s), true
 			flight = rangedExtraDistance(structureStrikeDistance(*e, s))
+			if w.game.blow.ownerlessNoFlight && s.Owner == 0 {
+				flight = 0
+			}
 		}
 	} else {
 		ti = indexOfEntity(w.entities, e.AttackTarget)
 		// A loaded order on a vetoed victim ends here.
-		if ti >= 0 && w.entities[ti].OrdinaryTargetable() && !w.entities[ti].OffMap && !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti) {
+		if ti >= 0 && (w.entities[ti].OrdinaryTargetable() || w.windUpLandsOnBody(*e)) && !w.entities[ti].OffMap && !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti) {
 			position, closed, valid = w.entities[ti], w.closedOn(i, ti), true
 			flight = rangedExtra(*e, position)
+			if w.game.blow.ownerlessNoFlight && position.Owner == 0 {
+				flight = 0
+			}
 		}
 	}
 	if !valid {
@@ -743,7 +763,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 			e.AttackCountdown = int32(w.chargeTicks(*e))
 		} else {
 			e.AttackPhase = AttackCharging
-			e.AttackCountdown = int32(w.chargeTicks(*e) + flight)
+			e.AttackCountdown = int32(w.windUpTicks(*e, flight))
 		}
 		// The load turn pays no decrement; the first one comes with the next
 		// update (AI-982, R2-ENGINE-2193).
@@ -785,6 +805,9 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		}
 	}
 	e = &w.entities[i]
+	if !structure && !casting {
+		w.endAttackOnBody(i, ti)
+	}
 	// Crossing the target to -10 clears this attack at the damage site. Do not
 	// consume recovery jitter or restore a phase after that canonical clear.
 	if !e.HasAttackTarget {
@@ -875,7 +898,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 // as advanceAttack already hands it to releaseWeaponSpell.
 func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	a, t := &w.entities[ai], &w.entities[ti]
-	if !w.blowInReach(*a, *t) || t.MaxHP <= 0 {
+	if !w.blowInReach(*a, *t) || t.MaxHP == 0 || t.MaxHP < 0 && !w.game.blow.negativeMaxBlows {
 		return
 	}
 
@@ -1009,6 +1032,20 @@ type blowRule struct {
 	// riderPastCutoff: a weapon rider row that applies without a living hit
 	// still fires when the blow left the target at -10 or below (MAGIC-475).
 	riderPastCutoff bool
+	// negativeMaxBlows: a blow lands on a target whose maximum health is
+	// below zero and pays the award of the unguarded division
+	// (R2-ENGINE-2913).
+	negativeMaxBlows bool
+	// landsOnBody: a swing already counting down lands on a body another
+	// fighter took to -10, subtracting its damage with no award
+	// (R2-ENGINE-2911).
+	landsOnBody bool
+	// windUpByte: the swing's count is the low byte of the charge byte plus
+	// the flight term, and a stored 0 waits 256 steps (R2-ENGINE-2918).
+	windUpByte bool
+	// ownerlessNoFlight: a target whose owner is 0 adds no flight term
+	// (R2-ENGINE-2919).
+	ownerlessNoFlight bool
 	// poisonTickNoReaction: a continuing Poison tick pays its caster but
 	// runs no blow reaction on the victim (R2-ENGINE-2870).
 	poisonTickNoReaction bool
@@ -1035,7 +1072,8 @@ var zeroSpreadRules = [...]zeroSpreadRow{
 var firstGameBlow = blowRule{riderPastCutoff: true}
 
 var secondGameBlow = blowRule{draw: blowDrawsEffectsFirst, zeroSpread: zeroSpreadSkips,
-	signedProtection: true, riderPastCutoff: true, poisonTickNoReaction: true}
+	signedProtection: true, riderPastCutoff: true, poisonTickNoReaction: true,
+	landsOnBody: true, windUpByte: true, ownerlessNoFlight: true, negativeMaxBlows: true}
 
 // blowValue is the physical pair's value and makes its draws, in the order
 // the rule holds. Bless that takes effect gives base plus spread, Curse the
@@ -1115,7 +1153,15 @@ const (
 	xpMindDivisor = 120
 )
 
+// xpRaw is trunc(value x removed / (2 x maxHP) + 1), the original's division
+// with no guard on the maximum. A negative maximum is the second game's
+// (resolveBlow refuses it in the first), where the quotient is below zero and
+// the sum is at most 1 (R2-ENGINE-2913).
 func xpRaw(xpValue int32, removed int64, maxHP int32) int64 {
+	if maxHP < 0 {
+		d := xpHalving * int64(maxHP)
+		return (int64(xpValue)*removed + xpBlowBonus*d) / d
+	}
 	return int64(xpValue)*removed/(xpHalving*int64(maxHP)) + xpBlowBonus
 }
 
@@ -1142,7 +1188,11 @@ func (w *World) payExperience(ai, ti int, removed int64, aliveBefore bool) {
 	case victimPayRules[w.game.skillAward.victimPay].refuses(w, *t):
 		return
 	}
-	w.awardSkill(ai, 0, xpRaw(t.ExperienceValue(), removed, t.MaxHP), ti)
+	// What the original does with a negative award is unread, so none is
+	// paid.
+	if raw := xpRaw(t.ExperienceValue(), removed, t.MaxHP); raw > 0 {
+		w.awardSkill(ai, 0, raw, ti)
+	}
 }
 
 // inReach is the approach stop's reach test.

@@ -553,13 +553,23 @@ type CreatureDifficulty struct {
 	ByteDamage bool
 	// UnstoredDamage: the constructed pair (UNIT-176, R2-ENGINE-2592).
 	UnstoredDamage [2]int32
+	// SecondPairRows: a row of attack kind 1 puts its damage in the second
+	// blow pair, with no hit test, cut by the water word (R2-ENGINE-2920).
+	SecondPairRows bool
+	// RowWordStats: a placement's defence and absorption are the row's low
+	// words, the hard difficulty adds 50 to the defence word with 16-bit
+	// wrap, and no map record byte replaces either (R2-ENGINE-2917).
+	RowWordStats bool
+	// OwnedGoldUnread: the gold of a unit-owned type-8 record reaches
+	// neither the unit's purse nor its death sack (R2-ENGINE-2912).
+	OwnedGoldUnread bool
 }
 
 var (
 	// FirstGameCreatureDifficulty is two thirds of the health.
 	FirstGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 66, EasyHealthDen: 100, UnstoredDamage: [2]int32{1, 1}}
 	// SecondGameCreatureDifficulty is half the health and half the Wimpy.
-	SecondGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 1, EasyHealthDen: 2, EasyHalvesWimpy: true, MapKeepsRows: true, ByteDamage: true}
+	SecondGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 1, EasyHealthDen: 2, EasyHalvesWimpy: true, MapKeepsRows: true, ByteDamage: true, OwnedGoldUnread: true, RowWordStats: true, SecondPairRows: true}
 )
 
 // creatureDifficulty is t's rule; nil is the first game's.
@@ -613,6 +623,9 @@ func (r *CreatureDifficulty) Adjust(d data.UnitDef, diff Difficulty) (data.UnitD
 		d.Health = d.HealthMax
 	default:
 		return data.UnitDef{}, fmt.Errorf("mapload: difficulty %d is not 1, 2 or 3", int32(diff))
+	}
+	if r.RowWordStats {
+		d.Defence, d.Absorption = int32(int16(d.Defence)), int32(int16(d.Absorption))
 	}
 	return d, nil
 }
@@ -699,6 +712,10 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 	// is not copied into the equip modifier and added twice.
 	general := d.ToHit
 	rule := t.creatureDifficulty()
+	if d.SecondPairRow && !rule.SecondPairRows {
+		return data.UnitDef{}, [sim.EquipSlots]sim.ItemInstance{}, fmt.Errorf(
+			"data: unit definition %q: damage selector 1 routes to a field pair this contract does not model", c.EntryName(index))
+	}
 	if d.DamageUnstored {
 		d.DamageBase, d.DamageSpread = rule.UnstoredDamage[0], rule.UnstoredDamage[1]
 	}

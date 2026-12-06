@@ -305,6 +305,10 @@ func TestWeaponSpellDivertReleasesAtWindupZero(t *testing.T) {
 					caster.DamageBase, caster.AlwaysHits, caster.Reach = 40, true, uint8(tc.distance)
 					caster.Mana, caster.KnownSpells = 0, 0
 					victim := spEnt(2, tc.distance, 0)
+					// A victim with no owner adds no flight term in the second game.
+					if game.dialect == ScriptROM2 {
+						tc.extra = 0
+					}
 					w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 					w.game = newGameProfile(game.dialect)
 					if game.dialect == ScriptROM2 {

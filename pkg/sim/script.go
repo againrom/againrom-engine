@@ -2180,7 +2180,10 @@ func (w *World) setUnitProperty(i int, selector, value int32) {
 		e.setCurrentHealth(int32(int16(uint16(value))))
 		w.reportHealthLoss(previous, i)
 		if e.InLife(LifeDecaying) {
-			w.clearFelled(i)
+			// The second game stores the word; the actor pass falls the unit.
+			if !w.game.scriptHealthFallsLater {
+				w.clearFelled(i)
+			}
 		} else {
 			w.restoreAfterHealthGain(i, before)
 		}

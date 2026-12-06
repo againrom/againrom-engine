@@ -1264,6 +1264,11 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			continue
 		}
 		if !e.Alive() {
+			// A health word a script left at or below zero falls here.
+			if w.game.scriptHealthFallsLater && e.Decay == DecayNone {
+				w.clearFelled(i)
+				e = &w.entities[i]
+			}
 			// A dying unit's order stays frozen (HERO-DYINGTICK-145); the
 			// decay pass ends it with the dying window.
 			if e.HasAttackTarget && !e.Dying() {

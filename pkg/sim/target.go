@@ -39,6 +39,29 @@ func (w *World) spellIDTargetable(target Entity, spell uint32) bool {
 	return spellTargetable(target, rule)
 }
 
+// endAttackOrder stands attacker i down from its unit attack order.
+func (w *World) endAttackOrder(i int) {
+	w.entities[i].clearActiveAttack()
+	w.clearOrder(i)
+	if _, _, pending := w.entities[i].RequestedAttackTarget(); !w.game.nativeTargetOrders && w.entities[i].Alive() && !pending && !w.entities[i].PendingOrder.IsCastRow() {
+		w.stopTargetOrder(i)
+	}
+}
+
+// endAttackOnBody ends attacker i's order after a swing landed on body ti:
+// when the original stands the swing down is Unknown, so the engine does.
+func (w *World) endAttackOnBody(i, ti int) {
+	if w.game.blow.landsOnBody && !w.entities[ti].OrdinaryTargetable() {
+		w.endAttackOrder(i)
+	}
+}
+
+// windUpLandsOnBody reports a swing already counting down that the build lets
+// land on a body another fighter took to -10 (blowRule.landsOnBody).
+func (w *World) windUpLandsOnBody(a Entity) bool {
+	return w.game.blow.landsOnBody && a.AttackPhase == AttackCharging && a.AttackCountdown > 0
+}
+
 // clearInvalidTargetReferences removes every action that can no longer name
 // target. Attack, pursuit, finishing damage and restorative Heal survive
 // through -9; support does not. At -10 every ordinary reference is cleared.
@@ -56,14 +79,10 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 		if !w.entities[i].HasAttackTarget || w.entities[i].AttackTargetKind != AttackTargetUnit || w.entities[i].AttackTarget != target {
 			continue
 		}
-		if targetState.OrdinaryTargetable() {
+		if targetState.OrdinaryTargetable() || w.windUpLandsOnBody(w.entities[i]) {
 			continue
 		}
-		w.entities[i].clearActiveAttack()
-		w.clearOrder(i)
-		if _, _, pending := w.entities[i].RequestedAttackTarget(); !w.game.nativeTargetOrders && w.entities[i].Alive() && !pending && !w.entities[i].PendingOrder.IsCastRow() {
-			w.stopTargetOrder(i)
-		}
+		w.endAttackOrder(i)
 	}
 
 	books, walkers := w.bookCasts[:0], []EntityID(nil)

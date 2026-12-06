@@ -86,6 +86,10 @@ type gameProfile struct {
 	// nativeTargetOrders: target orders are kept as held: no LOAD
 	// normalisation (DIV-3310) and no stop when the victim leaves.
 	nativeTargetOrders bool
+	// scriptHealthFallsLater: a script health write stores the word only; the
+	// fall and the defence halving come at the unit's next actor pass
+	// (R2-ENGINE-2916).
+	scriptHealthFallsLater bool
 	// shopUse: a shop structure takes the ordinary use, not the
 	// recorded shop use.
 	shopUse       shopUseRule
@@ -386,6 +390,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		nativeObjects:              true,
 		nativePointCasts:           true,
 		nativeTargetOrders:         true,
+		scriptHealthFallsLater:     true,
 		shopUse:                    shopUseOrdinary,
 		nativeWalkRefusal:          true,
 		castReach:                  castReachCell,
