@@ -4,6 +4,7 @@ import (
 	"image"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/town"
 )
 
 // lastMissionValue is the campaign +0x11c word the record loader stores when
@@ -16,17 +17,16 @@ func lastMissionValue(c Campaign, n int) uint32 {
 	return 0
 }
 
-// relationPoint is the point a campaign record's first-MapPoint word and
-// selected mission place the party on (SAV-1331, SAV-CAMPPOS-072): a set word
-// places it on MapPoint 0, a clear one on the selected mission's map object. A
+// relationPoint is the point a clear first-MapPoint word's selected mission
+// places the party on (SAV-1331, SAV-CAMPPOS-072): the mission's map object. A
 // mission the registry does not map takes object 0, as the original's lookup
 // defaults to 1.
-func (d *globalMapData) relationPoint(first bool, mission int) (image.Point, bool) {
+func (d *globalMapData) relationPoint(mission int) (image.Point, bool) {
 	if d == nil {
 		return image.Point{}, false
 	}
 	object := 0
-	if o, ok := d.Missions[mission]; ok && !first {
+	if o, ok := d.Missions[mission]; ok {
 		object = o
 	}
 	if object < 0 || object >= len(d.Objects) || !d.Objects[object].Valid {
@@ -35,19 +35,20 @@ func (d *globalMapData) relationPoint(first bool, mission int) (image.Point, boo
 	return d.Objects[object].Point, true
 }
 
-// atFirstMapPoint reports whether p is MapPoint 0's point, the comparison the
-// SAVE writer makes before it writes the word (SAV-1331).
-func (d *globalMapData) atFirstMapPoint(p image.Point) (at, ok bool) {
-	first, ok := d.relationPoint(true, 0)
-	return ok && p == first, ok
+// firstMapPoint is the one MapPoint 0 (the city) the first-MapPoint word is
+// written against, a set word places the party on, and the record tail
+// compares a mission's map object with: the point of the party's town e
+// (SAV-1331, SAV-CAMPPOS-072). ok is false when the town has no readable point.
+func (a *worldMapAssets) firstMapPoint(e town.Entry) (image.Point, bool) {
+	home := worldMapHome(e, a)
+	return home, home != worldMapNoPoint
 }
 
 // missionAtFirstMapPoint reports whether mission's map object stands on the
-// point of MapPoint 0.
-func (d *globalMapData) missionAtFirstMapPoint(mission int) bool {
-	p, ok := d.relationPoint(false, mission)
-	at, _ := d.atFirstMapPoint(p)
-	return ok && at
+// point first of MapPoint 0.
+func (d *globalMapData) missionAtFirstMapPoint(first image.Point, mission int) bool {
+	p, ok := d.relationPoint(mission)
+	return ok && p == first
 }
 
 // campaignTail sets the position-dependent tail word of a campaign record a
@@ -60,7 +61,9 @@ func (f *FrontEnd) campaignTail(campaign sav.CampaignProjection) sav.CampaignPro
 		return campaign
 	}
 	if a := f.worldMapAssets(); a != nil {
-		campaign.FirstMapPoint = a.data.missionAtFirstMapPoint(int(campaign.SelectedMission))
+		if first, ok := a.firstMapPoint(f.Town.townEntry()); ok {
+			campaign.FirstMapPoint = a.data.missionAtFirstMapPoint(first, int(campaign.SelectedMission))
+		}
 	}
 	return campaign
 }

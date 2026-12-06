@@ -430,15 +430,15 @@ func (t *townScreen) partyTown() town.Entry {
 }
 
 // restoredWorldPosition is where the party stands on map a before it has
-// travelled since the game began or loaded: on its town's point home, the
-// first game's MapPoint 0, for a set first-MapPoint word or no loaded record,
-// and on the selected mission's map object for a clear word (relationPoint).
+// travelled since the game began or loaded: on its town's point home, which is
+// firstMapPoint, for a set first-MapPoint word or no loaded record, and on the
+// selected mission's map object for a clear word (relationPoint).
 func (t *townScreen) restoredWorldPosition(a *worldMapAssets, home image.Point) image.Point {
 	first, restored := t.sess.Town.firstMapPoint()
 	if !restored || first || a == nil {
 		return home
 	}
-	if p, ok := a.data.relationPoint(first, t.sess.Town.selectedMission()); ok {
+	if p, ok := a.data.relationPoint(t.sess.Town.selectedMission()); ok {
 		return p
 	}
 	return home

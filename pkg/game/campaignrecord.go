@@ -196,8 +196,8 @@ func (f *FrontEnd) overlayCampaignRecord(record sav.CampaignProjection, s Snapsh
 	case homeTown:
 		record.FirstMapPoint = true
 	case homePosition:
-		// The word is set on the party's town's point, the first game's
-		// MapPoint 0, and clear anywhere else (SAV-1331).
+		// The word is set on MapPoint 0 and clear anywhere else, the same
+		// point the tail and a LOAD use (SAV-1331).
 		if s.WorldMapHome != nil {
 			record.FirstMapPoint = *s.WorldMapHome
 		} else {

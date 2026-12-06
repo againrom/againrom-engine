@@ -23,11 +23,11 @@ func TestMissionAtFirstMapPointComparesPoints(t *testing.T) {
 		mission int
 		want    bool
 	}{{10, false}, {20, true}, {30, false}, {40, true}} {
-		if got := d.missionAtFirstMapPoint(tc.mission); got != tc.want {
+		if got := d.missionAtFirstMapPoint(image.Pt(215, 234), tc.mission); got != tc.want {
 			t.Errorf("mission %d at MapPoint 0 = %v, want %v", tc.mission, got, tc.want)
 		}
 	}
-	if (*globalMapData)(nil).missionAtFirstMapPoint(20) {
+	if (*globalMapData)(nil).missionAtFirstMapPoint(image.Pt(215, 234), 20) {
 		t.Error("a missing map places a mission on MapPoint 0")
 	}
 }

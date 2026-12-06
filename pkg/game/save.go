@@ -359,17 +359,18 @@ func snapshotTown(t *Town, s *Snapshot, rules campaignService) {
 // ascending order. False map values are not members of the set and are not
 // serialized merely because a test or future caller left a key behind.
 // snapshotWorldPosition records in s whether the town screen's world-map
-// position, where it holds one, is the party's town's point: what a town
+// position, where it holds one, is MapPoint 0 (firstMapPoint): what a town
 // SAVE's first-MapPoint word is written from (SAV-1331).
 func snapshotWorldPosition(t *townScreen, s *Snapshot) {
 	if t == nil || s == nil || !t.worldPositionSet || t.art == nil {
 		return
 	}
-	home := worldMapHome(t.partyTown(), t.art.worldMap())
-	if home == worldMapNoPoint {
+	a := t.art.worldMap()
+	first, ok := a.firstMapPoint(t.partyTown())
+	if !ok {
 		return
 	}
-	at := t.worldPosition == home
+	at := t.worldPosition == first
 	s.WorldMapHome = &at
 }
 
