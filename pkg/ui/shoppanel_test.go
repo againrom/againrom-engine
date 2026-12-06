@@ -95,3 +95,26 @@ func TestShopPanelDrawsButtonBitmapOnlyWhilePressedAndHovered(t *testing.T) {
 		check("pressed elsewhere", ComposeShopScreen(pressed, centre((i+1)%4), true, nil, false), -1)
 	}
 }
+
+// A transparent pixel of the shop menu keeps what lies under it.
+func TestShopMenuBackgroundLeavesKeyedPixelsUnwritten(t *testing.T) {
+	panel := color.RGBA{R: 0x40, G: 0x20, B: 0x10, A: 0xff}
+	menu := uniform(176, 238, panel)
+	keyed := image.Pt(6, 100)
+	menu.SetRGBA(keyed.X, keyed.Y, color.RGBA{})
+	compose := func(m *image.RGBA) *image.RGBA {
+		return ComposeShopScreen(ShopScreenView{Art: &ShopScreenArt{Menu: m}}, image.Point{}, false, nil, false)
+	}
+	without, with := compose(nil), compose(menu)
+	at := TownWideUpperRegion.Min.Add(keyed)
+	inked := TownWideUpperRegion.Min.Add(keyed.Add(image.Pt(1, 0)))
+	if got, want := with.RGBAAt(at.X, at.Y), without.RGBAAt(at.X, at.Y); got != want {
+		t.Errorf("keyed pixel = %v, want the screen's own %v", got, want)
+	}
+	if want := without.RGBAAt(at.X, at.Y); want == panel {
+		t.Fatalf("the screen under the menu already holds %v, so the test cannot tell", want)
+	}
+	if got := with.RGBAAt(inked.X, inked.Y); got != panel {
+		t.Errorf("inked pixel = %v, want %v", got, panel)
+	}
+}

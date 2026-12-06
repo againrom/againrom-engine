@@ -185,10 +185,8 @@ func newDocumentPanel(art *DocumentPanelArt, font *text.Font, pages []DocumentPa
 		if page.Text == "" || font == nil {
 			continue
 		}
-		// The original's break rule itself is not decoded (DIV-302); the
-		// document row of the line breaker is this build's approximation of
-		// it. It additionally indents and justifies (DIV-1387,
-		// docParagraphIndent's own header), which no other screen does.
+		// Differs from the original's wrap (DIV-302); it also indents and
+		// justifies (DIV-1387).
 		p.lines[i] = documentLines(font, page.Text, docContentWidth, docParagraphIndent)
 	}
 	return p
