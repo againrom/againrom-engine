@@ -17,6 +17,8 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+## 0.167.0
+
 ### For players
 
 - [BASE] A unit closing on an enemy that is walking between two cells now picks the free cell beside it from where the enemy stands in its step, not from the cell the enemy is leaving.
