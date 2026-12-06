@@ -68,9 +68,14 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 
 	books, walkers := w.bookCasts[:0], []EntityID(nil)
 	for _, cast := range w.bookCasts {
-		if !cast.AtCell && cast.Target == target {
-			rule, known := w.findSpell(uint32(cast.Spell))
-			drop := !w.spellIDTargetable(targetState, uint32(cast.Spell))
+		// A lost target ends the wind-up aimed at it, or else the order.
+		f := ActorCast{Target: cast.Target, Spell: cast.Spell, AtCell: cast.AtCell}
+		if cast.Phase == bookCharging {
+			f = cast.flight()
+		}
+		if !f.AtCell && f.Target == target {
+			rule, known := w.findSpell(uint32(f.Spell))
+			drop := !w.spellIDTargetable(targetState, uint32(f.Spell))
 			if known {
 				drop = castPayRules[w.game.castPay].dropsTarget(targetState, rule)
 			}

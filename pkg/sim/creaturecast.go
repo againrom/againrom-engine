@@ -326,6 +326,7 @@ func (w *World) armCastApproach(i int, c *bookCast, victim EntityID, pursue bool
 		w.attachMoveOrder(i, c.X, c.Y, false)
 	}
 	c.Phase, c.Remaining, c.Progress, c.Complete = bookApproach, 0, 0, false
+	c.installFlight()
 	return true
 }
 
@@ -360,6 +361,7 @@ func (w *World) startApproachedCast(i int, c *bookCast) {
 	caster := w.entities[i]
 	rule, _ := w.bookSpell(caster, uint32(c.Spell))
 	c.Phase, c.Remaining, c.Progress, c.Complete = bookCharging, castWindupTicks(caster), 0, false
+	c.installFlight()
 	c.Retained = retained
 	w.turnToCastAim(i, c.Target, c.AtCell, c.X, c.Y)
 	w.chargeBookCast(i, rule)

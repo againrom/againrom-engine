@@ -26,6 +26,8 @@ func (w *World) syncCurrentActionCarriers() {
 		}
 		values := BookSlotValues(w.rules, w.entities[index], w.spells)
 		w.syncCurrentCastOperands(cast.Caster, cast.Target, cast.AtCell, cast.X, cast.Y, key, values[cast.Spell-1].Range)
+		// The action word belongs to the cast in flight, not to the order a draw rewrote.
+		w.syncCurrentCastAction(cast.Caster, cast.flight().AtCell)
 	}
 	for _, cast := range w.scrollCasts {
 		if cast.Queued {

@@ -1407,6 +1407,10 @@ type bookCast struct {
 	AtCell    bool
 	Retained  bool
 	Paid      bool
+	// Flight is the actor's cast in flight once a draw has rewritten the
+	// order under it (HoldsFlight); the fields above are the order's.
+	Flight      ActorCast
+	HoldsFlight bool
 }
 
 func castWindupTicks(e Entity) uint8 {
@@ -2073,6 +2077,7 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			}
 			c.Phase, c.Remaining, c.Progress, c.Complete = bookCharging,
 				castWindupTicks(w.entities[ci]), 0, false
+			c.installFlight()
 			rule, _ := w.bookSpell(w.entities[ci], uint32(c.Spell))
 			// A retained order re-entering faces its aim again, as each
 			// install passes the facing gate.
@@ -2128,11 +2133,13 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 			continue
 		}
-		held := w.entities[ci].Turning() && c.Target != c.Caster
+		// The wind-up runs on the actor's own operands (AI-1093).
+		f := c.flight()
+		held := w.entities[ci].Turning() && f.Target != c.Caster
 		if !held && c.Remaining == castWindupTicks(w.entities[ci]) {
 			// The wind-up starts only facing the aim: a stop that cut the
 			// turn turns the caster again.
-			held = w.turnToCastAim(ci, c.Target, c.AtCell, c.X, c.Y)
+			held = w.turnToCastAim(ci, f.Target, f.AtCell, f.X, f.Y)
 		}
 		if held {
 			if obs != nil {
@@ -2144,7 +2151,7 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		if w.game.paysFacingAim && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci]) {
 			// The wind-up starts facing the aim and pays there; without the
 			// cost it is asked again next tick (R2-ENGINE-543, R2-ENGINE-544).
-			rule, _ := w.bookSpell(w.entities[ci], uint32(c.Spell))
+			rule, _ := w.bookSpell(w.entities[ci], uint32(f.Spell))
 			w.admitBookPayment(ci, rule)
 			if rule.Delivery != 0 && !c.Paid {
 				i++
@@ -2160,6 +2167,7 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		}
 		state := *c
 		refusal := w.releaseBookRefusal(ci, state)
+		f = state.flight()
 		if isManaRefusal(refusal) {
 			if !c.Retained {
 				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
@@ -2178,16 +2186,16 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			continue
 		}
 		applied := false
-		if state.AtCell {
-			applied = w.castBookAt(ci, state.X, state.Y, uint32(state.Spell), obs)
+		if f.AtCell {
+			applied = w.castBookAt(ci, f.X, f.Y, uint32(f.Spell), obs)
 		} else {
-			applied = w.castSpell(ci, state.Target, uint32(state.Spell), obs)
+			applied = w.castSpell(ci, f.Target, uint32(f.Spell), obs)
 		}
 		if !applied {
 			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 			continue
 		}
-		rule, _ := w.findSpell(uint32(state.Spell))
+		rule, _ := w.findSpell(uint32(f.Spell))
 		recovery := uint8(w.castRecoveryTicks(ci, originBook, rule))
 		// Application can fell any set of book casters in an area. clearFelled
 		// removes their records at the damage site, so the releasing record can
@@ -2239,7 +2247,7 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 // lands on a target that has since left the range, and a creature arms no
 // approach at release. This holds for both games.
 func (w *World) releaseBookRefusal(ci int, c bookCast) string {
-	return w.castRefusal(retainedRequest(ci, c), true)
+	return w.castRefusal(c.flightRequest(ci), true)
 }
 
 func (w *World) retainedBookRefusal(ci int, c bookCast) string {

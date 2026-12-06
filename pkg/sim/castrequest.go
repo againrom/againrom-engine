@@ -364,15 +364,19 @@ func (w *World) strikeHoldsCast(i int, refusal string) bool {
 
 // replaceRetainedCast is what a draw does to the retained cast order of a
 // caster whose cast is pending. The cast in flight is the actor's own and
-// runs on; a draw that selects no spell replaces the retained order with the
-// ordinary engage, so no further cast follows, and a draw that selects a spell
-// replaces the retained operands that the next cast takes, aimed by the
-// request's row. A draw that lands during the wind-up leaves the retained
-// operands as they are.
+// runs on (AI-1093); a draw that selects no spell replaces the retained order
+// with the ordinary engage, so no further cast follows, and a draw that
+// selects a spell replaces the retained operands that the next cast takes,
+// aimed by the request's row, in the wind-up too. In a recovery that holds no
+// order, a drawn spell becomes the order the recovery's end reads (AI-762).
 func (w *World) replaceRetainedCast(r castRequest) {
 	i, id := r.caster, r.spell
 	k, ok := w.bookCastIndex(w.entities[i].ID)
-	if !ok || !w.bookCasts[k].Retained {
+	if !ok {
+		w.orderAfterRecovery(r)
+		return
+	}
+	if !w.bookCasts[k].Retained {
 		return
 	}
 	c := &w.bookCasts[k]
@@ -388,20 +392,55 @@ func (w *World) replaceRetainedCast(r castRequest) {
 		}
 		return
 	}
-	if c.Phase == bookCharging || !knowsSpell(w.entities[i], id) {
+	target, x, y, atCell, ok := w.redrawnOperands(r)
+	if !ok {
 		return
+	}
+	c.holdFlight()
+	c.Spell, c.Target, c.X, c.Y, c.AtCell = uint16(id), target, x, y, atCell
+	c.settleFlight()
+	// The actor's selected spell follows the order, as LOAD restores it.
+	w.entities[i].AdmittedBookSpell = uint16(id)
+}
+
+// redrawnOperands aims a drawn spell by the request's row, and reports
+// whether the caster knows the spell and the aim found its operands.
+func (w *World) redrawnOperands(r castRequest) (EntityID, int32, int32, bool, bool) {
+	if !knowsSpell(w.entities[r.caster], r.spell) {
+		return 0, 0, 0, false, false
 	}
 	aim := w.victimAimOperands
 	if r.row().reaim == reaimSlot {
 		aim = w.creatureAimOperands
 	}
-	target, x, y, atCell, ok := aim(i, r.aim.victim, id)
+	return aim(r.caster, r.aim.victim, r.spell)
+}
+
+// orderAfterRecovery is a drawn spell in a recovery that holds no order: the
+// draw writes a retained order the executor reads at the first pass after
+// the recovery (AI-762, AI-1093), so the recovery's remainder becomes that
+// order's recovery. The engagement pass runs before this tick's ageing, so
+// the remainder is one tick shorter, as the wait would be.
+func (w *World) orderAfterRecovery(r castRequest) {
+	i := r.caster
+	e := &w.entities[i]
+	if r.spell == 0 || !w.orderStateAt(i).recoveryWaiting() {
+		return
+	}
+	target, x, y, atCell, ok := w.redrawnOperands(r)
 	if !ok {
 		return
 	}
-	c.Spell, c.Target, c.X, c.Y, c.AtCell = uint16(id), target, x, y, atCell
-	// The actor's selected spell follows the order, as LOAD restores it.
-	w.entities[i].AdmittedBookSpell = uint16(id)
+	c := bookCast{Caster: e.ID, Target: target, Spell: uint16(r.spell), X: x, Y: y, AtCell: atCell,
+		Retained: true, Complete: true, Phase: bookRelaxing, Remaining: e.CastWait - 1}
+	if c.Remaining == 0 {
+		c.Phase = bookBoundaryOne
+	}
+	if !w.queueBookCast(c) {
+		return
+	}
+	w.entities[i].CastWait = 0
+	w.entities[i].AdmittedBookSpell = uint16(r.spell)
 }
 
 // endRetainedCast is an order written over actor i's retained cast order, as

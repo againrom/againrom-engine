@@ -2797,7 +2797,7 @@ func (w *World) CastingSpell(id EntityID) (spell uint16, remaining uint8, ok boo
 	if !s.charging() {
 		return 0, 0, false
 	}
-	return w.bookCasts[s.bookAt].Spell, w.bookCasts[s.bookAt].Remaining, true
+	return w.bookCasts[s.bookAt].flight().Spell, w.bookCasts[s.bookAt].Remaining, true
 }
 
 // Spell returns the normalized rule installed in this world. The value is a

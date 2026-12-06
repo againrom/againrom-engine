@@ -49,7 +49,20 @@ func (r *castRequestRecorder) note(w *World, label string) {
 	e := w.entities[i]
 	fmt.Fprintf(&r.b, " phase %d", w.orderStateAt(i).phase())
 	if k, ok := w.bookCastIndex(e.ID); ok {
-		fmt.Fprintf(&r.b, " book %+v", w.bookCasts[k])
+		c := w.bookCasts[k]
+		fmt.Fprintf(&r.b, " book %+v", struct {
+			Caster, Target   EntityID
+			Spell            uint16
+			X, Y             int32
+			Remaining        uint8
+			Phase            bookPhase
+			Progress         uint8
+			Complete, AtCell bool
+			Retained, Paid   bool
+		}{c.Caster, c.Target, c.Spell, c.X, c.Y, c.Remaining, c.Phase, c.Progress, c.Complete, c.AtCell, c.Retained, c.Paid})
+		if c.HoldsFlight {
+			fmt.Fprintf(&r.b, " flight %+v", c.Flight)
+		}
 	}
 	if k, ok := w.scrollIndex(e.ID); ok {
 		c := w.scrollCasts[k]

@@ -315,7 +315,7 @@ func bookCastFault(c bookCast) string {
 			return "boundary phase has inconsistent countdown, completion or retention"
 		}
 	case bookApproach:
-		if c.Remaining != 0 || c.Complete || !c.Retained || c.Progress != 0 || c.Paid {
+		if c.Remaining != 0 || c.Complete || !c.Retained || c.Progress != 0 || c.Paid || c.HoldsFlight {
 			return "approach phase has inconsistent countdown, completion or retention"
 		}
 	default:

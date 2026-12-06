@@ -1305,6 +1305,9 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	if err := matchCurrentEffectWidths(ms, a); err != nil {
 		return err
 	}
+	if err := readCurrentCastFlights(ms.savedDocument, a); err != nil {
+		return err
+	}
 	if err := ms.World.RestoreCurrentContinuation(a.Policy, a.Values, a.Actions, objects, terminalMotions...); err != nil {
 		return err
 	}

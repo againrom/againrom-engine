@@ -145,6 +145,10 @@ type BookContinuation struct {
 	X, Y                             int32
 	Remaining, Phase, Progress       uint8
 	Complete, AtCell, Retained, Paid bool
+	// Flight is the actor's cast in flight when a draw rewrote the order
+	// under it; nil when it follows the order. SAV carries it in the actor
+	// fields, not in the continuation.
+	Flight *ActorCast `json:"-"`
 }
 
 // Only the objects exclusively held by an unfinished action are carried here.
@@ -254,7 +258,12 @@ func (w *World) Actions() ActionContinuations {
 	}
 	a.SessionVersion = 2
 	for _, c := range w.bookCasts {
-		a.Books = append(a.Books, BookContinuation{c.Caster, c.Target, c.Spell, c.X, c.Y, c.Remaining, uint8(c.Phase), c.Progress, c.Complete, c.AtCell, c.Retained, c.Paid})
+		b := BookContinuation{c.Caster, c.Target, c.Spell, c.X, c.Y, c.Remaining, uint8(c.Phase), c.Progress, c.Complete, c.AtCell, c.Retained, c.Paid, nil}
+		if c.HoldsFlight {
+			f := c.Flight
+			b.Flight = &f
+		}
+		a.Books = append(a.Books, b)
 	}
 	if r := w.SavedObjects(); r != nil {
 		children := map[SavedObjectID]bool{}
@@ -346,6 +355,14 @@ func (a *ActionContinuations) RemapActors(ref func(EntityID, bool) (EntityID, er
 			if err := apply(&c.Target, false); err != nil {
 				return err
 			}
+		}
+		if c.Flight != nil && !c.Flight.AtCell {
+			// A cast in flight whose target is gone names none.
+			f := *c.Flight
+			if apply(&f.Target, false) != nil {
+				f.Target = 0
+			}
+			c.Flight = &f
 		}
 	}
 	for i := range a.EffectCasters {
@@ -646,7 +663,10 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 	}
 	n.bookCasts = nil
 	for _, v := range a.Books {
-		c := bookCast{v.Caster, v.Target, v.Spell, v.X, v.Y, v.Remaining, bookPhase(v.Phase), v.Progress, v.Complete, v.AtCell, v.Retained, v.Paid}
+		c := bookCast{v.Caster, v.Target, v.Spell, v.X, v.Y, v.Remaining, bookPhase(v.Phase), v.Progress, v.Complete, v.AtCell, v.Retained, v.Paid, ActorCast{}, false}
+		if v.Flight != nil {
+			c.Flight, c.HoldsFlight = *v.Flight, true
+		}
 		if fault := bookCastFault(c); fault != "" {
 			return fmt.Errorf("sim: current book: %s", fault)
 		}

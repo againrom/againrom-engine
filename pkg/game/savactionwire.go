@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
 	"encoding/binary"
 	"fmt"
@@ -138,12 +139,9 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 			}
 		}
 	}
-	write := func(caster, target sim.EntityID, atCell bool, x, y int32, spell uint16, remaining, phase, progress uint8, complete bool, book, retain bool) error {
-		index := actors[caster]
-		if index == 0 {
-			return fmt.Errorf("current cast has no caster object")
-		}
-		r := &state.Document.Objects[index-1]
+	// operands are the target key, the Spell key and the Spell's range of one
+	// cast's operands, for the actor fields or for the order block.
+	operands := func(r *sav.DocumentRecordData, target sim.EntityID, atCell bool, spell uint16, book bool) (uint32, uint32, byte, error) {
 		key := uint32(0)
 		if !atCell {
 			var err error
@@ -153,7 +151,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 				// the continuation, not a dangling numeric pointer in the wire.
 				for _, e := range w.Entities() {
 					if e.ID == target {
-						return err
+						return 0, 0, 0, err
 					}
 				}
 			}
@@ -167,13 +165,33 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 				var err error
 				spellKey, err = savedStructureValue(sr, "This")
 				if err != nil {
-					return err
+					return 0, 0, 0, err
 				}
 				rangeValue, err := savedStructureValue(sr, "S09")
 				if err != nil {
-					return err
+					return 0, 0, 0, err
 				}
 				rangeByte = byte(rangeValue)
+			}
+		}
+		return key, spellKey, rangeByte, nil
+	}
+	// write projects one cast: the actor fields from the cast in flight f
+	// (AI-1093), the order block from the order's own operands.
+	write := func(caster, target sim.EntityID, atCell bool, x, y int32, spell uint16, f sim.ActorCast, remaining, phase, progress uint8, complete bool, book, retain bool) error {
+		index := actors[caster]
+		if index == 0 {
+			return fmt.Errorf("current cast has no caster object")
+		}
+		r := &state.Document.Objects[index-1]
+		key, spellKey, rangeByte, err := operands(r, target, atCell, spell, book)
+		if err != nil {
+			return err
+		}
+		flightKey, flightSpellKey := key, spellKey
+		if f.Target != target || f.AtCell != atCell || f.Spell != spell {
+			if flightKey, flightSpellKey, _, err = operands(r, f.Target, f.AtCell, f.Spell, book); err != nil {
+				return err
 			}
 		}
 		stateCode, inner := uint32(0xd), byte(8)
@@ -182,8 +200,11 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		if book && spellKey != 0 && phase != sim.BookPhaseApproach {
 			savedObjectSetValue(r, "U44", spellKey)
 		}
+		if f.AtCell {
+			stateCode = 0xe
+		}
 		if atCell {
-			stateCode, inner = 0xe, 9
+			inner = 9
 		}
 		wirePhase := uint32(0)
 		if phase == 1 {
@@ -198,10 +219,10 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		if !armed {
 			mustSetRaw(r, "U54", binary.LittleEndian.AppendUint32(nil, stateCode))
 			mustSetRaw(r, "U58", binary.LittleEndian.AppendUint32(nil, wirePhase))
-			savedObjectSetValue(r, "U5C", key)
-			savedObjectSetValue(r, "U60", uint32(uint8(x)))
-			savedObjectSetValue(r, "U61", uint32(uint8(y)))
-			savedObjectSetValue(r, "U64", spellKey)
+			savedObjectSetValue(r, "U5C", flightKey)
+			savedObjectSetValue(r, "U60", uint32(uint8(f.X)))
+			savedObjectSetValue(r, "U61", uint32(uint8(f.Y)))
+			savedObjectSetValue(r, "U64", flightSpellKey)
 			// Native consumables are detached reservations, not the researched
 			// weapon-borrow route. Their complete current object/child graph lives
 			// in the typed supplement (DIV-1369); never retain an obsolete borrow.
@@ -245,7 +266,11 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 	}
 	for _, c := range actions.Books {
 		caster, _ := w.Entity(c.Caster)
-		if err := write(c.Caster, c.Target, c.AtCell, c.X, c.Y, c.Spell, c.Remaining, c.Phase, c.Progress, c.Complete, true,
+		f := sim.ActorCast{Target: c.Target, X: c.X, Y: c.Y, Spell: c.Spell, AtCell: c.AtCell}
+		if c.Flight != nil {
+			f = *c.Flight
+		}
+		if err := write(c.Caster, c.Target, c.AtCell, c.X, c.Y, c.Spell, f, c.Remaining, c.Phase, c.Progress, c.Complete, true,
 			c.Retained && creatureHoldsSlots(caster)); err != nil {
 			return err
 		}
@@ -304,9 +329,74 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		if c.Started {
 			phase = 1
 		}
-		if err := write(c.Caster, c.Target, c.AtCell, c.X, c.Y, id, c.Remaining, phase, 0, false, false, false); err != nil {
+		f := sim.ActorCast{Target: c.Target, X: c.X, Y: c.Y, Spell: id, AtCell: c.AtCell}
+		if err := write(c.Caster, c.Target, c.AtCell, c.X, c.Y, id, f, c.Remaining, phase, 0, false, false, false); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// readCurrentCastFlights is the LOAD half of write: each installed book cast
+// takes its cast in flight from its caster's actor fields (AI-1093), the
+// action word U54, the target key U5C, the cell U60/U61 and the Spell key U64
+// through the caster's own book. Fields that name the order's own operands,
+// or that do not resolve, leave the cast following its order.
+func readCurrentCastFlights(state *SnapshotSAVDocument, a *currentActionData) error {
+	doc := state.Document
+	byKey := map[uint32]sim.EntityID{}
+	objects := map[sim.EntityID]uint16{}
+	for _, b := range state.Actors {
+		if b.Retired || b.ObjectIndex == 0 || int(b.ObjectIndex) > len(doc.Objects) {
+			continue
+		}
+		if key, err := savedStructureValue(&doc.Objects[b.ObjectIndex-1], "Identity"); err == nil && key != 0 {
+			byKey[key] = b.EntityID
+		}
+		objects[b.EntityID] = b.ObjectIndex
+	}
+	for i := range a.Actions.Books {
+		c := &a.Actions.Books[i]
+		c.Flight = nil
+		if c.Phase == sim.BookPhaseApproach || objects[c.Caster] == 0 {
+			continue
+		}
+		r := &doc.Objects[objects[c.Caster]-1]
+		action, err := savedMotionRaw(r, "U54", 4)
+		if err != nil {
+			return err
+		}
+		value := func(name string) uint32 { v, _ := savedStructureValue(r, name); return v }
+		code := binary.LittleEndian.Uint32(action)
+		f := sim.ActorCast{X: int32(value("U60")), Y: int32(value("U61")), AtCell: code == 0xe}
+		if code != 0xd && code != 0xe {
+			continue
+		}
+		if !f.AtCell {
+			target, ok := byKey[value("U5C")]
+			if !ok {
+				continue
+			}
+			f.Target = target
+		}
+		refs, _ := savedObjectRefs(r, "Spells")
+		for j, ref := range refs {
+			if ref == 0 || int(ref) > len(doc.Objects) {
+				continue
+			}
+			if key, err := savedStructureValue(&doc.Objects[ref-1], "This"); err == nil && key != 0 && key == value("U64") {
+				f.Spell = uint16(j + 1)
+				break
+			}
+		}
+		order := sim.ActorCast{Target: c.Target, X: int32(uint8(c.X)), Y: int32(uint8(c.Y)), Spell: c.Spell, AtCell: c.AtCell}
+		if c.AtCell {
+			order.Target = 0
+		}
+		if f.Spell == 0 || f == order {
+			continue
+		}
+		c.Flight = &f
 	}
 	return nil
 }
