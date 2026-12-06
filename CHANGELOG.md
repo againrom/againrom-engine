@@ -29,6 +29,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A town save now keeps the campaign's unlocked mercenaries in the order the original records them, a repeated unlock included, and hired mercenaries saved in town come back with the identity numbers and type their saved records hold.
 - [ROM1] A unit chasing an enemy when you save keeps chasing it the same way after loading, also from a save the original game made, instead of planning its way afresh; saves this game writes carry that chase for the original too.
 - [ROM1] A game loaded from a save no longer drifts from the uninterrupted game when creatures were chasing a target at the save.
+- [ROM1] A unit walking in a Move, Swarm or Roam group now remembers where its route ends, and saves this game writes keep that for the original too; a unit stopped mid-step by a route with no way through is sent again by its group, strikes the enemy in reach, and only then holds its place.
 
 ## 0.166.0
 

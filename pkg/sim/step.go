@@ -1091,7 +1091,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			serves = false
 		}
 		if !serves {
-			// A far search frees the dynamic list and restarts its count.
+			// A far search frees the dynamic list and restarts its count. The
+			// step it listed stays the walker's claim for a refusal's answer.
+			step := w.claimOf(i)
 			e.Walk = WalkRefresh{Age: e.Walk.Age}
 			w.clearClaimArrival(i)
 			// The stored route does not serve, so one far search: terrain alone,
@@ -1130,7 +1132,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 				// raised route-failure flag: the order is idled or handed to the
 				// victim nearest within reach (DIV-1520).
 				if w.restAt(scratch, i) {
-					w.answerRefusedPursuit(i, searchStatic)
+					w.answerRefusedPursuit(i, searchStatic.holding(step))
 				}
 				continue
 			}
@@ -1152,6 +1154,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			// that the mover settles for the FIRST substitute rather than the
 			// one its later position would have chosen.
 			last := route[len(route)-1]
+			// The walk's claim takes the route's tail for the target asked
+			// (AI-1112).
+			w.claimRoute(i, last)
 			w.settleSavedDestination(e.ID, cell{x: e.TargetX, y: e.TargetY}, last)
 			e.TargetX, e.TargetY = last.x, last.y
 			// Every cell of a fresh route is at most its own index of steps from

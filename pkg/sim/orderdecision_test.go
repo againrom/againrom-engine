@@ -146,7 +146,7 @@ func TestEmptyWalkStopAndArrivalKeepDifferentLatches(t *testing.T) {
 
 func TestFirstGameOrderCellsKeepTheirBytes(t *testing.T) {
 	t.Parallel()
-	for primary, want := range map[uint8]uint64{4: 13013084208677157029, 7: 1178238351820925272, 255: 14599907545513940288} {
+	for primary, want := range map[uint8]uint64{4: 11795567296031377133, 7: 14355602802628021844, 255: 11306833393721459020} {
 		w := primaryCellScene(t, false, primary)
 		for range 20 {
 			Step(w, nil)

@@ -372,13 +372,23 @@ func (w *World) answerRefusedPursuit(i int, by routeSearch) {
 
 // routeSearch names the search that refused a route. The far search is the
 // original's static search, and the stalled near search its near search
-// (AI-658, AI-659).
-type routeSearch uint8
+// (AI-658, AI-659). A static refusal carries the step claim the walker held
+// as the search ran, which the stand-down's member reset reads (AI-1112).
+type routeSearch struct {
+	static bool
+	step   stepClaim
+}
 
-const (
-	searchNear routeSearch = iota
-	searchStatic
+var (
+	searchNear   = routeSearch{}
+	searchStatic = routeSearch{static: true}
 )
+
+// holding is search r with the walker's step claim.
+func (r routeSearch) holding(step stepClaim) routeSearch {
+	r.step = step
+	return r
+}
 
 // answerRefusedWalk dispatches a no-victim route failure through the shared
 // walk-state answer. AI-649, AI-365, R2-ENGINE-1108.
@@ -387,13 +397,14 @@ func (w *World) answerRefusedWalk(i int, by routeSearch) {
 	if e.HasAttackTarget || e.OffMap {
 		return
 	}
-	if by == searchStatic && w.claimsWalk(i) {
-		w.claimRefusedCell(i)
+	if by.static {
+		w.claimRoute(i, cellOf(e))
 	}
 	if e.PendingOrder.Kind != PendingPickup {
 		switch w.refusedWalkArm(i) {
 		case walkArmStandDown:
 			w.stopWalkOrder(i, false)
+			w.releaseWalkClaim(i, by.step)
 			return
 		case walkArmNone:
 			return

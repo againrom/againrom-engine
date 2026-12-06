@@ -3,13 +3,13 @@ package sim
 import "encoding/binary"
 
 // walkClaim is the part of an actor's Mover the walk keeps between passes
-// for its arrival and for path (b) of the order 4 arm: the target of the
-// static search that refused it (+0x74), the cell it claimed (+0x76) and the
-// arrival flag (+0x90) (AI-658, AI-682). A static search with no route claims
-// the actor's own cell and raises the flag; path (b) of the next order 4 pass
-// latches a member standing on its claim with the flag raised. Only a refused
-// walk of a member of a Swarm (order 2), Move, Swarm 2 or Roam Group writes
-// it here; the stepper's claims are not carried.
+// for its arrival and for path (b) of the order 4 arm: the target of its last
+// static search (+0x74), the tail of that search's route (+0x76) and the
+// arrival flag (+0x90) (AI-658, AI-1112). A static search with no route
+// claims the actor's own cell and raises the flag; path (b) of the next
+// order 4 pass latches a member standing on its claim with the flag raised.
+// Only a walk of a member of a Swarm (order 2), Move, Swarm 2 or Roam Group
+// writes it here; the stepper's claims are not carried.
 type walkClaim struct {
 	Target, Claim uint16
 	Arrived       bool
@@ -63,13 +63,36 @@ func (w *World) claimsWalk(i int) bool {
 	return false
 }
 
-// claimRefusedCell is the static search's refusal store: the walk claims the
-// actor's own cell for the target it was refused, and since it stands on
-// that cell the arrival flag is raised (AI-658, AI-682).
-func (w *World) claimRefusedCell(i int) {
+// claimRoute is the static search's claim store for actor i's walk: the
+// target its order asks (+0x74) and tail, the last cell of the route found,
+// or the actor's own cell when none was (+0x76). A walk standing on its tail
+// raises the arrival flag, as a refusal always does (AI-658, AI-1112,
+// MOVE-182); a found route leaves it lowered.
+func (w *World) claimRoute(i int, tail cell) {
+	if !w.claimsWalk(i) {
+		return
+	}
 	e := w.entities[i]
 	o := w.savedOrder(e.ID)
-	w.setWalkClaim(e.ID, walkClaim{Target: binary.LittleEndian.Uint16(o.Raw[10:]), Claim: packedCell(e.X, e.Y), Arrived: true})
+	c := walkClaim{Target: binary.LittleEndian.Uint16(o.Raw[10:]), Claim: packedCell(tail.x, tail.y)}
+	c.Arrived = c.Claim == packedCell(e.X, e.Y)
+	w.setWalkClaim(e.ID, c)
+}
+
+// releaseWalkClaim is the claim release of the stand-down's member reset
+// (AI-658, AI-1112): a centred member whose step claim, held when its walk
+// was refused, names a cell other than its own has its claimed cell zeroed,
+// so the next order 4 pass sends it again rather than latching it. The step
+// claim itself ended with the walk.
+func (w *World) releaseWalkClaim(i int, step stepClaim) {
+	e := w.entities[i]
+	at, held := step.first()
+	if !held || !w.claimsWalk(i) || e.Transit != 0 || at == cellOf(&e) {
+		return
+	}
+	c := w.walkClaimOf(e.ID)
+	c.Claim = 0
+	w.setWalkClaim(e.ID, c)
 }
 
 // heldClaim reports whether actor i's walk ends at once: its target is the
