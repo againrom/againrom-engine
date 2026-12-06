@@ -325,7 +325,7 @@ func (a *worldMapAssets) marker(name string) *image.RGBA {
 		return a.markers[name]
 	}
 	a.markerTried[name] = true
-	if name == "" || namefold.ArchiveEqual(name, "nothing") || a.art == nil {
+	if !markerPictureNamed(name) || a.art == nil {
 		return nil
 	}
 	if a.desc == nil || a.desc.RecordArt == "" {
@@ -609,20 +609,35 @@ func (t *townScreen) addWorldMarker(mission int) {
 	t.worldSelectedOnce[mission] = true
 }
 
-// worldMapMarkerHasPicture is markWorldSelected's own population rule,
-// factored out so a second caller can ask the same question without a
-// *townScreen and without mutating worldSelectedOnce (originalsave.go's own
-// frontWorldMapFilteredMarkers).
-func worldMapMarkerHasPicture(data *globalMapData, mission int) bool {
+// markerPictureNamed is the one rule for a registry picture name: empty and
+// "nothing" name no picture.
+func markerPictureNamed(name string) bool {
+	return name != "" && !namefold.ArchiveEqual(name, "nothing")
+}
+
+// worldMapMarkerPicture is the one registry lookup of a mission's marker
+// picture: mission, its map object, a Valid row whose Picture names one. It
+// is markWorldSelected's population rule and needs no *townScreen, so
+// nothing mutates worldSelectedOnce.
+func worldMapMarkerPicture(data *globalMapData, mission int) (string, bool) {
 	if data == nil {
-		return false
+		return "", false
 	}
 	object, ok := data.Missions[mission]
 	if !ok || object < 0 || object >= len(data.Objects) {
-		return false
+		return "", false
 	}
 	row := data.Objects[object]
-	return row.Valid && row.Picture != "" && !namefold.ArchiveEqual(row.Picture, "nothing")
+	if !row.Valid || !markerPictureNamed(row.Picture) {
+		return "", false
+	}
+	return row.Picture, true
+}
+
+// worldMapMarkerHasPicture reports whether worldMapMarkerPicture finds one.
+func worldMapMarkerHasPicture(data *globalMapData, mission int) bool {
+	_, ok := worldMapMarkerPicture(data, mission)
+	return ok
 }
 
 // frontWorldMapFilteredMarkers computes what enterWorldMap's own lazy
@@ -970,7 +985,7 @@ func (f *FrontEnd) WorldMapSweep() (string, error) {
 		}
 		object := a.data.Missions[m.Number]
 		obj := a.data.Objects[object]
-		hasPicture := obj.Picture != "" && !namefold.ArchiveEqual(obj.Picture, "nothing")
+		hasPicture := markerPictureNamed(obj.Picture)
 		selected, recorded := s.worldSelectedOnce[m.Number]
 		if hasPicture && (!recorded || !selected) {
 			return "", fmt.Errorf("world map sweep: mission %d picture %q was not retained by the selection writer", m.Number, obj.Picture)

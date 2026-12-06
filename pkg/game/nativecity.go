@@ -589,15 +589,11 @@ func nativeCityMarkerPicture(f *FrontEnd, mission int) (string, bool) {
 	if assets == nil || assets.data == nil {
 		return "", false
 	}
-	object, ok := assets.data.Missions[mission]
-	if !ok || object < 0 || object >= len(assets.data.Objects) {
+	name, ok := worldMapMarkerPicture(assets.data, mission)
+	if !ok {
 		return "", false
 	}
-	row := assets.data.Objects[object]
-	if !row.Valid || row.Picture == "" || namefold.ArchiveEqual(row.Picture, "nothing") {
-		return "", false
-	}
-	return originalCityMarkerPath(row.Picture), true
+	return originalCityMarkerPath(name), true
 }
 
 // markerPathPrefix and markerPathSuffix enclose the picture name in the path
