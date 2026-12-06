@@ -13,6 +13,47 @@ import (
 	"againrom/pkg/sim"
 )
 
+// cityTokenRuntimeID reads the creation-order id at head +12 of a placeable
+// head; a token too short to hold it has none (SAV-TOKEN-034, SAV-ID-015).
+func cityTokenRuntimeID(token []byte) (uint32, bool) {
+	if len(token) < 16 {
+		return 0, false
+	}
+	return binary.LittleEndian.Uint32(token[12:16]), true
+}
+
+// cityTokenIdentity reads the identity word at head +29 of a placeable head;
+// a token too short to hold it has none (SAV-TOKEN-034).
+func cityTokenIdentity(token []byte) (uint32, bool) {
+	if len(token) < 33 {
+		return 0, false
+	}
+	return binary.LittleEndian.Uint32(token[29:33]), true
+}
+
+// setCityTokenRuntimeID writes the creation-order id of a full head.
+func setCityTokenRuntimeID(token []byte, id uint32) {
+	binary.LittleEndian.PutUint32(token[12:16], id)
+}
+
+// setCityTokenIdentity writes the identity word of a full head.
+func setCityTokenIdentity(token []byte, identity uint32) {
+	binary.LittleEndian.PutUint32(token[29:33], identity)
+}
+
+// cityObjectToken is the placeable head of an object that carries one.
+func cityObjectToken(o sav.CityObjectData) []byte {
+	switch {
+	case o.Unit != nil:
+		return o.Unit.Token
+	case o.Item != nil:
+		return o.Item.Token
+	case o.Effect != nil:
+		return o.Effect.Token
+	}
+	return nil
+}
+
 // markSavedRuntimeID marks one Token id in the document's set. A Human, Unit,
 // Building or Sack carries its id in the allocator's 16-bit space; an Item or
 // Effect Token holds a full identity word, which marks a bit only when it lies
@@ -148,17 +189,8 @@ func mintCityRuntimeIDHolding(objects []sav.CityObjectData, held []uint32) (uint
 		markSavedRuntimeID(set, "Item", id)
 	}
 	for _, o := range objects {
-		var token []byte
-		switch {
-		case o.Unit != nil:
-			token = o.Unit.Token
-		case o.Item != nil:
-			token = o.Item.Token
-		case o.Effect != nil:
-			token = o.Effect.Token
-		}
-		if len(token) >= 16 {
-			markSavedRuntimeID(set, o.Class, binary.LittleEndian.Uint32(token[12:16]))
+		if id, ok := cityTokenRuntimeID(cityObjectToken(o)); ok {
+			markSavedRuntimeID(set, o.Class, id)
 		}
 	}
 	id := set.LowestClear()
@@ -196,20 +228,14 @@ func townRuntimeIDs(party []mapload.PartyMember, loaded *SnapshotOriginalCity) *
 	}
 	byIdentity := map[uint32]uint32{}
 	for _, o := range loaded.Document.Objects {
-		var token []byte
-		switch {
-		case o.Unit != nil:
-			token = o.Unit.Token
-			if cityGraftActorClass(o.Class) && len(token) == 37 {
-				byIdentity[binary.LittleEndian.Uint32(token[29:33])] = binary.LittleEndian.Uint32(token[12:16])
+		token := cityObjectToken(o)
+		id, hasID := cityTokenRuntimeID(token)
+		if o.Unit != nil {
+			if identity, ok := cityTokenIdentity(token); ok && hasID && cityGraftActorClass(o.Class) {
+				byIdentity[identity] = id
 			}
-		case o.Item != nil:
-			token = o.Item.Token
-		case o.Effect != nil:
-			token = o.Effect.Token
-		}
-		if o.Unit == nil && len(token) >= 16 {
-			ids.held = append(ids.held, binary.LittleEndian.Uint32(token[12:16]))
+		} else if hasID {
+			ids.held = append(ids.held, id)
 		}
 	}
 	listed := map[string]bool{}

@@ -390,10 +390,14 @@ func cityGroupsFromLoaded(party []mapload.PartyMember, loaded *SnapshotOriginalC
 		member[p.ID] = true
 	}
 	return cityGroupsOver(loadedPlayerGroups(source), func(a uint16) (string, bool) {
-		if a == 0 || int(a) > len(source.Objects) || source.Objects[a-1].Unit == nil || len(source.Objects[a-1].Unit.Token) != 37 {
+		if a == 0 || int(a) > len(source.Objects) || source.Objects[a-1].Unit == nil {
 			return "", false
 		}
-		id := boundTo[binary.LittleEndian.Uint32(source.Objects[a-1].Unit.Token[29:33])]
+		identity, ok := cityTokenIdentity(source.Objects[a-1].Unit.Token)
+		if !ok {
+			return "", false
+		}
+		id := boundTo[identity]
 		return id, member[id]
 	})
 }

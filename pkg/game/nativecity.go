@@ -49,10 +49,10 @@ func nativeCityIdentity(index int) uint32 { return uint32(0x20 + 0x10*index) }
 func nativeCityToken(identity, owner uint32, defRow byte, typeWord uint16) []byte {
 	b := make([]byte, 37)
 	b[4], b[5] = 0x80, 0x80
-	binary.LittleEndian.PutUint32(b[12:16], identity>>4)
+	setCityTokenRuntimeID(b, identity>>4)
 	b[16] = defRow
 	binary.LittleEndian.PutUint16(b[17:19], typeWord)
-	binary.LittleEndian.PutUint32(b[29:33], identity)
+	setCityTokenIdentity(b, identity)
 	binary.LittleEndian.PutUint32(b[33:37], owner)
 	return b
 }
@@ -336,7 +336,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 			if err != nil {
 				return sav.CityData{}, err
 			}
-			binary.LittleEndian.PutUint32(unit.Token[12:16], runtimeID)
+			setCityTokenRuntimeID(unit.Token, runtimeID)
 			objects = append(objects, sav.CityObjectData{Class: "Unit", Unit: &unit})
 			actors = append(actors, uint16(len(objects)))
 			continue
@@ -347,7 +347,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 		if err != nil {
 			return sav.CityData{}, err
 		}
-		binary.LittleEndian.PutUint32(unit.Token[12:16], runtimeID)
+		setCityTokenRuntimeID(unit.Token, runtimeID)
 		if err := nativeCityInitializeHumanMovement(&unit, table); err != nil {
 			return sav.CityData{}, err
 		}

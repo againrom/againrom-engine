@@ -53,7 +53,7 @@ func graftNativeCityMember(data sav.CityData, member, hero mapload.PartyMember, 
 	if err != nil {
 		return data, err
 	}
-	binary.LittleEndian.PutUint32(unit.Token[12:16], runtimeID)
+	setCityTokenRuntimeID(unit.Token, runtimeID)
 	if err := nativeCityInitializeHumanMovement(&unit, table); err != nil {
 		return data, err
 	}
@@ -86,12 +86,10 @@ func nativeCityNextIdentity(data sav.CityData) uint32 {
 		switch {
 		case obj.Player != nil && len(obj.Player.Fixed) >= 51:
 			consider(binary.LittleEndian.Uint32(obj.Player.Fixed[47:51]))
-		case obj.Unit != nil && len(obj.Unit.Token) >= 37:
-			consider(binary.LittleEndian.Uint32(obj.Unit.Token[29:33]))
-		case obj.Item != nil && len(obj.Item.Token) >= 37:
-			consider(binary.LittleEndian.Uint32(obj.Item.Token[29:33]))
-		case obj.Effect != nil && len(obj.Effect.Token) >= 37:
-			consider(binary.LittleEndian.Uint32(obj.Effect.Token[29:33]))
+		case obj.Unit != nil || obj.Item != nil || obj.Effect != nil:
+			if identity, ok := cityTokenIdentity(cityObjectToken(obj)); ok {
+				consider(identity)
+			}
 		case obj.Spell != nil && len(obj.Spell.Fields) >= 9:
 			consider(binary.LittleEndian.Uint32(obj.Spell.Fields[5:9]))
 		}
