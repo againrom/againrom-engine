@@ -1,4 +1,4 @@
-# Divergences — UI map editor areas
+# Divergences -- UI map editor areas
 
 1 row(s). Part of the split described in `docs/DIVERGENCES.md`.
 
