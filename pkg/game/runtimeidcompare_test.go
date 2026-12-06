@@ -64,7 +64,7 @@ func beforeWalkRefreshForm(t *testing.T, form []byte) []byte {
 // RID1: section, uint32 span, base version, tag) off a World form.
 func beforeRuntimeIDForm(t *testing.T, form []byte) []byte {
 	t.Helper()
-	form = beforeWalkRefreshForm(t, form)
+	form = beforeDeadRankForm(t, beforeWalkRefreshForm(t, form))
 	if len(form) == 0 || form[0] != 128 {
 		return beforeWalkClaimForm(t, form)
 	}

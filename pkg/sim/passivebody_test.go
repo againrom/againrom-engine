@@ -216,3 +216,18 @@ func TestPassiveBodyItemsTakeRecordForm(t *testing.T) {
 		t.Fatalf("passive stacks %+v", stacks)
 	}
 }
+
+// A departed actor's kept body is off the dead list, as the body a cold LOAD
+// rebuilds is.
+func TestPassiveBodyKeepsNoDeadRank(t *testing.T) {
+	w := passiveBodyWorld(t, true)
+	w.entities[0].deadRank = 5
+	Step(w, nil)
+	got := w.PassiveBodies()
+	if len(got) == 0 || got[0].Body == nil {
+		t.Fatal("fixture kept no body")
+	}
+	if got[0].Body.deadRank != 0 {
+		t.Fatalf("kept body holds dead rank %d", got[0].Body.deadRank)
+	}
+}
