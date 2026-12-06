@@ -5,15 +5,12 @@ import (
 	"testing"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
 func TestCurrentDyingAdmissionKeepsOrdinaryTimer(t *testing.T) {
 	for _, current := range []bool{false, true} {
-		f := currentPoolFixtureFront(t, 91)
-		if err := f.App("dying admission").OpenMission(f.MissionOpener(10)); err != nil {
-			t.Fatal(err)
-		}
 		actor := &poolFixtureActor{mapID: 91, cell: 0x100f, stage: 1, hp: 65528, maxHP: 31, timer: 7}
 		file, err := sav.Open(savedContainer(poolFixtureBody([]*poolFixturePlayer{{groups: [][]*poolFixtureActor{{actor}}}}, nil)))
 		if err != nil {
@@ -27,8 +24,14 @@ func TestCurrentDyingAdmissionKeepsOrdinaryTimer(t *testing.T) {
 		a.CurrentEntity = current
 		registry := &originalActorRegistry{actors: []originalActorBinding{{Source: a, ID: 0}}, groups: graph.Groups,
 			sources: graph.Actors, byOff: map[int]int{a.Off: 0}}
-		ms := f.live.mission.state
-		if err := admitOriginalActorRegistry(ms, registry, f.Table); err != nil {
+		// A mission start runs one session step, and an admission needs an
+		// unadvanced World, so the fixture builds the map actor alone.
+		world, err := sim.NewWorld(1, sim.Bounds{Width: 32, Height: 32}, sim.ModeCanonical, nil, []sim.Entity{{ID: 0, X: 0x0f, Y: 0x10, HP: 31, MaxHP: 31}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ms := &Mission{World: world, Start: mapload.Start{Roster: map[sim.EntityID]mapload.PartyMember{}}}
+		if err := admitOriginalActorRegistry(ms, registry, actorRegistryTable()); err != nil {
 			t.Fatal("dying admission", current, err)
 		}
 		e := ms.World.Entities()[0]

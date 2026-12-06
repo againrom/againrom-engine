@@ -636,17 +636,18 @@ func (w *World) recomputeCrossedCell(key uint16) {
 
 // recomputeCrossing is a native mover's crossing on either kind of World: the
 // release of the footprint at from, then the occupation of the footprint at
-// to (MOVE-084, MOVE-088). The native step's crossing requests the entry's
-// cell casts, so the occupation requests none. A native actor without a
-// source identity binds its slots with key 0; SAVE supplies the key.
-func (w *World) recomputeCrossing(e Entity, from, to cell) {
+// to (MOVE-084, MOVE-088). A crossing that enters the destination footprint
+// requests each cell's trigger cast inside the occupation, in cell order and
+// ahead of the slot test. A native actor without a source identity binds its
+// slots with key 0; SAVE supplies the key.
+func (w *World) recomputeCrossing(e Entity, from, to cell, cast bool) {
 	i := indexOfEntity(w.entities, e.ID)
 	if i < 0 {
 		return
 	}
 	key := w.motionActorKey(e.ID)
 	w.releaseCellSlots(i, from)
-	w.occupyCellSlots(i, to, key, false)
+	w.occupyCellSlots(i, to, key, cast)
 	w.refreshSavedPlaneBlocks()
 }
 
@@ -716,14 +717,16 @@ func (w *World) occupyCellSlots(i int, at cell, actorKey uint32, cast bool) stri
 			found = "crossing reaches unsupported plane boundary"
 			return false
 		}
+		// The original builds the cell record and the trigger caster before the
+		// slot test; a record this engine cannot construct still requests its cast.
+		if cast {
+			w.requestCellCast(i, int32(key&255), int32(key>>8))
+		}
 		if issue := w.createSavedCell(key); issue != "" {
 			found = issue
 			return false
 		}
 		c := w.motionCell(key)
-		if cast {
-			w.requestCellCast(i, int32(key&255), int32(key>>8))
-		}
 		if cellSlotTaken(*motionSlot(c, layer)) {
 			return false
 		}

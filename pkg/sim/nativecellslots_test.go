@@ -41,7 +41,7 @@ func TestNativeCellSlots(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	w.recomputeCrossing(w.entities[0], cell{3, 3}, cell{4, 3})
+	w.recomputeCrossing(w.entities[0], cell{3, 3}, cell{4, 3}, false)
 	if c := w.motionCell(0x0303); c == nil || c.Ground != (SavedActorSlot{}) {
 		t.Fatalf("release left %+v", c)
 	}
@@ -50,7 +50,7 @@ func TestNativeCellSlots(t *testing.T) {
 	}
 	// Actor 2 never held a slot; its release at (4,3) clears actor 1's slot
 	// (MOVE-088), and the emptied record goes.
-	w.recomputeCrossing(w.entities[1], cell{4, 3}, cell{5, 3})
+	w.recomputeCrossing(w.entities[1], cell{4, 3}, cell{5, 3}, false)
 	if w.motionCell(0x0304) != nil || w.savedCellPlanes.Static[0x0304]&0x20 != 0 {
 		t.Fatalf("a release of another actor's slot kept the record")
 	}
@@ -70,7 +70,7 @@ func TestNativeCellSlots(t *testing.T) {
 	if c := w.motionCell(0x0303); c.Air.Key != 0 || !c.Air.Bound {
 		t.Fatalf("an actor without a key gained one: %+v", c.Air)
 	}
-	w.recomputeCrossing(w.entities[2], cell{3, 3}, cell{3, 4})
+	w.recomputeCrossing(w.entities[2], cell{3, 3}, cell{3, 4}, false)
 	if w.motionCell(0x0303) != nil || w.motionCell(0x0403) == nil {
 		t.Fatalf("the air crossing did not move its slot")
 	}

@@ -414,6 +414,12 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	if placements := ports.rules().files().innPlacements; placements != nil {
 		mw.observeVisits(placements(ms.Map, ports.install.missionTable()).Bind(mw.world))
 	}
+	// The first game's mission start runs one session step itself after the map
+	// load, so the mission is entered at sub-tick 1 and the first frame follows
+	// it (SESS-086).
+	if _, hasClock := mw.world.SessionClock(); hasClock && r.fresh() {
+		mw.tick()
+	}
 	if ports.display.chicken {
 		mw.launchUnlock(r.fresh())
 	}

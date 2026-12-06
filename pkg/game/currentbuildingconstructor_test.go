@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
 )
@@ -244,7 +245,10 @@ func TestCurrentBuildingBindingsRejectLostSubjectsAtomically(t *testing.T) {
 
 func TestCurrentBuildingBindingsKeepPresentEmptyRoster(t *testing.T) {
 	f := structureFront(t, true, true)
-	if err := f.App("current empty Building roster").OpenMission(f.MissionOpener(10)); err != nil {
+	// A fresh mission start runs one session step and this import needs an
+	// unadvanced World, so the mission opens as a prepared one.
+	open := f.missionOpener(10, f.NextParty(), nil, nil, func(*alm.Map) (*originalFog, error) { return nil, nil })
+	if err := f.App("current empty Building roster").OpenMission(open); err != nil {
 		t.Fatal(err)
 	}
 	w := f.live.world

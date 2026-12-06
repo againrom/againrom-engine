@@ -35,8 +35,8 @@ func TestMissionStartAutosaveWritesAcceptedTickZero(t *testing.T) {
 		t.Fatal("automatic SAV header label", err)
 	}
 	doc, err := sav.DecodeDocumentData(raw)
-	if err != nil || doc.Head.Mission != 10 || doc.Head.CounterA != 0 || f.live.world.Tick() != 0 {
-		t.Fatalf("automatic SAV must capture mission 10 at tick 0: %+v %v", doc.Head, err)
+	if err != nil || doc.Head.Mission != 10 || doc.Head.CounterA != 1 || f.live.world.Tick() != 1 {
+		t.Fatalf("automatic SAV must capture mission 10 at the entered tick 1: %+v %v", doc.Head, err)
 	}
 }
 
@@ -76,8 +76,8 @@ func TestMissionStartAutosavePreparationAndLoadWriteNothing(t *testing.T) {
 	if err := cold.HeadlessActivate("@first"); err != nil || cold.Screen() != ui.ScreenMap {
 		t.Fatal("cold LOAD", err, cold.Screen())
 	}
-	if g.live.world.Tick() != 0 || !g.live.mission.resumed {
-		t.Fatal("cold LOAD did not restore tick zero")
+	if g.live.world.Tick() != 1 || !g.live.mission.resumed {
+		t.Fatal("cold LOAD did not restore the entered tick")
 	}
 	cold.Layout(1280, 960)
 	if rows, err := store.List(); err != nil || len(rows) != 1 {
@@ -106,8 +106,8 @@ func TestMissionStartAutosavePreservesSlotsAndDoesNotRetry(t *testing.T) {
 			if err := app.OpenMission(f.MissionOpener(10)); err != nil || app.Screen() != ui.ScreenMap {
 				t.Fatal("save failure prevented mission entry", err, app.Screen())
 			}
-			if f.live.world.Tick() != 0 {
-				t.Fatal("entry advanced the world")
+			if f.live.world.Tick() != 1 {
+				t.Fatal("entry advanced the world past its one start step")
 			}
 			if fail {
 				lines := f.live.view.MessageLines()

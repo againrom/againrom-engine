@@ -4,14 +4,24 @@ import (
 	"fmt"
 	"time"
 
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
-// autosaveMissionStart captures the mission at tick zero on the frame thread
-// and queues the export and the write.
+// missionStartTick is the tick a mission is entered at: the first game's
+// mission start runs one session step itself, so it is entered at 1.
+func missionStartTick(w *sim.World) uint64 {
+	if _, hasClock := w.SessionClock(); hasClock {
+		return 1
+	}
+	return 0
+}
+
+// autosaveMissionStart captures the mission as entered, before its first
+// frame, on the frame thread and queues the export and the write.
 func (f *FrontEnd) autosaveMissionStart(viewer *ui.Viewer, store SaveStore, original OriginalStore, q *autosaveQueue, observers ...func(string, Snapshot)) {
 	if store.Dir == "" || f.live == nil || f.live.view != viewer || f.liveMission <= 0 ||
-		f.live.mission == nil || f.live.mission.resumed || f.live.world.Tick() != 0 {
+		f.live.mission == nil || f.live.mission.resumed || f.live.world.Tick() != missionStartTick(f.live.world) {
 		return
 	}
 	var captured Snapshot

@@ -173,8 +173,8 @@ func TestFlightMissionEntryPreservesRawBurstPhasesWithoutArt(t *testing.T) {
 		if _, err := enterMission(e.request(), e.ports); err != nil {
 			t.Fatal(err)
 		}
-		if !w.HasFlightInputs() || w.Tick() != 0 {
-			t.Fatal("ordinary mission entry did not bind installed inputs before its first tick")
+		if !w.HasFlightInputs() || w.Tick() != 1 {
+			t.Fatal("ordinary mission entry did not bind installed inputs before its start step")
 		}
 		seen := false
 		for tick := 0; tick < 64 && !seen; tick++ {

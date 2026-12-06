@@ -280,7 +280,7 @@ func TestTimedAutosaveDraftPersistenceAndDeferral(t *testing.T) {
 		t.Fatal("resume did not write", err)
 	}
 	doc, err := sav.DecodeDocumentData(raw)
-	if err != nil || doc.Head.CounterA != 9 {
+	if err != nil || doc.Head.CounterA != 10 {
 		t.Fatal("deferred save captured stale state", doc.Head, err)
 	}
 	if err := app.HeadlessStep(); err != nil {

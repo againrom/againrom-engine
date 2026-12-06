@@ -261,7 +261,7 @@ var gameMoverRecords = map[string]string{
 	"generated-stepped/count":   "1",
 	"generated/0/Human":         "beb67d0d7b448afc",
 	"generated/count":           "1",
-	"generated/hash":            "5c6797d361a8b6ae",
+	"generated/hash":            "e6534e0e362d4211",
 	"original-loaded/0/Unit":    "c022858d776c3966",
 	"original-loaded/1/Human":   "c022858d776c3966",
 	"original-loaded/2/Human":   "beb67d0d7b448afc",

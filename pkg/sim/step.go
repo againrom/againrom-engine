@@ -988,11 +988,8 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			// the footprint entered, later than the transit start that read them.
 			if e.Stride.Present {
 				if from, to, crossed := strideCrossing(e.Stride, int32(e.TransitTotal)-1-int32(e.Transit), int32(e.TransitTotal)); crossed {
-					w.recomputeCrossing(*e, from, to)
+					w.recomputeCrossing(*e, from, to, strideEntersStep(e.Stride, from, to))
 					w.moverCrossed(e.ID)
-					if strideEntersStep(e.Stride, from, to) {
-						w.requestFootprintCasts(i, e.X, e.Y)
-					}
 				}
 			}
 			w.syncFootprint(i)

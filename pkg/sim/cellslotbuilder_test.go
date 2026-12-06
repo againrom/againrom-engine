@@ -51,14 +51,14 @@ func TestCrossingKeepsADecayedCellWhileASlotIsHeld(t *testing.T) {
 			if decayed >= fresh {
 				t.Fatalf("the read left %d from %d", decayed, fresh)
 			}
-			w.recomputeCrossing(w.entities[1], cell{x: 1, y: 1}, cell{x: 2, y: 1})
+			w.recomputeCrossing(w.entities[1], cell{x: 1, y: 1}, cell{x: 2, y: 1}, false)
 			if got := stored(w); got != decayed {
 				t.Errorf("entering a held cell left %d, want the decayed %d", got, decayed)
 			}
 			if c := w.motionCell(key); c == nil || c.Ground.Entity != 1 {
 				t.Errorf("the entry took the held slot: %+v", c)
 			}
-			w.recomputeCrossing(w.entities[1], cell{x: 2, y: 1}, cell{x: 3, y: 1})
+			w.recomputeCrossing(w.entities[1], cell{x: 2, y: 1}, cell{x: 3, y: 1}, false)
 			if got := stored(w); got != fresh {
 				t.Errorf("the departure left %d, want the recomputed %d", got, fresh)
 			}
@@ -78,7 +78,7 @@ func TestSlotTableSurvivesTheByteForm(t *testing.T) {
 	key, worlds, stored := slotWorlds(t)
 	w := worlds["without planes"]
 	acReads(w, cell{x: 2, y: 1}, 1)
-	w.recomputeCrossing(w.entities[1], cell{x: 1, y: 1}, cell{x: 2, y: 1})
+	w.recomputeCrossing(w.entities[1], cell{x: 1, y: 1}, cell{x: 2, y: 1}, false)
 	loaded := acLoaded(t, w)
 	if !bytes.Equal(mustMarshal(t, w), mustMarshal(t, loaded)) {
 		t.Fatal("the loaded form differs from the continuing one")
@@ -89,7 +89,7 @@ func TestSlotTableSurvivesTheByteForm(t *testing.T) {
 	}
 	loaded.ResetLoadedAreaCosts()
 	for _, x := range []*World{w, loaded} {
-		x.recomputeCrossing(x.entities[1], cell{x: 2, y: 1}, cell{x: 3, y: 1})
+		x.recomputeCrossing(x.entities[1], cell{x: 2, y: 1}, cell{x: 3, y: 1}, false)
 	}
 	if a, b := stored(w), stored(loaded); a != b {
 		t.Errorf("the departure left %d continuing and %d loaded", a, b)
@@ -132,7 +132,7 @@ func TestPresenceRemovalAndReturnMoveTheSlots(t *testing.T) {
 func TestSlotTableSurvivesAnImportThatBuiltPlanes(t *testing.T) {
 	_, worlds, _ := slotWorlds(t)
 	w := worlds["without planes"]
-	w.recomputeCrossing(w.entities[1], cell{x: 1, y: 1}, cell{x: 2, y: 1})
+	w.recomputeCrossing(w.entities[1], cell{x: 1, y: 1}, cell{x: 2, y: 1}, false)
 	policy := w.CurrentPolicy()
 	if !policy.SlotCarrier || policy.PlaneCarrier {
 		t.Fatalf("the saved World writes SlotCarrier %v PlaneCarrier %v", policy.SlotCarrier, policy.PlaneCarrier)

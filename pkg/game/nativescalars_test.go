@@ -50,6 +50,11 @@ func TestLegacyNativeScalarsCurrentStateThroughSAVE(t *testing.T) {
 		}
 	}
 	for slot, name := range [sim.ScalarCount]string{"T0C", "T08", "T18", "T1C", "Reference", "U4B", "U4C", "U6C", "U8E", "U60", "U61", "UA0", "UA4", "U130", "U136", "U138", "U148", "U144", "U50", "U54", "U58"} {
+		// A mission entered after its start step holds a known action clock,
+		// which the scalar mirrors instead of the raw word.
+		if slot == sim.ScalarU138 && e.ActionClock.Known {
+			continue
+		}
 		var want uint32
 		if slot >= sim.ScalarU50 {
 			p, err := savedActorRaw(r, name, 4)
@@ -80,6 +85,9 @@ func TestLegacyNativeScalarsCurrentStateThroughSAVE(t *testing.T) {
 		t.Fatal("legacy observation promoted source/load/class admission")
 	}
 	for _, slot := range []int{sim.ScalarT18, sim.ScalarU8E, sim.ScalarUA0, sim.ScalarU130, sim.ScalarU138} {
+		if slot == sim.ScalarU138 && e.ActionClock.Known {
+			continue
+		}
 		want := map[int]uint32{sim.ScalarT18: 0x4321, sim.ScalarU8E: 13, sim.ScalarUA0: 11, sim.ScalarU130: 0xf1234567, sim.ScalarU138: 0x87654321}[slot]
 		if e.NativeBasis.Scalars[slot] != want {
 			t.Fatalf("ordinary scalar %d: got %#x want %#x", slot, e.NativeBasis.Scalars[slot], want)
@@ -97,6 +105,9 @@ func TestLegacyNativeScalarsCurrentStateThroughSAVE(t *testing.T) {
 	written, saved, _ := saveCurrentEffect(t, cold)
 	r = &saved.Objects[object-1]
 	for _, value := range []sav.DocumentValueData{{Name: "T18", Value: 0x4322}, {Name: "U8E", Value: 29}, {Name: "UA0", Value: 31}, {Name: "U130", Value: 0xabcde123}, {Name: "U138", Value: 0xdeadbeef}} {
+		if value.Name == "U138" && e.ActionClock.Known {
+			continue
+		}
 		got, err := savedStructureValue(r, value.Name)
 		if err != nil || got != value.Value {
 			t.Fatalf("changed current %s did not reach ordinary SAVE: got %#x want %#x (%v)", value.Name, got, value.Value, err)
@@ -109,6 +120,9 @@ func TestLegacyNativeScalarsCurrentStateThroughSAVE(t *testing.T) {
 	again := nativeSubjectCold(t, f, written)
 	got, _ := again.live.world.Entity(0)
 	for _, slot := range []int{sim.ScalarT18, sim.ScalarU8E, sim.ScalarUA0, sim.ScalarU130, sim.ScalarU138} {
+		if slot == sim.ScalarU138 && e.ActionClock.Known {
+			continue
+		}
 		if got.NativeBasis.Scalars[slot] != basis.Scalars[slot] {
 			t.Fatal("cold LOAD lost current native scalar", slot, got.NativeBasis, basis)
 		}
