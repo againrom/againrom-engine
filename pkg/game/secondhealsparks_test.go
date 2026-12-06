@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // secondSparkWorld is a second-game caster (1) and target (2) with the Heal
@@ -142,6 +143,79 @@ func TestTheSecondGameHealAndDrainSparksRunThirtyTwoSteps(t *testing.T) {
 			secondSparkCast(mw, tc.spell)
 			if count, n := secondSparkCount(mw, tc.kind); n != 1 || count != 32 {
 				t.Fatalf("a second cast leaves %d marks of count %d; want the one mark overwritten at 32", n, count)
+			}
+		})
+	}
+}
+
+// A recast overwrites the one mark of its ID at 32, yet the sparks already
+// shown finish their 8 frames and the new run's sparks differ from the first
+// run's. The first run's sparks are recorded by their phase.
+func TestTheSecondGameHealAndDrainRecastFinishesEarlierSparks(t *testing.T) {
+	for _, tc := range []struct {
+		spell uint16
+		kind  int
+	}{{24, 56}, {26, 60}} {
+		t.Run(fmt.Sprint(tc.kind), func(t *testing.T) {
+			mw := secondSparkWorld(t)
+			tile := mw.effectTileSize(2)
+			secondSparkCast(mw, tc.spell)
+			first := mw.markDraws(2, tile)
+			for range 4 {
+				secondSparkTick(mw)
+			}
+			before := mw.markDraws(2, tile)
+			maxPhase := func(marks []ui.UnitMark) int {
+				m := -1
+				for _, u := range marks {
+					m = max(m, u.Mark.Phase)
+				}
+				return m
+			}
+			if maxPhase(before) != 4 {
+				t.Fatalf("before the recast the oldest spark is at phase %d; want 4", maxPhase(before))
+			}
+			secondSparkCast(mw, tc.spell)
+			if count, n := secondSparkCount(mw, tc.kind); n != 1 || count != 32 {
+				t.Fatalf("the recast leaves %d marks of count %d", n, count)
+			}
+			if rows := mw.captureTargetMarks(); len(rows) != 1 {
+				t.Fatalf("SAV holds %d marks; want one", len(rows))
+			}
+			// The earlier sparks advance on to phase 7 and then end.
+			for step := 1; step <= 2; step++ {
+				secondSparkTick(mw)
+				if got := maxPhase(mw.markDraws(2, tile)); got != 5+step {
+					t.Fatalf("%d ticks after the recast the earlier sparks are at phase %d; want %d", step, got, 5+step)
+				}
+			}
+			if len(mw.fadingMarks) == 0 {
+				t.Fatal("the earlier sparks ended before frame 7")
+			}
+			// The earlier run adds no sparks: no spark of its own is newer
+			// than the recast tick, so its oldest phase falls as it ends.
+			for range 8 {
+				secondSparkTick(mw)
+			}
+			if len(mw.fadingMarks) != 0 {
+				t.Fatalf("%d overwritten runs outlive their sparks", len(mw.fadingMarks))
+			}
+			// The new run's first cohort differs from the first run's.
+			mw2 := secondSparkWorld(t)
+			secondSparkCast(mw2, tc.spell)
+			for range 4 {
+				secondSparkTick(mw2)
+			}
+			secondSparkCast(mw2, tc.spell)
+			recast := mw2.markDraws(2, tile)
+			var fresh []ui.UnitMark
+			for _, u := range recast {
+				if u.Mark.Phase == 0 {
+					fresh = append(fresh, u)
+				}
+			}
+			if len(fresh) == 0 || reflect.DeepEqual(fresh, first) {
+				t.Fatalf("the new run's first sparks %v repeat the first run's %v", fresh, first)
 			}
 		})
 	}

@@ -49,6 +49,9 @@ type healBurst struct {
 	tile    int
 	drain   bool
 	age     int
+	// spawned, when above zero, limits the cohorts released: an overwritten
+	// mark finishes the sparks it has shown and adds none.
+	spawned int
 }
 
 const (
@@ -389,6 +392,9 @@ func (mw *mapWorld) advanceHealBursts() {
 func showerMarkRecords(b healBurst) []terrain.EffectMark {
 	tile := max(b.tile, 1)
 	lastSpawn := min(b.age, healSpawnTicks-1)
+	if b.spawned > 0 {
+		lastSpawn = min(lastSpawn, b.spawned-1)
+	}
 	if b.age < 0 || b.age >= healBurstLife {
 		return nil
 	}

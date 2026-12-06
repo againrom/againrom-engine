@@ -372,6 +372,10 @@ type mapWorld struct {
 	// markElements owns attached and projectile target-mark countdowns.
 	markElements []markElement
 
+	// fadingMarks holds the sparks of a target mark that a recast overwrote:
+	// they finish their frames and are not written to a SAV.
+	fadingMarks []markElement
+
 	// sounds is LoadUnitSounds' per-class table (sound.go): the slot array
 	// and the attack delay swingSlot reads. semanticSound is the one sink of
 	// every mission sound, bound to the viewer's PlayEffectAtFine. Both stay

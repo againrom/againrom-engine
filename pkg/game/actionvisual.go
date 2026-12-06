@@ -208,7 +208,7 @@ func validateVisualIdentities(rows []SnapshotVisualIdentity) error {
 func (mw *mapWorld) restoreHealBursts(heals []SnapshotHealBurst) {
 	mw.healBursts = nil
 	for _, b := range heals {
-		mw.healBursts = append(mw.healBursts, healBurst{b.At, b.Picture, b.Owner, b.Seed, b.Tile, b.Drain, b.Age})
+		mw.healBursts = append(mw.healBursts, healBurst{b.At, b.Picture, b.Owner, b.Seed, b.Tile, b.Drain, b.Age, 0})
 	}
 }
 
@@ -234,6 +234,7 @@ func validateTargetMarks(rows []SnapshotTargetMark) error {
 
 func (mw *mapWorld) restoreTargetMarks(rows []SnapshotTargetMark) {
 	mw.markElements = slices.DeleteFunc(mw.markElements, func(el markElement) bool { return el.Transient })
+	mw.fadingMarks = nil
 	for _, r := range rows {
 		e, ok := mw.entity(r.Entity)
 		if !ok || e.OffMap {

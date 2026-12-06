@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"sort"
 
 	"againrom/pkg/render/terrain"
@@ -26,6 +27,9 @@ type markElement struct {
 	Transient bool
 	Seed      uint32
 	Identity  markTargetIdentity
+	// Spawned is how many spark cohorts an overwritten mark had released; its
+	// remaining sparks finish and no more are added. Zero means no limit.
+	Spawned int
 }
 
 // heldMark is the held mark a lasting effect draws: the geometry program that
@@ -86,6 +90,15 @@ func (mw *mapWorld) advanceEffectMarks(marks ...sim.ProjectileMark) {
 		live[e.Target][mark] = true
 	}
 
+	fading := mw.fadingMarks[:0]
+	for _, el := range mw.fadingMarks {
+		el.Count--
+		if el.Count >= 1 && healBurstLife-int(el.Count) < el.Spawned+healParticleLife && mw.markTargetPresent(el) {
+			fading = append(fading, el)
+		}
+	}
+	mw.fadingMarks = fading
+
 	kept := mw.markElements[:0]
 	held := make(map[sim.EntityID]map[heldMark]bool, len(live))
 	for _, el := range mw.markElements {
@@ -140,6 +153,16 @@ func (mw *mapWorld) refreshProjectileMark(m sim.ProjectileMark) {
 		Seed: mw.presentationSeed(presentationIdentity{rule: seedTargetMark, target: m.Target, spell: (kind - 8) / 2}), Identity: targetMarkIdentity(e)}
 	for i, old := range mw.markElements {
 		if old.Entity == m.Target && old.Kind == kind {
+			// The mark stays one per ID: the overwritten run's sparks finish
+			// in presentation state and the new run draws from a seed the old
+			// one's advances to.
+			if old.Transient && old.Count < healBurstLife {
+				old.Spawned = healBurstLife - int(old.Count) + 1
+				mw.fadingMarks = append(mw.fadingMarks, old)
+			}
+			if old.Transient {
+				el.Seed = old.Seed*0x9e3779b1 + 1
+			}
 			mw.markElements[i] = el
 			return
 		}
@@ -154,7 +177,8 @@ func (mw *mapWorld) refreshProjectileMark(m sim.ProjectileMark) {
 func (mw *mapWorld) markDraws(id sim.EntityID, tileSize int) []ui.UnitMark {
 	var out []ui.UnitMark
 	alive := mw.world.EntityAlive(id)
-	for _, el := range mw.markElements {
+	// Overwritten target marks finish their sparks beside the current ones.
+	for _, el := range append(slices.Clone(mw.markElements), mw.fadingMarks...) {
 		if el.Entity != id || (!el.Transient && !alive) {
 			continue
 		}
@@ -169,7 +193,7 @@ func (mw *mapWorld) markDraws(id sim.EntityID, tileSize int) []ui.UnitMark {
 			}
 			records = showerMarkRecords(healBurst{picture: el.Picture, seed: el.Seed, tile: tileSize,
 				drain: rules.PictureCapabilityOf(mw.world.SpellGame(), int32(el.Kind)).Mark == rules.TargetMarkDrainLife,
-				age:   healBurstLife - int(el.Count)})
+				age:   healBurstLife - int(el.Count), spawned: el.Spawned})
 		}
 		for _, m := range records {
 			out = append(out, ui.UnitMark{Sheet: sheet, Mark: m})

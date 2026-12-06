@@ -242,9 +242,11 @@ func TestProjectileTargetMarkFreshRiderAndRetainedShareOneElement(t *testing.T) 
 	if len(mw.markElements) != 1 || mw.markElements[0].Count != 32 || len(mw.markDraws(2, 1)) == 0 {
 		t.Fatal("fresh and retained observations did not share one element", mw.markElements)
 	}
-	seed := mw.markElements[0].Seed
-	mw.advanceEffectMarks(marks[1], marks[0])
-	if len(mw.markElements) != 1 || mw.markElements[0].Count != 32 || mw.markElements[0].Seed != seed {
+	// The same observations in the other order, in one tick, give the same birth.
+	other := sbWorld(t)
+	other.world = visualIdentityWorld(t, []sim.EntityID{1, 2}, 2)
+	other.advanceEffectMarks(marks[1], marks[0])
+	if len(other.markElements) != 1 || other.markElements[0].Count != 32 || other.markElements[0].Seed != mw.markElements[0].Seed {
 		t.Fatal("observation order changed the birth seed or duplicated its lifetime")
 	}
 	mw.observeCasts([]sim.CastEvent{{Caster: 1, Target: 2, Spell: 6, Rider: true, AtCell: true}})
