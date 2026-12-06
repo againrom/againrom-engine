@@ -9,12 +9,8 @@ import (
 
 // joinDeadList ranks entity i's body on the dead list when its teardown
 // comes: the reap appends the torn-down actor to the list (TRIG-REAP-017),
-// so the body takes the rank after every rank the World holds. A profile
-// without the list ranks nothing.
+// so the body takes the rank after every rank the World holds.
 func (w *World) joinDeadList(i int) {
-	if !w.game.deadList {
-		return
-	}
 	rank := uint32(0)
 	for _, e := range w.entities {
 		rank = max(rank, e.deadRank)
@@ -24,7 +20,8 @@ func (w *World) joinDeadList(i int) {
 
 // corpseList is the indices of the World's torn-down bodies in dead-list
 // order, head first: unranked bodies, then ranked ones by rank, equal ranks
-// in id order. Animate Dead walks it (R2-ENGINE-780).
+// in id order. Control Spirit and Animate Dead walk it (MAGIC-539,
+// R2-ENGINE-780).
 func (w *World) corpseList() []int {
 	var out []int
 	for i := range w.entities {

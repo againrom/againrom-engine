@@ -241,13 +241,14 @@ func TestSecondAnimateStaysOutsideCapAndDropsNothing(t *testing.T) {
 	}
 }
 
+// The flying target leaves the corpse's cell free for the placement.
 func TestFirstControlSpiritKeepsRecordedWorld(t *testing.T) {
-	w := csItemWorld(t, DomainGround)
+	w := csItemWorld(t, DomainAir)
 	if !w.ordinaryEffectPayload(0, 2, w.spells[0], 17, blowDirect) {
 		t.Fatal("first-game raise refused")
 	}
 	t.Logf("ROM1 Control Spirit hash=%016x", w.Hash())
-	if w.Hash() != 0x038cb620815d4b71 {
+	if w.Hash() != 0xbeeabdbea3f7e8b0 {
 		t.Fatal("first-game World hash changed")
 	}
 	if len(w.entities) != 3 || w.entities[2].Owner != 7 || w.entities[2].Reaction != 21 {

@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [BASE] A unit closing on an enemy that is walking between two cells now picks the free cell beside it from where the enemy stands in its step, not from the cell the enemy is leaving.
+- [ROM1] Control Spirit now raises from the corpse on the target's cell that turned to bones first, as in the original, not from the clicked corpse or the oldest unit; a save keeps that order. When a living walking unit stands on that cell, the corpse is used up and no Ghost appears.
 - [ROM1] A healer in your group on Hold Position or on an attack move with no enemy of its own to fight now heals as an idle healer does: itself when hurt, else the unit idle healing ranks first (own side, then allies and neutrals, nearest first), and otherwise stands idle.
 - [ROM1] A spellcasting creature that picks a new spell while it is still winding up a cast now finishes that cast and then casts the new pick, and a pick made while it rests after a cast is cast once the rest ends instead of being forgotten; a save made at such a moment keeps both.
 - [ROM1] A save made while the party is out on the world map now records that it is away from the town, and loading a save puts the party on the town or on the chosen mission's spot as the original does; a map marker loaded from a save shows the picture the save names.

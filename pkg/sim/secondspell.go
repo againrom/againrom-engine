@@ -248,9 +248,13 @@ func (w *World) summonCapPass() {
 // draws y then x, holds every candidate to 8..dimension-9, skips a row below 12
 // on a session map (R2-ENGINE-2094), and passes where the actor's footprint is
 // free. The Shop and Inn leave runs the same search through its row.
-func secondPlacement(x, y, r int32) actorSearch {
+func secondPlacement(x, y, r int32) actorSearch { return freeCellSearch(x, y, r, secondGameSearch) }
+
+// freeCellSearch is the positioning search by row s around (x, y) at radius
+// r, passing where the actor's footprint is free.
+func freeCellSearch(x, y, r int32, s placeSearch) actorSearch {
 	return func(n *World, i int) (int32, int32, bool) {
-		return n.placementCell(x, y, r, secondGameSearch, func(cx, cy int32) bool { return n.placeFree(i, cx, cy) })
+		return n.placementCell(x, y, r, s, func(cx, cy int32) bool { return n.placeFree(i, cx, cy) })
 	}
 }
 

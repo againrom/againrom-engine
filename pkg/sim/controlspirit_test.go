@@ -47,20 +47,39 @@ func TestItemReleaseOfControlSpiritRaisesFromTheCorpseAtTheTargetCell(t *testing
 	}
 }
 
-// A ground target in the corpse's cell does not block the raise.
-func TestItemReleaseOfControlSpiritWithAGroundTargetInTheCellStillRaises(t *testing.T) {
+// csConsumedOnly fails unless corpse id is gone with its stage-5 row and
+// no actor of the Ghost template stands.
+func csConsumedOnly(t *testing.T, w *World, corpse EntityID) {
+	t.Helper()
+	for _, e := range w.entities {
+		if e.ID == corpse || e.Class == hlGhostTemplate().Class {
+			t.Fatalf("actors %v, want corpse %d consumed and nothing raised", actorKinds(w), corpse)
+		}
+	}
+	terminal := w.CurrentTerminalActors()
+	if len(terminal) != 1 || terminal[0].ID != corpse || terminal[0].HP != controlSpiritCorpseHP || terminal[0].Stage != consumedCorpseStage {
+		t.Fatalf("terminal rows %+v, want corpse %d at stage 5", terminal, corpse)
+	}
+	cloneWorld(t, w)
+}
+
+// A living ground actor on the corpse's cell refuses the radius-zero
+// placement after the corpse is consumed (MAGIC-539, Medium).
+func TestItemReleaseOfControlSpiritOnAGroundTargetsCellConsumesTheCorpseOnly(t *testing.T) {
 	w := csItemWorld(t, DomainGround)
 	if !w.weaponSpellApply(0, 1, csRule(), 0, nil) {
 		t.Fatal("weaponSpellApply refused Control Spirit")
 	}
 	Step(w, nil)
-	if len(w.entities) != 3 || w.entities[2].Class != hlGhostTemplate().Class || w.entities[1].ID != 2 {
-		t.Fatalf("entities = %+v, want caster, target and the raised actor", w.entities)
+	if len(w.entities) != 2 || w.entities[1].ID != 2 {
+		t.Fatalf("actors %v, want caster and target", actorKinds(w))
 	}
+	csConsumedOnly(t, w, 3)
 }
 
-// A book cast raises despite a ground actor in the corpse cell.
-func TestBookCastOfControlSpiritRaisesWithAGroundActorInTheCorpseCell(t *testing.T) {
+// A book cast at a corpse under a living ground actor consumes the corpse
+// and raises nothing.
+func TestBookCastOfControlSpiritUnderAGroundActorConsumesTheCorpseOnly(t *testing.T) {
 	caster := effectMage(1, 1, 1, 1<<25)
 	caster.Owner = 7
 	corpse := spEnt(2, 2, 2)
@@ -69,8 +88,20 @@ func TestBookCastOfControlSpiritRaisesWithAGroundActorInTheCorpseCell(t *testing
 	w := hlGhostWorld(t, 33, []SpellRule{csRule()}, hlGhostTemplate(), caster, corpse, other)
 	w.entities[1].HP, w.entities[1].Decay = -10, DecayBones
 	spRunCast(w, Cast(1, 2, 25))
-	if len(w.entities) != 3 || w.entities[2].Class != hlGhostTemplate().Class || w.entities[2].Owner != 7 {
-		t.Fatalf("entities = %+v, want caster, the ground actor and a raised ghost", w.entities)
+	if len(w.entities) != 2 || w.entities[1].ID != 3 {
+		t.Fatalf("actors %v, want caster and the ground actor", actorKinds(w))
+	}
+	csConsumedOnly(t, w, 2)
+}
+
+// With no bones body on the cell, a body at a later stage there is not
+// taken and nothing is stored.
+func TestControlSpiritTakesNoBodyPastBonesAtTheCell(t *testing.T) {
+	w := csItemWorld(t, DomainAir)
+	w.entities[2].Decay = decayDarkStage
+	before := w.Hash()
+	if w.weaponSpellApply(0, 1, csRule(), 0, nil) || w.ordinaryEffectPayload(0, 2, w.spells[0], 17, blowDirect) || w.Hash() != before {
+		t.Fatal("a body past bones was taken or the World changed")
 	}
 }
 
@@ -91,8 +122,9 @@ func TestTwoItemReleasesShareOneCorpseOnce(t *testing.T) {
 	}
 }
 
-// The fighter's rider reaches the arm through a strike.
-func TestFighterRiderOfControlSpiritRaisesThroughAStrike(t *testing.T) {
+// The fighter's rider reaches the arm through a strike. The struck ground
+// target stands on the corpse's cell, so the placement is refused.
+func TestFighterRiderOfControlSpiritReachesTheArmThroughAStrike(t *testing.T) {
 	caster := wpnCaster(1, 1, 1, 25, 30, 1, 0)
 	caster.MaxMana, caster.Mana = 0, 0
 	caster.Owner, caster.DamageBase, caster.AlwaysHits = 7, 5, true
@@ -105,16 +137,7 @@ func TestFighterRiderOfControlSpiritRaisesThroughAStrike(t *testing.T) {
 	for range 30 {
 		Step(w, nil)
 	}
-	raised := false
-	for _, e := range w.entities {
-		if e.ID == 3 {
-			t.Fatal("corpse still present: the rider did not reach the arm")
-		}
-		raised = raised || e.Class == hlGhostTemplate().Class && e.Owner == 7
-	}
-	if !raised {
-		t.Fatalf("no ghost raised by the rider: %+v", w.entities)
-	}
+	csConsumedOnly(t, w, 3)
 }
 
 // A Scroll of Control Spirit uses the same cell-found corpse.
@@ -145,19 +168,21 @@ func TestScrollOfControlSpiritRaisesFromTheCorpseAtTheTargetCell(t *testing.T) {
 	}
 }
 
-// The scroll target's own corpse is consumed.
-func TestScrollOfControlSpiritConsumesTheTargetsOwnCorpse(t *testing.T) {
+// The scroll consumes the first corpse of the dead list on the target's
+// cell, not the target (MAGIC-539): 3 tore down before the target 2.
+func TestScrollOfControlSpiritConsumesTheFirstCorpseOfTheDeadList(t *testing.T) {
 	caster := spEnt(1, 1, 1)
 	caster.Owner, caster.AttackCharge, caster.AttackRelax = 7, 4, 2
-	first := spEnt(2, 2, 2)
-	own := spEnt(3, 2, 2)
-	w := hlGhostWorld(t, 34, []SpellRule{csRule()}, hlGhostTemplate(), caster, first, own)
+	own := spEnt(2, 2, 2)
+	first := spEnt(3, 2, 2)
+	w := hlGhostWorld(t, 34, []SpellRule{csRule()}, hlGhostTemplate(), caster, own, first)
 	for _, i := range []int{1, 2} {
 		w.entities[i].HP, w.entities[i].Decay = -10, DecayBones
 	}
+	w.entities[2].deadRank, w.entities[1].deadRank = 1, 2
 	item := ItemInstance{Code: 0xe10, Kind: 4, Price: 50, Effects: []ItemEffect{{Kind: 41, Operand: 25 | 60<<16}}}
 	w.carried[0] = []ItemStack{StackItem(item, 1)}
-	Step(w, []Command{UseScroll(1, 0, 3)})
+	Step(w, []Command{UseScroll(1, 0, 2)})
 	for tick := 0; tick < 60 && len(w.ScrollCasts()) != 0; tick++ {
 		Step(w, nil)
 	}
@@ -166,6 +191,6 @@ func TestScrollOfControlSpiritConsumesTheTargetsOwnCorpse(t *testing.T) {
 		left = append(left, e.ID)
 	}
 	if indexOfEntity(w.entities, 2) < 0 || indexOfEntity(w.entities, 3) >= 0 || len(left) != 3 {
-		t.Fatalf("entities left = %v, want the first corpse kept and the target's own consumed", left)
+		t.Fatalf("entities left = %v, want the target kept and the dead list's first corpse consumed", left)
 	}
 }

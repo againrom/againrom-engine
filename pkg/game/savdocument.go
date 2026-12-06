@@ -457,17 +457,37 @@ func importSavedDocument(ms *Mission, state *SnapshotSAVDocument, origins []sav.
 }
 
 // importSavedDeadList joins the bodies the dead-actor roots name to the dead
-// list in root order, the order rootDeadActors writes. It runs once the
-// bodies are restored.
+// list in root order, the order rootDeadActors writes (SAV-DOC-053). It runs
+// once the bodies are restored. A root names its body by the object's actor
+// binding or, for a body an original SAV restored as a dead record with no
+// actor binding, by the record's class and Identity key, the key
+// rootDeadActors writes it under.
 func importSavedDeadList(w *sim.World, state *SnapshotSAVDocument) {
 	if state == nil || state.Document == nil {
 		return
+	}
+	type sourceKey struct {
+		class    string
+		identity uint32
+	}
+	records := map[sourceKey]sim.EntityID{}
+	for _, d := range w.OriginalDeadActors() {
+		records[sourceKey{savedActorClass(d.Source.Class), d.Source.Identity}] = d.ID
 	}
 	var ids []sim.EntityID
 	for _, root := range state.Document.DeadActors {
 		for _, a := range state.Actors {
 			if a.ObjectIndex == root && !a.Retired {
 				ids = append(ids, a.EntityID)
+			}
+		}
+		if root == 0 || int(root) > len(state.Document.Objects) {
+			continue
+		}
+		r := &state.Document.Objects[root-1]
+		if key, err := savedStructureValue(r, "Identity"); err == nil {
+			if id, ok := records[sourceKey{r.Class, key}]; ok {
+				ids = append(ids, id)
 			}
 		}
 	}

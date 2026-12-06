@@ -510,7 +510,7 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 	} else if arm.controlSpirit {
 		// The arm finds its corpse by the target's cell and never reads the
 		// target object (MAGIC-251).
-		if corpse := w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y, ti); corpse >= 0 &&
+		if corpse := w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y); corpse >= 0 &&
 			w.pointEffectRefusal(ci, corpse, rule, power) == "" {
 			applied = w.ordinaryEffect(ci, corpse, rule, power)
 		}

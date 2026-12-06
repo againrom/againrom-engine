@@ -793,7 +793,7 @@ type Entity struct {
 	// (ActorValues.VictimKinds) hold it.
 	victimKinds victimKindList
 
-	// deadRank is the body's place on the second game's dead list: 0 for a
+	// deadRank is the body's place on the dead list: 0 for a
 	// body that joined before the World ranked it, else the rank its teardown
 	// took (joinDeadList). Only the order it gives is kept: the byte form's
 	// dead rank section and the SAV dead-actor roots carry that order.

@@ -355,7 +355,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32, b
 		w.relocateActor(ci, w.entities[ti].X, w.entities[ti].Y, w.castObservation)
 		return true
 	case arm.controlSpirit:
-		if ci < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[ti]) || w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y, ti) < 0 {
+		if ci < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[ti]) || w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y) < 0 {
 			return false
 		}
 		consumed, _ := w.raiseControlSpirit(ci, ti)
@@ -484,7 +484,7 @@ func (w *World) pointEffectRefusal(ci, vi int, rule SpellRule, power int32) stri
 		if ci < 0 {
 			return "control spirit has no caster"
 		}
-		corpse := w.controlSpiritCorpseAt(w.entities[vi].X, w.entities[vi].Y, vi)
+		corpse := w.controlSpiritCorpseAt(w.entities[vi].X, w.entities[vi].Y)
 		if corpse < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[vi]) {
 			return "control spirit target is not a bones corpse"
 		}

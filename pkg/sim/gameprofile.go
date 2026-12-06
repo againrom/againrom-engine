@@ -213,9 +213,6 @@ type gameProfile struct {
 	decayWalk decayWalkRule
 	// decay: how the ladder reads a body's health (decayLadder).
 	decay decayLadder
-	// deadList: a body's teardown ranks it on the dead list, which Animate
-	// Dead walks (joinDeadList, R2-ENGINE-780).
-	deadList bool
 
 	// keepsCastRetain: a SAVE keeps the retain flag of a manual walk's cast
 	// order (MAGIC-253 states the first game clears it).
@@ -440,7 +437,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		regenBodyLoss:              true,
 		decayWalk:                  nativeDecayWalk,
 		decay:                      decayLadder{heroFloor: true},
-		deadList:                   true,
 		keepsCastRetain:            true,
 		residueOverBookCasts:       true,
 		savesMissionFog:            true,

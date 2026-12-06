@@ -10,21 +10,25 @@ type corpseRaiseKind struct {
 }
 
 type corpseRaiseProfile struct {
-	kinds                 []corpseRaiseKind
+	kinds []corpseRaiseKind
+	// prefer: one Ghost template, and a book cast must name a bones body.
 	prefer, excludeUndead bool
 	healthFloor           int32
 	creation              actorCreationProfile
-	placement             func(int32, int32, int32) actorSearch
+	// search is the row of the radius-zero placement on the corpse's cell.
+	search placeSearch
 }
 
+// firstCorpseRaise places through the first game's positioning row, the one
+// instant 17 runs, at radius zero (MAGIC-539).
 var firstCorpseRaise = corpseRaiseProfile{
-	kinds: []corpseRaiseKind{{stage: DecayBones}}, prefer: true, healthFloor: 1,
+	kinds: []corpseRaiseKind{{stage: DecayBones}}, prefer: true, healthFloor: 1, search: placeSearch{},
 	creation: actorCreationProfile{inherited: true, transient: true},
 }
 
 var secondCorpseRaise = corpseRaiseProfile{
 	kinds:         []corpseRaiseKind{{2, "F_Zombie.1", 1, true}, {3, "F_Skeleton.1", 2, false}, {4, "Ghost", 0, false}},
-	excludeUndead: true, placement: secondPlacement,
+	excludeUndead: true, search: secondGameSearch,
 	creation: actorCreationProfile{transient: true, suppressRewards: true, pooled: true},
 }
 
@@ -77,14 +81,10 @@ type controlSpiritRaise struct {
 func bonesCorpse(e Entity) bool { return !e.Alive() && e.Decay == DecayBones }
 
 // controlSpiritCorpseAt applies kind priority, then dead-list order at the
-// cell (MAGIC-251, R2-ENGINE-780); -1 when none.
-func (w *World) controlSpiritCorpseAt(x, y int32, prefer int) int {
+// cell; the target itself is not read (MAGIC-539, R2-ENGINE-780); -1 when
+// none.
+func (w *World) controlSpiritCorpseAt(x, y int32) int {
 	p := w.corpseRaiseProfile()
-	if p.prefer && prefer >= 0 && prefer < len(w.entities) {
-		if e := w.entities[prefer]; bonesCorpse(e) && e.X == x && e.Y == y {
-			return prefer
-		}
-	}
 	corpses := w.corpseList()
 	for _, k := range p.kinds {
 		for _, i := range corpses {
@@ -108,7 +108,7 @@ func (w *World) queueControlSpirit(ai, ti int) bool {
 		return false
 	}
 	x, y := w.entities[ti].X, w.entities[ti].Y
-	corpse := w.controlSpiritCorpseAt(x, y, ti)
+	corpse := w.controlSpiritCorpseAt(x, y)
 	if corpse < 0 {
 		return false
 	}
@@ -142,7 +142,7 @@ func (w *World) drainControlSpirit() {
 		if ci < 0 {
 			continue
 		}
-		ti := w.controlSpiritCorpseAt(r.X, r.Y, -1)
+		ti := w.controlSpiritCorpseAt(r.X, r.Y)
 		if ti < 0 {
 			continue
 		}
@@ -154,10 +154,11 @@ func (w *World) drainControlSpirit() {
 }
 
 // raiseControlSpirit applies the corpse profile and the shared actor builder.
-// The caller's indices are stale afterwards (MAGIC-251, R2-ENGINE-780).
+// The caller's indices are stale afterwards. A refused placement leaves the
+// corpse consumed and raises nothing (MAGIC-251, R2-ENGINE-782).
 func (w *World) raiseControlSpirit(ci, ti int) (consumed bool, raised EntityID) {
 	p := w.corpseRaiseProfile()
-	ti = w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y, ti)
+	ti = w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y)
 	if ti < 0 {
 		return false, 0
 	}
@@ -177,10 +178,7 @@ func (w *World) raiseControlSpirit(ci, ti int) (consumed bool, raised EntityID) 
 		w.entities[ti] = corpse
 		return false, 0
 	}
-	search := actorSearch(func(*World, int) (int32, int32, bool) { return corpse.X, corpse.Y, true })
-	if p.placement != nil {
-		search = p.placement(corpse.X, corpse.Y, 0)
-	}
+	search := freeCellSearch(corpse.X, corpse.Y, placeExact, p.search)
 	creation := w.poolCreation(p.creation)
 	if creation.reuse == corpse.ID {
 		// The pool returned the consumed corpse itself (R2-ENGINE-781).

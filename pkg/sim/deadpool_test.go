@@ -257,10 +257,11 @@ func TestSecondSummonFailedPlacementLeavesTheTakenUnitGone(t *testing.T) {
 	cloneWorld(t, w)
 }
 
-// The first game ranks no body and pools no unit: teardown, Control Spirit
-// and a cheat summon keep the recorded World hash.
-func TestFirstGameTeardownAndRaiseKeepTheirRecordedWorld(t *testing.T) {
-	w := csItemWorld(t, DomainGround)
+// csTwoTeardownsWorld is csItemWorld with bodies 4 and 5 fallen on 5,5 after
+// six ticks: 5 tears down first, so the dead list is 3, 5, 4.
+func csTwoTeardownsWorld(t *testing.T) *World {
+	t.Helper()
+	w := csItemWorld(t, DomainAir)
 	a, b := spEnt(4, 5, 5), spEnt(5, 5, 5)
 	a.HP, a.Decay, a.Dwell = -15, DecayFallen, 4
 	b.HP, b.Decay, b.Dwell = -15, DecayFallen, 2
@@ -272,19 +273,56 @@ func TestFirstGameTeardownAndRaiseKeepTheirRecordedWorld(t *testing.T) {
 	for range 6 {
 		Step(w2, nil)
 	}
-	if !w2.ordinaryEffectPayload(0, 2, w2.spells[0], 17, blowDirect) {
-		t.Fatal("first-game raise refused")
+	if got := w2.DeadList(); !reflect.DeepEqual(got, []EntityID{3, 5, 4}) {
+		t.Fatalf("dead list %v, want [3 5 4]", got)
 	}
-	summoned := spEnt(0, 0, 0)
-	summoned.Owner, summoned.TokenSize = 7, 1
-	if _, err := w2.CheatSummon(summoned, nil, [EquipSlots]ItemInstance{}, 8, 8); err != nil {
-		t.Fatalf("cheat summon: %v", err)
-	}
-	t.Logf("first-game teardown and raise hash=%016x", w2.Hash())
-	if w2.Hash() != firstGameTeardownHash {
-		t.Fatal("first-game World hash changed")
-	}
+	return w2
 }
 
-// firstGameTeardownHash is that World's hash before the dead pool existed.
-const firstGameTeardownHash = 0xb0d7af9cfe2af143
+// The first game ranks a body at its teardown, and Control Spirit takes the
+// first stage-2 body of the dead list on the cell, not the target and not the
+// lowest id (MAGIC-539, TRIG-REAP-017). The order crosses a cold load.
+func TestFirstGameRaiseTakesTheEarlierTeardownOnTheCell(t *testing.T) {
+	w := csTwoTeardownsWorld(t)
+	if cold := cloneWorld(t, w); !reflect.DeepEqual(cold.DeadList(), w.DeadList()) || cold.Hash() != w.Hash() {
+		t.Fatal("the first-game order was lost across a cold load")
+	}
+	if !w.ordinaryEffectPayload(0, indexOfEntity(w.entities, 4), w.spells[0], 17, blowDirect) {
+		t.Fatal("first-game raise refused")
+	}
+	if indexOfEntity(w.entities, 5) >= 0 || indexOfEntity(w.entities, 4) < 0 || indexOfEntity(w.entities, 3) < 0 {
+		t.Fatalf("actors %v, want body 5 consumed and 3, 4 kept", actorKinds(w))
+	}
+	g := w.entities[len(w.entities)-1]
+	if g.Class != hlGhostTemplate().Class || g.Owner != 7 || g.X != 5 || g.Y != 5 {
+		t.Fatalf("raised actor %+v, want the owner-7 Ghost on 5,5", g)
+	}
+	cloneWorld(t, w)
+}
+
+// The first game pools no unit: a cheat summon mints a fresh id and leaves
+// a finished unit's terminal row in place.
+func TestFirstGameCheatSummonTakesNoPooledUnit(t *testing.T) {
+	w := csTwoTeardownsWorld(t)
+	i := indexOfEntity(w.entities, 4)
+	w.entities[i].setCurrentHealth(decayGoneHP - 100)
+	w.entities[i].Decay = decayLast
+	w.clearFelled(i)
+	w.remove([]EntityID{4})
+	if ids := terminalIDs(w); !reflect.DeepEqual(ids, []EntityID{4}) {
+		t.Fatalf("terminal rows %v, want [4]", ids)
+	}
+	summoned := spEnt(0, 0, 0)
+	summoned.Owner, summoned.TokenSize, summoned.Reach = 7, 1, 1
+	id, err := w.CheatSummon(summoned, nil, [EquipSlots]ItemInstance{}, 8, 8)
+	if err != nil {
+		t.Fatalf("cheat summon: %v", err)
+	}
+	if id <= 5 {
+		t.Fatalf("cheat summon took id %d, want a fresh one", id)
+	}
+	if ids := terminalIDs(w); !reflect.DeepEqual(ids, []EntityID{4}) {
+		t.Fatalf("terminal rows %v after the summon, want [4]", ids)
+	}
+	cloneWorld(t, w)
+}
