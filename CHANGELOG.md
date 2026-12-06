@@ -23,6 +23,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Heal and Drain Life cast again on the same target: the sparks already shown now finish instead of vanishing, and the new sparks appear in new places.
 - [ROM2] Units now retreat, flee and take attack orders as in the original second game, including under Stone Curse and after loading a save
 - [ROM2] Ranged wind-up, blows on a felled body, placement defence and absorption, owned gold and script health changes now follow the original second game
+- [ROM1] Selling in town after abandoning a mission that was loaded from a save no longer crashes the game.
 
 ## 0.167.0
 
