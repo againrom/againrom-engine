@@ -73,9 +73,9 @@ func TestSecondGamePlacementsCarryTheirKindWordAndMainSkill(t *testing.T) {
 		kind uint16
 		main int32
 	}{
-		{"the hero template", alm.Unit{ClassID: 23, ClassSubID: 1, ServerID: 10230, Flags: 0x10}, 23, 2},
-		{"a peasant", alm.Unit{ClassID: 1, ClassSubID: 1, ServerID: 2108, Flags: 0x10}, 2108, 0},
-		{"a creature", alm.Unit{ClassID: 26, ServerID: 10030}, 10030, 0},
+		{"the hero template", alm.Unit{Owner: 1, ClassID: 23, ClassSubID: 1, ServerID: 10230, Flags: 0x10}, 23, 2},
+		{"a peasant", alm.Unit{Owner: 1, ClassID: 1, ClassSubID: 1, ServerID: 2108, Flags: 0x10}, 2108, 0},
+		{"a creature", alm.Unit{Owner: 1, ClassID: 26, ServerID: 10030}, 10030, 0},
 	} {
 		tc.unit.X, tc.unit.Y = 0x0c80, 0x0c80
 		m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{tc.unit}}

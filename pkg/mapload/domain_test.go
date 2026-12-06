@@ -46,7 +46,7 @@ func bandMap(units []alm.Unit) *alm.Map {
 
 // at places one unit at the centre of cell (x, y) carrying the given class key.
 func at(x, y int32, class int16) alm.Unit {
-	return alm.Unit{X: uint32(x)<<8 | 0x80, Y: uint32(y)<<8 | 0x80, ClassID: class}
+	return alm.Unit{X: uint32(x)<<8 | 0x80, Y: uint32(y)<<8 | 0x80, ClassID: class, Owner: 1}
 }
 
 // bandTable keys one row per domain on the three class keys the fixtures use.

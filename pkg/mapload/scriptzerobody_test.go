@@ -10,9 +10,9 @@ import (
 
 func TestSecondGameAliveCheckMarksABodyPlacedAtZeroHealth(t *testing.T) {
 	m := &alm.Map{Units: []alm.Unit{
-		{UnitID: 7, CurrentHP: 0, HasCurrentHP: true},
-		{UnitID: 8, CurrentHP: 20, HasCurrentHP: true},
-		{UnitID: 9, CurrentHP: -1},
+		{Owner: 1, UnitID: 7, CurrentHP: 0, HasCurrentHP: true},
+		{Owner: 1, UnitID: 8, CurrentHP: 20, HasCurrentHP: true},
+		{Owner: 1, UnitID: 9, CurrentHP: -1},
 	}}
 	units := mapload.ScriptUnits(m, nil)
 	refs := mapload.ScriptRefs{Units: units, ZeroHealthBodies: mapload.ScriptZeroHealthBodies(m, units)}

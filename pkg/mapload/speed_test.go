@@ -44,12 +44,12 @@ func TestOnlyAMatchedUnitsEntryYieldsItsOwnSpeed(t *testing.T) {
 	m := &alm.Map{
 		Width: 40, Height: 40,
 		Units: []alm.Unit{
-			{X: 0x0C80, Y: 0x0C80, ClassID: 7, Flags: 1},   // npc
-			{X: 0x0D80, Y: 0x0C80, ClassID: 7, DefID: 900}, // server id
-			{X: 0x0E80, Y: 0x0C80, ClassID: 7},             // humans, by type
-			{X: 0x0F80, Y: 0x0C80, ClassID: 0x55},          // units, no match
-			{X: 0x1080, Y: 0x0C80, ClassID: 0x40},          // units, matched — slow
-			{X: 0x1180, Y: 0x0C80, ClassID: 0x41},          // units, matched — quick
+			{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 7, Flags: 1},   // npc
+			{Owner: 1, X: 0x0D80, Y: 0x0C80, ClassID: 7, DefID: 900}, // server id
+			{Owner: 1, X: 0x0E80, Y: 0x0C80, ClassID: 7},             // humans, by type
+			{Owner: 1, X: 0x0F80, Y: 0x0C80, ClassID: 0x55},          // units, no match
+			{Owner: 1, X: 0x1080, Y: 0x0C80, ClassID: 0x40},          // units, matched — slow
+			{Owner: 1, X: 0x1180, Y: 0x0C80, ClassID: 0x41},          // units, matched — quick
 		},
 	}
 	tbl := &mapload.Table{Units: defCollection{
@@ -93,8 +93,8 @@ func TestASpeedAndAHealthComeOffOneResolution(t *testing.T) {
 	m := &alm.Map{
 		Width: 40, Height: 40,
 		Units: []alm.Unit{
-			{X: 0x0C80, Y: 0x0C80, ClassID: 0x40}, // matched
-			{X: 0x0D80, Y: 0x0C80, ClassID: 0x55}, // units, no match
+			{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 0x40}, // matched
+			{Owner: 1, X: 0x0D80, Y: 0x0C80, ClassID: 0x55}, // units, no match
 		},
 	}
 	row := defRow(map[int]int32{
@@ -128,7 +128,7 @@ func TestADefaultSpeedIsTheConstructorsOwn(t *testing.T) {
 	}
 	// A world built from it must be RATED, which is the property the constant
 	// exists for, and it is asked of a world rather than of the number.
-	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{X: 0x0C80, Y: 0x0C80, ClassID: 7}}}
+	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 7}}}
 	if e := mapload.FromALM(m).Entities()[0]; e.Speed != mapload.DefaultSpeed {
 		t.Errorf("a table-free placement carries speed %d, want %d", e.Speed, mapload.DefaultSpeed)
 	}

@@ -89,7 +89,7 @@ func TestSiegeHireActorCarriesItsCensusFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := w.Entity(st.IDs[0])
-	b, err := blockFor(alm.Unit{ClassID: 64, ClassSubID: 2}, table, DifficultyNormal)
+	b, err := blockFor(alm.Unit{Owner: 1, ClassID: 64, ClassSubID: 2}, table, DifficultyNormal)
 	if err != nil {
 		t.Fatal(err)
 	}

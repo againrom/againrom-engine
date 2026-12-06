@@ -502,7 +502,7 @@ func TestTheDerivationReadsTheExtentAndTheTwoPlanesAlone(t *testing.T) {
 		loud.Altitudes[i] = uint8(i)
 	}
 	loud.Objects = []alm.Object{{X: 0x0900, Y: 0x0900, Kind: 0x21}}
-	loud.Units = []alm.Unit{{X: 0x0A00, Y: 0x0A00, ClassID: 7}}
+	loud.Units = []alm.Unit{{Owner: 1, X: 0x0A00, Y: 0x0A00, ClassID: 7}}
 	loud.Groups = []alm.Group{{Scalar: 5000, Name: "g"}}
 	loud.Triggers = alm.Triggers{EntryCount: 3}
 	loud.Meta.Count6 = 99

@@ -72,9 +72,14 @@ func unitSheets(m *alm.Map, t *mapload.Table) ([]unitSheet, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A placement whose owner names no Player is no entity and keeps the empty
+	// sheet; the others take their entity's.
 	out := make([]unitSheet, len(m.Units))
-	for i := range m.Units {
-		id := sim.EntityID(i)
+	for i, k := range mapload.PlacementEntities(m) {
+		if k < 0 {
+			continue
+		}
+		id := sim.EntityID(k)
 		e, ok := w.Entity(id)
 		if !ok {
 			return nil, fmt.Errorf("the world holds no actor for placement %d", i)

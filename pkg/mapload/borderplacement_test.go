@@ -80,3 +80,37 @@ func TestPlayableIsTheCellsInsideTheRing(t *testing.T) {
 		}
 	}
 }
+
+// A record whose owner names no Player yields no actor from a world built
+// straight from a map, and the mission-start withdrawal drops the same record.
+func TestFromALMWithDropsOwnerlessRecord(t *testing.T) {
+	t.Parallel()
+	const w, h = 40, 36
+	build := func() *alm.Map {
+		var units []alm.Unit
+		for i, owner := range []uint32{1, 0, 1, 2} {
+			x, y := cellAt(20+i, 20)
+			units = append(units, alm.Unit{X: x, Y: y, UnitID: uint16(100 + i), Owner: owner})
+		}
+		return &alm.Map{Width: w, Height: h, Units: units}
+	}
+	// The roster has one Player, so owners 0 and 2 name none.
+	m := build()
+	world, err := mapload.FromALMWith(m, &mapload.Table{}, mapload.DifficultyNormal)
+	if err != nil {
+		t.Fatalf("FromALMWith: %v", err)
+	}
+	if got := len(world.Entities()); got != 2 {
+		t.Fatalf("world has %d actors, want 2", got)
+	}
+	if len(m.Units) != 4 {
+		t.Fatalf("FromALMWith changed the caller's map: %d units", len(m.Units))
+	}
+	start := build()
+	if got := mapload.WithdrawBorderPlacements(start); got != 2 {
+		t.Fatalf("mission start withdrew %d records, want 2", got)
+	}
+	if len(start.Units) != 2 || start.Units[0].UnitID != 100 || start.Units[1].UnitID != 102 {
+		t.Fatalf("mission start kept %+v", start.Units)
+	}
+}

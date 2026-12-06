@@ -51,8 +51,8 @@ func personDBRow(name string, body, reaction, mind, spirit int32, skill [data.Sk
 func sheetFixtureMap() *alm.Map {
 	m := worldFixtureMap()
 	m.Units = append(m.Units,
-		alm.Unit{X: 0x1580, Y: 0x1700, ClassID: unitsArmKey},
-		alm.Unit{X: 0x1900, Y: 0x1480, ClassID: sheetPersonKey})
+		alm.Unit{Owner: 1, X: 0x1580, Y: 0x1700, ClassID: unitsArmKey},
+		alm.Unit{Owner: 1, X: 0x1900, Y: 0x1480, ClassID: sheetPersonKey})
 	return m
 }
 

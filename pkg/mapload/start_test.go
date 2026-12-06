@@ -405,7 +405,7 @@ func TestAPartyMemberCarriesTheUnresolvedEight(t *testing.T) {
 	// One placement, on a key at or above the class-key floor. The start takes
 	// NO TABLE, so it resolves to no definition — which is what makes it the
 	// population a party member has to match.
-	m.Units = []alm.Unit{{X: 0x0C80, Y: 0x0C80, ClassID: 0x40, ClassSubID: 1}}
+	m.Units = []alm.Unit{{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 0x40, ClassSubID: 1}}
 
 	const members = 4
 	w, _ := mustStart(t, m, party(members))
@@ -769,8 +769,8 @@ func stockStartMap(t *testing.T, w, h int, cells ...mapload.Cell) *alm.Map {
 	t.Helper()
 	m := startMap(t, w, h, cells...)
 	m.Units = []alm.Unit{
-		{X: 10<<8 | 0x80, Y: 10<<8 | 0x80, ClassID: 3, UnitID: 4},
-		{X: 12<<8 | 0x80, Y: 12<<8 | 0x80, ClassID: 3, UnitID: 7},
+		{Owner: 1, X: 10<<8 | 0x80, Y: 10<<8 | 0x80, ClassID: 3, UnitID: 4},
+		{Owner: 1, X: 12<<8 | 0x80, Y: 12<<8 | 0x80, ClassID: 3, UnitID: 7},
 	}
 	m.FormatVersion = 990
 	m.Meta = alm.Meta{Word2C: 3}

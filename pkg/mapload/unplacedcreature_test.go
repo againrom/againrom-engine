@@ -80,7 +80,7 @@ func TestConstructActorBasisUnplacedCreatureRow(t *testing.T) {
 		unit      string
 	}{
 		{name: "no placement takes the face-1 row", typeID: 92, row: 3, face: 1, body: 47, unit: "F_Skeleton.4"},
-		{name: "placed creature keeps its row", typeID: 92, placement: &alm.Unit{ClassID: 92, ClassSubID: 2}, row: 2, face: 2, body: 9, unit: "F_Skeleton.2"},
+		{name: "placed creature keeps its row", typeID: 92, placement: &alm.Unit{Owner: 1, ClassID: 92, ClassSubID: 2}, row: 2, face: 2, body: 9, unit: "F_Skeleton.2"},
 		{name: "Ghost keeps its row", typeID: 61, row: 1, face: 3, body: 11, unit: ghostRowName},
 		{name: "no face-1 row keeps no row", typeID: 200},
 	} {

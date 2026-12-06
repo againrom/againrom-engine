@@ -23,7 +23,7 @@ func TestType9Placement1175PreservesWrappedHeadInBothContainers(t *testing.T) {
 					llHead(1, 0, llCell(2), llCell(3), 0), llElement(0x0e1f, 0, 1),
 					llHead(1, 7, 0, 0, 0), llElement(0x0e1f, 0, 1),
 				)},
-				Units:        []alm.Unit{{X: 0x100, Y: 0x100, UnitID: 7}},
+				Units:        []alm.Unit{{Owner: 1, X: 0x100, Y: 0x100, UnitID: 7}},
 				Enchantments: []alm.Enchantment{{A: tc.a, B: 0x1234, C: 0xabcd}},
 			}
 			world, err := mapload.FromALMWith(m, nil, mapload.DifficultyNormal)

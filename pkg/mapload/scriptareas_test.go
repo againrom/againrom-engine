@@ -19,8 +19,8 @@ func areaNode(opcode, id uint32, slots ...[2]uint32) alm.ScriptNode {
 // areaMap is a 40x30 map with unit 7 on cell 10,12 and unit 8 placed twice.
 func areaMap() *alm.Map {
 	return &alm.Map{Width: 40, Height: 30, Units: []alm.Unit{
-		{X: 10*256 + 128, Y: 12*256 + 3, UnitID: 7},
-		{X: 1 * 256, Y: 1 * 256, UnitID: 8}, {X: 2 * 256, Y: 2 * 256, UnitID: 8},
+		{Owner: 1, X: 10*256 + 128, Y: 12*256 + 3, UnitID: 7},
+		{Owner: 1, X: 1 * 256, Y: 1 * 256, UnitID: 8}, {Owner: 1, X: 2 * 256, Y: 2 * 256, UnitID: 8},
 	}}
 }
 

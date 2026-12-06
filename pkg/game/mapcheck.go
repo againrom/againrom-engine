@@ -621,10 +621,15 @@ func (c *mapCheck) unitTerrain() []mapHit {
 		c.plane = mapload.Passability(c.m)
 	}
 	ents := w.Entities()
+	placed := mapload.PlacementEntities(c.m)
 	var out []mapHit
 	for i, u := range c.m.Units {
 		cell := unitCell(u)
-		if i >= len(ents) || !c.inside(cell) || len(c.plane) != c.width()*c.height() {
+		if placed[i] < 0 || placed[i] >= len(ents) {
+			continue
+		}
+		ent := ents[placed[i]]
+		if !c.inside(cell) || len(c.plane) != c.width()*c.height() {
 			continue
 		}
 		// A unit in the band is tested at the nearest inner cell where the
@@ -633,7 +638,7 @@ func (c *mapCheck) unitTerrain() []mapHit {
 		if play := mapload.Playable(c.m); c.outcome("unit-terrain").Clamp && !play.Empty() && admissionFor(c.model, ui.KindUnit, admitCheck).verdict(c.m, cell) == cellInRing {
 			tested, moved = image.Pt(min(max(cell.X, play.Min.X), play.Max.X-1), min(max(cell.Y, play.Min.Y), play.Max.Y-1)), true
 		}
-		if ents[i].Domain.BlockedBy(c.plane[tested.Y*c.width()+tested.X]) {
+		if ent.Domain.BlockedBy(c.plane[tested.Y*c.width()+tested.X]) {
 			if moved {
 				out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true,
 					Text: c.say(c.outcome("unit-terrain").note, cell.X, cell.Y, tested.X, tested.Y)})

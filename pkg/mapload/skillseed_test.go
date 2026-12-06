@@ -35,7 +35,7 @@ func TestAPlacedPersonsSkillIsClampedBeforeItsExperienceIsComputed(t *testing.T)
 	const bladeSlot = 10 + int(data.SkillBlade) // humandef.go's own case 10..15
 
 	m := &alm.Map{Width: 10, Height: 10,
-		Units: []alm.Unit{{X: 5 << 8, Y: 5 << 8, ClassID: 9}}}
+		Units: []alm.Unit{{Owner: 1, X: 5 << 8, Y: 5 << 8, ClassID: 9}}}
 	table := &mapload.Table{
 		Humans: defCollection{
 			{},

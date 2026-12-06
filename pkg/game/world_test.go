@@ -53,10 +53,10 @@ const (
 // non-adjacent, mirroring the contract's own domain, so a resolution keyed by
 // slice index instead of ID answers nothing at any of them.
 var worldFixtureUnits = []alm.Unit{
-	{X: 0x1580, Y: 0x1700, ClassID: 3},  // 21.5, 23.0
-	{X: 0x1900, Y: 0x1480, ClassID: 7},  // 25.0, 20.5
-	{X: 0x16ff, Y: 0x1bc0, ClassID: 21}, // 22.996…, 27.75
-	{X: 0x1f40, Y: 0x1840, ClassID: 34}, // 31.25, 24.25
+	{Owner: 1, X: 0x1580, Y: 0x1700, ClassID: 3},  // 21.5, 23.0
+	{Owner: 1, X: 0x1900, Y: 0x1480, ClassID: 7},  // 25.0, 20.5
+	{Owner: 1, X: 0x16ff, Y: 0x1bc0, ClassID: 21}, // 22.996…, 27.75
+	{Owner: 1, X: 0x1f40, Y: 0x1840, ClassID: 34}, // 31.25, 24.25
 }
 
 // cellTicks is how many ticks one straight cell costs a unit these fixtures
@@ -2397,7 +2397,7 @@ const (
 // so the four the rest of this file asserts over keep their ids.
 func tableFixtureMap() *alm.Map {
 	m := worldFixtureMap()
-	m.Units = append(m.Units, alm.Unit{X: 0x1580, Y: 0x1700, ClassID: unitsArmKey})
+	m.Units = append(m.Units, alm.Unit{Owner: 1, X: 0x1580, Y: 0x1700, ClassID: unitsArmKey})
 	return m
 }
 

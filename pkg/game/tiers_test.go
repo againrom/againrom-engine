@@ -61,9 +61,9 @@ func tierArtClass(tiers int) *terrain.UnitClass {
 func tierMap() *alm.Map {
 	m := worldFixtureMap()
 	m.Units = append(m.Units,
-		alm.Unit{X: 0x1580, Y: 0x1700, ClassID: unitsArmKey, ClassSubID: 1},
-		alm.Unit{X: 0x1600, Y: 0x1700, ClassID: unitsArmKey, ClassSubID: 3},
-		alm.Unit{X: 0x1680, Y: 0x1700, ClassID: npcArmKey, ClassSubID: 3, Flags: 1},
+		alm.Unit{Owner: 1, X: 0x1580, Y: 0x1700, ClassID: unitsArmKey, ClassSubID: 1},
+		alm.Unit{Owner: 1, X: 0x1600, Y: 0x1700, ClassID: unitsArmKey, ClassSubID: 3},
+		alm.Unit{Owner: 1, X: 0x1680, Y: 0x1700, ClassID: npcArmKey, ClassSubID: 3, Flags: 1},
 	)
 	return m
 }

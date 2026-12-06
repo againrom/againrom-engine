@@ -45,7 +45,7 @@ func cwMap(word uint16, alt uint8) *alm.Map {
 		Width: cwSide, Height: cwSide,
 		Tiles:     cwTiles(word),
 		Altitudes: alts,
-		Units:     []alm.Unit{{X: 12 << 8, Y: 12 << 8, ClassID: 3}},
+		Units:     []alm.Unit{{Owner: 1, X: 12 << 8, Y: 12 << 8, ClassID: 3}},
 	}
 }
 

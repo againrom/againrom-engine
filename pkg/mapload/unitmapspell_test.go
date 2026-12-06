@@ -19,7 +19,7 @@ func mapSpellRows() []sim.SpellRule {
 // mapSpellMap places one unit with id 7 and gives it the enchantment records.
 func mapSpellMap(records ...alm.Enchantment) *alm.Map {
 	return &alm.Map{Width: 72, Height: 68,
-		Units:        []alm.Unit{{X: 0x1780, Y: 0x1580, ClassID: 7, UnitID: 7}},
+		Units:        []alm.Unit{{Owner: 1, X: 0x1780, Y: 0x1580, ClassID: 7, UnitID: 7}},
 		Enchantments: records}
 }
 

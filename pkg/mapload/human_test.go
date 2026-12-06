@@ -138,7 +138,7 @@ func swordAndBow() defCollection {
 // humans band by its type id.
 func humanMap() *alm.Map {
 	return &alm.Map{Width: 40, Height: 40,
-		Units: []alm.Unit{{X: 0x0C80, Y: 0x0C80, ClassID: 7}}}
+		Units: []alm.Unit{{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 7}}}
 }
 
 // loadHuman builds the one-placement world and returns its only entity.

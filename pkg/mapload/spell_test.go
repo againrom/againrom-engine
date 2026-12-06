@@ -98,7 +98,7 @@ func TestATableWithNoUsableSpellsCollectionStillBuildsAWorld(t *testing.T) {
 func TestAPlacedHumansKnownSpellsMaskReachesHisEntity(t *testing.T) {
 	t.Run("a resolved human row", func(t *testing.T) {
 		m := &alm.Map{Width: 10, Height: 10,
-			Units: []alm.Unit{{X: 5 << 8, Y: 5 << 8, ClassID: 7}}}
+			Units: []alm.Unit{{Owner: 1, X: 5 << 8, Y: 5 << 8, ClassID: 7}}}
 		table := &mapload.Table{
 			Humans: defCollection{
 				{},
@@ -122,7 +122,7 @@ func TestAPlacedHumansKnownSpellsMaskReachesHisEntity(t *testing.T) {
 	// it produces carries the zero value: an empty book.
 	t.Run("a placement resolving to no human row", func(t *testing.T) {
 		m := &alm.Map{Width: 10, Height: 10,
-			Units: []alm.Unit{{X: 5 << 8, Y: 5 << 8, ClassID: 12345}}}
+			Units: []alm.Unit{{Owner: 1, X: 5 << 8, Y: 5 << 8, ClassID: 12345}}}
 		w := mapload.FromALM(m)
 		if got := w.Entities()[0].KnownSpells; got != 0 {
 			t.Errorf("entity's book is %d, want 0 (empty) for an unresolved placement", got)

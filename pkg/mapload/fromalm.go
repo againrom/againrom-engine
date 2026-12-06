@@ -241,6 +241,15 @@ func FromALM(m *alm.Map) *sim.World {
 // model — naming the entry, rather than shipping a monster with no damage. Both
 // yield a nil world.
 func FromALMWith(m *alm.Map, t *Table, diff Difficulty) (*sim.World, error) {
+	// A record whose owner names no Player of the map is no entity (AI-476),
+	// as at mission start. The withdrawal runs on a copy of the unit list so
+	// the caller's map is left as it was given.
+	if m != nil {
+		own := *m
+		own.Units = append([]alm.Unit(nil), m.Units...)
+		WithdrawUnrostered(&own)
+		m = &own
+	}
 	w, _, err := FromALMRoster(m, t, diff)
 	return w, err
 }

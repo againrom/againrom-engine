@@ -22,7 +22,7 @@ import (
 // resolves. Both stand under a slot that is not the player's, so a hand-over is
 // what puts either under him and nothing else can.
 func joinMap() *alm.Map {
-	return &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{
+	return &alm.Map{Width: 40, Height: 40, Groups: make([]alm.Group, 4), Units: []alm.Unit{
 		{X: 0x0C80, Y: 0x0C80, ClassID: 7, ClassSubID: 52, Flags: 1, UnitID: 11, Owner: 4},
 		{X: 0x0D80, Y: 0x0C80, ClassID: joinCreatureKey, ClassSubID: 1, UnitID: 12, Owner: 4},
 	}}

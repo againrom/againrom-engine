@@ -2355,6 +2355,13 @@ const openDifficulty = mapload.DifficultyNormal
 // it, so a world stays a function of the decoded map alone whatever the
 // bundle holds.
 func openMapWorld(m *alm.Map, t *mapload.Table, units *terrain.UnitSet, v *ui.Viewer) (*mapWorld, error) {
+	// A placement whose owner names no Player is no entity, so the tiers,
+	// characters and figures below are read off the map without it, as the
+	// world is.
+	own := *m
+	own.Units = slices.Clone(m.Units)
+	mapload.WithdrawUnrostered(&own)
+	m = &own
 	w, err := mapload.FromALMWith(m, t, openDifficulty)
 	if err != nil {
 		return nil, err

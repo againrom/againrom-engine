@@ -33,7 +33,7 @@ func initialBasisTable() *mapload.Table {
 func initialBasisMap(class int16, face uint16) *alm.Map {
 	return &alm.Map{
 		Width: 40, Height: 40,
-		Units: []alm.Unit{{X: 0x1480, Y: 0x1480, ClassID: class, ClassSubID: face}},
+		Units: []alm.Unit{{Owner: 1, X: 0x1480, Y: 0x1480, ClassID: class, ClassSubID: face}},
 	}
 }
 

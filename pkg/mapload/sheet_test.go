@@ -50,7 +50,7 @@ func TestCreatureSheetFamiliesAndSkillPositions(t *testing.T) {
 		{}, // 0: reserved
 		{name: "creature", params: row},
 	}}
-	m := &alm.Map{Units: []alm.Unit{{ClassID: 50, ClassSubID: 0}}}
+	m := &alm.Map{Units: []alm.Unit{{Owner: 1, ClassID: 50, ClassSubID: 0}}}
 
 	sheets := mapload.PlacedSheets(m, tbl)
 	s, ok := sheets[0]
@@ -117,7 +117,7 @@ func TestPersonSheetStatsSkillsFamiliesExperience(t *testing.T) {
 		{}, // 0: reserved
 		{name: "person", params: row},
 	}}
-	m := &alm.Map{Units: []alm.Unit{{ClassID: 5}}} // below unitsKeyFloor: the humans band, by type
+	m := &alm.Map{Units: []alm.Unit{{Owner: 1, ClassID: 5}}} // below unitsKeyFloor: the humans band, by type
 
 	sheets := mapload.PlacedSheets(m, tbl)
 	s, ok := sheets[0]
@@ -179,7 +179,7 @@ func TestPersonSheetIgnoresEquipment(t *testing.T) {
 		{name: "bare", params: withServerID(row, 101)},
 		{name: "equipped", params: withServerID(row, 102), strings: []string{"a-sword", "a-shield", "a-helmet"}},
 	}}
-	m := &alm.Map{Units: []alm.Unit{{DefID: 101}, {DefID: 102}}}
+	m := &alm.Map{Units: []alm.Unit{{Owner: 1, DefID: 101}, {Owner: 1, DefID: 102}}}
 
 	sheets := mapload.PlacedSheets(m, tbl)
 	sBare, ok := sheets[0]
@@ -211,8 +211,8 @@ func TestPlacedSheetsSkipsAnUnresolvedPlacement(t *testing.T) {
 		{name: "u", params: unitDefRow(50, 0, 30)},
 	}}
 	m := &alm.Map{Units: []alm.Unit{
-		{ClassID: 50, ClassSubID: 0}, // resolves
-		{ClassID: 99, ClassSubID: 9}, // resolves to nothing
+		{Owner: 1, ClassID: 50, ClassSubID: 0}, // resolves
+		{Owner: 1, ClassID: 99, ClassSubID: 9}, // resolves to nothing
 	}}
 
 	sheets := mapload.PlacedSheets(m, tbl)
@@ -230,7 +230,7 @@ func TestPlacedSheetsSkipsAnUnresolvedPlacement(t *testing.T) {
 // TestPlacedSheetsWithNoMapOrTable is AC-9: a nil map, a nil table and a
 // table naming neither collection all state no character and none panics.
 func TestPlacedSheetsWithNoMapOrTable(t *testing.T) {
-	realMap := &alm.Map{Units: []alm.Unit{{ClassID: 50, ClassSubID: 0}, {ClassID: 6}}}
+	realMap := &alm.Map{Units: []alm.Unit{{Owner: 1, ClassID: 50, ClassSubID: 0}, {Owner: 1, ClassID: 6}}}
 
 	if got := mapload.PlacedSheets(nil, &mapload.Table{}); got != nil {
 		t.Errorf("PlacedSheets(nil map, ...) = %v, want nil", got)

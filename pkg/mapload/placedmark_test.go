@@ -17,7 +17,7 @@ func placedMarkMap(rows ...uint32) *alm.Map {
 	m := &alm.Map{Width: 40, Height: 40}
 	for i, bits := range rows {
 		// The second game's row dword +0x10 holds the placement bits (1, 2, 4, 8).
-		m.Units = append(m.Units, alm.Unit{X: 0x0C80 + uint32(i)*0x100, Y: 0x0C80, ServerID: 2000, DefID: bits})
+		m.Units = append(m.Units, alm.Unit{Owner: 1, X: 0x0C80 + uint32(i)*0x100, Y: 0x0C80, ServerID: 2000, DefID: bits})
 	}
 	return m
 }
@@ -57,7 +57,7 @@ func TestSecondGamePlacedUnitCarriesRowBitEightAsTheRewardMark(t *testing.T) {
 func TestFirstGamePlacementNeverCarriesTheRewardMark(t *testing.T) {
 	// The first game's dword +0x10 is a definition id; 8 is an id there.
 	tbl := placedMarkTable(mapload.ClassUnitKeys)
-	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{X: 0x0C80, Y: 0x0C80, ClassID: 0x40, ClassSubID: 1, DefID: 8}}}
+	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 0x40, ClassSubID: 1, DefID: 8}}}
 	w, err := mapload.FromALMWith(m, tbl, mapload.DifficultyNormal)
 	if err != nil {
 		t.Fatal(err)

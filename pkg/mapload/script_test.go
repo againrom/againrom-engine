@@ -265,13 +265,14 @@ func TestAMapWithNoScriptCompilesToNone(t *testing.T) {
 func TestScriptUnitsPairsEachRecordsIdWithTheEntityItBecomes(t *testing.T) {
 	m := &alm.Map{
 		Width: 40, Height: 40,
+		Groups: make([]alm.Group, 3),
 		Units: []alm.Unit{
-			{X: 0x0a80, Y: 0x0a80, UnitID: 21},
-			{X: 0x0b80, Y: 0x0b80, UnitID: 51},
+			{Owner: 1, X: 0x0a80, Y: 0x0a80, UnitID: 21},
+			{Owner: 1, X: 0x0b80, Y: 0x0b80, UnitID: 51},
 			// A DUPLICATE: the later record carrying the id keeps it.
-			{X: 0x0c80, Y: 0x0c80, UnitID: 21},
+			{Owner: 1, X: 0x0c80, Y: 0x0c80, UnitID: 21},
 			// A duplicate under a lesser owner does not displace a greater one.
-			{X: 0x0d80, Y: 0x0d80, UnitID: 51, Owner: 0},
+			{X: 0x0d80, Y: 0x0d80, UnitID: 51, Owner: 1},
 			{X: 0x0e80, Y: 0x0e80, UnitID: 77, Owner: 3},
 			{X: 0x0f80, Y: 0x0f80, UnitID: 77, Owner: 2},
 		},
@@ -302,8 +303,8 @@ func TestARestoredMembersUnitIdBindsToHisOwnEntity(t *testing.T) {
 	m := &alm.Map{
 		Width: 40, Height: 40,
 		Units: []alm.Unit{
-			{X: 0x0a80, Y: 0x0a80, UnitID: 51},
-			{X: 0x0b80, Y: 0x0b80, UnitID: 52},
+			{Owner: 1, X: 0x0a80, Y: 0x0a80, UnitID: 51},
+			{Owner: 1, X: 0x0b80, Y: 0x0b80, UnitID: 52},
 		},
 	}
 	party := []mapload.PartyMember{
@@ -403,7 +404,7 @@ func TestAWithdrawnUnitsProximityCheckMeasuresTheRestoredCharacter(t *testing.T)
 // claimed record was not withdrawn, and the commandable figure is the one a
 // script arm should measure.
 func TestAMembersBindingWinsOverASurvivingRecord(t *testing.T) {
-	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{X: 0x0a80, Y: 0x0a80, UnitID: 21}}}
+	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{Owner: 1, X: 0x0a80, Y: 0x0a80, UnitID: 21}}}
 	party := []mapload.PartyMember{
 		{Class: 100, Saved: &mapload.Saved{Cell: mapload.Cell{X: 10, Y: 11}, MapUnitID: 21}},
 	}

@@ -99,7 +99,7 @@ func combatRow(arm int32, armSet bool) []int32 {
 func combatMap() *alm.Map {
 	return &alm.Map{
 		Width: 40, Height: 40,
-		Units: []alm.Unit{{X: 0x0C80, Y: 0x0C80, ClassID: 0x40, ClassSubID: 1}},
+		Units: []alm.Unit{{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 0x40, ClassSubID: 1}},
 	}
 }
 
@@ -320,7 +320,7 @@ func unresolvedShapes() []struct {
 	}
 	at := func(class int16) *alm.Map {
 		return &alm.Map{Width: 40, Height: 40,
-			Units: []alm.Unit{{X: 0x0C80, Y: 0x0C80, ClassID: class, ClassSubID: 1}}}
+			Units: []alm.Unit{{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: class, ClassSubID: 1}}}
 	}
 	return []struct {
 		name string

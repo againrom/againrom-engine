@@ -31,9 +31,9 @@ func TestThePlacementsAuthoredMapIDReachesTheEntity(t *testing.T) {
 		Tiles:   make([]uint16, 24*24),
 		Overlay: make([]uint8, 24*24),
 		Units: []alm.Unit{
-			{X: 10 << 8, Y: 10 << 8, ClassID: 7, UnitID: 51},
-			{X: 11 << 8, Y: 10 << 8, ClassID: 7, UnitID: 0xfffe},
-			{X: 12 << 8, Y: 10 << 8, ClassID: 7},
+			{Owner: 1, X: 10 << 8, Y: 10 << 8, ClassID: 7, UnitID: 51},
+			{Owner: 1, X: 11 << 8, Y: 10 << 8, ClassID: 7, UnitID: 0xfffe},
+			{Owner: 1, X: 12 << 8, Y: 10 << 8, ClassID: 7},
 		},
 	}
 	w := mapload.FromALM(m)
@@ -77,7 +77,7 @@ func TestAPartyMembersAuthoredMapIDIsTheRestoredRecordsOwn(t *testing.T) {
 
 	drop := mapload.Cell{X: 12, Y: 12}
 	m := startMap(t, 40, 40, drop)
-	m.Units = []alm.Unit{{X: 5 << 8, Y: 5 << 8, ClassID: 7, UnitID: 51}}
+	m.Units = []alm.Unit{{Owner: 1, X: 5 << 8, Y: 5 << 8, ClassID: 7, UnitID: 51}}
 
 	// THE FOURTH MEMBER IS A SIEGE MERCENARY, which StartMission builds
 	// through a different branch: tavern types 1 and 2 resolve through the

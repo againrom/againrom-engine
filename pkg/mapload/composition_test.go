@@ -80,7 +80,7 @@ func TestEveryComposedNPCUsesTheEnteringHeroesArchetypeAcrossWorldRosterAndLoado
 		{"npc24 changes female mage class", 24, true, data.FigureDirWomanMage, "PC_Naira", 14, data.FigureDirWomanFighter, 1, "Bow"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{
+			m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{Owner: 1,
 				X: 0x0c80, Y: 0x0c80, ClassID: 4, ClassSubID: tc.npc, Flags: 1,
 			}}}
 			party := []mapload.PartyMember{{ID: "hero", StartingHero: true, PlayerCharacter: true,
@@ -123,7 +123,7 @@ func TestCampaignMissionSelectsTheTieredComposedRow(t *testing.T) {
 		},
 		NPC: composedRegistry(t),
 	}
-	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{
+	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{Owner: 1,
 		X: 0x0c80, Y: 0x0c80, ClassID: 4, ClassSubID: 23, Flags: 1,
 	}}}
 	party := []mapload.PartyMember{{ID: "hero", StartingHero: true, PlayerCharacter: true,

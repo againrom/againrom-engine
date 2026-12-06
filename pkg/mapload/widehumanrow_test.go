@@ -19,7 +19,7 @@ func TestAPlacementAboveRow255BindsItsRow(t *testing.T) {
 	humans[257] = defEntry{name: "Knight2", params: withServerID(composedHumanRow(9, 52, 0), 7302)}
 	table := &mapload.Table{UnitKeys: mapload.ServerUnitKeys, Units: defCollection{{}}, Humans: humans,
 		Shapes: identityScale(), Materials: identityScale(), Weapons: swordAndBow()}
-	unit := alm.Unit{X: 0x0c80, Y: 0x0c80, ClassID: 9, ClassSubID: 1, ServerID: 7301, Flags: 0x10}
+	unit := alm.Unit{Owner: 1, X: 0x0c80, Y: 0x0c80, ClassID: 9, ClassSubID: 1, ServerID: 7301, Flags: 0x10}
 	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{unit}}
 	world, roster, err := mapload.FromALMRoster(m, table, mapload.DifficultyNormal)
 	if err != nil {

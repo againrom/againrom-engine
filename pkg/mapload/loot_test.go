@@ -109,8 +109,8 @@ func TestAStockRecordReachesItsUnitsContainerInElementOrder(t *testing.T) {
 		Meta:        alm.Meta{Word2C: 2},
 		LootSection: alm.LootSection{Body: body},
 		Units: []alm.Unit{
-			{X: 0x0100, Y: 0x0100, UnitID: 1},
-			{X: 0x0180, Y: 0x0180, UnitID: 7},
+			{Owner: 1, X: 0x0100, Y: 0x0100, UnitID: 1},
+			{Owner: 1, X: 0x0180, Y: 0x0180, UnitID: 7},
 		},
 	}
 
@@ -149,7 +149,7 @@ func TestAStockRecordMatchingNoUnitContributesNothing(t *testing.T) {
 		Width: 10, Height: 10, FormatVersion: 990,
 		Meta:        alm.Meta{Word2C: 1},
 		LootSection: alm.LootSection{Body: body},
-		Units:       []alm.Unit{{X: 0x0100, Y: 0x0100, UnitID: 5}},
+		Units:       []alm.Unit{{Owner: 1, X: 0x0100, Y: 0x0100, UnitID: 5}},
 	}
 
 	w := mapload.FromALM(m)
@@ -172,8 +172,8 @@ func TestAStockRecordMatchingTwoUnitsGoesToTheLater(t *testing.T) {
 		Meta:        alm.Meta{Word2C: 1},
 		LootSection: alm.LootSection{Body: body},
 		Units: []alm.Unit{
-			{X: 0x0100, Y: 0x0100, UnitID: 3},
-			{X: 0x0180, Y: 0x0180, UnitID: 3},
+			{Owner: 1, X: 0x0100, Y: 0x0100, UnitID: 3},
+			{Owner: 1, X: 0x0180, Y: 0x0180, UnitID: 3},
 		},
 	}
 
@@ -203,7 +203,7 @@ func TestARecordOutsideTheMapIsDroppedAndTheLoadSucceeds(t *testing.T) {
 		Width: 10, Height: 10, FormatVersion: 990,
 		Meta:        alm.Meta{Word2C: 2},
 		LootSection: alm.LootSection{Body: body},
-		Units:       []alm.Unit{{X: 0x0180, Y: 0x0180}},
+		Units:       []alm.Unit{{Owner: 1, X: 0x0180, Y: 0x0180}},
 	}
 
 	w := mapload.FromALM(m)
@@ -225,7 +225,7 @@ func TestALootSectionThisBuildCannotDecodeYieldsNoSacksAndNoLoadFailure(t *testi
 		Width: 10, Height: 10, FormatVersion: 990,
 		Meta:        alm.Meta{Word2C: 1},
 		LootSection: alm.LootSection{Body: body},
-		Units:       []alm.Unit{{X: 0x0180, Y: 0x0180}},
+		Units:       []alm.Unit{{Owner: 1, X: 0x0180, Y: 0x0180}},
 	}
 	if _, err := m.Loot(); err == nil {
 		t.Fatal("the fixture's Loot() unexpectedly succeeded; it no longer exercises FR-23")

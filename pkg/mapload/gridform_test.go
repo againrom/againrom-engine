@@ -77,7 +77,7 @@ func gfMap() *alm.Map {
 		Width: gfW, Height: gfH,
 		Tiles:   make([]uint16, gfW*gfH),
 		Overlay: make([]uint8, gfW*gfH),
-		Units:   []alm.Unit{{X: gfUnitX, Y: gfUnitY, ClassID: gfClass}},
+		Units:   []alm.Unit{{Owner: 1, X: gfUnitX, Y: gfUnitY, ClassID: gfClass}},
 	}
 	for i := range m.Tiles {
 		m.Tiles[i] = 0x0041
@@ -778,6 +778,7 @@ func TestTheDerivedPlaneIsCarriedHashedAndReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MarshalBinary: %v", err)
 	}
+	form = strippedOfTheOwnedWorld(form)
 	legacy := strippedOfConsumables1090(form)
 	legacy[0] = 66
 	if h := fnv1a(legacy); h != 0xc3dba1f28973088b {

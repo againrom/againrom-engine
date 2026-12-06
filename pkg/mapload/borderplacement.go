@@ -14,6 +14,13 @@ import (
 // takes no id, so the surviving placements take consecutive ids. Interior
 // blocked cells keep their placements.
 func WithdrawBorderPlacements(m *alm.Map) int {
+	return withdrawPlacements(m, true)
+}
+
+// withdrawPlacements is the one withdrawal both builds of a world call. It
+// always removes a record whose owner names no Player of m; with ring set it
+// also removes a record on the border ring.
+func withdrawPlacements(m *alm.Map, ring bool) int {
 	if m == nil || len(m.Units) == 0 {
 		return 0
 	}
@@ -21,7 +28,7 @@ func WithdrawBorderPlacements(m *alm.Map) int {
 	kept := m.Units[:0]
 	for _, u := range m.Units {
 		x, y := unitCell(u)
-		if inBorderRing(int(x), int(y), w, h) || unrostered(m, u) {
+		if (ring && inBorderRing(int(x), int(y), w, h)) || unrostered(m, u) {
 			continue
 		}
 		kept = append(kept, u)
@@ -44,6 +51,31 @@ func RosterSlots(m *alm.Map) int {
 // 1-based over the roster, so zero names none.
 func unrostered(m *alm.Map, u alm.Unit) bool {
 	return u.Owner < 1 || uint64(u.Owner) > uint64(RosterSlots(m))
+}
+
+// WithdrawUnrostered removes, in place, every placed unit whose owner names no
+// Player of m and returns how many it removed. A world built straight from a
+// map applies it to its own copy of the map; a placement on the border ring
+// stays.
+func WithdrawUnrostered(m *alm.Map) int {
+	return withdrawPlacements(m, false)
+}
+
+// PlacementEntities maps each placement of m to the entity id a world built
+// straight from m gives it, or -1 for a placement that world does not place.
+// The ids of the placements it keeps are consecutive.
+func PlacementEntities(m *alm.Map) []int {
+	out := make([]int, len(m.Units))
+	next := 0
+	for i, u := range m.Units {
+		if unrostered(m, u) {
+			out[i] = -1
+			continue
+		}
+		out[i] = next
+		next++
+	}
+	return out
 }
 
 // BorderWithdrawn reports whether WithdrawBorderPlacements removes placement i

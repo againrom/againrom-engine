@@ -133,7 +133,7 @@ func TestASackOnTheGroundIsDeclared(t *testing.T) {
 	m := &alm.Map{Width: 40, Height: 40, FormatVersion: 990,
 		Meta:        alm.Meta{Word2C: 1},
 		LootSection: alm.LootSection{Body: body},
-		Units:       []alm.Unit{{X: 0x0C80, Y: 0x0C80, ClassID: 7}}}
+		Units:       []alm.Unit{{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 7}}}
 
 	w, err := mapload.FromALMWith(m, cwTable(nil), mapload.DifficultyNormal)
 	if err != nil {

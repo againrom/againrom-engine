@@ -38,7 +38,7 @@ func rtMap(gap, blocker bool) *alm.Map {
 		Width: rtW, Height: rtH,
 		Tiles:   make([]uint16, rtW*rtH),
 		Overlay: make([]uint8, rtW*rtH),
-		Units:   []alm.Unit{{X: rtFromX<<8 | 0x80, Y: rtFromY<<8 | 0x80}},
+		Units:   []alm.Unit{{Owner: 1, X: rtFromX<<8 | 0x80, Y: rtFromY<<8 | 0x80}},
 	}
 	for x := 0; x < rtW; x++ {
 		if gap && x == rtGapX {
@@ -47,7 +47,7 @@ func rtMap(gap, blocker bool) *alm.Map {
 		m.Tiles[rtChannelY*rtW+x] = 0x0208 // index 520, inside [512,768)
 	}
 	if blocker {
-		m.Units = append(m.Units, alm.Unit{X: rtGapX<<8 | 0x80, Y: rtChannelY<<8 | 0x80})
+		m.Units = append(m.Units, alm.Unit{Owner: 1, X: rtGapX<<8 | 0x80, Y: rtChannelY<<8 | 0x80})
 	}
 	return m
 }

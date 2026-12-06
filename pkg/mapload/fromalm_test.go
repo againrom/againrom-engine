@@ -63,11 +63,11 @@ func fixtureMap() *alm.Map {
 		Width:  72,
 		Height: 68,
 		Units: []alm.Unit{
-			{X: 0x1780, Y: 0x1580, ClassID: 7},
-			{X: 0x1400, Y: 0x1400, ClassID: -24},
-			{X: 0x2104, Y: 0x1BFF, ClassID: 200},
-			{X: 0x3F80, Y: 0x3B80, ClassID: 80},
-			{X: 0xFF000080, Y: 0x00000280, ClassID: 1},
+			{Owner: 1, X: 0x1780, Y: 0x1580, ClassID: 7},
+			{Owner: 1, X: 0x1400, Y: 0x1400, ClassID: -24},
+			{Owner: 1, X: 0x2104, Y: 0x1BFF, ClassID: 200},
+			{Owner: 1, X: 0x3F80, Y: 0x3B80, ClassID: 80},
+			{Owner: 1, X: 0xFF000080, Y: 0x00000280, ClassID: 1},
 		},
 	}
 }
@@ -139,11 +139,11 @@ func wantEntities() []sim.Entity {
 	// gain, so `false` is what this table already says about it by never
 	// writing `GainsXP: true`.
 	return []sim.Entity{
-		{ID: 0, X: 23, Y: 21, Class: 7, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 23, PostY: 21, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
-		{ID: 1, X: 20, Y: 20, Class: -24, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 20, PostY: 20, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
-		{ID: 2, X: 33, Y: 27, Class: 200, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 33, PostY: 27, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
-		{ID: 3, X: 63, Y: 59, Class: 80, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 63, PostY: 59, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
-		{ID: 4, X: 16711680, Y: 2, Class: 1, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 16711680, PostY: 2, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
+		{Owner: 1, ID: 0, X: 23, Y: 21, Class: 7, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 23, PostY: 21, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
+		{Owner: 1, ID: 1, X: 20, Y: 20, Class: -24, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 20, PostY: 20, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
+		{Owner: 1, ID: 2, X: 33, Y: 27, Class: 200, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 33, PostY: 27, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
+		{Owner: 1, ID: 3, X: 63, Y: 59, Class: 80, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 63, PostY: 59, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
+		{Owner: 1, ID: 4, X: 16711680, Y: 2, Class: 1, HP: 100, MaxHP: 100, Speed: 10, ScanRange: 5, AttackCharge: 8, AttackRelax: 4, DyingTime: 8, ActorState: 11, Reach: 1, PostX: 16711680, PostY: 2, HealthRegenPeriod: 100, ManaRegenPeriod: 50, RotationSpeed: 16, Reaction: 30, Mind: 20, Spirit: 20, Capacity: 300},
 	}
 }
 
@@ -245,7 +245,7 @@ func TestFromALMSeedsFromTheConstant(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld over the expected entities: %v", err)
 	}
-	if err := want.RestoreCurrentPlayers([]sim.SavedGroupPlayer{{ID: 1, Slot: 0}}, []sim.PlayerParticipant{{PlayerID: 1, Value: 1}}, true); err != nil {
+	if err := want.RestoreCurrentPlayers([]sim.SavedGroupPlayer{{ID: 1, Slot: 1}}, []sim.PlayerParticipant{{PlayerID: 1, Value: 0}}, true); err != nil {
 		t.Fatal(err)
 	}
 	if got.Hash() != want.Hash() {
@@ -409,7 +409,7 @@ func TestTheWorldCarriesTheDerivedBytesAndOnlyThisPathDerivesOne(t *testing.T) {
 	other.Objects = []alm.Object{{X: 0x1400, Y: 0x1400, Kind: 0x21}}
 	other.Triggers = alm.Triggers{EntryCount: 5, Body: []byte{1, 2, 3}}
 	other.Groups = []alm.Group{{Scalar: 5000, Name: "g"}}
-	other.Units = append(other.Units, alm.Unit{X: 0x1500, Y: 0x1500, ClassID: 12})
+	other.Units = append(other.Units, alm.Unit{Owner: 1, X: 0x1500, Y: 0x1500, ClassID: 12})
 
 	fourth := mapload.FromALM(other)
 	if got, want := gridSection(t, fourth), gridSection(t, loaded); !bytes.Equal(got, want) {
@@ -593,7 +593,7 @@ func TestTheSingleArgumentEntryPointIsUnmoved(t *testing.T) {
 	if want := preStoryFormLength + len(w.Entities())*(10+decayBlockLen+actorStateTailLen+1+postLen+regenLen+commandGroupLen+experienceLen+knownSpellsLen+skillBlockLen+weaponSpellLen+spellStateLen+offMapLen+lastArmsLen+spellEffectsLen+corpseLootLen+itemAttributionLen+carriedWeightLen+mapUnitIDLen+weaponResistanceLen+withdrawalThresholdLen+1+2+1+32+15+113+2+1+35) + 2*preStoryCells +
 		formRelationLen + groupSectionCountLen + sackSectionCountLen +
 		len(w.Entities())*carryCountLen + len(w.Entities())*equipRecordLen + len(w.Entities())*16 + purseLen + spellCountLen + itemWeightCountLen + 2*castingCountLen +
-		relationSlotsInForm + cellTailCountLen + structureCountLen + 8 + 189*len(w.Entities()) + 4 + 4 + 4 + 4 + 5 + 4 + 4 + absentSavedPlayerFooterLen + absentNativeStrideFooterLen + absentSavedMotionFooterLen + absentSavedCellFooterLen + absentSavedObjectsFooterLen + absentCarriedResumeFooterLen + 28 + entityIDFloorFooterLen + 4 + 26; len(form) != want {
+		relationSlotsInForm + cellTailCountLen + structureCountLen + 8 + 189*len(w.Entities()) + 4 + 4 + 4 + 4 + 5 + 4 + 4 + absentSavedPlayerFooterLen + absentNativeStrideFooterLen + absentSavedMotionFooterLen + absentSavedCellFooterLen + absentSavedObjectsFooterLen + absentCarriedResumeFooterLen + 28 + entityIDFloorFooterLen + 4 + 26 + groupRecordLen; len(form) != want {
 		t.Errorf("the byte form is %d byte(s), want the pre-story %d plus every record's own growth, "+
 			"two more planes, the relation, the empty group section, the empty sack section, the "+
 			"empty carry section, the empty equipment section, the purse section this fixture's "+
@@ -860,7 +860,7 @@ const (
 
 func TestAResolvedUnitsPlacementCarriesItsRowsPeriodsAndPool(t *testing.T) {
 	m := &alm.Map{Width: 10, Height: 10,
-		Units: []alm.Unit{{X: 5 << 8, Y: 5 << 8, ClassID: 90}}}
+		Units: []alm.Unit{{Owner: 1, X: 5 << 8, Y: 5 << 8, ClassID: 90}}}
 	table := &mapload.Table{
 		Units: defCollection{
 			{},
@@ -885,7 +885,7 @@ func TestAResolvedUnitsPlacementCarriesItsRowsPeriodsAndPool(t *testing.T) {
 
 func TestTheHumansArmCarriesTheConstructorsPeriodsAndTheGraphsOwnManaMaximum(t *testing.T) {
 	m := &alm.Map{Width: 10, Height: 10,
-		Units: []alm.Unit{{X: 5 << 8, Y: 5 << 8, ClassID: 9}}}
+		Units: []alm.Unit{{Owner: 1, X: 5 << 8, Y: 5 << 8, ClassID: 9}}}
 	table := &mapload.Table{
 		Humans: defCollection{
 			{},
@@ -1047,7 +1047,7 @@ const (
 
 func TestAResolvedUnitsPlacementCarriesItsRowsExperienceValueAndMind(t *testing.T) {
 	m := &alm.Map{Width: 10, Height: 10,
-		Units: []alm.Unit{{X: 5 << 8, Y: 5 << 8, ClassID: 90}}}
+		Units: []alm.Unit{{Owner: 1, X: 5 << 8, Y: 5 << 8, ClassID: 90}}}
 	table := &mapload.Table{
 		Units: defCollection{
 			{},
@@ -1075,7 +1075,7 @@ func TestAResolvedUnitsPlacementCarriesItsRowsExperienceValueAndMind(t *testing.
 
 func TestTheHumansArmCarriesTheConstructorsExperienceValueWithTheRowsMind(t *testing.T) {
 	m := &alm.Map{Width: 10, Height: 10,
-		Units: []alm.Unit{{X: 5 << 8, Y: 5 << 8, ClassID: 9}}}
+		Units: []alm.Unit{{Owner: 1, X: 5 << 8, Y: 5 << 8, ClassID: 9}}}
 	table := &mapload.Table{
 		Humans: defCollection{
 			{},
@@ -1101,7 +1101,7 @@ func TestTheHumansArmCarriesTheConstructorsExperienceValueWithTheRowsMind(t *tes
 
 func TestAnUnresolvedPlacementCarriesTheConstructorsExperienceValueAndMind(t *testing.T) {
 	m := &alm.Map{Width: 10, Height: 10,
-		Units: []alm.Unit{{X: 5 << 8, Y: 5 << 8, ClassID: 12345}}}
+		Units: []alm.Unit{{Owner: 1, X: 5 << 8, Y: 5 << 8, ClassID: 12345}}}
 	w := mapload.FromALM(m)
 	e := w.Entities()[0]
 	def := data.UnitDefaults()
@@ -1194,8 +1194,8 @@ func pinMap() *alm.Map {
 	m := passMap(24, 24)
 	m.Tiles[12*24+12] = 600 // water, so a structure has something to subtract
 	m.Units = []alm.Unit{
-		{X: 10<<8 | 0x80, Y: 10 << 8, ClassID: 0x50, ClassSubID: 1},
-		{X: 11<<8 | 0x80, Y: 12 << 8, ClassID: 0x51, ClassSubID: 2},
+		{Owner: 1, X: 10<<8 | 0x80, Y: 10 << 8, ClassID: 0x50, ClassSubID: 1},
+		{Owner: 1, X: 11<<8 | 0x80, Y: 12 << 8, ClassID: 0x51, ClassSubID: 2},
 	}
 	m.Objects = []alm.Object{
 		place(1, 12, 12, nil),
@@ -2160,7 +2160,7 @@ func zeroedEightDigest(t *testing.T, w *sim.World) uint64 {
 	if len(form) < formHeaderLen {
 		t.Fatalf("the byte form is %d byte(s), shorter than its own header", len(form))
 	}
-	form = strippedOfThePlanes(strippedOfTheFacing(strippedOfTheRelation(strippedOfTheDecayBlock(strippedOfTheSight(strippedOfTheGroupSection(strippedOfTheActorState(strippedOfTheSacks(strippedOfTheReach(strippedOfThePost(strippedOfTheRegen(strippedOfTheCarryAndPurse(strippedOfTheCommandGroup(strippedOfTheExperience(strippedOfTheKnownSpells(strippedOfTheSkill(strippedOfTheWeaponSpell(strippedOfDeathGold(strippedOfTheSpellState(strippedOfTheScriptItem(strippedOfTheOffMap(strippedOfTheCasting(strippedOfTheLastArms(strippedOfSpellEffects(strippedOfCorpseLoot(strippedOfItemAttribution(strippedOfCarriedWeight(strippedOfTheMapUnitID(strippedOfTheStructureSection(strippedOfWeaponResistance(form), len(w.Structures()))))))))))))))))))))))))))))))
+	form = strippedOfThePlanes(strippedOfTheFacing(strippedOfTheRelation(strippedOfTheDecayBlock(strippedOfTheSight(strippedOfTheGroupSection(strippedOfTheActorState(strippedOfTheSacks(strippedOfTheReach(strippedOfThePost(strippedOfTheRegen(strippedOfTheCarryAndPurse(strippedOfTheCommandGroup(strippedOfTheExperience(strippedOfTheKnownSpells(strippedOfTheSkill(strippedOfTheWeaponSpell(strippedOfDeathGold(strippedOfTheSpellState(strippedOfTheScriptItem(strippedOfTheOffMap(strippedOfTheCasting(strippedOfTheLastArms(strippedOfSpellEffects(strippedOfCorpseLoot(strippedOfItemAttribution(strippedOfCarriedWeight(strippedOfTheMapUnitID(strippedOfTheStructureSection(strippedOfWeaponResistance(strippedOfTheOwnedWorld(form)), len(w.Structures()))))))))))))))))))))))))))))))
 	n := int(binary.LittleEndian.Uint32(form[entityCountAt : entityCountAt+4]))
 	cells := int(binary.LittleEndian.Uint32(form[gridCountAt : gridCountAt+4]))
 	base := formHeaderLen + cells
@@ -2834,6 +2834,39 @@ func strippedOfThePlanes(form []byte) []byte {
 	return out
 }
 
+// liveRecordWidth is the width of one entity record in the live form.
+// groupRecordLen is the width of one group record in the live form.
+const (
+	liveRecordWidth = 492
+	liveOwnerWordAt = 87
+	groupRecordLen  = 18
+)
+
+// strippedOfTheOwnedWorld is the form's inverse of a world whose records name
+// an owner: the group section that the owners construct comes out, and the
+// current-Player footer returns to the ownerless world's one Player (slot 0,
+// participant 1). The pre-story digests in this file were taken over worlds
+// whose records name no owner, a world the loader now builds only when a
+// record is placed by hand. The owner words themselves are lifted by the
+// caller. It runs on the live form, before every other peel.
+func strippedOfTheOwnedWorld(form []byte) []byte {
+	out := append([]byte(nil), form...)
+	n := int(binary.LittleEndian.Uint32(out[entityCountAt : entityCountAt+4]))
+	cells := int(binary.LittleEndian.Uint32(out[gridCountAt : gridCountAt+4]))
+	base := formHeaderLen + 3*cells + liveRecordWidth*n + 4*n
+	for i := range n {
+		o := formHeaderLen + 3*cells + liveRecordWidth*i + liveOwnerWordAt
+		binary.LittleEndian.PutUint32(out[o:o+4], 0)
+	}
+	count := int(binary.LittleEndian.Uint32(out[base : base+4]))
+	out = append(out[:base+4], out[base+4+groupRecordLen*count:]...)
+	binary.LittleEndian.PutUint32(out[base:base+4], 0)
+	end := len(out) - 9
+	binary.LittleEndian.PutUint32(out[end-4:end], 1)
+	binary.LittleEndian.PutUint32(out[end-8:end-4], 0)
+	return out
+}
+
 // strippedOfTheOwnerAndGroupWords is the inverse of the two widenings that have
 // been made to this record since the digests in this file were taken: one form,
 // minus the four bytes the owner story added and the four the group story added
@@ -2850,7 +2883,7 @@ func strippedOfThePlanes(form []byte) []byte {
 // section, so the count is not assumed zero.
 func strippedOfTheOwnerAndGroupWords(t *testing.T, form []byte, structs int) uint64 {
 	t.Helper()
-	out := strippedOfThePlanes(strippedOfTheFacing(strippedOfTheRelation(strippedOfTheDecayBlock(strippedOfTheSight(strippedOfTheGroupSection(strippedOfTheActorState(strippedOfTheSacks(strippedOfTheReach(strippedOfThePost(strippedOfTheRegen(strippedOfTheCarryAndPurse(strippedOfTheCommandGroup(strippedOfTheExperience(strippedOfTheKnownSpells(strippedOfTheSkill(strippedOfTheWeaponSpell(strippedOfDeathGold(strippedOfTheSpellState(strippedOfTheScriptItem(strippedOfTheOffMap(strippedOfTheCasting(strippedOfTheLastArms(strippedOfSpellEffects(strippedOfCorpseLoot(strippedOfItemAttribution(strippedOfCarriedWeight(strippedOfTheMapUnitID(strippedOfTheStructureSection(strippedOfWeaponResistance(form), structs)))))))))))))))))))))))))))))
+	out := strippedOfThePlanes(strippedOfTheFacing(strippedOfTheRelation(strippedOfTheDecayBlock(strippedOfTheSight(strippedOfTheGroupSection(strippedOfTheActorState(strippedOfTheSacks(strippedOfTheReach(strippedOfThePost(strippedOfTheRegen(strippedOfTheCarryAndPurse(strippedOfTheCommandGroup(strippedOfTheExperience(strippedOfTheKnownSpells(strippedOfTheSkill(strippedOfTheWeaponSpell(strippedOfDeathGold(strippedOfTheSpellState(strippedOfTheScriptItem(strippedOfTheOffMap(strippedOfTheCasting(strippedOfTheLastArms(strippedOfSpellEffects(strippedOfCorpseLoot(strippedOfItemAttribution(strippedOfCarriedWeight(strippedOfTheMapUnitID(strippedOfTheStructureSection(strippedOfWeaponResistance(strippedOfTheOwnedWorld(form)), structs)))))))))))))))))))))))))))))
 	n := int(binary.LittleEndian.Uint32(out[entityCountAt : entityCountAt+4]))
 	cells := int(binary.LittleEndian.Uint32(out[gridCountAt : gridCountAt+4]))
 	base := formHeaderLen + cells
@@ -2991,11 +3024,11 @@ func domainMap() *alm.Map {
 	return &alm.Map{
 		Width: 40, Height: 40,
 		Units: []alm.Unit{
-			{X: 0x0C80, Y: 0x0C80, ClassID: 0x40},
-			{X: 0x0D80, Y: 0x0C80, ClassID: 0x41},
-			{X: 0x0E80, Y: 0x0C80, ClassID: 0x42},
-			{X: 0x0F80, Y: 0x0C80, ClassID: 0x43},
-			{X: 0x1080, Y: 0x0C80, ClassID: 0x44},
+			{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 0x40},
+			{Owner: 1, X: 0x0D80, Y: 0x0C80, ClassID: 0x41},
+			{Owner: 1, X: 0x0E80, Y: 0x0C80, ClassID: 0x42},
+			{Owner: 1, X: 0x0F80, Y: 0x0C80, ClassID: 0x43},
+			{Owner: 1, X: 0x1080, Y: 0x0C80, ClassID: 0x44},
 		},
 	}
 }
@@ -3050,11 +3083,11 @@ func TestOnlyAMatchedUnitsEntryCanYieldANonGroundMover(t *testing.T) {
 	m := &alm.Map{
 		Width: 40, Height: 40,
 		Units: []alm.Unit{
-			{X: 0x0C80, Y: 0x0C80, ClassID: 7, Flags: 1},   // npc
-			{X: 0x0D80, Y: 0x0C80, ClassID: 7, DefID: 900}, // server id
-			{X: 0x0E80, Y: 0x0C80, ClassID: 7},             // humans, by type
-			{X: 0x0F80, Y: 0x0C80, ClassID: 0x55},          // units, no match
-			{X: 0x1080, Y: 0x0C80, ClassID: 0x40},          // units, matched
+			{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 7, Flags: 1},   // npc
+			{Owner: 1, X: 0x0D80, Y: 0x0C80, ClassID: 7, DefID: 900}, // server id
+			{Owner: 1, X: 0x0E80, Y: 0x0C80, ClassID: 7},             // humans, by type
+			{Owner: 1, X: 0x0F80, Y: 0x0C80, ClassID: 0x55},          // units, no match
+			{Owner: 1, X: 0x1080, Y: 0x0C80, ClassID: 0x40},          // units, matched
 		},
 	}
 	tbl := &mapload.Table{
@@ -3115,8 +3148,8 @@ func TestTwoClassesTakeTheirOwnUnscaledMaxima(t *testing.T) {
 	m := &alm.Map{
 		Width: 40, Height: 40,
 		Units: []alm.Unit{
-			{X: 0x0C80, Y: 0x0C80, ClassID: 0x40},
-			{X: 0x0D80, Y: 0x0C80, ClassID: 0x41},
+			{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 0x40},
+			{Owner: 1, X: 0x0D80, Y: 0x0C80, ClassID: 0x41},
 		},
 	}
 	tbl := &mapload.Table{Units: defCollection{
@@ -3202,10 +3235,10 @@ func TestEveryEntityCarriesItsRecordsGroup(t *testing.T) {
 		Width:  8,
 		Height: 8,
 		Units: []alm.Unit{
-			{X: 0x0100, Y: 0x0100, ClassID: 7, UnitID: 1, GroupID: 3},
-			{X: 0x0200, Y: 0x0100, ClassID: 7, UnitID: 2, GroupID: 3},
-			{X: 0x0300, Y: 0x0100, ClassID: 7, UnitID: 3, GroupID: 0},
-			{X: 0x0400, Y: 0x0100, ClassID: 7, UnitID: 4, GroupID: 4294967295},
+			{Owner: 1, X: 0x0100, Y: 0x0100, ClassID: 7, UnitID: 1, GroupID: 3},
+			{Owner: 1, X: 0x0200, Y: 0x0100, ClassID: 7, UnitID: 2, GroupID: 3},
+			{Owner: 1, X: 0x0300, Y: 0x0100, ClassID: 7, UnitID: 3, GroupID: 0},
+			{Owner: 1, X: 0x0400, Y: 0x0100, ClassID: 7, UnitID: 4, GroupID: 4294967295},
 		},
 	}
 	want := []uint32{3, 3, 0, 4294967295}
@@ -3259,6 +3292,7 @@ func TestEveryEntityCarriesItsRecordsOwner(t *testing.T) {
 	m := &alm.Map{
 		Width:  8,
 		Height: 8,
+		Groups: make([]alm.Group, 2),
 		Units: []alm.Unit{
 			{X: 0x0100, Y: 0x0100, ClassID: 7, UnitID: 1, GroupID: 3, Owner: 1},
 			{X: 0x0200, Y: 0x0100, ClassID: 7, UnitID: 2, GroupID: 3, Owner: 2},
@@ -3266,7 +3300,9 @@ func TestEveryEntityCarriesItsRecordsOwner(t *testing.T) {
 			{X: 0x0400, Y: 0x0100, ClassID: 7, UnitID: 4, GroupID: 5, Owner: 4294967295},
 		},
 	}
-	want := []uint32{1, 2, 0, 4294967295}
+	// The roster holds two Players, so a record owned by slot 0 or by a slot past
+	// the roster is no entity and the two others keep their owners.
+	want := []uint32{1, 2}
 	ents := mapload.FromALM(m).Entities()
 	if len(ents) != len(want) {
 		t.Fatalf("the world holds %d entities, want %d", len(ents), len(want))
@@ -3290,8 +3326,8 @@ func TestAWorldBuiltFromNoMapCarriesNoOwner(t *testing.T) {
 	t.Parallel()
 
 	for _, e := range mapload.FromALM(fixtureMap()).Entities() {
-		if e.Owner != 0 {
-			t.Errorf("entity %d of a map that names no owner carries owner %d, want 0", e.ID, e.Owner)
+		if e.Owner != 1 {
+			t.Errorf("entity %d of the fixture carries owner %d, want its record's 1", e.ID, e.Owner)
 		}
 	}
 	if n := len(mapload.FromALM(nil).Entities()); n != 0 {

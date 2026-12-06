@@ -43,13 +43,13 @@ func censusMap() *alm.Map {
 		Width:  4,
 		Height: 3,
 		Units: []alm.Unit{
-			{X: 1<<8 | 0x40, Y: 1 << 8, ClassID: censusFramed},
-			{X: 2 << 8, Y: 1<<8 | 0x80, ClassID: censusFramed},
-			{X: 3 << 8, Y: 1 << 8, ClassID: censusFramedNeg},
-			{X: 1 << 8, Y: 2 << 8, ClassID: censusExcluded},
-			{X: 2 << 8, Y: 2 << 8, ClassID: censusNilEntry},
-			{X: 3 << 8, Y: 2 << 8, ClassID: censusUnknown},
-			{X: 3<<8 | 0x7f, Y: 2<<8 | 0x01, ClassID: censusUnknownN},
+			{Owner: 1, X: 1<<8 | 0x40, Y: 1 << 8, ClassID: censusFramed},
+			{Owner: 1, X: 2 << 8, Y: 1<<8 | 0x80, ClassID: censusFramed},
+			{Owner: 1, X: 3 << 8, Y: 1 << 8, ClassID: censusFramedNeg},
+			{Owner: 1, X: 1 << 8, Y: 2 << 8, ClassID: censusExcluded},
+			{Owner: 1, X: 2 << 8, Y: 2 << 8, ClassID: censusNilEntry},
+			{Owner: 1, X: 3 << 8, Y: 2 << 8, ClassID: censusUnknown},
+			{Owner: 1, X: 3<<8 | 0x7f, Y: 2<<8 | 0x01, ClassID: censusUnknownN},
 		},
 	}
 }

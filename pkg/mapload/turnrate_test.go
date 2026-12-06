@@ -13,7 +13,7 @@ func TestPlacedHumanTurnRateUsesDerivedSpeed(t *testing.T) {
 	table := &mapload.Table{Humans: defCollection{{}, {name: "person", params: defRow(map[int]int32{
 		0: 20, 1: 20, 2: 20, 3: 20, 4: 30, 6: 10, 7: 99, 16: 7, 17: 1,
 	})}}}
-	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{X: 20 << 8, Y: 20 << 8, ClassID: 7}}}
+	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{Owner: 1, X: 20 << 8, Y: 20 << 8, ClassID: 7}}}
 	w, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func TestPlacedCreatureKeepsDefinitionTurnRate(t *testing.T) {
 	table := &mapload.Table{Units: defCollection{{}, {name: "creature", params: defRow(map[int]int32{
 		8: 10, 9: 21, slotUnitType: 64, slotUnitFace: 1,
 	})}}}
-	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{X: 20 << 8, Y: 20 << 8, ClassID: 64, ClassSubID: 1}}}
+	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{Owner: 1, X: 20 << 8, Y: 20 << 8, ClassID: 64, ClassSubID: 1}}}
 	w, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)
 	if err != nil {
 		t.Fatal(err)

@@ -33,9 +33,9 @@ func TestAPlacementCarriesItsOwnRowsDyingTime(t *testing.T) {
 	m := &alm.Map{
 		Width: 40, Height: 40,
 		Units: []alm.Unit{
-			{X: 0x0C80, Y: 0x0C80, ClassID: 0x40}, // units, matched
-			{X: 0x0D80, Y: 0x0C80, ClassID: 7},    // humans, by type
-			{X: 0x0E80, Y: 0x0C80, ClassID: 0x55}, // units key, matching nothing
+			{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 0x40}, // units, matched
+			{Owner: 1, X: 0x0D80, Y: 0x0C80, ClassID: 7},    // humans, by type
+			{Owner: 1, X: 0x0E80, Y: 0x0C80, ClassID: 0x55}, // units key, matching nothing
 		},
 	}
 	tbl := &mapload.Table{
@@ -71,8 +71,8 @@ func TestAnEmptyDyingCellLeavesTheConstructorsOwn(t *testing.T) {
 	m := &alm.Map{
 		Width: 40, Height: 40,
 		Units: []alm.Unit{
-			{X: 0x0C80, Y: 0x0C80, ClassID: 0x40},
-			{X: 0x0D80, Y: 0x0C80, ClassID: 7},
+			{Owner: 1, X: 0x0C80, Y: 0x0C80, ClassID: 0x40},
+			{Owner: 1, X: 0x0D80, Y: 0x0C80, ClassID: 7},
 		},
 	}
 	tbl := &mapload.Table{

@@ -133,39 +133,39 @@ func TestEveryArmIsTakenAndCounted(t *testing.T) {
 	}{
 		// The class key is the outermost rung: at or above the floor nothing
 		// else is consulted, flag word and definition id included.
-		{"the floor beats the npc flag", alm.Unit{Flags: 1, ClassID: 0x40, ClassSubID: 1, DefID: 901},
+		{"the floor beats the npc flag", alm.Unit{Owner: 1, Flags: 1, ClassID: 0x40, ClassSubID: 1, DefID: 901},
 			mapload.ArmUnits, 4},
-		{"the floor beats a definition id", alm.Unit{ClassID: 0x40, ClassSubID: 1, DefID: 901},
+		{"the floor beats a definition id", alm.Unit{Owner: 1, ClassID: 0x40, ClassSubID: 1, DefID: 901},
 			mapload.ArmUnits, 4},
 		// Inside the humans band the flag word's bit 0 wins over the id, and it
 		// reaches the entry the NPC lookup names rather than the one the id does.
-		{"the npc flag", alm.Unit{Flags: 1, ClassID: 0x09, ClassSubID: 51, DefID: 901}, mapload.ArmNPC, 1},
-		{"an npc subscript naming nothing", alm.Unit{Flags: 1, ClassID: 0x09, ClassSubID: 7}, mapload.ArmNPC, 0},
+		{"the npc flag", alm.Unit{Owner: 1, Flags: 1, ClassID: 0x09, ClassSubID: 51, DefID: 901}, mapload.ArmNPC, 1},
+		{"an npc subscript naming nothing", alm.Unit{Owner: 1, Flags: 1, ClassID: 0x09, ClassSubID: 7}, mapload.ArmNPC, 0},
 		// A written definition id overrides the class key and searches DOWNWARD,
 		// so it reaches the later of the two entries on id 901.
-		{"a definition id", alm.Unit{ClassID: 0x09, DefID: 901}, mapload.ArmServerID, 3},
-		{"a definition id naming nothing", alm.Unit{ClassID: 0x09, DefID: 55}, mapload.ArmServerID, 0},
+		{"a definition id", alm.Unit{Owner: 1, ClassID: 0x09, DefID: 901}, mapload.ArmServerID, 3},
+		{"a definition id naming nothing", alm.Unit{Owner: 1, ClassID: 0x09, DefID: 55}, mapload.ArmServerID, 0},
 		// The uninitialised fill is NOT an id: the placement falls through to
 		// its class key, which here is a humans one.
-		{"the sentinel id", alm.Unit{ClassID: 0x09, DefID: 0xcdcdcdcd}, mapload.ArmHumansByType, 1},
-		{"a low key takes the humans arm", alm.Unit{ClassID: 0x09}, mapload.ArmHumansByType, 1},
+		{"the sentinel id", alm.Unit{Owner: 1, ClassID: 0x09, DefID: 0xcdcdcdcd}, mapload.ArmHumansByType, 1},
+		{"a low key takes the humans arm", alm.Unit{Owner: 1, ClassID: 0x09}, mapload.ArmHumansByType, 1},
 		// The floor itself, and the key one above it.
-		{"key 26 is the floor", alm.Unit{ClassID: 26}, mapload.ArmUnits, 1},
-		{"key 27 is above it", alm.Unit{ClassID: 27}, mapload.ArmUnits, 2},
+		{"key 26 is the floor", alm.Unit{Owner: 1, ClassID: 26}, mapload.ArmUnits, 1},
+		{"key 27 is above it", alm.Unit{Owner: 1, ClassID: 27}, mapload.ArmUnits, 2},
 		// One below the floor is the humans band, and reaches nothing here.
-		{"key 25 is below it", alm.Unit{ClassID: 25}, mapload.ArmHumansByType, 0},
+		{"key 25 is below it", alm.Unit{Owner: 1, ClassID: 25}, mapload.ArmHumansByType, 0},
 		// The band compares the SIGNED word, so a negative key is in the humans
 		// band however its low byte reads. Nothing shipped exercises this — the
 		// domain is 1..80 — so the case pins a decision rather than a
 		// measurement.
-		{"a negative key is below the floor", alm.Unit{ClassID: -24}, mapload.ArmHumansByType, 0},
+		{"a negative key is below the floor", alm.Unit{Owner: 1, ClassID: -24}, mapload.ArmHumansByType, 0},
 		// Truncation, and the nameless entry the search must walk past to get
 		// there.
-		{"key 0x40 skips the empty name", alm.Unit{ClassID: 0x40, ClassSubID: 1}, mapload.ArmUnits, 4},
-		{"key 0x140 reaches what 0x40 reaches", alm.Unit{ClassID: 0x140, ClassSubID: 0x101}, mapload.ArmUnits, 4},
+		{"key 0x40 skips the empty name", alm.Unit{Owner: 1, ClassID: 0x40, ClassSubID: 1}, mapload.ArmUnits, 4},
+		{"key 0x140 reaches what 0x40 reaches", alm.Unit{Owner: 1, ClassID: 0x140, ClassSubID: 0x101}, mapload.ArmUnits, 4},
 		// Two entries on one key: the earlier wins.
-		{"the earlier duplicate wins", alm.Unit{ClassID: 0x77, ClassSubID: 3}, mapload.ArmUnits, 5},
-		{"an unmatched key", alm.Unit{ClassID: 0x7e, ClassSubID: 9}, mapload.ArmUnits, 0},
+		{"the earlier duplicate wins", alm.Unit{Owner: 1, ClassID: 0x77, ClassSubID: 3}, mapload.ArmUnits, 5},
+		{"an unmatched key", alm.Unit{Owner: 1, ClassID: 0x7e, ClassSubID: 9}, mapload.ArmUnits, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := mapload.Resolve(tc.unit, tbl)
@@ -186,10 +186,10 @@ func TestResolveWithNoTableStillNamesTheArm(t *testing.T) {
 		unit alm.Unit
 		arm  mapload.Arm
 	}{
-		{alm.Unit{Flags: 1}, mapload.ArmNPC},
-		{alm.Unit{DefID: 7}, mapload.ArmServerID},
-		{alm.Unit{ClassID: 5}, mapload.ArmHumansByType},
-		{alm.Unit{ClassID: 200}, mapload.ArmUnits},
+		{alm.Unit{Owner: 1, Flags: 1}, mapload.ArmNPC},
+		{alm.Unit{Owner: 1, DefID: 7}, mapload.ArmServerID},
+		{alm.Unit{Owner: 1, ClassID: 5}, mapload.ArmHumansByType},
+		{alm.Unit{Owner: 1, ClassID: 200}, mapload.ArmUnits},
 	} {
 		got := mapload.Resolve(tc.unit, nil)
 		if got.Arm != tc.arm || got.Found() {
@@ -198,10 +198,10 @@ func TestResolveWithNoTableStillNamesTheArm(t *testing.T) {
 	}
 	// And a table holding one collection and not the other is the same story.
 	half := &mapload.Table{Units: defCollection{{}, {name: "u", params: unitDefRow(200, 0, 30)}}}
-	if got := mapload.Resolve(alm.Unit{ClassID: 5}, half); got.Arm != mapload.ArmHumansByType || got.Found() {
+	if got := mapload.Resolve(alm.Unit{Owner: 1, ClassID: 5}, half); got.Arm != mapload.ArmHumansByType || got.Found() {
 		t.Errorf("the humans arm over a table with no humans collection = {%v %d}", got.Arm, got.Index)
 	}
-	if got := mapload.Resolve(alm.Unit{ClassID: 200}, half); got.Arm != mapload.ArmUnits || got.Index != 1 {
+	if got := mapload.Resolve(alm.Unit{Owner: 1, ClassID: 200}, half); got.Arm != mapload.ArmUnits || got.Index != 1 {
 		t.Errorf("the units arm over the same table = {%v %d}, want {units 1}", got.Arm, got.Index)
 	}
 }
@@ -314,7 +314,7 @@ func TestARefusedEntryFailsTheWorldAndNamesItself(t *testing.T) {
 	bad[11], bad[12], bad[13] = 4, 9, 1 // the second-pair arm
 
 	tbl := &mapload.Table{Units: defCollection{{}, {name: "Offender", params: bad}}}
-	m := &alm.Map{Width: 32, Height: 32, Units: []alm.Unit{{X: 0x1000, Y: 0x1000, ClassID: 200}}}
+	m := &alm.Map{Width: 32, Height: 32, Units: []alm.Unit{{Owner: 1, X: 0x1000, Y: 0x1000, ClassID: 200}}}
 
 	w, err := mapload.FromALMWith(m, tbl, mapload.DifficultyNormal)
 	if err == nil {
