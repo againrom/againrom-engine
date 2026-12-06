@@ -133,6 +133,9 @@ type gameProfile struct {
 	// (R2-ENGINE-2176).
 	worldListSweep      bool
 	nearSearchFootprint bool
+	// nearLargeRule: the budget rule of the near search of a unit larger than
+	// one cell (R2-ENGINE-2879).
+	nearLargeRule       budgetRule
 	standing            standingRule
 	traceIncludesCentre bool
 	// postKeepsDying: a dying body stands on the guard post (AI-704).
@@ -142,14 +145,9 @@ type gameProfile struct {
 	projectileAim projectileAimRule
 	// areaHeading: where an area's heading comes from (areaHeadings).
 	areaHeading areaHeadingRule
-	// fleeOrigin: the point the withdrawal measures a unit from (fleePoints).
-	fleeOrigin fleeOriginRule
 	// castDropsLoadedStep: a manual cast or cast approach ends a loaded
 	// step between cells instead of waiting for its centre.
 	castDropsLoadedStep bool
-	// withdrawList: the withdrawal square lists each hostile once by
-	// its anchor cell (AI-697).
-	withdrawList withdrawListRule
 	// retreatMode: the rule that turns a retreat setting into thresholds
 	// (retreatModeRules).
 	retreatMode retreatModeRule
@@ -170,6 +168,9 @@ type gameProfile struct {
 	// fleeTeleports: a unit that books Teleport and can pay it casts it
 	// to flee or back off, and walks otherwise (R2-ENGINE-1418).
 	fleeTeleports bool
+	// fleesUnderStone: a unit under Stone Curse still takes the flee test and
+	// stores its walk, which holds until the curse ends (R2-ENGINE-2872).
+	fleesUnderStone bool
 	// keepsSuppressedAcquirer: the engage refuses no suppressed acquirer
 	// (AI-GUARD-007).
 	keepsSuppressedAcquirer bool
@@ -266,7 +267,6 @@ type gameProfile struct {
 	sessionFields     bool
 	cellEntries       bool
 	walkAgeListedOnly bool
-	rawRetreat        rawRetreatRule
 	retreatProgress   retreatProgressRule
 }
 
@@ -401,14 +401,13 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		searchStop:                 searchStopPairs,
 		worldListSweep:             true,
 		nearSearchFootprint:        true,
+		nearLargeRule:              nearLargeBudget,
 		standing:                   standingAtCentreBytes,
 		traceIncludesCentre:        true,
 		postKeepsDying:             true,
 		projectileAim:              aimAtSavedPoint,
 		areaHeading:                areaHeadingCells,
-		fleeOrigin:                 fleeFromCentre,
 		castDropsLoadedStep:        true,
-		withdrawList:               withdrawListAnchor,
 		retreatMode:                retreatModeByClass,
 		refusedFlee:                refusedFleeStops,
 		supportAffinity:            supportAffinityRelation,
@@ -416,6 +415,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		fleeSightExtra:             5,
 		fleeBlockRadius:            5,
 		fleeTeleports:              true,
+		fleesUnderStone:            true,
 		keepsSuppressedAcquirer:    true,
 		noHealArmReach:             true,
 		castSight:                  castSightUnasked,
@@ -430,7 +430,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		diaryCountCap:              secondGameDiaryCountCap,
 		showMapFullCard:            true,
 		walkAgeListedOnly:          true,
-		rawRetreat:                 rawRetreatRefused,
 		retreatProgress:            retreatProgressEvery,
 		nativeRegen:                true,
 		regenLife:                  LifeStanding,
@@ -456,10 +455,13 @@ func newGameProfile(d ScriptDialect) gameProfile {
 			primaryCells:     true,
 			supportOrder:     true,
 			attackRegroup: attackRegroupRule{
-				vetoRegroup:       true,
-				attachLeaveStates: []uint8{actorStateDefend, actorStateFollow, actorStateAcquire, actorStateRetreat, actorStatePickupComplete, actorStateSupport},
-				moveGroupLeaves:   true,
-				ignoresSelf:       true,
+				vetoRegroup:        true,
+				attachLeaveStates:  []uint8{actorStateDefend, actorStateFollow, actorStateAcquire, actorStateRetreat, actorStatePickupComplete, actorStateSupport},
+				moveGroupLeaves:    true,
+				dropsMissingTarget: true,
+				returnsScrolls:     true,
+				resetMembers:       true,
+				leftOut:            attackLeftOutShortMage,
 			},
 		},
 	}

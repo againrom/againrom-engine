@@ -44,10 +44,19 @@ func (w *World) walkNext(i int) (cell, bool) {
 		(cell{x: e.X, y: e.Y}).chebyshevTo(next) == 1
 }
 
+// nearBudgetRule is the layer budget rule of entity i's near search.
+func (w *World) nearBudgetRule(i int) budgetRule {
+	if footprintSide(w.entities[i].TokenSize) > 1 {
+		return w.game.nearLargeRule
+	}
+	return scaledBudget
+}
+
 func (w *World) nearStep(s *routeScratch, i int, goal cell, settle settleRule) (cell, bool) {
 	r := &w.entities[i].Walk
+	rule := w.nearBudgetRule(i)
 	search := func(r relation) ([]cell, bool) {
-		return w.searchRoute(s, i, r, dynamicWindow, scaledBudget, settle, goal.x, goal.y)
+		return w.searchRoute(s, i, r, dynamicWindow, rule, settle, goal.x, goal.y)
 	}
 	step, ok := search(unitRelation)
 	size := w.entities[i].TokenSize

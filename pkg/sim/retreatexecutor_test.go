@@ -357,13 +357,20 @@ func TestRawOriginalRetreatAdmissionFollowsControllerAndActorGates(t *testing.T)
 			owner    uint32
 			activity uint8
 			safeMode bool
+			dialect  ScriptDialect
 		}{
 			{name: "self active group", owner: SelfSlot, activity: 1},
 			{name: "computer active group", owner: 4, activity: 1},
 			{name: "controller override", owner: 4, activity: 0, safeMode: true},
+			{name: "second game self active group", owner: SelfSlot, activity: 1, dialect: ScriptROM2},
+			{name: "second game computer active group", owner: 4, activity: 1, dialect: ScriptROM2},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
-				w := setup(t, tc.owner, tc.activity, 0, 0, tc.safeMode, ScriptROM1)
+				dialect := ScriptROM1
+				if tc.dialect == ScriptROM2 {
+					dialect = ScriptROM2
+				}
+				w := setup(t, tc.owner, tc.activity, 0, 0, tc.safeMode, dialect)
 				if issues := w.SavedGroupIssues(); len(issues) != 0 {
 					t.Fatalf("unexpected issues: %v", issues)
 				}
@@ -371,6 +378,11 @@ func TestRawOriginalRetreatAdmissionFollowsControllerAndActorGates(t *testing.T)
 				e := w.entities[0]
 				if e.ActorState != actorStateRetreat || !e.HasTarget || (e.X == 20 && e.Y == 20 && e.Transit == 0) || !e.Retreat.Known || w.savedOrder(1).Authored {
 					t.Fatalf("raw 0x16 did not dispatch through retreat executor: entity=%+v order=%+v", e, w.savedOrder(1))
+				}
+				// The second game's profile set on a first-game World does not
+				// marshal, so only the first game takes the byte round trip.
+				if dialect == ScriptROM2 {
+					return
 				}
 				var cold World
 				if err := cold.UnmarshalBinary(mustMarshal(t, w)); err != nil || cold.Hash() != w.Hash() {
@@ -394,7 +406,7 @@ func TestRawOriginalRetreatAdmissionFollowsControllerAndActorGates(t *testing.T)
 			{name: "unrepaired stage", owner: SelfSlot, activity: 1, stage: 7, progress: 0, dialect: ScriptROM1, wantMsg: "retreat repair skipped by source stage 7"},
 			{name: "ownerless actor", owner: 0, activity: 1, stage: 0, progress: 0, dialect: ScriptROM1, wantMsg: "retreat lacks an owning player"},
 			{name: "unsupported progress", owner: SelfSlot, activity: 1, stage: 0, progress: 5, dialect: ScriptROM1, wantMsg: "retreat progress 5 continuation unsupported"},
-			{name: "second game unsupported", owner: SelfSlot, activity: 1, stage: 0, progress: 0, dialect: ScriptROM2, wantMsg: "state 22 continuation unsupported"},
+			{name: "second game unrepaired stage", owner: SelfSlot, activity: 1, stage: 7, progress: 0, dialect: ScriptROM2, wantMsg: "retreat repair skipped by source stage 7"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				w := setup(t, tc.owner, tc.activity, tc.stage, tc.progress, false, tc.dialect)

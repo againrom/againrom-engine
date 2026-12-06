@@ -505,7 +505,9 @@ func TestSecondGameLightAndWallOfEarthCellsRunNoHitHook(t *testing.T) {
 	}
 }
 
-func TestSecondGamePoisonTickTurnsNeutralVictimAtOnce(t *testing.T) {
+// A continuing poison tick of a living caster runs no blow reaction on a
+// neutral victim (R2-ENGINE-2870).
+func TestSecondGamePoisonTickRunsNoBlowReactionOnANeutralVictim(t *testing.T) {
 	t.Parallel()
 	w, _, fire := areaHostilityWorld(t, true, 100, 100, Relations{})
 	w.attached = append(w.attached, ActiveEffect{
@@ -513,8 +515,8 @@ func TestSecondGamePoisonTickTurnsNeutralVictimAtOnce(t *testing.T) {
 		Kind: EffectHealth, Mode: EffectContinuous, Magnitude: 2, Remaining: 100,
 	})
 	w.applyPoisonAttachment(0, 1)
-	if !w.relations.Hostile(SelfSlot, 2) || !w.relations.Hostile(2, SelfSlot) {
-		t.Fatalf("one poison tick: fwd=%v rev=%v, want both true",
+	if w.relations.Hostile(SelfSlot, 2) || w.relations.Hostile(2, SelfSlot) {
+		t.Fatalf("one poison tick: fwd=%v rev=%v, want both false",
 			w.relations.Hostile(SelfSlot, 2), w.relations.Hostile(2, SelfSlot))
 	}
 	if got := w.entities[1].AreaHitCount; got != 0 {

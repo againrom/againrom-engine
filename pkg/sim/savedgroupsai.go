@@ -10,36 +10,15 @@ func savedActorStateSupported(state uint32) bool {
 	return state == 0 || state == 1 || state == 3 || state == 0xa || state == 0xb || state == 0xc
 }
 
-// rawRetreatRule is the rule for a raw original state 0x16 order.
-type rawRetreatRule uint8
-
-const (
-	rawRetreatAdmitted rawRetreatRule = iota
-	rawRetreatRefused
-)
-
-type rawRetreatRow struct {
-	supported func() bool
-	issue     func(w *World, i int, o SavedActorOrder) string
-}
-
-var rawRetreatRows = [...]rawRetreatRow{
-	rawRetreatAdmitted: {supported: func() bool { return true }, issue: (*World).admittedRawRetreatIssue},
-	rawRetreatRefused: {supported: func() bool { return false }, issue: func(_ *World, _ int, o SavedActorOrder) string {
-		return fmt.Sprintf("actor %d state %d continuation unsupported", o.Entity, o.State)
-	}},
-}
-
+// savedActorOrderSupported reports a saved order state the engine continues.
+// A raw original Retreat state 0x16 is admitted in both games as a Retreat
+// with its saved command block values (R2-ENGINE-2874).
 func (w *World) savedActorOrderSupported(o SavedActorOrder) bool {
-	return savedActorStateSupported(o.State) || o.State == 8 || o.State == 0x11 ||
-		o.State == 0x16 && (o.Authored || rawRetreatRows[w.game.rawRetreat].supported())
+	return savedActorStateSupported(o.State) || o.State == 8 || o.State == 0x11 || o.State == 0x16
 }
 
+// savedRawRetreatIssue is why a raw state 0x16 order is not admitted, or "".
 func (w *World) savedRawRetreatIssue(i int, o SavedActorOrder) string {
-	return rawRetreatRows[w.game.rawRetreat].issue(w, i, o)
-}
-
-func (w *World) admittedRawRetreatIssue(i int, o SavedActorOrder) string {
 	if o.RepairStage != 0 {
 		return fmt.Sprintf("actor %d retreat repair skipped by source stage %d", o.Entity, o.RepairStage)
 	}

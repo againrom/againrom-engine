@@ -218,6 +218,22 @@ type moverBody struct {
 	supplementPursuit func(p PursuitSearch) *PursuitSearch
 }
 
+// storeWalkCounts writes the walk's search and pass counts into the mover
+// block. A pursuit's passes are another count (AI-415, DIV-5125).
+func storeWalkCounts(e Entity, walk pursuitWalk, m *[MoverLen]byte) {
+	if e.HasTarget && !walk.searched && e.Walk != (WalkRefresh{}) {
+		putWalkRefresh(m, e.Walk.Searches, e.Walk.Age)
+	}
+}
+
+// loadWalkCounts restores the walk's counts as the block holds them, so the
+// first walk call after a LOAD refreshes only past the normal thresholds
+// (R2-ENGINE-2880).
+func loadWalkCounts(e *Entity, m *[MoverLen]byte) {
+	e.Walk = WalkRefresh{}
+	e.Walk.Searches, e.Walk.Age = walkRefreshOf(m)
+}
+
 // moverBodies holds the body each moverRule runs.
 var moverBodies = [...]moverBody{
 	moversBuilt: {
@@ -242,19 +258,11 @@ var moverBodies = [...]moverBody{
 			}
 			constructBuiltMovers(w)
 		},
-		fleeRadius:  func(*World, *Entity) (int64, bool) { return 0, false },
-		acceptsForm: func() bool { return true },
-		keepMotion:  func(kept *savedActorMotionState, _ bool) *savedActorMotionState { return kept },
-		storeWalk: func(e Entity, walk pursuitWalk, m *[MoverLen]byte) {
-			// A pursuit's passes are another count (AI-415, DIV-5125).
-			if e.HasTarget && !walk.searched && e.Walk != (WalkRefresh{}) {
-				putWalkRefresh(m, e.Walk.Searches, e.Walk.Age)
-			}
-		},
-		loadWalk: func(e *Entity, m *[MoverLen]byte) {
-			e.Walk = WalkRefresh{}
-			e.Walk.Searches, e.Walk.Age = walkRefreshOf(m)
-		},
+		fleeRadius:        func(*World, *Entity) (int64, bool) { return 0, false },
+		acceptsForm:       func() bool { return true },
+		keepMotion:        func(kept *savedActorMotionState, _ bool) *savedActorMotionState { return kept },
+		storeWalk:         storeWalkCounts,
+		loadWalk:          loadWalkCounts,
 		listClaim:         (*World).listSavedClaim,
 		storePursuit:      storeMoverPursuit,
 		adoptPursuits:     adoptMoverPursuits,
@@ -270,8 +278,8 @@ var moverBodies = [...]moverBody{
 			return int64(e.ScanRange), true
 		},
 		acceptsForm: func() bool { return false },
-		storeWalk:   func(Entity, pursuitWalk, *[MoverLen]byte) {},
-		loadWalk:    func(*Entity, *[MoverLen]byte) {},
+		storeWalk:   storeWalkCounts,
+		loadWalk:    loadWalkCounts,
 		listClaim:   func(*World, *routeScratch, int, *SavedActorMotion) {},
 		storePursuit: func(Entity, pursuitWalk, *[MoverLen]byte, func(EntityID) uint32, func(uint32) bool) {
 		},

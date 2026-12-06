@@ -1009,6 +1009,9 @@ type blowRule struct {
 	// riderPastCutoff: a weapon rider row that applies without a living hit
 	// still fires when the blow left the target at -10 or below (MAGIC-475).
 	riderPastCutoff bool
+	// poisonTickNoReaction: a continuing Poison tick pays its caster but
+	// runs no blow reaction on the victim (R2-ENGINE-2870).
+	poisonTickNoReaction bool
 }
 
 // zeroSpreadRule selects the draw a physical part makes at spread 0.
@@ -1032,7 +1035,7 @@ var zeroSpreadRules = [...]zeroSpreadRow{
 var firstGameBlow = blowRule{riderPastCutoff: true}
 
 var secondGameBlow = blowRule{draw: blowDrawsEffectsFirst, zeroSpread: zeroSpreadSkips,
-	signedProtection: true, riderPastCutoff: true}
+	signedProtection: true, riderPastCutoff: true, poisonTickNoReaction: true}
 
 // blowValue is the physical pair's value and makes its draws, in the order
 // the rule holds. Bless that takes effect gives base plus spread, Curse the

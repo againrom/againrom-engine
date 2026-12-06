@@ -39,17 +39,17 @@ func TestFleeCellReadsTheActorAtItsRawPositionRecord(t *testing.T) {
 		if tc.size > 1 && x == tc.centreX && y == tc.centreY {
 			t.Errorf("%s: flees to the cell the footprint centre gives", tc.name)
 		}
-		// The second game keeps the footprint centre.
+		// The second game reads the same stored record (R2-ENGINE-2878).
 		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
-		if x, y, ok := w.fleeCell(0, []int{1}); !ok || x != tc.centreX || y != tc.centreY {
-			t.Errorf("%s second game: flees to (%d,%d,%t), want the centre's (%d,%d,true)", tc.name, x, y, ok, tc.centreX, tc.centreY)
+		if x, y, ok := w.fleeCell(0, []int{1}); !ok || x != 17 || y != 20 {
+			t.Errorf("%s second game: flees to (%d,%d,%t), want (17,20,true)", tc.name, x, y, ok)
 		}
 	}
 }
 
 // In the first game a wide hostile is summed at its anchor point, the raw
-// position record, not its footprint centre (AI-698). The second game keeps
-// the centre.
+// position record, not its footprint centre (AI-698), and so is the second
+// game's.
 func TestFleeCellSumsAWideHostileAtItsAnchorPoint(t *testing.T) {
 	t.Parallel()
 	self := withdrawalFighter(1, 2, 20, 20, 10)
@@ -62,10 +62,11 @@ func TestFleeCellSumsAWideHostileAtItsAnchorPoint(t *testing.T) {
 	if x, y, ok := w.fleeCell(0, []int{1}); !ok || x != 17 || y != 23 {
 		t.Fatalf("flees to (%d,%d,%t), want (17,23,true)", x, y, ok)
 	}
-	// The centre (6016, 4992) gives dx = -768, dy = 256: cell (17,21).
+	// The second game reads the anchor too (R2-ENGINE-2878); the centre
+	// (6016, 4992) would give cell (17,21).
 	w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
-	if x, y, ok := w.fleeCell(0, []int{1}); !ok || x != 17 || y != 21 {
-		t.Fatalf("second game flees to (%d,%d,%t), want (17,21,true)", x, y, ok)
+	if x, y, ok := w.fleeCell(0, []int{1}); !ok || x != 17 || y != 23 {
+		t.Fatalf("second game flees to (%d,%d,%t), want (17,23,true)", x, y, ok)
 	}
 }
 

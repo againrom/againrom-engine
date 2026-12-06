@@ -462,6 +462,10 @@ const (
 	flatBudget   budgetRule = 1
 	staticBudget budgetRule = 2
 	largeBudget  budgetRule = 3
+	// nearLargeBudget is the near search of a unit larger than one cell in
+	// the second game: DynamicScanAhead + D, with no quarter of D
+	// (R2-ENGINE-2879).
+	nearLargeBudget budgetRule = 4
 )
 
 // farBudgetFor is the budget rule the far search of the entity at index i runs
@@ -817,6 +821,9 @@ func (p PathFinding) generationBudget(start, target cell, rule budgetRule, goalO
 	staticSlack, nearSlack := int64(p.StaticScanAhead), int64(p.DynamicScanAhead)
 	if rule == largeBudget {
 		return staticSlack + d
+	}
+	if rule == nearLargeBudget {
+		return nearSlack + d
 	}
 	slack := nearSlack
 	if rule != scaledBudget {

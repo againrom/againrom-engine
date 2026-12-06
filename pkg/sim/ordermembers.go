@@ -95,7 +95,9 @@ func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns) b
 		w.groupAttackOrder(cmds, first, members)
 		return false
 	}
-	w.regroupWithoutTarget(members)
+	if !(c.Kind == KindAttack && w.game.orders.attackRegroup.dropsMissingTarget) {
+		w.regroupWithoutTarget(members)
+	}
 	for k := first; k < len(cmds); k++ {
 		runs.consumed[k] = runs.consumed[k] || runs.resolved[k] && ofOrder(cmds[k])
 	}
@@ -106,25 +108,43 @@ func (w *World) resolveTargetOrder(cmds []Command, first int, runs *orderRuns) b
 // their Groups for one fresh order-0 Group, in list order, through the command
 // Group builder, with no order reset; the Groups they leave stay listed
 // (AI-1111, AI-CMD-033). The order step resets and gives state 3 or 0xc to the
-// units it accepts; a unit it refuses keeps its state. A staffless healer the
-// batch leaves out of the order keeps its Group (DIV-1736).
+// units it accepts; a unit it refuses keeps its state. In a game whose order
+// returnsScrolls, every member first gets its parked scroll back. A staffless
+// healer the batch leaves out of the order keeps its Group and its state
+// (DIV-1736).
 func (w *World) groupAttackOrder(cmds []Command, first int, members []int) {
 	c := cmds[first]
-	if c.Kind != KindAttack && c.Kind != KindAttackStructure || !w.game.orders.attackRegroup.prologueGroup {
-		return
-	}
-	grouped := slices.DeleteFunc(slices.Clone(members), func(i int) bool {
+	taken := slices.DeleteFunc(slices.Clone(members), func(i int) bool {
 		if c.Kind != KindAttack || !w.stafflessHealer(i) {
 			return false
 		}
 		k := slices.IndexFunc(cmds, func(n Command) bool { return n.Kind == KindAttack && n.X == c.X && n.Entity == w.entities[i].ID })
 		return k >= 0 && attackedTogether(cmds, k)
 	})
+	if c.Kind == KindAttack && w.game.orders.attackRegroup.returnsScrolls {
+		w.returnMemberScrolls(taken)
+	}
+	if c.Kind != KindAttack && c.Kind != KindAttackStructure || !w.game.orders.attackRegroup.prologueGroup {
+		return
+	}
+	grouped := taken
 	for _, i := range grouped {
 		w.noteActorMotionOrder(w.entities[i].ID)
 	}
 	grouped = slices.DeleteFunc(grouped, func(i int) bool { return w.entities[i].Owner == 0 })
 	w.newSavedCommandGroup(grouped, orderNone, cell{}, false, w.savedCommandContainer(grouped), true)
+}
+
+// returnMemberScrolls is the part of the group reset that opens a unit attack
+// order with a victim which clears command +0x38: a scroll parked by an
+// earlier order is back in its pack, whether or not the member later takes the
+// order (R2-ENGINE-2881).
+func (w *World) returnMemberScrolls(members []int) {
+	for _, i := range members {
+		if !w.orderStateAt(i).scrollBegun() {
+			w.cancelScroll(i)
+		}
+	}
 }
 
 // resetAttackMember ends the patrol and escort of a unit the attack step

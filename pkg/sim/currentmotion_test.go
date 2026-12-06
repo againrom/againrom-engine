@@ -81,7 +81,7 @@ func TestProjectMotionWritesLiveWalkRefreshCounters(t *testing.T) {
 		{"first game walker", ScriptROM1, walker, 4, 11},
 		{"first game idle", ScriptROM1, idle, 0xff, 0},
 		{"first game pursuer", ScriptROM1, pursuer, 0xff, 0},
-		{"second game walker", ScriptROM2, walker, 0xff, 0},
+		{"second game walker", ScriptROM2, walker, 4, 11},
 	} {
 		w := mustWorld(t, 1, Bounds{32, 32}, []Entity{{ID: 1, X: 1, Y: 1, HP: 1, MaxHP: 1}})
 		w.game = newGameProfile(tc.game)
@@ -97,6 +97,8 @@ func TestProjectMotionWritesLiveWalkRefreshCounters(t *testing.T) {
 	}
 }
 
+// A second-game mover writes its live walk counts into the block it saves
+// (R2-ENGINE-2880), as the first game's does.
 func TestSecondGameImportedMoverKeepsItsCountBytes(t *testing.T) {
 	w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
 	w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
@@ -110,7 +112,7 @@ func TestSecondGameImportedMoverKeepsItsCountBytes(t *testing.T) {
 	for range 12 {
 		Step(w, nil)
 	}
-	if got := w.savedMotion.Motions[0].Mover; w.entities[0].Walk.Searches == 0 || got[0x09] != 0xff || got[0x78] != 0 {
-		t.Fatalf("walk %+v, bytes +09=%#x +78=%d, want the import's", w.entities[0].Walk, got[0x09], got[0x78])
+	if got, walk := w.savedMotion.Motions[0].Mover, w.entities[0].Walk; walk.Searches == 0 || got[0x09] != walk.Searches || got[0x78] != walk.Age {
+		t.Fatalf("walk %+v, bytes +09=%#x +78=%d, want the live counts", walk, got[0x09], got[0x78])
 	}
 }

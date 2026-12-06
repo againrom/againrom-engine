@@ -47,8 +47,17 @@ type attackRegroupRule struct {
 	// Group. Both empty, the attach arm regroups nothing.
 	attachLeaveStates []uint8
 	moveGroupLeaves   bool
-	// ignoresSelf drops an order whose victim is its own unit.
-	ignoresSelf bool
+	// dropsMissingTarget ends a unit attack order whose victim is in neither
+	// lookup before any member is regrouped or reset (R2-ENGINE-2881).
+	dropsMissingTarget bool
+	// returnsScrolls gives every member of a unit attack order that has a
+	// victim its parked scroll back before any order is dealt, the member
+	// reset's clearing of command +0x38 (R2-ENGINE-2881).
+	returnsScrolls bool
+	// leftOut selects the unit a group's attack order leaves out: the second
+	// game's player mage whose attack range is below 2, whatever its book
+	// holds (R2-ENGINE-2873).
+	leftOut attackLeftOutRule
 }
 
 // chooseTarget ranks an ordered candidate population without changing it;

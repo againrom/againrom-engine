@@ -122,6 +122,14 @@ func TestAnOrderWhoseTargetIsGoneRegroupsItsUnits(t *testing.T) {
 			was := w.savedGroupFor(1).ID
 			Step(w, []Command{order(1), order(2)})
 			g := w.savedGroupFor(1)
+			if second && name == "attack" {
+				// The second game drops an attack order on a victim in neither
+				// lookup before any reset or regroup (R2-ENGINE-2881).
+				if g.ID != was || g != w.savedGroupFor(2) {
+					t.Errorf("%s: group %d after %d; want the units left in their group", name, g.ID, was)
+				}
+				continue
+			}
 			if g.ID == was || g != w.savedGroupFor(2) || len(g.Members) != 2 || g.AI[0x20] != orderNone {
 				t.Errorf("%s: group %+v after %d; want units 1 and 2 in one new group of order 0", name, g, was)
 			}
@@ -208,7 +216,9 @@ func TestAnOrderAfterAGoneTarget(t *testing.T) {
 			w := gmWorld(t, second, gmUnit(1, 20, 20), foe)
 			Step(w, []Command{gsMove(1, 40, 40, 1)})
 			Step(w, []Command{Attack(1, 999)})
-			if o := w.savedOrder(1); o == nil || o.State != 1 {
+			// The second game drops the order at a gone target, so the unit's own
+			// order record keeps the state it held (R2-ENGINE-2881).
+			if o := w.savedOrder(1); o == nil || !second && o.State != 1 {
 				t.Fatalf("fixture: order %+v, want state 1", o)
 			}
 			Step(w, []Command{order(w)})

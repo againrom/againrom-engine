@@ -162,17 +162,24 @@ func TestARefusedAttackMemberJoinsTheGroupAndKeepsItsState(t *testing.T) {
 	}
 }
 
-// TestASecondGameAttackIgnoresASelfTarget: the second game takes no order
-// whose target is the unit itself.
-func TestASecondGameAttackIgnoresASelfTarget(t *testing.T) {
+// TestASecondGameAttackStopsASelfTarget: a unit ordered to attack itself stops
+// at its own cell with order 0xc and no victim (R2-ENGINE-2882).
+func TestASecondGameAttackStopsASelfTarget(t *testing.T) {
 	t.Parallel()
 
 	w, guardID, _ := attackGroupWorld(t, true)
-	before := entityAt(t, w, 1)
+	if s := entityAt(t, w, 1).ActorState; s == actorStateAcquire {
+		t.Fatalf("fixture: the Guard member already holds state 0xc")
+	}
 	Step(w, []Command{Attack(1, 1)})
 	e := entityAt(t, w, 1)
-	if e.ActorState != before.ActorState || e.HasAttackTarget || w.savedGroupFor(1).ID != guardID {
-		t.Errorf("self-target in the second game: state %#x -> %#x, victim %t, Group %d; want it ignored", before.ActorState, e.ActorState, e.HasAttackTarget, w.savedGroupFor(1).ID)
+	o := w.savedOrder(1)
+	if e.ActorState != actorStateAcquire || e.HasAttackTarget || e.PostX != e.X || e.PostY != e.Y || w.savedGroupFor(1).ID == guardID {
+		t.Fatalf("self-target in the second game: state %#x victim %t post (%d,%d) at (%d,%d) Group %d; want 0xc, no victim, post at its cell, a new Group",
+			e.ActorState, e.HasAttackTarget, e.PostX, e.PostY, e.X, e.Y, w.savedGroupFor(1).ID)
+	}
+	if o == nil || o.State != uint32(actorStateAcquire) || binary.LittleEndian.Uint16(o.Raw[:]) != uint16(e.X)|uint16(e.Y)<<8 {
+		t.Fatalf("self-target order record %+v, want state 0xc posted at its cell", o)
 	}
 }
 

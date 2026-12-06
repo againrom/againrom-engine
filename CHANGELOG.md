@@ -21,6 +21,7 @@ modder or developer can notice gets no entry.
 
 - [ROM1] In the tavern, a speaker whose mission you accepted can still be talked to until you leave, and is gone the next time you enter, as in the original.
 - [ROM2] Heal and Drain Life cast again on the same target: the sparks already shown now finish instead of vanishing, and the new sparks appear in new places.
+- [ROM2] Units now retreat, flee and take attack orders as in the original second game, including under Stone Curse and after loading a save
 
 ## 0.167.0
 

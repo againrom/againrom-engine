@@ -173,7 +173,8 @@ func TestWithdrawalSquareListsNoFlyer(t *testing.T) {
 	}
 }
 
-// The second game keeps ScanRange and lists each hostile once by its anchor.
+// The second game keeps ScanRange and lists a wide hostile once per footprint
+// cell inside the square, a flyer never (R2-ENGINE-2871).
 func TestSecondGameWithdrawalKeepsScanRange(t *testing.T) {
 	self := withdrawalFighter(1, 2, 20, 20, 8)
 	self.ScanRange = 7
@@ -184,8 +185,16 @@ func TestSecondGameWithdrawalKeepsScanRange(t *testing.T) {
 	if got := w.fleeSearchRadius(0); got != 7 {
 		t.Fatalf("second-game radius = %d, want ScanRange 7", got)
 	}
-	if got := w.withdrawalHostiles(0, 7); !slices.Equal(got, []int{1}) {
-		t.Fatalf("second-game list %v, want one anchor entry", got)
+	if got := w.withdrawalHostiles(0, 7); !slices.Equal(got, []int{1, 1, 1, 1}) {
+		t.Fatalf("second-game list %v, want one entry per footprint cell", got)
+	}
+	// Two cells of the footprint lie inside a square of radius 6.
+	if got := w.withdrawalHostiles(0, 6); !slices.Equal(got, []int{1, 1}) {
+		t.Fatalf("second-game list %v, want the two cells inside", got)
+	}
+	w.entities[1].Domain = DomainAir
+	if got := w.withdrawalHostiles(0, 7); len(got) != 0 {
+		t.Fatalf("second-game list %v lists a flyer", got)
 	}
 }
 

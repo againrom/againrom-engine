@@ -134,8 +134,29 @@ func (w *World) inheritAutoHealing(i int) {
 
 // stafflessHealer reports whether entity i is a participant's mage that can do
 // nothing in a fight but heal: no weapon spell, no armed damaging cast, and a
-// restorative spell in its book.
+// restorative spell in its book. The second game's rule is the claim's: a
+// player's mage with the mage bit whose attack range is below 2 (R2-ENGINE-2873).
 func (w *World) stafflessHealer(i int) bool {
+	return attackLeftOutRows[w.game.orders.attackRegroup.leftOut](w, i)
+}
+
+// attackLeftOutRule selects which unit a group's attack order leaves out.
+type attackLeftOutRule uint8
+
+const (
+	attackLeftOutHealer attackLeftOutRule = iota
+	attackLeftOutShortMage
+)
+
+// attackLeftOutRows holds the test of each attackLeftOutRule.
+var attackLeftOutRows = [...]func(w *World, i int) bool{
+	attackLeftOutHealer:    (*World).staffHealer,
+	attackLeftOutShortMage: (*World).shortRangeMage,
+}
+
+// staffHealer is the first game's test: a participant's mage with no weapon
+// spell, no armed damaging cast and a restorative spell.
+func (w *World) staffHealer(i int) bool {
 	e := w.entities[i]
 	if e.Owner != SelfSlot || !isMage(e) || e.WeaponSpell != 0 {
 		return false

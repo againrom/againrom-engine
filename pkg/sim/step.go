@@ -674,15 +674,15 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			// hold was already dropped at the lookup above; and a victim the
 			// world does not hold is ignored for the reason the other two are —
 			// the sender of an order does not know what the world still
-			// contains. A self-target is the veto arm's below; the second game
-			// ignores it (attackRegroup.ignoresSelf).
+			// contains. A self-target is the veto arm's below, in both games
+			// (R2-ENGINE-2882).
 			victim := EntityID(uint32(c.X))
 			kind := AttackTargetUnit
 			if c.Kind == KindAttackStructure {
 				kind = AttackTargetStructure
 			}
 			selfTarget := kind == AttackTargetUnit && victim == c.Entity
-			if !e.Alive() || w.stoneCursed(i) || w.orderStateAt(i).scrollPending() || (kind == AttackTargetUnit && (selfTarget && w.game.orders.attackRegroup.ignoresSelf || indexOfEntity(w.entities, victim) < 0)) {
+			if !e.Alive() || w.stoneCursed(i) || w.orderStateAt(i).scrollPending() || (kind == AttackTargetUnit && indexOfEntity(w.entities, victim) < 0) {
 				continue
 			}
 			if kind == AttackTargetStructure && indexOfStructure(w.structures, StructureID(victim)) < 0 {

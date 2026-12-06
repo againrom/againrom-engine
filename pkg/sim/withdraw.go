@@ -78,7 +78,8 @@ func (w *World) withdrawalArm(i int) (withdrawArm, []int) {
 	// HP > 0 is both the living-actor test used by the picker and what
 	// keeps the zero constructor thresholds inert on a no-health-system
 	// entity. Every placed actor with a health system is positive here.
-	if !e.Living() || e.Owner == 0 || e.OffMap || w.stoneCursed(i) {
+	stone := w.stoneCursed(i)
+	if !e.Living() || e.Owner == 0 || e.OffMap || stone && !w.game.fleesUnderStone {
 		return withdrawNone, nil
 	}
 	if e.ActorState == actorStateRetreat && w.retreatProgressBusy(i) {
@@ -92,7 +93,9 @@ func (w *World) withdrawalArm(i int) (withdrawArm, []int) {
 			return withdrawFlee, hostile
 		}
 	}
-	if e.HP <= e.Withdraw {
+	// The back-off test is unread under the curse (R2-ENGINE-2872), so a
+	// petrified unit takes the flee test alone.
+	if e.HP <= e.Withdraw && !stone {
 		if hostile := w.withdrawalHostiles(i, 2); len(hostile) != 0 {
 			return withdrawBackOff, hostile
 		}
@@ -106,7 +109,8 @@ func (w *World) withdrawalActor(i int, obs *withdrawalObs) {
 	switch step {
 	case withdrawFlee:
 		before := w.entities[i]
-		if w.teleportEscape(i, hostile, int64(e.ScanRange)+1, true) {
+		// A petrified unit casts nothing: the walk is stored and held.
+		if !w.stoneCursed(i) && w.teleportEscape(i, hostile, int64(e.ScanRange)+1, true) {
 			obs.record(before, w.entities[i])
 			return
 		}
@@ -339,7 +343,7 @@ func (w *World) fleeSearchRadius(i int) int64 {
 //
 // In the first game the square lists the ground slot of each cell: a ground
 // or ghost hostile once per footprint cell inside it, a flyer never (AI-697,
-// AI-698). The second game lists each hostile once by its anchor cell.
+// AI-698). The second game lists the same way (R2-ENGINE-2871).
 func (w *World) withdrawalHostiles(i int, radius int64) []int {
 	self := w.entities[i]
 	centre := cellOf(&self)
@@ -350,39 +354,25 @@ func (w *World) withdrawalHostiles(i int, radius int64) []int {
 	})
 	var out []int
 	for _, ci := range hostiles {
-		out = withdrawListBodies[w.game.withdrawList](out, ci, centre, &w.entities[ci], radius)
+		out = withdrawListAppend(out, ci, centre, &w.entities[ci], radius)
 	}
 	return out
 }
 
-// withdrawListRule selects how the withdrawal square lists a hostile.
-type withdrawListRule uint8
-
-const (
-	withdrawListFootprint withdrawListRule = iota
-	withdrawListAnchor
-)
-
-// withdrawListBodies holds how each withdrawListRule appends hostile ci.
-var withdrawListBodies = [...]func(out []int, ci int, centre cell, c *Entity, radius int64) []int{
-	withdrawListFootprint: func(out []int, ci int, centre cell, c *Entity, radius int64) []int {
-		if c.Domain == DomainAir {
-			return out
-		}
-		eachFootprintCell(c.TokenSize, c.X, c.Y, edgeKeepAll, func(cx, cy int32) bool {
-			if centre.chebyshevTo(cell{x: cx, y: cy}) <= radius {
-				out = append(out, ci)
-			}
-			return true
-		})
+// withdrawListAppend appends hostile ci once per footprint cell inside the
+// square; a flyer is never listed. Both games list this way (AI-697,
+// R2-ENGINE-2871).
+func withdrawListAppend(out []int, ci int, centre cell, c *Entity, radius int64) []int {
+	if c.Domain == DomainAir {
 		return out
-	},
-	withdrawListAnchor: func(out []int, ci int, centre cell, c *Entity, radius int64) []int {
-		if centre.chebyshevTo(cellOf(c)) <= radius {
+	}
+	eachFootprintCell(c.TokenSize, c.X, c.Y, edgeKeepAll, func(cx, cy int32) bool {
+		if centre.chebyshevTo(cell{x: cx, y: cy}) <= radius {
 			out = append(out, ci)
 		}
-		return out
-	},
+		return true
+	})
+	return out
 }
 
 // withdrawFrom replaces actor i's prior decision with an ordinary move three
@@ -411,9 +401,8 @@ func (w *World) withdrawFrom(i int, hostile []int) bool {
 // In the first game the actor is read at its raw position record, cell*256
 // plus the sub-cell byte per axis, with no footprint centre: 0x80 standing on
 // a cell, and the paid part of the accepted stride between cells (MOVE-174).
-// The hostiles are read the same way, at their anchor points (AI-698). The
-// second game keeps the centres until its own evidence says otherwise
-// (DIV-348).
+// The hostiles are read the same way, at their anchor points (AI-698), and the
+// second game reads both the same way (R2-ENGINE-2878).
 func (w *World) fleeCell(i int, hostile []int) (tx, ty int32, ok bool) {
 	return w.fleeCellAt(i, hostile, 3)
 }
@@ -452,25 +441,11 @@ func (w *World) fleeCellAt(i int, hostile []int, cells int64) (tx, ty int32, ok 
 	return clampPlayable(px>>8, int64(w.bounds.Width)), clampPlayable(py>>8, int64(w.bounds.Height)), true
 }
 
-// fleePoint is where the flee pick reads e, by the point the profile holds.
-func (w *World) fleePoint(e Entity) (int64, int64) { return fleePoints[w.game.fleeOrigin](w, e) }
-
-// fleeOriginRule is the point the flee pick reads a unit at.
-type fleeOriginRule uint8
-
-const (
-	fleeFromRecord fleeOriginRule = iota
-	fleeFromCentre
-)
-
-// fleePoints: the first game reads the raw position record, the second the
-// footprint centre.
-var fleePoints = [...]func(*World, Entity) (int64, int64){
-	fleeFromRecord: func(w *World, e Entity) (int64, int64) {
-		x, y := w.savedProjectileTargetPoint(e)
-		return int64(x), int64(y)
-	},
-	fleeFromCentre: (*World).moverFinePoint,
+// fleePoint is where the flee pick reads e: its raw position record, with no
+// footprint centre, in both games (MOVE-174, R2-ENGINE-2878).
+func (w *World) fleePoint(e Entity) (int64, int64) {
+	x, y := w.savedProjectileTargetPoint(e)
+	return int64(x), int64(y)
 }
 
 // moverFinePoint is e's centre on the 8.8 grid. A mover of side n stores its

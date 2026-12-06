@@ -315,7 +315,7 @@ func (w *World) SavedGroupIssues() []string {
 		if !w.savedActorOrderSupported(o) && !w.supportState(o.State) {
 			out = append(out, fmt.Sprintf("actor %d: saved state %d continuation unsupported", o.Entity, o.State))
 		}
-		if o.State == 0x16 && !o.Authored && rawRetreatRows[w.game.rawRetreat].supported() {
+		if o.State == 0x16 && !o.Authored {
 			if i := indexOfEntity(w.entities, o.Entity); i >= 0 {
 				if issue := w.savedRawRetreatIssue(i, o); issue != "" {
 					out = append(out, issue)

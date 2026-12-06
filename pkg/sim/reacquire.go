@@ -68,9 +68,16 @@ var acquisitionBodies = [...]func(w *World, i int, acquisition bool) bool{
 		if !acquisition {
 			return w.engageSuppressed(i)
 		}
-		e := w.entities[i]
-		return !w.computerControlledUnit(e) && isMage(e) && w.attackRange(i) < 2
+		return w.shortRangeMage(i)
 	},
+}
+
+// shortRangeMage reports a unit with the mage bit of a participant side whose
+// attack range is below 2: the standing attack refuses it (R2-ENGINE-2876)
+// and a group's attack order leaves it out (R2-ENGINE-2873).
+func (w *World) shortRangeMage(i int) bool {
+	e := w.entities[i]
+	return !w.computerControlledUnit(e) && skillMage(e) && w.attackRange(i) < 2
 }
 
 func (w *World) engageSuppressed(i int) bool {

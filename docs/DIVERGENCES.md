@@ -133,6 +133,8 @@ copying those counts.
 | `docs/divergences/client-room-presentation.md` |
 | `docs/divergences/combat-and-ai.md` |
 | `docs/divergences/combat-and-ai-attack-and-hold-orders.md` |
+| `docs/divergences/combat-and-ai-corpse-teardown.md` |
+| `docs/divergences/combat-and-ai-registry-passes.md` |
 | `docs/divergences/cutscene.md` |
 | `docs/divergences/dialogue.md` |
 | `docs/divergences/healing.md` |
@@ -182,6 +184,7 @@ copying those counts.
 | `docs/divergences/rom2-music.md` |
 | `docs/divergences/rom2-names.md` |
 | `docs/divergences/rom2-orders.md` |
+| `docs/divergences/rom2-orders-restoration.md` |
 | `docs/divergences/rom2-outposts.md` |
 | `docs/divergences/rom2-saves.md` |
 | `docs/divergences/rom2-saves-actors.md` |

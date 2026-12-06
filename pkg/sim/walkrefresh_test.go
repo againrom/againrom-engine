@@ -111,15 +111,33 @@ func TestBareOriginalMoverImportHydratesWalkRefreshCounters(t *testing.T) {
 		}
 	})
 
-	t.Run("second game keeps zero refresh", func(t *testing.T) {
-		w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
-		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
-		m.StaticRoute = []uint16{uint16(16)<<8 | 16, uint16(16)<<8 | 17}
-		m.DynamicRoute = nil
-		m.Mover[0x09], m.Mover[0x78] = 16, 31
-		importSavedMotion(t, w, m, cs, bs)
-		if got := w.entities[0].Walk; got != (WalkRefresh{}) {
-			t.Fatalf("second game hydrated walk = %+v, want zero", got)
+	// A second-game mover keeps its saved counts and refreshes on the first
+	// walk call only past the thresholds (R2-ENGINE-2880).
+	t.Run("second game keeps the saved counts", func(t *testing.T) {
+		for _, tc := range []struct {
+			name         string
+			searches     uint8
+			wantSearches uint8
+		}{
+			{name: "one pass before static refresh", searches: 16, wantSearches: 17},
+			{name: "past static refresh", searches: 17, wantSearches: 1},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
+				w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+				m.StaticRoute = []uint16{uint16(16)<<8 | 16, uint16(16)<<8 | 17, uint16(16)<<8 | 18}
+				m.DynamicRoute = nil
+				m.Mover[0x09], m.Mover[0x78] = tc.searches, 4
+				m.Mover[0], m.Mover[1] = 64, 64
+				importSavedMotion(t, w, m, cs, bs)
+				if got := w.entities[0].Walk; got.Listed || got.Age != 4 || got.Searches != tc.searches {
+					t.Fatalf("second game hydrated walk = %+v, want unlisted age 4 searches %d", got, tc.searches)
+				}
+				Step(w, nil)
+				if after := w.entities[0].Walk; after.Searches != tc.wantSearches {
+					t.Fatalf("after one pass searches = %d, want %d (walk=%+v)", after.Searches, tc.wantSearches, after)
+				}
+			})
 		}
 	})
 }
