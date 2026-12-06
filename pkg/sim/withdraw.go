@@ -475,8 +475,8 @@ var fleePoints = [...]func(*World, Entity) (int64, int64){
 
 // moverFinePoint is e's centre on the 8.8 grid. A mover of side n stores its
 // footprint's top-left cell and a sub-cell offset, and the centre the range,
-// edge-gap and bearing readers take is that corner plus (n-1)*128 per axis
-// (MOVE-087, MOVE-175). The corner is the retained current motion of a loaded actor, the
+// edge-gap, bearing and picker B readers take is that corner plus (n-1)*128
+// per axis (MOVE-087, MOVE-175, MOVE-230). The corner is the retained current motion of a loaded actor, the
 // accepted stride's paid steps for an actor between cells, and the cell centre
 // (0x80 on both axes) for one standing on a cell.
 func (w *World) moverFinePoint(e Entity) (int64, int64) {

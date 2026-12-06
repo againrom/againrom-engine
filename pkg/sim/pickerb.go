@@ -36,9 +36,10 @@ func (w *World) pickerB(s *routeScratch, self int, start cell) (cell, bool) {
 	}
 	t := w.entities[ti]
 	nM, nT := footprintSide(m.TokenSize), footprintSide(t.TokenSize)
-	// Fine footprint centres, 256 to a cell.
-	xm, ym := int64(m.X)*256+int64(nM)*128, int64(m.Y)*256+int64(nM)*128
-	xt, yt := int64(t.X)*256+int64(nT)*128, int64(t.Y)*256+int64(nT)*128
+	// Live fine footprint centres, 256 to a cell: an actor between cells is
+	// read at its sub-cell position, not its cell (MOVE-230).
+	xm, ym := w.moverFinePoint(m)
+	xt, yt := w.moverFinePoint(t)
 	edge := (bearingCode(xm-xt, ym-yt)+2)>>2&3 + 4
 
 	var best cell

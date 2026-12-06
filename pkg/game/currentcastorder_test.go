@@ -109,6 +109,56 @@ func TestCurrentSAVFireBallAimedAtMovingUnit(t *testing.T) {
 	t.Logf("SAV bytes=%d, impact=(%d,%d), post-impact hashes %016x / %016x", len(raw), aimX, aimY, live.Hash(), cold.Hash())
 }
 
+// A victim saved between cells keeps its sub-cell position: SAVE writes it
+// into the actor's Position block from the step it is paying, a cold LOAD
+// restores that step, which the pursuer's picker reads, and the two worlds
+// run on alike.
+func TestASaveCarriesAWalkingVictimsSubCellPosition(t *testing.T) {
+	f := castOrderFront(t)
+	live := f.live.world
+	sim.Step(live, []sim.Command{sim.MoveTo(2, sim.CellPoint{X: 27, Y: 10})})
+	sim.Step(live, []sim.Command{sim.Attack(1, 2)})
+	var v sim.Entity
+	for step := 0; ; step++ {
+		v, _ = live.Entity(2)
+		if v.Stride.Present && v.Stride.StepY == 0 && v.Transit > 0 && v.Transit < v.TransitTotal-1 {
+			break
+		}
+		if step == 64 {
+			t.Fatalf("the victim never stood between cells: %+v", v)
+		}
+		sim.Step(live, nil)
+	}
+	// An east step adds its stride to the start centre once per paid tick.
+	fineX := v.Stride.FromX*256 + 0x80 + int32(v.TransitTotal-v.Transit)*int32(v.Stride.StepX)
+	if fineX&255 == 0x80 || fineX>>8 != v.X {
+		t.Fatalf("the fixture's victim stands at fine x %#x in cell %d", fineX, v.X)
+	}
+	raw, doc, actions := saveCurrentEffect(t, f)
+	record := castOrderRecord(t, doc, actions, 2)
+	block, err := savedMotionRaw(&record, "Block12", 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if block[0] != byte(v.X) || block[1] != byte(v.Y) || block[4] != byte(fineX) || block[5] != 0x80 {
+		t.Fatalf("SAV Position %x, want cell (%d,%d) and sub-cell (%#x,0x80)", block[:6], v.X, v.Y, byte(fineX))
+	}
+	cold := openCurrentEffectSave(t, f, raw).live.world
+	if cold.Hash() != live.Hash() {
+		t.Fatalf("cold LOAD World.Hash %016x, saved world %016x", cold.Hash(), live.Hash())
+	}
+	if got, _ := cold.Entity(2); got.Stride != v.Stride || got.Transit != v.Transit || got.TransitTotal != v.TransitTotal {
+		t.Fatalf("loaded victim step %+v %d/%d, want %+v %d/%d", got.Stride, got.Transit, got.TransitTotal, v.Stride, v.Transit, v.TransitTotal)
+	}
+	for tick := 1; tick <= 24; tick++ {
+		sim.Step(live, nil)
+		sim.Step(cold, nil)
+		if cold.Hash() != live.Hash() {
+			t.Fatalf("the loaded pursuit diverged at tick %d", tick)
+		}
+	}
+}
+
 func castOrderRecord(t *testing.T, doc sav.DocumentData, a *currentActionData, id sim.EntityID) sav.DocumentRecordData {
 	t.Helper()
 	for _, b := range a.Bindings {

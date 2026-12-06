@@ -126,6 +126,41 @@ func TestPickerBKeepsTheFirstStrictlyLowestLabel(t *testing.T) {
 	}
 }
 
+// A victim walking east from (100,100) is read at its sub-cell position: a
+// quarter cell along, the line from a pursuer at (105,89) crosses the north
+// row of ring 1 in column 101, where at rest it crosses in column 100
+// (MOVE-230, MOVE-098).
+func TestPickerBReadsAMovingVictimAtItsSubCellPosition(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		walking bool
+		want    cell
+	}{
+		{"resting", false, cell{x: 100, y: 99}},
+		{"walking", true, cell{x: 101, y: 99}},
+	} {
+		w, s := pickerWorld(t, 105, 89, 1)
+		if c.walking {
+			v := &w.entities[1]
+			v.retainStride(cell{100, 100}, cell{101, 100}, 32)
+			v.Transit, v.TransitTotal = 6, 8
+			if x, y := w.moverFinePoint(*v); x != 100*256+0xc0 || y != 100*256+0x80 || v.X != 100 {
+				t.Fatalf("the fixture's victim stands at fine (%#x,%#x) in cell %d", x, y, v.X)
+			}
+		}
+		for x := int32(99); x <= 101; x++ {
+			for y := int32(99); y <= 101; y++ {
+				if x != 100 || y != 100 {
+					setLabel(w, s, x, y, 7)
+				}
+			}
+		}
+		if got, ok := w.pickerB(s, 0, cell{x: 105, y: 89}); !ok || got != c.want {
+			t.Errorf("%s victim: picker B entered at %v %v, want %v", c.name, got, ok, c.want)
+		}
+	}
+}
+
 // pursuitLine is an open strip with a reach-1 pursuer at (0,10) and a
 // stationary victim d cells east of it, both moving a cell a tick.
 func pursuitLine(t *testing.T, d int32) *World {
