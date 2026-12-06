@@ -304,3 +304,39 @@ func TestOriginalReplaceDrawsStartThenOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestOriginalStopAndSetterBuildTheOrderFromTheSharedStream(t *testing.T) {
+	svc := random.NewService(random.Session{Mode: random.Original, Shared: 1})
+	source, device := &recordingMusicSource{}, &recordingMusicDevice{}
+	music := NewMusicController(firstMusic, source, device, svc.Stream(random.Music))
+	music.preferences = MusicPreferences{Enabled: true}
+	music.SetScene(MusicMission, false)
+	tracks := firstMusic.sceneTracks(MusicMission, false)
+	n := len(tracks)
+	probe := random.MSVC{State: 1}
+	probe.Rand()
+	if svc.SharedState() != probe.State {
+		t.Fatalf("after replace: shared state %#x, want %#x", svc.SharedState(), probe.State)
+	}
+	swap := func() []string {
+		out := append([]string(nil), tracks...)
+		for range out {
+			x, y := int(probe.Rand())%n, int(probe.Rand())%n
+			out[x], out[y] = out[y], out[x]
+		}
+		return out
+	}
+	music.SetPreferences(MusicPreferences{Enabled: true, RandomOrder: true})
+	want := swap()
+	if svc.SharedState() != probe.State {
+		t.Fatalf("setter drew %#x, want %#x (2n = %d draws)", svc.SharedState(), probe.State, 2*n)
+	}
+	if !slices.Equal(music.order, want) {
+		t.Fatalf("setter order %v, want %v", music.order, want)
+	}
+	music.Stop()
+	swap()
+	if svc.SharedState() != probe.State {
+		t.Fatalf("stop drew %#x, want %#x (2n = %d draws)", svc.SharedState(), probe.State, 2*n)
+	}
+}

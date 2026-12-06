@@ -48,13 +48,7 @@ func (m *MusicController) SetPreferences(p MusicPreferences) {
 		m.hold = false
 	}
 	if changed && m.set && (m.desc == nil || m.desc.List == MusicListShuffled) {
-		m.order, m.position = m.shuffle(m.Candidates()), 0
-		for i, name := range m.order {
-			if name == current {
-				m.position = i
-				break
-			}
-		}
+		m.order, m.position = m.reorder(m.Candidates(), current)
 	}
 }
 

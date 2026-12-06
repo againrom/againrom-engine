@@ -313,6 +313,7 @@ func (m *MusicController) RequestScene(scene MusicScene, mageFirst bool) {
 func (m *MusicController) replaceRequest(next musicRequest) {
 	if m.set && m.device != nil {
 		m.stopSelection()
+		m.stopOrderBuild()
 		m.record("stop")
 	}
 	m.record("request:" + m.sceneKey(next))
@@ -534,6 +535,7 @@ func (m *MusicController) Stop() {
 	}
 	if m.device != nil {
 		m.device.Stop()
+		m.stopOrderBuild()
 		m.record("stop")
 	}
 	m.order, m.active, m.set, m.paused, m.resumeStarts, m.lastSet, m.pick = nil, false, false, false, false, false, -1
@@ -541,6 +543,7 @@ func (m *MusicController) Stop() {
 	m.resetVolume()
 }
 
+// shuffle is the order builder (MAGIC-286).
 func (m *MusicController) shuffle(tracks []string) []string {
 	out := append([]string(nil), tracks...)
 	if !m.preferences.RandomOrder || m.draws == nil {
@@ -553,32 +556,34 @@ func (m *MusicController) shuffle(tracks []string) []string {
 	return out
 }
 
+func (m *MusicController) reorder(tracks []string, keep string) ([]string, int) {
+	out := m.shuffle(tracks)
+	if i := slices.Index(out, keep); i >= 0 {
+		return out, i
+	}
+	return out, 0
+}
+
+// stopOrderBuild is the stop's build.
+func (m *MusicController) stopOrderBuild() {
+	if !m.set || m.device == nil || m.draws == nil || !m.draws.Shared() ||
+		(m.desc != nil && m.desc.List == MusicListOrdered) || len(m.order) == 0 {
+		return
+	}
+	current := ""
+	if m.position >= 0 && m.position < len(m.order) {
+		current = m.order[m.position]
+	}
+	m.order, m.position = m.reorder(m.Candidates(), current)
+}
+
 // originalOrder is the original's list replace (MAGIC-286): one start draw
-// rand()%n, then the order build, which swaps n times only in Random Order,
-// and the position of the start track in that order.
+// rand()%n, then the order build.
 func (m *MusicController) originalOrder(tracks []string) ([]string, int) {
 	if len(tracks) == 0 {
 		return nil, 0
 	}
-	start := m.draws.Raw() % len(tracks)
-	index := make([]int, len(tracks))
-	for i := range index {
-		index[i] = i
-	}
-	if m.preferences.RandomOrder {
-		for range index {
-			x, y := m.draws.Raw()%len(index), m.draws.Raw()%len(index)
-			index[x], index[y] = index[y], index[x]
-		}
-	}
-	out, position := make([]string, len(index)), 0
-	for i, at := range index {
-		out[i] = tracks[at]
-		if at == start {
-			position = i
-		}
-	}
-	return out, position
+	return m.reorder(tracks, tracks[m.draws.Raw()%len(tracks)])
 }
 
 func (m *MusicController) startCurrent() {
