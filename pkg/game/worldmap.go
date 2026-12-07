@@ -481,6 +481,16 @@ func (t *townScreen) beginWorldMapReturn(mission int) {
 	t.worldMap.route = worldMapRoute(a.mode(t.worldMap.mode).graph, t.worldPosition, t.worldMap.home(), worldMapFallbackStep)
 }
 
+// declaresMission reports whether the registry holds a MissionObjects entry
+// for mission n. Without one the original's lookup answers index 0.
+func (d *globalMapData) declaresMission(n int) bool {
+	if d == nil {
+		return false
+	}
+	_, ok := d.Missions[n]
+	return ok
+}
+
 func (d *globalMapData) mapsMission(n int) bool {
 	if d == nil {
 		return false

@@ -165,7 +165,7 @@ func TestRouteAfterWinNamesWhereTheCampaignGoes(t *testing.T) {
 		if tc.open {
 			s.Town.Arrive()
 		}
-		if got := s.routeAfterWin(campaign, 10, tc.successor); got != tc.want {
+		if got := s.routeAfterWin(campaign, 10, tc.successor, false); got != tc.want {
 			t.Errorf("%s: route %d, want %d", tc.name, got, tc.want)
 		}
 	}
@@ -175,7 +175,7 @@ func TestRouteAfterWinAtTheEndForgetsTheLiveMap(t *testing.T) {
 	campaign := miniCampaign(t, declaring(10, 20))
 	s := CampaignSession{Town: NewTown(campaign), live: &mapWorld{}, liveMission: 10}
 	// A mission that is not terminal does not end the campaign.
-	if got := s.routeAfterWin(campaign, 10, 0); got == winEnding || s.live == nil {
+	if got := s.routeAfterWin(campaign, 10, 0, false); got == winEnding || s.live == nil {
 		t.Fatalf("route %d live %v, want a non-terminal win to leave the live map", got, s.live)
 	}
 }

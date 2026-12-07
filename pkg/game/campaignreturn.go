@@ -297,10 +297,12 @@ const (
 // town's own latch and not this mission's number, so the arm that opened the
 // town and the arm that goes there are the same fact read twice. No opener
 // crosses: the town is a screen the front end already installed, standing
-// whether a mission is running or not.
-func (s *CampaignSession) routeAfterWin(campaign Campaign, n, successor int) winRoute {
+// whether a mission is running or not. A successor the world map registry
+// gives no entry (unmapped) resolves as index 0, so the party arrives at the
+// town once it is open instead of the successor opening at once.
+func (s *CampaignSession) routeAfterWin(campaign Campaign, n, successor int, unmapped bool) winRoute {
 	a := campaign.after(n, s.Town.currentMain(), s.Town.restoredCampaign(), campaignExit{
-		successor: successor, stage: s.Town.campaignStage(), done: s.Town.Done(n), open: s.Town.Open(),
+		successor: successor, stage: s.Town.campaignStage(), done: s.Town.Done(n), open: s.Town.Open(), unmapped: unmapped,
 	})
 	if a.screen == winEnding {
 		s.endLive()

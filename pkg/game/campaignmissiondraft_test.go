@@ -88,7 +88,7 @@ func TestCampaignAddedDraftUsesTheSessionWinRoute(t *testing.T) {
 		if row.next == 0 {
 			wantRoute = winTown
 		}
-		if route := session.routeAfterWin(c, row.won, next); route != wantRoute {
+		if route := session.routeAfterWin(c, row.won, next, false); route != wantRoute {
 			t.Fatalf("win %d: screen %d want %d", row.won, route, wantRoute)
 		}
 	}

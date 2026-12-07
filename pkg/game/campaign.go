@@ -603,9 +603,13 @@ type campaignAfter struct {
 }
 
 type campaignExit struct {
-	successor  int
-	stage      int32
-	done, open bool
+	successor int
+	stage     int32
+	done      bool
+	open      bool
+	// unmapped marks a successor the world map registry gives no entry: it
+	// resolves as index 0, the town.
+	unmapped bool
 }
 
 // after decides the successor, record and town offer of a win. Restored
@@ -619,6 +623,8 @@ func (c Campaign) after(n, main int, restored bool, exit ...campaignExit) campai
 			a.screen = winStay
 		case c.TerminalMission(n, e.stage) && e.done:
 			a.screen = winEnding
+		case e.successor > 0 && e.unmapped && e.open:
+			a.screen = winTown
 		case e.successor > 0:
 			a.screen = winMission
 		case e.open:

@@ -300,11 +300,17 @@ func chapterPlace(f *FrontEnd, in winInput, s *winState) (int, string) {
 }
 
 func chapterRoute(f *FrontEnd, n, successor int) winRoute {
-	route := f.CampaignSession.routeAfterWin(f.Campaign.Value(), n, successor)
-	if route != winMission || !WorldMapDescriptionFor(f.Base().Profile).Page.WinTravel {
+	travels := WorldMapDescriptionFor(f.Base().Profile).Page.WinTravel
+	a := f.worldMapAssets()
+	// A guest mission the win opened has no registry entry and keeps its
+	// direct open; every other successor without an entry arrives at the town.
+	guest := f.Town != nil && f.Town.guest != nil && f.Town.guest.mission.Number == successor
+	unmapped := travels && a != nil && a.data != nil && !a.data.declaresMission(successor) && !guest
+	route := f.CampaignSession.routeAfterWin(f.Campaign.Value(), n, successor, unmapped)
+	if route != winMission || !travels {
 		return route
 	}
-	if a := f.worldMapAssets(); a != nil && a.data.mapsMission(successor) && slices.Contains(f.Town.Available(), successor) {
+	if a != nil && a.data.mapsMission(successor) && slices.Contains(f.Town.Available(), successor) {
 		return winTravel
 	}
 	return route
