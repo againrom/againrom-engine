@@ -252,6 +252,11 @@ func withVerbose(schema map[string]any) map[string]any {
 }
 
 func (e *MapEditor) EnableMCP(pace time.Duration) *editormcp.Server {
+	// A server switched off in the middle of a drag leaves no button held.
+	if old := &e.mcp; old.queue != nil && old.mcpHeld() {
+		old.input.PrimaryDown, old.input.SecondaryDown, old.input.MiddleDown, old.input.WheelY = false, false, false, 0
+		e.Pointer(old.input, time.Now())
+	}
 	q := editormcp.NewQueue()
 	e.mcp = editorMCP{queue: q, rows: editorTools(), pace: pace}
 	tools := make([]editormcp.Tool, 0, len(e.mcp.rows))
@@ -265,6 +270,54 @@ func (e *MapEditor) CloseMCP() {
 	if e.mcp.queue != nil {
 		e.mcp.queue.Close()
 	}
+}
+
+// MCPSwitchStored reports the MCP server switch recorded in the profile
+// directory.
+func MCPSwitchStored(profile string) bool { return editormcp.StoredEnabled(profile) }
+
+// SetMCPSwitchStored records the MCP server switch in the profile directory.
+func SetMCPSwitchStored(profile string, on bool) error { return editormcp.SetEnabled(profile, on) }
+
+// SetMCPSwitch gives the window its MCP server switch: set(true) starts the
+// server and set(false) stops it. fixed is set for a
+// server started on a transport the window cannot restart, which a press
+// leaves as it is.
+func (e *MapEditor) SetMCPSwitch(set func(on bool) error, fixed bool) {
+	e.mcpSwitch, e.mcpFixed = set, fixed
+}
+
+// mcpRunning reports that an MCP server serves the window.
+func (e *MapEditor) mcpRunning() bool { return e.mcp.queue != nil && !e.mcp.queue.Closed() }
+
+// mcpSwitchOff reports that the switch has nothing to do.
+func (e *MapEditor) mcpSwitchOff() bool { return e.mcpSwitch == nil || e.mcpFixed }
+
+// keyMCP turns the MCP server on or off. A failed start leaves the switch
+// off and says why in the connection panel. A call in flight keeps the
+// switch still: the server answering it is the one asking.
+func (e *MapEditor) keyMCP(string) error {
+	if e.mcpSwitchOff() || e.mcp.call != nil {
+		return nil
+	}
+	if e.mcpRunning() {
+		if err := e.mcpSwitch(false); err != nil {
+			return err
+		}
+		e.mcp.connection = e.word("editor.mcp.off")
+		return nil
+	}
+	if err := e.mcpSwitch(true); err != nil {
+		e.ReportMCPFailure(err)
+	}
+	return nil
+}
+
+// ReportMCPFailure shows in the connection panel that the MCP server did not
+// start, and why.
+func (e *MapEditor) ReportMCPFailure(err error) {
+	line := e.word("editor.mcp.failed")
+	e.SetMCPConnection(line, MCPDetail{Label: line + ": ", Value: err.Error()})
 }
 
 // MCPDetail is one row of the MCP connection panel: its label and its value.

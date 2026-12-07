@@ -109,6 +109,42 @@ type record struct {
 	URL   string `json:"url"`
 	Token string `json:"token"`
 	Port  int    `json:"port"`
+	// Enabled is the window's MCP server switch: on, the next editor start
+	// brings the server up by itself.
+	Enabled bool `json:"enabled,omitempty"`
+}
+
+// storedEnabled reads the switch of the record in file; a missing or broken
+// record reads as off.
+func storedEnabled(file string) bool {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return false
+	}
+	var r struct {
+		Enabled bool `json:"enabled"`
+	}
+	return json.Unmarshal(b, &r) == nil && r.Enabled
+}
+
+// StoredEnabled reports the MCP server switch recorded in profile.
+func StoredEnabled(profile string) bool {
+	return storedEnabled(filepath.Join(profile, RecordName))
+}
+
+// SetEnabled records the MCP server switch in profile's record, keeping its
+// token and port. Turning it off with no usable record has nothing to keep.
+func SetEnabled(profile string, on bool) error {
+	file := filepath.Join(profile, RecordName)
+	r, err := readRecord(file)
+	if err != nil {
+		if !on {
+			return nil
+		}
+		return err
+	}
+	r.Enabled = on
+	return writeRecord(file, r)
 }
 
 // readRecord returns the stored record, or why it cannot be used.
@@ -188,7 +224,7 @@ func (s *Server) Listen(address, profile string, newToken bool) (*Listener, erro
 	}
 	authority := l.Addr().String()
 	endpoint := "http://" + authority + "/mcp"
-	if err := writeRecord(file, record{URL: endpoint, Token: token, Port: l.Addr().(*net.TCPAddr).Port}); err != nil {
+	if err := writeRecord(file, record{URL: endpoint, Token: token, Port: l.Addr().(*net.TCPAddr).Port, Enabled: storedEnabled(file)}); err != nil {
 		_ = l.Close()
 		return nil, err
 	}

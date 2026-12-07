@@ -28,6 +28,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] The map editor's Window menu has an "MCP server" switch that starts and stops the MCP server without the command line; the choice is remembered in the profile, so the next start brings the server up by itself on the same port and token, and `-mcp` still wins for that run.
 - [ROM1] In the map editor's dialog window, the variant rows of a split message now read "Hero: woman", "Hero: man mage" and so on, and the buttons read "By hero's sex" and "By hero's class", so they are not taken for the speaker's sex.
 
 ## 0.167.0

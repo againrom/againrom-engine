@@ -277,12 +277,11 @@ func runAs(self string, args []string, out io.Writer) error {
 	}
 	e.SetPathDialog(pathdialog.Show, root)
 	e.SetMapsFolder(x.MapsFolder)
-	if *mcp != "" {
-		stop, err := startMCP(e, *mcp, *mcpAddress, *mcpNewToken, *mcpPace, self, userConfigDir, root, os.Stdin, out, os.Stderr)
-		if err != nil {
-			return err
-		}
-		defer stop()
+	host := &mcpHost{editor: e, address: *mcpAddress, pace: *mcpPace, self: self, config: userConfigDir, root: root, diagnostic: os.Stderr}
+	defer host.close()
+	e.SetMCPSwitch(host.switchTo, *mcp == "stdio")
+	if err := host.startConfigured(*mcp, *mcpNewToken, os.Stdin, out); err != nil {
+		return err
 	}
 	loadPanelProfile(e, self, userConfigDir, root)
 	return openWindow(e)

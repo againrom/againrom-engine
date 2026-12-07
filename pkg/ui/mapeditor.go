@@ -282,9 +282,11 @@ type InspectionOpener func(string) (*InspectionDocument, error)
 // mission or simulation ticking seam. Host callbacks own edits and file writes.
 type MapEditor struct {
 	mcp                         editorMCP
-	hitKeep                     chromeHitKeep // the chrome hit answer within one hover sample
-	specKeep                    specKeep      // the object spec built once within one chrome composition
-	hostTextSets                int           // how many host text encoders were set
+	mcpSwitch                   func(on bool) error // starts or stops the MCP server; nil: the window has no switch
+	mcpFixed                    bool                // the server's transport cannot be switched from the window
+	hitKeep                     chromeHitKeep       // the chrome hit answer within one hover sample
+	specKeep                    specKeep            // the object spec built once within one chrome composition
+	hostTextSets                int                 // how many host text encoders were set
 	doc                         *InspectionDocument
 	font                        *text.Font
 	maps                        []EditorMap

@@ -10,6 +10,16 @@ import (
 	"againrom/pkg/ui"
 )
 
+// mcpProfileDirectory is the player profile directory the MCP record lives
+// in, made ready for a write.
+func mcpProfileDirectory(self, config, root string) (string, error) {
+	profile, err := game.ResolveRuntimeProfile("", self, config, root)
+	if err != nil {
+		return "", err
+	}
+	return profile.PrepareDirectory(root)
+}
+
 func startMCP(e *ui.MapEditor, transport, address string, newToken bool, pace time.Duration, self, config, root string, in io.ReadCloser, out, diagnostic io.Writer) (func(), error) {
 	server := e.EnableMCP(pace)
 	if transport == "stdio" {
@@ -24,12 +34,7 @@ func startMCP(e *ui.MapEditor, transport, address string, newToken bool, pace ti
 		}()
 		return func() { e.CloseMCP(); cancel(); _ = in.Close(); <-done }, nil
 	}
-	profile, err := game.ResolveRuntimeProfile("", self, config, root)
-	if err != nil {
-		e.CloseMCP()
-		return nil, err
-	}
-	directory, err := profile.PrepareDirectory(root)
+	directory, err := mcpProfileDirectory(self, config, root)
 	if err != nil {
 		e.CloseMCP()
 		return nil, err
