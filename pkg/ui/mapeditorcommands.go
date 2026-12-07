@@ -37,6 +37,8 @@ type editorChange struct {
 	touched []image.Point
 	// zone is the drop zone a drop-zone command added, moved or deleted.
 	zone *zoneChange
+	// detail is what a window command adds to its result.
+	detail map[string]any
 }
 
 // zoneChange is a drop zone a command changed: its index in the map's drop
@@ -57,11 +59,14 @@ type commandArg struct {
 
 // editorCommand is a row of the table. run decodes MCP arguments and applies
 // the command; opens marks the command that opens a map, which needs no
-// editable one.
+// editable one; window marks a command of the window's own controls and of
+// the mod package window, which needs no open map and answers the window's
+// state.
 type editorCommand struct {
 	name, help string
 	args       []commandArg
 	opens      bool
+	window     bool
 	run        func(*MapEditor, json.RawMessage) (editorChange, error)
 }
 
@@ -301,7 +306,40 @@ func editorCommandRows() []editorCommand {
 			(*MapEditor).decodeRandomize, (*MapEditor).commandRandomize),
 		typedCommand("undo", "Undo the last edit of the history the window shares", nil, (*MapEditor).decodeUndo, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandHistory(false) }),
 		typedCommand("redo", "Redo the next edit of the history the window shares", nil, (*MapEditor).decodeRedo, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandHistory(true) }),
+		typedCommand("write_dialogue", "Write a dialogue file of the open map's mod as one edit, as the dialogue window's Apply does, or replace the dialogue of that name in place: every trigger that starts it keeps starting it. read_dialogue answers the same shape",
+			[]commandArg{req("name", textArg("Dialogue name: 1 to 32 of a-z, 0-9 and _")), req("nodes", dialogueNodesArg())},
+			(*MapEditor).decodeWriteDialogue, (*MapEditor).commandWriteDialogue),
+		typedCommand("delete_dialogue", "Delete a dialogue file and the nodes only it names, as the dialogue window's Delete does; a dialogue a trigger starts is refused, naming the triggers and their actions",
+			[]commandArg{req("name", textArg("Dialogue name"))},
+			(*MapEditor).decodeDeleteDialogue, (*MapEditor).commandDeleteDialogue),
+		windowCommand("new_mod", "Create a mod as the mod window's (W) start page does: its id and title, then Create; W opens when it is not shown",
+			[]commandArg{req("id", textArg("Mod id, the new folder's name")), req("title", textArg("Mod title"))},
+			(*MapEditor).decodeNewMod, (*MapEditor).commandNewMod),
+		windowCommand("add_map_to_mod", "Add a map to the open mod as W's Missions page does: path is a map the page offers (maps/name.alm) or a map file of the computer, which Add maps copies in first; kind guest makes a guest mission, replace a replacement of mission number, byname the row of a map named by its mission number, draft adds the map alone. The result's map is the map's path in the mod",
+			[]commandArg{req("path", textArg("Map path in the mod, or a map file")), req("kind", textArg("What the map becomes", "guest", "replace", "byname", "draft")), opt("number", intArg("For replace: the mission number it replaces"))},
+			(*MapEditor).decodeAddMapToMod, (*MapEditor).commandAddMapToMod),
+		windowCommand("place_mission", "Change the kind and place of a map of the open mod as W's Missions page does on that mission: draft takes the mission row away and keeps the map, guest makes a guest mission played after the win of mission after, replace a replacement of campaign mission number. The game's mod reader checks the change, the mission keeps its key, and the Graph page shows it at its new place. state's missions lists each map with its key, kind, number and after",
+			[]commandArg{req("mission", textArg("Mission key, or the map's path in the mod for a draft")), req("kind", textArg("What the map becomes", "draft", "guest", "replace")),
+				opt("number", intArg("For replace: the campaign mission it replaces; for guest: the number it runs as")), opt("after", intArg("For guest: the mission whose win starts it"))},
+			(*MapEditor).decodePlaceMission, (*MapEditor).commandPlaceMission),
+		windowCommand("press", "Press a control of the shown popup by its key, as a click does: state's buttons list each key with its field, value and caption; field and value pick one of several of a key",
+			[]commandArg{req("key", textArg("Control key")), opt("field", textArg("The field key of the control's row")), opt("value", textArg("The value a mod window row button carries"))},
+			(*MapEditor).decodePress, (*MapEditor).commandPress),
+		windowCommand("set_popup_field", "Set a field of the shown popup as the person does: a choice by its number or label from the field's drop-down, a text or number typed over the field; W applies it as Enter does, other popups keep it until apply is pressed. state's fields list the keys",
+			[]commandArg{req("key", textArg("Field key, as state's fields name it")), req("value", textArg("Choice number or label, or the text"))},
+			(*MapEditor).decodeSetPopupField, (*MapEditor).commandSetPopupField),
+		windowCommand("mod_page", "Show a page of the mod window (W) as its tab does; W opens when it is not shown. state's mod_pages lists the pages shown",
+			[]commandArg{req("name", textArg("Page name"))},
+			(*MapEditor).decodeModPage, (*MapEditor).commandModPage),
 	}
+}
+
+// windowCommand is a row of the window's own controls: it needs no open map
+// and answers the window's state.
+func windowCommand[A any](name, help string, args []commandArg, decode func(*MapEditor, json.RawMessage) (A, error), apply func(*MapEditor, A) (editorChange, error)) editorCommand {
+	c := typedCommand(name, help, args, decode, apply)
+	c.window = true
+	return c
 }
 
 // adopted takes the document a host operation returned.
@@ -1473,7 +1511,7 @@ func (e *MapEditor) decodeMapField(raw json.RawMessage) (mapField, error) {
 		return a, errNoEditHost
 	}
 	if a.Scope == "package" && packageWindowOnly[a.Key] {
-		return a, fmt.Errorf("package field %q opens a folder or a mission; the mod package window (W) does that", a.Key)
+		return a, fmt.Errorf("package field %q opens a folder or a mission; the mod package window (W) does that, and new_mod, add_map_to_mod and press its buttons", a.Key)
 	}
 	for _, f := range host.WorkspaceFields(a.Scope) {
 		if f.Key == a.Key && !f.ReadOnly && !f.Action {
@@ -1533,10 +1571,18 @@ func (e *MapEditor) decodeRedo(raw json.RawMessage) (struct{}, error) {
 // the status line as the window's own routes show it; the result names what
 // changed.
 func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
-	if err := e.mcpBusy(); err != nil {
-		return nil, err
+	busy := e.mcpBusy()
+	if c.window && e.objectTyping() && e.pathDialog.pending == nil && !e.prompt.modal() {
+		// A window command works the popup whose field holds the keyboard.
+		busy = nil
 	}
-	if !c.opens && (!e.editable() || e.catalog) {
+	if busy != nil {
+		return nil, busy
+	}
+	if c.window && e.doc != nil && e.doc.ReadOnly != "" {
+		return nil, fmt.Errorf("%s", e.doc.ReadOnly)
+	}
+	if !c.opens && !c.window && (!e.editable() || e.catalog) {
 		if e.doc != nil && e.doc.ReadOnly != "" {
 			return nil, fmt.Errorf("%s", e.doc.ReadOnly)
 		}
@@ -1560,6 +1606,9 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 			e.message = err.Error()
 		}
 		return nil, errors.New(e.mcpDisplay(err.Error()))
+	}
+	if c.window {
+		return e.windowReport(ch), nil
 	}
 	return e.changeReport(before, ch, cells), nil
 }

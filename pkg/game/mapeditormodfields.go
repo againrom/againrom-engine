@@ -75,7 +75,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 				}
 			}
 		}
-		if f.Key == "chapter" || f.Key == "id" && x.mod != nil || fixed && (f.Key == "kind" || f.Key == "number") || campaign && f.Key == "after" || campaign && p.Guest == 0 && len(p.Party) == 0 && (f.Key == "guest" || f.Key == "gold") || len(p.Party) > 0 && (f.Key == "guest" || f.Key == "chapter") {
+		if f.Key == "chapter" || f.Key == "id" && x.mod != nil || fixed && (f.Key == "kind" || f.Key == "number" || f.Key == "key") || campaign && f.Key == "after" || campaign && p.Guest == 0 && len(p.Party) == 0 && (f.Key == "guest" || f.Key == "gold") || len(p.Party) > 0 && (f.Key == "guest" || f.Key == "chapter") {
 			f.ReadOnly = true
 			f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + fieldLabel(*f)}}
 		}
@@ -383,7 +383,7 @@ func (x *MapInspector) modFieldLabel(key string) string {
 	labels := map[string]string{
 		"folder": x.word("editor.mod.folder"), "id": x.word("editor.mod.id"),
 		"title": x.word("editor.mod.title"), "source": x.word("editor.mod.source"),
-		"kind": x.word("editor.mod.kind"), "number": x.word("editor.mod.number"),
+		"kind": x.word("editor.mod.kind"), "number": x.word("editor.mod.number"), "key": x.word("editor.mod.key"),
 		"after": x.word("editor.mod.after"), "guest": x.word("editor.mod.guest"),
 		"chapter": x.word("editor.mod.chapter"), "gold": x.word("editor.mod.gold"),
 		"weapon": x.word("editor.mod.weapon"), "shield": x.word("editor.mod.shield"),

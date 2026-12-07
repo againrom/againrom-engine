@@ -239,12 +239,18 @@ func (s *mapInspectionEdits) makeRow(w *editorWorkspaceState, value string) erro
 	return nil
 }
 
-// addOpenMap copies the open map into the mod as a draft no row names.
+// addOpenMap copies the open map into the mod as a draft no row names. While
+// the open map is nowhere in the mod, the draft becomes the map the edits
+// hold, so the next save writes it at its place.
 func (s *mapInspectionEdits) addOpenMap(w *editorWorkspaceState) error {
-	if w.Project == nil || s.model == nil {
+	d := w.Project
+	if d == nil || s.model == nil {
 		return errors.New(s.inspector.word("editor.mod.err.nomaptoadd"))
 	}
-	_, err := s.draftOpenMap(w.Project)
+	place, err := s.draftOpenMap(d)
+	if err == nil && d.Selected < 0 && d.Loose == "" {
+		d.Loose = place.Map
+	}
 	return err
 }
 
@@ -285,11 +291,19 @@ func (s *mapInspectionEdits) addFolderMaps(w *editorWorkspaceState, folder strin
 		return errors.New(x.word("editor.mod.err.nomission"))
 	}
 	folder = strings.TrimSpace(folder)
+	// A map file adds that map alone, with its pages and labels.
+	only := ""
+	if st, err := os.Stat(folder); err == nil && st.Mode().IsRegular() {
+		folder, only = filepath.Dir(folder), filepath.Base(folder)
+	}
 	names, err := folderNames(folder)
 	if err != nil {
 		return fmt.Errorf(x.word("editor.mod.err.mapsfolder"), folder, err)
 	}
 	maps := mod.FolderMaps(names)
+	if only != "" {
+		maps = slices.DeleteFunc(maps, func(m mod.FolderMap) bool { return namefold.ModTree(m.Name) != namefold.ModTree(only) })
+	}
 	if len(maps) == 0 {
 		return fmt.Errorf(x.word("editor.mod.err.foldernomaps"), folder)
 	}

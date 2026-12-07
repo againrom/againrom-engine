@@ -37,6 +37,9 @@ func editorReaders() []editorReader {
 			args: []commandArg{opt("page", intArg("Message page"))}, read: (*MapEditor).readMessages},
 		{name: "unit_settings", help: "The unit settings window's preview: every field of a unit as it would read with the given number fields set; nothing is written",
 			args: []commandArg{req("index", intArg("Unit index")), opt("fields", fieldsArg())}, read: (*MapEditor).readUnitSettings},
+		{name: "dialogues", help: "The dialogue files of the open map's mod: each name, its node count and started_by, the triggers that start it, each with its index and its actions that start it", read: (*MapEditor).readDialogues},
+		{name: "read_dialogue", help: "One dialogue as write_dialogue takes it: nodes with id, name, text by language and hero variant (ru, ru_woman, ru_mage ...), speaker, next and voice; replies with text, next, once, mark, unavailable, when (condition pairs) and do (action numbers); and started_by",
+			args: []commandArg{req("name", textArg("Dialogue name"))}, read: (*MapEditor).readDialogue},
 	}
 }
 

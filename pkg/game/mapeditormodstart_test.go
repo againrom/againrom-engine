@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -221,26 +223,40 @@ func TestStartScreenFormTypingIsNotUnsavedAndOpeningAModAsksNothing(t *testing.T
 	}
 }
 
-func TestNewModWithAMapOpenAddsTheMapAsItsFirstMission(t *testing.T) {
+// Create with a map open puts the map into the new mod as a draft no row
+// names and shows the Missions page; Add open map then makes it a mission
+// keyed by the map's name, with no second copy of the map.
+func TestNewModWithAMapOpenAddsTheMapAsADraft(t *testing.T) {
 	mods := filepath.Join(t.TempDir(), "mods")
-	f, e, s := workbenchFixture(t, "en", mods)
-	for key, value := range map[string]string{"id": "from-map", "title": "From map"} {
-		if _, err := s.SetWorkspaceField("package", key, value); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := s.SetWorkspaceField("package", "newmod", ""); err != nil {
-		t.Fatal(err)
-	}
+	f, e, _ := workbenchFixture(t, "en", mods)
+	_, must := editorMCP(t, e)
+	report := commandReport(t, must("new_mod", map[string]any{"id": "from-map", "title": "From map"}))
 	if f.x.mod == nil {
 		t.Fatal("New mod opened no mod")
 	}
 	got := tree(t, filepath.Join(mods, "from-map"))
-	if !strings.Contains(got[mod.MissionsFile], "map") || !slices.ContainsFunc(keysOf(got), func(name string) bool { return strings.HasPrefix(name, "maps/") }) {
+	maps := slices.DeleteFunc(keysOf(got), func(name string) bool {
+		return strings.Count(name, "/") != 1 || !strings.HasPrefix(name, mod.MapsFolder+"/") || path.Ext(name) != mod.MapExt && path.Ext(name) != mod.ExtendedMapExt
+	})
+	if strings.Contains(got[mod.MissionsFile], "[[mission]]") || len(maps) != 1 {
 		t.Fatalf("the new mod holds %v, missions: %s", keysOf(got), got[mod.MissionsFile])
+	}
+	missions, _ := report["missions"].([]any)
+	if report["mod_page"] != "missions" || len(missions) != 1 || !reflect.DeepEqual(missions[0], map[string]any{"map": maps[0], "kind": "draft"}) {
+		t.Fatalf("new_mod shows page %v, missions %v; the map is %s", report["mod_page"], report["missions"], maps[0])
 	}
 	if e.Dirty() {
 		t.Fatal("the new mod is unsaved after New mod")
+	}
+	report = commandReport(t, must("press", map[string]any{"key": "add"}))
+	stem := strings.TrimSuffix(path.Base(maps[0]), path.Ext(maps[0]))
+	want := map[string]any{"map": maps[0], "kind": "guest", "key": mod.RecordKey(stem, func(string) bool { return false })}
+	if missions, _ = report["missions"].([]any); len(missions) != 1 {
+		t.Fatalf("Add open map leaves the missions %v", missions)
+	}
+	row, _ := missions[0].(map[string]any)
+	if row["map"] != want["map"] || row["kind"] != want["kind"] || row["key"] != want["key"] {
+		t.Fatalf("Add open map made %v, want %v", row, want)
 	}
 }
 

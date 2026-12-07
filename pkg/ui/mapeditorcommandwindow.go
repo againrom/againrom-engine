@@ -1,0 +1,628 @@
+package ui
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"image"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// The window commands work the shown popup and the mod package window (W)
+// through their own controls: a press is a click on the control's place, a
+// field is set by a click on it and its drop-down row or typed text, a page
+// by its tab's route, a mod and its missions by W's field and button
+// routes. State lists the fields and buttons each command takes by key.
+
+// windowControl is one pressable control of the shown popup: its key, the
+// field its row edits, the value a W row button carries, its caption.
+type windowControl struct {
+	Key      string `json:"key"`
+	Field    string `json:"field,omitempty"`
+	Value    string `json:"value,omitempty"`
+	Caption  string `json:"caption,omitempty"`
+	Disabled bool   `json:"disabled,omitempty"`
+	rect     image.Rectangle
+}
+
+// windowFieldState is one shown field as state reports it.
+type windowFieldState struct {
+	Key     string `json:"key"`
+	Label   string `json:"label,omitempty"`
+	Kind    string `json:"kind"`
+	Value   string `json:"value"`
+	Choice  string `json:"choice,omitempty"`
+	Enabled bool   `json:"enabled"`
+	Focus   bool   `json:"focus,omitempty"`
+}
+
+// windowFieldIDs are the keys the window commands name the popup's fields
+// by: the field's key, with #n for its n-th field of that key from the second.
+func (e *MapEditor) windowFieldIDs() []string {
+	seen := map[string]int{}
+	ids := make([]string, len(e.obj.fields))
+	for i, f := range e.obj.fields {
+		seen[f.Key]++
+		ids[i] = f.Key
+		if n := seen[f.Key]; n > 1 {
+			ids[i] = f.Key + "#" + strconv.Itoa(n)
+		}
+	}
+	return ids
+}
+
+// windowField is the field of id, -1 for none; the dialogue window also
+// answers line.text and line.speaker for the line on show.
+func (e *MapEditor) windowField(id string) int {
+	if _, _, ok := e.objectSpec(); !ok {
+		return -1
+	}
+	if e.messagePage != 0 && (id == DialogueLineText || id == DialogueLineSpeaker) {
+		return e.DialogueField(id)
+	}
+	return slices.Index(e.windowFieldIDs(), id)
+}
+
+func fieldKind(f InspectionField) string {
+	switch {
+	case f.Action:
+		return "action"
+	case len(f.Choices) > 0 && !f.Text:
+		return "choice"
+	case f.Text:
+		return "text"
+	case f.ReadOnly:
+		return "line"
+	}
+	return "number"
+}
+
+// windowFields are the popup's shown fields.
+func (e *MapEditor) windowFields() []windowFieldState {
+	out := []windowFieldState{}
+	if _, _, ok := e.objectSpec(); !ok || e.objectHidden {
+		return out
+	}
+	ids := e.windowFieldIDs()
+	for i, f := range e.obj.fields {
+		if !e.messageFieldShown(i) {
+			continue
+		}
+		s := windowFieldState{Key: ids[i], Label: e.mcpDisplay(f.Label), Kind: fieldKind(f), Enabled: !f.ReadOnly, Focus: e.obj.focus == i}
+		if i < len(e.obj.buf) {
+			s.Value = e.mcpDisplay(e.obj.buf[i])
+		}
+		if s.Kind == "choice" {
+			for _, c := range f.Choices {
+				if strconv.FormatInt(c.Value, 10) == strings.TrimSpace(s.Value) {
+					s.Choice = e.mcpDisplay(c.Label)
+				}
+			}
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// popupButtonKey is the key of button n of the popup's button row.
+func (e *MapEditor) popupButtonKey(n int) string {
+	switch {
+	case e.modWindow && e.modConfirm != "":
+		return []string{"confirm", "back"}[min(n, 1)]
+	case e.modWindow:
+		if b := e.activeModButtons(); n < len(b) {
+			return b[n].action
+		}
+	case n == 0:
+		return "apply"
+	case n == 1:
+		return "cancel"
+	case n == 2 && e.messagePage != 0 && e.dialog != nil && !e.dialog.fresh:
+		return "delete"
+	}
+	return "button." + strconv.Itoa(n)
+}
+
+// windowControls are the shown popup's pressable controls: its button row,
+// each row button by the action it does (in W by the host key it sends,
+// with its value) and each action field.
+func (e *MapEditor) windowControls() []windowControl {
+	s, _, ok := e.objectSpec()
+	if !ok || e.objectHidden {
+		return nil
+	}
+	l := layoutPopup(s, e.font, e.bodyFont())
+	ids := e.windowFieldIDs()
+	var out []windowControl
+	for n, r := range l.Buttons {
+		c := windowControl{Key: e.popupButtonKey(n), rect: r}
+		if n < len(s.Buttons) {
+			c.Caption = e.mcpDisplay(s.Buttons[n])
+		}
+		out = append(out, c)
+	}
+	for _, rr := range l.Rows {
+		row := s.Rows[rr.Index]
+		field, hasField := e.obj.rowField[rr.Index]
+		if hasField && field >= 0 && field < len(e.obj.fields) && e.obj.fields[field].Action {
+			continue
+		}
+		acts := e.obj.rowActs[rr.Index]
+		for k, r := range rr.Buttons {
+			if k >= len(acts) {
+				continue
+			}
+			c := windowControl{Key: acts[k], rect: r}
+			if hasField && field >= 0 && field < len(ids) {
+				c.Field = ids[field]
+			}
+			if e.modWindow {
+				c.Key, c.Value = "source", acts[k]
+				if keys := e.obj.modKeys[rr.Index]; k < len(keys) && keys[k] != "" {
+					c.Key = keys[k]
+				}
+				if c.Field == "source" {
+					c.Key, c.Value = "remove", ""
+				}
+			}
+			if k < len(row.Buttons) {
+				c.Caption = e.mcpDisplay(row.Buttons[k])
+			}
+			if k < len(row.Disabled) {
+				c.Disabled = row.Disabled[k]
+			}
+			out = append(out, c)
+		}
+	}
+	for i, f := range e.obj.fields {
+		if !f.Action || !e.messageFieldShown(i) {
+			continue
+		}
+		if r, shown := e.FindControl(ControlQuery{Role: ControlField, N: i}); shown {
+			out = append(out, windowControl{Key: ids[i], Caption: e.mcpDisplay(f.Label), Disabled: f.ReadOnly, rect: r})
+		}
+	}
+	return out
+}
+
+// windowClick is a left click at the centre of r, as the pointer tool's
+// click makes it, run at once.
+func (e *MapEditor) windowClick(r image.Rectangle) {
+	in := e.mcp.input
+	in.CursorX, in.CursorY, in.WheelY = (r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2, 0
+	in.PrimaryDown, in.SecondaryDown, in.MiddleDown = true, false, false
+	now := time.Now()
+	e.Pointer(in, now)
+	in.PrimaryDown = false
+	e.Pointer(in, now)
+	e.mcp.input, e.mcp.cursor = in, true
+}
+
+type pressArgs struct {
+	Key   string
+	Field string
+	Value string
+}
+
+func (e *MapEditor) decodePress(raw json.RawMessage) (pressArgs, error) {
+	return decodeArgs[pressArgs](raw, editorCommandArgs("press"))
+}
+
+// commandPress clicks the shown control of key, of field and value where
+// given.
+func (e *MapEditor) commandPress(a pressArgs) (editorChange, error) {
+	controls := e.windowControls()
+	if len(controls) == 0 {
+		return editorChange{}, errors.New("no popup is open")
+	}
+	var keys []string
+	for _, c := range controls {
+		if c.Key != a.Key || a.Field != "" && c.Field != a.Field || a.Value != "" && c.Value != a.Value {
+			if !slices.Contains(keys, c.Key) {
+				keys = append(keys, c.Key)
+			}
+			continue
+		}
+		if c.Disabled {
+			return editorChange{}, fmt.Errorf("the control %q is disabled", a.Key)
+		}
+		before := e.doc
+		e.windowClick(c.rect)
+		return editorChange{doc: changedDoc(before, e.doc)}, nil
+	}
+	return editorChange{}, fmt.Errorf("the popup shows no control %q of that field and value; it shows %s", a.Key, strings.Join(keys, ", "))
+}
+
+// changedDoc is after when a control replaced the document, else nil.
+func changedDoc(before, after *InspectionDocument) *InspectionDocument {
+	if after != before {
+		return after
+	}
+	return nil
+}
+
+type popupFieldArgs struct {
+	Key   string
+	Value string
+}
+
+func (e *MapEditor) decodeSetPopupField(raw json.RawMessage) (popupFieldArgs, error) {
+	return decodeArgs[popupFieldArgs](raw, editorCommandArgs("set_popup_field"))
+}
+
+// commandSetPopupField sets a field of the shown popup as the person does: a
+// choice by a click on the field and on its drop-down row (through the
+// groups that hold it), a text or number by a click on the field and typed
+// text over its whole content. W applies the field as its Enter does; any
+// other popup keeps it as a draft its Apply writes.
+func (e *MapEditor) commandSetPopupField(a popupFieldArgs) (editorChange, error) {
+	i := e.windowField(a.Key)
+	if i < 0 {
+		var ids []string
+		for _, f := range e.windowFields() {
+			ids = append(ids, f.Key)
+		}
+		return editorChange{}, fmt.Errorf("the popup shows no field %q; it shows %s", a.Key, strings.Join(ids, ", "))
+	}
+	f := e.obj.fields[i]
+	if f.ReadOnly || f.Action {
+		return editorChange{}, fmt.Errorf("the field %q takes no value; an action field is pressed", a.Key)
+	}
+	r, shown := e.FindControl(ControlQuery{Role: ControlField, N: i})
+	if !shown {
+		return editorChange{}, fmt.Errorf("the field %q is not shown", a.Key)
+	}
+	before := e.doc
+	if fieldKind(f) == "choice" {
+		if err := e.chooseFieldValue(i, r, a.Value); err != nil {
+			return editorChange{}, err
+		}
+		return editorChange{doc: changedDoc(before, e.doc)}, nil
+	}
+	r.Min.X = max(r.Min.X, r.Max.X-4)
+	e.windowClick(r)
+	if !e.objectTyping() || e.obj.focus != i {
+		return editorChange{}, fmt.Errorf("the field %q takes no typing", a.Key)
+	}
+	_ = e.Key("selectall")
+	if a.Value == "" {
+		_ = e.Key("backspace")
+	} else {
+		e.TextInput(a.Value)
+	}
+	if e.modWindow {
+		if err := e.applyModField(); err != nil {
+			return editorChange{}, err
+		}
+	}
+	return editorChange{doc: changedDoc(before, e.doc)}, nil
+}
+
+// chooseFieldValue opens field i's drop-down by a click on r and chooses the
+// choice whose number or label is value.
+func (e *MapEditor) chooseFieldValue(i int, r image.Rectangle, value string) error {
+	f := e.obj.fields[i]
+	k := slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return strconv.FormatInt(c.Value, 10) == strings.TrimSpace(value) })
+	if k < 0 {
+		k = slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return c.Label == value || e.mcpDisplay(c.Label) == value })
+	}
+	if k < 0 {
+		var names []string
+		for n, c := range f.Choices {
+			if n == 32 {
+				names = append(names, "...")
+				break
+			}
+			names = append(names, fmt.Sprintf("%d %s", c.Value, e.mcpDisplay(c.Label)))
+		}
+		return fmt.Errorf("the field %q has no choice %q; it offers %s", f.Key, value, strings.Join(names, ", "))
+	}
+	v := f.Choices[k].Value
+	if slices.Contains(f.Shut, v) {
+		return fmt.Errorf("the choice %q of field %q is shut", value, f.Key)
+	}
+	if e.obj.open != i {
+		e.windowClick(r)
+	}
+	if e.obj.open != i {
+		return fmt.Errorf("the field %q opened no drop-down", f.Key)
+	}
+	for range 4 {
+		l := &e.obj.choices
+		if row := slices.IndexFunc(l.entries, func(en choiceListEntry) bool { return en.index == k }); row >= 0 {
+			e.chooseObjectChoice(row)
+			return nil
+		}
+		row := slices.IndexFunc(l.entries, func(en choiceListEntry) bool {
+			return en.index < 0 && len(en.path) > len(l.path) && choicePathHolds(f, en.path, v)
+		})
+		if row < 0 {
+			break
+		}
+		e.chooseObjectChoice(row)
+	}
+	e.obj.open = -1
+	return fmt.Errorf("the drop-down of field %q does not reach choice %q", f.Key, value)
+}
+
+// choicePathHolds reports that the group list path leads to choice value:
+// a group of its own, a block's head groups, or a block and head.
+func choicePathHolds(f InspectionField, path []int, value int64) bool {
+	g := f.Groups[path[len(path)-1]]
+	for n, o := range f.Groups {
+		lead := n == path[0]
+		if len(path) == 1 && g.Head != "" {
+			lead = o.Block == g.Block
+		}
+		if len(path) == 2 {
+			lead = o.Block == g.Block && o.Head == g.Head
+		}
+		if lead && slices.Contains(o.Values, value) {
+			return true
+		}
+	}
+	return false
+}
+
+// openModWindow opens W as its key does, when it is not shown.
+func (e *MapEditor) openModWindow() error {
+	if e.modWindow && !e.objectHidden {
+		return nil
+	}
+	e.message = ""
+	if err := e.keyWorkspace("package"); err != nil {
+		return err
+	}
+	if !e.modWindow {
+		return fmt.Errorf("the mod window does not open: %s", e.mcpDisplay(e.message))
+	}
+	return nil
+}
+
+func (e *MapEditor) decodeModPage(raw json.RawMessage) (string, error) {
+	a, err := decodeArgs[struct{ Name string }](raw, editorCommandArgs("mod_page"))
+	return a.Name, err
+}
+
+// modPageNames are the names of W's pages shown, in tab order.
+func (e *MapEditor) modPageNames() []string {
+	var out []string
+	for _, p := range e.modPages() {
+		out = append(out, modPageWords[p].name)
+	}
+	return out
+}
+
+// commandModPage shows W's page name as a click on its tab does.
+func (e *MapEditor) commandModPage(name string) (editorChange, error) {
+	if err := e.openModWindow(); err != nil {
+		return editorChange{}, err
+	}
+	at := slices.Index(e.modPageNames(), name)
+	if at < 0 {
+		return editorChange{}, fmt.Errorf("the mod window shows no page %q; it shows %s", name, strings.Join(e.modPageNames(), ", "))
+	}
+	if e.modPage != e.modPages()[at] {
+		e.turnModPage(at)
+	}
+	if e.modPage != e.modPages()[at] {
+		return editorChange{}, fmt.Errorf("the page stays: %s", e.mcpDisplay(e.obj.note))
+	}
+	return editorChange{}, nil
+}
+
+type newModArgs struct {
+	ID    string
+	Title string
+}
+
+func (e *MapEditor) decodeNewMod(raw json.RawMessage) (newModArgs, error) {
+	return decodeArgs[newModArgs](raw, editorCommandArgs("new_mod"))
+}
+
+// commandNewMod creates a mod as W's start page does: its id and title
+// fields, then Create.
+func (e *MapEditor) commandNewMod(a newModArgs) (editorChange, error) {
+	if err := e.openModWindow(); err != nil {
+		return editorChange{}, err
+	}
+	if e.currentModStatus().Open {
+		return editorChange{}, errors.New("a mod is open in the mod window; its closemod button closes it")
+	}
+	before := e.doc
+	values := [][2]string{{"id", a.ID}}
+	if a.Title != "" {
+		values = append(values, [2]string{"title", a.Title})
+	}
+	for _, v := range append(values, [2]string{"newmod", ""}) {
+		if err := e.modAction(v[0], v[1]); err != nil {
+			return editorChange{}, err
+		}
+	}
+	if !e.currentModStatus().Open && e.modConfirm == "" {
+		return editorChange{}, fmt.Errorf("no mod was created: %s", e.mcpDisplay(e.obj.note+e.message))
+	}
+	return editorChange{doc: changedDoc(before, e.doc)}, nil
+}
+
+type addMapArgs struct {
+	Path   string
+	Kind   string
+	Number int
+}
+
+func (e *MapEditor) decodeAddMapToMod(raw json.RawMessage) (addMapArgs, error) {
+	a, err := decodeArgs[addMapArgs](raw, editorCommandArgs("add_map_to_mod"))
+	if err != nil {
+		return a, err
+	}
+	switch {
+	case !slices.Contains([]string{"guest", "replace", "byname", "draft"}, a.Kind):
+		return a, errors.New("kind is guest, replace, byname or draft")
+	case a.Kind == "replace" && a.Number <= 0:
+		return a, errors.New("a replacement names the mission number it replaces")
+	case a.Kind != "replace" && a.Number != 0:
+		return a, errors.New("number goes with kind replace; a guest mission takes the lowest free number, its number field changes it")
+	}
+	return a, nil
+}
+
+// modMapPaths are the mod paths of the maps W's Missions page offers to
+// make missions of.
+func (e *MapEditor) modMapPaths() []string {
+	host, ok := Seam[InspectionModMapActions](e.modEdits())
+	if !ok {
+		return nil
+	}
+	actions, _ := host.ModMapActions()
+	var out []string
+	for _, a := range actions {
+		for _, b := range a.Buttons {
+			if !slices.Contains(out, b.Value) {
+				out = append(out, b.Value)
+			}
+		}
+	}
+	return out
+}
+
+// commandAddMapToMod adds a map to the open mod as W's Missions page does: a
+// map file of the computer through Add maps, then the map's make button.
+// path names a map the page offers, or a map file to add first.
+func (e *MapEditor) commandAddMapToMod(a addMapArgs) (editorChange, error) {
+	if err := e.openModWindow(); err != nil {
+		return editorChange{}, err
+	}
+	if !e.currentModStatus().Open {
+		return editorChange{}, errors.New("no mod is open; new_mod creates one")
+	}
+	if e.modPage != modPageFields {
+		e.turnModPage(0)
+	}
+	before := e.doc
+	rel := a.Path
+	known := e.modMapPaths()
+	if !slices.Contains(known, rel) {
+		if err := e.modAction("addmaps", a.Path); err != nil {
+			return editorChange{}, err
+		}
+		added := slices.DeleteFunc(e.modMapPaths(), func(p string) bool { return slices.Contains(known, p) })
+		if len(added) != 1 {
+			return editorChange{}, fmt.Errorf("%q added no map the mod can make a mission of", a.Path)
+		}
+		rel = added[0]
+	}
+	var err error
+	switch a.Kind {
+	case "guest":
+		err = e.modAction("makemission", rel)
+	case "replace":
+		err = e.modAction("makemission", strconv.Itoa(a.Number)+"|"+rel)
+	case "byname":
+		err = e.modAction("makerow", rel)
+	}
+	if err != nil {
+		return editorChange{}, err
+	}
+	return editorChange{doc: changedDoc(before, e.doc), detail: map[string]any{"map": rel}}, nil
+}
+
+// ModMissionDraft is the kind of a map of the mod that no mission row names.
+const ModMissionDraft = "draft"
+
+// ModMissionPlace is a map of the open mod as a mission: its row's key, its
+// map, its kind (draft, guest, replace or campaign), the number it runs as or
+// replaces, and for a guest the mission whose win starts it.
+type ModMissionPlace struct {
+	Key, Map, Kind string
+	Number, After  int
+}
+
+// ModMissionPlacer is the optional host seam of place_mission and of
+// state's missions: the open mod's maps as missions, and the change of one's
+// kind and place as the Missions page makes it.
+type ModMissionPlacer interface {
+	ModMissionPlaces() []ModMissionPlace
+	PlaceModMission(mission string, to ModMissionPlace) (*InspectionDocument, error)
+}
+
+// modMissionState is state's missions: each map of the open mod with its
+// key, kind and place.
+func (e *MapEditor) modMissionState() []map[string]any {
+	host, ok := Seam[ModMissionPlacer](e.modEdits())
+	if !ok {
+		return nil
+	}
+	out := []map[string]any{}
+	for _, p := range host.ModMissionPlaces() {
+		row := map[string]any{"map": p.Map, "kind": p.Kind}
+		if p.Key != "" {
+			row["key"] = p.Key
+		}
+		if p.Number != 0 {
+			row["number"] = p.Number
+		}
+		if p.After != 0 {
+			row["after"] = p.After
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+type missionPlaceArgs struct {
+	Mission string
+	Kind    string
+	Number  int
+	After   int
+}
+
+func (e *MapEditor) decodePlaceMission(raw json.RawMessage) (missionPlaceArgs, error) {
+	a, err := decodeArgs[missionPlaceArgs](raw, editorCommandArgs("place_mission"))
+	if err != nil {
+		return a, err
+	}
+	switch {
+	case !slices.Contains([]string{ModMissionDraft, "guest", "replace"}, a.Kind):
+		return a, errors.New("kind is draft, guest or replace")
+	case a.Kind == "replace" && a.Number <= 0:
+		return a, errors.New("a replacement names the campaign mission number it replaces")
+	case a.Kind == ModMissionDraft && (a.Number != 0 || a.After != 0):
+		return a, errors.New("a draft has no number and no after")
+	case a.Kind == "replace" && a.After != 0:
+		return a, errors.New("after goes with kind guest: the mission whose win starts the guest mission")
+	case a.Number < 0 || a.After < 0:
+		return a, errors.New("number and after are mission numbers, 1..65535")
+	}
+	return a, nil
+}
+
+// commandPlaceMission changes a map's kind and place in the open mod as W's
+// Missions page does on that mission, and shows W's page again.
+func (e *MapEditor) commandPlaceMission(a missionPlaceArgs) (editorChange, error) {
+	if err := e.openModWindow(); err != nil {
+		return editorChange{}, err
+	}
+	if !e.currentModStatus().Open {
+		return editorChange{}, errors.New("no mod is open; new_mod creates one")
+	}
+	host, ok := Seam[ModMissionPlacer](e.modEdits())
+	if !ok {
+		return editorChange{}, errNoEditHost
+	}
+	before := e.doc
+	next, err := host.PlaceModMission(a.Mission, ModMissionPlace{Kind: a.Kind, Number: a.Number, After: a.After})
+	if err != nil {
+		return editorChange{}, err
+	}
+	if next != nil && e.doc != nil {
+		_ = e.adoptEdit(next, nil)
+	}
+	e.dropObject()
+	e.loadObject()
+	e.objectSpec()
+	return editorChange{doc: changedDoc(before, e.doc)}, nil
+}

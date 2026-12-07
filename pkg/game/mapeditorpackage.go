@@ -210,8 +210,10 @@ func (s *mapInspectionEdits) createNewMod() (*ui.InspectionDocument, error) {
 		return nil, err
 	}
 	s.saveNote = x.word("editor.mod.created") + " " + dir
+	// An open map goes in as a draft no row names; the Missions page then
+	// offers its make buttons, and the author picks the kind and the number.
 	if s.model != nil {
-		if _, err := s.changeWorkspace(func(w *editorWorkspaceState) error { return s.editModControl(w, "add", "") }); err != nil {
+		if _, err := s.changeWorkspace(func(w *editorWorkspaceState) error { return s.editModControl(w, "addmap", "") }); err != nil {
 			return nil, err
 		}
 		if _, err := s.SaveIntoMod(); err != nil {

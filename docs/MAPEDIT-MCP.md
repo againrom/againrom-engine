@@ -250,6 +250,20 @@ empty text and inherits.
 | `set_map_field` | `scope` (`metadata`, `pages`, `package`), `key`, `value` | The Metadata (M) and Pages (X) prompts and the mod package window (W). `map_fields` lists the keys. The package fields `folder`, `folder-open`, `output`, `source` and `map` (a map of the mod, as the Open window lists it) open a folder or a map and stay in the window. |
 | `randomize` | `plane` (`terrain`, `heights`), `seed`; optional `verbose` | Ctrl+E and Ctrl+Shift+R. One seed on one map gives one result. |
 | `undo`, `redo` | `{}` | The window's Undo and Redo, the same function: it leaves a drag or pick and keeps an open message page on a page the map still holds. |
+| `write_dialogue` | `name`, `nodes` | The dialogue window's Apply, through the one dialogue writer. A node is `{"id", "name", "text", "speaker", "next", "voice", "replies"}`; `text` is by language (`en`, `ru`) and, on a node, by language and hero variant (`ru_woman`, `ru_man`, `ru_mage`, `ru_fighter`, `ru_woman_mage` ...), one variant family per node. A reply is `{"text", "next", "once", "mark", "unavailable", "when", "do", "conditions", "actions"}`: `do` names existing actions by number, `when` existing condition pairs `{"left", "right", "cmp"}`, and `conditions`/`actions` are new rows as `write_trigger` takes them (the window's new-action route). A once reply with no `mark` takes a free variable. A name the map's mod holds is replaced in place: every trigger that starts it keeps starting it. A draft that breaks a file check is refused with every check. |
+| `delete_dialogue` | `name` | The dialogue window's Delete. A dialogue a trigger starts is refused, naming each trigger and its starting actions, `Mill (#5)`. |
+| `new_mod` | `id`, `title` | The mod window's (W) start page: its id and title fields, then Create. W opens when it is not shown; an open mod is refused. A map open in the window goes into the mod as a draft no mission row names, and W shows its Missions page, where the map's make buttons, `add_map_to_mod` or `place_mission` make it a mission keyed by the map's name. |
+| `add_map_to_mod` | `path`, `kind` (`guest`, `replace`, `byname`, `draft`); `number` for `replace` | W's Missions page. `path` is a map the page offers (`maps/name.alm`) or a map file of the computer, which Add maps copies in alone with its pages and labels first; then the map's Make mission, Make replacement of mission `number`, or the by-file-name row. The result's `map` is the map's path in the mod. |
+| `place_mission` | `mission`, `kind` (`draft`, `guest`, `replace`); `number`, `after` | W's Missions page on one map of the open mod. `mission` is a row's key, or a draft's map path. A draft becomes a mission through the map's make buttons; a mission changes through the fields `kind`, `after` and `number` with its row chosen; `draft` takes the row away through Remove and keeps the map. `replace` names the campaign mission `number` it replaces; `guest` takes `after`, the mission whose win starts it, and `number`, the number it runs as. The game's mod reader checks the rows and a refusal changes nothing; the mission keeps its key, so a save that waits for a guest finds it at its new number. The Graph page shows the mission at its new place. `state`'s `missions` list each map of the mod with `key`, `map`, `kind`, `number` and `after`, drafts with `kind` `draft`. |
+| `press` | `key`; optional `field`, `value` | A click on a control of the shown popup. `state`'s `buttons` list each control: `key` (`apply`, `cancel`, `delete`, `button.N`, a row's action such as `addreply`, W's button and row keys), `field`, `value`, `caption`, `disabled`. |
+| `set_popup_field` | `key`, `value` | Sets a field of the shown popup as the person does: a choice by its number or label through the field's drop-down and its groups, a text or number typed over the field. W applies the field as its Enter does; any other popup keeps the draft until `apply` is pressed. `state`'s `fields` list `key`, `label`, `kind`, `value`, `choice`, `enabled` and `focus`; a repeated key reads `key#2`. |
+| `mod_page` | `name` | W's tab of that page: `missions`, `graph`, `terrain`, `items`, `characters`, `spells`, `dialogues`, `towns`, `bodies`, `companions`, `screens`, `settings`, `speakers`, `globals`, those the mod shows. `state` answers `mod_page`, `mod_pages` and `mod` (`open`, `id`, `packed`, `asks`). |
+
+The window commands (`new_mod`, `add_map_to_mod`, `place_mission`, `press`,
+`set_popup_field`, `mod_page`) need no open map, run while a popup field holds
+the keyboard, and answer the window's state: `fields`, `buttons`, `note`, `mod`,
+`mod_page`, `mod_pages`, `missions`, `popup`, `dropdown`, `prompt_open` and
+`changed`.
 
 ### Height brush
 
@@ -306,6 +320,8 @@ Read tools answer JSON and change nothing:
 | `goals` | `{}` | The Goals (G) report: goal index, arm, text, `pick` (the kind a target takes, empty when the goal takes none), the script record and the target's cell. |
 | `messages` | optional `page` | Without `page`, the message pages the map's script shows and their text; with it, the page's parts in order (`source`, `number`, `body`, `speaker`) and the speakers a part takes. |
 | `unit_settings` | `index`; optional `fields` (number fields) | The unit settings window's preview: every field of the unit as it reads with the given values set. Nothing is written. |
+| `dialogues` | `{}` | The dialogue files of the open map's mod: `name`, `nodes` (the count) and `started_by`, each trigger that starts it with `trigger` (its name or `#n`), `index` and `actions` (its actions that start it). |
+| `read_dialogue` | `name` | One dialogue as `write_dialogue` takes it, `nodes` with every reply's `when` and `do` as node numbers, and `started_by`. |
 
 ### Script IDs, groups, the playable area and warnings
 

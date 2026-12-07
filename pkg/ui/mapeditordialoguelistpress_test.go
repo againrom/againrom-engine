@@ -39,7 +39,7 @@ func (d *dialogueListEdits) RemoveDialogue(string) (*InspectionDocument, error) 
 	return nil, errNoEditHost
 }
 
-func (d *dialogueListEdits) DialogueUsers(string) []string               { return nil }
+func (d *dialogueListEdits) DialogueUsers(string) []DialogueUser         { return nil }
 func (d *dialogueListEdits) DialogueIssues(DialogueData) []DialogueIssue { return nil }
 func (d *dialogueListEdits) FreeMark(DialogueData) int                   { return -1 }
 func (d *dialogueListEdits) DialogueVoices() []string                    { return nil }

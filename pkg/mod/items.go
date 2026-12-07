@@ -16,6 +16,10 @@ import (
 
 var itemKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 
+// ValidRecordKey reports that key can key a record of a mod, a mission row
+// among them: 1 to 32 of a-z, 0-9 and _, starting with a letter.
+func ValidRecordKey(key string) bool { return itemKeyPattern.MatchString(key) }
+
 // ItemSlots names the equipment slots a mod item can occupy and the slot
 // number each carries in an item code. The shield slot is the class of the
 // shields; every other slot is a place an armour is worn. Slot 1 is the weapon

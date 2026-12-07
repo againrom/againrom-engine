@@ -38,7 +38,11 @@ func (s *mapInspectionEdits) dialoguesFields() []ui.InspectionField {
 		users := s.DialogueUsers(name)
 		used := x.word("editor.dialogues.unused")
 		if len(users) > 0 {
-			used = fmt.Sprintf(x.word("editor.dialogues.users"), strings.Join(users, ", "))
+			names := make([]string, len(users))
+			for i, u := range users {
+				names[i] = u.Trigger
+			}
+			used = fmt.Sprintf(x.word("editor.dialogues.users"), strings.Join(names, ", "))
 		}
 		out = append(out,
 			ui.InspectionField{Key: ui.DialogueInfoKey + name, Label: name, Text: true, ReadOnly: true,

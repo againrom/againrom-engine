@@ -220,20 +220,15 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		if d.Selected >= 0 && d.Selected < len(d.Missions) && !d.Missions[d.Selected].Off {
 			return nil
 		}
-		d.Loose = ""
-		m, e := s.guestRow(d, p.ID)
-		if e != nil {
-			return e
+		// The open map, drafted when the mod does not hold it yet, becomes a
+		// guest mission as Make mission makes one: its key from its name.
+		if d.Selected >= 0 || d.Loose == "" {
+			d.Selected, d.Loose = -1, ""
+			if e := s.addOpenMap(w); e != nil {
+				return e
+			}
 		}
-		m.Key = fmt.Sprintf("map%d", m.Number)
-		place, e := s.draftOpenMap(d)
-		if e != nil {
-			return e
-		}
-		m.Map = place.Map
-		d.Missions = append(d.Missions, m)
-		d.Selected = len(d.Missions) - 1
-		w.Package = modPackageSpec(m, *p)
+		return s.makeMission(w, d.Loose)
 	default:
 		parts := strings.Split(key, ".")
 		if len(parts) != 3 {

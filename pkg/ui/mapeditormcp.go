@@ -127,7 +127,46 @@ type editorTool struct {
 var (
 	windowResult = []string{"last_call", "status", "message", "mode", "dirty", "path", "saved", "prompt", "prompt_open", "prompt_text", "popup", "dropdown", "report_open", "report_note", "selected"}
 	saveResult   = []string{"last_call", "saved", "path", "dirty", "status", "message", "prompt", "prompt_open", "report_open", "report_note", "report_asks"}
+	// commandWindowResult is the state a window command answers.
+	commandWindowResult = []string{"last_call", "message", "mode", "dirty", "path", "prompt", "prompt_open", "popup", "dropdown", "note", "fields", "buttons", "mod", "mod_page", "mod_pages", "missions"}
 )
+
+// windowReport is a window command's result: the window state it concerns,
+// whether the map changed and what the command adds.
+func (e *MapEditor) windowReport(ch editorChange) map[string]any {
+	out := briefState(e.mcpState(), commandWindowResult)
+	out["changed"] = ch.doc != nil
+	for k, v := range ch.detail {
+		out[k] = v
+	}
+	return out
+}
+
+// mcpWindowState is the state of the shown popup's fields and buttons and of
+// the mod window: its mod, its pages and the page shown.
+func (e *MapEditor) mcpWindowState(state map[string]any) {
+	state["fields"], state["note"] = e.windowFields(), e.mcpDisplay(e.obj.note)
+	buttons := e.windowControls()
+	if buttons == nil {
+		buttons = []windowControl{}
+	}
+	state["buttons"] = buttons
+	if !e.modWindow {
+		return
+	}
+	st := e.currentModStatus()
+	mod := map[string]any{"open": st.Open, "id": st.ID, "packed": st.Packed}
+	if e.modConfirm != "" {
+		mod["asks"] = e.mcpDisplay(e.modStatus)
+	}
+	state["mod"], state["mod_pages"] = mod, e.modPageNames()
+	if st.Open {
+		state["missions"] = e.modMissionState()
+	}
+	if e.modPage >= 0 && e.modPage < len(modPageWords) {
+		state["mod_page"] = modPageWords[e.modPage].name
+	}
+}
 
 // everyToolOwnResult makes every tool answer its own result; the whole window
 // state comes with verbose true or through state. False keeps the whole state
@@ -536,7 +575,7 @@ func (e *MapEditor) mcpState() map[string]any {
 		report[i].Text = e.mcpDisplay(report[i].Text)
 	}
 	fields = e.plainFields(fields)
-	return map[string]any{
+	state := map[string]any{
 		"status": e.mcpDisplay(e.StatusLine()), "message": e.Message(),
 		"panel": e.mcpLines(e.PanelLines()), "popup": e.mcpLines(e.PopupLines()),
 		"prompt": e.mcpLines(e.PromptNotes()), "prompt_open": e.prompt.modal(), "prompt_text": e.prompt.path,
@@ -547,6 +586,8 @@ func (e *MapEditor) mcpState() map[string]any {
 		"mode_help": e.mcpLines(e.helpLines()), "last_call": e.mcp.last, "window": e.window,
 		"saved": e.mcp.saved, "report_note": e.mcpDisplay(e.report.note), "report_asks": e.report.confirm != nil,
 	}
+	e.mcpWindowState(state)
+	return state
 }
 
 func (e *MapEditor) mcpDisplay(s string) string {

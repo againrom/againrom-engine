@@ -1,5 +1,10 @@
 package ui
 
+import (
+	"strconv"
+	"strings"
+)
+
 // InspectionDialogues is implemented by edits whose host holds the map's
 // interactive dialogues, one file each: it lists them, reads one, writes one
 // with every condition and action node its replies name as one edit, removes
@@ -13,8 +18,9 @@ type InspectionDialogues interface {
 	// starts the dialogue, in the same edit.
 	WriteDialogueFor(owner InspectionMessageOwner, name string, d DialogueData) (*InspectionDocument, error)
 	RemoveDialogue(name string) (*InspectionDocument, error)
-	// DialogueUsers are the names of the triggers that start the dialogue.
-	DialogueUsers(name string) []string
+	// DialogueUsers are the triggers that start the dialogue, in trigger
+	// order, each with its actions that start it.
+	DialogueUsers(name string) []DialogueUser
 	// DialogueIssues are the file checks of d, each as a plain phrase.
 	DialogueIssues(d DialogueData) []DialogueIssue
 	// FreeMark is a script variable no node and no dialogue uses, -1 for none.
@@ -22,6 +28,32 @@ type InspectionDialogues interface {
 	// DialogueVoices are the install paths of the sounds a page may speak:
 	// the open mod's WAV files, sorted; none with no mod open.
 	DialogueVoices() []string
+}
+
+// DialogueUser is a trigger that starts a dialogue: its label (its name, else
+// #n), its index, and the node ids of its actions that start the dialogue.
+type DialogueUser struct {
+	Trigger string   `json:"trigger"`
+	Index   int      `json:"index"`
+	Actions []uint32 `json:"actions"`
+}
+
+// String is the trigger's label and its starting actions, as "Mill (#5)".
+func (u DialogueUser) String() string {
+	ids := make([]string, len(u.Actions))
+	for i, id := range u.Actions {
+		ids[i] = "#" + strconv.FormatUint(uint64(id), 10)
+	}
+	return u.Trigger + " (" + strings.Join(ids, ", ") + ")"
+}
+
+// DialogueUsersText is users as one phrase, "Mill (#5), Gate (#7)".
+func DialogueUsersText(users []DialogueUser) string {
+	out := make([]string, len(users))
+	for i, u := range users {
+		out[i] = u.String()
+	}
+	return strings.Join(out, ", ")
 }
 
 // validDialogueName reports that name can name a dialogue file: one to 32

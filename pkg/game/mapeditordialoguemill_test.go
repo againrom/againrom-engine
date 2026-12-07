@@ -74,13 +74,18 @@ func fillMill(t *testing.T, e *ui.MapEditor) {
 }
 
 // millMod is an editor mod with one guest mission on millMap, opened in the
-// map editor's mod window: the editor, its fixture and the mod's folder.
-func millMod(t *testing.T, book string) (*testPlayFixture, *ui.MapEditor, string) {
+// map editor's mod window: the editor, its fixture and the mod's folder. A
+// size lays the window out at that width and height, else at 1280x800.
+func millMod(t *testing.T, book string, size ...int) (*testPlayFixture, *ui.MapEditor, string) {
 	t.Helper()
 	f, e := workspaceFixture(t)
 	f.x.archives.Base.Profile.Language = map[string]string{"": "english", "ru": "russian"}[book]
 	e.SetWords(words.For(book))
-	e.Layout(1280, 800)
+	if len(size) == 2 {
+		e.Layout(size[0], size[1])
+	} else {
+		e.Layout(1280, 800)
+	}
 	raw := millMap(t)
 	f.x.archives.Containers.Overlay("scenario/20.alm", func() ([]byte, error) { return raw, nil })
 	dir := writeEditorMod(t, t.TempDir(), "[[mission]]\nkey='mill'\nnumber=21\nmap='mill.alm'\nafter=20\nparty=[{character='npc22'}]\n")

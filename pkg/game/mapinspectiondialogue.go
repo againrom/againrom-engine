@@ -360,7 +360,7 @@ func (s *mapInspectionEdits) FreeMark(d ui.DialogueData) int {
 
 // DialogueUsers are the names of the triggers whose actions start the
 // dialogue, a trigger with no name by its number.
-func (s *mapInspectionEdits) DialogueUsers(name string) []string {
+func (s *mapInspectionEdits) DialogueUsers(name string) []ui.DialogueUser {
 	if s.model == nil {
 		return nil
 	}
@@ -371,21 +371,27 @@ func (s *mapInspectionEdits) DialogueUsers(name string) []string {
 	return dialogueUsers(sc, name, s.model.Profile().UntypedAsInt)
 }
 
-func dialogueUsers(sc alm.Script, name string, untypedAsInt bool) []string {
+func dialogueUsers(sc alm.Script, name string, untypedAsInt bool) []ui.DialogueUser {
 	starts := map[uint32]bool{}
 	for _, a := range sc.Actions {
 		if a.InteractiveMessage(untypedAsInt) && a.Label == name {
 			starts[a.ID] = true
 		}
 	}
-	var out []string
+	var out []ui.DialogueUser
 	for i, t := range sc.Triggers {
-		if slices.ContainsFunc(t.Acts, func(id uint32) bool { return starts[id] }) {
+		var acts []uint32
+		for _, id := range t.Acts {
+			if starts[id] && !slices.Contains(acts, id) {
+				acts = append(acts, id)
+			}
+		}
+		if len(acts) > 0 {
 			label := t.Name
 			if label == "" {
 				label = "#" + strconv.Itoa(i+1)
 			}
-			out = append(out, label)
+			out = append(out, ui.DialogueUser{Trigger: label, Index: i, Actions: acts})
 		}
 	}
 	return out
@@ -603,7 +609,7 @@ func dropDialogueNodes(m *mapedit.Editor, st *editorWorkspaceState, gone []goneN
 func (s *mapInspectionEdits) RemoveDialogue(name string) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	if users := s.DialogueUsers(name); len(users) != 0 {
-		return nil, wordErr("editor.dialogue.err.used", name, strings.Join(users, ", "))
+		return nil, wordErr("editor.dialogue.err.used", name, ui.DialogueUsersText(users))
 	}
 	return s.change(func(m *mapedit.Editor) (bool, error) {
 		st, err := s.stage.workspace()

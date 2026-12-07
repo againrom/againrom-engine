@@ -514,7 +514,10 @@ func (e *MapEditor) keyEnter(string) error {
 		e.tree.typing = false
 		return nil
 	}
-	if (e.nativeUnitWindow() || len(e.obj.choices.field.Groups) > 0) && e.dropdownOpen() && e.obj.choice != nil && !e.prompt.open() {
+	// Enter in an open drop-down of the unit window, of a grouped list or of
+	// the message and dialogue window takes the highlighted choice and closes
+	// the list; it applies nothing else.
+	if (e.nativeUnitWindow() || e.messagePage != 0 || len(e.obj.choices.field.Groups) > 0) && e.dropdownOpen() && e.obj.choice != nil && !e.prompt.open() {
 		e.chooseObjectChoice(e.obj.choice.Selection())
 		return nil
 	}

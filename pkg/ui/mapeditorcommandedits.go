@@ -2,13 +2,15 @@ package ui
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"slices"
+	"strings"
 )
 
 // The command table's edits of several records at once, a group, a shop, a
-// message, a trigger area and a script goal. Each apply method makes the host
+// message, a dialogue, a trigger area and a script goal. Each apply method makes the host
 // call the window's route made and adopts what the host returns as that
 // route did. The window passes the state it holds (the selection, the copy,
 // the message's cards, the chosen goal) as the command's values; MCP passes
@@ -191,6 +193,64 @@ func (e *MapEditor) commandWriteMessage(w messageWrite) (editorChange, error) {
 	ch, _ := e.adopted(next, ref)
 	ch.page = &page
 	return ch, nil
+}
+
+// dialogueWrite is dialogue Name written from Data: with Owner the owner's
+// planned trigger, whose action starts it, is written in the same edit.
+type dialogueWrite struct {
+	Name  string
+	Data  DialogueData
+	Owner *InspectionMessageOwner
+}
+
+// commandWriteDialogue writes a dialogue file, or replaces the file of that
+// name in place, as the dialogue window's Apply does: a draft that breaks a
+// file check is refused with every check in words, nothing written.
+func (e *MapEditor) commandWriteDialogue(w dialogueWrite) (editorChange, error) {
+	host, ok := e.dialogueHost()
+	if !ok {
+		return editorChange{}, errNoEditHost
+	}
+	var checks []string
+	for _, i := range host.DialogueIssues(w.Data) {
+		checks = append(checks, e.dialogueIssueText(i, w.Data))
+	}
+	if len(checks) > 0 {
+		return editorChange{}, errors.New(strings.Join(checks, "\n"))
+	}
+	var next *InspectionDocument
+	var err error
+	if w.Owner != nil {
+		next, err = host.WriteDialogueFor(*w.Owner, w.Name, w.Data)
+	} else {
+		next, err = host.WriteDialogue(w.Name, w.Data)
+	}
+	if err != nil {
+		return editorChange{}, err
+	}
+	var ref *RecordRef
+	if w.Owner != nil && next != nil {
+		ref = &RecordRef{Kind: KindTrigger, Index: w.Owner.Index}
+		if w.Owner.Index < 0 {
+			ref = newestOf(next, KindTrigger)
+		}
+	}
+	return e.adopted(next, ref)
+}
+
+// commandDeleteDialogue removes dialogue name and the nodes only it names, as
+// the dialogue window's Delete does; a dialogue a trigger starts is refused,
+// the refusal naming the triggers and their actions.
+func (e *MapEditor) commandDeleteDialogue(name string) (editorChange, error) {
+	host, ok := e.dialogueHost()
+	if !ok {
+		return editorChange{}, errNoEditHost
+	}
+	next, err := host.RemoveDialogue(name)
+	if err != nil {
+		return editorChange{}, err
+	}
+	return e.adopted(next, nil)
 }
 
 // boxArea is a box condition over Box's cells joined to trigger Trigger, or

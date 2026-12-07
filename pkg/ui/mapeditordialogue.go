@@ -662,26 +662,31 @@ func (e *MapEditor) dialogData() (DialogueData, error) {
 		}
 		data.Nodes = append(data.Nodes, node)
 	}
-	k := 0
-	for _, c := range cards {
-		line := o.lines[c.number]
-		if line == nil || line.after != afterReply {
-			k++
-			continue
-		}
-		for j := range line.replies {
+	err := e.onceMarks(h, &data, func(k, j int) bool {
+		line := o.lines[cards[k].number]
+		return line != nil && j < len(line.replies) && line.replies[j].markSet
+	})
+	return data, err
+}
+
+// onceMarks gives each once reply of data that names no mark, and whose mark
+// kept does not report as written by the file, a script variable no node and
+// no dialogue uses.
+func (e *MapEditor) onceMarks(h InspectionDialogues, data *DialogueData, kept func(node, reply int) bool) error {
+	for k := range data.Nodes {
+		for j := range data.Nodes[k].Replies {
 			r := &data.Nodes[k].Replies[j]
-			if r.Once && r.Mark == 0 && !line.replies[j].markSet {
-				mark := h.FreeMark(data)
-				if mark < 0 {
-					return data, fmt.Errorf("%s", e.plainWord("editor.dialogue.err.nomark"))
-				}
-				r.Mark = mark
+			if !r.Once || r.Mark != 0 || kept(k, j) {
+				continue
 			}
+			mark := h.FreeMark(*data)
+			if mark < 0 {
+				return fmt.Errorf("%s", e.plainWord("editor.dialogue.err.nomark"))
+			}
+			r.Mark = mark
 		}
-		k++
 	}
-	return data, nil
+	return nil
 }
 
 // dialogueIssueText is a failed check in words, its node named by its place.
@@ -812,8 +817,7 @@ func (e *MapEditor) dialogueTarget() (string, error) {
 // action that starts it, as one edit.
 func (e *MapEditor) applyDialogue() {
 	o := &e.obj
-	h, ok := e.dialogueHost()
-	if !ok {
+	if !e.DialoguesOffered() {
 		return
 	}
 	data, err := e.dialogData()
@@ -821,20 +825,12 @@ func (e *MapEditor) applyDialogue() {
 		o.note = e.editorHostText(err.Error())
 		return
 	}
-	var checks []string
-	for _, i := range h.DialogueIssues(data) {
-		checks = append(checks, e.dialogueIssueText(i, data))
-	}
-	if len(checks) > 0 {
-		o.note = e.editorHostText(strings.Join(checks, "\n"))
-		return
-	}
 	name, err := e.dialogueTarget()
 	if err != nil {
 		o.note = e.editorHostText(err.Error())
 		return
 	}
-	var next *InspectionDocument
+	w := dialogueWrite{Name: name, Data: data}
 	if e.messageFor != nil {
 		owner, oerr := e.dialogOwner()
 		if oerr != nil {
@@ -846,17 +842,14 @@ func (e *MapEditor) applyDialogue() {
 			o.note = e.editorHostText(err.Error())
 			return
 		}
-		next, err = h.WriteDialogueFor(owner, name, data)
-	} else {
-		next, err = h.WriteDialogue(name, data)
+		w.Owner = &owner
 	}
-	if err != nil {
+	if _, err := e.commandWriteDialogue(w); err != nil {
 		if !e.askScriptForm(err, e.applyDialogue) {
 			o.note = e.editorHostText(err.Error())
 		}
 		return
 	}
-	_, _ = e.adopted(next, nil)
 	e.reopenDialogue(name)
 }
 
@@ -895,13 +888,10 @@ func (e *MapEditor) reopenDialogue(name string) {
 // dropDialogue removes dialogue file name, which no trigger starts any
 // more; a file another trigger still starts stays.
 func (e *MapEditor) dropDialogue(name string) {
-	h, ok := e.dialogueHost()
-	if !ok || name == "" || !e.dialogueExists(name) {
+	if name == "" || !e.dialogueExists(name) {
 		return
 	}
-	if next, err := h.RemoveDialogue(name); err == nil {
-		_, _ = e.adopted(next, nil)
-	}
+	_, _ = e.commandDeleteDialogue(name)
 }
 
 // openDialogue shows dialogue name, or a new one of that name, in the
@@ -989,16 +979,13 @@ func (e *MapEditor) closeDialogue() bool {
 // deleteDialogue removes the shown dialogue file when no trigger starts it.
 func (e *MapEditor) deleteDialogue() {
 	d := e.dialog
-	h, ok := e.dialogueHost()
-	if !ok || d == nil || d.fresh {
+	if !e.DialoguesOffered() || d == nil || d.fresh {
 		return
 	}
-	next, err := h.RemoveDialogue(d.name)
-	if err != nil {
+	if _, err := e.commandDeleteDialogue(d.name); err != nil {
 		e.obj.note = e.editorHostText(err.Error())
 		return
 	}
-	_, _ = e.adopted(next, nil)
 	e.obj.messageChanged = false
 	if !e.closeDialogue() {
 		e.cancelPopup()

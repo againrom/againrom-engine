@@ -131,24 +131,25 @@ const (
 	modPageGlobals    // the mod's global variables
 )
 
-// modPageWords is each page's tab word and the help its title's (?) mark
-// shows, what the page changes in the game, in the order of the pages.
-var modPageWords = []struct{ tabWord, helpWord string }{
-	{tabWord: "editor.mod.missions", helpWord: "editor.mod.missions.help"},
-	{tabWord: "editor.graph.tab", helpWord: "editor.graph.help"},
-	{tabWord: "editor.mod.terrain", helpWord: "editor.terrain.help"},
-	{tabWord: "editor.mod.items", helpWord: "editor.items.help"},
-	{tabWord: "editor.mod.files", helpWord: "editor.files.help"},
-	{tabWord: "editor.mod.characters", helpWord: "editor.characters.help"},
-	{tabWord: "editor.mod.spells", helpWord: "editor.spells.help"},
-	{tabWord: "editor.mod.dialogues", helpWord: "editor.dialogues.help"},
-	{tabWord: "editor.mod.towns", helpWord: "editor.towns.help"},
-	{tabWord: "editor.mod.bodies", helpWord: "editor.bodies.help"},
-	{tabWord: "editor.mod.companions", helpWord: "editor.companions.help"},
-	{tabWord: "editor.mod.screens", helpWord: "editor.screens.help"},
-	{tabWord: "editor.mod.settings", helpWord: "editor.settings.help"},
-	{tabWord: "editor.mod.speakers", helpWord: "editor.speakers.help"},
-	{tabWord: "editor.mod.globals", helpWord: "editor.globals.help"},
+// modPageWords is each page's name, which mod_page and state use, its tab
+// word and the help its title's (?) mark shows, what the page changes in the
+// game, in the order of the pages.
+var modPageWords = []struct{ name, tabWord, helpWord string }{
+	{name: "missions", tabWord: "editor.mod.missions", helpWord: "editor.mod.missions.help"},
+	{name: "graph", tabWord: "editor.graph.tab", helpWord: "editor.graph.help"},
+	{name: "terrain", tabWord: "editor.mod.terrain", helpWord: "editor.terrain.help"},
+	{name: "items", tabWord: "editor.mod.items", helpWord: "editor.items.help"},
+	{name: "files", tabWord: "editor.mod.files", helpWord: "editor.files.help"},
+	{name: "characters", tabWord: "editor.mod.characters", helpWord: "editor.characters.help"},
+	{name: "spells", tabWord: "editor.mod.spells", helpWord: "editor.spells.help"},
+	{name: "dialogues", tabWord: "editor.mod.dialogues", helpWord: "editor.dialogues.help"},
+	{name: "towns", tabWord: "editor.mod.towns", helpWord: "editor.towns.help"},
+	{name: "bodies", tabWord: "editor.mod.bodies", helpWord: "editor.bodies.help"},
+	{name: "companions", tabWord: "editor.mod.companions", helpWord: "editor.companions.help"},
+	{name: "screens", tabWord: "editor.mod.screens", helpWord: "editor.screens.help"},
+	{name: "settings", tabWord: "editor.mod.settings", helpWord: "editor.settings.help"},
+	{name: "speakers", tabWord: "editor.mod.speakers", helpWord: "editor.speakers.help"},
+	{name: "globals", tabWord: "editor.mod.globals", helpWord: "editor.globals.help"},
 }
 
 // The workspace scopes of W's pages of a scope of their own.

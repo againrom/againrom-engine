@@ -539,6 +539,9 @@ func (s *mapInspectionEdits) WorkspaceFields(scope string) []ui.InspectionField 
 		p := s.workspace.Package
 		dir := s.inspector.mod.dir
 		out := []ui.InspectionField{workspaceText("folder", "Mod folder: Enter creates or opens", dir), workspaceText("id", "Mod ID (new folder's name)", p.ID), workspaceText("title", "Mod title", p.Title), workspaceText("kind", "Route: guest or replace", p.Kind)}
+		if d := s.workspace.Project; d != nil && d.Selected >= 0 && d.Selected < len(d.Missions) {
+			out = append(out, workspaceText("key", "Mission key", d.Missions[d.Selected].Key))
+		}
 		for _, row := range []struct {
 			key, label string
 			value      int
@@ -665,6 +668,9 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 		return s.editMissionText(w, key, value)
 	}
 	p := &w.Package
+	if key == "key" {
+		return s.editMissionKey(w, value)
+	}
 	if key == "number" && s.inspector.mod != nil && w.Project != nil && w.Project.Selected >= 0 && w.Project.Selected < len(w.Project.Missions) {
 		m := w.Project.Missions[w.Project.Selected]
 		if m.Kind != mod.MissionReplace {
@@ -740,6 +746,28 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 			return fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
 		}
 	}
+	return nil
+}
+
+// editMissionKey renames the chosen mission row's key. The key, not the
+// number, names the mission to a save that waits on it, so a number change
+// keeps it; the mod's reader takes 1 to 32 of a-z, 0-9 and _, led by a
+// letter, and one row of a key in the mod.
+func (s *mapInspectionEdits) editMissionKey(w *editorWorkspaceState, value string) error {
+	d := w.Project
+	if d == nil || d.Selected < 0 || d.Selected >= len(d.Missions) {
+		return errors.New(s.inspector.word("editor.mod.err.nomission"))
+	}
+	value = strings.TrimSpace(value)
+	if !mod.ValidRecordKey(value) {
+		return errors.New(s.inspector.word("editor.mod.err.key"))
+	}
+	for i, m := range d.Missions {
+		if i != d.Selected && m.Key == value {
+			return fmt.Errorf(s.inspector.word("editor.mod.err.keytaken"), value, m.Number)
+		}
+	}
+	d.Missions[d.Selected].Key = value
 	return nil
 }
 
