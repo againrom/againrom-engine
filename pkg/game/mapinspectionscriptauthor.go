@@ -75,7 +75,9 @@ func addScriptRecord(m *mapedit.Editor, k mapedit.Kind) (uint32, error) {
 // fields, its own new condition and action nodes, and its name with the word
 // book's copy mark. Each message action of the copy shows a new page holding
 // the text of the original's page. The document's added record is the copy.
-// A new check is refused where the wizard refuses one, and a trigger with a
+// Each custom dialogue an action of the copy starts is a new dialogue under a
+// new name, written by the dialogue writer, once however many actions start
+// it; a built-in dialogue stays shared. A new check is refused where the wizard refuses one, and a trigger with a
 // drop action is not copied.
 func (s *mapInspectionEdits) CopyTrigger(index int) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
@@ -112,7 +114,24 @@ func (s *mapInspectionEdits) CopyTrigger(index int) (_ *ui.InspectionDocument, s
 		}
 		// Only a game whose parameters carry message kinds has pages to copy.
 		page := kindRuleBodies[scriptprofile.VocabularyOf(limits.Ops).Kinds].copyPage(s)
-		at, err = m.CopyTrigger(index, copyName(t.Name, s.inspector.word("editor.trigger.copyname")), page)
+		dialogues := s.newDialogueCopier(limits.UntypedAsInt)
+		action := page
+		if dialogues != nil {
+			action = func(n *alm.ScriptNode) error {
+				if page != nil {
+					if err := page(n); err != nil {
+						return err
+					}
+				}
+				return dialogues.action(n)
+			}
+		}
+		at, err = m.CopyTrigger(index, copyName(t.Name, s.inspector.word("editor.trigger.copyname")), action)
+		if err == nil && dialogues != nil {
+			if err = dialogues.write(m); err != nil {
+				return false, err
+			}
+		}
 		return err == nil, copyRefusal(err, s.inspector.word)
 	})
 	if d != nil {

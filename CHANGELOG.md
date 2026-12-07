@@ -48,6 +48,7 @@ modder or developer can notice gets no entry.
 - [BASE] Test Play with a chosen party on a campaign, replacing or by-file-name mission keeps the open mod's data, texts and dialogues.
 - [BASE] Save no longer refuses a mod whose other missions' maps are unsaved drafts, Publish works for a mod opened with no map, undoing past a save that created terrain or speakers clears them from the live context, and an unreadable mod file refuses the editor's project instead of being read as empty.
 - [ROM1] A shield can be worn with a ranged weapon whose "2 handed" cell is not 2, as in the original.
+- [BASE] Copying a trigger in the map editor now copies the custom dialogues it starts under new names, so editing the copy's dialogue leaves the original's unchanged.
 
 ## 0.167.0
 
