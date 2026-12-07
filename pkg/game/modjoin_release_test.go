@@ -260,9 +260,10 @@ func TestReleaseModJoinWaitsForTheTavernTalk(t *testing.T) {
 	if names := modJoinPickerNames(t, hs); len(names) != 2 {
 		t.Fatalf("the picker after the cold LOAD shows %v", names)
 	}
-	// Hearing her again joins nobody twice.
 	happ, hs2 := func() (*ui.App, *townScreen) { _, a, s := modJoinCold(t, after, true); return a, s }()
-	modJoinHearCompanion(t, happ, hs2, "")
+	if err := happ.HeadlessActivate("NPC 22"); err == nil {
+		t.Fatal("the tavern still offers the accepted speaker's cell")
+	}
 	if n := len(hs2.sess.Carried); n != 2 {
 		t.Fatalf("a second hearing left %d members", n)
 	}
