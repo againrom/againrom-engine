@@ -117,7 +117,12 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 	}
 	lang := modrt.LanguageFor(base)
 	if view.drafts != nil {
-		if err := mod.OverlayDrafts(mod.DataReader{Mod: m.id, Dir: m.dir, Lang: lang}, &result.Data, view); err != nil {
+		r, err := m.dataReader(lang, view.Draft)
+		if err != nil {
+			return err.Error()
+		}
+		r.Dir = m.dir
+		if err := mod.OverlayDrafts(r, &result.Data, view); err != nil {
 			return err.Error()
 		}
 	}
@@ -292,4 +297,22 @@ func (x *MapInspector) installCampaign() (Campaign, error) {
 	}
 	slices.Sort(c.Main)
 	return c, nil
+}
+
+func (m *editorMod) dataReader(lang string, draft func(string) ([]byte, bool)) (mod.DataReader, error) {
+	r := mod.DataReader{Mod: m.id, Lang: lang, Draft: draft}
+	var decl []mod.Setting
+	var err error
+	if src, drafted := draft(mod.SettingsName); drafted {
+		if src != nil {
+			decl, err = mod.ParseSettings(src)
+		}
+	} else if m.dir != "" {
+		decl, err = mod.LoadSettings(m.dir)
+	}
+	if err != nil {
+		return r, err
+	}
+	r.Settings, err = mod.ResolveSettings(m.id, decl, nil)
+	return r, err
 }

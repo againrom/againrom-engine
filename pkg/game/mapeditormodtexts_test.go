@@ -275,3 +275,23 @@ func TestInlineTextUndoPastASaveRestoresTheStrings(t *testing.T) {
 		t.Fatalf("the Russian file after an undo past a save:\n%s", b)
 	}
 }
+
+func TestMissionTextEditWritesOnlyItsOwnLanguage(t *testing.T) {
+	s, _ := terrainPage(t)
+	if _, err := s.SetWorkspaceField("package", missionTitleKey+".ru", "Перевал"); err != nil {
+		t.Fatal(err)
+	}
+	k := selectedRow(s).TitleKey
+	if en := s.workspace.Project.Files[mod.StringsFile("en")]; strings.Contains(string(en), k) {
+		t.Fatalf("a Russian edit wrote the English strings: %q", en)
+	}
+	if _, err := s.SetWorkspaceField("package", missionTitleKey+".en", "The Pass"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField("package", missionTitleKey+".en", ""); err != nil {
+		t.Fatal(err)
+	}
+	if en := s.workspace.Project.Files[mod.StringsFile("en")]; strings.Contains(string(en), k) {
+		t.Fatalf("clearing English left an empty entry: %q", en)
+	}
+}

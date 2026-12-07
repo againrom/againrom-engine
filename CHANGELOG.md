@@ -41,6 +41,7 @@ modder or developer can notice gets no entry.
 - [BASE] Test play of a map opened from a mod now carries that map's own dialogue files, and shows the map's own number instead of the guest slot number.
 - [BASE] Best gear in the editor's test party picks a mod's renamed or added items.
 - [BASE] Apply of an interactive dialogue keeps other-language hero variants, a moved map takes its dialogue folder along, and a speaker named in a dialogue or a map text cannot be removed.
+- [BASE] Renaming a character on a Russian install no longer writes Cyrillic into the English strings, the Spells page reads "@setting" values, a BOM file's first record can be reordered, and a one-language title edit leaves the other language alone.
 
 ## 0.167.0
 

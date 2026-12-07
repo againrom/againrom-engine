@@ -437,7 +437,10 @@ func (x *MapInspector) heldRows(d *editorModDocument, text rowText, rels ...stri
 	if d == nil {
 		d = m.document()
 	}
-	r := mod.DataReader{Mod: m.id, Lang: x.pageLanguage(), Draft: projectView(nil, d.Files).Draft}
+	r, err := m.dataReader(x.pageLanguage(), projectView(nil, d.Files).Draft)
+	if err != nil {
+		return mod.Data{}, err
+	}
 	var out mod.Data
 	if text != nil {
 		look, err := text(d)

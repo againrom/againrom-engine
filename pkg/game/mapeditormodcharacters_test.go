@@ -336,7 +336,7 @@ func TestModCharactersPageGameRenameChangesOnlyTheTypedLanguage(t *testing.T) {
 				}
 				for _, l := range []string{"en", "ru"} {
 					got, held := sets[l][rows.Rows[0].NameKey]
-					other := l != typed && (l == "en" || l == lang)
+					other := l != typed && l == lang
 					if l == typed && got != "Ivan" || l != typed && other && got != "Guard_1" || l != typed && !other && held {
 						t.Fatalf("%s text after typing %s: %q held %v", l, typed, got, held)
 					}

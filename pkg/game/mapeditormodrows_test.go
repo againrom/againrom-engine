@@ -356,3 +356,18 @@ func pageSame(t *testing.T, s *mapInspectionEdits, scope, key, value string) {
 		t.Fatalf("%s %s = %q: %v", scope, key, value, err)
 	}
 }
+
+func TestHeldSpellsReadWithTheModsSettings(t *testing.T) {
+	x, s, _ := charactersPage(t, "en")
+	seedProject(t, x, s, map[string]string{
+		mod.SettingsName: "[mana]\nlabel = \"Mana\"\ntype = \"int\"\ndefault = 7\nmin = 1\nmax = 9\n",
+		mod.SpellsFile:   "[[spell]]\ntarget = \"Heal\"\nmana = \"@mana\"\n",
+	})
+	d, err := s.heldRows(s.workspace.Project, nil, mod.SpellsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Spells.Rows) != 1 {
+		t.Fatalf("spells %+v", d.Spells)
+	}
+}

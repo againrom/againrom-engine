@@ -184,6 +184,9 @@ func makeTextKey(sets map[string]mod.Strings, base string) string {
 func newModText(sets map[string]mod.Strings, kind string, values map[string]string) string {
 	key := makeTextKey(sets, kind)
 	for _, l := range textLanguages() {
+		if values[l] == "" {
+			continue
+		}
 		if sets[l] == nil {
 			sets[l] = mod.Strings{}
 		}
@@ -280,11 +283,7 @@ func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value
 			if cited == "" {
 				return nil
 			}
-			if lang != locale.Fallback {
-				delete(sets[lang], cited)
-			} else {
-				sets[locale.Fallback][cited] = ""
-			}
+			delete(sets[lang], cited)
 			anyText := false
 			for _, l := range textLanguages() {
 				if sets[l][cited] != "" {
@@ -307,14 +306,6 @@ func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value
 		if k == "" {
 			k = makeTextKey(sets, missionTextBase(*r, title))
 			citeMissionText(r, title, k)
-			if lang != locale.Fallback {
-				if sets[locale.Fallback] == nil {
-					sets[locale.Fallback] = mod.Strings{}
-				}
-				if _, held := sets[locale.Fallback][k]; !held {
-					sets[locale.Fallback][k] = ""
-				}
-			}
 		}
 		if sets[lang] == nil {
 			sets[lang] = mod.Strings{}

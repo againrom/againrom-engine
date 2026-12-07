@@ -204,6 +204,10 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 	if len(records) != len(before) {
 		return nil, fmt.Errorf("row source has %d records, expected %d", len(records), len(before))
 	}
+	var bom []byte
+	if bytes.HasPrefix(source, utf8BOM) {
+		bom, source = utf8BOM, bytes.TrimPrefix(source, utf8BOM)
+	}
 	lines := strings.SplitAfter(string(source), "\n")
 	prefix := string(source)
 	if len(records) != 0 {
@@ -235,6 +239,7 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 		}
 	}
 	var out strings.Builder
+	out.Write(bom)
 	out.WriteString(prefix)
 	tailed := make([]bool, len(before))
 	leftTails := func(upTo int) {

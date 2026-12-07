@@ -11,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/data"
-	"againrom/pkg/locale"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
@@ -240,7 +239,7 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 			values := map[string]string{}
 			for _, lang := range textLanguages() {
 				values[lang] = sets[lang][r.NameKey]
-				if values[lang] == "" && lang != l && r.Target != "" && (lang == s.inspector.pageLanguage() || lang == locale.Fallback) {
+				if values[lang] == "" && lang != l && r.Target != "" && lang == s.inspector.pageLanguage() {
 					values[lang] = s.gameCharacterName(r.Target)
 				}
 			}

@@ -162,3 +162,28 @@ func TestRowWriterTreatsAWrappedListAsOnePair(t *testing.T) {
 		t.Fatalf("lines of the removed list stay:\n%s", got)
 	}
 }
+
+func TestRowWriterReordersTheFirstRecordOfAFileWithAByteOrderMark(t *testing.T) {
+	a := Mission{Kind: MissionGuest, Key: "first", Number: 25, Map: "a.alm", After: 20, Party: []GuestMember{{Character: "npc22"}}}
+	b := Mission{Kind: MissionGuest, Key: "second", Number: 26, Map: "b.alm", After: 25, Party: []GuestMember{{Character: "sellsword", Level: 2}}}
+	plain, err := WriteMissions(nil, nil, []Mission{a, b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := append(append([]byte{}, utf8BOM...), plain...)
+	d, err := ParseMissions("m", MissionsFile, src, nil, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := WriteMissions(src, d.Missions, []Mission{d.Missions[1], d.Missions[0]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(out, utf8BOM) || bytes.Count(out, utf8BOM) != 1 {
+		t.Fatalf("byte order mark not kept once at the head: %q", out)
+	}
+	back, err := ParseMissions("m", MissionsFile, out, nil, "en")
+	if err != nil || back.Missions[0].Key != "second" {
+		t.Fatalf("reorder: %v", err)
+	}
+}
