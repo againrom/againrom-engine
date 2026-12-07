@@ -33,7 +33,7 @@ func TestReleaseAutosaveWorkerWritesTheFrameThreadBytesInMission(t *testing.T) {
 		t.Fatal("mission start autosave missing", err)
 	}
 	s, _, err := f.Snapshot(true)
-	if err != nil || f.live.world.Tick() != 0 {
+	if err != nil || f.live.world.Tick() != missionStartTick(f.live.world) {
 		t.Fatal("tick zero capture", err)
 	}
 	want, _, err := f.playerMissionSave(s, "autosave start mission 10")

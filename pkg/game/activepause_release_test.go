@@ -206,7 +206,7 @@ func TestReleaseActivePauseOrderedSAVAndResume(t *testing.T) {
 	key("numpad-plus")
 	key("numpad-plus")
 	key("ctrl-numpad-plus")
-	if f.live.world.Tick() != 0 || !f.live.stopped || !f.live.unpaced || !f.live.view.SaveApplication().PlayerPaused || f.live.clock.Period() != 41000 {
+	if f.live.world.Tick() != missionStartTick(f.live.world) || !f.live.stopped || !f.live.unpaced || !f.live.view.SaveApplication().PlayerPaused || f.live.clock.Period() != 41000 {
 		t.Fatal("cadence plus pause before first tick was not retained")
 	}
 	for _, width := range []int{640, 1024} {
@@ -312,7 +312,7 @@ func TestReleaseActivePauseOrderedSAVAndResume(t *testing.T) {
 	}
 	activePauseResume(t, app)
 	first := activePauseSampleNow(t, f)
-	if f.live.world.Tick() != 1 || len(first.Queue) != 0 || first.View.PlayerPaused || bytes.Equal(first.World, source.World) {
+	if f.live.world.Tick() != missionStartTick(f.live.world)+1 || len(first.Queue) != 0 || first.View.PlayerPaused || bytes.Equal(first.World, source.World) {
 		t.Fatal("Space did not apply one resumed tick", f.live.world.Tick(), first.Queue)
 	}
 	s, _, err := f.Snapshot(true)

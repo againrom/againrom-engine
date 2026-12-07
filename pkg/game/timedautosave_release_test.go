@@ -135,7 +135,7 @@ func TestReleaseTimedAutosaveCurrentStateAndOptions(t *testing.T) {
 				t.Fatal("missing-write loss control", err)
 			}
 			file, err := sav.Open(raw)
-			if err != nil || file.Head.CounterA != 16 || bytes.Equal(raw, startRaw) {
+			if err != nil || file.Head.CounterA != uint32(missionStartTick(f.live.world)+16) || bytes.Equal(raw, startRaw) {
 				t.Fatal("timed save retained early state", err)
 			}
 			if sourceBefore == nil {
@@ -158,7 +158,7 @@ func TestReleaseTimedAutosaveCurrentStateAndOptions(t *testing.T) {
 			}
 			missionAutosaveNext(f, proof)
 			proof.Samples = append(proof.Samples, missionAutosaveSampleNow(t, f))
-			if bytes.Equal(first.State.World, proof.Samples[1].State.World) || f.live.world.Tick() != 32 {
+			if bytes.Equal(first.State.World, proof.Samples[1].State.World) || f.live.world.Tick() != missionStartTick(f.live.world)+32 {
 				t.Fatal("late-state control did not advance")
 			}
 			late, _, err := f.Snapshot(true)

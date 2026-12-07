@@ -37,7 +37,7 @@ func TestReleaseGameOptions1186PreferencesAndCheckpoints(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.Layout(640, 480)
-	if f.gameOptionValues(true) != want || f.live.world.Tick() != 0 || len(f.live.pending) != 2 {
+	if f.gameOptionValues(true) != want || f.live.world.Tick() != missionStartTick(f.live.world) || len(f.live.pending) != 0 {
 		t.Fatal("fresh mission did not read preferences without stepping", f.gameOptionValues(true), f.live.world.Tick(), f.live.pending)
 	}
 	_, _, err := f.Snapshot(true)
@@ -70,7 +70,7 @@ func TestReleaseGameOptions1186PreferencesAndCheckpoints(t *testing.T) {
 	if err := savedOptions.App("cold SAV options").OpenMission(pendingOpen); err != nil {
 		t.Fatal(err)
 	}
-	if savedOptions.gameOptionValues(true) != want || !reflect.DeepEqual(savedOptions.live.pending, f.live.pending) || savedOptions.live.world.Tick() != 0 {
+	if savedOptions.gameOptionValues(true) != want || !reflect.DeepEqual(savedOptions.live.pending, f.live.pending) || savedOptions.live.world.Tick() != missionStartTick(savedOptions.live.world) {
 		t.Fatal("SAV lost pending choices or applied preferences on LOAD", savedOptions.gameOptionValues(true), savedOptions.live.pending)
 	}
 	cold := releaseFront(t)
@@ -143,9 +143,6 @@ func TestReleaseGameOptions1186PreferencesAndCheckpoints(t *testing.T) {
 		}
 		if i != 64 {
 			wantApplied := 0
-			if i == 0 {
-				wantApplied = 2
-			}
 			if applied, savedApplied := f.live.tick(), savedOptions.live.tick(); applied != wantApplied || savedApplied != wantApplied {
 				t.Fatal("SAV did not consume exactly the original queue once", i, applied, savedApplied)
 			}

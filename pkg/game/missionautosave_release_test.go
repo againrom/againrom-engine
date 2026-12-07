@@ -76,7 +76,7 @@ func missionAutosaveRow(t *testing.T, f *FrontEnd, store SaveStore, mission int)
 				t.Fatal(err)
 			}
 			file, err := sav.Open(raw)
-			if err != nil || file.Head.Mission != uint32(mission) || file.Head.CounterA != 0 ||
+			if err != nil || file.Head.Mission != uint32(mission) || file.Head.CounterA != uint32(missionStartTick(f.live.world)) ||
 				asciiLabel(file.Label, f.textSelector()) != fmt.Sprintf("autosave start mission %d", mission) {
 				t.Fatal("invalid ordinary tick-zero mission autosave", err)
 			}
@@ -103,8 +103,8 @@ func missionAutosaveWitness(t *testing.T, f *FrontEnd, app *ui.App, store SaveSt
 	}
 	file, err := sav.Open(raw)
 	label := fmt.Sprintf("autosave start mission %d", mission)
-	if err != nil || file.Head.Mission != uint32(mission) || file.Head.CounterA != 0 ||
-		asciiLabel(file.Label, f.textSelector()) != label || f.live.world.Tick() != 0 {
+	if err != nil || file.Head.Mission != uint32(mission) || file.Head.CounterA != uint32(missionStartTick(f.live.world)) ||
+		asciiLabel(file.Label, f.textSelector()) != label || f.live.world.Tick() != missionStartTick(f.live.world) {
 		t.Fatal("mission start did not write the accepted tick-zero state and exact label", err)
 	}
 	first := missionAutosaveSampleNow(t, f)
@@ -120,7 +120,7 @@ func missionAutosaveWitness(t *testing.T, f *FrontEnd, app *ui.App, store SaveSt
 	}
 	missionAutosaveNext(f, proof)
 	proof.Samples = append(proof.Samples, missionAutosaveSampleNow(t, f))
-	if bytes.Equal(first.State.World, proof.Samples[1].State.World) || f.live.world.Tick() != 16 {
+	if bytes.Equal(first.State.World, proof.Samples[1].State.World) || f.live.world.Tick() != missionStartTick(f.live.world)+16 {
 		t.Fatal("late-state loss control did not advance the current world")
 	}
 	if after, err := store.Read(row.Name); err != nil || !bytes.Equal(raw, after) {
@@ -135,7 +135,7 @@ func missionAutosaveWitness(t *testing.T, f *FrontEnd, app *ui.App, store SaveSt
 		t.Fatal(err)
 	}
 	lateFile, err := sav.Open(lateRaw)
-	if err != nil || lateFile.Head.CounterA != 16 || bytes.Equal(raw, lateRaw) {
+	if err != nil || lateFile.Head.CounterA != uint32(missionStartTick(f.live.world)+16) || bytes.Equal(raw, lateRaw) {
 		t.Fatal("early and late producer output are indistinguishable", err)
 	}
 	path := filepath.Join(store.Dir, row.Name)
@@ -325,7 +325,7 @@ func TestReleaseMissionStartAutosaveRoutes(t *testing.T) {
 		if err := app.HeadlessActivate("Restart"); err != nil {
 			t.Fatal(err)
 		}
-		if f.liveMission != 30 || f.live.world.Tick() != 0 {
+		if f.liveMission != 30 || f.live.world.Tick() != missionStartTick(f.live.world) {
 			t.Fatal("restart did not accept a fresh tick-zero mission")
 		}
 		if rows, err := store.List(); err != nil || len(rows) != 2 {

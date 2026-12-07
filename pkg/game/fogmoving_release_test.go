@@ -31,14 +31,14 @@ func TestReleaseWalkingPartyMemberLightsNewGroundAtOnce(t *testing.T) {
 	if !ok {
 		t.Fatal("missing party member")
 	}
-	if live.world.Tick()%fogPeriod != 0 {
+	if (live.world.Tick()-missionStartTick(live.world))%fogPeriod != 0 {
 		t.Fatal("mission did not open on a period boundary")
 	}
 	opening := append([]byte(nil), live.fog.visible...)
 	live.pending = append(live.pending, sim.MoveTo(id, sim.CellPoint{X: start.X + 5, Y: start.Y}))
 	moved := 0
 	last := start.X
-	for n := 1; n < fogPeriod; n++ {
+	for n := int(missionStartTick(live.world)) + 1; n < fogPeriod; n++ {
 		live.tick()
 		if e, _ := live.entity(id); e.X != last {
 			last = e.X

@@ -20,7 +20,7 @@ func TestReleaseSavedIdleFramesContinueFromTheWorldTick(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.Layout(1024, 768)
-	if f.live.world.Tick() != 0 || f.live.scene != 0 {
+	if f.live.world.Tick() != missionStartTick(f.live.world) || f.live.scene != int(missionStartTick(f.live.world)) {
 		t.Fatalf("fresh mission starts at tick %d, scene %d", f.live.world.Tick(), f.live.scene)
 	}
 	f.LiveAdvance(9)

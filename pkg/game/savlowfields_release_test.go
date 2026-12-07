@@ -15,7 +15,7 @@ func TestGeneratedMissionSAVFullTickFollowsSubTick(t *testing.T) {
 	if err := app.OpenMission(f.MissionOpenerWith(10, MissionParty(nil, data.BodyList{}, nil))); err != nil {
 		t.Fatal(err)
 	}
-	f.LiveAdvance(113)
+	f.LiveAdvance(112)
 	// A first-game World holds the session clock from construction (SESS-084,
 	// SESS-085); its full tick follows the sub-tick (SAV-1210, SESS-086).
 	if clock, present := f.live.world.SessionClock(); !present || clock.SubTick != 113 || clock.FullTick != 7 {

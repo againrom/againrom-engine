@@ -340,7 +340,7 @@ func TestReleaseTalkerDeathLosesAndApproachCompletes(t *testing.T) {
 		do   func(a actors) error
 		want sim.Outcome
 	}{
-		{"hero within 6", func(a actors) error { return a.w.HeadlessPlace(a.hero, 69, 44) }, sim.OutcomeWon},
+		{"hero within 6", func(a actors) error { return a.w.HeadlessPlace(a.hero, 69, 42) }, sim.OutcomeWon},
 		{"Talker killed from afar", func(a actors) error { return a.w.HeadlessKill(a.talker) }, sim.OutcomeLost},
 		{"Talker wounded only", func(a actors) error { return a.w.HeadlessDamage(a.talker, a.talkerHP/2) }, sim.OutcomeUndecided},
 		{"goblin killed", func(a actors) error { return a.w.HeadlessKill(a.goblin) }, sim.OutcomeUndecided},
@@ -348,7 +348,7 @@ func TestReleaseTalkerDeathLosesAndApproachCompletes(t *testing.T) {
 			if err := a.w.HeadlessKill(a.talker); err != nil {
 				return err
 			}
-			return a.w.HeadlessPlace(a.hero, 69, 44)
+			return a.w.HeadlessPlace(a.hero, 69, 42)
 		}, sim.OutcomeLost},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

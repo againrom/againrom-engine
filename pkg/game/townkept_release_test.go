@@ -218,7 +218,7 @@ func TestReleaseTownSAVAfterMissionWritesKeptAndHiredFields(t *testing.T) {
 func townKeptRegen(t *testing.T, f *FrontEnd, id sim.EntityID, until uint64) (ticks []uint64, gains []int64) {
 	t.Helper()
 	live := f.live
-	if live.world.Tick() != 0 {
+	if live.world.Tick() != missionStartTick(live.world) {
 		t.Fatalf("the mission advanced to sub-tick %d before the measurement", live.world.Tick())
 	}
 	e, ok := live.entity(id)

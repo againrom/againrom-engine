@@ -44,7 +44,7 @@ func TestReleaseFame1181TerminalResultColdHallAndSAV(t *testing.T) {
 		t.Fatal(err)
 	}
 	missionAutosaveRow(t, f, store, 150)
-	if f.live.world.Tick() != 0 {
+	if f.live.world.Tick() != missionStartTick(f.live.world) {
 		t.Fatal("accepted final mission did not start at tick zero")
 	}
 	campaignWin1176(t, f, a, 150)
