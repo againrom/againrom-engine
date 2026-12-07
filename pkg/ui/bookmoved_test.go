@@ -20,7 +20,7 @@ func TestAMovedBookCellDrawsItsOwnIcon(t *testing.T) {
 	}
 	entries := []SpellEntry{{ID: 3, Moved: true, Icon: solidPic(36, 36, red)}, {}, {ID: 1, Moved: true}, {ID: 4}}
 	cells := bookCellRects(bar, cols)
-	img := composeOriginalSpellBar(art, entries, 0, bar, cols, 0)
+	img := composeSpellBar(art, nil, entries, 0, bar, cols, 0)
 	at := func(slot int) color.RGBA {
 		c := cells[slot].Sub(bar.Min).Min
 		return img.RGBAAt(c.X+1, c.Y+1)

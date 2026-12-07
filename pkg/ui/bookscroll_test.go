@@ -123,7 +123,7 @@ func TestABookScrollCellIsDrawnAndLit(t *testing.T) {
 		c := cells[slot].Sub(bar.Min).Min
 		return img.RGBAAt(c.X+1, c.Y+1)
 	}
-	plain := composeOriginalSpellBar(art, entries, 0, bar, cols, 0)
+	plain := composeSpellBar(art, nil, entries, 0, bar, cols, 0)
 	if got := at(plain, 0); got != hidden {
 		t.Fatalf("no-scroll cell drew %v, want the cover", got)
 	}
@@ -131,7 +131,7 @@ func TestABookScrollCellIsDrawnAndLit(t *testing.T) {
 	if shown == hidden {
 		t.Fatal("the scroll cell is covered")
 	}
-	if lit := at(composeOriginalSpellBar(art, entries, 24, bar, cols, 0), 1); lit == shown || lit.R <= shown.R {
+	if lit := at(composeSpellBar(art, nil, entries, 24, bar, cols, 0), 1); lit == shown || lit.R <= shown.R {
 		t.Fatalf("armed cell %v, unlit %v", lit, shown)
 	}
 }

@@ -248,18 +248,40 @@ func (v *Viewer) spellbookCaptures(x, y int) bool {
 	return ok && v.spellbookHeld && image.Pt(x, y).In(bar)
 }
 
-// composeSpellBar is the asset-free and compact-shop fallback. The mission
-// catalog uses composeOriginalSpellBar when the installed family is present.
-func composeSpellBar(f *text.Font, entries []SpellEntry, selected uint32, cols int, bar image.Rectangle, phase int) *image.RGBA {
-	size := bar.Size()
-	img := image.NewRGBA(image.Rect(0, 0, size.X, size.Y))
-	drawFrame(img, panelFrame(image.Rectangle{Max: size}, spellbookFill, spellbookBorder))
-
+// composeSpellBar is the one painter of the spellbook bar (mission, town,
+// editor). The cells are data; art is the installed ground, nil the font one.
+func composeSpellBar(art *BottomHUDArt, f *text.Font, entries []SpellEntry, selected uint32, bar image.Rectangle, cols, phase int) *image.RGBA {
+	img := image.NewRGBA(image.Rectangle{Max: bar.Size()})
+	if art != nil {
+		drawBookGround(img, art, cols)
+	} else {
+		drawFrame(img, panelFrame(image.Rectangle{Max: bar.Size()}, spellbookFill, spellbookBorder))
+	}
 	for i, box := range bookCellRects(bar, cols) {
 		box = box.Sub(bar.Min)
+		if art != nil {
+			paintArtBookCell(img, art, box, entries, i, selected, phase)
+		} else {
+			paintFontBookCell(img, f, box, entries, i, selected, phase)
+		}
+	}
+	if art != nil {
+		// The one dimming rule of the bar: a Dim cell drawn above, at half.
+		for i, box := range bookCellRects(bar, cols) {
+			if i < len(entries) && entries[i].Dim && entries[i].ID != 0 {
+				dimSlot(img, box.Sub(bar.Min))
+			}
+		}
+	}
+	return img
+}
+
+// paintFontBookCell draws cell i of the font ground into box.
+func paintFontBookCell(img *image.RGBA, f *text.Font, box image.Rectangle, entries []SpellEntry, i int, selected uint32, phase int) {
+	{
 		if i >= len(entries) || entries[i].ID == 0 {
 			drawInventoryCell(img, box, nil, invCellBorder)
-			continue
+			return
 		}
 		e := entries[i]
 		border, ink := invCellBorder, spellbookText
@@ -289,15 +311,11 @@ func composeSpellBar(f *text.Font, entries []SpellEntry, selected uint32, cols i
 		if e.Icon == nil {
 			drawSpellLabel(img, f, box, spellAbbrev(e.Name), ink)
 		}
-		// AND THE AUTOCAST MARK LAST, OVER BOTH: the rotating dashed border is
-		// drawn after the icon and after the label, so it reads over the picture
-		// rather than under it. It is the only mark that says a spell is on
-		// autocast, and it is drawn on the cell and nowhere else.
+		// The autocast border is last, over icon and label.
 		if e.Autocast {
 			drawAutocastBorder(img, box, phase, autocastDashColor)
 		}
 	}
-	return img
 }
 
 // spellbookPresent is the picture to draw this frame and where its top-left
@@ -308,23 +326,17 @@ func (v *Viewer) spellbookPresent() (*image.RGBA, image.Point, bool) {
 	if !ok {
 		return nil, image.Point{}, false
 	}
-	var img *image.RGBA
-	original := v.bottomHUDArt != nil && v.spellbookFixed
+	var art *BottomHUDArt
+	if v.bottomHUDArt != nil && (v.spellbookFixed || !v.spellbookHeld) {
+		art = v.bottomHUDArt
+	}
+	original := art != nil
 	if !v.spellbookHeld {
-		original = v.bottomHUDArt != nil
-		if original {
-			img = composeOriginalSpellBar(v.bottomHUDArt, nil, 0, bar, cols, int(v.anim.Count()))
-		} else {
-			img = composeSpellBar(v.font, nil, 0, cols, bar, int(v.anim.Count()))
-		}
+		img := composeSpellBar(art, v.font, nil, 0, bar, cols, int(v.anim.Count()))
 		drawNoHeroText(img, v.words.NoHeroSelected, v.cardFont(), v.font, original, cols)
 		return img, bar.Min, true
 	}
-	if original {
-		img = composeOriginalSpellBar(v.bottomHUDArt, v.spellbook, v.bookLitSpell(), bar, cols, int(v.anim.Count()))
-	} else {
-		img = composeSpellBar(v.font, v.spellbook, v.bookLitSpell(), cols, bar, int(v.anim.Count()))
-	}
+	img := composeSpellBar(art, v.font, v.spellbook, v.bookLitSpell(), bar, cols, int(v.anim.Count()))
 	if v.quickSpells != nil {
 		for i, cell := range bookCellRects(bar, cols) {
 			if i >= len(v.spellbook) || v.spellbook[i].ID == 0 {
@@ -415,35 +427,21 @@ func drawQuickSpellMark(dst *image.RGBA, font *text.Font, cell image.Rectangle, 
 	font.Draw(dst, label, box.Min.X+1, box.Min.Y+1, spellbookText)
 }
 
-// MAGIC-ICON-024 paints the atlas of cols columns once and covers every
-// unknown cell with SpellBack. Known spells retain the installed pixels,
-// including their frame.
-func composeOriginalSpellBar(art *BottomHUDArt, entries []SpellEntry, selected uint32, bar image.Rectangle, cols, phase int) *image.RGBA {
-	img := image.NewRGBA(image.Rectangle{Max: bar.Size()})
-	drawBookGround(img, art, cols)
-	for i, box := range bookCellRects(bar, cols) {
-		box = box.Sub(bar.Min)
-		if i >= len(entries) || entries[i].ID == 0 || entries[i].covered() || entries[i].Moved && entries[i].Icon == nil {
-			blit(img, art.UnknownSpell, box.Min.X, box.Min.Y)
-			continue
-		}
-		if entries[i].Moved {
-			blit(img, entries[i].Icon, box.Min.X, box.Min.Y)
-		}
-		if entries[i].ID == selected {
-			liftPressedSlot(img, box)
-		}
-		if entries[i].Autocast {
-			drawAutocastBorder(img, box, phase, autocastDashColor)
-		}
+// paintArtBookCell draws cell i of the installed ground into box.
+func paintArtBookCell(img *image.RGBA, art *BottomHUDArt, box image.Rectangle, entries []SpellEntry, i int, selected uint32, phase int) {
+	if i >= len(entries) || entries[i].ID == 0 || entries[i].covered() || entries[i].Moved && entries[i].Icon == nil {
+		blit(img, art.UnknownSpell, box.Min.X, box.Min.Y)
+		return
 	}
-	// The one dimming rule of the bar: a Dim cell drawn above, at half.
-	for i, box := range bookCellRects(bar, cols) {
-		if i < len(entries) && entries[i].Dim && entries[i].ID != 0 {
-			dimSlot(img, box.Sub(bar.Min))
-		}
+	if entries[i].Moved {
+		blit(img, entries[i].Icon, box.Min.X, box.Min.Y)
 	}
-	return img
+	if entries[i].ID == selected {
+		liftPressedSlot(img, box)
+	}
+	if entries[i].Autocast {
+		drawAutocastBorder(img, box, phase, autocastDashColor)
+	}
 }
 
 // dimSlot draws box of img at half brightness.

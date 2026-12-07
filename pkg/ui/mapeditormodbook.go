@@ -61,7 +61,7 @@ func (e *MapEditor) modBook(b *InspectionBook, width int) (*popupCanvas, []popup
 	bar := image.Rect(0, 0, view-2, bookBarH)
 	c := &popupCanvas{Sheet: image.Pt(view, bookBarH+2), Height: bookBarH + 2}
 	if b.Art != nil {
-		c.Picture = composeOriginalSpellBar(b.Art, b.Cells, b.Chosen, bar, cols, 0)
+		c.Picture = composeSpellBar(b.Art, nil, b.Cells, b.Chosen, bar, cols, 0)
 		c.Picture.Rect = c.Picture.Rect.Add(image.Pt(1, 1))
 	}
 	cells := bookCellRects(bar, cols)

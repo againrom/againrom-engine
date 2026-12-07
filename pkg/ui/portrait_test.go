@@ -105,8 +105,8 @@ func TestASpellCellDrawsItsIconOrItsLetters(t *testing.T) {
 	f := panelFont()
 
 	icon := solidPic(shippedSpellIconSide, shippedSpellIconSide, color.RGBA{B: 0xff, A: 0xff})
-	withIcon := composeSpellBar(f, []SpellEntry{{ID: 1, Name: "Fire Arrow", Icon: icon}}, 0, 4, bar, 0)
-	withLetters := composeSpellBar(f, []SpellEntry{{ID: 1, Name: "Fire Arrow"}}, 0, 4, bar, 0)
+	withIcon := composeSpellBar(nil, f, []SpellEntry{{ID: 1, Name: "Fire Arrow", Icon: icon}}, 0, bar, 4, 0)
+	withLetters := composeSpellBar(nil, f, []SpellEntry{{ID: 1, Name: "Fire Arrow"}}, 0, bar, 4, 0)
 
 	cell := bookCellRects(bar, 4)[0].Sub(bar.Min)
 	if !invCellHasArt(withIcon, cell) {

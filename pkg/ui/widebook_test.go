@@ -49,7 +49,7 @@ func TestA28CellBookDrawsFourteenColumnsWithEachInstalledCellInItsPosition(t *te
 	if len(cells) != 28 || cells[0].Min.X != (864-556)/2+6 || cells[27] != image.Rect(160+13*38, 599+38, 160+13*38+36, 599+38+36) {
 		t.Fatalf("%d cells, first %v, last %v", len(cells), cells[0], cells[len(cells)-1])
 	}
-	pic := composeOriginalSpellBar(art, entries, 0, bar, cols, 0)
+	pic := composeSpellBar(art, nil, entries, 0, bar, cols, 0)
 	for i, r := range cells {
 		got := pic.RGBAAt(r.Min.X-bar.Min.X+3, r.Min.Y-bar.Min.Y+3)
 		want := wideBookCellColour(i)
@@ -91,7 +91,7 @@ func TestTheEditorBookOf28CellsIsTheGamesFourteenColumns(t *testing.T) {
 	}
 	c, _ := e.modBook(book, 600)
 	bar := image.Rect(0, 0, c.Picture.Rect.Dx(), c.Picture.Rect.Dy())
-	if want := composeOriginalSpellBar(art, book.Cells, 0, bar, 14, 0); !bytes.Equal(c.Picture.Pix, want.Pix) {
+	if want := composeSpellBar(art, nil, book.Cells, 0, bar, 14, 0); !bytes.Equal(c.Picture.Pix, want.Pix) {
 		t.Fatal("the editor's book is not the game's 14-column painting")
 	}
 	cells := bookCellRects(bar, 14)
@@ -258,7 +258,7 @@ func TestTheTownBookOf24PositionsIsUnchanged(t *testing.T) {
 		v := townBookShop(24, 0, second)
 		want := image.NewRGBA(image.Rect(0, 0, shopScreenW, shopScreenH))
 		at := shopTableRegion.Min.Add(v.layout().BookOffset)
-		blit(want, composeOriginalSpellBar(v.Art.Book, v.Spells, 0, image.Rect(0, 0, 480, 85), bookColumns, 0), at.X, at.Y)
+		blit(want, composeSpellBar(v.Art.Book, nil, v.Spells, 0, image.Rect(0, 0, 480, 85), bookColumns, 0), at.X, at.Y)
 		for _, page := range []int{0, 1} {
 			v.BookPage = page
 			got := image.NewRGBA(want.Rect)

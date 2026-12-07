@@ -645,19 +645,19 @@ func drawTownBook(dst *image.RGBA, v ShopScreenView) {
 	if !v.bookOpen() {
 		return
 	}
-	var book *image.RGBA
-	first := v.townBookFirst()
+	art, bar := (*BottomHUDArt)(nil), shopTableRegion
 	if v.Art != nil && v.Art.Book != nil && v.SpellCatalog {
-		book = composeOriginalSpellBar(v.Art.Book, v.Spells[first:], 0, image.Rect(0, 0, 480, 85), bookColumns, 0)
-	} else {
-		book = composeSpellBar(v.Font, v.Spells[first:], 0, shopSpellColumns(), shopTableRegion, 0)
+		art, bar = v.Art.Book, image.Rect(0, 0, 480, 85)
 	}
+	book := composeSpellBar(art, v.Font, v.Spells[v.townBookFirst():], 0, bar, shopSpellColumns(), 0)
 	at := shopTableRegion.Min.Add(v.layout().BookOffset)
 	blit(dst, book, at.X, at.Y)
 }
 
+// shopSpellColumns is the columns of one town book page, the installed
+// atlas's, for the installed ground and the font ground alike.
 func shopSpellColumns() int {
-	return (shopTableRegion.Dx() - 2*hudBarPad + bookCellGap) / (bookCellSize + bookCellGap)
+	return bookColumns
 }
 
 // TownBookPages is how many pages the town book of n positions takes: the

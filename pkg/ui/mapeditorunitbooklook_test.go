@@ -88,7 +88,7 @@ func TestOffBookCellDrawsDimmed(t *testing.T) {
 	}
 	entries := []SpellEntry{{ID: 3, Dim: true}, {ID: 4}}
 	cells := bookCellRects(bar, cols)
-	img := composeOriginalSpellBar(art, entries, 0, bar, cols, 0)
+	img := composeSpellBar(art, nil, entries, 0, bar, cols, 0)
 	at := func(slot int) color.RGBA {
 		c := cells[slot].Sub(bar.Min).Min
 		return img.RGBAAt(c.X+1, c.Y+1)

@@ -63,7 +63,7 @@ func TestOriginalBookMasksUnknownsAndKeepsNativePixels(t *testing.T) {
 	}
 	entries[4].Unavailable = true
 	bar := image.Rect(0, 593, 864, 678)
-	pic := composeOriginalSpellBar(art, entries, 2, bar, bookColumns, 0)
+	pic := composeSpellBar(art, nil, entries, 2, bar, bookColumns, 0)
 	for i := range entries {
 		x, y := 198+38*(i%12), 6+38*(i/12)
 		want := color.RGBA{byte(i + 50), 70, 90, 255}
@@ -88,7 +88,7 @@ func TestOriginalBookMasksUnknownsAndKeepsNativePixels(t *testing.T) {
 	}
 	// An unavailable saved current cell receives neither the known picture
 	// nor its selection border.
-	pic = composeOriginalSpellBar(art, entries, 5, bar, bookColumns, 0)
+	pic = composeSpellBar(art, nil, entries, 5, bar, bookColumns, 0)
 	if pic.RGBAAt(350, 6) != hidden || pic.RGBAAt(385, 41) != hidden {
 		t.Fatal("unknown spell mask was narrowed or selected")
 	}

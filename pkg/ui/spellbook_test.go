@@ -308,7 +308,7 @@ func TestASelectedUnitWithNoSpellsStillOpensAnEmptyBar(t *testing.T) {
 	if origin != bar.Min {
 		t.Errorf("spellbookPresent origin = %v, want %v (spellbookBar's own Min)", origin, bar.Min)
 	}
-	want := composeSpellBar(v.font, nil, 0, cols, bar, int(v.anim.Count()))
+	want := composeSpellBar(nil, v.font, nil, 0, bar, cols, int(v.anim.Count()))
 	if !imagesEqual(pix, want) {
 		t.Error("spellbookPresent's pixels differ from composeSpellBar(nil book) — an empty book must render as ordinary blank bordered cells, nothing else")
 	}

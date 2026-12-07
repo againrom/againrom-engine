@@ -80,7 +80,7 @@ func TestSpellsPageBookIsTheGamesBookPainter(t *testing.T) {
 		t.Fatal("the book has no picture")
 	}
 	bar := image.Rect(0, 0, c.Picture.Rect.Dx(), c.Picture.Rect.Dy())
-	want := composeOriginalSpellBar(art, book.Cells, 3, bar, bookColumns, 0)
+	want := composeSpellBar(art, nil, book.Cells, 3, bar, bookColumns, 0)
 	if !bytes.Equal(c.Picture.Pix, want.Pix) {
 		t.Fatal("the book's picture is not the game's book painter's")
 	}

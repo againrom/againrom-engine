@@ -218,8 +218,8 @@ func TestOnlyAnAutocastingCellCarriesTheDashedBorderAndItsDashesTravel(t *testin
 	}
 	cells := bookCellRects(bar, cols)
 
-	plain := composeSpellBar(v.font, acBook(0), 0, cols, bar, 0)
-	marked := composeSpellBar(v.font, acBook(6), 0, cols, bar, 0)
+	plain := composeSpellBar(nil, v.font, acBook(0), 0, bar, cols, 0)
+	marked := composeSpellBar(nil, v.font, acBook(6), 0, bar, cols, 0)
 
 	// Entry 1 is the autocasting one, so its cell must differ; entry 0 must
 	// not — which is what says the mark is per-cell and not per-bar.
@@ -231,7 +231,7 @@ func TestOnlyAnAutocastingCellCarriesTheDashedBorderAndItsDashesTravel(t *testin
 	}
 
 	// And the dashes travel: one ambient step moves them.
-	moved := composeSpellBar(v.font, acBook(6), 0, cols, bar, 1)
+	moved := composeSpellBar(nil, v.font, acBook(6), 0, bar, cols, 1)
 	if sameCell(marked, moved, cells[1].Sub(bar.Min)) {
 		t.Error("two frames one ambient step apart draw the dashes in the same place")
 	}
