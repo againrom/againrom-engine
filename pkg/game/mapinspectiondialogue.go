@@ -102,11 +102,22 @@ func (s *mapInspectionEdits) openDialogues(w *editorWorkspaceState) {
 			w.Dialogues[name] = b
 		}
 	}
+	s.overlayDialogueDrafts(w)
+}
+
+// overlayDialogueDrafts lays the project's drafts filed under the open map's
+// own place (editorModDocument.ownMap) over the dialogues of w. A draft of
+// another mission's place never enters.
+func (s *mapInspectionEdits) overlayDialogueDrafts(w *editorWorkspaceState) {
 	d := w.Project
-	if d == nil || d.Selected < 0 || d.Selected >= len(d.Missions) {
+	if d == nil {
 		return
 	}
-	prefix := mod.MissionPlace{Map: d.Missions[d.Selected].Map}.Dialogs() + "/"
+	own := d.ownMap()
+	if own == "" {
+		return
+	}
+	prefix := mod.MissionPlace{Map: own}.Dialogs() + "/"
 	var names []string
 	for rel := range d.Files {
 		if strings.HasPrefix(rel, prefix) {

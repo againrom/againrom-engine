@@ -173,9 +173,9 @@ func (s *CampaignSession) recordWin(campaign Campaign, n int, party []mapload.Pa
 	if main, ok := s.Town.missionEndTravel(campaign.TerminalMission(n, s.Town.campaignStage())); ok {
 		s.Offered = 0
 		if _, addressable := MissionMap(main); addressable {
-			return main, fmt.Sprintf("mission %d won - the party goes back to mission %d's map point; mission %d opens again", n, main, main)
+			return main, fmt.Sprintf("mission %d won - the party goes back to mission %d's map point; mission %d opens again", campaign.shown(n), main, main)
 		}
-		return 0, fmt.Sprintf("mission %d won - the party goes back to mission %d's map point and this tree can open no such mission: choose a row", n, main)
+		return 0, fmt.Sprintf("mission %d won - the party goes back to mission %d's map point and this tree can open no such mission: choose a row", campaign.shown(n), main)
 	}
 	// THE TOWN'S RECORD OF THE WIN, WRITTEN BESIDE THE PARTY AND FOR ITS
 	// REASON: before anything else is decided, because a campaign this tree
@@ -192,7 +192,7 @@ func (s *CampaignSession) recordWin(campaign Campaign, n int, party []mapload.Pa
 	}
 	transitionReward := campaign.TransitionRewards[n]
 	completed := func(rest string) string {
-		prefix := fmt.Sprintf("mission %d won", n)
+		prefix := fmt.Sprintf("mission %d won", campaign.shown(n))
 		if payment > 0 {
 			prefix += fmt.Sprintf(" - scenario payment +%d gold", payment)
 		}
@@ -225,10 +225,10 @@ func (s *CampaignSession) recordWin(campaign Campaign, n int, party []mapload.Pa
 	if v := a.successor; a.declared {
 		if _, addressable := MissionMap(v); addressable {
 			s.Offered = 0
-			return v, completed(fmt.Sprintf("your party carries over; mission %d follows and opens now", v))
+			return v, completed(fmt.Sprintf("your party carries over; mission %d follows and opens now", campaign.shown(v)))
 		}
 		s.Offered = 0
-		return 0, completed(fmt.Sprintf("your party carries over; the campaign declares mission %d follows and this tree can open no such mission: choose a row", v))
+		return 0, completed(fmt.Sprintf("your party carries over; the campaign declares mission %d follows and this tree can open no such mission: choose a row", campaign.shown(v)))
 	}
 
 	offer, ok := a.offer, a.offered
@@ -257,7 +257,7 @@ func (s *CampaignSession) recordWin(campaign Campaign, n int, party []mapload.Pa
 			next, refused := arrival.guest(n)
 			if next > 0 {
 				s.Offered = 0
-				return next, completed(fmt.Sprintf("the party waits; guest mission %d opens now", next))
+				return next, completed(fmt.Sprintf("the party waits; guest mission %d opens now", campaign.shown(next)))
 			}
 			if refused != "" {
 				skipped = " (the guest mission did not start: " + refused + ")"

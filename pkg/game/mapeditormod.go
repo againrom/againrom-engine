@@ -43,6 +43,20 @@ func (d *editorModDocument) current(p editorPackageSpec, word func(string) strin
 	return m, true, err
 }
 
+// ownMap is the path in the mod of the map the edits hold: the selected row's
+// map, or the loose map when no row is selected. It is empty when neither
+// names one. It is the one place that says whose companion files (dialogues)
+// belong to the open map.
+func (d *editorModDocument) ownMap() string {
+	if d.Selected < 0 {
+		return d.Loose
+	}
+	if d.Selected < len(d.Missions) {
+		return d.Missions[d.Selected].Map
+	}
+	return ""
+}
+
 func (m *editorMod) document() *editorModDocument {
 	d := &editorModDocument{Source: bytes.Clone(m.source), Manifest: bytes.Clone(m.manifest), Files: map[string][]byte{}}
 	for i, mission := range m.missions.Missions {

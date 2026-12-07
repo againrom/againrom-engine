@@ -37,6 +37,7 @@ modder or developer can notice gets no entry.
 - [BASE] The mod window's map section is headed «Map settings», says which mission each map replaces, and «Replace mission…» offers every campaign mission the mod does not replace yet.
 - [BASE] Test play with a chosen party now carries the map's dialogues, and a trigger naming a missing dialogue or text opens one window where the hero says DIALOG NOT FOUND.
 - [BASE] A mod spellbook may hold up to 28 positions: the battle bar grows to 14 columns in two rows, and the town book turns to a second page for positions 25 to 28 when you press the open book.
+- [BASE] Test play of a map opened from a mod now carries that map's own dialogue files, and shows the map's own number instead of the guest slot number.
 
 ## 0.167.0
 

@@ -14,6 +14,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -663,7 +664,7 @@ func (s *mapInspectionEdits) identityField(u alm.Unit) ui.InspectionField {
 	if id, rows, ok := mapload.IdentifyAt(u, x.table, mission); ok {
 		f.Value = identityChoiceValue(id)
 		if len(rows) > 0 {
-			f.Meaning = fmt.Sprintf(x.word("editor.unit.identity.composed"), mission, x.heroRowsText(rows)) + " " + f.Meaning
+			f.Meaning = fmt.Sprintf(x.word("editor.unit.identity.composed"), s.shownMission(s.workspace == nil || s.workspace.Package.Kind == mod.MissionGuest, mission), x.heroRowsText(rows)) + " " + f.Meaning
 		}
 	} else {
 		f.Value, f.Meaning = identityNone, x.word("editor.unit.identity.choose")

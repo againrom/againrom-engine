@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"againrom/pkg/base"
 	"againrom/pkg/data"
@@ -187,7 +189,7 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 	if err := h.Start(h.Game, args); err != nil {
 		return "", wordErr("editor.err.tp.notstart", filepath.Base(h.Game), err)
 	}
-	return s.testPlayLine(filepath.Base(h.Game), m.Number), nil
+	return s.testPlayLine(filepath.Base(h.Game), s.shownMission(m.Kind == mod.MissionGuest, m.Number)), nil
 }
 
 // testPlayLine is the line a started test play answers: the game and the
@@ -271,6 +273,36 @@ func (x *MapInspector) testPlayMission(source string, b []byte, pkg *editorPacka
 	m.MapBytes, m.TextFiles = b, pages
 	m.Map = place.Map
 	return m, nil
+}
+
+// testPlayMapNumber is the number of the map the test mod's guest mission m
+// plays: the test mod names a map whose file name is a bare number with an
+// m before it (mod.MissionStem), and the number is what the player's own file
+// name carried. It reports false for any other mission.
+func testPlayMapNumber(m mod.Mission) (int, bool) {
+	if m.Mod != TestPlayModID || m.Kind != mod.MissionGuest {
+		return 0, false
+	}
+	stem, ok := strings.CutPrefix(path.Base(m.Map), "m")
+	if !ok {
+		return 0, false
+	}
+	return mod.MissionPlace{Map: stem}.NamedNumber()
+}
+
+// shownMission is the number the editor names the open map by when test play
+// plays it as a guest mission: the number its file name carries, else number,
+// the guest slot's. A mission test play replaces keeps its own number.
+func (s *mapInspectionEdits) shownMission(guest bool, number int) int {
+	if !guest || s.source == "" {
+		return number
+	}
+	if p, ok := mapHostPath(ui.ParseMapSource(s.source), s.inspector.archives); ok {
+		if n, ok := (mod.MissionPlace{Map: filepath.ToSlash(p)}).NamedNumber(); ok {
+			return n
+		}
+	}
+	return number
 }
 
 // testPlayGuestMission is testPlayGuest of the install's campaign.

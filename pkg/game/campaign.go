@@ -161,6 +161,11 @@ type Campaign struct {
 	// look present.
 	TransitionRewards map[int]int
 
+	// Shown is the number the player's text names a mission by where it
+	// differs from the mission's number: the editor's test play mission shows
+	// the number of the map it plays. It never keys routing or a save.
+	Shown map[int]int
+
 	// Towns is the town catalog the campaign's party travels between, as the
 	// install's edition names it; nil holds town 1 alone.
 	Towns *townBook
@@ -569,7 +574,25 @@ func (c Campaign) withModMissions(d mod.MissionData) (Campaign, error) {
 		}
 	}
 	slices.Sort(c.Side)
+	c.Shown = nil
+	for _, m := range d.Missions {
+		if n, ok := testPlayMapNumber(m); ok {
+			if c.Shown == nil {
+				c.Shown = map[int]int{}
+			}
+			c.Shown[m.Number] = n
+		}
+	}
 	return c, nil
+}
+
+// shown is the number the player's text names mission n by: the map's own
+// number for the editor's test play mission, else n itself.
+func (c Campaign) shown(n int) int {
+	if s, ok := c.Shown[n]; ok {
+		return s
+	}
+	return n
 }
 
 // holds reports that the campaign names mission n: as a section or in a
