@@ -30,6 +30,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [ROM1] The test party window before F5 has a third box under each card, "Best gear": a fighter plays in the crystal armour without the helmet and a crystal two-handed sword, a mage in the best clothing with a Prismatic Spray staff at 100 and a Stone Curse staff at 100 in the pack, and every item has Strength +3; a party row of a mission file takes the same as `gear = "best"`.
 - [BASE] The map editor's Window menu has an "MCP server" switch that starts and stops the MCP server without the command line; the choice is remembered in the profile, so the next start brings the server up by itself on the same port and token, and `-mcp` still wins for that run.
 - [ROM1] In the map editor's dialog window, the variant rows of a split message now read "Hero: woman", "Hero: man mage" and so on, and the buttons read "By hero's sex" and "By hero's class", so they are not taken for the speaker's sex.
 - [BASE] The mod window's map section is headed «Map settings», says which mission each map replaces, and «Replace mission…» offers every campaign mission the mod does not replace yet.

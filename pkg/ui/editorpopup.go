@@ -238,6 +238,9 @@ type popupGrid struct {
 	// set, is matrix row r's height in place of the cell side; such a grid
 	// shows every row.
 	HeadFlat bool
+	// HeadWrap, when positive, puts a row head wider than that many pixels
+	// on two lines, and the row two lines high.
+	HeadWrap int
 	RowHigh  []int
 	// CaptionH is the band under each cell's picture that holds its Caption.
 	CaptionH int
@@ -249,6 +252,15 @@ func (g *popupGrid) least() int {
 		return g.LeastRows
 	}
 	return gridLeastRows
+}
+
+// rowHeadLines are the lines of the row head s, drawn in body: one, or two
+// when the head is wider than HeadWrap.
+func (g *popupGrid) rowHeadLines(body *text.Font, s string) []string {
+	if g.HeadWrap > 0 {
+		return headLines(body, s, g.HeadWrap)
+	}
+	return []string{s}
 }
 
 // rowHigh is the height of grid row r.
@@ -2800,7 +2812,7 @@ func drawPopupGrid(dst *image.RGBA, body *text.Font, frames []*image.RGBA, g *po
 			return
 		}
 		lines, high := []string{s}, fontHeight(body, 15)
-		if centre && r.Dy() >= 2*high {
+		if (centre || g.HeadWrap > 0) && r.Dy() >= 2*high {
 			lines = headLines(body, s, r.Dx()-4)
 		}
 		y := r.Min.Y + (r.Dy()-len(lines)*high)/2

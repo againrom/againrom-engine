@@ -159,9 +159,15 @@ type GuestMember struct {
 	// Spells, when GuestSpellsAll, opens the mission with every spell the
 	// member can learn in his book; empty keeps the member's own.
 	Spells string
+	// Gear, when GuestGearBest, opens the mission with the member in the
+	// best equipment the item tables hold for his class; empty keeps the
+	// member's own.
+	Gear string
 }
 
 const (
+	// GuestGearBest is the one value Gear takes.
+	GuestGearBest = "best"
 	// GuestSkills is the one value the skills key of a party member takes.
 	GuestSkills = 100
 	// GuestSpellsAll is the one value the spells key of a party member takes.
@@ -732,8 +738,13 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 					err = bad("party member %d: spells must be %q (every spell the member can learn); leave the key out to keep the member's own", i+1, GuestSpellsAll)
 				}
 				g.Spells = GuestSpellsAll
+			case "gear":
+				if f.val.kind != tomlString || f.val.str != GuestGearBest {
+					err = bad("party member %d: gear must be %q (the best gear of the member's class); leave the key out to keep the member's own", i+1, GuestGearBest)
+				}
+				g.Gear = GuestGearBest
 			default:
-				err = bad("party member %d: unknown key %q (character, hero, level, weapon, shield, armour, skills, spells)", i+1, f.key)
+				err = bad("party member %d: unknown key %q (character, hero, level, weapon, shield, armour, skills, spells, gear)", i+1, f.key)
 			}
 			if err != nil {
 				return nil, err

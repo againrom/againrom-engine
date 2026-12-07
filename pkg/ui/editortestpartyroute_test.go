@@ -48,6 +48,8 @@ func partyBoxPress(t *testing.T, e *MapEditor, label string) {
 						want.On = !want.On
 					case testPartyRowSkills:
 						want.Skills = !want.Skills
+					case testPartyRowBest:
+						want.Best = !want.Best
 					default:
 						want.Spells = !want.Spells
 					}

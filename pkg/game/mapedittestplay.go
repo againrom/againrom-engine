@@ -616,7 +616,7 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 	}
 	ref := []mapload.PartyMember{{StartingHero: true, PlayerCharacter: true, Mage: hero.Mage(),
 		FigureDir: string(data.FigureDirFor(hero.Mage(), hero.Female()))}}
-	cards, members := []ui.TestPlayCard{{Hero: true, Caster: hero.Mage()}}, []mod.GuestMember{{Hero: true}}
+	cards, members := []ui.TestPlayCard{{Hero: true, Caster: hero.Mage(), Best: bestGearOffered(x.table, hero.Mage())}}, []mod.GuestMember{{Hero: true}}
 	for _, r := range rows {
 		at := slices.IndexFunc(catalog, func(c mod.Character) bool { return c.NPC == r.npc })
 		if at < 0 {
@@ -629,7 +629,7 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 		}
 		face := composeMemberPortrait(x.archives.artSource(), x.units, 0, mapload.EquipmentFromParty(p), p).Figure
 		cards = append(cards, ui.TestPlayCard{Name: x.inspectionUTF8(x.messageUTF8([]byte(p.Name))), Key: g.Character,
-			Portrait: ui.SpeakerPortrait(face, image.Rectangle{}), Caster: p.Mage})
+			Portrait: ui.SpeakerPortrait(face, image.Rectangle{}), Caster: p.Mage, Best: bestGearOffered(x.table, p.Mage)})
 		members = append(members, g)
 	}
 	return cards, members
@@ -669,6 +669,9 @@ func (s *mapInspectionEdits) TestPlayParty(hero int, choice []ui.TestPlayMember)
 		}
 		if c.Spells && cards[i].Caster {
 			g.Spells = mod.GuestSpellsAll
+		}
+		if c.Best && cards[i].Best {
+			g.Gear = mod.GuestGearBest
 		}
 		party = append(party, g)
 	}

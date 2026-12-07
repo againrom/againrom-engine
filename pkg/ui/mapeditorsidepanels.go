@@ -564,7 +564,7 @@ func readPanelProfile(data []byte, readErr error) panelProfile {
 			out.partyHero = 0
 		}
 		for _, key := range slices.Sorted(maps.Keys(party.Cards)) {
-			var m struct{ On, Skills, Spells bool }
+			var m struct{ On, Skills, Spells, Best bool }
 			if key == "" || len(out.party) == testPartyMost || json.Unmarshal(party.Cards[key], &m) != nil {
 				continue
 			}
@@ -613,7 +613,7 @@ func (p panelProfile) bytes() []byte {
 	if p.partyHero != 0 || p.partyCustom || len(p.party) > 0 {
 		cards := map[string]any{}
 		for key, m := range p.party {
-			cards[key] = map[string]bool{"on": m.On, "skills": m.Skills, "spells": m.Spells}
+			cards[key] = map[string]bool{"on": m.On, "skills": m.Skills, "spells": m.Spells, "best": m.Best}
 		}
 		kept[testPartyEntry] = map[string]any{"hero": p.partyHero, "custom": p.partyCustom, "cards": cards}
 	}

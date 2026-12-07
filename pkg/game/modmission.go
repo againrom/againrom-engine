@@ -572,7 +572,9 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 				}
 			}
 		}
-		grantGuestMember(&member, g, f.Table)
+		if err := grantGuestMember(&member, g, f.Table); err != nil {
+			return nil, fmt.Errorf("party member %s: %v", g.ID(), err)
+		}
 		party = append(party, member)
 	}
 	for i := range party {
@@ -587,8 +589,9 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 // spell through the one read of a book, which admits only a spell a living
 // mage does not know and a book of the game teaches. A member who cannot
 // learn a spell keeps the book he has; a skill the school refuses to train
-// stays where the school left it.
-func grantGuestMember(p *mapload.PartyMember, g mod.GuestMember, table *mapload.Table) {
+// stays where the school left it. The best gear comes last, so what it
+// derives counts the skills and the book.
+func grantGuestMember(p *mapload.PartyMember, g mod.GuestMember, table *mapload.Table) error {
 	if g.Skills != 0 {
 		r := mapload.TableRules(table)
 		level := min(int32(g.Skills), r.SkillCap())
@@ -614,6 +617,10 @@ func grantGuestMember(p *mapload.PartyMember, g mod.GuestMember, table *mapload.
 			readPartyBook(p, s.ID, table, func() bool { return true })
 		}
 	}
+	if g.Gear == mod.GuestGearBest {
+		return grantBestGear(p, table)
+	}
+	return nil
 }
 
 // modMapInspector is the map editor's inspector over this front end's tables,

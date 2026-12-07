@@ -9,10 +9,10 @@ import (
 // herdCards is an offer whose set, order and name widths change with the hero
 // kind, as the game's companions do.
 func herdCards(hero int) []TestPlayCard {
-	hc := TestPlayCard{Hero: true, Caster: hero >= 2}
-	rn := TestPlayCard{Name: "Reniesta", Key: "npc22", Caster: true}
+	hc := TestPlayCard{Hero: true, Caster: hero >= 2, Best: true}
+	rn := TestPlayCard{Name: "Reniesta", Key: "npc22", Caster: true, Best: true}
 	nj := TestPlayCard{Name: "Nayra the Long Named", Key: "npc23", Caster: true}
-	dn := TestPlayCard{Name: "Danath", Key: "npc24"}
+	dn := TestPlayCard{Name: "Danath", Key: "npc24", Best: true}
 	br := TestPlayCard{Name: "Brian", Key: "npc25"}
 	rg := TestPlayCard{Name: "Rood Glaen", Key: "npc26", Caster: true}
 	switch hero {
@@ -41,7 +41,7 @@ func TestThePartyWindowPressSwitchesTheBoxDrawn(t *testing.T) {
 					cards := e.prompt.party.cards
 					for row := range testPartyRows {
 						for col, c := range cards {
-							if row == testPartyRowSpells && !c.Caster {
+							if row == testPartyRowSpells && !c.Caster || row == testPartyRowBest && !c.Best {
 								continue
 							}
 							before := map[string]TestPlayMember{}
@@ -61,6 +61,8 @@ func TestThePartyWindowPressSwitchesTheBoxDrawn(t *testing.T) {
 										want.On = !want.On
 									case testPartyRowSkills:
 										want.Skills = !want.Skills
+									case testPartyRowBest:
+										want.Best = !want.Best
 									default:
 										want.Spells = !want.Spells
 									}
@@ -74,6 +76,9 @@ func TestThePartyWindowPressSwitchesTheBoxDrawn(t *testing.T) {
 								cell := s.Grid.Cells[testPartyRowPlays*len(cards)+i]
 								if cell.Ticked != got[i].On {
 									t.Fatalf("kind %d: card %d (%s) plays %v, box shows %v", e.TestPartyHero(), i, k.Name, got[i].On, cell.Ticked)
+								}
+								if cell := s.Grid.Cells[testPartyRowBest*len(cards)+i]; cell.Ticked != (got[i].Best && k.Best) || cell.Inert == k.Best {
+									t.Fatalf("kind %d: gear box of %s shows %+v for %+v", e.TestPartyHero(), k.Name, cell, got[i])
 								}
 								if k.Caster {
 									if s.Grid.Cells[testPartyRowSpells*len(cards)+i].Ticked != got[i].Spells {

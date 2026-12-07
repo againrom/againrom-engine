@@ -96,6 +96,9 @@ func missionPairs(m Mission) ([]missionPair, error) {
 				if g.Spells != "" {
 					fields = append(fields, "spells = "+str("party.spells", g.Spells))
 				}
+				if g.Gear != "" {
+					fields = append(fields, "gear = "+str("party.gear", g.Gear))
+				}
 				members = append(members, "{ "+strings.Join(fields, ", ")+" }")
 			}
 			p = append(p, missionPair{"party", "[" + strings.Join(members, ", ") + "]"})

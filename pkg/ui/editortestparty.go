@@ -15,20 +15,22 @@ const TestPlayHeroes = 4
 // character the card stands for whatever hero it is offered beside, which
 // the choice is remembered by. Portrait is nil when the game holds no
 // picture of the character, and Caster says that the character casts, so
-// the card takes the spells box.
+// the card takes the spells box. Best says that the install's item tables
+// hold the best gear for the character, so the card takes the gear box.
 type TestPlayCard struct {
 	Name     string
 	Key      string
 	Portrait *image.RGBA
 	Hero     bool
 	Caster   bool
+	Best     bool
 }
 
 // TestPlayMember is what the window chose for one card: whether the
-// character plays, and whether he comes with every skill at the cap and
-// with every spell he can learn.
+// character plays, whether he comes with every skill at the cap and with
+// every spell he can learn, and whether he comes in the best gear.
 type TestPlayMember struct {
-	On, Skills, Spells bool
+	On, Skills, Spells, Best bool
 }
 
 // InspectionTestPlayParty is implemented by edits whose host lets the map
@@ -79,6 +81,7 @@ const (
 	testPartyRowPlays = iota
 	testPartyRowSkills
 	testPartyRowSpells
+	testPartyRowBest
 	testPartyRows
 )
 
@@ -238,8 +241,8 @@ func (e *MapEditor) testPartySpec() popupSpec {
 	if !custom {
 		return e.questionSpec(q)
 	}
-	heads := []string{e.word("editor.testparty.plays"), e.word("editor.testparty.skills"), e.word("editor.testparty.spells")}
-	g := &popupGrid{Rows: testPartyRows, Cols: len(cards), RowHeads: heads, Side: testPartySide, HeadFlat: true}
+	heads := []string{e.word("editor.testparty.plays"), e.word("editor.testparty.skills"), e.word("editor.testparty.spells"), e.word("editor.testparty.best")}
+	g := &popupGrid{Rows: testPartyRows, Cols: len(cards), RowHeads: heads, Side: testPartySide, HeadFlat: true, HeadWrap: testPartySide + testPartySide/4}
 	choice := e.TestPartyChoice()
 	for row := range testPartyRows {
 		for i, c := range cards {
@@ -250,7 +253,7 @@ func (e *MapEditor) testPartySpec() popupSpec {
 			if row == testPartyRowPlays {
 				g.ColHeads = append(g.ColHeads, name)
 			}
-			g.Cells = append(g.Cells, testPartyCell(row, c, name, choice[i], custom))
+			g.Cells = append(g.Cells, testPartyCell(row, c, name, choice[i], custom, e.word("editor.testparty.best.none")))
 		}
 	}
 	q.grid = g
@@ -259,8 +262,8 @@ func (e *MapEditor) testPartySpec() popupSpec {
 
 // testPartyCell is the box of row on card c, named name, under choice m. A
 // card that does not cast shows no spells tick.
-func testPartyCell(row int, c TestPlayCard, name string, m TestPlayMember, custom bool) popupGridCell {
-	m.Spells = m.Spells && c.Caster
+func testPartyCell(row int, c TestPlayCard, name string, m TestPlayMember, custom bool, noBest string) popupGridCell {
+	m.Spells, m.Best = m.Spells && c.Caster, m.Best && c.Best
 	switch row {
 	case testPartyRowPlays:
 		cell := popupGridCell{Icon: c.Portrait, Tip: name, Pressed: m.On, Ticked: m.On, Inert: !custom}
@@ -270,6 +273,12 @@ func testPartyCell(row int, c TestPlayCard, name string, m TestPlayMember, custo
 		return cell
 	case testPartyRowSkills:
 		return popupGridCell{Pressed: m.Skills, Ticked: m.Skills, Inert: !custom}
+	case testPartyRowBest:
+		cell := popupGridCell{Pressed: m.Best, Ticked: m.Best, Inert: !c.Best || !custom}
+		if !c.Best {
+			cell.Tip = noBest
+		}
+		return cell
 	}
 	return popupGridCell{Pressed: m.Spells, Ticked: m.Spells, Inert: !c.Caster || !custom}
 }
@@ -320,6 +329,11 @@ func (e *MapEditor) testPartySwitch(row, card int) {
 			return
 		}
 		m.Spells = !m.Spells
+	case testPartyRowBest:
+		if !c.Best {
+			return
+		}
+		m.Best = !m.Best
 	default:
 		return
 	}
@@ -344,7 +358,7 @@ func (e *MapEditor) testPartyGo() error {
 	}
 	hero, choice := p.hero, e.TestPartyChoice()
 	for i, c := range p.cards {
-		choice[i].Spells = choice[i].Spells && c.Caster
+		choice[i].Spells, choice[i].Best = choice[i].Spells && c.Caster, choice[i].Best && c.Best
 		if c.Hero && p.heroIn {
 			e.testPartyKeep(testPartyHeroKey, e.testPartyMember(c))
 			e.savePanels()

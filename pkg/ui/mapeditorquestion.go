@@ -113,7 +113,9 @@ func sizeGrid(g *popupGrid, high int, body *text.Font, encode func(string) strin
 	g.HeadW, g.HeadH = 8, line
 	for _, h := range g.RowHeads {
 		if body != nil {
-			g.HeadW = max(g.HeadW, body.Advance(encode(h))+8)
+			for _, l := range g.rowHeadLines(body, encode(h)) {
+				g.HeadW = max(g.HeadW, body.Advance(l)+8)
+			}
 		}
 	}
 	g.Side = max(24, min(g.side(), (window.X-16-2*popupPad-g.HeadW)/g.Cols))
@@ -128,6 +130,9 @@ func sizeGrid(g *popupGrid, high int, body *text.Font, encode func(string) strin
 	g.RowHigh = nil
 	for row := range g.Rows {
 		h := line + 4
+		if body != nil && row < len(g.RowHeads) && len(g.rowHeadLines(body, encode(g.RowHeads[row]))) > 1 {
+			h = 2*fontHeight(body, 15) + 4
+		}
 		for col := range g.Cols {
 			if n := row*g.Cols + col; n < len(g.Cells) && (g.Cells[n].Icon != nil || g.Cells[n].Label != "") {
 				h = min(g.side(), high)

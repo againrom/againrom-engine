@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bytes"
 	"slices"
 	"testing"
 	"time"
@@ -131,5 +132,39 @@ func TestThePartyChoiceSurvivesAnotherMap(t *testing.T) {
 	_ = e.Key("testplay")
 	if e.TestPartyHero() != 0 || !slices.Equal(e.TestPartyChoice(), want) {
 		t.Fatalf("back on the first map: kind %d, choice %+v, want %+v", e.TestPartyHero(), e.TestPartyChoice(), want)
+	}
+}
+
+// The gear switch is off at first, is kept in the profile like the other
+// boxes, and plays only for a card whose character has best gear: a tick the
+// file keeps on a card without it neither shows nor plays.
+func TestThePartyGearSwitchIsKeptAndNeedsTheGear(t *testing.T) {
+	cards := func(int) []TestPlayCard {
+		return []TestPlayCard{{Hero: true, Best: true}, {Name: "Brian", Key: "npc25"}}
+	}
+	var file []byte
+	save := func(b []byte) error { file = append([]byte(nil), b...); return nil }
+	p := &partyEdits{mapPanelEdits: mapPanelEdits{facts: playable()}, byHero: cards}
+	e := partyEditor(t, p, "en")
+	e.SetPanelProfile(nil, nil, save)
+	_ = e.Key("testplay")
+	if got := e.TestPartyChoice(); got[0].Best || got[1].Best {
+		t.Fatalf("the switch starts on: %+v", got)
+	}
+	partyClick(t, e, testPartyRowBest, 0)
+	_ = e.Key("escape")
+	again := &partyEdits{mapPanelEdits: mapPanelEdits{facts: playable()}, byHero: cards}
+	f := partyEditor(t, again, "en")
+	f.SetPanelProfile(bytes.Replace(file, []byte(`"hero":{`), []byte(`"npc25":{"on":true,"best":true},"hero":{`), 1), nil, save)
+	_ = f.Key("testplay")
+	if got := f.TestPartyChoice(); !got[0].Best || !got[1].Best {
+		t.Fatalf("the file's choice reads as %+v", got)
+	}
+	if s, _ := f.promptSpec(); !s.Grid.Cells[testPartyRowBest*2].Ticked || s.Grid.Cells[testPartyRowBest*2+1].Ticked || !s.Grid.Cells[testPartyRowBest*2+1].Inert || s.Grid.Cells[testPartyRowBest*2+1].Tip == "" {
+		t.Fatalf("the gear boxes show %+v", s.Grid.Cells[testPartyRowBest*2:])
+	}
+	_ = f.Key("enter")
+	if len(again.chosen) != 1 || !slices.Equal(again.chosen[0], []TestPlayMember{{On: true, Best: true}, {On: true}}) {
+		t.Fatalf("Start played %+v", again.chosen)
 	}
 }

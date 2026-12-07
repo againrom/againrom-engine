@@ -1437,6 +1437,15 @@ else its catalog key. This default does not create a playable creature.
   in his book: each spell goes through the game's one read of a spell book,
   so a fighter, or a spell no book of the game teaches, gains nothing. No
   other value is taken.
+- `gear = "best"` opens the mission with the member in the best gear the
+  item tables hold for his class. A fighter wears the crystal pieces with the
+  most protection in every armour slot but the head, and holds the crystal
+  two-handed sword. A mage wears, in every armour slot, the piece with the
+  most protection that a mage may wear, holds a staff that casts Prismatic
+  Spray at 100, and carries a staff that casts Stone Curse at 100. Every worn
+  piece and the sword adds Strength +3. A member who is not a mage is a
+  fighter here. A table that lacks an item or spell refuses the mission. No
+  other value is taken.
 
 ```toml
 party = [
@@ -3206,9 +3215,10 @@ holds six cards in a row: the hero, then the
 campaign's five companions, `npc22` to `npc26` of the character catalog (the
 second and third at levels 2 and 3). A click on a card's top box puts the
 character in the party or takes him out; the hero alone is in at first.
-Under each card, Skills 100 writes `skills = 100` and All spells writes
-`spells = "all"` for that member; a character who casts nothing has no All
-spells box. Start, or Enter, plays the map with exactly the chosen party: the
+Under each card, Skills 100 writes `skills = 100`, All spells writes
+`spells = "all"` and Best gear writes `gear = "best"` for that member; a
+character who casts nothing has no All spells box, and a character the item
+tables hold no best gear for has an inert Best gear box that says so. Start, or Enter, plays the map with exactly the chosen party: the
 test mod's mission declares it as its `party` array and no guest. Start takes
 no press while nobody is chosen. Cancel, or Esc, plays nothing and writes
 nothing. The window opens with the last choice: the kind of hero and every

@@ -1,0 +1,163 @@
+package game
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"againrom/internal/firstgame"
+	"againrom/pkg/data"
+	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
+	"againrom/pkg/shopstock"
+	"againrom/pkg/sim"
+	"againrom/pkg/ui"
+)
+
+// bestGearMember is a fresh generated hero, a mage or not.
+func bestGearMember(t *testing.T, f *FrontEnd, mage bool) mapload.PartyMember {
+	t.Helper()
+	choices := []int{0, 0, 0}
+	if mage {
+		choices = []int{0, 1, 0}
+	}
+	party := f.ChargenParty(ui.ChargenResult{Name: "Gear", Choices: choices, Stats: []int{25, 25, 25, 25}})
+	if len(party) != 1 || party[0].Mage != mage {
+		t.Fatalf("generated hero: mage=%v, want %v", len(party) == 1 && party[0].Mage, mage)
+	}
+	return party[0]
+}
+
+// strengthThree reports that the item has exactly the Strength +3 effect.
+func strengthThree(it sim.ItemInstance) bool {
+	return len(it.Effects) == 1 && it.Effects[0] == sim.ItemEffect{Kind: 2, Operand: 3}
+}
+
+func TestReleaseBestGearFighter(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	f := releaseFront(t)
+	m := bestGearMember(t, f, false)
+	if err := grantGuestMember(&m, mod.GuestMember{Hero: true, Gear: mod.GuestGearBest}, f.Table); err != nil {
+		t.Fatal(err)
+	}
+	worn := mapload.MemberItemEquipment(m, f.Table)
+	sword, err := data.WeaponFromCode(data.ItemCode(worn[0].Code), f.Table.Shapes, f.Table.Materials, f.Table.Weapons)
+	if err != nil || !strings.HasSuffix(sword.Name, "Crystal Two Handed Sword") || !strengthThree(worn[0]) {
+		t.Fatalf("weapon = %q %+v, err %v", sword.Name, worn[0], err)
+	}
+	pieces := 0
+	for slot := 1; slot < len(worn); slot++ {
+		if worn[slot].Empty() {
+			continue
+		}
+		a, err := data.ArmorFromCode(data.ItemCode(worn[slot].Code), f.Table.Shapes, f.Table.Materials, f.Table.Armors)
+		if err != nil || !strings.Contains(a.Name, "Crystal") || !strengthThree(worn[slot]) || strings.HasSuffix(a.Name, "Helm") || a.Slot == 6 {
+			t.Fatalf("slot %d wears %q %+v (err %v), want a crystal piece with Strength +3 and no helmet", slot+1, a.Name, worn[slot], err)
+		}
+		pieces++
+	}
+	if pieces < 5 || !worn[5].Empty() {
+		t.Fatalf("a fighter wears %d armour pieces, head %+v", pieces, worn[5])
+	}
+	d0, _, _ := mapload.PartySpawnWithTable(bestGearMember(t, f, false), f.Table)
+	d1, _, _ := mapload.PartySpawnWithTable(m, f.Table)
+	if d1.Body != d0.Body+3*int32(pieces+1) {
+		t.Fatalf("Body %d -> %d, want +%d", d0.Body, d1.Body, 3*(pieces+1))
+	}
+}
+
+func TestReleaseBestGearMage(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	f := releaseFront(t)
+	m := bestGearMember(t, f, true)
+	if err := grantGuestMember(&m, mod.GuestMember{Hero: true, Gear: mod.GuestGearBest}, f.Table); err != nil {
+		t.Fatal(err)
+	}
+	tb := f.Table
+	worn := mapload.MemberItemEquipment(m, tb)
+	cast := func(it sim.ItemInstance) (string, int32) {
+		for _, e := range it.Effects {
+			if e.Kind == 41 {
+				return tb.Spells.EntryName(int(shopstock.OperandLow(e.Operand))), shopstock.OperandPower(e.Operand)
+			}
+		}
+		return "", 0
+	}
+	if spell, power := cast(worn[0]); spell != "Prismatic Spray" || power != 100 {
+		t.Fatalf("held staff casts %q at %d", spell, power)
+	}
+	var curse bool
+	for _, it := range mapload.MemberCarriedItems(m, tb) {
+		if spell, power := cast(it); spell == "Stone Curse" && power == 100 {
+			curse = true
+		}
+	}
+	if !curse {
+		t.Fatal("no Stone Curse staff at 100 in the pack")
+	}
+	best := map[int32]int32{}
+	for row := 1; row < tb.Armors.Len(); row++ {
+		p := tb.Armors.EntryParams(row)
+		for shape := range tb.Shapes.Len() {
+			for mat := range tb.Materials.Len() {
+				code := data.ComposeItemCode(mat, int(p[4]), shape, row)
+				a, err := data.ArmorFromCode(code, tb.Shapes, tb.Materials, tb.Armors)
+				if ok, _ := data.AllowsItem(code, true, tb.Weapons, tb.Shields, tb.Armors); err == nil && ok {
+					best[a.Slot] = max(best[a.Slot], a.Defence+a.Absorption)
+				}
+			}
+		}
+	}
+	pieces := 0
+	for slot := 1; slot < len(worn); slot++ {
+		if worn[slot].Empty() {
+			continue
+		}
+		a, err := data.ArmorFromCode(data.ItemCode(worn[slot].Code), tb.Shapes, tb.Materials, tb.Armors)
+		if err != nil || !strengthThree(worn[slot]) || a.Defence+a.Absorption != best[a.Slot] {
+			t.Fatalf("slot %d wears %q %+v (err %v); the best a mage may wear there protects %d", slot+1, a.Name, worn[slot], err, best[a.Slot])
+		}
+		if ok, _ := data.AllowsItem(data.ItemCode(worn[slot].Code), true, tb.Weapons, tb.Shields, tb.Armors); !ok {
+			t.Fatalf("%q is no mage's", a.Name)
+		}
+		pieces++
+	}
+	if want := len(best); pieces != want {
+		t.Fatalf("a mage wears %d armour pieces, want one for each of the %d slots a mage can fill", pieces, want)
+	}
+}
+
+func TestReleaseBestGearOffChangesNothing(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	f := releaseFront(t)
+	for _, mage := range []bool{false, true} {
+		m := bestGearMember(t, f, mage)
+		want := mapload.CloneParty([]mapload.PartyMember{m})[0]
+		if err := grantGuestMember(&m, mod.GuestMember{Hero: true}, f.Table); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(m, want) {
+			t.Fatalf("mage=%v: a member without the switch changed", mage)
+		}
+	}
+}
+
+// The party a mission declares reaches the gear through the one guest party
+// builder: the hero and a companion each come in the gear of their class, and
+// a member without the key comes as he was built.
+func TestReleaseBestGearThroughTheGuestParty(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	f := releaseFront(t)
+	hero := bestGearMember(t, f, false)
+	row := mod.Mission{Party: []mod.GuestMember{{Hero: true, Gear: mod.GuestGearBest}, {Character: "npc22", Gear: mod.GuestGearBest}, {Character: "npc23"}}}
+	party, err := f.guestParty(row, 0, []mapload.PartyMember{hero}, nil)
+	if err != nil || len(party) != 3 {
+		t.Fatalf("party %d, err %v", len(party), err)
+	}
+	for i, m := range party {
+		worn := mapload.MemberItemEquipment(m, f.Table)
+		if got, want := strengthThree(worn[3]), i < 2; got != want {
+			t.Fatalf("member %d (mage %v) has Strength +3 on the ring: %v, want %v", i, m.Mage, got, want)
+		}
+	}
+}

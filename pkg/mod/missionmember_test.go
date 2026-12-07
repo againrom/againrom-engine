@@ -10,15 +10,15 @@ const memberMission = "[[mission]]\nkey = \"side\"\nnumber = 25\nmap = \"a.alm\"
 // The hero form and the two member keys parse, write back and parse again
 // to the same members; a party that omits them reads as it did.
 func TestPartyMemberHeroSkillsAndSpells(t *testing.T) {
-	src := memberMission + "party = [{ hero = true, skills = 100, spells = \"all\" }, { character = \"npc22\", level = 2, spells = \"all\" }, { character = \"npc25\", skills = 100 }, { character = \"npc23\" }]\n"
+	src := memberMission + "party = [{ hero = true, skills = 100, spells = \"all\", gear = \"best\" }, { character = \"npc22\", level = 2, spells = \"all\" }, { character = \"npc25\", skills = 100, gear = \"best\" }, { character = \"npc23\" }]\n"
 	d, err := ParseMissions("m", MissionsFile, []byte(src), nil, "en")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []GuestMember{
-		{Hero: true, Skills: GuestSkills, Spells: GuestSpellsAll},
+		{Hero: true, Skills: GuestSkills, Spells: GuestSpellsAll, Gear: GuestGearBest},
 		{Character: "npc22", Level: 2, Spells: GuestSpellsAll},
-		{Character: "npc25", Skills: GuestSkills},
+		{Character: "npc25", Skills: GuestSkills, Gear: GuestGearBest},
 		{Character: "npc23"},
 	}
 	same := func(got []GuestMember) {
@@ -28,7 +28,7 @@ func TestPartyMemberHeroSkillsAndSpells(t *testing.T) {
 		}
 		for i, g := range got {
 			w := want[i]
-			if g.Hero != w.Hero || g.Character != w.Character || g.Level != w.Level || g.Skills != w.Skills || g.Spells != w.Spells {
+			if g.Hero != w.Hero || g.Character != w.Character || g.Level != w.Level || g.Skills != w.Skills || g.Spells != w.Spells || g.Gear != w.Gear {
 				t.Fatalf("member %d is %+v, want %+v", i+1, g, w)
 			}
 		}
@@ -41,7 +41,7 @@ func TestPartyMemberHeroSkillsAndSpells(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{`{ hero = true, skills = 100, spells = "all" }`, `{ character = "npc22", level = 2, spells = "all" }`, `{ character = "npc23" }`} {
+	for _, text := range []string{`{ hero = true, skills = 100, spells = "all", gear = "best" }`, `{ character = "npc22", level = 2, spells = "all" }`, `{ character = "npc23" }`} {
 		if !strings.Contains(string(written), text) {
 			t.Fatalf("the written file lacks %s:\n%s", text, written)
 		}
@@ -62,11 +62,13 @@ func TestPartyMemberKeysAreChecked(t *testing.T) {
 		{"skills kind", `[{ character = "npc22", skills = "100" }]`, `data/missions.toml:6: party member 1: skills must be 100`},
 		{"spells value", `[{ character = "npc22", spells = "fire" }]`, `data/missions.toml:6: party member 1: spells must be "all"`},
 		{"spells kind", `[{ character = "npc22", spells = true }]`, `data/missions.toml:6: party member 1: spells must be "all"`},
+		{"gear value", `[{ character = "npc22", gear = "worst" }]`, `data/missions.toml:6: party member 1: gear must be "best"`},
+		{"gear kind", `[{ character = "npc22", gear = true }]`, `data/missions.toml:6: party member 1: gear must be "best"`},
 		{"hero false", `[{ hero = false }]`, `data/missions.toml:6: party member 1: hero must be true`},
 		{"hero with a character", `[{ hero = true, character = "npc22" }]`, `data/missions.toml:6: party member 1 is the hero and takes no character`},
 		{"hero with a level", `[{ hero = true, level = 2 }]`, `data/missions.toml:6: party member 1 is the hero and takes no level`},
 		{"two heroes", `[{ hero = true }, { hero = true }]`, `data/missions.toml:6: party names the hero twice`},
-		{"unknown key", `[{ character = "npc22", mana = 1 }]`, `unknown key "mana" (character, hero, level, weapon, shield, armour, skills, spells)`},
+		{"unknown key", `[{ character = "npc22", mana = 1 }]`, `unknown key "mana" (character, hero, level, weapon, shield, armour, skills, spells, gear)`},
 	} {
 		_, err := ParseMissions("m", MissionsFile, []byte(memberMission+"party = "+c.party+"\n"), nil, "en")
 		if err == nil || !strings.Contains(err.Error(), c.want) {
