@@ -155,6 +155,10 @@ func (firstCampaignRules) captureDifficulty(*FrontEnd, *Snapshot, bool) {}
 
 func (firstCampaignRules) recordDifficulty(Snapshot, *currentSessionData) {}
 
+func (firstCampaignRules) headerDifficulty(word uint32) (mapload.Difficulty, error) {
+	return campaignDifficulty(int64(word))
+}
+
 func (firstCampaignRules) difficultyRecord(d mapload.Difficulty) (uint32, bool) {
 	return uint32(d) - 1, true
 }

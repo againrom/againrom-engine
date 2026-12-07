@@ -243,7 +243,7 @@ func readFileApplication(sf *sav.File, w *sim.World) (*fileApplication, error) {
 			ids[uint32(e.ID)] = e.SourceBinding.RuntimeID
 		}
 	}
-	return &fileApplication{raw: raw, ids: ids, structures: applicationStructureIDs(w)}, nil
+	return &fileApplication{raw: raw, ids: ids, structures: applicationStructureIDs(w), skipUnheld: w.SkipsUnheldSelection()}, nil
 }
 
 // Actor bindings keep runtime IDs distinct from saved addresses and object
@@ -354,7 +354,7 @@ func documentApplication(mw *mapWorld) (*fileApplication, []uint16, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return &fileApplication{raw: raw, ids: ids, structures: applicationStructureIDs(mw.world)}, originalBookIDs, nil
+	return &fileApplication{raw: raw, ids: ids, structures: applicationStructureIDs(mw.world), skipUnheld: mw.world.SkipsUnheldSelection()}, originalBookIDs, nil
 }
 
 // firstFrameSourceOf is the source of a mission's first frame, the table's

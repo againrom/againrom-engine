@@ -860,7 +860,7 @@ type originalCampaignDecode struct {
 // is a save admitted under changed mods.
 func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, stated originalFileState, changed bool) (*originalCampaignDecode, error) {
 	quickSpells := stated.quickSpells
-	difficulty, err := campaignDifficulty(int64(sf.Head.Difficulty))
+	difficulty, err := fileCampaign(sf).headerDifficulty(sf.Head.Difficulty)
 	if err != nil {
 		return nil, err
 	}

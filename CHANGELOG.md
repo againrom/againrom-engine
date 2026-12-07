@@ -31,6 +31,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A Ghost raised by Control Spirit from the first unit's body keeps its health, and the save of that mission loads.
 - [ROM2] a guard now engages the first hostile in the original's ring order around its post, group acquisition detects an invisible target by footprint-edge distance, and a unit refused by a cell-move teleport is tried once more when idle.
 - [ROM2] Wide units entering event cells fire only the cells up to the first held one, weapon hits on units with negative maximum health now cost or give experience as in the original, and the English death sack no longer merges into a sack of 1024 or more items.
+- [ROM2] Loading an original save no longer fails when its saved selection holds a unit that no longer exists or its difficulty word is not 1 to 3; the game drops the selection entry and plays at Normal.
 
 ### For map makers and modders
 

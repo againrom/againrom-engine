@@ -229,7 +229,8 @@ type gameProfile struct {
 	// a current book cast too.
 	residueOverBookCasts bool
 	// savesMissionFog: a SAVE writes the current mission's fog residue.
-	savesMissionFog bool
+	savesMissionFog      bool
+	skipsUnheldSelection bool
 	// noCompanionObjective: a current-SAV LOAD restores no mission companion
 	// objective into the script; the first game restores its VIP check.
 	noCompanionObjective    bool
@@ -454,6 +455,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		keepsCastRetain:            true,
 		residueOverBookCasts:       true,
 		savesMissionFog:            true,
+		skipsUnheldSelection:       true,
 		noCompanionObjective:       true,
 		sessionFields:              true,
 		cellEntries:                true,
@@ -505,6 +507,8 @@ func (w *World) ResidueOverBookCasts() bool { return w.game.residueOverBookCasts
 // SavesMissionFog reports whether a SAVE writes the current mission's fog
 // residue.
 func (w *World) SavesMissionFog() bool { return w.game.savesMissionFog }
+
+func (w *World) SkipsUnheldSelection() bool { return w.game.skipsUnheldSelection }
 
 // ShowMapFullCard reports whether the show-map cheat draws every card at the
 // full level.

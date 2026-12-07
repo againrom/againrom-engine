@@ -129,6 +129,7 @@ type fileApplication struct {
 	raw        OriginalStateData
 	ids        map[uint32]uint32
 	structures map[uint32]uint32
+	skipUnheld bool
 }
 
 // applicationStructureIDs is the runtime ID of each structure the World keeps
@@ -148,7 +149,7 @@ func applicationStructureIDs(w *sim.World) map[uint32]uint32 {
 // view is the file's first frame over the viewer's current state: camera,
 // selection, panels, options, the pressed spell and the speed's period.
 func (a *fileApplication) view(view ui.SaveApplicationState, rows []uint16) (*SnapshotApplicationState, error) {
-	selection, structures, err := applicationSelection(a.raw.Selection, a.ids, a.structures)
+	selection, structures, err := applicationSelection(a.raw.Selection, a.ids, a.structures, a.skipUnheld)
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +231,7 @@ func validateOriginalApplicationSource(doc *sav.DocumentData) error {
 // whole id, and only to as many actors as the selection names. An id no
 // actor carries names the structure whose saved record carries the whole id
 // (SAV-1360, MISSION-065); byStructure maps structure IDs to runtime IDs.
-func applicationSelection(runtime []uint32, byEntity, byStructure map[uint32]uint32) ([]uint32, []uint32, error) {
+func applicationSelection(runtime []uint32, byEntity, byStructure map[uint32]uint32, skipUnheld bool) ([]uint32, []uint32, error) {
 	occurrences := map[uint32]int{}
 	for _, id := range runtime {
 		occurrences[id]++
@@ -264,6 +265,9 @@ func applicationSelection(runtime []uint32, byEntity, byStructure map[uint32]uin
 				if candidate == id {
 					held = append(held, structure)
 				}
+			}
+			if skipUnheld && len(held) == 0 {
+				continue
 			}
 			if len(held) != 1 || n != 1 {
 				return nil, nil, fmt.Errorf("application selection runtime ID %d names no live actor and %d structures for %d entries", id, len(held), n)
@@ -569,7 +573,7 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		if err != nil {
 			return err
 		}
-		selection, structures, err := applicationSelection(original.Selection, ids, applicationStructureIDs(world))
+		selection, structures, err := applicationSelection(original.Selection, ids, applicationStructureIDs(world), world.SkipsUnheldSelection())
 		if err != nil {
 			return err
 		}
@@ -618,7 +622,7 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		}
 	}
 	if !currentSelection && slices.Equal(app.View.Selection, app.Baseline.Selection) && slices.Equal(app.View.Structures, app.Baseline.Structures) {
-		mapped, structures, err := applicationSelection(raw.Selection, ids, structureIDs)
+		mapped, structures, err := applicationSelection(raw.Selection, ids, structureIDs, world.SkipsUnheldSelection())
 		if err != nil {
 			return err
 		}

@@ -125,6 +125,7 @@ type campaignService interface {
 	// difficultyRecord is the campaign record word a save at difficulty d
 	// carries: the first game's, d minus one; the second's keeps its word.
 	difficultyRecord(d mapload.Difficulty) (uint32, bool)
+	headerDifficulty(word uint32) (mapload.Difficulty, error)
 	// ownsGame refuses a save whose engine record names a game other than
 	// this campaign's.
 	ownsGame(g base.Game) error

@@ -298,6 +298,13 @@ func (secondCampaignRules) recordDifficulty(s Snapshot, record *currentSessionDa
 	}
 }
 
+func (secondCampaignRules) headerDifficulty(word uint32) (mapload.Difficulty, error) {
+	if level := int32(word); level >= 1 && level <= 3 {
+		return mapload.Difficulty(level), nil
+	}
+	return mapload.DifficultyNormal, nil
+}
+
 func (secondCampaignRules) difficultyRecord(mapload.Difficulty) (uint32, bool) { return 0, false }
 
 // fileState reads a Bsg& file's session from the campaign tail; an empty
