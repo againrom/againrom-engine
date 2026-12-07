@@ -545,6 +545,8 @@ func (w *World) raisedGhost(ci, ti int, id EntityID, initialised bool) (Entity, 
 	if initialised {
 		src = c.Actor
 	}
+	// The corpse's maximum halved toward zero, with no floor: a maximum of 0,
+	// 1 or -1 raises a health-0 actor (MAGIC-570).
 	e.HP, e.MaxHP = max(src.MaxHP/2, p.healthFloor), max(src.MaxHP/2, p.healthFloor)
 	if k.fullHealth {
 		e.HP, e.MaxHP = src.MaxHP, src.MaxHP
@@ -1244,7 +1246,9 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 			return false
 		}
 		a := w.entities[ai]
-		return w.landAreaAimed(areaAim{Target: t.ID, Has: true}, rule, uint16(power), a.ID, true, a.X, a.Y, ax, ay, a.Facing, true, obs)
+		// The area's direction is the sector from the caster's cell to the
+		// struck cell, not the releaser's facing (MAGIC-571).
+		return w.landAreaAimed(areaAim{Target: t.ID, Has: true}, rule, uint16(power), a.ID, true, a.X, a.Y, ax, ay, a.Facing, false, obs)
 	}
 	if w.pointEffectRefusal(ai, ti, rule, power) != "" {
 		return false

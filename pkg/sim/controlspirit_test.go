@@ -194,3 +194,19 @@ func TestScrollOfControlSpiritConsumesTheFirstCorpseOfTheDeadList(t *testing.T) 
 		t.Fatalf("entities left = %v, want the target kept and the dead list's first corpse consumed", left)
 	}
 }
+
+// The raise gives the Ghost the corpse's health maximum halved toward zero
+// with no floor: a maximum of 0, 1 or -1 raises a health-0 actor (MAGIC-570).
+func TestControlSpiritRaiseHasNoHealthFloor(t *testing.T) {
+	for _, tc := range []struct{ max, want int32 }{{0, 0}, {1, 0}, {-1, 0}, {3, 1}, {90, 45}, {-90, -45}} {
+		w := csItemWorld(t, DomainAir)
+		w.entities[2].MaxHP = tc.max
+		got, ok := w.raisedGhost(0, 2, 12, false)
+		if !ok {
+			t.Fatal("template not raisable")
+		}
+		if got.HP != tc.want || got.MaxHP != tc.want {
+			t.Errorf("corpse maximum %d: HP %d, MaxHP %d, want %d", tc.max, got.HP, got.MaxHP, tc.want)
+		}
+	}
+}

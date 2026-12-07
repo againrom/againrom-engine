@@ -1,5 +1,7 @@
 package sim
 
+import "math"
+
 const consumedCorpseStage uint8 = 5
 
 type corpseRaiseKind struct {
@@ -13,8 +15,9 @@ type corpseRaiseProfile struct {
 	kinds []corpseRaiseKind
 	// prefer: one Ghost template, and a book cast must name a bones body.
 	prefer, excludeUndead bool
-	healthFloor           int32
-	creation              actorCreationProfile
+	// healthFloor is the least health the raise gives; the first game has none.
+	healthFloor int32
+	creation    actorCreationProfile
 	// search is the row of the radius-zero placement on the corpse's cell.
 	search placeSearch
 }
@@ -22,7 +25,7 @@ type corpseRaiseProfile struct {
 // firstCorpseRaise places through the first game's positioning row, the one
 // instant 17 runs, at radius zero (MAGIC-539).
 var firstCorpseRaise = corpseRaiseProfile{
-	kinds: []corpseRaiseKind{{stage: DecayBones}}, prefer: true, healthFloor: 1, search: placeSearch{},
+	kinds: []corpseRaiseKind{{stage: DecayBones}}, prefer: true, healthFloor: math.MinInt32, search: placeSearch{},
 	creation: actorCreationProfile{inherited: true, transient: true},
 }
 

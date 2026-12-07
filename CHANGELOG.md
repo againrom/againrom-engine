@@ -24,6 +24,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Units now retreat, flee and take attack orders as in the original second game, including under Stone Curse and after loading a save
 - [ROM2] Ranged wind-up, blows on a felled body, placement defence and absorption, owned gold and script health changes now follow the original second game
 - [ROM1] Selling in town after abandoning a mission that was loaded from a save no longer crashes the game.
+- [ROM1] Control Spirit raises a Ghost with half the corpse's maximum health and no minimum, and an area spell released from a weapon faces from the attacker's cell to the target's, as in the original.
 
 ### For map makers and modders
 
