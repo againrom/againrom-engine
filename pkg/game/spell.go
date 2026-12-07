@@ -244,11 +244,13 @@ func (mw *mapWorld) pushSpellbook() {
 			selected = append(selected, e)
 		}
 	}
+	// The bar is as wide as the map's book, with or without a hero.
+	ground, rows := mw.spells().BookRows, mw.bookRows
+	if rows == nil {
+		rows = ground
+	}
+	mw.view.SetBookPositions(len(rows))
 	if len(selected) != 0 {
-		ground, rows := mw.spells().BookRows, mw.bookRows
-		if rows == nil {
-			rows = ground
-		}
 		book, fixed := selectedSpellbook(mw.world.SpellGame(), mw.world.Rules(), selected, mw.world.Spells(), mw.spellNames, mw.view.Words(), mw.spellIcon, rows, mw.bookScrolls(selected)...)
 		if fixed {
 			markMovedSpells(book, rows, ground, mw.bookIcons)

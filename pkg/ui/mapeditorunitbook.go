@@ -47,7 +47,7 @@ var unitBookDesc = embeddedPopupDesc("unitbook")
 // last press, and Back.
 func (e *MapEditor) unitBookSpec(f InspectionField) (popupSpec, []int) {
 	r := e.doc.Records[e.selected]
-	width := bookBarW + 2*(bookGrow+bookGrowGap) + 2*popupPad
+	width := bookAtlasW(bookColumnsOf(len(f.Book.Cells))) + 2*(bookGrow+bookGrowGap) + 2*popupPad
 	sc := &popupScope{Lists: map[string][]popupScope{}}
 	for list, text := range map[string]string{"lines": e.editorHostText(f.Meaning), "notes": e.obj.note} {
 		for _, line := range editorTextLines(e.bodyFont(), text, width-2*popupPad) {

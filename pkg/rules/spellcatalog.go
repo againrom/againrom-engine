@@ -166,9 +166,10 @@ func GameProfile(g SpellGame) SpellGameProfile {
 	return p
 }
 
-// SpellBookPositions is the most book positions a mod may give any game.
+// SpellBookPositions is the most book positions a mod may give any game: the
+// SAV book's slots. A wider save format is what may lift it.
 func SpellBookPositions() int {
-	return max(GameProfile(SpellGameFirst).BookSize, GameProfile(SpellGameSecond).BookSize)
+	return SpellBookMax
 }
 
 // BookRows is the spell number at each book position, 0 at an empty one.
@@ -217,8 +218,8 @@ func (p SpellGameProfile) Edited(size int, edits []SpellEdit) (SpellGameProfile,
 	if size == 0 {
 		size = p.BookSize
 	}
-	if size < 1 || size > p.BookSize {
-		return p, &SpellEditError{-1, fmt.Sprintf("book_size is %d, outside 1..%d", size, p.BookSize)}
+	if size < 1 || size > SpellBookPositions() {
+		return p, &SpellEditError{-1, fmt.Sprintf("book_size is %d, outside 1..%d", size, SpellBookPositions())}
 	}
 	out := SpellGameProfile{Spells: slices.Clone(p.Spells), BookSize: size}
 	moved, off, asked := map[int]int{}, map[int]bool{}, map[int]int{}

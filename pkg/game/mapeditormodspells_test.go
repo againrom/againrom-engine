@@ -42,7 +42,7 @@ func spellsPage(t *testing.T) (*MapInspector, *ui.MapEditor, string) {
 	}
 	for range 12 {
 		_, boxes := e.PopupCanvasBoxes()
-		if _, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupGridCell, N: 0}); ok && len(boxes) >= rules.SpellBookPositions() {
+		if _, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupGridCell, N: 0}); ok && len(boxes) >= rules.GameProfile(rules.SpellGameFirst).BookSize {
 			return f.x, e, dir
 		}
 		if err := e.Key("package"); err != nil {

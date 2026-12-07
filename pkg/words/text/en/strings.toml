@@ -293,6 +293,8 @@
 "item.rays" = "Rays"
 "item.spell_of" = "of"
 "tavern.sleep" = "Sleep"
+# The shop's message line when the hero's book takes more than one page.
+"town.book.page" = "Page %d of %d: press the book"
 # The lead of the line an Item or gold given by a mission script or the cheat
 # states (DIV-3766, DIV-3767).
 "item.received" = "Received"
@@ -2102,7 +2104,7 @@
 "editor.spells.book" = "Book of the mod"
 "editor.spells.empty" = "Empty cell: drag a spell from the catalog here"
 "editor.spells.lacking" = "%s: not a spell of this game; it needs its numbers and pictures first"
-"editor.spells.full" = "The book holds at most %d cells here. A wider book needs the game's wider book bar, which is not built yet."
+"editor.spells.full" = "The book holds at most %d cells, as many as a save keeps."
 "editor.spells.nopicture" = "%s: no picture in this game's book; its cell looks empty until the mod gives it a picture."
 "editor.spells.written" = "Written to the mod: %s"
 "editor.spells.err.gone" = "The spells page has no place %q any more."

@@ -10,7 +10,7 @@ func TestOriginalBookRowsAndPointerIdentity(t *testing.T) {
 	// MAGIC-ICON-024's literal slot order, independent of the game producer.
 	ids := []uint32{1, 2, 3, 4, 5, 23, 24, 16, 15, 14, 13, 12, 6, 7, 8, 9, 10, 25, 26, 22, 21, 20, 19, 18}
 	for _, size := range []image.Point{{640, 480}, {800, 600}, {1024, 768}} {
-		bar, cols, ok := bookBarRect(size)
+		bar, cols, ok := bookBarRect(size, 24)
 		if !ok || cols != 12 || bar != image.Rect(0, size.Y-175, size.X-160, size.Y-90) {
 			t.Fatal("book does not meet the pack", size, bar, cols)
 		}
@@ -63,7 +63,7 @@ func TestOriginalBookMasksUnknownsAndKeepsNativePixels(t *testing.T) {
 	}
 	entries[4].Unavailable = true
 	bar := image.Rect(0, 593, 864, 678)
-	pic := composeOriginalSpellBar(art, entries, 2, bar, 0)
+	pic := composeOriginalSpellBar(art, entries, 2, bar, bookColumns, 0)
 	for i := range entries {
 		x, y := 198+38*(i%12), 6+38*(i/12)
 		want := color.RGBA{byte(i + 50), 70, 90, 255}
@@ -88,7 +88,7 @@ func TestOriginalBookMasksUnknownsAndKeepsNativePixels(t *testing.T) {
 	}
 	// An unavailable saved current cell receives neither the known picture
 	// nor its selection border.
-	pic = composeOriginalSpellBar(art, entries, 5, bar, 0)
+	pic = composeOriginalSpellBar(art, entries, 5, bar, bookColumns, 0)
 	if pic.RGBAAt(350, 6) != hidden || pic.RGBAAt(385, 41) != hidden {
 		t.Fatal("unknown spell mask was narrowed or selected")
 	}
@@ -105,7 +105,7 @@ func TestWidescreenBookKeepsClosingSeamAtOuterEdge(t *testing.T) {
 	// exactly one closing seam before the second ornamental section.
 	for _, width := range []int{864, 1206, 1888} {
 		pic := image.NewRGBA(image.Rect(0, 0, width, 85))
-		drawBookGround(pic, art)
+		drawBookGround(pic, art, bookColumns)
 		for x := 0; x < width-16; x++ {
 			if pic.RGBAAt(x, 40) != gold {
 				t.Fatal("closing seam repeated inside the book panel", width, x)

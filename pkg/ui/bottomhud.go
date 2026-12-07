@@ -19,14 +19,24 @@ func (v *Viewer) SetBottomHUDArt(art *BottomHUDArt) {
 	v.bottomHUDArt = art
 }
 
-// bookAtlasX centres the 480-pixel atlas in the map band. The right wing
-// overlaps its 16-pixel closing seam, as in the owner's original screenshot.
-func bookAtlasX(bar image.Rectangle) int {
-	return bar.Min.X + (bar.Dx()-bookBarW)/2
+// bookAtlasX centres the atlas of cols columns in the map band. The right
+// wing overlaps its 16-pixel closing seam, as in the owner's original
+// screenshot.
+func bookAtlasX(bar image.Rectangle, cols int) int {
+	return bar.Min.X + (bar.Dx()-bookAtlasW(cols))/2
 }
 
-func drawBookGround(dst *image.RGBA, art *BottomHUDArt) {
-	x := bookAtlasX(dst.Bounds())
+// Past the installed 12 columns the atlas keeps its first two columns and
+// its last two with the closing edge, and repeats the third column's bay
+// between them; each cell then holds the installed cell of its position.
+const (
+	bookAtlasHead = hudBarPad + 2*bookPitch
+	bookAtlasTail = bookBarW - (hudBarPad + 10*bookPitch)
+)
+
+func drawBookGround(dst *image.RGBA, art *BottomHUDArt, cols int) {
+	w := bookAtlasW(cols)
+	x := bookAtlasX(dst.Bounds(), cols)
 	if x > 0 {
 		family := 0
 		if x > 80 {
@@ -35,9 +45,30 @@ func drawBookGround(dst *image.RGBA, art *BottomHUDArt) {
 		// The mission frame is 1024x768. Tiling also keeps custom wider
 		// viewer frames covered without scaling a spell or changing its ID.
 		tileHUDStrip(dst, image.Rect(0, 0, x, bookBarH), art.BookLeft[family])
-		tileHUDRightStrip(dst, image.Rect(x+bookBarW-16, 0, dst.Bounds().Max.X, bookBarH), art.BookRight[family])
+		tileHUDRightStrip(dst, image.Rect(x+w-16, 0, dst.Bounds().Max.X, bookBarH), art.BookRight[family])
 	}
-	blit(dst, art.Book, x, 0)
+	if cols <= bookColumns {
+		blit(dst, art.Book, x, 0)
+		return
+	}
+	src := art.Book.Bounds().Min
+	strip := func(at, from, width int) {
+		draw.Draw(dst, image.Rect(x+at, 0, x+at+width, bookBarH), art.Book, src.Add(image.Pt(from, 0)), draw.Over)
+	}
+	strip(0, 0, bookAtlasHead)
+	for at := bookAtlasHead; at < w-bookAtlasTail; at += bookPitch {
+		strip(at, bookAtlasHead, bookPitch)
+	}
+	strip(w-bookAtlasTail, bookBarW-bookAtlasTail, bookAtlasTail)
+	native := bookCellRects(image.Rect(0, 0, bookBarW, bookBarH), bookColumns)
+	for i, box := range bookCellRects(image.Rect(x, 0, x+w, bookBarH), cols) {
+		switch {
+		case i < len(native):
+			draw.Draw(dst, box, art.Book, src.Add(native[i].Min), draw.Src)
+		case art.UnknownSpell != nil:
+			draw.Draw(dst, box, art.UnknownSpell, art.UnknownSpell.Bounds().Min, draw.Src)
+		}
+	}
 }
 
 // drawPackGround repeats the frame's complete 80-pixel bays, including the

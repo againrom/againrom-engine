@@ -126,6 +126,8 @@ type secondMissionContent struct {
 	outposts [][4]uint32
 	// extended is the appended extended script record, nil for none.
 	extended *alm.ScriptRecord
+	// with edits the front end after its table is read, as a mod's load.
+	with func(*FrontEnd)
 }
 
 // secondMissionMapOf is secondMissionMap with c's objects, action nodes and
@@ -347,6 +349,9 @@ func secondMissionFrontOf(t *testing.T, c secondMissionContent) *FrontEnd {
 		f.Table.Units = units
 	}
 	f.Table = readUnder(base.GameROM2, f.Table)
+	if c.with != nil {
+		c.with(f)
+	}
 	return f
 }
 

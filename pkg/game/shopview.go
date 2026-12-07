@@ -226,21 +226,42 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 func (t *shopController) fillTownBook(v *ui.ShopScreenView) {
 	party := t.shopParty()
 	v.Book = t.shopBook
-	if v.Book && len(party) > 0 {
-		member := party[t.shopMemberIndex()]
-		d, _, _ := mapload.PartySpawnWithTable(member, t.in.Table)
-		e := sim.Entity{KnownSpells: member.KnownSpells, Book: member.Book, Mind: d.Mind, Spirit: d.Spirit,
-			Skill: d.Skill, SkillXP: d.SkillXP}
-		names := spellNamesFrom(t.in.Table, t.in.Words.SpellBookNames)
-		ground := spellBookRows(t.in.Table)
-		rows := spellBookOrder(t.in.Table, ground)
-		v.Spells, v.SpellCatalog = selectedSpellbook(mapload.SpellGameOf(t.in.Table), mapload.TableRules(t.in.Table), []sim.Entity{e}, mapload.SpellRules(t.in.Table), names, t.in.Words, t.shopSpellIcon, rows)
-		if v.SpellCatalog {
-			markMovedSpells(v.Spells, rows, ground, modSpellIcons(t.in.Table))
-		} else {
-			v.Spells = spellbookOf(mapload.SpellGameOf(t.in.Table), mapload.TableRules(t.in.Table), e, mapload.SpellRules(t.in.Table), names, t.in.Words, t.shopSpellIcon, spellBookRows(t.in.Table))
-		}
+	if v.Book {
+		v.Spells, v.SpellCatalog = t.townBookEntries(party)
+		v.BookPage = t.shopBookPage
 	}
+}
+
+// townBookEntries is the shown member's book, every position of it.
+func (t *shopController) townBookEntries(party []mapload.PartyMember) ([]ui.SpellEntry, bool) {
+	if len(party) == 0 {
+		return nil, false
+	}
+	member := party[t.shopMemberIndex()]
+	d, _, _ := mapload.PartySpawnWithTable(member, t.in.Table)
+	e := sim.Entity{KnownSpells: member.KnownSpells, Book: member.Book, Mind: d.Mind, Spirit: d.Spirit,
+		Skill: d.Skill, SkillXP: d.SkillXP}
+	names := spellNamesFrom(t.in.Table, t.in.Words.SpellBookNames)
+	ground := spellBookRows(t.in.Table)
+	rows := spellBookOrder(t.in.Table, ground)
+	spells, catalog := selectedSpellbook(mapload.SpellGameOf(t.in.Table), mapload.TableRules(t.in.Table), []sim.Entity{e}, mapload.SpellRules(t.in.Table), names, t.in.Words, t.shopSpellIcon, rows)
+	if catalog {
+		markMovedSpells(spells, rows, ground, modSpellIcons(t.in.Table))
+		return spells, true
+	}
+	return spellbookOf(mapload.SpellGameOf(t.in.Table), mapload.TableRules(t.in.Table), e, mapload.SpellRules(t.in.Table), names, t.in.Words, t.shopSpellIcon, spellBookRows(t.in.Table)), false
+}
+
+// turnTownBook shows page of the open book and names it on the message line;
+// a book of one page says nothing, as before.
+func (t *shopController) turnTownBook(page int) ui.TownAction {
+	spells, _ := t.townBookEntries(t.shopParty())
+	pages := ui.TownBookPages(len(spells))
+	t.shopBookPage = page % pages
+	if pages < 2 {
+		return ui.TownAction{}
+	}
+	return ui.TownAction{Msg: fmt.Sprintf(t.in.Words.Engine.Text("town.book.page"), t.shopBookPage+1, pages)}
 }
 
 // shopEquippedCode is member i's own code in equipment slot n (1..12),
@@ -875,9 +896,16 @@ func (t *shopController) shopClick(c ui.ShopControl) ui.TownAction {
 			return ui.TownAction{}
 		}
 		t.shopBook = !t.shopBook
+		if t.shopBook {
+			return t.turnTownBook(0)
+		}
 	case ui.ShopControlSpell:
-		// The shop's borrowed book is inspection-only. Its cells swallow the
-		// click so the trade table hidden under them cannot receive it.
+		// The shop's borrowed book is inspection-only: a press turns its
+		// page and casts nothing. Its cells swallow the click so the trade
+		// table hidden under them cannot receive it.
+		if t.shopBook {
+			return t.turnTownBook(t.shopBookPage + 1)
+		}
 		return ui.TownAction{}
 	case ui.ShopControlDoll:
 		// A PRESS THAT NEVER CROSSED TapSlop is round 1's own tap-to-unequip

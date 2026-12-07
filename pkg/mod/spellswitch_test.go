@@ -34,9 +34,9 @@ func TestParseSpellsReadsTheSwitchPositionAndBookSize(t *testing.T) {
 
 func TestSpellSwitchRefusalsNameTheLineAndTheLimit(t *testing.T) {
 	for name, c := range map[string]struct{ src, want string }{
-		"size high":         {"[global]\nbook_size = 25\n", "data/spells.toml:2: book_size is 25, outside 1..24"},
-		"size zero":         {"[global]\nbook_size = 0\n", "data/spells.toml:2: book_size is 0, outside 1..24"},
-		"position high":     {"[[spell]]\ntarget = \"Heal\"\nbook_position = 29\n", "data/spells.toml:3: book_position is 29, outside 1..24"},
+		"size high":         {"[global]\nbook_size = 29\n", "data/spells.toml:2: book_size is 29, outside 1..28"},
+		"size zero":         {"[global]\nbook_size = 0\n", "data/spells.toml:2: book_size is 0, outside 1..28"},
+		"position high":     {"[[spell]]\ntarget = \"Heal\"\nbook_position = 29\n", "data/spells.toml:3: book_position is 29, outside 1..28"},
 		"off with position": {"[[spell]]\ntarget = \"Heal\"\noff = true\nbook_position = 2\n", "data/spells.toml:4: Heal is off, so book_position does not apply to it"},
 		"off not a bool":    {"[[spell]]\ntarget = \"Heal\"\noff = 1\n", "data/spells.toml:3: off"},
 	} {
@@ -44,5 +44,15 @@ func TestSpellSwitchRefusalsNameTheLineAndTheLimit(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)
 		}
+	}
+}
+
+// The reader takes a book of the save's 28 positions and a spell at the
+// 28th; 29 is refused above.
+func TestParseSpellsTakesABookOfTheSavesPositions(t *testing.T) {
+	src := "[global]\nbook_size = 28\n\n[[spell]]\ntarget = \"Heal\"\nbook_position = 28\n"
+	d, err := ParseSpells("m", SpellsFile, []byte(src), nil)
+	if err != nil || d.Global.BookSize.Val != 28 || len(d.Rows) != 1 || d.Rows[0].BookPosition.Val != 28 || rules.SpellBookPositions() != rules.SpellBookMax {
+		t.Fatalf("%+v %v", d, err)
 	}
 }

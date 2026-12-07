@@ -14,9 +14,12 @@ import (
 // cast from it like any other unit's.
 const spellbookMission = 71
 
-func spellbookMissionApp(t *testing.T) (*FrontEnd, *ui.App) {
+func spellbookMissionApp(t *testing.T, with ...func(*FrontEnd)) (*FrontEnd, *ui.App) {
 	t.Helper()
 	f := releaseFront(t)
+	for _, edit := range with {
+		edit(f)
+	}
 	f.Options = OptionsStore{}
 	f.SetDeterministicFrames(true)
 	a := f.App("any unit spellbook")

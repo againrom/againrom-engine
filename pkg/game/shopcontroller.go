@@ -46,6 +46,8 @@ type shopController struct {
 	// is, a tavern hire included, as a load takes a removed item from him.
 	detachedHolder bool
 	shopBook       bool
+	// shopBookPage is the open book's page; opening the book shows page 0.
+	shopBookPage int
 	// shopFigures is every party member composed in his own equipment, in
 	// roster order, filled by composeShopFaces when a room is entered. It is
 	// the composition cache SHOP-LIMIT-049 names as the borrowed panel's own

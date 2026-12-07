@@ -60,7 +60,7 @@ func TestModSpellProfileRefusalNamesTheRow(t *testing.T) {
 	d = spellSwitchFixture(t)
 	d.Global.BookSize.Val = 30
 	_, at, msg = ModSpellProfile(tab, d)
-	if at.Mod != "spell-switch" || at.File != mod.SpellsFile || at.Line != 4 || !strings.Contains(msg, "book_size is 30, outside 1..24") {
+	if at.Mod != "spell-switch" || at.File != mod.SpellsFile || at.Line != 4 || !strings.Contains(msg, "book_size is 30, outside 1..28") {
 		t.Errorf("size refusal %q at %+v", msg, at)
 	}
 	if p, _, msg := ModSpellProfile(tab, mod.SpellData{}); msg != "" || p.BookSize != 24 {

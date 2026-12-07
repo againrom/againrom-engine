@@ -199,7 +199,7 @@ func (v *Viewer) spellbookBar() (image.Rectangle, int, bool) {
 	if !v.hudShown(hudPanelBook) || v.font == nil {
 		return image.Rectangle{}, 0, false
 	}
-	bar, cols, ok := bookBarRect(image.Pt(v.frameW, v.frameH))
+	bar, cols, ok := bookBarRect(image.Pt(v.frameW, v.frameH), v.bookPositions)
 	if !ok {
 		return image.Rectangle{}, 0, false
 	}
@@ -313,15 +313,15 @@ func (v *Viewer) spellbookPresent() (*image.RGBA, image.Point, bool) {
 	if !v.spellbookHeld {
 		original = v.bottomHUDArt != nil
 		if original {
-			img = composeOriginalSpellBar(v.bottomHUDArt, nil, 0, bar, int(v.anim.Count()))
+			img = composeOriginalSpellBar(v.bottomHUDArt, nil, 0, bar, cols, int(v.anim.Count()))
 		} else {
 			img = composeSpellBar(v.font, nil, 0, cols, bar, int(v.anim.Count()))
 		}
-		drawNoHeroText(img, v.words.NoHeroSelected, v.cardFont(), v.font, original)
+		drawNoHeroText(img, v.words.NoHeroSelected, v.cardFont(), v.font, original, cols)
 		return img, bar.Min, true
 	}
 	if original {
-		img = composeOriginalSpellBar(v.bottomHUDArt, v.spellbook, v.bookLitSpell(), bar, int(v.anim.Count()))
+		img = composeOriginalSpellBar(v.bottomHUDArt, v.spellbook, v.bookLitSpell(), bar, cols, int(v.anim.Count()))
 	} else {
 		img = composeSpellBar(v.font, v.spellbook, v.bookLitSpell(), cols, bar, int(v.anim.Count()))
 	}
@@ -349,7 +349,7 @@ func (v *Viewer) spellbookPresent() (*image.RGBA, image.Point, bool) {
 // drawNoHeroText centres the install's own "no hero selected" line on an
 // empty book strip. An empty line (an install without the string) draws
 // nothing.
-func drawNoHeroText(img *image.RGBA, line string, cardFont, font *text.Font, original bool) {
+func drawNoHeroText(img *image.RGBA, line string, cardFont, font *text.Font, original bool, cols int) {
 	f := font
 	if original && cardFont != nil {
 		f = cardFont
@@ -361,7 +361,7 @@ func drawNoHeroText(img *image.RGBA, line string, cardFont, font *text.Font, ori
 	b := img.Bounds()
 	x0, dx := b.Min.X, b.Dx()
 	if original {
-		x0, dx = bookAtlasX(b), bookBarW
+		x0, dx = bookAtlasX(b, cols), bookAtlasW(cols)
 	}
 	f.Draw(img, line, x0+(dx-w)/2, b.Min.Y+(b.Dy()-h)/2, spellbookText)
 }
@@ -415,12 +415,13 @@ func drawQuickSpellMark(dst *image.RGBA, font *text.Font, cell image.Rectangle, 
 	font.Draw(dst, label, box.Min.X+1, box.Min.Y+1, spellbookText)
 }
 
-// MAGIC-ICON-024 paints the atlas once and covers every unknown cell with
-// SpellBack. Known spells retain the installed pixels, including their frame.
-func composeOriginalSpellBar(art *BottomHUDArt, entries []SpellEntry, selected uint32, bar image.Rectangle, phase int) *image.RGBA {
+// MAGIC-ICON-024 paints the atlas of cols columns once and covers every
+// unknown cell with SpellBack. Known spells retain the installed pixels,
+// including their frame.
+func composeOriginalSpellBar(art *BottomHUDArt, entries []SpellEntry, selected uint32, bar image.Rectangle, cols, phase int) *image.RGBA {
 	img := image.NewRGBA(image.Rectangle{Max: bar.Size()})
-	drawBookGround(img, art)
-	for i, box := range bookCellRects(bar, bookColumns) {
+	drawBookGround(img, art, cols)
+	for i, box := range bookCellRects(bar, cols) {
 		box = box.Sub(bar.Min)
 		if i >= len(entries) || entries[i].ID == 0 || entries[i].covered() || entries[i].Moved && entries[i].Icon == nil {
 			blit(img, art.UnknownSpell, box.Min.X, box.Min.Y)
@@ -437,7 +438,7 @@ func composeOriginalSpellBar(art *BottomHUDArt, entries []SpellEntry, selected u
 		}
 	}
 	// The one dimming rule of the bar: a Dim cell drawn above, at half.
-	for i, box := range bookCellRects(bar, bookColumns) {
+	for i, box := range bookCellRects(bar, cols) {
 		if i < len(entries) && entries[i].Dim && entries[i].ID != 0 {
 			dimSlot(img, box.Sub(bar.Min))
 		}
@@ -535,11 +536,18 @@ func (v *Viewer) ClearSpellbook() {
 // no-hero-selected state ClearSpellbook leaves.
 func (v *Viewer) SpellbookOwner() (uint32, bool) { return v.spellbookOwner, v.spellbookHeld }
 
-// SetSpellbookCatalog keeps all 24 installed cells visible in the two-row bar.
+// SetSpellbookCatalog keeps every book position visible in the two-row bar.
 // The ordinary setter remains a table-order/custom-book seam.
 func (v *Viewer) SetSpellbookCatalog(owner uint32, entries []SpellEntry) {
 	v.SetSpellbook(owner, entries)
 	v.spellbookFixed = true
+}
+
+// SetBookPositions is the number of positions of the map's book, its
+// game's or a mod's: the bar draws two rows of half as many columns, never
+// fewer than the installed 12, with or without a hero selected.
+func (v *Viewer) SetBookPositions(n int) {
+	v.bookPositions = n
 }
 
 // SelectedUnits is the accepted display population in selection order. It is

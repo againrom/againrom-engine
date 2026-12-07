@@ -18,9 +18,12 @@ const (
 	packScrollCueW  = 22
 	packScrollCueH  = 48
 
-	// MAGIC-ICON-024: 36-pixel masks on a 38-pixel pitch, in two rows.
+	// MAGIC-ICON-024: 36-pixel masks on a 38-pixel pitch, in two rows. The
+	// installed atlas is 12 columns, 480 by 85 pixels: both games' 24
+	// positions. A longer book keeps the rows and adds columns.
 	bookCellSize = 36
 	bookCellGap  = 2
+	bookPitch    = bookCellSize + bookCellGap
 	bookRows     = 2
 	bookColumns  = 12
 	bookBarW     = 480
@@ -154,14 +157,28 @@ func packScrollRects(bar image.Rectangle, cols int) (back, fwd image.Rectangle) 
 		image.Rect(cells[len(cells)-1].Max.X, bar.Min.Y, bar.Max.X, bar.Max.Y)
 }
 
-// bookBarRect spans the map band, with a centred native atlas and gold wings.
-func bookBarRect(area image.Point) (image.Rectangle, int, bool) {
+// bookColumnsOf is the bar's columns for a book of positions: half of them,
+// never fewer than the installed atlas's 12.
+func bookColumnsOf(positions int) int {
+	return max(bookColumns, (positions+bookRows-1)/bookRows)
+}
+
+// bookAtlasW is the width of a book atlas of cols columns: the installed
+// 480 pixels and one 38-pixel bay per column past its 12.
+func bookAtlasW(cols int) int {
+	return bookBarW + (cols-bookColumns)*bookPitch
+}
+
+// bookBarRect spans the map band, with a centred atlas and gold wings. Its
+// columns are bookColumnsOf positions, at most the ones the band holds.
+func bookBarRect(area image.Point, positions int) (image.Rectangle, int, bool) {
 	_, y := hudStackTops(area)
 	w := area.X - sidebarWidth
 	if w < bookBarW || y < 0 {
 		return image.Rectangle{}, 0, false
 	}
-	return image.Rect(0, y, w, y+bookBarH), bookColumns, true
+	cols := min(bookColumnsOf(positions), bookColumns+(w-bookBarW)/bookPitch)
+	return image.Rect(0, y, w, y+bookBarH), cols, true
 }
 
 // bookCellRects shares MAGIC-ICON-024's row-major order between painting,
@@ -169,14 +186,14 @@ func bookBarRect(area image.Point) (image.Rectangle, int, bool) {
 // pitch with their own column count.
 func bookCellRects(bar image.Rectangle, cols int) []image.Rectangle {
 	x0 := bar.Min.X + hudBarPad
-	if cols == bookColumns && bar.Dx() >= bookBarW {
-		x0 = bookAtlasX(bar) + hudBarPad
+	if cols >= bookColumns && bar.Dx() >= bookAtlasW(cols) {
+		x0 = bookAtlasX(bar, cols) + hudBarPad
 	}
 	out := make([]image.Rectangle, 0, cols*bookRows)
 	for row := 0; row < bookRows; row++ {
-		y := bar.Min.Y + hudBarPad + row*(bookCellSize+bookCellGap)
+		y := bar.Min.Y + hudBarPad + row*bookPitch
 		for col := 0; col < cols; col++ {
-			x := x0 + col*(bookCellSize+bookCellGap)
+			x := x0 + col*bookPitch
 			out = append(out, image.Rect(x, y, x+bookCellSize, y+bookCellSize))
 		}
 	}

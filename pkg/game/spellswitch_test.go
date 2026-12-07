@@ -128,7 +128,7 @@ func TestSpellSwitchRefusalsNameTheRowAndTheLimit(t *testing.T) {
 	}
 	f = modSpellFront()
 	d = mod.SpellData{Global: mod.SpellGlobal{BookSize: mod.SpellInt{Set: true, Val: 30, Line: 2}, BookSizeMod: "big", BookSizeFile: mod.SpellsFile}}
-	if err := f.SetModSpells(d); err == nil || err.Error() != `mod "big": data/spells.toml:2: book_size is 30, outside 1..24` {
+	if err := f.SetModSpells(d); err == nil || err.Error() != `mod "big": data/spells.toml:2: book_size is 30, outside 1..28` {
 		t.Errorf("size: %v", err)
 	}
 	if !f.Table.Mods.Spells.Empty() {

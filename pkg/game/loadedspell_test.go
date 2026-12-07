@@ -19,7 +19,9 @@ func loadedSpellSave() []byte {
 	return savedContainer(poolFixtureBody([]*poolFixturePlayer{{groups: [][]*poolFixtureActor{{a, b}}}}, nil))
 }
 
-func loadedSpellOpen(t *testing.T, raw []byte) (*FrontEnd, *ui.App) {
+// loadedSpellOpen restores raw and opens its mission; each of with edits the
+// front end's table before the restore.
+func loadedSpellOpen(t *testing.T, raw []byte, with ...func(*FrontEnd)) (*FrontEnd, *ui.App) {
 	t.Helper()
 	f := poolFixtureFront(t, 91, 92)
 	row := make([]int32, data.MinHumanRow)
@@ -33,6 +35,9 @@ func loadedSpellOpen(t *testing.T, raw []byte) (*FrontEnd, *ui.App) {
 	f.Table = &mapload.Table{Humans: dbCollection{{}, {name: "PC_fixture", params: row}}, Spells: rows}
 	f.Campaign = resolved(Campaign{Main: []int{10}, Offered: []int{10}, Chapters: map[int]Chapter{10: {Mission: 10}}}, nil)
 	f.Font = resolved(missionFont(), nil)
+	for _, edit := range with {
+		edit(f)
+	}
 	opener, town, err := f.RestoreOriginal(raw)
 	if err != nil || town {
 		t.Fatalf("RestoreOriginal: town=%v err=%v", town, err)

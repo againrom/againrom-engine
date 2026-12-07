@@ -806,18 +806,20 @@ it names and keeps every other value an earlier row set, `self_cast` and
 | field | where | value | effect |
 |---|---|---|---|
 | `off` | `[[spell]]` row | `true` or `false` | `true` takes the spell out of the book of the player's mage and party and out of every shop's books and scrolls; `false` keeps it on |
-| `book_position` | `[[spell]]` row | 1..24 | the spell's cell in the book, counted from 1 |
-| `book_size` | `[global]` | 1..24 | the number of cells the book shows; a spell whose cell is past it is off |
+| `book_position` | `[[spell]]` row | 1..28 | the spell's cell in the book, counted from 1 |
+| `book_size` | `[global]` | 1..28 | the number of cells the book shows; a spell whose cell is past it is off |
 
-Both games draw a book of 24 cells; 28 is the most a book can hold. A
-position is display order only: the save stores each spell under its own
+Both games draw a book of 24 cells, 12 columns in two rows; 28 is the most a
+book can hold, the save's book slots. A book of 25 to 28 cells draws 13 or 14
+columns: the bar's art repeats a column for each. A position is display order
+only: the save stores each spell under its own
 number, so a spell the party knew before the mod is hidden, not erased, and
 the save loaded without the mod shows it again. A map unit casts what the map
 gives it. The shops stock every spell that is on by their usual rules.
 
 The mod check refuses, naming the mod, the file and the line:
 
-- `book_size is N, outside 1..24` and `book_position is N, outside 1..24`;
+- `book_size is N, outside 1..28` and `book_position is N, outside 1..28`;
 - `NAME is off, so book_position does not apply to it`;
 - `NAME has no place in this game's book, so it is on only with a
   book_position`, for `off = false` alone on a spell the game's book has no
@@ -847,8 +849,8 @@ picture shows its initials.
 | drag a book cell onto a catalog cell, or Remove with the spell chosen | `off = true`, `book_position` cleared |
 
 A position equal to the game's own cell is left out of the file. The note line
-names the rows a gesture wrote. The book holds 24 cells; the `+` at each end
-only explains that. The game run from the mod shows the page's book.
+names the rows a gesture wrote. The book holds at most 28 cells; the `+` at
+each end only explains that. The game run from the mod shows the page's book.
 
 Below the chosen spell's numbers stand three pickers, Book icon, Cast picture
 and Burst picture. A picked host file is checked as the game reads it, copied

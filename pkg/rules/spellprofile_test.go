@@ -10,7 +10,7 @@ import (
 func TestGameProfileIsTheBookTheGameDraws(t *testing.T) {
 	for _, g := range []SpellGame{SpellGameFirst, SpellGameSecond} {
 		p := GameProfile(g)
-		if p.BookSize != 24 || len(p.BookRows()) != 24 || SpellBookPositions() != 24 {
+		if p.BookSize != 24 || len(p.BookRows()) != 24 || SpellBookPositions() != SpellBookMax {
 			t.Errorf("game %d book size %d rows %d", g, p.BookSize, len(p.BookRows()))
 		}
 		q, err := p.Edited(0, nil)
@@ -79,8 +79,8 @@ func TestEditedRefusesNameTheEditAndTheLimit(t *testing.T) {
 		edit  int
 		want  string
 	}{
-		"size above":        {25, nil, -1, "book_size is 25, outside 1..24"},
-		"size below":        {-1, nil, -1, "book_size is -1, outside 1..24"},
+		"size above":        {29, nil, -1, "book_size is 29, outside 1..28"},
+		"size below":        {-1, nil, -1, "book_size is -1, outside 1..28"},
 		"position past":     {23, []SpellEdit{{Name: "Heal"}, {Name: "Bless", Position: 24}}, 1, "book_position of Bless is 24, outside 1..23"},
 		"off with position": {0, []SpellEdit{{Name: "Bless", Off: true, Position: 2}}, 0, "Bless is off, so book_position does not apply"},
 		"off then position": {0, []SpellEdit{{Name: "Bless", Off: true}, {Name: "Bless", Position: 2}}, 1, "Bless is off"},
@@ -127,6 +127,31 @@ func TestEditedOnFollowsTheMovedCell(t *testing.T) {
 		var e *SpellEditError
 		if !errors.As(err, &e) || e.Edit != 0 || e.Msg != name+" is on, but its book position 20 is past book_size 10" {
 			t.Errorf("%v overflow: %v", g, err)
+		}
+	}
+}
+
+// Each game's book grows to the save's 28 positions: a spell moved to the
+// 28th stands there, the positions it left and the new ones between stay
+// empty, and 29 is refused.
+func TestEditedGrowsEachGamesBookToTheSavesPositions(t *testing.T) {
+	for _, g := range []SpellGame{SpellGameFirst, SpellGameSecond} {
+		p := GameProfile(g)
+		id := p.BookRows()[0]
+		name := p.Spells[id-1].Name
+		q, err := p.Edited(SpellBookMax, []SpellEdit{{Name: name, Position: SpellBookMax}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := q.BookRows()
+		want := append(slices.Clone(p.BookRows()), 0, 0, 0, id)
+		want[0] = 0
+		if q.BookSize != 28 || !slices.Equal(rows, want) {
+			t.Errorf("game %d rows %v, want %v", g, rows, want)
+		}
+		_, err = p.Edited(SpellBookMax+1, nil)
+		if err == nil || err.Error() != "book_size is 29, outside 1..28" {
+			t.Errorf("game %d: 29 positions: %v", g, err)
 		}
 	}
 }

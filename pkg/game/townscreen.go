@@ -231,7 +231,7 @@ func (t *townScreen) resetForNewGame() {
 	t.schoolPage().Reset()
 	t.roomView("tavern").scene().Reset()
 	t.shopPage().Reset()
-	t.townStats, t.shopBook = false, false
+	t.townStats, t.shopBook, t.shopBookPage = false, false, 0
 	t.clearTavernDetail()
 	t.shopFigures, t.shopFigureMasks = nil, nil
 	t.shopSuppressSlot, t.shopSuppressMember = 0, 0

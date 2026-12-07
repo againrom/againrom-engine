@@ -1108,7 +1108,8 @@ type Viewer struct {
 	spellbookHeld    bool // a unit is selected; entity id 0 is a real owner
 	selectedSpell    uint32
 	spellTakesBody   func(id uint32) bool
-	spellbookFixed   bool           // the installed 24-cell catalog, rather than a custom compact book
+	spellbookFixed   bool           // the installed catalog in book positions, rather than a custom compact book
+	bookPositions    int            // the map's book positions; 0 or 24 is the installed 12 columns
 	armedCast                       // the armed Cast spell and the armed scroll, one home
 	spellNeedsBook   bool           // book-chosen: live only while the book is shown
 	castOnce         bool           // armed by C or the Cast cell over a closed book: one cast, then the book closes

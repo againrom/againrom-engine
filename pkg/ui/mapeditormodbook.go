@@ -56,14 +56,15 @@ const bookGrow, bookGrowGap = 20, 6
 // that takes a press, its tip naming its spell, and the + stands outside
 // each end column. Without art each cell is a button.
 func (e *MapEditor) modBook(b *InspectionBook, width int) (*popupCanvas, []popupDrop) {
-	view := max(bookBarW+2*(bookGrow+bookGrowGap), width-2*popupPad)
+	cols := bookColumnsOf(len(b.Cells))
+	view := max(bookAtlasW(cols)+2*(bookGrow+bookGrowGap), width-2*popupPad)
 	bar := image.Rect(0, 0, view-2, bookBarH)
 	c := &popupCanvas{Sheet: image.Pt(view, bookBarH+2), Height: bookBarH + 2}
 	if b.Art != nil {
-		c.Picture = composeOriginalSpellBar(b.Art, b.Cells, b.Chosen, bar, 0)
+		c.Picture = composeOriginalSpellBar(b.Art, b.Cells, b.Chosen, bar, cols, 0)
 		c.Picture.Rect = c.Picture.Rect.Add(image.Pt(1, 1))
 	}
-	cells := bookCellRects(bar, bookColumns)
+	cells := bookCellRects(bar, cols)
 	for i, r := range cells[:min(len(cells), len(b.Cells))] {
 		box := canvasBox{Area: r.Add(image.Pt(1, 1)), Bare: c.Picture != nil, Empty: b.Cells[i].ID == 0, Held: b.Cells[i].Icon}
 		if b.Cells[i].Dim && box.Held != nil {
@@ -80,7 +81,7 @@ func (e *MapEditor) modBook(b *InspectionBook, width int) (*popupCanvas, []popup
 	}
 	if b.Grow != "" && len(cells) > 0 {
 		top, bottom := cells[0].Min.Y+1, cells[len(cells)-1].Max.Y+1
-		left, right := cells[0].Min.X+1-bookGrowGap-bookGrow, cells[bookColumns-1].Max.X+1+bookGrowGap
+		left, right := cells[0].Min.X+1-bookGrowGap-bookGrow, cells[cols-1].Max.X+1+bookGrowGap
 		for _, x := range []int{left, right} {
 			c.Boxes = append(c.Boxes, canvasBox{Area: image.Rect(x, top, x+bookGrow, bottom), Lines: []string{"+"}, Inert: true, Tip: b.Grow})
 		}

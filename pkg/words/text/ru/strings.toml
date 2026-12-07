@@ -290,6 +290,8 @@
 "item.rays" = "Лучи"
 "item.spell_of" = "с заклинанием"
 "tavern.sleep" = "Спать"
+# The shop's message line when the hero's book takes more than one page.
+"town.book.page" = "Стр. %d из %d: нажмите на книгу"
 # The lead of the line an Item or gold given by a mission script or the cheat
 # states (DIV-3766, DIV-3767).
 "item.received" = "Получено:"
@@ -2096,7 +2098,7 @@
 "editor.spells.book" = "Книга мода"
 "editor.spells.empty" = "Пустая ячейка: перетащите сюда заклинание из каталога"
 "editor.spells.lacking" = "%s: этого заклинания нет в этой игре; сначала нужны его числа и картинки"
-"editor.spells.full" = "Здесь в книге не больше %d ячеек. Для большей книги нужна более широкая панель книги в игре, ее еще нет."
+"editor.spells.full" = "В книге не больше %d ячеек: столько хранит сохранение."
 "editor.spells.nopicture" = "%s: нет картинки в книге этой игры; ячейка выглядит пустой, пока мод не даст картинку."
 "editor.spells.written" = "Записано в мод: %s"
 "editor.spells.err.gone" = "На странице заклинаний больше нет места %q."

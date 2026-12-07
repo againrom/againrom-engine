@@ -338,6 +338,8 @@ type ShopScreenView struct {
 	Book         bool
 	Spells       []SpellEntry
 	SpellCatalog bool
+	// BookPage is the open book's page; TownBookPages says how many it has.
+	BookPage int
 
 	// SlotMask and SlotInfo are the shown member's own doll, restated for the
 	// shop's own figure (1005 round 2, `SHOP-FIGURE-041`, `SHOP-FIGURE-042`):
@@ -424,8 +426,8 @@ const (
 	ShopControlCharacterMode
 	ShopControlBook
 	// ShopControlSpell is an occupied or empty cell of the opened spellbook.
-	// It deliberately carries no action: the shop reuses the book for reading
-	// and hover information, not for casting.
+	// It casts nothing: the shop reuses the book for reading and hover
+	// information, and a press turns the page of a book of more than one.
 	ShopControlSpell
 	// ShopControlDoll is a slot of the shown member's own figure, Index the
 	// zero-based slot dollSlotAt answers over shopDollHover — dollHover's own
@@ -644,10 +646,11 @@ func drawTownBook(dst *image.RGBA, v ShopScreenView) {
 		return
 	}
 	var book *image.RGBA
+	first := v.townBookFirst()
 	if v.Art != nil && v.Art.Book != nil && v.SpellCatalog {
-		book = composeOriginalSpellBar(v.Art.Book, v.Spells, 0, image.Rect(0, 0, 480, 85), 0)
+		book = composeOriginalSpellBar(v.Art.Book, v.Spells[first:], 0, image.Rect(0, 0, 480, 85), bookColumns, 0)
 	} else {
-		book = composeSpellBar(v.Font, v.Spells, 0, shopSpellColumns(), shopTableRegion, 0)
+		book = composeSpellBar(v.Font, v.Spells[first:], 0, shopSpellColumns(), shopTableRegion, 0)
 	}
 	at := shopTableRegion.Min.Add(v.layout().BookOffset)
 	blit(dst, book, at.X, at.Y)
@@ -657,13 +660,31 @@ func shopSpellColumns() int {
 	return (shopTableRegion.Dx() - 2*hudBarPad + bookCellGap) / (bookCellSize + bookCellGap)
 }
 
+// TownBookPages is how many pages the town book of n positions takes: the
+// book's columns, bookColumnsOf, in pages of the table strip's columns. A
+// page is the installed two rows of 12, so positions 25 to 28 are page 2.
+func TownBookPages(n int) int {
+	cols := shopSpellColumns()
+	return (bookColumnsOf(n) + cols - 1) / cols
+}
+
+// townBookFirst is the index of the first position the open page shows; a
+// page past the book's last shows the last.
+func (v ShopScreenView) townBookFirst() int {
+	page := min(max(v.BookPage, 0), TownBookPages(len(v.Spells))-1)
+	return min(page*shopSpellColumns()*bookRows, len(v.Spells))
+}
+
+// shopSpellEntryAt is the position under p on the open page and its index
+// in the whole book.
 func shopSpellEntryAt(v ShopScreenView, p image.Point) (SpellEntry, int, bool) {
 	if !v.bookOpen() {
 		return SpellEntry{}, 0, false
 	}
+	first := v.townBookFirst()
 	for i, r := range bookCellRects(shopTableRegion.Add(v.layout().BookOffset), shopSpellColumns()) {
-		if p.In(r) && i < len(v.Spells) {
-			return v.Spells[i], i, true
+		if p.In(r) && first+i < len(v.Spells) {
+			return v.Spells[first+i], first + i, true
 		}
 	}
 	return SpellEntry{}, 0, false
