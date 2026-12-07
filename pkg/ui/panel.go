@@ -1329,26 +1329,13 @@ func panelPoolPositive(s PanelSubject, maximum int) bool {
 	return !s.DetailSet || maximum > 0
 }
 
-// panelWeightText is a load drawn with one fractional digit: the value's own
-// quotient and remainder by ten, which is the decimal-tenths convention
-// HERO-104 read at the sheet's other fractional site.
-//
-// THE DIVISOR IS AUTHORED. The load itself is decoded and so is its
-// derivation; the step from that integer to the number the original's sheet
-// prints is not, and DIVERGENCES.md DIV-222 carries the row. Nothing else in
-// this tree divides the load, so a later decode moves this one expression.
-//
-// A NEGATIVE LOAD IS SIGNED ONCE AND ITS DIGITS ARE TAKEN FROM THE MAGNITUDE.
-// Go's own remainder carries the sign of the dividend, so `-5 / 10` and
-// `-5 % 10` are 0 and -5, which would print `0.-5`. A negative load is
-// reachable: the shipped Weapons collection carries a row whose weight column
-// is -1, so an actor wearing one is carrying less than nothing.
+// panelWeightText is the Weight row: the signed 16-bit load word as quotient
+// and remainder by ten (HERO-254, HERO-260). Both truncate toward zero, so a
+// negative load keeps its sign in both numbers: -5 prints `0.-5`, -15 prints
+// `-1.-5`. A shipped Weapons row weighs -1, so a negative load is reachable.
 func panelWeightText(v int) string {
-	sign := ""
-	if v < 0 {
-		sign, v = "-", -v
-	}
-	return fmt.Sprintf("%s%d.%d", sign, v/10, v%10)
+	word := int(int16(v))
+	return fmt.Sprintf("%d.%d", word/10, word%10)
 }
 
 // panelFamilyText is a five-wide family — a Protection or a Resistance —

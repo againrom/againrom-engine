@@ -1199,6 +1199,31 @@ func TestCompactPanelHasFixedColumnsAndTheRequestedVerticalCadence(t *testing.T)
 	}
 }
 
+// A negative load keeps its sign in both numbers (HERO-254).
+func TestTheWeightRowKeepsTheSignOfBothNumbersOfANegativeLoad(t *testing.T) {
+	for _, c := range []struct {
+		load int
+		want string
+	}{
+		{0, "0.0"}, {35, "3.5"}, {181, "18.1"}, {-1, "0.-1"}, {-5, "0.-5"}, {-10, "-1.0"}, {-15, "-1.-5"},
+	} {
+		if got := panelWeightText(c.load); got != c.want {
+			t.Errorf("panelWeightText(%d) = %q, want %q", c.load, got, c.want)
+		}
+		s := panelWideSubjectFixture()
+		s.Weight, s.WeightKnown = c.load, true
+		found := false
+		for _, line := range PanelStatement(CompactPanelLayout(nil), s) {
+			if line == "WEIGHT "+c.want {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("the card for load %d states no \"WEIGHT %s\" row", c.load, c.want)
+		}
+	}
+}
+
 func TestTheCompactCardDrawsTheWeightRowBetweenTheResistancesAndTheTotals(t *testing.T) {
 	l, f := CompactPanelLayout(nil), panelWideFont()
 	s := panelWideSubjectFixture()

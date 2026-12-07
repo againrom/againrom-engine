@@ -27,6 +27,7 @@ modder or developer can notice gets no entry.
 - [ROM1] Control Spirit raises a Ghost with half the corpse's maximum health and no minimum, and an area spell released from a weapon faces from the attacker's cell to the target's, as in the original.
 - [ROM1] Documents keep the original's paragraph indent and line breaks, and the OK button lights up on hover as in the original.
 - [ROM1] After a won mission whose next mission has no place on the world map, the party now arrives at the town instead of the next mission opening at once.
+- [BASE] A character carrying less than nothing now shows its Weight as the original does, with a minus sign on each number, for example 0.-5 instead of -0.5.
 
 ### For map makers and modders
 
