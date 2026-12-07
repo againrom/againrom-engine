@@ -253,3 +253,31 @@ func mapsKeys(m map[string]string) func(func(string) bool) {
 		}
 	}
 }
+
+func TestTestPlayWithAPartyOfAFileMissionKeepsTheMod(t *testing.T) {
+	f, e := graphFixture(t)
+	dir := graphFileMod(t, "", 10, 20, 31)
+	extra := filepath.Join(dir, "data", "extra.toml")
+	writeFileAll(t, extra, []byte("# kept\n"))
+	if err := f.x.SetMod(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Open(filepath.Join(dir, "10.alm")); err != nil {
+		t.Fatal(err)
+	}
+	s := e.Document().Edits.(*mapInspectionEdits)
+	line, err := s.testPlayWith([]mod.GuestMember{{Hero: true}}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf(f.x.word("editor.testplay.opened"), "againrom.exe", 10); !strings.Contains(line, want) {
+		t.Fatalf("the line %q does not show the map's own number: %q", line, want)
+	}
+	private := tree(t, filepath.Join(f.profile, TestPlayModID, "file"))
+	if private["data/extra.toml"] == "" || private["20.alm"] == "" {
+		t.Fatalf("the party test mod lost the mod's files: %v", slices.Sorted(mapsKeys(private)))
+	}
+	if len(f.started) != 1 || !strings.Contains(strings.Join(f.started[0], "|"), "-mods|file|") {
+		t.Fatalf("test play started %q", f.started)
+	}
+}

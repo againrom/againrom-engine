@@ -76,7 +76,7 @@ func (s *mapInspectionEdits) TestPlay() (_ string, said error) {
 func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind.Kind) (string, error) {
 	x := s.inspector
 	ws := s.workspace
-	if party != nil && s.testPlayAsDeclared() {
+	if party != nil && s.testPlayAsDeclared() && ws.Project == nil {
 		ws = nil
 	}
 	h := x.testPlay
@@ -132,6 +132,17 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 				return "", wordErr("editor.err.tp.prefix", e)
 			}
 			missions, current = append(slices.Clone(missions), row), row
+			if files[mod.MissionsFile], e = writeHeld(mod.MissionsFile, ws.Project.Source, mod.Data{Missions: mod.MissionData{Missions: missions}, Before: mod.DataBefore{Missions: ws.Project.Original}}); e != nil {
+				return "", wordErr("editor.err.tp.prefix", e)
+			}
+		}
+		if party != nil && current.Campaign() && ws.Project.Selected >= 0 {
+			row, e := s.partyTestRow(ws, current, party, hero)
+			if e != nil {
+				return "", wordErr("editor.err.tp.prefix", e)
+			}
+			missions, current = slices.Clone(missions), row
+			missions[ws.Project.Selected] = row
 			if files[mod.MissionsFile], e = writeHeld(mod.MissionsFile, ws.Project.Source, mod.Data{Missions: mod.MissionData{Missions: missions}, Before: mod.DataBefore{Missions: ws.Project.Original}}); e != nil {
 				return "", wordErr("editor.err.tp.prefix", e)
 			}
@@ -564,6 +575,21 @@ func (s *mapInspectionEdits) looseTestRow(w *editorWorkspaceState, party []mod.G
 		row.Party, row.After = party, s.testPlayFirstLink(row.After)
 		row.Class, row.Sex = heroWords(hero)
 	}
+	return row, nil
+}
+
+func (s *mapInspectionEdits) partyTestRow(w *editorWorkspaceState, own mod.Mission, party []mod.GuestMember, hero herokind.Kind) (mod.Mission, error) {
+	row, err := s.guestRow(w.Project, w.Package.ID)
+	if err != nil {
+		return mod.Mission{}, err
+	}
+	row.File, row.Key, row.Map = own.File, own.Key, own.Map
+	if row.Key == "" {
+		row.File, row.Key = mod.MissionsFile, "testplay"
+	}
+	row.Party, row.After = party, s.testPlayFirstLink(row.After)
+	row.Class, row.Sex = heroWords(hero)
+	row.MapBytes, row.TextFiles = own.MapBytes, own.TextFiles
 	return row, nil
 }
 

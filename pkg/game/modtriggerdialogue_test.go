@@ -71,11 +71,11 @@ func TestTestPlayWithAPartyCarriesTheMapDialogueFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	held := false
-	for name := range tree(t, filepath.Join(f.profile, TestPlayModID, TestPlayModID)) {
+	for name := range tree(t, filepath.Join(f.profile, TestPlayModID, "file")) {
 		held = held || strings.HasSuffix(name, ".dialogs/dialogue.toml")
 	}
 	if !held {
-		t.Fatalf("the party test mod carries no dialogue file: %v", tree(t, filepath.Join(f.profile, TestPlayModID, TestPlayModID)))
+		t.Fatalf("the party test mod carries no dialogue file: %v", tree(t, filepath.Join(f.profile, TestPlayModID, "file")))
 	}
 }
 
