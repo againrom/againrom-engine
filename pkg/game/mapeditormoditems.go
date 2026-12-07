@@ -197,9 +197,9 @@ func (s *mapInspectionEdits) itemNames(d *editorModDocument) (func(key string) (
 // none.
 func (s *mapInspectionEdits) itemsPicture(rel string, code int64) *image.RGBA {
 	if rel != "" {
-		d := s.workspace.Project
-		if d == nil {
-			d = s.inspector.mod.document()
+		d, err := s.projectOrOpen()
+		if err != nil {
+			return nil
 		}
 		pic, err := readItemPicture(d.Files[rel])
 		if err != nil {
@@ -258,9 +258,9 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 	line := func(key, text string) ui.InspectionField {
 		return ui.InspectionField{Key: key, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: x.inspectionUTF8(text)}}}
 	}
-	project := s.workspace.Project
-	if project == nil {
-		project = x.mod.document()
+	project, err := s.projectOrOpen()
+	if err != nil {
+		return []ui.InspectionField{line("error", err.Error())}
 	}
 	read, err := s.heldRows(project, s.itemNames, itemFiles()...)
 	if err != nil {
@@ -916,8 +916,8 @@ func itemFiles() []string { return append([]string{mod.ItemsFile}, textFiles()..
 // writeItemsDraft makes edit's change of the items file and of the text of
 // each language in the project w through editRows.
 func (s *mapInspectionEdits) writeItemsDraft(w *editorWorkspaceState, edit func(*mod.ItemData, map[string]mod.Strings) error) error {
-	if w.Project == nil {
-		w.Project = s.inspector.mod.document()
+	if err := w.openProject(s.inspector.mod); err != nil {
+		return err
 	}
 	return kindFiles{s: s, w: w}.editRows(s.itemNames, itemFiles(), func(d *mod.Data) error { return edit(&d.Items, d.Strings) })
 }

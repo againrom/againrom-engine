@@ -242,13 +242,13 @@ func draftSpells(r DataReader, d *Data, view DraftView, _ func() (textLookup, er
 	return nil
 }
 
-// draftTerrain puts the draft of the terrain file over d's groups.
+// draftTerrain puts the draft of the terrain file over d's groups; none when absent.
 func draftTerrain(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
-	src, ok := view.Draft(TerrainFile)
-	if !ok {
+	src, _ := view.Draft(TerrainFile)
+	d.Terrain = TerrainData{}
+	if src == nil {
 		return nil
 	}
-	d.Terrain = TerrainData{}
 	return readTerrain(r, d, TerrainFile, src)
 }
 
@@ -264,10 +264,11 @@ func draftGlobals(r DataReader, d *Data, view DraftView, _ func() (textLookup, e
 }
 
 // draftSpeakers puts the draft of the speakers file, with the drafted
-// pictures it names, over d's records.
+// pictures it names, over d's records; none when absent.
 func draftSpeakers(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
-	src, ok := view.Draft(SpeakersFile)
-	if !ok {
+	src, _ := view.Draft(SpeakersFile)
+	d.Speakers = SpeakerData{Order: d.Speakers.Order}
+	if src == nil {
 		return nil
 	}
 	speakers, err := ReadSpeakers(r.Mod, r.Dir, SpeakersFile, src, view.Draft)

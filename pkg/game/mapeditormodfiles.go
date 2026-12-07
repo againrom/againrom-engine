@@ -111,11 +111,11 @@ func (s *mapInspectionEdits) filesFields() []ui.InspectionField {
 	if !s.modPageHolds() {
 		return nil
 	}
-	d := s.workspace.Project
-	if d == nil {
-		d = x.mod.document()
-	}
 	line := x.pageLine
+	d, err := s.projectOrOpen()
+	if err != nil {
+		return []ui.InspectionField{line("error", "", err.Error())}
+	}
 	held := s.heldInstallFiles(d)
 	filter := workspaceText(filesFilterKey, x.word("editor.files.filter"), x.filesFilter)
 	filter.Meaning = x.word("editor.files.filter.hint")

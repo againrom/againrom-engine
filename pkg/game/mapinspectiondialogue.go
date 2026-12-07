@@ -166,9 +166,9 @@ func (s *mapInspectionEdits) DialogueVoices() []string {
 	if x == nil || x.mod == nil {
 		return nil
 	}
-	d := x.mod.document()
-	if s.workspace != nil && s.workspace.Project != nil {
-		d = s.workspace.Project
+	d, err := s.projectOrOpen()
+	if err != nil {
+		return nil
 	}
 	seen := map[string]bool{}
 	var out []string

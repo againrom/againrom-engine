@@ -535,7 +535,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		}
 	}
 	if len(missions) > 0 {
-		if err := x.checkMissionSet(missions, townsView(files)); err != nil {
+		if err := x.checkMissionSet(missions, projectView(nil, files)); err != nil {
 			return "", err
 		}
 	}
@@ -591,7 +591,9 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	s.joinMod()
 	whole = nil
 	x.mod.selected = m.RowID()
-	s.workspace.Project = x.mod.document()
+	if s.workspace.Project, err = x.mod.document(); err != nil {
+		return "", err
+	}
 	// The files imported under assets and files stay in the project, so an
 	// undo past this save takes them out of the folder at the next one.
 	for name, b := range files {

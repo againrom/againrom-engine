@@ -42,8 +42,8 @@ func seedProject(t *testing.T, x *MapInspector, s *mapInspectionEdits, files map
 	if err := s.prepareWorkspace(); err != nil {
 		t.Fatal(err)
 	}
-	if s.workspace.Project == nil {
-		s.workspace.Project = x.mod.document()
+	if err := s.workspace.openProject(x.mod); err != nil {
+		t.Fatal(err)
 	}
 	for name, text := range files {
 		s.workspace.Project.Files[name] = []byte(text)

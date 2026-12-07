@@ -47,7 +47,8 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 	if err := s.unchangedModSource(); err != nil {
 		return err
 	}
-	if s.workspace.Project == nil || s.workspace.Project.Selected < 0 {
+	// Only an open map that no row names is refused.
+	if s.workspace.Project == nil || s.model != nil && s.workspace.Project.Selected < 0 {
 		return errors.New(x.word("editor.mod.err.addmap"))
 	}
 	if s.Dirty() {

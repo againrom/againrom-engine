@@ -56,9 +56,9 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 	if !s.modPageHolds() {
 		return nil
 	}
-	project := s.workspace.Project
-	if project == nil {
-		project = x.mod.document()
+	project, err := s.projectOrOpen()
+	if err != nil {
+		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
 	}
 	held, err := s.heldRows(project, nil, mod.SpeakersFile)
 	if err != nil {
@@ -303,12 +303,15 @@ func (s *mapInspectionEdits) speakerUses(w *editorWorkspaceState, id int32) []st
 			if _, removed := w.Project.Files[rel]; removed {
 				continue
 			}
-			if b, err := modDataFile(m.dir, rel); err == nil {
-				if strings.HasSuffix(namefold.ModTree(rel), ".txt") {
-					scan(rel, b)
-				} else {
-					scanFile(rel, b)
-				}
+			b, err := modDataFile(m.dir, rel)
+			if err != nil {
+				uses = append(uses, rel)
+				continue
+			}
+			if strings.HasSuffix(namefold.ModTree(rel), ".txt") {
+				scan(rel, b)
+			} else {
+				scanFile(rel, b)
 			}
 		}
 	}

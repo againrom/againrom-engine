@@ -107,9 +107,9 @@ func (s *mapInspectionEdits) companionsFields() []ui.InspectionField {
 	if !s.modPageHolds() {
 		return nil
 	}
-	project := s.workspace.Project
-	if project == nil {
-		project = x.mod.document()
+	project, err := s.projectOrOpen()
+	if err != nil {
+		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
 	}
 	held, err := s.heldRows(project, nil, mod.CompanionsFile)
 	if err != nil {

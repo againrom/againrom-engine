@@ -355,16 +355,19 @@ func (s *mapInspectionEdits) groupPainters(g int) []string {
 	for _, e := range s.modMaps() {
 		for _, rel := range e.Files {
 			var m *alm.Map
+			unread := false
 			if own != "" && namefold.ModTree(rel) == own && s.model != nil {
 				m, _ = s.model.Map()
 			} else {
 				b, drafted := view.Draft(rel)
+				var err error
 				if !drafted {
-					b, _ = modDataFile(s.inspector.mod.dir, rel)
+					b, err = modDataFile(s.inspector.mod.dir, rel)
 				}
+				unread = err != nil
 				m, _ = alm.Open(b)
 			}
-			if paints(m) {
+			if unread || paints(m) {
 				out = append(out, rel)
 				break
 			}
@@ -406,8 +409,8 @@ type kindFiles struct {
 func (s *mapInspectionEdits) editKind(edit func(k kindFiles) error) (*ui.InspectionDocument, error) {
 	m := s.inspector.mod
 	return s.changeWorkspace(func(w *editorWorkspaceState) error {
-		if w.Project == nil {
-			w.Project = m.document()
+		if err := w.openProject(m); err != nil {
+			return err
 		}
 		return edit(kindFiles{s: s, w: w})
 	})
@@ -435,7 +438,10 @@ func (s *mapInspectionEdits) heldRows(d *editorModDocument, text rowText, rels .
 func (x *MapInspector) heldRows(d *editorModDocument, text rowText, rels ...string) (mod.Data, error) {
 	m := x.mod
 	if d == nil {
-		d = m.document()
+		var err error
+		if d, err = m.document(); err != nil {
+			return mod.Data{}, err
+		}
 	}
 	r, err := m.dataReader(x.pageLanguage(), projectView(nil, d.Files).Draft)
 	if err != nil {

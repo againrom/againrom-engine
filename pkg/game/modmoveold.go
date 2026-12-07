@@ -196,7 +196,10 @@ func (s *mapInspectionEdits) reloadMoved(dir string, plan oldPathPlan) error {
 	}
 	s.joinMod()
 	x.mod.selected = selected
-	s.workspace.Project = x.mod.document()
+	var err error
+	if s.workspace.Project, err = x.mod.document(); err != nil {
+		return err
+	}
 	s.workspace.Project.Selected, s.workspace.Project.Loose = -1, loose
 	for i, entry := range x.mod.missions.Missions {
 		if entry.RowID() == selected {

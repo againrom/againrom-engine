@@ -172,11 +172,16 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 	x := s.inspector
 	if s.workspace != nil {
 		if s.workspace.Project == nil && x.mod != nil {
-			s.workspace = cloneWorkspace(s.workspace)
-			s.bindWorkspaceMod(s.workspace, s.source)
+			bound := cloneWorkspace(s.workspace)
+			if err := s.bindWorkspaceMod(bound, s.source); err != nil {
+				return err
+			}
 			var saved editorWorkspaceState
 			decodeWorkspace(s.savedWorkspace, &saved)
-			s.bindWorkspaceMod(&saved, s.source)
+			if err := s.bindWorkspaceMod(&saved, s.source); err != nil {
+				return err
+			}
+			s.workspace = bound
 			s.savedWorkspace = workspaceBytes(&saved)
 			s.syncModDocument(s.workspace, saved.Pages, saved.Labels, false)
 			s.workspaceImage = workspaceBytes(s.workspace)
@@ -184,7 +189,9 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 				for i := range history {
 					if history[i].workspace != nil && history[i].workspace.Project == nil {
 						history[i].workspace = cloneWorkspace(history[i].workspace)
-						s.bindWorkspaceMod(history[i].workspace, history[i].source)
+						if err := s.bindWorkspaceMod(history[i].workspace, history[i].source); err != nil {
+							return err
+						}
 						s.syncModDocument(history[i].workspace, saved.Pages, saved.Labels, false)
 					}
 				}
@@ -199,7 +206,9 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 		if s.inspector.mod == nil {
 			w.Package.ID, w.Package.Title = "", ""
 		}
-		s.bindWorkspaceMod(w, "")
+		if err := s.bindWorkspaceMod(w, ""); err != nil {
+			return err
+		}
 		w.Package.Manifest.ID, w.Package.Manifest.Title = w.Package.ID, w.Package.Title
 		s.workspace, s.workspaceImage = w, workspaceBytes(w)
 		s.savedWorkspace = s.workspaceImage
@@ -219,7 +228,9 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 			}
 		}
 	}
-	s.bindWorkspaceMod(w, s.source)
+	if err := s.bindWorkspaceMod(w, s.source); err != nil {
+		return err
+	}
 	if w.Package.Number == 0 {
 		s.defaultGuestRoute(&w.Package)
 	}
@@ -236,12 +247,14 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 	return nil
 }
 
-func (s *mapInspectionEdits) bindWorkspaceMod(w *editorWorkspaceState, source string) {
+func (s *mapInspectionEdits) bindWorkspaceMod(w *editorWorkspaceState, source string) error {
 	m := s.inspector.mod
 	if m == nil || w.Project != nil {
-		return
+		return nil
 	}
-	w.Project = m.document()
+	if err := w.openProject(m); err != nil {
+		return err
+	}
 	w.Project.Selected = -1
 	w.Package.ID, w.Package.Title = m.id, m.title
 	w.Package.Manifest, _ = mod.ParseManifest(m.manifest)
@@ -259,6 +272,7 @@ func (s *mapInspectionEdits) bindWorkspaceMod(w *editorWorkspaceState, source st
 			w.Project.Loose = filepath.ToSlash(rel)
 		}
 	}
+	return nil
 }
 
 // liveLabels is the labels whose registers are still variables: a register a
@@ -578,7 +592,7 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 	if r, ok := pageScope(scope); ok {
 		return r.set(s, scope, key, value)
 	}
-	if s.model == nil && (scope != "package" || !isManifestField(key) && !campaignFieldKey(key) && key != "source" && key != "map" && key != "makemission" && key != "makerow" && key != "addmaps" && key != "save" && key != modMoveOldKey && key != "output" && key != "folder" && key != "newmod" && key != "closemod" && key != "unpack" && key != "unpack-replace" && !isMissionTextKey(key) && !isModAssetKey(key)) {
+	if s.model == nil && (scope != "package" || !isManifestField(key) && !campaignFieldKey(key) && key != "source" && key != "map" && key != "makemission" && key != "makerow" && key != "addmaps" && key != "save" && key != modMoveOldKey && key != "output" && key != "folder" && key != "newmod" && key != "closemod" && key != "unpack" && key != "unpack-replace" && key != "publish" && key != "publish-save" && key != "publish-replace" && !isMissionTextKey(key) && !isModAssetKey(key)) {
 		if scope != "package" || !opensMod(scope, key, value) {
 			return nil, errors.New(s.inspector.word("editor.mod.nomap"))
 		}

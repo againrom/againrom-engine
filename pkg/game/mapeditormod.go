@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -57,7 +56,8 @@ func (d *editorModDocument) ownMap() string {
 	return ""
 }
 
-func (m *editorMod) document() *editorModDocument {
+// document is the project of the mod on disk; an unreadable file refuses it.
+func (m *editorMod) document() (*editorModDocument, error) {
 	d := &editorModDocument{Source: bytes.Clone(m.source), Manifest: bytes.Clone(m.manifest), Files: map[string][]byte{}}
 	for i, mission := range m.missions.Missions {
 		d.Original = append(d.Original, mod.CloneMission(mission))
@@ -66,11 +66,17 @@ func (m *editorMod) document() *editorModDocument {
 			d.Selected = i
 		}
 	}
-	if src, err := modDataFile(m.dir, mod.TownsFile); err == nil && src != nil {
-		if records, offers, err := mod.ParseTowns(m.id, mod.TownsFile, src); err == nil {
-			d.TownsSource, d.TownsOriginal, d.Towns = src, offers, cloneOffers(offers)
-			d.TownRecordsOriginal, d.TownRecords = records, cloneTownRecords(records)
+	src, err := modDataFile(m.dir, mod.TownsFile)
+	if err != nil {
+		return nil, err
+	}
+	if src != nil {
+		records, offers, err := mod.ParseTowns(m.id, mod.TownsFile, src)
+		if err != nil {
+			return nil, err
 		}
+		d.TownsSource, d.TownsOriginal, d.Towns = src, offers, cloneOffers(offers)
+		d.TownRecordsOriginal, d.TownRecords = records, cloneTownRecords(records)
 	}
 	// The project holds the files of each held kind whole: the folder files
 	// among them, the item sprites and the install files with the terrain
@@ -80,29 +86,62 @@ func (m *editorMod) document() *editorModDocument {
 			continue
 		}
 		for _, rel := range k.DraftNames() {
-			if src, err := modDataFile(m.dir, rel); err == nil && src != nil {
+			src, err := modDataFile(m.dir, rel)
+			if err != nil {
+				return nil, err
+			}
+			if src != nil {
 				d.Files[rel] = src
 			}
 		}
 		for _, rel := range m.files {
 			if k.DraftFolderFile(rel) {
-				if data, err := os.ReadFile(filepath.Join(m.dir, filepath.FromSlash(rel))); err == nil {
+				data, err := modDataFile(m.dir, rel)
+				if err != nil {
+					return nil, err
+				}
+				if data != nil {
 					d.Files[k.DraftFolderName(rel)] = data
 				}
 			}
 		}
 	}
-	if src, err := m.speakersFile(); err == nil {
-		if records, err := mod.ReadSpeakers(m.id, m.dir, mod.SpeakersFile, src, nil); err == nil {
-			d.Files[mod.SpeakersFile] = bytes.Clone(src)
-			for _, r := range records.Speakers {
-				if r.Picture != "" {
-					d.Files[r.Picture] = bytes.Clone(r.PictureBytes)
-				}
-			}
+	src, err = m.speakersFile()
+	if err != nil {
+		return nil, err
+	}
+	records, err := mod.ReadSpeakers(m.id, m.dir, mod.SpeakersFile, src, nil)
+	if err != nil {
+		return nil, err
+	}
+	d.Files[mod.SpeakersFile] = bytes.Clone(src)
+	for _, r := range records.Speakers {
+		if r.Picture != "" {
+			d.Files[r.Picture] = bytes.Clone(r.PictureBytes)
 		}
 	}
-	return d
+	return d, nil
+}
+
+// openProject gives w the project of m when w holds none.
+func (w *editorWorkspaceState) openProject(m *editorMod) error {
+	if w.Project != nil {
+		return nil
+	}
+	d, err := m.document()
+	if err != nil {
+		return err
+	}
+	w.Project = d
+	return nil
+}
+
+// projectOrOpen is the project held, or the open mod's when none is.
+func (s *mapInspectionEdits) projectOrOpen() (*editorModDocument, error) {
+	if d := s.project0(); d != nil {
+		return d, nil
+	}
+	return s.inspector.mod.document()
 }
 
 func (d *editorModDocument) clone() *editorModDocument {
@@ -379,30 +418,15 @@ func (s *mapInspectionEdits) rebaseHistory(c mod.LayoutChange, from, to string) 
 
 // draftView is the open project over the mod's files: the names it holds and
 // the drafts as written, where a nil draft is a deletion, folded as the mod
-// tree matches names. A view over no drafted map may still hold the towns
-// file a save writes.
+// tree matches names.
 type draftView struct {
-	names        []string
-	drafts       map[string][]byte
-	folded       map[string]string
-	towns        []byte
-	townsDrafted bool
-}
-
-// townsView is a view of no drafted map that holds the towns file among
-// files, when files holds one.
-func townsView(files map[string][]byte) draftView {
-	src, ok := files[mod.TownsFile]
-	return draftView{towns: src, townsDrafted: ok}
+	names  []string
+	drafts map[string][]byte
+	folded map[string]string
 }
 
 // Towns is the drafted towns file and whether the project drafts it.
-func (v draftView) Towns() ([]byte, bool) {
-	if src, ok := v.Draft(mod.TownsFile); ok {
-		return src, true
-	}
-	return v.towns, v.townsDrafted
-}
+func (v draftView) Towns() ([]byte, bool) { return v.Draft(mod.TownsFile) }
 
 // Draft is the draft of the file rel names, matched as the mod tree matches
 // names, and whether the project drafts it; nil bytes take the file out.

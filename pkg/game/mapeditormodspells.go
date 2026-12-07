@@ -97,9 +97,9 @@ func (s *mapInspectionEdits) spellsFields() []ui.InspectionField {
 	if !s.modPageHolds() {
 		return nil
 	}
-	project := s.workspace.Project
-	if project == nil {
-		project = x.mod.document()
+	project, err := s.projectOrOpen()
+	if err != nil {
+		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
 	}
 	read, err := s.heldRows(project, nil, mod.SpellsFile)
 	if err != nil {
@@ -419,9 +419,9 @@ func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocume
 	g := mapload.SpellGameOf(base)
 	catalog := rules.SpellCatalog()
 	gone := x.modGone("editor.spells.err.gone", value)
-	project := s.workspace.Project
-	if project == nil {
-		project = x.mod.document()
+	project, err := s.projectOrOpen()
+	if err != nil {
+		return nil, err
 	}
 	read, err := s.heldRows(project, nil, mod.SpellsFile)
 	if err != nil {

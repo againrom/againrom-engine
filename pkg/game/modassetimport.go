@@ -273,8 +273,8 @@ func (s *mapInspectionEdits) importModFiles(files []modDraftFile, replace bool, 
 	}
 	m := s.inspector.mod
 	d, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
-		if w.Project == nil {
-			w.Project = m.document()
+		if err := w.openProject(m); err != nil {
+			return err
 		}
 		for i, f := range files {
 			w.Project.Files[rels[i]] = bytes.Clone(f.data)

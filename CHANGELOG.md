@@ -43,6 +43,7 @@ modder or developer can notice gets no entry.
 - [BASE] Apply of an interactive dialogue keeps other-language hero variants, a moved map takes its dialogue folder along, and a speaker named in a dialogue or a map text cannot be removed.
 - [BASE] Renaming a character on a Russian install no longer writes Cyrillic into the English strings, the Spells page reads "@setting" values, a BOM file's first record can be reordered, and a one-language title edit leaves the other language alone.
 - [BASE] Test Play with a chosen party on a campaign, replacing or by-file-name mission keeps the open mod's data, texts and dialogues.
+- [BASE] Save no longer refuses a mod whose other missions' maps are unsaved drafts, Publish works for a mod opened with no map, undoing past a save that created terrain or speakers clears them from the live context, and an unreadable mod file refuses the editor's project instead of being read as empty.
 
 ## 0.167.0
 

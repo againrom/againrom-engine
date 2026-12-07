@@ -26,9 +26,9 @@ func packageField(s *mapInspectionEdits, key string) (ui.InspectionField, bool) 
 // heldKeys is every text key of the open project.
 func heldKeys(t *testing.T, s *mapInspectionEdits) []string {
 	t.Helper()
-	d := s.workspace.Project
-	if d == nil {
-		d = s.inspector.mod.document()
+	d, err := s.projectOrOpen()
+	if err != nil {
+		t.Fatal(err)
 	}
 	sets, err := heldTexts(s, d)
 	if err != nil {

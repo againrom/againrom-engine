@@ -62,7 +62,14 @@ func readsDraftedKindRow(t *testing.T, k mod.DataKind, rel string, all []string)
 		t.Fatal(err)
 	}
 	m := &editorMod{id: "m", dir: dir, files: []string{rel}}
-	if got := m.document().Files[rel]; k.Draft.Held && string(got) != "folder" {
+	doc, err := m.document()
+	if err != nil && rel != mod.SpeakersFile {
+		t.Fatal(err)
+	}
+	if doc == nil {
+		return
+	}
+	if got := doc.Files[rel]; k.Draft.Held && string(got) != "folder" {
 		t.Errorf("the load holds %q of %s", got, rel)
 	}
 

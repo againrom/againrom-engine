@@ -313,8 +313,8 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 		return 0, s.inspector.libraryRefusal(err)
 	}
 	_, err = s.changeWorkspace(func(w *editorWorkspaceState) error {
-		if w.Project == nil {
-			w.Project = m.document()
+		if err := w.openProject(m); err != nil {
+			return err
 		}
 		w.Project.Files[mod.SpeakersFile] = src
 		w.Project.Files[rec.Picture] = bytes.Clone(pic)
