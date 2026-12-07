@@ -1,5 +1,7 @@
 package sim
 
+import "sort"
+
 // THE PER-ACTOR GUARD ARM: what one actor decides on its own tick when
 // nothing above it is deciding for it, and what a patroller runs before it
 // takes another step.
@@ -32,8 +34,7 @@ package sim
 // every candidate with candidateCost and takes the minimum, over the actor's
 // SIGHT rather than over a block, and caps the pick at reach.
 //
-// ASCENDING ENTITY ID IS OURS: the order every other candidate walk in this
-// package uses.
+// ASCENDING ENTITY ID IS OURS in the first game; the second ring-scans.
 //
 // THE FILTER IS DIPLOMACY, PRESENCE AND, IN THE FIRST GAME, LIFE.
 // actorCandidates' live-first parking is the ACQUISITION's rule and is not
@@ -57,7 +58,43 @@ func (w *World) postCandidates(i int, post cell) []int {
 			return !(living && c.InLife(LifeDecaying)) && post.chebyshevTo(cellOf(c)) <= radius
 		},
 	})
+	if w.game.postRingOrder {
+		sort.SliceStable(out, func(a, b int) bool {
+			return postRingRankOf(post, cellOf(&w.entities[out[a]])).before(postRingRankOf(post, cellOf(&w.entities[out[b]])))
+		})
+	}
 	return out
+}
+
+type postRingRank struct {
+	k, j int64
+	slot uint8
+}
+
+func (r postRingRank) before(o postRingRank) bool {
+	if r.k != o.k {
+		return r.k < o.k
+	}
+	if r.j != o.j {
+		return r.j < o.j
+	}
+	return r.slot < o.slot
+}
+
+func postRingRankOf(post, c cell) postRingRank {
+	dx, dy := int64(c.x)-int64(post.x), int64(c.y)-int64(post.y)
+	k := post.chebyshevTo(c)
+	switch {
+	case k == 0:
+		return postRingRank{}
+	case dy == k:
+		return postRingRank{k, dx, 0}
+	case dy == -k:
+		return postRingRank{k, dx, 1}
+	case dx == k:
+		return postRingRank{k, dy, 2}
+	}
+	return postRingRank{k, dy, 3}
 }
 
 // postRefused reports whether the block scan names a candidate the engage

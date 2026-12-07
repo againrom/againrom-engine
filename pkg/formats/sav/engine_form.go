@@ -326,7 +326,8 @@ const (
 	commandRange    = 0x14
 	commandDetector = 0x71
 	// commandCell is the cell a cast at a cell aims at.
-	commandCell = 0x3c
+	commandCell     = 0x3c
+	commandCellMove = 0xb0
 )
 
 // commandSlots are the seven reference slots the original's LOAD resolves
@@ -343,6 +344,7 @@ type CommandStrike struct {
 	Away    uint16
 	// AreaHits is the area-hit counter +0xac.
 	AreaHits int32
+	CellMove uint16
 }
 
 // readCommandStrike is b's blow record and stamp; false for a block that is
@@ -353,7 +355,7 @@ func readCommandStrike(b []byte) (CommandStrike, bool) {
 	}
 	return CommandStrike{
 		Stamp: u16(b, 0x16), Striker: u32(b, 0x94), Clock: u32(b, 0x98), Away: u16(b, 0x9c),
-		AreaHits: int32(u32(b, 0xac)),
+		AreaHits: int32(u32(b, 0xac)), CellMove: u16(b, commandCellMove),
 	}, true
 }
 
@@ -441,6 +443,7 @@ func (k CommandKeep) write(fresh []byte) []byte {
 		put16(out, 0x9c, k.Away)
 	}
 	put32(out, 0xac, uint32(k.AreaHits))
+	put16(out, commandCellMove, k.CellMove)
 	return out
 }
 

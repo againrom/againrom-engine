@@ -171,7 +171,10 @@ type gameProfile struct {
 	fleeBlockRadius int64
 	// fleeTeleports: a unit that books Teleport and can pay it casts it
 	// to flee or back off, and walks otherwise (R2-ENGINE-1418).
-	fleeTeleports bool
+	fleeTeleports   bool
+	postRingOrder   bool
+	groupDetect     detectMeasure
+	cellMoveRetries bool
 	// fleesUnderStone: a unit under Stone Curse still takes the flee test and
 	// stores its walk, which holds until the curse ends (R2-ENGINE-2872).
 	fleesUnderStone bool
@@ -420,6 +423,9 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		fleeSightExtra:             5,
 		fleeBlockRadius:            5,
 		fleeTeleports:              true,
+		postRingOrder:              true,
+		groupDetect:                detectEdge,
+		cellMoveRetries:            true,
 		fleesUnderStone:            true,
 		keepsSuppressedAcquirer:    true,
 		noHealArmReach:             true,

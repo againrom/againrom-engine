@@ -54,6 +54,7 @@ var formWrappers []formWrapper
 
 func init() {
 	formWrappers = []formWrapper{
+		{cellMoveWordFormVersion, "CMW1", trailerSpan32, baseOlder, (*World).unmarshalCellMoveWords},
 		{actorCastFormVersion, "ACF1", trailerSpan32, baseOlder, (*World).unmarshalActorCasts},
 		{rom2MissionSaveFormVersion, "R2M1", trailerSpan32, baseOlder, (*World).unmarshalROM2MissionSave},
 		{widePlayersFormVersion, "WPL1", trailerSpan32, baseOlder, (*World).unmarshalWidePlayers},

@@ -367,7 +367,7 @@ func (w *World) groupCandidates(g aiGroup, consume bool) []int {
 		traversal: w.game.worldListSweep,
 		keep: func(ci int, c *Entity) bool {
 			return w.sightShows(stamp, cellOf(c)) &&
-				w.perceives(perception{purpose: perceiveGroup, members: g.members, target: ci})
+				w.perceives(perception{purpose: perceiveGroup, members: g.members, target: ci, detect: w.game.groupDetect})
 		},
 		dead: func(_ int, c *Entity) bool { return c.InLife(LifeDecaying) },
 	})

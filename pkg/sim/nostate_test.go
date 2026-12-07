@@ -379,6 +379,7 @@ var nstPinned = []struct {
 		// section.
 		{"deadRank", "uint32"},
 		{"AreaHitCount", "int32"},
+		{"CellMoveWord", "uint16"},
 	}},
 	{"RetreatContinuation", reflect.TypeOf(RetreatContinuation{}), []nstField{
 		{"Known", "bool"}, {"Pending", "bool"}, {"Failure", "bool"}, {"Complete", "bool"},

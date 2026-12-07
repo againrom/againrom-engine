@@ -123,6 +123,7 @@ type LoadedStrike struct {
 	Clock            uint32
 	Away             uint16
 	AreaHits         int32
+	CellMove         uint16
 }
 
 // ImportLoadedStrikes writes each row into its member's order. A missing
@@ -138,7 +139,14 @@ func (w *World) ImportLoadedStrikes(rows []LoadedStrike) error {
 			}
 			w.entities[i].AreaHitCount = r.AreaHits
 		}
-		blow := r != (LoadedStrike{Entity: r.Entity, Stamp: r.Stamp, AreaHits: r.AreaHits})
+		if r.CellMove != 0 {
+			i := indexOfEntity(w.entities, r.Entity)
+			if i < 0 {
+				return fmt.Errorf("sim: loaded strike names an actor the World does not hold")
+			}
+			w.entities[i].CellMoveWord = r.CellMove
+		}
+		blow := r != (LoadedStrike{Entity: r.Entity, Stamp: r.Stamp, AreaHits: r.AreaHits, CellMove: r.CellMove})
 		if !blow && r.Stamp == unstampedCommand {
 			continue
 		}

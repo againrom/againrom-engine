@@ -1658,7 +1658,7 @@ func (w *World) tailCapacity(body int) int {
 // wider game's Players past the first game's width outermost. Hash digests
 // these bytes.
 func (w *World) encodeInto(b []byte) []byte {
-	return w.appendActorCasts(w.appendROM2MissionSave(w.appendWidePlayers(w.appendCorpseDecayed(w.appendOutposts(w.appendWalkRefresh(w.appendScriptGlobals(w.appendStructureOwners(w.appendWideRegisters(w.appendAreaHitCounts(w.appendBeyondBooks(w.appendActorKinds(w.appendDeadRanks(w.appendPurses(w.appendVictimKinds(w.appendBuildingCasters(w.appendDeathItems(w.appendExtendedScript(w.appendRewardMarks(w.appendSummonKeys(w.appendTokenRows(w.appendScriptSlots(w.appendRuntimeIDs(w.appendPassiveBodies(w.encodePlayInto(b)))))))))))))))))))))))))
+	return w.appendCellMoveWords(w.appendActorCasts(w.appendROM2MissionSave(w.appendWidePlayers(w.appendCorpseDecayed(w.appendOutposts(w.appendWalkRefresh(w.appendScriptGlobals(w.appendStructureOwners(w.appendWideRegisters(w.appendAreaHitCounts(w.appendBeyondBooks(w.appendActorKinds(w.appendDeadRanks(w.appendPurses(w.appendVictimKinds(w.appendBuildingCasters(w.appendDeathItems(w.appendExtendedScript(w.appendRewardMarks(w.appendSummonKeys(w.appendTokenRows(w.appendScriptSlots(w.appendRuntimeIDs(w.appendPassiveBodies(w.encodePlayInto(b))))))))))))))))))))))))))
 }
 
 func (w *World) appendCorpseDecayed(b []byte) []byte {

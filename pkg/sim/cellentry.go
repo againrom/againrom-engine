@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"againrom/pkg/scriptprofile"
@@ -56,7 +57,7 @@ func (w *World) requestCellCast(i int, cx, cy int32) {
 	if !ok {
 		return
 	}
-	if cellEventBodies[w.game.cellEvent].entry(w, e, cx, cy, b) {
+	if cellEventBodies[w.game.cellEvent].entry(w, i, b) {
 		return
 	}
 	if b[0] == 0 || b[0] == 26 {
@@ -115,7 +116,7 @@ const (
 // entry, queue it at a step's centre, recognise its pending record, and
 // repair an older save's tail.
 type cellEventBody struct {
-	entry     func(w *World, e Entity, cx, cy int32, b [cellTailLen]byte) bool
+	entry     func(w *World, i int, b [cellTailLen]byte) bool
 	centred   func(w *World, i int)
 	relocates func(w *World, c scriptCast) bool
 	repair    func(w *World)
@@ -124,7 +125,7 @@ type cellEventBody struct {
 // cellEventBodies holds the body each cellEventRule runs.
 var cellEventBodies = [...]cellEventBody{
 	cellEventIgnored: {
-		entry:     func(*World, Entity, int32, int32, [cellTailLen]byte) bool { return false },
+		entry:     func(*World, int, [cellTailLen]byte) bool { return false },
 		centred:   func(*World, int) {},
 		relocates: func(*World, scriptCast) bool { return false },
 		repair:    func(*World) {},
@@ -134,8 +135,14 @@ var cellEventBodies = [...]cellEventBody{
 	// bytes 4 and 5 (R2-ENGINE-1778, MOVE-129). Air units stay outside both,
 	// as on entry.
 	cellEventRelocating: {
-		entry: func(w *World, e Entity, cx, cy int32, b [cellTailLen]byte) bool {
-			return b[0] == w.cellMoveEvent()
+		entry: func(w *World, i int, b [cellTailLen]byte) bool {
+			if b[0] != w.cellMoveEvent() {
+				return false
+			}
+			if w.game.cellMoveRetries {
+				w.entities[i].CellMoveWord = uint16(b[5])<<8 | uint16(b[4])
+			}
+			return true
 		},
 		centred: func(w *World, i int) {
 			e := w.entities[i]
@@ -185,10 +192,31 @@ func (w *World) finishCellMove(i int, x, y int32, obs *castObs) bool {
 	if !w.relocateActor(i, x, y, obs) {
 		return false
 	}
+	w.entities[i].CellMoveWord = 0
 	if r := w.game.cellMoveStand; r.state != 0 {
 		w.standScriptedUnit(i, r.state, r.destination)
 	}
 	return true
+}
+
+func (w *World) retryCellMoves() {
+	if !w.game.cellMoveRetries {
+		return
+	}
+	for i := range w.entities {
+		e := &w.entities[i]
+		if e.CellMoveWord == 0 || !e.Alive() || e.OffMap || !arrived(*e) || e.HasAttackTarget || e.HasPendingAttackTarget || w.cellMovePending(e.ID) || w.motionActive(e.ID) {
+			continue
+		}
+		word := e.CellMoveWord
+		e.CellMoveWord = 0
+		w.casts = append(w.casts, scriptCast{FromX: uint8(e.X), FromY: uint8(e.Y), ToX: uint8(word), ToY: uint8(word >> 8),
+			Spell: w.cellMoveEvent(), Target: e.ID, AtUnit: true})
+	}
+}
+
+func (w *World) cellMovePending(id EntityID) bool {
+	return slices.ContainsFunc(w.casts, func(c scriptCast) bool { return c.Target == id && w.relocatesOnCellEvent(c) })
 }
 
 // teleportCellOccupants moves every living on-map unit covering (srcX, srcY)

@@ -29,6 +29,7 @@ modder or developer can notice gets no entry.
 - [ROM1] After a won mission whose next mission has no place on the world map, the party now arrives at the town instead of the next mission opening at once.
 - [BASE] A character carrying less than nothing now shows its Weight as the original does, with a minus sign on each number, for example 0.-5 instead of -0.5.
 - [ROM1] A Ghost raised by Control Spirit from the first unit's body keeps its health, and the save of that mission loads.
+- [ROM2] a guard now engages the first hostile in the original's ring order around its post, group acquisition detects an invisible target by footprint-edge distance, and a unit refused by a cell-move teleport is tried once more when idle.
 
 ### For map makers and modders
 

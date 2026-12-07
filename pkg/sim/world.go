@@ -802,6 +802,8 @@ type Entity struct {
 	// AreaHitCount is the second game's signed command +0xac area-hit counter
 	// (R2-ENGINE-981). Zero in the first game.
 	AreaHitCount int32
+
+	CellMoveWord uint16
 }
 
 // Guard is the constructor/felled default. Patrol, Defend, Follow and

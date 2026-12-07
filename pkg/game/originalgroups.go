@@ -111,7 +111,7 @@ func applyOriginalGroups(ms *Mission, dead []sav.DeadActor, report *OriginalSave
 			k, n := a.CommandStrike, a.CommandNotice
 			row := sim.LoadedStrike{Entity: id, Attacker: targets[k.Striker], Struck: k.Striker != 0, Stamp: k.Stamp,
 				Alarm: n[0], Notice: binary.LittleEndian.Uint16(n[4:]), Scans: n[6], Clock: k.Clock, Away: k.Away,
-				AreaHits: k.AreaHits}
+				AreaHits: k.AreaHits, CellMove: k.CellMove}
 			if row.Attacker == id {
 				row.Attacker = 0
 			}

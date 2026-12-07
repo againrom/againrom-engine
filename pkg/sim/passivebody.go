@@ -92,6 +92,7 @@ func passiveItemForm(item ItemInstance) bool {
 func passiveEntity(e Entity) Entity {
 	e.attackNotice = attackNotice{}
 	e.AreaHitCount = 0
+	e.CellMoveWord = 0
 	// A removed body is off the dead list, as the LOAD that rebuilds it leaves it.
 	e.deadRank = 0
 	e.NativeBasis = NativeActorBasis{}

@@ -34,6 +34,7 @@ package sim
 // Group order zero delegates to these actor states rather than deciding twice.
 func (w *World) actorPass() {
 	activity := w.rom2ActivityMask()
+	w.retryCellMoves()
 	for i := range w.entities {
 		if !activity.actorActive(&w.entities[i]) {
 			continue
