@@ -43,6 +43,10 @@ const (
 	parasLF
 	// parasCRLF splits at every "\n" after "\r\n" became "\n".
 	parasCRLF
+	// parasCRLFOnly splits at every "\r\n" and nothing else: a lone "\n" or
+	// "\r" stays in the text, a blank piece is kept, and a trailing "\r\n"
+	// opens no further piece.
+	parasCRLFOnly
 	// parasOriginal splits at "\r\n", trims each paragraph and keeps one with a
 	// bare "\r" in it whole.
 	parasOriginal
@@ -107,8 +111,6 @@ type lineRule struct {
 	// SkipHead and SkipLead drop break bytes from the start of a paragraph and
 	// from the start of every line after a cut.
 	SkipHead, SkipLead bool
-	// SkipBlank drops a paragraph with nothing in it; otherwise it is an empty line.
-	SkipBlank bool
 	// EmptyLine answers a text with no line by one empty line.
 	EmptyLine bool
 	// NeedWidth makes a width of no pixels or less no room at all.
@@ -184,9 +186,12 @@ var (
 	// shopTipRule: shop tips, objectives and the like, a word never cut.
 	shopTipRule = lineRule{Breaks: " ", Paras: parasCRLF, Collapse: collapseFields, Overflow: overflowKeep,
 		Edge: true, SkipHead: true, SkipLead: true}
-	// documentRule: the same, a blank paragraph dropped.
-	documentRule = lineRule{Breaks: " ", Paras: parasCRLF, Collapse: collapseFields, Overflow: overflowKeep,
-		Edge: true, SkipHead: true, SkipLead: true, SkipBlank: true}
+	// documentRule: the documents panel's own rule. Pieces end at CRLF only (a
+	// lone LF or CR is data, so a bare CR cannot stall the walk), a blank piece
+	// is an empty line, white space is not collapsed, a line measuring exactly
+	// the width breaks and a word wider than the width stays whole.
+	documentRule = lineRule{Breaks: " ", Paras: parasCRLFOnly, Overflow: overflowKeep,
+		Strict: true, Edge: true, SkipHead: true, SkipLead: true}
 	// gameMenuRule: counted in characters.
 	gameMenuRule = lineRule{Unit: unitRune, Breaks: " ", Collapse: collapseFields, Overflow: overflowKeep,
 		Edge: true, SkipHead: true, SkipLead: true}
@@ -338,6 +343,18 @@ func (r lineRule) paragraphs(txt string, rawFirst bool) []breakPara {
 			at += len(part) + 1
 		}
 		return out
+	case parasCRLFOnly:
+		var out []breakPara
+		for at := 0; at < len(txt); {
+			end := strings.Index(txt[at:], "\r\n")
+			if end < 0 {
+				out = append(out, breakPara{text: txt[at:], at: at})
+				break
+			}
+			out = append(out, breakPara{text: txt[at : at+end], at: at})
+			at += end + 2
+		}
+		return out
 	case parasOriginal:
 		var out []breakPara
 		for rest := txt; rest != ""; {
@@ -416,9 +433,6 @@ func (r lineRule) paragraph(box lineBox, p breakPara, gated bool, runs []inkRun,
 		}
 	}
 	if t == "" && r.Paras != parasNone {
-		if r.SkipBlank {
-			return nil
-		}
 		return []brokenLine{single("", false)}
 	}
 	sc := scan{r: r, box: box, t: t, hyph: hyph, virtual: virtual, raw: raw}
@@ -426,6 +440,10 @@ func (r lineRule) paragraph(box lineBox, p breakPara, gated bool, runs []inkRun,
 		sc.bounds = ends
 	}
 	spans := sc.run()
+	if len(spans) == 0 && r.Paras != parasNone {
+		// A piece of break bytes alone is one empty line.
+		return []brokenLine{single("", false)}
+	}
 	out := make([]brokenLine, len(spans))
 	for i, sp := range spans {
 		l := brokenLine{Indent: sp.indent, First: sp.first, Closed: sp.closed, Last: sp.last, From: p.at + sp.a, To: p.at + sp.b}
@@ -698,6 +716,11 @@ func (r lineRule) balanced(box lineBox, t string) []brokenLine {
 
 // lineWords are the words of one line: its break-separated pieces.
 func lineWords(s string) []string { return strings.Fields(s) }
+
+// spaceWords are the words of one document line, split at spaces only.
+func spaceWords(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return r == ' ' })
+}
 
 // gapWords is the words of one drawn line, split at spaces and tabs only.
 func gapWords(s string) []string {

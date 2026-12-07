@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"strings"
 
 	"againrom/pkg/render/frame"
 	"againrom/pkg/render/text"
@@ -85,20 +86,9 @@ const docLinePitchPad = 2
 var docTextColor = color.RGBA{0x42, 0x2c, 0x10, 0xff}
 
 // docParagraphIndent is how far a paragraph's own first line is shifted right
-// of the margin, in frame pixels.
-//
-// BOUNDED BY THE SAME REFERENCE SCREENSHOTS, NOT DECODED (DIV-1387): a
-// continuation line's own leftmost ink sits flush with docContentAt.X on
-// every measured row; a paragraph's own first line sits measurably right of
-// it. The exact width is not established, but the wrap it forces bounds it:
-// the Royal Edict text's first paragraph does not fit "646," on its own
-// first line while its second paragraph's first line fits an equally long
-// run, which under this build's own font metrics requires an indent above 3
-// native px and no more than 14 — the first paragraph's first line, measured
-// without any indent, has 44px of headroom before "646," and the second
-// paragraph's first line has 14px of headroom in total. 12 sits inside that
-// band without touching either edge.
-const docParagraphIndent = 12
+// of the margin, in frame pixels: the font4 data file's own indent dword, 14,
+// which also narrows the justified width of that line (TEXT-139, DIV-1387).
+const docParagraphIndent = 14
 
 type DocumentPanelArt struct {
 	Sheet *image.RGBA
@@ -185,7 +175,7 @@ func newDocumentPanel(art *DocumentPanelArt, font *text.Font, pages []DocumentPa
 		if page.Text == "" || font == nil {
 			continue
 		}
-		// Differs from the original's wrap (DIV-302); it also indents and
+		// The wrap is the original's rule (DIV-302); it also indents and
 		// justifies (DIV-1387).
 		p.lines[i] = documentLines(font, page.Text, docContentWidth, docParagraphIndent)
 	}
@@ -208,16 +198,16 @@ type docLine struct {
 	justify bool
 }
 
-// documentLines splits s into docLines: a blank source line starts the next
-// paragraph without drawing a line of its own, and every other source line is
-// broken independently by the document row of the line breaker. The row's
-// paragraph indent narrows a paragraph's first line; the lines that end their
-// paragraph are left ragged and every other line is justified.
+// documentLines splits s into docLines: each CRLF-separated piece is broken
+// independently by the document row of the line breaker, a blank piece being
+// an empty line. The row's paragraph indent narrows a paragraph's first line;
+// the lines that end their paragraph are left ragged and every other line is
+// justified.
 func documentLines(font *text.Font, s string, width, indent int) []docLine {
 	var out []docLine
 	box := lineBox{Measure: boxOf(font), Width: width, FirstIndent: indent}
 	for _, l := range documentRule.lines(box, inkRun{Text: s}) {
-		out = append(out, docLine{words: lineWords(l.Text()), text: l.Text(), indent: l.First, justify: !l.Last})
+		out = append(out, docLine{words: spaceWords(l.Text()), text: l.Text(), indent: l.First, justify: !l.Last && l.Text() != ""})
 	}
 	return out
 }
@@ -240,7 +230,7 @@ func drawDocumentLine(dst *image.RGBA, font *text.Font, l docLine, x, y, width i
 		font.Draw(dst, l.text, x, y, c)
 		return
 	}
-	natural := font.Advance(l.text)
+	natural := font.Advance(strings.Join(l.words, " "))
 	extra := width - natural
 	if extra < 0 {
 		extra = 0
@@ -383,33 +373,14 @@ func docArrowFrame(control, hover, press int) int {
 }
 
 // docOKFrame is which of OK's four bitmaps this state draws: 0 `Ok_off` on
-// leave, 1 `Ok_on` on hover, 3 `Ok_l_on` on press.
-//
-// `Ok_l_off`, ELEMENT 2, IS LOADED AND NEVER DRAWN, and which of the four is
-// the unused one is a place where MENU-DOC-009 disagrees with itself
-// (DIV-301). Its closing clause instead says `Ok_on`, element 1, is selected
-// by no arm.
-//
-// THIS BUILD TAKES THE INDEX SENTENCE, and the shipped file names are a second
-// reading that agrees with it. The arrow arrays hold three files each, named
-// `00`, `01` and `11` — a two-bit code with `10` absent — and the row reads
-// them as idle, hover, pressed in that order. The OK array holds the same code
-// filled out: `Ok_off` = 00, `Ok_on` = 01, `Ok_l_off` = 10, `Ok_l_on` = 11.
-// Selecting 0, 1 and 3 is selecting 00, 01 and 11, which is the arrows' own
-// three states, and it leaves unused exactly the combination the arrows do not
-// ship. All four files are 4278 bytes and all four are distinct, and each is
-// byte-identical between the English and Russian roots (measured over both
-// `graphics.res` archives), so no pair is a duplicate that would make the
-// choice moot.
-//
-// The two readings differ by which 44x32 bitmap the button wears while the
-// pointer is over it and by nothing else.
+// leave, 2 `Ok_l_off` on hover, 3 `Ok_l_on` on press. Element 1, `Ok_on`, is
+// loaded and drawn by no state (MENU-178, DIV-301).
 func docOKFrame(hover, press int) int {
 	switch {
 	case press == docControlOK:
 		return 3
 	case hover == docControlOK && press == docNoControl:
-		return 1
+		return 2
 	}
 	return 0
 }

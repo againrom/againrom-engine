@@ -161,7 +161,7 @@ func documentsTestBody() string {
 	var body []byte
 	for i := 0; i < 25; i++ {
 		if i > 0 {
-			body = append(body, byte(10))
+			body = append(body, byte(13), byte(10))
 		}
 		body = append(body, byte('a'+i))
 	}
@@ -245,8 +245,9 @@ func TestDocumentsArrowPagesFirstAndChangesDocumentOnlyWhenThePageStepReturnsZer
 }
 
 // TestDocumentsControlStatesSelectTheOriginalsOwnBitmapIndices pins
-// MENU-DOC-009's own selection: element 1 on hover, 2 on press, 3 for OK, 0 on
-// leave — and that OK's element 2 is reached by no state (DIV-301).
+// the original's selection: arrows 1 on hover and 2 on press, OK 2 on hover and
+// 3 on press, 0 on leave — and that OK's element 1 is reached by no state
+// (MENU-178, DIV-301).
 func TestDocumentsControlStatesSelectTheOriginalsOwnBitmapIndices(t *testing.T) {
 	for _, c := range []struct {
 		control     int
@@ -268,7 +269,7 @@ func TestDocumentsControlStatesSelectTheOriginalsOwnBitmapIndices(t *testing.T) 
 	}
 	for _, c := range []struct{ hover, press, want int }{
 		{docNoControl, docNoControl, 0},
-		{docControlOK, docNoControl, 1},
+		{docControlOK, docNoControl, 2},
 		{docControlOK, docControlOK, 3},
 		{docControlOK, docControlLeft, 0},
 	} {
@@ -276,12 +277,12 @@ func TestDocumentsControlStatesSelectTheOriginalsOwnBitmapIndices(t *testing.T) 
 			t.Errorf("docOKFrame(hover %d, press %d) = %d, want %d", c.hover, c.press, got, c.want)
 		}
 	}
-	// Element 2, Ok_l_off, is reachable from no (hover, press) pair over the
-	// four constants — the row's own index sentence read out.
+	// Element 1, Ok_on, is reachable from no (hover, press) pair over the
+	// four constants (MENU-178).
 	for _, hover := range []int{docNoControl, docControlLeft, docControlRight, docControlOK} {
 		for _, press := range []int{docNoControl, docControlLeft, docControlRight, docControlOK} {
-			if docOKFrame(hover, press) == 2 {
-				t.Errorf("docOKFrame(hover %d, press %d) selected Ok_l_off, which no arm selects",
+			if docOKFrame(hover, press) == 1 {
+				t.Errorf("docOKFrame(hover %d, press %d) selected Ok_on, which no arm selects",
 					hover, press)
 			}
 		}

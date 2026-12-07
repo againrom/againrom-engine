@@ -21,24 +21,24 @@ func TestDocumentTextColourMatchesTheOriginalReferenceScreenshots(t *testing.T) 
 	}
 }
 
-// TestWrapDocumentTextDropsBlankSeparatorsAndIndentsEachParagraphsFirstLine
+// TestWrapDocumentTextKeepsBlankPiecesAndIndentsEachParagraphsFirstLine
 // is the layout witness for the Royal Edict text's own shape: a plain blank
-// line between two paragraphs and a line holding a single space between two
-// others both carry no output line of their own, and every paragraph's own
-// first line is marked to draw indented.
+// piece between two paragraphs and a piece holding a single space between two
+// others each draw one empty line (DIV-302), and every piece's own first line
+// is marked to draw indented.
 //
 // THE INPUT MIRRORS THE ROYAL EDICT'S OWN RAW BYTES (dumped once against the
 // EN root and not committed): "...Islands\r\n\r\nI, Emperor..." between its
 // first two paragraphs, "...state.\r\n \r\nLet them..." between its last two.
-func TestWrapDocumentTextDropsBlankSeparatorsAndIndentsEachParagraphsFirstLine(t *testing.T) {
+func TestWrapDocumentTextKeepsBlankPiecesAndIndentsEachParagraphsFirstLine(t *testing.T) {
 	font := documentsTestFont()
-	text := "AB CD\n\nEF GH IJ\n \nKL"
+	text := "AB CD\r\n\r\nEF GH IJ\r\n \r\nKL"
 	lines := documentLines(font, text, 1000, 20) // width 1000: nothing wraps within a paragraph
-	if len(lines) != 3 {
-		t.Fatalf("documentLines produced %d lines, want 3 -- a blank separator must not draw its own line",
+	if len(lines) != 5 {
+		t.Fatalf("documentLines produced %d lines, want 5 -- a blank piece and a piece of spaces each draw one empty line",
 			len(lines))
 	}
-	wantText := []string{"AB CD", "EF GH IJ", "KL"}
+	wantText := []string{"AB CD", "", "EF GH IJ", "", "KL"}
 	for i, l := range lines {
 		if l.text != wantText[i] {
 			t.Errorf("line %d text = %q, want %q", i, l.text, wantText[i])
@@ -130,5 +130,81 @@ func TestDrawDocumentLineJustifiesNonLastLinesToTheGivenWidth(t *testing.T) {
 	font.Draw(want2, "AB CD", 10, 5, docTextColor)
 	if !bytes.Equal(dst2.Pix, want2.Pix) {
 		t.Fatal("drawDocumentLine(justify=false) stretched a line the wrap marked as a paragraph's own last")
+	}
+}
+
+func documentTexts(lines []docLine) []string {
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = l.text
+	}
+	return out
+}
+
+// TestDocumentRuleBreaksStrictlyKeepsOverWideWordsWholeAndTakesCRLFPieces pins
+// the rule DIALOGUE-060 gives (DIV-302) on the fixture font, where "AB CD"
+// measures 44: a line measuring exactly the width breaks, a word wider than the
+// width stays whole, only CRLF separates pieces, a lone LF and a bare CR are
+// data and stop nothing, white space is not collapsed, a leading CRLF gives an
+// empty first line, spaces alone give one empty line and empty input none.
+func TestDocumentRuleBreaksStrictlyKeepsOverWideWordsWholeAndTakesCRLFPieces(t *testing.T) {
+	font := documentsTestFont()
+	for _, c := range []struct {
+		name  string
+		text  string
+		width int
+		want  []string
+	}{
+		{"exact width breaks", "AB CD", 44, []string{"AB", "CD"}},
+		{"one pixel wider fits", "AB CD", 45, []string{"AB CD"}},
+		{"over-wide word whole", "ABCDEF GH", 20, []string{"ABCDEF", "GH"}},
+		{"lone LF is data", "AB\nCD", 1000, []string{"AB\nCD"}},
+		{"bare CR is data", "AB\rCD\r", 1000, []string{"AB\rCD\r"}},
+		{"CRLF separates", "AB\r\nCD", 1000, []string{"AB", "CD"}},
+		{"leading CRLF", "\r\nAB", 1000, []string{"", "AB"}},
+		{"spaces alone", "   ", 1000, []string{""}},
+		{"empty input", "", 1000, nil},
+		{"no collapse", "AB  CD", 1000, []string{"AB  CD"}},
+	} {
+		got := documentTexts(documentLines(font, c.text, c.width, 0))
+		if len(got) != len(c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != c.want[i] {
+				t.Errorf("%s: %q, want %q", c.name, got, c.want)
+				break
+			}
+		}
+	}
+}
+
+// TestDocumentParagraphIndentIsFourteenAndNarrowsTheFirstLineStrictly pins the
+// font data file's indent (TEXT-139, DIV-1387) through the first line's own
+// width budget: "AB CD" measures 44, so at width 44+14 the indented first line
+// breaks and one pixel more keeps it whole.
+func TestDocumentParagraphIndentIsFourteenAndNarrowsTheFirstLineStrictly(t *testing.T) {
+	if docParagraphIndent != 14 {
+		t.Fatalf("docParagraphIndent = %d, want 14", docParagraphIndent)
+	}
+	font := documentsTestFont()
+	if got := documentTexts(documentLines(font, "AB CD", 44+docParagraphIndent, docParagraphIndent)); len(got) != 2 {
+		t.Errorf("width 58: %q, want the first line broken", got)
+	}
+	if got := documentTexts(documentLines(font, "AB CD", 45+docParagraphIndent, docParagraphIndent)); len(got) != 1 {
+		t.Errorf("width 59: %q, want one line", got)
+	}
+}
+
+// TestDocumentRuleLeavesTheSharedRowsAlone pins that the rows the documents
+// panel does not own keep fitting inclusively and collapsing white space.
+func TestDocumentRuleLeavesTheSharedRowsAlone(t *testing.T) {
+	box := lineBox{Measure: boxOf(documentsTestFont()), Width: 44}
+	if got := shopTipRule.plain(box, "AB CD"); len(got) != 1 || got[0] != "AB CD" {
+		t.Errorf("shopTipRule at the exact width: %q, want one line", got)
+	}
+	if got := shopTipRule.plain(lineBox{Measure: box.Measure, Width: 1000}, "AB  CD\nEF"); len(got) != 2 || got[0] != "AB CD" {
+		t.Errorf("shopTipRule collapse: %q, want [AB CD EF]", got)
 	}
 }
