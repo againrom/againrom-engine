@@ -40,6 +40,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mod spellbook may hold up to 28 positions: the battle bar grows to 14 columns in two rows, and the town book turns to a second page for positions 25 to 28 when you press the open book.
 - [BASE] Test play of a map opened from a mod now carries that map's own dialogue files, and shows the map's own number instead of the guest slot number.
 - [BASE] Best gear in the editor's test party picks a mod's renamed or added items.
+- [BASE] Apply of an interactive dialogue keeps other-language hero variants, a moved map takes its dialogue folder along, and a speaker named in a dialogue or a map text cannot be removed.
 
 ## 0.167.0
 

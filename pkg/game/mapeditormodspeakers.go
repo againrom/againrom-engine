@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
@@ -64,6 +65,7 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
 	}
 	add := workspaceText(speakersAddKey, x.word("editor.speakers.add"), "")
+	add.Pick = []string{"png"}
 	add.Meaning = x.word("editor.speakers.add.help")
 	out := []ui.InspectionField{add}
 	for i, r := range held.Speakers.Speakers {
@@ -79,6 +81,7 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 				pic = fmt.Sprintf(x.word("editor.speakers.picture.is"), r.Picture)
 			}
 			file := workspaceText(key+"picture", x.word("editor.speakers.picture"), "")
+			file.Pick = []string{"png"}
 			file.Meaning = x.word("editor.speakers.picture.help")
 			out = append(out, name, x.pageLine(key+"file", "", pic), file)
 			if r.Bound {
@@ -130,6 +133,10 @@ func (s *mapInspectionEdits) speakersEdit(key, value string) (*ui.InspectionDocu
 // picture is the host file value, imported as the mod's asset in the same
 // draft step: a record with no picture is no draft the run can read.
 func (s *mapInspectionEdits) addSpeakerFrom(value string) (*ui.InspectionDocument, error) {
+	return s.addSpeakerReplacing(value, false)
+}
+
+func (s *mapInspectionEdits) addSpeakerReplacing(value string, replace bool) (*ui.InspectionDocument, error) {
 	x := s.inspector
 	if value == "" {
 		return nil, errors.New(x.word("editor.speakers.err.nopath"))
@@ -146,7 +153,9 @@ func (s *mapInspectionEdits) addSpeakerFrom(value string) (*ui.InspectionDocumen
 	if err != nil {
 		return nil, err
 	}
-	_, doc, err := s.importModFile(rel, data, true, nil, func(w *editorWorkspaceState, rel string) error {
+	_, doc, err := s.importModFile(rel, data, replace, func() (*ui.InspectionDocument, error) {
+		return s.addSpeakerReplacing(value, true)
+	}, func(w *editorWorkspaceState, rel string) error {
 		return s.editSpeakers(w, func(d *mod.SpeakerData) error {
 			d.Speakers = append(d.Speakers, mod.NewSpeaker(id, x.word("editor.speaker.add.name"), rel))
 			return nil
@@ -192,6 +201,10 @@ func (s *mapInspectionEdits) editSpeaker(k kindFiles, d *mod.SpeakerData, i int,
 // import of the mod's assets, in one draft step with the record's new
 // picture path.
 func (s *mapInspectionEdits) changeSpeakerPicture(i int, value string, gone error) (*ui.InspectionDocument, error) {
+	return s.changeSpeakerPictureReplacing(i, value, gone, false)
+}
+
+func (s *mapInspectionEdits) changeSpeakerPictureReplacing(i int, value string, gone error, replace bool) (*ui.InspectionDocument, error) {
 	x := s.inspector
 	if value == "" {
 		return nil, errors.New(x.word("editor.speakers.err.nopath"))
@@ -208,7 +221,10 @@ func (s *mapInspectionEdits) changeSpeakerPicture(i int, value string, gone erro
 	if err != nil {
 		return nil, err
 	}
-	_, doc, err := s.importModFile(rel, data, true, nil, func(w *editorWorkspaceState, rel string) error {
+	own := namefold.ModTree(held.Speakers.Speakers[i].Picture) == namefold.ModTree(rel)
+	_, doc, err := s.importModFile(rel, data, replace || own, func() (*ui.InspectionDocument, error) {
+		return s.changeSpeakerPictureReplacing(i, value, gone, true)
+	}, func(w *editorWorkspaceState, rel string) error {
 		return s.editSpeakers(w, func(d *mod.SpeakerData) error {
 			r := &d.Speakers[i]
 			old := r.Picture
@@ -244,13 +260,55 @@ func (s *mapInspectionEdits) speakerUses(w *editorWorkspaceState, id int32) []st
 	for name, b := range w.Pages {
 		scan(name, b)
 	}
+	own := ""
+	if w.Project != nil {
+		if p := w.Project.ownMap(); p != "" {
+			own = namefold.ModTree(mod.MissionPlace{Map: p}.Dialogs()) + "/"
+		}
+	}
+	scanDialogue := func(place string, b []byte) {
+		if d, err := mod.ParseDialogue(place, b); err == nil && slices.ContainsFunc(d.Nodes, func(n mod.DialogueNode) bool { return n.Speaks && n.Speaker == int(id) }) && !slices.Contains(uses, place) {
+			uses = append(uses, place)
+		}
+	}
+	scanFile := func(rel string, b []byte) {
+		low := namefold.ModTree(rel)
+		switch {
+		case mod.IsDialogueFile(low):
+			if stem, ok := strings.CutPrefix(low, own); ok && own != "" {
+				if _, mine := w.Dialogues[strings.TrimSuffix(stem, ".toml")]; mine {
+					return
+				}
+			}
+			scanDialogue(rel, b)
+		case strings.HasSuffix(low, mod.ExtendedMapExt):
+			if pages, _, err := alm.TextsOf(b); err == nil {
+				for name, text := range pages {
+					scan(rel+" ("+name+")", text)
+				}
+			}
+		}
+	}
+	for name, b := range w.dialogueFiles() {
+		scanDialogue(name, b)
+	}
+	for name, b := range w.Project.Files {
+		scanFile(name, b)
+	}
 	if m := s.inspector.mod; m != nil {
 		for _, rel := range m.files {
-			if !strings.HasSuffix(namefold.ModTree(rel), ".txt") || held[namefold.ModTree(rel)] {
+			if held[namefold.ModTree(rel)] {
+				continue
+			}
+			if _, removed := w.Project.Files[rel]; removed {
 				continue
 			}
 			if b, err := modDataFile(m.dir, rel); err == nil {
-				scan(rel, b)
+				if strings.HasSuffix(namefold.ModTree(rel), ".txt") {
+					scan(rel, b)
+				} else {
+					scanFile(rel, b)
+				}
 			}
 		}
 	}

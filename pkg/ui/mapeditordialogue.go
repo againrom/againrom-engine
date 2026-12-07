@@ -70,6 +70,7 @@ type dlgLine struct {
 	name    string
 	voice   string
 	keep    *DialogueNodeData
+	echo    map[string]string
 }
 
 // dialogSource is the dialogue file the window shows: its name, whether it
@@ -452,6 +453,11 @@ func (e *MapEditor) dialogueParts(data DialogueData) ([]InspectionMessagePart, m
 			if key := heroKey(h); key != "" {
 				if v, ok := n.Variants[key][lang]; ok {
 					body = v
+				} else if body != "" {
+					if line.echo == nil {
+						line.echo = map[string]string{}
+					}
+					line.echo[key] = body
 				}
 			}
 			parts = append(parts, InspectionMessagePart{Source: -1, Number: n.ID, Body: body, Speaker: speaker, Heroes: h})
@@ -578,6 +584,7 @@ func (e *MapEditor) dialogData() (DialogueData, error) {
 				m[lang] = v
 			}
 		}
+		cellKeys := map[string]bool{}
 		if sex || class {
 			node.Variants = map[string]map[string]string{}
 			for _, cell := range c.cells {
@@ -585,14 +592,27 @@ func (e *MapEditor) dialogData() (DialogueData, error) {
 				if key == "" {
 					return data, fmt.Errorf(e.plainWord("editor.dialogue.err.cells"), k+1)
 				}
+				if v, ok := line.echo[key]; ok && v == cell.Body {
+					cellKeys[key] = true
+					continue
+				}
+				cellKeys[key] = true
 				if strings.TrimSpace(cell.Body) != "" {
 					node.Variants[key] = map[string]string{lang: cell.Body}
 				}
 			}
 		}
-		for _, cell := range c.cells {
-			if _, ok := node.Text[lang]; !ok {
-				set(node.Text, cell.Body)
+		keptBase := ""
+		if line.keep != nil && len(line.keep.Variants) > 0 {
+			keptBase = line.keep.Text[lang]
+		}
+		if keptBase != "" {
+			node.Text[lang] = keptBase
+		} else {
+			for _, cell := range c.cells {
+				if _, ok := node.Text[lang]; !ok {
+					set(node.Text, cell.Body)
+				}
 			}
 		}
 		if line.keep != nil {
@@ -602,13 +622,17 @@ func (e *MapEditor) dialogData() (DialogueData, error) {
 				}
 			}
 			for key, m := range line.keep.Variants {
-				if _, ok := node.Variants[key]; !ok {
+				if !cellKeys[key] {
 					continue
 				}
 				for l, v := range m {
-					if l != lang && v != "" {
-						node.Variants[key][l] = v
+					if l == lang || v == "" {
+						continue
 					}
+					if node.Variants[key] == nil {
+						node.Variants[key] = map[string]string{}
+					}
+					node.Variants[key][l] = v
 				}
 			}
 		}

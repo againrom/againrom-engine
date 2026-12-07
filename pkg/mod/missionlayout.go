@@ -214,6 +214,9 @@ func (h heldFiles) layout(mapT, textsT string, almx bool, claimed []string) (new
 		for _, f := range h.under(op.Pages(""), false) {
 			move(f[0], np.Pages("")+"/"+f[1])
 		}
+		for _, f := range h.under(op.Dialogs(), true) {
+			move(f[0], np.Dialogs()+"/"+f[1])
+		}
 		if !textsOld {
 			continue
 		}
@@ -319,7 +322,7 @@ func (h heldFiles) reads(m Mission, f string) bool {
 	for _, l := range layoutLanguages() {
 		if m.Map != "" {
 			p := MissionPlace{Map: path.Clean(missionPath(t, l))}
-			if f == namefold.ModTree(p.Map) || f == namefold.ModTree(p.Labels()) || in(p.Pages(""), false) {
+			if f == namefold.ModTree(p.Map) || f == namefold.ModTree(p.Labels()) || in(p.Pages(""), false) || in(p.Dialogs(), true) {
 				return true
 			}
 		}

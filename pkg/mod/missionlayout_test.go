@@ -96,7 +96,7 @@ func runLayoutCase(t *testing.T, tc layoutCase) {
 		after := readLayoutMissions(t, dir, out, lang)
 		for i, m := range after {
 			b := before[lang][i]
-			if !bytes.Equal(m.MapBytes, b.MapBytes) || !reflect.DeepEqual(m.TextFiles, b.TextFiles) || !reflect.DeepEqual(m.OtherLanguageTexts, b.OtherLanguageTexts) {
+			if !bytes.Equal(m.MapBytes, b.MapBytes) || !reflect.DeepEqual(m.TextFiles, b.TextFiles) || !reflect.DeepEqual(m.OtherLanguageTexts, b.OtherLanguageTexts) || !reflect.DeepEqual(m.DialogueFiles, b.DialogueFiles) {
 				t.Fatalf("%s %s reads other files after the layout change: map %q pages %v other %v; before map %q pages %v other %v",
 					lang, m.Key, m.MapBytes, m.TextFiles, m.OtherLanguageTexts, b.MapBytes, b.TextFiles, b.OtherLanguageTexts)
 			}
@@ -119,6 +119,22 @@ func TestTreeLayoutMovesTheEditorPackageForm(t *testing.T) {
 		},
 		removed: []string{"mission/map.alm", "mission/map.variables", "mission/text/en/event01.txt", "mission/text/en/event02.txt", "mission/text/ru/event01.txt", "mission/text/shared.txt"},
 		rows:    "[[mission]]\nkind = \"replace\"\nkey = \"map\"\nnumber = 10\nmap = \"maps/map.alm\"\n",
+	})
+}
+
+func TestTreeLayoutMovesTheDialogueFolderWithItsMap(t *testing.T) {
+	runLayoutCase(t, layoutCase{
+		src: "[[mission]]\nkind = \"replace\"\nkey = \"map\"\nnumber = 10\nmap = \"mission/map.almx\"\n",
+		files: map[string]string{
+			"mission/map.almx": "map", "mission/map.dialogs/talk.toml": "[[node]]\nid = 1\nen = \"a\"\n", "mission/map.dialogs/rep.toml": "[[node]]\nid = 1\nen = \"b\"\n",
+		},
+		extended: map[string]bool{"mission/map.almx": true},
+		moves: []FileMove{
+			{"mission/map.almx", "maps/map.almx"},
+			{"mission/map.dialogs/rep.toml", "maps/map.dialogs/rep.toml"}, {"mission/map.dialogs/talk.toml", "maps/map.dialogs/talk.toml"},
+		},
+		removed: []string{"mission/map.almx", "mission/map.dialogs/rep.toml", "mission/map.dialogs/talk.toml"},
+		rows:    "[[mission]]\nkind = \"replace\"\nkey = \"map\"\nnumber = 10\nmap = \"maps/map.almx\"\n",
 	})
 }
 

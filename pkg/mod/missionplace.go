@@ -81,6 +81,11 @@ func (p MissionPlace) Dialogs() string {
 	return strings.TrimSuffix(p.Map, filepath.Ext(p.Map)) + mapDialogueSuffix
 }
 
+func IsDialogueFile(rel string) bool {
+	rel = namefold.ModTree(rel)
+	return strings.HasSuffix(rel, ".toml") && strings.HasSuffix(path.Dir(rel), mapDialogueSuffix)
+}
+
 // Labels is the editor's variable labels file beside the map.
 func (p MissionPlace) Labels() string { return MapLabelFile(p.Map) }
 
