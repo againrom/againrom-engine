@@ -90,7 +90,7 @@ func TestThePartyCardsAreTheMembersTheGameBuilds(t *testing.T) {
 	town := f.x.testPlayNumber(s.workspace)
 	for hero, want := range partyCast {
 		cards, members := s.testPlayOffer(hero)
-		if len(cards) != 6 || len(members) != 6 || !cards[0].Hero || cards[0].Caster != hero.Mage() || !members[0].Hero {
+		if len(cards) != 6 || len(members) != 6 || !cards[0].Hero || cards[0].Offered[rowSpells] != hero.Mage() || !members[0].Hero {
 			t.Fatalf("%s: the offer is %+v for %+v", hero, cards, members)
 		}
 		if !reflect.DeepEqual(cards, s.TestPlayCards(hero.Index())) {
@@ -105,8 +105,8 @@ func TestThePartyCardsAreTheMembersTheGameBuilds(t *testing.T) {
 				t.Fatalf("%s: %s is not built: %v", hero, g.Character, err)
 			}
 			card := cards[i+1]
-			if card.Name != p.Name || card.Caster != p.Mage || card.Hero {
-				t.Errorf("%s: the card of %s is %q, caster %t; the game builds %q, mage %t", hero, g.Character, card.Name, card.Caster, p.Name, p.Mage)
+			if card.Name != p.Name || card.Offered[rowSpells] != p.Mage || card.Hero {
+				t.Errorf("%s: the card of %s is %q, caster %t; the game builds %q, mage %t", hero, g.Character, card.Name, card.Offered[rowSpells], p.Name, p.Mage)
 			}
 			name := p.Name
 			if p.Mage {
@@ -128,14 +128,14 @@ func TestThePartyCardsAreTheMembersTheGameBuilds(t *testing.T) {
 // package that names its heroes offers the window for those alone.
 func TestTestPlayWritesTheHeroTheCardsStandBeside(t *testing.T) {
 	f, e, s := partyFixture(t)
-	if line, err := s.TestPlayParty(herokind.FemaleMage.Index(), []ui.TestPlayMember{{On: true}, {}, {}, {On: true, Spells: true}, {}, {}}); err != nil {
+	if line, err := s.TestPlayParty(herokind.FemaleMage.Index(), []ui.TestPlayMember{tpm(true, false, false, false), {}, {}, tpm(true, false, true, false), {}, {}}); err != nil {
 		t.Fatal(line, err)
 	}
 	m := loadWorkspaceMod(t, f.root, testModFolder(f))
 	if m.Class != herokind.Mage || m.Sex != herokind.Female || !reflect.DeepEqual(m.Party, []mod.GuestMember{{Hero: true}, {Character: "npc24", Level: 3}}) {
 		t.Fatalf("the test mod declares class %q sex %q party %+v", m.Class, m.Sex, m.Party)
 	}
-	if _, err := s.TestPlayParty(ui.TestPlayHeroes, []ui.TestPlayMember{{On: true}, {}, {}, {}, {}, {}}); err == nil || len(f.started) != 1 {
+	if _, err := s.TestPlayParty(ui.TestPlayHeroes, []ui.TestPlayMember{tpm(true, false, false, false), {}, {}, {}, {}, {}}); err == nil || len(f.started) != 1 {
 		t.Fatalf("a kind no hero is started: %v, %q", err, f.started)
 	}
 	setRoute(t, e, map[string]int{"number": 35, "after": 30, "guest": 23, "chapter": 40}, "")
@@ -221,7 +221,7 @@ func TestTestPlayWritesTheChosenParty(t *testing.T) {
 		t.Fatalf("the cards are %q", names)
 	}
 	for i, caster := range []bool{false, true, false, true, false, true} {
-		if cards[i].Caster != caster || cards[i].Hero != (i == 0) {
+		if cards[i].Offered[rowSpells] != caster || cards[i].Hero != (i == 0) {
 			t.Fatalf("card %d: %+v", i, cards[i])
 		}
 	}
@@ -259,7 +259,7 @@ func TestTestPlayWritesTheChosenParty(t *testing.T) {
 	}
 	_ = e.Key("testplay")
 	choice := e.TestPartyChoice()
-	if !e.TestPartyOpen() || !choice[0].On || !choice[0].Skills || !choice[1].On || !choice[1].Spells || !choice[2].On || choice[3].On {
+	if !e.TestPartyOpen() || !choice[0].On || !choice[0].Rows[rowSkills] || !choice[1].On || !choice[1].Rows[rowSpells] || !choice[2].On || choice[3].On {
 		t.Fatalf("the second window starts from %+v", choice)
 	}
 }
@@ -302,7 +302,7 @@ func TestTestPlayPartyAndThePackageRoute(t *testing.T) {
 	if m := loadWorkspaceMod(t, f.root, testModFolder(f)); m.Number != 20 || !m.Campaign() {
 		t.Fatalf("Standard plays mission %d as declared, campaign %t", m.Number, m.Campaign())
 	}
-	if _, err := s.TestPlayParty(herokind.FemaleMage.Index(), []ui.TestPlayMember{{On: true, Skills: true, Spells: true}, {On: true}, {}, {}, {}, {}}); err != nil {
+	if _, err := s.TestPlayParty(herokind.FemaleMage.Index(), []ui.TestPlayMember{tpm(true, true, true, false), tpm(true, false, false, false), {}, {}, {}, {}}); err != nil {
 		t.Fatal(err)
 	}
 	if hero, _ := startedFlag(f, "hero"); hero != herokind.FemaleMage.Word() {

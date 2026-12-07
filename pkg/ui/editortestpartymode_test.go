@@ -53,7 +53,7 @@ func TestThePartyWindowSwitchesBetweenTheMissionsPartyAndTheChoice(t *testing.T)
 			}
 			partyClick(t, e, testPartyRowSkills, 0)
 			_ = e.Key("enter")
-			if d.plays != 1 || len(d.chosen) != 1 || !slices.Equal(d.chosen[0], []TestPlayMember{{On: true, Skills: true}, {}, {}}) {
+			if d.plays != 1 || len(d.chosen) != 1 || !slices.Equal(d.chosen[0], []TestPlayMember{tpm(true, true, false, false), {}, {}}) {
 				t.Fatalf("Custom: plays %d, chosen %v", d.plays, d.chosen)
 			}
 
@@ -82,12 +82,12 @@ func TestThePartyWindowSwitchesBetweenTheMissionsPartyAndTheChoice(t *testing.T)
 func TestThePartyWindowOnAnotherMapKeepsTheRememberedChoice(t *testing.T) {
 	var file []byte
 	save := func(b []byte) error { file = append([]byte(nil), b...); return nil }
-	a := []TestPlayCard{{Hero: true}, {Name: "Reniesta", Key: "npc24"}, {Name: "Brian", Key: "npc25"}}
-	b := []TestPlayCard{{Hero: true}, {Name: "Danath", Key: "npc30"}}
+	a := []TestPlayCard{{Hero: true, Offered: offered(false, false)}, {Name: "Reniesta", Key: "npc24", Offered: offered(false, false)}, {Name: "Brian", Key: "npc25", Offered: offered(false, false)}}
+	b := []TestPlayCard{{Hero: true, Offered: offered(false, false)}, {Name: "Danath", Key: "npc30", Offered: offered(false, false)}}
 	p := &partyEdits{mapPanelEdits: mapPanelEdits{facts: playable()}, cards: a}
 	e := partyEditor(t, p, "en")
 	e.SetPanelProfile([]byte(`{"testparty":{"hero":0,"cards":{"hero":{"on":false},"npc24":{"on":true}}}}`), nil, save)
-	want := []TestPlayMember{{}, {On: true}, {}}
+	want := []TestPlayMember{{}, tpm(true, false, false, false), {}}
 	_ = e.Key("testplay")
 	if got := e.TestPartyChoice(); !slices.Equal(got, want) {
 		t.Fatalf("map A opens %v", got)
@@ -95,7 +95,7 @@ func TestThePartyWindowOnAnotherMapKeepsTheRememberedChoice(t *testing.T) {
 	_ = e.Key("escape")
 	p.cards = b
 	_ = e.Key("testplay")
-	if got := e.TestPartyChoice(); !slices.Equal(got, []TestPlayMember{{On: true}, {}}) {
+	if got := e.TestPartyChoice(); !slices.Equal(got, []TestPlayMember{tpm(true, false, false, false), {}}) {
 		t.Fatalf("map B opens %v", got)
 	}
 	_ = e.Key("escape")
@@ -128,7 +128,7 @@ func TestThePartyWindowOnStandardTakesNoCardPress(t *testing.T) {
 		t.Fatalf("Custom shows %v, was %v", got, before)
 	}
 	partyClick(t, e, testPartyRowPlays, 1)
-	if got := e.TestPartyChoice(); got[1] != (TestPlayMember{On: true}) {
+	if got := e.TestPartyChoice(); got[1] != (tpm(true, false, false, false)) {
 		t.Fatalf("Custom takes no press: %v", got)
 	}
 }

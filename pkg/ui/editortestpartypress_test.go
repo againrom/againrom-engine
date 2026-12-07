@@ -9,17 +9,17 @@ import (
 // herdCards is an offer whose set, order and name widths change with the hero
 // kind, as the game's companions do.
 func herdCards(hero int) []TestPlayCard {
-	hc := TestPlayCard{Hero: true, Caster: hero >= 2, Best: true}
-	rn := TestPlayCard{Name: "Reniesta", Key: "npc22", Caster: true, Best: true}
-	nj := TestPlayCard{Name: "Nayra the Long Named", Key: "npc23", Caster: true}
-	dn := TestPlayCard{Name: "Danath", Key: "npc24", Best: true}
-	br := TestPlayCard{Name: "Brian", Key: "npc25"}
-	rg := TestPlayCard{Name: "Rood Glaen", Key: "npc26", Caster: true}
+	hc := TestPlayCard{Hero: true, Offered: offered(hero >= 2, true)}
+	rn := TestPlayCard{Name: "Reniesta", Key: "npc22", Offered: offered(true, true)}
+	nj := TestPlayCard{Name: "Nayra the Long Named", Key: "npc23", Offered: offered(true, false)}
+	dn := TestPlayCard{Name: "Danath", Key: "npc24", Offered: offered(false, true)}
+	br := TestPlayCard{Name: "Brian", Key: "npc25", Offered: offered(false, false)}
+	rg := TestPlayCard{Name: "Rood Glaen", Key: "npc26", Offered: offered(true, false)}
 	switch hero {
 	case 0:
-		return []TestPlayCard{hc, {Name: "Ferghard", Key: "npc21"}, dn, rn, br, rg}
+		return []TestPlayCard{hc, {Name: "Ferghard", Key: "npc21", Offered: offered(false, false)}, dn, rn, br, rg}
 	case 1:
-		return []TestPlayCard{hc, {Name: "Ferghard", Key: "npc21"}, dn, rn, br, rg}
+		return []TestPlayCard{hc, {Name: "Ferghard", Key: "npc21", Offered: offered(false, false)}, dn, rn, br, rg}
 	case 2:
 		return []TestPlayCard{hc, rn, nj, dn, br, rg}
 	}
@@ -41,7 +41,7 @@ func TestThePartyWindowPressSwitchesTheBoxDrawn(t *testing.T) {
 					cards := e.prompt.party.cards
 					for row := range testPartyRows {
 						for col, c := range cards {
-							if row == testPartyRowSpells && !c.Caster || row == testPartyRowBest && !c.Best {
+							if row == testPartyRowSpells && !c.Offered[rowSpells] || row == testPartyRowBest && !c.Offered[rowBest] {
 								continue
 							}
 							before := map[string]TestPlayMember{}
@@ -60,11 +60,11 @@ func TestThePartyWindowPressSwitchesTheBoxDrawn(t *testing.T) {
 									case testPartyRowPlays:
 										want.On = !want.On
 									case testPartyRowSkills:
-										want.Skills = !want.Skills
+										want.Rows[rowSkills] = !want.Rows[rowSkills]
 									case testPartyRowBest:
-										want.Best = !want.Best
+										want.Rows[rowBest] = !want.Rows[rowBest]
 									default:
-										want.Spells = !want.Spells
+										want.Rows[rowSpells] = !want.Rows[rowSpells]
 									}
 								}
 								if got[i] != want {
@@ -77,11 +77,11 @@ func TestThePartyWindowPressSwitchesTheBoxDrawn(t *testing.T) {
 								if cell.Ticked != got[i].On {
 									t.Fatalf("kind %d: card %d (%s) plays %v, box shows %v", e.TestPartyHero(), i, k.Name, got[i].On, cell.Ticked)
 								}
-								if cell := s.Grid.Cells[testPartyRowBest*len(cards)+i]; cell.Ticked != (got[i].Best && k.Best) || cell.Inert == k.Best {
+								if cell := s.Grid.Cells[testPartyRowBest*len(cards)+i]; cell.Ticked != (got[i].Rows[rowBest] && k.Offered[rowBest]) || cell.Inert == k.Offered[rowBest] {
 									t.Fatalf("kind %d: gear box of %s shows %+v for %+v", e.TestPartyHero(), k.Name, cell, got[i])
 								}
-								if k.Caster {
-									if s.Grid.Cells[testPartyRowSpells*len(cards)+i].Ticked != got[i].Spells {
+								if k.Offered[rowSpells] {
+									if s.Grid.Cells[testPartyRowSpells*len(cards)+i].Ticked != got[i].Rows[rowSpells] {
 										t.Fatalf("kind %d: spells box of %s", e.TestPartyHero(), k.Name)
 									}
 								}

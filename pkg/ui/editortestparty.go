@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"maps"
 )
 
 // TestPlayHeroes is the number of kinds a hero is, in the order male
@@ -14,23 +15,46 @@ const TestPlayHeroes = 4
 // other card carries the game's name of its character and Key, the
 // character the card stands for whatever hero it is offered beside, which
 // the choice is remembered by. Portrait is nil when the game holds no
-// picture of the character, and Caster says that the character casts, so
-// the card takes the spells box. Best says that the install's item tables
-// hold the best gear for the character, so the card takes the gear box.
+// picture of the character, and Offered says by row which boxes the card
+// takes: the spells box where the character casts, the gear box where the
+// install's item tables hold the best gear for him.
 type TestPlayCard struct {
 	Name     string
 	Key      string
 	Portrait *image.RGBA
 	Hero     bool
-	Caster   bool
-	Best     bool
+	// Offered is, by the host's row, whether the character can take the
+	// row; a box of a row not offered takes no press.
+	Offered [TestPlayMostRows]bool
+}
+
+// TestPlayMostRows is the most rows after the plays row that the window
+// holds.
+const TestPlayMostRows = 8
+
+// TestPlayRow is one switch row of the window after the plays row, as the
+// host names it: Label is the word key of the row's head, NoTip the word key
+// of the tip a box shows on a card the row is not offered for (empty for
+// none), and Profile the key the row's box is kept under in the editor's
+// profile file.
+type TestPlayRow struct {
+	Label, NoTip, Profile string
 }
 
 // TestPlayMember is what the window chose for one card: whether the
-// character plays, whether he comes with every skill at the cap and with
-// every spell he can learn, and whether he comes in the best gear.
+// character plays, and by the host's row whether he comes with what the row
+// grants.
 type TestPlayMember struct {
-	On, Skills, Spells, Best bool
+	On   bool
+	Rows [TestPlayMostRows]bool
+}
+
+// offered is m with every row the card is not offered for cleared.
+func (m TestPlayMember) offered(c TestPlayCard) TestPlayMember {
+	for i := range m.Rows {
+		m.Rows[i] = m.Rows[i] && c.Offered[i]
+	}
+	return m
 }
 
 // InspectionTestPlayParty is implemented by edits whose host lets the map
@@ -39,7 +63,11 @@ type TestPlayMember struct {
 // game builds them for that hero. None when the open map's test play takes
 // no chosen party or does not play for that hero. TestPlayParty is TestPlay
 // for that hero with the choice, one entry per card.
+// TestPlayRows are the window's switch rows after the plays row, at most
+// TestPlayMostRows, in the order the cards' Offered and the choices' Rows
+// follow.
 type InspectionTestPlayParty interface {
+	TestPlayRows() []TestPlayRow
 	TestPlayCards(hero int) []TestPlayCard
 	TestPlayParty(hero int, choice []TestPlayMember) (string, error)
 }
@@ -55,6 +83,7 @@ type InspectionTestPlayDeclared interface{ TestPlayDeclaresParty() bool }
 type testPartyPrompt struct {
 	host  InspectionTestPlayParty
 	cards []TestPlayCard
+	rows  []TestPlayRow
 	hero  int
 	// declared: the mission declares its own party; the window then holds the
 	// switch between that party and the window's choice.
@@ -76,14 +105,15 @@ func testPartyKey(c TestPlayCard) string {
 	return c.Key
 }
 
-// The party window's rows and buttons, in order.
-const (
-	testPartyRowPlays = iota
-	testPartyRowSkills
-	testPartyRowSpells
-	testPartyRowBest
-	testPartyRows
-)
+// testPartyRowPlays is the party window's first row; each row after it is
+// a row the host names.
+const testPartyRowPlays = 0
+
+// testPartyOnKey is the key of the plays box in the profile file; the other
+// boxes are kept by the profile key of their row.
+const testPartyOnKey = "on"
+
+// The party window's buttons, in order.
 
 const (
 	testPartyStart = iota
@@ -116,7 +146,9 @@ func (e *MapEditor) askTestParty() bool {
 	}
 	e.leave(leaveDrag | leavePick)
 	d, _ := Seam[InspectionTestPlayDeclared](e.doc.Edits)
-	e.openPrompt(editorPrompt{kind: promptTestParty, party: &testPartyPrompt{host: host, hero: hero, cards: cards, declared: d != nil && d.TestPlayDeclaresParty()}})
+	rows := host.TestPlayRows()
+	rows = rows[:min(len(rows), TestPlayMostRows)]
+	e.openPrompt(editorPrompt{kind: promptTestParty, party: &testPartyPrompt{host: host, hero: hero, cards: cards, rows: rows, declared: d != nil && d.TestPlayDeclaresParty()}})
 	e.prompt.party.heroIn = !e.testPartyAny()
 	return true
 }
@@ -133,12 +165,30 @@ func testPartyOffer(host InspectionTestPlayParty, from int) (int, []TestPlayCard
 	return from, nil
 }
 
-// testPartyKeep remembers m as the choice of the card keyed key.
+// testPartyKeep remembers m as the choice of the card keyed key, each box
+// under its profile key. A box of the profile file that no row names stays.
 func (e *MapEditor) testPartyKeep(key string, m TestPlayMember) {
 	if e.testPartyKept == nil {
-		e.testPartyKept = map[string]TestPlayMember{}
+		e.testPartyKept = map[string]map[string]bool{}
 	}
-	e.testPartyKept[key] = m
+	boxes := maps.Clone(e.testPartyKept[key])
+	if boxes == nil {
+		boxes = map[string]bool{}
+	}
+	boxes[testPartyOnKey] = m.On
+	for i, r := range e.prompt.party.rows {
+		boxes[r.Profile] = m.Rows[i]
+	}
+	e.testPartyKept[key] = boxes
+}
+
+// testPartyMemberOf is the choice kept as boxes, read through rows.
+func testPartyMemberOf(boxes map[string]bool, rows []TestPlayRow) TestPlayMember {
+	m := TestPlayMember{On: boxes[testPartyOnKey]}
+	for i, r := range rows {
+		m.Rows[i] = boxes[r.Profile]
+	}
+	return m
 }
 
 // testPartyMember is the remembered choice of card c: the hero alone plays
@@ -146,13 +196,14 @@ func (e *MapEditor) testPartyKeep(key string, m TestPlayMember) {
 // on a card that does not cast; the window shows it and the play takes it
 // only where the card casts.
 func (e *MapEditor) testPartyMember(c TestPlayCard) TestPlayMember {
-	if c.Hero && e.prompt.party != nil && e.prompt.party.heroIn {
-		m := e.testPartyKept[testPartyHeroKey]
+	rows := e.prompt.party.rows
+	if c.Hero && e.prompt.party.heroIn {
+		m := testPartyMemberOf(e.testPartyKept[testPartyHeroKey], rows)
 		m.On = true
 		return m
 	}
-	if m, ok := e.testPartyKept[testPartyKey(c)]; ok {
-		return m
+	if boxes, ok := e.testPartyKept[testPartyKey(c)]; ok {
+		return testPartyMemberOf(boxes, rows)
 	}
 	return TestPlayMember{On: c.Hero}
 }
@@ -186,7 +237,7 @@ func (e *MapEditor) TestPartyChoice() []TestPlayMember {
 
 // controlPromptGridCellRect is the window rectangle of the open prompt's grid
 // box in row and column col; false for a box that takes no press. In the
-// party window the rows are plays, skills and spells and a column is a card.
+// party window the rows are plays and the host's rows and a column is a card.
 func (e *MapEditor) controlPromptGridCellRect(row, col int) (image.Rectangle, bool) {
 	s, ok := e.promptSpec()
 	if !ok || s.Grid == nil {
@@ -241,10 +292,14 @@ func (e *MapEditor) testPartySpec() popupSpec {
 	if !custom {
 		return e.questionSpec(q)
 	}
-	heads := []string{e.word("editor.testparty.plays"), e.word("editor.testparty.skills"), e.word("editor.testparty.spells"), e.word("editor.testparty.best")}
-	g := &popupGrid{Rows: testPartyRows, Cols: len(cards), RowHeads: heads, Side: testPartySide, HeadFlat: true, HeadWrap: testPartySide + testPartySide/4}
+	rows := e.prompt.party.rows
+	heads := []string{e.word("editor.testparty.plays")}
+	for _, r := range rows {
+		heads = append(heads, e.word(r.Label))
+	}
+	g := &popupGrid{Rows: 1 + len(rows), Cols: len(cards), RowHeads: heads, Side: testPartySide, HeadFlat: true, HeadWrap: testPartySide + testPartySide/4}
 	choice := e.TestPartyChoice()
-	for row := range testPartyRows {
+	for row := range 1 + len(rows) {
 		for i, c := range cards {
 			name := c.Name
 			if c.Hero {
@@ -253,7 +308,7 @@ func (e *MapEditor) testPartySpec() popupSpec {
 			if row == testPartyRowPlays {
 				g.ColHeads = append(g.ColHeads, name)
 			}
-			g.Cells = append(g.Cells, testPartyCell(row, c, name, choice[i], custom, e.word("editor.testparty.best.none")))
+			g.Cells = append(g.Cells, testPartyCell(row, rows, c, name, choice[i], custom, e.word))
 		}
 	}
 	q.grid = g
@@ -261,26 +316,22 @@ func (e *MapEditor) testPartySpec() popupSpec {
 }
 
 // testPartyCell is the box of row on card c, named name, under choice m. A
-// card that does not cast shows no spells tick.
-func testPartyCell(row int, c TestPlayCard, name string, m TestPlayMember, custom bool, noBest string) popupGridCell {
-	m.Spells, m.Best = m.Spells && c.Caster, m.Best && c.Best
-	switch row {
-	case testPartyRowPlays:
+// box of a row the card is not offered for shows no tick.
+func testPartyCell(row int, rows []TestPlayRow, c TestPlayCard, name string, m TestPlayMember, custom bool, word func(string) string) popupGridCell {
+	if row == testPartyRowPlays {
 		cell := popupGridCell{Icon: c.Portrait, Tip: name, Pressed: m.On, Ticked: m.On, Inert: !custom}
 		if c.Portrait == nil {
 			cell.Label = name
 		}
 		return cell
-	case testPartyRowSkills:
-		return popupGridCell{Pressed: m.Skills, Ticked: m.Skills, Inert: !custom}
-	case testPartyRowBest:
-		cell := popupGridCell{Pressed: m.Best, Ticked: m.Best, Inert: !c.Best || !custom}
-		if !c.Best {
-			cell.Tip = noBest
-		}
-		return cell
 	}
-	return popupGridCell{Pressed: m.Spells, Ticked: m.Spells, Inert: !c.Caster || !custom}
+	i := row - 1
+	on := m.Rows[i] && c.Offered[i]
+	cell := popupGridCell{Pressed: on, Ticked: on, Inert: !c.Offered[i] || !custom}
+	if tip := rows[i].NoTip; tip != "" && !c.Offered[i] {
+		cell.Tip = word(tip)
+	}
+	return cell
 }
 
 // testPartyPress is a press on the party window: a box switches, Start
@@ -319,21 +370,11 @@ func (e *MapEditor) testPartySwitch(row, card int) {
 	}
 	c := p.cards[card]
 	m := e.testPartyMember(c)
-	switch row {
-	case testPartyRowPlays:
+	switch {
+	case row == testPartyRowPlays:
 		m.On = !m.On
-	case testPartyRowSkills:
-		m.Skills = !m.Skills
-	case testPartyRowSpells:
-		if !c.Caster {
-			return
-		}
-		m.Spells = !m.Spells
-	case testPartyRowBest:
-		if !c.Best {
-			return
-		}
-		m.Best = !m.Best
+	case row > testPartyRowPlays && row <= len(p.rows) && c.Offered[row-1]:
+		m.Rows[row-1] = !m.Rows[row-1]
 	default:
 		return
 	}
@@ -358,7 +399,7 @@ func (e *MapEditor) testPartyGo() error {
 	}
 	hero, choice := p.hero, e.TestPartyChoice()
 	for i, c := range p.cards {
-		choice[i].Spells, choice[i].Best = choice[i].Spells && c.Caster, choice[i].Best && c.Best
+		choice[i] = choice[i].offered(c)
 		if c.Hero && p.heroIn {
 			e.testPartyKeep(testPartyHeroKey, e.testPartyMember(c))
 			e.savePanels()

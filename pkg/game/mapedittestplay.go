@@ -648,7 +648,9 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 	}
 	ref := []mapload.PartyMember{{StartingHero: true, PlayerCharacter: true, Mage: hero.Mage(),
 		FigureDir: string(data.FigureDirFor(hero.Mage(), hero.Female()))}}
-	cards, members := []ui.TestPlayCard{{Hero: true, Caster: hero.Mage(), Best: bestGearOffered(x.table, hero.Mage())}}, []mod.GuestMember{{Hero: true}}
+	heroCard := guestCard(x.table, hero.Mage())
+	heroCard.Hero = true
+	cards, members := []ui.TestPlayCard{heroCard}, []mod.GuestMember{{Hero: true}}
 	for _, r := range rows {
 		at := slices.IndexFunc(catalog, func(c mod.Character) bool { return c.NPC == r.npc })
 		if at < 0 {
@@ -660,12 +662,16 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 			continue
 		}
 		face := composeMemberPortrait(x.archives.artSource(), x.units, 0, mapload.EquipmentFromParty(p), p).Figure
-		cards = append(cards, ui.TestPlayCard{Name: x.inspectionUTF8(x.messageUTF8([]byte(p.Name))), Key: g.Character,
-			Portrait: ui.SpeakerPortrait(face, image.Rectangle{}), Caster: p.Mage, Best: bestGearOffered(x.table, p.Mage)})
+		card := guestCard(x.table, p.Mage)
+		card.Name, card.Key, card.Portrait = x.inspectionUTF8(x.messageUTF8([]byte(p.Name))), g.Character, ui.SpeakerPortrait(face, image.Rectangle{})
+		cards = append(cards, card)
 		members = append(members, g)
 	}
 	return cards, members
 }
+
+// TestPlayRows are the switch rows of the party window after the plays row.
+func (s *mapInspectionEdits) TestPlayRows() []ui.TestPlayRow { return guestRows() }
 
 // TestPlayCards are the characters the party window offers for the hero of
 // kind hero, in herokind's order.
@@ -679,8 +685,7 @@ func (s *mapInspectionEdits) TestPlayCards(hero int) []ui.TestPlayCard {
 
 // TestPlayParty is TestPlay for the hero of kind hero with the cards
 // chosen: each card that is on is a member of the test mission's party, with
-// the skills and spells keys its boxes set. A card whose character does not
-// cast takes no spells key.
+// the keys its boxes set. A card takes no key of a row it is not offered.
 func (s *mapInspectionEdits) TestPlayParty(hero int, choice []ui.TestPlayMember) (_ string, said error) {
 	defer s.worded(&said)
 	if hero < 0 || hero >= ui.TestPlayHeroes {
@@ -696,14 +701,10 @@ func (s *mapInspectionEdits) TestPlayParty(hero int, choice []ui.TestPlayMember)
 			continue
 		}
 		g := members[i]
-		if c.Skills {
-			g.Skills = mod.GuestSkills
-		}
-		if c.Spells && cards[i].Caster {
-			g.Spells = mod.GuestSpellsAll
-		}
-		if c.Best && cards[i].Best {
-			g.Gear = mod.GuestGearBest
+		for j, r := range mod.GuestRows {
+			if c.Rows[j] && cards[i].Offered[j] {
+				r.Set(&g)
+			}
 		}
 		party = append(party, g)
 	}

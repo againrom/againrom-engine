@@ -728,23 +728,20 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 					err = bad("party member %d: hero must be true; a member that is not the hero names a character", i+1)
 				}
 				g.Hero = true
-			case "skills":
-				if f.val.kind != tomlInt || f.val.num != GuestSkills {
-					err = bad("party member %d: skills must be %d (every skill at the rules' cap); leave the key out to keep the member's own", i+1, GuestSkills)
-				}
-				g.Skills = GuestSkills
-			case "spells":
-				if f.val.kind != tomlString || f.val.str != GuestSpellsAll {
-					err = bad("party member %d: spells must be %q (every spell the member can learn); leave the key out to keep the member's own", i+1, GuestSpellsAll)
-				}
-				g.Spells = GuestSpellsAll
-			case "gear":
-				if f.val.kind != tomlString || f.val.str != GuestGearBest {
-					err = bad("party member %d: gear must be %q (the best gear of the member's class); leave the key out to keep the member's own", i+1, GuestGearBest)
-				}
-				g.Gear = GuestGearBest
 			default:
-				err = bad("party member %d: unknown key %q (character, hero, level, weapon, shield, armour, skills, spells, gear)", i+1, f.key)
+				row, ok := guestRow(f.key)
+				if !ok {
+					keys := "character, hero, level, weapon, shield, armour"
+					for _, r := range GuestRows {
+						keys += ", " + r.Key
+					}
+					err = bad("party member %d: unknown key %q (%s)", i+1, f.key, keys)
+					break
+				}
+				if !row.Valid(f.val) {
+					err = bad("party member %d: %s must be %s (%s); leave the key out to keep the member's own", i+1, row.Key, row.Want, row.Hint)
+				}
+				row.Set(&g)
 			}
 			if err != nil {
 				return nil, err

@@ -435,7 +435,7 @@ type panelProfile struct {
 	windows     map[string]image.Point
 	partyHero   int
 	partyCustom bool
-	party       map[string]TestPlayMember
+	party       map[string]map[string]bool
 }
 
 // testPartyEntry is the profile file's entry for the party window's choice,
@@ -564,14 +564,14 @@ func readPanelProfile(data []byte, readErr error) panelProfile {
 			out.partyHero = 0
 		}
 		for _, key := range slices.Sorted(maps.Keys(party.Cards)) {
-			var m struct{ On, Skills, Spells, Best bool }
-			if key == "" || len(out.party) == testPartyMost || json.Unmarshal(party.Cards[key], &m) != nil {
+			var boxes map[string]bool
+			if key == "" || len(out.party) == testPartyMost || json.Unmarshal(party.Cards[key], &boxes) != nil {
 				continue
 			}
 			if out.party == nil {
-				out.party = map[string]TestPlayMember{}
+				out.party = map[string]map[string]bool{}
 			}
-			out.party[key] = TestPlayMember(m)
+			out.party[key] = boxes
 		}
 	}
 	return out
@@ -612,8 +612,8 @@ func (p panelProfile) bytes() []byte {
 	}
 	if p.partyHero != 0 || p.partyCustom || len(p.party) > 0 {
 		cards := map[string]any{}
-		for key, m := range p.party {
-			cards[key] = map[string]bool{"on": m.On, "skills": m.Skills, "spells": m.Spells, "best": m.Best}
+		for key, boxes := range p.party {
+			cards[key] = boxes
 		}
 		kept[testPartyEntry] = map[string]any{"hero": p.partyHero, "custom": p.partyCustom, "cards": cards}
 	}

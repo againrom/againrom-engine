@@ -585,40 +585,17 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 }
 
 // grantGuestMember gives member p what its row g asks beyond the character:
-// every skill at the rules' cap through the school's own writes, and every
-// spell through the one read of a book, which admits only a spell a living
-// mage does not know and a book of the game teaches. A member who cannot
-// learn a spell keeps the book he has; a skill the school refuses to train
-// stays where the school left it. The best gear comes last, so what it
-// derives counts the skills and the book.
+// each row of mod.GuestRows the member asks for runs its step of
+// guestRowSteps, in the order of the rows. The best gear is the last row, so
+// what it derives counts the skills and the book.
 func grantGuestMember(p *mapload.PartyMember, g mod.GuestMember, table *mapload.Table) error {
-	if g.Skills != 0 {
-		r := mapload.TableRules(table)
-		level := min(int32(g.Skills), r.SkillCap())
-		for slot := 1; slot < data.SkillSlots; slot++ {
-			// A member who keeps the state of an original save trains as
-			// the school trains him, a level at a time.
-			for mapload.HasSourceActor(*p) && p.Hero.Skill[slot] < level {
-				next, _, err := mapload.TrainSourceParty(*p, slot, r)
-				if err != nil || next.Hero.Skill[slot] <= p.Hero.Skill[slot] {
-					break
-				}
-				*p = next
-			}
-			if mapload.HasSourceActor(*p) {
-				refreshDerivedPartyBook(p, table)
-			} else if p.Hero.Skill[slot] < level {
-				setPartySkill(p, slot, level, r.SkillXP(level), table)
-			}
+	for i, r := range mod.GuestRows {
+		if !r.Has(g) {
+			continue
 		}
-	}
-	if g.Spells != "" {
-		for _, s := range mapload.SpellRules(table) {
-			readPartyBook(p, s.ID, table, func() bool { return true })
+		if err := guestRowSteps[i].grant(p, table); err != nil {
+			return err
 		}
-	}
-	if g.Gear == mod.GuestGearBest {
-		return grantBestGear(p, table)
 	}
 	return nil
 }

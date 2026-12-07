@@ -53,7 +53,7 @@ func TestTestPlayPassesTheWindowsHero(t *testing.T) {
 	if _, ok := startedFlag(f, "mission"); !ok {
 		t.Fatalf("no mission in %q", f.started)
 	}
-	if line, err := s.TestPlayParty(herokind.FemaleMage.Index(), []ui.TestPlayMember{{On: true, Skills: true, Spells: true}, {On: true, Spells: true}, {}, {}, {On: true, Skills: true}, {}}); err != nil {
+	if line, err := s.TestPlayParty(herokind.FemaleMage.Index(), []ui.TestPlayMember{tpm(true, true, true, false), tpm(true, false, true, false), {}, {}, tpm(true, true, false, false), {}}); err != nil {
 		t.Fatal(line, err)
 	}
 	if hero, _ := startedFlag(f, "hero"); hero != herokind.FemaleMage.Word() {
@@ -83,7 +83,7 @@ func TestTestPlayPassesTheWindowsHero(t *testing.T) {
 	if m := loadWorkspaceMod(t, f.root, testModFolder(f)); !reflect.DeepEqual(m.Party, declared) {
 		t.Fatalf("Standard declares %+v", m.Party)
 	}
-	if _, err := s.TestPlayParty(herokind.MaleMage.Index(), []ui.TestPlayMember{{On: true, Skills: true}, {}, {}, {}, {On: true}, {}}); err != nil {
+	if _, err := s.TestPlayParty(herokind.MaleMage.Index(), []ui.TestPlayMember{tpm(true, true, false, false), {}, {}, {}, tpm(true, false, false, false), {}}); err != nil {
 		t.Fatal(err)
 	}
 	if hero, _ := startedFlag(f, "hero"); hero != herokind.MaleMage.Word() {

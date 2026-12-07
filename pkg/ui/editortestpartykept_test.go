@@ -13,9 +13,9 @@ import (
 func kindCards(hero int) []TestPlayCard {
 	switch hero {
 	case 0:
-		return []TestPlayCard{{Hero: true}, {Name: "Reniesta", Key: "npc24", Caster: true}, {Name: "Brian", Key: "npc25"}}
+		return []TestPlayCard{{Hero: true, Offered: offered(false, false)}, {Name: "Reniesta", Key: "npc24", Offered: offered(true, false)}, {Name: "Brian", Key: "npc25", Offered: offered(false, false)}}
 	case 2, 3:
-		return []TestPlayCard{{Hero: true, Caster: true}, {Name: "Danath", Key: "npc24"}, {Name: "Brian", Key: "npc25"}}
+		return []TestPlayCard{{Hero: true, Offered: offered(true, false)}, {Name: "Danath", Key: "npc24", Offered: offered(false, false)}, {Name: "Brian", Key: "npc25", Offered: offered(false, false)}}
 	}
 	return nil
 }
@@ -42,7 +42,7 @@ func TestThePartyChoiceSurvivesTheHeroKindButton(t *testing.T) {
 	partyClick(t, e, testPartyRowSpells, 0)
 	partyNextKind(e)
 	partyNextKind(e)
-	want := []TestPlayMember{{On: true, Spells: true}, {On: true, Spells: true}, {}}
+	want := []TestPlayMember{tpm(true, false, true, false), tpm(true, false, true, false), {}}
 	if e.TestPartyHero() != 0 || !slices.Equal(e.TestPartyChoice(), want) {
 		t.Fatalf("after the round: kind %d, choice %+v", e.TestPartyHero(), e.TestPartyChoice())
 	}
@@ -50,7 +50,7 @@ func TestThePartyChoiceSurvivesTheHeroKindButton(t *testing.T) {
 		t.Fatalf("the spells boxes show %+v", s.Grid.Cells[6:])
 	}
 	_ = e.Key("enter")
-	if len(p.chosen) != 1 || !slices.Equal(p.chosen[0], []TestPlayMember{{On: true}, {On: true, Spells: true}, {}}) {
+	if len(p.chosen) != 1 || !slices.Equal(p.chosen[0], []TestPlayMember{tpm(true, false, false, false), tpm(true, false, true, false), {}}) {
 		t.Fatalf("Start played %+v", p.chosen)
 	}
 }
@@ -89,14 +89,14 @@ func TestThePartyChoiceLivesInTheProfile(t *testing.T) {
 	old := partyEditor(t, q, "en")
 	old.SetPanelProfile(stale, nil, save)
 	_ = old.Key("testplay")
-	if got := old.TestPartyChoice(); old.TestPartyHero() != 0 || !slices.Equal(got, []TestPlayMember{{On: true}, {}, {Spells: true}}) {
+	if got := old.TestPartyChoice(); old.TestPartyHero() != 0 || !slices.Equal(got, []TestPlayMember{tpm(true, false, false, false), {}, tpm(false, false, true, false)}) {
 		t.Fatalf("a stale file opens kind %d with %+v", old.TestPartyHero(), got)
 	}
 	if s, _ := old.promptSpec(); s.Disabled[testPartyStart] || s.Grid.Cells[2*3+2].Ticked {
 		t.Fatalf("Start off %v, spells boxes %+v", s.Disabled, s.Grid.Cells[6:])
 	}
 	_ = old.Key("enter")
-	if len(q.chosen) != 1 || q.heroes[0] != 0 || !slices.Equal(q.chosen[0], []TestPlayMember{{On: true}, {}, {}}) {
+	if len(q.chosen) != 1 || q.heroes[0] != 0 || !slices.Equal(q.chosen[0], []TestPlayMember{tpm(true, false, false, false), {}, {}}) {
 		t.Fatalf("Start played kind %v with %+v", q.heroes, q.chosen)
 	}
 }
@@ -140,7 +140,7 @@ func TestThePartyChoiceSurvivesAnotherMap(t *testing.T) {
 // file keeps on a card without it neither shows nor plays.
 func TestThePartyGearSwitchIsKeptAndNeedsTheGear(t *testing.T) {
 	cards := func(int) []TestPlayCard {
-		return []TestPlayCard{{Hero: true, Best: true}, {Name: "Brian", Key: "npc25"}}
+		return []TestPlayCard{{Hero: true, Offered: offered(false, true)}, {Name: "Brian", Key: "npc25", Offered: offered(false, false)}}
 	}
 	var file []byte
 	save := func(b []byte) error { file = append([]byte(nil), b...); return nil }
@@ -148,7 +148,7 @@ func TestThePartyGearSwitchIsKeptAndNeedsTheGear(t *testing.T) {
 	e := partyEditor(t, p, "en")
 	e.SetPanelProfile(nil, nil, save)
 	_ = e.Key("testplay")
-	if got := e.TestPartyChoice(); got[0].Best || got[1].Best {
+	if got := e.TestPartyChoice(); got[0].Rows[rowBest] || got[1].Rows[rowBest] {
 		t.Fatalf("the switch starts on: %+v", got)
 	}
 	partyClick(t, e, testPartyRowBest, 0)
@@ -157,14 +157,14 @@ func TestThePartyGearSwitchIsKeptAndNeedsTheGear(t *testing.T) {
 	f := partyEditor(t, again, "en")
 	f.SetPanelProfile(bytes.Replace(file, []byte(`"hero":{`), []byte(`"npc25":{"on":true,"best":true},"hero":{`), 1), nil, save)
 	_ = f.Key("testplay")
-	if got := f.TestPartyChoice(); !got[0].Best || !got[1].Best {
+	if got := f.TestPartyChoice(); !got[0].Rows[rowBest] || !got[1].Rows[rowBest] {
 		t.Fatalf("the file's choice reads as %+v", got)
 	}
 	if s, _ := f.promptSpec(); !s.Grid.Cells[testPartyRowBest*2].Ticked || s.Grid.Cells[testPartyRowBest*2+1].Ticked || !s.Grid.Cells[testPartyRowBest*2+1].Inert || s.Grid.Cells[testPartyRowBest*2+1].Tip == "" {
 		t.Fatalf("the gear boxes show %+v", s.Grid.Cells[testPartyRowBest*2:])
 	}
 	_ = f.Key("enter")
-	if len(again.chosen) != 1 || !slices.Equal(again.chosen[0], []TestPlayMember{{On: true, Best: true}, {On: true}}) {
+	if len(again.chosen) != 1 || !slices.Equal(again.chosen[0], []TestPlayMember{tpm(true, false, false, true), tpm(true, false, false, false)}) {
 		t.Fatalf("Start played %+v", again.chosen)
 	}
 }

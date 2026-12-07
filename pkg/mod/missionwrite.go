@@ -90,14 +90,10 @@ func missionPairs(m Mission) ([]missionPair, error) {
 					}
 					fields = append(fields, "armour = "+q)
 				}
-				if g.Skills != 0 {
-					fields = append(fields, "skills = "+strconv.Itoa(g.Skills))
-				}
-				if g.Spells != "" {
-					fields = append(fields, "spells = "+str("party.spells", g.Spells))
-				}
-				if g.Gear != "" {
-					fields = append(fields, "gear = "+str("party.gear", g.Gear))
+				for _, r := range GuestRows {
+					if r.Has(g) {
+						fields = append(fields, r.Key+" = "+r.Text(g, str))
+					}
 				}
 				members = append(members, "{ "+strings.Join(fields, ", ")+" }")
 			}

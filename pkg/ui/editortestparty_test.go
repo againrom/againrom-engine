@@ -21,6 +21,7 @@ type partyEdits struct {
 	chosen [][]TestPlayMember
 }
 
+func (p *partyEdits) TestPlayRows() []TestPlayRow { return testRows() }
 func (p *partyEdits) TestPlayCards(hero int) []TestPlayCard {
 	if p.byHero != nil {
 		return p.byHero(hero)
@@ -34,8 +35,8 @@ func (p *partyEdits) TestPlayParty(hero int, choice []TestPlayMember) (string, e
 
 func partyCards() []TestPlayCard {
 	face := image.NewRGBA(image.Rect(0, 0, 32, 40))
-	return []TestPlayCard{{Hero: true, Caster: true}, {Name: "Mage", Key: "npc22", Caster: true, Portrait: face}, {Name: "Monk", Key: "npc23"},
-		{Name: "Prisoner", Key: "npc24", Caster: true}, {Name: "Brian", Key: "npc25"}, {Name: "Rood Glaen", Key: "npc26", Caster: true}}
+	return []TestPlayCard{{Hero: true, Offered: offered(true, false)}, {Name: "Mage", Key: "npc22", Portrait: face, Offered: offered(true, false)}, {Name: "Monk", Key: "npc23", Offered: offered(false, false)},
+		{Name: "Prisoner", Key: "npc24", Offered: offered(true, false)}, {Name: "Brian", Key: "npc25", Offered: offered(false, false)}, {Name: "Rood Glaen", Key: "npc26", Offered: offered(true, false)}}
 }
 
 func partyEditor(t *testing.T, p *partyEdits, lang string) *MapEditor {
@@ -82,24 +83,24 @@ func TestTestPlayAsksWhoPlaysTheMap(t *testing.T) {
 			}
 			s, _ := e.promptSpec()
 			g := s.Grid
-			if s.Title != book.Text("editor.testparty.title") || g == nil || g.Cols != 6 || len(g.Cells) != 18 || len(s.Notes) != 0 {
+			if s.Title != book.Text("editor.testparty.title") || g == nil || g.Cols != 6 || len(g.Cells) != 24 || len(s.Notes) != 0 {
 				t.Fatalf("window %q: grid %+v notes %q", s.Title, g, s.Notes)
 			}
 			wantHeads := []string{book.Text("editor.testparty.hero"), "Mage", "Monk", "Prisoner", "Brian", "Rood Glaen"}
-			wantRows := []string{book.Text("editor.testparty.plays"), book.Text("editor.testparty.skills"), book.Text("editor.testparty.spells")}
+			wantRows := []string{book.Text("editor.testparty.plays"), book.Text("editor.testparty.skills"), book.Text("editor.testparty.spells"), book.Text("editor.testparty.best")}
 			if !slices.Equal(g.ColHeads, wantHeads) || !slices.Equal(g.RowHeads, wantRows) || s.Buttons[0] != book.Text("editor.testparty.start") {
 				t.Fatalf("heads %q rows %q buttons %q", g.ColHeads, g.RowHeads, s.Buttons)
 			}
 			if g.Cells[1].Icon == nil || g.Cells[0].Icon != nil || g.Cells[0].Label != wantHeads[0] {
 				t.Fatalf("the portrait box: mage %+v hero %+v", g.Cells[1], g.Cells[0])
 			}
-			if want := []TestPlayMember{{On: true}, {}, {}, {}, {}, {}}; !slices.Equal(e.TestPartyChoice(), want) || s.Disabled[testPartyStart] {
+			if want := []TestPlayMember{tpm(true, false, false, false), {}, {}, {}, {}, {}}; !slices.Equal(e.TestPartyChoice(), want) || s.Disabled[testPartyStart] {
 				t.Fatalf("the first choice is %+v, Start off %v", e.TestPartyChoice(), s.Disabled)
 			}
 			// A card whose character does not cast has no spells box.
 			for card, c := range p.cards {
-				if _, ok := e.FindControl(ControlQuery{Role: ControlPromptGridCell, N: testPartyRowSpells, K: card}); ok != c.Caster {
-					t.Fatalf("card %d: spells box %t, caster %t", card, ok, c.Caster)
+				if _, ok := e.FindControl(ControlQuery{Role: ControlPromptGridCell, N: testPartyRowSpells, K: card}); ok != c.Offered[rowSpells] {
+					t.Fatalf("card %d: spells box %t, caster %t", card, ok, c.Offered[rowSpells])
 				}
 			}
 			partyClick(t, e, testPartyRowPlays, 1)
@@ -107,7 +108,7 @@ func TestTestPlayAsksWhoPlaysTheMap(t *testing.T) {
 			partyClick(t, e, testPartyRowSpells, 1)
 			partyClick(t, e, testPartyRowPlays, 4)
 			partyClick(t, e, testPartyRowSkills, 0)
-			want := []TestPlayMember{{On: true, Skills: true}, {On: true, Skills: true, Spells: true}, {}, {}, {On: true}, {}}
+			want := []TestPlayMember{tpm(true, true, false, false), tpm(true, true, true, false), {}, {}, tpm(true, false, false, false), {}}
 			if !slices.Equal(e.TestPartyChoice(), want) || !e.TestPartyOpen() {
 				t.Fatalf("after the clicks the choice is %+v", e.TestPartyChoice())
 			}
@@ -191,11 +192,11 @@ func TestThePartyWindowNamesTheHeroKind(t *testing.T) {
 			p.byHero = func(hero int) []TestPlayCard {
 				switch hero {
 				case 0:
-					return []TestPlayCard{{Hero: true}, {Name: "Reniesta", Key: "npc22", Caster: true}}
+					return []TestPlayCard{{Hero: true, Offered: offered(false, false)}, {Name: "Reniesta", Key: "npc22", Offered: offered(true, false)}}
 				case 2:
-					return []TestPlayCard{{Hero: true, Caster: true}, {Name: "Danath", Key: "npc22"}}
+					return []TestPlayCard{{Hero: true, Offered: offered(true, false)}, {Name: "Danath", Key: "npc22", Offered: offered(false, false)}}
 				case 3:
-					return []TestPlayCard{{Hero: true, Caster: true}, {Name: "Naira", Key: "npc22"}}
+					return []TestPlayCard{{Hero: true, Offered: offered(true, false)}, {Name: "Naira", Key: "npc22", Offered: offered(false, false)}}
 				}
 				return nil
 			}
@@ -220,9 +221,9 @@ func TestThePartyWindowNamesTheHeroKind(t *testing.T) {
 			// The host offers nothing for a female fighter: the press passes her.
 			next()
 			s, _ = e.promptSpec()
-			want := []TestPlayMember{{On: true}, {On: true}}
+			want := []TestPlayMember{tpm(true, false, false, false), tpm(true, false, false, false)}
 			if e.TestPartyHero() != 2 || s.Buttons[testPartyKind] != label(2) || s.Grid.ColHeads[1] != "Danath" ||
-				!slices.Equal(e.TestPartyChoice(), []TestPlayMember{{On: true}, {On: true, Spells: true}}) || s.Grid.Cells[2*2+1].Ticked {
+				!slices.Equal(e.TestPartyChoice(), []TestPlayMember{tpm(true, false, false, false), tpm(true, false, true, false)}) || s.Grid.Cells[2*2+1].Ticked {
 				t.Fatalf("after the press: kind %d, buttons %q, heads %q, choice %+v", e.TestPartyHero(), s.Buttons, s.Grid.ColHeads, e.TestPartyChoice())
 			}
 			if _, ok := e.FindControl(ControlQuery{Role: ControlPromptGridCell, N: testPartyRowSpells, K: 1}); ok {
