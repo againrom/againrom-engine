@@ -6,6 +6,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"time"
 
 	"againrom/pkg/data"
@@ -1960,7 +1961,7 @@ func (mw *mapWorld) openDialogue(event int) bool {
 	}
 	payload, ok := m.files().eventText(m.src, m.edition(), m.number, event)
 	if !ok {
-		return false
+		return mw.openNotFound(event, strconv.Itoa(event))
 	}
 	audience := mw.eventAudience(event)
 	r := readDialoguePart(payload, 1, audience, nil)

@@ -1,6 +1,8 @@
 package game
 
 import (
+	"strconv"
+
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
@@ -49,18 +51,51 @@ type interactiveDialogue struct {
 // ship does.
 func (mw *mapWorld) openInteractive(idx int) bool {
 	m := mw.mission
-	if m.state == nil || idx < 0 || idx >= len(m.state.Dialogues) || !mod.ValidDialogueName(m.state.Dialogues[idx]) {
-		return false
+	name := strconv.Itoa(idx)
+	if m.state != nil && idx >= 0 && idx < len(m.state.Dialogues) {
+		name = m.state.Dialogues[idx]
 	}
-	path := dialogueFilePath(m.number, m.state.Dialogues[idx])
+	if m.state == nil || idx < 0 || idx >= len(m.state.Dialogues) || !mod.ValidDialogueName(m.state.Dialogues[idx]) {
+		return mw.openNotFound(idx, name)
+	}
+	path := dialogueFilePath(m.number, name)
 	data, err := m.src.ReadFile(path)
 	if err != nil {
-		return false
+		return mw.openNotFound(idx, name)
 	}
 	file, err := mod.ParseDialogue(path, data)
 	if err != nil {
+		return mw.openNotFound(idx, name)
+	}
+	return mw.openDialogueFile(file, idx)
+}
+
+// notFoundLine is the words of the window a missing dialogue or text opens.
+const notFoundLine = "DIALOG NOT FOUND"
+
+// openNotFound opens, through the interactive dialogue window, one page in
+// the main hero's name that says which dialogue or text the map names and the
+// game cannot find. Only a map authored in the extended script (never an
+// installed one) gets it; any other map shows nothing, as the original does.
+func (mw *mapWorld) openNotFound(event int, name string) bool {
+	m := mw.mission
+	if m.state == nil || m.state.Map == nil {
 		return false
 	}
+	if sc, err := m.state.Map.Script(); err != nil || !sc.Extended {
+		return false
+	}
+	src := "[[node]]\nid = 1\nspeaker = " + strconv.Itoa(int(m.files().heroSpeaker)) + "\nen = " + strconv.Quote(notFoundLine+" "+name) + "\n"
+	file, err := mod.ParseDialogue("not-found", []byte(src))
+	if err != nil {
+		return false
+	}
+	return mw.openDialogueFile(file, event)
+}
+
+// openDialogueFile shows the first node of file, the dialogue raised as event.
+func (mw *mapWorld) openDialogueFile(file mod.Dialogue, idx int) bool {
+	m := mw.mission
 	m.open, m.kind, m.payload, m.part = true, ui.NoticeDialogue, nil, 0
 	m.dialogue = &interactiveDialogue{file: file, node: file.Nodes[0].ID, done: map[[2]int]bool{}}
 	m.dialogueAudience = mw.eventAudience(idx)

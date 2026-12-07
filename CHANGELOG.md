@@ -32,6 +32,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor's Window menu has an "MCP server" switch that starts and stops the MCP server without the command line; the choice is remembered in the profile, so the next start brings the server up by itself on the same port and token, and `-mcp` still wins for that run.
 - [ROM1] In the map editor's dialog window, the variant rows of a split message now read "Hero: woman", "Hero: man mage" and so on, and the buttons read "By hero's sex" and "By hero's class", so they are not taken for the speaker's sex.
 - [BASE] The mod window's map section is headed «Map settings», says which mission each map replaces, and «Replace mission…» offers every campaign mission the mod does not replace yet.
+- [BASE] Test play with a chosen party now carries the map's dialogues, and a trigger naming a missing dialogue or text opens one window where the hero says DIALOG NOT FOUND.
 
 ## 0.167.0
 

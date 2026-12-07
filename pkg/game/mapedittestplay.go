@@ -142,8 +142,10 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 		if x.mod != nil {
 			plan.Source = x.mod.dir
 		}
-	} else if ws != nil {
-		m.TextFiles, m.DialogueFiles = cloneWorkspace(ws).Pages, ws.dialogueFiles()
+	} else if open := s.workspace; open != nil {
+		// A chosen party plays the map as the install's guest mission, but the
+		// map's own pages and dialogue files still travel with it.
+		m.TextFiles, m.DialogueFiles = cloneWorkspace(open).Pages, open.dialogueFiles()
 	}
 	if plan == nil {
 		if err := s.carryModSpeakers(&m); err != nil {
