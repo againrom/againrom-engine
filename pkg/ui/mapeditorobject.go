@@ -67,7 +67,10 @@ type objectEdit struct {
 	// modKeys are the host keys of the mod window's row buttons, where one
 	// is not the mission choice; rowActs holds their values.
 	modKeys map[int][]string
-	rowOpen map[int]int
+	// modPicks are the fields a map action row's buttons ask first; nil for
+	// a button that acts at once.
+	modPicks map[int][]*InspectionField
+	rowOpen  map[int]int
 	// rowBlock maps a spec row to the plain view block it opens and closes;
 	// usesShown reports that the plain view listed the script nodes naming
 	// the record; viewOffer marks a view switch offer.

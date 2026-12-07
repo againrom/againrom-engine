@@ -573,6 +573,14 @@ func (e *MapEditor) keyEnter(string) error {
 		return e.setField(e.prompt.path)
 	case promptItemRecipe:
 		return e.setItemRecipe(e.prompt.path)
+	case promptModChoice:
+		pick, chosen := e.prompt.pick, strings.TrimSpace(e.prompt.path)
+		e.dropPrompt()
+		if pick == nil {
+			return nil
+		}
+		// The chosen number goes before the map's path, as the action takes it.
+		return e.modAction(pick.key, chosen+"|"+pick.value)
 	case promptRectangle:
 		e.askNewMode(MapSourceKey(SourceNew, strings.TrimSpace(e.prompt.path)))
 		return nil

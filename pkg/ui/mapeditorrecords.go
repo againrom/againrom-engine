@@ -34,6 +34,11 @@ func (e *MapEditor) promptFields() []InspectionField {
 		return nil
 	case promptItemRecipe:
 		return e.recipeItemField()
+	case promptModChoice:
+		if e.prompt.pick == nil {
+			return nil
+		}
+		return []InspectionField{e.prompt.pick.field}
 	}
 	kind, index := e.selectedRecord()
 	if index < 0 {

@@ -683,7 +683,7 @@ func (e *MapEditor) modNativeKeys(in editorNativeInput) (bool, error) {
 func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	e.loadObject()
 	o := &e.obj
-	o.rowActs, o.modKeys = map[int][]string{}, map[int][]string{}
+	o.rowActs, o.modKeys, o.modPicks = map[int][]string{}, map[int][]string{}, map[int][]*InspectionField{}
 	s := popupSpec{Title: e.word("editor.mod.window"), At: e.keptCorner(popObject), Bounds: e.popupBounds(), Columns: 2, NoteInk: editorPaper, LabelWidth: 80}
 	var links []int
 	if s.Tabs, s.ActiveTab = e.modTabs(); len(s.Tabs) > 0 {
@@ -819,8 +819,14 @@ func (e *MapEditor) modGrid(f InspectionField, width int) *popupGrid {
 	return g
 }
 
-// ModMapButton is one button of a map's entry: caption, host key and value.
-type ModMapButton struct{ Caption, Key, Value string }
+// ModMapButton is one button of a map's entry: caption, host key and value,
+// the tip that says what it does, and, for a button that asks first, the
+// field whose choices it offers: the chosen value goes before Value and a
+// bar, as "N|Value".
+type ModMapButton struct {
+	Caption, Key, Value, Tip string
+	Pick                     *InspectionField
+}
 
 // ModMapAction is a map of the open mod that a mission can be made of.
 type ModMapAction struct {
@@ -846,11 +852,11 @@ func (e *MapEditor) modMapRows(s *popupSpec, links *[]int) {
 		return
 	}
 	o := &e.obj
-	add := func(row popupRow, keys, values []string) {
+	add := func(row popupRow, keys, values []string, picks []*InspectionField) {
 		index := len(s.Rows)
 		s.Rows = append(s.Rows, row)
 		*links = append(*links, 0)
-		o.rowActs[index], o.modKeys[index] = values, keys
+		o.rowActs[index], o.modKeys[index], o.modPicks[index] = values, keys, picks
 	}
 	if len(actions) > 0 {
 		s.Rows, *links = append(s.Rows, popupRow{Kind: popupHeading, Label: e.word("editor.mod.mapactions")}), append(*links, 0)
@@ -858,14 +864,16 @@ func (e *MapEditor) modMapRows(s *popupSpec, links *[]int) {
 	for _, a := range actions {
 		row := popupRow{Kind: popupText, Label: editorClip(e.bodyFont(), e.editorHostText(a.Label), s.Width-20), Column: 0}
 		var keys, values []string
+		var picks []*InspectionField
 		for _, b := range a.Buttons {
 			row.Buttons = append(row.Buttons, e.editorHostText(b.Caption))
-			keys, values = append(keys, b.Key), append(values, b.Value)
+			row.ButtonTips = append(row.ButtonTips, e.editorHostText(b.Tip))
+			keys, values, picks = append(keys, b.Key), append(values, b.Value), append(picks, b.Pick)
 		}
-		add(row, keys, values)
+		add(row, keys, values, picks)
 	}
-	add(popupRow{Kind: popupText, Label: e.word("editor.mod.addmap.label"), Buttons: []string{e.word("editor.mod.addmap")}, Column: 0}, []string{"addmap"}, []string{""})
-	add(popupRow{Kind: popupText, Label: e.word("editor.mod.addmaps.label"), Buttons: []string{e.word("editor.mod.addmaps")}, Column: 0}, []string{"addmaps"}, []string{""})
+	add(popupRow{Kind: popupText, Label: e.word("editor.mod.addmap.label"), Buttons: []string{e.word("editor.mod.addmap")}, Column: 0}, []string{"addmap"}, []string{""}, nil)
+	add(popupRow{Kind: popupText, Label: e.word("editor.mod.addmaps.label"), Buttons: []string{e.word("editor.mod.addmaps")}, Column: 0}, []string{"addmaps"}, []string{""}, nil)
 }
 
 // modListPages are W's pages of things laid as a list and a chosen thing
@@ -1072,6 +1080,15 @@ func (e *MapEditor) modPress(p image.Point) bool {
 				key := "source"
 				if keys := e.obj.modKeys[row]; k < len(keys) && keys[k] != "" {
 					key = keys[k]
+				}
+				if picks := e.obj.modPicks[row]; k < len(picks) && picks[k] != nil {
+					f := *picks[k]
+					first := ""
+					if len(f.Choices) > 0 {
+						first = strconv.FormatInt(f.Choices[0].Value, 10)
+					}
+					e.openPrompt(editorPrompt{kind: promptModChoice, path: first, pick: &modPick{field: f, key: key, value: actions[k]}})
+					return true
 				}
 				if ask := modPathRows[key]; ask != nil && actions[k] == "" {
 					e.askPathQuestion(ask(e))

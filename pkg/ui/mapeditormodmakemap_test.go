@@ -18,9 +18,9 @@ func modMapActionsEditor(t *testing.T, lang string, size image.Point) (*MapEdito
 	p.actions = []ModMapAction{
 		{Label: "spare.alm: " + e.plainWord("editor.mod.map.unused"), Buttons: []ModMapButton{
 			{Caption: e.plainWord("editor.mod.makemission"), Key: "makemission", Value: "maps/spare.alm"},
-			{Caption: fmt.Sprintf(e.plainWord("editor.mod.makereplace"), 30), Key: "makemission", Value: "30|maps/spare.alm"}}},
+			{Caption: e.plainWord("editor.mod.makereplace"), Key: "makemission", Value: "maps/spare.alm", Tip: "tip", Pick: &InspectionField{Key: "makemission", Label: "Mission", Value: 30, Choices: []InspectionChoice{{Value: 30, Label: "30"}, {Value: 50, Label: "50: Title"}}}}}},
 		{Label: "7.alm: " + fmt.Sprintf(e.plainWord("editor.mod.map.byname"), 7), Buttons: []ModMapButton{
-			{Caption: e.plainWord("editor.mod.makerow"), Key: "makerow", Value: "7.alm"}}},
+			{Caption: fmt.Sprintf(e.plainWord("editor.mod.makerow"), 7), Key: "makerow", Value: "7.alm", Tip: "tip"}}},
 	}
 	if err := e.Key("package"); err != nil {
 		t.Fatal(err)
@@ -56,11 +56,23 @@ func TestModWindowMissionsPageOffersTheMapActions(t *testing.T) {
 				e, p := modMapActionsEditor(t, lang, size)
 				for _, c := range []struct{ caption, line string }{
 					{e.word("editor.mod.makemission"), `Workspace package makemission "maps/spare.alm"`},
-					{fmt.Sprintf(e.word("editor.mod.makereplace"), 30), `Workspace package makemission "30|maps/spare.alm"`},
-					{e.word("editor.mod.makerow"), `Workspace package makerow "7.alm"`},
+					{e.word("editor.mod.makereplace"), `Workspace package makemission "50|maps/spare.alm"`},
+					{fmt.Sprintf(e.word("editor.mod.makerow"), 7), `Workspace package makerow "7.alm"`},
 					{e.word("editor.mod.addmap"), `Workspace package addmap ""`},
 				} {
 					modesClick(e, pageButton(t, e, c.caption))
+					if e.prompt.kind == promptModChoice {
+						// The button asks first: the choice is made, then the action runs.
+						if e.prompt.path != "30" {
+							t.Fatalf("the choice opens at %q", e.prompt.path)
+						}
+						if err := e.Key("down"); err != nil {
+							t.Fatal(err)
+						}
+						if err := e.Key("enter"); err != nil {
+							t.Fatal(err)
+						}
+					}
 					if got := p.calls.lines[len(p.calls.lines)-1]; got != c.line {
 						t.Fatalf("%q reached the host as %q, want %q", c.caption, got, c.line)
 					}

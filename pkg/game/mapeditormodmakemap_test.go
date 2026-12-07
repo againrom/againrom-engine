@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -43,7 +44,7 @@ func actionOf(t *testing.T, s *mapInspectionEdits, rel string) (ui.ModMapAction,
 		t.Fatal("the Missions page lists no map actions")
 	}
 	for _, a := range actions {
-		if strings.HasPrefix(a.Label, strings.TrimPrefix(rel, mod.MapsFolder+"/")+":") {
+		if name := strings.TrimPrefix(rel, mod.MapsFolder+"/"); strings.HasPrefix(a.Label, name+":") || strings.HasPrefix(a.Label, name+" ") {
 			return a, true
 		}
 	}
@@ -124,14 +125,40 @@ func TestMakeMissionReplacesACampaignNumberTheInstallHolds(t *testing.T) {
 		t.Run("lang="+lang.book, func(t *testing.T) {
 			f, e, spare, dir := makeMapEditor(t, lang.book)
 			raw := spare.model.Bytes()
-			f.x.archives.Containers.Overlay("scenario/30.alm", func() ([]byte, error) { return raw, nil })
+			for _, name := range []string{"scenario/30.alm", "scenario/40.alm", "scenario/50.alm"} {
+				f.x.archives.Containers.Overlay(name, func() ([]byte, error) { return raw, nil })
+			}
 			f.x.missionHeld = nil
 			const n = 30
 			a, _ := actionOf(t, spare, "maps/spare.alm")
-			if len(a.Buttons) != 2 || !strings.Contains(a.Buttons[1].Caption, strconv.Itoa(n)) || a.Buttons[1].Key != "makemission" {
+			if len(a.Buttons) != 2 || a.Buttons[1].Key != "makemission" || a.Buttons[1].Pick == nil || a.Buttons[1].Caption != f.x.word("editor.mod.makereplace") {
 				t.Fatalf("the unused map offers %+v", a.Buttons)
 			}
-			if _, err := spare.SetWorkspaceField("package", "makemission", a.Buttons[1].Value); err != nil {
+			if a.Label != fmt.Sprintf(f.x.word("editor.mod.mapact.unused"), "spare.alm") {
+				t.Fatalf("the unused map reads %q", a.Label)
+			}
+			for _, b := range a.Buttons {
+				if b.Tip == "" {
+					t.Fatalf("button %q has no tip", b.Caption)
+				}
+			}
+			// The choice lists every free number, in order, and holds this one.
+			_, data := spare.mapList(spare.workspace.Project)
+			free := f.x.replaceNumbers(data)
+			var listed []int64
+			for _, c := range a.Buttons[1].Pick.Choices {
+				listed = append(listed, c.Value)
+			}
+			if len(free) < 2 || len(listed) != len(free) || !slices.Contains(free, n) {
+				t.Fatalf("the choice lists %v, the free numbers are %v", listed, free)
+			}
+			for i, v := range free {
+				if listed[i] != int64(v) || !strings.HasPrefix(a.Buttons[1].Pick.Choices[i].Label, strconv.Itoa(v)) {
+					t.Fatalf("choice %d is %+v, want number %d", i, a.Buttons[1].Pick.Choices[i], v)
+				}
+			}
+			// The chosen number goes before the path, as the old button's value did.
+			if _, err := spare.SetWorkspaceField("package", "makemission", strconv.Itoa(n)+"|"+a.Buttons[1].Value); err != nil {
 				t.Fatal(err)
 			}
 			saveMod(t, e)
@@ -148,6 +175,9 @@ func TestMakeRowNamesTheMapThatReplacesByFileName(t *testing.T) {
 	a, ok := actionOf(t, spare, "20.alm")
 	if !ok || len(a.Buttons) != 1 || a.Buttons[0].Key != "makerow" {
 		t.Fatalf("the by-name map offers %+v", a)
+	}
+	if a.Label != fmt.Sprintf(f.x.word("editor.mod.mapact.byname"), "20.alm", 20) || a.Buttons[0].Caption != fmt.Sprintf(f.x.word("editor.mod.makerow"), 20) || a.Buttons[0].Tip == "" {
+		t.Fatalf("the by-name map reads %q with %+v", a.Label, a.Buttons[0])
 	}
 	if _, err := spare.SetWorkspaceField("package", "makerow", a.Buttons[0].Value); err != nil {
 		t.Fatal(err)

@@ -86,7 +86,17 @@ const (
 	promptVariableLabel
 	// promptDelete asks before a player is deleted.
 	promptDelete
+	// promptModChoice asks which of a mod map button's choices its action
+	// takes; pick holds the field and the action.
+	promptModChoice
 )
+
+// modPick is what a promptModChoice holds: the one field whose choices are
+// the button's, and the host key and value the chosen choice goes with.
+type modPick struct {
+	field      InspectionField
+	key, value string
+}
 
 // editorPrompt is a prompt and the data it owns: the typed text, the field it
 // cycles to and, for a palette's placing, its run.
@@ -120,13 +130,15 @@ type editorPrompt struct {
 	list    *Picker
 	choices *choiceList
 	gridTop int
+	// pick is what a promptModChoice holds.
+	pick *modPick
 }
 
 func (p editorPrompt) open() bool { return p.kind != promptNone }
 
 func (p editorPrompt) modal() bool { return p.open() && p.kind != promptPlace }
 func (p editorPrompt) fields() bool {
-	return p.kind == promptField || p.kind == promptItemRecipe || p.kind == promptWorkspace
+	return p.kind == promptField || p.kind == promptItemRecipe || p.kind == promptWorkspace || p.kind == promptModChoice
 }
 
 // editorMode is every layer the window can be in.

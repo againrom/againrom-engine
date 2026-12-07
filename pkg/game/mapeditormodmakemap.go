@@ -102,18 +102,27 @@ func (x *MapInspector) mapRefusal(err error, rel string, n int) error {
 	return err
 }
 
-// replaceCaption is the button that makes a map replace mission n. A game
-// with no mission titles file names the mission by its map's name when the
-// map has one, else by its number alone.
-func (x *MapInspector) replaceCaption(n int) string {
-	caption := fmt.Sprintf(x.word("editor.mod.makereplace"), n)
-	if x.installGame().Edition().HasRegistry() {
-		return caption
+// replaceChoice is the choice that names mission n: its number, and its
+// title where the game has one. A game with no mission titles file names the
+// mission by its map's name when the map has one, else by its number alone.
+func (x *MapInspector) replaceChoice(n int) ui.InspectionChoice {
+	label := strconv.Itoa(n)
+	if !x.installGame().Edition().HasRegistry() {
+		if title, _ := x.graphMission(n); title != "" {
+			label += ": " + title
+		}
 	}
-	if title, _ := x.graphMission(n); title != "" {
-		caption += " " + title
+	return x.textChoice(int64(n), label)
+}
+
+// replacePick is the choice of the campaign missions the mod does not yet
+// replace, in number order; the map's button asks it before it acts.
+func (x *MapInspector) replacePick(numbers []int) *ui.InspectionField {
+	f := ui.InspectionField{Key: "makemission", Label: x.word("editor.mod.replace.title"), Meaning: x.word("editor.mod.replace.help"), Value: int64(numbers[0])}
+	for _, n := range numbers {
+		f.Choices = append(f.Choices, x.replaceChoice(n))
 	}
-	return caption
+	return &f
 }
 
 // ModMapActions are the mod's maps that a mission can be made of: an unused
@@ -134,14 +143,16 @@ func (s *mapInspectionEdits) ModMapActions() ([]ui.ModMapAction, bool) {
 		a := ui.ModMapAction{Label: name + ": " + strings.Join(x.mapRoles(e), ", ")}
 		switch e.Role() {
 		case mod.MapUnused:
+			a.Label = fmt.Sprintf(x.word("editor.mod.mapact.unused"), name)
 			if noGuest == nil {
-				a.Buttons = []ui.ModMapButton{{Caption: x.word("editor.mod.makemission"), Key: "makemission", Value: e.Path}}
+				a.Buttons = []ui.ModMapButton{{Caption: x.word("editor.mod.makemission"), Key: "makemission", Value: e.Path, Tip: x.word("editor.mod.makemission.tip")}}
 			}
 			if numbers := x.replaceNumbers(data); len(numbers) > 0 {
-				a.Buttons = append(a.Buttons, ui.ModMapButton{Caption: x.replaceCaption(numbers[0]), Key: "makemission", Value: strconv.Itoa(numbers[0]) + "|" + e.Path})
+				a.Buttons = append(a.Buttons, ui.ModMapButton{Caption: x.word("editor.mod.makereplace"), Key: "makemission", Value: e.Path, Tip: x.word("editor.mod.makereplace.tip"), Pick: x.replacePick(numbers)})
 			}
 		case mod.MapByName:
-			a.Buttons = []ui.ModMapButton{{Caption: x.word("editor.mod.makerow"), Key: "makerow", Value: e.Path}}
+			a.Label = fmt.Sprintf(x.word("editor.mod.mapact.byname"), name, e.Number)
+			a.Buttons = []ui.ModMapButton{{Caption: fmt.Sprintf(x.word("editor.mod.makerow"), e.Number), Key: "makerow", Value: e.Path, Tip: fmt.Sprintf(x.word("editor.mod.makerow.tip"), e.Number)}}
 		default:
 			continue
 		}
