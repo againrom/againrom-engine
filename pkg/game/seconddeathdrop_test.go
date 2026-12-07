@@ -30,7 +30,9 @@ func secondDropMission() secondMissionContent {
 	return secondMissionContent{side: 128, players: 2,
 		creatures: map[int]dbEntry{2: {name: "Dragon", params: p}},
 		units: []alm.Unit{{X: 64<<8 | 0x80, Y: 64<<8 | 0x80, ClassID: 9, ClassSubID: 1,
-			ServerID: secondDropServerID, Owner: 2, UnitID: secondDropUnitID, GroupID: 6}}}
+			ServerID: secondDropServerID, Owner: 2, UnitID: secondDropUnitID, GroupID: 6},
+			{X: 68<<8 | 0x80, Y: 64<<8 | 0x80, ClassID: 9, ClassSubID: 1,
+				ServerID: secondDropServerID, Owner: 2, UnitID: secondDropUnitID + 1, GroupID: 6}}}
 }
 
 // secondDropTables give f's table the shop collections the draw reads:
@@ -64,6 +66,12 @@ func secondDropKill(t *testing.T, f *FrontEnd) sim.Sack {
 	dragon := secondDropCreature(t, w)
 	if dragon.DeathItem != (sim.DeathItemRoll{Chance: 100, Min: 0, Max: 100000, Mask: secondDropMask}) {
 		t.Fatalf("the dragon holds the roll %+v", dragon.DeathItem)
+	}
+	// A script health write only stores the word; the dragon falls at its
+	// next actor pass, which its group takes only while a living member of it
+	// stands within two map squares of the hero, so the hero comes beside both.
+	if err := w.HeadlessPlace(f.live.mission.ids[0], 60, 64); err != nil {
+		t.Fatal(err)
 	}
 	if err := w.HeadlessDamage(dragon.ID, dragon.HP+20); err != nil {
 		t.Fatal(err)

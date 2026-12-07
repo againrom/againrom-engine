@@ -28,6 +28,7 @@ modder or developer can notice gets no entry.
 - [ROM1] Documents keep the original's paragraph indent and line breaks, and the OK button lights up on hover as in the original.
 - [ROM1] After a won mission whose next mission has no place on the world map, the party now arrives at the town instead of the next mission opening at once.
 - [BASE] A character carrying less than nothing now shows its Weight as the original does, with a minus sign on each number, for example 0.-5 instead of -0.5.
+- [ROM1] A Ghost raised by Control Spirit from the first unit's body keeps its health, and the save of that mission loads.
 
 ### For map makers and modders
 

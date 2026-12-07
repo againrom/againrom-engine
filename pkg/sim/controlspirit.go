@@ -183,8 +183,9 @@ func (w *World) raiseControlSpirit(ci, ti int) (consumed bool, raised EntityID) 
 	}
 	search := freeCellSearch(corpse.X, corpse.Y, placeExact, p.search)
 	creation := w.poolCreation(p.creation)
-	if creation.reuse == corpse.ID {
-		// The pool returned the consumed corpse itself (R2-ENGINE-781).
+	if creation.reuse != 0 && creation.reuse == corpse.ID {
+		// The pool returned the consumed corpse itself (R2-ENGINE-781); a reuse of 0
+		// is no pooled unit, the id is minted.
 		ghost = initialised
 	}
 	c, _ := w.raiseTemplate(corpse)
