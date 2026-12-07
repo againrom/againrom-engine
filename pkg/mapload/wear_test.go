@@ -278,9 +278,24 @@ func TestAOneHandedWeaponIsNotDisplacedByTheShield(t *testing.T) {
 	}
 }
 
-func TestARangedWeaponKeepsTheShieldInThePackEvenWhenHandsIsZero(t *testing.T) {
+func TestAFirstGameRangedWeaponOutsideTwoHandsLeavesTheShieldWorn(t *testing.T) {
 	weapons, shields := wearWeapons(), wearShields()
 	tbl := wearTable([]string{"Bow", "Buckler"}, weapons, shields, wearArmors())
+	w := wearWorld(t, tbl)
+	eq, _ := w.Equipped(0)
+	carried, _ := w.Carried(0)
+	if eq[0] == 0 || eq[1] == 0 || len(carried) != 0 {
+		t.Fatalf("equipment %v carried %v, want the ranged weapon and the shield both worn", eq, carried)
+	}
+	if mapload.WeaponBlocksShield(data.ItemCode(eq[0]), tbl) {
+		t.Fatalf("weapon %#x blocks a shield, want a free hand", eq[0])
+	}
+}
+
+func TestASecondGameRangedWeaponKeepsTheShieldInThePackEvenWhenHandsIsZero(t *testing.T) {
+	weapons, shields := wearWeapons(), wearShields()
+	tbl := wearTable([]string{"Bow", "Buckler"}, weapons, shields, wearArmors())
+	tbl.RangedFillsHands = true
 	w := wearWorld(t, tbl)
 	eq, _ := w.Equipped(0)
 	if eq[0] == 0 || eq[1] != 0 {

@@ -110,6 +110,9 @@ type Table struct {
 	// (R2-ENGINE-290); false is the first game's 50.
 	ClassStatCaps bool
 
+	// RangedFillsHands: a ranged class fills both hands; false is the first game's.
+	RangedFillsHands bool
+
 	// ActorKindWords gives every actor the kind word and main skill its row
 	// and producer state (R2-ENGINE-319, R2-ENGINE-320, R2-ENGINE-525);
 	// false is the first game's, whose actors hold neither.

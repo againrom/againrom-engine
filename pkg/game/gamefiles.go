@@ -152,6 +152,8 @@ type gameFiles struct {
 	schoolPoolExperience bool
 	// classStatCaps caps each statistic at its class-and-sex base.
 	classStatCaps bool
+	// rangedFillsHands counts a ranged class as filling both hands.
+	rangedFillsHands bool
 	// actorKindWords gives every actor a kind word and a main skill.
 	actorKindWords bool
 	// structureKeepsZeroWord names the structure kinds that keep the row's
@@ -403,6 +405,8 @@ var secondGameFiles = gameFiles{
 	schoolPoolExperience: true,
 	// R2-ENGINE-290.
 	classStatCaps: true,
+	// R2-ENGINE-2973.
+	rangedFillsHands: true,
 	// R2-ENGINE-319, R2-ENGINE-320, R2-ENGINE-525.
 	actorKindWords: true,
 	// R2-ENGINE-2656.

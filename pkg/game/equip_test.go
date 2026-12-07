@@ -1083,11 +1083,16 @@ func TestLiveRangedWeaponEquipDisplacesShieldButOneHandedWeaponCoexists(t *testi
 		name       string
 		weaponCode uint16
 		wantMove   uint16
+		secondGame bool
 	}{
-		{"ranged weapon", eqBowCode, 2},
-		{"one-handed weapon", eqSwordCode, 0},
+		{"ranged weapon, second game", eqBowCode, 2, true},
+		{"ranged weapon outside two hands, first game", eqBowCode, 0, false},
+		{"one-handed weapon", eqSwordCode, 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			own := *table
+			own.RangedFillsHands = tc.secondGame
+			table := &own
 			weapon := sim.ItemInstance{Code: tc.weaponCode, Kind: 2, Price: 902,
 				Effects: []sim.ItemEffect{{Kind: 12, Operand: 3}}}
 			oldSword := sim.ItemInstance{Code: eqSwordCode, Kind: 2, Price: 411}

@@ -6,12 +6,9 @@ import (
 )
 
 // WeaponAllowsShield reports whether a worn weapon leaves the second hand
-// free for a shield. It does when the weapon resolves, is not ranged, and its
-// authored Hands cell is not the decoded two-handed value 2; that population
-// includes every bow and crossbow. A shield needs no weapon at all, so this is
-// asked only about a weapon that is present. A deliberately incomplete
-// synthetic table preserves existing loadouts; a complete production table
-// refuses an unresolved code.
+// free for a shield: its Hands cell is not 2 (every bow and crossbow), and,
+// under RangedFillsHands, it is not ranged. An incomplete synthetic table
+// allows it; a complete table refuses an unresolved code.
 func WeaponAllowsShield(code data.ItemCode, t *Table) bool {
 	if t == nil || t.Shapes == nil || t.Materials == nil || t.Weapons == nil {
 		return true
@@ -20,7 +17,7 @@ func WeaponAllowsShield(code data.ItemCode, t *Table) bool {
 	if err != nil {
 		return false
 	}
-	if w.Ranged() {
+	if w.Ranged() && t.RangedFillsHands {
 		return false
 	}
 	hands, ok := weaponHands(&w, t)

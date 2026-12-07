@@ -250,9 +250,10 @@ func TestShopRangedEquipDisplacesShield(t *testing.T) {
 		Effects: []sim.ItemEffect{{Kind: 15, Operand: 4}}}
 	bow := sim.ItemInstance{Code: eqBowCode, Kind: 2, Price: 902,
 		Effects: []sim.ItemEffect{{Kind: 17, Operand: 3}}}
-	t.Run("ranged weapon displaces shield", func(t *testing.T) {
+	t.Run("second game: ranged weapon displaces shield", func(t *testing.T) {
 		f, s := shopRoom(t, nil)
 		f.Table = eqDefsTable(t)
+		f.Table.RangedFillsHands = true
 		carry := f.Carried[0].Carry
 		oldSword := sim.ItemInstance{Code: eqSwordCode, Kind: 2, Price: 411}
 		carry.ItemInstances = []sim.ItemInstance{bow.Clone()}

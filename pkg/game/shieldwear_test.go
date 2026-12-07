@@ -71,7 +71,31 @@ var shieldWearWeapons = []struct {
 	{"one-handed weapon", eqSwordCode, 0},
 	{"two-handed weapon", swGreatswordCode, 1},
 	{"bow of attack type 5", swLongbowCode, 1},
-	{"ranged weapon of attack type 11", swFlamerCode, 1},
+	{"ranged weapon of attack type 11 outside two hands", swFlamerCode, 0},
+}
+
+func TestLiveShieldEquipTakesOffARangedWeaponOutsideTwoHandsInTheSecondGame(t *testing.T) {
+	table := shieldWearTable(t)
+	table.RangedFillsHands = true
+	shield := shieldWearShield()
+	var worn [sim.EquipSlots]sim.ItemInstance
+	weapon := shieldWearWeapon(swFlamerCode)
+	worn[0] = weapon
+	w := shieldWearWorld(t, worn, shield)
+	mw := equipMission(t, w, 7, eqHero(), nil, table)
+
+	mw.enqueueEquip(0)
+	if want := []sim.Command{sim.EquipDisplacing(7, 0, 2, 1)}; !reflect.DeepEqual(mw.pending, want) {
+		t.Fatalf("pending = %+v, want %+v", mw.pending, want)
+	}
+	mw.tick()
+	gotWorn, _ := w.EquippedItems(7)
+	gotPack, _ := w.CarriedItems(7)
+	requireShieldWearInstance(t, "slot 2", gotWorn[1], shield)
+	if !gotWorn[0].Empty() || len(gotPack) != 1 {
+		t.Fatalf("worn=%+v pack=%+v, want the weapon packed", gotWorn, gotPack)
+	}
+	requireShieldWearInstance(t, "pack", gotPack[0], weapon)
 }
 
 func shieldWearWorld(t *testing.T, worn [sim.EquipSlots]sim.ItemInstance, pack ...sim.ItemInstance) *sim.World {

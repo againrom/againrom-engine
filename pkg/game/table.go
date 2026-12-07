@@ -215,6 +215,7 @@ func readUnder(g base.Game, t *mapload.Table) *mapload.Table {
 	t.CarriedWornSpellBuild = files.storedWeaponSpell
 	t.SchoolPoolExperience = files.schoolPoolExperience
 	t.ClassStatCaps, t.ActorKindWords = files.classStatCaps, files.actorKindWords
+	t.RangedFillsHands = files.rangedFillsHands
 	t.KeepsOnZeroWord = files.structureKeepsZeroWord
 	t.ItemNamer = files.itemNamer
 	t.DeathItems = nil
