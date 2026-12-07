@@ -18,8 +18,11 @@ import (
 // key, whether or not that key is ambiguous.
 type savedActorKeys struct {
 	identity  map[sim.EntityID]uint32
-	actor     map[uint32]sim.EntityID
+	actor     savedActorNames
 	ambiguous map[uint32]bool
+	objects   []sav.DocumentRecordData
+	// classed indexes the archive's Identity keys by class, built on first use.
+	classed map[savedClassKey][]uint16
 	// repeated is that a live actor holds no key or shares one with another.
 	repeated bool
 	// err is an actor record that cannot be read as a binding.
@@ -30,8 +33,9 @@ type savedActorKeys struct {
 func newSavedActorKeys(bound []SnapshotSAVActor, objects []sav.DocumentRecordData, terrain uint32) *savedActorKeys {
 	t := &savedActorKeys{
 		identity:  make(map[sim.EntityID]uint32, len(bound)),
-		actor:     make(map[uint32]sim.EntityID, len(bound)),
+		actor:     make(savedActorNames, len(bound)),
 		ambiguous: map[uint32]bool{},
+		objects:   objects,
 	}
 	for _, b := range bound {
 		if b.Retired {
@@ -42,6 +46,7 @@ func newSavedActorKeys(bound []SnapshotSAVActor, objects []sav.DocumentRecordDat
 			continue
 		}
 		key, err := savedStructureValue(&objects[b.ObjectIndex-1], "Identity")
+		t.identity[b.EntityID] = 0
 		if err != nil {
 			t.err = err
 			continue
@@ -54,7 +59,7 @@ func newSavedActorKeys(bound []SnapshotSAVActor, objects []sav.DocumentRecordDat
 			t.ambiguous[key] = true
 			t.repeated = true
 		}
-		t.actor[key] = b.EntityID
+		t.actor.bind(key, b.EntityID)
 		t.identity[b.EntityID] = key
 	}
 	owner := make(map[uint32]int, len(objects))
@@ -100,4 +105,90 @@ func (t *savedActorKeys) Resolve(key uint32) (sim.EntityID, bool) {
 		return 0, false
 	}
 	return id, true
+}
+
+// savedActorNames maps an Identity key to an actor. The one tie rule of the
+// plain maps: the last actor bound to a key wins, and key 0 names no actor.
+type savedActorNames map[uint32]sim.EntityID
+
+func (n savedActorNames) bind(key uint32, id sim.EntityID) {
+	if key != 0 {
+		n[key] = id
+	}
+}
+
+func (n savedActorNames) bindDead(dead []sim.OriginalDeadRecord) {
+	for _, d := range dead {
+		n.bind(d.Source.Identity, d.ID)
+	}
+}
+
+// NamesWithBodies adds the dead actors' source keys; a dead actor wins.
+func (t *savedActorKeys) NamesWithBodies(dead []sim.OriginalDeadRecord) savedActorNames {
+	names := make(savedActorNames, len(t.actor)+len(dead))
+	for key, id := range t.actor {
+		names.bind(key, id)
+	}
+	names.bindDead(dead)
+	return names
+}
+
+// BodyNames is the dead actors' source keys no bound actor holds.
+func (t *savedActorKeys) BodyNames(dead []sim.OriginalDeadRecord) savedActorNames {
+	names := savedActorNames{}
+	for _, d := range dead {
+		if !t.Holds(d.Source.Identity) {
+			names.bind(d.Source.Identity, d.ID)
+		}
+	}
+	return names
+}
+
+// Targets is each actor's key: source bindings, then bound actors, then dead.
+func (t *savedActorKeys) Targets(entities []sim.Entity, dead []sim.OriginalDeadRecord) map[sim.EntityID]uint32 {
+	targets := make(map[sim.EntityID]uint32, len(entities)+len(t.identity)+len(dead))
+	for _, e := range entities {
+		if e.SourceBinding.Class != 0 {
+			targets[e.ID] = e.SourceBinding.Identity
+		}
+	}
+	for id, key := range t.identity {
+		targets[id] = key
+	}
+	for _, d := range dead {
+		targets[d.ID] = d.Source.Identity
+	}
+	return targets
+}
+
+type savedClassKey struct {
+	class string
+	key   uint32
+}
+
+// Object is the last 1-based archive index of a class holding key, and how many do.
+func (t *savedActorKeys) Object(class string, key uint32) (uint16, int) {
+	if t.classed == nil {
+		t.classed = map[savedClassKey][]uint16{}
+		for i := range t.objects {
+			if k, err := savedStructureValue(&t.objects[i], "Identity"); err == nil {
+				ck := savedClassKey{t.objects[i].Class, k}
+				t.classed[ck] = append(t.classed[ck], uint16(i+1))
+			}
+		}
+	}
+	found := t.classed[savedClassKey{class, key}]
+	if len(found) == 0 {
+		return 0, 0
+	}
+	return found[len(found)-1], len(found)
+}
+
+// savedRecordKeys is each actor's Identity from its 1-based object index.
+func savedRecordKeys(doc *sav.DocumentData, objects map[sim.EntityID]uint16) map[sim.EntityID]uint32 {
+	bound := make([]SnapshotSAVActor, 0, len(objects))
+	for id, idx := range objects {
+		bound = append(bound, SnapshotSAVActor{EntityID: id, ObjectIndex: idx})
+	}
+	return newSavedActorKeys(bound, doc.Objects, 0).identity
 }

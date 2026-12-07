@@ -430,19 +430,11 @@ func rootDeadActors(state *SnapshotSAVDocument, world *sim.World) error {
 			add(object)
 		}
 	}
+	keys := savedActorKeysOf(state)
 	for _, d := range world.OriginalDeadActors() {
-		var index uint16
-		for i, r := range state.Document.Objects {
-			if r.Class != savedActorClass(d.Source.Class) {
-				continue
-			}
-			key, err := savedStructureValue(&r, "Identity")
-			if err == nil && key == d.Source.Identity {
-				if index != 0 {
-					return worldSaveUnsupportedf("dead source key %#x is ambiguous", key)
-				}
-				index = uint16(i + 1)
-			}
+		index, found := keys.Object(savedActorClass(d.Source.Class), d.Source.Identity)
+		if found > 1 {
+			return worldSaveUnsupportedf("dead source key %#x is ambiguous", d.Source.Identity)
 		}
 		if index == 0 {
 			return worldSaveUnsupportedf("dead actor %d has no exact current binding", d.ID)

@@ -144,7 +144,7 @@ func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 			}
 		}
 	}
-	keeps.CellFootprints = w.CellFootprints(recordKeys(doc, objects))
+	keeps.CellFootprints = w.CellFootprints(savedRecordKeys(doc, objects))
 	for _, row := range w.SavedCellRecords() {
 		if row.HasEmbeddedKey {
 			if keeps.CellEmbeddedKeys == nil {

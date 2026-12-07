@@ -329,12 +329,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 	}
 	var batch []sim.OriginalActorAction
 	held := map[sim.EntityID]sim.HeldOrder{}
-	bodyKeys := map[uint32]sim.EntityID{}
-	for _, d := range ms.World.OriginalDeadActors() {
-		if !keys.Holds(d.Source.Identity) && d.Source.Identity != 0 {
-			bodyKeys[d.Source.Identity] = d.ID
-		}
-	}
+	bodyKeys := keys.BodyNames(ms.World.OriginalDeadActors())
 	// A dead actor's order words stay as loaded: no order machine runs on it.
 	// A late corpse has no action record; its frozen words are read here.
 	freeze := func(id sim.EntityID, phase, complete uint32) {

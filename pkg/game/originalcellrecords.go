@@ -41,12 +41,10 @@ func applyOriginalCellRecords(ms *Mission, cells []sav.Cell, present bool, regis
 	if ms == nil || ms.World == nil {
 		return fmt.Errorf("original cell records: mission has no world")
 	}
-	byIdentity := map[uint32]sim.EntityID{}
+	byIdentity := savedActorNames{}
 	if registry != nil {
 		for _, binding := range registry.actors {
-			if binding.Source.Identity != 0 {
-				byIdentity[binding.Source.Identity] = binding.ID
-			}
+			byIdentity.bind(binding.Source.Identity, binding.ID)
 		}
 	}
 	rebind := func(key uint32) sim.SavedCellActorSlot {

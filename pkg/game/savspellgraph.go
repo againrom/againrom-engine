@@ -107,21 +107,7 @@ func bindSavedSpellGraph(state *SnapshotSAVDocument, world *sim.World, meta *Sna
 	doc := state.Document
 	g := &sim.SavedSpellGraph{}
 	ids := map[uint16]uint32{}
-	actor := map[uint32]sim.EntityID{}
-	for _, a := range state.Actors {
-		if a.Retired {
-			continue
-		}
-		key, _ := savedStructureValue(&doc.Objects[a.ObjectIndex-1], "Identity")
-		if key != 0 {
-			actor[key] = a.EntityID
-		}
-	}
-	for _, d := range world.OriginalDeadActors() {
-		if d.Source.Identity != 0 {
-			actor[d.Source.Identity] = d.ID
-		}
-	}
+	actor := savedActorKeysOf(state).NamesWithBodies(world.OriginalDeadActors())
 	var visit func(uint16) (uint32, error)
 	visit = func(index uint16) (uint32, error) {
 		if index == 0 {

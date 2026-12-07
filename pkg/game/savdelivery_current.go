@@ -41,22 +41,7 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 	if err != nil {
 		return err
 	}
-	targets := map[sim.EntityID]uint32{}
-	for _, e := range world.Entities() {
-		if e.SourceBinding.Class != 0 {
-			targets[e.ID] = e.SourceBinding.Identity
-		}
-	}
-	for _, a := range state.Actors {
-		if a.Retired {
-			continue
-		}
-		key, _ := savedStructureValue(&state.Document.Objects[a.ObjectIndex-1], "Identity")
-		targets[a.EntityID] = key
-	}
-	for _, d := range world.OriginalDeadActors() {
-		targets[d.ID] = d.Source.Identity
-	}
+	targets := savedActorKeysOf(state).Targets(world.Entities(), world.OriginalDeadActors())
 	actions, err := readCurrentActions(doc)
 	if err != nil {
 		return err

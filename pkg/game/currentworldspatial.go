@@ -141,7 +141,7 @@ func (b *generatedDocumentBuilder) currentActorCells(w *sim.World, m *alm.Map, s
 	_, loadedPlanes := w.SavedCellPlanes()
 	var footprints map[uint16][2]uint32
 	if w.UsesCellEntries() {
-		footprints = w.CellFootprints(recordKeys(&b.doc, indices))
+		footprints = w.CellFootprints(savedRecordKeys(&b.doc, indices))
 	}
 	b.doc.World.Blocks = currentBlockPlaneDelta(planes, cells, clouds, w.UsesCellEntries(), loadedPlanes, footprints)
 	slices.SortFunc(b.doc.World.Cells, func(a, b sav.DocumentCellData) int { return int(a.Cell) - int(b.Cell) })
@@ -427,7 +427,7 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 				objects[a.EntityID] = a.ObjectIndex
 			}
 		}
-		footprints = w.CellFootprints(recordKeys(&b.doc, objects))
+		footprints = w.CellFootprints(savedRecordKeys(&b.doc, objects))
 		for key, fp := range footprints {
 			if fp[0] != 0 || fp[1] != 0 {
 				cells[key] = cellAt(key)
@@ -448,18 +448,6 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 	b.doc.World.Blocks = currentBlockPlaneDelta(planes, recordCells, clouds, useFootprints, loadedPlanes, footprints)
 	slices.SortFunc(b.doc.World.Cells, func(a, b sav.DocumentCellData) int { return int(a.Cell) - int(b.Cell) })
 	return nil
-}
-
-// recordKeys maps each live actor to the Token Identity of its record in doc,
-// from the actor's 1-based object index; an actor without a record has none.
-func recordKeys(doc *sav.DocumentData, objects map[sim.EntityID]uint16) map[sim.EntityID]uint32 {
-	keys := make(map[sim.EntityID]uint32, len(objects))
-	for id, idx := range objects {
-		if idx != 0 && int(idx) <= len(doc.Objects) {
-			keys[id], _ = savedStructureValue(&doc.Objects[idx-1], "Identity")
-		}
-	}
-	return keys
 }
 
 // currentBlockPlaneDelta is TERR-PASS-053/SAV-BLOCK-011's own writer: a row
