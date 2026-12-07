@@ -190,6 +190,8 @@ var Profiles = []Profile{
 		Limits:   rom2Limits,
 		// R2-ENGINE-797: pulse 2 repeats -1 and omits -2.
 		StraightCone: [5][]int32{2: {-1, -1, 0, 1, 2}},
+		// R2-ENGINE-3041: the English merge refuses at 1024 too.
+		DeathSackCap: 1024,
 	},
 	{
 		ID:       ROM2RU,

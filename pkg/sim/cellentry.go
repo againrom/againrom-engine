@@ -39,9 +39,23 @@ func (w *World) DeclareCellTails(tails []CellTail) error {
 // External caller frequency is Unknown; DIV-540 records our integration seam.
 func (w *World) requestFootprintCasts(i int, x, y int32) {
 	e := w.entities[i]
+	var scratch *routeScratch
+	if w.game.cellEntryStopsAtHeld && footprintSide(e.TokenSize) > 1 && w.footprintHoldsRecord(e.TokenSize, x, y) {
+		scratch = tickRouteScratch(w)
+		defer releaseRouteScratch(scratch)
+	}
 	eachFootprintCell(e.TokenSize, x, y, edgeKeepAll, func(cx, cy int32) bool {
 		w.requestCellCast(i, cx, cy)
-		return true
+		// The first held cell ends the walk (R2-ENGINE-3013).
+		return scratch == nil || w.cellsOpen(scratch, i, cx, cy, 1, false)
+	})
+}
+
+// footprintHoldsRecord reports whether a footprint cell holds an event record.
+func (w *World) footprintHoldsRecord(side uint8, x, y int32) bool {
+	return len(w.cellTails) != 0 && !eachFootprintCell(side, x, y, edgeKeepAll, func(cx, cy int32) bool {
+		_, ok := w.cellTailOf(cx, cy)
+		return !ok
 	})
 }
 

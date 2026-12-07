@@ -1188,9 +1188,8 @@ func (w *World) payExperience(ai, ti int, removed int64, aliveBefore bool) {
 	case victimPayRules[w.game.skillAward.victimPay].refuses(w, *t):
 		return
 	}
-	// What the original does with a negative award is unread, so none is
-	// paid.
-	if raw := xpRaw(t.ExperienceValue(), removed, t.MaxHP); raw > 0 {
+	// A negative award is paid where the profile says (R2-ENGINE-3035).
+	if raw := xpRaw(t.ExperienceValue(), removed, t.MaxHP); raw > 0 || raw < 0 && w.game.skillAward.paysNegative {
 		w.awardSkill(ai, 0, raw, ti)
 	}
 }

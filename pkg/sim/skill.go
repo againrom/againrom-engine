@@ -129,6 +129,8 @@ type skillAwardProfile struct {
 	// on attachment (MAGIC-ITEMTRAIN-116). The second game's point apply calls
 	// no award slot for those arms (R2-ENGINE-2257).
 	attachAward bool
+	// paysNegative: a negative blow award lowers the skill (R2-ENGINE-3035).
+	paysNegative bool
 }
 
 // mindScaleRule selects a Mind scaling of mindScales.
@@ -162,7 +164,7 @@ var firstGameSkillAward = skillAwardProfile{victimRow: true, mind: mindBinary64,
 // R2-ENGINE-1158).
 var secondGameSkillAward = skillAwardProfile{offMainDivisor: 8, freeSkill: 5, raise: raiseAtNextLevel,
 	standingVictim: true, victimPay: victimPaysComputer, ownedAttacker: true, spellNeedsMage: true, standingKiller: true,
-	victimRow: true, victimKinds: maxVictimKinds}
+	victimRow: true, victimKinds: maxVictimKinds, paysNegative: true}
 
 // victimPayRule selects which victims a kill pays for.
 type victimPayRule uint8

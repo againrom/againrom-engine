@@ -239,6 +239,9 @@ type gameProfile struct {
 	// cellEvent: the cell move event (cellMoveEvent) moves the unit whose
 	// step ends centred on the cell (R2-ENGINE-1778, DIV-4700, MOVE-129).
 	cellEvent cellEventRule
+	// cellEntryStopsAtHeld: a wide entry stops after the first held cell
+	// (R2-ENGINE-3013).
+	cellEntryStopsAtHeld bool
 	// cellMoveStand: the order reset a cell move applies at the new cell;
 	// zero leaves the unit's order (MOVE-129, AI-535).
 	cellMoveStand scriptedOrderReset
@@ -382,6 +385,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		keepsHealthAboveMaximum:    true,
 		cellTail:                   cellTailTargeted,
 		cellEvent:                  cellEventRelocating,
+		cellEntryStopsAtHeld:       true,
 		bookListsScrolls:           true,
 		scoreGate:                  scoreGateMember,
 		scoreEffectSpell:           18,
