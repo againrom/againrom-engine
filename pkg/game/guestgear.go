@@ -104,5 +104,5 @@ func grantBestGear(p *mapload.PartyMember, table *mapload.Table) error {
 	if err != nil {
 		return err
 	}
-	return mapload.WearPartyCells(p, cells, pack, table)
+	return mapload.WearPartyCells(p, cells, pack, table, materializeStartingWeapon)
 }

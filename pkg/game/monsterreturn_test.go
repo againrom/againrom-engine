@@ -78,6 +78,44 @@ func monstersDown(t *testing.T, f *FrontEnd, ms []monster) {
 	}
 }
 
+// monstersStruck fells by blows: a script write never falls an idle group's unit.
+func monstersStruck(t *testing.T, f *FrontEnd, ms []monster) {
+	t.Helper()
+	var hero sim.EntityID
+	found := false
+	for _, e := range f.live.world.Entities() {
+		if e.Owner == sim.SelfSlot && e.Alive() {
+			hero, found = e.ID, true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("no party member to strike with")
+	}
+	h, _ := f.live.world.Entity(hero)
+	blow := sim.CombatBlock{DamageBase: 200, ToHit: h.ToHit, Defence: h.Defence, AttackCharge: h.AttackCharge,
+		AttackRelax: h.AttackRelax, AlwaysHits: true, Reach: h.Reach, XPSlot: h.XPSlot,
+		Protection: h.Protection, Resistance: h.Resistance}
+	if !f.live.world.SetCombat(hero, blow) {
+		t.Fatal("the party member takes no damage block")
+	}
+	for _, m := range ms {
+		if err := f.live.world.HeadlessPlace(hero, m.x+1, m.y); err != nil {
+			t.Fatal(err)
+		}
+		f.live.pending = append(f.live.pending, sim.Attack(hero, m.id))
+		for n := 0; n < 6000; n++ {
+			if e, ok := f.live.world.Entity(m.id); ok && !e.Alive() {
+				break
+			}
+			f.live.tick()
+		}
+		if e, ok := f.live.world.Entity(m.id); ok && e.Alive() {
+			t.Fatalf("monster %d still stands after the strike", m.id)
+		}
+	}
+}
+
 func monstersStanding(f *FrontEnd, ms []monster) int {
 	n := 0
 	for _, m := range ms {
@@ -97,7 +135,7 @@ func TestSessionMonsterGroupReturnsAfterTheDelay(t *testing.T) {
 				e, _ := f.live.world.Entity(m.id)
 				full[m.id] = [2]int32{e.MaxHP, e.MaxMana}
 			}
-			monstersDown(t, f, ms)
+			monstersStruck(t, f, ms)
 			ticks := 0
 			for ; monstersStanding(f, ms) == len(ms) && ticks < 200; ticks++ {
 				f.live.tick()

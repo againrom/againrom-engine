@@ -10,14 +10,12 @@ import (
 )
 
 // WearPartyCells puts on member p the items the cells name, as a person's
-// row puts its cells on him (wearRowItems): the weapon cell and the armour
-// cells resolve through the item constructor, each item goes to the slot its
-// code names, and a shield the weapon leaves no hand for goes to the pack.
-// Whatever an item displaces goes to the pack, and each pack cell is one more
-// item constructed there. The weapon the member holds, his derived numbers
-// and his load follow the worn set. An unresolvable cell refuses the whole
-// grant and leaves p as it was.
-func WearPartyCells(p *PartyMember, cells map[int]string, pack []string, t *Table) error {
+// row puts its cells on him (wearRowItems): each cell resolves through the
+// item constructor to the slot its code names, and a shield the weapon leaves
+// no hand for goes to the pack.
+// A displaced item goes to the pack, and each pack cell is one more item. The weapon he holds (latched by materialize), his
+// numbers and load follow. An unresolvable cell refuses the grant whole.
+func WearPartyCells(p *PartyMember, cells map[int]string, pack []string, t *Table, materialize func(*PartyMember)) error {
 	if err := CheckCharacterCells(t, cells); err != nil {
 		return err
 	}
@@ -55,7 +53,8 @@ func WearPartyCells(p *PartyMember, cells map[int]string, pack []string, t *Tabl
 	before := clonePartyMember(*p)
 	writePartyStock(p, equipped, carried)
 	if weapon != nil {
-		p.Weapon, p.WeaponMaterialized = weapon, true
+		p.Weapon = weapon
+		materialize(p)
 	}
 	if err := UpdatePartyLoad(before, p, t, true, true); err != nil {
 		*p = before
