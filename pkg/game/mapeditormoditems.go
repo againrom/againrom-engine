@@ -61,28 +61,21 @@ func (x *MapInspector) installItems() []installItem {
 		if c.base == nil {
 			continue
 		}
-		masks, _ := c.base.(data.MaskTable)
 		seen := map[string]bool{}
-		for row := 1; row < c.base.Len(); row++ {
-			name := c.base.EntryName(row)
-			if name == "" || seen[name] {
+		for r := range data.CatalogueRows(c.base, c.class) {
+			if seen[r.Name] {
 				continue
 			}
-			seen[name] = true
-			shape, material := 0, 0
-			if masks != nil {
-				shape, material = firstItemPair(data.ItemMasks(masks, row))
-			}
-			class := c.class(c.base.EntryParams(row))
-			code := data.ComposeItemCode(material, class, shape, row)
+			seen[r.Name] = true
+			code := r.Code(r.FirstPair())
 			shown, ok := x.installItemName(code)
 			if !ok && c.table == "weapon" {
 				continue
 			}
 			if !ok {
-				shown = vfs.DecodeText([]byte(name))
+				shown = vfs.DecodeText([]byte(r.Name))
 			}
-			out = append(out, installItem{table: c.table, name: name, shown: shown, row: row, class: class, code: int64(code)})
+			out = append(out, installItem{table: c.table, name: r.Name, shown: shown, row: r.Row, class: r.Class, code: int64(code)})
 		}
 	}
 	return out
@@ -98,19 +91,6 @@ func (x *MapInspector) installItemName(code data.ItemCode) (string, bool) {
 		return "", false
 	}
 	return vfs.DecodeText([]byte(name)), true
-}
-
-// firstItemPair is the first tier and material masks allow; the first of
-// each when they allow none.
-func firstItemPair(masks [data.ShopShapes]uint16) (shape, material int) {
-	for s, m := range masks {
-		for b := range data.ShopMaterials {
-			if m&(1<<uint(b)) != 0 {
-				return s, b
-			}
-		}
-	}
-	return 0, 0
 }
 
 // itemSlotName is the items file's name of the slot numbered no; "" for a

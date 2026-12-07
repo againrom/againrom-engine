@@ -127,6 +127,33 @@ func TestReleaseBestGearMage(t *testing.T) {
 	}
 }
 
+// The picks of the best-gear switch on the shipped install, as the cells they
+// compose, stay what they were when the picks were named by table words.
+func TestReleaseBestGearPicksAreTheShippedOnes(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	f := releaseFront(t)
+	const fx = " {body=3}"
+	cases := []struct {
+		mage  bool
+		cells map[int]string
+		pack  []string
+	}{
+		{false, map[int]string{0: "Very Rare Crystal Two Handed Sword" + fx, 2: "Very Rare Crystal Ring" + fx,
+			3: "Very Rare Crystal Amulet" + fx, 4: "Very Rare Crystal Scale Mail" + fx, 5: "Very Rare Crystal Plate Cuirass" + fx,
+			6: "Very Rare Crystal Plate Bracers" + fx, 7: "Very Rare Crystal Scale Gauntlets" + fx, 8: "Very Rare Crystal Plate Boots" + fx}, nil},
+		{true, map[int]string{0: "Wood Staff {castSpell=Prismatic_Spray:100}", 2: "Very Rare Crystal Ring" + fx,
+			3: "Very Rare Meteoric Amulet" + fx, 4: "Very Rare Crystal Hat" + fx, 5: "Very Rare Crystal Dress" + fx,
+			6: "Very Rare Crystal Cape" + fx, 7: "Very Rare Crystal Gloves" + fx, 8: "Very Rare Crystal Shoes" + fx},
+			[]string{"Wood Staff {castSpell=Stone_Curse:100}"}},
+	}
+	for _, c := range cases {
+		cells, pack, err := bestGearCells(f.Table, c.mage)
+		if err != nil || !reflect.DeepEqual(cells, c.cells) || !reflect.DeepEqual(pack, c.pack) {
+			t.Fatalf("mage=%v: cells %v pack %v err %v, want cells %v pack %v", c.mage, cells, pack, err, c.cells, c.pack)
+		}
+	}
+}
+
 func TestReleaseBestGearOffChangesNothing(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)

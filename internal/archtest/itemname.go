@@ -50,8 +50,6 @@ var itemNameAllowed = map[string]string{
 	"pkg/game/moditemlayer.go checkWeaponDamage " + itemNameRowName:                               "a mod diagnostic names the class and material rows, not an item",
 	"pkg/game/moditemlayer.go pairPicturesOf " + itemNameRowName:                                  "a mod diagnostic names the class and material rows, not an item",
 	"pkg/game/mapeditormoditems.go (*MapInspector).newItemMaterial " + itemNameRowName:            "a mod material record's key: the tier and material words",
-	"pkg/mapload/partygear.go BestArmourCells " + itemNameWeaponName:                              "picks the best piece by its table words (material, head); the name is a cell's data text, not shown",
-	"pkg/mapload/partygear.go BestWeaponName " + itemNameWeaponName:                               "picks the best quality of a weapon row by its table words; the name is a cell's data text, not shown",
 	"pkg/game/table.go readUnder " + itemNameComposerRow:                                          "installs the game's composer row",
 }
 

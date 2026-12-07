@@ -205,48 +205,33 @@ func ShopPool(c MaskTable, class ShopClass, shapes, materials ScaleTable, ceilin
 		return nil
 	}
 	var out []ShopCandidate
-	for row := 1; row < c.Len(); row++ {
-		if c.EntryName(row) == "" {
+	for r := range CatalogueRows(c, class) {
+		if len(r.Params) <= itemPriceColumn {
 			continue
 		}
-		p := c.EntryParams(row)
-		if len(p) <= itemPriceColumn {
-			continue
-		}
-		base := p[itemPriceColumn]
-		b := class(p)
-		suit, _ := SuitabilityFromParams(p)
-		for shape := 0; shape < ShopShapes; shape++ {
-			mask := itemMask(c, row, shape)
-			if mask == 0 {
+		base := r.Params[itemPriceColumn]
+		suit, _ := SuitabilityFromParams(r.Params)
+		for shape, material := range r.Pairs() {
+			v := ItemValue(base, shapes, materials, shape, material)
+			if v < 0 || v > ceiling {
 				continue
 			}
-			for material := 0; material < ShopMaterials; material++ {
-				if mask&(1<<uint(material)) == 0 {
-					continue
-				}
-				v := ItemValue(base, shapes, materials, shape, material)
-				if v < 0 || v > ceiling {
-					continue
-				}
-				out = append(out, ShopCandidate{
-					Code:     ComposeItemCode(material, b, shape, row),
-					Price:    ItemPrice(base, shapes, materials, shape, material),
-					MagCap:   ItemMagCap(shapes, materials, shape, material),
-					Row:      row,
-					Shape:    shape,
-					Material: material,
-					ItemKind: func() uint8 {
-						if b == weaponItemClass {
-							return 2
-						}
-						return 1
-					}(),
-					EffectSlot: b,
-					Fighter:    suit.Fighter,
-					ForcedCast: b == weaponItemClass && !suit.Fighter && suit.Mage,
-				})
+			itemKind := uint8(1)
+			if r.Class == weaponItemClass {
+				itemKind = 2
 			}
+			out = append(out, ShopCandidate{
+				Code:       r.Code(shape, material),
+				Price:      ItemPrice(base, shapes, materials, shape, material),
+				MagCap:     ItemMagCap(shapes, materials, shape, material),
+				Row:        r.Row,
+				Shape:      shape,
+				Material:   material,
+				ItemKind:   itemKind,
+				EffectSlot: r.Class,
+				Fighter:    suit.Fighter,
+				ForcedCast: r.Class == weaponItemClass && !suit.Fighter && suit.Mage,
+			})
 		}
 	}
 	return out

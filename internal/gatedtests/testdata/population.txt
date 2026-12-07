@@ -1601,4 +1601,5 @@ pkg/game.TestReleaseBestGearFighter
 pkg/game.TestReleaseBestGearMage
 pkg/game.TestReleaseBestGearOffChangesNothing
 pkg/game.TestReleaseBestGearThroughTheGuestParty
+pkg/game.TestReleaseBestGearPicksAreTheShippedOnes
 pkg/game.TestReleaseAModBookOf28PositionsDrawsTheInstalledCellsInFourteenColumns

@@ -2,9 +2,9 @@ package mapload
 
 import (
 	"fmt"
+	"iter"
 	"maps"
 	"slices"
-	"strings"
 
 	"againrom/pkg/data"
 )
@@ -64,93 +64,121 @@ func WearPartyCells(p *PartyMember, cells map[int]string, pack []string, t *Tabl
 	return nil
 }
 
-// armorSlotParam is the Armors row parameter that holds the slot a piece
-// is worn in.
-const armorSlotParam = 4
+// ArmourHeadSlot is the number the armour table gives the head slot.
+const ArmourHeadSlot = 6
 
-// BestArmourCells are the armour cells of the best set of pieces for a
-// wearer: for every armour slot the item table has, the piece with the most
-// protection (defence and absorption) among the pieces whose name holds the
-// word material (any piece when material is empty) that mage-ness allows, the
-// piece of the lowest item code when two tie. A slot that holds a piece
-// named with the last word of noSlot, or that no allowed piece fills, stays
-// empty. The names come back in slot order, each followed by effects.
-func BestArmourCells(t *Table, mage bool, material, noSlot, effects string) ([]string, error) {
-	if t == nil || t.Armors == nil || t.Shapes == nil || t.Materials == nil {
-		return nil, fmt.Errorf("the armour table is incomplete")
-	}
-	type piece struct {
-		name  string
-		score int32
-		code  data.ItemCode
-	}
-	best := map[int32]piece{}
-	skipped := map[int32]bool{}
-	for row := 1; row < t.Armors.Len(); row++ {
-		params := t.Armors.EntryParams(row)
-		if len(params) <= armorSlotParam {
-			continue
-		}
-		slot := int(params[armorSlotParam])
-		for shape := range t.Shapes.Len() {
-			for m := range t.Materials.Len() {
-				code := data.ComposeItemCode(m, slot, shape, row)
+// armourPiece is one armour of the item catalogue a wearer may put on.
+type armourPiece struct {
+	armor    data.Armor
+	code     data.ItemCode
+	material int
+}
+
+// armourPieces walks the armour catalogue and yields every piece the table
+// builds and the wearer may wear: mage-ness decides which.
+func armourPieces(t *Table, mage bool) iter.Seq[armourPiece] {
+	return func(yield func(armourPiece) bool) {
+		for row := range data.CatalogueRows(t.Armors, data.ArmorShopClass) {
+			for shape, material := range data.BuiltPairs(t.Shapes, t.Materials) {
+				code := row.Code(shape, material)
 				a, err := data.ArmorFromCode(code, t.Shapes, t.Materials, t.Armors)
 				if err != nil {
-					continue
-				}
-				name := a.Name
-				if noSlot != "" && strings.HasSuffix(name, " "+noSlot) {
-					skipped[a.Slot] = true
-				}
-				if material != "" && !strings.Contains(" "+name+" ", " "+material+" ") {
 					continue
 				}
 				if ok, _ := data.AllowsItem(code, mage, t.Weapons, t.Shields, t.Armors); !ok {
 					continue
 				}
-				score := a.Defence + a.Absorption
-				if at, held := best[a.Slot]; !held || score > at.score || score == at.score && code < at.code {
-					best[a.Slot] = piece{name: name, score: score, code: code}
+				if !yield(armourPiece{armor: a, code: code, material: material}) {
+					return
 				}
 			}
+		}
+	}
+}
+
+// pieceCellName is the name an item cell spells for code.
+func pieceCellName(t *Table, code data.ItemCode) string {
+	return data.ComposedItemName(code, t.Shapes, t.Materials, t.Weapons, t.Shields, t.Armors)
+}
+
+// BestFighterMaterial is the material, among those the armour catalogue
+// builds for a fighter, that scales protection the most; the lowest material
+// when two tie.
+func BestFighterMaterial(t *Table) (int, error) {
+	if t == nil || t.Armors == nil || t.Shapes == nil || t.Materials == nil {
+		return 0, fmt.Errorf("the armour table is incomplete")
+	}
+	best, rank := -1, 0.0
+	for p := range armourPieces(t, false) {
+		r := data.MaterialDefence(t.Materials, p.material)
+		if best < 0 || r > rank || r == rank && p.material < best {
+			best, rank = p.material, r
+		}
+	}
+	if best < 0 {
+		return 0, fmt.Errorf("no armour a fighter may wear")
+	}
+	return best, nil
+}
+
+// BestArmourCells are the armour cells of the best set of pieces for a
+// wearer: for every armour slot the item table has, the piece with the most
+// protection (defence and absorption) among the pieces of material (any piece
+// when material is negative) that mage-ness allows, the piece of the lowest
+// item code when two tie. The slot skip stays empty, as does a slot no
+// allowed piece fills. The names come back in slot order, each followed by
+// effects.
+func BestArmourCells(t *Table, mage bool, material, skip int, effects string) ([]string, error) {
+	if t == nil || t.Armors == nil || t.Shapes == nil || t.Materials == nil {
+		return nil, fmt.Errorf("the armour table is incomplete")
+	}
+	type pick struct {
+		score int32
+		code  data.ItemCode
+	}
+	best := map[int32]pick{}
+	for p := range armourPieces(t, mage) {
+		if p.armor.Slot == int32(skip) || material >= 0 && p.material != material {
+			continue
+		}
+		score := p.armor.Defence + p.armor.Absorption
+		if at, held := best[p.armor.Slot]; !held || score > at.score || score == at.score && p.code < at.code {
+			best[p.armor.Slot] = pick{score: score, code: p.code}
 		}
 	}
 	var out []string
 	for _, slot := range slices.Sorted(maps.Keys(best)) {
-		if !skipped[slot] {
-			out = append(out, best[slot].name+" "+effects)
-		}
+		out = append(out, pieceCellName(t, best[slot].code)+" "+effects)
 	}
 	return out, nil
 }
 
-// BestWeaponName is the name of the weapon of the row whose name ends in row,
-// of the material material, in the quality with the most damage the item
-// table has.
-func BestWeaponName(t *Table, row, material string) (string, error) {
+// BestBladeName is the name of the blade weapon of material material that the
+// item table builds for two hands, in the row and quality with the most
+// damage. A ranged weapon or one that leaves a hand free is not one.
+func BestBladeName(t *Table, material int) (string, error) {
 	if t == nil || t.Weapons == nil || t.Shapes == nil || t.Materials == nil {
 		return "", fmt.Errorf("the weapon table is incomplete")
 	}
-	name, score := "", int32(-1)
-	for r := 1; r < t.Weapons.Len(); r++ {
-		for shape := range t.Shapes.Len() {
-			for m := range t.Materials.Len() {
-				code := data.ComposeItemCode(m, 1, shape, r)
-				w, err := data.WeaponFromCode(code, t.Shapes, t.Materials, t.Weapons)
-				if err != nil {
-					continue
-				}
-				title := w.Name
-				if !strings.HasSuffix(title, " "+material+" "+row) || w.DamageBase+w.DamageSpread <= score {
-					continue
-				}
-				name, score = title, w.DamageBase+w.DamageSpread
+	var code data.ItemCode
+	score := int32(-1)
+	for row := range data.CatalogueRows(t.Weapons, data.WeaponShopClass) {
+		for shape, m := range data.BuiltPairs(t.Shapes, t.Materials) {
+			if m != material {
+				continue
+			}
+			c := row.Code(shape, m)
+			w, err := data.WeaponFromCode(c, t.Shapes, t.Materials, t.Weapons)
+			if err != nil || w.Ranged() || w.AttackType != data.SkillBlade || WeaponAllowsShield(c, t) {
+				continue
+			}
+			if d := w.DamageBase + w.DamageSpread; d > score {
+				code, score = c, d
 			}
 		}
 	}
-	if name == "" {
-		return "", fmt.Errorf("no weapon %q of material %q in the item table", row, material)
+	if score < 0 {
+		return "", fmt.Errorf("no two-handed blade of material %d in the item table", material)
 	}
-	return name, nil
+	return pieceCellName(t, code), nil
 }

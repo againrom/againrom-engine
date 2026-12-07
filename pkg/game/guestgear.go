@@ -8,22 +8,22 @@ import (
 	"againrom/pkg/mapload"
 )
 
-// bestGearRules is what the best-gear switch of a test party gives, as the
-// names the item and spell tables hold. A fighter wears the pieces of
-// FighterMaterial with the most protection in every armour slot but the head
-// (the slot of the pieces named with HeadRow) and holds the weapon
-// FighterWeapon of that material in its best quality. A mage wears the allowed piece with the
-// most protection of any material in every armour slot, and holds the first
-// of Staffs; the others go to his pack. Every worn piece and the fighter's
-// weapon carry Effects. The staffs are the game's own starting staff, cast
-// at Power.
+// bestGearRules is what the best-gear switch of a test party gives. A fighter
+// wears the pieces of the material that scales protection the most, with the
+// most protection in every armour slot but the head, and holds the two-handed
+// blade of that material with the most damage. Both are read from the item
+// tables, not named. A mage wears the allowed piece with the most protection
+// of any material in every armour slot, and holds the first of Staffs, the
+// spell names of the spell table; the others go to his pack. Every worn
+// piece and the fighter's weapon carry Effects. The staffs are the game's own
+// starting staff, cast at Power.
 var bestGearRules = struct {
-	FighterMaterial, FighterWeapon, HeadRow, Effects string
-	Power                                            int
-	Staffs                                           []string
+	Effects string
+	Power   int
+	Staffs  []string
 }{
-	FighterMaterial: "Crystal", FighterWeapon: "Two Handed Sword", HeadRow: "Helm", Effects: "{body=3}",
-	Power: 100, Staffs: []string{"Prismatic Spray", "Stone Curse"},
+	Effects: "{body=3}",
+	Power:   100, Staffs: []string{"Prismatic Spray", "Stone Curse"},
 }
 
 // bestGearCells are the equipment cells, and the pack's cells, of the best
@@ -62,7 +62,7 @@ func bestGearCells(table *mapload.Table, mage bool) (cells map[int]string, pack 
 				pack = append(pack, cell)
 			}
 		}
-		names, aerr := mapload.BestArmourCells(table, true, "", "", bestGearRules.Effects)
+		names, aerr := mapload.BestArmourCells(table, true, -1, 0, bestGearRules.Effects)
 		if aerr != nil {
 			return nil, nil, aerr
 		}
@@ -71,17 +71,21 @@ func bestGearCells(table *mapload.Table, mage bool) (cells map[int]string, pack 
 		}
 		return cells, pack, put(names)
 	}
-	weapon, werr := mapload.BestWeaponName(table, bestGearRules.FighterWeapon, bestGearRules.FighterMaterial)
+	material, merr := mapload.BestFighterMaterial(table)
+	if merr != nil {
+		return nil, nil, merr
+	}
+	weapon, werr := mapload.BestBladeName(table, material)
 	if werr != nil {
 		return nil, nil, werr
 	}
 	cells[data.HumanCellWeapon] = weapon + " " + bestGearRules.Effects
-	names, aerr := mapload.BestArmourCells(table, false, bestGearRules.FighterMaterial, bestGearRules.HeadRow, bestGearRules.Effects)
+	names, aerr := mapload.BestArmourCells(table, false, material, mapload.ArmourHeadSlot, bestGearRules.Effects)
 	if aerr != nil {
 		return nil, nil, aerr
 	}
 	if len(names) == 0 {
-		return nil, nil, fmt.Errorf("no armour of material %q", bestGearRules.FighterMaterial)
+		return nil, nil, fmt.Errorf("no armour of material %d", material)
 	}
 	return cells, pack, put(names)
 }
