@@ -305,12 +305,17 @@ func chapterRoute(f *FrontEnd, n, successor int) winRoute {
 	// A guest mission the win opened has no registry entry and keeps its
 	// direct open; every other successor without an entry arrives at the town.
 	guest := f.Town != nil && f.Town.guest != nil && f.Town.guest.mission.Number == successor
-	unmapped := travels && a != nil && a.data != nil && !a.data.declaresMission(successor) && !guest
+	// Only a Valid row is on the map, as opening the map judges it.
+	state := missionAbsent
+	if a != nil {
+		_, _, state = a.data.missionObject(successor, -1)
+	}
+	unmapped := travels && a != nil && a.data != nil && state != missionValid && !guest
 	route := f.CampaignSession.routeAfterWin(f.Campaign.Value(), n, successor, unmapped)
 	if route != winMission || !travels {
 		return route
 	}
-	if a != nil && a.data.mapsMission(successor) && slices.Contains(f.Town.Available(), successor) {
+	if state == missionValid && slices.Contains(f.Town.Available(), successor) {
 		return winTravel
 	}
 	return route

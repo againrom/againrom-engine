@@ -11,8 +11,8 @@ func (f *FrontEnd) campaignMapObjects(campaign sav.CampaignProjection) sav.Campa
 		return campaign
 	}
 	project := func(record *sav.CampaignRecord) {
-		object, ok := assets.data.Missions[int(record.Mission)]
-		if ok && object >= 0 && object < len(assets.data.Objects) {
+		object, row, _ := assets.data.missionObject(int(record.Mission), -1)
+		if row != nil {
 			record.MapObject = uint32(object)
 		}
 	}

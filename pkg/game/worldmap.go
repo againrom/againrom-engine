@@ -481,22 +481,36 @@ func (t *townScreen) beginWorldMapReturn(mission int) {
 	t.worldMap.route = worldMapRoute(a.mode(t.worldMap.mode).graph, t.worldPosition, t.worldMap.home(), worldMapFallbackStep)
 }
 
-// declaresMission reports whether the registry holds a MissionObjects entry
-// for mission n. Without one the original's lookup answers index 0.
-func (d *globalMapData) declaresMission(n int) bool {
-	if d == nil {
-		return false
-	}
-	_, ok := d.Missions[n]
-	return ok
-}
+// missionState: no entry, an entry not Valid, or a Valid one.
+type missionState int
 
-func (d *globalMapData) mapsMission(n int) bool {
+const (
+	missionAbsent missionState = iota
+	missionDeclared
+	missionValid
+)
+
+// missionObject is the one registry lookup of mission n's object row and
+// state. absent is the row an absent entry takes, or -1 for none.
+func (d *globalMapData) missionObject(n, absent int) (int, *globalMapObject, missionState) {
 	if d == nil {
-		return false
+		return -1, nil, missionAbsent
 	}
 	object, ok := d.Missions[n]
-	return ok && object >= 0 && object < len(d.Objects) && d.Objects[object].Valid
+	if !ok {
+		if absent < 0 || absent >= len(d.Objects) {
+			return -1, nil, missionAbsent
+		}
+		return absent, &d.Objects[absent], missionAbsent
+	}
+	if object < 0 || object >= len(d.Objects) {
+		return object, nil, missionDeclared
+	}
+	row := &d.Objects[object]
+	if !row.Valid {
+		return object, row, missionDeclared
+	}
+	return object, row, missionValid
 }
 
 // beginWorldMapTravel opens the map with the road from the party to mission,
@@ -625,20 +639,14 @@ func markerPictureNamed(name string) bool {
 	return name != "" && !namefold.ArchiveEqual(name, "nothing")
 }
 
-// worldMapMarkerPicture is the one registry lookup of a mission's marker
-// picture: mission, its map object, a Valid row whose Picture names one. It
-// is markWorldSelected's population rule and needs no *townScreen, so
-// nothing mutates worldSelectedOnce.
+// worldMapMarkerPicture is a Valid row's named Picture for mission
+// (markWorldSelected's population rule); it mutates nothing.
 func worldMapMarkerPicture(data *globalMapData, mission int) (string, bool) {
 	if data == nil {
 		return "", false
 	}
-	object, ok := data.Missions[mission]
-	if !ok || object < 0 || object >= len(data.Objects) {
-		return "", false
-	}
-	row := data.Objects[object]
-	if !row.Valid || !markerPictureNamed(row.Picture) {
+	_, row, state := data.missionObject(mission, -1)
+	if state != missionValid || !markerPictureNamed(row.Picture) {
 		return "", false
 	}
 	return row.Picture, true
@@ -925,8 +933,8 @@ func (f *FrontEnd) WorldMapSweep() (string, error) {
 	numbers := sortedMissionNumbers(a.data.Missions)
 	mainCount, sideCount, mappedOnly, offeredCount := 0, 0, 0, 0
 	for _, mission := range numbers {
-		object := a.data.Missions[mission]
-		if object < 0 || object >= len(a.data.Objects) || !a.data.Objects[object].Valid {
+		object, _, state := a.data.missionObject(mission, -1)
+		if state != missionValid {
 			return "", fmt.Errorf("world map sweep: mission %d maps to invalid object %d", mission, object+1)
 		}
 		if containsMission(f.Campaign.Value().Main, mission) {
@@ -993,8 +1001,8 @@ func (f *FrontEnd) WorldMapSweep() (string, error) {
 		if !m.Enabled || m.Number != numbers[i] || m.Title == "" || m.Briefing == "" {
 			return "", fmt.Errorf("world map sweep: scroll %d is incomplete: %+v", i, m)
 		}
-		object := a.data.Missions[m.Number]
-		obj := a.data.Objects[object]
+		_, row, _ := a.data.missionObject(m.Number, -1)
+		obj := *row
 		hasPicture := markerPictureNamed(obj.Picture)
 		selected, recorded := s.worldSelectedOnce[m.Number]
 		if hasPicture && (!recorded || !selected) {
@@ -1099,14 +1107,14 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 	if e.place.kind == placeTown {
 		m.Anchor, m.Region, m.Enabled = townMapPoint(e.town, a)
 	} else if e.point == "registry" {
-		object, mapped := -1, false
-		if a != nil && a.data != nil {
-			object, mapped = a.data.Missions[m.Number]
+		object, row := -1, (*globalMapObject)(nil)
+		if a != nil {
+			object, row, _ = a.data.missionObject(m.Number, -1)
 		}
-		m.Enabled = mapped && object >= 0 && a.data != nil && object < len(a.data.Objects)
+		m.Enabled = row != nil
 		if m.Enabled {
 			objectFound = true
-			obj := a.data.Objects[object]
+			obj := *row
 			m.Object, m.Anchor, m.Region = object, obj.Point, obj.Region
 			if !obj.Valid {
 				m.Enabled, m.Problem = false, obj.Problem

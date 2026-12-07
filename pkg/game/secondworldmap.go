@@ -267,11 +267,11 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 				}
 			}
 			for _, mission := range sortedSelectedMissions(t.worldSelectedOnce) {
-				object, ok := a.data.Missions[mission]
-				if shown[mission] || !ok || object < 0 || object >= len(a.data.Objects) {
+				_, row, _ := a.data.missionObject(mission, -1)
+				if shown[mission] || row == nil {
 					continue
 				}
-				obj := a.data.Objects[object]
+				obj := *row
 				if picture := worldMapOptionalImage(a.marker(t.worldMarkerPicture(mission, obj))); picture != nil {
 					v.Markers = append(v.Markers, ui.WorldMapMarker{Anchor: obj.Point, Picture: picture})
 				}

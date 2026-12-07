@@ -30,10 +30,24 @@ func TestRouteAfterWinUnmappedSuccessorArrivesAtTheTown(t *testing.T) {
 	}
 }
 
-func TestRegistryDeclaresOnlyMissionsItHoldsAnEntryFor(t *testing.T) {
-	d := &globalMapData{Missions: map[int]int{20: 3}}
-	if !d.declaresMission(20) || d.declaresMission(30) || (*globalMapData)(nil).declaresMission(20) {
-		t.Fatal("declaresMission does not follow the registry's entries")
+func TestRegistryMissionStateFollowsTheEntries(t *testing.T) {
+	d := &globalMapData{
+		Objects:  []globalMapObject{{Valid: true}, {Valid: false}},
+		Missions: map[int]int{20: 0, 21: 1, 22: 7},
+	}
+	for _, tc := range []struct {
+		n    int
+		want missionState
+	}{{20, missionValid}, {21, missionDeclared}, {22, missionDeclared}, {30, missionAbsent}} {
+		if _, _, got := d.missionObject(tc.n, -1); got != tc.want {
+			t.Errorf("mission %d: state %d, want %d", tc.n, got, tc.want)
+		}
+	}
+	if _, row, state := d.missionObject(30, 0); row != &d.Objects[0] || state != missionAbsent {
+		t.Error("an absent entry does not take the default object")
+	}
+	if _, row, state := (*globalMapData)(nil).missionObject(20, 0); row != nil || state != missionAbsent {
+		t.Error("a nil registry holds an entry")
 	}
 }
 

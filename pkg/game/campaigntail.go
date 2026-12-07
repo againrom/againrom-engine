@@ -17,22 +17,17 @@ func lastMissionValue(c Campaign, n int) uint32 {
 	return 0
 }
 
-// relationPoint is the point a clear first-MapPoint word's selected mission
-// places the party on (SAV-1331, SAV-CAMPPOS-072): the mission's map object. A
-// mission the registry does not map takes object 0, as the original's lookup
-// defaults to 1.
+// relationPoint is the map object point of the selected mission of a clear
+// first-MapPoint word (SAV-1331); an absent entry takes object 0.
 func (d *globalMapData) relationPoint(mission int) (image.Point, bool) {
 	if d == nil {
 		return image.Point{}, false
 	}
-	object := 0
-	if o, ok := d.Missions[mission]; ok {
-		object = o
-	}
-	if object < 0 || object >= len(d.Objects) || !d.Objects[object].Valid {
+	_, row, _ := d.missionObject(mission, 0)
+	if row == nil || !row.Valid {
 		return image.Point{}, false
 	}
-	return d.Objects[object].Point, true
+	return row.Point, true
 }
 
 // firstMapPoint is the one MapPoint 0 (the city) the first-MapPoint word is
