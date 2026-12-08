@@ -107,26 +107,72 @@ func (s *mapInspectionEdits) setSpeakersField(key, value string) (*ui.Inspection
 }
 
 func (s *mapInspectionEdits) speakersEdit(key, value string) (*ui.InspectionDocument, error) {
-	x := s.inspector
-	gone := x.modGone("editor.speakers.err.gone", key)
 	if key == speakersAddKey {
 		return s.addSpeakerFrom(value)
 	}
+	if kind, i, field, ok := modRowKey(key); ok && kind == "speaker" && field == "picture" {
+		return s.changeSpeakerPicture(i, value, s.inspector.modGone("editor.speakers.err.gone", key))
+	}
+	return s.editKind(func(k kindFiles) error { return s.speakersDraft(k, key, value) })
+}
+
+// speakersPageRows is the Speakers page written whole.
+var speakersPageRows = pageRows{kind: "speaker", adds: []string{speakersAddKey}, draft: (*mapInspectionEdits).speakersDraft,
+	rel: mod.SpeakersFile, count: func(d mod.Data) int { return len(d.Speakers.Speakers) }}
+
+// speakersDraft is the Speakers page's edit of key to value in the draft
+// step k. An add or a picture imports its file in the same step; a file the
+// mod holds already, not the record's own, is refused by the question the
+// page's field route asks.
+func (s *mapInspectionEdits) speakersDraft(k kindFiles, key, value string) error {
+	gone := s.inspector.modGone("editor.speakers.err.gone", key)
+	if key == speakersAddKey {
+		im, err := s.speakerAddImport(value)
+		if err != nil {
+			return err
+		}
+		return s.draftImport(k.w, im)
+	}
 	kind, i, field, ok := modRowKey(key)
 	if !ok || kind != "speaker" {
-		return nil, gone
+		return gone
 	}
 	if field == "picture" {
-		return s.changeSpeakerPicture(i, value, gone)
+		im, err := s.speakerPictureImport(i, value, gone)
+		if err != nil {
+			return err
+		}
+		return s.draftImport(k.w, im)
 	}
-	return s.editKind(func(k kindFiles) error {
-		return s.editSpeakers(k.w, func(d *mod.SpeakerData) error {
-			if i >= len(d.Speakers) {
-				return gone
-			}
-			return s.editSpeaker(k, d, i, field, value, gone)
-		})
+	return s.editSpeakers(k.w, func(d *mod.SpeakerData) error {
+		if i >= len(d.Speakers) {
+			return gone
+		}
+		return s.editSpeaker(k, d, i, field, value, gone)
 	})
+}
+
+// speakerImport is a host file on its way into the mod as a speaker's
+// picture: the draft's path and bytes, whether a held file there is the
+// record's own, and the record's edit in the import's draft step, given the
+// file's path.
+type speakerImport struct {
+	rel  string
+	data []byte
+	own  bool
+	edit func(w *editorWorkspaceState, rel string) error
+}
+
+// draftImport puts the import im into the draft w and makes its record's
+// edit, in the draft step that holds w.
+func (s *mapInspectionEdits) draftImport(w *editorWorkspaceState, im speakerImport) error {
+	files := []modDraftFile{{im.rel, im.data}}
+	rels, ask := s.importPlaces(files, im.own)
+	if ask != nil {
+		return ask
+	}
+	putDraftFiles(w, files, rels)
+	return im.edit(w, rels[0])
 }
 
 // addSpeakerFrom adds a record of a free number, named New speaker, whose
@@ -137,31 +183,41 @@ func (s *mapInspectionEdits) addSpeakerFrom(value string) (*ui.InspectionDocumen
 }
 
 func (s *mapInspectionEdits) addSpeakerReplacing(value string, replace bool) (*ui.InspectionDocument, error) {
+	im, err := s.speakerAddImport(value)
+	if err != nil {
+		return nil, err
+	}
+	_, doc, err := s.importModFile(im.rel, im.data, replace, func() (*ui.InspectionDocument, error) {
+		return s.addSpeakerReplacing(value, true)
+	}, im.edit)
+	return doc, err
+}
+
+// speakerAddImport is the add of a record of a free number with the host
+// file value as its picture.
+func (s *mapInspectionEdits) speakerAddImport(value string) (speakerImport, error) {
 	x := s.inspector
 	if value == "" {
-		return nil, errors.New(x.word("editor.speakers.err.nopath"))
+		return speakerImport{}, errors.New(x.word("editor.speakers.err.nopath"))
 	}
 	own, err := s.draftSpeakersFile()
 	if err != nil {
-		return nil, err
+		return speakerImport{}, err
 	}
 	id, err := x.freeSpeakerNumber(own)
 	if err != nil {
-		return nil, err
+		return speakerImport{}, err
 	}
 	rel, data, err := s.modAssetDraft(speakerAssets, value, path.Base(speakerPictureFile(id)))
 	if err != nil {
-		return nil, err
+		return speakerImport{}, err
 	}
-	_, doc, err := s.importModFile(rel, data, replace, func() (*ui.InspectionDocument, error) {
-		return s.addSpeakerReplacing(value, true)
-	}, func(w *editorWorkspaceState, rel string) error {
+	return speakerImport{rel: rel, data: data, edit: func(w *editorWorkspaceState, rel string) error {
 		return s.editSpeakers(w, func(d *mod.SpeakerData) error {
 			d.Speakers = append(d.Speakers, mod.NewSpeaker(id, x.word("editor.speaker.add.name"), rel))
 			return nil
 		})
-	})
-	return doc, err
+	}}, nil
 }
 
 // editSpeaker makes the rename or removal of record i. A record a message
@@ -205,26 +261,36 @@ func (s *mapInspectionEdits) changeSpeakerPicture(i int, value string, gone erro
 }
 
 func (s *mapInspectionEdits) changeSpeakerPictureReplacing(i int, value string, gone error, replace bool) (*ui.InspectionDocument, error) {
-	x := s.inspector
-	if value == "" {
-		return nil, errors.New(x.word("editor.speakers.err.nopath"))
-	}
-	held, err := s.heldRows(s.workspace.Project, nil, mod.SpeakersFile)
+	im, err := s.speakerPictureImport(i, value, gone)
 	if err != nil {
 		return nil, err
 	}
+	_, doc, err := s.importModFile(im.rel, im.data, replace || im.own, func() (*ui.InspectionDocument, error) {
+		return s.changeSpeakerPictureReplacing(i, value, gone, true)
+	}, im.edit)
+	return doc, err
+}
+
+// speakerPictureImport is the host file value as record i's new picture.
+func (s *mapInspectionEdits) speakerPictureImport(i int, value string, gone error) (speakerImport, error) {
+	x := s.inspector
+	if value == "" {
+		return speakerImport{}, errors.New(x.word("editor.speakers.err.nopath"))
+	}
+	held, err := s.heldRows(s.workspace.Project, nil, mod.SpeakersFile)
+	if err != nil {
+		return speakerImport{}, err
+	}
 	if i >= len(held.Speakers.Speakers) || held.Speakers.Speakers[i].Off {
-		return nil, gone
+		return speakerImport{}, gone
 	}
 	id := held.Speakers.Speakers[i].ID
 	rel, data, err := s.modAssetDraft(speakerAssets, value, path.Base(speakerPictureFile(id)))
 	if err != nil {
-		return nil, err
+		return speakerImport{}, err
 	}
 	own := namefold.ModTree(held.Speakers.Speakers[i].Picture) == namefold.ModTree(rel)
-	_, doc, err := s.importModFile(rel, data, replace || own, func() (*ui.InspectionDocument, error) {
-		return s.changeSpeakerPictureReplacing(i, value, gone, true)
-	}, func(w *editorWorkspaceState, rel string) error {
+	return speakerImport{rel: rel, data: data, own: own, edit: func(w *editorWorkspaceState, rel string) error {
 		return s.editSpeakers(w, func(d *mod.SpeakerData) error {
 			r := &d.Speakers[i]
 			old := r.Picture
@@ -236,8 +302,7 @@ func (s *mapInspectionEdits) changeSpeakerPictureReplacing(i int, value string, 
 			}
 			return nil
 		})
-	})
-	return doc, err
+	}}, nil
 }
 
 // speakerUses is where the open project names record id in a message: the

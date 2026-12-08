@@ -63,6 +63,7 @@ modder or developer can notice gets no entry.
 - [BASE] The editor's MCP set_mod_field asks the window's questions: folder-open, folder and closemod over unsaved edits ask the leave question, and confirmed answers only a question that is pending.
 - [BASE] The map editor's MCP server reads a mod's missions and its campaign graph as data (mod_missions) and changes them in one call each: several fields of a mission as one undo step, renumbering, row order and graph place, links, removal after the window's question, every map of a folder, town hand-outs and Publish.
 - [BASE] The map editor's MCP server now does every map action the window does: a trap area, a bridge stroke, a paste into another open map, a new global, the Texts inside the map switch, the script form, the search field and test play with its party choice; a trigger written through MCP can start a dialogue file and name a global by its name.
+- [BASE] The map editor's MCP server reads and writes the mod window's Characters, Companions, Settings, Speakers and Globals pages whole, as rows of data (read_characters, write_characters and the rest): names and labels in every language, new rows, changed rows and removals in one call and one undo step, refused in the page's own words with nothing changed.
 
 ## 0.167.0
 

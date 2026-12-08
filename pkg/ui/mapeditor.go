@@ -254,6 +254,10 @@ type InspectionField struct {
 	// and RU).
 	Pair string `json:",omitempty"`
 	Tag  string `json:",omitempty"`
+	// Langs, on a text field of W in one language, is its text in every
+	// language by code; the field's key ends ".<code>" of its own. The page
+	// shows one; the MCP page read gives each.
+	Langs map[string]string `json:",omitempty"`
 }
 
 // InspectionChoice is one value a field can take; Label is in the font's bytes.

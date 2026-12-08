@@ -60,10 +60,15 @@ func (x *MapInspector) editorTextLanguage() string {
 
 // langTextPair is the one builder of a text input: "<prefix>.<lang>" for the
 // editor's own language lang, tagged with its language code. The other
-// language's strings stay in their files as they are.
+// language's strings stay in their files as they are; Langs holds every
+// language's text for a read of the page as data.
 func langTextPair(lang, prefix, label, help string, values func(lang string) string, col int) []ui.InspectionField {
 	f := workspaceText(prefix+"."+lang, label, values(lang))
 	f.Meaning, f.Tag, f.Column = help, languageLabel(lang), col
+	f.Langs = map[string]string{}
+	for _, l := range textLanguages() {
+		f.Langs[l] = values(l)
+	}
 	return []ui.InspectionField{f}
 }
 

@@ -136,16 +136,26 @@ func (s *mapInspectionEdits) charactersEdit(key, value string) (*ui.InspectionDo
 		s.characterAdding = key == "begin"
 		return nil, nil
 	}
-	gone := s.inspector.modGone("editor.characters.err.gone")
-	doc, err := s.editKind(func(k kindFiles) error {
-		return k.editRows(s.characterNames, characterFiles(), func(rows *mod.Data) error {
-			return s.editCharacters(k, &rows.Characters, rows.Strings, key, value, gone)
-		})
-	})
+	doc, err := s.editKind(func(k kindFiles) error { return s.charactersDraft(k, key, value) })
 	if err == nil && (key == "new" || key == "change") && value != "0" {
 		s.characterAdding = false
 	}
 	return doc, err
+}
+
+// charactersPageRows is the Characters page written whole; a name keeps
+// its spaces, as the page's field route gives it.
+var charactersPageRows = pageRows{kind: "character", adds: []string{"new", "change"}, draft: (*mapInspectionEdits).charactersDraft,
+	rel: mod.CharactersFile, text: func(s *mapInspectionEdits) rowText { return s.characterNames },
+	count: func(d mod.Data) int { return len(d.Characters.Rows) }, spaces: true}
+
+// charactersDraft is the Characters page's edit of key to value in the
+// draft step k.
+func (s *mapInspectionEdits) charactersDraft(k kindFiles, key, value string) error {
+	gone := s.inspector.modGone("editor.characters.err.gone")
+	return k.editRows(s.characterNames, characterFiles(), func(rows *mod.Data) error {
+		return s.editCharacters(k, &rows.Characters, rows.Strings, key, value, gone)
+	})
 }
 
 // characterFiles are the characters file and the strings files of its names.

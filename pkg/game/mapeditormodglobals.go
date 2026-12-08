@@ -180,29 +180,35 @@ func (s *mapInspectionEdits) setGlobalsField(key, value string) (*ui.InspectionD
 }
 
 func (s *mapInspectionEdits) globalsEdit(key, value string) (*ui.InspectionDocument, error) {
+	return s.editKind(func(k kindFiles) error { return s.globalsDraft(k, key, value) })
+}
+
+// globalsPageRows is the Globals page written whole.
+var globalsPageRows = pageRows{kind: "global", adds: []string{ui.GlobalNewKey}, draft: (*mapInspectionEdits).globalsDraft,
+	rel: mod.GlobalsFile, count: func(d mod.Data) int { return len(d.Globals.Globals) }}
+
+// globalsDraft is the Globals page's edit of key to value in the draft
+// step k.
+func (s *mapInspectionEdits) globalsDraft(k kindFiles, key, value string) error {
 	x := s.inspector
 	gone := x.modGone("editor.globals.err.gone", key)
 	if key == ui.GlobalNewKey {
-		return s.editKind(func(k kindFiles) error {
-			named := s.globalUsers(k.w)
-			return s.editGlobals(k.w, func(d *mod.GlobalData) error { return s.addGlobal(d, named) })
-		})
+		named := s.globalUsers(k.w)
+		return s.editGlobals(k.w, func(d *mod.GlobalData) error { return s.addGlobal(d, named) })
 	}
 	kind, i, field, ok := modRowKey(key)
 	if !ok || kind != "global" {
-		return nil, gone
+		return gone
 	}
-	return s.editKind(func(k kindFiles) error {
-		var users map[int32][]string
-		if field == "remove" {
-			users = s.globalUsers(k.w)
+	var users map[int32][]string
+	if field == "remove" {
+		users = s.globalUsers(k.w)
+	}
+	return s.editGlobals(k.w, func(d *mod.GlobalData) error {
+		if i >= len(d.Globals) {
+			return gone
 		}
-		return s.editGlobals(k.w, func(d *mod.GlobalData) error {
-			if i >= len(d.Globals) {
-				return gone
-			}
-			return s.editGlobal(d, i, field, value, users, gone)
-		})
+		return s.editGlobal(d, i, field, value, users, gone)
 	})
 }
 

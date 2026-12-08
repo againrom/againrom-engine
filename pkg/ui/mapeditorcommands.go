@@ -357,7 +357,7 @@ func editorCommandRows() []editorCommand {
 			[]commandArg{req("scope", textArg("Mod window scope: "+strings.Join(modWindowScopes(), ", ")+"; campaign.N is the graph's mission N")), req("key", textArg("Field or button key, as mod_fields lists it")),
 				req("value", textArg("Value as typed; for an action field or a button the value mod_fields lists, or a file's path"))},
 			(*MapEditor).decodeSetModField, (*MapEditor).commandSetModField),
-	}, modMissionCommands()...)
+	}, append(modMissionCommands(), modPageCommands()...)...)
 }
 
 // windowCommand is a row of the window's own controls: it needs no open map

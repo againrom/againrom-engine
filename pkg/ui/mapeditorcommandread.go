@@ -15,7 +15,7 @@ import (
 // text in the font's encoding is given as UTF-8.
 
 func editorReaders() []editorReader {
-	return []editorReader{
+	return append([]editorReader{
 		{name: "record", help: "Read one record by kind and index: its map record and every field with its key, value, choices and whether it is read-only; a field of more than 32 choices lists them only with verbose",
 			args: []commandArg{req("kind", textArg("Record kind")), req("index", intArg("Record index")),
 				opt("verbose", boolArg("List every field's choices; default false, a field of more than 32 choices is named under choices_omitted"))}, read: (*MapEditor).readRecord},
@@ -48,7 +48,7 @@ func editorReaders() []editorReader {
 			args: []commandArg{req("name", textArg("Dialogue name"))}, read: (*MapEditor).readDialogue},
 		{name: "search", help: "The search field's (Ctrl+F) hits for text, as its list shows them: each hit's category, its row's label, and the record (kind and index) or the unit group (player, group, unit count) choosing the hit selects; text is matched within the names and texts the Objects tree lists, letter case aside",
 			args: []commandArg{req("text", textArg("Search text"))}, read: (*MapEditor).readSearch},
-	}
+	}, modPageReaders()...)
 }
 
 // globalChoices are the globals of the open map's mod as write_trigger

@@ -259,26 +259,17 @@ type modDraftFile struct {
 // importModFiles is importModFile for files put together in one undo
 // step; with is given their paths in the order of files.
 func (s *mapInspectionEdits) importModFiles(files []modDraftFile, replace bool, again func() (*ui.InspectionDocument, error), with ...func(*editorWorkspaceState, []string) error) ([]string, *ui.InspectionDocument, error) {
-	rels := make([]string, len(files))
-	for i, f := range files {
-		rels[i] = f.rel
-		if held, ok := s.heldModFile(f.rel); ok {
-			if !replace {
-				s.assetAsk = &modAssetRequest{again: again}
-				x := s.inspector
-				return nil, nil, &ui.WorkspaceConfirmation{Action: modAssetReplaceKey, Message: fmt.Sprintf(x.word("editor.asset.replace"), held), Confirm: x.word("editor.mod.replacefile")}
-			}
-			rels[i] = held
-		}
+	rels, ask := s.importPlaces(files, replace)
+	if ask != nil {
+		s.assetAsk = &modAssetRequest{again: again}
+		return nil, nil, ask
 	}
 	m := s.inspector.mod
 	d, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
 		if err := w.openProject(m); err != nil {
 			return err
 		}
-		for i, f := range files {
-			w.Project.Files[rels[i]] = bytes.Clone(f.data)
-		}
+		putDraftFiles(w, files, rels)
 		for _, edit := range with {
 			if err := edit(w, rels); err != nil {
 				return err
@@ -291,6 +282,31 @@ func (s *mapInspectionEdits) importModFiles(files []modDraftFile, replace bool, 
 	}
 	s.saveNote = fmt.Sprintf(s.inspector.word("editor.asset.imported"), strings.Join(rels, ", "))
 	return rels, d, nil
+}
+
+// importPlaces is the path in the open project of each of files: a file
+// the project holds already goes over its held name when replace is set,
+// else the answer is the question to ask, naming it.
+func (s *mapInspectionEdits) importPlaces(files []modDraftFile, replace bool) ([]string, *ui.WorkspaceConfirmation) {
+	rels := make([]string, len(files))
+	for i, f := range files {
+		rels[i] = f.rel
+		if held, ok := s.heldModFile(f.rel); ok {
+			if !replace {
+				x := s.inspector
+				return nil, &ui.WorkspaceConfirmation{Action: modAssetReplaceKey, Message: fmt.Sprintf(x.word("editor.asset.replace"), held), Confirm: x.word("editor.mod.replacefile")}
+			}
+			rels[i] = held
+		}
+	}
+	return rels, nil
+}
+
+// putDraftFiles puts files at rels into the draft w's project.
+func putDraftFiles(w *editorWorkspaceState, files []modDraftFile, rels []string) {
+	for i, f := range files {
+		w.Project.Files[rels[i]] = bytes.Clone(f.data)
+	}
 }
 
 // setModAsset is the mod window's route to the import: the key names the

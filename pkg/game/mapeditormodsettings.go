@@ -89,24 +89,30 @@ func (s *mapInspectionEdits) setSettingsField(key, value string) (*ui.Inspection
 }
 
 func (s *mapInspectionEdits) settingsEdit(key, value string) (*ui.InspectionDocument, error) {
+	return s.editKind(func(k kindFiles) error { return s.settingsDraft(k, key, value) })
+}
+
+// settingsPageRows is the Settings page written whole.
+var settingsPageRows = pageRows{kind: "setting", adds: []string{settingsAddKey}, draft: (*mapInspectionEdits).settingsDraft,
+	rel: mod.SettingsName, count: func(d mod.Data) int { return len(d.Settings.Settings) }}
+
+// settingsDraft is the Settings page's edit of key to value in the draft
+// step k.
+func (s *mapInspectionEdits) settingsDraft(k kindFiles, key, value string) error {
 	x := s.inspector
 	gone := x.modGone("editor.settings.err.gone", key)
 	if key == settingsAddKey {
-		return s.editKind(func(k kindFiles) error {
-			return s.editSettings(k.w, func(d *mod.SettingData) error { s.addSetting(d); return nil })
-		})
+		return s.editSettings(k.w, func(d *mod.SettingData) error { s.addSetting(d); return nil })
 	}
 	kind, i, field, ok := modRowKey(key)
 	if !ok || kind != "setting" {
-		return nil, gone
+		return gone
 	}
-	return s.editKind(func(k kindFiles) error {
-		return s.editSettings(k.w, func(d *mod.SettingData) error {
-			if i >= len(d.Settings) {
-				return gone
-			}
-			return s.editSetting(d, i, field, value, gone)
-		})
+	return s.editSettings(k.w, func(d *mod.SettingData) error {
+		if i >= len(d.Settings) {
+			return gone
+		}
+		return s.editSetting(d, i, field, value, gone)
 	})
 }
 

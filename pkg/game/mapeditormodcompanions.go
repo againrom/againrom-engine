@@ -166,24 +166,30 @@ func (s *mapInspectionEdits) setCompanionsField(key, value string) (*ui.Inspecti
 }
 
 func (s *mapInspectionEdits) companionsEdit(key, value string) (*ui.InspectionDocument, error) {
+	return s.editKind(func(k kindFiles) error { return s.companionsDraft(k, key, value) })
+}
+
+// companionsPageRows is the Companions page written whole.
+var companionsPageRows = pageRows{kind: "join", adds: []string{companionsAddKey}, draft: (*mapInspectionEdits).companionsDraft,
+	rel: mod.CompanionsFile, count: func(d mod.Data) int { return len(d.Companions.Joins) }}
+
+// companionsDraft is the Companions page's edit of key to value in the
+// draft step k.
+func (s *mapInspectionEdits) companionsDraft(k kindFiles, key, value string) error {
 	x := s.inspector
 	gone := x.modGone("editor.companions.err.gone", key)
 	if key == companionsAddKey {
-		return s.editKind(func(k kindFiles) error {
-			return s.editJoins(k.w, func(d *mod.CompanionData) error { return s.addJoin(d) })
-		})
+		return s.editJoins(k.w, func(d *mod.CompanionData) error { return s.addJoin(d) })
 	}
 	kind, i, field, ok := modRowKey(key)
 	if !ok || kind != "join" {
-		return nil, gone
+		return gone
 	}
-	return s.editKind(func(k kindFiles) error {
-		return s.editJoins(k.w, func(d *mod.CompanionData) error {
-			if i >= len(d.Joins) {
-				return gone
-			}
-			return s.editJoin(d, i, field, value, gone)
-		})
+	return s.editJoins(k.w, func(d *mod.CompanionData) error {
+		if i >= len(d.Joins) {
+			return gone
+		}
+		return s.editJoin(d, i, field, value, gone)
 	})
 }
 
