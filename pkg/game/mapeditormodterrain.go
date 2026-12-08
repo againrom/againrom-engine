@@ -59,6 +59,16 @@ func (x *MapInspector) terrainKindWord(class uint8) string {
 // ground, the game's then the mod's, each with its variations as its hover
 // pictures; none with no mod folder open.
 func (s *mapInspectionEdits) terrainFields() []ui.InspectionField {
+	return s.terrainPage(false)
+}
+
+// groundKind is the kind of a ground's row on the terrain page read whole:
+// its fields are "ground.<group>.<field>", the page's "<group>.<field>".
+const groundKind = "ground"
+
+// terrainPage is the terrain page; every shows each mod ground's controls,
+// keyed "ground.<group>.<field>", and not the pressed one's alone.
+func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
 	x := s.inspector
 	if !s.modPageHolds() {
 		return nil
@@ -106,10 +116,12 @@ func (s *mapInspectionEdits) terrainFields() []ui.InspectionField {
 			words = groupWords(g)
 		}
 		cell(int64(g.Group), g.Name, words)
-		if int64(g.Group) != grid.Value {
+		key, start := strconv.Itoa(g.Group)+".", len(out)
+		if every {
+			key = groundKind + "." + key
+		} else if int64(g.Group) != grid.Value {
 			continue
 		}
-		key, start := strconv.Itoa(g.Group)+".", len(out)
 		if words == nil {
 			out = append(out, line(key+"state", "", x.word("editor.terrain.incomplete")))
 		}
@@ -144,31 +156,62 @@ func (s *mapInspectionEdits) terrainEdit(key, value string) (*ui.InspectionDocum
 		s.ground = g
 		return nil, nil
 	}
-	x := s.inspector
+	if key != terrainAddKey {
+		return s.editKind(func(k kindFiles) error { return s.terrainDraft(k, groundKind+"."+key, value) })
+	}
 	held, err := s.heldRows(s.workspace.Project, nil, mod.TerrainFile)
 	if err != nil {
 		return nil, err
 	}
+	g, _ := freeTerrainGroup(held.Terrain)
+	d, err := s.editKind(func(k kindFiles) error { return s.terrainDraft(k, key, value) })
+	if err == nil {
+		s.ground = g
+	}
+	return d, err
+}
+
+// terrainRows is the terrain page written whole: a ground's row is
+// "ground.<group>", every ground shown.
+var terrainRows = pageRows{kinds: []pageKind{{name: groundKind, ids: func(_ *mapInspectionEdits, d mod.Data) []string {
+	var ids []string
+	for _, g := range d.Terrain.Groups {
+		ids = append(ids, strconv.Itoa(g.Group))
+	}
+	return ids
+}}}, draft: (*mapInspectionEdits).terrainDraft, files: heldFiles(mod.TerrainFile),
+	every: func(s *mapInspectionEdits) []ui.InspectionField { return s.terrainPage(true) }}
+
+// terrainDraft is the terrain page's edit of key to value in the draft step
+// k: the add of a ground from a picture, or "ground.<group>.<field>" of a
+// ground the mod holds.
+func (s *mapInspectionEdits) terrainDraft(k kindFiles, key, value string) error {
+	x := s.inspector
+	held, err := s.heldRows(k.w.Project, nil, mod.TerrainFile)
+	if err != nil {
+		return err
+	}
 	rows := held.Terrain
 	if key == terrainAddKey {
-		return s.addGround(rows, strings.TrimSpace(value))
+		return s.addGround(k, rows, strings.TrimSpace(value))
 	}
-	number, field, _ := strings.Cut(key, ".")
-	g, err := strconv.Atoi(number)
-	if _, held := rows.Group(g); err != nil || !held {
-		return nil, x.modGone("editor.terrain.err.gone", key)
+	page := strings.TrimPrefix(key, groundKind+".")
+	kind, g, field, ok := modRowKey(key)
+	if _, held := rows.Group(g); !ok || kind != groundKind || !held {
+		return x.modGone("editor.terrain.err.gone", page)
 	}
+	key = page
 	var drop []string
 	if field == "remove" {
 		row, _ := rows.Group(g)
 		if painted := s.groupPainters(g); len(painted) > 0 {
-			return nil, fmt.Errorf(x.word("editor.terrain.err.painted"), row.Name, strings.Join(painted, ", "))
+			return fmt.Errorf(x.word("editor.terrain.err.painted"), row.Name, strings.Join(painted, ", "))
 		}
 		for b := range 4 {
 			drop = append(drop, modStripFile(g, b))
 		}
 	}
-	return s.editTerrain(func(t *mod.TerrainData) error {
+	return terrainStep(func(t *mod.TerrainData) error {
 		i := slices.IndexFunc(t.Groups, func(r mod.TerrainGroup) bool { return r.Group == g })
 		r := &t.Groups[i]
 		switch field {
@@ -186,27 +229,27 @@ func (s *mapInspectionEdits) terrainEdit(key, value string) (*ui.InspectionDocum
 			return x.modGone("editor.terrain.err.gone", key)
 		}
 		return nil
-	}, drop, nil)
+	}, drop, nil)(k)
 }
 
-// addGround is one draft step that adds a ground from the host picture
-// source: its squares in four strips of one colour table, the first free
-// group, and a row of land kind 1 named for the file with the picture's
+// addGround adds a ground from the host picture source in the draft step
+// k: its squares in four strips of one colour table, the first free group
+// of rows, and a row of land kind 1 named for the file with the picture's
 // average colour on the minimap.
-func (s *mapInspectionEdits) addGround(rows mod.TerrainData, source string) (*ui.InspectionDocument, error) {
+func (s *mapInspectionEdits) addGround(k kindFiles, rows mod.TerrainData, source string) error {
 	x := s.inspector
 	if source == "" {
-		return nil, errors.New(x.word("editor.terrain.err.nofile"))
+		return errors.New(x.word("editor.terrain.err.nofile"))
 	}
 	g, ok := freeTerrainGroup(rows)
 	if !ok {
-		return nil, errors.New(x.word("editor.terrain.full"))
+		return errors.New(x.word("editor.terrain.full"))
 	}
 	file := filepath.Base(source)
 	unread := func(err error) error { return fmt.Errorf(x.word("editor.terrain.err.picture"), file, err) }
 	data, err := x.hostFileBytes(source, mod.MaxFileBytes, func([]byte) error { return nil }, unread(errors.New(x.word("editor.err.afolder"))))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	pic, err := groundPicture(data, func(w, h int) error {
 		if w%terrain.CellSize != 0 || h%terrain.CellSize != 0 {
@@ -220,27 +263,23 @@ func (s *mapInspectionEdits) addGround(rows mod.TerrainData, source string) (*ui
 	if err != nil {
 		var plain groundSizeError
 		if errors.As(err, &plain) {
-			return nil, plain.err
+			return plain.err
 		}
-		return nil, unread(err)
+		return unread(err)
 	}
 	strips, err := groundStrips(pic)
 	if err != nil {
-		return nil, unread(err)
+		return unread(err)
 	}
 	put := map[string][]byte{}
 	for b, data := range strips {
 		put[modStripFile(g, b)] = data
 	}
 	row := mod.TerrainGroup{Group: g, Class: 1, Name: groundName(file), Minimap: averageColour(pic), HasMinimap: true}
-	d, err := s.editTerrain(func(t *mod.TerrainData) error {
+	return terrainStep(func(t *mod.TerrainData) error {
 		t.Groups = append(t.Groups, row)
 		return nil
-	}, nil, put)
-	if err == nil {
-		s.ground = g
-	}
-	return d, err
+	}, nil, put)(k)
 }
 
 // groundSizeError carries a refusal of a picture's size in the page's words.
@@ -376,11 +415,11 @@ func (s *mapInspectionEdits) groupPainters(g int) []string {
 	return out
 }
 
-// editTerrain is one draft step of the terrain file: edit changes its rows
-// through editRows; the files drop names leave the project with it and the
-// files put holds enter it.
-func (s *mapInspectionEdits) editTerrain(edit func(*mod.TerrainData) error, drop []string, put map[string][]byte) (*ui.InspectionDocument, error) {
-	return s.editKind(func(k kindFiles) error {
+// terrainStep is the change of the terrain file in the draft step k: edit
+// changes its rows through editRows; the files drop names leave the project
+// with it and the files put holds enter it.
+func terrainStep(edit func(*mod.TerrainData) error, drop []string, put map[string][]byte) func(k kindFiles) error {
+	return func(k kindFiles) error {
 		err := k.editRows(nil, []string{mod.TerrainFile}, func(d *mod.Data) error { return edit(&d.Terrain) })
 		for _, rel := range drop {
 			if err == nil {
@@ -393,7 +432,7 @@ func (s *mapInspectionEdits) editTerrain(edit func(*mod.TerrainData) error, drop
 			}
 		}
 		return err
-	})
+	}
 }
 
 // kindFiles is one draft step's hold on the project w's files of the kinds

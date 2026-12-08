@@ -2786,6 +2786,7 @@
 "editor.pagerows.err.noadd" = "%q adds no row on the %s page; it adds by %s."
 "editor.pagerows.err.noneadded" = "%s %q added no row."
 "editor.pagerows.err.dropped" = "%s %q took row %s off the page; nothing more is set on it."
+"editor.pagerows.err.moved" = "%s %q of row %s changes other rows this write names; write them in another call."
 "editor.globals.err.initial" = "Enter a whole number from %d to %d."
 "editor.globals.err.used" = "Global %s is in use and stays: %s."
 "editor.globals.err.full" = "A mod declares at most %d globals."

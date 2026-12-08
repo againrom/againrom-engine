@@ -108,10 +108,14 @@ type flatPageCase struct {
 	// draft instead of the saved mod: the fixture install's campaign
 	// grants one companion, and its save gate refuses any other join.
 	draft string
+	// read, where set, checks read_<page> against the page instead of
+	// readMatchesPage; same is a page whose write adds no row.
+	read func(t *testing.T, h modHarness) flatPageRead
+	same bool
 }
 
 func row(key string, kv ...string) map[string]any {
-	var fields []any
+	fields := []any{}
 	for i := 0; i+1 < len(kv); i += 2 {
 		fields = append(fields, map[string]any{"key": kv[i], "value": kv[i+1]})
 	}
@@ -132,7 +136,11 @@ func newRow(add, value string, kv ...string) map[string]any {
 func (c flatPageCase) round(t *testing.T, h modHarness) {
 	t.Helper()
 	c.setup(t, h)
-	read := readMatchesPage(t, h, c.scope)
+	matches := c.read
+	if matches == nil {
+		matches = func(t *testing.T, h modHarness) flatPageRead { return readMatchesPage(t, h, c.scope) }
+	}
+	read := matches(t, h)
 	s := h.edits()
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
 	rows := c.write(read)
@@ -140,8 +148,12 @@ func (c flatPageCase) round(t *testing.T, h modHarness) {
 	if s = h.edits(); len(s.undoWorkspace) != steps+1 {
 		t.Fatalf("write_%s took %d undo steps", c.scope, len(s.undoWorkspace)-steps)
 	}
-	if got := readMatchesPage(t, h, c.scope); len(got.Rows) != len(read.Rows)+1 {
-		t.Fatalf("write_%s left %d rows, want %d", c.scope, len(got.Rows), len(read.Rows)+1)
+	want := len(read.Rows) + 1
+	if c.same {
+		want--
+	}
+	if got := matches(t, h); len(got.Rows) != want {
+		t.Fatalf("write_%s left %d rows, want %d", c.scope, len(got.Rows), want)
 	}
 	h.must("undo", map[string]any{})
 	if !bytes.Equal(before, workspaceBytes(h.edits().workspace)) {

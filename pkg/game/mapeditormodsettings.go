@@ -15,9 +15,11 @@ import (
 // settingsAddKey is the Settings page's adder.
 const settingsAddKey = "newsetting"
 
-// settingsRows is the save gate of the settings file: a file the game cannot
-// read is refused, naming the file and the row the reader names.
-var settingsRows = modRowsPage{save: "editor.settings.err.save", rel: mod.SettingsName}
+// settingsRows is the Settings page as rows: written whole, and its save
+// gate, which refuses a file the game cannot read, naming the file and the
+// row the reader names.
+var settingsRows = pageRows{kinds: []pageKind{placedKind("setting", func(d mod.Data) int { return len(d.Settings.Settings) })},
+	draft: (*mapInspectionEdits).settingsDraft, files: heldFiles(mod.SettingsName), save: "editor.settings.err.save"}
 
 // settingsFields is W's Settings page: the Add button, then each setting's
 // label per language, type, default, bounds or choices, and removal.
@@ -91,10 +93,6 @@ func (s *mapInspectionEdits) setSettingsField(key, value string) (*ui.Inspection
 func (s *mapInspectionEdits) settingsEdit(key, value string) (*ui.InspectionDocument, error) {
 	return s.editKind(func(k kindFiles) error { return s.settingsDraft(k, key, value) })
 }
-
-// settingsPageRows is the Settings page written whole.
-var settingsPageRows = pageRows{kind: "setting", adds: []string{settingsAddKey}, draft: (*mapInspectionEdits).settingsDraft,
-	rel: mod.SettingsName, count: func(d mod.Data) int { return len(d.Settings.Settings) }}
 
 // settingsDraft is the Settings page's edit of key to value in the draft
 // step k.

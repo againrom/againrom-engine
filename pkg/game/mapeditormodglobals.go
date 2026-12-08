@@ -15,9 +15,10 @@ import (
 	"againrom/pkg/ui"
 )
 
-// globalsRows is the save gate of the globals file: a file the game cannot
-// read is refused, naming the file.
-var globalsRows = modRowsPage{save: "editor.globals.err.save", rel: mod.GlobalsFile}
+// globalsRows is the Globals page as rows: written whole, and its save
+// gate, which refuses a file the game cannot read, naming the file.
+var globalsRows = pageRows{kinds: []pageKind{placedKind("global", func(d mod.Data) int { return len(d.Globals.Globals) })},
+	draft: (*mapInspectionEdits).globalsDraft, files: heldFiles(mod.GlobalsFile), save: "editor.globals.err.save"}
 
 // globalLabel names a global where the page shows it.
 func globalLabel(g mod.Global) string { return g.Name }
@@ -182,10 +183,6 @@ func (s *mapInspectionEdits) setGlobalsField(key, value string) (*ui.InspectionD
 func (s *mapInspectionEdits) globalsEdit(key, value string) (*ui.InspectionDocument, error) {
 	return s.editKind(func(k kindFiles) error { return s.globalsDraft(k, key, value) })
 }
-
-// globalsPageRows is the Globals page written whole.
-var globalsPageRows = pageRows{kind: "global", adds: []string{ui.GlobalNewKey}, draft: (*mapInspectionEdits).globalsDraft,
-	rel: mod.GlobalsFile, count: func(d mod.Data) int { return len(d.Globals.Globals) }}
 
 // globalsDraft is the Globals page's edit of key to value in the draft
 // step k.

@@ -147,8 +147,8 @@ func (e *MapEditor) readModFields(raw json.RawMessage) (any, error) {
 	omitted := map[string]int{}
 	for _, f := range v.fields {
 		s := e.fieldState(f, f.Key, modFieldValue(f), true)
-		if !a.Verbose && len(s.Choices) > recordChoicesShown {
-			omitted[f.Key], s.Choices = len(s.Choices), nil
+		if n := cutChoices(&s.Choices, a.Verbose); n > 0 {
+			omitted[f.Key] = n
 		}
 		fields = append(fields, s)
 	}
@@ -221,19 +221,7 @@ func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 	}
 	noQuestion := fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
 	if i := slices.IndexFunc(v.fields, func(f InspectionField) bool { return f.Key == a.Key }); i >= 0 {
-		f := v.fields[i]
-		switch {
-		case f.ReadOnly:
-			return a, fmt.Errorf("%s field %q is a line the page shows; it takes no value", a.Scope, a.Key)
-		case f.Action && answer:
-			return a, noQuestion
-		case f.Action && f.Of != "" && f.Key == f.Of+modChoose:
-			return a, fmt.Errorf("%q asks the system folder window, which needs a person; set %q to the folder's path instead", a.Key, f.Of)
-		case len(f.Pick) > 0 && strings.TrimSpace(a.Value) == "":
-			return a, fmt.Errorf("%q takes a file of the computer (*.%s): value is its path", a.Key, strings.Join(f.Pick, ", *."))
-		case fieldKind(f) == "choice":
-			a.Value, err = e.modChoiceValue(f, a.Value)
-		}
+		a.Value, err = e.admitModField(v.fields[i], a.Scope, a.Key, a.Value)
 		return a, err
 	}
 	if slices.ContainsFunc(v.buttons, func(b modButtonState) bool { return b.Key == a.Key }) {
@@ -251,21 +239,63 @@ func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 	return a, fmt.Errorf("%s has no field or button %q; mod_fields lists them", a.Scope, a.Key)
 }
 
+// admitModField is the one check of a value an MCP call gives field f of W,
+// keyed key on scope, for set_mod_field and write_<page>: a line takes no
+// value, an action answered confirmed has no question to answer, the folder
+// window's action needs a person, a file pick needs a path, and a choice is
+// given by its number or label (modChoiceValue). It answers the value the
+// page takes.
+func (e *MapEditor) admitModField(f InspectionField, scope, key, value string) (string, error) {
+	switch {
+	case f.ReadOnly:
+		return value, fmt.Errorf("%s field %q is a line the page shows; it takes no value", scope, key)
+	case f.Action && value == "confirmed":
+		return value, fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
+	case f.Action && f.Of != "" && f.Key == f.Of+modChoose:
+		return value, fmt.Errorf("%q asks the system folder window, which needs a person; set %q to the folder's path instead", key, f.Of)
+	case len(f.Pick) > 0 && strings.TrimSpace(value) == "":
+		return value, fmt.Errorf("%q takes a file of the computer (*.%s): value is its path", key, strings.Join(f.Pick, ", *."))
+	case fieldKind(f) == "choice":
+		return e.modChoiceValue(f, value)
+	}
+	return value, nil
+}
+
 // modChoiceValue is the choice value of a choice field f given by its number
 // or label; a value of neither goes to the page as typed, which refuses it
 // in its words, and a choice the field shuts is refused with its label.
 func (e *MapEditor) modChoiceValue(f InspectionField, value string) (string, error) {
+	k, err := e.fieldChoice(f, value)
+	if k < 0 || err != nil {
+		return value, err
+	}
+	return strconv.FormatInt(f.Choices[k].Value, 10), nil
+}
+
+// fieldChoice is the place of the choice of field f value names by its
+// number or label, -1 for none; a choice the field shuts is refused with
+// its label.
+func (e *MapEditor) fieldChoice(f InspectionField, value string) (int, error) {
 	k := slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return strconv.FormatInt(c.Value, 10) == strings.TrimSpace(value) })
 	if k < 0 {
 		k = slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return c.Label == value || e.mcpDisplay(c.Label) == value })
 	}
-	if k < 0 {
-		return value, nil
+	if k >= 0 && slices.Contains(f.Shut, f.Choices[k].Value) {
+		return k, fmt.Errorf("the choice %q of field %q is shut: %s", value, f.Key, e.mcpDisplay(f.Choices[k].Label))
 	}
-	if c := f.Choices[k]; slices.Contains(f.Shut, c.Value) {
-		return value, fmt.Errorf("the choice %q of field %q is shut: %s", value, f.Key, e.mcpDisplay(c.Label))
+	return k, nil
+}
+
+// cutChoices drops the choices of a field over recordChoicesShown unless
+// verbose, answering how many it dropped: the one cut of the MCP reads
+// (record, mod_fields, read_<page>).
+func cutChoices[T any](choices *[]T, verbose bool) int {
+	n := len(*choices)
+	if verbose || n <= recordChoicesShown {
+		return 0
 	}
-	return strconv.FormatInt(f.Choices[k].Value, 10), nil
+	*choices = nil
+	return n
 }
 
 // commandSetModField sets a field of a scope of W, or presses its action

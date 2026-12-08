@@ -302,6 +302,28 @@ func (s *mapInspectionEdits) importPlaces(files []modDraftFile, replace bool) ([
 	return rels, nil
 }
 
+// pageImport is host files on their way into the mod for a page's record:
+// the draft's paths and bytes, whether a held file there is the record's
+// own, and the record's edit in the import's draft step, given the files'
+// paths in the order of files.
+type pageImport struct {
+	files []modDraftFile
+	own   bool
+	edit  func(w *editorWorkspaceState, rels []string) error
+}
+
+// draftImport puts the import im into the draft w and makes its record's
+// edit, in the draft step that holds w. A file the mod holds already, not
+// the record's own, is refused by the question the page's field route asks.
+func (s *mapInspectionEdits) draftImport(w *editorWorkspaceState, im pageImport) error {
+	rels, ask := s.importPlaces(im.files, im.own)
+	if ask != nil {
+		return ask
+	}
+	putDraftFiles(w, im.files, rels)
+	return im.edit(w, rels)
+}
+
 // putDraftFiles puts files at rels into the draft w's project.
 func putDraftFiles(w *editorWorkspaceState, files []modDraftFile, rels []string) {
 	for i, f := range files {

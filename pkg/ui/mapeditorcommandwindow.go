@@ -344,9 +344,9 @@ func (e *MapEditor) commandSetPopupField(a popupFieldArgs) (editorChange, error)
 // choice whose number or label is value.
 func (e *MapEditor) chooseFieldValue(i int, r image.Rectangle, value string) error {
 	f := e.obj.fields[i]
-	k := slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return strconv.FormatInt(c.Value, 10) == strings.TrimSpace(value) })
-	if k < 0 {
-		k = slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return c.Label == value || e.mcpDisplay(c.Label) == value })
+	k, err := e.fieldChoice(f, value)
+	if err != nil {
+		return err
 	}
 	if k < 0 {
 		var names []string
@@ -360,9 +360,6 @@ func (e *MapEditor) chooseFieldValue(i int, r image.Rectangle, value string) err
 		return fmt.Errorf("the field %q has no choice %q; it offers %s", f.Key, value, strings.Join(names, ", "))
 	}
 	v := f.Choices[k].Value
-	if slices.Contains(f.Shut, v) {
-		return fmt.Errorf("the choice %q of field %q is shut", value, f.Key)
-	}
 	if e.obj.open != i {
 		e.windowClick(r)
 	}

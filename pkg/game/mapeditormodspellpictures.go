@@ -50,22 +50,32 @@ func (s *mapInspectionEdits) importSpellPicture(base *mapload.Table, name, field
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
-	rel, b, err := s.modAssetDraft(mod.SpellIcon.Kind, source, modAssetName(source))
+	im, err := s.spellPictureImport(base, name, field, source)
 	if err != nil {
 		return nil, err
 	}
-	if want := mod.SpellIcon.Names(rel); want != (field == "icon") {
-		return nil, s.inspector.notSpellPicture(field, rel)
-	}
-	_, d, err := s.importModFile(rel, b, replace, func() (*ui.InspectionDocument, error) {
+	_, d, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
 		return s.importSpellPicture(base, name, field, source, true)
-	}, func(w *editorWorkspaceState, rel string) error {
+	}, im.edit)
+	return d, err
+}
+
+// spellPictureImport is the host file source on its way into the mod as
+// the picture field of catalog spell name's row.
+func (s *mapInspectionEdits) spellPictureImport(base *mapload.Table, name, field, source string) (pageImport, error) {
+	rel, b, err := s.modAssetDraft(mod.SpellIcon.Kind, source, modAssetName(source))
+	if err != nil {
+		return pageImport{}, err
+	}
+	if want := mod.SpellIcon.Names(rel); want != (field == "icon") {
+		return pageImport{}, s.inspector.notSpellPicture(field, rel)
+	}
+	return pageImport{files: []modDraftFile{{rel, b}}, edit: func(w *editorWorkspaceState, rels []string) error {
 		return spellsDraft(base, func(d *mod.SpellData) error {
-			setSpellPicture(spellRow(d, name), field, mod.SpellPicture{Set: true, Path: rel})
+			setSpellPicture(spellRow(d, name), field, mod.SpellPicture{Set: true, Path: rels[0]})
 			return nil
 		})(kindFiles{s: s, w: w})
-	})
-	return d, err
+	}}, nil
 }
 
 // notSpellPicture refuses a file of the wrong sort for field: a PNG for the
@@ -115,27 +125,40 @@ func (s *mapInspectionEdits) otherGameInstall() (string, bool) {
 // reference to the install. A picture the other game lacks is left out; a
 // spell with no book cell there lacks only its icon.
 func (s *mapInspectionEdits) copyOtherGameSpell(base *mapload.Table, name string, replace bool) (*ui.InspectionDocument, error) {
-	x := s.inspector
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
+	im, err := s.otherGameImport(base, name)
+	if err != nil {
+		return nil, err
+	}
+	_, d, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
+		return s.copyOtherGameSpell(base, name, true)
+	}, im.edit)
+	return d, err
+}
+
+// otherGameImport is catalog spell name's pictures of the other game's
+// install on their way into the mod, with the spell row's edit.
+func (s *mapInspectionEdits) otherGameImport(base *mapload.Table, name string) (pageImport, error) {
+	x := s.inspector
 	root, ok := s.otherGameInstall()
 	if !ok {
-		return nil, errors.New(x.word("editor.spells.othergame.absent"))
+		return pageImport{}, errors.New(x.word("editor.spells.othergame.absent"))
 	}
 	host, err := installpath.New(root).Path(GraphicsArchive)
 	if err != nil {
-		return nil, err
+		return pageImport{}, err
 	}
 	src, err := OpenContainers(host)
 	if err != nil {
-		return nil, err
+		return pageImport{}, err
 	}
 	other := data.SpellPresentationNamed(InspectInstall(root).Base.Profile.GameOf().Edition().Spells)
 	spaced := strings.ReplaceAll(rules.SpellKey(name), "_", " ")
 	n, ok := rules.SpellNumber(other.Game, name)
 	if !ok {
-		return nil, fmt.Errorf(x.word("editor.spells.othergame.lacking"), spaced)
+		return pageImport{}, fmt.Errorf(x.word("editor.spells.othergame.lacking"), spaced)
 	}
 	stem := namefold.ModTree(rules.SpellKey(name))
 	var files []modDraftFile
@@ -152,10 +175,10 @@ func (s *mapInspectionEdits) copyOtherGameSpell(base *mapload.Table, name string
 	if icon := cutBookIcon(loadSpellAtlas(src), other.BookRows, nil, uint16(n)); icon != nil {
 		var buf bytes.Buffer
 		if err := png.Encode(&buf, icon); err != nil {
-			return nil, err
+			return pageImport{}, err
 		}
 		if err := add("icon", stem+".png", buf.Bytes(), nil); err != nil {
-			return nil, err
+			return pageImport{}, err
 		}
 	}
 	records, _ := loadProjectileRecords(src)
@@ -173,15 +196,13 @@ func (s *mapInspectionEdits) copyOtherGameSpell(base *mapload.Table, name string
 		}
 		sheet := mod.NewSpellSheet(rec.Phases, rec.RotationPhases, rec.Width, rec.Height, rec.Palette, rec.Flip)
 		if err := add(c.field, stem+"-"+c.field+path.Ext(rec.SpritePath()), b, sheet); err != nil {
-			return nil, err
+			return pageImport{}, err
 		}
 	}
 	if len(files) == 0 {
-		return nil, fmt.Errorf(x.word("editor.spells.othergame.nothing"), spaced)
+		return pageImport{}, fmt.Errorf(x.word("editor.spells.othergame.nothing"), spaced)
 	}
-	_, d, err := s.importModFiles(files, replace, func() (*ui.InspectionDocument, error) {
-		return s.copyOtherGameSpell(base, name, true)
-	}, func(w *editorWorkspaceState, rels []string) error {
+	return pageImport{files: files, edit: func(w *editorWorkspaceState, rels []string) error {
 		return spellsDraft(base, func(d *mod.SpellData) error {
 			r := spellRow(d, name)
 			for i, field := range fields {
@@ -196,6 +217,5 @@ func (s *mapInspectionEdits) copyOtherGameSpell(base *mapload.Table, name string
 			r.Imported = mod.SpellBool{Set: true, Val: true, Line: r.Imported.Line}
 			return nil
 		})(kindFiles{s: s, w: w})
-	})
-	return d, err
+	}}, nil
 }

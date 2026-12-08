@@ -52,10 +52,11 @@ func screenPlace(s mod.Screen) int {
 // setScreenPlace makes s open from the menu screenPlaces[n] names.
 func setScreenPlace(s *mod.Screen, n int) { s.Main, s.Game = n != 1, n != 0 }
 
-// screensRows is the save gate of the screens file: a screen the game cannot
-// show is refused, naming the screen: a text key with no text, a text too long
-// for its place, or more entries than a menu has slots.
-var screensRows = modRowsPage{save: "editor.screens.err.save", rel: mod.ScreensFile,
+// screensRows is the save gate of the screens file, a page of rows not yet
+// written whole: a screen the game cannot show is refused, naming the
+// screen: a text key with no text, a text too long for its place, or more
+// entries than a menu has slots.
+var screensRows = pageRows{save: "editor.screens.err.save", files: heldFiles(mod.ScreensFile),
 	text: func(s *mapInspectionEdits) rowText { return s.screenStructure },
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector

@@ -143,11 +143,11 @@ func (s *mapInspectionEdits) charactersEdit(key, value string) (*ui.InspectionDo
 	return doc, err
 }
 
-// charactersPageRows is the Characters page written whole; a name keeps
-// its spaces, as the page's field route gives it.
-var charactersPageRows = pageRows{kind: "character", adds: []string{"new", "change"}, draft: (*mapInspectionEdits).charactersDraft,
-	rel: mod.CharactersFile, text: func(s *mapInspectionEdits) rowText { return s.characterNames },
-	count: func(d mod.Data) int { return len(d.Characters.Rows) }, spaces: true}
+// charactersRows is the Characters page written whole; a name keeps its
+// spaces, as the page's field route gives it.
+var charactersRows = pageRows{kinds: []pageKind{placedKind("character", func(d mod.Data) int { return len(d.Characters.Rows) })},
+	draft: (*mapInspectionEdits).charactersDraft,
+	files: heldFiles(mod.CharactersFile), text: func(s *mapInspectionEdits) rowText { return s.characterNames }, spaces: true}
 
 // charactersDraft is the Characters page's edit of key to value in the
 // draft step k.
@@ -207,17 +207,13 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 		}
 		d.Rows = append(d.Rows, r)
 	} else {
-		parts := strings.SplitN(key, ".", 3)
-		if len(parts) != 3 || parts[0] != "character" {
-			return gone
-		}
-		i, err := strconv.Atoi(parts[1])
-		if err != nil || i < 0 || i >= len(d.Rows) {
+		kind, i, field, ok := modRowKey(key)
+		if !ok || kind != "character" || field == "" || i >= len(d.Rows) {
 			return gone
 		}
 		r := &d.Rows[i]
 		switch {
-		case parts[2] == "remove":
+		case field == "remove":
 			for _, m := range k.w.Project.Missions {
 				if r.Key != "" && slices.ContainsFunc(m.Party, func(g mod.GuestMember) bool { return g.Character == r.Key }) {
 					name := m.Title
@@ -228,7 +224,7 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 				}
 			}
 			d.Rows = slices.Delete(d.Rows, i, i+1)
-		case parts[2] == "face" && !r.Off:
+		case field == "face" && !r.Off:
 			n, err := strconv.ParseInt(value, 10, 32)
 			f := s.characterFace(key, *r)
 			if err != nil || !slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == n }) {
@@ -238,8 +234,8 @@ func (s *mapInspectionEdits) editCharacters(k kindFiles, d *mod.CharacterData, s
 			if r.Target != "" && r.Face == 0 && r.NameKey == "" && r.Kind == "" && len(r.Strip) == 0 {
 				d.Rows = slices.Delete(d.Rows, i, i+1)
 			}
-		case strings.HasPrefix(parts[2], "name.") && !r.Off:
-			l := strings.TrimPrefix(parts[2], "name.")
+		case strings.HasPrefix(field, "name.") && !r.Off:
+			l := strings.TrimPrefix(field, "name.")
 			if !slices.Contains(textLanguages(), l) {
 				return gone
 			}

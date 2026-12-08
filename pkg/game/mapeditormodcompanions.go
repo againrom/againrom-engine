@@ -69,9 +69,11 @@ func (x *MapInspector) joinProblem(j mod.CompanionJoin) string {
 	return ""
 }
 
-// companionsRows is the save gate of the companions file: a join condition
-// the campaign cannot run is refused, naming the row.
-var companionsRows = modRowsPage{save: "editor.companions.err.save", rel: mod.CompanionsFile,
+// companionsRows is the Companions page as rows: written whole, and its
+// save gate, which refuses a join condition the campaign cannot run, naming
+// the row.
+var companionsRows = pageRows{kinds: []pageKind{placedKind("join", func(d mod.Data) int { return len(d.Companions.Joins) })},
+	draft: (*mapInspectionEdits).companionsDraft, files: heldFiles(mod.CompanionsFile), save: "editor.companions.err.save",
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		for _, j := range held.Companions.Joins {
@@ -168,10 +170,6 @@ func (s *mapInspectionEdits) setCompanionsField(key, value string) (*ui.Inspecti
 func (s *mapInspectionEdits) companionsEdit(key, value string) (*ui.InspectionDocument, error) {
 	return s.editKind(func(k kindFiles) error { return s.companionsDraft(k, key, value) })
 }
-
-// companionsPageRows is the Companions page written whole.
-var companionsPageRows = pageRows{kind: "join", adds: []string{companionsAddKey}, draft: (*mapInspectionEdits).companionsDraft,
-	rel: mod.CompanionsFile, count: func(d mod.Data) int { return len(d.Companions.Joins) }}
 
 // companionsDraft is the Companions page's edit of key to value in the
 // draft step k.

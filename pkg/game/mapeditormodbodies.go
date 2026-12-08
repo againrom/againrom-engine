@@ -382,45 +382,67 @@ func (s *mapInspectionEdits) shippedBodyName(name string) bool {
 // timing, and the one picture serves both armour directories until the
 // light armour picture is replaced.
 func (s *mapInspectionEdits) addBody(source string, replace bool) (*ui.InspectionDocument, error) {
-	x := s.inspector
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
-	if source == "" {
-		return nil, errors.New(x.word("editor.bodies.err.nofile"))
-	}
-	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source))
+	im, err := s.bodyAddImport(source)
 	if err != nil {
 		return nil, err
 	}
-	_, d, err := s.importModFile(rel, picture, replace, func() (*ui.InspectionDocument, error) {
+	_, d, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
 		return s.addBody(source, true)
-	}, func(w *editorWorkspaceState, rel string) error {
+	}, im.edit)
+	return d, err
+}
+
+// bodyAddImport is the host picture source on its way into the mod as a
+// new body's two sheets, with the body's add.
+func (s *mapInspectionEdits) bodyAddImport(source string) (pageImport, error) {
+	x := s.inspector
+	if source == "" {
+		return pageImport{}, errors.New(x.word("editor.bodies.err.nofile"))
+	}
+	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source))
+	if err != nil {
+		return pageImport{}, err
+	}
+	return pageImport{files: []modDraftFile{{rel, picture}}, edit: func(w *editorWorkspaceState, rels []string) error {
 		return s.editBodies(w, func(b *mod.BodyData) error {
 			sheet := x.bodiesLook().starter()
-			sheet.Name, sheet.Heroes, sheet.HeroesLight = s.bodyName(b.Bodies, filepath.Base(source)), rel, rel
+			sheet.Name, sheet.Heroes, sheet.HeroesLight = s.bodyName(b.Bodies, filepath.Base(source)), rels[0], rels[0]
 			b.Bodies = append(b.Bodies, sheet)
 			return nil
 		})
-	})
-	return d, err
+	}}, nil
 }
 
 // importBodyPicture imports the host picture source as the plain or the light
 // armour sheet of body i in one draft step; the sheet it replaces leaves the
 // mod when no other body names it.
 func (s *mapInspectionEdits) importBodyPicture(i int, light bool, source string, replace bool) (*ui.InspectionDocument, error) {
-	x := s.inspector
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
-	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source))
+	im, err := s.bodyPictureImport(i, light, source)
 	if err != nil {
 		return nil, err
 	}
-	_, d, err := s.importModFile(rel, picture, replace, func() (*ui.InspectionDocument, error) {
+	_, d, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
 		return s.importBodyPicture(i, light, source, true)
-	}, func(w *editorWorkspaceState, rel string) error {
+	}, im.edit)
+	return d, err
+}
+
+// bodyPictureImport is the host picture source on its way into the mod as
+// the plain or the light armour sheet of body i.
+func (s *mapInspectionEdits) bodyPictureImport(i int, light bool, source string) (pageImport, error) {
+	x := s.inspector
+	rel, picture, err := s.modAssetDraft(bodiesAssets, source, modAssetName(source))
+	if err != nil {
+		return pageImport{}, err
+	}
+	return pageImport{files: []modDraftFile{{rel, picture}}, edit: func(w *editorWorkspaceState, rels []string) error {
+		rel := rels[0]
 		var left []string
 		err := s.editBodies(w, func(b *mod.BodyData) error {
 			if i < 0 || i >= len(b.Bodies) || b.Bodies[i].Off {
@@ -439,8 +461,7 @@ func (s *mapInspectionEdits) importBodyPicture(i int, light bool, source string,
 			return err
 		}
 		return dropSheets(kindFiles{s: s, w: w}, left, rel)
-	})
-	return d, err
+	}}, nil
 }
 
 // unusedSheets are the pictures of old that no body of bodies names.
@@ -486,27 +507,60 @@ func (s *mapInspectionEdits) bodiesEdit(key, value string) (*ui.InspectionDocume
 	if kind == "body" && (field == "picture" || field == "picturelight") {
 		return s.importBodyPicture(i, field == "picturelight", value, false)
 	}
-	return s.editKind(func(k kindFiles) error {
-		var left []string
-		err := s.editBodies(k.w, func(b *mod.BodyData) error {
-			var err error
-			switch {
-			case key == bodiesWeaponKey:
-				err = s.giveWeaponBody(b, value, gone)
-			case kind == "body" && i < len(b.Bodies):
-				left, err = s.editBody(b, i, field, value)
-			case kind == "weapon" && i < len(b.Weapons):
-				err = s.editWeaponBody(b, i, field, value, gone)
-			default:
-				err = gone
-			}
-			return err
-		})
-		if err == nil {
-			err = dropSheets(k, left, "")
+	return s.editKind(func(k kindFiles) error { return s.bodiesDraft(k, key, value) })
+}
+
+// bodiesRows is the bodies page written whole.
+var bodiesRows = pageRows{kinds: []pageKind{placedKind("body", func(d mod.Data) int { return len(d.Bodies.Bodies) }),
+	placedKind("weapon", func(d mod.Data) int { return len(d.Bodies.Weapons) })},
+	draft: (*mapInspectionEdits).bodiesDraft, files: bodyFiles}
+
+// bodiesDraft is the bodies page's edit of key to value in the draft step
+// k; a new body or a body's picture imports its picture in the same step.
+func (s *mapInspectionEdits) bodiesDraft(k kindFiles, key, value string) error {
+	gone := s.inspector.modGone("editor.bodies.err.gone", key)
+	kind, i, field, ok := modRowKey(key)
+	var im pageImport
+	var err error
+	switch {
+	case key == bodiesAddKey:
+		im, err = s.bodyAddImport(value)
+	case ok && kind == "body" && (field == "picture" || field == "picturelight"):
+		im, err = s.bodyPictureImport(i, field == "picturelight", value)
+	case key != bodiesWeaponKey && (!ok || kind != "body" && kind != "weapon"):
+		return gone
+	default:
+		return s.bodyRowDraft(k, key, value, gone)
+	}
+	if err != nil {
+		return err
+	}
+	return s.draftImport(k.w, im)
+}
+
+// bodyRowDraft is the bodies page's edit of a body's or a weapon's field,
+// or the add of a weapon's body, in the draft step k.
+func (s *mapInspectionEdits) bodyRowDraft(k kindFiles, key, value string, gone error) error {
+	kind, i, field, _ := modRowKey(key)
+	var left []string
+	err := s.editBodies(k.w, func(b *mod.BodyData) error {
+		var err error
+		switch {
+		case key == bodiesWeaponKey:
+			err = s.giveWeaponBody(b, value, gone)
+		case kind == "body" && i < len(b.Bodies):
+			left, err = s.editBody(b, i, field, value)
+		case kind == "weapon" && i < len(b.Weapons):
+			err = s.editWeaponBody(b, i, field, value, gone)
+		default:
+			err = gone
 		}
 		return err
 	})
+	if err == nil {
+		err = dropSheets(k, left, "")
+	}
+	return err
 }
 
 // giveWeaponBody adds a weapon body for the weapon row value names, drawn as

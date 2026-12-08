@@ -466,8 +466,11 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	if err := s.prepareWorkspace(); err != nil {
 		return "", err
 	}
-	for _, page := range []modRowsPage{companionsRows, screensRows, settingsRows, speakersRows, globalsRows} {
-		if err := s.modRowsGate(page); err != nil {
+	for _, page := range workspaceScopes {
+		if page.rows == nil {
+			continue
+		}
+		if err := s.modRowsGate(*page.rows); err != nil {
 			return "", err
 		}
 	}

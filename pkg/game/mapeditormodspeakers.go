@@ -20,9 +20,11 @@ const speakersAddKey = "newspeaker"
 // speakerName names a record where the page shows it.
 func speakerName(r mod.Speaker) string { return fmt.Sprintf("%s (%d)", r.Name, r.ID) }
 
-// speakersRows is the save gate of the speakers file: a speaker record the
-// game cannot show is refused, naming the record and what to do.
-var speakersRows = modRowsPage{save: "editor.speakers.err.save", rel: mod.SpeakersFile,
+// speakersRows is the Speakers page as rows: written whole, and its save
+// gate, which refuses a speaker record the game cannot show, naming the
+// record and what to do.
+var speakersRows = pageRows{kinds: []pageKind{placedKind("speaker", func(d mod.Data) int { return len(d.Speakers.Speakers) })},
+	draft: (*mapInspectionEdits).speakersDraft, files: heldFiles(mod.SpeakersFile), save: "editor.speakers.err.save",
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		for _, r := range held.Speakers.Speakers {
@@ -116,10 +118,6 @@ func (s *mapInspectionEdits) speakersEdit(key, value string) (*ui.InspectionDocu
 	return s.editKind(func(k kindFiles) error { return s.speakersDraft(k, key, value) })
 }
 
-// speakersPageRows is the Speakers page written whole.
-var speakersPageRows = pageRows{kind: "speaker", adds: []string{speakersAddKey}, draft: (*mapInspectionEdits).speakersDraft,
-	rel: mod.SpeakersFile, count: func(d mod.Data) int { return len(d.Speakers.Speakers) }}
-
 // speakersDraft is the Speakers page's edit of key to value in the draft
 // step k. An add or a picture imports its file in the same step; a file the
 // mod holds already, not the record's own, is refused by the question the
@@ -152,29 +150,6 @@ func (s *mapInspectionEdits) speakersDraft(k kindFiles, key, value string) error
 	})
 }
 
-// speakerImport is a host file on its way into the mod as a speaker's
-// picture: the draft's path and bytes, whether a held file there is the
-// record's own, and the record's edit in the import's draft step, given the
-// file's path.
-type speakerImport struct {
-	rel  string
-	data []byte
-	own  bool
-	edit func(w *editorWorkspaceState, rel string) error
-}
-
-// draftImport puts the import im into the draft w and makes its record's
-// edit, in the draft step that holds w.
-func (s *mapInspectionEdits) draftImport(w *editorWorkspaceState, im speakerImport) error {
-	files := []modDraftFile{{im.rel, im.data}}
-	rels, ask := s.importPlaces(files, im.own)
-	if ask != nil {
-		return ask
-	}
-	putDraftFiles(w, files, rels)
-	return im.edit(w, rels[0])
-}
-
 // addSpeakerFrom adds a record of a free number, named New speaker, whose
 // picture is the host file value, imported as the mod's asset in the same
 // draft step: a record with no picture is no draft the run can read.
@@ -187,7 +162,7 @@ func (s *mapInspectionEdits) addSpeakerReplacing(value string, replace bool) (*u
 	if err != nil {
 		return nil, err
 	}
-	_, doc, err := s.importModFile(im.rel, im.data, replace, func() (*ui.InspectionDocument, error) {
+	_, doc, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
 		return s.addSpeakerReplacing(value, true)
 	}, im.edit)
 	return doc, err
@@ -195,26 +170,26 @@ func (s *mapInspectionEdits) addSpeakerReplacing(value string, replace bool) (*u
 
 // speakerAddImport is the add of a record of a free number with the host
 // file value as its picture.
-func (s *mapInspectionEdits) speakerAddImport(value string) (speakerImport, error) {
+func (s *mapInspectionEdits) speakerAddImport(value string) (pageImport, error) {
 	x := s.inspector
 	if value == "" {
-		return speakerImport{}, errors.New(x.word("editor.speakers.err.nopath"))
+		return pageImport{}, errors.New(x.word("editor.speakers.err.nopath"))
 	}
 	own, err := s.draftSpeakersFile()
 	if err != nil {
-		return speakerImport{}, err
+		return pageImport{}, err
 	}
 	id, err := x.freeSpeakerNumber(own)
 	if err != nil {
-		return speakerImport{}, err
+		return pageImport{}, err
 	}
 	rel, data, err := s.modAssetDraft(speakerAssets, value, path.Base(speakerPictureFile(id)))
 	if err != nil {
-		return speakerImport{}, err
+		return pageImport{}, err
 	}
-	return speakerImport{rel: rel, data: data, edit: func(w *editorWorkspaceState, rel string) error {
+	return pageImport{files: []modDraftFile{{rel, data}}, edit: func(w *editorWorkspaceState, rels []string) error {
 		return s.editSpeakers(w, func(d *mod.SpeakerData) error {
-			d.Speakers = append(d.Speakers, mod.NewSpeaker(id, x.word("editor.speaker.add.name"), rel))
+			d.Speakers = append(d.Speakers, mod.NewSpeaker(id, x.word("editor.speaker.add.name"), rels[0]))
 			return nil
 		})
 	}}, nil
@@ -265,32 +240,33 @@ func (s *mapInspectionEdits) changeSpeakerPictureReplacing(i int, value string, 
 	if err != nil {
 		return nil, err
 	}
-	_, doc, err := s.importModFile(im.rel, im.data, replace || im.own, func() (*ui.InspectionDocument, error) {
+	_, doc, err := s.importModFiles(im.files, replace || im.own, func() (*ui.InspectionDocument, error) {
 		return s.changeSpeakerPictureReplacing(i, value, gone, true)
 	}, im.edit)
 	return doc, err
 }
 
 // speakerPictureImport is the host file value as record i's new picture.
-func (s *mapInspectionEdits) speakerPictureImport(i int, value string, gone error) (speakerImport, error) {
+func (s *mapInspectionEdits) speakerPictureImport(i int, value string, gone error) (pageImport, error) {
 	x := s.inspector
 	if value == "" {
-		return speakerImport{}, errors.New(x.word("editor.speakers.err.nopath"))
+		return pageImport{}, errors.New(x.word("editor.speakers.err.nopath"))
 	}
 	held, err := s.heldRows(s.workspace.Project, nil, mod.SpeakersFile)
 	if err != nil {
-		return speakerImport{}, err
+		return pageImport{}, err
 	}
 	if i >= len(held.Speakers.Speakers) || held.Speakers.Speakers[i].Off {
-		return speakerImport{}, gone
+		return pageImport{}, gone
 	}
 	id := held.Speakers.Speakers[i].ID
 	rel, data, err := s.modAssetDraft(speakerAssets, value, path.Base(speakerPictureFile(id)))
 	if err != nil {
-		return speakerImport{}, err
+		return pageImport{}, err
 	}
 	own := namefold.ModTree(held.Speakers.Speakers[i].Picture) == namefold.ModTree(rel)
-	return speakerImport{rel: rel, data: data, own: own, edit: func(w *editorWorkspaceState, rel string) error {
+	return pageImport{files: []modDraftFile{{rel, data}}, own: own, edit: func(w *editorWorkspaceState, rels []string) error {
+		rel := rels[0]
 		return s.editSpeakers(w, func(d *mod.SpeakerData) error {
 			r := &d.Speakers[i]
 			old := r.Picture

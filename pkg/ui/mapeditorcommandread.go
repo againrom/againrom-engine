@@ -235,9 +235,8 @@ func (e *MapEditor) readRecord(raw json.RawMessage) (any, error) {
 	}
 	omitted := []map[string]any{}
 	for i := range fields {
-		if n := len(fields[i].Choices); n > recordChoicesShown {
+		if n := cutChoices(&fields[i].Choices, false); n > 0 {
 			omitted = append(omitted, map[string]any{"key": fields[i].Key, "choices": n})
-			fields[i].Choices = nil
 		}
 	}
 	if len(omitted) > 0 {

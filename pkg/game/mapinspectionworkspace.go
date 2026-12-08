@@ -429,8 +429,8 @@ type workspaceScope struct {
 	// holds is whether the page has fields, answered without building them;
 	// nil asks the fields.
 	holds func(s *mapInspectionEdits) bool
-	// rows, on a page of rows of one kind, is its write as a whole page;
-	// nil for a page WriteModPage does not write.
+	// rows, on a page of rows, is its write as a whole page and its save
+	// gate; nil for a page of neither.
 	rows *pageRows
 }
 
@@ -476,17 +476,17 @@ func workspaceScopeRows() []workspaceScope {
 		{"campaign.", (*edits).campaignFields, (*edits).setCampaignField, nil, nil},
 		page("handout", (*edits).handoutFields, (*edits).setHandoutField),
 		page(ui.GraphAddScope, (*edits).addMapFields, (*edits).setAddMapField),
-		modPage(ui.ModTerrainScope, (*edits).terrainFields, (*edits).setTerrainField),
-		rowsPage(modPage(ui.ModCharactersScope, (*edits).charactersFields, (*edits).setCharactersField), charactersPageRows),
-		modPage(ui.ModItemsScope, (*edits).itemsFields, (*edits).setItemsField),
-		modPage(ui.ModSpellsScope, (*edits).spellsFields, (*edits).setSpellsField),
+		rowsPage(modPage(ui.ModTerrainScope, (*edits).terrainFields, (*edits).setTerrainField), terrainRows),
+		rowsPage(modPage(ui.ModCharactersScope, (*edits).charactersFields, (*edits).setCharactersField), charactersRows),
+		rowsPage(modPage(ui.ModItemsScope, (*edits).itemsFields, (*edits).setItemsField), itemsRows),
+		rowsPage(modPage(ui.ModSpellsScope, (*edits).spellsFields, (*edits).setSpellsField), spellsRows),
 		modPage(ui.ModTownsScope, (*edits).townsFields, (*edits).setTownsField),
-		modPage(ui.ModBodiesScope, (*edits).bodiesFields, (*edits).setBodiesField),
-		rowsPage(modPage(ui.ModCompanionsScope, (*edits).companionsFields, (*edits).setCompanionsField), companionsPageRows),
-		modPage(ui.ModScreensScope, (*edits).screensFields, (*edits).setScreensField),
-		rowsPage(modPage(ui.ModSettingsScope, (*edits).settingsFields, (*edits).setSettingsField), settingsPageRows),
-		rowsPage(modPage(ui.ModSpeakersScope, (*edits).speakersFields, (*edits).setSpeakersField), speakersPageRows),
-		rowsPage(modPage(ui.ModGlobalsScope, (*edits).globalsFields, (*edits).setGlobalsField), globalsPageRows),
+		rowsPage(modPage(ui.ModBodiesScope, (*edits).bodiesFields, (*edits).setBodiesField), bodiesRows),
+		rowsPage(modPage(ui.ModCompanionsScope, (*edits).companionsFields, (*edits).setCompanionsField), companionsRows),
+		rowsPage(modPage(ui.ModScreensScope, (*edits).screensFields, (*edits).setScreensField), screensRows),
+		rowsPage(modPage(ui.ModSettingsScope, (*edits).settingsFields, (*edits).setSettingsField), settingsRows),
+		rowsPage(modPage(ui.ModSpeakersScope, (*edits).speakersFields, (*edits).setSpeakersField), speakersRows),
+		rowsPage(modPage(ui.ModGlobalsScope, (*edits).globalsFields, (*edits).setGlobalsField), globalsRows),
 		modPage(ui.ModFilesScope, (*edits).filesFields, (*edits).setFilesField),
 		dialoguesPage(modPage(ui.ModDialoguesScope, (*edits).dialoguesFields, (*edits).setDialoguesField)),
 	}

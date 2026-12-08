@@ -422,13 +422,12 @@ func (s *mapInspectionEdits) townsEdit(key, value string) (*ui.InspectionDocumen
 		}
 		return s.changeWorkspace(func(w *editorWorkspaceState) error { return s.addOffer(w, npc) })
 	case strings.HasPrefix(key, "town.") && townCatalogTakesLayer(book.catalog):
-		parts := strings.SplitN(key, ".", 3)
-		id, err := strconv.Atoi(parts[1])
-		if len(parts) != 3 || err != nil {
+		_, id, field, ok := modRowKey(key)
+		if !ok || field == "" {
 			return nil, gone
 		}
 		return s.changeWorkspace(func(w *editorWorkspaceState) error {
-			if err := s.editTown(w, book, id, parts[2], value); err != nil {
+			if err := s.editTown(w, book, id, field, value); err != nil {
 				return err
 			}
 			_, err := s.missionDraft(w)

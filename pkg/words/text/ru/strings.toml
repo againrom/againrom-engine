@@ -2782,6 +2782,7 @@
 "editor.pagerows.err.noadd" = "%q не добавляет строку на странице %s; строку добавляет %s."
 "editor.pagerows.err.noneadded" = "%s %q не добавил строку."
 "editor.pagerows.err.dropped" = "%s %q убрал строку %s со страницы; больше в ней ничего не меняется."
+"editor.pagerows.err.moved" = "%s %q строки %s меняет другие строки этой записи; запишите их отдельным вызовом."
 "editor.globals.err.initial" = "Введите целое число от %d до %d."
 "editor.globals.err.used" = "Глобальная %s используется и не убирается: %s."
 "editor.globals.err.full" = "Мод объявляет не больше %d глобальных."
