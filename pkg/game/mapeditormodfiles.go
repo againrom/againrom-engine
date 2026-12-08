@@ -15,11 +15,15 @@ import (
 	"againrom/pkg/vfs"
 )
 
-// The files page's keys: "filter" narrows the install's paths, an import is
-// "<language>:<install path>" and a removal "drop.<file in the mod>".
+// The files page's keys: "filter" narrows the install's paths; a row
+// "install.<install path>" imports its replacement in a language folder by
+// its field "<language>", and a row "held.<file in the mod>" is a file the
+// mod holds under files/, which its field "drop" removes.
 const (
-	filesFilterKey = "filter"
-	filesDropKey   = "drop."
+	filesFilterKey  = ui.FilesFilterKey
+	filesInstallRow = "install"
+	filesHeldRow    = "held"
+	filesDropKey    = "drop"
 )
 
 // filesShown is the most install paths the files page lists at once.
@@ -119,23 +123,16 @@ func (s *mapInspectionEdits) filesFields() []ui.InspectionField {
 	held := s.heldInstallFiles(d)
 	filter := workspaceText(filesFilterKey, x.word("editor.files.filter"), x.filesFilter)
 	filter.Meaning = x.word("editor.files.filter.hint")
-	paths := x.installPaths()
-	want := mod.FoldAddress(x.filesFilter)
-	var match []string
-	for _, p := range paths {
-		if strings.Contains(p, want) {
-			match = append(match, p)
-		}
-	}
+	match, paths := x.filesMatch()
 	out := []ui.InspectionField{filter, line("summary", "", fmt.Sprintf(x.word("editor.files.summary"), len(held), len(match), len(paths)))}
 	group := x.word("editor.files.held")
 	for _, name := range slices.Sorted(maps.Values(held)) {
-		out = append(out, ui.InspectionField{Key: filesDropKey + name, Group: group, Label: fmt.Sprintf(x.word("editor.files.drop"), name), Action: true})
+		out = append(out, ui.InspectionField{Key: filesHeldRow + "." + name + "." + filesDropKey, Group: group, Label: fmt.Sprintf(x.word("editor.files.drop"), name), Action: true})
 	}
 	play := []string{mod.CommonFiles, modrt.LanguageFor(x.mod.base)}
 	for _, p := range match[:min(len(match), filesShown)] {
 		for _, lang := range mod.InstallLanguages() {
-			f := workspaceText(lang+":"+p, fmt.Sprintf(x.word("editor.files.import"), languageLabel(lang)), "")
+			f := workspaceText(filesInstallRow+"."+p+"."+lang, fmt.Sprintf(x.word("editor.files.import"), languageLabel(lang)), "")
 			f.Group, f.Pick = p, []string{strings.TrimPrefix(path.Ext(p), ".")}
 			f.Meaning = x.word("editor.files.install")
 			if name, ok := held[lang+":"+p]; ok {
@@ -176,19 +173,35 @@ func (s *mapInspectionEdits) filesEdit(key, value string) (*ui.InspectionDocumen
 		x.filesFilter = value
 		return nil, nil
 	}
-	if rel, ok := strings.CutPrefix(key, filesDropKey); ok {
-		held, ok := s.heldModFile(rel)
+	if at := filesRow(key); at.Kind == filesInstallRow && at.Field != "" {
+		_, d, err := s.ImportInstallFile(at.Field, at.ID, value, false)
+		return d, err
+	}
+	return s.editKind(func(k kindFiles) error { return s.filesDraft(k, key, value) })
+}
+
+// filesDraft is the files page's edit of key to value in the draft step k:
+// a held row's drop takes its file out of the project, and an install
+// row's language field imports the host file value as the replacement of
+// that path in that folder, in the same step. A file the mod holds already
+// is refused by the question the page's field route asks.
+func (s *mapInspectionEdits) filesDraft(k kindFiles, key, value string) error {
+	x := s.inspector
+	switch at := filesRow(key); {
+	case at.Kind == filesHeldRow && at.Field == filesDropKey:
+		held, ok := s.heldModFile(at.ID)
 		if !ok || !strings.HasPrefix(held, mod.FilesDir+"/") {
-			return nil, x.modGone("editor.files.err.gone", key)
+			return x.modGone("editor.files.err.gone", key)
 		}
-		return s.editKind(func(k kindFiles) error { return k.drop(held) })
+		return k.drop(held)
+	case at.Kind == filesInstallRow && at.Field != "":
+		im, err := s.filesImport(at.Field, at.ID, value)
+		if err != nil {
+			return err
+		}
+		return s.draftImport(k.w, im)
 	}
-	lang, address, ok := strings.Cut(key, ":")
-	if !ok {
-		return nil, x.modGone("editor.files.err.gone", key)
-	}
-	_, d, err := s.ImportInstallFile(lang, address, value, false)
-	return d, err
+	return x.modGone("editor.files.err.gone", key)
 }
 
 // ImportInstallFile copies the host file source into the open mod as its
@@ -199,15 +212,33 @@ func (s *mapInspectionEdits) ImportInstallFile(lang, address, source string, rep
 	if err := s.prepareWorkspace(); err != nil {
 		return "", nil, err
 	}
-	x := s.inspector
 	if err := s.modPageGate(); err != nil {
 		return "", nil, err
 	}
+	im, err := s.filesImport(lang, address, source)
+	if err != nil {
+		return "", nil, err
+	}
+	rels, d, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
+		_, d, err := s.ImportInstallFile(lang, address, source, true)
+		return d, err
+	}, im.edit)
+	if err != nil {
+		return "", nil, err
+	}
+	return rels[0], d, nil
+}
+
+// filesImport is the host file source on its way into the mod as the
+// replacement of the install file at address in language folder lang,
+// checked by the rule of that folder.
+func (s *mapInspectionEdits) filesImport(lang, address, source string) (pageImport, error) {
+	x := s.inspector
 	if source == "" {
-		return "", nil, errors.New(x.word("editor.files.err.nofile"))
+		return pageImport{}, errors.New(x.word("editor.files.err.nofile"))
 	}
 	if !slices.Contains(mod.InstallLanguages(), lang) {
-		return "", nil, x.modGone("editor.files.err.gone", lang+":"+address)
+		return pageImport{}, x.modGone("editor.files.err.gone", filesInstallRow+"."+address+"."+lang)
 	}
 	rel := mod.FilesDir + "/" + lang + "/" + address
 	check := func(data []byte) error {
@@ -216,12 +247,49 @@ func (s *mapInspectionEdits) ImportInstallFile(lang, address, source string, rep
 	}
 	data, err := x.hostFileBytes(source, mod.MaxInstallFileBytes, check, fmt.Errorf(x.word("editor.files.err.file"), source))
 	if err != nil {
-		return "", nil, err
+		return pageImport{}, err
 	}
-	return s.importModFile(rel, data, replace, func() (*ui.InspectionDocument, error) {
-		_, d, err := s.ImportInstallFile(lang, address, source, true)
-		return d, err
-	})
+	return pageImport{files: []modDraftFile{{rel, data}}, edit: func(*editorWorkspaceState, []string) error { return nil }}, nil
+}
+
+// filesMatch is the install's paths the files page's filter matches and
+// all its paths, in address order.
+func (x *MapInspector) filesMatch() (match, paths []string) {
+	paths = x.installPaths()
+	want := mod.FoldAddress(x.filesFilter)
+	for _, p := range paths {
+		if strings.Contains(p, want) {
+			match = append(match, p)
+		}
+	}
+	return match, paths
+}
+
+// filesRow is key split by the files page's kinds of row.
+func filesRow(key string) ui.ModRowAt {
+	rows := filesRows()
+	at, _ := ui.ModRowOf(key, rows.shape())
+	return at
+}
+
+// filesRows is the files page as rows: each install path it lists, by the
+// path, with a field a language folder, and each file the mod holds under
+// files/, by its path in the mod, whose removal is its drop. The held rows
+// stand after the install rows, so a write drops before it imports a file
+// that adds a held row.
+func filesRows() pageRows {
+	return pageRows{files: heldFiles(), draft: (*mapInspectionEdits).filesDraft, kinds: []pageKind{
+		{name: filesInstallRow, fields: mod.InstallLanguages(), ids: func(s *mapInspectionEdits, _ mod.Data) []string {
+			match, _ := s.inspector.filesMatch()
+			return match[:min(len(match), filesShown)]
+		}},
+		{name: filesHeldRow, fields: []string{filesDropKey}, remove: filesDropKey, ids: func(s *mapInspectionEdits, _ mod.Data) []string {
+			if s.workspace.Project == nil {
+				return nil
+			}
+			return slices.Sorted(maps.Values(s.heldInstallFiles(s.workspace.Project)))
+		}},
+	}}
 }
 
 // filesOverrides is the override lines the mod check prints for the open

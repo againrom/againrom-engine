@@ -56,8 +56,8 @@ func init() {
 // modAssetImportKey starts the mod window's key that imports a file of the
 // kind named after it; the value is the host path of the file.
 const (
-	modAssetImportKey  = "import."
-	modAssetReplaceKey = "import-replace"
+	modAssetImportKey  = ui.ModAssetImportKey
+	modAssetReplaceKey = ui.ModAssetReplaceKey
 )
 
 // modAssetRequest is an import that waits for the answer to its question:

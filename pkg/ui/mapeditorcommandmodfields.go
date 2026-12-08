@@ -221,9 +221,10 @@ type modAnswer struct {
 }
 
 var modAnswers = map[string]modAnswer{
-	"set_mod_field":  {},
-	"remove_mission": {keys: []string{"remove"}, mission: true},
-	"publish_mod":    {keys: []string{"publish-save", "publish-replace"}},
+	"set_mod_field":    {},
+	"remove_mission":   {keys: []string{"remove"}, mission: true},
+	"publish_mod":      {keys: []string{"publish-save", "publish-replace"}},
+	"import_mod_asset": {keys: []string{ModAssetReplaceKey}},
 }
 
 // confirmedFor reports that W asks a question tool answers; the leave

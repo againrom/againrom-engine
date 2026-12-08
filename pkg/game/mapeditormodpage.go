@@ -82,14 +82,16 @@ type pageRows struct {
 // its file, which a removal below it moves down one. The shape of its keys
 // (ui.ModRowKind) is the parts of its id (one when 0), the kind of row its
 // key goes on from (in: each id then starts with that row's id) and the
-// kind of row it stands under by its id's first part (of); remove is the
-// field its row's removal presses ("" for remove).
+// kind of row it stands under by its id's first part (of), or the fields
+// its keys end in, its id running to them (fields); remove is the field its
+// row's removal presses ("" for remove).
 type pageKind struct {
 	name   string
 	ids    func(s *mapInspectionEdits, d mod.Data) []string
 	placed bool
 	in, of string
 	parts  int
+	fields []string
 	remove string
 }
 
@@ -152,7 +154,7 @@ func (p *pageRows) rowKeys(s *mapInspectionEdits, w *editorWorkspaceState) ([]st
 func (p *pageRows) shape() []ui.ModRowKind {
 	var out []ui.ModRowKind
 	for _, k := range p.kinds {
-		out = append(out, ui.ModRowKind{Name: k.name, In: k.in, Of: k.of, Parts: k.parts})
+		out = append(out, ui.ModRowKind{Name: k.name, In: k.in, Of: k.of, Parts: k.parts, Fields: k.fields})
 	}
 	return out
 }

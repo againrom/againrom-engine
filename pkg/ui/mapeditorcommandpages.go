@@ -40,10 +40,13 @@ type ModPageRows interface {
 // word, the parts of its id (one when 0), the kind of row its key goes on
 // from (In: "screen.0.text.1" stands under "screen.0"), and the kind of row
 // it stands under by the first part of its id (Of: "offer.3.1.12" under
-// "town.3").
+// "town.3"). Fields, when set, are the fields its keys end in: its id then
+// runs to the last part that names one of them, dots and all, as a file's
+// path does ("held.files/en/a.txt.drop").
 type ModRowKind struct {
 	Name, In, Of string
 	Parts        int
+	Fields       []string
 }
 
 // ModRowAt is a key of W split by the kinds of its page: the key of the
@@ -65,6 +68,12 @@ func ModRowOf(key string, kinds []ModRowKind) (ModRowAt, bool) {
 		}
 		n := max(kinds[k].Parts, 1)
 		parts := strings.SplitN(after, ".", n+1)
+		if fields := kinds[k].Fields; fields != nil {
+			n, parts = 1, []string{after}
+			if i := strings.LastIndex(after, "."); i >= 0 && slices.Contains(fields, after[i+1:]) {
+				parts = []string{after[:i], after[i+1:]}
+			}
+		}
 		if len(parts) < n || slices.Contains(parts[:n], "") {
 			break
 		}
@@ -93,12 +102,24 @@ func ModRowKey(key string) (kind string, i int, field string, ok bool) {
 }
 
 // ModRowPage is a page of W read and written whole as rows, its one
-// description: its scope, the help of its rows, and its add fields, each
-// with the help of its value. The host writes a page of this table through
-// the page's own edits and takes its add fields from here.
+// description: its scope, the help of its rows, its add fields, each with
+// the help of its value, and the key of its filter field, which its read
+// takes as an argument ("" for none). The host writes a page of this table
+// through the page's own edits and takes its add fields from here.
 type ModRowPage struct {
 	Scope, Rows string
 	Adds        []ModRowAdd
+	Filter      string
+}
+
+// Name is the page's name, which mod_page and its tools use.
+func (p ModRowPage) Name() string {
+	for _, s := range modScopePages {
+		if s.scope == p.Scope {
+			return modPageWords[s.page].name
+		}
+	}
+	return p.Scope
 }
 
 // ModRowAdd is an add field of a page of rows and the help of its value;
@@ -117,35 +138,41 @@ func (a ModRowAdd) Name() string {
 // modRowPages are the pages of rows, in tab order.
 var modRowPages = []ModRowPage{
 	{ModTerrainScope, "ground.GROUP (each ground the mod adds, by its tile group): name, kind (a choice of land kind), state (a line), remove (an action: remove instead); every ground is given, not only the one the page shows pressed",
-		[]ModRowAdd{{Key: "newground", Help: "a ground from a png or bmp of the computer: its squares become the ground's strips in the first free tile group"}}},
+		[]ModRowAdd{{Key: "newground", Help: "a ground from a png or bmp of the computer: its squares become the ground's strips in the first free tile group"}}, ""},
 	{ModCharactersScope, "character.N: name.LANG (every language), face (a choice; 0 keeps the install's), remove (an action: remove instead)",
 		[]ModRowAdd{{Key: "new", Help: "a new character from an install one; value is its choice by number or label, as the page's new field lists it (with verbose)"},
-			{Key: "change", Help: "a change of an install character; value is its choice by number or label, as the page's change field lists it (with verbose)"}}},
+			{Key: "change", Help: "a change of an install character; value is its choice by number or label, as the page's change field lists it (with verbose)"}}, ""},
 	{ModItemsScope, "item.KEY (an armour row the mod adds): name.LANG (every language), slot, stand-in, for, shop (choices), defence, absorption, weight, price, sprite (a png of the computer, imported into the mod), off (an action: switches the row off or on); weapon.KEY: name.LANG, base (a choice), the weapon's numbers (empty keeps the game's), sprite, off; change.N (a change of a game item, by its place in the file): item (a choice), defence, absorption, weight, price (empty keeps the game's), off; material.N: item, tier, material, allow (choices), name.LANG while allowed, sprite",
 		[]ModRowAdd{{Key: "new.armour", Help: "an armour row from a game armour or shield; value is its choice by number or label"},
 			{Key: "new.weapon", Help: "a weapon row from a game weapon; value is its choice by number or label"},
 			{Key: "new.change", Help: "a change of a game item; value is its choice by number or label"},
-			{Key: "new.material", Help: "a material record of a game item or an added weapon; value is its choice by number or label"}}},
+			{Key: "new.material", Help: "a material record of a game item or an added weapon; value is its choice by number or label"}}, ""},
 	{ModSpellsScope, "spell.NAME (each spell of the game, by its catalog name, as the page shows it chosen): mana, range, radius, duration, area_duration, damage (min-max), book_position, each empty for the game's; icon (a png), cast and burst (a sheet), each a file of the computer imported into the mod; othergame (an action: copies the pictures from the other game's install); off (a choice: 1 in the game, 2 off); global.all: the ratios damage_mul, heal_mul, mana_mul, range_mul, radius_mul, duration_mul (n or n/d) and book_size, each empty for the game's",
-		nil},
+		nil, ""},
 	{ModTownsScope, "town.ID (each town of the game and the mod): name, opens (a choice: the mission after which it opens), x and y (its point on the map), game (a line: the game's own values), off, on and reset (actions: switch the town off, on again, take the mod's change back); offer.TOWN.CHAPTER.NPC (a tavern offer, among its town's rows): npc, mission, chapter (choices), talk.LANG (every language; a write of one language changes only that one), drop (an action: removes the mod's offer, switches a game offer off, or on again; remove true presses it); inn.TOPIC.NPC (an offer of a game of inns): npc, topic, kind, town, chapter or stages, from, won and the global conditions, talk.LANG, drop. A shop's or a school's offer is no row of this page",
-		[]ModRowAdd{{Key: "add", Help: "an offer of a character in the first chapter it has none (in a game of inns, an inn offer); value is the character's choice by number or label, as the page's add field lists it (with verbose)"}}},
+		[]ModRowAdd{{Key: "add", Help: "an offer of a character in the first chapter it has none (in a game of inns, an inn offer); value is the character's choice by number or label, as the page's add field lists it (with verbose)"}}, ""},
 	{ModBodiesScope, "body.N: name, picture and picturelight (a png of the computer, imported into the mod), directions (8 or 5), width, height, originx, originy, moveframes, movetime, attackframes, attacktime, idleframes, idletime, weaponlast (a choice), remove (an action: remove instead); weapon.N: body (a choice)",
 		[]ModRowAdd{{Key: "newbody", Help: "a body from a png of the computer, imported into the mod"},
-			{Key: "newweapon", Help: "a body for a weapon the game draws with a body; value is the weapon's choice by number or label"}}},
+			{Key: "newweapon", Help: "a body for a weapon the game draws with a body; value is the weapon's choice by number or label"}}, ""},
 	{ModCompanionsScope, "join.N: chapter, companion, talk (numbers, or choices when the campaign is built), building and state (lines)",
-		[]ModRowAdd{{Key: "newjoin", Help: "a join of a free chapter and companion; no value"}}},
+		[]ModRowAdd{{Key: "newjoin", Help: "a join of a free chapter and companion; no value"}}, ""},
 	{ModScreensScope, "screen.N (each screen and menu action, in order): key, kind (info, list, table) and place (a choice of menu), title.LANG and menu.LANG (every language), an action's action (a choice) and confirm.LANG, addline and remove (actions); its body rows, among its rows: screen.N.text.M (a paragraph of an info screen) and screen.N.items.M (a line of a list), each with LANG (every language), screen.N.rows.M (a row of a table) with 0.LANG and 1.LANG (label and value); a body row is removed by remove true, the last one of a screen is refused",
 		[]ModRowAdd{{Key: "newscreen", Help: "an information screen in the first menu with a free slot; no value"},
 			{Key: "newaction", Help: "a menu action of the first action no screen holds; no value"},
-			{Key: "addline", In: "screen", Help: "a body row at the end of a screen: add is the screen's key and addline, as screen.0.addline; no value"}}},
+			{Key: "addline", In: "screen", Help: "a body row at the end of a screen: add is the screen's key and addline, as screen.0.addline; no value"}}, ""},
 	{ModSettingsScope, "setting.N: label.LANG (every language), type (0 number, 1 yes or no, 2 choice), default, min and max (a number setting), choices (a choice setting: names by commas)",
-		[]ModRowAdd{{Key: "newsetting", Help: "a number setting labelled in each language; no value"}}},
+		[]ModRowAdd{{Key: "newsetting", Help: "a number setting labelled in each language; no value"}}, ""},
 	{ModSpeakersScope, "speaker.N: name, picture (a png of the computer, imported into the mod), file and bound (lines); a speaker that is off shows only state",
-		[]ModRowAdd{{Key: "newspeaker", Help: "a speaker named New speaker; value is its png of the computer, imported into the mod"}}},
+		[]ModRowAdd{{Key: "newspeaker", Help: "a speaker named New speaker; value is its png of the computer, imported into the mod"}}, ""},
 	{ModGlobalsScope, "global.N: name, initial, note (in the page's language), id and users (lines)",
-		[]ModRowAdd{{Key: GlobalNewKey, Help: "a global of the first free number, called global<number>; no value"}}},
+		[]ModRowAdd{{Key: GlobalNewKey, Help: "a global of the first free number, called global<number>; no value"}}, ""},
+	{ModFilesScope, "install.PATH (each install file the page lists by its filter, at most 40, PATH as the install names it): a field for each language folder, common, en and ru, each a file of the computer imported into the mod as the replacement of PATH in that folder (its help names the file the mod holds there); held.FILE (each file the mod holds under files/, FILE its path in the mod): drop (an action that takes the file out of the mod; remove true presses it). A file the mod holds already is replaced only through set_mod_field, which asks first",
+		nil, FilesFilterKey},
 }
+
+// FilesFilterKey is the files page's filter field, which narrows the
+// install files it lists.
+const FilesFilterKey = "filter"
 
 // ModRowPageOf is the page of rows of scope; false when W writes no page
 // of scope whole.
@@ -279,10 +306,14 @@ func (e *MapEditor) modPageRead(scope string) (page []modPageField, rows []modPa
 func modPageReaders() []editorReader {
 	var out []editorReader
 	for _, p := range modRowPages {
-		out = append(out, editorReader{name: "read_" + p.Scope,
-			help: "The " + p.Scope + " page of the mod window (W) whole, as its page shows it: fields are the page's own (its add fields and lines), rows are its rows in order, each with its key, which write_" + p.Scope + " takes, its group (the name over the row), its fields, each with the key after the row's key, label, kind (text, number, choice, line, action), value, choice, enabled, help, pick and choices, and rows: the rows that stand under it, each a row of its own key; a text in one language is given in every language. Rows: " + p.Rows + ". A field of more than 32 choices lists them only with verbose",
-			args: []commandArg{opt("verbose", boolArg("List every field's choices; default false, a field of more than 32 choices is named under choices_omitted"))},
-			read: func(e *MapEditor, raw json.RawMessage) (any, error) { return e.readModPage(p.Scope, raw) }})
+		args := []commandArg{opt("verbose", boolArg("List every field's choices; default false, a field of more than 32 choices is named under choices_omitted"))}
+		if p.Filter != "" {
+			args = append(args, opt("filter", textArg("Set the page's filter field first, as the page's own filter is set; it stays the page's filter, which write_"+p.Name()+" and set_mod_field "+p.Scope+" then see. Empty lists the page unfiltered; none keeps the filter the page holds")))
+		}
+		out = append(out, editorReader{name: "read_" + p.Name(),
+			help: "The " + p.Name() + " page of the mod window (W) whole, as its page shows it: fields are the page's own (its add fields and lines), rows are its rows in order, each with its key, which write_" + p.Name() + " takes, its group (the name over the row), its fields, each with the key after the row's key, label, kind (text, number, choice, line, action), value, choice, enabled, help, pick and choices, and rows: the rows that stand under it, each a row of its own key; a text in one language is given in every language. Rows: " + p.Rows + ". A field of more than 32 choices lists them only with verbose",
+			args: args,
+			read: func(e *MapEditor, raw json.RawMessage) (any, error) { return e.readModPage(p, raw) }})
 	}
 	return out
 }
@@ -292,23 +323,38 @@ func modPageCommands() []editorCommand {
 	var out []editorCommand
 	for _, p := range modRowPages {
 		row := map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
-			"key":    textArg("A row's key, as read_" + p.Scope + " lists it, a row under another row included; none for a new row"),
+			"key":    textArg("A row's key, as read_" + p.Name() + " lists it, a row under another row included; none for a new row"),
 			"add":    textArg("For a new row, the page's add field, or for a row under a row that row's add field after its key: " + p.addHelp()),
 			"value":  textArg("The add field's value"),
 			"fields": modFieldsArg("The row's fields in the order they are set: each key after the row's key, and value; a choice by its number or label, a picture by the path of a file of the computer"),
 			"remove": boolArg("Remove the row after its fields, as its remove button does")}}
-		out = append(out, windowCommand("write_"+p.Scope, "Write rows of the "+p.Scope+" page of the mod window (W) as one edit and one undo step: rows named by key change their fields and are removed, rows with add are new; every edit goes the page's own route, new rows first, then the rows from the last up, a row under another row (as read_"+p.Scope+" gives it) by its own key before that row. A picture is imported into the mod in the same edit; a picture over a file the mod holds already is refused, as the page asks about it. A row or field the page refuses, or does not show, is refused in its words and the call changes nothing, as is an edit that moves other rows the call names. The result's rows are each row's key after the write, empty for a removed row; read_"+p.Scope+" reads the page back. Rows: "+p.Rows,
+		out = append(out, windowCommand("write_"+p.Name(), "Write rows of the "+p.Name()+" page of the mod window (W) as one edit and one undo step: rows named by key change their fields and are removed, rows with add are new; every edit goes the page's own route, new rows first, then the rows from the last up, a row under another row (as read_"+p.Name()+" gives it) by its own key before that row. A picture or file is imported into the mod in the same edit; one over a file the mod holds already is refused, as the page asks about it. A row or field the page refuses, or does not show, is refused in its words and the call changes nothing, as is an edit that moves other rows the call names. The result's rows are each row's key after the write, empty for a removed row; read_"+p.Name()+" reads the page back. Rows: "+p.Rows,
 			[]commandArg{req("rows", map[string]any{"type": "array", "minItems": 1, "description": "The rows to write", "items": row})},
-			func(e *MapEditor, raw json.RawMessage) (modPageWrite, error) { return e.decodeWritePage(p.Scope, raw) },
+			func(e *MapEditor, raw json.RawMessage) (modPageWrite, error) { return e.decodeWritePage(p, raw) },
 			(*MapEditor).commandWritePage))
 	}
 	return out
 }
 
-func (e *MapEditor) readModPage(scope string, raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct{ Verbose bool }](raw, editorCommandArgs("read_"+scope))
+// readModPage is read_<page> of p; a filter given is set first through the
+// command table's set of the page's filter field, which narrows what the
+// page lists and writes nothing of the mod.
+func (e *MapEditor) readModPage(p ModRowPage, raw json.RawMessage) (any, error) {
+	a, err := decodeArgs[struct {
+		Verbose bool
+		Filter  *string
+	}](raw, editorCommandArgs("read_"+p.Name()))
 	if err != nil {
 		return nil, err
+	}
+	scope := p.Scope
+	if a.Filter != nil {
+		if _, err := e.modScope(scope); err != nil {
+			return nil, err
+		}
+		if _, err := e.commandSetMapField(mapField{Scope: scope, Key: p.Filter, Value: *a.Filter}); err != nil {
+			return nil, err
+		}
 	}
 	page, rows, err := e.modPageRead(scope)
 	if err != nil {
@@ -339,7 +385,7 @@ func (e *MapEditor) readModPage(scope string, raw json.RawMessage) (any, error) 
 		}
 		return out
 	}
-	out := map[string]any{"page": scope, "fields": state("", page), "rows": data(rows)}
+	out := map[string]any{"page": p.Name(), "fields": state("", page), "rows": data(rows)}
 	if len(omitted) > 0 {
 		out["choices_omitted"] = omitted
 	}
@@ -351,16 +397,17 @@ func (e *MapEditor) readModPage(scope string, raw json.RawMessage) (any, error) 
 
 // modPageWrite is a write of the page of scope.
 type modPageWrite struct {
-	scope string
-	rows  []ModPageRow
+	scope, name string
+	rows        []ModPageRow
 }
 
 // decodeWritePage checks rows against the page as the read gives it: a row
 // key the page shows, once; a field of the row, and a new row's add field,
 // through the check set_mod_field makes (admitModField). A new row's fields
 // go to the page as given, which refuses them in its words.
-func (e *MapEditor) decodeWritePage(scope string, raw json.RawMessage) (modPageWrite, error) {
-	a, err := decodeArgs[struct{ Rows []ModPageRow }](raw, editorCommandArgs("write_"+scope))
+func (e *MapEditor) decodeWritePage(p ModRowPage, raw json.RawMessage) (modPageWrite, error) {
+	scope, name := p.Scope, p.Name()
+	a, err := decodeArgs[struct{ Rows []ModPageRow }](raw, editorCommandArgs("write_"+name))
 	if err != nil {
 		return modPageWrite{}, err
 	}
@@ -402,7 +449,7 @@ func (e *MapEditor) decodeWritePage(scope string, raw json.RawMessage) (modPageW
 		if r.Key != "" {
 			k := slices.IndexFunc(rows, func(o modPageRow) bool { return o.key == r.Key })
 			if k < 0 {
-				return modPageWrite{}, fmt.Errorf("the %s page has no row %q; read_%s lists them", scope, r.Key, scope)
+				return modPageWrite{}, fmt.Errorf("the %s page has no row %q; read_%s lists them", name, r.Key, name)
 			}
 			row = &rows[k]
 		}
@@ -416,14 +463,14 @@ func (e *MapEditor) decodeWritePage(scope string, raw json.RawMessage) (modPageW
 			}
 			k := slices.IndexFunc(row.fields, func(o modPageField) bool { return o.key == f.Key })
 			if k < 0 {
-				return modPageWrite{}, fmt.Errorf("row %q of the %s page has no field %q; read_%s lists them", r.Key, scope, f.Key, scope)
+				return modPageWrite{}, fmt.Errorf("row %q of the %s page has no field %q; read_%s lists them", r.Key, name, f.Key, name)
 			}
 			if f.Value, err = e.admitModField(row.fields[k].f, scope, r.Key+"."+f.Key, f.Value); err != nil {
 				return modPageWrite{}, err
 			}
 		}
 	}
-	return modPageWrite{scope, a.Rows}, nil
+	return modPageWrite{scope, name, a.Rows}, nil
 }
 
 // commandWritePage writes the rows through the host's page write as one
@@ -442,7 +489,7 @@ func (e *MapEditor) commandWritePage(a modPageWrite) (editorChange, error) {
 	keys, next, err := host.WriteModPage(a.scope, a.rows)
 	var ask *WorkspaceConfirmation
 	if errors.As(err, &ask) {
-		return editorChange{}, fmt.Errorf("%s: write_%s asks no question and changed nothing; set_mod_field %s asks it and takes its answer", e.mcpDisplay(ask.Message), a.scope, a.scope)
+		return editorChange{}, fmt.Errorf("%s: write_%s asks no question and changed nothing; set_mod_field %s asks it and takes its answer", e.mcpDisplay(ask.Message), a.name, a.scope)
 	}
 	if err != nil {
 		return editorChange{}, err
@@ -454,5 +501,5 @@ func (e *MapEditor) commandWritePage(a modPageWrite) (editorChange, error) {
 	e.dropObject()
 	e.loadObject()
 	e.objectSpec()
-	return editorChange{doc: changedDoc(before, e.doc), detail: map[string]any{"page": a.scope, "rows": keys}}, nil
+	return editorChange{doc: changedDoc(before, e.doc), detail: map[string]any{"page": a.name, "rows": keys}}, nil
 }

@@ -34,7 +34,7 @@ type nestedPageRead struct {
 
 func (h modHarness) nestedRead(t *testing.T, scope string) nestedPageRead {
 	t.Helper()
-	r := h.must("read_"+scope, map[string]any{"verbose": true})
+	r := h.must("read_"+pageName(scope), map[string]any{"verbose": true})
 	var out nestedPageRead
 	if err := json.Unmarshal([]byte(r.Content[0].Text), &out); err != nil {
 		t.Fatal(err)
@@ -52,6 +52,12 @@ func (h modHarness) nestedRead(t *testing.T, scope string) nestedPageRead {
 	}
 	walk(out.Rows, "")
 	return out
+}
+
+// pageName is the name of the page of rows of scope, which its tools take.
+func pageName(scope string) string {
+	p, _ := ui.ModRowPageOf(scope)
+	return p.Name()
 }
 
 // value is field key of row of the read.
@@ -115,7 +121,7 @@ func pageWrite(t *testing.T, h modHarness, scope string, rows []any) map[string]
 	t.Helper()
 	s := h.edits()
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
-	r := commandReport(t, h.must("write_"+scope, map[string]any{"rows": rows}))
+	r := commandReport(t, h.must("write_"+pageName(scope), map[string]any{"rows": rows}))
 	if s = h.edits(); len(s.undoWorkspace) != steps+1 {
 		t.Fatalf("write_%s took %d undo steps", scope, len(s.undoWorkspace)-steps)
 	}
@@ -137,7 +143,7 @@ func pageRefuses(t *testing.T, h modHarness, scope, words string, rows []any) {
 	t.Helper()
 	s := h.edits()
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
-	if msg := toolError(t, h.tool("write_"+scope, map[string]any{"rows": rows})); !strings.Contains(msg, words) {
+	if msg := toolError(t, h.tool("write_"+pageName(scope), map[string]any{"rows": rows})); !strings.Contains(msg, words) {
 		t.Fatalf("write_%s refused with %q, want the page's %q", scope, msg, words)
 	}
 	if s = h.edits(); !bytes.Equal(before, workspaceBytes(s.workspace)) || len(s.undoWorkspace) != steps {

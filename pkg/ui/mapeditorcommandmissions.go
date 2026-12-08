@@ -67,7 +67,62 @@ func modMissionCommands() []editorCommand {
 		windowCommand("publish_mod", "Publish the open mod as W's Publish button does: a packed copy in the publish folder. A question W asks first (save unsaved changes, replace a published file) comes back as asks; confirmed answers it. output sets the publish folder first",
 			[]commandArg{opt("output", textArg("The publish folder; empty keeps the one W holds")), opt("confirmed", boolArg("Answer the question asks named"))},
 			(*MapEditor).decodePublishMod, (*MapEditor).commandPublishMod),
+		windowCommand("import_mod_asset", "Import a file of the computer into the open mod's assets as W's import does: a picture or text at assets/KIND/NAME, NAME the file's own name in lower case, held to the rule the game reads that kind by, as one edit and one undo step that the save writes. A file the kind's reader refuses is refused in its words and changes nothing. A file the mod holds under that name already asks first (import-replace in asks) and nothing changes; confirmed answers it",
+			[]commandArg{opt("kind", textArg("The folder under assets the file goes to, as W's import takes it: items (a png), bodies (a png sheet), speakers (a png), towns (a town description txt or a picture), spells (an icon png or an effect sheet)")),
+				opt("path", textArg("The file of the computer")), opt("confirmed", boolArg("Answer the question asks named; kind and path are not given with it"))},
+			(*MapEditor).decodeImportModAsset, (*MapEditor).commandImportModAsset),
+		windowCommand("move_old_files", "Carry the files the open mod's rows name on old paths to their places under the mod's tree, as W's Move old paths button does: the files are copied, the rows rewritten and the old files removed in the mod's folder at once, and the undo history ends there. Unsaved changes are refused in W's words; a place that holds another file is refused, naming both. The result's moved is W's note: how many files moved, or that none had to",
+			nil, (*MapEditor).decodeMoveOldFiles, (*MapEditor).commandMoveOldFiles),
 	}
+}
+
+// The keys of W's package scope that import a file into the mod's assets:
+// ModAssetImportKey followed by the folder under assets the file goes to,
+// and ModAssetReplaceKey, the answer to the import's question.
+const (
+	ModAssetImportKey  = "import."
+	ModAssetReplaceKey = "import-replace"
+)
+
+// modAsset is an import_mod_asset call.
+type modAsset struct {
+	Kind, Path string
+	Confirmed  bool
+}
+
+func (e *MapEditor) decodeImportModAsset(raw json.RawMessage) (modAsset, error) {
+	a, err := decodeArgs[modAsset](raw, editorCommandArgs("import_mod_asset"))
+	switch {
+	case err != nil:
+		return a, err
+	case a.Confirmed && (a.Kind != "" || a.Path != ""):
+		return a, errors.New("confirmed answers the question of the import that asked; give kind and path in the import, then answer its question alone")
+	case a.Confirmed && !e.confirmedFor("import_mod_asset", "", "", ""):
+		return a, fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
+	case !a.Confirmed && (strings.TrimSpace(a.Kind) == "" || strings.TrimSpace(a.Path) == ""):
+		return a, errors.New("give kind and path, or confirmed alone")
+	}
+	return a, nil
+}
+
+// commandImportModAsset imports the file through W's import route, the
+// package's import key, or answers the question it asked.
+func (e *MapEditor) commandImportModAsset(a modAsset) (editorChange, error) {
+	f := mapField{Scope: "package", Key: ModAssetImportKey + strings.TrimSpace(a.Kind), Value: a.Path}
+	if q, ok := e.modPending(); a.Confirmed && ok {
+		f.Key, f.Value = q.key, "confirmed"
+	}
+	return e.modKeyNoted(f, "imported")
+}
+
+func (e *MapEditor) decodeMoveOldFiles(raw json.RawMessage) (struct{}, error) {
+	return decodeArgs[struct{}](raw, nil)
+}
+
+// commandMoveOldFiles presses W's Move old paths button through W's field
+// route.
+func (e *MapEditor) commandMoveOldFiles(struct{}) (editorChange, error) {
+	return e.modKeyNoted(mapField{Scope: "package", Key: "moveold"}, "moved")
 }
 
 func (e *MapEditor) readModMissions(raw json.RawMessage) (any, error) {
@@ -424,13 +479,20 @@ func (e *MapEditor) commandPublishMod(a modPublish) (editorChange, error) {
 			return editorChange{}, err
 		}
 	}
+	return e.modKeyNoted(f, "published")
+}
+
+// modKeyNoted sets f through W's field route, the press of one of its
+// keys, and answers W's save note as the result's note, unless W asks a
+// question.
+func (e *MapEditor) modKeyNoted(f mapField, note string) (editorChange, error) {
 	ch, err := e.commandSetModField(f)
 	if err != nil {
 		return ch, err
 	}
 	if _, asks := ch.detail["asks"]; !asks {
 		if status, ok := Seam[interface{ SaveNote() string }](e.modEdits()); ok {
-			ch.detail["published"] = e.mcpDisplay(status.SaveNote())
+			ch.detail[note] = e.mcpDisplay(status.SaveNote())
 		}
 	}
 	return ch, nil

@@ -74,12 +74,19 @@ func filesField(s *mapInspectionEdits, key string) (ui.InspectionField, bool) {
 	return ui.InspectionField{}, false
 }
 
+// importKey is the files page's field that imports the replacement of
+// address in language folder lang.
+func importKey(lang, address string) string { return "install." + address + "." + lang }
+
+// dropKey is the files page's field that removes the mod's file rel.
+func dropKey(rel string) string { return "held." + rel + ".drop" }
+
 // importFile imports data as the replacement of address in language folder
 // lang through the page's field.
 func importFile(s *mapInspectionEdits, lang, address string, data []byte, t *testing.T) error {
 	t.Helper()
 	source, _ := assetFile(t, "replacement"+filepath.Ext(address), data)
-	_, err := s.SetWorkspaceField(ui.ModFilesScope, lang+":"+address, source)
+	_, err := s.SetWorkspaceField(ui.ModFilesScope, importKey(lang, address), source)
 	return err
 }
 
@@ -89,19 +96,19 @@ func importFile(s *mapInspectionEdits, lang, address string, data []byte, t *tes
 func TestFilesPageImportsByTheRulesTheGameServesBy(t *testing.T) {
 	enabled := []string{}
 	s, _ := filesPage(t, &enabled)
-	for _, key := range []string{"common:" + filesPicture, "en:" + filesText, "ru:" + filesSound} {
-		f, ok := filesField(s, key)
-		if !ok || f.Group != key[strings.Index(key, ":")+1:] || len(f.Pick) != 1 {
-			t.Fatalf("field %s: %+v %v", key, f, ok)
+	for _, c := range [][2]string{{"common", filesPicture}, {"en", filesText}, {"ru", filesSound}} {
+		f, ok := filesField(s, importKey(c[0], c[1]))
+		if !ok || f.Group != c[1] || len(f.Pick) != 1 {
+			t.Fatalf("field %s: %+v %v", importKey(c[0], c[1]), f, ok)
 		}
 	}
 	if _, err := s.SetWorkspaceField(ui.ModFilesScope, "filter", ".WAV"); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := filesField(s, "common:"+filesPicture); ok {
+	if _, ok := filesField(s, importKey("common", filesPicture)); ok {
 		t.Fatal("the filter .WAV lists the picture")
 	}
-	if _, ok := filesField(s, "common:"+filesSound); !ok {
+	if _, ok := filesField(s, importKey("common", filesSound)); !ok {
 		t.Fatal("the filter .WAV hides the sound")
 	}
 	if _, err := s.SetWorkspaceField(ui.ModFilesScope, "filter", ""); err != nil {
@@ -123,14 +130,14 @@ func TestFilesPageImportsByTheRulesTheGameServesBy(t *testing.T) {
 		{"utf-8", "en", filesText, []byte{0xff, 0xfe}, "is not UTF-8 text"},
 		{"absent path", "common", "graphics/pic/none.bmp", filesBMP(4, 3), "the install holds no file graphics/pic/none.bmp"},
 		{"kind", "common", "graphics/pic/a.png", []byte("png"), "the game takes no install file of this kind"},
-		{"folder", "xx", filesPicture, filesBMP(4, 3), "the files page has no field xx:" + filesPicture},
+		{"folder", "xx", filesPicture, filesBMP(4, 3), "the files page has no field " + importKey("xx", filesPicture)},
 	} {
 		err := importFile(s, c.lang, c.address, c.data, t)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
 	}
-	if _, err := s.SetWorkspaceField(ui.ModFilesScope, "common:"+filesPicture, big); err == nil || !strings.Contains(err.Error(), strconv.Itoa(mod.MaxInstallFileBytes)) {
+	if _, err := s.SetWorkspaceField(ui.ModFilesScope, importKey("common", filesPicture), big); err == nil || !strings.Contains(err.Error(), strconv.Itoa(mod.MaxInstallFileBytes)) {
 		t.Errorf("size bound: %v", err)
 	}
 	if p := s.workspace.Project; p != nil && slices.ContainsFunc(s.projectFiles(p), func(n string) bool { return strings.HasPrefix(n, mod.FilesDir+"/") }) {
@@ -139,10 +146,10 @@ func TestFilesPageImportsByTheRulesTheGameServesBy(t *testing.T) {
 	if err := importFile(s, "common", filesPicture, filesBMP(4, 3), t); err != nil {
 		t.Fatal(err)
 	}
-	if f, _ := filesField(s, "common:"+filesPicture); !strings.Contains(f.Meaning, "files/common/"+filesPicture) {
+	if f, _ := filesField(s, importKey("common", filesPicture)); !strings.Contains(f.Meaning, "files/common/"+filesPicture) {
 		t.Fatalf("the replaced path's field says %q", f.Meaning)
 	}
-	if _, ok := filesField(s, filesDropKey+"files/common/"+filesPicture); !ok {
+	if _, ok := filesField(s, dropKey("files/common/"+filesPicture)); !ok {
 		t.Fatal("the page has no removal of the replacement")
 	}
 	var ask *ui.WorkspaceConfirmation
@@ -167,7 +174,7 @@ func TestFilesPagePlacesByLanguageAndUndoesPastASave(t *testing.T) {
 	if err := importFile(s, "common", filesSound, modToneWAV(), t); err != nil {
 		t.Fatal(err)
 	}
-	if f, _ := filesField(s, "ru:"+filesText); !strings.Contains(f.Meaning, "RU install checks it") {
+	if f, _ := filesField(s, importKey("ru", filesText)); !strings.Contains(f.Meaning, "RU install checks it") {
 		t.Fatalf("the Russian field says %q", f.Meaning)
 	}
 	if _, err := s.SaveIntoMod(); err != nil {
@@ -180,16 +187,16 @@ func TestFilesPagePlacesByLanguageAndUndoesPastASave(t *testing.T) {
 		}
 	}
 	ruFile := "files/ru/" + filesText
-	if _, err := s.SetWorkspaceField(ui.ModFilesScope, filesDropKey+ruFile, ""); err != nil {
+	if _, err := s.SetWorkspaceField(ui.ModFilesScope, dropKey(ruFile), ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := filesField(s, filesDropKey+ruFile); ok {
+	if _, ok := filesField(s, dropKey(ruFile)); ok {
 		t.Fatal("the removed file is still listed as held")
 	}
 	if _, err := s.Undo(); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := filesField(s, filesDropKey+ruFile); !ok {
+	if _, ok := filesField(s, dropKey(ruFile)); !ok {
 		t.Fatal("Undo did not bring the removed file back")
 	}
 	if _, err := s.Redo(); err != nil {
@@ -202,7 +209,7 @@ func TestFilesPagePlacesByLanguageAndUndoesPastASave(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, ok := filesField(s, filesDropKey+"files/common/"+filesSound); ok {
+	if _, ok := filesField(s, dropKey("files/common/"+filesSound)); ok {
 		t.Fatal("Undo past the save kept the sound")
 	}
 	if _, err := s.SaveIntoMod(); err != nil {

@@ -300,8 +300,8 @@ func TestModFieldsSetEveryPageTheModReaderLoads(t *testing.T) {
 		{files, func(t *testing.T, _ *MapInspector) modPageCase {
 			picture, _ := assetFile(t, "replacement.bmp", filesBMP(4, 3))
 			wide, _ := assetFile(t, "wide.bmp", filesBMP(5, 3))
-			return modPageCase{scope: ui.ModFilesScope, set: [2]string{"common:" + filesPicture, picture}, listed: filesDropKey,
-				refuse: [3]string{"en:" + filesPicture, wide, "the picture is 5x3; the install's is 4x3"},
+			return modPageCase{scope: ui.ModFilesScope, set: [2]string{importKey("common", filesPicture), picture}, listed: "held.",
+				refuse: [3]string{importKey("en", filesPicture), wide, "the picture is 5x3; the install's is 4x3"},
 				finds:  func(_ mod.Entry, res modrt.Result) bool { return len(res.Files.Files) == 1 }}
 		}},
 	} {
