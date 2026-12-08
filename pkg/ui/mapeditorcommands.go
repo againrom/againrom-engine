@@ -331,6 +331,10 @@ func editorCommandRows() []editorCommand {
 		windowCommand("mod_page", "Show a page of the mod window (W) as its tab does; W opens when it is not shown. state's mod_pages lists the pages shown",
 			[]commandArg{req("name", textArg("Page name"))},
 			(*MapEditor).decodeModPage, (*MapEditor).commandModPage),
+		windowCommand("set_mod_field", "Set a field of a scope of the mod window (W), or press one of its action fields or buttons (add, remove, up, down, makemission, publish, save, moveold and the rest the page offers), as W's field and button routes do: one call is one undo step, and a value the page refuses is refused in its words and changes nothing. A choice takes its number or label, a field that names a file of the computer its path; folder, folder-open, output, source, map, closemod, newmod and unpack open, close or switch what W edits. A question W asks first is the result's asks: its key with value confirmed answers it. W opens when it is not shown; mod_fields lists each scope's keys",
+			[]commandArg{req("scope", textArg("Mod window scope: "+strings.Join(modWindowScopes(), ", ")+"; campaign.N is the graph's mission N")), req("key", textArg("Field or button key, as mod_fields lists it")),
+				req("value", textArg("Value as typed; for an action field or a button the value mod_fields lists, or a file's path"))},
+			(*MapEditor).decodeSetModField, (*MapEditor).commandSetModField),
 	}
 }
 
@@ -1511,7 +1515,7 @@ func (e *MapEditor) decodeMapField(raw json.RawMessage) (mapField, error) {
 		return a, errNoEditHost
 	}
 	if a.Scope == "package" && packageWindowOnly[a.Key] {
-		return a, fmt.Errorf("package field %q opens a folder or a mission; the mod package window (W) does that, and new_mod, add_map_to_mod and press its buttons", a.Key)
+		return a, fmt.Errorf("package field %q opens a folder or a mission, which W's route does: set_mod_field sets it", a.Key)
 	}
 	for _, f := range host.WorkspaceFields(a.Scope) {
 		if f.Key == a.Key && !f.ReadOnly && !f.Action {
@@ -1521,9 +1525,10 @@ func (e *MapEditor) decodeMapField(raw json.RawMessage) (mapField, error) {
 	return a, fmt.Errorf("%s has no field %q", a.Scope, a.Key)
 }
 
-// packageWindowOnly are the mod package fields set_map_field leaves to the
-// window: the working folder, the output folder and the project's mission
-// choice open or switch what the window edits, not a value of the package.
+// packageWindowOnly are the mod package fields set_map_field leaves to W's
+// route, which set_mod_field takes: the working folder, the output folder
+// and the project's mission choice open or switch what the window edits, not
+// a value of the package.
 var packageWindowOnly = map[string]bool{"folder": true, "folder-open": true, "newmod": true, "closemod": true, "unpack": true, "unpack-replace": true, "output": true, "source": true, "map": true}
 
 func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {

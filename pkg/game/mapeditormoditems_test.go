@@ -23,18 +23,22 @@ func itemsPage(t *testing.T) (*MapInspector, *mapInspectionEdits, string) {
 	x, s := contextEditor(t)
 	x.setEditorMod(nil)
 	x.table = fixtureItemTable(10, 5, 5)
-	// The install holds the picture of each item's first pair, as the
-	// shipped installs do; an added weapon is served its base's picture.
-	for i, it := range x.installItems() {
-		icon := packIconStream(byte(20+i), 30, 40)
-		x.archives.Containers.Overlay(graphicsPrefix+data.ItemIconPath(data.ItemCode(it.code)), func() ([]byte, error) { return icon, nil })
-	}
+	itemIcons(x)
 	dir := filepath.Join(t.TempDir(), "authored-map")
 	d, err := s.SetWorkspaceField("package", "folder", dir)
 	if err != nil || d == nil {
 		t.Fatalf("make %s: %v", dir, err)
 	}
 	return x, d.Edits.(*mapInspectionEdits), dir
+}
+
+// itemIcons gives x's install the picture of each item's first pair, as the
+// shipped installs do; an added weapon is served its base's picture.
+func itemIcons(x *MapInspector) {
+	for i, it := range x.installItems() {
+		icon := packIconStream(byte(20+i), 30, 40)
+		x.archives.Containers.Overlay(graphicsPrefix+data.ItemIconPath(data.ItemCode(it.code)), func() ([]byte, error) { return icon, nil })
+	}
 }
 
 // itemsField is the items page's field key; false when the page has none.

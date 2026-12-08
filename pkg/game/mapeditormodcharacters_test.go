@@ -22,6 +22,19 @@ import (
 func charactersPage(t *testing.T, lang string) (*MapInspector, *mapInspectionEdits, string) {
 	t.Helper()
 	x, s := contextEditor(t)
+	charactersInstall(t, x, lang)
+	folder := filepath.Join(t.TempDir(), "authored-map")
+	doc, err := s.SetWorkspaceField("package", "folder", folder)
+	if err != nil || doc == nil {
+		t.Fatalf("new mod: %v", err)
+	}
+	return x, doc.Edits.(*mapInspectionEdits), folder
+}
+
+// charactersInstall makes x's install the fixture of the character pages in
+// language lang: its base, item table, four guards and two faces.
+func charactersInstall(t *testing.T, x *MapInspector, lang string) {
+	t.Helper()
 	x.setEditorMod(nil)
 	x.archives.Base.Profile.Language = map[string]string{"en": "english", "ru": "russian"}[lang]
 	entry := map[string]string{"en": "english 0", "ru": "russian 1"}[lang]
@@ -50,12 +63,6 @@ func charactersPage(t *testing.T, lang string) (*MapInspector, *mapInspectionEdi
 		pic := invSparseSheet(color.RGBA{R: byte(face * 20), G: 0x40, A: 255}, 0)
 		x.archives.Containers.Overlay(graphicsPrefix+data.ItemFigureBasePath(dir, face), func() ([]byte, error) { return pic, nil })
 	}
-	folder := filepath.Join(t.TempDir(), "authored-map")
-	doc, err := s.SetWorkspaceField("package", "folder", folder)
-	if err != nil || doc == nil {
-		t.Fatalf("new mod: %v", err)
-	}
-	return x, doc.Edits.(*mapInspectionEdits), folder
 }
 
 func characterField(t *testing.T, s *mapInspectionEdits, key string) ui.InspectionField {

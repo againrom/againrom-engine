@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"strings"
 )
 
 // The typed readers an agent needs beside the command table: a record by
@@ -32,6 +33,9 @@ func editorReaders() []editorReader {
 			args: []commandArg{opt("verbose", boolArg("List the choices at every unit and group parameter, each hero of the band included; default false"))}, read: (*MapEditor).readTriggerItems},
 		{name: "map_fields", help: "The map property fields of a group, as the Metadata (M) and Pages (X) prompts and the mod package window (W) show them",
 			args: []commandArg{req("scope", textArg("Field group", "metadata", "pages", "package"))}, read: (*MapEditor).readMapFields},
+		{name: "mod_fields", help: "The fields of a scope of the mod window (W) as its page shows them: each field's key, label, kind (text, number, choice, line, action), value, choice, enabled, the row it stands in (group), the row whose button it is (of), help, the file extensions a value names (pick) and choices; buttons are the scope's controls that are no field, each with the key and value set_mod_field takes; asks is a question W waits on. A field of more than 32 choices lists them only with verbose",
+			args: []commandArg{req("scope", textArg("Mod window scope: "+strings.Join(modWindowScopes(), ", ")+"; campaign.N is the graph's mission N")),
+				opt("verbose", boolArg("List every field's choices; default false, a field of more than 32 choices is named under choices_omitted"))}, read: (*MapEditor).readModFields},
 		{name: "goals", help: "The script's goals as the Goals (G) report lists them: goal index, arm, text, the record kind a target takes (pick), the script record and the target's cell", read: (*MapEditor).readGoals},
 		{name: "messages", help: "Without page, the map's message pages and their text; with page, its parts in order (source, number, body, speaker) and the speakers a part takes",
 			args: []commandArg{opt("page", intArg("Message page"))}, read: (*MapEditor).readMessages},

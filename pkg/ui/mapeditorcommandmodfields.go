@@ -1,0 +1,261 @@
+package ui
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// mod_fields and set_mod_field read and set the fields of a scope of the mod
+// window (W) through the seam W itself works through: WorkspaceFields gives a
+// scope's fields, and a set goes W's field route (modSetField, then the
+// command table's set of a workspace field). A scope's buttons are its
+// controls that are no field: W's button row, a map's make buttons on the
+// Missions page, the folder a leave drops changes for, the graph's picks.
+
+// modButtonState is a control of a scope that is no field: the key and value
+// set_mod_field takes, its caption, the row it stands on and its help. A
+// button with choices asks one first: its value is the chosen number, a bar
+// and value, as "N|value".
+type modButtonState struct {
+	Key     string              `json:"key"`
+	Value   string              `json:"value,omitempty"`
+	Caption string              `json:"caption,omitempty"`
+	Row     string              `json:"row,omitempty"`
+	Help    string              `json:"help,omitempty"`
+	Choices []windowChoiceState `json:"choices,omitempty"`
+}
+
+// modScopeView is a scope's fields as the host gives them and its buttons.
+type modScopeView struct {
+	fields  []InspectionField
+	buttons []modButtonState
+}
+
+// modWindowScopes are the scopes of W's pages of a scope of their own, in tab
+// order, then the graph's and the package's; "campaign.N" stands for the
+// graph's mission N.
+func modWindowScopes() []string {
+	var out []string
+	for _, p := range modScopePages {
+		out = append(out, p.scope)
+	}
+	return append(out, "campaign.N", graphPickScope, GraphAddScope, "package")
+}
+
+// modScopeKnown reports scope one of modWindowScopes.
+func modScopeKnown(scope string) bool {
+	if n, ok := strings.CutPrefix(scope, "campaign."); ok {
+		v, err := strconv.Atoi(n)
+		return err == nil && v >= 0
+	}
+	return scope != "campaign.N" && slices.Contains(modWindowScopes(), scope)
+}
+
+// modScope is scope's fields and buttons; a scope W shows nothing of is
+// refused.
+func (e *MapEditor) modScope(scope string) (modScopeView, error) {
+	if !modScopeKnown(scope) {
+		return modScopeView{}, fmt.Errorf("scope is one of %s", strings.Join(modWindowScopes(), ", "))
+	}
+	host, ok := Seam[InspectionWorkspace](e.modEdits())
+	if !ok {
+		return modScopeView{}, errors.New("no mod window works here")
+	}
+	v := modScopeView{fields: host.WorkspaceFields(scope)}
+	for _, b := range e.modScopeButtons(scope) {
+		if !slices.ContainsFunc(v.fields, func(f InspectionField) bool { return f.Key == b.Key }) {
+			v.buttons = append(v.buttons, b)
+		}
+	}
+	if len(v.fields) == 0 && len(v.buttons) == 0 {
+		return v, fmt.Errorf("the mod window shows nothing of %q now; state's mod_pages lists the pages the open mod shows", scope)
+	}
+	return v, nil
+}
+
+// modScopeButtons are scope's buttons.
+func (e *MapEditor) modScopeButtons(scope string) []modButtonState {
+	var out []modButtonState
+	switch scope {
+	case "package":
+		for _, b := range e.activeModButtons() {
+			if b.action != "close" && b.action != "open" {
+				out = append(out, modButtonState{Key: b.action, Caption: e.mcpDisplay(e.plainWord(b.word))})
+			}
+		}
+		if host, ok := Seam[InspectionModMapActions](e.modEdits()); ok && e.currentModStatus().Open {
+			if actions, open := host.ModMapActions(); open {
+				for _, a := range actions {
+					for _, b := range a.Buttons {
+						s := modButtonState{Key: b.Key, Value: b.Value, Caption: e.mcpDisplay(b.Caption), Row: e.mcpDisplay(a.Label), Help: e.mcpDisplay(b.Tip)}
+						if b.Pick != nil {
+							s.Choices = e.fieldState(*b.Pick, b.Pick.Key, "", true).Choices
+						}
+						out = append(out, s)
+					}
+				}
+				out = append(out, modButtonState{Key: "addmap", Caption: e.mcpDisplay(e.plainWord("editor.mod.addmap")), Row: e.mcpDisplay(e.plainWord("editor.mod.addmap.label"))},
+					modButtonState{Key: "addmaps", Caption: e.mcpDisplay(e.plainWord("editor.mod.addmaps")), Row: e.mcpDisplay(e.plainWord("editor.mod.addmaps.label")), Help: "value: a map file of the computer, or a folder of maps"})
+			}
+		}
+		if f, ok := e.modMapList(); ok {
+			out = append(out, modButtonState{Key: f.Key, Caption: e.mcpDisplay(f.Label), Help: "value: the number of a map of the mod; its map opens beside the open maps",
+				Choices: e.fieldState(f, f.Key, "", true).Choices})
+		}
+		out = append(out, modButtonState{Key: "folder", Help: "value: a mod folder, mod.toml or packed mod to open, or a new folder to make a mod in, as W's Open does; unsaved changes of the open mod are refused"},
+			modButtonState{Key: "folder-open", Help: "value: a mod folder, mod.toml or packed mod to open without saving the open mod's changes, as the leave question's discard does; empty closes the mod"})
+	case graphPickScope:
+		if page, ok := e.modGraph(); ok {
+			for _, n := range page.Nodes {
+				if n.Pick != "" {
+					out = append(out, modButtonState{Key: "select", Value: n.Pick, Caption: e.mcpDisplay(n.Title), Help: "selects the town or hand-out whose fields the scope then gives"})
+				}
+			}
+		}
+	case GraphAddScope:
+		out = append(out, modButtonState{Key: GraphAddOpen, Caption: e.mcpDisplay(e.plainWord("editor.graph.addmap")), Help: "opens the Add map form; value: a map of the mod to start from, or empty"})
+	}
+	return out
+}
+
+// modFieldValue is the value a field's input holds before an edit; an action
+// field's is the value its press sends.
+func modFieldValue(f InspectionField) string {
+	if f.Action {
+		return f.TextValue
+	}
+	return fieldInput(f)
+}
+
+func (e *MapEditor) readModFields(raw json.RawMessage) (any, error) {
+	a, err := decodeArgs[struct {
+		Scope   string
+		Verbose bool
+	}](raw, editorCommandArgs("mod_fields"))
+	if err != nil {
+		return nil, err
+	}
+	v, err := e.modScope(a.Scope)
+	if err != nil {
+		return nil, err
+	}
+	fields := []windowFieldState{}
+	omitted := map[string]int{}
+	for _, f := range v.fields {
+		s := e.fieldState(f, f.Key, modFieldValue(f), true)
+		if !a.Verbose && len(s.Choices) > recordChoicesShown {
+			omitted[f.Key], s.Choices = len(s.Choices), nil
+		}
+		fields = append(fields, s)
+	}
+	out := map[string]any{"scope": a.Scope, "fields": fields}
+	if len(v.buttons) > 0 {
+		out["buttons"] = v.buttons
+	}
+	if len(omitted) > 0 {
+		out["choices_omitted"] = omitted
+	}
+	if e.modConfirm != "" {
+		out["asks"] = e.modAsks("")
+	}
+	return out, nil
+}
+
+// modAsks is the question W asks before an edit: its text, and the key and
+// value set_mod_field answers it with in scope; Back is any other call.
+func (e *MapEditor) modAsks(scope string) map[string]any {
+	out := map[string]any{"question": e.mcpDisplay(e.modStatus), "key": e.modConfirm, "value": "confirmed", "caption": e.mcpDisplay(e.modConfirmLabel)}
+	if scope != "" {
+		out["scope"] = scope
+	}
+	return out
+}
+
+func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
+	a, err := decodeArgs[mapField](raw, editorCommandArgs("set_mod_field"))
+	if err != nil {
+		return a, err
+	}
+	v, err := e.modScope(a.Scope)
+	if err != nil {
+		return a, err
+	}
+	if e.modConfirm != "" && a.Key == e.modConfirm && a.Value == "confirmed" {
+		return a, nil
+	}
+	if i := slices.IndexFunc(v.fields, func(f InspectionField) bool { return f.Key == a.Key }); i >= 0 {
+		f := v.fields[i]
+		switch {
+		case f.ReadOnly:
+			return a, fmt.Errorf("%s field %q is a line the page shows; it takes no value", a.Scope, a.Key)
+		case f.Action && f.Of != "" && f.Key == f.Of+modChoose:
+			return a, fmt.Errorf("%q asks the system folder window, which needs a person; set %q to the folder's path instead", a.Key, f.Of)
+		case len(f.Pick) > 0 && strings.TrimSpace(a.Value) == "":
+			return a, fmt.Errorf("%q takes a file of the computer (*.%s): value is its path", a.Key, strings.Join(f.Pick, ", *."))
+		case fieldKind(f) == "choice":
+			a.Value, err = e.modChoiceValue(f, a.Value)
+		}
+		return a, err
+	}
+	if slices.ContainsFunc(v.buttons, func(b modButtonState) bool { return b.Key == a.Key }) {
+		return a, nil
+	}
+	switch a.Key {
+	case "open":
+		return a, errors.New(`"open" asks the system file window, which needs a person; set folder (or folder-open) to the mod's folder, mod.toml or packed mod instead`)
+	case "close":
+		return a, errors.New(`"close" closes the mod window and changes nothing of the mod`)
+	}
+	return a, fmt.Errorf("%s has no field or button %q; mod_fields lists them", a.Scope, a.Key)
+}
+
+// modChoiceValue is the choice value of a choice field f given by its number
+// or label; a value of neither goes to the page as typed, which refuses it
+// in its words, and a choice the field shuts is refused with its label.
+func (e *MapEditor) modChoiceValue(f InspectionField, value string) (string, error) {
+	k := slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return strconv.FormatInt(c.Value, 10) == strings.TrimSpace(value) })
+	if k < 0 {
+		k = slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return c.Label == value || e.mcpDisplay(c.Label) == value })
+	}
+	if k < 0 {
+		return value, nil
+	}
+	if c := f.Choices[k]; slices.Contains(f.Shut, c.Value) {
+		return value, fmt.Errorf("the choice %q of field %q is shut: %s", value, f.Key, e.mcpDisplay(c.Label))
+	}
+	return strconv.FormatInt(f.Choices[k].Value, 10), nil
+}
+
+// commandSetModField sets a field of a scope of W, or presses its action
+// field or button, through W's field route; W opens when it is not shown. A
+// question the host asks is the result's asks; unsaved changes a leave would
+// drop are refused.
+func (e *MapEditor) commandSetModField(f mapField) (editorChange, error) {
+	typing := e.objectTyping()
+	if err := e.openModWindow(); err != nil {
+		return editorChange{}, err
+	}
+	before := e.doc
+	err := e.modSetField(f.Scope, f.Key, f.Value, false)
+	if !typing && e.modConfirm == "" {
+		// The call types into no field: W keeps no field holding the
+		// keyboard, so the next tool finds the window free.
+		e.obj.focus = -1
+	}
+	if err != nil {
+		var leave *WorkspaceLeave
+		if errors.As(err, &leave) {
+			return editorChange{}, errors.New("the open mod has unsaved changes: save saves them, folder-open with the folder (empty closes the mod) drops them, as the leave question's discard does")
+		}
+		return editorChange{}, err
+	}
+	ch := editorChange{doc: changedDoc(before, e.doc), detail: map[string]any{"scope": f.Scope, "key": f.Key}}
+	if e.modConfirm != "" {
+		ch.detail["asks"] = e.modAsks(f.Scope)
+	}
+	return ch, nil
+}

@@ -22,6 +22,14 @@ import (
 func bodiesPage(t *testing.T, lang string) (*MapInspector, *mapInspectionEdits, string) {
 	t.Helper()
 	x, s, folder := charactersPage(t, lang)
+	bodiesInstall(t, x)
+	return x, s, folder
+}
+
+// bodiesInstall gives x's install the bodies of the fixture: its units,
+// weapons, the hero picture list and the unarmed and clubman sheets.
+func bodiesInstall(t *testing.T, x *MapInspector) {
+	t.Helper()
 	src, units, weapons, _ := bodyInstall(t)
 	x.units = units
 	x.table.Weapons = weapons
@@ -34,7 +42,6 @@ func bodiesPage(t *testing.T, lang string) (*MapInspector, *mapInspectionEdits, 
 			x.archives.Containers.Overlay(graphicsPrefix+data.HeroSheetPath(dir, b), func() ([]byte, error) { return sheet, nil })
 		}
 	}
-	return x, s, folder
 }
 
 func bodyField(t *testing.T, s *mapInspectionEdits, key string) (ui.InspectionField, bool) {

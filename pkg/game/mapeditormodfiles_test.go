@@ -31,6 +31,18 @@ const (
 func filesPage(t *testing.T, enabled *[]string) (*mapInspectionEdits, string) {
 	t.Helper()
 	x, s := contextEditor(t)
+	dir := filepath.Join(filesInstall(t, x, enabled), "authored-map")
+	d, err := s.SetWorkspaceField("package", "folder", dir)
+	if err != nil || d == nil {
+		t.Fatalf("make %s: %v", dir, err)
+	}
+	return d.Edits.(*mapInspectionEdits), dir
+}
+
+// filesInstall gives x's install a picture and a sound and a mods folder
+// whose enabled mods are enabled; it answers the mods folder.
+func filesInstall(t *testing.T, x *MapInspector, enabled *[]string) string {
+	t.Helper()
 	root := x.archives.Root
 	writeFileAll(t, filepath.Join(root, GraphicsArchive), synth.Archive([]synth.File{{Path: "pic/a.bmp", Data: filesBMP(4, 3)}}))
 	writeFileAll(t, filepath.Join(root, SfxArchive), synth.Archive([]synth.File{{Path: "x.wav", Data: modToneWAV()}}))
@@ -44,12 +56,7 @@ func filesPage(t *testing.T, enabled *[]string) (*mapInspectionEdits, string) {
 	host := *x.testPlay
 	host.ModsFolder, host.EnabledMods = mods, func() []string { return *enabled }
 	x.SetTestPlay(host)
-	dir := filepath.Join(mods, "authored-map")
-	d, err := s.SetWorkspaceField("package", "folder", dir)
-	if err != nil || d == nil {
-		t.Fatalf("make %s: %v", dir, err)
-	}
-	return d.Edits.(*mapInspectionEdits), dir
+	return mods
 }
 
 // filesBMP is a 24-bit picture of w by h pixels.

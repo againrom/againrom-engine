@@ -28,15 +28,59 @@ type windowControl struct {
 	rect     image.Rectangle
 }
 
-// windowFieldState is one shown field as state reports it.
+// windowFieldState is one field as state and mod_fields report it. The
+// fields after Focus are mod_fields' alone: the row (group) the field stands
+// in, the row whose button it is (of), its help, the file extensions a value
+// names (pick), and its choices.
 type windowFieldState struct {
-	Key     string `json:"key"`
-	Label   string `json:"label,omitempty"`
-	Kind    string `json:"kind"`
-	Value   string `json:"value"`
-	Choice  string `json:"choice,omitempty"`
-	Enabled bool   `json:"enabled"`
-	Focus   bool   `json:"focus,omitempty"`
+	Key     string              `json:"key"`
+	Label   string              `json:"label,omitempty"`
+	Kind    string              `json:"kind"`
+	Value   string              `json:"value"`
+	Choice  string              `json:"choice,omitempty"`
+	Enabled bool                `json:"enabled"`
+	Focus   bool                `json:"focus,omitempty"`
+	Group   string              `json:"group,omitempty"`
+	Of      string              `json:"of,omitempty"`
+	Help    string              `json:"help,omitempty"`
+	Pick    []string            `json:"pick,omitempty"`
+	Choices []windowChoiceState `json:"choices,omitempty"`
+}
+
+// windowChoiceState is one choice of a field: the value set_mod_field takes,
+// its label, and whether the field shows it but refuses it.
+type windowChoiceState struct {
+	Value int64  `json:"value"`
+	Label string `json:"label"`
+	Shut  bool   `json:"shut,omitempty"`
+}
+
+// fieldState is field f, named key, as state and mod_fields report it, its
+// input holding value; page adds what mod_fields reports of a page's field.
+func (e *MapEditor) fieldState(f InspectionField, key, value string, page bool) windowFieldState {
+	s := windowFieldState{Key: key, Label: e.mcpDisplay(f.Label), Kind: fieldKind(f), Value: e.mcpDisplay(value), Enabled: !f.ReadOnly}
+	if s.Kind == "choice" {
+		for _, c := range f.Choices {
+			if strconv.FormatInt(c.Value, 10) == strings.TrimSpace(s.Value) {
+				s.Choice = e.mcpDisplay(c.Label)
+			}
+		}
+	}
+	if !page {
+		return s
+	}
+	s.Group, s.Of, s.Help, s.Pick = e.mcpDisplay(f.Group), f.Of, e.mcpDisplay(f.Meaning), f.Pick
+	if f.ReadOnly && len(f.Lines) > 0 {
+		var lines []string
+		for _, l := range f.Lines {
+			lines = append(lines, e.mcpDisplay(l.Text))
+		}
+		s.Value = strings.Join(lines, "\n")
+	}
+	for _, c := range f.Choices {
+		s.Choices = append(s.Choices, windowChoiceState{Value: c.Value, Label: e.mcpDisplay(c.Label), Shut: slices.Contains(f.Shut, c.Value)})
+	}
+	return s
 }
 
 // windowFieldIDs are the keys the window commands name the popup's fields
@@ -91,17 +135,12 @@ func (e *MapEditor) windowFields() []windowFieldState {
 		if !e.messageFieldShown(i) {
 			continue
 		}
-		s := windowFieldState{Key: ids[i], Label: e.mcpDisplay(f.Label), Kind: fieldKind(f), Enabled: !f.ReadOnly, Focus: e.obj.focus == i}
+		value := ""
 		if i < len(e.obj.buf) {
-			s.Value = e.mcpDisplay(e.obj.buf[i])
+			value = e.obj.buf[i]
 		}
-		if s.Kind == "choice" {
-			for _, c := range f.Choices {
-				if strconv.FormatInt(c.Value, 10) == strings.TrimSpace(s.Value) {
-					s.Choice = e.mcpDisplay(c.Label)
-				}
-			}
-		}
+		s := e.fieldState(f, ids[i], value, false)
+		s.Focus = e.obj.focus == i
 		out = append(out, s)
 	}
 	return out
