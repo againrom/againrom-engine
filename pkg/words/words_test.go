@@ -180,7 +180,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 	// Ids built as a literal prefix plus a key (`"editor.mod." + key`) are
 	// read by prefix; the scan cannot see which keys reach them.
 	var prefixes []string
-	for _, dir := range []string{"../ui", "../game", "../mapload", "../mapedit", "../scriptprofile"} {
+	for _, dir := range []string{"../ui", "../game", "../mapload", "../mapedit", "../scriptprofile", "../mod"} {
 		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 		if err != nil {
 			t.Fatal(err)
@@ -203,7 +203,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 							args = append(args, n.Value)
 						case key.Name == "Hint" || key.Name == "sceneryLabel" || key.Name == "sceneryDetail":
 							args = append(args, n.Value)
-						case key.Name == "Label" || key.Name == "save" || key.Name == "refusal" || key.Name == "Refusal" || key.Name == "terrainRefusal" || key.Name == "scriptRefusal" || key.Name == "undecoded" || key.Name == "unstated":
+						case key.Name == "Label" || key.Name == "NoTip" || key.Name == "save" || key.Name == "refusal" || key.Name == "Refusal" || key.Name == "terrainRefusal" || key.Name == "scriptRefusal" || key.Name == "undecoded" || key.Name == "unstated":
 							args = append(args, n.Value)
 						case slices.Contains([]string{"off", "on", "note", "head", "scaling", "named", "missing", "stockUnavailable", "stockOther"}, key.Name):
 							args = append(args, n.Value)
