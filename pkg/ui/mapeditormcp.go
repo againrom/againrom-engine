@@ -156,8 +156,8 @@ func (e *MapEditor) mcpWindowState(state map[string]any) {
 	}
 	st := e.currentModStatus()
 	mod := map[string]any{"open": st.Open, "id": st.ID, "packed": st.Packed}
-	if e.modConfirm != "" {
-		mod["asks"] = e.mcpDisplay(e.modStatus)
+	if q, ok := e.modPending(); ok {
+		mod["asks"] = e.mcpDisplay(q.text)
 	}
 	state["mod"], state["mod_pages"] = mod, e.modPageNames()
 	if st.Open {

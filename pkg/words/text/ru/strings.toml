@@ -2063,6 +2063,7 @@
 "editor.mod.close" = "Закрыть"
 "editor.mod.confirm" = "Подтвердить"
 "editor.mod.reconnect" = "Удалить миссию и связать следующие за ней с предыдущей?"
+"editor.mod.noquestion" = "Окно ничего не спрашивает: confirmed отвечает только на заданный вопрос."
 "editor.mod.keys" = "Tab: далее; Enter: принять; Ctrl+O: открыть мод; Ctrl+S: сохранить; Alt+Вверх/Вниз: порядок"
 "editor.mod.asksave" = "В моде есть несохраненные изменения. Сохранить и опубликовать?"
 "editor.mod.savepublish" = "Сохранить и опубликовать"

@@ -157,7 +157,7 @@ func (e *MapEditor) modAction(key, value string) error {
 		return nil
 	}
 	if e.modPage == modPageDialogues && (key == DialogueNewKey || strings.HasPrefix(key, DialogueOpenKey)) {
-		return e.modSetField(ModDialoguesScope, key, value, true)
+		return e.modSetField(ModDialoguesScope, key, value)
 	}
 	scope := "package"
 	if e.modPage == modPageGraph && e.graphEdit && (key == "AutoGetMission" || slices.ContainsFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key })) {
@@ -166,15 +166,18 @@ func (e *MapEditor) modAction(key, value string) error {
 	if own := modPageScope(e.modPage); own != "" && slices.ContainsFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key }) {
 		scope = own
 	}
-	return e.modSetField(scope, key, value, true)
+	return e.modSetField(scope, key, value)
 }
 
 // modSetField sets key of scope to value through the window's one route and
 // shows W again with its focus kept: the field route of W's fields, buttons
 // and rows, and of set_mod_field. A confirmation the host asks stands as W's
-// question. A leave of unsaved changes asks the leave question when ask, and
-// is the error otherwise.
-func (e *MapEditor) modSetField(scope, key, value string, ask bool) error {
+// question. A leave of unsaved changes asks the leave question.
+func (e *MapEditor) modSetField(scope, key, value string) error {
+	if scope == "package" && key == "folder-open" && !e.modDiscarding && e.modDirty() {
+		e.askLeave(leaveStep{open: true, source: strings.TrimSpace(value), workspace: true})
+		return nil
+	}
 	if scope == ModDialoguesScope {
 		switch name, open := strings.CutPrefix(key, DialogueOpenKey); {
 		case key == DialogueNewKey:
@@ -217,7 +220,7 @@ func (e *MapEditor) modSetField(scope, key, value string, ask bool) error {
 	}
 	if err != nil {
 		var leave *WorkspaceLeave
-		if errors.As(err, &leave) && ask {
+		if errors.As(err, &leave) {
 			e.askLeave(leaveStep{open: true, source: leave.Folder, workspace: true})
 			return nil
 		}

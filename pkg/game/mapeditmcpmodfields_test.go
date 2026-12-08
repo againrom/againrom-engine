@@ -414,9 +414,10 @@ func TestModFieldsReachThePackageKeysTheWindowKept(t *testing.T) {
 		t.Fatalf("output reads %q, want %q", got, out)
 	}
 	h.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
-	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": "closemod", "value": ""})); !strings.Contains(msg, "unsaved changes") {
-		t.Fatalf("closemod over unsaved changes: %q", msg)
+	if asks, _ := h.set(t, "package", "closemod", "")["asks"].(map[string]any); asks["key"] != "folder-open" {
+		t.Fatalf("closemod over unsaved changes asks %v", asks)
 	}
+	h.must("key", map[string]any{"name": "escape"})
 	asks, _ := h.set(t, "package", "publish", "")["asks"].(map[string]any)
 	if asks["key"] != "publish-save" || asks["scope"] != "package" {
 		t.Fatalf("publish asks %v", asks)
@@ -436,6 +437,20 @@ func TestModFieldsReachThePackageKeysTheWindowKept(t *testing.T) {
 	if asks["key"] != "unpack" {
 		t.Fatalf("the packed mod asks %v", asks)
 	}
+	h.must("key", map[string]any{"name": "escape"})
+	if h.fields(t, "package").Asks != nil {
+		t.Fatal("escape left the question pending")
+	}
+	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": "unpack", "value": "confirmed"})); !strings.Contains(msg, "asks no question") {
+		t.Fatalf("unpack confirmed after Back: %q", msg)
+	}
+	if _, err := os.Stat(filepath.Join(out, filepath.Base(h.dir))); err == nil {
+		t.Fatal("the refused unpack unpacked the mod")
+	}
+	asks, _ = h.set(t, "package", "folder-open", packed)["asks"].(map[string]any)
+	if asks["key"] != "unpack" {
+		t.Fatalf("the packed mod asks again %v", asks)
+	}
 	h.set(t, "package", "unpack", "confirmed")
 	if got, _ := h.value(t, "package", "folder"); got != filepath.Join(out, filepath.Base(h.dir)) {
 		t.Fatalf("the unpacked mod is open at %q", got)
@@ -451,5 +466,65 @@ func TestModFieldsOpenTheDialogueWindow(t *testing.T) {
 	}
 	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": "newpath", "value": "x"})); !strings.Contains(msg, "no field or button") {
 		t.Fatalf("an unknown key: %q", msg)
+	}
+}
+
+func TestModFieldsConfirmedAnswersOnlyAPendingQuestion(t *testing.T) {
+	h := modFieldsMod(t, pagesInstall)
+	h.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
+	for _, key := range []string{"unpack", "unpack-replace", "publish-save", "publish-replace", "remove", "closemod", "folder-open"} {
+		msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": key, "value": "confirmed"}))
+		if !strings.Contains(msg, "asks no question") && !strings.Contains(msg, "no field or button") {
+			t.Fatalf("%s confirmed with no question: %q", key, msg)
+		}
+	}
+	if !h.edits().Dirty() {
+		t.Fatal("a refused call changed the open mod")
+	}
+	if got, _ := h.value(t, "package", "folder"); got != h.dir {
+		t.Fatal("a refused call closed the mod")
+	}
+	asks, _ := h.set(t, "package", "folder-open", t.TempDir())["asks"].(map[string]any)
+	if asks["key"] != "folder-open" {
+		t.Fatalf("folder-open over unsaved changes asks %v", asks)
+	}
+	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": ui.ModGlobalsScope, "key": "global.0.name", "value": "mill_coins"})); !strings.Contains(msg, "prompt") {
+		t.Fatalf("another call went over the open question: %q", msg)
+	}
+	h.must("key", map[string]any{"name": "escape"})
+	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": "folder-open", "value": "confirmed"})); !strings.Contains(msg, "asks no question") {
+		t.Fatalf("a dropped question was answered: %q", msg)
+	}
+}
+
+func TestModFieldsLeaveQuestionGuardsFolderOpen(t *testing.T) {
+	h := modFieldsMod(t, pagesInstall)
+	h.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
+	other := t.TempDir()
+	for _, c := range []struct{ key, value string }{{"folder-open", other}, {"folder-open", ""}, {"closemod", ""}, {"folder", other}} {
+		asks, _ := h.set(t, "package", c.key, c.value)["asks"].(map[string]any)
+		if asks["key"] != "folder-open" || asks["value"] != "confirmed" {
+			t.Fatalf("%s %q asks %v", c.key, c.value, asks)
+		}
+		if !h.edits().Dirty() {
+			t.Fatalf("%s %q dropped the unsaved changes", c.key, c.value)
+		}
+		if got, _ := h.value(t, "package", "folder"); got != h.dir {
+			t.Fatalf("%s %q moved the mod to %q", c.key, c.value, got)
+		}
+		if h.fields(t, "package").Asks == nil {
+			t.Fatalf("mod_fields does not report the question after %s", c.key)
+		}
+		h.must("key", map[string]any{"name": "escape"})
+	}
+	h.must("undo", map[string]any{})
+	if _, ok := h.value(t, ui.ModGlobalsScope, "global.0.name"); ok {
+		t.Fatal("the asked calls added an undo step: the global stays after one undo")
+	}
+	h.must("redo", map[string]any{})
+	h.set(t, "package", "folder-open", "")
+	h.set(t, "package", "folder-open", "confirmed")
+	if _, ok := h.value(t, "package", "newmod"); !ok {
+		t.Fatalf("the answered question left the mod open: %+v", h.fields(t, "package").Fields)
 	}
 }

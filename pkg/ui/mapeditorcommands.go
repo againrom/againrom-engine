@@ -1581,6 +1581,9 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 		// A window command works the popup whose field holds the keyboard.
 		busy = nil
 	}
+	if busy != nil && c.name == "set_mod_field" && e.modLeavePending() && e.pathDialog.pending == nil {
+		busy = nil
+	}
 	if busy != nil {
 		return nil, busy
 	}

@@ -106,8 +106,8 @@ func (e *MapEditor) modScopeButtons(scope string) []modButtonState {
 			out = append(out, modButtonState{Key: f.Key, Caption: e.mcpDisplay(f.Label), Help: "value: the number of a map of the mod; its map opens beside the open maps",
 				Choices: e.fieldState(f, f.Key, "", true).Choices})
 		}
-		out = append(out, modButtonState{Key: "folder", Help: "value: a mod folder, mod.toml or packed mod to open, or a new folder to make a mod in, as W's Open does; unsaved changes of the open mod are refused"},
-			modButtonState{Key: "folder-open", Help: "value: a mod folder, mod.toml or packed mod to open without saving the open mod's changes, as the leave question's discard does; empty closes the mod"})
+		out = append(out, modButtonState{Key: "folder", Help: "value: a mod folder, mod.toml or packed mod to open, or a new folder to make a mod in, as W's Open does; an existing folder asks the leave question over unsaved changes"},
+			modButtonState{Key: "folder-open", Help: "value: a mod folder, mod.toml or packed mod to open; empty closes the mod; unsaved changes ask the leave question, which confirmed answers by dropping them"})
 	case graphPickScope:
 		if page, ok := e.modGraph(); ok {
 			for _, n := range page.Nodes {
@@ -159,16 +159,42 @@ func (e *MapEditor) readModFields(raw json.RawMessage) (any, error) {
 	if len(omitted) > 0 {
 		out["choices_omitted"] = omitted
 	}
-	if e.modConfirm != "" {
+	if _, ok := e.modPending(); ok {
 		out["asks"] = e.modAsks("")
 	}
 	return out, nil
 }
 
+type modQuestion struct{ text, key, caption string }
+
+func (e *MapEditor) modDirty() bool {
+	host, ok := e.modEdits().(interface{ Dirty() bool })
+	return ok && host.Dirty()
+}
+
+func (e *MapEditor) modLeavePending() bool {
+	return e.prompt.open() && e.prompt.kind == promptLeave && e.prompt.then.workspace
+}
+
+func (e *MapEditor) modPending() (modQuestion, bool) {
+	switch {
+	case e.modConfirm != "":
+		return modQuestion{e.modStatus, e.modConfirm, e.modConfirmLabel}, true
+	case e.modLeavePending():
+		name := ""
+		if e.doc != nil {
+			name = e.leaveName(e.doc.Source)
+		}
+		return modQuestion{e.word("editor.leave.title.open") + ": " + fmt.Sprintf(e.word("editor.leave.text"), name), "folder-open", e.word("editor.leave.open")}, true
+	}
+	return modQuestion{}, false
+}
+
 // modAsks is the question W asks before an edit: its text, and the key and
 // value set_mod_field answers it with in scope; Back is any other call.
 func (e *MapEditor) modAsks(scope string) map[string]any {
-	out := map[string]any{"question": e.mcpDisplay(e.modStatus), "key": e.modConfirm, "value": "confirmed", "caption": e.mcpDisplay(e.modConfirmLabel)}
+	q, _ := e.modPending()
+	out := map[string]any{"question": e.mcpDisplay(q.text), "key": q.key, "value": "confirmed", "caption": e.mcpDisplay(q.caption)}
 	if scope != "" {
 		out["scope"] = scope
 	}
@@ -184,14 +210,18 @@ func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 	if err != nil {
 		return a, err
 	}
-	if e.modConfirm != "" && a.Key == e.modConfirm && a.Value == "confirmed" {
+	answer := a.Value == "confirmed"
+	if q, ok := e.modPending(); ok && answer && a.Key == q.key && (e.modConfirm != "" || a.Scope == "package") {
 		return a, nil
 	}
+	noQuestion := fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
 	if i := slices.IndexFunc(v.fields, func(f InspectionField) bool { return f.Key == a.Key }); i >= 0 {
 		f := v.fields[i]
 		switch {
 		case f.ReadOnly:
 			return a, fmt.Errorf("%s field %q is a line the page shows; it takes no value", a.Scope, a.Key)
+		case f.Action && answer:
+			return a, noQuestion
 		case f.Action && f.Of != "" && f.Key == f.Of+modChoose:
 			return a, fmt.Errorf("%q asks the system folder window, which needs a person; set %q to the folder's path instead", a.Key, f.Of)
 		case len(f.Pick) > 0 && strings.TrimSpace(a.Value) == "":
@@ -202,6 +232,9 @@ func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 		return a, err
 	}
 	if slices.ContainsFunc(v.buttons, func(b modButtonState) bool { return b.Key == a.Key }) {
+		if answer {
+			return a, noQuestion
+		}
 		return a, nil
 	}
 	switch a.Key {
@@ -232,29 +265,32 @@ func (e *MapEditor) modChoiceValue(f InspectionField, value string) (string, err
 
 // commandSetModField sets a field of a scope of W, or presses its action
 // field or button, through W's field route; W opens when it is not shown. A
-// question the host asks is the result's asks; unsaved changes a leave would
-// drop are refused.
+// question W asks, the leave question included, is the result's asks.
 func (e *MapEditor) commandSetModField(f mapField) (editorChange, error) {
 	typing := e.objectTyping()
+	if e.modLeavePending() && !(f.Scope == "package" && f.Key == "folder-open" && f.Value == "confirmed") {
+		return editorChange{}, e.mcpBusy()
+	}
 	if err := e.openModWindow(); err != nil {
 		return editorChange{}, err
 	}
 	before := e.doc
-	err := e.modSetField(f.Scope, f.Key, f.Value, false)
+	var err error
+	if e.modLeavePending() {
+		err = e.discardLeave()
+	} else {
+		err = e.modSetField(f.Scope, f.Key, f.Value)
+	}
 	if !typing && e.modConfirm == "" {
 		// The call types into no field: W keeps no field holding the
 		// keyboard, so the next tool finds the window free.
 		e.obj.focus = -1
 	}
 	if err != nil {
-		var leave *WorkspaceLeave
-		if errors.As(err, &leave) {
-			return editorChange{}, errors.New("the open mod has unsaved changes: save saves them, folder-open with the folder (empty closes the mod) drops them, as the leave question's discard does")
-		}
 		return editorChange{}, err
 	}
 	ch := editorChange{doc: changedDoc(before, e.doc), detail: map[string]any{"scope": f.Scope, "key": f.Key}}
-	if e.modConfirm != "" {
+	if _, ok := e.modPending(); ok {
 		ch.detail["asks"] = e.modAsks(f.Scope)
 	}
 	return ch, nil

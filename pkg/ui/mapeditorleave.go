@@ -51,6 +51,8 @@ func (e *MapEditor) runLeave(step leaveStep) error {
 		return nil
 	}
 	if step.workspace {
+		e.modDiscarding = true
+		defer func() { e.modDiscarding = false }()
 		return e.modAction("folder-open", step.source)
 	}
 	if step.open {

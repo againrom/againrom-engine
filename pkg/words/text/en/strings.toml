@@ -2069,6 +2069,7 @@
 "editor.mod.close" = "Close"
 "editor.mod.confirm" = "Confirm"
 "editor.mod.reconnect" = "Remove this mission and reconnect its successors to its predecessor?"
+"editor.mod.noquestion" = "The window asks no question for this: confirmed answers only a question it has asked."
 "editor.mod.keys" = "Tab: next; Enter: accept; Ctrl+O: open mod; Ctrl+S: save; Alt+Up/Down: reorder"
 "editor.mod.asksave" = "The mod has unsaved changes. Save and publish?"
 "editor.mod.savepublish" = "Save and publish"

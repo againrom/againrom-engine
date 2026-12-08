@@ -158,6 +158,7 @@ type editorMode struct {
 	modConfirm            string
 	modConfirmLabel       string
 	modStatus             string
+	modDiscarding         bool // the leave question's discard is opening the folder
 	catalog               bool
 	prompt                editorPrompt
 	pick                  pickKind
