@@ -18,10 +18,12 @@ import (
 // from as it stood at the copy, that map's source name, each record's address
 // and cell in it, and the top-left of those cells, which a paste puts on the
 // target cell. An area copy also holds the terrain patch of its rectangle,
-// and the origin is the rectangle's top-left cell.
+// and the origin is the rectangle's top-left cell. host is the edits of the
+// map copied from, whose pages and dialogues a trigger copy reads.
 type selectionClip struct {
 	source  *mapedit.Editor
 	from    string
+	host    *mapInspectionEdits
 	records []clipRecord
 	origin  image.Point
 	patch   *mapedit.Patch
@@ -97,7 +99,7 @@ func (s *mapInspectionEdits) CopyRecords(refs []ui.RecordRef) (_ ui.InspectionCl
 	if err != nil {
 		return nil, "", err
 	}
-	clip := &selectionClip{source: source, from: s.source}
+	clip := &selectionClip{source: source, from: s.source, host: s}
 	for _, ref := range refs {
 		k, err := selectionKind(ref.Kind)
 		if err != nil {
@@ -493,7 +495,8 @@ func (s *mapInspectionEdits) groupEditOn(first func(*mapedit.Editor) (bool, erro
 		return ui.SelectionEdit{}, err
 	}
 	out := ui.SelectionEdit{Doc: d, Selected: placed, Note: selectionNote(format, len(placed), len(items), more), Refusals: refusals, Refused: refused}
-	if d == nil {
+	// Inside a group of edits the records placed are the group's to read.
+	if d == nil && s.batch == nil {
 		out.Selected = keep
 	}
 	return out, nil

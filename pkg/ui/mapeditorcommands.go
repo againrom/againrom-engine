@@ -291,6 +291,15 @@ func editorCommandRows() []editorCommand {
 			[]commandArg{req("map", intArg("The open map to paste into: its place in open_maps, from 0, not the map shown")), opt("records", recordRefsArg("The records to copy")), opt("area", areaArg("The area to copy")),
 				req("x", intArg("Paste cell x on that map")), req("y", intArg("Paste cell y on that map"))},
 			(*MapEditor).decodePasteIntoMap, (*MapEditor).commandPasteIntoMap),
+		typedCommand("copy_between_maps", "Copy units, structures and sacks of open map from into open map to as Ctrl+C there, a click on to's tab and a Ctrl+V click do, the records named by records, by a rule as select_records reads it, or by an area with its tiles, heights and objects; each lands offset cells from where it stands. "+
+			"With triggers, each trigger of from that names only copied records is copied as copy_trigger copies one, with its own new pages and dialogues, its unit, structure and group numbers naming the copies and its cells moved by offset; a trigger that also names a record left behind is listed in left and not copied. "+
+			"Paste and triggers are one edit and one undo step of to, which is then shown. A record or trigger to refuses refuses the call, naming each with the window's reason, and nothing changes; dry answers each record's cell and the triggers that would come and changes nothing",
+			[]commandArg{req("from", intArg("The open map to copy from: its place in open_maps, from 0")), req("to", intArg("The open map to copy into")),
+				opt("records", recordRefsArg("The records to copy")), opt("rule", recordRuleArg()), opt("area", areaArg("The area to copy, on from")),
+				opt("offset", pairArg("Cells right and down from where each record stands, dx,dy; default 0,0", 2)),
+				opt("triggers", boolArg("Also copy the triggers that name only copied records; default false")),
+				opt("dry", boolArg("Answer what the call would copy and change nothing; default false"))},
+			(*MapEditor).decodeCopyBetweenMaps, (*MapEditor).commandCopyBetweenMaps),
 		typedCommand("move_area", "Move the records and the objects of an area by dx,dy cells as one edit, as a drag of a selection box does; the tiles and heights stay",
 			[]commandArg{req("area", areaArg("The area")), req("dx", intArg("Cells right")), req("dy", intArg("Cells down")),
 				opt("records", recordRefsArg("The records to move with it; default every unit, structure and sack in the area"))},

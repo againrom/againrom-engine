@@ -79,19 +79,47 @@ func addScriptRecord(m *mapedit.Editor, k mapedit.Kind) (uint32, error) {
 // new name, written by the dialogue writer, once however many actions start
 // it; a built-in dialogue stays shared. A new check is refused where the wizard refuses one, and a trigger with a
 // drop action is not copied.
-func (s *mapInspectionEdits) CopyTrigger(index int) (_ *ui.InspectionDocument, said error) {
+func (s *mapInspectionEdits) CopyTrigger(index int) (*ui.InspectionDocument, error) {
+	d, _, err := s.copyTrigger(index, nil)
+	return d, err
+}
+
+// triggerSource is the other open map a trigger copy reads: its host, whose
+// pages and dialogues the copy's own are copies of, its model as the copy
+// reads it, and rename, which points a copied node's references at what
+// they name in this map.
+type triggerSource struct {
+	host   *mapInspectionEdits
+	model  *mapedit.Editor
+	rename func(condition bool, n *alm.ScriptNode) error
+}
+
+// copyTrigger is CopyTrigger of trigger index of this map, or of from's map
+// when from is set: that copy keeps the trigger's name and stands after this
+// map's last trigger. It answers the copy's index.
+func (s *mapInspectionEdits) copyTrigger(index int, from *triggerSource) (_ *ui.InspectionDocument, at int, said error) {
 	defer s.worded(&said)
-	at := -1
+	at = -1
 	d, err := s.change(func(m *mapedit.Editor) (bool, error) {
-		_, sc, err := wizardScript(m)
+		_, own, err := wizardScript(m)
 		if err != nil {
 			return false, err
+		}
+		sc, texts, tc := own, s, mapedit.TriggerCopy{}
+		if from != nil {
+			if from.model.Extended() != m.Extended() {
+				return false, wordErr("editor.err.copyform")
+			}
+			if _, sc, err = wizardScript(from.model); err != nil {
+				return false, err
+			}
+			texts, tc.From = from.host, from.model
 		}
 		if index < 0 || index >= len(sc.Triggers) {
 			return false, wordErr("editor.err.notrigger", index+1)
 		}
 		limits := m.Profile()
-		if n := len(sc.Triggers); n >= limits.Triggers {
+		if n := len(own.Triggers); n >= limits.Triggers {
 			return false, lifted(&mapedit.ScriptLimitError{Limit: mapedit.LimitTriggers, Max: int64(limits.Triggers), Got: int64(n)},
 				"editor.script.triggersfull", limits.Triggers)
 		}
@@ -106,27 +134,36 @@ func (s *mapInspectionEdits) CopyTrigger(index int) (_ *ui.InspectionDocument, s
 				added++
 			}
 		}
-		if limits.Registers > 0 && len(sc.Conditions)+added > limits.Registers {
+		if limits.Registers > 0 && len(own.Conditions)+added > limits.Registers {
 			return false, s.checkWords(errChecksFull(limits))
 		}
-		if err := registerCollision(sc, limits, added); err != nil {
+		if err := registerCollision(own, limits, added); err != nil {
 			return false, s.checkWords(err)
 		}
 		// Both games show a message by a page or a text section of the map.
-		page := s.copyMessagePage
-		dialogues := s.newDialogueCopier(limits.UntypedAsInt)
-		action := page
+		dialogues := s.newDialogueCopier(limits.UntypedAsInt, from)
+		var steps []func(*alm.ScriptNode) error
+		tc.Name = copyName(t.Name, s.inspector.word("editor.trigger.copyname"))
+		if from != nil {
+			tc.Name = t.Name
+			tc.Condition = func(n *alm.ScriptNode) error { return from.rename(true, n) }
+			steps = append(steps, func(n *alm.ScriptNode) error { return from.rename(false, n) })
+		}
+		steps = append(steps, func(n *alm.ScriptNode) error { return s.copyMessagePage(texts, n) })
 		if dialogues != nil {
-			action = func(n *alm.ScriptNode) error {
-				if page != nil {
-					if err := page(n); err != nil {
+			steps = append(steps, dialogues.action)
+		}
+		if len(steps) > 0 {
+			tc.Action = func(n *alm.ScriptNode) error {
+				for _, step := range steps {
+					if err := step(n); err != nil {
 						return err
 					}
 				}
-				return dialogues.action(n)
+				return nil
 			}
 		}
-		at, err = m.CopyTrigger(index, copyName(t.Name, s.inspector.word("editor.trigger.copyname")), action)
+		at, err = m.CopyTriggerOf(index, tc)
 		if err == nil && dialogues != nil {
 			if err = dialogues.write(m); err != nil {
 				return false, err
@@ -137,7 +174,7 @@ func (s *mapInspectionEdits) CopyTrigger(index int) (_ *ui.InspectionDocument, s
 	if d != nil {
 		d.AddedRecord = ui.RecordRef{Kind: ui.KindTrigger, Index: at}
 	}
-	return d, err
+	return d, at, err
 }
 
 // kindRuleBody is the body of a parameter kinds rule: the kind of a parameter.
@@ -168,8 +205,8 @@ var kindRuleBodies = [...]kindRuleBody{
 // copyMessagePage points a copied message action at a new page holding the
 // text of the page it names, staged with the change in progress. An action
 // that shows no message, or names a page the map does not have, stays as it
-// is.
-func (s *mapInspectionEdits) copyMessagePage(n *alm.ScriptNode) error {
+// is. The page read is of texts' map, s's own or another open map's.
+func (s *mapInspectionEdits) copyMessagePage(texts *mapInspectionEdits, n *alm.ScriptNode) error {
 	if scriptParameterKind(false, n.Opcode, n.Type, 0) != ui.ScriptMessageParameter {
 		return nil
 	}
@@ -180,12 +217,21 @@ func (s *mapInspectionEdits) copyMessagePage(n *alm.ScriptNode) error {
 	if err != nil {
 		return err
 	}
+	read := w
+	if texts != s {
+		if err := texts.prepareWorkspace(); err != nil {
+			return err
+		}
+		if read = texts.workspace; read == nil {
+			return nil
+		}
+	}
 	name := fmt.Sprintf(s.row().messages.message, n.Value[0])
-	text, exists := s.inspector.pageText(w, name)
+	text, exists := s.inspector.pageText(read, name)
 	if !exists {
 		return nil
 	}
-	n.Value[0], err = s.addMessageChecked(w, w.pageSource(name, text), false)
+	n.Value[0], err = s.addMessageChecked(w, read.pageSource(name, text), false)
 	return err
 }
 

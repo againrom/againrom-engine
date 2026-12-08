@@ -58,6 +58,27 @@ type InspectionSelection interface {
 	PasteRecords(clip InspectionClip, cell image.Point) (SelectionEdit, error)
 }
 
+// ClipTrigger is a trigger of the map a clip came from that names a record
+// of the clip: its index and name there, and Left, the records it names that
+// the clip does not hold.
+type ClipTrigger struct {
+	Index int
+	Name  string
+	Left  []RecordRef
+}
+
+// InspectionClipTriggers is the optional seam of a host that pastes a clip of
+// another open map with that map's triggers. ClipTriggers answers the
+// triggers of the clip's map that name a record of the clip. CopyClipTrigger
+// copies one whose Left is empty into this map as copy_trigger copies one,
+// its references to the clip's records pointed at placed, the clip's records
+// as the paste placed them in order, and its cells moved by offset; it
+// answers the copy's index.
+type InspectionClipTriggers interface {
+	ClipTriggers(clip InspectionClip) ([]ClipTrigger, error)
+	CopyClipTrigger(clip InspectionClip, placed []RecordRef, offset image.Point, trigger int) (int, *InspectionDocument, error)
+}
+
 // InspectionEditGroup is the optional seam of a host that takes several
 // edits as one. GroupEdits runs edits in order, each a call of the host's
 // own edit operations, on one copy of the map; an edit that refuses leaves

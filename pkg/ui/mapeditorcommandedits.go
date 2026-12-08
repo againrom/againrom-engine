@@ -1060,3 +1060,51 @@ func (e *MapEditor) commandApplyToRecords(a recordsApply) (editorChange, error) 
 	ch.detail = detail
 	return ch, err
 }
+
+// clipPaste is copy_between_maps' group on the map shown: the clip pasted on
+// cell, the triggers of plan whose records it all holds, offset the move of
+// their cells, records the clip's record count.
+type clipPaste struct {
+	clip    InspectionClip
+	cell    image.Point
+	offset  image.Point
+	records int
+	plan    []ClipTrigger
+	dry     bool
+}
+
+// pasteWithTriggers runs the paste as the Ctrl+V click's command does and
+// each trigger copy as one group of edits: a paste that refuses a record is
+// a refusal of the group. It answers the paste, each trigger copy's index
+// by its place in plan, and the group's outcome.
+func (e *MapEditor) pasteWithTriggers(group InspectionEditGroup, carry InspectionClipTriggers, p clipPaste) (SelectionEdit, map[int]int, *InspectionDocument, []error, error) {
+	var paste SelectionEdit
+	edits := []func() error{func() error {
+		ch, err := e.commandPaste(recordsPaste{Clip: p.clip, Cell: p.cell})
+		if err != nil {
+			return err
+		}
+		if paste = *ch.group; len(paste.Refused) > 0 {
+			return errors.New(strings.Join(paste.Refusals, "; "))
+		}
+		return nil
+	}}
+	copied := map[int]int{}
+	for k, t := range p.plan {
+		if len(t.Left) > 0 {
+			continue
+		}
+		edits = append(edits, func() error {
+			if len(paste.Refused) > 0 || len(paste.Selected) != p.records {
+				return nil
+			}
+			at, _, err := carry.CopyClipTrigger(p.clip, paste.Selected, p.offset, t.Index)
+			if err == nil {
+				copied[k] = at
+			}
+			return err
+		})
+	}
+	next, refusals, err := group.GroupEdits(edits, p.dry)
+	return paste, copied, next, refusals, err
+}

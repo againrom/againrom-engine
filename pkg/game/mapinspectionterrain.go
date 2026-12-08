@@ -33,7 +33,7 @@ func (s *mapInspectionEdits) RandomHeights(seed uint32) (_ *ui.InspectionDocumen
 // terrain.
 func (s *mapInspectionEdits) CopyArea(refs []ui.RecordRef, box image.Rectangle) (_ ui.InspectionClip, _ string, said error) {
 	defer s.worded(&said)
-	clip := &selectionClip{from: s.source}
+	clip := &selectionClip{from: s.source, host: s}
 	if len(refs) > 0 {
 		c, _, err := s.CopyRecords(refs)
 		if err != nil {

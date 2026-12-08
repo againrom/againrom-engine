@@ -546,7 +546,27 @@ func (e *Editor) AddDropZone(x, y uint32) (int, error) {
 // is a *CopyRefusalError. action, when not nil, may change each action node's
 // copy before it is built; its error copies nothing.
 func (e *Editor) CopyTrigger(i int, name string, action func(*alm.ScriptNode) error) (int, error) {
-	view, err := e.Map()
+	return e.CopyTriggerOf(i, TriggerCopy{Name: name, Action: action})
+}
+
+// TriggerCopy is how CopyTriggerOf copies: the map whose trigger it copies,
+// this map when From is nil, the copy's name, and the changes Condition and
+// Action may make to each condition and action node's copy.
+type TriggerCopy struct {
+	From              *Editor
+	Name              string
+	Condition, Action func(*alm.ScriptNode) error
+}
+
+// CopyTriggerOf is CopyTrigger of trigger i of c.From. A copy from another
+// map stands after this map's last trigger, and an operation whose copy
+// names its node itself is refused there, for this map has no such node.
+func (e *Editor) CopyTriggerOf(i int, c TriggerCopy) (int, error) {
+	src := c.From
+	if src == nil {
+		src = e
+	}
+	view, err := src.Map()
 	if err != nil {
 		return -1, err
 	}
@@ -558,19 +578,19 @@ func (e *Editor) CopyTrigger(i int, name string, action func(*alm.ScriptNode) er
 		return -1, fmt.Errorf("mapedit: no trigger %d", i)
 	}
 	t := sc.Triggers[i]
-	like, err := e.Record(KindTrigger, i)
+	like, err := src.Record(KindTrigger, i)
 	if err != nil {
 		return -1, err
 	}
 	var batch []Placement
-	conds, err := e.copyNodes(KindCondition, sc.Conditions, slices.Concat(t.Left, t.Right), &batch, nil)
+	conds, err := e.copyNodes(src, KindCondition, sc.Conditions, slices.Concat(t.Left, t.Right), &batch, c.Condition)
 	if err != nil {
 		return -1, err
 	}
 	if err := e.scriptRoom(len(batch), 1); err != nil {
 		return -1, err
 	}
-	acts, err := e.copyNodes(KindAction, sc.Actions, t.Acts, &batch, action)
+	acts, err := e.copyNodes(src, KindAction, sc.Actions, t.Acts, &batch, c.Action)
 	if err != nil {
 		return -1, err
 	}
@@ -583,7 +603,7 @@ func (e *Editor) CopyTrigger(i int, name string, action func(*alm.ScriptNode) er
 		}
 		return out
 	}
-	rec, err := e.newTrigger(alm.ScriptTrigger{Name: name, Left: renamed(t.Left, conds), Right: renamed(t.Right, conds),
+	rec, err := e.newTrigger(alm.ScriptTrigger{Name: c.Name, Left: renamed(t.Left, conds), Right: renamed(t.Right, conds),
 		Cmp: slices.Clone(t.Cmp), Acts: renamed(t.Acts, acts), Once: t.Once, Group: slices.Clone(t.Group)}, like)
 	if err != nil {
 		return -1, err
@@ -592,6 +612,9 @@ func (e *Editor) CopyTrigger(i int, name string, action func(*alm.ScriptNode) er
 	placed, err := e.PlaceAll(append(batch, Placement{KindTrigger, rec}))
 	if err != nil {
 		return -1, err
+	}
+	if src != e {
+		return placed[len(placed)-1], nil
 	}
 	if err := e.Reorder(KindTrigger, placed[len(placed)-1], i+1); err != nil {
 		return -1, err
@@ -635,8 +658,8 @@ func (e *CopyRefusalError) Error() string {
 // ids that one of nodes carries, numbered from the array's next free id, and
 // returns each copied id's new id; a node whose operation row names it in a
 // copy keeps its id and gets no new node. change, when not nil, may change a
-// node's copy before it is built.
-func (e *Editor) copyNodes(k Kind, nodes []alm.ScriptNode, ids []uint32, batch *[]Placement, change func(*alm.ScriptNode) error) (map[uint32]uint32, error) {
+// node's copy before it is built. nodes are the nodes of src.
+func (e *Editor) copyNodes(src *Editor, k Kind, nodes []alm.ScriptNode, ids []uint32, batch *[]Placement, change func(*alm.ScriptNode) error) (map[uint32]uint32, error) {
 	next, err := e.NextScriptID(k)
 	if err != nil {
 		return nil, err
@@ -664,6 +687,9 @@ func (e *Editor) copyNodes(k Kind, nodes []alm.ScriptNode, ids []uint32, batch *
 		}
 		if at < 0 {
 			continue
+		}
+		if named && src != e {
+			return nil, fmt.Errorf("mapedit: a copy names %s node %d itself, which another map does not hold", sectionName(k), id)
 		}
 		if named {
 			out[id] = id // the copy names the node itself
@@ -696,7 +722,7 @@ func (e *Editor) copyNodes(k Kind, nodes []alm.ScriptNode, ids []uint32, batch *
 		}
 		// The copy is the node's record with its new id: every byte no
 		// field names (the second game's ten text fields among them) stays.
-		base, err := e.Record(k, at)
+		base, err := src.Record(k, at)
 		if err != nil {
 			return nil, err
 		}

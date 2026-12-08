@@ -307,8 +307,28 @@ func (s *mapInspectionEdits) addFolderMaps(w *editorWorkspaceState, folder strin
 	if len(maps) == 0 {
 		return fmt.Errorf(x.word("editor.mod.err.foldernomaps"), folder)
 	}
+	_, err = s.addMaps(d, maps, func(name string) ([]byte, error) {
+		host := filepath.Join(folder, filepath.FromSlash(name))
+		if st, err := os.Stat(host); err != nil {
+			return nil, fmt.Errorf(x.word("editor.mod.err.mapsfolder"), folder, err)
+		} else if st.Size() > mod.MaxFileBytes {
+			return nil, fmt.Errorf(x.word("editor.mod.err.filebig"), name, mod.MaxFileBytes)
+		}
+		b, err := os.ReadFile(host)
+		if err != nil {
+			return nil, fmt.Errorf(x.word("editor.mod.err.mapsfolder"), folder, err)
+		}
+		return b, nil
+	})
+	return err
+}
+
+// addMaps adds maps, each file's bytes as read answers them, as drafts of
+// project d, placed by the mod's one placement rule. It answers the path in
+// the mod of each file it added, by the file's name among maps.
+func (s *mapInspectionEdits) addMaps(d *editorModDocument, maps []mod.FolderMap, read func(name string) ([]byte, error)) (map[string]string, error) {
 	places := mod.PlaceFolderMaps(s.projectFiles(d), maps)
-	drafts := map[string][]byte{}
+	drafts, at := map[string][]byte{}, map[string]string{}
 	for _, name := range slices.Sorted(func(yield func(string) bool) {
 		for k := range places {
 			if !yield(k) {
@@ -318,22 +338,16 @@ func (s *mapInspectionEdits) addFolderMaps(w *editorWorkspaceState, folder strin
 	}) {
 		rel, err := mod.MissionMap.Path(places[name])
 		if err != nil {
-			return fmt.Errorf(x.word("editor.mod.err.foldermapname"), name)
+			return nil, fmt.Errorf(s.inspector.word("editor.mod.err.foldermapname"), name)
 		}
-		host := filepath.Join(folder, filepath.FromSlash(name))
-		if st, err := os.Stat(host); err != nil {
-			return fmt.Errorf(x.word("editor.mod.err.mapsfolder"), folder, err)
-		} else if st.Size() > mod.MaxFileBytes {
-			return fmt.Errorf(x.word("editor.mod.err.filebig"), name, mod.MaxFileBytes)
-		}
-		b, err := os.ReadFile(host)
+		b, err := read(name)
 		if err != nil {
-			return fmt.Errorf(x.word("editor.mod.err.mapsfolder"), folder, err)
+			return nil, err
 		}
-		drafts[rel] = b
+		drafts[rel], at[name] = b, rel
 	}
 	for rel, b := range drafts {
 		d.Files[rel] = b
 	}
-	return nil
+	return at, nil
 }

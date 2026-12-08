@@ -40,7 +40,7 @@ func (s *mapInspectionEdits) newModDocument(w *editorWorkspaceState) error {
 
 // isModMapKey reports a key that makes a mission of an unused map or adds maps.
 func isModMapKey(key string) bool {
-	return key == "makemission" || key == "makerow" || key == "addmap" || key == "addmaps"
+	return key == "makemission" || key == "makerow" || key == "addmap" || key == "addmaps" || key == copyModMapsKey
 }
 
 func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDocument, bool, error) {
@@ -121,6 +121,8 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		return s.addOpenMap(w)
 	case "addmaps":
 		return s.addFolderMaps(w, value)
+	case copyModMapsKey:
+		return s.copyModMaps(w, value)
 	case "landing":
 		p.MainParty = false
 		if value == "2" && (p.Kind == mod.MissionCampaign || p.Kind == mod.MissionReplace) {

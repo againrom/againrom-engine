@@ -57,6 +57,12 @@ func modMissionCommands() []editorCommand {
 		windowCommand("add_maps_from_folder", "Add every map of a folder of the computer to the open mod as the Missions page's Add maps does, each with its pages and labels, as drafts no mission row names; the result's maps are their paths in the mod, which add_map_to_mod or place_mission make missions of",
 			[]commandArg{req("folder", textArg("A folder of .alm or .almx maps"))},
 			(*MapEditor).decodeAddMapsFromFolder, (*MapEditor).commandAddMapsFromFolder),
+		windowCommand("copy_mod_maps", "Add maps of another mod to the open mod as one edit, through the Missions page's Add maps: each map with its pages, labels and dialogues, placed as Add maps places a map, and the speaker records it is bound to or its dialogues show, with their pictures. "+
+			"A map that replaces mission N there, by its row or its file name, replaces N here; a guest mission's map becomes a guest mission here as Make mission makes one; any other map stays a draft that add_map_to_mod or place_mission make a mission of. "+
+			"A number this mod already replaces, a speaker number this mod holds for another record and a map from_mod does not hold refuse the call in W's words, and nothing changes; the result's maps and missions are what it added",
+			[]commandArg{req("from_mod", textArg("The other mod's folder or packed file on the computer")), req("to_mod", textArg("The id of the open mod, which takes the maps")),
+				req("maps", map[string]any{"type": "array", "minItems": 1, "items": textArg("A mission key of from_mod, or a map path in it as mod_missions lists one"), "description": "The maps to copy"})},
+			(*MapEditor).decodeCopyModMaps, (*MapEditor).commandCopyModMaps),
 		windowCommand("write_handout", "Set several fields of one hand-out of the campaign graph, or of a town's offers, as the Graph page's pick fields set them, in order, as one edit: building, npc, town, chapter, mission, topic, kind, from, stages, won, global, globalcmp, globalvalue, off or remove. pick is a node's pick from mod_missions; the result's pick is the hand-out the write leaves",
 			[]commandArg{req("pick", textArg("A town or hand-out node's pick, as mod_missions lists it")), req("fields", modFieldsArg("Fields in the order they are set: each key and value"))},
 			(*MapEditor).decodeWriteHandout, (*MapEditor).commandWriteHandout),
@@ -375,6 +381,78 @@ func (e *MapEditor) commandAddMapsFromFolder(folder string) (editorChange, error
 		added = []string{}
 	}
 	return editorChange{doc: changedDoc(before, e.doc), detail: map[string]any{"maps": added}}, nil
+}
+
+// modMapsCopy is copy_mod_maps' values.
+type modMapsCopy struct {
+	FromMod, ToMod string
+	Maps           []string
+}
+
+func (e *MapEditor) decodeCopyModMaps(raw json.RawMessage) (modMapsCopy, error) {
+	var a modMapsCopy
+	top, err := decodeArgs[map[string]json.RawMessage](raw, editorCommandArgs("copy_mod_maps"))
+	if err != nil {
+		return a, err
+	}
+	for _, f := range []struct {
+		key string
+		to  any
+	}{{"from_mod", &a.FromMod}, {"to_mod", &a.ToMod}, {"maps", &a.Maps}} {
+		if err := json.Unmarshal(top[f.key], f.to); err != nil {
+			return a, fmt.Errorf("argument %q: %v", f.key, err)
+		}
+	}
+	if strings.TrimSpace(a.FromMod) == "" || strings.Contains(a.FromMod, "|") {
+		return a, errors.New("from_mod names a mod's folder or packed file")
+	}
+	for _, m := range a.Maps {
+		if strings.TrimSpace(m) == "" || strings.Contains(m, "|") {
+			return a, fmt.Errorf("maps holds %q, which names no map", m)
+		}
+	}
+	return a, nil
+}
+
+// commandCopyModMaps adds the maps of another mod as the Missions page's Add
+// maps does with that mod's maps as its list, and names what it added.
+func (e *MapEditor) commandCopyModMaps(c modMapsCopy) (editorChange, error) {
+	if err := e.openModWindow(); err != nil {
+		return editorChange{}, err
+	}
+	status := e.currentModStatus()
+	if !status.Open {
+		return editorChange{}, errors.New("no mod is open; new_mod creates one")
+	}
+	if c.ToMod != status.ID {
+		return editorChange{}, fmt.Errorf("to_mod is %q, but the open mod is %q; set_mod_field package folder-open opens another", c.ToMod, status.ID)
+	}
+	host, ok := Seam[ModMissionPlacer](e.modEdits())
+	if !ok {
+		return editorChange{}, errNoEditHost
+	}
+	if e.modPage != modPageFields {
+		e.turnModPage(0)
+	}
+	keys := map[string]bool{}
+	for _, p := range host.ModMissionPlaces() {
+		keys[p.Key] = true
+	}
+	before, known := e.doc, e.modMapPaths()
+	if err := e.modAction("copymaps", strings.Join(append([]string{c.FromMod}, c.Maps...), "|")); err != nil {
+		return editorChange{}, err
+	}
+	added := slices.DeleteFunc(e.modMapPaths(), func(p string) bool { return slices.Contains(known, p) })
+	if added == nil {
+		added = []string{}
+	}
+	missions := []map[string]any{}
+	for _, p := range host.ModMissionPlaces() {
+		if !keys[p.Key] {
+			missions = append(missions, e.modMissionRow(p, false))
+		}
+	}
+	return editorChange{doc: changedDoc(before, e.doc), detail: map[string]any{"maps": added, "missions": missions}}, nil
 }
 
 type handoutWrite struct {

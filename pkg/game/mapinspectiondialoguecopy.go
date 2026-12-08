@@ -17,28 +17,37 @@ import (
 type dialogueCopier struct {
 	s       *mapInspectionEdits
 	untyped bool
-	held    map[string][]byte
+	held    map[string][]byte // the dialogues of the copied trigger's map
+	taken   map[string][]byte // the dialogues of the map the copy is in
+	from    *triggerSource    // the other open map copied from; nil in place
 	to      map[string]string // each copied dialogue's name -> its copy's name
 	order   []string          // the copied dialogues, in the order first met
 }
 
-// newDialogueCopier is the copier of a copy in progress; nil when the map has
-// no dialogue file or no change is staged.
-func (s *mapInspectionEdits) newDialogueCopier(untypedAsInt bool) *dialogueCopier {
-	held := s.dialogueHeld()
-	if s.stage == nil || len(s.DialogueNames()) == 0 {
+// newDialogueCopier is the copier of a copy in progress, from another open
+// map when from is set; nil when the copied trigger's map has no dialogue
+// file or no change is staged.
+func (s *mapInspectionEdits) newDialogueCopier(untypedAsInt bool, from *triggerSource) *dialogueCopier {
+	taken, read := s.dialogueHeld(), s
+	if from != nil {
+		read = from.host
+	}
+	if s.stage == nil || len(read.DialogueNames()) == 0 {
 		return nil
 	}
-	return &dialogueCopier{s: s, untyped: untypedAsInt, held: held, to: map[string]string{}}
+	return &dialogueCopier{s: s, untyped: untypedAsInt, held: read.dialogueHeld(), taken: taken, from: from, to: map[string]string{}}
 }
 
-// freeName is name with the smallest numeric suffix "_2", "_3" and on that
-// names no dialogue of the map and no copy made here, cut at the front to fit
-// the dialogue name check.
+// freeName is name, or name with the smallest numeric suffix "_2", "_3" and
+// on, that names no dialogue of the map the copy is in and no copy made
+// here, cut at the front to fit the dialogue name check.
 func (c *dialogueCopier) freeName(name string) string {
 	taken := map[string]bool{}
 	for _, n := range c.to {
 		taken[n] = true
+	}
+	if c.taken[name] == nil && !taken[name] {
+		return name
 	}
 	for k := 2; ; k++ {
 		suffix := "_" + strconv.Itoa(k)
@@ -46,7 +55,7 @@ func (c *dialogueCopier) freeName(name string) string {
 		if len(base)+len(suffix) > 32 {
 			base = base[:32-len(suffix)]
 		}
-		if copied := base + suffix; mod.ValidDialogueName(copied) && c.held[copied] == nil && !taken[copied] {
+		if copied := base + suffix; mod.ValidDialogueName(copied) && c.taken[copied] == nil && !taken[copied] {
 			return copied
 		}
 	}
@@ -83,24 +92,34 @@ func (c *dialogueCopier) write(m *mapedit.Editor) error {
 	if err != nil {
 		return err
 	}
+	read, model := c.s, m
+	if c.from != nil {
+		read, model = c.from.host, c.from.model
+	}
 	for i := 0; i < len(c.order); i++ {
-		d, err := c.s.ReadDialogue(c.order[i])
+		d, err := read.ReadDialogue(c.order[i])
 		if err != nil {
 			return err
 		}
-		_, sc, err := wizardScript(m)
+		_, sc, err := wizardScript(model)
 		if err != nil {
 			return err
 		}
 		for _, n := range d.Nodes {
 			for _, r := range n.Replies {
+				if c.from != nil {
+					if err := c.ownNodes(sc, r); err != nil {
+						return err
+					}
+					continue
+				}
 				for k, a := range r.Actions {
 					at := nodeIndex(sc.Actions, a.ID)
 					if at < 0 {
 						continue
 					}
 					node := sc.Actions[at]
-					if err := c.s.copyMessagePage(&node); err != nil {
+					if err := c.s.copyMessagePage(c.s, &node); err != nil {
 						return err
 					}
 					if err := c.action(&node); err != nil {
@@ -114,6 +133,50 @@ func (c *dialogueCopier) write(m *mapedit.Editor) error {
 			}
 		}
 		if err := writeDialogueInto(m, st, c.to[c.order[i]], d); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ownNodes makes each node reply r names in the other map's script sc a new
+// node of the map the copy is in: its operation and values, renamed as the
+// copied trigger's nodes are, a dialogue it starts pointed at its copy.
+func (c *dialogueCopier) ownNodes(sc alm.Script, r ui.DialogueReplyData) error {
+	own := func(condition bool, w *ui.WizardNode) error {
+		nodes := sc.Actions
+		if condition {
+			nodes = sc.Conditions
+		}
+		at := nodeIndex(nodes, w.ID)
+		if w.ID == 0 || at < 0 {
+			return nil
+		}
+		n := nodes[at]
+		if err := c.from.rename(condition, &n); err != nil {
+			return err
+		}
+		if !condition {
+			if err := c.s.copyMessagePage(c.from.host, &n); err != nil {
+				return err
+			}
+			if n.InteractiveMessage(c.untyped) && c.held[n.Label] != nil {
+				n.Label = c.rename(n.Label)
+			}
+		}
+		*w = ui.WizardNode{Opcode: n.Opcode, Types: n.Type, Values: n.Value, Label: n.Label}
+		return nil
+	}
+	for k := range r.Pairs {
+		if err := own(true, &r.Pairs[k].Left); err != nil {
+			return err
+		}
+		if err := own(true, &r.Pairs[k].Right); err != nil {
+			return err
+		}
+	}
+	for k := range r.Actions {
+		if err := own(false, &r.Actions[k]); err != nil {
 			return err
 		}
 	}

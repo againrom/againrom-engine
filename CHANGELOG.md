@@ -74,6 +74,7 @@ modder or developer can notice gets no entry.
 - [BASE] A trigger copy now gets its own text in every case: a second-game trigger that sends an event gets its own text section, and a dialogue copied with it gets its own pages, so editing the copy no longer changes the original.
 - [BASE] A mod's speaker can be a unit of its map: the dialogue shows that unit as he is now (his worn set too) and, when he is dead or gone, his figure with nothing worn, the same after a save and load. The map editor and its MCP server (speaker_unit on messages, triggers and dialogue nodes) make a unit a speaker without a picture.
 - [BASE] Writing a mod page over MCP with a picture the mod already holds now names the held files and replaces them when confirmed, as the field edit does, and a terrain ground asks too.
+- [BASE] The map editor's MCP server copies units, structures, sacks, areas and their triggers from one open map to another in one undoable call, and adds maps of another mod to the open mod.
 
 ## 0.167.0
 
