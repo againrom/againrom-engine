@@ -81,12 +81,28 @@ func TestMakeRowNamesTheMapThatReplacesByFileName(t *testing.T) {
 	files := []string{MissionsFile, "10.alm"}
 	d := MissionData{Missions: []Mission{{Mod: "m", File: "10.alm", Kind: MissionReplace, Number: 10, Map: "10.alm", byName: true}}}
 	e := entryOf(t, MapList(files, "m", d), "10.alm")
-	row, err := MakeRow("m", d, e, heldOnly(10))
+	row, err := MakeRow("m", d, e, "en", heldOnly(10))
 	if err != nil {
 		t.Fatalf("make row: %v", err)
 	}
 	if row.Kind != MissionReplace || row.Number != 10 || row.Map != "10.alm" {
 		t.Fatalf("row %+v", row)
+	}
+}
+
+func TestMakeRowOfALanguageMapCarriesTheLanguageMap(t *testing.T) {
+	e := MapEntry{Path: "maps/{lang}/10.alm", Stem: "10", Ext: ".alm", Files: []string{"maps/ru/10.alm"}, ByName: true, Number: 10}
+	row, err := MakeRow("m", MissionData{}, e, "ru", heldOnly(10))
+	if err != nil {
+		t.Fatalf("make row: %v", err)
+	}
+	e.ByName = false
+	want, err := MakeMission("m", MissionData{}, e, Mission{}, 10, "ru", heldOnly(10))
+	if err != nil {
+		t.Fatalf("make mission: %v", err)
+	}
+	if row.Map != "maps/ru/10.alm" || !reflect.DeepEqual(row, want) {
+		t.Fatalf("row:\n got %+v\nwant %+v", row, want)
 	}
 }
 
@@ -145,7 +161,7 @@ func TestMakeRowKeyIsAValidRowKeyOfTheStem(t *testing.T) {
 	files := []string{MissionsFile, "10.alm"}
 	d := MissionData{Missions: []Mission{{Mod: "m", File: "10.alm", Kind: MissionReplace, Number: 10, Map: "10.alm", byName: true}}}
 	e := entryOf(t, MapList(files, "m", d), "10.alm")
-	row, err := MakeRow("m", d, e, heldOnly(10))
+	row, err := MakeRow("m", d, e, "en", heldOnly(10))
 	if err != nil || row.Key != "m10" {
 		t.Fatalf("key %q, %v", row.Key, err)
 	}

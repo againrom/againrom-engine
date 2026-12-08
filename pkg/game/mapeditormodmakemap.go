@@ -221,7 +221,7 @@ func (s *mapInspectionEdits) makeRow(w *editorWorkspaceState, value string) erro
 	if err != nil {
 		return err
 	}
-	row, err := mod.MakeRow(w.Package.ID, data, e, x.missionAnswer())
+	row, err := mod.MakeRow(w.Package.ID, data, e, x.pageLanguage(), x.missionAnswer())
 	if err != nil {
 		return x.mapRefusal(err, e.Path, e.Number)
 	}

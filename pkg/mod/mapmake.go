@@ -21,14 +21,12 @@ var (
 
 // MakeMission is the row that makes unused map e a mission of mod id: a guest
 // mission when replace is 0, else a replacement of mission number replace.
-// lang is the language a language map's path is read in. held is the
-// install's answer for a number; nil refuses any replacement.
+// lang reads a language map. held is the install's answer for a number; nil
+// refuses any replacement.
 func MakeMission(id string, d MissionData, e MapEntry, guest Mission, replace int, lang string, held func(n int) error) (Mission, error) {
 	if e.Role() != MapUnused {
 		return Mission{}, ErrMapNamed
 	}
-	m := Mission{Mod: id, File: MissionsFile, Key: mapKey(d, e.Stem), language: lang}
-	m.placeMap(e.Path)
 	if replace != 0 {
 		if held == nil || held(replace) != nil {
 			return Mission{}, fmt.Errorf("%w: %d", ErrNotCampaign, replace)
@@ -36,33 +34,33 @@ func MakeMission(id string, d MissionData, e MapEntry, guest Mission, replace in
 		if _, ok := d.Replacing(replace); ok {
 			return Mission{}, fmt.Errorf("%w: %d", ErrReplaced, replace)
 		}
-		m.Kind, m.Number = MissionReplace, replace
-		return m, nil
+		return missionRow(Mission{Kind: MissionReplace, Number: replace}, id, d, e, lang), nil
 	}
-	guest.Mod, guest.File, guest.Key, guest.language = m.Mod, m.File, m.Key, lang
-	guest.placeMap(e.Path)
-	return guest, nil
+	return missionRow(guest, id, d, e, lang), nil
 }
 
 // MakeRow is the replacing row of a map that replaces its mission by file name.
-func MakeRow(id string, d MissionData, e MapEntry, held func(n int) error) (Mission, error) {
+func MakeRow(id string, d MissionData, e MapEntry, lang string, held func(n int) error) (Mission, error) {
 	if e.Role() != MapByName {
 		return Mission{}, ErrNotByName
 	}
 	if held == nil || held(e.Number) != nil {
 		return Mission{}, fmt.Errorf("%w: %d", ErrNotCampaign, e.Number)
 	}
-	return Mission{Mod: id, File: MissionsFile, Key: mapKey(d, e.Stem), Kind: MissionReplace,
-		Number: e.Number, Map: e.Path}, nil
+	return missionRow(Mission{Kind: MissionReplace, Number: e.Number}, id, d, e, lang), nil
+}
+
+// missionRow is the one builder of a row of map e.
+func missionRow(row Mission, id string, d MissionData, e MapEntry, lang string) Mission {
+	row.Mod, row.File, row.Key, row.language = id, MissionsFile, mapKey(d, e.Stem), lang
+	row.placeMap(e.Path)
+	return row
 }
 
 // MakeCampaign is the row that places map e in mod id as campaign mission n,
-// played by the whole waiting party. lang is the language a language map's
-// path is read in.
+// played by the whole waiting party; lang reads a language map.
 func MakeCampaign(id string, d MissionData, e MapEntry, n int, lang string) Mission {
-	m := Mission{Mod: id, File: MissionsFile, Key: mapKey(d, e.Stem), Kind: MissionCampaign, Number: n, MainParty: true, language: lang}
-	m.place(e.Path, "")
-	return m
+	return missionRow(Mission{Kind: MissionCampaign, Number: n, MainParty: true}, id, d, e, lang)
 }
 
 // ReplaceNumbers are the candidates, lowest first, that the install holds and
