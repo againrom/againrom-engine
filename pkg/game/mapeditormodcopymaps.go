@@ -17,6 +17,7 @@ import (
 // its value is the mod's folder or packed file, then each map, by mission
 // key or path in that mod, all joined by "|", which no path holds.
 const copyModMapsKey = "copymaps"
+const copyModMapsReplaceKey = "copymaps-replace"
 
 // sourceModMap is a map of another mod as Add maps takes it: its files by
 // their names beside the map, read from that mod, and the rows naming it.
@@ -33,7 +34,7 @@ type sourceModMap struct {
 // by the Missions page's Make mission; any other map stays a draft. The
 // speaker records the map is bound to or its dialogues show come with their
 // pictures; a number the project holds for another record refuses.
-func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string) error {
+func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string, replace bool) error {
 	x, d := s.inspector, w.Project
 	if d == nil {
 		return errors.New(x.word("editor.mod.err.nomission"))
@@ -105,7 +106,7 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string) 
 			err = s.makeMission(w, rel)
 		}
 		if err == nil {
-			err = s.copyModSpeakers(w, tree, entry.Folder, p, rel)
+			err = s.copyModSpeakers(w, tree, entry.Folder, p, rel, replace)
 		}
 		if err != nil {
 			return err
@@ -131,7 +132,7 @@ func replacedNumber(e mod.MapEntry) int {
 // copyModSpeakers adds to w's speakers file the records of tree's that are
 // bound to map p or that its dialogues show, bound to rel, the map's path
 // here, with their pictures.
-func (s *mapInspectionEdits) copyModSpeakers(w *editorWorkspaceState, tree mod.Tree, id string, p sourceModMap, rel string) error {
+func (s *mapInspectionEdits) copyModSpeakers(w *editorWorkspaceState, tree mod.Tree, id string, p sourceModMap, rel string, replace bool) error {
 	x := s.inspector
 	src, err := tree.ReadFile(mod.SpeakersFile)
 	if err != nil {
@@ -170,7 +171,6 @@ func (s *mapInspectionEdits) copyModSpeakers(w *editorWorkspaceState, tree mod.T
 	if len(come) == 0 {
 		return nil
 	}
-	held := s.projectFiles(w.Project)
 	return s.editSpeakers(w, func(d *mod.SpeakerData) error {
 		for _, r := range come {
 			if at := slices.IndexFunc(d.Speakers, func(o mod.Speaker) bool { return o.ID == r.ID }); at >= 0 {
@@ -184,10 +184,12 @@ func (s *mapInspectionEdits) copyModSpeakers(w *editorWorkspaceState, tree mod.T
 				if err != nil {
 					return err
 				}
-				if own, ok := w.Project.Files[r.Picture]; ok && !bytes.Equal(own, b) || !ok && slices.ContainsFunc(held, func(h string) bool { return namefold.ModTree(h) == namefold.ModTree(r.Picture) }) {
-					return fmt.Errorf(x.word("editor.mod.err.filetaken"), r.Picture)
+				if name, ok := s.heldModFile(r.Picture); !ok || !bytes.Equal(s.heldBytes(w.Project, name), b) {
+					im := pageImport{files: []modDraftFile{{r.Picture, b}}}
+					if _, _, err := s.importModFiles(w, im, replace, nil); err != nil {
+						return err
+					}
 				}
-				w.Project.Files[r.Picture] = b
 			}
 			n := mod.NewSpeaker(r.ID, r.Name, r.Picture)
 			if r.Bound && namefold.ModTree(r.Map) == namefold.ModTree(p.entry.Path) {

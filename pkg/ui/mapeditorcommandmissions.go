@@ -62,9 +62,9 @@ func modMissionCommands() []editorCommand {
 			(*MapEditor).decodeAddMapsFromFolder, (*MapEditor).commandAddMapsFromFolder),
 		windowCommand("copy_mod_maps", "Add maps of another mod to the open mod as one edit, through the Missions page's Add maps: each map with its pages, labels and dialogues, placed as Add maps places a map, and the speaker records it is bound to or its dialogues show, with their pictures. "+
 			"A map that replaces mission N there, by its row or its file name, replaces N here; a guest mission's map becomes a guest mission here as Make mission makes one; any other map stays a draft that add_map_to_mod or place_mission make a mission of. "+
-			"A number this mod already replaces, a speaker number this mod holds for another record and a map from_mod does not hold refuse the call in W's words, and nothing changes; the result's maps and missions are what it added",
+			"A number this mod already replaces, a speaker number this mod holds for another record and a map from_mod does not hold refuse the call in W's words, and nothing changes; a speaker picture the mod holds with other bytes is refused the same way, as the import asks, unless replace is true;the result's maps and missions are what it added",
 			[]commandArg{req("from_mod", textArg("The other mod's folder or packed file on the computer")), req("to_mod", textArg("The id of the open mod, which takes the maps")),
-				req("maps", map[string]any{"type": "array", "minItems": 1, "items": textArg("A mission key of from_mod, or a map path in it as mod_missions lists one"), "description": "The maps to copy"})},
+				req("maps", map[string]any{"type": "array", "minItems": 1, "items": textArg("A mission key of from_mod, or a map path in it as mod_missions lists one"), "description": "The maps to copy"}), opt("replace", boolArg("Replace a picture file the mod holds with other bytes; default false, which refuses and changes nothing"))},
 			(*MapEditor).decodeCopyModMaps, (*MapEditor).commandCopyModMaps),
 		windowCommand("write_handout", "Set several fields of one hand-out of the campaign graph, or of a town's offers, as the Graph page's pick fields set them, in order, as one edit: building, npc, town, chapter, mission, topic, kind, from, stages, won, global, globalcmp, globalvalue, off or remove. pick is a node's pick from mod_missions; the result's pick is the hand-out the write leaves",
 			[]commandArg{req("pick", textArg("A town or hand-out node's pick, as mod_missions lists it")), req("fields", modFieldsArg("Fields in the order they are set: each key and value"))},
@@ -444,6 +444,7 @@ func (e *MapEditor) commandAddMapsFromFolder(folder string) (editorChange, error
 type modMapsCopy struct {
 	FromMod, ToMod string
 	Maps           []string
+	Replace        bool
 }
 
 func (e *MapEditor) decodeCopyModMaps(raw json.RawMessage) (modMapsCopy, error) {
@@ -455,7 +456,10 @@ func (e *MapEditor) decodeCopyModMaps(raw json.RawMessage) (modMapsCopy, error) 
 	for _, f := range []struct {
 		key string
 		to  any
-	}{{"from_mod", &a.FromMod}, {"to_mod", &a.ToMod}, {"maps", &a.Maps}} {
+	}{{"from_mod", &a.FromMod}, {"to_mod", &a.ToMod}, {"maps", &a.Maps}, {"replace", &a.Replace}} {
+		if top[f.key] == nil {
+			continue
+		}
 		if err := json.Unmarshal(top[f.key], f.to); err != nil {
 			return a, fmt.Errorf("argument %q: %v", f.key, err)
 		}
@@ -496,8 +500,15 @@ func (e *MapEditor) commandCopyModMaps(c modMapsCopy) (editorChange, error) {
 		keys[p.Key] = true
 	}
 	before, known := e.doc, e.modMapPaths()
-	if err := e.modAction("copymaps", strings.Join(append([]string{c.FromMod}, c.Maps...), "|")); err != nil {
+	key := "copymaps"
+	if c.Replace {
+		key += "-replace"
+	}
+	if err := e.modAction(key, strings.Join(append([]string{c.FromMod}, c.Maps...), "|")); err != nil {
 		return editorChange{}, err
+	}
+	if q, asks := e.modPending(); asks && q.key == ModAssetReplaceKey {
+		return editorChange{}, fmt.Errorf("%s: copy_mod_maps changed nothing; call it again with the same arguments and replace true to replace", e.mcpDisplay(q.text))
 	}
 	added := slices.DeleteFunc(e.modMapPaths(), func(p string) bool { return slices.Contains(known, p) })
 	if added == nil {

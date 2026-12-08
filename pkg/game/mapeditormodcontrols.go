@@ -40,7 +40,7 @@ func (s *mapInspectionEdits) newModDocument(w *editorWorkspaceState) error {
 
 // isModMapKey reports a key that makes a mission of an unused map or adds maps.
 func isModMapKey(key string) bool {
-	return key == "makemission" || key == "makerow" || key == "addmap" || key == "addmaps" || key == copyModMapsKey
+	return key == "makemission" || key == "makerow" || key == "addmap" || key == "addmaps" || key == copyModMapsKey || key == copyModMapsReplaceKey
 }
 
 func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDocument, bool, error) {
@@ -100,6 +100,13 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 	d, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
 		return s.editModControl(w, key, value)
 	})
+	var ask *ui.WorkspaceConfirmation
+	if key == copyModMapsKey && errors.As(err, &ask) {
+		s.assetAsk = &modAssetRequest{again: func() (*ui.InspectionDocument, error) {
+			d, _, err := s.setModControl(copyModMapsReplaceKey, value)
+			return d, err
+		}}
+	}
 	if err == nil && key == "remove" {
 		project := s.workspace.Project
 		d, err = s.activateWorkspaceMission(project.Selected+1, false, project.Loose)
@@ -121,8 +128,8 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		return s.addOpenMap(w)
 	case "addmaps":
 		return s.addFolderMaps(w, value)
-	case copyModMapsKey:
-		return s.copyModMaps(w, value)
+	case copyModMapsKey, copyModMapsReplaceKey:
+		return s.copyModMaps(w, value, key == copyModMapsReplaceKey)
 	case "landing":
 		p.MainParty = false
 		if value == "2" {
