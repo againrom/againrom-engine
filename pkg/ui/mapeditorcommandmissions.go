@@ -48,6 +48,9 @@ func modMissionCommands() []editorCommand {
 			[]commandArg{mission, opt("number", intArg("The number it runs as or replaces")), opt("step", textArg("Row order on the Missions page", "up", "down")),
 				opt("place", textArg("Graph place: a mission number it then follows, a place choice of mod_fields campaign.N's place field, or a hand-out row's pick"))},
 			(*MapEditor).decodeMoveMission, (*MapEditor).commandMoveMission),
+		windowCommand("renumber", "Give a mission of the open mod a new number as one edit, through the Missions page's number field of its row, as move_mission number does: a guest or added mission moves its chain and hand-outs with it and the graph shows it at the new number. A number the page refuses (one another mission holds) is refused in its words and nothing changes. kind global is refused: no window route renumbers a global (the maps of the mod name it by number)",
+			[]commandArg{req("kind", textArg("What is renumbered", "mission", "global")), req("from", intArg("The number it has, as mod_missions lists it")), req("to", intArg("The number it takes"))},
+			(*MapEditor).decodeRenumber, (*MapEditor).commandRenumber),
 		windowCommand("remove_mission", "Remove one mission row of the open mod as the Missions page's Remove does with the row chosen; its map stays in the mod as a draft. A question the page asks first (reconnect its successors) comes back as asks and nothing changes; the same call with confirmed answers it. confirmed with no question pending for this mission is refused",
 			[]commandArg{mission, opt("confirmed", boolArg("Answer the question asks named for this mission"))},
 			(*MapEditor).decodeRemoveMission, (*MapEditor).commandRemoveMission),
@@ -301,6 +304,60 @@ func (e *MapEditor) modMissionNumber(mission string) (int, error) {
 		}
 	}
 	return 0, fmt.Errorf("the open mod has no mission %q; mod_missions lists them", mission)
+}
+
+// renumbering is a renumber call.
+type renumbering struct {
+	Kind     string
+	From, To int
+}
+
+func (e *MapEditor) decodeRenumber(raw json.RawMessage) (renumbering, error) {
+	a, err := decodeArgs[renumbering](raw, editorCommandArgs("renumber"))
+	switch {
+	case err != nil:
+		return a, err
+	case a.Kind == "global":
+		return a, errors.New("renumber kind global is not built: no window route renumbers a global, and the maps of the mod name a global by its number in their script nodes")
+	case a.Kind != "mission":
+		return a, errors.New("kind is mission or global")
+	case a.From <= 0 || a.To <= 0:
+		return a, errors.New("from and to are mission numbers, 1..65535")
+	case a.From == a.To:
+		return a, errors.New("from and to are the same number")
+	}
+	return a, nil
+}
+
+// commandRenumber writes the number field of the mission row numbered from,
+// as move_mission number does; a number held by two rows names both.
+func (e *MapEditor) commandRenumber(a renumbering) (editorChange, error) {
+	host, ok := Seam[ModMissionPlacer](e.modEdits())
+	if !ok {
+		return editorChange{}, errNoEditHost
+	}
+	var keys []string
+	for _, p := range host.ModMissionPlaces() {
+		if p.Number == a.From && p.Key != "" && !slices.Contains(keys, p.Key) {
+			keys = append(keys, p.Key)
+		}
+	}
+	switch len(keys) {
+	case 0:
+		return editorChange{}, fmt.Errorf("the open mod has no mission number %d; mod_missions lists them", a.From)
+	case 1:
+	default:
+		return editorChange{}, fmt.Errorf("missions %s hold number %d; move_mission renumbers one by its key", strings.Join(keys, ", "), a.From)
+	}
+	ch, err := e.writeMission(keys[0], []ModField{{Key: "number", Value: strconv.Itoa(a.To)}})
+	if err != nil {
+		return ch, err
+	}
+	if ch.detail == nil {
+		ch.detail = map[string]any{}
+	}
+	ch.detail["mission"], ch.detail["from"], ch.detail["to"] = keys[0], a.From, a.To
+	return ch, nil
 }
 
 type missionRemove struct {

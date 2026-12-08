@@ -243,6 +243,36 @@ func (s *mapInspectionEdits) missionTextFields(key string) []ui.InspectionField 
 	}, 1)
 }
 
+// dropModText empties the key's text in lang. When no language holds text
+// any more, the citation is cleared (of the one mission field only names, or
+// of every citing field when only is nil) and the key is removed unless
+// something else still cites it.
+func (s *mapInspectionEdits) dropModText(d *editorModDocument, sets map[string]mod.Strings, key, lang string, only *mod.Mission, title bool) {
+	delete(sets[lang], key)
+	for _, l := range textLanguages() {
+		if sets[l][key] != "" {
+			return
+		}
+	}
+	if only != nil {
+		citeMissionText(only, title, "")
+	} else {
+		for i := range d.Missions {
+			if r := &d.Missions[i]; r.TitleKey == key {
+				citeMissionText(r, true, "")
+			}
+			if r := &d.Missions[i]; r.BriefKey == key {
+				citeMissionText(r, false, "")
+			}
+		}
+	}
+	if !s.keyCitedElsewhere(d, key) {
+		for _, l := range textLanguages() {
+			delete(sets[l], key)
+		}
+	}
+}
+
 // editMissionText sets the selected mission row's title or briefing in one
 // language, allocating a key on first write and clearing the citation when
 // every language is empty.
@@ -288,23 +318,7 @@ func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value
 			if cited == "" {
 				return nil
 			}
-			delete(sets[lang], cited)
-			anyText := false
-			for _, l := range textLanguages() {
-				if sets[l][cited] != "" {
-					anyText = true
-					break
-				}
-			}
-			if !anyText {
-				k := cited
-				citeMissionText(r, title, "")
-				if !otherMissionCites(k) && !s.keyCitedElsewhere(d, k, mod.MissionsFile) {
-					for _, l := range textLanguages() {
-						delete(sets[l], k)
-					}
-				}
-			}
+			s.dropModText(d, sets, cited, lang, r, title)
 			return nil
 		}
 		k := cited
@@ -322,4 +336,72 @@ func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value
 		return err
 	}
 	return d.citedTexts(x.pageLanguage())
+}
+
+// ModTexts is the open mod's strings files as the text reader reads them:
+// every language's texts by key, each with the mission rows citing its key.
+// A map outside a mod has none.
+func (s *mapInspectionEdits) ModTexts() (_ []ui.ModText, said error) {
+	defer s.worded(&said)
+	if !s.modPageHolds() {
+		return nil, nil
+	}
+	d, err := s.projectOrOpen()
+	if err != nil {
+		return nil, err
+	}
+	held, err := s.heldRows(d, nil, textFiles()...)
+	if err != nil {
+		return nil, err
+	}
+	cites := map[string][]string{}
+	for _, r := range d.Missions {
+		for key, what := range map[string]string{r.TitleKey: "title", r.BriefKey: "briefing"} {
+			if key != "" {
+				cites[key] = append(cites[key], r.Key+" "+what)
+			}
+		}
+	}
+	var out []ui.ModText
+	for _, l := range textLanguages() {
+		for _, k := range slices.Sorted(maps.Keys(held.Strings[l])) {
+			slices.Sort(cites[k])
+			out = append(out, ui.ModText{Lang: l, Key: k, Text: held.Strings[l][k], Cite: strings.Join(cites[k], ", ")})
+		}
+	}
+	return out, nil
+}
+
+// WriteModTexts writes each text over its key in its language's strings
+// file as one draft step, through the strings files' row step (editRows)
+// behind the gate of every page edit. A key the file does not hold is
+// refused and nothing changes.
+func (s *mapInspectionEdits) WriteModTexts(texts []ui.ModText) (_ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
+	if err := s.prepareWorkspace(); err != nil {
+		return nil, err
+	}
+	if err := s.modPageGate(); err != nil {
+		return nil, err
+	}
+	return s.editKind(func(k kindFiles) error {
+		doc := k.w.Project
+		err := k.editRows(nil, textFiles(), func(d *mod.Data) error {
+			for _, t := range texts {
+				if _, ok := d.Strings[t.Lang][t.Key]; !ok {
+					return s.inspector.modGone("editor.texts.err.gone", t.Lang, t.Key)
+				}
+				if t.Text == "" {
+					s.dropModText(doc, d.Strings, t.Key, t.Lang, nil, false)
+					continue
+				}
+				d.Strings[t.Lang][t.Key] = t.Text
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		return doc.citedTexts(s.inspector.pageLanguage())
+	})
 }

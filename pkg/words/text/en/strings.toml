@@ -2786,6 +2786,8 @@
 "editor.globals.err.gone" = "The Globals page has no %s."
 "editor.globals.err.name" = "A name is a lower-case letter, then lower-case letters, digits or _, at most 32 in all."
 "editor.globals.err.twice" = "The mod already has a global named %s."
+"editor.texts.err.gone" = "The %s strings file of the mod holds no text %s."
+"editor.moddiff.err.nomod" = "Open a mod in W first: another mod is read through the open mod's pages."
 "editor.pagerows.err.nopage" = "%q is no page written as rows."
 "editor.pagerows.err.norow" = "The %s page has no row %q."
 "editor.pagerows.err.noadd" = "%q adds no row on the %s page; it adds by %s."

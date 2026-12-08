@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For map makers and modders
 
 - [BASE] A mod mission played after a win (after = N) can land the main party with party = "main"; the party plays it as the win left it and carries what it gains on to the town or the next mission, and the editor and its tools offer that choice.
+- [BASE] The map editor's MCP server replaces a text over a map's messages, trigger texts and dialogues and the mod's strings (with a dry run), renumbers a mod mission and lists the differences of two mods.
 
 ## 0.168.0
 

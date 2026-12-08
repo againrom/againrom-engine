@@ -92,9 +92,9 @@ func (x *MapInspector) SetMod(dir string) error {
 			lang = l.Code
 		}
 	}
-	d, src, err := mod.DescribeMissions(dir, e.Manifest.ID, lang)
+	m, err := x.describedMod(dir, e, tree, lang)
 	if err != nil {
-		return fmt.Errorf("%s: %v", fmt.Sprintf(x.word("editor.mod.err.mod"), e.Manifest.ID), err)
+		return err
 	}
 	owned := false
 	if _, err := os.Lstat(filepath.Join(dir, editorPackageRecord)); err == nil && !tree.Packed() {
@@ -103,12 +103,7 @@ func (x *MapInspector) SetMod(dir string) error {
 		}
 		owned = true
 	}
-	listed, _ := x.modMissions(d, d.Missions)
-	m := &editorMod{dir: dir, id: e.Manifest.ID, described: d, missions: listed, owned: owned, packed: tree.Packed(), title: e.Manifest.Title}
-	if err := m.readInventory(tree, nil); err != nil {
-		return fmt.Errorf("%s: %v", fmt.Sprintf(x.word("editor.mod.err.mod"), e.Manifest.ID), err)
-	}
-	m.source = bytes.Clone(src)
+	m.owned = owned
 	m.manifest, _, err = mod.ReadInside(dir, mod.ManifestName)
 	if err != nil {
 		x.setEditorMod(nil)
@@ -137,6 +132,23 @@ func (x *MapInspector) SetMod(dir string) error {
 	m.contextIssue = x.openModContext(m, e, root, draftView{}, nil)
 	x.setEditorMod(m)
 	return nil
+}
+
+// describedMod is the mod of entry e at dir as the editor reads it: its
+// missions in lang, listed as the Missions page lists them, its tree's
+// files and the source of its missions file. SetMod opens it; diff_mods
+// reads another mod through it.
+func (x *MapInspector) describedMod(dir string, e mod.Entry, tree mod.Tree, lang string) (*editorMod, error) {
+	d, src, err := mod.DescribeMissions(dir, e.Manifest.ID, lang)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %v", fmt.Sprintf(x.word("editor.mod.err.mod"), e.Manifest.ID), err)
+	}
+	listed, _ := x.modMissions(d, d.Missions)
+	m := &editorMod{dir: dir, id: e.Manifest.ID, described: d, missions: listed, packed: tree.Packed(), title: e.Manifest.Title, source: bytes.Clone(src)}
+	if err := m.readInventory(tree, nil); err != nil {
+		return nil, fmt.Errorf("%s: %v", fmt.Sprintf(x.word("editor.mod.err.mod"), e.Manifest.ID), err)
+	}
+	return m, nil
 }
 
 // readInventory lists the files of the mod's tree, with the drafts applied, and

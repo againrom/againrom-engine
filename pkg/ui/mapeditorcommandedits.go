@@ -1061,6 +1061,16 @@ func (e *MapEditor) commandApplyToRecords(a recordsApply) (editorChange, error) 
 	return ch, err
 }
 
+// groupedEdits runs edits, each a command of the table, as one edit group of
+// the map's host: one edit and one undo step.
+func (e *MapEditor) groupedEdits(edits []func() error) (*InspectionDocument, []error, error) {
+	group, ok := Seam[InspectionEditGroup](e.doc.Edits)
+	if !ok {
+		return nil, nil, errNoEditHost
+	}
+	return group.GroupEdits(edits, false)
+}
+
 // clipPaste is copy_between_maps' group on the map shown: the clip pasted on
 // cell, the triggers of plan whose records it all holds, offset the move of
 // their cells, records the clip's record count.

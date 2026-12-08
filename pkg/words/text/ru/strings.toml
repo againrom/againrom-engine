@@ -2782,6 +2782,8 @@
 "editor.globals.err.gone" = "На странице «Глобальные» нет %s."
 "editor.globals.err.name" = "Имя: строчная латинская буква, затем строчные буквы, цифры или _; всего не больше 32."
 "editor.globals.err.twice" = "В моде уже есть глобальная с именем %s."
+"editor.texts.err.gone" = "В файле строк %s мода нет текста %s."
+"editor.moddiff.err.nomod" = "Сначала откройте мод в W: другой мод читается страницами открытого."
 "editor.pagerows.err.nopage" = "%q — не страница, которая пишется строками."
 "editor.pagerows.err.norow" = "На странице %s нет строки %q."
 "editor.pagerows.err.noadd" = "%q не добавляет строку на странице %s; строку добавляет %s."

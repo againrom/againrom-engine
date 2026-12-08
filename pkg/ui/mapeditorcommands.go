@@ -350,6 +350,12 @@ func editorCommandRows() []editorCommand {
 		typedCommand("delete_dialogue", "Delete a dialogue file and the nodes only it names, as the dialogue window's Delete does; a dialogue a trigger starts is refused, naming the triggers and their actions",
 			[]commandArg{req("name", textArg("Dialogue name"))},
 			(*MapEditor).decodeDeleteDialogue, (*MapEditor).commandDeleteDialogue),
+		typedCommand("replace_text", "Search and replace a text over the open map's message pages (each part), its triggers' text fields, its dialogues (each node in every language and hero variant, and each reply) and the open mod's strings files, which hold the mission titles and briefings and every page's texts. "+
+			"Each hit is listed with scope, where, lang (none for a map text), old and new. A real call writes the changed pages, trigger fields and dialogues as write_message, set_fields and write_dialogue write them, as one edit and one undo step of the map, and the changed strings as one more undo step of the mod; a part the map refuses refuses the call and nothing changes. dry lists the hits and changes nothing",
+			[]commandArg{req("find", textArg("The text to find, or with regex a regular expression")), req("replace", textArg("The text it becomes; with regex $1 names a group")),
+				opt("scope", textArg("What is searched; default all", textScopes...)), opt("lang", textArg("Only texts of this language code (en, ru); a map text, which has none, is then left")),
+				opt("regex", boolArg("find is a regular expression; default false")), opt("dry", boolArg("List the hits and change nothing; default false"))},
+			(*MapEditor).decodeReplaceText, (*MapEditor).commandReplaceText),
 		windowCommand("new_mod", "Create a mod as the mod window's (W) start page does: its id and title, then Create; W opens when it is not shown",
 			[]commandArg{req("id", textArg("Mod id, the new folder's name")), req("title", textArg("Mod title"))},
 			(*MapEditor).decodeNewMod, (*MapEditor).commandNewMod),
