@@ -197,9 +197,16 @@ func (t *Town) takeMapJoined(roster map[sim.EntityID]mapload.PartyMember, carrie
 // a mission start: a map that hands one of them over mints him from it.
 func (t *Town) waitingCompanions() []mapload.PartyMember { return t.guestMission().waiting() }
 
-// playing reports that mission n is the guest's mission, still under way.
+// playing reports that mission n is the guest's mission, still under way: a
+// link whose party waits in the stash, or a link the main party plays.
 func (g *guestMission) playing(n int) bool {
-	return g != nil && g.stash != nil && g.mission.Number == n
+	return g != nil && (g.stash != nil || g.main()) && g.mission.Number == n
+}
+
+// main reports that the link under way lands the main party: no party waits,
+// and the session's own party plays it and goes on as it ended it.
+func (g *guestMission) main() bool {
+	return g != nil && g.mission.MainParty && g.member == nil && !g.mission.Campaign()
 }
 
 // leavesHeroOut reports that the link under way is a mod mission whose guest
@@ -223,9 +230,10 @@ func (g *guestMission) returnMission(n int) int {
 }
 
 // guestEntry is the party and purse the guest's mission n opens with: the
-// guest party alone with the declared purse.
+// guest party alone with the declared purse. A main-party link names none:
+// the campaign's own party and purse open it, as they open any mission.
 func (g *guestMission) guestEntry(n int) ([]mapload.PartyMember, uint32, bool) {
-	if !g.playing(n) {
+	if !g.playing(n) || g.main() {
 		return nil, 0, false
 	}
 	return g.party(), uint32(g.mission.Gold), true

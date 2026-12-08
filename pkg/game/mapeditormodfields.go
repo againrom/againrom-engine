@@ -67,7 +67,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 				}
 			}
 		}
-		if f.Key == "chapter" || f.Key == "id" && x.mod != nil || fixed && (f.Key == "kind" || f.Key == "number" || f.Key == "key") || campaign && f.Key == "after" || campaign && p.Guest == 0 && len(p.Party) == 0 && (f.Key == "guest" || f.Key == "gold") || len(p.Party) > 0 && (f.Key == "guest" || f.Key == "chapter") {
+		if f.Key == "chapter" || f.Key == "id" && x.mod != nil || fixed && (f.Key == "kind" || f.Key == "number" || f.Key == "key") || campaign && f.Key == "after" || (campaign && p.Guest == 0 && len(p.Party) == 0 || p.MainParty) && (f.Key == "guest" || f.Key == "gold") || len(p.Party) > 0 && (f.Key == "guest" || f.Key == "chapter") {
 			f.ReadOnly = true
 			f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + fieldLabel(*f)}}
 		}
@@ -75,13 +75,10 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 	landing := int64(missionLanding(p.mission(nil, nil, mod.MissionPlace{})))
 	{
 		// The landing is the main hero's current party (a campaign row's
-		// default) or one companion; a row already written with a party
-		// array shows that form and keeps it until another landing is chosen.
-		var choices []ui.InspectionChoice
-		if campaign {
-			choices = append(choices, x.wordChoice(2, "editor.graph.mainparty"))
-		}
-		choices = append(choices, x.wordChoice(0, "editor.mod.companion"))
+		// default) or one companion, for every kind of row; a row already
+		// written with a party array shows that form and keeps it until
+		// another landing is chosen.
+		choices := []ui.InspectionChoice{x.wordChoice(2, "editor.graph.mainparty"), x.wordChoice(0, "editor.mod.companion")}
 		if landing == 1 {
 			choices = append(choices, x.wordChoice(1, "editor.mod.party"))
 		}
@@ -312,15 +309,15 @@ func (x *MapInspector) modFieldHelp(key string) string {
 
 // missionLanding is the landing field's choice for row m: 0 one companion
 // (guest, or a party of one installed character: mod.Mission.Companion), 2
-// a campaign or replace row's main party, 1 a party array a mod file
-// already holds.
+// the main party (a campaign or replace row's default, or party = main), 1
+// a party array a mod file already holds.
 func missionLanding(m mod.Mission) int {
 	switch {
 	case m.Companion() != 0:
 		return 0
 	case len(m.Party) > 0:
 		return 1
-	case m.Campaign():
+	case m.Campaign() || m.MainParty:
 		return 2
 	}
 	return 0

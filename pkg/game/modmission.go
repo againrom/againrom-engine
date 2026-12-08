@@ -574,6 +574,14 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 		}
 		return mapload.PartyMember{}, false
 	}
+	if m.MainParty {
+		// The main party plays the link as it stands: ref is the waiting
+		// party, which no stash holds while the main party plays.
+		if len(ref) == 0 {
+			return nil, fmt.Errorf("the party has no member to play mission %d", m.Number)
+		}
+		return mapload.CloneParty(ref), nil
+	}
 	var party []mapload.PartyMember
 	if len(m.Party) == 0 {
 		member, ok := again((mapload.Membership{Kind: mapload.CompanionMember, Identity: m.Guest}).ID(0))
@@ -766,18 +774,23 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 		}
 	}
 	in := f.townInstall()
-	town, _ := in.campaign.NextMission(n)
+	// The chain ends in the town the win before its first link opens, also
+	// when a link the main party played starts this one.
+	town := landingTown(in.campaign, missions, m)
 	if assigned == nil {
 		waiting = f.Carried
 	} else {
-		town.Mission = m.Number
+		town = m.Number
 	}
-	party, err := f.guestParty(m, town.Mission, waiting, nil)
+	party, err := f.guestParty(m, town, waiting, nil)
 	if err != nil {
 		return 0, fmt.Sprintf("mod %q: %v", m.Mod, err)
 	}
 	g := &guestMission{mission: m, start: party[0], rest: party[1:], chain: missions.Chain(m),
 		direct: assigned != nil && !m.Campaign()}
+	if g.main() {
+		g.rest = nil
+	}
 	if missions.Follows(m.Number) {
 		p := mapload.StartingHero(f.Carried)
 		g.hero = &guestHero{Mage: p.Mage, FigureDir: p.FigureDir}
@@ -792,6 +805,16 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 	if assigned == nil {
 		f.Town.Arrive()
 		f.retainReturnCity(in, n, w)
+	}
+	if g.main() {
+		// No party waits: the campaign goes on in the session, and the
+		// records waiting to join stay below the link.
+		g.previous = f.Town.guest
+		f.Town.guest = g
+		if candidate != nil {
+			candidate.guest = g
+		}
+		return m.Number, ""
 	}
 	draft := *f
 	t := *f.Town
@@ -898,10 +921,12 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 			return nil, err
 		}
 	}
+	// A link the main party plays has no stash and lands no one.
+	main := r.Stash == nil && r.Member == nil && len(r.Party) == 0 && m.MainParty && !m.Campaign()
 	switch {
-	case r.Start == nil || r.Stash == nil && r.Member == nil,
+	case r.Start == nil || r.Stash == nil && r.Member == nil && !main,
 		r.Member != nil && r.Stash == nil && m.Companion() == 0,
-		r.Stash == nil && (len(r.Party) != 0 || r.Hero != nil),
+		r.Stash == nil && !main && (len(r.Party) != 0 || r.Hero != nil),
 		len(r.Party) >= mod.MaxGuestParty:
 		return nil, fmt.Errorf("invalid current guest record of mod %q", r.Mod)
 	}

@@ -125,7 +125,7 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		return s.copyModMaps(w, value)
 	case "landing":
 		p.MainParty = false
-		if value == "2" && (p.Kind == mod.MissionCampaign || p.Kind == mod.MissionReplace) {
+		if value == "2" {
 			p.MainParty, p.Party, p.Guest, p.Chapter, p.Gold = true, nil, 0, 0, 0
 			return nil
 		}

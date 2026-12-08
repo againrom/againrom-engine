@@ -738,7 +738,7 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 			p.Number = int(n)
 		case "after":
 			p.After = int(n)
-			if len(p.Party) == 0 {
+			if len(p.Party) == 0 && !p.MainParty {
 				if town, ok := s.modDestination(w); ok {
 					p.Chapter = town
 				}

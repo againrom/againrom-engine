@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For map makers and modders
+
+- [BASE] A mod mission played after a win (after = N) can land the main party with party = "main"; the party plays it as the win left it and carries what it gains on to the town or the next mission, and the editor and its tools offer that choice.
+
 ## 0.168.0
 
 ### For players

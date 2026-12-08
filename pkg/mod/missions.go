@@ -61,13 +61,11 @@ var ReportPlaces = []string{"tavern", "inn"}
 // map Map and the texts of Texts, both inside the mod folder. A guest mission
 // (Kind MissionGuest) plays after the player wins mission After: a main
 // mission whose win opens a town, or another guest mission, which makes the
-// two one chain that ends in that town. Its party is either companion Guest,
-// as the town of chapter Chapter would grant her over the party, who joins in
-// that town as she ended the mission (Carry), or the members of Party; Gold
-// is the party's purse, and the waiting party comes back when the chain is
-// won. A replacing mission (Kind MissionReplace) is the install's campaign
-// mission Number, reached and continued as the campaign does; only its map
-// and texts are the mod's.
+// two one chain that ends in that town. Its party is the main party
+// (MainParty), companion Guest, who joins as she ended the mission (Carry),
+// or the members of Party; Gold is a guest party's purse. A replacing mission
+// (Kind MissionReplace) is the install's campaign mission Number, reached and
+// continued as the campaign does; only its map and texts are the mod's.
 type Mission struct {
 	Mod  string
 	File string
@@ -619,11 +617,11 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				return MissionData{}, bad(t.line, "gold belongs to a guest mission party")
 			}
 		} else if have["party"] {
-			if m.MainParty {
-				return MissionData{}, bad(m.PartyLine, "party = main requires kind = campaign or replace")
-			}
 			need = need[:4]
 			for _, p := range t.pairs {
+				if m.MainParty && (slices.Contains(guestFormOnly, p.key) || p.key == "gold") {
+					return MissionData{}, bad(p.line, "%s belongs to a guest party; party = main plays the main party with its own purse", p.key)
+				}
 				if slices.Contains(guestFormOnly, p.key) {
 					return MissionData{}, bad(p.line, "%s belongs to the guest form; a mission with a party names its members in party", p.key)
 				}

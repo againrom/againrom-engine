@@ -241,6 +241,21 @@ func guestFollows(f *FrontEnd, in winInput, s *winState) bool {
 // again as she ended the won link.
 func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
 	g, next := s.id.record, s.next
+	if g.main() || next.MainParty {
+		// The session holds the waiting party again, the link the main party
+		// won ended or the stash brought back, and the next link starts from
+		// it as the win before the chain started the first.
+		if g.main() {
+			f.Town.guest = g.previous
+		} else if err := guestReturn(f, g, g.withWaiting(g.mission, g.start, s.member)); err != nil {
+			return -1, fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, err)
+		}
+		n, refused := f.startGuestMission(in.n, in.w, nil, nil, nil)
+		if n == 0 {
+			return -1, fmt.Sprintf("mission %d won - %s", in.n, refused)
+		}
+		return n, fmt.Sprintf("mission %d won - the party goes on to mission %d", in.n, n)
+	}
 	town, _ := f.townInstall().campaign.NextMission(s.id.back)
 	start, err := f.guestParty(next, town.Mission, g.heroParty(f.Carried), f.Carried)
 	if err != nil {
@@ -258,17 +273,25 @@ func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
 // mission's win is then the campaign's.
 func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 	g, member := s.id.record, s.member
+	if g.main() {
+		// The main party played the chain's last link and was carried home
+		// by the campaign carry: it arrives in the town the win before the
+		// chain opened, with the records that wait to join.
+		f.Town.guest = g.previous
+		install := f.townInstall()
+		f.retainReturnCity(install, in.n, in.w)
+		f.CampaignSession.enterTown(townArrival{arrive: f.arriveInTown, welcome: f.addChapterCompanions},
+			landingTown(install.campaign, tableMissions(f.Table), g.mission))
+		return 0, fmt.Sprintf("mission %d won - the party goes on to the town", in.n)
+	}
 	campaign := g.mission.Campaign()
 	back := g.withWaiting(g.mission, g.start, member)
 	if back == nil && campaign {
 		back = &guestMission{mission: g.mission, start: g.start}
 	}
-	kept := &Snapshot{}
-	_ = seatTownCarriers(townCapture, carrierTown{t: f.Town, s: kept})
-	if _, _, _, err := f.restoreOriginal(g.stash, back); err != nil {
+	if err := guestReturn(f, g, back); err != nil {
 		return -1, fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, err)
 	}
-	_ = seatTownCarriers(townGuestReturn, carrierTown{t: f.Town, s: kept})
 	if campaign {
 		if back.member == nil {
 			f.Town.guest = f.Town.guest.previous
@@ -280,6 +303,19 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 		return 0, fmt.Sprintf("mission %d won - the party goes on to the town", in.n)
 	}
 	return 0, fmt.Sprintf("mission %d won - %s returns; the party goes on to the town", in.n, member.Name)
+}
+
+// guestReturn brings g's waiting party back through the one town LOAD of its
+// stash, with the records of back waiting above the town's own; of the chain
+// only the campaign's mod globals carry back, as its win left them.
+func guestReturn(f *FrontEnd, g, back *guestMission) error {
+	kept := &Snapshot{}
+	_ = seatTownCarriers(townCapture, carrierTown{t: f.Town, s: kept})
+	if _, _, _, err := f.restoreOriginal(g.stash, back); err != nil {
+		return err
+	}
+	_ = seatTownCarriers(townGuestReturn, carrierTown{t: f.Town, s: kept})
+	return nil
 }
 
 // chapterPlace is the campaign registry's answer to a won chapter mission:

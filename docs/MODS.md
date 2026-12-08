@@ -1094,7 +1094,7 @@ add a mission; see Campaign flow below.
 | `after` | guest rows only, required; the mission whose win starts this mission: a campaign mission whose successor is a town, or a guest mission of the active mods |
 | `guest` | the companion landing: a companion of the campaign (a town `AddHero` or a map handover) who plays it; his record joins where the campaign next meets him |
 | `chapter` | optional and ignored: an older row's return town; the join place follows from where the campaign meets `guest` |
-| `party` | instead of `guest`, `chapter` and `carry`: 1 to 8 members, an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...] }` (see Guest parties) |
+| `party` | instead of `guest`, `chapter` and `carry`: `"main"`, the main party (see below), or 1 to 8 members, an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...] }` (see Guest parties) |
 | `AutoGetMission` | campaign and replace rows only; the successor mission number; `-1` removes the automatic link |
 | `Payment` | campaign and replace rows only; optional payment to the main party on completion, 0..1000000 |
 | `gold` | optional, 0..1000000, default 0; the guest party's purse |
@@ -1263,6 +1263,14 @@ companion of the campaign refuses the mod; a companion the campaign meets
 nowhere after the mission loads with a warning, and his record joins nowhere.
 The main party needs nothing at run time: a campaign or replace row without
 `guest` or `party`, or with `party = "main"`, plays as the install's mission.
+A guest row (`after = N`) with `party = "main"` and no `gold` plays the main
+party as mission N's win left it, with the town's purse; no SAV waits. Its
+win carries the party home through the ordinary campaign carry (experience,
+items, deaths, purse) and the party arrives in the town N's win opens, which
+grants its companions, or goes on to the next link of the chain. A companion
+link after it plays the companion while the party waits as the main link left
+it; a main-party link after a companion link plays the party as the town of
+the chain holds it, the companion's record joined if that town grants him.
 The editor offers exactly these two landings; a `party` array of several
 members or with the hero is no longer offered there, and a row already
 written with one still loads and plays as before (no file is rewritten).

@@ -263,11 +263,23 @@ func (s *CampaignSession) recordWin(campaign Campaign, n int, party []mapload.Pa
 				skipped = " (the guest mission did not start: " + refused + ")"
 			}
 		}
-		arrival.arrive()
-		if !s.Town.restoredCampaign() {
-			arrival.welcome(offer.Mission)
-		}
+		s.enterTown(arrival, offer.Mission)
 		return 0, completed("your party carries over; the town takes it from here" + skipped)
 	}
 	return 0, completed(fmt.Sprintf("your party carries over; mission %d follows: choose its row", offer.Mission))
+}
+
+// enterTown is the party's arrival in the town of chapter after a win: the
+// offer, the economic arrival and the companions the chapter's town grants.
+// A won mod mission the main party played arrives here as the win before it
+// would have.
+func (s *CampaignSession) enterTown(arrival townArrival, chapter int) {
+	s.Offered = chapter
+	if s.Town.progress != nil {
+		s.Town.progress.firstMapPoint = true
+	}
+	arrival.arrive()
+	if !s.Town.restoredCampaign() {
+		arrival.welcome(chapter)
+	}
 }
