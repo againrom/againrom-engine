@@ -244,6 +244,8 @@ type InspectionScriptTarget struct {
 	// "": the message window opens it.
 	Page string
 	Uses []InspectionScriptUse
+	// Held are the document records a group value names: the units in it.
+	Held []int
 }
 
 // newRecordRow is one choice that creates a record from a parameter list: its

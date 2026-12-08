@@ -170,7 +170,10 @@ type builtDocument struct {
 	inputs  documentInputs
 	labels  map[uint32]string
 	globals []mod.Global
-	doc     ui.InspectionDocument
+	// dialogues are the workspace's dialogue files: the used-by lists follow
+	// the replies they hold.
+	dialogues map[string][]byte
+	doc       ui.InspectionDocument
 }
 
 // keptDocument is the map's document, built again only when something it
@@ -191,7 +194,11 @@ func (s *mapInspectionEdits) keptDocument(m *mapedit.Editor) (*ui.InspectionDocu
 	if w != nil {
 		labels = w.Labels
 	}
-	if k := s.built; k != nil && k.inputs == in && maps.Equal(k.labels, labels) && reflect.DeepEqual(k.globals, globals) {
+	var dialogues map[string][]byte
+	if w != nil {
+		dialogues = w.Dialogues
+	}
+	if k := s.built; k != nil && k.inputs == in && maps.Equal(k.labels, labels) && reflect.DeepEqual(k.globals, globals) && maps.EqualFunc(k.dialogues, dialogues, bytes.Equal) {
 		d := ownDocument(&k.doc)
 		if d.Script != nil {
 			x.messageTargets(d.Script.Targets, w, rowFor(m).messages)
@@ -201,7 +208,7 @@ func (s *mapInspectionEdits) keptDocument(m *mapedit.Editor) (*ui.InspectionDocu
 	s.built = nil
 	d, err := x.inspectModel(m, s.source, w)
 	if err == nil {
-		s.built = &builtDocument{inputs: in, labels: maps.Clone(labels), globals: slices.Clone(globals), doc: *ownDocument(d)}
+		s.built = &builtDocument{inputs: in, labels: maps.Clone(labels), globals: slices.Clone(globals), dialogues: maps.Clone(dialogues), doc: *ownDocument(d)}
 	}
 	return d, err
 }

@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"image"
 	"maps"
@@ -23,14 +24,18 @@ import (
 // b and c (11 and 12) in group 7 at 11,10 and 12,10, and d (13) at 25,25.
 // Its triggers show message 1: "Unit" when a is dead, "Group" by group 7,
 // "Far" when d is dead and "Both" comparing a's death with d's.
-func copyMapsMap(t *testing.T) []byte {
+func copyMapsMap(t *testing.T) []byte { return copyMapsMapWith(t, 13) }
+
+// copyMapsMapWith is copyMapsMap with d's script number far: 10 gives a and d
+// one number.
+func copyMapsMapWith(t *testing.T, far uint16) []byte {
 	t.Helper()
 	say := scriptNode{label: "say", opcode: 2, id: 1, values: []uint32{1}, tags: []uint32{mapload.ScriptInt}}
 	conditions := []scriptNode{
 		{label: "dead a", opcode: 5, id: 1, values: []uint32{10}, tags: []uint32{mapload.ScriptUnit}},
 		{label: "zero", opcode: mapload.ScriptConstant, id: 2, values: []uint32{0}, tags: []uint32{mapload.ScriptInt}},
 		{label: "group", opcode: 1, id: 3, values: []uint32{7}, tags: []uint32{mapload.ScriptGroup}},
-		{label: "dead d", opcode: 5, id: 4, values: []uint32{13}, tags: []uint32{mapload.ScriptUnit}},
+		{label: "dead d", opcode: 5, id: 4, values: []uint32{uint32(far)}, tags: []uint32{mapload.ScriptUnit}},
 	}
 	o := synth.ALMOptions{Width: 32, Height: 32, Type7Payload: goalScript([]scriptNode{say}, conditions, []goalTrigger{
 		{name: "Unit", left: 1, right: 2, actions: []uint32{1}},
@@ -41,7 +46,9 @@ func copyMapsMap(t *testing.T) []byte {
 	for i, c := range []image.Point{{10, 10}, {11, 10}, {12, 10}, {25, 25}} {
 		o.Units = append(o.Units, synth.ALMUnit{X: uint32(c.X)*256 + 128, Y: uint32(c.Y)*256 + 128, ClassID: 40, ClassSubID: 2, UnitID: uint16(10 + i)})
 	}
-	m, err := mapedit.New(built(t, o, nil, nil).Bytes())
+	m, err := mapedit.New(built(t, o, nil, func(b []byte, payload func(uint32) int) {
+		binary.LittleEndian.PutUint16(b[payload(6)+3*70+0x40:], far)
+	}).Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,10 +71,15 @@ type copyMaps struct {
 
 func newCopyMaps(t *testing.T) copyMaps {
 	t.Helper()
+	return newCopyMapsOf(t, copyMapsMap(t))
+}
+
+// newCopyMapsOf is newCopyMaps with raw as both maps.
+func newCopyMapsOf(t *testing.T, raw []byte) copyMaps {
+	t.Helper()
 	_, e := workspaceFixture(t)
 	e.SetWords(words.For(""))
 	e.Layout(1920, 1080)
-	raw := copyMapsMap(t)
 	var missions strings.Builder
 	for i := range 2 {
 		fmt.Fprintf(&missions, "[[mission]]\nkey='m%d'\nnumber=%d\nmap='map%d.alm'\nafter=%d\nparty=[{character='npc22'}]\n", i+1, 21+i, i+1, 20+i)

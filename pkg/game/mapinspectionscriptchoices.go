@@ -40,8 +40,16 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 			add(mapload.ScriptGroup, scriptprofile.PlayerGroupValue(n), -1, fmt.Sprintf(x.inspectionUTF8(x.word("editor.param.playergroup")), r.Label), "", 0)
 		}
 	}
+	held := map[uint32][]int{}
+	for i, r := range d.Records {
+		if r.Kind == ui.KindUnit {
+			g := m.Units[r.Index].GroupID
+			held[g] = append(held[g], i)
+		}
+	}
 	for _, g := range order {
 		add(mapload.ScriptGroup, g, -1, fmt.Sprintf(x.inspectionUTF8(x.word("editor.param.groupchoice")), g, groups[g]), "", groups[g])
+		out[mapload.ScriptGroup][len(out[mapload.ScriptGroup])-1].Held = held[g]
 	}
 	for i, r := range d.Records {
 		switch r.Kind {

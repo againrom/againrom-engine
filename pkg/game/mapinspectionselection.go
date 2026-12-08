@@ -27,6 +27,9 @@ type selectionClip struct {
 	records []clipRecord
 	origin  image.Point
 	patch   *mapedit.Patch
+	// table is the document of the source map, built when a trigger copy first
+	// asks for it.
+	table *ui.InspectionDocument
 }
 
 type clipRecord struct {

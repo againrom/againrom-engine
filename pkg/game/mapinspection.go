@@ -550,7 +550,11 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		x.inspectNodeTexts(d.Script, model)
 		d.Script.Labels = liveLabels(script, limits, labels)
 		d.Script.Targets = x.scriptTargets(d, m, script, limits, w, row.messages, heroes)
-		inspectScriptUses(d)
+		var dialogue func(string) (ui.DialogueData, error)
+		if w != nil {
+			dialogue = func(name string) (ui.DialogueData, error) { return readDialogue(w.Dialogues, name) }
+		}
+		inspectScriptUses(d, script, dialogue)
 		d.ScriptNotice = fmt.Sprintf("%d triggers / %d conditions / %d actions / %d registers", len(script.Triggers), len(script.Conditions), len(script.Actions), max(limits.Registers, limits.Variables))
 		if len(script.Triggers) == 0 {
 			d.ScriptNotice = "No authored triggers"

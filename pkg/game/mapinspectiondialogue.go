@@ -187,7 +187,12 @@ func (s *mapInspectionEdits) DialogueVoices() []string {
 
 // ReadDialogue is dialogue name; every node a reply names is kept as it stands.
 func (s *mapInspectionEdits) ReadDialogue(name string) (ui.DialogueData, error) {
-	b := s.dialogueHeld()[name]
+	return readDialogue(s.dialogueHeld(), name)
+}
+
+// readDialogue is dialogue name of the held dialogue files.
+func readDialogue(held map[string][]byte, name string) (ui.DialogueData, error) {
+	b := held[name]
 	if b == nil {
 		return ui.DialogueData{}, wordErr("editor.dialogue.err.missing", name)
 	}
