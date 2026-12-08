@@ -138,9 +138,9 @@ func TestModSpeakerOfACreatureTakesItsInfoPicture(t *testing.T) {
 	}
 }
 
-// The units the game itself cannot show stay refused with their reasons, and
-// so does a unit with no script number of its own; nothing is written. A unit
-// a record is bound to already is refused a second record.
+// The units the game itself cannot show stay refused with their reasons;
+// nothing is written. A unit with no script number is given one with its
+// record. A unit a record is bound to already is refused a second record.
 func TestModSpeakerOfAUnitStillRefusesWhatTheGameCannotShow(t *testing.T) {
 	_, s, _ := modSpeakerEditor(t)
 	remodel(t, s, []synth.ALMUnit{
@@ -149,14 +149,17 @@ func TestModSpeakerOfAUnitStillRefusesWhatTheGameCannotShow(t *testing.T) {
 		pickUnit(pickLadyCell, 4, 0, 0, 0),
 		pickUnit(pickGoblinCell, pickGoblinClass, 2, 0, 4),
 	})
-	if _, err := s.AddUnitSpeaker(speakerLady, ""); err == nil || !strings.Contains(err.Error(), "no script number") {
-		t.Fatalf("a unit with no number answered %v", err)
-	}
 	if _, err := s.AddUnitSpeaker(99, ""); err == nil {
 		t.Fatal("a unit that is not on the map was made a speaker")
 	}
 	if got := speakerWrote(s); got != "" {
 		t.Fatalf("a refusal wrote %q", got)
+	}
+	if _, err := s.AddUnitSpeaker(speakerLady, ""); err != nil {
+		t.Fatalf("a unit with no number answered %v", err)
+	}
+	if _, ok := s.boundSpeaker(speakerLady); !ok {
+		t.Fatal("the unit with no number was given no record of its own")
 	}
 	if _, err := s.AddUnitSpeaker(0, ""); err != nil {
 		t.Fatalf("the paladin, whom his own record shows, answered %v", err)

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 
 	"againrom/pkg/data"
+	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -136,10 +137,35 @@ func (s *mapInspectionEdits) speakerUnitID(unit int) (uint16, error) {
 	return id, nil
 }
 
+// speakerUnitNumber is the script number a record bound to placement unit
+// takes: the unit's own when it holds one alone, else the number a speaker
+// write gives it (renumber), which no other unit and no script target holds. A
+// unit sharing its number with a stock of its own is refused: renumbering it
+// would cut the stock from it.
+func (s *mapInspectionEdits) speakerUnitNumber(unit int) (id uint16, renumber bool, err error) {
+	if id, err = s.speakerUnitID(unit); err == nil {
+		return id, false, nil
+	}
+	m, mapErr := s.model.Map()
+	if mapErr != nil || unit < 0 || unit >= len(m.Units) {
+		return 0, false, err
+	}
+	if m.Units[unit].UnitID != 0 {
+		if _, stockErr := s.model.UnitStock(unit, true); stockErr != nil {
+			return 0, false, err
+		}
+	}
+	next := s.model.Clone()
+	if id, mapErr = next.NumberUnit(unit); mapErr != nil {
+		return 0, false, mapErr
+	}
+	return id, true, nil
+}
+
 // SpeakerBindRefusal says why a speaker record cannot be bound to placement
 // unit, nil when it can.
 func (s *mapInspectionEdits) SpeakerBindRefusal(unit int) error {
-	_, err := s.speakerUnitID(unit)
+	_, _, err := s.speakerUnitNumber(unit)
 	return err
 }
 
@@ -283,7 +309,7 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 	if _, err := encodeSaveLabel(name, x.speakerSelector()); err != nil {
 		return 0, x.inLanguage(wordErr("editor.speaker.err.undrawable", name))
 	}
-	unitID, err := s.speakerUnitID(unit)
+	unitID, renumber, err := s.speakerUnitNumber(unit)
 	if err != nil {
 		return 0, err
 	}
@@ -319,7 +345,7 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 	if _, err := mod.ReadSpeakers(m.id, m.dir, mod.SpeakersFile, src, speakerDraftFiles(s.workspace, rec.Picture, pic)); err != nil {
 		return 0, s.inspector.libraryRefusal(err)
 	}
-	_, err = s.changeWorkspace(func(w *editorWorkspaceState) error {
+	write := func(w *editorWorkspaceState) error {
 		if err := w.openProject(m); err != nil {
 			return err
 		}
@@ -332,7 +358,35 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 			return nil
 		}}, false, nil)
 		return err
-	})
+	}
+	if !renumber {
+		_, err = s.changeWorkspace(write)
+	} else {
+		// The unit's new number and the record that names it are one undo
+		// step: the record never binds a number the map does not hold.
+		oldMod := x.mod
+		_, err = s.change(func(m *mapedit.Editor) (bool, error) {
+			if _, err := m.NumberUnit(unit); err != nil {
+				return false, err
+			}
+			w, err := s.stage.workspace()
+			if err != nil {
+				return false, err
+			}
+			if err := write(w); err != nil {
+				return false, err
+			}
+			if !bytes.Equal(s.workspace.contextDraft(), w.contextDraft()) {
+				if err := s.draftModContext(w); err != nil {
+					return false, err
+				}
+			}
+			return true, nil
+		})
+		if err != nil {
+			x.setEditorMod(oldMod)
+		}
+	}
 	if err != nil {
 		return 0, err
 	}

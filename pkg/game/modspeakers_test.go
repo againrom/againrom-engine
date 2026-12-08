@@ -47,9 +47,19 @@ func modSpeakerEditor(t *testing.T) (*ui.MapEditor, *mapInspectionEdits, string)
 // mods folder parent.
 func modSpeakerEditorIn(t *testing.T, parent, id string) (*ui.MapEditor, *mapInspectionEdits, string) {
 	t.Helper()
-	e, s := speakerPickEditor(t)
+	return modSpeakerEditorOn(t, parent, id, speakerPickMap())
+}
+
+// modSpeakerEditorOn is modSpeakerEditorIn for the map m.
+func modSpeakerEditorOn(t *testing.T, parent, id string, m []byte) (*ui.MapEditor, *mapInspectionEdits, string) {
+	t.Helper()
+	e, s := speakerPickEditorOn(t, m)
+	view, err := s.model.Map()
+	if err != nil {
+		t.Fatal(err)
+	}
 	// The package checks need each unit in the map's one player slot.
-	for i := range 4 {
+	for i := range len(view.Units) {
 		if err := s.model.SetUnitField(i, "owner", 1); err != nil {
 			t.Fatal(err)
 		}
@@ -297,16 +307,16 @@ func TestModSpeakerBindingFollowsTheScriptNumber(t *testing.T) {
 	}
 }
 
-// A unit with script number 0 and a unit sharing its number are refused, with
-// a stated message, and nothing is written.
-func TestModSpeakerRefusesAUnitWithNoNumberOfItsOwn(t *testing.T) {
+// A unit with script number 0 and a unit sharing its number are bound a
+// record with a picture too: the write gives the unit a number of its own,
+// and no other unit answers the record.
+func TestModSpeakerNumbersAUnitWithNoNumberOfItsOwn(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		lady uint16
-		want string
 	}{
-		{"number 0", 0, "no script number"},
-		{"a shared number", 4, "more than one unit"},
+		{"number 0", 0},
+		{"a shared number", 4},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, s, dir := modSpeakerEditor(t)
@@ -316,17 +326,23 @@ func TestModSpeakerRefusesAUnitWithNoNumberOfItsOwn(t *testing.T) {
 				pickUnit(pickLadyCell, 4, 0, 0, c.lady),
 				pickUnit(pickGoblinCell, pickGoblinClass, 2, 0, 4),
 			})
-			refusal := s.SpeakerBindRefusal(speakerLady)
-			if refusal == nil || !strings.Contains(refusal.Error(), c.want) {
+			if refusal := s.SpeakerBindRefusal(speakerLady); refusal != nil {
 				t.Fatalf("SpeakerBindRefusal answered %v", refusal)
 			}
 			pngFile := filepath.Join(t.TempDir(), "face.png")
 			speakerPNG(t, pngFile, color.RGBA{A: 255})
-			if _, err := s.AddSpeaker(speakerLady, "Lady", pngFile); err == nil || !strings.Contains(err.Error(), c.want) {
+			id, err := s.AddSpeaker(speakerLady, "Lady", pngFile)
+			if err != nil {
 				t.Fatalf("AddSpeaker answered %v", err)
 			}
-			if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(mod.SpeakersFile))); !os.IsNotExist(err) {
-				t.Fatalf("the refusal left a speakers file: %v", err)
+			if got, ok := s.boundSpeaker(speakerLady); !ok || got != id {
+				t.Fatalf("the lady is bound to %d (%v), want %d", got, ok, id)
+			}
+			if _, err := s.SaveIntoMod(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(mod.SpeakersFile))); err != nil {
+				t.Fatalf("the write left no speakers file: %v", err)
 			}
 		})
 	}

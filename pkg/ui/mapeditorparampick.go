@@ -258,6 +258,12 @@ func (e *MapEditor) unitValueAt(p image.Point, target paramTarget) (pickedValue,
 							} else {
 								miss.addUnit, miss.add = r.Index, true
 							}
+						} else if why.Cause == SpeakerNoFit || why.Cause == SpeakerNotFirst {
+							// The unit could be its own speaker, but the map
+							// has no writable mod to hold the record.
+							if adder.SpeakerBindRefusal(r.Index) == nil {
+								miss.why = e.word("editor.speaker.why.nomod")
+							}
 						}
 					}
 				}

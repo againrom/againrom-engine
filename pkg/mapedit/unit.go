@@ -59,6 +59,17 @@ func (e *Editor) SetUnitField(i int, key string, v int64) error {
 // group id and every other byte stay the source's. A map whose next id would
 // pass 0xFFFF is refused: the u16 field has no next value (ALM-UNIT-048).
 func renumberUnit(e *Editor, w walk, rec []byte) error {
+	next, err := e.nextUnitID(w)
+	if err != nil {
+		return err
+	}
+	binary.LittleEndian.PutUint16(rec[alm.UnitID:], next)
+	return nil
+}
+
+// nextUnitID is the unit id one above the highest of the units w walks and of
+// the Target_Unit parameters of the script.
+func (e *Editor) nextUnitID(w walk) (uint16, error) {
 	highest := uint32(0)
 	for k := 0; k < w.n(); k++ {
 		at, _ := w.at(k)
@@ -66,14 +77,30 @@ func renumberUnit(e *Editor, w walk, rec []byte) error {
 	}
 	scripted, err := e.highestScriptUnit()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	highest = max(highest, scripted)
 	if highest >= 0xFFFF {
-		return fmt.Errorf("the highest unit id is already %d", highest)
+		return 0, fmt.Errorf("the highest unit id is already %d", highest)
 	}
-	binary.LittleEndian.PutUint16(rec[alm.UnitID:], uint16(highest+1))
-	return nil
+	return uint16(highest + 1), nil
+}
+
+// NumberUnit gives unit i a unit id no other unit and no script target holds,
+// as one edit, and answers it.
+func (e *Editor) NumberUnit(i int) (uint16, error) {
+	w, err := e.walkIndex(KindUnit, "number", i)
+	if err != nil {
+		return 0, err
+	}
+	next, err := e.nextUnitID(w)
+	if err != nil {
+		return 0, err
+	}
+	at, _ := w.at(i)
+	was := e.data[at+alm.UnitID : at+alm.UnitID+2]
+	e.apply(edit{replace(at+alm.UnitID, was, binary.LittleEndian.AppendUint16(nil, next))})
+	return next, nil
 }
 
 // Script parameter type code of a Target_Unit value, and the first value of the

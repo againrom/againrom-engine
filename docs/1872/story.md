@@ -35,7 +35,7 @@ speaker. A record that already holds a picture keeps it for where no figure of t
 | bound unit lookup | `speakerCast.unit` `pkg/game/speakerunits.go:115`, `newSpeakerUnits` (:64) | new: placements by unique script number, live entity by `MapUnitID` |
 | speaker record | `mod.ParseSpeakers` `pkg/mod/speakers.go:58`, `MergeSpeakers` (:170), `speakerLayer` `modspeakers.go:49` | picture optional when bound; `NPCFace.Unit` |
 | record writer | `writeSpeaker` `pkg/game/modspeakers.go:273` | no picture for make speaker (`AddUnitSpeaker` :215, `UnitSpeakerRecord` :228) |
-| unit number | `speakerUnitID` `modspeakers.go:120`, `boundSpeaker` (:149) | unchanged: 0 and shared numbers refused |
+| unit number | `speakerUnitID` `modspeakers.go:120`, `boundSpeaker` (:149) | `speakerUnitNumber` gives a unit with number 0 or a shared one a free number (`Editor.NumberUnit`), with its record in one undo step |
 | speaker pick, prompt | `unitValueAt` `pkg/ui/mapeditorparampick.go:226`, `speakerPromptStep` `mapeditorspeakeradd.go:69` | a shown unit is bindable; no picture question |
 | message, dialogue write | `commandWriteMessage` `pkg/ui/mapeditorcommandedits.go:167`, `commandWriteDialogue` (:217) | `unitSpeakers` (:388) resolves `speaker_unit` |
 

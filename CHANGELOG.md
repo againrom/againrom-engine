@@ -22,6 +22,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mod mission played after a win (after = N) can land the main party with party = "main"; the party plays it as the win left it and carries what it gains on to the town or the next mission, and the editor and its tools offer that choice.
 - [BASE] The map editor's MCP server replaces a text over a map's messages, trigger texts and dialogues and the mod's strings (with a dry run), renumbers a mod mission and lists the differences of two mods.
 - [BASE] A mod mission row names who plays it in one field, `party`: "main", "hero" (the main hero alone), one character key ("npc22") or a list of keys; the older `guest = N` still loads, and the map editor and its MCP tools now write `party` only.
+- [BASE] The map editor's speaker pick and Make speaker now bind a clicked unit that has no script number of its own, or shares one: the unit gets a free number and its own record in one undo step. On a map outside a writable mod the pick says that the map must belong to a mod you can write.
 
 ## 0.168.0
 

@@ -103,18 +103,11 @@ func TestEverySpeakerPlaceOffersTheOnePick(t *testing.T) {
 					messageClick(t, e, image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}, true)
 				}
 				click(pickLadyCell)
-				// Record 3 fits her, but a dialogue shows the paladin, the
-				// first unit it fits.
-				// The paladin is named by the one unit label.
-				m, _ := s.model.Map()
-				paladin := ""
-				for _, u := range m.AuthoredUnits {
-					if unitCell(u) == pickPaladinCell {
-						paladin = s.inspector.unitLabel(u, s.mission())
-					}
-				}
+				// Record 3 fits her, but a dialogue shows the paladin first;
+				// the map is outside a mod, so she cannot be her own speaker
+				// and the line says what to do.
 				enc := s.inspector.inspectionUTF8
-				why := fmt.Sprintf(enc(book.Text("editor.speaker.why.notfirst")), enc("3: speaker"), paladin)
+				why := enc(book.Text("editor.speaker.why.nomod"))
 				want := fmt.Sprintf(enc(book.Text("editor.speaker.why.card")), "1", why)
 				if got := strings.Join(strings.Fields(strings.Join(e.PopupLines(), " ")), " "); !strings.Contains(got, want) {
 					t.Fatalf("the refused woman does not name the cause %q:\n%s", want, trigLines(e))
