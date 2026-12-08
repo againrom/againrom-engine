@@ -57,7 +57,10 @@ func chainSecond(t *testing.T, f *FrontEnd, app *ui.App) [6]int32 {
 		t.Fatalf("the first link's win led to %v: %q", dest, line)
 	}
 	g := f.Town.guest
-	if g == nil || !g.playing(chainSecondNo) || g.member == nil || g.member.Carry == nil || g.member.Carry.SkillXP != gained {
+	// The won first link keeps the companion it landed, as she ended it, in
+	// the record before the link under way.
+	if g == nil || !g.playing(chainSecondNo) || g.member != nil || g.previous == nil || g.previous.member == nil ||
+		g.previous.member.Carry == nil || g.previous.member.Carry.SkillXP != gained {
 		t.Fatalf("after the first link the guest record is %+v", g)
 	}
 	if !bytes.Equal(g.stash, stash) || slices.ContainsFunc(f.Carried, func(p mapload.PartyMember) bool { return p.CompanionNPC == 0 }) {
@@ -193,7 +196,7 @@ func releaseMissionChainSAV(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	if !h.Town.guest.playing(chainSecondNo) || !bytes.Equal(h.Town.guest.stash, g.Town.guest.stash) ||
-		len(h.Town.guest.rest) != 1 || h.Town.guest.member == nil || len(h.Town.guest.links()) != 2 {
+		len(h.Town.guest.rest) != 1 || len(h.Town.guest.waiting()) != 1 || len(h.Town.guest.links()) != 2 {
 		t.Fatal("the cold LOAD lost the chain")
 	}
 	if _, _, err := h.LiveCompleteCampaign(); err != nil {

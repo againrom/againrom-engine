@@ -171,8 +171,9 @@ func winRouteGuest(g *guestMission, numbers []int) string {
 	if g.stash != nil {
 		out += fmt.Sprintf(" stash %d bytes", len(g.stash))
 	}
-	if g.member != nil {
-		out += " member " + g.member.ID
+	// A won link's companion waits in the record before the link under way.
+	for _, m := range g.waiting() {
+		out += " member " + m.ID
 	}
 	for _, n := range numbers {
 		out += fmt.Sprintf(" %d:%t/%d", n, g.playing(n), g.returnMission(n))
@@ -480,14 +481,14 @@ var winRouteBaseRecord = []string{
 	"win 25: dest 3 opener true line \"mission 25 won - the guest party goes on to mission 27\"",
 	"win 25: offered 0 gold 0 open true chapter 30",
 	"win 25: party [npc:22/PC_Companion/npc22/herotrue] aa1123dbf2d90d54",
-	"win 25: guest record 47f764ec0b503746 stash 3719 bytes member npc:22 20:false/20 25:false/20 27:true/20/entry[npc:22/PC_Companion/npc22/herotrue] aa1123dbf2d90d54+0 30:false/30",
+	"win 25: guest record 706e7dad06f0ad18 stash 3719 bytes member npc:22 20:false/20 25:false/20 27:true/20/entry[npc:22/PC_Companion/npc22/herotrue] aa1123dbf2d90d54+0 30:false/30",
 	"win 25: stash sav d007a0fe8527f7ae343286bb",
 	"win 25: world map return 0",
-	"win 25: sav c954a7df83d41d6256bc66c5",
+	"win 25: sav 7ddeaf8ff3ea2a9374d78e18",
 	"win 25: load town true opener false",
 	"win 25 loaded: offered 0 gold 0 open true chapter 30",
 	"win 25 loaded: party [npc:22/PC_Companion/npc22/herotrue] aa1123dbf2d90d54",
-	"win 25 loaded: guest record 47f764ec0b503746 stash 3719 bytes member npc:22 20:false/20 25:false/20 27:true/20/entry[npc:22/PC_Companion/npc22/herotrue] aa1123dbf2d90d54+0 30:false/30",
+	"win 25 loaded: guest record 706e7dad06f0ad18 stash 3719 bytes member npc:22 20:false/20 25:false/20 27:true/20/entry[npc:22/PC_Companion/npc22/herotrue] aa1123dbf2d90d54+0 30:false/30",
 	"win 25 loaded: stash sav d007a0fe8527f7ae343286bb",
 	"win 27: dest 4 opener false line \"mission 27 won - PC_Companion returns; the party goes on to the town\"",
 	"win 27: offered 30 gold 150 open true chapter 30",
