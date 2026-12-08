@@ -17,6 +17,8 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+## 0.168.0
+
 ### For players
 
 - [ROM1] In the tavern, a speaker whose mission you accepted can still be talked to until you leave, and is gone the next time you enter, as in the original.
