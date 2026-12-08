@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"againrom/internal/firstgame"
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
@@ -26,6 +27,8 @@ const (
 	guestModID     = "reniesta"
 	guestMissionNo = 25
 	guestCompanion = 22
+	brianNPC       = 25
+	brianMapNo     = 40
 )
 
 // guestMods copies the fixture mods ids into a fresh mods folder and assembles
@@ -541,4 +544,107 @@ func withoutGuestRecord(saved []byte) ([]byte, error) {
 		return nil, err
 	}
 	return sav.EncodeDocumentData(doc)
+}
+
+// brianMission replaces the fixture mod's mission row in dir with a row that
+// lands Brian, the companion of npc 25, alone after mission 20.
+func brianMission(t *testing.T, dir string) {
+	t.Helper()
+	row := "[[mission]]\nkey = \"prologue\"\nnumber = 25\nmap = \"maps/{lang}/m10.alm\"\n" +
+		"title = \"prologue.title\"\nbriefing = \"prologue.briefing\"\nafter = 20\nguest = 25\ngold = 0\ncarry = \"join\"\n"
+	if err := os.WriteFile(filepath.Join(dir, guestModID, "data", "missions.toml"), []byte(row), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// brianOnMap40 takes the campaign on from mission 20's win through the towns
+// to mission 40, opens it, and returns what the map hands to the party as
+// Brian: his entity, and whether the player owns him once the map's script
+// has run.
+func brianOnMap40(t *testing.T, f *FrontEnd, app *ui.App) (sim.Entity, bool) {
+	t.Helper()
+	for _, n := range f.Campaign.Value().Main {
+		if n > 20 && n < brianMapNo {
+			f.addChapterCompanions(n)
+			f.Town.Won(n)
+		}
+	}
+	if err := app.OpenMission(f.MissionOpener(brianMapNo)); err != nil {
+		t.Fatal(err)
+	}
+	live := f.live
+	var brian *sim.Entity
+	for _, e := range live.world.Entities() {
+		e := e
+		if live.missionPartyMember(e.ID) == nil && e.Alive() && sim.InPersistBand(e.TypeID) && e.Owner != sim.SelfSlot {
+			brian = &e
+		}
+	}
+	if brian == nil {
+		t.Fatal("map 40 places no Brian")
+	}
+	id := brian.ID
+	// The map's script hands him over when the party's nearest unit stands
+	// within a few cells of him.
+	if err := live.world.HeadlessPlace(live.mission.ids[0], brian.X-1, brian.Y); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 600; i++ {
+		live.tick()
+		if e, _ := live.entity(id); e.Owner == sim.SelfSlot {
+			return e, true
+		}
+	}
+	e, _ := live.entity(id)
+	return e, false
+}
+
+// TestReleaseModMissionCompanionBrianJoinsMap40FromHisRecord proves, on the
+// lawful install, that a mod mission which lands Brian before mission 40 hands
+// the map the Brian he ended it as: with a quest document he carried out of
+// his own mission, the Brian mission 40 hands to the party holds it, and the
+// campaign without the mod hands over the installed Brian without it.
+func TestReleaseModMissionCompanionBrianJoinsMap40FromHisRecord(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	dir := guestMods(t, guestModID)
+	brianMission(t, dir)
+	quest := func(f *FrontEnd, id sim.EntityID) bool {
+		items, _ := f.live.world.CarriedItems(id)
+		return slices.ContainsFunc(items, func(i sim.ItemInstance) bool { return i.Code == uint16(data.QuestDocumentCode) })
+	}
+
+	// Control: the campaign without the mod hands over the installed Brian.
+	plain := guestFront(t, dir)
+	papp, _ := guestRoute(t, plain, []int{0, 0, 0})
+	installed, handed := brianOnMap40(t, plain, papp)
+	if !handed || quest(plain, installed.ID) {
+		t.Fatalf("the installed Brian: handed %v, holds the document %v", handed, quest(plain, installed.ID))
+	}
+
+	// The mod's route: Brian plays mission 25 alone and ends it with the document.
+	f := guestFront(t, dir, guestModID)
+	app, next := guestRoute(t, f, []int{0, 0, 0})
+	if next != guestMissionNo || f.Town.guest == nil {
+		t.Fatalf("mission 20's win answered %d", next)
+	}
+	if err := app.OpenMission(f.MissionOpener(guestMissionNo)); err != nil {
+		t.Fatal(err)
+	}
+	party := f.LiveParty()
+	if len(party) != 1 || party[0].CompanionNPC != brianNPC {
+		t.Fatalf("the mission opened with %v, want Brian alone", party)
+	}
+	if !f.live.world.CheatAddItem(f.live.mission.ids[0], sim.StackItem(sim.PlainItem(uint16(data.QuestDocumentCode)), 1)) {
+		t.Fatal("Brian's loot was refused")
+	}
+	if _, _, err := f.LiveCompleteCampaign(); err != nil {
+		t.Fatal(err)
+	}
+	if f.Town.guest == nil || f.Town.guest.member == nil {
+		t.Fatal("Brian's record does not wait after his win")
+	}
+	met, handed := brianOnMap40(t, f, app)
+	if !handed || !quest(f, met.ID) {
+		t.Fatalf("map 40: Brian handed %v, holds the document %v: he is the installed one, not the one who ended his mission", handed, quest(f, met.ID))
+	}
 }
