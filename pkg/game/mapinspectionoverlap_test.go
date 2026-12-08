@@ -221,10 +221,10 @@ func TestMapEditorGroupMoveJudgesTheSettledEdit(t *testing.T) {
 	}
 
 	// Moved by 5,10, structure 1 lands on structure 2, outside the group;
-	// structure 0 is placed.
+	// the set is refused whole and structure 0 stays.
 	r, err = s.MoveRecords(pair, image.Pt(5, 10))
 	want := "structure 1: footprint 18,20 3x2 overlaps another object (structure 2)"
-	if err != nil || r.Doc == nil || len(r.Refusals) != 1 || r.Refusals[0] != want || !strings.Contains(r.Note, "Moved 1 of 2") {
+	if err != nil || r.Doc != nil || len(r.Refusals) != 1 || r.Refusals[0] != want || !strings.Contains(r.Note, "Moved 0 of 2") {
 		t.Fatalf("the pair moved by 5,10: %v, %+v; want %q", err, r, want)
 	}
 	// Structure 1 at 13,10 moved by 7,10 lands on structure 2.

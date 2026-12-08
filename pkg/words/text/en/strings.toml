@@ -1301,6 +1301,8 @@
 "editor.selection.unit" = "unit %d"
 "editor.selection.structure" = "structure %d"
 "editor.selection.sack" = "sack %d"
+"editor.selection.enchantment" = "spell record %d"
+"editor.selection.scenery" = "scenery cell %d"
 "editor.selection.outside" = "%s: cell %d,%d is outside the map"
 "editor.selection.closed" = "%s: cell %d,%d is closed (%s)"
 "editor.placement.outside" = "structure footprint %d,%d %dx%d leaves the map"

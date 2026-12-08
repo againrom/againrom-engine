@@ -70,6 +70,10 @@ func (s *mapInspectionEdits) recordName(ref ui.RecordRef) string {
 		return fmt.Sprintf(s.inspector.word("editor.selection.unit"), ref.Index)
 	case ui.KindStructure:
 		return fmt.Sprintf(s.inspector.word("editor.selection.structure"), ref.Index)
+	case ui.KindEnchantment:
+		return fmt.Sprintf(s.inspector.word("editor.selection.enchantment"), ref.Index)
+	case ui.KindScenery:
+		return fmt.Sprintf(s.inspector.word("editor.selection.scenery"), ref.Index)
 	}
 	return fmt.Sprintf(s.inspector.word("editor.selection.sack"), ref.Index)
 }
@@ -196,7 +200,7 @@ func (s *mapInspectionEdits) placeGroup(m *mapedit.Editor, items []groupPlacemen
 		feet := s.inspector.feet(after)
 		group := map[placedRecord]bool{}
 		for n, it := range items {
-			if i, ok := placed[n]; ok {
+			if i, ok := placed[n]; ok && admissionFor(m, it.ref.Kind, admitGroup).footprint {
 				group[placedRecord{it.kind, i}] = true
 			}
 		}
@@ -260,8 +264,7 @@ func (s *mapInspectionEdits) armWords(a mapload.GroundArm) []string {
 	return out
 }
 
-// MoveRecords moves every record by offset cells, each keeping its fraction
-// within the cell, as one edit.
+// MoveRecords moves every record by offset cells, or none.
 func (s *mapInspectionEdits) MoveRecords(refs []ui.RecordRef, offset image.Point) (_ ui.SelectionEdit, said error) {
 	defer s.worded(&said)
 	if offset == (image.Point{}) || len(refs) == 0 {
@@ -271,7 +274,75 @@ func (s *mapInspectionEdits) MoveRecords(refs []ui.RecordRef, offset image.Point
 	if err != nil {
 		return ui.SelectionEdit{}, err
 	}
-	return s.groupEdit(items, s.inspector.word("editor.selection.moved"), nil, refs)
+	return s.moveSet(nil, items, nil, refs)
+}
+
+// moveSet is the one check of a record move: all or nothing.
+func (s *mapInspectionEdits) moveSet(first func(*mapedit.Editor) (bool, error), items []groupPlacement, extra func(*mapedit.Editor) []string, keep []ui.RecordRef) (ui.SelectionEdit, error) {
+	for _, it := range items {
+		if !s.row().moves.has(it.ref.Kind) {
+			return ui.SelectionEdit{}, s.refuse()
+		}
+	}
+	return s.groupEditOn(first, items, s.inspector.word("editor.selection.moved"), extra, keep, true)
+}
+
+// recordCell is the cell record ref stands on.
+func (s *mapInspectionEdits) recordCell(ref ui.RecordRef) (image.Point, error) {
+	switch ref.Kind {
+	case ui.KindScenery:
+		box, err := s.sceneryCell(ref.Index)
+		return box.Min, err
+	case ui.KindEnchantment:
+		x, err := s.model.FieldValue(mapedit.KindEnchantment, ref.Index, mapedit.CellTriggerX.Key())
+		if err != nil {
+			return image.Point{}, err
+		}
+		y, err := s.model.FieldValue(mapedit.KindEnchantment, ref.Index, mapedit.CellTriggerY.Key())
+		return image.Pt(int(x), int(y)), err
+	}
+	k, err := selectionKind(ref.Kind)
+	if err != nil {
+		return image.Point{}, err
+	}
+	x, y, err := s.model.Position(k, ref.Index)
+	return image.Pt(int(x>>8), int(y>>8)), err
+}
+
+// movePlacement is the placement of ref onto cell.
+func (s *mapInspectionEdits) movePlacement(ref ui.RecordRef, cell image.Point, feet recordFeet) (groupPlacement, error) {
+	from, err := s.recordCell(ref)
+	if err != nil {
+		return groupPlacement{}, err
+	}
+	index := ref.Index
+	one := image.Rectangle{Min: cell, Max: cell.Add(image.Pt(1, 1))}
+	switch ref.Kind {
+	case ui.KindScenery:
+		return groupPlacement{ref: ref, cell: cell, foot: one, apply: func(*mapedit.Editor) (int, error) {
+			_, err := s.moveScenery(index, cell)
+			return index, err
+		}}, nil
+	case ui.KindEnchantment:
+		return groupPlacement{ref: ref, kind: mapedit.KindEnchantment, cell: cell, foot: one, apply: func(*mapedit.Editor) (int, error) {
+			_, err := s.SetFields(ui.KindEnchantment, index, []ui.InspectionFieldValue{
+				{Key: mapedit.CellTriggerX.Key(), Value: int64(cell.X)}, {Key: mapedit.CellTriggerY.Key(), Value: int64(cell.Y)},
+			})
+			return index, err
+		}}, nil
+	}
+	k, err := selectionKind(ref.Kind)
+	if err != nil {
+		return groupPlacement{}, err
+	}
+	x, y, err := s.model.Position(k, index)
+	if err != nil {
+		return groupPlacement{}, err
+	}
+	return groupPlacement{ref: ref, kind: k, cell: cell, foot: groupFoot(feet, k, index, from, cell), apply: func(m *mapedit.Editor) (int, error) {
+		nx, ny := placeWords(m, cell, x, y)
+		return index, m.Move(k, index, nx, ny)
+	}}, nil
 }
 
 // moveItems are the placements that move every record by offset cells, each
@@ -284,21 +355,15 @@ func (s *mapInspectionEdits) moveItems(refs []ui.RecordRef, offset image.Point) 
 	}
 	feet := s.inspector.feet(view)
 	for _, ref := range refs {
-		k, err := selectionKind(ref.Kind)
+		from, err := s.recordCell(ref)
 		if err != nil {
 			return nil, err
 		}
-		x, y, err := s.model.Position(k, ref.Index)
+		it, err := s.movePlacement(ref, from.Add(offset), feet)
 		if err != nil {
 			return nil, err
 		}
-		index := ref.Index
-		from := image.Pt(int(x>>8), int(y>>8))
-		cell := from.Add(offset)
-		items = append(items, groupPlacement{ref: ref, kind: k, cell: cell, foot: groupFoot(feet, k, index, from, cell), apply: func(m *mapedit.Editor) (int, error) {
-			nx, ny := placeWords(m, cell, x, y)
-			return index, m.Move(k, index, nx, ny)
-		}})
+		items = append(items, it)
 	}
 	return items, nil
 }
@@ -379,7 +444,7 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 			out = append(out, fmt.Sprintf(s.inspector.word("editor.selection.regrouped"), n))
 		}
 		return out
-	}, nil)
+	}, nil, false)
 }
 
 // pasteGroups maps each non-zero group id the clip's units hold to a fresh
@@ -462,20 +527,15 @@ func (s *mapInspectionEdits) pasteOwner(m *mapedit.Editor, source *mapedit.Edito
 	return nil
 }
 
-// groupEdit runs placeGroup as one edit and words its outcome in format.
-// extra adds note parts read off the edited model; keep, when nothing
-// changed, is the group the window keeps.
-func (s *mapInspectionEdits) groupEdit(items []groupPlacement, format string, extra func(*mapedit.Editor) []string, keep []ui.RecordRef) (ui.SelectionEdit, error) {
-	return s.groupEditOn(nil, items, format, extra, keep)
-}
-
-// groupEditOn is groupEdit after first, when it is not nil, has written the
-// map; first and the placements are one edit.
-func (s *mapInspectionEdits) groupEditOn(first func(*mapedit.Editor) (bool, error), items []groupPlacement, format string, extra func(*mapedit.Editor) []string, keep []ui.RecordRef) (ui.SelectionEdit, error) {
+// groupEditOn runs placeGroup as one edit after first, when it is not nil,
+// has written the map, and words its outcome in format. keep, when nothing
+// changed, is the group the window keeps. A whole group is all or nothing.
+func (s *mapInspectionEdits) groupEditOn(first func(*mapedit.Editor) (bool, error), items []groupPlacement, format string, extra func(*mapedit.Editor) []string, keep []ui.RecordRef, whole bool) (ui.SelectionEdit, error) {
 	var placed []ui.RecordRef
 	var refusals, more []string
 	var refused []ui.SelectionRefusal
 	d, err := s.setEdit(func(m *mapedit.Editor) (bool, error) {
+		mark := m.Mark()
 		wrote := false
 		if first != nil {
 			var err error
@@ -485,6 +545,13 @@ func (s *mapInspectionEdits) groupEditOn(first func(*mapedit.Editor) (bool, erro
 		}
 		var err error
 		placed, refusals, refused, err = s.placeGroup(m, items)
+		if err == nil && whole && len(refused) > 0 {
+			for m.Mark() > mark {
+				m.Undo()
+			}
+			placed, more = nil, nil
+			return false, nil
+		}
 		if err == nil && extra != nil {
 			more = extra(m)
 		}

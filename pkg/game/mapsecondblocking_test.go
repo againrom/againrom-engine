@@ -85,7 +85,11 @@ func TestSecondMapBlockingRefusesTheEdgeRing(t *testing.T) {
 		"move into the ring": func() error { _, err := host.Move(ui.KindScenery, inner, image.Pt(3, 3)); return err },
 		"delete in the ring": func() error { _, err := host.Delete(ui.KindScenery, ring); return err },
 	} {
-		if err := do(); err == nil || err.Error() != line {
+		want := line
+		if strings.HasPrefix(name, "move") {
+			want = fmt.Sprintf(x.word("editor.selection.refused"), host.recordName(ui.RecordRef{Kind: ui.KindScenery, Index: map[bool]int{true: ring, false: inner}[name == "move from the ring"]}), line)
+		}
+		if err := do(); err == nil || err.Error() != want {
 			t.Fatalf("%s: not refused with the ring line: %v", name, err)
 		}
 	}

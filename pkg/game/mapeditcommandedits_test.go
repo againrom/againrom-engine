@@ -451,18 +451,20 @@ func TestMapEditorCommandEditsMatchTheWindowRoutes(t *testing.T) {
 	}
 }
 
-// A move that takes some records into the border ring moves the rest and
-// lists the refused ones in the change report, as the window's drag does; a
-// move that takes every record past the edge changes nothing.
+// A move that takes some records into the border ring moves none and lists
+// the refused ones.
 func TestMapEditorMoveRecordsPastTheEdgeReportsRefusals(t *testing.T) {
 	e := groupEditor(t, groupMap(t, 2))
 	_, must := editorMCP(t, e)
+	before, undo := editorState(e), e.Document().Edits.CanUndo()
 	r := commandReport(t, must("move_records", map[string]any{"records": refArgs(groupRefs...), "dx": -7, "dy": 0}))
 	refusals, _ := r["refusals"].([]any)
-	if r["changed"] != true || r["note"] != "Moved 1 of 4" || len(refusals) != 3 {
-		t.Fatalf("the partial move reports %v", r)
+	if r["changed"] == true || r["note"] != "Moved 0 of 4" || len(refusals) != 3 {
+		t.Fatalf("the refused set move reports %v", r)
 	}
-	before, undo := editorState(e), e.Document().Edits.CanUndo()
+	if !bytes.Equal(editorState(e), before) || e.Document().Edits.CanUndo() != undo {
+		t.Fatal("a refused set move changed the map or the history")
+	}
 	r = commandReport(t, must("move_records", map[string]any{"records": refArgs(groupRefs[0]), "dx": 0, "dy": -40}))
 	if r["changed"] == true || len(r["refusals"].([]any)) != 1 {
 		t.Fatalf("the move of one record off the map reports %v", r)

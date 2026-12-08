@@ -1213,6 +1213,8 @@
 "editor.selection.unit" = "юнит %d"
 "editor.selection.structure" = "постройка %d"
 "editor.selection.sack" = "мешок %d"
+"editor.selection.enchantment" = "запись заклинания %d"
+"editor.selection.scenery" = "клетка декора %d"
 "editor.selection.outside" = "%s: клетка %d,%d вне карты"
 "editor.selection.closed" = "%s: клетка %d,%d непроходима (%s)"
 "editor.placement.outside" = "контур постройки %d,%d %dx%d выходит за край карты"

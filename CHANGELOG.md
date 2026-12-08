@@ -26,6 +26,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor's copy_mod_maps tool reads the other mod as diff_mods does: a mission row naming a text key reads it through that mod's strings, and a number-named map with no row replaces that mission by its file name.
 - [BASE] The map editor's copy between maps takes a trigger's units, groups and structures from the same table as the used-by list: a unit with number 0 or a number shared by several records is no longer copied with it. The used-by list now also shows a trigger for the dialogue reply nodes it starts.
 - [BASE] The map editor's copy_mod_maps and the window's copy of maps from another mod now ask before replacing a speaker picture the mod already holds with different bytes, as every picture import does; the MCP tool takes replace true to answer yes.
+- [BASE] Moving records in the map editor follows one rule: a move of several records moves all of them or none and names each record that fails with its reason; a single record is judged the same way, so its refusal now names the record and the cell, and it now respects closed cells. MCP move_records now moves enchantments and scenery too.
 
 ## 0.168.0
 

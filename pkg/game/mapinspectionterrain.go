@@ -76,7 +76,7 @@ func (s *mapInspectionEdits) MoveArea(refs []ui.RecordRef, box image.Rectangle, 
 	objects := func(m *mapedit.Editor) (bool, error) {
 		return m.PastePatch(p, mapedit.Cell{X: span.Min.X, Y: span.Min.Y})
 	}
-	return s.groupEditOn(objects, items, s.inspector.word("editor.selection.moved"), func(*mapedit.Editor) []string {
+	return s.moveSet(objects, items, func(*mapedit.Editor) []string {
 		if moved == 0 {
 			return nil
 		}

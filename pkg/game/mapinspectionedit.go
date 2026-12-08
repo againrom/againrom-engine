@@ -339,42 +339,36 @@ func placeWords(m *mapedit.Editor, cell image.Point, x, y uint32) (uint32, uint3
 	return cellWords(cell, x, y)
 }
 
-// Move moves the record onto cell, keeping its fraction within the cell, as
-// one edit. A Scenery record, a map object, moves as moveScenery moves it.
+// Move moves the record onto cell as a set of one; a record left on its own
+// cell is not judged.
 func (s *mapInspectionEdits) Move(kind ui.RecordKind, index int, cell image.Point) (_ *ui.InspectionDocument, said error) {
-	if !s.row().moves.has(kind) {
-		return nil, s.refuse()
-	}
 	defer s.worded(&said)
-	if kind == ui.KindEnchantment {
-		return s.SetFields(kind, index, []ui.InspectionFieldValue{
-			{Key: mapedit.CellTriggerX.Key(), Value: int64(cell.X)}, {Key: mapedit.CellTriggerY.Key(), Value: int64(cell.Y)},
-		})
+	ref := ui.RecordRef{Kind: kind, Index: index}
+	if k, err := selectionKind(kind); err == nil {
+		x, y, err := s.model.Position(k, index)
+		if err != nil {
+			return nil, err
+		}
+		if nx, ny := placeWords(s.model, cell, x, y); x == nx && y == ny {
+			return nil, nil
+		}
 	}
-	if kind == ui.KindScenery {
-		return s.moveScenery(index, cell)
-	}
-	k, err := editKind(kind)
+	view, err := s.model.Map()
 	if err != nil {
 		return nil, err
 	}
-	return s.change(func(m *mapedit.Editor) (bool, error) {
-		x, y, err := m.Position(k, index)
-		if err != nil {
-			return false, err
-		}
-		nx, ny := placeWords(m, cell, x, y)
-		if x == nx && y == ny {
-			return false, nil // a record left on its own cell, even one in the border ring
-		}
-		if err := s.admitCell(m, cell, wordRef("editor.cell.destination"), kind, admitMove); err != nil {
-			return false, err
-		}
-		if err := m.Move(k, index, nx, ny); err != nil {
-			return false, err
-		}
-		return true, s.checkPlacement(admissionFor(m, kind, admitMove), k, m, index, image.Rectangle{})
-	})
+	it, err := s.movePlacement(ref, cell, s.inspector.feet(view))
+	if err != nil {
+		return nil, err
+	}
+	r, err := s.moveSet(nil, []groupPlacement{it}, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	if len(r.Refusals) > 0 {
+		return nil, errors.New(strings.Join(r.Refusals, "; "))
+	}
+	return r.Doc, nil
 }
 
 // Clone copies the record onto cell, keeping the source's fraction within
