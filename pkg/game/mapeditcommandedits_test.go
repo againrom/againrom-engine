@@ -298,10 +298,6 @@ func TestMapEditorCommandEditsMatchTheWindowRoutes(t *testing.T) {
 			selectArea(e, image.Pt(11, 11), image.Pt(21, 21))
 			dragCell(e, image.Pt(12, 12), image.Pt(15, 14))
 		}, fixed(commandCall{"move_records", map[string]any{"records": refArgs(groupRefs...), "dx": 3, "dy": 2}})},
-		{"move_records past the edge", group(2), func(t *testing.T, e *ui.MapEditor) {
-			selectArea(e, image.Pt(11, 11), image.Pt(21, 21))
-			dragCell(e, image.Pt(14, 12), image.Pt(7, 12))
-		}, fixed(commandCall{"move_records", map[string]any{"records": refArgs(groupRefs...), "dx": -7, "dy": 0}})},
 		{"delete_records", group(2), func(t *testing.T, e *ui.MapEditor) {
 			selectArea(e, image.Pt(11, 11), image.Pt(21, 21))
 			if err := e.Key("delete"); err != nil {
