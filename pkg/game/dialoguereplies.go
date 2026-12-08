@@ -100,12 +100,16 @@ func (mw *mapWorld) openDialogueFile(file mod.Dialogue, idx int) bool {
 	m.dialogue = &interactiveDialogue{file: file, node: file.Nodes[0].ID, done: map[[2]int]bool{}}
 	m.dialogueAudience = mw.eventAudience(idx)
 	m.tips, m.portrait = 0, false
-	for _, n := range file.Nodes {
-		m.portrait = m.portrait || n.Speaks
-	}
 	mw.view.SetDialogue(mw.nodePage())
 	return true
 }
+
+// dialogueNodePortrait reports that an interactive dialogue node is drawn with
+// the portrait pane: only a node that names a speaker has a face to show, so a
+// node with none takes the no-portrait layout whatever the other nodes of its
+// file do. The game's page and the editor's preview box both ask it, and the
+// original-format message files keep their own file-wide rule.
+func dialogueNodePortrait(speaks bool) bool { return speaks }
 
 // nodePage is the push for the dialogue's current node: its words and the
 // replies it offers. A once reply already chosen is not offered; a reply whose
@@ -122,7 +126,7 @@ func (mw *mapWorld) nodePage() ui.Dialogue {
 		lang = l.Code
 	}
 	aud := m.dialogueAudience
-	shown := ui.Dialogue{Text: EncodeModText(node.TextFor(lang, aud.HeroFemale, aud.HeroMage), selector), Portrait: m.portrait, Speaks: node.Speaks}
+	shown := ui.Dialogue{Text: EncodeModText(node.TextFor(lang, aud.HeroFemale, aud.HeroMage), selector), Portrait: dialogueNodePortrait(node.Speaks), Speaks: node.Speaks}
 	if node.Speaks {
 		shown.Face, shown.FaceWindow = m.speakerFace(node.Speaker)
 	}

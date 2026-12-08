@@ -463,7 +463,7 @@ func (s *mapInspectionEdits) dialogueFit(name string, d ui.DialogueData) error {
 		stored, _ = s.ReadDialogue(name)
 	}
 	boxOf := func(data ui.DialogueData, n ui.DialogueNodeData) ui.MessageBox {
-		box := ui.MessageBox{Portrait: slices.ContainsFunc(data.Nodes, func(n ui.DialogueNodeData) bool { return n.Speaks })}
+		box := ui.MessageBox{Portrait: dialogueNodePortrait(n.Speaks)}
 		if len(n.Replies) > 0 {
 			for _, r := range n.Replies {
 				box.Replies = append(box.Replies, s.inspector.inspectionUTF8(r.Text[lang]))

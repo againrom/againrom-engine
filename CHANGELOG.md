@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Wide units entering event cells fire only the cells up to the first held one, weapon hits on units with negative maximum health now cost or give experience as in the original, and the English death sack no longer merges into a sack of 1024 or more items.
 - [ROM2] Loading an original save no longer fails when its saved selection holds a unit that no longer exists or its difficulty word is not 1 to 3; the game drops the selection entry and plays at Normal.
 - [ROM2] Kill experience at some Mind values is one point lower than before, as in the original (for example 6 instead of 7 at Mind 10 for a 12-point award).
+- [BASE] An interactive mod dialogue node with no speaker no longer draws the empty portrait pane; its text uses the full width.
 
 ### For map makers and modders
 
