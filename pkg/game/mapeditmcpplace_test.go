@@ -174,3 +174,73 @@ func TestPlaceMissionKeepsTheMovedMissionsDialogues(t *testing.T) {
 		})
 	}
 }
+
+// A language map (maps/{lang}/x.alm, one file per language) becomes a guest or
+// a replacement through place_mission, add_map_to_mod and the Missions page's
+// make button; the saved row keeps the {lang} path and the game's mod reader
+// resolves it to each language's file. A refused number leaves the edit as it
+// was.
+func TestLanguageMapBecomesAMissionTheReaderResolves(t *testing.T) {
+	const pattern = "maps/{lang}/detour.alm"
+	routes := map[string]func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result){
+		"place guest": func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result) {
+			must("place_mission", map[string]any{"mission": pattern, "kind": "guest", "after": 20})
+		},
+		"place replace": func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result) {
+			must("place_mission", map[string]any{"mission": pattern, "kind": "replace", "number": 20})
+		},
+		"add guest": func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result) {
+			must("add_map_to_mod", map[string]any{"path": pattern, "kind": "guest"})
+		},
+		"add replace": func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result) {
+			must("add_map_to_mod", map[string]any{"path": pattern, "kind": "replace", "number": 20})
+		},
+		"make button": func(t *testing.T, e *ui.MapEditor, s *mapInspectionEdits, must func(string, any) editormcp.Result) {
+			if _, err := s.SetWorkspaceField("package", "makemission", pattern); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for name, route := range routes {
+		t.Run(name, func(t *testing.T) {
+			f, e, s, dir := graphEditFixture(t, "")
+			_, must := editorMCP(t, e)
+			route(t, e, s, must)
+			_ = e.Key("escape")
+			saveMod(t, e)
+			if d := reopened(t, f, dir); len(d.Missions) < 2 {
+				t.Fatalf("the saved mod holds %d rows", len(d.Missions))
+			}
+			saved, err := os.ReadFile(filepath.Join(dir, "data", "missions.toml"))
+			if err != nil || !strings.Contains(string(saved), pattern) {
+				t.Fatalf("missions.toml lacks %s: %v\n%s", pattern, err, saved)
+			}
+			entries, err := mod.Resolve(filepath.Dir(dir), []string{filepath.Base(dir)})
+			if err != nil || len(entries) != 1 {
+				t.Fatal(entries, err)
+			}
+			for _, lang := range []string{"en", "ru"} {
+				res, err := modrt.Load(entries, "rom1-"+lang, nil, modrt.Options{})
+				if err != nil {
+					t.Fatalf("%s: the saved mod is refused: %v", lang, err)
+				}
+				row, ok := rowOf(res.Missions, "maps/"+lang+"/detour.alm")
+				if !ok || row.Key != "detour" {
+					t.Fatalf("%s: the reader reads no detour row: %+v", lang, res.Missions.Missions)
+				}
+			}
+		})
+	}
+	t.Run("refused", func(t *testing.T) {
+		_, e, s, _ := graphEditFixture(t, "")
+		tool, _ := editorMCP(t, e)
+		before := workspaceBytes(s.workspace)
+		msg := toolError(t, tool("place_mission", map[string]any{"mission": pattern, "kind": "replace", "number": 99}))
+		if strings.Contains(msg, "has no map") || !strings.Contains(msg, "not a mission of this install's campaign") {
+			t.Fatalf("the refusal reads %q", msg)
+		}
+		if !bytes.Equal(before, workspaceBytes(s.workspace)) {
+			t.Fatal("a refused number changed the edit")
+		}
+	})
+}

@@ -120,6 +120,10 @@ func (m Mission) declared(value, template string) string {
 	return value
 }
 
+// DeclaredMap is the map path the row writes: its {lang} template while the
+// template still reads as Map in the row's language, else Map.
+func (m Mission) DeclaredMap() string { return m.declared(m.Map, m.mapTemplate) }
+
 func missionIdentity(m Mission) string {
 	if m.Off {
 		return fmt.Sprintf("off:%d", m.Number)

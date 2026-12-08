@@ -567,7 +567,7 @@ func (s *mapInspectionEdits) looseTestRow(w *editorWorkspaceState, party []mod.G
 	if err != nil {
 		return mod.Mission{}, err
 	}
-	row, err := mod.MakeMission(w.Package.ID, data, e, guest, 0, x.missionAnswer())
+	row, err := mod.MakeMission(w.Package.ID, data, e, guest, 0, x.pageLanguage(), x.missionAnswer())
 	if err != nil {
 		return mod.Mission{}, err
 	}

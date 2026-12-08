@@ -56,6 +56,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A shield can be worn with a ranged weapon whose "2 handed" cell is not 2, as in the original.
 - [BASE] Copying a trigger in the map editor now copies the custom dialogues it starts under new names, so editing the copy's dialogue leaves the original's unchanged.
 - [BASE] The map editor's MCP server reads and sets every page of the mod window (`mod_fields`, `set_mod_field`): fields, rows, Add and Remove, the Graph page's missions, Save, Publish and opening or closing a mod, each set one undo step, with the page's own refusal. Before, it could set only the package fields and could not open a folder or choose a map there.
+- [BASE] A map kept per language (maps/{lang}/name.alm) can now be made a guest or replacement mission from the Missions page and MCP.
 
 ## 0.167.0
 

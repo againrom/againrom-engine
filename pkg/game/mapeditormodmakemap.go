@@ -198,7 +198,7 @@ func (s *mapInspectionEdits) makeMission(w *editorWorkspaceState, value string) 
 			return err
 		}
 	}
-	row, err := mod.MakeMission(w.Package.ID, data, e, guest, replace, x.missionAnswer())
+	row, err := mod.MakeMission(w.Package.ID, data, e, guest, replace, x.pageLanguage(), x.missionAnswer())
 	if err != nil {
 		return x.mapRefusal(err, e.Path, replace)
 	}

@@ -95,11 +95,12 @@ func (s *mapInspectionEdits) placeModMission(w *editorWorkspaceState, mission st
 	return err
 }
 
-// missionRowsOfMap are the indices of the rows of map rel that are on.
+// missionRowsOfMap are the indices of the rows of map rel, a file or a path
+// with {lang}, that are on.
 func missionRowsOfMap(rows []mod.Mission, rel string) []int {
 	var out []int
 	for i, m := range rows {
-		if !m.Off && m.Map != "" && m.Map == rel {
+		if !m.Off && m.Map != "" && (m.Map == rel || m.DeclaredMap() == rel) {
 			out = append(out, i)
 		}
 	}

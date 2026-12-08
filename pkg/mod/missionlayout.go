@@ -48,14 +48,20 @@ func (c LayoutChange) Rebase(rows []Mission) []Mission {
 	return out
 }
 
-// place sets the row's map and texts to the declarations newT and newTexts,
-// read in the row's language.
-func (m *Mission) place(newT, newTexts string) {
+// placeMap sets the row's map to the declaration newT, read in the row's
+// language; a declaration with {lang} is kept as the row's template.
+func (m *Mission) placeMap(newT string) {
 	m.mapTemplate = ""
 	if strings.Contains(newT, langToken) {
 		m.mapTemplate = newT
 	}
 	m.Map = path.Clean(missionPath(newT, m.language))
+}
+
+// place sets the row's map and texts to the declarations newT and newTexts,
+// read in the row's language.
+func (m *Mission) place(newT, newTexts string) {
+	m.placeMap(newT)
 	m.Texts, m.textsTemplate = "", ""
 	if newTexts != "" {
 		m.Texts, m.textsTemplate = path.Clean(missionPath(newTexts, m.language)), newTexts

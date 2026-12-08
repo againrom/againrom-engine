@@ -31,14 +31,16 @@ func (s *mapInspectionEdits) ownMap() string {
 	return ""
 }
 
-// mapEntryOf is the place in list of the map at rel, -1 for none.
+// mapEntryOf is the place in list of the map at rel, -1 for none. rel is a
+// file of the map, or its path with {lang} for a map kept per language.
 func mapEntryOf(list []mod.MapEntry, rel string) int {
 	if rel == "" {
 		return -1
 	}
 	fold := namefold.ModTree(rel)
 	return slices.IndexFunc(list, func(e mod.MapEntry) bool {
-		return slices.ContainsFunc(append(slices.Clone(e.Files), e.Lacking...), func(f string) bool { return namefold.ModTree(f) == fold })
+		return namefold.ModTree(e.Path) == fold ||
+			slices.ContainsFunc(append(slices.Clone(e.Files), e.Lacking...), func(f string) bool { return namefold.ModTree(f) == fold })
 	})
 }
 

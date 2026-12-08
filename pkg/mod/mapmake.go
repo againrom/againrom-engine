@@ -21,12 +21,14 @@ var (
 
 // MakeMission is the row that makes unused map e a mission of mod id: a guest
 // mission when replace is 0, else a replacement of mission number replace.
-// held is the install's answer for a number; nil refuses any replacement.
-func MakeMission(id string, d MissionData, e MapEntry, guest Mission, replace int, held func(n int) error) (Mission, error) {
+// lang is the language a language map's path is read in. held is the
+// install's answer for a number; nil refuses any replacement.
+func MakeMission(id string, d MissionData, e MapEntry, guest Mission, replace int, lang string, held func(n int) error) (Mission, error) {
 	if e.Role() != MapUnused {
 		return Mission{}, ErrMapNamed
 	}
-	m := Mission{Mod: id, File: MissionsFile, Key: mapKey(d, e.Stem), Map: e.Path}
+	m := Mission{Mod: id, File: MissionsFile, Key: mapKey(d, e.Stem), language: lang}
+	m.placeMap(e.Path)
 	if replace != 0 {
 		if held == nil || held(replace) != nil {
 			return Mission{}, fmt.Errorf("%w: %d", ErrNotCampaign, replace)
@@ -37,7 +39,8 @@ func MakeMission(id string, d MissionData, e MapEntry, guest Mission, replace in
 		m.Kind, m.Number = MissionReplace, replace
 		return m, nil
 	}
-	guest.Mod, guest.File, guest.Key, guest.Map = m.Mod, m.File, m.Key, m.Map
+	guest.Mod, guest.File, guest.Key, guest.language = m.Mod, m.File, m.Key, lang
+	guest.placeMap(e.Path)
 	return guest, nil
 }
 

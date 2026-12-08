@@ -36,11 +36,11 @@ func TestMakeMissionGuestIsTheEditorsDefaultGuestNamingTheMap(t *testing.T) {
 	}}
 	e := entryOf(t, MapList(files, "m", d), "maps/second.alm")
 	guest := Mission{Mod: "x", Key: "map", Kind: MissionGuest, Number: 23, After: 21, Party: []GuestMember{{Character: "c"}}}
-	row, err := MakeMission("m", d, e, guest, 0, heldOnly(22))
+	row, err := MakeMission("m", d, e, guest, 0, "en", heldOnly(22))
 	if err != nil {
 		t.Fatalf("make guest: %v", err)
 	}
-	want := Mission{Mod: "m", File: MissionsFile, Key: "second", Kind: MissionGuest, Number: 23, After: 21, Map: "maps/second.alm", Party: []GuestMember{{Character: "c"}}}
+	want := Mission{Mod: "m", File: MissionsFile, Key: "second", Kind: MissionGuest, Number: 23, After: 21, Map: "maps/second.alm", language: "en", Party: []GuestMember{{Character: "c"}}}
 	if !reflect.DeepEqual(row, want) {
 		t.Fatalf("guest row:\n got %+v\nwant %+v", row, want)
 	}
@@ -50,7 +50,7 @@ func TestMakeMissionReplaceNTakesAMissionTheInstallHolds(t *testing.T) {
 	files := []string{MissionsFile, "maps/second.alm"}
 	d := MissionData{}
 	e := entryOf(t, MapList(files, "m", d), "maps/second.alm")
-	row, err := MakeMission("m", d, e, Mission{}, 40, heldOnly(40))
+	row, err := MakeMission("m", d, e, Mission{}, 40, "en", heldOnly(40))
 	if err != nil {
 		t.Fatalf("make replace: %v", err)
 	}
@@ -63,7 +63,7 @@ func TestMakeMissionRefusesANumberTheInstallLacks(t *testing.T) {
 	files := []string{MissionsFile, "maps/second.alm"}
 	d := MissionData{}
 	e := entryOf(t, MapList(files, "m", d), "maps/second.alm")
-	if _, err := MakeMission("m", d, e, Mission{}, 41, heldOnly(40)); err == nil {
+	if _, err := MakeMission("m", d, e, Mission{}, 41, "en", heldOnly(40)); err == nil {
 		t.Fatal("replace 41 accepted; the install holds 40 only")
 	}
 }
@@ -72,7 +72,7 @@ func TestMakeMissionRefusesAMapThatAlreadyHasRows(t *testing.T) {
 	files := []string{MissionsFile, "maps/first.alm"}
 	d := MissionData{Missions: []Mission{{Mod: "m", File: MissionsFile, Key: "first", Kind: MissionGuest, Number: 21, Map: "maps/first.alm"}}}
 	e := entryOf(t, MapList(files, "m", d), "maps/first.alm")
-	if _, err := MakeMission("m", d, e, Mission{}, 0, heldOnly()); err == nil {
+	if _, err := MakeMission("m", d, e, Mission{}, 0, "en", heldOnly()); err == nil {
 		t.Fatal("make mission on a map a row names was accepted")
 	}
 }
