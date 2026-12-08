@@ -66,6 +66,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor's MCP server reads and writes the mod window's Characters, Companions, Settings, Speakers and Globals pages whole, as rows of data (read_characters, write_characters and the rest): names and labels in every language, new rows, changed rows and removals in one call and one undo step, refused in the page's own words with nothing changed.
 - [BASE] The map editor's MCP server reads and writes the mod window's Terrain, Items, Spells and Bodies pages whole (read_terrain, write_items and the rest), every ground and every spell at once; a picture field takes a file of the computer and imports it in the same undo step, and a picture over a file the mod already holds is refused with the page's question.
 - [BASE] The map editor's MCP reads record, map_fields and unit_settings give every field in one shape (key, label, kind, text value, enabled, choices), as mod_fields does, and an empty value in a spell's picture field clears the picture, as the window does.
+- [BASE] The map editor's MCP server reads and writes the mod window's Towns and Screens pages whole (read_towns, write_towns, read_screens, write_screens): every town with its tavern offers under it, every screen with its paragraphs, lines and table rows under it, each talk and text in every language from its own language; rows changed, added (an offer, a screen, a paragraph) and removed in one call and one undo step, refused in the page's own words with nothing changed.
 
 ## 0.167.0
 

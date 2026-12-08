@@ -79,11 +79,18 @@ type pageRows struct {
 
 // pageKind is one kind of row of a page: its name, the ids of the rows the
 // page shows of the held records, and whether an id is the row's place in
-// its file, which a removal below it moves down one.
+// its file, which a removal below it moves down one. The shape of its keys
+// (ui.ModRowKind) is the parts of its id (one when 0), the kind of row its
+// key goes on from (in: each id then starts with that row's id) and the
+// kind of row it stands under by its id's first part (of); remove is the
+// field its row's removal presses ("" for remove).
 type pageKind struct {
 	name   string
 	ids    func(s *mapInspectionEdits, d mod.Data) []string
 	placed bool
+	in, of string
+	parts  int
+	remove string
 }
 
 // placedKind is a kind of row whose count rows all show, by place.
@@ -103,7 +110,7 @@ func heldFiles(rels ...string) func(*editorModDocument) []string {
 }
 
 // rowKeys is the key "<kind>.<id>" of every row of p in the draft w, in the
-// page's order.
+// page's order, each row going on from another after that row.
 func (p *pageRows) rowKeys(s *mapInspectionEdits, w *editorWorkspaceState) ([]string, error) {
 	var text rowText
 	if p.text != nil {
@@ -113,47 +120,122 @@ func (p *pageRows) rowKeys(s *mapInspectionEdits, w *editorWorkspaceState) ([]st
 	if err != nil {
 		return nil, err
 	}
+	ids := make([][]string, len(p.kinds))
+	for i, k := range p.kinds {
+		ids[i] = k.ids(s, d)
+	}
 	var keys []string
-	for _, k := range p.kinds {
-		for _, id := range k.ids(s, d) {
-			keys = append(keys, k.name+"."+id)
+	var walk func(in, row, parent string)
+	walk = func(in, row, parent string) {
+		for i, k := range p.kinds {
+			if k.in != in {
+				continue
+			}
+			for _, id := range ids[i] {
+				if in != "" {
+					var ok bool
+					if id, ok = strings.CutPrefix(id, parent+"."); !ok {
+						continue
+					}
+				}
+				key := row + k.name + "." + id
+				keys = append(keys, key)
+				walk(k.name, key+".", strings.TrimPrefix(parent+"."+id, "."))
+			}
 		}
 	}
+	walk("", "", "")
 	return keys, nil
 }
 
-// placed reports whether row key names its row by its place.
-func (p *pageRows) placed(key string) bool {
-	kind, _, _ := strings.Cut(key, ".")
-	return slices.ContainsFunc(p.kinds, func(k pageKind) bool { return k.name == kind && k.placed })
+// shape is the shape of the keys of p's rows (ui.ModRowOf).
+func (p *pageRows) shape() []ui.ModRowKind {
+	var out []ui.ModRowKind
+	for _, k := range p.kinds {
+		out = append(out, ui.ModRowKind{Name: k.name, In: k.in, Of: k.of, Parts: k.parts})
+	}
+	return out
+}
+
+// row is row key split by p's kinds, and its kind.
+func (p *pageRows) row(key string) (ui.ModRowAt, pageKind) {
+	at, _ := ui.ModRowOf(key, p.shape())
+	i := slices.IndexFunc(p.kinds, func(k pageKind) bool { return k.name == at.Kind })
+	if i < 0 || at.Field != "" {
+		return ui.ModRowAt{}, pageKind{}
+	}
+	return at, p.kinds[i]
+}
+
+// adds reports whether add is an add field of page: a field of the page,
+// or an add field of a kind of row after the key of a row of that kind the
+// page shows.
+func (p *pageRows) adds(page ui.ModRowPage, add string, shown []string) bool {
+	at, _ := ui.ModRowOf(add, p.shape())
+	return slices.ContainsFunc(page.Adds, func(a ui.ModRowAdd) bool {
+		if a.In == "" {
+			return a.Key == add
+		}
+		return at.Kind == a.In && at.Field == a.Key && slices.Contains(shown, at.Row)
+	})
+}
+
+// removeKey is the field the removal of row key presses.
+func (p *pageRows) removeKey(key string) string {
+	if _, k := p.row(key); k.remove != "" {
+		return k.remove
+	}
+	return "remove"
 }
 
 // follow moves the keys of the rows a write names over one edit of row
 // keys[at], the page's rows being before and after it: a row the edit took
-// off the page goes to "", and on a kind of rows by place the rows above it
-// move down one. It reports the removal; ok is false, and no key moves,
-// when the edit changed the rows of a kind a key names any other way.
+// off the page goes to "", with the rows under it, and on a kind of rows by
+// place the rows above it move down one; a row the edit gave a new id (the
+// one new row of its family) takes that key. It reports the removal; ok is
+// false, and no key moves, when the edit changed the rows of a family a key
+// names any other way.
 func (p *pageRows) follow(before, after, keys []string, at int) (removed, ok bool) {
 	r := keys[at]
-	kind, id, _ := strings.Cut(r, ".")
-	of := func(list []string, kind string) []string {
-		return slices.DeleteFunc(slices.Clone(list), func(k string) bool { return !strings.HasPrefix(k, kind+".") })
+	row, kind := p.row(r)
+	family := func(list []string, family string) []string {
+		out := slices.DeleteFunc(slices.Clone(list), func(k string) bool { a, _ := p.row(k); return a.Family != family })
+		slices.Sort(out)
+		return out
 	}
-	if p.placed(r) {
-		removed = len(of(after, kind)) == len(of(before, kind))-1
+	was, now := family(before, row.Family), family(after, row.Family)
+	renamed := ""
+	if kind.placed {
+		removed = len(now) == len(was)-1
 	} else {
 		removed = !slices.Contains(after, r)
+		if added := slices.DeleteFunc(slices.Clone(now), func(k string) bool { return slices.Contains(was, k) }); len(added) == 1 {
+			removed, renamed = false, added[0]
+		}
 	}
-	gone, _ := strconv.Atoi(id)
+	gone, _ := strconv.Atoi(row.ID)
 	move := func(key string) string {
-		k, n, _ := strings.Cut(key, ".")
-		place, err := strconv.Atoi(n)
+		rest, under := strings.CutPrefix(key, r+".")
 		switch {
-		case !removed:
-		case key == r:
+		case key != r && !under:
+		case removed:
 			return ""
-		case k == kind && p.placed(r) && err == nil && place > gone:
-			return k + "." + strconv.Itoa(place-1)
+		case renamed != "" && key == r:
+			return renamed
+		case renamed != "":
+			return renamed + "." + rest
+		}
+		tail, ok := strings.CutPrefix(key, row.Family)
+		if !removed || !kind.placed || !ok {
+			return key
+		}
+		n, more, deeper := strings.Cut(tail, ".")
+		place, err := strconv.Atoi(n)
+		if err != nil || place <= gone {
+			return key
+		}
+		if key = row.Family + strconv.Itoa(place-1); deeper {
+			key += "." + more
 		}
 		return key
 	}
@@ -163,8 +245,18 @@ func (p *pageRows) follow(before, after, keys []string, at int) (removed, ok boo
 			expected = append(expected, m)
 		}
 	}
+	if renamed != "" && slices.Contains(after, r) {
+		expected = append(expected, r)
+	}
 	for _, key := range keys {
-		if k, _, _ := strings.Cut(key, "."); key != "" && !slices.Equal(of(expected, k), of(after, k)) {
+		if key == "" {
+			continue
+		}
+		a, _ := p.row(key)
+		if m := move(key); m != "" {
+			a, _ = p.row(m)
+		}
+		if !slices.Equal(family(expected, a.Family), family(after, a.Family)) {
 			return removed, false
 		}
 	}
@@ -177,15 +269,12 @@ func (p *pageRows) follow(before, after, keys []string, at int) (removed, ok boo
 // ModPageFields is the page of scope as the MCP page read gives it: the
 // page's fields, with every row shown where the page shows one chosen row,
 // and its kinds of row.
-func (s *mapInspectionEdits) ModPageFields(scope string) ([]ui.InspectionField, []string) {
+func (s *mapInspectionEdits) ModPageFields(scope string) ([]ui.InspectionField, []ui.ModRowKind) {
 	r, ok := pageScope(scope)
 	if !ok || r.rows == nil || r.rows.draft == nil {
 		return s.WorkspaceFields(scope), nil
 	}
-	var kinds []string
-	for _, k := range r.rows.kinds {
-		kinds = append(kinds, k.name)
-	}
+	kinds := r.rows.shape()
 	if r.rows.every != nil && s.row().offersScope(scope) {
 		return r.rows.every(s), kinds
 	}
@@ -208,7 +297,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow) (_
 	}
 	var adds []string
 	for _, a := range page.Adds {
-		adds = append(adds, a.Key)
+		adds = append(adds, a.Name())
 	}
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, nil, err
@@ -244,7 +333,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow) (_
 			if row.Add == "" {
 				continue
 			}
-			if !slices.Contains(adds, row.Add) {
+			if !p.adds(page, row.Add, shown) {
 				return fmt.Errorf(x.word("editor.pagerows.err.noadd"), row.Add, scope, strings.Join(adds, ", "))
 			}
 			if err := p.draft(t, k, row.Add, value(row.Value)); err != nil {
@@ -252,10 +341,13 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow) (_
 			}
 			after, err := p.rowKeys(t, k.w)
 			added := slices.DeleteFunc(slices.Clone(after), func(key string) bool { return slices.Contains(shown, key) })
-			if err != nil || len(added) != 1 || len(after) != len(shown)+1 {
+			top := slices.DeleteFunc(slices.Clone(added), func(key string) bool {
+				return slices.ContainsFunc(added, func(o string) bool { return strings.HasPrefix(key, o+".") })
+			})
+			if err != nil || len(top) != 1 || len(after) != len(shown)+len(added) {
 				return errors.Join(fmt.Errorf(x.word("editor.pagerows.err.noneadded"), row.Add, row.Value), err)
 			}
-			keys[i], shown = added[0], after
+			keys[i], shown = top[0], after
 		}
 		at := make([]int, len(rows))
 		order := make([]int, len(rows))
@@ -267,7 +359,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow) (_
 			row := rows[i]
 			edits := slices.Clone(row.Fields)
 			if row.Remove {
-				edits = append(edits, ui.ModField{Key: "remove"})
+				edits = append(edits, ui.ModField{Key: p.removeKey(keys[i])})
 			}
 			for e, f := range edits {
 				key := keys[i]

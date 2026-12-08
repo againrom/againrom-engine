@@ -52,12 +52,17 @@ func screenPlace(s mod.Screen) int {
 // setScreenPlace makes s open from the menu screenPlaces[n] names.
 func setScreenPlace(s *mod.Screen, n int) { s.Main, s.Game = n != 1, n != 0 }
 
-// screensRows is the save gate of the screens file, a page of rows not yet
-// written whole: a screen the game cannot show is refused, naming the
-// screen: a text key with no text, a text too long for its place, or more
-// entries than a menu has slots.
+// screensRows is the Screens page as rows: each screen by its place, its
+// body rows under it by their number from 1. Its save gate refuses a screen
+// the game cannot show, naming the screen: a text key with no text, a text
+// too long for its place, or more entries than a menu has slots.
 var screensRows = pageRows{save: "editor.screens.err.save", files: heldFiles(mod.ScreensFile),
-	text: func(s *mapInspectionEdits) rowText { return s.screenStructure },
+	kinds: []pageKind{placedKind("screen", func(d mod.Data) int { return len(d.Screens.Screens) }),
+		screenBody("text", mod.ScreenInfo, func(sc mod.Screen) int { return len(sc.TextKeys) }),
+		screenBody("items", mod.ScreenList, func(sc mod.Screen) int { return len(sc.ItemKeys) }),
+		screenBody("rows", mod.ScreenTable, func(sc mod.Screen) int { return len(sc.RowKeys) })},
+	draft: (*mapInspectionEdits).screensDraft,
+	text:  func(s *mapInspectionEdits) rowText { return s.screenStructure },
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		d := s.workspace.Project
@@ -176,20 +181,40 @@ func (s *mapInspectionEdits) setScreensField(key, value string) (*ui.InspectionD
 }
 
 func (s *mapInspectionEdits) screensEdit(key, value string) (*ui.InspectionDocument, error) {
+	return s.editKind(func(k kindFiles) error { return s.screensDraft(k, key, value) })
+}
+
+// screensDraft is the Screens page's edit of key to value in the draft
+// step k.
+func (s *mapInspectionEdits) screensDraft(k kindFiles, key, value string) error {
 	gone := s.inspector.modGone("editor.screens.err.gone", key)
-	return s.editKind(func(k kindFiles) error {
-		return k.editRows(s.screenStructure, screenFiles(), func(d *mod.Data) error {
-			switch key {
-			case screensAddKey, screensActionKey:
-				return s.addScreen(d, key == screensActionKey)
-			}
-			kind, i, field, ok := modRowKey(key)
-			if !ok || kind != "screen" || i >= len(d.Screens.Screens) {
-				return gone
-			}
-			return s.editScreen(k.w.Project, d, i, field, value, gone)
-		})
+	return k.editRows(s.screenStructure, screenFiles(), func(d *mod.Data) error {
+		switch key {
+		case screensAddKey, screensActionKey:
+			return s.addScreen(d, key == screensActionKey)
+		}
+		kind, i, field, ok := modRowKey(key)
+		if !ok || kind != "screen" || i >= len(d.Screens.Screens) {
+			return gone
+		}
+		return s.editScreen(k.w.Project, d, i, field, value, gone)
 	})
+}
+
+// screenBody is the kind of body row name of the screens of kind, under
+// their screen, numbered from 1 as the page shows them.
+func screenBody(name, kind string, count func(sc mod.Screen) int) pageKind {
+	return pageKind{name: name, in: "screen", placed: true, ids: func(_ *mapInspectionEdits, d mod.Data) []string {
+		var ids []string
+		for i, sc := range d.Screens.Screens {
+			for j := range count(sc) {
+				if sc.Kind == kind {
+					ids = append(ids, fmt.Sprintf("%d.%d", i, j+1))
+				}
+			}
+		}
+		return ids
+	}}
 }
 
 // screenValues are the text a new text key holds in each language.

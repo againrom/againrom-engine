@@ -480,7 +480,7 @@ func workspaceScopeRows() []workspaceScope {
 		rowsPage(modPage(ui.ModCharactersScope, (*edits).charactersFields, (*edits).setCharactersField), charactersRows),
 		rowsPage(modPage(ui.ModItemsScope, (*edits).itemsFields, (*edits).setItemsField), itemsRows),
 		rowsPage(modPage(ui.ModSpellsScope, (*edits).spellsFields, (*edits).setSpellsField), spellsRows),
-		modPage(ui.ModTownsScope, (*edits).townsFields, (*edits).setTownsField),
+		rowsPage(modPage(ui.ModTownsScope, (*edits).townsFields, (*edits).setTownsField), townsRows),
 		rowsPage(modPage(ui.ModBodiesScope, (*edits).bodiesFields, (*edits).setBodiesField), bodiesRows),
 		rowsPage(modPage(ui.ModCompanionsScope, (*edits).companionsFields, (*edits).setCompanionsField), companionsRows),
 		rowsPage(modPage(ui.ModScreensScope, (*edits).screensFields, (*edits).setScreensField), screensRows),
