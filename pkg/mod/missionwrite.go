@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -62,7 +63,9 @@ func missionPairs(m Mission) ([]missionPair, error) {
 			}
 		}
 		if m.MainParty {
-			p = append(p, missionPair{"party", str("party", "main")})
+			p = append(p, missionPair{"party", str("party", PartyMain)})
+		} else if keys, ok := plainPartyKeys(m.Party); ok {
+			p = append(p, missionPair{"party", partyKeysValue(keys, str)})
 		} else if len(m.Party) != 0 {
 			var members []string
 			for _, g := range m.Party {
@@ -99,7 +102,13 @@ func missionPairs(m Mission) ([]missionPair, error) {
 			}
 			p = append(p, missionPair{"party", "[" + strings.Join(members, ", ") + "]"})
 		} else {
-			p = append(p, missionPair{"guest", strconv.Itoa(m.Guest)})
+			// A chapter has no place in party; only a row that sets one keeps
+			// the older guest key.
+			if m.Chapter != 0 {
+				p = append(p, missionPair{"guest", strconv.Itoa(m.Guest)})
+			} else {
+				p = append(p, missionPair{"party", partyKeysValue([]string{InstallCharacterKey(int32(m.Guest))}, str)})
+			}
 			if m.Chapter != 0 {
 				p = append(p, missionPair{"chapter", strconv.Itoa(m.Chapter)})
 			}
@@ -112,6 +121,40 @@ func missionPairs(m Mission) ([]missionPair, error) {
 		}
 	}
 	return p, firstErr
+}
+
+// plainPartyKeys is the character keys of a party whose members are only
+// characters, written as a string or a list; ok is false for a party with a
+// hero, a level, gear or any other member field, which stays an array of
+// tables.
+func plainPartyKeys(party []GuestMember) (keys []string, ok bool) {
+	if len(party) == 0 {
+		return nil, false
+	}
+	for _, g := range party {
+		if g.Hero && reflect.DeepEqual(g, GuestMember{Hero: true}) {
+			keys = append(keys, PartyHero)
+			continue
+		}
+		if g.Hero || !reflect.DeepEqual(g, GuestMember{Character: g.Character}) {
+			return nil, false
+		}
+		keys = append(keys, g.Character)
+	}
+	return keys, true
+}
+
+// partyKeysValue is the party value that names keys: a string for one key,
+// a list for several.
+func partyKeysValue(keys []string, str func(field, value string) string) string {
+	if len(keys) == 1 {
+		return str("party", keys[0])
+	}
+	quoted := make([]string, len(keys))
+	for i, k := range keys {
+		quoted[i] = str("party.character", k)
+	}
+	return "[" + strings.Join(quoted, ", ") + "]"
 }
 
 // declared is the path a row writes for value: its declared template when
@@ -139,7 +182,7 @@ func missionIdentity(m Mission) string {
 // row is appended. A mission the file form declares is its map file and
 // takes no row, so it is left out of both.
 func WriteMissions(source []byte, before, after []Mission) ([]byte, error) {
-	before, after = missionRows(before), missionRows(after)
+	before, after = companionParty(missionRows(before)), companionParty(missionRows(after))
 	var id, file, lang string
 	if rows := append(slices.Clone(before), after...); len(rows) != 0 {
 		id, file, lang = rows[0].Mod, rows[0].File, rows[0].language
@@ -147,7 +190,7 @@ func WriteMissions(source []byte, before, after []Mission) ([]byte, error) {
 	return writeRowFile(source, after, rowFile[[]Mission]{
 		parse: func(data []byte) ([]Mission, error) {
 			d, err := ParseMissions(id, file, data, func(key string) (string, bool) { return key, true }, lang)
-			return missionRows(d.Missions), err
+			return companionParty(missionRows(d.Missions)), err
 		},
 		rows:     missionSourceRows,
 		mismatch: "missions: the written rows do not read back as the rows given",
@@ -166,6 +209,19 @@ func WriteMissions(source []byte, before, after []Mission) ([]byte, error) {
 			return was, next, err
 		},
 	})
+}
+
+// companionParty is list with each row of the older guest form that has no
+// chapter made the party of one installed character the row writes it as,
+// so a row and its rewrite compare equal.
+func companionParty(list []Mission) []Mission {
+	out := slices.Clone(list)
+	for i, m := range out {
+		if m.Guest != 0 && m.Chapter == 0 && len(m.Party) == 0 && !m.MainParty {
+			out[i].Party, out[i].Guest, out[i].Carry = []GuestMember{{Character: InstallCharacterKey(int32(m.Guest))}}, 0, ""
+		}
+	}
+	return out
 }
 
 // missionSourceRows is the missions as the row writer sees them: a table
@@ -296,8 +352,17 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 		}
 		seen := map[string]bool{}
 		for _, p := range t.pairs {
+			// A guest key of the source is the older spelling of the party
+			// pair: it stays while the party is unchanged and is removed when
+			// the party pair is written in its place. A row with a chapter
+			// keeps the guest pair itself.
+			pairKey := p.key
+			_, oldGuest := oldValues["guest"]
+			if _, newGuest := newValues["guest"]; pairKey == "guest" && !oldGuest && !newGuest {
+				pairKey = "party"
+			}
 			seen[p.key] = true
-			if oldValues[p.key] == newValues[p.key] {
+			if oldValues[pairKey] == newValues[pairKey] {
 				continue
 			}
 			// A pair owns the lines its value spans, a wrapped list as

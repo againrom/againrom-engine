@@ -110,7 +110,7 @@ func TestCampaignGraphEditsAModOfNumberNamedMaps(t *testing.T) {
 				}
 				saved := tree(t, dir)
 				written := saved[mod.MissionsFile]
-				for _, want := range []string{"number  = 20\n", "AutoGetMission = 21\n", "guest   = 22\n", "map     = \"maps/detour.alm\"\n"} {
+				for _, want := range []string{"number  = 20\n", "AutoGetMission = 21\n", "party = \"npc22\"\n", "map     = \"maps/detour.alm\"\n"} {
 					if !strings.Contains(written, want) {
 						t.Fatalf("written rows lack %q:\n%s", want, written)
 					}

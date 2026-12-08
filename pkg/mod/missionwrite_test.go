@@ -158,7 +158,7 @@ func TestRowWriterTreatsAWrappedListAsOnePair(t *testing.T) {
 	if after := read(got); len(after[0].Party) != 0 || after[0].Gold != 5 || after[0].After != 20 {
 		t.Fatalf("the removed party reads %+v\n%s", after[0], got)
 	}
-	if strings.Contains(string(got), "npc2") || strings.Contains(string(got), "party") || strings.Contains(string(got), "second") {
+	if strings.Contains(string(got), "npc24") || strings.Contains(string(got), "second") {
 		t.Fatalf("lines of the removed list stay:\n%s", got)
 	}
 }

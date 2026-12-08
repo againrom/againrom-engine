@@ -1092,9 +1092,9 @@ add a mission; see Campaign flow below.
 | `texts` | optional; a folder inside the mod whose `*.txt` files (at most 64) serve as the mission's `main/text/battle/m<number>/` files: `eventNN.txt`, `tipsNN.txt`, `briefmap.txt`, the world map's mission text, and `units.txt`, the names of the map's placed units. Write them in UTF-8; the game encodes each into the running install's bytes, so one folder reads right on the English and the Russian base. Typographic quotes, dashes, the ellipsis and the no-break space are written as their plain forms (`"`, `'`, `-`, `...`, a space); any other character the install has no byte for is dropped, and the map check names it when the editor saves into the mod. A file that is not valid UTF-8 is served byte for byte, as mods written before UTF-8 were. A short install-encoded Russian file whose high bytes happen to form valid UTF-8 (CP866 `e2 a0 ac`) is read as UTF-8; whole sentences are not |
 | `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`, written into the mission's `title.txt` and `briefing.txt` |
 | `after` | guest rows only, required; the mission whose win starts this mission: a campaign mission whose successor is a town, or a guest mission of the active mods |
-| `guest` | the companion landing: a companion of the campaign (a town `AddHero` or a map handover) who plays it; his record joins where the campaign next meets him |
-| `chapter` | optional and ignored: an older row's return town; the join place follows from where the campaign meets `guest` |
-| `party` | instead of `guest`, `chapter` and `carry`: `"main"`, the main party (see below), or 1 to 8 members, an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...] }` (see Guest parties) |
+| `party` | who plays the row: `"main"`, `"hero"`, one character key (`"npc22"`), a list of keys (`["npc22", "sellsword"]`) or an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...] }` tables, 1 to 8 members (see Guest parties). One installed character in the string form is the companion landing: his record joins where the campaign next meets him |
+| `guest` | an older form of `party = "npc<N>"` that still loads: a companion of the campaign (a town `AddHero` or a map handover) who plays the row; not with `party` |
+| `chapter` | optional and ignored: an older row's return town; the join place follows from where the campaign meets the companion |
 | `AutoGetMission` | campaign and replace rows only; the successor mission number; `-1` removes the automatic link |
 | `Payment` | campaign and replace rows only; optional payment to the main party on completion, 0..1000000 |
 | `gold` | optional, 0..1000000, default 0; the guest party's purse |
@@ -1178,8 +1178,7 @@ map      = "maps/{lang}/prologue.alm"
 title    = "prologue.title"
 briefing = "prologue.briefing"
 after    = 20
-guest    = 22
-chapter  = 30
+party    = "npc22"
 ```
 
 ### Campaign flow
@@ -1238,8 +1237,8 @@ Payment = 75
 ```
 
 Campaign and replace rows default to the main party; `party = "main"` states
-that explicitly. Either may instead set `guest`, or the same `party` array a
-guest row takes. `gold` is that guest party's purse. A guest
+that explicitly. Either may instead set `party` to a character key or a list
+of keys, or the array of tables a guest row takes. `gold` is that guest party's purse. A guest
 plays while the main party waits in a SAV. Only the joining guest's state
 comes back. Up to 64 guests may await their separate town grants; entering
 another guest mission at that limit is refused. Other members, purse and loot
@@ -1262,7 +1261,7 @@ is no return-town field: `chapter` is read and ignored. A guest who is no
 companion of the campaign refuses the mod; a companion the campaign meets
 nowhere after the mission loads with a warning, and his record joins nowhere.
 The main party needs nothing at run time: a campaign or replace row without
-`guest` or `party`, or with `party = "main"`, plays as the install's mission.
+`party` (or the older `guest`), or with `party = "main"`, plays as the install's mission.
 A guest row (`after = N`) with `party = "main"` and no `gold` plays the main
 party as mission N's win left it, with the town's purse; no SAV waits. Its
 win carries the party home through the ordinary campaign carry (experience,
@@ -1325,8 +1324,7 @@ key     = "first"
 number  = 25
 map     = "maps/first.alm"
 after   = 20
-guest   = 22
-chapter = 30
+party   = "npc22"
 
 [[mission]]
 key    = "second"
@@ -1390,8 +1388,7 @@ key     = "fighter"
 number  = 25
 map     = "maps/fighter.alm"
 after   = 20
-guest   = 22
-chapter = 30
+party   = "npc22"
 class   = "fighter"
 
 [[mission]]
@@ -1399,8 +1396,7 @@ key     = "mage_male"
 number  = 27
 map     = "maps/mage_male.alm"
 after   = 20
-guest   = 22
-chapter = 30
+party   = "npc22"
 class   = "mage"
 sex     = "male"
 
@@ -1409,13 +1405,34 @@ key     = "mage_female"
 number  = 28
 map     = "maps/mage_female.alm"
 after   = 20
-guest   = 22
-chapter = 30
+party   = "npc22"
 class   = "mage"
 sex     = "female"
 ```
 
 ### Guest parties
+
+A row names who plays it in one field, `party`, in three forms:
+
+```toml
+party = "main"                  # the main party, as it stands
+party = "npc22"                 # one character of the catalog
+party = ["npc22", "sellsword"]  # several characters; the first leads
+```
+
+`party = "hero"` is the main hero alone, as he stands; a list holds it once,
+as in `["hero", "npc22"]`. `main` and `hero` are words of `party`, so a
+`[[character]]` key may be neither. A list of one key plays as the string
+form. Each key is `npc<n>` or a mod character, and a list builds its members
+as the array of tables below does, with the character's own level and gear.
+One installed character in the string form joins where the campaign next
+meets him (a guest that is no companion of the campaign is refused).
+
+The array of tables takes more per member (`level`, `weapon`, `shield`,
+`armour`, `hero = true` and the rows below). The older `guest = 22`, with
+`chapter` and `carry`, still loads and plays as before; the editor and the
+MCP tools no longer write it, and a row of it that is not edited stays as
+written.
 
 A party member names a character of the one character catalog: `npc<n>` is
 record `n` of the install's `npc.reg`, and any other key is a `[[character]]`
@@ -3073,8 +3090,7 @@ How it appears is From a town or After a mission.
   the new row takes that mission's previous automatic successor.
 
 Whole party present? Yes writes `party = "main"`; No lists the hero and the
-mod's characters and writes a one-member party (`{ hero = true }` or
-`{ character = "npc22" }`). The row is `kind = "campaign"` with the map's stem
+mod's characters and writes a one-member party (`"hero"` or `"npc22"`). The row is `kind = "campaign"` with the map's stem
 as its key. A free, lawful number in the map's filename takes priority.
 A mission being moved otherwise keeps its number if possible, then takes
 the first free side number after its new predecessor or town chapter.

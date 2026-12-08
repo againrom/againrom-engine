@@ -32,6 +32,13 @@ const (
 // the character catalog; a mod's own character never takes it.
 var installCharacterKey = regexp.MustCompile(`^npc[0-9]+$`)
 
+// The two words a mission's party takes besides character keys: the main
+// party, and the main hero alone. No character key is either.
+const (
+	PartyMain = "main"
+	PartyHero = "hero"
+)
+
 // InstallCharacterKey is the catalog key of npc.reg record n.
 func InstallCharacterKey(n int32) string { return fmt.Sprintf("npc%d", n) }
 
@@ -148,6 +155,8 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 			case err != nil:
 			case installCharacterKey.MatchString(r.Key):
 				err = bad(p.line, "key %q is an install character's (npc.reg); a mod's character takes a key of its own", r.Key)
+			case r.Key == PartyMain || r.Key == PartyHero:
+				err = bad(p.line, "key %q is a word of a mission's party; a mod's character takes a key of its own", r.Key)
 			case !itemKeyPattern.MatchString(r.Key):
 				err = bad(p.line, "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", r.Key)
 			}

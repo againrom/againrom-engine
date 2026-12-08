@@ -268,7 +268,7 @@ func TestTOMLStringRoundTrip(t *testing.T) {
 				}
 				for _, p := range tables[1].pairs {
 					if p.key == "party" {
-						return p.val.list[0].tbl[0].val.str, nil
+						return p.val.str, nil
 					}
 				}
 				return "", fmt.Errorf("missing party pair")

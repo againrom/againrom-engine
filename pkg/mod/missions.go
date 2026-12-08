@@ -534,8 +534,10 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				}
 			case "party":
 				m.PartyLine = p.line
-				if p.val.kind == tomlString && p.val.str == "main" {
+				if p.val.kind == tomlString && p.val.str == PartyMain {
 					m.MainParty = true
+				} else if keys, ok := partyKeys(p); ok {
+					err = m.setPartyKeys(file, p, keys)
 				} else {
 					m.Party, err = parseGuestParty(file, p)
 				}
@@ -610,7 +612,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				}
 				m.Carry = ""
 			}
-			if m.MainParty && m.GuestParty() || m.Guest != 0 && len(m.Party) != 0 {
+			if m.MainParty && m.GuestParty() || m.Guest != 0 && len(m.Party) != 0 || have["guest"] && have["party"] {
 				return MissionData{}, bad(t.line, "choose party = main, guest with chapter, or a party array")
 			}
 			if !m.GuestParty() && have["gold"] {
@@ -668,6 +670,59 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 // guestFormOnly are the keys of the guest form a mission with a party does
 // not take.
 var guestFormOnly = []string{"guest", "chapter", "carry"}
+
+// partyKeys is the character keys of a party written as one string or as a
+// list of strings; ok is false for any other shape, which parseGuestParty
+// reads or refuses.
+func partyKeys(p tomlPair) (keys []string, ok bool) {
+	switch p.val.kind {
+	case tomlString:
+		return []string{p.val.str}, true
+	case tomlArray:
+		for _, v := range p.val.list {
+			if v.kind != tomlString {
+				return nil, false
+			}
+			keys = append(keys, v.str)
+		}
+		return keys, len(keys) != 0
+	}
+	return nil, false
+}
+
+// setPartyKeys makes the row's party the characters keys name: their plain
+// members, as the array of tables names them. The party builder is the
+// same one for every form.
+func (m *Mission) setPartyKeys(file string, p tomlPair, keys []string) error {
+	bad := func(format string, args ...any) error {
+		return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
+	}
+	if len(keys) > MaxGuestParty {
+		return bad("party has %d members; a guest party has 1 to %d", len(keys), MaxGuestParty)
+	}
+	for i, k := range keys {
+		if k == "" {
+			return bad("party member %d: character is empty", i+1)
+		}
+		if k == PartyMain {
+			return bad("party member %d: %q is the whole main party and stands alone as party = %q", i+1, k, k)
+		}
+		if slices.Contains(keys[:i], k) {
+			if k == PartyHero {
+				return bad("party names the hero twice")
+			}
+			return bad("party names character %q twice", k)
+		}
+	}
+	for _, k := range keys {
+		if k == PartyHero {
+			m.Party = append(m.Party, GuestMember{Hero: true})
+			continue
+		}
+		m.Party = append(m.Party, GuestMember{Character: k})
+	}
+	return nil
+}
 
 // parseGuestParty reads party, an array of inline tables with the keys
 // character or hero, level, weapon, shield, armour, skills and spells.
