@@ -21,6 +21,8 @@ func editorReaders() []editorReader {
 				opt("verbose", boolArg("List every field's choices; default false, a field of more than 32 choices is named under choices_omitted"))}, read: (*MapEditor).readRecord},
 		{name: "records", help: "List the records whose footprint meets the cell range x0,y0..x1,y1, both corners included",
 			args: []commandArg{req("x0", intArg("Left cell")), req("y0", intArg("Top cell")), req("x1", intArg("Right cell")), req("y1", intArg("Bottom cell"))}, read: (*MapEditor).readRecords},
+		{name: "select_records", help: fmt.Sprintf("The records of the open map a rule selects, in the map's record order, as record and records read them; it changes nothing. The answer is count and records (at most %d listed): each record's kind and index and the values of the terms the rule names (player, group, label and name, cell, fields). apply_to_records takes the same rule", selectRecordsShown),
+			args: []commandArg{req("rule", recordRuleArg())}, read: (*MapEditor).readSelectRecords},
 		{name: "heights", help: fmt.Sprintf("The stored height of every cell of the range x0,y0..x1,y1, both corners included, at most %d cells: rows top to bottom, each left to right, the range, the lowest and highest height, and label_zero, the height the Layers menu's numbers show as 0", heightsMost),
 			args: []commandArg{req("x0", intArg("Left cell")), req("y0", intArg("Top cell")), req("x1", intArg("Right cell")), req("y1", intArg("Bottom cell"))}, read: (*MapEditor).readHeights},
 		{name: "add_steps", help: "Without kind, the kinds add_record adds; with kind, its steps in order with the host's choices and defaults, given the values so far",
@@ -204,14 +206,7 @@ func (e *MapEditor) readRecord(raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var fields []InspectionField
-	if e.editable() {
-		fields = e.doc.Edits.Fields(a.Kind, a.Index)
-	}
-	if r.Kind.Addressed() {
-		fields = append(fields, InspectionField{Key: "script_id", Label: "Script ID", Value: int64(r.ScriptID), ReadOnly: true})
-	}
-	states, omitted := e.fieldStates(fields, a.Verbose || !ownResult("record"))
+	states, omitted := e.fieldStates(e.recordReadFields(r), a.Verbose || !ownResult("record"))
 	out := map[string]any{"record": e.plainRecord(r), "fields": states}
 	if len(omitted) > 0 {
 		out["choices_omitted"] = omitted
@@ -276,11 +271,30 @@ func (e *MapEditor) readRecords(raw json.RawMessage) (any, error) {
 	}
 	out := []InspectionRecord{}
 	for _, r := range e.doc.Records {
-		if r.Spatial && r.footprint().Overlaps(box) {
+		if recordMeets(r, box) {
 			out = append(out, e.plainRecord(r))
 		}
 	}
 	return out, nil
+}
+
+// recordMeets reports a record whose footprint meets box, as records reads
+// a cell range.
+func recordMeets(r InspectionRecord, box image.Rectangle) bool {
+	return r.Spatial && r.footprint().Overlaps(box)
+}
+
+// recordReadFields are the fields record reads of r: the host's fields on
+// an editable map and, for a record scripts name, its script id.
+func (e *MapEditor) recordReadFields(r InspectionRecord) []InspectionField {
+	var fields []InspectionField
+	if e.editable() {
+		fields = e.doc.Edits.Fields(r.Kind, r.Index)
+	}
+	if r.Kind.Addressed() {
+		fields = append(fields, InspectionField{Key: "script_id", Label: "Script ID", Value: int64(r.ScriptID), ReadOnly: true})
+	}
+	return fields
 }
 
 type addStepRead struct {

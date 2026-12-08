@@ -196,28 +196,45 @@ func (s *mapInspectionEdits) AddRecord(r ui.InspectionNewRecord) (_ *ui.Inspecti
 
 // addOn runs r's calls on m and folds them into one history entry.
 func (s *mapInspectionEdits) addOn(m *mapedit.Editor, k newRecordKind, r ui.InspectionNewRecord) (int, error) {
-	mark := m.Mark()
-	s.batch = m
-	defer func() { s.batch = nil }()
-	index, err := k.add(s, r)
+	index := -1
+	err := s.batchOn(m, func() error {
+		var err error
+		if index, err = k.add(s, r); err != nil {
+			return err
+		}
+		if k.edit != "" {
+			var fields []ui.InspectionFieldValue
+			for _, v := range r.Values {
+				if !k.takes(v.Key) {
+					fields = append(fields, v)
+				}
+			}
+			if len(fields) > 0 {
+				if _, err := s.SetFields(k.edit, index, fields); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return -1, err
 	}
-	if k.edit != "" {
-		var fields []ui.InspectionFieldValue
-		for _, v := range r.Values {
-			if !k.takes(v.Key) {
-				fields = append(fields, v)
-			}
-		}
-		if len(fields) > 0 {
-			if _, err := s.SetFields(k.edit, index, fields); err != nil {
-				return -1, err
-			}
-		}
+	return index, nil
+}
+
+// batchOn runs calls with every edit call of these edits writing m, and
+// folds what they wrote into one history entry of m. A refused call leaves
+// what the calls before it wrote unfolded; the caller drops m.
+func (s *mapInspectionEdits) batchOn(m *mapedit.Editor, calls func() error) error {
+	mark, was := m.Mark(), s.batch
+	s.batch = m
+	defer func() { s.batch = was }()
+	if err := calls(); err != nil {
+		return err
 	}
 	m.Squash(mark)
-	return index, nil
+	return nil
 }
 
 // newIndex is the index of the record the kind's add call appended to m.

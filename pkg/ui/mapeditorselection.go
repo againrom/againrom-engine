@@ -58,6 +58,17 @@ type InspectionSelection interface {
 	PasteRecords(clip InspectionClip, cell image.Point) (SelectionEdit, error)
 }
 
+// InspectionEditGroup is the optional seam of a host that takes several
+// edits as one. GroupEdits runs edits in order, each a call of the host's
+// own edit operations, on one copy of the map; an edit that refuses leaves
+// the copy as it stood before that edit, its refusal at its place in
+// refusals, and the next edit runs. When none refuses and dry is false the
+// copy is the next document, one edit and one undo step; otherwise it is
+// dropped and nothing changes.
+type InspectionEditGroup interface {
+	GroupEdits(edits []func() error, dry bool) (next *InspectionDocument, refusals []error, err error)
+}
+
 // selectionState is the window's group selection: the records, the status
 // note of the last group edit, the copied records and the rectangle a Shift
 // drag is drawing.

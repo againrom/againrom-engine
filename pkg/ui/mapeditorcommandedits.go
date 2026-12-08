@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -750,4 +751,227 @@ func forestArg() map[string]any {
 		"description": "Objects plane: a Forest stroke, which plants the classes over a share of the covered cells, or with thin removes them; value is then left out",
 		"properties": map[string]any{"kinds": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "minItems": 1, "description": "Object codes from brushes"},
 			"share": intArg("Share of the covered cells, 1..100 per cent; default 25"), "thin": boolArg("Remove the classes instead of planting them")}}
+}
+
+// recordsApply is apply_to_records' values: the records a rule or a list
+// names, and the one edit each takes: Fields set, a move by Offset, or
+// Delete; Dry answers what each would change and changes nothing.
+type recordsApply struct {
+	Refs   []RecordRef
+	Fields []fieldArgs
+	Offset *image.Point
+	Delete bool
+	Dry    bool
+}
+
+// recordStep is one record's part of apply_to_records: what it changes, the
+// per-record command that changes it, or why the record refuses.
+type recordStep struct {
+	report  map[string]any
+	edit    func() error
+	refusal error
+}
+
+func (e *MapEditor) decodeApplyToRecords(raw json.RawMessage) (recordsApply, error) {
+	a, err := decodeArgs[struct {
+		Rule    *recordRule
+		Records []RecordRef
+		Set     []fieldArgs
+		Move    []int
+		Delete  bool
+		Dry     bool
+	}](raw, editorCommandArgs("apply_to_records"))
+	if err != nil {
+		return recordsApply{}, err
+	}
+	if (a.Rule == nil) == (a.Records == nil) {
+		return recordsApply{}, fmt.Errorf("name the records by rule or by records, one of them")
+	}
+	if n := len(slices.DeleteFunc([]bool{a.Set != nil, a.Move != nil, a.Delete}, func(b bool) bool { return !b })); n != 1 {
+		return recordsApply{}, fmt.Errorf("give one of set, move and delete")
+	}
+	out := recordsApply{Fields: a.Set, Delete: a.Delete, Dry: a.Dry, Refs: a.Records}
+	if a.Set != nil && len(a.Set) == 0 {
+		return out, fmt.Errorf("set must name at least one field")
+	}
+	if a.Move != nil {
+		if len(a.Move) != 2 || a.Move[0] == 0 && a.Move[1] == 0 {
+			return out, fmt.Errorf("move is dx,dy cells, not 0,0")
+		}
+		off := image.Pt(a.Move[0], a.Move[1])
+		out.Offset = &off
+	}
+	if a.Rule != nil {
+		s, err := e.selectionOf(*a.Rule)
+		if err != nil {
+			return out, err
+		}
+		out.Refs, _ = e.ruleRecords(s)
+	}
+	for i, ref := range out.Refs {
+		if _, err := e.recordOf(ref.Kind, ref.Index); err != nil {
+			return out, err
+		}
+		if slices.Contains(out.Refs[:i], ref) {
+			return out, fmt.Errorf("%s %d is named twice", ref.Kind, ref.Index)
+		}
+	}
+	if len(out.Refs) == 0 {
+		return out, fmt.Errorf("the rule selects no record")
+	}
+	return out, nil
+}
+
+// recordSteps are a's records in the order their commands run: a move takes
+// the record furthest along the offset first, so a record moves onto cells
+// the others have left; a delete takes the highest index of each kind first,
+// as Del on a selection does, so the lower indices still name their records.
+func (e *MapEditor) recordSteps(a recordsApply) []recordStep {
+	refs := slices.Clone(a.Refs)
+	cell := func(ref RecordRef) image.Point { r, _ := e.recordOf(ref.Kind, ref.Index); return r.Cell }
+	switch {
+	case a.Offset != nil:
+		along := func(ref RecordRef) int { c := cell(ref); return c.X*a.Offset.X + c.Y*a.Offset.Y }
+		slices.SortStableFunc(refs, func(x, y RecordRef) int { return along(y) - along(x) })
+	case a.Delete:
+		slices.SortStableFunc(refs, func(x, y RecordRef) int {
+			if x.Kind != y.Kind {
+				return strings.Compare(string(x.Kind), string(y.Kind))
+			}
+			return y.Index - x.Index
+		})
+	}
+	steps := make([]recordStep, 0, len(refs))
+	for _, ref := range refs {
+		r, _ := e.recordOf(ref.Kind, ref.Index)
+		st := recordStep{report: map[string]any{"kind": ref.Kind, "index": ref.Index}}
+		switch {
+		case a.Fields != nil:
+			o, err := e.objectValues(ref.Kind, ref.Index, a.Fields)
+			if err == nil {
+				err = shiftingSet(a.Refs, ref.Kind, o.Values)
+			}
+			st.refusal = err
+			if err == nil {
+				st.report["fields"] = e.fieldChanges(r, o.Values)
+				st.edit = func() error { _, err := e.commandSetFields(o); return err }
+			}
+		case a.Offset != nil:
+			to := r.Cell.Add(*a.Offset)
+			st.report["from"], st.report["to"] = []int{r.Cell.X, r.Cell.Y}, []int{to.X, to.Y}
+			raw, _ := json.Marshal(map[string]any{"kind": ref.Kind, "index": ref.Index, "x": to.X, "y": to.Y})
+			if m, err := e.recordAtOf("move_record", raw); err != nil {
+				st.refusal = err
+			} else {
+				st.edit = func() error { _, err := e.commandMove(m); return err }
+			}
+		default:
+			st.report["delete"] = true
+			if !ref.Kind.Placed() || !r.Spatial {
+				st.refusal = fmt.Errorf("a selection takes no %s record; delete_record deletes it", ref.Kind)
+			} else {
+				st.edit = func() error { _, err := e.commandDelete(ref); return err }
+			}
+		}
+		steps = append(steps, st)
+	}
+	return steps
+}
+
+// bookToggle is the key prefix of a unit's spell book fields; a book key set
+// to 0 removes the enchantment records that give the spell.
+const bookToggle = "book."
+
+// shiftingSet refuses a set of a key that moves or removes other records of
+// the kind it edits, when the call names more than one record. Each step
+// names its record by its index in the window's document, and such a key
+// changes the indexes of the records after it on the group's copy, so a later
+// step would write another record. The keys: a trigger's order (a trigger
+// reorder), an enchantment's spell set to 0 (the record is deleted), and a
+// unit's book key set to 0 (its spell records are deleted, which shifts a
+// named enchantment).
+func shiftingSet(refs []RecordRef, kind RecordKind, values []InspectionFieldValue) error {
+	for _, v := range values {
+		switch {
+		case len(refs) < 2:
+		case kind == KindTrigger && v.Key == "order",
+			kind == KindEnchantment && v.Key == "spell" && !v.Text && v.Value == 0,
+			kind == KindUnit && strings.HasPrefix(v.Key, bookToggle) && !v.Text && v.Value == 0 &&
+				slices.ContainsFunc(refs, func(r RecordRef) bool { return r.Kind == KindEnchantment }):
+			return fmt.Errorf("%s of a %s record shifts the other records' indexes; set it on one record per call", v.Key, kind)
+		}
+	}
+	return nil
+}
+
+// fieldChanges are values as record shows each field before and the value
+// it takes.
+func (e *MapEditor) fieldChanges(r InspectionRecord, values []InspectionFieldValue) []map[string]any {
+	states, _ := e.fieldStates(e.recordReadFields(r), false)
+	out := make([]map[string]any, 0, len(values))
+	for _, v := range values {
+		to := strconv.FormatInt(v.Value, 10)
+		if v.Text {
+			to = e.mcpDisplay(v.TextValue)
+		}
+		change := map[string]any{"key": v.Key, "to": to}
+		if at := slices.IndexFunc(states, func(f windowFieldState) bool { return f.Key == v.Key }); at >= 0 {
+			change["from"] = states[at].Value
+		}
+		out = append(out, change)
+	}
+	return out
+}
+
+// commandApplyToRecords runs each record's command, set_fields, move_record
+// or delete_record, in one edit group of the host: one edit and one undo
+// step. A record whose value the field prompt refuses, or whose command the
+// host refuses, refuses the call: nothing changes and the refusal names each
+// such record with its reason. A dry call answers the same per record and
+// changes nothing.
+func (e *MapEditor) commandApplyToRecords(a recordsApply) (editorChange, error) {
+	host, ok := Seam[InspectionEditGroup](e.doc.Edits)
+	if !ok {
+		return editorChange{}, errNoEditHost
+	}
+	steps := e.recordSteps(a)
+	var edits []func() error
+	var at []int
+	admitted := true
+	for i, st := range steps {
+		if st.refusal != nil {
+			admitted = false
+			continue
+		}
+		edits, at = append(edits, st.edit), append(at, i)
+	}
+	next, refusals, err := host.GroupEdits(edits, a.Dry || !admitted)
+	if err != nil {
+		return editorChange{}, err
+	}
+	for j, r := range refusals {
+		if r != nil {
+			steps[at[j]].refusal = r
+		}
+	}
+	rows := make([]map[string]any, 0, len(steps))
+	var refused []string
+	for _, st := range steps {
+		if st.refusal != nil {
+			st.report["refused"] = e.mcpDisplay(st.refusal.Error())
+			refused = append(refused, fmt.Sprintf("%s %d: %s", st.report["kind"], st.report["index"], st.refusal.Error()))
+		}
+		rows = append(rows, st.report)
+	}
+	detail := map[string]any{"count": len(steps), "applied": rows}
+	if a.Dry {
+		detail["dry"], detail["refused"] = true, len(refused)
+		return editorChange{detail: detail}, nil
+	}
+	if len(refused) > 0 {
+		return editorChange{}, fmt.Errorf("apply_to_records changed nothing: %d of %d records refuse; %s", len(refused), len(steps), strings.Join(refused, "; "))
+	}
+	ch, err := e.adopted(next, nil)
+	ch.detail = detail
+	return ch, err
 }

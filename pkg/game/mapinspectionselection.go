@@ -499,6 +499,54 @@ func (s *mapInspectionEdits) groupEditOn(first func(*mapedit.Editor) (bool, erro
 	return out, nil
 }
 
+// GroupEdits runs edits on one copy of the map through batchOn, each edit
+// a call of these edits' own operations: a refused edit is taken back from
+// the copy and the next one runs. With no refusal and not dry the copy is
+// taken as one edit through change, so the whole group is one undo step and
+// meets the checks of one edit; else the copy is dropped. A dry group stages
+// a unit's name on a stage of its own, which it drops.
+func (s *mapInspectionEdits) GroupEdits(edits []func() error, dry bool) (_ *ui.InspectionDocument, refusals []error, said error) {
+	defer s.worded(&said)
+	refused := false
+	run := func(m *mapedit.Editor) error {
+		refusals, refused = make([]error, len(edits)), false
+		return s.batchOn(m, func() error {
+			for i, edit := range edits {
+				mark := m.Mark()
+				if refusals[i] = edit(); refusals[i] != nil {
+					refused = true
+					for m.Mark() > mark {
+						m.Undo()
+					}
+				}
+			}
+			return nil
+		})
+	}
+	if dry {
+		was := s.stage
+		s.stage = &workspaceStage{root: s}
+		defer func() { s.stage = was }()
+		err := run(s.model.Clone())
+		return nil, refusals, err
+	}
+	d, err := s.change(func(m *mapedit.Editor) (bool, error) {
+		mark := m.Mark()
+		if err := run(m); err != nil {
+			return false, err
+		}
+		if refused {
+			// The first refusal drops the copy; the caller answers them all.
+			return false, refusals[slices.IndexFunc(refusals, func(e error) bool { return e != nil })]
+		}
+		return m.Mark() > mark, nil
+	})
+	if refused {
+		return nil, refusals, nil
+	}
+	return d, refusals, err
+}
+
 // DeleteRecords removes every record as one edit, the highest index of each
 // kind first so the lower indices still name their records.
 func (s *mapInspectionEdits) DeleteRecords(refs []ui.RecordRef) (_ ui.SelectionEdit, said error) {

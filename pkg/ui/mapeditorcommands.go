@@ -277,6 +277,13 @@ func editorCommandRows() []editorCommand {
 		typedCommand("delete_records", "Delete several units, structures and sacks as one edit, as Del on a selection does",
 			[]commandArg{req("records", recordRefsArg("The records, as a selection holds them"))},
 			(*MapEditor).decodeDeleteRecords, (*MapEditor).commandDeleteRecords),
+		typedCommand("apply_to_records", "Edit every record a rule selects (select_records lists them) or records names, as one edit and one undo step: set writes the fields on each as set_fields does, move takes each dx,dy cells as move_record does, delete deletes each unit, structure and sack as delete_record does. "+
+			"Each value is checked per record as the field prompt checks it, and each record's command as the window's; when any record refuses, the call is refused naming each refusing record and its reason, and nothing changes. "+
+			"The result's applied lists each record in the order its command ran, with what it changes; dry answers that, with each refusal, and changes nothing",
+			[]commandArg{opt("rule", recordRuleArg()), opt("records", recordRefsArg("The records, instead of a rule")),
+				opt("set", fieldsArg()), opt("move", pairArg("Cells right and down, dx,dy", 2)), opt("delete", boolArg("Delete the records")),
+				opt("dry", boolArg("Answer what the call would change and change nothing; default false"))},
+			(*MapEditor).decodeApplyToRecords, (*MapEditor).commandApplyToRecords),
 		typedCommand("copy_records", "Copy records, or an area with its tiles, heights, objects and records, and paste the copy with its top-left on cell x,y as one edit, as Ctrl+C and a Ctrl+V click do",
 			[]commandArg{opt("records", recordRefsArg("The records to copy")), opt("area", areaArg("The area to copy")), req("x", intArg("Paste cell x")), req("y", intArg("Paste cell y"))},
 			(*MapEditor).decodeCopyRecords, (*MapEditor).commandPaste),

@@ -70,6 +70,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor's MCP server reads and writes the mod window's Towns and Screens pages whole (read_towns, write_towns, read_screens, write_screens): every town with its tavern offers under it, every screen with its paragraphs, lines and table rows under it, each talk and text in every language from its own language; rows changed, added (an offer, a screen, a paragraph) and removed in one call and one undo step, refused in the page's own words with nothing changed.
 - [BASE] The map editor's MCP server reads and writes the mod window's install files page whole (read_files with its filter, write_files): a replacement of a game file imported from the computer and a replacement dropped in one call and one undo step; it imports a file into the mod's assets (import_mod_asset) and moves old paths (move_old_files) as the window does; a file over one the mod already holds is never replaced without the window's question.
 - [BASE] The map editor's MCP server no longer lists one action_<key> tool per window key; call key {"name":"<key>"} (actions lists the names).
+- [BASE] The map editor's MCP server selects records by a rule (kind, owner, group, a name the search finds, an area, field values) with select_records, and apply_to_records sets fields on all of them, moves them or deletes them in one call and one undo step; one refusing record refuses the whole call with its reason, and a dry run shows each record's change first.
 
 ## 0.167.0
 
