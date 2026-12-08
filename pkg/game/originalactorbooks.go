@@ -32,10 +32,10 @@ func applyOriginalActorSpellbooks(ms *Mission, source []sav.ActorSpellbook, r *O
 			byMapID[e.MapUnitID] = append(byMapID[e.MapUnitID], e)
 		}
 	}
-	corpses := make(map[uint32]sim.EntityID)
+	corpses := savedActorNames{}
 	for _, d := range ms.World.OriginalDeadActors() {
 		if _, held := ms.World.Entity(d.ID); held && d.Current.Stage >= 2 && d.Current.Stage <= 4 {
-			corpses[d.Source.Identity] = d.ID
+			corpses.bind(d.Source.Identity, d.ID)
 		}
 	}
 	counts := r.Books

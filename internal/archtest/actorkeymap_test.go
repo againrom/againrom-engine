@@ -20,6 +20,7 @@ func TestSavedActorKeyMapsHaveOneBuilder(t *testing.T) {
 	for _, name := range []string{
 		"savactoractions.go", "originalcellrecords.go", "savspellgraph.go",
 		"savdelivery_current.go", "worldsave.go", "currentworldspatial.go",
+		"originalgroups.go", "originalactorbooks.go",
 	} {
 		raw, err := os.ReadFile(filepath.Join(root, "pkg", "game", name))
 		if err != nil {

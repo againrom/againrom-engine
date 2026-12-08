@@ -64,10 +64,10 @@ func applyOriginalGroups(ms *Mission, dead []sav.DeadActor, report *OriginalSave
 	// independently of archive, runtime, map and native identities. The actor
 	// graph has already rejected duplicate nonzero keys; only admitted actors
 	// may become typed targets. Misses retain the raw dword.
-	targets := map[uint32]sim.EntityID{}
+	targets := savedActorNames{}
 	for _, a := range r.sources {
-		if id, bound := bindings[a.ArchiveIndex]; bound && a.Identity != 0 {
-			targets[a.Identity] = id
+		if id, bound := bindings[a.ArchiveIndex]; bound {
+			targets.bind(a.Identity, id)
 		}
 	}
 	for _, a := range r.sources {
