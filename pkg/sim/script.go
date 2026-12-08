@@ -2470,7 +2470,7 @@ func (w *World) scriptEntity(id EntityID, has bool) (Entity, bool) {
 // the row's cell and health, and carries nothing.
 func (w *World) departedEntity(id EntityID) (Entity, bool) {
 	view := func(cell uint16, hp int32, stage uint8) (Entity, bool) {
-		return Entity{ID: id, X: int32(cell & 255), Y: int32(cell >> 8), HP: hp, Decay: DecayStage(stage)}, true
+		return Entity{ID: id, X: int32(cell & 255), Y: int32(cell >> 8), HP: hp, Decay: DecayStage(stage), CorpseDecayed: true}, true
 	}
 	for _, r := range w.currentTerminalActors {
 		if r.ID == id {

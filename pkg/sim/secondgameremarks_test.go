@@ -228,3 +228,43 @@ func TestSecondGameCellEntrySourceAndAction25OwnCell(t *testing.T) {
 		t.Fatalf("zero-source record cast %+v, want from (0,0) at unit 1", w.casts)
 	}
 }
+
+// A removed actor reads dead to every script check of both games: the view the
+// checks read of it is torn down (R2-ENGINE-1696 counts a unit while it is on
+// its group's list, and teardown takes it off). The first game's checks read
+// the view's health and stage as before.
+func TestRemovedActorReadsDeadOnChecks1And5And8(t *testing.T) {
+	ents := []Entity{
+		{ID: 1, X: 1, Y: 1, HP: 10, MaxHP: 10, Group: 3, Owner: 2},
+		{ID: 2, X: 3, Y: 1, HP: 10, MaxHP: 10, Group: 4, Owner: 5},
+	}
+	checks := []ScriptCheck{
+		groupCheck(0, 3),
+		{Op: ScriptCheckAlive, Register: 1, Unit: 1, HasUnit: true},
+		{Op: ScriptCheckPopulation, Register: 2, Player: 2, HasPlayer: true},
+		{Op: ScriptCheckAlive, Register: 3, Unit: 2, HasUnit: true},
+	}
+	for _, game := range []struct {
+		name   string
+		script *Script
+	}{
+		{"second", secondGameScript(t, checks, nil, nil)},
+		{"first", mustScript(t, checks, nil, nil)},
+	} {
+		w := scriptWorld(t, game.script, ents)
+		w.scriptPass(nil)
+		if got := w.ScriptRegister(1); got != 1 {
+			t.Fatalf("%s game: held unit reads %d before removal, want 1", game.name, got)
+		}
+		w.detachSavedMember(1)
+		i := indexOfEntity(w.entities, 1)
+		w.currentTerminalActors = append(w.currentTerminalActors, CurrentTerminalActor{ID: 1, Cell: 1<<8 | 1, HP: -1000, Stage: uint8(DecayFallen)})
+		w.entities = append(w.entities[:i], w.entities[i+1:]...)
+		w.scriptPass(nil)
+		for r, want := range [4]int32{0, 0, 0, 1} {
+			if got := w.ScriptRegister(int32(r)); got != want {
+				t.Errorf("%s game: register %d = %d, want %d", game.name, r, got, want)
+			}
+		}
+	}
+}
