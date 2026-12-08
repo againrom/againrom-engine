@@ -157,6 +157,7 @@ type editorMode struct {
 	modChosen, modListRow map[int]int
 	modConfirm            string
 	modConfirmLabel       string
+	modConfirmMission     string // the mission row a pending question of the mission tools is about
 	modStatus             string
 	modDiscarding         bool // the leave question's discard is opening the folder
 	catalog               bool

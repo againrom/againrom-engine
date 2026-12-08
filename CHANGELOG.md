@@ -59,6 +59,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor's MCP server reads and sets every page of the mod window (`mod_fields`, `set_mod_field`): fields, rows, Add and Remove, the Graph page's missions, Save, Publish and opening or closing a mod, each set one undo step, with the page's own refusal. Before, it could set only the package fields and could not open a folder or choose a map there.
 - [BASE] A map kept per language (maps/{lang}/name.alm) can now be made a guest or replacement mission from the Missions page and MCP.
 - [BASE] The editor's MCP set_mod_field asks the window's questions: folder-open, folder and closemod over unsaved edits ask the leave question, and confirmed answers only a question that is pending.
+- [BASE] The map editor's MCP server reads a mod's missions and its campaign graph as data (mod_missions) and changes them in one call each: several fields of a mission as one undo step, renumbering, row order and graph place, links, removal after the window's question, every map of a folder, town hand-outs and Publish.
 
 ## 0.167.0
 

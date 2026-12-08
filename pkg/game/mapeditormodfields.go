@@ -80,13 +80,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 			f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + fieldLabel(*f)}}
 		}
 	}
-	landing := int64(0)
-	if len(p.Party) > 0 {
-		landing = 1
-	}
-	if campaign && p.Guest == 0 && len(p.Party) == 0 {
-		landing = 2
-	}
+	landing := int64(missionLanding(p.Kind, p.Guest, len(p.Party)))
 	{
 		choices := []ui.InspectionChoice{x.wordChoice(0, "editor.mod.companion"), x.wordChoice(1, "editor.mod.party")}
 		if campaign {
@@ -313,6 +307,19 @@ func (x *MapInspector) modFieldHelp(key string) string {
 		return h
 	}
 	return ""
+}
+
+// missionLanding is the landing field's choice for a row of kind with guest
+// companion guest and members party members: 0 a guest companion, 1 a
+// party, 2 a campaign mission's main party.
+func missionLanding(kind string, guest, members int) int {
+	switch {
+	case members > 0:
+		return 1
+	case (kind == mod.MissionCampaign || kind == mod.MissionReplace) && guest == 0:
+		return 2
+	}
+	return 0
 }
 
 func fieldLabel(f ui.InspectionField) string {

@@ -2443,6 +2443,7 @@
 "editor.mod.err.routekind" = "режим должен быть guest или replace"
 "editor.mod.err.range" = "%s: от %d до %d"
 "editor.mod.err.packagefield" = "неизвестное поле мода %q"
+"editor.mod.err.fieldline" = "%s: страница миссий показывает это поле миссии строкой, значения оно не принимает"
 "editor.mod.err.folder" = "папка мода %s: %v"
 "editor.mod.err.ininstall" = "папка мода %s внутри установки %s; редактор не пишет в установку"
 "editor.mod.err.mod" = "мод %q"

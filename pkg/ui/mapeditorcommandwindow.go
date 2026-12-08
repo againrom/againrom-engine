@@ -575,17 +575,40 @@ const ModMissionDraft = "draft"
 // ModMissionPlace is a map of the open mod as a mission: its row's key, its
 // map, its kind (draft, guest, replace or campaign), the number it runs as or
 // replaces, and for a guest the mission whose win starts it.
+// The rest is the row's route as its fields hold it: Successor the mission
+// its win leads to (-1 none; nil keeps the install's), Landing the landing
+// field's choice, Guest, Chapter and Gold a guest companion's, Party a guest
+// party's members, Title its title in the page's language.
 type ModMissionPlace struct {
-	Key, Map, Kind string
-	Number, After  int
+	Key, Map, Kind       string
+	Number, After        int
+	Successor            *int
+	Title                string
+	Landing              int
+	Guest, Chapter, Gold int
+	Party                []ModPartyMember
 }
 
-// ModMissionPlacer is the optional host seam of place_mission and of
-// state's missions: the open mod's maps as missions, and the change of one's
-// kind and place as the Missions page makes it.
+// ModPartyMember is a member of a guest party: its character key, whether it
+// is the waiting party's own hero, and its level (0 the character's own).
+type ModPartyMember struct {
+	Character string
+	Hero      bool
+	Level     int
+}
+
+// ModField is one field a write sets: its key and value as the page's field
+// takes them.
+type ModField struct{ Key, Value string }
+
+// ModMissionPlacer is the optional host seam of the mission tools and of
+// state's missions: the open mod's maps as missions, the change of one's
+// kind and place as the Missions page makes it, and the write of several
+// fields of one mission row as one edit.
 type ModMissionPlacer interface {
 	ModMissionPlaces() []ModMissionPlace
 	PlaceModMission(mission string, to ModMissionPlace) (*InspectionDocument, error)
+	WriteModMission(mission string, fields []ModField) (*InspectionDocument, error)
 }
 
 // modMissionState is state's missions: each map of the open mod with its
@@ -597,19 +620,55 @@ func (e *MapEditor) modMissionState() []map[string]any {
 	}
 	out := []map[string]any{}
 	for _, p := range host.ModMissionPlaces() {
-		row := map[string]any{"map": p.Map, "kind": p.Kind}
-		if p.Key != "" {
-			row["key"] = p.Key
-		}
-		if p.Number != 0 {
-			row["number"] = p.Number
-		}
-		if p.After != 0 {
-			row["after"] = p.After
-		}
-		out = append(out, row)
+		out = append(out, e.modMissionRow(p, false))
 	}
 	return out
+}
+
+// modMissionRow is mission p as state's missions list it: its map, kind,
+// key, number and after; route adds the row's route as mod_missions gives
+// it.
+func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any {
+	row := map[string]any{"map": p.Map, "kind": p.Kind}
+	if p.Key != "" {
+		row["key"] = p.Key
+	}
+	if p.Number != 0 {
+		row["number"] = p.Number
+	}
+	if p.After != 0 {
+		row["after"] = p.After
+	}
+	if !route || p.Kind == ModMissionDraft {
+		return row
+	}
+	if p.Successor != nil {
+		row["successor"] = *p.Successor
+	}
+	if p.Title != "" {
+		row["title"] = e.mcpDisplay(p.Title)
+	}
+	row["landing"] = p.Landing
+	for k, v := range map[string]int{"guest": p.Guest, "chapter": p.Chapter, "gold": p.Gold} {
+		if v != 0 {
+			row[k] = v
+		}
+	}
+	if len(p.Party) > 0 {
+		party := []map[string]any{}
+		for _, g := range p.Party {
+			m := map[string]any{"character": g.Character}
+			if g.Hero {
+				m["hero"] = true
+			}
+			if g.Level != 0 {
+				m["level"] = g.Level
+			}
+			party = append(party, m)
+		}
+		row["party"] = party
+	}
+	return row
 }
 
 type missionPlaceArgs struct {
@@ -642,6 +701,15 @@ func (e *MapEditor) decodePlaceMission(raw json.RawMessage) (missionPlaceArgs, e
 // commandPlaceMission changes a map's kind and place in the open mod as W's
 // Missions page does on that mission, and shows W's page again.
 func (e *MapEditor) commandPlaceMission(a missionPlaceArgs) (editorChange, error) {
+	return e.modMissionEdit(func(host ModMissionPlacer) (*InspectionDocument, error) {
+		return host.PlaceModMission(a.Mission, ModMissionPlace{Kind: a.Kind, Number: a.Number, After: a.After})
+	}, a.Mission)
+}
+
+// modMissionEdit runs edit on the open mod's mission seam as one edit of W
+// and shows W again; W opens when it is not shown. A question the host asks
+// first becomes W's question about mission, and the result's asks.
+func (e *MapEditor) modMissionEdit(edit func(ModMissionPlacer) (*InspectionDocument, error), mission string) (editorChange, error) {
 	if err := e.openModWindow(); err != nil {
 		return editorChange{}, err
 	}
@@ -653,10 +721,17 @@ func (e *MapEditor) commandPlaceMission(a missionPlaceArgs) (editorChange, error
 		return editorChange{}, errNoEditHost
 	}
 	before := e.doc
-	next, err := host.PlaceModMission(a.Mission, ModMissionPlace{Kind: a.Kind, Number: a.Number, After: a.After})
+	next, err := edit(host)
+	var ask *WorkspaceConfirmation
+	if errors.As(err, &ask) {
+		e.askModQuestion(ask, mission)
+		e.obj.focus = len(e.obj.fields)
+		return editorChange{detail: map[string]any{"asks": e.modAsks("")}}, nil
+	}
 	if err != nil {
 		return editorChange{}, err
 	}
+	e.modConfirm, e.modStatus = "", ""
 	if next != nil && e.doc != nil {
 		_ = e.adoptEdit(next, nil)
 	}

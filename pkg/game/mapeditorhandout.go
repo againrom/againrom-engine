@@ -316,60 +316,108 @@ func (s *mapInspectionEdits) setHandoutField(key, value string) (*ui.InspectionD
 	if err := s.modPageGate(); err != nil {
 		return nil, err
 	}
-	chapter, k, isRow, err := parsePick(s.handout)
-	if err != nil {
+	if _, _, _, err := parsePick(s.handout); err != nil {
 		return nil, err
 	}
 	pick := s.handout
-	doc, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
-		rows, base, err := s.handoutRows(w)
-		if err != nil {
-			return err
-		}
-		var before, next town.OfferRow
-		op := key
-		if !isRow {
-			next, err = s.newHandout(rows, chapter, key, value)
-		} else {
-			r, ok := keyed(rows, k)
-			if !ok {
-				return errors.New(s.inspector.word("editor.handout.gone"))
-			}
-			before = r
-			next, err = s.editHandout(r, key, value)
-		}
-		if err != nil {
-			return err
-		}
-		_, held := keyed(base, k)
-		if !isRow {
-			k.Table = s.townsBook().offerTable()
-		}
-		pick, err = s.putHandout(w, rows, k, isRow, held, next, op)
-		if err != nil {
-			return err
-		}
-		if isRow {
-			after := next
-			if op == "off" || op == "remove" {
-				after = town.OfferRow{}
-			}
-			if err := s.moveOfferTalk(w, before, after); err != nil {
-				return err
-			}
-		}
-		if k.Table == town.InnTable && op != "off" && op != "remove" {
-			if err := s.ensureTalk(w, next); err != nil {
-				return err
-			}
-		}
-		_, err = s.missionDraft(w)
+	doc, err := s.changeWorkspace(func(w *editorWorkspaceState) (err error) {
+		pick, err = s.editHandoutPick(w, pick, key, value)
 		return err
 	})
 	if err == nil {
 		s.handout = pick
 	}
 	return doc, err
+}
+
+// WriteModHandout sets fields, in order, of the town or hand-out of pick as
+// the Graph page's pick fields set them, as one edit: an add field of a
+// town makes a hand-out the later fields then set. It answers the pick of
+// the hand-out the write leaves, which the Graph page then holds selected.
+func (s *mapInspectionEdits) WriteModHandout(pick string, fields []ui.ModField) (_ string, _ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
+	if err := s.prepareWorkspace(); err != nil {
+		return "", nil, err
+	}
+	if s.workspace.Project == nil || s.inspector.mod == nil {
+		return "", nil, errors.New(s.inspector.word("editor.graph.readonly"))
+	}
+	if err := s.modPageGate(); err != nil {
+		return "", nil, err
+	}
+	if _, _, _, err := parsePick(pick); err != nil {
+		return "", nil, err
+	}
+	at := pick
+	doc, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
+		trial := s.editsOver(w)
+		for _, f := range fields {
+			next, err := trial.editHandoutPick(w, at, f.Key, f.Value)
+			if err != nil {
+				return err
+			}
+			at = next
+		}
+		return nil
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	s.handout = at
+	return at, doc, nil
+}
+
+// editHandoutPick sets key of the town or hand-out of pick in w to value
+// as the Graph page's pick fields do, and answers the pick of the hand-out
+// the edit leaves selected.
+func (s *mapInspectionEdits) editHandoutPick(w *editorWorkspaceState, pick, key, value string) (string, error) {
+	chapter, k, isRow, err := parsePick(pick)
+	if err != nil {
+		return pick, err
+	}
+	rows, base, err := s.handoutRows(w)
+	if err != nil {
+		return pick, err
+	}
+	var before, next town.OfferRow
+	op := key
+	if !isRow {
+		next, err = s.newHandout(rows, chapter, key, value)
+	} else {
+		r, ok := keyed(rows, k)
+		if !ok {
+			return pick, errors.New(s.inspector.word("editor.handout.gone"))
+		}
+		before = r
+		next, err = s.editHandout(r, key, value)
+	}
+	if err != nil {
+		return pick, err
+	}
+	_, held := keyed(base, k)
+	if !isRow {
+		k.Table = s.townsBook().offerTable()
+	}
+	pick, err = s.putHandout(w, rows, k, isRow, held, next, op)
+	if err != nil {
+		return pick, err
+	}
+	if isRow {
+		after := next
+		if op == "off" || op == "remove" {
+			after = town.OfferRow{}
+		}
+		if err := s.moveOfferTalk(w, before, after); err != nil {
+			return pick, err
+		}
+	}
+	if k.Table == town.InnTable && op != "off" && op != "remove" {
+		if err := s.ensureTalk(w, next); err != nil {
+			return pick, err
+		}
+	}
+	_, err = s.missionDraft(w)
+	return pick, err
 }
 
 // number reads a whole number of field key.

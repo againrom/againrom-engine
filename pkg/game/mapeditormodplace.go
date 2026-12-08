@@ -1,9 +1,11 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
@@ -19,9 +21,19 @@ func (s *mapInspectionEdits) ModMissionPlaces() []ui.ModMissionPlace {
 	}
 	var out []ui.ModMissionPlace
 	for _, m := range d.Missions {
-		if !m.Off {
-			out = append(out, ui.ModMissionPlace{Key: m.Key, Map: m.Map, Kind: m.Kind, Number: m.Number, After: m.After})
+		if m.Off {
+			continue
 		}
+		p := ui.ModMissionPlace{Key: m.Key, Map: m.Map, Kind: m.Kind, Number: m.Number, After: m.After, Title: m.Title,
+			Landing: missionLanding(m.Kind, m.Guest, len(m.Party)), Guest: m.Guest, Chapter: m.Chapter, Gold: m.Gold}
+		if m.AutoGetMission != nil {
+			next := *m.AutoGetMission
+			p.Successor = &next
+		}
+		for _, g := range m.Party {
+			p.Party = append(p.Party, ui.ModPartyMember{Character: g.Character, Hero: g.Hero, Level: g.Level})
+		}
+		out = append(out, p)
 	}
 	list, _ := s.mapList(d)
 	for _, e := range list {
@@ -43,10 +55,17 @@ func (s *mapInspectionEdits) PlaceModMission(mission string, to ui.ModMissionPla
 		return nil, err
 	}
 	return s.changeWorkspace(func(w *editorWorkspaceState) error {
-		trial := *s
-		trial.workspace = w
+		trial := s.editsOver(w)
 		return trial.placeModMission(w, mission, to)
 	})
+}
+
+// editsOver is s working on the draft w: its campaign is read from w, not
+// from the flow s keeps for the workspace before the edit.
+func (s *mapInspectionEdits) editsOver(w *editorWorkspaceState) *mapInspectionEdits {
+	trial := *s
+	trial.workspace, trial.draftFlow = w, nil
+	return &trial
 }
 
 // placeModMission is the Missions page's own work on one mission: a draft
@@ -55,9 +74,51 @@ func (s *mapInspectionEdits) PlaceModMission(mission string, to ui.ModMissionPla
 // to a draft through Remove. The chosen row stays chosen, a row keeps its
 // key, and the game's mod reader checks the rows the edit leaves.
 func (s *mapInspectionEdits) placeModMission(w *editorWorkspaceState, mission string, to ui.ModMissionPlace) error {
-	x, d := s.inspector, w.Project
+	return s.keepChosenRow(w, func(d *editorModDocument) error {
+		at := missionRowNamed(d, mission)
+		switch {
+		case at < 0:
+			list, _ := s.mapList(d)
+			i := mapEntryOf(list, mission)
+			if i < 0 || list[i].Role() != mod.MapUnused {
+				return fmt.Errorf(s.inspector.word("editor.mod.err.mapunknown"), mission)
+			}
+			return s.makeDraftMission(w, list[i].Path, to)
+		case to.Kind == ui.ModMissionDraft:
+			return s.writeMissionRow(w, at, []ui.ModField{{Key: "remove", Value: "confirmed"}})
+		}
+		return s.routeMission(w, at, to)
+	})
+}
+
+// WriteModMission sets fields of the open mod's mission named by its key, or
+// by the map only it names, in order, as one edit.
+func (s *mapInspectionEdits) WriteModMission(mission string, fields []ui.ModField) (_ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
+	if err := s.prepareWorkspace(); err != nil {
+		return nil, err
+	}
+	if err := s.inspector.modReadOnly(); err != nil {
+		return nil, err
+	}
+	return s.changeWorkspace(func(w *editorWorkspaceState) error {
+		trial := s.editsOver(w)
+		return trial.keepChosenRow(w, func(d *editorModDocument) error {
+			at := missionRowNamed(d, mission)
+			if at < 0 {
+				return fmt.Errorf(s.inspector.word("editor.mod.err.mapunknown"), mission)
+			}
+			return trial.writeMissionRow(w, at, fields)
+		})
+	})
+}
+
+// keepChosenRow runs edit on w's mission rows and chooses again the row
+// chosen before it; the game's mod reader checks the rows the edit leaves.
+func (s *mapInspectionEdits) keepChosenRow(w *editorWorkspaceState, edit func(*editorModDocument) error) error {
+	d := w.Project
 	if d == nil {
-		return fmt.Errorf(x.word("editor.mod.err.mapunknown"), mission)
+		return errors.New(s.inspector.word("editor.mod.err.nomission"))
 	}
 	// held is the map the edits hold: the chosen row's, or the map no row
 	// names.
@@ -65,34 +126,24 @@ func (s *mapInspectionEdits) placeModMission(w *editorWorkspaceState, mission st
 	if d.Selected >= 0 && d.Selected < len(d.Missions) {
 		chosen, held = d.Missions[d.Selected].RowID(), d.Missions[d.Selected].Map
 	}
+	if err := edit(d); err != nil {
+		return err
+	}
+	w.chooseHeldRow(chosen, held)
+	_, err := s.missionDraft(w)
+	return err
+}
+
+// missionRowNamed is the index of the row of d that is on and has key
+// mission, else of the one row of map mission; -1 when there is none.
+func missionRowNamed(d *editorModDocument, mission string) int {
 	at := slices.IndexFunc(d.Missions, func(m mod.Mission) bool { return !m.Off && m.Key == mission })
 	if at < 0 {
 		if rows := missionRowsOfMap(d.Missions, mission); len(rows) == 1 {
 			at = rows[0]
 		}
 	}
-	var err error
-	switch {
-	case at < 0:
-		list, _ := s.mapList(d)
-		i := mapEntryOf(list, mission)
-		if i < 0 || list[i].Role() != mod.MapUnused {
-			return fmt.Errorf(x.word("editor.mod.err.mapunknown"), mission)
-		}
-		err = s.makeDraftMission(w, list[i].Path, to)
-	case to.Kind == ui.ModMissionDraft:
-		d.Selected, d.Loose = at, ""
-		w.Package = modPackageSpec(d.Missions[at], w.Package)
-		err = s.editModControl(w, "remove", "confirmed")
-	default:
-		err = s.routeMission(w, at, to)
-	}
-	if err != nil {
-		return err
-	}
-	w.chooseHeldRow(chosen, held)
-	_, err = s.missionDraft(w)
-	return err
+	return at
 }
 
 // missionRowsOfMap are the indices of the rows of map rel, a file or a path
@@ -126,35 +177,87 @@ func (s *mapInspectionEdits) makeDraftMission(w *editorWorkspaceState, rel strin
 	return s.routeMission(w, at[len(at)-1], ui.ModMissionPlace{Kind: mod.MissionGuest, After: to.After, Number: to.Number})
 }
 
-// routeMission sets row at's kind, then the number it replaces or runs as
-// and the mission a guest follows, through the Missions page's fields with
-// the row chosen; each field's edit reaches the row before the next.
+// routeMission sets row at's kind, then the mission a guest follows and the
+// number it replaces or runs as.
 func (s *mapInspectionEdits) routeMission(w *editorWorkspaceState, at int, to ui.ModMissionPlace) error {
-	d := w.Project
-	d.Selected, d.Loose = at, ""
-	w.Package = modPackageSpec(d.Missions[at], w.Package)
-	var fields [][2]string
-	if to.Kind != d.Missions[at].Kind {
-		fields = append(fields, [2]string{"kind", to.Kind})
+	var fields []ui.ModField
+	if to.Kind != w.Project.Missions[at].Kind {
+		fields = append(fields, ui.ModField{Key: "kind", Value: to.Kind})
 	}
 	if to.After != 0 {
-		fields = append(fields, [2]string{"after", strconv.Itoa(to.After)})
+		fields = append(fields, ui.ModField{Key: "after", Value: strconv.Itoa(to.After)})
 	}
 	if to.Number != 0 {
-		fields = append(fields, [2]string{"number", strconv.Itoa(to.Number)})
+		fields = append(fields, ui.ModField{Key: "number", Value: strconv.Itoa(to.Number)})
 	}
+	return s.writeMissionRow(w, at, fields)
+}
+
+// writeMissionRow sets fields of row at in order with the row chosen, each
+// as the window sends it: the successor, and a campaign or replacing row's
+// route fields, through the Graph page's mission fields (editCampaignField);
+// the landing, the party, Move up, Move down and Remove through the Missions
+// page's controls; the rest through its fields. A field the Missions page
+// does not offer the row, or shows as a line, is refused. Each field's edit
+// reaches the row before the next.
+func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fields []ui.ModField) error {
+	d := w.Project
 	// The held dialogues belong to the open map, whose row is not the one
 	// chosen here: the sync writes the row alone and leaves its folder be.
 	held := w.Dialogues
 	w.Dialogues = nil
 	defer func() { w.Dialogues = held }()
-	for _, f := range fields {
-		if err := s.editPackageField(w, f[0], f[1]); err != nil {
+	for i, f := range fields {
+		if at < 0 || at >= len(d.Missions) {
+			return errors.New(s.inspector.word("editor.mod.err.nomission"))
+		}
+		d.Selected, d.Loose = at, ""
+		w.Package = modPackageSpec(d.Missions[at], w.Package)
+		row := d.Missions[at]
+		var err error
+		switch control := f.Key == "up" || f.Key == "down" || f.Key == "remove"; {
+		case f.Key == "AutoGetMission", row.Campaign() && campaignFieldKey(f.Key):
+			err = s.editCampaignField(w, row.Number, f.Key, f.Value)
+		case control:
+			err = s.editModControl(w, f.Key, f.Value)
+		default:
+			if err = s.offeredMissionField(w, f.Key); err != nil {
+				break
+			}
+			if f.Key == "landing" || strings.HasPrefix(f.Key, "party.") {
+				err = s.editModControl(w, f.Key, f.Value)
+			} else {
+				err = s.editPackageField(w, f.Key, f.Value)
+			}
+		}
+		if err != nil {
 			return err
 		}
 		s.syncModDocument(w, w.Pages, w.Labels, false)
+		if f.Key == "remove" && i < len(fields)-1 {
+			return errors.New(s.inspector.word("editor.mod.err.nomission"))
+		}
+		at = d.Selected
 	}
 	return nil
+}
+
+// offeredMissionField refuses key unless the Missions page offers it to the
+// chosen row as one of the mission's own fields that takes a value.
+func (s *mapInspectionEdits) offeredMissionField(w *editorWorkspaceState, key string) error {
+	for _, f := range s.editsOver(w).WorkspaceFields("package") {
+		if f.Key != key || f.Column != 1 || key == "source" || f.Action && !strings.HasPrefix(key, "party.") {
+			continue
+		}
+		if f.ReadOnly {
+			if err := s.fileMissionFixed(w); err != nil {
+				return err
+			}
+			return fmt.Errorf(s.inspector.word("editor.mod.err.fieldline"), f.Label)
+		}
+		return nil
+	}
+	return fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
 }
 
 // chooseHeldRow chooses again the row of id that held map held before the edit.

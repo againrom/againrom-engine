@@ -204,7 +204,7 @@ func editorCommandRows() []editorCommand {
 			opt("discard", boolArg("Drop unsaved changes, as the unsaved-changes question's open button does; default false, the question stays open"))},
 		(*MapEditor).decodeNewMap, func(e *MapEditor, o mapOpening) (editorChange, error) { return e.commandNewMap(o.source, o.discard) })
 	newMap.opens = true
-	return []editorCommand{
+	return append([]editorCommand{
 		newMap,
 		typedCommand("paint", "Paint one brush stroke over cells as one edit: terrain class, height change or set height, object code, or passability. "+
 			"The brush covers radius cells around each centre, in the order given; the line between two centres is not filled (the window's drag fills it from its pointer samples), so a line takes every centre on it. "+
@@ -335,7 +335,7 @@ func editorCommandRows() []editorCommand {
 			[]commandArg{req("scope", textArg("Mod window scope: "+strings.Join(modWindowScopes(), ", ")+"; campaign.N is the graph's mission N")), req("key", textArg("Field or button key, as mod_fields lists it")),
 				req("value", textArg("Value as typed; for an action field or a button the value mod_fields lists, or a file's path"))},
 			(*MapEditor).decodeSetModField, (*MapEditor).commandSetModField),
-	}
+	}, modMissionCommands()...)
 }
 
 // windowCommand is a row of the window's own controls: it needs no open map

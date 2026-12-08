@@ -191,12 +191,17 @@ func (e *MapEditor) modPending() (modQuestion, bool) {
 }
 
 // modAsks is the question W asks before an edit: its text, and the key and
-// value set_mod_field answers it with in scope; Back is any other call.
+// value set_mod_field answers it with in scope; Back is any other call. A
+// question of the mission tools names its mission, which the tool's
+// confirmed answers.
 func (e *MapEditor) modAsks(scope string) map[string]any {
 	q, _ := e.modPending()
 	out := map[string]any{"question": e.mcpDisplay(q.text), "key": q.key, "value": "confirmed", "caption": e.mcpDisplay(q.caption)}
 	if scope != "" {
 		out["scope"] = scope
+	}
+	if e.modConfirm != "" && e.modConfirmMission != "" {
+		out["mission"] = e.modConfirmMission
 	}
 	return out
 }

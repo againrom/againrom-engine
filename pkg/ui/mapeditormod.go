@@ -174,6 +174,13 @@ func (e *MapEditor) modAction(key, value string) error {
 // and rows, and of set_mod_field. A confirmation the host asks stands as W's
 // question. A leave of unsaved changes asks the leave question.
 func (e *MapEditor) modSetField(scope, key, value string) error {
+	if mission := e.modConfirmMission; mission != "" && e.modConfirm == key && value == "confirmed" {
+		// The answer to a mission tool's question acts on that mission's row.
+		_, err := e.modMissionEdit(func(host ModMissionPlacer) (*InspectionDocument, error) {
+			return host.WriteModMission(mission, []ModField{{Key: key, Value: value}})
+		}, mission)
+		return err
+	}
 	if scope == "package" && key == "folder-open" && !e.modDiscarding && e.modDirty() {
 		e.askLeave(leaveStep{open: true, source: strings.TrimSpace(value), workspace: true})
 		return nil
@@ -226,9 +233,7 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 		}
 		var ask *WorkspaceConfirmation
 		if errors.As(err, &ask) {
-			e.modConfirm = ask.Action
-			e.modConfirmLabel = e.editorHostText(ask.Confirm)
-			e.modStatus = ask.Message
+			e.askModQuestion(ask, "")
 			if key == "folder" || key == "folder-open" || key == "unpack" {
 				e.dropObject()
 				e.loadObject()
@@ -267,6 +272,15 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 	}
 	e.objectSpec()
 	return nil
+}
+
+// askModQuestion makes the confirmation the host asks W's question; mission
+// names the mission row the question of a mission tool is about.
+func (e *MapEditor) askModQuestion(ask *WorkspaceConfirmation, mission string) {
+	e.modConfirm = ask.Action
+	e.modConfirmLabel = e.editorHostText(ask.Confirm)
+	e.modStatus = ask.Message
+	e.modConfirmMission = mission
 }
 
 // modSaveState is the one line W's notes hold: a pending confirmation's

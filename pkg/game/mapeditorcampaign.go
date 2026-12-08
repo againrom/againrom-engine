@@ -110,61 +110,68 @@ func (s *mapInspectionEdits) setCampaignField(scope, key, value string) (*ui.Ins
 			return nil, &ui.WorkspaceConfirmation{Action: key, Confirm: x.word("editor.graph.remove"), Message: fmt.Sprintf(x.word("editor.graph.removeask"), n)}
 		}
 		return s.changePlace(n, key, value)
-	case "AutoGetMission":
-		if value == "0" {
-			value = ""
-		}
 	}
 	return s.changeWorkspace(func(w *editorWorkspaceState) error {
-		if i := s.addedRow(w, n); i >= 0 && !w.Project.Missions[i].Campaign() && key == "AutoGetMission" {
-			m := w.Project.Missions[i]
-			if err := s.placeMission(w, n, missionPlacement{op: "place", place: addMapForm{afterMission: true, after: m.After}, number: strconv.Itoa(n)}); err != nil {
-				return err
-			}
-		}
-		selected, pack := w.Project.Selected, w.Package
-		i, err := s.campaignRow(w, n)
-		if err != nil {
-			return err
-		}
-		w.Project.Selected = i
-		w.Package = modPackageSpec(w.Project.Missions[i], pack)
-		trial := *s
-		trial.workspace = w
-		switch {
-		case !campaignFieldKey(key):
-			err = fmt.Errorf(x.word("editor.mod.err.packagefield"), key)
-		case key == "landing" || strings.HasPrefix(key, "party."):
-			err = trial.editModControl(w, key, value)
-		default:
-			err = trial.editPackageField(w, key, value)
-		}
-		if err != nil {
-			return err
-		}
-		trial.syncModDocument(w, w.Pages, w.Labels, false)
-		edited := w.Package
-		w.Project.Selected, w.Package = selected, pack
-		if selected == i {
-			w.Package = edited
-		}
-		flow, err := s.missionDraft(w)
-		if err != nil {
-			return err
-		}
-		for i, row := range w.Project.Missions {
-			for _, admitted := range flow.missions.Missions {
-				if row.Mod == admitted.Mod && row.Number == admitted.Number && row.RowID() == admitted.RowID() {
-					w.Project.Missions[i] = mod.CloneMission(admitted)
-					break
-				}
-			}
-		}
-		if selected >= 0 {
-			w.Package = modPackageSpec(w.Project.Missions[selected], w.Package)
-		}
-		return nil
+		return s.editCampaignField(w, n, key, value)
 	})
+}
+
+// editCampaignField sets key of the graph's mission n in w as the Graph
+// page's mission fields set it; the chosen row stays chosen and the game's
+// mod reader admits the rows the edit leaves.
+func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, key, value string) error {
+	x := s.inspector
+	if key == "AutoGetMission" && value == "0" {
+		value = ""
+	}
+	if i := s.addedRow(w, n); i >= 0 && !w.Project.Missions[i].Campaign() && key == "AutoGetMission" {
+		m := w.Project.Missions[i]
+		if err := s.placeMission(w, n, missionPlacement{op: "place", place: addMapForm{afterMission: true, after: m.After}, number: strconv.Itoa(n)}); err != nil {
+			return err
+		}
+	}
+	selected, pack := w.Project.Selected, w.Package
+	i, err := s.campaignRow(w, n)
+	if err != nil {
+		return err
+	}
+	w.Project.Selected = i
+	w.Package = modPackageSpec(w.Project.Missions[i], pack)
+	trial := *s
+	trial.workspace = w
+	switch {
+	case !campaignFieldKey(key):
+		err = fmt.Errorf(x.word("editor.mod.err.packagefield"), key)
+	case key == "landing" || strings.HasPrefix(key, "party."):
+		err = trial.editModControl(w, key, value)
+	default:
+		err = trial.editPackageField(w, key, value)
+	}
+	if err != nil {
+		return err
+	}
+	trial.syncModDocument(w, w.Pages, w.Labels, false)
+	edited := w.Package
+	w.Project.Selected, w.Package = selected, pack
+	if selected == i {
+		w.Package = edited
+	}
+	flow, err := s.missionDraft(w)
+	if err != nil {
+		return err
+	}
+	for i, row := range w.Project.Missions {
+		for _, admitted := range flow.missions.Missions {
+			if row.Mod == admitted.Mod && row.Number == admitted.Number && row.RowID() == admitted.RowID() {
+				w.Project.Missions[i] = mod.CloneMission(admitted)
+				break
+			}
+		}
+	}
+	if selected >= 0 {
+		w.Package = modPackageSpec(w.Project.Missions[selected], w.Package)
+	}
+	return nil
 }
 
 // missionDraft admits parsed project rows without publishing files or context.
