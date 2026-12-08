@@ -142,32 +142,16 @@ func TestEditorMCPPipeDrivesWindowDoors(t *testing.T) {
 	if err := json.Unmarshal(p.request(t, "tools/list", map[string]any{}), &list); err != nil {
 		t.Fatal(err)
 	}
-	count := 0
-	for _, row := range editorKeyRows {
-		if row.key != "" {
-			count++
-			found := 0
-			for _, tool := range list.Tools {
-				if tool.Name == "action_"+row.key {
-					found++
-				}
-			}
-			if found != 1 {
-				t.Fatalf("key %s listed %d times", row.key, found)
-			}
-		}
+	if len(list.Tools) != 13+len(editorCommandRows())+len(editorReaders()) {
+		t.Fatalf("tools %d", len(list.Tools))
 	}
-	if len(list.Tools) != count+13+len(editorCommandRows())+len(editorReaders()) {
-		t.Fatalf("tools %d keys %d", len(list.Tools), count)
-	}
-	t.Logf("tools=%d generated actions=%d", len(list.Tools), count)
 	before := p.tool(t, "state", map[string]any{}).Content[0].Text
 	p.tool(t, "key", map[string]any{"name": "help"})
 	after := p.tool(t, "state", map[string]any{}).Content[0].Text
 	if _, open := e.ReportOpen(); before == after || !open {
 		t.Fatal("key did not open help")
 	}
-	p.tool(t, "action_escape", map[string]any{})
+	p.tool(t, "key", map[string]any{"name": "escape"})
 	cell := p.tool(t, "cell", map[string]any{"x": 21, "y": 20})
 	var at struct{ X, Y int }
 	if err := json.Unmarshal([]byte(cell.Content[0].Text), &at); err != nil {

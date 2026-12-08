@@ -120,8 +120,7 @@ remain in the state and require the same confirmation as local input.
 | Tool | Arguments | Window route and result |
 | --- | --- | --- |
 | `actions` | `{}` | Every named `editorKeyRows` row: name, label, localized help, and `heard`. The flag describes the window input gate; individual actions retain their own context checks. |
-| `action_<name>` | `{}`; optional `verbose` | One generated tool for every named key row; calls `Key(name)`. |
-| `key` | `{"name":"unit"}`; optional `verbose` | Calls `Key` with a name from `actions`. Optional `ctrl` and `shift` use the window's native text-navigation policy, for example `{"name":"left","ctrl":true}`. On a map with unsaved changes and nothing open to close, `escape` opens the unsaved-changes question of leaving the editor, as the window's Esc does. |
+| `key` | `{"name":"unit"}`; optional `verbose` | Calls `Key` with any name `actions` lists; there is no tool per key. Answers the short window result below with `last_call` `MCP: key <name>` (the name after `ctrl`/`shift` modification, for example `MCP: key ctrl+left`), or the whole window state with `verbose`. Optional `ctrl` and `shift` use the window's native text-navigation policy, for example `{"name":"left","ctrl":true}`. On a map with unsaved changes and nothing open to close, `escape` opens the unsaved-changes question of leaving the editor, as the window's Esc does. |
 | `text` | `{"text":"value"}`; optional `verbose` | Calls `TextInput` on the focused field. |
 | `pointer` | `{"action":"click","x":400,"y":300}`; optional `verbose` | Calls `Pointer` at window pixels. |
 | `cell` | `{"x":10,"y":12}` | Calls `ShowCell`, then `CellPoint`; returns window `x,y`. |
@@ -137,7 +136,7 @@ remain in the state and require the same confirmation as local input.
 ### Short results
 
 Each tool answers its own result. A window tool (`key`, `text`, `pointer`,
-`open`, `action_<name>`) answers `last_call`, `status`, `message`, `mode`,
+`open`) answers `last_call`, `status`, `message`, `mode`,
 `dirty`, `path`, `saved`, `prompt`, `prompt_open`, `prompt_text`, `popup`,
 `dropdown`, `report_open`, `report_note` and `selected`. `save` and
 `save_as` answer `last_call`, `saved` (the file the call wrote, empty when it

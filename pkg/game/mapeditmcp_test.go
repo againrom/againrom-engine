@@ -129,7 +129,7 @@ func TestMapEditorMCPKeepsRealModelHistoryAndSavedBytes(t *testing.T) {
 	if e.Dirty() || !bytes.Equal(original, e.Document().SourceBytes) {
 		t.Fatal("undo did not restore exact ALM bytes")
 	}
-	must("action_redo", map[string]any{})
+	must("key", map[string]string{"name": "redo"})
 	if !e.Dirty() || !bytes.Equal(changed, e.Document().SourceBytes) {
 		t.Fatal("redo did not restore edit")
 	}

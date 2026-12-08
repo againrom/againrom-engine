@@ -253,12 +253,12 @@ func TestMapEditorCurrentToolFollowsButtonKeyAndMCP(t *testing.T) {
 	}
 	p := newMCPPipe(t, e)
 	for _, tool := range leftTools {
-		p.tool(t, "action_"+tool.row, map[string]any{})
-		assertTool(t, e, tool.key, "MCP action_"+tool.row)
-		p.tool(t, "action_escape", map[string]any{})
-		assertTool(t, e, "select", "MCP action_"+tool.row+" then escape")
 		p.tool(t, "key", map[string]any{"name": tool.row})
 		assertTool(t, e, tool.key, "MCP key "+tool.row)
+		p.tool(t, "key", map[string]any{"name": "escape"})
+		assertTool(t, e, "select", "MCP key "+tool.row+" then escape")
+		p.tool(t, "key", map[string]any{"name": tool.row})
+		assertTool(t, e, tool.key, "MCP key again "+tool.row)
 		back("MCP key " + tool.row)
 	}
 }

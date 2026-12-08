@@ -266,13 +266,6 @@ func editorTools() []editorTool {
 	for _, r := range editorReaders() {
 		rows = append(rows, editorTool{Tool: editormcp.Tool{Name: r.name, Description: r.help, InputSchema: commandSchema(r.args)}, typed: r.read})
 	}
-	for _, row := range editorKeyRows {
-		if row.key == "" {
-			continue
-		}
-		name := row.key
-		rows = append(rows, editorTool{Tool: editormcp.Tool{Name: "action_" + name, Description: "Window key " + name + " (" + row.label + ")", InputSchema: withVerbose(empty)}, brief: windowResult, apply: func(e *MapEditor, _ editorToolArgs) error { return e.Key(name) }})
-	}
 	return rows
 }
 
