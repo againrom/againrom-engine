@@ -61,7 +61,7 @@ func (e *MapEditor) switchTextsInside() {
 		return
 	}
 	path := e.prompt.path
-	err := host.SetTextsInside(!host.TextsInside())
+	_, err := e.commandSetTextsInside(textsInside{On: !host.TextsInside()})
 	if e.askScriptForm(err, func() {
 		if ext := filepath.Ext(path); namefold.HostEqual(ext, ".alm") {
 			path = strings.TrimSuffix(path, ext) + ".almx"
@@ -69,7 +69,7 @@ func (e *MapEditor) switchTextsInside() {
 		if window {
 			e.openPrompt(editorPrompt{kind: promptSave, path: path})
 		}
-		if err := host.SetTextsInside(true); err != nil {
+		if _, err := e.commandSetTextsInside(textsInside{On: true}); err != nil {
 			e.message = err.Error()
 		}
 	}) {

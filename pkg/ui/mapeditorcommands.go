@@ -37,8 +37,11 @@ type editorChange struct {
 	touched []image.Point
 	// zone is the drop zone a drop-zone command added, moved or deleted.
 	zone *zoneChange
-	// detail is what a window command adds to its result.
+	// detail is what a command adds to its result.
 	detail map[string]any
+	// from is the document the change report compares with when the
+	// command showed another open map before its edit.
+	from *InspectionDocument
 }
 
 // zoneChange is a drop zone a command changed: its index in the map's drop
@@ -213,20 +216,22 @@ func editorCommandRows() []editorCommand {
 			"smooth adds it around each centre in turn, the whole value at the centre and less toward the rim by a cosine that reaches 0 one cell past the radius, so overlapping centres add again. "+
 			"Height with set: value is a height 0..255, written clamped to 0..127; without flat only the first centre takes it and the cells of a circle of radius at least 1 around it move toward it by the cosine of their distance, the other centres unused; "+
 			"with flat every covered cell of every centre takes it. "+
-			"The brush bounds only some row steps, so a step above 31 can remain. Step, level, smooth and set with flat lower a covered cell that stands more than 31 above the cell in the row above it (covered or not), and in the rows above the first centre's row first raise a covered cell that stands more than 31 below the cell under it. Set without flat bounds only the covered cells whose column distance from the first centre is less than their row distance, each against its neighbour towards the first centre's row; the first centre's row and the other covered cells are not bounded. A cell the stroke does not cover never changes, so a covered cell can stand 32 or more from an uncovered neighbour. The heights tool reads the result",
-			[]commandArg{req("plane", textArg("Grid layer", "terrain", "height", "objects", "passability")), req("cells", cellsArg("Stroke centres in order")),
-				opt("value", intArg("Terrain class or object code from brushes; height change, or the height with set; passability 1 closes, 0 opens")),
+			"The brush bounds only some row steps, so a step above 31 can remain. Step, level, smooth and set with flat lower a covered cell that stands more than 31 above the cell in the row above it (covered or not), and in the rows above the first centre's row first raise a covered cell that stands more than 31 below the cell under it. Set without flat bounds only the covered cells whose column distance from the first centre is less than their row distance, each against its neighbour towards the first centre's row; the first centre's row and the other covered cells are not bounded. A cell the stroke does not cover never changes, so a covered cell can stand 32 or more from an uncovered neighbour. The heights tool reads the result. "+
+			"Bridge is the Bridge brush's drag: value 1 lays bridge structures over the covered cells as the left button does, 0 takes them away as the right button does; each centre covers a rectangle of at least 3x2 cells, 2*radius+1 on a side, and takes no shape",
+			[]commandArg{req("plane", textArg("Grid layer", "terrain", "height", "objects", "passability", "bridge")), req("cells", cellsArg("Stroke centres in order")),
+				opt("value", intArg("Terrain class or object code from brushes; height change, or the height with set; passability 1 closes, 0 opens; bridge 1 lays, 0 takes away")),
 				opt("radius", intArg("Cells around each centre; default 0, the centre alone")), opt("shape", textArg("Brush shape; default circle", "circle", "square")),
 				opt("fill", textArg("Terrain centre fill; default pattern", "pattern", "random", "variant")), opt("variant", intArg("Terrain variant for fill variant, from 0")),
 				opt("set", boolArg("Height: value is the height the first centre takes, a circle of radius at least 1 blending toward it")), opt("flat", boolArg("Height with set: every covered cell of every centre takes value")),
 				opt("mode", textArg("Height change: how it is laid; default step", "step", "level", "smooth")), opt("forest", forestArg()),
 				opt("verbose", verboseArg())},
 			(*MapEditor).decodePaint, (*MapEditor).commandPaint),
-		typedCommand("add_record", "Add one record as a palette places it: values by step key (add_steps lists the steps and choices), x,y for a record on a cell; a Message takes parts and adds an action showing a new message page",
+		typedCommand("add_record", "Add one record as a palette places it: values by step key (add_steps lists the steps and choices), x,y for a record on a cell; a Message takes parts and adds an action showing a new message page. "+
+			"An Enchantment with area is the trap area tool's drag (Traps and spells palette): a trap of the first trap template on every cell of the area as one edit and one trap set, values spell and power alone; power is taken where the spell takes one",
 			[]commandArg{req("kind", textArg("Record kind", kindWords(addCommandKinds()...)...)), opt("x", intArg("Cell x")), opt("y", intArg("Cell y")),
 				opt("values", map[string]any{"type": "object", "description": "Step key to value: an integer, a text for a name step, a list of integers for a many step; a step left out takes its default",
 					"additionalProperties": map[string]any{"type": []string{"integer", "string", "array"}}}),
-				opt("parts", messagePartsArg())},
+				opt("parts", messagePartsArg()), opt("area", areaArg("For an Enchantment: the trap area, instead of x,y"))},
 			(*MapEditor).decodeAddRecord, (*MapEditor).commandAdd),
 		typedCommand("set_field", "Set one field of a record, as the field prompt does",
 			[]commandArg{req("kind", textArg("Record kind")), req("index", intArg("Record index")), req("key", textArg("Field key")),
@@ -275,6 +280,10 @@ func editorCommandRows() []editorCommand {
 		typedCommand("copy_records", "Copy records, or an area with its tiles, heights, objects and records, and paste the copy with its top-left on cell x,y as one edit, as Ctrl+C and a Ctrl+V click do",
 			[]commandArg{opt("records", recordRefsArg("The records to copy")), opt("area", areaArg("The area to copy")), req("x", intArg("Paste cell x")), req("y", intArg("Paste cell y"))},
 			(*MapEditor).decodeCopyRecords, (*MapEditor).commandPaste),
+		typedCommand("paste_into_map", "Copy records, or an area with its tiles, heights, objects and records, of the map shown and paste the copy into open map map with its top-left on cell x,y as one edit of that map, as Ctrl+C, a click on that map's tab and a Ctrl+V click do; that map is then shown, and its own Undo takes the paste back. Into another map a pasted unit's group takes a number no unit and no script of that map uses",
+			[]commandArg{req("map", intArg("The open map to paste into: its place in open_maps, from 0, not the map shown")), opt("records", recordRefsArg("The records to copy")), opt("area", areaArg("The area to copy")),
+				req("x", intArg("Paste cell x on that map")), req("y", intArg("Paste cell y on that map"))},
+			(*MapEditor).decodePasteIntoMap, (*MapEditor).commandPasteIntoMap),
 		typedCommand("move_area", "Move the records and the objects of an area by dx,dy cells as one edit, as a drag of a selection box does; the tiles and heights stay",
 			[]commandArg{req("area", areaArg("The area")), req("dx", intArg("Cells right")), req("dy", intArg("Cells down")),
 				opt("records", recordRefsArg("The records to move with it; default every unit, structure and sack in the area"))},
@@ -304,6 +313,19 @@ func editorCommandRows() []editorCommand {
 		typedCommand("randomize", "Redraw the whole map's terrain or heights from seed, as Ctrl+E and Ctrl+Shift+R do",
 			[]commandArg{req("plane", textArg("What to redraw", "terrain", "heights")), req("seed", intArg("Seed, 0..4294967295")), opt("verbose", verboseArg())},
 			(*MapEditor).decodeRandomize, (*MapEditor).commandRandomize),
+		typedCommand("add_global", "Add a global variable to the open map's mod as the trigger wizard's New global choice does: the Globals page's adder gives it the first free number and the name global<number>, as one edit. The result's global and name name it; write_trigger takes either at a global parameter, and set_mod_field scope globals renames it",
+			nil, (*MapEditor).decodeAddGlobal, (*MapEditor).commandNewGlobal),
+		typedCommand("set_texts_inside", "Turn the File menu's Texts inside the map switch on or off, as its row and the save window's do: on, the save writes the map's pages into the map. The switch takes no undo step, as in the window. An original map asks the extended map question first: extend true answers it as its Extend button does, extending the map as one edit, else the call is refused and nothing changes",
+			[]commandArg{req("on", boolArg("The switch's new state")), opt("extend", boolArg("Extend an original map first; default false"))},
+			(*MapEditor).decodeTextsInside, (*MapEditor).commandSetTextsInside),
+		typedCommand("fold_script", "Move the map's triggers between the original trigger records and the Againrom script record as one edit, as the script form question's buttons do: by default fold an extended map's script back into the original records (the question a save under an .alm name asks), with extend move an original map's triggers into the Againrom record (the question an edit the original records cannot hold asks). A script the original records cannot hold is refused in the question's words",
+			[]commandArg{opt("extend", boolArg("Extend instead of fold; default false"))},
+			(*MapEditor).decodeScriptForm, func(e *MapEditor, fold bool) (editorChange, error) { return e.commandScriptForm(fold) }),
+		typedCommand("test_play", "Play the open map in the game as Test play (F5) does: the map as it stands, unsaved edits included; the map, its file and its history stay as they are. A report error refuses it and opens the report, as in the window. Warnings the notice before a test play lists refuse it unless confirmed is true, as the notice's play button does. Where the party window asks who plays, hero, party and standard are its choices: without party it plays the choice the window would open with; the result lists cards and rows",
+			[]commandArg{opt("hero", intArg("Kind of hero: 0 man fighter, 1 woman fighter, 2 man mage, 3 woman mage; default the party window's last")),
+				opt("party", testPartyArg()), opt("standard", boolArg("For a mission that declares its party: play that party, as the window's Standard does; default the window's last choice")),
+				opt("confirmed", boolArg("Play over the notice's warnings; default false"))},
+			(*MapEditor).decodeTestPlay, (*MapEditor).commandTestPlay),
 		typedCommand("undo", "Undo the last edit of the history the window shares", nil, (*MapEditor).decodeUndo, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandHistory(false) }),
 		typedCommand("redo", "Redo the next edit of the history the window shares", nil, (*MapEditor).decodeRedo, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandHistory(true) }),
 		typedCommand("write_dialogue", "Write a dialogue file of the open map's mod as one edit, as the dialogue window's Apply does, or replace the dialogue of that name in place: every trigger that starts it keeps starting it. read_dialogue answers the same shape",
@@ -656,6 +678,39 @@ func (e *MapEditor) commandScriptForm(fold bool) (editorChange, error) {
 	return change, err
 }
 
+// textsInside is the Texts inside the map switch's new state; Extend answers
+// the extended map question an original map asks first.
+type textsInside struct {
+	On, Extend bool
+}
+
+// commandSetTextsInside sets the switch, which takes no undo step. On an
+// original map the host answers *ScriptFormNeeded; with Extend the map is
+// extended first as one edit, as the question's Yes does.
+func (e *MapEditor) commandSetTextsInside(t textsInside) (editorChange, error) {
+	host, ok := e.textsInsideHost()
+	if !ok {
+		return editorChange{}, errNoEditHost
+	}
+	err := host.SetTextsInside(t.On)
+	var need *ScriptFormNeeded
+	var ch editorChange
+	if errors.As(err, &need) && t.Extend {
+		if ch, err = e.commandScriptForm(false); err != nil {
+			return editorChange{}, err
+		}
+		if host, ok = e.textsInsideHost(); !ok {
+			return editorChange{}, errNoEditHost
+		}
+		err = host.SetTextsInside(t.On)
+	}
+	if err != nil {
+		return editorChange{}, err
+	}
+	ch.detail = map[string]any{"texts_inside": host.TextsInside()}
+	return ch, nil
+}
+
 // mapField is one map property: its field group, key and typed value.
 type mapField struct {
 	Scope, Key, Value string
@@ -877,10 +932,15 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 		return op, fmt.Errorf("shape must be circle or square")
 	}
 	op.Shape = shape
-	if (a.Fill != "" || a.Variant != 0) && a.Plane != "terrain" || (a.Set || a.Flat || a.Mode != "") && a.Plane != "height" || a.Forest != nil && a.Plane != "objects" {
-		return op, fmt.Errorf("fill and variant are terrain arguments; set, flat and mode are height arguments; forest is an objects argument")
+	if (a.Fill != "" || a.Variant != 0) && a.Plane != "terrain" || (a.Set || a.Flat || a.Mode != "") && a.Plane != "height" || a.Forest != nil && a.Plane != "objects" || a.Shape != "" && a.Plane == "bridge" {
+		return op, fmt.Errorf("fill and variant are terrain arguments; set, flat and mode are height arguments; forest is an objects argument; bridge takes no shape")
 	}
 	switch a.Plane {
+	case "bridge":
+		op.Plane = BrushPlaneBridge
+		if a.Value != 0 && a.Value != 1 {
+			return op, fmt.Errorf("bridge value is 1 to lay a bridge or 0 to take one away")
+		}
 	case "terrain":
 		op.Plane = BrushPlaneTerrain
 		known := false
@@ -940,7 +1000,7 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 			return op, fmt.Errorf("passability value is 1 to close a cell or 0 to open it")
 		}
 	default:
-		return op, fmt.Errorf("plane must be terrain, height, objects or passability")
+		return op, fmt.Errorf("plane must be terrain, height, objects, passability or bridge")
 	}
 	return op, nil
 }
@@ -966,9 +1026,17 @@ func (e *MapEditor) decodeAddRecord(raw json.RawMessage) (addValue, error) {
 		X, Y   *int
 		Values map[string]json.RawMessage
 		Parts  []messagePartArgs
+		Area   []int
 	}](raw, editorCommandArgs("add_record"))
 	if err != nil {
 		return addValue{}, err
+	}
+	if a.Area != nil {
+		if a.Kind != KindEnchantment || a.X != nil || a.Y != nil || a.Parts != nil {
+			return addValue{}, fmt.Errorf("an area is an Enchantment's, given instead of x and y")
+		}
+		rec, err := e.trapAreaOf(a.Area, a.Values)
+		return addValue{record: rec}, err
 	}
 	if a.Kind != KindMessage {
 		if a.Parts != nil {
@@ -1325,8 +1393,8 @@ func (e *MapEditor) decodeDeleteDropZone(raw json.RawMessage) (int, error) {
 // triggerRowsArg is the schema of a write_trigger row list.
 func triggerRowsArg(condition bool) map[string]any {
 	props := map[string]any{"item": textArg("Item key from trigger_items"),
-		"params": map[string]any{"type": "array", "description": "One entry per item parameter: an integer, or a list of integers for a cell x,y or an area x1,y1,x2,y2; missing trailing ones take their defaults",
-			"items": map[string]any{"type": []string{"integer", "array"}}}}
+		"params": map[string]any{"type": "array", "description": "One entry per item parameter: an integer, a list of integers for a cell x,y or an area x1,y1,x2,y2, or a text: a dialogue file's name for a dialogue parameter, a global's name for a global parameter (a global also takes its number); missing trailing ones take their defaults",
+			"items": map[string]any{"type": []string{"integer", "array", "string"}}}}
 	help, most := "Actions, up to 4", 4
 	if condition {
 		props["comparison"] = intArg("For an item whose comparison the row chooses: 0..5")
@@ -1376,7 +1444,7 @@ func (e *MapEditor) commandWizardRow(condition bool, a triggerRowArgs) (wizRow, 
 	items := e.wizItems(condition)
 	at := -1
 	for i, it := range items {
-		if at < 0 && wizItemKey(it) == a.Item {
+		if wizItemKey(it) == a.Item && (at < 0 || !wizItemTakes(items[at], a.Params) && wizItemTakes(it, a.Params)) {
 			at = i
 		}
 	}
@@ -1391,12 +1459,21 @@ func (e *MapEditor) commandWizardRow(condition bool, a triggerRowArgs) (wizRow, 
 	for k, p := range a.Params {
 		var one int64
 		var many []int64
+		var text string
+		if json.Unmarshal(p, &text) == nil {
+			v, err := e.wizardTextParam(it.params[k], text)
+			if err != nil {
+				return wizRow{}, fmt.Errorf("item %q parameter %d: %w", a.Item, k, err)
+			}
+			vals[k+1] = v
+			continue
+		}
 		if json.Unmarshal(p, &one) == nil {
 			vals[k+1] = strconv.FormatInt(one, 10)
 			continue
 		}
 		if json.Unmarshal(p, &many) != nil || len(many) == 0 {
-			return wizRow{}, fmt.Errorf("item %q parameter %d is an integer or a list of integers", a.Item, k)
+			return wizRow{}, fmt.Errorf("item %q parameter %d is an integer, a list of integers or a text", a.Item, k)
 		}
 		parts := make([]string, len(many))
 		for i, v := range many {
@@ -1613,12 +1690,37 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 		if !errors.As(err, &bad) {
 			e.message = err.Error()
 		}
-		return nil, errors.New(e.mcpDisplay(err.Error()))
+		return nil, errors.New(e.mcpDisplay(e.formQuestionText(err, c.name)))
 	}
 	if c.window {
 		return e.windowReport(ch), nil
 	}
+	if ch.from != nil {
+		before = ch.from
+	}
 	return e.changeReport(before, ch, cells), nil
+}
+
+// formQuestionText is err's text for an MCP call. The script form question
+// an edit met is named by its title, with the call that answers it as the
+// question's button does.
+func (e *MapEditor) formQuestionText(err error, command string) string {
+	var need *ScriptFormNeeded
+	if !errors.As(err, &need) {
+		return err.Error()
+	}
+	if need.Fold {
+		return fmt.Sprintf("%s: %s; fold_script folds the script first, as %s does", e.plainWord("editor.scriptform.foldtitle"), e.mcpDisplay(need.Why), e.plainWord("editor.scriptform.foldgo"))
+	}
+	why := need.Why
+	if why == "" {
+		why = e.plainWord("editor.scriptform.title.help")
+	}
+	answer := "fold_script with extend true extends the map first"
+	if command == "set_texts_inside" {
+		answer = "extend true extends the map first"
+	}
+	return fmt.Sprintf("%s: %s; %s, as %s does", e.plainWord("editor.scriptform.title"), e.mcpDisplay(why), answer, e.plainWord("editor.scriptform.go"))
 }
 
 func verboseArg() map[string]any {
@@ -1713,6 +1815,9 @@ var cellPlanes = []struct {
 func (e *MapEditor) changeReport(before *InspectionDocument, ch editorChange, cells bool) map[string]any {
 	out := map[string]any{"changed": ch.doc != nil, "record": ch.record, "dirty": e.Dirty(),
 		"message": e.mcpDisplay(e.message), "prompt_open": e.prompt.modal()}
+	for k, v := range ch.detail {
+		out[k] = v
+	}
 	if r := ch.record; r != nil && !ch.removed && r.Kind.Addressed() {
 		if rec, err := e.recordOf(r.Kind, r.Index); err == nil {
 			out["script_id"] = rec.ScriptID

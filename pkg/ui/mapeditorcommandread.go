@@ -46,7 +46,24 @@ func editorReaders() []editorReader {
 		{name: "dialogues", help: "The dialogue files of the open map's mod: each name, its node count and started_by, the triggers that start it, each with its index and its actions that start it", read: (*MapEditor).readDialogues},
 		{name: "read_dialogue", help: "One dialogue as write_dialogue takes it: nodes with id, name, text by language and hero variant (ru, ru_woman, ru_mage ...), speaker, next and voice; replies with text, next, once, mark, unavailable, when (condition pairs) and do (action numbers); and started_by",
 			args: []commandArg{req("name", textArg("Dialogue name"))}, read: (*MapEditor).readDialogue},
+		{name: "search", help: "The search field's (Ctrl+F) hits for text, as its list shows them: each hit's category, its row's label, and the record (kind and index) or the unit group (player, group, unit count) choosing the hit selects; text is matched within the names and texts the Objects tree lists, letter case aside",
+			args: []commandArg{req("text", textArg("Search text"))}, read: (*MapEditor).readSearch},
 	}
+}
+
+// globalChoices are the globals of the open map's mod as write_trigger
+// names them: number and name.
+func (e *MapEditor) globalChoices() []map[string]any {
+	out := []map[string]any{}
+	if e.doc == nil || e.doc.Script == nil {
+		return out
+	}
+	for _, t := range e.doc.Script.Targets[ScriptGlobalParameter] {
+		if t.NewChoice == 0 {
+			out = append(out, map[string]any{"value": t.Value, "name": e.mcpDisplay(t.Name)})
+		}
+	}
+	return out
 }
 
 func (e *MapEditor) readGoals(raw json.RawMessage) (any, error) {
@@ -448,6 +465,12 @@ func (e *MapEditor) readTriggerItems(raw json.RawMessage) (any, error) {
 				}
 				if p.kind == wpUnit {
 					param["hero_band"] = "10001..11000"
+				}
+				switch p.kind {
+				case wpGlobal:
+					param["choices"] = e.globalChoices()
+				case wpDialogue:
+					param["takes"] = "a dialogue file's name, as text; dialogues lists the mod's"
 				}
 				params = append(params, param)
 			}

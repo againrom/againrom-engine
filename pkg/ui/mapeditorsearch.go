@@ -78,12 +78,17 @@ func (e *MapEditor) searchTyping() bool {
 // searchHits are the members the search text finds, category by category in
 // the bar's order, each in its tree order; none for a blank text.
 func (e *MapEditor) searchHits() []treeMember {
-	if e.doc == nil || strings.TrimSpace(e.search.text) == "" {
+	return e.searchHitsOf(e.search.text)
+}
+
+// searchHitsOf are the members text finds, as the field finds them.
+func (e *MapEditor) searchHitsOf(text string) []treeMember {
+	if e.doc == nil || strings.TrimSpace(text) == "" {
 		return nil
 	}
 	var out []treeMember
 	for _, c := range editorCategories {
-		for _, m := range e.treeMatches(c, e.search.text) {
+		for _, m := range e.treeMatches(c, text) {
 			if m.row.member {
 				out = append(out, m)
 			}

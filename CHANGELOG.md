@@ -36,6 +36,8 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] The map editor's MCP server now does every map action the window does: a trap area (`add_record` with `area`), a bridge stroke (`paint` plane `bridge`), a paste into another open map (`paste_into_map`), a new global (`add_global`), the Texts inside the map switch (`set_texts_inside`), the extended or original script form (`fold_script`), the search field (`search`) and test play with its party choice (`test_play`).
+- [BASE] Through MCP a trigger can start a dialogue file and name a global by its name; before, the trigger wizard alone could write a trigger that starts a dialogue file.
 - [BASE] The map editor's MCP server reads and writes dialogues as data (`dialogues`, `read_dialogue`, `write_dialogue`, `delete_dialogue`) with hero variants, once marks and links to the map's actions, creates a mod and adds maps to it (`new_mod`, `add_map_to_mod`), and works any popup and the mod window through `press`, `set_popup_field` and `mod_page`.
 - [BASE] Writing a dialogue under the name it has keeps every trigger that starts it; a dialogue a trigger starts cannot be deleted, and the refusal names the triggers and their actions.
 - [BASE] Enter in a drop-down of the dialogue window only closes the drop-down with its choice; it no longer writes the dialogue, so Cancel then discards the draft.
@@ -60,6 +62,7 @@ modder or developer can notice gets no entry.
 - [BASE] A map kept per language (maps/{lang}/name.alm) can now be made a guest or replacement mission from the Missions page and MCP.
 - [BASE] The editor's MCP set_mod_field asks the window's questions: folder-open, folder and closemod over unsaved edits ask the leave question, and confirmed answers only a question that is pending.
 - [BASE] The map editor's MCP server reads a mod's missions and its campaign graph as data (mod_missions) and changes them in one call each: several fields of a mission as one undo step, renumbering, row order and graph place, links, removal after the window's question, every map of a folder, town hand-outs and Publish.
+- [BASE] The map editor's MCP server now does every map action the window does: a trap area, a bridge stroke, a paste into another open map, a new global, the Texts inside the map switch, the script form, the search field and test play with its party choice; a trigger written through MCP can start a dialogue file and name a global by its name.
 
 ## 0.167.0
 

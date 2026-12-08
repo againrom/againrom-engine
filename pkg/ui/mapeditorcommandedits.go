@@ -435,34 +435,42 @@ func (e *MapEditor) decodeCopyRecords(raw json.RawMessage) (recordsPaste, error)
 	if err != nil {
 		return recordsPaste{}, err
 	}
-	if (a.Records == nil) == (a.Area == nil) {
-		return recordsPaste{}, fmt.Errorf("copy_records takes records or an area")
-	}
-	var refs []RecordRef
-	var box image.Rectangle
-	if a.Area != nil {
-		if _, ok := Seam[InspectionAreaCopy](e.doc.Edits); !ok {
-			return recordsPaste{}, fmt.Errorf("this map copies records, not areas")
-		}
-		if box, err = e.boxOf(a.Area); err != nil {
-			return recordsPaste{}, err
-		}
-		refs = e.cellRecords(box, nil)
-	} else if refs, err = e.groupRefs(a.Records); err != nil {
+	clip, err := e.clipOf("copy_records", a.Records, a.Area)
+	if err != nil {
 		return recordsPaste{}, err
 	}
 	cell, err := e.cellOn(a.X, a.Y)
-	if err != nil {
-		return recordsPaste{}, err
+	return recordsPaste{Clip: clip, Cell: cell}, err
+}
+
+// clipOf is what Ctrl+C keeps of the map shown: the records refs, or the
+// area x0,y0,x1,y1 with its tiles, heights, objects and records.
+func (e *MapEditor) clipOf(command string, records []RecordRef, area []int) (InspectionClip, error) {
+	if (records == nil) == (area == nil) {
+		return nil, fmt.Errorf("%s takes records or an area", command)
+	}
+	var refs []RecordRef
+	var box image.Rectangle
+	var err error
+	if area != nil {
+		if _, ok := Seam[InspectionAreaCopy](e.doc.Edits); !ok {
+			return nil, fmt.Errorf("this map copies records, not areas")
+		}
+		if box, err = e.boxOf(area); err != nil {
+			return nil, err
+		}
+		refs = e.cellRecords(box, nil)
+	} else if refs, err = e.groupRefs(records); err != nil {
+		return nil, err
 	}
 	clip, _, err := e.copyOf(refs, box)
 	if err != nil {
-		return recordsPaste{}, err
+		return nil, err
 	}
 	if clip == nil || clip.Len() == 0 {
-		return recordsPaste{}, fmt.Errorf("the copy holds no record to paste")
+		return nil, fmt.Errorf("the copy holds no record to paste")
 	}
-	return recordsPaste{Clip: clip, Cell: cell}, nil
+	return clip, nil
 }
 
 func (e *MapEditor) decodeMoveArea(raw json.RawMessage) (areaMove, error) {

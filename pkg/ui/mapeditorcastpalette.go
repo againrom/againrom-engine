@@ -71,6 +71,12 @@ func (e *MapEditor) castWhere() InspectionChoice {
 }
 
 func (e *MapEditor) castOffer(key string) (InspectionNewStep, bool) {
+	return e.castOfferWith(key, e.placeValues)
+}
+
+// castOfferWith is the host's offer of step key of a new Enchantment whose
+// earlier steps fill sets, and whether the step is asked.
+func (e *MapEditor) castOfferWith(key string, fill func(*addRun)) (InspectionNewStep, bool) {
 	host, ok := e.addHost()
 	if !ok || !e.offersKind(KindEnchantment) {
 		return InspectionNewStep{}, false
@@ -78,7 +84,7 @@ func (e *MapEditor) castOffer(key string) (InspectionNewStep, bool) {
 	row, _ := addKindOf(KindEnchantment)
 	r := &addRun{kind: row.Kind}
 	r.setSteps(row.Steps)
-	e.placeValues(r)
+	fill(r)
 	for i, st := range r.steps {
 		if st.Key == key {
 			offer, skip := e.addOffer(host, r, i)

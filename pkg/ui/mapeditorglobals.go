@@ -30,33 +30,61 @@ func (e *MapEditor) globalChoiceField(f int) bool {
 	return false
 }
 
-// newGlobal adds a global to the mod through the Globals page's own adder
-// and puts it in field f; the other global fields list it too. The page
-// renames it.
-func (e *MapEditor) newGlobal(f int) error {
+// heldGlobals are the global numbers doc's script names.
+func heldGlobals(doc *InspectionDocument) map[uint32]bool {
 	had := map[uint32]bool{}
-	for _, t := range e.doc.Script.Targets[ScriptGlobalParameter] {
-		had[t.Value] = true
+	if doc != nil && doc.Script != nil {
+		for _, t := range doc.Script.Targets[ScriptGlobalParameter] {
+			had[t.Value] = true
+		}
 	}
-	next, err := e.commandAddGlobal()
-	if err != nil {
-		e.obj.note = e.editorHostText(err.Error())
-		return err
-	}
+	return had
+}
+
+// addedGlobal is the global next names that had did not hold, nil when
+// next names none.
+func addedGlobal(next *InspectionDocument, had map[uint32]bool) *InspectionScriptTarget {
 	if next == nil || next.Script == nil {
-		return errNoEditHost
+		return nil
 	}
 	targets := next.Script.Targets[ScriptGlobalParameter]
-	e.doc.Script.Targets[ScriptGlobalParameter] = targets
 	var made *InspectionScriptTarget
 	for i, t := range targets {
 		if t.NewChoice != createChoice(ScriptGlobalParameter) && !had[t.Value] {
 			made = &targets[i]
 		}
 	}
+	return made
+}
+
+// globalNamed is the number of the global of the open map's mod named name.
+func (e *MapEditor) globalNamed(name string) (int64, bool) {
+	if e.doc == nil || e.doc.Script == nil {
+		return 0, false
+	}
+	for _, t := range e.doc.Script.Targets[ScriptGlobalParameter] {
+		if t.NewChoice == 0 && t.Name == name {
+			return int64(t.Value), true
+		}
+	}
+	return 0, false
+}
+
+// newGlobal adds a global to the mod through the Globals page's own adder
+// and puts it in field f; the other global fields list it too. The page
+// renames it.
+func (e *MapEditor) newGlobal(f int) error {
+	had := heldGlobals(e.doc)
+	next, err := e.commandAddGlobal()
+	if err != nil {
+		e.obj.note = e.editorHostText(err.Error())
+		return err
+	}
+	made := addedGlobal(next, had)
 	if made == nil {
 		return errNoEditHost
 	}
+	e.doc.Script.Targets[ScriptGlobalParameter] = next.Script.Targets[ScriptGlobalParameter]
 	o := &e.obj
 	for i := range o.fields {
 		if e.globalChoiceField(i) {

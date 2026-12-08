@@ -29,7 +29,7 @@ var (
 		"SetUnitsGroup": true, "AddStock": true, "AddItemRecipe": true,
 		"SetMessageParts": true, "CreateMessageParts": true, "PointMessageParts": true, "SetMessage": true, "CreateMessage": true,
 		"AddBoxArea": true, "SetGoalTarget": true, "ExtendScript": true, "FoldScript": true, "CopyTrigger": true,
-		"WriteDialogue": true, "WriteDialogueFor": true, "RemoveDialogue": true}
+		"WriteDialogue": true, "WriteDialogueFor": true, "RemoveDialogue": true, "SetTextsInside": true}
 	editorEditsOps = map[string]bool{"Move": true, "Clone": true, "Delete": true, "SetField": true, "Undo": true, "Redo": true}
 )
 
