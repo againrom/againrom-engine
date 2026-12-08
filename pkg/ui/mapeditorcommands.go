@@ -1059,8 +1059,8 @@ func (e *MapEditor) decodeAddRecord(raw json.RawMessage) (addValue, error) {
 	if a.X != nil || a.Y != nil || a.Values != nil || a.Parts == nil {
 		return addValue{}, fmt.Errorf("a Message takes parts alone")
 	}
-	parts, err := e.messageParts(host, NewMessagePage, a.Parts)
-	return addValue{message: &messageWrite{Owner: &InspectionMessageOwner{Kind: KindMessage}, Page: NewMessagePage, Parts: parts}}, err
+	parts, units, err := e.messageParts(host, NewMessagePage, a.Parts)
+	return addValue{message: &messageWrite{Owner: &InspectionMessageOwner{Kind: KindMessage}, Page: NewMessagePage, Parts: parts, Units: units}}, err
 }
 
 // addStepSeen is one step as newRecordOf walked it: the host's offer, whether
@@ -1579,7 +1579,7 @@ func (e *MapEditor) decodeWriteTrigger(raw json.RawMessage) (triggerWrite, error
 	}
 	plan := t
 	m := messageWrite{Owner: &InspectionMessageOwner{Kind: KindTrigger, Index: t.Index, Trigger: &plan, Action: dialogue}, Page: NewMessagePage}
-	if m.Parts, err = e.messageParts(host, NewMessagePage, a.Actions[dialogue].Parts); err != nil {
+	if m.Parts, m.Units, err = e.messageParts(host, NewMessagePage, a.Actions[dialogue].Parts); err != nil {
 		return w, err
 	}
 	w.dialogue = &m

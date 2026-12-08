@@ -235,7 +235,13 @@ type NPCFace struct {
 	Start bool
 
 	// Picture is the face of an NPCModPicture record; nil on every other kind.
+	// A record bound to a unit may hold none.
 	Picture *image.RGBA
+
+	// Unit is the one unit of one map a mod's record is bound to, which the
+	// record shows itself. It is the zero NPCUnit on every registry record and
+	// on every mod record bound to no unit.
+	Unit NPCUnit
 
 	// Worn is what a synthesised NPCFigure speaker wears; a registry record
 	// leaves it empty, so its speaker is bare (DLG-SPEAKER-022).
@@ -246,6 +252,16 @@ type NPCFace struct {
 	// is matched by it, and with no such member the key's own record answers.
 	Joined *NPCFace
 }
+
+// NPCUnit is a unit of a mod's map: the mod's id, the map's path in the mod
+// and the unit's script number on that map, 1 to 65535.
+type NPCUnit struct {
+	Mod, Map string
+	Script   int32
+}
+
+// Bound reports whether u names a unit.
+func (u NPCUnit) Bound() bool { return u.Script != 0 }
 
 // SynthesisedFigure applies the Start token's archetype selection (DLG-SYNTH-042).
 func (v NPCFace) SynthesisedFigure(primary FigureDir, hasPrimary bool) (FigureDir, int, bool, bool) {

@@ -15,6 +15,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
 )
@@ -189,6 +190,13 @@ func missionStart(t *testing.T, s *mapInspectionEdits) *mapWorld {
 	w, err := mapload.FromALMWith(built, s.inspector.table, openDifficulty)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// A map of a mod is played as the mod's mission row names it: the game's
+	// table carries the row the mods' missions merged into.
+	if here := s.speakerHere(); here.mod != "" {
+		held := s.inspector.table.Mods.Missions
+		s.inspector.table.Mods.Missions = mod.MissionData{Missions: []mod.Mission{{Mod: here.mod, Map: here.path, Number: 1}}}
+		defer func() { s.inspector.table.Mods.Missions = held }()
 	}
 	return openMission(&Mission{Number: 1, Map: m, World: w}, s.inspector.table, s.inspector.units,
 		worldFixtureViewer(t, m), s.inspector.archives.artSource(), nil, speakerFaces(s.inspector.table))

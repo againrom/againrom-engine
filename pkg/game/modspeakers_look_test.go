@@ -139,12 +139,10 @@ func TestModSpeakerOfACreatureTakesItsInfoPicture(t *testing.T) {
 }
 
 // The units the game itself cannot show stay refused with their reasons, and
-// so does a unit with no script number of its own; nothing is written.
+// so does a unit with no script number of its own; nothing is written. A unit
+// a record is bound to already is refused a second record.
 func TestModSpeakerOfAUnitStillRefusesWhatTheGameCannotShow(t *testing.T) {
 	_, s, _ := modSpeakerEditor(t)
-	if _, err := s.AddUnitSpeaker(0, ""); err == nil || !strings.Contains(err.Error(), "already shows") {
-		t.Fatalf("a unit a record shows answered %v", err)
-	}
 	remodel(t, s, []synth.ALMUnit{
 		pickUnit(pickPaladinCell, 1, 25, 1, 1),
 		pickUnit(pickFighterCell, 3, 0, 0, 2),
@@ -159,6 +157,12 @@ func TestModSpeakerOfAUnitStillRefusesWhatTheGameCannotShow(t *testing.T) {
 	}
 	if got := speakerWrote(s); got != "" {
 		t.Fatalf("a refusal wrote %q", got)
+	}
+	if _, err := s.AddUnitSpeaker(0, ""); err != nil {
+		t.Fatalf("the paladin, whom his own record shows, answered %v", err)
+	}
+	if _, err := s.AddUnitSpeaker(0, ""); err == nil || !strings.Contains(err.Error(), "already shows") {
+		t.Fatalf("a unit a record is bound to answered %v", err)
 	}
 }
 

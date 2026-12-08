@@ -37,6 +37,13 @@ type NPCEntry struct {
 	Map   string
 	Unit  int32
 	Bound bool
+	// BoundMod is the mod whose map the binding names.
+	BoundMod string
+}
+
+// BoundUnit is the unit the record is bound to.
+func (e NPCEntry) BoundUnit() NPCUnit {
+	return NPCUnit{Mod: e.BoundMod, Map: e.Map, Script: e.Unit}
 }
 
 // NPCLayerRecord is one record of a mod's layer over the catalog.

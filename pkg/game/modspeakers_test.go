@@ -111,8 +111,10 @@ func TestModSpeakerWriteReadAndResolve(t *testing.T) {
 	if got, _ := s.UnitSpeaker(3); got == id {
 		t.Fatal("the record shows a unit it is not bound to")
 	}
+	// The record shows its unit: the lady's own figure, and not the record's
+	// picture, which stands only where no picture of her is composed.
 	face := missionStartFace(t, s, int(id))
-	if c := face.RGBAAt(face.Bounds().Dx()/2, 10); c != ink {
+	if c := face.RGBAAt(face.Bounds().Dx()/2, 10); c != pickLadyFaceInk {
 		t.Fatalf("the message window draws %v", c)
 	}
 	portrait := s.npcPortraits([]ui.InspectionChoice{{Value: id}})[id]
@@ -189,13 +191,12 @@ func TestModSpeakerSurvivesSavingTheOwnedPackage(t *testing.T) {
 }
 
 // The whole chain over the real host: the pick, a click on the unit no record
-// shows, the name, the picture's window; the record is on disk, the speaker
+// shows, the name; no picture is asked. The saved mod reads back the record
+// bound to the unit's script number on the map, with no picture, the speaker
 // field names it, and the applied page holds its number.
-func TestModSpeakerClickChoosesThePictureAndWritesTheRecord(t *testing.T) {
+func TestModSpeakerClickAndNameWriteTheUnitsRecord(t *testing.T) {
 	e, s, dir := modSpeakerEditor(t)
-	pngFile := filepath.Join(t.TempDir(), "face.png")
-	speakerPNG(t, pngFile, color.RGBA{R: 10, G: 200, B: 30, A: 255})
-	called := installInspectionDialog(e, t.TempDir(), pathdialog.Result{Path: pngFile})
+	called := installInspectionDialog(e, t.TempDir(), pathdialog.Result{Cancelled: true})
 	openPageOne(t, e)
 	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlRowButton, N: 1, K: 0, Flag: false})
 	if !ok {
@@ -210,9 +211,8 @@ func TestModSpeakerClickChoosesThePictureAndWritesTheRecord(t *testing.T) {
 	if err := e.Key("enter"); err != nil {
 		t.Fatal(err)
 	}
-	request := finishInspectionDialog(t, e, called, pathdialog.OpenFile)
-	if request.StartDir != dir || len(request.Filters) != 1 || request.Filters[0].Extensions[0] != "png" {
-		t.Fatalf("request %+v", request)
+	if e.PollPathDialog() || len(called) != 0 {
+		t.Fatal("make speaker asked the file window")
 	}
 	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(mod.SpeakersFile))); !os.IsNotExist(err) {
 		t.Fatalf("draft wrote a file: %v", err)
@@ -220,8 +220,20 @@ func TestModSpeakerClickChoosesThePictureAndWritesTheRecord(t *testing.T) {
 	if _, err := s.SaveIntoMod(); err != nil {
 		t.Fatal(err)
 	}
-	if b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(mod.SpeakersFile))); err != nil || !strings.Contains(string(b), "Lady") {
-		t.Fatalf("the record is not on disk: %v %q", err, b)
+	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(mod.SpeakersFile)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := mod.ReadSpeakers("ambush", dir, mod.SpeakersFile, b, nil)
+	if err != nil || len(back.Speakers) != 1 {
+		t.Fatalf("the saved file reads %+v, %v", back, err)
+	}
+	key, _ := s.speakerMapKey()
+	if got := back.Speakers[0]; got.Name != "Lady" || !got.Bound || got.Map != key || got.Unit != speakerLadyNumber || got.Picture != "" {
+		t.Fatalf("the saved record is %+v", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "assets", "speakers")); !os.IsNotExist(err) {
+		t.Fatalf("make speaker wrote a picture folder: %v", err)
 	}
 	if !strings.Contains(strings.Join(e.PopupLines(), "\n"), "Lady") {
 		t.Fatalf("the speaker field does not name the record:\n%s", strings.Join(e.PopupLines(), "\n"))

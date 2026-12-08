@@ -24,13 +24,16 @@ type dialogueArgs struct {
 }
 
 type dialogueNodeArgs struct {
-	ID      int                 `json:"id,omitempty"`
-	Name    string              `json:"name,omitempty"`
-	Text    map[string]string   `json:"text"`
-	Speaker *int                `json:"speaker,omitempty"`
-	Next    int                 `json:"next,omitempty"`
-	Voice   string              `json:"voice,omitempty"`
-	Replies []dialogueReplyArgs `json:"replies,omitempty"`
+	ID      int               `json:"id,omitempty"`
+	Name    string            `json:"name,omitempty"`
+	Text    map[string]string `json:"text"`
+	Speaker *int              `json:"speaker,omitempty"`
+	// SpeakerUnit is write_dialogue's speaker given as a unit; a read gives
+	// the record number.
+	SpeakerUnit *int                `json:"speaker_unit,omitempty"`
+	Next        int                 `json:"next,omitempty"`
+	Voice       string              `json:"voice,omitempty"`
+	Replies     []dialogueReplyArgs `json:"replies,omitempty"`
 }
 
 type dialogueReplyArgs struct {
@@ -73,13 +76,14 @@ func dialogueNodesArg() map[string]any {
 	}
 	delete(reply["actions"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any), "parts")
 	node := map[string]any{
-		"id":      intArg("Node number, unique; default the lowest free one"),
-		"name":    textArg("Node name"),
-		"text":    text,
-		"speaker": intArg("Speaker record the page shows"),
-		"next":    intArg("For a page with no replies, the node that follows; 0 ends"),
-		"voice":   textArg("Install path of the sound the page speaks"),
-		"replies": map[string]any{"type": "array", "maxItems": 4, "items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"text"}, "properties": reply}},
+		"id":           intArg("Node number, unique; default the lowest free one"),
+		"name":         textArg("Node name"),
+		"text":         text,
+		"speaker":      intArg("Speaker record the page shows"),
+		"speaker_unit": unitSpeakerArg(),
+		"next":         intArg("For a page with no replies, the node that follows; 0 ends"),
+		"voice":        textArg("Install path of the sound the page speaks"),
+		"replies":      map[string]any{"type": "array", "maxItems": 4, "items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"text"}, "properties": reply}},
 	}
 	return map[string]any{"type": "array", "minItems": 1, "description": "The nodes in file order, the first one starting",
 		"items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"text"}, "properties": node}}
@@ -173,6 +177,13 @@ func (e *MapEditor) dialogueFromArgs(a dialogueArgs) (DialogueData, error) {
 				return data, fmt.Errorf("node %d: speaker %d is not 0..%d", k+1, *n.Speaker, dialogueLimit)
 			}
 			node.Speaks, node.Speaker = true, *n.Speaker
+		}
+		// A unit's record is known only when the write binds it; until then
+		// the node speaks with record 0.
+		if _, byUnit, err := e.unitSpeakerOf(n.Speaker != nil, n.SpeakerUnit); err != nil {
+			return data, fmt.Errorf("node %d: %w", k+1, err)
+		} else if byUnit {
+			node.Speaks = true
 		}
 		if n.Voice != "" && !slices.Contains(e.dialogueVoices(), n.Voice) {
 			return data, fmt.Errorf("node %d: the open mod has no sound %q", k+1, n.Voice)
@@ -311,7 +322,16 @@ func (e *MapEditor) decodeWriteDialogue(raw json.RawMessage) (dialogueWrite, err
 	if err := e.onceMarks(h, &data, func(int, int) bool { return false }); err != nil {
 		return dialogueWrite{}, err
 	}
-	return dialogueWrite{Name: a.Name, Data: data}, nil
+	w := dialogueWrite{Name: a.Name, Data: data}
+	for k, n := range a.Nodes {
+		if n.SpeakerUnit != nil {
+			if w.Units == nil {
+				w.Units = map[int]int{}
+			}
+			w.Units[k] = *n.SpeakerUnit
+		}
+	}
+	return w, nil
 }
 
 func (e *MapEditor) decodeDeleteDialogue(raw json.RawMessage) (string, error) {

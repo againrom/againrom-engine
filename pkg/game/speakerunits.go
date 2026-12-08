@@ -1,0 +1,158 @@
+package game
+
+import (
+	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
+	"againrom/pkg/namefold"
+	"againrom/pkg/sim"
+)
+
+// A MOD'S RECORD BOUND TO A UNIT SHOWS THAT UNIT. The record names one unit of
+// one map of its mod by the unit's script number; on that map the dialogue
+// draws the unit itself and never runs the record through the speaker search,
+// so two units the search cannot tell apart are each their own speaker. This
+// is a mod feature: no record of the install is bound, and the search over
+// the install's records is unchanged.
+
+// speakerMap is the map a speaker resolution stands on, as a mod names it:
+// the mod's id and the map's path in the mod. The zero value names no map of a
+// mod, so no bound record is on it.
+type speakerMap struct{ mod, path string }
+
+// holds reports whether u is a unit of this map.
+func (m speakerMap) holds(u data.NPCUnit) bool {
+	return m.mod != "" && u.Mod == m.mod && namefold.ModTree(u.Map) == namefold.ModTree(m.path)
+}
+
+// missionSpeakerMap is the map of the mods' mission number n: the mod and map
+// path of the mission row that gives that number a map of its own.
+func missionSpeakerMap(t *mapload.Table, n int) speakerMap {
+	if t == nil {
+		return speakerMap{}
+	}
+	for _, m := range t.Mods.Missions.Missions {
+		if m.Number == n && m.Map != "" {
+			return speakerMap{mod: m.Mod, path: m.Map}
+		}
+	}
+	return speakerMap{}
+}
+
+// speakerPlacement is one placement a bound record can name, as its map
+// states it: a person's figure with no worn item, or a creature's class and
+// tier.
+type speakerPlacement struct {
+	person bool
+	fig    figureID
+	class  int32
+	tier   int
+}
+
+// speakerUnits are the units of one map a bound record can name, by script
+// number, and the world's answer to which entity each is while it is alive.
+type speakerUnits struct {
+	here   speakerMap
+	placed map[int32]speakerPlacement
+	live   func(script uint16) (sim.EntityID, bool)
+}
+
+// newSpeakerUnits is the placements of m, as the mission opens it, that hold
+// a script number no other placement holds. A person stands in his figure as
+// the speaker search would draw him; a creature in its Units row's class at
+// its placement's tier.
+func newSpeakerUnits(here speakerMap, m *alm.Map, t *mapload.Table, live func(uint16) (sim.EntityID, bool)) *speakerUnits {
+	out := &speakerUnits{here: here, placed: map[int32]speakerPlacement{}, live: live}
+	if m == nil || t == nil {
+		return out
+	}
+	persons := map[int]speakerActor{}
+	for _, a := range entitySpeakers(m, t) {
+		persons[int(a.id)] = a
+	}
+	count := map[uint16]int{}
+	for _, u := range m.Units {
+		count[u.UnitID]++
+	}
+	for i, u := range m.Units {
+		if u.UnitID == 0 || count[u.UnitID] != 1 {
+			continue
+		}
+		if a, ok := persons[i]; ok {
+			out.placed[int32(u.UnitID)] = speakerPlacement{person: true, fig: a.figure()}
+			continue
+		}
+		if class, tier, ok := placedCreature(u, t); ok {
+			out.placed[int32(u.UnitID)] = speakerPlacement{class: class, tier: tier}
+		}
+	}
+	return out
+}
+
+// authoredMap is the mission's map with every placement its mod states, so a
+// unit gone from the world is the same placement before a save and after the
+// LOAD that withdrew it.
+func (ms *Mission) authoredMap() *alm.Map {
+	if ms.Map == nil || ms.authoredUnits == nil {
+		return ms.Map
+	}
+	m := *ms.Map
+	m.Units = ms.authoredUnits
+	return &m
+}
+
+// placedCreature is the class and tier of a placement resolved down the Units
+// rows, the class the world builder gives the creature.
+func placedCreature(u alm.Unit, t *mapload.Table) (int32, int, bool) {
+	if t.Units == nil {
+		return 0, 0, false
+	}
+	r := mapload.Resolve(u, t)
+	if r.Arm != mapload.ArmUnits || !r.Found() || r.Index >= t.Units.Len() {
+		return 0, 0, false
+	}
+	d, err := data.NewUnitDef(t.Units.EntryName(r.Index), t.Units.EntryParams(r.Index))
+	if err != nil {
+		return 0, 0, false
+	}
+	tier, _ := placementTier(u, t)
+	return d.TypeID, tier, true
+}
+
+// unit is what a record bound to u shows: the placement, and the worn set
+// the world holds for the unit now. While the unit is alive a person stands
+// in his live figure and wears what he wears; dead, or gone from the map, he
+// stands in his placement's figure with nothing worn. False when u is no unit
+// of this map.
+func (c speakerCast) unit(u data.NPCUnit) (speakerPlacement, data.Equipment, bool) {
+	var eq data.Equipment
+	if c.units == nil || !c.units.here.holds(u) {
+		return speakerPlacement{}, eq, false
+	}
+	p, ok := c.units.placed[u.Script]
+	if !ok {
+		return p, eq, false
+	}
+	if !p.person || c.units.live == nil || u.Script < 1 || u.Script > 0xffff {
+		return p, eq, true
+	}
+	if id, alive := c.units.live(uint16(u.Script)); alive {
+		if a, ok := c.actor(id); ok {
+			p.fig = a.figure()
+		}
+		if c.worn != nil {
+			eq = c.worn(id)
+		}
+	}
+	return p, eq, true
+}
+
+// unitEntity is the live entity placed as the unit of script number script.
+func (mw *mapWorld) unitEntity(script uint16) (sim.EntityID, bool) {
+	for _, e := range mw.world.EntityView() {
+		if e.MapUnitID == script && e.Alive() {
+			return e.ID, true
+		}
+	}
+	return 0, false
+}

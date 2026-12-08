@@ -64,6 +64,7 @@ func (x *MapInspector) npcChoices(maxID int64, roles []heroRole) []ui.Inspection
 type editorSpeakers struct {
 	from  []byte
 	table *mapload.Table
+	here  speakerMap
 	// m is the map as the mission opens it; placed[i] is the index in m of the
 	// authored placement i, or -1 for a placement the border withdrew.
 	m       *alm.Map
@@ -86,13 +87,13 @@ type heroFaceKey struct {
 }
 
 // missionStart is the map's editorSpeakers, built again when the map's
-// bytes or the table changed.
+// bytes, the table or the mod the map lives in changed.
 func (s *mapInspectionEdits) missionStart() *editorSpeakers {
-	b, t := s.model.Bytes(), s.inspector.table
-	if sp := s.speakers; sp != nil && sp.table == t && bytes.Equal(sp.from, b) {
+	b, t, here := s.model.Bytes(), s.inspector.table, s.speakerHere()
+	if sp := s.speakers; sp != nil && sp.table == t && sp.here == here && bytes.Equal(sp.from, b) {
 		return sp
 	}
-	sp := &editorSpeakers{from: b, table: t, faces: map[int64]*image.RGBA{}, heroFaces: map[heroFaceKey]*image.RGBA{}}
+	sp := &editorSpeakers{from: b, table: t, here: here, faces: map[int64]*image.RGBA{}, heroFaces: map[heroFaceKey]*image.RGBA{}}
 	s.speakers = sp
 	authored, err := s.model.Map()
 	if err != nil || t == nil {
@@ -126,8 +127,19 @@ func (s *mapInspectionEdits) missionStart() *editorSpeakers {
 	sp.cast = newSpeakerCast(editorHero(), &speakerWorld{
 		actors: missionSpeakers(m, t, roster, nil, nil, placedEntities(m, world.Entities(), roster, nil)),
 		alive:  mw.entityAlive, worn: mw.equipmentOf,
+		units: newSpeakerUnits(here, m, t, mw.unitEntity),
 	})
 	return sp
+}
+
+// speakerHere is the open map as a mod's speaker record names it, the zero
+// speakerMap for a map that lives in no mod.
+func (s *mapInspectionEdits) speakerHere() speakerMap {
+	key, ok := s.speakerMapKey()
+	if !ok {
+		return speakerMap{}
+	}
+	return speakerMap{mod: s.inspector.mod.id, path: key}
 }
 
 // speakerResolver resolves speakers over sp, through the inspector's picture

@@ -2,10 +2,7 @@ package ui
 
 import (
 	"errors"
-	"fmt"
 	"strings"
-
-	"againrom/pkg/pathdialog"
 )
 
 // InspectionSpeakerRecords is a map host that can write a speaker record into
@@ -20,20 +17,17 @@ type InspectionSpeakerRecords interface {
 	// SpeakerBindRefusal says why a record cannot be bound to placement unit,
 	// nil when it can.
 	SpeakerBindRefusal(unit int) error
-	// AddSpeaker writes the record bound to placement unit, with the name and
-	// the PNG at the host path picture, and answers its number.
-	AddSpeaker(unit int, name, picture string) (int64, error)
-	// SpeakerPictureFolder is the folder the picture's window starts in.
-	SpeakerPictureFolder() string
 }
 
-// InspectionUnitSpeakers is a host that can write a speaker record whose
-// picture is the unit's own look, in the one writer InspectionSpeakerRecords
-// names.
+// InspectionUnitSpeakers is a host that writes make speaker's record: a
+// record bound to a unit that shows the unit itself and holds no picture.
 type InspectionUnitSpeakers interface {
-	// AddUnitSpeaker writes the record bound to placement unit with the
-	// look the unit window shows it in; an empty name is the unit's own label.
+	// AddUnitSpeaker writes the record bound to placement unit and answers
+	// its number; an empty name is the unit's own label.
 	AddUnitSpeaker(unit int, name string) (int64, error)
+	// UnitSpeakerRecord is the record bound to placement unit, written by
+	// AddUnitSpeaker when the unit has none; wrote says it was written.
+	UnitSpeakerRecord(unit int) (id int64, wrote bool, err error)
 }
 
 // speakerPrompt is what the add-a-speaker prompt holds: the clicked unit and
@@ -49,7 +43,15 @@ func (e *MapEditor) speakerAddHost() (InspectionSpeakerRecords, bool) {
 		return nil, false
 	}
 	host, ok := Seam[InspectionSpeakerRecords](e.doc.Edits)
-	return host, ok
+	_, makes := Seam[InspectionUnitSpeakers](e.doc.Edits)
+	return host, ok && makes
+}
+
+// speakerBinds reports whether make speaker is offered for placement unit,
+// which the host's pick answers with why: the host can bind a record to it.
+func (e *MapEditor) speakerBinds(unit int, why SpeakerMiss) bool {
+	adder, ok := e.speakerAddHost()
+	return ok && adder.SpeakerAddRefusal(why) == "" && adder.CanAddSpeaker(unit, why) && adder.SpeakerBindRefusal(unit) == nil
 }
 
 // askSpeaker opens the add-a-speaker prompt for placement unit, its text
@@ -61,55 +63,25 @@ func (e *MapEditor) askSpeaker(unit int, name string, back func()) {
 	e.cancelRestore = saved
 }
 
-// speakerPromptStep takes the record's name and asks for its picture. An
-// empty name leaves the prompt open.
+// speakerPromptStep is make speaker: the record bound to the unit, named by
+// the name typed or, empty, by the unit's own label. No picture is asked: the
+// dialogue shows the unit itself.
 func (e *MapEditor) speakerPromptStep(value string) error {
 	p := e.prompt.speaker
-	host, ok := e.speakerAddHost()
-	if p == nil || !ok {
+	own, ok := Seam[InspectionUnitSpeakers](e.doc.Edits)
+	if _, adds := e.speakerAddHost(); p == nil || !ok || !adds {
 		e.dropPrompt()
 		return errors.New(e.plainWord("editor.speaker.add.noroom"))
 	}
 	name := strings.TrimSpace(value)
-	if name == "" {
-		own, ok := Seam[InspectionUnitSpeakers](e.doc.Edits)
-		if !ok {
-			return errors.New(e.plainWord("editor.speaker.add.noname"))
-		}
-		unit, back := p.unit, p.back
-		e.dropPrompt()
-		e.speakerAdded(unit, back)(own.AddUnitSpeaker(unit, ""))
-		return nil
-	}
 	unit, back := p.unit, p.back
 	e.dropPrompt()
-	e.askPathQuestion(pathQuestion{
-		Question: pathdialog.Question{
-			Kind:    pathdialog.OpenFile,
-			Title:   e.word("editor.speaker.add.picture"),
-			Filters: []pathdialog.Filter{{Name: e.word("editor.speaker.add.pictures"), Extensions: []string{"png"}}},
-		},
-		start:     host.SpeakerPictureFolder,
-		chosen:    func(path string) { e.speakerPictureChosen(host, unit, name, path, back) },
-		cancelled: back,
-		fallback:  func(err error) { e.speakerPictureFailed(back, err) },
-	})
+	e.speakerAddedAs(unit, name, back)(own.AddUnitSpeaker(unit, name))
 	return nil
 }
 
-// speakerPictureChosen writes the record from the picture the window
-// answered. A refused picture brings the name prompt back with its text and
-// the refusal, so another picture can be chosen.
-func (e *MapEditor) speakerPictureChosen(host InspectionSpeakerRecords, unit int, name, path string, back func()) {
-	e.speakerAddedAs(unit, name, back)(host.AddSpeaker(unit, name, path))
-}
-
-// speakerAdded takes the answer of the record's writer for a record named by
-// the unit; speakerAddedAs for one named name.
-func (e *MapEditor) speakerAdded(unit int, back func()) func(int64, error) {
-	return e.speakerAddedAs(unit, "", back)
-}
-
+// speakerAddedAs takes the answer of the record's writer for the record named
+// name; a refusal brings the name prompt back with its text and the refusal.
 func (e *MapEditor) speakerAddedAs(unit int, name string, back func()) func(int64, error) {
 	return func(id int64, err error) {
 		if err != nil {
@@ -121,17 +93,6 @@ func (e *MapEditor) speakerAddedAs(unit int, name string, back func()) func(int6
 		e.refreshSpeakerChoices()
 		e.paramPicked(targetSpeaker, pickedValue{number: id})
 	}
-}
-
-// speakerPictureFailed goes back to the speaker pick when the host has no
-// window to show; a nil err is no dialog at all. The picture has no other
-// route: the record is not written.
-func (e *MapEditor) speakerPictureFailed(back func(), err error) {
-	back()
-	if err == nil {
-		err = pathdialog.ErrUnavailable
-	}
-	e.message = fmt.Sprintf(e.plainWord("editor.speaker.add.nodialog"), err)
 }
 
 // refreshSpeakerChoices asks the host again for the speaker lists of the open

@@ -107,27 +107,6 @@ func editorPathRows(saveDir string) []pathRow {
 			},
 		},
 		{
-			name: "speaker picture",
-			editor: func(t *testing.T) *MapEditor {
-				e, _, _ := speakerAddEditor(t, "en")
-				return e
-			},
-			door: func(t *testing.T, e *MapEditor) {
-				armSpeakerPrompt(t, e)
-				e.TextInput("Lady")
-				if err := e.Key("enter"); err != nil {
-					t.Fatal(err)
-				}
-			},
-			want: func(e *MapEditor, base, maps string) pathdialog.Request {
-				return pathdialog.Request{Kind: pathdialog.OpenFile, Title: e.word("editor.speaker.add.picture"), StartDir: e.doc.Edits.(*speakerAddEdits).folder,
-					Filters: []pathdialog.Filter{{Name: e.word("editor.speaker.add.pictures"), Extensions: []string{"png"}}}}
-			},
-			fellBack: func(e *MapEditor) bool {
-				return e.message == fmt.Sprintf(e.word("editor.speaker.add.nodialog"), pathdialog.ErrUnavailable)
-			},
-		},
-		{
 			name:   "File > Open",
 			editor: func(t *testing.T) *MapEditor { return testPlayEditor(t, &saveFolderEdits{folder: saveDir}) },
 			door:   func(t *testing.T, e *MapEditor) { e.askPath(pathdialog.OpenFile) },

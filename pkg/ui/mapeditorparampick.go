@@ -242,7 +242,9 @@ func (e *MapEditor) unitValueAt(p image.Point, target paramTarget) (pickedValue,
 		if target == targetSpeaker {
 			if host, ok := Seam[InspectionMessages](e.doc.Edits); ok {
 				n, why := host.UnitSpeaker(r.Index)
-				if why.Cause == SpeakerShown {
+				// A unit the host can bind a record to is its own speaker,
+				// though a record of the list shows it.
+				if why.Cause == SpeakerShown && !e.speakerBinds(r.Index, why) {
 					return pickedValue{number: n}, true
 				}
 				if !refused {

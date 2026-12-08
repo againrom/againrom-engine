@@ -35,10 +35,10 @@ var speakersRows = pageRows{kinds: []pageKind{placedKind("speaker", func(d mod.D
 			switch {
 			case r.Name == "":
 				problem = x.word("editor.speakers.err.noname")
-			case len(r.PictureBytes) == 0:
+			case len(r.PictureBytes) == 0 && !r.Bound:
 				problem = x.word("editor.speakers.err.nopicture")
 			default:
-				if _, err := decodeSpeakerPicture(r.PictureBytes); err != nil {
+				if _, err := decodeSpeakerPicture(r.PictureBytes); err != nil && len(r.PictureBytes) != 0 {
 					problem = x.inLanguage(err).Error()
 				} else if _, err := encodeSaveLabel(r.Name, x.speakerSelector()); err != nil {
 					problem = fmt.Sprintf(x.word("editor.speaker.err.undrawable"), r.Name)
@@ -79,6 +79,9 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 			name := workspaceText(key+"name", x.word("editor.speakers.name"), r.Name)
 			name.Meaning = x.word("editor.speakers.name.help")
 			pic := x.word("editor.speakers.nopicture")
+			if r.Bound {
+				pic = x.word("editor.speakers.nopicture.bound")
+			}
 			if r.Picture != "" {
 				pic = fmt.Sprintf(x.word("editor.speakers.picture.is"), r.Picture)
 			}

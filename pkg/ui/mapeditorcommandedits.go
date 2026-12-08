@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -160,6 +161,8 @@ type messageWrite struct {
 	Owner *InspectionMessageOwner
 	Page  uint32
 	Parts []InspectionMessagePart
+	// Units are the parts whose speaker is a unit, by part, each its unit.
+	Units map[int]int
 }
 
 func (e *MapEditor) commandWriteMessage(w messageWrite) (editorChange, error) {
@@ -167,9 +170,12 @@ func (e *MapEditor) commandWriteMessage(w messageWrite) (editorChange, error) {
 	if !ok {
 		return editorChange{}, errNoEditHost
 	}
+	made, err := e.unitSpeakers(w.Units, func(at int, id int64) { w.Parts[at].Speaker = id })
+	if err != nil {
+		return editorChange{}, err
+	}
 	page := w.Page
 	var next *InspectionDocument
-	var err error
 	switch {
 	case w.Owner == nil:
 		next, err = host.SetMessageParts(w.Page, w.Parts)
@@ -179,6 +185,7 @@ func (e *MapEditor) commandWriteMessage(w messageWrite) (editorChange, error) {
 		next, err = host.PointMessageParts(*w.Owner, w.Page, w.Parts)
 	}
 	if err != nil {
+		e.dropUnitSpeakers(made)
 		return editorChange{}, err
 	}
 	var ref *RecordRef
@@ -202,6 +209,8 @@ type dialogueWrite struct {
 	Name  string
 	Data  DialogueData
 	Owner *InspectionMessageOwner
+	// Units are the nodes whose speaker is a unit, by node, each its unit.
+	Units map[int]int
 }
 
 // commandWriteDialogue writes a dialogue file, or replaces the file of that
@@ -219,14 +228,20 @@ func (e *MapEditor) commandWriteDialogue(w dialogueWrite) (editorChange, error) 
 	if len(checks) > 0 {
 		return editorChange{}, errors.New(strings.Join(checks, "\n"))
 	}
+	made, err := e.unitSpeakers(w.Units, func(at int, id int64) {
+		w.Data.Nodes[at].Speaks, w.Data.Nodes[at].Speaker = true, int(id)
+	})
+	if err != nil {
+		return editorChange{}, err
+	}
 	var next *InspectionDocument
-	var err error
 	if w.Owner != nil {
 		next, err = host.WriteDialogueFor(*w.Owner, w.Name, w.Data)
 	} else {
 		next, err = host.WriteDialogue(w.Name, w.Data)
 	}
 	if err != nil {
+		e.dropUnitSpeakers(made)
 		return editorChange{}, err
 	}
 	var ref *RecordRef
@@ -361,7 +376,65 @@ func messagePartsArg() map[string]any {
 	return map[string]any{"type": "array", "description": "The message's parts in order, as the message editor's cards: a part the page has by its source (messages lists them), a new part without; a part of the page left out is struck", "minItems": 1,
 		"items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"body"}, "properties": map[string]any{
 			"source": intArg("The page's part, from messages; omitted or -1 for a new part"), "body": textArg("The part's text"),
-			"speaker": intArg("Speaker, from the speakers messages lists; default -1, none")}}}
+			"speaker": intArg("Speaker, from the speakers messages lists; default -1, none"), "speaker_unit": unitSpeakerArg()}}}
+}
+
+// unitSpeakerArg is a speaker named by a unit of the open map instead of a
+// record number.
+func unitSpeakerArg() map[string]any {
+	return intArg("Unit index, instead of speaker: the line shows that unit itself, through the speaker record bound to it, which make speaker writes first (its own undo step) when the unit has none. The unit needs a script number no other unit of the map holds; the map lives in a mod")
+}
+
+// unitSpeakers sets, through set, the speaker of each part or node at of
+// units to the record bound to its unit, which make speaker writes for a unit
+// that has none, in the order of at. It answers how many records it wrote,
+// one undo step each; a refusal takes those back.
+func (e *MapEditor) unitSpeakers(units map[int]int, set func(at int, speaker int64)) (int, error) {
+	if len(units) == 0 {
+		return 0, nil
+	}
+	host, ok := Seam[InspectionUnitSpeakers](e.doc.Edits)
+	if !ok {
+		return 0, fmt.Errorf("this map binds no speaker record to a unit: open it in a mod")
+	}
+	made := 0
+	for _, at := range slices.Sorted(maps.Keys(units)) {
+		id, wrote, err := host.UnitSpeakerRecord(units[at])
+		if err != nil {
+			e.dropUnitSpeakers(made)
+			return 0, err
+		}
+		if wrote {
+			made++
+		}
+		set(at, id)
+	}
+	return made, nil
+}
+
+// dropUnitSpeakers undoes the last made records unitSpeakers wrote, for a
+// write that failed after them.
+func (e *MapEditor) dropUnitSpeakers(made int) {
+	for ; made > 0; made-- {
+		if _, err := e.doc.Edits.Undo(); err != nil {
+			return
+		}
+	}
+}
+
+// unitSpeakerOf checks a speaker given by unit: one of speaker and unit, and
+// the unit a unit record of the map.
+func (e *MapEditor) unitSpeakerOf(speaker bool, unit *int) (int, bool, error) {
+	if unit == nil {
+		return 0, false, nil
+	}
+	if speaker {
+		return 0, false, fmt.Errorf("give speaker or speaker_unit, not both")
+	}
+	if _, err := e.recordOf(KindUnit, *unit); err != nil {
+		return 0, false, err
+	}
+	return *unit, true, nil
 }
 
 // groupRefs checks refs as a selection takes them: each a unit, structure or
@@ -574,22 +647,24 @@ func (e *MapEditor) decodeAddItemRecipe(raw json.RawMessage) (itemRecipe, error)
 }
 
 type messagePartArgs struct {
-	Source  *int
-	Body    string
-	Speaker *int64
+	Source      *int
+	Body        string
+	Speaker     *int64
+	SpeakerUnit *int `json:"speaker_unit"`
 }
 
 // messageParts are the parts args name on page as the message editor's
 // cards hold them: a part of the page keeps its source, number and tag; the
 // first new part of a page that has no parts yet takes the page's first card;
-// every other new part is numbered as the editor's "+" numbers a card.
-func (e *MapEditor) messageParts(host InspectionMessages, page uint32, args []messagePartArgs) ([]InspectionMessagePart, error) {
+// every other new part is numbered as the editor's "+" numbers a card. units
+// are the parts whose speaker is a unit, by part, each its unit.
+func (e *MapEditor) messageParts(host InspectionMessages, page uint32, args []messagePartArgs) (_ []InspectionMessagePart, units map[int]int, _ error) {
 	if len(args) == 0 {
-		return nil, fmt.Errorf("parts must name at least one part")
+		return nil, nil, fmt.Errorf("parts must name at least one part")
 	}
 	current := messageTags(host.MessageParts(page))
 	if len(current) == 0 {
-		return nil, fmt.Errorf("the map has no message page %d", page)
+		return nil, nil, fmt.Errorf("the map has no message page %d", page)
 	}
 	next := 0
 	for _, c := range current {
@@ -602,19 +677,29 @@ func (e *MapEditor) messageParts(host InspectionMessages, page uint32, args []me
 		if p.Speaker != nil {
 			part.Speaker = *p.Speaker
 		}
+		unit, byUnit, err := e.unitSpeakerOf(p.Speaker != nil, p.SpeakerUnit)
+		if err != nil {
+			return nil, nil, fmt.Errorf("part %d: %w", i+1, err)
+		}
+		if byUnit {
+			if units == nil {
+				units = map[int]int{}
+			}
+			units[i] = unit
+		}
 		switch {
 		case p.Source != nil && *p.Source >= 0:
 			at := slices.IndexFunc(current, func(c InspectionMessagePart) bool { return c.Source == *p.Source })
 			if at < 0 || used[*p.Source] {
 				if page == NewMessagePage {
-					return nil, fmt.Errorf("part source %d: a new page has no parts yet", *p.Source)
+					return nil, nil, fmt.Errorf("part source %d: a new page has no parts yet", *p.Source)
 				}
-				return nil, fmt.Errorf("part source %d is not a part of page %d, or is named twice", *p.Source, page)
+				return nil, nil, fmt.Errorf("part source %d is not a part of page %d, or is named twice", *p.Source, page)
 			}
 			used[*p.Source] = true
 			part.Source, part.Number, part.Tag = current[at].Source, current[at].Number, current[at].Tag
 		case p.Source != nil && *p.Source < -1:
-			return nil, fmt.Errorf("part source %d is not a part", *p.Source)
+			return nil, nil, fmt.Errorf("part source %d is not a part", *p.Source)
 		case i == 0 && current[0].Source < 0:
 			part.Number = current[0].Number
 		default:
@@ -623,7 +708,7 @@ func (e *MapEditor) messageParts(host InspectionMessages, page uint32, args []me
 		}
 		out = append(out, part)
 	}
-	return out, nil
+	return out, units, nil
 }
 
 func (e *MapEditor) decodeWriteMessage(raw json.RawMessage) (messageWrite, error) {
@@ -655,7 +740,7 @@ func (e *MapEditor) decodeWriteMessage(raw json.RawMessage) (messageWrite, error
 		}
 		w.Page = uint32(*a.Page)
 	}
-	w.Parts, err = e.messageParts(host, w.Page, a.Parts)
+	w.Parts, w.Units, err = e.messageParts(host, w.Page, a.Parts)
 	return w, err
 }
 

@@ -7,11 +7,14 @@ import (
 )
 
 // NewSpeaker is a record of the number id that sets a name and a picture, and
-// one placement of one map when bound.
+// one placement of one map when bound. An empty picture sets none: a record
+// bound to a unit shows the unit.
 func NewSpeaker(id int32, name, picture string) Speaker {
 	s := Speaker{ID: id, Name: name, Picture: picture}
 	s.SetField("name")
-	s.SetField("picture")
+	if picture != "" {
+		s.SetField("picture")
+	}
 	return s
 }
 

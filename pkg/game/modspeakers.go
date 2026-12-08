@@ -44,23 +44,29 @@ func decodeFixedPicture(b []byte, want image.Point, sizeWord wordRef) (*image.RG
 }
 
 // speakerLayer turns merged mod records into the catalog's layer, each name in
-// the install's own byte alphabet. A refusal names the mod, the file and the
-// line.
+// the install's own byte alphabet. A record bound to a unit carries the unit
+// and, by choice, a picture. A refusal names the mod, the file and the line.
 func speakerLayer(records []mod.Speaker, selector int) ([]data.NPCLayerRecord, error) {
 	var layer []data.NPCLayerRecord
 	for _, r := range records {
-		pic, err := decodeSpeakerPicture(r.PictureBytes)
-		if err != nil {
-			return nil, r.Errorf("picture", "%v", err)
+		face := data.NPCFace{Kind: data.NPCModPicture, HasWindow: true}
+		entry := data.NPCEntry{ID: r.ID, Section: fmt.Sprintf("npc%d", r.ID), Mod: r.Mod, Map: r.Map, Unit: r.Unit, Bound: r.Bound, BoundMod: r.BoundMod}
+		if r.Bound {
+			face.Unit = entry.BoundUnit()
+		}
+		if len(r.PictureBytes) != 0 || !r.Bound {
+			pic, err := decodeSpeakerPicture(r.PictureBytes)
+			if err != nil {
+				return nil, r.Errorf("picture", "%v", err)
+			}
+			face.Picture = pic
 		}
 		name, err := encodeSaveLabel(r.Name, selector)
 		if err != nil {
 			return nil, r.Errorf("name", "the name %q cannot be drawn by this install: %v", r.Name, err)
 		}
-		layer = append(layer, data.NPCLayerRecord{
-			NPCEntry: data.NPCEntry{ID: r.ID, Section: fmt.Sprintf("npc%d", r.ID), Name: name, Mod: r.Mod, Map: r.Map, Unit: r.Unit, Bound: r.Bound},
-			Face:     data.NPCFace{Kind: data.NPCModPicture, Picture: pic, HasWindow: true},
-		})
+		entry.Name = name
+		layer = append(layer, data.NPCLayerRecord{NPCEntry: entry, Face: face})
 	}
 	return layer, nil
 }
@@ -137,28 +143,16 @@ func (s *mapInspectionEdits) SpeakerBindRefusal(unit int) error {
 	return err
 }
 
-// SpeakerPictureFolder is the mod folder a new speaker's picture window
-// starts in.
-func (s *mapInspectionEdits) SpeakerPictureFolder() string {
-	if m := s.inspector.mod; m != nil {
-		return m.dir
-	}
-	return ""
-}
-
 // boundSpeaker is the mod record bound to placement unit of the open map, by
 // the unit's script number. A unit with no number of its own answers none.
 func (s *mapInspectionEdits) boundSpeaker(unit int) (int64, bool) {
-	key, ok := s.speakerMapKey()
-	if !ok {
-		return 0, false
-	}
+	here := s.speakerHere()
 	id, err := s.speakerUnitID(unit)
 	if err != nil {
 		return 0, false
 	}
 	for _, e := range s.inspector.table.NPCCatalog.Records() {
-		if e.Bound && e.Map == key && e.Unit == int32(id) {
+		if e.Bound && e.Unit == int32(id) && here.holds(e.BoundUnit()) {
 			return int64(e.ID), true
 		}
 	}
@@ -166,24 +160,30 @@ func (s *mapInspectionEdits) boundSpeaker(unit int) (int64, bool) {
 }
 
 // speakerMissOffersRecord reports whether the map lives in a mod folder the
-// editor may write and a unit missed for the reason miss gives stands at
-// mission start.
+// editor may write and a unit the pick answers with miss stands at mission
+// start where a dialogue can show it: no record fits it, another unit is
+// shown first, no record carries its picture, or a record of the list shows
+// it.
 func (s *mapInspectionEdits) speakerMissOffersRecord(miss ui.SpeakerMiss) bool {
 	if m := s.inspector.mod; m == nil || m.packed {
 		return false
 	}
 	switch miss.Cause {
-	case ui.SpeakerNoFit, ui.SpeakerNotFirst, ui.SpeakerNoPicture, ui.SpeakerByHero, ui.SpeakerDown:
+	case ui.SpeakerNoFit, ui.SpeakerNotFirst, ui.SpeakerNoPicture, ui.SpeakerShown:
 		_, ok := s.speakerMapKey()
 		return ok
 	}
 	return false
 }
 
-// CanAddSpeaker reports whether a speaker record for placement unit, which
-// no record shows for the reason miss gives, can be written. It cannot while
-// the mod's records did not load: their numbers are unknown.
+// CanAddSpeaker reports whether make speaker can write a record for
+// placement unit, which the pick answers with miss. It cannot for a unit a
+// record is bound to already, nor while the mod's records did not load: their
+// numbers are unknown.
 func (s *mapInspectionEdits) CanAddSpeaker(unit int, miss ui.SpeakerMiss) bool {
+	if _, own := s.boundSpeaker(unit); own {
+		return false
+	}
 	return s.inspector.modContextRefusal() == "" && s.speakerMissOffersRecord(miss)
 }
 
@@ -197,42 +197,52 @@ func (s *mapInspectionEdits) SpeakerAddRefusal(miss ui.SpeakerMiss) string {
 }
 
 // AddSpeaker adds a bound record and the face at host path picture to the
-// project draft in one undo.
+// project draft in one undo. The picture is drawn only where no picture of
+// the unit is composed; make speaker writes no picture (AddUnitSpeaker).
 func (s *mapInspectionEdits) AddSpeaker(unit int, name, picture string) (int64, error) {
 	return s.writeSpeaker(unit, name, func(file string) (string, []byte, error) {
 		return s.modAssetDraft(speakerAssets, picture, file)
 	})
 }
 
-// AddUnitSpeaker is AddSpeaker with the face the unit window shows the unit
-// in, and the unit's own label for an empty name.
+// AddUnitSpeaker is make speaker: a record bound to placement unit, named
+// name or, for an empty name, by the unit's own label. It holds no picture:
+// the dialogue shows the unit itself.
 func (s *mapInspectionEdits) AddUnitSpeaker(unit int, name string) (int64, error) {
-	pic, err := s.unitSpeakerLook(unit)
-	if err != nil {
+	if _, err := s.unitSpeakerLook(unit); err != nil {
 		return 0, err
 	}
 	if name == "" {
 		sp := s.missionStart()
 		name = s.inspector.unitLabel(sp.m.Units[sp.placed[unit]], s.mission())
 	}
-	return s.writeSpeaker(unit, name, func(file string) (string, []byte, error) {
-		rel, err := s.modAssetBytes(speakerAssets, file, pic)
-		return rel, pic, err
-	})
+	return s.writeSpeaker(unit, name, nil)
 }
 
-// unitSpeakerLook is the PNG of a speaker record made of placement unit: the
-// picture the unit window shows the unit in (a person's figure; a creature's
-// info picture), cut as the dialogue pane cuts a face with no window. A unit
-// is made a speaker only when no record shows it, no record of the list fits
-// it, or another unit is shown first by the one that fits.
-func (s *mapInspectionEdits) unitSpeakerLook(unit int) ([]byte, error) {
+// UnitSpeakerRecord is the record that shows placement unit itself: the
+// record bound to it, or one make speaker writes for it.
+func (s *mapInspectionEdits) UnitSpeakerRecord(unit int) (int64, bool, error) {
+	if id, ok := s.boundSpeaker(unit); ok {
+		return id, false, nil
+	}
+	id, err := s.AddUnitSpeaker(unit, "")
+	return id, err == nil, err
+}
+
+// unitSpeakerLook is the picture a record made of placement unit shows at
+// mission start: the picture the unit window shows the unit in (a person's
+// figure; a creature's info picture). A unit is made a speaker unless a
+// record is bound to it already or the game shows no dialogue of it: it is
+// withdrawn at the border, makes no unit, starts down, or is made from the
+// starting hero.
+func (s *mapInspectionEdits) unitSpeakerLook(unit int) (*image.RGBA, error) {
 	x := s.inspector
+	if _, own := s.boundSpeaker(unit); own {
+		return nil, x.inLanguage(wordErr("editor.speaker.err.shown"))
+	}
 	_, miss := s.unitSpeaker(unit)
 	switch miss.Cause {
-	case ui.SpeakerNoFit, ui.SpeakerNotFirst, ui.SpeakerNoPicture:
-	case ui.SpeakerShown:
-		return nil, x.inLanguage(wordErr("editor.speaker.err.shown"))
+	case ui.SpeakerNoFit, ui.SpeakerNotFirst, ui.SpeakerNoPicture, ui.SpeakerShown:
 	default:
 		return nil, x.inLanguage(wordErr("editor.speaker.err.nolook", ui.SpeakerMissText(x.word, &miss, "")))
 	}
@@ -250,19 +260,13 @@ func (s *mapInspectionEdits) unitSpeakerLook(unit int) ([]byte, error) {
 	if face == nil {
 		return nil, x.inLanguage(wordErr("editor.speaker.err.nopicture"))
 	}
-	size, shown := speakerPictureSize(), ui.SpeakerPortrait(face, image.Rectangle{})
-	pane := image.NewRGBA(image.Rect(0, 0, size.X, size.Y))
-	draw.Draw(pane, pane.Bounds(), shown, image.Pt((shown.Bounds().Dx()-size.X)/2, 0), draw.Src)
-	var out bytes.Buffer
-	if err := png.Encode(&out, pane); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return face, nil
 }
 
 // writeSpeaker is the one writer of a bound speaker record: the record named
 // name for placement unit and the face picture answers for the file name it is
-// to take, in one step of the project draft.
+// to take, in one step of the project draft. A nil picture writes a record
+// with no picture, which shows the unit itself.
 func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(file string) (string, []byte, error)) (int64, error) {
 	x := s.inspector
 	key, ok := s.speakerMapKey()
@@ -294,9 +298,12 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 	if err != nil {
 		return 0, err
 	}
-	face, pic, err := picture(path.Base(speakerPictureFile(id)))
-	if err != nil {
-		return 0, err
+	var face string
+	var pic []byte
+	if picture != nil {
+		if face, pic, err = picture(path.Base(speakerPictureFile(id))); err != nil {
+			return 0, err
+		}
 	}
 	rec := mod.NewSpeaker(id, name, face)
 	rec.Bind(key, int32(unitID))
@@ -317,7 +324,9 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 			return err
 		}
 		w.Project.Files[mod.SpeakersFile] = src
-		w.Project.Files[rec.Picture] = bytes.Clone(pic)
+		if rec.Picture != "" {
+			w.Project.Files[rec.Picture] = bytes.Clone(pic)
+		}
 		return nil
 	})
 	if err != nil {

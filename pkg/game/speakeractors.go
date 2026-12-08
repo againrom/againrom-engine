@@ -281,6 +281,8 @@ type speakerWorld struct {
 	alive  func(sim.EntityID) bool
 	worn   func(sim.EntityID) data.Equipment
 	hero   missionHero
+	// units are the units of the map a mod's record can be bound to.
+	units *speakerUnits
 }
 
 // newSpeakerCast is the one constructor of a cast. The player's direction is
@@ -291,7 +293,7 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 	c := speakerCast{}
 	c.playerDir, c.hasPlayer = playerDirection(party)
 	if w != nil {
-		c.actors, c.alive, c.worn = w.actors, w.alive, w.worn
+		c.actors, c.alive, c.worn, c.units = w.actors, w.alive, w.worn, w.units
 		if w.hero.Absent {
 			c.playerDir, c.hasPlayer = w.hero.Dir, true
 			// The party leaves the player's character out, so no live actor is
@@ -344,6 +346,10 @@ type speakerCast struct {
 	// playerDir is its kind and the main hero role is that kind's starting
 	// hero, whoever stands on the map.
 	hero missionHero
+
+	// units are the units of the map a mod's record can be bound to; nil
+	// where no map is open.
+	units *speakerUnits
 }
 
 // actor is the candidate with entity id, false when the cast holds none.

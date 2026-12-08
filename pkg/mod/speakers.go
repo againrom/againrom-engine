@@ -19,7 +19,8 @@ const (
 )
 
 // Speaker is one speaker record a mod holds: a number a message tag names, a
-// name, a picture file of the mod and, by choice, one placement of one map.
+// name, a picture file of the mod and, by choice, one placement of one map. A
+// record bound to a placement shows that unit and needs no picture.
 type Speaker struct {
 	Mod, File string
 	Line      int
@@ -37,7 +38,10 @@ type Speaker struct {
 	Map   string
 	Unit  int32
 	Bound bool
-	Off   bool
+	// BoundMod is the mod whose map the record is bound to: the one that set
+	// Map and Unit, not a later mod that only renames the record.
+	BoundMod string
+	Off      bool
 
 	Fields []PatchField
 }
@@ -158,7 +162,7 @@ func (s Speaker) apply(r *Speaker) {
 		case "picture":
 			r.Picture, r.PictureBytes = s.Picture, s.PictureBytes
 		case "map", "unit":
-			r.Map, r.Unit, r.Bound = s.Map, s.Unit, s.Bound
+			r.Map, r.Unit, r.Bound, r.BoundMod = s.Map, s.Unit, s.Bound, s.Mod
 		}
 	}
 }
@@ -180,8 +184,8 @@ func MergeSpeakers(d SpeakerData) ([]Speaker, []Override, error) {
 		if s.Name == "" {
 			return nil, nil, s.Errorf("name", "speaker record %d has no name", s.ID)
 		}
-		if len(s.PictureBytes) == 0 {
-			return nil, nil, s.Errorf("picture", "speaker record %d has no picture", s.ID)
+		if len(s.PictureBytes) == 0 && !s.Bound {
+			return nil, nil, s.Errorf("picture", "speaker record %d has no picture and is bound to no unit", s.ID)
 		}
 	}
 	slices.SortFunc(l.Records, func(a, b Speaker) int { return int(a.ID - b.ID) })

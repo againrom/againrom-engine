@@ -93,12 +93,43 @@ func (r *speakerResolver) liveFigure(npc int32, rec data.NPCFace) (*image.RGBA, 
 		if r.cast.worn != nil {
 			eq = r.cast.worn(a.id)
 		}
-		fig := a.fig
-		fig.Hero = a.hero
-		fig.Horse = !a.hero && data.FigureHasHorse(a.typeID)
-		return r.speakerFigure(fig, eq), true
+		return r.speakerFigure(a.figure(), eq), true
 	}
 	return nil, false
+}
+
+// figure is the figure a speaker candidate is drawn in: his own, with the
+// hero backdrop for a hero and the horse his class rides otherwise.
+func (a speakerActor) figure() figureID {
+	fig := a.fig
+	fig.Hero = a.hero
+	fig.Horse = !a.hero && data.FigureHasHorse(a.typeID)
+	return fig
+}
+
+// boundFace is the face of a record bound to a unit, and the window the pane
+// cuts it with: the unit itself on its own map, alive as the world holds it
+// or, dead or gone, in its placement's figure with nothing worn; a creature in
+// its class picture. The record's own picture stands only where no picture of
+// the unit is composed; without one the pane is empty. The speaker search is
+// never run for the record.
+func (r *speakerResolver) boundFace(rec data.NPCFace) (*image.RGBA, image.Rectangle) {
+	if p, eq, ok := r.cast.unit(rec.Unit); ok {
+		var pic *image.RGBA
+		switch {
+		case p.person:
+			pic = r.speakerFigure(p.fig, eq)
+		case r.units != nil:
+			pic = classPortrait(r.src, r.units.Classes[p.class], p.tier, r.portraits)
+		}
+		if pic != nil {
+			return pic, image.Rectangle{}
+		}
+	}
+	if rec.Picture == nil {
+		return nil, image.Rectangle{}
+	}
+	return rec.Picture, ui.NoticeFaceWindow(rec.WindowX, rec.WindowY)
 }
 
 // NOT FINDING ONE IS NOT AN ERROR, which is what the seam's own doc has always
@@ -113,6 +144,10 @@ func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle
 	rec, ok := r.npcFaces[int32(speaker)]
 	if !ok && r.figure == nil {
 		return nil, image.Rectangle{}, false
+	}
+	if ok && rec.Unit.Bound() {
+		pic, win := r.boundFace(rec)
+		return pic, win, pic != nil
 	}
 	// THE LIVE SEARCH PRECEDES THE PICTURE KIND. The registry's Portrait,
 	// Figure and no-picture arms describe what to synthesise only after the
@@ -193,6 +228,7 @@ func (mw *mapWorld) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool
 			alive:  mw.entityAlive,
 			worn:   mw.equipmentOf,
 			hero:   hero,
+			units:  mw.speakerUnits,
 		}),
 	}
 	if mw.invSubjectSet {

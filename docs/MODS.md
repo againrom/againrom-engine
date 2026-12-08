@@ -133,7 +133,7 @@ save, undo and another Ctrl+S remove the file from the folder. When the mod alre
 holds a file of that name, the editor asks before it replaces it. A packed mod
 takes no import until unpacked.
 
-Adding a speaker in the editor is this import: the face is copied to
+A speaker's picture on the Speakers page is this import: the face is copied to
 `assets/speakers/<id>.png`. Pages for the other kinds beyond Towns, Bodies, Companions,
 Dialogues, Screens, Settings and Speakers wait for the import of their files.
 
@@ -2356,22 +2356,35 @@ the entry script names it nowhere. A message tag `<npc=N>` names a record by its
 [[speaker]]
 id = 20000                     # 20000 to 99999; the numbers below are the game's records
 name = "Karl"                  # shown in the editor's speaker lists
-picture = "assets/speakers/karl.png"  # a PNG of 72x96 pixels, the message window's face
+picture = "assets/speakers/karl.png"  # a PNG of 72x96 pixels; may be left out with map and unit
 map = "maps/en/ambush.alm"     # by choice, with unit: the map's path in the mod
 unit = 12                      # the unit's script number on that map, 1 to 65535
 ```
 
-A record with `map` and `unit` is the speaker the map editor names for that unit. `unit` is the
-number a script names the unit by, not its place in the map's unit list, so the record stays with
-the unit when other units are added, moved or deleted. A number held by more than one unit of the
-map names none of them. In the game a message that names the record's number draws its picture. A
-save holds that number in the map's message text and no other field. In the map editor, on a map
-that lives in a mod, clicking a unit no speaker record shows with the speaker pick asks for a name
-and opens the file window for a PNG. The record and picture at `assets/speakers/<id>.png` enter the
-project draft together, as one undo step. The speaker is available at once; Ctrl+S writes the
-record and picture with the project. No file is written by the add. A unit with script number 0, or one another unit shares, is refused with a message that
-says so. A map outside a mod keeps the refusal text. While the mod's records did not load (a bad
-picture, a failing script) the editor adds no record and states why.
+A record with `map` and `unit` is bound to that unit: the unit is the speaker. `unit` is the number
+a script names the unit by, not its place in the map's unit list, so the record stays with the unit
+when other units are added, moved or deleted. A number held by more than one unit of the map names
+none of them. A record without `map` and `unit` needs a picture and draws it.
+
+A message or dialogue line that names a bound record, in a mission whose mod row names the record's
+map, shows the unit itself, in this order:
+
+1. The unit is alive: his figure in what he wears now, or a creature's info window picture.
+2. The unit is dead or gone: his placement's figure with nothing worn, or the creature's class
+   picture. The line never shows another unit.
+3. No figure is composed (the mission plays another map, no placement holds the number, or the
+   install lacks the figure): the record's `picture`, and without one an empty face pane.
+
+Units of one class bound to records of their own each show their own figure. A save holds the
+record's number in the map's message text and no picture; a load shows the face the units of the
+save give. In the map editor, on a map that lives in a mod, clicking a unit with the speaker pick
+asks for a name, which may stay empty for the unit's own label, and writes a record bound to the
+unit with no picture. A unit a record of the list already shows is offered the same way; a unit
+with its own bound record is picked as that record. The record enters the project draft as one
+undo step; Ctrl+S writes it with the project. A unit with script number 0, or one another unit
+shares, is refused with a message that says so. A map outside a mod keeps the refusal text. While
+the mod's records did not load (a bad picture, a failing script) the editor adds no record and
+states why. The Speakers page gives a record a picture through the asset import.
 
 The highest number is 99999: a message tag in the second game is read for five digits after `npc=`.
 The editor gives a new record a number the mod's id decides: a stable hash of the id into the band
