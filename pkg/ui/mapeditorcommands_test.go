@@ -53,12 +53,12 @@ func TestEditorUnitSettingsToolPreviewsWithoutWriting(t *testing.T) {
 	raw := string(e.doc.SourceBytes)
 	var out struct {
 		Unit   int
-		Fields []InspectionField
+		Fields []struct{ Value string }
 	}
 	if err := json.Unmarshal([]byte(p.tool(t, "unit_settings", map[string]any{"index": 0, "fields": []any{map[string]any{"key": "a", "value": 42}}}).Content[0].Text), &out); err != nil {
 		t.Fatal(err)
 	}
-	if out.Unit != 0 || len(out.Fields) == 0 || len(out.Fields[len(out.Fields)-1].Lines) == 0 || out.Fields[len(out.Fields)-1].Lines[0].Text != "Carrier 42" {
+	if out.Unit != 0 || len(out.Fields) == 0 || out.Fields[len(out.Fields)-1].Value != "Carrier 42" {
 		t.Fatalf("unit_settings answers %+v", out)
 	}
 	for _, bad := range []map[string]any{{"index": 99}, {"index": 0, "fields": []any{map[string]any{"key": "a", "text": "x"}}}} {

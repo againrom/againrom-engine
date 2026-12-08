@@ -503,6 +503,8 @@ func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocume
 	}
 	var touched []string
 	var edit func(d *mod.SpellData) error
+	// step is a field's or a global's edit, which the page's draft makes.
+	var step func(k kindFiles) error
 	switch {
 	case key == spellsBookKey:
 		words := strings.Fields(value)
@@ -587,14 +589,19 @@ func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocume
 		case value != "" && slices.Contains(spellPictureKeys, field):
 			return s.importSpellPicture(base, name, field, value, false)
 		}
-		edit = func(d *mod.SpellData) error { return setSpellRowField(spellRow(d, name), field, value) }
+		step = func(k kindFiles) error { return s.spellsPageDraft(k, spellFieldPrefix+name+"."+field, value) }
 	case strings.HasPrefix(key, spellGlobalKey):
 		field := strings.TrimPrefix(key, spellGlobalKey)
-		edit = func(d *mod.SpellData) error { return setSpellGlobal(&d.Global, field, value) }
+		step = func(k kindFiles) error { return s.spellsPageDraft(k, spellGlobalKey+spellsGlobalRow+"."+field, value) }
 	default:
 		return nil, gone
 	}
-	doc, err := s.editSpells(base, edit)
+	var doc *ui.InspectionDocument
+	if step != nil {
+		doc, err = s.editKind(step)
+	} else {
+		doc, err = s.editSpells(base, edit)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -252,7 +252,7 @@ func (e *MapEditor) decodeRemoveMission(raw json.RawMessage) (missionRemove, err
 	if err != nil {
 		return a, err
 	}
-	if q, ok := e.modPending(); a.Confirmed && (!ok || q.key != "remove" || e.modConfirmMission != a.Mission) {
+	if a.Confirmed && !e.confirmedFor("remove_mission", "", "", a.Mission) {
 		return a, fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
 	}
 	return a, nil
@@ -402,7 +402,7 @@ func (e *MapEditor) decodePublishMod(raw json.RawMessage) (modPublish, error) {
 	if err != nil {
 		return a, err
 	}
-	if q, ok := e.modPending(); a.Confirmed && (!ok || q.key != "publish-save" && q.key != "publish-replace") {
+	if a.Confirmed && !e.confirmedFor("publish_mod", "", "", "") {
 		return a, fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
 	}
 	if a.Confirmed && a.Output != "" {

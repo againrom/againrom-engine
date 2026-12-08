@@ -131,6 +131,21 @@ func modFieldValue(f InspectionField) string {
 	return fieldInput(f)
 }
 
+// fieldStates are fields through fieldState, the one encoder of the MCP
+// reads, with choices cut unless verbose and the count cut by field key.
+func (e *MapEditor) fieldStates(fields []InspectionField, verbose bool) ([]windowFieldState, map[string]int) {
+	out := []windowFieldState{}
+	omitted := map[string]int{}
+	for _, f := range fields {
+		s := e.fieldState(f, f.Key, modFieldValue(f), true)
+		if n := cutChoices(&s.Choices, verbose); n > 0 {
+			omitted[f.Key] = n
+		}
+		out = append(out, s)
+	}
+	return out, omitted
+}
+
 func (e *MapEditor) readModFields(raw json.RawMessage) (any, error) {
 	a, err := decodeArgs[struct {
 		Scope   string
@@ -143,15 +158,7 @@ func (e *MapEditor) readModFields(raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	fields := []windowFieldState{}
-	omitted := map[string]int{}
-	for _, f := range v.fields {
-		s := e.fieldState(f, f.Key, modFieldValue(f), true)
-		if n := cutChoices(&s.Choices, a.Verbose); n > 0 {
-			omitted[f.Key] = n
-		}
-		fields = append(fields, s)
-	}
+	fields, omitted := e.fieldStates(v.fields, a.Verbose)
 	out := map[string]any{"scope": a.Scope, "fields": fields}
 	if len(v.buttons) > 0 {
 		out["buttons"] = v.buttons
@@ -206,6 +213,36 @@ func (e *MapEditor) modAsks(scope string) map[string]any {
 	return out
 }
 
+// modAnswer is the question keys a tool answers (none: the key the call
+// names) and whether it names the mission asked about.
+type modAnswer struct {
+	keys    []string
+	mission bool
+}
+
+var modAnswers = map[string]modAnswer{
+	"set_mod_field":  {},
+	"remove_mission": {keys: []string{"remove"}, mission: true},
+	"publish_mod":    {keys: []string{"publish-save", "publish-replace"}},
+}
+
+// confirmedFor reports that W asks a question tool answers; the leave
+// question is answered in the package scope only.
+func (e *MapEditor) confirmedFor(tool, scope, key, mission string) bool {
+	q, ok := e.modPending()
+	if !ok {
+		return false
+	}
+	a := modAnswers[tool]
+	if a.keys == nil && key != q.key || a.keys != nil && !slices.Contains(a.keys, q.key) {
+		return false
+	}
+	if a.mission && e.modConfirmMission != mission {
+		return false
+	}
+	return e.modConfirm != "" || scope == "package"
+}
+
 func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 	a, err := decodeArgs[mapField](raw, editorCommandArgs("set_mod_field"))
 	if err != nil {
@@ -216,7 +253,7 @@ func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 		return a, err
 	}
 	answer := a.Value == "confirmed"
-	if q, ok := e.modPending(); ok && answer && a.Key == q.key && (e.modConfirm != "" || a.Scope == "package") {
+	if answer && e.confirmedFor("set_mod_field", a.Scope, a.Key, "") {
 		return a, nil
 	}
 	noQuestion := fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
@@ -242,9 +279,10 @@ func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 // admitModField is the one check of a value an MCP call gives field f of W,
 // keyed key on scope, for set_mod_field and write_<page>: a line takes no
 // value, an action answered confirmed has no question to answer, the folder
-// window's action needs a person, a file pick needs a path, and a choice is
-// given by its number or label (modChoiceValue). It answers the value the
-// page takes.
+// window's action needs a person, and a choice is given by its number or
+// label (modChoiceValue). An empty value in a file pick goes to the page as
+// the window gives it: the page clears the picture or refuses in its words.
+// It answers the value the page takes.
 func (e *MapEditor) admitModField(f InspectionField, scope, key, value string) (string, error) {
 	switch {
 	case f.ReadOnly:
@@ -253,8 +291,6 @@ func (e *MapEditor) admitModField(f InspectionField, scope, key, value string) (
 		return value, fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
 	case f.Action && f.Of != "" && f.Key == f.Of+modChoose:
 		return value, fmt.Errorf("%q asks the system folder window, which needs a person; set %q to the folder's path instead", key, f.Of)
-	case len(f.Pick) > 0 && strings.TrimSpace(value) == "":
-		return value, fmt.Errorf("%q takes a file of the computer (*.%s): value is its path", key, strings.Join(f.Pick, ", *."))
 	case fieldKind(f) == "choice":
 		return e.modChoiceValue(f, value)
 	}

@@ -188,7 +188,7 @@ func TestEditorFacingPadKeepsSavedBytesAndCommandChoices(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			fields := read.(map[string]any)["fields"].([]InspectionField)
+			fields := read.(map[string]any)["fields"].([]windowFieldState)
 			if len(fields[0].Choices) != 9 {
 				t.Fatal("command lost choices")
 			}

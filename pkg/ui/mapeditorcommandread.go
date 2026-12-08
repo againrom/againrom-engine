@@ -159,7 +159,8 @@ func (e *MapEditor) readUnitSettings(raw json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"unit": a.Index, "fields": e.plainFields(fields)}, nil
+	states, _ := e.fieldStates(fields, true)
+	return map[string]any{"unit": a.Index, "fields": states}, nil
 }
 
 // plainRecord is r with its text as UTF-8 and without its picture.
@@ -176,25 +177,6 @@ func (e *MapEditor) plainRecord(r InspectionRecord) InspectionRecord {
 		r.Lines[i].Text = e.mcpDisplay(r.Lines[i].Text)
 	}
 	return r
-}
-
-// plainFields are fields with their text as UTF-8 and without their icons.
-func (e *MapEditor) plainFields(fields []InspectionField) []InspectionField {
-	fields = append([]InspectionField(nil), fields...)
-	for i := range fields {
-		fields[i].Icons = nil
-		fields[i].Label = e.mcpDisplay(fields[i].Label)
-		fields[i].Meaning = e.mcpDisplay(fields[i].Meaning)
-		fields[i].Section = e.mcpDisplay(fields[i].Section)
-		fields[i].Group = e.mcpDisplay(fields[i].Group)
-		fields[i].Inherited = e.mcpDisplay(fields[i].Inherited)
-		fields[i].Lines = append([]InspectionLine(nil), fields[i].Lines...)
-		for j := range fields[i].Lines {
-			fields[i].Lines[j].Text = e.mcpDisplay(fields[i].Lines[j].Text)
-		}
-		fields[i].Choices = e.plainChoices(fields[i].Choices)
-	}
-	return fields
 }
 
 func (e *MapEditor) plainChoices(choices []InspectionChoice) []InspectionChoice {
@@ -224,21 +206,13 @@ func (e *MapEditor) readRecord(raw json.RawMessage) (any, error) {
 	}
 	var fields []InspectionField
 	if e.editable() {
-		fields = e.plainFields(e.doc.Edits.Fields(a.Kind, a.Index))
+		fields = e.doc.Edits.Fields(a.Kind, a.Index)
 	}
 	if r.Kind.Addressed() {
 		fields = append(fields, InspectionField{Key: "script_id", Label: "Script ID", Value: int64(r.ScriptID), ReadOnly: true})
 	}
-	out := map[string]any{"record": e.plainRecord(r), "fields": fields}
-	if a.Verbose || !ownResult("record") {
-		return out, nil
-	}
-	omitted := []map[string]any{}
-	for i := range fields {
-		if n := cutChoices(&fields[i].Choices, false); n > 0 {
-			omitted = append(omitted, map[string]any{"key": fields[i].Key, "choices": n})
-		}
-	}
+	states, omitted := e.fieldStates(fields, a.Verbose || !ownResult("record"))
+	out := map[string]any{"record": e.plainRecord(r), "fields": states}
 	if len(omitted) > 0 {
 		out["choices_omitted"] = omitted
 	}
@@ -505,5 +479,6 @@ func (e *MapEditor) readMapFields(raw json.RawMessage) (any, error) {
 	if !ok {
 		return nil, fmt.Errorf("this map has no property fields")
 	}
-	return e.plainFields(host.WorkspaceFields(a.Scope)), nil
+	states, _ := e.fieldStates(host.WorkspaceFields(a.Scope), true)
+	return states, nil
 }

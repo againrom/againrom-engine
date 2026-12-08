@@ -574,14 +574,14 @@ func (e *MapEditor) mcpState() map[string]any {
 	for i := range report {
 		report[i].Text = e.mcpDisplay(report[i].Text)
 	}
-	fields = e.plainFields(fields)
+	fieldList, _ := e.fieldStates(fields, true)
 	state := map[string]any{
 		"status": e.mcpDisplay(e.StatusLine()), "message": e.Message(),
 		"panel": e.mcpLines(e.PanelLines()), "popup": e.mcpLines(e.PopupLines()),
 		"prompt": e.mcpLines(e.PromptNotes()), "prompt_open": e.prompt.modal(), "prompt_text": e.prompt.path,
 		"report": report, "report_open": reportOpen, "groups": e.mcpLines(e.GroupsText()), "tree": e.mcpLines(e.TreeLines()),
 		"dropdown": e.mcpLines(e.DropdownChoices()), "catalog_open": e.catalog, "mode": e.helpScreen(),
-		"selection": e.SelectedRecords(), "selected": e.Selected(), "object_fields": fields,
+		"selection": e.SelectedRecords(), "selected": e.Selected(), "object_fields": fieldList,
 		"dirty": e.Dirty(), "path": path, "help": e.mcpLines(e.allHelpLines()),
 		"mode_help": e.mcpLines(e.helpLines()), "last_call": e.mcp.last, "window": e.window,
 		"saved": e.mcp.saved, "report_note": e.mcpDisplay(e.report.note), "report_asks": e.report.confirm != nil,

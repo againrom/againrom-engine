@@ -6,6 +6,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -80,14 +81,18 @@ func TestMapEditorMCPVictoryTriggerNamesTheUnitAddRecordReports(t *testing.T) {
 	}
 	var read struct {
 		Record struct{ ScriptID int }
-		Fields []ui.InspectionField
+		Fields []struct {
+			Key     string
+			Value   string
+			Enabled bool
+		}
 	}
 	if err := json.Unmarshal([]byte(must("record", map[string]any{"kind": "Unit", "index": 1}).Content[0].Text), &read); err != nil || read.Record.ScriptID != int(id) {
 		t.Fatalf("record gives script id %d, add_record %v: %v", read.Record.ScriptID, id, err)
 	}
 	readonly := false
 	for _, f := range read.Fields {
-		readonly = readonly || f.Key == "script_id" && f.ReadOnly && f.Value == int64(id)
+		readonly = readonly || f.Key == "script_id" && !f.Enabled && f.Value == strconv.Itoa(int(id))
 	}
 	if !readonly {
 		t.Fatal("record does not expose the script ID as a read-only field")
