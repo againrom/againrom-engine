@@ -48,18 +48,12 @@ func (s *mapInspectionEdits) copyModMaps(w *editorWorkspaceState, value string) 
 	if err != nil {
 		return fmt.Errorf(x.word("editor.mod.err.folder"), folder, err)
 	}
-	files, err := tree.Files()
+	other, err := x.describedMod(entry.Dir, entry, tree, x.pageLanguage())
 	if err != nil {
-		return fmt.Errorf(x.word("editor.mod.err.folder"), folder, err)
+		return err
 	}
-	var data mod.MissionData
-	if b, err := tree.ReadFile(mod.MissionsFile); err == nil {
-		none := func(string) (string, bool) { return "", false }
-		if data, err = mod.ParseMissions(entry.Folder, mod.MissionsFile, b, none, x.pageLanguage()); err != nil {
-			return fmt.Errorf(x.word("editor.mod.err.folder"), folder, err)
-		}
-	}
-	list := mod.MapList(files, entry.Folder, data)
+	files := other.files
+	list := mod.MapList(files, other.id, other.missions)
 	var picked []sourceModMap
 	for _, name := range names {
 		at := slices.IndexFunc(list, func(e mod.MapEntry) bool {

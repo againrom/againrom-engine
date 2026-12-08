@@ -23,6 +23,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor's MCP server replaces a text over a map's messages, trigger texts and dialogues and the mod's strings (with a dry run), renumbers a mod mission and lists the differences of two mods.
 - [BASE] A mod mission row names who plays it in one field, `party`: "main", "hero" (the main hero alone), one character key ("npc22") or a list of keys; the older `guest = N` still loads, and the map editor and its MCP tools now write `party` only.
 - [BASE] The map editor's speaker pick and Make speaker now bind a clicked unit that has no script number of its own, or shares one: the unit gets a free number and its own record in one undo step. On a map outside a writable mod the pick says that the map must belong to a mod you can write.
+- [BASE] The map editor's copy_mod_maps tool reads the other mod as diff_mods does: a mission row naming a text key reads it through that mod's strings, and a number-named map with no row replaces that mission by its file name.
 
 ## 0.168.0
 

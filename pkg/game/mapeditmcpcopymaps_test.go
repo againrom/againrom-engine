@@ -258,6 +258,42 @@ func TestCopyModMapsAddsAMapWithItsTexts(t *testing.T) {
 	}
 }
 
+func TestCopyModMapsReadsTheOtherModAsDiffModsDoes(t *testing.T) {
+	for name, c := range map[string]struct {
+		rows, strings, file string
+		number              int
+	}{
+		"text key":  {"[[mission]]\nkind='replace'\nkey='ford'\nnumber=30\nmap='maps/ford.alm'\ntitle='ford.title'\n", "\"ford.title\"='Ford'\n", "maps/ford.alm", 30},
+		"file name": {"", "", "maps/30.alm", 30},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, e, spare, dir := makeMapEditor(t, "")
+			e.Layout(1920, 1080)
+			raw := spare.model.Bytes()
+			f.x.archives.Containers.Overlay("scenario/30.alm", func() ([]byte, error) { return raw, nil })
+			f.x.missionHeld = nil
+			other := writeNamedEditorMod(t, t.TempDir(), "other", c.rows)
+			if c.strings != "" {
+				writeTestPlayInput(t, filepath.Join(other, "text/en/strings.toml"), []byte(c.strings))
+			}
+			writeTestPlayInput(t, filepath.Join(other, filepath.FromSlash(c.file)), raw)
+			_, must := editorMCP(t, e)
+			report := commandReport(t, must("copy_mod_maps", map[string]any{"from_mod": other, "to_mod": "ambush", "maps": []string{c.file}}))
+			missions, _ := report["missions"].([]any)
+			if len(missions) != 1 {
+				t.Fatalf("copy_mod_maps added %v", report)
+			}
+			added, _ := missions[0].(map[string]any)["map"].(string)
+			_ = e.Key("escape")
+			saveMod(t, e)
+			d := reopened(t, f, dir)
+			if row, ok := rowOf(d, added); !ok || row.Kind != "replace" || row.Number != c.number {
+				t.Fatalf("the row of %s is %+v", added, row)
+			}
+		})
+	}
+}
+
 // A dry call answers each record's cell and the triggers that would come
 // and changes nothing.
 func TestCopyBetweenMapsDryRunChangesNothing(t *testing.T) {
