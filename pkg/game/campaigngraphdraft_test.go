@@ -148,7 +148,7 @@ func TestGraphDraftMoveLooseGuest(t *testing.T) {
 		t.Fatal("11.almx did not move to 11")
 	}
 	m := s.workspace.Project.Missions[i]
-	if !m.Campaign() || len(m.Party) != 1 || m.Party[0].Character != "npc22" {
+	if !m.Campaign() || !m.MainParty || len(m.Party) != 0 {
 		t.Fatalf("moved guest: %+v", m)
 	}
 }

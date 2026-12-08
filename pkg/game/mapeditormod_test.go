@@ -207,6 +207,10 @@ func TestEditorModMissionOrderAndHistorySurviveMapSwitches(t *testing.T) {
 	if first == s || e.OpenMapCount() != 2 || first.workspace.Project.Selected != 0 {
 		t.Fatal("the first mission did not open beside the second")
 	}
+	// A new row plays the main party; a companion's row takes gold.
+	if _, err := first.SetWorkspaceField("package", "landing", "0"); err != nil {
+		t.Fatal(err)
+	}
 	if err := workspaceField(e, "package", 8, "73"); err != nil {
 		t.Fatal(err)
 	}
@@ -314,14 +318,25 @@ func TestEditorMissionPageEditsClassAndSexAndShowsCarryAndOff(t *testing.T) {
 	}
 }
 
-// A new guest mission joins its companion at the next town: the page shows
-// that carry line, and its class and sex choices name no word.
+// A new guest mission plays the main party and shows no carry line; with one
+// companion chosen it joins him at the next town: the page shows that carry
+// line, and its class and sex choices name no word.
 func TestEditorNewGuestMissionShowsItsCarryLine(t *testing.T) {
 	_, e := workspaceFixture(t)
 	if err := workspaceField(e, "package", 0, filepath.Join(t.TempDir(), "authored-map")); err != nil {
 		t.Fatal(err)
 	}
-	fields := heroFields(e.Document().Edits.(*mapInspectionEdits))
+	s := e.Document().Edits.(*mapInspectionEdits)
+	if landing, _ := missionPageField(t, s, "landing"); landing.Value != 2 || !s.workspace.Package.MainParty {
+		t.Fatalf("the new guest mission lands %+v", landing)
+	}
+	if _, carried := heroFields(s)["carry"]; carried {
+		t.Fatal("the main party shows a carry line")
+	}
+	if _, err := s.SetWorkspaceField("package", "landing", "0"); err != nil {
+		t.Fatal(err)
+	}
+	fields := heroFields(s)
 	if c := fields["carry"]; !c.ReadOnly || c.TextValue != "in town 30" || fields["class"].Value != 0 || fields["sex"].Value != 0 {
 		t.Fatalf("new guest mission fields %+v", fields)
 	}

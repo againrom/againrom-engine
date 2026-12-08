@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
@@ -789,32 +790,14 @@ func (f *FrontEnd) restoreOriginal(saved []byte, guest *guestMission) (open ui.M
 			err = fmt.Errorf("%w (base %s: %s)", err, f.Base().ID(), note)
 		}
 	}()
-	// A town file in the second game's records carries the engine's own
-	// document, which the LOAD reads (DIV-4304).
-	if saved, err = sav.EngineDocument(saved); err != nil {
-		return nil, false, nil, err
-	}
-	saved = repairLoadedEquipmentRows(saved)
-	if err := validateOriginalGame(saved, f.Base().Profile.GameOf()); err != nil {
-		return nil, false, nil, err
-	}
-	var skills sim.Rules
-	if f.Table != nil {
-		skills = f.Table.Rules
-	}
-	src, err := decodeOriginalSource(saved, f.modContext(), skills, f.Campaign.Value())
+	src, err := f.originalSourceOf(saved)
 	if err != nil {
 		return nil, false, nil, err
 	}
 	if guest != nil {
-		// The records of the won links wait above the town's own list.
-		guest = guest.clone()
-		tail := guest
-		for tail.previous != nil {
-			tail = tail.previous
-		}
-		tail.previous = src.guest
-		src.guest = guest
+		// The records of the won links wait above the town's own list, each
+		// replacing the town's record of his key.
+		src.guest = guest.over(src.guest)
 	}
 	selectedMarkers, err := f.campaign().selectedMarkers(f, src)
 	if err != nil {
@@ -832,6 +815,54 @@ func (f *FrontEnd) restoreOriginal(saved []byte, guest *guestMission) (open ui.M
 	}
 	open, town, err = f.restoreOriginalMission(src, in, selectedMarkers)
 	return open, town, nil, err
+}
+
+// originalSourceOf is saved decoded as the LOAD reads it.
+func (f *FrontEnd) originalSourceOf(saved []byte) (*originalSource, error) {
+	// A town file in the second game's records carries the engine's own
+	// document, which the LOAD reads (DIV-4304).
+	saved, err := sav.EngineDocument(saved)
+	if err != nil {
+		return nil, err
+	}
+	saved = repairLoadedEquipmentRows(saved)
+	if err := validateOriginalGame(saved, f.Base().Profile.GameOf()); err != nil {
+		return nil, err
+	}
+	var skills sim.Rules
+	if f.Table != nil {
+		skills = f.Table.Rules
+	}
+	return decodeOriginalSource(saved, f.modContext(), skills, f.Campaign.Value())
+}
+
+// waitingRegistry is the party (each under his newest record) and records of stash.
+func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission) (ref, waiting []mapload.PartyMember, err error) {
+	src, err := f.originalSourceOf(stash)
+	if err != nil {
+		return nil, nil, err
+	}
+	var draft CampaignSession
+	if _, _, err := draft.restoreOriginalTown(src, f.originalInstall(), f.Campaign.Value()); err != nil {
+		return nil, nil, err
+	}
+	records := src.guest
+	if won != nil {
+		records = won.over(records)
+	}
+	ref = draft.Carried
+	for i, p := range ref {
+		if r, ok := records.waitingRecord(registryKey(p)); ok {
+			ref[i] = rejoined(r, p)
+		}
+	}
+	for _, r := range records.waiting() {
+		key := registryKey(r)
+		if !slices.ContainsFunc(ref, func(p mapload.PartyMember) bool { return registryKey(p) == key }) {
+			waiting = append(waiting, r)
+		}
+	}
+	return ref, waiting, nil
 }
 
 // originalCampaignDecode is what an original SAV says about the campaign: the

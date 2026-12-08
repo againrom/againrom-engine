@@ -105,7 +105,7 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 		if party != nil {
 			own := *pkg
 			defer func() { *pkg = own }()
-			pkg.Party, pkg.After = party, s.testPlayFirstLink(pkg.After)
+			pkg.Party, pkg.MainParty, pkg.After = party, false, s.testPlayFirstLink(pkg.After)
 			pkg.Class, pkg.Sex = heroWords(hero)
 		}
 	}
@@ -114,7 +114,7 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 		return "", wordErr("editor.err.tp.prefix", err)
 	}
 	if pkg == nil && party != nil {
-		m.Party, m.Guest, m.Chapter, m.Carry = party, 0, 0, ""
+		m.Party, m.MainParty, m.Guest, m.Chapter, m.Carry = party, false, 0, 0, ""
 		m.Class, m.Sex = heroWords(hero)
 	}
 	var plan *missionPackagePlan
@@ -572,7 +572,7 @@ func (s *mapInspectionEdits) looseTestRow(w *editorWorkspaceState, party []mod.G
 		return mod.Mission{}, err
 	}
 	if party != nil {
-		row.Party, row.After = party, s.testPlayFirstLink(row.After)
+		row.Party, row.MainParty, row.After = party, false, s.testPlayFirstLink(row.After)
 		row.Class, row.Sex = heroWords(hero)
 	}
 	return row, nil
@@ -587,7 +587,7 @@ func (s *mapInspectionEdits) partyTestRow(w *editorWorkspaceState, own mod.Missi
 	if row.Key == "" {
 		row.File, row.Key = mod.MissionsFile, "testplay"
 	}
-	row.Party, row.After = party, s.testPlayFirstLink(row.After)
+	row.Party, row.MainParty, row.After = party, false, s.testPlayFirstLink(row.After)
 	row.Class, row.Sex = heroWords(hero)
 	row.MapBytes, row.TextFiles = own.MapBytes, own.TextFiles
 	return row, nil

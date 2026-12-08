@@ -1,7 +1,6 @@
 package game
 
 import (
-	"maps"
 	"slices"
 	"sort"
 
@@ -12,66 +11,72 @@ import (
 	"againrom/pkg/vfs"
 )
 
+// joinCatalog is the one companion catalog: who the campaign hands to the
+// party and where (joins).
 type joinCatalog []base.PartyIdentity
 
-// campaignCompanion is one character the campaign hands to the party and
-// where it meets him: the chapter whose town grants him (Town), or the
-// mission whose map hands him over (Map).
-type campaignCompanion struct{ NPC, Town, Map int }
-
-// at is the mission number the meeting stands at, for ordering.
-func (p campaignCompanion) at() int { return max(p.Town, p.Map) }
-
-// campaignCompanions are the characters campaign c hands to the party, read
-// as data: every AddHero of its towns, then every Hero placement a map of
-// its missions hands to the party (mapload.MapHandovers), in order of where
-// the campaign meets them, a town before the map of its own chapter.
-func campaignCompanions(c Campaign, src *vfs.FS, t *mapload.Table) []campaignCompanion {
-	var out []campaignCompanion
-	for _, chapter := range slices.Sorted(maps.Keys(c.Chapters)) {
-		for _, id := range c.Chapters[chapter].AddHero {
-			out = append(out, campaignCompanion{NPC: id, Town: chapter})
+// mapHandovers are the catalog rows of every Hero placement a map of campaign
+// c's missions hands to the party (mapload.MapHandovers), each at its
+// mission's number. Only a reader of where a companion is met passes them to
+// joins: the game joins these companions through the map's own script.
+func mapHandovers(c Campaign, src *vfs.FS, t *mapload.Table) []base.PartyIdentity {
+	if src == nil {
+		return nil
+	}
+	var out []base.PartyIdentity
+	for _, n := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(c.Main, c.Side, c.Offered)))) {
+		address, ok := MissionMap(n)
+		if !ok {
+			continue
+		}
+		b, err := src.ReadFile(address)
+		if err != nil {
+			continue
+		}
+		m, err := alm.Open(b)
+		if err != nil {
+			continue
+		}
+		for _, id := range mapload.MapHandovers(m, t) {
+			out = append(out, base.PartyIdentity{Identity: id, Chapter: n, Trigger: base.JoinMap})
 		}
 	}
-	if src != nil {
-		numbers := slices.Compact(slices.Sorted(slices.Values(slices.Concat(c.Main, c.Side, c.Offered))))
-		for _, n := range numbers {
-			address, ok := MissionMap(n)
-			if !ok {
-				continue
-			}
-			b, err := src.ReadFile(address)
-			if err != nil {
-				continue
-			}
-			m, err := alm.Open(b)
-			if err != nil {
-				continue
-			}
-			for _, id := range mapload.MapHandovers(m, t) {
-				out = append(out, campaignCompanion{NPC: id, Map: n})
-			}
-		}
-	}
-	slices.SortStableFunc(out, func(a, b campaignCompanion) int {
-		if a.at() != b.at() {
-			return a.at() - b.at()
-		}
-		return b.Town - a.Town
-	})
 	return out
 }
 
-// companionMeeting is the first place of met where the campaign meets
-// companion npc from the town of chapter from on: that town or a later one
-// that grants him, or a map from mission from on that hands him over.
-func companionMeeting(met []campaignCompanion, npc, from int) (campaignCompanion, bool) {
-	for _, p := range met {
-		if p.NPC == npc && p.at() >= from {
-			return p, true
+// meeting is the row of c where the campaign first meets companion npc from
+// the town of chapter from on: that town or a later one that grants him, as
+// the game's join holds that grant, or a map from mission from on that hands
+// him over; a town before the map of its own number. A profile row, which
+// names no chapter, meets him wherever the campaign stands.
+func (c joinCatalog) meeting(npc, from int) (joinMeeting, bool) {
+	var best base.PartyIdentity
+	found, bestAt := false, 0
+	for _, r := range c {
+		at := r.Chapter
+		if at == 0 {
+			at = from
+		}
+		if r.Identity != npc || at < from {
+			continue
+		}
+		if !found || at < bestAt || at == bestAt && best.Trigger == base.JoinMap && r.Trigger != base.JoinMap {
+			best, bestAt, found = r, at, true
 		}
 	}
-	return campaignCompanion{}, false
+	return joinMeeting{Trigger: best.Trigger, Chapter: best.Chapter, Talker: best.TalkNPC}, found
+}
+
+// joinMeeting is where a catalog row meets a companion: its trigger, its
+// chapter or map number (0 for a profile row) and, for a talk, the speaker.
+type joinMeeting struct {
+	Trigger         base.JoinTrigger
+	Chapter, Talker int
+}
+
+// holds reports that the catalog names companion npc anywhere.
+func (c joinCatalog) holds(npc int) bool {
+	return slices.ContainsFunc(c, func(r base.PartyIdentity) bool { return r.Identity == npc })
 }
 
 // addChapterCompanions grants the companions a chapter's town hands out.
@@ -82,8 +87,12 @@ func (f *FrontEnd) addChapterCompanions(chapter int) {
 	f.CampaignSession.addChapterCompanions(f.townInstall(), chapter)
 }
 
-// joins layers the campaign's grants and mod talk conditions over profile rows.
-func (in townInstall) joins() joinCatalog {
+// joins is the companion catalog's one builder: the edition's profile rows,
+// every chapter's AddHero grant, the mods' talk joins in place of the grant
+// each holds, then handed, the map handovers a reader of where a companion is
+// met passes (mapHandovers). The game's joins, the mod load check and the
+// editor's join line read it.
+func (in townInstall) joins(handed ...base.PartyIdentity) joinCatalog {
 	rows := append(joinCatalog(nil), tableEdition(in.table).JoinRows()...)
 	chapters := make([]int, 0, len(in.campaign.Chapters))
 	for chapter := range in.campaign.Chapters {
@@ -104,7 +113,7 @@ func (in townInstall) joins() joinCatalog {
 				Trigger: base.JoinTalkOpen, TalkNPC: j.Talk, Building: j.Building, TownGrant: true})
 		}
 	}
-	return rows
+	return append(rows, handed...)
 }
 
 // byServerID maps the server id of each Humans row a companion is built from
@@ -148,11 +157,8 @@ func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) boo
 	if len(s.Carried) == 0 {
 		return false
 	}
-	var member mapload.PartyMember
-	var ok bool
-	if row.TownGrant {
-		member, ok = s.Town.takeGuestJoining(row.Identity)
-	}
+	// One person per key: a companion the registry holds joins as his record.
+	member, ok := s.Town.takeGuestJoining(row.Identity)
 	if !ok {
 		name := ""
 		if !row.TownGrant {
@@ -168,6 +174,30 @@ func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) boo
 	}
 	s.Carried = mapload.OwnParty(append(s.Carried, member))
 	return true
+}
+
+// rejoinWaiting gives each member of the party whose record waits that
+// record, and ends it: he played a mission away from the party, which waited
+// as it stood, and comes back as he ended it, in his own place.
+func (s *CampaignSession) rejoinWaiting(in townInstall) {
+	if s == nil || s.Town == nil {
+		return
+	}
+	back := false
+	for i, p := range s.Carried {
+		record, ok := s.Town.takeWaiting(registryKey(p))
+		if !ok {
+			continue
+		}
+		s.Carried[i], back = rejoined(record, p), true
+	}
+	s.settleCompanionArrival(in, back)
+}
+
+// rejoined is record in party member p's place.
+func rejoined(record, p mapload.PartyMember) mapload.PartyMember {
+	record.ID, record.StartingHero, record.PlayerCharacter = p.ID, p.StartingHero, p.PlayerCharacter
+	return record
 }
 
 func (s *CampaignSession) addChapterCompanions(in townInstall, chapter int) {

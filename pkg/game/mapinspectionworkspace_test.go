@@ -241,7 +241,7 @@ func TestMapEditorWorkspaceCreatesSavesAndReopensBothRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := loadWorkspaceMod(t, f.root, folder)
-	if m.Kind != mod.MissionGuest || m.Number != 21 || m.After != 20 || m.Guest != 22 || m.Chapter != 30 || e.Dirty() {
+	if m.Kind != mod.MissionGuest || m.Number != 21 || m.After != 20 || !m.MainParty || m.Guest != 0 || e.Dirty() {
 		t.Fatalf("guest declaration %+v; dirty %v", m, e.Dirty())
 	}
 	if !bytes.Equal(m.MapBytes, e.Document().SourceBytes) {

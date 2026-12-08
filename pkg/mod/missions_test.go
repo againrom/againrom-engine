@@ -68,7 +68,7 @@ func TestParseMissionsRefusalsNameFileAndLine(t *testing.T) {
 		{"absolute path", strings.Replace(goodMission, `"mission/{lang}/map.alm"`, `"/map.alm"`, 1), `data/missions.toml:5: map "/map.alm" is not a path inside the mod folder`},
 		{"text key", strings.Replace(goodMission, `title    = "t"`, `title    = "x"`, 1), `data/missions.toml:7: title names text key "x"`},
 		{"carry", strings.Replace(goodMission, `"join"`, `"gold"`, 1), `data/missions.toml:13: carry is "gold"; only "join" is supported`},
-		{"missing guest", strings.Replace(goodMission, "guest    = 22\n", "", 1), "data/missions.toml:2: [[mission]] has no guest"},
+		{"chapter without guest", strings.Replace(goodMission, "guest    = 22\n", "", 1), "data/missions.toml:10: chapter belongs to a guest party; a row without party plays the main party"},
 		{"after itself", strings.Replace(goodMission, "after    = 20", "after    = 25", 1), "data/missions.toml:2: mission 25 cannot play after itself"},
 		{"duplicate key", goodMission + strings.Replace(strings.Replace(goodMission, "25", "26", 1), "20", "21", 1), `data/missions.toml:15: mission key "prologue" is already used at line 2`},
 		{"duplicate number", goodMission + strings.Replace(strings.Replace(goodMission, "prologue", "b", 1), "20", "21", 1), "data/missions.toml:15: mission number 25 is already used at line 2"},

@@ -592,7 +592,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 		if m.Report != "" && !have["map"] {
 			return MissionData{}, bad(m.ReportLine, "report names a dialogue of the mission's map folder; the row names no map")
 		}
-		need := []string{"key", "number", "map", "after", "guest"}
+		need := []string{"key", "number", "map", "after"}
 		if m.Campaign() {
 			need = need[:3]
 			if m.Kind == MissionCampaign {
@@ -619,7 +619,6 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				return MissionData{}, bad(t.line, "gold belongs to a guest mission party")
 			}
 		} else if have["party"] {
-			need = need[:4]
 			for _, p := range t.pairs {
 				if m.MainParty && (slices.Contains(guestFormOnly, p.key) || p.key == "gold") {
 					return MissionData{}, bad(p.line, "%s belongs to a guest party; party = main plays the main party with its own purse", p.key)
@@ -629,15 +628,20 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 				}
 			}
 			m.Carry = ""
+		} else if !have["guest"] {
+			// A row after a win that names no player plays the main party.
+			for _, p := range t.pairs {
+				if slices.Contains(guestFormOnly, p.key) || p.key == "gold" {
+					return MissionData{}, bad(p.line, "%s belongs to a guest party; a row without party plays the main party with its own purse", p.key)
+				}
+			}
+			m.MainParty, m.Carry = true, ""
 		}
 		if !m.Campaign() && (m.AutoGetMission != nil || m.Payment != nil) {
 			return MissionData{}, bad(t.line, "AutoGetMission and Payment require kind = campaign or replace")
 		}
 		for _, k := range need {
 			if !have[k] {
-				if k == "guest" {
-					return MissionData{}, bad(t.line, "[[mission]] has no guest (or party)")
-				}
 				return MissionData{}, bad(t.line, "[[mission]] has no %s", k)
 			}
 		}

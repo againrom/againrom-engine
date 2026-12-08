@@ -282,6 +282,10 @@ func TestMapEditorCommandEditsMatchTheWindowRoutes(t *testing.T) {
 		if err := workspaceField(e, "package", 0, filepath.Join(dir, "authored-map")); err != nil {
 			t.Fatal(err)
 		}
+		// A new row plays the main party; a companion's row takes gold.
+		if _, err := e.Document().Edits.(*mapInspectionEdits).SetWorkspaceField("package", "landing", "0"); err != nil {
+			t.Fatal(err)
+		}
 		_ = e.Key("escape")
 		return e
 	}

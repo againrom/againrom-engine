@@ -72,8 +72,9 @@ func (p *editorPackageSpec) swapRoute() {
 }
 
 // defaultGuestRoute gives a package that has no guest route the installed
-// campaign's own guest mission: its number, the won mission it follows, its
-// companion and its town. A guest row needs After of 1 or more to be written.
+// campaign's own guest mission: its number and the won mission it follows,
+// played by the main party. A guest row needs After of 1 or more to be
+// written.
 func (s *mapInspectionEdits) defaultGuestRoute(p *editorPackageSpec) {
 	x := s.inspector
 	if x.archives == nil || x.archives.Containers == nil {
@@ -81,8 +82,8 @@ func (s *mapInspectionEdits) defaultGuestRoute(p *editorPackageSpec) {
 	}
 	if c, err := x.loadCampaign(); err == nil {
 		if m, err := testPlayGuest(c, x.archives.Containers); err == nil {
-			p.Number = m.Number
-			p.After, p.Guest, p.Chapter = m.After, m.Guest, m.Chapter
+			p.Number, p.After = m.Number, m.After
+			p.MainParty, p.Guest, p.Chapter, p.Party = true, 0, 0, nil
 		}
 	}
 }

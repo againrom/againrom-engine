@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/base"
+	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
@@ -62,7 +64,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		case "guest":
 			met := x.campaignCompanions()
 			for _, choice := range x.npcChoices(65535, s.row().heroRoles) {
-				if slices.ContainsFunc(met, func(c campaignCompanion) bool { return int64(c.NPC) == choice.Value }) {
+				if choice.Value > 0 && choice.Value <= 65535 && met.holds(int(choice.Value)) {
 					f.Choices = append(f.Choices, choice)
 				}
 			}
@@ -449,12 +451,13 @@ func (s *mapInspectionEdits) modDestination(w *editorWorkspaceState) (int, bool)
 type companionKeep struct {
 	table    *mapload.Table
 	archives *Archives
-	met      []campaignCompanion
+	met      joinCatalog
 }
 
-// campaignCompanions is the campaign's companion list (campaignCompanions),
-// read again only when the table or the archives change.
-func (x *MapInspector) campaignCompanions() []campaignCompanion {
+// campaignCompanions is the companion catalog the game joins by (joins),
+// over the open mod's table, with the campaign's map handovers; read again
+// only when the table or the archives change.
+func (x *MapInspector) campaignCompanions() joinCatalog {
 	if x.archives == nil || x.archives.Containers == nil {
 		return nil
 	}
@@ -464,21 +467,29 @@ func (x *MapInspector) campaignCompanions() []campaignCompanion {
 		if err != nil {
 			return nil
 		}
-		*k = companionKeep{table: x.table, archives: x.archives, met: campaignCompanions(c, x.archives.Containers, x.table)}
+		met := newTownInstall(x.table, data.BodyList{}, c, nil).joins(mapHandovers(c, x.archives.Containers, x.table)...)
+		*k = companionKeep{table: x.table, archives: x.archives, met: met}
 	}
 	return k.met
 }
 
 // joinPlace is the read-only line of where companion npc's record joins
-// after the selected mission: the first town that grants him or map that
-// hands him over from the town the mission returns to, or nowhere.
+// after the selected mission, as the game joins him: the first town that
+// grants him, at its tavern talk when a mod holds the grant for one, or map
+// that hands him over, from the town the mission returns to; or nowhere.
 func (s *mapInspectionEdits) joinPlace(npc int) string {
 	x := s.inspector
 	if from, ok := s.modDestination(s.workspace); ok {
-		if p, ok := companionMeeting(x.campaignCompanions(), npc, from); ok && p.Town != 0 {
-			return fmt.Sprintf(x.word("editor.mod.joinstown"), p.Town)
-		} else if ok {
-			return fmt.Sprintf(x.word("editor.mod.joinsmap"), p.Map)
+		if p, ok := x.campaignCompanions().meeting(npc, from); ok {
+			switch {
+			case p.Trigger == base.JoinMap:
+				return fmt.Sprintf(x.word("editor.mod.joinsmap"), p.Chapter)
+			case p.Trigger == base.JoinTalkOpen:
+				return fmt.Sprintf(x.word("editor.mod.joinstalk"), p.Chapter, s.characterLabel(p.Talker))
+			case p.Chapter != 0:
+				return fmt.Sprintf(x.word("editor.mod.joinstown"), p.Chapter)
+			}
+			return x.word("editor.mod.joinsevent")
 		}
 	}
 	return x.word("editor.mod.carryjoin")

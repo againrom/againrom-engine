@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] A mod mission takes its characters from the ones the party has met: a companion already in the party plays as he stands and brings back what he gained, one who played before plays as he ended, and a mission after a win, by an automatic link or handed out in town lands them alike. A row that names no party, and the editor's new row after a win, play the main party, and the editor's join line names the place the game meets him, a mod's tavern talk included.
 - [BASE] A mod mission played after a win (after = N) can land the main party with party = "main"; the party plays it as the win left it and carries what it gains on to the town or the next mission, and the editor and its tools offer that choice.
 - [BASE] The map editor's MCP server replaces a text over a map's messages, trigger texts and dialogues and the mod's strings (with a dry run), renumbers a mod mission and lists the differences of two mods.
 - [BASE] A mod mission row names who plays it in one field, `party`: "main", "hero" (the main hero alone), one character key ("npc22") or a list of keys; the older `guest = N` still loads, and the map editor and its MCP tools now write `party` only.

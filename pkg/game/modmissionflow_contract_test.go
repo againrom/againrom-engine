@@ -207,7 +207,10 @@ func TestModMissionFlowWaitingPartyKeepsEveryField(t *testing.T) {
 				for _, after := range f.Carried {
 					if after.ID == member.ID {
 						found = true
-						if winRouteParty([]mapload.PartyMember{member}) != winRouteParty([]mapload.PartyMember{after}) {
+						// A party member the row names played the mission and
+						// comes back as he ended it.
+						played := tc.number == 40 && member.CompanionNPC == 22
+						if !played && winRouteParty([]mapload.PartyMember{member}) != winRouteParty([]mapload.PartyMember{after}) {
 							t.Fatalf("waiting member %s changed: Kept %+v -> %+v", member.ID, member.Kept, after.Kept)
 						}
 					}
@@ -218,21 +221,16 @@ func TestModMissionFlowWaitingPartyKeepsEveryField(t *testing.T) {
 			}
 			openMissionFlow(t, control, tc.number)
 			winMissionFlow(t, control, 0)
-			if tc.number == 20 {
-				for i := range control.Carried {
-					if control.Carried[i].CompanionNPC == 22 {
-						member, _ := guestMember(f)
-						control.Carried[i] = mapload.CloneParty([]mapload.PartyMember{member})[0]
-					}
+			for i := range control.Carried {
+				if control.Carried[i].CompanionNPC == 22 {
+					member, _ := guestMember(f)
+					control.Carried[i] = mapload.CloneParty([]mapload.PartyMember{member})[0]
 				}
 			}
-			if tc.number == 40 {
-				// A party of one installed character lands that companion:
-				// his record waits for a place that meets him; none follows.
-				if !f.Town.guest.waits(22) {
-					t.Fatal("the companion's record of the party row does not wait")
-				}
-				f.Town.guest = nil
+			if tc.number == 40 && f.Town.guest != nil {
+				// A party of one installed character after he joined plays
+				// the party's own member: no record of him waits.
+				t.Fatal("the joined companion's record still waits beside his party member")
 			}
 			if a, b := currentTownSave(t, f), currentTownSave(t, control); !bytes.Equal(a, b) {
 				da, db := engineSaveDocument(t, a), engineSaveDocument(t, b)
@@ -276,12 +274,15 @@ func TestModMissionFlowGuestPartyKeepsTownBuiltMembers(t *testing.T) {
 	if len(f.Carried) != 2 || f.Carried[0].Kept == nil || f.Carried[1].Kept != nil {
 		t.Fatal("the fixture must hold one kept and one town-built member")
 	}
-	before := winRouteParty(f.Carried)
+	// The town-built companion plays mission 30 as the party's own member and
+	// comes back as he ended it; the member who waited keeps every field.
+	before := winRouteParty(f.Carried[:1])
 	openMissionFlow(t, f, 30)
 	winMissionFlow(t, f, 0)
-	if winRouteParty(f.Carried) != before {
+	if winRouteParty(f.Carried[:1]) != before || f.Town.guest != nil {
 		t.Fatal("guest completion changed a field of the waiting party")
 	}
+	before = winRouteParty(f.Carried)
 	raw := currentTownSave(t, f)
 	cold := campaignFlowFront(t, d)
 	if _, town, err := cold.RestoreOriginal(raw); err != nil || !town {

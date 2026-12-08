@@ -154,6 +154,9 @@ const (
 	JoinTalkEnd
 	JoinLeave
 	JoinInnEntry
+	// JoinMap is a campaign map whose script hands the companion to the
+	// party; the row's Chapter is that map's mission number.
+	JoinMap
 )
 
 // PartyProfile supplies the membership identities and join rows of an edition.

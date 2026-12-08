@@ -69,7 +69,7 @@ func TestTestPlayPassesTheWindowsHero(t *testing.T) {
 	if err := s.prepareWorkspace(); err != nil {
 		t.Fatal(err)
 	}
-	s.workspace.Package.Party = []mod.GuestMember{{Hero: true}, {Character: "npc24"}}
+	s.workspace.Package.Party, s.workspace.Package.MainParty = []mod.GuestMember{{Hero: true}, {Character: "npc24"}}, false
 	declared := []mod.GuestMember{{Hero: true}, {Character: "npc24"}}
 	if !s.TestPlayDeclaresParty() || len(s.TestPlayCards(0)) == 0 {
 		t.Fatal("a mission with its own party offers cards and says so")

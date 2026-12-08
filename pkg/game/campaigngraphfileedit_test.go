@@ -245,8 +245,11 @@ func TestTheKindChoiceKeepsEachKindsRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := e.Document().Edits.(*mapInspectionEdits)
-	if _, err := s.SetWorkspaceField("package", "gold", "300"); err != nil {
-		t.Fatal(err)
+	// A new row plays the main party; a companion's row takes gold.
+	for _, field := range [][2]string{{"landing", "0"}, {"gold", "300"}} {
+		if _, err := s.SetWorkspaceField("package", field[0], field[1]); err != nil {
+			t.Fatal(err)
+		}
 	}
 	guest := s.workspace.Package
 	if guest.Kind != mod.MissionGuest || guest.After == 0 || guest.Guest == 0 || guest.Gold != 300 {
@@ -286,10 +289,11 @@ func TestTheKindChoiceKeepsEachKindsRoute(t *testing.T) {
 	if _, err := s.SetWorkspaceField("package", "kind", "0"); err != nil {
 		t.Fatal(err)
 	}
-	if g := s.workspace.Package; g.MainParty || g.AutoGetMission != nil {
+	// The new route after a win plays the main party, as every new one does.
+	if g := s.workspace.Package; !g.MainParty || g.After == 0 || g.AutoGetMission != nil {
 		t.Fatalf("guest draft keeps the replacing route: %+v", g)
 	}
-	if got := writtenRows(t, s); strings.Contains(got, "party") || strings.Contains(got, "AutoGetMission") || strings.Contains(got, "replace") {
+	if got := writtenRows(t, s); strings.Contains(got, "AutoGetMission") || strings.Contains(got, "replace") {
 		t.Fatalf("guest row:\n%s", got)
 	}
 	if _, err := s.SetWorkspaceField("package", "kind", "1"); err != nil {

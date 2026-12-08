@@ -149,6 +149,9 @@ func TestWriteMissionTwoFieldsIsOneUndoStep(t *testing.T) {
 	_, e, s, dir := graphEditFixture(t, "")
 	_, must := editorMCP(t, e)
 	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
+	// A new row plays the main party, whose purse is its own: a guest party
+	// takes gold.
+	must("write_mission", map[string]any{"mission": "detour", "fields": []any{map[string]any{"key": "landing", "value": "0"}}})
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
 	gold := readRow(t, modMissionsRead(t, must), "detour")["gold"]
 	must("write_mission", map[string]any{"mission": "detour", "fields": []any{
@@ -226,6 +229,7 @@ func TestMissionToolsRefuseAndLeaveTheModUnchanged(t *testing.T) {
 	_, e, s, _ := graphEditFixture(t, "")
 	tool, must := editorMCP(t, e)
 	must("place_mission", map[string]any{"mission": "maps/detour.alm", "kind": "guest", "after": 20})
+	must("write_mission", map[string]any{"mission": "detour", "fields": []any{map[string]any{"key": "landing", "value": "0"}}})
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
 	for _, c := range []struct {
 		name  string

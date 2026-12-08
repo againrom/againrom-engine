@@ -68,7 +68,7 @@ func TestCampaignGraphSelectedLooseMapGuest(t *testing.T) {
 		t.Fatal(err)
 	}
 	row := s.workspace.Project.Missions[s.addedRow(s.workspace, 11)]
-	if !row.Campaign() || len(row.Party) != 1 || row.Party[0].Character != "npc22" {
+	if !row.Campaign() || !row.MainParty || len(row.Party) != 0 {
 		t.Fatalf("moved guest lost its party: %+v", row)
 	}
 }

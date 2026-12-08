@@ -1978,6 +1978,8 @@
 "editor.mod.carryjoin" = "нигде: дальше кампания его не встречает"
 "editor.mod.joinstown" = "в городе %d"
 "editor.mod.joinsmap" = "на карте %d"
+"editor.mod.joinstalk" = "в городе %d, после разговора в таверне: %s"
+"editor.mod.joinsevent" = "там, где его добавляет разговор или событие кампании"
 "editor.mod.report" = "Отчет"
 "editor.mod.reportnone" = "Нет"
 "editor.mod.off" = "Отключена"

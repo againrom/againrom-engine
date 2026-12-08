@@ -101,7 +101,7 @@ func rowHero(t *testing.T, f *FrontEnd, name string) data.Hero {
 // with the sword and mail the mission sets, with the declared purse. The
 // second win brings back the waiting party exactly as the town would have
 // received it without the mod, in the town the first win opens; she joins
-// it, and the sellsword stays behind. A SAVE and cold LOAD inside mission 26
+// it, and the sellsword's record waits. A SAVE and cold LOAD inside mission 26
 // continues the chain to the same town, and a LOAD without the mod refuses.
 func TestReleaseModMissionChainPlaysAndReturns(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
@@ -168,8 +168,13 @@ func releaseMissionChainSAV(t *testing.T, dir string) {
 		t.Fatalf("the second link's win led to %v: %q", dest, line)
 	}
 	joined, ok := guestMember(f)
-	if !ok || f.Town.guest != nil || f.Town.Chapter() != 30 || !f.Town.Open() {
+	if !ok || f.Town.Chapter() != 30 || !f.Town.Open() {
 		t.Fatalf("after the chain: roster %v chapter %d", modJoinRoster(f), f.Town.Chapter())
+	}
+	// One person per key: the sellsword's record waits to be met, and no
+	// record of the companion who joined.
+	if w := f.Town.guest.waiting(); len(w) != 1 || w[0].ID != "char:sellsword" {
+		t.Fatalf("after the chain %d records wait", len(w))
 	}
 	if slices.ContainsFunc(f.Carried, func(p mapload.PartyMember) bool { return p.ID == "char:sellsword" }) {
 		t.Fatal("the sellsword came home with the party")
@@ -207,6 +212,9 @@ func releaseMissionChainSAV(t *testing.T, dir string) {
 	}
 	if reloaded, ok := guestMember(h); !ok || guestMemberJSON(t, reloaded) != guestMemberJSON(t, joined) {
 		t.Fatal("the guest joined differently after the LOAD")
+	}
+	if w := h.Town.guest.waiting(); len(w) != 1 || w[0].ID != "char:sellsword" {
+		t.Fatalf("after the LOAD inside the chain %d records wait", len(w))
 	}
 	if _, _, err := guestFront(t, dir).RestoreOriginal(saved); err == nil || !strings.Contains(err.Error(), chainModID) {
 		t.Fatalf("a LOAD without the mod: %v", err)

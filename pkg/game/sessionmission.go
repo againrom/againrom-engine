@@ -158,16 +158,28 @@ func (t *Town) guestMission() *guestMission {
 // snapshotGuest is a copy of the town's guest record for a save.
 func (t *Town) snapshotGuest() *guestMission { return t.guestMission().clone() }
 
-// takeGuestJoining is companion npc's waiting record, as he ended his
-// mission, when one is waiting; the town that grants him takes it, whatever
-// its chapter, and taking it ends that guest record.
+// takeGuestJoining is companion npc's waiting record (takeWaiting).
 func (t *Town) takeGuestJoining(npc int) (mapload.PartyMember, bool) {
-	member, ok := t.guestMission().joining(npc)
+	return t.takeWaiting(companionKey(npc))
+}
+
+// waitingRecord is key's waiting record, read and left waiting: a mission
+// that names him plays from it.
+func (t *Town) waitingRecord(key string) (mapload.PartyMember, bool) {
+	return t.guestMission().waitingRecord(key)
+}
+
+// takeWaiting is key's waiting record, as he ended his mission, when one is
+// waiting; the town that grants him, the map that hands him over or the
+// party he left takes it, whatever its chapter, and taking it ends that
+// record.
+func (t *Town) takeWaiting(key string) (mapload.PartyMember, bool) {
+	member, ok := t.waitingRecord(key)
 	if ok {
 		link := &t.guest
 		for *link != nil {
 			g := *link
-			if g.waits(npc) {
+			if g.holds(key) {
 				*link = g.previous
 				break
 			}

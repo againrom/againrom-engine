@@ -50,6 +50,13 @@ func setRoute(t *testing.T, e *ui.MapEditor, rows map[string]int, kind string) {
 			t.Fatal(err)
 		}
 	}
+	// A new row plays the main party; a row that names a guest lands one
+	// companion first.
+	if _, ok := rows["guest"]; ok {
+		if _, err := e.Document().Edits.(*mapInspectionEdits).SetWorkspaceField("package", "landing", "0"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for _, key := range []string{"number", "after", "guest", "chapter", "gold"} {
 		value, ok := rows[key]
 		if !ok {

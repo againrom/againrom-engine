@@ -134,16 +134,23 @@ func TestMissionStartedByNumberPlaysItsDeclaredParty(t *testing.T) {
 	}
 	check(g, "after LOAD")
 	winMissionFlow(t, g, 0)
-	// The hero comes to the town as he waited. No declared member comes with
-	// him: the companion there is the town's own grant, without the row's skills.
-	if len(g.Carried) == 0 || g.Carried[0].ID != hero.ID || g.Carried[0].Hero.Skill != hero.Hero.Skill || g.Town.guest != nil {
+	// One person per key: each member comes back as he ended the mission. The
+	// hero is his party member again, the town's grant takes the companion's
+	// record, and the mod character's record waits to be met.
+	limit := mapload.TableRules(g.Table).SkillCap()
+	if len(g.Carried) == 0 || g.Carried[0].ID != hero.ID || g.Carried[0].Hero.Skill[1] != limit {
 		t.Fatalf("after the win the town holds %v", grantedPartyIDs(g.Carried))
 	}
-	limit := mapload.TableRules(g.Table).SkillCap()
 	for _, p := range g.Carried[1:] {
-		if p.ID != "npc:22" || p.Hero.Skill[1] >= limit {
+		if p.ID != "npc:22" || p.Hero.Skill[1] != limit {
 			t.Fatalf("after the win the town holds %v, %s with skill %d", grantedPartyIDs(g.Carried), p.ID, p.Hero.Skill[1])
 		}
+	}
+	if _, ok := g.Town.guest.waitingRecord("char:sword"); !ok {
+		t.Fatal("the mod character's record does not wait")
+	}
+	if _, ok := g.Town.guest.joining(22); ok {
+		t.Fatal("the mod character's record does not wait alone")
 	}
 }
 

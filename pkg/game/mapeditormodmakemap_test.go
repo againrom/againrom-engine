@@ -96,7 +96,7 @@ func TestMakeMissionOfAnUnusedMapGuestAndReplace(t *testing.T) {
 			}
 			d := spare.workspace.Project
 			row := d.Missions[len(d.Missions)-1]
-			if row.Map != "maps/spare.alm" || row.Kind != mod.MissionGuest || row.Key != "spare" || len(row.Party) != 1 || d.Selected != len(d.Missions)-1 || d.Loose != "" {
+			if row.Map != "maps/spare.alm" || row.Kind != mod.MissionGuest || row.Key != "spare" || !row.MainParty || len(row.Party) != 0 || d.Selected != len(d.Missions)-1 || d.Loose != "" {
 				t.Fatalf("the guest row %+v, selected %d, loose %q", row, d.Selected, d.Loose)
 			}
 			if _, ok := actionOf(t, spare, "maps/spare.alm"); ok {

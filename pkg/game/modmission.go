@@ -79,21 +79,51 @@ func (g *guestMission) party() []mapload.PartyMember {
 	return mapload.CloneParty(append([]mapload.PartyMember{g.start}, g.rest...))
 }
 
-// joining is companion npc's waiting record, as he ended his mission, when
-// one is waiting: whatever town grants him or map hands him over next takes
-// it instead of the installed record.
+// The registry of met characters is the party and the waiting records: a
+// character the party holds is his party member, and one who played a won
+// mission away from the party waits as he ended it, one record per key,
+// until the party takes him in (a town's grant, a map's handover, or the
+// party he left, CampaignSession.rejoinWaiting). A mission that names him
+// plays him from there (FrontEnd.metMember).
+
+// registryKey is the key the registry holds member p by: his companion
+// record's identity (companionKey), else his party identity: a mod
+// character's "char:<key>" (guestMemberID), the hero's own.
+func registryKey(p mapload.PartyMember) string {
+	if npc := p.CompanionID(); npc != 0 {
+		return companionKey(npc)
+	}
+	return p.ID
+}
+
+// companionKey is the registry key of companion npc.
+func companionKey(npc int) string {
+	return mapload.Membership{Kind: mapload.CompanionMember, Identity: npc}.ID(0)
+}
+
+// joining is companion npc's waiting record (waitingRecord).
 func (g *guestMission) joining(npc int) (mapload.PartyMember, bool) {
+	return g.waitingRecord(companionKey(npc))
+}
+
+// waitingRecord is the waiting record of key, as he ended his mission, when
+// one is waiting: whatever town grants him, map hands him over or mission
+// names him next takes it instead of the installed record.
+func (g *guestMission) waitingRecord(key string) (mapload.PartyMember, bool) {
+	if key == "" {
+		return mapload.PartyMember{}, false
+	}
 	for _, m := range g.waiting() {
-		if m.Membership().Matches(mapload.CompanionMember, npc) {
+		if registryKey(m) == key {
 			return m, true
 		}
 	}
 	return mapload.PartyMember{}, false
 }
 
-// waiting are the companion records of the chains won and waiting to join,
-// the newest first: a town that grants one of them takes it (joining), and
-// a map that hands one of them over mints its placement from it
+// waiting are the records of the chains won and waiting to join, the newest
+// first: a town that grants one of them takes it (joining), and a map that
+// hands one of them over mints its placement from it
 // (mapload.Table.Waiting). A link of a running chain that has been won
 // waits here already, so a later link's map may hand its companion over.
 func (g *guestMission) waiting() []mapload.PartyMember {
@@ -111,27 +141,53 @@ func (g *guestMission) waiting() []mapload.PartyMember {
 
 // waits reports that this record holds companion npc's record, won and
 // waiting to join.
-func (g *guestMission) waits(npc int) bool {
-	return g.member != nil && g.member.CompanionID() == npc
+func (g *guestMission) waits(npc int) bool { return g.holds(companionKey(npc)) }
+
+// holds reports that this record holds key's record, won and waiting to
+// join.
+func (g *guestMission) holds(key string) bool {
+	return g.member != nil && registryKey(*g.member) == key
 }
 
-// withWaiting is the waiting list g's link adds its companion's record to,
-// as he ended the link: a record of the same companion that waits already
-// is replaced, for he played on. With no record the list is unchanged.
-func (g *guestMission) withWaiting(link mod.Mission, start mapload.PartyMember, member *mapload.PartyMember) *guestMission {
-	if member == nil {
+// withWaiting is the waiting list g's link adds its members' records to, as
+// they ended the link, the first on top: a record of the same key that waits
+// already is replaced, for he played on. A nil member adds nothing; with no
+// member the list is unchanged.
+func (g *guestMission) withWaiting(link mod.Mission, start mapload.PartyMember, members ...*mapload.PartyMember) *guestMission {
+	var out, tail *guestMission
+	for _, m := range members {
+		if m == nil {
+			continue
+		}
+		c := mapload.CloneParty([]mapload.PartyMember{*m})[0]
+		r := &guestMission{mission: link, start: start, member: &c}
+		if out == nil {
+			out = r
+		} else {
+			tail.previous = r
+		}
+		tail = r
+	}
+	if out == nil {
 		return g.previous
 	}
-	var kept []*guestMission
-	for p := g.previous; p != nil; p = p.previous {
-		if !p.waits(member.CompanionID()) {
-			kept = append(kept, p)
-		}
-	}
-	m := mapload.CloneParty([]mapload.PartyMember{*member})[0]
-	out := &guestMission{mission: link, start: start, member: &m}
+	return out.over(g.previous)
+}
+
+// over is the list g with below's records after it, a record of below whose
+// key g holds dropped: one record per key, the newer one kept.
+func (g *guestMission) over(below *guestMission) *guestMission {
+	out := g.clone()
 	tail := out
-	for _, p := range kept {
+	for tail.previous != nil {
+		tail = tail.previous
+	}
+	for p := below; p != nil; p = p.previous {
+		if p.member != nil {
+			if _, ok := out.waitingRecord(registryKey(*p.member)); ok {
+				continue
+			}
+		}
 		c := *p
 		c.previous = nil
 		tail.previous = &c
@@ -312,7 +368,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 }
 
 // checkGuest validates the mission and its chain. Where the companion it
-// lands joins follows from where the campaign meets him (companionMeeting).
+// lands joins follows from where the campaign meets him (joinCatalog.meeting).
 func checkGuest(c Campaign, src *vfs.FS, d mod.MissionData, m mod.Mission) error {
 	if m.Campaign() {
 		return nil
@@ -369,11 +425,11 @@ func (f *FrontEnd) checkCompanion(c Campaign, d mod.MissionData, m mod.Mission) 
 	if npc == 0 {
 		return "", nil
 	}
-	met := campaignCompanions(c, f.Archives.Containers, f.Table)
-	if m.Guest != 0 && !slices.ContainsFunc(met, func(p campaignCompanion) bool { return p.NPC == npc }) {
+	met := newTownInstall(f.Table, data.BodyList{}, c, nil).joins(mapHandovers(c, f.Archives.Containers, f.Table)...)
+	if m.Guest != 0 && !met.holds(npc) {
 		return "", fmt.Errorf("companion %d is no companion of this install's campaign: no town grants him and no map hands him over", npc)
 	}
-	if _, ok := companionMeeting(met, npc, landingTown(c, d, m)); !ok {
+	if _, ok := met.meeting(npc, landingTown(c, d, m)); !ok {
 		return itemFileError(m.Mod, m.File, m.Line, "companion %d of mission %d is met nowhere after it; his record joins nowhere", npc, m.Number).Error(), nil
 	}
 	return "", nil
@@ -562,17 +618,18 @@ func levelRow(c data.Collection, name string, level, town int) (int, error) {
 }
 
 // guestParty builds the party link m opens with in a chain that ends in the
-// town of chapter town, resolved against ref. A member of continuing, the
-// party the previous link ended with, whom m names again comes as she ended
-// that link. The first member leads: the mission's player character is she.
+// town of chapter town, against ref, the waiting party. A member m names
+// comes from continuing (the previous link's party, a stash's records), else
+// from the registry (metMember); only a key never met is built. The first
+// member leads: the mission's player character is she.
 func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload.PartyMember) ([]mapload.PartyMember, error) {
-	again := func(id string) (mapload.PartyMember, bool) {
+	again := func(key string) (mapload.PartyMember, bool) {
 		for _, p := range continuing {
-			if p.ID == id {
+			if registryKey(p) == key {
 				return mapload.CloneParty([]mapload.PartyMember{p})[0], true
 			}
 		}
-		return mapload.PartyMember{}, false
+		return f.metMember(key, ref)
 	}
 	if m.MainParty {
 		// The main party plays the link as it stands: ref is the waiting
@@ -584,7 +641,7 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 	}
 	var party []mapload.PartyMember
 	if len(m.Party) == 0 {
-		member, ok := again((mapload.Membership{Kind: mapload.CompanionMember, Identity: m.Guest}).ID(0))
+		member, ok := again(companionKey(m.Guest))
 		// The companion comes as the campaign would hand him over at the
 		// town the chain ends in; a row of the old form names that chapter.
 		chapter := m.Chapter
@@ -593,6 +650,7 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 		}
 		if !ok {
 			member, ok = townCompanion(f.townInstall(), chapter, m.Guest, ref)
+			member.ID = companionKey(m.Guest)
 		}
 		if !ok {
 			return nil, fmt.Errorf("companion %d of chapter %d is not built for this party", m.Guest, chapter)
@@ -602,8 +660,6 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 	for _, g := range m.Party {
 		var member mapload.PartyMember
 		if g.Hero {
-			// The waiting party of a later link is only its hero's kind,
-			// which has no body: the hero then comes from the link before.
 			hero := mapload.StartingHero(mapload.OwnParty(ref))
 			ok := false
 			if member, ok = again(hero.ID); !ok {
@@ -632,6 +688,21 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 		party[i].PlayerCharacter = true
 	}
 	return party, nil
+}
+
+// metMember is the registry's one reader: the member of ref, the party as it
+// stands, whose key is key, else key's waiting record; false for a key never
+// met, whom the party builder builds.
+func (f *FrontEnd) metMember(key string, ref []mapload.PartyMember) (mapload.PartyMember, bool) {
+	if key == "" {
+		return mapload.PartyMember{}, false
+	}
+	for _, p := range ref {
+		if registryKey(p) == key {
+			return mapload.CloneParty([]mapload.PartyMember{p})[0], true
+		}
+	}
+	return f.Town.waitingRecord(key)
 }
 
 // grantGuestMember gives member p what its row g asks beyond the character:
@@ -925,7 +996,7 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 	main := r.Stash == nil && r.Member == nil && len(r.Party) == 0 && m.MainParty && !m.Campaign()
 	switch {
 	case r.Start == nil || r.Stash == nil && r.Member == nil && !main,
-		r.Member != nil && r.Stash == nil && m.Companion() == 0,
+		r.Member != nil && r.Stash == nil && !m.GuestParty(),
 		r.Stash == nil && !main && (len(r.Party) != 0 || r.Hero != nil),
 		len(r.Party) >= mod.MaxGuestParty:
 		return nil, fmt.Errorf("invalid current guest record of mod %q", r.Mod)
@@ -953,8 +1024,8 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 				return nil, fmt.Errorf("current guest record of mod %q names companion %d, whom no earlier link lands", r.Mod, member.CompanionID())
 			}
 			g.previous = g.withWaiting(g.chain[i], r.Start.restore(), &member)
-		} else if member.CompanionID() != m.Companion() {
-			return nil, fmt.Errorf("current guest record of mod %q names companion %d, not %d", r.Mod, member.CompanionID(), m.Companion())
+		} else if npc := m.Companion(); npc != 0 && member.CompanionID() != npc {
+			return nil, fmt.Errorf("current guest record of mod %q names companion %d, not %d", r.Mod, member.CompanionID(), npc)
 		} else {
 			g.member = &member
 		}

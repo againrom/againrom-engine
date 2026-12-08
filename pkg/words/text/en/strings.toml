@@ -1984,6 +1984,8 @@
 "editor.mod.carryjoin" = "nowhere: the campaign meets him nowhere after this mission"
 "editor.mod.joinstown" = "in town %d"
 "editor.mod.joinsmap" = "on map %d"
+"editor.mod.joinstalk" = "in town %d, at the tavern talk with %s"
+"editor.mod.joinsevent" = "where the campaign's own talk or event adds him"
 "editor.mod.report" = "Report"
 "editor.mod.reportnone" = "None"
 "editor.mod.off" = "Switched off"
