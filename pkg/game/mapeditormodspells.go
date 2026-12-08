@@ -665,7 +665,7 @@ func (s *mapInspectionEdits) spellsPageDraft(k kindFiles, key, value string) err
 			return err
 		}
 		if edit == nil {
-			return s.draftImport(k.w, im)
+			return k.importFiles(im)
 		}
 	case kind+"." == spellGlobalKey && id == spellsGlobalRow:
 		edit = func(d *mod.SpellData) error { return setSpellGlobal(&d.Global, field, value) }

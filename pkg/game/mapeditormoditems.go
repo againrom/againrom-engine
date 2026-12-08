@@ -630,7 +630,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 		if err != nil {
 			return err
 		}
-		return s.draftImport(k.w, im)
+		return k.importFiles(im)
 	}
 	number := func(dst *int32, label string) error {
 		n, err := strconv.Atoi(value)
@@ -1009,7 +1009,7 @@ func (s *mapInspectionEdits) importItemSprite(source string, replace bool, again
 	if err != nil {
 		return "", nil, err
 	}
-	rels, d, err := s.importModFiles(im.files, replace, again, im.edit)
+	rels, d, err := s.importModFiles(nil, im, replace, again)
 	if err != nil {
 		return "", nil, err
 	}

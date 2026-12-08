@@ -389,9 +389,9 @@ func (s *mapInspectionEdits) addBody(source string, replace bool) (*ui.Inspectio
 	if err != nil {
 		return nil, err
 	}
-	_, d, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
+	_, d, err := s.importModFiles(nil, im, replace, func() (*ui.InspectionDocument, error) {
 		return s.addBody(source, true)
-	}, im.edit)
+	})
 	return d, err
 }
 
@@ -427,9 +427,9 @@ func (s *mapInspectionEdits) importBodyPicture(i int, light bool, source string,
 	if err != nil {
 		return nil, err
 	}
-	_, d, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
+	_, d, err := s.importModFiles(nil, im, replace, func() (*ui.InspectionDocument, error) {
 		return s.importBodyPicture(i, light, source, true)
-	}, im.edit)
+	})
 	return d, err
 }
 
@@ -535,7 +535,7 @@ func (s *mapInspectionEdits) bodiesDraft(k kindFiles, key, value string) error {
 	if err != nil {
 		return err
 	}
-	return s.draftImport(k.w, im)
+	return k.importFiles(im)
 }
 
 // bodyRowDraft is the bodies page's edit of a body's or a weapon's field,

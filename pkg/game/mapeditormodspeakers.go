@@ -122,9 +122,7 @@ func (s *mapInspectionEdits) speakersEdit(key, value string) (*ui.InspectionDocu
 }
 
 // speakersDraft is the Speakers page's edit of key to value in the draft
-// step k. An add or a picture imports its file in the same step; a file the
-// mod holds already, not the record's own, is refused by the question the
-// page's field route asks.
+// step k. An add or a picture imports its file in the same step.
 func (s *mapInspectionEdits) speakersDraft(k kindFiles, key, value string) error {
 	gone := s.inspector.modGone("editor.speakers.err.gone", key)
 	if key == speakersAddKey {
@@ -132,7 +130,7 @@ func (s *mapInspectionEdits) speakersDraft(k kindFiles, key, value string) error
 		if err != nil {
 			return err
 		}
-		return s.draftImport(k.w, im)
+		return k.importFiles(im)
 	}
 	kind, i, field, ok := modRowKey(key)
 	if !ok || kind != "speaker" {
@@ -143,7 +141,7 @@ func (s *mapInspectionEdits) speakersDraft(k kindFiles, key, value string) error
 		if err != nil {
 			return err
 		}
-		return s.draftImport(k.w, im)
+		return k.importFiles(im)
 	}
 	return s.editSpeakers(k.w, func(d *mod.SpeakerData) error {
 		if i >= len(d.Speakers) {
@@ -165,9 +163,9 @@ func (s *mapInspectionEdits) addSpeakerReplacing(value string, replace bool) (*u
 	if err != nil {
 		return nil, err
 	}
-	_, doc, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
+	_, doc, err := s.importModFiles(nil, im, replace, func() (*ui.InspectionDocument, error) {
 		return s.addSpeakerReplacing(value, true)
-	}, im.edit)
+	})
 	return doc, err
 }
 
@@ -243,9 +241,9 @@ func (s *mapInspectionEdits) changeSpeakerPictureReplacing(i int, value string, 
 	if err != nil {
 		return nil, err
 	}
-	_, doc, err := s.importModFiles(im.files, replace || im.own, func() (*ui.InspectionDocument, error) {
+	_, doc, err := s.importModFiles(nil, im, replace, func() (*ui.InspectionDocument, error) {
 		return s.changeSpeakerPictureReplacing(i, value, gone, true)
-	}, im.edit)
+	})
 	return doc, err
 }
 

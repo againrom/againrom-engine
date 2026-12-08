@@ -291,12 +291,11 @@ func (s *mapInspectionEdits) ModPageFields(scope string) ([]ui.InspectionField, 
 
 // WriteModPage writes rows of the page of scope as one draft step through
 // the page's own edit: each new row by its add field, then each row from the
-// last of the page up, its fields in order and then its removal, so a
-// removal never moves a row still to be written. It answers each row's key
-// after the write, "" for a row removed. An edit that moves the rows of a
-// kind the write names otherwise is refused; any refusal leaves the mod as
-// it was.
-func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow) (_ []string, _ *ui.InspectionDocument, said error) {
+// last up, its fields in order and then its removal. It answers each row's
+// key after the write, "" for a row removed. An edit that moves other rows
+// of a kind the write names is refused; a refusal leaves the mod as it was.
+// A picture over a held file asks and writes nothing unless replace.
+func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, replace bool) (_ []string, _ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	r, ok := pageScope(scope)
 	page, listed := ui.ModRowPageOf(scope)
@@ -315,7 +314,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow) (_
 	}
 	p, x := r.rows, s.inspector
 	keys := make([]string, len(rows))
-	d, err := s.editKind(func(k kindFiles) error {
+	d, err := s.editKindReplacing(func(k kindFiles) error {
 		t := s.editsOver(k.w)
 		k.s = t
 		value := func(v string) string {
@@ -389,7 +388,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow) (_
 			}
 		}
 		return nil
-	})
+	}, replace)
 	if err != nil {
 		return nil, nil, err
 	}

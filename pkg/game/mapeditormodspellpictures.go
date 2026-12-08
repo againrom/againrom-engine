@@ -54,9 +54,9 @@ func (s *mapInspectionEdits) importSpellPicture(base *mapload.Table, name, field
 	if err != nil {
 		return nil, err
 	}
-	_, d, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
+	_, d, err := s.importModFiles(nil, im, replace, func() (*ui.InspectionDocument, error) {
 		return s.importSpellPicture(base, name, field, source, true)
-	}, im.edit)
+	})
 	return d, err
 }
 
@@ -132,9 +132,9 @@ func (s *mapInspectionEdits) copyOtherGameSpell(base *mapload.Table, name string
 	if err != nil {
 		return nil, err
 	}
-	_, d, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
+	_, d, err := s.importModFiles(nil, im, replace, func() (*ui.InspectionDocument, error) {
 		return s.copyOtherGameSpell(base, name, true)
-	}, im.edit)
+	})
 	return d, err
 }
 

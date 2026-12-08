@@ -323,11 +323,15 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 		if err := w.openProject(m); err != nil {
 			return err
 		}
-		w.Project.Files[mod.SpeakersFile] = src
-		if rec.Picture != "" {
-			w.Project.Files[rec.Picture] = bytes.Clone(pic)
+		if rec.Picture == "" {
+			w.Project.Files[mod.SpeakersFile] = src
+			return nil
 		}
-		return nil
+		_, _, err := s.importModFiles(w, pageImport{files: []modDraftFile{{rec.Picture, pic}}, own: true, edit: func(w *editorWorkspaceState, _ []string) error {
+			w.Project.Files[mod.SpeakersFile] = src
+			return nil
+		}}, false, nil)
+		return err
 	})
 	if err != nil {
 		return 0, err

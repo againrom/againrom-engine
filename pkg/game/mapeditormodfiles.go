@@ -183,8 +183,7 @@ func (s *mapInspectionEdits) filesEdit(key, value string) (*ui.InspectionDocumen
 // filesDraft is the files page's edit of key to value in the draft step k:
 // a held row's drop takes its file out of the project, and an install
 // row's language field imports the host file value as the replacement of
-// that path in that folder, in the same step. A file the mod holds already
-// is refused by the question the page's field route asks.
+// that path in that folder, in the same step.
 func (s *mapInspectionEdits) filesDraft(k kindFiles, key, value string) error {
 	x := s.inspector
 	switch at := filesRow(key); {
@@ -199,7 +198,7 @@ func (s *mapInspectionEdits) filesDraft(k kindFiles, key, value string) error {
 		if err != nil {
 			return err
 		}
-		return s.draftImport(k.w, im)
+		return k.importFiles(im)
 	}
 	return x.modGone("editor.files.err.gone", key)
 }
@@ -219,10 +218,10 @@ func (s *mapInspectionEdits) ImportInstallFile(lang, address, source string, rep
 	if err != nil {
 		return "", nil, err
 	}
-	rels, d, err := s.importModFiles(im.files, replace, func() (*ui.InspectionDocument, error) {
+	rels, d, err := s.importModFiles(nil, im, replace, func() (*ui.InspectionDocument, error) {
 		_, d, err := s.ImportInstallFile(lang, address, source, true)
 		return d, err
-	}, im.edit)
+	})
 	if err != nil {
 		return "", nil, err
 	}

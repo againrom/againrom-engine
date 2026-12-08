@@ -30,10 +30,11 @@ type ModPageRow struct {
 // ModPageFields is the page of scope as rows read it: its fields, every row
 // shown where the page shows one chosen row, and its kinds of row.
 // WriteModPage writes the rows of the page of scope as one edit, answering
-// each row's key after the write ("" for a row removed).
+// each row's key after the write ("" for a row removed). A picture over a
+// held file asks and writes nothing unless replace.
 type ModPageRows interface {
 	ModPageFields(scope string) (fields []InspectionField, kinds []ModRowKind)
-	WriteModPage(scope string, rows []ModPageRow) ([]string, *InspectionDocument, error)
+	WriteModPage(scope string, rows []ModPageRow, replace bool) ([]string, *InspectionDocument, error)
 }
 
 // ModRowKind is a kind of row of a page of W, the shape of its keys: its
@@ -337,8 +338,9 @@ func modPageCommands() []editorCommand {
 			"value":  textArg("The add field's value"),
 			"fields": modFieldsArg("The row's fields in the order they are set: each key after the row's key, and value; a choice by its number or label, a picture by the path of a file of the computer"),
 			"remove": boolArg("Remove the row after its fields, as its remove button does")}}
-		out = append(out, windowCommand("write_"+p.Name(), "Write rows of the "+p.Name()+" page of the mod window (W) as one edit and one undo step: rows named by key change their fields and are removed, rows with add are new; every edit goes the page's own route, new rows first, then the rows from the last up, a row under another row (as read_"+p.Name()+" gives it) by its own key before that row. A picture or file is imported into the mod in the same edit; one over a file the mod holds already is refused, as the page asks about it. A row or field the page refuses, or does not show, is refused in its words and the call changes nothing, as is an edit that moves other rows the call names. The result's rows are each row's key after the write, empty for a removed row; read_"+p.Name()+" reads the page back. Rows: "+p.Rows,
-			[]commandArg{req("rows", map[string]any{"type": "array", "minItems": 1, "description": "The rows to write", "items": row})},
+		out = append(out, windowCommand("write_"+p.Name(), "Write rows of the "+p.Name()+" page of the mod window (W) as one edit and one undo step: rows named by key change their fields and are removed, rows with add are new; every edit goes the page's own route, new rows first, then the rows from the last up, a row under another row (as read_"+p.Name()+" gives it) by its own key before that row. A picture or file is imported into the mod in the same edit; one over a file the mod holds already writes nothing and reports the file, as set_mod_field asks about it: the same call with confirmed true replaces it. A row or field the page refuses, or does not show, is refused in its words and the call changes nothing, as is an edit that moves other rows the call names. The result's rows are each row's key after the write, empty for a removed row; read_"+p.Name()+" reads the page back. Rows: "+p.Rows,
+			[]commandArg{req("rows", map[string]any{"type": "array", "minItems": 1, "description": "The rows to write", "items": row}),
+				opt("confirmed", boolArg("Answer yes to the question the last call of this tool asked about a file the mod holds; the rows are the same"))},
 			func(e *MapEditor, raw json.RawMessage) (modPageWrite, error) { return e.decodeWritePage(p, raw) },
 			(*MapEditor).commandWritePage))
 	}
@@ -408,6 +410,7 @@ func (e *MapEditor) readModPage(p ModRowPage, raw json.RawMessage) (any, error) 
 type modPageWrite struct {
 	scope, name string
 	rows        []ModPageRow
+	confirmed   bool
 }
 
 // decodeWritePage checks rows against the page as the read gives it: a row
@@ -416,9 +419,15 @@ type modPageWrite struct {
 // go to the page as given, which refuses them in its words.
 func (e *MapEditor) decodeWritePage(p ModRowPage, raw json.RawMessage) (modPageWrite, error) {
 	scope, name := p.Scope, p.Name()
-	a, err := decodeArgs[struct{ Rows []ModPageRow }](raw, editorCommandArgs("write_"+name))
+	a, err := decodeArgs[struct {
+		Rows      []ModPageRow
+		Confirmed bool
+	}](raw, editorCommandArgs("write_"+name))
 	if err != nil {
 		return modPageWrite{}, err
+	}
+	if a.Confirmed && !e.confirmedFor("import_mod_asset", "", "", "") {
+		return modPageWrite{}, fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
 	}
 	page, tree, err := e.modPageRead(scope)
 	if err != nil {
@@ -479,13 +488,12 @@ func (e *MapEditor) decodeWritePage(p ModRowPage, raw json.RawMessage) (modPageW
 			}
 		}
 	}
-	return modPageWrite{scope, name, a.Rows}, nil
+	return modPageWrite{scope, name, a.Rows, a.Confirmed}, nil
 }
 
 // commandWritePage writes the rows through the host's page write as one
-// edit of W and shows W again; W opens when it is not shown. A question the
-// page would ask (a file the mod holds already) is refused: the page's
-// field route asks and answers it.
+// edit of W and shows W again; W opens when it is not shown. A held-file
+// question is put to W as set_mod_field puts it; confirmed answers it.
 func (e *MapEditor) commandWritePage(a modPageWrite) (editorChange, error) {
 	if err := e.openModWindow(); err != nil {
 		return editorChange{}, err
@@ -495,10 +503,11 @@ func (e *MapEditor) commandWritePage(a modPageWrite) (editorChange, error) {
 		return editorChange{}, errNoEditHost
 	}
 	before := e.doc
-	keys, next, err := host.WriteModPage(a.scope, a.rows)
+	keys, next, err := host.WriteModPage(a.scope, a.rows, a.confirmed)
 	var ask *WorkspaceConfirmation
 	if errors.As(err, &ask) {
-		return editorChange{}, fmt.Errorf("%s: write_%s asks no question and changed nothing; set_mod_field %s asks it and takes its answer", e.mcpDisplay(ask.Message), a.name, a.scope)
+		e.askModQuestion(ask, "")
+		return editorChange{}, fmt.Errorf("%s: write_%s changed nothing; call it again with the same rows and confirmed true to replace", e.mcpDisplay(ask.Message), a.name)
 	}
 	if err != nil {
 		return editorChange{}, err

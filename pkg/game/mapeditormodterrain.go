@@ -271,15 +271,21 @@ func (s *mapInspectionEdits) addGround(k kindFiles, rows mod.TerrainData, source
 	if err != nil {
 		return unread(err)
 	}
-	put := map[string][]byte{}
+	var files []modDraftFile
 	for b, data := range strips {
-		put[modStripFile(g, b)] = data
+		if !mod.HeldDraft(modStripFile(g, b)) {
+			return wordErr("editor.err.nokind.held", modStripFile(g, b))
+		}
+		files = append(files, modDraftFile{modStripFile(g, b), data})
 	}
+	slices.SortFunc(files, func(a, b modDraftFile) int { return strings.Compare(a.rel, b.rel) })
 	row := mod.TerrainGroup{Group: g, Class: 1, Name: groundName(file), Minimap: averageColour(pic), HasMinimap: true}
-	return terrainStep(func(t *mod.TerrainData) error {
-		t.Groups = append(t.Groups, row)
-		return nil
-	}, nil, put)(k)
+	return k.importFiles(pageImport{files: files, edit: func(w *editorWorkspaceState, _ []string) error {
+		return terrainStep(func(t *mod.TerrainData) error {
+			t.Groups = append(t.Groups, row)
+			return nil
+		}, nil, nil)(kindFiles{s: s, w: w})
+	}})
 }
 
 // groundSizeError carries a refusal of a picture's size in the page's words.
@@ -437,22 +443,33 @@ func terrainStep(edit func(*mod.TerrainData) error, drop []string, put map[strin
 
 // kindFiles is one draft step's hold on the project w's files of the kinds
 // the project holds whole (mod.HeldDraft); a file of another kind is
-// refused.
+// refused. replace answers the held-file question yes.
 type kindFiles struct {
-	s *mapInspectionEdits
-	w *editorWorkspaceState
+	s       *mapInspectionEdits
+	w       *editorWorkspaceState
+	replace bool
 }
 
 // editKind is one draft step of the project's files of the held kinds:
-// edit writes them through k.
+// edit writes them through k; the answer to a held-file question repeats it.
 func (s *mapInspectionEdits) editKind(edit func(k kindFiles) error) (*ui.InspectionDocument, error) {
+	return s.editKindReplacing(edit, false)
+}
+
+// editKindReplacing is editKind answering a held-file question replace.
+func (s *mapInspectionEdits) editKindReplacing(edit func(k kindFiles) error, replace bool) (*ui.InspectionDocument, error) {
 	m := s.inspector.mod
-	return s.changeWorkspace(func(w *editorWorkspaceState) error {
+	d, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
 		if err := w.openProject(m); err != nil {
 			return err
 		}
-		return edit(kindFiles{s: s, w: w})
+		return edit(kindFiles{s: s, w: w, replace: replace})
 	})
+	var ask *ui.WorkspaceConfirmation
+	if errors.As(err, &ask) {
+		s.assetAsk = &modAssetRequest{again: func() (*ui.InspectionDocument, error) { return s.editKindReplacing(edit, true) }}
+	}
+	return d, err
 }
 
 // put makes out the draft of the file rel names.

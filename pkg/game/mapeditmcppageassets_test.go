@@ -59,14 +59,13 @@ func pageAsShown(h modHarness, scope string) func(string) (string, []ui.Inspecti
 }
 
 // refusedAsHeld checks a write_<page> of rows that imports a picture over a
-// file the mod holds already: refused with the page's question, the mod and
-// its history unchanged.
+// file the mod holds already: the question is reported, nothing changes.
 func refusedAsHeld(t *testing.T, h modHarness, scope string, rows []any) {
 	t.Helper()
 	s := h.edits()
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
 	msg := toolError(t, h.tool("write_"+scope, map[string]any{"rows": rows}))
-	if !strings.Contains(msg, "already holds") || !strings.Contains(msg, "asks no question") {
+	if !strings.Contains(msg, "already holds") || !strings.Contains(msg, "confirmed true") {
 		t.Fatalf("write_%s over a held picture is refused with %q", scope, msg)
 	}
 	if s = h.edits(); !bytes.Equal(before, workspaceBytes(s.workspace)) || len(s.undoWorkspace) != steps {

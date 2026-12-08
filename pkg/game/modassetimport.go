@@ -239,11 +239,18 @@ func (s *mapInspectionEdits) ImportModAsset(kind, source string, replace bool) (
 // set, otherwise the answer is the question to ask.
 // A with edit runs in the import's own draft step, given the file's path.
 func (s *mapInspectionEdits) importModFile(rel string, data []byte, replace bool, again func() (*ui.InspectionDocument, error), with ...func(*editorWorkspaceState, string) error) (string, *ui.InspectionDocument, error) {
-	var each []func(*editorWorkspaceState, []string) error
-	for _, edit := range with {
-		each = append(each, func(w *editorWorkspaceState, rels []string) error { return edit(w, rels[0]) })
+	im := pageImport{files: []modDraftFile{{rel, data}}}
+	if len(with) > 0 {
+		im.edit = func(w *editorWorkspaceState, rels []string) error {
+			for _, edit := range with {
+				if err := edit(w, rels[0]); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
 	}
-	rels, d, err := s.importModFiles([]modDraftFile{{rel, data}}, replace, again, each...)
+	rels, d, err := s.importModFiles(nil, im, replace, again)
 	if err != nil {
 		return "", nil, err
 	}
@@ -256,26 +263,34 @@ type modDraftFile struct {
 	data []byte
 }
 
-// importModFiles is importModFile for files put together in one undo
-// step; with is given their paths in the order of files.
-func (s *mapInspectionEdits) importModFiles(files []modDraftFile, replace bool, again func() (*ui.InspectionDocument, error), with ...func(*editorWorkspaceState, []string) error) ([]string, *ui.InspectionDocument, error) {
-	rels, ask := s.importPlaces(files, replace)
+// importModFiles is the one import of host files into the project: places,
+// held-file rule and write. A held file is replaced only when replace is set
+// or im says it is the record's own, else the question is the answer. With w
+// nil it is its own undo step, and again repeats it; else it runs in step w.
+func (s *mapInspectionEdits) importModFiles(w *editorWorkspaceState, im pageImport, replace bool, again func() (*ui.InspectionDocument, error)) ([]string, *ui.InspectionDocument, error) {
+	rels, ask := s.importPlaces(im.files, replace || im.own)
 	if ask != nil {
-		s.assetAsk = &modAssetRequest{again: again}
+		if w == nil {
+			s.assetAsk = &modAssetRequest{again: again}
+		}
 		return nil, nil, ask
+	}
+	put := func(w *editorWorkspaceState) error {
+		putDraftFiles(w, im.files, rels)
+		if im.edit == nil {
+			return nil
+		}
+		return im.edit(w, rels)
+	}
+	if w != nil {
+		return rels, nil, put(w)
 	}
 	m := s.inspector.mod
 	d, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
 		if err := w.openProject(m); err != nil {
 			return err
 		}
-		putDraftFiles(w, files, rels)
-		for _, edit := range with {
-			if err := edit(w, rels); err != nil {
-				return err
-			}
-		}
-		return nil
+		return put(w)
 	})
 	if err != nil {
 		return nil, nil, err
@@ -284,44 +299,38 @@ func (s *mapInspectionEdits) importModFiles(files []modDraftFile, replace bool, 
 	return rels, d, nil
 }
 
-// importPlaces is the path in the open project of each of files: a file
-// the project holds already goes over its held name when replace is set,
-// else the answer is the question to ask, naming it.
+// importPlaces is the path of each of files in the project: a held file goes
+// over its held name when replace is set, else the question names them all.
 func (s *mapInspectionEdits) importPlaces(files []modDraftFile, replace bool) ([]string, *ui.WorkspaceConfirmation) {
 	rels := make([]string, len(files))
+	var asked []string
 	for i, f := range files {
 		rels[i] = f.rel
 		if held, ok := s.heldModFile(f.rel); ok {
-			if !replace {
-				x := s.inspector
-				return nil, &ui.WorkspaceConfirmation{Action: modAssetReplaceKey, Message: fmt.Sprintf(x.word("editor.asset.replace"), held), Confirm: x.word("editor.mod.replacefile")}
-			}
+			asked = append(asked, held)
 			rels[i] = held
 		}
+	}
+	if len(asked) > 0 && !replace {
+		x := s.inspector
+		return nil, &ui.WorkspaceConfirmation{Action: modAssetReplaceKey, Message: fmt.Sprintf(x.word("editor.asset.replace"), strings.Join(asked, ", ")), Confirm: x.word("editor.mod.replacefile")}
 	}
 	return rels, nil
 }
 
-// pageImport is host files on their way into the mod for a page's record:
-// the draft's paths and bytes, whether a held file there is the record's
-// own, and the record's edit in the import's draft step, given the files'
-// paths in the order of files.
+// pageImport is host files on their way into the mod for a record: their
+// paths and bytes, whether a held file there is the record's own, and the
+// record's edit (nil: none), given the files' paths.
 type pageImport struct {
 	files []modDraftFile
 	own   bool
 	edit  func(w *editorWorkspaceState, rels []string) error
 }
 
-// draftImport puts the import im into the draft w and makes its record's
-// edit, in the draft step that holds w. A file the mod holds already, not
-// the record's own, is refused by the question the page's field route asks.
-func (s *mapInspectionEdits) draftImport(w *editorWorkspaceState, im pageImport) error {
-	rels, ask := s.importPlaces(im.files, im.own)
-	if ask != nil {
-		return ask
-	}
-	putDraftFiles(w, im.files, rels)
-	return im.edit(w, rels)
+// importFiles is im in the draft step k.
+func (k kindFiles) importFiles(im pageImport) error {
+	_, _, err := k.s.importModFiles(k.w, im, k.replace, nil)
+	return err
 }
 
 // putDraftFiles puts files at rels into the draft w's project.

@@ -73,6 +73,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor's MCP server selects records by a rule (kind, owner, group, a name the search finds, an area, field values) with select_records, and apply_to_records sets fields on all of them, moves them or deletes them in one call and one undo step; one refusing record refuses the whole call with its reason, and a dry run shows each record's change first.
 - [BASE] A trigger copy now gets its own text in every case: a second-game trigger that sends an event gets its own text section, and a dialogue copied with it gets its own pages, so editing the copy no longer changes the original.
 - [BASE] A mod's speaker can be a unit of its map: the dialogue shows that unit as he is now (his worn set too) and, when he is dead or gone, his figure with nothing worn, the same after a save and load. The map editor and its MCP server (speaker_unit on messages, triggers and dialogue nodes) make a unit a speaker without a picture.
+- [BASE] Writing a mod page over MCP with a picture the mod already holds now names the held files and replaces them when confirmed, as the field edit does, and a terrain ground asks too.
 
 ## 0.167.0
 
