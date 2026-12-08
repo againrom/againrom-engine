@@ -161,30 +161,27 @@ func (s *mapInspectionEdits) placeGroup(m *mapedit.Editor, items []groupPlacemen
 	for {
 		var refusals []string
 		placed := map[int]int{}
-		for n, it := range items {
+		for n, err := range applySteps(m, len(items), func(n int) error {
+			it := items[n]
 			if why, ok := closed[n]; ok {
-				refusals = append(refusals, why)
-				continue
+				return selectionRefusal(why)
 			}
 			a := admissionFor(m, it.ref.Kind, admitGroup)
 			switch a.verdict(view, it.cell) {
 			case cellOutside:
-				refusals = append(refusals, fmt.Sprintf(s.inspector.word("editor.selection.outside"), s.recordName(it.ref), it.cell.X, it.cell.Y))
-				continue
+				return selectionRefusal(fmt.Sprintf(s.inspector.word("editor.selection.outside"), s.recordName(it.ref), it.cell.X, it.cell.Y))
 			case cellInRing, cellAtEdge:
-				refusals = append(refusals, s.refusalNote(it.ref, a.refusal(view, it.cell, wordRef("editor.cell.plain"))))
-				continue
+				return selectionRefusal(s.refusalNote(it.ref, a.refusal(view, it.cell, wordRef("editor.cell.plain"))))
 			}
-			before := m.Mark()
 			i, err := it.apply(m)
-			if err != nil {
-				for m.Mark() > before {
-					m.Undo()
-				}
-				refusals = append(refusals, s.refusalNote(it.ref, err))
-				continue
+			if err == nil {
+				placed[n] = i
 			}
-			placed[n] = i
+			return err
+		}) {
+			if err != nil {
+				refusals = append(refusals, s.refusalNote(items[n].ref, err))
+			}
 		}
 		after, err := m.Map()
 		if err != nil {
@@ -475,8 +472,8 @@ func (s *mapInspectionEdits) groupEditOn(first func(*mapedit.Editor) (bool, erro
 	var placed []ui.RecordRef
 	var refusals, more []string
 	var refused []ui.SelectionRefusal
-	d, err := s.change(func(m *mapedit.Editor) (bool, error) {
-		mark, wrote := m.Mark(), false
+	d, err := s.setEdit(func(m *mapedit.Editor) (bool, error) {
+		wrote := false
 		if first != nil {
 			var err error
 			if wrote, err = first(m); err != nil {
@@ -488,7 +485,6 @@ func (s *mapInspectionEdits) groupEditOn(first func(*mapedit.Editor) (bool, erro
 		if err == nil && extra != nil {
 			more = extra(m)
 		}
-		m.Squash(mark)
 		return wrote || len(placed) > 0, err
 	})
 	if err != nil {
@@ -502,48 +498,68 @@ func (s *mapInspectionEdits) groupEditOn(first func(*mapedit.Editor) (bool, erro
 	return out, nil
 }
 
-// GroupEdits runs edits on one copy of the map through batchOn, each edit
+// applySteps runs steps 0..n-1 on m in order, each taking back what it wrote
+// when it refuses, and answers each step's refusal, nil for one taken.
+func applySteps(m *mapedit.Editor, n int, step func(i int) error) []error {
+	refusals := make([]error, n)
+	for i := range refusals {
+		mark := m.Mark()
+		if refusals[i] = step(i); refusals[i] != nil {
+			for m.Mark() > mark {
+				m.Undo()
+			}
+		}
+	}
+	return refusals
+}
+
+// setEdit is the one route of a set edit: run writes the set on a copy of
+// the map with every edit call of these edits writing that copy, and what it
+// wrote is folded into one history entry taken through change, so the set is
+// one undo step and meets the checks of one edit. run answers whether it
+// changed anything; an error drops the copy.
+func (s *mapInspectionEdits) setEdit(run func(m *mapedit.Editor) (bool, error)) (*ui.InspectionDocument, error) {
+	return s.change(func(m *mapedit.Editor) (bool, error) {
+		changed := false
+		err := s.batchOn(m, func() (err error) {
+			changed, err = run(m)
+			return err
+		})
+		return changed && err == nil, err
+	})
+}
+
+// GroupEdits runs edits on one copy of the map through setEdit, each edit
 // a call of these edits' own operations: a refused edit is taken back from
 // the copy and the next one runs. With no refusal and not dry the copy is
-// taken as one edit through change, so the whole group is one undo step and
-// meets the checks of one edit; else the copy is dropped. A dry group stages
-// a unit's name on a stage of its own, which it drops.
+// taken as one edit, so the whole group is one undo step and meets the
+// checks of one edit; else the copy is dropped. A dry group stages a unit's
+// name on a stage of its own, which it drops.
 func (s *mapInspectionEdits) GroupEdits(edits []func() error, dry bool) (_ *ui.InspectionDocument, refusals []error, said error) {
 	defer s.worded(&said)
 	refused := false
-	run := func(m *mapedit.Editor) error {
-		refusals, refused = make([]error, len(edits)), false
-		return s.batchOn(m, func() error {
-			for i, edit := range edits {
-				mark := m.Mark()
-				if refusals[i] = edit(); refusals[i] != nil {
-					refused = true
-					for m.Mark() > mark {
-						m.Undo()
-					}
-				}
-			}
-			return nil
-		})
+	run := func(m *mapedit.Editor) (bool, error) {
+		mark := m.Mark()
+		refusals = applySteps(m, len(edits), func(i int) error { return edits[i]() })
+		at := slices.IndexFunc(refusals, func(e error) bool { return e != nil })
+		if refused = at >= 0; refused {
+			// The first refusal drops the copy; the caller answers them all.
+			return false, refusals[at]
+		}
+		return m.Mark() > mark, nil
 	}
 	if dry {
 		was := s.stage
 		s.stage = &workspaceStage{root: s}
 		defer func() { s.stage = was }()
-		err := run(s.model.Clone())
+		m := s.model.Clone()
+		err := s.batchOn(m, func() error { _, err := run(m); return err })
+		if refused {
+			err = nil
+		}
 		return nil, refusals, err
 	}
-	d, err := s.change(func(m *mapedit.Editor) (bool, error) {
-		mark := m.Mark()
-		if err := run(m); err != nil {
-			return false, err
-		}
-		if refused {
-			// The first refusal drops the copy; the caller answers them all.
-			return false, refusals[slices.IndexFunc(refusals, func(e error) bool { return e != nil })]
-		}
-		return m.Mark() > mark, nil
-	})
+	d, err := s.setEdit(run)
 	if refused {
 		return nil, refusals, nil
 	}
@@ -563,24 +579,24 @@ func (s *mapInspectionEdits) DeleteRecords(refs []ui.RecordRef) (_ ui.SelectionE
 	})
 	var refusals []string
 	deleted := 0
-	d, err := s.change(func(m *mapedit.Editor) (bool, error) {
+	d, err := s.setEdit(func(m *mapedit.Editor) (bool, error) {
 		refusals, deleted = nil, 0
-		mark := m.Mark()
-		for _, ref := range order {
-			k, err := selectionKind(ref.Kind)
+		for i, err := range applySteps(m, len(order), func(i int) error {
+			k, err := selectionKind(order[i].Kind)
 			if err == nil {
-				err = s.deleteGate(ref.Kind)
+				err = s.deleteGate(order[i].Kind)
 			}
 			if err == nil {
-				err = deleteRecord(m, k, ref.Index)
+				err = deleteRecord(m, k, order[i].Index)
 			}
+			return err
+		}) {
 			if err != nil {
-				refusals = append(refusals, s.refusalNote(ref, err))
+				refusals = append(refusals, s.refusalNote(order[i], err))
 				continue
 			}
 			deleted++
 		}
-		m.Squash(mark)
 		return deleted > 0, nil
 	})
 	if err != nil {
