@@ -300,8 +300,7 @@ func (w *World) dropCastApproach(i int) {
 // castApproachPursues reports which order carries a caster's armed cast. A
 // computer caster holds an attack order on its victim, and so does a human
 // participant's creature on its own class-slot cast; the human participant's
-// book order holds a walk. Either walks as castApproachEntry says; a profile
-// keeping its own walk pursues the victim or walks to the target's cell.
+// book order holds a walk. Either walks as castApproachEntry says.
 func (w *World) castApproachPursues(e Entity) bool {
 	return w.computerControlledUnit(e) || e.hasCreatureSpells() && e.HasAttackTarget
 }
@@ -321,7 +320,10 @@ func (w *World) armCastApproach(i int, c *bookCast, victim EntityID, pursue bool
 			!w.attachAttack(i, victim, AttackTargetUnit, false) {
 			return false
 		}
-		castApproachRules[w.game.castApproach].aim(w, i, *c)
+		// The step then walks to the cell with a full search (MAGIC-538).
+		if a := w.entities[i]; w.game.castApproach.armEndsOtherWalk && c.AtCell && a.HasTarget && (a.TargetX != c.X || a.TargetY != c.Y) {
+			w.clearOrder(i)
+		}
 	} else {
 		w.attachMoveOrder(i, c.X, c.Y, false)
 	}
@@ -384,43 +386,17 @@ type castApproachWay struct {
 	cell   cell
 }
 
-// castApproachRule names how a profile walks an armed cast approach
-// (castApproachRules).
-type castApproachRule uint8
+// castApproachRow is a profile's cast approach (MAGIC-538, MOVE-219). A cast
+// at a unit enters the pursuit (unitPursuit) or keeps a walking caster's move
+// order on the target's cell; a cast at a cell is walked to it (cellWalk) or
+// left to the caster's order; arming ends a pursuer's walk elsewhere
+// (armEndsOtherWalk, DIV-5847).
+type castApproachRow struct{ unitPursuit, cellWalk, armEndsOtherWalk bool }
 
-const (
-	// castApproachEntered: a cast at a unit enters the pursuit for the
-	// order's target and a cast at a cell walks to its cell (MAGIC-538: the
-	// actor approach passes the target to the pursuit step, the point
-	// approach calls the walk; MOVE-219).
-	castApproachEntered castApproachRule = iota
-	// castApproachOwnWalk: a pursuing caster pursues its victim with the
-	// attack, a walking caster walks to the target's cell, re-aimed as the
-	// target changes cell.
-	castApproachOwnWalk
-)
-
-// castApproachBody is one rule's row: way gives how actor e walks its armed
-// approach c, aim points a pursuing caster i's walk when the approach is
-// armed, and reaim keeps a walking caster's move order on its target.
-type castApproachBody struct {
-	way   func(w *World, e Entity, c bookCast) (castApproachWay, bool)
-	aim   func(w *World, i int, c bookCast)
-	reaim func(w *World, i int, c *bookCast)
-}
-
-var castApproachRules = [...]castApproachBody{
-	castApproachEntered: {way: enteredCastApproach, aim: aimCastWalk, reaim: func(*World, int, *bookCast) {}},
-	castApproachOwnWalk: {
-		way:   func(*World, Entity, bookCast) (castApproachWay, bool) { return castApproachWay{}, false },
-		aim:   func(*World, int, bookCast) {},
-		reaim: reaimCastWalk,
-	},
-}
+var firstGameCastApproach = castApproachRow{unitPursuit: true, cellWalk: true, armEndsOtherWalk: true}
 
 // castApproachEntry is how actor e walks its armed cast approach; ok is false
-// without one, for a target off the map and under a profile that keeps its
-// own walk.
+// without one or a target on the map.
 func (w *World) castApproachEntry(e *Entity) (castApproachWay, bool) {
 	if len(w.bookCasts) == 0 {
 		return castApproachWay{}, false
@@ -429,42 +405,26 @@ func (w *World) castApproachEntry(e *Entity) (castApproachWay, bool) {
 	if !s.approaching() {
 		return castApproachWay{}, false
 	}
-	return castApproachRules[w.game.castApproach].way(w, *e, w.bookCasts[s.bookAt])
-}
-
-func enteredCastApproach(w *World, e Entity, c bookCast) (castApproachWay, bool) {
+	row, c := w.game.castApproach, w.bookCasts[s.bookAt]
 	if c.AtCell {
+		if !row.cellWalk {
+			return castApproachWay{}, false
+		}
 		return castApproachWay{atCell: true, cell: cell{x: c.X, y: c.Y}}, true
 	}
 	ti := indexOfEntity(w.entities, c.Target)
-	if ti < 0 || c.Target == e.ID || w.entities[ti].OffMap {
+	if !row.unitPursuit || ti < 0 || c.Target == e.ID || w.entities[ti].OffMap {
 		return castApproachWay{}, false
 	}
 	return castApproachWay{entry: pursuitEntry{target: ti, cast: true}}, true
 }
 
-// aimCastWalk ends pursuing caster i's walk toward another point when its
-// cast at a cell is armed, and keeps its attack order (DIV-5847); the step
-// then walks it to the cell with a full search, as the point approach's +9
-// store makes the walk search (MAGIC-538).
-func aimCastWalk(w *World, i int, c bookCast) {
-	e := w.entities[i]
-	if c.AtCell && e.HasTarget && (e.TargetX != c.X || e.TargetY != c.Y) {
-		w.clearOrder(i)
-	}
-}
-
-// walkApproach keeps a walking caster's approach on a unit aimed as its
-// profile says. A cast at a cell keeps its cell.
+// walkApproach re-aims a walking caster's move order at its unit target's
+// cell where the row has no pursuit entry.
 func (w *World) walkApproach(i int, c *bookCast) {
-	if c.AtCell || w.castApproachPursues(w.entities[i]) {
+	if c.AtCell || w.game.castApproach.unitPursuit || w.castApproachPursues(w.entities[i]) {
 		return
 	}
-	castApproachRules[w.game.castApproach].reaim(w, i, c)
-}
-
-// reaimCastWalk keeps the move order on the target's cell.
-func reaimCastWalk(w *World, i int, c *bookCast) {
 	ti := indexOfEntity(w.entities, c.Target)
 	if ti < 0 {
 		return
