@@ -112,8 +112,8 @@ func (s *mapInspectionEdits) CopyTrigger(index int) (_ *ui.InspectionDocument, s
 		if err := registerCollision(sc, limits, added); err != nil {
 			return false, s.checkWords(err)
 		}
-		// Only a game whose parameters carry message kinds has pages to copy.
-		page := kindRuleBodies[scriptprofile.VocabularyOf(limits.Ops).Kinds].copyPage(s)
+		// Both games show a message by a page or a text section of the map.
+		page := s.copyMessagePage
 		dialogues := s.newDialogueCopier(limits.UntypedAsInt)
 		action := page
 		if dialogues != nil {
@@ -140,17 +140,14 @@ func (s *mapInspectionEdits) CopyTrigger(index int) (_ *ui.InspectionDocument, s
 	return d, err
 }
 
-// kindRuleBody is the body of a parameter kinds rule: the page a copied
-// trigger's message action gets, and the kind of a parameter.
+// kindRuleBody is the body of a parameter kinds rule: the kind of a parameter.
 type kindRuleBody struct {
-	copyPage      func(s *mapInspectionEdits) func(*alm.ScriptNode) error
 	parameterKind func(condition bool, opcode uint32, types [10]uint32, slot int) uint32
 }
 
 // kindRuleBodies is the body of each parameter kinds rule, by its value.
 var kindRuleBodies = [...]kindRuleBody{
 	scriptprofile.EventKinds: {
-		copyPage: func(*mapInspectionEdits) func(*alm.ScriptNode) error { return nil },
 		parameterKind: func(condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
 			if showsText(condition, opcode, types, slot) {
 				return ui.ScriptMessageParameter
@@ -162,7 +159,6 @@ var kindRuleBodies = [...]kindRuleBody{
 		},
 	},
 	scriptprofile.FirstKinds: {
-		copyPage: func(s *mapInspectionEdits) func(*alm.ScriptNode) error { return s.copyMessagePage },
 		// A parameter's kind is the type its node stores; the first game's
 		// message, spell and variable arms are not the second game's.
 		parameterKind: scriptParameterKind,

@@ -12,7 +12,8 @@ import (
 // dialogueCopier gives each custom dialogue a copied trigger starts a copy
 // under a new name. A dialogue is copied once however many actions start it;
 // a reply that starts another custom dialogue gets a new action node naming
-// that dialogue's copy, and that dialogue is copied too.
+// that dialogue's copy, and that dialogue is copied too; a reply that shows a
+// message gets a new action node showing a new page of the same text.
 type dialogueCopier struct {
 	s       *mapInspectionEdits
 	untyped bool
@@ -95,11 +96,20 @@ func (c *dialogueCopier) write(m *mapedit.Editor) error {
 			for _, r := range n.Replies {
 				for k, a := range r.Actions {
 					at := nodeIndex(sc.Actions, a.ID)
-					if at < 0 || !sc.Actions[at].InteractiveMessage(c.untyped) || c.held[sc.Actions[at].Label] == nil {
+					if at < 0 {
 						continue
 					}
 					node := sc.Actions[at]
-					r.Actions[k] = ui.WizardNode{Opcode: node.Opcode, Types: node.Type, Values: node.Value, Label: c.rename(node.Label)}
+					if err := c.s.copyMessagePage(&node); err != nil {
+						return err
+					}
+					if err := c.action(&node); err != nil {
+						return err
+					}
+					if node.Value == sc.Actions[at].Value && node.Label == sc.Actions[at].Label {
+						continue
+					}
+					r.Actions[k] = ui.WizardNode{Opcode: node.Opcode, Types: node.Type, Values: node.Value, Label: node.Label}
 				}
 			}
 		}
