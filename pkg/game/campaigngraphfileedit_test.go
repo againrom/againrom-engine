@@ -77,7 +77,7 @@ func TestCampaignGraphEditsAModOfNumberNamedMaps(t *testing.T) {
 				files := tree(t, dir)
 				graphAction(t, e, "graph.edit")
 				clickGraphMission(t, e, 20)
-				for _, edit := range []struct{ key, value string }{{"AutoGetMission", "-1"}, {"landing", "1"}, {"add", "maps/detour.alm"}} {
+				for _, edit := range []struct{ key, value string }{{"AutoGetMission", "-1"}, {"landing", "0"}, {"add", "maps/detour.alm"}} {
 					before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
 					var err error
 					if edit.key == "add" {
@@ -110,7 +110,7 @@ func TestCampaignGraphEditsAModOfNumberNamedMaps(t *testing.T) {
 				}
 				saved := tree(t, dir)
 				written := saved[mod.MissionsFile]
-				for _, want := range []string{"number  = 20\n", "AutoGetMission = 21\n", "party = [{ character = \"npc22\" }]\n", "map     = \"maps/detour.alm\"\n"} {
+				for _, want := range []string{"number  = 20\n", "AutoGetMission = 21\n", "guest   = 22\n", "map     = \"maps/detour.alm\"\n"} {
 					if !strings.Contains(written, want) {
 						t.Fatalf("written rows lack %q:\n%s", want, written)
 					}
@@ -147,7 +147,7 @@ func TestCampaignGraphEditsAModOfNumberNamedMaps(t *testing.T) {
 func TestMissionsPageEditsANumberNamedMission(t *testing.T) {
 	for _, rows := range []bool{false, true} {
 		_, s, dir := numberNamedFixture(t, "english", rows)
-		for _, edit := range [][2]string{{"landing", "1"}, {"AutoGetMission", "-1"}} {
+		for _, edit := range [][2]string{{"landing", "0"}, {"AutoGetMission", "-1"}} {
 			steps := len(s.undoWorkspace)
 			if _, err := s.SetWorkspaceField("package", edit[0], edit[1]); err != nil {
 				t.Fatalf("rows %t %v: %v", rows, edit, err)

@@ -481,6 +481,24 @@ func (p missionPorts) bindSeams(mw *mapWorld, v *ui.Viewer) ui.MapTick {
 	return mw.paced
 }
 
+// entryMember is member as a fresh start mints him: his holdings made
+// explicit, and a member with no carried state, constructed for this
+// mission, wearing the Spell the template equip builds.
+func entryMember(member mapload.PartyMember, table *mapload.Table) mapload.PartyMember {
+	out := mapload.MaterializePartyCarry(member, table)
+	worn := out.Carry.EquippedItems[:]
+	if member.Carry == nil {
+		joinedWornSpells(worn, table)
+	} else {
+		for slot := range worn {
+			if worn[slot].SourceEquipment.Class == 0 {
+				joinedWornSpells(worn[slot:slot+1], table)
+			}
+		}
+	}
+	return out
+}
+
 // startMission turns the decoded map into a started mission and grants what
 // entering it grants. A resume's positions are written into the map first, in
 // the one window where its unit records are still records.
@@ -511,19 +529,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		mapload.WithdrawBorderPlacements(mv.Map)
 		entryParty = make([]mapload.PartyMember, len(r.party))
 		for i, member := range r.party {
-			entryParty[i] = mapload.MaterializePartyCarry(member, table)
-			// A member with no carried state is constructed for this
-			// mission and wears the Spell the template equip builds.
-			worn := entryParty[i].Carry.EquippedItems[:]
-			if member.Carry == nil {
-				joinedWornSpells(worn, table)
-			} else {
-				for slot := range worn {
-					if worn[slot].SourceEquipment.Class == 0 {
-						joinedWornSpells(worn[slot:slot+1], table)
-					}
-				}
-			}
+			entryParty[i] = entryMember(member, table)
 		}
 	}
 	var draws *sim.Draws
@@ -544,6 +550,13 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		started := *table
 		started.GuestHero = r.hero.traits()
 		started.StartSlots = true
+		if r.fresh() {
+			// A companion record won in a mod mission and still waiting joins
+			// on the map that hands him over, minted from that record.
+			for _, member := range r.town.waitingCompanions() {
+				started.Waiting = append(started.Waiting, entryMember(member, table))
+			}
+		}
 		table = &started
 	}
 	ms, err := startMissionFromWith(mv.Map, addr, r.n, table, diff, entryParty, draws)

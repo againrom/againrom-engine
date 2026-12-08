@@ -131,7 +131,7 @@ func TestModMissionAfterAWinIsTheStartingHerosMap(t *testing.T) {
 				t.Fatalf("a %v %s: the SAV does not play its branch with its stash", k, name)
 			}
 			if g.stash == nil {
-				if got, ok := back.joining(30, 22); !ok || got.CompanionNPC != 22 {
+				if got, ok := back.joining(22); !ok || got.CompanionNPC != 22 {
 					t.Fatalf("a %v %s: the guest of the branch does not join", k, name)
 				}
 			}

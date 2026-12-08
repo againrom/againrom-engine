@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,22 +57,29 @@ func campaignFlowFront(t *testing.T, d mod.MissionData) *FrontEnd {
 	return f
 }
 
-func TestModMissionFlowRejectsPastGuestTown(t *testing.T) {
+// A companion mission whose win returns the campaign past every place that
+// meets its companion still loads and plays; the load says that his record
+// joins nowhere. A row's chapter no longer chooses the town.
+func TestModMissionFlowWarnsPastGuestTown(t *testing.T) {
 	for _, tc := range []struct {
-		name, source, want string
-		line               int
+		name, source string
+		line         int
 	}{
-		{"campaign", campaignFlowRow(30, "guest = 22\nchapter = 30"), "town of chapter 40, not chapter 30", 1},
-		{"automatic", campaignFlowRow(20, "AutoGetMission = 30\nguest = 22\nchapter = 30"), "town of chapter 40, not chapter 30", 1},
-		{"added", campaignFlowRow(10, "AutoGetMission = 11") + campaignFlowRow(11, "map = \"guest.alm\"\nguest = 22\nchapter = 30"), "town of chapter 20, not chapter 30", 6},
-		{"replace", strings.Replace(campaignFlowRow(30, "map = \"guest.alm\"\nguest = 22\nchapter = 30"), "campaign", "replace", 1), "town of chapter 40, not chapter 30", 1},
-		{"after", "[[mission]]\nkey = \"guest\"\nnumber = 25\nmap = \"guest.alm\"\nafter = 20\nguest = 22\nchapter = 40\n", "town of chapter 30, not chapter 40", 1},
+		{"campaign", campaignFlowRow(30, "guest = 22\nchapter = 30"), 1},
+		{"automatic", campaignFlowRow(20, "AutoGetMission = 30\nguest = 22\nchapter = 30"), 1},
+		{"replace", strings.Replace(campaignFlowRow(30, "map = \"guest.alm\"\nguest = 22\nchapter = 30"), "campaign", "replace", 1), 1},
+		{"after", "[[mission]]\nkey = \"guest\"\nnumber = 25\nmap = \"guest.alm\"\nafter = 20\nguest = 22\nchapter = 40\n", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := campaignFlowFront(t, mod.MissionData{})
-			_, err := f.SetModMissions(campaignFlowRows(t, tc.source))
-			if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("data/missions.toml:%d:", tc.line)) || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("load = %v, want file, line and %q", err, tc.want)
+			warnings, err := f.SetModMissions(campaignFlowRows(t, tc.source))
+			if err != nil {
+				t.Fatalf("load = %v, want the mission to load", err)
+			}
+			want := fmt.Sprintf("data/missions.toml:%d: companion 22", tc.line)
+			found := slices.ContainsFunc(warnings, func(w string) bool { return strings.Contains(w, want) && strings.Contains(w, "joins nowhere") })
+			if found != (tc.line != 0) {
+				t.Fatalf("warnings = %q, want the join-nowhere line %t", warnings, tc.line != 0)
 			}
 		})
 	}
@@ -217,6 +225,14 @@ func TestModMissionFlowWaitingPartyKeepsEveryField(t *testing.T) {
 						control.Carried[i] = mapload.CloneParty([]mapload.PartyMember{member})[0]
 					}
 				}
+			}
+			if tc.number == 40 {
+				// A party of one installed character lands that companion:
+				// his record waits for a place that meets him; none follows.
+				if !f.Town.guest.waits(22) {
+					t.Fatal("the companion's record of the party row does not wait")
+				}
+				f.Town.guest = nil
 			}
 			if a, b := currentTownSave(t, f), currentTownSave(t, control); !bytes.Equal(a, b) {
 				da, db := engineSaveDocument(t, a), engineSaveDocument(t, b)

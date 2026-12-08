@@ -1092,13 +1092,13 @@ add a mission; see Campaign flow below.
 | `texts` | optional; a folder inside the mod whose `*.txt` files (at most 64) serve as the mission's `main/text/battle/m<number>/` files: `eventNN.txt`, `tipsNN.txt`, `briefmap.txt`, the world map's mission text, and `units.txt`, the names of the map's placed units. Write them in UTF-8; the game encodes each into the running install's bytes, so one folder reads right on the English and the Russian base. Typographic quotes, dashes, the ellipsis and the no-break space are written as their plain forms (`"`, `'`, `-`, `...`, a space); any other character the install has no byte for is dropped, and the map check names it when the editor saves into the mod. A file that is not valid UTF-8 is served byte for byte, as mods written before UTF-8 were. A short install-encoded Russian file whose high bytes happen to form valid UTF-8 (CP866 `e2 a0 ac`) is read as UTF-8; whole sentences are not |
 | `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`, written into the mission's `title.txt` and `briefing.txt` |
 | `after` | guest rows only, required; the mission whose win starts this mission: a campaign mission whose successor is a town, or a guest mission of the active mods |
-| `guest` | the guest form: the campaign companion who plays it, as the town of `chapter` would grant him or her over the party |
-| `chapter` | the guest form: the town the chain ends in, whose `AddHero` grants `guest` |
+| `guest` | the companion landing: a companion of the campaign (a town `AddHero` or a map handover) who plays it; his record joins where the campaign next meets him |
+| `chapter` | optional and ignored: an older row's return town; the join place follows from where the campaign meets `guest` |
 | `party` | instead of `guest`, `chapter` and `carry`: 1 to 8 members, an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...] }` (see Guest parties) |
 | `AutoGetMission` | campaign and replace rows only; the successor mission number; `-1` removes the automatic link |
 | `Payment` | campaign and replace rows only; optional payment to the main party on completion, 0..1000000 |
 | `gold` | optional, 0..1000000, default 0; the guest party's purse |
-| `carry` | optional; only `"join"`: the guest joins in the town of `chapter` through its own grant, as he or she ended the chain |
+| `carry` | optional; only `"join"`: the companion joins, as he or she ended the chain, at the first later town that grants or map that hands him over |
 | `class` | optional, guest missions only; `"fighter"` or `"mage"`: the mission plays only when the starting hero is of that class (see Missions by starting hero) |
 | `sex` | optional, guest missions only; `"male"` or `"female"`: the mission plays only when the starting hero is of that sex |
 | `report` | optional, a row with a `map`; the name of a dialogue file in the map's dialogue folder (`<stem>.dialogs/<name>.toml`, see Interactive dialogues) whose nodes offer no replies. The town plays it once after the mission's win (see Mission reports) |
@@ -1238,8 +1238,8 @@ Payment = 75
 ```
 
 Campaign and replace rows default to the main party; `party = "main"` states
-that explicitly. Either may instead set `guest` with `chapter`, or the same
-`party` array a guest row takes. `gold` is that guest party's purse. A guest
+that explicitly. Either may instead set `guest`, or the same `party` array a
+guest row takes. `gold` is that guest party's purse. A guest
 plays while the main party waits in a SAV. Only the joining guest's state
 comes back. Up to 64 guests may await their separate town grants; entering
 another guest mission at that limit is refused. Other members, purse and loot
@@ -1247,10 +1247,25 @@ stay behind. The campaign win then
 completes for the waiting main party, including its payment, town, documents
 and mercenary unlocks. The main party in an added mission keeps its loot,
 experience and inventory through the ordinary campaign carry.
-A joining guest's chapter must be the town reached after the mission and
-its automatic successors, and that town must grant the companion. A chapter
-already passed, or a chain ending in another town, refuses the mod with its
-file and line.
+A mission lands the main party (the default) or one companion of the
+campaign: `guest`, or a `party` of one installed character with no hero.
+The companion list is read from the install: every town `AddHero` and every
+Hero placement a campaign map's script hands to the player (Brian, Rood
+Glaen and the rest). His record as he ended the mission waits in the save;
+the first town from the one the mission returns to that grants him, or map
+that hands him over, takes that record instead of the installed one. On such
+a map his placement is built from the record (level, skills, worn and
+carried items) where the map placed him, under the map's owner until its
+script hands him over; the record waits until that map is won, so a mission
+played again builds him from it again. There
+is no return-town field: `chapter` is read and ignored. A guest who is no
+companion of the campaign refuses the mod; a companion the campaign meets
+nowhere after the mission loads with a warning, and his record joins nowhere.
+The main party needs nothing at run time: a campaign or replace row without
+`guest` or `party`, or with `party = "main"`, plays as the install's mission.
+The editor offers exactly these two landings; a `party` array of several
+members or with the hero is no longer offered there, and a row already
+written with one still loads and plays as before (no file is rewritten).
 
 Campaign rows merge as whole missions by number, under the same `load-after`
 rule as replacements. Combine a map, flow and party in one row of a mod.
@@ -1286,8 +1301,11 @@ make one chain of any length; the first plays after a campaign mission, and
 the chain ends in the town that campaign mission's win opens, where the
 waiting party comes back when the last mission is won (DIV-4001). A member
 a mission's party names again comes as he or she ended the previous mission;
-the others are built anew. At most one mission of a chain uses the guest
-form, and its guest is the one who joins. A cycle (`after` naming a later
+the others are built anew. Each mission of a chain may land one
+companion, in the guest form or as a party of one installed character; the
+records of the companions wait side by side, each joining where the campaign
+next meets him, and a later mission that lands the same companion replaces his
+earlier record. A cycle (`after` naming a later
 link of the same chain) or a missing link (`after` naming neither a campaign
 mission nor a guest mission) is refused at load with the file and the line.
 A SAVE in any mission of the chain keeps the mod, the mission, the party the
@@ -3001,10 +3019,11 @@ plays from, the install's video archive, so a film the install does not hold
 gets no node. A mod cannot add or replace a film. A second-game mod graph
 shows incoming links from its catalog towns and hand-outs.
 
-The selected mission uses the Missions page's party fields: Main party,
-Guest companion with its town grant, or a Party of one to eight named
-members, with the same level and equipment controls. These write only the
-existing `party`, `guest`, `chapter` and `gold` keys. Moving an added guest
+The selected mission uses the Missions page's Lands as field: Main party
+(a campaign row's default) or one Companion, with a read-only line naming
+the town or map where his record joins. A row already written with a Party
+array shows it and keeps its member fields. These write only the existing
+`party`, `guest` and `gold` keys. Moving an added guest
 mission to a new place keeps the party and puts the mission on the campaign route.
 
 With Edit missions on, a click on a town or a hand-out selects it. A town

@@ -37,6 +37,8 @@ func (s *mapInspectionEdits) guestRow(d *editorModDocument, id string) (mod.Miss
 		return mod.Mission{}, errors.New(s.inspector.word("editor.mod.err.nonumber"))
 	}
 	m.Mod = id
+	// A party of one installed character lands that companion: his record
+	// joins where the campaign next meets him (mod.Mission.Companion).
 	m.Party = []mod.GuestMember{{Character: mod.InstallCharacterKey(int32(m.Guest))}}
 	m.Guest, m.Chapter, m.Carry = 0, 0, ""
 	for i := len(d.Missions) - 1; i >= 0; i-- {

@@ -807,7 +807,13 @@ func (f *FrontEnd) restoreOriginal(saved []byte, guest *guestMission) (open ui.M
 		return nil, false, nil, err
 	}
 	if guest != nil {
-		guest.previous = src.guest
+		// The records of the won links wait above the town's own list.
+		guest = guest.clone()
+		tail := guest
+		for tail.previous != nil {
+			tail = tail.previous
+		}
+		tail.previous = src.guest
 		src.guest = guest
 	}
 	selectedMarkers, err := f.campaign().selectedMarkers(f, src)

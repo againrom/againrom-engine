@@ -25,7 +25,7 @@ func (s *mapInspectionEdits) ModMissionPlaces() []ui.ModMissionPlace {
 			continue
 		}
 		p := ui.ModMissionPlace{Key: m.Key, Map: m.Map, Kind: m.Kind, Number: m.Number, After: m.After, Title: m.Title,
-			Landing: missionLanding(m.Kind, m.Guest, len(m.Party)), Guest: m.Guest, Chapter: m.Chapter, Gold: m.Gold}
+			Landing: missionLanding(m), Guest: m.Guest, Chapter: m.Chapter, Gold: m.Gold}
 		if m.AutoGetMission != nil {
 			next := *m.AutoGetMission
 			p.Successor = &next

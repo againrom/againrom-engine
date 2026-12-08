@@ -285,9 +285,7 @@ func TestModCharactersPageGuestsBuildAtMissionLevelsWithEquipment(t *testing.T) 
 			setCharacter(t, s, "character.0.name.ru", "Гостья")
 			setCharacter(t, s, "character.0.face", "7")
 			c := s.modCharacters()[0]
-			if _, err := s.SetWorkspaceField("package", "landing", "1"); err != nil {
-				t.Fatal(err)
-			}
+			writtenParty(t, s)
 			offered := false
 			for _, field := range s.WorkspaceFields("package") {
 				if field.Key == "party.0.character" {

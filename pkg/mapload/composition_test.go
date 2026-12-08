@@ -44,6 +44,34 @@ func composedHumanRow(typeID, face, gender int32) []int32 {
 	})
 }
 
+// A party that leaves the main hero out composes npc21..24 for the hero the
+// player chose (Table.GuestHero), not for the member who leads in his place:
+// with the traitor mage leading for a chosen male fighter, the placed monk
+// is the woman fighter that hero meets, not the man a woman mage would meet.
+func TestAGuestPartyComposesTheNPCsForTheChosenHero(t *testing.T) {
+	table := &mapload.Table{
+		Humans: defCollection{
+			{},
+			{name: "PC_Danath", params: composedHumanRow(3, 5, 0), strings: []string{"Sword"}},
+			{name: "PC_Naira", params: composedHumanRow(14, 1, 1), strings: []string{"Bow"}},
+			{name: "PC_Fergard", params: composedHumanRow(24, 3, 0)},
+			{name: "PC_Reniesta", params: composedHumanRow(24, 1, 1)},
+		},
+		NPC: composedRegistry(t), Shapes: identityScale(), Materials: identityScale(), Weapons: swordAndBow(),
+		GuestHero: &data.HeroTraits{},
+	}
+	m := &alm.Map{Width: 40, Height: 40, Units: []alm.Unit{{Owner: 1, X: 0x0c80, Y: 0x0c80, ClassID: 4, ClassSubID: 23, Flags: 1}}}
+	party := []mapload.PartyMember{{ID: "companion", StartingHero: true, PlayerCharacter: true, CompanionNPC: 22,
+		Mage: true, FigureDir: string(data.FigureDirWomanMage)}}
+	_, st, err := mapload.StartMission(m, table, mapload.DifficultyNormal, party)
+	if err != nil {
+		t.Fatalf("StartMission: %v", err)
+	}
+	if p, ok := st.Roster[0]; !ok || p.Name != "PC_Naira" {
+		t.Fatalf("placed npc23 composed as %q, want PC_Naira, the woman fighter a male fighter meets", p.Name)
+	}
+}
+
 // The mutation that reads the composition sentinel as a direct row selects one
 // fixed person in every case and fails the table below; a generic-class fallback
 // leaves entity.Class at 4 and fails independently.

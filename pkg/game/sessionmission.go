@@ -7,6 +7,7 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/sim"
 )
 
 // missionIdentity is the session's one answer to which mission it plays as
@@ -157,16 +158,16 @@ func (t *Town) guestMission() *guestMission {
 // snapshotGuest is a copy of the town's guest record for a save.
 func (t *Town) snapshotGuest() *guestMission { return t.guestMission().clone() }
 
-// takeGuestJoining is the guest the town of chapter grants as companion
-// npc, as she ended her mission, when one is waiting; taking her ends the
-// guest record.
-func (t *Town) takeGuestJoining(chapter, npc int) (mapload.PartyMember, bool) {
-	member, ok := t.guestMission().joining(chapter, npc)
+// takeGuestJoining is companion npc's waiting record, as he ended his
+// mission, when one is waiting; the town that grants him takes it, whatever
+// its chapter, and taking it ends that guest record.
+func (t *Town) takeGuestJoining(npc int) (mapload.PartyMember, bool) {
+	member, ok := t.guestMission().joining(npc)
 	if ok {
 		link := &t.guest
 		for *link != nil {
 			g := *link
-			if j, joins := g.joiner(); joins && g.member != nil && j.Chapter == chapter && j.Guest == npc {
+			if g.waits(npc) {
 				*link = g.previous
 				break
 			}
@@ -176,16 +177,37 @@ func (t *Town) takeGuestJoining(chapter, npc int) (mapload.PartyMember, bool) {
 	return member, ok
 }
 
+// takeMapJoined ends the waiting record of every companion the won map's
+// roster held and the carried party now holds: the map handed him over,
+// minted from that record (mapload.Table.Waiting), so it has joined. A
+// record waits until the win, so a mission played again mints it again.
+func (t *Town) takeMapJoined(roster map[sim.EntityID]mapload.PartyMember, carried []mapload.PartyMember) {
+	for _, p := range roster {
+		npc := p.CompanionID()
+		if npc == 0 || !slices.ContainsFunc(carried, func(c mapload.PartyMember) bool {
+			return c.Membership().Matches(mapload.CompanionMember, npc)
+		}) {
+			continue
+		}
+		t.takeGuestJoining(npc)
+	}
+}
+
+// waitingCompanions are the companion records won and waiting to join, for
+// a mission start: a map that hands one of them over mints him from it.
+func (t *Town) waitingCompanions() []mapload.PartyMember { return t.guestMission().waiting() }
+
 // playing reports that mission n is the guest's mission, still under way.
 func (g *guestMission) playing(n int) bool {
 	return g != nil && g.stash != nil && g.mission.Number == n
 }
 
-// leavesHeroOut reports that the link under way is a mod mission whose declared
-// party names no main hero, so its first member leads in his place.
+// leavesHeroOut reports that the link under way is a mod mission whose guest
+// party, a companion or a declared party, names no main hero, so its first
+// member leads in his place while the roles resolve against the waiting hero.
 func (g *guestMission) leavesHeroOut() bool {
 	m := g.mission
-	return !m.Campaign() && len(m.Party) != 0 && !slices.ContainsFunc(m.Party, func(p mod.GuestMember) bool { return p.Hero })
+	return m.GuestParty() && !slices.ContainsFunc(m.Party, func(p mod.GuestMember) bool { return p.Hero })
 }
 
 // returnMission is the mission whose return the world map shows after mission

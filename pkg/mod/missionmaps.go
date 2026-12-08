@@ -212,7 +212,11 @@ func (d MissionData) Replacements() []string {
 			}
 			switch {
 			case m.Guest != 0:
-				fields = append(fields, fmt.Sprintf("guest = %d, chapter = %d", m.Guest, m.Chapter))
+				guest := fmt.Sprintf("guest = %d", m.Guest)
+				if m.Chapter != 0 {
+					guest += fmt.Sprintf(", chapter = %d", m.Chapter)
+				}
+				fields = append(fields, guest)
 			case len(m.Party) != 0:
 				var members []string
 				for _, member := range m.Party {

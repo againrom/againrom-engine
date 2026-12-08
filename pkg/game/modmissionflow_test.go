@@ -378,10 +378,10 @@ func TestModMissionFlowPendingGuestsKeepTheirSeparateGrants(t *testing.T) {
 		t.Fatal(err)
 	}
 	town := &Town{guest: restored}
-	if p, ok := town.takeGuestJoining(30, 22); !ok || p.CompanionNPC != 22 || town.guest == nil {
+	if p, ok := town.takeGuestJoining(22); !ok || p.CompanionNPC != 22 || town.guest == nil {
 		t.Fatal("earlier grant lost the later guest")
 	}
-	if p, ok := town.takeGuestJoining(40, 23); !ok || p.CompanionNPC != 23 || town.guest != nil {
+	if p, ok := town.takeGuestJoining(23); !ok || p.CompanionNPC != 23 || town.guest != nil {
 		t.Fatal("later grant was not consumed")
 	}
 }

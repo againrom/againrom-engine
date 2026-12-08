@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"againrom/pkg/formats/alm"
@@ -207,6 +208,23 @@ func (m Mission) Heroes() herokind.Set { return herokind.Named(m.Class, m.Sex) }
 func (m Mission) Campaign() bool { return m.Kind == MissionReplace || m.Kind == MissionCampaign }
 
 func (m Mission) GuestParty() bool { return m.Guest != 0 || len(m.Party) != 0 }
+
+// Companion is the npc.reg record the mission lands, whose record joins the
+// campaign where the campaign next meets him: Guest, or the one member of a
+// party of one installed character with no hero; zero for any other landing.
+func (m Mission) Companion() int {
+	if m.Guest != 0 {
+		return m.Guest
+	}
+	if len(m.Party) != 1 || m.Party[0].Hero || !installCharacterKey.MatchString(m.Party[0].Character) {
+		return 0
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(m.Party[0].Character, "npc"))
+	if err != nil || n < 1 || n > maxMissionNumber {
+		return 0
+	}
+	return n
+}
 
 // after is the guest missions that play after mission n is won, for any
 // starting hero.
@@ -574,7 +592,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 		if m.Report != "" && !have["map"] {
 			return MissionData{}, bad(m.ReportLine, "report names a dialogue of the mission's map folder; the row names no map")
 		}
-		need := []string{"key", "number", "map", "after", "guest", "chapter"}
+		need := []string{"key", "number", "map", "after", "guest"}
 		if m.Campaign() {
 			need = need[:3]
 			if m.Kind == MissionCampaign {
@@ -593,8 +611,6 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 					return MissionData{}, bad(t.line, "chapter and carry require guest")
 				}
 				m.Carry = ""
-			} else if !have["chapter"] {
-				return MissionData{}, bad(t.line, "guest requires chapter")
 			}
 			if m.MainParty && m.GuestParty() || m.Guest != 0 && len(m.Party) != 0 {
 				return MissionData{}, bad(t.line, "choose party = main, guest with chapter, or a party array")

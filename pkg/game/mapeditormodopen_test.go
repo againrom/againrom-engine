@@ -227,9 +227,7 @@ func TestEditorPartyEquipmentOffersAModItem(t *testing.T) {
 	if x.mod.contextIssue != "" {
 		t.Fatal(x.mod.contextIssue)
 	}
-	if _, err := n.SetWorkspaceField("package", "landing", "1"); err != nil {
-		t.Fatal(err)
-	}
+	writtenParty(t, n)
 	var weapon *ui.InspectionField
 	fields := n.WorkspaceFields("package")
 	for i := range fields {

@@ -129,37 +129,28 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 			p.MainParty, p.Party, p.Guest, p.Chapter, p.Gold = true, nil, 0, 0, 0
 			return nil
 		}
-		if value == "1" {
-			if len(p.Party) == 0 {
-				n := p.Guest
-				if n == 0 {
-					c, e := s.inspector.loadCampaign()
-					if e != nil {
-						return e
-					}
-					m, e := testPlayGuest(c, s.inspector.archives.Containers)
-					if e != nil {
-						return e
-					}
-					n = m.Guest
+		// A party array is no landing to choose: a row already written with
+		// one keeps it, and another landing replaces it.
+		if value == "1" && len(p.Party) > 0 {
+			return nil
+		}
+		if value == "0" {
+			n := p.mission(nil, nil, mod.MissionPlace{}).Companion()
+			if n != 0 && len(p.Party) > 0 {
+				return nil
+			}
+			if n == 0 {
+				c, e := s.inspector.loadCampaign()
+				if e != nil {
+					return e
 				}
-				p.Party = []mod.GuestMember{{Character: mod.InstallCharacterKey(int32(n))}}
+				m, e := testPlayGuest(c, s.inspector.archives.Containers)
+				if e != nil {
+					return e
+				}
+				n = m.Guest
 			}
-			p.Guest, p.Chapter = 0, 0
-		} else if value == "0" {
-			p.Party = nil
-			c, e := s.inspector.loadCampaign()
-			if e != nil {
-				return e
-			}
-			m, e := testPlayGuest(c, s.inspector.archives.Containers)
-			if e != nil {
-				return e
-			}
-			p.Guest, p.Chapter = m.Guest, m.Chapter
-			if town, ok := s.modDestination(w); ok {
-				p.Chapter = town
-			}
+			p.Party, p.Guest, p.Chapter = nil, n, 0
 		} else {
 			return errors.New(s.inspector.word("editor.mod.err.landing"))
 		}

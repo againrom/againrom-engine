@@ -61,8 +61,7 @@ func TestSetModMissionsRefusesWhatTheCampaignOrInstallDoesNotBearOut(t *testing.
 		"after side":    {func(m *mod.Mission) { m.After = 31 }, "after 31 is not a main mission"},
 		"auto advance":  {func(m *mod.Mission) { m.After = 10 }, "mission 10 is followed by mission 20, not by a town"},
 		"last mission":  {func(m *mod.Mission) { m.After = 40 }, "the win of mission 40 opens no town"},
-		"chapter":       {func(m *mod.Mission) { m.Chapter = 40 }, "the win of mission 20 opens the town of chapter 30, not chapter 40"},
-		"guest":         {func(m *mod.Mission) { m.Guest = 23 }, "the town of chapter 30 does not grant companion 23"},
+		"guest":         {func(m *mod.Mission) { m.Guest = 30 }, "companion 30 is no companion of this install's campaign"},
 	} {
 		f := guestFixtureFront(t)
 		m := guestDecl()
@@ -170,18 +169,16 @@ func TestGuestJoinsInHerCarriedStateOnlyThroughHerGrant(t *testing.T) {
 	if party, purse, ok := g.guestEntry(25); !ok || len(party) != 1 || party[0].Name != "Guest" || purse != 0 {
 		t.Fatalf("guestEntry %v %d %v", party, purse, ok)
 	}
-	if _, ok := g.joining(30, 22); ok {
+	if _, ok := g.joining(22); ok {
 		t.Fatal("a guest still playing joined")
 	}
 	g.stash, g.member = nil, &member
-	got, ok := g.joining(30, 22)
+	got, ok := g.joining(22)
 	if !ok || got.StartingHero || got.Name != "Guest" {
 		t.Fatalf("joining %+v %v", got, ok)
 	}
-	for _, other := range [][2]int{{40, 22}, {30, 23}} {
-		if _, ok := g.joining(other[0], other[1]); ok {
-			t.Fatalf("joined through chapter %d companion %d", other[0], other[1])
-		}
+	if _, ok := g.joining(23); ok {
+		t.Fatal("joined as companion 23")
 	}
 	s := CampaignSession{Carried: []mapload.PartyMember{{ID: "hero", StartingHero: true}}, Town: &Town{guest: g}}
 	if !s.joinChapterMember(townInstall{campaign: guestCampaign()}, 30, 22) || s.Town.guest != nil ||
@@ -205,7 +202,7 @@ func TestRestoreGuestRefusesASaveTheActiveModsDoNotDeclare(t *testing.T) {
 	}{
 		"other mod": {record(func(r *currentGuest) { r.Mod = "x" }), `mission "prologue" of mod "x", which no active mod declares`},
 		"number":    {record(func(r *currentGuest) { r.Number = 26 }), "as mission 26; the active mod declares mission 25"},
-		"both":      {record(func(r *currentGuest) { r.Member = &start }), "invalid current guest record"},
+		"both":      {record(func(r *currentGuest) { r.Member = &start }), "whom no earlier link lands"},
 		"neither":   {record(func(r *currentGuest) { r.Stash = nil }), "invalid current guest record"},
 		"no start":  {record(func(r *currentGuest) { r.Start = nil }), "invalid current guest record"},
 		"companion": {record(func(r *currentGuest) { r.Stash, r.Member = nil, &other }), "names companion 23, not 22"},

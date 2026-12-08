@@ -1,15 +1,78 @@
 package game
 
 import (
+	"maps"
 	"slices"
 	"sort"
 
 	"againrom/pkg/base"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/vfs"
 )
 
 type joinCatalog []base.PartyIdentity
+
+// campaignCompanion is one character the campaign hands to the party and
+// where it meets him: the chapter whose town grants him (Town), or the
+// mission whose map hands him over (Map).
+type campaignCompanion struct{ NPC, Town, Map int }
+
+// at is the mission number the meeting stands at, for ordering.
+func (p campaignCompanion) at() int { return max(p.Town, p.Map) }
+
+// campaignCompanions are the characters campaign c hands to the party, read
+// as data: every AddHero of its towns, then every Hero placement a map of
+// its missions hands to the party (mapload.MapHandovers), in order of where
+// the campaign meets them, a town before the map of its own chapter.
+func campaignCompanions(c Campaign, src *vfs.FS, t *mapload.Table) []campaignCompanion {
+	var out []campaignCompanion
+	for _, chapter := range slices.Sorted(maps.Keys(c.Chapters)) {
+		for _, id := range c.Chapters[chapter].AddHero {
+			out = append(out, campaignCompanion{NPC: id, Town: chapter})
+		}
+	}
+	if src != nil {
+		numbers := slices.Compact(slices.Sorted(slices.Values(slices.Concat(c.Main, c.Side, c.Offered))))
+		for _, n := range numbers {
+			address, ok := MissionMap(n)
+			if !ok {
+				continue
+			}
+			b, err := src.ReadFile(address)
+			if err != nil {
+				continue
+			}
+			m, err := alm.Open(b)
+			if err != nil {
+				continue
+			}
+			for _, id := range mapload.MapHandovers(m, t) {
+				out = append(out, campaignCompanion{NPC: id, Map: n})
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b campaignCompanion) int {
+		if a.at() != b.at() {
+			return a.at() - b.at()
+		}
+		return b.Town - a.Town
+	})
+	return out
+}
+
+// companionMeeting is the first place of met where the campaign meets
+// companion npc from the town of chapter from on: that town or a later one
+// that grants him, or a map from mission from on that hands him over.
+func companionMeeting(met []campaignCompanion, npc, from int) (campaignCompanion, bool) {
+	for _, p := range met {
+		if p.NPC == npc && p.at() >= from {
+			return p, true
+		}
+	}
+	return campaignCompanion{}, false
+}
 
 // addChapterCompanions grants the companions a chapter's town hands out.
 func (f *FrontEnd) addChapterCompanions(chapter int) {
@@ -88,7 +151,7 @@ func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) boo
 	var member mapload.PartyMember
 	var ok bool
 	if row.TownGrant {
-		member, ok = s.Town.takeGuestJoining(row.Chapter, row.Identity)
+		member, ok = s.Town.takeGuestJoining(row.Identity)
 	}
 	if !ok {
 		name := ""

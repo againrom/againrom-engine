@@ -296,9 +296,7 @@ func TestItemsPageWeaponIsOfferedToTheParty(t *testing.T) {
 	code := int64(data.ComposeItemCode(0, 1, 0, 5))
 	setItems(t, n, itemsNewWeapon, installValue(t, x, "Dagger"))
 	setItems(t, n, "weapon.weapon.name.en", "Star Blade")
-	if _, err := n.SetWorkspaceField("package", "landing", "1"); err != nil {
-		t.Fatal(err)
-	}
+	writtenParty(t, n)
 	for _, f := range n.WorkspaceFields("package") {
 		if f.Key == "party.0.weapon" {
 			if !slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == code }) {

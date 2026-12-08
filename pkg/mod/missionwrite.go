@@ -99,7 +99,10 @@ func missionPairs(m Mission) ([]missionPair, error) {
 			}
 			p = append(p, missionPair{"party", "[" + strings.Join(members, ", ") + "]"})
 		} else {
-			p = append(p, missionPair{"guest", strconv.Itoa(m.Guest)}, missionPair{"chapter", strconv.Itoa(m.Chapter)})
+			p = append(p, missionPair{"guest", strconv.Itoa(m.Guest)})
+			if m.Chapter != 0 {
+				p = append(p, missionPair{"chapter", strconv.Itoa(m.Chapter)})
+			}
 			if m.Carry != "" && m.Carry != CarryJoin {
 				p = append(p, missionPair{"carry", str("carry", m.Carry)})
 			}

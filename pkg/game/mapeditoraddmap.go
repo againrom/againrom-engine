@@ -97,7 +97,7 @@ func (s *mapInspectionEdits) addMapLists(w *editorWorkspaceState, f *addMapForm)
 		if name == "" {
 			name = c.Key
 		}
-		for _, npc := range x.npcChoices(65535, nil) {
+		for _, npc := range x.npcChoices(65535, s.row().heroRoles) {
 			if npc.Value == int64(c.NPC) {
 				name = npc.Label
 				break
@@ -153,7 +153,7 @@ func (s *mapInspectionEdits) addMapGivers(w *editorWorkspaceState, chapter int) 
 			out = append(out, addMapGiver{table: table, label: x.word("editor.handout.building." + string(table))})
 			continue
 		}
-		for _, npc := range x.npcChoices(65535, nil) {
+		for _, npc := range x.npcChoices(65535, s.row().heroRoles) {
 			spoken := slices.ContainsFunc(rows, func(r town.OfferRow) bool {
 				return r.Place == "" && r.NPC == int(npc.Value) && (r.Chapter() == chapter || r.From > 0 && r.From <= chapter)
 			})

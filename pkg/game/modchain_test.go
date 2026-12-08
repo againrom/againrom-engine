@@ -35,11 +35,6 @@ func TestSetModMissionsRefusesABrokenChain(t *testing.T) {
 			`mod "m": data/missions.toml:10: character "nobody" is not in the character catalog`},
 		"two mods on one link": {[]mod.Mission{guestDecl(), chainLink("m", "next", 9, 27, 25, "npc22"), chainLink("m2", "other", 3, 28, 25, "npc22")},
 			`mod "m2": data/missions.toml:3: mod "m" already plays a mission after mission 25 (mission 27, data/missions.toml:9); one mission follows one win`},
-		"two who join": {[]mod.Mission{guestDecl(), func() mod.Mission {
-			m := guestDecl()
-			m.Key, m.Line, m.Number, m.After = "again", 9, 27, 25
-			return m
-		}()}, `mod "m": data/missions.toml:9: the chain of missions 25, 27 holds 2 guests who join; one guest of a chain joins the town`},
 	} {
 		f := guestFixtureFront(t)
 		_, err := f.SetModMissions(mod.MissionData{Missions: c.missions})
@@ -63,7 +58,7 @@ func chainGuest() (*guestMission, mod.MissionData) {
 	lead.StartingHero = true
 	sword := mapload.PartyMember{ID: "char:sellsword", Name: "Sellsword", PlayerCharacter: true}
 	return &guestMission{mission: second, stash: []byte("stash"), start: lead, rest: []mapload.PartyMember{sword},
-		member: &member, chain: d.Chain(second), hero: &guestHero{Mage: true, FigureDir: "x"}}, d
+		previous: &guestMission{mission: first, start: lead, member: &member}, chain: d.Chain(second), hero: &guestHero{Mage: true, FigureDir: "x"}}, d
 }
 
 func TestGuestChainEntersItsPartyAndJoinsItsGuest(t *testing.T) {
@@ -78,7 +73,7 @@ func TestGuestChainEntersItsPartyAndJoinsItsGuest(t *testing.T) {
 	if !ok || len(party) != 2 || party[0].ID != "npc:22" || party[1].ID != "char:sellsword" || purse != 0 {
 		t.Fatalf("guestEntry %v %d %v", party, purse, ok)
 	}
-	if _, ok := g.joining(30, 22); !ok {
+	if _, ok := g.joining(22); !ok {
 		t.Fatal("the joiner of the first link does not join through the town's grant")
 	}
 }
@@ -97,15 +92,13 @@ func TestGuestChainRecordCrossesTheSessionSupplement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !back.playing(27) || len(back.rest) != 1 || back.rest[0].ID != "char:sellsword" || back.member == nil ||
-		back.member.CompanionNPC != 22 || back.hero == nil || *back.hero != *g.hero || len(back.links()) != 2 {
+	if !back.playing(27) || len(back.rest) != 1 || back.rest[0].ID != "char:sellsword" || len(back.waiting()) != 1 ||
+		back.waiting()[0].CompanionNPC != 22 || back.hero == nil || *back.hero != *g.hero || len(back.links()) != 2 {
 		t.Fatalf("restored %+v", back)
 	}
 	for name, edit := range map[string]func(*currentGuest){
-		"party after the chain": func(r *currentGuest) { r.Stash, r.Number, r.Key = nil, 25, "prologue" },
-		"member while her link runs": func(r *currentGuest) {
-			r.Key, r.Number, r.Stash, r.Party, r.Hero = "prologue", 25, []byte("s"), nil, nil
-		},
+		"party after the chain":           func(r *currentGuest) { r.Stash, r.Number, r.Key = nil, 25, "prologue" },
+		"waiting link without its record": func(r *currentGuest) { r.Previous.Member = nil },
 	} {
 		var c currentSessionData
 		if err := json.Unmarshal(raw, &c); err != nil {

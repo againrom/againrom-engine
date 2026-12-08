@@ -70,7 +70,7 @@ func TestCampaignGraphEditsAreDraftsWithOneUndo(t *testing.T) {
 			files := tree(t, dir)
 			graphAction(t, e, "graph.edit")
 			clickGraphMission(t, e, 10)
-			for _, edit := range []struct{ key, value string }{{"AutoGetMission", "-1"}, {"landing", "1"}} {
+			for _, edit := range []struct{ key, value string }{{"AutoGetMission", "-1"}, {"landing", "0"}} {
 				before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
 				page := graphLines(s.CampaignGraph())
 				if err := graphField(t, e, edit.key, edit.value); err != nil {
@@ -195,8 +195,7 @@ func TestCampaignGraphEachFieldSavesAndReopens(t *testing.T) {
 	for _, entry := range []string{"english", "russian"} {
 		for _, edit := range []struct{ name, key, value, suffix string }{
 			{"arrow", "AutoGetMission", "-1", "AutoGetMission = -1\n"},
-			{"party", "landing", "1", "party = [{ character = \"npc22\" }]\n"},
-			{"companion", "landing", "0", "guest = 22\nchapter = 30\n"},
+			{"companion", "landing", "0", "guest = 22\n"},
 			{"main", "landing", "2", "party = \"main\"\n"},
 			{"language map", "add", "maps/{lang}/detour.alm", "AutoGetMission = 11\n[[mission]]\nkind = \"campaign\"\nkey     = \"detour\"\nnumber  = 11\nmap     = \"maps/{lang}/detour.alm\"\nAutoGetMission = 20\nparty = \"main\"\n"},
 		} {
@@ -206,7 +205,7 @@ func TestCampaignGraphEachFieldSavesAndReopens(t *testing.T) {
 				graphAction(t, e, "graph.edit")
 				clickGraphMission(t, e, 10)
 				if edit.name == "main" {
-					if err := graphField(t, e, "landing", "1"); err != nil {
+					if err := graphField(t, e, "landing", "0"); err != nil {
 						t.Fatal(err)
 					}
 				}

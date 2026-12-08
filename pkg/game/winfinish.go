@@ -36,7 +36,6 @@ type winInput struct {
 type winState struct {
 	id     missionIdentity
 	member *mapload.PartyMember
-	joiner mod.Mission
 	next   mod.Mission
 }
 
@@ -208,22 +207,23 @@ func bankRoute(f *FrontEnd, n, successor int) winRoute {
 
 func bankHome(f *FrontEnd, _ int) { releaseWorldAudio(f.runtimeAudio(), f.endLive()) }
 
-// guestJoiner records the guest who joins the town as she ended the won
-// link, refusing a win whose joining companion did not come home.
+// guestJoiner records the companion this link lands as he ended the won
+// link, refusing a win whose companion did not come home.
 func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 	g := s.id.record
-	s.member = g.member
-	joiner, joins := g.joiner()
-	s.joiner = joiner
-	if !joins {
+	s.member = nil
+	npc := g.mission.Companion()
+	if npc == 0 {
 		return ""
 	}
-	is := func(p mapload.PartyMember) bool { return p.Membership().Matches(mapload.CompanionMember, joiner.Guest) }
+	is := func(p mapload.PartyMember) bool {
+		return p.Membership().Matches(mapload.CompanionMember, npc)
+	}
 	if i := slices.IndexFunc(f.Carried, is); i >= 0 {
 		c := mapload.CloneParty([]mapload.PartyMember{f.Carried[i]})[0]
 		s.member = &c
 	} else if slices.ContainsFunc(g.party(), is) {
-		return fmt.Sprintf("mission %d won - companion %d did not come home", in.n, joiner.Guest)
+		return fmt.Sprintf("mission %d won - companion %d did not come home", in.n, npc)
 	}
 	return ""
 }
@@ -247,7 +247,7 @@ func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
 		return -1, fmt.Sprintf("mission %d won - mod %q: %v", in.n, next.Mod, err)
 	}
 	f.Town.guest = &guestMission{mission: next, stash: g.stash, start: start[0], rest: start[1:],
-		member: s.member, chain: tableMissions(f.Table).Chain(next), hero: g.hero}
+		previous: g.withWaiting(g.mission, g.start, s.member), chain: tableMissions(f.Table).Chain(next), hero: g.hero}
 	return next.Number, fmt.Sprintf("mission %d won - the guest party goes on to mission %d", in.n, next.Number)
 }
 
@@ -259,16 +259,9 @@ func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
 func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 	g, member := s.id.record, s.member
 	campaign := g.mission.Campaign()
-	var back *guestMission
-	if campaign {
-		back = &guestMission{mission: g.mission, start: g.start, member: member}
-	}
-	if member != nil {
-		start := *member
-		if s.joiner.Number == g.mission.Number {
-			start = g.start
-		}
-		back = &guestMission{mission: s.joiner, start: start, member: member}
+	back := g.withWaiting(g.mission, g.start, member)
+	if back == nil && campaign {
+		back = &guestMission{mission: g.mission, start: g.start}
 	}
 	kept := &Snapshot{}
 	_ = seatTownCarriers(townCapture, carrierTown{t: f.Town, s: kept})
@@ -277,7 +270,7 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 	}
 	_ = seatTownCarriers(townGuestReturn, carrierTown{t: f.Town, s: kept})
 	if campaign {
-		if member == nil {
+		if back.member == nil {
 			f.Town.guest = f.Town.guest.previous
 		}
 		in.party, in.w, in.ids, in.roster = f.Carried, nil, nil, nil

@@ -77,6 +77,8 @@ type MapInspector struct {
 	// table and mission (npcRowName).
 	npcRows  npcRowCache
 	npcLists npcChoiceKeep
+	// companions is the campaign's companion list, read once per table.
+	companions companionKeep
 	// speakerPictures and speakerFigures are the speaker list's class
 	// portraits by address and composed figures by figure and worn set.
 	speakerPictures map[string]*image.RGBA

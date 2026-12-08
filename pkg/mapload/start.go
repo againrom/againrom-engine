@@ -1,6 +1,8 @@
 package mapload
 
 import (
+	"slices"
+
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/herokind"
@@ -802,6 +804,11 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 			break
 		}
 	}
+	joined, minted, err := waitingJoiners(m, t, hero, regen, ents, st.Roster)
+	if err != nil {
+		return nil, Start{}, err
+	}
+	worn = append(worn, joined...)
 	for i, p := range party {
 		// The first two tavern types are siege CREATURES, not generated
 		// humans (MERC-LEVEL-005). Resolve them through the placement block so
@@ -824,158 +831,15 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 			}
 			continue
 		}
-		// THE ONE DERIVATION OF WHAT THIS MEMBER IS MINTED WITH — see
-		// PartySpawnWithTable below, which is where the recompute and the two pool
-		// gates now live so that a caller wanting to know what a member WOULD
-		// be minted with (the generation screen's consequence block) reads the
-		// same expression this loop mints from, rather than a second copy of
-		// it that could drift.
-		// A member constructed for this mission wears his Weapon's Spell as
-		// the template equip builds it; a carried member keeps his Weapons as
-		// held, a missing Spell included (ITEM-212).
-		build := p.Carry == nil || t != nil && t.CarriedWornSpellBuild
-		equippedItems := MemberItemEquipment(p, t)
-		for slot := range equippedItems {
-			if _, _, carriesSpell := equippedItems[slot].CastSpell(); carriesSpell && build {
-				equippedItems[slot] = SourceEquippedItem(equippedItems[slot], t)
-			}
-		}
-		carriedItems := MemberCarriedItems(p, t)
-		NormalizeShieldLoadout(&equippedItems, &carriedItems, t)
-		nativeBasis := sim.NativeActorBasis{}
-		if p.Carry == nil || p.Carry.NativeHistory == nil {
-			nativeBasis = nativeInitialModifier(nativeInitialBase(&p.Hero.Skill), &equippedItems, t, p.Hero.Skill[0], true, p.Profile.Fighter)
-		}
-		d, hp, mana := PartySpawnWithTable(p, t)
-		// WHAT A RESTORED CHARACTER ARRIVES WITH IS THE FILE'S, NOT THE FOLD'S,
-		// and all six values move together — see restoredPools below for why it
-		// is all six or none.
-		pool := restoredPools(p, hp, mana, regen)
-		_, _, taught := EquippedPoolEffects(equippedItems)
-		if p.SpellbookRestored || p.Book.State != sim.BookLegacy {
-			taught = 0
-		}
-		// THE SPELL HIS WEAPON CARRIES, off the SAME d the fold's other seven
-		// fields below come off: d.Combat.SpellName is still the token FoldWeapon
-		// carried onto the recompute, and SpellIDByToken is FR-1b's lookup, over t
-		// — the same table every other resolution in this function reads. A
-		// token this table cannot resolve — no table, no Spells collection, no
-		// matching row — answers 0, which is WeaponSpell's own "none"
-		// (world.go), so a member whose weapon names an unloaded spell arms
-		// exactly as one holding no spell at all (FR-2b's own rule, one tier
-		// down).
-		spellID, _ := SpellIDByToken(t, d.Combat.SpellName)
-		weaponSource := sim.WeaponSpellNone
-		if itemSpell, itemPower, ok := equippedItems[0].CastSpell(); ok {
-			spellID, d.Combat.SpellPower = itemSpell, itemPower
-			weaponSource = sim.WeaponSpellItem
-		} else if spellID != 0 || d.Combat.SpellPower != 0 {
-			weaponSource = sim.WeaponSpellInnate
-		}
-
-		// THE SIX SLOT EXPERIENCES AND MIND HE IS MINTED WITH: reward is
-		// Hero.Reward(), the thin accessor over the SAME recompute c above already
-		// ran, seeded with the sum his current levels already account for rather
-		// than a reset to zero the first blow would then have to climb back out
-		// of.
-		reward := p.Hero.Reward()
-		// A CARRIED MEMBER'S EXPERIENCE IS THE INTEGER HE ENDED THE LAST
-		// MISSION WITH, not the one his levels account for (the continuity
-		// hotfix; carry.go). The two are the same value in two spellings,
-		// joined by S(n) and its FLOORING inverse — CarryParty has already
-		// written the levels from these very integers, so the seed above and
-		// this override agree to within the residue the floor drops, and it is
-		// exactly that residue this line exists to keep. Without it a member
-		// would give back every point of progress toward his next level at
-		// every mission boundary.
-		//
-		// reward.Mind is NOT overridden: it is his capped statistic, folded
-		// like every other number he has, and nothing in a mission moves it.
-		if p.Carry != nil {
-			reward.SkillXP = p.Carry.SkillXP
-		}
-		// HIS SERVER TYPE ID, AND WHETHER HE TRAINS (owner).
-		//
-		// A hired man carries his own Humans row's type id, which is what
-		// p.Class holds for him -- hireMembers writes the row's TypeID
-		// there, the same field and the same value the map path's composed-NPC
-		// arm writes. Every one of the 52 shipped NPC%02d_%d rows states one in
-		// 3..24, so none of them is inside the band; a player character keeps
-		// the class and sex type of the player-character constructor.
-		//
-		// TRAINING FOLLOWS THE BAND and is not a second decision: fromalm.go's
-		// person arm already writes gainsXP: sim.InPersistBand(typeID) under
-		// the comment "mission-only low-type people do not earn", and a hired
-		// man is exactly one. Before this he was minted in the hero band with
-		// GainsXP true -- measured, NPC03_1 reached mission 10 carrying type id
-		// 33, byte for byte the player character Danath's own.
-		//
-		// IT DOES NOT BY ITSELF STOP HIM CROSSING THE BOUNDARY, and nothing
-		// here claims it does: CarryParty carries the whole party by index and
-		// consults no band, so a member who walked in crosses whatever his type
-		// id is. `PARTY-MERC-007` says a mercenary does not cross and that what
-		// crosses instead is the count per type; this tree implements neither
-		// the cull nor `MERC-DEATH-006`'s pool merge. See DIV-434.
-		typeID := p.ServerTypeID()
-		dying, err := partyDyingTime(p, hero, typeID, t)
+		def, equippedItems, carriedItems, err := memberActor(p, hero, t, regen)
 		if err != nil {
 			return nil, Start{}, err
 		}
-		// A generated member has no row: his numbers are the fold's, his pools
-		// the restored or derived ones, his reach and sight derived like his
-		// rate. He stands on the player's roster slot and in no map group. A
-		// member restored from an original save keeps the record's map unit id.
-		// The treasure values stay zero; the death-gold roll is gated above
-		// the person band. His dying time is his bound Humans row's.
-		def := sim.ActorDefinition{
-			Class: p.Class, TypeID: typeID, Humanoid: true, Domain: sim.DomainGround,
-			HP: pool.hp, MaxHP: pool.maxHP, Mana: pool.mana, MaxMana: pool.maxMana,
-			HealthRegenPeriod: pool.healthPeriod, ManaRegenPeriod: pool.manaPeriod,
-			HealthRegeneration: d.HealthRegeneration, ManaRegeneration: d.ManaRegeneration,
-			Speed: d.Speed, SpeedModifier: d.SpeedModifier, RotationSpeed: d.RotationSpeed, Capacity: d.Capacity,
-			ScanRange: uint8(d.Sight), Reach: reachOf(d.Combat.Reach), TokenSize: 1, DyingTime: dying,
-			ToHit: d.Combat.ToHit, Defence: d.Combat.Defence, Absorption: d.Combat.Absorption,
-			DamageBase: d.Combat.DamageBase, DamageSpread: d.Combat.DamageSpread,
-			SecondBase: d.Combat.SecondBase, SecondSpread: d.Combat.SecondSpread,
-			SecondaryDamage: simSecondaryDamage(d.SecondaryDamage), AlwaysHits: d.Combat.AlwaysHits,
-			AttackCharge: d.Combat.AttackChargeTime, AttackRelax: d.Combat.AttackRelaxTime,
-			Protection: d.Protection, Resistance: data.DamageKindResistance(d.Resistance),
-			WeaponSpell: spellID, WeaponSpellLevel: d.Combat.SpellPower, WeaponSpellSource: weaponSource,
-			// MAGIC-BOOK-002: the book is the member's own, not gated on a stat.
-			KnownSpells: p.KnownSpells | taught, Book: p.Book,
-			Reaction: d.Reaction, Mind: reward.Mind, Spirit: d.Spirit, XPValue: sim.HumanExperienceValue(reward.SkillXP),
-			XPSlot: uint8(d.Combat.SkillSlot), GainsXP: sim.InPersistBand(typeID),
-			Skill: d.Skill, SkillXP: reward.SkillXP, SuppressCorpseLoot: p.SuppressCorpseLoot,
-			NativeBasis:    nativeBasis.WithBody(uint16(d.Body)),
-			NativeClass:    sim.NativeClass{Present: true, Fighter: p.Profile.Fighter},
-			NativeTraining: sim.NativeTraining{Present: true, Levels: p.Hero.Skill},
-		}
-		carriedNativeHistory(p, &def.NativeBasis, &def.NativeClass)
-		def.KindWord, def.MainSkill = partyActorKind(p, spawnBlock{}, t)
 		st.IDs[i] = sim.EntityID(len(ents))
 		ents = append(ents, sim.NewActor(def, sim.ActorPlacement{ID: st.IDs[i], X: st.Cells[i].X, Y: st.Cells[i].Y,
 			Owner: sim.SelfSlot, MapUnitID: savedMapUnitID(p), ClientClassFixed: p.Hired()}))
 		keptDeadline(&ents[len(ents)-1], p)
-		// A CARRIED MEMBER ARRIVES HOLDING WHAT HE LEFT WITH, and the class
-		// row's starting weapon is NOT minted for him a second time (the
-		// continuity hotfix). That is the whole reason Carry is reached by
-		// pointer: a member who ended a mission wearing nothing arrives
-		// wearing nothing, and re-arming him here would undo a player's own
-		// act every time a mission ended.
-		//
-		// A member holding neither an item nor a worn code produces NO Stock
-		// entry, on Stock()'s own rule one package over — an entry naming two
-		// empty records is not a claim the constructor could act on
-		// differently from its absence. The canonical readers independently
-		// materialise either legacy half when only the other half already has
-		// instances; one canonical half must not erase the other code projection.
-		if len(carriedItems) > 0 || !itemEquipmentEmpty(equippedItems) || p.Carry != nil && p.Carry.LiveLoad != nil {
-			stock := sim.Stock{ID: st.IDs[i],
-				ItemInstances: cloneItemInstances(carriedItems),
-				EquippedItems: cloneItemEquipment(equippedItems)}
-			if p.Carry != nil {
-				stock.LoadState, stock.OrderedStacks = p.Carry.LiveLoad, p.Carry.OrderedStacks
-			}
+		if stock, ok := memberStock(st.IDs[i], p, equippedItems, carriedItems); ok {
 			worn = append(worn, stock)
 		}
 	}
@@ -1036,7 +900,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 		st.Cells[i] = Cell{X: ents[id].X, Y: ents[id].Y}
 	}
 	out, err := sim.NewStructuredWorld(Seed, base.Bounds(), sim.ModeCanonical, planes, ents, nil,
-		base.Relations(), base.Sacks(), append(base.Stock(), worn...), base.Spells(), base.Ghost(),
+		base.Relations(), base.Sacks(), append(slices.DeleteFunc(base.Stock(), func(s sim.Stock) bool { return minted[s.ID] }), worn...), base.Spells(), base.Ghost(),
 		base.Structures())
 	if err != nil {
 		return nil, Start{}, err
@@ -1074,7 +938,178 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	return out, st, nil
 }
 
+// memberActor is the one derivation of what a human member is minted with:
+// his actor definition and what he wears and carries. The party at the drop
+// and a waiting companion a map hands over (waitingJoiners) are minted here.
+func memberActor(p, hero PartyMember, t *Table, regen data.UnitDef) (sim.ActorDefinition,
+	[sim.EquipSlots]sim.ItemInstance, []sim.ItemInstance, error) {
+	// THE ONE DERIVATION OF WHAT THIS MEMBER IS MINTED WITH — see
+	// PartySpawnWithTable below, which is where the recompute and the two pool
+	// gates now live so that a caller wanting to know what a member WOULD
+	// be minted with (the generation screen's consequence block) reads the
+	// same expression this loop mints from, rather than a second copy of
+	// it that could drift.
+	// A member constructed for this mission wears his Weapon's Spell as
+	// the template equip builds it; a carried member keeps his Weapons as
+	// held, a missing Spell included (ITEM-212).
+	build := p.Carry == nil || t != nil && t.CarriedWornSpellBuild
+	equippedItems := MemberItemEquipment(p, t)
+	for slot := range equippedItems {
+		if _, _, carriesSpell := equippedItems[slot].CastSpell(); carriesSpell && build {
+			equippedItems[slot] = SourceEquippedItem(equippedItems[slot], t)
+		}
+	}
+	carriedItems := MemberCarriedItems(p, t)
+	NormalizeShieldLoadout(&equippedItems, &carriedItems, t)
+	nativeBasis := sim.NativeActorBasis{}
+	if p.Carry == nil || p.Carry.NativeHistory == nil {
+		nativeBasis = nativeInitialModifier(nativeInitialBase(&p.Hero.Skill), &equippedItems, t, p.Hero.Skill[0], true, p.Profile.Fighter)
+	}
+	d, hp, mana := PartySpawnWithTable(p, t)
+	// WHAT A RESTORED CHARACTER ARRIVES WITH IS THE FILE'S, NOT THE FOLD'S,
+	// and all six values move together — see restoredPools below for why it
+	// is all six or none.
+	pool := restoredPools(p, hp, mana, regen)
+	_, _, taught := EquippedPoolEffects(equippedItems)
+	if p.SpellbookRestored || p.Book.State != sim.BookLegacy {
+		taught = 0
+	}
+	// THE SPELL HIS WEAPON CARRIES, off the SAME d the fold's other seven
+	// fields below come off: d.Combat.SpellName is still the token FoldWeapon
+	// carried onto the recompute, and SpellIDByToken is FR-1b's lookup, over t
+	// — the same table every other resolution in this function reads. A
+	// token this table cannot resolve — no table, no Spells collection, no
+	// matching row — answers 0, which is WeaponSpell's own "none"
+	// (world.go), so a member whose weapon names an unloaded spell arms
+	// exactly as one holding no spell at all (FR-2b's own rule, one tier
+	// down).
+	spellID, _ := SpellIDByToken(t, d.Combat.SpellName)
+	weaponSource := sim.WeaponSpellNone
+	if itemSpell, itemPower, ok := equippedItems[0].CastSpell(); ok {
+		spellID, d.Combat.SpellPower = itemSpell, itemPower
+		weaponSource = sim.WeaponSpellItem
+	} else if spellID != 0 || d.Combat.SpellPower != 0 {
+		weaponSource = sim.WeaponSpellInnate
+	}
+
+	// THE SIX SLOT EXPERIENCES AND MIND HE IS MINTED WITH: reward is
+	// Hero.Reward(), the thin accessor over the SAME recompute c above already
+	// ran, seeded with the sum his current levels already account for rather
+	// than a reset to zero the first blow would then have to climb back out
+	// of.
+	reward := p.Hero.Reward()
+	// A CARRIED MEMBER'S EXPERIENCE IS THE INTEGER HE ENDED THE LAST
+	// MISSION WITH, not the one his levels account for (the continuity
+	// hotfix; carry.go). The two are the same value in two spellings,
+	// joined by S(n) and its FLOORING inverse — CarryParty has already
+	// written the levels from these very integers, so the seed above and
+	// this override agree to within the residue the floor drops, and it is
+	// exactly that residue this line exists to keep. Without it a member
+	// would give back every point of progress toward his next level at
+	// every mission boundary.
+	//
+	// reward.Mind is NOT overridden: it is his capped statistic, folded
+	// like every other number he has, and nothing in a mission moves it.
+	if p.Carry != nil {
+		reward.SkillXP = p.Carry.SkillXP
+	}
+	// HIS SERVER TYPE ID, AND WHETHER HE TRAINS (owner).
+	//
+	// A hired man carries his own Humans row's type id, which is what
+	// p.Class holds for him -- hireMembers writes the row's TypeID
+	// there, the same field and the same value the map path's composed-NPC
+	// arm writes. Every one of the 52 shipped NPC%02d_%d rows states one in
+	// 3..24, so none of them is inside the band; a player character keeps
+	// the class and sex type of the player-character constructor.
+	//
+	// TRAINING FOLLOWS THE BAND and is not a second decision: fromalm.go's
+	// person arm already writes gainsXP: sim.InPersistBand(typeID) under
+	// the comment "mission-only low-type people do not earn", and a hired
+	// man is exactly one. Before this he was minted in the hero band with
+	// GainsXP true -- measured, NPC03_1 reached mission 10 carrying type id
+	// 33, byte for byte the player character Danath's own.
+	//
+	// IT DOES NOT BY ITSELF STOP HIM CROSSING THE BOUNDARY, and nothing
+	// here claims it does: CarryParty carries the whole party by index and
+	// consults no band, so a member who walked in crosses whatever his type
+	// id is. `PARTY-MERC-007` says a mercenary does not cross and that what
+	// crosses instead is the count per type; this tree implements neither
+	// the cull nor `MERC-DEATH-006`'s pool merge. See DIV-434.
+	typeID := p.ServerTypeID()
+	dying, err := partyDyingTime(p, hero, typeID, t)
+	if err != nil {
+		return sim.ActorDefinition{}, equippedItems, nil, err
+	}
+	// A generated member has no row: his numbers are the fold's, his pools
+	// the restored or derived ones, his reach and sight derived like his
+	// rate. He stands on the player's roster slot and in no map group. A
+	// member restored from an original save keeps the record's map unit id.
+	// The treasure values stay zero; the death-gold roll is gated above
+	// the person band. His dying time is his bound Humans row's.
+	def := sim.ActorDefinition{
+		Class: p.Class, TypeID: typeID, Humanoid: true, Domain: sim.DomainGround,
+		HP: pool.hp, MaxHP: pool.maxHP, Mana: pool.mana, MaxMana: pool.maxMana,
+		HealthRegenPeriod: pool.healthPeriod, ManaRegenPeriod: pool.manaPeriod,
+		HealthRegeneration: d.HealthRegeneration, ManaRegeneration: d.ManaRegeneration,
+		Speed: d.Speed, SpeedModifier: d.SpeedModifier, RotationSpeed: d.RotationSpeed, Capacity: d.Capacity,
+		ScanRange: uint8(d.Sight), Reach: reachOf(d.Combat.Reach), TokenSize: 1, DyingTime: dying,
+		ToHit: d.Combat.ToHit, Defence: d.Combat.Defence, Absorption: d.Combat.Absorption,
+		DamageBase: d.Combat.DamageBase, DamageSpread: d.Combat.DamageSpread,
+		SecondBase: d.Combat.SecondBase, SecondSpread: d.Combat.SecondSpread,
+		SecondaryDamage: simSecondaryDamage(d.SecondaryDamage), AlwaysHits: d.Combat.AlwaysHits,
+		AttackCharge: d.Combat.AttackChargeTime, AttackRelax: d.Combat.AttackRelaxTime,
+		Protection: d.Protection, Resistance: data.DamageKindResistance(d.Resistance),
+		WeaponSpell: spellID, WeaponSpellLevel: d.Combat.SpellPower, WeaponSpellSource: weaponSource,
+		// MAGIC-BOOK-002: the book is the member's own, not gated on a stat.
+		KnownSpells: p.KnownSpells | taught, Book: p.Book,
+		Reaction: d.Reaction, Mind: reward.Mind, Spirit: d.Spirit, XPValue: sim.HumanExperienceValue(reward.SkillXP),
+		XPSlot: uint8(d.Combat.SkillSlot), GainsXP: sim.InPersistBand(typeID),
+		Skill: d.Skill, SkillXP: reward.SkillXP, SuppressCorpseLoot: p.SuppressCorpseLoot,
+		NativeBasis:    nativeBasis.WithBody(uint16(d.Body)),
+		NativeClass:    sim.NativeClass{Present: true, Fighter: p.Profile.Fighter},
+		NativeTraining: sim.NativeTraining{Present: true, Levels: p.Hero.Skill},
+	}
+	carriedNativeHistory(p, &def.NativeBasis, &def.NativeClass)
+	def.KindWord, def.MainSkill = partyActorKind(p, spawnBlock{}, t)
+	return def, equippedItems, carriedItems, nil
+}
+
+// memberStock is the stock a minted member holds at entity id, and false when
+// he holds nothing.
+//
+// A CARRIED MEMBER ARRIVES HOLDING WHAT HE LEFT WITH, and the class
+// row's starting weapon is NOT minted for him a second time (the
+// continuity hotfix). That is the whole reason Carry is reached by
+// pointer: a member who ended a mission wearing nothing arrives
+// wearing nothing, and re-arming him here would undo a player's own
+// act every time a mission ended.
+//
+// A member holding neither an item nor a worn code produces NO Stock
+// entry, on Stock()'s own rule one package over — an entry naming two
+// empty records is not a claim the constructor could act on
+// differently from its absence. The canonical readers independently
+// materialise either legacy half when only the other half already has
+// instances; one canonical half must not erase the other code projection.
+func memberStock(id sim.EntityID, p PartyMember, equippedItems [sim.EquipSlots]sim.ItemInstance,
+	carriedItems []sim.ItemInstance) (sim.Stock, bool) {
+	if len(carriedItems) == 0 && itemEquipmentEmpty(equippedItems) && (p.Carry == nil || p.Carry.LiveLoad == nil) {
+		return sim.Stock{}, false
+	}
+	stock := sim.Stock{ID: id,
+		ItemInstances: cloneItemInstances(carriedItems),
+		EquippedItems: cloneItemEquipment(equippedItems)}
+	if p.Carry != nil {
+		stock.LoadState, stock.OrderedStacks = p.Carry.LiveLoad, p.Carry.OrderedStacks
+	}
+	return stock, true
+}
+
 func tableForPartyNPCs(t *Table, party []PartyMember, mission int) *Table {
+	if t != nil && t.GuestHero != nil {
+		// The party leaves the main hero out: the records compose for the
+		// chosen hero, not for the member who leads in his place.
+		return tableForHero(t, herokind.Of(t.GuestHero.Mage, t.GuestHero.Female), mission)
+	}
 	if len(party) == 0 {
 		return t
 	}

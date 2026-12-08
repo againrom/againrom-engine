@@ -273,8 +273,8 @@ func TestEditorMissionPageEditsClassAndSexAndShowsCarryAndOff(t *testing.T) {
 	if fields["class"].Value != 2 || fields["sex"].Value != 0 || fields["off"].TextValue != "No" || !fields["off"].ReadOnly {
 		t.Fatalf("mission page fields %+v", fields)
 	}
-	if _, carried := fields["carry"]; carried {
-		t.Fatal("a party row shows a carry line")
+	if c, carried := fields["carry"]; !carried || !c.ReadOnly {
+		t.Fatal("a party of one installed character shows no read-only join line")
 	}
 	if _, err := s.SetWorkspaceField("package", "sex", "2"); err != nil {
 		t.Fatal(err)
@@ -322,7 +322,7 @@ func TestEditorNewGuestMissionShowsItsCarryLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	fields := heroFields(e.Document().Edits.(*mapInspectionEdits))
-	if c := fields["carry"]; !c.ReadOnly || c.TextValue != "joins at the next town" || fields["class"].Value != 0 || fields["sex"].Value != 0 {
+	if c := fields["carry"]; !c.ReadOnly || c.TextValue != "in town 30" || fields["class"].Value != 0 || fields["sex"].Value != 0 {
 		t.Fatalf("new guest mission fields %+v", fields)
 	}
 }

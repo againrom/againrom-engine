@@ -109,8 +109,6 @@ func TestTestPlayRefusesARouteTheSaveRefusesInTheSameWords(t *testing.T) {
 		kind string
 		rows map[string]int
 	}{
-		{"a guest the town does not grant", "", map[string]int{"number": 35, "after": 30, "guest": 22, "chapter": 40}},
-		{"a chapter the win does not open", "", map[string]int{"number": 35, "after": 30, "guest": 23, "chapter": 30}},
 		{"a main mission number", "", map[string]int{"number": 30, "after": 30, "guest": 23, "chapter": 40}},
 		{"a replaced mission outside the campaign", "replace", map[string]int{"number": 50}},
 		{"a replaced mission with no installed map", "replace", map[string]int{"number": 20}},

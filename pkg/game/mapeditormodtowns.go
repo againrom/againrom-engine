@@ -118,7 +118,7 @@ func (s *mapInspectionEdits) characterLabel(npc int) string {
 // characterChoices are the characters a tavern talk may be said by, and
 // cur when it is not one of them.
 func (s *mapInspectionEdits) characterChoices(cur int) []ui.InspectionChoice {
-	out := s.inspector.npcChoices(math.MaxInt32, nil)
+	out := s.inspector.npcChoices(math.MaxInt32, s.row().heroRoles)
 	if cur > 0 && !slices.ContainsFunc(out, func(c ui.InspectionChoice) bool { return c.Value == int64(cur) }) {
 		out = append(out, s.inspector.textChoice(int64(cur), s.characterLabel(cur)))
 	}

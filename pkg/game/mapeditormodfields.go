@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
@@ -59,19 +60,10 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 				}
 			}
 		case "guest":
-			for _, choice := range x.npcChoices(65535, nil) {
-				if x.archives == nil || x.archives.Containers == nil {
-					break
-				}
-				c, e := x.loadCampaign()
-				if e == nil {
-					if chapter, ok := c.Chapters[p.Chapter]; ok {
-						for _, id := range chapter.AddHero {
-							if int64(id) == choice.Value {
-								f.Choices = append(f.Choices, choice)
-							}
-						}
-					}
+			met := x.campaignCompanions()
+			for _, choice := range x.npcChoices(65535, s.row().heroRoles) {
+				if slices.ContainsFunc(met, func(c campaignCompanion) bool { return int64(c.NPC) == choice.Value }) {
+					f.Choices = append(f.Choices, choice)
 				}
 			}
 		}
@@ -80,11 +72,20 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 			f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + fieldLabel(*f)}}
 		}
 	}
-	landing := int64(missionLanding(p.Kind, p.Guest, len(p.Party)))
+	landing := int64(missionLanding(p.mission(nil, nil, mod.MissionPlace{})))
 	{
-		choices := []ui.InspectionChoice{x.wordChoice(0, "editor.mod.companion"), x.wordChoice(1, "editor.mod.party")}
+		// The landing is the main hero's current party (a campaign row's
+		// default) or one companion; a row already written with a party
+		// array shows that form and keeps it until another landing is chosen.
+		var choices []ui.InspectionChoice
 		if campaign {
 			choices = append(choices, x.wordChoice(2, "editor.graph.mainparty"))
+		}
+		choices = append(choices, x.wordChoice(0, "editor.mod.companion"))
+		if landing == 1 {
+			choices = append(choices, x.wordChoice(1, "editor.mod.party"))
+		}
+		if campaign {
 			auto := ""
 			if p.AutoGetMission != nil {
 				auto = strconv.Itoa(*p.AutoGetMission)
@@ -103,8 +104,8 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		if !campaign {
 			out = append(out, x.heroField("class", p.Class), x.heroField("sex", p.Sex))
 		}
-		if len(p.Party) == 0 && p.Guest != 0 {
-			out = append(out, x.modLine("carry", x.word("editor.mod.carryjoin")))
+		if npc := p.mission(nil, nil, mod.MissionPlace{}).Companion(); npc != 0 {
+			out = append(out, x.modLine("carry", s.joinPlace(npc)))
 		}
 	}
 	if names := s.reportNames(s.workspace); len(names) > 0 {
@@ -136,7 +137,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 			if name == "" {
 				name = c.Key
 			}
-			for _, npc := range x.npcChoices(65535, nil) {
+			for _, npc := range x.npcChoices(65535, s.row().heroRoles) {
 				if npc.Value == int64(c.NPC) {
 					name = npc.Label
 					break
@@ -309,14 +310,17 @@ func (x *MapInspector) modFieldHelp(key string) string {
 	return ""
 }
 
-// missionLanding is the landing field's choice for a row of kind with guest
-// companion guest and members party members: 0 a guest companion, 1 a
-// party, 2 a campaign mission's main party.
-func missionLanding(kind string, guest, members int) int {
+// missionLanding is the landing field's choice for row m: 0 one companion
+// (guest, or a party of one installed character: mod.Mission.Companion), 2
+// a campaign or replace row's main party, 1 a party array a mod file
+// already holds.
+func missionLanding(m mod.Mission) int {
 	switch {
-	case members > 0:
+	case m.Companion() != 0:
+		return 0
+	case len(m.Party) > 0:
 		return 1
-	case (kind == mod.MissionCampaign || kind == mod.MissionReplace) && guest == 0:
+	case m.Campaign():
 		return 2
 	}
 	return 0
@@ -442,6 +446,45 @@ func (s *mapInspectionEdits) modDestination(w *editorWorkspaceState) (int, bool)
 	}
 	town, ok := c.NextMission(chain[0].After)
 	return town.Mission, ok && town.Town
+}
+
+// companionKeep is the campaign's companion list for one table and archive.
+type companionKeep struct {
+	table    *mapload.Table
+	archives *Archives
+	met      []campaignCompanion
+}
+
+// campaignCompanions is the campaign's companion list (campaignCompanions),
+// read again only when the table or the archives change.
+func (x *MapInspector) campaignCompanions() []campaignCompanion {
+	if x.archives == nil || x.archives.Containers == nil {
+		return nil
+	}
+	k := &x.companions
+	if k.met == nil || k.table != x.table || k.archives != x.archives {
+		c, err := x.loadCampaign()
+		if err != nil {
+			return nil
+		}
+		*k = companionKeep{table: x.table, archives: x.archives, met: campaignCompanions(c, x.archives.Containers, x.table)}
+	}
+	return k.met
+}
+
+// joinPlace is the read-only line of where companion npc's record joins
+// after the selected mission: the first town that grants him or map that
+// hands him over from the town the mission returns to, or nowhere.
+func (s *mapInspectionEdits) joinPlace(npc int) string {
+	x := s.inspector
+	if from, ok := s.modDestination(s.workspace); ok {
+		if p, ok := companionMeeting(x.campaignCompanions(), npc, from); ok && p.Town != 0 {
+			return fmt.Sprintf(x.word("editor.mod.joinstown"), p.Town)
+		} else if ok {
+			return fmt.Sprintf(x.word("editor.mod.joinsmap"), p.Map)
+		}
+	}
+	return x.word("editor.mod.carryjoin")
 }
 
 // modContextRefusal is the read-only line of a mod whose records did not load,

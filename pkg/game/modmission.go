@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"againrom/pkg/data"
@@ -39,8 +38,9 @@ type guestMission struct {
 	// start is the party's first member as the link began; rest the others.
 	start mapload.PartyMember
 	rest  []mapload.PartyMember
-	// member is the guest who joins, as she ended her link, waiting for the
-	// town's grant; nil while her link runs.
+	// member is the companion this won link landed, as he ended it, waiting
+	// for a town's grant or a map's handover; nil on the link under way. The
+	// won links of a running chain are its previous records.
 	member *mapload.PartyMember
 	// chain is the links from the first to mission; empty is mission alone.
 	chain []mod.Mission
@@ -74,34 +74,70 @@ func (g *guestMission) links() []mod.Mission {
 	return g.chain
 }
 
-// joiner is the link of the chain whose guest joins the town: the one link
-// in the guest form.
-func (g *guestMission) joiner() (mod.Mission, bool) {
-	for _, m := range g.links() {
-		if m.Guest != 0 {
-			return m, true
-		}
-	}
-	return mod.Mission{}, false
-}
-
 // party is the guest party the current link began with.
 func (g *guestMission) party() []mapload.PartyMember {
 	return mapload.CloneParty(append([]mapload.PartyMember{g.start}, g.rest...))
 }
 
-// joining is the guest the town of chapter grants as companion npc, as she
-// ended her mission, when one is waiting.
-func (g *guestMission) joining(chapter, npc int) (mapload.PartyMember, bool) {
-	if g == nil {
-		return mapload.PartyMember{}, false
+// joining is companion npc's waiting record, as he ended his mission, when
+// one is waiting: whatever town grants him or map hands him over next takes
+// it instead of the installed record.
+func (g *guestMission) joining(npc int) (mapload.PartyMember, bool) {
+	for _, m := range g.waiting() {
+		if m.Membership().Matches(mapload.CompanionMember, npc) {
+			return m, true
+		}
 	}
-	if j, ok := g.joiner(); g.member == nil || !ok || j.Chapter != chapter || j.Guest != npc {
-		return g.previous.joining(chapter, npc)
+	return mapload.PartyMember{}, false
+}
+
+// waiting are the companion records of the chains won and waiting to join,
+// the newest first: a town that grants one of them takes it (joining), and
+// a map that hands one of them over mints its placement from it
+// (mapload.Table.Waiting). A link of a running chain that has been won
+// waits here already, so a later link's map may hand its companion over.
+func (g *guestMission) waiting() []mapload.PartyMember {
+	var out []mapload.PartyMember
+	for ; g != nil; g = g.previous {
+		if g.member == nil {
+			continue
+		}
+		m := mapload.CloneParty([]mapload.PartyMember{*g.member})[0]
+		m.StartingHero = false
+		out = append(out, m)
 	}
-	m := mapload.CloneParty([]mapload.PartyMember{*g.member})[0]
-	m.StartingHero = false
-	return m, true
+	return out
+}
+
+// waits reports that this record holds companion npc's record, won and
+// waiting to join.
+func (g *guestMission) waits(npc int) bool {
+	return g.member != nil && g.member.CompanionID() == npc
+}
+
+// withWaiting is the waiting list g's link adds its companion's record to,
+// as he ended the link: a record of the same companion that waits already
+// is replaced, for he played on. With no record the list is unchanged.
+func (g *guestMission) withWaiting(link mod.Mission, start mapload.PartyMember, member *mapload.PartyMember) *guestMission {
+	if member == nil {
+		return g.previous
+	}
+	var kept []*guestMission
+	for p := g.previous; p != nil; p = p.previous {
+		if !p.waits(member.CompanionID()) {
+			kept = append(kept, p)
+		}
+	}
+	m := mapload.CloneParty([]mapload.PartyMember{*member})[0]
+	out := &guestMission{mission: link, start: start, member: &m}
+	tail := out
+	for _, p := range kept {
+		c := *p
+		c.previous = nil
+		tail.previous = &c
+		tail = &c
+	}
+	return out
 }
 
 // heroParty is the party a link's npc records resolve against: the waiting
@@ -182,9 +218,15 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 		return nil, nil, err
 	}
 	src := f.Archives.Containers
+	var met []string
 	for _, m := range d.Missions {
 		bad := func(format string, args ...any) error {
 			return itemFileError(m.Mod, m.File, m.Line, format, args...)
+		}
+		if line, err := f.checkCompanion(c, d, m); err != nil {
+			return nil, nil, bad("%v", err)
+		} else if line != "" {
+			met = append(met, line)
 		}
 		address, _ := MissionMap(m.Number)
 		if m.Campaign() {
@@ -211,7 +253,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 	if err != nil {
 		return nil, nil, err
 	}
-	warnings = append(unmatched, warnings...)
+	warnings = append(append(unmatched, warnings...), met...)
 	files := f.modFileLayer(mod.Precedence{}, nil)
 	selector := LanguageSelector(src)
 	for _, m := range d.Missions {
@@ -269,22 +311,10 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 	return overrides, warnings, nil
 }
 
-// checkGuest validates the mission and chain, then checks the joining guest
-// against the campaign's town and companion grant.
+// checkGuest validates the mission and its chain. Where the companion it
+// lands joins follows from where the campaign meets him (companionMeeting).
 func checkGuest(c Campaign, src *vfs.FS, d mod.MissionData, m mod.Mission) error {
 	if m.Campaign() {
-		if m.Guest == 0 {
-			return nil
-		}
-		towns := c.missionTowns[m.Number]
-		if len(towns) == 0 {
-			return fmt.Errorf("the win of mission %d opens no town for companion %d", m.Number, m.Guest)
-		}
-		for _, town := range towns {
-			if err := checkGuestTown(c, m, m.Number, town); err != nil {
-				return err
-			}
-		}
 		return nil
 	}
 	address, _ := MissionMap(m.Number)
@@ -302,45 +332,51 @@ func checkGuest(c Campaign, src *vfs.FS, d mod.MissionData, m mod.Mission) error
 	if !slices.Contains(c.Main, root.After) {
 		return fmt.Errorf("after %d is not a main mission of this install's campaign, nor a guest mission of the active mods", root.After)
 	}
-	offer, next, ok := c.opensTown(root.After)
+	_, next, ok := c.opensTown(root.After)
 	switch {
 	case next != -1:
 		return fmt.Errorf("mission %d is followed by mission %d, not by a town", root.After, next)
 	case !ok:
 		return fmt.Errorf("the win of mission %d opens no town", root.After)
 	}
-	joiners := 0
-	for _, link := range chain {
-		if link.Guest != 0 {
-			joiners++
-		}
-	}
-	if joiners > 1 {
-		return fmt.Errorf("the chain of missions %s holds %d guests who join; one guest of a chain joins the town", chainText(chain), joiners)
-	}
-	return checkGuestTown(c, m, root.After, offer.Mission)
-}
-
-func checkGuestTown(c Campaign, m mod.Mission, won, town int) error {
-	if m.Guest == 0 {
-		return nil
-	}
-	if town != m.Chapter {
-		return fmt.Errorf("the win of mission %d opens the town of chapter %d, not chapter %d", won, town, m.Chapter)
-	}
-	if !slices.Contains(c.Chapters[m.Chapter].AddHero, m.Guest) {
-		return fmt.Errorf("the town of chapter %d does not grant companion %d", m.Chapter, m.Guest)
-	}
 	return nil
 }
 
-// chainText names the links of a chain in order.
-func chainText(chain []mod.Mission) string {
-	parts := make([]string, len(chain))
-	for i, m := range chain {
-		parts[i] = strconv.Itoa(m.Number)
+// landingTown is the town of chapter a won mission m returns the campaign
+// to: the town its chain's first win opens, or a campaign mission's own;
+// the mission's number when no town follows.
+func landingTown(c Campaign, d mod.MissionData, m mod.Mission) int {
+	if m.Campaign() {
+		if towns := c.missionTowns[m.Number]; len(towns) > 0 {
+			return towns[0]
+		}
+		return m.Number
 	}
-	return strings.Join(parts, ", ")
+	if chain := d.Chain(m); len(chain) > 0 {
+		if town, ok := c.NextMission(chain[0].After); ok {
+			return town.Mission
+		}
+	}
+	return m.Number
+}
+
+// checkCompanion answers where the campaign meets the companion mission m
+// lands, after its win: a refusal for a guest who is no companion of the
+// campaign, and a warning line when the campaign meets him nowhere after it,
+// so his record joins nowhere while the mission still plays.
+func (f *FrontEnd) checkCompanion(c Campaign, d mod.MissionData, m mod.Mission) (string, error) {
+	npc := m.Companion()
+	if npc == 0 {
+		return "", nil
+	}
+	met := campaignCompanions(c, f.Archives.Containers, f.Table)
+	if m.Guest != 0 && !slices.ContainsFunc(met, func(p campaignCompanion) bool { return p.NPC == npc }) {
+		return "", fmt.Errorf("companion %d is no companion of this install's campaign: no town grants him and no map hands him over", npc)
+	}
+	if _, ok := companionMeeting(met, npc, landingTown(c, d, m)); !ok {
+		return itemFileError(m.Mod, m.File, m.Line, "companion %d of mission %d is met nowhere after it; his record joins nowhere", npc, m.Number).Error(), nil
+	}
+	return "", nil
 }
 
 // checkGuestParty refuses a party member of guest mission m, whose chain ends
@@ -541,11 +577,17 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 	var party []mapload.PartyMember
 	if len(m.Party) == 0 {
 		member, ok := again((mapload.Membership{Kind: mapload.CompanionMember, Identity: m.Guest}).ID(0))
-		if !ok {
-			member, ok = townCompanion(f.townInstall(), m.Chapter, m.Guest, ref)
+		// The companion comes as the campaign would hand him over at the
+		// town the chain ends in; a row of the old form names that chapter.
+		chapter := m.Chapter
+		if chapter == 0 {
+			chapter = town
 		}
 		if !ok {
-			return nil, fmt.Errorf("companion %d of chapter %d is not built for this party", m.Guest, m.Chapter)
+			member, ok = townCompanion(f.townInstall(), chapter, m.Guest, ref)
+		}
+		if !ok {
+			return nil, fmt.Errorf("companion %d of chapter %d is not built for this party", m.Guest, chapter)
 		}
 		party = append(party, member)
 	}
@@ -856,10 +898,9 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 			return nil, err
 		}
 	}
-	joiner, joins := g.joiner()
 	switch {
 	case r.Start == nil || r.Stash == nil && r.Member == nil,
-		r.Member != nil && (!joins || (r.Stash == nil) != (joiner.Number == m.Number)),
+		r.Member != nil && r.Stash == nil && m.Companion() == 0,
 		r.Stash == nil && (len(r.Party) != 0 || r.Hero != nil),
 		len(r.Party) >= mod.MaxGuestParty:
 		return nil, fmt.Errorf("invalid current guest record of mod %q", r.Mod)
@@ -877,10 +918,21 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 	}
 	if r.Member != nil {
 		member := r.Member.restore()
-		if !member.Membership().Matches(mapload.CompanionMember, joiner.Guest) {
-			return nil, fmt.Errorf("current guest record of mod %q names companion %d, not %d", r.Mod, member.CompanionID(), joiner.Guest)
+		if r.Stash != nil {
+			// A save of a running link written when a chain kept one record
+			// holds the record of the earlier link that landed him.
+			i := slices.IndexFunc(g.chain, func(l mod.Mission) bool {
+				return l.Number != m.Number && l.Companion() == member.CompanionID()
+			})
+			if i < 0 {
+				return nil, fmt.Errorf("current guest record of mod %q names companion %d, whom no earlier link lands", r.Mod, member.CompanionID())
+			}
+			g.previous = g.withWaiting(g.chain[i], r.Start.restore(), &member)
+		} else if member.CompanionID() != m.Companion() {
+			return nil, fmt.Errorf("current guest record of mod %q names companion %d, not %d", r.Mod, member.CompanionID(), m.Companion())
+		} else {
+			g.member = &member
 		}
-		g.member = &member
 	}
 	return g, nil
 }

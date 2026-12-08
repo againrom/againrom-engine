@@ -237,6 +237,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	packs := captureCityItemGraphs(party, w, ids)
 	worn := captureCityEquipmentGraphs(party, w, ids)
 	s.Carried = carried
+	s.Town.takeMapJoined(roster, s.Carried)
 	if s.Town != nil && w != nil {
 		s.Town.cityObjects = cityObjects
 	}
