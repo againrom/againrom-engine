@@ -164,7 +164,7 @@ var firstGameSkillAward = skillAwardProfile{victimRow: true, mind: mindBinary64,
 // R2-ENGINE-1158).
 var secondGameSkillAward = skillAwardProfile{offMainDivisor: 8, freeSkill: 5, raise: raiseAtNextLevel,
 	standingVictim: true, victimPay: victimPaysComputer, ownedAttacker: true, spellNeedsMage: true, standingKiller: true,
-	victimRow: true, victimKinds: maxVictimKinds, paysNegative: true}
+	victimRow: true, victimKinds: maxVictimKinds, paysNegative: true, mind: mindBinary64}
 
 // victimPayRule selects which victims a kill pays for.
 type victimPayRule uint8

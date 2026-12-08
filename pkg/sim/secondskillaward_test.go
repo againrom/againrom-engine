@@ -300,3 +300,14 @@ func TestSecondGameSourceActorAward(t *testing.T) {
 		})
 	}
 }
+
+func TestSecondGameMindScaleRunsInDoubles(t *testing.T) {
+	for _, d := range []ScriptDialect{ScriptROM2, ScriptROM1} {
+		levels := chosenLevels(1)
+		w := awardWorld(t, d, awardHero(true, 10, 1, levels), awardVictim(3))
+		w.payExperience(0, 1, 22, w.paidBeforeBlow(w.entities[1]))
+		if got := w.entities[0].SkillXP[1] - awardXP(levels[1]); got != 6 {
+			t.Errorf("dialect %v: Mind 10 and X 12 paid %d, want 6", d, got)
+		}
+	}
+}
