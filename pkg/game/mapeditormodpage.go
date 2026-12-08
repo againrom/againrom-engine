@@ -57,6 +57,12 @@ func modRowKey(key string) (kind string, i int, field string, ok bool) {
 	return ui.ModRowKey(key)
 }
 
+// modRowIDs splits a row key whose id is a name or several dotted numbers,
+// "<kind>.<id>.<field>", as modRowKey does (ui.ModRowIDs).
+func modRowIDs(key string, parts int) (kind, id, field string, ok bool) {
+	return ui.ModRowIDs(key, parts)
+}
+
 // pageRows is the host's part of a page of rows of the mod window, whose
 // scope, row help and add fields are its row of ui's page table
 // (ui.ModRowPageOf): its kinds of row in the page's order, the page's own

@@ -95,10 +95,19 @@ func ModRowOf(key string, kinds []ModRowKind) (ModRowAt, bool) {
 // ModRowKey splits a field key of a row of W, "<kind>.<n>.<field>"; ok is
 // whether n is a row number from 0. The caller checks the kind.
 func ModRowKey(key string) (kind string, i int, field string, ok bool) {
+	kind, id, field, found := ModRowIDs(key, 1)
+	i, err := strconv.Atoi(id)
+	return kind, i, field, found && err == nil && i >= 0
+}
+
+// ModRowIDs splits a field key of a row of W whose id has parts dotted parts,
+// "<kind>.<id>.<field>"; ok is whether the key names a row. The id and the
+// field are "" where the key does not reach them, and the caller checks the
+// kind and what the id means.
+func ModRowIDs(key string, parts int) (kind, id, field string, ok bool) {
 	kind, _, _ = strings.Cut(key, ".")
-	at, found := ModRowOf(key, []ModRowKind{{Name: kind}})
-	i, err := strconv.Atoi(at.ID)
-	return kind, i, at.Field, found && err == nil && i >= 0
+	at, ok := ModRowOf(key, []ModRowKind{{Name: kind, Parts: parts}})
+	return kind, at.ID, at.Field, ok
 }
 
 // ModRowPage is a page of W read and written whole as rows, its one

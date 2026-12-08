@@ -522,13 +522,13 @@ func (s *mapInspectionEdits) itemsEdit(key, value string) (*ui.InspectionDocumen
 	if value == "0" && slices.Contains(itemsPrompts, key) {
 		return nil, nil
 	}
-	if parts := strings.SplitN(key, ".", 3); len(parts) == 3 && parts[2] == "sprite" && value != "" {
-		switch parts[0] {
+	if record, id, field, ok := modRowIDs(key, 1); ok && field == "sprite" && value != "" {
+		switch record {
 		case "item", "weapon":
-			_, d, err := s.ImportItemSprite(parts[1], value, false)
+			_, d, err := s.ImportItemSprite(id, value, false)
 			return d, err
 		case "material":
-			return s.materialSprite(parts[1], value, false)
+			return s.materialSprite(id, value, false)
 		}
 	}
 	return s.editKind(func(k kindFiles) error { return s.itemsDraft(k, key, value) })
@@ -617,11 +617,10 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			return nil
 		})
 	}
-	parts := strings.SplitN(key, ".", 3)
-	if len(parts) != 3 {
+	record, id, field, ok := modRowIDs(key, 1)
+	if !ok || field == "" {
 		return gone
 	}
-	record, id, field := parts[0], parts[1], parts[2]
 	if field == "sprite" && value != "" && (record == "item" || record == "weapon" || record == "material") {
 		edit := itemRowSprite(id, x.modGone("editor.items.err.gone", id))
 		if record == "material" {

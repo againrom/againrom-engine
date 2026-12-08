@@ -644,8 +644,7 @@ var spellsRows = pageRows{kinds: []pageKind{
 func (s *mapInspectionEdits) spellsPageDraft(k kindFiles, key, value string) error {
 	x := s.inspector
 	base := x.contextBase().table
-	kind, rest, _ := strings.Cut(key, ".")
-	id, field, _ := strings.Cut(rest, ".")
+	kind, id, field, _ := modRowIDs(key, 1)
 	var edit func(d *mod.SpellData) error
 	switch {
 	case kind+"." == spellFieldPrefix:

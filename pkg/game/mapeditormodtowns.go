@@ -442,18 +442,19 @@ func (s *mapInspectionEdits) townsPageDraft(k kindFiles, key, value string) erro
 		if k.Table == town.InnTable {
 			ids, prefix = []*int{&k.Topic, &k.NPC}, "inn"
 		}
-		parts := strings.SplitN(key, ".", len(ids)+2)
-		if len(parts) != len(ids)+2 || parts[0] != prefix {
+		kind, id, field, ok := modRowIDs(key, len(ids))
+		numbers := strings.Split(id, ".")
+		if !ok || field == "" || kind != prefix || len(numbers) != len(ids) {
 			return gone
 		}
 		for i, p := range ids {
-			n, err := strconv.Atoi(parts[i+1])
+			n, err := strconv.Atoi(numbers[i])
 			if err != nil {
 				return gone
 			}
 			*p = n
 		}
-		if err := s.editOffer(w, k, parts[len(parts)-1], value, gone); err != nil {
+		if err := s.editOffer(w, k, field, value, gone); err != nil {
 			return err
 		}
 		_, err := s.missionDraft(w)

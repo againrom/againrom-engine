@@ -479,3 +479,18 @@ func TestItemsPageListsTwoRecordsOfOneGameItemAsTwoRows(t *testing.T) {
 		}
 	}
 }
+
+// A key with no row id or no field is refused and makes no draft step.
+func TestItemsPageRefusesAMalformedRowKey(t *testing.T) {
+	x, s, _ := itemsPage(t)
+	setItems(t, s, itemsNewArmour, installValue(t, x, "Cap"))
+	steps := len(s.undoWorkspace)
+	for _, key := range []string{"item", "item.armour", "item..price", "item.armour.", "nothing.armour.price"} {
+		if _, err := s.SetWorkspaceField(ui.ModItemsScope, key, "1"); err == nil {
+			t.Fatalf("%q was taken", key)
+		}
+	}
+	if len(s.undoWorkspace) != steps {
+		t.Fatalf("a refused key made %d steps", len(s.undoWorkspace)-steps)
+	}
+}

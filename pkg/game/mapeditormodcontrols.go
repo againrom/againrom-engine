@@ -230,15 +230,15 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		}
 		return s.makeMission(w, d.Loose)
 	default:
-		parts := strings.Split(key, ".")
-		if len(parts) != 3 {
+		_, id, field, ok := modRowIDs(key, 1)
+		if !ok || field == "" || strings.Contains(field, ".") {
 			return errors.New(s.inspector.word("editor.mod.err.partyfield"))
 		}
-		at, e := strconv.Atoi(parts[1])
+		at, e := strconv.Atoi(id)
 		if e != nil {
 			return e
 		}
-		if parts[2] == "add" {
+		if field == "add" {
 			if len(p.Party) >= mod.MaxGuestParty {
 				return fmt.Errorf(s.inspector.word("editor.mod.err.partyfull"), mod.MaxGuestParty)
 			}
@@ -255,7 +255,7 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 			return errors.New(s.inspector.word("editor.mod.err.nomember"))
 		}
 		g := &p.Party[at]
-		switch parts[2] {
+		switch field {
 		case "character":
 			n, e := strconv.Atoi(value)
 			if e == nil {
@@ -284,7 +284,7 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 			p.Party = append(p.Party[:at], p.Party[at+1:]...)
 		case "up", "down":
 			j := at + 1
-			if parts[2] == "up" {
+			if field == "up" {
 				j = at - 1
 			}
 			if j >= 0 && j < len(p.Party) {
@@ -301,7 +301,7 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 				return errors.New(s.inspector.word("editor.mod.err.armour"))
 			}
 		default:
-			kind := parts[2]
+			kind := field
 			if kind != "weapon" && kind != "shield" && !strings.HasPrefix(kind, "armour") {
 				return fmt.Errorf(s.inspector.word("editor.mod.err.partykey"), kind)
 			}
