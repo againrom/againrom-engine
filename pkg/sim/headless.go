@@ -27,6 +27,9 @@ func (w *World) headlessKillIndex(i int) bool {
 		return false
 	}
 	w.setUnitProperty(i, propertyHealth, decayBonesHP)
+	// A kill is the whole fall, not a stored word waiting for an actor pass
+	// that an inactive group never runs.
+	w.fallScriptHealth(i)
 	return true
 }
 

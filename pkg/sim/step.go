@@ -1265,10 +1265,8 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 		if !e.Alive() {
 			// A health word a script left at or below zero falls here.
-			if w.game.scriptHealthFallsLater && e.Decay == DecayNone {
-				w.clearFelled(i)
-				e = &w.entities[i]
-			}
+			w.fallScriptHealth(i)
+			e = &w.entities[i]
 			// A dying unit's order stays frozen (HERO-DYINGTICK-145); the
 			// decay pass ends it with the dying window.
 			if e.HasAttackTarget && !e.Dying() {
@@ -1549,6 +1547,15 @@ func (w *World) clearFelledActions(i int) {
 	// so a defend or a follow state on a body is residue exactly as a
 	// patrol state is. patrolFault refuses both.
 	w.clearEscort(i)
+}
+
+// fallScriptHealth falls a unit whose script-written health word is at or below
+// zero and which has not fallen yet, where the game defers that fall to the
+// actor pass. Both the actor pass and the headless kill reach it.
+func (w *World) fallScriptHealth(i int) {
+	if w.game.scriptHealthFallsLater && !w.entities[i].Alive() && w.entities[i].Decay == DecayNone {
+		w.clearFelled(i)
+	}
 }
 
 // clearFelled performs the one death transition after combat, command,

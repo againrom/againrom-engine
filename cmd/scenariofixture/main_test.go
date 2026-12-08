@@ -316,7 +316,13 @@ func TestReleaseLegacyMission20EndpointScenarios(t *testing.T) {
 	if err := world.UnmarshalBinary(snapshot.World); err != nil {
 		t.Fatal(err)
 	}
-	if world.Outcome() != sim.OutcomeUndecided || world.Tick() != 0 || world.ScriptLatched(7) {
+	// A first-game mission start runs one session step, so the fixture is
+	// entered at tick 1; a world with no session clock stays at 0.
+	entryTick := uint64(0)
+	if _, hasClock := world.SessionClock(); hasClock {
+		entryTick = 1
+	}
+	if world.Outcome() != sim.OutcomeUndecided || world.Tick() != entryTick || world.ScriptLatched(7) {
 		t.Fatal("fresh fixture decided/advanced the mission or inherited the source's spent completion latch")
 	}
 	for _, trigger := range world.Script().Triggers() {

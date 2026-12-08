@@ -23,7 +23,9 @@ import (
 // the first trigger pass; "Below" (health below -25 on the hero == 1) clears
 // the state and sets variable 99 to 1.
 const (
-	undyingHero     = 10001
+	// undyingHero is the role of the companion who leads the guest mission:
+	// the chosen main hero keeps the hero role and is not on its map.
+	undyingHero     = 10002
 	undyingVariable = 99
 )
 

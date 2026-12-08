@@ -74,13 +74,13 @@ func TestReleaseCompletedExtraTavernTalkerDisappearsThroughAppAndCurrentSAV(t *t
 		t.Fatal("ordinary tavern Exit did not commit the offer", err)
 	}
 	s = completedTavernEnter(t, f, app)
-	index = completedTavernCell(t, s.TownSurface(), "NPC 90")
-	turtleTap(t, app, turtleCellPoint(t, s.TownSurface(), index))
-	if !s.TownSurface().Buttons[tavernButtonTalk].Enabled || f.Town.progress.record(41) == nil {
-		t.Fatal("accepted unfinished extra41 lost its active talker")
+	// The accepted speaker is gone at the next visit while his extra stays
+	// active (TAVERN-ACCEPT-041, DIV-1529).
+	if f.Town.progress.record(41) == nil {
+		t.Fatal("accepted unfinished extra41 lost its active record")
 	}
 	before := tavernLabels(s)
-	if want := []string{"Mercenary 14", "Mercenary 6", "NPC 22", "NPC 90"}; !reflect.DeepEqual(before, want) {
+	if want := []string{"Mercenary 14", "Mercenary 6", "NPC 22"}; !reflect.DeepEqual(before, want) {
 		t.Fatal("installed chapter40 witness has a different initial roster", before, want)
 	}
 	completedTavernFrame(t, app, filepath.Join(root, "before-completion.png"))
