@@ -253,7 +253,7 @@ func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
 		// it as the win before the chain started the first.
 		if g.main() {
 			f.Town.guest = g.previous
-		} else if err := guestReturn(f, g, g.withWaiting(g.mission, g.start, s.members...), s.fallen...); err != nil {
+		} else if err := guestReturn(f, g, g.withWaiting(g.mission, g.start, s.members...), g.fell(s.members, s.fallen)...); err != nil {
 			return -1, fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, err)
 		}
 		n, refused := f.startGuestMission(in.n, in.w, nil, nil, nil)
@@ -263,8 +263,9 @@ func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
 		return n, fmt.Sprintf("mission %d won - the party goes on to mission %d", in.n, n)
 	}
 	town, _ := f.townInstall().campaign.NextMission(s.id.back)
-	won := g.withWaiting(g.mission, g.start, s.members...)
-	ref, waiting, err := f.waitingRegistry(g.stash, won)
+	fallen := g.fell(s.members, s.fallen)
+	won := g.withWaiting(g.mission, g.start, s.members...).without(fallen)
+	ref, waiting, err := f.waitingRegistry(g.stash, won, fallen)
 	if err != nil {
 		return -1, fmt.Sprintf("mission %d won - the waiting party could not be read: %v", in.n, err)
 	}
@@ -273,7 +274,7 @@ func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
 		return -1, fmt.Sprintf("mission %d won - mod %q: %v", in.n, next.Mod, err)
 	}
 	f.Town.guest = &guestMission{mission: next, stash: g.stash, start: start[0], rest: start[1:],
-		previous: won, chain: tableMissions(f.Table).Chain(next), hero: g.hero}
+		previous: won, chain: tableMissions(f.Table).Chain(next), hero: g.hero, fallen: fallen}
 	return next.Number, fmt.Sprintf("mission %d won - the guest party goes on to mission %d", in.n, next.Number)
 }
 
@@ -300,7 +301,7 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 	if back == nil && campaign {
 		back = &guestMission{mission: g.mission, start: g.start}
 	}
-	if err := guestReturn(f, g, back, s.fallen...); err != nil {
+	if err := guestReturn(f, g, back, g.fell(s.members, s.fallen)...); err != nil {
 		return -1, fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, err)
 	}
 	if campaign {
@@ -326,7 +327,7 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 func guestReturn(f *FrontEnd, g, back *guestMission, fallen ...string) error {
 	kept := &Snapshot{}
 	_ = seatTownCarriers(townCapture, carrierTown{t: f.Town, s: kept})
-	if _, _, _, err := f.restoreOriginal(g.stash, back); err != nil {
+	if _, _, _, err := f.restoreOriginal(g.stash, back.without(fallen)); err != nil {
 		return err
 	}
 	_ = seatTownCarriers(townGuestReturn, carrierTown{t: f.Town, s: kept})

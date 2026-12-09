@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [BASE] A met companion placed on a later map enters with his own gear, level and spells and keeps the map's speech and triggers; a party member is never placed twice; the second game's companion on mission 40 is read the same way; a party companion who falls in a mod mission away from the party stays dead; a mission's skill, spell and gear grants go only to a character built for it.
+- [BASE] A companion who falls in one link of a mod mission chain no longer comes back in the next link or after the chain.
 
 ### For map makers and modders
 

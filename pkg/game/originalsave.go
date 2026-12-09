@@ -836,8 +836,9 @@ func (f *FrontEnd) originalSourceOf(saved []byte) (*originalSource, error) {
 	return decodeOriginalSource(saved, f.modContext(), skills, f.Campaign.Value())
 }
 
-// waitingRegistry is the party (each under his newest record) and records of stash.
-func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission) (ref, waiting []mapload.PartyMember, err error) {
+// waitingRegistry is the party (each under his newest record) and records of
+// stash, less the members keyed in fallen, who fell in a link and stay gone.
+func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission, fallen []string) (ref, waiting []mapload.PartyMember, err error) {
 	src, err := f.originalSourceOf(stash)
 	if err != nil {
 		return nil, nil, err
@@ -850,7 +851,9 @@ func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission) (ref, waitin
 	if won != nil {
 		records = won.over(records)
 	}
-	ref = draft.Carried
+	ref = slices.DeleteFunc(draft.Carried, func(p mapload.PartyMember) bool {
+		return !p.StartingHero && slices.Contains(fallen, registryKey(p))
+	})
 	for i, p := range ref {
 		if r, ok := records.waitingRecord(registryKey(p)); ok {
 			ref[i] = rejoined(r, p)

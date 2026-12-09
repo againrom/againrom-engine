@@ -47,7 +47,10 @@ type guestMission struct {
 	// hero is the waiting party's starting hero, which chooses a later link
 	// and which its npc records resolve against; nil when no link follows the
 	// first for any hero.
-	hero     *guestHero
+	hero *guestHero
+	// fallen are the keys of the waiting party's members who fell in a link
+	// before this one: the stash still holds them, the party does not.
+	fallen   []string
 	previous *guestMission
 	// direct marks a mod's own mission started by its number: no win opened
 	// it, so its win brings the waiting party to the town with no link after.
@@ -174,6 +177,39 @@ func (g *guestMission) withWaiting(link mod.Mission, start mapload.PartyMember, 
 	return out.over(g.previous)
 }
 
+// fell is the keys fallen once g's link ends: those before, less members who
+// played it alive, and fallen in it.
+func (g *guestMission) fell(members []*mapload.PartyMember, fallen []string) []string {
+	out := slices.DeleteFunc(slices.Clone(g.fallen), func(k string) bool {
+		return slices.ContainsFunc(members, func(m *mapload.PartyMember) bool { return m != nil && registryKey(*m) == k })
+	})
+	for _, k := range fallen {
+		if !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// without is the list g less the records of keys.
+func (g *guestMission) without(keys []string) *guestMission {
+	var out, tail *guestMission
+	for p := g; p != nil; p = p.previous {
+		if p.member != nil && slices.Contains(keys, registryKey(*p.member)) {
+			continue
+		}
+		c := *p
+		c.previous = nil
+		if out == nil {
+			out = &c
+		} else {
+			tail.previous = &c
+		}
+		tail = &c
+	}
+	return out
+}
+
 // over is the list g with below's records after it, a record of below whose
 // key g holds dropped: one record per key, the newer one kept.
 func (g *guestMission) over(below *guestMission) *guestMission {
@@ -215,6 +251,7 @@ func (g *guestMission) clone() *guestMission {
 	c.start = mapload.CloneParty([]mapload.PartyMember{g.start})[0]
 	c.rest = mapload.CloneParty(g.rest)
 	c.chain = slices.Clone(g.chain)
+	c.fallen = slices.Clone(g.fallen)
 	if g.member != nil {
 		m := mapload.CloneParty([]mapload.PartyMember{*g.member})[0]
 		c.member = &m
@@ -942,6 +979,8 @@ type currentGuest struct {
 	Party    []currentPartyMember `json:",omitempty"`
 	Hero     *guestHero           `json:",omitempty"`
 	Previous *currentGuest        `json:",omitempty"`
+	// Fallen is absent from an older save, which reads as none.
+	Fallen []string `json:",omitempty"`
 	// Direct is absent from a save written before a mission could start by
 	// its number with a party, which reads as a mission a win opened.
 	Direct bool `json:",omitempty"`
@@ -953,7 +992,7 @@ func (g *guestMission) record() *currentGuest {
 	}
 	start := captureCurrentParty(0, g.start)
 	r := &currentGuest{Mod: g.mission.Mod, Key: g.mission.Key, Number: g.mission.Number, Stash: slices.Clone(g.stash), Start: &start}
-	r.Previous, r.Direct = g.previous.record(), g.direct
+	r.Previous, r.Direct, r.Fallen = g.previous.record(), g.direct, slices.Clone(g.fallen)
 	if g.member != nil {
 		m := captureCurrentParty(0, *g.member)
 		r.Member = &m
@@ -1016,6 +1055,9 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 	if r.Hero != nil {
 		h := *r.Hero
 		g.hero = &h
+	}
+	if r.Stash != nil && len(r.Fallen) < maxWaitingGuests {
+		g.fallen = slices.Clone(r.Fallen)
 	}
 	if r.Member != nil {
 		member := r.Member.restore()
