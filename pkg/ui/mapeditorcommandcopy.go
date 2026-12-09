@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -39,14 +40,14 @@ func (e *MapEditor) decodeCopyBetweenMaps(raw json.RawMessage) (mapsCopy, error)
 	c := mapsCopy{From: a.From, To: a.To, Records: a.Records, Rule: a.Rule, Area: a.Area, Triggers: a.Triggers, Dry: a.Dry}
 	for _, n := range []int{a.From, a.To} {
 		if n < 0 || n >= len(e.openMaps) || e.openDocAt(n) == nil {
-			return c, fmt.Errorf("from and to are open maps; open_maps lists %d", e.OpenMapCount())
+			return c, words.Refuse("editor.refusal.from_open_maps_open", e.OpenMapCount())
 		}
 	}
 	if a.From == a.To {
-		return c, fmt.Errorf("from and to are two open maps; copy_records copies within one")
+		return c, words.Refuse("editor.refusal.from_two_open_maps")
 	}
 	if n := len(slices.DeleteFunc([]bool{a.Records != nil, a.Rule != nil, a.Area != nil}, func(b bool) bool { return !b })); n != 1 {
-		return c, fmt.Errorf("name the records by records, rule or area, one of them")
+		return c, words.Refuse("editor.refusal.name_records_records_rule")
 	}
 	if a.Offset != nil {
 		c.Offset = image.Pt(a.Offset[0], a.Offset[1])
@@ -68,7 +69,7 @@ func (e *MapEditor) copyRefs(c mapsCopy) ([]RecordRef, image.Rectangle, error) {
 	switch {
 	case c.Area != nil:
 		if _, ok := Seam[InspectionAreaCopy](e.doc.Edits); !ok {
-			return nil, image.Rectangle{}, fmt.Errorf("this map copies records, not areas")
+			return nil, image.Rectangle{}, words.Refuse("editor.refusal.map_copies_records_areas")
 		}
 		box, err := e.boxOf(c.Area)
 		return e.cellRecords(box, nil), box, err
@@ -83,7 +84,7 @@ func (e *MapEditor) copyRefs(c mapsCopy) ([]RecordRef, image.Rectangle, error) {
 			return err != nil || !r.Kind.Placed() || !r.Spatial
 		})
 		if len(refs) == 0 {
-			return nil, image.Rectangle{}, fmt.Errorf("the rule selects no unit, structure or sack")
+			return nil, image.Rectangle{}, words.Refuse("editor.refusal.rule_selects_no_unit")
 		}
 		return refs, image.Rectangle{}, nil
 	}
@@ -102,7 +103,7 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 		return editorChange{}, err
 	}
 	if !e.ShowOpenMap(c.From) {
-		return refused(fmt.Errorf("no open map %d", c.From))
+		return refused(words.Refuse("editor.refusal.no_open_map", c.From))
 	}
 	if _, ok := e.selectionHost(); !ok {
 		return refused(errNoEditHost)
@@ -150,7 +151,7 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 		}
 	}
 	if moved := box.Add(c.Offset); !box.Empty() && (moved.Min.X < 0 || moved.Min.Y < 0 || moved.Max.X > e.doc.Width || moved.Max.Y > e.doc.Height) {
-		return refused(fmt.Errorf("the area moved by %d,%d is %d,%d..%d,%d, outside open map %d", c.Offset.X, c.Offset.Y, moved.Min.X, moved.Min.Y, moved.Max.X-1, moved.Max.Y-1, c.To))
+		return refused(words.Refuse("editor.refusal.area_moved_outside_open", c.Offset.X, c.Offset.Y, moved.Min.X, moved.Min.Y, moved.Max.X-1, moved.Max.Y-1, c.To))
 	}
 	before := e.doc
 	paste, copied, next, refusals, err := e.pasteWithTriggers(group, carry, clipPaste{clip: clip, cell: origin.Add(c.Offset), offset: c.Offset, records: len(refs), plan: plan, dry: c.Dry})
@@ -164,7 +165,7 @@ func (e *MapEditor) commandCopyBetweenMaps(c mapsCopy) (editorChange, error) {
 		return editorChange{detail: detail}, nil
 	}
 	if len(problems) > 0 {
-		return refused(fmt.Errorf("copy_between_maps changed nothing: %s", strings.Join(problems, "; ")))
+		return refused(words.Refuse("editor.refusal.copy_between_maps_changed", strings.Join(problems, "; ")))
 	}
 	ch, err := e.adopted(next, nil)
 	ch.from, ch.detail = before, detail
@@ -196,7 +197,7 @@ func (e *MapEditor) copyReport(c mapsCopy, refs []RecordRef, cells []image.Point
 		records = append(records, row)
 	}
 	if len(paste.Refused) == 0 && len(refusals) > 0 && refusals[0] != nil {
-		problems = append(problems, refusals[0].Error())
+		problems = append(problems, e.refusalText(refusals[0]))
 	}
 	triggers, left := []map[string]any{}, []map[string]any{}
 	step := 1
@@ -215,8 +216,8 @@ func (e *MapEditor) copyReport(c mapsCopy, refs []RecordRef, cells []image.Point
 			row["copy"] = at
 		}
 		if step < len(refusals) && refusals[step] != nil {
-			row["refused"] = e.mcpDisplay(refusals[step].Error())
-			problems = append(problems, fmt.Sprintf("trigger %d: %s", t.Index, refusals[step].Error()))
+			row["refused"] = e.mcpDisplay(e.refusalText(refusals[step]))
+			problems = append(problems, fmt.Sprintf("trigger %d: %s", t.Index, e.refusalText(refusals[step])))
 		}
 		step++
 		triggers = append(triggers, row)

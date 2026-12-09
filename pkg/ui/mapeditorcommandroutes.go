@@ -1,9 +1,9 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"image"
 	"slices"
 	"strconv"
@@ -66,9 +66,9 @@ func (e *MapEditor) decodeScriptForm(raw json.RawMessage) (bool, error) {
 	}
 	switch extended := e.doc.Script.Extended; {
 	case a.Extend && extended:
-		return false, fmt.Errorf("the map is extended already: its triggers are in the Againrom script record")
+		return false, words.Refuse("editor.refusal.map_extended_already_triggers")
 	case !a.Extend && !extended:
-		return true, fmt.Errorf("the map is an original map: its triggers are in the original trigger records")
+		return true, words.Refuse("editor.refusal.map_original_map_triggers")
 	}
 	return !a.Extend, nil
 }
@@ -90,7 +90,7 @@ func (e *MapEditor) decodePasteIntoMap(raw json.RawMessage) (mapPaste, error) {
 		return mapPaste{}, err
 	}
 	if a.Map < 0 || a.Map >= len(e.openMaps) || a.Map == e.shownMap || e.openMaps[a.Map].doc == nil {
-		return mapPaste{}, fmt.Errorf("map must be an open map other than the one shown; open_maps lists %d", e.OpenMapCount())
+		return mapPaste{}, words.Refuse("editor.refusal.map_must_open_map", e.OpenMapCount())
 	}
 	if _, ok := e.selectionHost(); !ok {
 		return mapPaste{}, errNoEditHost
@@ -102,7 +102,7 @@ func (e *MapEditor) decodePasteIntoMap(raw json.RawMessage) (mapPaste, error) {
 	to := e.openMaps[a.Map].doc
 	cell := image.Pt(a.X, a.Y)
 	if a.X < 0 || a.Y < 0 || a.X >= to.Width || a.Y >= to.Height {
-		return mapPaste{}, fmt.Errorf("cell %d,%d is outside open map %d", a.X, a.Y, a.Map)
+		return mapPaste{}, words.Refuse("editor.refusal.cell_outside_open_map", a.X, a.Y, a.Map)
 	}
 	return mapPaste{Map: a.Map, Paste: recordsPaste{Clip: clip, Cell: cell}}, nil
 }
@@ -113,7 +113,7 @@ func (e *MapEditor) decodePasteIntoMap(raw json.RawMessage) (mapPaste, error) {
 func (e *MapEditor) commandPasteIntoMap(p mapPaste) (editorChange, error) {
 	from := e.shownMap
 	if !e.ShowOpenMap(p.Map) {
-		return editorChange{}, fmt.Errorf("no open map %d", p.Map)
+		return editorChange{}, words.Refuse("editor.refusal.no_open_map", p.Map)
 	}
 	before := e.doc
 	ch, err := e.commandPaste(p.Paste)
@@ -137,9 +137,9 @@ func (e *MapEditor) wizardTextParam(p wizParam, text string) (string, error) {
 		if v, ok := e.globalNamed(text); ok {
 			return strconv.FormatInt(v, 10), nil
 		}
-		return "", fmt.Errorf("the mod has no global %q; trigger_items lists the globals, add_global adds one", text)
+		return "", words.Refuse("editor.refusal.mod_has_no_global", text)
 	}
-	return "", fmt.Errorf("a %s parameter takes no text; a text names a dialogue file or a global", wizParamNames[p.kind])
+	return "", words.Refuse("editor.refusal.parameter_takes_no_text", wizParamNames[p.kind])
 }
 
 // wizItemTakes reports that item it takes params as write_trigger gives
@@ -213,25 +213,25 @@ func (e *MapEditor) decodeTestPlay(raw json.RawMessage) (testPlayCall, error) {
 	}
 	if len(cards) == 0 {
 		if a.Hero != nil || a.Party != nil || a.Standard != nil {
-			return c, fmt.Errorf("this map's test play takes no chosen party: hero, party and standard are the party window's")
+			return c, words.Refuse("editor.refusal.map_test_play_takes")
 		}
 		return c, nil
 	}
 	if a.Hero != nil {
 		if *a.Hero < 0 || *a.Hero >= TestPlayHeroes {
-			return c, fmt.Errorf("hero is 0..%d", TestPlayHeroes-1)
+			return c, words.Refuse("editor.refusal.hero", TestPlayHeroes-1)
 		}
 		c.hero, c.heroSet = *a.Hero, true
 		if cards = host.TestPlayCards(c.hero); len(cards) == 0 {
-			return c, fmt.Errorf("the map does not play for hero %d", c.hero)
+			return c, words.Refuse("editor.refusal.map_does_play_hero", c.hero)
 		}
 	}
 	d, _ := Seam[InspectionTestPlayDeclared](e.doc.Edits)
 	switch declared := d != nil && d.TestPlayDeclaresParty(); {
 	case a.Standard != nil && !declared:
-		return c, fmt.Errorf("the mission declares no party of its own; standard is for one that does")
+		return c, words.Refuse("editor.refusal.mission_declares_no_party")
 	case a.Standard != nil && *a.Standard && a.Party != nil:
-		return c, fmt.Errorf("standard plays the mission's own party; party is the window's custom choice")
+		return c, words.Refuse("editor.refusal.standard_plays_mission_own")
 	}
 	if a.Party == nil {
 		return c, nil
@@ -246,19 +246,19 @@ func (e *MapEditor) decodeTestPlay(raw json.RawMessage) (testPlayCall, error) {
 	for _, p := range a.Party {
 		i := slices.Index(keys, p.Card)
 		if i < 0 || c.party[i].On {
-			return c, fmt.Errorf("party names card %q not once among the cards %s", p.Card, strings.Join(keys, ", "))
+			return c, words.Refuse("editor.refusal.party_names_card_once", p.Card, strings.Join(keys, ", "))
 		}
 		c.party[i].On = true
 		for _, r := range p.Rows {
 			k := slices.IndexFunc(rows, func(row TestPlayRow) bool { return row.Profile == r })
 			if k < 0 || !cards[i].Offered[k] {
-				return c, fmt.Errorf("card %q takes no row %q", p.Card, r)
+				return c, words.Refuse("editor.refusal.card_takes_no_row", p.Card, r)
 			}
 			c.party[i].Rows[k] = true
 		}
 	}
 	if len(a.Party) == 0 {
-		return c, fmt.Errorf("party names nobody; the window's %s takes no press with nobody chosen", e.plainWord("editor.testparty.start"))
+		return c, words.Refuse("editor.refusal.party_names_nobody_window", e.plainWord("editor.testparty.start"))
 	}
 	return c, nil
 }
@@ -277,7 +277,7 @@ func (e *MapEditor) commandTestPlay(c testPlayCall) (editorChange, error) {
 		return e.testPlayed(nil), nil
 	}
 	if e.noticeNeeded(noticeTestPlay) && !c.confirmed {
-		return editorChange{}, fmt.Errorf("%s: %s; confirmed true plays anyway, as %s does", e.plainWord("editor.notice.testplay"),
+		return editorChange{}, words.Refuse("editor.refusal.confirmed_true_plays_anyway", e.plainWord("editor.notice.testplay"),
 			strings.Join(e.mcpLines(e.noticeNotes()), "; "), e.plainWord("editor.notice.continue"))
 	}
 	if !e.askTestParty() {
@@ -305,7 +305,7 @@ func (e *MapEditor) commandTestPlay(c testPlayCall) (editorChange, error) {
 	err := e.testPartyGo()
 	if e.prompt.kind == promptTestParty {
 		e.leave(leavePrompt)
-		return editorChange{}, fmt.Errorf("nobody plays; the window's %s takes no press with nobody chosen", e.plainWord("editor.testparty.start"))
+		return editorChange{}, words.Refuse("editor.refusal.nobody_plays_window_takes", e.plainWord("editor.testparty.start"))
 	}
 	if err != nil {
 		return editorChange{}, err
@@ -357,7 +357,7 @@ func (e *MapEditor) readSearch(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if e.doc == nil {
-		return nil, fmt.Errorf("no map is open")
+		return nil, words.Refuse("editor.refusal.no_map_open")
 	}
 	hits := []map[string]any{}
 	for _, m := range e.searchHitsOf(a.Text) {

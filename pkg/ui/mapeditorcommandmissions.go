@@ -1,9 +1,8 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -106,11 +105,11 @@ func (e *MapEditor) decodeImportModAsset(raw json.RawMessage) (modAsset, error) 
 	case err != nil:
 		return a, err
 	case a.Confirmed && (a.Kind != "" || a.Path != ""):
-		return a, errors.New("confirmed answers the question of the import that asked; give kind and path in the import, then answer its question alone")
+		return a, words.Refuse("editor.refusal.confirmed_answers_question_import")
 	case a.Confirmed && !e.confirmedFor("import_mod_asset", "", "", ""):
-		return a, fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
+		return a, words.Refuse("editor.mod.noquestion")
 	case !a.Confirmed && (strings.TrimSpace(a.Kind) == "" || strings.TrimSpace(a.Path) == ""):
-		return a, errors.New("give kind and path, or confirmed alone")
+		return a, words.Refuse("editor.refusal.give_kind_path_confirmed")
 	}
 	return a, nil
 }
@@ -140,7 +139,7 @@ func (e *MapEditor) readModMissions(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if !e.currentModStatus().Open {
-		return nil, errors.New("no mod is open; new_mod creates one")
+		return nil, words.Refuse("editor.refusal.no_mod_open_new")
 	}
 	host, ok := Seam[ModMissionPlacer](e.modEdits())
 	if !ok {
@@ -238,7 +237,7 @@ func (e *MapEditor) decodeWriteMission(raw json.RawMessage) (missionWrite, error
 	}
 	for _, f := range a.Fields {
 		if tool, ok := rowControls[f.Key]; ok {
-			return a, fmt.Errorf("%q is a button of the mission list, not a field of the row; %s does it", f.Key, tool)
+			return a, words.Refuse("editor.refusal.button_mission_list_field", f.Key, tool)
 		}
 	}
 	return a, nil
@@ -274,10 +273,10 @@ func (e *MapEditor) decodeMoveMission(raw json.RawMessage) (missionMove, error) 
 		}
 	}
 	if given != 1 {
-		return a, errors.New("give exactly one of number, step and place")
+		return a, words.Refuse("editor.refusal.give_exactly_one_number")
 	}
 	if a.Number < 0 {
-		return a, errors.New("number is a mission number, 1..65535")
+		return a, words.Refuse("editor.refusal.number_mission_number")
 	}
 	return a, nil
 }
@@ -304,7 +303,7 @@ func (e *MapEditor) modMissionNumber(mission string) (int, error) {
 			return places[i].Number, nil
 		}
 	}
-	return 0, fmt.Errorf("the open mod has no mission %q; mod_missions lists them", mission)
+	return 0, words.Refuse("editor.refusal.open_mod_has_no_mission_mod", mission)
 }
 
 // renumbering is a renumber call.
@@ -320,13 +319,13 @@ func (e *MapEditor) decodeRenumber(raw json.RawMessage) (renumbering, error) {
 	case err != nil:
 		return a, err
 	case a.Kind != "mission" && a.Kind != "global":
-		return a, errors.New("kind is mission or global")
+		return a, words.Refuse("editor.refusal.kind_mission_global")
 	case a.Kind == "mission" && a.Dry:
-		return a, errors.New("dry lists what renumber kind global moves; kind mission has no dry call")
+		return a, words.Refuse("editor.refusal.dry_lists_what_renumber")
 	case a.Kind == "mission" && (a.From <= 0 || a.To <= 0):
-		return a, errors.New("from and to are mission numbers, 1..65535")
+		return a, words.Refuse("editor.refusal.from_mission_numbers")
 	case a.From == a.To:
-		return a, errors.New("from and to are the same number")
+		return a, words.Refuse("editor.refusal.from_same_number")
 	}
 	return a, nil
 }
@@ -369,10 +368,10 @@ func (e *MapEditor) commandRenumber(a renumbering) (editorChange, error) {
 	}
 	switch len(keys) {
 	case 0:
-		return editorChange{}, fmt.Errorf("the open mod has no mission number %d; mod_missions lists them", a.From)
+		return editorChange{}, words.Refuse("editor.refusal.open_mod_has_no_mission_number", a.From)
 	case 1:
 	default:
-		return editorChange{}, fmt.Errorf("missions %s hold number %d; move_mission renumbers one by its key", strings.Join(keys, ", "), a.From)
+		return editorChange{}, words.Refuse("editor.refusal.missions_hold_number_move", strings.Join(keys, ", "), a.From)
 	}
 	ch, err := e.writeMission(keys[0], []ModField{{Key: "number", Value: strconv.Itoa(a.To)}})
 	if err != nil {
@@ -426,7 +425,7 @@ func (e *MapEditor) decodeRemoveMission(raw json.RawMessage) (missionRemove, err
 		return a, err
 	}
 	if a.Confirmed && !e.confirmedFor("remove_mission", "", "", a.Mission) {
-		return a, fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
+		return a, words.Refuse("editor.mod.noquestion")
 	}
 	return a, nil
 }
@@ -448,7 +447,7 @@ type missionLinks struct {
 func (e *MapEditor) decodeLinkMissions(raw json.RawMessage) (missionLinks, error) {
 	a, err := decodeArgs[missionLinks](raw, editorCommandArgs("link_missions"))
 	if err == nil && a.After == nil && a.Successor == nil {
-		err = errors.New("give after, successor or both")
+		err = words.Refuse("editor.refusal.give_after_successor_both")
 	}
 	return a, err
 }
@@ -467,7 +466,7 @@ func (e *MapEditor) commandLinkMissions(a missionLinks) (editorChange, error) {
 func (e *MapEditor) decodeAddMapsFromFolder(raw json.RawMessage) (string, error) {
 	a, err := decodeArgs[struct{ Folder string }](raw, editorCommandArgs("add_maps_from_folder"))
 	if err == nil && strings.TrimSpace(a.Folder) == "" {
-		err = errors.New("folder names a folder of maps")
+		err = words.Refuse("editor.refusal.folder_names_folder_maps")
 	}
 	return a.Folder, err
 }
@@ -479,7 +478,7 @@ func (e *MapEditor) commandAddMapsFromFolder(folder string) (editorChange, error
 		return editorChange{}, err
 	}
 	if !e.currentModStatus().Open {
-		return editorChange{}, errors.New("no mod is open; new_mod creates one")
+		return editorChange{}, words.Refuse("editor.refusal.no_mod_open_new")
 	}
 	if e.modPage != modPageFields {
 		e.turnModPage(0)
@@ -516,15 +515,15 @@ func (e *MapEditor) decodeCopyModMaps(raw json.RawMessage) (modMapsCopy, error) 
 			continue
 		}
 		if err := json.Unmarshal(top[f.key], f.to); err != nil {
-			return a, fmt.Errorf("argument %q: %v", f.key, err)
+			return a, words.Refuse("editor.refusal.argument", f.key, err)
 		}
 	}
 	if strings.TrimSpace(a.FromMod) == "" || strings.Contains(a.FromMod, "|") {
-		return a, errors.New("from_mod names a mod's folder or packed file")
+		return a, words.Refuse("editor.refusal.from_mod_names_mod_folder_packed")
 	}
 	for _, m := range a.Maps {
 		if strings.TrimSpace(m) == "" || strings.Contains(m, "|") {
-			return a, fmt.Errorf("maps holds %q, which names no map", m)
+			return a, words.Refuse("editor.refusal.maps_holds_which_names", m)
 		}
 	}
 	return a, nil
@@ -538,10 +537,10 @@ func (e *MapEditor) commandCopyModMaps(c modMapsCopy) (editorChange, error) {
 	}
 	status := e.currentModStatus()
 	if !status.Open {
-		return editorChange{}, errors.New("no mod is open; new_mod creates one")
+		return editorChange{}, words.Refuse("editor.refusal.no_mod_open_new")
 	}
 	if c.ToMod != status.ID {
-		return editorChange{}, fmt.Errorf("to_mod is %q, but the open mod is %q; set_mod_field package folder-open opens another", c.ToMod, status.ID)
+		return editorChange{}, words.Refuse("editor.refusal.mod_but_open_mod", c.ToMod, status.ID)
 	}
 	host, ok := Seam[ModMissionPlacer](e.modEdits())
 	if !ok {
@@ -563,7 +562,7 @@ func (e *MapEditor) commandCopyModMaps(c modMapsCopy) (editorChange, error) {
 		return editorChange{}, err
 	}
 	if q, asks := e.modPending(); asks && q.key == ModAssetReplaceKey {
-		return editorChange{}, fmt.Errorf("%s: copy_mod_maps changed nothing; call it again with the same arguments and replace true to replace", e.mcpDisplay(q.text))
+		return editorChange{}, words.Refuse("editor.refusal.copy_mod_maps_changed", e.mcpDisplay(q.text))
 	}
 	added := slices.DeleteFunc(e.modMapPaths(), func(p string) bool { return slices.Contains(known, p) })
 	if added == nil {
@@ -586,7 +585,7 @@ type handoutWrite struct {
 func (e *MapEditor) decodeWriteHandout(raw json.RawMessage) (handoutWrite, error) {
 	a, err := decodeArgs[handoutWrite](raw, editorCommandArgs("write_handout"))
 	if err == nil && slices.ContainsFunc(a.Fields, func(f ModField) bool { return f.Key == "select" }) {
-		err = errors.New(`"select" picks the node; pick names it`)
+		err = words.Refuse("editor.refusal.select_picks_node")
 	}
 	return a, err
 }
@@ -602,7 +601,7 @@ func (e *MapEditor) writeHandout(pick string, fields []ModField) (editorChange, 
 		return editorChange{}, err
 	}
 	if !e.currentModStatus().Open {
-		return editorChange{}, errors.New("no mod is open; new_mod creates one")
+		return editorChange{}, words.Refuse("editor.refusal.no_mod_open_new")
 	}
 	host, ok := Seam[ModHandoutWriter](e.modEdits())
 	if !ok {
@@ -634,7 +633,7 @@ type townOffer struct {
 func (e *MapEditor) decodeWriteTownOffer(raw json.RawMessage) (townOffer, error) {
 	a, err := decodeArgs[townOffer](raw, editorCommandArgs("write_town_offer"))
 	if err == nil && (strings.TrimSpace(a.Building) == "" || strings.Contains(a.Building, " ")) {
-		err = errors.New("building is a building's add key without add., as mod_fields handout lists it")
+		err = words.Refuse("editor.refusal.building_building_add_key")
 	}
 	return a, err
 }
@@ -659,10 +658,10 @@ func (e *MapEditor) decodePublishMod(raw json.RawMessage) (modPublish, error) {
 		return a, err
 	}
 	if a.Confirmed && !e.confirmedFor("publish_mod", "", "", "") {
-		return a, fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
+		return a, words.Refuse("editor.mod.noquestion")
 	}
 	if a.Confirmed && a.Output != "" {
-		return a, errors.New("confirmed answers the question for the folder W holds; call publish_mod with output alone, then answer its question")
+		return a, words.Refuse("editor.refusal.confirmed_answers_question_folder")
 	}
 	return a, nil
 }

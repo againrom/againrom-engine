@@ -1,8 +1,8 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -108,7 +108,7 @@ func (e *MapEditor) readTexts(scope string) (*textBook, error) {
 		for _, name := range h.DialogueNames() {
 			d, err := h.ReadDialogue(name)
 			if err != nil {
-				return nil, fmt.Errorf("dialogue %s: %s", name, e.mcpDisplay(err.Error()))
+				return nil, words.Refuse("editor.refusal.dialogue", name, e.mcpDisplay(err.Error()))
 			}
 			b.dialogues = append(b.dialogues, namedDialogue{name, d})
 			b.dialogueSites(len(b.dialogues) - 1)
@@ -182,13 +182,13 @@ func (e *MapEditor) decodeReplaceText(raw json.RawMessage) (textReplace, error) 
 	}
 	switch {
 	case a.Find == "":
-		return out, errors.New("find is empty")
+		return out, words.Refuse("editor.refusal.find_empty")
 	case !slices.Contains(textScopes, out.scope):
-		return out, fmt.Errorf("scope is one of %s", strings.Join(textScopes, ", "))
+		return out, words.Refuse("editor.refusal.scope_one", strings.Join(textScopes, ", "))
 	}
 	if a.Regex {
 		if out.re, err = regexp.Compile(a.Find); err != nil {
-			return out, fmt.Errorf("find is no regular expression: %v", err)
+			return out, words.Refuse("editor.refusal.find_no_regular_expression", err)
 		}
 	}
 	return out, nil
@@ -246,7 +246,7 @@ func (e *MapEditor) commandReplaceText(a textReplace) (editorChange, error) {
 			text := t.text
 			o, err := e.objectValues(KindTrigger, t.index, []fieldArgs{{Key: t.key, Text: &text}})
 			if err != nil {
-				return editorChange{}, fmt.Errorf("replace_text changed nothing: trigger %d %s: %v", t.index, t.key, err)
+				return editorChange{}, words.Refuse("editor.refusal.replace_text_changed_nothing_trigger", t.index, t.key, err)
 			}
 			edits = append(edits, func() error { _, err := e.commandSetFields(o); return err })
 		}
@@ -267,11 +267,11 @@ func (e *MapEditor) commandReplaceText(a textReplace) (editorChange, error) {
 		var refused []string
 		for _, r := range refusals {
 			if r != nil {
-				refused = append(refused, e.mcpDisplay(r.Error()))
+				refused = append(refused, e.mcpDisplay(e.refusalText(r)))
 			}
 		}
 		if len(refused) > 0 {
-			return editorChange{}, fmt.Errorf("replace_text changed nothing: %s", strings.Join(refused, "; "))
+			return editorChange{}, words.Refuse("editor.refusal.replace_text_changed_nothing", strings.Join(refused, "; "))
 		}
 		ch, _ = e.adopted(next, nil)
 		steps++
@@ -289,7 +289,7 @@ func (e *MapEditor) commandReplaceText(a textReplace) (editorChange, error) {
 		}
 		next, err := host.WriteModTexts(changed)
 		if err != nil {
-			return ch, fmt.Errorf("replace_text wrote the map's texts but not the mod's strings: %s", e.mcpDisplay(err.Error()))
+			return ch, words.Refuse("editor.refusal.replace_text_wrote_map", e.mcpDisplay(err.Error()))
 		}
 		if next != nil && e.doc != nil {
 			_ = e.adoptEdit(next, nil)

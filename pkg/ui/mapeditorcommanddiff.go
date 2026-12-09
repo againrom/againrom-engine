@@ -1,8 +1,8 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"encoding/json"
-	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -111,12 +111,12 @@ func (e *MapEditor) readDiffMods(raw json.RawMessage) (any, error) {
 	}
 	host, ok := Seam[ModFolders](e.modEdits())
 	if !ok {
-		return nil, fmt.Errorf("diff_mods reads mods through the open mod's pages: open a mod in W first")
+		return nil, words.Refuse("editor.refusal.diff_mods_reads_mods")
 	}
 	var sides [2]ModFolderData
 	for i, folder := range []string{a.A, a.B} {
 		if sides[i], err = host.ModFolder(folder); err != nil {
-			return nil, fmt.Errorf("%s: %s", folder, e.mcpDisplay(err.Error()))
+			return nil, words.Refuse("editor.refusal.at", folder, e.mcpDisplay(err.Error()))
 		}
 	}
 	equal := func(x, y string) bool { return x == y }

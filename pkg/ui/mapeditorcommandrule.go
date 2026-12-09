@@ -1,8 +1,8 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"encoding/json"
-	"fmt"
 	"image"
 	"slices"
 	"strconv"
@@ -58,11 +58,11 @@ type recordSelection struct {
 func (e *MapEditor) selectionOf(r recordRule) (recordSelection, error) {
 	s := recordSelection{rule: r, fields: map[string]string{}}
 	if e.doc == nil {
-		return s, fmt.Errorf("no map is open")
+		return s, words.Refuse("editor.refusal.no_map_open")
 	}
 	for _, k := range r.Kinds {
 		if _, ok := recordKinds[k]; !ok {
-			return s, fmt.Errorf("the editor has no record kind %q", k)
+			return s, words.Refuse("editor.refusal.editor_has_no_record", k)
 		}
 	}
 	if r.Area != nil {
@@ -74,7 +74,7 @@ func (e *MapEditor) selectionOf(r recordRule) (recordSelection, error) {
 	}
 	if r.Name != nil {
 		if strings.TrimSpace(*r.Name) == "" {
-			return s, fmt.Errorf("name must hold text")
+			return s, words.Refuse("editor.refusal.name_must_hold_text")
 		}
 		s.named = map[int]bool{}
 		for _, m := range e.searchHitsOf(*r.Name) {
@@ -92,7 +92,7 @@ func (e *MapEditor) selectionOf(r recordRule) (recordSelection, error) {
 		case json.Unmarshal(raw, &text) == nil:
 			s.fields[key] = text
 		default:
-			return s, fmt.Errorf("field %q takes an integer or a text", key)
+			return s, words.Refuse("editor.refusal.field_takes_integer_text", key)
 		}
 		s.keys = append(s.keys, key)
 	}

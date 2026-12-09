@@ -274,6 +274,10 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 							}
 						}
 					}
+					// words.Refuse(id, figures...) holds a refusal's id.
+					if ok && sel.Sel.Name == "Refuse" && len(n.Args) >= 1 {
+						args = append(args, n.Args[0])
+					}
 					if ok && sel.Sel.Name == "Or" && len(n.Args) == 2 {
 						args = append(args, n.Args[1])
 					}

@@ -165,11 +165,15 @@ func (e *MapEditor) word(id string) string {
 
 // plainWord is the editor's word of id as UTF-8 text, for text the map keeps.
 func (e *MapEditor) plainWord(id string) string {
-	b := e.book
+	return e.editorBook().Text(id)
+}
+
+// editorBook is the word table of the editor's language.
+func (e *MapEditor) editorBook() words.Book {
 	if !e.hasBook {
-		b = words.For("")
+		return words.For("")
 	}
-	return b.Text(id)
+	return e.book
 }
 
 // barRowHeight is the height of one row of the top bar and of the status

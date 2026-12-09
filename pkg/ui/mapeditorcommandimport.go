@@ -1,10 +1,9 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"cmp"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -60,11 +59,11 @@ func (e *MapEditor) decodeImportModRows(raw json.RawMessage) (rowsImport, error)
 		return a, err
 	}
 	if strings.TrimSpace(a.FromMod) == "" {
-		return a, errors.New("from_mod names a mod's folder")
+		return a, words.Refuse("editor.refusal.from_mod_names_mod_folder")
 	}
 	for i, k := range a.Keys {
 		if slices.Contains(a.Keys[:i], k) {
-			return a, fmt.Errorf("keys names row %q twice", k)
+			return a, words.Refuse("editor.refusal.keys_names_row_twice", k)
 		}
 	}
 	return a, nil
@@ -73,20 +72,20 @@ func (e *MapEditor) decodeImportModRows(raw json.RawMessage) (rowsImport, error)
 func (e *MapEditor) commandImportModRows(a rowsImport) (editorChange, error) {
 	i := slices.IndexFunc(modRowPages, func(p ModRowPage) bool { return p.Name() == a.Page })
 	if i < 0 || len(modRowCopies[modRowPages[i].Scope]) == 0 {
-		return editorChange{}, fmt.Errorf("import_mod_rows copies no rows of a page %q", a.Page)
+		return editorChange{}, words.Refuse("editor.refusal.import_mod_rows_copies", a.Page)
 	}
 	p := modRowPages[i]
 	host, ok := Seam[ModFolders](e.modEdits())
 	if !ok {
-		return editorChange{}, errors.New("import_mod_rows reads the other mod through the open mod's pages: open a mod in W first")
+		return editorChange{}, words.Refuse("editor.refusal.import_mod_rows_reads")
 	}
 	from, err := host.ModFolder(a.FromMod)
 	if err != nil {
-		return editorChange{}, fmt.Errorf("%s: %s", a.FromMod, e.mcpDisplay(err.Error()))
+		return editorChange{}, words.Refuse("editor.refusal.at", a.FromMod, e.mcpDisplay(err.Error()))
 	}
 	plan, err := e.importPlan(p, from, a)
 	if err != nil {
-		return editorChange{}, fmt.Errorf("import_mod_rows changed nothing: %s", err)
+		return editorChange{}, words.Refuse("editor.refusal.import_mod_rows_changed", err)
 	}
 	detail := map[string]any{"page": p.Name(), "files": plan.files, "texts": plan.texts, "renames": a.Rename}
 	if plan.files == nil {
@@ -105,7 +104,7 @@ func (e *MapEditor) commandImportModRows(a rowsImport) (editorChange, error) {
 	ch, err := e.commandWritePage(modPageWrite{scope: p.Scope, name: p.Name(), rows: plan.rows, confirmed: a.Replace,
 		retry: "call it again with the same arguments and replace true to replace"})
 	if err != nil {
-		return editorChange{}, fmt.Errorf("import_mod_rows changed nothing: %s", err)
+		return editorChange{}, words.Refuse("editor.refusal.import_mod_rows_changed", err)
 	}
 	keys, _ := ch.detail["rows"].([]string)
 	got := map[string]string{}
@@ -122,7 +121,7 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 	var plan rowsPlan
 	at := slices.IndexFunc(from.Pages, func(f ModFolderPage) bool { return f.Scope == p.Scope })
 	if at < 0 {
-		return plan, fmt.Errorf("%s shows no %s page", a.FromMod, p.Name())
+		return plan, words.Refuse("editor.refusal.shows_no_page", a.FromMod, p.Name())
 	}
 	src := from.Pages[at]
 	_, tree := modPageRows(src.Fields, src.Kinds)
@@ -140,7 +139,7 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 	}
 	for old := range a.Rename {
 		if !held(old) {
-			return plan, fmt.Errorf("rename names %q, which is no row of the %s page of %s", old, p.Name(), a.FromMod)
+			return plan, words.Refuse("editor.refusal.rename_names_which_no", old, p.Name(), a.FromMod)
 		}
 	}
 	copies := modRowCopies[p.Scope]
@@ -152,12 +151,12 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 	for _, key := range a.Keys {
 		i := slices.IndexFunc(rows, func(r modPageRow) bool { return r.key == key })
 		if i < 0 {
-			return plan, fmt.Errorf("the %s page of %s has no row %q", p.Name(), a.FromMod, key)
+			return plan, words.Refuse("editor.refusal.page_has_no_row", p.Name(), a.FromMod, key)
 		}
 		kind, _ := ModRowOf(key, src.Kinds)
 		c := slices.IndexFunc(copies, func(c ModRowCopy) bool { return c.Kind == kind.Kind && kind.Parent == "" })
 		if c < 0 {
-			return plan, fmt.Errorf("row %q: the %s page's %s rows are not copied", key, p.Name(), kind.Kind)
+			return plan, words.Refuse("editor.refusal.row_page_rows_copied", key, p.Name(), kind.Kind)
 		}
 		picked = append(picked, copied{rows[i], c})
 	}
@@ -173,10 +172,10 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 		switch {
 		case c.Add == "":
 			if w.Key = cmp.Or(name, r.key); !shown(w.Key) {
-				return plan, fmt.Errorf("the open mod's %s page has no row %q to take row %q", p.Name(), w.Key, r.key)
+				return plan, words.Refuse("editor.refusal.open_mod_page_has", p.Name(), w.Key, r.key)
 			}
 		case renamed && c.Key == "":
-			return plan, fmt.Errorf("row %q: the %s page makes the key of a new %s row; rename maps a copied row only where the page names it by a field or every mod shows it", r.key, p.Name(), c.Kind)
+			return plan, words.Refuse("editor.refusal.row_page_makes_key", r.key, p.Name(), c.Kind)
 		}
 		off := false
 		for _, f := range r.fields {
@@ -188,7 +187,7 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 			case held && slices.Contains(c.Shown, f.key):
 				continue
 			case held && !slices.Contains(c.Carried, f.key) && f.key != c.From && !slices.Contains(c.Pictures, f.key):
-				return plan, fmt.Errorf("row %q shows %s (%s), which the %s page cannot write; leave the row out of keys", r.key, f.key, e.mcpDisplay(f.value), p.Name())
+				return plan, words.Refuse("editor.refusal.row_shows_which_page", r.key, f.key, e.mcpDisplay(f.value), p.Name())
 			}
 			value := f.value
 			if f.key == c.Key && renamed {
@@ -203,7 +202,7 @@ func (e *MapEditor) importPlan(p ModRowPage, from ModFolderData, a rowsImport) (
 					continue
 				}
 				if from.Dir == "" {
-					return plan, fmt.Errorf("%s is a packed file: row %q names the file %s, which is taken only from a mod folder", a.FromMod, r.key, value)
+					return plan, words.Refuse("editor.refusal.packed_file_row_names", a.FromMod, r.key, value)
 				}
 				plan.files = append(plan.files, map[string]string{"row": r.key, "field": f.key, "file": value})
 				value = filepath.Join(from.Dir, filepath.FromSlash(value))
@@ -260,7 +259,7 @@ func (e *MapEditor) copiedChoice(f modPageField, order map[string]int, rename ma
 	if target := cmp.Or(rename[row], row); shown(target) {
 		return &ModPick{Field: f.key, Row: target}, nil
 	}
-	return nil, fmt.Errorf("row %q names row %q of %s, which the call does not copy and the open mod does not hold; add it to keys or rename it to a row of the open mod", key, row, fromMod)
+	return nil, words.Refuse("editor.refusal.row_names_row_which", key, row, fromMod)
 }
 
 // planRows is a dry import's rows as data.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -507,7 +508,7 @@ func (e *MapEditor) CompleteMCPFrame(read func() (image.Image, error)) {
 	}
 	result := editormcp.Result{}
 	if m.err != nil {
-		result = editormcp.Failure(m.err)
+		result = editormcp.Failure(errors.New(e.refusalText(m.err)))
 	} else if m.call.Name == "frame" {
 		pic, err := read()
 		if err == nil && pic == nil {
@@ -533,7 +534,7 @@ func (e *MapEditor) CompleteMCPFrame(read func() (image.Image, error)) {
 			value = state
 		}
 		if err != nil {
-			result = editormcp.Failure(err)
+			result = editormcp.Failure(errors.New(e.refusalText(err)))
 		} else {
 			result = editormcp.Text(value)
 		}

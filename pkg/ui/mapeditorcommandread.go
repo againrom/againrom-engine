@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -76,7 +77,7 @@ func (e *MapEditor) readGoals(raw json.RawMessage) (any, error) {
 	}
 	s, ok := e.script()
 	if !ok {
-		return nil, fmt.Errorf("this map has no script goals")
+		return nil, words.Refuse("editor.refusal.map_has_no_script")
 	}
 	out := []map[string]any{}
 	for i, g := range s.Goals() {
@@ -98,11 +99,11 @@ func (e *MapEditor) readMessages(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if !e.editable() || e.doc.Script == nil {
-		return nil, fmt.Errorf("this map has no message pages")
+		return nil, words.Refuse("editor.refusal.map_has_no_message_pages")
 	}
 	host, ok := Seam[InspectionMessages](e.doc.Edits)
 	if !ok {
-		return nil, fmt.Errorf("this map has no message pages")
+		return nil, words.Refuse("editor.refusal.map_has_no_message_pages")
 	}
 	if a.Page == nil {
 		out := []map[string]any{}
@@ -118,7 +119,7 @@ func (e *MapEditor) readMessages(raw json.RawMessage) (any, error) {
 		parts = messageTags(host.MessageParts(uint32(*a.Page)))
 	}
 	if len(parts) == 0 {
-		return nil, fmt.Errorf("the map has no message page %d", *a.Page)
+		return nil, words.Refuse("editor.refusal.map_has_no_message_page", *a.Page)
 	}
 	rows := []map[string]any{}
 	var speakers []InspectionChoice
@@ -140,11 +141,11 @@ func (e *MapEditor) readUnitSettings(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if !e.editable() {
-		return nil, fmt.Errorf("no editable map is open")
+		return nil, words.Refuse("editor.refusal.no_editable_map_open")
 	}
 	host, ok := Seam[InspectionUnitSettings](e.doc.Edits)
 	if !ok {
-		return nil, fmt.Errorf("this map has no unit settings window")
+		return nil, words.Refuse("editor.refusal.map_has_no_unit")
 	}
 	if _, err := e.recordOf(KindUnit, a.Index); err != nil {
 		return nil, err
@@ -155,7 +156,7 @@ func (e *MapEditor) readUnitSettings(raw json.RawMessage) (any, error) {
 	}
 	for i := range o.Values {
 		if o.Values[i].Text {
-			return nil, fmt.Errorf("unit_settings previews number fields")
+			return nil, words.Refuse("editor.refusal.unit_settings_previews_number")
 		}
 		o.Values[i].Step = 1
 	}
@@ -227,10 +228,10 @@ func (e *MapEditor) readHeights(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if e.doc == nil {
-		return nil, fmt.Errorf("no map is open")
+		return nil, words.Refuse("editor.refusal.no_map_open")
 	}
 	if a.X1 < a.X0 || a.Y1 < a.Y0 {
-		return nil, fmt.Errorf("the range needs x0 <= x1 and y0 <= y1")
+		return nil, words.Refuse("editor.refusal.range_needs_x_x")
 	}
 	if _, err := e.cellOn(a.X0, a.Y0); err != nil {
 		return nil, err
@@ -239,7 +240,7 @@ func (e *MapEditor) readHeights(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if n := (a.X1 - a.X0 + 1) * (a.Y1 - a.Y0 + 1); n > heightsMost {
-		return nil, fmt.Errorf("the range holds %d cells; a heights read gives at most %d", n, heightsMost)
+		return nil, words.Refuse("editor.refusal.range_holds_cells_heights", n, heightsMost)
 	}
 	alt := storedMap(e.doc).Altitudes
 	rows := make([][]int, 0, a.Y1-a.Y0+1)
@@ -265,11 +266,11 @@ func (e *MapEditor) readRecords(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if e.doc == nil {
-		return nil, fmt.Errorf("no map is open")
+		return nil, words.Refuse("editor.refusal.no_map_open")
 	}
 	box := image.Rect(a.X0, a.Y0, a.X1+1, a.Y1+1)
 	if a.X1 < a.X0 || a.Y1 < a.Y0 {
-		return nil, fmt.Errorf("the range needs x0 <= x1 and y0 <= y1")
+		return nil, words.Refuse("editor.refusal.range_needs_x_x")
 	}
 	out := []InspectionRecord{}
 	for _, r := range e.doc.Records {
@@ -346,7 +347,7 @@ func (e *MapEditor) readAddSteps(raw json.RawMessage) (any, error) {
 			s.Default = offer.Value
 		}
 		if refused != nil {
-			s.Refused = e.mcpDisplay(refused.Error())
+			s.Refused = e.mcpDisplay(e.refusalText(refused))
 		}
 		if i, ok := at[st.Key]; ok {
 			if s.Refused == "" {
@@ -370,7 +371,7 @@ func (e *MapEditor) readBrushes(raw json.RawMessage) (any, error) {
 	}
 	host := e.brushHost()
 	if host == nil {
-		return nil, fmt.Errorf("this map has no brushes")
+		return nil, words.Refuse("editor.refusal.map_has_no_brushes")
 	}
 	fill, _ := Seam[InspectionBrushFill](e.doc.Edits)
 	terrains := []map[string]any{}
@@ -395,7 +396,7 @@ func (e *MapEditor) readCheck(raw json.RawMessage) (any, error) {
 	}
 	c, ok := e.checker()
 	if !ok {
-		return nil, fmt.Errorf("this map has no check")
+		return nil, words.Refuse("editor.refusal.map_has_no_check")
 	}
 	out := []map[string]any{}
 	for _, f := range c.Report() {
@@ -425,7 +426,7 @@ func (e *MapEditor) readTriggerItems(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if e.doc == nil {
-		return nil, fmt.Errorf("no map is open")
+		return nil, words.Refuse("editor.refusal.no_map_open")
 	}
 	verbose := a.Verbose || !ownResult("trigger_items")
 	choices := func(p wizParam) []InspectionChoice {
@@ -489,11 +490,11 @@ func (e *MapEditor) readMapFields(raw json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if a.Scope != "metadata" && a.Scope != "pages" && a.Scope != "package" {
-		return nil, fmt.Errorf("scope must be metadata, pages or package")
+		return nil, words.Refuse("editor.refusal.scope_must_metadata_pages")
 	}
 	host, ok := e.workspace()
 	if !ok {
-		return nil, fmt.Errorf("this map has no property fields")
+		return nil, words.Refuse("editor.refusal.map_has_no_property")
 	}
 	states, _ := e.fieldStates(host.WorkspaceFields(a.Scope), true)
 	return states, nil

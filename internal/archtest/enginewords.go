@@ -19,7 +19,9 @@ import (
 //     every per-screen word table took;
 //   - an == or != between a font selector (a value or call whose name ends in
 //     Selector) and a selector value (a number or text.SelectorConverting):
-//     a branch on the font's alphabet, the form every language choice took.
+//     a branch on the font's alphabet, the form every language choice took;
+//   - in a map editor command file, an fmt.Errorf or errors.New of a literal
+//     text: a refusal in English beside the window's words.
 var engineWordsPackages = []string{"pkg/ui/", "pkg/game/"}
 
 // EngineWordsAllowed are the files that may hold a finding, each with its
@@ -86,6 +88,7 @@ func CheckEngineWords(found []EngineWordsFinding, debt map[string]int) []string 
 const (
 	shapeEmbed          = "embeds a file"
 	shapeSelectorBranch = "branches on the font selector"
+	shapeLiteralRefusal = "refuses in a literal text, not through words.Refuse"
 )
 
 // LoadEngineWordsFindings reads every production file of pkg/ui and pkg/game.
@@ -135,7 +138,11 @@ func EngineWordsFindings(rel, src string) ([]EngineWordsFinding, error) {
 			}
 		}
 	}
+	command := strings.HasPrefix(rel, "pkg/ui/mapeditorcommand")
 	ast.Inspect(f, func(n ast.Node) bool {
+		if call, ok := n.(*ast.CallExpr); ok && command && isLiteralRefusal(call) {
+			add(call.Pos(), shapeLiteralRefusal)
+		}
 		b, ok := n.(*ast.BinaryExpr)
 		if !ok || b.Op != token.EQL && b.Op != token.NEQ {
 			return true
@@ -146,6 +153,21 @@ func EngineWordsFindings(rel, src string) ([]EngineWordsFinding, error) {
 		return true
 	})
 	return out, nil
+}
+
+// isLiteralRefusal reports whether call is fmt.Errorf or errors.New of a
+// literal text.
+func isLiteralRefusal(call *ast.CallExpr) bool {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || len(call.Args) == 0 {
+		return false
+	}
+	pkg, ok := sel.X.(*ast.Ident)
+	if !ok || !(pkg.Name == "fmt" && sel.Sel.Name == "Errorf" || pkg.Name == "errors" && sel.Sel.Name == "New") {
+		return false
+	}
+	lit, ok := call.Args[0].(*ast.BasicLit)
+	return ok && lit.Kind == token.STRING
 }
 
 // isFontSelector reports whether e names a font selector: the converting

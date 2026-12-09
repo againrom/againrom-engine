@@ -28,12 +28,11 @@ import (
 // liftedLimit is a refusal in the host's words of a limit the extended
 // record lifts; Unwrap gives the limit, so an edit on an original map can
 // ask to extend the script.
-// A refusal made where no editor language is known holds a word key and its
-// figures; checkWords reads it in the editor's language.
+// A refusal made where no editor language is known holds a word refusal
+// (words.Refusal); checkWords reads it in the editor's language.
 type liftedLimit struct {
-	text  string
-	key   string
-	args  []any
+	text string
+	words.Refusal
 	limit *mapedit.ScriptLimitError
 	// cause is the library's own error under a refusal worded at the host
 	// boundary: kept for logs and errors.As, never shown in the note.
@@ -41,8 +40,8 @@ type liftedLimit struct {
 }
 
 func (l *liftedLimit) Error() string {
-	if l.key != "" {
-		return fmt.Sprintf(words.For("").Text(l.key), l.args...)
+	if l.ID != "" {
+		return l.Refusal.Error()
 	}
 	return l.text
 }
@@ -60,7 +59,7 @@ func (l *liftedLimit) Unwrap() []error {
 // lifted is err as the word key says it with args, keeping the limit it
 // carries.
 func lifted(err error, key string, args ...any) error {
-	l := &liftedLimit{key: key, args: args}
+	l := &liftedLimit{Refusal: words.Refusal{ID: key, Args: args}}
 	var limit *mapedit.ScriptLimitError
 	if errors.As(err, &limit) {
 		l.limit = limit
@@ -149,7 +148,7 @@ func originalRefusal(before, next *mapedit.Editor) error {
 // An argument that is itself an error is read the same way, so a refusal
 // can name the reason it wraps.
 func wordErr(key string, args ...any) error {
-	l := &liftedLimit{key: key, args: args}
+	l := &liftedLimit{Refusal: words.Refusal{ID: key, Args: args}}
 	for _, a := range args {
 		var limit *mapedit.ScriptLimitError
 		if e, ok := a.(error); ok {
@@ -190,9 +189,9 @@ func wordCause(cause error, key string, args ...any) error {
 // by its file and line; any other error as it is.
 func (x *MapInspector) inLanguage(err error) error {
 	var own *liftedLimit
-	if errors.As(err, &own) && own.key != "" {
-		args := make([]any, len(own.args))
-		for i, a := range own.args {
+	if errors.As(err, &own) && own.ID != "" {
+		args := make([]any, len(own.Args))
+		for i, a := range own.Args {
 			switch v := a.(type) {
 			case error:
 				a = x.nested(v).Error()
@@ -201,7 +200,8 @@ func (x *MapInspector) inLanguage(err error) error {
 			}
 			args[i] = a
 		}
-		return &liftedLimit{text: fmt.Sprintf(x.word(own.key), args...), limit: own.limit, cause: own.cause}
+		said := words.Refusal{ID: own.ID, Args: args}
+		return &liftedLimit{text: said.Worded(words.For(x.pageLanguage())), limit: own.limit, cause: own.cause}
 	}
 	return err
 }

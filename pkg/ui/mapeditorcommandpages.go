@@ -1,10 +1,10 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"cmp"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -474,7 +474,7 @@ func (e *MapEditor) decodeWritePage(p ModRowPage, raw json.RawMessage) (modPageW
 		return modPageWrite{}, err
 	}
 	if a.Confirmed && !e.confirmedFor("import_mod_asset", "", "", "") {
-		return modPageWrite{}, fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
+		return modPageWrite{}, words.Refuse("editor.mod.noquestion")
 	}
 	page, tree, err := e.modPageRead(scope)
 	if err != nil {
@@ -486,13 +486,13 @@ func (e *MapEditor) decodeWritePage(p ModRowPage, raw json.RawMessage) (modPageW
 		r := &a.Rows[i]
 		switch {
 		case (r.Key == "") == (r.Add == ""):
-			return modPageWrite{}, fmt.Errorf("row %d names key (a row of the page) or add (a new row), not both nor neither", i+1)
+			return modPageWrite{}, words.Refuse("editor.refusal.row_names_key_row", i+1)
 		case r.Add != "" && r.Remove:
-			return modPageWrite{}, fmt.Errorf("new row %d (%s) is not removed in the call that adds it", i+1, r.Add)
+			return modPageWrite{}, words.Refuse("editor.refusal.new_row_removed_call", i+1, r.Add)
 		case r.Key != "" && r.Value != "":
-			return modPageWrite{}, fmt.Errorf("row %q takes no value; value is a new row's add field's", r.Key)
+			return modPageWrite{}, words.Refuse("editor.refusal.row_takes_no_value", r.Key)
 		case seen[r.Key]:
-			return modPageWrite{}, fmt.Errorf("row %q is named twice", r.Key)
+			return modPageWrite{}, words.Refuse("editor.refusal.row_named_twice", r.Key)
 		}
 		seen[r.Key] = r.Key != ""
 		if r.Add != "" {
@@ -514,21 +514,21 @@ func (e *MapEditor) decodeWritePage(p ModRowPage, raw json.RawMessage) (modPageW
 		if r.Key != "" {
 			k := slices.IndexFunc(rows, func(o modPageRow) bool { return o.key == r.Key })
 			if k < 0 {
-				return modPageWrite{}, fmt.Errorf("the %s page has no row %q; read_%s lists them", name, r.Key, name)
+				return modPageWrite{}, words.Refuse("editor.refusal.page_has_no_row_read", name, r.Key, name)
 			}
 			row = &rows[k]
 		}
 		for j := range r.Fields {
 			f := &r.Fields[j]
 			if f.Key == "remove" {
-				return modPageWrite{}, fmt.Errorf("remove is the row's button: remove true removes the row")
+				return modPageWrite{}, words.Refuse("editor.refusal.remove_row_button_remove")
 			}
 			if row == nil {
 				continue
 			}
 			k := slices.IndexFunc(row.fields, func(o modPageField) bool { return o.key == f.Key })
 			if k < 0 {
-				return modPageWrite{}, fmt.Errorf("row %q of the %s page has no field %q; read_%s lists them", r.Key, name, f.Key, name)
+				return modPageWrite{}, words.Refuse("editor.refusal.row_page_has_no", r.Key, name, f.Key, name)
 			}
 			if f.Value, err = e.admitModField(row.fields[k].f, scope, r.Key+"."+f.Key, f.Value); err != nil {
 				return modPageWrite{}, err
@@ -555,7 +555,7 @@ func (e *MapEditor) commandWritePage(a modPageWrite) (editorChange, error) {
 	if errors.As(err, &ask) {
 		e.askModQuestion(ask, "")
 		retry := cmp.Or(a.retry, "write_"+a.name+" changed nothing; call it again with the same rows and confirmed true to replace")
-		return editorChange{}, fmt.Errorf("%s: %s", e.mcpDisplay(ask.Message), retry)
+		return editorChange{}, words.Refuse("editor.refusal.at", e.mcpDisplay(ask.Message), retry)
 	}
 	if err != nil {
 		return editorChange{}, err

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -255,7 +256,7 @@ func (e *MapEditor) decodePress(raw json.RawMessage) (pressArgs, error) {
 func (e *MapEditor) commandPress(a pressArgs) (editorChange, error) {
 	controls := e.windowControls()
 	if len(controls) == 0 {
-		return editorChange{}, errors.New("no popup is open")
+		return editorChange{}, words.Refuse("editor.refusal.no_popup_open")
 	}
 	var keys []string
 	for _, c := range controls {
@@ -266,13 +267,13 @@ func (e *MapEditor) commandPress(a pressArgs) (editorChange, error) {
 			continue
 		}
 		if c.Disabled {
-			return editorChange{}, fmt.Errorf("the control %q is disabled", a.Key)
+			return editorChange{}, words.Refuse("editor.refusal.control_disabled", a.Key)
 		}
 		before := e.doc
 		e.windowClick(c.rect)
 		return editorChange{doc: changedDoc(before, e.doc)}, nil
 	}
-	return editorChange{}, fmt.Errorf("the popup shows no control %q of that field and value; it shows %s", a.Key, strings.Join(keys, ", "))
+	return editorChange{}, words.Refuse("editor.refusal.popup_shows_no_control", a.Key, strings.Join(keys, ", "))
 }
 
 // changedDoc is after when a control replaced the document, else nil.
@@ -304,15 +305,15 @@ func (e *MapEditor) commandSetPopupField(a popupFieldArgs) (editorChange, error)
 		for _, f := range e.windowFields() {
 			ids = append(ids, f.Key)
 		}
-		return editorChange{}, fmt.Errorf("the popup shows no field %q; it shows %s", a.Key, strings.Join(ids, ", "))
+		return editorChange{}, words.Refuse("editor.refusal.popup_shows_no_field", a.Key, strings.Join(ids, ", "))
 	}
 	f := e.obj.fields[i]
 	if f.ReadOnly || f.Action {
-		return editorChange{}, fmt.Errorf("the field %q takes no value; an action field is pressed", a.Key)
+		return editorChange{}, words.Refuse("editor.refusal.field_takes_no_value", a.Key)
 	}
 	r, shown := e.FindControl(ControlQuery{Role: ControlField, N: i})
 	if !shown {
-		return editorChange{}, fmt.Errorf("the field %q is not shown", a.Key)
+		return editorChange{}, words.Refuse("editor.refusal.field_shown", a.Key)
 	}
 	before := e.doc
 	if fieldKind(f) == "choice" {
@@ -324,7 +325,7 @@ func (e *MapEditor) commandSetPopupField(a popupFieldArgs) (editorChange, error)
 	r.Min.X = max(r.Min.X, r.Max.X-4)
 	e.windowClick(r)
 	if !e.objectTyping() || e.obj.focus != i {
-		return editorChange{}, fmt.Errorf("the field %q takes no typing", a.Key)
+		return editorChange{}, words.Refuse("editor.refusal.field_takes_no_typing", a.Key)
 	}
 	_ = e.Key("selectall")
 	if a.Value == "" {
@@ -357,14 +358,14 @@ func (e *MapEditor) chooseFieldValue(i int, r image.Rectangle, value string) err
 			}
 			names = append(names, fmt.Sprintf("%d %s", c.Value, e.mcpDisplay(c.Label)))
 		}
-		return fmt.Errorf("the field %q has no choice %q; it offers %s", f.Key, value, strings.Join(names, ", "))
+		return words.Refuse("editor.refusal.field_has_no_choice", f.Key, value, strings.Join(names, ", "))
 	}
 	v := f.Choices[k].Value
 	if e.obj.open != i {
 		e.windowClick(r)
 	}
 	if e.obj.open != i {
-		return fmt.Errorf("the field %q opened no drop-down", f.Key)
+		return words.Refuse("editor.refusal.field_opened_no_drop", f.Key)
 	}
 	for range 4 {
 		l := &e.obj.choices
@@ -381,7 +382,7 @@ func (e *MapEditor) chooseFieldValue(i int, r image.Rectangle, value string) err
 		e.chooseObjectChoice(row)
 	}
 	e.obj.open = -1
-	return fmt.Errorf("the drop-down of field %q does not reach choice %q", f.Key, value)
+	return words.Refuse("editor.refusal.drop_down_field_does", f.Key, value)
 }
 
 // choicePathHolds reports that the group list path leads to choice value:
@@ -413,7 +414,7 @@ func (e *MapEditor) openModWindow() error {
 		return err
 	}
 	if !e.modWindow {
-		return fmt.Errorf("the mod window does not open: %s", e.mcpDisplay(e.message))
+		return words.Refuse("editor.refusal.mod_window_does_open", e.mcpDisplay(e.message))
 	}
 	return nil
 }
@@ -439,13 +440,13 @@ func (e *MapEditor) commandModPage(name string) (editorChange, error) {
 	}
 	at := slices.Index(e.modPageNames(), name)
 	if at < 0 {
-		return editorChange{}, fmt.Errorf("the mod window shows no page %q; it shows %s", name, strings.Join(e.modPageNames(), ", "))
+		return editorChange{}, words.Refuse("editor.refusal.mod_window_shows_no", name, strings.Join(e.modPageNames(), ", "))
 	}
 	if e.modPage != e.modPages()[at] {
 		e.turnModPage(at)
 	}
 	if e.modPage != e.modPages()[at] {
-		return editorChange{}, fmt.Errorf("the page stays: %s", e.mcpDisplay(e.obj.note))
+		return editorChange{}, words.Refuse("editor.refusal.page_stays", e.mcpDisplay(e.obj.note))
 	}
 	return editorChange{}, nil
 }
@@ -466,7 +467,7 @@ func (e *MapEditor) commandNewMod(a newModArgs) (editorChange, error) {
 		return editorChange{}, err
 	}
 	if e.currentModStatus().Open {
-		return editorChange{}, errors.New("a mod is open in the mod window; its closemod button closes it")
+		return editorChange{}, words.Refuse("editor.refusal.mod_open_mod_window")
 	}
 	before := e.doc
 	values := [][2]string{{"id", a.ID}}
@@ -479,7 +480,7 @@ func (e *MapEditor) commandNewMod(a newModArgs) (editorChange, error) {
 		}
 	}
 	if !e.currentModStatus().Open && e.modConfirm == "" {
-		return editorChange{}, fmt.Errorf("no mod was created: %s", e.mcpDisplay(e.obj.note+e.message))
+		return editorChange{}, words.Refuse("editor.refusal.no_mod_was_created", e.mcpDisplay(e.obj.note+e.message))
 	}
 	return editorChange{doc: changedDoc(before, e.doc)}, nil
 }
@@ -497,11 +498,11 @@ func (e *MapEditor) decodeAddMapToMod(raw json.RawMessage) (addMapArgs, error) {
 	}
 	switch {
 	case !slices.Contains([]string{"guest", "replace", "byname", "draft"}, a.Kind):
-		return a, errors.New("kind is guest, replace, byname or draft")
+		return a, words.Refuse("editor.refusal.kind_guest_replace_byname")
 	case a.Kind == "replace" && a.Number <= 0:
-		return a, errors.New("a replacement names the mission number it replaces")
+		return a, words.Refuse("editor.refusal.replacement_names_mission_number")
 	case a.Kind != "replace" && a.Number != 0:
-		return a, errors.New("number goes with kind replace; a guest mission takes the lowest free number, its number field changes it")
+		return a, words.Refuse("editor.refusal.number_goes_kind_replace")
 	}
 	return a, nil
 }
@@ -533,7 +534,7 @@ func (e *MapEditor) commandAddMapToMod(a addMapArgs) (editorChange, error) {
 		return editorChange{}, err
 	}
 	if !e.currentModStatus().Open {
-		return editorChange{}, errors.New("no mod is open; new_mod creates one")
+		return editorChange{}, words.Refuse("editor.refusal.no_mod_open_new")
 	}
 	if e.modPage != modPageFields {
 		e.turnModPage(0)
@@ -547,7 +548,7 @@ func (e *MapEditor) commandAddMapToMod(a addMapArgs) (editorChange, error) {
 		}
 		added := slices.DeleteFunc(e.modMapPaths(), func(p string) bool { return slices.Contains(known, p) })
 		if len(added) != 1 {
-			return editorChange{}, fmt.Errorf("%q added no map the mod can make a mission of", a.Path)
+			return editorChange{}, words.Refuse("editor.refusal.added_no_map_mod", a.Path)
 		}
 		rel = added[0]
 	}
@@ -743,15 +744,15 @@ func (e *MapEditor) decodePlaceMission(raw json.RawMessage) (missionPlaceArgs, e
 	}
 	switch {
 	case !slices.Contains([]string{ModMissionDraft, "guest", "replace"}, a.Kind):
-		return a, errors.New("kind is draft, guest or replace")
+		return a, words.Refuse("editor.refusal.kind_draft_guest_replace")
 	case a.Kind == "replace" && a.Number <= 0:
-		return a, errors.New("a replacement names the campaign mission number it replaces")
+		return a, words.Refuse("editor.refusal.replacement_names_campaign_mission")
 	case a.Kind == ModMissionDraft && (a.Number != 0 || a.After != 0):
-		return a, errors.New("a draft has no number and no after")
+		return a, words.Refuse("editor.refusal.draft_has_no_number")
 	case a.Kind == "replace" && a.After != 0:
-		return a, errors.New("after goes with kind guest: the mission whose win starts the guest mission")
+		return a, words.Refuse("editor.refusal.after_goes_kind_guest")
 	case a.Number < 0 || a.After < 0:
-		return a, errors.New("number and after are mission numbers, 1..65535")
+		return a, words.Refuse("editor.refusal.number_after_mission_numbers")
 	}
 	return a, nil
 }
@@ -772,7 +773,7 @@ func (e *MapEditor) modMissionEdit(edit func(ModMissionPlacer) (*InspectionDocum
 		return editorChange{}, err
 	}
 	if !e.currentModStatus().Open {
-		return editorChange{}, errors.New("no mod is open; new_mod creates one")
+		return editorChange{}, words.Refuse("editor.refusal.no_mod_open_new")
 	}
 	host, ok := Seam[ModMissionPlacer](e.modEdits())
 	if !ok {

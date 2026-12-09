@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -323,7 +324,7 @@ func (e *MapEditor) decodeCopyTrigger(raw json.RawMessage) (int, error) {
 		return 0, errNoEditHost
 	}
 	if a.Index < 0 || a.Index >= len(e.doc.Script.Triggers) {
-		return 0, fmt.Errorf("the map has no trigger %d", a.Index)
+		return 0, words.Refuse("editor.refusal.map_has_no_trigger", a.Index)
 	}
 	return a.Index, nil
 }
@@ -395,7 +396,7 @@ func (e *MapEditor) unitSpeakers(units map[int]int, set func(at int, speaker int
 	}
 	host, ok := Seam[InspectionUnitSpeakers](e.doc.Edits)
 	if !ok {
-		return 0, fmt.Errorf("this map binds no speaker record to a unit: open it in a mod")
+		return 0, words.Refuse("editor.refusal.map_binds_no_speaker")
 	}
 	made := 0
 	for _, at := range slices.Sorted(maps.Keys(units)) {
@@ -429,7 +430,7 @@ func (e *MapEditor) unitSpeakerOf(speaker bool, unit *int) (int, bool, error) {
 		return 0, false, nil
 	}
 	if speaker {
-		return 0, false, fmt.Errorf("give speaker or speaker_unit, not both")
+		return 0, false, words.Refuse("editor.refusal.give_speaker_speaker_unit")
 	}
 	if _, err := e.recordOf(KindUnit, *unit); err != nil {
 		return 0, false, err
@@ -441,7 +442,7 @@ func (e *MapEditor) unitSpeakerOf(speaker bool, unit *int) (int, bool, error) {
 // sack on the map, named once.
 func (e *MapEditor) groupRefs(refs []RecordRef) ([]RecordRef, error) {
 	if len(refs) == 0 {
-		return nil, fmt.Errorf("records must name at least one record")
+		return nil, words.Refuse("editor.refusal.records_must_name_least")
 	}
 	for i, ref := range refs {
 		r, err := e.recordOf(ref.Kind, ref.Index)
@@ -449,10 +450,10 @@ func (e *MapEditor) groupRefs(refs []RecordRef) ([]RecordRef, error) {
 			return nil, err
 		}
 		if !r.Kind.Placed() || !r.Spatial {
-			return nil, fmt.Errorf("a selection takes no %s record", ref.Kind)
+			return nil, words.Refuse("editor.refusal.selection_takes_no_record", ref.Kind)
 		}
 		if slices.Contains(refs[:i], ref) {
-			return nil, fmt.Errorf("%s %d is named twice", ref.Kind, ref.Index)
+			return nil, words.Refuse("editor.refusal.named_twice", ref.Kind, ref.Index)
 		}
 	}
 	return refs, nil
@@ -461,7 +462,7 @@ func (e *MapEditor) groupRefs(refs []RecordRef) ([]RecordRef, error) {
 // boxOf is the cell rectangle of x0,y0,x1,y1, both corners on the map.
 func (e *MapEditor) boxOf(c []int) (image.Rectangle, error) {
 	if len(c) != 4 || c[2] < c[0] || c[3] < c[1] {
-		return image.Rectangle{}, fmt.Errorf("an area is x0,y0,x1,y1 with x0 <= x1 and y0 <= y1")
+		return image.Rectangle{}, words.Refuse("editor.refusal.area_x_y_x")
 	}
 	for _, p := range [][2]int{{c[0], c[1]}, {c[2], c[3]}} {
 		if _, err := e.cellOn(p[0], p[1]); err != nil {
@@ -521,14 +522,14 @@ func (e *MapEditor) decodeCopyRecords(raw json.RawMessage) (recordsPaste, error)
 // area x0,y0,x1,y1 with its tiles, heights, objects and records.
 func (e *MapEditor) clipOf(command string, records []RecordRef, area []int) (InspectionClip, error) {
 	if (records == nil) == (area == nil) {
-		return nil, fmt.Errorf("%s takes records or an area", command)
+		return nil, words.Refuse("editor.refusal.takes_records_area", command)
 	}
 	var refs []RecordRef
 	var box image.Rectangle
 	var err error
 	if area != nil {
 		if _, ok := Seam[InspectionAreaCopy](e.doc.Edits); !ok {
-			return nil, fmt.Errorf("this map copies records, not areas")
+			return nil, words.Refuse("editor.refusal.map_copies_records_areas")
 		}
 		if box, err = e.boxOf(area); err != nil {
 			return nil, err
@@ -542,7 +543,7 @@ func (e *MapEditor) clipOf(command string, records []RecordRef, area []int) (Ins
 		return nil, err
 	}
 	if clip == nil || clip.Len() == 0 {
-		return nil, fmt.Errorf("the copy holds no record to paste")
+		return nil, words.Refuse("editor.refusal.copy_holds_no_record")
 	}
 	return clip, nil
 }
@@ -570,12 +571,12 @@ func (e *MapEditor) decodeMoveArea(raw json.RawMessage) (areaMove, error) {
 		}
 		for _, ref := range m.Refs {
 			if r, _ := e.recordOf(ref.Kind, ref.Index); !r.Cell.In(box) {
-				return m, fmt.Errorf("%s %d does not stand in the area", ref.Kind, ref.Index)
+				return m, words.Refuse("editor.refusal.does_stand_area", ref.Kind, ref.Index)
 			}
 		}
 	}
 	if moved := box.Add(m.Offset); !moved.In(image.Rect(0, 0, e.doc.Width, e.doc.Height)) {
-		return m, fmt.Errorf("the area moved by %d,%d leaves the map", a.DX, a.DY)
+		return m, words.Refuse("editor.refusal.area_moved_leaves_map", a.DX, a.DY)
 	}
 	return m, nil
 }
@@ -593,7 +594,7 @@ func (e *MapEditor) decodeSetUnitsGroup(raw json.RawMessage) (unitsGroup, error)
 		return unitsGroup{}, errNoEditHost
 	}
 	if len(a.Units) == 0 {
-		return unitsGroup{}, fmt.Errorf("units must name at least one unit")
+		return unitsGroup{}, words.Refuse("editor.refusal.units_must_name_least")
 	}
 	g := unitsGroup{Group: a.Group}
 	player := 0
@@ -606,7 +607,7 @@ func (e *MapEditor) decodeSetUnitsGroup(raw json.RawMessage) (unitsGroup, error)
 			player = r.Player
 		}
 		if slices.Contains(a.Units[:i], u) {
-			return g, fmt.Errorf("unit %d is named twice", u)
+			return g, words.Refuse("editor.refusal.unit_named_twice", u)
 		}
 		g.Units = append(g.Units, RecordRef{Kind: KindUnit, Index: u})
 	}
@@ -614,7 +615,7 @@ func (e *MapEditor) decodeSetUnitsGroup(raw json.RawMessage) (unitsGroup, error)
 	case a.Group == -1:
 		g.Group = h.FreeGroupOf(player)
 	case a.Group < 0:
-		return g, fmt.Errorf("group is a number, 0 to take the units out or -1 for a new group")
+		return g, words.Refuse("editor.refusal.group_number_take_units")
 	}
 	return g, nil
 }
@@ -640,7 +641,7 @@ func (e *MapEditor) decodeAddItemRecipe(raw json.RawMessage) (itemRecipe, error)
 		return a, errNoEditHost
 	}
 	if a.Kind != KindStock && a.Kind != KindSack {
-		return a, fmt.Errorf("a recipe goes in a Stock or a Sack")
+		return a, words.Refuse("editor.refusal.recipe_goes_stock_sack")
 	}
 	_, err = e.recordOf(a.Kind, a.Index)
 	return a, err
@@ -660,11 +661,11 @@ type messagePartArgs struct {
 // are the parts whose speaker is a unit, by part, each its unit.
 func (e *MapEditor) messageParts(host InspectionMessages, page uint32, args []messagePartArgs) (_ []InspectionMessagePart, units map[int]int, _ error) {
 	if len(args) == 0 {
-		return nil, nil, fmt.Errorf("parts must name at least one part")
+		return nil, nil, words.Refuse("editor.refusal.parts_must_name_least")
 	}
 	current := messageTags(host.MessageParts(page))
 	if len(current) == 0 {
-		return nil, nil, fmt.Errorf("the map has no message page %d", page)
+		return nil, nil, words.Refuse("editor.refusal.map_has_no_message_page", page)
 	}
 	next := 0
 	for _, c := range current {
@@ -679,7 +680,7 @@ func (e *MapEditor) messageParts(host InspectionMessages, page uint32, args []me
 		}
 		unit, byUnit, err := e.unitSpeakerOf(p.Speaker != nil, p.SpeakerUnit)
 		if err != nil {
-			return nil, nil, fmt.Errorf("part %d: %w", i+1, err)
+			return nil, nil, words.Refuse("editor.refusal.part", i+1, err)
 		}
 		if byUnit {
 			if units == nil {
@@ -692,14 +693,14 @@ func (e *MapEditor) messageParts(host InspectionMessages, page uint32, args []me
 			at := slices.IndexFunc(current, func(c InspectionMessagePart) bool { return c.Source == *p.Source })
 			if at < 0 || used[*p.Source] {
 				if page == NewMessagePage {
-					return nil, nil, fmt.Errorf("part source %d: a new page has no parts yet", *p.Source)
+					return nil, nil, words.Refuse("editor.refusal.part_source_new_page", *p.Source)
 				}
-				return nil, nil, fmt.Errorf("part source %d is not a part of page %d, or is named twice", *p.Source, page)
+				return nil, nil, words.Refuse("editor.refusal.part_source_part_page", *p.Source, page)
 			}
 			used[*p.Source] = true
 			part.Source, part.Number, part.Tag = current[at].Source, current[at].Number, current[at].Tag
 		case p.Source != nil && *p.Source < -1:
-			return nil, nil, fmt.Errorf("part source %d is not a part", *p.Source)
+			return nil, nil, words.Refuse("editor.refusal.part_source_part", *p.Source)
 		case i == 0 && current[0].Source < 0:
 			part.Number = current[0].Number
 		default:
@@ -725,7 +726,7 @@ func (e *MapEditor) decodeWriteMessage(raw json.RawMessage) (messageWrite, error
 		return messageWrite{}, errNoEditHost
 	}
 	if a.Page == nil && a.Action == nil {
-		return messageWrite{}, fmt.Errorf("write_message needs a page, an action, or both")
+		return messageWrite{}, words.Refuse("editor.refusal.write_message_needs_page")
 	}
 	w := messageWrite{Page: NewMessagePage}
 	if a.Action != nil {
@@ -736,7 +737,7 @@ func (e *MapEditor) decodeWriteMessage(raw json.RawMessage) (messageWrite, error
 	}
 	if a.Page != nil {
 		if *a.Page <= 0 || *a.Page >= int64(NewMessagePage) {
-			return w, fmt.Errorf("the map has no message page %d", *a.Page)
+			return w, words.Refuse("editor.refusal.map_has_no_message_page", *a.Page)
 		}
 		w.Page = uint32(*a.Page)
 	}
@@ -765,9 +766,9 @@ func (e *MapEditor) decodeAddBoxArea(raw json.RawMessage) (boxArea, error) {
 	triggers := e.doc.Script.Triggers
 	switch {
 	case b.Trigger < -1 || b.Trigger >= len(triggers):
-		return b, fmt.Errorf("the map has no trigger %d", b.Trigger)
+		return b, words.Refuse("editor.refusal.map_has_no_trigger", b.Trigger)
 	case b.Trigger >= 0 && !freePair(triggers[b.Trigger], e.doc.Script):
-		return b, fmt.Errorf("%s", e.mcpDisplay(fmt.Sprintf(e.word("editor.area.full"), b.Trigger+1)))
+		return b, words.Refuse("editor.area.full", b.Trigger+1)
 	}
 	return b, nil
 }
@@ -787,10 +788,10 @@ func (e *MapEditor) decodeSetGoalTarget(raw json.RawMessage) (goalTarget, error)
 	}
 	goals := s.Goals()
 	if a.Goal < 0 || a.Goal >= len(goals) || goals[a.Goal].Pick == "" {
-		return goalTarget{}, fmt.Errorf("goal %d takes no target; goals lists those that do", a.Goal)
+		return goalTarget{}, words.Refuse("editor.refusal.goal_takes_no_target", a.Goal)
 	}
 	if pick := goals[a.Goal].Pick; a.Kind != pick {
-		return goalTarget{}, fmt.Errorf("goal %d takes a %s", a.Goal, pick)
+		return goalTarget{}, words.Refuse("editor.refusal.goal_takes", a.Goal, pick)
 	}
 	_, err = e.recordOf(a.Kind, a.Index)
 	return goalTarget{Goal: a.Goal, Target: RecordRef{Kind: a.Kind, Index: a.Index}}, err
@@ -810,14 +811,14 @@ func (e *MapEditor) forestOf(a forestArgs) (BrushForest, error) {
 	f := BrushForest{Share: forestShares[1], Thin: a.Thin}
 	if a.Share != nil {
 		if *a.Share < 1 || *a.Share > 100 {
-			return f, fmt.Errorf("forest share is 1..100 per cent")
+			return f, words.Refuse("editor.refusal.forest_share_per_cent")
 		}
 		f.Share = *a.Share
 	}
 	offered := e.forestKinds()
 	for i, k := range a.Kinds {
 		if !slices.ContainsFunc(offered, func(o BrushObject) bool { return o.Code == k }) || slices.Contains(a.Kinds[:i], k) {
-			return f, fmt.Errorf("forest kind %d is not an object class the Forest grid offers, or is named twice", k)
+			return f, words.Refuse("editor.refusal.forest_kind_object_class", k)
 		}
 	}
 	for _, o := range offered {
@@ -826,7 +827,7 @@ func (e *MapEditor) forestOf(a forestArgs) (BrushForest, error) {
 		}
 	}
 	if len(f.Kinds) == 0 {
-		return f, fmt.Errorf("forest kinds must name at least one class")
+		return f, words.Refuse("editor.refusal.forest_kinds_must_name")
 	}
 	return f, nil
 }
@@ -870,18 +871,18 @@ func (e *MapEditor) decodeApplyToRecords(raw json.RawMessage) (recordsApply, err
 		return recordsApply{}, err
 	}
 	if (a.Rule == nil) == (a.Records == nil) {
-		return recordsApply{}, fmt.Errorf("name the records by rule or by records, one of them")
+		return recordsApply{}, words.Refuse("editor.refusal.name_records_rule_records")
 	}
 	if n := len(slices.DeleteFunc([]bool{a.Set != nil, a.Move != nil, a.Delete}, func(b bool) bool { return !b })); n != 1 {
-		return recordsApply{}, fmt.Errorf("give one of set, move and delete")
+		return recordsApply{}, words.Refuse("editor.refusal.give_one_set_move")
 	}
 	out := recordsApply{Fields: a.Set, Delete: a.Delete, Dry: a.Dry, Refs: a.Records}
 	if a.Set != nil && len(a.Set) == 0 {
-		return out, fmt.Errorf("set must name at least one field")
+		return out, words.Refuse("editor.refusal.set_must_name_least")
 	}
 	if a.Move != nil {
 		if len(a.Move) != 2 || a.Move[0] == 0 && a.Move[1] == 0 {
-			return out, fmt.Errorf("move is dx,dy cells, not 0,0")
+			return out, words.Refuse("editor.refusal.move_dx_dy_cells")
 		}
 		off := image.Pt(a.Move[0], a.Move[1])
 		out.Offset = &off
@@ -898,11 +899,11 @@ func (e *MapEditor) decodeApplyToRecords(raw json.RawMessage) (recordsApply, err
 			return out, err
 		}
 		if slices.Contains(out.Refs[:i], ref) {
-			return out, fmt.Errorf("%s %d is named twice", ref.Kind, ref.Index)
+			return out, words.Refuse("editor.refusal.named_twice", ref.Kind, ref.Index)
 		}
 	}
 	if len(out.Refs) == 0 {
-		return out, fmt.Errorf("the rule selects no record")
+		return out, words.Refuse("editor.refusal.rule_selects_no_record")
 	}
 	return out, nil
 }
@@ -953,7 +954,7 @@ func (e *MapEditor) recordSteps(a recordsApply) []recordStep {
 		default:
 			st.report["delete"] = true
 			if !ref.Kind.Placed() || !r.Spatial {
-				st.refusal = fmt.Errorf("a selection takes no %s record; delete_record deletes it", ref.Kind)
+				st.refusal = words.Refuse("editor.refusal.selection_takes_no_record_delete", ref.Kind)
 			} else {
 				st.edit = func() error { _, err := e.commandDelete(ref); return err }
 			}
@@ -983,7 +984,7 @@ func shiftingSet(refs []RecordRef, kind RecordKind, values []InspectionFieldValu
 			kind == KindEnchantment && v.Key == "spell" && !v.Text && v.Value == 0,
 			kind == KindUnit && strings.HasPrefix(v.Key, bookToggle) && !v.Text && v.Value == 0 &&
 				slices.ContainsFunc(refs, func(r RecordRef) bool { return r.Kind == KindEnchantment }):
-			return fmt.Errorf("%s of a %s record shifts the other records' indexes; set it on one record per call", v.Key, kind)
+			return words.Refuse("editor.refusal.record_shifts_other_records", v.Key, kind)
 		}
 	}
 	return nil
@@ -1043,8 +1044,8 @@ func (e *MapEditor) commandApplyToRecords(a recordsApply) (editorChange, error) 
 	var refused []string
 	for _, st := range steps {
 		if st.refusal != nil {
-			st.report["refused"] = e.mcpDisplay(st.refusal.Error())
-			refused = append(refused, fmt.Sprintf("%s %d: %s", st.report["kind"], st.report["index"], st.refusal.Error()))
+			st.report["refused"] = e.mcpDisplay(e.refusalText(st.refusal))
+			refused = append(refused, fmt.Sprintf("%s %d: %s", st.report["kind"], st.report["index"], e.refusalText(st.refusal)))
 		}
 		rows = append(rows, st.report)
 	}
@@ -1054,7 +1055,7 @@ func (e *MapEditor) commandApplyToRecords(a recordsApply) (editorChange, error) 
 		return editorChange{detail: detail}, nil
 	}
 	if len(refused) > 0 {
-		return editorChange{}, fmt.Errorf("apply_to_records changed nothing: %d of %d records refuse; %s", len(refused), len(steps), strings.Join(refused, "; "))
+		return editorChange{}, words.Refuse("editor.refusal.apply_records_changed_nothing", len(refused), len(steps), strings.Join(refused, "; "))
 	}
 	ch, err := e.adopted(next, nil)
 	ch.detail = detail

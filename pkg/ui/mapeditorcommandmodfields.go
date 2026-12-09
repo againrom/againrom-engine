@@ -1,8 +1,8 @@
 package ui
 
 import (
+	"againrom/pkg/words"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -59,11 +59,11 @@ func modScopeKnown(scope string) bool {
 // refused.
 func (e *MapEditor) modScope(scope string) (modScopeView, error) {
 	if !modScopeKnown(scope) {
-		return modScopeView{}, fmt.Errorf("scope is one of %s", strings.Join(modWindowScopes(), ", "))
+		return modScopeView{}, words.Refuse("editor.refusal.scope_one", strings.Join(modWindowScopes(), ", "))
 	}
 	host, ok := Seam[InspectionWorkspace](e.modEdits())
 	if !ok {
-		return modScopeView{}, errors.New("no mod window works here")
+		return modScopeView{}, words.Refuse("editor.refusal.no_mod_window_works")
 	}
 	v := modScopeView{fields: host.WorkspaceFields(scope)}
 	for _, b := range e.modScopeButtons(scope) {
@@ -72,7 +72,7 @@ func (e *MapEditor) modScope(scope string) (modScopeView, error) {
 		}
 	}
 	if len(v.fields) == 0 && len(v.buttons) == 0 {
-		return v, fmt.Errorf("the mod window shows nothing of %q now; state's mod_pages lists the pages the open mod shows", scope)
+		return v, words.Refuse("editor.refusal.mod_window_shows_nothing", scope)
 	}
 	return v, nil
 }
@@ -257,7 +257,7 @@ func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 	if answer && e.confirmedFor("set_mod_field", a.Scope, a.Key, "") {
 		return a, nil
 	}
-	noQuestion := fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
+	noQuestion := words.Refuse("editor.mod.noquestion")
 	if i := slices.IndexFunc(v.fields, func(f InspectionField) bool { return f.Key == a.Key }); i >= 0 {
 		a.Value, err = e.admitModField(v.fields[i], a.Scope, a.Key, a.Value)
 		return a, err
@@ -270,11 +270,11 @@ func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 	}
 	switch a.Key {
 	case "open":
-		return a, errors.New(`"open" asks the system file window, which needs a person; set folder (or folder-open) to the mod's folder, mod.toml or packed mod instead`)
+		return a, words.Refuse("editor.refusal.open_asks_file_window")
 	case "close":
-		return a, errors.New(`"close" closes the mod window and changes nothing of the mod`)
+		return a, words.Refuse("editor.refusal.close_closes_mod_window")
 	}
-	return a, fmt.Errorf("%s has no field or button %q; mod_fields lists them", a.Scope, a.Key)
+	return a, words.Refuse("editor.refusal.has_no_field_button", a.Scope, a.Key)
 }
 
 // admitModField is the one check of a value an MCP call gives field f of W,
@@ -287,11 +287,11 @@ func (e *MapEditor) decodeSetModField(raw json.RawMessage) (mapField, error) {
 func (e *MapEditor) admitModField(f InspectionField, scope, key, value string) (string, error) {
 	switch {
 	case f.ReadOnly:
-		return value, fmt.Errorf("%s field %q is a line the page shows; it takes no value", scope, key)
+		return value, words.Refuse("editor.refusal.field_line_page_shows", scope, key)
 	case f.Action && value == "confirmed":
-		return value, fmt.Errorf("%s", e.mcpDisplay(e.plainWord("editor.mod.noquestion")))
+		return value, words.Refuse("editor.mod.noquestion")
 	case f.Action && f.Of != "" && f.Key == f.Of+modChoose:
-		return value, fmt.Errorf("%q asks the system folder window, which needs a person; set %q to the folder's path instead", key, f.Of)
+		return value, words.Refuse("editor.refusal.asks_system_folder_window", key, f.Of)
 	case fieldKind(f) == "choice":
 		return e.modChoiceValue(f, value)
 	}
@@ -318,7 +318,7 @@ func (e *MapEditor) fieldChoice(f InspectionField, value string) (int, error) {
 		k = slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return c.Label == value || e.mcpDisplay(c.Label) == value })
 	}
 	if k >= 0 && slices.Contains(f.Shut, f.Choices[k].Value) {
-		return k, fmt.Errorf("the choice %q of field %q is shut: %s", value, f.Key, e.mcpDisplay(f.Choices[k].Label))
+		return k, words.Refuse("editor.refusal.choice_field_shut", value, f.Key, e.mcpDisplay(f.Choices[k].Label))
 	}
 	return k, nil
 }

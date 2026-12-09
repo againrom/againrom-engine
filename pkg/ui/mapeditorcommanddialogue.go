@@ -2,12 +2,13 @@ package ui
 
 import (
 	"encoding/json"
-	"fmt"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
 
 	"againrom/pkg/locale"
+	"againrom/pkg/words"
 )
 
 // The dialogue tools read and write a dialogue file as data. A node's text
@@ -122,18 +123,18 @@ func dialogueVariantFamily(variant string) int {
 func (e *MapEditor) dialogueFromArgs(a dialogueArgs) (DialogueData, error) {
 	var data DialogueData
 	if !validDialogueName(a.Name) {
-		return data, fmt.Errorf("a dialogue name is 1 to 32 of a-z, 0-9 and _")
+		return data, words.Refuse("editor.refusal.dialogue_name_z")
 	}
 	if len(a.Nodes) == 0 {
-		return data, fmt.Errorf("a dialogue has at least one node")
+		return data, words.Refuse("editor.refusal.dialogue_has_least_one")
 	}
 	used := map[int]bool{}
 	for k, n := range a.Nodes {
 		if n.ID < 0 || n.ID > dialogueLimit {
-			return data, fmt.Errorf("node %d: number %d is not 1..%d", k+1, n.ID, dialogueLimit)
+			return data, words.Refuse("editor.refusal.node_number", k+1, n.ID, dialogueLimit)
 		}
 		if n.ID != 0 && used[n.ID] {
-			return data, fmt.Errorf("node %d: number %d is used twice", k+1, n.ID)
+			return data, words.Refuse("editor.refusal.node_number_used_twice", k+1, n.ID)
 		}
 		used[n.ID] = true
 	}
@@ -150,7 +151,7 @@ func (e *MapEditor) dialogueFromArgs(a dialogueArgs) (DialogueData, error) {
 		for key, s := range n.Text {
 			lang, variant, ok := dialogueTextKey(key, true)
 			if !ok {
-				return data, fmt.Errorf("node %d: text key %q is not a language code, or a language code and a hero variant", k+1, key)
+				return data, words.Refuse("editor.refusal.node_text_key_language", k+1, key)
 			}
 			if variant == "" {
 				if node.Text == nil {
@@ -161,7 +162,7 @@ func (e *MapEditor) dialogueFromArgs(a dialogueArgs) (DialogueData, error) {
 			}
 			f := dialogueVariantFamily(variant)
 			if family != 0 && f != family {
-				return data, fmt.Errorf("node %d: hero variants of different kinds (woman and man, mage and fighter, or the four of both)", k+1)
+				return data, words.Refuse("editor.refusal.node_hero_variants_different", k+1)
 			}
 			family = f
 			if node.Variants == nil {
@@ -174,24 +175,24 @@ func (e *MapEditor) dialogueFromArgs(a dialogueArgs) (DialogueData, error) {
 		}
 		if n.Speaker != nil {
 			if *n.Speaker < 0 || *n.Speaker > dialogueLimit {
-				return data, fmt.Errorf("node %d: speaker %d is not 0..%d", k+1, *n.Speaker, dialogueLimit)
+				return data, words.Refuse("editor.refusal.node_speaker", k+1, *n.Speaker, dialogueLimit)
 			}
 			node.Speaks, node.Speaker = true, *n.Speaker
 		}
 		// A unit's record is known only when the write binds it; until then
 		// the node speaks with record 0.
 		if _, byUnit, err := e.unitSpeakerOf(n.Speaker != nil, n.SpeakerUnit); err != nil {
-			return data, fmt.Errorf("node %d: %w", k+1, err)
+			return data, words.Refuse("editor.refusal.node", k+1, err)
 		} else if byUnit {
 			node.Speaks = true
 		}
 		if n.Voice != "" && !slices.Contains(e.dialogueVoices(), n.Voice) {
-			return data, fmt.Errorf("node %d: the open mod has no sound %q", k+1, n.Voice)
+			return data, words.Refuse("editor.refusal.node_open_mod_has", k+1, n.Voice)
 		}
 		for j, r := range n.Replies {
 			reply, err := e.dialogueReplyFromArgs(r)
 			if err != nil {
-				return data, fmt.Errorf("node %d reply %d: %w", k+1, j+1, err)
+				return data, words.Refuse("editor.refusal.node_reply", k+1, j+1, err)
 			}
 			node.Replies = append(node.Replies, reply)
 		}
@@ -211,7 +212,7 @@ func (e *MapEditor) dialogueReplyFromArgs(r dialogueReplyArgs) (DialogueReplyDat
 	reply := DialogueReplyData{Next: r.Next, Once: r.Once, Mark: r.Mark}
 	for key, s := range r.Text {
 		if _, _, ok := dialogueTextKey(key, false); !ok {
-			return reply, fmt.Errorf("text key %q is not a language code", key)
+			return reply, words.Refuse("editor.refusal.text_key_language_code", key)
 		}
 		if reply.Text == nil {
 			reply.Text = map[string]string{}
@@ -223,10 +224,10 @@ func (e *MapEditor) dialogueReplyFromArgs(r dialogueReplyArgs) (DialogueReplyDat
 	case "disabled":
 		reply.Disabled = true
 	default:
-		return reply, fmt.Errorf("unavailable is hidden or disabled")
+		return reply, words.Refuse("editor.refusal.unavailable_hidden_disabled")
 	}
 	if r.Mark != 0 && !r.Once {
-		return reply, fmt.Errorf("a mark goes on a once reply")
+		return reply, words.Refuse("editor.refusal.mark_goes_once_reply")
 	}
 	known := func(nodes []InspectionScriptNode, id uint32) bool {
 		return slices.ContainsFunc(nodes, func(n InspectionScriptNode) bool { return n.ID == id })
@@ -234,16 +235,16 @@ func (e *MapEditor) dialogueReplyFromArgs(r dialogueReplyArgs) (DialogueReplyDat
 	sc := e.doc.Script
 	for _, w := range r.When {
 		if w.Cmp > 5 {
-			return reply, fmt.Errorf("cmp %d is not 0..5", w.Cmp)
+			return reply, words.Refuse("editor.refusal.cmp", w.Cmp)
 		}
 		if sc == nil || !known(sc.Conditions, w.Left) || !known(sc.Conditions, w.Right) {
-			return reply, fmt.Errorf("the map has no condition pair %d, %d", w.Left, w.Right)
+			return reply, words.Refuse("editor.refusal.map_has_no_condition", w.Left, w.Right)
 		}
 		reply.Pairs = append(reply.Pairs, WizardPair{Left: WizardNode{ID: w.Left, Keep: true}, Right: WizardNode{ID: w.Right, Keep: true}, Cmp: w.Cmp})
 	}
 	for _, id := range r.Do {
 		if sc == nil || !known(sc.Actions, id) {
-			return reply, fmt.Errorf("the map has no action %d", id)
+			return reply, words.Refuse("editor.refusal.map_has_no_action", id)
 		}
 		reply.Actions = append(reply.Actions, WizardNode{ID: id, Keep: true})
 	}
@@ -254,7 +255,7 @@ func (e *MapEditor) dialogueReplyFromArgs(r dialogueReplyArgs) (DialogueReplyDat
 	}{{true, r.Conditions}, {false, r.Actions}} {
 		for _, a := range list.rows {
 			if a.Parts != nil {
-				return reply, fmt.Errorf("a reply's action row takes no parts")
+				return reply, words.Refuse("editor.refusal.reply_action_row_takes")
 			}
 			row, err := e.commandWizardRow(list.condition, a)
 			if err != nil {
@@ -313,7 +314,7 @@ func (e *MapEditor) decodeWriteDialogue(raw json.RawMessage) (dialogueWrite, err
 	}
 	h, ok := e.dialogueHost()
 	if !ok {
-		return dialogueWrite{}, fmt.Errorf("this map keeps no dialogues: open it in a mod")
+		return dialogueWrite{}, words.Refuse("editor.refusal.map_keeps_no_dialogues")
 	}
 	data, err := e.dialogueFromArgs(a)
 	if err != nil {
@@ -340,7 +341,7 @@ func (e *MapEditor) decodeDeleteDialogue(raw json.RawMessage) (string, error) {
 		return "", err
 	}
 	if !e.dialogueExists(a.Name) {
-		return "", fmt.Errorf("the map has no dialogue %q; dialogues lists them", a.Name)
+		return "", words.Refuse("editor.refusal.map_has_no_dialogue", a.Name)
 	}
 	return a.Name, nil
 }
@@ -353,7 +354,7 @@ func (e *MapEditor) readDialogues(raw json.RawMessage) (any, error) {
 	}
 	h, ok := e.dialogueHost()
 	if !ok {
-		return nil, fmt.Errorf("this map keeps no dialogues: open it in a mod")
+		return nil, words.Refuse("editor.refusal.map_keeps_no_dialogues")
 	}
 	out := []map[string]any{}
 	for _, name := range h.DialogueNames() {
@@ -384,14 +385,14 @@ func (e *MapEditor) readDialogue(raw json.RawMessage) (any, error) {
 	}
 	h, ok := e.dialogueHost()
 	if !ok {
-		return nil, fmt.Errorf("this map keeps no dialogues: open it in a mod")
+		return nil, words.Refuse("editor.refusal.map_keeps_no_dialogues")
 	}
 	if !e.dialogueExists(a.Name) {
-		return nil, fmt.Errorf("the map has no dialogue %q; dialogues lists them", a.Name)
+		return nil, words.Refuse("editor.refusal.map_has_no_dialogue", a.Name)
 	}
 	d, err := h.ReadDialogue(a.Name)
 	if err != nil {
-		return nil, fmt.Errorf("%s", e.mcpDisplay(err.Error()))
+		return nil, errors.New(e.mcpDisplay(err.Error()))
 	}
 	args := dialogueToArgs(a.Name, d)
 	return map[string]any{"name": args.Name, "nodes": args.Nodes, "started_by": dialogueUsersOut(h.DialogueUsers(a.Name))}, nil

@@ -82,4 +82,30 @@ func clean(f *flow, n int) bool { return n == 1 && f.menuFont != nil }
 	if v := CheckEngineWords([]EngineWordsFinding{{File: "pkg/game/townsquare.go", Line: 1, Shape: shapeEmbed}}, nil); len(v) != 0 {
 		t.Fatalf("the allowed file failed: %v", v)
 	}
+
+	const command = `package ui
+
+import (
+	"errors"
+	"fmt"
+	"againrom/pkg/words"
+)
+
+func a() error { return fmt.Errorf("no open map %d", 1) }
+func b() error { return errors.New("no map is open") }
+func clean(s string) error { return errors.Join(errors.New(s), words.Refuse("editor.refusal.no_map_open")) }
+`
+	found, err = EngineWordsFindings("pkg/ui/mapeditorcommandx.go", command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 2 || found[0].Shape != shapeLiteralRefusal || found[1].Shape != shapeLiteralRefusal {
+		t.Fatalf("a command file's literal refusals: %v, want two", found)
+	}
+	if v := CheckEngineWords(found, nil); len(v) != 2 {
+		t.Fatalf("literal refusals gave %d violations, want 2: %v", len(v), v)
+	}
+	if found, _ := EngineWordsFindings("pkg/ui/x.go", command); len(found) != 0 {
+		t.Fatalf("a file outside the command files: %v", found)
+	}
 }

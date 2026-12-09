@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/words"
 )
 
 // The editor command table. A command is one typed edit of the open map: its
@@ -148,7 +149,7 @@ func decodeArgs[D any](raw json.RawMessage, args []commandArg) (D, error) {
 	var d D
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &top); err != nil || top == nil {
-		return d, fmt.Errorf("arguments must be an object")
+		return d, words.Refuse("editor.refusal.arguments_must_object")
 	}
 	for key := range top {
 		known := false
@@ -156,12 +157,12 @@ func decodeArgs[D any](raw json.RawMessage, args []commandArg) (D, error) {
 			known = known || a.name == key
 		}
 		if !known {
-			return d, fmt.Errorf("unknown argument %q", key)
+			return d, words.Refuse("editor.refusal.unknown_argument", key)
 		}
 	}
 	for _, a := range args {
 		if a.required && top[a.name] == nil {
-			return d, fmt.Errorf("missing argument %q", a.name)
+			return d, words.Refuse("editor.refusal.missing_argument", a.name)
 		}
 	}
 	var tree any
@@ -169,7 +170,7 @@ func decodeArgs[D any](raw json.RawMessage, args []commandArg) (D, error) {
 		return d, err
 	}
 	if hasNull(tree) {
-		return d, fmt.Errorf("arguments must not hold null")
+		return d, words.Refuse("editor.refusal.arguments_must_hold_null")
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -411,7 +412,7 @@ func (e *MapEditor) adoptedTerrain(next *InspectionDocument) (editorChange, erro
 	return editorChange{doc: next}, nil
 }
 
-var errNoEditHost = errors.New("this map cannot take that edit")
+var errNoEditHost = words.Refuse("editor.refusal.map_cannot_take_edit")
 
 // commandNewMap opens the new map of source; with discard it answers the
 // unsaved-changes question as its open button does.
@@ -475,7 +476,7 @@ func (e *MapEditor) commandSetField(f fieldEdit) (editorChange, error) {
 	if f.Value.Text {
 		host, ok := Seam[InspectionTextFields](e.doc.Edits)
 		if !ok {
-			return editorChange{}, fmt.Errorf("This host cannot edit text fields.")
+			return editorChange{}, words.Refuse("editor.refusal.host_cannot_edit_text")
 		}
 		next, err = host.SetTextField(f.Kind, f.Index, f.Value.Key, f.Value.TextValue)
 	} else {
@@ -533,7 +534,7 @@ func (e *MapEditor) setFields(kind RecordKind, index int, values []InspectionFie
 		if v.Text {
 			host, ok := Seam[InspectionTextFields](e.doc.Edits)
 			if !ok {
-				return nil, fmt.Errorf("This host cannot edit text fields.")
+				return nil, words.Refuse("editor.refusal.host_cannot_edit_text")
 			}
 			d, err = host.SetTextField(kind, index, v.Key, v.TextValue)
 		} else {
@@ -922,13 +923,13 @@ func (e *MapEditor) decodeNewMap(raw json.RawMessage) (mapOpening, error) {
 		return mapOpening{}, err
 	}
 	if a.Width <= 0 || a.Height <= 0 {
-		return mapOpening{}, fmt.Errorf("width and height must be positive")
+		return mapOpening{}, words.Refuse("editor.refusal.width_height_must_positive")
 	}
 	h := NewMapDefaultAltitude
 	if a.Altitude != nil {
 		var ok bool
 		if h, ok = newAltitude(strconv.Itoa(*a.Altitude)); !ok {
-			return mapOpening{}, fmt.Errorf("altitude must be 0..%d", NewMapTopAltitude)
+			return mapOpening{}, words.Refuse("editor.refusal.altitude_must", NewMapTopAltitude)
 		}
 	}
 	source := newMapAltitudeSource(fmt.Sprintf("new/%dx%d", a.Width, a.Height), h)
@@ -957,7 +958,7 @@ func editorCommandArgs(name string) []commandArg {
 func (e *MapEditor) cellOn(x, y int) (image.Point, error) {
 	c := image.Pt(x, y)
 	if e.doc == nil || !c.In(image.Rect(0, 0, e.doc.Width, e.doc.Height)) {
-		return c, fmt.Errorf("cell %d,%d is outside the open map", x, y)
+		return c, words.Refuse("editor.refusal.cell_outside_this_map", x, y)
 	}
 	return c, nil
 }
@@ -979,11 +980,11 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 	}
 	op := BrushStroke{Value: a.Value, Radius: a.Radius, Set: a.Set, Flat: a.Flat}
 	if a.Radius < 0 || a.Radius > host.BrushMaxRadius() {
-		return op, fmt.Errorf("radius must be 0..%d", host.BrushMaxRadius())
+		return op, words.Refuse("editor.refusal.radius_must", host.BrushMaxRadius())
 	}
 	for _, c := range a.Cells {
 		if len(c) != 2 {
-			return op, fmt.Errorf("a cell is two integers x,y")
+			return op, words.Refuse("editor.refusal.cell_two_integers_x_y")
 		}
 		cell, err := e.cellOn(c[0], c[1])
 		if err != nil {
@@ -992,22 +993,22 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 		op.Cells = append(op.Cells, cell)
 	}
 	if len(op.Cells) == 0 {
-		return op, fmt.Errorf("cells must name at least one cell")
+		return op, words.Refuse("editor.refusal.cells_must_name_least")
 	}
 	shapes := map[string]BrushShape{"": BrushCircle, "circle": BrushCircle, "square": BrushSquare}
 	shape, ok := shapes[a.Shape]
 	if !ok {
-		return op, fmt.Errorf("shape must be circle or square")
+		return op, words.Refuse("editor.refusal.shape_must_circle_square")
 	}
 	op.Shape = shape
 	if (a.Fill != "" || a.Variant != 0) && a.Plane != "terrain" || (a.Set || a.Flat || a.Mode != "") && a.Plane != "height" || a.Forest != nil && a.Plane != "objects" || a.Shape != "" && a.Plane == "bridge" {
-		return op, fmt.Errorf("fill and variant are terrain arguments; set, flat and mode are height arguments; forest is an objects argument; bridge takes no shape")
+		return op, words.Refuse("editor.refusal.fill_variant_terrain_arguments")
 	}
 	switch a.Plane {
 	case "bridge":
 		op.Plane = BrushPlaneBridge
 		if a.Value != 0 && a.Value != 1 {
-			return op, fmt.Errorf("bridge value is 1 to lay a bridge or 0 to take one away")
+			return op, words.Refuse("editor.refusal.bridge_value_lay_bridge")
 		}
 	case "terrain":
 		op.Plane = BrushPlaneTerrain
@@ -1016,12 +1017,12 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 			known = known || t.Class == a.Value
 		}
 		if !known {
-			return op, fmt.Errorf("terrain class %d is not in the brushes list", a.Value)
+			return op, words.Refuse("editor.refusal.terrain_class_brushes_list", a.Value)
 		}
 		fills := map[string]BrushFillMode{"": BrushFillPattern, "pattern": BrushFillPattern, "random": BrushFillRandom, "variant": BrushFillVariant}
 		mode, ok := fills[a.Fill]
 		if !ok {
-			return op, fmt.Errorf("fill must be pattern, random or variant")
+			return op, words.Refuse("editor.refusal.fill_must_pattern_random")
 		}
 		op.Fill = BrushFill{Mode: mode, Variant: a.Variant}
 		if mode == BrushFillVariant {
@@ -1030,20 +1031,20 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 				n = f.BrushVariants(a.Value)
 			}
 			if a.Variant < 0 || a.Variant >= n {
-				return op, fmt.Errorf("variant must be 0..%d", n-1)
+				return op, words.Refuse("editor.refusal.variant_must", n-1)
 			}
 		}
 	case "height":
 		op.Plane = BrushPlaneHeight
 		modes := map[string]BrushHeightMode{"": HeightModeStep, "step": HeightModeStep, "level": HeightModeLevel, "smooth": HeightModeSmooth}
 		if op.Mode, ok = modes[a.Mode]; !ok {
-			return op, fmt.Errorf("mode must be step, level or smooth")
+			return op, words.Refuse("editor.refusal.mode_must_step_level")
 		}
 		if a.Flat && !a.Set || a.Mode != "" && a.Set {
-			return op, fmt.Errorf("flat needs set; mode is for a height change without set")
+			return op, words.Refuse("editor.refusal.flat_needs_set_mode")
 		}
 		if a.Set && (a.Value < 0 || a.Value > 255) || !a.Set && (a.Value == 0 || a.Value < -brushMaxStrength || a.Value > brushMaxStrength) {
-			return op, fmt.Errorf("a set height is 0..255; a height change is -%d..%d and not 0", brushMaxStrength, brushMaxStrength)
+			return op, words.Refuse("editor.refusal.set_height_height_change", brushMaxStrength, brushMaxStrength)
 		}
 	case "objects":
 		op.Plane = BrushPlaneObjects
@@ -1052,11 +1053,11 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 			known = known || o.Code == a.Value
 		}
 		if !known {
-			return op, fmt.Errorf("object code %d is not in the brushes list", a.Value)
+			return op, words.Refuse("editor.refusal.object_code_brushes_list", a.Value)
 		}
 		if a.Forest != nil {
 			if a.Value != 0 {
-				return op, fmt.Errorf("a forest stroke takes forest kinds, not value")
+				return op, words.Refuse("editor.refusal.forest_stroke_takes_forest")
 			}
 			if op.Forest, err = e.forestOf(*a.Forest); err != nil {
 				return op, err
@@ -1065,10 +1066,10 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 	case "passability":
 		op.Plane = BrushPlanePassability
 		if a.Value != 0 && a.Value != 1 {
-			return op, fmt.Errorf("passability value is 1 to close a cell or 0 to open it")
+			return op, words.Refuse("editor.refusal.passability_value_close_cell")
 		}
 	default:
-		return op, fmt.Errorf("plane must be terrain, height, objects, passability or bridge")
+		return op, words.Refuse("editor.refusal.plane_must_terrain_height")
 	}
 	return op, nil
 }
@@ -1101,14 +1102,14 @@ func (e *MapEditor) decodeAddRecord(raw json.RawMessage) (addValue, error) {
 	}
 	if a.Area != nil {
 		if a.Kind != KindEnchantment || a.X != nil || a.Y != nil || a.Parts != nil {
-			return addValue{}, fmt.Errorf("an area is an Enchantment's, given instead of x and y")
+			return addValue{}, words.Refuse("editor.refusal.area_enchantment_given_instead")
 		}
 		rec, err := e.trapAreaOf(a.Area, a.Values)
 		return addValue{record: rec}, err
 	}
 	if a.Kind != KindMessage {
 		if a.Parts != nil {
-			return addValue{}, fmt.Errorf("parts are a Message's")
+			return addValue{}, words.Refuse("editor.refusal.parts_message")
 		}
 		rec, err := e.newRecordOf(a.Kind, a.X, a.Y, a.Values, nil)
 		return addValue{record: rec}, err
@@ -1118,7 +1119,7 @@ func (e *MapEditor) decodeAddRecord(raw json.RawMessage) (addValue, error) {
 		return addValue{}, errNoEditHost
 	}
 	if a.X != nil || a.Y != nil || a.Values != nil || a.Parts == nil {
-		return addValue{}, fmt.Errorf("a Message takes parts alone")
+		return addValue{}, words.Refuse("editor.refusal.message_takes_parts_alone")
 	}
 	parts, units, err := e.messageParts(host, NewMessagePage, a.Parts)
 	return addValue{message: &messageWrite{Owner: &InspectionMessageOwner{Kind: KindMessage}, Page: NewMessagePage, Parts: parts, Units: units}}, err
@@ -1138,7 +1139,7 @@ func (e *MapEditor) newRecordOf(kind RecordKind, x, y *int, values map[string]js
 	row, ok := addKindOf(kind)
 	host, hok := e.addHost()
 	if !ok || !hok || kind == KindMessage || !e.offersKind(kind) {
-		return InspectionNewRecord{}, fmt.Errorf("add_record adds no %q record", kind)
+		return InspectionNewRecord{}, words.Refuse("editor.refusal.add_record_adds_no", kind)
 	}
 	r := &addRun{kind: kind}
 	r.setSteps(row.Steps)
@@ -1159,7 +1160,7 @@ func (e *MapEditor) newRecordOf(kind RecordKind, x, y *int, values map[string]js
 					seen(st, InspectionNewStep{}, false, nil)
 					continue
 				}
-				return InspectionNewRecord{}, fmt.Errorf("a %s needs x and y", kind)
+				return InspectionNewRecord{}, words.Refuse("editor.refusal.needs_x_y", kind)
 			}
 			c, err := e.cellOn(*x, *y)
 			if err != nil {
@@ -1177,7 +1178,7 @@ func (e *MapEditor) newRecordOf(kind RecordKind, x, y *int, values map[string]js
 		used[st.Key] = true
 		if r.skip[i] {
 			if has {
-				return InspectionNewRecord{}, fmt.Errorf("step %q is not asked for this %s", st.Key, kind)
+				return InspectionNewRecord{}, words.Refuse("editor.refusal.step_asked", st.Key, kind)
 			}
 			if seen != nil {
 				seen(st, offer, true, nil)
@@ -1188,7 +1189,7 @@ func (e *MapEditor) newRecordOf(kind RecordKind, x, y *int, values map[string]js
 		switch st.Control {
 		case addName:
 			if has && json.Unmarshal(given, &r.texts[i]) != nil {
-				return InspectionNewRecord{}, fmt.Errorf("step %q takes a text", st.Key)
+				return InspectionNewRecord{}, words.Refuse("editor.refusal.step_takes_text", st.Key)
 			}
 		case addMany:
 			var many []int64
@@ -1198,11 +1199,11 @@ func (e *MapEditor) newRecordOf(kind RecordKind, x, y *int, values map[string]js
 				seen(st, offer, false, nil)
 				continue
 			case !has:
-				return InspectionNewRecord{}, fmt.Errorf("step %q needs at least one value", st.Key)
+				return InspectionNewRecord{}, words.Refuse("editor.refusal.step_needs_least_one", st.Key)
 			case json.Unmarshal(given, &one) == nil:
 				many = []int64{one}
 			case json.Unmarshal(given, &many) != nil || len(many) == 0:
-				return InspectionNewRecord{}, fmt.Errorf("step %q takes an integer or a list of integers", st.Key)
+				return InspectionNewRecord{}, words.Refuse("editor.refusal.step_takes_integer_list", st.Key)
 			}
 			for _, v := range many {
 				r.many[i] = append(r.many[i], v)
@@ -1214,7 +1215,7 @@ func (e *MapEditor) newRecordOf(kind RecordKind, x, y *int, values map[string]js
 		default:
 			v := offer.Value
 			if has && json.Unmarshal(given, &v) != nil {
-				return InspectionNewRecord{}, fmt.Errorf("step %q takes an integer", st.Key)
+				return InspectionNewRecord{}, words.Refuse("editor.refusal.step_takes_integer", st.Key)
 			}
 			r.texts[i] = strconv.FormatInt(v, 10)
 		}
@@ -1224,11 +1225,11 @@ func (e *MapEditor) newRecordOf(kind RecordKind, x, y *int, values map[string]js
 	}
 	for key := range values {
 		if !used[key] {
-			return InspectionNewRecord{}, fmt.Errorf("a %s has no step %q", kind, key)
+			return InspectionNewRecord{}, words.Refuse("editor.refusal.has_no_step", kind, key)
 		}
 	}
 	if (x != nil || y != nil) && !onCell {
-		return InspectionNewRecord{}, fmt.Errorf("a %s stands on no cell", kind)
+		return InspectionNewRecord{}, words.Refuse("editor.refusal.stands_no_cell", kind)
 	}
 	return e.addRecord(r, len(r.steps)), nil
 }
@@ -1242,7 +1243,7 @@ func (e *MapEditor) recordOf(kind RecordKind, index int) (InspectionRecord, erro
 			}
 		}
 	}
-	return InspectionRecord{}, fmt.Errorf("the map has no %s record %d", kind, index)
+	return InspectionRecord{}, words.Refuse("editor.refusal.map_has_no_record", kind, index)
 }
 
 // fieldValue is the value of field key of a record: a number, or a text for
@@ -1260,11 +1261,11 @@ func (e *MapEditor) fieldValue(kind RecordKind, index int, key string, value *in
 		}
 		switch {
 		case f.ReadOnly:
-			return InspectionFieldValue{}, fmt.Errorf("field %q is read-only", key)
+			return InspectionFieldValue{}, words.Refuse("editor.refusal.field_read_only", key)
 		case f.Text && text == nil, f.Text && value != nil:
-			return InspectionFieldValue{}, fmt.Errorf("field %q takes text", key)
+			return InspectionFieldValue{}, words.Refuse("editor.refusal.field_takes_text", key)
 		case !f.Text && value == nil && !f.Inherit, !f.Text && text != nil:
-			return InspectionFieldValue{}, fmt.Errorf("field %q takes a number value", key)
+			return InspectionFieldValue{}, words.Refuse("editor.refusal.field_takes_number_value", key)
 		case f.Text:
 			return InspectionFieldValue{Key: key, Text: true, TextValue: *text}, nil
 		case value != nil && newRecordRowOf(*value) != nil:
@@ -1280,7 +1281,7 @@ func (e *MapEditor) fieldValue(kind RecordKind, index int, key string, value *in
 		}
 		return InspectionFieldValue{Key: key, Value: n}, nil
 	}
-	return InspectionFieldValue{}, fmt.Errorf("%s %d has no field %q", kind, index, key)
+	return InspectionFieldValue{}, words.Refuse("editor.refusal.has_no_field", kind, index, key)
 }
 
 type fieldArgs struct {
@@ -1324,7 +1325,7 @@ func (e *MapEditor) decodeSetFields(raw json.RawMessage) (recordFields, error) {
 		return recordFields{}, err
 	}
 	if len(a.Fields) == 0 {
-		return recordFields{}, fmt.Errorf("fields must name at least one field")
+		return recordFields{}, words.Refuse("editor.refusal.fields_must_name_least")
 	}
 	return e.objectValues(a.Kind, a.Index, a.Fields)
 }
@@ -1346,10 +1347,10 @@ func (e *MapEditor) decodeSetObject(raw json.RawMessage) (recordFields, error) {
 	if a.Cell != nil {
 		r, _ := e.recordOf(a.Kind, a.Index)
 		if !a.Kind.Editable() || !r.Spatial {
-			return o, fmt.Errorf("a %s does not move", a.Kind)
+			return o, words.Refuse("editor.refusal.does_move", a.Kind)
 		}
 		if len(a.Cell) != 2 {
-			return o, fmt.Errorf("cell is two integers x,y")
+			return o, words.Refuse("editor.refusal.cell_is_two_integers")
 		}
 		c, err := e.cellOn(a.Cell[0], a.Cell[1])
 		if err != nil {
@@ -1358,7 +1359,7 @@ func (e *MapEditor) decodeSetObject(raw json.RawMessage) (recordFields, error) {
 		o.Move = &c
 	}
 	if len(o.Values) == 0 && o.Move == nil {
-		return o, fmt.Errorf("set_object needs fields or a cell")
+		return o, words.Refuse("editor.refusal.set_object_needs_fields")
 	}
 	return o, nil
 }
@@ -1379,7 +1380,7 @@ func (e *MapEditor) recordAtOf(name string, raw json.RawMessage) (recordAt, erro
 		return recordAt{}, err
 	}
 	if !r.Spatial || name == "clone_record" && !a.Kind.Editable() {
-		return recordAt{}, fmt.Errorf("a %s record does not stand on the map here", a.Kind)
+		return recordAt{}, words.Refuse("editor.refusal.record_does_stand_map", a.Kind)
 	}
 	c, err := e.cellOn(a.X, a.Y)
 	return recordAt{Ref: RecordRef{Kind: a.Kind, Index: a.Index}, Cell: c}, err
@@ -1410,7 +1411,7 @@ func (e *MapEditor) decodeDropCell(raw json.RawMessage) (image.Point, error) {
 		return image.Point{}, err
 	}
 	if _, ok := e.dropZones(); ok {
-		return image.Point{}, fmt.Errorf("this map keeps drop zones, each a drop action of its script: use add_drop_zone, move_drop_zone or delete_drop_zone")
+		return image.Point{}, words.Refuse("editor.refusal.map_keeps_drop_zones")
 	}
 	return e.cellOn(a.X, a.Y)
 }
@@ -1424,7 +1425,7 @@ func (e *MapEditor) decodeAddDropZone(raw json.RawMessage) (image.Point, error) 
 	if err == nil {
 		for _, d := range e.doc.Drops {
 			if d == c {
-				return c, fmt.Errorf("a drop zone already stands on %d,%d", c.X, c.Y)
+				return c, words.Refuse("editor.refusal.drop_zone_already_stands", c.X, c.Y)
 			}
 		}
 	}
@@ -1433,7 +1434,7 @@ func (e *MapEditor) decodeAddDropZone(raw json.RawMessage) (image.Point, error) 
 
 func (e *MapEditor) zoneOf(zone int) error {
 	if zone < 0 || zone >= len(e.doc.Drops) {
-		return fmt.Errorf("the map has no drop zone %d", zone)
+		return words.Refuse("editor.refusal.map_has_no_drop", zone)
 	}
 	return nil
 }
@@ -1517,12 +1518,12 @@ func (e *MapEditor) commandWizardRow(condition bool, a triggerRowArgs) (wizRow, 
 		}
 	}
 	if at < 0 {
-		return wizRow{}, fmt.Errorf("no ready item %q; trigger_items lists them", a.Item)
+		return wizRow{}, words.Refuse("editor.refusal.no_ready_item_trigger", a.Item)
 	}
 	it := items[at]
 	vals := e.wizardDefaults(condition, at)
 	if len(a.Params) > len(it.params) {
-		return wizRow{}, fmt.Errorf("item %q takes %d parameters", a.Item, len(it.params))
+		return wizRow{}, words.Refuse("editor.refusal.item_takes_parameters", a.Item, len(it.params))
 	}
 	for k, p := range a.Params {
 		var one int64
@@ -1531,7 +1532,7 @@ func (e *MapEditor) commandWizardRow(condition bool, a triggerRowArgs) (wizRow, 
 		if json.Unmarshal(p, &text) == nil {
 			v, err := e.wizardTextParam(it.params[k], text)
 			if err != nil {
-				return wizRow{}, fmt.Errorf("item %q parameter %d: %w", a.Item, k, err)
+				return wizRow{}, words.Refuse("editor.refusal.item_parameter", a.Item, k, err)
 			}
 			vals[k+1] = v
 			continue
@@ -1541,7 +1542,7 @@ func (e *MapEditor) commandWizardRow(condition bool, a triggerRowArgs) (wizRow, 
 			continue
 		}
 		if json.Unmarshal(p, &many) != nil || len(many) == 0 {
-			return wizRow{}, fmt.Errorf("item %q parameter %d is an integer, a list of integers or a text", a.Item, k)
+			return wizRow{}, words.Refuse("editor.refusal.item_parameter_integer_list", a.Item, k)
 		}
 		parts := make([]string, len(many))
 		for i, v := range many {
@@ -1551,7 +1552,7 @@ func (e *MapEditor) commandWizardRow(condition bool, a triggerRowArgs) (wizRow, 
 	}
 	if a.Comparison != nil {
 		if !condition || !it.chooseCmp {
-			return wizRow{}, fmt.Errorf("item %q has a fixed comparison", a.Item)
+			return wizRow{}, words.Refuse("editor.refusal.item_has_fixed_comparison", a.Item)
 		}
 		vals[len(it.params)+1] = strconv.Itoa(*a.Comparison)
 	}
@@ -1561,7 +1562,7 @@ func (e *MapEditor) commandWizardRow(condition bool, a triggerRowArgs) (wizRow, 
 		}
 		v, err := strconv.ParseInt(strings.TrimSpace(vals[k+1]), 10, 64)
 		if err != nil || !e.wizardTargetAllowed(p, v) {
-			return wizRow{}, fmt.Errorf("item %q parameter %d names %s %s, which the map does not hold; trigger_items lists the choices", a.Item, k, wizParamNames[p.kind], vals[k+1])
+			return wizRow{}, words.Refuse("editor.refusal.item_parameter_names_which", a.Item, k, wizParamNames[p.kind], vals[k+1])
 		}
 	}
 	return wizRow{condition: condition, item: at, origItem: -2, vals: vals}, nil
@@ -1585,7 +1586,7 @@ func (e *MapEditor) decodeWriteTrigger(raw json.RawMessage) (triggerWrite, error
 	if a.Index != nil {
 		t.Index = *a.Index
 		if t.Index < -1 || t.Index >= len(e.doc.Script.Triggers) {
-			return triggerWrite{trigger: t}, fmt.Errorf("the map has no trigger %d", t.Index)
+			return triggerWrite{trigger: t}, words.Refuse("editor.refusal.map_has_no_trigger", t.Index)
 		}
 	}
 	if a.Once != nil && !*a.Once {
@@ -1601,9 +1602,9 @@ func (e *MapEditor) decodeWriteTrigger(raw json.RawMessage) (triggerWrite, error
 			if r.Parts != nil {
 				switch {
 				case list.condition || !writeTriggerDialogue:
-					return triggerWrite{trigger: t}, fmt.Errorf("parts go on an action row whose item shows a message page")
+					return triggerWrite{trigger: t}, words.Refuse("editor.refusal.parts_go_action_row")
 				case dialogue >= 0:
-					return triggerWrite{trigger: t}, fmt.Errorf("one action row of a call takes parts")
+					return triggerWrite{trigger: t}, words.Refuse("editor.refusal.one_action_row_call")
 				}
 				dialogue = k
 			}
@@ -1614,17 +1615,17 @@ func (e *MapEditor) decodeWriteTrigger(raw json.RawMessage) (triggerWrite, error
 			if dialogue == k && !list.condition {
 				shows = slices.IndexFunc(e.wizItems(false)[row.item].params, func(p wizParam) bool { return p.kind == wpMessage })
 				if shows < 0 {
-					return triggerWrite{trigger: t}, fmt.Errorf("item %q shows no message page; parts go on an action whose item does", r.Item)
+					return triggerWrite{trigger: t}, words.Refuse("editor.refusal.item_shows_no_message", r.Item)
 				}
 				if shows < len(r.Params) {
-					return triggerWrite{trigger: t}, fmt.Errorf("item %q: with parts the message parameter is left out", r.Item)
+					return triggerWrite{trigger: t}, words.Refuse("editor.refusal.item_parts_message_parameter", r.Item)
 				}
 			}
 			rows = append(rows, row)
 		}
 	}
 	if len(a.Actions) == 0 {
-		return triggerWrite{trigger: t}, fmt.Errorf("a trigger needs at least one action")
+		return triggerWrite{trigger: t}, words.Refuse("editor.refusal.trigger_needs_least_one")
 	}
 	t, err = e.rowsPlan(t, rows)
 	if err != nil {
@@ -1653,21 +1654,21 @@ func (e *MapEditor) decodeMapField(raw json.RawMessage) (mapField, error) {
 		return a, err
 	}
 	if a.Scope != "metadata" && a.Scope != "pages" && a.Scope != "package" {
-		return a, fmt.Errorf("scope must be metadata, pages or package")
+		return a, words.Refuse("editor.refusal.scope_must_metadata_pages")
 	}
 	host, ok := e.workspace()
 	if !ok {
 		return a, errNoEditHost
 	}
 	if a.Scope == "package" && packageWindowOnly[a.Key] {
-		return a, fmt.Errorf("package field %q opens a folder or a mission, which W's route does: set_mod_field sets it", a.Key)
+		return a, words.Refuse("editor.refusal.package_field_opens_folder", a.Key)
 	}
 	for _, f := range host.WorkspaceFields(a.Scope) {
 		if f.Key == a.Key && !f.ReadOnly && !f.Action {
 			return a, nil
 		}
 	}
-	return a, fmt.Errorf("%s has no field %q", a.Scope, a.Key)
+	return a, words.Refuse("editor.refusal.scope_has_no_field", a.Scope, a.Key)
 }
 
 // packageWindowOnly are the mod package fields set_map_field leaves to W's
@@ -1688,7 +1689,7 @@ func (e *MapEditor) decodeResizeMap(raw json.RawMessage) (MapResize, error) {
 	at := 0
 	if a.Anchor != "" {
 		if at = slices.Index(resizeAnchors, a.Anchor); at < 0 {
-			return MapResize{}, fmt.Errorf("anchor must be one of %s", strings.Join(resizeAnchors, ", "))
+			return MapResize{}, words.Refuse("editor.refusal.anchor_must_one", strings.Join(resizeAnchors, ", "))
 		}
 	}
 	if _, ok := e.wholeMapHost(); !ok {
@@ -1706,10 +1707,10 @@ func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {
 		return wholeMap{}, err
 	}
 	if a.Plane != "terrain" && a.Plane != "heights" {
-		return wholeMap{}, fmt.Errorf("plane must be terrain or heights")
+		return wholeMap{}, words.Refuse("editor.refusal.plane_must_terrain_heights")
 	}
 	if a.Seed < 0 || a.Seed > 1<<32-1 {
-		return wholeMap{}, fmt.Errorf("seed must be 0..4294967295")
+		return wholeMap{}, words.Refuse("editor.refusal.seed_must")
 	}
 	if _, ok := e.wholeMapHost(); !ok {
 		return wholeMap{}, errNoEditHost
@@ -1722,7 +1723,7 @@ func (e *MapEditor) decodeUndo(raw json.RawMessage) (struct{}, error) {
 		return struct{}{}, err
 	}
 	if !e.doc.Edits.CanUndo() {
-		return struct{}{}, fmt.Errorf("there is nothing to undo")
+		return struct{}{}, words.Refuse("editor.refusal.there_nothing_undo")
 	}
 	return struct{}{}, nil
 }
@@ -1732,7 +1733,7 @@ func (e *MapEditor) decodeRedo(raw json.RawMessage) (struct{}, error) {
 		return struct{}{}, err
 	}
 	if !e.doc.Edits.CanRedo() {
-		return struct{}{}, fmt.Errorf("there is nothing to redo")
+		return struct{}{}, words.Refuse("editor.refusal.there_nothing_redo")
 	}
 	return struct{}{}, nil
 }
@@ -1754,13 +1755,13 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 		return nil, busy
 	}
 	if c.window && e.doc != nil && e.doc.ReadOnly != "" {
-		return nil, fmt.Errorf("%s", e.doc.ReadOnly)
+		return nil, errors.New(e.doc.ReadOnly)
 	}
 	if !c.opens && !c.window && (!e.editable() || e.catalog) {
 		if e.doc != nil && e.doc.ReadOnly != "" {
-			return nil, fmt.Errorf("%s", e.doc.ReadOnly)
+			return nil, errors.New(e.doc.ReadOnly)
 		}
-		return nil, fmt.Errorf("no editable map is open")
+		return nil, words.Refuse("editor.refusal.no_editable_map_open")
 	}
 	before := e.doc
 	if c.opens {
@@ -1777,7 +1778,7 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 	if err != nil {
 		var bad argumentError
 		if !errors.As(err, &bad) {
-			e.message = err.Error()
+			e.message = e.refusalText(err)
 		}
 		return nil, errors.New(e.mcpDisplay(e.formQuestionText(err, c.name)))
 	}
@@ -1790,13 +1791,22 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 	return e.changeReport(before, ch, cells), nil
 }
 
+// refusalText is err in the editor's language: a word refusal read in the
+// editor's book, an argument refusal by the refusal it holds.
+func (e *MapEditor) refusalText(err error) string {
+	if bad, ok := err.(argumentError); ok {
+		err = bad.error
+	}
+	return words.Said(e.editorBook(), err)
+}
+
 // formQuestionText is err's text for an MCP call. The script form question
 // an edit met is named by its title, with the call that answers it as the
 // question's button does.
 func (e *MapEditor) formQuestionText(err error, command string) string {
 	var need *ScriptFormNeeded
 	if !errors.As(err, &need) {
-		return err.Error()
+		return e.refusalText(err)
 	}
 	if need.Fold {
 		return fmt.Sprintf("%s: %s; fold_script folds the script first, as %s does", e.plainWord("editor.scriptform.foldtitle"), e.mcpDisplay(need.Why), e.plainWord("editor.scriptform.foldgo"))
@@ -1830,7 +1840,7 @@ func commandTakes(args []commandArg, name string) bool {
 func takeVerbose(raw json.RawMessage) (json.RawMessage, bool, error) {
 	var top map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &top); err != nil || top == nil {
-		return raw, false, fmt.Errorf("arguments must be an object")
+		return raw, false, words.Refuse("editor.refusal.arguments_must_object")
 	}
 	given, ok := top["verbose"]
 	if !ok {
@@ -1838,7 +1848,7 @@ func takeVerbose(raw json.RawMessage) (json.RawMessage, bool, error) {
 	}
 	var verbose bool
 	if err := json.Unmarshal(given, &verbose); err != nil || string(given) == "null" {
-		return raw, false, fmt.Errorf("verbose is true or false")
+		return raw, false, words.Refuse("editor.refusal.verbose_true_false")
 	}
 	delete(top, "verbose")
 	out, err := json.Marshal(top)
