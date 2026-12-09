@@ -15,6 +15,7 @@ import (
 
 	"againrom/pkg/mod"
 	"againrom/pkg/render/textfit"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
 
@@ -227,7 +228,7 @@ func (s *mapInspectionEdits) pageReaders() func(name string) string {
 	byMessage := map[uint32][]string{}
 	if _, sc, err := wizardScript(s.model); err == nil {
 		for i, n := range sc.Actions {
-			if showsText(false, n.Opcode, n.Type, 0) {
+			if scriptprofile.ShowsText(false, n.Opcode, n.Type, 0) {
 				byMessage[n.Value[0]] = append(byMessage[n.Value[0]], fmt.Sprintf(x.word("editor.node.action"), i+1))
 			}
 		}

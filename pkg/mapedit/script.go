@@ -37,7 +37,7 @@ func scriptSection(name string, array int, texts []Field) *section {
 		fields:   func(*Editor, []byte) []Field { return nil },
 	}
 	if array < 2 {
-		sec.fields = func(e *Editor, rec []byte) []Field { return append(nodeFields(e.Profile(), rec), texts...) }
+		sec.fields = func(e *Editor, rec []byte) []Field { return append(nodeFields(e.Profile(), array == 1, rec), texts...) }
 	} else {
 		sec.fields = func(e *Editor, rec []byte) []Field { return triggerFields(e.Profile()) }
 	}
@@ -71,14 +71,25 @@ func scriptLayout(a int) func(*Editor, span) (arrayLayout, error) {
 	}
 }
 
+// nodeSlotTypes are the type codes of the slots of the node record rec in the
+// vocabulary of p: the one reading of what each slot holds.
+func nodeSlotTypes(p scriptprofile.Profile, condition bool, rec []byte) [10]uint32 {
+	var types [10]uint32
+	for i := range types {
+		types[i] = binary.LittleEndian.Uint32(rec[alm.ScriptNodeTypes+4*i:])
+	}
+	return scriptprofile.SlotTypes(p, condition, binary.LittleEndian.Uint32(rec[alm.ScriptNodeOpcode:]), types)
+}
+
 // nodeFields offers identity, parameter kinds and typed values. Unedited
 // bytes, including unknown parameter values and slot names, stay carried.
-func nodeFields(p scriptprofile.Profile, rec []byte) []Field {
+func nodeFields(p scriptprofile.Profile, condition bool, rec []byte) []Field {
+	types := nodeSlotTypes(p, condition, rec)
 	out := []Field{{Key: "name", Label: "Name", Offset: 0, Width: alm.ScriptLabelLen, Text: &alm.ScriptLabelText},
 		{Key: "opcode", Label: "Operation", Offset: alm.ScriptNodeOpcode, Width: 4, Min: 1, Max: math.MaxUint32},
 		{Key: "id", Label: "Node ID", Offset: alm.ScriptNodeID, Width: 4, Min: 1, Max: int64(p.MaxID)}}
 	for i := 0; i < alm.ScriptParams; i++ {
-		t := binary.LittleEndian.Uint32(rec[alm.ScriptNodeTypes+4*i:])
+		t := types[i]
 		out = append(out, Field{Key: fmt.Sprintf("type%d", i), Label: fmt.Sprintf("Par%d kind", i), Offset: alm.ScriptNodeTypes + 4*i, Width: 4, Min: 0, Max: 9})
 		f := Field{Key: fmt.Sprintf("value%d", i), Offset: alm.ScriptNodeValues + 4*i, Width: 4}
 		switch t {

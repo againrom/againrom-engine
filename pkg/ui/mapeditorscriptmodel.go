@@ -100,9 +100,9 @@ const (
 )
 
 // ScriptVariableParameter is a view kind, not an ALM type.
-const ScriptVariableParameter uint32 = 10
+const ScriptVariableParameter = scriptprofile.ParamVariable
 
-const ScriptMessageParameter uint32 = 11
+const ScriptMessageParameter = scriptprofile.ParamMessage
 
 const NewMessageChoice int64 = 1 << 32
 
@@ -110,11 +110,11 @@ const NewMessageChoice int64 = 1 << 32
 const NewGlobalChoice int64 = 1 << 33
 
 const (
-	ScriptSpellParameter uint32 = 12 + iota
-	ScriptEntrySpellParameter
-	ScriptAreaSpellParameter
-	ScriptPropertyParameter // the unit property action 34's selector names
-	ScriptGlobalParameter   // a global variable of the open mod
+	ScriptSpellParameter      = scriptprofile.ParamSpell
+	ScriptEntrySpellParameter = scriptprofile.ParamEntrySpell
+	ScriptAreaSpellParameter  = scriptprofile.ParamAreaSpell
+	ScriptPropertyParameter   = scriptprofile.ParamProperty // the unit property action 34's selector names
+	ScriptGlobalParameter     = scriptprofile.ParamGlobal   // a global variable of the open mod
 )
 
 // operations are the catalog's operations of a family.

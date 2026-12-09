@@ -60,7 +60,7 @@ type globalNode struct {
 }
 
 // globalNodes is every node of the script that names a global.
-func globalNodes(script alm.Script) []globalNode {
+func globalNodes(p scriptprofile.Profile, script alm.Script) []globalNode {
 	var out []globalNode
 	for _, side := range []struct {
 		condition bool
@@ -68,7 +68,7 @@ func globalNodes(script alm.Script) []globalNode {
 	}{{true, script.Conditions}, {false, script.Actions}} {
 		for i, n := range side.nodes {
 			if scriptprofile.AddressesGlobal(side.condition, n.Opcode) {
-				t := n.Type[0]
+				t := scriptprofile.SlotTypes(p, side.condition, n.Opcode, n.Type)[0]
 				plain := t == mapload.ScriptInt || t == mapload.ScriptConst || t == mapload.ScriptX || t == mapload.ScriptY
 				out = append(out, globalNode{Condition: side.condition, Index: i, ID: int32(n.Value[0]), Node: n.ID, Plain: plain, Slot: t})
 			}
@@ -81,8 +81,8 @@ func globalNodes(script alm.Script) []globalNode {
 // replies name, each place once per global, and the global nodes none of
 // them names. It is the one reader of what names a global: the map check,
 // the Globals page's users and renumber ask it (globalNodes).
-func scriptGlobalUses(script alm.Script, dialogues map[string][]byte) (uses []globalUse, loose []globalNode) {
-	nodes := globalNodes(script)
+func scriptGlobalUses(p scriptprofile.Profile, script alm.Script, dialogues map[string][]byte) (uses []globalUse, loose []globalNode) {
+	nodes := globalNodes(p, script)
 	if len(nodes) == 0 {
 		return nil, nil
 	}
@@ -176,7 +176,7 @@ func (c *mapCheck) globalUndeclared() []mapHit {
 	if g == nil || c.scriptErr != nil {
 		return nil
 	}
-	uses, loose := scriptGlobalUses(c.script, g.dialogues)
+	uses, loose := scriptGlobalUses(c.model.Profile(), c.script, g.dialogues)
 	var out []mapHit
 	for _, u := range uses {
 		switch {

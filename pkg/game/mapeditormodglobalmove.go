@@ -56,7 +56,7 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 			return move, nil, wordErr("editor.globals.err.unread", one.rel, one.err.Error())
 		}
 		var nodes []globalNode
-		for _, n := range globalNodes(one.script) {
+		for _, n := range globalNodes(one.model.Profile(), one.script) {
 			if !n.Plain {
 				key := "editor.globals.err.slotaction"
 				if n.Condition {

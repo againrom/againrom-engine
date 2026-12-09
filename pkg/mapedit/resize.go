@@ -371,11 +371,15 @@ func cellFields(e *Editor, k Kind, sec *section, rec []byte) []cellField {
 	}
 	var out []cellField
 	node := k == KindAction || k == KindCondition
+	var types [10]uint32
+	if node {
+		types = nodeSlotTypes(e.Profile(), k == KindCondition, rec)
+	}
 	for _, f := range sec.fields(e, rec) {
 		axis := -1
 		switch {
 		case node && f.Text == nil && f.Offset >= alm.ScriptNodeValues && f.Offset < alm.ScriptNodeTypes:
-			switch binary.LittleEndian.Uint32(rec[f.Offset-alm.ScriptNodeValues+alm.ScriptNodeTypes:]) {
+			switch types[(f.Offset-alm.ScriptNodeValues)/4] {
 			case paramX:
 				axis = 0
 			case paramY:

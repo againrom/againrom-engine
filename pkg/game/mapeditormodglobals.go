@@ -109,7 +109,7 @@ func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]st
 			continue
 		}
 		rel, script := one.rel, one.script
-		uses, loose := scriptGlobalUses(script, one.dialogues)
+		uses, loose := scriptGlobalUses(one.model.Profile(), script, one.dialogues)
 		for _, n := range loose {
 			key := "editor.globals.use.action"
 			if n.Condition {

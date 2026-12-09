@@ -184,37 +184,12 @@ func (s *mapInspectionEdits) copyTrigger(index int, from *triggerSource) (_ *ui.
 	return d, at, err
 }
 
-// kindRuleBody is the body of a parameter kinds rule: the kind of a parameter.
-type kindRuleBody struct {
-	parameterKind func(condition bool, opcode uint32, types [10]uint32, slot int) uint32
-}
-
-// kindRuleBodies is the body of each parameter kinds rule, by its value.
-var kindRuleBodies = [...]kindRuleBody{
-	scriptprofile.EventKinds: {
-		parameterKind: func(condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
-			if showsText(condition, opcode, types, slot) {
-				return ui.ScriptMessageParameter
-			}
-			if types[slot] >= ui.ScriptVariableParameter {
-				return 0
-			}
-			return types[slot]
-		},
-	},
-	scriptprofile.FirstKinds: {
-		// A parameter's kind is the type its node stores; the first game's
-		// message, spell and variable arms are not the second game's.
-		parameterKind: scriptParameterKind,
-	},
-}
-
 // copyMessagePage points a copied message action at a new page holding the
 // text of the page it names, staged with the change in progress. An action
 // that shows no message, or names a page the map does not have, stays as it
 // is. The page read is of texts' map, s's own or another open map's.
 func (s *mapInspectionEdits) copyMessagePage(texts *mapInspectionEdits, n *alm.ScriptNode) error {
-	if scriptParameterKind(false, n.Opcode, n.Type, 0) != ui.ScriptMessageParameter {
+	if s.model == nil || scriptKindIn(s.model.Profile(), false, n.Opcode, n.Type, 0) != ui.ScriptMessageParameter {
 		return nil
 	}
 	if s.stage == nil {
@@ -488,67 +463,15 @@ func scriptRegisterAllowed(sc alm.Script, limits scriptprofile.Profile, variable
 }
 
 func scriptVariable(n alm.ScriptNode) uint32 {
-	if p := scriptVariableSlot(n.Type); p >= 0 {
+	if p := scriptprofile.RegisterSlot(n.Type); p >= 0 {
 		return n.Value[p]
 	}
 	return 0
 }
 
-func scriptVariableSlot(types [10]uint32) int {
-	for p, tag := range types {
-		if tag == 1 || tag == 5 || tag == 6 || tag == 7 {
-			return p
-		}
-	}
-	return -1
-}
-
-// showsText is the first number of action 2, which names the text the action
-// shows: the first game's message page, the second game's event section
-// (R2-ENGINE-050).
-func showsText(condition bool, opcode uint32, types [10]uint32, slot int) bool {
-	return !condition && opcode == 2 && slot == 0 && types[slot] == mapload.ScriptInt
-}
-
 // scriptKindIn is the kind of a node parameter in the vocabulary of p.
 func scriptKindIn(p scriptprofile.Profile, condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
-	return kindRuleBodies[scriptprofile.VocabularyOf(p.Ops).Kinds].parameterKind(condition, opcode, types, slot)
-}
-
-func scriptParameterKind(condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
-	if slot == 0 && scriptprofile.AddressesGlobal(condition, opcode) {
-		return ui.ScriptGlobalParameter
-	}
-	if showsText(condition, opcode, types, slot) {
-		return ui.ScriptMessageParameter
-	}
-	if !condition && (types[slot] == 1 || types[slot] == 7) {
-		argument := 0
-		for _, tag := range types[:slot] {
-			switch tag {
-			case 2, 3, 4, 8, 9:
-			default:
-				argument++
-			}
-		}
-		switch {
-		case opcode == 21 && argument == 4, opcode == 24 && argument == 2, opcode == 30 && argument == 0:
-			return ui.ScriptSpellParameter
-		case opcode == 25 && argument == 0:
-			return ui.ScriptEntrySpellParameter
-		case opcode == 29 && argument == 2:
-			return ui.ScriptAreaSpellParameter
-		case opcode == 34 && argument == 0:
-			return ui.ScriptPropertyParameter
-		}
-	}
-	if scriptAddressesVariable(condition, opcode) && scriptVariableSlot(types) == slot {
-		return ui.ScriptVariableParameter
-	}
-	if types[slot] >= ui.ScriptVariableParameter && types[slot] <= ui.ScriptGlobalParameter {
-		return 0
-	}
-	return types[slot]
+	return scriptprofile.SlotKind(p, condition, opcode, types, slot)
 }
 
 // scriptCoordinateAllowed holds a node parameter to the map: a coordinate to

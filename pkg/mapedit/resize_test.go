@@ -73,6 +73,18 @@ func resizeFixture(t *testing.T, f alm.Format) *mapedit.Editor {
 	if _, err := e.AddDropZone(24, 20); err != nil {
 		t.Fatal(err)
 	}
+	if f == alm.SecondFormat {
+		// A condition that stores no slot types, on the profile that reads an
+		// untyped slot as a plain number: its row reads the two slots as the
+		// cell the terrain check names.
+		check, err := mapedit.NewScriptNode("Untyped cell", 14, 900, mapedit.ScriptParam{Value: 5}, mapedit.ScriptParam{Value: 6})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.Place(mapedit.KindCondition, check); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return e
 }
 
@@ -107,6 +119,9 @@ func resizeCells(t *testing.T, e *mapedit.Editor) map[string][2]int64 {
 	field("drop.y", mapedit.KindAction, drop, "value1")
 	if e.Format() == alm.SecondFormat {
 		pos("music", mapedit.KindMusicArea)
+		untyped := e.Count(mapedit.KindCondition) - 1
+		field("untyped.x", mapedit.KindCondition, untyped, "value0")
+		field("untyped.y", mapedit.KindCondition, untyped, "value1")
 	}
 	return out
 }

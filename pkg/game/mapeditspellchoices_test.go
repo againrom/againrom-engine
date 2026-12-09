@@ -10,9 +10,15 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/mapload"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
+
+// scriptParameterKind is the kind of a first-game node parameter.
+func scriptParameterKind(condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
+	return scriptKindIn(scriptprofile.For(scriptprofile.OpsFirst, false), condition, opcode, types, slot)
+}
 
 var spellChoiceArms = []struct {
 	opcode uint32

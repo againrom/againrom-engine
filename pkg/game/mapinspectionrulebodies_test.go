@@ -16,10 +16,6 @@ import (
 func TestVocabularyRulesReachTheirBodies(t *testing.T) {
 	for _, ops := range []scriptprofile.Ops{scriptprofile.OpsFirst, scriptprofile.OpsSecond} {
 		v := scriptprofile.VocabularyOf(ops)
-		kind := kindRuleBodies[v.Kinds]
-		if kind.parameterKind == nil {
-			t.Errorf("ops %d: kind rule %d has no body", ops, v.Kinds)
-		}
 		if operationNameBodies[v.Naming] == nil {
 			t.Errorf("ops %d: naming rule %d has no body", ops, v.Naming)
 		}
