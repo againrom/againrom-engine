@@ -178,7 +178,27 @@ func StartMission(fsys entrySource, n int, t *mapload.Table, diff mapload.Diffic
 // decoded the bytes itself still reports the entry rather than a bare error.
 func StartMissionFrom(m *alm.Map, addr string, n int, t *mapload.Table, diff mapload.Difficulty,
 	party []mapload.PartyMember) (*Mission, error) {
-	return startMissionFromWith(m, addr, n, t, diff, party, nil)
+	placed, authored := placeParty(m, t, party, nil)
+	ms, err := startMissionFromWith(m, addr, n, t, diff, placed, nil)
+	if err != nil {
+		return nil, err
+	}
+	ms.authoredUnits = authored
+	return ms, nil
+}
+
+// placeParty withdraws each member's own placement; nil authored is m's own.
+func placeParty(m *alm.Map, t *mapload.Table, party []mapload.PartyMember,
+	authored []alm.Unit) ([]mapload.PartyMember, []alm.Unit) {
+	if m == nil {
+		return party, authored
+	}
+	if authored == nil {
+		authored = m.Units
+	}
+	placed := append([]mapload.PartyMember(nil), party...)
+	mapload.WithdrawPartyPlacements(m, t, placed)
+	return placed, authored
 }
 
 // startMissionFromWith places the party with draws; nil is the placement

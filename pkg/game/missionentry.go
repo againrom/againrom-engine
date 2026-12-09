@@ -536,9 +536,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		for i, member := range r.party {
 			entryParty[i] = entryMember(member, table)
 		}
-		// One person is one body: a party member's own placement leaves the
-		// map, and its unit number follows him.
-		mapload.WithdrawPartyPlacements(mv.Map, table, entryParty)
+		entryParty, authored = placeParty(mv.Map, table, entryParty, authored)
 	}
 	var draws *sim.Draws
 	if r.fresh() {
