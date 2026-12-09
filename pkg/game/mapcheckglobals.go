@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
@@ -44,30 +45,50 @@ type globalUse struct {
 	Reply   int
 }
 
-// globalNode is a global node no trigger and no reply names.
+// globalNode is a node that names a global by its first slot; Plain when
+// that slot is a plain number, which the runtime reads as the id (a slot of
+// another kind is bound as a reference first).
 type globalNode struct {
 	Condition bool
 	Index     int
 	ID        int32
+	Node      uint32
+	Plain     bool
+}
+
+// globalNodes is every node of the script that names a global.
+func globalNodes(script alm.Script) []globalNode {
+	var out []globalNode
+	for _, side := range []struct {
+		condition bool
+		nodes     []alm.ScriptNode
+	}{{true, script.Conditions}, {false, script.Actions}} {
+		for i, n := range side.nodes {
+			if scriptprofile.AddressesGlobal(side.condition, n.Opcode) {
+				plain := n.Type[0] == mapload.ScriptInt || n.Type[0] == mapload.ScriptConst
+				out = append(out, globalNode{Condition: side.condition, Index: i, ID: int32(n.Value[0]), Node: n.ID, Plain: plain})
+			}
+		}
+	}
+	return out
 }
 
 // scriptGlobalUses is every global the script's triggers and the dialogues'
 // replies name, each place once per global, and the global nodes none of
-// them names. It is the one reader of what names a global: the map check
-// and the Globals page's users ask it.
+// them names. It is the one reader of what names a global: the map check,
+// the Globals page's users and renumber ask it (globalNodes).
 func scriptGlobalUses(script alm.Script, dialogues map[string][]byte) (uses []globalUse, loose []globalNode) {
-	table := func(condition bool, nodes []alm.ScriptNode) map[uint32]int32 {
-		out := map[uint32]int32{}
-		for _, n := range nodes {
-			if scriptprofile.AddressesGlobal(condition, n.Opcode) {
-				out[n.ID] = int32(n.Value[0])
-			}
-		}
-		return out
-	}
-	checks, actions := table(true, script.Conditions), table(false, script.Actions)
-	if len(checks) == 0 && len(actions) == 0 {
+	nodes := globalNodes(script)
+	if len(nodes) == 0 {
 		return nil, nil
+	}
+	checks, actions := map[uint32]int32{}, map[uint32]int32{}
+	for _, n := range nodes {
+		if n.Condition {
+			checks[n.Node] = n.ID
+		} else {
+			actions[n.Node] = n.ID
+		}
 	}
 	type nodeKey struct {
 		condition bool
@@ -135,15 +156,9 @@ func scriptGlobalUses(script alm.Script, dialogues map[string][]byte) (uses []gl
 			}
 		}
 	}
-	for _, side := range []struct {
-		condition bool
-		nodes     []alm.ScriptNode
-		table     map[uint32]int32
-	}{{true, script.Conditions, checks}, {false, script.Actions, actions}} {
-		for i, n := range side.nodes {
-			if id, ok := side.table[n.ID]; ok && !named[nodeKey{side.condition, n.ID}] {
-				loose = append(loose, globalNode{side.condition, i, id})
-			}
+	for _, n := range nodes {
+		if !named[nodeKey{n.Condition, n.Node}] {
+			loose = append(loose, n)
 		}
 	}
 	return uses, loose

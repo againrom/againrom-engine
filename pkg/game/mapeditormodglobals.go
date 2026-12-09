@@ -23,15 +23,23 @@ var globalsRows = pageRows{kinds: []pageKind{placedKind("global", func(d mod.Dat
 // globalLabel names a global where the page shows it.
 func globalLabel(g mod.Global) string { return g.Name }
 
-// globalUsers is where the open project names each global id: the open
-// map as the editor holds it, every other map of the mod as its file or
-// draft holds it, the dialogues beside each and the offer rows. A place is
-// named once per id. A map or dialogue the game cannot read names nothing.
-func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]string {
-	out := map[int32][]string{}
+// modMapScript is one map file of the open mod as the global walk reads
+// it; err when the map or its script cannot be read.
+type modMapScript struct {
+	rel       string
+	open      bool
+	model     *mapedit.Editor
+	script    alm.Script
+	dialogues map[string][]byte
+	err       error
+}
+
+// modMapScripts is every map file of the open mod in the project of w: the
+// open map as the editor holds it, every other as its file or draft holds it.
+func (s *mapInspectionEdits) modMapScripts(w *editorWorkspaceState) []modMapScript {
 	x := s.inspector
 	if x.mod == nil || w == nil || w.Project == nil {
-		return out
+		return nil
 	}
 	d := w.Project
 	view := projectView(x.mod.files, d.Files)
@@ -42,40 +50,23 @@ func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]st
 		b, _ := modDataFile(x.mod.dir, rel)
 		return b
 	}
+	var out []modMapScript
 	list, _ := s.mapList(d)
 	own := namefold.ModTree(s.ownMap())
 	for _, e := range list {
 		for _, rel := range e.Files {
-			var script alm.Script
-			var dialogues map[string][]byte
-			if s.model != nil && own != "" && namefold.ModTree(rel) == own {
-				m, err := s.model.Map()
-				if err != nil {
-					continue
-				}
-				if script, err = m.Script(); err != nil {
-					continue
-				}
-				dialogues = map[string][]byte{}
+			one := modMapScript{rel: rel, model: s.model, open: s.model != nil && own != "" && namefold.ModTree(rel) == own}
+			if one.open {
+				one.dialogues = map[string][]byte{}
 				for name, b := range w.dialogueFiles() {
-					dialogues[name+".toml"] = b
+					one.dialogues[name+".toml"] = b
 				}
 			} else {
 				b := read(rel)
 				if len(b) == 0 {
 					continue
 				}
-				model, err := mapedit.New(b)
-				if err != nil {
-					continue
-				}
-				m, err := model.Map()
-				if err != nil {
-					continue
-				}
-				if script, err = m.Script(); err != nil {
-					continue
-				}
+				one.model, one.err = mapedit.New(b)
 				prefix := namefold.ModTree(mod.MissionPlace{Map: rel}.Dialogs()) + "/"
 				var entries []string
 				spelled := map[string]string{}
@@ -85,31 +76,58 @@ func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]st
 						spelled[e] = name
 					}
 				}
-				dialogues = mod.DialogueFiles(entries, mod.MaxFileBytes, func(e string) ([]byte, bool) {
+				one.dialogues = mod.DialogueFiles(entries, mod.MaxFileBytes, func(e string) ([]byte, bool) {
 					b := read(spelled[e])
 					return b, len(b) > 0
 				})
 			}
-			uses, loose := scriptGlobalUses(script, dialogues)
-			for _, n := range loose {
-				key := "editor.globals.use.action"
-				if n.Condition {
-					key = "editor.globals.use.condition"
-				}
-				if place := fmt.Sprintf(x.word(key), rel, n.Index); !slices.Contains(out[n.ID], place) {
-					out[n.ID] = append(out[n.ID], place)
+			if one.err == nil {
+				var m *alm.Map
+				if m, one.err = one.model.Map(); one.err == nil {
+					one.script, one.err = m.Script()
 				}
 			}
-			for _, u := range uses {
-				var place string
-				if u.Trigger >= 0 {
-					place = fmt.Sprintf(x.word("editor.globals.use.trigger"), rel, script.Triggers[u.Trigger].Name)
-				} else {
-					place = fmt.Sprintf(x.word("editor.globals.use.reply"), rel, u.File, u.Node, u.Reply)
-				}
-				if !slices.Contains(out[u.ID], place) {
-					out[u.ID] = append(out[u.ID], place)
-				}
+			out = append(out, one)
+		}
+	}
+	return out
+}
+
+// globalUsers is where the open project names each global id: the maps of
+// the mod (modMapScripts), the dialogues beside each and the offer rows. A
+// place is named once per id. A map or dialogue the game cannot read names
+// nothing.
+func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]string {
+	out := map[int32][]string{}
+	x := s.inspector
+	if x.mod == nil || w == nil || w.Project == nil {
+		return out
+	}
+	d := w.Project
+	for _, one := range s.modMapScripts(w) {
+		if one.err != nil {
+			continue
+		}
+		rel, script := one.rel, one.script
+		uses, loose := scriptGlobalUses(script, one.dialogues)
+		for _, n := range loose {
+			key := "editor.globals.use.action"
+			if n.Condition {
+				key = "editor.globals.use.condition"
+			}
+			if place := fmt.Sprintf(x.word(key), rel, n.Index); !slices.Contains(out[n.ID], place) {
+				out[n.ID] = append(out[n.ID], place)
+			}
+		}
+		for _, u := range uses {
+			var place string
+			if u.Trigger >= 0 {
+				place = fmt.Sprintf(x.word("editor.globals.use.trigger"), rel, script.Triggers[u.Trigger].Name)
+			} else {
+				place = fmt.Sprintf(x.word("editor.globals.use.reply"), rel, u.File, u.Node, u.Reply)
+			}
+			if !slices.Contains(out[u.ID], place) {
+				out[u.ID] = append(out[u.ID], place)
 			}
 		}
 	}

@@ -764,7 +764,7 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages", "global", "globalcmp", "globalvalue"}, field) {
 		return gone
 	}
-	next, err := s.editHandout(r, field, value)
+	next, err := s.editHandout(w, r, field, value)
 	if err != nil {
 		return err
 	}

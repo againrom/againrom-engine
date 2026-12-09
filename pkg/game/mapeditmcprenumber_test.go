@@ -10,7 +10,7 @@ import (
 // renumber moves a guest mission to a new number through the Missions
 // page's number field: the row and the graph read the new number, as one
 // undo step. A number another mission holds is refused and changes nothing,
-// as is a global.
+// as is a global the mod does not declare.
 func TestRenumberMovesAMissionAndRefusesATakenNumber(t *testing.T) {
 	_, e, s, _ := graphEditFixture(t, "")
 	tool, must := editorMCP(t, e)

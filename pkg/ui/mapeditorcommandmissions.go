@@ -48,8 +48,9 @@ func modMissionCommands() []editorCommand {
 			[]commandArg{mission, opt("number", intArg("The number it runs as or replaces")), opt("step", textArg("Row order on the Missions page", "up", "down")),
 				opt("place", textArg("Graph place: a mission number it then follows, a place choice of mod_fields campaign.N's place field, or a hand-out row's pick"))},
 			(*MapEditor).decodeMoveMission, (*MapEditor).commandMoveMission),
-		windowCommand("renumber", "Give a mission of the open mod a new number as one edit, through the Missions page's number field of its row, as move_mission number does: a guest or added mission moves its chain and hand-outs with it and the graph shows it at the new number. A number the page refuses (one another mission holds) is refused in its words and nothing changes. kind global is refused: no window route renumbers a global (the maps of the mod name it by number)",
-			[]commandArg{req("kind", textArg("What is renumbered", "mission", "global")), req("from", intArg("The number it has, as mod_missions lists it")), req("to", intArg("The number it takes"))},
+		windowCommand("renumber", "Give a mission or a global of the open mod a new number as one edit. kind mission writes the Missions page's number field of its row, as move_mission number does: a guest or added mission moves its chain and hand-outs with it and the graph shows it at the new number. kind global moves the Globals page's row (name, start value and notes stay), every script node of every map of the mod that names the global (checks and actions) and every hand-out row whose condition names it, as one undo step; the open map's nodes change in the editor and the other maps of the mod as drafts the next Save writes. A number another global holds or a map names is refused naming it, a number outside the globals' range is refused with the range, a node whose first slot is not a plain number refuses the call naming its map and node, and a map open in another tab that names the global refuses the call. dry (global only) lists the page row, each map with its node count and the hand-outs, and changes nothing",
+			[]commandArg{req("kind", textArg("What is renumbered", "mission", "global")), req("from", intArg("The number it has, as mod_missions or the Globals page lists it")), req("to", intArg("The number it takes")),
+				opt("dry", boolArg("kind global: list what would move and change nothing"))},
 			(*MapEditor).decodeRenumber, (*MapEditor).commandRenumber),
 		windowCommand("remove_mission", "Remove one mission row of the open mod as the Missions page's Remove does with the row chosen; its map stays in the mod as a draft. A question the page asks first (reconnect its successors) comes back as asks and nothing changes; the same call with confirmed answers it. confirmed with no question pending for this mission is refused",
 			[]commandArg{mission, opt("confirmed", boolArg("Answer the question asks named for this mission"))},
@@ -310,6 +311,7 @@ func (e *MapEditor) modMissionNumber(mission string) (int, error) {
 type renumbering struct {
 	Kind     string
 	From, To int
+	Dry      bool
 }
 
 func (e *MapEditor) decodeRenumber(raw json.RawMessage) (renumbering, error) {
@@ -317,11 +319,11 @@ func (e *MapEditor) decodeRenumber(raw json.RawMessage) (renumbering, error) {
 	switch {
 	case err != nil:
 		return a, err
-	case a.Kind == "global":
-		return a, errors.New("renumber kind global is not built: no window route renumbers a global, and the maps of the mod name a global by its number in their script nodes")
-	case a.Kind != "mission":
+	case a.Kind != "mission" && a.Kind != "global":
 		return a, errors.New("kind is mission or global")
-	case a.From <= 0 || a.To <= 0:
+	case a.Kind == "mission" && a.Dry:
+		return a, errors.New("dry lists what renumber kind global moves; kind mission has no dry call")
+	case a.Kind == "mission" && (a.From <= 0 || a.To <= 0):
 		return a, errors.New("from and to are mission numbers, 1..65535")
 	case a.From == a.To:
 		return a, errors.New("from and to are the same number")
@@ -329,9 +331,32 @@ func (e *MapEditor) decodeRenumber(raw json.RawMessage) (renumbering, error) {
 	return a, nil
 }
 
+// ModGlobalRenumber is the optional host seam of renumber kind global.
+type ModGlobalRenumber interface {
+	RenumberModGlobal(from, to int, dry bool) (GlobalMove, *InspectionDocument, error)
+}
+
+// GlobalMove is what renumber kind global moves: the global's name, the
+// maps whose nodes name it and the hand-outs whose condition names it.
+type GlobalMove struct {
+	Name   string
+	Maps   []GlobalMoveMap
+	Offers []string
+}
+
+// GlobalMoveMap is one map file of a GlobalMove.
+type GlobalMoveMap struct {
+	Map   string
+	Nodes int
+	Open  bool
+}
+
 // commandRenumber writes the number field of the mission row numbered from,
 // as move_mission number does; a number held by two rows names both.
 func (e *MapEditor) commandRenumber(a renumbering) (editorChange, error) {
+	if a.Kind == "global" {
+		return e.renumberGlobal(a)
+	}
 	host, ok := Seam[ModMissionPlacer](e.modEdits())
 	if !ok {
 		return editorChange{}, errNoEditHost
@@ -357,6 +382,35 @@ func (e *MapEditor) commandRenumber(a renumbering) (editorChange, error) {
 		ch.detail = map[string]any{}
 	}
 	ch.detail["mission"], ch.detail["from"], ch.detail["to"] = keys[0], a.From, a.To
+	return ch, nil
+}
+
+// renumberGlobal is the host's global move behind the mission edits' gate.
+func (e *MapEditor) renumberGlobal(a renumbering) (editorChange, error) {
+	var move GlobalMove
+	ch, err := e.modMissionEdit(func(host ModMissionPlacer) (*InspectionDocument, error) {
+		r, ok := Seam[ModGlobalRenumber](host)
+		if !ok {
+			return nil, errNoEditHost
+		}
+		var next *InspectionDocument
+		var err error
+		move, next, err = r.RenumberModGlobal(a.From, a.To, a.Dry)
+		return next, err
+	}, "")
+	if err != nil {
+		return ch, err
+	}
+	maps := make([]map[string]any, 0, len(move.Maps))
+	for _, m := range move.Maps {
+		maps = append(maps, map[string]any{"map": m.Map, "nodes": m.Nodes, "open": m.Open})
+	}
+	offers := make([]string, 0, len(move.Offers))
+	for _, o := range move.Offers {
+		offers = append(offers, e.mcpDisplay(o))
+	}
+	ch.detail = map[string]any{"kind": "global", "from": a.From, "to": a.To, "dry": a.Dry,
+		"row": map[string]any{"name": e.mcpDisplay(move.Name), "id": a.From}, "maps": maps, "offers": offers}
 	return ch, nil
 }
 

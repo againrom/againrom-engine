@@ -235,15 +235,15 @@ func (s *mapInspectionEdits) offerGlobalFields(prefix string, r town.OfferRow) [
 }
 
 // editOfferGlobal is row r with field key of its global condition set to
-// value: global picks a declared global of the open mod or none, globalcmp
-// a comparison code and globalvalue the value.
-func (s *mapInspectionEdits) editOfferGlobal(r town.OfferRow, key, value string) (town.OfferRow, error) {
+// value: global picks a global the open mod declares in w or none,
+// globalcmp a comparison code and globalvalue the value.
+func (s *mapInspectionEdits) editOfferGlobal(w *editorWorkspaceState, r town.OfferRow, key, value string) (town.OfferRow, error) {
 	x := s.inspector
 	n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 32)
 	switch {
 	case key == "global" && err == nil && n == 0:
 		r.Global = town.OfferGlobal{}
-	case key == "global" && err == nil && x.mod != nil && slices.ContainsFunc(x.modGlobalList(s.workspace), func(g mod.Global) bool { return int64(g.ID) == n }):
+	case key == "global" && err == nil && x.mod != nil && slices.ContainsFunc(x.modGlobalList(w), func(g mod.Global) bool { return int64(g.ID) == n }):
 		r.Global.Mod, r.Global.ID = x.mod.id, int32(n)
 	case key == "global" || !r.Global.Set():
 		return r, errors.New(x.word("editor.handout.global.err"))
@@ -389,7 +389,7 @@ func (s *mapInspectionEdits) editHandoutPick(w *editorWorkspaceState, pick, key,
 			return pick, errors.New(s.inspector.word("editor.handout.gone"))
 		}
 		before = r
-		next, err = s.editHandout(r, key, value)
+		next, err = s.editHandout(w, r, key, value)
 	}
 	if err != nil {
 		return pick, err
@@ -474,14 +474,14 @@ func (s *mapInspectionEdits) newHandout(rows []town.OfferRow, chapter int, key, 
 	return r, nil
 }
 
-// editHandout is row r with field key set to value.
-func (s *mapInspectionEdits) editHandout(r town.OfferRow, key, value string) (town.OfferRow, error) {
+// editHandout is row r of the draft w with field key set to value.
+func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRow, key, value string) (town.OfferRow, error) {
 	r.Stages, r.Won = slices.Clone(r.Stages), slices.Clone(r.Won)
 	switch key {
 	case "off", "remove":
 		return r, nil
 	case "global", "globalcmp", "globalvalue":
-		return s.editOfferGlobal(r, key, value)
+		return s.editOfferGlobal(w, r, key, value)
 	case "building":
 		i, err := s.number(key, value)
 		buildings := s.inspector.editorTables().handoutBuildings

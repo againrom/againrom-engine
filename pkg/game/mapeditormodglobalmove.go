@@ -1,0 +1,155 @@
+package game
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"againrom/pkg/mapedit"
+	"againrom/pkg/mod"
+	"againrom/pkg/town"
+	"againrom/pkg/ui"
+)
+
+// globalMoveMap is a map file and its nodes that name the moved global.
+type globalMoveMap struct {
+	one   modMapScript
+	nodes []globalNode
+}
+
+// RenumberModGlobal moves global from to number to: the page row, every
+// map node naming it (the open map's in the editor, the others' drafts)
+// and every hand-out naming it, as one undo step; dry changes nothing.
+func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.GlobalMove, _ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
+	var move ui.GlobalMove
+	x := s.inspector
+	if err := s.prepareWorkspace(); err != nil {
+		return move, nil, err
+	}
+	if x.mod == nil || s.workspace.Project == nil {
+		return move, nil, errors.New(x.word("editor.graph.readonly"))
+	}
+	if err := s.modPageGate(); err != nil {
+		return move, nil, err
+	}
+	if to < mod.FirstGlobal || to > mod.LastGlobal {
+		return move, nil, wordErr("editor.globals.err.range", to, mod.FirstGlobal, mod.LastGlobal)
+	}
+	list := x.modGlobalList(s.workspace)
+	at := slices.IndexFunc(list, func(g mod.Global) bool { return int(g.ID) == from })
+	if at < 0 {
+		return move, nil, wordErr("editor.globals.err.none", from)
+	}
+	if i := slices.IndexFunc(list, func(g mod.Global) bool { return int(g.ID) == to }); i >= 0 {
+		return move, nil, wordErr("editor.globals.err.taken", to, list[i].Name)
+	}
+	if places := s.globalUsers(s.workspace)[int32(to)]; len(places) > 0 {
+		return move, nil, wordErr("editor.globals.err.takenmap", to, strings.Join(places, "; "))
+	}
+	move.Name = list[at].Name
+	var plans []globalMoveMap
+	for _, one := range s.modMapScripts(s.workspace) {
+		if one.err != nil {
+			return move, nil, wordErr("editor.globals.err.unread", one.rel, one.err.Error())
+		}
+		var nodes []globalNode
+		for _, n := range globalNodes(one.script) {
+			if !n.Plain {
+				key := "editor.globals.err.slotaction"
+				if n.Condition {
+					key = "editor.globals.err.slotcondition"
+				}
+				return move, nil, wordErr(key, one.rel, n.Index, n.Node)
+			}
+			if int(n.ID) == from {
+				nodes = append(nodes, n)
+			}
+		}
+		if len(nodes) == 0 {
+			continue
+		}
+		if t := s.openMapAt(one.rel); !one.open && t != nil && t != s {
+			return move, nil, wordErr("editor.globals.err.tab", one.rel, from)
+		}
+		plans = append(plans, globalMoveMap{one, nodes})
+		move.Maps = append(move.Maps, ui.GlobalMoveMap{Map: one.rel, Nodes: len(nodes), Open: one.open})
+	}
+	var offers []town.OfferKey
+	for _, r := range s.workspace.Project.Towns {
+		if g := r.Row.Global; g.Set() && !r.Off && (g.Mod == "" || g.Mod == x.mod.id) && int(g.ID) == from {
+			offers = append(offers, r.Key())
+			move.Offers = append(move.Offers, fmt.Sprintf(x.word("editor.globals.use.offer"), mod.TownsFile, r.Table, r.Key()))
+		}
+	}
+	if dry {
+		return move, nil, nil
+	}
+	saved := *s
+	saved.undoWorkspace = slices.Clone(s.undoWorkspace)
+	steps := len(s.undoWorkspace)
+	for _, p := range plans {
+		if p.one.open {
+			if _, err := s.change(func(m *mapedit.Editor) (bool, error) { return s.moveGlobalNodes(m, p.nodes, to) }); err != nil {
+				return move, nil, err
+			}
+		}
+	}
+	doc, err := s.editKind(func(k kindFiles) error {
+		err := s.editGlobals(k.w, func(d *mod.GlobalData) error {
+			i := slices.IndexFunc(d.Globals, func(g mod.Global) bool { return int(g.ID) == from })
+			if i < 0 {
+				return wordErr("editor.globals.err.none", from)
+			}
+			d.Globals[i].ID = int32(to)
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		for _, p := range plans {
+			if p.one.open {
+				continue
+			}
+			if _, err := s.moveGlobalNodes(p.one.model, p.nodes, to); err != nil {
+				return fmt.Errorf("%s: %w", p.one.rel, err)
+			}
+			k.w.Project.Files[p.one.rel] = p.one.model.Bytes()
+		}
+		for _, key := range offers {
+			if err := s.editOffer(k.w, key, "global", strconv.Itoa(to), errors.New(x.word("editor.handout.gone"))); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		*s = saved
+		return move, nil, err
+	}
+	if len(s.undoWorkspace) == steps+2 {
+		s.undoWorkspace = s.undoWorkspace[:steps+1]
+	}
+	return move, doc, nil
+}
+
+// moveGlobalNodes writes to into each node's first slot through the Script
+// panel's value field, as one edit of m.
+func (s *mapInspectionEdits) moveGlobalNodes(m *mapedit.Editor, nodes []globalNode, to int) (bool, error) {
+	mark, changed := m.Mark(), false
+	for _, n := range nodes {
+		kind, k := ui.KindAction, mapedit.KindAction
+		if n.Condition {
+			kind, k = ui.KindCondition, mapedit.KindCondition
+		}
+		c, err := s.setFieldOn(m, kind, k, n.Index, "value0", int64(to))
+		if err != nil {
+			return false, err
+		}
+		changed = changed || c
+	}
+	m.Squash(mark)
+	return changed, nil
+}

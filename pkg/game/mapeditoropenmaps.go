@@ -183,20 +183,14 @@ func (s *mapInspectionEdits) openModMap(index int, loose string) (*ui.Inspection
 	if rel == "" {
 		rel = d.Missions[index-1].Map
 	}
-	if x.mod != nil {
-		source := filepath.Join(x.mod.dir, filepath.FromSlash(rel))
-		for _, t := range s.openEdits() {
-			if t.model == nil || !sameSaveName(t.source, source) {
-				continue
-			}
-			if t != s {
-				return nil, &ui.MapOpen{Edits: t}
-			}
-			if loose != "" || index-1 == d.Selected {
-				return nil, nil
-			}
-			return s.activateWorkspaceMission(index, true)
+	if t := s.openMapAt(rel); t != nil {
+		if t != s {
+			return nil, &ui.MapOpen{Edits: t}
 		}
+		if loose != "" || index-1 == d.Selected {
+			return nil, nil
+		}
+		return s.activateWorkspaceMission(index, true)
 	}
 	next := &mapInspectionEdits{inspector: x, model: s.model, source: s.source, saved: s.saved, clock: s.clock, modDir: s.modDir,
 		workspace: s.workspace, savedWorkspace: s.savedWorkspace, workspaceImage: s.workspaceImage}
@@ -206,6 +200,22 @@ func (s *mapInspectionEdits) openModMap(index int, loose string) (*ui.Inspection
 		return nil, err
 	}
 	return doc, nil
+}
+
+// openMapAt is the edits of the open map that holds the open mod's map at
+// rel, nil for none.
+func (s *mapInspectionEdits) openMapAt(rel string) *mapInspectionEdits {
+	x := s.inspector
+	if x.mod == nil {
+		return nil
+	}
+	source := filepath.Join(x.mod.dir, filepath.FromSlash(rel))
+	for _, t := range s.openEdits() {
+		if t.model != nil && sameSaveName(t.source, source) {
+			return t
+		}
+	}
+	return nil
 }
 
 // Shown makes these edits the ones the window shows. open is the edits of
