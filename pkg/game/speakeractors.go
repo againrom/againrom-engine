@@ -85,7 +85,6 @@ func entitySpeakers(m *alm.Map, t *mapload.Table) []speakerActor {
 		return nil
 	}
 	out := make([]speakerActor, 0, len(m.Units))
-	companions := newTownInstall(t, data.BodyList{}, Campaign{}, nil).joins().byServerID()
 	for i, u := range m.Units {
 		r := mapload.Resolve(u, t)
 		if r.Arm == mapload.ArmUnits || !r.Found() {
@@ -101,9 +100,10 @@ func entitySpeakers(m *alm.Map, t *mapload.Table) []speakerActor {
 			fig:  figureID{Dir: dir, Face: face},
 			face: int32(face), typeID: d.TypeID,
 		}
-		if key, ok := data.HumanServerID(t.Humans.EntryParams(r.Index)); ok && r.Arm != mapload.ArmNPC {
-			if identity, companion := companions[key]; companion {
-				a.npc, a.hero = identity, true
+		if identity, companion := mapload.RegistryNPC(u, t); companion {
+			a.hero = true
+			if r.Arm != mapload.ArmNPC {
+				a.npc = int32(identity)
 			}
 		}
 		out = append(out, a)

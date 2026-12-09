@@ -11,13 +11,13 @@ import (
 // MapHandovers are the companion identities of the placements map m's script
 // hands to the player: an action node of instant 19 (a unit) or 22 (a group)
 // whose first player is the player's own slot, over a companion placement
-// (registryNPC; HERO-JOIN-120, HERO-JOIN-126). These are the companions the
+// (RegistryNPC; HERO-JOIN-120, HERO-JOIN-126). These are the companions the
 // map hands to the party, in placement order, each once. A map whose script
 // does not decode hands over nobody.
 func MapHandovers(m *alm.Map, t *Table) []int {
 	var out []int
 	for _, i := range handedPlacements(m, t) {
-		if id, _ := registryNPC(m.Units[i], t); !slices.Contains(out, id) {
+		if id, _ := RegistryNPC(m.Units[i], t); !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}
@@ -74,19 +74,20 @@ func handedPlacements(m *alm.Map, t *Table) []int {
 		if !units[uint32(u.UnitID)] && !groups[u.GroupID] {
 			continue
 		}
-		if _, ok := registryNPC(u, t); ok {
+		if _, ok := RegistryNPC(u, t); ok {
 			out = append(out, i)
 		}
 	}
 	return out
 }
 
-// registryNPC is the companion identity placement u places, by the game's
+// RegistryNPC is the companion identity placement u places, by the game's
 // unit rule: the npc arm with a Hero record (the first game), or a person
 // row whose server id a join row of the edition names (the second game's
-// identities 22 and 23, R2-ASSET-190). The handover reader and the
-// placement of a met character key a placement by it alike.
-func registryNPC(u alm.Unit, t *Table) (int, bool) {
+// identities 22 and 23, R2-ASSET-190). Only the server-id arm names
+// a person by id; a shared id names the edition's first row. The speaker
+// roster asks it too.
+func RegistryNPC(u alm.Unit, t *Table) (int, bool) {
 	switch r := Resolve(u, t); {
 	case r.Arm == ArmNPC:
 		return int(u.ClassSubID), t.npc().Hero(int32(u.ClassSubID))
@@ -110,7 +111,7 @@ func WithdrawPartyPlacements(m *alm.Map, t *Table, party []PartyMember) int {
 		return 0
 	}
 	return WithdrawUnits(m, func(u alm.Unit) bool {
-		npc, ok := registryNPC(u, t)
+		npc, ok := RegistryNPC(u, t)
 		k := slices.IndexFunc(party, func(p PartyMember) bool { return ok && p.CompanionID() == npc })
 		if k >= 0 && party[k].PlacedUnit == 0 {
 			party[k].PlacedUnit = u.UnitID
@@ -134,7 +135,7 @@ func metPlacements(m *alm.Map, t *Table, hero PartyMember, regen data.UnitDef, e
 	for i, u := range m.Units {
 		id := sim.EntityID(i)
 		tmpl, ok := roster[id]
-		npc, placed := registryNPC(u, t)
+		npc, placed := RegistryNPC(u, t)
 		k := slices.IndexFunc(t.Waiting, func(p PartyMember) bool { return p.Membership().Matches(CompanionMember, npc) })
 		if !ok || !placed || k < 0 || i >= len(ents) {
 			continue

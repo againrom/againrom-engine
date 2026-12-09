@@ -117,11 +117,11 @@ func (in townInstall) joins(handed ...base.PartyIdentity) joinCatalog {
 }
 
 // byServerID maps the server id of each Humans row a companion is built from
-// to the identity that companion carries.
+// to the identity that companion carries; the first row of a shared id.
 func (c joinCatalog) byServerID() map[int32]int32 {
 	out := map[int32]int32{}
 	for _, p := range c {
-		if p.ServerID != 0 {
+		if _, held := out[p.ServerID]; p.ServerID != 0 && !held {
 			out[p.ServerID] = int32(p.Identity)
 		}
 	}
