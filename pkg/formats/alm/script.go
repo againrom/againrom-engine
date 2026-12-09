@@ -164,9 +164,10 @@ func (s Script) Empty() bool {
 // beside the record, or a second record, is a *ScriptRecordError.
 func (m *Map) Script() (Script, error) {
 	var s Script
+	label := ScriptLabelText.In(m.text)
 	if m.Present(TypeScript) {
 		var err error
-		if s, err = m.Triggers.Decode(); err != nil {
+		if s, err = m.Triggers.Decode(label); err != nil {
 			return Script{}, err
 		}
 	}
@@ -179,7 +180,7 @@ func (m *Map) Script() (Script, error) {
 	if len(s.Triggers) != 0 {
 		return Script{}, recordRefusal(-1, -1, "type-7 trigger count", 0, int64(len(s.Triggers)))
 	}
-	rec, err := DecodeScriptRecord(m.scriptRecord)
+	rec, err := DecodeScriptRecord(m.scriptRecord, label)
 	if err != nil {
 		return Script{}, err
 	}
@@ -190,7 +191,7 @@ func (m *Map) Script() (Script, error) {
 // Decode decodes the payload t holds into its three arrays, on Script's
 // terms but without asking whether the map carried the record: an absent
 // record's zero Triggers does not tile and is an error here.
-func (t Triggers) Decode() (Script, error) {
+func (t Triggers) Decode(label TextField) (Script, error) {
 	// The first count word is EntryCount, which alm.go read off the payload's
 	// own +0x00; Body is everything after it, so a payload offset is a Body
 	// offset plus one count word.
@@ -199,15 +200,15 @@ func (t Triggers) Decode() (Script, error) {
 	if err != nil {
 		return Script{}, err
 	}
-	acts, _, err := readScriptNodes(b, f.Actions.First-CountWordSize, int64(f.Actions.N), "action")
+	acts, _, err := readScriptNodes(b, f.Actions.First-CountWordSize, int64(f.Actions.N), "action", label)
 	if err != nil {
 		return Script{}, err
 	}
-	conds, _, err := readScriptNodes(b, f.Conditions.First-CountWordSize, int64(f.Conditions.N), "condition")
+	conds, _, err := readScriptNodes(b, f.Conditions.First-CountWordSize, int64(f.Conditions.N), "condition", label)
 	if err != nil {
 		return Script{}, err
 	}
-	trgs, _, err := readScriptTriggers(b, f.Triggers.First-CountWordSize, int64(f.Triggers.N))
+	trgs, _, err := readScriptTriggers(b, f.Triggers.First-CountWordSize, int64(f.Triggers.N), label)
 	if err != nil {
 		return Script{}, err
 	}
@@ -319,7 +320,7 @@ func frameScript(first uint32, body []byte) (ScriptFrame, error) {
 // near the top of its width cannot wrap into a small plausible span that the
 // buffer then satisfies. That check is what turns a wrong count into a refusal
 // here rather than into a walk that reads a trigger record as a node.
-func readScriptNodes(b []byte, off int, n int64, what string) ([]ScriptNode, int, error) {
+func readScriptNodes(b []byte, off int, n int64, what string, label TextField) ([]ScriptNode, int, error) {
 	span := n * ScriptNodeSize
 	if n < 0 || span > int64(len(b)-off) {
 		return nil, off, fmt.Errorf("alm: type7 declares %d %s node(s), which are %d byte(s), and %d remain",
@@ -329,7 +330,7 @@ func readScriptNodes(b []byte, off int, n int64, what string) ([]ScriptNode, int
 	for i := range out {
 		rec := b[off+i*ScriptNodeSize : off+(i+1)*ScriptNodeSize]
 		node := ScriptNode{
-			Label:  ScriptLabelText.Decode(rec[:ScriptLabelLen]),
+			Label:  label.Decode(rec[:ScriptLabelLen]),
 			Opcode: binary.LittleEndian.Uint32(rec[ScriptNodeOpcode:]),
 			ID:     binary.LittleEndian.Uint32(rec[ScriptNodeID:]),
 		}
@@ -344,7 +345,7 @@ func readScriptNodes(b []byte, off int, n int64, what string) ([]ScriptNode, int
 
 // readScriptTriggers reads n fixed-width trigger records from b at off, on the
 // same terms as readScriptNodes.
-func readScriptTriggers(b []byte, off int, n int64) ([]ScriptTrigger, int, error) {
+func readScriptTriggers(b []byte, off int, n int64, label TextField) ([]ScriptTrigger, int, error) {
 	span := n * ScriptTriggerSize
 	if n < 0 || span > int64(len(b)-off) {
 		return nil, off, fmt.Errorf("alm: type7 declares %d trigger(s), which are %d byte(s), and %d remain",
@@ -355,7 +356,7 @@ func readScriptTriggers(b []byte, off int, n int64) ([]ScriptTrigger, int, error
 		rec := b[off+i*ScriptTriggerSize : off+(i+1)*ScriptTriggerSize]
 		w := make([]uint32, 3*ScriptPairs+ScriptActionRefs)
 		t := ScriptTrigger{
-			Name:  ScriptLabelText.Decode(rec[:ScriptLabelLen]),
+			Name:  label.Decode(rec[:ScriptLabelLen]),
 			Left:  w[0:ScriptPairs:ScriptPairs],
 			Right: w[ScriptPairs : 2*ScriptPairs : 2*ScriptPairs],
 			Cmp:   w[2*ScriptPairs : 3*ScriptPairs : 3*ScriptPairs],

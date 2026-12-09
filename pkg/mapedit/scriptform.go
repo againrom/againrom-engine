@@ -39,7 +39,7 @@ func recordTriggerLayout(e *Editor, sp span) (arrayLayout, error) {
 }
 
 func recordTriggerLength(_ *Editor, b []byte) int {
-	_, n, err := alm.DecodeScriptRecordTrigger(0, b)
+	_, n, err := alm.DecodeScriptRecordTrigger(0, b, alm.TextField{})
 	if err != nil {
 		return -1
 	}
@@ -121,7 +121,7 @@ func (e *Editor) newTrigger(t alm.ScriptTrigger, like []byte) ([]byte, error) {
 // setRecordTrigger writes t over record trigger i, whose bytes are rec,
 // keeping its name.
 func (e *Editor) setRecordTrigger(i int, rec []byte, t alm.ScriptTrigger) error {
-	old, _, err := alm.DecodeScriptRecordTrigger(i, rec)
+	old, _, err := alm.DecodeScriptRecordTrigger(i, rec, e.TextField(alm.ScriptLabelText))
 	if err != nil {
 		return err
 	}
@@ -358,7 +358,7 @@ func (e *Editor) FoldScript() error {
 	if err != nil {
 		return err
 	}
-	r, err := alm.DecodeScriptRecord(e.data[sp.payloadOff : sp.payloadOff+sp.payloadSize])
+	r, err := alm.DecodeScriptRecord(e.data[sp.payloadOff:sp.payloadOff+sp.payloadSize], e.TextField(alm.ScriptLabelText))
 	if err != nil {
 		return err
 	}

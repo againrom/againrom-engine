@@ -37,7 +37,7 @@ type Editor struct {
 }
 
 // SetTextCodec sets the byte table the record text fields read and write.
-func (e *Editor) SetTextCodec(c alm.TextCodec) { e.text = c }
+func (e *Editor) SetTextCodec(c alm.TextCodec) { e.text, e.view = c, nil }
 
 // TextField is f in the map's byte table.
 func (e *Editor) TextField(f alm.TextField) alm.TextField { return f.In(e.text) }
@@ -154,10 +154,16 @@ func (e *Editor) ViewCopy() (*alm.Map, error) {
 
 // Map reads a fresh byte copy in the map's format.
 func (e *Editor) Map() (*alm.Map, error) {
+	open := alm.Open
 	if e.format == alm.SecondFormat {
-		return alm.OpenROM2(e.Bytes())
+		open = alm.OpenROM2
 	}
-	return alm.Open(e.Bytes())
+	m, err := open(e.Bytes())
+	if err != nil {
+		return nil, err
+	}
+	m.SetTextCodec(e.text)
+	return m, nil
 }
 
 // CanUndo reports whether there is an accepted mutation left to undo.

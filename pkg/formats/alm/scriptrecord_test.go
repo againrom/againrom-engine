@@ -65,7 +65,7 @@ func TestScriptRecordLayoutAndRoundTrip(t *testing.T) {
 	if acts := first[76+6*16:]; le.Uint32(acts) != 1 || le.Uint32(acts[20:]) != 5000 {
 		t.Fatal("action ids", acts[:24])
 	}
-	got, err := alm.DecodeScriptRecord(b)
+	got, err := alm.DecodeScriptRecord(b, alm.ScriptLabelText)
 	if err != nil || got.Variables != 150 || !sameRecordTriggers(got.Triggers, r.Triggers) {
 		t.Fatalf("decode: %v %+v", err, got)
 	}
@@ -156,7 +156,7 @@ func TestScriptRecordRefusesWhatTheMachineCannotHold(t *testing.T) {
 		{"length", func(b []byte) []byte { return b[:len(b)-1] }},
 	} {
 		b := tc.edit(encodeRecord(t, recordFixture()))
-		_, err := alm.DecodeScriptRecord(b)
+		_, err := alm.DecodeScriptRecord(b, alm.ScriptLabelText)
 		var re *alm.ScriptRecordError
 		if !errors.As(err, &re) || re.Field != tc.field {
 			t.Fatalf("%s: %v", tc.field, err)
@@ -186,7 +186,7 @@ func TestScriptRecordRefusesWhatTheMachineCannotHold(t *testing.T) {
 func TestScriptRecordTruncatedAndOversizedCounts(t *testing.T) {
 	b := encodeRecord(t, recordFixture())
 	for n := range len(b) {
-		_, err := alm.DecodeScriptRecord(b[:n])
+		_, err := alm.DecodeScriptRecord(b[:n], alm.ScriptLabelText)
 		var re *alm.ScriptRecordError
 		if !errors.As(err, &re) {
 			t.Fatalf("cut at %d: %v", n, err)
@@ -196,7 +196,7 @@ func TestScriptRecordTruncatedAndOversizedCounts(t *testing.T) {
 		for _, v := range []byte{0xff, 0x80, 0x01} {
 			c := slices.Clone(b)
 			c[i] = v
-			if _, err := alm.DecodeScriptRecord(c); err != nil {
+			if _, err := alm.DecodeScriptRecord(c, alm.ScriptLabelText); err != nil {
 				var re *alm.ScriptRecordError
 				if !errors.As(err, &re) {
 					t.Fatalf("byte %d = %#x: untyped %v", i, v, err)
@@ -225,13 +225,13 @@ func TestScriptRecordTruncatedAndOversizedCounts(t *testing.T) {
 		{"actions", slices.Concat(head(0, 1), trigger(0, 0xffffffff))},
 		{"length", slices.Concat(head(0, 1), trigger(64, 64))},
 	} {
-		_, err := alm.DecodeScriptRecord(tc.payload)
+		_, err := alm.DecodeScriptRecord(tc.payload, alm.ScriptLabelText)
 		var re *alm.ScriptRecordError
 		if !errors.As(err, &re) || re.Field != tc.field {
 			t.Fatalf("%s: %v", tc.field, err)
 		}
 	}
-	if r, err := alm.DecodeScriptRecord(head(4096, 0)); err != nil || r.Variables != 4096 || len(r.Triggers) != 0 {
+	if r, err := alm.DecodeScriptRecord(head(4096, 0), alm.ScriptLabelText); err != nil || r.Variables != 4096 || len(r.Triggers) != 0 {
 		t.Fatal("the variable limit itself", err)
 	}
 }

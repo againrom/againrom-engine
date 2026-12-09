@@ -49,14 +49,14 @@ func TestScriptNamesReadThroughTheirField(t *testing.T) {
 	name, _ := charmap.Windows1251.NewEncoder().Bytes([]byte("Победа"))
 	node := make([]byte, ScriptNodeSize)
 	copy(node, label)
-	nodes, _, err := readScriptNodes(node, 0, 1, "action")
+	nodes, _, err := readScriptNodes(node, 0, 1, "action", ScriptLabelText)
 	if err != nil || nodes[0].Label != "Смерть" {
 		t.Fatalf("node label %q %v", nodes[0].Label, err)
 	}
 	trig := make([]byte, ScriptTriggerSize)
 	copy(trig, name)
 	binary.LittleEndian.PutUint32(trig[0xb4:], 1)
-	triggers, _, err := readScriptTriggers(trig, 0, 1)
+	triggers, _, err := readScriptTriggers(trig, 0, 1, ScriptLabelText)
 	if err != nil || triggers[0].Name != "Победа" {
 		t.Fatalf("trigger name %q %v", triggers[0].Name, err)
 	}

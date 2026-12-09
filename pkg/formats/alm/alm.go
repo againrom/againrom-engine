@@ -374,7 +374,11 @@ type Map struct {
 	scriptRecords int
 	// textsRecords is how many Againrom texts records the file carried.
 	textsRecords int
+	text         TextCodec // Script's label table; nil: Windows-1251
 }
+
+// SetTextCodec sets the table Script reads names and labels in.
+func (m *Map) SetTextCodec(c TextCodec) { m.text = c }
 
 // Present reports whether the accepted stream actually carried a record with
 // this typeId. It is false for every id at or above 10, which no record of this

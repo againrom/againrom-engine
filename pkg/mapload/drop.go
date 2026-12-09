@@ -45,7 +45,7 @@ func DropCells(m *alm.Map) []Cell {
 	if m == nil {
 		return nil
 	}
-	sc, err := m.Triggers.Decode()
+	sc, err := m.Triggers.Decode(alm.ScriptLabelText)
 	if err != nil {
 		return nil
 	}

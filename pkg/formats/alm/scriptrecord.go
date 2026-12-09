@@ -90,7 +90,7 @@ func recordRefusal(trigger, index int, field string, max, got int64) error {
 // the extended profile's limits or a payload the counts do not tile is a
 // *ScriptRecordError; each span is multiplied out in int64 and compared with
 // the bytes left before anything is allocated.
-func DecodeScriptRecord(payload []byte) (ScriptRecord, error) {
+func DecodeScriptRecord(payload []byte, label TextField) (ScriptRecord, error) {
 	limits := scriptprofile.Extended
 	le := binary.LittleEndian
 	total := int64(len(payload))
@@ -113,7 +113,7 @@ func DecodeScriptRecord(payload []byte) (ScriptRecord, error) {
 	}
 	out := ScriptRecord{Variables: int(vars), Triggers: make([]ScriptTrigger, n)}
 	for i := range out.Triggers {
-		t, size, err := DecodeScriptRecordTrigger(i, payload[at:])
+		t, size, err := DecodeScriptRecordTrigger(i, payload[at:], label)
 		if err != nil {
 			return ScriptRecord{}, err
 		}
@@ -196,7 +196,7 @@ func EncodeScriptRecord(r ScriptRecord) ([]byte, error) {
 // by the extended profile and by the bytes left before anything is allocated,
 // and its values are held to the record's rules; a refusal is a
 // *ScriptRecordError.
-func DecodeScriptRecordTrigger(i int, b []byte) (ScriptTrigger, int, error) {
+func DecodeScriptRecordTrigger(i int, b []byte, label TextField) (ScriptTrigger, int, error) {
 	limits := scriptprofile.Extended
 	le := binary.LittleEndian
 	total := int64(len(b))
@@ -222,7 +222,7 @@ func DecodeScriptRecordTrigger(i int, b []byte) (ScriptTrigger, int, error) {
 	}
 	words := make([]uint32, 4*conds+acts)
 	t := ScriptTrigger{
-		Name:  ScriptLabelText.Decode(head[:ScriptLabelLen]),
+		Name:  label.Decode(head[:ScriptLabelLen]),
 		Group: words[0*conds : 1*conds : 1*conds],
 		Left:  words[1*conds : 2*conds : 2*conds],
 		Right: words[2*conds : 3*conds : 3*conds],

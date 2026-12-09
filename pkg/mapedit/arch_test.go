@@ -98,7 +98,7 @@ var almReferences = nameTable{
 	"secondremove.go/secondRemoveParts":          {"alm.IsShopKind", "alm.SecondUnitSack", "alm.SecondUnitTag", "alm.ShopStockID"},
 	"scriptform.go/" + fileScope:                 {"alm.ScriptRecordTypeID"},
 	"scriptform.go/recordTriggerLayout":          {"alm.ScriptRecordHeadSize", "alm.ScriptRecordTriggerCount"},
-	"scriptform.go/recordTriggerLength":          {"alm.DecodeScriptRecordTrigger"},
+	"scriptform.go/recordTriggerLength":          {"alm.DecodeScriptRecordTrigger", "alm.TextField"},
 	"scriptform.go/recordTriggerFields":          {"alm.ScriptLabelText", "alm.ScriptRecordActionSize", "alm.ScriptRecordConditionSize", "alm.ScriptRecordCounts", "alm.ScriptRecordOnce", "alm.ScriptRecordTriggerHead"},
 	"scriptform.go/(*Editor).Extended":           {"alm.ScriptRecordTypeID"},
 	"scriptform.go/(*Editor).NewTrigger":         {"alm.ScriptTrigger"},

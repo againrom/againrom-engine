@@ -65,4 +65,12 @@ func TestExtendedTriggerNameKeepsFontTable(t *testing.T) {
 	if err != nil || got != "Тревога" {
 		t.Fatalf("the saved map reads the trigger name %q (%v), want %q", got, err, "Тревога")
 	}
+	view, err := saved.View()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := view.Script()
+	if err != nil || len(sc.Triggers) != 1 || sc.Triggers[0].Name != "Тревога" {
+		t.Fatalf("the script decoder reads the trigger name %+v (%v), want %q", sc.Triggers, err, "Тревога")
+	}
 }
