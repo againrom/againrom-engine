@@ -25,8 +25,8 @@ type Catalog struct {
 	// Mercenaries is the rule the towns' taverns build their mercenary
 	// roster and price their squads by; nil for towns with none.
 	Mercenaries *MercenaryRule `json:"mercenaries,omitempty"`
-	// HeroSlots are the bank slots an inn row's class and sex are read in;
-	// nil for a catalog whose rows state neither.
+	// HeroSlots are the bank slots the hero of an inn row's hero condition
+	// is read in; nil for a catalog whose rows state none.
 	HeroSlots *HeroSlots `json:"hero-slots,omitempty"`
 }
 

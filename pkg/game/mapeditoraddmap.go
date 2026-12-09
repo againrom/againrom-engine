@@ -373,7 +373,7 @@ func (s *mapInspectionEdits) handOut(w *editorWorkspaceState, rows []town.OfferR
 		return next, err
 	}
 	if len(previous) == 1 {
-		next.Won = slices.Clone(previous[0].Won)
+		next.State(town.FormWon, previous[0].Stated(town.FormWon)...)
 	}
 	_, err = s.putHandout(w, rows, town.OfferKey{Table: s.townsBook().offerTable()}, false, false, next, "add."+string(f.table))
 	return next, err

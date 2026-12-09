@@ -212,7 +212,7 @@ func TestOfferFormWritesTheGlobalConditionByName(t *testing.T) {
 			}
 			_, rows, err := mod.ParseTowns("ambush", mod.TownsFile, []byte(tree(t, dir)[mod.TownsFile]))
 			i := slices.IndexFunc(rows, func(r mod.OfferRecord) bool { return r.Table == town.SchoolTable })
-			if err != nil || i < 0 || rows[i].Row.Global != want("ambush") {
+			if err != nil || i < 0 || rows[i].Row.Global() != want("ambush") {
 				t.Fatalf("saved rows %+v: %v", rows, err)
 			}
 		})
@@ -233,7 +233,7 @@ func TestOfferFormWritesTheGlobalConditionByName(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, rows, err := mod.ParseTowns("inn", mod.TownsFile, []byte(tree(t, dir)[mod.TownsFile]))
-		if err != nil || len(rows) != 1 || rows[0].Row.Global != want("inn") || !slices.Equal(rows[0].Row.Stages, []int{30}) {
+		if err != nil || len(rows) != 1 || rows[0].Row.Global() != want("inn") || !slices.Equal(rows[0].Row.Stages, []int{30}) {
 			t.Fatalf("saved rows %+v: %v", rows, err)
 		}
 		again := innEditor(t, dir)

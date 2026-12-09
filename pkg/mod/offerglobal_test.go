@@ -56,8 +56,8 @@ func TestOfferRowGlobalReadsAndWritesBack(t *testing.T) {
 		t.Fatalf("%d rows, want %d", len(rows), len(want))
 	}
 	for i, r := range rows {
-		if r.Row.Global != want[i] {
-			t.Fatalf("row %d (%s %v): global %+v, want %+v", i, r.Table, r.Key(), r.Row.Global, want[i])
+		if r.Row.Global() != want[i] {
+			t.Fatalf("row %d (%s %v): global %+v, want %+v", i, r.Table, r.Key(), r.Row.Global(), want[i])
 		}
 	}
 	var fresh []OfferRecord
@@ -95,10 +95,10 @@ func TestOfferRowGlobalRefusals(t *testing.T) {
 	for name, tc := range map[string]struct{ global, want string }{
 		"not a table": {"global = 7", "global must be an inline table"},
 		"no id":       {"global = { cmp = 1, value = 2 }", "global has no id"},
-		"id 0":        {"global = { id = 0 }", "global id must be an integer from 1 to 1024"},
-		"bad cmp":     {"global = { id = 1, cmp = 6 }", "global cmp must be an integer from 0 to 5"},
-		"big value":   {"global = { id = 1, value = 2147483648 }", "global value must be an integer from -2147483648 to 2147483647"},
-		"unknown key": {"global = { id = 1, name = 2 }", `unknown key "name" in global`},
+		"id 0":        {"global = { id = 0 }", "global: global must be an integer from 1 to 1024"},
+		"bad cmp":     {"global = { id = 1, cmp = 6 }", "global: cmp must be an integer from 0 to 5"},
+		"big value":   {"global = { id = 1, value = 2147483648 }", "global: value must be an integer from -2147483648 to 2147483647"},
+		"unknown key": {"global = { id = 1, name = 2 }", `global: unknown key "name" in a global condition`},
 	} {
 		_, _, err := ParseTowns("fame", TownsFile, []byte(head+tc.global+"\n"))
 		if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), TownsFile+":6") {

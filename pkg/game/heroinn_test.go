@@ -1,10 +1,8 @@
 package game
 
 import (
-	"errors"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"againrom/pkg/herokind"
@@ -89,11 +87,35 @@ func TestSecondInnFamiliesChooseByTheStartingHero(t *testing.T) {
 	}
 }
 
-// rowHeroes is the set of starting heroes an inn row is offered to.
-func rowHeroes(r town.OfferRow) herokind.Set { return herokind.Named(r.Class, r.Sex) }
+// rowHeroes is the set of starting heroes an inn row's hero conditions
+// offer it to.
+func rowHeroes(r town.OfferRow) herokind.Set {
+	s := herokind.Every
+	for _, c := range r.When {
+		if c.Hero != "" {
+			s &= heroSets[c.Hero]
+		}
+	}
+	return s
+}
 
-// The bank's hero slots read the four kinds, no slots read every row's
-// hero, and a row whose class or sex names no hero is refused by its key.
+// rowClassSex are the class and sex words of an inn row's hero conditions.
+func rowClassSex(r town.OfferRow) (class, sex string) {
+	for _, c := range r.When {
+		switch c.Hero {
+		case town.HeroWarrior:
+			class = herokind.Fighter
+		case town.HeroMage:
+			class = herokind.Mage
+		case town.HeroMale, town.HeroFemale:
+			sex = c.Hero
+		}
+	}
+	return class, sex
+}
+
+// The bank's hero slots read the four kinds, and no slots read every row's
+// hero.
 func TestInnRowHeroesAreReadByTheChooser(t *testing.T) {
 	slots := &town.HeroSlots{Mage: 5, Female: 6}
 	var bank [innBankSlots]int32
@@ -109,20 +131,13 @@ func TestInnRowHeroesAreReadByTheChooser(t *testing.T) {
 	if got := mapload.StartingHeroKind(mapload.HeroHold{Bank: bank[:]}); got != herokind.MaleFighter {
 		t.Errorf("no slots read %v", got)
 	}
-	mage := town.OfferRow{Kind: 3, Topic: 7, NPC: 40, Class: "mage", Sex: "female"}
-	s := innState{bank: &bank, hero: herokind.FemaleMage}
+	mage := town.OfferRow{Kind: 3, Topic: 7, NPC: 40, When: []town.OfferCondition{{Hero: town.HeroMage}, {Hero: town.HeroFemale}}}
+	s := innState{bank: &bank, audience: &offerAudience{hero: herokind.FemaleMage}}
 	if !s.admits(mage) || !s.admits(town.OfferRow{Kind: 3, Topic: 8, NPC: 40}) {
 		t.Fatal("a female mage is not offered her row or a row for every hero")
 	}
-	if s.hero = herokind.MaleMage; s.admits(mage) {
+	if s.audience = (&offerAudience{hero: herokind.MaleMage}); s.admits(mage) {
 		t.Fatal("a male mage is offered the female mage's row")
-	}
-	for _, r := range []town.OfferRow{{Topic: 1, NPC: 1, Class: "rogue"}, {Topic: 1, NPC: 1, Sex: "Male"}} {
-		err := checkOfferRows([]town.OfferRow{r}, town.InnTable)
-		var oe *town.OfferError
-		if err == nil || !errors.As(err, &oe) || oe.Row != town.InnTable.Key(r) || !strings.Contains(err.Error(), "is neither") {
-			t.Errorf("%+v: %v", r, err)
-		}
 	}
 	if err := checkOfferRows([]town.OfferRow{mage}, town.InnTable); err != nil {
 		t.Fatal(err)

@@ -2,13 +2,16 @@ package mod
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/town"
 )
@@ -258,48 +261,6 @@ func offerFloor(instead string) offerKey {
 		has:   func(r town.OfferRow) bool { return len(r.Stages) == 0 && r.From > 0 }}
 }
 
-var offerWon = offerList("won", 1, func(r *town.OfferRow) *[]int { return &r.Won })
-
-// offerGlobal is the row's condition on a global its mod declares, the
-// inline table { id = N, cmp = C, value = V } with a trigger's comparison
-// code; cmp and value default to 0.
-var offerGlobal = offerKey{name: "global",
-	read: func(file string, p tomlPair, r *town.OfferRow) error {
-		bad := func(format string, args ...any) error {
-			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
-		}
-		if p.val.kind != tomlInline {
-			return bad("global must be an inline table { id = N, cmp = C, value = V }, not %s", p.val.kind)
-		}
-		var g town.OfferGlobal
-		for _, q := range p.val.tbl {
-			field, lo, hi := map[string]*int32{"id": &g.ID, "cmp": &g.Cmp, "value": &g.Value}[q.key], int64(math.MinInt32), int64(math.MaxInt32)
-			switch q.key {
-			case "id":
-				lo, hi = FirstGlobal, LastGlobal
-			case "cmp":
-				lo, hi = 0, scriptprofile.MaxCompare
-			}
-			switch {
-			case field == nil:
-				return bad("unknown key %q in global (keys: id, cmp, value)", q.key)
-			case q.val.kind != tomlInt || q.val.num < lo || q.val.num > hi:
-				return bad("global %s must be an integer from %d to %d", q.key, lo, hi)
-			}
-			*field = int32(q.val.num)
-		}
-		if !g.Set() {
-			return bad("global has no id")
-		}
-		r.Global = g
-		return nil
-	},
-	copy: func(dst *town.OfferRow, src town.OfferRow) { dst.Global = src.Global },
-	write: func(r town.OfferRow) string {
-		return fmt.Sprintf("{ id = %d, cmp = %d, value = %d }", r.Global.ID, r.Global.Cmp, r.Global.Value)
-	},
-	has: func(r town.OfferRow) bool { return r.Global.Set() }}
-
 // TavernTownDefault is the town of a tavern row that names none: Plagat,
 // town 1 of the first game's town catalog.
 const TavernTownDefault = 1
@@ -370,30 +331,94 @@ var offerLasts = offerKey{name: "lasts",
 // first.
 var conditionKeys = [][]string{{"won"}, {"global", "cmp", "value"}, {"chapter", "cmp"}, {"companion", "in"}, {"hero"}}
 
-// offerWhen is a row's list of conditions, each an inline table of one
-// kind: { won = N }, { global = id, cmp = C, value = V }, { chapter = N,
-// cmp = C }, { companion = "key", in = "party" or "met" }, { hero = word }.
-var offerWhen = offerKey{name: "when",
-	read: func(file string, p tomlPair, r *town.OfferRow) error {
-		bad := func(format string, args ...any) error {
-			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
-		}
-		if p.val.kind != tomlArray {
-			return bad("when must be an array of inline tables, not %s", p.val.kind)
-		}
-		r.When = nil
-		for _, v := range p.val.list {
-			c, err := readCondition(v)
+// offerCondition is the key that states a row's conditions of form, read
+// into the row's one list by readCondition and written back in the key's
+// own shape by writeConditions. A record's key replaces the conditions of
+// its form alone.
+func offerCondition(form string) offerKey {
+	return offerKey{name: conditionKey(form),
+		read: func(file string, p tomlPair, r *town.OfferRow) error {
+			list, err := readConditions(form, p.val)
 			if err != nil {
-				return bad("when: %v", err)
+				return &ItemFileError{File: file, Line: p.line, Msg: err.Error()}
 			}
-			r.When = append(r.When, c)
+			r.State(form, list...)
+			return nil
+		},
+		copy:  func(dst *town.OfferRow, src town.OfferRow) { dst.State(form, src.Stated(form)...) },
+		write: func(r town.OfferRow) string { return writeConditions(form, r.Stated(form)) },
+		has:   func(r town.OfferRow) bool { return len(r.Stated(form)) > 0 }}
+}
+
+// conditionKey is the towns-file key of a condition form.
+func conditionKey(form string) string {
+	if form == town.FormWhen {
+		return "when"
+	}
+	return form
+}
+
+// classHero and sexHero are the hero word of a class and a sex key's word.
+var (
+	classHero = map[string]string{herokind.Fighter: town.HeroWarrior, herokind.Mage: town.HeroMage}
+	sexHero   = map[string]string{herokind.Male: town.HeroMale, herokind.Female: town.HeroFemale}
+)
+
+// readConditions reads the value of form's key, each condition through
+// readCondition as a when list's inline table: when, a list of them; won, a
+// list of missions; global, { id = N, cmp = C, value = V }; class and sex,
+// a word.
+func readConditions(form string, v tomlValue) ([]town.OfferCondition, error) {
+	inline := func(key string, val tomlValue) tomlValue {
+		return tomlValue{kind: tomlInline, tbl: []tomlPair{{key: key, val: val}}}
+	}
+	var tables []tomlValue
+	switch form {
+	case town.FormWhen:
+		if v.kind != tomlArray {
+			return nil, fmt.Errorf("when must be an array of inline tables, not %s", v.kind)
 		}
-		return nil
-	},
-	copy:  func(dst *town.OfferRow, src town.OfferRow) { dst.When = slices.Clone(src.When) },
-	write: func(r town.OfferRow) string { return writeConditions(r.When) },
-	has:   func(r town.OfferRow) bool { return len(r.When) > 0 }}
+		tables = v.list
+	case town.FormWon:
+		if v.kind != tomlArray {
+			return nil, fmt.Errorf("won must be an array of integers, not %s", v.kind)
+		}
+		for _, n := range v.list {
+			tables = append(tables, inline("won", n))
+		}
+	case town.FormGlobal:
+		id := slices.IndexFunc(v.tbl, func(q tomlPair) bool { return q.key == "id" })
+		switch {
+		case v.kind != tomlInline:
+			return nil, fmt.Errorf("global must be an inline table { id = N, cmp = C, value = V }, not %s", v.kind)
+		case id < 0:
+			return nil, errors.New("global has no id")
+		}
+		t := inline("global", v.tbl[id].val)
+		for _, q := range v.tbl {
+			if q.key != "id" {
+				t.tbl = append(t.tbl, q)
+			}
+		}
+		tables = []tomlValue{t}
+	case town.FormClass, town.FormSex:
+		words := map[string]map[string]string{town.FormClass: classHero, town.FormSex: sexHero}[form]
+		hero, ok := words[v.str]
+		if v.kind != tomlString || !ok {
+			return nil, fmt.Errorf("%s must be one of %s", form, strings.Join(slices.Sorted(maps.Keys(words)), ", "))
+		}
+		tables = []tomlValue{inline("hero", tomlValue{kind: tomlString, str: hero})}
+	}
+	var out []town.OfferCondition
+	for _, t := range tables {
+		c, err := readCondition(t)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %v", conditionKey(form), err)
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
 
 // readCondition reads one inline table of a when list.
 func readCondition(v tomlValue) (town.OfferCondition, error) {
@@ -461,8 +486,35 @@ func readCondition(v tomlValue) (town.OfferCondition, error) {
 	return c, nil
 }
 
-// writeConditions is a when list as its key's value.
-func writeConditions(list []town.OfferCondition) string {
+// writeConditions is the value of form's key that states list, in the
+// key's shape readConditions reads.
+func writeConditions(form string, list []town.OfferCondition) string {
+	word := func(words map[string]string) string {
+		for k, hero := range words {
+			if len(list) > 0 && list[0].Hero == hero {
+				return strconv.Quote(k)
+			}
+		}
+		return `""`
+	}
+	switch form {
+	case town.FormWon:
+		var won []int
+		for _, c := range list {
+			won = append(won, c.Won)
+		}
+		return writeIntList(won)
+	case town.FormGlobal:
+		var g town.OfferGlobal
+		if len(list) > 0 {
+			g = list[0].Global
+		}
+		return fmt.Sprintf("{ id = %d, cmp = %d, value = %d }", g.ID, g.Cmp, g.Value)
+	case town.FormClass:
+		return word(classHero)
+	case town.FormSex:
+		return word(sexHero)
+	}
 	var parts []string
 	for _, c := range list {
 		switch {
@@ -501,14 +553,32 @@ var innStages = func() offerKey {
 }()
 
 // buildingOffers are the keys of a shop's or a school's table: the town,
-// the chapter or the floor, the mission it hands out and the won missions.
-var buildingOffers = []offerKey{
+// the chapter or the floor, the mission it hands out and the conditions.
+var buildingOffers = offerTable(
 	offerInt("town", true, 1, func(r *town.OfferRow) *int { return &r.Town }),
 	offerChapter,
 	offerFloor("chapter"),
 	offerMission(true, 1),
 	offerWon,
 	offerGlobal,
+)
+
+// The condition keys every offer table reads, in their dump order.
+var (
+	offerWon      = offerCondition(town.FormWon)
+	offerGlobal   = offerCondition(town.FormGlobal)
+	offerCondKeys = []offerKey{offerWon, offerGlobal, offerCondition(town.FormClass), offerCondition(town.FormSex), offerCondition(town.FormWhen)}
+)
+
+// offerTable is keys, then each condition key keys do not name: every
+// table reads the same conditions.
+func offerTable(keys ...offerKey) []offerKey {
+	for _, c := range offerCondKeys {
+		if !slices.ContainsFunc(keys, func(k offerKey) bool { return k.name == c.name }) {
+			keys = append(keys, c)
+		}
+	}
+	return keys
 }
 
 // offerTables are the keys of each offer table, in the order a dump writes
@@ -516,21 +586,16 @@ var buildingOffers = []offerKey{
 // topic, which also gives the kind; a shop and a school table are a tavern
 // catalog's rows with no NPC record; an inn table names every other field.
 var offerTables = map[town.OfferTable][]offerKey{
-	town.TavernTable: {
+	town.TavernTable: append(offerTable(
 		offerInt("town", true, 1, func(r *town.OfferRow) *int { return &r.Town }),
 		offerChapter,
 		offerFloor("chapter"),
 		offerInt("npc", true, 0, func(r *town.OfferRow) *int { return &r.NPC }),
 		offerTavernMission,
-		offerWon,
-		offerGlobal,
-		offerWhen,
-		offerTalk,
-		offerLasts,
-	},
+	), offerTalk, offerLasts),
 	town.ShopTable:   buildingOffers,
 	town.SchoolTable: buildingOffers,
-	town.InnTable: {
+	town.InnTable: offerTable(
 		offerInt("topic", true, 0, func(r *town.OfferRow) *int { return &r.Topic }),
 		offerInt("npc", true, 1, func(r *town.OfferRow) *int { return &r.NPC }),
 		offerInt("kind", false, 0, func(r *town.OfferRow) *int { return &r.Kind }),
@@ -544,7 +609,7 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerList("one", 0, func(r *town.OfferRow) *[]int { return &r.One }),
 		offerList("any", 0, func(r *town.OfferRow) *[]int { return &r.Any }),
 		offerGlobal,
-	},
+	),
 }
 
 // offerKeyNames are the names of table's keys that name the row, or of
@@ -705,9 +770,6 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 		if !slices.Contains(keys, p.key) {
 			r.Fields = append(r.Fields, PatchField{Name: p.key, Line: p.line})
 		}
-	}
-	if r.Row.Global.Set() {
-		r.Row.Global.Mod = id
 	}
 	for i := range r.Row.When {
 		if r.Row.When[i].Global.Set() {

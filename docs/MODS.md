@@ -2108,7 +2108,7 @@ or switches the row off with `off = true`.
 | `npc` | part of the key; the NPC record that speaks; a chapter names a record once over every town |
 | `mission` | the mission the talk offers; 0 is a talk with nothing to give (REG-SCN-064). A heard mission is queued and registered on leaving the tavern (TAVERN-023, TAVERN-024) |
 | `won` | missions that must all be won before the tavern shows the row, for example `won = [31]`; absent, the row shows at once |
-| `when` | a list of conditions that must all hold (see "Tavern quests"); `won` and `global` are members of the same list |
+| `when` | a list of conditions that must all hold (see "Tavern quests"); `won`, `global`, `class` and `sex` are members of the same list (see "Offer rows that wait on a global") |
 | `talk` | the name of a dialogue of the mod's `dialogs/` folder the talk plays in place of the install's text (see "Tavern quests") |
 | `lasts` | the row's lifetime in main missions from its chapter (see "Tavern quests") |
 | `off` | `true` switches the row off and stands alone in its table |
@@ -2301,17 +2301,15 @@ R2-ENGINE-215 to R2-ENGINE-228). The inn shows, in row order, every row the
 party's town, the stage (bank slot 768) and the bank admit, then the hire
 actors of the hire bank, which no row states. The four-way mission talks of
 NPC record 2022 (topics 74 to 77, 84 to 87 and 93 to 96) and topics 81 and
-82 of layer 0 also name the starting hero they show for, `class` and `sex`,
-read in the bank slots the catalog's `hero-slots` names (776 nonzero for a
-mage, 781 for a female hero, R2-ENGINE-217, R2-ENGINE-424); the same chooser
-picks a guest mission by `class` and `sex` (see Missions by starting hero).
-A mod's table does not set `class` or `sex`. A row of the table that names
-neither `zero` nor `nonzero` keeps a layer 0 row's `class` and `sex`. The
-hero slots hold a fighter or male hero in `zero` and a mage or female hero in
-`nonzero`, so a row that names `zero`, `nonzero` or both replaces that part
-of the hero condition with the list it names: the part in a list it names
-goes from `class` and `sex`, and the part in a list it does not name stays
-there. A table adds a row when no
+82 of layer 0 also name the starting hero they show for, hero conditions of
+their `when` list, read in the bank slots the catalog's `hero-slots` names
+(776 nonzero for a mage, 781 for a female hero, R2-ENGINE-217,
+R2-ENGINE-424). A row of the table that names neither `zero` nor `nonzero`
+keeps a layer 0 row's hero conditions. The hero slots hold a fighter or male
+hero in `zero` and a mage or female hero in `nonzero`, so a row that names
+`zero`, `nonzero` or both replaces that part of the hero conditions with the
+list it names: a hero condition a list it names reads goes, and one a list
+it does not name stays. A table adds a row when no
 layer holds its key, changes the fields it names when one does, or switches
 the row off with `off = true`. A row a mod adds comes after the rows of
 layer 0.
@@ -2380,6 +2378,16 @@ off   = true
 ```
 
 ### Offer rows that wait on a global
+
+Every offer table, `[[tavern]]`, `[[shop]]`, `[[school]]` and `[[inn]]`,
+reads the same condition keys into the row's one list of conditions, which
+must all hold: `won`, `global`, `class` (`"fighter"` or `"mage"`, as
+`{ hero = "warrior" }` or `{ hero = "mage" }`), `sex` (`"male"` or
+`"female"`) and `when` (see "Tavern quests"). A key a table sets replaces the
+conditions that key states, and the editor writes each condition back under
+the key it was read from. The hero of a hero condition is the party's
+starting hero in the first game and the one the bank's hero slots hold in
+the second.
 
 A `[[tavern]]`, `[[shop]]`, `[[school]]` or `[[inn]]` row may carry one
 condition on a global its mod declares (see "Global variables"):

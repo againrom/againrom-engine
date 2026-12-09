@@ -79,7 +79,7 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 	}
 	var offers []town.OfferKey
 	for _, r := range s.workspace.Project.Towns {
-		if g := r.Row.Global; g.Set() && !r.Off && (g.Mod == "" || g.Mod == x.mod.id) && int(g.ID) == from {
+		if g := r.Row.Global(); g.Set() && !r.Off && (g.Mod == "" || g.Mod == x.mod.id) && int(g.ID) == from {
 			offers = append(offers, r.Key())
 			move.Offers = append(move.Offers, fmt.Sprintf(x.word("editor.globals.use.offer"), mod.TownsFile, r.Table, r.Key()))
 		}

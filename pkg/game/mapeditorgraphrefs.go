@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"io/fs"
 	"path"
@@ -58,8 +59,12 @@ func (s *mapInspectionEdits) missionReferences(w *editorWorkspaceState, old, num
 	}
 	for i := range d.Towns {
 		o := &d.Towns[i]
-		if err := list(mod.TownsFile+" / won", o.Row.Won); err != nil {
-			return err
+		for j := range o.Row.When {
+			if c := &o.Row.When[j]; c.Won != 0 {
+				if err := change(mod.TownsFile+" / "+cmp.Or(c.Form, "when"), &c.Won); err != nil {
+					return err
+				}
+			}
 		}
 		if o.Row.Topic == old && (o.Row.Kind == town.OfferMission || o.Table.Place() != "") {
 			prev := o.Row

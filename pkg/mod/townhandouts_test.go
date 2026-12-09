@@ -20,9 +20,9 @@ func TestOfferTablesReadTheFloorTheWonListAndTheBuildings(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []town.OfferRow{
-		{Kind: town.OfferMission, Topic: 31, NPC: 41, Town: 1, From: 50, Won: []int{51, 30}},
+		{Kind: town.OfferMission, Topic: 31, NPC: 41, Town: 1, From: 50, When: []town.OfferCondition{{Won: 51, Form: town.FormWon}, {Won: 30, Form: town.FormWon}}},
 		{Kind: town.OfferMission, Topic: 61, Town: 2, Stages: []int{60}, Place: town.PlaceShop},
-		{Kind: town.OfferMission, Topic: 41, Town: 1, From: 40, Won: []int{31}, Place: town.PlaceSchool},
+		{Kind: town.OfferMission, Topic: 41, Town: 1, From: 40, When: []town.OfferCondition{{Won: 31, Form: town.FormWon}}, Place: town.PlaceSchool},
 		{Kind: town.OfferMission, Topic: 31, Town: 1, Stages: []int{30}, Place: town.PlaceShop},
 	}
 	keys := []string{"town 1 chapter 50 npc 41", "town 2 chapter 60 mission 61", "town 1 chapter 40 mission 41", "town 1 chapter 30 mission 31"}
@@ -56,7 +56,7 @@ func TestOfferTableRefusalsOfTheNewKeys(t *testing.T) {
 		{"won zero", "[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\nwon = [0]\n", "data/towns.toml:5: won"},
 		{"from zero", "[[school]]\ntown = 1\nfrom = 0\nmission = 31\n", "data/towns.toml:3: from"},
 		{"shop names an npc", "[[shop]]\ntown = 1\nchapter = 30\nnpc = 4\nmission = 31\n",
-			`data/towns.toml:4: unknown key "npc" in [[shop]] (keys: town, chapter, from, mission, won, global, off)`},
+			`data/towns.toml:4: unknown key "npc" in [[shop]] (keys: town, chapter, from, mission, won, global, class, sex, when, off)`},
 		{"shop mission zero", "[[shop]]\ntown = 1\nchapter = 30\nmission = 0\n", "data/towns.toml:4: mission"},
 		{"inn floor and stages", "[[inn]]\ntopic = 7\nnpc = 520\nfrom = 20\nstages = [31]\n", "states both stages and from"},
 		{"shop row twice", "[[shop]]\ntown = 1\nchapter = 30\nmission = 31\n[[shop]]\ntown = 1\nfrom = 30\nmission = 31\n",
@@ -77,7 +77,8 @@ func TestOfferTableRefusalsOfTheNewKeys(t *testing.T) {
 func TestWriteTownsWritesEachRowUnderItsTable(t *testing.T) {
 	shop := town.ChapterOffer(1, 30, 0, 31)
 	shop.Place = town.PlaceShop
-	floor := town.OfferRow{Kind: town.OfferMission, Topic: 41, NPC: 23, Town: 1, From: 40, Won: []int{31, 30}}
+	won := []town.OfferCondition{{Won: 31, Form: town.FormWon}, {Won: 30, Form: town.FormWon}}
+	floor := town.OfferRow{Kind: town.OfferMission, Topic: 41, NPC: 23, Town: 1, From: 40, When: won}
 	out, err := WriteTowns(nil, nil, town.ChapterOffer(1, 30, 22, 30), shop, floor)
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +90,7 @@ func TestWriteTownsWritesEachRowUnderItsTable(t *testing.T) {
 		t.Fatalf("written\n%s\nwant\n%s", out, want)
 	}
 	_, rows, err := ParseTowns("", TownsFile, out)
-	if err != nil || len(rows) != 3 || !slices.Equal(rows[2].Row.Won, []int{31, 30}) {
+	if err != nil || len(rows) != 3 || !slices.Equal(rows[2].Row.When, won) {
 		t.Fatalf("read back %+v, %v", rows, err)
 	}
 }
@@ -127,7 +128,11 @@ func TestInnFloorAndStagesReplaceEachOther(t *testing.T) {
 			t.Fatal(string(written), err)
 		}
 		back[0].Apply(&row)
-		if row.From != tc.floor || len(row.Stages) != 0 || !slices.Equal(row.Won, tc.wins) || !slices.Equal(row.Zero, []int{3}) {
+		var wins []int
+		for _, c := range row.Stated(town.FormWon) {
+			wins = append(wins, c.Won)
+		}
+		if row.From != tc.floor || len(row.Stages) != 0 || !slices.Equal(wins, tc.wins) || !slices.Equal(row.Zero, []int{3}) {
 			t.Fatalf("%+v", row)
 		}
 	}

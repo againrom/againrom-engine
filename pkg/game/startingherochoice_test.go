@@ -46,8 +46,10 @@ func TestModRecordOnAHeroInnRowKeepsItsHeroAsClassAndSex(t *testing.T) {
 					t.Errorf("%s: row %d gates on a hero slot: %+v", m.id, r.Topic, r)
 				}
 			}
-			if w, ok := want[m.id][r.Topic]; ok && (r.Class != w.class || r.Sex != w.sex) {
-				t.Errorf("%s: row %d reads class %q sex %q, want %q %q", m.id, r.Topic, r.Class, r.Sex, w.class, w.sex)
+			if w, ok := want[m.id][r.Topic]; ok {
+				if class, sex := rowClassSex(r); class != w.class || sex != w.sex {
+					t.Errorf("%s: row %d reads class %q sex %q, want %q %q", m.id, r.Topic, class, sex, w.class, w.sex)
+				}
 			}
 		}
 	}

@@ -11,6 +11,8 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/data"
+	"againrom/pkg/herokind"
+	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -86,7 +88,10 @@ func TestSecondInnReadsItsBookRows(t *testing.T) {
 	}
 }
 
-// The builder admits a tavern row at its chapter only.
+// The builder admits a tavern row at its chapter only. An inn row written
+// with won, global and class and a tavern row written with when read one
+// condition list, give every party the same answer and write back as
+// written.
 func TestTavernRowsAreInnRows(t *testing.T) {
 	offers := []town.OfferRow{town.ChapterOffer(1, 30, 22, 30), town.ChapterOffer(2, 30, 41, 0), town.ChapterOffer(1, 40, 23, 41)}
 	if !offers[1].Equal(town.OfferRow{Kind: town.OfferTalk, NPC: 41, Town: 2, Stages: []int{30}}) {
@@ -98,6 +103,53 @@ func TestTavernRowsAreInnRows(t *testing.T) {
 	}
 	if got := innOffers(offers[:1], innState{every: true, stage: 30}); len(got) != 1 {
 		t.Fatalf("a dropped row stays: %+v", got)
+	}
+	_, rows, err := mod.ParseTowns("fame", mod.TownsFile, []byte(`[[inn]]
+topic   = 31
+npc     = 2108
+kind    = 3
+won     = [20]
+global  = { id = 7, cmp = 0, value = 2 }
+class   = "mage"
+[[tavern]]
+town    = 1
+chapter = 30
+npc     = 41
+mission = 31
+when    = [{ won = 20 }, { global = 7, cmp = 0, value = 2 }, { hero = "mage" }]
+`))
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("rows %+v: %v", rows, err)
+	}
+	inn, tavern := rows[0].Row, rows[1].Row
+	bare := func(r town.OfferRow) []town.OfferCondition {
+		out := slices.Clone(r.When)
+		for i := range out {
+			out[i].Form = town.FormWhen
+		}
+		return out
+	}
+	if !slices.Equal(bare(inn), bare(tavern)) || len(inn.When) != 3 {
+		t.Fatalf("inn row conditions %+v, tavern row %+v", inn.When, tavern.When)
+	}
+	for _, value := range []int32{2, 3} {
+		globals := &globalReader{declared: mod.GlobalData{Globals: []mod.Global{{Mod: "fame", ID: 7}}}, store: modGlobalStore{"fame": {{ID: 7, Value: value}}}}
+		for _, hero := range []herokind.Kind{herokind.MaleFighter, herokind.FemaleFighter, herokind.MaleMage, herokind.FemaleMage} {
+			for _, won := range []bool{false, true} {
+				s := innState{every: true, stage: 30, won: func(int) bool { return won }, globals: globals, audience: &offerAudience{hero: hero}}
+				if a, b := s.admits(inn), s.admits(tavern); a != b || a != (won && hero.Mage() && value == 2) {
+					t.Errorf("global %d, hero %v, won %v: inn row %v, tavern row %v", value, hero, won, a, b)
+				}
+			}
+		}
+	}
+	fresh := []mod.OfferRecord{mod.OfferRecordOf(rows[0].Table, inn, false), mod.OfferRecordOf(rows[1].Table, tavern, false)}
+	written, err := mod.WriteOfferRows(nil, nil, fresh)
+	for _, line := range []string{"won     = [20]\n", "global  = { id = 7, cmp = 0, value = 2 }\n", "class   = \"mage\"\n",
+		"when    = [{ won = 20 }, { global = 7, cmp = 0, value = 2 }, { hero = \"mage\" }]\n"} {
+		if err != nil || !strings.Contains(string(written), line) {
+			t.Fatalf("written\n%s\nwithout %q: %v", written, line, err)
+		}
 	}
 }
 

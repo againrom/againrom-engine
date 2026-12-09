@@ -238,11 +238,6 @@ func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 	if rules.stage != nil && !rules.stage(r.Chapter()) {
 		return bad("chapter %d is not a main mission of the campaign", r.Chapter())
 	}
-	for _, m := range r.Won {
-		if rules.mission != nil && !rules.mission(m) {
-			return bad("won names mission %d, which is not %s", m, rules.missions)
-		}
-	}
 	if r.Kind == town.OfferMission {
 		if rules.mission != nil && !rules.mission(r.Topic) {
 			return bad("mission %d is not %s", r.Topic, rules.missions)
@@ -254,12 +249,16 @@ func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 	if rules.npc != nil && !rules.npc(r.NPC) {
 		return bad("npc %d is not a record of the install's NPC table", r.NPC)
 	}
-	for _, c := range r.Conditions() {
+	for _, c := range r.When {
+		names := "when names won mission"
+		if c.Form == town.FormWon {
+			names = "won names mission"
+		}
 		switch g := c.Global; {
 		case g.Set() && rules.declares != nil && !rules.declares(g.Mod, g.ID):
 			return bad("global %d is not a global mod %q declares", g.ID, g.Mod)
 		case c.Won != 0 && rules.mission != nil && !rules.mission(c.Won):
-			return bad("when names won mission %d, which is not %s", c.Won, rules.missions)
+			return bad("%s %d, which is not %s", names, c.Won, rules.missions)
 		case c.Chapter != 0 && rules.stage != nil && !rules.stage(c.Chapter):
 			return bad("when names chapter %d, which is not a main mission of the campaign", c.Chapter)
 		}

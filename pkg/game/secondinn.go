@@ -21,10 +21,10 @@ func (c *secondCampaign) innOptions() []innOffer {
 
 // offerState is the state the inn's rows are admitted over: the current
 // town, the stage, the won missions, the mod globals, the bank and the
-// starting hero.
+// audience of the starting hero the catalog's hero slots hold.
 func (c *secondCampaign) offerState() innState {
 	hero := mapload.StartingHeroKind(mapload.HeroHold{Slots: secondBook().catalog.HeroSlots, Bank: c.bank[:]})
-	return innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) }, globals: &c.globals, bank: &c.bank, hero: hero}
+	return innState{town: c.current.id, stage: int(c.bank[768]), won: func(n int) bool { return secondMissionWon(&c.bank, n) }, globals: &c.globals, bank: &c.bank, audience: &offerAudience{hero: hero}}
 }
 
 // offerRows are the inn rows the campaign admits: the rows of the book its

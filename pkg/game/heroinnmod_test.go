@@ -73,7 +73,7 @@ func TestModGateOnAHeroInnRowReplacesItsSlotGate(t *testing.T) {
 		}
 	}
 	for _, r := range townBooks["rom2"].offerRows() {
-		if r.Topic == 75 && (r.Class != "fighter" || r.Sex != "female" || slices.Contains(r.Nonzero, 781)) {
+		if class, sex := rowClassSex(r); r.Topic == 75 && (class != "fighter" || sex != "female" || slices.Contains(r.Nonzero, 781)) {
 			t.Fatalf("the layer changed the shipped row %+v", r)
 		}
 	}

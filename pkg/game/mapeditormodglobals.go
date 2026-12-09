@@ -132,7 +132,7 @@ func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]st
 		}
 	}
 	for _, r := range d.Towns {
-		if g := r.Row.Global; g.Set() && !r.Off && (g.Mod == "" || g.Mod == x.mod.id) {
+		if g := r.Row.Global(); g.Set() && !r.Off && (g.Mod == "" || g.Mod == x.mod.id) {
 			out[g.ID] = append(out[g.ID], fmt.Sprintf(x.word("editor.globals.use.offer"), mod.TownsFile, r.Table, r.Key()))
 		}
 	}

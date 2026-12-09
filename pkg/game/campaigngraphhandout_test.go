@@ -329,7 +329,7 @@ func TestCampaignGraphHandoutRefusalKeepsTheDraft(t *testing.T) {
 			before, steps, files := workspaceBytes(s.workspace), len(s.undoWorkspace), tree(t, dir)
 			w := cloneWorkspace(s.workspace)
 			w.Project.Towns = append(w.Project.Towns, mod.OfferRecord{Source: mod.Source{Mod: "ambush", File: mod.TownsFile},
-				Table: town.ShopTable, Row: town.OfferRow{Kind: town.OfferMission, Topic: 31, Town: 1, Stages: []int{30}, Place: town.PlaceShop, Won: []int{999}},
+				Table: town.ShopTable, Row: town.OfferRow{Kind: town.OfferMission, Topic: 31, Town: 1, Stages: []int{30}, Place: town.PlaceShop, When: []town.OfferCondition{{Won: 999, Form: town.FormWon}}},
 				Fields: []mod.PatchField{{Name: "won"}}})
 			_, want := s.missionDraft(w)
 			_, got := s.SetWorkspaceField("handout", "won", "999")

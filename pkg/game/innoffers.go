@@ -26,12 +26,12 @@ func (o innOffer) speaker() bool { return o.kind == town.OfferTalk || o.kind == 
 
 // innState is the campaign state an offer list is admitted over: the town
 // the party stands in (every admits the rows of every town), the stage, the
-// bank the rows' gates read, nil reading zero, the starting hero a row's
-// class and sex are chosen by, and the hire the hire options come from,
-// absent when hire is nil, read over the bank, the town's pools in home and
-// the actor table. won answers whether a mission is won; nil admits every
-// row whatever is won, which is the census of a stage's rows. globals reads
-// a row's global condition; nil admits it, as won does.
+// bank the rows' gates read, nil reading zero, and the hire the hire
+// options come from, absent when hire is nil, read over the bank, the
+// town's pools in home and the actor table. won answers whether a mission
+// is won; nil admits every row whatever is won, which is the census of a
+// stage's rows. globals reads a row's global condition; nil admits it, as
+// won does.
 type innState struct {
 	town    int
 	every   bool
@@ -41,7 +41,6 @@ type innState struct {
 	// audience answers companion and hero conditions; nil admits them.
 	audience *offerAudience
 	bank     *[innBankSlots]int32
-	hero     herokind.Kind
 	hire     *hireProfile
 	home     *Town
 	table    *mapload.Table
@@ -49,7 +48,10 @@ type innState struct {
 
 // offerAudience answers a row's companion and hero conditions: holds
 // whether the character of key stands in the party or among the met
-// characters (in), and hero is the starting hero.
+// characters (in), nil admitting every companion, and hero is the starting
+// hero, the one hero every hero condition of either game is tested on: the
+// party's in the first game (CampaignSession.offerAudience), the bank's
+// hero slots in the second (secondCampaign.offerState).
 type offerAudience struct {
 	holds func(key, in string) bool
 	hero  herokind.Kind
@@ -73,7 +75,7 @@ func (s innState) holds(c town.OfferCondition) bool {
 	case c.Chapter != 0:
 		return sim.ScriptCompare(c.Cmp, int32(s.stage), int32(c.Chapter))
 	case c.Companion != "":
-		return s.audience == nil || s.audience.holds(c.Member, c.In)
+		return s.audience == nil || s.audience.holds == nil || s.audience.holds(c.Member, c.In)
 	case c.Hero != "":
 		return s.audience == nil || heroSets[c.Hero].Holds(s.audience.hero)
 	}
@@ -88,17 +90,15 @@ func (s innState) slot(i int) int32 {
 }
 
 // admits is the rows' predicates over s: the town, the stage, the stage
-// floors, the won missions, the starting hero, the global and every bank
-// gate. A row that stands from a stage on is offered until its own mission
-// is won.
+// floors, the row's conditions and every bank gate. A row that stands from
+// a stage on is offered until its own mission is won.
 func (s innState) admits(r town.OfferRow) bool {
 	switch {
 	case r.Town != 0 && !s.every && r.Town != s.town,
 		!r.StandsAt(s.stage, mainMissionStride),
 		r.After > 0 && s.stage <= r.After,
-		!herokind.Named(r.Class, r.Sex).Holds(s.hero),
 		s.won != nil && r.UntilWon() && s.won(r.Topic),
-		slices.ContainsFunc(r.Conditions(), func(c town.OfferCondition) bool { return !s.holds(c) }):
+		slices.ContainsFunc(r.When, func(c town.OfferCondition) bool { return !s.holds(c) }):
 		return false
 	}
 	for _, i := range r.Zero {
@@ -138,38 +138,32 @@ func innOffers(rows []town.OfferRow, s innState) []innOffer {
 // innBankSlots is the size of the campaign bank the rows' gates read.
 const innBankSlots = 1024
 
-// replaceHeroGate clears the part of row's class and sex that rec's lists
-// replace. The hero slots hold a fighter and a male hero at zero and a mage
-// and a female hero at nonzero, so that part is a gate of the list it reads
-// as, and a record that sets zero or nonzero replaces it with the list's
-// other gates. The part in a list rec does not set stays as class or sex.
+// replaceHeroGate clears the hero conditions of row that rec's lists
+// replace. The hero slots hold a fighter and a male hero at zero and
+// a mage and a female hero at nonzero, so a hero condition is a gate of the
+// list it reads as, and a record that sets zero or nonzero replaces it with
+// the list's other gates. A hero condition of a list rec does not set
+// stays.
 func replaceHeroGate(row *town.OfferRow, rec mod.OfferRecord) {
 	sets := func(list string) bool {
 		return slices.ContainsFunc(rec.Fields, func(f mod.PatchField) bool { return f.Name == list })
 	}
 	zero, nonzero := sets("zero"), sets("nonzero")
-	for _, word := range []*string{&row.Class, &row.Sex} {
-		switch *word {
-		case herokind.Fighter, herokind.Male:
-			if zero {
-				*word = ""
-			}
-		case herokind.Mage, herokind.Female:
-			if nonzero {
-				*word = ""
-			}
+	row.When = slices.DeleteFunc(slices.Clone(row.When), func(c town.OfferCondition) bool {
+		switch c.Hero {
+		case town.HeroWarrior, town.HeroMale:
+			return zero
+		case town.HeroMage, town.HeroFemale:
+			return nonzero
 		}
-	}
+		return false
+	})
 }
 
 // checkOfferRows refuses a row of table whose gates read a slot outside the
-// bank or whose class and sex name no starting hero.
+// bank.
 func checkOfferRows(rows []town.OfferRow, table town.OfferTable) error {
 	for _, r := range rows {
-		if _, err := herokind.Parse(r.Class, r.Sex); err != nil {
-			k := table.Key(r)
-			return town.OfferErrorf(k, "%s row %v: %v", table, k, err)
-		}
 		for _, slots := range r.Gates() {
 			for _, s := range slots {
 				if k := table.Key(r); s >= innBankSlots {

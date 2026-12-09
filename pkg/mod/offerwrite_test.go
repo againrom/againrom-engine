@@ -63,7 +63,7 @@ func TestOfferRowsKeepTheSourceAndChangeOnlyTheEditedValues(t *testing.T) {
 		}, "mission = 35   # the first talk\n"},
 		{"won", func(r []OfferRecord) []OfferRecord {
 			row := r[1].Row
-			row.Won = []int{31}
+			row.State(town.FormWon, town.OfferCondition{Won: 31})
 			r[1] = OfferRecordOf(town.ShopTable, row, false)
 			r[1].Source = before[1].Source
 			return r
@@ -76,7 +76,7 @@ func TestOfferRowsKeepTheSourceAndChangeOnlyTheEditedValues(t *testing.T) {
 		{"remove", func(r []OfferRecord) []OfferRecord { return r[:1] }, "# the first talk\n\n"},
 		{"add", func(r []OfferRecord) []OfferRecord {
 			row := town.ChapterOffer(1, 40, 0, 41)
-			row.Won = []int{31}
+			row.State(town.FormWon, town.OfferCondition{Won: 31})
 			return append(r, OfferRecordOf(town.SchoolTable, row, false))
 		}, "won = [31,32]\n[[school]]\ntown    = 1\nchapter = 40\nmission = 41\nwon     = [31]\n"},
 	} {

@@ -223,7 +223,7 @@ func TestRenumberGlobalMovesTheHandoutCondition(t *testing.T) {
 	report := commandReport(t, must("renumber", map[string]any{"kind": "global", "from": 3, "to": 9}))
 	s = formHost(e)
 	i := slices.IndexFunc(s.workspace.Project.Towns, func(r mod.OfferRecord) bool { return r.Table == town.SchoolTable })
-	if offers, _ := report["offers"].([]any); len(offers) != 1 || i < 0 || s.workspace.Project.Towns[i].Row.Global.ID != 9 {
+	if offers, _ := report["offers"].([]any); len(offers) != 1 || i < 0 || s.workspace.Project.Towns[i].Row.Global().ID != 9 {
 		t.Fatalf("renumber answers %v and leaves the hand-out rows %+v", report, s.workspace.Project.Towns)
 	}
 	if got := heldGlobals(t, s); len(got) != 1 || got[0].ID != 9 || got[0].Name != "fame" {

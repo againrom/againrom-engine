@@ -177,7 +177,7 @@ func TestInnGraphEditsHandoutAndReopens(t *testing.T) {
 	}
 	src := tree(t, dir)[mod.TownsFile]
 	_, rows, err := mod.ParseTowns("inn", mod.TownsFile, []byte(src))
-	if err != nil || !strings.HasPrefix(src, "# The inn.") || len(rows) != 1 || rows[0].Row.From != 30 || !slices.Equal(rows[0].Row.Won, []int{10, 20}) {
+	if err != nil || !strings.HasPrefix(src, "# The inn.") || len(rows) != 1 || rows[0].Row.From != 30 || !slices.Equal(rows[0].Row.Stated(town.FormWon), []town.OfferCondition{{Won: 10, Form: town.FormWon}, {Won: 20, Form: town.FormWon}}) {
 		t.Fatal(src, err)
 	}
 }

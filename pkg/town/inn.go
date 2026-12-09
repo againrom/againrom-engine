@@ -26,12 +26,6 @@ type OfferRow struct {
 	Nonzero []int `json:"nonzero,omitempty"`
 	One     []int `json:"one,omitempty"`
 	Any     []int `json:"any,omitempty"`
-	// Class and Sex name the starting heroes an inn row is offered to; both
-	// empty offers it to every hero. The game reads the words, and the
-	// catalog's HeroSlots are where the campaign holds the hero's class and
-	// sex.
-	Class string `json:"class,omitempty"`
-	Sex   string `json:"sex,omitempty"`
 	// Place names the building of a chapter town that hands the row's
 	// mission out: empty for the tavern's or inn's talk, else PlaceShop or
 	// PlaceSchool, whose rows name no NPC record.
@@ -39,12 +33,8 @@ type OfferRow struct {
 	// From, when positive and no stage is stated, offers the row at every
 	// stage from it on, until the row's mission is won.
 	From int `json:"from,omitempty"`
-	// Won are the missions that must all be won before the row is offered.
-	Won []int `json:"won,omitempty"`
-	// Global, when set, offers the row only while a mod global holds.
-	Global OfferGlobal `json:"global,omitzero"`
-	// When are further conditions that must all hold; Won and Global are
-	// members of the same list (Conditions).
+	// When are the row's conditions, which must all hold: the one list
+	// every key of a condition reads into (Form names the key).
 	When []OfferCondition `json:"when,omitempty"`
 	// MissionKey is the mod mission row key the row named its mission by;
 	// Topic holds that row's number.
@@ -101,19 +91,52 @@ type OfferCondition struct {
 	// Member is the registry key Companion names, set when the row is
 	// layered.
 	Member string `json:"member,omitempty"`
+	// Form is the towns-file key the condition was stated by, FormWhen for
+	// the when list; the test of the condition does not read it.
+	Form string `json:"-"`
 }
 
-// Conditions are every condition of the row: each won mission, the global
-// and the When list, in that order.
-func (r OfferRow) Conditions() []OfferCondition {
-	out := make([]OfferCondition, 0, len(r.Won)+1+len(r.When))
-	for _, m := range r.Won {
-		out = append(out, OfferCondition{Won: m})
+// The forms of a condition: the keys of a towns file that state one.
+const (
+	FormWhen   = ""
+	FormWon    = "won"
+	FormGlobal = "global"
+	FormClass  = "class"
+	FormSex    = "sex"
+)
+
+// Stated are the row's conditions of form, in row order.
+func (r OfferRow) Stated(form string) []OfferCondition {
+	var out []OfferCondition
+	for _, c := range r.When {
+		if c.Form == form {
+			out = append(out, c)
+		}
 	}
-	if r.Global.Set() {
-		out = append(out, OfferCondition{Global: r.Global})
+	return out
+}
+
+// State replaces the row's conditions of form with list, each of form, after
+// the conditions of the other forms.
+func (r *OfferRow) State(form string, list ...OfferCondition) {
+	when := slices.DeleteFunc(slices.Clone(r.When), func(c OfferCondition) bool { return c.Form == form })
+	for _, c := range list {
+		c.Form = form
+		when = append(when, c)
 	}
-	return append(out, r.When...)
+	if len(when) == 0 {
+		when = nil
+	}
+	r.When = when
+}
+
+// Global is the row's condition of form FormGlobal on a mod global; unset
+// when the row states none.
+func (r OfferRow) Global() OfferGlobal {
+	for _, c := range r.Stated(FormGlobal) {
+		return c.Global
+	}
+	return OfferGlobal{}
 }
 
 // StandsAt reports whether the row stands at stage, by its stages, its
@@ -283,9 +306,8 @@ func ChapterOffer(id, chapter, npc, mission int) OfferRow {
 func (r OfferRow) Equal(o OfferRow) bool {
 	return r.Kind == o.Kind && r.Topic == o.Topic && r.NPC == o.NPC && r.Town == o.Town && r.After == o.After &&
 		slices.Equal(r.Stages, o.Stages) && slices.Equal(r.Zero, o.Zero) && slices.Equal(r.Nonzero, o.Nonzero) &&
-		slices.Equal(r.One, o.One) && slices.Equal(r.Any, o.Any) && r.Class == o.Class && r.Sex == o.Sex &&
-		r.Place == o.Place && r.From == o.From && slices.Equal(r.Won, o.Won) && r.Global == o.Global &&
-		slices.Equal(r.When, o.When) && r.MissionKey == o.MissionKey && r.Talk == o.Talk && r.Lasts == o.Lasts
+		slices.Equal(r.One, o.One) && slices.Equal(r.Any, o.Any) &&
+		r.Place == o.Place && r.From == o.From && slices.Equal(r.When, o.When) && r.MissionKey == o.MissionKey && r.Talk == o.Talk && r.Lasts == o.Lasts
 }
 
 func (r OfferRow) Gates() [][]int { return [][]int{r.Zero, r.Nonzero, r.One, r.Any} }
@@ -360,21 +382,15 @@ func (c *Catalog) validateOffers(towns map[int]bool) error {
 			return bad("a tavern row states no stage floor or bank gate")
 		case r.After < 0:
 			return bad("after %d is negative", r.After)
-		case tavern && (r.Class != "" || r.Sex != ""):
-			return bad("a tavern row is offered to every starting hero; it states no class or sex")
-		case (r.Class != "" || r.Sex != "") && c.HeroSlots == nil:
-			return bad("class %q and sex %q are stated, but the catalog names no hero-slots", r.Class, r.Sex)
+		case !tavern && c.HeroSlots == nil && slices.ContainsFunc(r.When, func(h OfferCondition) bool { return h.Hero != "" }):
+			return bad("a hero condition is stated, but the catalog names no hero-slots")
 		case (!tavern || !talk) && seen[k]:
 			return bad("the row is named twice")
 		}
-		for i, m := range r.Won {
-			switch {
-			case m <= 0 || m > maxTavernValue:
-				return bad("won mission %d is outside the range 1 to %d", m, maxTavernValue)
-			case r.Kind == OfferMission && m == r.Topic:
-				return bad("won names mission %d, the mission the row itself gives", m)
-			case slices.Contains(r.Won[:i], m):
-				return bad("won names mission %d twice", m)
+		won := r.Stated(FormWon)
+		for i, w := range won {
+			if slices.ContainsFunc(won[:i], func(o OfferCondition) bool { return o.Won == w.Won }) {
+				return bad("won names mission %d twice", w.Won)
 			}
 		}
 		switch {
@@ -386,11 +402,15 @@ func (c *Catalog) validateOffers(towns map[int]bool) error {
 			return bad("talk %q is stated on a row that is not a tavern talk", r.Talk.Name)
 		}
 		for _, c := range r.When {
+			names := "when names won mission"
+			if c.Form != FormWhen {
+				names = c.Form + " names mission"
+			}
 			switch {
 			case c.Won < 0 || c.Won > maxTavernValue:
-				return bad("when names won mission %d, outside the range 1 to %d", c.Won, maxTavernValue)
+				return bad("%s %d, outside the range 1 to %d", names, c.Won, maxTavernValue)
 			case c.Won != 0 && r.Kind == OfferMission && c.Won == r.Topic:
-				return bad("when names won mission %d, the mission the row itself gives", c.Won)
+				return bad("%s %d, the mission the row itself gives", names, c.Won)
 			case c.Chapter < 0 || c.Chapter > maxTavernValue:
 				return bad("when names chapter %d, outside the range 1 to %d", c.Chapter, maxTavernValue)
 			case c.Hero != "" && !slices.Contains(HeroWords, c.Hero):

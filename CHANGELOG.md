@@ -54,6 +54,7 @@ modder or developer can notice gets no entry.
 - [BASE] The mod window's Missions page edits a mission's character adjustments: add a block, pick the character (the hero included), set statistics and skills, the pack and worn gear, move a block up or down; each change is one undo step.
 - [ROM1] A mod's tavern row can name its mission by key, play a talk from the mod's dialogs/ folder with the reward, wait on a when list (wins, globals, chapter, companion in the party or met, hero), last N main missions, and omit town for Plagat; the campaign graph shows the quest's title and reward, the editor's towns tools read and write these keys, and a mod's dialogs/ files are packed.
 - [BASE] The map editor's command and MCP tool refusals read in the install's language.
+- [BASE] Tavern, shop, school and inn rows take the same condition keys (won, global, class, sex, when).
 
 ## 0.168.0
 
