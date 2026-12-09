@@ -2927,7 +2927,6 @@
 "editor.cell.spell" = "клетка заклинания"
 "editor.cell.plain" = "клетка"
 "editor.cell.structure" = "клетка строения"
-"editor.cell.destination" = "клетка назначения"
 "editor.cell.clone" = "клетка копии"
 "editor.cell.sack" = "клетка мешка"
 "editor.cell.drop" = "клетка высадки"

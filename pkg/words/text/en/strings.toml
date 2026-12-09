@@ -2931,7 +2931,6 @@
 "editor.cell.spell" = "spell cell"
 "editor.cell.plain" = "cell"
 "editor.cell.structure" = "structure cell"
-"editor.cell.destination" = "destination"
 "editor.cell.clone" = "clone cell"
 "editor.cell.sack" = "sack cell"
 "editor.cell.drop" = "drop cell"
