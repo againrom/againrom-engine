@@ -526,6 +526,7 @@ func TestEditorCopiesTheWholeHandwrittenModWithoutChangingAnySourceFile(t *testi
 	// and only its map line changes; every other file keeps its name and bytes.
 	migrated := strings.ReplaceAll(declarations, "map = 'mission/{lang}/", "map = \"maps/{lang}/")
 	migrated = strings.ReplaceAll(migrated, ".alm'\r\n", ".alm\"\r\n")
+	migrated = strings.ReplaceAll(migrated, "party = [{character = 'sellsword'}]", "party = \"sellsword\"")
 	copied := tree(t, copyDir)
 	for name, want := range before {
 		at := name
