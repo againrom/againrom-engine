@@ -257,7 +257,7 @@ func (x *MapInspector) CheckModMap(m mod.Mission, source string) []ui.Inspection
 }
 
 func (x *MapInspector) checkModMap(m mod.Mission, source string, w *editorWorkspaceState) []ui.InspectionFinding {
-	model, err := mapedit.New(m.MapBytes)
+	model, err := x.openModel(m.MapBytes)
 	if err != nil {
 		return []ui.InspectionFinding{{Error: true, Rule: ruleMapDecode, Text: err.Error()}}
 	}

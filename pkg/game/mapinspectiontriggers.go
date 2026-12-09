@@ -31,6 +31,7 @@ type inspectionScript struct {
 	profile scriptprofile.Profile
 	m       *alm.Map
 	text    func(string) string // UTF-8 to the font's bytes
+	player  alm.TextField       // a player name field, in the map's table
 	// Slice-valued maps preserve duplicate identities rather than choosing one.
 	conditions, actions       map[uint32][]alm.ScriptNode
 	units, groups, structures map[uint32][]ui.InspectionTarget
@@ -39,8 +40,8 @@ type inspectionScript struct {
 // inspectScript adds the script's records and model to d. Records and lines
 // carry the font's bytes through text; the model's names stay UTF-8, the text
 // the name fields edit.
-func inspectScript(d *ui.InspectionDocument, m *alm.Map, script alm.Script, limits scriptprofile.Profile, text func(string) string) {
-	s := inspectionScript{doc: d, m: m, profile: limits, text: text, conditions: make(map[uint32][]alm.ScriptNode), actions: make(map[uint32][]alm.ScriptNode), units: make(map[uint32][]ui.InspectionTarget), groups: make(map[uint32][]ui.InspectionTarget), structures: make(map[uint32][]ui.InspectionTarget)}
+func inspectScript(d *ui.InspectionDocument, m *alm.Map, script alm.Script, limits scriptprofile.Profile, text func(string) string, player alm.TextField) {
+	s := inspectionScript{doc: d, m: m, profile: limits, text: text, player: player, conditions: make(map[uint32][]alm.ScriptNode), actions: make(map[uint32][]alm.ScriptNode), units: make(map[uint32][]ui.InspectionTarget), groups: make(map[uint32][]ui.InspectionTarget), structures: make(map[uint32][]ui.InspectionTarget)}
 	for _, n := range script.Conditions {
 		s.conditions[n.ID] = append(s.conditions[n.ID], n)
 	}
@@ -332,7 +333,7 @@ func (s *inspectionScript) parameter(r *ui.InspectionRecord, role string, tag, i
 			s.issue(r, fmt.Sprintf("Unresolved player slot %d", id))
 			return
 		}
-		s.line(r, fmt.Sprintf("Player slot %d: %s (no map anchor)", id, s.text(alm.PlayerNameText.Decode([]byte(s.m.Groups[id-1].Name)))), role)
+		s.line(r, fmt.Sprintf("Player slot %d: %s (no map anchor)", id, s.text(s.player.Decode([]byte(s.m.Groups[id-1].Name)))), role)
 		return
 	case 4:
 		if id >= 10001 {

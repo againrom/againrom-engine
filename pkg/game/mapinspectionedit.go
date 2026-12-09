@@ -297,7 +297,7 @@ func editKind(kind ui.RecordKind) (mapedit.Kind, error) {
 // planes as the file holds them, the passability bit in each tile word, and
 // the bytes of each record an edit addresses.
 func (s *mapInspectionEdits) Stored(d *ui.InspectionDocument) (ui.StoredMap, error) {
-	model, err := mapedit.New(d.SourceBytes)
+	model, err := s.inspector.openModel(d.SourceBytes)
 	if err != nil {
 		return ui.StoredMap{}, err
 	}

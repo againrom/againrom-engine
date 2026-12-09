@@ -41,7 +41,7 @@ func TestInspectScriptShapesAndNotesFollowOpRows(t *testing.T) {
 	}
 	inspect := func(ops scriptprofile.Ops) *ui.InspectionDocument {
 		d := &ui.InspectionDocument{}
-		inspectScript(d, m, sc, scriptprofile.For(ops, false), func(s string) string { return s })
+		inspectScript(d, m, sc, scriptprofile.For(ops, false), func(s string) string { return s }, alm.PlayerNameText)
 		return d
 	}
 	hasLine := func(r ui.InspectionRecord, sub string) bool {

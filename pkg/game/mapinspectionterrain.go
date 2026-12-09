@@ -136,7 +136,7 @@ func (s *mapInspectionEdits) CopyArea(refs []ui.RecordRef, box image.Rectangle) 
 		}
 		clip = c.(*selectionClip)
 	} else {
-		source, err := mapedit.New(s.model.Bytes())
+		source, err := s.inspector.openModel(s.model.Bytes())
 		if err != nil {
 			return nil, "", err
 		}

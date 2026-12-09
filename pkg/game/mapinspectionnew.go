@@ -107,7 +107,9 @@ func (x *MapInspector) openNew(source string) (*ui.InspectionDocument, error) {
 	if err != nil {
 		return nil, err
 	}
-	x.setTextCodec(model)
+	if model, err = x.openModel(model.Bytes()); err != nil {
+		return nil, err
+	}
 	s := &mapInspectionEdits{inspector: x, model: model, source: source, saved: model.Bytes(), modDir: x.modFolder()}
 	return s.project(model)
 }

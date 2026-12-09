@@ -124,6 +124,13 @@ func (s *mapInspectionEdits) copyTrigger(index int, from *triggerSource) (_ *ui.
 				"editor.script.triggersfull", limits.Triggers)
 		}
 		t := sc.Triggers[index]
+		source := m
+		if from != nil {
+			source = from.model
+		}
+		if t.Name, err = source.TextFieldValue(mapedit.KindTrigger, index, "name"); err != nil {
+			return false, err
+		}
 		checks := map[uint32]bool{}
 		for _, id := range conditionIDs(t) {
 			checks[id] = id != 0 && nodeIndex(sc.Conditions, id) >= 0
@@ -143,7 +150,7 @@ func (s *mapInspectionEdits) copyTrigger(index int, from *triggerSource) (_ *ui.
 		// Both games show a message by a page or a text section of the map.
 		dialogues := s.newDialogueCopier(limits.UntypedAsInt, from)
 		var steps []func(*alm.ScriptNode) error
-		tc.Name = copyName(t.Name, s.inspector.word("editor.trigger.copyname"))
+		tc.Name = copyName(t.Name, s.inspector.word("editor.trigger.copyname"), m.TextField(alm.ScriptLabelText))
 		if from != nil {
 			tc.Name = t.Name
 			tc.Condition = func(n *alm.ScriptNode) error { return from.rename(true, n) }
@@ -263,7 +270,7 @@ func copyRefusal(err error, word func(string) string) error {
 // copyName is name in format, the copy mark's words, with as many of name's
 // last characters cut as the record's name field needs. A name that already
 // carries the mark keeps one mark.
-func copyName(name, format string) string {
+func copyName(name, format string, label alm.TextField) string {
 	if before, after, ok := strings.Cut(format, "%s"); ok && before+after != "" {
 		if rest, ok := strings.CutPrefix(name, before); ok {
 			if rest, ok := strings.CutSuffix(rest, after); ok {
@@ -274,7 +281,7 @@ func copyName(name, format string) string {
 	runes := []rune(name)
 	for n := len(runes); ; n-- {
 		out := fmt.Sprintf(format, string(runes[:n]))
-		if b, err := alm.ScriptLabelText.Encode(out); n == 0 || err == nil && len(b) < alm.ScriptLabelLen {
+		if b, err := label.Encode(out); n == 0 || err == nil && len(b) < alm.ScriptLabelLen {
 			return out
 		}
 	}

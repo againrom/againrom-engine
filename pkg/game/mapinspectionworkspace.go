@@ -539,7 +539,7 @@ func (s *mapInspectionEdits) WorkspaceFields(scope string) []ui.InspectionField 
 			return nil
 		}
 		name, desc := s.metaTexts()
-		out := []ui.InspectionField{workspaceText("name", fmt.Sprintf("Map name (1251, %d bytes)", name.Field.Width-1), alm.MapNameText.Decode([]byte(m.Name))), workspaceText("description", fmt.Sprintf("Description (1251, %d bytes)", desc.Field.Width-1), s.MapFacts().Description)}
+		out := []ui.InspectionField{workspaceText("name", fmt.Sprintf("Map name (1251, %d bytes)", name.Field.Width-1), s.model.TextField(alm.MapNameText).Decode([]byte(m.Name))), workspaceText("description", fmt.Sprintf("Description (1251, %d bytes)", desc.Field.Width-1), s.MapFacts().Description)}
 		if !alm.HasMetaWords(s.model.Format()) {
 			return out
 		}
@@ -802,7 +802,7 @@ func (s *mapInspectionEdits) setMapMetadata(key, value string) (*ui.InspectionDo
 		switch key {
 		case "name":
 			var encoded []byte
-			encoded, err = alm.MapNameText.Encode(value)
+			encoded, err = m.TextField(alm.MapNameText).Encode(value)
 			if err == nil {
 				err = m.SetEncodedName(encoded)
 			}

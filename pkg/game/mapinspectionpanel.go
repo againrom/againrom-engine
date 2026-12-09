@@ -113,7 +113,7 @@ func (s *mapInspectionEdits) MapFacts() ui.InspectionMapFacts {
 	}
 	r := s.row()
 	m, err := s.model.Map()
-	f := mapFacts(m, err, r)
+	f := mapFacts(m, err, r, s.model.TextField(alm.MapNameText))
 	f.NoMode, f.NoStart, f.NoMetadata, f.NoSides = r.panelOff[panelMode], r.panelOff[panelStart], r.panelOff[panelMetadata], r.panelOff[panelSides]
 	f.VictoryNone, f.DefeatNone, f.DefeatSome = r.panelWords["victory.none"], r.panelWords["defeat.none"], r.panelWords["defeat.some"]
 	f.ModeShown = !alm.HasMetaWords(s.model.Format())
@@ -137,12 +137,12 @@ const (
 	blockDescription
 )
 
-func mapFacts(m *alm.Map, err error, r *editRow) ui.InspectionMapFacts {
+func mapFacts(m *alm.Map, err error, r *editRow, name alm.TextField) ui.InspectionMapFacts {
 	if err != nil {
 		return ui.InspectionMapFacts{}
 	}
 	descriptions := [...]string{shortDescription: m.Description, blockDescription: m.DescriptionBlock}
-	f := ui.InspectionMapFacts{Name: alm.MapNameText.Decode([]byte(m.Name)), Description: descriptions[r.descriptionField], Mode: m.Meta.Word70,
+	f := ui.InspectionMapFacts{Name: name.Decode([]byte(m.Name)), Description: descriptions[r.descriptionField], Mode: m.Meta.Word70,
 		Players: len(m.Groups), Sides: mapSides(m.Groups, r.allyKeep, r.allyIs)}
 	for _, d := range mapload.DropCells(m) {
 		f.Drops = append(f.Drops, image.Pt(int(d.X), int(d.Y)))

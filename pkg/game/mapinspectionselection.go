@@ -102,7 +102,7 @@ func selectionNote(format string, done, total int, extra []string) string {
 // record's cell.
 func (s *mapInspectionEdits) CopyRecords(refs []ui.RecordRef) (_ ui.InspectionClip, _ string, said error) {
 	defer s.worded(&said)
-	source, err := mapedit.New(s.model.Bytes())
+	source, err := s.inspector.openModel(s.model.Bytes())
 	if err != nil {
 		return nil, "", err
 	}

@@ -163,7 +163,7 @@ func (x *MapInspector) Editor() *ui.MapEditor {
 	// Archive maps by mission number, loose maps by title.
 	maps := slices.Clone(x.Maps)
 	for i := range maps {
-		maps[i].Name = alm.MapNameText.Decode([]byte(maps[i].Name))
+		maps[i].Name = x.listedMapName(maps[i].Name)
 		maps[i].Title = x.mapTitle(maps[i])
 	}
 	mission := func(e MapEntry) int { n, _ := missionNumber(e); return n }
@@ -295,11 +295,10 @@ func mapHostPath(src ui.MapSource, a *Archives) (string, bool) {
 
 func (x *MapInspector) inspect(b []byte, source string) (*ui.InspectionDocument, error) {
 	b, inside := alm.WithoutTextsRecord(b)
-	model, err := mapedit.New(b)
+	model, err := x.openModel(b)
 	if err != nil {
 		return nil, err
 	}
-	x.setTextCodec(model)
 	s := &mapInspectionEdits{inspector: x, model: model, source: source, saved: model.Bytes(), textsInside: inside, modDir: x.modFolder()}
 	s.savedInside = s.TextsInside()
 	d, err := s.project(model)
@@ -338,7 +337,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	}
 	v.SetTimeFlow(false)
 	v.ShowReadout(false)
-	d := &ui.InspectionDocument{Viewer: v, Source: source, Name: alm.MapNameText.Decode([]byte(m.Name)),
+	d := &ui.InspectionDocument{Viewer: v, Source: source, Name: model.TextField(alm.MapNameText).Decode([]byte(m.Name)),
 		Width: m.Width, Height: m.Height, SourceBytes: model.Bytes()}
 	for _, c := range mapload.DropCells(m) {
 		d.Drops = append(d.Drops, image.Pt(int(c.X), int(c.Y)))
@@ -556,7 +555,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	script, scriptErr := m.Script()
 	if scriptErr == nil {
 		limits := model.Profile()
-		inspectScript(d, m, script, limits, x.inspectionUTF8)
+		inspectScript(d, m, script, limits, x.inspectionUTF8, model.TextField(alm.PlayerNameText))
 		x.inspectNodeTexts(d.Script, model)
 		d.Script.Labels = liveLabels(script, limits, labels)
 		d.Script.Targets = x.scriptTargets(d, m, script, limits, w, row, heroes)
@@ -611,7 +610,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 			r.Warning = joinInspectionWarning(r.Warning, fmt.Sprintf("Unresolved enchantment grammar: %d authored records", m.TileMarkers.Count))
 		}
 		if section == 0 {
-			r.Details = append(r.Details, x.inspectionUTF8(alm.MapNameText.Decode([]byte(m.Name))), x.inspectionUTF8(m.Description), fmt.Sprintf("Metadata: %+v", m.Meta))
+			r.Details = append(r.Details, x.inspectionUTF8(model.TextField(alm.MapNameText).Decode([]byte(m.Name))), x.inspectionUTF8(m.Description), fmt.Sprintf("Metadata: %+v", m.Meta))
 		}
 		add(r)
 	}

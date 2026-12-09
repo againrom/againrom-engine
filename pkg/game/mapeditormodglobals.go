@@ -66,7 +66,7 @@ func (s *mapInspectionEdits) modMapScripts(w *editorWorkspaceState) []modMapScri
 				if len(b) == 0 {
 					continue
 				}
-				one.model, one.err = mapedit.New(b)
+				one.model, one.err = x.openModel(b)
 				prefix := namefold.ModTree(mod.MissionPlace{Map: rel}.Dialogs()) + "/"
 				var entries []string
 				spelled := map[string]string{}

@@ -339,13 +339,12 @@ func triggerWords(p scriptprofile.Profile, t alm.ScriptTrigger, kept func(f Fiel
 // pairs or actions than it has slots, a code above the alphabet, an id above
 // the cap) is a *ScriptLimitError and builds nothing.
 func NewScriptTrigger(t alm.ScriptTrigger) ([]byte, error) {
-	return newScriptTrigger(scriptprofile.First, t, nil)
+	return newScriptTrigger(scriptprofile.First, alm.ScriptLabelText, t, nil)
 }
 
-// newScriptTrigger is NewScriptTrigger under the limits p and leaving unchecked
-// the slot words kept reports, as triggerWords does.
-func newScriptTrigger(p scriptprofile.Profile, t alm.ScriptTrigger, kept func(f Field, v uint32) bool) ([]byte, error) {
-	name, err := alm.ScriptLabelText.Encode(t.Name)
+// newScriptTrigger is NewScriptTrigger under p, the name in label, unchecked kept.
+func newScriptTrigger(p scriptprofile.Profile, label alm.TextField, t alm.ScriptTrigger, kept func(f Field, v uint32) bool) ([]byte, error) {
+	name, err := label.Encode(t.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -698,13 +697,19 @@ func (e *Editor) copyNodes(src *Editor, k Kind, nodes []alm.ScriptNode, ids []ui
 		if next > maxID {
 			return nil, &CopyRefusalError{Why: CopyIDsFull, Kind: k, ID: maxID}
 		}
+		base, err := src.Record(k, at)
+		if err != nil {
+			return nil, err
+		}
 		n := nodes[at]
+		n.Label = src.TextField(alm.ScriptLabelText).Decode(base[:alm.ScriptLabelLen])
+		was := n.Label
 		if change != nil {
 			if err := change(&n); err != nil {
 				return nil, err
 			}
 		}
-		enc, err := alm.ScriptLabelText.Encode(n.Label)
+		enc, err := e.TextField(alm.ScriptLabelText).Encode(n.Label)
 		if err != nil {
 			return nil, err
 		}
@@ -712,7 +717,7 @@ func (e *Editor) copyNodes(src *Editor, k Kind, nodes []alm.ScriptNode, ids []ui
 			return nil, &CopyRefusalError{Why: CopyLongLabel, Kind: k, ID: id}
 		}
 		var label *string // an unchanged label keeps the node's label field
-		if n.Label != nodes[at].Label {
+		if n.Label != was {
 			text := string(enc)
 			label = &text
 		}
@@ -722,10 +727,6 @@ func (e *Editor) copyNodes(src *Editor, k Kind, nodes []alm.ScriptNode, ids []ui
 		}
 		// The copy is the node's record with its new id: every byte no
 		// field names (the second game's ten text fields among them) stays.
-		base, err := src.Record(k, at)
-		if err != nil {
-			return nil, err
-		}
 		rec, err := patchNode(base, label, n.Opcode, next, params)
 		if err != nil {
 			return nil, err

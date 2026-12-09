@@ -115,7 +115,7 @@ func (e *Editor) newTrigger(t alm.ScriptTrigger, like []byte) ([]byte, error) {
 	if like != nil {
 		kept = heldIn(like)
 	}
-	return newScriptTrigger(e.Profile(), t, kept)
+	return newScriptTrigger(e.Profile(), e.TextField(alm.ScriptLabelText), t, kept)
 }
 
 // setRecordTrigger writes t over record trigger i, whose bytes are rec,
@@ -389,7 +389,7 @@ func (e *Editor) FoldScript() error {
 	}
 	var recs []byte
 	for _, t := range r.Triggers {
-		b, err := newScriptTrigger(first, t, nil)
+		b, err := newScriptTrigger(first, e.TextField(alm.ScriptLabelText), t, nil)
 		if err != nil {
 			return err
 		}

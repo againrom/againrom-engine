@@ -15,7 +15,6 @@ import (
 	"againrom/pkg/herokind"
 	"againrom/pkg/launch"
 	"againrom/pkg/locale"
-	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
@@ -257,7 +256,7 @@ func TestPlayArgs(root, modsDir string, n int, hero string, ids ...string) ([]st
 // else a guest mission of testPlayGuest.
 func (x *MapInspector) testPlayMission(source string, b []byte, pkg *editorPackageSpec) (mod.Mission, error) {
 	var m mod.Mission
-	model, err := mapedit.New(b)
+	model, err := x.openModel(b)
 	if pkg == nil {
 		var rowErr error
 		if m, rowErr = x.testMissionOf(rowFor(model), source); rowErr != nil {

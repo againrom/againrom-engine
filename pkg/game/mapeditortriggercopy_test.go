@@ -401,13 +401,13 @@ func TestTriggerCopyRefusesInTheWordBook(t *testing.T) {
 // already carries the mark keeps one mark.
 func TestTriggerCopyNameFitsTheNameField(t *testing.T) {
 	for _, format := range []string{"%s (copy)", "%s (копия)"} {
-		if got := copyName("Set", format); got != strings.Replace(format, "%s", "Set", 1) {
+		if got := copyName("Set", format, alm.ScriptLabelText); got != strings.Replace(format, "%s", "Set", 1) {
 			t.Fatalf("%q", got)
 		}
-		if marked := strings.Replace(format, "%s", "Set", 1); copyName(marked, format) != marked {
-			t.Fatalf("%q copies as %q", marked, copyName(marked, format))
+		if marked := strings.Replace(format, "%s", "Set", 1); copyName(marked, format, alm.ScriptLabelText) != marked {
+			t.Fatalf("%q copies as %q", marked, copyName(marked, format, alm.ScriptLabelText))
 		}
-		got := copyName(strings.Repeat("Я", 63), format)
+		got := copyName(strings.Repeat("Я", 63), format, alm.ScriptLabelText)
 		b, err := alm.ScriptLabelText.Encode(got)
 		if err != nil || len(b) >= alm.ScriptLabelLen || !strings.HasSuffix(got, strings.TrimPrefix(format, "%s")) || !strings.HasPrefix(got, "ЯЯЯ") {
 			t.Fatalf("%q encodes to %d bytes: %v", got, len(b), err)

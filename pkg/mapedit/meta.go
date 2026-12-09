@@ -73,7 +73,8 @@ func (e *Editor) SetEncodedName(value []byte) error {
 	if len(value) >= len(img) || bytes.IndexByte(value, 0) >= 0 {
 		return fmt.Errorf("mapedit: name needs at most %d bytes without NUL", len(img)-1)
 	}
-	back, err := alm.MapNameText.Encode(alm.MapNameText.Decode(value))
+	field := e.TextField(alm.MapNameText)
+	back, err := field.Encode(field.Decode(value))
 	if err != nil || !bytes.Equal(back, value) {
 		return fmt.Errorf("mapedit: name bytes do not round trip through Windows-1251")
 	}

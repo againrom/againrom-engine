@@ -37,10 +37,22 @@ func (c fontTextCodec) Decode(b []byte) string {
 	return out.String()
 }
 
-func (x *MapInspector) setTextCodec(model *mapedit.Editor) {
+func (x *MapInspector) openModel(b []byte) (*mapedit.Editor, error) {
+	model, err := mapedit.New(b)
+	if err != nil {
+		return nil, err
+	}
 	if t := rowFor(model).text; t != nil {
 		model.SetTextCodec(t.codec(x.textSelector()))
 	}
+	return model, nil
+}
+
+func (x *MapInspector) listedMapName(raw string) string {
+	if t := editRows[filesOf(x.installGame()).newMapFormat].text; t != nil {
+		return t.codec(x.textSelector()).Decode([]byte(raw))
+	}
+	return alm.MapNameText.Decode([]byte(raw))
 }
 
 func (fontTextCodec) codec(selector int) alm.TextCodec { return fontTextCodec{selector} }
