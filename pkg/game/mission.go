@@ -7,6 +7,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 )
 
@@ -178,7 +179,11 @@ func StartMission(fsys entrySource, n int, t *mapload.Table, diff mapload.Diffic
 // decoded the bytes itself still reports the entry rather than a bare error.
 func StartMissionFrom(m *alm.Map, addr string, n int, t *mapload.Table, diff mapload.Difficulty,
 	party []mapload.PartyMember) (*Mission, error) {
-	placed, authored := placeParty(m, t, party, nil)
+	row := rowAdjust{list: newMissionIdentity(n, nil, tableMissions(t)).adjust(), hero: heroKey(party)}
+	placed, authored, t, err := placeParty(m, t, party, nil, row)
+	if err != nil {
+		return nil, err
+	}
 	ms, err := startMissionFromWith(m, addr, n, t, diff, placed, nil)
 	if err != nil {
 		return nil, err
@@ -187,18 +192,62 @@ func StartMissionFrom(m *alm.Map, addr string, n int, t *mapload.Table, diff map
 	return ms, nil
 }
 
-// placeParty withdraws each member's own placement; nil authored is m's own.
+// rowAdjust is a mission row's adjust list and the main hero's registry key.
+type rowAdjust struct {
+	list []mod.Adjustment
+	hero string
+}
+
+// placeParty is a fresh start's one party step, the door's and a headless
+// one's: each member takes the row's adjustment on his copy, then his own
+// placement is withdrawn; nil authored is m's own. The table it answers
+// adjusts the map's companions (Table.Adjust) and lays at a member's cell
+// the items he had no room for (Spill).
 func placeParty(m *alm.Map, t *mapload.Table, party []mapload.PartyMember,
-	authored []alm.Unit) ([]mapload.PartyMember, []alm.Unit) {
+	authored []alm.Unit, row rowAdjust) ([]mapload.PartyMember, []alm.Unit, *mapload.Table, error) {
+	placed := append([]mapload.PartyMember(nil), party...)
+	spill := map[int][]sim.ItemInstance{}
+	for i, member := range party {
+		a, ok := adjustFor(t, row.list, registryKey(member), row.hero)
+		if !ok {
+			continue
+		}
+		member = mapload.CloneParty([]mapload.PartyMember{member})[0]
+		items, err := adjustMember(&member, a, t)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("adjust %s: %v", a.Character, err)
+		}
+		if len(items) != 0 {
+			spill[i] = items
+		}
+		placed[i] = member
+	}
+	if t != nil && len(row.list) != 0 {
+		table, started := t, *t
+		started.Adjust = func(npc int, p *mapload.PartyMember) ([]sim.ItemInstance, bool) {
+			a, ok := adjustFor(table, row.list, companionKey(npc), row.hero)
+			if !ok {
+				return nil, false
+			}
+			next := mapload.CloneParty([]mapload.PartyMember{*p})[0]
+			items, err := adjustMember(&next, a, table)
+			if err != nil {
+				return nil, false
+			}
+			*p = next
+			return items, true
+		}
+		started.Spill = spill
+		t = &started
+	}
 	if m == nil {
-		return party, authored
+		return placed, authored, t, nil
 	}
 	if authored == nil {
 		authored = m.Units
 	}
-	placed := append([]mapload.PartyMember(nil), party...)
 	mapload.WithdrawPartyPlacements(m, t, placed)
-	return placed, authored
+	return placed, authored, t, nil
 }
 
 // startMissionFromWith places the party with draws; nil is the placement

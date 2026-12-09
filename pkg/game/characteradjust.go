@@ -13,7 +13,7 @@ import (
 
 // A mission row's adjust changes characters when the mission starts fresh
 // (mod.Adjustment). A person on the mission's map takes the change on the
-// copy the mission plays: the party that plays (startMission), and a
+// copy the mission plays: the party that plays (placeParty), and a
 // companion placement, met or not (mapload.Table.Adjust). A person of the
 // registry who is not on the map takes it on his record when the mission is
 // won (adjustRegistry), as a won mission writes its copies back; a mission

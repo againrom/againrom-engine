@@ -1,11 +1,8 @@
 package game
 
 import (
-	"fmt"
-
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
-	"againrom/pkg/mod"
 	"againrom/pkg/random"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
@@ -531,37 +528,22 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		withdrawSavedPartyPlacements(mv.Map, r.party)
 	}
 	entryParty := r.party
-	// The row's adjust changes the copies a fresh start plays: the party
-	// and the companions the map places.
-	var adjust []mod.Adjustment
-	spill := map[int][]sim.ItemInstance{}
-	hero := mod.PartyHero
-	if r.fresh() {
-		town := r.town
-		if town == nil {
-			town = ports.session.Town
-		}
-		adjust, hero = town.missionIdentity(r.n, tableMissions(table)).adjust(), heroKey(ports.session.Carried)
-	}
 	if r.fresh() {
 		// A fresh start drops the placements the original loader refuses.
 		// A resume rebuilds its placement set from the saved actors.
 		mapload.WithdrawBorderPlacements(mv.Map)
-		entryParty = make([]mapload.PartyMember, len(r.party))
-		for i, member := range r.party {
-			member = mapload.CloneParty([]mapload.PartyMember{member})[0]
-			if a, ok := adjustFor(table, adjust, registryKey(member), hero); ok {
-				items, err := adjustMember(&member, a, table)
-				if err != nil {
-					return nil, nil, fmt.Errorf("adjust %s: %v", a.Character, err)
-				}
-				if len(items) != 0 {
-					spill[i] = items
-				}
-			}
+		town := r.town
+		if town == nil {
+			town = ports.session.Town
+		}
+		row := rowAdjust{list: town.missionIdentity(r.n, tableMissions(table)).adjust(), hero: heroKey(ports.session.Carried)}
+		var err error
+		if entryParty, authored, table, err = placeParty(mv.Map, table, r.party, authored, row); err != nil {
+			return nil, nil, err
+		}
+		for i, member := range entryParty {
 			entryParty[i] = entryMember(member, table)
 		}
-		entryParty, authored = placeParty(mv.Map, table, entryParty, authored)
 	}
 	var draws *sim.Draws
 	if r.fresh() {
@@ -586,22 +568,6 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 			// on the map that hands him over, minted from that record.
 			for _, member := range r.town.waitingCompanions() {
 				started.Waiting = append(started.Waiting, entryMember(member, table))
-			}
-			if len(adjust) != 0 {
-				started.Adjust = func(npc int, p *mapload.PartyMember) ([]sim.ItemInstance, bool) {
-					a, ok := adjustFor(table, adjust, companionKey(npc), hero)
-					if !ok {
-						return nil, false
-					}
-					next := mapload.CloneParty([]mapload.PartyMember{*p})[0]
-					items, err := adjustMember(&next, a, table)
-					if err != nil {
-						return nil, false
-					}
-					*p = next
-					return items, true
-				}
-				started.Spill = spill
 			}
 		}
 		table = &started

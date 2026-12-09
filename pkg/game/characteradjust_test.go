@@ -78,6 +78,44 @@ func TestAdjustChangesThePlacedCompanionOnceAndHeKeepsIt(t *testing.T) {
 	want(joined, "the companion after the win")
 }
 
+// A headless start plays the row's adjust as the door: the placed companion's
+// statistic, and at the hero's cell the item his zero capacity refuses.
+func TestAdjustHeadlessStartPlaysAsTheDoor(t *testing.T) {
+	d := campaignFlowRows(t, campaignFlowRow(10,
+		`adjust = [{ hero = true, pack = ["Uncommon Dress"] }, { character = "npc22", body = "+7" }]`))
+	f := campaignFlowFront(t, d)
+	address, _ := MissionMap(10)
+	f.Archives.Containers.Overlay(address, func() ([]byte, error) { return handingMap(22), nil })
+	load := f.Carried[0].Carry.LiveLoad
+	load.Capacity, load.Movement = 0, sim.HumanMovement{}
+	party := mapload.CloneParty(f.Carried)
+	openMissionFlow(t, f, 10)
+	headless, err := StartMission(f.Archives.Containers, 10, f.Table, openDifficulty, party)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dress, _ := mapload.CheatItem("Uncommon Dress", f.Table)
+	var bodies []int32
+	for _, s := range []struct {
+		name string
+		ms   *Mission
+	}{{"the door", f.live.mission.state}, {"the headless start", headless}} {
+		at := s.ms.Start.Cells[0]
+		sacks := slices.DeleteFunc(s.ms.World.Sacks(), func(k sim.Sack) bool { return k.X != at.X || k.Y != at.Y })
+		if len(sacks) != 1 || len(sacks[0].ItemInstances) != 1 || sacks[0].ItemInstances[0].Code != dress.Code {
+			t.Fatalf("%s: sacks %+v at the hero's cell %v, want one holding the dress", s.name, sacks, at)
+		}
+		for _, p := range s.ms.Start.Roster {
+			if p.CompanionNPC == 22 {
+				bodies = append(bodies, p.Hero.Body)
+			}
+		}
+	}
+	if len(bodies) != 2 || bodies[0] != bodies[1] {
+		t.Fatalf("companion 22's body: %v from the door and the headless start, want one adjusted value twice", bodies)
+	}
+}
+
 // A campaign row's adjust changes a waiting record off the map at the win:
 // a LOAD inside the mission changes it no further, and the town that grants
 // the record joins it changed once. The hero a guest link's stash holds in
