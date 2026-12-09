@@ -366,9 +366,14 @@ func winRouteRecord(t *testing.T, chain mod.MissionData) []string {
 }
 
 // winRouteChain is the two-link chain the record plays: link 25 after the
-// win of 20, whose guest joins chapter 30, and link 27 after it.
+// win of 20, whose guest joins chapter 30, and link 27 after it. Both rows
+// name the passage none, which opens a link as the base did.
 func winRouteChain() mod.MissionData {
-	return mod.MissionData{Missions: []mod.Mission{guestDecl(), chainLink("m", "next", 9, 27, 25, "npc22")}}
+	d := mod.MissionData{Missions: []mod.Mission{guestDecl(), chainLink("m", "next", 9, 27, 25, "npc22")}}
+	for i := range d.Missions {
+		d.Missions[i].Passage = mod.PassageNone
+	}
+	return d
 }
 
 // Every win of both games and of a two-link mod chain leads where it led,

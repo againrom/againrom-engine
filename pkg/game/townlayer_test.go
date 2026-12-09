@@ -457,7 +457,7 @@ func TestTownLayerRefusals(t *testing.T) {
 // stands at that point on the map.
 func TestStatedMapPointPlacesATown(t *testing.T) {
 	e := town.Entry{ID: 2, MapPoint: town.MapPoint{Point: []int{5, 6}, Rect: []int{1, 2, 10, 8}}}
-	p, r, ok := townMapPoint(e, nil)
+	p, r, ok := townMapPoint(e.MapPoint, partyPlace{placeTown, e.ID}, nil)
 	if !ok || p != image.Pt(5, 6) || r != image.Rect(1, 2, 11, 10) {
 		t.Fatalf("stated point %v %v %v", p, r, ok)
 	}

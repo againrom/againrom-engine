@@ -48,9 +48,14 @@ func missionPairs(m Mission) ([]missionPair, error) {
 		p = append(p, missionPair{"Payment", strconv.Itoa(*m.Payment)})
 	}
 	for _, v := range []missionPair{{"texts", m.declared(m.Texts, m.textsTemplate)}, {"title", m.TitleKey}, {"briefing", m.BriefKey},
-		{"report", m.Report}, {"report-place", m.ReportPlace}} {
+		{"report", m.Report}, {"report-place", m.ReportPlace}, {"passage", m.Passage}} {
 		if v.value != "" {
 			p = append(p, missionPair{v.key, str(v.key, v.value)})
+		}
+	}
+	if m.MapPoint != nil {
+		if v, ok := writeTownMapPoint(*m.MapPoint); ok {
+			p = append(p, missionPair{"map-point", v})
 		}
 	}
 	if !m.Campaign() || m.GuestParty() || m.MainParty {
@@ -454,6 +459,11 @@ func CloneMission(m Mission) Mission {
 	if m.Payment != nil {
 		v := *m.Payment
 		m.Payment = &v
+	}
+	if m.MapPoint != nil {
+		v := *m.MapPoint
+		v.Point, v.Rect = slices.Clone(v.Point), slices.Clone(v.Rect)
+		m.MapPoint = &v
 	}
 	if m.Party != nil {
 		m.Party = append([]GuestMember{}, m.Party...)

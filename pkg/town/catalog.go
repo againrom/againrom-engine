@@ -90,10 +90,10 @@ func (p MapPoint) sources() int {
 	return n
 }
 
-// check is the map point's own rule: exactly one source, a positive
-// object, and a stated point of two coordinates with a rectangle of four,
-// none negative and the rectangle not empty.
-func (p MapPoint) check() error {
+// Check is the map point's own rule, a town's or a mission row's: exactly
+// one source, a positive object, and a stated point of two coordinates with
+// a rectangle of four, none negative and the rectangle not empty.
+func (p MapPoint) Check() error {
 	switch {
 	case p.sources() != 1, p.Object < 0:
 		return fmt.Errorf("must name exactly one map point source")
@@ -203,7 +203,7 @@ func (c *Catalog) Validate() error {
 		case e.OpensAfter < 0:
 			return bad("town catalog %s: town %d opens after mission %d", c.Catalog, e.ID, e.OpensAfter)
 		}
-		if err := e.MapPoint.check(); err != nil {
+		if err := e.MapPoint.Check(); err != nil {
 			return bad("town catalog %s: town %d %v", c.Catalog, e.ID, err)
 		}
 		for _, m := range e.Missions {

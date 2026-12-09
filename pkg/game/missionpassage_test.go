@@ -1,0 +1,294 @@
+package game
+
+import (
+	"image"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strconv"
+	"strings"
+	"testing"
+
+	"againrom/internal/synth"
+	"againrom/pkg/data"
+	"againrom/pkg/formats/reg"
+	"againrom/pkg/mod"
+	"againrom/pkg/render/terrain"
+	"againrom/pkg/sim"
+	"againrom/pkg/ui"
+	"againrom/pkg/vfs"
+)
+
+// passageFS places the town at (2,3), 10 at (2,13) and 20 at (32,23).
+func passageFS(t *testing.T) *vfs.FS {
+	t.Helper()
+	dir := t.TempDir()
+	write := func(name string, files []synth.File) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, synth.Archive(files), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	mask := image.NewPaletted(image.Rect(0, 0, 640, 480), worldMapPalette)
+	for x := 2; x <= 32; x++ {
+		mask.SetColorIndex(x, 23, 1)
+	}
+	for y := 3; y <= 23; y++ {
+		mask.SetColorIndex(2, y, 1)
+	}
+	for _, p := range []image.Point{{2, 3}, {32, 23}, {2, 13}} {
+		mask.SetColorIndex(p.X, p.Y, 2)
+	}
+	object := func(name string, x, y int32) synth.RegNode {
+		return synth.RegNode{Name: name, Kind: kindDir, Children: []synth.RegNode{
+			{Name: "MapPoint", Kind: kindIntArray, Ints: []int32{x, y}},
+			{Name: "MapRect", Kind: kindIntArray, Ints: []int32{x - 1, y - 1, 3, 3}}}}
+	}
+	registry := synth.Reg(kindRoot, []synth.RegNode{
+		{Name: "General", Kind: kindDir, Children: []synth.RegNode{{Name: "ObjectCount", Kind: kindInt, Int: 3}}},
+		object("MapObject1", 2, 3), object("MapObject2", 32, 23), object("MapObject3", 2, 13),
+		{Name: "MissionObjects", Kind: kindDir, Children: []synth.RegNode{
+			{Name: "Mission10", Kind: kindInt, Int: 3},
+			{Name: "Mission20", Kind: kindInt, Int: 2},
+			{Name: "Mission30", Kind: kindInt, Int: 2}}},
+	})
+	scenario := []synth.File{{Path: "globalmap.reg", Data: registry}, {Path: "npc.reg", Data: synth.NPCReg(nil)}}
+	for _, n := range []int{10, 20, 30} {
+		scenario = append(scenario, synth.File{Path: strconv.Itoa(n) + ".alm", Data: synth.ALM(synth.ALMOptions{Width: 24, Height: 24})})
+	}
+	main := write(MainArchive, []synth.File{{Path: "graphics/global.map/gmap.bmp", Data: synth.BMP24(image.NewRGBA(image.Rect(0, 0, 640, 480)))}})
+	graphics := write(GraphicsArchive, []synth.File{{Path: "global.map/pathmap.bmp", Data: synth.BMP8(mask)}})
+	fsys, err := vfs.Open([]string{main, graphics, write(ScenarioArchive, scenario)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fsys
+}
+
+// passageRows are 11 and 12 between 10 and 20, each with its own lines.
+func passageRows(eleven, twelve string) string {
+	return `[[mission]]
+kind = "campaign"
+key = "first"
+number = 10
+AutoGetMission = 11
+[[mission]]
+kind = "campaign"
+key = "east"
+number = 11
+map = "maps/east.alm"
+AutoGetMission = 12
+` + eleven + `[[mission]]
+kind = "campaign"
+key = "west"
+number = 12
+map = "maps/west.alm"
+AutoGetMission = 20
+` + twelve
+}
+
+// passageFront plays passageFS with the rows src; empty is no mod. Rows 11
+// and 12 carry title and briefing files; the text keys name west.*.
+func passageFront(t *testing.T, src string) *FrontEnd {
+	t.Helper()
+	f := winRouteFirstFront(t, mod.MissionData{})
+	f.Archives.Containers = passageFS(t)
+	f.Tiles = &terrain.Tileset{}
+	npcReg, err := reg.Parse(synth.Reg(0x11, []synth.RegNode{
+		{Name: "npc22", Kind: 0x01, Children: []synth.RegNode{
+			{Name: "Flags", Kind: 0x00, Str: "Hero,Mage,!MySex,Start"}, {Name: "DataBinID", Kind: 0x02, Int: 26}}},
+		{Name: "npc23", Kind: 0x01, Children: []synth.RegNode{
+			{Name: "Flags", Kind: 0x00, Str: "Hero,Mage,!MySex,Start"}, {Name: "DataBinID", Kind: 0x02, Int: 26}}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	npcs := data.LoadNPCCatalog(npcReg)
+	f.Table.NPC, f.Table.NPCCatalog = npcs.Defs, npcs
+	f.Table.Mods.Catalog = mod.InstallCharacters([]int32{22, 23})
+	if src == "" {
+		return f
+	}
+	f.Table.Mods.Set = mod.Set{Base: "rom1-en", Mods: []mod.SetEntry{{ID: "flow", Version: "1", Digest: "synthetic"}}}
+	words := map[string]string{"west.title": "WEST ROW", "west.brief": "The west row's briefing."}
+	look := func(k string) (string, bool) { v, ok := words[k]; return v, ok }
+	d, err := mod.ParseMissions("flow", mod.MissionsFile, []byte(src), look, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[int][2]string{11: {"EAST ROAD", "The east road waits."}, 12: {"WEST FILE", "The west file's briefing."}}
+	for i := range d.Missions {
+		if d.Missions[i].Map != "" {
+			d.Missions[i].MapBytes = synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: d.Missions[i].Key})
+		}
+		if w, ok := files[d.Missions[i].Number]; ok {
+			d.Missions[i].TextFiles = map[string][]byte{"title.txt": []byte(w[0]), "briefmap.txt": []byte(w[1])}
+		}
+	}
+	if _, err := f.SetModMissions(d); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// winPassage wins the live mission n and acknowledges the win.
+func winPassage(t *testing.T, f *FrontEnd, n int) ui.NoticeDest {
+	t.Helper()
+	if f.liveMission != n {
+		t.Fatalf("plays %d, want %d", f.liveMission, n)
+	}
+	f.live.mission.outcome = sim.OutcomeWon
+	dest, line, _ := continueMission(frontTransitions{f}, n, f.live.mission.state, listAdvance)()
+	t.Logf("win %d: %v %q", n, dest, line)
+	return dest
+}
+
+// passageScreen is the town screen a passage stands on.
+func passageScreen(t *testing.T, f *FrontEnd, dest ui.NoticeDest) *townScreen {
+	t.Helper()
+	if dest != ui.NoticeToTown {
+		t.Fatalf("the win went to %v, want the town screen's world map", dest)
+	}
+	s := f.TownScreen().(*townScreen)
+	if !s.AtWorldMap() {
+		t.Fatal("the town screen is not at the world map")
+	}
+	return s
+}
+
+// briefOf asserts mission n's text alone and continues into n.
+func briefOf(t *testing.T, f *FrontEnd, s *townScreen, n int) {
+	t.Helper()
+	v := s.WorldMapView()
+	if len(v.Missions) != 1 || v.Missions[0].Number != n || len(v.Route) != 0 {
+		t.Fatalf("brief of %d: missions %+v route %v", n, v.Missions, v.Route)
+	}
+	if v.HideScrolls || !v.ScrollHovered || v.Hovered != 0 || v.Missions[0].Problem != "" {
+		t.Fatalf("brief of %d: the scroll is not open with its text: %+v", n, v)
+	}
+	if v.Words.WorldHomeTitle != f.Words.OutcomeContinue && v.Words.WorldHomeTitle != ui.AuthoredWords().OutcomeContinue {
+		t.Fatalf("brief of %d: the town card reads %q, want the continue word", n, v.Words.WorldHomeTitle)
+	}
+	act := s.WorldMapChoose()
+	if act.Open == nil {
+		t.Fatalf("continue did not open mission %d: %+v", n, act)
+	}
+	if _, _, _, _, _, _, _, _, _, _, err := act.Open(); err != nil {
+		t.Fatalf("open %d: %v", n, err)
+	}
+}
+
+// roadOf asserts the road from from to to, walks it and answers it.
+func roadOf(t *testing.T, s *townScreen, from, to image.Point, n int) []image.Point {
+	t.Helper()
+	v := s.WorldMapView()
+	if len(v.Route) < 2 || v.Route[0] != from || v.Route[len(v.Route)-1] != to {
+		t.Fatalf("road to %d = %v, want %v to %v", n, v.Route, from, to)
+	}
+	route := v.Route
+	for i := 0; i < 4000; i++ {
+		if act := s.WorldMapTick(); act.Open != nil {
+			if _, _, _, _, _, _, _, _, _, _, err := act.Open(); err != nil {
+				t.Fatalf("open %d: %v", n, err)
+			}
+			return route
+		}
+	}
+	t.Fatalf("the road to %d never arrived", n)
+	return nil
+}
+
+// The owner's chain 10, 11, 12, 20. The installed campaign walks 10 to 20
+// as the base did. With 11 and 12 between, a mission without a point shows
+// its text, a link walks from the previous link's point, and the main party
+// walks to 20 from 10, the last mission with a point it won, also when it
+// played 11 or 12 itself and when the game is loaded inside 12.
+func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
+	ten, twenty := image.Pt(2, 13), image.Pt(32, 23)
+	base := passageFront(t, "")
+	openMissionFlow(t, base, 10)
+	road := roadOf(t, passageScreen(t, base, winPassage(t, base, 10)), ten, twenty, 20)
+	if want := worldMapRoute(base.worldMapAssets().mode(0).graph, ten, twenty, worldMapFallbackStep); !reflect.DeepEqual(road, want) {
+		t.Fatalf("installed road %v, want %v", road, want)
+	}
+	at11, at12 := "map-point = { point = [12, 23], rect = [10, 21, 5, 5] }\n", "map-point = { point = [22, 23], rect = [20, 21, 5, 5] }\n"
+	npc22, npc23 := "party = \"npc22\"\n", "party = \"npc23\"\n"
+	for _, c := range []struct {
+		name, eleven, twelve string
+		walk12, load         bool
+		companion            [2]int
+	}{
+		{"links without points", npc22, npc23, false, false, [2]int{22, 23}},
+		{"links with points, loaded inside 12", npc22 + at11, npc23 + at12, true, true, [2]int{22, 23}},
+		{"12 the main party's without a point", npc22, "", false, false, [2]int{22, 0}},
+		{"11 and 12 the main party's without points", "", "", false, false, [2]int{0, 0}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			rows := passageRows(c.eleven, c.twelve)
+			f := passageFront(t, rows)
+			openMissionFlow(t, f, 10)
+			plays := func() {
+				t.Helper()
+				for i, npc := range c.companion {
+					if npc != 0 && f.liveMission == 11+i && (len(f.liveParty) != 1 || f.liveParty[0].CompanionNPC != npc) {
+						t.Fatalf("mission %d plays %s, want npc%d", 11+i, winRouteParty(f.liveParty), npc)
+					}
+				}
+			}
+			briefOf(t, f, passageScreen(t, f, winPassage(t, f, 10)), 11)
+			plays()
+			s := passageScreen(t, f, winPassage(t, f, 11))
+			if c.walk12 {
+				roadOf(t, s, image.Pt(12, 23), image.Pt(22, 23), 12)
+			} else {
+				briefOf(t, f, s, 12)
+			}
+			if f.liveMission != 12 {
+				t.Fatalf("12's passage opened %d", f.liveMission)
+			}
+			plays()
+			if c.load {
+				g := passageFront(t, rows)
+				open, town, err := g.RestoreOriginal(guestMissionSave(t, f))
+				if err != nil || town {
+					t.Fatalf("LOAD inside 12: %t %v", town, err)
+				}
+				if _, _, _, _, _, _, _, _, _, _, err = open(); err != nil {
+					t.Fatal(err)
+				}
+				f = g
+			}
+			got := roadOf(t, passageScreen(t, f, winPassage(t, f, 12)), ten, twenty, 20)
+			if !reflect.DeepEqual(got, road) {
+				t.Fatalf("road 12 to 20 %v, want the road 10 to 20 %v", got, road)
+			}
+			if f.liveMission != 20 {
+				t.Fatalf("arrival opened %d, want 20", f.liveMission)
+			}
+		})
+	}
+}
+
+// The text screen shows a row's own title and briefing, else its texts
+// folder's files, else the default.
+func TestPassageBriefShowsTheRowsTextFirst(t *testing.T) {
+	f := passageFront(t, passageRows("party = \"npc22\"\n", "party = \"npc23\"\ntitle = \"west.title\"\nbriefing = \"west.brief\"\n"))
+	text := func(s *townScreen, n int, title, brief string) {
+		t.Helper()
+		v := s.WorldMapView()
+		if len(v.Missions) != 1 || v.Missions[0].Number != n || v.Missions[0].Title != title || !strings.Contains(v.Missions[0].Briefing, brief) {
+			t.Fatalf("the text of %d is %+v, want %q %q", n, v.Missions, title, brief)
+		}
+	}
+	openMissionFlow(t, f, 10)
+	s := passageScreen(t, f, winPassage(t, f, 10))
+	text(s, 11, "EAST ROAD", "The east road waits.")
+	briefOf(t, f, s, 11)
+	s = passageScreen(t, f, winPassage(t, f, 11))
+	text(s, 12, "WEST ROW", "The west row's briefing.")
+	m := worldMapEntryBuilder{assets: s.art.worldMap(), in: s.in}.record(worldMapEntry{place: partyPlace{id: 20}, text: "mission-files", point: "registry"})
+	if m.Title != "Mission 20" || m.Briefing != "Briefing unavailable" {
+		t.Fatalf("mission 20 without a row or files reads %q %q, want the default", m.Title, m.Briefing)
+	}
+}

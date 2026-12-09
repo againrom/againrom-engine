@@ -17,7 +17,8 @@ type missionTransitions interface {
 	route(n, successor int) winRoute
 	// opener builds the opener of mission n over the party the campaign holds.
 	opener(n int) ui.MapOpener
-	// travelOn shows the road from won mission n to successor.
+	// travelOn shows the passage from won mission n into successor; false
+	// opens it directly.
 	travelOn(n, successor int) bool
 	// returnToTown rebuilds the reused gates screen after mission n and
 	// travels home.

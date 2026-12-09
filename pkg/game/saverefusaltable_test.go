@@ -16,6 +16,7 @@ func TestSaveRefusalTablesGiveTodaysAnswers(t *testing.T) {
 		refusedCompleted:      "the campaign is complete; there is no save point after its ending",
 		refusedWorldMapReturn: "return to the city before saving",
 		refusedListMap:        "a map opened from the list is not a game and cannot be saved",
+		refusedPassage:        "the party is on its way to a mission; save inside it",
 	}
 	typed := map[refusalCondition]string{
 		refusedTalk:     "save.refused.talk",
@@ -32,8 +33,8 @@ func TestSaveRefusalTablesGiveTodaysAnswers(t *testing.T) {
 		table *refusalTable
 		rows  []refusalCondition
 	}{
-		{"first", firstRefusals, []refusalCondition{refusedNoGame, refusedCompleted, refusedWorldMapReturn, refusedListMap}},
-		{"second", secondRefusals, []refusalCondition{refusedCompleted, refusedWorldMapReturn, refusedListMap, refusedTalk, refusedNotice, refusedWorldMap, refusedLost, refusedHere}},
+		{"first", firstRefusals, []refusalCondition{refusedNoGame, refusedCompleted, refusedWorldMapReturn, refusedListMap, refusedPassage}},
+		{"second", secondRefusals, []refusalCondition{refusedCompleted, refusedWorldMapReturn, refusedListMap, refusedTalk, refusedNotice, refusedWorldMap, refusedLost, refusedHere, refusedPassage}},
 	}
 	for _, tc := range tables {
 		held := map[refusalCondition]bool{}

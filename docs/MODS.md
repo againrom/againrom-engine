@@ -1104,6 +1104,8 @@ add a mission; see Campaign flow below.
 | `sex` | optional, guest missions only; `"male"` or `"female"`: the mission plays only when the starting hero is of that sex |
 | `report` | optional, a row with a `map`; the name of a dialogue file in the map's dialogue folder (`<stem>.dialogs/<name>.toml`, see Interactive dialogues) whose nodes offer no replies. The town plays it once after the mission's win (see Mission reports) |
 | `report-place` | optional, only with `report`; `"tavern"` or `"inn"`: the room page the report plays in. Without it the report plays in the town's talk room: the tavern in the first game, the inn in the second |
+| `passage` | optional, first game; `"map"`, `"brief"` or `"none"`: how the win that opens the mission leads into it (see The road to a mission) |
+| `map-point` | optional; the mission's world-map point, written as a town's `map-point` (see Towns): `{ object = n }`, `{ record = true }` or `{ point = [x, y], rect = [x, y, w, h] }`. A mission the install's registry places keeps the registry's point |
 | `off` | `true` switches off the mission of `number` another mod declares; the table holds only `number`, `off` and `kind` |
 
 `{lang}` in `map` or `texts` becomes the language the game runs in (`en`,
@@ -1336,6 +1338,66 @@ map    = "maps/second.alm"
 after  = 25
 gold   = 100
 party  = [{ character = "npc22" }, { character = "sellsword", level = 2, weapon = "Iron Short Sword", armour = ["Hard Leather Mail"] }]
+```
+
+### The road to a mission
+
+In the first game a win that opens the next mission with no town between
+leads into it by a passage (DIV-6037). The road is walked by the party
+that plays the next mission, its row's `party` (the main party without
+one). It walks from the point of the last mission with a point that party
+won on the line of wins that opened one another, to the next mission's
+point; a mission without a point does not move the party. Two missions in
+a row that parties other than the main party play are one journey: the
+second walks from the first's point, and so does a guest link from the
+link before it. The main party waits where it won while another party
+plays, and walks on from there. When no won mission on the line has a
+point, the main party starts where it stands, as the installed campaign
+does.
+
+`passage` chooses what the player sees:
+
+| value | the player sees |
+|---|---|
+| `map` | the world map with the road from the party's point to the mission's point; arrival opens the mission |
+| `brief` | the world map with the mission's scroll open: its title and world-map text (the row's `title` and `briefing`, else `title.txt` and `briefmap.txt` of the row's `texts` or the install's, else `Mission <n>`), and the town scroll turned into the continue button; it, or Enter, opens the mission |
+| `none` | the mission opens at once |
+
+Without `passage`, the road shows when the party has a point to walk from
+and the mission has a point (the registry's, else the row's `map-point`);
+otherwise a mission a mod's row names shows `brief`, and an installed
+mission no row names opens at once, as before. `map` with an end that has
+no point shows `brief`. A SAVE is refused while a passage leads into a
+guest link, which the win has already begun.
+
+For example, 11 and 12 between 10 and 20: the win of 10 shows 11's text,
+the win of 11 walks from 11's point to 12's, and the win of 12 walks the
+main party from 10's point to 20, the road the installed campaign shows:
+
+```toml
+[[mission]]
+kind = "campaign"
+key = "first"
+number = 10
+AutoGetMission = 11
+
+[[mission]]
+kind = "campaign"
+key = "east"
+number = 11
+map = "maps/east.alm"
+AutoGetMission = 12
+party = "npc22"
+map-point = { point = [300, 210], rect = [290, 200, 20, 20] }
+
+[[mission]]
+kind = "campaign"
+key = "west"
+number = 12
+map = "maps/west.alm"
+AutoGetMission = 20
+party = "npc23"
+map-point = { object = 4 }
 ```
 
 ### Mission reports
@@ -1945,7 +2007,8 @@ A new town names `description`, `hooks`, `offers` and `map-point`. The merged
 catalog passes the same checks as a shipped one, after each mod: the entry
 format, the description and its rooms, the campaign's opening missions, one
 town per mission, and a stated point and rect inside the picture of every
-world-map mode.
+world-map mode. A mission row's `map-point` is read by the same reader and
+resolved by the same rule (see The road to a mission).
 
 Every town must be able to open. The towns with `opens-after = 0` are open
 from the start, and they must offer at least one mission. A town opens when a

@@ -39,6 +39,7 @@ modder or developer can notice gets no entry.
 - [BASE] Map editor MCP: resize_map gives the open map new sides in either game, moving every record, trap cell, script cell and area with the chosen anchor and keeping every old cell's height; it refuses what would fall off the map or on a cell the editor's add refuses, and with crop removes those, a trap alone, naming every removed record; it has a dry run and one Undo step.
 - [BASE] A map opened by File/Open, recent maps or a path from inside a mod folder now opens that mod, so Save writes it in place and the speaker binding works; the speaker refusal now speaks of one unit and names the install or a packed mod.
 - [BASE] Saving a mod's missions now writes every row's party in the current form ("npc23", ["a", "b"], "main"), rows you did not touch included; a party whose members carry level, gear or grants keeps the table form.
+- [BASE] Mission rows take passage (map, brief, none) and map-point; the party that plays a mission walks the world-map road from the last mission it won that has a point, so a chain of another party's missions no longer moves the main party, and a brief shows the row's title and briefing first.
 
 ## 0.168.0
 

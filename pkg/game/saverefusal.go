@@ -21,6 +21,7 @@ const (
 	refusedWorldMap
 	refusedLost
 	refusedHere
+	refusedPassage
 	refusalConditions
 )
 
@@ -60,11 +61,13 @@ var (
 		saveRefusal{condition: refusedCompleted, text: "the campaign is complete; there is no save point after its ending"},
 		saveRefusal{condition: refusedWorldMapReturn, text: "return to the city before saving"},
 		saveRefusal{condition: refusedListMap, text: "a map opened from the list is not a game and cannot be saved"},
+		saveRefusal{condition: refusedPassage, text: "the party is on its way to a mission; save inside it"},
 	)
 	secondRefusals = refusals(
 		firstRefusals[refusedCompleted],
 		firstRefusals[refusedWorldMapReturn],
 		firstRefusals[refusedListMap],
+		firstRefusals[refusedPassage],
 		saveRefusal{condition: refusedTalk, reasonWord: "save.refused.talk", text: errSavingUnavailable.Error()},
 		saveRefusal{condition: refusedNotice, reasonWord: "save.refused.notice", text: errSavingUnavailable.Error()},
 		saveRefusal{condition: refusedWorldMap, reasonWord: "save.refused.world_map", text: errSavingUnavailable.Error()},

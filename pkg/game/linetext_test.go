@@ -206,7 +206,7 @@ func lineTextRows() []lineTextRow {
 		{"world map title and briefing", title,
 			func(src entrySource, _ []byte, _ TextCode) any {
 				a := &worldMapAssets{texts: map[int]worldMapText{}, reads: map[string]int{}}
-				return []any{a.missionText(src, 21), a.reads}
+				return []any{a.missionText(src, 21, nil), a.reads}
 			},
 			func(src entrySource, _ []byte, _ TextCode) any {
 				reads := map[string]int{}
@@ -223,7 +223,7 @@ func lineTextRows() []lineTextRow {
 		{"world map brief map", briefMap,
 			func(src entrySource, _ []byte, _ TextCode) any {
 				a := &worldMapAssets{texts: map[int]worldMapText{}, reads: map[string]int{}}
-				return a.missionText(src, 21)
+				return a.missionText(src, 21, nil)
 			},
 			func(src entrySource, _ []byte, _ TextCode) any {
 				t := worldMapText{title: "Mission 21", brief: "Briefing unavailable"}

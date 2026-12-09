@@ -88,6 +88,11 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 	if t := f.townUI; t != nil && t.worldMap != nil && t.worldMap.returnMission != 0 {
 		return Snapshot{}, "", f.campaign().refusals().refuse(refusedWorldMapReturn)
 	}
+	if t := f.townUI; t != nil && t.worldMap != nil && f.missionIdentity(t.worldMap.passageTo()).guest {
+		// The guest link the passage leads into was begun at the win; a town
+		// SAV cannot hold it.
+		return Snapshot{}, "", f.campaign().refusals().refuse(refusedPassage)
+	}
 	var s Snapshot
 	edition := f.Base().Profile.Edition()
 	s.game = edition.SaveTag

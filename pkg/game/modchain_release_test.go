@@ -47,14 +47,22 @@ func chainFront(t *testing.T, dir string, ids ...string) *FrontEnd {
 }
 
 // chainSecond plays the chain's first link through guestPlay, wins it through
-// the map driver's continuation and opens the second link. It answers the
-// guest's experience at the end of the first link.
+// the map driver's continuation, which shows the second link's text, and
+// continues into the second link. It answers the guest's experience at the
+// end of the first link.
 func chainSecond(t *testing.T, f *FrontEnd, app *ui.App) [6]int32 {
 	t.Helper()
 	gained := guestPlay(t, f, app)
 	stash := f.Town.guest.stash
-	if dest, line := guestWin(t, f); dest != ui.NoticeToMission || !strings.Contains(line, "goes on to mission 26") {
+	if dest, line := guestWin(t, f); dest != ui.NoticeToTown {
 		t.Fatalf("the first link's win led to %v: %q", dest, line)
+	}
+	s, ok := f.TownScreen().(*townScreen)
+	if !ok || !s.AtWorldMap() {
+		t.Fatal("the first link's win does not stand on the world map")
+	}
+	if v := s.WorldMapView(); len(v.Missions) != 1 || v.Missions[0].Number != chainSecondNo || len(v.Route) != 0 {
+		t.Fatalf("the first link's win shows %+v route %v, want the text of link %d", v.Missions, v.Route, chainSecondNo)
 	}
 	g := f.Town.guest
 	// The won first link keeps the companion it landed, as she ended it, in
@@ -66,7 +74,11 @@ func chainSecond(t *testing.T, f *FrontEnd, app *ui.App) [6]int32 {
 	if !bytes.Equal(g.stash, stash) || slices.ContainsFunc(f.Carried, func(p mapload.PartyMember) bool { return p.CompanionNPC == 0 }) {
 		t.Fatalf("the waiting party came back between the links: %v", modJoinRoster(f))
 	}
-	if err := app.OpenMission(f.MissionOpener(chainSecondNo)); err != nil {
+	act := s.WorldMapChoose()
+	if act.Open == nil {
+		t.Fatalf("continue on the text of link %d opened nothing: %+v", chainSecondNo, act)
+	}
+	if err := app.OpenMission(act.Open); err != nil {
 		t.Fatalf("open the second link: %v", err)
 	}
 	return gained

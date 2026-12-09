@@ -65,7 +65,8 @@ type winRowSet struct {
 	rows  []winRow
 	route func(f *FrontEnd, n, successor int) winRoute
 	home  func(f *FrontEnd, n int)
-	// travel shows the road to a declared successor; nil opens it directly.
+	// travel shows the passage into a declared successor; nil opens it
+	// directly.
 	travel func(f *FrontEnd, n, successor int) bool
 }
 
@@ -348,26 +349,21 @@ func chapterPlace(f *FrontEnd, in winInput, s *winState) (int, string) {
 func chapterRoute(f *FrontEnd, n, successor int) winRoute {
 	travels := WorldMapDescriptionFor(f.Base().Profile).Page.WinTravel
 	a := f.worldMapAssets()
-	// A guest mission the win opened has no registry entry and keeps its
-	// direct open; every other successor without an entry arrives at the town.
+	// A guest mission the win opened keeps its passage; every other
+	// successor the map does not place arrives at the town.
 	guest := f.Town != nil && f.Town.guest != nil && f.Town.guest.mission.Number == successor
-	// Only a Valid row is on the map, as opening the map judges it.
-	state := missionAbsent
-	if a != nil {
-		_, _, state = a.data.missionObject(successor, -1)
-	}
-	unmapped := travels && a != nil && a.data != nil && state != missionValid && !guest
+	// Only a Valid row or a row's map-point is on the map, as opening the
+	// map judges it.
+	mapped := (worldMapEntryBuilder{assets: a, in: &f.InstallResources}).record(worldMapEntry{place: partyPlace{id: successor}, point: "registry"}).Enabled
+	unmapped := travels && a != nil && a.data != nil && !mapped && !guest
 	route := f.CampaignSession.routeAfterWin(f.Campaign.Value(), n, successor, unmapped)
 	if route != winMission || !travels {
 		return route
 	}
-	if state == missionValid && slices.Contains(f.Town.Available(), successor) {
-		return winTravel
-	}
-	return route
+	return winTravel
 }
 
-// chapterTravel shows the road from won mission n to its successor.
+// chapterTravel shows the passage from won mission n to its successor.
 func chapterTravel(f *FrontEnd, n, successor int) bool {
 	return f.TownScreen().(*townScreen).beginWorldMapTravel(n, successor)
 }

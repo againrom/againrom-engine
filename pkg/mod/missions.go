@@ -15,6 +15,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/herokind"
 	"againrom/pkg/locale"
+	"againrom/pkg/town"
 )
 
 // The kinds of a mission declaration. A guest mission is a new mission a
@@ -30,6 +31,17 @@ const (
 // CarryJoin is the one carry rule: the guest member joins the party through
 // the next town's own grant of that companion.
 const CarryJoin = "join"
+
+// The passages a mission row names: the road on the world map, the
+// mission's world-map text with a continue button, or no screen at all.
+const (
+	PassageMap   = "map"
+	PassageBrief = "brief"
+	PassageNone  = "none"
+)
+
+// Passages are the values of a row's passage, in the order the docs list them.
+var Passages = []string{PassageMap, PassageBrief, PassageNone}
 
 // Bounds of a mission declaration.
 const (
@@ -98,6 +110,12 @@ type Mission struct {
 	AutoLine       int  `json:",omitempty"`
 	Payment        *int `json:",omitempty"`
 	MainParty      bool `json:",omitempty"`
+	// Passage is how the win before the mission leads into it: PassageMap,
+	// PassageBrief or PassageNone; empty is the default the game decides.
+	Passage string `json:",omitempty"`
+	// MapPoint is the mission's world-map point, as a town's map-point
+	// states it; a number the registry places keeps the registry's point.
+	MapPoint *town.MapPoint `json:",omitempty"`
 
 	// Class and Sex name the starting heroes a guest mission plays for, as
 	// herokind.Parse reads them; both empty is every hero. Missions after one
@@ -222,6 +240,23 @@ func (m Mission) Companion() int {
 		return 0
 	}
 	return n
+}
+
+// Walker names the party that plays the row: PartyMain, or the keys of its
+// members in order of their names, joined by commas.
+func (m Mission) Walker() string {
+	if m.Guest != 0 {
+		return InstallCharacterKey(int32(m.Guest))
+	}
+	if len(m.Party) == 0 {
+		return PartyMain
+	}
+	keys := make([]string, len(m.Party))
+	for i, g := range m.Party {
+		keys[i] = g.ID()
+	}
+	slices.Sort(keys)
+	return strings.Join(keys, ",")
 }
 
 // after is the guest missions that play after mission n is won, for any
@@ -408,7 +443,7 @@ func cycleText(numbers []int) string {
 
 // ParseMissions reads data/missions.toml of the mod id: [[mission]] tables
 // with the keys kind, key, number, map, texts, title, briefing, after, guest,
-// chapter, gold, carry, party, class, sex and off. A replacing mission takes
+// chapter, gold, carry, party, class, sex, passage, map-point and off. A replacing mission takes
 // no key of the guest. title and briefing are text keys of the mod read through look;
 // "{lang}" in map or texts becomes lang. A refusal names the file and the
 // line. The missions kind adds the file form's declarations of the same mod
@@ -523,6 +558,18 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			case "report-place":
 				if m.ReportPlace, err = str(); err == nil && !slices.Contains(ReportPlaces, m.ReportPlace) {
 					err = bad(p.line, "report-place is %q; use %q", m.ReportPlace, strings.Join(ReportPlaces, `" or "`))
+				}
+			case "passage":
+				if m.Passage, err = str(); err == nil && !slices.Contains(Passages, m.Passage) {
+					err = bad(p.line, "passage is %q; use \"%s\"", m.Passage, strings.Join(Passages, `" or "`))
+				}
+			case "map-point":
+				var mp town.MapPoint
+				if mp, err = townMapPoint(file, p); err == nil {
+					if cerr := mp.Check(); cerr != nil {
+						err = bad(p.line, "map-point %v", cerr)
+					}
+					m.MapPoint = &mp
 				}
 			case "title":
 				err = text(&m.Title, &m.TitleKey)

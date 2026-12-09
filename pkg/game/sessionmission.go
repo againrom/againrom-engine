@@ -79,6 +79,15 @@ func (f *FrontEnd) missionIdentity(n int) missionIdentity {
 // one whose map a mod replaces.
 func (id missionIdentity) modMap() bool { return id.own != nil || id.replaced != nil }
 
+// row is the active mods' row of the mission: a mod's own mission, else the
+// campaign row of its number; nil for none.
+func (id missionIdentity) row() *mod.Mission {
+	if id.own != nil {
+		return id.own
+	}
+	return id.campaign
+}
+
 // mapMission is the mod mission whose map the mission plays: a mod's own
 // mission, else the one whose map replaces n's; nil for an install map.
 func (id missionIdentity) mapMission() *mod.Mission {

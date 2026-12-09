@@ -25,7 +25,7 @@ type worldMapCampaign interface {
 // region (`TOWN-118`).
 func worldMapHover(c worldMapCampaign, p image.Point) {
 	s := c.worldMapNow()
-	if s == nil {
+	if s == nil || s.brief {
 		return
 	}
 	if s.pickNearest() {
@@ -55,7 +55,7 @@ func worldMapHover(c worldMapCampaign, p image.Point) {
 // (DIV-1479).
 func worldMapMove(c worldMapCampaign, delta int) {
 	s := c.worldMapNow()
-	if s == nil || len(s.missions) == 0 || delta == 0 {
+	if s == nil || len(s.missions) == 0 || delta == 0 || s.brief {
 		return
 	}
 	if s.pickNearest() {
@@ -87,9 +87,12 @@ func worldMapMove(c worldMapCampaign, delta int) {
 // value or the selection (`TOWN-485`, `TOWN-486`, High; `TOWN-487` binds
 // Return through the campaign; R2-ENGINE-428). So Enter does what a click
 // that misses every scroll does at the same moment (skipTravel). It never
-// opens a record itself and reports no problem (DIV-1546).
+// opens a record itself and reports no problem (DIV-1546). On a passage's
+// text it is the continue button.
 func worldMapChoose(c worldMapCampaign) ui.TownAction {
-	if s := c.worldMapNow(); s != nil {
+	if s := c.worldMapNow(); s != nil && s.brief {
+		return c.arriveWorldMap()
+	} else if s != nil {
 		s.skipTravel()
 	}
 	return ui.TownAction{}
@@ -108,6 +111,13 @@ func worldMapChoose(c worldMapCampaign) ui.TownAction {
 func worldMapClick(c worldMapCampaign, p image.Point) ui.TownAction {
 	s := c.worldMapNow()
 	if s == nil {
+		return ui.TownAction{}
+	}
+	if s.brief {
+		// A passage's text: the town card continues, nothing else answers.
+		if i, ok := ui.WorldMapCardAt(c.WorldMapView(), p); ok && i < 0 {
+			return c.arriveWorldMap()
+		}
 		return ui.TownAction{}
 	}
 	if s.pickNearest() {

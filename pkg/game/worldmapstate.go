@@ -27,6 +27,9 @@ type worldMapState struct {
 	// It is separate from selected: home is the party's town, not a mission
 	// scroll.
 	returnMission int
+	// brief is a passage that shows its one record's text with the town
+	// card as the continue button instead of a road (missionPassage).
+	brief bool
 	// homeTown is the catalog entry of the party's town, whose point is
 	// home: where a homeward trip ends and the map's at-home rules hold. The
 	// zero entry is the starting town's.
@@ -141,6 +144,18 @@ func (s *worldMapState) hideScrolls() bool {
 		return true
 	}
 	return s.returnMission != 0 || s.current != s.home()
+}
+
+// passageTo is the mission the open map leads into: a passage's text, or
+// the record a travel runs to; zero for none.
+func (s *worldMapState) passageTo() int {
+	switch {
+	case s.brief && len(s.missions) > 0:
+		return s.missions[0].Number
+	case s.returnMission == 0 && s.travelling() && s.selected < len(s.missions) && s.missions[s.selected].Kind != placeTown:
+		return s.missions[s.selected].Number
+	}
+	return 0
 }
 
 // travellingTo reports whether the party is on its way to mission i: the
@@ -264,7 +279,7 @@ func (s *worldMapState) crossDrawn() bool {
 // and none runs: the map opens travelling, and a paint with no travel starts
 // it again (R2-ENGINE-272, R2-ENGINE-432).
 func (s *worldMapState) openTravel() {
-	if s.modeSpec().Travel == "first" && len(s.missions) > 0 {
+	if s.modeSpec().Travel == "first" && len(s.missions) > 0 && !s.brief {
 		s.startTravel(0)
 	}
 }
@@ -300,6 +315,16 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 		HideScrolls: s.hideScrolls(),
 		Returning:   s.returnMission != 0, Destination: s.home(),
 		Problem: a.problem,
+	}
+	if s.brief && len(v.Missions) > 0 {
+		// The record's scroll stands open with its text, the town card
+		// titled as the continue button.
+		v.HideScrolls, v.ScrollHovered, v.Hovered, v.CardBase = false, true, 0, 0
+		v.Missions[0].Problem = ""
+		v.Words.WorldHomeTitle = in.words.OutcomeContinue
+		if v.Words.WorldHomeTitle == "" {
+			v.Words.WorldHomeTitle = ui.AuthoredWords().OutcomeContinue
+		}
 	}
 	if d == nil {
 		return v

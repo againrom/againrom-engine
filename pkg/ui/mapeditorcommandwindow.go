@@ -584,6 +584,18 @@ type ModMissionPlace struct {
 	Landing              int
 	Guest, Chapter, Gold int
 	Party                []ModPartyMember
+	// Passage and MapPoint are the row's passage and world-map point as it
+	// states them; empty and nil for none.
+	Passage  string
+	MapPoint *ModMapPoint
+}
+
+// ModMapPoint is a row's map-point: a registry object counted from 1, the
+// description's record, or a stated point and rectangle.
+type ModMapPoint struct {
+	Object      int
+	Record      bool
+	Point, Rect []int
 }
 
 // ModPartyMember is a member of a guest party: its character key, whether it
@@ -664,6 +676,22 @@ func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any 
 			party = append(party, m)
 		}
 		row["party"] = party
+	}
+	if p.Passage != "" {
+		row["passage"] = p.Passage
+	}
+	if mp := p.MapPoint; mp != nil {
+		point := map[string]any{}
+		if mp.Object != 0 {
+			point["object"] = mp.Object
+		}
+		if mp.Record {
+			point["record"] = true
+		}
+		if mp.Point != nil {
+			point["point"], point["rect"] = mp.Point, mp.Rect
+		}
+		row["map_point"] = point
 	}
 	return row
 }

@@ -3,11 +3,13 @@ package game
 import (
 	"fmt"
 	"image"
+	"slices"
 	"sort"
 	"strconv"
 
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/intmath"
+	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/screenart"
 	"againrom/pkg/town"
@@ -360,19 +362,26 @@ func WorldMapTextPaths(mission int) (title, briefing string, ok bool) {
 
 // missionText is mission's title and briefing as the install stores them; a
 // file missing or blank keeps the default (TOWN-044).
-func (a *worldMapAssets) missionText(src entrySource, mission int) worldMapText {
-	if got, ok := a.texts[mission]; ok {
-		return got
+func (a *worldMapAssets) missionText(src entrySource, mission int, row *mod.Mission) worldMapText {
+	t, ok := a.texts[mission]
+	if !ok {
+		counted := countedSource{src: src, reads: a.reads}
+		t = worldMapText{title: fmt.Sprintf("Mission %d", mission), brief: "Briefing unavailable"}
+		if title := installText(counted, missionTitleSource.at(mission), TextCode{}); title.present() {
+			t.title = string(title.bytes())
+		}
+		if brief := installText(counted, missionBriefMapSource.at(mission), TextCode{}); brief.present() {
+			t.brief = string(brief.bytes())
+		}
+		a.texts[mission] = t
 	}
-	counted := countedSource{src: src, reads: a.reads}
-	t := worldMapText{title: fmt.Sprintf("Mission %d", mission), brief: "Briefing unavailable"}
-	if title := installText(counted, missionTitleSource.at(mission), TextCode{}); title.present() {
-		t.title = string(title.bytes())
+	// A mod row's own title and briefing come before the text files.
+	if row != nil && row.Title != "" {
+		t.title = row.Title
 	}
-	if brief := installText(counted, missionBriefMapSource.at(mission), TextCode{}); brief.present() {
-		t.brief = string(brief.bytes())
+	if row != nil && row.Brief != "" {
+		t.brief = row.Brief
 	}
-	a.texts[mission] = t
 	return t
 }
 
@@ -380,25 +389,25 @@ func (a *worldMapAssets) missionText(src entrySource, mission int) worldMapText 
 // the map's centre.
 var worldMapNoPoint = image.Pt(320, 240)
 
-// townMapPoint is where catalog town e stands on map a, by its entry's
-// map point: the point and rectangle the entry states, the point of the
-// registry object it names, or the point of the description's catalog
-// record of the town. region is the stated or the object's region, empty
-// for a record.
-func townMapPoint(e town.Entry, a *worldMapAssets) (point image.Point, region image.Rectangle, ok bool) {
-	if p, r, ok := e.MapPoint.Stated(); ok {
+// townMapPoint is where place stands on map a by its map point, a town
+// entry's or a mission row's: the point and rectangle mp states, the point
+// of the registry object it names, or the point of the description's
+// catalog record of the place. region is the stated or the object's region,
+// empty for a record.
+func townMapPoint(mp town.MapPoint, place partyPlace, a *worldMapAssets) (point image.Point, region image.Rectangle, ok bool) {
+	if p, r, ok := mp.Stated(); ok {
 		return p, r, true
 	}
 	switch {
 	case a == nil:
-	case e.MapPoint.Object > 0:
-		if a.data != nil && e.MapPoint.Object <= len(a.data.Objects) && a.data.Objects[e.MapPoint.Object-1].Valid {
-			obj := a.data.Objects[e.MapPoint.Object-1]
+	case mp.Object > 0:
+		if a.data != nil && mp.Object <= len(a.data.Objects) && a.data.Objects[mp.Object-1].Valid {
+			obj := a.data.Objects[mp.Object-1]
 			return obj.Point, obj.Region, true
 		}
-	case e.MapPoint.Record:
+	case mp.Record:
 		if a.desc != nil {
-			point, ok = a.desc.point(placeTown, e.ID)
+			point, ok = a.desc.point(place.kind, place.id)
 			return point, image.Rectangle{}, ok
 		}
 	}
@@ -513,29 +522,51 @@ func (d *globalMapData) missionObject(n, absent int) (int, *globalMapObject, mis
 	return object, row, missionValid
 }
 
-// beginWorldMapTravel opens the map with the road from the party to mission,
-// the successor of won mission n; arrival opens it as a scroll pick does. A
-// party that has not travelled stands on mission n's point.
+// beginWorldMapTravel opens the map for missionPassage's passage from won
+// mission n into mission: the road from its origin, whose arrival opens
+// mission as a scroll pick does, or mission's text alone. False opens
+// mission directly.
 func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 	a := t.art.worldMap()
 	if a.data == nil {
 		return false
 	}
-	if !t.worldPositionSet {
-		if m := (worldMapEntryBuilder{assets: a}).record(worldMapEntry{place: partyPlace{id: n}, point: "registry"}); m.Enabled {
+	p := t.missionPassage(n, mission)
+	if p.kind == passageNone {
+		return false
+	}
+	b := worldMapEntryBuilder{assets: a, in: t.in}
+	if p.kind == passageMap && (p.from != n || p.walker != mod.PartyMain || !t.worldPositionSet) {
+		if m := b.record(worldMapEntry{place: partyPlace{id: p.from}, point: "registry"}); m.Enabled {
 			t.worldPosition, t.worldPositionSet = m.Anchor, true
 		}
 	}
 	t.closeWorldMap()
-	t.openGatesMap()
-	t.worldMap.returnMission = 0
-	for i, m := range t.worldMap.missions {
-		if m.Enabled && m.Kind != placeTown && m.Number == mission {
-			t.mapPage().chooseWorldRecord(i)
-			return t.worldMap.travellingTo(i)
-		}
+	t.room = roomGates
+	page := t.mapPage()
+	records := page.records()
+	i := slices.IndexFunc(records, func(e worldMapEntry) bool { return e.place.kind != placeTown && e.place.id == mission })
+	if i < 0 {
+		// A mission the town does not offer is the passage's own record.
+		records, i = append(records, page.missionEntry(mission)), len(records)
 	}
-	return false
+	if p.kind == passageBrief {
+		records, i = records[i:i+1], 0
+	}
+	at, set := t.worldPosition, t.worldPositionSet
+	s := page.openWorldMap(page.opening(), records)
+	s.returnMission, s.brief = 0, p.kind == passageBrief
+	if s.brief {
+		// The text moves no party: the position stays as the last road left it.
+		t.worldPosition, t.worldPositionSet = at, set
+		s.route, s.shown = nil, 0
+		return true
+	}
+	if !s.missions[i].Enabled {
+		return false
+	}
+	page.chooseWorldRecord(i)
+	return s.travellingTo(i)
 }
 
 func worldMapOptionalImage(pic *image.RGBA) image.Image {
@@ -1097,7 +1128,7 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 	if e.text == "mission-files" {
 		m.Title = fmt.Sprintf("Mission %d", m.Number)
 		if b.in != nil && b.in.Archives != nil && b.in.Archives.Containers != nil {
-			words := a.missionText(b.in.Archives.Containers, m.Number)
+			words := a.missionText(b.in.Archives.Containers, m.Number, b.missionRow(m.Number))
 			m.Title, m.Briefing = words.title, words.brief
 		}
 	}
@@ -1105,11 +1136,11 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 		m.Title = b.in.Words.WorldHomeTitle
 	}
 	if e.place.kind == placeTown {
-		m.Anchor, m.Region, m.Enabled = townMapPoint(e.town, a)
+		m.Anchor, m.Region, m.Enabled = townMapPoint(e.town.MapPoint, partyPlace{placeTown, e.town.ID}, a)
 	} else if e.point == "registry" {
-		object, row := -1, (*globalMapObject)(nil)
+		object, row, state := -1, (*globalMapObject)(nil), missionAbsent
 		if a != nil {
-			object, row, _ = a.data.missionObject(m.Number, -1)
+			object, row, state = a.data.missionObject(m.Number, -1)
 		}
 		m.Enabled = row != nil
 		if m.Enabled {
@@ -1119,6 +1150,11 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 			if !obj.Valid {
 				m.Enabled, m.Problem = false, obj.Problem
 			}
+		} else if mp := b.rowPoint(m.Number); state == missionAbsent && mp != nil {
+			// A mission the registry does not place stands where its row's
+			// map-point says; it has no registry object.
+			m.Object = -1
+			m.Anchor, m.Region, m.Enabled = townMapPoint(*mp, partyPlace{placeMission, m.Number}, a)
 		}
 	} else if a != nil && a.desc != nil {
 		m.Anchor, m.Enabled = a.desc.point(e.place.kind, e.place.id)
@@ -1139,6 +1175,23 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 		}
 	}
 	return m
+}
+
+// rowPoint is the map-point the active mods' row of mission n states; nil
+// for none.
+func (b worldMapEntryBuilder) rowPoint(n int) *town.MapPoint {
+	if row := b.missionRow(n); row != nil {
+		return row.MapPoint
+	}
+	return nil
+}
+
+// missionRow is the mod row that names mission n, nil without one.
+func (b worldMapEntryBuilder) missionRow(n int) *mod.Mission {
+	if b.in == nil {
+		return nil
+	}
+	return newMissionIdentity(n, nil, tableMissions(b.in.Table)).row()
 }
 
 func (b worldMapEntryBuilder) open(from worldMapEntry, records []worldMapEntry) *worldMapState {

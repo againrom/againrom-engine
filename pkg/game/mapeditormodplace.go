@@ -33,6 +33,10 @@ func (s *mapInspectionEdits) ModMissionPlaces() []ui.ModMissionPlace {
 		for _, g := range m.Party {
 			p.Party = append(p.Party, ui.ModPartyMember{Character: g.Character, Hero: g.Hero, Level: g.Level})
 		}
+		p.Passage = m.Passage
+		if mp := m.MapPoint; mp != nil {
+			p.MapPoint = &ui.ModMapPoint{Object: mp.Object, Record: mp.Record, Point: slices.Clone(mp.Point), Rect: slices.Clone(mp.Rect)}
+		}
 		out = append(out, p)
 	}
 	list, _ := s.mapList(d)

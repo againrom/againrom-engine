@@ -141,7 +141,7 @@ func (p *worldMapPage) records() []worldMapEntry {
 		switch source {
 		case "available-missions":
 			for _, id := range t.sess.Town.Available() {
-				records = append(records, worldMapEntry{place: partyPlace{id: id}, point: "registry", region: true, text: "mission-files", payment: t.sess.Town.campaignPayment(id), admission: "mission"})
+				records = append(records, p.missionEntry(id))
 			}
 		case "travel-towns":
 			for _, e := range t.sess.Town.travelTowns() {
@@ -154,6 +154,13 @@ func (p *worldMapPage) records() []worldMapEntry {
 		}
 	}
 	return records
+}
+
+// missionEntry is campaign mission id's record entry: its registry point,
+// its title and world-map text, and its payment.
+func (p *worldMapPage) missionEntry(id int) worldMapEntry {
+	return worldMapEntry{place: partyPlace{id: id}, point: "registry", region: true, text: "mission-files",
+		payment: p.host.sess.Town.campaignPayment(id), admission: "mission"}
 }
 
 func (p *worldMapPage) openWorldMap(from worldMapEntry, records []worldMapEntry) *worldMapState {
@@ -254,7 +261,7 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 	if row.History && t.in.Archives != nil && t.in.Archives.Containers != nil {
 		a := s.assets
 		for i := range v.Missions {
-			if v.Missions[i].Enabled && v.Missions[i].Kind != placeTown && t.worldSelectedOnce[v.Missions[i].Number] {
+			if v.Missions[i].Enabled && v.Missions[i].Kind != placeTown && v.Missions[i].Object >= 0 && t.worldSelectedOnce[v.Missions[i].Number] {
 				obj := a.data.Objects[v.Missions[i].Object]
 				v.Missions[i].Marker = worldMapOptionalImage(a.marker(t.worldMarkerPicture(v.Missions[i].Number, obj)))
 			}
@@ -315,6 +322,12 @@ var worldMapLocationEntries = map[string]func(*townScreen, ui.WorldMapMission) u
 func (p *worldMapPage) arriveWorldMap() ui.TownAction {
 	s, t, row := p.worldMapNow(), p.host, p.policy().Arrival
 	t.stopMapSounds()
+	if s.brief {
+		// A passage's text continues into its one record, the party where
+		// it stands.
+		s.brief = false
+		return worldMapLocationEntries[row.Mission](t, s.missions[0])
+	}
 	i := s.selected
 	s.route, s.shown, s.selected = nil, 0, -1
 	if row.ClearCross {
