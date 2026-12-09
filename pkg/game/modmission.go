@@ -316,6 +316,9 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 		bad := func(format string, args ...any) error {
 			return itemFileError(m.Mod, m.File, m.Line, format, args...)
 		}
+		if err := checkAdjust(f.Table, m); err != nil {
+			return nil, nil, itemFileError(m.Mod, m.File, m.AdjustLine, "%v", err)
+		}
 		if line, err := f.checkCompanion(c, d, m); err != nil {
 			return nil, nil, bad("%v", err)
 		} else if line != "" {

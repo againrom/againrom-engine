@@ -1,0 +1,248 @@
+package mod
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Adjustment is one character a mission's fresh start changes: Character
+// is a catalog key or PartyHero; Stats are body, reaction, mind and spirit
+// (AdjustStats); Skills the five skill slots, each named by the fighter's
+// or the mage's word (AdjustSkills); Pack items go into his pack; each Wear
+// item is worn, the piece he wore in its slot going to the pack.
+type Adjustment struct {
+	Character string
+	Stats     [4]AdjustValue `json:",omitempty"`
+	Skills    [5]AdjustValue `json:",omitempty"`
+	Pack      []string       `json:",omitempty"`
+	Wear      []string       `json:",omitempty"`
+}
+
+// AdjustValue is one number an adjustment changes when On: N is the value
+// it sets, or with Add the amount it adds, negative to subtract.
+type AdjustValue struct {
+	On, Add bool `json:",omitempty"`
+	N       int  `json:",omitempty"`
+}
+
+// AdjustStats are the keys of the four statistics, in the hero's order.
+var AdjustStats = [4]string{"body", "reaction", "mind", "spirit"}
+
+// AdjustSkills are the keys of skill slots 1 to 5: the fighter's word and
+// the mage's word name the same slot.
+var AdjustSkills = [5][2]string{{"blade", "fire"}, {"axe", "water"}, {"bludgeon", "air"}, {"pike", "earth"}, {"shooting", "astral"}}
+
+const (
+	// AdjustMost is the highest value a statistic or a skill is set to.
+	AdjustMost = 100
+	// maxAdjustItems bounds the items one adjustment puts in the pack, and
+	// those it wears.
+	maxAdjustItems = 16
+)
+
+// parseAdjust reads adjust, an array of inline tables, each naming one
+// character with character or hero and any of the numbers, pack and wear.
+func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
+	bad := func(format string, args ...any) error {
+		return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
+	}
+	if p.val.kind != tomlArray || len(p.val.list) == 0 {
+		return nil, bad("adjust must be an array of { character = ... } tables")
+	}
+	var out []Adjustment
+	for i, v := range p.val.list {
+		if v.kind != tomlInline {
+			return nil, bad("adjust entry %d is %s; write { character = \"...\", ... }", i+1, v.kind)
+		}
+		var a Adjustment
+		has := map[string]bool{}
+		for _, f := range v.tbl {
+			if has[f.key] {
+				return nil, bad("adjust entry %d sets %s twice", i+1, f.key)
+			}
+			has[f.key] = true
+			var err error
+			switch f.key {
+			case "character":
+				if f.val.kind != tomlString || f.val.str == "" {
+					err = bad("adjust entry %d: character must be a catalog key", i+1)
+				}
+				a.Character = f.val.str
+			case "hero":
+				if f.val.kind != tomlBool || !f.val.flag {
+					err = bad("adjust entry %d: hero must be true", i+1)
+				}
+				a.Character = PartyHero
+			case "pack", "wear":
+				dst := &a.Pack
+				if f.key == "wear" {
+					dst = &a.Wear
+				}
+				*dst, err = adjustItems(f.val)
+				if err != nil {
+					err = bad("adjust entry %d: %s %v", i+1, f.key, err)
+				}
+			default:
+				at, other := a.Number(f.key)
+				switch {
+				case at == nil:
+					words := slices.Clone(AdjustStats[:])
+					for _, w := range AdjustSkills {
+						words = append(words, w[:]...)
+					}
+					err = bad("adjust entry %d: unknown key %q (character, hero, %s, pack, wear)", i+1, f.key, strings.Join(words, ", "))
+				case has[other]:
+					err = bad("adjust entry %d: %s and %s name one skill slot", i+1, other, f.key)
+				default:
+					if *at, err = adjustNumber(f.val); err != nil {
+						err = bad("adjust entry %d: %s %v", i+1, f.key, err)
+					}
+				}
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+		if has["character"] == has["hero"] {
+			return nil, bad("adjust entry %d names one character: character = \"...\" or hero = true", i+1)
+		}
+		if slices.ContainsFunc(out, func(o Adjustment) bool { return o.Character == a.Character }) {
+			return nil, bad("adjust names %q twice", a.Character)
+		}
+		out = append(out, a)
+	}
+	return out, nil
+}
+
+// Number is the number of a that key names, and the other word of the same
+// skill slot; nil for a key that names no number.
+func (a *Adjustment) Number(key string) (*AdjustValue, string) {
+	if i := slices.Index(AdjustStats[:], key); i >= 0 {
+		return &a.Stats[i], ""
+	}
+	for i, w := range AdjustSkills {
+		if k := slices.Index(w[:], key); k >= 0 {
+			return &a.Skills[i], w[1-k]
+		}
+	}
+	return nil, ""
+}
+
+// String is v as a page shows it: "" when off, the value it sets, or the
+// amount it adds with its sign.
+func (v AdjustValue) String() string {
+	switch {
+	case !v.On:
+		return ""
+	case v.Add:
+		return fmt.Sprintf("%+d", v.N)
+	}
+	return strconv.Itoa(v.N)
+}
+
+// ParseAdjustValue reads a number as a page shows it (String): "" is off,
+// "+N" or "-N" adds, an integer sets, as the mission file's reader reads it.
+func ParseAdjustValue(s string) (AdjustValue, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return AdjustValue{}, nil
+	}
+	if s[0] == '+' || s[0] == '-' {
+		return adjustNumber(tomlValue{kind: tomlString, str: s})
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return AdjustValue{}, fmt.Errorf("is %q; set 1 to %d, or write \"+N\" or \"-N\"", s, AdjustMost)
+	}
+	return adjustNumber(tomlValue{kind: tomlInt, num: n})
+}
+
+// adjustNumber reads a number's value: an integer 1 to AdjustMost sets it,
+// a string "+N" or "-N" with N 1 to AdjustMost adds or subtracts N.
+func adjustNumber(v tomlValue) (AdjustValue, error) {
+	switch v.kind {
+	case tomlInt:
+		if v.num < 1 || v.num > AdjustMost {
+			return AdjustValue{}, fmt.Errorf("is %d; set 1 to %d, or write \"+N\" or \"-N\"", v.num, AdjustMost)
+		}
+		return AdjustValue{On: true, N: int(v.num)}, nil
+	case tomlString:
+		n, err := strconv.Atoi(v.str)
+		if err == nil && (v.str[0] == '+' || v.str[0] == '-') && n != 0 && n >= -AdjustMost && n <= AdjustMost {
+			return AdjustValue{On: true, Add: true, N: n}, nil
+		}
+		return AdjustValue{}, fmt.Errorf("is %q; write \"+N\" or \"-N\" with N 1 to %d", v.str, AdjustMost)
+	}
+	return AdjustValue{}, fmt.Errorf("must be an integer or a \"+N\" or \"-N\" string, not %s", v.kind)
+}
+
+// adjustItems reads a list of item names.
+func adjustItems(v tomlValue) ([]string, error) {
+	if v.kind != tomlArray || len(v.list) == 0 || len(v.list) > maxAdjustItems {
+		return nil, fmt.Errorf("must be an array of 1 to %d item names", maxAdjustItems)
+	}
+	var out []string
+	for _, s := range v.list {
+		if s.kind != tomlString || s.str == "" {
+			return nil, fmt.Errorf("holds %s; use item names as strings", s.kind)
+		}
+		out = append(out, s.str)
+	}
+	return out, nil
+}
+
+// adjustText is the adjust value of list as the mission file writes it; str
+// quotes a string under the field name it is checked by.
+func adjustText(list []Adjustment, str func(field, s string) string) (string, error) {
+	var entries []string
+	for _, a := range list {
+		fields := []string{"character = " + str("adjust.character", a.Character)}
+		if a.Character == PartyHero {
+			fields = []string{"hero = true"}
+		}
+		number := func(key string, v AdjustValue) {
+			switch {
+			case !v.On:
+			case v.Add:
+				fields = append(fields, key+" = "+strconv.Quote(v.String()))
+			default:
+				fields = append(fields, key+" = "+v.String())
+			}
+		}
+		for i, v := range a.Stats {
+			number(AdjustStats[i], v)
+		}
+		for i, v := range a.Skills {
+			number(AdjustSkills[i][0], v)
+		}
+		for _, l := range []struct {
+			key   string
+			items []string
+		}{{"pack", a.Pack}, {"wear", a.Wear}} {
+			if len(l.items) == 0 {
+				continue
+			}
+			q, err := writeStringList(l.items)
+			if err != nil {
+				return "", fmt.Errorf("adjust.%s: %w", l.key, err)
+			}
+			fields = append(fields, l.key+" = "+q)
+		}
+		entries = append(entries, "{ "+strings.Join(fields, ", ")+" }")
+	}
+	return "[" + strings.Join(entries, ", ") + "]", nil
+}
+
+// CloneAdjust is list with its own item lists.
+func CloneAdjust(list []Adjustment) []Adjustment {
+	if list == nil {
+		return nil
+	}
+	out := slices.Clone(list)
+	for i := range out {
+		out[i].Pack, out[i].Wear = slices.Clone(out[i].Pack), slices.Clone(out[i].Wear)
+	}
+	return out
+}

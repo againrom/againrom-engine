@@ -543,7 +543,7 @@ func (t *townScreen) trainHeroSkillValues(slot int) string {
 func setPartySkill(m *mapload.PartyMember, slot int, level, xp int32, table *mapload.Table) {
 	if m.Carry == nil {
 		carried := mapload.MemberCarriedItems(*m, table)
-		worn := mapload.MemberItemEquipment(*m, table)
+		worn := mapload.MintedEquipment(*m, table)
 		var carriedCodes []uint16
 		if len(carried) != 0 {
 			carriedCodes = make([]uint16, len(carried))

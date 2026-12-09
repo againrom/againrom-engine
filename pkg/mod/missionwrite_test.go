@@ -2,6 +2,7 @@ package mod
 
 import (
 	"bytes"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -30,7 +31,9 @@ func TestMissionWriterKeepsSourceAndChangesOnlyTheSelectedValue(t *testing.T) {
 
 func TestMissionWriterPartyOptionalsAndReorder(t *testing.T) {
 	empty := ""
-	a := Mission{Kind: MissionGuest, Key: "first", Number: 25, Map: "a.alm", After: 20, Party: []GuestMember{{Character: "npc22", Weapon: &empty, Armour: []string{}}}}
+	a := Mission{Kind: MissionGuest, Key: "first", Number: 25, Map: "a.alm", After: 20, Party: []GuestMember{{Character: "npc22", Weapon: &empty, Armour: []string{}}},
+		Adjust: []Adjustment{{Character: "npc23", Stats: [4]AdjustValue{{On: true, N: 45}, {}, {On: true, Add: true, N: -5}},
+			Skills: [5]AdjustValue{{On: true, Add: true, N: 10}}, Pack: []string{"Hard Leather Mail"}, Wear: []string{"Iron Short Sword"}}, {Character: PartyHero, Stats: [4]AdjustValue{3: {On: true, N: 30}}}}}
 	b := Mission{Kind: MissionGuest, Key: "second", Number: 26, Map: "b.alm", After: 25, Party: []GuestMember{{Character: "sellsword", Level: 2}}}
 	src, err := WriteMissions(nil, nil, []Mission{a, b})
 	if err != nil {
@@ -43,6 +46,9 @@ func TestMissionWriterPartyOptionalsAndReorder(t *testing.T) {
 	if d.Missions[0].Party[0].Armour == nil || d.Missions[0].Party[0].Weapon == nil || d.Missions[1].Party[0].Weapon != nil {
 		t.Fatal("lost absence or empty")
 	}
+	if !reflect.DeepEqual(d.Missions[0].Adjust, a.Adjust) || !strings.Contains(string(src), `adjust = [{ character = "npc23", body = 45, mind = "-5", blade = "+10", pack = ["Hard Leather Mail"], wear = ["Iron Short Sword"] }, { hero = true, spirit = 30 }]`) {
+		t.Fatalf("adjust did not round-trip:\n%s\n%+v", src, d.Missions[0].Adjust)
+	}
 	reordered, err := WriteMissions(src, d.Missions, []Mission{d.Missions[1], d.Missions[0]})
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +59,8 @@ func TestMissionWriterPartyOptionalsAndReorder(t *testing.T) {
 	}
 	clone := CloneMission(d.Missions[0])
 	*clone.Party[0].Weapon = "changed"
-	if *d.Missions[0].Party[0].Weapon != "" {
+	clone.Adjust[0].Pack[0] = "changed"
+	if *d.Missions[0].Party[0].Weapon != "" || d.Missions[0].Adjust[0].Pack[0] != "Hard Leather Mail" {
 		t.Fatal("clone aliases optional")
 	}
 }

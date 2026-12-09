@@ -157,6 +157,18 @@ type Table struct {
 	// player whose npc record is one of them is minted from it.
 	Waiting []PartyMember
 
+	// Adjust, for a mission start, changes the record of companion npc as
+	// the mission's row adjusts him and reports that it did; nil changes no
+	// one. A companion placement it changes is minted from that record. It
+	// also answers the items the person had no room for: they go on the
+	// ground at his cell.
+	Adjust func(npc int, p *PartyMember) ([]sim.ItemInstance, bool)
+
+	// Spill, for a mission start, holds by party index the items an
+	// adjustment found no room for; each goes on the ground at the member's
+	// cell.
+	Spill map[int][]sim.ItemInstance
+
 	// Mods describes the mods the session runs under; the zero value is none.
 	// The save writer and reader read it to mark and check a save.
 	Mods ModContext

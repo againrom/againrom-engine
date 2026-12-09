@@ -1,6 +1,7 @@
 package mapload
 
 import (
+	"maps"
 	"slices"
 
 	"againrom/pkg/data"
@@ -809,7 +810,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 			break
 		}
 	}
-	joined, minted, err := metPlacements(m, t, hero, regen, ents, st.Roster)
+	joined, minted, ground, err := metPlacements(m, t, hero, regen, ents, st.Roster)
 	if err != nil {
 		return nil, Start{}, err
 	}
@@ -904,8 +905,16 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	for i, id := range st.IDs {
 		st.Cells[i] = Cell{X: ents[id].X, Y: ents[id].Y}
 	}
+	sacks := append(base.Sacks(), ground...)
+	if t != nil {
+		for _, i := range slices.Sorted(maps.Keys(t.Spill)) {
+			if i >= 0 && i < len(st.Cells) {
+				sacks = append(sacks, sim.Sack{X: st.Cells[i].X, Y: st.Cells[i].Y, ItemInstances: t.Spill[i]})
+			}
+		}
+	}
 	out, err := sim.NewStructuredWorld(Seed, base.Bounds(), sim.ModeCanonical, planes, ents, nil,
-		base.Relations(), base.Sacks(), append(slices.DeleteFunc(base.Stock(), func(s sim.Stock) bool { return minted[s.ID] }), worn...), base.Spells(), base.Ghost(),
+		base.Relations(), sacks, append(slices.DeleteFunc(base.Stock(), func(s sim.Stock) bool { return minted[s.ID] }), worn...), base.Spells(), base.Ghost(),
 		base.Structures())
 	if err != nil {
 		return nil, Start{}, err
@@ -943,6 +952,22 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	return out, st, nil
 }
 
+// MintedEquipment is what member p wears as he is minted: a member
+// constructed for this mission wears his Weapon's Spell as the template equip
+// builds it; a carried member keeps his Weapons as held, a missing Spell
+// included (ITEM-212). A write that first gives a constructed member a carry
+// keeps this form, so he arrives as he would have.
+func MintedEquipment(p PartyMember, t *Table) [sim.EquipSlots]sim.ItemInstance {
+	build := p.Carry == nil || t != nil && t.CarriedWornSpellBuild
+	equippedItems := MemberItemEquipment(p, t)
+	for slot := range equippedItems {
+		if _, _, carriesSpell := equippedItems[slot].CastSpell(); carriesSpell && build {
+			equippedItems[slot] = SourceEquippedItem(equippedItems[slot], t)
+		}
+	}
+	return equippedItems
+}
+
 // memberActor is the one derivation of what a human member is minted with:
 // his actor definition and what he wears and carries. The party at the drop
 // and a met companion a map places (metPlacements) are minted here.
@@ -954,16 +979,7 @@ func memberActor(p, hero PartyMember, t *Table, regen data.UnitDef) (sim.ActorDe
 	// be minted with (the generation screen's consequence block) reads the
 	// same expression this loop mints from, rather than a second copy of
 	// it that could drift.
-	// A member constructed for this mission wears his Weapon's Spell as
-	// the template equip builds it; a carried member keeps his Weapons as
-	// held, a missing Spell included (ITEM-212).
-	build := p.Carry == nil || t != nil && t.CarriedWornSpellBuild
-	equippedItems := MemberItemEquipment(p, t)
-	for slot := range equippedItems {
-		if _, _, carriesSpell := equippedItems[slot].CastSpell(); carriesSpell && build {
-			equippedItems[slot] = SourceEquippedItem(equippedItems[slot], t)
-		}
-	}
+	equippedItems := MintedEquipment(p, t)
 	carriedItems := MemberCarriedItems(p, t)
 	NormalizeShieldLoadout(&equippedItems, &carriedItems, t)
 	nativeBasis := sim.NativeActorBasis{}

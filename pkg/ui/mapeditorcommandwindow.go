@@ -584,6 +584,7 @@ type ModMissionPlace struct {
 	Landing              int
 	Guest, Chapter, Gold int
 	Party                []ModPartyMember
+	Adjust               []ModAdjustment
 	// Passage and MapPoint are the row's passage and world-map point as it
 	// states them; empty and nil for none.
 	Passage  string
@@ -605,6 +606,19 @@ type ModPartyMember struct {
 	Hero      bool
 	Level     int
 }
+
+// ModAdjustment is one character a row's adjust changes: his catalog key, or
+// Hero; each number it changes by its key, as the page shows it ("45" sets,
+// "+10" adds); and the items he wears and takes into his pack.
+type ModAdjustment struct {
+	Character  string
+	Hero       bool
+	Numbers    []ModAdjustNumber
+	Wear, Pack []string
+}
+
+// ModAdjustNumber is one number of an adjustment: its key and value.
+type ModAdjustNumber struct{ Key, Value string }
 
 // ModField is one field a write sets: its key and value as the page's field
 // takes them.
@@ -676,6 +690,25 @@ func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any 
 			party = append(party, m)
 		}
 		row["party"] = party
+	}
+	if len(p.Adjust) > 0 {
+		adjust := []map[string]any{}
+		for _, a := range p.Adjust {
+			m := map[string]any{"character": a.Character}
+			if a.Hero {
+				m = map[string]any{"hero": true}
+			}
+			for _, n := range a.Numbers {
+				m[n.Key] = n.Value
+			}
+			for k, items := range map[string][]string{"wear": a.Wear, "pack": a.Pack} {
+				if len(items) > 0 {
+					m[k] = items
+				}
+			}
+			adjust = append(adjust, m)
+		}
+		row["adjust"] = adjust
 	}
 	if p.Passage != "" {
 		row["passage"] = p.Passage

@@ -118,9 +118,21 @@ func (f *FrontEnd) finishWin(in winInput) (int, string) {
 	if m := f.missionIdentity(in.n).mapMission(); m != nil {
 		_ = seatTownCarriers(townWin, carrierTown{t: town, w: in.w, won: m})
 	}
-	next, line := f.finishWinRows(in)
+	// The registry's records off the map take the row's adjust before the
+	// rows carry them on; a win the rows refuse puts them back.
+	records := town.snapshotGuest()
+	next, line := -1, ""
+	adjusted, err := f.adjustRegistry(in.n, in.party)
+	if err != nil {
+		line = fmt.Sprintf("mission %d won - adjust: %v", in.n, err)
+	} else {
+		next, line = f.finishWinRows(in)
+	}
 	if next < 0 && town != nil {
 		_ = seatTownCarriers(townWinRefused, carrierTown{t: town, s: kept})
+		if adjusted {
+			town.guest = records
+		}
 	}
 	return next, line
 }

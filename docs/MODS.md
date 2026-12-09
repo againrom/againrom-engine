@@ -1098,6 +1098,7 @@ add a mission; see Campaign flow below.
 | `chapter` | optional and ignored: an older row's return town; the join place follows from where the campaign meets the companion |
 | `AutoGetMission` | campaign and replace rows only; the successor mission number; `-1` removes the automatic link |
 | `Payment` | campaign and replace rows only; optional payment to the main party on completion, 0..1000000 |
+| `adjust` | optional, any row; an array of `{ character = "...", body = 45, mind = "+5", fire = "-3", pack = ["..."], wear = ["..."] }` tables, one per character: what the mission's fresh start changes in him (see Character adjustments) |
 | `gold` | optional, 0..1000000, default 0; the guest party's purse; refused on a row the main party plays, which keeps its own purse |
 | `carry` | optional; only `"join"`: the companion joins, as he or she ended the chain, at the first later town that grants or map that hands him over |
 | `class` | optional, guest missions only; `"fighter"` or `"mage"`: the mission plays only when the starting hero is of that class (see Missions by starting hero) |
@@ -1644,6 +1645,53 @@ server id of a join row (10220 for 22, 10230 for 23). How he enters:
 
 A met character placed on a map and not joined keeps his record as he
 entered; what happens to him there does not change it.
+
+### Character adjustments
+
+A row's `adjust` changes characters when the mission starts fresh: once at
+the start, never again when a save of the mission loads. The change is
+permanent: he leaves the mission with it. Each table names one character,
+by `character` (a catalog key: `npc<n>` or a mod character's key) or
+`hero = true` (the main hero), and any of:
+
+- `body`, `reaction`, `mind`, `spirit`: a statistic;
+- `blade`, `axe`, `bludgeon`, `pike`, `shooting`: a skill slot, which a
+  mage's book calls `fire`, `water`, `air`, `earth`, `astral` (`blade` and
+  `fire` name the same slot; a table names a slot once);
+- `pack`: item names put into his pack;
+- `wear`: item names he wears; the piece he wore in that slot goes to his
+  pack. An item no slot of his takes goes to his pack.
+
+An integer sets the value; a string `"+N"` or `"-N"` adds or subtracts N.
+The value is kept within 1..100, or the field's own maximum where lower.
+Items are written as a party member's `weapon` or `armour` cell; the load
+check refuses a character or an item the game does not hold.
+
+The character is changed wherever he stands. In the party that plays the
+mission, or placed on its map (met or not; a placement the campaign fills
+with a companion, as mission 70 fills `npc23`, is that companion), he
+enters the map changed. A waiting record off the map, and a member of the
+party that waits while a guest party plays, take the change when the
+mission is won, as the win writes back what the mission played; a mission
+left or restarted changes no record. A member who keeps the state of a
+loaded original save, such as the party that waits in its save, takes the
+whole change through that state, as training and the shop change him. A
+key the mission meets nowhere changes nothing.
+
+In the map editor the Missions page shows each adjustment as rows
+(`adjust.N.character`, the numbers, `wear` and `pack` with item names split
+by commas, Remove) and an Add adjustment button; the editor tools'
+`write_mission` writes the same `adjust.N.*` fields and `mod_missions` reads
+`adjust` back.
+
+```toml
+[[mission]]
+kind   = "campaign"
+key    = "naira_trained"
+number = 70
+adjust = [{ character = "npc23", body = 45, blade = "+10", wear = ["Iron Short Sword"], pack = ["Hard Leather Mail"] },
+          { hero = true, spirit = "+5" }]
+```
 
 ### Replacing a campaign mission
 

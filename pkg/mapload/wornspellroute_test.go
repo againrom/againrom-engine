@@ -59,6 +59,14 @@ func TestMissionStartBuildsTheWornSpellOnlyForAConstructedMember(t *testing.T) {
 	if party[2].WornItems[0].SourceEquipment.Spell.Present {
 		t.Fatal("the mission start changed the party it was handed")
 	}
+	// A write that first gives the constructed member a carry (a skill or
+	// gear change) takes his worn form from MintedEquipment, the Spell built.
+	if got := mapload.MintedEquipment(party[2], table)[0].SourceEquipment.Spell; !got.Present || got.ID != 1 {
+		t.Errorf("the constructed member's minted equipment holds Spell %+v, want the built Spell 1", got)
+	}
+	if got := mapload.MintedEquipment(party[0], table)[0].SourceEquipment.Spell; got.Present {
+		t.Errorf("the carried member's minted equipment holds Spell %+v, want none", got)
+	}
 	// The second game's table builds the carried member's missing Spell too.
 	table.CarriedWornSpellBuild = true
 	w, st, err = mapload.StartMission(m, table, mapload.DifficultyNormal, party)

@@ -125,6 +125,13 @@ func missionPairs(m Mission) ([]missionPair, error) {
 			p = append(p, missionPair{"gold", strconv.Itoa(m.Gold)})
 		}
 	}
+	if len(m.Adjust) != 0 {
+		v, err := adjustText(m.Adjust, str)
+		if err != nil && firstErr == nil {
+			firstErr = err
+		}
+		p = append(p, missionPair{"adjust", v})
+	}
 	return p, firstErr
 }
 
@@ -482,6 +489,7 @@ func CloneMission(m Mission) Mission {
 			}
 		}
 	}
+	m.Adjust = CloneAdjust(m.Adjust)
 	m.MapBytes = bytes.Clone(m.MapBytes)
 	if m.TextFiles != nil {
 		files := map[string][]byte{}

@@ -142,9 +142,9 @@ func TestModMissionsGivesTheRowsAndTheGraphThePageDraws(t *testing.T) {
 	}
 }
 
-// write_mission sets two fields of one row as one draft step and one undo
-// step; undo takes both back, and the saved missions.toml loads in the game's
-// mod reader as mod_missions showed it.
+// write_mission sets fields of one row, its adjust rows among them, as one
+// draft step and one undo step; undo takes them back, and the saved
+// missions.toml loads in the game's mod reader as mod_missions showed it.
 func TestWriteMissionTwoFieldsIsOneUndoStep(t *testing.T) {
 	_, e, s, dir := graphEditFixture(t, "")
 	_, must := editorMCP(t, e)
@@ -155,11 +155,14 @@ func TestWriteMissionTwoFieldsIsOneUndoStep(t *testing.T) {
 	before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
 	gold := readRow(t, modMissionsRead(t, must), "detour")["gold"]
 	must("write_mission", map[string]any{"mission": "detour", "fields": []any{
-		map[string]any{"key": "key", "value": "byway"}, map[string]any{"key": "gold", "value": "300"}}})
+		map[string]any{"key": "key", "value": "byway"}, map[string]any{"key": "gold", "value": "300"},
+		map[string]any{"key": "adjust.0.add", "value": ""}, map[string]any{"key": "adjust.0.body", "value": "+5"},
+		map[string]any{"key": "adjust.0.axe", "value": "40"}, map[string]any{"key": "adjust.0.wear", "value": "Wood Staff, Uncommon Dress"}}})
 	if len(s.undoWorkspace) != steps+1 {
-		t.Fatalf("two fields took %d undo steps", len(s.undoWorkspace)-steps)
+		t.Fatalf("the fields took %d undo steps", len(s.undoWorkspace)-steps)
 	}
-	if row := readRow(t, modMissionsRead(t, must), "byway"); row["gold"] != float64(300) || row["after"] != float64(20) {
+	adjust := `[map[axe:40 body:+5 hero:true wear:[Wood Staff Uncommon Dress]]]`
+	if row := readRow(t, modMissionsRead(t, must), "byway"); row["gold"] != float64(300) || row["after"] != float64(20) || fmt.Sprint(row["adjust"]) != adjust {
 		t.Fatalf("the written row reads %v", row)
 	}
 	must("undo", map[string]any{})
@@ -177,7 +180,10 @@ func TestWriteMissionTwoFieldsIsOneUndoStep(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the saved mod is refused: %v", err)
 	}
-	if row, ok := rowOf(res.Missions, "maps/detour.alm"); !ok || row.Key != "byway" || row.Gold != 300 || row.After != 20 || row.Kind != mod.MissionGuest {
+	row, ok := rowOf(res.Missions, "maps/detour.alm")
+	if !ok || row.Key != "byway" || row.Gold != 300 || row.After != 20 || row.Kind != mod.MissionGuest || len(row.Adjust) != 1 ||
+		row.Adjust[0].Character != mod.PartyHero || row.Adjust[0].Stats[0] != (mod.AdjustValue{On: true, Add: true, N: 5}) ||
+		row.Adjust[0].Skills[1] != (mod.AdjustValue{On: true, N: 40}) || !slices.Equal(row.Adjust[0].Wear, []string{"Wood Staff", "Uncommon Dress"}) {
 		t.Fatalf("the mod reader reads %+v", row)
 	}
 }

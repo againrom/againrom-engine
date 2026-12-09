@@ -28,6 +28,8 @@ type editorPackageSpec struct {
 	Party                               []mod.GuestMember
 	AutoGetMission                      *int `json:",omitempty"`
 	MainParty                           bool `json:",omitempty"`
+	// Adjust is the row's adjust: the characters its fresh start changes.
+	Adjust []mod.Adjustment `json:",omitempty"`
 	// Class and Sex are the guest row's hero words, empty when the row
 	// names none.
 	Class, Sex string `json:",omitempty"`

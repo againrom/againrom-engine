@@ -173,21 +173,43 @@ func (h HumanState) FighterProjectionError() error {
 // Train applies R0838 -> R0280 -> R0840 to a value copy. It is
 // transactional: no receiver changes survive any unsupported arithmetic.
 func (h HumanState) Train(slot int) (HumanState, error) {
-	if slot < 1 || slot > 5 || h.Attack.Active > 5 {
+	if slot < 1 || slot > 5 {
+		return h, fmt.Errorf("unsupported Human skill index")
+	}
+	var skills [SkillSlots]int32
+	skills[slot] = int32(h.Base.Skill[slot]) + 1
+	return h.Earn([4]int32{}, skills)
+}
+
+// Earn sets, on a value copy, each statistic of stats and each skill level
+// of skills 1..5 that is not zero, a skill taking the experience the school
+// gives its level as Train does, and derives once. It is transactional.
+func (h HumanState) Earn(stats [4]int32, skills [SkillSlots]int32) (HumanState, error) {
+	if h.Attack.Active > 5 {
 		return h, fmt.Errorf("unsupported Human skill index")
 	}
 	n := h
+	for i, p := range []*uint16{&n.Body, &n.Reaction, &n.Mind, &n.Spirit} {
+		if stats[i] != 0 {
+			*p = uint16(stats[i])
+		}
+	}
 	for i := 1; i <= 5; i++ {
 		n.Attack.Skill[i] = n.Base.Skill[i]
 	}
-	n.Attack.Skill[slot]++
-	xp, err := rules.SchoolTrainedXP(humanSigned(n.Attack.Skill[slot]))
-	if err != nil {
-		return h, err
+	for slot := 1; slot <= 5; slot++ {
+		if skills[slot] == 0 {
+			continue
+		}
+		n.Attack.Skill[slot] = uint16(skills[slot])
+		xp, err := rules.SchoolTrainedXP(humanSigned(n.Attack.Skill[slot]))
+		if err != nil {
+			return h, err
+		}
+		nextXP := uint32(xp)
+		n.Experience += nextXP - n.SkillXP[slot]
+		n.SkillXP[slot] = nextXP
 	}
-	nextXP := uint32(xp)
-	n.Experience += nextXP - n.SkillXP[slot]
-	n.SkillXP[slot] = nextXP
 	for i := 1; i <= 5; i++ {
 		n.Base.Skill[i] = n.Attack.Skill[i]
 	}

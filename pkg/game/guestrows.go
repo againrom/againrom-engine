@@ -62,25 +62,36 @@ func guestCard(table *mapload.Table, mage bool) ui.TestPlayCard {
 // grantSkills trains every skill of p to the rules' cap through the school's
 // own writes; a skill the school refuses to train stays where it was left.
 func grantSkills(p *mapload.PartyMember, table *mapload.Table) error {
-	r := mapload.TableRules(table)
-	level := min(int32(mod.GuestSkills), r.SkillCap())
+	level := min(int32(mod.GuestSkills), mapload.TableRules(table).SkillCap())
 	for slot := 1; slot < data.SkillSlots; slot++ {
-		// A member who keeps the state of an original save trains as
-		// the school trains him, a level at a time.
-		for mapload.HasSourceActor(*p) && p.Hero.Skill[slot] < level {
-			next, _, err := mapload.TrainSourceParty(*p, slot, r)
-			if err != nil || next.Hero.Skill[slot] <= p.Hero.Skill[slot] {
-				break
-			}
-			*p = next
-		}
-		if mapload.HasSourceActor(*p) {
-			refreshDerivedPartyBook(p, table)
-		} else if p.Hero.Skill[slot] < level {
-			setPartySkill(p, slot, level, r.SkillXP(level), table)
+		if p.Hero.Skill[slot] < level {
+			setMemberSkill(p, slot, level, table)
 		}
 	}
 	return nil
+}
+
+// setMemberSkill brings skill slot of member p to level, the one skill write
+// of a grant and an adjustment. A member who keeps the state of an original
+// save takes it on his source Human as the school trains him: his trained
+// level moves by the difference, the items' bonus staying on top. Any other
+// member takes the level and its experience.
+func setMemberSkill(p *mapload.PartyMember, slot int, level int32, table *mapload.Table) {
+	r := mapload.TableRules(table)
+	if mapload.HasSourceActor(*p) {
+		if trained, ok := mapload.SourceSkills(*p); ok && p.Hero.Skill[slot] != level {
+			var skills [data.SkillSlots]int32
+			skills[slot] = max(1, trained[slot]+level-p.Hero.Skill[slot])
+			if next, err := mapload.EarnSourceParty(*p, [4]int32{}, skills, r); err == nil {
+				*p = next
+			}
+		}
+		refreshDerivedPartyBook(p, table)
+		return
+	}
+	if p.Hero.Skill[slot] != level {
+		setPartySkill(p, slot, level, r.SkillXP(level), table)
+	}
 }
 
 // grantSpells gives p every spell through the one read of a book, which

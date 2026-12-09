@@ -14,7 +14,9 @@ import (
 // item constructor to the slot its code names, and a shield the weapon leaves
 // no hand for goes to the pack.
 // A displaced item goes to the pack, and each pack cell is one more item. The weapon he holds (latched by materialize), his
-// numbers and load follow. An unresolvable cell refuses the grant whole.
+// numbers and load follow. An unresolvable cell refuses the grant whole. A
+// worn weapon takes its Spell as an equip builds it, and what he wore keeps
+// the form he would be minted in (MintedEquipment).
 func WearPartyCells(p *PartyMember, cells map[int]string, pack []string, t *Table, materialize func(*PartyMember)) error {
 	if err := CheckCharacterCells(t, cells); err != nil {
 		return err
@@ -30,11 +32,14 @@ func WearPartyCells(p *PartyMember, cells map[int]string, pack []string, t *Tabl
 	if err != nil {
 		return err
 	}
-	equipped := MemberItemEquipment(*p, t)
+	equipped := MintedEquipment(*p, t)
 	carried := MemberCarriedItems(*p, t)
 	for slot := range worn {
 		if worn[slot].Empty() {
 			continue
+		}
+		if _, _, spell := worn[slot].CastSpell(); spell {
+			worn[slot] = SourceEquippedItem(worn[slot], t)
 		}
 		if !equipped[slot].Empty() {
 			carried = append(carried, equipped[slot])
@@ -61,6 +66,35 @@ func WearPartyCells(p *PartyMember, cells map[int]string, pack []string, t *Tabl
 		return err
 	}
 	return nil
+}
+
+// PartyItemCells sorts item names into the cells of a person's row for
+// WearPartyCells: the first weapon to the weapon cell, the first shield to
+// the shield cell, and each armour piece of a slot no earlier piece takes to
+// the next armour cell. The names no cell takes are rest, in order, for the
+// pack.
+func PartyItemCells(names []string, t *Table) (cells map[int]string, rest []string) {
+	cells = map[int]string{}
+	armour, worn := data.HumanCellArmour, map[int]bool{}
+	for _, name := range names {
+		cell := -1
+		if _, _, err := resolveWeaponCell(name, t); err == nil {
+			cell = data.HumanCellWeapon
+		} else if _, _, err := resolveShieldCell(name, t); err == nil {
+			cell = data.HumanCellShield
+		} else if a, _, err := resolveArmorCell(name, t); err == nil && armour < data.HumanCellCount {
+			if slot, ok := data.EquipSlotFor(a.Code); ok && !worn[slot] {
+				cell, worn[slot] = armour, true
+				armour++
+			}
+		}
+		if _, taken := cells[cell]; cell < 0 || taken {
+			rest = append(rest, name)
+			continue
+		}
+		cells[cell] = name
+	}
+	return cells, rest
 }
 
 // ArmourHeadSlot is the number the armour table gives the head slot.

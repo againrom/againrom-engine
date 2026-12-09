@@ -127,6 +127,11 @@ type Mission struct {
 	Party     []GuestMember
 	PartyLine int
 
+	// Adjust are the characters the mission's fresh start changes, with
+	// the line that declares them.
+	Adjust     []Adjustment `json:",omitempty"`
+	AdjustLine int          `json:",omitempty"`
+
 	// Off switches the mission of Number off, with the line that does.
 	Off     bool
 	OffLine int
@@ -602,6 +607,9 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 					}
 					m.Class, m.Sex = class, sex
 				}
+			case "adjust":
+				m.AdjustLine = p.line
+				m.Adjust, err = parseAdjust(file, p)
 			case OffField:
 				if p.val.kind != tomlBool {
 					err = bad(p.line, "off must be true or false, not %s", p.val.kind)

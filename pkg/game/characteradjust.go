@@ -1,0 +1,276 @@
+package game
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+
+	"againrom/pkg/data"
+	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
+	"againrom/pkg/sim"
+)
+
+// A mission row's adjust changes characters when the mission starts fresh
+// (mod.Adjustment). A person on the mission's map takes the change on the
+// copy the mission plays: the party that plays (startMission), and a
+// companion placement, met or not (mapload.Table.Adjust). A person of the
+// registry who is not on the map takes it on his record when the mission is
+// won (adjustRegistry), as a won mission writes its copies back; a mission
+// left or restarted leaves every record as it was. A LOAD resumes the copies
+// and starts nothing, so it changes no one again.
+
+// adjust is the adjust list of the mission's row: a mod's own mission, a
+// replacing row, else a campaign row.
+func (id missionIdentity) adjust() []mod.Adjustment {
+	for _, m := range []*mod.Mission{id.own, id.replaced, id.campaign} {
+		if m != nil {
+			return m.Adjust
+		}
+	}
+	return nil
+}
+
+// heroKey is the registry key of the main hero of party.
+func heroKey(party []mapload.PartyMember) string {
+	if id := mapload.StartingHero(mapload.OwnParty(party)).ID; id != "" {
+		return id
+	}
+	return mod.PartyHero
+}
+
+// adjustFor is the adjustment of list that names the person of registry key
+// key, hero being the main hero's key; false for none.
+func adjustFor(table *mapload.Table, list []mod.Adjustment, key, hero string) (mod.Adjustment, bool) {
+	for _, a := range list {
+		if a.Character == mod.PartyHero {
+			if key == hero {
+				return a, true
+			}
+			continue
+		}
+		if c, ok := catalogCharacter(table, a.Character); ok && guestMemberID(c) == key {
+			return a, true
+		}
+	}
+	return mod.Adjustment{}, false
+}
+
+// adjustCaps are the highest values of a statistic and of a skill: 100, or
+// the field's own maximum where lower.
+func adjustCaps(table *mapload.Table) (stat, skill int32) {
+	return mod.AdjustMost, min(mod.AdjustMost, mapload.TableRules(table).SkillCap())
+}
+
+// adjustTo is the value v makes of cur, kept within 1..most.
+func adjustTo(v mod.AdjustValue, cur, most int32) int32 {
+	next := int32(v.N)
+	if v.Add {
+		next = cur + int32(v.N)
+	}
+	return max(1, min(next, most))
+}
+
+// adjustMember changes member p as a says: his statistics, his skills
+// through the one skill write (setMemberSkill), and his gear through the one
+// wear of a person's cells, the items no cell takes going to the pack. A
+// member who keeps an original save's state (mapload.HasSourceActor) takes
+// each through that state's own producers: the derive of his source Human,
+// the town's wear of an item and the pack write. An item he has no room for
+// stays out of him and is answered, for the caller to put on the ground.
+func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table) ([]sim.ItemInstance, error) {
+	statMost, skillMost := adjustCaps(table)
+	source := mapload.HasSourceActor(*p)
+	cur := [4]int32{p.Hero.Body, p.Hero.Reaction, p.Hero.Mind, p.Hero.Spirit}
+	var set [4]int32
+	for i, v := range a.Stats {
+		if v.On {
+			set[i] = adjustTo(v, cur[i], statMost)
+		}
+	}
+	switch {
+	case set == [4]int32{}:
+	case source:
+		next, err := mapload.EarnSourceParty(*p, set, [data.SkillSlots]int32{}, mapload.TableRules(table))
+		if err != nil {
+			return nil, err
+		}
+		*p = next
+	default:
+		for i, s := range []*int32{&p.Hero.Body, &p.Hero.Reaction, &p.Hero.Mind, &p.Hero.Spirit} {
+			if set[i] != 0 {
+				*s = set[i]
+			}
+		}
+		p.RetireOriginalHuman()
+		if err := mapload.UpdatePartyLoad(mapload.CloneParty([]mapload.PartyMember{*p})[0], p, table, true, true); err != nil {
+			return nil, err
+		}
+	}
+	for i, v := range a.Skills {
+		if slot := i + 1; v.On && slot < data.SkillSlots {
+			setMemberSkill(p, slot, adjustTo(v, p.Hero.Skill[slot], skillMost), table)
+		}
+	}
+	if len(a.Wear) == 0 && len(a.Pack) == 0 {
+		return nil, nil
+	}
+	cells, rest := mapload.PartyItemCells(a.Wear, table)
+	pack := append(rest, a.Pack...)
+	give := func(cells map[int]string, pack []string) error {
+		before := mapload.CloneParty([]mapload.PartyMember{*p})[0]
+		var err error
+		if source {
+			err = wearSourceCells(p, cells, pack, table)
+		} else {
+			err = mapload.WearPartyCells(p, cells, pack, table, materializeStartingWeapon)
+		}
+		if err != nil {
+			*p = before
+		}
+		return err
+	}
+	if give(cells, pack) == nil {
+		return nil, nil
+	}
+	// His load refused them together: each item goes on him by itself, and
+	// the ones he has no room for come out.
+	var out []string
+	for _, cell := range slices.Sorted(maps.Keys(cells)) {
+		if give(map[int]string{cell: cells[cell]}, nil) != nil {
+			out = append(out, cells[cell])
+		}
+	}
+	for _, name := range pack {
+		if give(nil, []string{name}) != nil {
+			out = append(out, name)
+		}
+	}
+	var spill []sim.ItemInstance
+	for _, name := range out {
+		item, ok := mapload.CheatItem(name, table)
+		if !ok {
+			return nil, fmt.Errorf("%q is no item of the item tables", name)
+		}
+		spill = append(spill, item)
+	}
+	return spill, nil
+}
+
+// wearSourceCells is WearPartyCells for a member who keeps an original save's
+// state: each cell's item worn as the town wears one on him
+// (mapload.SourceTownEquipment), the piece it replaces going to his pack, and
+// the pack items added through the pack write (memberWithMore).
+func wearSourceCells(p *mapload.PartyMember, cells map[int]string, pack []string, table *mapload.Table) error {
+	for _, cell := range slices.Sorted(maps.Keys(cells)) {
+		item, ok := mapload.CheatItem(cells[cell], table)
+		slot, worn := sourceWearSlot(item, table)
+		if !ok || !worn {
+			return fmt.Errorf("%q cannot be worn", cells[cell])
+		}
+		next, _, ok := mapload.SourceTownEquipment(*p, table, -1, slot, item, false)
+		if !ok {
+			return fmt.Errorf("%q cannot be worn", cells[cell])
+		}
+		if slot == 1 {
+			materializeStartingWeapon(&next)
+		}
+		*p = next
+	}
+	if len(pack) == 0 {
+		return nil
+	}
+	var items []sim.ItemInstance
+	for _, name := range pack {
+		item, ok := mapload.CheatItem(name, table)
+		if !ok {
+			return fmt.Errorf("pack item %q is no item of the item tables", name)
+		}
+		items = append(items, item)
+	}
+	next, ok := memberWithMore(*p, items, table)
+	if !ok {
+		return fmt.Errorf("his load refuses the pack items %v", pack)
+	}
+	*p = next
+	return nil
+}
+
+// checkAdjust refuses an adjustment of row m that names a character the
+// catalog does not hold or an item the item tables do not.
+func checkAdjust(table *mapload.Table, m mod.Mission) error {
+	for _, a := range m.Adjust {
+		if _, ok := catalogCharacter(table, a.Character); !ok && a.Character != mod.PartyHero {
+			return fmt.Errorf("adjust: character %q is not in the character catalog (npc<n> of npc.reg, or the key of a mod's [[character]])", a.Character)
+		}
+		cells, rest := mapload.PartyItemCells(a.Wear, table)
+		if err := mapload.CheckCharacterCells(table, cells); err != nil {
+			return fmt.Errorf("adjust: %s: wear %v", a.Character, err)
+		}
+		for _, name := range append(rest, a.Pack...) {
+			if _, ok := mapload.CheatItem(name, table); !ok {
+				return fmt.Errorf("adjust: %s: %q is no item of the item tables", a.Character, name)
+			}
+		}
+	}
+	return nil
+}
+
+// adjustRegistry gives the registry's records the change mission n's row
+// makes, at its win, to each person the win does not carry from the map:
+// every waiting record whose key is not of party, the party that won; and
+// of a guest link's waiting party, each member who did not play it, as a
+// waiting record his party takes when it comes back (rejoinWaiting). It
+// reports whether the row adjusts anyone.
+func (f *FrontEnd) adjustRegistry(n int, party []mapload.PartyMember) (bool, error) {
+	id := f.missionIdentity(n)
+	list := id.adjust()
+	if len(list) == 0 || f.Town == nil {
+		return false, nil
+	}
+	return true, f.adjustRecords(id, list, party)
+}
+
+// adjustRecords is adjustRegistry's change of the records.
+func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, party []mapload.PartyMember) error {
+	hero := heroKey(f.Carried)
+	played := map[string]bool{}
+	for _, p := range party {
+		played[registryKey(p)] = true
+	}
+	g := f.Town.guest
+	for r := g; r != nil; r = r.previous {
+		if r.member == nil || played[registryKey(*r.member)] {
+			continue
+		}
+		if a, ok := adjustFor(f.Table, list, registryKey(*r.member), hero); ok {
+			if _, err := adjustMember(r.member, a, f.Table); err != nil {
+				return err
+			}
+		}
+	}
+	if !id.guest || g == nil || g.stash == nil {
+		return nil
+	}
+	ref, _, err := f.waitingRegistry(g.stash, nil, nil)
+	if err != nil {
+		return err
+	}
+	var records []*mapload.PartyMember
+	for _, p := range ref {
+		key := registryKey(p)
+		if _, waits := g.waitingRecord(key); played[key] || waits {
+			continue
+		}
+		if a, ok := adjustFor(f.Table, list, key, hero); ok {
+			if _, err := adjustMember(&p, a, f.Table); err != nil {
+				return err
+			}
+			records = append(records, &p)
+		}
+	}
+	if len(records) != 0 {
+		g.previous = g.withWaiting(g.mission, g.start, records...)
+	}
+	return nil
+}

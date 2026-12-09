@@ -1,6 +1,7 @@
 package mapload
 
 import (
+	"againrom/pkg/data"
 	"againrom/pkg/sim"
 	"fmt"
 )
@@ -8,19 +9,51 @@ import (
 // TrainSourceParty keeps a post-equipment source basis on the established
 // Human school path. Unsupported class/slot/domain fails before purse commit.
 func TrainSourceParty(p PartyMember, slot int, r sim.Rules) (PartyMember, int32, error) {
+	var price int32
+	out, err := changeSourceHuman(p, r, func(h data.HumanState) (data.HumanState, error) {
+		var err error
+		if price, err = h.TrainingPrice(slot); err != nil {
+			return h, err
+		}
+		return h.Train(slot)
+	})
+	if err != nil {
+		return p, 0, err
+	}
+	return out, price, nil
+}
+
+// EarnSourceParty sets the statistics and skill levels that are not zero on
+// p's source Human (data.HumanState.Earn), as training does.
+func EarnSourceParty(p PartyMember, stats [4]int32, skills [data.SkillSlots]int32, r sim.Rules) (PartyMember, error) {
+	return changeSourceHuman(p, r, func(h data.HumanState) (data.HumanState, error) { return h.Earn(stats, skills) })
+}
+
+// SourceSkills are the trained skill levels of p's source Human, before any
+// item adds to them; false when p keeps no source Human.
+func SourceSkills(p PartyMember) (out [data.SkillSlots]int32, ok bool) {
 	if !HasSourceActor(p) || p.Carry.LiveLoad.Inventory.Source.Class != 2 {
-		return p, 0, fmt.Errorf("no source Human")
+		return out, false
+	}
+	h := SourceHumanState(p.Carry.LiveLoad.Inventory.Source, 0)
+	for i := range out {
+		out[i] = int32(int16(h.Base.Skill[i]))
+	}
+	return out, true
+}
+
+// changeSourceHuman is p after change of his source Human: its load, numbers,
+// skill experience and pools follow.
+func changeSourceHuman(p PartyMember, r sim.Rules, change func(data.HumanState) (data.HumanState, error)) (PartyMember, error) {
+	if !HasSourceActor(p) || p.Carry.LiveLoad.Inventory.Source.Class != 2 {
+		return p, fmt.Errorf("no source Human")
 	}
 	s := p.Carry.LiveLoad
 	h := SourceHumanState(s.Inventory.Source, s.Inventory.Accumulator).WithRules(r)
 	h.Weight, h.Load, h.Capacity = uint16(s.Inventory.OwnWeight), uint16(s.Load), uint16(s.Capacity)
-	price, err := h.TrainingPrice(slot)
+	n, err := change(h)
 	if err != nil {
-		return p, 0, err
-	}
-	n, err := h.Train(slot)
-	if err != nil {
-		return p, 0, err
+		return p, err
 	}
 	out := clonePartyMember(p)
 	applyHumanLoad(&out, n)
@@ -32,7 +65,7 @@ func TrainSourceParty(p PartyMember, slot int, r sim.Rules) (PartyMember, int32,
 		out.Saved.HP, out.Saved.MaxHP, out.Saved.Mana, out.Saved.MaxMana = int32(int16(n.Health)), int32(int16(n.HealthMax)), int32(int16(n.Mana)), int32(int16(n.ManaMax))
 	}
 	out.RetireOriginalHuman()
-	return out, price, nil
+	return out, nil
 }
 
 // HasSourceActor distinguishes a retained basis from a native town fold.

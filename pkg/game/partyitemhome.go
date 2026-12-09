@@ -371,6 +371,13 @@ func (s *CampaignSession) followHeroPack(before mapload.PartyMember, party []map
 	return p.graph, nil
 }
 
+// memberWithMore is member with items added to his pack through the pack
+// write, for a change that holds no session: a mission's adjust. It is false
+// when his carried load refuses them.
+func memberWithMore(member mapload.PartyMember, items []sim.ItemInstance, table *mapload.Table) (mapload.PartyMember, bool) {
+	return memberWithPack(member, append(mapload.MemberCarriedItems(member, table), items...), table, true)
+}
+
 // memberWithPack is member holding items as his pack: in the carried form
 // when a mission wrote one, whose load follows, else in the town form. It is
 // false when the carried load refuses the pack.

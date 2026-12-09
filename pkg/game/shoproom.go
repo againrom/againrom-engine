@@ -667,8 +667,21 @@ func (t *shopController) shopWearInstance(item sim.ItemInstance) (int, bool, ui.
 	if m == nil || !mapload.HasSourceActor(*m) {
 		return t.shopWear(data.ItemCode(item.Code))
 	}
-	item = mapload.SourceConstructedItem(item, t.in.Table)
-	// A saved concrete object's own slot is not its appearance-code class.
+	slot, ok := sourceWearSlot(item, t.in.Table)
+	if !ok {
+		return 0, false, ui.TownAction{}
+	}
+	if !t.shopUsable(data.ItemCode(item.Code)) {
+		return 0, false, ui.TownAction{}
+	}
+	return slot, true, ui.TownAction{}
+}
+
+// sourceWearSlot is the slot a member who keeps an original save's state
+// wears item in: a saved concrete object's own slot, not its appearance-code
+// class; false for none.
+func sourceWearSlot(item sim.ItemInstance, table *mapload.Table) (int, bool) {
+	item = mapload.SourceConstructedItem(item, table)
 	slot := 0
 	switch item.SourceEquipment.Class {
 	case sim.SourceWeapon:
@@ -678,13 +691,7 @@ func (t *shopController) shopWearInstance(item sim.ItemInstance) (int, bool, ui.
 	case sim.SourceArmor:
 		slot = int(item.SourceEquipment.OwnKind)
 	}
-	if slot < 1 || slot > sim.EquipSlots {
-		return 0, false, ui.TownAction{}
-	}
-	if !t.shopUsable(data.ItemCode(item.Code)) {
-		return 0, false, ui.TownAction{}
-	}
-	return slot, true, ui.TownAction{}
+	return slot, slot >= 1 && slot <= sim.EquipSlots
 }
 
 func (t *shopController) commitShopSourceEquipment(member *mapload.PartyMember, next mapload.PartyMember, slot int) {

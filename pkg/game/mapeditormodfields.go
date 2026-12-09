@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -128,25 +129,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 	}
 	for n, g := range p.Party {
 		prefix := fmt.Sprintf("party.%d.", n)
-		characters := s.modCharacters()
-		var choices []ui.InspectionChoice
-		value := int64(0)
-		for i, c := range characters {
-			name := x.inspectionUTF8(c.Name)
-			if name == "" {
-				name = c.Key
-			}
-			for _, npc := range x.npcChoices(65535, s.row().heroRoles) {
-				if npc.Value == int64(c.NPC) {
-					name = npc.Label
-					break
-				}
-			}
-			choices = append(choices, encodedChoice(int64(i), name+" ("+x.inspectionUTF8(c.Key)+")"))
-			if c.Key == g.Character {
-				value = int64(i)
-			}
-		}
+		choices, value := s.catalogChoices(g.Character)
 		label := fmt.Sprintf("%s %d", x.word("editor.mod.member"), n+1)
 		if n == 0 {
 			label += " / " + x.word("editor.mod.leader")
@@ -184,6 +167,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 	if len(p.Party) > 0 && len(p.Party) < mod.MaxGuestParty {
 		out = append(out, ui.InspectionField{Key: "party.0.add", Label: x.word("editor.mod.addmember"), Column: 1, Action: true})
 	}
+	out = append(out, s.adjustFields(p.Adjust)...)
 	for _, action := range []string{"add", "up", "down", "remove"} {
 		out = append(out, ui.InspectionField{Key: action, Label: x.modFieldLabel(action), Action: true})
 	}
@@ -335,6 +319,112 @@ func fieldLabel(f ui.InspectionField) string {
 		}
 	}
 	return strconv.FormatInt(f.Value, 10)
+}
+
+// catalogChoices are the catalog's characters as a page's character choice
+// offers them, by index of modCharacters, and the index of key (0 when the
+// catalog does not hold it).
+func (s *mapInspectionEdits) catalogChoices(key string) ([]ui.InspectionChoice, int64) {
+	x := s.inspector
+	var choices []ui.InspectionChoice
+	value := int64(0)
+	for i, c := range s.modCharacters() {
+		name := x.inspectionUTF8(c.Name)
+		if name == "" {
+			name = c.Key
+		}
+		for _, npc := range x.npcChoices(65535, s.row().heroRoles) {
+			if npc.Value == int64(c.NPC) {
+				name = npc.Label
+				break
+			}
+		}
+		choices = append(choices, encodedChoice(int64(i), name+" ("+x.inspectionUTF8(c.Key)+")"))
+		if c.Key == key {
+			value = int64(i)
+		}
+	}
+	return choices, value
+}
+
+// catalogKey is the key a page's character choice value names: the index of
+// modCharacters, or a key typed as is. With hero set, -1 is the main hero
+// (mod.PartyHero). A catalog index out of range is refused, and so is a key
+// taken reports true for (another row already names it).
+func (s *mapInspectionEdits) catalogKey(value string, hero bool, taken func(key string) bool) (string, error) {
+	if n, e := strconv.Atoi(value); e == nil {
+		cs := s.modCharacters()
+		switch {
+		case hero && n == -1:
+			value = mod.PartyHero
+		case n < 0 || n >= len(cs):
+			return "", errors.New(s.inspector.word("editor.mod.err.character"))
+		default:
+			value = cs[n].Key
+		}
+	}
+	if taken(value) {
+		return "", fmt.Errorf(s.inspector.word("editor.mod.err.named"), value)
+	}
+	return value, nil
+}
+
+// firstFreeKey is what an Add button names: the main hero first when hero is
+// set, then the first catalog character no row names.
+func (s *mapInspectionEdits) firstFreeKey(hero bool, named func(key string) bool) (string, error) {
+	if hero && !named(mod.PartyHero) {
+		return mod.PartyHero, nil
+	}
+	for _, c := range s.modCharacters() {
+		if !named(c.Key) {
+			return c.Key, nil
+		}
+	}
+	return "", errors.New(s.inspector.word("editor.mod.err.nocharacter"))
+}
+
+// adjustNumberKeys are the keys of an adjustment's numbers as the page names
+// them: the statistics, then each skill slot by its fighter's word.
+func adjustNumberKeys() []string {
+	keys := slices.Clone(mod.AdjustStats[:])
+	for _, w := range mod.AdjustSkills {
+		keys = append(keys, w[0])
+	}
+	return keys
+}
+
+// adjustFields are the page's rows of the adjust list: each adjustment's
+// character (the main hero, -1, or a catalog character), numbers, wear and
+// pack, and its Remove; then Add adjustment.
+func (s *mapInspectionEdits) adjustFields(list []mod.Adjustment) []ui.InspectionField {
+	x := s.inspector
+	var out []ui.InspectionField
+	for n, a := range list {
+		prefix := fmt.Sprintf("adjust.%d.", n)
+		choices, value := s.catalogChoices(a.Character)
+		if a.Character == mod.PartyHero {
+			value = -1
+		}
+		choices = append([]ui.InspectionChoice{x.wordChoice(-1, "editor.testparty.hero")}, choices...)
+		out = append(out, ui.InspectionField{Key: prefix + "character", Label: fmt.Sprintf("%s %d", x.word("editor.mod.adjust"), n+1), Value: value, Choices: choices, Column: 1})
+		for i, key := range adjustNumberKeys() {
+			word := "editor.unit.override." + key
+			if i >= len(mod.AdjustStats) {
+				word = "editor.unit.override.skill." + key
+			}
+			v, _ := a.Number(key)
+			out = append(out, ui.InspectionField{Key: prefix + key, Label: x.word(word), Text: true, TextValue: v.String(), Column: 1, Parent: prefix,
+				Meaning: x.word("editor.mod.help.adjustvalue")})
+		}
+		for _, l := range []struct {
+			key   string
+			items []string
+		}{{"wear", a.Wear}, {"pack", a.Pack}} {
+			out = append(out, ui.InspectionField{Key: prefix + l.key, Label: x.word("editor.mod.adjust" + l.key), Text: true, TextValue: strings.Join(l.items, ", "), Column: 1, Parent: prefix})
+		}
+		out = append(out, ui.InspectionField{Key: prefix + "remove", Label: x.modFieldLabel("remove"), Column: 1, Parent: prefix, Action: true})
+	}
+	return append(out, ui.InspectionField{Key: "adjust.0.add", Label: x.word("editor.mod.addadjust"), Column: 1, Action: true})
 }
 
 func (s *mapInspectionEdits) partyItemField(prefix, key, kind string, current *string) ui.InspectionField {

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
@@ -32,6 +31,18 @@ func (s *mapInspectionEdits) ModMissionPlaces() []ui.ModMissionPlace {
 		}
 		for _, g := range m.Party {
 			p.Party = append(p.Party, ui.ModPartyMember{Character: g.Character, Hero: g.Hero, Level: g.Level})
+		}
+		for _, a := range m.Adjust {
+			r := ui.ModAdjustment{Character: a.Character, Hero: a.Character == mod.PartyHero, Wear: slices.Clone(a.Wear), Pack: slices.Clone(a.Pack)}
+			if r.Hero {
+				r.Character = ""
+			}
+			for _, key := range adjustNumberKeys() {
+				if v, _ := a.Number(key); v.On {
+					r.Numbers = append(r.Numbers, ui.ModAdjustNumber{Key: key, Value: v.String()})
+				}
+			}
+			p.Adjust = append(p.Adjust, r)
 		}
 		p.Passage = m.Passage
 		if mp := m.MapPoint; mp != nil {
@@ -231,7 +242,7 @@ func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fi
 			if err = s.offeredMissionField(w, f.Key); err != nil {
 				break
 			}
-			if f.Key == "landing" || strings.HasPrefix(f.Key, "party.") {
+			if f.Key == "landing" || rowTableKey(f.Key) {
 				err = s.editModControl(w, f.Key, f.Value)
 			} else {
 				err = s.editPackageField(w, f.Key, f.Value)
@@ -253,7 +264,7 @@ func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fi
 // chosen row as one of the mission's own fields that takes a value.
 func (s *mapInspectionEdits) offeredMissionField(w *editorWorkspaceState, key string) error {
 	for _, f := range s.editsOver(w).WorkspaceFields("package") {
-		if f.Key != key || f.Column != 1 || key == "source" || f.Action && !strings.HasPrefix(key, "party.") {
+		if f.Key != key || f.Column != 1 || key == "source" || f.Action && !rowTableKey(key) {
 			continue
 		}
 		if f.ReadOnly {

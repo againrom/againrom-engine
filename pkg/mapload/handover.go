@@ -121,32 +121,50 @@ func WithdrawPartyPlacements(m *alm.Map, t *Table, party []PartyMember) int {
 }
 
 // metPlacements mints in ents every companion placement of map m whose
-// record waits in t.Waiting from that record, through memberActor, under the
-// placement's owner, group and unit number; the roster carries the record,
-// so a handover joins him as that record. It answers the minted stock, which
-// replaces the placements' own, and the ids it minted.
+// record waits in t.Waiting from that record, and every other one t.Adjust
+// changes from his placement's own record so changed, through memberActor,
+// under the placement's owner, group and unit number; the roster carries the
+// record, so a handover joins him as that record. A waiting record is
+// changed by t.Adjust too. It answers the minted stock, which replaces the
+// placements' own, the ids it minted, and the sacks of the items t.Adjust
+// found no room for, each on its placement's cell.
 func metPlacements(m *alm.Map, t *Table, hero PartyMember, regen data.UnitDef, ents []sim.Entity,
-	roster map[sim.EntityID]PartyMember) ([]sim.Stock, map[sim.EntityID]bool, error) {
-	if m == nil || t == nil || len(t.Waiting) == 0 {
-		return nil, nil, nil
+	roster map[sim.EntityID]PartyMember) ([]sim.Stock, map[sim.EntityID]bool, []sim.Sack, error) {
+	if m == nil || t == nil || len(t.Waiting) == 0 && t.Adjust == nil {
+		return nil, nil, nil, nil
 	}
 	var stock []sim.Stock
+	var ground []sim.Sack
 	minted := map[sim.EntityID]bool{}
 	for i, u := range m.Units {
 		id := sim.EntityID(i)
 		tmpl, ok := roster[id]
 		npc, placed := RegistryNPC(u, t)
-		k := slices.IndexFunc(t.Waiting, func(p PartyMember) bool { return p.Membership().Matches(CompanionMember, npc) })
-		if !ok || !placed || k < 0 || i >= len(ents) {
+		if !ok || !placed || i >= len(ents) {
 			continue
 		}
-		p := clonePartyMember(t.Waiting[k])
+		p := clonePartyMember(tmpl)
+		k := slices.IndexFunc(t.Waiting, func(p PartyMember) bool { return p.Membership().Matches(CompanionMember, npc) })
+		if k >= 0 {
+			p = clonePartyMember(t.Waiting[k])
+		}
+		var spill []sim.ItemInstance
+		adjusted := false
+		if t.Adjust != nil {
+			spill, adjusted = t.Adjust(npc, &p)
+		}
+		if k < 0 && !adjusted {
+			continue
+		}
 		p.ID, p.StartingHero, p.Saved, p.PlacedUnit = tmpl.ID, false, nil, 0
 		def, equipped, carried, err := memberActor(p, hero, t, regen)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		e := ents[i]
+		if len(spill) != 0 {
+			ground = append(ground, sim.Sack{X: e.X, Y: e.Y, ItemInstances: spill})
+		}
 		ents[i] = sim.NewActor(def, sim.ActorPlacement{ID: id, X: e.X, Y: e.Y, Facing: e.Facing,
 			Owner: e.Owner, Group: e.Group, MapUnitID: e.MapUnitID, ClientClassFixed: e.ClientClassFixed,
 			SuppressRewards: e.SuppressRewards, Purse: e.Purse})
@@ -157,5 +175,5 @@ func metPlacements(m *alm.Map, t *Table, hero PartyMember, regen data.UnitDef, e
 		roster[id] = p
 		minted[id] = true
 	}
-	return stock, minted, nil
+	return stock, minted, ground, nil
 }
