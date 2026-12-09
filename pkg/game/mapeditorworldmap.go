@@ -1,0 +1,338 @@
+package game
+
+import (
+	"errors"
+	"fmt"
+	"image"
+	"slices"
+	"strconv"
+	"strings"
+
+	"againrom/pkg/mod"
+	"againrom/pkg/town"
+	"againrom/pkg/ui"
+)
+
+// The World map page's keys: the chosen mission, its passage, and the map,
+// whose value "choose N" chooses mission N and "move N X,Y" moves its point.
+const (
+	worldMapMissionKey = "mission"
+	worldMapPassageKey = "passage"
+	worldMapKey        = "map"
+)
+
+// worldMapPassages are the passage choice's values in order: the game's
+// default, then each value a row's passage takes.
+var worldMapPassages = []string{"", mod.PassageMap, mod.PassageBrief, mod.PassageNone}
+
+// typedPointSize is the click rectangle of a point an edit gives a town or
+// a mission that had none.
+var typedPointSize = image.Pt(40, 30)
+
+// worldMapArt is the install's world map as the game loads it, read once.
+func (x *MapInspector) worldMapArt() *worldMapAssets {
+	if x.worldArt == nil {
+		x.worldArt = loadWorldMapAssets(x.archives, nil)
+	}
+	return x.worldArt
+}
+
+// registryPlaces reports that the install's registry places mission n: the
+// game keeps that point over a row's.
+func (x *MapInspector) registryPlaces(n int) bool {
+	_, _, state := x.worldMapArt().data.missionObject(n, -1)
+	return state != missionAbsent
+}
+
+// worldMapTakesRows reports that the base's map description reads a mod's
+// mission rows: its records come from the registry and a win travels. A base
+// that places missions from its own catalog never reads a row's point or
+// passage.
+func (x *MapInspector) worldMapTakesRows() bool {
+	d := x.worldMapArt().desc
+	return d != nil && d.Records == "registry" && d.Page.WinTravel
+}
+
+// worldWon is every mission won: the page shows the passage along the line
+// of wins the campaign plays.
+func worldWon(int) bool { return true }
+
+// worldMapMissions are the numbers of the missions the campaign graph shows,
+// ascending, with their titles.
+func (s *mapInspectionEdits) worldMapMissions() ([]int, map[int]string) {
+	var out []int
+	titles := map[int]string{}
+	for _, n := range s.CampaignGraph().Nodes {
+		if n.Kind == ui.GraphMission && !slices.Contains(out, n.Number) {
+			out, titles[n.Number] = append(out, n.Number), n.Title
+		}
+	}
+	slices.Sort(out)
+	return out, titles
+}
+
+// worldMapHolds is whether the World map page shows: a mod's own page over
+// a campaign the graph reads.
+func (s *mapInspectionEdits) worldMapHolds() bool {
+	if !s.modPageHolds() || s.workspace.Project == nil {
+		return false
+	}
+	flow, _ := s.shownFlow()
+	return flow != nil
+}
+
+// worldMapFields are W's World map page: the chosen mission, its party, its
+// passage and the road the game draws to it, then the map with a mark at
+// each mission's and town's point.
+func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
+	x := s.inspector
+	if !s.modPageHolds() || s.workspace.Project == nil {
+		return nil
+	}
+	flow, _ := s.shownFlow()
+	if flow == nil {
+		return nil
+	}
+	numbers, titles := s.worldMapMissions()
+	if len(numbers) == 0 {
+		return nil
+	}
+	if !x.worldMapTakesRows() {
+		return []ui.InspectionField{x.pageLine("catalog", "", x.word("editor.worldmap.catalog"))}
+	}
+	chosen := s.chosenWorldMission(numbers)
+	a := x.worldMapArt()
+	b := worldMapEntryBuilder{assets: a, rows: &flow.missions}
+	pick := ui.InspectionField{Key: worldMapMissionKey, Label: x.word("editor.worldmap.mission"), Meaning: x.word("editor.worldmap.mission.hint"), Value: int64(chosen)}
+	for _, n := range numbers {
+		pick.Choices = append(pick.Choices, x.textChoice(int64(n), strings.TrimSpace(fmt.Sprintf("%d %s", n, titles[n]))))
+	}
+	out := []ui.InspectionField{pick}
+	walker := missionWalker(flow.missions, chosen)
+	if walker == mod.PartyMain {
+		walker = x.word("editor.worldmap.party.main")
+	}
+	out = append(out, x.pageLine("party", "", fmt.Sprintf(x.word("editor.worldmap.party"), walker)))
+	declared := ""
+	if row := newMissionIdentity(chosen, nil, flow.missions).row(); row != nil {
+		declared = row.Passage
+	}
+	passage := ui.InspectionField{Key: worldMapPassageKey, Label: x.word("editor.worldmap.passage"), Meaning: x.word("editor.worldmap.passage.hint"),
+		Value:   int64(max(0, slices.Index(worldMapPassages, declared))),
+		Choices: x.wordChoices("editor.worldmap.passage.default", "editor.worldmap.passage.map", "editor.worldmap.passage.brief", "editor.worldmap.passage.none")}
+	out = append(out, passage)
+	road, from, line := s.worldMapRoad(flow, b, chosen)
+	out = append(out, x.pageLine("road", "", line))
+	var none []string
+	marks := s.worldMapMarks(b, numbers, chosen)
+	for _, m := range marks {
+		if m.Number > 0 && !m.Placed {
+			none = append(none, strconv.Itoa(m.Number))
+		}
+	}
+	if len(none) > 0 {
+		out = append(out, x.pageLine("nopoint", "", fmt.Sprintf(x.word("editor.worldmap.nopoint"), strings.Join(none, ", "))))
+	}
+	// The map's value reads each mark's point, "-" for none.
+	var points []string
+	for _, m := range marks {
+		at := "-"
+		if m.Placed {
+			at = fmt.Sprintf("%d,%d", m.At.X, m.At.Y)
+		}
+		name := m.Label
+		if m.Number > 0 {
+			name = strconv.Itoa(m.Number)
+		}
+		points = append(points, name+" "+at)
+	}
+	view := s.worldMapView(b, numbers, chosen, from, road)
+	out = append(out, ui.InspectionField{Key: worldMapKey, Label: x.word("editor.worldmap.map"), Meaning: x.word("editor.worldmap.map.hint"),
+		Text: true, TextValue: strings.Join(points, "; "), WorldMap: &ui.InspectionWorldMap{Picture: ui.ComposeWorldMap(view), Marks: marks}})
+	return out
+}
+
+// worldMapRoad is whether the game's passage into n (passageOf) draws a
+// road, its origin and the page's line of it.
+func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBuilder, n int) (bool, int, string) {
+	x := s.inspector
+	won, ok := openedBy(flow.missions, flow.campaign, worldWon, n)
+	if !ok {
+		return false, 0, x.word("editor.worldmap.road.town")
+	}
+	point := func(m int) bool { return b.missionPoint(m).Enabled }
+	p := passageOf(flow.missions, flow.campaign, worldWon, won, n, point)
+	switch {
+	case p.kind == passageNone:
+		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.none"), won)
+	case p.kind == passageBrief:
+		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.brief"), won)
+	case !point(p.from):
+		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.stands"), won)
+	}
+	return true, p.from, fmt.Sprintf(x.word("editor.worldmap.road.map"), won, p.from)
+}
+
+// worldMapView is the map as the game composes it, with the road from
+// mission from to chosen when road (startTravel).
+func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int, chosen, from int, road bool) ui.WorldMapView {
+	records := make([]worldMapEntry, len(numbers))
+	for i, n := range numbers {
+		records[i] = worldMapEntry{place: partyPlace{id: n}, point: "registry"}
+	}
+	st := b.open(worldMapEntry{place: partyPlace{id: from}, point: "registry"}, records)
+	if road {
+		st.startTravel(slices.Index(numbers, chosen))
+	}
+	v := st.view(worldMapViewInput{})
+	v.HideScrolls, v.RouteShown = true, len(v.Route)
+	if !road {
+		// No party walks: its flag stands off the map.
+		v.Position = image.Pt(-worldMapNoPoint.X, -worldMapNoPoint.Y)
+	}
+	return v
+}
+
+// worldMapMarks are each mission at the point the game reads for it, then
+// each town; a mission the registry places takes no drag.
+func (s *mapInspectionEdits) worldMapMarks(b worldMapEntryBuilder, numbers []int, chosen int) []ui.WorldMapMark {
+	x := s.inspector
+	var out []ui.WorldMapMark
+	for _, n := range numbers {
+		m := b.missionPoint(n)
+		k := ui.WorldMapMark{Number: n, Label: strconv.Itoa(n), At: m.Anchor, Placed: m.Enabled, Chosen: n == chosen,
+			Tip: fmt.Sprintf(x.word("editor.worldmap.mark.tip"), n)}
+		if x.registryPlaces(n) {
+			k.Fixed, k.Tip = true, fmt.Sprintf(x.word("editor.worldmap.mark.fixed"), n)
+		}
+		if !k.Placed {
+			k.Label = fmt.Sprintf(x.word("editor.worldmap.mark.none"), n)
+		}
+		out = append(out, k)
+	}
+	book := s.townsBook()
+	if book == nil {
+		return out
+	}
+	for _, id := range townIDs(book, s.workspace.Project) {
+		_, now, _, _ := townValues(book, s.workspace.Project, id)
+		if m := b.record(worldMapEntry{place: partyPlace{placeTown, id}, town: now}); m.Enabled {
+			name := x.townShown(now)
+			out = append(out, ui.WorldMapMark{Label: name, Tip: name, At: m.Anchor, Placed: true, Fixed: true})
+		}
+	}
+	return out
+}
+
+// setWorldMapField chooses the page's mission, or writes the chosen
+// mission's passage or a mission's point as one edit.
+func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.InspectionDocument, error) {
+	x := s.inspector
+	numbers, _ := s.worldMapMissions()
+	n, field, v := s.chosenWorldMission(numbers), "", strings.TrimSpace(value)
+	switch key {
+	case worldMapMissionKey:
+		return nil, s.chooseWorldMission(v)
+	case worldMapPassageKey:
+		field = "passage"
+		if i, err := strconv.Atoi(v); err == nil && i >= 0 && i < len(worldMapPassages) {
+			v = worldMapPassages[i]
+		}
+	case worldMapKey:
+		word, rest, _ := strings.Cut(v, " ")
+		number, at, _ := strings.Cut(strings.TrimSpace(rest), " ")
+		switch word {
+		case "choose":
+			return nil, s.chooseWorldMission(number)
+		case "move":
+			var err error
+			if n, err = strconv.Atoi(number); err != nil {
+				return nil, fmt.Errorf(x.word("editor.worldmap.err.move"), value)
+			}
+			field, v = "map-point", strings.TrimSpace(at)
+			if v == "" {
+				return nil, fmt.Errorf(x.word("editor.worldmap.err.point"), value)
+			}
+		default:
+			return nil, fmt.Errorf(x.word("editor.worldmap.err.move"), value)
+		}
+	default:
+		return nil, x.modGone("editor.towns.err.gone")
+	}
+	if err := s.campaignLocked(); err != nil {
+		return nil, err
+	}
+	return s.changeWorkspace(func(w *editorWorkspaceState) error {
+		at, err := s.campaignRow(w, n)
+		if err != nil {
+			return err
+		}
+		if err := s.setRowPlace(w, at, field, v); err != nil {
+			return err
+		}
+		_, err = s.missionDraft(w)
+		return err
+	})
+}
+
+// chosenWorldMission is the page's chosen mission among numbers: the first
+// when none is chosen or the chosen one is no longer shown (after an undo).
+func (s *mapInspectionEdits) chosenWorldMission(numbers []int) int {
+	if slices.Contains(numbers, s.worldMission) || len(numbers) == 0 {
+		return s.worldMission
+	}
+	return numbers[0]
+}
+
+// chooseWorldMission makes mission number the page's chosen mission; it is
+// no edit.
+func (s *mapInspectionEdits) chooseWorldMission(number string) error {
+	n, err := strconv.Atoi(strings.TrimSpace(number))
+	numbers, _ := s.worldMapMissions()
+	if err != nil || !slices.Contains(numbers, n) {
+		return fmt.Errorf(s.inspector.word("editor.worldmap.err.mission"), number)
+	}
+	s.worldMission = n
+	return nil
+}
+
+// setRowPlace sets row at's passage, or its map point "X,Y" in the towns'
+// form (MovedTo), empty taking it away; write_mission writes through it.
+func (s *mapInspectionEdits) setRowPlace(w *editorWorkspaceState, at int, key, value string) error {
+	x := s.inspector
+	if !x.worldMapTakesRows() {
+		return errors.New(x.word("editor.worldmap.err.catalog"))
+	}
+	m := &w.Project.Missions[at]
+	switch key {
+	case "passage":
+		if value != "" && !slices.Contains(mod.Passages, value) {
+			return fmt.Errorf(x.word("editor.worldmap.err.passage"), value)
+		}
+		m.Passage = value
+		return nil
+	case "map-point":
+		if value == "" {
+			m.MapPoint = nil
+			return nil
+		}
+		if x.registryPlaces(m.Number) {
+			return fmt.Errorf(x.word("editor.worldmap.mark.fixed"), m.Number)
+		}
+		xs, ys, _ := strings.Cut(value, ",")
+		px, errX := strconv.Atoi(strings.TrimSpace(xs))
+		py, errY := strconv.Atoi(strings.TrimSpace(ys))
+		// The world map is 640 by 480 (ComposeWorldMap).
+		if errX != nil || errY != nil || px < 0 || py < 0 || px >= 640 || py >= 480 {
+			return fmt.Errorf(x.word("editor.worldmap.err.point"), value)
+		}
+		var now town.MapPoint
+		if m.MapPoint != nil {
+			now = *m.MapPoint
+		}
+		moved := now.MovedTo(image.Pt(px, py), typedPointSize)
+		m.MapPoint = &moved
+		return nil
+	}
+	return errors.New(x.word("editor.mod.err.nomission"))
+}

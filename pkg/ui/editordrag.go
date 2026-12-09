@@ -9,7 +9,8 @@ import (
 // kind From, a grid cell or a canvas box, carried onto a part of kind To.
 // A grid target is the whole grid; a canvas box target is a box that takes
 // a press other than the one carried, and with Empty only a box marked
-// Empty. Word names the rule to the window that acts on the drop.
+// Empty; a canvas ground target is the point under the pointer. Word names
+// the rule to the window that acts on the drop.
 type popupDrop struct {
 	From, To popupPart
 	Empty    bool
@@ -53,6 +54,10 @@ func (s popupSpec) carries(part popupPart, n int) bool {
 func (s popupSpec) dropAt(l popupLayout, c popupCarry, p image.Point) (popupDrop, int, image.Rectangle, bool) {
 	part, i := l.hit(p)
 	for _, d := range s.Drops {
+		if d.From == c.from && d.To == popupCanvasGround && (part == popupCanvasGround || part == popupCanvasBox) {
+			// A drop on the ground lands on the point under the pointer.
+			return d, -1, image.Rectangle{Min: p, Max: p}.Inset(-canvasArrow).Intersect(l.Canvas), true
+		}
 		if d.From == c.from && d.To == popupCanvasLine && part == popupCanvasGround {
 			shift := l.Canvas.Min.Sub(l.CanvasAt)
 			if row, ok := s.Canvas.lineTarget(p.Sub(shift)); ok {

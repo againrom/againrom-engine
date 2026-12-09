@@ -480,7 +480,7 @@ func (t *townScreen) beginWorldMapReturn(mission int) {
 	if a.data == nil {
 		return // Registry-less diagnostics have no mission location to traverse.
 	}
-	m := (worldMapEntryBuilder{assets: a}).record(worldMapEntry{place: partyPlace{id: mission}, point: "registry"})
+	m := (worldMapEntryBuilder{assets: a}).missionPoint(mission)
 	if !m.Enabled {
 		return
 	}
@@ -537,7 +537,7 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 	}
 	b := worldMapEntryBuilder{assets: a, in: t.in}
 	if p.kind == passageMap && (p.from != n || p.walker != mod.PartyMain || !t.worldPositionSet) {
-		if m := b.record(worldMapEntry{place: partyPlace{id: p.from}, point: "registry"}); m.Enabled {
+		if m := b.missionPoint(p.from); m.Enabled {
 			t.worldPosition, t.worldPositionSet = m.Anchor, true
 		}
 	}
@@ -1115,10 +1115,19 @@ type worldMapEntry struct {
 }
 
 // worldMapEntryBuilder resolves every map record, including the party's home.
-// open is the only producer of the open state's record list.
+// open is the only producer of the open state's record list. rows, when
+// set, are the mission rows a row's point is read from in place of the
+// active mods' (the mod window's draft).
 type worldMapEntryBuilder struct {
 	assets *worldMapAssets
 	in     *InstallResources
+	rows   *mod.MissionData
+}
+
+// missionPoint is mission n's record as a passage and a return read its
+// point: the registry's object, else its row's map-point.
+func (b worldMapEntryBuilder) missionPoint(n int) ui.WorldMapMission {
+	return b.record(worldMapEntry{place: partyPlace{id: n}, point: "registry"})
 }
 
 func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
@@ -1188,7 +1197,10 @@ func (b worldMapEntryBuilder) rowPoint(n int) *town.MapPoint {
 
 // missionRow is the mod row that names mission n, nil without one.
 func (b worldMapEntryBuilder) missionRow(n int) *mod.Mission {
-	if b.in == nil {
+	switch {
+	case b.rows != nil:
+		return newMissionIdentity(n, nil, *b.rows).row()
+	case b.in == nil:
 		return nil
 	}
 	return newMissionIdentity(n, nil, tableMissions(b.in.Table)).row()

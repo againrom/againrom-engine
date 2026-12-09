@@ -53,6 +53,7 @@ type mapInspectionEdits struct {
 	eventNote                    string // why the event text cannot be edited, "" when it can
 	spell                        string // the spells page's chosen spell, by catalog name
 	spellGlobals                 bool   // the spells page shows its globals unfolded
+	worldMission                 int    // the World map page's chosen mission, 0 for its first
 	undoWorkspace, redoWorkspace []editorWorkspaceSnapshot
 
 	errorsAllowed bool                   // the user confirmed the next save with the report's errors

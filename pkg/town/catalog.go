@@ -118,6 +118,19 @@ func (p MapPoint) Stated() (point image.Point, rect image.Rectangle, ok bool) {
 	return image.Pt(p.Point[0], p.Point[1]), image.Rect(p.Rect[0], p.Rect[1], p.Rect[0]+p.Rect[2], p.Rect[1]+p.Rect[3]), true
 }
 
+// MovedTo is the stated point at at, the one form an edit writes a town's
+// or a mission row's point in: the click rectangle keeps the size p states
+// and stands centred on at; a point read from the install has no size and
+// takes size.
+func (p MapPoint) MovedTo(at, size image.Point) MapPoint {
+	_, r, ok := p.Stated()
+	if !ok {
+		r = image.Rectangle{Max: size}
+	}
+	wd, ht := r.Dx(), r.Dy()
+	return MapPoint{Point: []int{at.X, at.Y}, Rect: []int{max(0, at.X-wd/2), max(0, at.Y-ht/2), wd, ht}}
+}
+
 // EntryError is a refusal of one town's entry: Town names the town.
 type EntryError struct {
 	Town int

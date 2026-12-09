@@ -493,6 +493,10 @@ func workspaceScopeRows() []workspaceScope {
 		{"campaign.", (*edits).campaignFields, (*edits).setCampaignField, nil, nil},
 		page("handout", (*edits).handoutFields, (*edits).setHandoutField),
 		page(ui.GraphAddScope, (*edits).addMapFields, (*edits).setAddMapField),
+		{ui.ModWorldMapScope, func(s *edits, _ string) []ui.InspectionField { return s.worldMapFields() },
+			func(s *edits, _, key, value string) (*ui.InspectionDocument, error) {
+				return s.setWorldMapField(key, value)
+			}, (*edits).worldMapHolds, nil},
 		rowsPage(modPage(ui.ModTerrainScope, (*edits).terrainFields, (*edits).setTerrainField), terrainRows),
 		rowsPage(modPage(ui.ModCharactersScope, (*edits).charactersFields, (*edits).setCharactersField), charactersRows),
 		rowsPage(modPage(ui.ModItemsScope, (*edits).itemsFields, (*edits).setItemsField), itemsRows),

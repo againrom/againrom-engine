@@ -201,7 +201,8 @@ func (s *mapInspectionEdits) routeMission(w *editorWorkspaceState, at int, to ui
 // as the window sends it: the successor, and a campaign or replacing row's
 // route fields, through the Graph page's mission fields (editCampaignField);
 // the landing, the party, Move up, Move down and Remove through the Missions
-// page's controls; the rest through its fields. A field the Missions page
+// page's controls; the passage and the map point as the World map page
+// writes them; the rest through its fields. A field the Missions page
 // does not offer the row, or shows as a line, is refused. Each field's edit
 // reaches the row before the next.
 func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fields []ui.ModField) error {
@@ -224,6 +225,8 @@ func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fi
 			err = s.editCampaignField(w, row.Number, f.Key, f.Value)
 		case control:
 			err = s.editModControl(w, f.Key, f.Value)
+		case f.Key == "passage" || f.Key == "map-point":
+			err = s.setRowPlace(w, at, f.Key, f.Value)
 		default:
 			if err = s.offeredMissionField(w, f.Key); err != nil {
 				break

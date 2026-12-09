@@ -240,6 +240,9 @@ type InspectionField struct {
 	// Book, on a field of W, is the spell book its page shows under the
 	// grid, drawn by the game's book painter.
 	Book *InspectionBook `json:"-"`
+	// WorldMap, on a field of W, is the world map its page shows, with the
+	// marks a press chooses and a drag moves.
+	WorldMap *InspectionWorldMap `json:"-"`
 	// Of, on an Action field of W, is the key of the field whose row
 	// carries it as a button; "" for a button of a row of its own.
 	Of string `json:",omitempty"`

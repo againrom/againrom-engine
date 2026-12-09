@@ -43,6 +43,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The map editor deletes a player, names the group the game takes for a shared group number, warns of an event with no text (the game shows "Nothing to say"), and writes Russian letters in the font's code page.
 - [ROM2] The map check of a mod's own mission reads the event text file the editor shows, so a missing event page is named and a present one is not.
 - [ROM2] The map editor writes and reads map names, player names, trigger names and node labels of a second-game map in the install font's letters, in every place a map is opened (copy, area move, test play, map check).
+- [BASE] The mod window has a World map page: the base's world map with each mission's and town's point; dragging a mission writes its map-point, a switch writes its passage (road, text, none), and the page draws the road the game will draw. On the second game the page says the game places missions from its own catalog.
 
 ## 0.168.0
 

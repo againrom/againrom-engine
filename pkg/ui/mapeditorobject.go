@@ -321,7 +321,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		if fields != nil && !slices.ContainsFunc(fields, func(current InspectionField) bool { return current.Key == f.Key }) {
 			return -1
 		}
-		if hiddenField(r, f) || f.Grid || f.Book != nil || paired[i] {
+		if hiddenField(r, f) || f.Grid || f.Book != nil || f.WorldMap != nil || paired[i] {
 			return -1
 		}
 		if heads && f.Group != group {

@@ -733,6 +733,9 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			if f.Book != nil {
 				s.Canvas, s.Drops = e.modBook(f.Book, s.Width)
 			}
+			if f.WorldMap != nil {
+				s.Canvas, s.Drops = e.modWorldMap(f.WorldMap)
+			}
 		}
 	}
 	for _, f := range o.fields {
@@ -1089,6 +1092,9 @@ func (e *MapEditor) modPress(p image.Point) bool {
 	if part == popupCanvasBox || part == popupCanvasGround {
 		if e.modPage == modPageGraph {
 			e.graphPress(part, n, p)
+		}
+		if _, ok := e.modWorldMapField(); ok && part == popupCanvasBox {
+			e.modCarryClick(s, part, n)
 		}
 		return true
 	}

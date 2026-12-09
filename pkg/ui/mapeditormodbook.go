@@ -103,9 +103,16 @@ func (e *MapEditor) modBookField() (InspectionField, bool) {
 	return InspectionField{}, false
 }
 
-// modCarryClick is a press on a grid cell or a book cell that did not
-// carry: the cell's choice for the grid's field, "choose N" for the book's.
+// modCarryClick is a press on a grid cell, a book cell or a world map's mark
+// that did not carry: the cell's choice for the grid's field, "choose N" for
+// the book's, "choose" and the mark's mission for the map's.
 func (e *MapEditor) modCarryClick(s popupSpec, part popupPart, n int) {
+	if f, ok := e.modWorldMapField(); ok && part == popupCanvasBox {
+		if n >= 0 && n < len(f.WorldMap.Marks) {
+			_ = e.modAction(f.Key, "choose "+strconv.Itoa(f.WorldMap.Marks[n].Number))
+		}
+		return
+	}
 	if part == popupCanvasBox {
 		if f, ok := e.modBookField(); ok {
 			_ = e.modAction(f.Key, "choose "+strconv.Itoa(n+1))
@@ -125,8 +132,12 @@ func (e *MapEditor) modGridPress(n int) {
 }
 
 // modCarryDrop sends the book field's key the drop of carry c by rule d
-// onto box to, -1 for the grid.
+// onto box to, -1 for the grid; on a world map, the map's field its move.
 func (e *MapEditor) modCarryDrop(s popupSpec, d popupDrop, c popupCarry, to int) {
+	if f, ok := e.modWorldMapField(); ok {
+		e.worldMapDrop(s, f, c)
+		return
+	}
 	f, ok := e.modBookField()
 	if !ok {
 		return

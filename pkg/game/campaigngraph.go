@@ -636,32 +636,11 @@ func (x *MapInspector) graphUnread(stock Campaign) bool {
 // mod is absent or refused. Missions open through the existing map routes.
 func (s *mapInspectionEdits) CampaignGraph() ui.CampaignGraphPage {
 	x := s.inspector
-	stock := x.installFlow()
-	if stock == nil {
-		return ui.CampaignGraphPage{}
-	}
-	page := ui.CampaignGraphPage{Mod: x.mod != nil}
-	if x.graphUnread(stock.campaign) {
-		page.Unread = true
+	flow, page := s.shownFlow()
+	if flow == nil {
 		return page
 	}
-	flow := stock
-	if x.mod != nil {
-		page.Refused = x.mod.refusal != ""
-		if page.Unbuilt = x.mod.flow == nil && !page.Refused; x.mod.flow != nil {
-			flow = x.mod.flow
-		}
-		if s.workspace != nil && s.workspace.Project != nil && !page.Refused && !page.Unbuilt {
-			if !bytes.Equal(s.flowImage, s.workspaceImage) || s.draftFlow == nil {
-				if draft, err := s.missionDraft(s.workspace); err == nil {
-					s.draftFlow, s.flowImage = draft, s.workspaceImage
-				}
-			}
-			if s.draftFlow != nil {
-				flow = s.draftFlow
-			}
-		}
-	}
+	stock := x.installFlow()
 	if flow.graph == nil {
 		built := campaignGraphOf(stock.campaign, flow.campaign, flow.missions, x.films().Films)
 		for i := range built.Nodes {
@@ -698,6 +677,40 @@ func (s *mapInspectionEdits) CampaignGraph() ui.CampaignGraphPage {
 		}
 	}
 	return page
+}
+
+// shownFlow is the campaign W's pages show, with the graph page's flags: the
+// open mod's draft, else its built campaign, else the install's; nil for no
+// install campaign or one the graph does not read.
+func (s *mapInspectionEdits) shownFlow() (*campaignFlow, ui.CampaignGraphPage) {
+	x := s.inspector
+	stock := x.installFlow()
+	if stock == nil {
+		return nil, ui.CampaignGraphPage{}
+	}
+	page := ui.CampaignGraphPage{Mod: x.mod != nil}
+	if x.graphUnread(stock.campaign) {
+		page.Unread = true
+		return nil, page
+	}
+	flow := stock
+	if x.mod != nil {
+		page.Refused = x.mod.refusal != ""
+		if page.Unbuilt = x.mod.flow == nil && !page.Refused; x.mod.flow != nil {
+			flow = x.mod.flow
+		}
+		if s.workspace != nil && s.workspace.Project != nil && !page.Refused && !page.Unbuilt {
+			if !bytes.Equal(s.flowImage, s.workspaceImage) || s.draftFlow == nil {
+				if draft, err := s.missionDraft(s.workspace); err == nil {
+					s.draftFlow, s.flowImage = draft, s.workspaceImage
+				}
+			}
+			if s.draftFlow != nil {
+				flow = s.draftFlow
+			}
+		}
+	}
+	return flow, page
 }
 
 // modMissionRow is the row, from one, of W's mission list that holds the map

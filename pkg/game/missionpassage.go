@@ -37,7 +37,7 @@ func missionWalker(missions mod.MissionData, n int) string {
 // that opened successor, n first; other parties' links count as one party.
 // A mission without a point does not move the party. Without one the main
 // party stands where it stands, which answers n.
-func passageOrigin(missions mod.MissionData, c Campaign, town *Town, n, successor int, point func(int) bool) (int, bool) {
+func passageOrigin(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(int) bool) (int, bool) {
 	walker := missionWalker(missions, successor)
 	same := func(x int) bool {
 		w := missionWalker(missions, x)
@@ -47,7 +47,7 @@ func passageOrigin(missions mod.MissionData, c Campaign, town *Town, n, successo
 		return n, true
 	}
 	for x, steps := n, 0; steps <= len(missions.Missions)+len(c.Auto); steps++ {
-		prev, ok := openedBy(missions, c, town, x)
+		prev, ok := openedBy(missions, c, won, x)
 		if !ok {
 			break
 		}
@@ -67,31 +67,34 @@ func guestLink(missions mod.MissionData, n, successor int) bool {
 
 // openedBy is the mission whose win opened x with no town between: a guest
 // row's after, else the lowest won mission whose automatic link is x.
-func openedBy(missions mod.MissionData, c Campaign, town *Town, x int) (int, bool) {
+func openedBy(missions mod.MissionData, c Campaign, won func(int) bool, x int) (int, bool) {
 	if m := newMissionIdentity(x, nil, missions).own; m != nil {
 		return m.After, true
 	}
 	for _, k := range slices.Sorted(maps.Keys(c.Auto)) {
-		if c.Auto[k] == x && town.Done(k) {
+		if c.Auto[k] == x && won(k) {
 			return k, true
 		}
 	}
 	return 0, false
 }
 
-// missionPassage is the one decision of the passage from won mission n into
-// successor. A row's passage chooses; without one the road shows when both
-// ends have a point, else a mod's row shows its text and an installed
-// mission opens as before. The main party with no won point on the line
-// stands where it stands (DIV-5738).
+// missionPassage is the passage the town's session takes from won mission n
+// into successor.
 func (t *townScreen) missionPassage(n, successor int) passage {
-	missions := tableMissions(t.in.Table)
-	p := passage{won: n, to: successor, walker: missionWalker(missions, successor)}
 	b := worldMapEntryBuilder{assets: t.art.worldMap(), in: t.in}
-	point := func(x int) bool {
-		return b.record(worldMapEntry{place: partyPlace{id: x}, point: "registry"}).Enabled
-	}
-	from, walks := passageOrigin(missions, t.in.Campaign.Value(), t.sess.Town, n, successor, point)
+	point := func(x int) bool { return b.missionPoint(x).Enabled }
+	return passageOf(tableMissions(t.in.Table), t.in.Campaign.Value(), t.sess.Town.Done, n, successor, point)
+}
+
+// passageOf is the one decision of the passage from won mission n into
+// successor, the missions won answering won. A row's passage chooses;
+// without one the road shows when both ends have a point, else a mod's row
+// shows its text and an installed mission opens as before. The main party
+// with no won point on the line stands where it stands (DIV-5738).
+func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(int) bool) passage {
+	p := passage{won: n, to: successor, walker: missionWalker(missions, successor)}
+	from, walks := passageOrigin(missions, c, won, n, successor, point)
 	p.from = from
 	road := walks && (from == n && p.walker == mod.PartyMain || point(from)) && point(successor)
 	row := newMissionIdentity(successor, nil, missions).row()

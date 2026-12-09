@@ -91,6 +91,9 @@ type MapInspector struct {
 	spellArt *spellsLook
 	// bodyArt is the install's body list and the class a new body starts from.
 	bodyArt *bodiesLook
+	// worldArt is the install's world map as the game loads it, nil until
+	// first asked.
+	worldArt *worldMapAssets
 }
 
 func NewMapInspector(root string) (*MapInspector, error) {

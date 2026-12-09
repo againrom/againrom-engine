@@ -3,7 +3,6 @@ package game
 import (
 	"errors"
 	"fmt"
-	"image"
 	"math"
 	"slices"
 	"strconv"
@@ -632,19 +631,13 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 		if err != nil || n < 0 {
 			return errors.New(x.word("editor.towns.err.point"))
 		}
-		p, r, ok := now.MapPoint.Stated()
-		if !ok {
-			// A point the game reads from the install has no size: the
-			// click rectangle around a typed point is 40 by 30.
-			r = image.Rect(0, 0, 40, 30)
-		}
+		p, _, _ := now.MapPoint.Stated()
 		if field == "x" {
 			p.X = n
 		} else {
 			p.Y = n
 		}
-		wd, ht := r.Dx(), r.Dy()
-		rec.Entry.MapPoint = town.MapPoint{Point: []int{p.X, p.Y}, Rect: []int{max(0, p.X-wd/2), max(0, p.Y-ht/2), wd, ht}}
+		rec.Entry.MapPoint = now.MapPoint.MovedTo(p, typedPointSize)
 		set("map-point", true)
 	default:
 		return x.modGone("editor.towns.err.gone")
