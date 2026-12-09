@@ -39,3 +39,30 @@ func TestAreaCopyModelReadsPlayerNameInFontTable(t *testing.T) {
 		t.Fatalf("the clip's model reads the player name %q (%v), want %q", got, err, name)
 	}
 }
+
+func TestExtendedTriggerNameKeepsFontTable(t *testing.T) {
+	model, err := mapedit.NewMap(alm.DefaultNewMapOf(alm.SecondFormat))
+	if err != nil {
+		t.Fatal(err)
+	}
+	model.SetTextCodec(fontTextCodec{selector: 1})
+	if err := model.ExtendScript(); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := model.NewTrigger(alm.ScriptTrigger{Name: "Тревога"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.Place(mapedit.KindTrigger, rec); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := mapedit.New(model.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved.SetTextCodec(fontTextCodec{selector: 1})
+	got, err := saved.TextFieldValue(mapedit.KindTrigger, 0, "name")
+	if err != nil || got != "Тревога" {
+		t.Fatalf("the saved map reads the trigger name %q (%v), want %q", got, err, "Тревога")
+	}
+}

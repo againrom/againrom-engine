@@ -109,7 +109,7 @@ func (e *Editor) NewTrigger(t alm.ScriptTrigger) ([]byte, error) {
 // word.
 func (e *Editor) newTrigger(t alm.ScriptTrigger, like []byte) ([]byte, error) {
 	if e.Extended() {
-		return alm.EncodeScriptRecordTrigger(e.Count(KindTrigger), t)
+		return alm.EncodeScriptRecordTrigger(e.Count(KindTrigger), t, e.TextField(alm.ScriptLabelText))
 	}
 	var kept func(f Field, v uint32) bool
 	if like != nil {
@@ -126,7 +126,7 @@ func (e *Editor) setRecordTrigger(i int, rec []byte, t alm.ScriptTrigger) error 
 		return err
 	}
 	t.Name = old.Name
-	next, err := alm.EncodeScriptRecordTrigger(i, t)
+	next, err := alm.EncodeScriptRecordTrigger(i, t, alm.ScriptLabelText)
 	if err != nil || bytes.Equal(next, rec) {
 		return err
 	}

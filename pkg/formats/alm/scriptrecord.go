@@ -182,7 +182,7 @@ func EncodeScriptRecord(r ScriptRecord) ([]byte, error) {
 	le.PutUint32(out[4:], uint32(r.Variables))
 	le.PutUint32(out[8:], uint32(len(r.Triggers)))
 	for i, t := range r.Triggers {
-		b, err := EncodeScriptRecordTrigger(i, t)
+		b, err := EncodeScriptRecordTrigger(i, t, ScriptLabelText)
 		if err != nil {
 			return nil, err
 		}
@@ -249,11 +249,11 @@ func DecodeScriptRecordTrigger(i int, b []byte) (ScriptTrigger, int, error) {
 // trigger i's bytes, refused with a *ScriptRecordError on everything
 // DecodeScriptRecordTrigger refuses. A name the 64-byte field cannot hold is
 // an error.
-func EncodeScriptRecordTrigger(i int, t ScriptTrigger) ([]byte, error) {
+func EncodeScriptRecordTrigger(i int, t ScriptTrigger, label TextField) ([]byte, error) {
 	if err := checkRecordTrigger(i, t); err != nil {
 		return nil, err
 	}
-	name, err := ScriptLabelText.Encode(t.Name)
+	name, err := label.Encode(t.Name)
 	if err != nil {
 		return nil, fmt.Errorf("alm: script record trigger %d: %w", i, err)
 	}
