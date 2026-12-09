@@ -299,7 +299,7 @@ func TestModCharactersPageGuestsBuildAtMissionLevelsWithEquipment(t *testing.T) 
 			for _, level := range []int{1, 4} {
 				g := mod.GuestMember{Character: c.Key, Level: level, Weapon: &weapon, Shield: &shield, Armour: []string{"Cap"}}
 				f := &FrontEnd{InstallResources: InstallResources{Table: x.table, Humans: x.table.Humans, Archives: x.archives, Font: resolved(x.font, nil)}}
-				party, err := f.guestParty(mod.Mission{Party: []mod.GuestMember{g}}, 30, nil, nil)
+				party, err := f.guestParty(mod.Mission{Party: []mod.GuestMember{g}}, 30, nil, nil, true)
 				if err != nil || len(party) != 1 {
 					t.Fatalf("level %d: %+v, %v", level, party, err)
 				}

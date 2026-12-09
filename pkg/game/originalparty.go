@@ -143,23 +143,14 @@ type RestoredParty struct {
 // reaches a figure the player now commands. Nothing in the corpus was observed
 // to need that. The count above is what makes the choice visible.
 func WithdrawRestored(m *alm.Map, ids []uint16) int {
-	if m == nil || len(ids) == 0 {
+	if len(ids) == 0 {
 		return 0
 	}
 	claimed := make(map[uint16]bool, len(ids))
 	for _, id := range ids {
 		claimed[id] = true
 	}
-	kept := m.Units[:0]
-	for _, u := range m.Units {
-		if claimed[u.UnitID] {
-			continue
-		}
-		kept = append(kept, u)
-	}
-	n := len(m.Units) - len(kept)
-	m.Units = kept
-	return n
+	return mapload.WithdrawUnits(m, func(u alm.Unit) bool { return claimed[u.UnitID] })
 }
 
 // Native mission saves retain the original entry party's Saved markers. They

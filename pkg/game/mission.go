@@ -86,9 +86,8 @@ type Mission struct {
 	// runs here, before that tick's commands (MAGIC-420, DIV-4054).
 	resumeBookWalk bool
 	savedDocument  *SnapshotSAVDocument
-	// authoredUnits are the placements the mod's map states, before a LOAD
-	// withdrew those of units no longer in the world. Nil on a fresh open,
-	// where Map holds them all.
+	// authoredUnits are the map's placements before any withdrawal. Nil
+	// when the mission did not open through startMission.
 	authoredUnits []alm.Unit
 	// fileApplication is a mission file's own application state when the
 	// file has no complete document to give it.

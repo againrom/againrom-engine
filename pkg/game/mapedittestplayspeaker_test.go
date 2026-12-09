@@ -65,7 +65,7 @@ func guestSpeakerFiguresWith(t *testing.T, k herokind.Kind, heroOn bool, tune fu
 	ref := []mapload.PartyMember{{ID: "hero", StartingHero: true, PlayerCharacter: true, Mage: k.Mage(),
 		FigureDir: string(data.FigureDirFor(k.Mage(), k.Female())), Hero: data.Hero{Body: 10}}}
 	declared := mod.Mission{Number: 10, Party: members}
-	party, err := game.guestParty(declared, pf.x.testPlayNumber(s.workspace), ref, nil)
+	party, err := game.guestParty(declared, pf.x.testPlayNumber(s.workspace), ref, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}

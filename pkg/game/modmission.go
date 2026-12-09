@@ -620,9 +620,10 @@ func levelRow(c data.Collection, name string, level, town int) (int, error) {
 // guestParty builds the party link m opens with in a chain that ends in the
 // town of chapter town, against ref, the waiting party. A member m names
 // comes from continuing (the previous link's party, a stash's records), else
-// from the registry (metMember); only a key never met is built. The first
-// member leads: the mission's player character is she.
-func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload.PartyMember) ([]mapload.PartyMember, error) {
+// from the registry (metMember); only a key never met is built and takes
+// the row's grants (at a new game's start, every member). The first member
+// leads: the mission's player character is she.
+func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload.PartyMember, newGame bool) ([]mapload.PartyMember, error) {
 	again := func(key string) (mapload.PartyMember, bool) {
 		for _, p := range continuing {
 			if registryKey(p) == key {
@@ -659,6 +660,7 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 	}
 	for _, g := range m.Party {
 		var member mapload.PartyMember
+		built := newGame
 		if g.Hero {
 			hero := mapload.StartingHero(mapload.OwnParty(ref))
 			ok := false
@@ -676,10 +678,13 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 				if member, err = f.guestMember(g, town, ref); err != nil {
 					return nil, err
 				}
+				built = true
 			}
 		}
-		if err := grantGuestMember(&member, g, f.Table); err != nil {
-			return nil, fmt.Errorf("party member %s: %v", g.ID(), err)
+		if built {
+			if err := grantGuestMember(&member, g, f.Table); err != nil {
+				return nil, fmt.Errorf("party member %s: %v", g.ID(), err)
+			}
 		}
 		party = append(party, member)
 	}
@@ -853,7 +858,7 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 	} else {
 		town = m.Number
 	}
-	party, err := f.guestParty(m, town, waiting, nil)
+	party, err := f.guestParty(m, town, waiting, nil, candidate != nil)
 	if err != nil {
 		return 0, fmt.Sprintf("mod %q: %v", m.Mod, err)
 	}

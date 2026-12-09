@@ -445,8 +445,6 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 			}
 		}
 		// Retain the saved population before joining exact authored placements.
-		// The withdrawal clones the list, so this one stays whole.
-		authored := m.Units
 		if !report.Fallback || graph.CurrentPopulation {
 			retainSavedActorPlacements(m, graph, dead, missionDocument)
 		}
@@ -466,7 +464,6 @@ func (src *originalSource) prepareMission(in originalInstall, plan *originalMiss
 			g = &originalFog{}
 		}
 		g.after = func(ms *Mission) error {
-			ms.authoredUnits = authored
 			if err := applyOriginalCellTails(ms, tails, hasTails, &r); err != nil {
 				return err
 			}

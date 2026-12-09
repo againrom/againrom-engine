@@ -5,7 +5,6 @@ import (
 	"sort"
 
 	"againrom/pkg/base"
-	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/vfs"
@@ -15,10 +14,11 @@ import (
 // party and where (joins).
 type joinCatalog []base.PartyIdentity
 
-// mapHandovers are the catalog rows of every Hero placement a map of campaign
-// c's missions hands to the party (mapload.MapHandovers), each at its
-// mission's number. Only a reader of where a companion is met passes them to
-// joins: the game joins these companions through the map's own script.
+// mapHandovers are the catalog rows of every companion placement a map of
+// campaign c's missions hands to the party (mapload.MapHandovers), each map
+// read in its game's format, each row at its mission's number. Only a
+// reader of where a companion is met passes them to joins: the game joins
+// these companions through the map's own script.
 func mapHandovers(c Campaign, src *vfs.FS, t *mapload.Table) []base.PartyIdentity {
 	if src == nil {
 		return nil
@@ -33,7 +33,7 @@ func mapHandovers(c Campaign, src *vfs.FS, t *mapload.Table) []base.PartyIdentit
 		if err != nil {
 			continue
 		}
-		m, err := alm.Open(b)
+		m, err := tableFiles(t).openMap(b)
 		if err != nil {
 			continue
 		}
@@ -178,12 +178,17 @@ func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) boo
 
 // rejoinWaiting gives each member of the party whose record waits that
 // record, and ends it: he played a mission away from the party, which waited
-// as it stood, and comes back as he ended it, in his own place.
-func (s *CampaignSession) rejoinWaiting(in townInstall) {
+// as it stood, and comes back as he ended it, in his own place. A companion
+// keyed in fallen leaves it (as withoutFallenBodies).
+func (s *CampaignSession) rejoinWaiting(in townInstall, fallen ...string) {
 	if s == nil || s.Town == nil {
 		return
 	}
-	back := false
+	n := len(s.Carried)
+	s.Carried = slices.DeleteFunc(s.Carried, func(p mapload.PartyMember) bool {
+		return !p.StartingHero && slices.Contains(fallen, registryKey(p))
+	})
+	back := len(s.Carried) != n
 	for i, p := range s.Carried {
 		record, ok := s.Town.takeWaiting(registryKey(p))
 		if !ok {

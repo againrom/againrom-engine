@@ -509,6 +509,11 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	// decode that produced them and before the start that turns them into
 	// world entities.
 	var fog *originalFog
+	// The placements before any withdrawal, as the speakers read them.
+	var authored []alm.Unit
+	if mv.Map != nil {
+		authored = mv.Map.Units
+	}
 	if r.prepare != nil {
 		var err error
 		if fog, err = r.prepare(mv.Map); err != nil {
@@ -531,6 +536,9 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		for i, member := range r.party {
 			entryParty[i] = entryMember(member, table)
 		}
+		// One person is one body: a party member's own placement leaves the
+		// map, and its unit number follows him.
+		mapload.WithdrawPartyPlacements(mv.Map, table, entryParty)
 	}
 	var draws *sim.Draws
 	if r.fresh() {
@@ -563,6 +571,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	if err != nil {
 		return nil, nil, err
 	}
+	ms.authoredUnits = authored
 	ports.install.nameJoinedRoster(ms)
 	if r.fresh() {
 		if err := seedCurrentCityObjects(ms, r.town, table, ports.cityBase); err != nil {

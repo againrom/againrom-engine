@@ -41,7 +41,7 @@ func TestReleaseCatalogCharactersCanBeGuests(t *testing.T) {
 				t.Fatalf("catalog member refused: %v", err)
 			}
 			ref := f.ChargenParty(ui.ChargenResult{Name: "Guest", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
-			party, err := f.guestParty(d.Missions[0], 30, ref, nil)
+			party, err := f.guestParty(d.Missions[0], 30, ref, nil, true)
 			if err != nil || len(party) != 1 {
 				t.Fatalf("party = %+v, %v", party, err)
 			}
@@ -91,7 +91,7 @@ func TestReleaseCatalogGuestMemberCoverage(t *testing.T) {
 	for _, c := range f.Table.NPCCatalog.Records() {
 		key := mod.InstallCharacterKey(c.ID)
 		m := mod.Mission{Party: []mod.GuestMember{{Character: key}}}
-		party, err := f.guestParty(m, 30, ref, nil)
+		party, err := f.guestParty(m, 30, ref, nil, true)
 		if err != nil {
 			refused = append(refused, fmt.Sprintf("%s: %v", key, err))
 			continue

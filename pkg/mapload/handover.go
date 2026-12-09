@@ -8,25 +8,25 @@ import (
 	"againrom/pkg/sim"
 )
 
-// MapHandovers are the npc.reg records of the Hero placements map m's script
+// MapHandovers are the companion identities of the placements map m's script
 // hands to the player: an action node of instant 19 (a unit) or 22 (a group)
-// whose first player is the player's own slot, over a placement that takes
-// the npc arm with a Hero record (HERO-JOIN-120, HERO-JOIN-126). These are
-// the companions the map hands to the party, in placement order, each once.
-// A map whose script does not decode hands over nobody.
+// whose first player is the player's own slot, over a companion placement
+// (registryNPC; HERO-JOIN-120, HERO-JOIN-126). These are the companions the
+// map hands to the party, in placement order, each once. A map whose script
+// does not decode hands over nobody.
 func MapHandovers(m *alm.Map, t *Table) []int {
 	var out []int
 	for _, i := range handedPlacements(m, t) {
-		if id := int(m.Units[i].ClassSubID); !slices.Contains(out, id) {
+		if id, _ := registryNPC(m.Units[i], t); !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}
 	return out
 }
 
-// handedPlacements are the indices in m.Units of the Hero placements map m's
-// script hands to the player, in placement order: the one reader of a map
-// handover, for the companion list and for the waiting record's join.
+// handedPlacements are the indices in m.Units of the companion placements
+// map m's script hands to the player, in placement order: the one reader of
+// a map handover, for the companion list.
 func handedPlacements(m *alm.Map, t *Table) []int {
 	if m == nil {
 		return nil
@@ -74,37 +74,73 @@ func handedPlacements(m *alm.Map, t *Table) []int {
 		if !units[uint32(u.UnitID)] && !groups[u.GroupID] {
 			continue
 		}
-		if r := Resolve(u, t); r.Arm != ArmNPC || !t.npc().Hero(int32(u.ClassSubID)) {
-			continue
+		if _, ok := registryNPC(u, t); ok {
+			out = append(out, i)
 		}
-		out = append(out, i)
 	}
 	return out
 }
 
-// waitingJoiners mints in ents every placement map m hands to the player
-// whose npc record waits in t.Waiting from that record, through memberActor:
-// the companion stands at the placement, under its owner and group, as he
-// ended his mod mission, and the roster carries the record, so the handover
-// joins him as that record. It answers the stock the minted joiners hold,
-// which replaces their placements' own, and the ids it minted.
-func waitingJoiners(m *alm.Map, t *Table, hero PartyMember, regen data.UnitDef, ents []sim.Entity,
+// registryNPC is the companion identity placement u places, by the game's
+// unit rule: the npc arm with a Hero record (the first game), or a person
+// row whose server id a join row of the edition names (the second game's
+// identities 22 and 23, R2-ASSET-190). The handover reader and the
+// placement of a met character key a placement by it alike.
+func registryNPC(u alm.Unit, t *Table) (int, bool) {
+	switch r := Resolve(u, t); {
+	case r.Arm == ArmNPC:
+		return int(u.ClassSubID), t.npc().Hero(int32(u.ClassSubID))
+	case r.Arm == ArmServerID && r.Found():
+		if sid, ok := data.HumanServerID(t.humans().EntryParams(r.Index)); ok {
+			row, found := TableEdition(t).ServerIdentity(sid)
+			return row.Identity, found
+		}
+	}
+	return 0, false
+}
+
+// WithdrawPartyPlacements removes from map m every placement of a companion
+// party holds, so one person is one body; the member takes its unit number
+// (PlacedUnit, zero for none). It answers how many it removed.
+func WithdrawPartyPlacements(m *alm.Map, t *Table, party []PartyMember) int {
+	for i := range party {
+		party[i].PlacedUnit = 0
+	}
+	if len(party) == 0 {
+		return 0
+	}
+	return WithdrawUnits(m, func(u alm.Unit) bool {
+		npc, ok := registryNPC(u, t)
+		k := slices.IndexFunc(party, func(p PartyMember) bool { return ok && p.CompanionID() == npc })
+		if k >= 0 && party[k].PlacedUnit == 0 {
+			party[k].PlacedUnit = u.UnitID
+		}
+		return k >= 0
+	})
+}
+
+// metPlacements mints in ents every companion placement of map m whose
+// record waits in t.Waiting from that record, through memberActor, under the
+// placement's owner, group and unit number; the roster carries the record,
+// so a handover joins him as that record. It answers the minted stock, which
+// replaces the placements' own, and the ids it minted.
+func metPlacements(m *alm.Map, t *Table, hero PartyMember, regen data.UnitDef, ents []sim.Entity,
 	roster map[sim.EntityID]PartyMember) ([]sim.Stock, map[sim.EntityID]bool, error) {
-	if t == nil || len(t.Waiting) == 0 {
+	if m == nil || t == nil || len(t.Waiting) == 0 {
 		return nil, nil, nil
 	}
 	var stock []sim.Stock
 	minted := map[sim.EntityID]bool{}
-	for _, i := range handedPlacements(m, t) {
+	for i, u := range m.Units {
 		id := sim.EntityID(i)
 		tmpl, ok := roster[id]
-		npc := tmpl.CompanionID()
+		npc, placed := registryNPC(u, t)
 		k := slices.IndexFunc(t.Waiting, func(p PartyMember) bool { return p.Membership().Matches(CompanionMember, npc) })
-		if !ok || npc == 0 || k < 0 || i >= len(ents) || minted[id] {
+		if !ok || !placed || k < 0 || i >= len(ents) {
 			continue
 		}
 		p := clonePartyMember(t.Waiting[k])
-		p.ID, p.StartingHero, p.Saved = tmpl.ID, false, nil
+		p.ID, p.StartingHero, p.Saved, p.PlacedUnit = tmpl.ID, false, nil, 0
 		def, equipped, carried, err := memberActor(p, hero, t, regen)
 		if err != nil {
 			return nil, nil, err

@@ -21,17 +21,27 @@ func WithdrawBorderPlacements(m *alm.Map) int {
 // always removes a record whose owner names no Player of m; with ring set it
 // also removes a record on the border ring.
 func withdrawPlacements(m *alm.Map, ring bool) int {
-	if m == nil || len(m.Units) == 0 {
+	if m == nil {
 		return 0
 	}
 	w, h := int(m.Width), int(m.Height)
-	kept := m.Units[:0]
-	for _, u := range m.Units {
+	return WithdrawUnits(m, func(u alm.Unit) bool {
 		x, y := unitCell(u)
-		if (ring && inBorderRing(int(x), int(y), w, h)) || unrostered(m, u) {
-			continue
+		return (ring && inBorderRing(int(x), int(y), w, h)) || unrostered(m, u)
+	})
+}
+
+// WithdrawUnits removes from m each placement drop selects, in record order,
+// into a new list, so a list taken before stays whole; it answers how many.
+func WithdrawUnits(m *alm.Map, drop func(alm.Unit) bool) int {
+	if m == nil || len(m.Units) == 0 {
+		return 0
+	}
+	kept := make([]alm.Unit, 0, len(m.Units))
+	for _, u := range m.Units {
+		if !drop(u) {
+			kept = append(kept, u)
 		}
-		kept = append(kept, u)
 	}
 	n := len(m.Units) - len(kept)
 	m.Units = kept

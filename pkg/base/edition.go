@@ -212,6 +212,16 @@ func (e Edition) PartyIdentity(id int) (PartyIdentity, bool) {
 	return PartyIdentity{}, false
 }
 
+// ServerIdentity is the edition's row whose Humans server id is sid.
+func (e Edition) ServerIdentity(sid int32) (PartyIdentity, bool) {
+	for _, p := range e.JoinRows() {
+		if p.ServerID != 0 && p.ServerID == sid {
+			return p, true
+		}
+	}
+	return PartyIdentity{}, false
+}
+
 // HasRegistry reports whether the game's campaign is declared by a scenario
 // registry file; a game of destinations has none.
 func (e Edition) HasRegistry() bool { return e.Campaign != CampaignDestinations }

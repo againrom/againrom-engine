@@ -1,10 +1,9 @@
 package game
 
 import (
-	"slices"
-
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
 )
 
 // Current-state persistence owns this no-resurrection rule. SAV-RECON-268/269
@@ -38,7 +37,7 @@ func retainSavedActorPlacements(m *alm.Map, graph sav.SavedActorGraph, dead []sa
 		for _, unit := range m.Units {
 			placements[unit.UnitID]++
 		}
-		m.Units = slices.DeleteFunc(slices.Clone(m.Units), func(unit alm.Unit) bool {
+		mapload.WithdrawUnits(m, func(unit alm.Unit) bool {
 			// Exact current objects own ambiguous native map IDs separately.
 			// Their ordinary records construct actors without selecting an ALM
 			// duplicate or leaving the unselected placement alive beside them.
@@ -82,7 +81,7 @@ func retainSavedActorPlacements(m *alm.Map, graph sav.SavedActorGraph, dead []sa
 	for _, unit := range m.Units {
 		counts[unit.UnitID]++
 	}
-	m.Units = slices.DeleteFunc(slices.Clone(m.Units), func(unit alm.Unit) bool {
+	mapload.WithdrawUnits(m, func(unit alm.Unit) bool {
 		return unit.UnitID != 0 && counts[unit.UnitID] == 1 && !present[unit.UnitID]
 	})
 }

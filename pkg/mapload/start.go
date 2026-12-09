@@ -326,6 +326,10 @@ type PartyMember struct {
 	// the drop walk chooses) and the two pool pairs (which PartySpawnWithTable folds
 	// out of the profile).
 	Saved *Saved
+	// PlacedUnit is the unit number of his placement the entry withdrew
+	// (WithdrawPartyPlacements), zero for none; a SAVE writes it as his map
+	// unit word.
+	PlacedUnit uint16 `json:",omitempty"`
 	// A non-spell effect carried over a town/mission boundary. Native live
 	// worlds retain their own already-applied record instead of replaying it.
 	PotionEffect *sim.ActiveEffect
@@ -404,14 +408,15 @@ type Start struct {
 
 // savedMapUnitID is the authored map id a party member still answers to: the
 // record's identifier word when he came out of an original save that named
-// one, and 0 for a generated member the map never placed.
+// one, else the placement of his own the entry withdrew (PlacedUnit), and 0
+// for a member the map never placed.
 //
 // It reads the same Saved.MapUnitID that ScriptUnits reads, so a script
 // reference resolved at compile time and a map id read back at run time cannot
 // come to disagree about one person.
 func savedMapUnitID(p PartyMember) uint16 {
-	if p.Saved == nil {
-		return 0
+	if p.Saved == nil || p.Saved.MapUnitID == 0 {
+		return p.PlacedUnit
 	}
 	return p.Saved.MapUnitID
 }
@@ -804,7 +809,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 			break
 		}
 	}
-	joined, minted, err := waitingJoiners(m, t, hero, regen, ents, st.Roster)
+	joined, minted, err := metPlacements(m, t, hero, regen, ents, st.Roster)
 	if err != nil {
 		return nil, Start{}, err
 	}
@@ -940,7 +945,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 
 // memberActor is the one derivation of what a human member is minted with:
 // his actor definition and what he wears and carries. The party at the drop
-// and a waiting companion a map hands over (waitingJoiners) are minted here.
+// and a met companion a map places (metPlacements) are minted here.
 func memberActor(p, hero PartyMember, t *Table, regen data.UnitDef) (sim.ActorDefinition,
 	[sim.EquipSlots]sim.ItemInstance, []sim.ItemInstance, error) {
 	// THE ONE DERIVATION OF WHAT THIS MEMBER IS MINTED WITH — see

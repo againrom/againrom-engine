@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [BASE] A met companion placed on a later map enters with his own gear, level and spells and keeps the map's speech and triggers; a party member is never placed twice; the second game's companion on mission 40 is read the same way; a party companion who falls in a mod mission away from the party stays dead; a mission's skill, spell and gear grants go only to a character built for it.
+
 ### For map makers and modders
 
 - [BASE] A mod mission takes its characters from the ones the party has met: a companion already in the party plays as he stands and brings back what he gained, one who played before plays as he ended, and a mission after a win, by an automatic link or handed out in town lands them alike. A row that names no party, and the editor's new row after a win, play the main party, and the editor's join line names the place the game meets him, a mod's tavern talk included.

@@ -35,8 +35,10 @@ type winInput struct {
 // won mission, and for a guest link the guest who joins and the next link.
 type winState struct {
 	id missionIdentity
-	// members are the link's members as they ended it, for the registry.
+	// members are the link's members as they ended it, for the registry;
+	// fallen are the keys of those the win did not carry home.
 	members []*mapload.PartyMember
+	fallen  []string
 	next    mod.Mission
 }
 
@@ -210,10 +212,11 @@ func bankHome(f *FrontEnd, _ int) { releaseWorldAudio(f.runtimeAudio(), f.endLiv
 
 // guestJoiner records each member this link began with as he ended the won
 // link, for the registry: the party member he came from or his waiting
-// record takes it. It refuses a win whose companion did not come home.
+// record takes it; one the win did not carry home fell. It refuses a win
+// whose companion did not come home.
 func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 	g := s.id.record
-	s.members = nil
+	s.members, s.fallen = nil, nil
 	if g.main() {
 		return ""
 	}
@@ -224,6 +227,8 @@ func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 			s.members = append(s.members, &c)
 		} else if npc := g.mission.Companion(); npc != 0 && key == companionKey(npc) {
 			return fmt.Sprintf("mission %d won - companion %d did not come home", in.n, npc)
+		} else if key != "" {
+			s.fallen = append(s.fallen, key)
 		}
 	}
 	return ""
@@ -248,7 +253,7 @@ func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
 		// it as the win before the chain started the first.
 		if g.main() {
 			f.Town.guest = g.previous
-		} else if err := guestReturn(f, g, g.withWaiting(g.mission, g.start, s.members...)); err != nil {
+		} else if err := guestReturn(f, g, g.withWaiting(g.mission, g.start, s.members...), s.fallen...); err != nil {
 			return -1, fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, err)
 		}
 		n, refused := f.startGuestMission(in.n, in.w, nil, nil, nil)
@@ -263,7 +268,7 @@ func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
 	if err != nil {
 		return -1, fmt.Sprintf("mission %d won - the waiting party could not be read: %v", in.n, err)
 	}
-	start, err := f.guestParty(next, town.Mission, ref, append(mapload.CloneParty(f.Carried), waiting...))
+	start, err := f.guestParty(next, town.Mission, ref, append(mapload.CloneParty(f.Carried), waiting...), false)
 	if err != nil {
 		return -1, fmt.Sprintf("mission %d won - mod %q: %v", in.n, next.Mod, err)
 	}
@@ -295,7 +300,7 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 	if back == nil && campaign {
 		back = &guestMission{mission: g.mission, start: g.start}
 	}
-	if err := guestReturn(f, g, back); err != nil {
+	if err := guestReturn(f, g, back, s.fallen...); err != nil {
 		return -1, fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, err)
 	}
 	if campaign {
@@ -316,15 +321,16 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 // guestReturn brings g's waiting party back through the one town LOAD of its
 // stash, with the records of back waiting above the town's own; of the chain
 // only the campaign's mod globals carry back, as its win left them. A member
-// of that party who played the chain comes back as he ended it.
-func guestReturn(f *FrontEnd, g, back *guestMission) error {
+// of that party who played the chain comes back as he ended it, unless he
+// fell.
+func guestReturn(f *FrontEnd, g, back *guestMission, fallen ...string) error {
 	kept := &Snapshot{}
 	_ = seatTownCarriers(townCapture, carrierTown{t: f.Town, s: kept})
 	if _, _, _, err := f.restoreOriginal(g.stash, back); err != nil {
 		return err
 	}
 	_ = seatTownCarriers(townGuestReturn, carrierTown{t: f.Town, s: kept})
-	f.CampaignSession.rejoinWaiting(f.townInstall())
+	f.CampaignSession.rejoinWaiting(f.townInstall(), fallen...)
 	return nil
 }
 

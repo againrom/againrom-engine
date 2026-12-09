@@ -232,7 +232,7 @@ func TestReleaseGuestPartyBuildsCharactersAtTheirLevels(t *testing.T) {
 	f := chainFront(t, dir, chainModID)
 	ref := f.ChargenParty(ui.ChargenResult{Name: "Guest", Choices: []int{0, 0, 0}, Stats: []int{31, 27, 24, 29}})
 	m := mod.Mission{Party: []mod.GuestMember{{Character: "npc22", Level: 3}, {Character: "sellsword", Level: 1}}}
-	party, err := f.guestParty(m, 30, ref, nil)
+	party, err := f.guestParty(m, 30, ref, nil, true)
 	if err != nil || len(party) != 2 {
 		t.Fatalf("party %v %v", party, err)
 	}
@@ -244,7 +244,7 @@ func TestReleaseGuestPartyBuildsCharactersAtTheirLevels(t *testing.T) {
 	if party[1].Hero != rowHero(t, f, "NPC06_1") || party[1].StartingHero {
 		t.Fatalf("the sellsword at level 1 has %+v", party[1].Hero)
 	}
-	if _, err := f.guestParty(mod.Mission{Party: []mod.GuestMember{{Character: "sellsword", Level: 4}, {Character: "npc999"}}}, 30, ref, nil); err == nil ||
+	if _, err := f.guestParty(mod.Mission{Party: []mod.GuestMember{{Character: "sellsword", Level: 4}, {Character: "npc999"}}}, 30, ref, nil, true); err == nil ||
 		!strings.Contains(err.Error(), `character "npc999" is not in the character catalog`) {
 		t.Fatalf("an unknown character: %v", err)
 	}
@@ -291,7 +291,7 @@ func TestReleaseGuestPartyBuildsCharactersAtTheirLevels(t *testing.T) {
 		game := &FrontEnd{InstallResources: InstallResources{Table: x.table, Archives: x.archives, Humans: x.table.Humans, Font: resolved(x.font, nil)}}
 		for _, level := range []int{1, 4} {
 			m := mod.Mission{Party: []mod.GuestMember{{Character: c.Key, Level: level, Weapon: &weapon, Shield: &shield}}}
-			party, err := game.guestParty(m, 30, ref, nil)
+			party, err := game.guestParty(m, 30, ref, nil, true)
 			if err != nil || len(party) != 1 {
 				t.Fatalf("level %d: %+v, %v", level, party, err)
 			}

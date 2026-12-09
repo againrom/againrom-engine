@@ -177,7 +177,7 @@ func TestReleaseBestGearThroughTheGuestParty(t *testing.T) {
 	f := releaseFront(t)
 	hero := bestGearMember(t, f, false)
 	row := mod.Mission{Party: []mod.GuestMember{{Hero: true, Gear: mod.GuestGearBest}, {Character: "npc22", Gear: mod.GuestGearBest}, {Character: "npc23"}}}
-	party, err := f.guestParty(row, 0, []mapload.PartyMember{hero}, nil)
+	party, err := f.guestParty(row, 0, []mapload.PartyMember{hero}, nil, true)
 	if err != nil || len(party) != 3 {
 		t.Fatalf("party %d, err %v", len(party), err)
 	}

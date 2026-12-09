@@ -130,7 +130,8 @@ func ScriptZeroHealthBodies(m *alm.Map, units map[uint16]sim.EntityID) map[sim.E
 // group; the resume withdraws that record so one person does not become two
 // entities, and the id the script names then belongs to nobody on the map. A
 // member whose Saved names a unit contributes that id bound to the entity he
-// becomes, so the reference follows the person rather than the record.
+// becomes, so the reference follows the person rather than the record. A
+// fresh entry withdraws a party member's own placement alike (PlacedUnit).
 //
 // WITHOUT IT THE REFERENCE DOES NOT GO QUIET, IT GOES ZERO. An unresolved check
 // is still built and still takes its register, and it returns before writing
@@ -160,11 +161,9 @@ func ScriptUnits(m *alm.Map, party []PartyMember) map[uint16]sim.EntityID {
 		out[u.UnitID] = sim.EntityID(i)
 	}
 	for i := range party {
-		s := party[i].Saved
-		if s == nil || s.MapUnitID == 0 {
-			continue
+		if id := savedMapUnitID(party[i]); id != 0 {
+			out[id] = PartyEntity(m, i)
 		}
-		out[s.MapUnitID] = PartyEntity(m, i)
 	}
 	return out
 }

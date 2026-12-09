@@ -1546,8 +1546,15 @@ or school hand-out started from the world map.
 - A character met nowhere yet is built from the catalog and enters the
   registry when his mission is won.
 
+A row's `skills`, `spells` and `gear` go to a character built for that
+row: one met nowhere yet, or every member at a new game's start. A met
+character plays as he stands.
+
 After the win each member's state goes back where he came from: the party
-member, or his waiting record. A waiting record joins the party where the
+member, or his waiting record. A party companion who fell in a mission he
+played away from the party and that was still won does not come back: he
+leaves the party, as a companion who falls in a campaign mission does. The
+hero always comes back. A waiting record joins the party where the
 campaign next meets him: a town's grant, a mod's tavern talk
 (`data/companions.toml`), a map's handover, or the party he left when it
 comes back. At most 64 records wait. A SAVE keeps them in the save's mod
@@ -1556,6 +1563,25 @@ record; a save without a mod is written as before.
 The map editor's join line, the load check and the game's join read one
 companion catalog: the towns' grants, the mods' talk joins and the maps'
 handovers.
+
+A map may place a companion: in the first game a unit with the npc flag on
+a Hero record (`npc<n>`), in the second a person whose Humans row has the
+server id of a join row (10220 for 22, 10230 for 23). How he enters:
+
+- Met before, with a waiting record: he enters with that record's gear,
+  statistics, level, experience and spells, not the map's. He keeps the
+  map's unit number, owner and group, so the map's triggers on his number
+  and its speakers find him as that companion. A handover on that map joins
+  that one record; no second record is made.
+- In the party that plays the map: the map's unit does not enter. The party
+  member is that person, and the unit's number is his for the triggers and
+  the speakers, also after a SAVE and LOAD.
+- Never met: he enters with the map's values, as the map places him.
+- In the party while it waits and a guest party plays the map: for now he
+  enters with the map's values.
+
+A met character placed on a map and not joined keeps his record as he
+entered; what happens to him there does not change it.
 
 ### Replacing a campaign mission
 

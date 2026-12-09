@@ -56,7 +56,8 @@ type figureRig struct {
 }
 
 // openFigureMission builds the party through the town's own routes (a chosen
-// hero, the chapter's companion grants, Brian from chapter 40 on, and every
+// hero, the chapter's companion grants, Brian after mission 40, whose map
+// places him and hands him over, and every
 // squad the tavern will hire) and opens the mission with it.
 func openFigureMission(t *testing.T, mission int, hero figureHero) *figureRig {
 	t.Helper()
@@ -92,7 +93,7 @@ func openFigureMission(t *testing.T, mission int, hero figureHero) *figureRig {
 			t.Fatal("no town screen")
 		}
 		f.addChapterCompanions(f.Town.Chapter())
-		if mission >= 40 {
+		if mission > 40 {
 			brian, ok := mapload.CampaignNPCMember(f.Table, 25, 0, f.Carried)
 			if !ok {
 				t.Fatal("no Brian to carry")
