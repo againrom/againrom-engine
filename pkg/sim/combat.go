@@ -377,6 +377,9 @@ func (w *World) attackerRefusable(i int) bool {
 // re-pick answer. Other failures retain their walk-state dispatch.
 // AI-ROUTE-045, AI-327, R2-ENGINE-1019.
 func (w *World) answerRefusedPursuit(i int, by routeSearch) {
+	// The tail stores pending kind 0 before it reacquires, which ends an armed
+	// cast approach (AI-1163, MAGIC-239).
+	w.dropCastApproach(i)
 	if !w.attackerRefusable(i) {
 		w.answerRefusedWalk(i, by)
 		return

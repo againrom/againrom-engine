@@ -1,6 +1,16 @@
 package sim
 
-import "testing"
+import (
+	"reflect"
+	"slices"
+	"testing"
+)
+
+func init() {
+	worldMethods = append(worldMethods, "PendingCastKind")
+	slices.Sort(worldMethods)
+	worldArgReaders["PendingCastKind"] = []reflect.Value{reflect.ValueOf(osMage)}
+}
 
 const (
 	osMage   = EntityID(1)
@@ -145,6 +155,14 @@ func TestOrderStateQueriesAgreeOnApproachAndPendingKinds(t *testing.T) {
 	if !l.approaching || !w.orderStateAt(0).approaching() {
 		t.Fatalf("approach: former %v, query %v", l.approaching, w.orderStateAt(0).approaching())
 	}
+	if k := w.orderStateAt(0).castKind(); k != 8 || w.PendingCastKind(osMage) != 8 {
+		t.Fatalf("an approach at a unit holds kind %d, want 8", k)
+	}
+	w.bookCasts[0].AtCell = true
+	if k := w.orderStateAt(0).castKind(); k != 9 {
+		t.Fatalf("an approach at a cell holds kind %d, want 9", k)
+	}
+	w.bookCasts[0].AtCell = false
 	w.entities[0].CastWait = 3
 	if !w.orderStateAt(0).recoveryWaiting() || !legacyOf(w, 0).waiting {
 		t.Fatal("a nonzero CastWait must read as waiting")

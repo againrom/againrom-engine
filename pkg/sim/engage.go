@@ -808,8 +808,8 @@ func (w *World) orderAcquire(i int, victim EntityID) bool {
 		return false
 	}
 	// A creature's drawn cast replaces the attack order and leaves no victim to
-	// acquire.
-	if w.entities[i].HasAttackTarget {
+	// acquire; an armed approach holds the cast's pending kind (MAGIC-569).
+	if w.entities[i].HasAttackTarget && !w.orderStateAt(i).approaching() {
 		w.entities[i].AcquirePursuit = true
 		if o := w.savedOrder(w.entities[i].ID); o != nil && w.game.orders.idleRanking == targetIdleDistance {
 			o.Raw[8] = 5

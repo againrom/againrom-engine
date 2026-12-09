@@ -2,8 +2,115 @@ package sim
 
 import (
 	"encoding/binary"
+	"fmt"
 	"testing"
 )
+
+// castKindWorld holds a creature at (2,4) on a 20x10 map whose one spell of
+// reach 3 aims at its victim at (12,4), or at the victim's cell. walled
+// blocks the eight cells round the creature, so every route search from its
+// cell comes back empty; second builds the second game's world. owner owns
+// the creature.
+func castKindWorld(t *testing.T, atCell, walled, second bool, owner uint32) *World {
+	t.Helper()
+	var script *Script
+	if second {
+		var err error
+		if script, err = NewROM2Script(nil, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b := Bounds{Width: 20, Height: 10}
+	grid := make([]byte, b.Width*b.Height)
+	for y := int32(3); walled && y <= 5; y++ {
+		for x := int32(1); x <= 3; x++ {
+			if x != 2 || y != 4 {
+				grid[y*b.Width+x] = blockGround
+			}
+		}
+	}
+	short := hlArrow()
+	short.MaxRange = 3
+	rules, slots := []SpellRule{short}, creatureCertain
+	book, known := creatureShortBook()
+	if atCell {
+		rules = creatureAimRules()
+		rules[1].MaxRange = 3
+		book, known = creatureBookOf(map[uint32]uint8{2: 3})
+		slots = creatureCertainSlot(2)
+	}
+	creature := engFighter(1, owner, 2, 4)
+	creature.Book, creature.KnownSpells, creature.CreatureSpells = book, known, slots
+	creature.ScanRange = 20
+	victim := engFighter(2, 3, 12, 4)
+	victim.HP, victim.MaxHP, victim.DamageBase = 5000, 5000, 0
+	rel := engRel(t, [3]uint32{owner, 3, relationHostile}, [3]uint32{3, owner, relationLocked})
+	w, err := NewStockedSpelledWorld(1, b, ModeCanonical, Terrain{Block: grid}, []Entity{creature, victim}, script, rel, nil, nil, rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wakeGroups(w)
+	return w
+}
+
+// A creature's cast approach holds the cast's pending kind, 8 with its target
+// and spell or 9 with its cell, in place of the acquisition it held, and
+// walks. A refused route search clears the kind to 0, which ends the cast, and
+// the reacquisition finds no victim in reach and idles the pursuit on its
+// victim (MAGIC-569, AI-1163, MAGIC-239). In the second game, whose creature
+// draw arms no approach here, the player's cast approach holds the same kind
+// and a refused route clears it (R2-ENGINE-543, DIV-6078).
+func TestACreatureCastApproachHoldsItsKindUntilARefusedRouteClearsIt(t *testing.T) {
+	for _, atCell := range []bool{false, true} {
+		t.Run(fmt.Sprintf("second game/cell=%v", atCell), func(t *testing.T) {
+			cmd := Cast(1, 2, 1)
+			if atCell {
+				cmd = CastAt(1, 2, CellPoint{X: 12, Y: 4})
+			}
+			w := castKindWorld(t, atCell, false, true, SelfSlot)
+			Step(w, []Command{cmd})
+			if _, armed := castApproachArmed(w, 1); !armed || w.PendingCastKind(1) != CastOrderKind(atCell) {
+				t.Fatalf("the player's approach holds kind %d, want %d: %+v", w.PendingCastKind(1), CastOrderKind(atCell), w.bookCasts)
+			}
+			w = castKindWorld(t, atCell, true, true, SelfSlot)
+			Step(w, []Command{cmd})
+			if _, armed := castApproachArmed(w, 1); armed || w.PendingCastKind(1) != 0 {
+				t.Fatalf("a refused route left kind %d: %+v", w.PendingCastKind(1), w.bookCasts)
+			}
+		})
+		t.Run(fmt.Sprintf("first game/cell=%v", atCell), func(t *testing.T) {
+			w := castKindWorld(t, atCell, false, false, 2)
+			c := &w.entities[indexOfEntity(w.entities, 1)]
+			c.HasAttackTarget, c.AttackTarget, c.AttackTargetKind, c.AcquirePursuit = true, 2, AttackTargetUnit, true
+			engRun(w, 1)
+			cast, armed := castApproachArmed(w, 1)
+			if !armed || cast.AtCell != atCell || !atCell && (cast.Target != 2 || cast.Spell != 1) || atCell && cast.Spell != 2 {
+				t.Fatalf("no armed approach at the victim: %+v", w.bookCasts)
+			}
+			if e := creatureEntity(w); w.PendingCastKind(1) != CastOrderKind(atCell) || e.AcquirePursuit || e.PursuitIdle {
+				t.Fatalf("the approach holds kind %d, acquisition %v, idle %v; want kind %d alone",
+					w.PendingCastKind(1), e.AcquirePursuit, e.PursuitIdle, CastOrderKind(atCell))
+			}
+			for range 2 {
+				Step(w, nil)
+			}
+			if x := creatureEntity(w).X; x <= 2 {
+				t.Fatalf("the creature stood at x %d instead of walking its approach", x)
+			}
+
+			w = castKindWorld(t, atCell, true, false, 2)
+			engRun(w, 1)
+			e := creatureEntity(w)
+			if _, armed := castApproachArmed(w, 1); armed || w.PendingCastKind(1) != 0 {
+				t.Fatalf("a refused route left the approach armed: kind %d, %+v", w.PendingCastKind(1), w.bookCasts)
+			}
+			if !e.HasAttackTarget || e.AttackTarget != 2 || !e.PursuitIdle || e.X != 2 || e.Y != 4 {
+				t.Fatalf("after the refusal: victim %v/%d, idle %v at (%d,%d); want an idle pursuit of 2 at (2,4)",
+					e.HasAttackTarget, e.AttackTarget, e.PursuitIdle, e.X, e.Y)
+			}
+		})
+	}
+}
 
 // castApproachArmed is caster id's armed approach, if it holds one.
 func castApproachArmed(w *World, id EntityID) (bookCast, bool) {

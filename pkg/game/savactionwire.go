@@ -194,7 +194,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 				return err
 			}
 		}
-		stateCode, inner := uint32(0xd), byte(8)
+		stateCode := uint32(0xd)
 		// An armed cast has not installed its spell, so the actor's selection
 		// stays the spell it last admitted, which U44 already carries.
 		if book && spellKey != 0 && phase != sim.BookPhaseApproach {
@@ -203,8 +203,11 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		if f.AtCell {
 			stateCode = 0xe
 		}
-		if atCell {
-			inner = 9
+		// A book cast's pending kind is the one its order holds, armed
+		// approach included (MAGIC-569).
+		inner := sim.CastOrderKind(atCell)
+		if book {
+			inner = w.PendingCastKind(caster)
 		}
 		wirePhase := uint32(0)
 		if phase == 1 {
@@ -313,10 +316,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 			copy(order, raw[:])
 			order[8] = 0
 			if e.PendingOrder.RowAdmitted {
-				order[8], order[9] = 8, 2
-				if c.AtCell {
-					order[8] = 9
-				}
+				order[8], order[9] = sim.CastOrderKind(c.AtCell), 2
 				mustSetRaw(r, "U54", binary.LittleEndian.AppendUint32(nil, stateCode))
 				savedObjectSetValue(r, "U5C", target)
 				savedObjectSetValue(r, "U60", uint32(uint8(c.X)))

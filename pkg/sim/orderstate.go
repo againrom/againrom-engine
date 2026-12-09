@@ -42,6 +42,8 @@ const (
 type orderState struct {
 	book   castPhase
 	bookAt int
+	// cell reports a book record aimed at a cell.
+	cell   bool
 	wait   bool
 	scroll uint8
 	queued bool
@@ -58,7 +60,7 @@ const (
 func (w *World) orderState(e *Entity) orderState {
 	var s orderState
 	if k, ok := w.bookCastIndex(e.ID); ok {
-		s.bookAt = k
+		s.bookAt, s.cell = k, w.bookCasts[k].AtCell
 		switch c := w.bookCasts[k]; c.Phase {
 		case bookApproach:
 			s.book = castApproach
@@ -116,6 +118,33 @@ func (s orderState) phase() orderPhase {
 
 // approaching reports a retained book order walking into range.
 func (s orderState) approaching() bool { return s.book == castApproach }
+
+// castKind is the pending kind the order holds for its book record, from the
+// arming of its approach on: CastOrderKind of its aim, or 0 without a record.
+func (s orderState) castKind() uint8 {
+	if s.book == castNone {
+		return 0
+	}
+	return CastOrderKind(s.cell)
+}
+
+// CastOrderKind is an order's pending kind for a cast: 8 at a unit, 9 at a
+// cell (MAGIC-569, MAGIC-239).
+func CastOrderKind(atCell bool) uint8 {
+	if atCell {
+		return 9
+	}
+	return 8
+}
+
+// PendingCastKind is the pending kind actor id's order holds for its book
+// cast; a SAVE writes it at order +8.
+func (w *World) PendingCastKind(id EntityID) uint8 {
+	if i := indexOfEntity(w.entities, id); i >= 0 {
+		return w.orderStateAt(i).castKind()
+	}
+	return 0
+}
 
 // recoveryWaiting reports the one-shot recovery interval left by a release.
 func (s orderState) recoveryWaiting() bool { return s.wait }

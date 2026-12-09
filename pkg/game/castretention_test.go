@@ -1,6 +1,7 @@
 package game
 
 import (
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -148,9 +149,32 @@ func TestRetainedCreatureBookCastSAVRetention(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, doc, actions := saveCurrentEffect(t, f)
-			order := savedRecordRawForTest(t, castOrderRecord(t, doc, actions, 1), "U158")
+			record := castOrderRecord(t, doc, actions, 1)
+			order := savedRecordRawForTest(t, record, "U158")
 			if order[0x60] != 1 {
 				t.Fatalf("retained creature cast flag=%d, want 1", order[0x60])
+			}
+			// The order carries the cast's pending kind, its target, its Spell
+			// and the Spell's byte +9 as its reach (MAGIC-569).
+			target := castOrderRecord(t, doc, actions, 2)
+			targetKey, err := savedStructureValue(&target, "Identity")
+			if err != nil {
+				t.Fatal(err)
+			}
+			refs, _ := savedObjectRefs(&record, "Spells")
+			spell := &doc.Objects[refs[5]-1]
+			spellKey, err := savedStructureValue(spell, "This")
+			if err != nil {
+				t.Fatal(err)
+			}
+			reach, err := savedStructureValue(spell, "S09")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if order[8] != 8 || order[8] != w.PendingCastKind(1) || binary.LittleEndian.Uint32(order[0x28:]) != targetKey ||
+				binary.LittleEndian.Uint32(order[0x30:]) != spellKey || order[0x14] != byte(reach) {
+				t.Fatalf("order kind %d (held %d), target %#x, Spell %#x, reach %d; want 8, %#x, %#x, %d", order[8], w.PendingCastKind(1),
+					binary.LittleEndian.Uint32(order[0x28:]), binary.LittleEndian.Uint32(order[0x30:]), order[0x14], targetKey, spellKey, reach)
 			}
 		})
 	}

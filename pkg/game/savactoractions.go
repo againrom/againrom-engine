@@ -274,10 +274,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 					if spellKey != 0 {
 						savedObjectSetValue(r, "U44", spellKey)
 					}
-					order[8], order[9] = 8, 2
-					if p.Kind == sim.PendingCellCast {
-						order[8] = 9
-					}
+					order[8], order[9] = sim.CastOrderKind(p.Kind == sim.PendingCellCast), 2
 					x, y := p.X, p.Y
 					if p.Kind == sim.PendingActorCast {
 						x, y = byID[p.Target].X, byID[p.Target].Y

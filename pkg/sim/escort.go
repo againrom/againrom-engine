@@ -246,7 +246,7 @@ func (w *World) acquireStanding(i int) {
 func (w *World) idlePick(i int, victim EntityID) {
 	w.orderAttack(i, victim)
 	e := &w.entities[i]
-	if !e.HasAttackTarget || e.AttackTargetKind != AttackTargetUnit || e.AcquirePursuit {
+	if !e.HasAttackTarget || e.AttackTargetKind != AttackTargetUnit || e.AcquirePursuit || w.orderStateAt(i).approaching() {
 		return
 	}
 	e.PursuitIdle = true

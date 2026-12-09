@@ -306,7 +306,8 @@ func (w *World) castApproachPursues(e Entity) bool {
 }
 
 // armCastApproach is the one builder of an armed approach (the original's
-// pending kind 8 or 9 whose reach gate failed, MAGIC-340). It points the
+// pending kind 8 or 9 whose reach gate failed, MAGIC-340, MAGIC-569). A
+// pursuing caster keeps its victim beside the cast (DIV-5847). It points the
 // caster's walk into reach and reports whether the cast stays armed. victim
 // is the unit a pursuing caster walks toward; pursue picks the pursuit over
 // the walk to the cell.
@@ -320,6 +321,9 @@ func (w *World) armCastApproach(i int, c *bookCast, victim EntityID, pursue bool
 			!w.attachAttack(i, victim, AttackTargetUnit, false) {
 			return false
 		}
+		// The cast's pending kind replaces the attack's, so neither an
+		// acquisition turn nor an idled pick holds the approach (MAGIC-569).
+		w.entities[i].AcquirePursuit, w.entities[i].PursuitIdle = false, false
 		// The step then walks to the cell with a full search (MAGIC-538).
 		if a := w.entities[i]; w.game.castApproach.armEndsOtherWalk && c.AtCell && a.HasTarget && (a.TargetX != c.X || a.TargetY != c.Y) {
 			w.clearOrder(i)
