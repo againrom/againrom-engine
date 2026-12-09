@@ -234,9 +234,12 @@ func TestCampaignGraphStatesTheModMarksInWords(t *testing.T) {
 	page.Nodes[modesGraphFirst+1].FlowMark = true
 	page.Nodes[modesGraphSide].AddedMark, page.Nodes[modesGraphSide].PartyMark = true, true
 	page.Edges[1].Marked = true
+	quest := slices.IndexFunc(page.Nodes, func(n CampaignGraphNode) bool { return n.Number == 130 })
+	page.Nodes[quest].Title, page.Nodes[quest].Payment = "Smugglers", 250
 	e, _ := graphEditor(t, page)
 	lines := e.PopupLines()
 	for _, want := range []string{
+		"Tavern, NPC 130 Smugglers, Reward: 250",
 		"The campaign with the open mod's changes. A click on a mission opens its map.",
 		"map the mod replaces this mission's map",
 		"flow the mod changes what follows it; its arrow has this colour",
@@ -258,7 +261,8 @@ func TestCampaignGraphStatesTheModMarksInWords(t *testing.T) {
 	e.SetWords(words.For("ru"))
 	lines = e.PopupLines()
 	for _, want := range []string{"карта мод заменяет карту этой миссии", "порядок мод меняет то, что идет после нее; ее стрелка этого цвета",
-		"новая мод добавляет эту миссию", "отряд эту миссию играет гостевой отряд мода", "Миссия 31 Side новая отряд"} {
+		"новая мод добавляет эту миссию", "отряд эту миссию играет гостевой отряд мода", "Миссия 31 Side новая отряд",
+		"Таверна, NPC 130 Smugglers, Награда: 250"} {
 		if !slices.Contains(lines, want) {
 			t.Errorf("the Russian graph lacks %q", want)
 		}

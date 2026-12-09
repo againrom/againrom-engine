@@ -15,6 +15,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/herokind"
 	"againrom/pkg/locale"
+	"againrom/pkg/namefold"
 	"againrom/pkg/town"
 )
 
@@ -934,12 +935,26 @@ func (m *Mission) ReadFiles(dir string) error {
 // plays them (Dialogue.Pages). A report naming no dialogue file of the map's
 // folder is refused by the row's file and line.
 func (m Mission) ReportPages() ([]DialogueNode, error) {
-	folder := MissionPlace{Map: m.Map}.Dialogs()
-	b, ok := m.DialogueFiles[m.Report]
+	return DialoguePages(MissionPlace{Map: m.Map}.Dialogs(), m.DialogueFiles, PageRef{Key: "report", Name: m.Report, File: m.File, Line: m.ReportLine})
+}
+
+// PageRef is a row's key that names a dialogue played as pages, a report
+// or a tavern talk: the key, the dialogue's name, and the row's file and
+// line.
+type PageRef struct {
+	Key, Name, File string
+	Line            int
+}
+
+// DialoguePages are the pages of dialogue ref.Name of folder, whose files
+// are files, in the order a town plays them (Dialogue.Pages); a name the
+// folder does not hold is refused by the row's file and line.
+func DialoguePages(folder string, files map[string][]byte, ref PageRef) ([]DialogueNode, error) {
+	b, ok := files[ref.Name]
 	if !ok {
-		return nil, &ItemFileError{File: m.File, Line: m.ReportLine, Msg: fmt.Sprintf("report names dialogue %q, which %s does not hold", m.Report, folder)}
+		return nil, &ItemFileError{File: ref.File, Line: ref.Line, Msg: fmt.Sprintf("%s names dialogue %q, which %s does not hold", ref.Key, ref.Name, folder)}
 	}
-	d, err := ParseDialogue(folder+"/"+m.Report+".toml", b)
+	d, err := ParseDialogue(folder+"/"+ref.Name+".toml", b)
 	if err != nil {
 		return nil, err
 	}
@@ -950,7 +965,17 @@ func (m Mission) ReportPages() ([]DialogueNode, error) {
 // a malformed file is refused here, by file and line. A map with no dialogue
 // folder has none.
 func (m Mission) readDialogues(dir string) (map[string][]byte, error) {
-	folder := MissionPlace{Map: m.Map}.Dialogs()
+	return readDialogueFolder(dir, MissionPlace{Map: m.Map}.Dialogs(), m.File, m.Line)
+}
+
+// ModDialogs is the mod's own dialogue folder, whose dialogues a tavern
+// row's talk names.
+const ModDialogs = "dialogs"
+
+// readDialogueFolder is the one reader of a dialogue folder of the mod at
+// dir, a map's or the mod's own: each file parsed once, a refusal naming
+// file and line, the row that reads it. A missing folder holds none.
+func readDialogueFolder(dir, folder, file string, line int) (map[string][]byte, error) {
 	t, err := OpenTree(dir)
 	if err != nil {
 		return nil, nil
@@ -960,7 +985,7 @@ func (m Mission) readDialogues(dir string) (map[string][]byte, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, &ItemFileError{File: m.File, Line: m.Line, Msg: fmt.Sprintf("dialogues: %v", err)}
+		return nil, &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf("dialogues: %v", err)}
 	}
 	var names []string
 	for _, e := range entries {
@@ -972,7 +997,7 @@ func (m Mission) readDialogues(dir string) (map[string][]byte, error) {
 	files := DialogueFiles(names, MaxFileBytes, func(e string) ([]byte, bool) {
 		b, _, err := t.ReadInside(folder + "/" + e)
 		if err != nil {
-			readErr = &ItemFileError{File: m.File, Line: m.Line, Msg: fmt.Sprintf("dialogues: %v", err)}
+			readErr = &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf("dialogues: %v", err)}
 			return nil, false
 		}
 		return b, true
@@ -986,6 +1011,32 @@ func (m Mission) readDialogues(dir string) (map[string][]byte, error) {
 		}
 	}
 	return files, nil
+}
+
+// ModTalks is the mod's own dialogue folder of the mod at dir as
+// readDialogueFolder reads it, with the editor's drafts over it: a draft
+// names a file by its path in the mod, and nil bytes take the file out.
+func ModTalks(dir string, drafts map[string][]byte) (map[string][]byte, error) {
+	files, err := readDialogueFolder(dir, ModDialogs, ModDialogs, 0)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]byte{}
+	maps.Copy(out, files)
+	for rel, b := range drafts {
+		folder, entry := path.Split(rel)
+		if namefold.ModTree(folder) != namefold.ModTree(ModDialogs+"/") {
+			continue
+		}
+		for name := range DialogueFiles([]string{entry}, 0, func(string) ([]byte, bool) { return b, true }) {
+			if b == nil {
+				delete(out, name)
+			} else {
+				out[name] = b
+			}
+		}
+	}
+	return out, nil
 }
 
 // ReadTexts reads the pages the map carries in its texts record first, then

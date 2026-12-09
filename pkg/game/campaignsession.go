@@ -83,6 +83,7 @@ func (s *CampaignSession) adopt(c *restoreCandidate) {
 	s.Difficulty = c.difficulty
 	s.Shop = nil
 	s.Town = c.town
+	s.bindAudience()
 	s.Carried = c.carried
 	s.partyItems(nil).dropEntry()
 	s.Offered = c.offered

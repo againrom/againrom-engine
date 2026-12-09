@@ -531,7 +531,7 @@ func (x *MapInspector) checkMissionSet(missions []mod.Mission, view draftView) e
 		result := *x.mod.loaded
 		result.Missions = mod.MissionData{Missions: rows}
 		if src, drafted := view.Towns(); drafted {
-			if err := withTownRows(x.mod.id, &result, src); err != nil {
+			if err := withTownRows(x.mod.id, x.mod.dir, &result, src, view.drafts); err != nil {
 				return err
 			}
 		}

@@ -129,6 +129,11 @@ type Town struct {
 
 	available map[int]bool
 
+	// audience answers the companion and hero conditions of the rows the
+	// town offers, from the session's party (CampaignSession.bindAudience);
+	// nil admits them.
+	audience func() *offerAudience
+
 	// mercPermanent is the campaign's permanent mercenary list of a town
 	// without loaded campaign progress, which keeps it in progress instead
 	// (permanentMercenaries). One list serves every chapter town. Replaced

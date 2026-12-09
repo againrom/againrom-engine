@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
+	"againrom/pkg/ui"
 )
 
 // modReportStore is the campaign's reports of mod missions, keyed by the mod
@@ -209,7 +210,44 @@ func (c destinationTownCampaign) giverRows() []giverRow {
 // part, nil when no page has one.
 func (t *townScreen) reportTalk(m mod.Mission, giver int) ([]byte, []string, bool) {
 	pages, err := m.ReportPages()
-	if err != nil || len(pages) == 0 || t.in.Archives == nil || t.in.Archives.Containers == nil {
+	if err != nil {
+		return nil, nil, false
+	}
+	return t.pagesTalk(pages, giver, 0)
+}
+
+// rowTalk is the talk of the live chapter's tavern row of npc when the row
+// names a dialogue of its mod's own folder: its pages through pagesTalk, a
+// page naming no speaker said by npc, and the reward of the mission the
+// row gives closing the last page. Any other row answers false.
+func (t *townScreen) rowTalk(b TownBuilding, offer TownOffer, npc int) ([]byte, []string, bool) {
+	home := t.sess.Town
+	if b != TownTavern || home == nil {
+		return nil, nil, false
+	}
+	r, ok := home.camp.chapterRow(home.ChapterData().Mission, TownTavern, npc, offer.Mission)
+	if !ok || r.Talk.Name == "" || home.camp.Towns == nil {
+		return nil, nil, false
+	}
+	pages, err := mod.DialoguePages(mod.ModDialogs, home.camp.Towns.dialogues[r.Talk.Mod], mod.PageRef{Key: "talk", Name: r.Talk.Name})
+	if err != nil {
+		return nil, nil, false
+	}
+	reward := 0
+	if r.Kind == town.OfferMission {
+		reward = home.campaignPayment(r.Topic)
+	}
+	return t.pagesTalk(pages, npc, reward)
+}
+
+// pagesTalk is the one builder of a talk of dialogue pages, a mission
+// report's and a tavern row's: one part per page, its speaker the page's
+// or, on a page naming none, giver's when it is not 0, its words the page's
+// in the install's language for the party's hero, and a positive reward's
+// line (ui.PaymentLine) closing the last page, encoded into the install's
+// bytes; and the pages' voices by part, nil when no page has one.
+func (t *townScreen) pagesTalk(pages []mod.DialogueNode, giver, reward int) ([]byte, []string, bool) {
+	if len(pages) == 0 || t.in.Archives == nil || t.in.Archives.Containers == nil {
 		return nil, nil, false
 	}
 	selector := LanguageSelector(t.in.Archives.Containers)
@@ -231,6 +269,9 @@ func (t *townScreen) reportTalk(m mod.Mission, giver int) ([]byte, []string, boo
 		if n.Voice != "" {
 			voices[i] = n.Voice
 		}
+	}
+	if reward > 0 {
+		parts[len(parts)-1].Body += "\n" + ui.PaymentLine(t.in.Words, reward)
 	}
 	return EncodeInstallTextFile(mod.TalkParts(parts), selector), voices, true
 }

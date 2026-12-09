@@ -209,13 +209,20 @@ func worldMapCardDetail(v WorldMapView, index int) []string {
 		}
 	}
 	if payment > 0 {
-		label := v.Words.WorldPayment
-		if label == "" {
-			label = AuthoredWords().WorldPayment
-		}
-		lines = append(lines, tooltipFlowLines(fmt.Sprintf("%s: %d", label, payment), font, width)...)
+		lines = append(lines, tooltipFlowLines(PaymentLine(v.Words, payment), font, width)...)
 	}
 	return lines
+}
+
+// PaymentLine is the line that shows a mission's reward, the world map's
+// card's and a tavern talk's: the reward word of words, else the authored
+// one, and the sum.
+func PaymentLine(words Words, payment int) string {
+	label := words.WorldPayment
+	if label == "" {
+		label = AuthoredWords().WorldPayment
+	}
+	return fmt.Sprintf("%s: %d", label, payment)
 }
 
 func worldMapCardRect(v WorldMapView, index, slot int) image.Rectangle {

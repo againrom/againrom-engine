@@ -311,6 +311,17 @@ func graphHandouts(ch Chapter, rows ...town.OfferRow) []graphHandout {
 	return out
 }
 
+// quest is what a hand-out of mission n shows when a row of the mod is n:
+// the row's title and the gold the campaign pays for n.
+func (g *campaignGraph) quest(n int) (title string, payment int) {
+	for _, m := range g.missions.Missions {
+		if !m.Off && m.Number == n {
+			title, payment = cmp.Or(m.Title, title), g.c.Chapters[n].Payment
+		}
+	}
+	return title, payment
+}
+
 // handoutGroup ranks a hand-out: side 0, main 1, none 2.
 func handoutGroup(h graphHandout) int {
 	switch {
@@ -367,6 +378,7 @@ func (g *campaignGraph) layTowns() {
 			if h.mission == 0 {
 				continue
 			}
+			g.page.Nodes[at].Title, g.page.Nodes[at].Payment = g.quest(h.mission)
 			to, _ := g.missionNode(h.mission)
 			g.edge(at, to, ui.EveryHero)
 			if !g.row.chain {

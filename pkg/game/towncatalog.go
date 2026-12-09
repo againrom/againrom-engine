@@ -72,6 +72,9 @@ type townBook struct {
 	addedOffers map[town.OfferKey]bool
 	// globals are the declarations the offer rows' global conditions read.
 	globals mod.GlobalData
+	// dialogues are the mods' own dialogue folders the rows' talks name,
+	// by mod and name.
+	dialogues map[string]map[string][]byte
 }
 
 // globalsOver is the reader of b's rows' global conditions over store.

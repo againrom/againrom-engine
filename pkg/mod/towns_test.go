@@ -211,7 +211,7 @@ func TestTownsRefuseBrokenTables(t *testing.T) {
 		{"[[town]]\nid = 1\nmap-point = { at = 3 }\n", `data/towns.toml:3: unknown key "at" in map-point`},
 		{"[[town]]\nid = 1\nmap-point = { record = false }\n", "data/towns.toml:3: map-point record must be true"},
 		{"[[town]]\nid = 1\nname = \"A\"\n[[town]]\nid = 1\nhooks = \"x\"\n", "data/towns.toml:4: town 1 is named again; its first table is at line 1"},
-		{"[[tavern]]\nchapter = 50\nnpc = 41\nmission = 0\n", "data/towns.toml:1: [[tavern]] has no town"},
+		{"[[tavern]]\nchapter = 50\nnpc = 41\nwhen = [{ hero = \"elf\" }]\n", "data/towns.toml:4: when: hero must be one of warrior, mage, male, female"},
 		{"[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\n", "data/towns.toml:1: [[tavern]] town 1 chapter 50 npc 41 changes nothing"},
 		{"[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\ntext = \"x.txt\"\n", `data/towns.toml:5: unknown key "text" in [[tavern]]`},
 		{"[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\noff = true\nmission = 3\n", "switches the row off and sets other keys"},

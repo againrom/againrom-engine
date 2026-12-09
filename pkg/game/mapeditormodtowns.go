@@ -353,6 +353,8 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 		out = append(out, chapter)
 		if k.Table == town.InnTable {
 			out = append(out, s.offerConditions(prefix, k.Table, r)...)
+		} else {
+			out = append(out, s.tavernQuestFields(prefix, k.Table, r)...)
 		}
 		if path, section, ok := s.talkAddress(r); ok {
 			l := x.editorTextLanguage()
@@ -382,6 +384,25 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 		for j := start; j < len(out); j++ {
 			out[j].Group = group
 		}
+	}
+	return out
+}
+
+// tavernQuestFields are a tavern row's keys of its typed row table beside
+// its key: the mission row key it names its mission by (a write of mission
+// names one), then talk, when and lasts as the towns file writes them, a
+// talk by its bare name.
+func (s *mapInspectionEdits) tavernQuestFields(prefix string, table town.OfferTable, r town.OfferRow) []ui.InspectionField {
+	x := s.inspector
+	out := []ui.InspectionField{{Key: prefix + "missionkey", Label: x.word("editor.towns.offer.key"), ReadOnly: true, Text: true, TextValue: r.MissionKey}}
+	for _, k := range []struct{ key, word string }{{"talk", "dialogue"}, {"when", "when"}, {"lasts", "lasts"}} {
+		v, _ := mod.OfferValue(table, k.key, r)
+		if name, err := strconv.Unquote(v); err == nil {
+			v = name
+		}
+		f := workspaceText(prefix+k.key, x.word("editor.towns.offer."+k.word), v)
+		f.Meaning = x.word("editor.towns.offer." + k.word + ".hint")
+		out = append(out, f)
 	}
 	return out
 }
@@ -754,7 +775,7 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 		}
 		return s.dropTalk(w, r)
 	}
-	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages", "global", "globalcmp", "globalvalue"}, field) {
+	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages", "global", "globalcmp", "globalvalue", "talk", "when", "lasts"}, field) {
 		return gone
 	}
 	next, err := s.editHandout(w, r, field, value)

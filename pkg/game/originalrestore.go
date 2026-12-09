@@ -219,6 +219,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 	}
 	s.clear(campaign)
 	s.quickSpells, s.Difficulty, s.Town = quickSpells, difficulty, restoredTown
+	s.bindAudience()
 	if s.Town != nil && tableFiles(in.table).loadedTavernStock {
 		chars, _ := sf.Party()
 		s.Town.tavernStockIDs = loadedTavernStockIDs(saved, chars, in.table)

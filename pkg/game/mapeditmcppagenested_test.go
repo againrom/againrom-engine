@@ -158,7 +158,7 @@ func pageRefuses(t *testing.T, h modHarness, scope, words string, rows []any) {
 // changes nothing; a talk written in one language leaves the other as it
 // was.
 func TestReadWriteTownsPage(t *testing.T) {
-	e, _, dir := handoutEditFixture(t, "english", "")
+	e, _, dir := handoutEditFixture(t, "english", "", [2]string{"dialogs/words.toml", "[[node]]\nid = 1\nspeaker = 7\nen = \"The ford is held.\"\n"})
 	tool, must := editorMCP(t, e)
 	h := modHarness{e: e, dir: dir, tool: tool, must: must}
 	h.x = h.edits().inspector
@@ -197,11 +197,25 @@ func TestReadWriteTownsPage(t *testing.T) {
 	if read = h.nestedRead(t, scope); read.value(t, kept, "talk.en") != "Words of the tavern" || read.value(t, kept, "talk.ru") != "Слова таверны" || ru == "Слова таверны" {
 		t.Fatalf("a talk written in Russian reads en %q, ru %q", read.value(t, kept, "talk.en"), read.value(t, kept, "talk.ru"))
 	}
+	// A tavern quest's keys: the mission by its row's key, a talk of the
+	// mod's dialogue folder, a when list and a lifetime.
+	quest := map[string]string{"missionkey": "first", "talk": "words", "when": `[{ hero = "mage" }]`, "lasts": "1"}
+	pageWrite(t, h, scope, []any{row(added, "mission", "first", "talk", "words", "when", quest["when"], "lasts", "1")})
+	read = h.nestedRead(t, scope)
+	for key, want := range quest {
+		if got := read.value(t, added, key); got != want {
+			t.Fatalf("read_towns gives %s of %s as %q, want %q", key, added, got, want)
+		}
+	}
 	h.set(t, "package", "save", "")
 	_, res := h.loaded(t)
 	var offers []string
 	for _, o := range res.Towns.Offers {
-		offers = append(offers, strings.TrimSuffix(townsOfferName(town.TavernTable.Key(o.Row)), "."))
+		name := strings.TrimSuffix(townsOfferName(town.TavernTable.Key(o.Row)), ".")
+		offers = append(offers, name)
+		if r := o.Row; name == added && (r.MissionKey != "first" || r.Topic != 10 || r.Talk.Name != "words" || len(r.When) != 1 || r.When[0].Hero != town.HeroMage || r.Lasts != 1) {
+			t.Fatalf("the mod reader finds the quest row %s as %+v", added, r)
+		}
 	}
 	slices.Sort(offers)
 	want := []string{kept, moved, added}

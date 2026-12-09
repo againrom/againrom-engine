@@ -87,7 +87,7 @@ func (g *guestMission) party() []mapload.PartyMember {
 // mission away from the party waits as he ended it, one record per key,
 // until the party takes him in (a town's grant, a map's handover, or the
 // party he left, CampaignSession.rejoinWaiting). A mission that names him
-// plays him from there (FrontEnd.metMember).
+// plays him from there (Town.metMember).
 
 // registryKey is the key the registry holds member p by: his companion
 // record's identity (companionKey), else his party identity: a mod
@@ -670,7 +670,7 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 				return mapload.CloneParty([]mapload.PartyMember{p})[0], true
 			}
 		}
-		return f.metMember(key, ref)
+		return f.Town.metMember(key, ref)
 	}
 	if m.MainParty {
 		// The main party plays the link as it stands: ref is the waiting
@@ -738,7 +738,18 @@ func (f *FrontEnd) guestParty(m mod.Mission, town int, ref, continuing []mapload
 // metMember is the registry's one reader: the member of ref, the party as it
 // stands, whose key is key, else key's waiting record; false for a key never
 // met, whom the party builder builds.
-func (f *FrontEnd) metMember(key string, ref []mapload.PartyMember) (mapload.PartyMember, bool) {
+func (t *Town) metMember(key string, ref []mapload.PartyMember) (mapload.PartyMember, bool) {
+	if p, ok := partyMember(key, ref); ok {
+		return p, true
+	}
+	if key == "" {
+		return mapload.PartyMember{}, false
+	}
+	return t.waitingRecord(key)
+}
+
+// partyMember is metMember's party step.
+func partyMember(key string, ref []mapload.PartyMember) (mapload.PartyMember, bool) {
 	if key == "" {
 		return mapload.PartyMember{}, false
 	}
@@ -747,7 +758,7 @@ func (f *FrontEnd) metMember(key string, ref []mapload.PartyMember) (mapload.Par
 			return mapload.CloneParty([]mapload.PartyMember{p})[0], true
 		}
 	}
-	return f.Town.waitingRecord(key)
+	return mapload.PartyMember{}, false
 }
 
 // grantGuestMember gives member p what its row g asks beyond the character:

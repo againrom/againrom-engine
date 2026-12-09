@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"againrom/pkg/rules"
+	"againrom/pkg/town"
 )
 
 // The readers of the declared kinds. Each parses one file of one mod,
@@ -164,6 +165,9 @@ func readTowns(r DataReader, d *Data, rel string, src []byte) error {
 	if err != nil {
 		return err
 	}
+	if err := ResolveTavernRows(r, d, rel, rows); err != nil {
+		return err
+	}
 	d.Towns.Offers = append(d.Towns.Offers, rows...)
 	for i := range records {
 		t := &records[i]
@@ -180,6 +184,48 @@ func readTowns(r DataReader, d *Data, rel string, src []byte) error {
 		t.Entry.Description = ModDescriptionName(r.Mod, path)
 	}
 	d.Towns.Records = append(d.Towns.Records, records...)
+	return nil
+}
+
+// ResolveTavernRows gives each tavern row that names its mission by key
+// the number of the mod's mission row of that key, and reads the mod's
+// dialogue folder for the rows that name a talk, unless d holds it: a key
+// no row holds, and a talk the folder does not hold or whose pages offer
+// replies, refuse the launch at the row's line.
+func ResolveTavernRows(r DataReader, d *Data, rel string, rows []OfferRecord) error {
+	for i := range rows {
+		row := &rows[i].Row
+		line := func(key string) int {
+			if j := slices.IndexFunc(rows[i].Fields, func(f PatchField) bool { return f.Name == key }); j >= 0 {
+				return rows[i].Fields[j].Line
+			}
+			return rows[i].Line
+		}
+		if row.MissionKey != "" {
+			m, ok := d.Missions.Find(r.Mod, row.MissionKey)
+			if !ok {
+				return &ItemFileError{File: rel, Line: line("mission"), Msg: fmt.Sprintf("mission %q is not the key of a mission row of mod %q", row.MissionKey, r.Mod)}
+			}
+			row.Topic, row.Kind = m.Number, town.OfferMission
+		}
+		if row.Talk.Name == "" {
+			continue
+		}
+		files, ok := d.Towns.Dialogues[r.Mod]
+		if !ok {
+			var err error
+			if files, err = readDialogueFolder(r.Dir, ModDialogs, rel, line("talk")); err != nil {
+				return err
+			}
+			if d.Towns.Dialogues == nil {
+				d.Towns.Dialogues = map[string]map[string][]byte{}
+			}
+			d.Towns.Dialogues[r.Mod] = files
+		}
+		if _, err := DialoguePages(ModDialogs, files, PageRef{Key: "talk", Name: row.Talk.Name, File: rel, Line: line("talk")}); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

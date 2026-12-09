@@ -40,7 +40,7 @@ mission number. Only the manifest is required.
 | strings | `text/{lang}/strings.toml` | TOML subset | fixed path per language | en or ru |
 | mission maps | `maps/*.alm`, `maps/*.almx`, `maps/{lang}/*.alm`, `maps/{lang}/*.almx` | ALM or ALMX | mission row | shared or en/ru |
 | mission pages | `maps/*.text/*.txt`, `maps/*.text/{lang}/*.txt`, `maps/{lang}/*.text/*.txt`, `maps/{lang}/*.text/{lang}/*.txt`, `<N>.text/*.txt`, `<N>.text/{lang}/*.txt` | UTF-8 TXT | beside map; row texts as lower layer | shared or en/ru |
-| mission dialogues | `maps/*.dialogs/*.toml`, `maps/{lang}/*.dialogs/*.toml` | TOML subset | beside an .almx map; a message action's label names the file | texts per language key |
+| mission dialogues | `maps/*.dialogs/*.toml`, `maps/{lang}/*.dialogs/*.toml`, `dialogs/*.toml` | TOML subset | beside an .almx map; a message action's label names the file; in dialogs/, a tavern row's talk | texts per language key |
 | map variable labels | `maps/*.variables`, `maps/{lang}/*.variables` | JSON | beside map; editor only | shared |
 | install pictures | `files/{layer}/**/*.bmp` | BMP | install path | common or en/ru |
 | install sounds | `files/{layer}/**/*.wav` | PCM or Microsoft ADPCM WAV | install path | common or en/ru |
@@ -2102,12 +2102,15 @@ or switches the row off with `off = true`.
 
 | key | value |
 |---|---|
-| `town` | part of the key; the town whose tavern shows the row |
+| `town` | part of the key; the town whose tavern shows the row; absent, town 1 of the first game's catalog, Plagat |
 | `chapter` | part of the key; the main mission whose chapter the row belongs to (30, 40, ...) |
 | `from` | written instead of `chapter`: the row stands in that chapter and every later one, until its own mission is won. It names the row as `chapter` does, and over a row of one chapter it replaces the chapter |
 | `npc` | part of the key; the NPC record that speaks; a chapter names a record once over every town |
 | `mission` | the mission the talk offers; 0 is a talk with nothing to give (REG-SCN-064). A heard mission is queued and registered on leaving the tavern (TAVERN-023, TAVERN-024) |
 | `won` | missions that must all be won before the tavern shows the row, for example `won = [31]`; absent, the row shows at once |
+| `when` | a list of conditions that must all hold (see "Tavern quests"); `won` and `global` are members of the same list |
+| `talk` | the name of a dialogue of the mod's `dialogs/` folder the talk plays in place of the install's text (see "Tavern quests") |
+| `lasts` | the row's lifetime in main missions from its chapter (see "Tavern quests") |
 | `off` | `true` switches the row off and stands alone in its table |
 
 A row with `won` waits: the tavern does not seat its talker until the
@@ -2116,7 +2119,8 @@ and LOAD in the town keeps the answer. `won` must not name the row's own
 mission, and names each mission once.
 
 No other key is read; `text`, a speaker name or a picture is refused as an
-unknown key. The talk speaks the install's text at
+unknown key. `mission` may also be a string: the `key` of a mission row of
+the same mod (see "Tavern quests"). The talk speaks the install's text at
 `main/text/inn/npc/npc<NN>m<M>.txt`, with the mission, or the chapter for a
 talk with nothing to give, as M. A row a mod adds or changes is refused at
 launch, naming the mod, the file, the line and the row, when:
@@ -2178,6 +2182,53 @@ The mod carries `files/en/main/text/inn/npc/npc41m50.txt` and
 `files/en/main/text/inn/npc/npc32m31.txt` (and the `ru` ones for a Russian
 install), each in the part form of the install's talk texts
 (`<part=1 npc=41>` and the words).
+
+### Tavern quests
+
+A tavern row hands out a mission of its mod as a quest (`DIV-6058`, first
+game):
+
+- `mission = "<key>"` names the mission row of the same mod with that
+  `key`; the row gives that row's `number`. A key no mission row of the mod
+  holds refuses the launch at the row's line.
+- `talk = "<name>"` plays `dialogs/<name>.toml` of the mod, a dialogue in
+  the form of "Interactive dialogues" whose shown nodes offer no replies, in
+  place of the install's talk text. It plays by the code that plays a
+  mission report: a page with `speaker` shows that NPC, a page without one
+  is said by the row's `npc`, and a node's `voice` plays. The mission's
+  reward, its row's `Payment`, closes the last page as the world map's
+  briefing card shows it (`Reward: 250`). A name the folder does not hold,
+  or a page with replies, refuses the launch at the row's line.
+- `when = [ ... ]` lists conditions that must all hold, each an inline
+  table of one kind: `{ won = N }`; `{ global = id, cmp = C, value = V }`
+  on a global the mod declares; `{ chapter = N, cmp = C }`, the current
+  main mission compared with N; `{ companion = "<key>", in = "party" }` or
+  `in = "met"`, a character key of the catalog in the party, or in the
+  registry of met characters; `{ hero = "warrior" }`, `"mage"`, `"male"` or
+  `"female"`, the starting hero. `cmp` is a trigger comparison code, 0 when
+  absent.
+- `lasts = N` is the row's lifetime in main missions from its chapter: the
+  talk stands in N main missions, and a taken mission not yet won stays on
+  the available list as long. Absent, the talk stands in its chapter and a
+  taken mission stays two main missions, as an original side mission does;
+  `lasts = 0` stands until the mission is won. When the check compares two
+  rows of one NPC record, a row with `lasts` counts as standing from its
+  chapter on.
+- `town` absent puts the row in town 1, Plagat.
+
+A taken quest is a campaign record as any side mission, shown on the world
+map at its point with its title and reward only once taken. A SAVE holds
+the record and its age; the lifetime is read from the row.
+
+```toml
+[[tavern]]
+chapter = 40
+npc     = 41
+mission = "smugglers"
+when    = [{ won = 30 }, { global = 1, cmp = 4, value = 3 }]
+talk    = "smugglers"
+lasts   = 1
+```
 
 ### Shop and school rows
 

@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -235,17 +236,30 @@ func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspac
 		if err != nil {
 			return err
 		}
-		return withTownRows(w.Package.ID, result, towns)
+		return withTownRows(w.Package.ID, x.mod.dir, result, towns, view.drafts)
 	}
 	return nil
 }
 
 // withTownRows is result with its offer records replaced by the towns file
 // src, read as the game reads the file, so a check refuses a row with its
-// file and line.
-func withTownRows(id string, result *modrt.Result, src []byte) error {
+// file and line: a tavern row's mission key and talk resolve against
+// result's missions and the mod's dialogue folder at dir under drafts.
+func withTownRows(id, dir string, result *modrt.Result, src []byte, drafts map[string][]byte) error {
 	records, offers, err := mod.ParseTowns(id, mod.TownsFile, src)
 	if err != nil {
+		return err
+	}
+	talks, err := mod.ModTalks(dir, drafts)
+	if err != nil {
+		return err
+	}
+	result.Towns.Dialogues = maps.Clone(result.Towns.Dialogues)
+	if result.Towns.Dialogues == nil {
+		result.Towns.Dialogues = map[string]map[string][]byte{}
+	}
+	result.Towns.Dialogues[id] = talks
+	if err := mod.ResolveTavernRows(mod.DataReader{Mod: id, Dir: dir}, &result.Data, mod.TownsFile, offers); err != nil {
 		return err
 	}
 	for i := range records {

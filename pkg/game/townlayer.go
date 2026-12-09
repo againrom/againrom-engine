@@ -81,6 +81,11 @@ func (f *FrontEnd) SetModTowns(d mod.TownData) (overrides []string, err error) {
 	}
 	if f.Table != nil {
 		in.Joins, in.Globals = f.Table.Mods.Companions, &f.Table.Mods.Globals
+		table := f.Table
+		in.Character = func(key string) (string, bool) {
+			c, ok := catalogCharacter(table, key)
+			return guestMemberID(c), ok
+		}
 	}
 	if desc := WorldMapDescriptionFor(profile); desc != nil && desc.Records == "catalog" {
 		in.Mission = func(n int) bool { _, ok := desc.point(placeMission, n); return ok }
@@ -96,6 +101,7 @@ func (f *FrontEnd) SetModTowns(d mod.TownData) (overrides []string, err error) {
 	c.Towns = book
 	f.Campaign = resolved(c, scenario)
 	f.Town = NewTown(c)
+	f.bindAudience()
 	for _, o := range list {
 		overrides = append(overrides, o.String())
 	}
@@ -384,6 +390,9 @@ type modTownInstall struct {
 	// Globals are the globals the globals kind, which applies before the
 	// towns kind, declared; nil does not judge a row's global.
 	Globals *mod.GlobalData
+	// Character is the registry key of a character key of the catalog;
+	// nil reads an install character's key (npc<N>).
+	Character func(key string) (string, bool)
 }
 
 // check refuses a description that names an art entry, a music track or a

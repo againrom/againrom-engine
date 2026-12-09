@@ -43,6 +43,107 @@ type OfferRow struct {
 	Won []int `json:"won,omitempty"`
 	// Global, when set, offers the row only while a mod global holds.
 	Global OfferGlobal `json:"global,omitzero"`
+	// When are further conditions that must all hold; Won and Global are
+	// members of the same list (Conditions).
+	When []OfferCondition `json:"when,omitempty"`
+	// MissionKey is the mod mission row key the row named its mission by;
+	// Topic holds that row's number.
+	MissionKey string `json:"mission-key,omitempty"`
+	// Talk, when set, is the dialogue of a mod's dialogue folder the talk
+	// plays in place of the install's talk text.
+	Talk TalkDialogue `json:"talk,omitzero"`
+	// Lasts is the row's lifetime in main missions from its chapter: 0 the
+	// original's (the talk stands in its chapter, a taken mission stays two
+	// main missions), N both for N main missions, LastsUntilWon until the
+	// row's mission is won.
+	Lasts int `json:"lasts,omitempty"`
+}
+
+// LastsUntilWon is the Lasts of a row that stands until its mission is won.
+const LastsUntilWon = -1
+
+// TalkDialogue names dialogue Name of mod Mod's dialogue folder.
+type TalkDialogue struct {
+	Mod  string `json:"mod,omitempty"`
+	Name string `json:"name,omitempty"`
+}
+
+// The hero words of a condition.
+const (
+	HeroWarrior = "warrior"
+	HeroMage    = "mage"
+	HeroMale    = "male"
+	HeroFemale  = "female"
+)
+
+// HeroWords are the words a hero condition takes.
+var HeroWords = []string{HeroWarrior, HeroMage, HeroMale, HeroFemale}
+
+// The places a companion condition looks in.
+const (
+	CompanionInParty = "party"
+	CompanionMet     = "met"
+)
+
+// OfferCondition is one condition of a row; exactly one of its kinds is
+// set. Won names a mission that must be won; Global a mod global's
+// comparison; Chapter compares the current main mission by Cmp, a script
+// comparison code; Companion is a character key that must stand In the
+// party or among the met characters; Hero a starting hero word.
+type OfferCondition struct {
+	Won       int         `json:"won,omitempty"`
+	Global    OfferGlobal `json:"global,omitzero"`
+	Chapter   int         `json:"chapter,omitempty"`
+	Cmp       int32       `json:"cmp,omitempty"`
+	Companion string      `json:"companion,omitempty"`
+	In        string      `json:"in,omitempty"`
+	Hero      string      `json:"hero,omitempty"`
+	// Member is the registry key Companion names, set when the row is
+	// layered.
+	Member string `json:"member,omitempty"`
+}
+
+// Conditions are every condition of the row: each won mission, the global
+// and the When list, in that order.
+func (r OfferRow) Conditions() []OfferCondition {
+	out := make([]OfferCondition, 0, len(r.Won)+1+len(r.When))
+	for _, m := range r.Won {
+		out = append(out, OfferCondition{Won: m})
+	}
+	if r.Global.Set() {
+		out = append(out, OfferCondition{Global: r.Global})
+	}
+	return append(out, r.When...)
+}
+
+// StandsAt reports whether the row stands at stage, by its stages, its
+// floor and its lifetime; stride is the step between main missions. A row
+// that stands from a stage on, or until won, stands at every later stage.
+func (r OfferRow) StandsAt(stage, stride int) bool {
+	lo, hi := r.span(stride)
+	if len(r.Stages) > 1 || len(r.Stages) == 1 && r.Lasts == 0 {
+		return slices.Contains(r.Stages, stage)
+	}
+	return lo == 0 && hi == 0 || stage >= lo && (hi == 0 || stage < hi)
+}
+
+// span is the stages the row stands in, from lo up to hi, hi 0 for no end;
+// both 0 for a row that states no stage. Stride 0 leaves a lifetime open.
+func (r OfferRow) span(stride int) (lo, hi int) {
+	switch {
+	case len(r.Stages) == 0:
+		return r.From, 0
+	case r.Lasts == LastsUntilWon || r.Lasts > 0 && stride == 0:
+		return r.Stages[0], 0
+	case r.Lasts > 0:
+		return r.Stages[0], r.Stages[0] + r.Lasts*stride
+	}
+	return r.Stages[0], r.Stages[0] + 1
+}
+
+// UntilWon reports that the row stands until its own mission is won.
+func (r OfferRow) UntilWon() bool {
+	return r.Kind == OfferMission && (len(r.Stages) == 0 && r.From > 0 || r.Lasts == LastsUntilWon)
 }
 
 // OfferGlobal is a row's condition on a global of mod Mod (DIV-5765): the
@@ -155,16 +256,12 @@ func (r OfferRow) Chapter() int {
 
 // meets reports whether r and o, rows of one tavern catalog, stand in a
 // common chapter.
+// A row with a lifetime counts as standing from its chapter on: the
+// catalog does not know the step between main missions.
 func (r OfferRow) meets(o OfferRow) bool {
-	switch {
-	case len(r.Stages) == 0 && len(o.Stages) == 0:
-		return true
-	case len(r.Stages) == 0:
-		return o.Chapter() >= r.From
-	case len(o.Stages) == 0:
-		return r.Chapter() >= o.From
-	}
-	return r.Chapter() == o.Chapter()
+	rlo, rhi := r.span(0)
+	olo, ohi := o.span(0)
+	return (rhi == 0 || olo < rhi) && (ohi == 0 || rlo < ohi)
 }
 
 func MissionKind(mission int) int {
@@ -187,7 +284,8 @@ func (r OfferRow) Equal(o OfferRow) bool {
 	return r.Kind == o.Kind && r.Topic == o.Topic && r.NPC == o.NPC && r.Town == o.Town && r.After == o.After &&
 		slices.Equal(r.Stages, o.Stages) && slices.Equal(r.Zero, o.Zero) && slices.Equal(r.Nonzero, o.Nonzero) &&
 		slices.Equal(r.One, o.One) && slices.Equal(r.Any, o.Any) && r.Class == o.Class && r.Sex == o.Sex &&
-		r.Place == o.Place && r.From == o.From && slices.Equal(r.Won, o.Won) && r.Global == o.Global
+		r.Place == o.Place && r.From == o.From && slices.Equal(r.Won, o.Won) && r.Global == o.Global &&
+		slices.Equal(r.When, o.When) && r.MissionKey == o.MissionKey && r.Talk == o.Talk && r.Lasts == o.Lasts
 }
 
 func (r OfferRow) Gates() [][]int { return [][]int{r.Zero, r.Nonzero, r.One, r.Any} }
@@ -277,6 +375,28 @@ func (c *Catalog) validateOffers(towns map[int]bool) error {
 				return bad("won names mission %d, the mission the row itself gives", m)
 			case slices.Contains(r.Won[:i], m):
 				return bad("won names mission %d twice", m)
+			}
+		}
+		switch {
+		case r.Lasts < LastsUntilWon:
+			return bad("lasts %d is negative", r.Lasts)
+		case r.Lasts != 0 && (!tavern || len(r.Stages) != 1):
+			return bad("lasts is stated on a row without one chapter; a tavern row with a chapter lasts from it")
+		case r.Talk != (TalkDialogue{}) && (!tavern || !talk || r.Talk.Name == ""):
+			return bad("talk %q is stated on a row that is not a tavern talk", r.Talk.Name)
+		}
+		for _, c := range r.When {
+			switch {
+			case c.Won < 0 || c.Won > maxTavernValue:
+				return bad("when names won mission %d, outside the range 1 to %d", c.Won, maxTavernValue)
+			case c.Won != 0 && r.Kind == OfferMission && c.Won == r.Topic:
+				return bad("when names won mission %d, the mission the row itself gives", c.Won)
+			case c.Chapter < 0 || c.Chapter > maxTavernValue:
+				return bad("when names chapter %d, outside the range 1 to %d", c.Chapter, maxTavernValue)
+			case c.Hero != "" && !slices.Contains(HeroWords, c.Hero):
+				return bad("when names hero %q; a hero is one of %v", c.Hero, HeroWords)
+			case c.Companion != "" && c.In != CompanionInParty && c.In != CompanionMet:
+				return bad("when names companion %q in %q; in is %q or %q", c.Companion, c.In, CompanionInParty, CompanionMet)
 			}
 		}
 		for _, s := range r.Stages {

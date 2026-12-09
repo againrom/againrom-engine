@@ -576,6 +576,8 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 			}
 		} else if req.candidate != 0 {
 			payload = t.townPayload()
+		} else if talk, voices, ok := t.rowTalk(req.building, req.offer, req.npc); ok {
+			payload, req.voices = talk, voices
 		} else {
 			payload = t.townPayloadFor(req.building, req.offer, req.npc)
 		}

@@ -4,7 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
 )
@@ -66,7 +69,34 @@ func chapterRowIn(rows []town.OfferRow, n int, b TownBuilding, npc, mission int)
 func (t *Town) shows(b TownBuilding, npc, mission int) bool {
 	n := t.ChapterData().Mission
 	r, ok := t.camp.chapterRow(n, b, npc, mission)
-	return !ok || innState{every: true, stage: n, won: t.Done, globals: t.camp.Towns.globalsOver(t.globals)}.admits(r)
+	var audience *offerAudience
+	if t.audience != nil {
+		audience = t.audience()
+	}
+	return !ok || innState{every: true, stage: n, won: t.Done, globals: t.camp.Towns.globalsOver(t.globals), audience: audience}.admits(r)
+}
+
+// bindAudience lets the session's town read the party for its rows'
+// companion and hero conditions.
+func (s *CampaignSession) bindAudience() {
+	if s.Town != nil {
+		s.Town.audience = s.offerAudience
+	}
+}
+
+// offerAudience is the party's answer to a row's conditions: the starting
+// hero, and whether a character's registry key stands in the party, or in
+// the registry of met characters (the party and the waiting records).
+func (s *CampaignSession) offerAudience() *offerAudience {
+	hero := HeroAudience(s.Carried)
+	return &offerAudience{hero: herokind.Of(hero.HeroMage, hero.HeroFemale), holds: func(key, in string) bool {
+		if in == town.CompanionMet {
+			_, ok := s.Town.metMember(key, s.Carried)
+			return ok
+		}
+		_, ok := partyMember(key, s.Carried)
+		return ok
+	}}
 }
 
 func (b *townBook) offerTable() town.OfferTable {
@@ -135,12 +165,26 @@ type offerRules struct {
 	npc      func(n int) bool
 	talk     func(r town.OfferRow) (string, bool)
 	declares func(modID string, id int32) bool
+	// member is the registry key of a character key of the catalog.
+	member func(key string) (string, bool)
+}
+
+// conditionMember is the registry key of a companion condition's character
+// key: member's answer, else an install character's ("npc<N>").
+func conditionMember(key string, member func(string) (string, bool)) (string, bool) {
+	if member != nil {
+		return member(key)
+	}
+	if n, err := strconv.Atoi(strings.TrimPrefix(key, "npc")); err == nil && n > 0 && strings.HasPrefix(key, "npc") {
+		return companionKey(n), true
+	}
+	return "", false
 }
 
 // offerRulesFor are table's rules: a tavern row's by the scenario and its
 // inn talk file, an inn row's by the world map and the town text.
 func offerRulesFor(table town.OfferTable, c Campaign, towns []town.Entry, in modTownInstall) offerRules {
-	r := offerRules{npc: in.NPC}
+	r := offerRules{npc: in.NPC, member: in.Character}
 	if in.Globals != nil {
 		r.declares = in.Globals.Declares
 	}
@@ -158,7 +202,7 @@ func offerRulesFor(table town.OfferTable, c Campaign, towns []town.Entry, in mod
 		}
 		if in.Text != nil {
 			r.talk = func(o town.OfferRow) (string, bool) {
-				if o.Place != "" {
+				if o.Place != "" || o.Talk.Name != "" {
 					return "", true
 				}
 				at := []int{o.Chapter()}
@@ -210,8 +254,18 @@ func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 	if rules.npc != nil && !rules.npc(r.NPC) {
 		return bad("npc %d is not a record of the install's NPC table", r.NPC)
 	}
-	if g := r.Global; g.Set() && rules.declares != nil && !rules.declares(g.Mod, g.ID) {
-		return bad("global %d is not a global mod %q declares", g.ID, g.Mod)
+	for _, c := range r.Conditions() {
+		switch g := c.Global; {
+		case g.Set() && rules.declares != nil && !rules.declares(g.Mod, g.ID):
+			return bad("global %d is not a global mod %q declares", g.ID, g.Mod)
+		case c.Won != 0 && rules.mission != nil && !rules.mission(c.Won):
+			return bad("when names won mission %d, which is not %s", c.Won, rules.missions)
+		case c.Chapter != 0 && rules.stage != nil && !rules.stage(c.Chapter):
+			return bad("when names chapter %d, which is not a main mission of the campaign", c.Chapter)
+		}
+		if _, ok := conditionMember(c.Companion, rules.member); c.Companion != "" && !ok {
+			return bad("when names companion %q, which is not a character of the catalog", c.Companion)
+		}
 	}
 	if rules.talk != nil {
 		if where, ok := rules.talk(r); !ok {
@@ -300,7 +354,15 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 	}
 	cat := *book.catalog
 	cat.Offers = append([]town.OfferRow{}, l.Records...)
+	for i := range cat.Offers {
+		when := slices.Clone(cat.Offers[i].When)
+		for j := range when {
+			when[j].Member, _ = conditionMember(when[j].Companion, rules.member)
+		}
+		cat.Offers[i].When = when
+	}
 	book.catalog = &cat
+	book.dialogues = d.Dialogues
 	book.addedOffers = map[town.OfferKey]bool{}
 	for _, r := range l.Records {
 		if _, ok := layer0[key(r)]; !ok {

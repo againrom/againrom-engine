@@ -728,6 +728,7 @@ func (f *FrontEnd) townLine(n int) string {
 // bindTown hands the front end's components to a town screen.
 func (f *FrontEnd) bindTown(t *townScreen) *townScreen {
 	t.sess, t.in, t.pc = &f.CampaignSession, &f.InstallResources, &f.PersistenceContext
+	f.bindAudience()
 	if t.composed == nil {
 		t.composed = newTownSceneState(f)
 	}

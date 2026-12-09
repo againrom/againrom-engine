@@ -6,6 +6,7 @@ import (
 	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 )
 
@@ -37,11 +38,46 @@ type innState struct {
 	stage   int
 	won     func(mission int) bool
 	globals *globalReader
-	bank    *[innBankSlots]int32
-	hero    herokind.Kind
-	hire    *hireProfile
-	home    *Town
-	table   *mapload.Table
+	// audience answers companion and hero conditions; nil admits them.
+	audience *offerAudience
+	bank     *[innBankSlots]int32
+	hero     herokind.Kind
+	hire     *hireProfile
+	home     *Town
+	table    *mapload.Table
+}
+
+// offerAudience answers a row's companion and hero conditions: holds
+// whether the character of key stands in the party or among the met
+// characters (in), and hero is the starting hero.
+type offerAudience struct {
+	holds func(key, in string) bool
+	hero  herokind.Kind
+}
+
+// heroSets are the starting heroes each hero word of a condition admits.
+var heroSets = map[string]herokind.Set{
+	town.HeroWarrior: herokind.Named(herokind.Fighter, ""), town.HeroMage: herokind.Named(herokind.Mage, ""),
+	town.HeroMale: herokind.Named("", herokind.Male), town.HeroFemale: herokind.Named("", herokind.Female),
+}
+
+// holds is the one test of a row's condition over s. A won mission, a
+// global, a companion and a hero hold whatever the campaign holds when s
+// does not read that part (a stage's census); a chapter compares s's stage.
+func (s innState) holds(c town.OfferCondition) bool {
+	switch {
+	case c.Won != 0:
+		return s.won == nil || s.won(c.Won)
+	case c.Global.Set():
+		return s.globals == nil || s.globals.holds(c.Global)
+	case c.Chapter != 0:
+		return sim.ScriptCompare(c.Cmp, int32(s.stage), int32(c.Chapter))
+	case c.Companion != "":
+		return s.audience == nil || s.audience.holds(c.Member, c.In)
+	case c.Hero != "":
+		return s.audience == nil || heroSets[c.Hero].Holds(s.audience.hero)
+	}
+	return true
 }
 
 func (s innState) slot(i int) int32 {
@@ -58,17 +94,12 @@ func (s innState) slot(i int) int32 {
 func (s innState) admits(r town.OfferRow) bool {
 	switch {
 	case r.Town != 0 && !s.every && r.Town != s.town,
-		len(r.Stages) > 0 && !slices.Contains(r.Stages, s.stage),
+		!r.StandsAt(s.stage, mainMissionStride),
 		r.After > 0 && s.stage <= r.After,
-		r.From > 0 && s.stage < r.From,
 		!herokind.Named(r.Class, r.Sex).Holds(s.hero),
-		r.Global.Set() && s.globals != nil && !s.globals.holds(r.Global):
+		s.won != nil && r.UntilWon() && s.won(r.Topic),
+		slices.ContainsFunc(r.Conditions(), func(c town.OfferCondition) bool { return !s.holds(c) }):
 		return false
-	}
-	if s.won != nil {
-		if r.From > 0 && r.Kind == town.OfferMission && s.won(r.Topic) || slices.ContainsFunc(r.Won, func(m int) bool { return !s.won(m) }) {
-			return false
-		}
 	}
 	for _, i := range r.Zero {
 		if s.slot(i) != 0 {

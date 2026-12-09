@@ -70,6 +70,9 @@ type CampaignGraphNode struct {
 	Side        bool
 	Source      string
 	ModMission  int
+	// Payment is the gold a hand-out's mission of the mod pays, beside its
+	// Title; zero shows no reward.
+	Payment int
 	// Pick, when set, is what the host selects a town or a hand-out by
 	// while missions are edited; Selected marks the one it holds selected.
 	Pick     string
@@ -337,6 +340,15 @@ func (e *MapEditor) graphBox(n CampaignGraphNode) canvasBox {
 			b.Lines, b.Tip = []string{number(e.plainWord("editor.graph.inn.none"))}, e.word("editor.graph.handout.none")
 		default:
 			b.Lines = []string{number(e.plainWord("editor.graph.inn"))}
+		}
+		quest := n.Title
+		if n.Payment > 0 {
+			reward := PaymentLine(Words{WorldPayment: e.plainWord("editor.graph.reward")}, n.Payment)
+			quest = strings.TrimPrefix(quest+", "+reward, ", ")
+		}
+		if quest = e.editorHostText(quest); quest != "" && !n.Empty {
+			b.Lines = append(b.Lines, quest)
+			b.Tip += " " + quest
 		}
 	case GraphMission:
 		title := e.editorHostText(n.Title)

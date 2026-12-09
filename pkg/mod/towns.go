@@ -181,6 +181,9 @@ type OfferRecord struct {
 	Row    town.OfferRow
 	Fields []PatchField
 	Off    bool
+	// TownDefault says a tavern row named no town and stands in
+	// TavernTownDefault.
+	TownDefault bool
 }
 
 // Key is the record's row key.
@@ -297,6 +300,187 @@ var offerGlobal = offerKey{name: "global",
 	},
 	has: func(r town.OfferRow) bool { return r.Global.Set() }}
 
+// TavernTownDefault is the town of a tavern row that names none: Plagat,
+// town 1 of the first game's town catalog.
+const TavernTownDefault = 1
+
+// offerTavernMission is a tavern row's mission: a number, 0 for a talk with
+// nothing to give, or the key of a mission row of the row's mod, which
+// readTowns resolves to that row's number.
+var offerTavernMission = func() offerKey {
+	k := offerMission(false, 0)
+	number := k.read
+	k.read = func(file string, p tomlPair, r *town.OfferRow) error {
+		r.MissionKey = ""
+		if p.val.kind != tomlString {
+			return number(file, p, r)
+		}
+		if !itemKeyPattern.MatchString(p.val.str) {
+			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("mission %q is not a mission row key (1 to 32 of a-z, 0-9 and _, starting with a letter)", p.val.str)}
+		}
+		r.MissionKey, r.Topic, r.Kind = p.val.str, 0, town.OfferMission
+		return nil
+	}
+	k.copy = func(dst *town.OfferRow, src town.OfferRow) {
+		dst.Topic, dst.Kind, dst.MissionKey = src.Topic, src.Kind, src.MissionKey
+	}
+	k.write = func(r town.OfferRow) string {
+		if r.MissionKey != "" {
+			return strconv.Quote(r.MissionKey)
+		}
+		return strconv.Itoa(r.Topic)
+	}
+	return k
+}()
+
+// offerTalk is a tavern talk row's dialogue of the mod's own dialogue
+// folder (ModDialogs), played in place of the install's talk text.
+var offerTalk = offerKey{name: "talk",
+	read: func(file string, p tomlPair, r *town.OfferRow) error {
+		if p.val.kind != tomlString || !ValidDialogueName(p.val.str) {
+			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("talk must name a dialogue of %s/ by its file name without .toml", ModDialogs)}
+		}
+		r.Talk = town.TalkDialogue{Name: p.val.str}
+		return nil
+	},
+	copy:  func(dst *town.OfferRow, src town.OfferRow) { dst.Talk = src.Talk },
+	write: func(r town.OfferRow) string { return strconv.Quote(r.Talk.Name) },
+	has:   func(r town.OfferRow) bool { return r.Talk.Name != "" }}
+
+// offerLasts is a tavern row's lifetime in main missions; 0 lasts until
+// the row's mission is won.
+var offerLasts = offerKey{name: "lasts",
+	read: func(file string, p tomlPair, r *town.OfferRow) error {
+		n, err := townInt(file, p, 0)
+		if r.Lasts = n; n == 0 {
+			r.Lasts = town.LastsUntilWon
+		}
+		return err
+	},
+	copy: func(dst *town.OfferRow, src town.OfferRow) { dst.Lasts = src.Lasts },
+	write: func(r town.OfferRow) string {
+		if r.Lasts == town.LastsUntilWon {
+			return "0"
+		}
+		return strconv.Itoa(r.Lasts)
+	},
+	has: func(r town.OfferRow) bool { return r.Lasts != 0 }}
+
+// conditionKeys are the keys of each kind of a when condition, its kind
+// first.
+var conditionKeys = [][]string{{"won"}, {"global", "cmp", "value"}, {"chapter", "cmp"}, {"companion", "in"}, {"hero"}}
+
+// offerWhen is a row's list of conditions, each an inline table of one
+// kind: { won = N }, { global = id, cmp = C, value = V }, { chapter = N,
+// cmp = C }, { companion = "key", in = "party" or "met" }, { hero = word }.
+var offerWhen = offerKey{name: "when",
+	read: func(file string, p tomlPair, r *town.OfferRow) error {
+		bad := func(format string, args ...any) error {
+			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf(format, args...)}
+		}
+		if p.val.kind != tomlArray {
+			return bad("when must be an array of inline tables, not %s", p.val.kind)
+		}
+		r.When = nil
+		for _, v := range p.val.list {
+			c, err := readCondition(v)
+			if err != nil {
+				return bad("when: %v", err)
+			}
+			r.When = append(r.When, c)
+		}
+		return nil
+	},
+	copy:  func(dst *town.OfferRow, src town.OfferRow) { dst.When = slices.Clone(src.When) },
+	write: func(r town.OfferRow) string { return writeConditions(r.When) },
+	has:   func(r town.OfferRow) bool { return len(r.When) > 0 }}
+
+// readCondition reads one inline table of a when list.
+func readCondition(v tomlValue) (town.OfferCondition, error) {
+	var c town.OfferCondition
+	if v.kind != tomlInline || len(v.tbl) == 0 {
+		return c, fmt.Errorf("a condition is an inline table, not %s", v.kind)
+	}
+	kind := slices.IndexFunc(conditionKeys, func(keys []string) bool { return keys[0] == v.tbl[0].key })
+	if kind < 0 {
+		return c, fmt.Errorf("a condition starts with won, global, chapter, companion or hero, not %q", v.tbl[0].key)
+	}
+	for _, q := range v.tbl {
+		if !slices.Contains(conditionKeys[kind], q.key) {
+			return c, fmt.Errorf("unknown key %q in a %s condition (keys: %s)", q.key, conditionKeys[kind][0], strings.Join(conditionKeys[kind], ", "))
+		}
+		num := func(lo, hi int64) (int64, error) {
+			if q.val.kind != tomlInt || q.val.num < lo || q.val.num > hi {
+				return 0, fmt.Errorf("%s must be an integer from %d to %d", q.key, lo, hi)
+			}
+			return q.val.num, nil
+		}
+		word := func(words ...string) (string, error) {
+			if q.val.kind != tomlString || len(words) > 0 && !slices.Contains(words, q.val.str) || q.val.str == "" {
+				return "", fmt.Errorf("%s must be one of %s", q.key, strings.Join(words, ", "))
+			}
+			return q.val.str, nil
+		}
+		var n int64
+		var err error
+		switch q.key {
+		case "won", "chapter":
+			if n, err = num(1, maxMissionNumber); q.key == "won" {
+				c.Won = int(n)
+			} else {
+				c.Chapter = int(n)
+			}
+		case "global":
+			n, err = num(FirstGlobal, LastGlobal)
+			c.Global.ID = int32(n)
+		case "cmp":
+			n, err = num(0, scriptprofile.MaxCompare)
+			c.Global.Cmp, c.Cmp = int32(n), int32(n)
+		case "value":
+			n, err = num(math.MinInt32, math.MaxInt32)
+			c.Global.Value = int32(n)
+		case "companion":
+			c.Companion, err = word()
+		case "in":
+			c.In, err = word(town.CompanionInParty, town.CompanionMet)
+		case "hero":
+			c.Hero, err = word(town.HeroWords...)
+		}
+		if err != nil {
+			return c, err
+		}
+	}
+	switch {
+	case c.Global.Set():
+		c.Cmp = 0
+	case c.Chapter != 0:
+		c.Global = town.OfferGlobal{}
+	case c.Companion != "" && c.In == "":
+		return c, fmt.Errorf("a companion condition states in = %q or %q", town.CompanionInParty, town.CompanionMet)
+	}
+	return c, nil
+}
+
+// writeConditions is a when list as its key's value.
+func writeConditions(list []town.OfferCondition) string {
+	var parts []string
+	for _, c := range list {
+		switch {
+		case c.Won != 0:
+			parts = append(parts, fmt.Sprintf("{ won = %d }", c.Won))
+		case c.Global.Set():
+			parts = append(parts, fmt.Sprintf("{ global = %d, cmp = %d, value = %d }", c.Global.ID, c.Global.Cmp, c.Global.Value))
+		case c.Chapter != 0:
+			parts = append(parts, fmt.Sprintf("{ chapter = %d, cmp = %d }", c.Chapter, c.Cmp))
+		case c.Companion != "":
+			parts = append(parts, fmt.Sprintf("{ companion = %q, in = %q }", c.Companion, c.In))
+		case c.Hero != "":
+			parts = append(parts, fmt.Sprintf("{ hero = %q }", c.Hero))
+		}
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
 // offerMission is the mission a chapter row gives, from min; key says that
 // it names the row.
 func offerMission(key bool, min int64) offerKey {
@@ -337,9 +521,12 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerChapter,
 		offerFloor("chapter"),
 		offerInt("npc", true, 0, func(r *town.OfferRow) *int { return &r.NPC }),
-		offerMission(false, 0),
+		offerTavernMission,
 		offerWon,
 		offerGlobal,
+		offerWhen,
+		offerTalk,
+		offerLasts,
 	},
 	town.ShopTable:   buildingOffers,
 	town.SchoolTable: buildingOffers,
@@ -391,6 +578,9 @@ type TownData struct {
 	Records []TownRecord
 	Offers  []OfferRecord
 	Order   Precedence
+	// Dialogues are the files of each mod's own dialogue folder
+	// (ModDialogs), by mod and name, read when a row of the mod names a talk.
+	Dialogues map[string]map[string][]byte
 }
 
 // Empty reports that no mod layers the town catalog.
@@ -518,6 +708,18 @@ func offerRecordFrom(id, file string, table town.OfferTable, t tomlTable) (Offer
 	}
 	if r.Row.Global.Set() {
 		r.Row.Global.Mod = id
+	}
+	for i := range r.Row.When {
+		if r.Row.When[i].Global.Set() {
+			r.Row.When[i].Global.Mod = id
+		}
+	}
+	if r.Row.Talk.Name != "" {
+		r.Row.Talk.Mod = id
+	}
+	if table == town.TavernTable && !named["town"] {
+		r.Row.Town, r.TownDefault = TavernTownDefault, true
+		named["town"] = true
 	}
 	for _, k := range offerTables[table] {
 		switch {
@@ -839,12 +1041,45 @@ func OfferRecordOf(table town.OfferTable, row town.OfferRow, off bool) OfferReco
 	return r
 }
 
+// OfferValue is the value of key in row r of table as the towns file writes
+// it, and whether the row holds one.
+func OfferValue(table town.OfferTable, key string, r town.OfferRow) (string, bool) {
+	i := slices.IndexFunc(offerTables[table], func(k offerKey) bool { return k.name == key })
+	if i < 0 {
+		return "", false
+	}
+	k := offerTables[table][i]
+	if k.has != nil && !k.has(r) {
+		return "", false
+	}
+	return k.write(r), true
+}
+
+// SetOfferValue reads text, a value as the towns file writes it, into key
+// of row r of table as the file reader reads it; a refusal names the key.
+func SetOfferValue(table town.OfferTable, key, text string, r *town.OfferRow) error {
+	i := slices.IndexFunc(offerTables[table], func(k offerKey) bool { return k.name == key })
+	if i < 0 {
+		return fmt.Errorf("[[%s]] has no key %q", table, key)
+	}
+	tables, err := parseTOML([]byte(key + " = " + text))
+	if err != nil || len(tables) == 0 || len(tables[0].pairs) != 1 {
+		return fmt.Errorf("%s: %q is not one value", key, text)
+	}
+	return offerTables[table][i].read(TownsFile, tables[0].pairs[0], r)
+}
+
 // offerPairs are the pairs record r writes: the keys that name its row and
-// hold a value, then each key it sets, or off = true after its key.
+// hold a value, then each key it sets, or off = true after its key. A
+// tavern row that named no town names none again while it stands in the
+// default town.
 func offerPairs(r OfferRecord) []missionPair {
 	var out []missionPair
 	for _, k := range offerTables[r.Table] {
 		named := slices.ContainsFunc(r.Fields, func(f PatchField) bool { return f.Name == k.name })
+		if k.name == "town" && r.TownDefault && r.Row.Town == TavernTownDefault {
+			continue
+		}
 		if k.key && (k.has == nil || k.has(r.Row)) || named && !r.Off {
 			out = append(out, missionPair{k.name, k.write(r.Row)})
 		}

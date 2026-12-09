@@ -525,7 +525,15 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 		} else {
 			r.Stages, r.From = list, 0
 		}
+	case "talk", "when", "lasts":
+		if r.Place != "" || s.townsBook().offerTable() == town.InnTable {
+			return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
+		}
+		return s.tavernQuestValue(w, r, key, strings.TrimSpace(value))
 	case "npc", "town", "chapter", "mission", "topic", "kind":
+		if text := strings.TrimSpace(value); key == "mission" && r.Place == "" && text != "" && strings.Trim(text, "-0123456789") != "" {
+			return s.missionByKey(w, r, text)
+		}
 		n, err := s.number(key, value)
 		if err != nil {
 			return r, err
@@ -546,11 +554,56 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 				r.Stages = []int{n}
 			}
 		default:
-			r.Topic, r.Kind = n, town.MissionKind(n)
+			r.Topic, r.Kind, r.MissionKey = n, town.MissionKind(n), ""
 		}
 	default:
 		return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
 	}
+	return r, nil
+}
+
+// tavernQuestValue is tavern row r with key talk, when or lasts set to text
+// as the towns file writes it, a talk by its bare name; empty text takes
+// the key out.
+func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.OfferRow, key, text string) (town.OfferRow, error) {
+	switch key {
+	case "talk":
+		if r.Talk = (town.TalkDialogue{}); text != "" {
+			text = strconv.Quote(text)
+		}
+	case "when":
+		r.When = nil
+	default:
+		r.Lasts = 0
+	}
+	if text == "" {
+		return r, nil
+	}
+	if err := mod.SetOfferValue(town.TavernTable, key, text, &r); err != nil {
+		return r, err
+	}
+	if r.Talk.Name != "" {
+		r.Talk.Mod = w.Package.ID
+	}
+	for i := range r.When {
+		if r.When[i].Global.Set() {
+			r.When[i].Global.Mod = w.Package.ID
+		}
+	}
+	return r, nil
+}
+
+// missionByKey is tavern row r naming the mission row of key of the open
+// mod by that key, as the towns file names it.
+func (s *mapInspectionEdits) missionByKey(w *editorWorkspaceState, r town.OfferRow, key string) (town.OfferRow, error) {
+	if err := mod.SetOfferValue(town.TavernTable, "mission", strconv.Quote(key), &r); err != nil {
+		return r, err
+	}
+	i := slices.IndexFunc(w.Project.Missions, func(m mod.Mission) bool { return m.Key == key && !m.Off })
+	if i < 0 {
+		return r, fmt.Errorf(s.inspector.word("editor.towns.err.missionkey"), key)
+	}
+	r.Topic, r.Kind = w.Project.Missions[i].Number, town.OfferMission
 	return r, nil
 }
 
@@ -566,7 +619,7 @@ func (s *mapInspectionEdits) putHandout(w *editorWorkspaceState, rows []town.Off
 	put := func(i int, r mod.OfferRecord) {
 		r.Mod, r.File = w.Package.ID, mod.TownsFile
 		if i >= 0 {
-			r.Source = d.Towns[i].Source
+			r.Source, r.TownDefault = d.Towns[i].Source, d.Towns[i].TownDefault
 			d.Towns[i] = r
 			return
 		}

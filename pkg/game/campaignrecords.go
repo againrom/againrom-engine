@@ -1,6 +1,9 @@
 package game
 
-import "againrom/pkg/formats/sav"
+import (
+	"againrom/pkg/formats/sav"
+	"againrom/pkg/town"
+)
 
 type campaignRecords struct {
 	main     campaignProgressRecord
@@ -20,12 +23,29 @@ func newCampaignRecords(c Campaign, main int) campaignRecords {
 	return r
 }
 
+// originalSideLife is the main missions a side record lives in the
+// original: it leaves the list at the second main mission after its own.
+const originalSideLife = 2
+
+// sideLife is the main missions a side record of mission lives: the lasts
+// of the tavern row that hands it out, else the original's; 0 lives until
+// the mission is won.
+func (c Campaign) sideLife(mission int) int {
+	rows, _ := c.Towns.tavernRows()
+	for _, r := range rows {
+		if r.Kind == town.OfferMission && r.Topic == mission && r.Lasts != 0 {
+			return max(r.Lasts, 0)
+		}
+	}
+	return originalSideLife
+}
+
 func (r *campaignRecords) loadMain(c Campaign, main int, announced bool) {
 	kept := r.children[:0]
 	seen := make(map[int]bool)
 	for _, child := range r.children {
 		child.age++
-		if child.age < 2 {
+		if life := c.sideLife(child.mission); life == 0 || child.age < life {
 			kept = append(kept, child)
 			seen[child.mission] = true
 		}
@@ -172,7 +192,8 @@ func (t *Town) restoreCampaignRecords(s Snapshot) {
 		t.records = newCampaignRecords(t.camp, t.main)
 		for _, mission := range s.Available {
 			age := t.main/mainMissionStride - mission/mainMissionStride
-			if t.records.record(mission) == nil && mission > 0 && mission%mainMissionStride != 0 && age >= 0 && age < 2 {
+			life := t.camp.sideLife(mission)
+			if t.records.record(mission) == nil && mission > 0 && mission%mainMissionStride != 0 && age >= 0 && (life == 0 || age < life) {
 				r := progressRecordFromCampaign(t.camp, mission)
 				r.age = age
 				t.records.children = append(t.records.children, r)
