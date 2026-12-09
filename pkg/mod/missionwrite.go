@@ -248,6 +248,17 @@ type sourceRow struct {
 	pairs           []missionPair
 }
 
+// canonicalKeys are rewritten in a kept row when the source holds table members.
+var canonicalKeys = map[string]bool{"party": true}
+
+// olderForm: p holds table members the written value does not.
+func olderForm(p tomlPair, value string) bool {
+	if !canonicalKeys[p.key] || value == "" || strings.Contains(value, "{") {
+		return false
+	}
+	return slices.ContainsFunc(p.val.list, func(v tomlValue) bool { return v.kind == tomlInline })
+}
+
 // writeRows is the one row writer of the data files: source with the rows
 // before made the rows after. A kept row keeps its lines but for the
 // changed pairs, a row after does not hold leaves with its own lines, and a new
@@ -362,7 +373,7 @@ func writeRows(source []byte, before, after []sourceRow, pad func(string) string
 				pairKey = "party"
 			}
 			seen[p.key] = true
-			if oldValues[pairKey] == newValues[pairKey] {
+			if oldValues[pairKey] == newValues[pairKey] && !olderForm(p, newValues[p.key]) {
 				continue
 			}
 			// A pair owns the lines its value spans, a wrapped list as

@@ -195,10 +195,11 @@ func TestAnOlderLayoutModPlaysAndItsNextSaveWritesTheTree(t *testing.T) {
 			if len(after) != len(before) {
 				t.Errorf("the save left %d files of %d: %q", len(after), len(before), slices.Sorted(maps.Keys(after)))
 			}
-			// The table writer adds the new key at the end of its row.
-			want := form.rows + "gold = 73\n"
-			if at := strings.Index(form.rows, "[[mission]]\nkey = 'second'"); at > 0 {
-				want = form.rows[:at] + "gold = 73\n" + form.rows[at:]
+			// The new key goes at the end of its row.
+			rows := strings.ReplaceAll(form.rows, "party = [{character = 'npc22'}]", "party = \"npc22\"")
+			want := rows + "gold = 73\n"
+			if at := strings.Index(rows, "[[mission]]\nkey = 'second'"); at > 0 {
+				want = rows[:at] + "gold = 73\n" + rows[at:]
 			}
 			if after[mod.MissionsFile] != want {
 				t.Errorf("the table is\n%s\nwant\n%s", after[mod.MissionsFile], want)
@@ -351,7 +352,7 @@ func TestAnExtendedMapSavesIntoAModAsAlmx(t *testing.T) {
 // byte and name it had.
 func TestATreeLayoutModSavedWithoutAnEditKeepsItsBytes(t *testing.T) {
 	f, e := workspaceFixture(t)
-	decl := "# the author's table\r\n[[mission]]\r\nkey = 'first'\r\nnumber = 25\r\nmap = 'maps/{lang}/first.alm' # per language\r\nafter = 20\r\nparty = [{character = 'npc22'}]\r\n"
+	decl := "# the author's table\r\n[[mission]]\r\nkey = 'first'\r\nnumber = 25\r\nmap = 'maps/{lang}/first.alm' # per language\r\nafter = 20\r\nparty = \"npc22\"\r\n"
 	dir := writeEditorMod(t, t.TempDir(), decl)
 	for name, body := range map[string]string{"maps/en/first.alm": "map", "maps/ru/first.alm": "map",
 		"maps/en/first.text/en/event01.txt": "en one", "maps/ru/first.text/ru/event01.txt": "ru one",

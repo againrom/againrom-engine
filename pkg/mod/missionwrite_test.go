@@ -112,8 +112,8 @@ number = 21
 map    = "mill.alm"
 after  = 20
 party  = [ # the guests
-  { character = "npc22" },
-  { character = "npc23" }, # the second
+  { character = "npc22", level = 2 },
+  { character = "npc23", level = 2 }, # the second
 ]
 gold   = 5
 `
