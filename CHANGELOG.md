@@ -17,6 +17,8 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+## 0.169.0
+
 ### For players
 
 - [ROM1] An original save whose units were chasing a dead actor now loads to the same world as the save the game writes from it.
