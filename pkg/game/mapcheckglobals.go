@@ -46,14 +46,17 @@ type globalUse struct {
 }
 
 // globalNode is a node that names a global by its first slot; Plain when
-// that slot is a plain number, which the runtime reads as the id (a slot of
-// another kind is bound as a reference first).
+// that slot is a plain number (int, constant, X or Y), which the script
+// loader binds as an argument and the runtime reads as the id. A slot of
+// another type is bound as a reference, so the id it names is not known;
+// Slot is that slot's type.
 type globalNode struct {
 	Condition bool
 	Index     int
 	ID        int32
 	Node      uint32
 	Plain     bool
+	Slot      uint32
 }
 
 // globalNodes is every node of the script that names a global.
@@ -65,8 +68,9 @@ func globalNodes(script alm.Script) []globalNode {
 	}{{true, script.Conditions}, {false, script.Actions}} {
 		for i, n := range side.nodes {
 			if scriptprofile.AddressesGlobal(side.condition, n.Opcode) {
-				plain := n.Type[0] == mapload.ScriptInt || n.Type[0] == mapload.ScriptConst
-				out = append(out, globalNode{Condition: side.condition, Index: i, ID: int32(n.Value[0]), Node: n.ID, Plain: plain})
+				t := n.Type[0]
+				plain := t == mapload.ScriptInt || t == mapload.ScriptConst || t == mapload.ScriptX || t == mapload.ScriptY
+				out = append(out, globalNode{Condition: side.condition, Index: i, ID: int32(n.Value[0]), Node: n.ID, Plain: plain, Slot: t})
 			}
 		}
 	}

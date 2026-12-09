@@ -48,7 +48,7 @@ func modMissionCommands() []editorCommand {
 			[]commandArg{mission, opt("number", intArg("The number it runs as or replaces")), opt("step", textArg("Row order on the Missions page", "up", "down")),
 				opt("place", textArg("Graph place: a mission number it then follows, a place choice of mod_fields campaign.N's place field, or a hand-out row's pick"))},
 			(*MapEditor).decodeMoveMission, (*MapEditor).commandMoveMission),
-		windowCommand("renumber", "Give a mission or a global of the open mod a new number as one edit. kind mission writes the Missions page's number field of its row, as move_mission number does: a guest or added mission moves its chain and hand-outs with it and the graph shows it at the new number. kind global moves the Globals page's row (name, start value and notes stay), every script node of every map of the mod that names the global (checks and actions) and every hand-out row whose condition names it, as one undo step; the open map's nodes change in the editor and the other maps of the mod as drafts the next Save writes. A number another global holds or a map names is refused naming it, a number outside the globals' range is refused with the range, a node whose first slot is not a plain number refuses the call naming its map and node, and a map open in another tab that names the global refuses the call. dry (global only) lists the page row, each map with its node count and the hand-outs, and changes nothing",
+		windowCommand("renumber", "Give a mission or a global of the open mod a new number as one edit. kind mission writes the Missions page's number field of its row, as move_mission number does: a guest or added mission moves its chain and hand-outs with it and the graph shows it at the new number. kind global moves the Globals page's row (name, start value and notes stay), every script node of every map of the mod that names the global (checks and actions) and every hand-out row whose condition names it, as one undo step; the open map's nodes change in the editor and the other maps of the mod as drafts the next Save writes. A number another global holds or a map names is refused naming it, a number outside the globals' range is refused with the range, a node whose first slot is not a plain number (int, constant, X or Y) refuses the call naming its map, node and slot type, and a map open in another tab that names the global refuses the call. A game saved before the call loads the global at its default value, and the reply's note says so. dry (global only) lists the page row, each map with its node count and the hand-outs, and changes nothing",
 			[]commandArg{req("kind", textArg("What is renumbered", "mission", "global")), req("from", intArg("The number it has, as mod_missions or the Globals page lists it")), req("to", intArg("The number it takes")),
 				opt("dry", boolArg("kind global: list what would move and change nothing"))},
 			(*MapEditor).decodeRenumber, (*MapEditor).commandRenumber),
@@ -410,7 +410,8 @@ func (e *MapEditor) renumberGlobal(a renumbering) (editorChange, error) {
 		offers = append(offers, e.mcpDisplay(o))
 	}
 	ch.detail = map[string]any{"kind": "global", "from": a.From, "to": a.To, "dry": a.Dry,
-		"row": map[string]any{"name": e.mcpDisplay(move.Name), "id": a.From}, "maps": maps, "offers": offers}
+		"row": map[string]any{"name": e.mcpDisplay(move.Name), "id": a.From}, "maps": maps, "offers": offers,
+		"note": e.mcpDisplay(e.plainWord("editor.globals.note.oldsave"))}
 	return ch, nil
 }
 

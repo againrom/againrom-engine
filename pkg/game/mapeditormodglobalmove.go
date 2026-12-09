@@ -62,7 +62,7 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 				if n.Condition {
 					key = "editor.globals.err.slotcondition"
 				}
-				return move, nil, wordErr(key, one.rel, n.Index, n.Node)
+				return move, nil, wordErr(key, one.rel, n.Index, n.Node, n.Slot)
 			}
 			if int(n.ID) == from {
 				nodes = append(nodes, n)

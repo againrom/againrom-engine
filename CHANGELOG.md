@@ -30,6 +30,7 @@ modder or developer can notice gets no entry.
 - [BASE] Moving records in the map editor follows one rule: a move of several records moves all of them or none and names each record that fails with its reason; a single record is judged the same way, so its refusal now names the record and the cell, and it now respects closed cells. MCP move_records now moves enchantments and scenery too.
 - [BASE] The map editor's MCP server copies rows of another mod's page (items, spells, towns, bodies, companions, settings, speakers, globals) into the open mod in one undo step, with their pictures, texts, choices, sheet rows, frame times and off switch, with renames and a dry run; a row holding what the page cannot write is refused, naming it.
 - [BASE] The map editor's MCP server renumbers a mod global: the Globals page row, every map node and every hand-out that names it move together as one undo step, with a dry run.
+- [BASE] Renumbering a mod global over MCP now says that a game saved before it loads the global at its default value, and moves script nodes whose first slot is of X or Y type.
 
 ## 0.168.0
 

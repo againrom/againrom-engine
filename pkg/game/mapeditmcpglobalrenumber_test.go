@@ -139,6 +139,58 @@ func TestRenumberGlobalRefusesANodeItCannotRead(t *testing.T) {
 	}
 }
 
+// A game saved before the renumber loads the global at its default value:
+// the reply of a real and of a dry call says so.
+func TestRenumberGlobalReplyNamesWhatAnOldSaveLoses(t *testing.T) {
+	e, _, _ := globalsMillEditor(t, "")
+	if err := modMapsOpen(t, e, 1); err != nil {
+		t.Fatal(err)
+	}
+	_, must := editorMCP(t, e)
+	for _, dry := range []bool{true, false} {
+		report := commandReport(t, must("renumber", map[string]any{"kind": "global", "from": 2, "to": 7, "dry": dry}))
+		note, _ := report["note"].(string)
+		if !strings.Contains(note, "saved before this renumber loads the global at its default value") {
+			t.Fatalf("the reply of dry %v carries note %q", dry, note)
+		}
+	}
+}
+
+// A node whose first slot has the X or Y type is read by the game as a plain
+// number, so the renumber moves it like an int; a slot of another type is
+// refused naming that type.
+func TestRenumberGlobalMovesAnXYSlotAndNamesAnyOtherType(t *testing.T) {
+	for _, typ := range []int64{5, 6} {
+		e, _, _ := globalsMillEditor(t, "")
+		if err := modMapsOpen(t, e, 1); err != nil {
+			t.Fatal(err)
+		}
+		s := formHost(e)
+		if _, err := s.SetField(ui.KindAction, 4, "type0", typ); err != nil {
+			t.Fatal(err)
+		}
+		_, must := editorMCP(t, e)
+		mill := s.model.Bytes()
+		report := commandReport(t, must("renumber", map[string]any{"kind": "global", "from": 2, "to": 7}))
+		maps, _ := json.Marshal(report["maps"])
+		if string(maps) != millCoinMaps || !bytes.Equal(s.model.Bytes(), withNodeValue(t, mill, 7, millCoinNodes)) {
+			t.Fatalf("slot type %d: the node did not move: %v", typ, report)
+		}
+	}
+	e, _, _ := globalsMillEditor(t, "")
+	if err := modMapsOpen(t, e, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := formHost(e).SetField(ui.KindAction, 4, "type0", 2); err != nil {
+		t.Fatal(err)
+	}
+	tool, _ := editorMCP(t, e)
+	msg := toolError(t, tool("renumber", map[string]any{"kind": "global", "from": 2, "to": 7}))
+	if !strings.Contains(msg, "slot type 2") {
+		t.Fatalf("the call is refused with %q, want the slot type", msg)
+	}
+}
+
 // A map naming the global in another tab refuses the call, naming the map.
 func TestRenumberGlobalRefusesAMapOpenInAnotherTab(t *testing.T) {
 	e, _, _ := globalsMillEditor(t, "")
