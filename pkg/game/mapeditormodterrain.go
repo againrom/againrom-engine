@@ -448,6 +448,8 @@ type kindFiles struct {
 	s       *mapInspectionEdits
 	w       *editorWorkspaceState
 	replace bool
+	// before is the files the step found (editKind); nil for none.
+	before map[string][]byte
 }
 
 // editKind is one draft step of the project's files of the held kinds:
@@ -463,7 +465,11 @@ func (s *mapInspectionEdits) editKindReplacing(edit func(k kindFiles) error, rep
 		if err := w.openProject(m); err != nil {
 			return err
 		}
-		return edit(kindFiles{s: s, w: w, replace: replace})
+		before := map[string][]byte{}
+		if s.workspace != nil && s.workspace.Project != nil {
+			before = s.workspace.Project.Files
+		}
+		return edit(kindFiles{s: s, w: w, replace: replace, before: before})
 	})
 	var ask *ui.WorkspaceConfirmation
 	if errors.As(err, &ask) {

@@ -10,11 +10,11 @@ import (
 	"againrom/pkg/ui"
 )
 
-// ModFolder is the mod at folder read as data for diff_mods: it is read as
-// SetMod reads a mod (describedMod) into the document the open mod's pages
-// read (document), and each page of rows is that page's fields over it,
-// read by these edits with the folder's mod in place of the open one. The
-// open mod and its workspace do not change.
+// ModFolder is the mod at folder read as data for diff_mods and
+// import_mod_rows: it is read as SetMod reads a mod (describedMod) into the
+// document the open mod's pages read (document), and each page of rows is
+// that page's fields over it, read by these edits with the folder's mod in
+// place of the open one. The open mod and its workspace do not change.
 func (s *mapInspectionEdits) ModFolder(folder string) (_ ui.ModFolderData, said error) {
 	defer s.worded(&said)
 	x := s.inspector
@@ -37,6 +37,9 @@ func (s *mapInspectionEdits) ModFolder(folder string) (_ ui.ModFolderData, said 
 	d, err := m.document()
 	if err != nil {
 		return out, err
+	}
+	if !m.packed {
+		out.Dir = m.dir
 	}
 	out.Files = map[string]string{}
 	for _, name := range m.files {

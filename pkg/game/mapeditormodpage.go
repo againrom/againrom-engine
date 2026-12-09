@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -294,7 +295,8 @@ func (s *mapInspectionEdits) ModPageFields(scope string) ([]ui.InspectionField, 
 // last up, its fields in order and then its removal. It answers each row's
 // key after the write, "" for a row removed. An edit that moves other rows
 // of a kind the write names is refused; a refusal leaves the mod as it was.
-// A picture over a held file asks and writes nothing unless replace.
+// A picture over a held file asks and writes nothing unless replace. A
+// row's picks give choices at their edit (pickedChoice).
 func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, replace bool) (_ []string, _ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	r, ok := pageScope(scope)
@@ -343,7 +345,11 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 			if !p.adds(page, row.Add, shown) {
 				return fmt.Errorf(x.word("editor.pagerows.err.noadd"), row.Add, scope, strings.Join(adds, ", "))
 			}
-			if err := p.draft(t, k, row.Add, value(row.Value)); err != nil {
+			v, err := t.pickedChoice(scope, row, "", row.Add, row.Value, keys)
+			if err != nil {
+				return err
+			}
+			if err := p.draft(t, k, row.Add, value(v)); err != nil {
 				return err
 			}
 			after, err := p.rowKeys(t, k.w)
@@ -370,7 +376,11 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 			}
 			for e, f := range edits {
 				key := keys[i]
-				if err := p.draft(t, k, key+"."+f.Key, value(f.Value)); err != nil {
+				v, err := t.pickedChoice(scope, row, f.Key, key+"."+f.Key, f.Value, keys)
+				if err != nil {
+					return err
+				}
+				if err := p.draft(t, k, key+"."+f.Key, value(v)); err != nil {
 					return err
 				}
 				after, err := p.rowKeys(t, k.w)
@@ -393,6 +403,29 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 		return nil, nil, err
 	}
 	return keys, d, nil
+}
+
+// pickedChoice is the value of field (key on the page of scope) of a row of
+// a write: the given value, or the choice row's pick names (ui.ModPick) on
+// the page as the draft these edits hold has it, the write's rows by keys.
+func (s *mapInspectionEdits) pickedChoice(scope string, row ui.ModPageRow, field, key, value string, keys []string) (string, error) {
+	i := slices.IndexFunc(row.Picks, func(p ui.ModPick) bool { return p.Field == field })
+	if i < 0 {
+		return value, nil
+	}
+	p := row.Picks[i]
+	if p.Of > 0 && p.Of <= len(keys) {
+		p.Row = keys[p.Of-1]
+	}
+	fields, _ := s.ModPageFields(scope)
+	if f := slices.IndexFunc(fields, func(f ui.InspectionField) bool { return f.Key == key }); f >= 0 {
+		for _, c := range fields[f].Choices {
+			if fields[f].ChoiceRows[c.Value] == p.Row && (p.Row != "" || c.Label == p.Label) {
+				return strconv.FormatInt(c.Value, 10), nil
+			}
+		}
+	}
+	return "", fmt.Errorf(s.inspector.word("editor.pagerows.err.nochoice"), key, cmp.Or(p.Row, p.Label))
 }
 
 // modRowsGate refuses a save while a held file of page p the project holds

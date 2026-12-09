@@ -420,6 +420,22 @@ func (x *MapInspector) pageLine(key, group, text string) ui.InspectionField {
 	return ui.InspectionField{Key: key, Group: group, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: x.inspectionUTF8(text)}}}
 }
 
+// dataLine is a line showing text whose value is v, data an import copies.
+func (x *MapInspector) dataLine(key, v, text string) ui.InspectionField {
+	f := x.pageLine(key, "", text)
+	f.TextValue = v
+	return f
+}
+
+// keptLines are the line naming keys of row prefix no page writes.
+func (x *MapInspector) keptLines(prefix string, keys ...string) []ui.InspectionField {
+	if len(keys) == 0 {
+		return nil
+	}
+	v := strings.Join(keys, ", ")
+	return []ui.InspectionField{x.dataLine(prefix+"kept", v, fmt.Sprintf(x.word("editor.page.kept"), v))}
+}
+
 // workspaceScope is a page of the mod window with a scope of its own: its
 // fields and their setter, asked before the map's and the package's scopes.
 // A scope ending in a dot takes every scope it starts.

@@ -28,9 +28,11 @@ type ModFolderPage struct {
 	Kinds  []ModRowKind
 }
 
-// ModFolderData is a mod folder read as data: each file's digest by path,
-// the mission rows, the strings by language and key, and the pages of rows.
+// ModFolderData is a mod folder read as data: the folder its files are in
+// ("" for a packed mod), each file's digest by path, the mission rows, the
+// strings by language and key, and the pages of rows.
 type ModFolderData struct {
+	Dir      string
 	Files    map[string]string
 	Missions []ModFolderMission
 	Texts    map[string]map[string]string

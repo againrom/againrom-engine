@@ -221,7 +221,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 		name.Meaning = x.word("editor.bodies.name.help")
 		out = append(out, name)
 		if b.Off {
-			out = append(out, x.pageLine(key+"state", "", x.word("editor.bodies.isoff")))
+			out = append(out, x.pageLine(key+"off", "", x.word("editor.bodies.isoff")))
 		} else {
 			for _, p := range []struct{ field, label, path string }{{"picture", "picture", b.Heroes}, {"picturelight", "picturelight", b.HeroesLight}} {
 				f := workspaceText(key+p.field, x.word("editor.bodies."+p.label), p.path)
@@ -246,6 +246,17 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 				num(key+"idleframes", "idleframes", b.Idle.Frames))
 			if b.Idle.Frames > 0 {
 				out = append(out, num(key+"idletime", "idletime", firstTick(b.Idle)))
+			}
+			for _, a := range []struct {
+				field string
+				a     mod.BodyAction
+			}{{"move", b.Move}, {"attack", b.Attack}, {"idle", b.Idle}} {
+				if v := frameTimes(a.a); v != "" {
+					out = append(out, x.dataLine(key+a.field+"ticks", v, fmt.Sprintf(x.word("editor.bodies.frametimes"), x.word("editor.bodies."+a.field+"time"), v)))
+				}
+			}
+			if b.HasSelection {
+				out = append(out, x.keptLines(key, "selection")...)
 			}
 			out = append(out, last)
 		}
@@ -277,6 +288,18 @@ func firstTick(a mod.BodyAction) int {
 		return 0
 	}
 	return a.Ticks[0]
+}
+
+// frameTimes is a's ticks by commas when its frames differ, else "".
+func frameTimes(a mod.BodyAction) string {
+	if !slices.ContainsFunc(a.Ticks, func(t int) bool { return t != firstTick(a) }) {
+		return ""
+	}
+	parts := make([]string, len(a.Ticks))
+	for i, t := range a.Ticks {
+		parts[i] = strconv.Itoa(t)
+	}
+	return strings.Join(parts, ",")
 }
 
 // heldBytes is the bytes of the mod file rel in the project d, else in the
@@ -678,6 +701,22 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 		}
 		return nil
 	}
+	ticks := func(a *mod.BodyAction) error {
+		parts := strings.Split(value, ",")
+		if len(parts) != a.Frames {
+			return gone
+		}
+		out := make([]int, len(parts))
+		for j, p := range parts {
+			n, err := strconv.Atoi(strings.TrimSpace(p))
+			if err != nil || n < 1 || n > 255 {
+				return fmt.Errorf(x.word("editor.bodies.err.number"), 1, 255)
+			}
+			out[j] = n
+		}
+		a.Ticks = out
+		return nil
+	}
 	var err error
 	switch field {
 	case "width", "height", "originx", "originy":
@@ -727,6 +766,12 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 		err = frames(&body.Idle, 0)
 	case "idletime":
 		err = time(&body.Idle)
+	case "moveticks":
+		err = ticks(&body.Move)
+	case "attackticks":
+		err = ticks(&body.Attack)
+	case "idleticks":
+		err = ticks(&body.Idle)
 	default:
 		err = gone
 	}

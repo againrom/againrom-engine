@@ -74,7 +74,7 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 		key := "speaker." + strconv.Itoa(i) + "."
 		start := len(out)
 		if r.Off {
-			out = append(out, x.pageLine(key+"state", "", x.word("editor.speakers.isoff")))
+			out = append(out, x.pageLine(key+"off", "", x.word("editor.speakers.isoff")))
 		} else {
 			name := workspaceText(key+"name", x.word("editor.speakers.name"), r.Name)
 			name.Meaning = x.word("editor.speakers.name.help")
@@ -88,7 +88,7 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 			file := workspaceText(key+"picture", x.word("editor.speakers.picture"), "")
 			file.Pick = []string{"png"}
 			file.Meaning = x.word("editor.speakers.picture.help")
-			out = append(out, name, x.pageLine(key+"file", "", pic), file)
+			out = append(out, name, x.dataLine(key+"file", r.Picture, pic), file)
 			if r.Bound {
 				out = append(out, x.pageLine(key+"bound", "", fmt.Sprintf(x.word("editor.speakers.bound"), r.Unit, r.Map)))
 			}

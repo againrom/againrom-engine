@@ -339,9 +339,29 @@ func (s *mapInspectionEdits) spellPictureFields(row mod.SpellRow, icon *image.RG
 			out = append(out, ui.InspectionField{Key: prefix + "icon.look", ReadOnly: true, Picture: icon})
 		}
 	}
+	for _, r := range []struct {
+		field string
+		row   *mod.SpellSheet
+	}{{"cast", row.CastRow}, {"burst", row.BurstRow}} {
+		if v := spellSheetText(r.row); v != "" {
+			out = append(out, x.dataLine(prefix+r.field+"_row", v, fmt.Sprintf(x.word("editor.spells.sheetrow"), x.word("editor.spells."+r.field), v)))
+		}
+	}
 	if row.Imported.Val {
 		out = append(out, x.pageLine(prefix+"imported", "", x.word("editor.spells.imported")))
 	}
+	var kept []string
+	for _, k := range []struct {
+		key string
+		set bool
+	}{{"rays", row.Rays.Set}, {"effect", row.Effect != nil}, {"heal_hostile", row.HealHostile.Set}, {"self_cast", row.SelfCast.Set},
+		{"area_hits", row.AreaHits.Set}, {"power", row.Power.Set}, {"damage_factor", row.DamageFactor.Set}, {"range_bonus", row.RangeBonus.Set},
+		{"duration_factor", row.DurationFactor.Set}, {"magnitude", row.Magnitude.Set}} {
+		if k.set {
+			kept = append(kept, k.key)
+		}
+	}
+	out = append(out, x.keptLines(prefix, kept...)...)
 	other := prefix + strings.TrimPrefix(spellOtherGameKey, spellFieldPrefix)
 	if _, ok := s.otherGameInstall(); !ok {
 		return append(out, x.pageLine(other, "", x.word("editor.spells.othergame.absent")))
@@ -751,6 +771,20 @@ func setSpellRowField(r *mod.SpellRow, field, value string) error {
 		}
 		r.DamageMin = mod.SpellInt{Set: true, Val: int32(a), Line: r.DamageMin.Line}
 		r.DamageMax = mod.SpellInt{Set: true, Val: int32(b), Line: r.DamageMax.Line}
+		return nil
+	case "cast_row", "burst_row":
+		s, err := spellSheetOf(field, value)
+		if err != nil {
+			return err
+		}
+		if field == "cast_row" {
+			r.CastRow = s
+		} else {
+			r.BurstRow = s
+		}
+		return nil
+	case "imported":
+		r.Imported = mod.SpellBool{Set: true, Val: true, Line: r.Imported.Line}
 		return nil
 	case "icon", "cast", "burst":
 		if value != "" {

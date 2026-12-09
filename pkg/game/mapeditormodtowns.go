@@ -266,6 +266,15 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 			fx, fy := workspaceText(prefix+"x", x.word("editor.towns.mapx"), px), workspaceText(prefix+"y", x.word("editor.towns.mapy"), py)
 			fx.Meaning, fy.Meaning = x.word("editor.towns.map.hint"), x.word("editor.towns.map.hint")
 			out = append(out, fx, fy)
+			if rec != nil {
+				var kept []string
+				for _, f := range rec.Fields {
+					if !slices.Contains([]string{"name", "opens-after", "map-point", mod.OffField}, f.Name) {
+						kept = append(kept, f.Name)
+					}
+				}
+				out = append(out, x.keptLines(prefix, kept...)...)
+			}
 			out = append(out, ui.InspectionField{Key: prefix + "off", Label: x.word("editor.towns.switchoff"), Meaning: x.word("editor.towns.switchoff.hint"), Action: true, Column: 1})
 		}
 		if rec != nil {

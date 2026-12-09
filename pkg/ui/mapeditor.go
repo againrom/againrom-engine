@@ -258,6 +258,9 @@ type InspectionField struct {
 	// language by code; the field's key ends ".<code>" of its own. The page
 	// shows one; the MCP page read gives each.
 	Langs map[string]string `json:",omitempty"`
+	// ChoiceRows, on a choice field of a page of rows of W, is the key of
+	// the row a choice names, by the choice's value.
+	ChoiceRows map[int64]string `json:",omitempty"`
 }
 
 // InspectionChoice is one value a field can take; Label is in the font's bytes.

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,6 +25,16 @@ type ModPageRow struct {
 	Key, Add, Value string
 	Fields          []ModField
 	Remove          bool
+	Picks           []ModPick
+}
+
+// ModPick gives the value of a choice of a write's row at its edit, over
+// the page as the write has it then: Field is the row's field ("" for the
+// add field), and the choice is the one naming the row Row, or the write's
+// row Of (from 1) after the write, or else the one labelled Label.
+type ModPick struct {
+	Field, Label, Row string
+	Of                int
 }
 
 // ModPageRows is the optional host seam of read_<page> and write_<page>.
@@ -178,6 +189,40 @@ var modRowPages = []ModRowPage{
 		[]ModRowAdd{{Key: GlobalNewKey, Help: "a global of the first free number, called global<number>; no value"}}, ""},
 	{ModFilesScope, "install.PATH (each install file the page lists by its filter, at most 40, PATH as the install names it): a field for each language folder, common, en and ru, each a file of the computer imported into the mod as the replacement of PATH in that folder (its help names the file the mod holds there); held.FILE (each file the mod holds under files/, FILE its path in the mod): drop (an action that takes the file out of the mod; remove true presses it). A file the mod holds already is replaced only through set_mod_field, which asks first",
 		nil, FilesFilterKey},
+}
+
+// ModRowCopy is how import_mod_rows makes a row of kind Kind: by add field
+// Add ("" for a row every mod shows, written in place) valued by field
+// From, named by field Key ("" when the page makes its key); Pictures take
+// a file, Texts hold a text in every language. Carried lines are copied,
+// Shown lines and actions hold nothing, a row showing Off is copied off
+// by OffPress (one in place switched on by OnPress); any other refuses.
+type ModRowCopy struct {
+	Kind, Add, From, Key   string
+	Pictures, Texts        []string
+	Carried, Shown         []string
+	Off, OffPress, OnPress string
+}
+
+// itemShown are the lines and actions of an item row that hold nothing.
+var itemShown = []string{"look", "off", "remove", "for"}
+
+// modRowCopies are the kinds import_mod_rows copies by page scope, in the
+// order they are written: a kind after the kinds its choices name.
+var modRowCopies = map[string][]ModRowCopy{
+	ModItemsScope: {{Kind: "item", Add: "new.armour", From: "stand-in", Pictures: []string{"sprite"}, Texts: []string{"name"}, Shown: itemShown, Off: "state", OffPress: "off"},
+		{Kind: "weapon", Add: "new.weapon", From: "base", Pictures: []string{"sprite"}, Texts: []string{"name"}, Shown: itemShown, Off: "state", OffPress: "off"},
+		{Kind: "change", Add: "new.change", From: "item", Shown: itemShown, Off: "state", OffPress: "off"},
+		{Kind: "material", Add: "new.material", From: "item", Pictures: []string{"sprite"}, Texts: []string{"name"}, Shown: []string{"look", "remove"}}},
+	ModSpellsScope: {{Kind: "spell", Pictures: []string{"icon", "cast", "burst"}, Carried: []string{"cast_row", "burst_row", "imported"}, Shown: []string{"icon.look", "othergame"}},
+		{Kind: "global"}},
+	ModTownsScope: {{Kind: "town", Shown: []string{"game", "off", "reset"}, Off: "on", OffPress: "off", OnPress: "on"}},
+	ModBodiesScope: {{Kind: "body", Add: "newbody", From: "picture", Key: "name", Pictures: []string{"picture", "picturelight"},
+		Carried: []string{"moveticks", "attackticks", "idleticks"}, Shown: []string{"state", "remove"}}},
+	ModCompanionsScope: {{Kind: "join", Add: "newjoin", Shown: []string{"building", "state", "remove"}}},
+	ModSettingsScope:   {{Kind: "setting", Add: "newsetting", Texts: []string{"label"}, Shown: []string{"remove"}}},
+	ModSpeakersScope:   {{Kind: "speaker", Add: "newspeaker", From: "file", Pictures: []string{"file", "picture"}, Shown: []string{"remove"}}},
+	ModGlobalsScope:    {{Kind: "global", Add: GlobalNewKey, Key: "name", Shown: []string{"id", "users", "remove"}}},
 }
 
 // FilesFilterKey is the files page's filter field, which narrows the
@@ -344,7 +389,7 @@ func modPageCommands() []editorCommand {
 			func(e *MapEditor, raw json.RawMessage) (modPageWrite, error) { return e.decodeWritePage(p, raw) },
 			(*MapEditor).commandWritePage))
 	}
-	return out
+	return append(out, importModRowsCommand())
 }
 
 // readModPage is read_<page> of p; a filter given is set first through the
@@ -406,11 +451,13 @@ func (e *MapEditor) readModPage(p ModRowPage, raw json.RawMessage) (any, error) 
 	return out, nil
 }
 
-// modPageWrite is a write of the page of scope.
+// modPageWrite is a write of the page of scope; retry is what a refusal
+// over a held file says to do ("" for write_<page>'s words).
 type modPageWrite struct {
 	scope, name string
 	rows        []ModPageRow
 	confirmed   bool
+	retry       string
 }
 
 // decodeWritePage checks rows against the page as the read gives it: a row
@@ -488,7 +535,7 @@ func (e *MapEditor) decodeWritePage(p ModRowPage, raw json.RawMessage) (modPageW
 			}
 		}
 	}
-	return modPageWrite{scope, name, a.Rows, a.Confirmed}, nil
+	return modPageWrite{scope: scope, name: name, rows: a.Rows, confirmed: a.Confirmed}, nil
 }
 
 // commandWritePage writes the rows through the host's page write as one
@@ -507,7 +554,8 @@ func (e *MapEditor) commandWritePage(a modPageWrite) (editorChange, error) {
 	var ask *WorkspaceConfirmation
 	if errors.As(err, &ask) {
 		e.askModQuestion(ask, "")
-		return editorChange{}, fmt.Errorf("%s: write_%s changed nothing; call it again with the same rows and confirmed true to replace", e.mcpDisplay(ask.Message), a.name)
+		retry := cmp.Or(a.retry, "write_"+a.name+" changed nothing; call it again with the same rows and confirmed true to replace")
+		return editorChange{}, fmt.Errorf("%s: %s", e.mcpDisplay(ask.Message), retry)
 	}
 	if err != nil {
 		return editorChange{}, err

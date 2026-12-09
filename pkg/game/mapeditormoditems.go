@@ -154,6 +154,10 @@ func (s *mapInspectionEdits) itemChoice(key, label, help, current string, items 
 	for j, w := range own {
 		v := int64(len(items) + 1 + j)
 		f.Choices = append(f.Choices, x.textChoice(v, itemPlaceName(w.Name, w.Key)))
+		if f.ChoiceRows == nil {
+			f.ChoiceRows = map[int64]string{}
+		}
+		f.ChoiceRows[v] = "weapon." + w.Key
 		if w.Key == current {
 			f.Value = v
 		}
@@ -364,6 +368,14 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 			num(k+"weight", "editor.items.weight", "editor.items.weight.help", r.Weight),
 			num(k+"price", "editor.items.price", "editor.items.price.help", r.Price))
 		fields = append(fields, sprite(k, r.Sprite, codeOf(r.StandIn))...)
+		var kept []string
+		if r.Layer != "" {
+			kept = append(kept, "layer")
+		}
+		if r.Figure != "" {
+			kept = append(kept, "figure")
+		}
+		fields = append(fields, x.keptLines(k, kept...)...)
 		fields = append(fields, switchRow(k, rowOff(items, r.Key))...)
 		group(fmt.Sprintf(x.word("editor.items.armour"), itemPlaceName(r.Name, r.Key)), append(fields, remove(k))...)
 	}
@@ -404,6 +416,9 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 			f := workspaceText(k+n.field, x.word(itemNumberWords[n.field]), value)
 			f.Meaning = x.word(itemNumberWords[n.field]+".help") + " " + x.word("editor.items.unchanged")
 			fields = append(fields, f)
+		}
+		if c.Off != nil && !*c.Off {
+			fields = append(fields, x.keptLines(k, "off = false")...)
 		}
 		fields = append(fields, switchRow(k, c.Off != nil && *c.Off)...)
 		name := c.Item

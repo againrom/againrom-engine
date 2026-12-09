@@ -134,7 +134,7 @@ func (s *mapInspectionEdits) companionsFields() []ui.InspectionField {
 		key := "join." + strconv.Itoa(i) + "."
 		start := len(out)
 		if j.Off {
-			out = append(out, x.pageLine(key+"state", "", x.word("editor.companions.isoff")))
+			out = append(out, x.pageLine(key+"off", "", x.word("editor.companions.isoff")))
 		} else {
 			talks := []int(nil)
 			if c != nil {

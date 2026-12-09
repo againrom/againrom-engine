@@ -327,8 +327,15 @@ type pageImport struct {
 	edit  func(w *editorWorkspaceState, rels []string) error
 }
 
-// importFiles is im in the draft step k.
+// importFiles is im in the draft step k; files the step put already with
+// the same bytes ask nothing.
 func (k kindFiles) importFiles(im pageImport) error {
+	again := k.before != nil && len(im.files) > 0 && !slices.ContainsFunc(im.files, func(f modDraftFile) bool {
+		held, ok := k.s.heldModFile(f.rel)
+		now, put := k.w.Project.Files[held]
+		return !ok || !put || !bytes.Equal(now, f.data) || bytes.Equal(k.before[held], f.data)
+	})
+	im.own = im.own || again
 	_, _, err := k.s.importModFiles(k.w, im, k.replace, nil)
 	return err
 }

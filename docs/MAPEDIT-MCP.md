@@ -280,15 +280,43 @@ empty text and inherits.
 | `import_mod_asset` | `kind`, `path`, or `confirmed` alone | W's import of a file of the computer into the mod's assets, through the package scope's import key: `assets/KIND/NAME`, NAME the file's name in lower case, `kind` one of `items`, `bodies`, `speakers`, `towns`, `spells`; one undo step, written by the save. A file the kind's reader refuses is refused in its words. A file the mod holds under that name asks `import-replace` in `asks` and nothing changes; `confirmed` true answers it and is refused with no question pending. The result's `imported` is W's note naming the file. |
 | `move_old_files` | `{}` | W's Move old paths button: the files the mod's rows name on old paths are copied to their places, the rows rewritten and the old files removed in the mod's folder at once; the undo history ends there. Refused over unsaved changes, in W's words. The result's `moved` is W's note. |
 
-Not built: `resize_map` (`width`, `height`, `anchor`, `drop`) and `import_mod_rows` (`from_mod`, `page`,
-`keys`, `rename`). The editor has no map size command to call: a resize rewrites the map's grids, every
-placed record, the script's cells and areas in both games' formats, a builder of its own. A page row of
-another mod is not one write of its page: an added row takes a key the page makes and a picture the page
-imports from a file of the computer. A call of either is `Unknown tool`.
+`import_mod_rows` takes `from_mod` (another mod's folder), `page` (`items`, `spells`, `towns`, `bodies`,
+`companions`, `settings`, `speakers`, `globals`), `keys` (row keys of that page in `from_mod`, as
+`read_<page>` lists them there) and optional `rename` (an object, row key of `from_mod` to key here),
+`replace` and `dry`. The other mod is read as `diff_mods` reads it; each row becomes one row of the page's
+whole write, as `write_<page>` writes it, so the call is one edit and one Undo step. A new row is made by the
+page's add field (the armour's stand-in, the weapon's base, the body's or speaker's picture), which makes its
+key here, then its fields are set in the page's order; a row every mod's page shows (`spell.NAME`,
+`global.all`, `town.ID`) is written over the open mod's row of that key. A choice is written by its label;
+a choice naming another row of the page (a material's weapon) names that row's copy when `keys` holds it,
+else the open mod's row of the key `rename` gives or of the same key. A picture comes from `from_mod`'s
+folder through the page's import (a packed `from_mod` with a picture is refused); a text comes in every
+language through the row's text fields, under a key the page makes. `rename` gives a copied global or body
+its name here, puts a copied row every mod shows over another row, or points a choice at a row of the open
+mod. A row arrives as the game reads it: the lines the page shows but does not offer are copied
+(`cast_row`, `burst_row` and `imported` of a spell, `moveticks`, `attackticks` and `idleticks` of a body
+whose frames differ), and a row that is off (an armour, weapon or change showing `state`, a town showing
+`on`) arrives off; a town here that is off is switched on before a copied town that is on is written. A
+picture one write names twice is imported once. The result's `rows` maps each key of `from_mod` to its key here; `files` (`row`, `field`, `file`),
+`texts` and `renames` list what came. `dry: true` answers the same lists with `rows` as the planned writes
+(`from`, `key`, `add`, `value`, `fields`) and changes nothing. Every refusal is
+`import_mod_rows changed nothing: <reason>` and changes nothing: a row the page refuses in its words (a
+global name the mod holds), a row naming a row neither copied nor held (named), a held picture (the
+import's question, then `call it again with the same arguments and replace true to replace`), a kind not
+copied (terrain grounds, characters, screens, town offers, a body for a weapon, files), and a row showing
+any other line or action, as `row "<key>" shows <field> (<value>), which the <page> page cannot write`:
+a body, join or speaker that is `off`, a speaker's `bound`, and `kept`, the keys of the row's file no page
+writes (a spell's `rays`, `effect`, `self_cast` and the other formula keys, an armour's `layer` or
+`figure`, a body's `selection`, a town's `description`, `hooks`, `offers`, `missions` or `cite`). `dry`
+refuses the same.
+
+Not built: `resize_map` (`width`, `height`, `anchor`, `drop`). The editor has no map size command to
+call: a resize rewrites the map's grids, every placed record, the script's cells and areas in both games'
+formats, a builder of its own. A call is `Unknown tool`.
 
 The window commands (`new_mod`, `add_map_to_mod`, `place_mission`, `press`,
 `set_popup_field`, `mod_page`, `set_mod_field`, `write_mission`, `move_mission`, `remove_mission`,
-`link_missions`, `add_maps_from_folder`, `copy_mod_maps`, `renumber`, `write_handout`, `write_town_offer`, `publish_mod`, `import_mod_asset`,
+`link_missions`, `add_maps_from_folder`, `copy_mod_maps`, `import_mod_rows`, `renumber`, `write_handout`, `write_town_offer`, `publish_mod`, `import_mod_asset`,
 `move_old_files` and the `write_<page>` tools) need no open map, run while a popup field holds
 the keyboard, and answer the window's state: `fields`, `buttons`, `note`, `mod`,
 `mod_page`, `mod_pages`, `missions`, `popup`, `dropdown`, `prompt_open` and

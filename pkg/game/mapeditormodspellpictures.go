@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"image/png"
 	"path"
+	"slices"
+	"strconv"
 	"strings"
 
 	"againrom/pkg/data"
@@ -40,6 +42,46 @@ func setSpellPicture(r *mod.SpellRow, field string, p mod.SpellPicture) {
 	if len(r.Pictures()) == 0 {
 		r.Imported = mod.SpellBool{}
 	}
+}
+
+// spellSheetText is sheet row s as its file keys, "" for none.
+func spellSheetText(s *mod.SpellSheet) string {
+	if s == nil {
+		return ""
+	}
+	var parts []string
+	for i, v := range s.Ints() {
+		if v.Set {
+			parts = append(parts, fmt.Sprintf("%s = %d", mod.SpellSheetKeys()[i], v.Val))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// spellSheetOf is the sheet row text (spellSheetText) states, nil for "".
+func spellSheetOf(field, text string) (*mod.SpellSheet, error) {
+	if text == "" {
+		return nil, nil
+	}
+	vals, given := make([]int32, 6), make([]bool, 6)
+	for _, part := range strings.Split(text, ",") {
+		k, v, ok := strings.Cut(part, "=")
+		i := slices.Index(mod.SpellSheetKeys(), strings.TrimSpace(k))
+		n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 32)
+		if !ok || i < 0 || err != nil {
+			return nil, wordErr("editor.err.spell.number", field, text)
+		}
+		vals[i], given[i] = int32(n), true
+	}
+	s := mod.NewSpellSheet(vals...)
+	for i, v := range s.Ints() {
+		if !given[i] {
+			*v = mod.SpellInt{}
+		} else if !v.Set {
+			return nil, wordErr("editor.err.spell.number", field, text)
+		}
+	}
+	return s, nil
 }
 
 // importSpellPicture copies the host file source into the open mod under
