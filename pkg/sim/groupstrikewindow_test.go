@@ -10,7 +10,7 @@ func strikeFixture(t *testing.T) *World {
 	t.Helper()
 	ents := []Entity{engFighterOne(leashHero, SelfSlot, 5, 5)}
 	m := engFighterOne(2, leashSlot, 20, 20)
-	m.Group, m.ScanRange, m.HP, m.MaxHP = 1, leashSight, 400, 400
+	m.Group, m.ScanRange, m.HP, m.MaxHP, m.Speed = 1, leashSight, 400, 400, leashSpeed
 	other := engFighterOne(3, leashSlot, 30, 30)
 	other.Group = 2
 	ents = append(ents, m, other)
@@ -37,6 +37,9 @@ func strikeLeashed(t *testing.T, w *World, standoff int32) {
 		leashMove(t, w, leashHero, m.X+3, m.Y)
 		leashRun(w, 1)
 	}
+	// A member on its route end keeps chasing a hero set beyond sight until the
+	// group decides, so the fixture ends the chase the way the decision does.
+	w.releaseAttack(indexOfEntity(w.entities, 2))
 	m := leashAt(w, 2)
 	leashMove(t, w, leashHero, min(m.X+standoff, engBounds.Width-1), m.Y)
 	leashRun(w, 1)

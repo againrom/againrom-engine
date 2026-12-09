@@ -13,7 +13,7 @@ func missionStartWorld(t *testing.T, cells []cell, terrain ...Terrain) *World {
 	ents := []Entity{engFighterOne(leashHero, SelfSlot, 5, 5)}
 	for k, c := range cells {
 		m := engFighterOne(EntityID(2+k), leashSlot, c.x, c.y)
-		m.Group, m.ScanRange, m.HP, m.MaxHP = 1, leashSight, 400, 400
+		m.Group, m.ScanRange, m.HP, m.MaxHP, m.Speed = 1, leashSight, 400, 400, leashSpeed
 		ents = append(ents, m)
 	}
 	other := engFighterOne(EntityID(2+len(cells)), leashSlot, 30, 30)

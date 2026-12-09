@@ -141,7 +141,7 @@ func strikeStart(t *testing.T) (*World, int32) {
 	return w, int32(strikeGuard(t, w).AI[0x2d])
 }
 
-// strikePursuit leads the member after the hero for three group ticks with
+// strikePursuit leads the member after the hero for five group ticks with
 // the hero three cells ahead, beyond reach and inside the circle, then
 // carries the hero beyond the leash. It returns on the group tick the leash
 // ended the pursuit: the member's last tick in pursuit of a target beyond
@@ -149,7 +149,7 @@ func strikeStart(t *testing.T) (*World, int32) {
 func strikePursuit(t *testing.T) (*World, int32) {
 	t.Helper()
 	w, r := strikeStart(t)
-	for n := range 3 {
+	for n := range 5 {
 		m := leashAt(w, 2)
 		leashMove(t, w, leashHero, m.X+3, m.Y)
 		leashRun(w, 1)
@@ -162,6 +162,10 @@ func strikePursuit(t *testing.T) (*World, int32) {
 	if x-m.X <= r {
 		t.Fatalf("fixture: the hero cannot stand beyond the leash %d", r)
 	}
+	// A member on its route end keeps chasing a hero set beyond the leash until
+	// the group decides, and a group out of the hero's cover decides nothing,
+	// so the fixture ends the chase the way the decision does.
+	w.releaseAttack(indexOfEntity(w.entities, 2))
 	leashMove(t, w, leashHero, x, m.Y)
 	leashRun(w, 1)
 	if v, ok := engVictim(w, 2); ok {

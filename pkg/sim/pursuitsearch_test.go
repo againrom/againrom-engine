@@ -201,6 +201,31 @@ func TestAPursuitSearchesInFullThenRebuildsTheRouteEnd(t *testing.T) {
 	if r := w.Route(1); len(r) > 1 || len(r) == 1 && r[0] != [2]int32{8, 10} {
 		t.Errorf("the rebuilt route is %v, want the route end (8,10) alone", r)
 	}
+	// The rebuild stores the victim's present cell as the aim, as a full
+	// search does (AI-1250, AI-1251): a victim that moved before the rebuild
+	// is the aim, and the route end stays where the last full search left it.
+	w = pursuitLine(t, 8)
+	cmds = []Command{cbOrder(1, 2)}
+	moved := false
+	for k := 0; k < 12; k++ {
+		Step(w, cmds)
+		cmds = nil
+		p := cbAt(t, w, 1).Pursuit
+		if !moved && p.Held && p.Count == 5 {
+			if !w.takeOffMap(1) || !w.placeAt(1, 8, 12) {
+				t.Fatal("fixture: the victim cannot move to (8,12)")
+			}
+			moved = true
+			continue
+		}
+		if moved && p.Count == 1 {
+			if p.AimX != 8 || p.AimY != 12 || p.EndX != 8 || p.EndY != 10 {
+				t.Fatalf("after the rebuild the aim is (%d,%d) and the route end (%d,%d), want the victim's (8,12) and the old end (8,10)", p.AimX, p.AimY, p.EndX, p.EndY)
+			}
+			return
+		}
+	}
+	t.Fatalf("the pursuit did not rebuild after the victim moved (moved %v)", moved)
 }
 
 // A victim behind a band of four impassable rings: from Chebyshev 7 the first

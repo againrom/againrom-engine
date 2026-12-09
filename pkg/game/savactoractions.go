@@ -428,7 +428,11 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 			pointCasts = append(pointCasts, sim.OriginalPointCast{Entity: b.EntityID, Spell: uint16(id),
 				X: int32(value("U60")), Y: int32(value("U61")), Countdown: uint8(value("U6C"))})
 		}
-		if action == 0 || action == 1 || action == 2 || action == 3 {
+		// A move order (state 1, order+8 1) carries the key of the last victim in
+		// its order+0c, and the saved step goes on as saved: no attack is
+		// restored from it (AI-1252, SAV-1638).
+		movesOnly := binary.LittleEndian.Uint32(stateRaw) == 1 && order[8] == 1
+		if !movesOnly && (action == 0 || action == 1 || action == 2 || action == 3) {
 			a.Target, a.HasTarget = keys.Resolve(value("U5C"))
 			if body, ok := bodyKeys[value("U5C")]; ok && !a.HasTarget && (phase == 5 || phase == 7) {
 				// A late corpse has no action record; its order stays on the body.

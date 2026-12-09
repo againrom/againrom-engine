@@ -147,6 +147,15 @@ func (w *World) ImportOriginalGroups(groups []SavedGroup, orders []SavedActorOrd
 		w.savedGroups = prior
 		return err
 	}
+	// An actor saved on a move order carries it on from the first sub-tick,
+	// not from the next group pass (AI-1252).
+	for k := range w.savedGroups.Orders {
+		o := &w.savedGroups.Orders[k]
+		if i := indexOfEntity(w.entities, o.Entity); i >= 0 && o.State == 1 && o.Raw[8] == 1 && o.RepairStage == 0 &&
+			w.entities[i].Alive() && !w.entities[i].OffMap {
+			w.savedMove(i, o)
+		}
+	}
 	return nil
 }
 

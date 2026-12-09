@@ -127,8 +127,10 @@ func TestSecondGuardThatCannotReachItsTargetStepsAwayAndAttacksAgain(t *testing.
 			again := k
 			for ; again < len(passes) && passes[again].stamp == s; again++ {
 			}
-			if again+1 >= len(passes) || passes[again].stamp < s+c.window || !passes[again+1].window {
-				t.Fatalf("the attack after the window did not fail and stamp again: %v", passes[k:min(again+2, len(passes))])
+			// The member on its route end matches in one pass and searches in
+			// full on the next, so the new window opens one pass later at most.
+			if again+2 >= len(passes) || passes[again].stamp < s+c.window || !passes[again+1].window && !passes[again+2].window {
+				t.Fatalf("the attack after the window did not fail and stamp again: %v", passes[k:min(again+3, len(passes))])
 			}
 			for j := open + 2; !c.blow && j < k; j++ {
 				if passes[j].at != passes[open+1].at {

@@ -81,3 +81,63 @@ func TestProjectSavedActorActionsKeepsLoadedOrderOfADroppedTargetUntilTheFirstTi
 		t.Fatalf("order fields outlived the first tick: target %d phase %d countdown %d credit %d", target, phase, countdown, credit)
 	}
 }
+
+// A hero saved on a move order carries the key of his last victim in order+0c
+// and in the action's target word; LOAD keeps the move and restores no attack
+// from that key, while the same record under another order restores it
+// (AI-1252, SAV-1638).
+func TestImportSavedActorActionsRestoresNoAttackForAMoveOrder(t *testing.T) {
+	for _, c := range []struct {
+		name       string
+		state, ord uint8
+		attack     bool
+	}{{"move order", 1, 1, false}, {"engage order", 1, 0, true}} {
+		t.Run(c.name, func(t *testing.T) {
+			hero := sim.Entity{ID: 1, X: 4, Y: 4, HP: 40, MaxHP: 40}
+			goblin := sim.Entity{ID: 2, X: 6, Y: 4, HP: 40, MaxHP: 40}
+			w, err := sim.NewWorld(1, sim.Bounds{Width: 8, Height: 8}, sim.ModeCanonical, nil, []sim.Entity{hero, goblin})
+			if err != nil {
+				t.Fatal(err)
+			}
+			order := make([]byte, 148)
+			order[8], order[9], order[10], order[11] = c.ord, 3, 7, 7
+			binary.LittleEndian.PutUint32(order[0x0c:], 22)
+			record := func(identity, target uint32) sav.DocumentRecordData {
+				return sav.DocumentRecordData{Class: "Human",
+					Values: []sav.DocumentValueData{{Name: "Identity", Value: identity}, {Name: "Stage", Value: 0},
+						{Name: "U5C", Value: target}, {Name: "U6C", Value: 0}, {Name: "U40", Value: 0}, {Name: "U48", Value: 0}, {Name: "U136", Value: 0}},
+					Raw: []sav.DocumentRawData{
+						{Name: "U54", Bytes: []byte{1, 0, 0, 0}},
+						{Name: "U58", Bytes: []byte{0, 0, 0, 0}},
+						{Name: "U50", Bytes: []byte{c.state, 0, 0, 0}},
+						{Name: "U158", Bytes: order},
+					},
+				}
+			}
+			state := &SnapshotSAVDocument{
+				Document: &sav.DocumentData{Objects: []sav.DocumentRecordData{record(11, 22), record(22, 0)}},
+				Actors:   []SnapshotSAVActor{{EntityID: 1, ObjectIndex: 1}, {EntityID: 2, ObjectIndex: 2}},
+			}
+			if err := importSavedActorActions(&Mission{World: w}, state); err != nil {
+				t.Fatal(err)
+			}
+			for _, e := range w.Entities() {
+				if e.ID == 1 && e.HasAttackTarget != c.attack {
+					t.Fatalf("%s: the hero holds an attack on actor %d: %v, want %v", c.name, e.AttackTarget, e.HasAttackTarget, c.attack)
+				}
+			}
+			// The registry import puts the saved move in force at once, before
+			// the first group tick.
+			saved := sim.SavedActorOrder{Entity: 1, State: 1}
+			copy(saved.Raw[:], order)
+			if err := w.ImportOriginalGroups(nil, []sim.SavedActorOrder{saved}); err != nil {
+				t.Fatal(err)
+			}
+			for _, e := range w.Entities() {
+				if moving := e.ID == 1 && e.HasTarget && e.TargetX == 7 && e.TargetY == 7; e.ID == 1 && moving != !c.attack {
+					t.Fatalf("%s: the hero walks to (%d,%d)/%v, want a walk to (7,7): %v", c.name, e.TargetX, e.TargetY, e.HasTarget, !c.attack)
+				}
+			}
+		})
+	}
+}

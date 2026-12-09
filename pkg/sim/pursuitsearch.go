@@ -4,7 +4,7 @@ package sim
 // its last full search or rebuild was for (`mover+0x7c`), the static count
 // that search left (`mover+0x8a`), the passes counted since (`mover+0x09`),
 // the route end (`mover+0x76`) and the victim's cell at the last full search
-// (`mover+0x8c`). The static list itself is the world's stored route
+// or rebuild (`mover+0x8c`). The static list itself is the world's stored route
 // (AI-413, AI-415, AI-417).
 //
 // Held false is the one inactive shape and it is all zero, which is also what
@@ -35,8 +35,10 @@ type pursuitEntry struct {
 // one re-search: in full toward the victim's cell while the last count is above
 // five, else the route end alone, and an empty list cancels (AI-415, AI-373).
 // A full search that misses the victim's cell stamps (stampMissedApproach).
-// Standing on the route end with the victim where the last full search found
-// it forgets the victim (AI-415). The near search aims at the route end, the
+// Every full search and every rebuild stores the victim's present cell as the
+// aim, so a unit standing on its route end after a rebuild matches in the same
+// pass (AI-1250, AI-1251). Standing on the route end with the victim where the
+// last rebuild or full search found it forgets the victim (AI-415). The near search aims at the route end, the
 // head or the configured lookup node. An empty search aimed at the end cancels
 // (AI-373, MOVE-100). A listed step survives a turn until its age expires (AI-885).
 func (w *World) pursue(s *routeScratch, i int, entry pursuitEntry, heldFirstCall bool) {
@@ -65,10 +67,10 @@ func (w *World) pursue(s *routeScratch, i int, entry pursuitEntry, heldFirstCall
 				end := route[len(route)-1]
 				p.EndX, p.EndY = end.x, end.y
 			}
-			p.AimX, p.AimY = victim.x, victim.y
 		} else {
 			w.routes[i] = []cell{{x: p.EndX, y: p.EndY}}
 		}
+		p.AimX, p.AimY = victim.x, victim.y
 		p.Count = uint16(len(w.routes[i]))
 		if len(w.routes[i]) == 0 {
 			w.cancelPursuit(s, i)

@@ -13,6 +13,10 @@ const (
 	leashSight = 14
 	// leashBase is the stored base radius +0x38 the fixtures give.
 	leashBase uint8 = 6
+	// leashSpeed is a member's rate: a pursuer that holds its victim closes
+	// a cell in about eleven sub-ticks, so a hero set beyond the leash is
+	// still beyond it at the next group tick.
+	leashSpeed = 24
 )
 
 // leashWorld is a second-game LOAD as an original file leaves it: the hero
@@ -28,7 +32,7 @@ func leashWorld(t *testing.T, hero cell, cells []cell, ai func(*SavedGroup)) *Wo
 	for k, c := range cells {
 		id := EntityID(2 + k)
 		m := engFighter(id, leashSlot, c.x, c.y)
-		m.Group, m.ScanRange, m.HP, m.MaxHP = 1, leashSight, 400, 400
+		m.Group, m.ScanRange, m.HP, m.MaxHP, m.Speed = 1, leashSight, 400, 400, leashSpeed
 		ents = append(ents, m)
 		guard.Members = append(guard.Members, SavedGroupMember{Archive: uint16(2 + k), Entity: id, Bound: true})
 	}
