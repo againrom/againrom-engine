@@ -108,7 +108,7 @@ var almReferences = nameTable{
 	"scriptform.go/(*Editor).SetScriptVariables": {"alm.ScriptRecordTypeID", "alm.ScriptRecordVariables"},
 	"scriptform.go/scriptFormsOf":                {"alm.Script"},
 	"scriptform.go/(scriptForms).extended":       {"alm.ScriptTrigger"},
-	"scriptform.go/(*Editor).ExtendScript":       {"alm.FrameScriptRecord", "alm.ScriptRecord"},
+	"scriptform.go/(*Editor).ExtendScript":       {"alm.FrameScriptRecord", "alm.ScriptLabelText", "alm.ScriptRecord"},
 	"scriptform.go/(*Editor).FoldScript":         {"alm.DecodeScriptRecord", "alm.Script", "alm.ScriptLabelText", "alm.ScriptRecordTypeID"},
 	"scriptform.go/ExtendedOnly":                 {"alm.Script"},
 	"scriptform.go/extendedNodes":                {"alm.Script"},

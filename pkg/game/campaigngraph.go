@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"againrom/pkg/formats/alm"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
@@ -632,7 +631,7 @@ func (x *MapInspector) films() *CutsceneBank {
 func (x *MapInspector) graphMission(n int) (title, source string) {
 	for _, e := range x.Maps {
 		if number, ok := missionNumber(e); ok && number == n {
-			e.Name = alm.MapNameText.Decode([]byte(e.Name))
+			e.Name = x.listedMapName(e.Name)
 			return x.mapTitle(e), ui.MapSourceKey(ui.SourceScenario, e.Source)
 		}
 	}

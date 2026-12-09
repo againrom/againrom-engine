@@ -126,7 +126,7 @@ func (e *Editor) setRecordTrigger(i int, rec []byte, t alm.ScriptTrigger) error 
 		return err
 	}
 	t.Name = old.Name
-	next, err := alm.EncodeScriptRecordTrigger(i, t, alm.ScriptLabelText)
+	next, err := alm.EncodeScriptRecordTrigger(i, t, e.TextField(alm.ScriptLabelText))
 	if err != nil || bytes.Equal(next, rec) {
 		return err
 	}
@@ -334,7 +334,7 @@ func (e *Editor) ExtendScript() error {
 		}
 		r.Triggers = append(r.Triggers, x)
 	}
-	framed, err := alm.FrameScriptRecord(r)
+	framed, err := alm.FrameScriptRecord(r, e.TextField(alm.ScriptLabelText))
 	if err != nil {
 		return err
 	}

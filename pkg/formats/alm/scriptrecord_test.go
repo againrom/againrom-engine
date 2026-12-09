@@ -36,7 +36,7 @@ func sameRecordTriggers(a, b []alm.ScriptTrigger) bool {
 
 func encodeRecord(t *testing.T, r alm.ScriptRecord) []byte {
 	t.Helper()
-	b, err := alm.EncodeScriptRecord(r)
+	b, err := alm.EncodeScriptRecord(r, alm.ScriptLabelText)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestScriptRecordRefusesWhatTheMachineCannotHold(t *testing.T) {
 		r := recordFixture()
 		edit(&r)
 		var re *alm.ScriptRecordError
-		if _, err := alm.EncodeScriptRecord(r); !errors.As(err, &re) {
+		if _, err := alm.EncodeScriptRecord(r, alm.ScriptLabelText); !errors.As(err, &re) {
 			t.Fatalf("encoder accepted %+v: %v", r, err)
 		}
 	}

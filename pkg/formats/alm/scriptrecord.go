@@ -168,7 +168,8 @@ func checkRecordTrigger(i int, t ScriptTrigger) error {
 // EncodeScriptRecord is the one encoder of the record's payload. It refuses,
 // with a *ScriptRecordError, everything DecodeScriptRecord refuses, so what it
 // writes decodes back to r. A name the 64-byte field cannot hold is an error.
-func EncodeScriptRecord(r ScriptRecord) ([]byte, error) {
+// Names are written through label, the map's own text field.
+func EncodeScriptRecord(r ScriptRecord, label TextField) ([]byte, error) {
 	limits := scriptprofile.Extended
 	if r.Variables < 0 || r.Variables > limits.Variables {
 		return nil, recordRefusal(-1, -1, "variables", int64(limits.Variables), int64(r.Variables))
@@ -182,7 +183,7 @@ func EncodeScriptRecord(r ScriptRecord) ([]byte, error) {
 	le.PutUint32(out[4:], uint32(r.Variables))
 	le.PutUint32(out[8:], uint32(len(r.Triggers)))
 	for i, t := range r.Triggers {
-		b, err := EncodeScriptRecordTrigger(i, t, ScriptLabelText)
+		b, err := EncodeScriptRecordTrigger(i, t, label)
 		if err != nil {
 			return nil, err
 		}
@@ -288,7 +289,7 @@ func AppendScriptRecord(stream []byte, r ScriptRecord, formats ...Format) ([]byt
 	if m.HasScriptRecord() {
 		return nil, recordRefusal(-1, -1, "records", 1, 2)
 	}
-	framed, err := FrameScriptRecord(r)
+	framed, err := FrameScriptRecord(r, ScriptLabelText.In(m.text))
 	if err != nil {
 		return nil, err
 	}
@@ -313,8 +314,8 @@ func appendRecord(stream []byte, m *Map, framed []byte) []byte {
 // FrameScriptRecord is r as one record of the stream: its 20-byte record
 // header, then the payload EncodeScriptRecord writes. A writer that adds the
 // record after a stream's last one raises the file header's record count.
-func FrameScriptRecord(r ScriptRecord) ([]byte, error) {
-	payload, err := EncodeScriptRecord(r)
+func FrameScriptRecord(r ScriptRecord, label TextField) ([]byte, error) {
+	payload, err := EncodeScriptRecord(r, label)
 	if err != nil {
 		return nil, err
 	}
