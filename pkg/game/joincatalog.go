@@ -176,27 +176,30 @@ func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) boo
 	return true
 }
 
-// rejoinWaiting gives each member of the party whose record waits that
-// record, and ends it: he played a mission away from the party, which waited
-// as it stood, and comes back as he ended it, in his own place. A companion
-// keyed in fallen leaves it (as withoutFallenBodies).
+// rejoinWaiting is waitingParty on the live party, ending each record taken.
 func (s *CampaignSession) rejoinWaiting(in townInstall, fallen ...string) {
 	if s == nil || s.Town == nil {
 		return
 	}
-	n := len(s.Carried)
-	s.Carried = slices.DeleteFunc(s.Carried, func(p mapload.PartyMember) bool {
+	var back bool
+	s.Carried, back = waitingParty(s.Carried, fallen, s.Town.takeWaiting)
+	s.settleCompanionArrival(in, back)
+}
+
+// waitingParty is party less the fallen (not the starting hero), each member
+// under his waiting record; the next link and the return home share it.
+func waitingParty(party []mapload.PartyMember, fallen []string, record func(key string) (mapload.PartyMember, bool)) (out []mapload.PartyMember, changed bool) {
+	n := len(party)
+	out = slices.DeleteFunc(party, func(p mapload.PartyMember) bool {
 		return !p.StartingHero && slices.Contains(fallen, registryKey(p))
 	})
-	back := len(s.Carried) != n
-	for i, p := range s.Carried {
-		record, ok := s.Town.takeWaiting(registryKey(p))
-		if !ok {
-			continue
+	changed = len(out) != n
+	for i, p := range out {
+		if r, ok := record(registryKey(p)); ok {
+			out[i], changed = rejoined(r, p), true
 		}
-		s.Carried[i], back = rejoined(record, p), true
 	}
-	s.settleCompanionArrival(in, back)
+	return out, changed
 }
 
 // rejoined is record in party member p's place.

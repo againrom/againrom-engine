@@ -851,14 +851,7 @@ func (f *FrontEnd) waitingRegistry(stash []byte, won *guestMission, fallen []str
 	if won != nil {
 		records = won.over(records)
 	}
-	ref = slices.DeleteFunc(draft.Carried, func(p mapload.PartyMember) bool {
-		return !p.StartingHero && slices.Contains(fallen, registryKey(p))
-	})
-	for i, p := range ref {
-		if r, ok := records.waitingRecord(registryKey(p)); ok {
-			ref[i] = rejoined(r, p)
-		}
-	}
+	ref, _ = waitingParty(draft.Carried, fallen, records.waitingRecord)
 	for _, r := range records.waiting() {
 		key := registryKey(r)
 		if !slices.ContainsFunc(ref, func(p mapload.PartyMember) bool { return registryKey(p) == key }) {
