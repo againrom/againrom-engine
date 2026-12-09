@@ -20,7 +20,17 @@ const (
 	// slider, 0..126 (TERR-246). It is the dialog's limit, not the format's:
 	// MaxHeight is the range the height tool and the maps hold.
 	NewMapMaxAltitude = 126
+
+	// MinSide and MaxSide bound the sides of a map the game builds terrain
+	// for: its planes have a row stride of 256 (TERR-PASS-049), and
+	// mapload.OriginalTerrainPlanes refuses a side outside them.
+	MinSide = 8
+	MaxSide = 256
 )
+
+// DataSize is the file header's data size word the writer computes for a
+// map of w x h cells (ALM-WRITER-099); the loader does not read it.
+func DataSize(w, h int) uint32 { return uint32(4*w*h + 72) }
 
 // NewMapSpec chooses the size and the fills of a new map. The zero value is
 // not valid; DefaultNewMap returns the defaults.
@@ -162,7 +172,7 @@ func NewMap(spec NewMapSpec) (*Document, error) {
 	out := make([]byte, FileHeaderSize)
 	le.PutUint32(out[FileMagicAt:], fileMagic)
 	le.PutUint32(out[FileHeaderLength:], fileHdrLen)
-	le.PutUint32(out[FileDataSize:], uint32(4*cells+72))
+	le.PutUint32(out[FileDataSize:], DataSize(spec.Width, spec.Height))
 	le.PutUint32(out[FileRecordCount:], uint32(len(form.records)))
 	le.PutUint32(out[FileFormatVersion:], form.version)
 	for _, id := range form.records {

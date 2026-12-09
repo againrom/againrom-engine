@@ -411,4 +411,13 @@ const (
 	// SecondMetaLevel is the type-0 dword read into Word74, the map level
 	// (R2-ENGINE-1842, Medium).
 	SecondMetaLevel = 0x88
+
+	// SecondTypeMusic is the id of the music area record: a head of
+	// SecondMusicHead bytes, then the areas the type-0 word
+	// SecondMetaMusicCount counts, SecondMusicSize bytes each, whose first
+	// two words are x and y in tiles (R2-ASSET-084).
+	SecondTypeMusic      = TypeIDCount + 2
+	SecondMusicHead      = rom2Type12Head
+	SecondMusicSize      = rom2Type12Elem
+	SecondMetaMusicCount = rom2CountsAt + 16
 )

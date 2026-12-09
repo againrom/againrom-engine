@@ -64,6 +64,13 @@ func init() {
 		},
 		KindEnchantment: enchantmentSection(secondEnchantmentFields),
 		KindShopStock:   shopStockSection(),
+		// The areas after the head; the head stands at 0,0 with radius 0
+		// (R2-ASSET-084) and is no area of a cell.
+		KindMusicArea: {name: "music area", typeID: alm.SecondTypeMusic, count: alm.SecondMetaMusicCount, x: 0, y: 4, cellShift: 8,
+			layout: musicLayout,
+			length: func(_ *Editor, b []byte) int { return fixedLength(b, alm.SecondMusicSize) },
+			fields: func(*Editor, []byte) []Field { return nil },
+		},
 		// The roster row has the first game's layout; its words are read in
 		// secondPlayerBaseFields.
 		KindPlayer: {name: "player", typeID: alm.TypeGroups, count: alm.MetaGroupCount, create: true,
@@ -93,7 +100,7 @@ func init() {
 	// reads as kind 0x21, a building of a by b cells from its record's cell
 	// (R2-ENGINE-1288, R2-ENGINE-2137); the stamp is the first game's
 	// (DIV-5746).
-	formatRows[alm.SecondFormat] = formatRow{own: own, ops: scriptprofile.OpsSecond, stocks: map[Kind]stockRule{KindStructure: shopStockRule}, extraTypes: []uint32{alm.SecondTypeLists}, planes: map[Plane]PlaneRule{
+	formatRows[alm.SecondFormat] = formatRow{own: own, ops: scriptprofile.OpsSecond, stocks: map[Kind]stockRule{KindStructure: shopStockRule}, extraTypes: []uint32{alm.SecondTypeLists, alm.SecondTypeMusic}, planes: map[Plane]PlaneRule{
 		PlaneTile:       {},
 		PlaneHeight:     {Band: secondBand},
 		PlaneImpassable: {Band: secondBand, ClearsObjects: true},
@@ -466,6 +473,15 @@ func (e *Editor) secondLists(f frame) (sp span, counts [3]int, ok bool, err erro
 		return sp, counts, true, fmt.Errorf("mapedit: the type-11 lists hold %d of %d payload bytes", total, sp.payloadSize)
 	}
 	return sp, counts, true, nil
+}
+
+// musicLayout locates the music areas after the type-12 head.
+func musicLayout(e *Editor, sp span) (arrayLayout, error) {
+	if sp.payloadSize < alm.SecondMusicHead {
+		return arrayLayout{}, fmt.Errorf("the type-12 payload is %d bytes, under its %d-byte head", sp.payloadSize, alm.SecondMusicHead)
+	}
+	countAt := e.locate().required(alm.TypeMeta).abs(alm.SecondMetaMusicCount)
+	return arrayLayout{countAt: countAt, first: alm.SecondMusicHead, n: int(e.u32(countAt))}, nil
 }
 
 // secondMoveUnitParts keeps a moved unit's 0x28 high word at the low word of

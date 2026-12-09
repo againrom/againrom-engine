@@ -22,6 +22,7 @@ const (
 	KindPlayer
 	KindEnchantment
 	KindShopStock // type 11b, the stock of a second-game Shop (R2-ENGINE-2110)
+	KindMusicArea // type 12, a second-game music area (R2-ASSET-084)
 )
 
 // section is one row of the record-section table: where a kind's records

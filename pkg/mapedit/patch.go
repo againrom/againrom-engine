@@ -54,6 +54,12 @@ func (e *Editor) CopyPatch(x, y, w, h int) (Patch, error) {
 // with no type-3 record is refused, as is a patch whose planes do not match
 // its size. It reports whether a byte changed.
 func (e *Editor) PastePatch(p Patch, at Cell) (bool, error) {
+	return e.pastePatch(p, at, [3]int{e.Band(PlaneTile), e.Band(PlaneHeight), e.Band(PlaneObject)})
+}
+
+// pastePatch is PastePatch with the edge ring each plane keeps given as
+// bands: the tile, height and object planes.
+func (e *Editor) pastePatch(p Patch, at Cell, bands [3]int) (bool, error) {
 	n := p.W * p.H
 	if p.W < 1 || p.H < 1 || len(p.Tiles) != n || len(p.Heights) != n || p.Objects != nil && len(p.Objects) != n {
 		return false, fmt.Errorf("mapedit: a %dx%d patch with %d tiles, %d heights and %d objects", p.W, p.H, len(p.Tiles), len(p.Heights), len(p.Objects))
@@ -78,10 +84,8 @@ func (e *Editor) PastePatch(p Patch, at Cell) (bool, error) {
 		oldO = append([]byte(nil), e.data[objects.payloadOff:objects.payloadOff+gw*gh]...)
 		nextO = append([]byte(nil), oldO...)
 	}
-	// Each plane keeps the edge ring its row on the format names, as a brush
-	// stroke of that plane does.
 	inside := func(x, y, band int) bool { return x >= band && y >= band && x < gw-band && y < gh-band }
-	tileBand, heightBand, objectBand := e.Band(PlaneTile), e.Band(PlaneHeight), e.Band(PlaneObject)
+	tileBand, heightBand, objectBand := bands[0], bands[1], bands[2]
 	for py := range p.H {
 		for px := range p.W {
 			x, y := at.X+px, at.Y+py

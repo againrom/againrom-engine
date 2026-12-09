@@ -14,6 +14,36 @@ import (
 type InspectionWholeMap interface {
 	RandomTerrain(seed uint32) (*InspectionDocument, error)
 	RandomHeights(seed uint32) (*InspectionDocument, error)
+	// ResizeMap answers what r moves, removes or leaves outside; a dry r,
+	// or a resize that keeps the sides, returns no document.
+	ResizeMap(r MapResize) (MapResizeReport, *InspectionDocument, error)
+}
+
+// MapResize is a resize of the open map: its new sides; the anchor of the
+// old content on each axis, 0 at the left or top edge, 1 in the centre, 2 at
+// the right or bottom edge; whether what falls outside is removed; and
+// whether the call only answers.
+type MapResize struct {
+	Width, Height int
+	Anchor        image.Point
+	Crop, Dry     bool
+}
+
+// MapResizeRecord is a record or script node: its kind and index before the
+// resize, and its first cell before and after unless it is Cellless, a
+// record with no cell that a crop's removal took with another.
+type MapResizeRecord struct {
+	Kind     RecordKind
+	Index    int
+	From, To image.Point
+	Cellless bool
+}
+
+// MapResizeReport is where the old top-left cell lands and the records and
+// nodes a resize moves, removes and, refused, leaves outside.
+type MapResizeReport struct {
+	Offset                  image.Point
+	Moved, Removed, Outside []MapResizeRecord
 }
 
 // InspectionAreaCopy is the optional seam of a host whose copy also takes the

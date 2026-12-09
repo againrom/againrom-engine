@@ -36,6 +36,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor's MCP server copies rows of another mod's page (items, spells, towns, bodies, companions, settings, speakers, globals) into the open mod in one undo step, with their pictures, texts, choices, sheet rows, frame times and off switch, with renames and a dry run; a row holding what the page cannot write is refused, naming it.
 - [BASE] The map editor's MCP server renumbers a mod global: the Globals page row, every map node and every hand-out that names it move together as one undo step, with a dry run.
 - [BASE] Renumbering a mod global over MCP now says that a game saved before it loads the global at its default value, and moves script nodes whose first slot is of X or Y type.
+- [BASE] Map editor MCP: resize_map gives the open map new sides in either game, moving every record, trap cell, script cell and area with the chosen anchor and keeping every old cell's height; it refuses what would fall off the map or on a cell the editor's add refuses, and with crop removes those, a trap alone, naming every removed record; it has a dry run and one Undo step.
 
 ## 0.168.0
 

@@ -77,7 +77,16 @@ var almReferences = nameTable{
 	"second.go/(*Editor).secondMarkers":       {"alm.SecondMarkerCount", "alm.SecondMarkerEntry", "alm.SecondMarkerHead", "alm.SecondMarkerKey", "alm.SecondMarkerMode"},
 	"second.go/" + fileScope: {"alm.SecondType11A", "alm.SecondType11B", "alm.SecondType11C", "alm.SecondUnitClass", "alm.SecondUnitDef", "alm.SecondUnitField0A", "alm.SecondUnitField20",
 		"alm.SecondUnitFlagHuman", "alm.SecondUnitFlags", "alm.SecondUnitFlags10", "alm.SecondUnitGroup", "alm.SecondUnitHP", "alm.SecondUnitHPMax", "alm.SecondUnitOwner"},
-	"second.go/init":                             {"alm.SecondFormat", "alm.SecondMetaScriptCount", "alm.SecondObjectExtBit", "alm.SecondTypeLists", "alm.SecondUnitSack", "alm.SecondUnitSize", "alm.SecondUnitTag"},
+	"second.go/init": {"alm.SecondFormat", "alm.SecondMetaMusicCount", "alm.SecondMetaScriptCount", "alm.SecondMusicSize", "alm.SecondObjectExtBit", "alm.SecondTypeLists", "alm.SecondTypeMusic",
+		"alm.SecondUnitSack", "alm.SecondUnitSize", "alm.SecondUnitTag"},
+	"second.go/musicLayout": {"alm.SecondMetaMusicCount", "alm.SecondMusicHead"},
+	// The map size builder: the loader's side bounds, the new map's fill
+	// cells, the writer's data size word and the saved tile-group mask.
+	"resize.go/(*Editor).Resize":                 {"alm.MaxSide", "alm.MinSide"},
+	"resize.go/(*ResizeSideError).Error":         {"alm.MaxSide", "alm.MinSide"},
+	"resize.go/" + fileScope:                     {"alm.DefaultNewMap"},
+	"resize.go/(*Editor).sizeEdit":               {"alm.DataSize"},
+	"resize.go/(*Editor).resizeApply":            {"alm.SavedTileGroupMask"},
 	"second.go/secondCloneUnitParts":             {"alm.SecondUnitSack", "alm.SecondUnitTag"},
 	"second.go/secondMoveUnitParts":              {"alm.SecondUnitTag"},
 	"second.go/secondRenumberUnit":               {"alm.SecondUnitTag"},
@@ -140,6 +149,7 @@ var payloadLengthReferences = nameTable{
 	"second.go/(*Editor).markerAppendParts": {"payloadSize"},
 	"second.go/(*Editor).secondLists":       {"payloadSize"},
 	"second.go/(*Editor).secondMarkers":     {"payloadSize"},
+	"second.go/musicLayout":                 {"payloadSize"},
 	"secondremove.go/(*secondEdit).finish":  {"RecordPayloadSize"},
 	// The Againrom script record's head, trigger rows and the two form moves
 	// address the record's own payload; none reads the type-6 length.

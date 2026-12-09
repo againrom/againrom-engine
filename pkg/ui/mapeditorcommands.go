@@ -329,6 +329,15 @@ func editorCommandRows() []editorCommand {
 		typedCommand("randomize", "Redraw the whole map's terrain or heights from seed, as Ctrl+E and Ctrl+Shift+R do",
 			[]commandArg{req("plane", textArg("What to redraw", "terrain", "heights")), req("seed", intArg("Seed, 0..4294967295")), opt("verbose", verboseArg())},
 			(*MapEditor).decodeRandomize, (*MapEditor).commandRandomize),
+		typedCommand("resize_map", "Give the open map width x height cells as one edit and one undo step. The old tiles, heights and objects keep their place at anchor; a new cell holds the new map's tile and height and no object. "+
+			"Every unit, structure, sack, trap with its source and target cells, script cell and area, and music area moves with the old cells. "+
+			"A record or script node with a cell that would fall outside, or on a cell add_record refuses its kind, refuses the call, naming each, unless crop removes each as delete_record does, a drop zone as delete_drop_zone does, a trap alone; a removal those refuse refuses the call. "+
+			"The result's moved and removed list each with kind, index, from and to; removed is every record the removals took, one without a cell by kind and index; dry answers them, and outside instead of a refusal, and changes nothing",
+			[]commandArg{req("width", intArg("Cells across")), req("height", intArg("Cells down")),
+				opt("anchor", textArg("The edge or corner that keeps the old cells; default top-left", resizeAnchors...)),
+				opt("crop", boolArg("Remove what would fall outside; default false")),
+				opt("dry", boolArg("Answer what the call would move, remove or leave outside and change nothing; default false"))},
+			(*MapEditor).decodeResizeMap, (*MapEditor).commandResizeMap),
 		typedCommand("add_global", "Add a global variable to the open map's mod as the trigger wizard's New global choice does: the Globals page's adder gives it the first free number and the name global<number>, as one edit. The result's global and name name it; write_trigger takes either at a global parameter, and set_mod_field scope globals renames it",
 			nil, (*MapEditor).decodeAddGlobal, (*MapEditor).commandNewGlobal),
 		typedCommand("set_texts_inside", "Turn the File menu's Texts inside the map switch on or off, as its row and the save window's do: on, the save writes the map's pages into the map. The switch takes no undo step, as in the window. An original map asks the extended map question first: extend true answers it as its Extend button does, extending the map as one edit, else the call is refused and nothing changes",
@@ -821,6 +830,43 @@ func (e *MapEditor) commandRandomize(w wholeMap) (editorChange, error) {
 		return editorChange{}, err
 	}
 	return e.adoptedTerrain(next)
+}
+
+// resizeAnchors are the anchors resize_map takes, row by row: anchor i keeps
+// the old cells at column i%3 and row i/3 of MapResize's anchor.
+var resizeAnchors = []string{"top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"}
+
+func (e *MapEditor) commandResizeMap(r MapResize) (editorChange, error) {
+	h, ok := e.wholeMapHost()
+	if !ok {
+		return editorChange{}, errNoEditHost
+	}
+	rep, next, err := h.ResizeMap(r)
+	if err != nil {
+		return editorChange{}, err
+	}
+	rows := func(list []MapResizeRecord) []map[string]any {
+		out := make([]map[string]any, len(list))
+		for i, it := range list {
+			out[i] = map[string]any{"kind": it.Kind, "index": it.Index}
+			if !it.Cellless {
+				out[i]["from"], out[i]["to"] = []int{it.From.X, it.From.Y}, []int{it.To.X, it.To.Y}
+			}
+		}
+		return out
+	}
+	detail := map[string]any{"anchor": resizeAnchors[3*r.Anchor.Y+r.Anchor.X], "offset": []int{rep.Offset.X, rep.Offset.Y},
+		"moved": rows(rep.Moved), "removed": rows(rep.Removed)}
+	if r.Dry {
+		detail["dry"], detail["outside"] = true, rows(rep.Outside)
+		return editorChange{detail: detail}, nil
+	}
+	if next == nil {
+		return editorChange{detail: detail}, nil
+	}
+	ch, err := e.adoptedTerrain(next)
+	ch.detail = detail
+	return ch, err
 }
 
 // commandHistory is the window's Undo, or its Redo: it leaves a drag or a
@@ -1629,6 +1675,27 @@ func (e *MapEditor) decodeMapField(raw json.RawMessage) (mapField, error) {
 // and the project's mission choice open or switch what the window edits, not
 // a value of the package.
 var packageWindowOnly = map[string]bool{"folder": true, "folder-open": true, "newmod": true, "closemod": true, "unpack": true, "unpack-replace": true, "output": true, "source": true, "map": true}
+
+func (e *MapEditor) decodeResizeMap(raw json.RawMessage) (MapResize, error) {
+	a, err := decodeArgs[struct {
+		Width, Height int
+		Anchor        string
+		Crop, Dry     bool
+	}](raw, editorCommandArgs("resize_map"))
+	if err != nil {
+		return MapResize{}, err
+	}
+	at := 0
+	if a.Anchor != "" {
+		if at = slices.Index(resizeAnchors, a.Anchor); at < 0 {
+			return MapResize{}, fmt.Errorf("anchor must be one of %s", strings.Join(resizeAnchors, ", "))
+		}
+	}
+	if _, ok := e.wholeMapHost(); !ok {
+		return MapResize{}, errNoEditHost
+	}
+	return MapResize{Width: a.Width, Height: a.Height, Anchor: image.Pt(at%3, at/3), Crop: a.Crop, Dry: a.Dry}, nil
+}
 
 func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {
 	a, err := decodeArgs[struct {

@@ -33,6 +33,11 @@ func (p *terrainHost) RandomHeights(seed uint32) (*InspectionDocument, error) {
 	return p.next("RandomHeights %d", seed)
 }
 
+func (p *terrainHost) ResizeMap(r MapResize) (MapResizeReport, *InspectionDocument, error) {
+	d, err := p.next("ResizeMap %d %d", r.Width, r.Height)
+	return MapResizeReport{}, d, err
+}
+
 // areaClip is the terrain host's area copy.
 type areaClip struct {
 	refs []RecordRef

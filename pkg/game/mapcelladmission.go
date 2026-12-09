@@ -185,6 +185,26 @@ func (s *mapInspectionEdits) admitCell(m *mapedit.Editor, cell image.Point, what
 	return nil
 }
 
+// resizeAdmits judges item it's new cell on a w x h map by the add row of
+// its kind, a drop zone's action as a drop cell: bounds, ring, edge and the
+// border arm, which closes the new ring. The footprint is not judged.
+func resizeAdmits(m *mapedit.Editor, it mapedit.ResizeItem, w, h int) bool {
+	kind := resizeKinds[it.Kind]
+	if it.Kind == mapedit.KindAction && dropZoneOf(m, it.Index) >= 0 {
+		kind = ringDrop
+	}
+	a := admissionFor(m, kind, admitAdd)
+	view, cell := &alm.Map{Width: w, Height: h}, image.Pt(it.To.X, it.To.Y)
+	if a.verdict(view, cell) != cellOpen {
+		return false
+	}
+	var arms mapload.GroundArm
+	if mapload.InBorderRing(view, cell.X, cell.Y) {
+		arms = mapload.GroundBorder
+	}
+	return a.closedArms(arms, 0, sim.DomainGround) == 0
+}
+
 // closedNote is the refusal of ref on cell, which arms close.
 func (s *mapInspectionEdits) closedNote(ref ui.RecordRef, cell image.Point, arms mapload.GroundArm) string {
 	return fmt.Sprintf(s.inspector.word("editor.selection.closed"), s.recordName(ref), cell.X, cell.Y, strings.Join(s.armWords(arms), ", "))

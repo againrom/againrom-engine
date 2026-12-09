@@ -20,8 +20,8 @@ func OriginalTerrainPlanes(m *alm.Map, costs [11]byte) (*sim.SavedCellPlanes, er
 // the mod groups in groups: a mod group's cell takes its row's class, cost
 // and water block (DIV-4413).
 func OriginalTerrainPlanesWith(m *alm.Map, costs [11]byte, groups *mod.TerrainData) (*sim.SavedCellPlanes, error) {
-	if m == nil || m.Width < 8 || m.Width > 256 || m.Height < 8 || m.Height > 256 {
-		return nil, fmt.Errorf("original terrain requires dimensions in 8..256")
+	if m == nil || m.Width < alm.MinSide || m.Width > alm.MaxSide || m.Height < alm.MinSide || m.Height > alm.MaxSide {
+		return nil, fmt.Errorf("original terrain requires dimensions in %d..%d", alm.MinSide, alm.MaxSide)
 	}
 	n := m.Width * m.Height
 	if len(m.Tiles) != n || len(m.Altitudes) != n || len(m.Overlay) != n || costs[0] != 255 {

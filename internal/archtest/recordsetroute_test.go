@@ -14,11 +14,11 @@ import (
 // a set of map records is written on one copy of the map by setEdit and
 // walked step by step by applySteps (a dry group runs the same grouping on a
 // copy it drops), and deleteRecord is the delete rule the
-// single and the set delete share.
+// single and the set delete and a resize's crop share.
 var recordSetRoute = map[string][]string{
 	"batchOn":      {"setEdit", "GroupEdits", "addOn"},
 	"applySteps":   {"GroupEdits", "DeleteRecords", "placeGroup"},
-	"deleteRecord": {"Delete", "DeleteRecords"},
+	"deleteRecord": {"Delete", "DeleteRecords", "resizeRemove"},
 }
 
 // recordSetCallers lists, as "call in function", each call of recordSetRoute

@@ -1,9 +1,13 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"image"
+	"slices"
+	"strings"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/random"
 	"againrom/pkg/ui"
@@ -25,6 +29,97 @@ func (s *mapInspectionEdits) RandomTerrain(seed uint32) (_ *ui.InspectionDocumen
 func (s *mapInspectionEdits) RandomHeights(seed uint32) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	return s.change(func(m *mapedit.Editor) (bool, error) { return m.RandomizeHeights(seedSource(seed)) })
+}
+
+// ResizeMap gives the map r's sides through the map size builder as one
+// edit; crop removes what falls outside as the window's delete does. A dry
+// r runs on a copy and answers what falls outside instead of refusing.
+func (s *mapInspectionEdits) ResizeMap(r ui.MapResize) (rep ui.MapResizeReport, _ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
+	run := func(m *mapedit.Editor) (bool, error) {
+		w, h := m.GridSize()
+		got, err := m.Resize(mapedit.Resize{Width: r.Width, Height: r.Height, Anchor: mapedit.Anchor{X: r.Anchor.X, Y: r.Anchor.Y}, Crop: r.Crop,
+			Remove: func(k mapedit.Kind, i int) error { return resizeRemove(m, k, i) },
+			Admits: func(it mapedit.ResizeItem, w, h int) bool { return resizeAdmits(m, it, w, h) }})
+		rep = ui.MapResizeReport{Offset: image.Pt(got.Offset.X, got.Offset.Y), Moved: resizeRows(got.Moved), Removed: resizeRows(got.Removed), Outside: resizeRows(got.Outside)}
+		var side *mapedit.ResizeSideError
+		var outside *mapedit.ResizeOutsideError
+		var crop *mapedit.ResizeRemoveError
+		switch {
+		case errors.As(err, &side):
+			err = wordErr("editor.err.resize.side", alm.MinSide, alm.MaxSide, side.Width, side.Height)
+		case errors.As(err, &outside) && r.Dry:
+			err = nil
+		case errors.As(err, &outside):
+			err = wordErr("editor.err.resize.outside", outside.Width, outside.Height, resizeNames(rep.Outside))
+		case errors.As(err, &crop):
+			err = wordErr("editor.err.resize.crop", resizeNames(resizeRows([]mapedit.ResizeItem{crop.Item})), crop.Err)
+		}
+		return err == nil && (w != r.Width || h != r.Height), err
+	}
+	if r.Dry {
+		_, err := run(s.model.Clone())
+		return rep, nil, err
+	}
+	d, err := s.change(run)
+	return rep, d, err
+}
+
+// resizeRemove is a crop's removal: a drop zone's action goes as the drop
+// zone delete takes it, with its trigger; a trap goes alone, so its trap
+// set keeps the traps that stay on the map; any other record goes as the
+// window's delete takes it.
+func resizeRemove(m *mapedit.Editor, k mapedit.Kind, i int) error {
+	switch k {
+	case mapedit.KindAction:
+		if z := dropZoneOf(m, i); z >= 0 {
+			return deleteDropZone(m, z)
+		}
+	case mapedit.KindEnchantment:
+		return deleteObject(m, k, i)
+	}
+	return deleteRecord(m, k, i)
+}
+
+// dropZoneOf is the drop zone whose action is action i of m, or -1.
+func dropZoneOf(m *mapedit.Editor, i int) int {
+	zones, err := m.DropZones()
+	if err != nil {
+		return -1
+	}
+	return slices.Index(zones, i)
+}
+
+// resizeKinds names the resize items' record kinds as the editor's tools
+// do; a music area has no tool of its own. A cellless loot record is a
+// unit's stock.
+var resizeKinds = map[mapedit.Kind]ui.RecordKind{mapedit.KindUnit: ui.KindUnit, mapedit.KindStructure: ui.KindStructure, mapedit.KindLoot: ui.KindSack,
+	mapedit.KindAction: ui.KindAction, mapedit.KindCondition: ui.KindCondition, mapedit.KindTrigger: ui.KindTrigger, mapedit.KindPlayer: ui.KindPlayer,
+	mapedit.KindEnchantment: ui.KindEnchantment, mapedit.KindShopStock: ui.KindShopStock, mapedit.KindMusicArea: "MusicArea"}
+
+func resizeRows(items []mapedit.ResizeItem) []ui.MapResizeRecord {
+	out := make([]ui.MapResizeRecord, len(items))
+	for i, it := range items {
+		kind := resizeKinds[it.Kind]
+		if it.Cellless && it.Kind == mapedit.KindLoot {
+			kind = ui.KindStock
+		}
+		out[i] = ui.MapResizeRecord{Kind: kind, Index: it.Index, From: image.Pt(it.From.X, it.From.Y), To: image.Pt(it.To.X, it.To.Y), Cellless: it.Cellless}
+	}
+	return out
+}
+
+// resizeNames lists rows as kind, index and first cell, the address a
+// delete_record or a select_records names them by.
+func resizeNames(rows []ui.MapResizeRecord) string {
+	names := make([]string, len(rows))
+	for i, r := range rows {
+		names[i] = fmt.Sprintf("%s %d (%d,%d)", r.Kind, r.Index, r.From.X, r.From.Y)
+		if r.Cellless {
+			names[i] = fmt.Sprintf("%s %d", r.Kind, r.Index)
+		}
+	}
+	return strings.Join(names, ", ")
 }
 
 // CopyArea copies the records refs, which may be none, with the tiles,

@@ -24,7 +24,7 @@ const (
 var (
 	editorCommandOps = map[string]bool{"Paint": true, "AddRecord": true, "SetObject": true, "SetFields": true, "SetTextField": true,
 		"WriteTrigger": true, "SetDropCell": true, "AddDropZone": true, "MoveDropZone": true, "DeleteDropZone": true,
-		"SetWorkspaceField": true, "RandomTerrain": true, "RandomHeights": true,
+		"SetWorkspaceField": true, "RandomTerrain": true, "RandomHeights": true, "ResizeMap": true,
 		"MoveRecords": true, "DeleteRecords": true, "CopyRecords": true, "PasteRecords": true, "CopyArea": true, "MoveArea": true,
 		"SetUnitsGroup": true, "AddStock": true, "AddItemRecipe": true,
 		"SetMessageParts": true, "CreateMessageParts": true, "PointMessageParts": true, "SetMessage": true, "CreateMessage": true,

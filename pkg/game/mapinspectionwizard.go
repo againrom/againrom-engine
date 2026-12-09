@@ -492,55 +492,62 @@ func (s *mapInspectionEdits) MoveDropZone(zone int, cell image.Point) (_ *ui.Ins
 func (s *mapInspectionEdits) DeleteDropZone(zone int) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	return s.change(func(m *mapedit.Editor) (bool, error) {
-		mark := m.Mark()
-		at, err := dropZoneAction(m, zone)
-		if err != nil {
-			return false, err
-		}
-		_, sc, err := wizardScript(m)
-		if err != nil {
-			return false, err
-		}
-		id := sc.Actions[at].ID
-		if nodeIndex(sc.Actions, id) < 0 {
-			return false, wordErr("editor.err.dropaction", zone+1, id)
-		}
-		for t := len(sc.Triggers) - 1; t >= 0; t-- {
-			tr := sc.Triggers[t]
-			if !slices.Contains(tr.Acts[:], id) {
-				continue
-			}
-			only := true
-			for k := range tr.Pairs() {
-				left, right, _ := tr.Pair(k)
-				only = only && (left == 0 || right == 0)
-			}
-			for _, a := range tr.Acts {
-				only = only && (a == 0 || a == id)
-			}
-			if only {
-				if err := m.Delete(mapedit.KindTrigger, t); err != nil {
-					return false, err
-				}
-				continue
-			}
-			next := tr
-			next.Acts = slices.Clone(tr.Acts)
-			for k, a := range next.Acts {
-				if a == id {
-					next.Acts[k] = 0
-				}
-			}
-			if err := m.SetTriggerSlots(t, next); err != nil {
-				return false, err
-			}
-		}
-		if err := m.Delete(mapedit.KindAction, at); err != nil {
-			return false, err
-		}
-		m.Squash(mark)
-		return true, nil
+		err := deleteDropZone(m, zone)
+		return err == nil, err
 	})
+}
+
+// deleteDropZone is the drop zone delete DeleteDropZone and a resize's crop
+// make, as one edit.
+func deleteDropZone(m *mapedit.Editor, zone int) error {
+	mark := m.Mark()
+	at, err := dropZoneAction(m, zone)
+	if err != nil {
+		return err
+	}
+	_, sc, err := wizardScript(m)
+	if err != nil {
+		return err
+	}
+	id := sc.Actions[at].ID
+	if nodeIndex(sc.Actions, id) < 0 {
+		return wordErr("editor.err.dropaction", zone+1, id)
+	}
+	for t := len(sc.Triggers) - 1; t >= 0; t-- {
+		tr := sc.Triggers[t]
+		if !slices.Contains(tr.Acts[:], id) {
+			continue
+		}
+		only := true
+		for k := range tr.Pairs() {
+			left, right, _ := tr.Pair(k)
+			only = only && (left == 0 || right == 0)
+		}
+		for _, a := range tr.Acts {
+			only = only && (a == 0 || a == id)
+		}
+		if only {
+			if err := m.Delete(mapedit.KindTrigger, t); err != nil {
+				return err
+			}
+			continue
+		}
+		next := tr
+		next.Acts = slices.Clone(tr.Acts)
+		for k, a := range next.Acts {
+			if a == id {
+				next.Acts[k] = 0
+			}
+		}
+		if err := m.SetTriggerSlots(t, next); err != nil {
+			return err
+		}
+	}
+	if err := m.Delete(mapedit.KindAction, at); err != nil {
+		return err
+	}
+	m.Squash(mark)
+	return nil
 }
 
 // dropZoneAction is the action index of drop zone zone.
