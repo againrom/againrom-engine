@@ -249,6 +249,35 @@ func TestASecondGameMapPlacesAMetCompanionFromHisRecord(t *testing.T) {
 			t.Fatalf("the companion catalog reads %+v from the second-game map, want identity 23 at mission 40", rows)
 		}
 	})
+	// A handover by role value 10001 that two placements carry names, as the
+	// second game's compiler resolves it, the later record of the greater
+	// owner (identity 23 under slot 3), not identity 22 under slot 2.
+	t.Run("by role", func(t *testing.T) {
+		give := alm.ScriptNode{Label: "Give", Opcode: uint32(sim.ScriptInstantGiveUnit), ID: 50}
+		give.Value[0], give.Type[0], give.Value[1], give.Type[1] = 10001, 4, sim.SelfSlot, 3
+		m, err := MapOpener(base.GameROM2)(secondMissionMapOf(24, 24, secondMissionContent{
+			units: []alm.Unit{
+				{X: 0x0A80, Y: 0x0A80, Flags: 0x10, ServerID: 10230, Owner: 3, UnitID: 10001, GroupID: 8},
+				{X: 0x0B80, Y: 0x0A80, Flags: 0x10, ServerID: 10220, Owner: 2, UnitID: 10001, GroupID: 9}},
+			actions: []alm.ScriptNode{give}}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, _, err := tableFiles(table).compileScript(m, campaignScriptRefs(m, table, nil, 40))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var compiled []int
+		for _, in := range s.Instants() {
+			if in.Op == sim.ScriptInstantGiveUnit && in.HasUnit {
+				id, _ := mapload.RegistryNPC(m.Units[in.Unit], table)
+				compiled = append(compiled, id)
+			}
+		}
+		if got := mapHandoversAt(m, table, 40); !slices.Equal(compiled, []int{23}) || !slices.Equal(got, compiled) {
+			t.Fatalf("the map hands over %v; the compiled node gives %v, want [23]", got, compiled)
+		}
+	})
 	for _, hand := range []bool{true, false} {
 		name := "handed over"
 		if !hand {
@@ -259,7 +288,7 @@ func TestASecondGameMapPlacesAMetCompanionFromHisRecord(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := mapload.MapHandovers(m, table); hand != slices.Equal(got, []int{23}) {
+			if got := mapHandoversAt(m, table, 40); hand != slices.Equal(got, []int{23}) {
 				t.Fatalf("the map hands over %v", got)
 			}
 			started := *table

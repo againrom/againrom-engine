@@ -47,7 +47,7 @@ func TestReleaseMissionFortyPlacesAMetCompanionFromHisRecord(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := mapload.MapHandovers(m, f.Table); !slices.Equal(got, handed) {
+			if got := mapHandoversAt(m, f.Table, 40); !slices.Equal(got, handed) {
 				t.Fatalf("map 40 hands over %v, want %v", got, handed)
 			}
 			table := *f.Table

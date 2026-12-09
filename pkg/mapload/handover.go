@@ -5,6 +5,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 )
 
@@ -13,10 +14,11 @@ import (
 // whose first player is the player's own slot, over a companion placement
 // (RegistryNPC; HERO-JOIN-120, HERO-JOIN-126). These are the companions the
 // map hands to the party, in placement order, each once. A map whose script
-// does not decode hands over nobody.
-func MapHandovers(m *alm.Map, t *Table) []int {
+// does not decode hands over nobody. A unit value resolves as the script
+// compiler of operations ops resolves it against refs.
+func MapHandovers(m *alm.Map, t *Table, refs ScriptRefs, ops scriptprofile.Ops) []int {
 	var out []int
-	for _, i := range handedPlacements(m, t) {
+	for _, i := range handedPlacements(m, t, refs, ops) {
 		if id, _ := RegistryNPC(m.Units[i], t); !slices.Contains(out, id) {
 			out = append(out, id)
 		}
@@ -26,8 +28,11 @@ func MapHandovers(m *alm.Map, t *Table) []int {
 
 // handedPlacements are the indices in m.Units of the companion placements
 // map m's script hands to the player, in placement order: the one reader of
-// a map handover, for the companion list.
-func handedPlacements(m *alm.Map, t *Table) []int {
+// a map handover, for the companion list. Each node's references are bound
+// by the compiler's binder (bindScriptParams) under the game's profile, so a
+// unit value names the placement the compiled node names; a group value is
+// carried and matches a placement's own group word.
+func handedPlacements(m *alm.Map, t *Table, refs ScriptRefs, ops scriptprofile.Ops) []int {
 	if m == nil {
 		return nil
 	}
@@ -35,43 +40,25 @@ func handedPlacements(m *alm.Map, t *Table) []int {
 	if err != nil {
 		return nil
 	}
-	units, groups := map[uint32]bool{}, map[uint32]bool{}
+	p := scriptprofile.For(ops, s.Extended)
+	units, groups := map[int]bool{}, map[uint32]bool{}
 	for _, n := range s.Actions {
 		op := int32(n.Opcode)
 		if op != sim.ScriptInstantGiveUnit && op != sim.ScriptInstantGiveGroup {
 			continue
 		}
-		players, self := 0, false
-		var unit, group uint32
-		hasUnit, hasGroup := false, false
-		for i := 0; i < alm.ScriptParams; i++ {
-			switch v := n.Value[i]; n.Type[i] {
-			case typePlayer:
-				if players == 0 {
-					self = v == sim.SelfSlot
-				}
-				players++
-			case typeUnit:
-				if !hasUnit {
-					unit, hasUnit = v, true
-				}
-			case typeGroup:
-				if !hasGroup {
-					group, hasGroup = v, true
-				}
-			}
-		}
+		_, b := bindScriptParams(n, refs, &ScriptReport{}, false, p)
 		switch {
-		case !self:
-		case op == sim.ScriptInstantGiveUnit && hasUnit:
-			units[unit] = true
-		case op == sim.ScriptInstantGiveGroup && hasGroup:
-			groups[group] = true
+		case !b.hasPlayer || b.player != sim.SelfSlot || b.unbuilt(p, refs):
+		case op == sim.ScriptInstantGiveUnit && b.hasUnit:
+			units[int(b.unit)] = true
+		case op == sim.ScriptInstantGiveGroup && b.hasGroup:
+			groups[b.group] = true
 		}
 	}
 	var out []int
 	for i, u := range m.Units {
-		if !units[uint32(u.UnitID)] && !groups[u.GroupID] {
+		if !units[i] && !groups[u.GroupID] {
 			continue
 		}
 		if _, ok := RegistryNPC(u, t); ok {

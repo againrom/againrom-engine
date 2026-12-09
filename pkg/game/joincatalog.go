@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"againrom/pkg/base"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/vfs"
@@ -37,11 +38,18 @@ func mapHandovers(c Campaign, src *vfs.FS, t *mapload.Table) []base.PartyIdentit
 		if err != nil {
 			continue
 		}
-		for _, id := range mapload.MapHandovers(m, t) {
+		for _, id := range mapHandoversAt(m, t, n) {
 			out = append(out, base.PartyIdentity{Identity: id, Chapter: n, Trigger: base.JoinMap})
 		}
 	}
 	return out
+}
+
+// mapHandoversAt are the companions map m of mission n hands over, each
+// reference resolved as the game's script compiler resolves it before a
+// party is known (campaignScriptRefs with no party).
+func mapHandoversAt(m *alm.Map, t *mapload.Table, n int) []int {
+	return mapload.MapHandovers(m, t, campaignScriptRefs(m, t, nil, n), tableFiles(t).scriptDialect.Profile().Ops)
 }
 
 // meeting is the row of c where the campaign first meets companion npc from
