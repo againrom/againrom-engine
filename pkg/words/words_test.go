@@ -249,6 +249,9 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					if fn, ok := n.Fun.(*ast.Ident); ok && fn.Name == "word" && len(n.Args) == 1 {
 						args = append(args, n.Args[0])
 					}
+					if ok && (sel.Sel.Name == "wordChoices" || sel.Sel.Name == "num" || sel.Sel.Name == "choice") {
+						args = append(args, n.Args...)
+					}
 					// wordErr(id, figures...) holds the id the editor reads in
 					// its language.
 					if fn, ok := n.Fun.(*ast.Ident); ok && fn.Name == "wordErr" && len(n.Args) >= 1 {
