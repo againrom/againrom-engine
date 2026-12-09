@@ -36,8 +36,13 @@ type Editor struct {
 	text alm.TextCodec
 }
 
-// SetTextCodec sets the byte table the record text fields read and write.
-func (e *Editor) SetTextCodec(c alm.TextCodec) { e.text, e.view = c, nil }
+// SetTextCodec sets the byte table the record text fields read and write. The
+// table the model already reads keeps its decoded view.
+func (e *Editor) SetTextCodec(c alm.TextCodec) {
+	if c != e.text {
+		e.text, e.view = c, nil
+	}
+}
 
 // TextField is f in the map's byte table.
 func (e *Editor) TextField(f alm.TextField) alm.TextField { return f.In(e.text) }

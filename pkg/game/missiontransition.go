@@ -127,8 +127,7 @@ func (t frontTransitions) route(n, successor int) winRoute {
 func (t frontTransitions) opener(n int) ui.MapOpener { return t.f.MissionOpener(n) }
 
 func (t frontTransitions) travelOn(n, successor int) bool {
-	set := t.f.winRows(true)
-	return set.travel != nil && set.travel(t.f, n, successor)
+	return t.f.winRows(true).travel(t.f, n, successor)
 }
 
 func (t frontTransitions) returnToTown(n int) { t.f.winRows(true).home(t.f, n) }

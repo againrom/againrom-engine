@@ -65,7 +65,7 @@ type winRowSet struct {
 	rows  []winRow
 	route func(f *FrontEnd, n, successor int) winRoute
 	home  func(f *FrontEnd, n int)
-	// travel shows the passage into a declared successor; nil opens it
+	// travel shows the passage into a declared successor; false opens it
 	// directly.
 	travel func(f *FrontEnd, n, successor int) bool
 }
@@ -78,7 +78,7 @@ func winRowSets() []winRowSet {
 	return []winRowSet{
 		{guard: bankWin,
 			rows:  []winRow{{writes: []winWrite{bankFinish, carryWin, bankComplete}, exits: []winExit{{place: bankPlace}}}},
-			route: bankRoute, home: bankHome},
+			route: bankRoute, home: bankHome, travel: directTravel},
 		{
 			rows: []winRow{
 				{guard: func(id missionIdentity) bool { return id.guest && id.record.assigned() },
@@ -374,6 +374,9 @@ func chapterRoute(f *FrontEnd, n, successor int) winRoute {
 	}
 	return winTravel
 }
+
+// directTravel shows no passage: the successor opens directly.
+func directTravel(*FrontEnd, int, int) bool { return false }
 
 // chapterTravel shows the passage from won mission n to its successor.
 func chapterTravel(f *FrontEnd, n, successor int) bool {

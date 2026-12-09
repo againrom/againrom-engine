@@ -51,7 +51,7 @@ type editRow struct {
 	structureLabels []structureLabel
 	// newSteps are the keys of a new record the palettes offer; nil: all.
 	newSteps map[string]bool
-	// text is the byte table of the record texts; nil: Windows-1251.
+	// text is the byte table of the record texts.
 	text textTable
 	// groups says what a unit's group number is unique within: the map, or
 	// its owner. The group list, the new group number and each group warning
@@ -238,6 +238,7 @@ var editRows = map[alm.Format]*editRow{
 		marks:            mapload.FirstMarks, heroRoles: firstHeroRoles, heightZero: ui.HeightLabelZero,
 		allyKeep: math.MaxUint16, allyIs: alliedRelation,
 		admissions: cellAdmissions,
+		text:       fieldTable{},
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
 			fresh: newMessagePage, markup: true, firstPage: titlePage, name: missionPageNamed},

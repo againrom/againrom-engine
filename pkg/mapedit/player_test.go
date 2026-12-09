@@ -299,6 +299,34 @@ func TestPlayerDeletePreservesOwnerAndRelationIdentitiesInOneEdit(t *testing.T) 
 		t.Fatal("delete did not preserve the surviving identities exactly")
 	}
 	undoRedoExact(t, e, 1, b, want)
+
+	// The second format's roster +0x00 is a player number: the numbers above
+	// the leaving player's fall by one, the others stay.
+	raw := secondPlacedMap()
+	roster = secondRecordOffset(t, raw, 5)
+	binary.LittleEndian.PutUint32(raw[roster:], 1)
+	binary.LittleEndian.PutUint32(raw[roster+76:], 2)
+	s, _ := secondOpen(t, raw)
+	for _, n := range []uint32{3, 4} {
+		rec, err := s.NewPlayerRecord()
+		if err != nil {
+			t.Fatal(err)
+		}
+		binary.LittleEndian.PutUint32(rec, n)
+		if _, err := s.Place(mapedit.KindPlayer, rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Delete(mapedit.KindPlayer, 2); err != nil {
+		t.Fatal(err)
+	}
+	out := s.Bytes()
+	roster = secondRecordOffset(t, out, 5)
+	for i, n := range []uint32{1, 2, 3} {
+		if got := binary.LittleEndian.Uint32(out[roster+76*i:]); got != n {
+			t.Fatalf("second-format player %d holds number %d, want %d", i, got, n)
+		}
+	}
 }
 
 func TestPlayerDeleteRefusesEveryReferenceAndTheFirstPlayer(t *testing.T) {

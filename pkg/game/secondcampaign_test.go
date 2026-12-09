@@ -328,6 +328,10 @@ func TestSecondCampaignUnclaimedVictoryRetainsPanel(t *testing.T) {
 	n := 128
 	c.current, c.available = partyPlace{kind: placeMission, id: n}, []partyPlace{{kind: 1, id: n}}
 	f.Town.second = c
+	// The bank's win opens a successor directly: its passage shows none.
+	if (frontTransitions{f}).travelOn(n, n+1) {
+		t.Fatal("the bank's win showed a passage")
+	}
 	w := secondGameScriptWorld(t, []sim.ScriptInstant{{Op: sim.ScriptInstantWin}}, []sim.ScriptTrigger{missionTrigger(3, 1, true, 0)})
 	mw, view := missionDriverFor(t, w, nil, nil)
 	mw.mission.table = readUnder(base.GameROM2, &mapload.Table{})

@@ -42,20 +42,22 @@ func (x *MapInspector) openModel(b []byte) (*mapedit.Editor, error) {
 	if err != nil {
 		return nil, err
 	}
-	if t := rowFor(model).text; t != nil {
-		model.SetTextCodec(t.codec(x.textSelector()))
-	}
+	model.SetTextCodec(rowFor(model).text.codec(x.textSelector()))
 	return model, nil
 }
 
 func (x *MapInspector) listedMapName(raw string) string {
-	if t := editRows[filesOf(x.installGame()).newMapFormat].text; t != nil {
-		return t.codec(x.textSelector()).Decode([]byte(raw))
-	}
-	return alm.MapNameText.Decode([]byte(raw))
+	table := editRows[filesOf(x.installGame()).newMapFormat].text
+	return alm.TextField.In(alm.MapNameText, table.codec(x.textSelector())).Decode([]byte(raw))
 }
 
 func (fontTextCodec) codec(selector int) alm.TextCodec { return fontTextCodec{selector} }
+
+// fieldTable keeps each record text in its field's own table under every
+// text selector: no codec, so Windows-1251.
+type fieldTable struct{}
+
+func (fieldTable) codec(int) alm.TextCodec { return nil }
 
 func mapInputRule(codec alm.TextField) (int, func(rune) int) {
 	limit := codec.Width

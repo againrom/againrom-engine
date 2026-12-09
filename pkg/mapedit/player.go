@@ -142,11 +142,32 @@ func validatePlayerRow(w walk, rec []byte, fields []Field, diagonal int) error {
 	return nil
 }
 
-// playerWords are a format's owner words, and whether the roster's +0x00 is
-// a player number the delete renumbers.
+// playerWords are a format's owner words, and the step that renumbers what
+// the roster itself numbers.
 type playerWords struct {
 	owners []ownerWord
-	number bool
+	number rosterRenumber
+}
+
+// rosterRenumber is the parts that keep the roster's own numbers when the
+// player at index leaves.
+type rosterRenumber func(e *Editor, roster walk, index int) []part
+
+// keepRosterWords renumbers nothing: the roster holds no player number.
+func keepRosterWords(*Editor, walk, int) []part { return nil }
+
+// renumberRosterNumbers lowers each player number above the leaving
+// player's: the roster's +0x00 is a player number.
+func renumberRosterNumbers(e *Editor, roster walk, index int) []part {
+	var parts []part
+	gone, _ := roster.at(index)
+	number := e.u32(gone + alm.GroupColour)
+	for i := 0; i < roster.n(); i++ {
+		if at, _ := roster.at(i); i != index && e.u32(at+alm.GroupColour) > number {
+			parts = append(parts, e.wordPart(at+alm.GroupColour, -1))
+		}
+	}
+	return parts
 }
 
 type ownerWord struct {
@@ -157,10 +178,10 @@ type ownerWord struct {
 
 // Structure owners resolve through their low word; first-game actor owners
 // keep all bits.
-var firstPlayerWords = playerWords{owners: []ownerWord{{KindUnit, alm.UnitOwner, ^uint32(0)}, {KindStructure, alm.ObjectOwner, 0xffff}}}
+var firstPlayerWords = playerWords{owners: []ownerWord{{KindUnit, alm.UnitOwner, ^uint32(0)}, {KindStructure, alm.ObjectOwner, 0xffff}}, number: keepRosterWords}
 
 // R2-ENGINE-3530.
-var secondPlayerWords = playerWords{owners: []ownerWord{{KindUnit, alm.SecondUnitOwner, 0xffff}, {KindStructure, alm.ObjectOwner, 0xffff}}, number: true}
+var secondPlayerWords = playerWords{owners: []ownerWord{{KindUnit, alm.SecondUnitOwner, 0xffff}, {KindStructure, alm.ObjectOwner, 0xffff}}, number: renumberRosterNumbers}
 
 func playerDelete(words playerWords) func(*Editor, walk, int) ([]part, error) {
 	return func(e *Editor, roster walk, index int) ([]part, error) {
@@ -218,15 +239,7 @@ func playerDeleteParts(e *Editor, roster walk, index int, words playerWords) ([]
 			}
 		}
 	}
-	if words.number {
-		gone, _ := roster.at(index)
-		number := e.u32(gone + alm.GroupColour)
-		for i := 0; i < roster.n(); i++ {
-			if at, _ := roster.at(i); i != index && e.u32(at+alm.GroupColour) > number {
-				parts = append(parts, e.wordPart(at+alm.GroupColour, -1))
-			}
-		}
-	}
+	parts = append(parts, words.number(e, roster, index)...)
 	if index >= playerLimit {
 		return parts, nil
 	}
