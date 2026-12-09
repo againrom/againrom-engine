@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -199,8 +200,8 @@ func TestTerrainPageAddsAGroundFromOnePicture(t *testing.T) {
 	if g, _ := rows.Group(13); g.Class != 9 || g.Secondary != 0 || len(s.undoWorkspace) != steps+2 {
 		t.Fatalf("the kind: %+v, %d steps", g, len(s.undoWorkspace)-steps)
 	}
-	if _, err := s.SetWorkspaceField(ui.ModTerrainScope, "13.secondary", "1"); err == nil || !strings.Contains(err.Error(), "Water") {
-		t.Fatalf("a water ground's blend: %v", err)
+	if _, err := s.SetWorkspaceField(ui.ModTerrainScope, "13.secondary", "1"); err == nil || !strings.Contains(err.Error(), "8, 8, 8 and 8") {
+		t.Fatalf("a water ground's blend without the water layout: %v", err)
 	}
 
 	cell := image.Point{X: 20, Y: 20}
@@ -253,6 +254,27 @@ func TestTerrainPageAddsAGroundFromOnePicture(t *testing.T) {
 	loaded, _, err := checkSnowField(t, dir)
 	g, ok := loaded.Group(13)
 	if err != nil || !ok || g.Class != 9 || g.Frames != [4]int{2, 2, 1, 1} {
+		t.Fatalf("the saved mod loads %+v: %v", loaded.Groups, err)
+	}
+	// Two more grounds with the water layout (8 by 4 squares): a water
+	// ground takes a shore, then a joint with the game's water whose strips
+	// are the other; the saved file loads with both.
+	for _, name := range []string{"Шельф.png", "Стык.png"} {
+		setTerrain(t, s, "newground", groundPNG(t, name, squaresPicture(8, 4)))
+		setTerrain(t, s, strconv.Itoa(s.ground)+".kind", "9")
+	}
+	setTerrain(t, s, terrainGridKey, "14")
+	if _, ok := terrainField(s, "14.water"); !ok {
+		t.Fatal("a water ground has no joint field")
+	}
+	setTerrain(t, s, "14.secondary", "1")
+	setTerrain(t, s, "14.water_strips", "15")
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	loaded, _, err = checkSnowField(t, dir)
+	g, ok = loaded.Group(14)
+	if err != nil || !ok || g.Secondary != 1 || g.Water != mod.TerrainWater || g.WaterStrips != 15 {
 		t.Fatalf("the saved mod loads %+v: %v", loaded.Groups, err)
 	}
 }

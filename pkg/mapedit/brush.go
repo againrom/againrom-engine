@@ -71,7 +71,8 @@ type Brush struct {
 	// Replace, on the tile plane, is the terrain kinds a stroke may change:
 	// a covered cell whose word KindOf reads as another kind is not painted,
 	// and only the corner rule's fix-up of the painted cells reaches it. nil
-	// replaces every kind. KindOf nil reads kinds by the stroke's classifier.
+	// replaces every kind. KindOf nil reads kinds by the stroke's classifier;
+	// a forest stroke reads the water of a mod group's cell through it.
 	Replace []uint8
 	KindOf  func(uint16) uint8
 	// Scatter, when it names classes, makes an object stroke plant or thin a
@@ -586,9 +587,13 @@ func (e *Editor) objectStroke(f frame, b Brush, at []Cell, w, h int) (edit, erro
 	return byteRuns(span, old, next), nil
 }
 
-// waterIndex is the tile index range the block plane's water arm tests
-// (TERR-PASS-049 (d)).
-func waterIndex(word uint16) bool { return alm.TileIndex(word)&0x300 == 0x200 }
+// isWater reports whether word shows water: an install word by the block
+// plane's index test (TERR-PASS-049 (d)), a word of a mod group by the kind
+// its row gives, which kind reads.
+func isWater(word uint16, kind func(uint16) uint8) bool {
+	g, _, water := wordGroup(word)
+	return water || g >= firstModGroup && kind(word) == ClassWater
+}
 
 // scatterStroke plants or thins Scatter.Classes over the cells the brush
 // covers, each cell once and in row order, so one source gives one result.
@@ -616,6 +621,10 @@ func (e *Editor) scatterStroke(f frame, b Brush, at []Cell, w, h int, class func
 	tiles := f.required(alm.TypeTiles)
 	old := append([]byte(nil), e.data[span.payloadOff:span.payloadOff+w*h]...)
 	next := append([]byte(nil), old...)
+	kind := class
+	if b.KindOf != nil {
+		kind = b.KindOf
+	}
 	for _, c := range b.Footprint(at, w, h) {
 		i := c.Y*w + c.X
 		if sc.Thin {
@@ -625,7 +634,7 @@ func (e *Editor) scatterStroke(f frame, b Brush, at []Cell, w, h int, class func
 			continue
 		}
 		word := binary.LittleEndian.Uint16(e.data[tiles.abs(2*i):])
-		if old[i] != 0 || waterIndex(word) || class(word) == ClassRoad || sc.Fenced != nil && sc.Fenced[i] {
+		if old[i] != 0 || isWater(word, kind) || class(word) == ClassRoad || sc.Fenced != nil && sc.Fenced[i] {
 			continue
 		}
 		if sc.Draw(100) < sc.Share {

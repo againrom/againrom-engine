@@ -117,7 +117,6 @@ var almReferences = nameTable{
 	"brush.go/(Brush).heights":                   {"alm.MaxHeight"},
 	"brush.go/(Brush).addHeights":                {"alm.MaxHeight"},
 	"brush.go/(*Editor).tileEdit":                {"alm.SavedTileGroupMask"},
-	"brush.go/waterIndex":                        {"alm.TileIndex"},
 	"groupbrush.go/(*Editor).groupStroke":        {"alm.TileGroup"},
 	"groupbrush.go/BrushGroup":                   {"alm.InstallTileGroups", "alm.TileGroupCount"},
 	"groupbrush.go/" + fileScope:                 {"alm.InstallTileGroups", "alm.TileGroupCount"},

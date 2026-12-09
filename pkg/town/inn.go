@@ -139,6 +139,18 @@ func (r OfferRow) Global() OfferGlobal {
 	return OfferGlobal{}
 }
 
+// Globals are the row's conditions on a mod global, of every form, in row
+// order; each keeps the form it was read from.
+func (r OfferRow) Globals() []OfferCondition {
+	var out []OfferCondition
+	for _, c := range r.When {
+		if c.Global.Set() {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // StandsAt reports whether the row stands at stage, by its stages, its
 // floor and its lifetime; stride is the step between main missions. A row
 // that stands from a stage on, or until won, stands at every later stage.

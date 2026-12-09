@@ -11,6 +11,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
 )
@@ -417,5 +418,50 @@ func TestMapEditorForestRefusesNoKindAndABadShare(t *testing.T) {
 	d.key("enter")
 	if d.e.Message() == "" {
 		t.Fatal("a typed 0 per cent was taken without a word")
+	}
+}
+
+// A solid forest stroke plants nothing on the cells of a mod water group
+// numbered 13 to 23 and plants on those of a mod land group numbered 24 to 27,
+// whose low index bits read as install water.
+func TestMapEditorForestReadsModWaterByItsRow(t *testing.T) {
+	forestSeed(t, 5)
+	waterGroups, landGroups := []int{13, 23}, []int{24, 27}
+	tiles := make([]byte, 2*40*40)
+	for y := 0; y < 40; y++ {
+		for x := 0; x < 40; x++ {
+			w := uint16(forestLand)
+			switch {
+			case x >= 10 && x <= 11 && y >= 5 && y <= 30:
+				w = uint16(waterGroups[x-10]<<6 | 0x14)
+			case x >= 14 && x <= 15 && y >= 5 && y <= 30:
+				w = uint16(landGroups[x-14]<<6 | 0x14)
+			}
+			binary.LittleEndian.PutUint16(tiles[2*(y*40+x):], w)
+		}
+	}
+	raw := synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Type1Payload: tiles, Overlay: make([]byte, 40*40), Type7Payload: make([]byte, 12)})
+	d, x := newForestDriver(t, raw)
+	var rows mod.TerrainData
+	for _, g := range waterGroups {
+		rows.Groups = append(rows.Groups, mod.TerrainGroup{Group: g, Class: mod.TerrainWater})
+	}
+	for _, g := range landGroups {
+		rows.Groups = append(rows.Groups, mod.TerrainGroup{Group: g, Class: 2})
+	}
+	x.table.Mods.Terrain = rows
+	d.forest(3, 16)
+	d.button(3, 3, "Solid")
+	d.stroke(false, image.Pt(20, 20))
+	_, planted := forestPlanes(t, d.bytes())
+	for y := 5; y <= 30; y++ {
+		for _, c := range []struct {
+			x    int
+			want bool
+		}{{10, false}, {11, false}, {14, true}, {15, true}} {
+			if got := planted[y*40+c.x] != 0; got != c.want {
+				t.Fatalf("cell (%d,%d): planted %v, want %v", c.x, y, got, c.want)
+			}
+		}
 	}
 }

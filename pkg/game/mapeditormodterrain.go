@@ -133,7 +133,27 @@ func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
 		name.Meaning = x.word("editor.terrain.name.help")
 		out = append(out, name,
 			ui.InspectionField{Key: key + "kind", Label: x.word("editor.terrain.kind"), Meaning: x.word("editor.terrain.kind.help"), Value: int64(g.Class), Choices: kinds},
-			ui.InspectionField{Key: key + "secondary", Label: x.word("editor.terrain.secondary"), Meaning: x.word("editor.terrain.secondary.help"), Value: int64(g.Secondary), Choices: underlays},
+			ui.InspectionField{Key: key + "secondary", Label: x.word("editor.terrain.secondary"), Meaning: x.word("editor.terrain.secondary.help"), Value: int64(g.Secondary), Choices: underlays})
+		if g.Class == mod.TerrainWater {
+			// A joint's water is the game's or a water row that names its
+			// shore; its strips are a water row with no shore and no joint.
+			waters := []ui.InspectionChoice{x.textChoice(0, x.word("editor.terrain.secondary.none")), x.textChoice(mod.TerrainWater, x.terrainKindWord(mod.TerrainWater))}
+			strips := []ui.InspectionChoice{x.textChoice(0, x.word("editor.terrain.secondary.none"))}
+			for _, o := range rows.Groups {
+				if o.Group == g.Group || o.Class != mod.TerrainWater {
+					continue
+				}
+				if o.Secondary != 0 {
+					waters = append(waters, x.textChoice(int64(o.Group), o.Name))
+				} else if o.Water == 0 {
+					strips = append(strips, x.textChoice(int64(o.Group), o.Name))
+				}
+			}
+			out = append(out,
+				ui.InspectionField{Key: key + "water", Label: x.word("editor.terrain.joint"), Meaning: x.word("editor.terrain.joint.help"), Value: int64(g.Water), Choices: waters},
+				ui.InspectionField{Key: key + "water_strips", Label: x.word("editor.terrain.joint.strips"), Meaning: x.word("editor.terrain.joint.strips.help"), Value: int64(g.WaterStrips), Choices: strips})
+		}
+		out = append(out,
 			ui.InspectionField{Key: key + "remove", Label: x.word("editor.terrain.remove"), Meaning: x.word("editor.terrain.remove.help"), Action: true, Column: 1})
 		for i := start; i < len(out); i++ {
 			out[i].Group = g.Name
@@ -225,25 +245,44 @@ func (s *mapInspectionEdits) terrainDraft(k kindFiles, key, value string) error 
 			if err != nil || n < 1 || n > len(mod.TerrainKinds) {
 				return x.modGone("editor.terrain.err.gone", key)
 			}
-			if n == mod.TerrainWater && r.Secondary != 0 {
-				return fmt.Errorf(x.word("editor.terrain.err.water"), r.Name)
+			if r.Secondary != 0 {
+				if err := x.stripsFit(g, n == mod.TerrainWater, "editor.terrain.err.layout", r.Name); err != nil {
+					return err
+				}
 			}
 			r.Class = uint8(n)
 		case "secondary":
 			n, err := strconv.Atoi(strings.TrimSpace(value))
-			if err != nil || n < 0 || n > len(mod.TerrainKinds) || n == mod.TerrainWater {
+			if err != nil || n < 0 || n > len(mod.TerrainKinds) {
 				return x.modGone("editor.terrain.err.gone", key)
 			}
-			if n != 0 && r.Class == mod.TerrainWater {
-				return fmt.Errorf(x.word("editor.terrain.err.water"), r.Name)
-			}
-			held, need := x.mod.strips[g], mapedit.BlendFrames(false)
-			for b := range need {
-				if n != 0 && held[b] < need[b] {
-					return fmt.Errorf(x.word("editor.terrain.err.layout"), r.Name, need[0], need[1], need[2], need[3])
+			if n != 0 {
+				if err := x.stripsFit(g, r.Class == mod.TerrainWater, "editor.terrain.err.layout", r.Name); err != nil {
+					return err
 				}
 			}
 			r.Secondary = uint8(n)
+		case "water", "water_strips":
+			n, err := strconv.Atoi(strings.TrimSpace(value))
+			if err != nil || n < 0 {
+				return x.modGone("editor.terrain.err.gone", key)
+			}
+			switch {
+			case n == 0:
+				r.Water, r.WaterStrips = 0, 0
+			case field == "water":
+				r.Water = n
+			default:
+				if o, ok := t.Group(n); ok {
+					if err := x.stripsFit(n, true, "editor.terrain.err.jointlayout", o.Name); err != nil {
+						return err
+					}
+				}
+				r.WaterStrips = n
+				if r.Water == 0 {
+					r.Water = mod.TerrainWater
+				}
+			}
 		case "name":
 			r.Name = strings.TrimSpace(value)
 		case "remove":
@@ -253,6 +292,19 @@ func (s *mapInspectionEdits) terrainDraft(k kindFiles, key, value string) error 
 		}
 		return nil
 	}, drop, nil)(k)
+}
+
+// stripsFit refuses a ground g whose held strips fall short of the blend
+// layout of water or of land, in the page's word with the ground's name and
+// the frames each column needs.
+func (x *MapInspector) stripsFit(g int, water bool, word, name string) error {
+	held, need := x.mod.strips[g], mapedit.BlendFrames(water)
+	for b := range need {
+		if held[b] < need[b] {
+			return fmt.Errorf(x.word(word), name, need[0], need[1], need[2], need[3])
+		}
+	}
+	return nil
 }
 
 // addGround adds a ground from the host picture source in the draft step

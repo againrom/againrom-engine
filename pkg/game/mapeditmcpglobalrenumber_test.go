@@ -214,7 +214,8 @@ func TestRenumberGlobalRefusesAMapOpenInAnotherTab(t *testing.T) {
 // A hand-out whose condition names the global moves with it.
 func TestRenumberGlobalMovesTheHandoutCondition(t *testing.T) {
 	first := string(synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "first", Type7Payload: make([]byte, 12)}))
-	e, s, _ := handoutEditFixture(t, "english", "", append(slices.Clone(fameFiles), [2]string{"maps/first.alm", first})...)
+	towns := "[[shop]]\ntown = 1\nchapter = 30\nmission = 32\nwhen = [{ global = 3, cmp = 4, value = 2 }]\n"
+	e, s, _ := handoutEditFixture(t, "english", towns, append(slices.Clone(fameFiles), [2]string{"maps/first.alm", first})...)
 	if _, err := s.SetWorkspaceField("handout", "select", rowPick(town.OfferKey{Table: town.SchoolTable, Town: 1, Chapter: 30, Topic: 32})); err != nil {
 		t.Fatal(err)
 	}
@@ -223,8 +224,29 @@ func TestRenumberGlobalMovesTheHandoutCondition(t *testing.T) {
 	report := commandReport(t, must("renumber", map[string]any{"kind": "global", "from": 3, "to": 9}))
 	s = formHost(e)
 	i := slices.IndexFunc(s.workspace.Project.Towns, func(r mod.OfferRecord) bool { return r.Table == town.SchoolTable })
-	if offers, _ := report["offers"].([]any); len(offers) != 1 || i < 0 || s.workspace.Project.Towns[i].Row.Global().ID != 9 {
+	if offers, _ := report["offers"].([]any); len(offers) != 2 || i < 0 || s.workspace.Project.Towns[i].Row.Global().ID != 9 {
 		t.Fatalf("renumber answers %v and leaves the hand-out rows %+v", report, s.workspace.Project.Towns)
+	}
+	// The row that states its global in when moves too, and no row is left
+	// at the old number for the check to refuse.
+	held := heldGlobals(t, s)
+	rules := offerRules{declares: func(_ string, n int32) bool {
+		return slices.ContainsFunc(held, func(g mod.Global) bool { return g.ID == n })
+	}}
+	stated := 0
+	for _, r := range s.workspace.Project.Towns {
+		for _, c := range r.Row.Globals() {
+			stated++
+			if c.Global.ID != 9 {
+				t.Fatalf("row %v keeps global %d", r.Key(), c.Global.ID)
+			}
+		}
+		if err := rules.check(r.Row, r.Table); err != nil {
+			t.Fatalf("row %v fails the check after the renumber: %v", r.Key(), err)
+		}
+	}
+	if stated != 2 {
+		t.Fatalf("%d global conditions after the renumber, want 2", stated)
 	}
 	if got := heldGlobals(t, s); len(got) != 1 || got[0].ID != 9 || got[0].Name != "fame" {
 		t.Fatalf("the page holds %+v", got)

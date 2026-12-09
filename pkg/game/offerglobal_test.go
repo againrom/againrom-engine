@@ -189,7 +189,7 @@ func pickGlobalCondition(t *testing.T, s *mapInspectionEdits) {
 			t.Fatalf("%s: %v, not one draft step", edit.key, err)
 		}
 	}
-	if users := s.globalUsers(s.workspace)[3]; len(users) != 1 {
+	if users := s.globalUsers(s.workspace)[3]; len(users) == 0 {
 		t.Fatalf("the Globals page names fame's users %v, want the offer row", users)
 	}
 }

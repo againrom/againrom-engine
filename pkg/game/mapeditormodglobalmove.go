@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"againrom/pkg/mapedit"
@@ -79,7 +78,9 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 	}
 	var offers []town.OfferKey
 	for _, r := range s.workspace.Project.Towns {
-		if g := r.Row.Global(); g.Set() && !r.Off && (g.Mod == "" || g.Mod == x.mod.id) && int(g.ID) == from {
+		if !r.Off && slices.ContainsFunc(r.Row.Globals(), func(c town.OfferCondition) bool {
+			return (c.Global.Mod == "" || c.Global.Mod == x.mod.id) && int(c.Global.ID) == from
+		}) {
 			offers = append(offers, r.Key())
 			move.Offers = append(move.Offers, fmt.Sprintf(x.word("editor.globals.use.offer"), mod.TownsFile, r.Table, r.Key()))
 		}
@@ -118,9 +119,27 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 			}
 			k.w.Project.Files[p.one.rel] = p.one.model.Bytes()
 		}
-		for _, key := range offers {
-			if err := s.editOffer(k.w, key, "global", strconv.Itoa(to), errors.New(x.word("editor.handout.gone"))); err != nil {
-				return err
+		// The rows are rewritten in one pass: the draft's check reads the
+		// mod's loaded globals, which still hold the old number.
+		for i := range k.w.Project.Towns {
+			rec := &k.w.Project.Towns[i]
+			if !slices.Contains(offers, rec.Key()) || rec.Off {
+				continue
+			}
+			rec.Row.When = slices.Clone(rec.Row.When)
+			for j := range rec.Row.When {
+				c := &rec.Row.When[j]
+				if !c.Global.Set() || int(c.Global.ID) != from || c.Global.Mod != "" && c.Global.Mod != x.mod.id {
+					continue
+				}
+				c.Global.ID = int32(to)
+				name := "global"
+				if c.Form == town.FormWhen {
+					name = "when"
+				}
+				if rec.Fields != nil && !slices.ContainsFunc(rec.Fields, func(f mod.PatchField) bool { return f.Name == name }) {
+					rec.Fields = append(slices.Clone(rec.Fields), mod.PatchField{Name: name})
+				}
 			}
 		}
 		return nil

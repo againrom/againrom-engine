@@ -279,6 +279,7 @@ func paintStroke(m *mapedit.Editor, op ui.BrushStroke, table *mapload.Table) (bo
 		}
 		b.Scatter = mapedit.Scatter{Classes: op.Forest.Kinds, Share: op.Forest.Share, Thin: op.Forest.Thin,
 			Draw: random.NewGo(int64(strokeSeed())).Intn, Fenced: fenced}
+		b.KindOf = table.TileClass
 	}
 	if op.Plane == ui.BrushPlaneTerrain {
 		tb, found := terrainFillBrush(table, op.Value, op.Fill)
