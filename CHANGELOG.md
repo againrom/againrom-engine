@@ -45,6 +45,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The map editor writes and reads map names, player names, trigger names and node labels of a second-game map in the install font's letters, in every place a map is opened (copy, area move, test play, map check).
 - [BASE] The mod window has a World map page: the base's world map with each mission's and town's point; dragging a mission writes its map-point, a switch writes its passage (road, text, none), and the page draws the road the game will draw. On the second game the page says the game places missions from its own catalog.
 - [BASE] A mission row's adjust changes any character's statistics and skills (set, or +N/-N, 1 to 100), puts items in his pack or on him (the worn piece goes to the pack, what does not fit to the ground beside him), once at the mission's fresh start and for good: in the party, placed on the map (the mission-70 placeholder is the stashed companion) or waiting; write_mission and mod_missions carry it.
+- [BASE] The mod window's Missions page edits a mission's character adjustments: add a block, pick the character (the hero included), set statistics and skills, the pack and worn gear, move a block up or down; each change is one undo step.
 
 ## 0.168.0
 

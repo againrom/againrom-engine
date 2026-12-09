@@ -422,7 +422,9 @@ func (s *mapInspectionEdits) adjustFields(list []mod.Adjustment) []ui.Inspection
 		}{{"wear", a.Wear}, {"pack", a.Pack}} {
 			out = append(out, ui.InspectionField{Key: prefix + l.key, Label: x.word("editor.mod.adjust" + l.key), Text: true, TextValue: strings.Join(l.items, ", "), Column: 1, Parent: prefix})
 		}
-		out = append(out, ui.InspectionField{Key: prefix + "remove", Label: x.modFieldLabel("remove"), Column: 1, Parent: prefix, Action: true})
+		for _, action := range []string{"up", "down", "remove"} {
+			out = append(out, ui.InspectionField{Key: prefix + action, Label: x.modFieldLabel(action), Column: 1, Parent: prefix, Action: true})
+		}
 	}
 	return append(out, ui.InspectionField{Key: "adjust.0.add", Label: x.word("editor.mod.addadjust"), Column: 1, Action: true})
 }

@@ -620,9 +620,11 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		}
 		if o.focus >= 0 && o.focus < len(o.fields) {
 			f := o.fields[o.focus]
-			if strings.HasPrefix(f.Key, "party.") {
+			if strings.HasPrefix(f.Key, "party.") || strings.HasPrefix(f.Key, "adjust.") {
 				parts := strings.Split(f.Key, ".")
-				action = parts[0] + "." + parts[1] + "." + action
+				if len(parts) >= 3 && parts[2] != "add" {
+					action = parts[0] + "." + parts[1] + "." + action
+				}
 			}
 		}
 		return true, e.modAction(action, "")

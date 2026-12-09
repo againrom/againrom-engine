@@ -13,7 +13,7 @@ import (
 
 func campaignFieldKey(key string) bool {
 	return key == "AutoGetMission" || key == "landing" || key == "guest" || key == "chapter" ||
-		key == "gold" || key == "class" || key == "sex" || key == "report" || strings.HasPrefix(key, "party.")
+		key == "gold" || key == "class" || key == "sex" || key == "report" || rowTableKey(key)
 }
 
 func (s *mapInspectionEdits) campaignRow(w *editorWorkspaceState, n int) (int, error) {
@@ -142,7 +142,7 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 	switch {
 	case !campaignFieldKey(key):
 		err = fmt.Errorf(x.word("editor.mod.err.packagefield"), key)
-	case key == "landing" || strings.HasPrefix(key, "party."):
+	case key == "landing" || rowTableKey(key):
 		err = trial.editModControl(w, key, value)
 	default:
 		err = trial.editPackageField(w, key, value)

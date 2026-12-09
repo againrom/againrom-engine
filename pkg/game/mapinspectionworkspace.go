@@ -121,6 +121,7 @@ func cloneWorkspace(w *editorWorkspaceState) *editorWorkspaceState {
 	next.Project = w.Project.clone()
 	party := mod.CloneMission(mod.Mission{Party: w.Package.Party})
 	next.Package.Party = party.Party
+	next.Package.Adjust = mod.CloneAdjust(w.Package.Adjust)
 	if w.Package.AutoGetMission != nil {
 		v := *w.Package.AutoGetMission
 		next.Package.AutoGetMission = &v

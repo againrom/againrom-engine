@@ -423,6 +423,14 @@ func (s *mapInspectionEdits) editAdjust(p *editorPackageSpec, id, field, value s
 		if len(p.Adjust) == 0 {
 			p.Adjust = nil
 		}
+	case "up", "down":
+		j := at + 1
+		if field == "up" {
+			j = at - 1
+		}
+		if j >= 0 && j < len(p.Adjust) {
+			p.Adjust[at], p.Adjust[j] = p.Adjust[j], p.Adjust[at]
+		}
 	case "character":
 		key, err := s.catalogKey(value, true, func(key string) bool { return key != a.Character && named(key) })
 		if err != nil {
