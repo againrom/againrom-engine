@@ -133,8 +133,7 @@ func CheckControlLayout(files map[string]string) []Violation {
 						if !ok {
 							return true
 						}
-						sel, ok := call.Fun.(*ast.SelectorExpr)
-						if !ok || (sel.Sel.Name != "In" && sel.Sel.Name != "Overlaps") || len(call.Args) != 1 {
+						if !isHitTest(call) {
 							return true
 						}
 						if what := ownRect(call.Args[0]); what != "" {
@@ -205,14 +204,40 @@ func sortedKeys(m map[string]string) []string {
 	return out
 }
 
-// holdsHitTest reports a one-argument .In or .Overlaps call in body.
+// isHitTest reports a one-argument .In or .Overlaps call whose receiver is a
+// geometry value (image.Point or image.Rectangle). A receiver rooted in the
+// alm package is a record text field, whose In narrows its codec: it holds no
+// rectangle, so it is no hit test.
+func isHitTest(call *ast.CallExpr) bool {
+	if len(call.Args) != 1 {
+		return false
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || (sel.Sel.Name != "In" && sel.Sel.Name != "Overlaps") {
+		return false
+	}
+	root := sel.X
+	for {
+		switch x := root.(type) {
+		case *ast.SelectorExpr:
+			root = x.X
+			continue
+		case *ast.IndexExpr:
+			root = x.X
+			continue
+		case *ast.Ident:
+			return x.Name != "alm"
+		}
+		return true
+	}
+}
+
+// holdsHitTest reports a hit test (see isHitTest) in body.
 func holdsHitTest(body *ast.BlockStmt) bool {
 	found := false
 	ast.Inspect(body, func(n ast.Node) bool {
-		if call, ok := n.(*ast.CallExpr); ok && len(call.Args) == 1 {
-			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "In" || sel.Sel.Name == "Overlaps") {
-				found = true
-			}
+		if call, ok := n.(*ast.CallExpr); ok && isHitTest(call) {
+			found = true
 		}
 		return true
 	})

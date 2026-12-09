@@ -52,6 +52,8 @@ func TestCheckControlLayoutNamesEachShape(t *testing.T) {
 			"package ui\nfunc draw(pointer image.Point, r image.Rectangle) bool { return pointer.In(r) }\n", ""},
 		{"a hit test off the surfaces", "pkg/ui/shopscreen.go",
 			"package ui\nfunc hit(p image.Point) bool { return p.In(image.Rect(1, 2, 3, 4)) }\n", ""},
+		{"a text field narrowing its codec", "pkg/ui/save_dialog.go",
+			"package ui\nfunc name() any { return alm.MapNameText.In(image.Rect(1, 2, 3, 4)) }\n", ""},
 		{"a test file", "pkg/ui/save_dialog_test.go",
 			"package ui\nfunc hit(p image.Point) bool { return p.In(image.Rect(1, 2, 3, 4)) }\n", ""},
 		{"a switch that returns one rectangle", "pkg/ui/a.go",
