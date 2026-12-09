@@ -399,7 +399,7 @@ func (e *MapEditor) Open(source string) error {
 		e.ShowOpenMap(i)
 		return nil
 	}
-	if _, ok := e.mapSet(); ok && e.doc != nil && !sameMapSource(e.doc.Source, source) && ParseMapSource(source).Kind != SourceNew {
+	if set, ok := e.mapSet(); ok && e.doc != nil && !sameMapSource(e.doc.Source, source) && ParseMapSource(source).Kind != SourceNew && !set.OtherMod(source) {
 		return e.openMap(source)
 	}
 	if e.Dirty() {
@@ -414,6 +414,10 @@ func (e *MapEditor) openMap(source string) error {
 		e.message = e.plainWord("editor.open.noopener")
 		return fmt.Errorf("%s", e.message)
 	}
+	// A map of another mod replaces the open mod's maps; it opens beside them
+	// only in the mod they belong to.
+	set, inMod := e.mapSet()
+	leaves := inMod && set.OtherMod(source)
 	next, err := e.open(source)
 	if err == nil {
 		err = checkOpened(next)
@@ -422,7 +426,7 @@ func (e *MapEditor) openMap(source string) error {
 		e.keptError(err)
 		return err
 	}
-	if _, ok := e.mapSet(); ok && ParseMapSource(source).Kind != SourceNew {
+	if inMod && !leaves && ParseMapSource(source).Kind != SourceNew {
 		if set, ok := Seam[InspectionMapSet](next.Edits); ok && set.InMod() {
 			return e.addOpenMap(next)
 		}

@@ -77,12 +77,12 @@ func (x *MapInspector) SetMod(dir string) error {
 	if x.archives != nil {
 		root = x.archives.Root
 	}
-	if root != "" && !tree.Packed() {
-		inside, err := pathWithin(root, dir)
+	if !tree.Packed() {
+		barred, err := x.barredInInstall(dir)
 		if err != nil {
 			return err
 		}
-		if inside && !admittedByGrant(dir, x.modWriteGrants()) {
+		if barred {
 			return fmt.Errorf(x.word("editor.mod.err.ininstall"), dir, root)
 		}
 	}
@@ -132,6 +132,19 @@ func (x *MapInspector) SetMod(dir string) error {
 	m.contextIssue = x.openModContext(m, e, root, draftView{}, nil)
 	x.setEditorMod(m)
 	return nil
+}
+
+// barredInInstall reports that the unpacked mod folder dir lies in the
+// install and in no folder the editor's mod grants admit.
+func (x *MapInspector) barredInInstall(dir string) (bool, error) {
+	if x.archives == nil || x.archives.Root == "" {
+		return false, nil
+	}
+	inside, err := pathWithin(x.archives.Root, dir)
+	if err != nil {
+		return false, err
+	}
+	return inside && !admittedByGrant(dir, x.modWriteGrants()), nil
 }
 
 // describedMod is the mod of entry e at dir as the editor reads it: its

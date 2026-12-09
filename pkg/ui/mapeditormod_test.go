@@ -36,6 +36,7 @@ type modesWorkspace struct {
 }
 
 func (p *modesWorkspace) InMod() bool                                    { return p.inMod }
+func (p *modesWorkspace) OtherMod(string) bool                           { return false }
 func (p *modesWorkspace) MissionNumber() int                             { return 25 }
 func (p *modesWorkspace) MapDirty() bool                                 { return p.dirty }
 func (p *modesWorkspace) MapSource() string                              { return "" }

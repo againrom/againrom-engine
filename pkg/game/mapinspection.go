@@ -255,6 +255,7 @@ func (x *MapInspector) wordChoices(ids ...string) []ui.InspectionChoice {
 func (x *MapInspector) Open(source string) (*ui.InspectionDocument, error) {
 	var b []byte
 	var err error
+	note := ""
 	switch src := ui.ParseMapSource(source); src.Kind {
 	case ui.SourceNew:
 		return x.openNew(source)
@@ -262,11 +263,19 @@ func (x *MapInspector) Open(source string) (*ui.InspectionDocument, error) {
 		b, err = readMapSource(x.archives.Containers, x.archives.Loose, src.Kind, src.Path)
 	default:
 		b, err = os.ReadFile(source)
+		if err == nil {
+			// A map of a mod folder is opened as the mod's.
+			note = x.joinMapMod(source)
+		}
 	}
 	if err != nil {
 		return nil, wordCause(err, "editor.err.open", source)
 	}
-	return x.inspect(b, source)
+	d, err := x.inspect(b, source)
+	if err == nil && note != "" && d.OpenNote == "" {
+		d.OpenNote = note
+	}
+	return d, err
 }
 
 // mapHostPath is the host file an editor source names: the source itself for

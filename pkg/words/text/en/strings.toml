@@ -1555,7 +1555,7 @@
 "editor.speaker.why.noplacement" = "This placement makes no unit in the game: its keys name no definition, so no dialog shows it."
 "editor.speaker.why.down" = "This unit starts the mission down or dead (its health is 0), and a dialog shows no unit in that state."
 "editor.speaker.why.nofit" = "No speaker record fits this unit: a dialog speaker is a record of the speaker list, and every record that shows a person states a sex, class or face this unit does not have."
-"editor.speaker.why.nomod" = "This unit can be its own speaker only in a map of a writable mod. This map is outside one (or the mod is packed): create or open a mod with it, then pick again."
+"editor.speaker.why.nomod" = "This unit becomes the speaker only on a map of a mod the editor can write. This map is from the install or a packed mod: create or open a mod with it."
 "editor.speaker.why.notfirst" ="Speaker record %s fits this unit, but a dialog shows the first unit that fits a record, and here that is %s."
 "editor.speaker.why.atcell" = "the unit at cell %d,%d"
 "editor.speaker.why.nopicture" = "No speaker record shows this creature: a dialog speaker is a record of the speaker list, and no record carries this creature's picture."

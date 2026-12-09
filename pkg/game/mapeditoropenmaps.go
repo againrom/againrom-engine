@@ -3,6 +3,8 @@ package game
 import (
 	"bytes"
 	"errors"
+	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -434,4 +436,67 @@ func (s *mapInspectionEdits) returnDrafts(held map[string][]byte, c mod.LayoutCh
 		s.workspace.Project.Files[moved(name)] = b
 	}
 	s.workspaceImage = workspaceBytes(s.workspace)
+}
+
+// modOfMap is the folder of the mod a map file lies in: the nearest ancestor
+// folder holding the manifest; empty for a map in none.
+func modOfMap(file string) string {
+	abs, err := filepath.Abs(file)
+	if err != nil {
+		return ""
+	}
+	for d := filepath.Dir(abs); ; {
+		if fi, err := os.Lstat(filepath.Join(d, mod.ManifestName)); err == nil && fi.Mode().IsRegular() {
+			return d
+		}
+		up := filepath.Dir(d)
+		if up == d {
+			return ""
+		}
+		d = up
+	}
+}
+
+// OtherMod reports that the map file source lies in a mod other than the open
+// one, so opening it leaves the open mod.
+func (s *mapInspectionEdits) OtherMod(source string) bool {
+	x := s.inspector
+	dir := modOfMap(source)
+	if dir == "" || x.mod != nil && sameSaveName(x.mod.dir, dir) {
+		return false
+	}
+	barred, _ := x.barredInInstall(dir)
+	return !barred
+}
+
+// joinMapMod makes the mod the host map file lies in the editor's mod, by the
+// one open route SetMod, as the mod window does; nothing is reopened when it
+// is open already. A map in no mod or in the install opens as it is. It
+// returns the note for a mod that did not open.
+func (x *MapInspector) joinMapMod(file string) string {
+	dir := modOfMap(file)
+	if dir == "" || x.mod != nil && sameSaveName(x.mod.dir, dir) {
+		return ""
+	}
+	if barred, _ := x.barredInInstall(dir); barred {
+		return ""
+	}
+	old := x.mod
+	if err := x.SetMod(dir); err != nil {
+		x.setEditorMod(old)
+		if strings.Contains(err.Error(), dir) {
+			return err.Error()
+		}
+		return fmt.Sprintf(x.word("editor.mod.err.folder"), dir, err)
+	}
+	if rel, err := filepath.Rel(dir, file); err == nil {
+		rel = namefold.ModTree(filepath.ToSlash(rel))
+		for _, m := range x.mod.missions.Missions {
+			if m.Map != "" && namefold.ModTree(m.Map) == rel {
+				x.mod.selected = m.RowID()
+				break
+			}
+		}
+	}
+	return ""
 }

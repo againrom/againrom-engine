@@ -24,6 +24,9 @@ const maxOpenMaps = 8
 type InspectionMapSet interface {
 	// InMod reports that a mod is open, so another map opens beside this one.
 	InMod() bool
+	// OtherMod reports that the map file source lies in a mod other than the
+	// open one, so opening it leaves the open mod and its maps.
+	OtherMod(source string) bool
 	// MissionNumber is the number of the mod's mission the map is; 0: none.
 	MissionNumber() int
 	// MapDirty reports the map's own unsaved changes.
