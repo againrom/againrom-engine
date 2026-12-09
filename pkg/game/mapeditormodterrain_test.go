@@ -121,7 +121,7 @@ func TestTerrainPageAddsAGroundFromOnePicture(t *testing.T) {
 	n := len(pic.Pix) / 4
 	average := color.RGBA{uint8((sum[0] + n/2) / n), uint8((sum[1] + n/2) / n), uint8((sum[2] + n/2) / n), 0xff}
 	steps := len(s.undoWorkspace)
-	setTerrain(t, s, "newground", groundPNG(t, "Glacier.png", pic))
+	setTerrain(t, s, "newground", groundPNG(t, "Ледник.png", pic))
 	if len(s.undoWorkspace) != steps+1 {
 		t.Fatalf("the add took %d steps", len(s.undoWorkspace)-steps)
 	}
@@ -154,7 +154,7 @@ func TestTerrainPageAddsAGroundFromOnePicture(t *testing.T) {
 		}
 	}
 	rows, err := mod.ParseTerrain("glacier", mod.TerrainFile, files[mod.TerrainFile])
-	if g, ok := rows.Group(13); err != nil || frames != 6 || len(rows.Groups) != 1 || !ok || g.Name != "Glacier" || g.Class != 1 || !g.HasMinimap || g.Minimap != average {
+	if g, ok := rows.Group(13); err != nil || frames != 6 || len(rows.Groups) != 1 || !ok || g.Name != "Ледник" || g.Class != 1 || !g.HasMinimap || g.Minimap != average {
 		t.Fatalf("%d frames; rows %+v, want average %v: %v", frames, rows.Groups, average, err)
 	}
 	if !groupBrush(s, 13) {
@@ -170,9 +170,12 @@ func TestTerrainPageAddsAGroundFromOnePicture(t *testing.T) {
 	// above the grid under its name.
 	grid, _ = terrainField(s, terrainGridKey)
 	last := grid.Choices[len(grid.Choices)-1]
-	if f, ok := terrainField(s, "13.name"); !ok || f.Group != "Glacier" || last.Value != 13 || last.Label != "Glacier" || grid.Value != 13 ||
+	if f, ok := terrainField(s, "13.name"); !ok || f.Group != "Ледник" || last.Value != 13 || last.Label != s.inspector.inspectionUTF8("Ледник") || grid.Value != 13 ||
 		grid.Icons[13] == nil || len(grid.Variations[13]) != 6 || len(grid.Choices) != len(mapedit.Palette)+1 {
 		t.Fatalf("the ground's cell %+v of %d, %d variations, name %+v", last, len(grid.Choices), len(grid.Variations[13]), f)
+	}
+	if rows := s.BrushTerrains(); rows[len(rows)-1].Name != last.Label {
+		t.Fatalf("the list row reads %q, the cell %q", rows[len(rows)-1].Name, last.Label)
 	}
 	if _, err := s.SetWorkspaceField(ui.ModTerrainScope, terrainGridKey, "-1"); err != nil {
 		t.Fatal(err)
@@ -183,10 +186,21 @@ func TestTerrainPageAddsAGroundFromOnePicture(t *testing.T) {
 	if _, err := s.SetWorkspaceField(ui.ModTerrainScope, terrainGridKey, "13"); err != nil {
 		t.Fatal(err)
 	}
+	// The ground blends into nothing; its six squares hold no blend layout,
+	// so a blend is refused in the page's words.
+	if f, ok := terrainField(s, "13.secondary"); !ok || f.Value != 0 || len(f.Choices) != len(mod.TerrainKinds) {
+		t.Fatalf("the blend field %+v", f)
+	}
+	if _, err := s.SetWorkspaceField(ui.ModTerrainScope, "13.secondary", "1"); err == nil || !strings.Contains(err.Error(), "Ледник") || !strings.Contains(err.Error(), "6, 13, 13") {
+		t.Fatalf("a blend without the layout: %v", err)
+	}
 	setTerrain(t, s, "13.kind", "9")
 	rows, _ = mod.ParseTerrain("glacier", mod.TerrainFile, s.workspace.Project.Files[mod.TerrainFile])
-	if g, _ := rows.Group(13); g.Class != 9 || len(s.undoWorkspace) != steps+2 {
+	if g, _ := rows.Group(13); g.Class != 9 || g.Secondary != 0 || len(s.undoWorkspace) != steps+2 {
 		t.Fatalf("the kind: %+v, %d steps", g, len(s.undoWorkspace)-steps)
+	}
+	if _, err := s.SetWorkspaceField(ui.ModTerrainScope, "13.secondary", "1"); err == nil || !strings.Contains(err.Error(), "Water") {
+		t.Fatalf("a water ground's blend: %v", err)
 	}
 
 	cell := image.Point{X: 20, Y: 20}
@@ -194,7 +208,7 @@ func TestTerrainPageAddsAGroundFromOnePicture(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = s.SetWorkspaceField(ui.ModTerrainScope, "13.remove", "")
-	if own := s.ownMap(); own == "" || err == nil || !strings.Contains(err.Error(), "Glacier") || !strings.Contains(err.Error(), own) {
+	if own := s.ownMap(); own == "" || err == nil || !strings.Contains(err.Error(), "Ледник") || !strings.Contains(err.Error(), own) {
 		t.Fatalf("the delete of a painted ground: %v, want the map %q", err, own)
 	}
 	if _, err := s.Undo(); err != nil {

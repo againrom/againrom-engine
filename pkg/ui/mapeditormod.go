@@ -193,6 +193,9 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 			return e.OpenDialogue(name)
 		}
 	}
+	if i := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key && f.Action && f.Dialogue.Name != "" }); i >= 0 && e.modWindow {
+		return e.openModDialogue(e.obj.fields[i].Dialogue)
+	}
 	focus, detail := e.obj.focus, e.obj.detail
 	button := -1
 	fieldKey := ""
@@ -620,7 +623,7 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		}
 		if o.focus >= 0 && o.focus < len(o.fields) {
 			f := o.fields[o.focus]
-			if strings.HasPrefix(f.Key, "party.") || strings.HasPrefix(f.Key, "adjust.") {
+			if ModMissionRowTable(f.Key) != "" {
 				parts := strings.Split(f.Key, ".")
 				if len(parts) >= 3 && parts[2] != "add" {
 					action = parts[0] + "." + parts[1] + "." + action

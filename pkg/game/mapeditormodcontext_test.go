@@ -80,7 +80,7 @@ func TestEditorModContextReadsTheKindsTheGameApplies(t *testing.T) {
 		if x.tiles == tiles || x.tiles.Slot(4*13) == nil || x.tiles.Slot(4*31+3) == nil {
 			t.Fatal("the tileset holds no strip of the mod's groups")
 		}
-		if rows := modBrushTerrains(x.table, x.tiles); len(rows) != 2 || rows[0].Class != mapedit.GroupBrush(13) {
+		if rows := modBrushTerrains(x.table, x.tiles, x.inspectionUTF8); len(rows) != 2 || rows[0].Class != mapedit.GroupBrush(13) {
 			t.Fatalf("brush rows %+v", rows)
 		}
 		if install.ModTerrain() != nil {

@@ -13,21 +13,16 @@ import (
 // lookalikes lists the words that show what tile word w shows: its strip
 // group and the corner state of the corner rule's table, every look-alike of
 // that state in table order; nil for a word outside the table, a word of a
-// mod group (whose low bits read as an install group) or a state with one
-// word.
-func lookalikes(w uint16) []uint16 {
-	if opaqueWord(w) {
-		return nil
-	}
-	i := w & alm.TileIndexMask
-	water := i&0x300 == 0x200
-	g := i >> 6 & 15
-	fg := g
+// mod group the rule holds no strip of (whose low bits read as an install
+// group) or a state with one word.
+func (r *cornerRule) lookalikes(w uint16) []uint16 {
+	fg, in, water := wordGroup(w)
+	g := fg
 	if water {
-		fg = waterGroup
+		g = w & alm.TileIndexMask >> 6
 	}
-	st, ok := stateOfWord[shapeKey{water, word{uint8(i >> 4 & 3), uint8(i & 15)}}]
-	if _, known := groupFamily(fg); !ok || !known {
+	st, ok := stateOfWord[shapeKey{water, in}]
+	if _, known := r.groupFamily(fg); !ok || !known {
 		return nil
 	}
 	k := 0
@@ -56,10 +51,15 @@ func draw(src func(int) int, n int) int { return max(0, min(src(n), n-1)) }
 // bits stay. The plane then takes the save normalisation (tileEdit). Units,
 // structures, objects and heights are not touched. It reports whether a byte
 // changed. A format with a tile classifier draws among the tiles of one class
-// and blend instead, inside its band.
-func (e *Editor) RandomizeTerrain(src func(n int) int) (bool, error) {
+// and blend instead, inside its band. A cell of a mod group of blends draws
+// among its group's words of the same corners, as an install strip's does.
+func (e *Editor) RandomizeTerrain(src func(n int) int, blends []GroupBlend) (bool, error) {
 	if src == nil {
 		return false, fmt.Errorf("mapedit: random terrain needs a random source")
+	}
+	rule, err := ruleOf(blends)
+	if err != nil {
+		return false, err
 	}
 	f := e.locate()
 	w, h := e.GridSize()
@@ -69,7 +69,7 @@ func (e *Editor) RandomizeTerrain(src func(n int) int) (bool, error) {
 	for x := range w {
 		for y := range h {
 			i := y*w + x
-			if ws := e.tileLookalikes(old[i], x, y, w, h); ws != nil {
+			if ws := e.tileLookalikes(rule, old[i], x, y, w, h); ws != nil {
 				next[i] = ws[draw(src, len(ws))]
 			}
 		}

@@ -2,8 +2,8 @@ package game
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
-	"os"
 	"path"
 	"path/filepath"
 	"reflect"
@@ -75,59 +75,33 @@ func (s *mapInspectionEdits) syncDialogueDrafts(d *editorModDocument, folder str
 	}
 }
 
-// openDialogues reads the dialogue files beside the open map into w: the
-// folder next to a map file on the host, then the project's drafts over it.
-func (s *mapInspectionEdits) openDialogues(w *editorWorkspaceState) {
+// openDialogues reads the dialogue files of the map of source into w: the
+// folder next to the map file on the host, under the project's drafts filed
+// at the open map's own place (editorModDocument.ownMap), through the one
+// reader of a dialogue folder (mod.DialogueFolder). A draft of another
+// mission's place never enters; a folder that cannot be read leaves a note.
+func (s *mapInspectionEdits) openDialogues(w *editorWorkspaceState, source string) {
 	x := s.inspector
-	var folder string
-	if p, ok := mapHostPath(ui.ParseMapSource(s.source), x.archives); ok && s.source != "" {
-		folder = mod.MissionPlace{Map: p}.Dialogs()
+	var dir, folder, under string
+	if p, ok := mapHostPath(ui.ParseMapSource(source), x.archives); ok && source != "" {
+		at := mod.MissionPlace{Map: p}.Dialogs()
+		dir, folder = filepath.Dir(at), filepath.Base(at)
 	}
-	if folder != "" {
-		var names []string
-		if entries, err := os.ReadDir(folder); err == nil {
-			for _, e := range entries {
-				if !e.IsDir() {
-					names = append(names, e.Name())
-				}
-			}
-		}
-		for name, b := range mod.DialogueFiles(names, mod.MaxFileBytes, func(e string) ([]byte, bool) {
-			b, err := os.ReadFile(filepath.Join(folder, e))
-			return b, err == nil
-		}) {
-			if w.Dialogues == nil {
-				w.Dialogues = map[string][]byte{}
-			}
-			w.Dialogues[name] = b
+	var drafts map[string][]byte
+	if d := w.Project; d != nil {
+		if own := d.ownMap(); own != "" {
+			drafts, under = d.Files, mod.MissionPlace{Map: own}.Dialogs()
 		}
 	}
-	s.overlayDialogueDrafts(w)
-}
-
-// overlayDialogueDrafts lays the project's drafts filed under the open map's
-// own place (editorModDocument.ownMap) over the dialogues of w. A draft of
-// another mission's place never enters.
-func (s *mapInspectionEdits) overlayDialogueDrafts(w *editorWorkspaceState) {
-	d := w.Project
-	if d == nil {
+	if folder == "" && under == "" {
 		return
 	}
-	own := d.ownMap()
-	if own == "" {
-		return
+	files, err := mod.DialogueFolder(dir, folder, drafts, under, folder, 0)
+	if err != nil {
+		s.openNote = fmt.Sprintf(words.For(x.pageLanguage()).Text("editor.dialogues.unread"), x.inLanguage(err))
 	}
-	prefix := mod.MissionPlace{Map: own}.Dialogs() + "/"
-	var names []string
-	for rel := range d.Files {
-		if strings.HasPrefix(rel, prefix) {
-			names = append(names, strings.TrimPrefix(rel, prefix))
-		}
-	}
-	for name, b := range mod.DialogueFiles(names, 0, func(e string) ([]byte, bool) {
-		b, ok := d.Files[prefix+e]
-		return b, ok
-	}) {
+	w.Dialogues = nil
+	for name, b := range files {
 		if w.Dialogues == nil {
 			w.Dialogues = map[string][]byte{}
 		}
@@ -317,6 +291,12 @@ func (s *mapInspectionEdits) DialogueIssues(d ui.DialogueData) []ui.DialogueIssu
 	if s.model != nil {
 		variables = dialogueVariables(s.model)
 	}
+	return dialogueIssues(d, variables)
+}
+
+// dialogueIssues are the file checks of d with variables script variables
+// for its once marks.
+func dialogueIssues(d ui.DialogueData, variables int) []ui.DialogueIssue {
 	var out []ui.DialogueIssue
 	f := toDialogue("", d, nil, nil)
 	for _, i := range mod.CheckDialogue(f, variables, f.NamedNodes()) {
@@ -421,13 +401,7 @@ func (s *mapInspectionEdits) WriteDialogueFor(owner ui.InspectionMessageOwner, n
 }
 
 func (s *mapInspectionEdits) writeDialogue(plan *ui.WizardTrigger, name string, d ui.DialogueData) (*ui.InspectionDocument, error) {
-	if !mod.ValidDialogueName(name) {
-		return nil, wordErr("editor.dialogue.err.name")
-	}
-	if issues := s.DialogueIssues(d); len(issues) != 0 {
-		return nil, wordErr("editor.dialogue.err.refused")
-	}
-	if err := s.dialogueFit(name, d); err != nil {
+	if err := s.admitDialogue(s.dialogueHeld(), name, d, s.DialogueIssues(d)); err != nil {
 		return nil, err
 	}
 	return s.change(func(m *mapedit.Editor) (bool, error) {
@@ -449,12 +423,25 @@ func (s *mapInspectionEdits) writeDialogue(plan *ui.WizardTrigger, name string, 
 	})
 }
 
+// admitDialogue is the one check of a dialogue write into either folder: the
+// name, the folder's file checks (issues) and the boxes; held are the
+// folder's files.
+func (s *mapInspectionEdits) admitDialogue(held map[string][]byte, name string, d ui.DialogueData, issues []ui.DialogueIssue) error {
+	if !mod.ValidDialogueName(name) {
+		return wordErr("editor.dialogue.err.name")
+	}
+	if len(issues) != 0 {
+		return wordErr("editor.dialogue.err.refused")
+	}
+	return s.dialogueFit(held, name, d)
+}
+
 // dialogueFit refuses d when a text of a node, in the editor's language, needs
 // more lines than the box the game draws that node in: the speaker's pane when
 // any node of the file has a speaker, and the node's replies under the text.
 // A node left as the stored file holds it, in a box that stands, is not the
-// author's change to refuse.
-func (s *mapInspectionEdits) dialogueFit(name string, d ui.DialogueData) error {
+// author's change to refuse. held are the files of d's folder.
+func (s *mapInspectionEdits) dialogueFit(held map[string][]byte, name string, d ui.DialogueData) error {
 	if s.inspector == nil || s.inspector.font == nil {
 		return nil
 	}
@@ -464,8 +451,8 @@ func (s *mapInspectionEdits) dialogueFit(name string, d ui.DialogueData) error {
 	}
 	lang = words.For(lang).Lang()
 	var stored ui.DialogueData
-	if _, held := s.dialogueHeld()[name]; held {
-		stored, _ = s.ReadDialogue(name)
+	if _, ok := held[name]; ok {
+		stored, _ = readDialogue(held, name)
 	}
 	boxOf := func(data ui.DialogueData, n ui.DialogueNodeData) ui.MessageBox {
 		box := ui.MessageBox{Portrait: dialogueNodePortrait(n.Speaks)}
@@ -638,3 +625,144 @@ func (s *mapInspectionEdits) RemoveDialogue(name string) (_ *ui.InspectionDocume
 		return m.Mark() != mark, nil
 	})
 }
+
+// DialogueFolder is the dialogue host of the open mod's own dialogue folder
+// (mod.ModDialogs), whose files are the talks of the towns file's tavern
+// rows; a mod folder open and ready holds it.
+func (s *mapInspectionEdits) DialogueFolder(folder string) (ui.InspectionDialogues, bool) {
+	if folder != mod.ModDialogs || !s.modPageHolds() || s.workspace.Project == nil {
+		return nil, false
+	}
+	return modTalkFolder{s}, true
+}
+
+// modTalkFolder is the mod's own dialogue folder as the dialogue window and
+// tools edit it: read through the one reader of a dialogue folder with the
+// project's drafts over it, written as the project's drafts
+// (syncDialogueDrafts) in one step of the mod workspace. A talk plays its
+// pages one after another, so a page offers no reply; the tavern rows that
+// name a dialogue are its users.
+type modTalkFolder struct{ s *mapInspectionEdits }
+
+// talkFiles are the files of the mod's own dialogue folder in the draft w.
+func (s *mapInspectionEdits) talkFiles(w *editorWorkspaceState) (map[string][]byte, error) {
+	if s.inspector.mod == nil || w == nil || w.Project == nil {
+		return nil, nil
+	}
+	return mod.DialogueFolder(s.inspector.mod.dir, mod.ModDialogs, w.Project.Files, mod.ModDialogs, mod.ModDialogs, 0)
+}
+
+// talkNames are the names of the files of the mod's own dialogue folder in
+// the draft w, sorted.
+func (s *mapInspectionEdits) talkNames(w *editorWorkspaceState) []string {
+	files, _ := s.talkFiles(w)
+	return slices.Sorted(maps.Keys(files))
+}
+
+// held is the folder's files as a write sees them.
+func (f modTalkFolder) held() (map[string][]byte, error) {
+	if err := f.s.prepareWorkspace(); err != nil {
+		return nil, err
+	}
+	return f.s.talkFiles(f.s.workspace)
+}
+
+func (f modTalkFolder) DialogueNames() []string {
+	if f.s.prepareWorkspace() != nil {
+		return nil
+	}
+	return f.s.talkNames(f.s.workspace)
+}
+
+func (f modTalkFolder) ReadDialogue(name string) (ui.DialogueData, error) {
+	files, err := f.held()
+	if err != nil {
+		return ui.DialogueData{}, err
+	}
+	return readDialogue(files, name)
+}
+
+func (f modTalkFolder) WriteDialogue(name string, d ui.DialogueData) (_ *ui.InspectionDocument, said error) {
+	s := f.s
+	defer s.worded(&said)
+	files, err := f.held()
+	if err != nil {
+		return nil, err
+	}
+	if err := s.admitDialogue(files, name, d, f.DialogueIssues(d)); err != nil {
+		return nil, err
+	}
+	b, err := mod.WriteDialogue(toDialogue(name, d, nil, nil))
+	if err != nil {
+		return nil, err
+	}
+	return f.put(name, b)
+}
+
+// put makes the folder's file name b, nil none, as one step of the mod.
+func (f modTalkFolder) put(name string, b []byte) (*ui.InspectionDocument, error) {
+	return f.s.changeWorkspace(func(w *editorWorkspaceState) error {
+		f.s.syncDialogueDrafts(w.Project, mod.ModDialogs, map[string][]byte{name: b})
+		return nil
+	})
+}
+
+func (f modTalkFolder) WriteDialogueFor(ui.InspectionMessageOwner, string, ui.DialogueData) (_ *ui.InspectionDocument, said error) {
+	defer f.s.worded(&said)
+	return nil, wordErr("editor.message.unavailable")
+}
+
+func (f modTalkFolder) RemoveDialogue(name string) (_ *ui.InspectionDocument, said error) {
+	defer f.s.worded(&said)
+	if users := f.DialogueUsers(name); len(users) != 0 {
+		rows := make([]string, len(users))
+		for i, u := range users {
+			rows[i] = u.Trigger
+		}
+		return nil, wordErr("editor.dialogue.err.talkused", name, strings.Join(rows, ", "))
+	}
+	return f.put(name, nil)
+}
+
+// DialogueUsers are the tavern rows that name the dialogue as their talk,
+// each by its row key on the Towns page.
+func (f modTalkFolder) DialogueUsers(name string) []ui.DialogueUser {
+	s := f.s
+	book := s.townsBook()
+	if book == nil || s.prepareWorkspace() != nil {
+		return nil
+	}
+	shown, _, _, err := s.townOffers(s.workspace)
+	if err != nil {
+		return nil
+	}
+	var out []ui.DialogueUser
+	for _, r := range shown {
+		if r.Talk.Name == name {
+			key := strings.TrimSuffix(townsOfferName(book.offerTable().Key(r)), ".")
+			out = append(out, ui.DialogueUser{Trigger: key, Index: -1, Actions: []uint32{}})
+		}
+	}
+	return out
+}
+
+// DialogueIssues are the file checks of d, with no script variable to mark
+// a reply, and each page that offers replies.
+func (f modTalkFolder) DialogueIssues(d ui.DialogueData) []ui.DialogueIssue {
+	out := dialogueIssues(d, 0)
+	word := "editor.dialogue.check.talkreplies"
+	for _, n := range d.Nodes {
+		if len(n.Replies) > 0 {
+			label := n.Name
+			if label == "" {
+				label = "#" + strconv.Itoa(n.ID)
+			}
+			out = append(out, ui.DialogueIssue{Rule: word, Node: label})
+		}
+	}
+	return out
+}
+
+func (f modTalkFolder) FreeMark(ui.DialogueData) int { return -1 }
+
+func (f modTalkFolder) DialogueVoices() []string { return f.s.DialogueVoices() }

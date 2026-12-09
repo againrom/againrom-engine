@@ -11,14 +11,16 @@ import (
 
 // modTerrainTable is a table whose mods add group 13 as grass, 26 as grass
 // (its low ten bits fall in the raw water range) and 31 as mountain, each
-// with two-frame strips.
+// with two-frame strips, and group 24 as mountain blending over stones (its
+// low ten bits fall in the raw water range too) with fourteen-frame strips.
 func modTerrainTable() *mapload.Table {
 	costs := originalTerrainCosts()
 	row := func(g int, class uint8) mod.TerrainGroup {
 		return mod.TerrainGroup{Mod: "snow-field", Group: g, Class: class, Name: "g", Frames: [4]int{2, 2, 2, 2}}
 	}
+	blend := mod.TerrainGroup{Mod: "snow-blend", Group: 24, Class: 8, Secondary: 6, Name: "b", Frames: [4]int{14, 14, 14, 14}}
 	t := &mapload.Table{TerrainCosts: &costs}
-	t.Mods.Terrain = mod.TerrainData{Groups: []mod.TerrainGroup{row(13, 2), row(26, 2), row(31, 8)}}
+	t.Mods.Terrain = mod.TerrainData{Groups: []mod.TerrainGroup{row(13, 2), row(26, 2), row(31, 8), blend}}
 	return t
 }
 
@@ -54,6 +56,21 @@ func TestModGroupCellsTakeTheirRowsLandKind(t *testing.T) {
 	// Without the rows the same words read as the original's low ten bits.
 	if got := mapload.Passability(m)[at(9, 8)]; got&1 != 1 {
 		t.Errorf("group 26 without a row: block %d, want the raw water arm's 1", got)
+	}
+	// A group blending mountain over stones is the install's group 7 word for
+	// word: each frame of each column takes group 7's block, cost and
+	// constructor static (TERR-PASS-050's transition rule).
+	for b := range 4 {
+		for s := range 14 {
+			m.Tiles[at(8, 8)], m.Tiles[at(9, 8)] = groupWord(24, b, s), groupWord(7, b, s)
+			p := mapload.Planes(m, table)
+			if p.BaseFault != nil {
+				t.Fatalf("column %d frame %d: %v", b, s, p.BaseFault)
+			}
+			if p.Block[at(8, 8)] != p.Block[at(9, 8)] || p.Cost[at(8, 8)] != p.Cost[at(9, 8)] || p.Base.Static[8*256+8] != p.Base.Static[8*256+9] {
+				t.Errorf("column %d frame %d: group 24 block %d cost %d, group 7 block %d cost %d", b, s, p.Block[at(8, 8)], p.Cost[at(8, 8)], p.Block[at(9, 8)], p.Cost[at(9, 8)])
+			}
+		}
 	}
 }
 

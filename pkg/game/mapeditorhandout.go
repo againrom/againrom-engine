@@ -202,7 +202,8 @@ func (s *mapInspectionEdits) offerFromField(prefix string, table town.OfferTable
 
 // offerConditions are the one builder of the fields of a row's conditions,
 // for a row of every table: the won missions, the global condition and the
-// when list as the towns file writes it.
+// when list, each condition of it by its kind's fields (conditionFields)
+// under when.N, numbered from 1, then the field that adds one.
 func (s *mapInspectionEdits) offerConditions(prefix string, table town.OfferTable, r town.OfferRow) []ui.InspectionField {
 	x := s.inspector
 	var listed []string
@@ -211,69 +212,73 @@ func (s *mapInspectionEdits) offerConditions(prefix string, table town.OfferTabl
 	}
 	won := workspaceText(prefix+"won", x.word("editor.handout.won"), strings.Join(listed, ", "))
 	won.Meaning = x.word("editor.handout.won.hint")
-	out := append([]ui.InspectionField{won}, s.offerGlobalFields(prefix, r)...)
-	v, _ := mod.OfferValue(table, "when", r)
-	when := workspaceText(prefix+"when", x.word("editor.towns.offer.when"), v)
-	when.Meaning = x.word("editor.towns.offer.when.hint")
-	return append(out, when)
+	out := append([]ui.InspectionField{won}, s.offerGlobalFields(prefix, r.Global(), true)...)
+	for i, c := range r.Stated(town.FormWhen) {
+		out = append(out, s.conditionFields(prefix+"when."+strconv.Itoa(i+1)+".", i+1, r, c)...)
+	}
+	add := ui.InspectionField{Key: prefix + "addwhen", Label: x.word("editor.towns.when.add"), Meaning: x.word("editor.towns.when.add.hint"),
+		Choices: append([]ui.InspectionChoice{x.wordChoice(0, "editor.towns.when.add.choose")}, s.conditionKindChoices()...)}
+	return append(out, add)
 }
 
-// offerGlobalFields are the fields of row r's global condition, when the mod
-// declares a global or r names one: the global by name, then, once one is
-// picked, the comparison by word and the value.
-func (s *mapInspectionEdits) offerGlobalFields(prefix string, r town.OfferRow) []ui.InspectionField {
+// offerGlobalFields are the fields of a global condition g, when the mod
+// declares a global or g names one: the global by name, with a choice of
+// none when none holds, then, once one is picked, the comparison by word
+// and the value.
+func (s *mapInspectionEdits) offerGlobalFields(prefix string, g town.OfferGlobal, none bool) []ui.InspectionField {
 	x := s.inspector
 	declared := x.modGlobalList(s.workspace)
-	stated := r.Global()
-	if len(declared) == 0 && !stated.Set() {
+	if len(declared) == 0 && !g.Set() {
 		return nil
 	}
-	pick := ui.InspectionField{Key: prefix + "global", Label: x.word("editor.handout.global"), Meaning: x.word("editor.handout.global.hint"),
-		Value: int64(stated.ID), Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.handout.global.none")}}
-	for _, g := range declared {
-		pick.Choices = append(pick.Choices, x.textChoice(int64(g.ID), g.Name))
+	pick := ui.InspectionField{Key: prefix + "global", Label: x.word("editor.handout.global"), Meaning: x.word("editor.handout.global.hint"), Value: int64(g.ID)}
+	if none {
+		pick.Choices = []ui.InspectionChoice{x.wordChoice(0, "editor.handout.global.none")}
 	}
-	if stated.Set() && !slices.ContainsFunc(declared, func(g mod.Global) bool { return g.ID == stated.ID }) {
-		pick.Choices = append(pick.Choices, x.textChoice(pick.Value, fmt.Sprintf(x.word("editor.handout.global.missing"), stated.ID)))
+	for _, d := range declared {
+		pick.Choices = append(pick.Choices, x.textChoice(int64(d.ID), d.Name))
 	}
-	if !stated.Set() {
+	if g.Set() && !slices.ContainsFunc(declared, func(d mod.Global) bool { return d.ID == g.ID }) {
+		pick.Choices = append(pick.Choices, x.textChoice(pick.Value, fmt.Sprintf(x.word("editor.handout.global.missing"), g.ID)))
+	}
+	if !g.Set() {
 		return []ui.InspectionField{pick}
 	}
-	cmp := ui.InspectionField{Key: prefix + "globalcmp", Label: x.word("editor.handout.global.cmp"), Value: int64(stated.Cmp)}
-	for c := int64(0); c <= scriptprofile.MaxCompare; c++ {
-		id, _ := ui.CmpWordID(c)
-		cmp.Choices = append(cmp.Choices, x.wordChoice(c, id))
-	}
-	return []ui.InspectionField{pick, cmp, workspaceText(prefix+"globalvalue", x.word("editor.handout.global.value"), strconv.Itoa(int(stated.Value)))}
+	cmp := ui.InspectionField{Key: prefix + "globalcmp", Label: x.word("editor.handout.global.cmp"), Value: int64(g.Cmp), Choices: s.cmpChoices()}
+	return []ui.InspectionField{pick, cmp, workspaceText(prefix+"globalvalue", x.word("editor.handout.global.value"), strconv.Itoa(int(g.Value)))}
 }
 
-// editOfferGlobal is row r with field key of its global condition set to
-// value: global picks a global the open mod declares in w or none,
-// globalcmp a comparison code and globalvalue the value.
-func (s *mapInspectionEdits) editOfferGlobal(w *editorWorkspaceState, r town.OfferRow, key, value string) (town.OfferRow, error) {
+// cmpChoices are the script comparisons by word.
+func (s *mapInspectionEdits) cmpChoices() []ui.InspectionChoice {
+	var out []ui.InspectionChoice
+	for c := int64(0); c <= scriptprofile.MaxCompare; c++ {
+		id, _ := ui.CmpWordID(c)
+		out = append(out, s.inspector.wordChoice(c, id))
+	}
+	return out
+}
+
+// editOfferGlobal is global condition g with field key set to value:
+// global picks a global the open mod declares in w or none, globalcmp a
+// comparison code and globalvalue the value.
+func (s *mapInspectionEdits) editOfferGlobal(w *editorWorkspaceState, g town.OfferGlobal, key, value string) (town.OfferGlobal, error) {
 	x := s.inspector
 	n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 32)
-	g := r.Global()
 	switch {
 	case key == "global" && err == nil && n == 0:
 		g = town.OfferGlobal{}
-	case key == "global" && err == nil && x.mod != nil && slices.ContainsFunc(x.modGlobalList(w), func(g mod.Global) bool { return int64(g.ID) == n }):
+	case key == "global" && err == nil && x.mod != nil && slices.ContainsFunc(x.modGlobalList(w), func(d mod.Global) bool { return int64(d.ID) == n }):
 		g.Mod, g.ID = x.mod.id, int32(n)
 	case key == "global" || !g.Set():
-		return r, errors.New(x.word("editor.handout.global.err"))
+		return g, errors.New(x.word("editor.handout.global.err"))
 	case key == "globalcmp" && err == nil && n >= 0 && n <= scriptprofile.MaxCompare:
 		g.Cmp = int32(n)
 	case key == "globalvalue" && err == nil:
 		g.Value = int32(n)
 	default:
-		return r, errors.New(x.word("editor.handout.global.err.number"))
+		return g, errors.New(x.word("editor.handout.global.err.number"))
 	}
-	var stated []town.OfferCondition
-	if g.Set() {
-		stated = append(stated, town.OfferCondition{Global: g})
-	}
-	r.State(town.FormGlobal, stated...)
-	return r, nil
+	return g, nil
 }
 
 func (s *mapInspectionEdits) offerTopicFields(prefix string, table town.OfferTable, r town.OfferRow) []ui.InspectionField {
@@ -500,7 +505,15 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 	case "off", "remove":
 		return r, nil
 	case "global", "globalcmp", "globalvalue":
-		return s.editOfferGlobal(w, r, key, value)
+		g, err := s.editOfferGlobal(w, r.Global(), key, value)
+		if err != nil {
+			return r, err
+		}
+		var stated []town.OfferCondition
+		if g.Set() {
+			stated = append(stated, town.OfferCondition{Global: g})
+		}
+		r.State(town.FormGlobal, stated...)
 	case "building":
 		i, err := s.number(key, value)
 		buildings := s.inspector.editorTables().handoutBuildings
@@ -545,6 +558,17 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 		} else {
 			r.Stages, r.From = list, 0
 		}
+	case "addwhen":
+		text := strings.TrimSpace(value)
+		if text == "" || text == "0" {
+			return r, nil
+		}
+		c, err := s.newCondition(w, r, text)
+		if err != nil {
+			return r, err
+		}
+		r.State(town.FormWhen, append(r.Stated(town.FormWhen), c)...)
+		return s.conditionsRead(w, r)
 	case "when":
 		r.State(town.FormWhen)
 		if text := strings.TrimSpace(value); text != "" {
@@ -557,12 +581,22 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 				r.When[i].Global.Mod = w.Package.ID
 			}
 		}
-	case "talk", "lasts":
+	case "talk", "lasts", "missionkey":
 		if r.Place != "" || s.townsBook().offerTable() == town.InnTable {
 			return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
 		}
 		return s.tavernQuestValue(w, r, key, strings.TrimSpace(value))
-	case "npc", "town", "chapter", "mission", "topic", "kind":
+	case "town":
+		if text := strings.TrimSpace(value); r.Place == "" && s.townsBook().offerTable() == town.TavernTable && (text == "" || text == "0") {
+			r.Town = mod.TavernTownDefault
+			return r, nil
+		}
+		n, err := s.number(key, value)
+		if err != nil {
+			return r, err
+		}
+		r.Town = n
+	case "npc", "chapter", "mission", "topic", "kind":
 		if text := strings.TrimSpace(value); key == "mission" && r.Place == "" && text != "" && strings.Trim(text, "-0123456789") != "" {
 			return s.missionByKey(w, r, text)
 		}
@@ -577,8 +611,6 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 			r.Topic = n
 		case "npc":
 			r.NPC = n
-		case "town":
-			r.Town = n
 		case "chapter":
 			if r.From > 0 {
 				r.From = n
@@ -589,17 +621,50 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 			r.Topic, r.Kind, r.MissionKey = n, town.MissionKind(n), ""
 		}
 	default:
+		if cond, ok := strings.CutPrefix(key, "when."); ok {
+			return s.editCondition(w, r, cond, strings.TrimSpace(value))
+		}
 		return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
 	}
 	return r, nil
 }
 
 // tavernQuestValue is tavern row r with key talk or lasts set to text as
-// the towns file writes it, a talk by its bare name; empty text takes the
-// key out.
+// the towns file writes it, a talk by its bare name or its number in the
+// mod's dialogue folder (talkNames); empty text takes the key out.
+// missionkey names the mission by the key of the mod's mission row of that
+// number, 0 by its number.
 func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.OfferRow, key, text string) (town.OfferRow, error) {
+	x := s.inspector
+	switch key {
+	case "missionkey":
+		n, err := strconv.Atoi(text)
+		if err != nil {
+			return s.missionByKey(w, r, text)
+		}
+		if n == 0 {
+			r.MissionKey = ""
+			return r, nil
+		}
+		i := slices.IndexFunc(w.Project.Missions, func(m mod.Mission) bool { return m.Number == n && m.Key != "" && !m.Off })
+		if i < 0 {
+			return r, fmt.Errorf(x.word("editor.towns.err.missionkey"), text)
+		}
+		return s.missionByKey(w, r, w.Project.Missions[i].Key)
+	}
 	switch key {
 	case "talk":
+		if n, err := strconv.Atoi(text); err == nil {
+			names := s.talkNames(w)
+			switch {
+			case n == 0:
+				text = ""
+			case n > 0 && n <= len(names):
+				text = names[n-1]
+			default:
+				return r, fmt.Errorf(x.word("editor.towns.err.talkname"), text)
+			}
+		}
 		if r.Talk = (town.TalkDialogue{}); text != "" {
 			text = strconv.Quote(text)
 		}

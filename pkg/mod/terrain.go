@@ -21,9 +21,16 @@ const (
 // of the group moves, blocks and prices as a cell of that class.
 var TerrainKinds = []string{"land", "grass", "flowers", "sand", "cracked", "stones", "savanna", "mountain", "water", "road"}
 
+// TerrainWater is the water kind's class, which no group blends over and
+// whose group blends over nothing.
+const TerrainWater = 9
+
 // TerrainGroup is one row of a mod's terrain file: tile group Group, whose
 // cells are of land kind Class (1 to 10, TerrainKinds), shown in the map
 // editor's terrain list as Name and on the minimap in Minimap when HasMinimap.
+// Secondary, when not 0, is the land kind the group blends over: its strips
+// follow the install's blend layout, and a cell takes Class or Secondary by
+// the install's rule for a transition cell.
 type TerrainGroup struct {
 	Mod  string
 	File string
@@ -31,6 +38,7 @@ type TerrainGroup struct {
 
 	Group      int
 	Class      uint8
+	Secondary  uint8
 	Name       string
 	Minimap    color.RGBA
 	HasMinimap bool
@@ -122,6 +130,15 @@ func ParseTerrain(id, file string, data []byte) (TerrainData, error) {
 						err = bad(p.line, "kind is %q; use one of %s", s, strings.Join(TerrainKinds, ", "))
 					}
 				}
+			case "secondary":
+				var s string
+				if s, err = text(); err == nil {
+					if i := slices.Index(TerrainKinds, s); i >= 0 && uint8(i+1) != TerrainWater {
+						g.Secondary = uint8(i + 1)
+					} else {
+						err = bad(p.line, "secondary is %q; a group blends over one of %s", s, strings.Join(slices.DeleteFunc(slices.Clone(TerrainKinds), func(k string) bool { return k == "water" }), ", "))
+					}
+				}
 			case "name":
 				if g.Name, err = text(); err == nil && (strings.TrimSpace(g.Name) == "" || len(g.Name) > 32) {
 					err = bad(p.line, "name must be 1 to 32 bytes")
@@ -145,6 +162,9 @@ func ParseTerrain(id, file string, data []byte) (TerrainData, error) {
 			if !have[need] {
 				return TerrainData{}, bad(t.line, "[[group]] has no %s", need)
 			}
+		}
+		if g.Secondary != 0 && g.Class == TerrainWater {
+			return TerrainData{}, bad(t.line, "group %d is of kind water, which blends by the water layout; a water group takes no secondary", g.Group)
 		}
 		if prior, ok := out.Group(g.Group); ok {
 			return TerrainData{}, bad(t.line, "group %d is already a row at line %d", g.Group, prior.Line)
@@ -172,7 +192,15 @@ func writeTerrain(_ string, source []byte, d Data) ([]byte, error) {
 			if err != nil {
 				return nil, fmt.Errorf("group %d: name: %w", g.Group, err)
 			}
-			pairs := []missionPair{{"group", strconv.Itoa(g.Group)}, {"kind", qKind}, {"name", qName}}
+			pairs := []missionPair{{"group", strconv.Itoa(g.Group)}, {"kind", qKind}}
+			if g.Secondary >= 1 && int(g.Secondary) <= len(TerrainKinds) {
+				qSecondary, err := writeString(TerrainKinds[g.Secondary-1])
+				if err != nil {
+					return nil, fmt.Errorf("group %d: secondary: %w", g.Group, err)
+				}
+				pairs = append(pairs, missionPair{"secondary", qSecondary})
+			}
+			pairs = append(pairs, missionPair{"name", qName})
 			if g.HasMinimap {
 				qMinimap, err := writeString(TerrainColour(g.Minimap))
 				if err != nil {

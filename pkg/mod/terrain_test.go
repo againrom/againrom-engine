@@ -21,8 +21,22 @@ func TestTerrainRowsReadAndRefuse(t *testing.T) {
 	}
 	snow, ok := d.Group(13)
 	ice, ok2 := d.Group(31)
-	if !ok || !ok2 || snow.Class != 2 || snow.Name != "Snow" || !snow.HasMinimap || snow.Minimap.R != 0xe8 || ice.Class != 8 || ice.HasMinimap {
+	if !ok || !ok2 || snow.Class != 2 || snow.Name != "Snow" || !snow.HasMinimap || snow.Minimap.R != 0xe8 || ice.Class != 8 || ice.HasMinimap || snow.Secondary != 0 || ice.Secondary != 0 {
 		t.Fatalf("rows %+v", d.Groups)
+	}
+	blendSrc, err := os.ReadFile(filepath.Join("..", "modrt", "testdata", "mods", "snow-blend", filepath.FromSlash(TerrainFile)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	blend, err := ParseTerrain("snow-blend", TerrainFile, blendSrc)
+	if drift, ok := blend.Group(24); err != nil || !ok || drift.Class != 2 || drift.Secondary != 1 {
+		t.Fatalf("snow-blend rows %+v: %v", blend.Groups, err)
+	}
+	k, _ := ScriptDataKind(TerrainFile)
+	if out, err := k.Write(TerrainFile, nil, Data{Terrain: blend}); err != nil || !strings.Contains(string(out), "secondary = \"land\"") {
+		t.Fatalf("written blend row:\n%s\n%v", out, err)
+	} else if back, err := ParseTerrain("m", TerrainFile, out); err != nil || back.Groups[0].Secondary != 1 {
+		t.Fatalf("blend row read back %+v: %v", back.Groups, err)
 	}
 	for _, c := range []struct{ src, want string }{
 		{"[[group]]\ngroup = 12\nkind = \"grass\"\nname = \"x\"\n", "terrain.toml:2: group is 12"},
@@ -31,6 +45,9 @@ func TestTerrainRowsReadAndRefuse(t *testing.T) {
 		{"[[group]]\ngroup = 13\nname = \"x\"\n", "has no kind"},
 		{"[[group]]\ngroup = 13\nkind = \"sand\"\nname = \"x\"\nminimap = \"red\"\n", "#rrggbb"},
 		{"[[group]]\ngroup = 13\nkind = \"sand\"\nname = \"x\"\n[[group]]\ngroup = 13\nkind = \"sand\"\nname = \"y\"\n", "already a row at line 1"},
+		{"[[group]]\ngroup = 13\nkind = \"sand\"\nsecondary = \"lava\"\nname = \"x\"\n", "terrain.toml:4: secondary is \"lava\""},
+		{"[[group]]\ngroup = 13\nkind = \"sand\"\nsecondary = \"water\"\nname = \"x\"\n", "secondary is \"water\""},
+		{"[[group]]\ngroup = 13\nkind = \"water\"\nsecondary = \"land\"\nname = \"x\"\n", "terrain.toml:1: group 13 is of kind water"},
 	} {
 		if _, err := ParseTerrain("m", TerrainFile, []byte(c.src)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q: %v, want %q", c.src, err, c.want)

@@ -48,9 +48,10 @@ func editorReaders() []editorReader {
 			args: []commandArg{opt("page", intArg("Message page"))}, read: (*MapEditor).readMessages},
 		{name: "unit_settings", help: "The unit settings window's preview: every field of a unit as it would read with the given number fields set; nothing is written",
 			args: []commandArg{req("index", intArg("Unit index")), opt("fields", fieldsArg())}, read: (*MapEditor).readUnitSettings},
-		{name: "dialogues", help: "The dialogue files of the open map's mod: each name, its node count and started_by, the triggers that start it, each with its index and its actions that start it", read: (*MapEditor).readDialogues},
+		{name: "dialogues", help: "The dialogue files of the open map's mod: each name, its node count and started_by, the triggers that start it, each with its index and its actions that start it; in folder dialogs, started_by the tavern rows naming it",
+			args: []commandArg{dialogueFolderArg()}, read: (*MapEditor).readDialogues},
 		{name: "read_dialogue", help: "One dialogue as write_dialogue takes it: nodes with id, name, text by language and hero variant (ru, ru_woman, ru_mage ...), speaker, next and voice; replies with text, next, once, mark, unavailable, when (condition pairs) and do (action numbers); and started_by",
-			args: []commandArg{req("name", textArg("Dialogue name"))}, read: (*MapEditor).readDialogue},
+			args: []commandArg{req("name", textArg("Dialogue name")), dialogueFolderArg()}, read: (*MapEditor).readDialogue},
 		{name: "search", help: "The search field's (Ctrl+F) hits for text, as its list shows them: each hit's category, its row's label, and the record (kind and index) or the unit group (player, group, unit count) choosing the hit selects; text is matched within the names and texts the Objects tree lists, letter case aside",
 			args: []commandArg{req("text", textArg("Search text"))}, read: (*MapEditor).readSearch},
 	}, modPageReaders()...)

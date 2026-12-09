@@ -167,6 +167,8 @@ func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBui
 		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.none"), won)
 	case p.kind == passageBrief:
 		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.brief"), won)
+	case p.crossOnly:
+		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.cross"), won)
 	case !point(p.from):
 		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.stands"), won)
 	}

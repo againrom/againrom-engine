@@ -30,6 +30,17 @@ type InspectionDialogues interface {
 	DialogueVoices() []string
 }
 
+// DialogueRef names a dialogue file: Folder is the folder of the open mod
+// that holds it, "" for the open map's own, and Name its name.
+type DialogueRef struct{ Folder, Name string }
+
+// InspectionDialogueFolders is a host that also keeps dialogue files in a
+// folder of the open mod other than the map's: DialogueFolder is the
+// dialogue host of folder, false when it keeps none there.
+type InspectionDialogueFolders interface {
+	DialogueFolder(folder string) (InspectionDialogues, bool)
+}
+
 // DialogueUser is a trigger that starts a dialogue: its label (its name, else
 // #n), its index, and the node ids of its actions that start the dialogue.
 type DialogueUser struct {

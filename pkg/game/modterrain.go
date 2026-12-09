@@ -50,9 +50,37 @@ func modTerrain(d mod.TerrainData, served map[string]modFileEntry, src terrain.E
 				return mod.TerrainData{}, at.Errorf("terrain group %d: %s: %v", row.Group, path, err)
 			}
 			out.Groups[i].Frames[b] = len(strip.SubCells)
+			if need := mapedit.BlendFrames()[b]; row.Secondary != 0 && len(strip.SubCells) < need {
+				return mod.TerrainData{}, at.Errorf("terrain group %d blends over %s: %s holds %d frames; column %d of the install's blend layout needs %d", row.Group, mod.TerrainKinds[row.Secondary-1], path, len(strip.SubCells), b, need)
+			}
 		}
 	}
 	return out, nil
+}
+
+// groupBlends are the mod groups of t that blend over a secondary kind, as
+// the map editor's corner rule takes them; nil for none.
+func groupBlends(t *mapload.Table) []mapedit.GroupBlend {
+	groups := t.ModTerrain()
+	if groups == nil {
+		return nil
+	}
+	var out []mapedit.GroupBlend
+	for _, r := range groups.Groups {
+		if r.Secondary != 0 {
+			out = append(out, mapedit.GroupBlend{Group: r.Group, Underlay: r.Secondary})
+		}
+	}
+	return out
+}
+
+// groupSwatchWord is the word a mod group's swatch shows: a blending group's
+// first full cell, else column 0, frame 0.
+func groupSwatchWord(r mod.TerrainGroup) uint16 {
+	if r.Secondary != 0 {
+		return mapedit.Variants(mapedit.GroupClass(r.Group))[0]
+	}
+	return uint16(r.Group << 6)
 }
 
 // setModTerrain gives the table the mods' terrain groups with their frames,
@@ -90,21 +118,24 @@ func groupWords(r mod.TerrainGroup) []uint16 {
 
 // modBrushTerrains are the terrain list's rows of the mod groups t's mods
 // add, each with the swatch of its column 0, frame 0.
-func modBrushTerrains(t *mapload.Table, tiles *terrain.Tileset) []ui.BrushTerrain {
+func modBrushTerrains(t *mapload.Table, tiles *terrain.Tileset, encode func(string) string) []ui.BrushTerrain {
 	groups := t.ModTerrain()
 	if groups == nil {
 		return nil
 	}
 	var out []ui.BrushTerrain
 	for _, r := range groups.Groups {
-		out = append(out, ui.BrushTerrain{Class: mapedit.GroupBrush(r.Group), Name: r.Name, Swatch: swatchOf(tiles, uint16(r.Group<<6))})
+		out = append(out, ui.BrushTerrain{Class: mapedit.GroupBrush(r.Group), Name: encode(r.Name), Swatch: swatchOf(tiles, groupSwatchWord(r))})
 	}
 	return out
 }
 
 // minimapGroupColours are the minimap colours of the mod groups: the row's
 // own colour, else the lookup's colour of its land kind's base word. With no
-// lookup such a row is left out and keeps the sampled tile colour.
+// lookup such a row is left out and keeps the sampled tile colour. Every cell
+// of a group takes the one colour, a blending group's transition cells too:
+// the install colours a transition cell from its word's own entry in the
+// lookup (MISSION-083), which holds no entry past the install's groups.
 func minimapGroupColours(p *ui.MinimapPaint, t *mapload.Table) {
 	groups := t.ModTerrain()
 	if p == nil || groups == nil {

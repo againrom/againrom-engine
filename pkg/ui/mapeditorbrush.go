@@ -107,6 +107,9 @@ type BrushStroke struct {
 // terrain class has.
 type InspectionBrushFill interface {
 	BrushVariants(class int) int
+	// BrushVariantSwatch is the picture of the tile a stroke of the class
+	// paints under a variant fill; nil when it has none.
+	BrushVariantSwatch(class int, fill BrushFill) *image.RGBA
 }
 
 // InspectionBrush is the optional seam of a host whose document paints terrain,
@@ -317,6 +320,13 @@ func (e *MapEditor) brushPicture() (pic *image.RGBA, ok bool) {
 	sel := e.brush.sel[e.brush.mode]
 	if e.brush.mode == brushTerrain {
 		if terrains := h.BrushTerrains(); sel >= 0 && sel < len(terrains) {
+			if f, ok := Seam[InspectionBrushFill](h); ok {
+				if fill := e.brushFill(); fill.Mode == BrushFillVariant {
+					if pic := f.BrushVariantSwatch(terrains[sel].Class, fill); pic != nil {
+						return pic, true
+					}
+				}
+			}
 			return terrains[sel].Swatch, true
 		}
 		return nil, true

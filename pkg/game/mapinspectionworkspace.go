@@ -244,7 +244,7 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 	} else if _, sc, err := wizardScript(s.model); err == nil {
 		w.Labels = liveLabels(sc, s.model.Profile(), labels)
 	}
-	s.openDialogues(w)
+	s.openDialogues(w, s.source)
 	w.Package.Manifest.ID, w.Package.Manifest.Title = w.Package.ID, w.Package.Title
 	s.workspace, s.workspaceImage = w, workspaceBytes(w)
 	s.savedWorkspace = s.workspaceImage

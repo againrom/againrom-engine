@@ -1311,7 +1311,7 @@ func (e *MapEditor) configureDialog(r int) {
 			return
 		}
 		name := strings.TrimSpace(row.vals[k+1])
-		if err := e.openDialogue(name, !e.dialogueExists(name), owner); err != nil {
+		if err := e.openDialogue(name, !e.dialogueExists("", name), owner); err != nil {
 			e.obj.note = e.editorHostText(err.Error())
 		}
 		return

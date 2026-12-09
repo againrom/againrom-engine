@@ -26,7 +26,7 @@ func TestRandomTerrainWalksTheMapXOuterYInner(t *testing.T) {
 	var pool []uint16
 	seen := map[int]bool{}
 	for i := range uint16(0x400) {
-		if ws := lookalikes(i); ws != nil && !seen[len(ws)] {
+		if ws := installRule.lookalikes(i); ws != nil && !seen[len(ws)] {
 			seen[len(ws)] = true
 			pool = append(pool, i)
 		}
@@ -47,7 +47,7 @@ func TestRandomTerrainWalksTheMapXOuterYInner(t *testing.T) {
 	var want []int
 	for x := range w {
 		for y := range h {
-			if ws := lookalikes(now[y*w+x]); ws != nil {
+			if ws := installRule.lookalikes(now[y*w+x]); ws != nil {
 				want = append(want, len(ws))
 			}
 		}
@@ -55,7 +55,7 @@ func TestRandomTerrainWalksTheMapXOuterYInner(t *testing.T) {
 	var other []int
 	for y := range h {
 		for x := range w {
-			if ws := lookalikes(now[y*w+x]); ws != nil {
+			if ws := installRule.lookalikes(now[y*w+x]); ws != nil {
 				other = append(other, len(ws))
 			}
 		}
@@ -64,7 +64,7 @@ func TestRandomTerrainWalksTheMapXOuterYInner(t *testing.T) {
 		t.Fatal("the fixture cannot tell the two walks apart")
 	}
 	var got []int
-	if _, err := e.RandomizeTerrain(func(n int) int { got = append(got, n); return 0 }); err != nil {
+	if _, err := e.RandomizeTerrain(func(n int) int { got = append(got, n); return 0 }, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(got, want) {

@@ -77,7 +77,7 @@ func TestHostWholeMapCommandsFollowTheSeed(t *testing.T) {
 		call func(*mapInspectionEdits, uint32) (*ui.InspectionDocument, error)
 		draw func(*mapedit.Editor, func(int) int) (bool, error)
 	}{
-		{"terrain", (*mapInspectionEdits).RandomTerrain, (*mapedit.Editor).RandomizeTerrain},
+		{"terrain", (*mapInspectionEdits).RandomTerrain, func(e *mapedit.Editor, src func(int) int) (bool, error) { return e.RandomizeTerrain(src, nil) }},
 		{"heights", (*mapInspectionEdits).RandomHeights, (*mapedit.Editor).RandomizeHeights},
 	} {
 		a, b, c := openNewHost(t, "new/48x48"), openNewHost(t, "new/48x48"), openNewHost(t, "new/48x48")

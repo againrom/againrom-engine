@@ -6,11 +6,9 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 
 	"againrom/pkg/data"
-	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
@@ -230,130 +228,7 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		}
 		return s.makeMission(w, d.Loose)
 	default:
-		_, id, field, ok := modRowIDs(key, 1)
-		if !ok || field == "" || strings.Contains(field, ".") {
-			return errors.New(s.inspector.word("editor.mod.err.partyfield"))
-		}
-		if strings.HasPrefix(key, "adjust.") {
-			return s.editAdjust(p, id, field, value)
-		}
-		at, e := strconv.Atoi(id)
-		if e != nil {
-			return e
-		}
-		if field == "add" {
-			if len(p.Party) >= mod.MaxGuestParty {
-				return fmt.Errorf(s.inspector.word("editor.mod.err.partyfull"), mod.MaxGuestParty)
-			}
-			key, err := s.firstFreeKey(false, func(key string) bool {
-				return slices.ContainsFunc(p.Party, func(g mod.GuestMember) bool { return g.Character == key })
-			})
-			if err != nil {
-				return err
-			}
-			p.Party = append(p.Party, mod.GuestMember{Character: key})
-			return nil
-		}
-		if at < 0 || at >= len(p.Party) {
-			return errors.New(s.inspector.word("editor.mod.err.nomember"))
-		}
-		g := &p.Party[at]
-		switch field {
-		case "character":
-			key, err := s.catalogKey(value, false, func(key string) bool {
-				for i, c := range p.Party {
-					if i != at && c.Character == key {
-						return true
-					}
-				}
-				return false
-			})
-			if err != nil {
-				return err
-			}
-			g.Character = key
-		case "level":
-			n, e := strconv.Atoi(value)
-			if e != nil || n < 0 || n > mod.MaxGuestLevel {
-				return errors.New(s.inspector.word("editor.mod.err.level"))
-			}
-			g.Level = n
-		case "remove":
-			if len(p.Party) == 1 {
-				return errors.New(s.inspector.word("editor.mod.err.lastmember"))
-			}
-			p.Party = append(p.Party[:at], p.Party[at+1:]...)
-		case "up", "down":
-			j := at + 1
-			if field == "up" {
-				j = at - 1
-			}
-			if j >= 0 && j < len(p.Party) {
-				p.Party[at], p.Party[j] = p.Party[j], p.Party[at]
-			}
-		case "armour":
-			if value == "0" {
-				g.Armour = nil
-			} else if value == "1" {
-				if g.Armour == nil {
-					g.Armour = []string{}
-				}
-			} else {
-				return errors.New(s.inspector.word("editor.mod.err.armour"))
-			}
-		default:
-			kind := field
-			if kind != "weapon" && kind != "shield" && !strings.HasPrefix(kind, "armour") {
-				return fmt.Errorf(s.inspector.word("editor.mod.err.partykey"), kind)
-			}
-			cell := data.HumanCellWeapon
-			if kind == "shield" {
-				cell = data.HumanCellShield
-			}
-			if strings.HasPrefix(kind, "armour") {
-				n, e := strconv.Atoi(strings.TrimPrefix(kind, "armour"))
-				if e != nil || n < 0 || n >= 8 {
-					return errors.New(s.inspector.word("editor.mod.err.armourcell"))
-				}
-				cell = data.HumanCellArmour + n
-				kind = "armour"
-			}
-			if value == "-1" && kind != "armour" {
-				if kind == "weapon" {
-					g.Weapon = nil
-				} else {
-					g.Shield = nil
-				}
-				return nil
-			}
-			name := value
-			if n, e := strconv.ParseInt(value, 10, 64); e == nil {
-				if n == 0 {
-					name = ""
-				} else {
-					var ok bool
-					name, ok = s.partyItemName(kind, n)
-					if !ok {
-						return fmt.Errorf(s.inspector.word("editor.mod.err.item"), kind)
-					}
-				}
-			}
-			if s.inspector.table != nil {
-				if e := mapload.CheckCharacterCells(s.inspector.table, map[int]string{cell: name}); e != nil {
-					return e
-				}
-			}
-			if kind == "weapon" {
-				g.Weapon = &name
-			} else if kind == "shield" {
-				g.Shield = &name
-			} else {
-				for len(g.Armour) <= cell-data.HumanCellArmour {
-					g.Armour = append(g.Armour, "")
-				}
-				g.Armour[cell-data.HumanCellArmour] = name
-			}
-		}
+		return s.editRowTable(p, key, value)
 	}
 	return nil
 }
@@ -385,82 +260,10 @@ func (s *mapInspectionEdits) modCharacters() []mod.Character {
 }
 
 // rowTableKey reports that key is a field or button of one of the Missions
-// page's row tables, the party's party.N.* and the adjust's adjust.N.*,
-// which the page's controls edit (editModControl).
+// page's row tables (ui.ModMissionRowTables), which the page's controls edit
+// (editRowTable).
 func rowTableKey(key string) bool {
-	return strings.HasPrefix(key, "party.") || strings.HasPrefix(key, "adjust.")
-}
-
-// editAdjust sets field of adjustment at of p's adjust to value as the
-// Missions page's adjust rows do: add names the main hero, else the first
-// catalog character no adjustment names; character takes a choice of
-// adjustFields or a key; a number takes ParseAdjustValue's text; wear and
-// pack take item names split by commas. The game's mod reader checks the row
-// the edit leaves.
-func (s *mapInspectionEdits) editAdjust(p *editorPackageSpec, id, field, value string) error {
-	at, err := strconv.Atoi(id)
-	if err != nil {
-		return err
-	}
-	named := func(key string) bool {
-		return slices.ContainsFunc(p.Adjust, func(a mod.Adjustment) bool { return a.Character == key })
-	}
-	if field == "add" {
-		key, err := s.firstFreeKey(true, named)
-		if err != nil {
-			return err
-		}
-		p.Adjust = append(p.Adjust, mod.Adjustment{Character: key})
-		return nil
-	}
-	if at < 0 || at >= len(p.Adjust) {
-		return errors.New(s.inspector.word("editor.mod.err.noadjust"))
-	}
-	a := &p.Adjust[at]
-	switch field {
-	case "remove":
-		p.Adjust = slices.Delete(p.Adjust, at, at+1)
-		if len(p.Adjust) == 0 {
-			p.Adjust = nil
-		}
-	case "up", "down":
-		j := at + 1
-		if field == "up" {
-			j = at - 1
-		}
-		if j >= 0 && j < len(p.Adjust) {
-			p.Adjust[at], p.Adjust[j] = p.Adjust[j], p.Adjust[at]
-		}
-	case "character":
-		key, err := s.catalogKey(value, true, func(key string) bool { return key != a.Character && named(key) })
-		if err != nil {
-			return err
-		}
-		a.Character = key
-	case "wear", "pack":
-		var items []string
-		for _, name := range strings.Split(value, ",") {
-			if name = strings.TrimSpace(name); name != "" {
-				items = append(items, name)
-			}
-		}
-		if field == "wear" {
-			a.Wear = items
-		} else {
-			a.Pack = items
-		}
-	default:
-		v, _ := a.Number(field)
-		if v == nil {
-			return errors.New(s.inspector.word("editor.mod.err.adjustfield"))
-		}
-		n, err := mod.ParseAdjustValue(value)
-		if err != nil {
-			return fmt.Errorf("%s %v", field, err)
-		}
-		*v = n
-	}
-	return nil
+	return ui.ModMissionRowTable(key) != ""
 }
 
 func (s *mapInspectionEdits) partyItemName(kind string, code int64) (string, bool) {

@@ -104,7 +104,7 @@ func (e *MapEditor) readTexts(scope string) (*textBook, error) {
 			}
 		}
 	}
-	if h, ok := e.dialogueHost(); ok && wants("dialogues") {
+	if h, ok := e.dialogueHostIn(""); ok && wants("dialogues") {
 		for _, name := range h.DialogueNames() {
 			d, err := h.ReadDialogue(name)
 			if err != nil {

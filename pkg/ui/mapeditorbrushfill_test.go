@@ -16,6 +16,11 @@ func (fillProbe) BrushVariants(class int) int {
 	return 1
 }
 
+// BrushVariantSwatch answers a picture as wide as the variant's number.
+func (fillProbe) BrushVariantSwatch(_ int, f BrushFill) *image.RGBA {
+	return image.NewRGBA(image.Rect(0, 0, f.Variant+1, 1))
+}
+
 func fillEditor(t *testing.T) (*MapEditor, *brushProbe) {
 	t.Helper()
 	e, p := brushEditor(t)
@@ -64,6 +69,15 @@ func TestBrushWindowFillRowChoosesTheCentreFill(t *testing.T) {
 	if f := stroke().Fill; f != (BrushFill{Mode: BrushFillVariant, Variant: 1}) {
 		t.Fatalf("stroke fill %+v, want variant 2", f)
 	}
+	if s, _ = e.listSpec(); s.ListPicture == nil || s.ListPicture.Bounds().Dx() != 2 {
+		t.Fatalf("the preview under variant 2 is %v, not the host's variant swatch", s.ListPicture)
+	}
+	pressBrushButton(t, e, 2, 1)
+	if s, _ = e.listSpec(); s.ListPicture != nil && s.ListPicture.Bounds().Dy() == 1 {
+		t.Fatal("the random fill's preview shows a variant swatch")
+	}
+	pressBrushButton(t, e, 2, 3)
+	pressBrushButton(t, e, 2, 3)
 	pressBrushButton(t, e, 2, 2)
 	pressBrushButton(t, e, 2, 2)
 	if s, _ = e.listSpec(); s.Rows[2].Value != "Variant 7 of 7" {

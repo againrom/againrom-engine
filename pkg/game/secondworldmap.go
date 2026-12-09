@@ -306,7 +306,7 @@ func (p *worldMapPage) leaveWorldMap() {
 	p.host.stopMapSounds()
 	if p.policy().Leave == "square" {
 		s := p.worldMapNow()
-		s.route, s.shown, s.cross, s.selected = nil, 0, 0, -1
+		s.route, s.shown, s.cross, s.selected, s.crossOnly = nil, 0, 0, -1, false
 		p.host.atSquare()
 	}
 }
@@ -329,7 +329,7 @@ func (p *worldMapPage) arriveWorldMap() ui.TownAction {
 		return worldMapLocationEntries[row.Mission](t, s.missions[0])
 	}
 	i := s.selected
-	s.route, s.shown, s.selected = nil, 0, -1
+	s.route, s.shown, s.selected, s.crossOnly = nil, 0, -1, false
 	if row.ClearCross {
 		s.cross = 0
 	}

@@ -11,6 +11,7 @@ import (
 
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
@@ -390,23 +391,260 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 	return out
 }
 
-// tavernQuestFields are a tavern row's keys of its typed row table beside
-// its key and its conditions: the mission row key it names its mission by
-// (a write of mission names one), then talk and lasts as the towns file
-// writes them, a talk by its bare name.
+// tavernQuestFields are a tavern row's fields beside its key and its
+// conditions (offerConditions): the mission row it names its mission by,
+// its talk of the mod's dialogue folder with the button that opens it in
+// the dialogue window, its lifetime as the towns file writes it and its
+// town.
 func (s *mapInspectionEdits) tavernQuestFields(prefix string, table town.OfferTable, r town.OfferRow) []ui.InspectionField {
 	x := s.inspector
-	out := []ui.InspectionField{{Key: prefix + "missionkey", Label: x.word("editor.towns.offer.key"), ReadOnly: true, Text: true, TextValue: r.MissionKey}}
-	for _, k := range []struct{ key, word string }{{"talk", "dialogue"}, {"lasts", "lasts"}} {
-		v, _ := mod.OfferValue(table, k.key, r)
-		if name, err := strconv.Unquote(v); err == nil {
-			v = name
+	w := s.workspace
+	key := ui.InspectionField{Key: prefix + "missionkey", Label: x.word("editor.towns.offer.key"), Meaning: x.word("editor.towns.offer.key.hint"),
+		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.key.none")}}
+	for _, m := range w.Project.Missions {
+		if m.Key != "" && !m.Off && m.Number > 0 {
+			key.Choices = append(key.Choices, x.textChoice(int64(m.Number), m.Key))
 		}
-		f := workspaceText(prefix+k.key, x.word("editor.towns.offer."+k.word), v)
-		f.Meaning = x.word("editor.towns.offer." + k.word + ".hint")
-		out = append(out, f)
+	}
+	if r.MissionKey != "" {
+		key.Value = int64(r.Topic)
+	}
+	talk := ui.InspectionField{Key: prefix + "talk", Label: x.word("editor.towns.offer.dialogue"), Meaning: x.word("editor.towns.offer.dialogue.hint"),
+		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.dialogue.none")}}
+	names := s.talkNames(w)
+	for i, name := range names {
+		talk.Choices = append(talk.Choices, x.textChoice(int64(i+1), name))
+	}
+	if r.Talk.Name != "" {
+		if talk.Value = int64(slices.Index(names, r.Talk.Name) + 1); talk.Value == 0 {
+			talk.Value = int64(len(names) + 1)
+			talk.Choices = append(talk.Choices, x.textChoice(talk.Value, fmt.Sprintf(x.word("editor.towns.offer.dialogue.missing"), r.Talk.Name)))
+		}
+	}
+	out := []ui.InspectionField{key, talk}
+	if r.Talk.Name != "" {
+		out = append(out, ui.InspectionField{Key: prefix + "talkopen", Of: prefix + "talk", Label: x.word("editor.towns.offer.dialogue.open"),
+			Meaning: x.word("editor.towns.offer.dialogue.open.hint"), Action: true, Column: 1, Dialogue: ui.DialogueRef{Folder: mod.ModDialogs, Name: r.Talk.Name}})
+	}
+	lasts, _ := mod.OfferValue(table, "lasts", r)
+	f := workspaceText(prefix+"lasts", x.word("editor.towns.offer.lasts"), lasts)
+	f.Meaning = x.word("editor.towns.offer.lasts.hint")
+	return append(out, f, s.offerTownField(prefix, table, r))
+}
+
+// offerTownField is the choice of a tavern row's town: each town of the
+// game and the mod, and the row that names none, which stands in Plagat
+// (mod.TavernTownDefault).
+func (s *mapInspectionEdits) offerTownField(prefix string, table town.OfferTable, r town.OfferRow) ui.InspectionField {
+	x := s.inspector
+	book, d := s.townsBook(), s.workspace.Project
+	_, plagat, _, _ := townValues(book, d, mod.TavernTownDefault)
+	f := ui.InspectionField{Key: prefix + "town", Label: x.word("editor.towns.offer.town"), Meaning: x.word("editor.towns.offer.town.hint"), Value: int64(r.Town),
+		Choices: []ui.InspectionChoice{x.textChoice(0, fmt.Sprintf(x.word("editor.towns.offer.town.default"), x.townShown(plagat)))}}
+	for _, id := range townIDs(book, d) {
+		_, entry, _, _ := townValues(book, d, id)
+		f.Choices = append(f.Choices, x.textChoice(int64(id), fmt.Sprintf("%s (%d)", x.townShown(entry), id)))
+	}
+	k := table.Key(r)
+	if i := slices.IndexFunc(d.Towns, func(o mod.OfferRecord) bool { return o.Key() == k }); i >= 0 && d.Towns[i].TownDefault && r.Town == mod.TavernTownDefault {
+		f.Value = 0
+	}
+	if !slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == f.Value }) {
+		f.Choices = append(f.Choices, x.textChoice(f.Value, strconv.Itoa(r.Town)))
+	}
+	return f
+}
+
+// conditionKindChoices are the kinds of a when condition by word, valued
+// from 1 in mod.ConditionKinds' order.
+func (s *mapInspectionEdits) conditionKindChoices() []ui.InspectionChoice {
+	var out []ui.InspectionChoice
+	for i, k := range mod.ConditionKinds() {
+		out = append(out, s.inspector.wordChoice(int64(i+1), "editor.towns.when.kind."+k))
 	}
 	return out
+}
+
+// conditionFields are condition c, number n of row r's when list,
+// as the row of the fields of its kind under r: its kind, then a won
+// mission, a global's comparison (offerGlobalFields), a chapter and its
+// comparison, a companion's key and where it stands, or a hero word; and
+// its removal.
+func (s *mapInspectionEdits) conditionFields(prefix string, n int, r town.OfferRow, c town.OfferCondition) []ui.InspectionField {
+	x := s.inspector
+	kind := mod.ConditionKind(c)
+	out := []ui.InspectionField{{Key: prefix + "kind", Label: fmt.Sprintf(x.word("editor.towns.when.kind"), n), Meaning: x.word("editor.towns.when.kind.hint"),
+		Value: int64(kind + 1), Choices: s.conditionKindChoices()}}
+	missionChoice := func(key, label string, value int, list []int) ui.InspectionField {
+		f := ui.InspectionField{Key: prefix + key, Label: label, Value: int64(value)}
+		for _, m := range list {
+			f.Choices = append(f.Choices, x.textChoice(int64(m), s.missionLabel(s.workspace.Project, m)))
+		}
+		if !slices.ContainsFunc(f.Choices, func(ch ui.InspectionChoice) bool { return ch.Value == f.Value }) {
+			f.Choices = append(f.Choices, x.textChoice(f.Value, s.missionLabel(s.workspace.Project, value)))
+		}
+		return f
+	}
+	main, all := s.campaignMissions(s.workspace.Project)
+	switch kind {
+	case 0:
+		out = append(out, missionChoice("won", x.word("editor.towns.when.won"), c.Won, all))
+	case 1:
+		out = append(out, s.offerGlobalFields(prefix, c.Global, false)...)
+	case 2:
+		out = append(out, missionChoice("chapter", x.word("editor.towns.when.chapter"), c.Chapter, main),
+			ui.InspectionField{Key: prefix + "cmp", Label: x.word("editor.towns.when.cmp"), Value: int64(c.Cmp), Choices: s.cmpChoices()})
+	case 3:
+		key := ui.InspectionField{Key: prefix + "companion", Label: x.word("editor.towns.when.companion"), Meaning: x.word("editor.towns.when.companion.hint")}
+		key.Choices, key.Value = s.catalogChoices(c.Companion)
+		out = append(out, key, ui.InspectionField{Key: prefix + "in", Label: x.word("editor.towns.when.in"), Value: int64(slices.Index(companionPlaces, c.In)),
+			Choices: x.wordChoices("editor.towns.when.in.party", "editor.towns.when.in.met")})
+	case 4:
+		hero := ui.InspectionField{Key: prefix + "hero", Label: x.word("editor.towns.when.hero"), Value: int64(slices.Index(town.HeroWords, c.Hero))}
+		for i, w := range town.HeroWords {
+			hero.Choices = append(hero.Choices, x.wordChoice(int64(i), "editor.towns.when.hero."+w))
+		}
+		out = append(out, hero)
+	}
+	return append(out, ui.InspectionField{Key: prefix + "remove", Label: fmt.Sprintf(x.word("editor.towns.when.remove"), n),
+		Meaning: x.word("editor.towns.when.remove.hint"), Action: true, Column: 1})
+}
+
+// companionPlaces are the places a companion condition looks in, by the
+// value of its field.
+var companionPlaces = []string{town.CompanionInParty, town.CompanionMet}
+
+// newCondition is a condition of the kind kind names, by its word or its
+// choice from 1 (conditionKindChoices), for row r in the draft w:
+// the first mission of the campaign won, the first global the mod declares
+// at 0, r's chapter reached, the catalog's character of r's NPC (else its
+// first) in the party, or the first hero word.
+func (s *mapInspectionEdits) newCondition(w *editorWorkspaceState, r town.OfferRow, kind string) (town.OfferCondition, error) {
+	x := s.inspector
+	kinds := mod.ConditionKinds()
+	k := slices.Index(kinds, kind)
+	if n, err := strconv.Atoi(kind); err == nil {
+		k = n - 1
+	}
+	var c town.OfferCondition
+	switch k {
+	case 0:
+		_, all := s.campaignMissions(w.Project)
+		i := slices.IndexFunc(all, func(m int) bool { return m != r.Topic })
+		if i < 0 {
+			return c, errors.New(x.word("editor.towns.when.err.nomission"))
+		}
+		c.Won = all[i]
+	case 1:
+		declared := x.modGlobalList(w)
+		if len(declared) == 0 || x.mod == nil {
+			return c, errors.New(x.word("editor.towns.when.err.noglobal"))
+		}
+		c.Global = town.OfferGlobal{Mod: x.mod.id, ID: declared[0].ID}
+	case 2:
+		c.Chapter = max(r.Chapter(), 1)
+	case 3:
+		cs := s.modCharacters()
+		if len(cs) == 0 {
+			return c, errors.New(x.word("editor.towns.when.err.nocharacter"))
+		}
+		i := max(slices.IndexFunc(cs, func(ch mod.Character) bool { return int(ch.NPC) == r.NPC }), 0)
+		c.Companion, c.In = cs[i].Key, town.CompanionInParty
+	case 4:
+		c.Hero = town.HeroWords[0]
+	default:
+		return c, fmt.Errorf(x.word("editor.towns.when.err.kind"), kind)
+	}
+	return c, nil
+}
+
+// editCondition is row r with field of its condition of number n,
+// cond being "<n>.<field>", set to value: its kind, which makes it the new
+// condition of that kind, a field of its kind, or remove, which takes it
+// out. The list then reads as the towns file reads it.
+func (s *mapInspectionEdits) editCondition(w *editorWorkspaceState, r town.OfferRow, cond, value string) (town.OfferRow, error) {
+	x := s.inspector
+	at, field, _ := strings.Cut(cond, ".")
+	n, err := strconv.Atoi(at)
+	list := r.Stated(town.FormWhen)
+	if err != nil || n < 1 || n > len(list) {
+		return r, x.modGone("editor.towns.err.gone")
+	}
+	c := &list[n-1]
+	choice := func(count int) (int, error) {
+		v, err := strconv.Atoi(value)
+		if err != nil || v < 0 || v >= count {
+			return 0, fmt.Errorf(x.word("editor.towns.when.err.value"), value)
+		}
+		return v, nil
+	}
+	switch field {
+	case "remove":
+		list = slices.Delete(list, n-1, n)
+	case "kind":
+		if value == strconv.Itoa(mod.ConditionKind(*c)+1) {
+			return r, nil
+		}
+		if *c, err = s.newCondition(w, r, value); err != nil {
+			return r, err
+		}
+	case "won", "chapter":
+		v, err := s.number(field, value)
+		if err != nil {
+			return r, err
+		}
+		if v < 1 {
+			return r, fmt.Errorf(x.word("editor.towns.when.err.value"), value)
+		}
+		if field == "won" {
+			c.Won = v
+		} else {
+			c.Chapter = v
+		}
+	case "global", "globalcmp", "globalvalue":
+		if c.Global, err = s.editOfferGlobal(w, c.Global, field, value); err != nil {
+			return r, err
+		}
+		if !c.Global.Set() {
+			return r, errors.New(x.word("editor.handout.global.err"))
+		}
+	case "cmp":
+		v, err := choice(scriptprofile.MaxCompare + 1)
+		if err != nil {
+			return r, err
+		}
+		c.Cmp = int32(v)
+	case "companion":
+		if value == "" {
+			return r, errors.New(x.word("editor.towns.when.err.companion"))
+		}
+		if c.Companion, err = s.catalogKey(value, false, func(string) bool { return false }); err != nil {
+			return r, err
+		}
+	case "in":
+		v, err := choice(len(companionPlaces))
+		if err != nil {
+			return r, err
+		}
+		c.In = companionPlaces[v]
+	case "hero":
+		v, err := choice(len(town.HeroWords))
+		if err != nil {
+			return r, err
+		}
+		c.Hero = town.HeroWords[v]
+	default:
+		return r, x.modGone("editor.towns.err.gone")
+	}
+	r.State(town.FormWhen, list...)
+	return s.conditionsRead(w, r)
+}
+
+// conditionsRead is row r with its when list read back as the towns file
+// reads it, so a condition the file refuses is refused in its words.
+func (s *mapInspectionEdits) conditionsRead(w *editorWorkspaceState, r town.OfferRow) (town.OfferRow, error) {
+	text, _ := mod.OfferValue(s.townsBook().offerTable().Of(r), "when", r)
+	return s.editHandout(w, r, "when", text)
 }
 
 func (s *mapInspectionEdits) offerGroup(book *townBook, d *editorModDocument, r town.OfferRow) string {
@@ -509,7 +747,36 @@ var townsRows = pageRows{spaces: true, files: heldFiles(), draft: (*mapInspectio
 			ids = append(ids, strconv.Itoa(id))
 		}
 		return ids
-	}}, townOfferKind("offer", "town", 3), townOfferKind("inn", "", 2)}}
+	}}, townOfferKind("offer", "town", 3), offerConditionKind("offer", town.TavernTable),
+		townOfferKind("inn", "", 2), offerConditionKind("inn", town.InnTable)}}
+
+// offerConditionKind is the kind of row of the when list of an offer of
+// kind in, of table: each condition under its offer by its number from 1;
+// removing one moves the later ones down.
+func offerConditionKind(in string, table town.OfferTable) pageKind {
+	return pageKind{name: "when", in: in, placed: true, ids: func(s *mapInspectionEdits, _ mod.Data) []string { return s.offerConditionIDs(table) }}
+}
+
+// offerConditionIDs are the ids of the when rows of the offers of table
+// the Towns page shows: each offer's id and the condition's number.
+func (s *mapInspectionEdits) offerConditionIDs(table town.OfferTable) []string {
+	book := s.townsBook()
+	if book == nil || s.workspace.Project == nil || book.offerTable() != table {
+		return nil
+	}
+	shown, _, _, err := s.townOffers(s.workspace)
+	if err != nil {
+		return nil
+	}
+	var ids []string
+	for _, r := range shown {
+		_, id, _ := strings.Cut(strings.TrimSuffix(townsOfferName(book.offerTable().Key(r)), "."), ".")
+		for i := range r.Stated(town.FormWhen) {
+			ids = append(ids, id+"."+strconv.Itoa(i+1))
+		}
+	}
+	return ids
+}
 
 // townOfferKind is the kind of row of the offers the Towns page keys by
 // name, under the kind of row of, with an id of parts parts.
@@ -777,7 +1044,12 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 		}
 		return s.dropTalk(w, r)
 	}
-	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages", "global", "globalcmp", "globalvalue", "talk", "when", "lasts"}, field) {
+	if field == "talkopen" {
+		// The button opens the talk in the dialogue window; it writes nothing.
+		return nil
+	}
+	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages", "global", "globalcmp", "globalvalue",
+		"talk", "when", "lasts", "missionkey", "addwhen"}, field) && !strings.HasPrefix(field, "when.") {
 		return gone
 	}
 	next, err := s.editHandout(w, r, field, value)
@@ -791,6 +1063,13 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 	}
 	if _, err := s.putHandout(w, rows, k, true, game, next, field); err != nil {
 		return err
+	}
+	if field == "town" && k.Table == town.TavernTable {
+		// A row given no town names none in the file and stands in Plagat.
+		key := k.Table.Key(next)
+		if i := slices.IndexFunc(w.Project.Towns, func(o mod.OfferRecord) bool { return o.Key() == key && !o.Off }); i >= 0 {
+			w.Project.Towns[i].TownDefault = next.Town == mod.TavernTownDefault && (value == "" || value == "0")
+		}
 	}
 	if err := s.moveOfferTalk(w, r, next); err != nil {
 		return err

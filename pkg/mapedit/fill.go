@@ -24,14 +24,17 @@ type Fill struct {
 }
 
 // Variants lists the look-alike words a pure cell of class c can show, in the
-// order the editor numbers them; nil for a class with none.
+// order the editor numbers them; nil for a class with none. A blending mod
+// group's class (GroupClass) shows its strip's primary words.
 func Variants(c uint8) []uint16 {
 	var ws []word
 	group := ownStrip(c).group
-	switch c {
-	case ClassWater:
+	switch g, mod := classGroup(c); {
+	case mod:
+		ws, group = landLayout.pureP, g
+	case c == ClassWater:
 		ws, group = waterLayout.pureP, waterGroup
-	case ClassLand:
+	case c == ClassLand:
 		ws = landLayout.pureS
 	default:
 		ws = landLayout.pureP
@@ -46,18 +49,31 @@ func Variants(c uint8) []uint16 {
 // fillWord is the word a centre cell of class c takes under fill; ok is
 // false for the pattern, which leaves the choice to the stroke's own rules.
 func (f *TileFix) fillWord(c uint8) (uint16, bool) {
-	ws := Variants(c)
+	return Brush{Value: int(c), Fill: f.Fill}.FillWord(0, 0)
+}
+
+// FillWord is the one choice of the word a centre cell (x, y) of a tile
+// brush takes: from b.Words for a mod group, else from the class's Variants.
+// A variant or a drawn pick is held inside the list. ok is false when the
+// brush has no words, and for a class under the pattern or a random fill
+// with no source, which leave the choice to the stroke's own rules; a group
+// under those takes the position pattern's word.
+func (b Brush) FillWord(x, y int) (uint16, bool) {
+	ws := b.Words
 	if len(ws) == 0 {
+		ws = Variants(uint8(b.Value))
+	}
+	n := len(ws)
+	if n == 0 {
 		return 0, false
 	}
-	switch f.Fill.Mode {
-	case FillVariant:
-		return ws[max(0, min(f.Fill.Variant, len(ws)-1))], true
-	case FillRandom:
-		if f.Fill.Draw == nil {
-			return 0, false
-		}
-		return ws[max(0, min(f.Fill.Draw(len(ws)), len(ws)-1))], true
+	switch {
+	case b.Fill.Mode == FillVariant:
+		return ws[max(0, min(b.Fill.Variant, n-1))], true
+	case b.Fill.Mode == FillRandom && b.Fill.Draw != nil:
+		return ws[max(0, min(b.Fill.Draw(n), n-1))], true
+	case len(b.Words) > 0:
+		return ws[patternIndex(n, x, y)], true
 	}
 	return 0, false
 }

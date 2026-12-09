@@ -75,7 +75,7 @@ func TestSecondMapRandomTerrainKeepsTheClass(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := e.RandomizeTerrain(source(seed)); err != nil {
+		if _, err := e.RandomizeTerrain(source(seed), nil); err != nil {
 			t.Fatal(err)
 		}
 		after := e.Bytes()

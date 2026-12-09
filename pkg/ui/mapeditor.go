@@ -246,6 +246,9 @@ type InspectionField struct {
 	// Of, on an Action field of W, is the key of the field whose row
 	// carries it as a button; "" for a button of a row of its own.
 	Of string `json:",omitempty"`
+	// Dialogue, on an Action field of W, is the dialogue file its press
+	// opens in the dialogue window.
+	Dialogue DialogueRef `json:",omitzero"`
 	// CellPair, on the X field of a map cell, is the key of its Y field:
 	// the row carries an On map button whose click sets both. CellOwn marks
 	// the pair as the record's own cell, which then has no cell row of its

@@ -20,8 +20,38 @@ import (
 
 // dialogueArgs is one dialogue as the tools read and write it.
 type dialogueArgs struct {
-	Name  string             `json:"name"`
-	Nodes []dialogueNodeArgs `json:"nodes"`
+	Name   string             `json:"name"`
+	Folder string             `json:"folder,omitempty"`
+	Nodes  []dialogueNodeArgs `json:"nodes"`
+}
+
+// dialogueFolderArg is the dialogue tools' folder of the open mod.
+func dialogueFolderArg() commandArg {
+	return opt("folder", textArg(`dialogs: the mod's own tavern talks; default the map's`, "dialogs"))
+}
+
+// dialogueToolHost is the dialogue host of folder for the dialogue tools.
+func (e *MapEditor) dialogueToolHost(folder string) (InspectionDialogues, error) {
+	h, ok := e.dialogueHostIn(folder)
+	switch {
+	case ok:
+		return h, nil
+	case folder == "":
+		return nil, words.Refuse("editor.refusal.map_keeps_no_dialogues")
+	}
+	return nil, words.Refuse("editor.refusal.mod_keeps_no_dialogue_folder", folder)
+}
+
+// toolDialogueHeld is the host h of folder holding dialogue name, refused in
+// words when it holds none.
+func toolDialogueHeld(h InspectionDialogues, folder, name string) error {
+	if name != "" && slices.Contains(h.DialogueNames(), name) {
+		return nil
+	}
+	if folder != "" {
+		return words.Refuse("editor.refusal.mod_folder_has_no_dialogue", folder, name)
+	}
+	return words.Refuse("editor.refusal.map_has_no_dialogue", name)
 }
 
 type dialogueNodeArgs struct {
@@ -202,7 +232,7 @@ func (e *MapEditor) dialogueFromArgs(a dialogueArgs) (DialogueData, error) {
 }
 
 func (e *MapEditor) dialogueVoices() []string {
-	if h, ok := e.dialogueHost(); ok {
+	if h, ok := e.dialogueHostIn(""); ok {
 		return h.DialogueVoices()
 	}
 	return nil
@@ -312,9 +342,9 @@ func (e *MapEditor) decodeWriteDialogue(raw json.RawMessage) (dialogueWrite, err
 	if err != nil {
 		return dialogueWrite{}, err
 	}
-	h, ok := e.dialogueHost()
-	if !ok {
-		return dialogueWrite{}, words.Refuse("editor.refusal.map_keeps_no_dialogues")
+	h, err := e.dialogueToolHost(a.Folder)
+	if err != nil {
+		return dialogueWrite{}, err
 	}
 	data, err := e.dialogueFromArgs(a)
 	if err != nil {
@@ -323,7 +353,7 @@ func (e *MapEditor) decodeWriteDialogue(raw json.RawMessage) (dialogueWrite, err
 	if err := e.onceMarks(h, &data, func(int, int) bool { return false }); err != nil {
 		return dialogueWrite{}, err
 	}
-	w := dialogueWrite{Name: a.Name, Data: data}
+	w := dialogueWrite{Name: a.Name, Data: data, Folder: a.Folder}
 	for k, n := range a.Nodes {
 		if n.SpeakerUnit != nil {
 			if w.Units == nil {
@@ -335,26 +365,29 @@ func (e *MapEditor) decodeWriteDialogue(raw json.RawMessage) (dialogueWrite, err
 	return w, nil
 }
 
-func (e *MapEditor) decodeDeleteDialogue(raw json.RawMessage) (string, error) {
-	a, err := decodeArgs[struct{ Name string }](raw, editorCommandArgs("delete_dialogue"))
+func (e *MapEditor) decodeDeleteDialogue(raw json.RawMessage) (DialogueRef, error) {
+	a, err := decodeArgs[DialogueRef](raw, editorCommandArgs("delete_dialogue"))
 	if err != nil {
-		return "", err
+		return DialogueRef{}, err
 	}
-	if !e.dialogueExists(a.Name) {
-		return "", words.Refuse("editor.refusal.map_has_no_dialogue", a.Name)
+	h, err := e.dialogueToolHost(a.Folder)
+	if err != nil {
+		return DialogueRef{}, err
 	}
-	return a.Name, nil
+	return a, toolDialogueHeld(h, a.Folder, a.Name)
 }
 
-// readDialogues lists the map's dialogues: each name, its node count and the
-// triggers that start it with their starting actions.
+// readDialogues lists the dialogues of the map, or of a folder of the open
+// mod: each name, its node count and its users, the triggers that start it
+// with their starting actions or the tavern rows that name it.
 func (e *MapEditor) readDialogues(raw json.RawMessage) (any, error) {
-	if _, err := decodeArgs[struct{}](raw, nil); err != nil {
+	a, err := decodeArgs[struct{ Folder string }](raw, editorCommandArgs("dialogues"))
+	if err != nil {
 		return nil, err
 	}
-	h, ok := e.dialogueHost()
-	if !ok {
-		return nil, words.Refuse("editor.refusal.map_keeps_no_dialogues")
+	h, err := e.dialogueToolHost(a.Folder)
+	if err != nil {
+		return nil, err
 	}
 	out := []map[string]any{}
 	for _, name := range h.DialogueNames() {
@@ -379,16 +412,16 @@ func dialogueUsersOut(users []DialogueUser) []DialogueUser {
 // readDialogue is one dialogue as write_dialogue takes it, with the triggers
 // that start it.
 func (e *MapEditor) readDialogue(raw json.RawMessage) (any, error) {
-	a, err := decodeArgs[struct{ Name string }](raw, editorCommandArgs("read_dialogue"))
+	a, err := decodeArgs[DialogueRef](raw, editorCommandArgs("read_dialogue"))
 	if err != nil {
 		return nil, err
 	}
-	h, ok := e.dialogueHost()
-	if !ok {
-		return nil, words.Refuse("editor.refusal.map_keeps_no_dialogues")
+	h, err := e.dialogueToolHost(a.Folder)
+	if err != nil {
+		return nil, err
 	}
-	if !e.dialogueExists(a.Name) {
-		return nil, words.Refuse("editor.refusal.map_has_no_dialogue", a.Name)
+	if err := toolDialogueHeld(h, a.Folder, a.Name); err != nil {
+		return nil, err
 	}
 	d, err := h.ReadDialogue(a.Name)
 	if err != nil {

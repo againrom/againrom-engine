@@ -1,6 +1,7 @@
 package mapedit_test
 
 import (
+	"bytes"
 	"slices"
 	"testing"
 
@@ -98,10 +99,10 @@ func TestRandomTerrainKeepsModGroupCells(t *testing.T) {
 	}
 	ed, twin := paintMap(true), paintMap(false)
 	before, _, _ := planes(t, ed.Bytes())
-	if _, err := ed.RandomizeTerrain(last); err != nil {
+	if _, err := ed.RandomizeTerrain(last, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := twin.RandomizeTerrain(last); err != nil {
+	if _, err := twin.RandomizeTerrain(last, nil); err != nil {
 		t.Fatal(err)
 	}
 	after, _, _ := planes(t, ed.Bytes())
@@ -124,5 +125,156 @@ func TestRandomTerrainKeepsModGroupCells(t *testing.T) {
 	}
 	if sand := 18*brushSide + 4; !changed || after[sand] != base[sand] {
 		t.Errorf("the install's cells were not drawn as without the mod cells (sand %#04x, want %#04x)", after[sand], base[sand])
+	}
+}
+
+// A mod group that blends over Land paints by the corner rule: its centre
+// cells show its class, Land lies between it and Grass or Sand, no corner on
+// the map is hard, Random terrain draws its cells among words of the same
+// corners, and an install stroke beside no mod cell writes the same bytes as
+// with no blending group. Group 24's low ten bits read as water in the
+// install's table; its cells are not water. A second-game map takes the same
+// rule.
+func TestBlendedModGroupPaintsByTheCornerRule(t *testing.T) {
+	blends := []mapedit.GroupBlend{{Group: 24, Underlay: mapedit.ClassLand}}
+	own := mapedit.GroupClass(24)
+	ed, err := mapedit.New(brushMap(0x11, 40))
+	if err != nil {
+		t.Fatal(err)
+	}
+	paint := func(e *mapedit.Editor, b mapedit.Brush, x, y int) {
+		t.Helper()
+		if _, err := e.Paint(b, []mapedit.Cell{{X: x, Y: y}}, testClass); err != nil {
+			t.Fatal(err)
+		}
+	}
+	corners := func(w uint16) [4]uint8 {
+		q, _ := mapedit.WordCorners(w, testClass, blends...)
+		return q
+	}
+	holds := func(q [4]uint8, c uint8) bool { return q[0] == c || q[1] == c || q[2] == c || q[3] == c }
+	check := func(stage string, other uint8) []uint16 {
+		t.Helper()
+		tiles, _, mask := planes(t, ed.Bytes())
+		land := 0
+		for i, w := range tiles {
+			q := corners(w)
+			if holds(q, own) && holds(q, other) {
+				t.Errorf("%s: cell %d (%#04x) joins group 24 to class %d with no Land between", stage, i, w, other)
+			}
+			if holds(q, own) && holds(q, mapedit.ClassLand) {
+				land++
+			}
+		}
+		for py := 1; py < brushSide; py++ {
+			for px := 1; px < brushSide; px++ {
+				if mapedit.HardCorner(tiles, brushSide, px, py, testClass, blends...) {
+					t.Errorf("%s: hard corner at (%d,%d)", stage, px, py)
+				}
+			}
+		}
+		if land == 0 || mask&(1<<24) == 0 {
+			t.Errorf("%s: %d cells blend group 24 into Land, mask %#x", stage, land, mask)
+		}
+		return tiles
+	}
+	brush := mapedit.Brush{Plane: mapedit.PlaneTile, Value: mapedit.GroupBrush(24), Radius: 1, Shape: mapedit.BrushSquare, Blends: blends}
+	paint(ed, brush, 12, 12)
+	tiles := check("over grass", mapedit.ClassGrass)
+	for y := 11; y <= 13; y++ {
+		for x := 11; x <= 13; x++ {
+			if w := tiles[y*brushSide+x]; alm.TileGroup(w) != 24 || corners(w) != [4]uint8{own, own, own, own} {
+				t.Errorf("centre (%d,%d) = %#04x, corners %v", x, y, w, corners(w))
+			}
+		}
+	}
+	paint(ed, mapedit.Brush{Plane: mapedit.PlaneTile, Value: int(mapedit.ClassSand), Blends: blends}, 16, 12)
+	before := check("sand beside", mapedit.ClassSand)
+
+	if _, err := ed.RandomizeTerrain(func(n int) int { return n - 1 }, blends); err != nil {
+		t.Fatal(err)
+	}
+	after, _, _ := planes(t, ed.Bytes())
+	drawn := 0
+	for i := range after {
+		if corners(after[i]) != corners(before[i]) || alm.TileGroup(after[i]) != alm.TileGroup(before[i]) {
+			t.Errorf("random terrain moved cell %d: %#04x to %#04x", i, before[i], after[i])
+		}
+		if alm.TileGroup(after[i]) == 24 && after[i] != before[i] {
+			drawn++
+		}
+	}
+	if drawn == 0 {
+		t.Error("random terrain drew no group 24 cell among its look-alikes")
+	}
+
+	centre := mapedit.Variants(own)
+	fill := brush
+	fill.Radius, fill.Fill = 0, mapedit.Fill{Mode: mapedit.FillVariant, Variant: 2}
+	paint(ed, fill, 4, 18)
+	if got, _, _ := planes(t, ed.Bytes()); len(centre) != 7 || got[18*brushSide+4] != centre[2] {
+		t.Errorf("variant 2 of %d centre words: %#04x", len(centre), got[18*brushSide+4])
+	}
+	if _, err := ed.Paint(mapedit.Brush{Plane: mapedit.PlaneTile, Value: mapedit.GroupBrush(24)}, []mapedit.Cell{{X: 4, Y: 18}}, testClass); err == nil {
+		t.Error("a group brush with no words and no blend painted")
+	}
+
+	// A second-game map takes the same rule and adds no hard corner to the
+	// ones its plane of 0 words holds; its Random terrain draws only inside
+	// the map's band.
+	second, err := mapedit.New(secondPlanesMap())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m0, err := second.ViewCopy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	paint(second, mapedit.Brush{Plane: mapedit.PlaneTile, Value: int(mapedit.ClassGrass), Radius: 6, Shape: mapedit.BrushSquare}, 12, 12)
+	paint(second, brush, 12, 12)
+	m2, err := second.Map()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if corners(m2.Tiles[12*24+12]) != [4]uint8{own, own, own, own} {
+		t.Errorf("second-game centre %#04x", m2.Tiles[12*24+12])
+	}
+	for py := 1; py < 24; py++ {
+		for px := 1; px < 24; px++ {
+			if mapedit.HardCorner(m2.Tiles, 24, px, py, testClass, blends...) && !mapedit.HardCorner(m0.Tiles, 24, px, py, testClass) {
+				t.Errorf("second-game map: hard corner at (%d,%d)", px, py)
+			}
+		}
+	}
+	if _, err := second.RandomizeTerrain(func(n int) int { return n - 1 }, blends); err != nil {
+		t.Fatal(err)
+	}
+	r2, err := second.Map()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, w := range r2.Tiles {
+		was := m2.Tiles[i]
+		if w != was && !inBand(i) || alm.TileGroup(was) == 24 && (alm.TileGroup(w) != 24 || corners(w) != corners(was)) {
+			t.Errorf("second-game random terrain moved cell %d: %#04x to %#04x", i, m2.Tiles[i], w)
+		}
+	}
+
+	plain, err := mapedit.New(brushMap(0x11, 40))
+	if err != nil {
+		t.Fatal(err)
+	}
+	blended, err := mapedit.New(brushMap(0x11, 40))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []uint8{mapedit.ClassMountain, mapedit.ClassWater, mapedit.ClassFlowers} {
+		b := mapedit.Brush{Plane: mapedit.PlaneTile, Value: int(c), Radius: 2}
+		paint(plain, b, 8+int(c), 12)
+		b.Blends = blends
+		paint(blended, b, 8+int(c), 12)
+	}
+	if !bytes.Equal(plain.Bytes(), blended.Bytes()) {
+		t.Error("install strokes write other bytes when a mod group blends")
 	}
 }

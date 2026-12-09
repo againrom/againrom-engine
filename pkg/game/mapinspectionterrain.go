@@ -21,7 +21,8 @@ func seedSource(seed uint32) func(int) int { return random.NewGo(int64(seed)).In
 // as one edit (TERR-248).
 func (s *mapInspectionEdits) RandomTerrain(seed uint32) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
-	return s.change(func(m *mapedit.Editor) (bool, error) { return m.RandomizeTerrain(seedSource(seed)) })
+	blends := groupBlends(s.inspector.table)
+	return s.change(func(m *mapedit.Editor) (bool, error) { return m.RandomizeTerrain(seedSource(seed), blends) })
 }
 
 // RandomHeights lays a random relief over the height plane from seed, as one

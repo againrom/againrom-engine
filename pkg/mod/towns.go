@@ -486,6 +486,34 @@ func readCondition(v tomlValue) (town.OfferCondition, error) {
 	return c, nil
 }
 
+// ConditionKinds are the kinds of a when condition by the key each starts
+// with, in the file's order.
+func ConditionKinds() []string {
+	out := make([]string, len(conditionKeys))
+	for i, keys := range conditionKeys {
+		out[i] = keys[0]
+	}
+	return out
+}
+
+// ConditionKind is the kind of condition c, its place in ConditionKinds;
+// -1 for a condition of no kind.
+func ConditionKind(c town.OfferCondition) int {
+	switch {
+	case c.Won != 0:
+		return 0
+	case c.Global.Set():
+		return 1
+	case c.Chapter != 0:
+		return 2
+	case c.Companion != "":
+		return 3
+	case c.Hero != "":
+		return 4
+	}
+	return -1
+}
+
 // writeConditions is the value of form's key that states list, in the
 // key's shape readConditions reads.
 func writeConditions(form string, list []town.OfferCondition) string {
@@ -517,16 +545,16 @@ func writeConditions(form string, list []town.OfferCondition) string {
 	}
 	var parts []string
 	for _, c := range list {
-		switch {
-		case c.Won != 0:
+		switch ConditionKind(c) {
+		case 0:
 			parts = append(parts, fmt.Sprintf("{ won = %d }", c.Won))
-		case c.Global.Set():
+		case 1:
 			parts = append(parts, fmt.Sprintf("{ global = %d, cmp = %d, value = %d }", c.Global.ID, c.Global.Cmp, c.Global.Value))
-		case c.Chapter != 0:
+		case 2:
 			parts = append(parts, fmt.Sprintf("{ chapter = %d, cmp = %d }", c.Chapter, c.Cmp))
-		case c.Companion != "":
+		case 3:
 			parts = append(parts, fmt.Sprintf("{ companion = %q, in = %q }", c.Companion, c.In))
-		case c.Hero != "":
+		case 4:
 			parts = append(parts, fmt.Sprintf("{ hero = %q }", c.Hero))
 		}
 	}

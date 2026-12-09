@@ -10,14 +10,14 @@ import (
 // Adjustment is one character a mission's fresh start changes: Character
 // is a catalog key or PartyHero; Stats are body, reaction, mind and spirit
 // (AdjustStats); Skills the five skill slots, each named by the fighter's
-// or the mage's word (AdjustSkills); Pack items go into his pack; each Wear
-// item is worn, the piece he wore in its slot going to the pack.
+// or the mage's word (AdjustSkills); he wears the RowGear's cells over what
+// he wears, an empty cell giving nothing, then its Wear, the piece he wore
+// in a slot going to the pack.
 type Adjustment struct {
 	Character string
 	Stats     [4]AdjustValue `json:",omitempty"`
 	Skills    [5]AdjustValue `json:",omitempty"`
-	Pack      []string       `json:",omitempty"`
-	Wear      []string       `json:",omitempty"`
+	RowGear
 }
 
 // AdjustValue is one number an adjustment changes when On: N is the value
@@ -75,16 +75,13 @@ func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
 					err = bad("adjust entry %d: hero must be true", i+1)
 				}
 				a.Character = PartyHero
-			case "pack", "wear":
-				dst := &a.Pack
-				if f.key == "wear" {
-					dst = &a.Wear
-				}
-				*dst, err = adjustItems(f.val)
-				if err != nil {
-					err = bad("adjust entry %d: %s %v", i+1, f.key, err)
-				}
 			default:
+				if gear, gerr := readGear(&a.RowGear, f.key, f.val); gear {
+					if gerr != nil {
+						err = bad("adjust entry %d: %v", i+1, gerr)
+					}
+					break
+				}
 				at, other := a.Number(f.key)
 				switch {
 				case at == nil:
@@ -92,7 +89,7 @@ func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
 					for _, w := range AdjustSkills {
 						words = append(words, w[:]...)
 					}
-					err = bad("adjust entry %d: unknown key %q (character, hero, %s, pack, wear)", i+1, f.key, strings.Join(words, ", "))
+					err = bad("adjust entry %d: unknown key %q (character, hero, %s, %s)", i+1, f.key, strings.Join(words, ", "), strings.Join(GearKeys, ", "))
 				case has[other]:
 					err = bad("adjust entry %d: %s and %s name one skill slot", i+1, other, f.key)
 				default:
@@ -217,32 +214,24 @@ func adjustText(list []Adjustment, str func(field, s string) string) (string, er
 		for i, v := range a.Skills {
 			number(AdjustSkills[i][0], v)
 		}
-		for _, l := range []struct {
-			key   string
-			items []string
-		}{{"pack", a.Pack}, {"wear", a.Wear}} {
-			if len(l.items) == 0 {
-				continue
-			}
-			q, err := writeStringList(l.items)
-			if err != nil {
-				return "", fmt.Errorf("adjust.%s: %w", l.key, err)
-			}
-			fields = append(fields, l.key+" = "+q)
+		gear, err := a.RowGear.fields("adjust", str)
+		if err != nil {
+			return "", err
 		}
+		fields = append(fields, gear...)
 		entries = append(entries, "{ "+strings.Join(fields, ", ")+" }")
 	}
 	return "[" + strings.Join(entries, ", ") + "]", nil
 }
 
-// CloneAdjust is list with its own item lists.
+// CloneAdjust is list with its own gear.
 func CloneAdjust(list []Adjustment) []Adjustment {
 	if list == nil {
 		return nil
 	}
 	out := slices.Clone(list)
 	for i := range out {
-		out[i].Pack, out[i].Wear = slices.Clone(out[i].Pack), slices.Clone(out[i].Wear)
+		out[i].RowGear = out[i].RowGear.Clone()
 	}
 	return out
 }

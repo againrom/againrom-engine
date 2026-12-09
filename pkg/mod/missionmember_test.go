@@ -68,7 +68,7 @@ func TestPartyMemberKeysAreChecked(t *testing.T) {
 		{"hero with a character", `[{ hero = true, character = "npc22" }]`, `data/missions.toml:6: party member 1 is the hero and takes no character`},
 		{"hero with a level", `[{ hero = true, level = 2 }]`, `data/missions.toml:6: party member 1 is the hero and takes no level`},
 		{"two heroes", `[{ hero = true }, { hero = true }]`, `data/missions.toml:6: party names the hero twice`},
-		{"unknown key", `[{ character = "npc22", mana = 1 }]`, `unknown key "mana" (character, hero, level, weapon, shield, armour, skills, spells, gear)`},
+		{"unknown key", `[{ character = "npc22", mana = 1 }]`, `unknown key "mana" (character, hero, level, weapon, shield, armour, pack, wear, skills, spells, gear)`},
 	} {
 		_, err := ParseMissions("m", MissionsFile, []byte(memberMission+"party = "+c.party+"\n"), nil, "en")
 		if err == nil || !strings.Contains(err.Error(), c.want) {

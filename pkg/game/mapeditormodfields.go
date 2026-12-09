@@ -127,47 +127,9 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 	for _, key := range []string{missionTitleKey, missionBriefKey} {
 		out = append(out, s.missionTextFields(key)...)
 	}
-	for n, g := range p.Party {
-		prefix := fmt.Sprintf("party.%d.", n)
-		choices, value := s.catalogChoices(g.Character)
-		label := fmt.Sprintf("%s %d", x.word("editor.mod.member"), n+1)
-		if n == 0 {
-			label += " / " + x.word("editor.mod.leader")
-		}
-		out = append(out, ui.InspectionField{Key: prefix + "character", Label: label, Value: value, Choices: choices, Column: 1})
-		levels := []ui.InspectionChoice{x.wordChoice(0, "editor.mod.default")}
-		for level := 1; level <= 4; level++ {
-			levels = append(levels, x.textChoice(int64(level), strconv.Itoa(level)))
-		}
-		out = append(out, ui.InspectionField{Key: prefix + "level", Label: x.word("editor.mod.level"), Value: int64(g.Level), Choices: levels, Column: 1, Parent: prefix})
-		for _, cell := range []struct {
-			key   string
-			value *string
-		}{{"weapon", g.Weapon}, {"shield", g.Shield}} {
-			out = append(out, s.partyItemField(prefix, cell.key, cell.key, cell.value))
-		}
-		armour := int64(0)
-		if g.Armour != nil {
-			armour = 1
-		}
-		out = append(out, ui.InspectionField{Key: prefix + "armour", Label: x.word("editor.mod.armour"), Value: armour, Column: 1, Parent: prefix, Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.mod.template"), x.wordChoice(1, "editor.mod.override")}})
-		if g.Armour != nil {
-			for cell := 0; cell < 8; cell++ {
-				name := ""
-				if cell < len(g.Armour) {
-					name = g.Armour[cell]
-				}
-				out = append(out, s.partyItemField(prefix, "armour"+strconv.Itoa(cell), "armour", &name))
-			}
-		}
-		for _, action := range []string{"up", "down", "remove"} {
-			out = append(out, ui.InspectionField{Key: prefix + action, Label: x.modFieldLabel(action), Column: 1, Parent: prefix, Action: true})
-		}
+	for i, t := range missionRowTables {
+		out = append(out, s.rowTableFields(ui.ModMissionRowTables[i], t, &p)...)
 	}
-	if len(p.Party) > 0 && len(p.Party) < mod.MaxGuestParty {
-		out = append(out, ui.InspectionField{Key: "party.0.add", Label: x.word("editor.mod.addmember"), Column: 1, Action: true})
-	}
-	out = append(out, s.adjustFields(p.Adjust)...)
 	for _, action := range []string{"add", "up", "down", "remove"} {
 		out = append(out, ui.InspectionField{Key: action, Label: x.modFieldLabel(action), Action: true})
 	}
@@ -391,42 +353,6 @@ func adjustNumberKeys() []string {
 		keys = append(keys, w[0])
 	}
 	return keys
-}
-
-// adjustFields are the page's rows of the adjust list: each adjustment's
-// character (the main hero, -1, or a catalog character), numbers, wear and
-// pack, and its Remove; then Add adjustment.
-func (s *mapInspectionEdits) adjustFields(list []mod.Adjustment) []ui.InspectionField {
-	x := s.inspector
-	var out []ui.InspectionField
-	for n, a := range list {
-		prefix := fmt.Sprintf("adjust.%d.", n)
-		choices, value := s.catalogChoices(a.Character)
-		if a.Character == mod.PartyHero {
-			value = -1
-		}
-		choices = append([]ui.InspectionChoice{x.wordChoice(-1, "editor.testparty.hero")}, choices...)
-		out = append(out, ui.InspectionField{Key: prefix + "character", Label: fmt.Sprintf("%s %d", x.word("editor.mod.adjust"), n+1), Value: value, Choices: choices, Column: 1})
-		for i, key := range adjustNumberKeys() {
-			word := "editor.unit.override." + key
-			if i >= len(mod.AdjustStats) {
-				word = "editor.unit.override.skill." + key
-			}
-			v, _ := a.Number(key)
-			out = append(out, ui.InspectionField{Key: prefix + key, Label: x.word(word), Text: true, TextValue: v.String(), Column: 1, Parent: prefix,
-				Meaning: x.word("editor.mod.help.adjustvalue")})
-		}
-		for _, l := range []struct {
-			key   string
-			items []string
-		}{{"wear", a.Wear}, {"pack", a.Pack}} {
-			out = append(out, ui.InspectionField{Key: prefix + l.key, Label: x.word("editor.mod.adjust" + l.key), Text: true, TextValue: strings.Join(l.items, ", "), Column: 1, Parent: prefix})
-		}
-		for _, action := range []string{"up", "down", "remove"} {
-			out = append(out, ui.InspectionField{Key: prefix + action, Label: x.modFieldLabel(action), Column: 1, Parent: prefix, Action: true})
-		}
-	}
-	return append(out, ui.InspectionField{Key: "adjust.0.add", Label: x.word("editor.mod.addadjust"), Column: 1, Action: true})
 }
 
 func (s *mapInspectionEdits) partyItemField(prefix, key, kind string, current *string) ui.InspectionField {

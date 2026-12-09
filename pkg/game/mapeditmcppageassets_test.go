@@ -285,7 +285,7 @@ func TestModRowPagesAreOneTable(t *testing.T) {
 		ui.ModTerrainScope: {terrainAddKey}, ui.ModCharactersScope: {"new", "change"}, ui.ModItemsScope: itemsPrompts,
 		ui.ModBodiesScope: {bodiesAddKey, bodiesWeaponKey}, ui.ModCompanionsScope: {companionsAddKey},
 		ui.ModSettingsScope: {settingsAddKey}, ui.ModSpeakersScope: {speakersAddKey}, ui.ModGlobalsScope: {ui.GlobalNewKey},
-		ui.ModTownsScope: {"add"}, ui.ModScreensScope: {screensAddKey, screensActionKey, "screen.N.addline"}}
+		ui.ModTownsScope: {"add", "offer.N.addwhen", "inn.N.addwhen"}, ui.ModScreensScope: {screensAddKey, screensActionKey, "screen.N.addline"}}
 	for scope, want := range keys {
 		p, _ := ui.ModRowPageOf(scope)
 		var got []string

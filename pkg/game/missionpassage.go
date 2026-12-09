@@ -22,6 +22,10 @@ type passage struct {
 	won, from, to int
 	walker        string
 	kind          passageKind
+	// crossOnly is a map passage with no road: the walking party has no
+	// point to leave from, so the map plays the destination Cross at the
+	// mission's point and moves no party.
+	crossOnly bool
 }
 
 // missionWalker is the party that plays mission n.
@@ -89,8 +93,10 @@ func (t *townScreen) missionPassage(n, successor int) passage {
 
 // passageOf is the one decision of the passage from won mission n into
 // successor, the missions won answering won. A row's passage chooses;
-// without one the road shows when both ends have a point, else a mod's row
-// shows its text and an installed mission opens as before. The main party
+// without one the road shows when both ends have a point; a party with no
+// point to leave from gets the destination Cross alone at a mission that has
+// one; else a mod's row shows its text and an installed mission opens as
+// before. The main party
 // with no won point on the line stands where it stands (DIV-5738).
 func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(int) bool) passage {
 	p := passage{won: n, to: successor, walker: missionWalker(missions, successor)}
@@ -108,6 +114,8 @@ func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, succ
 		p.kind = passageBrief
 	case road:
 		p.kind = passageMap
+	case row != nil && !walks && point(successor):
+		p.kind, p.crossOnly = passageMap, true
 	case row != nil:
 		p.kind = passageBrief
 	}

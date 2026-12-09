@@ -27,9 +27,15 @@ modder or developer can notice gets no entry.
 - [ROM1] A creature that casts at a foe beyond its spell's reach walks into reach even when it was only turning toward or idling beside that foe; when it finds no route the cast ends and it picks again from the foes in reach.
 - [ROM1] A hero sent to a sack takes it one step after he stops on it, as the original does, and a game saved in that step loads and finishes the pickup.
 - [BASE] The map editor and the companion list from a map handover name a shared group number's group as the game does: the later owner's group.
+- [ROM1] A companion's mission that has a place on the world map but no place for the companion to set out from now shows the destination cross there before it opens, instead of only its scroll.
 
 ### For map makers and modders
 
+- [ROM1] The map editor's Towns page edits a tavern quest as a form: the mission by key, its talk with an Open dialogue button, conditions added and removed by kind, how long it lasts and its town; the dialogue tools also work on the mod's own talks.
+- [BASE] A mod's ground can name the ground it blends into: drawn in the game's blend layout, the brush paints its edges, corners and tips into that ground as the game's grass meets land, and Random terrain keeps them.
+- [BASE] A mission's party members and its character changes take the same gear keys (weapon, shield, armour, wear, pack), and the Missions page edits both tables alike.
+- [BASE] Lands a mod adds show readable names in the map editor's terrain list on a Russian install.
+- [BASE] With one variant of a terrain chosen, the map editor's brush preview shows that variant.
 - [BASE] A mod mission takes its characters from the ones the party has met: a companion already in the party plays as he stands and brings back what he gained, one who played before plays as he ended, and a mission after a win, by an automatic link or handed out in town lands them alike. A row that names no party, and the editor's new row after a win, play the main party, and the editor's join line names the place the game meets him, a mod's tavern talk included.
 - [BASE] A mod mission played after a win (after = N) can land the main party with party = "main"; the party plays it as the win left it and carries what it gains on to the town or the next mission, and the editor and its tools offer that choice.
 - [BASE] The map editor's MCP server replaces a text over a map's messages, trigger texts and dialogues and the mod's strings (with a dry run), renumbers a mod mission and lists the differences of two mods.

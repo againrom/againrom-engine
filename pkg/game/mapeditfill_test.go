@@ -68,6 +68,16 @@ func TestRandomFillIsFreshPerStrokeAndKeepsEdges(t *testing.T) {
 			t.Fatalf("cell %d is %#x, not variant 3 %#x", i, w, vars[3])
 		}
 	}
+	// The preview's word is the word a stroke paints at the centre cell, for
+	// two different variants.
+	for _, v := range []int{1, 3} {
+		fill := ui.BrushFill{Mode: ui.BrushFillVariant, Variant: v}
+		_, tiles := fillTiles(t, fill)
+		b, _ := terrainFillBrush(nil, int(mapedit.ClassGrass), fill)
+		if w, ok := b.FillWord(20, 20); !ok || w != tiles[20*40+20] || w != vars[v] {
+			t.Fatalf("variant %d: preview word %#x, stroke painted %#x, want %#x", v, w, tiles[20*40+20], vars[v])
+		}
+	}
 }
 
 // With the seed seam fixed, one seed gives one interior.

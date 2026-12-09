@@ -83,21 +83,11 @@ func missionPairs(m Mission) ([]missionPair, error) {
 				if g.Level != 0 {
 					fields = append(fields, "level = "+strconv.Itoa(g.Level))
 				}
-				for _, f := range []struct {
-					key   string
-					value *string
-				}{{"weapon", g.Weapon}, {"shield", g.Shield}} {
-					if f.value != nil {
-						fields = append(fields, f.key+" = "+str("party."+f.key, *f.value))
-					}
+				gear, err := g.RowGear.fields("party", str)
+				if err != nil && firstErr == nil {
+					firstErr = err
 				}
-				if g.Armour != nil {
-					q, err := writeStringList(g.Armour)
-					if err != nil && firstErr == nil {
-						firstErr = fmt.Errorf("party.armour: %w", err)
-					}
-					fields = append(fields, "armour = "+q)
-				}
+				fields = append(fields, gear...)
 				for _, r := range GuestRows {
 					if r.Has(g) {
 						fields = append(fields, r.Key+" = "+r.Text(g, str))
@@ -475,18 +465,7 @@ func CloneMission(m Mission) Mission {
 	if m.Party != nil {
 		m.Party = append([]GuestMember{}, m.Party...)
 		for i := range m.Party {
-			g := &m.Party[i]
-			if g.Weapon != nil {
-				v := *g.Weapon
-				g.Weapon = &v
-			}
-			if g.Shield != nil {
-				v := *g.Shield
-				g.Shield = &v
-			}
-			if g.Armour != nil {
-				g.Armour = append([]string{}, g.Armour...)
-			}
+			m.Party[i].RowGear = m.Party[i].RowGear.Clone()
 		}
 	}
 	m.Adjust = CloneAdjust(m.Adjust)

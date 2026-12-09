@@ -86,8 +86,12 @@ func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
 		out = append(out, line("full", "", x.word("editor.terrain.full")))
 	}
 	var kinds []ui.InspectionChoice
+	underlays := []ui.InspectionChoice{x.textChoice(0, x.word("editor.terrain.secondary.none"))}
 	for i := range mod.TerrainKinds {
 		kinds = append(kinds, x.textChoice(int64(i+1), x.terrainKindWord(uint8(i+1))))
+		if i+1 != mod.TerrainWater {
+			underlays = append(underlays, x.textChoice(int64(i+1), x.terrainKindWord(uint8(i+1))))
+		}
 	}
 	grid := ui.InspectionField{Key: terrainGridKey, Label: x.word("editor.terrain.grounds"), Grid: true, Value: int64(s.ground),
 		Icons: map[int64]*image.RGBA{}, Variations: map[int64][]*image.RGBA{}}
@@ -129,6 +133,7 @@ func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
 		name.Meaning = x.word("editor.terrain.name.help")
 		out = append(out, name,
 			ui.InspectionField{Key: key + "kind", Label: x.word("editor.terrain.kind"), Meaning: x.word("editor.terrain.kind.help"), Value: int64(g.Class), Choices: kinds},
+			ui.InspectionField{Key: key + "secondary", Label: x.word("editor.terrain.secondary"), Meaning: x.word("editor.terrain.secondary.help"), Value: int64(g.Secondary), Choices: underlays},
 			ui.InspectionField{Key: key + "remove", Label: x.word("editor.terrain.remove"), Meaning: x.word("editor.terrain.remove.help"), Action: true, Column: 1})
 		for i := start; i < len(out); i++ {
 			out[i].Group = g.Name
@@ -220,7 +225,25 @@ func (s *mapInspectionEdits) terrainDraft(k kindFiles, key, value string) error 
 			if err != nil || n < 1 || n > len(mod.TerrainKinds) {
 				return x.modGone("editor.terrain.err.gone", key)
 			}
+			if n == mod.TerrainWater && r.Secondary != 0 {
+				return fmt.Errorf(x.word("editor.terrain.err.water"), r.Name)
+			}
 			r.Class = uint8(n)
+		case "secondary":
+			n, err := strconv.Atoi(strings.TrimSpace(value))
+			if err != nil || n < 0 || n > len(mod.TerrainKinds) || n == mod.TerrainWater {
+				return x.modGone("editor.terrain.err.gone", key)
+			}
+			if n != 0 && r.Class == mod.TerrainWater {
+				return fmt.Errorf(x.word("editor.terrain.err.water"), r.Name)
+			}
+			held, need := x.mod.strips[g], mapedit.BlendFrames()
+			for b := range need {
+				if n != 0 && held[b] < need[b] {
+					return fmt.Errorf(x.word("editor.terrain.err.layout"), r.Name, need[0], need[1], need[2], need[3])
+				}
+			}
+			r.Secondary = uint8(n)
 		case "name":
 			r.Name = strings.TrimSpace(value)
 		case "remove":

@@ -135,6 +135,8 @@ type WorldMapView struct {
 	// Returning carries the destination-zero route, which has no mission row.
 	HideScrolls bool
 	Returning   bool
+	// CrossOnly plays the selected mission's Cross with no route.
+	CrossOnly   bool
 	Destination image.Point
 
 	Problem string
@@ -349,7 +351,7 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 	}
 	if len(v.Route) > 0 && v.Returning && (v.Destination != v.Position || !v.AtHome) {
 		placeSprite(dst, v.Cross, v.Destination, v.CrossAt, worldMapMark, 4)
-	} else if len(v.Route) > 0 && v.Selected >= 0 && v.Selected < len(v.Missions) && v.Missions[v.Selected].Enabled && (v.Missions[v.Selected].Anchor != v.Position || !v.AtHome) {
+	} else if (len(v.Route) > 0 || v.CrossOnly) && v.Selected >= 0 && v.Selected < len(v.Missions) && v.Missions[v.Selected].Enabled && (v.CrossOnly || v.Missions[v.Selected].Anchor != v.Position || !v.AtHome) {
 		placeSprite(dst, v.Cross, v.Missions[v.Selected].Anchor, v.CrossAt, worldMapMark, 4)
 	}
 	if i := worldMapTaskFlag(v); i >= 0 {

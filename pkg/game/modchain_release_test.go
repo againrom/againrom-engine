@@ -302,7 +302,7 @@ func TestReleaseGuestPartyBuildsCharactersAtTheirLevels(t *testing.T) {
 		weapon, shield := item("weapon"), item("shield")
 		game := &FrontEnd{InstallResources: InstallResources{Table: x.table, Archives: x.archives, Humans: x.table.Humans, Font: resolved(x.font, nil)}}
 		for _, level := range []int{1, 4} {
-			m := mod.Mission{Party: []mod.GuestMember{{Character: c.Key, Level: level, Weapon: &weapon, Shield: &shield}}}
+			m := mod.Mission{Party: []mod.GuestMember{{Character: c.Key, Level: level, RowGear: mod.RowGear{Weapon: &weapon, Shield: &shield}}}}
 			party, err := game.guestParty(m, 30, ref, nil, true)
 			if err != nil || len(party) != 1 {
 				t.Fatalf("level %d: %+v, %v", level, party, err)

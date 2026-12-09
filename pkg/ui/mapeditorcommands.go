@@ -355,10 +355,10 @@ func editorCommandRows() []editorCommand {
 		typedCommand("undo", "Undo the last edit of the history the window shares", nil, (*MapEditor).decodeUndo, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandHistory(false) }),
 		typedCommand("redo", "Redo the next edit of the history the window shares", nil, (*MapEditor).decodeRedo, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandHistory(true) }),
 		typedCommand("write_dialogue", "Write a dialogue file of the open map's mod as one edit, as the dialogue window's Apply does, or replace the dialogue of that name in place: every trigger that starts it keeps starting it. read_dialogue answers the same shape",
-			[]commandArg{req("name", textArg("Dialogue name: 1 to 32 of a-z, 0-9 and _")), req("nodes", dialogueNodesArg())},
+			[]commandArg{req("name", textArg("Dialogue name: 1 to 32 of a-z, 0-9 and _")), req("nodes", dialogueNodesArg()), dialogueFolderArg()},
 			(*MapEditor).decodeWriteDialogue, (*MapEditor).commandWriteDialogue),
 		typedCommand("delete_dialogue", "Delete a dialogue file and the nodes only it names, as the dialogue window's Delete does; a dialogue a trigger starts is refused, naming the triggers and their actions",
-			[]commandArg{req("name", textArg("Dialogue name"))},
+			[]commandArg{req("name", textArg("Dialogue name")), dialogueFolderArg()},
 			(*MapEditor).decodeDeleteDialogue, (*MapEditor).commandDeleteDialogue),
 		typedCommand("replace_text", "Search and replace a text over the open map's message pages (each part), its triggers' text fields, its dialogues (each node in every language and hero variant, and each reply) and the open mod's strings files, which hold the mission titles and briefings and every page's texts. "+
 			"Each hit is listed with scope, where, lang (none for a map text), old and new. A real call writes the changed pages, trigger fields and dialogues as write_message, set_fields and write_dialogue write them, as one edit and one undo step of the map, and the changed strings as one more undo step of the mod; a part the map refuses refuses the call and nothing changes. dry lists the hits and changes nothing",

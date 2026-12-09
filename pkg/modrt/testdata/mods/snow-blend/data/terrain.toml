@@ -1,0 +1,8 @@
+# Snow drift walks as grass and blends over land: its four strips hold the
+# install's blend layout, so the brush puts land between it and other ground.
+[[group]]
+group     = 24
+kind      = "grass"
+secondary = "land"
+name      = "Snow drift"
+minimap   = "#f0f4fc"

@@ -212,13 +212,16 @@ type dialogueWrite struct {
 	Owner *InspectionMessageOwner
 	// Units are the nodes whose speaker is a unit, by node, each its unit.
 	Units map[int]int
+	// Folder is the folder of the open mod that holds the file, "" the open
+	// map's own (dialogueHostIn).
+	Folder string
 }
 
 // commandWriteDialogue writes a dialogue file, or replaces the file of that
 // name in place, as the dialogue window's Apply does: a draft that breaks a
 // file check is refused with every check in words, nothing written.
 func (e *MapEditor) commandWriteDialogue(w dialogueWrite) (editorChange, error) {
-	host, ok := e.dialogueHost()
+	host, ok := e.dialogueHostIn(w.Folder)
 	if !ok {
 		return editorChange{}, errNoEditHost
 	}
@@ -258,12 +261,12 @@ func (e *MapEditor) commandWriteDialogue(w dialogueWrite) (editorChange, error) 
 // commandDeleteDialogue removes dialogue name and the nodes only it names, as
 // the dialogue window's Delete does; a dialogue a trigger starts is refused,
 // the refusal naming the triggers and their actions.
-func (e *MapEditor) commandDeleteDialogue(name string) (editorChange, error) {
-	host, ok := e.dialogueHost()
+func (e *MapEditor) commandDeleteDialogue(ref DialogueRef) (editorChange, error) {
+	host, ok := e.dialogueHostIn(ref.Folder)
 	if !ok {
 		return editorChange{}, errNoEditHost
 	}
-	next, err := host.RemoveDialogue(name)
+	next, err := host.RemoveDialogue(ref.Name)
 	if err != nil {
 		return editorChange{}, err
 	}

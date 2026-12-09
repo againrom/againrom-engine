@@ -112,6 +112,21 @@ func ModRowKey(key string) (kind string, i int, field string, ok bool) {
 	return kind, i, field, found && err == nil && i >= 0
 }
 
+// ModMissionRowTables are the Missions page's tables of per-character rows of
+// a mission, each named by the kind its keys begin with
+// ("<table>.<n>.<field>"): the party's members, then the adjust's entries.
+var ModMissionRowTables = [...]string{"party", "adjust"}
+
+// ModMissionRowTable is the table of ModMissionRowTables a field or button
+// key of the Missions page belongs to; "" for none.
+func ModMissionRowTable(key string) string {
+	kind, _, found := strings.Cut(key, ".")
+	if found && slices.Contains(ModMissionRowTables[:], kind) {
+		return kind
+	}
+	return ""
+}
+
 // ModRowIDs splits a field key of a row of W whose id has parts dotted parts,
 // "<kind>.<id>.<field>"; ok is whether the key names a row. The id and the
 // field are "" where the key does not reach them, and the caller checks the
@@ -170,8 +185,10 @@ var modRowPages = []ModRowPage{
 			{Key: "new.material", Help: "a material record of a game item or an added weapon; value is its choice by number or label"}}, ""},
 	{ModSpellsScope, "spell.NAME (each spell of the game, by its catalog name, as the page shows it chosen): mana, range, radius, duration, area_duration, damage (min-max), book_position, each empty for the game's; icon (a png), cast and burst (a sheet), each a file of the computer imported into the mod; othergame (an action: copies the pictures from the other game's install); off (a choice: 1 in the game, 2 off); global.all: the ratios damage_mul, heal_mul, mana_mul, range_mul, radius_mul, duration_mul (n or n/d) and book_size, each empty for the game's",
 		nil, ""},
-	{ModTownsScope, "town.ID (each town of the game and the mod): name, opens (a choice: the mission after which it opens), x and y (its point on the map), game (a line: the game's own values), off, on and reset (actions: switch the town off, on again, take the mod's change back); offer.TOWN.CHAPTER.NPC (a tavern offer, among its town's rows; a row of the towns file that names no town stands in town 1): npc, mission, chapter (choices; mission also takes the key of a mission row of the mod, which missionkey then reads), talk (a dialogue of the mod's dialogs/ folder played in place of the talk text, by its name; empty none), when (the conditions as the towns file writes them, such as [{ won = 10 }, { hero = \"mage\" }]; empty none), lasts (main missions the talk and its taken mission stand, 0 until won; empty the original's), talk.LANG (every language; a write of one language changes only that one), drop (an action: removes the mod's offer, switches a game offer off, or on again; remove true presses it); inn.TOPIC.NPC (an offer of a game of inns): npc, topic, kind, town, chapter or stages, from, won and the global conditions, talk.LANG, drop. A shop's or a school's offer is no row of this page",
-		[]ModRowAdd{{Key: "add", Help: "an offer of a character in the first chapter it has none (in a game of inns, an inn offer); value is the character's choice by number or label, as the page's add field lists it (with verbose)"}}, ""},
+	{ModTownsScope, "town.ID (each town of the game and the mod): name, opens (a choice: the mission after which it opens), x and y (its point on the map), game (a line: the game's own values), off, on and reset (actions: switch the town off, on again, take the mod's change back); offer.TOWN.CHAPTER.NPC (a tavern offer, among its town's rows; a row of the towns file that names no town stands in town 1): npc, mission, chapter (choices; mission also takes the key of a mission row of the mod), missionkey (a choice: the mission row of the mod, by its key, the row names its mission by; 0 by its number), talk (a choice: a dialogue of the mod's dialogs/ folder played in place of the talk text, by its name; 0 none; dialogues, read_dialogue and write_dialogue with folder dialogs read and write them), talkopen (an action: opens the talk in the dialogue window), lasts (main missions the talk and its taken mission stand, 0 until won; empty the original's), town (a choice: the town the row stands in; 0 names none, which stands in Plagat), talk.LANG (every language; a write of one language changes only that one), drop (an action: removes the mod's offer, switches a game offer off, or on again; remove true presses it); its conditions, among its rows: offer.TOWN.CHAPTER.NPC.when.N (from 1, each condition that must hold): kind (a choice: won, global, chapter, companion, hero; a new kind starts from its first value), then by kind won (a mission), global, globalcmp and globalvalue, chapter and cmp (the main mission and the comparison), companion (a character's key) and in (party or met), or hero (warrior, mage, male, female), remove (an action; remove true presses it); inn.TOPIC.NPC (an offer of a game of inns): npc, topic, kind, town, chapter or stages, from, won and the global conditions, when.N rows as an offer's, talk.LANG, drop. A shop's or a school's offer is no row of this page",
+		[]ModRowAdd{{Key: "add", Help: "an offer of a character in the first chapter it has none (in a game of inns, an inn offer); value is the character's choice by number or label, as the page's add field lists it (with verbose)"},
+			{Key: "addwhen", In: "offer", Help: "a condition at the end of a tavern offer's list: add is the offer's key and addwhen, as offer.1.10.5.addwhen; value is the kind (won, global, chapter, companion, hero) by number from 1 or word, which starts from its first value"},
+			{Key: "addwhen", In: "inn", Help: "as an offer's addwhen, for an inn offer"}}, ""},
 	{ModBodiesScope, "body.N: name, picture and picturelight (a png of the computer, imported into the mod), directions (8 or 5), width, height, originx, originy, moveframes, movetime, attackframes, attacktime, idleframes, idletime, weaponlast (a choice), remove (an action: remove instead); weapon.N: body (a choice)",
 		[]ModRowAdd{{Key: "newbody", Help: "a body from a png of the computer, imported into the mod"},
 			{Key: "newweapon", Help: "a body for a weapon the game draws with a body; value is the weapon's choice by number or label"}}, ""},

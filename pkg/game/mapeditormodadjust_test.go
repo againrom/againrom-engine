@@ -98,8 +98,7 @@ func TestModPageEditsRowAdjustmentsAndUndoes(t *testing.T) {
 			Character: "npc23",
 			Stats:     [4]mod.AdjustValue{{On: true, Add: true, N: 5}},
 			Skills:    [5]mod.AdjustValue{{On: true, N: 45}},
-			Pack:      []string{"Hard Leather Mail"},
-			Wear:      []string{"Iron Short Sword"},
+			RowGear:   mod.RowGear{Pack: []string{"Hard Leather Mail"}, Wear: []string{"Iron Short Sword"}},
 		},
 		{
 			Character: mod.PartyHero,

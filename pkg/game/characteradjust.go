@@ -112,11 +112,15 @@ func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table
 			setMemberSkill(p, slot, adjustTo(v, p.Hero.Skill[slot], skillMost), table)
 		}
 	}
-	if len(a.Wear) == 0 && len(a.Pack) == 0 {
-		return nil, nil
+	cells, worn, pack := rowGear(a.RowGear, table)
+	// He has no row to build from: the cells the gear names are worn over
+	// what he wears, an empty one giving nothing, before its worn items.
+	named := map[int]string{}
+	for cell, name := range cells {
+		if name != "" {
+			named[cell] = name
+		}
 	}
-	cells, rest := mapload.PartyItemCells(a.Wear, table)
-	pack := append(rest, a.Pack...)
 	give := func(cells map[int]string, pack []string) error {
 		before := mapload.CloneParty([]mapload.PartyMember{*p})[0]
 		var err error
@@ -130,20 +134,25 @@ func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table
 		}
 		return err
 	}
-	if give(cells, pack) == nil {
-		return nil, nil
-	}
-	// His load refused them together: each item goes on him by itself, and
-	// the ones he has no room for come out.
 	var out []string
-	for _, cell := range slices.Sorted(maps.Keys(cells)) {
-		if give(map[int]string{cell: cells[cell]}, nil) != nil {
-			out = append(out, cells[cell])
+	for _, step := range []struct {
+		cells map[int]string
+		pack  []string
+	}{{named, nil}, {worn, pack}} {
+		if len(step.cells) == 0 && len(step.pack) == 0 || give(step.cells, step.pack) == nil {
+			continue
 		}
-	}
-	for _, name := range pack {
-		if give(nil, []string{name}) != nil {
-			out = append(out, name)
+		// His load refused them together: each item goes on him by itself,
+		// and the ones he has no room for come out.
+		for _, cell := range slices.Sorted(maps.Keys(step.cells)) {
+			if give(map[int]string{cell: step.cells[cell]}, nil) != nil {
+				out = append(out, step.cells[cell])
+			}
+		}
+		for _, name := range step.pack {
+			if give(nil, []string{name}) != nil {
+				out = append(out, name)
+			}
 		}
 	}
 	var spill []sim.ItemInstance
@@ -203,11 +212,14 @@ func checkAdjust(table *mapload.Table, m mod.Mission) error {
 		if _, ok := catalogCharacter(table, a.Character); !ok && a.Character != mod.PartyHero {
 			return fmt.Errorf("adjust: character %q is not in the character catalog (npc<n> of npc.reg, or the key of a mod's [[character]])", a.Character)
 		}
-		cells, rest := mapload.PartyItemCells(a.Wear, table)
+		cells, worn, pack := rowGear(a.RowGear, table)
 		if err := mapload.CheckCharacterCells(table, cells); err != nil {
+			return fmt.Errorf("adjust: %s: %v", a.Character, err)
+		}
+		if err := mapload.CheckCharacterCells(table, worn); err != nil {
 			return fmt.Errorf("adjust: %s: wear %v", a.Character, err)
 		}
-		for _, name := range append(rest, a.Pack...) {
+		for _, name := range pack {
 			if _, ok := mapload.CheatItem(name, table); !ok {
 				return fmt.Errorf("adjust: %s: %q is no item of the item tables", a.Character, name)
 			}

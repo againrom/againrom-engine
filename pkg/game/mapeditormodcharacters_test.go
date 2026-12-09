@@ -297,7 +297,7 @@ func TestModCharactersPageGuestsBuildAtMissionLevelsWithEquipment(t *testing.T) 
 			}
 			weapon, shield := "Dagger", "Buckler"
 			for _, level := range []int{1, 4} {
-				g := mod.GuestMember{Character: c.Key, Level: level, Weapon: &weapon, Shield: &shield, Armour: []string{"Cap"}}
+				g := mod.GuestMember{Character: c.Key, Level: level, RowGear: mod.RowGear{Weapon: &weapon, Shield: &shield, Armour: []string{"Cap"}}}
 				f := &FrontEnd{InstallResources: InstallResources{Table: x.table, Humans: x.table.Humans, Archives: x.archives, Font: resolved(x.font, nil)}}
 				party, err := f.guestParty(mod.Mission{Party: []mod.GuestMember{g}}, 30, nil, nil, true)
 				if err != nil || len(party) != 1 {
@@ -321,6 +321,84 @@ func TestModCharactersPageGuestsBuildAtMissionLevelsWithEquipment(t *testing.T) 
 				}
 			}
 		})
+	}
+}
+
+// A mission row's gear is one model for its two tables: a party member given
+// cells and an adjust entry given the same items by name wear the same; the
+// Missions page offers both tables the same gear fields; and the tables' one
+// Up and Down move a row of either in one undo step.
+func TestMissionRowTablesShareGearFieldsAndMoves(t *testing.T) {
+	x, s, _ := charactersPage(t, "en")
+	addCharacter(t, s, "new")
+	key := s.modCharacters()[0].Key
+	f := &FrontEnd{InstallResources: InstallResources{Table: x.table, Humans: x.table.Humans, Archives: x.archives, Font: resolved(x.font, nil)}}
+	weapon, shield := "Dagger", "Buckler"
+	cells := mod.GuestMember{Character: key}
+	cells.Weapon, cells.Shield, cells.Armour = &weapon, &shield, []string{"Cap"}
+	party, err := f.guestParty(mod.Mission{Party: []mod.GuestMember{cells}}, 30, nil, nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := f.guestParty(mod.Mission{Party: []mod.GuestMember{{Character: key}}}, 30, nil, nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := mod.Adjustment{Character: key}
+	names.Wear = []string{"Cap", "Buckler", "Dagger"}
+	if spill, err := adjustMember(&plain[0], names, x.table); err != nil || len(spill) != 0 {
+		t.Fatalf("adjust wear: spill %v, %v", spill, err)
+	}
+	worn := mapload.EquipmentFromParty(party[0])
+	w, _ := worn.Code(1)
+	helm, _ := worn.Code(6)
+	if w == 0 || helm == 0 || worn != mapload.EquipmentFromParty(plain[0]) {
+		t.Fatalf("party cells wear %+v, adjust names %+v", worn, mapload.EquipmentFromParty(plain[0]))
+	}
+
+	writtenParty(t, s)
+	for _, edit := range []string{"party.0.add", "adjust.0.add", "adjust.0.add"} {
+		if _, err := s.SetWorkspaceField("package", edit, ""); err != nil {
+			t.Fatal(edit, err)
+		}
+	}
+	gear := map[string][]string{}
+	for _, field := range s.WorkspaceFields("package") {
+		for _, table := range []string{"party", "adjust"} {
+			prefix := table + ".1."
+			if field.Parent == prefix && !field.Action && field.Key != prefix+"level" && !slices.Contains(adjustNumberKeys(), strings.TrimPrefix(field.Key, prefix)) {
+				gear[table] = append(gear[table], strings.TrimPrefix(field.Key, prefix))
+			}
+		}
+	}
+	if len(gear["party"]) == 0 || !slices.Equal(gear["party"], gear["adjust"]) {
+		t.Fatalf("party gear fields %v, adjust gear fields %v", gear["party"], gear["adjust"])
+	}
+	rows := func() []string {
+		var keys []string
+		for _, g := range s.workspace.Package.Party {
+			keys = append(keys, "party:"+g.Character)
+		}
+		for _, a := range s.workspace.Package.Adjust {
+			keys = append(keys, "adjust:"+a.Character)
+		}
+		return keys
+	}
+	for _, table := range []string{"party", "adjust"} {
+		before, steps := rows(), len(s.undoWorkspace)
+		if _, err := s.SetWorkspaceField("package", table+".1.up", ""); err != nil {
+			t.Fatal(table, err)
+		}
+		moved := rows()
+		if len(s.undoWorkspace) != steps+1 || slices.Equal(moved, before) {
+			t.Fatalf("%s up: %d undo steps, rows %v from %v", table, len(s.undoWorkspace)-steps, moved, before)
+		}
+		if _, err := s.SetWorkspaceField("package", table+".0.down", ""); err != nil || !slices.Equal(rows(), before) {
+			t.Fatalf("%s down: rows %v, want %v: %v", table, rows(), before, err)
+		}
+		if _, err := s.Undo(); err != nil || !slices.Equal(rows(), moved) {
+			t.Fatalf("%s undo of down: rows %v, want %v: %v", table, rows(), moved, err)
+		}
 	}
 }
 

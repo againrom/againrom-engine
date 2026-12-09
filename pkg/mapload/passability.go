@@ -148,18 +148,23 @@ func rawWater(w uint16, groups *mod.TerrainData) bool {
 // classifyCosts is the classifier under the cost table costs, with the land
 // kinds of the mod groups in groups (nil: none). A mod group's cell takes
 // its kind's class and that class's cost; water takes the water arm's cost.
+// A mod group that blends over a secondary kind is a strip of the pair
+// (kind, secondary): its cell takes the class and cost the install's strips
+// give a cell of that blend level (TERR-PASS-050).
 func classifyCosts(word uint16, costs [11]uint8, groups *mod.TerrainData) (class, cost uint8) {
-	if row, ok := modGroupRow(word, groups); ok {
-		if row.Class == classWater {
-			return classWater, waterCost
-		}
-		return row.Class, costs[row.Class]
-	}
 	i := int(alm.TileIndex(word))
-
-	// Water first, and taken whole. Its cost is the entry literal and the water
-	// scalar is never consulted.
-	if i&0x300 == 0x200 {
+	var pri, sec uint8
+	if row, ok := modGroupRow(word, groups); ok {
+		switch {
+		case row.Class == classWater:
+			return classWater, waterCost
+		case row.Secondary == 0:
+			return row.Class, costs[row.Class]
+		}
+		pri, sec = row.Class, row.Secondary
+	} else if i&0x300 == 0x200 {
+		// Water first, and taken whole. Its cost is the entry literal and the
+		// water scalar is never consulted.
 		switch {
 		case i&0xf >= 8:
 			return classReject, costs[0]
@@ -168,15 +173,15 @@ func classifyCosts(word uint16, costs [11]uint8, groups *mod.TerrainData) (class
 		default:
 			return classWater, waterCost
 		}
+	} else {
+		pri, sec = stripPair[(i>>6)&0xf][0], stripPair[(i>>6)&0xf][1]
 	}
 
 	s := i & 0xf
 	b := (i >> 4) & 3
-	g := (i >> 6) & 0xf
 	if s >= 14 {
 		return classReject, costs[0]
 	}
-	pri, sec := stripPair[g][0], stripPair[g][1]
 	if pri == 0 {
 		// Strip groups 13 to 15, which the original never wrote a pair for.
 		return classReject, costs[0]

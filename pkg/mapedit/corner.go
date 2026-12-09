@@ -64,21 +64,82 @@ func init() {
 	}
 }
 
+// cornerRule is the stroke rule's tables as data: the strips that join two
+// classes, n one past the highest class they name, and the family steps
+// between every two classes. The install's strips make installRule; each mod
+// group that blends (GroupBlend) adds its strip, whose primary is the group's
+// own class (GroupClass) and whose words sit in the install's land layout,
+// so the one rule reads, paints and draws its cells as an install group's.
+type cornerRule struct {
+	strips []strip
+	n      int
+	hops   [][]int
+}
+
+// installRule is the rule of the install's strips alone.
+var installRule = newCornerRule(nil)
+
+// newCornerRule is the rule of the install's strips and the strips of
+// blends, which ruleOf has checked.
+func newCornerRule(blends []GroupBlend) *cornerRule {
+	r := &cornerRule{strips: strips[:], n: ClassCount}
+	if len(blends) > 0 {
+		r.strips = slices.Clone(r.strips)
+		r.n = ClassCount + modGroups
+		for _, b := range blends {
+			r.strips = append(r.strips, strip{group: uint16(b.Group), primary: GroupClass(b.Group), secondary: b.Underlay})
+		}
+	}
+	r.hops = make([][]int, r.n)
+	for a := range r.hops {
+		r.hops[a] = make([]int, r.n)
+	}
+	for a := 1; a < r.n; a++ {
+		for b := range r.hops[a] {
+			r.hops[a][b] = r.n
+		}
+		r.hops[a][a] = 0
+		for frontier := []int{a}; len(frontier) > 0; {
+			var next []int
+			for _, c := range frontier {
+				for n := 1; n < r.n; n++ {
+					if r.joined(uint8(c), uint8(n)) && r.hops[a][n] == r.n {
+						r.hops[a][n] = r.hops[a][c] + 1
+						next = append(next, n)
+					}
+				}
+			}
+			frontier = next
+		}
+	}
+	return r
+}
+
+// stripOf is the strip that joins classes c and x.
+func (r *cornerRule) stripOf(c, x uint8) (strip, bool) {
+	for _, s := range r.strips {
+		if s.primary == c && s.secondary == x || s.primary == x && s.secondary == c {
+			return s, true
+		}
+	}
+	return strip{}, false
+}
+
 // familyOf is the family that blends classes a and b.
-func familyOf(a, b uint8) (family, bool) {
+func (r *cornerRule) familyOf(a, b uint8) (family, bool) {
 	if a == ClassWater && b == ClassLand || a == ClassLand && b == ClassWater {
 		return family{group: waterGroup, primary: ClassWater, secondary: ClassLand, water: true}, true
 	}
-	s, ok := stripOf(a, b)
+	s, ok := r.stripOf(a, b)
 	return family{group: s.group, primary: s.primary, secondary: s.secondary}, ok && a != b
 }
 
 // groupFamily is the family of the words of strip group g.
-func groupFamily(g uint16) (family, bool) {
+func (r *cornerRule) groupFamily(g uint16) (family, bool) {
 	if g == waterGroup {
-		return familyOf(ClassWater, ClassLand)
+		return r.familyOf(ClassWater, ClassLand)
 	}
-	for _, s := range strips {
+	for _, s := range r.strips {
 		if s.group == g {
 			return family{group: g, primary: s.primary, secondary: s.secondary}, true
 		}
@@ -86,21 +147,26 @@ func groupFamily(g uint16) (family, bool) {
 	return family{}, false
 }
 
-// wordQuad reads the corners of word w: a listed strip or water word by its
-// state, any other word as its class at all four corners. ok is false for a
-// word of no terrain class.
-func wordQuad(w uint16, class func(uint16) uint8) (quad, bool) {
-	if opaqueWord(w) {
-		return quad{}, false
-	}
+// wordGroup is the strip group and the in-strip word of tile word w, and
+// whether w is a water word; a word of a group past the install's is never
+// water, whatever its low ten bits read as.
+func wordGroup(w uint16) (g uint16, in word, water bool) {
 	i := w & alm.TileIndexMask
-	water := i&0x300 == 0x200
-	g := i >> 6 & 15
-	if water {
+	g = uint16(alm.TileGroup(w))
+	if water = g < firstModGroup && i&0x300 == 0x200; water {
 		g = waterGroup
 	}
-	if st, ok := stateOfWord[shapeKey{water, word{uint8(i >> 4 & 3), uint8(i & 15)}}]; ok {
-		if f, ok := groupFamily(g); ok {
+	return g, word{uint8(i >> 4 & 3), uint8(i & 15)}, water
+}
+
+// wordQuad reads the corners of word w: a listed strip or water word by its
+// state, any other install word as its class at all four corners. ok is
+// false for a word of no terrain class and for a word of a mod group the
+// rule holds no strip of, or outside its layout.
+func (r *cornerRule) wordQuad(w uint16, class func(uint16) uint8) (quad, bool) {
+	g, in, water := wordGroup(w)
+	if st, ok := stateOfWord[shapeKey{water, in}]; ok {
+		if f, ok := r.groupFamily(g); ok {
 			var q quad
 			for k := range q {
 				q[k] = f.secondary
@@ -111,6 +177,9 @@ func wordQuad(w uint16, class func(uint16) uint8) (quad, bool) {
 			return q, true
 		}
 	}
+	if g >= firstModGroup {
+		return quad{}, false
+	}
 	c := class(w)
 	if c == 0 || int(c) >= ClassCount {
 		return quad{}, false
@@ -120,17 +189,27 @@ func wordQuad(w uint16, class func(uint16) uint8) (quad, bool) {
 
 // WordCorners is the class word w shows at its corners north-west,
 // north-east, south-west and south-east, as a stroke reads them (wordQuad);
-// ok is false for a word of no terrain class.
-func WordCorners(w uint16, class func(uint16) uint8) (q [4]uint8, ok bool) {
-	return wordQuad(w, class)
+// ok is false for a word of no terrain class. A mod group of blends shows
+// its own class (GroupClass) and its underlay.
+func WordCorners(w uint16, class func(uint16) uint8, blends ...GroupBlend) (q [4]uint8, ok bool) {
+	r, err := ruleOf(blends)
+	if err != nil {
+		return quad{}, false
+	}
+	return r.wordQuad(w, class)
 }
 
 // HardCorner reports whether the cells of the w-wide plane tiles that meet
 // at inner map point (px, py) show more than one class there, Flowers read
-// as Grass (seen): a hard edge on the drawn map.
-func HardCorner(tiles []uint16, w, px, py int, class func(uint16) uint8) bool {
+// as Grass (seen): a hard edge on the drawn map. A mod group of blends shows
+// its corners as WordCorners reads them.
+func HardCorner(tiles []uint16, w, px, py int, class func(uint16) uint8, blends ...GroupBlend) bool {
+	r, err := ruleOf(blends)
+	if err != nil {
+		return false
+	}
 	at := func(x, y, k int) uint8 {
-		q, _ := wordQuad(tiles[y*w+x], class)
+		q, _ := r.wordQuad(tiles[y*w+x], class)
 		return seen(q)[k]
 	}
 	a := at(px-1, py-1, cornerSE)
@@ -142,8 +221,8 @@ func HardCorner(tiles []uint16, w, px, py int, class func(uint16) uint8) bool {
 // split. Flowers and Grass meet without a seam, so a corner of one may be
 // shown as the other, as the installed maps show it; prefer names the class
 // tried first.
-func quadWords(q quad, prefer uint8) (family, []word, bool) {
-	if f, ws, ok := stateOf(q); ok {
+func (r *cornerRule) quadWords(q quad, prefer uint8) (family, []word, bool) {
+	if f, ws, ok := r.stateOf(q); ok {
 		return f, ws, true
 	}
 	from, to := uint8(ClassFlowers), uint8(ClassGrass)
@@ -157,7 +236,7 @@ func quadWords(q quad, prefer uint8) (family, []word, bool) {
 				s[k] = to
 			}
 		}
-		if f, ws, ok := stateOf(s); ok {
+		if f, ws, ok := r.stateOf(s); ok {
 			return f, ws, true
 		}
 		from, to = to, from
@@ -166,7 +245,7 @@ func quadWords(q quad, prefer uint8) (family, []word, bool) {
 }
 
 // stateOf is the family and state of the words that show exactly q.
-func stateOf(q quad) (f family, ws []word, ok bool) {
+func (r *cornerRule) stateOf(q quad) (f family, ws []word, ok bool) {
 	a, b := q[0], q[0]
 	for _, c := range q {
 		if c != a {
@@ -181,7 +260,7 @@ func stateOf(q quad) (f family, ws []word, ok bool) {
 	if a == b {
 		return family{primary: a}, nil, true
 	}
-	if f, ok = familyOf(a, b); !ok {
+	if f, ok = r.familyOf(a, b); !ok {
 		return family{}, nil, false
 	}
 	var st uint8
@@ -209,15 +288,15 @@ func seen(q quad) quad {
 }
 
 // joined reports whether corners of classes a and b may meet in one cell.
-func joined(a, b uint8) bool {
-	_, ok := familyOf(a, b)
+func (r *cornerRule) joined(a, b uint8) bool {
+	_, ok := r.familyOf(a, b)
 	return ok || a == ClassFlowers && b == ClassGrass || a == ClassGrass && b == ClassFlowers
 }
 
 // quadWord is the word of q at (x, y), the cell's position picking among
 // look-alike words.
-func quadWord(q quad, prefer uint8, x, y int) uint16 {
-	f, ws, _ := quadWords(q, prefer)
+func (r *cornerRule) quadWord(q quad, prefer uint8, x, y int) uint16 {
+	f, ws, _ := r.quadWords(q, prefer)
 	if ws == nil {
 		return pureWord(f.primary, x, y)
 	}
@@ -226,56 +305,40 @@ func quadWord(q quad, prefer uint8, x, y int) uint16 {
 
 // baseClass is the class the fixer inserts between class c and a neighbour
 // whose class no family joins to c (TERR-243 base): Stones for Land and
-// Mountain, Grass for Flowers, Land for every other class.
-func baseClass(c uint8) uint8 {
+// Mountain, Grass for Flowers, a mod group's underlay for its class, Land
+// for every other class.
+func (r *cornerRule) baseClass(c uint8) uint8 {
 	switch c {
 	case ClassLand, ClassMountain:
 		return ClassStones
 	case ClassFlowers:
 		return ClassGrass
 	}
-	return ClassLand
-}
-
-// hops is the number of family steps between two classes.
-var hops [ClassCount][ClassCount]int
-
-func init() {
-	for a := 1; a < ClassCount; a++ {
-		for b := range hops[a] {
-			hops[a][b] = ClassCount
-		}
-		hops[a][a] = 0
-		for frontier := []int{a}; len(frontier) > 0; {
-			var next []int
-			for _, c := range frontier {
-				for n := 1; n < ClassCount; n++ {
-					if joined(uint8(c), uint8(n)) && hops[a][n] == ClassCount {
-						hops[a][n] = hops[a][c] + 1
-						next = append(next, n)
-					}
-				}
+	if int(c) >= ClassCount {
+		for _, s := range r.strips {
+			if s.primary == c {
+				return s.secondary
 			}
-			frontier = next
 		}
 	}
+	return ClassLand
 }
 
 // rank orders the classes a corner may take in a stroke of class c: by family
 // steps from c, then by class number. A corner moves only to a class of lower
 // rank than the cell that moves it shows there, so a stroke ends.
-func rank(c, x uint8) int { return hops[c][x]*ClassCount + int(x) }
+func (r *cornerRule) rank(c, x uint8) int { return r.hops[c][x]*r.n + int(x) }
 
 // towards is the class one family step from x on a shortest way to c: the
 // fixer's base class of c when it is one, else the lowest-numbered class.
-func towards(c, x uint8) uint8 {
-	if b := baseClass(c); hops[c][b] == 1 && hops[c][x] == 2 {
-		if joined(b, x) {
+func (r *cornerRule) towards(c, x uint8) uint8 {
+	if b := r.baseClass(c); r.hops[c][b] == 1 && r.hops[c][x] == 2 {
+		if r.joined(b, x) {
 			return b
 		}
 	}
-	for n := 1; n < ClassCount; n++ {
-		if joined(x, uint8(n)) && hops[c][n] == hops[c][x]-1 {
+	for n := 1; n < r.n; n++ {
+		if r.joined(x, uint8(n)) && r.hops[c][n] == r.hops[c][x]-1 {
 			return uint8(n)
 		}
 	}
@@ -288,6 +351,7 @@ type TileFix struct {
 	w, h  int
 	tiles []uint16
 	class func(uint16) uint8
+	rule  *cornerRule
 
 	quads   map[int]quad // corners of each cell the stroke has read
 	known   map[int]bool // the cell's word has a terrain class
@@ -304,9 +368,10 @@ type TileFix struct {
 }
 
 // NewTileFix reads a w x h tile plane through class, the classifier a stroke
-// trusts.
+// trusts, and the install's strips; a tile stroke gives it the mod groups
+// that blend too.
 func NewTileFix(tiles []uint16, w, h int, class func(uint16) uint8) *TileFix {
-	return &TileFix{w: w, h: h, tiles: tiles, class: class}
+	return &TileFix{w: w, h: h, tiles: tiles, class: class, rule: installRule}
 }
 
 // TileChange is one cell a stroke rewrites and its new word.
@@ -341,7 +406,7 @@ func (f *TileFix) Paint(cells []int, c uint8) []TileChange {
 	for head := 0; head < len(queue); head++ {
 		i := queue[head]
 		q := f.quads[i]
-		if _, _, ok := quadWords(q, 0); ok {
+		if _, _, ok := f.rule.quadWords(q, 0); ok {
 			continue
 		}
 		k, x := f.move(i, q, c)
@@ -365,15 +430,15 @@ func (f *TileFix) Paint(cells []int, c uint8) []TileChange {
 		if !f.known[i] {
 			continue
 		}
-		if _, _, ok := quadWords(q, prefer); !ok {
+		if _, _, ok := f.rule.quadWords(q, prefer); !ok {
 			f.Seams++
-			q = nearestQuad(q, old, f.class)
+			q = f.rule.nearestQuad(q, old, f.class)
 		}
 		next := old
 		if w, ok := f.centreWord(i, q, prefer); ok {
 			next = w
-		} else if cur, ok := wordQuad(old, f.class); !ok || cur != q && (f.painted[i] || seen(cur) != seen(q)) {
-			next = quadWord(q, prefer, i%f.w, i/f.w)
+		} else if cur, ok := f.rule.wordQuad(old, f.class); !ok || cur != q && (f.painted[i] || seen(cur) != seen(q)) {
+			next = f.rule.quadWord(q, prefer, i%f.w, i/f.w)
 		}
 		next &^= alm.TileImpassable
 		if !f.painted[i] {
@@ -410,14 +475,14 @@ func (f *TileFix) move(i int, q quad, c uint8) (int, uint8) {
 	pairwise := true
 	for _, a := range classes {
 		for _, b := range classes {
-			pairwise = pairwise && (a == b || joined(a, b))
+			pairwise = pairwise && (a == b || f.rule.joined(a, b))
 		}
 	}
 	if pairwise && len(classes) <= 3 {
 		k, x, best := -1, uint8(0), [5]int{}
 		for _, a := range classes {
 			for _, b := range classes {
-				if rank(c, b) >= rank(c, a) {
+				if f.rule.rank(c, b) >= f.rule.rank(c, a) {
 					continue
 				}
 				aWritten, thirdOld, at := 0, 1, -1
@@ -436,7 +501,7 @@ func (f *TileFix) move(i int, q quad, c uint8) (int, uint8) {
 				if len(classes) == 2 {
 					thirdOld = 0
 				}
-				score := [5]int{thirdOld, aWritten, b2i(b == c), -rank(c, a), -rank(c, b)}
+				score := [5]int{thirdOld, aWritten, b2i(b == c), -f.rule.rank(c, a), -f.rule.rank(c, b)}
 				if at >= 0 && (k < 0 || slices.Compare(score[:], best[:]) < 0) {
 					k, x, best = at, b, score
 				}
@@ -446,11 +511,11 @@ func (f *TileFix) move(i int, q quad, c uint8) (int, uint8) {
 			return k, x
 		}
 	}
-	k := deepest(q, c, movable)
+	k := f.rule.deepest(q, c, movable)
 	if k < 0 {
 		return -1, 0
 	}
-	return k, towards(c, q[k])
+	return k, f.rule.towards(c, q[k])
 }
 
 func b2i(b bool) int {
@@ -463,7 +528,7 @@ func b2i(b bool) int {
 // deepest is the corner of q to move towards c: of the movable corners whose
 // class lies most steps from c, one whose class the fewest corners hold, the
 // lowest-numbered breaking a tie; -1 when every movable corner holds c.
-func deepest(q quad, c uint8, movable [4]bool) int {
+func (r *cornerRule) deepest(q quad, c uint8, movable [4]bool) int {
 	best := -1
 	count := func(x uint8) (n int) {
 		for _, y := range q {
@@ -474,10 +539,10 @@ func deepest(q quad, c uint8, movable [4]bool) int {
 		return n
 	}
 	for k, x := range q {
-		if x == c || int(x) >= ClassCount || !movable[k] {
+		if x == c || int(x) >= r.n || !movable[k] {
 			continue
 		}
-		if best < 0 || hops[c][x] > hops[c][q[best]] || hops[c][x] == hops[c][q[best]] && count(x) < count(q[best]) {
+		if best < 0 || r.hops[c][x] > r.hops[c][q[best]] || r.hops[c][x] == r.hops[c][q[best]] && count(x) < count(q[best]) {
 			best = k
 		}
 	}
@@ -489,7 +554,7 @@ func (f *TileFix) read(i int) quad {
 	q, ok := f.quads[i]
 	if !ok {
 		var known bool
-		q, known = wordQuad(f.tiles[i], f.class)
+		q, known = f.rule.wordQuad(f.tiles[i], f.class)
 		f.quads[i], f.known[i] = q, known
 	}
 	return q
@@ -498,10 +563,10 @@ func (f *TileFix) read(i int) quad {
 // nearestQuad is the quad of a word that differs from q at the fewest
 // corners, each corner taking a class q holds; the corners of old, the cell's
 // word, win a tie, then the lowest classes in corner order.
-func nearestQuad(q quad, old uint16, class func(uint16) uint8) quad {
+func (r *cornerRule) nearestQuad(q quad, old uint16, class func(uint16) uint8) quad {
 	best, diff := q, 5
 	try := func(s quad) {
-		if _, _, ok := quadWords(s, 0); !ok {
+		if _, _, ok := r.quadWords(s, 0); !ok {
 			return
 		}
 		d := 0
@@ -514,7 +579,7 @@ func nearestQuad(q quad, old uint16, class func(uint16) uint8) quad {
 			best, diff = s, d
 		}
 	}
-	if cur, ok := wordQuad(old, class); ok {
+	if cur, ok := r.wordQuad(old, class); ok {
 		try(cur)
 	}
 	for n := range 256 {
@@ -563,7 +628,7 @@ func (f *TileFix) centreWord(i int, q quad, prefer uint8) (uint16, bool) {
 	if !f.painted[i] || f.Fill.Mode == FillPattern {
 		return 0, false
 	}
-	fam, ws, ok := quadWords(q, prefer)
+	fam, ws, ok := f.rule.quadWords(q, prefer)
 	if !ok || ws != nil {
 		return 0, false
 	}

@@ -524,7 +524,8 @@ func (d *globalMapData) missionObject(n, absent int) (int, *globalMapObject, mis
 
 // beginWorldMapTravel opens the map for missionPassage's passage from won
 // mission n into mission: the road from its origin, whose arrival opens
-// mission as a scroll pick does, or mission's text alone. False opens
+// mission as a scroll pick does, the destination Cross alone, or mission's
+// text alone. False opens
 // mission directly.
 func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 	a := t.art.worldMap()
@@ -536,7 +537,7 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 		return false
 	}
 	b := worldMapEntryBuilder{assets: a, in: t.in}
-	if p.kind == passageMap && (p.from != n || p.walker != mod.PartyMain || !t.worldPositionSet) {
+	if p.kind == passageMap && !p.crossOnly && (p.from != n || p.walker != mod.PartyMain || !t.worldPositionSet) {
 		if m := b.missionPoint(p.from); m.Enabled {
 			t.worldPosition, t.worldPositionSet = m.Anchor, true
 		}
@@ -555,7 +556,7 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 	}
 	at, set := t.worldPosition, t.worldPositionSet
 	s := page.openWorldMap(page.opening(), records)
-	s.returnMission, s.brief = 0, p.kind == passageBrief
+	s.returnMission, s.brief, s.crossOnly = 0, p.kind == passageBrief, p.crossOnly
 	if s.brief {
 		// The text moves no party: the position stays as the last road left it.
 		t.worldPosition, t.worldPositionSet = at, set

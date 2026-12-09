@@ -364,8 +364,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	w.Package = modPackageSpec(entry, s.workspace.Package)
 	w.takePages(next.workspace)
 	w.Labels = next.workspace.Labels
-	w.Dialogues = next.workspace.Dialogues
-	s.overlayDialogueDrafts(w)
+	s.openDialogues(w, source)
 	if b, drafted := w.Project.Files[mod.MapLabelFile(entry.Map)]; drafted {
 		if labels, err := decodeMapLabels(mod.MapLabelFile(entry.Map), b); err == nil && len(b) > 0 {
 			w.Labels = labels

@@ -201,15 +201,6 @@ func WordShape(w uint16) (s Shape, group uint16, ok bool) {
 	return s, group, ok
 }
 
-func stripOf(c, x uint8) (strip, bool) {
-	for _, s := range strips {
-		if s.primary == c && s.secondary == x || s.primary == x && s.secondary == c {
-			return s, true
-		}
-	}
-	return strip{}, false
-}
-
 // ownStrip is the strip that gives class c its pure word: the first strip it
 // is primary of, and for Land the first strip.
 func ownStrip(c uint8) strip {
@@ -234,6 +225,9 @@ func patternIndex(n, x, y int) int {
 }
 
 func pureWord(c uint8, x, y int) uint16 {
+	if g, ok := classGroup(c); ok {
+		return compose(g, pickVariant(landLayout.pureP, x, y))
+	}
 	if c == ClassWater {
 		return compose(waterGroup, pickVariant(waterLayout.pureP, x, y))
 	}

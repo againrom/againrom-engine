@@ -57,9 +57,16 @@ type Brush struct {
 	// is the position pattern.
 	Fill Fill
 	// Words, on the tile plane, are the words of the mod tile group Value
-	// names (GroupBrush): the stroke paints whole cells, each taking one of
-	// them by Fill, with no corner transitions.
+	// names (GroupBrush) when the group blends over nothing: the stroke
+	// paints whole cells, each taking one of them by Fill, with no corner
+	// transitions.
 	Words []uint16
+	// Blends, on the tile plane, are the mod groups that blend over an
+	// install class. The stroke reads and writes their cells by the corner
+	// rule, and a Value naming one of them (GroupBrush, no Words) paints its
+	// class with transitions, its underlay between it and a class no strip
+	// joins to it.
+	Blends []GroupBlend
 	// Scatter, when it names classes, makes an object stroke plant or thin a
 	// mix instead of writing Value.
 	Scatter Scatter
@@ -314,10 +321,17 @@ func (e *Editor) tileStroke(f frame, b Brush, at []Cell, w, h int, class func(ui
 	if len(b.Words) > 0 {
 		return e.groupStroke(f, b, at, w, h)
 	}
+	rule, err := ruleOf(b.Blends)
+	if err != nil {
+		return nil, err
+	}
 	c := uint8(b.Value)
 	known := false
 	for _, p := range Palette {
 		known = known || p.Class == c && b.Value == int(c)
+	}
+	if g, ok := BrushGroup(b.Value); ok {
+		c, known = GroupClass(g), rule.blends(g)
 	}
 	if !known {
 		return nil, fmt.Errorf("mapedit: %d is not a paintable terrain class", b.Value)
@@ -336,7 +350,7 @@ func (e *Editor) tileStroke(f frame, b Brush, at []Cell, w, h int, class func(ui
 	}
 	next := append([]uint16(nil), old...)
 	fix := NewTileFix(old, w, h, class)
-	fix.Fill = b.Fill
+	fix.Fill, fix.rule = b.Fill, rule
 	for _, ch := range fix.Paint(cells, c) {
 		next[ch.Cell] = ch.Word
 	}

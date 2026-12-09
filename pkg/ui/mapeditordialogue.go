@@ -81,6 +81,9 @@ type dialogSource struct {
 	file    string // the name a new dialogue is typed under
 	fresh   bool
 	fromMod bool
+	// folder is the folder of the open mod that holds the file, "" for the
+	// open map's own (dialogueHostIn).
+	folder string
 	// replies and foreign say the file, as read, has a reply and has a text
 	// in a language other than the editor's; both stay false for a new one.
 	replies, foreign bool
@@ -117,22 +120,43 @@ func heroKey(h HeroAudience) string {
 // snippetRunes is the most letters of a line's text its list entry shows.
 const snippetRunes = 28
 
+// dialogueHost is the dialogue host of the folder of the dialogue the
+// window shows, else of the open map's own.
 func (e *MapEditor) dialogueHost() (InspectionDialogues, bool) {
+	folder := ""
+	if e.dialog != nil {
+		folder = e.dialog.folder
+	}
+	return e.dialogueHostIn(folder)
+}
+
+// dialogueHostIn is the dialogue host of folder of the open mod, "" the
+// open map's own.
+func (e *MapEditor) dialogueHostIn(folder string) (InspectionDialogues, bool) {
 	if e.doc == nil {
+		return nil, false
+	}
+	if folder != "" {
+		if f, ok := Seam[InspectionDialogueFolders](e.doc.Edits); ok {
+			return f.DialogueFolder(folder)
+		}
 		return nil, false
 	}
 	h, ok := Seam[InspectionDialogues](e.doc.Edits)
 	return h, ok
 }
 
-// DialoguesOffered reports that the open map keeps dialogues.
+// DialoguesOffered reports that the folder the window shows keeps
+// dialogues, with no dialogue shown the open map's own.
 func (e *MapEditor) DialoguesOffered() bool {
 	_, ok := e.dialogueHost()
 	return ok
 }
 
-func (e *MapEditor) dialogueExists(name string) bool {
-	h, ok := e.dialogueHost()
+// dialogueExists reports that folder ("" the open map's own) holds dialogue
+// name, whatever folder the window shows.
+func (e *MapEditor) dialogueExists(folder, name string) bool {
+	h, ok := e.dialogueHostIn(folder)
 	return ok && name != "" && slices.Contains(h.DialogueNames(), name)
 }
 
@@ -807,7 +831,7 @@ func (e *MapEditor) dialogueTarget() (string, error) {
 	if !validDialogueName(name) {
 		return "", fmt.Errorf("%s", e.plainWord("editor.dialogue.err.name"))
 	}
-	if e.dialogueExists(name) {
+	if e.dialogueExists(src.folder, name) {
 		return "", fmt.Errorf(e.plainWord("editor.dialogue.err.exists"), name)
 	}
 	return name, nil
@@ -831,6 +855,9 @@ func (e *MapEditor) applyDialogue() {
 		return
 	}
 	w := dialogueWrite{Name: name, Data: data}
+	if e.dialog != nil {
+		w.Folder = e.dialog.folder
+	}
 	if e.messageFor != nil {
 		owner, oerr := e.dialogOwner()
 		if oerr != nil {
@@ -872,8 +899,11 @@ func (e *MapEditor) reopenDialogue(name string) {
 	if n, ok := e.selectedNumber(); ok {
 		place = e.lineRanks()[n] - 1
 	}
-	fromMod := e.dialog != nil && e.dialog.fromMod
-	e.dialog = &dialogSource{name: name, fromMod: fromMod, parts: parts, lines: lines}
+	fromMod, folder := e.dialog != nil && e.dialog.fromMod, ""
+	if e.dialog != nil {
+		folder = e.dialog.folder
+	}
+	e.dialog = &dialogSource{name: name, fromMod: fromMod, folder: folder, parts: parts, lines: lines}
 	e.dialog.replies, e.dialog.foreign = e.dialogueHolding(data)
 	e.messagePage, e.messageFrom = NewMessagePage, NewMessagePage
 	e.obj.doc = nil
@@ -888,20 +918,26 @@ func (e *MapEditor) reopenDialogue(name string) {
 // dropDialogue removes dialogue file name, which no trigger starts any
 // more; a file another trigger still starts stays.
 func (e *MapEditor) dropDialogue(name string) {
-	if name == "" || !e.dialogueExists(name) {
+	if name == "" || !e.dialogueExists("", name) {
 		return
 	}
-	_, _ = e.commandDeleteDialogue(name)
+	_, _ = e.commandDeleteDialogue(DialogueRef{Name: name})
 }
 
 // openDialogue shows dialogue name, or a new one of that name, in the
 // window, for the owner's action or, with none, from the mod window.
 func (e *MapEditor) openDialogue(name string, fresh bool, owner *InspectionMessageOwner) error {
-	h, ok := e.dialogueHost()
+	return e.openDialogueIn("", name, fresh, owner)
+}
+
+// openDialogueIn is openDialogue of a file of folder of the open mod, ""
+// the open map's own.
+func (e *MapEditor) openDialogueIn(folder, name string, fresh bool, owner *InspectionMessageOwner) error {
+	h, ok := e.dialogueHostIn(folder)
 	if !ok {
 		return errNoEditHost
 	}
-	src := &dialogSource{name: name, fresh: fresh, fromMod: owner == nil}
+	src := &dialogSource{name: name, fresh: fresh, fromMod: owner == nil, folder: folder}
 	if fresh {
 		src.parts = []InspectionMessagePart{{Source: -1, Number: 1, Speaker: -1, Heroes: EveryHero}}
 		src.lines = map[int]*dlgLine{1: {open: -1}}
@@ -957,7 +993,17 @@ func (e *MapEditor) OpenDialogue(name string) error {
 	if !validDialogueName(name) {
 		return fmt.Errorf("%s", e.plainWord("editor.dialogue.err.name"))
 	}
-	return e.openDialogue(name, !e.dialogueExists(name), nil)
+	return e.openDialogue(name, !e.dialogueExists("", name), nil)
+}
+
+// openModDialogue shows dialogue file ref from the mod window: a talk of
+// the mod's own dialogue folder a row of the Towns page names.
+func (e *MapEditor) openModDialogue(ref DialogueRef) error {
+	h, ok := e.dialogueHostIn(ref.Folder)
+	if !ok {
+		return errNoEditHost
+	}
+	return e.openDialogueIn(ref.Folder, ref.Name, !slices.Contains(h.DialogueNames(), ref.Name), nil)
 }
 
 // NewDialogue shows a new dialogue the window asks a name for.
@@ -982,7 +1028,7 @@ func (e *MapEditor) deleteDialogue() {
 	if !e.DialoguesOffered() || d == nil || d.fresh {
 		return
 	}
-	if _, err := e.commandDeleteDialogue(d.name); err != nil {
+	if _, err := e.commandDeleteDialogue(DialogueRef{Folder: d.folder, Name: d.name}); err != nil {
 		e.obj.note = e.editorHostText(err.Error())
 		return
 	}

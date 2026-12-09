@@ -179,6 +179,29 @@ func briefOf(t *testing.T, f *FrontEnd, s *townScreen, n int) {
 	}
 }
 
+// crossOf asserts the destination Cross alone at at: no route, the party
+// where it stood, the Cross drawn there; it walks the animation and answers.
+func crossOf(t *testing.T, s *townScreen, at image.Point, n int) {
+	t.Helper()
+	v := s.WorldMapView()
+	if len(v.Route) != 0 || !v.CrossOnly || v.Selected < 0 || v.Selected >= len(v.Missions) || v.Missions[v.Selected].Number != n || v.Missions[v.Selected].Anchor != at {
+		t.Fatalf("cross of %d: route %v crossOnly %t selected %d missions %+v, want the Cross at %v", n, v.Route, v.CrossOnly, v.Selected, v.Missions, at)
+	}
+	stood := v.Position
+	for i := 0; i < 4000; i++ {
+		if w := s.WorldMapView(); w.Position != stood || len(w.Route) != 0 {
+			t.Fatalf("cross of %d: party moved to %v or a route %v appeared", n, w.Position, w.Route)
+		}
+		if act := s.WorldMapTick(); act.Open != nil {
+			if _, _, _, _, _, _, _, _, _, _, err := act.Open(); err != nil {
+				t.Fatalf("open %d: %v", n, err)
+			}
+			return
+		}
+	}
+	t.Fatalf("the Cross at %d never arrived", n)
+}
+
 // roadOf asserts the road from from to to, walks it and answers it.
 func roadOf(t *testing.T, s *townScreen, from, to image.Point, n int) []image.Point {
 	t.Helper()
@@ -218,11 +241,13 @@ func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
 		name, eleven, twelve string
 		walk12, load         bool
 		companion            [2]int
+		cross11              bool
 	}{
-		{"links without points", npc22, npc23, false, false, [2]int{22, 23}},
-		{"links with points, loaded inside 12", npc22 + at11, npc23 + at12, true, true, [2]int{22, 23}},
-		{"12 the main party's without a point", npc22, "", false, false, [2]int{22, 0}},
-		{"11 and 12 the main party's without points", "", "", false, false, [2]int{0, 0}},
+		{"11 a companion's with a point and none to leave from", npc22 + at11, npc23, false, false, [2]int{22, 23}, true},
+		{"links without points", npc22, npc23, false, false, [2]int{22, 23}, false},
+		{"links with points, loaded inside 12", npc22 + at11, npc23 + at12, true, true, [2]int{22, 23}, true},
+		{"12 the main party's without a point", npc22, "", false, false, [2]int{22, 0}, false},
+		{"11 and 12 the main party's without points", "", "", false, false, [2]int{0, 0}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rows := passageRows(c.eleven, c.twelve)
@@ -236,7 +261,11 @@ func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
 					}
 				}
 			}
-			briefOf(t, f, passageScreen(t, f, winPassage(t, f, 10)), 11)
+			if s11 := passageScreen(t, f, winPassage(t, f, 10)); c.cross11 {
+				crossOf(t, s11, image.Pt(12, 23), 11)
+			} else {
+				briefOf(t, f, s11, 11)
+			}
 			plays()
 			s := passageScreen(t, f, winPassage(t, f, 11))
 			if c.walk12 {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -197,15 +198,59 @@ func TestReadWriteTownsPage(t *testing.T) {
 	if read = h.nestedRead(t, scope); read.value(t, kept, "talk.en") != "Words of the tavern" || read.value(t, kept, "talk.ru") != "Слова таверны" || ru == "Слова таверны" {
 		t.Fatalf("a talk written in Russian reads en %q, ru %q", read.value(t, kept, "talk.en"), read.value(t, kept, "talk.ru"))
 	}
-	// A tavern quest's keys: the mission by its row's key, a talk of the
-	// mod's dialogue folder, a when list and a lifetime.
-	quest := map[string]string{"missionkey": "first", "talk": "words", "when": `[{ hero = "mage" }]`, "lasts": "1"}
-	pageWrite(t, h, scope, []any{row(added, "mission", "first", "talk", "words", "when", quest["when"], "lasts", "1")})
-	read = h.nestedRead(t, scope)
-	for key, want := range quest {
-		if got := read.value(t, added, key); got != want {
-			t.Fatalf("read_towns gives %s of %s as %q, want %q", key, added, got, want)
+	// A tavern quest's fields: the mission by its row's key, a talk the
+	// dialogue tools write into the mod's own folder, a lifetime, the town
+	// left to Plagat, and conditions added, edited and removed as rows.
+	ford := []map[string]any{{"id": 1, "text": map[string]string{"en": "Hold the ford.", "ru": "Держи брод."}, "next": 2},
+		{"id": 2, "speaker": 7, "text": map[string]string{"en": "Paid in gold.", "ru": "Плата золотом."}}}
+	steps := len(h.edits().undoWorkspace)
+	h.must("write_dialogue", map[string]any{"name": "ford", "folder": mod.ModDialogs, "nodes": ford})
+	if got := len(h.edits().undoWorkspace); got != steps+1 {
+		t.Fatalf("write_dialogue into %s took %d undo steps of the mod", mod.ModDialogs, got-steps)
+	}
+	if got := asJSON(t, commandReport(t, h.must("read_dialogue", map[string]any{"name": "ford", "folder": mod.ModDialogs}))["nodes"]); !reflect.DeepEqual(got, asJSON(t, ford)) {
+		t.Fatalf("read_dialogue of %s/ford answers %v", mod.ModDialogs, got)
+	}
+	if got := asJSON(t, commandReport(t, h.must("dialogues", map[string]any{"folder": mod.ModDialogs}))["dialogues"]); len(got.([]any)) != 2 {
+		t.Fatalf("dialogues of %s lists %v", mod.ModDialogs, got)
+	}
+	pageWrite(t, h, scope, []any{row(added, "missionkey", "first", "talk", "ford", "lasts", "1", "town", "0")})
+	added, _ = offerOf(9)
+	pageWrite(t, h, scope, []any{newRow(added+".addwhen", "hero"), newRow(added+".addwhen", "won"), newRow(added+".addwhen", "chapter")})
+	pageWrite(t, h, scope, []any{row(added+".when.1", "hero", "1"), map[string]any{"key": added + ".when.2", "remove": true},
+		row(added+".when.3", "cmp", "1")})
+	pageRefuses(t, h, scope, "declares no global", []any{newRow(added+".addwhen", "global")})
+	pageRefuses(t, h, scope, "no character", []any{newRow(added+".addwhen", "companion")})
+	read = nestedReadShowsPage(t, h, scope)
+	for key, want := range map[string]string{added + ".missionkey": "10", added + ".talk": "1", added + ".lasts": "1", added + ".town": "0",
+		added + ".when.1.kind": "5", added + ".when.1.hero": "1", added + ".when.2.kind": "3", added + ".when.2.cmp": "1"} {
+		at, _ := ui.ModRowOf(key, townsRows.shape())
+		if got := read.value(t, at.Row, at.Field); got != want {
+			t.Fatalf("read_towns gives %s as %q, want %q", key, got, want)
 		}
+	}
+	// The row's Open dialogue button shows the talk in the dialogue window,
+	// whose Apply writes it back into the mod's folder.
+	h.must("mod_page", map[string]any{"name": pageName(scope)})
+	h.set(t, scope, added+".talkopen", "")
+	if !h.e.DialogueOpen() {
+		t.Fatalf("%s.talkopen opened no dialogue window", added)
+	}
+	// With the talk on show, the map's text tool still reads the map's own
+	// folder: the talk's words are no hit of it.
+	if got := commandReport(t, h.must("replace_text", map[string]any{"find": "ford", "replace": "river", "scope": "dialogues", "dry": true}))["count"]; got != float64(0) {
+		t.Fatalf("replace_text over the map's dialogues finds %v hits of the talk on show", got)
+	}
+	// Esc clears the last refusal's message, which holds the pointer.
+	h.must("key", map[string]string{"name": "escape"})
+	h.must("set_popup_field", map[string]any{"key": ui.DialogueLineText, "value": "Hold the ford, friend."})
+	h.must("press", map[string]any{"key": "apply"})
+	if d, err := (modTalkFolder{h.edits()}).ReadDialogue("ford"); err != nil || d.Nodes[0].Text["en"] != "Hold the ford, friend." || d.Nodes[0].Text["ru"] != "Держи брод." {
+		t.Fatalf("the window's Apply wrote %s/ford as %+v (%v)", mod.ModDialogs, d, err)
+	}
+	h.must("key", map[string]string{"name": "escape"})
+	if msg := toolError(t, h.tool("delete_dialogue", map[string]any{"name": "ford", "folder": mod.ModDialogs})); !strings.Contains(msg, added) {
+		t.Fatalf("deleting the talk of %s is refused with %q", added, msg)
 	}
 	h.set(t, "package", "save", "")
 	_, res := h.loaded(t)
@@ -213,9 +258,14 @@ func TestReadWriteTownsPage(t *testing.T) {
 	for _, o := range res.Towns.Offers {
 		name := strings.TrimSuffix(townsOfferName(town.TavernTable.Key(o.Row)), ".")
 		offers = append(offers, name)
-		if r := o.Row; name == added && (r.MissionKey != "first" || r.Topic != 10 || r.Talk.Name != "words" || len(r.When) != 1 || r.When[0].Hero != town.HeroMage || r.Lasts != 1) {
-			t.Fatalf("the mod reader finds the quest row %s as %+v", added, r)
+		w := o.Row.When
+		if r := o.Row; name == added && (r.MissionKey != "first" || r.Topic != 10 || r.Talk.Name != "ford" || r.Lasts != 1 || r.Town != mod.TavernTownDefault || !o.TownDefault ||
+			len(w) != 2 || w[0].Hero != town.HeroMage || w[1].Chapter == 0 || w[1].Cmp != 1) {
+			t.Fatalf("the mod reader finds the quest row %s as %+v", added, o)
 		}
+	}
+	if b, err := os.ReadFile(filepath.Join(h.dir, mod.ModDialogs, "ford.toml")); err != nil || !bytes.Contains(b, []byte("Hold the ford, friend.")) {
+		t.Fatalf("the saved talk %s/ford.toml is %q: %v", mod.ModDialogs, b, err)
 	}
 	slices.Sort(offers)
 	want := []string{kept, moved, added}

@@ -80,16 +80,20 @@ func (c *tileClassifier) words(w uint16) []uint16 {
 }
 
 // tileLookalikes are the words the random fill may draw for word tile at cell
-// (x, y) of a w by h map on this map's format. A classifier format draws only
-// inside its band, so the edge ring keeps its tiles and the first-game save
-// rule that copies the top rows from the last cell never runs.
-func (e *Editor) tileLookalikes(tile uint16, x, y, w, h int) []uint16 {
+// (x, y) of a w by h map on this map's format, a mod group's by the corner
+// rule r. A classifier format draws only inside its band, so the edge ring
+// keeps its tiles and the first-game save rule that copies the top rows from
+// the last cell never runs.
+func (e *Editor) tileLookalikes(r *cornerRule, tile uint16, x, y, w, h int) []uint16 {
 	c := formatRows[e.format].tiles
 	if c == nil {
-		return lookalikes(tile)
+		return r.lookalikes(tile)
 	}
-	if opaqueWord(tile) || x < c.band || y < c.band || x >= w-c.band || y >= h-c.band {
+	if x < c.band || y < c.band || x >= w-c.band || y >= h-c.band {
 		return nil
+	}
+	if g, _, _ := wordGroup(tile); g >= firstModGroup {
+		return r.lookalikes(tile)
 	}
 	return c.words(tile)
 }

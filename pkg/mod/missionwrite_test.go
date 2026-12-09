@@ -31,9 +31,9 @@ func TestMissionWriterKeepsSourceAndChangesOnlyTheSelectedValue(t *testing.T) {
 
 func TestMissionWriterPartyOptionalsAndReorder(t *testing.T) {
 	empty := ""
-	a := Mission{Kind: MissionGuest, Key: "first", Number: 25, Map: "a.alm", After: 20, Party: []GuestMember{{Character: "npc22", Weapon: &empty, Armour: []string{}}},
+	a := Mission{Kind: MissionGuest, Key: "first", Number: 25, Map: "a.alm", After: 20, Party: []GuestMember{{Character: "npc22", RowGear: RowGear{Weapon: &empty, Armour: []string{}}}},
 		Adjust: []Adjustment{{Character: "npc23", Stats: [4]AdjustValue{{On: true, N: 45}, {}, {On: true, Add: true, N: -5}},
-			Skills: [5]AdjustValue{{On: true, Add: true, N: 10}}, Pack: []string{"Hard Leather Mail"}, Wear: []string{"Iron Short Sword"}}, {Character: PartyHero, Stats: [4]AdjustValue{3: {On: true, N: 30}}}}}
+			Skills: [5]AdjustValue{{On: true, Add: true, N: 10}}, RowGear: RowGear{Pack: []string{"Hard Leather Mail"}, Wear: []string{"Iron Short Sword"}}}, {Character: PartyHero, Stats: [4]AdjustValue{3: {On: true, N: 30}}}}}
 	b := Mission{Kind: MissionGuest, Key: "second", Number: 26, Map: "b.alm", After: 25, Party: []GuestMember{{Character: "sellsword", Level: 2}}}
 	src, err := WriteMissions(nil, nil, []Mission{a, b})
 	if err != nil {

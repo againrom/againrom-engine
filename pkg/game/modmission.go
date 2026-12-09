@@ -521,7 +521,8 @@ func (in townInstall) guestMember(g mod.GuestMember, town int, ref []mapload.Par
 	if !ok {
 		return mapload.PartyMember{}, fmt.Errorf("character %q is not in the character catalog (npc<n> of npc.reg, or the key of a mod's [[character]])", g.Character)
 	}
-	s, err := guestSpec(t, c, g, town)
+	cells, worn, pack := rowGear(g.RowGear, t)
+	s, err := guestSpec(t, c, g, cells, town)
 	if err != nil {
 		return mapload.PartyMember{}, err
 	}
@@ -544,6 +545,11 @@ func (in townInstall) guestMember(g mod.GuestMember, town int, ref []mapload.Par
 	if !ok {
 		return mapload.PartyMember{}, fmt.Errorf("character %q has no valid Humans definition with a unique server id and resolvable equipment", g.Character)
 	}
+	if len(worn) > 0 || len(pack) > 0 {
+		if err := mapload.WearPartyCells(&member, worn, pack, t, materializeStartingWeapon); err != nil {
+			return mapload.PartyMember{}, fmt.Errorf("character %q: %v", g.Character, err)
+		}
+	}
 	member.ID = guestMemberID(c)
 	return member, nil
 }
@@ -552,9 +558,9 @@ func (in townInstall) guestMember(g mod.GuestMember, town int, ref []mapload.Par
 // catalog: an npc record resolved at its level's band, or by default for the
 // town's chapter as the town grants it; a mod character's row, or the row of
 // its family at the level, by default the band of the town's chapter; with
-// the face c sets and the cells g sets.
-func guestSpec(t *mapload.Table, c mod.Character, g mod.GuestMember, town int) (mapload.CharacterSpec, error) {
-	s := mapload.CharacterSpec{NPC: c.NPC, Face: c.Face, Cells: guestCells(g)}
+// the face c sets and the cells of g's gear (rowGear).
+func guestSpec(t *mapload.Table, c mod.Character, g mod.GuestMember, cells map[int]string, town int) (mapload.CharacterSpec, error) {
+	s := mapload.CharacterSpec{NPC: c.NPC, Face: c.Face, Cells: cells}
 	if t == nil || t.Humans == nil {
 		return s, fmt.Errorf("character %q has no Humans collection", g.Character)
 	}
@@ -602,9 +608,21 @@ func guestSpec(t *mapload.Table, c mod.Character, g mod.GuestMember, town int) (
 	return s, nil
 }
 
-// guestCells are the equipment cells g sets: the weapon, the shield and, when
-// armour is set, all eight armour cells, those it does not name emptied.
-func guestCells(g mod.GuestMember) map[int]string {
+// rowGear is the gear g a mission row gives one character, in the cells of a
+// person's row, for a party member and an adjustment alike: cells are the
+// cells g names (the weapon, the shield and, when Armour is set, all eight
+// armour cells, those it does not name emptied); worn are its Wear items
+// sorted into cells (mapload.PartyItemCells), which he wears over what the
+// cells give him; pack the Wear items no cell takes, then Pack.
+func rowGear(g mod.RowGear, t *mapload.Table) (cells, worn map[int]string, pack []string) {
+	if len(g.Wear) > 0 && t != nil {
+		worn, pack = mapload.PartyItemCells(g.Wear, t)
+	}
+	return gearCells(g), worn, append(pack, g.Pack...)
+}
+
+// gearCells are the cells g names; nil when it names none.
+func gearCells(g mod.RowGear) map[int]string {
 	cells := map[int]string{}
 	if g.Weapon != nil {
 		cells[data.HumanCellWeapon] = *g.Weapon

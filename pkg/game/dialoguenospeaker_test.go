@@ -58,11 +58,11 @@ func TestDialoguePreviewFollowsTheNodeSpeaker(t *testing.T) {
 		{ID: 1, Name: "plain", Text: body},
 		{ID: 2, Name: "spoken", Text: bothLanguages("Short."), Speaks: true, Speaker: 51},
 	}}
-	if err := s.dialogueFit("two", d); err != nil {
+	if err := s.dialogueFit(s.dialogueHeld(), "two", d); err != nil {
 		t.Fatalf("the long text on the node with no speaker was refused: %v", err)
 	}
 	d.Nodes[0].Text, d.Nodes[1].Text = bothLanguages("Short."), body
-	err := s.dialogueFit("two", d)
+	err := s.dialogueFit(s.dialogueHeld(), "two", d)
 	if err == nil || !strings.Contains(err.Error(), "spoken") {
 		t.Fatalf("the long text on the node that speaks was not refused naming it: %v", err)
 	}

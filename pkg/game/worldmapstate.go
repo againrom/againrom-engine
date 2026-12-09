@@ -30,6 +30,9 @@ type worldMapState struct {
 	// brief is a passage that shows its one record's text with the town
 	// card as the continue button instead of a road (missionPassage).
 	brief bool
+	// crossOnly is a travel with no road: the destination Cross plays at the
+	// record's point, the party stays where it stands (passage.crossOnly).
+	crossOnly bool
 	// homeTown is the catalog entry of the party's town, whose point is
 	// home: where a homeward trip ends and the map's at-home rules hold. The
 	// zero entry is the starting town's.
@@ -93,7 +96,7 @@ func (s *worldMapState) graph() *worldMapNodeGraph { return s.assets.mode(s.mode
 // travelling reports whether a travel runs: a chosen record or the homeward
 // trip with its route held.
 func (s *worldMapState) travelling() bool {
-	return (s.selected >= 0 || s.returnMission != 0) && len(s.route) > 0
+	return (s.selected >= 0 || s.returnMission != 0) && (len(s.route) > 0 || s.crossOnly)
 }
 
 func (s *worldMapState) routeEnd() int {
@@ -133,7 +136,7 @@ func (s *worldMapState) skipTravel() {
 	if !s.travelling() {
 		return
 	}
-	if d := s.desc(); s.shown > 0 || d != nil && d.SkipAtStart {
+	if d := s.desc(); s.shown > 0 || s.crossOnly || d != nil && d.SkipAtStart {
 		s.shown = s.routeEnd()
 		s.finishCross()
 	}
@@ -162,7 +165,7 @@ func (s *worldMapState) passageTo() int {
 // mission is selected and its route is held. Arrival, an immediate open and
 // the town scroll clear both, so a held route is travel not yet arrived.
 func (s *worldMapState) travellingTo(i int) bool {
-	return s.selected == i && len(s.route) > 0
+	return s.selected == i && (len(s.route) > 0 || s.crossOnly)
 }
 
 // startTravel (re)starts travel to record i from the party's own current
@@ -180,7 +183,9 @@ func (s *worldMapState) startTravel(i int) bool {
 	if !m.Enabled {
 		return false
 	}
-	s.route = worldMapRoute(s.graph(), s.current, m.Anchor, worldMapFallbackStep)
+	if !s.crossOnly {
+		s.route = worldMapRoute(s.graph(), s.current, m.Anchor, worldMapFallbackStep)
+	}
 	return true
 }
 
@@ -272,7 +277,7 @@ func (s *worldMapState) crossDrawn() bool {
 	if s.returnMission == 0 && s.selected < len(s.missions) {
 		destination = s.missions[s.selected].Anchor
 	}
-	return destination != s.current || s.current != s.home()
+	return s.crossOnly || destination != s.current || s.current != s.home()
 }
 
 // openTravel starts the travel to the first record when the mode says so
@@ -310,7 +315,8 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 		},
 		Font: in.font, DetailFont: in.detail, ScrollHovered: s.scrollHovered, Words: in.words,
 		Missions: append([]ui.WorldMapMission(nil), s.missions...), CardBase: ui.WorldMapCardPageBase(s.selected),
-		Hovered: s.hovered, Selected: s.selected, Route: append([]image.Point(nil), s.route...),
+		CrossOnly: s.crossOnly,
+		Hovered:   s.hovered, Selected: s.selected, Route: append([]image.Point(nil), s.route...),
 		RouteShown: min(s.shown, len(s.route)), Position: s.current, AtHome: s.current == s.home(),
 		HideScrolls: s.hideScrolls(),
 		Returning:   s.returnMission != 0, Destination: s.home(),

@@ -156,7 +156,7 @@ catalog. Every held data file is read automatically before the optional entry sc
 | spells | `data/spells.toml` | `target`, a spell name (Spell names), and the field; `[global]` keys | catalog, kept until the spell switch, position, book size and shop story | no: one field of one spell, and one global key, is set by one mod | Spell names, Spell damage columns, Spell pictures, `docs/1341/story.md`, `docs/1673/story.md`, `docs/1700/story.md`, `DIV-2364` |
 | body sheets | `data/bodies.toml` | `name` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later sheet replaces the whole sheet; `off` switches a sheet off | Body sheets, `DIV-2913`, `DIV-2914`, `DIV-3910` |
 | weapon bodies | `data/wpnbodies.toml` (also `data/weapon-bodies.toml`) | the weapon row, by `weapon`, `row` or both | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a weapon row is never switched off | Weapon bodies, `DIV-2912`, `DIV-3911` |
-| terrain | `data/terrain.toml` | `group` | configuration | no: a group is one mod's | New terrain tiles, `docs/1573/story.md`, `DIV-4412`, `DIV-4413` |
+| terrain | `data/terrain.toml` | `group` | configuration | no: a group is one mod's | New terrain tiles, `docs/1573/story.md`, `docs/1890/story.md`, `DIV-4412`, `DIV-4413` |
 | globals | `data/globals.toml` | `id`, from 1 to 1024, within the mod | configuration | no: a global is its mod's own, and a map sees the globals of the mod that plays it | Global variables, `DIV-5108`, `docs/1750/story.md`, `DIV-5421`, `docs/1804/story.md` |
 | missions | `data/missions.toml` | `number`; `key` within the mod | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later mission replaces the whole mission; `off` switches a mission off; one guest mission plays after one win | Missions, `docs/1408/story.md`, `docs/1508/story.md`, `DIV-4001` |
 | towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a town, a tavern row or an inn row off | Towns, Tavern rows, Inn rows, `docs/1486/story.md`, `docs/1513/story.md`, `docs/1532/story.md` |
@@ -517,6 +517,7 @@ name = "Ice"
 |---|---|
 | `group` | 13..31, required; one row per group |
 | `kind` | required: `land`, `grass`, `flowers`, `sand`, `cracked`, `stones`, `savanna`, `mountain`, `water` or `road`. A cell of the group takes that kind's cost, passability and block: `mountain` and `water` block (DIV-4413) |
+| `secondary` | optional: the kind the group blends into, one of the kinds above but `water`; a row of kind `water` takes none. Without it the group is painted in whole cells. See "Blending groups" |
 | `name` | required, 1 to 32 bytes; the map editor's terrain list shows it |
 | `minimap` | optional `#rrggbb`; without it the minimap uses the kind's colour |
 
@@ -529,24 +530,63 @@ files" instead.
 `againrom -check` and the launch refuse, naming the mod and the file: a strip
 outside the strip rule, a strip of a group no row of the same mod adds, a row
 whose group lacks one of its four strips, a row outside 13..31, a second row
-for a group, a row without `group`, `kind` or `name`, an unknown kind, and a
-group that two mods add.
+for a group, a row without `group`, `kind` or `name`, an unknown kind, an
+unknown or `water` secondary, a `water` row with a secondary, a strip of a
+blending group shorter than the blend layout needs, and a group that two mods
+add.
 
 A mod that adds a group changes game state: a save made with it holds the
 mod in its mark and is refused without it.
 
 With the mod open in the map editor (`againrom --editor -mod <mod folder>` or the mod
 chosen in the editor), the terrain list shows each group after the install's
-terrains, by its `name` and with its first frame as the swatch. The brush
-paints whole cells of the group. Its words are every frame of the group's
+terrains, by its `name` and with its first frame as the swatch (a blending
+group: its first full cell). The brush paints a group without `secondary` in
+whole cells. Its words are every frame of the group's
 four strips, so a stroke mixes the four strips: each cell takes one word,
 chosen by the brush's fill (the cell's position, a draw, or the one variant
-chosen). It leaves its neighbours as they are: a mod group's cell takes no
+chosen). It leaves its neighbours as they are: such a cell takes no
 corner blend, and Random terrain (Ctrl+E) leaves it unchanged. The saved map keeps the words and sets the group's bit in the
 map's group mask (DIV-4412). The game refuses a map whose mask or cells name
 a group no active mod adds, or a frame the group's strip lacks, naming the
 group and the map. Publish packs the strips and `data/terrain.toml` with the
-rest of the mod.
+rest of the mod. A group with `secondary` is painted as "Blending groups"
+says.
+
+### Blending groups
+
+A row with `secondary` is a strip of the install's blend layout, as the
+install's Grass is over Land: its four strips are the layout's four columns,
+with full cells, edges, inner corners and tips at the frames the install's
+own strips hold them. The layout reads frames 0 to 5 of columns 0 and 3 and
+frames 0 to 12 of columns 1 and 2, so those strips hold at least 6, 13, 13
+and 6 frames; the install's strips hold 14 each. A full cell is column 3,
+frames 0 to 5, or column 1, frame 1.
+
+```toml
+[[group]]
+group     = 24
+kind      = "grass"
+secondary = "land"
+name      = "Snow drift"
+```
+
+The map editor's brush paints such a group by the install's corner rule:
+painted cells take its full cells, their neighbours take the edges, corners
+and tips that join it to its secondary, and between it and a kind no strip
+joins to it the brush puts the secondary, as it puts Land between Grass and
+Sand. A later stroke of any terrain beside it rewrites those cells by the same
+rule, and Random terrain (Ctrl+E) draws each cell among the group's words that
+show the same corners. A cell of the group takes, by its frame, the kind or
+the secondary and the cost between them that the install's strips give a cell
+of that frame (TERR-PASS-050): an edge of a `mountain` group over `stones`
+blocks where the install's Mountain edge blocks. The minimap draws every cell
+of the group in the row's colour: the install colours a transition cell from
+that word's own entry in its colour picture, which holds none for a mod group.
+The saved map keeps the words and the group mask as for any mod group. The
+editor's terrain page sets the field as "Blends into" (none, or a kind); it
+refuses a ground whose picture lacks the layout, and a ground that walks as
+water.
 
 ## Packed mods
 
@@ -1093,12 +1133,12 @@ add a mission; see Campaign flow below.
 | `texts` | optional; a folder inside the mod whose `*.txt` files (at most 64) serve as the mission's `main/text/battle/m<number>/` files: `eventNN.txt`, `tipsNN.txt`, `briefmap.txt`, the world map's mission text, and `units.txt`, the names of the map's placed units. Write them in UTF-8; the game encodes each into the running install's bytes, so one folder reads right on the English and the Russian base. Typographic quotes, dashes, the ellipsis and the no-break space are written as their plain forms (`"`, `'`, `-`, `...`, a space); any other character the install has no byte for is dropped, and the map check names it when the editor saves into the mod. A file that is not valid UTF-8 is served byte for byte, as mods written before UTF-8 were. A short install-encoded Russian file whose high bytes happen to form valid UTF-8 (CP866 `e2 a0 ac`) is read as UTF-8; whole sentences are not |
 | `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`, written into the mission's `title.txt` and `briefing.txt` |
 | `after` | guest rows only, required; the mission whose win starts this mission: a campaign mission whose successor is a town, or a guest mission of the active mods |
-| `party` | who plays the row: `"main"`, `"hero"`, one character key (`"npc22"`), a list of keys (`["npc22", "sellsword"]`) or an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...] }` tables, 1 to 8 members (see Guest parties). Without `party` or `guest` the main party plays the row. Every character plays from the registry of met characters (see The registry of met characters) |
+| `party` | who plays the row: `"main"`, `"hero"`, one character key (`"npc22"`), a list of keys (`["npc22", "sellsword"]`) or an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...], wear = ["..."], pack = ["..."] }` tables, 1 to 8 members (see Guest parties and Row gear). Without `party` or `guest` the main party plays the row. Every character plays from the registry of met characters (see The registry of met characters) |
 | `guest` | an older form of `party = "npc<N>"` that still loads: a companion of the campaign (a town `AddHero` or a map handover) who plays the row; not with `party` |
 | `chapter` | optional and ignored: an older row's return town; the join place follows from where the campaign meets the companion |
 | `AutoGetMission` | campaign and replace rows only; the successor mission number; `-1` removes the automatic link |
 | `Payment` | campaign and replace rows only; optional payment to the main party on completion, 0..1000000 |
-| `adjust` | optional, any row; an array of `{ character = "...", body = 45, mind = "+5", fire = "-3", pack = ["..."], wear = ["..."] }` tables, one per character: what the mission's fresh start changes in him (see Character adjustments) |
+| `adjust` | optional, any row; an array of `{ character = "...", body = 45, mind = "+5", fire = "-3", pack = ["..."], wear = ["..."] }` tables, one per character, with the same gear keys as a party member: what the mission's fresh start changes in him (see Character adjustments and Row gear) |
 | `gold` | optional, 0..1000000, default 0; the guest party's purse; refused on a row the main party plays, which keeps its own purse |
 | `carry` | optional; only `"join"`: the companion joins, as he or she ended the chain, at the first later town that grants or map that hands him over |
 | `class` | optional, guest missions only; `"fighter"` or `"mage"`: the mission plays only when the starting hero is of that class (see Missions by starting hero) |
@@ -1360,15 +1400,16 @@ does.
 
 | value | the player sees |
 |---|---|
-| `map` | the world map with the road from the party's point to the mission's point; arrival opens the mission |
+| `map` | the world map with the road from the party's point to the mission's point; arrival opens the mission. When the party has no point to leave from (a companion party's first mission) and the mission has a point, only the destination cross plays at the mission's point: no road, no party move |
 | `brief` | the world map with the mission's scroll open: its title and world-map text (the row's `title` and `briefing`, else `title.txt` and `briefmap.txt` of the row's `texts` or the install's, else `Mission <n>`), and the town scroll turned into the continue button; it, or Enter, opens the mission |
 | `none` | the mission opens at once |
 
 Without `passage`, the road shows when the party has a point to walk from
 and the mission has a point (the registry's, else the row's `map-point`);
-otherwise a mission a mod's row names shows `brief`, and an installed
-mission no row names opens at once, as before. `map` with an end that has
-no point shows `brief`. A SAVE is refused while a passage leads into a
+the cross alone shows when only the mission has a point and its party has
+none to leave from; otherwise a mission a mod's row names shows `brief`,
+and an installed mission no row names opens at once, as before. `map` for
+a mission with no point shows `brief`. A SAVE is refused while a passage leads into a
 guest link, which the win has already begun.
 
 For example, 11 and 12 between 10 and 20: the win of 10 shows 11's text,
@@ -1495,8 +1536,8 @@ nowhere yet is built as the array of tables below builds him, with the
 character's own level and gear. A row without `party` or `guest` plays the
 main party, and the map editor's new row after a win starts with it.
 
-The array of tables takes more per member (`level`, `weapon`, `shield`,
-`armour`, `hero = true` and the rows below). The older `guest = 22`, with
+The array of tables takes more per member (`level`, the gear keys of Row
+gear, `hero = true` and the rows below). The older `guest = 22`, with
 `chapter` and `carry`, still loads and plays as before; the editor and the
 MCP tools no longer write it, and a row of it that is not edited stays as
 written.
@@ -1533,13 +1574,12 @@ else its catalog key. This default does not create a playable creature.
   name, its `Name`, else its installed NPC name: `npc25` is Brian and
   `npc26` Rood Glaen beside every hero, not the archetype of their class
   and sex.
-- `weapon` and `shield` replace the row's weapon and shield cell; `armour`
-  replaces all eight armour cells, those it does not name left empty. An
-  empty string empties the cell. A name no item of the cell's kind has is
-  refused at load.
+- The gear keys (see Row gear) dress him: the member is built from his row
+  with the cells `weapon`, `shield` and `armour` name in place of the
+  row's, then wears `wear` and takes `pack`.
 - `hero = true` in place of `character` is the player's own hero as he
   stands: the hero character generation made, or the hero the link before
-  brought. The hero takes no `level`, `weapon`, `shield` or `armour`, and a
+  brought. The hero takes no `level` and no gear key, and a
   party names him once. A mission after another in a chain names the hero
   only when the mission before it does.
 - `skills = 100` opens the mission with every skill of the member at the
@@ -1658,14 +1698,13 @@ by `character` (a catalog key: `npc<n>` or a mod character's key) or
 - `blade`, `axe`, `bludgeon`, `pike`, `shooting`: a skill slot, which a
   mage's book calls `fire`, `water`, `air`, `earth`, `astral` (`blade` and
   `fire` name the same slot; a table names a slot once);
-- `pack`: item names put into his pack;
-- `wear`: item names he wears; the piece he wore in that slot goes to his
-  pack. An item no slot of his takes goes to his pack.
+- the gear keys of Row gear: he wears the items the cells name over what
+  he wears (an empty cell gives nothing), then wears `wear` and takes
+  `pack`.
 
 An integer sets the value; a string `"+N"` or `"-N"` adds or subtracts N.
 The value is kept within 1..100, or the field's own maximum where lower.
-Items are written as a party member's `weapon` or `armour` cell; the load
-check refuses a character or an item the game does not hold.
+The load check refuses a character or an item the game does not hold.
 
 The character is changed wherever he stands. In the party that plays the
 mission, or placed on its map (met or not; a placement the campaign fills
@@ -1679,10 +1718,31 @@ whole change through that state, as training and the shop change him. A
 key the mission meets nowhere changes nothing.
 
 In the map editor the Missions page shows each adjustment as rows
-(`adjust.N.character`, the numbers, `wear` and `pack` with item names split
-by commas, Remove) and an Add adjustment button; the editor tools'
-`write_mission` writes the same `adjust.N.*` fields and `mod_missions` reads
-`adjust` back.
+(`adjust.N.character`, the numbers, the gear fields of Row gear, Up, Down,
+Remove) and an Add adjustment button; the editor tools' `write_mission`
+writes the same `adjust.N.*` fields and `mod_missions` reads `adjust` back.
+
+### Row gear
+
+A party member and an adjust entry give a character gear with the same
+keys, read and written alike:
+
+- `weapon`, `shield`: the item for the weapon or shield cell of a person's
+  row; an empty string is an empty cell;
+- `armour`: the eight armour cells in order, those it does not name empty;
+- `wear`: item names sorted into those cells (the first weapon, the first
+  shield, one armour piece per slot), which he wears over what the cells
+  give him, the piece he wore in that slot going to his pack; an item no
+  cell takes goes to his pack;
+- `pack`: item names put into his pack.
+
+A party member is built from his row with the named cells in place of the
+row's; an adjustment has no row to build from, so the named cells are worn
+over what he wears. Item names cannot empty a cell or replace the whole
+armour set, so the cells stay. The Missions page shows the same gear fields
+under each party member and each adjustment (`weapon`, `shield`, `armour`
+with its eight cells, `wear`, `pack`), and Up, Down and Remove act alike on
+both tables, each one undo step.
 
 ```toml
 [[mission]]
@@ -2219,6 +2279,16 @@ game):
 A taken quest is a campaign record as any side mission, shown on the world
 map at its point with its title and reward only once taken. A SAVE holds
 the record and its age; the lifetime is read from the row.
+
+The Towns page edits a tavern row's quest in place, each change one undo
+step: the mission as a choice over the mod's mission rows with a key, the
+talk as a choice over the `dialogs/` files with an Open dialogue button
+that shows it in the dialogue window, `lasts`, and the town, where "Not
+stated (Plagat)" leaves `town` absent. Add condition appends a condition of
+a chosen kind; each condition shows its kind's fields and a Remove button.
+A value the launch check refuses is refused in its words. A talk a row
+names cannot be deleted. The dialogue tools take `folder = "dialogs"` for
+the same folder (`docs/MAPEDIT-MCP.md`).
 
 ```toml
 [[tavern]]

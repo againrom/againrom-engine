@@ -1,0 +1,8 @@
+id          = "snow-blend"
+title       = "Snow blend"
+version     = "1.0.0"
+author      = "Againrom"
+description = "One new terrain group, snow drift (group 24), that blends over land in the install's blend layout. Its strips are written by the tests that use this mod."
+api         = 1
+applies-to  = ["rom1"]
+entry       = "main.star"

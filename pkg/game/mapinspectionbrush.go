@@ -24,7 +24,7 @@ func (s *mapInspectionEdits) BrushTerrains() []ui.BrushTerrain {
 	for i, p := range mapedit.Palette {
 		out[i] = ui.BrushTerrain{Class: int(p.Class), Name: p.Name, Swatch: swatches[i]}
 	}
-	return append(out, modBrushTerrains(s.inspector.table, s.inspector.tiles)...)
+	return append(out, modBrushTerrains(s.inspector.table, s.inspector.tiles, s.inspector.inspectionUTF8)...)
 }
 
 // terrainSwatches is one picture per Palette row: the cell its base word
@@ -142,10 +142,54 @@ func (s *mapInspectionEdits) BrushObjectIcon(code int) *image.RGBA {
 	return nil
 }
 
+// terrainFillBrush is the terrain brush's words and fill for terrain class
+// value under the window's fill: the one builder both the stroke and the
+// preview read. found is false for a mod group the table does not hold or
+// that has no frame.
+func terrainFillBrush(table *mapload.Table, value int, fill ui.BrushFill) (b mapedit.Brush, found bool) {
+	b = mapedit.Brush{Plane: mapedit.PlaneTile, Value: value, Fill: mapedit.Fill{Mode: brushFills[fill.Mode], Variant: fill.Variant},
+		Blends: groupBlends(table)}
+	g, isGroup := mapedit.BrushGroup(value)
+	if !isGroup {
+		return b, true
+	}
+	row, ok := table.ModTerrainGroup(g)
+	if !ok {
+		return b, false
+	}
+	if row.Secondary != 0 {
+		// A blended group paints by the corner rule, as an install terrain.
+		return b, true
+	}
+	b.Words = groupWords(row)
+	return b, len(b.Words) > 0
+}
+
+// BrushVariantSwatch is the cell the stroke paints at a centre cell for a
+// chosen variant of terrain class: the word terrainFillBrush's fill gives,
+// drawn from the install's tiles. nil for any other fill.
+func (s *mapInspectionEdits) BrushVariantSwatch(class int, fill ui.BrushFill) *image.RGBA {
+	if fill.Mode != ui.BrushFillVariant {
+		return nil
+	}
+	b, found := terrainFillBrush(s.inspector.table, class, fill)
+	if !found {
+		return nil
+	}
+	w, ok := b.FillWord(0, 0)
+	if !ok {
+		return nil
+	}
+	return swatchOf(s.inspector.tiles, w)
+}
+
 // BrushVariants is how many look-alike tiles the terrain class has.
 func (s *mapInspectionEdits) BrushVariants(class int) int {
 	if g, ok := mapedit.BrushGroup(class); ok {
 		row, _ := s.inspector.table.ModTerrainGroup(g)
+		if row.Secondary != 0 {
+			return len(mapedit.Variants(mapedit.GroupClass(g)))
+		}
 		return len(groupWords(row))
 	}
 	return len(mapedit.Variants(uint8(class)))
@@ -230,14 +274,13 @@ func paintStroke(m *mapedit.Editor, op ui.BrushStroke, table *mapload.Table) (bo
 		b.Scatter = mapedit.Scatter{Classes: op.Forest.Kinds, Share: op.Forest.Share, Thin: op.Forest.Thin,
 			Draw: random.NewGo(int64(strokeSeed())).Intn, Fenced: fenced}
 	}
-	if g, ok := mapedit.BrushGroup(op.Value); ok && op.Plane == ui.BrushPlaneTerrain {
-		row, found := table.ModTerrainGroup(g)
-		if b.Words = groupWords(row); !found || len(b.Words) == 0 {
+	if op.Plane == ui.BrushPlaneTerrain {
+		tb, found := terrainFillBrush(table, op.Value, op.Fill)
+		if !found {
+			g, _ := mapedit.BrushGroup(op.Value)
 			return false, wordErr("editor.err.terraingroup", g)
 		}
-	}
-	if op.Plane == ui.BrushPlaneTerrain {
-		b.Fill = mapedit.Fill{Mode: brushFills[op.Fill.Mode], Variant: op.Fill.Variant}
+		b.Words, b.Fill, b.Blends = tb.Words, tb.Fill, tb.Blends
 		if b.Fill.Mode == mapedit.FillRandom {
 			b.Fill.Draw = random.NewGo(int64(strokeSeed())).Intn
 		}

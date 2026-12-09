@@ -3,6 +3,7 @@ package mod
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path"
@@ -161,21 +162,19 @@ type Mission struct {
 }
 
 // GuestMember is one member of a guest party: a character of the character
-// catalog at a level, wearing what the row sets. A nil Weapon or Shield, and a
-// nil Armour, keep the cells of the character's own row; an empty string
-// empties the cell.
+// catalog at a level, built from his own row with the cells the RowGear names
+// in place of the row's (Armour replaces all eight armour cells, an empty
+// name empties the cell), then wearing its Wear and taking its Pack.
 type GuestMember struct {
 	// Character is the catalog key: npc<n> for a record of the install's
 	// npc.reg, or the key of a mod's [[character]].
 	Character string
 	// Hero is the member that is the waiting party's own starting hero as
-	// he stands; it names no character and takes no level or cell.
+	// he stands; it names no character and takes no level or gear.
 	Hero bool
 	// Level is the tier, 1 to MaxGuestLevel; 0 keeps the character's own.
-	Level  int
-	Weapon *string
-	Shield *string
-	Armour []string
+	Level int
+	RowGear
 	// Skills, when GuestSkills, opens the mission with every skill of the
 	// member at the rules' cap; 0 keeps the member's own.
 	Skills int
@@ -826,41 +825,21 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 				default:
 					g.Level = int(f.val.num)
 				}
-			case "weapon", "shield":
-				var s string
-				if s, err = str(); err == nil {
-					if f.key == "weapon" {
-						g.Weapon = &s
-					} else {
-						g.Shield = &s
-					}
-				}
-			case "armour":
-				if f.val.kind != tomlArray {
-					err = bad("party member %d: armour must be an array of item names, not %s", i+1, f.val.kind)
-					break
-				}
-				if len(f.val.list) > maxGuestArmour {
-					err = bad("party member %d: armour names %d items; a row holds %d", i+1, len(f.val.list), maxGuestArmour)
-					break
-				}
-				g.Armour = []string{}
-				for _, a := range f.val.list {
-					if a.kind != tomlString {
-						err = bad("party member %d: armour holds %s; use item names as strings", i+1, a.kind)
-						break
-					}
-					g.Armour = append(g.Armour, a.str)
-				}
 			case "hero":
 				if f.val.kind != tomlBool || !f.val.flag {
 					err = bad("party member %d: hero must be true; a member that is not the hero names a character", i+1)
 				}
 				g.Hero = true
 			default:
+				if gear, gerr := readGear(&g.RowGear, f.key, f.val); gear {
+					if gerr != nil {
+						err = bad("party member %d: %v", i+1, gerr)
+					}
+					break
+				}
 				row, ok := guestRow(f.key)
 				if !ok {
-					keys := "character, hero, level, weapon, shield, armour"
+					keys := "character, hero, level, " + strings.Join(GearKeys, ", ")
 					for _, r := range GuestRows {
 						keys += ", " + r.Key
 					}
@@ -877,7 +856,7 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 			}
 		}
 		if g.Hero {
-			for _, key := range []string{"character", "level", "weapon", "shield", "armour"} {
+			for _, key := range append([]string{"character", "level"}, GearKeys...) {
 				if has[key] {
 					return nil, bad("party member %d is the hero and takes no %s; the hero comes as he stands", i+1, key)
 				}
@@ -972,71 +951,97 @@ func (m Mission) readDialogues(dir string) (map[string][]byte, error) {
 // row's talk names.
 const ModDialogs = "dialogs"
 
-// readDialogueFolder is the one reader of a dialogue folder of the mod at
-// dir, a map's or the mod's own: each file parsed once, a refusal naming
-// file and line, the row that reads it. A missing folder holds none.
-func readDialogueFolder(dir, folder, file string, line int) (map[string][]byte, error) {
+// DialogueFolder is the one reader of a dialogue folder, a map's or the
+// mod's own, for the game and the editor: the files folder of the tree at
+// dir holds, a missing folder none, then each of the editor's drafts whose
+// path in the mod names a file of folder under, the folder matched as the
+// mod tree folds names and nil bytes taking the file out. It parses no
+// file: the game's reader refuses one that does not parse
+// (parseDialogueFolder), the editor's checks report it. A refusal names
+// file and line, the row that reads the folder.
+func DialogueFolder(dir, folder string, drafts map[string][]byte, under, file string, line int) (map[string][]byte, error) {
+	var files map[string][]byte
 	t, err := OpenTree(dir)
 	if err != nil {
 		return nil, nil
 	}
-	entries, err := t.ReadDir(folder)
-	if os.IsNotExist(err) {
-		return nil, nil
+	var entries []fs.DirEntry
+	if folder != "" {
+		entries, err = t.ReadDir(folder)
 	}
-	if err != nil {
+	switch {
+	case folder == "" || os.IsNotExist(err):
+	case err != nil:
 		return nil, &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf("dialogues: %v", err)}
-	}
-	var names []string
-	for _, e := range entries {
-		if !e.IsDir() {
-			names = append(names, e.Name())
+	default:
+		var names []string
+		for _, e := range entries {
+			if !e.IsDir() {
+				names = append(names, e.Name())
+			}
+		}
+		var readErr error
+		files = DialogueFiles(names, MaxFileBytes, func(e string) ([]byte, bool) {
+			b, _, err := t.ReadInside(folder + "/" + e)
+			if err != nil {
+				readErr = &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf("dialogues: %v", err)}
+				return nil, false
+			}
+			return b, true
+		})
+		if readErr != nil {
+			return nil, readErr
 		}
 	}
-	var readErr error
-	files := DialogueFiles(names, MaxFileBytes, func(e string) ([]byte, bool) {
-		b, _, err := t.ReadInside(folder + "/" + e)
-		if err != nil {
-			readErr = &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf("dialogues: %v", err)}
-			return nil, false
+	for rel, b := range drafts {
+		at, entry := path.Split(rel)
+		if under == "" || namefold.ModTree(at) != namefold.ModTree(under+"/") {
+			continue
 		}
-		return b, true
-	})
-	if readErr != nil {
-		return nil, readErr
-	}
-	for _, name := range slices.Sorted(maps.Keys(files)) {
-		if _, err := ParseDialogue(folder+"/"+name+".toml", files[name]); err != nil {
-			return nil, err
+		for name := range DialogueFiles([]string{entry}, 0, func(string) ([]byte, bool) { return b, true }) {
+			switch {
+			case b == nil:
+				delete(files, name)
+			case files == nil:
+				files = map[string][]byte{name: b}
+			default:
+				files[name] = b
+			}
 		}
 	}
 	return files, nil
 }
 
-// ModTalks is the mod's own dialogue folder of the mod at dir as
-// readDialogueFolder reads it, with the editor's drafts over it: a draft
-// names a file by its path in the mod, and nil bytes take the file out.
-func ModTalks(dir string, drafts map[string][]byte) (map[string][]byte, error) {
-	files, err := readDialogueFolder(dir, ModDialogs, ModDialogs, 0)
+// parseDialogueFolder parses each file of folder once, in name order, so a
+// malformed file is refused by file and line.
+func parseDialogueFolder(folder string, files map[string][]byte) error {
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		if _, err := ParseDialogue(folder+"/"+name+".toml", files[name]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// readDialogueFolder is the game's read of a dialogue folder of the mod at
+// dir (DialogueFolder), each file parsed once.
+func readDialogueFolder(dir, folder, file string, line int) (map[string][]byte, error) {
+	files, err := DialogueFolder(dir, folder, nil, "", file, line)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string][]byte{}
-	maps.Copy(out, files)
-	for rel, b := range drafts {
-		folder, entry := path.Split(rel)
-		if namefold.ModTree(folder) != namefold.ModTree(ModDialogs+"/") {
-			continue
-		}
-		for name := range DialogueFiles([]string{entry}, 0, func(string) ([]byte, bool) { return b, true }) {
-			if b == nil {
-				delete(out, name)
-			} else {
-				out[name] = b
-			}
-		}
+	return files, parseDialogueFolder(folder, files)
+}
+
+// ModTalks is the mod's own dialogue folder of the mod at dir with the
+// editor's drafts over it, each file parsed as the game parses it: the
+// draft check of a tavern row's talk.
+func ModTalks(dir string, drafts map[string][]byte) (map[string][]byte, error) {
+	files, err := DialogueFolder(dir, ModDialogs, drafts, ModDialogs, ModDialogs, 0)
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	return files, parseDialogueFolder(ModDialogs, files)
 }
 
 // ReadTexts reads the pages the map carries in its texts record first, then

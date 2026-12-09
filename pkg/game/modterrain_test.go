@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -143,6 +144,111 @@ func TestModTerrainCheckRefuses(t *testing.T) {
 	}
 }
 
+// snowBlendMod copies the snow-blend fixture into a new folder and writes
+// group 24's four strips, fourteen frames each as the install's strips hold;
+// edit changes the folder before it is read.
+func snowBlendMod(t *testing.T, edit func(dir string)) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "snow-blend")
+	from := filepath.Join("..", "modrt", "testdata", "mods", "snow-blend")
+	for _, rel := range []string{"mod.toml", "main.star", filepath.FromSlash(mod.TerrainFile)} {
+		b, err := os.ReadFile(filepath.Join(from, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFileAll(t, filepath.Join(dir, rel), b)
+	}
+	for b := 0; b < 4; b++ {
+		writeFileAll(t, stripFile(dir, 24, b), stripBMP(terrain.CellSize, 14))
+	}
+	if edit != nil {
+		edit(dir)
+	}
+	return dir
+}
+
+// A mod group naming a secondary kind passes the check with strips of the
+// install's blend layout and is refused with a strip shorter than the layout
+// or an unknown secondary, naming the mod and the file. The editor's brush
+// paints it with transitions and Land between it and Grass, through the one
+// corner rule, and its terrain list swatch is a full cell.
+func TestBlendedModGroupChecksAndPaints(t *testing.T) {
+	rows, _, err := checkSnowField(t, snowBlendMod(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	drift, ok := rows.Group(24)
+	if !ok || drift.Secondary != 1 || drift.Frames != [4]int{14, 14, 14, 14} {
+		t.Fatalf("rows %+v", rows.Groups)
+	}
+	for _, c := range []struct {
+		name string
+		edit func(dir string)
+		want []string
+	}{
+		{"a strip shorter than the layout", func(dir string) { writeFileAll(t, stripFile(dir, 24, 1), stripBMP(32, 12)) },
+			[]string{`mod "snow-blend"`, "terrain.toml", "tile7-01.bmp", "holds 12 frames", "needs 13"}},
+		{"an unknown secondary", func(dir string) {
+			writeFileAll(t, filepath.Join(dir, filepath.FromSlash(mod.TerrainFile)), []byte("[[group]]\ngroup = 24\nkind = \"grass\"\nsecondary = \"snow\"\nname = \"Snow drift\"\n"))
+		}, []string{"snow-blend", "terrain.toml", `secondary is "snow"`}},
+	} {
+		_, _, err := checkSnowField(t, snowBlendMod(t, c.edit))
+		for _, w := range c.want {
+			if err == nil || !strings.Contains(err.Error(), w) {
+				t.Errorf("%s: %v, want %q", c.name, err, w)
+			}
+		}
+	}
+
+	doc, err := alm.NewMap(alm.DefaultNewMap())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ed, err := mapedit.New(doc.Write())
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := &mapload.Table{}
+	table.Mods.Terrain = rows
+	blends := groupBlends(table)
+	if len(blends) != 1 || blends[0] != (mapedit.GroupBlend{Group: 24, Underlay: mapedit.ClassLand}) {
+		t.Fatalf("blends %+v", blends)
+	}
+	op := ui.BrushStroke{Plane: ui.BrushPlaneTerrain, Value: mapedit.GroupBrush(24), Radius: 2, Cells: []image.Point{{X: 30, Y: 30}}}
+	if _, err := paintStroke(ed, op, table); err != nil {
+		t.Fatal(err)
+	}
+	m, err := ed.Map()
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, w := mapedit.GroupClass(24), int(m.Width)
+	if q, _ := mapedit.WordCorners(m.Tiles[30*w+30], mapload.TileClass, blends...); q != [4]uint8{own, own, own, own} || m.Meta.Bitmask&(1<<24) == 0 {
+		t.Fatalf("centre %#04x corners %v mask %#x", m.Tiles[30*w+30], q, m.Meta.Bitmask)
+	}
+	edges := 0
+	for y := 24; y <= 36; y++ {
+		for x := 24; x <= 36; x++ {
+			q, _ := mapedit.WordCorners(m.Tiles[y*w+x], mapload.TileClass, blends...)
+			if slices.Contains(q[:], own) && slices.Contains(q[:], mapedit.ClassLand) && alm.TileGroup(m.Tiles[y*w+x]) == 24 {
+				edges++
+			}
+			if mapedit.HardCorner(m.Tiles, w, x, y, mapload.TileClass, blends...) {
+				t.Errorf("hard corner at (%d,%d)", x, y)
+			}
+		}
+	}
+	if edges == 0 {
+		t.Error("no cell of group 24 blends into Land")
+	}
+	if err := mapload.CheckTileGroups(m, table); err != nil {
+		t.Fatalf("the game's load check refuses the painted map: %v", err)
+	}
+	if terrains := modBrushTerrains(table, nil, func(s string) string { return s }); len(terrains) != 1 || groupSwatchWord(drift) != mapedit.Variants(own)[0] {
+		t.Fatalf("terrain list rows %+v", terrains)
+	}
+}
+
 // The editor's brush of a mod group paints that group's words on a new map
 // and the saved bytes carry the group in their words and mask; without the
 // mod's rows the brush is refused.
@@ -181,7 +287,7 @@ func TestEditorPaintsAModGroup(t *testing.T) {
 	if _, err := paintStroke(ed, op, &mapload.Table{}); err == nil {
 		t.Fatal("a mod group's brush painted with no mod open")
 	}
-	terrains := modBrushTerrains(table, nil)
+	terrains := modBrushTerrains(table, nil, func(s string) string { return s })
 	if len(terrains) != 2 || terrains[0].Name != "Snow" || terrains[1].Class != mapedit.GroupBrush(31) {
 		t.Fatalf("terrain list rows %+v", terrains)
 	}
