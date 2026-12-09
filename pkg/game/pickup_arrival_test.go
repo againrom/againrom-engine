@@ -59,6 +59,12 @@ func TestPickupArrivalWaitsForRatedStride(t *testing.T) {
 	if e.Transit != 0 {
 		t.Fatal("sixteenth payment did not finish the stride", e.Transit)
 	}
+	// The arrival step leaves the sack; the take is the next step's.
+	requirePickupArrivalGround(t, w, mw)
+	if !standingPickup(mw).set {
+		t.Fatal("the arrival step consumed the pending pickup order")
+	}
+	mw.tick()
 	requirePickupArrivalTaken(t, w)
 	rows := mw.view.MessageLines()
 	if standingPickup(mw).set || !reflect.DeepEqual(rows, announced("Picked up 500 gold", "Picked up Sword")) {

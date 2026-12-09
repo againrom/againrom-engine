@@ -17,8 +17,8 @@ type standingPickupOrder struct {
 
 // standingPickup reads the pickup order the window holds: the last pickup
 // queued, else the World's pending pickup of the first actor holding one, the
-// order the after-Step settle reads; either only while no later order for
-// that actor is queued.
+// order Step's pickup arm reads; either only while no later order for that
+// actor is queued.
 func standingPickup(mw *mapWorld) standingPickupOrder {
 	overwritten := func(id sim.EntityID, queue []sim.Command) bool {
 		for _, c := range queue {
@@ -77,12 +77,14 @@ func poWorld(t *testing.T) (*sim.World, *mapWorld) {
 }
 
 // poRun ticks until the hero stands on the sack's cell or the bound is spent,
-// and returns the tick it arrived on. The bound is generous and is not the
-// subject of any assertion: what is measured is the world after it.
+// then ticks once more, the step a pickup order takes on, and returns the tick
+// it arrived on. The bound is generous and is not the subject of any
+// assertion: what is measured is the world after it.
 func poRun(mw *mapWorld, w *sim.World) int {
 	for i := 1; i <= 400; i++ {
 		mw.tick()
 		if e, ok := mw.entity(poHeroID); ok && e.X == poSackX && e.Y == poSackY {
+			mw.tick()
 			return i
 		}
 	}
@@ -310,6 +312,7 @@ func TestThePickupOrderTakesForTheORDEREDUnitAndNotTheInventorySubject(t *testin
 	if arrived < 0 {
 		t.Fatal("setup: the ordered unit never reached the sack's cell")
 	}
+	mw.tick()
 
 	codes, ok := w.Carried(orderedID)
 	if !ok || len(codes) != 1 || codes[0] != eqSwordCode {
@@ -320,4 +323,36 @@ func TestThePickupOrderTakesForTheORDEREDUnitAndNotTheInventorySubject(t *testin
 		t.Errorf("Carried(%d) = %v, want none — the inventory window's subject did not take this sack",
 			subjectID, got)
 	}
+}
+
+// A SAV written between a pickup order's arrival and its take keeps the order:
+// the cold LOAD takes the sack on its first step, as the saving window does.
+func TestASAVBetweenPickupArrivalAndTakeLoadsAndTakes(t *testing.T) {
+	f := castOrderFront(t)
+	w := f.live.world
+	if err := w.ReplaceGroundSacks([]sim.Sack{{X: 10, Y: 13, Gold: 500}}); err != nil {
+		t.Fatal(err)
+	}
+	purse := w.Purse(1)
+	f.live.grab(1, 10, 13, ui.GrabAtCell)
+	arrived := false
+	for n := 0; n < 200 && !arrived; n++ {
+		f.live.tick()
+		e, _ := w.Entity(1)
+		arrived = e.X == 10 && e.Y == 13 && w.SackPickupArrived(1)
+	}
+	if e, _ := w.Entity(1); !arrived || len(w.Sacks()) != 1 || e.PendingOrder.Kind != sim.PendingPickup {
+		t.Fatalf("arrival cut: arrived %v, sacks %v, hero %+v, want the order held and the sack left", arrived, w.Sacks(), e)
+	}
+	raw, _, _ := saveCurrentEffect(t, f)
+	cold := openCurrentEffectSave(t, f, raw)
+	assertCurrentWorldEqual(t, w, cold.live.world, "pickup arrival SAVE cut")
+	for _, mw := range []*FrontEnd{f, cold} {
+		mw.live.tick()
+		e, _ := mw.live.world.Entity(1)
+		if len(mw.live.world.Sacks()) != 0 || mw.live.world.Purse(1) != purse+500 || e.PendingOrder.Kind != sim.PendingNone || e.ActorState != 2 {
+			t.Fatalf("take after the cut: sacks %v, purse %d, hero %+v", mw.live.world.Sacks(), mw.live.world.Purse(1), e)
+		}
+	}
+	assertCurrentWorldEqual(t, w, cold.live.world, "pickup take after LOAD")
 }

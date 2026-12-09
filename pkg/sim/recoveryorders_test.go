@@ -243,7 +243,7 @@ func TestRecoveryHoldReplacesQueuedRowsAndKeepsBody(t *testing.T) {
 			recoveryAdvance(t, w, ph)
 			return w
 		}, func(w *World) { Step(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})}) }, func(w *World) bool {
-			return w.entities[0].PendingOrder.Kind == PendingPickup && w.entities[0].PendingOrder.RowAdmitted
+			return w.entities[0].PendingOrder.Kind == PendingPickup && w.entities[0].PendingOrder.RowAdmitted || len(w.sacks) == 0
 		}},
 	}
 	for _, f := range fixes {

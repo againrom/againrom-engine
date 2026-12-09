@@ -90,13 +90,13 @@ func TestCollectExcludesNonHeroForeignDeadAndOffMapMembers(t *testing.T) {
 func collectDrive(w *World, first Command, n int, docs SackDocuments, at func(k int, cmds []Command) []Command) []CellPoint {
 	var taken []CellPoint
 	cmds := []Command{first}
+	w.SetSackDocuments(docs)
 	for k := 0; k < n; k++ {
 		if at != nil {
 			cmds = at(k, cmds)
 		}
-		Step(w, cmds)
 		var got []CellPoint
-		got, cmds = settleOnce(w, docs)
+		got, cmds = stepOnce(w, cmds)
 		taken = append(taken, got...)
 	}
 	return taken

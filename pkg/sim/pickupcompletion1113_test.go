@@ -75,7 +75,7 @@ func TestPickup1113SavedGroupCompletionRoundTrips(t *testing.T) {
 func TestPickup1113SavedGroupCompletionAdvancesToAcquire(t *testing.T) {
 	w := pickupWorld1113(t)
 	pickupTransfer1113(t, w)
-	w.stepPickupCompletions()
+	w.stepPickupCompletions(nil)
 	if e := w.entities[0]; e.ActorState != actorStateAcquire {
 		t.Fatalf("saved Group completion did not advance to acquire: %+v", e)
 	}

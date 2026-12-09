@@ -2087,6 +2087,9 @@ type World struct {
 	// mainHeroes are the entities of the party's permanent members, set by the
 	// session from the party and never saved: a load sets them again.
 	mainHeroes []EntityID
+	// sackDocuments is where the pickup order's take sends quest documents,
+	// set by the session beside mainHeroes and never saved.
+	sackDocuments SackDocuments
 
 	// areaCosts is the stored movement-cost byte of every cell holding an
 	// applied area layer, in cell-key order (areacost.go). areaCostLive is

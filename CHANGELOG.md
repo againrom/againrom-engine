@@ -25,6 +25,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The companion catalogue reads a map's unit handover as the game's script resolves it, so a handover by a role value two placements share lists only the companion the script gives.
 - [ROM1] In the shop a held item shows the red cross where the original shows it: over the shelf grid, outside every panel, and for an unpriced item off the pack; a group choosing a target weighs its own member's size and Mind, as the original does.
 - [ROM1] A creature that casts at a foe beyond its spell's reach walks into reach even when it was only turning toward or idling beside that foe; when it finds no route the cast ends and it picks again from the foes in reach.
+- [ROM1] A hero sent to a sack takes it one step after he stops on it, as the original does, and a game saved in that step loads and finishes the pickup.
 
 ### For map makers and modders
 

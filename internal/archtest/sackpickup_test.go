@@ -10,7 +10,7 @@ import (
 // one planted instance per shape, beside the clean forms and named entries.
 func TestCheckSackPickupNamesEachShape(t *testing.T) {
 	const take = "package sim\nfunc (w *World) pickUpSack() { w.TakeSack(); w.MoveCarried(); w.CompleteSackPickup() }\n" +
-		"func (w *World) SettleSackPickup() { w.sackPickupArrived(0); w.pickUpSack(); w.CompleteSackPickup(); w.cancelSackPickup() }\n" +
+		"func (w *World) stepSackPickups() { w.sackPickupArrived(0); w.pickUpSack(); w.CompleteSackPickup(); w.cancelSackPickup() }\n" +
 		"func (w *World) CheatPickupAll() { w.cheatPickupEach(); w.pickUpSack() }\n"
 	cases := []struct {
 		name, path, src, want string

@@ -5,9 +5,9 @@ import "fmt"
 // A sack pickup is one actor taking one ground sack. This file is its one
 // builder: the order's admission, the arrival test, the take, the quest
 // documents moved to the starting hero and the completion. Drivers call
-// OrderSackPickup, PickUpSackUnderfoot, SettleSackPickup and CheatPickupAll;
-// TakeSack, MoveCarried, CompleteSackPickup and cancelSackPickup are reached
-// in production only from here.
+// OrderSackPickup, PickUpSackUnderfoot and CheatPickupAll; Step runs the
+// order's own arm, stepSackPickups. TakeSack, MoveCarried, CompleteSackPickup
+// and cancelSackPickup are reached in production only from here.
 
 // SackDocuments is where a pickup sends the quest documents a sack holds: Code
 // is the quest document's item code and Holder the starting hero. With Held
@@ -68,7 +68,7 @@ func (w *World) OrderSackPickup(taker EntityID, at CellPoint) (order Command, ok
 
 // OrderSackCollect plans one hero's collect key through the pickup admission:
 // the collect pickup of the found sack; refused when the search finds none.
-// SettleSackPickup calls it again after each collect take. The centre takes
+// stepSackPickups calls it again after each collect take. The centre takes
 // the sack test alone; a ring cell also needs the taker's footprint open to
 // its domain there, with no route or occupancy test (R2-ENGINE-1625).
 // DIV-4882, DIV-4883, DIV-4884.
@@ -140,23 +140,26 @@ func (w *World) PickUpSackUnderfoot(taker EntityID, docs SackDocuments) (SackPic
 	return w.pickUpSack(taker, sack, docs)
 }
 
-// SackPickupSettled is one pending pickup the settle ended, and how.
+// SackPickupSettled is one pending pickup the order's arm ended, and how.
 type SackPickupSettled struct {
 	SackPickup
 	Outcome SackPickupOutcome
 }
 
-// SettleSackPickup is the after-Step settle of the pending pickup orders, run
-// by the driver once after each Step over every actor holding one, in entity
-// order. A dead or off-map taker's order is cancelled. A sack gone from the
-// order's cell completes the pickup without a transfer (AI-645) once the
-// taker stands at rest on the cell, or off it with his walk ended, as when
-// another actor holds the cell, so he never waits for ever. An arrived taker
-// takes the sack; a refused take ends the order, so it never loops. After a
-// take, or a sack gone, a collect pickup answers its next search in Order
-// with Next set: the next pickup, or Stand Ground.
-func (w *World) SettleSackPickup(docs SackDocuments) []SackPickupSettled {
-	var settled []SackPickupSettled
+// SetSackDocuments names where the pickup order's take inside Step sends the
+// quest documents. The session sets it from the party; a load sets it again.
+func (w *World) SetSackDocuments(docs SackDocuments) { w.sackDocuments = docs }
+
+// stepSackPickups is the pickup order's own arm, run by Step before the
+// commands over every actor holding one, in entity order. The Step that left
+// the taker at rest on the cell was his arrival; this one takes and the next
+// completes (AI-STATE-011 arm 2, ITEM-PICK-016). A dead or off-map taker's
+// order is cancelled. A sack gone completes without a transfer (AI-645) once
+// the taker's walk has ended. A refused take ends the order. A collect pickup
+// answers its next search in Order. It answers the actors it completed.
+func (w *World) stepSackPickups(obs *castObs) []EntityID {
+	docs := w.sackDocuments
+	var completed []EntityID
 	for i := range w.entities {
 		e := w.entities[i]
 		if e.PendingOrder.Kind != PendingPickup {
@@ -173,18 +176,21 @@ func (w *World) SettleSackPickup(docs SackDocuments) []SackPickupSettled {
 			continue
 		}
 		if !ok {
-			w.CompleteSackPickup(e.ID)
-			settled = append(settled, SackPickupSettled{w.collectNext(SackPickup{Taker: e.ID}, collect), SackPickupNone})
+			if w.CompleteSackPickup(e.ID) {
+				completed = append(completed, e.ID)
+			}
+			obs.recordSackPickup(SackPickupSettled{w.collectNext(SackPickup{Taker: e.ID}, collect), SackPickupNone})
 			continue
 		}
 		taken, outcome := w.pickUpSack(e.ID, sack, docs)
 		w.cancelSackPickup(e.ID)
 		if outcome == SackPickupTaken {
+			completed = append(completed, e.ID)
 			taken = w.collectNext(taken, collect)
 		}
-		settled = append(settled, SackPickupSettled{taken, outcome})
+		obs.recordSackPickup(SackPickupSettled{taken, outcome})
 	}
-	return settled
+	return completed
 }
 
 // collectNext answers a collect pickup's next search from the taker's cell;

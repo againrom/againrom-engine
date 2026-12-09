@@ -18,10 +18,10 @@ func settleWorld(t *testing.T, sacks []Sack, x7, y7, x8, y8 int32) *World {
 	return w
 }
 
-// settleOnce is the driver's settle after one Step: the cells taken and the
-// orders it queues for the next Step.
-func settleOnce(w *World, docs SackDocuments) (taken []CellPoint, next []Command) {
-	for _, s := range w.SettleSackPickup(docs) {
+// stepOnce is one Step: the cells the pickup order's arm took in it and the
+// orders the driver queues for the next Step.
+func stepOnce(w *World, cmds []Command) (taken []CellPoint, next []Command) {
+	for _, s := range StepReported(w, cmds).SackPickups {
 		if s.Outcome == SackPickupTaken {
 			taken = append(taken, CellPoint{s.Sack.X, s.Sack.Y})
 		}
@@ -44,7 +44,39 @@ func arrivedTakers(w *World) map[EntityID]CellPoint {
 	return at
 }
 
-func TestSettleServesEveryArrivedTakerInTheStepHeArrives(t *testing.T) {
+// A hero ordered to a sack takes it inside Step with no driver call: the Step
+// that brings him to rest on the cell leaves the sack, the next Step takes it
+// and the one after completes the pickup (AI-STATE-011 arm 2, ITEM-PICK-016).
+func TestAPickupOrderTakesInsideStepOnTheStepAfterArrival(t *testing.T) {
+	w, err := NewLootWorld(1, Bounds{Width: 24, Height: 24}, ModeCanonical, Terrain{}, []Entity{{ID: 7, X: 3, Y: 3}}, nil, Relations{},
+		[]Sack{{X: 6, Y: 3, Items: []uint16{0x101}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	Step(w, []Command{PickUp(7, CellPoint{X: 6, Y: 3})})
+	arrival := -1
+	for k := 1; k <= 200 && arrival < 0; k++ {
+		Step(w, nil)
+		if e, _ := w.Entity(7); e.X == 6 && e.Y == 3 && w.SackPickupArrived(7) {
+			arrival = k
+		}
+	}
+	e, _ := w.Entity(7)
+	if arrival < 0 || len(w.Sacks()) != 1 || e.PendingOrder.Kind != PendingPickup {
+		t.Fatalf("arrival step %d: sacks %v, hero %+v, want the sack left and the order held", arrival, w.Sacks(), e)
+	}
+	Step(w, nil)
+	e, _ = w.Entity(7)
+	if codes, _ := w.Carried(7); len(w.Sacks()) != 0 || len(codes) != 1 || e.PendingOrder.Kind != PendingNone || e.ActorState != actorStatePickupComplete {
+		t.Fatalf("take step: sacks %v, carried %v, hero %+v, want the take and its completion pending", w.Sacks(), codes, e)
+	}
+	Step(w, nil)
+	if e, _ = w.Entity(7); e.ActorState != actorStateAcquire {
+		t.Fatalf("completion step: state %#x, want acquire", e.ActorState)
+	}
+}
+
+func TestThePickupArmServesEveryArrivedTakerOnTheNextStep(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		sacks []Sack
@@ -67,15 +99,15 @@ func TestSettleServesEveryArrivedTakerInTheStepHeArrives(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			w := settleWorld(t, tc.sacks, 10, 10, 10, 16)
 			cmds := tc.first(w)
+			var arrived map[EntityID]CellPoint
 			for k := 0; k < 600; k++ {
-				Step(w, cmds)
-				arrived := arrivedTakers(w)
-				_, cmds = settleOnce(w, SackDocuments{})
+				_, cmds = stepOnce(w, cmds)
 				for id, cell := range arrived {
 					if _, still := w.groundSackAt(cell.X, cell.Y); still {
-						t.Fatalf("tick %d: hero %d arrived at %+v and the settle left the sack", k, id, cell)
+						t.Fatalf("tick %d: hero %d arrived at %+v on the step before and the arm left the sack", k, id, cell)
 					}
 				}
+				arrived = arrivedTakers(w)
 			}
 			if len(w.Sacks()) != 0 || w.Purse(SelfSlot) != uint32(tc.want) {
 				t.Fatalf("sacks left %v, purse %d, want %d", w.Sacks(), w.Purse(SelfSlot), tc.want)
@@ -111,9 +143,8 @@ func TestTwoHeroesSentToOneSackBothEnd(t *testing.T) {
 			}
 			var taken []CellPoint
 			for k := 0; k < 600; k++ {
-				Step(w, cmds)
 				var got []CellPoint
-				got, cmds = settleOnce(w, SackDocuments{})
+				got, cmds = stepOnce(w, cmds)
 				taken = append(taken, got...)
 			}
 			e7, _ := w.Entity(7)

@@ -107,6 +107,14 @@ type castObs struct {
 	itemGrants       []ItemGrant
 	shopUses         []StructureUse
 	visits           []BuildingVisit
+	sackPickups      []SackPickupSettled
+}
+
+// recordSackPickup notes one pending pickup the order's arm ended this step.
+func (o *castObs) recordSackPickup(s SackPickupSettled) {
+	if o != nil {
+		o.sackPickups = append(o.sackPickups, s)
+	}
 }
 
 // recordShopUse notes one completed use of a first-game Shop structure. The

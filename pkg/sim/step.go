@@ -416,6 +416,8 @@ type Report struct {
 	// ShopUses names each first-game Shop structure use completed this step.
 	ShopUses []StructureUse
 	Visits   []BuildingVisit
+	// SackPickups names each pending pickup the order's arm ended this step.
+	SackPickups []SackPickupSettled
 }
 
 // StepReported is Step with all observations reported. StepObserved is this
@@ -426,7 +428,7 @@ func StepReported(w *World, cmds []Command) Report {
 	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, Casts: obs.casts, ScriptCasts: obs.scriptCasts,
 		AreaPaints: obs.paints, Damages: obs.damages, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
-		ItemGrants: obs.itemGrants, ShopUses: obs.shopUses, Visits: obs.visits}
+		ItemGrants: obs.itemGrants, ShopUses: obs.shopUses, Visits: obs.visits, SackPickups: obs.sackPickups}
 }
 
 // StepWithdrawalTraced is Step with the successful phase-6 withdrawal
@@ -467,7 +469,8 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	}
 	w.initializeActionClocks()
 	w.prepareFlightRuns()
-	w.takePendingOrders()
+	pickedUp := w.stepSackPickups(obs)
+	w.takePendingOrders(pickedUp)
 	// The death award consumes attribution only after the tick's spell envelopes
 	// and physical awards have all run. Remember actors that have not yet died;
 	// the tail scan then catches each death once without adding a transient
@@ -862,7 +865,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	if tr != nil {
 		tr.Won, tr.Lost, tr.Outcome = w.won, w.lost, w.outcome
 	}
-	w.stepPickupCompletions()
+	w.stepPickupCompletions(pickedUp)
 	retreatHolds := w.stepRetreatExecutors()
 	w.rechargeStructures()
 	w.pruneStructureUses()

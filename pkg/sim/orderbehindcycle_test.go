@@ -26,7 +26,7 @@ func TestPickupBehindACycleEndsTheAttack(t *testing.T) {
 }
 
 // A pickup whose sack vanishes while the archer walks to it leaves the archer
-// with no victim and no latched cycle.
+// with no victim and no latched cycle when Step's pickup arm ends the order.
 func TestPickupOfAVanishedSackLeavesNoAttack(t *testing.T) {
 	for _, gone := range []int{2, 3, 4, 6} {
 		w := lcPlayerWorld(t)
@@ -35,13 +35,13 @@ func TestPickupOfAVanishedSackLeavesNoAttack(t *testing.T) {
 			Step(w, nil)
 		}
 		Step(w, []Command{PickUp(1, CellPoint{X: 21, Y: 20})})
-		for j := 1; j <= 120; j++ {
+		for j := 1; j <= 120 && w.entities[0].PendingOrder.Kind == PendingPickup; j++ {
 			if j == gone {
 				w.sacks = nil
 			}
 			Step(w, nil)
 		}
-		if e := w.entities[0]; e.HasAttackTarget || e.AttackPhase != AttackReady {
+		if e := w.entities[0]; e.PendingOrder.Kind == PendingPickup || e.HasAttackTarget || e.AttackPhase != AttackReady {
 			t.Fatalf("sack gone at %d: attack held %t in phase %d, want none", gone, e.HasAttackTarget, e.AttackPhase)
 		}
 	}

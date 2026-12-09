@@ -1065,6 +1065,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 	// syncJoinedHeroes; guardedCharacterLost reads their current ownership.
 	mw.mission.guarded = guardedEntities(ms.Party, ms.Start.IDs)
 	mw.world.SetMainHeroes(mapload.MainHeroIDs(ms.Party, ms.Start.IDs))
+	mw.world.SetSackDocuments(mw.questDocuments())
 	// A restored world may already contain a map actor handed to the player.
 	// Discover it before the inventory and first post-open projection are built;
 	// the save's party prefix deliberately did not mint it a second time.
@@ -1252,6 +1253,7 @@ func (mw *mapWorld) syncJoinedHeroes() {
 	mw.mission.state.Party = party
 	mw.mission.state.Start.IDs = ids
 	mw.world.SetMainHeroes(mapload.MainHeroIDs(party, ids))
+	mw.world.SetSackDocuments(mw.questDocuments())
 	for i := first; i < len(party) && i < len(ids); i++ {
 		id := ids[i]
 		member := &mw.mission.party[i]
@@ -3857,11 +3859,11 @@ func (mw *mapWorld) orderPickup(id sim.EntityID, x, y int32) {
 	}
 }
 
-// settlePickup is the World's after-Step settle of the pending pickup orders,
-// once per Step: the pickup lines for each sack taken, and each collect
-// order's next search queued as its taker's order.
-func (mw *mapWorld) settlePickup() {
-	for _, taken := range mw.world.SettleSackPickup(mw.questDocuments()) {
+// observePickups reads the pickups the order's arm ended in one Step: the
+// pickup lines for each sack taken, and each collect order's next search
+// queued as its taker's order.
+func (mw *mapWorld) observePickups(settled []sim.SackPickupSettled) {
+	for _, taken := range settled {
 		if taken.Outcome == sim.SackPickupTaken {
 			mw.tookSack(taken.SackPickup)
 		}
@@ -4359,7 +4361,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// a run that does not are the same run, tick for tick and digest for
 	// digest.
 	mw.settleNotices(messageStep)
-	mw.settlePickup()
+	mw.observePickups(report.SackPickups)
 	// The odometers advance for the tick that just ran, AFTER the step and
 	// BEFORE the push, so what the viewer receives is selected from the
 	// distance this tick produced and the push stays a pure read.

@@ -29,12 +29,12 @@ const (
 var sackPickupCallers = map[string][]string{
 	"TakeSack":           {sackPickupTake},
 	"MoveCarried":        {sackPickupTake},
-	"CompleteSackPickup": {sackPickupTake, "SettleSackPickup"},
-	"cancelSackPickup":   {"SettleSackPickup"},
+	"CompleteSackPickup": {sackPickupTake, "stepSackPickups"},
+	"cancelSackPickup":   {"stepSackPickups"},
 	"CancelSackPickup":   nil,
-	"sackPickupArrived":  {"PickUpSackUnderfoot", "SettleSackPickup", "SackPickupArrived"},
+	"sackPickupArrived":  {"PickUpSackUnderfoot", "stepSackPickups", "SackPickupArrived"},
 	"SackPickupArrived":  nil,
-	sackPickupTake:       {"PickUpSackUnderfoot", "SettleSackPickup", "CheatPickupAll"},
+	sackPickupTake:       {"PickUpSackUnderfoot", "stepSackPickups", "CheatPickupAll"},
 	"cheatPickupEach":    {"CheatPickupAll"},
 }
 

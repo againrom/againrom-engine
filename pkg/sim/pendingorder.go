@@ -1,6 +1,9 @@
 package sim
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 const (
 	PendingNone uint8 = iota
@@ -19,7 +22,7 @@ type PendingOrder struct {
 	Spell       uint16
 	X, Y        int32
 	// Collect marks a pickup the collect key gave: after the take the taker
-	// searches again from its cell (SettleSackPickup). DIV-4884.
+	// searches again from its cell (stepSackPickups). DIV-4884.
 	Collect bool `json:",omitempty"`
 }
 
@@ -114,9 +117,14 @@ func (w *World) pendingOrderReady(i int) bool {
 	return w.pendingLogicalProgress(i) == 0
 }
 
-func (w *World) takePendingOrders() {
+// takePendingOrders reads each actor's pending row; a pickup the order's arm
+// completed on this Step keeps its completion row for the next.
+func (w *World) takePendingOrders(pickedUp []EntityID) {
 	for i := range w.entities {
 		e := &w.entities[i]
+		if slices.Contains(pickedUp, e.ID) {
+			continue
+		}
 		p := e.PendingOrder
 		// A pickup's sack is not tested here: one taken before arrival still
 		// ends in the pickup's completion (AI-645).

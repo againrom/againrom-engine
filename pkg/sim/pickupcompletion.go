@@ -2,6 +2,7 @@ package sim
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"againrom/pkg/scriptprofile"
@@ -57,11 +58,12 @@ func (w *World) cancelSackPickup(id EntityID) {
 // stepPickupCompletions is actor order progress, not the phase-6 AI decision.
 // It runs after that decision: completing on phase 6 cannot acquire a target
 // retroactively on the same pass. An off-map actor keeps its pending order,
-// just as takeOffMap preserves movement, attack and escort orders.
-func (w *World) stepPickupCompletions() {
+// just as takeOffMap preserves movement, attack and escort orders. An actor
+// whose pickup the order's arm completed on this Step completes on the next.
+func (w *World) stepPickupCompletions(pickedUp []EntityID) {
 	for i := range w.entities {
 		e := &w.entities[i]
-		if e.ActorState != actorStatePickupComplete || !e.Alive() {
+		if e.ActorState != actorStatePickupComplete || !e.Alive() || slices.Contains(pickedUp, e.ID) {
 			continue
 		}
 		if e.PendingOrder.Kind == PendingPickupComplete {
