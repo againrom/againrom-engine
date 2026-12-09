@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"image/color"
 	"slices"
 
@@ -34,7 +35,25 @@ func modTerrain(d mod.TerrainData, served map[string]modFileEntry, src terrain.E
 		}
 	}
 	out := mod.TerrainData{Groups: slices.Clone(d.Groups)}
+	jointOf := map[int]int{}
+	for _, row := range out.Groups {
+		if row.Water != 0 {
+			jointOf[row.WaterStrips] = row.Group
+		}
+	}
 	for i, row := range out.Groups {
+		// A blending row's strips hold the install's land layout, a water
+		// row's shore and a joint's strips its water layout.
+		layout, blends, water := "blend", "", row.Class == mod.TerrainWater
+		switch {
+		case row.Secondary != 0:
+			blends = "blends over " + mod.TerrainKinds[row.Secondary-1]
+		case jointOf[row.Group] != 0:
+			blends = fmt.Sprintf("holds group %d's joint with water", jointOf[row.Group])
+		}
+		if water {
+			layout = "water"
+		}
 		for b := range row.Frames {
 			path := terrain.GroupStripPath(row.Group, b)
 			at := mod.Source{Mod: row.Mod, File: row.File, Line: row.Line}
@@ -50,16 +69,18 @@ func modTerrain(d mod.TerrainData, served map[string]modFileEntry, src terrain.E
 				return mod.TerrainData{}, at.Errorf("terrain group %d: %s: %v", row.Group, path, err)
 			}
 			out.Groups[i].Frames[b] = len(strip.SubCells)
-			if need := mapedit.BlendFrames()[b]; row.Secondary != 0 && len(strip.SubCells) < need {
-				return mod.TerrainData{}, at.Errorf("terrain group %d blends over %s: %s holds %d frames; column %d of the install's blend layout needs %d", row.Group, mod.TerrainKinds[row.Secondary-1], path, len(strip.SubCells), b, need)
+			if need := mapedit.BlendFrames(water)[b]; blends != "" && len(strip.SubCells) < need {
+				return mod.TerrainData{}, at.Errorf("terrain group %d %s: %s holds %d frames; column %d of the install's %s layout needs %d", row.Group, blends, path, len(strip.SubCells), b, layout, need)
 			}
 		}
 	}
 	return out, nil
 }
 
-// groupBlends are the mod groups of t that blend over a secondary kind, as
-// the map editor's corner rule takes them; nil for none.
+// groupBlends are the mod groups of t that blend over a secondary kind, a
+// water group's in the water layout, and the groups that hold a water
+// group's joint with other water, as the map editor's corner rule takes
+// them; nil for none.
 func groupBlends(t *mapload.Table) []mapedit.GroupBlend {
 	groups := t.ModTerrain()
 	if groups == nil {
@@ -67,8 +88,16 @@ func groupBlends(t *mapload.Table) []mapedit.GroupBlend {
 	}
 	var out []mapedit.GroupBlend
 	for _, r := range groups.Groups {
+		water := r.Class == mod.TerrainWater
 		if r.Secondary != 0 {
-			out = append(out, mapedit.GroupBlend{Group: r.Group, Underlay: r.Secondary})
+			out = append(out, mapedit.GroupBlend{Group: r.Group, Underlay: r.Secondary, Water: water})
+		}
+		if r.Water != 0 {
+			other := uint8(mapedit.ClassWater)
+			if r.Water != mod.TerrainWater {
+				other = mapedit.GroupClass(r.Water)
+			}
+			out = append(out, mapedit.GroupBlend{Group: r.WaterStrips, Underlay: other, Water: true, Of: r.Group})
 		}
 	}
 	return out

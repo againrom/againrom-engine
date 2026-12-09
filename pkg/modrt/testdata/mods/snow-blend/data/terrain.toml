@@ -6,3 +6,19 @@ kind      = "grass"
 secondary = "land"
 name      = "Snow drift"
 minimap   = "#f0f4fc"
+
+# Swamp is water: its strips hold its shore over land in the install's water
+# layout, and group 26's strips its joint with the install's water.
+[[group]]
+group        = 25
+kind         = "water"
+secondary    = "land"
+water        = "water"
+water_strips = 26
+name         = "Swamp"
+minimap      = "#4a5a30"
+
+[[group]]
+group = 26
+kind  = "water"
+name  = "Swamp to water"

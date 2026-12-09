@@ -145,8 +145,9 @@ func TestModTerrainCheckRefuses(t *testing.T) {
 }
 
 // snowBlendMod copies the snow-blend fixture into a new folder and writes
-// group 24's four strips, fourteen frames each as the install's strips hold;
-// edit changes the folder before it is read.
+// group 24's four strips, fourteen frames each as the install's strips hold,
+// and groups 25 and 26's, the eight frames the water layout reads; edit
+// changes the folder before it is read.
 func snowBlendMod(t *testing.T, edit func(dir string)) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "snow-blend")
@@ -160,6 +161,8 @@ func snowBlendMod(t *testing.T, edit func(dir string)) string {
 	}
 	for b := 0; b < 4; b++ {
 		writeFileAll(t, stripFile(dir, 24, b), stripBMP(terrain.CellSize, 14))
+		writeFileAll(t, stripFile(dir, 25, b), stripBMP(terrain.CellSize, 8))
+		writeFileAll(t, stripFile(dir, 26, b), stripBMP(terrain.CellSize, 8))
 	}
 	if edit != nil {
 		edit(dir)
@@ -211,7 +214,7 @@ func TestBlendedModGroupChecksAndPaints(t *testing.T) {
 	table := &mapload.Table{}
 	table.Mods.Terrain = rows
 	blends := groupBlends(table)
-	if len(blends) != 1 || blends[0] != (mapedit.GroupBlend{Group: 24, Underlay: mapedit.ClassLand}) {
+	if len(blends) != 3 || blends[0] != (mapedit.GroupBlend{Group: 24, Underlay: mapedit.ClassLand}) {
 		t.Fatalf("blends %+v", blends)
 	}
 	op := ui.BrushStroke{Plane: ui.BrushPlaneTerrain, Value: mapedit.GroupBrush(24), Radius: 2, Cells: []image.Point{{X: 30, Y: 30}}}
@@ -244,8 +247,110 @@ func TestBlendedModGroupChecksAndPaints(t *testing.T) {
 	if err := mapload.CheckTileGroups(m, table); err != nil {
 		t.Fatalf("the game's load check refuses the painted map: %v", err)
 	}
-	if terrains := modBrushTerrains(table, nil, func(s string) string { return s }); len(terrains) != 1 || groupSwatchWord(drift) != mapedit.Variants(own)[0] {
+	if terrains := modBrushTerrains(table, nil, func(s string) string { return s }); len(terrains) != 3 || groupSwatchWord(drift) != mapedit.Variants(own)[0] {
 		t.Fatalf("terrain list rows %+v", terrains)
+	}
+}
+
+// A mod water group naming the land it meets and a joint with the install's
+// water passes the check with strips of the install's water layout and is
+// refused, naming the mod and the file, with a strip shorter than that layout
+// or a joint whose strips no row adds. The editor's brush paints its shore
+// toward land and its joint toward a lake through the one corner rule, and
+// each shore and joint cell blocks and costs as the install's water edge.
+func TestModWaterGroupMeetsLandAndWater(t *testing.T) {
+	rows, _, err := checkSnowField(t, snowBlendMod(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	swamp, _ := rows.Group(25)
+	if edge, ok := rows.Group(26); !ok || swamp.Secondary != 1 || swamp.Water != mod.TerrainWater || swamp.WaterStrips != 26 || swamp.Frames != [4]int{8, 8, 8, 8} || edge.Frames != [4]int{8, 8, 8, 8} {
+		t.Fatalf("rows %+v", rows.Groups)
+	}
+	terrainFile := func(dir string) string { return filepath.Join(dir, filepath.FromSlash(mod.TerrainFile)) }
+	for _, c := range []struct {
+		name string
+		edit func(dir string)
+		want []string
+	}{
+		{"a joint strip shorter than the water layout", func(dir string) { writeFileAll(t, stripFile(dir, 26, 2), stripBMP(32, 7)) },
+			[]string{`mod "snow-blend"`, "terrain.toml", "tile7-10.bmp", "holds group 25's joint with water", "holds 7 frames", "water layout needs 8"}},
+		{"a shore strip shorter than the water layout", func(dir string) { writeFileAll(t, stripFile(dir, 25, 0), stripBMP(32, 7)) },
+			[]string{`mod "snow-blend"`, "blends over land", "water layout needs 8"}},
+		{"a joint whose strips no row adds", func(dir string) {
+			src, err := os.ReadFile(terrainFile(dir))
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFileAll(t, terrainFile(dir), []byte(strings.Replace(string(src), "water_strips = 26", "water_strips = 27", 1)))
+		}, []string{"snow-blend", "terrain.toml", "water_strips names group 27"}},
+	} {
+		_, _, err := checkSnowField(t, snowBlendMod(t, c.edit))
+		for _, w := range c.want {
+			if err == nil || !strings.Contains(err.Error(), w) {
+				t.Errorf("%s: %v, want %q", c.name, err, w)
+			}
+		}
+	}
+
+	table := &mapload.Table{}
+	table.Mods.Terrain = rows
+	blends := groupBlends(table)
+	want := []mapedit.GroupBlend{{Group: 24, Underlay: mapedit.ClassLand}, {Group: 25, Underlay: mapedit.ClassLand, Water: true},
+		{Group: 26, Underlay: mapedit.ClassWater, Water: true, Of: 25}}
+	if !slices.Equal(blends, want) {
+		t.Fatalf("blends %+v", blends)
+	}
+	doc, err := alm.NewMap(alm.DefaultNewMap())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ed, err := mapedit.New(doc.Write())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []struct{ value, at, radius int }{{int(mapedit.ClassWater), 30, 6}, {mapedit.GroupBrush(25), 30, 2}, {mapedit.GroupBrush(25), 55, 2}} {
+		op := ui.BrushStroke{Plane: ui.BrushPlaneTerrain, Value: s.value, Radius: s.radius, Cells: []image.Point{{X: s.at, Y: s.at}}}
+		if _, err := paintStroke(ed, op, table); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m, err := ed.Map()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, own := int(m.Width), mapedit.GroupClass(25)
+	planes := mapload.Planes(m, table)
+	shore, joint, installShore := 0, 0, -1
+	for i, word := range m.Tiles {
+		q, _ := mapedit.WordCorners(word, mapload.TileClass, blends...)
+		has := func(c uint8) bool { return slices.Contains(q[:], c) }
+		switch g := alm.TileGroup(word); {
+		case g == 8 && has(mapedit.ClassWater) && has(mapedit.ClassLand):
+			installShore = i
+		case g == 25 && has(own) && has(mapedit.ClassLand):
+			shore++
+		case g == 26 && has(own) && has(mapedit.ClassWater):
+			joint++
+		}
+	}
+	if shore == 0 || joint == 0 || installShore < 0 || m.Meta.Bitmask&(1<<25|1<<26) != 1<<25|1<<26 {
+		t.Fatalf("%d shore cells, %d joint cells, install shore cell %d, mask %#x", shore, joint, installShore, m.Meta.Bitmask)
+	}
+	for i, word := range m.Tiles {
+		if g := alm.TileGroup(word); (g == 25 || g == 26) && (planes.Block[i] != planes.Block[installShore] || planes.Cost[i] != planes.Cost[installShore]) {
+			t.Errorf("cell %d (%#04x): block %d cost %d, the install's shore %d and %d", i, word, planes.Block[i], planes.Cost[i], planes.Block[installShore], planes.Cost[installShore])
+		}
+	}
+	for py := 1; py < int(m.Height); py++ {
+		for px := 1; px < w; px++ {
+			if mapedit.HardCorner(m.Tiles, w, px, py, mapload.TileClass, blends...) {
+				t.Errorf("hard corner at (%d,%d)", px, py)
+			}
+		}
+	}
+	if err := mapload.CheckTileGroups(m, table); err != nil {
+		t.Fatalf("the game's load check refuses the painted map: %v", err)
 	}
 }
 

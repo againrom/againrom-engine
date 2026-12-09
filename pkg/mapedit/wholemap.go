@@ -21,12 +21,13 @@ func (r *cornerRule) lookalikes(w uint16) []uint16 {
 	if water {
 		g = w & alm.TileIndexMask >> 6
 	}
-	st, ok := stateOfWord[shapeKey{water, in}]
-	if _, known := r.groupFamily(fg); !ok || !known {
+	f, known := r.groupFamily(fg)
+	st, ok := stateOfWord[shapeKey{f.water, in}]
+	if !ok || !known {
 		return nil
 	}
 	k := 0
-	if water {
+	if f.water {
 		k = 1
 	}
 	ws := stateWords[k][st]

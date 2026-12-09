@@ -237,7 +237,7 @@ func (s *mapInspectionEdits) terrainDraft(k kindFiles, key, value string) error 
 			if n != 0 && r.Class == mod.TerrainWater {
 				return fmt.Errorf(x.word("editor.terrain.err.water"), r.Name)
 			}
-			held, need := x.mod.strips[g], mapedit.BlendFrames()
+			held, need := x.mod.strips[g], mapedit.BlendFrames(false)
 			for b := range need {
 				if n != 0 && held[b] < need[b] {
 					return fmt.Errorf(x.word("editor.terrain.err.layout"), r.Name, need[0], need[1], need[2], need[3])

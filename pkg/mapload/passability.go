@@ -483,3 +483,11 @@ func TileClass(word uint16) uint8 {
 	class, _ := classify(word)
 	return class
 }
+
+// TileClass is the class the classifier gives a tile word with the land
+// kinds of t's mod groups: a mod group's cell takes its row's kind. A nil t
+// adds none.
+func (t *Table) TileClass(word uint16) uint8 {
+	class, _ := classifyCosts(word, classCost, t.ModTerrain())
+	return class
+}

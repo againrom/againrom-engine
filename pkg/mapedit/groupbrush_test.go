@@ -278,3 +278,129 @@ func TestBlendedModGroupPaintsByTheCornerRule(t *testing.T) {
 		t.Error("install strokes write other bytes when a mod group blends")
 	}
 }
+
+// A mod water group with a shore over Land and joints with the install's
+// water and with a second mod water paints by the one corner rule: its full
+// cells and shore are its own group's words of the install's water layout,
+// Land lies between it and Grass, the joints' groups join it to water and to
+// the second water, no corner is hard, and Random terrain keeps every
+// cell's corners. A joint that is not of a water group's shore is refused.
+func TestModWaterGroupPaintsShoreAndJoints(t *testing.T) {
+	blends := []mapedit.GroupBlend{
+		{Group: 25, Underlay: mapedit.ClassLand, Water: true},
+		{Group: 26, Underlay: mapedit.ClassWater, Water: true, Of: 25},
+		{Group: 27, Underlay: mapedit.ClassLand, Water: true},
+		{Group: 28, Underlay: mapedit.GroupClass(27), Water: true, Of: 25},
+	}
+	swamp, bog := mapedit.GroupClass(25), mapedit.GroupClass(27)
+	spec := alm.DefaultNewMap()
+	spec.Tile = 0x11
+	doc, err := alm.NewMap(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ed, err := mapedit.New(doc.Write())
+	if err != nil {
+		t.Fatal(err)
+	}
+	paint := func(value, at, radius int) {
+		t.Helper()
+		b := mapedit.Brush{Plane: mapedit.PlaneTile, Value: value, Radius: radius, Shape: mapedit.BrushSquare, Blends: blends}
+		if _, err := ed.Paint(b, []mapedit.Cell{{X: at, Y: at}}, testClass); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tiles := func() ([]uint16, uint32) {
+		t.Helper()
+		m, err := ed.Map()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.Tiles, m.Meta.Bitmask
+	}
+	// A lake holds the swamp and the swamp the bog, away from any Land; a
+	// second swamp lies in Grass.
+	paint(int(mapedit.ClassWater), 30, 7)
+	paint(mapedit.GroupBrush(25), 30, 3)
+	paint(mapedit.GroupBrush(27), 30, 1)
+	paint(mapedit.GroupBrush(25), 55, 2)
+	corners := func(w uint16) [4]uint8 {
+		q, _ := mapedit.WordCorners(w, testClass, blends...)
+		return q
+	}
+	shows := func(w uint16, a, b uint8) bool {
+		q := corners(w)
+		return slices.Contains(q[:], a) && slices.Contains(q[:], b) && !slices.ContainsFunc(q[:], func(c uint8) bool { return c != a && c != b })
+	}
+	side := alm.NewMapDefaultSide
+	before, mask := tiles()
+	joins := map[int]int{}
+	for i, w := range before {
+		g := alm.TileGroup(w)
+		switch {
+		case shows(w, swamp, mapedit.ClassGrass) || shows(w, bog, mapedit.ClassGrass):
+			t.Errorf("cell %d (%#04x) joins a mod water to Grass with no Land between", i, w)
+		case g == 25 && shows(w, swamp, mapedit.ClassLand), g == 26 && shows(w, swamp, mapedit.ClassWater), g == 28 && shows(w, swamp, bog):
+			joins[g]++
+		}
+	}
+	for py := 1; py < side; py++ {
+		for px := 1; px < side; px++ {
+			if mapedit.HardCorner(before, side, px, py, testClass, blends...) {
+				t.Errorf("hard corner at (%d,%d)", px, py)
+			}
+		}
+	}
+	if joins[25] == 0 || joins[26] == 0 || joins[28] == 0 || mask&(1<<25|1<<26|1<<27|1<<28) != 1<<25|1<<26|1<<27|1<<28 {
+		t.Errorf("shore, water and bog joints %v, mask %#x", joins, mask)
+	}
+	full, centre := mapedit.Variants(swamp, blends...), before[55*side+55]
+	if len(full) != 6 || !slices.Contains(full, centre) || alm.TileGroup(full[0]) != 25 {
+		t.Errorf("swamp centre %#04x, full cells %#04x", centre, full)
+	}
+	if _, err := ed.RandomizeTerrain(func(n int) int { return n - 1 }, blends); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := tiles()
+	for i := range after {
+		if corners(after[i]) != corners(before[i]) || alm.TileGroup(after[i]) != alm.TileGroup(before[i]) {
+			t.Errorf("random terrain moved cell %d: %#04x to %#04x", i, before[i], after[i])
+		}
+	}
+	for _, bad := range [][]mapedit.GroupBlend{
+		{{Group: 24, Underlay: mapedit.ClassLand}, {Group: 26, Underlay: mapedit.ClassWater, Water: true, Of: 24}},
+		{blends[0], blends[1], {Group: 29, Underlay: mapedit.ClassWater, Water: true, Of: 25}},
+		{blends[0], {Group: 26, Underlay: mapedit.ClassLand, Water: true, Of: 25}},
+	} {
+		b := mapedit.Brush{Plane: mapedit.PlaneTile, Value: int(mapedit.ClassGrass), Blends: bad}
+		if _, err := ed.Paint(b, []mapedit.Cell{{X: 40, Y: 40}}, testClass); err == nil {
+			t.Errorf("blends %+v painted", bad)
+		}
+	}
+	if _, err := ed.Paint(mapedit.Brush{Plane: mapedit.PlaneTile, Value: int(mapedit.ClassGrass), Blends: blends}, []mapedit.Cell{{X: 40, Y: 40}}, testClass); err != nil {
+		t.Errorf("the good blends refuse a stroke: %v", err)
+	}
+
+	// Install strokes beside no mod cell write the same bytes with the water
+	// groups' blends as with none.
+	plain, err := mapedit.New(brushMap(0x11, 40))
+	if err != nil {
+		t.Fatal(err)
+	}
+	blended, err := mapedit.New(brushMap(0x11, 40))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []uint8{mapedit.ClassWater, mapedit.ClassSand, mapedit.ClassMountain} {
+		b := mapedit.Brush{Plane: mapedit.PlaneTile, Value: int(c), Radius: 2}
+		for _, e := range []*mapedit.Editor{plain, blended} {
+			if _, err := e.Paint(b, []mapedit.Cell{{X: 8 + int(c), Y: 12}}, testClass); err != nil {
+				t.Fatal(err)
+			}
+			b.Blends = blends
+		}
+	}
+	if !bytes.Equal(plain.Bytes(), blended.Bytes()) {
+		t.Error("install strokes write other bytes when a mod water group blends")
+	}
+}

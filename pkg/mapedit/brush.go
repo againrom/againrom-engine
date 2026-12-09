@@ -62,11 +62,18 @@ type Brush struct {
 	// transitions.
 	Words []uint16
 	// Blends, on the tile plane, are the mod groups that blend over an
-	// install class. The stroke reads and writes their cells by the corner
+	// install class or hold a water group's joint with other water. The
+	// stroke reads and writes their cells by the corner
 	// rule, and a Value naming one of them (GroupBrush, no Words) paints its
 	// class with transitions, its underlay between it and a class no strip
 	// joins to it.
 	Blends []GroupBlend
+	// Replace, on the tile plane, is the terrain kinds a stroke may change:
+	// a covered cell whose word KindOf reads as another kind is not painted,
+	// and only the corner rule's fix-up of the painted cells reaches it. nil
+	// replaces every kind. KindOf nil reads kinds by the stroke's classifier.
+	Replace []uint8
+	KindOf  func(uint16) uint8
 	// Scatter, when it names classes, makes an object stroke plant or thin a
 	// mix instead of writing Value.
 	Scatter Scatter
@@ -317,9 +324,21 @@ func (e *Editor) Paint(b Brush, at []Cell, class func(uint16) uint8) (bool, erro
 	return true, nil
 }
 
+// replaces reports whether a tile stroke of b may paint a cell showing word
+// w, class being the stroke's classifier.
+func (b Brush) replaces(w uint16, class func(uint16) uint8) bool {
+	if len(b.Replace) == 0 {
+		return true
+	}
+	if b.KindOf != nil {
+		class = b.KindOf
+	}
+	return slices.Contains(b.Replace, class(w))
+}
+
 func (e *Editor) tileStroke(f frame, b Brush, at []Cell, w, h int, class func(uint16) uint8) (edit, error) {
 	if len(b.Words) > 0 {
-		return e.groupStroke(f, b, at, w, h)
+		return e.groupStroke(f, b, at, w, h, class)
 	}
 	rule, err := ruleOf(b.Blends)
 	if err != nil {
@@ -342,7 +361,7 @@ func (e *Editor) tileStroke(f frame, b Brush, at []Cell, w, h int, class func(ui
 	var cells []int
 	for _, cell := range at {
 		b.walk(cell, w, h, func(x, y, _ int) {
-			if i := y*w + x; !painted[i] {
+			if i := y*w + x; !painted[i] && b.replaces(old[i], class) {
 				painted[i] = true
 				cells = append(cells, i)
 			}

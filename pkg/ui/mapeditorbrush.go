@@ -59,10 +59,37 @@ const (
 )
 
 // BrushFill is the centre fill of a terrain stroke; Variant counts from 0 and
-// is read only for BrushFillVariant.
+// is read only for BrushFillVariant. Pool bit i marks variant i for
+// BrushFillRandom; a Pool marking none draws from every variant.
 type BrushFill struct {
 	Mode    BrushFillMode
 	Variant int
+	Pool    uint64
+}
+
+// BrushMask names the cells a terrain stroke may change: every cell, or
+// only the cells whose ground is water.
+type BrushMask uint8
+
+const (
+	BrushMaskAll BrushMask = iota
+	BrushMaskWater
+)
+
+// brushMasks are the masks the Terrain window's mask row and the paint
+// tool offer, in order: the tool's name and the window's word.
+var brushMasks = [...]struct{ name, word string }{
+	BrushMaskAll:   {"all", "editor.brush.mask.all"},
+	BrushMaskWater: {"water", "editor.brush.mask.water"},
+}
+
+// brushMaskNames are the paint tool's names of brushMasks, in order.
+func brushMaskNames() []string {
+	var out []string
+	for _, m := range brushMasks {
+		out = append(out, m.name)
+	}
+	return out
 }
 
 // BrushHeightMode names how a Raise or Lower stroke lays its change: Step
@@ -90,6 +117,7 @@ type BrushStroke struct {
 	Radius int
 	Shape  BrushShape
 	Fill   BrushFill
+	Mask   BrushMask
 	Cells  []image.Point
 	Forest BrushForest
 	// Set, on the height plane, makes Value the height the first cell takes
@@ -212,6 +240,15 @@ type brushState struct {
 	strength   int
 
 	radiusSet bool
+
+	// pools are the variants each terrain's random fill draws from (its
+	// BrushFill.Pool), mask the cells a terrain stroke may change; both kept
+	// for the session. variantTop is the variants grid's first shown row and
+	// variantIcons its pictures, by terrain and variant.
+	pools        map[int]uint64
+	mask         BrushMask
+	variantTop   int
+	variantIcons map[[2]int]*image.RGBA
 }
 
 // heightSet is a Set height gesture: the cell the press took as the anchor,
@@ -407,12 +444,14 @@ const (
 	brushRowStrength                     // a Raise or Lower stroke's change
 	brushRowFill                         // the ground's centre fill
 	brushRowDensity                      // the share a forest stroke takes
+	brushRowMask                         // the cells a terrain stroke may change
 )
 
 // brushWindowOf is the shown brush's window. The Objects window holds no
 // tool: Forest is the Trees window's. Forest mode ticks its kinds in the
 // grid alone and shows no list; the Bridge window shows none either. The
-// Terrain window's fill row shows for a ground with look-alike tiles.
+// Terrain window's fill row shows for a ground with look-alike tiles; its
+// mask row always.
 func (e *MapEditor) brushWindowOf() brushWindow {
 	sized := []brushRowKind{brushRowSize, brushRowShape}
 	switch e.brush.mode {
@@ -421,6 +460,7 @@ func (e *MapEditor) brushWindowOf() brushWindow {
 		if e.brushVariants() > 1 {
 			w.rows = append(w.rows, brushRowFill)
 		}
+		w.rows = append(w.rows, brushRowMask)
 		return w
 	case brushHeight:
 		return brushWindow{titleWord: "editor.brush.height", helpWords: []string{"editor.brush.height.help"}, rows: append(sized, brushRowStrength), list: true}
@@ -477,6 +517,13 @@ func (e *MapEditor) brushRow(k brushRowKind) popupRow {
 		return popupRow{Kind: popupText, Label: e.word("editor.brush.fill"), Value: e.brushFillWord(),
 			Buttons: append([]string{e.word("editor.brush.fill.pattern"), e.word("editor.brush.fill.random")}, steps...),
 			Help:    e.word("editor.brush.fill.help")}
+	case brushRowMask:
+		var buttons []string
+		for _, m := range brushMasks {
+			buttons = append(buttons, e.word(m.word))
+		}
+		return popupRow{Kind: popupText, Label: e.word("editor.brush.mask"), Value: buttons[e.brush.mask], Buttons: buttons,
+			Help: e.word("editor.brush.mask.help")}
 	}
 	buttons := make([]string, 0, len(forestShares)+1)
 	for i := range forestShares {
@@ -508,27 +555,44 @@ func (e *MapEditor) brushFit(s *popupSpec) {
 // fill row is not shown and the stroke keeps the pattern.
 func (e *MapEditor) brushVariants() int {
 	h, _ := Seam[InspectionBrushFill](e.brushHost())
-	terrains := []BrushTerrain(nil)
-	if b := e.brushHost(); b != nil {
-		terrains = b.BrushTerrains()
-	}
-	if sel := e.brush.sel[brushTerrain]; h != nil && sel < len(terrains) {
-		return h.BrushVariants(terrains[sel].Class)
+	if class, ok := e.brushTerrainClass(); h != nil && ok {
+		return h.BrushVariants(class)
 	}
 	return 0
 }
 
+// brushTerrainClass is the selected terrain's class; false when the host
+// lists no terrain at the selection.
+func (e *MapEditor) brushTerrainClass() (int, bool) {
+	terrains := []BrushTerrain(nil)
+	if b := e.brushHost(); b != nil {
+		terrains = b.BrushTerrains()
+	}
+	if sel := e.brush.sel[brushTerrain]; sel >= 0 && sel < len(terrains) {
+		return terrains[sel].Class, true
+	}
+	return 0, false
+}
+
 // brushFill is the fill a stroke takes: the kept choice with its variant held
-// inside the selected terrain's variants.
+// inside the selected terrain's variants, and a random fill drawing from the
+// variants marked for that terrain.
 func (e *MapEditor) brushFill() BrushFill {
 	f := e.brush.fill
 	if !e.brush.fillSet {
 		f = BrushFill{Mode: BrushFillRandom}
 	}
-	if n := e.brushVariants(); n < 2 {
+	n := e.brushVariants()
+	f.Pool = 0
+	switch class, _ := e.brushTerrainClass(); {
+	case n < 2:
 		return BrushFill{}
-	} else if f.Mode == BrushFillVariant {
+	case f.Mode == BrushFillVariant:
 		f.Variant = max(0, min(f.Variant, n-1))
+	case f.Mode == BrushFillRandom && n < 64:
+		f.Pool = e.brush.pools[class] & (1<<n - 1)
+	case f.Mode == BrushFillRandom:
+		f.Pool = e.brush.pools[class]
 	}
 	return f
 }
@@ -593,6 +657,10 @@ func (e *MapEditor) brushRowButton(row, k int) {
 		e.setBrushFillButton(k)
 	case brushRowDensity:
 		e.forestDensityButton(k)
+	case brushRowMask:
+		if k >= 0 && k < len(brushMasks) {
+			e.brush.mask = BrushMask(k)
+		}
 	}
 }
 
@@ -830,7 +898,7 @@ func (e *MapEditor) brushCommit() {
 		if sel >= len(terrains) {
 			return
 		}
-		op.Plane, op.Value, op.Fill = BrushPlaneTerrain, terrains[sel].Class, e.brushFill()
+		op.Plane, op.Value, op.Fill, op.Mask = BrushPlaneTerrain, terrains[sel].Class, e.brushFill(), e.brush.mask
 	}
 	if _, err := e.commandPaint(op); err != nil {
 		e.message = err.Error()

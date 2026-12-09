@@ -517,7 +517,9 @@ name = "Ice"
 |---|---|
 | `group` | 13..31, required; one row per group |
 | `kind` | required: `land`, `grass`, `flowers`, `sand`, `cracked`, `stones`, `savanna`, `mountain`, `water` or `road`. A cell of the group takes that kind's cost, passability and block: `mountain` and `water` block (DIV-4413) |
-| `secondary` | optional: the kind the group blends into, one of the kinds above but `water`; a row of kind `water` takes none. Without it the group is painted in whole cells. See "Blending groups" |
+| `secondary` | optional: the kind the group blends into, one of the kinds above but `water`; for a row of kind `water`, the land its shore meets. Without it the group is painted in whole cells. See "Blending groups" and "Water groups" |
+| `water` | optional, a row of kind `water` with `secondary` only: the water the group meets, `"water"` for the install's water or the `group` number of another water row of this file that names its `secondary`. See "Water groups" |
+| `water_strips` | with `water`, required: the `group` of a water row of this file, with no `secondary` and no `water` of its own, whose strips hold the joint |
 | `name` | required, 1 to 32 bytes; the map editor's terrain list shows it |
 | `minimap` | optional `#rrggbb`; without it the minimap uses the kind's colour |
 
@@ -531,9 +533,12 @@ files" instead.
 outside the strip rule, a strip of a group no row of the same mod adds, a row
 whose group lacks one of its four strips, a row outside 13..31, a second row
 for a group, a row without `group`, `kind` or `name`, an unknown kind, an
-unknown or `water` secondary, a `water` row with a secondary, a strip of a
-blending group shorter than the blend layout needs, and a group that two mods
-add.
+unknown or `water` secondary, a strip of a blending group shorter than its
+layout needs, a group that two mods add, and a malformed joint with water:
+`water` or `water_strips` on a row of another kind, one without the other,
+`water` without `secondary`, a `water_strips` group that is no plain water
+row of the file or holds a second joint, a `water` group that is no water row
+of the file with a `secondary`, and two rows that each name the other.
 
 A mod that adds a group changes game state: a save made with it holds the
 mod in its mark and is refused without it.
@@ -587,6 +592,46 @@ The saved map keeps the words and the group mask as for any mod group. The
 editor's terrain page sets the field as "Blends into" (none, or a kind); it
 refuses a ground whose picture lacks the layout, and a ground that walks as
 water.
+
+### Water groups
+
+A row of kind `water` with `secondary` meets that land as the install's
+water meets Land: its four strips hold the install's water layout, full
+cells, edges, inner and outer corners, at the frames the install's water
+strips hold them. The water layout reads frames 0 to 7 of every column, so
+each strip holds at least 8 frames. A full cell is column 3, frames 0 to 4,
+or column 1, frame 1. Such a row may also name the water it meets, the
+install's water or another water row of the same file that names its own
+`secondary`, and the row whose four strips hold that joint in the same water
+layout, the group's own water on the full side:
+
+```toml
+[[group]]
+group        = 25
+kind         = "water"
+secondary    = "land"
+water        = "water"
+water_strips = 26
+name         = "Swamp"
+
+[[group]]
+group = 26
+kind  = "water"
+name  = "Swamp to water"
+```
+
+The brush paints such a group by the one corner rule: its shore toward the
+land, its joint toward the water it meets, and between it and any other kind
+its `secondary`. Where its land, its water and the group meet at one corner,
+the rule's junction gives way to the lower class, as it does where Cracked,
+Stones and Land meet, so a joint shows only where the group lies in that
+water away from the land. Every cell of a water row, shore and joint
+included, is water: blocked, with the water cost, as every cell of the
+install's water groups is (TERR-PASS-049, TERR-PASS-050). The terrain list
+shows the joint's row too, and its brush paints whole cells of its words. A
+mod water group is drawn unanimated and starts no river sound: the game
+animates and hears only the install's water groups 8 to 11. The editor's
+terrain page sets neither field.
 
 ## Packed mods
 

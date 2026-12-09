@@ -147,7 +147,7 @@ func (s *mapInspectionEdits) BrushObjectIcon(code int) *image.RGBA {
 // preview read. found is false for a mod group the table does not hold or
 // that has no frame.
 func terrainFillBrush(table *mapload.Table, value int, fill ui.BrushFill) (b mapedit.Brush, found bool) {
-	b = mapedit.Brush{Plane: mapedit.PlaneTile, Value: value, Fill: mapedit.Fill{Mode: brushFills[fill.Mode], Variant: fill.Variant},
+	b = mapedit.Brush{Plane: mapedit.PlaneTile, Value: value, Fill: mapedit.Fill{Mode: brushFills[fill.Mode], Variant: fill.Variant, Pool: fill.Pool},
 		Blends: groupBlends(table)}
 	g, isGroup := mapedit.BrushGroup(value)
 	if !isGroup {
@@ -188,7 +188,7 @@ func (s *mapInspectionEdits) BrushVariants(class int) int {
 	if g, ok := mapedit.BrushGroup(class); ok {
 		row, _ := s.inspector.table.ModTerrainGroup(g)
 		if row.Secondary != 0 {
-			return len(mapedit.Variants(mapedit.GroupClass(g)))
+			return len(mapedit.Variants(mapedit.GroupClass(g), groupBlends(s.inspector.table)...))
 		}
 		return len(groupWords(row))
 	}
@@ -209,6 +209,12 @@ var brushFills = map[ui.BrushFillMode]mapedit.FillMode{
 	ui.BrushFillPattern: mapedit.FillPattern,
 	ui.BrushFillRandom:  mapedit.FillRandom,
 	ui.BrushFillVariant: mapedit.FillVariant,
+}
+
+// brushMasks are the terrain kinds a stroke under each of the window's
+// masks may replace; the window's All mask is not listed and replaces any.
+var brushMasks = map[ui.BrushMask][]uint8{
+	ui.BrushMaskWater: {mapedit.ClassWater},
 }
 
 // brushPlanes maps the window's plane to the model's, with the fall-off the
@@ -281,6 +287,7 @@ func paintStroke(m *mapedit.Editor, op ui.BrushStroke, table *mapload.Table) (bo
 			return false, wordErr("editor.err.terraingroup", g)
 		}
 		b.Words, b.Fill, b.Blends = tb.Words, tb.Fill, tb.Blends
+		b.Replace, b.KindOf = brushMasks[op.Mask], table.TileClass
 		if b.Fill.Mode == mapedit.FillRandom {
 			b.Fill.Draw = random.NewGo(int64(strokeSeed())).Intn
 		}

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -211,18 +212,20 @@ func editorCommandRows() []editorCommand {
 	return append([]editorCommand{
 		newMap,
 		typedCommand("paint", "Paint one brush stroke over cells as one edit: terrain class, height change or set height, object code, or passability. "+
-			"The brush covers radius cells around each centre, in the order given; the line between two centres is not filled (the window's drag fills it from its pointer samples), so a line takes every centre on it. "+
+			"The brush covers radius cells around each centre; the line between two centres is not filled, so a line takes every centre on it. "+
 			"Height without set: value is a change of -31..31, not 0; mode step adds it once to every covered cell, however many centres cover it; "+
 			"level sets every covered cell to the first centre's height before the stroke plus value, clamped to 0..127, with no blend at the rim; "+
 			"smooth adds it around each centre in turn, the whole value at the centre and less toward the rim by a cosine that reaches 0 one cell past the radius, so overlapping centres add again. "+
 			"Height with set: value is a height 0..255, written clamped to 0..127; without flat only the first centre takes it and the cells of a circle of radius at least 1 around it move toward it by the cosine of their distance, the other centres unused; "+
 			"with flat every covered cell of every centre takes it. "+
-			"The brush bounds only some row steps, so a step above 31 can remain. Step, level, smooth and set with flat lower a covered cell that stands more than 31 above the cell in the row above it (covered or not), and in the rows above the first centre's row first raise a covered cell that stands more than 31 below the cell under it. Set without flat bounds only the covered cells whose column distance from the first centre is less than their row distance, each against its neighbour towards the first centre's row; the first centre's row and the other covered cells are not bounded. A cell the stroke does not cover never changes, so a covered cell can stand 32 or more from an uncovered neighbour. The heights tool reads the result. "+
-			"Bridge is the Bridge brush's drag: value 1 lays bridge structures over the covered cells as the left button does, 0 takes them away as the right button does; each centre covers a rectangle of at least 3x2 cells, 2*radius+1 on a side, and takes no shape",
+			"The brush bounds only some row steps, so a step above 31 can remain. Step, level, smooth and set with flat lower a covered cell that stands more than 31 above the cell in the row above it, and in the rows above the first centre's row first raise a covered cell that stands more than 31 below the cell under it. Set without flat bounds only the covered cells whose column distance from the first centre is less than their row distance, each against its neighbour towards the first centre's row; the first centre's row and the other covered cells are not bounded. A cell the stroke does not cover never changes, so a covered cell can stand 32 or more from an uncovered neighbour. "+
+			"Bridge: value 1 lays bridge structures over the covered cells, 0 takes them away; each centre covers a rectangle of at least 3x2 cells, 2*radius+1 on a side, and takes no shape",
 			[]commandArg{req("plane", textArg("Grid layer", "terrain", "height", "objects", "passability", "bridge")), req("cells", cellsArg("Stroke centres in order")),
 				opt("value", intArg("Terrain class or object code from brushes; height change, or the height with set; passability 1 closes, 0 opens; bridge 1 lays, 0 takes away")),
 				opt("radius", intArg("Cells around each centre; default 0, the centre alone")), opt("shape", textArg("Brush shape; default circle", "circle", "square")),
 				opt("fill", textArg("Terrain centre fill; default pattern", "pattern", "random", "variant")), opt("variant", intArg("Terrain variant for fill variant, from 0")),
+				opt("pool", map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "Random fill's variants; default all"}),
+				opt("mask", textArg("Ground it replaces; default all", brushMaskNames()...)),
 				opt("set", boolArg("Height: value is the height the first centre takes, a circle of radius at least 1 blending toward it")), opt("flat", boolArg("Height with set: every covered cell of every centre takes value")),
 				opt("mode", textArg("Height change: how it is laid; default step", "step", "level", "smooth")), opt("forest", forestArg()),
 				opt("verbose", verboseArg())},
@@ -965,11 +968,12 @@ func (e *MapEditor) cellOn(x, y int) (image.Point, error) {
 
 func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 	a, err := decodeArgs[struct {
-		Plane, Shape, Fill, Mode string
-		Cells                    [][]int
-		Value, Radius, Variant   int
-		Set, Flat                bool
-		Forest                   *forestArgs
+		Plane, Shape, Fill, Mode, Mask string
+		Cells                          [][]int
+		Pool                           []int
+		Value, Radius, Variant         int
+		Set, Flat                      bool
+		Forest                         *forestArgs
 	}](raw, editorCommandArgs("paint"))
 	if err != nil {
 		return BrushStroke{}, err
@@ -1001,7 +1005,7 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 		return op, words.Refuse("editor.refusal.shape_must_circle_square")
 	}
 	op.Shape = shape
-	if (a.Fill != "" || a.Variant != 0) && a.Plane != "terrain" || (a.Set || a.Flat || a.Mode != "") && a.Plane != "height" || a.Forest != nil && a.Plane != "objects" || a.Shape != "" && a.Plane == "bridge" {
+	if (a.Fill != "" || a.Variant != 0 || a.Pool != nil || a.Mask != "") && a.Plane != "terrain" || (a.Set || a.Flat || a.Mode != "") && a.Plane != "height" || a.Forest != nil && a.Plane != "objects" || a.Shape != "" && a.Plane == "bridge" {
 		return op, words.Refuse("editor.refusal.fill_variant_terrain_arguments")
 	}
 	switch a.Plane {
@@ -1025,15 +1029,24 @@ func (e *MapEditor) decodePaint(raw json.RawMessage) (BrushStroke, error) {
 			return op, words.Refuse("editor.refusal.fill_must_pattern_random")
 		}
 		op.Fill = BrushFill{Mode: mode, Variant: a.Variant}
-		if mode == BrushFillVariant {
-			n := 1
-			if f, ok := Seam[InspectionBrushFill](e.doc.Edits); ok {
-				n = f.BrushVariants(a.Value)
-			}
-			if a.Variant < 0 || a.Variant >= n {
-				return op, words.Refuse("editor.refusal.variant_must", n-1)
-			}
+		n := 1
+		if f, ok := Seam[InspectionBrushFill](e.doc.Edits); ok {
+			n = f.BrushVariants(a.Value)
 		}
+		if mode == BrushFillVariant && (a.Variant < 0 || a.Variant >= n) {
+			return op, words.Refuse("editor.refusal.variant_must", n-1)
+		}
+		for _, v := range a.Pool {
+			if v < 0 || v >= min(n, 64) {
+				return op, words.Refuse("editor.refusal.pool_must", min(n, 64)-1)
+			}
+			op.Fill.Pool |= 1 << v
+		}
+		mask := slices.Index(brushMaskNames(), cmp.Or(a.Mask, brushMasks[BrushMaskAll].name))
+		if mask < 0 {
+			return op, words.Refuse("editor.refusal.mask_must")
+		}
+		op.Mask = BrushMask(mask)
 	case "height":
 		op.Plane = BrushPlaneHeight
 		modes := map[string]BrushHeightMode{"": HeightModeStep, "step": HeightModeStep, "level": HeightModeLevel, "smooth": HeightModeSmooth}

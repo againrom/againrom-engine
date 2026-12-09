@@ -30,7 +30,7 @@ const (
 type quad [4]uint8
 
 // family is a set of words that blend two classes: a strip, or water whose
-// other class is Land.
+// other class is Land. water is set when its words sit in the water layout.
 type family struct {
 	group              uint16
 	primary, secondary uint8
@@ -68,10 +68,14 @@ func init() {
 // classes, n one past the highest class they name, and the family steps
 // between every two classes. The install's strips make installRule; each mod
 // group that blends (GroupBlend) adds its strip, whose primary is the group's
-// own class (GroupClass) and whose words sit in the install's land layout,
-// so the one rule reads, paints and draws its cells as an install group's.
+// own class (GroupClass), or the water group's whose joint it holds, and
+// whose words sit in the install's land layout, or its water layout when bit
+// g of water is set, so the one rule reads, paints and draws its cells as an
+// install group's. of are the GroupBlends the rule was built of.
 type cornerRule struct {
 	strips []strip
+	water  uint32
+	of     []GroupBlend
 	n      int
 	hops   [][]int
 }
@@ -82,12 +86,19 @@ var installRule = newCornerRule(nil)
 // newCornerRule is the rule of the install's strips and the strips of
 // blends, which ruleOf has checked.
 func newCornerRule(blends []GroupBlend) *cornerRule {
-	r := &cornerRule{strips: strips[:], n: ClassCount}
+	r := &cornerRule{strips: strips[:], n: ClassCount, of: blends}
 	if len(blends) > 0 {
 		r.strips = slices.Clone(r.strips)
 		r.n = ClassCount + modGroups
 		for _, b := range blends {
-			r.strips = append(r.strips, strip{group: uint16(b.Group), primary: GroupClass(b.Group), secondary: b.Underlay})
+			own := b.Group
+			if b.Of != 0 {
+				own = b.Of
+			}
+			r.strips = append(r.strips, strip{group: uint16(b.Group), primary: GroupClass(own), secondary: b.Underlay})
+			if b.Water {
+				r.water |= 1 << b.Group
+			}
 		}
 	}
 	r.hops = make([][]int, r.n)
@@ -131,7 +142,12 @@ func (r *cornerRule) familyOf(a, b uint8) (family, bool) {
 		return family{group: waterGroup, primary: ClassWater, secondary: ClassLand, water: true}, true
 	}
 	s, ok := r.stripOf(a, b)
-	return family{group: s.group, primary: s.primary, secondary: s.secondary}, ok && a != b
+	return r.stripFamily(s), ok && a != b
+}
+
+// stripFamily is the family of the words of strip s.
+func (r *cornerRule) stripFamily(s strip) family {
+	return family{group: s.group, primary: s.primary, secondary: s.secondary, water: r.water>>s.group&1 == 1}
 }
 
 // groupFamily is the family of the words of strip group g.
@@ -141,15 +157,15 @@ func (r *cornerRule) groupFamily(g uint16) (family, bool) {
 	}
 	for _, s := range r.strips {
 		if s.group == g {
-			return family{group: g, primary: s.primary, secondary: s.secondary}, true
+			return r.stripFamily(s), true
 		}
 	}
 	return family{}, false
 }
 
 // wordGroup is the strip group and the in-strip word of tile word w, and
-// whether w is a water word; a word of a group past the install's is never
-// water, whatever its low ten bits read as.
+// whether w is an install water word; a word of a group past the install's
+// is never one, whatever its low ten bits read as.
 func wordGroup(w uint16) (g uint16, in word, water bool) {
 	i := w & alm.TileIndexMask
 	g = uint16(alm.TileGroup(w))
@@ -160,13 +176,13 @@ func wordGroup(w uint16) (g uint16, in word, water bool) {
 }
 
 // wordQuad reads the corners of word w: a listed strip or water word by its
-// state, any other install word as its class at all four corners. ok is
-// false for a word of no terrain class and for a word of a mod group the
-// rule holds no strip of, or outside its layout.
+// state in its family's layout, any other install word as its class at all
+// four corners. ok is false for a word of no terrain class and for a word
+// of a mod group the rule holds no strip of, or outside its layout.
 func (r *cornerRule) wordQuad(w uint16, class func(uint16) uint8) (quad, bool) {
-	g, in, water := wordGroup(w)
-	if st, ok := stateOfWord[shapeKey{water, in}]; ok {
-		if f, ok := r.groupFamily(g); ok {
+	g, in, _ := wordGroup(w)
+	if f, ok := r.groupFamily(g); ok {
+		if st, ok := stateOfWord[shapeKey{f.water, in}]; ok {
 			var q quad
 			for k := range q {
 				q[k] = f.secondary
@@ -298,15 +314,16 @@ func (r *cornerRule) joined(a, b uint8) bool {
 func (r *cornerRule) quadWord(q quad, prefer uint8, x, y int) uint16 {
 	f, ws, _ := r.quadWords(q, prefer)
 	if ws == nil {
-		return pureWord(f.primary, x, y)
+		g, pure := r.pureWords(f.primary)
+		return compose(g, pickVariant(pure, x, y))
 	}
 	return compose(f.group, pickVariant(ws, x, y))
 }
 
 // baseClass is the class the fixer inserts between class c and a neighbour
 // whose class no family joins to c (TERR-243 base): Stones for Land and
-// Mountain, Grass for Flowers, a mod group's underlay for its class, Land
-// for every other class.
+// Mountain, Grass for Flowers, a mod group's underlay (a water group's
+// shore) for its class, Land for every other class.
 func (r *cornerRule) baseClass(c uint8) uint8 {
 	switch c {
 	case ClassLand, ClassMountain:
@@ -314,14 +331,22 @@ func (r *cornerRule) baseClass(c uint8) uint8 {
 	case ClassFlowers:
 		return ClassGrass
 	}
-	if int(c) >= ClassCount {
-		for _, s := range r.strips {
-			if s.primary == c {
-				return s.secondary
-			}
-		}
+	if s, ok := r.classStrip(c); ok {
+		return s.secondary
 	}
 	return ClassLand
+}
+
+// classStrip is the strip of mod class c's own group; false for an install
+// class and a group that does not blend.
+func (r *cornerRule) classStrip(c uint8) (strip, bool) {
+	g, ok := classGroup(c)
+	for _, s := range r.strips {
+		if ok && s.group == g && s.primary == c {
+			return s, true
+		}
+	}
+	return strip{}, false
 }
 
 // rank orders the classes a corner may take in a stroke of class c: by family

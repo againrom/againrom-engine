@@ -31,6 +31,8 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] The map editor's Terrain window shows a ground's tiles: a click picks the tile to paint, marked tiles are the ones Random draws from, and a stroke can replace only water (the game's or a mod's); the paint tool takes the same choices.
+- [BASE] A mod's water ground can name its shore and the water it meets (the game's water or another mod water), drawn in the game's water layout; the brush paints shore and joint by the game's corner rule, and every shore and joint cell stays water.
 - [ROM1] The map editor's Towns page edits a tavern quest as a form: the mission by key, its talk with an Open dialogue button, conditions added and removed by kind, how long it lasts and its town; the dialogue tools also work on the mod's own talks.
 - [BASE] A mod's ground can name the ground it blends into: drawn in the game's blend layout, the brush paints its edges, corners and tips into that ground as the game's grass meets land, and Random terrain keeps them.
 - [BASE] A mission's party members and its character changes take the same gear keys (weapon, shield, armour, wear, pack), and the Missions page edits both tables alike.

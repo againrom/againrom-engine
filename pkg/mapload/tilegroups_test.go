@@ -11,16 +11,20 @@ import (
 
 // modTerrainTable is a table whose mods add group 13 as grass, 26 as grass
 // (its low ten bits fall in the raw water range) and 31 as mountain, each
-// with two-frame strips, and group 24 as mountain blending over stones (its
-// low ten bits fall in the raw water range too) with fourteen-frame strips.
+// with two-frame strips, group 24 as mountain blending over stones (its
+// low ten bits fall in the raw water range too) with fourteen-frame strips,
+// and group 27 as water with a shore over land and its joint with water in
+// group 28, eight-frame strips each.
 func modTerrainTable() *mapload.Table {
 	costs := originalTerrainCosts()
 	row := func(g int, class uint8) mod.TerrainGroup {
 		return mod.TerrainGroup{Mod: "snow-field", Group: g, Class: class, Name: "g", Frames: [4]int{2, 2, 2, 2}}
 	}
 	blend := mod.TerrainGroup{Mod: "snow-blend", Group: 24, Class: 8, Secondary: 6, Name: "b", Frames: [4]int{14, 14, 14, 14}}
+	swamp := mod.TerrainGroup{Mod: "snow-blend", Group: 27, Class: 9, Secondary: 1, Water: 9, WaterStrips: 28, Name: "s", Frames: [4]int{8, 8, 8, 8}}
+	joint := mod.TerrainGroup{Mod: "snow-blend", Group: 28, Class: 9, Name: "j", Frames: [4]int{8, 8, 8, 8}}
 	t := &mapload.Table{TerrainCosts: &costs}
-	t.Mods.Terrain = mod.TerrainData{Groups: []mod.TerrainGroup{row(13, 2), row(26, 2), row(31, 8), blend}}
+	t.Mods.Terrain = mod.TerrainData{Groups: []mod.TerrainGroup{row(13, 2), row(26, 2), row(31, 8), blend, swamp, joint}}
 	return t
 }
 
@@ -69,6 +73,21 @@ func TestModGroupCellsTakeTheirRowsLandKind(t *testing.T) {
 			}
 			if p.Block[at(8, 8)] != p.Block[at(9, 8)] || p.Cost[at(8, 8)] != p.Cost[at(9, 8)] || p.Base.Static[8*256+8] != p.Base.Static[8*256+9] {
 				t.Errorf("column %d frame %d: group 24 block %d cost %d, group 7 block %d cost %d", b, s, p.Block[at(8, 8)], p.Cost[at(8, 8)], p.Block[at(9, 8)], p.Cost[at(9, 8)])
+			}
+		}
+	}
+	// A water group's shore (group 27, over land) and its joint with water
+	// (group 28) are the install's water group 8 word for word over the
+	// eight frames the water layout reads: water, the water cost, blocked
+	// (TERR-PASS-049, TERR-PASS-050).
+	for b := range 4 {
+		for s := range 8 {
+			m.Tiles[at(8, 8)], m.Tiles[at(9, 8)], m.Tiles[at(10, 8)] = groupWord(27, b, s), groupWord(28, b, s), groupWord(8, b, s)
+			p := mapload.Planes(m, table)
+			for _, x := range []int{8, 9} {
+				if p.Block[at(x, 8)] != p.Block[at(10, 8)] || p.Cost[at(x, 8)] != p.Cost[at(10, 8)] || p.Base.Static[8*256+x] != p.Base.Static[8*256+10] || p.Block[at(x, 8)]&1 != 1 {
+					t.Errorf("column %d frame %d: cell %d block %d cost %d, group 8 block %d cost %d", b, s, x, p.Block[at(x, 8)], p.Cost[at(x, 8)], p.Block[at(10, 8)], p.Cost[at(10, 8)])
+				}
 			}
 		}
 	}

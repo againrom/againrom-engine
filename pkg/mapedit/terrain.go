@@ -224,17 +224,24 @@ func patternIndex(n, x, y int) int {
 	return int(h % uint32(n))
 }
 
-func pureWord(c uint8, x, y int) uint16 {
+// pureWords are the strip group and the look-alike words of a cell that
+// shows class c at all four corners: a mod group's full cells in its own
+// strip's layout, water's in the water layout, Land's one secondary word,
+// any other class's in its own strip.
+func (r *cornerRule) pureWords(c uint8) (uint16, []word) {
 	if g, ok := classGroup(c); ok {
-		return compose(g, pickVariant(landLayout.pureP, x, y))
+		if r.water>>g&1 == 1 {
+			return g, waterLayout.pureP
+		}
+		return g, landLayout.pureP
 	}
-	if c == ClassWater {
-		return compose(waterGroup, pickVariant(waterLayout.pureP, x, y))
+	switch c {
+	case ClassWater:
+		return waterGroup, waterLayout.pureP
+	case ClassLand:
+		return strips[0].group, landLayout.pureS
 	}
-	if c == ClassLand {
-		return compose(strips[0].group, landLayout.pureS[0])
-	}
-	return compose(ownStrip(c).group, pickVariant(landLayout.pureP, x, y))
+	return ownStrip(c).group, landLayout.pureP
 }
 
 // Code numbers a shape: 0 pure, 1 to 4 an edge, 5 to 8

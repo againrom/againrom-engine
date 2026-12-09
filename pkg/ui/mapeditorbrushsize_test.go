@@ -39,7 +39,7 @@ func TestMapEditorBrushSizeControlsMoveOneSize(t *testing.T) {
 	_ = e.Key("terrain")
 	e.ShowCell(image.Pt(30, 30))
 	s, _ := e.listSpec()
-	if len(s.Rows) != 2 || s.Rows[0].Value != "2" || s.Rows[1].Value != "Circle" {
+	if len(s.Rows) != 3 || s.Rows[0].Value != "2" || s.Rows[1].Value != "Circle" || s.Rows[2].Label != "Replace" {
 		t.Fatalf("brush list rows %+v", s.Rows)
 	}
 	steps := []struct {

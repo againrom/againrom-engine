@@ -990,7 +990,7 @@ func (e *MapEditor) listWindow() int {
 		return p.fit
 	}
 	pitch := fontHeight(e.bodyFont(), 15) + listPitchExtra
-	avail := e.mapArea().Dy() - 4*(fontHeight(e.bodyFont(), 15)+popupRowExtra) - 40 - e.heightModeGridHeight() - e.brushPlaceGridHeight()
+	avail := e.mapArea().Dy() - 4*(fontHeight(e.bodyFont(), 15)+popupRowExtra) - 40 - e.heightModeGridHeight() - e.brushPlaceGridHeight() - e.terrainVariantGridHeight()
 	return max(3, min(18, avail/pitch))
 }
 
@@ -1092,6 +1092,8 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 			s.Grid = g
 			e.forestWindow(&s)
 		} else if g, ok := e.heightModeGridSpec(); ok {
+			s.Grid = g
+		} else if g, ok := e.terrainVariantGridSpec(); ok {
 			s.Grid = g
 		} else if g, placing, ok := e.placeGridSpec(); ok {
 			s.Grid, note = g, placing
@@ -2612,6 +2614,8 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 				e.heightModePress(n)
 			case e.listKind() == "brush" && e.forestOn():
 				e.forestGridPress(n)
+			case e.listKind() == "brush" && e.brush.mode == brushTerrain:
+				e.terrainVariantPress(n)
 			case e.listKind() == "brush":
 				e.placeChoose(n)
 			case e.filter == editorPlayersFilter:

@@ -465,7 +465,7 @@ func (e *MapEditor) showDoc(next *InspectionDocument, kept *openMap) {
 	next.Viewer.editorView = true
 	next.Viewer.wheelZoomPercent = 0
 	e.doc = next
-	e.place.icons = nil
+	e.place.icons, e.brush.variantIcons = nil, nil
 	e.place.sack, e.place.cast = nil, castPalette{}
 	e.barSets, e.barOwner = nil, ""
 	e.formAgreed = false
