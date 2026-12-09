@@ -91,16 +91,15 @@ func (st messageStore) number(name string) (uint32, bool) {
 	return uint32(n), prefixed && suffixed && err == nil && uint32(n) >= st.least && fmt.Sprintf(st.message, n) == name
 }
 
-// eventMission is the campaign mission the open map is: an installed
-// scenario's number, or the open mod's mission that names the map.
-func (s *mapInspectionEdits) eventMission() int {
-	n := sourceMission(s.source)
-	if n == 0 && s.inspector.mod != nil {
-		if e, ok := s.inspector.mod.entryFor(s.source); ok {
+// eventTextAddress is the event text file of the map opened from source.
+func (x *MapInspector) eventTextAddress(source string, st messageStore) textAddress {
+	n := sourceMission(source)
+	if n == 0 && x.mod != nil {
+		if e, ok := x.mod.entryFor(source); ok {
 			n = e.Number
 		}
 	}
-	return n
+	return st.files.at(n)
 }
 
 // openSectionFile reads the store's text file into the pages of a workspace:
@@ -110,7 +109,7 @@ func (s *mapInspectionEdits) eventMission() int {
 func (s *mapInspectionEdits) openSectionFile(w *editorWorkspaceState) {
 	x := s.inspector
 	s.eventFrom, s.eventNote = "", ""
-	a := s.row().messages.files.at(s.eventMission())
+	a := x.eventTextAddress(s.source, s.row().messages)
 	w.Sections = a.path
 	s.eventBase, _ = x.installEventText(a)
 	text, from, err := x.eventTextFile(a, s.source)
@@ -480,7 +479,7 @@ func (s *mapInspectionEdits) sectionDraft() string {
 	if s.model == nil || s.row().pageFiles() {
 		return ""
 	}
-	return s.modTextFile(s.row().messages.files.at(s.eventMission()).path)
+	return s.modTextFile(s.inspector.eventTextAddress(s.source, s.row().messages).path)
 }
 
 // ownPages are the map's page files: Pages without the text file whose

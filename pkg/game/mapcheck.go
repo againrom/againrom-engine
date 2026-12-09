@@ -1035,11 +1035,7 @@ func (c *mapCheck) modMissingPages(p *mod.MissionPages) []mapHit {
 
 // sectionText is a section store's text file: held, mod or install.
 func (c *mapCheck) sectionText(p *mod.MissionPages, st messageStore) ([]byte, bool) {
-	n := sourceMission(c.source)
-	if n == 0 && p.Entry.Kind == mod.MissionReplace {
-		n = p.Entry.Number
-	}
-	a := st.files.at(n)
+	a := c.x.eventTextAddress(c.source, st)
 	if page, ok := p.Pages[a.path]; ok {
 		return page.Bytes, true
 	}

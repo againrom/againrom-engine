@@ -41,6 +41,7 @@ modder or developer can notice gets no entry.
 - [BASE] Saving a mod's missions now writes every row's party in the current form ("npc23", ["a", "b"], "main"), rows you did not touch included; a party whose members carry level, gear or grants keeps the table form.
 - [BASE] Mission rows take passage (map, brief, none) and map-point; the party that plays a mission walks the world-map road from the last mission it won that has a point, so a chain of another party's missions no longer moves the main party, and a brief shows the row's title and briefing first.
 - [ROM2] The map editor deletes a player, names the group the game takes for a shared group number, warns of an event with no text (the game shows "Nothing to say"), and writes Russian letters in the font's code page.
+- [ROM2] The map check of a mod's own mission reads the event text file the editor shows, so a missing event page is named and a present one is not.
 
 ## 0.168.0
 
