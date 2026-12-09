@@ -89,7 +89,22 @@ type TextField struct {
 	Name       string // what an error names
 	Width      int    // bytes in the record
 	Terminated bool   // the text leaves at least one NUL inside Width
-	ascii      bool   // ASCII only; otherwise Windows-1251
+	ascii      bool   // ASCII only; otherwise Windows-1251 or codec
+	codec      TextCodec
+}
+
+// TextCodec is a field byte table other than Windows-1251.
+type TextCodec interface {
+	Encode(s string) ([]byte, error)
+	Decode(b []byte) string
+}
+
+// In is f with its bytes in c; nil, or an ASCII field, keeps f's own table.
+func (f TextField) In(c TextCodec) TextField {
+	if !f.ascii {
+		f.codec = c
+	}
+	return f
 }
 
 // The authored text fields. Windows-1251 is ASCII's superset, so every shipped
@@ -119,6 +134,9 @@ func (f TextField) Decode(b []byte) string {
 	if f.ascii {
 		return decodeASCII(b)
 	}
+	if f.codec != nil {
+		return f.codec.Decode(cstr(b))
+	}
 	return decodeCP1251(b)
 }
 
@@ -126,8 +144,11 @@ func (f TextField) Decode(b []byte) string {
 // bytes, Width-1 for a terminated field. It refuses what Image refuses.
 func (f TextField) Encode(s string) ([]byte, error) {
 	encode := encodeCP1251
-	if f.ascii {
+	switch {
+	case f.ascii:
 		encode = encodeASCII
+	case f.codec != nil:
+		encode = f.codec.Encode
 	}
 	text, err := encode(s)
 	if err != nil {

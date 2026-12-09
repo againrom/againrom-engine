@@ -51,6 +51,8 @@ type editRow struct {
 	structureLabels []structureLabel
 	// newSteps are the keys of a new record the palettes offer; nil: all.
 	newSteps map[string]bool
+	// text is the byte table of the record texts; nil: Windows-1251.
+	text textTable
 	// groups says what a unit's group number is unique within: the map, or
 	// its owner. The group list, the new group number and each group warning
 	// are scoped by it.
@@ -142,6 +144,12 @@ type editRow struct {
 	// unit. addTexts are the row's words for the rows that add an arm.
 	loseSlot int
 	addTexts map[addOp]string
+}
+
+// textTable is the byte table of a map's record texts under an install's
+// text selector.
+type textTable interface {
+	codec(selector int) alm.TextCodec
 }
 
 // groupScope is what a unit's group number is unique within.
@@ -250,7 +258,7 @@ var editRows = map[alm.Format]*editRow{
 			"record-outside": true, "script-reference": true, "owner-slot": true, "item-code": true,
 			"structure-kind": true, "global-undeclared": true, "unit-terrain": true, "unit-owner": true,
 			"structure-overlap": true, "structure-border": true, ui.RuleVictory: true, "stock-link": true,
-			ruleExtendedName: true, "sack-duplicate": true, ui.RuleDropCell: true,
+			ruleExtendedName: true, "sack-duplicate": true, ui.RuleDropCell: true, "mod-message-text": true,
 		},
 		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {matchingRecord, definitionUnit}, ui.KindStructure: {matchingRecord, rosterStructure}},
 		unitRefusals:     map[mapload.UnitKind]string{mapload.UnitPerson: "editor.map.secondnewperson"},
@@ -275,6 +283,9 @@ var editRows = map[alm.Format]*editRow{
 			// starts from the compiled drop list (R2-ENGINE-2650).
 			"sack-duplicate": {note: "editor.check.note.sackduplicate"},
 			"drop-cell":      {note: "editor.check.note.dropcell"},
+			// R2-ENGINE-3532; a second event waits (R2-ENGINE-3531).
+			"mod-message-text": {note: "editor.check.note.modmessagetext"},
+			"message-overlap":  {off: "editor.check.off.messageoverlap"},
 		},
 		scriptRefusal: "editor.map.secondscript",
 		centre:        0x80,
@@ -284,7 +295,8 @@ var editRows = map[alm.Format]*editRow{
 		// definition's values (R2-ENGINE-2153).
 		overrides: secondOverrides,
 		// A node and a trigger go as the first game's; type-7 rows keep +0x28.
-		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true, ui.KindShopStock: true, ui.KindScenery: true},
+		// DIV-6042.
+		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true, ui.KindShopStock: true, ui.KindScenery: true, ui.KindPlayer: true},
 		sets:    kindSet{ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true},
 		// A trigger's 184 bytes are the first game's fields (R2-ENGINE-1316).
 		fieldKinds: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindStock: true, ui.KindShopStock: true, ui.KindPlayer: true, ui.KindTrigger: true, ui.KindEnchantment: true},
@@ -307,6 +319,9 @@ var editRows = map[alm.Format]*editRow{
 		// The builder joins a unit to the group of its own owner that holds
 		// its number (R2-ENGINE-2280).
 		groups: groupsOfOwner,
+		// The client draws these texts' bytes with its font (R2-ENGINE-3535,
+		// DIV-5744).
+		text: fontTextCodec{},
 		// The bits a claim names an effect for (R2-ENGINE-2282, R2-ENGINE-513,
 		// R2-ENGINE-537, R2-ENGINE-535); every other bit stays in the raw word.
 		unitSwitches: map[string]switchWords{

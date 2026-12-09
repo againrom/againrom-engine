@@ -43,10 +43,13 @@ type NewMapSpec struct {
 	Format Format
 }
 
-// DefaultNewMap is an 80 x 80 map of Grass at height 64 (ALM-NEWMAP-237,
-// TERR-246).
-func DefaultNewMap() NewMapSpec {
-	return NewMapSpec{Width: NewMapDefaultSide, Height: NewMapDefaultSide, Tile: 0x11, Altitude: 64}
+// DefaultNewMap is the first game's default new map.
+func DefaultNewMap() NewMapSpec { return DefaultNewMapOf(FirstFormat) }
+
+// DefaultNewMapOf is format f's default new map.
+func DefaultNewMapOf(f Format) NewMapSpec {
+	form := &newMapForms[f]
+	return NewMapSpec{Width: NewMapDefaultSide, Height: NewMapDefaultSide, Tile: form.tile, Altitude: form.altitude, Format: f}
 }
 
 // newMapWord is one defaulted type-0 word.
@@ -195,7 +198,10 @@ func NewMap(spec NewMapSpec) (*Document, error) {
 // header declares (0: its length), the defaulted type-0 words, the type-0
 // name ("": none), the roster, and the fixed payload of every record other
 // than types 0 to 3 and the roster's. A record absent from fixed is empty.
+// tile and altitude fill the type-1 and type-2 planes.
 type newMapForm struct {
+	tile         uint16
+	altitude     uint8
 	version      uint32
 	records      []uint32
 	metaSize     int
@@ -209,14 +215,16 @@ type newMapForm struct {
 // newMapForms is the new map of each format. The second game's is the
 // record set its editor's full save writes for a map with no placed element,
 // version 0x640 and a type-0 record of 660 bytes declaring 644
-// (R2-ASSET-231); its contents are DIV-5750.
+// (R2-ASSET-231); its contents are DIV-5750. Fills: TERR-246, R2-ASSET-469.
 var newMapForms = [...]newMapForm{
 	FirstFormat: {
+		tile: 0x11, altitude: 64,
 		version: newMapVersion, records: newMapRecords[:], metaSize: MetaSize,
 		metaWords: newMapMeta, name: newMapName, roster: newMapRoster,
 		fixed: map[uint32][]byte{9: make([]byte, newMapType9Size), 7: make([]byte, newMapType7Size)},
 	},
 	SecondFormat: {
+		tile: 0x11, altitude: 64,
 		version: rom2MaxVersion, records: secondNewRecords, metaSize: rom2MetaSize, metaDeclared: rom2MetaDeclared,
 		metaWords: secondNewMeta,
 		fixed:     map[uint32][]byte{9: make([]byte, newMapType9Size), 7: make([]byte, newMapType7Size), 12: secondNewHead()},

@@ -218,7 +218,7 @@ func ownerChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice
 	}
 	var out []ui.InspectionChoice
 	for i, p := range m.Groups {
-		out = append(out, s.inspector.textChoice(int64(i+1), fmt.Sprintf("%d: %s", i+1, alm.PlayerNameText.Decode([]byte(p.Name)))))
+		out = append(out, s.inspector.textChoice(int64(i+1), fmt.Sprintf("%d: %s", i+1, s.model.TextField(alm.PlayerNameText).Decode([]byte(p.Name)))))
 	}
 	return out
 }

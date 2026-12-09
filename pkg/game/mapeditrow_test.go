@@ -37,7 +37,7 @@ func TestEditRowsHoldBothFormats(t *testing.T) {
 	}
 	for _, k := range []ui.RecordKind{ui.KindStock, ui.KindEnchantment, ui.KindPlayer, ui.KindAction, ui.KindCondition} {
 		node := k == ui.KindAction || k == ui.KindCondition || k == ui.KindEnchantment
-		if second.moves.has(k) != (k == ui.KindEnchantment) || second.deletes.has(k) != node || second.offersAdd(k) != (k == ui.KindPlayer || node) {
+		if second.moves.has(k) != (k == ui.KindEnchantment) || second.deletes.has(k) != (node || k == ui.KindPlayer) || second.offersAdd(k) != (k == ui.KindPlayer || node) {
 			t.Fatalf("the second game's row takes kind %v", k)
 		}
 	}

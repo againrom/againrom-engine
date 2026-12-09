@@ -31,7 +31,9 @@ type nameTable map[string][]string
 // files is a change worth declaring rather than a refactor to absorb silently.
 var almReferences = nameTable{
 	"editor.go/New":                         {"alm.FormatOf", "alm.OpenDocumentMap"},
-	"editor.go/" + fileScope:                {"alm.Format", "alm.Map"},
+	"editor.go/" + fileScope:                {"alm.Format", "alm.Map", "alm.TextCodec"},
+	"editor.go/(*Editor).SetTextCodec":      {"alm.TextCodec"},
+	"editor.go/(*Editor).TextField":         {"alm.TextField"},
 	"editor.go/(*Editor).Document":          {"alm.Document", "alm.DocumentOf"},
 	"editor.go/(*Editor).View":              {"alm.Map"},
 	"editor.go/(*Editor).ViewCopy":          {"alm.Map"},
@@ -43,7 +45,7 @@ var almReferences = nameTable{
 	"meta.go/(*Editor).SetEncodedName":      {"alm.MapNameText", "alm.MetaTexts"},
 	"meta.go/(*Editor).SetName":             {"alm.EncodeName", "alm.MetaTexts"},
 	"field.go/" + fileScope:                 {"alm.FacingDirections", "alm.SightCells", "alm.TextField"},
-	"player.go/" + fileScope:                {"alm.PlayerNameText"},
+	"player.go/" + fileScope:                {"alm.PlayerNameText", "alm.SecondUnitOwner"},
 	"script.go/nodeFields":                  {"alm.ScriptLabelText"},
 	"script.go/nodeTextFields":              {"alm.ScriptNodeText"},
 	"script.go/triggerFields":               {"alm.ScriptLabelText"},

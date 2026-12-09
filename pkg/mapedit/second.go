@@ -80,9 +80,7 @@ func init() {
 			locked:        secondPlayerLocked,
 			validatePlace: validateSecondPlayerPlacement,
 			blank:         blankSecondPlayer,
-			deleteParts: func(*Editor, walk, int) ([]part, error) {
-				return nil, fmt.Errorf("mapedit: a second-game player is not deleted: the owner words that name it are not renumbered")
-			},
+			deleteParts:   playerDelete(secondPlayerWords),
 		},
 	}
 	// A node's ten text fields are the loader's (R2-ENGINE-1681).

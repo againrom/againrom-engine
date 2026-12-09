@@ -661,7 +661,7 @@ func (s *mapInspectionEdits) recordFieldDetails(kind ui.RecordKind, index int) [
 		}
 		var value string
 		if f.Text != nil {
-			value = s.inspector.inspectionUTF8(f.ReadText(rec))
+			value = s.inspector.inspectionUTF8(s.model.ReadText(f, rec))
 		} else {
 			v := f.Read(rec)
 			value = strconv.FormatInt(v, 10)

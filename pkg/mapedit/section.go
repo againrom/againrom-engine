@@ -160,7 +160,7 @@ func init() {
 			fields:        playerFields,
 			validatePlace: validatePlayerPlacement,
 			blank:         blankPlayer,
-			deleteParts:   playerDeleteParts,
+			deleteParts:   playerDelete(firstPlayerWords),
 		},
 		KindEnchantment: enchantmentSection(enchantmentFields),
 	}

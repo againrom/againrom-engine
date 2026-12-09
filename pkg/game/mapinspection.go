@@ -299,6 +299,7 @@ func (x *MapInspector) inspect(b []byte, source string) (*ui.InspectionDocument,
 	if err != nil {
 		return nil, err
 	}
+	x.setTextCodec(model)
 	s := &mapInspectionEdits{inspector: x, model: model, source: source, saved: model.Bytes(), textsInside: inside, modDir: x.modFolder()}
 	s.savedInside = s.TextsInside()
 	d, err := s.project(model)
@@ -549,7 +550,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		add(x.inspectionEnchantment(i, e, m, spellSetSizes[ui.RecordRef{Kind: ui.KindEnchantment, Index: i}], castViewOf(model)))
 	}
 	for i, g := range m.Groups {
-		name := x.inspectionUTF8(alm.PlayerNameText.Decode([]byte(g.Name)))
+		name := x.inspectionUTF8(model.TextField(alm.PlayerNameText).Decode([]byte(g.Name)))
 		add(inspectionPlayer(model, i, name))
 	}
 	script, scriptErr := m.Script()
@@ -558,7 +559,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		inspectScript(d, m, script, limits, x.inspectionUTF8)
 		x.inspectNodeTexts(d.Script, model)
 		d.Script.Labels = liveLabels(script, limits, labels)
-		d.Script.Targets = x.scriptTargets(d, m, script, limits, w, row.messages, heroes)
+		d.Script.Targets = x.scriptTargets(d, m, script, limits, w, row, heroes)
 		var dialogue func(string) (ui.DialogueData, error)
 		if w != nil {
 			dialogue = func(name string) (ui.DialogueData, error) { return readDialogue(w.Dialogues, name) }

@@ -1,14 +1,49 @@
 package game
 
 import (
+	"fmt"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/formats/textinput"
+	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
+
+// fontTextCodec is the install's input codec as a record text byte table.
+type fontTextCodec struct{ selector int }
+
+func (c fontTextCodec) Encode(s string) ([]byte, error) {
+	b, err := textinput.EncodeText(s, c.selector, textinput.Refuse)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", alm.ErrFieldUnencodable, err)
+	}
+	return []byte(b), nil
+}
+
+func (c fontTextCodec) Decode(b []byte) string {
+	var out strings.Builder
+	for _, v := range b {
+		r, ok := textinput.DecodeByte(v, c.selector)
+		if !ok {
+			r = utf8.RuneError
+		}
+		out.WriteRune(r)
+	}
+	return out.String()
+}
+
+func (x *MapInspector) setTextCodec(model *mapedit.Editor) {
+	if t := rowFor(model).text; t != nil {
+		model.SetTextCodec(t.codec(x.textSelector()))
+	}
+}
+
+func (fontTextCodec) codec(selector int) alm.TextCodec { return fontTextCodec{selector} }
 
 func mapInputRule(codec alm.TextField) (int, func(rune) int) {
 	limit := codec.Width
@@ -46,16 +81,20 @@ func (s *mapInspectionEdits) InputRule(scope string, kind ui.RecordKind, key str
 	if scope == "package" && key == "title" {
 		return 1024, nil
 	}
+	text := func(f alm.TextField) alm.TextField { return f }
+	if s.model != nil {
+		text = s.model.TextField
+	}
 	if key == "name" {
 		switch {
 		case kind == ui.KindPlayer:
-			return mapInputRule(alm.PlayerNameText)
+			return mapInputRule(text(alm.PlayerNameText))
 		case kind.Scripted():
-			return mapInputRule(alm.ScriptLabelText)
+			return mapInputRule(text(alm.ScriptLabelText))
 		}
 	}
 	if kind.Scripted() && scriptprofile.NodeTextKey(key) {
-		return mapInputRule(alm.ScriptNodeText)
+		return mapInputRule(text(alm.ScriptNodeText))
 	}
 	if scope != "pages" || key != "body" {
 		return 0, nil

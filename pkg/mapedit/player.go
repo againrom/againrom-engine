@@ -142,18 +142,39 @@ func validatePlayerRow(w walk, rec []byte, fields []Field, diagonal int) error {
 	return nil
 }
 
-func playerDeleteParts(e *Editor, roster walk, index int) ([]part, error) {
+// playerWords are a format's owner words, and whether the roster's +0x00 is
+// a player number the delete renumbers.
+type playerWords struct {
+	owners []ownerWord
+	number bool
+}
+
+type ownerWord struct {
+	kind   Kind
+	offset int
+	mask   uint32
+}
+
+// Structure owners resolve through their low word; first-game actor owners
+// keep all bits.
+var firstPlayerWords = playerWords{owners: []ownerWord{{KindUnit, alm.UnitOwner, ^uint32(0)}, {KindStructure, alm.ObjectOwner, 0xffff}}}
+
+// R2-ENGINE-3530.
+var secondPlayerWords = playerWords{owners: []ownerWord{{KindUnit, alm.SecondUnitOwner, 0xffff}, {KindStructure, alm.ObjectOwner, 0xffff}}, number: true}
+
+func playerDelete(words playerWords) func(*Editor, walk, int) ([]part, error) {
+	return func(e *Editor, roster walk, index int) ([]part, error) {
+		return playerDeleteParts(e, roster, index, words)
+	}
+}
+
+func playerDeleteParts(e *Editor, roster walk, index int, words playerWords) ([]part, error) {
 	if index == 0 {
 		return nil, fmt.Errorf("mapedit: cannot delete the first player")
 	}
 	slot := uint32(index + 1)
 	var parts []part
-	// Structure owners resolve through their low word; actor owners keep all bits.
-	for _, owner := range []struct {
-		kind   Kind
-		offset int
-		mask   uint32
-	}{{KindUnit, alm.UnitOwner, ^uint32(0)}, {KindStructure, alm.ObjectOwner, 0xffff}} {
+	for _, owner := range words.owners {
 		if !roster.frame.carries(sections[owner.kind].typeID) {
 			continue
 		}
@@ -194,6 +215,15 @@ func playerDeleteParts(e *Editor, roster walk, index int) ([]part, error) {
 						parts = append(parts, e.wordPart(p, -1))
 					}
 				}
+			}
+		}
+	}
+	if words.number {
+		gone, _ := roster.at(index)
+		number := e.u32(gone + alm.GroupColour)
+		for i := 0; i < roster.n(); i++ {
+			if at, _ := roster.at(i); i != index && e.u32(at+alm.GroupColour) > number {
+				parts = append(parts, e.wordPart(at+alm.GroupColour, -1))
 			}
 		}
 	}

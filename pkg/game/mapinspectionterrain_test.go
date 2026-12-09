@@ -62,7 +62,7 @@ func TestNewMapSourceCarriesTheStartingHeight(t *testing.T) {
 		t.Fatal("the default height written out differs from the default")
 	}
 	for _, bad := range []string{"new/32x32/altitude127", "new/32x32/altitude-1", "new/32x32/altitude", "new/32x32/altitude4x", "new/32x32/altitude40/single"} {
-		if _, _, err := newMapSpec(bad); err == nil {
+		if _, _, err := newMapSpec(bad, alm.FirstFormat); err == nil {
 			t.Errorf("%s was accepted", bad)
 		}
 	}

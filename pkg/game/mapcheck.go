@@ -38,11 +38,13 @@ type mapRule struct {
 // ruleOutcome is what a format's game does with the defect a rule finds, where
 // that differs from the first game's: Warn lowers an error to a warning; note
 // replaces the tail of the finding's text; Clamp says the game moves a unit in
-// the border band to the nearest inner cell.
+// the border band to the nearest inner cell; off is the word of why the
+// defect does not arise in the game, which keeps the rule off.
 type ruleOutcome struct {
 	Warn  bool
 	note  string
 	Clamp bool
+	off   string
 }
 
 // outcome is the row's outcome of rule id; the zero value is the first game's.
@@ -309,6 +311,10 @@ func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string,
 	var skipped []string
 	for _, rule := range x.ruleTable() {
 		if row.reportRules != nil && !row.reportRules[rule.ID] {
+			if off := c.outcome(rule.ID).off; off != "" {
+				warnings = append(warnings, ui.InspectionFinding{Rule: ruleSkipped, Text: fmt.Sprintf(x.word("editor.report.off"), rule.ID, x.word(off))})
+				continue
+			}
 			skipped = append(skipped, rule.ID)
 			continue
 		}
@@ -993,18 +999,27 @@ func (c *mapCheck) modMissingPages(p *mod.MissionPages) []mapHit {
 	if err != nil {
 		return nil
 	}
+	st := rowFor(c.model).messages
+	held := func(name string) bool { _, ok := p.Pages[name]; return ok }
+	if st.files != nil {
+		text, ok := c.sectionText(p, st)
+		if !ok {
+			return nil
+		}
+		held = func(name string) bool { _, ok := eventSection(string(text), name); return ok }
+	}
 	seen := map[int32]bool{}
 	var out []mapHit
 	for _, r := range report.Raises {
-		if _, interactive := mapload.InteractiveIndex(r.Event); interactive || r.Event <= 0 || r.Event == ReservedMessageNumber || seen[r.Event] {
+		if _, interactive := mapload.InteractiveIndex(r.Event); interactive || r.Event <= 0 || r.Event == ReservedMessageNumber || slices.Contains(st.reserved, uint32(r.Event)) || seen[r.Event] {
 			continue
 		}
 		seen[r.Event] = true
-		name := fmt.Sprintf(rowFor(c.model).messages.message, r.Event)
-		if _, ok := p.Pages[name]; ok {
+		name := fmt.Sprintf(st.message, r.Event)
+		if held(name) {
 			continue
 		}
-		if p.Entry.Kind == mod.MissionReplace && c.x.archives != nil && c.x.archives.Containers != nil {
+		if st.files == nil && p.Entry.Kind == mod.MissionReplace && c.x.archives != nil && c.x.archives.Containers != nil {
 			if _, shipped := ReadEventText(c.x.archives.Containers, p.Entry.Number, int(r.Event)); shipped {
 				continue
 			}
@@ -1013,7 +1028,21 @@ func (c *mapCheck) modMissingPages(p *mod.MissionPages) []mapHit {
 		if p.Entry.Mod != "" {
 			format = words.For(c.x.pageLanguage()).Text("editor.pages.missing-mod")
 		}
-		out = append(out, mapHit{Text: fmt.Sprintf(format, r.Event, p.ID, name)})
+		out = append(out, mapHit{Text: fmt.Sprintf(format, r.Event, p.ID, name) + c.tail("mod-message-text", "")})
 	}
 	return out
+}
+
+// sectionText is a section store's text file: held, mod or install.
+func (c *mapCheck) sectionText(p *mod.MissionPages, st messageStore) ([]byte, bool) {
+	n := sourceMission(c.source)
+	if n == 0 && p.Entry.Kind == mod.MissionReplace {
+		n = p.Entry.Number
+	}
+	a := st.files.at(n)
+	if page, ok := p.Pages[a.path]; ok {
+		return page.Bytes, true
+	}
+	b, _, err := c.x.eventTextFile(a, c.source)
+	return b, err == nil
 }

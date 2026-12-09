@@ -43,14 +43,14 @@ func newMapRows() []ui.EditorMap {
 
 // newMapSpec reads a "new/<W>x<H>" source, then ui.NewMapAltitude and a
 // starting height for a map not at the default height, then
-// ui.NewMapMultiplayer for a multiplayer map, into the default spec of that
-// size and height and the map's mode.
-func newMapSpec(source string) (alm.NewMapSpec, uint32, error) {
+// ui.NewMapMultiplayer for a multiplayer map, into format f's default spec of
+// that size and height and the map's mode.
+func newMapSpec(source string, f alm.Format) (alm.NewMapSpec, uint32, error) {
 	mode := ui.MapModeSingle
 	if rest, ok := strings.CutSuffix(source, ui.NewMapMultiplayer); ok {
 		source, mode = rest, ui.MapModeMultiplayer
 	}
-	spec := alm.DefaultNewMap()
+	spec := alm.DefaultNewMapOf(f)
 	if at := strings.LastIndex(source, ui.NewMapAltitude); at >= 0 {
 		var a int
 		var rest string
@@ -99,15 +99,15 @@ func newAuthorMap(spec alm.NewMapSpec, mode uint32) (*mapedit.Editor, error) {
 // openNew builds the new map of source in the install's map grammar and
 // inspects it as any opened map.
 func (x *MapInspector) openNew(source string) (*ui.InspectionDocument, error) {
-	spec, mode, err := newMapSpec(source)
+	spec, mode, err := newMapSpec(source, filesOf(x.installGame()).newMapFormat)
 	if err != nil {
 		return nil, err
 	}
-	spec.Format = filesOf(x.installGame()).newMapFormat
 	model, err := newAuthorMap(spec, mode)
 	if err != nil {
 		return nil, err
 	}
+	x.setTextCodec(model)
 	s := &mapInspectionEdits{inspector: x, model: model, source: source, saved: model.Bytes(), modDir: x.modFolder()}
 	return s.project(model)
 }

@@ -205,8 +205,8 @@ func TestReleaseSecondMapAddsPlayer(t *testing.T) {
 		if g := m.Groups[n]; g.Name != "New Player "+string(rune('1'+n)) && n < 9 {
 			t.Fatalf("%s: new player %+v", source, g)
 		}
-		if _, err := host.Delete(ui.KindPlayer, n); err == nil {
-			t.Fatalf("%s: a player was deleted", source)
+		if _, err := host.Delete(ui.KindPlayer, n); err != nil {
+			t.Fatalf("%s: the added player is not deleted: %v", source, err)
 		}
 		added++
 		if added == 3 {

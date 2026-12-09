@@ -188,11 +188,14 @@ func (f Field) Read(rec []byte) int64 {
 	return f.decode(rec[f.Offset:])
 }
 
-func (f Field) ReadText(rec []byte) string {
+func (f Field) ReadText(rec []byte) string { return (&Editor{}).ReadText(f, rec) }
+
+// ReadText is text field f of rec in the map's byte table.
+func (e *Editor) ReadText(f Field, rec []byte) string {
 	if f.Text == nil || f.Offset < 0 || f.Offset+f.Width > len(rec) {
 		return ""
 	}
-	return f.Text.Decode(rec[f.Offset : f.Offset+f.Width])
+	return e.TextField(*f.Text).Decode(rec[f.Offset : f.Offset+f.Width])
 }
 
 func fieldByKey(fields []Field, key string) (Field, bool) {
@@ -316,7 +319,7 @@ func (e *Editor) TextFieldValue(k Kind, i int, key string) (string, error) {
 	if !ok || f.Text == nil {
 		return "", fmt.Errorf("mapedit: no %s text field %q", row.name, key)
 	}
-	return f.Text.Decode(rec[f.Offset : f.Offset+f.Width]), nil
+	return e.TextField(*f.Text).Decode(rec[f.Offset : f.Offset+f.Width]), nil
 }
 
 // SetTextField writes one text field through its codec as one undo step.
@@ -333,7 +336,7 @@ func (e *Editor) SetTextField(k Kind, i int, key, value string) error {
 	if !utf8.ValidString(value) || strings.IndexByte(value, 0) >= 0 {
 		return fmt.Errorf("mapedit: %s needs valid text without NUL", f.Label)
 	}
-	out, err := f.Text.Image(value)
+	out, err := e.TextField(*f.Text).Image(value)
 	if err != nil {
 		return fmt.Errorf("mapedit: %s: %w", f.Label, err)
 	}

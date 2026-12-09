@@ -32,7 +32,15 @@ type Editor struct {
 	// idNext is the second game's next element id, one above the highest id
 	// the session has given; an undo or a delete never lowers it.
 	idNext uint32
+	// text is the byte table of the record text fields; nil: Windows-1251.
+	text alm.TextCodec
 }
+
+// SetTextCodec sets the byte table the record text fields read and write.
+func (e *Editor) SetTextCodec(c alm.TextCodec) { e.text = c }
+
+// TextField is f in the map's byte table.
+func (e *Editor) TextField(f alm.TextField) alm.TextField { return f.In(e.text) }
 
 // New loads an ALM byte stream into a fresh edit model.
 //
@@ -115,7 +123,7 @@ func (e *Editor) onlySpellEdits() bool {
 func (e *Editor) Clone() *Editor {
 	keys := slices.Clone(e.keysAt)
 	keys[e.cursor] = maps.Clone(keys[e.cursor])
-	return &Editor{format: e.format, data: e.Bytes(), view: e.view, log: slices.Clone(e.log), cursor: e.cursor, setsAt: slices.Clone(e.setsAt), keysAt: keys, nextKey: e.nextKey, noSave: e.noSave, idNext: e.idNext}
+	return &Editor{format: e.format, data: e.Bytes(), view: e.view, log: slices.Clone(e.log), cursor: e.cursor, setsAt: slices.Clone(e.setsAt), keysAt: keys, nextKey: e.nextKey, noSave: e.noSave, idNext: e.idNext, text: e.text}
 }
 
 // View is the map of the current bytes, decoded once and shared by every

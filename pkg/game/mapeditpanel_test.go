@@ -67,7 +67,7 @@ func TestNewMapIsSingleByDefaultWithADropAtTheCentre(t *testing.T) {
 		if s.Dirty() || s.CanUndo() {
 			t.Errorf("%s: a new map opens dirty %v or with history %v", c.source, s.Dirty(), s.CanUndo())
 		}
-		spec, _, err := newMapSpec(c.source)
+		spec, _, err := newMapSpec(c.source, alm.FirstFormat)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +90,7 @@ func TestNewMapIsSingleByDefaultWithADropAtTheCentre(t *testing.T) {
 			t.Errorf("%s: report %+v", c.source, rows)
 		}
 	}
-	if _, _, err := newMapSpec("new/80x80/single"); err == nil {
+	if _, _, err := newMapSpec("new/80x80/single", alm.FirstFormat); err == nil {
 		t.Fatal("an unknown mode suffix was accepted")
 	}
 }

@@ -14,7 +14,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc alm.Script, limits scriptprofile.Profile, w *editorWorkspaceState, st messageStore, heroes ui.HeroLabels) map[uint32][]ui.InspectionScriptTarget {
+func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc alm.Script, limits scriptprofile.Profile, w *editorWorkspaceState, row *editRow, heroes ui.HeroLabels) map[uint32][]ui.InspectionScriptTarget {
 	out := map[uint32][]ui.InspectionScriptTarget{}
 	add := func(kind, value uint32, record int, name, choice string, members int) {
 		out[kind] = append(out[kind], ui.InspectionScriptTarget{Value: value, Record: record, Name: name, Choice: choice, Members: members})
@@ -26,13 +26,27 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 	for _, o := range m.Objects {
 		counts[ui.KindStructure][uint32(o.Field12)]++
 	}
-	groups := map[uint32]int{}
+	// A number names the later owner's group (R2-ENGINE-3534).
+	last, shared := map[uint32]uint32{}, map[uint32]bool{}
 	var order []uint32
 	for _, u := range m.Units {
-		if _, ok := groups[u.GroupID]; !ok {
+		o, seen := last[u.GroupID]
+		if !seen {
 			order = append(order, u.GroupID)
 		}
-		groups[u.GroupID]++
+		if !seen || u.Owner > o {
+			last[u.GroupID] = u.Owner
+		}
+		shared[u.GroupID] = shared[u.GroupID] || seen && row.groupKey(int64(o), 0) != row.groupKey(int64(u.Owner), 0)
+	}
+	named := func(u alm.Unit) bool {
+		return row.groupKey(int64(u.Owner), 0) == row.groupKey(int64(last[u.GroupID]), 0)
+	}
+	groups := map[uint32]int{}
+	for _, u := range m.Units {
+		if named(u) {
+			groups[u.GroupID]++
+		}
 	}
 	add(mapload.ScriptGroup, scriptprofile.PartyHeroesGroup, -1, x.inspectionUTF8(x.word("editor.param.heroesgroup")), "", 0)
 	for _, r := range d.Records {
@@ -42,13 +56,17 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 	}
 	held := map[uint32][]int{}
 	for i, r := range d.Records {
-		if r.Kind == ui.KindUnit {
+		if r.Kind == ui.KindUnit && named(m.Units[r.Index]) {
 			g := m.Units[r.Index].GroupID
 			held[g] = append(held[g], i)
 		}
 	}
 	for _, g := range order {
-		add(mapload.ScriptGroup, g, -1, fmt.Sprintf(x.inspectionUTF8(x.word("editor.param.groupchoice")), g, groups[g]), "", groups[g])
+		name := fmt.Sprintf(x.inspectionUTF8(x.word("editor.param.groupchoice")), g, groups[g])
+		if shared[g] {
+			name += x.inspectionUTF8(x.word("editor.param.groupshared"))
+		}
+		add(mapload.ScriptGroup, g, -1, name, "", groups[g])
 		out[mapload.ScriptGroup][len(out[mapload.ScriptGroup])-1].Held = held[g]
 	}
 	for i, r := range d.Records {
@@ -166,7 +184,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 			fresh = true
 		}
 	}
-	x.messageTargets(out, w, st)
+	x.messageTargets(out, w, row.messages)
 	return out
 }
 

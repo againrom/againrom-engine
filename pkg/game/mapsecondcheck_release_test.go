@@ -40,12 +40,10 @@ func TestReleaseSecondMapCheckRunsOnEveryInstalledMap(t *testing.T) {
 			byRule[r.Rule]++
 			if r.Rule == ruleSkipped {
 				skipped = true
-				for _, id := range []string{"mod-message-text", "message-overlap"} {
-					if !strings.Contains(r.Text, id) {
-						t.Errorf("%s: the report does not name %s as not run: %s", source, id, r.Text)
-					}
+				if !strings.Contains(r.Text, "message-overlap") {
+					t.Errorf("%s: the report does not name message-overlap as not run: %s", source, r.Text)
 				}
-				for _, id := range []string{"record-outside", "script-reference", "owner-slot", "victory", "stock-link", "sack-duplicate", "drop-cell"} {
+				for _, id := range []string{"mod-message-text", "record-outside", "script-reference", "owner-slot", "victory", "stock-link", "sack-duplicate", "drop-cell"} {
 					if strings.Contains(r.Text, id) {
 						t.Errorf("%s: %s runs here and is named as skipped", source, id)
 					}

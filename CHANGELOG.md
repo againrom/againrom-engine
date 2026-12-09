@@ -40,6 +40,7 @@ modder or developer can notice gets no entry.
 - [BASE] A map opened by File/Open, recent maps or a path from inside a mod folder now opens that mod, so Save writes it in place and the speaker binding works; the speaker refusal now speaks of one unit and names the install or a packed mod.
 - [BASE] Saving a mod's missions now writes every row's party in the current form ("npc23", ["a", "b"], "main"), rows you did not touch included; a party whose members carry level, gear or grants keeps the table form.
 - [BASE] Mission rows take passage (map, brief, none) and map-point; the party that plays a mission walks the world-map road from the last mission it won that has a point, so a chain of another party's missions no longer moves the main party, and a brief shows the row's title and briefing first.
+- [ROM2] The map editor deletes a player, names the group the game takes for a shared group number, warns of an event with no text (the game shows "Nothing to say"), and writes Russian letters in the font's code page.
 
 ## 0.168.0
 
