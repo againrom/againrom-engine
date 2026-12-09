@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
 
@@ -276,6 +277,46 @@ func TestASecondGameMapPlacesAMetCompanionFromHisRecord(t *testing.T) {
 		}
 		if got := mapHandoversAt(m, table, 40); !slices.Equal(compiled, []int{23}) || !slices.Equal(got, compiled) {
 			t.Fatalf("the map hands over %v; the compiled node gives %v, want [23]", got, compiled)
+		}
+	})
+	// A handover of group 8, which identity 23 under slot 3 and identity 22
+	// under slot 2 carry, gives the Group the game resolves the number to,
+	// the greater owner's: the handover reader, the editor's group choice and
+	// the started mission's script all name slot 3's Group.
+	t.Run("by group", func(t *testing.T) {
+		give := alm.ScriptNode{Label: "Give", Opcode: uint32(sim.ScriptInstantGiveGroup), ID: 50}
+		give.Value[0], give.Type[0], give.Value[1], give.Type[1] = 8, 2, sim.SelfSlot, 3
+		b := secondMissionMapOf(24, 24, secondMissionContent{
+			units: []alm.Unit{
+				{X: 0x0A80, Y: 0x0A80, Flags: 0x10, ServerID: 10230, Owner: 3, UnitID: 89, GroupID: 8},
+				{X: 0x0B80, Y: 0x0A80, Flags: 0x10, ServerID: 10220, Owner: 2, UnitID: 88, GroupID: 8}},
+			actions: []alm.ScriptNode{give}})
+		m, err := MapOpener(base.GameROM2)(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := mapHandoversAt(m, table, 40); !slices.Equal(got, []int{23}) {
+			t.Errorf("the map hands over %v, want [23]", got)
+		}
+		x := secondTestInspector(t)
+		d, err := x.inspect(b, "second.alm")
+		if err != nil {
+			t.Fatal(err)
+		}
+		later := slices.IndexFunc(d.Records, func(r ui.InspectionRecord) bool { return r.Kind == ui.KindUnit && r.Index == 0 })
+		i := slices.IndexFunc(d.Script.Targets[mapload.ScriptGroup], func(g ui.InspectionScriptTarget) bool { return g.Value == 8 })
+		if i < 0 {
+			t.Fatal("no choice for group 8")
+		}
+		if g := d.Script.Targets[mapload.ScriptGroup][i]; g.Members != 1 || !slices.Equal(g.Held, []int{later}) {
+			t.Errorf("group 8 choice %+v, want record %d alone", g, later)
+		}
+		w, _, err := mapload.StartMission(m, table, mapload.DifficultyNormal, []mapload.PartyMember{identityHero()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := sim.ObserveScriptGroups(w, 8); len(got) != 1 || got[0].Owner != 3 {
+			t.Errorf("the script names group 8 as %+v, want slot 3's", got)
 		}
 	})
 	for _, hand := range []bool{true, false} {

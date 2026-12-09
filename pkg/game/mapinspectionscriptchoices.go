@@ -26,22 +26,17 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 	for _, o := range m.Objects {
 		counts[ui.KindStructure][uint32(o.Field12)]++
 	}
-	// A number names the later owner's group (R2-ENGINE-3534).
-	last, shared := map[uint32]uint32{}, map[uint32]bool{}
+	// A number names the Group the game resolves it to (mapload.NamedMapGroup).
+	holder, shared := map[uint32]uint32{}, map[uint32]bool{}
 	var order []uint32
 	for _, u := range m.Units {
-		o, seen := last[u.GroupID]
-		if !seen {
+		if _, seen := holder[u.GroupID]; !seen {
 			order = append(order, u.GroupID)
+			holder[u.GroupID], _ = mapload.NamedMapGroup(m.Units, u.GroupID)
 		}
-		if !seen || u.Owner > o {
-			last[u.GroupID] = u.Owner
-		}
-		shared[u.GroupID] = shared[u.GroupID] || seen && row.groupKey(int64(o), 0) != row.groupKey(int64(u.Owner), 0)
+		shared[u.GroupID] = shared[u.GroupID] || u.Owner != holder[u.GroupID]
 	}
-	named := func(u alm.Unit) bool {
-		return row.groupKey(int64(u.Owner), 0) == row.groupKey(int64(last[u.GroupID]), 0)
-	}
+	named := func(u alm.Unit) bool { return u.Owner == holder[u.GroupID] }
 	groups := map[uint32]int{}
 	for _, u := range m.Units {
 		if named(u) {

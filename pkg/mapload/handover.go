@@ -31,7 +31,7 @@ func MapHandovers(m *alm.Map, t *Table, refs ScriptRefs, ops scriptprofile.Ops) 
 // a map handover, for the companion list. Each node's references are bound
 // by the compiler's binder (bindScriptParams) under the game's profile, so a
 // unit value names the placement the compiled node names; a group value is
-// carried and matches a placement's own group word.
+// carried and names the Group NamedMapGroup names.
 func handedPlacements(m *alm.Map, t *Table, refs ScriptRefs, ops scriptprofile.Ops) []int {
 	if m == nil {
 		return nil
@@ -56,9 +56,15 @@ func handedPlacements(m *alm.Map, t *Table, refs ScriptRefs, ops scriptprofile.O
 			groups[b.group] = true
 		}
 	}
+	holder := map[uint32]uint32{}
+	for g := range groups {
+		if owner, ok := NamedMapGroup(m.Units, g); ok {
+			holder[g] = owner
+		}
+	}
 	var out []int
 	for i, u := range m.Units {
-		if !units[i] && !groups[u.GroupID] {
+		if owner, ok := holder[u.GroupID]; !units[i] && (!ok || u.Owner != owner) {
 			continue
 		}
 		if _, ok := RegistryNPC(u, t); ok {
@@ -66,6 +72,19 @@ func handedPlacements(m *alm.Map, t *Table, refs ScriptRefs, ops scriptprofile.O
 		}
 	}
 	return out
+}
+
+// NamedMapGroup is the owner whose units make the Group a group number names
+// on a map: the mission start builds one Group per owner and number, walked
+// in slot order (constructedGroups), so the greatest carrying owner wins.
+func NamedMapGroup(units []alm.Unit, number uint32) (owner uint32, ok bool) {
+	i := sim.NamedGroup(len(units), func(i int) (int, bool) {
+		return int(units[i].Owner), units[i].GroupID == number
+	})
+	if i < 0 {
+		return 0, false
+	}
+	return units[i].Owner, true
 }
 
 // RegistryNPC is the companion identity placement u places, by the game's

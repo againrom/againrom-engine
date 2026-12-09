@@ -23,24 +23,35 @@ func (w *World) resolveSavedGroups(selector uint32) ([]*SavedGroup, error) {
 	if player, ok := w.game.scriptLimits().PlayerGroupOf(selector); ok {
 		return w.transientGroup(selector, w.liveOf(player, nil)), nil
 	}
-	var found *SavedGroup
-	rank := 0
-	for i := range w.savedGroups.Groups {
+	i := NamedGroup(len(w.savedGroups.Groups), func(i int) (int, bool) {
 		g := &w.savedGroups.Groups[i]
 		if g.Selector != selector {
-			continue
+			return 0, false
 		}
-		if r := w.savedWalkRank(g, i); found == nil || r > rank {
-			found, rank = g, r
-		}
-	}
-	if found == nil {
+		return w.savedWalkRank(g, i), true
+	})
+	if i < 0 {
 		return nil, nil
 	}
+	found := &w.savedGroups.Groups[i]
 	if _, ok := w.savedLiving(found); !ok {
 		return nil, fmt.Errorf("saved Group selector %d has unmaterialized members", selector)
 	}
 	return []*SavedGroup{found}, nil
+}
+
+// NamedGroup is the index, of n Groups in the Player-then-Group walk, of the
+// one a script's group number names, -1 for none: the binder keeps the last
+// insert per number (AI-366), so the walk's last carrier wins. at gives the
+// i-th Group's walk rank and whether it carries the number.
+func NamedGroup(n int, at func(i int) (rank int, carries bool)) int {
+	found, best := -1, 0
+	for i := 0; i < n; i++ {
+		if r, ok := at(i); ok && (found < 0 || r > best) {
+			found, best = i, r
+		}
+	}
+	return found
 }
 
 // SetMainHeroes names the entities the Main Heroes value resolves to: the
