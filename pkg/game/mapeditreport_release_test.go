@@ -14,6 +14,7 @@ import (
 
 	"againrom/internal/firstgame"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -236,7 +237,16 @@ func TestReleaseMapEditorSavesAUnitOnGroundItCannotEnterAndListsTheWarning(t *te
 		t.Fatalf("unit %d blocked cell %d", unit, blocked)
 	}
 	cell := image.Pt(blocked%m.Width, blocked/m.Width)
-	if _, err := s.Move("Unit", unit, cell); err != nil {
+	// Move refuses a unit onto ground it cannot enter; the map the check
+	// reads is written as an edit with no cell verdict.
+	if _, err := s.change(func(m *mapedit.Editor) (bool, error) {
+		x, y, err := m.Position(mapedit.KindUnit, unit)
+		if err != nil {
+			return false, err
+		}
+		nx, ny := placeWords(m, cell, x, y)
+		return true, m.Move(mapedit.KindUnit, unit, nx, ny)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	target := filepath.Join(t.TempDir(), "moved.alm")

@@ -132,7 +132,7 @@ func releaseMissionChainSAV(t *testing.T, dir string) {
 
 	f := chainFront(t, dir, chainModID)
 	app, next := guestRoute(t, f, []int{0, 0, 0})
-	if next != guestMissionNo || (frontTransitions{f}).route(20, next) != winMission {
+	if next != guestMissionNo || (frontTransitions{f}).route(20, next) != winTravel {
 		t.Fatalf("mission 20's win answered %d", next)
 	}
 	gained := chainSecond(t, f, app)

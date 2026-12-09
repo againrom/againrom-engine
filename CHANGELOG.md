@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] An original save whose units were chasing a dead actor now loads to the same world as the save the game writes from it.
 - [BASE] A met companion placed on a later map enters with his own gear, level and spells and keeps the map's speech and triggers; a party member is never placed twice; the second game's companion on mission 40 is read the same way; a party companion who falls in a mod mission away from the party stays dead; a mission's skill, spell and gear grants go only to a character built for it.
 - [BASE] A companion who falls in one link of a mod mission chain no longer comes back in the next link or after the chain.
 - [ROM1] A hero loaded from an original save keeps walking his saved order at once instead of turning on a goblin, and pike goblins at the end of their chase route turn toward the hero's current cell sooner.

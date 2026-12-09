@@ -394,6 +394,12 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 		if id == "mission.abandon" || id == "mission.abandon.confirm" {
 			continue
 		}
+		// The brush mask table holds its two words as struct fields, and the
+		// variant grid reads its heads and their tips through a range
+		// variable.
+		if id == "editor.brush.mask.all" || id == "editor.brush.mask.water" || strings.HasPrefix(id, "editor.brush.variants.") {
+			continue
+		}
 		// The character store's game rows hold the list's last row word as a
 		// struct field.
 		if id == "characters.new" {

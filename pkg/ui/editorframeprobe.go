@@ -99,3 +99,9 @@ func ProbeListRect(e *MapEditor) (image.Rectangle, bool) {
 	l, ok := e.popupLayoutOf(popList)
 	return l.Rect, ok
 }
+
+// ProbeObjectRect measures the record window at any layer.
+func ProbeObjectRect(e *MapEditor) (image.Rectangle, bool) {
+	l, ok := e.popupLayoutOf(popObject)
+	return l.Rect, ok
+}

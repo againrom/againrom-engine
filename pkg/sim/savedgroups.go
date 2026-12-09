@@ -148,11 +148,12 @@ func (w *World) ImportOriginalGroups(groups []SavedGroup, orders []SavedActorOrd
 		return err
 	}
 	// An actor saved on a move order carries it on from the first sub-tick,
-	// not from the next group pass (AI-1252).
+	// not from the next group pass (AI-1252). A move to the cell the actor
+	// already holds stays for the group pass, so the saved order reads as saved.
 	for k := range w.savedGroups.Orders {
 		o := &w.savedGroups.Orders[k]
 		if i := indexOfEntity(w.entities, o.Entity); i >= 0 && o.State == 1 && o.Raw[8] == 1 && o.RepairStage == 0 &&
-			w.entities[i].Alive() && !w.entities[i].OffMap {
+			w.entities[i].Alive() && !w.entities[i].OffMap && !w.savedMoveParked(i, int32(o.Raw[10]), int32(o.Raw[11])) {
 			w.savedMove(i, o)
 		}
 	}
@@ -421,13 +422,20 @@ func (w *World) savedLiving(g *SavedGroup) ([]int, bool) {
 	return out, true
 }
 
+// savedMoveParked reports whether a move order's actor already stands parked
+// on the cell the order names; the group pass then turns the order into a guard.
+func (w *World) savedMoveParked(i int, x, y int32) bool {
+	e := w.entities[i]
+	return e.X == x && e.Y == y && attackReachRules[w.game.orders.attackReach].parked(w, e)
+}
+
 func (w *World) savedMove(i int, o *SavedActorOrder) {
 	x, y := int32(o.Raw[10]), int32(o.Raw[11])
 	if x >= w.bounds.Width || y >= w.bounds.Height {
 		return
 	}
 	e := &w.entities[i]
-	if e.X == x && e.Y == y && attackReachRules[w.game.orders.attackReach].parked(w, *e) {
+	if w.savedMoveParked(i, x, y) {
 		w.clearOrder(i)
 		o.Raw[8] = 0xb
 		w.acquireStanding(i)

@@ -298,11 +298,17 @@ func TestReleaseMapEditorObjectsAndGroupsFrames(t *testing.T) {
 	}
 
 	// The selection moves under the pointer as silhouettes until the release.
+	// A move that takes a member onto closed ground is refused whole and
+	// leaves nothing to undo.
+	held := func() []byte { return e.Document().Edits.(*mapInspectionEdits).model.Bytes() }
+	before := held()
 	at(unit.Cell, true)
 	at(unit.Cell.Add(image.Pt(4, 3)), true)
 	frame(e, "move")
 	at(unit.Cell.Add(image.Pt(4, 3)), false)
-	_ = e.Key("undo")
+	if !bytes.Equal(held(), before) {
+		_ = e.Key("undo")
+	}
 
 	r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlBar, Key: "groups"})
 	c.click(e, r, ok, "the Groups entry")
@@ -318,6 +324,16 @@ func TestReleaseMapEditorObjectsAndGroupsFrames(t *testing.T) {
 		}
 	}
 	clearPopup(e, members...)
+	if e.GroupBadges() == 0 {
+		// The group's window can stand behind the Groups window; a press on
+		// its title bar brings it to the front to be dragged clear.
+		if r, ok := ui.ProbeObjectRect(e); ok {
+			p := r.Min.Add(image.Pt(10, 10))
+			e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: true}, time.Time{})
+			e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y}, time.Time{})
+			clearPopup(e, members...)
+		}
+	}
 	if e.GroupBadges() == 0 || len(e.SelectedRecords()) == 0 {
 		t.Fatalf("group 2 shows %d badges over %d selected units", e.GroupBadges(), len(e.SelectedRecords()))
 	}

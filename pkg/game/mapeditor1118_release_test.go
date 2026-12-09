@@ -15,6 +15,7 @@ import (
 	"againrom/internal/firstgame"
 	"againrom/internal/witness"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
 )
@@ -101,12 +102,27 @@ func TestReleaseMapEditor1118MoveUndoRedoSaveAsReopen(t *testing.T) {
 		chosen := -1
 		var from image.Point
 		var id uint32
+		// The move takes the unit three cells right and two down: the
+		// target cell must be one the unit may enter, as the move checks it.
+		held := e.Document().Edits.(*mapInspectionEdits)
+		view, err := held.model.Map()
+		if err != nil {
+			t.Fatal(err)
+		}
+		arms := rowFor(held.model).marks.GroundArms(view, x.table)
+		plane := mapload.PassabilityWith(view, x.table)
+		admission := admissionFor(held.model, ui.KindUnit, admitGroup)
+		open := func(i int, cell image.Point) bool {
+			c := cell.Y*view.Width + cell.X
+			d, err := mapload.UnitDomain(view.Units[i], x.table)
+			return err == nil && c < len(arms) && c < len(plane) && admission.closedArms(arms[c], plane[c], d) == 0
+		}
 		for i := 0; i*70+70 <= len(units); i++ {
 			raw := units[i*70:]
 			id = uint32(binary.LittleEndian.Uint16(raw[0x40:]))
 			from = image.Pt(int(binary.LittleEndian.Uint32(raw)>>8), int(binary.LittleEndian.Uint32(raw[4:])>>8))
 			r := inspectRecord1093(t, e.Document(), "Unit", i)
-			if (!entry.FromArchive || refs[id] && idCount[id] == 1) && r.Preview != nil && from.X > 3 && from.Y > 3 && from.X+4 < e.Document().Width && from.Y+4 < e.Document().Height {
+			if (!entry.FromArchive || refs[id] && idCount[id] == 1) && r.Preview != nil && from.X > 3 && from.Y > 3 && from.X+4 < e.Document().Width && from.Y+4 < e.Document().Height && open(i, from.Add(image.Pt(3, 2))) {
 				chosen = i
 				break
 			}

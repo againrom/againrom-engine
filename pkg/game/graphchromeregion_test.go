@@ -132,13 +132,13 @@ func TestCampaignGraphChromeRegionEqualsWhole(t *testing.T) {
 	}
 
 	open := func(e *ui.MapEditor) {
-		if !e.FocusModField("guest") {
-			t.Fatal("no guest field")
+		if !e.FocusModField(partyLevelField) {
+			t.Fatal("no party level field")
 		}
 		n, _, _ := e.FieldFocus()
 		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: n})
 		if !ok {
-			t.Fatal("no guest control")
+			t.Fatal("no party level control")
 		}
 		p := r.Min.Add(r.Size().Div(2))
 		e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: true}, at)
@@ -202,6 +202,10 @@ func differAt(a, b *image.RGBA) image.Point {
 	return image.Point{}
 }
 
+// partyLevelField is a drop-down of a companion landing's party: the landing
+// is a party of one, and the guest field no longer takes the choice.
+const partyLevelField = "party.0.level"
+
 // pickGraphAdded selects the added mission n (11 or 12) in the graph row of
 // mission 10.
 func pickGraphAdded(t *testing.T, e *ui.MapEditor, n int) {
@@ -253,16 +257,13 @@ func TestCampaignGraphChromeOverCanvasEqualsWhole(t *testing.T) {
 	frame("first")
 	both(func(e *ui.MapEditor) {
 		pickGraphAdded(t, e, 12)
-		if err := graphField(t, e, "landing", "0"); err != nil {
-			t.Fatal(err)
-		}
-		if !e.FocusModField("guest") {
-			t.Fatal("no guest field")
+		if !e.FocusModField("landing") {
+			t.Fatal("no landing field")
 		}
 		n, _, _ := e.FieldFocus()
 		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: n})
 		if !ok {
-			t.Fatal("no guest control")
+			t.Fatal("no landing control")
 		}
 		p := r.Min.Add(r.Size().Div(2))
 		e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y, PrimaryDown: true}, at)

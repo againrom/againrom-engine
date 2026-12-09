@@ -88,9 +88,14 @@ func importSavedActorMotions(ms *Mission, state *SnapshotSAVDocument, rowsOnly b
 	}
 	// A key the identity map lacks stays in the mover as read (SAV-1465).
 	victims := make(map[sim.EntityID]sim.EntityID, len(pursuitKeys))
+	bodies := keys.BodyNames(ms.World.OriginalDeadActors())
 	for id, key := range pursuitKeys {
 		if s := slot(key); s.Bound {
 			victims[id] = s.Entity
+		} else if body, found := bodies[key]; found {
+			// A key naming a dead actor's body maps to it, as the LOAD of the
+			// SAVE of this world does.
+			victims[id] = body
 		}
 	}
 	ms.World.ImportOriginalPursuits(victims)
