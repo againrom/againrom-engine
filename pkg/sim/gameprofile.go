@@ -252,9 +252,6 @@ type gameProfile struct {
 	// bookListsScrolls: the book shows a carried scroll at its spell's cell
 	// (R2-ENGINE-766, R2-SESSION-229, DIV-4732).
 	bookListsScrolls bool
-	// scoreGate: the score's preference modifiers test the scoring
-	// actor's size and Mind (R2-ENGINE-503), not the candidate's.
-	scoreGate scoreGateRule
 	// scoreEffectSpell: the lasting effect whose bearer the ordinary score
 	// adds scoreEffectCost for, 0 for none (AI-COST-071, R2-ENGINE-1495,
 	// R2-ENGINE-1496).
@@ -389,7 +386,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		cellEvent:                  cellEventRelocating,
 		cellEntryStopsAtHeld:       true,
 		bookListsScrolls:           true,
-		scoreGate:                  scoreGateMember,
 		scoreEffectSpell:           18,
 		blow:                       secondGameBlow,
 		skillAward:                 secondGameSkillAward,

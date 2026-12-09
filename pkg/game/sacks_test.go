@@ -125,7 +125,7 @@ func TestSackFrameIndexWalksTheDecodedValueLadder(t *testing.T) {
 		want  int
 		label string
 	}{
-		{0, 0, "empty: not decoded, authored to the lowest frame (DIV-1358)"},
+		{0, 0, "empty: frame 0 (ITEM-320)"},
 		{1, 0, "band 0 lower edge"},
 		{9, 0, "band 0 upper edge"},
 		{10, 1, "band 1 lower edge"},

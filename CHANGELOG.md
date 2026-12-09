@@ -23,6 +23,7 @@ modder or developer can notice gets no entry.
 - [BASE] A companion who falls in one link of a mod mission chain no longer comes back in the next link or after the chain.
 - [ROM1] A hero loaded from an original save keeps walking his saved order at once instead of turning on a goblin, and pike goblins at the end of their chase route turn toward the hero's current cell sooner.
 - [ROM2] The companion catalogue reads a map's unit handover as the game's script resolves it, so a handover by a role value two placements share lists only the companion the script gives.
+- [ROM1] In the shop a held item shows the red cross where the original shows it: over the shelf grid, outside every panel, and for an unpriced item off the pack; a group choosing a target weighs its own member's size and Mind, as the original does.
 
 ### For map makers and modders
 

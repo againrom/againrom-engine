@@ -2547,15 +2547,47 @@ func shopDragOriginIcon(v ShopScreenView, origin ShopControl) *image.RGBA {
 	return nil
 }
 
-// shopDragCursorName is `cantput` while a shelf-stamped object is held in the panel (DIV-1667).
+// shopDragCursorName is `cantput` while the held object cannot go where the
+// pointer is (DIV-1667).
 func (a *App) shopDragCursorName(v ShopScreenView, in appInput) string {
-	if !a.shopDragArmed || a.shopDragMoved < TapSlop || !a.shopDragHoldsShelfStamp(v) {
+	if !a.shopDragArmed || a.shopDragMoved < TapSlop {
 		return a.shopCursorRestore()
 	}
-	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok && shopPaneTakesItemAt(v, p) {
+	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok && a.shopHeldCursorIsCross(v, p) {
 		return "cantput"
 	}
 	return a.shopCursorRestore()
+}
+
+// shopHeldCursorIsCross is SHOP-194's point handler: the cross shows for a
+// shelf stamp over the pack or panel, another stamp over the shelf grid, a
+// point in no region, or a price word of 0 off the pack.
+func (a *App) shopHeldCursorIsCross(v ShopScreenView, p image.Point) bool {
+	shelf := a.shopDragHoldsShelfStamp(v)
+	region := shopRegionAt(v, p)
+	if !v.layout().HeldItemRegions {
+		return shelf && region == shopRegionPanel
+	}
+	switch {
+	case (region == shopRegionPack || region == shopRegionPanel) && shelf, region == shopRegionShelf && !shelf, region == shopRegionNone:
+		return true
+	}
+	return region != shopRegionPack && a.shopDragHeldPlaque(v) == 0
+}
+
+// shopDragHeldPlaque is the unit price word of the held cell; a worn object
+// carries none in the view and counts as priced.
+func (a *App) shopDragHeldPlaque(v ShopScreenView) int32 {
+	o := shopDragOriginAt(v, a.shopDragOrigin, a.shopDragOriginBase)
+	switch {
+	case o.Kind == ShopControlShelfCell && o.Index >= 0 && o.Index < len(v.Shelf):
+		return v.Shelf[o.Index].PlaquePrice
+	case o.Kind == ShopControlPackCell && o.Index >= 0 && o.Index < len(v.Pack):
+		return v.Pack[o.Index].PlaquePrice
+	case o.Kind == ShopControlTableCell && o.Index >= 0 && o.Index < len(v.Table):
+		return v.Table[o.Index].PlaquePrice
+	}
+	return 1
 }
 
 func (a *App) shopCursorRestore() string {

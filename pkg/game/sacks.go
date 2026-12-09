@@ -96,16 +96,9 @@ func sackValue(sack sim.Sack) int64 {
 // an int64 bound by ten hits each threshold on the nose, so a sack worth
 // exactly 1000 lands in band 3 here with no rounding to argue about.
 //
-// VALUE 0 AND BELOW ARE NOT DECODED, and this build answers frame 0 there as
-// an AUTHORED choice (DIV-1358). ROM1 hands the value to `log10`, whose
-// zero-input branch discards the operand and returns the extended-precision
-// negative-infinity pattern with error code 2; its negative branch returns a
-// quiet NaN with error code 1, and that branch is reachable at the
-// instruction level because the load is an integer load of a SIGNED
-// 32-bit value. What `_ftol` then makes of either pattern was not traced
-// (formats/item/sacks.md). Frame 0 is the band immediately above and the
-// frame this whole population drew before this rule landed, so the undecoded
-// corner changes nothing that was already right.
+// Value 0 and below draw frame 0 (ITEM-320): ROM1's `log10` leaves infinity or
+// NaN and `_ftol` stores the integer indefinite when the x87 invalid mask is
+// set, which is Medium (DIV-1358).
 func sackFrameIndex(sack sim.Sack) int {
 	return sackFrameForValue(sackValue(sack))
 }

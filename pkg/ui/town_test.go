@@ -297,8 +297,10 @@ func (f *fakeShopTown) AtTownShop() bool { return true }
 
 func (f *fakeShopTown) ShopScreen() ShopScreenView {
 	v := ShopScreenView{Purse: 100, Buy: 40, Sell: 9, Chosen: -1, Live: [4]bool{true, true, true, true}}
-	v.Table[0] = ShopCell{Back: ShopBackItem, Price: 40}
-	v.Table[1] = ShopCell{Back: ShopBackItem, Price: 9, Mine: true, Info: []string{"a sword"}}
+	v.Table[0] = ShopCell{Back: ShopBackItem, Price: 40, PlaquePrice: 40}
+	v.Table[1] = ShopCell{Back: ShopBackItem, Price: 9, PlaquePrice: 9, Mine: true, Info: []string{"a sword"}}
+	// Shelf cell 1 is the one unpriced cell (its price word is 0).
+	v.Shelf[0].PlaquePrice, v.Pack[1].PlaquePrice = 10, 10
 	v.OrdinaryDollMask = f.mask
 	v.SlotMask = f.mask
 	if f.suppressSlot != 0 {

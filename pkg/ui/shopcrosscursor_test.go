@@ -28,6 +28,12 @@ func TestShopCrossCursorFollowsAHeldShelfStamp(t *testing.T) {
 		{"owned table place over the panel", ShopTableCellRect(1).Min.Add(image.Pt(4, 4)), panel, false},
 		{"worn object over the panel", shopDragDollPoint, panel, false},
 		{"pack object over the panel", ShopPackCellRect(1).Min.Add(image.Pt(4, 4)), panel, false},
+		{"pack object over the shelf grid", ShopPackCellRect(1).Min.Add(image.Pt(4, 4)), shopDragShelfPoint, true},
+		{"pack object over the merchant panel", ShopPackCellRect(1).Min.Add(image.Pt(4, 4)), image.Pt(300, 50), true},
+		{"pack object over the table", ShopPackCellRect(1).Min.Add(image.Pt(4, 4)), outside, false},
+		{"shelf object over the pack", shopDragShelfPoint, ShopPackCellRect(1).Min.Add(image.Pt(4, 4)), true},
+		{"shelf object over the merchant panel", shopDragShelfPoint, image.Pt(300, 50), true},
+		{"unpriced shelf object over the table", ShopShelfCellRect(1).Min.Add(image.Pt(4, 4)), outside, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, _ := shopDragTestApp(t)

@@ -134,7 +134,9 @@ copying those counts.
 | `docs/divergences/combat-and-ai.md` |
 | `docs/divergences/combat-and-ai-attack-and-hold-orders.md` |
 | `docs/divergences/combat-and-ai-corpse-teardown.md` |
+| `docs/divergences/combat-and-ai-darkness.md` |
 | `docs/divergences/combat-and-ai-registry-passes.md` |
+| `docs/divergences/combat-and-ai-scroll-relocation.md` |
 | `docs/divergences/cutscene.md` |
 | `docs/divergences/dialogue.md` |
 | `docs/divergences/healing.md` |

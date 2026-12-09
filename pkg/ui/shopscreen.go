@@ -567,7 +567,36 @@ func shopHoverTip(v ShopScreenView) DollTip {
 // and the figure's own pixels are not required (TOWN-348). The mission's
 // heldItemBox is the same question.
 func shopPaneTakesItemAt(v ShopScreenView, p image.Point) bool {
-	return v.layout().Character && !v.layout().NoWear && p.In(shopCharacterView(v).paneRect())
+	return shopRegionAt(v, p) == shopRegionPanel
+}
+
+// shopItemRegion is which of the view's four item regions a point is in.
+type shopItemRegion uint8
+
+const (
+	shopRegionNone shopItemRegion = iota
+	shopRegionShelf
+	shopRegionTable
+	shopRegionPack
+	shopRegionPanel
+)
+
+// shopRegionAt names the shelf grid, table, pack or character panel p is in,
+// the four regions the shop view's point handler tests (SHOP-194); the panel
+// is tested first.
+func shopRegionAt(v ShopScreenView, p image.Point) shopItemRegion {
+	l := v.layout()
+	switch {
+	case l.Character && !l.NoWear && p.In(shopCharacterView(v).paneRect()):
+		return shopRegionPanel
+	case p.In(l.Pack):
+		return shopRegionPack
+	case p.In(l.Table):
+		return shopRegionTable
+	case p.In(l.Shelf):
+		return shopRegionShelf
+	}
+	return shopRegionNone
 }
 
 // shopBookCornerHitAt reports whether p is inside rect B's decoded hit

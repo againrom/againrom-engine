@@ -46,6 +46,10 @@ type ShopLayout struct {
 	// BookOffset moves the open book from the table strip's corner.
 	BookOffset image.Point
 
+	// HeldItemRegions makes the held object's cross follow the view's four
+	// regions and the object's stamp, not the character panel alone.
+	HeldItemRegions bool
+
 	// NoWear keeps the panel's doll out of the drags: its items answer a
 	// hover, and no drag takes an item off it or puts one on it.
 	NoWear bool
@@ -67,7 +71,7 @@ var firstShopLayout = ShopLayout{
 	ArrowUp: shopArrowUpRect, ArrowDown: shopArrowDownRect, PackLeft: shopPackLeftRect, PackRight: shopPackRightRect,
 	ShelfPick: shopShelfPickRects, Merchant: shopMerchantRect, Button: shopButtonRects,
 	Room: shopRoomOrigin, Frame: shopFrameOrigin, Message: shopMessageRect,
-	Character: true, Book: true,
+	Character: true, Book: true, HeldItemRegions: true,
 	ShelfCaption: [4]int{62, 63, 64, 65},
 }
 

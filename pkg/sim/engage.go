@@ -732,7 +732,7 @@ func (w *World) candidateCost(mi, ci int, order uint8) int32 {
 	if w.game.orders.standGroundScore {
 		cost += facingArc(m.Facing, w.headingBetween(m, c))
 	}
-	if !w.preferenceWithheld(&m, &c, order) {
+	if !w.preferenceWithheld(&m, order) {
 		// THE SECOND DIFFERENCE: the second scorer's modifiers are coarser — a
 		// doubling and a halving where the first has a half and a quarter.
 		switch {
@@ -764,39 +764,14 @@ const scoreEffectCost = 0x7f
 const scoreMindFloor = 15
 
 // preferenceWithheld reports whether a pair's preference modifiers do not
-// apply. The first game's ordinary scorer tests the candidate's size and Mind
-// and its stand-ground scorer tests nothing (AI-COST-071, AI-REACH-072).
-// The second game's ordinary scorer tests the member; its stand-ground
-// scorer has no gate (R2-ENGINE-503, R2-ENGINE-1111).
-func (w *World) preferenceWithheld(m, c *Entity, order uint8) bool {
-	if order == orderStandGround && w.game.orders.standGroundScore {
+// apply. In both games the ordinary scorer tests the member's size and Mind
+// and the stand-ground scorer tests nothing (AI-1258, R2-ENGINE-503,
+// R2-ENGINE-1111).
+func (w *World) preferenceWithheld(m *Entity, order uint8) bool {
+	if order == orderStandGround {
 		return false
 	}
-	gate := scoreGateBodies[w.game.scoreGate](m, c, order)
-	if gate == nil {
-		return false
-	}
-	return footprintSide(gate.TokenSize) >= 2 || gate.Mind < scoreMindFloor
-}
-
-// scoreGateRule selects the unit a pair's preference modifiers test.
-type scoreGateRule uint8
-
-const (
-	scoreGateCandidate scoreGateRule = iota
-	scoreGateMember
-)
-
-// scoreGateBodies holds the unit each scoreGateRule tests; nil withholds
-// the modifiers.
-var scoreGateBodies = [...]func(m, c *Entity, order uint8) *Entity{
-	scoreGateCandidate: func(_, c *Entity, order uint8) *Entity {
-		if order == orderStandGround {
-			return nil
-		}
-		return c
-	},
-	scoreGateMember: func(m, _ *Entity, _ uint8) *Entity { return m },
+	return footprintSide(m.TokenSize) >= 2 || m.Mind < scoreMindFloor
 }
 
 // cellOf is e's cell. It is one function so that "where is this unit" cannot come
