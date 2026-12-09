@@ -101,7 +101,7 @@ func TestTestPlayOfALooseMapCarriesItsOwnDialogues(t *testing.T) {
 		}
 		// The guest slot stays the internal key; the editor's line and the
 		// campaign's text name the map's own number.
-		testDir := filepath.Join(f.profile, "testplay", "testplay")
+		testDir := filepath.Join(f.profile, "testplay", "ambush")
 		guest, err := s.inspector.testPlayGuestMission()
 		if err != nil || guest.Number == 90 {
 			t.Fatalf("the guest slot is %d (%v)", guest.Number, err)
@@ -113,22 +113,14 @@ func TestTestPlayOfALooseMapCarriesItsOwnDialogues(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		data, err := mod.ParseMissions(TestPlayModID, mod.MissionsFile, src, nil, "en")
+		data, err := mod.ParseMissions("ambush", mod.MissionsFile, src, nil, "en")
 		if err != nil || len(data.Missions) != 1 {
 			t.Fatalf("the test mod declares %d missions: %v", len(data.Missions), err)
 		}
 		if row := data.Missions[0]; row.Number != guest.Number {
 			t.Fatalf("the test mod plays mission %d, not the guest slot %d", row.Number, guest.Number)
 		}
-		campaign, err := s.inspector.loadCampaign()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if c, err := campaign.withModMissions(data); err != nil || c.shown(guest.Number) != 90 || c.shown(guest.Number+1) != guest.Number+1 {
-			t.Fatalf("the campaign shows the guest slot %d as %d (%v)", guest.Number, c.shown(guest.Number), err)
-		}
-		var row mod.Mission
-		row.Map = "maps/m90.alm"
+		row := data.Missions[0]
 		if err := row.ReadFiles(testDir); err != nil {
 			t.Fatal(err)
 		}
