@@ -220,9 +220,15 @@ func (e *MapEditor) objectAreas() []scrollArea {
 	if ok {
 		l = layoutPopup(s, e.font, e.bodyFont())
 	}
+	if ok && e.modWindow && e.modNotesMore > 0 && len(l.Notes) > 0 {
+		out = append(out, scrollArea{Wheel: &e.objectWheel, Over: l.Notes, Step: func(rows int) {
+			e.modNotesTop = max(0, min(e.modNotesTop+rows, e.modNotesMore))
+		}})
+	}
 	if e.graphShown() || ok && s.Canvas != nil {
+		_, mapped := e.modWorldMapField()
 		a := scrollArea{Wheel: &e.objectWheel, Step: func(rows int) {
-			if e.graphShown() {
+			if e.graphShown() || mapped {
 				e.graphPan(image.Pt(0, rows*(fontHeight(e.bodyFont(), 15)+popupRowExtra)))
 			}
 		}}
@@ -234,6 +240,9 @@ func (e *MapEditor) objectAreas() []scrollArea {
 		}
 		if !e.graphShown() {
 			a.Over = []image.Rectangle{a.Bar.Rect}
+			if mapped {
+				a.Over = append(a.Over, l.Canvas)
+			}
 		}
 		out = append(out, a)
 	}

@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"errors"
+	"image"
 	"os"
 	"path"
 	"path/filepath"
@@ -10,9 +11,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
+	"againrom/pkg/pathdialog"
 	"againrom/pkg/ui"
 )
 
@@ -377,5 +380,66 @@ func TestInstallGuardRefusesNewModAndUnpackInsideInstall(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(sub, "snow-field")); !os.IsNotExist(err) {
 		t.Fatalf("refused unpack created %v", err)
+	}
+}
+
+// The Start page's Choose folder button asks the system folder window; the
+// chosen folder becomes the mods folder at once and a later session reads it
+// back from the profile. A remembered folder that is gone falls back to the
+// default and the page says so; a cancel changes nothing.
+func TestStartScreenChooseFolderIsRememberedInTheProfile(t *testing.T) {
+	x, e := noMapEditor(t)
+	def := filepath.Join(t.TempDir(), "default-mods")
+	x.testPlay.ModsFolder = def
+	chosen := filepath.Join(t.TempDir(), "chosen-mods")
+	writeNamedEditorMod(t, chosen, "picked-mod", "")
+	if err := e.Key("package"); err != nil {
+		t.Fatal(err)
+	}
+	var called <-chan pathdialog.Request
+	cancelled := installInspectionDialog(e, t.TempDir(), pathdialog.Result{Cancelled: true})
+	called = cancelled
+	clickChoose := func() {
+		m := &mapProbe{t: t, e: e, now: time.Unix(100, 0)}
+		label := x.inspectionUTF8(x.word("editor.mod.start.choose"))
+		for n := range e.PopupLines() {
+			if b := e.PopupRowButtons(n); len(b) == 1 && b[0] == label {
+				r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: n})
+				if !ok {
+					break
+				}
+				for px := r.Max.X - 3; px > r.Max.X-120; px -= 4 {
+					m.click(image.Pt(px, r.Min.Y+r.Dy()/2))
+					time.Sleep(20 * time.Millisecond)
+					if len(called) > 0 {
+						return
+					}
+				}
+			}
+		}
+		t.Fatal("start page has no Choose folder button")
+	}
+	clickChoose()
+	finishInspectionDialog(t, e, cancelled, pathdialog.ChooseFolder)
+	if x.modsFolder() != def {
+		t.Fatalf("a cancel changed the mods folder to %q", x.modsFolder())
+	}
+	called = installInspectionDialog(e, t.TempDir(), pathdialog.Result{Path: chosen})
+	clickChoose()
+	finishInspectionDialog(t, e, called, pathdialog.ChooseFolder)
+	if !sameSaveName(x.modsFolder(), chosen) || !strings.Contains(strings.Join(e.PopupLines(), "\n"), "picked-mod") {
+		t.Fatalf("mods folder %q, page %q", x.modsFolder(), e.PopupLines())
+	}
+	next := &MapInspector{archives: x.archives}
+	next.SetTestPlay(*x.testPlay)
+	if !sameSaveName(next.modsFolder(), chosen) {
+		t.Fatalf("a new session reads %q, want %q", next.modsFolder(), chosen)
+	}
+	if err := os.RemoveAll(chosen); err != nil {
+		t.Fatal(err)
+	}
+	dir, gone := next.modsFolderChoice()
+	if dir != def || !sameSaveName(gone, chosen) {
+		t.Fatalf("missing folder: dir %q gone %q", dir, gone)
 	}
 }

@@ -64,10 +64,8 @@ func (x *MapInspector) checkModID(id string) error {
 
 // modsFolder is the mods folder the game reads, empty when none is configured.
 func (x *MapInspector) modsFolder() string {
-	if x.testPlay == nil {
-		return ""
-	}
-	return strings.TrimSpace(x.testPlay.ModsFolder)
+	dir, _ := x.modsFolderChoice()
+	return dir
 }
 
 // proposedModFolder is the folder where a new mod is made: <mods folder>/<id>.

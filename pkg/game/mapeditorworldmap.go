@@ -13,12 +13,14 @@ import (
 	"againrom/pkg/ui"
 )
 
-// The World map page's keys: the chosen mission, its passage, and the map,
-// whose value "choose N" chooses mission N and "move N X,Y" moves its point.
+// The World map page's keys: the chosen mission, its passage, the button that
+// takes its point away, and the map, whose value "choose N" chooses mission N,
+// "move N X,Y" gives it a point (a click or a drag) and "clear N" takes it away.
 const (
 	worldMapMissionKey = "mission"
 	worldMapPassageKey = "passage"
 	worldMapKey        = "map"
+	worldMapClearKey   = "clear"
 )
 
 // worldMapPassages are the passage choice's values in order: the game's
@@ -28,6 +30,13 @@ var worldMapPassages = []string{"", mod.PassageMap, mod.PassageBrief, mod.Passag
 // typedPointSize is the click rectangle of a point an edit gives a town or
 // a mission that had none.
 var typedPointSize = image.Pt(40, 30)
+
+// worldMapPointSize is the click rectangle of a point the World map page
+// gives a mission, and worldMapSize the map's picture it stands inside.
+var (
+	worldMapPointSize = image.Pt(20, 20)
+	worldMapSize      = image.Pt(640, 480)
+)
 
 // worldMapArt is the install's world map as the game loads it, read once.
 func (x *MapInspector) worldMapArt() *worldMapAssets {
@@ -104,10 +113,20 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	a := x.worldMapArt()
 	b := worldMapEntryBuilder{assets: a, rows: &flow.missions}
 	pick := ui.InspectionField{Key: worldMapMissionKey, Label: x.word("editor.worldmap.mission"), Meaning: x.word("editor.worldmap.mission.hint"), Value: int64(chosen)}
+	marks := s.worldMapMarks(b, numbers, chosen, titles)
 	for _, n := range numbers {
-		pick.Choices = append(pick.Choices, x.textChoice(int64(n), strings.TrimSpace(fmt.Sprintf("%d %s", n, titles[n]))))
+		label := strings.TrimSpace(fmt.Sprintf("%d %s", n, titles[n]))
+		if slices.ContainsFunc(marks, func(m ui.WorldMapMark) bool { return m.Number == n && !m.Placed }) {
+			label += " (" + x.word("editor.worldmap.choice.none") + ")"
+		}
+		pick.Choices = append(pick.Choices, x.textChoice(int64(n), label))
 	}
 	out := []ui.InspectionField{pick}
+	if x.registryPlaces(chosen) {
+		out = append(out, x.pageLine("fixed", "", fmt.Sprintf(x.word("editor.worldmap.fixed"), chosen)))
+	} else if slices.ContainsFunc(marks, func(m ui.WorldMapMark) bool { return m.Number == chosen && m.Placed }) {
+		out = append(out, ui.InspectionField{Key: worldMapClearKey, Label: x.word("editor.worldmap.clear"), Meaning: x.word("editor.worldmap.clear.hint"), Action: true})
+	}
 	walker := missionWalker(flow.missions, chosen)
 	if walker == mod.PartyMain {
 		walker = x.word("editor.worldmap.party.main")
@@ -128,7 +147,6 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	}
 	out = append(out, x.pageLine("road", "", line))
 	var none []string
-	marks := s.worldMapMarks(b, numbers, chosen, titles)
 	for _, m := range marks {
 		if m.Number > 0 && !m.Placed {
 			none = append(none, strconv.Itoa(m.Number))
@@ -233,8 +251,8 @@ func (s *mapInspectionEdits) worldMapMarks(b worldMapEntryBuilder, numbers []int
 		if x.registryPlaces(n) {
 			k.Fixed, k.Tip = true, fmt.Sprintf(x.word("editor.worldmap.mark.fixed"), n)
 		}
-		if !k.Placed {
-			k.Label = fmt.Sprintf(x.word("editor.worldmap.mark.none"), n)
+		if titles[n] != "" {
+			k.Tip = titles[n] + ". " + k.Tip
 		}
 		out = append(out, k)
 	}
@@ -266,12 +284,20 @@ func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.Inspection
 		if i, err := strconv.Atoi(v); err == nil && i >= 0 && i < len(worldMapPassages) {
 			v = worldMapPassages[i]
 		}
+	case worldMapClearKey:
+		field, v = "map-point", ""
 	case worldMapKey:
 		word, rest, _ := strings.Cut(v, " ")
 		number, at, _ := strings.Cut(strings.TrimSpace(rest), " ")
 		switch word {
 		case "choose":
 			return nil, s.chooseWorldMission(number)
+		case "clear":
+			var err error
+			if n, err = strconv.Atoi(number); err != nil {
+				return nil, fmt.Errorf(x.word("editor.worldmap.err.move"), value)
+			}
+			field, v = "map-point", ""
 		case "move":
 			var err error
 			if n, err = strconv.Atoi(number); err != nil {
@@ -350,15 +376,23 @@ func (s *mapInspectionEdits) setRowPlace(w *editorWorkspaceState, at int, key, v
 		xs, ys, _ := strings.Cut(value, ",")
 		px, errX := strconv.Atoi(strings.TrimSpace(xs))
 		py, errY := strconv.Atoi(strings.TrimSpace(ys))
-		// The world map is 640 by 480 (ComposeWorldMap).
-		if errX != nil || errY != nil || px < 0 || py < 0 || px >= 640 || py >= 480 {
+		if errX != nil || errY != nil {
 			return fmt.Errorf(x.word("editor.worldmap.err.point"), value)
 		}
 		var now town.MapPoint
 		if m.MapPoint != nil {
 			now = *m.MapPoint
 		}
-		moved := now.MovedTo(image.Pt(px, py), typedPointSize)
+		// The point is clamped so its click rectangle lies inside the map's
+		// picture (ComposeWorldMap), which the reader needs.
+		size := worldMapPointSize
+		if _, r, ok := now.Stated(); ok {
+			size = r.Size()
+		}
+		low := size.Div(2)
+		high := worldMapSize.Sub(size).Add(low)
+		at := image.Pt(min(max(px, low.X), max(low.X, high.X)), min(max(py, low.Y), max(low.Y, high.Y)))
+		moved := now.MovedTo(at, size)
 		m.MapPoint = &moved
 		return nil
 	}

@@ -31,6 +31,9 @@ type popupCanvas struct {
 	segments  controlLayout
 	Legend    []canvasMark
 	head      int
+	// Beside stands the canvas in the first of two columns, its view as tall
+	// as the sheet allows, with the rows in the second.
+	Beside bool
 }
 
 func (c *popupCanvas) lineTarget(p image.Point) (controlRow, bool) {

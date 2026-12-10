@@ -46,6 +46,9 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 		d, err := s.createNewMod()
 		return d, true, err
 	}
+	if key == startPathKey {
+		return nil, true, s.inspector.setModsFolder(value)
+	}
 	if key == "closemod" {
 		d, err := s.closeMod(value == "confirmed")
 		return d, true, err

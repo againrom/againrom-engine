@@ -25,10 +25,6 @@ type WorldMapMark struct {
 	Name string
 }
 
-// worldMapAside is the room between the map and the column of the marks
-// without a point.
-const worldMapAside = 12
-
 // modWorldMapField is the shown page's field with a world map; false for
 // none.
 func (e *MapEditor) modWorldMapField() (InspectionField, bool) {
@@ -40,8 +36,9 @@ func (e *MapEditor) modWorldMapField() (InspectionField, bool) {
 	return InspectionField{}, false
 }
 
-// modWorldMap is m as a canvas and its drop rule: each mark a box centred on
-// its point, or stacked right of the map, carried onto the map's ground.
+// modWorldMap is m as a canvas and its drop rule: each placed mark a dot and
+// a label on a dark plate beside it, inside the map, carried onto the map's
+// ground. A mark without a point has a box that holds nothing.
 func (e *MapEditor) modWorldMap(m *InspectionWorldMap) (*popupCanvas, []popupDrop) {
 	size := image.Pt(640, 480)
 	if m.Picture != nil {
@@ -49,12 +46,17 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap) (*popupCanvas, []popupDro
 	}
 	body := e.bodyFont()
 	line := fontHeight(body, 15)
-	c := &popupCanvas{Picture: m.Picture}
-	aside, y, widest := size.X+worldMapAside, 0, 0
-	// The chosen mark keeps its point; every other mark that would lie on a
-	// mark already placed steps down until it lies on none, so each can be
-	// read and pressed.
+	c := &popupCanvas{Picture: m.Picture, At: e.graphAt, Beside: true}
+	// Every placed point holds a dot no label covers. The chosen mark's label
+	// is set first; each other label stands on the first side of its dot
+	// (right, left, above, below) that lies on no dot or label, else steps down
+	// from its right side until it does, so each can be read and pressed.
 	var taken []image.Rectangle
+	for _, k := range m.Marks {
+		if k.Placed {
+			taken = append(taken, worldMapDot(k.At).Inset(-1))
+		}
+	}
 	order := make([]int, 0, len(m.Marks))
 	for i, k := range m.Marks {
 		if k.Chosen {
@@ -78,7 +80,7 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap) (*popupCanvas, []popupDro
 		if body != nil {
 			w = body.Advance(label)
 		}
-		w, h := w+2*canvasBoxPad, line+2*canvasBoxPad
+		w, h := min(w+2*canvasBoxPad, size.X), line+2*canvasBoxPad
 		b := canvasBox{Lines: []string{label}, Tip: e.editorHostText(k.Tip), Fixed: k.Fixed, Inert: k.Number == 0}
 		if b.Inert {
 			b.Fill, b.Edge = editorPanel, editorGold
@@ -87,22 +89,69 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap) (*popupCanvas, []popupDro
 			b.Band = editorWarning
 		}
 		if k.Placed {
-			// A long mark keeps inside the map's edge; its point stays under it.
-			left, top := max(0, min(k.At.X-w/2, size.X-w)), max(0, min(k.At.Y-h/2, size.Y-h))
-			b.Area = image.Rect(left, top, left+w, top+h)
-			if !k.Chosen {
-				b.Area = worldMapClear(b.Area, taken, size.Y)
-			}
+			b.Area = worldMapLabel(k.At, image.Pt(w, h), size, taken)
 			taken = append(taken, b.Area)
+			c.Areas = append(c.Areas, canvasArea{Area: b.Area, Fill: editorPanel, Edge: editorPanel})
 		} else {
-			b.Area = image.Rect(aside, y, aside+w, y+h)
-			y, widest = y+h+2, max(widest, w)
+			b.Inert, b.Empty = true, true
 		}
 		c.Boxes[i] = b
 	}
-	c.Sheet = image.Pt(aside+widest, max(size.Y, y))
+	// The dots follow the labels, so no label hides one; they take no press.
+	for _, k := range m.Marks {
+		if !k.Placed {
+			continue
+		}
+		fill := editorGold
+		if k.Chosen {
+			fill = editorWarning
+		}
+		c.Boxes = append(c.Boxes, canvasBox{Area: worldMapDot(k.At), Inert: true, Fill: fill, Edge: editorPanel})
+	}
+	c.Sheet = size
 	c.Height = c.Sheet.Y
 	return c, []popupDrop{{From: popupCanvasBox, To: popupCanvasGround, Word: "move"}}
+}
+
+// worldMapDotSize is the side of the dot that shows a mark's point.
+const worldMapDotSize = 7
+
+// worldMapDot is the dot on point at.
+func worldMapDot(at image.Point) image.Rectangle {
+	return image.Rect(at.X-worldMapDotSize/2, at.Y-worldMapDotSize/2, at.X+worldMapDotSize/2+1, at.Y+worldMapDotSize/2+1)
+}
+
+// worldMapLabel is the place of a label of size beside point at in a map of
+// size bounds: the first of its right, left, above and below that keeps
+// inside the map and lies on none of taken; else its lower side moved down
+// (worldMapClear).
+func worldMapLabel(at, size, bounds image.Point, taken []image.Rectangle) image.Rectangle {
+	gap := worldMapDotSize/2 + 3
+	near := func(r image.Rectangle) image.Rectangle {
+		left, top := max(0, min(r.Min.X, bounds.X-size.X)), max(0, min(r.Min.Y, bounds.Y-size.Y))
+		return image.Rect(left, top, left+size.X, top+size.Y)
+	}
+	sides := []image.Rectangle{
+		image.Rectangle{Min: image.Pt(at.X+gap, at.Y-size.Y/2)},
+		image.Rectangle{Min: image.Pt(at.X-gap-size.X, at.Y-size.Y/2)},
+		image.Rectangle{Min: image.Pt(at.X-size.X/2, at.Y-gap-size.Y)},
+		image.Rectangle{Min: image.Pt(at.X-size.X/2, at.Y+gap)},
+	}
+	free := func(r image.Rectangle) bool {
+		for _, t := range taken {
+			if !r.Intersect(t).Empty() {
+				return false
+			}
+		}
+		return true
+	}
+	for _, s := range sides {
+		// A side the edge pushes back over the dot is no side.
+		if r := near(image.Rectangle{Min: s.Min, Max: s.Min.Add(size)}); free(r) {
+			return r
+		}
+	}
+	return worldMapClear(near(image.Rectangle{Min: sides[3].Min, Max: sides[3].Min.Add(size)}), taken, bounds.Y)
 }
 
 // worldMapClear is r moved down, a mark's height and a pixel at a time, until
@@ -124,6 +173,36 @@ func worldMapClear(r image.Rectangle, taken []image.Rectangle, bottom int) image
 		}
 	}
 	return r
+}
+
+// worldMapClick is a press on the map's ground at p in layout l: on another
+// mission's dot it chooses that mission; elsewhere on the picture it sends
+// field f the move of the chosen mission's point there. A chosen mission the
+// install's map places, or none, takes no point.
+func (e *MapEditor) worldMapClick(l popupLayout, f InspectionField, p image.Point) {
+	picture := image.Rect(0, 0, 640, 480)
+	if f.WorldMap.Picture != nil {
+		picture = f.WorldMap.Picture.Bounds()
+	}
+	at := p.Sub(l.Canvas.Min.Sub(l.CanvasAt))
+	cell := image.Rectangle{Min: at, Max: at.Add(image.Pt(1, 1))}
+	if l.Canvas.Intersect(image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}).Empty() || picture.Intersect(cell).Empty() {
+		return
+	}
+	chosen := WorldMapMark{}
+	for _, k := range f.WorldMap.Marks {
+		switch {
+		case k.Number == 0:
+		case k.Chosen:
+			chosen = k
+		case k.Placed && !worldMapDot(k.At).Inset(-2).Intersect(cell).Empty():
+			_ = e.modAction(f.Key, fmt.Sprintf("choose %d", k.Number))
+			return
+		}
+	}
+	if chosen.Number > 0 && !chosen.Fixed {
+		_ = e.modAction(f.Key, fmt.Sprintf("move %d %d,%d", chosen.Number, at.X, at.Y))
+	}
 }
 
 // worldMapDrop sends field f the move of carry c's mark to the map point

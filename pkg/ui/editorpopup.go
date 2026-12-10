@@ -1391,6 +1391,10 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 	if !s.Place.Bounds.Empty() {
 		w = min(w, s.Place.Bounds.Dx())
 	}
+	if c := s.Canvas; c != nil && c.Beside {
+		// The first column holds the sheet at its own size and a scroll bar.
+		s.Body.FirstColumn = min(80, (c.Sheet.X+widgetSpriteSize+2+popupPad)*100/max(1, w-2*popupPad)+1)
+	}
 	flow := popupFlowOf(s, title, body, w, pitch)
 	titleH += flow.tabLines * pitch
 	s.Body.Rows = wholeRows(s, flow, body, w, pitch, titleH)
@@ -1461,8 +1465,18 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 	s.Grid = fitGrid(s, w, h, sizedH, sized)
 	h += s.Grid.height()
 	legend, head := s.Canvas.legendPlaces(body, w-2*popupPad)
-	s.Canvas = fitCanvas(s, h, head, sizedH, sized)
-	h += s.Canvas.height()
+	if beside := s.Canvas != nil && s.Canvas.Beside; beside {
+		// The canvas stands in the first column, so it takes the rows' height
+		// when it is the taller, not a height below them.
+		others := h - rowsH
+		s.Canvas = fitCanvas(s, others, head, sizedH, sized)
+		rowsH = max(rowsH, s.Canvas.height())
+		barH = rowsH
+		h = others + rowsH
+	} else {
+		s.Canvas = fitCanvas(s, h, head, sizedH, sized)
+		h += s.Canvas.height()
+	}
 	if sized {
 		h = max(h, sizedH)
 	}
@@ -1800,7 +1814,10 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 		}
 		y = top + g.height()
 	}
-	if c := s.Canvas; c != nil {
+	if c := s.Canvas; c != nil && c.Beside {
+		share := (contentRight - r.Min.X - popupPad) * s.Body.FirstColumn / 100
+		l.placeCanvas(c, image.Rect(r.Min.X, r.Min.Y, r.Min.X+popupPad+share, r.Max.Y), contentY, legend)
+	} else if c != nil {
 		y = l.placeCanvas(c, r, y, legend)
 	}
 	if s.List.Picker != nil {

@@ -314,7 +314,8 @@ func (x *MapInspector) modNotEnabled(m *editorMod) bool {
 // its override lines, or the refusal as the one line.
 func (x *MapInspector) modFileOverrides(m *editorMod, view draftView) []string {
 	h := x.testPlay
-	if h == nil || h.EnabledMods == nil || strings.TrimSpace(h.ModsFolder) == "" || x.archives == nil || x.archives.Containers == nil {
+	modsDir := x.modsFolder()
+	if h == nil || h.EnabledMods == nil || modsDir == "" || x.archives == nil || x.archives.Containers == nil {
 		return nil
 	}
 	var entries []mod.Entry
@@ -323,7 +324,7 @@ func (x *MapInspector) modFileOverrides(m *editorMod, view draftView) []string {
 			entries = append(entries, mod.Load(m.dir))
 			continue
 		}
-		e, err := mod.Resolve(strings.TrimSpace(h.ModsFolder), []string{id})
+		e, err := mod.Resolve(modsDir, []string{id})
 		if err != nil {
 			return []string{err.Error()}
 		}

@@ -13,6 +13,9 @@ import (
 	"againrom/pkg/ui"
 )
 
+// startPathKey is the Start page's mods folder field.
+const startPathKey = "start.path"
+
 // startScreenFields builds W's start screen when no mod is open, through the
 // same field builder every mod page uses: New mod (ID, title, target path,
 // Create button) on the left, and the mods in the resolved mods folder
@@ -55,15 +58,27 @@ func (s *mapInspectionEdits) startScreenFields() []ui.InspectionField {
 	out := append([]ui.InspectionField{idField, titleField}, pathLines...)
 	out = append(out, createBtn)
 
+	// The mods folder is chosen in the system folder window, or typed where
+	// the host has none; either is remembered in the profile.
+	out = append(out,
+		ui.InspectionField{
+			Key: startPathKey, Group: modsGroup, Column: 1, Text: true,
+			Label: x.word("editor.mod.start.modsfolder"), Path: mods, TextValue: mods,
+		},
+		ui.InspectionField{
+			Key: startPathKey + ".pick", Label: x.word("editor.mod.start.choose"), Action: true,
+			Of: startPathKey, Column: 1, Group: modsGroup, Meaning: x.word("editor.mod.start.choose.help"),
+		})
+	if _, gone := x.modsFolderChoice(); gone != "" {
+		line := x.pageLine("start.gone", modsGroup, fmt.Sprintf(x.word("editor.mod.start.gone"), gone))
+		line.Column = 1
+		out = append(out, line)
+	}
 	if mods == "" {
 		line := x.pageLine("start.nomods", modsGroup, fmt.Sprintf(x.word("editor.mod.start.nofolder"), launch.EditorModsDir.Flag))
 		line.Column = 1
 		return append(out, line)
 	}
-	out = append(out, ui.InspectionField{
-		Key: "start.path", Group: modsGroup, Column: 1, ReadOnly: true, Text: true,
-		Label: x.word("editor.mod.start.modsfolder"), Path: mods, TextValue: mods,
-	})
 	entries, err := mod.Scan(mods)
 	if err != nil {
 		line := x.pageLine("start.err", modsGroup, err.Error())

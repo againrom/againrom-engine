@@ -24,6 +24,8 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] The mod window's World map page shows the whole map: choose a mission and click the map to place its point, Clear takes it away, number labels stand beside their points without overlapping; the notes under every page take at most four lines and show a repeated warning once with its count.
+- [BASE] The mod window's Start page has a Choose folder button that picks the mods folder and remembers it between runs; typing the path still works.
 - [BASE] The mod window keeps one size on every page; add buttons are plain labelled buttons; the chosen row is marked and a new row is chosen and shown; long lists scroll apart from the inspector; empty lists say so; a refused field shows in the window.
 - [BASE] The mod window's status, warnings and refusals read as sentences in the window's language and name the mission; a warning leaves when its cause is gone.
 - [BASE] The mod window's Start, Graph and World map pages: Close mod asks about unsaved changes, the mods path follows the typed id, the graph names towns and visitors, the world map marks the chosen mission.

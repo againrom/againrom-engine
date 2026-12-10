@@ -82,6 +82,8 @@ type editorChrome struct {
 	buttonPress            buttonPress
 	scroll                 editorScroll
 	objectTop              int
+	modNotesTop            int         // the first of the window's notes lines shown
+	modNotesMore           int         // the notes lines past the shown ones; 0 when all show
 	graphAt, graphFrom     image.Point // the graph sheet's point W shows, and where a drag last held it
 	canvasMoved            bool        // the graph canvas moved since the chrome was last composed
 	chromeObj              chromeObject

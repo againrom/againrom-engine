@@ -66,6 +66,8 @@ func (e *MapEditor) modButtonIndex(action string) int {
 // wraps to the width, a long list scrolls inside its column, and the editor's
 // own room limits both.
 const (
+	// modNotesShown is the most lines the window's notes take.
+	modNotesShown   = 4
 	modWindowWidth  = 1500
 	modWindowHeight = 800
 	// modWindowFallback is the width of a room too small for the whole window.
@@ -417,11 +419,12 @@ func (e *MapEditor) modButton(n int) error {
 // button key; the Publish folder field itself asks none: its row's Choose
 // button does.
 var modPathRows = map[string]func(*MapEditor) pathQuestion{
-	"folder":             func(e *MapEditor) pathQuestion { return e.modOpenQuestion("folder") },
-	"open":               func(e *MapEditor) pathQuestion { return e.modOpenQuestion("folder") },
-	"addmaps":            (*MapEditor).mapsFolderQuestion,
-	"folder" + modChoose: func(e *MapEditor) pathQuestion { return e.modFolderQuestion("folder") },
-	"output" + modChoose: func(e *MapEditor) pathQuestion { return e.modFolderQuestion("output") },
+	"folder":                 func(e *MapEditor) pathQuestion { return e.modOpenQuestion("folder") },
+	"open":                   func(e *MapEditor) pathQuestion { return e.modOpenQuestion("folder") },
+	"addmaps":                (*MapEditor).mapsFolderQuestion,
+	"folder" + modChoose:     func(e *MapEditor) pathQuestion { return e.modFolderQuestion("folder") },
+	"output" + modChoose:     func(e *MapEditor) pathQuestion { return e.modFolderQuestion("output") },
+	"start.path" + modChoose: func(e *MapEditor) pathQuestion { return e.modFolderQuestion("start.path") },
 }
 
 // modChoose ends the key of a folder row's Choose button.
@@ -818,6 +821,14 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			}
 		}
 	}
+	if s.Canvas != nil && s.Canvas.Beside {
+		// The map stands at full size in the first column, the page's rows in
+		// the second.
+		for k := range s.Rows {
+			s.Rows[k].Column = 1
+		}
+		s.Columns = 2
+	}
 	for _, f := range o.fields {
 		if f.Key != "source" || e.modPage != modPageFields {
 			continue
@@ -902,8 +913,22 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			s.Notes = append(s.Notes, e.modLines(e.editorHostText(issue), s.Width-20)...)
 		}
 		if e.modConfirm == "" {
+			// A warning that repeats is shown once, with its count.
+			counts := map[ModStatusLine]int{}
 			for _, warn := range status.Warnings {
-				line := e.editorHostText(warn.Text)
+				counts[warn]++
+			}
+			seen := map[ModStatusLine]bool{}
+			for _, warn := range status.Warnings {
+				if seen[warn] {
+					continue
+				}
+				seen[warn] = true
+				text := warn.Text
+				if n := counts[warn]; n > 1 {
+					text += fmt.Sprintf(" x%d", n)
+				}
+				line := e.editorHostText(text)
 				page, ok := modPageNamed(warn.Page)
 				if ok {
 					line = "> " + line
@@ -916,6 +941,23 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 				}
 			}
 		}
+	}
+	e.modNotesMore = 0
+	if len(s.Notes) > modNotesShown {
+		// The notes keep to modNotesShown lines on every page: the last says
+		// which lines show, and the wheel over them scrolls the rest.
+		total, room := len(s.Notes), modNotesShown-1
+		e.modNotesMore = total - room
+		e.modNotesTop = max(0, min(e.modNotesTop, e.modNotesMore))
+		links := map[int]int{}
+		for at, page := range e.modStatusLinks {
+			if at >= e.modNotesTop && at < e.modNotesTop+room {
+				links[at-e.modNotesTop] = page
+			}
+		}
+		e.modStatusLinks = links
+		s.Notes = append(slices.Clone(s.Notes[e.modNotesTop:e.modNotesTop+room]),
+			fmt.Sprintf(e.plainWord("editor.mod.notes.more"), e.modNotesTop+1, e.modNotesTop+room, total))
 	}
 	s.MaxRows = max(3, (size.Y-fontHeight(e.font, 15)-len(s.Notes)*(fontHeight(e.bodyFont(), 15)+popupRowExtra)-60)/(fontHeight(e.bodyFont(), 15)+popupRowExtra))
 	// The layout pass takes rows away until a wrapped button row fits the
@@ -1247,8 +1289,10 @@ func (e *MapEditor) modPress(p image.Point) bool {
 		if e.modPage == modPageGraph {
 			e.graphPress(part, n, p)
 		}
-		if _, ok := e.modWorldMapField(); ok && part == popupCanvasBox {
+		if f, ok := e.modWorldMapField(); ok && part == popupCanvasBox {
 			e.modCarryClick(s, part, n)
+		} else if ok {
+			e.worldMapClick(l, f, p)
 		}
 		return true
 	}
