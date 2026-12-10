@@ -200,7 +200,7 @@ func TestMapReportWarnsOfAUnitTheMissionWillNotPlace(t *testing.T) {
 
 func TestMapRuleTableIsDataWithAKindPerRow(t *testing.T) {
 	errs := []string{"terrain-planes", "texts-folder", "map-decode", "mission-build", "record-outside", "script-reference", "owner-slot", "item-code", "structure-kind", "global-undeclared"}
-	warnings := []string{"extended-name", "unit-terrain", "unit-owner", "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "victory", "stock-link", "mod-message-text", "message-overlap"}
+	warnings := []string{"extended-name", "unit-terrain", "unit-owner", "registry-enemy", "structure-overlap", "structure-border", "sack-duplicate", "drop-cell", "victory", "stock-link", "mod-message-text", "message-overlap"}
 	var gotErrs, gotWarnings []string
 	seen := map[string]bool{}
 	for _, r := range mapRules {

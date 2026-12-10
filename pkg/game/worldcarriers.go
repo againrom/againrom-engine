@@ -218,6 +218,8 @@ type carrierTown struct {
 	table *mapload.Table
 	// won is the mod mission whose map the won mission of townWin played.
 	won *mod.Mission
+	// roster is the person roster of the won mission of townWin.
+	roster map[sim.EntityID]mapload.PartyMember
 }
 
 // carrierLoad is what a LOAD transform reads: the loaded World, its map and
@@ -310,6 +312,14 @@ func worldCarrierSet() []worldCarrier {
 				townGuestReturn: restoreModReports,
 				townWinRefused:  restoreModReports,
 				townWin:         carryModReport}},
+		{home: "World registry characters a won mod map placed and the win finds not alive, dead in the registry (DIV-6143)",
+			town: map[carrierTownPoint]func(carrierTown) error{
+				townCapture:     func(c carrierTown) error { c.s.dead = slices.Clone(c.t.dead); return nil },
+				townRestore:     restoreRegistryDead,
+				townMarked:      restoreRegistryDead,
+				townGuestReturn: restoreRegistryDead,
+				townWinRefused:  restoreRegistryDead,
+				townWin:         carryRegistryDead}},
 		{home: "World purse of the local Player, unless the loaded record binds the Player purses",
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatTownPurse, lineSeat: seatTownPurse}},
 		{home: "World saved Diaries, by owner (sim.CompareSavedDiaryOwners)",

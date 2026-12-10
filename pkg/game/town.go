@@ -87,6 +87,9 @@ type Town struct {
 	// reports is the campaign's reports of won mod missions
 	// (modReportStore); nil at a new campaign.
 	reports modReportStore
+	// dead are the registry keys of the characters dead in the registry
+	// (carryRegistryDead), sorted; nil at a new campaign.
+	dead []string
 	// talk is the one town talk cursor of both games: the page cursor of the
 	// open conversation, whose part is the last attempted, including a failed
 	// lookup. It lives here, not on a town screen, because the second game

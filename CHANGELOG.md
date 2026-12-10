@@ -50,6 +50,7 @@ modder or developer can notice gets no entry.
 - [BASE] The mod window's Terrain page gives a mod water ground its shore and its joint with other water (water and water_strips), as the file and the game accept them.
 - [BASE] The forest brush plants no trees on a mod's water ground and plants on every mod land ground.
 - [BASE] Mod water now draws as water in the game and the editor instead of dirt, and the editor's mod check refuses the same mods the game refuses at launch.
+- [BASE] A companion a mod map places under a computer owner fights as that owner's unit, from his record once met; killed in a won mission he is dead and no town grants him again; the map checks note such a placement.
 
 ### For developers
 

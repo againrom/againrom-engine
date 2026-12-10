@@ -29,6 +29,8 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/game.restoreModGlobals":                                      {worldCarrierSet},
 	"againrom/pkg/game.carryModReport":                                         {worldCarrierSet},
 	"againrom/pkg/game.restoreModReports":                                      {worldCarrierSet},
+	"againrom/pkg/game.carryRegistryDead":                                      {worldCarrierSet},
+	"againrom/pkg/game.restoreRegistryDead":                                    {worldCarrierSet},
 	"againrom/pkg/game.applyOriginalDiaries":                                   {worldCarrierSet},
 	"againrom/pkg/game.importSavedDiaries":                                     {worldCarrierSet},
 	"againrom/pkg/game.seatTownDiaries":                                        {worldCarrierSet},

@@ -214,6 +214,62 @@ func (t *Town) takeMapJoined(roster map[sim.EntityID]mapload.PartyMember, carrie
 	}
 }
 
+// carryRegistryDead is the registry's death on a won mod map: a companion
+// its roster placed, under any owner, whom the win finds not alive fell. His
+// waiting record ends and his key counts dead (registryDead), so no town
+// grants him again. A survivor keeps his record as it stood: what he lost or
+// took on the map is not written back (CarryRosterIDs carries only one
+// handed to the party).
+func carryRegistryDead(c carrierTown) error {
+	if c.t == nil || c.w == nil {
+		return nil
+	}
+	for id, p := range c.roster {
+		npc := p.CompanionID()
+		if npc == 0 || c.w.EntityAlive(id) {
+			continue
+		}
+		key := companionKey(npc)
+		c.t.takeWaiting(key)
+		if i, found := slices.BinarySearch(c.t.dead, key); !found {
+			c.t.dead = slices.Insert(c.t.dead, i, key)
+		}
+	}
+	return nil
+}
+
+// restoreRegistryDead puts a Snapshot's registry dead on the town.
+func restoreRegistryDead(c carrierTown) error {
+	c.t.dead = slices.Clone(c.s.dead)
+	return nil
+}
+
+// maxRegistryDead bounds the registry dead a save may hold.
+const maxRegistryDead = 1024
+
+// markedDead is the registry dead a mod mark holds: at most maxRegistryDead
+// keys, each non-empty, strictly ascending.
+func markedDead(keys []string) ([]string, error) {
+	if len(keys) > maxRegistryDead {
+		return nil, fmt.Errorf("the mod mark holds %d registry dead, more than %d", len(keys), maxRegistryDead)
+	}
+	for i, k := range keys {
+		if k == "" || i > 0 && keys[i-1] >= k {
+			return nil, fmt.Errorf("the mod mark's registry dead %q is empty or out of order", k)
+		}
+	}
+	return slices.Clone(keys), nil
+}
+
+// registryDead reports that key counts dead in the registry.
+func (t *Town) registryDead(key string) bool {
+	if t == nil {
+		return false
+	}
+	_, found := slices.BinarySearch(t.dead, key)
+	return found
+}
+
 // waitingCompanions are the companion records won and waiting to join, for
 // a mission start: a map that hands one of them over mints him from it.
 func (t *Town) waitingCompanions() []mapload.PartyMember { return t.guestMission().waiting() }

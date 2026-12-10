@@ -129,6 +129,10 @@ var mapRules = []mapRule{
 		Authority: "AI-476, ALM-OWN-039; mapload.WithdrawBorderPlacements",
 		Meaning:   "a unit names an owner slot the roster does not hold: the mission does not place it",
 		run:       (*mapCheck).unitOwner},
+	{ID: "registry-enemy", Error: false,
+		Authority: "DIV-6143; mapload.RegistryNPC, mapload.WithdrawPartyPlacements",
+		Meaning:   "a companion stands under a computer owner and no trigger hands him over: he fights as that owner's unit, and a party that holds him keeps him and this placement stays out",
+		run:       (*mapCheck).registryEnemy},
 	{ID: "structure-overlap", Error: false,
 		Authority: "mapload.StructureCensus; terrain.StructurePlacements",
 		Meaning:   "a structure's footprint takes cells an earlier structure took",
@@ -558,6 +562,24 @@ func (c *mapCheck) unitOwner() []mapHit {
 		if err := rosterSlotError(c.m, u.Owner); err != nil {
 			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: c.say("editor.check.owner.unit", c.x.inLanguage(err).Error(), strings.ReplaceAll(c.tail("unit-owner", "editor.check.note.unitowner.default"), "{unit}", fmt.Sprint(u.UnitID)))})
 		}
+	}
+	return out
+}
+
+// registryEnemy notes each companion placement under a computer owner the
+// map does not hand to the player: the game places him as that owner's unit.
+func (c *mapCheck) registryEnemy() []mapHit {
+	if c.x == nil || c.x.table == nil {
+		return nil
+	}
+	handed := mapHandoversAt(c.m, c.x.table, sourceMission(c.source))
+	var out []mapHit
+	for i, u := range c.m.Units {
+		npc, ok := mapload.RegistryNPC(u, c.x.table)
+		if !ok || u.Owner == sim.SelfSlot || rosterSlotError(c.m, u.Owner) != nil || slices.Contains(handed, npc) {
+			continue
+		}
+		out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: c.say("editor.check.registryenemy", npc, u.Owner)})
 	}
 	return out
 }

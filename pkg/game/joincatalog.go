@@ -162,7 +162,7 @@ func (s *CampaignSession) joinMember(in townInstall, row base.PartyIdentity) boo
 			return false
 		}
 	}
-	if len(s.Carried) == 0 {
+	if len(s.Carried) == 0 || s.Town.registryDead(companionKey(row.Identity)) {
 		return false
 	}
 	// One person per key: a companion the registry holds joins as his record.

@@ -260,6 +260,7 @@ var editRows = map[alm.Format]*editRow{
 			"structure-kind": true, "global-undeclared": true, "unit-terrain": true, "unit-owner": true,
 			"structure-overlap": true, "structure-border": true, ui.RuleVictory: true, "stock-link": true,
 			ruleExtendedName: true, "sack-duplicate": true, ui.RuleDropCell: true, "mod-message-text": true,
+			"registry-enemy": true,
 		},
 		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {matchingRecord, definitionUnit}, ui.KindStructure: {matchingRecord, rosterStructure}},
 		unitRefusals:     map[mapload.UnitKind]string{mapload.UnitPerson: "editor.map.secondnewperson"},

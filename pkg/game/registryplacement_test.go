@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/internal/synth"
@@ -16,9 +17,10 @@ import (
 	"againrom/pkg/vfs"
 )
 
-// placingMap is a map that places companion npc as unit 31 under slot 4 and
-// hands him to nobody; its one trigger sets register 5 to 7 once unit 31
-// carries the quest document (check 17 on his unit number).
+// placingMap is a map that places companion npc as unit 31 under slot 4,
+// which is at war with the player's slot 1 both ways, and hands him to
+// nobody; its one trigger sets register 5 to 7 once unit 31 carries the
+// quest document (check 17 on his unit number).
 func placingMap(npc uint16) []byte {
 	actions := []scriptNode{
 		{label: "Drop location", opcode: dropActionOpcode, id: 99, values: []uint32{16, 16}, tags: []uint32{5, 6}},
@@ -35,7 +37,8 @@ func placingMap(npc uint16) []byte {
 	binary.LittleEndian.PutUint32(mark[0x84:], 1)
 	b = append(b, mark...)
 	return synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Type7Payload: b,
-		Units: []synth.ALMUnit{{X: 0x0A80, Y: 0x0A80, ClassID: 7, ClassSubID: npc, Flags: 1, UnitID: 31, Owner: 4}}})
+		Units:   []synth.ALMUnit{{X: 0x0A80, Y: 0x0A80, ClassID: 7, ClassSubID: npc, Flags: 1, UnitID: 31, Owner: 4}},
+		Players: []synth.ALMPlayer{{Relation: [16]uint16{3: 1}}, {Control: 1}, {Control: 1}, {Control: 1, Relation: [16]uint16{0: 1}}}})
 }
 
 // placedCompanion is the entity of the map's placement of companion npc in
@@ -65,34 +68,45 @@ func tickMission(f *FrontEnd, n int) {
 	}
 }
 
-// A companion played in a mod mission before a later map places him enters
-// that map as his record holds him: the quest document he picked up, the
-// spell and the experience his record gained; the map's trigger on his unit
-// number fires on him, and the speakers find him by that number and as
-// companion 22. Never met, he enters with the map's values and the trigger
-// does not fire.
+// A companion played in a mod mission before a mod's later map places him
+// under a computer owner at war with the player enters that map as his
+// record holds him: the quest document he picked up, the spell and the
+// experience his record gained, as that owner's unit; the map's trigger on
+// his unit number fires on him, and the speakers find him by that number and
+// as companion 22, also after a mission SAVE and LOAD. Never met, he enters
+// with the map's values and the trigger does not fire. The mod's checks note
+// the placement. Killed and the mission won, he is dead in the registry: his
+// record ends and the town of chapter 30 does not grant him, also after a
+// town SAVE and LOAD; alive, he joins there as his record stood before.
 func TestAMetCompanionPlacedOnAMapEntersFromHisRecord(t *testing.T) {
 	const spell = 1 << 3
-	for _, met := range []bool{true, false} {
-		name := "met"
-		if !met {
-			name = "never met"
-		}
-		t.Run(name, func(t *testing.T) {
-			d := mod.MissionData{}
-			if met {
-				d = campaignFlowRows(t, campaignFlowRow(10, "guest = 22\nchapter = 30"))
+	for _, c := range []struct {
+		name        string
+		met, killed bool
+	}{{"met", true, false}, {"met and killed", true, true}, {"never met and killed", false, true}} {
+		t.Run(c.name, func(t *testing.T) {
+			rows := campaignFlowRow(20, `map = "enemy.alm"`)
+			if c.met {
+				rows = campaignFlowRow(10, "guest = 22\nchapter = 30") + rows
+			}
+			d := campaignFlowRows(t, rows)
+			for i := range d.Missions {
+				if d.Missions[i].Number == 20 {
+					d.Missions[i].MapBytes = placingMap(22)
+				}
 			}
 			f := campaignFlowFront(t, d)
-			address, _ := MissionMap(20)
-			f.Archives.Containers.Overlay(address, func() ([]byte, error) { return placingMap(22), nil })
+			notes, err := f.checkModMaps(d)
+			if err != nil || !slices.ContainsFunc(notes, func(s string) bool { return strings.Contains(s, "companion 22 stands under computer owner 4") }) {
+				t.Fatalf("the mod's checks note %q (%v), want companion 22 under computer owner 4", notes, err)
+			}
 			openMissionFlow(t, f, 10)
-			if met && !f.live.world.CheatAddItem(f.live.mission.ids[0], sim.StackItem(sim.PlainItem(uint16(data.QuestDocumentCode)), 1)) {
+			if c.met && !f.live.world.CheatAddItem(f.live.mission.ids[0], sim.StackItem(sim.PlainItem(uint16(data.QuestDocumentCode)), 1)) {
 				t.Fatal("the companion's loot was refused")
 			}
 			winMissionFlow(t, f, 20)
 			var xp int32
-			if met {
+			if c.met {
 				record := f.Town.guest.member
 				if record == nil || record.Carry == nil {
 					t.Fatal("mission 10 left no record of companion 22")
@@ -102,29 +116,74 @@ func TestAMetCompanionPlacedOnAMapEntersFromHisRecord(t *testing.T) {
 				xp = record.Carry.SkillXP[1]
 			}
 			openMissionFlow(t, f, 20)
-			placed, ok := placedCompanion(f, 22)
-			if !ok {
-				t.Fatal("map 20 placed no companion 22")
+			enemy := func(f *FrontEnd, name string) sim.EntityID {
+				t.Helper()
+				placed, ok := placedCompanion(f, 22)
+				if !ok {
+					t.Fatalf("%s: map 20 placed no companion 22", name)
+				}
+				e, _ := f.live.world.Entity(placed)
+				if got := carriesQuestDocument(f.live.world, placed); got != c.met {
+					t.Fatalf("%s: the placement carries the quest document %t, want %t", name, got, c.met)
+				}
+				if c.met && (e.KnownSpells&spell == 0 || e.SkillXP[1] != xp) {
+					t.Fatalf("%s: the placement knows spells %#x with experience %d, want the record's spell and %d", name, e.KnownSpells, e.SkillXP[1], xp)
+				}
+				if e.MapUnitID != 31 || e.Owner != 4 || !f.live.world.Relations().Hostile(4, sim.SelfSlot) {
+					t.Fatalf("%s: the placement is unit %d under slot %d, want the map's unit 31 under slot 4 at war with the player", name, e.MapUnitID, e.Owner)
+				}
+				if id, ok := f.live.unitEntity(31); !ok || id != placed {
+					t.Fatalf("%s: the speakers find unit 31 at %d %t, want %d", name, id, ok, placed)
+				}
+				if !slices.ContainsFunc(f.live.speakerActors, func(a speakerActor) bool { return a.id == placed && a.npc == 22 }) {
+					t.Fatalf("%s: the speakers do not hold the placement as companion 22", name)
+				}
+				return placed
 			}
-			e, _ := f.live.world.Entity(placed)
-			if got := carriesQuestDocument(f.live.world, placed); got != met {
-				t.Fatalf("the placement carries the quest document %t, want %t", got, met)
+			enemy(f, "played")
+			g := campaignFlowFront(t, d)
+			open, town, err := g.RestoreOriginal(guestMissionSave(t, f))
+			if err != nil || town {
+				t.Fatalf("LOAD inside mission 20: %t %v", town, err)
 			}
-			if met && (e.KnownSpells&spell == 0 || e.SkillXP[1] != xp) {
-				t.Fatalf("the placement knows spells %#x with experience %d, want the record's spell and %d", e.KnownSpells, e.SkillXP[1], xp)
+			if _, _, _, _, _, _, _, _, _, _, err := open(); err != nil {
+				t.Fatal(err)
 			}
-			if e.MapUnitID != 31 || e.Owner != 4 {
-				t.Fatalf("the placement is unit %d under slot %d, want the map's unit 31 under slot 4", e.MapUnitID, e.Owner)
-			}
-			if id, ok := f.live.unitEntity(31); !ok || id != placed {
-				t.Fatalf("the speakers find unit 31 at %d %t, want %d", id, ok, placed)
-			}
-			if !slices.ContainsFunc(f.live.speakerActors, func(a speakerActor) bool { return a.id == placed && a.npc == 22 }) {
-				t.Fatal("the speakers do not hold the placement as companion 22")
-			}
+			f = g
+			placed := enemy(f, "loaded")
 			tickMission(f, 32)
-			if got := f.live.world.ScriptRegister(5) == 7; got != met {
-				t.Fatalf("the trigger on unit 31 fired %t, want %t", got, met)
+			if got := f.live.world.ScriptRegister(5) == 7; got != c.met {
+				t.Fatalf("the trigger on unit 31 fired %t, want %t", got, c.met)
+			}
+			if c.killed {
+				if err := f.live.world.HeadlessKill(placed); err != nil {
+					t.Fatal(err)
+				}
+				tickMission(f, 32)
+			} else if !f.live.world.CheatAddItem(placed, sim.StackItem(sim.PlainItem(uint16(data.QuestDocumentCode)), 1)) {
+				t.Fatal("the enemy's pickup was refused")
+			}
+			winMissionFlow(t, f, 0)
+			key := companionKey(22)
+			member, joined := registryCompanion(f.Carried)
+			if joined == c.killed || f.Town.registryDead(key) != c.killed {
+				t.Fatalf("companion 22 (killed %t) joins at chapter 30 %t, dead in the registry %t", c.killed, joined, f.Town.registryDead(key))
+			}
+			if _, waits := f.Town.waitingRecord(key); waits {
+				t.Fatal("a record of companion 22 still waits")
+			}
+			documents := slices.DeleteFunc(slices.Clone(member.CarriedItems), func(i sim.ItemInstance) bool { return i.Code != uint16(data.QuestDocumentCode) })
+			if joined && len(documents) != 1 {
+				t.Fatalf("companion 22 joins with %d quest documents, want his record's one", len(documents))
+			}
+			if c.killed {
+				h := campaignFlowFront(t, d)
+				if _, town, err := h.RestoreOriginal(currentTownSave(t, f)); err != nil || !town {
+					t.Fatalf("town LOAD after mission 20: %t %v", town, err)
+				}
+				if !h.Town.registryDead(key) {
+					t.Fatal("the loaded town does not hold companion 22 dead")
+				}
 			}
 		})
 	}

@@ -116,7 +116,7 @@ func (f *FrontEnd) finishWin(in winInput) (int, string) {
 		_ = seatTownCarriers(townCapture, carrierTown{t: town, s: kept})
 	}
 	if m := f.missionIdentity(in.n).mapMission(); m != nil {
-		_ = seatTownCarriers(townWin, carrierTown{t: town, w: in.w, won: m})
+		_ = seatTownCarriers(townWin, carrierTown{t: town, w: in.w, won: m, roster: in.roster})
 	}
 	// The registry's records off the map take the row's adjust before the
 	// rows carry them on; a win the rows refuse puts them back.
