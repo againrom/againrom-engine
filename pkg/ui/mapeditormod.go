@@ -149,6 +149,13 @@ func (e *MapEditor) applyModField() error {
 	return e.modAction(f.Key, o.buf[o.focus])
 }
 
+// leaveModField applies the mod window's focused field before a press moves
+// the focus, as Enter does, and reports whether the focus may move. A value
+// the field refuses shows its refusal and keeps the focus.
+func (e *MapEditor) leaveModField() bool {
+	return !e.modWindow || e.applyModField() == nil
+}
+
 func (e *MapEditor) modAction(key, value string) error {
 	if strings.HasPrefix(key, "graph.") {
 		return e.graphAction(key, value)
@@ -334,6 +341,9 @@ func (e *MapEditor) modButton(n int) error {
 	}
 	switch key {
 	case "close":
+		if err := e.applyModField(); err != nil {
+			return err
+		}
 		e.closeObject()
 		return nil
 	default:
@@ -1065,6 +1075,9 @@ func (e *MapEditor) modPress(p image.Point) bool {
 	l := layoutPopup(s, e.font, e.bodyFont())
 	part, n := l.hit(p)
 	if part == popupClose {
+		if e.applyModField() != nil {
+			return true
+		}
 		e.closeObject()
 		return true
 	}

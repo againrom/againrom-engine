@@ -251,8 +251,30 @@ func TestPressAndSetPopupFieldWorkTheDialogueWindow(t *testing.T) {
 }
 
 func TestModPageToolTurnsTheModWindowPage(t *testing.T) {
-	_, _, _, tool, must := millDialogueMod(t)
+	e, _, _, tool, must := millDialogueMod(t)
 	report := commandReport(t, must("mod_page", map[string]any{"name": "dialogues"}))
+	if lines := trigLines(e); !strings.Contains(lines, "no dialogues yet") {
+		t.Fatalf("the empty Dialogues page:\n%s", lines)
+	}
+	// The page draws each dialogue's name and summary, whatever the field's
+	// own lines are.
+	buildMill(t, e)
+	dlgApply(t, e)
+	dlgCancel(t, e)
+	if err := e.NewDialogue(); err != nil {
+		t.Fatal(err)
+	}
+	dlgType(t, e, "d.file", "second")
+	dlgType(t, e, ui.DialogueLineText, "Hello")
+	dlgApply(t, e)
+	dlgCancel(t, e)
+	must("mod_page", map[string]any{"name": "dialogues"})
+	lines := e.PopupLines()
+	for _, name := range []string{"dialogue: ", "second: "} {
+		if !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, name) && strings.Contains(l, "node") }) {
+			t.Fatalf("the Dialogues page lists no %q line:\n%s", name, trigLines(e))
+		}
+	}
 	if report["mod_page"] != "dialogues" || !slices.Contains(asJSON(t, report["mod_pages"]).([]any), any("missions")) {
 		t.Fatalf("mod_page answers %v", report)
 	}

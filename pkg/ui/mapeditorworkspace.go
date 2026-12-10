@@ -195,6 +195,7 @@ const (
 	DialogueInfoKey = "info."
 	DialogueOpenKey = "open."
 	DialogueNewKey  = "new"
+	DialogueNoneKey = "none"
 )
 
 // modScopePages is W's pages that hold the workspace fields of a scope of

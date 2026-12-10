@@ -94,7 +94,7 @@ func heldBodies(t *testing.T, s *mapInspectionEdits) mod.BodyData {
 }
 
 func TestModBodiesPageEmptyOffersWeaponBody(t *testing.T) {
-	_, s, folder := bodiesPage(t, "en")
+	x, s, folder := bodiesPage(t, "en")
 	before := tree(t, folder)
 	weapon, ok := bodyField(t, s, bodiesWeaponKey)
 	if !ok || len(weapon.Choices) != 4 {
@@ -112,6 +112,15 @@ func TestModBodiesPageEmptyOffersWeaponBody(t *testing.T) {
 	setBody(t, s, "weapon.0.body", strconv.FormatInt(other, 10))
 	if w := heldBodies(t, s).Weapons; len(w) != 1 || w[0].Row != 3 || w[0].Body != pick.Choices[other-1].Label {
 		t.Fatalf("the weapon body: %+v", w)
+	}
+	// A mod with a weapon body row opens editable: the editor's check is given
+	// the install's weapon table and unit bundle, as the launch's is.
+	x.contextBase().table.Weapons = x.table.Weapons
+	dir := writeEditorMod(t, t.TempDir(), "")
+	writeModText(t, dir, "main.star", "def init(game, settings):\n    game.data.add(\""+mod.WeaponBodiesFile+"\")\n")
+	writeModText(t, dir, mod.WeaponBodiesFile, "[[weapon]]\nrow = 3\nbody = \"clubman\"\n")
+	if err := x.SetMod(dir); err != nil || x.mod.contextIssue != "" || x.mod.refusal != "" || x.mod.context == nil {
+		t.Fatalf("the mod with a weapon body is not editable: %v %q %q", err, x.mod.contextIssue, x.mod.refusal)
 	}
 	for range 2 {
 		if _, err := s.Undo(); err != nil {

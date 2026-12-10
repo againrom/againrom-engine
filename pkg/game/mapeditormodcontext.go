@@ -5,6 +5,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/render/terrain"
+	"errors"
 	"fmt"
 	"slices"
 )
@@ -77,7 +78,8 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 	archives.Containers, archives.mods = archives.Containers.Fork(), nil
 	archives.mapChecks = kept.within(modMapContext{base: base.table, source: x.archives, language: archives.Base.Profile.Language,
 		files: result.Files.Files, towns: result.Towns})
-	f := &FrontEnd{InstallResources: InstallResources{Table: &table, Archives: &archives, Campaign: resolved(c, nil), Humans: table.Humans}}
+	f := &FrontEnd{InstallResources: InstallResources{Table: &table, Archives: &archives, Campaign: resolved(c, nil), Humans: table.Humans,
+		Units: cloneCandidateUnits(x.units)}}
 	if x.font != nil {
 		f.Font = resolved(x.font, nil)
 	}
@@ -91,6 +93,7 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 		}
 		f.Table, f.Humans = defs.Table, defs.Table.Humans
 	}
+	f.Bodies, _ = ReadBodyList(f.Archives.Containers)
 	if err := f.SetMods(result.Rules, result.Set, false); err != nil {
 		return nil, ModDataReport{}, err
 	}
@@ -99,6 +102,15 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 		return nil, report, err
 	}
 	return f, report, nil
+}
+
+// contextError is err in the window's words where the install lacks what the
+// mods' bodies are checked against, else err's own text.
+func (x *MapInspector) contextError(err error) string {
+	if errors.Is(err, errModBodiesInstall) {
+		return x.word("editor.mod.err.bodyinstall")
+	}
+	return err.Error()
 }
 
 // openModContext runs the mod m names and builds its admitted fork, for the
@@ -143,13 +155,13 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 	}
 	f, report, err := x.admittedFork(admission, m.checks)
 	if err != nil && !admission.Missions.Empty() {
-		m.refusal = err.Error()
+		m.refusal = x.contextError(err)
 		others := admission
 		others.Missions = mod.MissionData{}
 		f, report, err = x.admittedFork(others, m.checks)
 	}
 	if err != nil {
-		return err.Error()
+		return x.contextError(err)
 	}
 	m.report = report
 	if f == nil {

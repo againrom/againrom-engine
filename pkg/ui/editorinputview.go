@@ -197,6 +197,11 @@ func (v *editorTextView) shownRun(span editorTextSpan, f *text.Font, shift, left
 // its hint while empty, a value longer than the field ending in an ellipsis
 // at the room rowFull measures.
 func drawEditRow(dst *image.RGBA, body *text.Font, row popupRow, box image.Rectangle, ink popupInk, value color.RGBA) {
+	if row.Focus && dst != nil {
+		// A focused field is framed in the caret's white, a mark a hovered
+		// control does not carry.
+		defer drawFrame(dst, frameSpec{Kind: frameOutline, Rect: box, Border: editCaret})
+	}
 	if row.Edit != nil {
 		drawEditorInput(dst, body, row, box, ink, value)
 		return
@@ -380,6 +385,9 @@ func (e *MapEditor) inputAt(p image.Point, press bool) (*editorTextView, image.R
 			if field, exists := e.obj.rowField[rr.Index]; exists {
 				if p.In(rr.Control) || !press && field == e.obj.focus {
 					if press && field != e.obj.focus {
+						if !e.leaveModField() {
+							return nil, image.Rectangle{}
+						}
 						e.obj.focus, e.obj.open = field, -1
 						row.Edit = e.inputView(editorTextSpan{0, len([]rune(e.obj.buf[field]))}, row.Kind == popupMultiline)
 					}
@@ -391,6 +399,9 @@ func (e *MapEditor) inputAt(p image.Point, press bool) (*editorTextView, image.R
 			if field2, exists := e.obj.rowField2[rr.Index]; exists && row.Pair != nil && !rr.Control2.Empty() {
 				if p.In(rr.Control2) || !press && field2 == e.obj.focus {
 					if press && field2 != e.obj.focus {
+						if !e.leaveModField() {
+							return nil, image.Rectangle{}
+						}
 						e.obj.focus, e.obj.open = field2, -1
 						row.Pair.Edit = e.inputView(editorTextSpan{0, len([]rune(e.obj.buf[field2]))}, false)
 					}

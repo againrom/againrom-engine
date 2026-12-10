@@ -242,6 +242,26 @@ func TestModWindowMouseMissionSwitchAcceptsTheFocusedField(t *testing.T) {
 	}
 }
 
+func TestModWindowClickOnAnotherFieldAppliesTheTypedField(t *testing.T) {
+	e, _ := newModesEditor(t, "workspace")
+	_ = e.Key("package")
+	e.FocusModField("title")
+	_ = e.Key("clear")
+	e.TextInput("Kept by click")
+	s, _, _ := e.modSpec()
+	l := layoutPopup(s, e.font, e.bodyFont())
+	for _, row := range l.Rows {
+		if i, ok := e.obj.rowField[row.Index]; ok && e.obj.fields[i].Key == "folder" {
+			modesClick(e, center(row.Control))
+			break
+		}
+	}
+	p := e.doc.Edits.(*modesWorkspace)
+	if p.fields[1].TextValue != "Kept by click" {
+		t.Fatal("a click on another field dropped the typed text", p.fields[1].TextValue)
+	}
+}
+
 func TestModWindowMissionRowsHaveNoDropdownInBothLanguages(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		for _, size := range []image.Point{{1024, 768}, {640, 480}} {

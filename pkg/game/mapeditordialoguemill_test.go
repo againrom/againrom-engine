@@ -262,7 +262,7 @@ func TestDialoguesPageListsOpensAndStartsDialogues(t *testing.T) {
 	if !s.WorkspaceHolds(ui.ModDialoguesScope) {
 		t.Fatal("a mod's map shows no Dialogues page")
 	}
-	if fields := s.WorkspaceFields(ui.ModDialoguesScope); len(fields) != 1 || fields[0].Key != ui.DialogueNewKey {
+	if fields := s.WorkspaceFields(ui.ModDialoguesScope); len(fields) != 2 || fields[0].Key != ui.DialogueNoneKey || fields[1].Key != ui.DialogueNewKey {
 		t.Fatalf("an empty page holds %+v", fields)
 	}
 	buildMill(t, e)

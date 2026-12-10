@@ -31,9 +31,12 @@ func (s *mapInspectionEdits) dialoguesFields() []ui.InspectionField {
 	var out []ui.InspectionField
 	held := s.dialogueHeld()
 	for _, name := range s.DialogueNames() {
-		nodes := 0
+		nodes, first := 0, ""
 		if f, err := mod.ParseDialogue(name+".toml", held[name]); err == nil {
 			nodes = len(f.Nodes)
+			if nodes > 0 && f.Nodes[0].Speaks {
+				first = " " + fmt.Sprintf(x.word("editor.dialogues.speaker"), f.Nodes[0].Speaker)
+			}
 		}
 		users := s.DialogueUsers(name)
 		used := x.word("editor.dialogues.unused")
@@ -46,8 +49,11 @@ func (s *mapInspectionEdits) dialoguesFields() []ui.InspectionField {
 		}
 		out = append(out,
 			ui.InspectionField{Key: ui.DialogueInfoKey + name, Label: name, Text: true, ReadOnly: true,
-				TextValue: fmt.Sprintf(x.word("editor.dialogues.summary"), nodes, used)},
-			ui.InspectionField{Key: ui.DialogueOpenKey + name, Label: x.word("editor.dialogues.open"), Action: true, Column: 1})
+				TextValue: fmt.Sprintf(x.word("editor.dialogues.summary"), nodes, used) + first},
+			ui.InspectionField{Key: ui.DialogueOpenKey + name, Label: x.word("editor.dialogues.open"), Action: true, Column: 1, Of: ui.DialogueInfoKey + name})
+	}
+	if len(out) == 0 {
+		out = append(out, ui.InspectionField{Key: ui.DialogueNoneKey, Text: true, ReadOnly: true, TextValue: x.word("editor.dialogues.none")})
 	}
 	return append(out, ui.InspectionField{Key: ui.DialogueNewKey, Label: x.word("editor.dialogues.new"), Action: true})
 }

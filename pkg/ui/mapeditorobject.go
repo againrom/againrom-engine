@@ -346,7 +346,13 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				deferColumn()
 				return -1
 			}
-			for _, line := range f.Lines {
+			lines := f.Lines
+			if len(lines) == 0 && f.Text && f.TextValue != "" {
+				// A read-only text field that gives no lines of its own
+				// reads as its label and value.
+				lines = []InspectionLine{{Text: e.editorHostText(strings.TrimPrefix(f.Label+": "+f.TextValue, ": "))}}
+			}
+			for _, line := range lines {
 				kind := popupText
 				if line.Role == "heading" {
 					kind = popupHeading

@@ -19,6 +19,9 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] A mod window field keeps its typed text when you click another field or close the window, and the field you type in has a visible frame.
+- [BASE] The editor no longer makes a mod with a weapon body row read-only; a real refusal there is in the window's language.
+- [BASE] The mod window's Dialogues page lists each dialogue with its node count, triggers, first speaker and an Open button, and says when there are none.
 - [BASE] Renumbering a mod global in the editor also moves the global conditions written in a row's when list and lists those rows as users, so the mod still passes the check.
 - [BASE] The mod window's Terrain page gives a mod water ground its shore and its joint with other water (water and water_strips), as the file and the game accept them.
 - [BASE] The forest brush plants no trees on a mod's water ground and plants on every mod land ground.
