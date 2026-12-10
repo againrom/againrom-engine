@@ -126,29 +126,59 @@ func monstersStanding(f *FrontEnd, ms []monster) int {
 	return n
 }
 
+// monstersLiving counts the computer-owned units standing, whatever their ids.
+func monstersLiving(f *FrontEnd) []sim.Entity {
+	var out []sim.Entity
+	for _, e := range f.live.world.Entities() {
+		if e.Owner != sim.SelfSlot && e.Alive() {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// The second game returns each member under its own id on its own cell; the
+// first game builds new units around the group's mean cell at its larger
+// extent (MISSION-112, MISSION-113), so its members are matched by the area.
 func TestSessionMonsterGroupReturnsAfterTheDelay(t *testing.T) {
-	for _, c := range monsterCases() {
+	for k, c := range monsterCases() {
 		t.Run(c.name, func(t *testing.T) {
+			first := k == 0
 			f, ms := monsterSession(t, c)
 			full := map[sim.EntityID][2]int32{}
+			var sx, sy int32
 			for _, m := range ms {
 				e, _ := f.live.world.Entity(m.id)
 				full[m.id] = [2]int32{e.MaxHP, e.MaxMana}
+				sx, sy = sx+m.x, sy+m.y
 			}
 			monstersStruck(t, f, ms)
 			ticks := 0
-			for ; monstersStanding(f, ms) == len(ms) && ticks < 200; ticks++ {
+			for ; len(monstersLiving(f)) == len(ms) && ticks < 200; ticks++ {
 				f.live.tick()
 			}
-			for ; monstersStanding(f, ms) < len(ms) && ticks < 4*monsterReturnTicks; ticks++ {
+			for ; len(monstersLiving(f)) < len(ms) && ticks < 4*monsterReturnTicks; ticks++ {
 				f.live.tick()
 			}
-			if monstersStanding(f, ms) != len(ms) || ticks < monsterReturnTicks {
-				t.Fatalf("%d of %d monsters stand after %d ticks, want all after at least %d", monstersStanding(f, ms), len(ms), ticks, monsterReturnTicks)
+			back := monstersLiving(f)
+			if len(back) != len(ms) || ticks < monsterReturnTicks {
+				t.Fatalf("%d of %d monsters stand after %d ticks, want all after at least %d", len(back), len(ms), ticks, monsterReturnTicks)
+			}
+			if first {
+				cx, cy := sx/int32(len(ms)), sy/int32(len(ms))
+				for _, e := range back {
+					if _, old := full[e.ID]; old || e.X < cx-3 || e.X > cx+3 || e.Y < cy-3 || e.Y > cy+3 {
+						t.Fatalf("unit %d at %d,%d, want a new unit within 3 of %d,%d", e.ID, e.X, e.Y, cx, cy)
+					}
+					if e.HP != e.MaxHP || e.Mana != e.MaxMana {
+						t.Fatalf("unit %d health %d of %d mana %d of %d", e.ID, e.HP, e.MaxHP, e.Mana, e.MaxMana)
+					}
+				}
+				return
 			}
 			for _, m := range ms {
 				e, _ := f.live.world.Entity(m.id)
-				if e.X != m.x || e.Y != m.y || e.HP != full[m.id][0] || e.Mana != full[m.id][1] {
+				if !e.Alive() || e.X != m.x || e.Y != m.y || e.HP != full[m.id][0] || e.Mana != full[m.id][1] {
 					t.Fatalf("monster %d at %d,%d health %d mana %d, want cell %d,%d health %d mana %d",
 						m.id, e.X, e.Y, e.HP, e.Mana, m.x, m.y, full[m.id][0], full[m.id][1])
 				}
