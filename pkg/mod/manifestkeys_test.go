@@ -37,7 +37,7 @@ func TestEveryBaseOfTheTableIsAdmitted(t *testing.T) {
 			if p.ID == base.ROM1Demo {
 				continue
 			}
-			named := b.Name == base.AllBases || b.Name == p.ID || slices.Contains(p.Edition().ModFamily, b.Name)
+			named := b.Name == base.AllBases || b.Name == p.ID || slices.Contains(p.GameOf().ModFamily(), b.Name)
 			if got := Applies([]string{b.Name}, p.ID); got != named {
 				t.Errorf("applies-to %q on %s: %v, want %v", b.Name, p.ID, got, named)
 			}

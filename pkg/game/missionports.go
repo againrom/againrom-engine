@@ -97,6 +97,7 @@ func (f *FrontEnd) missionPorts() missionPorts {
 		advance:     advanceFrom(frontTransitions{f}),
 		random:      f.Random,
 		campaign:    f.campaign(),
+		files:       f.files(),
 		projectiles: &f.projectiles,
 	}
 }

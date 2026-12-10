@@ -49,7 +49,7 @@ func mapHandovers(c Campaign, src *vfs.FS, t *mapload.Table) []base.PartyIdentit
 // reference resolved as the game's script compiler resolves it before a
 // party is known (campaignScriptRefs with no party).
 func mapHandoversAt(m *alm.Map, t *mapload.Table, n int) []int {
-	return mapload.MapHandovers(m, t, campaignScriptRefs(m, t, nil, n), tableFiles(t).scriptDialect.Profile().Ops)
+	return mapload.MapHandovers(m, t, campaignScriptRefs(m, t, nil, n), tableDialect(t).Profile().Ops)
 }
 
 // meeting is the row of c where the campaign first meets companion npc from

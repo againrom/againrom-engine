@@ -242,7 +242,7 @@ type generatorTarget struct {
 }
 
 // generatorRow is the generator row of the front end's game.
-func (f *FrontEnd) generatorRow() generatorProfile { return f.campaign().files().generator }
+func (f *FrontEnd) generatorRow() generatorProfile { return f.files().generator }
 
 func (in *InstallResources) roomCardFromGenerator() bool {
 	return filesOf(in.profile().Game).generator.roomCard

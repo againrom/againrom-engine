@@ -99,7 +99,7 @@ func TestCampaignHireNamesUseTheTypeWithoutChangingState(t *testing.T) {
 	for id := 1; id <= len(keys); id++ {
 		town.second.bank[511+id], town.second.bank[531+id] = 1, 1
 	}
-	party, err := enterHires(secondCampaignRules{}, nil, town, f.Table)
+	party, err := enterHires(secondCampaignRules{}, &secondGameFiles, nil, town, f.Table)
 	if err != nil || len(party) != len(keys) {
 		t.Fatal("campaign party", len(party), err)
 	}
@@ -179,7 +179,7 @@ func TestFirstPartyOwnNameKeepsItsDisplay(t *testing.T) {
 	f := cellStateFront(t)
 	f.Words = LoadInstallWords(installFixture{UnitNameTextPath: textFile(81, map[int]string{33: "Fixture first type"})}, TextCode{}).Words()
 	party := []mapload.PartyMember{{Name: "Authored first hero", Class: 33, PlayerCharacter: true}}
-	party, err := enterHires(firstCampaignRules{}, party, nil, f.Table)
+	party, err := enterHires(firstCampaignRules{}, &firstGameFiles, party, nil, f.Table)
 	if err != nil {
 		t.Fatal(err)
 	}

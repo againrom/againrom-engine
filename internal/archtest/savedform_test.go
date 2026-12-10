@@ -12,20 +12,20 @@ import (
 
 // savedFormOwners names, for each part of a SAV saved form, the one
 // function that may reference it; "" is package scope, where the form rows
-// name their parts. Every SAVE takes its form from its game's row of the
-// document's kind, which the producer applies.
+// name their parts. Every SAVE takes its form from the row its game's edition
+// names, of the document's kind, which the producer applies.
 var savedFormOwners = map[string]string{
 	"DocumentInProfile":      "savedForm.write",
 	"writeSecondTownHolders": "savedForm.write",
 	"StoreEngineDocument":    "FrontEnd.ExportCurrentSave",
-	"saveForm":               "FrontEnd.ExportCurrentSave",
+	"editionSavedForms":      "FrontEnd.ExportCurrentSave",
 	"secondCampaignTail":     "",
 	"secondFormKeeps":        "",
 	"secondFormHolders":      "",
 }
 
 // savedFormBypasses reports each declaration of the retired town form, each
-// saveForm that does not read a row of a saved form table, and each
+// saveForm method (a campaign service no longer picks the form), and each
 // reference to a form part outside its owner, in the production files of
 // every package but the SAV codec.
 func savedFormBypasses(t *testing.T, files map[string]string) (findings []string, tables int) {
@@ -66,8 +66,8 @@ func savedFormBypasses(t *testing.T, files map[string]string) (findings []string
 				if fn.Name.Name == "secondTownForm" {
 					findings = append(findings, name+":secondTownForm is declared")
 				}
-				if fn.Recv != nil && fn.Name.Name == "saveForm" && !readsSavedFormRow(fn, rows) {
-					findings = append(findings, name+":"+owner+" does not read a saved form row")
+				if fn.Recv != nil && fn.Name.Name == "saveForm" {
+					findings = append(findings, name+":"+owner+" is declared")
 				}
 			}
 			savedFormRefs(decl, func(used string) {
@@ -133,32 +133,6 @@ func savedFormFuncName(fn *ast.FuncDecl) string {
 	return fn.Name.Name
 }
 
-// readsSavedFormRow reports whether a saveForm's body is one return of a
-// row of a saved form table, written: return table[kind].write(...).
-func readsSavedFormRow(fn *ast.FuncDecl, rows map[string]bool) bool {
-	if fn.Body == nil || len(fn.Body.List) != 1 {
-		return false
-	}
-	ret, ok := fn.Body.List[0].(*ast.ReturnStmt)
-	if !ok || len(ret.Results) != 1 {
-		return false
-	}
-	call, ok := ret.Results[0].(*ast.CallExpr)
-	if !ok {
-		return false
-	}
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || sel.Sel.Name != "write" {
-		return false
-	}
-	index, ok := sel.X.(*ast.IndexExpr)
-	if !ok {
-		return false
-	}
-	table, ok := index.X.(*ast.Ident)
-	return ok && rows[table.Name]
-}
-
 func TestSavedFormScanNamesEachBypass(t *testing.T) {
 	got, tables := savedFormBypasses(t, map[string]string{
 		"pkg/game/savform.go": "package game\n" +
@@ -166,20 +140,19 @@ func TestSavedFormScanNamesEachBypass(t *testing.T) {
 			"var secondSavedForms = savedForms{townRecord: {records: sav.SecondGame, holders: secondFormHolders, tail: secondCampaignTail}}\n" +
 			"func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) { writeSecondTownHolders(&doc, nil, s, nil); sav.DocumentInProfile(doc, nil, sav.ProfileKeeps{}) }\n" +
 			"func secondTownForm(s Snapshot) { secondCampaignTail(s) }\n",
-		"pkg/game/campaignfirst.go": "package game\n" +
-			"func (firstCampaignRules) saveForm(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.DocumentData, bool, error) { return firstSavedForms[savedFormKind(s)].write(f, s, doc) }\n",
 		"pkg/game/campaignsecond.go": "package game\n" +
-			"func (secondCampaignRules) saveForm(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.DocumentData, bool, error) { return doc, false, nil }\n",
+			"func (secondCampaignRules) saveForm(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.DocumentData, bool, error) { return secondSavedForms[savedFormKind(s)].write(f, s, doc) }\n",
 		"pkg/game/currentsave.go": "package game\n" +
-			"func (f *FrontEnd) ExportCurrentSave(s Snapshot) { campaignOf(s.game).saveForm(f, s, doc); sav.StoreEngineDocument(native, raw) }\n" +
-			"func (f *FrontEnd) other(s Snapshot) { sav.StoreEngineDocument(native, raw); _ = secondFormKeeps }\n",
+			"func (f *FrontEnd) ExportCurrentSave(s Snapshot) { editionSavedForms(s.game.Edition())[savedFormKind(s)].write(f, s, doc); sav.StoreEngineDocument(native, raw) }\n" +
+			"func (f *FrontEnd) other(s Snapshot) { sav.StoreEngineDocument(native, raw); _ = secondFormKeeps; _ = editionSavedForms }\n",
 		"cmd/savtool/main.go":            "package main\nfunc run() { sav.DocumentInProfile(doc, sav.SecondGame, sav.ProfileKeeps{}) }\n",
 		"pkg/formats/sav/engine_form.go": "package sav\nfunc x() { DocumentInProfile(d, p, k); StoreEngineDocument(d, e) }\n",
 	})
 	want := []string{
 		"cmd/savtool/main.go:run references DocumentInProfile",
-		"pkg/game/campaignsecond.go:secondCampaignRules.saveForm does not read a saved form row",
+		"pkg/game/campaignsecond.go:secondCampaignRules.saveForm is declared",
 		"pkg/game/currentsave.go:FrontEnd.other references StoreEngineDocument",
+		"pkg/game/currentsave.go:FrontEnd.other references editionSavedForms",
 		"pkg/game/currentsave.go:FrontEnd.other references secondFormKeeps",
 		"pkg/game/savform.go:secondTownForm is declared",
 		"pkg/game/savform.go:secondTownForm references secondCampaignTail",
@@ -189,9 +162,9 @@ func TestSavedFormScanNamesEachBypass(t *testing.T) {
 	}
 }
 
-// Every SAVE takes its saved form from its game's row of the document's
-// kind: the retired town form is gone, each saveForm reads a row, and each
-// form part is referenced only by its owner.
+// Every SAVE takes its saved form from the row its game's edition names, of
+// the document's kind: the retired town form and the campaign services'
+// saveForm are gone, and each form part is referenced only by its owner.
 func TestEverySaveTakesItsSavedFormFromItsRow(t *testing.T) {
 	wd, err := os.Getwd()
 	if err != nil {

@@ -488,7 +488,7 @@ func originalViewFloor(cells float64) int32 {
 }
 
 func (f *FrontEnd) clampOriginalView(doc *sav.DocumentData) error {
-	if !f.campaign().files().boundedSaveView {
+	if !f.files().boundedSaveView {
 		return nil
 	}
 	x, err := readOriginalStateLeaf(doc, "/View/X", 2)

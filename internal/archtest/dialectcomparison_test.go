@@ -11,12 +11,11 @@ import (
 )
 
 // keptDialectComparisons are the production comparisons with a script dialect
-// that stay: the chooser, and the checks that a persisted or decoded dialect
-// is valid or consents to the state beside it. Any other file asks the game
-// through the game profile.
+// that stay: the check that a decoded dialect consents to the state beside
+// it. The chooser looks its row up by the dialect; any other file asks the
+// game through the game profile.
 var keptDialectComparisons = map[string]int{
-	"pkg/sim/gameprofile.go":     1,
-	"pkg/sim/rom2statebinary.go": 3,
+	"pkg/sim/rom2statebinary.go": 1,
 }
 
 func isDialectName(e ast.Expr) bool {

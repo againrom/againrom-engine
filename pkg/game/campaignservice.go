@@ -34,10 +34,6 @@ type campaignService interface {
 	exportable(s Snapshot) error
 	// refuseCompleted refuses a town save of a campaign already completed.
 	refuseCompleted(f *FrontEnd, s Snapshot) error
-	// saveForm writes a SAVE's engine document in the records the game's
-	// original reads, by the game's saved form row of the document's kind;
-	// false when the form is the identity form.
-	saveForm(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.DocumentData, bool, error)
 	// recordProfile is the campaign's part of the campaign record a SAV
 	// carries: a record it states itself, that record's home word and the
 	// offer label source.
@@ -90,9 +86,6 @@ type campaignService interface {
 	chat() *chatAdapter
 	chatCampaign(town *Town) bool
 
-	// files are the readers of the installed files the two games lay out
-	// differently.
-	files() *gameFiles
 	// hires is the hire state town's mission entry reads: its pools, and
 	// the campaign's bank where the game keeps one.
 	hires(town *Town, table *mapload.Table) hireState
@@ -177,7 +170,7 @@ func (m *missionNotices) campaign() campaignService {
 }
 
 // files are the file readers of the game the mission's table belongs to.
-func (m *missionNotices) files() *gameFiles { return m.campaign().files() }
+func (m *missionNotices) files() *gameFiles { return editionFiles(m.edition()) }
 
 // sessionCampaign is the campaign service of the game a decoded session
 // record names; no record is the first game's.

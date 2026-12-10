@@ -40,16 +40,14 @@ const (
 )
 
 // Game names the game a root belongs to. A root's game is read from the files it
-// ships, and the empty value of Profile.Game means ROM1.
+// ships, and the empty value of Profile.Game means the default game, the first
+// row of the game table.
 type Game string
 
 const (
 	GameROM1 Game = "rom1"
 	GameROM2 Game = "rom2"
 )
-
-// rom2Marks are the files a ROM2 root ships and a ROM1 root does not.
-var rom2Marks = []string{"allods2.exe", "scenario.dll"}
 
 // MainArchive is the file whose size and digest identify a build.
 const MainArchive = "main.res"
@@ -89,7 +87,7 @@ type Profile struct {
 	ID    string
 	Title string
 
-	// Game is the game the profile belongs to; empty means ROM1.
+	// Game is the game the profile belongs to; empty means the default game.
 	Game Game
 
 	// Language is the language entry of the base's main archive: "english",
@@ -124,12 +122,7 @@ type Profile struct {
 }
 
 // GameOf is the profile's game.
-func (p Profile) GameOf() Game {
-	if p.Game == "" {
-		return GameROM1
-	}
-	return p.Game
-}
+func (p Profile) GameOf() Game { return p.Game.Normal() }
 
 // Mission is the mission a new game opens on this profile.
 func (p Profile) Mission() int {
@@ -216,9 +209,9 @@ var rom2Limits = Limits{FirstMission: 10}
 var unrecognised = Profile{ID: ROM1, Title: "Rage of Mages, unrecognised build"}
 
 // Undetected is the profile of an install neither its build nor its language
-// identifies: the first game's unrecognised build, so a mod that applies to
+// identifies: the default game's unrecognised build, so a mod that applies to
 // the first game's family, as every shipped mod does, still loads on it.
-func Undetected() Profile { return unrecognised }
+func Undetected() Profile { return games[0].Unrecognised }
 
 var unrecognisedROM2 = Profile{ID: ROM2, Title: "Rage of Mages II, unrecognised build", Game: GameROM2, Limits: rom2Limits}
 
@@ -245,7 +238,7 @@ func (m Match) String() string {
 	how := "exact build"
 	if !m.Exact {
 		how = "unrecognised build, matched by language"
-		if m.Profile.ID == ROM1 || m.Profile.ID == ROM2 {
+		if unrecognisedID(m.Profile.ID) {
 			how = "unrecognised build and language"
 		}
 	}
@@ -300,20 +293,19 @@ func Find(id string) (Profile, bool) {
 			return p, true
 		}
 	}
-	if id == ROM1 {
-		return unrecognised, true
-	}
-	if id == ROM2 {
-		return unrecognisedROM2, true
+	for _, r := range games {
+		if r.Unrecognised.ID == id {
+			return r.Unrecognised, true
+		}
 	}
 	return Profile{}, false
 }
 
 // Nameable reports whether a -base flag may name id: a profile Find knows,
-// except the first game's unrecognised build, which pins no base.
+// except the default game's unrecognised build, which pins no base.
 func Nameable(id string) bool {
 	_, ok := Find(id)
-	return ok && id != ROM1
+	return ok && id != Undetected().ID
 }
 
 // IDs lists the profile ids a -base flag accepts.
@@ -370,17 +362,11 @@ func detect(files *installpath.Resolver, root string, profiles []Profile, langua
 	if len(missing) > 0 {
 		return Match{}, &NotInstallError{Root: root, Missing: missing}
 	}
-	game := GameROM2
-	for _, name := range rom2Marks {
-		ok, err := present(name)
-		if err != nil {
-			return Match{}, err
-		}
-		if !ok {
-			game = GameROM1
-		}
+	game, err := rootGame(present)
+	if err != nil {
+		return Match{}, err
 	}
-	profiles = inGame(profiles, game)
+	profiles = inGame(profiles, game.Game)
 	mainPath, err := files.Path(MainArchive)
 	if err != nil {
 		return Match{}, err
@@ -428,10 +414,7 @@ func detect(files *installpath.Resolver, root string, profiles []Profile, langua
 			return Match{Profile: p, Digest: digest, Main: mainPath}, nil
 		}
 	}
-	if game == GameROM2 {
-		return Match{Profile: unrecognisedROM2, Digest: digest, Main: mainPath}, nil
-	}
-	return Match{Profile: unrecognised, Digest: digest, Main: mainPath}, nil
+	return Match{Profile: game.Unrecognised, Digest: digest, Main: mainPath}, nil
 }
 
 func inGame(profiles []Profile, game Game) []Profile {

@@ -18,5 +18,5 @@ var ModBases = []ModBase{
 
 // ModFamilyOf is game g's first family word.
 func ModFamilyOf(g Game) string {
-	return g.Edition().ModFamily[0]
+	return g.ModFamily()[0]
 }

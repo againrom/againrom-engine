@@ -30,18 +30,15 @@ type gameFiles struct {
 	cursorHotspots [28]image.Point
 	table          databin.Layout
 	openMap        func([]byte) (*alm.Map, error)
-	// newMapFormat is the grammar the editor builds a new map in.
-	newMapFormat alm.Format
 	// catalogPalettes: the editor's unit and structure palettes list every
 	// data.bin row by its name, and a placement names its row or says it has none.
 	catalogPalettes bool
 	// editorTables are the tables the map editor's routes read.
 	editorTables   editorTables
 	choiceCatalogs editorChoiceCatalogs
+	// compileScript gives the game's Worlds the dialect the edition's Script
+	// names.
 	compileScript  func(*alm.Map, mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport, error)
-	// scriptDialect is the dialect compileScript gives the game's Worlds; a
-	// load outside a World asks sim's rules of the game by it.
-	scriptDialect  sim.ScriptDialect
 	menuLayout     menu.Layout
 	briefing       func(src entrySource, e base.Edition, mission int) string
 	eventText      func(src entrySource, e base.Edition, mission, event int) ([]byte, bool)
@@ -360,9 +357,7 @@ var secondGameFiles = gameFiles{
 	dialogueDefault:     dialogueDefaultText,
 	table:               databin.ROM2Layout,
 	openMap:             alm.OpenROM2,
-	newMapFormat:        alm.SecondFormat,
 	compileScript:       mapload.CompileROM2Script,
-	scriptDialect:       sim.ScriptROM2,
 	menuLayout:          menu.SecondLayout,
 	briefing:            secondGameBriefing,
 	eventText: func(src entrySource, e base.Edition, mission, event int) ([]byte, bool) {
@@ -499,8 +494,40 @@ func npcFaceList(t *mapload.Table, whole bool) map[int32]data.NPCFace {
 	return out
 }
 
+// gameFilesRow is one game's file readers under the name an edition's Files
+// field gives.
+type gameFilesRow struct {
+	name  string
+	files *gameFiles
+}
+
+// gameFilesRows are the rows of file readers. The readers reach this table
+// through the lookup, so init fills it once the rows are built.
+var gameFilesRows []gameFilesRow
+
+func init() {
+	gameFilesRows = []gameFilesRow{{"rom1", &firstGameFiles}, {"rom2", &secondGameFiles}}
+}
+
+// editionFiles are the file readers edition e names, the first row's for a
+// name without a row.
+func editionFiles(e base.Edition) *gameFiles {
+	for _, r := range gameFilesRows {
+		if r.name == e.Files {
+			return r.files
+		}
+	}
+	return gameFilesRows[0].files
+}
+
 // filesOf are the file readers of game g.
-func filesOf(g base.Game) *gameFiles { return campaignOf(g).files() }
+func filesOf(g base.Game) *gameFiles { return editionFiles(g.Edition()) }
+
+// files are the file readers of the profile the install was detected as.
+func (f *FrontEnd) files() *gameFiles { return filesOf(f.Base().Profile.GameOf()) }
+
+// editionDialect is the script dialect edition e names.
+func editionDialect(e base.Edition) sim.ScriptDialect { return sim.DialectNamed(e.Script) }
 
 // MultiplayerMapRuleOf returns game g's multiplayer map choice rule.
 func MultiplayerMapRuleOf(g base.Game) MultiplayerMapRule { return filesOf(g).multiplayerMaps }
@@ -512,4 +539,7 @@ func tableEdition(t *mapload.Table) base.Edition { return *mapload.TableEdition(
 // that edition.
 func tableCampaign(t *mapload.Table) campaignService { return campaignOf(tableEdition(t).Game) }
 
-func tableFiles(t *mapload.Table) *gameFiles { return tableCampaign(t).files() }
+func tableFiles(t *mapload.Table) *gameFiles { return editionFiles(tableEdition(t)) }
+
+// tableDialect is the script dialect of that edition.
+func tableDialect(t *mapload.Table) sim.ScriptDialect { return editionDialect(tableEdition(t)) }

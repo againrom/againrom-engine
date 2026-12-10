@@ -113,8 +113,9 @@ func TestSecondRowDerivesTheRingAndTheMarksAndNotesThePassabilityView(t *testing
 	if second.passNoteWord == "" || first.passNoteWord != "" || second.heightZero != 0 || first.heightZero != ui.HeightLabelZero {
 		t.Errorf("rows: second %q zero %v, first %q zero %v", second.passNoteWord, second.heightZero, first.passNoteWord, first.heightZero)
 	}
-	if filesOf(base.GameROM2).newMapFormat != alm.SecondFormat || filesOf(base.GameROM1).newMapFormat != alm.FirstFormat {
-		t.Errorf("new map formats: second %v, first %v", filesOf(base.GameROM2).newMapFormat, filesOf(base.GameROM1).newMapFormat)
+	newSecond, newFirst := alm.FormatNamed(base.GameROM2.Edition().MapFormat), alm.FormatNamed(base.GameROM1.Edition().MapFormat)
+	if newSecond != alm.SecondFormat || newFirst != alm.FirstFormat {
+		t.Errorf("new map formats: second %v, first %v", newSecond, newFirst)
 	}
 }
 

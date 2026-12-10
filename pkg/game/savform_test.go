@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -269,7 +270,7 @@ func TestSecondTownSaveKeepsTheHerosMainSkill(t *testing.T) {
 // records.
 func TestSaveFormKeepsTheEngineRecords(t *testing.T) {
 	doc := sav.DocumentData{Label: []byte("x")}
-	if _, ok, err := (firstCampaignRules{}).saveForm(nil, Snapshot{}, doc); ok || err != nil {
+	if _, ok, err := editionSavedForms(base.GameROM1.Edition())[savedFormKind(Snapshot{})].write(nil, Snapshot{}, doc); ok || err != nil {
 		t.Fatalf("the first game's SAVE changed form: %v", err)
 	}
 }

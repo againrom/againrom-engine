@@ -233,11 +233,11 @@ func exportTownRecord(f *FrontEnd) ([]byte, error) {
 }
 
 func recordFirstEntry(f *FrontEnd) ([]mapload.PartyMember, error) {
-	return enterHires(firstCampaignRules{}, f.Carried, f.Town, f.Table)
+	return enterHires(firstCampaignRules{}, &firstGameFiles, f.Carried, f.Town, f.Table)
 }
 
 func recordSecondEntry(party []mapload.PartyMember, town *Town, table *mapload.Table) ([]mapload.PartyMember, error) {
-	return enterHires(secondCampaignRules{}, party, town, table)
+	return enterHires(secondCampaignRules{}, &secondGameFiles, party, town, table)
 }
 
 func recordHireOrFire(c *secondCampaign, npc int) string { return c.seatHire(npc) }

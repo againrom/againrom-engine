@@ -112,11 +112,11 @@ func (e mapEntry) admit(rules campaignService, r missionRequest) (string, maploa
 }
 
 // hire is the party a fresh entry starts with, from the one it was given.
-func (e mapEntry) hire(rules campaignService, r missionRequest, table *mapload.Table) ([]mapload.PartyMember, error) {
+func (e mapEntry) hire(rules campaignService, files *gameFiles, r missionRequest, table *mapload.Table) ([]mapload.PartyMember, error) {
 	if e.party == partyKept {
 		return r.party, nil
 	}
-	return enterHires(rules, r.party, r.town, table)
+	return enterHires(rules, files, r.party, r.town, table)
 }
 
 // declareOutposts runs the type-10 pass a fresh entry's values name.
@@ -260,7 +260,10 @@ type missionPorts struct {
 	random *random.Service
 	// campaign is the campaign service of the install's profile; none is the
 	// first game's.
-	campaign    campaignService
+	campaign campaignService
+	// files are the game files row of the install's profile; none is the
+	// first game's.
+	files       *gameFiles
 	projectiles *projectileCounter
 }
 
@@ -270,6 +273,14 @@ func (p missionPorts) rules() campaignService {
 		return firstCampaignRules{}
 	}
 	return p.campaign
+}
+
+// gameFiles is the entry's game files row.
+func (p missionPorts) gameFiles() *gameFiles {
+	if p.files == nil {
+		return &firstGameFiles
+	}
+	return p.files
 }
 
 // missionInstall is every read a mission entry makes of the install. The
@@ -327,7 +338,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 		return preparedMap{}, err
 	}
 	if r.fresh() {
-		r.party, err = r.fill.hire(ports.rules(), r, ports.install.missionTable())
+		r.party, err = r.fill.hire(ports.rules(), ports.gameFiles(), r, ports.install.missionTable())
 		if err != nil {
 			return preparedMap{}, err
 		}
@@ -411,7 +422,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	if err := settleMission(r, mw, mv.Viewer, ms, fog, ports.profile); err != nil {
 		return preparedMap{}, err
 	}
-	if placements := ports.rules().files().innPlacements; placements != nil {
+	if placements := ports.gameFiles().innPlacements; placements != nil {
 		mw.observeVisits(placements(ms.Map, ports.install.missionTable()).Bind(mw.world))
 	}
 	// The first game's mission start runs one session step itself after the map

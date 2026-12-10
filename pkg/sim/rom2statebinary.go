@@ -13,7 +13,7 @@ const maxROM2Groups = 65535
 
 func (w *World) rom2ScriptStateFault() error {
 	dialect := w.script.Dialect()
-	if dialect != ScriptROM1 && dialect != ScriptROM2 {
+	if !dialect.Known() {
 		return fmt.Errorf("sim: invalid script dialect %d", dialect)
 	}
 	if (w.rom2 != nil) != (dialect == ScriptROM2) {

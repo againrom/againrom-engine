@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
@@ -57,6 +58,20 @@ var firstSavedForms = savedForms{
 var secondSavedForms = savedForms{
 	missionRecord: {records: sav.SecondGame, holders: secondFormHolders, keeps: secondFormKeeps, tail: secondCampaignTail, players: secondPlayerTables, leaf: true},
 	townRecord:    {records: sav.SecondGame, holders: secondFormHolders, tail: secondCampaignTail, players: secondPlayerTables, leaf: true},
+}
+
+// savedFormRows are the games' saved forms by the name an edition's Save
+// field gives.
+var savedFormRows = map[string]savedForms{"rom1": firstSavedForms, "rom2": secondSavedForms}
+
+// editionSavedForms are the saved forms edition e names, the first game's for
+// a name without a row. A SAVE's engine document is written in the records
+// the game's original reads by the row of the document's kind.
+func editionSavedForms(e base.Edition) savedForms {
+	if forms, ok := savedFormRows[e.Save]; ok {
+		return forms
+	}
+	return firstSavedForms
 }
 
 // savedFormKind is the document kind a snapshot writes.

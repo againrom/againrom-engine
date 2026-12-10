@@ -12,7 +12,7 @@ import (
 // repairNativeSkills raises each stored level below the level its experience
 // holds in the table's game (sim.HeldSkillLevel).
 func repairNativeSkills(skill *[data.SkillSlots]int32, xp [data.SkillSlots]int32, t *mapload.Table) bool {
-	r, dialect := mapload.TableRules(t), tableFiles(t).scriptDialect
+	r, dialect := mapload.TableRules(t), tableDialect(t)
 	repaired := false
 	for i := 1; i < data.SkillSlots; i++ {
 		if xp[i] <= 0 {

@@ -61,7 +61,7 @@ func TestInnSeatShowsTheHireItsActionTakes(t *testing.T) {
 	for _, npc := range []int{3, 4, 5} {
 		c.seatHire(npc)
 	}
-	party, err := enterHires(secondCampaignRules{}, nil, g.Town, g.Table)
+	party, err := enterHires(secondCampaignRules{}, &secondGameFiles, nil, g.Town, g.Table)
 	if err != nil {
 		t.Fatal(err)
 	}

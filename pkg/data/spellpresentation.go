@@ -220,26 +220,34 @@ func (s *SpellPresentation) BurstLightAt(frame int) (LightStep, bool) {
 	return LightStep{}, false
 }
 
-// SpellPresentationOf is game's set; an unknown game answers the first's.
+// spellPresentations are the sets by the name an edition's Spells field
+// gives; the first row answers an unknown game or name.
+var spellPresentations = []struct {
+	name string
+	set  *SpellPresentation
+}{
+	{"rom1", &firstSpellPresentation},
+	{"rom2", &secondSpellPresentation},
+}
+
+// SpellPresentationOf is the set of spell game game.
 func SpellPresentationOf(game rules.SpellGame) *SpellPresentation {
-	if game == rules.SpellGameSecond {
-		return &secondSpellPresentation
+	for _, r := range spellPresentations {
+		if r.set.Game == game {
+			return r.set
+		}
 	}
-	return &firstSpellPresentation
+	return spellPresentations[0].set
 }
 
-var spellPresentations = map[string]*SpellPresentation{
-	"rom1": &firstSpellPresentation,
-	"rom2": &secondSpellPresentation,
-}
-
-// SpellPresentationNamed is the set an edition names; an unknown name
-// answers the first game's.
+// SpellPresentationNamed is the set an edition names.
 func SpellPresentationNamed(name string) *SpellPresentation {
-	if s, ok := spellPresentations[name]; ok {
-		return s
+	for _, r := range spellPresentations {
+		if r.name == name {
+			return r.set
+		}
 	}
-	return &firstSpellPresentation
+	return spellPresentations[0].set
 }
 
 // FirstSpellPresentation is the first game's set.

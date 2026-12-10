@@ -48,6 +48,10 @@ modder or developer can notice gets no entry.
 - [BASE] The mod window's Terrain page gives a mod water ground its shore and its joint with other water (water and water_strips), as the file and the game accept them.
 - [BASE] The forest brush plants no trees on a mod's water ground and plants on every mod land ground.
 
+### For developers
+
+- [BASE] One table of games (marker files, edition, unrecognised build, mod family); the edition names the script dialect, saved form, new-map grammar and game files row.
+
 ## 0.169.0
 
 ### For players

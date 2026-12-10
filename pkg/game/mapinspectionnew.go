@@ -99,7 +99,7 @@ func newAuthorMap(spec alm.NewMapSpec, mode uint32) (*mapedit.Editor, error) {
 // openNew builds the new map of source in the install's map grammar and
 // inspects it as any opened map.
 func (x *MapInspector) openNew(source string) (*ui.InspectionDocument, error) {
-	spec, mode, err := newMapSpec(source, filesOf(x.installGame()).newMapFormat)
+	spec, mode, err := newMapSpec(source, alm.FormatNamed(x.installGame().Edition().MapFormat))
 	if err != nil {
 		return nil, err
 	}

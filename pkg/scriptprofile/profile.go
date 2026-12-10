@@ -232,13 +232,17 @@ func (p Profile) onExtendedMachine() Profile {
 	return p
 }
 
+// opsProfiles are the profiles by operation vocabulary: one row per game's
+// vocabulary, in Ops order.
+var opsProfiles = [...]*Profile{OpsFirst: &First, OpsSecond: &Second}
+
 // For is the one script profile selector: the profile of operation
-// vocabulary ops, on the extended machine when the map carries the
-// Againrom script record.
+// vocabulary ops, the first row's for a vocabulary without one, on the
+// extended machine when the map carries the Againrom script record.
 func For(ops Ops, extended bool) Profile {
-	p := First
-	if ops == OpsSecond {
-		p = Second
+	p := *opsProfiles[0]
+	if int(ops) < len(opsProfiles) {
+		p = *opsProfiles[ops]
 	}
 	if extended {
 		return p.onExtendedMachine()

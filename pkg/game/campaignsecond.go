@@ -264,8 +264,6 @@ func (secondCampaignRules) chat() *chatAdapter { return &secondChat }
 // campaign runs in campaign mode (R2-ENGINE-296).
 func (secondCampaignRules) chatCampaign(town *Town) bool { return town != nil && town.second != nil }
 
-func (secondCampaignRules) files() *gameFiles { return &secondGameFiles }
-
 // hires reads the campaign's bank when the town holds the campaign; a town
 // without it enters as the first game's.
 func (secondCampaignRules) hires(town *Town, table *mapload.Table) hireState {
@@ -543,11 +541,6 @@ func (t *Town) campaignStage() int32 {
 		return 0
 	}
 	return t.second.bank[768]
-}
-
-// saveForm writes doc in the second game's saved form of its kind.
-func (secondCampaignRules) saveForm(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.DocumentData, bool, error) {
-	return secondSavedForms[savedFormKind(s)].write(f, s, doc)
 }
 
 func (secondCampaignRules) shortcutLayout() ui.ShortcutLayout { return ui.SecondShortcutLayout }

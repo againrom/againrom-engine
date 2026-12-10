@@ -228,13 +228,14 @@ func hireOffers(p *hireProfile, s hireState) []innOffer {
 }
 
 // enterHires is mission entry's hire moment under campaign service rules,
-// which name the hire profile and read town's hire state. Under a profile
+// which read town's hire state, and the game files row files, which names
+// the hire profile. Under a profile
 // whose moment is mission entry, the party keeps each hired member whose
 // row marches, once, and gains a member of each marching row it lacks, in
 // row order; a town without a hire bank, or another profile, enters
 // unchanged.
-func enterHires(rules campaignService, party []mapload.PartyMember, town *Town, table *mapload.Table) ([]mapload.PartyMember, error) {
-	p, s := rules.files().hire, rules.hires(town, table)
+func enterHires(rules campaignService, files *gameFiles, party []mapload.PartyMember, town *Town, table *mapload.Table) ([]mapload.PartyMember, error) {
+	p, s := files.hire, rules.hires(town, table)
 	if p == nil || p.moment != hireAtEntry || s.bank == nil {
 		return party, nil
 	}

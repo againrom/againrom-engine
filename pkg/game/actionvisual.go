@@ -1,6 +1,8 @@
 package game
 
 import (
+	"againrom/pkg/base"
+	"againrom/pkg/data"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"fmt"
@@ -221,7 +223,8 @@ func validateTargetMarks(rows []SnapshotTargetMark) error {
 		kind, count := r.Element>>16, uint16(r.Element)
 		key := [2]uint32{uint32(r.Entity), kind}
 		known := false
-		for _, game := range []rules.SpellGame{rules.SpellGameFirst, rules.SpellGameSecond} {
+		for _, g := range base.Games() {
+			game := data.SpellPresentationNamed(g.Edition().Spells).Game
 			known = known || rules.PictureCapabilityOf(game, int32(kind)).Mark != rules.TargetMarkNone
 		}
 		if !known || count == 0 || count > healBurstLife || seen[key] {

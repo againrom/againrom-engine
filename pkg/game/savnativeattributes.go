@@ -16,7 +16,7 @@ import (
 func projectCurrentPartyActorFields(state *SnapshotSAVDocument, world *sim.World, s Snapshot, table *mapload.Table) error {
 	party := make(map[sim.EntityID]mapload.PartyMember, len(s.CurrentRoster)+len(s.Party))
 	heroes := make(map[sim.EntityID]bool, len(s.Party))
-	heroType := campaignOf(s.game).files().heroSavedType
+	heroType := filesOf(s.game).heroSavedType
 	for id, member := range s.CurrentRoster {
 		party[id] = member
 	}

@@ -148,3 +148,62 @@ func TestStartupCutscenesFollowEdition(t *testing.T) {
 		}
 	}
 }
+
+// A third game is one more row of the game table: detection, its edition,
+// Known, Find, Nameable, the build statement, the slot words and the mod
+// family read it with no other change, and the two games keep their answers.
+func TestAThirdGameIsOneMoreRow(t *testing.T) {
+	kept := games
+	t.Cleanup(func() { games = kept })
+	third := GameRow{
+		Game:         "rom3",
+		Marks:        []string{"allods2.exe", "scenario.dll", "allods3.dat"},
+		Edition:      Edition{SlotWord: "rom3", Game: "rom3", Files: "rom3", Script: "rom2"},
+		Unrecognised: Profile{ID: "rom3", Title: "Third game, unrecognised build", Game: "rom3"},
+		ModFamily:    []string{"rom3"},
+	}
+	games = append(append([]GameRow(nil), kept...), third)
+
+	for _, c := range []struct {
+		extra []string
+		game  Game
+		id    string
+	}{
+		{[]string{"allods2.exe", "scenario.dll", "allods3.dat"}, "rom3", "rom3"},
+		{[]string{"allods2.exe", "scenario.dll"}, GameROM2, ROM2},
+		{[]string{"allods3.dat"}, GameROM1, ROM1},
+		{nil, GameROM1, ROM1},
+	} {
+		m, err := Detect(fixture(t, "unknown-main", c.extra...), lang(""))
+		if err != nil || m.Profile.GameOf() != c.game || m.ID() != c.id {
+			t.Errorf("root with %v: %+v, %v; want %s of %s", c.extra, m, err, c.id, c.game)
+		}
+		if c.game == "rom3" && !strings.Contains(m.String(), "unrecognised build and language") {
+			t.Errorf("third game's statement %q", m.String())
+		}
+	}
+	if e := Game("rom3").Edition(); e.Files != "rom3" || e.Script != "rom2" || e.SlotWord != "rom3" {
+		t.Errorf("third game's edition %+v", e)
+	}
+	if !Game("rom3").Known() || Game("rom4").Known() || !GameROM2.Known() || !Game("").Known() {
+		t.Error("Known does not read the table")
+	}
+	if Game("rom4").Edition().Game != GameROM1 || Game("").Normal() != GameROM1 {
+		t.Error("a game without a row is not the default game")
+	}
+	if p, ok := Find("rom3"); !ok || p.GameOf() != "rom3" || !Nameable("rom3") || Nameable(ROM1) {
+		t.Errorf("Find(rom3) = %+v, %v", p, ok)
+	}
+	if got := strings.Join(SlotWords(), ","); got != "rom1,rom2,rom3" {
+		t.Errorf("slot words %s", got)
+	}
+	if got := strings.Join(AppliesTo("rom3"), ","); got != "rom3,rom3" || ModFamilyOf("rom3") != "rom3" {
+		t.Errorf("third game applies to %s", got)
+	}
+	if got := strings.Join(AppliesTo(ROM2RU), ","); got != "rom2-ru,rom2" {
+		t.Errorf("second game applies to %s", got)
+	}
+	if got := Games(); len(got) != 3 || got[2] != "rom3" {
+		t.Errorf("games %v", got)
+	}
+}

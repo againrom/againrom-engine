@@ -5,11 +5,11 @@ import (
 	"slices"
 )
 
-// Edition is what the two games differ in, stated as data. A profile selects
-// one through its game, once, when the base is detected; code outside this
-// package reads the fields and never compares a game. Behaviour that is not a
-// value sits behind the game package's campaign service, which is picked from
-// Campaign.
+// Edition is what the games differ in, stated as data. A profile selects one
+// through its game's row, once, when the base is detected; code outside this
+// package reads the fields and never compares a game. A field holding a name
+// names a row of another package's table. Behaviour that is not a value sits
+// behind the game package's campaign service, which is picked from Campaign.
 type Edition struct {
 	// SlotWord leads the file names of the game's quick and timed save slots.
 	SlotWord string
@@ -64,8 +64,24 @@ type Edition struct {
 	Tips string
 
 	// Spells names the spell presentation set: each effect identifier's
-	// life, art, light and sound rules.
+	// life, art, light and sound rules, and the spell game whose rule
+	// tables the set presents.
 	Spells string
+
+	// Script names the script dialect of the game's maps: the World's game
+	// profile and the script operations and limits its maps compile under.
+	Script string
+
+	// Save names the saved form a new save of the game is written in. A
+	// save on disk is read by its own envelope.
+	Save string
+
+	// MapFormat names the map grammar the editor builds a new map in. A map
+	// on disk is read by its own version.
+	MapFormat string
+
+	// Files names the row of readers of the game's installed files.
+	Files string
 
 	// WorldMap names the world-map description: the campaign map's art,
 	// modes, pick rule, travel and text as data.
@@ -111,10 +127,6 @@ type Edition struct {
 	// empty when no evidence exists, and the launch switch for the original
 	// generator then runs the default mode.
 	OriginalGenerator string
-
-	// ModFamily are the words a mod's applies-to list names every base of
-	// the game by, beside each base's own id.
-	ModFamily []string
 }
 
 // CutsceneArchive is one archive cutscenes play from.
@@ -260,6 +272,10 @@ var firstEdition = Edition{
 	Tips:                      "rom1",
 	Options:                   "rom1",
 	Spells:                    "rom1",
+	Script:                    "rom1",
+	Save:                      "rom1",
+	MapFormat:                 "rom1",
+	Files:                     "rom1",
 	CompanionObjectiveMission: 40,
 	HeroBand:                  HeroBandRole,
 	Cutscenes: map[string]CutsceneArchive{
@@ -268,15 +284,13 @@ var firstEdition = Edition{
 	},
 	StartupCutscenes:  append([]string{"logos/buka.smk", "logos/nival.smk", "logos/1c.smk"}, numberedCutscenes("intro")...),
 	OriginalGenerator: "msvc",
-	ModFamily:         []string{"rom1"},
 }
 
 var secondEdition = Edition{
-	SlotWord:  "rom2",
-	Game:      GameROM2,
-	SaveTag:   GameROM2,
-	Campaign:  CampaignDestinations,
-	ModFamily: []string{"rom2"},
+	SlotWord: "rom2",
+	Game:     GameROM2,
+	SaveTag:  GameROM2,
+	Campaign: CampaignDestinations,
 
 	CampaignEndStage: 120,
 
@@ -290,6 +304,10 @@ var secondEdition = Edition{
 	Options:      "rom2",
 	MissionKeys:  "pickup-p",
 	Spells:       "rom2",
+	Script:       "rom2",
+	Save:         "rom2",
+	MapFormat:    "rom2",
+	Files:        "rom2",
 	TextCodePage: WindowsText,
 	Cutscenes: map[string]CutsceneArchive{
 		"video4": {Path: "video.res", Name: "video"},
@@ -324,12 +342,12 @@ var secondEdition = Edition{
 }
 
 // AppliesTo are the names a base answers to in a mod's applies-to list: its
-// id, then the family words of the edition of the profile carrying that id. An
-// id no profile carries answers to itself alone.
+// id, then the family words of the game of the profile carrying that id. An id
+// no profile carries answers to itself alone.
 func AppliesTo(id string) []string {
 	names := []string{id}
 	if p, ok := Find(id); ok {
-		names = append(names, p.Edition().ModFamily...)
+		names = append(names, p.GameOf().ModFamily()...)
 	}
 	return names
 }
@@ -343,17 +361,18 @@ func numberedCutscenes(directory string) []string {
 	return names
 }
 
-// Edition is the game's edition. The empty game and any game this package
-// does not name are the first game, as Profile.GameOf reads them.
-func (g Game) Edition() Edition {
-	if g == GameROM2 {
-		return secondEdition
-	}
-	return firstEdition
-}
+// Edition is the game's edition. The empty game and any game without a row
+// read the default game's.
+func (g Game) Edition() Edition { return g.row().Edition }
 
-// SlotWords are the slot words of every game's edition.
-func SlotWords() []string { return []string{firstEdition.SlotWord, secondEdition.SlotWord} }
+// SlotWords are the slot words of every game's edition, in table order.
+func SlotWords() []string {
+	words := make([]string, len(games))
+	for i, r := range games {
+		words[i] = r.Edition.SlotWord
+	}
+	return words
+}
 
 // Edition is the profile's edition.
 func (p Profile) Edition() Edition { return p.GameOf().Edition() }
@@ -365,20 +384,20 @@ func (p Profile) CastNeedsSight() bool { return p.Edition().CastNeedsSight }
 // HasFirstData reports whether the profile reads the data the first game ships.
 func (p Profile) HasFirstData() bool { return p.Edition().FirstData }
 
-// Known reports whether g is a game this package names; the empty game is the
-// first game.
-func (g Game) Known() bool { return g == "" || g == GameROM1 || g == GameROM2 }
+// Known reports whether g is a game with a row; the empty game is the default
+// game.
+func (g Game) Known() bool { return g == "" || g.row().Game == g }
 
-// Normal is g with the empty game read as the first game.
+// Normal is g with the empty game read as the default game.
 func (g Game) Normal() Game {
 	if g == "" {
-		return GameROM1
+		return games[0].Game
 	}
 	return g
 }
 
 // SameGame reports whether a and b name one game, the empty game being the
-// first.
+// default.
 func SameGame(a, b Game) bool { return a.Normal() == b.Normal() }
 
 // FontText is the font's code page: the text is written as the font draws it.

@@ -47,7 +47,7 @@ func (x *MapInspector) openModel(b []byte) (*mapedit.Editor, error) {
 }
 
 func (x *MapInspector) listedMapName(raw string) string {
-	table := editRows[filesOf(x.installGame()).newMapFormat].text
+	table := editRows[alm.FormatNamed(x.installGame().Edition().MapFormat)].text
 	return alm.MapNameText.In(table.codec(x.textSelector())).Decode([]byte(raw))
 }
 

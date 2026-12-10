@@ -74,7 +74,7 @@ func (f *FrontEnd) levelBounds(row characterStoreRow, c storedCharacter) levelBo
 	if len(row.levels) == 0 {
 		return levelBounds{}
 	}
-	r, dialect := mapload.TableRules(f.Table), tableFiles(f.Table).scriptDialect
+	r, dialect := mapload.TableRules(f.Table), tableDialect(f.Table)
 	best := int32(0)
 	for s := data.SkillBlade; s < data.SkillSlots; s++ {
 		best = max(best, sim.HeldSkillLevel(dialect, r, c.skillXP[s]))

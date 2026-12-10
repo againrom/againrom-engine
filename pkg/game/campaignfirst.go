@@ -34,11 +34,6 @@ func (firstCampaignRules) captureMission(_ *FrontEnd, s *Snapshot) { s.noticeOpe
 
 func (firstCampaignRules) exportable(Snapshot) error { return nil }
 
-// saveForm writes doc in the first game's saved form of its kind.
-func (firstCampaignRules) saveForm(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.DocumentData, bool, error) {
-	return firstSavedForms[savedFormKind(s)].write(f, s, doc)
-}
-
 func (firstCampaignRules) refuseCompleted(f *FrontEnd, s Snapshot) error {
 	if s.Mission != 0 {
 		return nil
@@ -135,8 +130,6 @@ func (firstCampaignRules) chat() *chatAdapter { return &firstChat }
 
 // chatCampaign: the first game's adapter has no campaign rule.
 func (firstCampaignRules) chatCampaign(*Town) bool { return false }
-
-func (firstCampaignRules) files() *gameFiles { return &firstGameFiles }
 
 // hires: the first game keeps no hire bank.
 func (firstCampaignRules) hires(town *Town, table *mapload.Table) hireState {

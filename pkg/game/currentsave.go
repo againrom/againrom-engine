@@ -97,7 +97,7 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	}
 	// The game's saved form of the document's kind; the engine's own
 	// document travels in its leaf where the form writes other records.
-	native, leaf, err := campaignOf(s.game).saveForm(f, s, doc)
+	native, leaf, err := editionSavedForms(s.game.Edition())[savedFormKind(s)].write(f, s, doc)
 	if err != nil {
 		return nil, err
 	}
