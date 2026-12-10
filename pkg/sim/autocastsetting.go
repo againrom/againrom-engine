@@ -117,7 +117,8 @@ func (w *World) SetAutoCast(player uint32, s AutoCastSetting) bool {
 // Heal and Shield (R2-ENGINE-346); Bless and Haste; the four protections and
 // Invisibility (R2-ENGINE-347). Second-game rows reach them through their arm.
 // blessPaused: the level skips a candidate a Bless was prepared at within
-// blessPauseTicks (R2-ENGINE-1200, R2-ENGINE-349).
+// blessPauseTicks (R2-ENGINE-1200, R2-ENGINE-349); the Maximum level's ally
+// attempts carry the same test, its self Invisibility none (R2-ENGINE-3550).
 var autoCastTiers = [...]struct {
 	bit         AutoCastSetting
 	mana        int32
@@ -126,7 +127,7 @@ var autoCastTiers = [...]struct {
 }{
 	{0x08, 5, autoCastArmsAt(1), false},
 	{0x10, 10, autoCastArmsAt(2), true},
-	{0x20, 40, autoCastArmsAt(3), false},
+	{0x20, 40, autoCastArmsAt(3), true},
 }
 
 // AutoCastLevelOfArm is the level whose list holds arm, or zero.
@@ -209,6 +210,11 @@ func (w *World) supportCast(ci int) {
 	s := w.AutoCast(caster.Owner)
 	policy := supportCastPolicy{minimumMana: autoCastTiers[0].mana}
 	if computer, ok := w.computerSupport(caster); ok {
+		// The computer heal and support stand behind the mage bit (AI-784,
+		// R2-ENGINE-3551).
+		if !skillMage(caster) {
+			return
+		}
 		policy, s = computer, computerSupportSetting
 	} else if caster.Owner != SelfSlot {
 		return

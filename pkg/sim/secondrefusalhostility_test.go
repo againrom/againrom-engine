@@ -261,6 +261,9 @@ func areaHostilityWorld(t *testing.T, second bool, victimHP, victimMaxHP int32, 
 			ID: 14, Area: true, Distribution: distributionDiamond, Radius: 1, AreaDuration: 2,
 			TargetsUnit: true, EffectKind: EffectScanRange, EffectMode: EffectDuration, EffectDuration: 200,
 		})
+		// Blizzard: a damaging area whose hit is not the Fire Ball's direct
+		// copy, so it reaches the area gate alone.
+		fire.ID = 7
 		fire = secondRow(fire)
 		script = secondGameScript(t, nil, nil, nil)
 	}
@@ -300,7 +303,17 @@ func TestSecondGameAreaHitDefersReverseHostilityWhenNoConditionHolds(t *testing.
 		t.Fatal("damaging area hit flipped reverse hostility while victim stayed above half health")
 	}
 	if got := w.entities[1].AreaHitCount; got != 2 {
-		t.Fatalf("AreaHitCount after Fireball = %d, want 2", got)
+		t.Fatalf("AreaHitCount after Blizzard = %d, want 2", got)
+	}
+	// A Fire Ball's copy reaches the blow resolver: both directions turn at
+	// once, and the area gate after it finds the reverse set and counts
+	// nothing (R2-ENGINE-3572).
+	ball, _, _ := areaHostilityWorld(t, true, 100, 100, Relations{})
+	pulseAreaAtVictim(ball, secondRow(SpellRule{ID: 2, School: 1, Area: true, Distribution: distributionDiamond, Radius: 1,
+		TargetsUnit: true, Damaging: true, DamageMin: 1, DamageMax: 1}), areaModeBlast)
+	if !ball.relations.Hostile(SelfSlot, 2) || !ball.relations.Hostile(2, SelfSlot) || ball.entities[1].AreaHitCount != 0 {
+		t.Fatalf("Fire Ball: fwd=%v rev=%v count=%d, want true, true, 0", ball.relations.Hostile(SelfSlot, 2),
+			ball.relations.Hostile(2, SelfSlot), ball.entities[1].AreaHitCount)
 	}
 
 	// Locked reverse relation returns without flipping or incrementing the counter.

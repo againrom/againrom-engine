@@ -328,4 +328,14 @@ func TestAutoCastHealsInReachAndPausesAfterBless(t *testing.T) {
 	if spell, at, cast := acsLevel(w); !cast || spell != 23 || at != 3 {
 		t.Fatalf("haste: cast %v spell %d at %d, want Bless at 3", cast, spell, at)
 	}
+
+	// The Maximum level's protections pass the same units (R2-ENGINE-3550).
+	w = acsWorld(t, Relations{}, AutoCastMaximum|AutoCastOwn, acsMask(16), 0,
+		acsUnit(2, SelfSlot, 4, 100), acsUnit(3, SelfSlot, 5, 100))
+	for _, i := range []int{0, 1} {
+		w.entities[i].blessPrepared = w.tick + 1
+	}
+	if spell, at, cast := acsLevel(w); !cast || spell != 16 || at != 3 {
+		t.Fatalf("maximum: cast %v spell %d at %d, want spell 16 at 3", cast, spell, at)
+	}
 }

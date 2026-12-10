@@ -61,10 +61,10 @@ func TestCarryMissionHomeOnASessionAloneCarriesPartyAndPurse(t *testing.T) {
 	}
 }
 
-// A purse a script took 100 below zero comes home as -100 in the first game,
-// which buys nothing and keeps its 32 bits in a save; the second game reads
-// the same word unsigned (DIV-6129).
-func TestAPurseBelowZeroComesHomeNegativeInTheFirstGame(t *testing.T) {
+// A purse a script took 100 below zero comes home as -100 in both games,
+// which buys nothing and keeps its 32 bits in a save (TOWN-616,
+// R2-ENGINE-3573).
+func TestAPurseBelowZeroComesHomeNegativeInBothGames(t *testing.T) {
 	const word = uint32(1<<32 - 100)
 	second := base.GameROM2.Edition()
 	for _, c := range []struct {
@@ -73,7 +73,7 @@ func TestAPurseBelowZeroComesHomeNegativeInTheFirstGame(t *testing.T) {
 		gold int
 	}{
 		{"first", townInstall{}, -100},
-		{"second", townInstall{table: &mapload.Table{Edition: &second}}, int(word)},
+		{"second", townInstall{table: &mapload.Table{Edition: &second}}, -100},
 	} {
 		s := CampaignSession{Town: NewTown(Campaign{})}
 		ms := continuityMission(t, 10, sim.ScriptInstantWin)
@@ -86,7 +86,7 @@ func TestAPurseBelowZeroComesHomeNegativeInTheFirstGame(t *testing.T) {
 		if s.Town.Gold() != c.gold {
 			t.Fatalf("%s: town gold %d, want %d", c.name, s.Town.Gold(), c.gold)
 		}
-		if back, ok := tableCampaign(c.in.table).purse().word(s.Town.Gold()); !ok || back != word {
+		if back, ok := purseWord(s.Town.Gold()); !ok || back != word {
 			t.Fatalf("%s: purse word %#x (%v), want %#x", c.name, back, ok, word)
 		}
 		if bought := s.Town.spend(10); bought == (c.gold < 0) {

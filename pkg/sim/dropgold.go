@@ -69,7 +69,7 @@ func (w *World) applyPlayerDropGold(player, amount uint32, at CellPoint) {
 		return
 	}
 	i := w.playerFirstActor(player)
-	if i < 0 || w.purses[player] < amount {
+	if i < 0 || w.purses[player] < amount || w.game.signedGoldDrop && (int32(amount) <= 0 || int32(amount) > int32(w.purses[player])) {
 		return
 	}
 	x, y := w.entities[i].X, w.entities[i].Y

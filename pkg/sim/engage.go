@@ -125,12 +125,13 @@ func (w *World) refreshMaskedGroupActivity() {
 // of reach the mage walks into reach with the cast armed, and during a loaded
 // strike the armed cast waits for the strike to end. The draw reads no
 // cast state of the mage, so with a cast pending it replaces the retained
-// order as a creature's slot draw does (AI-376). It reports whether the cast
-// took the pass.
+// order as a creature's slot draw does (AI-376). Only an actor with the mage
+// bit reaches it, whatever its mana (MAGIC-AI-012, R2-ENGINE-3551). It reports
+// whether the cast took the pass.
 func (w *World) mageEngageCast(i int, victim EntityID) bool {
 	e := w.entities[i]
 	r := castRequest{issuer: castEngage, caster: i, aim: castAim{target: victim, victim: victim}}
-	if !w.computerControlledUnit(e) || !isMage(e) || w.castRecoveryRefuses(r) {
+	if !w.computerControlledUnit(e) || !skillMage(e) || w.castRecoveryRefuses(r) {
 		return false
 	}
 	if e.Mind > 59 && w.rng.aiRange(100) < 30 {

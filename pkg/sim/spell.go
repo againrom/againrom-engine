@@ -298,7 +298,13 @@ func (w *World) ordinaryEffect(ci, ti int, rule SpellRule, power int32) bool {
 // ordinaryAreaEffect shares the payload with an ordinary point application but
 // runs AreaEffect's distinct post-payload attribution programme.
 func (w *World) ordinaryAreaEffect(ci, ti int, rule SpellRule, power int32) bool {
-	applied := w.ordinaryEffectPayload(ci, ti, rule, power, blowArea)
+	blow := blowArea
+	if areaRow(rule.arm()).footprint {
+		// Fire Ball applies a copy of its damage object, which carries the
+		// caster to the blow resolver as a direct hit (R2-ENGINE-3572).
+		blow = blowDirect
+	}
+	applied := w.ordinaryEffectPayload(ci, ti, rule, power, blow)
 	if applied {
 		w.areaAttribution(ci, ti, rule)
 	}

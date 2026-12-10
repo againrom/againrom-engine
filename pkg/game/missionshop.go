@@ -198,7 +198,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	}
 	n := *t.sess
 	town := *t.sess.Town
-	town.cityObjects, town.open, town.gold = nil, false, tableCampaign(t.in.Table).purse().gold(mw.world.Purse(owner))
+	town.cityObjects, town.open, town.gold = nil, false, purseGold(mw.world.Purse(owner))
 	n.Town = &town
 	n.Carried = mapload.CarryParty(mw.mission.party[k:k+1], mw.world, []sim.EntityID{hero})
 	n.originalCity = nil
@@ -298,7 +298,7 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 		return false
 	}
 	sold, bought := shopDealDiff(stacks, held, v.rule, t.in.Table)
-	purse, _ := tableCampaign(t.in.Table).purse().word(t.sess.Town.gold)
+	purse, _ := purseWord(t.sess.Town.gold)
 	if len(sold) == 0 && len(bought) == 0 && purse == mw.world.Purse(v.owner) {
 		return true
 	}

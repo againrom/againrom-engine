@@ -32,6 +32,16 @@ func (w *World) resolveDamageAttribution(ci, ti int, damageKind int8) {
 	}
 }
 
+// blowKind is the damage kind a blow hands the resolver: the attacker's live
+// element kind, 1..5 for a Fire..Astral triple and 0 with none, so a mage's
+// blow kill trains the School of that Spells row (MAGIC-639, R2-ENGINE-3567).
+func blowKind(a Entity) int8 {
+	if d := a.SecondaryDamage; d.Base != 0 || d.Spread != 0 {
+		return int8(d.Selector) + 1
+	}
+	return 0
+}
+
 // pointAttribution is the non-Defensive PointEffect tail. Drain Life builds no
 // point envelope and bypasses it. Definition loss clears prior credit; an
 // ownerless but still defined caster retains it.
@@ -85,12 +95,11 @@ func (w *World) areaAttribution(ci, ti int, rule SpellRule) {
 	w.tailSpell(target, rule)
 }
 
-// tailSpell is the kill spell a point or area tail writes: the spell id
-// where the game's spell row writes one (spellRow.tailSpell).
+// tailSpell is the kill spell a point or area tail writes over the
+// resolver's kind: the spell id, in both games (MAGIC-637, MAGIC-638,
+// R2-ENGINE-3565, R2-ENGINE-3566).
 func (w *World) tailSpell(target *Entity, rule SpellRule) {
-	if w.spellRow().tailSpell {
-		target.KillCreditSpell = int8(rule.ID)
-	}
+	target.KillCreditSpell = int8(rule.ID)
 }
 
 // processNewKillCredits is the delayed death processor. standing holds the

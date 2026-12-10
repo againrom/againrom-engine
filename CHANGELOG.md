@@ -23,6 +23,7 @@ modder or developer can notice gets no entry.
 - [BASE] Each companion's party walks to its mission on the world map along a road of its own colour; the main party's road is unchanged.
 - [BASE] A mage on automatic support heals the first wounded companion within Heal's reach and leaves a unit without Bless and Haste for 20 ticks after a Bless; a returning Outpost monster whose cell is taken waits for it instead of appearing on a distant free cell.
 - [ROM1] A purse a script took below zero now shows as negative in town and buys nothing in a shop, school or tavern; the save keeps the same 32 bits.
+- [ROM1] [ROM2] A spell kill trains the spell's own school and a mage's blow the weapon's element; in the second game a Fire Ball makes both owners hostile at once and a purse below zero cannot drop gold; the backpack shows a negative purse with its minus; in the first game a second scroll read during a cast burns and costs mana, and on a multiplayer map a cleared computer group comes back around its centre; computer creatures without the mage class no longer cast from a book.
 
 ### For map makers and modders
 

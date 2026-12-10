@@ -111,6 +111,13 @@ func TestMissionPackGroupsThePurseOnly(t *testing.T) {
 	if want := "25002500" + "5,001,5005,001,500"; got != want {
 		t.Fatalf("pack counts drew %q, want %q", got, want)
 	}
+	// A purse a script took below zero reads signed, grouped with its minus
+	// (TOWN-615).
+	s.PackCount = []uint32{2500, 1<<32 - 1100}
+	calls = text.Record(func() { renderPackBarArt(s, 0, 9, image.Rect(0, 678, 864, 768), font, nil, -1, nil) })
+	if got, want := recordedText(font, calls), "25002500"+"-1,100-1,100"; got != want {
+		t.Fatalf("a purse below zero drew %q, want %q", got, want)
+	}
 }
 
 // TestSightPrintsOneTruncatedDecimal is HERO-104's first `%d.%d` row: whole

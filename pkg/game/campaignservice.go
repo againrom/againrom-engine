@@ -38,8 +38,6 @@ type campaignService interface {
 	// carries: a record it states itself, that record's home word and the
 	// offer label source.
 	recordProfile() campaignRecordProfile
-	// purse is how the game's town reads the participant's purse.
-	purse() townPurse
 	// validateSession checks the campaign part of a decoded session record.
 	validateSession(s *currentSessionData) error
 	// validateAuthored checks a save the engine wrote for this campaign.

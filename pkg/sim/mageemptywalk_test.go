@@ -103,6 +103,18 @@ func TestASecondGameMageWithTheManaStillCastsFromItsBook(t *testing.T) {
 	if e := w.entities[0]; e.AttackPhase == AttackCharging || e.AttackPhase == AttackCasting {
 		t.Fatalf("the paying mage loaded a strike, phase %v", e.AttackPhase)
 	}
+	// The same caster with the mana and no mage bit never reaches the book
+	// choice or the computer support (R2-ENGINE-3551).
+	w = emptyWalkMage(t, true, false)
+	w.entities[0].Humanoid, w.entities[0].NativeClass = true, NativeClass{Present: true, Fighter: true}
+	w.orderAttack(0, 2)
+	if _, cast := w.bookCastIndex(1); cast {
+		t.Fatalf("a caster without the mage bit armed %+v", w.bookCasts)
+	}
+	w.supportCast(0)
+	if len(w.bookCasts) != 0 || len(w.casts) != 0 {
+		t.Fatalf("a caster without the mage bit prepared support %+v %+v", w.bookCasts, w.casts)
+	}
 }
 
 // Control: a second-game caster with a staff and no book strikes at once, as

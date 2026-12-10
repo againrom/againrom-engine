@@ -49,6 +49,10 @@ func teleportStack(w *World) uint32 {
 }
 
 // Two teleport scrolls used in a row both cast, the second after the first.
+// In the first game the second, read during the started first cast, sits in
+// the reader's one scroll pointer: it survives a save, the first cast's
+// release destroys it, and the second cast pays Teleport's mana (AI-1274).
+// The second game keeps the scroll and pays nothing.
 func TestScrollQueueTwoTeleportsBothCast(t *testing.T) {
 	scrollQueueGames(t, func(t *testing.T, second bool) {
 		w := scrollQueueWorld(t, second, 2)
@@ -58,9 +62,25 @@ func TestScrollQueueTwoTeleportsBothCast(t *testing.T) {
 		if scrollQueuedCount(w) != 1 || len(w.scrollCasts) != 2 || w.scrollCasts[0].Queued {
 			t.Fatalf("second scroll not queued behind the first: %+v", w.scrollCasts)
 		}
+		if !w.scrollCasts[0].Started || w.scrollCasts[1].Held == second {
+			t.Fatalf("second scroll held %v behind a started cast: %+v", !second, w.scrollCasts)
+		}
+		if !second {
+			form, err := w.MarshalBinary()
+			var loaded World
+			if err == nil {
+				err = loaded.UnmarshalBinary(form)
+			}
+			if err != nil || !reflect.DeepEqual(loaded.ScrollCasts(), w.ScrollCasts()) || loaded.Hash() != w.Hash() {
+				t.Fatalf("held scroll changed through the save (%v): %+v", err, loaded.ScrollCasts())
+			}
+		}
 		var seen []CellPoint
+		before, least, spent := w.entities[0].Mana, w.entities[0].Mana, false
 		for n := 0; n < 400 && (len(w.scrollCasts) != 0 || len(seen) < 2); n++ {
 			Step(w, nil)
+			least = min(least, w.entities[0].Mana)
+			spent = spent || len(w.scrollCasts) == 1 && w.scrollCasts[0].Spent
 			at := CellPoint{X: w.entities[0].X, Y: w.entities[0].Y}
 			if (at == first || at == next) && (len(seen) == 0 || seen[len(seen)-1] != at) {
 				seen = append(seen, at)
@@ -68,6 +88,9 @@ func TestScrollQueueTwoTeleportsBothCast(t *testing.T) {
 		}
 		if !reflect.DeepEqual(seen, []CellPoint{first, next}) || len(w.carried[0]) != 1 || len(w.scrollCasts) != 0 {
 			t.Fatalf("relocations %v, pack %+v, casts %+v", seen, w.carried[0], w.scrollCasts)
+		}
+		if paid := before - least; spent == second || paid != map[bool]int32{false: 7, true: 0}[second] {
+			t.Fatalf("spent %v, mana paid %d", spent, paid)
 		}
 	})
 }
@@ -158,6 +181,16 @@ func TestScrollQueueThirdReplacesWaitingAndSaves(t *testing.T) {
 		Step(w, []Command{UseScrollAt(1, 0, b)})
 		if scrollQueuedCount(w) != 1 || len(w.scrollCasts) != 1 || w.scrollCasts[0].X != b.X || w.scrollCasts[0].Y != b.Y || teleportStack(w) != 2 {
 			t.Fatalf("waiting scroll not replaced: casts %+v pack %+v", w.scrollCasts, w.carried[0])
+		}
+		// Behind a started cast the first game's waiting scroll is held in the
+		// scroll pointer, and a third read loses it (AI-1274); the second game
+		// returns it.
+		h := scrollQueueWorld(t, second, 3)
+		Step(h, []Command{UseScrollAt(1, 0, a)})
+		Step(h, []Command{UseScrollAt(1, 0, b)})
+		Step(h, []Command{UseScrollAt(1, 0, CellPoint{X: 9, Y: 9})})
+		if want := map[bool]uint32{false: 0, true: 1}[second]; len(h.scrollCasts) != 2 || teleportStack(h) != want {
+			t.Fatalf("third read: pack %d, want %d; casts %+v", teleportStack(h), want, h.scrollCasts)
 		}
 		if second {
 			// The synthetic second-game state has no native form to save.

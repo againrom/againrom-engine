@@ -325,13 +325,19 @@ func drawInventoryCell(dst *image.RGBA, box image.Rectangle, pic *image.RGBA, bo
 
 // drawInventoryPackCount uses icon-left+3 and mapped-bottom-14.
 // It clips to the cell width and readout height.
+// The purse's count is its 32-bit word read signed, so a purse a script took
+// below zero draws with its minus, grouped (TOWN-615, R2-ENGINE-3574).
 func drawInventoryPackCount(dst *image.RGBA, box image.Rectangle, bottom int, count uint32, purse bool, f *text.Font) {
-	if f == nil || count < 2 {
+	n := int64(count)
+	if purse {
+		n = int64(int32(count))
+	}
+	if f == nil || n >= 0 && n < 2 {
 		return
 	}
 	s := strconv.FormatUint(uint64(count), 10)
 	if purse {
-		s = GroupDigits(int64(count))
+		s = GroupDigits(n)
 	}
 	w, h := f.Measure(s)
 	if w <= 0 || h <= 0 {

@@ -27,14 +27,23 @@ type gameProfile struct {
 	deathRollAt64 bool
 	// deathItemRoll: the death roll draws the item roll after the gold.
 	deathItemRoll bool
+	// signedGoldDrop: a hand gold drop compares the amount and the purse
+	// signed, so a purse below zero drops nothing (R2-ENGINE-3573).
+	signedGoldDrop bool
+	// scrollPointer: a reader holds one scroll pointer. A scroll read during
+	// a started scroll cast waits in it, the started cast's release destroys
+	// it, and its own cast then pays mana; a replaced waiting scroll is lost
+	// (AI-1273, AI-1274).
+	scrollPointer bool
 
 	// tickClock: session clock or native uint64 tick (tickClocks).
 	tickClock tickClockRule
 	// buildingCasters: the map's type-9 mode-4 records build casters.
 	buildingCasters buildingCasterRule
 	// outposts: the map's type-10 pass builds Outposts (DeclareOutposts).
-	outposts      bool
-	sessionReturn int32
+	outposts bool
+	// outpost: how the game's Outposts bring a group back (outpostRow).
+	outpost outpostRow
 	// scriptRows: the second game's script op bodies, added to the shared ones;
 	// a dialect without rows runs the shared bodies only.
 	scriptRows scriptOpRows
@@ -361,9 +370,10 @@ func newGameProfile(d ScriptDialect) gameProfile {
 	rows := rowtable.New[func() gameProfile]("game profile", "",
 		rowtable.Row[func() gameProfile]{Name: "rom1", Value: func() gameProfile {
 			return gameProfile{
-				sessionReturn:       sessionReturnPasses,
+				outpost:             firstGameOutposts,
 				buildings:           firstGameBuildings,
 				dropsEmptyScript:    true,
+				scrollPointer:       true,
 				scoreEffectSpell:    20,
 				blow:                firstGameBlow,
 				skillAward:          firstGameSkillAward,
@@ -385,10 +395,11 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				fillsEmptyCreatureBook:     true,
 				deathRollAt64:              true,
 				deathItemRoll:              true,
+				signedGoldDrop:             true,
 				tickClock:                  nativeTickClock,
 				buildingCasters:            buildingCastersBuilt,
 				outposts:                   true,
-				sessionReturn:              sessionReturnPasses,
+				outpost:                    secondGameOutposts,
 				buildings:                  secondGameBuildings,
 				innDeliveries:              true,
 				sessionLeave:               secondGameSearch,

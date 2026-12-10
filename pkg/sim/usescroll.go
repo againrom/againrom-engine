@@ -21,6 +21,13 @@ type ScrollCast struct {
 	// cast in progress. It sorts after the caster's other record and owns
 	// no order until the cast and its recovery end.
 	Queued bool
+	// Held marks a waiting scroll read while the cast ahead of it had
+	// started: it sits in the reader's scroll pointer, which that cast's
+	// release clears (gameProfile.scrollPointer).
+	Held bool `json:",omitempty"`
+	// Spent marks a cast whose scroll that release destroyed: it owns no
+	// item, returns none, and pays its spell's mana when it starts.
+	Spent bool `json:",omitempty"`
 	// FanPrepared marks a Prismatic Spray scroll whose ray fan was already
 	// selected and queued at admission, before wind-up (MAGIC-487, R2-ENGINE-2236).
 	FanPrepared bool `json:",omitempty"`
@@ -192,10 +199,14 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	if atCell {
 		c.Target = 0
 	}
+	if ahead, ok := w.scrollIndex(e.ID); queued && ok && w.game.scrollPointer {
+		c.Held = w.scrollCasts[ahead].Started
+	}
 	k := sort.Search(len(w.scrollCasts), func(i int) bool { return w.scrollCasts[i].Caster >= e.ID })
 	if queued {
-		// A third scroll replaces the waiting one and returns its item.
-		if old, ok := w.queuedScrollIndex(e.ID); ok && !w.refundScroll(ci, old) {
+		// A third scroll replaces the waiting one. A scroll the pointer held
+		// is lost, a spent one owns no item; any other returns its item.
+		if old, ok := w.queuedScrollIndex(e.ID); ok && !w.dropWaitingScroll(ci, old) {
 			return false
 		}
 		k = sort.Search(len(w.scrollCasts), func(i int) bool { return w.scrollCasts[i].Caster > e.ID })
@@ -236,6 +247,35 @@ func (w *World) armScroll(ci int, r castRequest, c ScrollCast, rule SpellRule) {
 	}
 }
 
+// dropWaitingScroll removes the caster's waiting scroll at k for a scroll
+// read after it: a held scroll is destroyed, a spent one leaves nothing, and
+// any other returns its item (AI-1273, AI-1274).
+func (w *World) dropWaitingScroll(ci, k int) bool {
+	c := w.scrollCasts[k]
+	if !c.Held {
+		return w.refundScroll(ci, k)
+	}
+	if !w.retireSessionObject(c.Item, c.Reservation) {
+		return false
+	}
+	w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
+	return true
+}
+
+// spendHeldScroll is a scroll cast's release clearing the reader's scroll
+// pointer: the waiting scroll it holds is destroyed and its cast is spent.
+func (w *World) spendHeldScroll(id EntityID) {
+	k, ok := w.queuedScrollIndex(id)
+	if !ok || !w.scrollCasts[k].Held {
+		return
+	}
+	c := &w.scrollCasts[k]
+	if !w.retireSessionObject(c.Item, c.Reservation) {
+		return
+	}
+	c.Held, c.Spent, c.Item.ObjectID, c.Reservation = false, true, 0, 0
+}
+
 func (w *World) cancelScroll(ci int) bool {
 	k, ok := w.scrollIndex(w.entities[ci].ID)
 	if !ok {
@@ -261,7 +301,11 @@ func (w *World) cancelScrollAt(ci, k int) bool {
 
 func (w *World) refundScroll(ci, k int) bool {
 	c := w.scrollCasts[k]
-	if c.FanPrepared {
+	if c.Spent && c.Queued {
+		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
+		return true
+	}
+	if c.FanPrepared || c.Spent {
 		if !w.retireSessionObject(c.Item, c.Reservation) {
 			return false
 		}
@@ -351,7 +395,7 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 			// recovery have ended.
 			if !w.castHolds(ci, waitCastAction) && !w.admission(ci).waits(executeCast) {
 				w.armScroll(ci, castRequest{issuer: castScroll, caster: ci}, *c, rule)
-				c.Queued = false
+				c.Queued, c.Held = false, false
 			}
 			k++
 			continue
@@ -403,6 +447,18 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 				k++
 				continue
 			}
+			// A spent cast is admitted with an empty scroll pointer: a mage
+			// pays the spell's mana, and one short of it is refused (MAGIC-317,
+			// MAGIC-TELEPORT-366, AI-1274).
+			if c.Spent {
+				if !bookAffords(*e, rule) {
+					if !w.cancelScrollAt(ci, k) {
+						k++
+					}
+					continue
+				}
+				debitBook(e, rule)
+			}
 			// The walk ends as the book cast's does: the member stands.
 			w.standCaster(ci)
 			e = &w.entities[ci]
@@ -449,6 +505,9 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 		// actor storage. An ineffective completed cast still consumes its item.
 		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
 		w.releaseScroll(ci, state, rule, power.Signed, obs)
+		if w.game.scrollPointer {
+			w.spendHeldScroll(state.Caster)
+		}
 		ci = indexOfEntity(w.entities, state.Caster)
 		if ci >= 0 && w.entities[ci].Alive() {
 			w.entities[ci].CastWait = uint8(w.castRecoveryTicks(ci, originScroll, rule))

@@ -107,6 +107,15 @@ func TestPlayerDropGoldRefusalsChangeNothing(t *testing.T) {
 			}
 		})
 	}
+	// The second game compares the amount and the purse signed, so a purse a
+	// script took below zero drops nothing (R2-ENGINE-3573).
+	const below = uint32(1<<32 - 100)
+	w := dropGoldWorld(t, below, nil, Entity{ID: 1, X: 5, Y: 5, Owner: SelfSlot})
+	setTestGame(w, true)
+	Step(w, []Command{DropGold(SelfSlot, 10, CellPoint{X: 5, Y: 5})})
+	if w.Purse(SelfSlot) != below || len(w.Sacks()) != 0 {
+		t.Fatalf("second game, purse -100: purse %#x, ground %+v", w.Purse(SelfSlot), w.Sacks())
+	}
 }
 
 // Gold merges into the Sack already on the cell and leaves its items alone,

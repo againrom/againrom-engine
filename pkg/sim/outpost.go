@@ -67,7 +67,35 @@ const (
 	// outpostLoadedReload is the reload a loaded Outpost holds (R2-SESSION-503).
 	outpostLoadedReload = 120
 	sessionReturnPasses = 60
+	// firstSessionReload is the first game's Outpost countdown (MISSION-112).
+	firstSessionReload = 120
 )
+
+// outpostRow is how one game's Outposts bring a group back: the countdown and
+// spread a session Outpost takes, the centre rule, whether the centre is held
+// to the seat's map band, whether the countdown runs on each pass the Group
+// lists no member and reloads after every build, how a member is rebuilt,
+// and the positioning row that seats it.
+type outpostRow struct {
+	sessionReload int32
+	sessionSpread bool
+	centre        centroidRule
+	clampsCentre  bool
+	onEmpty       bool
+	rebuild       outpostRebuildRule
+	seat          placeSearch
+}
+
+// firstGameOutposts: the mean of the members' cells held to 8..size-9, their
+// larger extent, 120 phase-12 steps from the Group's emptying at its last
+// teardown, and the seat's y-first tries and raster (MISSION-112,
+// MISSION-113, UNIT-214).
+var firstGameOutposts = outpostRow{sessionReload: firstSessionReload, sessionSpread: true, centre: wholeCells,
+	clampsCentre: true, onEmpty: true, rebuild: rebuildsAsNewActor, seat: placeSearch{firstAxis: 1, band: 8}}
+
+// secondGameOutposts: R2-ENGINE-1817, R2-ENGINE-1818 and DIV-5300.
+var secondGameOutposts = outpostRow{sessionReload: sessionReturnPasses, sessionSpread: false, centre: subCellMean,
+	clampsCentre: false, onEmpty: false, rebuild: rebuildsUnderOwnID, seat: secondGameSearch}
 
 // DeclareOutposts runs the type-10 pass over the World's Group registry: one
 // Outpost for every Group of a computer owner that has a listed member, at
@@ -94,12 +122,16 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 		if len(members) == 0 {
 			continue
 		}
+		row := w.game.outpost
 		o := Outpost{Owner: owner, Group: g.Selector, Reload: outpostPercent * outpostScale / 100, KeepsID: in.Rule.KeepsID}
-		o.X, o.Y = w.groupCentroid(members, subCellMean)
-		if fixed {
-			o.Reload = w.game.sessionReturn
+		o.X, o.Y = w.groupCentroid(members, row.centre)
+		if row.clampsCentre {
+			o.X, o.Y = row.seat.clamp(w, o.X, o.Y)
 		}
-		if in.Spread {
+		if fixed {
+			o.Reload = row.sessionReload
+		}
+		if in.Spread || fixed && row.sessionSpread {
 			o.Radius = memberExtent(w.entities, members)
 		}
 		for _, e := range in.Entries {
@@ -182,7 +214,9 @@ func (w *World) setOutpostCountdown(group uint32, countdown int32) {
 // (R2-ENGINE-1817): the countdown starts once no member stands below decay
 // stage 3, and from then counts down each pass; when the value before the
 // step is 0 or below and the Group lists no member, the members come back
-// (R2-ENGINE-1818). An Outpost with no member does nothing (DIV-5185).
+// (R2-ENGINE-1818). An Outpost with no member does nothing (DIV-5185). Under
+// an onEmpty row the countdown runs only on a pass whose Group lists no
+// member, a felled one before its teardown included (MISSION-113).
 func (w *World) outpostPass() {
 	if len(w.outposts) == 0 {
 		return
@@ -196,7 +230,11 @@ func (w *World) outpostPass() {
 }
 
 func (w *World) outpostDue(o *Outpost) bool {
-	if !o.Counting {
+	onEmpty := w.game.outpost.onEmpty
+	if onEmpty && w.outpostListsMember(o, true) {
+		return false
+	}
+	if !onEmpty && !o.Counting {
 		for _, m := range o.Members {
 			if i := indexOfEntity(w.entities, m.ID); i >= 0 && w.entities[i].Decay < decayDarkStage {
 				return false
@@ -209,14 +247,22 @@ func (w *World) outpostDue(o *Outpost) bool {
 	if before > 0 {
 		return false
 	}
-	if g := w.outpostGroup(o.Owner, o.Group); g != nil {
-		for _, m := range g.Members {
-			if i := indexOfEntity(w.entities, m.Entity); m.Bound && i >= 0 && w.scriptCountsMember(w.entities[i]) {
-				return false
-			}
+	return onEmpty || !w.outpostListsMember(o, false)
+}
+
+// outpostListsMember reports whether the Outpost's Group lists a member on
+// the map: any bound one, or else one the script counts.
+func (w *World) outpostListsMember(o *Outpost, bound bool) bool {
+	g := w.outpostGroup(o.Owner, o.Group)
+	if g == nil {
+		return false
+	}
+	for _, m := range g.Members {
+		if i := indexOfEntity(w.entities, m.Entity); m.Bound && i >= 0 && (bound || w.scriptCountsMember(w.entities[i])) {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 // outpostGroup is owner's Group with the selector, nil when none holds it.
@@ -234,7 +280,8 @@ func (w *World) outpostGroup(owner, selector uint32) *SavedGroup {
 // one actor builder and re-forms the Group; a member still standing stays as
 // it is, and one the positioning search places nowhere does not come back on
 // this pass (R2-ENGINE-531, R2-ENGINE-1818). Any member placed restarts the
-// countdown.
+// countdown; under an onEmpty row every build restarts it, and a member
+// placed nowhere waits for the next build (MISSION-113).
 func (w *World) returnOutpostMembers(k int) {
 	o := w.outposts[k]
 	var placed []EntityID
@@ -243,33 +290,66 @@ func (w *World) returnOutpostMembers(k int) {
 			placed = append(placed, id)
 		}
 	}
-	if len(placed) == 0 {
-		return
+	if len(placed) != 0 || w.game.outpost.onEmpty {
+		w.outposts[k].Counting, w.outposts[k].Countdown = false, w.outposts[k].Reload
 	}
-	w.outposts[k].Counting, w.outposts[k].Countdown = false, w.outposts[k].Reload
-	w.reformOutpostGroup(o.Owner, o.Group, placed)
+	if len(placed) != 0 {
+		w.reformOutpostGroup(o.Owner, o.Group, placed)
+	}
 }
 
-// recreateOutpostMember removes the member's body, takes its unit off the
-// dead list and builds it again from the template under its own id: around
-// the Outpost at its radius, else at the member's start cell at radius 0, by
-// the second game's positioning search alone (DIV-5184).
-func (w *World) recreateOutpostMember(o Outpost, m PassiveBody) (EntityID, bool) {
+// outpostRebuild readies one member's return: the id the actor takes, whether
+// it keeps it, and the cell and radius it is seated around.
+type outpostRebuild func(w *World, o Outpost, m PassiveBody) (reuse EntityID, keepsID bool, at cell, r int32, ok bool)
+
+// outpostRebuildRule selects a row of outpostRebuilds.
+type outpostRebuildRule uint8
+
+const (
+	rebuildsUnderOwnID outpostRebuildRule = iota
+	rebuildsAsNewActor
+)
+
+var outpostRebuilds = [...]outpostRebuild{
+	rebuildsUnderOwnID: rebuildUnderOwnID,
+	rebuildsAsNewActor: rebuildAsNewActor,
+}
+
+// rebuildUnderOwnID removes the member's body, takes its unit off the dead
+// list and keeps its id, around the Outpost at its radius, else on its start
+// cell at radius 0 (DIV-5184).
+func rebuildUnderOwnID(w *World, o Outpost, m PassiveBody) (EntityID, bool, cell, int32, bool) {
 	if i := indexOfEntity(w.entities, m.ID); i >= 0 {
 		if w.entities[i].Decay < decayDarkStage || !w.remove([]EntityID{m.ID}) {
-			return 0, false
+			return 0, false, cell{}, 0, false
 		}
 	}
 	w.takePooledDead(m.ID)
+	if o.Radius != 0 {
+		return m.ID, o.KeepsID, cell{x: o.X, y: o.Y}, int32(o.Radius), true
+	}
+	return m.ID, o.KeepsID, cellOf(m.Body), 0, true
+}
+
+// rebuildAsNewActor leaves the old body on its decay ladder and seats a new
+// actor around the Outpost at its radius, zero included (MISSION-113).
+func rebuildAsNewActor(_ *World, o Outpost, _ PassiveBody) (EntityID, bool, cell, int32, bool) {
+	return 0, false, cell{x: o.X, y: o.Y}, int32(o.Radius), true
+}
+
+// recreateOutpostMember builds the member again from its template by the
+// game's rebuild and positioning row.
+func (w *World) recreateOutpostMember(o Outpost, m PassiveBody) (EntityID, bool) {
+	row := w.game.outpost
+	reuse, keepsID, at, r, ok := outpostRebuilds[row.rebuild](w, o, m)
+	if !ok {
+		return 0, false
+	}
 	t := m.Clone()
 	body := *t.Body
 	body.Group, body.CommandGroup = o.Group, 0
-	x, y, r := body.X, body.Y, int32(0)
-	if o.Radius != 0 {
-		x, y, r = o.X, o.Y, int32(o.Radius)
-	}
-	id, err := w.createActor(body, t.Carried, t.Worn, x, y, secondPlacement(x, y, r), true,
-		actorCreationProfile{reuse: m.ID, keepsID: o.KeepsID, ungrouped: true})
+	id, err := w.createActor(body, t.Carried, t.Worn, at.x, at.y, freeCellSearch(at.x, at.y, r, row.seat), true,
+		actorCreationProfile{reuse: reuse, keepsID: keepsID, ungrouped: true})
 	return id, err == nil
 }
 

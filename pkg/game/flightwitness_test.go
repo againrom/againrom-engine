@@ -28,7 +28,7 @@ var flightWitnessDigests = map[string]string{
 	"second/book":             "3a84d09066149ece",
 	"second/staff":            "8c01b3c57a381bd9",
 	"second/staged":           "769f29f882f12468",
-	"second/fire-ball":        "32f333fcfdd538bf",
+	"second/fire-ball":        "31d0b13bf7948e6d",
 	"second/client-lightning": "0503af6954cc3fb6",
 	"second/client-chain":     "da4dde41eb7cc611",
 	"second/teleport-moved":   "0eee5c94ecb86458",

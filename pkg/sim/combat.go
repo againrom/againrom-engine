@@ -919,7 +919,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	if !primaryAdmitted && !secondPresent {
 		// A miss reaches the attacker store like any swing (AI-641).
 		w.flipOnBlow(ai, ti, blowDirect)
-		w.resolveDamageAttribution(ai, ti, int8(a.XPSlot))
+		w.resolveDamageAttribution(ai, ti, blowKind(*a))
 		w.reportPhysicalBlow(*t, ti)
 		w.weaponRiderApply(ai, ti, false, obs)
 		return
@@ -985,7 +985,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 		}
 	}
 	if dmg <= 0 {
-		w.resolveDamageAttribution(ai, ti, int8(a.XPSlot))
+		w.resolveDamageAttribution(ai, ti, blowKind(*a))
 		w.reportPhysicalBlow(*t, ti)
 		w.weaponRiderApply(ai, ti, false, obs)
 		return
@@ -998,7 +998,7 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	// The physical resolver writes attribution before an item rider can replace
 	// it. Fighter sources store zero; the point/area spell envelope then stores
 	// its actual id when that rider applies.
-	w.resolveDamageAttribution(ai, ti, int8(a.XPSlot))
+	w.resolveDamageAttribution(ai, ti, blowKind(*a))
 	if !w.entities[ti].OrdinaryTargetable() {
 		// A rider row that fires without a living hit (Fire Ball) answers
 		// the blow whatever it left the target at; no other row does, and

@@ -36,6 +36,12 @@ func (w *World) encodeScrolls(b []byte, off int) int {
 		if c.FanPrepared {
 			b[off+18] |= 8
 		}
+		if c.Held {
+			b[off+18] |= 16
+		}
+		if c.Spent {
+			b[off+18] |= 32
+		}
 		b[off+19] = c.Remaining
 		off = encodeItemAt(b, off+scrollRecordLen, c.Item)
 	}
@@ -55,9 +61,9 @@ func decodeScrolls(b []byte, entities []Entity, bounds Bounds, spells []SpellRul
 		if off > len(b)-scrollRecordLen {
 			return nil, 0, fmt.Errorf("sim: truncated scroll record")
 		}
-		c := ScrollCast{Caster: EntityID(binary.LittleEndian.Uint32(b[off:])), Target: EntityID(binary.LittleEndian.Uint32(b[off+4:])), X: int32(binary.LittleEndian.Uint32(b[off+8:])), Y: int32(binary.LittleEndian.Uint32(b[off+12:])), Index: binary.LittleEndian.Uint16(b[off+16:]), AtCell: b[off+18]&1 != 0, Started: b[off+18]&2 != 0, Queued: b[off+18]&4 != 0, FanPrepared: b[off+18]&8 != 0, Remaining: b[off+19]}
-		if b[off+18]&^15 != 0 || c.AtCell && c.Target != 0 || !c.Started && (c.Remaining > 1 || c.FanPrepared) || c.Started && c.Remaining == 0 ||
-			c.Queued && (c.Started || c.Remaining != 0 || c.FanPrepared) {
+		c := ScrollCast{Caster: EntityID(binary.LittleEndian.Uint32(b[off:])), Target: EntityID(binary.LittleEndian.Uint32(b[off+4:])), X: int32(binary.LittleEndian.Uint32(b[off+8:])), Y: int32(binary.LittleEndian.Uint32(b[off+12:])), Index: binary.LittleEndian.Uint16(b[off+16:]), AtCell: b[off+18]&1 != 0, Started: b[off+18]&2 != 0, Queued: b[off+18]&4 != 0, FanPrepared: b[off+18]&8 != 0, Held: b[off+18]&16 != 0, Spent: b[off+18]&32 != 0, Remaining: b[off+19]}
+		if b[off+18]&^63 != 0 || c.AtCell && c.Target != 0 || !c.Started && (c.Remaining > 1 || c.FanPrepared) || c.Started && c.Remaining == 0 ||
+			c.Queued && (c.Started || c.Remaining != 0 || c.FanPrepared) || c.Held && (!c.Queued || c.Spent) {
 			return nil, 0, fmt.Errorf("sim: invalid scroll lifecycle")
 		}
 		if ci := indexOfEntity(entities, c.Caster); ci < 0 || !entities[ci].Living() || entities[ci].OffMap {
@@ -83,7 +89,7 @@ func decodeScrolls(b []byte, entities []Entity, bounds Bounds, spells []SpellRul
 				break
 			}
 		}
-		if !ok || !found {
+		if !ok || !found || c.Spent && item.ObjectID != 0 {
 			return nil, 0, fmt.Errorf("sim: invalid reserved scroll")
 		}
 		c.Item = item

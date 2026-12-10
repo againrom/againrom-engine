@@ -246,7 +246,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	// Mission loot and the purse carried in become the town balance before the
 	// mission's payment is applied. Both are the same participant-owned u32.
 	if w != nil && s.Town != nil {
-		s.Town.gold = tableCampaign(in.table).purse().gold(w.Purse(sim.SelfSlot))
+		s.Town.gold = purseGold(w.Purse(sim.SelfSlot))
 		_ = seatTownCarriers(townCarry, carrierTown{t: s.Town, w: w})
 		if s.live != nil && s.live.world == w && s.live.mission != nil && s.live.mission.state != nil {
 			s.Town.playerColor = uint8(missionPlayerColor(s.live.mission.state.Map, sim.SelfSlot))
