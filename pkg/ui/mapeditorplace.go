@@ -303,19 +303,6 @@ func (e *MapEditor) placeGridSpec() (*popupGrid, string, bool) {
 	return g, note, true
 }
 
-// placeNoteRows are the note's lines in a window width wide, each wrapped
-// to the window's text width; none for an empty note.
-func (e *MapEditor) placeNoteRows(note string, width int) []popupRow {
-	if note == "" {
-		return nil
-	}
-	var rows []popupRow
-	for _, line := range editorTextLines(e.bodyFont(), note, width-2*popupPad-8) {
-		rows = append(rows, popupRow{Kind: popupText, Label: line})
-	}
-	return rows
-}
-
 // placeGroups are the grid's groups over choices, each with a cell, and the
 // blocks they fall in, in their order.
 func (e *MapEditor) placeGroups(choices []InspectionChoice) ([]popupGridGroup, []string) {

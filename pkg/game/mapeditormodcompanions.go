@@ -120,17 +120,17 @@ func (s *mapInspectionEdits) companionsFields() []ui.InspectionField {
 	}
 	project, err := s.projectOrOpen()
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	held, err := s.heldRows(project, nil, mod.CompanionsFile)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	out := []ui.InspectionField{{Key: companionsAddKey, Label: x.word("editor.companions.add"), Meaning: x.word("editor.companions.add.help"), Action: true, Column: 1}}
 	// With no companion left to add, the button would only refuse: the page
 	// says why in its place.
 	if s.addJoin(&mod.CompanionData{Joins: slices.Clone(held.Companions.Joins)}) != nil {
-		out[0] = x.pageLine(companionsAddKey, "", x.word("editor.companions.err.none"))
+		out[0] = x.pageLine(ui.NoteWarning, companionsAddKey, "", x.word("editor.companions.err.none"))
 	}
 	c := x.joinCampaign()
 	chapterLabel := func(v int) string { return fmt.Sprintf(x.word("editor.companions.chapter.value"), v) }
@@ -148,7 +148,7 @@ func (s *mapInspectionEdits) companionsFields() []ui.InspectionField {
 		key := "join." + strconv.Itoa(i) + "."
 		start := len(out)
 		if j.Off {
-			out = append(out, x.pageLine(key+"off", "", x.word("editor.companions.isoff")))
+			out = append(out, x.pageLine(ui.NoteInfo, key+"off", "", x.word("editor.companions.isoff")))
 		} else {
 			talks := []int(nil)
 			if c != nil {
@@ -157,10 +157,10 @@ func (s *mapInspectionEdits) companionsFields() []ui.InspectionField {
 			out = append(out,
 				number(key+"chapter", x.word("editor.companions.chapter"), x.word("editor.companions.chapter.help"), j.Chapter, joinChapters(c), chapterLabel),
 				number(key+"companion", x.word("editor.companions.companion"), x.word("editor.companions.companion.help"), j.Companion, joinGrants(c, j.Chapter), s.characterLabel),
-				x.pageLine(key+"building", "", fmt.Sprintf(x.word("editor.companions.building"), x.joinBuilding(j.Building))),
+				x.pageLine(ui.NoteInfo, key+"building", "", fmt.Sprintf(x.word("editor.companions.building"), x.joinBuilding(j.Building))),
 				number(key+"talk", x.word("editor.companions.talk"), x.word("editor.companions.talk.help"), j.Talk, talks, s.characterLabel))
 			if p := x.joinProblem(j); p != "" {
-				out = append(out, x.pageLine(key+"state", "", fmt.Sprintf(x.word("editor.companions.state"), p)))
+				out = append(out, x.pageLine(ui.NoteWarning, key+"state", "", fmt.Sprintf(x.word("editor.companions.state"), p)))
 			}
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.companions.remove"), Meaning: x.word("editor.companions.remove.help"), Action: true, Column: 1})

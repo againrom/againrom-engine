@@ -202,7 +202,7 @@ func (x *MapInspector) pageText(w *editorWorkspaceState, name string) (string, b
 func (s *mapInspectionEdits) pageFields() []ui.InspectionField {
 	x := s.inspector
 	if s.eventNote != "" {
-		return []ui.InspectionField{x.pageLine("file", "", s.eventNote)}
+		return []ui.InspectionField{x.pageLine(ui.NoteInfo, "file", "", s.eventNote)}
 	}
 	names := heldPageNames(s.workspace)
 	if s.page == "" {

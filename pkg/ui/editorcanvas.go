@@ -34,6 +34,10 @@ type popupCanvas struct {
 	// Beside stands the canvas in the first of two columns, its view as tall
 	// as the sheet allows, with the rows in the second.
 	Beside bool
+	// Aside, when set with Beside, is the second column's width in pixels:
+	// the view takes the rest of the window, so the rows' column does not
+	// move with the sheet.
+	Aside int
 }
 
 func (c *popupCanvas) lineTarget(p image.Point) (controlRow, bool) {
@@ -57,12 +61,14 @@ func (c *popupCanvas) lineTarget(p image.Point) (controlRow, bool) {
 // text stand on what lies under it, a picture's cell that takes a press.
 // Empty marks a box that holds nothing: a carry starts from none, and a
 // drop rule set Empty lands only on one. Held is the picture a carry from
-// the box takes.
+// the box takes. Chosen stands a box the page has selected in a frame of its
+// Edge ink.
 type canvasBox struct {
 	Area       image.Rectangle
 	Lines      []string
 	Marks      []canvasMark
 	Inert      bool
+	Chosen     bool
 	Bare       bool
 	Empty      bool
 	Fixed      bool
@@ -364,6 +370,12 @@ func (l popupLayout) canvasButtons(c *popupCanvas, over int, held *buttonPress) 
 // text of each box that shows: its lines, and its marks after the first line.
 func drawCanvasWords(dst *image.RGBA, body *text.Font, c *popupCanvas, l popupLayout, ink popupInk, over int) {
 	for i, b := range c.Boxes {
+		if b.Chosen && !l.canvasShown(i).Empty() {
+			// The chosen box stands in a frame of its Edge ink, two pixels thick.
+			clip, r := dst.SubImage(l.Canvas.Inset(1)).(*image.RGBA), l.CanvasBoxes[i].rect
+			drawFrame(clip, frameSpec{Kind: frameOutline, Rect: r, Border: b.Edge})
+			drawFrame(clip, frameSpec{Kind: frameOutline, Rect: r.Inset(1), Border: b.Edge})
+		}
 		if r := l.CanvasBoxes[i].rect; b.Band != (color.RGBA{}) {
 			band := image.Rect(r.Min.X+1, r.Min.Y+1, r.Max.X-1, r.Min.Y+canvasBand).Intersect(l.Canvas.Inset(1))
 			draw.Draw(dst, band, &image.Uniform{C: b.Band}, image.Point{}, draw.Src)

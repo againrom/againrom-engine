@@ -160,9 +160,11 @@ func TestMapEditorDecorationStructureIsFoundByTheSearchAndTheTree(t *testing.T) 
 func listTexts(t *testing.T, e *MapEditor) string {
 	t.Helper()
 	var out []string
-	for _, r := range mustListSpec(t, e).Rows {
+	spec := mustListSpec(t, e)
+	for _, r := range spec.Rows {
 		out = append(out, r.Label)
 	}
+	out = append(out, strings.Join(strings.Fields(strings.Join(spec.Notes, " ")), " "))
 	return strings.Join(out, "\n")
 }
 

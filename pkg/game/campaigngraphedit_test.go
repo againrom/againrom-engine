@@ -68,7 +68,6 @@ func TestCampaignGraphEditsAreDraftsWithOneUndo(t *testing.T) {
 		t.Run(entry, func(t *testing.T) {
 			_, e, s, dir := graphEditFixture(t, entry)
 			files := tree(t, dir)
-			graphAction(t, e, "graph.edit")
 			clickGraphMission(t, e, 10)
 			for _, edit := range []struct{ key, value string }{{"AutoGetMission", "-1"}, {"landing", "0"}} {
 				before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)
@@ -116,7 +115,6 @@ func TestCampaignGraphSavesReopensAndPlaysTheInsertedMission(t *testing.T) {
 	for _, entry := range []string{"english", "russian"} {
 		t.Run(entry, func(t *testing.T) {
 			_, e, s, dir := graphEditFixture(t, entry)
-			graphAction(t, e, "graph.edit")
 			clickGraphMission(t, e, 10)
 			if err := graphAddMap(t, s, e, "map", "maps/detour.alm", "how", "1", "after", "10"); err != nil {
 				t.Fatal(err)
@@ -202,7 +200,6 @@ func TestCampaignGraphEachFieldSavesAndReopens(t *testing.T) {
 			t.Run(entry+"/"+edit.name, func(t *testing.T) {
 				_, e, s, dir := graphEditFixture(t, entry)
 				files := tree(t, dir)
-				graphAction(t, e, "graph.edit")
 				clickGraphMission(t, e, 10)
 				if edit.name == "main" {
 					if err := graphField(t, e, "landing", "0"); err != nil {

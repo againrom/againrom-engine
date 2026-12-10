@@ -24,6 +24,9 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] Editor windows show their notes in one framed block with a heading (Notes, Hint, Check report); each line says whether it is a warning, a hint or information, and texts of different kinds on the mod window pages no longer touch. The notes scroll line of the mod window reads in Russian again instead of garbled letters.
+- [BASE] The mod window's Campaign graph page has one mode: a click selects a mission or a town and shows its fields beside the graph, a double click or Open map opens the map; the legend is its own block.
+- [BASE] The mod window's Towns page lists towns only; a town shows its tavern talks as a table, a talk opens its own fields, and Add talk adds a talk to the town.
 - [BASE] The mod window's World map page shows the whole map: choose a mission and click the map to place its point, Clear takes it away, number labels stand beside their points without overlapping; the notes under every page take at most four lines and show a repeated warning once with its count.
 - [BASE] The mod window's Start page has a Choose folder button that picks the mods folder and remembers it between runs; typing the path still works.
 - [BASE] The mod window keeps one size on every page; add buttons are plain labelled buttons; the chosen row is marked and a new row is chosen and shown; long lists scroll apart from the inspector; empty lists say so; a refused field shows in the window.

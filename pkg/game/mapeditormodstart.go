@@ -70,23 +70,23 @@ func (s *mapInspectionEdits) startScreenFields() []ui.InspectionField {
 			Of: startPathKey, Column: 1, Group: modsGroup, Meaning: x.word("editor.mod.start.choose.help"),
 		})
 	if _, gone := x.modsFolderChoice(); gone != "" {
-		line := x.pageLine("start.gone", modsGroup, fmt.Sprintf(x.word("editor.mod.start.gone"), gone))
+		line := x.pageLine(ui.NoteWarning, "start.gone", modsGroup, fmt.Sprintf(x.word("editor.mod.start.gone"), gone))
 		line.Column = 1
 		out = append(out, line)
 	}
 	if mods == "" {
-		line := x.pageLine("start.nomods", modsGroup, fmt.Sprintf(x.word("editor.mod.start.nofolder"), launch.EditorModsDir.Flag))
+		line := x.pageLine(ui.NoteWarning, "start.nomods", modsGroup, fmt.Sprintf(x.word("editor.mod.start.nofolder"), launch.EditorModsDir.Flag))
 		line.Column = 1
 		return append(out, line)
 	}
 	entries, err := mod.Scan(mods)
 	if err != nil {
-		line := x.pageLine("start.err", modsGroup, err.Error())
+		line := x.pageLine(ui.NoteWarning, "start.err", modsGroup, err.Error())
 		line.Column = 1
 		return append(out, line)
 	}
 	if len(entries) == 0 {
-		line := x.pageLine("start.empty", modsGroup, x.word("editor.mod.start.empty"))
+		line := x.pageLine(ui.NoteInfo, "start.empty", modsGroup, x.word("editor.mod.start.empty"))
 		line.Column = 1
 		return append(out, line)
 	}

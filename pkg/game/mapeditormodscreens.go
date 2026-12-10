@@ -101,15 +101,15 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 	}
 	project, err := s.projectOrOpen()
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	held, err := s.heldRows(project, s.screenStructure, mod.ScreensFile)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	strs, err := s.heldRows(project, nil, textFiles()...)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	sets := strs.Strings
 	out := []ui.InspectionField{

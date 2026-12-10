@@ -214,9 +214,16 @@ func TestMapEditorIdentityGridPressesChooseEachBlocksEdges(t *testing.T) {
 			if !g.Cells[n].Pressed || !strings.Contains(note, g.Cells[n].Tip) {
 				t.Fatal("pressed cell or placing note lost the chosen identity")
 			}
+			// The placing note stands in the window now, which may move the cells.
+			if r, ok = e.FindControl(ControlQuery{Role: ControlPlaceGridCell, N: n}); !ok {
+				t.Fatal("cell is not visible", n)
+			}
 			chromeClick(e, center(r))
 			if _, _, placing = e.placing("identity"); placing {
 				t.Fatal("second press did not end placing")
+			}
+			if r, ok = e.FindControl(ControlQuery{Role: ControlPlaceGridCell, N: n}); !ok {
+				t.Fatal("cell is not visible", n)
 			}
 			chromeClick(e, center(r))
 			_ = e.Key("escape")

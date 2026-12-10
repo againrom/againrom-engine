@@ -118,7 +118,7 @@ func (s *mapInspectionEdits) handoutFields() []ui.InspectionField {
 		return nil
 	}
 	line := func(key, text string) ui.InspectionField {
-		return ui.InspectionField{Key: key, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: x.inspectionUTF8(text)}}}
+		return x.pageLine(ui.NoteNone, key, "", text)
 	}
 	if !isRow {
 		label := "editor.handout.town"
@@ -136,15 +136,15 @@ func (s *mapInspectionEdits) handoutFields() []ui.InspectionField {
 	}
 	rows, base, err := s.handoutRows(s.workspace)
 	if err != nil {
-		return []ui.InspectionField{line("error", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	r, ok := keyed(rows, k)
 	if !ok {
-		return []ui.InspectionField{line("gone", x.word("editor.handout.gone"))}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "gone", "", x.word("editor.handout.gone"))}
 	}
 	buildings := x.editorTables().handoutBuildings
 	if len(buildings) == 0 {
-		return []ui.InspectionField{line("none", x.word("editor.tables.none"))}
+		return []ui.InspectionField{x.pageLine(ui.NoteInfo, "none", "", x.word("editor.tables.none"))}
 	}
 	building := int64(slices.Index(buildings, k.Table))
 	var choices []ui.InspectionChoice

@@ -700,8 +700,11 @@ func (e *MapEditor) dockReportContent(s popupSpec, width int) popupSpec {
 	}
 	if e.reportCanDock() && e.checkShown() {
 		s.Title = e.word(sidePanels[panelBottom].titleWord)
-		outcome := editorTextLines(e.bodyFont(), e.report.note, reportNoteWidth(width))
-		s.Notes = slices.Insert(s.Notes, len(s.Notes)-s.NotesKeep, outcome...)
+		outcome := editorTextLines(e.bodyFont(), e.report.note, e.noteTextWidth(width-2*popupPad))
+		if e.report.note == "" {
+			outcome = nil
+		}
+		e.insertNoteLines(&s, len(s.Notes)-s.NotesKeep, NoteInfo, e.word("editor.notes.report"), outcome)
 		s.NotesKeep += len(outcome)
 	}
 	return s

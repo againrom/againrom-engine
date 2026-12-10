@@ -118,6 +118,7 @@ type uiList struct {
 // uiNotes holds note lines and the trailing lines that stay when details fold.
 type uiNotes struct {
 	Lines []string
+	Meta  []noteMeta
 	Ink   color.RGBA
 	Keep  int
 }
@@ -192,7 +193,7 @@ func specTree(s popupSpec) uiNode {
 		}})
 	}
 	if len(s.Notes) > 0 || s.NoteInk != (color.RGBA{}) {
-		add(uiNode{Kind: uiNotesKind, Data: uiNotes{Lines: s.Notes, Ink: s.NoteInk, Keep: s.NotesKeep}})
+		add(uiNode{Kind: uiNotesKind, Data: uiNotes{Lines: s.Notes, Meta: s.NoteMeta, Ink: s.NoteInk, Keep: s.NotesKeep}})
 	}
 	if s.PickLabel != "" || s.PickArmed {
 		add(uiNode{Kind: uiPickKind, Word: s.PickLabel, Data: uiPick{Armed: s.PickArmed}})

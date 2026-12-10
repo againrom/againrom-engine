@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"againrom/internal/synth"
 	"againrom/pkg/data"
@@ -50,6 +51,9 @@ func wizPress(t *testing.T, e *ui.MapEditor, key string, k int) {
 	t.Helper()
 	var r image.Rectangle
 	var ok bool
+	// A pointer at rest lets the list behind the window settle first, as a
+	// frame does, so the window stands where the press will find it.
+	e.Pointer(ui.Input{CursorX: 1, CursorY: 1}, time.Unix(1, 0))
 	switch key {
 	case "":
 		r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlRowButton, N: -1, K: 0, Flag: false})

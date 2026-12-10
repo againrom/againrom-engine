@@ -168,11 +168,11 @@ func (s *mapInspectionEdits) globalsFields() []ui.InspectionField {
 	}
 	project, err := s.projectOrOpen()
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	held, err := s.heldRows(project, nil, mod.GlobalsFile)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	add := ui.InspectionField{Key: ui.GlobalNewKey, Label: x.word("editor.globals.add"), Meaning: x.word("editor.globals.add.help"), Action: true, Column: 1}
 	out := []ui.InspectionField{add}
@@ -191,7 +191,7 @@ func (s *mapInspectionEdits) globalsFields() []ui.InspectionField {
 		if u := users[g.ID]; len(u) > 0 {
 			used = fmt.Sprintf(x.word("editor.globals.users"), strings.Join(u, "; "))
 		}
-		out = append(out, name, x.pageLine(key+"id", "", fmt.Sprintf(x.word("editor.globals.id"), g.ID)), initial, note, x.pageLine(key+"users", "", used),
+		out = append(out, name, x.pageLine(ui.NoteNone, key+"id", "", fmt.Sprintf(x.word("editor.globals.id"), g.ID)), initial, note, x.pageLine(ui.NoteInfo, key+"users", "", used),
 			ui.InspectionField{Key: key + "remove", Label: x.word("editor.globals.remove"), Meaning: x.word("editor.globals.remove.help"), Action: true, Column: 1})
 		for k := start; k < len(out); k++ {
 			out[k].Group = globalLabel(g)

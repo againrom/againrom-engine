@@ -18,7 +18,6 @@ func TestGraphCarryPlacesMissionOnBoxAndArrow(t *testing.T) {
 			e, calls := graphEditor(t, page)
 			e.Layout(1920, 1080)
 			e.doc.Edits.(*modesWorkspace).graphFields = append(modesCampaignFields(), InspectionField{Key: "place", Label: "Place", Choices: []InspectionChoice{{Value: 10, Label: "After 10"}}})
-			graphEditAction(t, e, "graph.edit")
 			s, l := graphLayout(t, e)
 			from, end := center(l.CanvasBoxes.rect(3)), center(l.CanvasBoxes.rect(1))
 			switch target {
@@ -63,7 +62,6 @@ func TestGraphLinkRowsFitSelectedMission(t *testing.T) {
 				{Key: "AutoGetMission", Label: "Follows at once", Choices: []InspectionChoice{{Label: "Town 30"}}},
 				{Key: "place", Label: "Place", Choices: []InspectionChoice{{Label: "After mission 20"}}},
 			}
-			graphEditAction(t, e, "graph.edit")
 			graphEditClick(t, e, 20)
 			s, l := graphLayout(t, e)
 			seen := map[string]bool{}

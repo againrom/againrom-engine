@@ -186,6 +186,11 @@ const (
 	ModWorldMapScope = "worldmap"
 )
 
+// ModDetailKey heads the key of a button that opens a view of the chosen
+// thing of a list page (InspectionField.Detail); the window holds the view,
+// the host is not asked. The key with no name shows the thing's own view.
+const ModDetailKey = "detail:"
+
 // GlobalNewKey is the Globals page.s adder.
 const GlobalNewKey = "newglobal"
 

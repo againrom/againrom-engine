@@ -79,7 +79,7 @@ func (s *mapInspectionEdits) charactersFields() []ui.InspectionField {
 	}
 	read, err := s.heldRows(s.workspace.Project, s.characterNames, mod.CharactersFile)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	rows := read.Characters
 	if len(rows.Rows) == 0 && !s.characterAdding {
@@ -93,7 +93,7 @@ func (s *mapInspectionEdits) charactersFields() []ui.InspectionField {
 			Meaning: x.word("editor.characters.cancel.hint"), Action: true, Column: 1})
 	}
 	if read, err = s.heldRows(s.workspace.Project, nil, textFiles()...); err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	sets := read.Strings
 	// A row is headed by its name; the place number is added only where two

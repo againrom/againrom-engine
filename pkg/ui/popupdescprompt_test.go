@@ -40,7 +40,7 @@ func TestDescriptionPromptHelpNotesGridAndFocus(t *testing.T) {
 		t.Errorf("title help %q, not %q", m.plain.TitleHelp, want)
 	}
 	whole := "The system file dialog failed: the dialog program was not found on this computer."
-	if len(m.plain.Notes) < 2 || strings.Join(m.plain.Notes, "") != whole || m.plain.NoteInk != editorWarning {
+	if len(m.plain.Notes) < 2 || strings.Join(strings.Fields(strings.Join(m.plain.Notes, " ")), " ") != whole || m.plain.NoteInk != editorWarning {
 		t.Errorf("notes %q in %v: the long note is not wrapped in the warning ink", m.plain.Notes, m.plain.NoteInk)
 	}
 	row := m.paint.Rows[0]

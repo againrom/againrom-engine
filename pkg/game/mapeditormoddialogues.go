@@ -48,7 +48,7 @@ func (s *mapInspectionEdits) dialoguesFields() []ui.InspectionField {
 			used = fmt.Sprintf(x.word("editor.dialogues.users"), strings.Join(names, ", "))
 		}
 		out = append(out,
-			ui.InspectionField{Key: ui.DialogueInfoKey + name, Label: name, Text: true, ReadOnly: true,
+			ui.InspectionField{Key: ui.DialogueInfoKey + name, Label: name, Text: true, ReadOnly: true, Group: x.word("editor.mod.dialogues"),
 				TextValue: fmt.Sprintf(x.word("editor.dialogues.summary"), nodes, used) + first},
 			ui.InspectionField{Key: ui.DialogueOpenKey + name, Label: x.word("editor.dialogues.open"), Action: true, Column: 1, Of: ui.DialogueInfoKey + name})
 	}

@@ -284,18 +284,37 @@ func (r lineRule) plain(box lineBox, s string) []string {
 	return out
 }
 
-// wrapNotes are a popup's notes broken by measure to a window width wide,
-// inside the text inset the painter draws a note line with. Without a
-// measure a character is 8 wide.
-func wrapNotes(notes []string, measure func(string) int, width int) []string {
+// wrapNotes breaks each note entry of s at s's width, measured by measure: a
+// framed entry leaves room for its frame and its tag, and its first line
+// carries the tag. A line that already continues the one above stays as it is.
+func (s *popupSpec) wrapNotes(measure func(string) int) {
 	if measure == nil {
 		measure = func(t string) int { return 8 * len([]rune(t)) }
 	}
-	var out []string
-	for _, n := range notes {
-		out = append(out, flushLines(editorRule.plain(lineBox{Measure: measure, Width: width - 2*(popupPad+popupTextInset)}, n))...)
+	var lines []string
+	var meta []noteMeta
+	for i, n := range s.Notes {
+		m := noteMeta{}
+		if i < len(s.NoteMeta) {
+			m = s.NoteMeta[i]
+		}
+		if m.Cont {
+			lines, meta = append(lines, n), append(meta, m)
+			continue
+		}
+		room := s.Width - 2*(popupPad+popupTextInset)
+		if m.Kind != NoteNone {
+			room -= measure(m.Tag) + 12 + 2*noteFramePad
+		}
+		for j, part := range flushLines(editorRule.plain(lineBox{Measure: measure, Width: room}, n)) {
+			mm := m
+			if j > 0 {
+				mm.Cont, mm.Head = true, ""
+			}
+			lines, meta = append(lines, part), append(meta, mm)
+		}
 	}
-	return out
+	s.Notes, s.NoteMeta = lines, meta
 }
 
 // flushLines is a wrapped text's lines with the break spaces that begin a

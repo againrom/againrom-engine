@@ -45,11 +45,10 @@ func firstHandout(page CampaignGraphPage) int {
 	return slices.IndexFunc(page.Nodes, func(n CampaignGraphNode) bool { return n.Kind == GraphHandout })
 }
 
-// With missions edited, a click on a town or a hand-out the host picks
-// selects it through the host's one field route, its fields are the host's
-// and each edit names the selection's scope; a click on a mission returns
-// to the mission's fields. With missions not edited the click opens
-// nothing and selects nothing.
+// On a mod's page a click on a town or a hand-out the host picks selects it
+// through the host's one field route, its fields are the host's and each
+// edit names the selection's scope; a click on a mission returns to the
+// mission's fields.
 func TestCampaignGraphHandoutNodesSelectThroughTheHost(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		t.Run(lang, func(t *testing.T) {
@@ -62,13 +61,6 @@ func TestCampaignGraphHandoutNodesSelectThroughTheHost(t *testing.T) {
 			host.graphFields, host.handoutFields = modesCampaignFields(), modesHandoutFields()
 			at := firstHandout(page)
 			_, l := graphLayout(t, e)
-			count := len(calls.lines)
-			modesClick(e, center(l.CanvasBoxes.rect(at)))
-			if len(calls.lines) != count || e.graphPicked {
-				t.Fatalf("a click outside Edit missions selected: %q", calls.lines[count:])
-			}
-			graphEditAction(t, e, "graph.edit")
-			_, l = graphLayout(t, e)
 			modesClick(e, center(l.CanvasBoxes.rect(at)))
 			if got, want := calls.lines[len(calls.lines)-1], fmt.Sprintf("Workspace handout select %q", page.Nodes[at].Pick); got != want {
 				t.Fatalf("select: %s, want %s", got, want)
@@ -132,10 +124,6 @@ func TestCampaignGraphCanvasEditsUseWorkspaceFields(t *testing.T) {
 			e.dropObject()
 			host := e.doc.Edits.(*modesWorkspace)
 			host.graphFields = modesCampaignFields()
-			if !slices.ContainsFunc(e.ObjectFields(), func(f InspectionField) bool { return f.Key == "graph.edit" && f.Label == e.word("editor.graph.edit") }) {
-				t.Fatal("edit button lacks translated word")
-			}
-			graphEditAction(t, e, "graph.edit")
 			graphEditClick(t, e, 10)
 			graphEditAction(t, e, "graph.link")
 			graphEditClick(t, e, 20)
@@ -184,7 +172,6 @@ func TestCampaignGraphCanvasRefusalKeepsTheSourceAndWords(t *testing.T) {
 	e.Layout(1280, 1080)
 	host := e.doc.Edits.(*modesWorkspace)
 	host.graphFields = modesCampaignFields()
-	graphEditAction(t, e, "graph.edit")
 	graphEditClick(t, e, 10)
 	graphEditAction(t, e, "graph.link")
 	host.graphRefusal = errors.New("data/missions.toml:5: AutoGetMission cycle from mission 10 through mission 10")
@@ -203,13 +190,13 @@ func TestCampaignGraphWithoutAModStaysReadOnly(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		e, _ := graphEditor(t, modesGraph())
 		e.SetWords(words.For(lang))
-		if !strings.Contains(strings.Join(e.PopupLines(), "\n"), words.For(lang).Text("editor.graph.readonly")) || e.FocusModField("graph.edit") {
+		if !strings.Contains(squashLines(e.PopupLines()), words.For(lang).Text("editor.graph.install")) || e.FocusModField("graph.add") {
 			t.Fatalf("%s: no read-only notice or an edit control", lang)
 		}
 	}
 }
 
-// The Add map button appears with Edit missions and opens the host's one
+// The Add map button appears on a mod's page and opens the host's one
 // form: its fields are the host's, a pick is one field edit, OK commits and
 // Cancel closes the form, and a click on the graph closes it too.
 func TestCampaignGraphAddMapFormOpensCommitsAndCloses(t *testing.T) {
@@ -231,10 +218,6 @@ func TestCampaignGraphAddMapFormOpensCommitsAndCloses(t *testing.T) {
 			has := func(key string) bool {
 				return slices.ContainsFunc(e.ObjectFields(), func(f InspectionField) bool { return f.Key == key })
 			}
-			if has("graph.add") {
-				t.Fatal("Add map is offered outside Edit missions")
-			}
-			graphEditAction(t, e, "graph.edit")
 			if !slices.ContainsFunc(e.ObjectFields(), func(f InspectionField) bool {
 				return f.Key == "graph.add" && f.Label == e.word("editor.graph.addmap")
 			}) {

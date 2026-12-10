@@ -123,6 +123,43 @@ func TestModTownsPageWritesATownAnOfferAndItsTalkTexts(t *testing.T) {
 	}
 }
 
+// A town lists its own tavern offers, one row each, none naming the town, and
+// Add talk adds an offer to that town whose fields hold the character.
+func TestModTownsPageListsATownsOffersWithoutItsNameAndAddsATalkToIt(t *testing.T) {
+	_, s, _ := handoutEditFixture(t, "english", "")
+	townRows := func() (texts, keys []string, group string) {
+		fields := s.WorkspaceFields(ui.ModTownsScope)
+		group = townsField(t, s, "town.1.name").Group
+		for _, f := range fields {
+			if strings.HasSuffix(f.Key, ".row") && f.Group == group {
+				texts, keys = append(texts, f.Lines[0].Text), append(keys, f.Key)
+			} else if strings.HasSuffix(f.Key, ".row") && strings.HasPrefix(f.Key, "offer.1.") {
+				t.Fatalf("an offer of town 1 stands under %q", f.Group)
+			}
+		}
+		return texts, keys, group
+	}
+	before, oldKeys, _ := townRows()
+	setTowns(t, s, "town.1.addoffer", "")
+	after, keys, group := townRows()
+	if len(after) != len(before)+1 {
+		t.Fatalf("Add talk made %d rows of %d", len(after), len(before))
+	}
+	for i, text := range after {
+		if !strings.HasPrefix(keys[i], "offer.1.") || strings.Contains(text, group) {
+			t.Fatalf("row %q of %q names its town or is another town's", text, keys[i])
+		}
+	}
+	added := slices.IndexFunc(keys, func(k string) bool { return !slices.Contains(oldKeys, k) })
+	if added < 0 {
+		t.Fatalf("no new row among %q", keys)
+	}
+	prefix := strings.TrimSuffix(keys[added], "row")
+	if f := townsField(t, s, prefix+"npc"); f.Group != group || f.Detail != prefix || len(f.Choices) == 0 {
+		t.Fatalf("the new offer's character field is %+v", f)
+	}
+}
+
 // Deleting an offer, or changing its character, removes the talk texts the
 // page made for it in the same undo step; a text of another format stays.
 func TestModTownsPageRemovesTheTalkTextsOfAnOfferItDrops(t *testing.T) {

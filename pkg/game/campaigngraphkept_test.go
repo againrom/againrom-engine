@@ -59,7 +59,6 @@ func TestCampaignGraphPageIsBuiltOncePerChange(t *testing.T) {
 	}
 
 	before := e.GraphBuilds()
-	graphAction(t, e, "graph.edit")
 	clickGraphMission(t, e, 10)
 	if e.GraphBuilds() == before {
 		_ = e.PopupLines()

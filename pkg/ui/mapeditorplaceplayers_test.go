@@ -494,7 +494,7 @@ func TestPlayerWindowLabelsAreWholeAtFullHDSize(t *testing.T) {
 
 // placePlayersBuilders are the builders of the four windows, by file.
 var placePlayersBuilders = map[string][]string{
-	"mapeditorplace.go":   {"placeGridSpec", "placeOwnerRow", "placeNoteRows", "placeOwnerDropdown"},
+	"mapeditorplace.go":   {"placeGridSpec", "placeOwnerRow", "placeOwnerDropdown"},
 	"mapeditorplayers.go": {"relationGridSpec", "playerHeadRows", "relationFit", "playerFieldRow", "playerTitle", "controlName", "relationName", "playerDeleteSpec"},
 }
 

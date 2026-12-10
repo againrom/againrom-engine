@@ -162,6 +162,12 @@ func TestPopupCanvasIsLaidHitAndPainted(t *testing.T) {
 	}
 }
 
+// squashLines is lines joined by single spaces: a text the page wraps to its
+// column reads whole.
+func squashLines(lines []string) string {
+	return strings.Join(strings.Fields(strings.Join(lines, " ")), " ")
+}
+
 // W gains the graph as a page after its others: a tab, and the window's key
 // turns through the pages in tab order. The page states the campaign in the
 // editor's words, in English and in Russian, and has no mod legend with no
@@ -188,7 +194,6 @@ func TestModWindowTurnsToTheCampaignGraph(t *testing.T) {
 	before := len(e.doc.Edits.(*modesWorkspace).calls.lines)
 	lines := e.PopupLines()
 	for _, want := range []string{
-		"The campaign of the install. A click on a mission opens its map.",
 		"Start", "Mission 10 Crossing", "Mission 20 Watch", "Town 30", "Tavern, NPC 130", "Mission 30 Main 30",
 		"Shop", "Mission 31 Side", "Tavern, NPC 230: nothing", "Town 80",
 	} {
@@ -196,13 +201,19 @@ func TestModWindowTurnsToTheCampaignGraph(t *testing.T) {
 			t.Errorf("the graph lacks %q", want)
 		}
 	}
+	if want := "The campaign of the install, read-only. A click on a mission opens its map."; !strings.Contains(squashLines(lines), want) {
+		t.Errorf("the graph lacks %q", want)
+	}
 	if joined := strings.Join(lines, "\n"); strings.Contains(joined, "the mod") {
 		t.Errorf("a graph with no mod states mod marks:\n%s", joined)
 	}
 	_ = e.ChromeImage()
 	e.SetWords(words.For("ru"))
 	lines = e.PopupLines()
-	for _, want := range []string{"Кампания установленной игры. Щелчок по миссии открывает ее карту.", "Начало", "Миссия 10 Crossing", "Город 30", "Таверна, NPC 130", "Лавка", "Таверна, NPC 230: ничего"} {
+	if want := "Кампания установленной игры, только просмотр. Щелчок по миссии открывает ее карту."; !strings.Contains(squashLines(lines), want) {
+		t.Errorf("the Russian graph lacks %q", want)
+	}
+	for _, want := range []string{"Начало", "Миссия 10 Crossing", "Город 30", "Таверна, NPC 130", "Лавка", "Таверна, NPC 230: ничего"} {
 		if !slices.Contains(lines, want) {
 			t.Errorf("the Russian graph lacks %q", want)
 		}
@@ -240,7 +251,6 @@ func TestCampaignGraphStatesTheModMarksInWords(t *testing.T) {
 	lines := e.PopupLines()
 	for _, want := range []string{
 		"Tavern, NPC 130 Smugglers, Reward: 250",
-		"The campaign with the open mod's changes. A click on a mission opens its map.",
 		"map: the mod replaces this mission's map",
 		"flow: the mod changes what follows it; its arrow has this colour",
 		"new: the mod adds this mission",
@@ -250,6 +260,9 @@ func TestCampaignGraphStatesTheModMarksInWords(t *testing.T) {
 		if !slices.Contains(lines, want) {
 			t.Errorf("the graph lacks %q in\n%s", want, strings.Join(lines, "\n"))
 		}
+	}
+	if want := "The campaign with the open mod's changes. A click selects, a double click opens the map."; !strings.Contains(squashLines(lines), want) {
+		t.Errorf("the graph lacks %q", want)
 	}
 	s, _ := graphLayout(t, e)
 	if got := s.Canvas.Boxes[modesGraphSide].Marks; len(got) != 2 || got[0].Ink != graphAddedInk || got[1].Ink != graphPartyInk {
@@ -388,10 +401,24 @@ func TestCampaignGraphNodeOpensItsMissionsMap(t *testing.T) {
 	held.Mod = true
 	held.Nodes[modesGraphSide].ModMission, held.Nodes[modesGraphSide].AddedMark = 2, true
 	e, calls = graphEditor(t, held)
+	e.doc.Edits.(*modesWorkspace).graphFields = modesCampaignFields()
 	_, l = graphLayout(t, e)
+	// On the page of a mod one click selects the mission and shows its
+	// fields, with no mode to switch; the second press of a double click
+	// opens the map as its row does.
+	modesClick(e, center(l.CanvasBoxes.rect(modesGraphSide)))
+	if want := held.Nodes[modesGraphSide].Number; e.graphMission != want || e.modFieldScope() != fmt.Sprintf("campaign.%d", want) {
+		t.Fatalf("a click selected mission %d in scope %s, want %d", e.graphMission, e.modFieldScope(), want)
+	}
+	if !slices.ContainsFunc(e.ObjectFields(), func(f InspectionField) bool { return f.Key == "graph.open" && f.Label == e.word("editor.graph.open") }) {
+		t.Fatalf("the selected mission has no Open map button: %v", e.ObjectFields())
+	}
+	if slices.ContainsFunc(calls.lines, func(l string) bool { return strings.Contains(l, "source") }) {
+		t.Fatalf("a single click opened the map: %q", calls.lines)
+	}
 	modesClick(e, center(l.CanvasBoxes.rect(modesGraphSide)))
 	if want := `Workspace package source "2"`; !slices.Contains(calls.lines, want) {
-		t.Fatalf("the mod's mission did not open as its row does: %q", calls.lines)
+		t.Fatalf("a double click did not open the mod's mission as its row does: %q", calls.lines)
 	}
 }
 
@@ -656,7 +683,8 @@ func TestCampaignGraphColoursEachKindFromOneTable(t *testing.T) {
 			want = append(want, words.For(lang).Text("editor.graph.kind."+key))
 		}
 		var got []string
-		for _, m := range e.graphLegend(page) {
+		kinds, _ := e.graphLegend(page)
+		for _, m := range kinds {
 			got = append(got, m.Text)
 		}
 		if !slices.Equal(got, want) {
@@ -901,16 +929,15 @@ func TestCloseCrossingsOnOneSegmentDoNotOverlap(t *testing.T) {
 	}
 }
 
-// In mission-edit mode a town node is a bare box that takes a press: it is
-// drawn as a button and a press hits it. A book's bare cell over its picture
-// is not drawn as a button.
-func TestCampaignGraphTownDrawsAsAButtonInMissionEditMode(t *testing.T) {
+// On the page of an open mod a town node is a bare box that takes a press: it
+// is drawn as a button and a press hits it. A book's bare cell over its
+// picture is not drawn as a button.
+func TestCampaignGraphTownDrawsAsAButtonOnAModPage(t *testing.T) {
 	page := modesGraph()
 	page.Mod = true
 	const town = 3
 	page.Nodes[town].Pick = "town"
 	e, _ := graphEditor(t, page)
-	e.graphEdit = true
 	s, l := graphLayout(t, e)
 	if !s.Canvas.Boxes[town].Bare || s.Canvas.Boxes[town].Inert {
 		t.Fatalf("the town box: bare %v inert %v", s.Canvas.Boxes[town].Bare, s.Canvas.Boxes[town].Inert)

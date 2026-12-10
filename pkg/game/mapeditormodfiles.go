@@ -118,13 +118,13 @@ func (s *mapInspectionEdits) filesFields() []ui.InspectionField {
 	line := x.pageLine
 	d, err := s.projectOrOpen()
 	if err != nil {
-		return []ui.InspectionField{line("error", "", err.Error())}
+		return []ui.InspectionField{line(ui.NoteWarning, "error", "", err.Error())}
 	}
 	held := s.heldInstallFiles(d)
 	filter := workspaceText(filesFilterKey, x.word("editor.files.filter"), x.filesFilter)
 	filter.Meaning = x.word("editor.files.filter.hint")
 	match, paths := x.filesMatch()
-	out := []ui.InspectionField{filter, line("summary", "", fmt.Sprintf(x.word("editor.files.summary"), len(held), len(match), len(paths)))}
+	out := []ui.InspectionField{filter, line(ui.NoteInfo, "summary", "", fmt.Sprintf(x.word("editor.files.summary"), len(held), len(match), len(paths)))}
 	group := x.word("editor.files.held")
 	for _, name := range slices.Sorted(maps.Values(held)) {
 		out = append(out, ui.InspectionField{Key: filesHeldRow + "." + name + "." + filesDropKey, Group: group, Label: fmt.Sprintf(x.word("editor.files.drop"), name), Action: true})
@@ -145,7 +145,7 @@ func (s *mapInspectionEdits) filesFields() []ui.InspectionField {
 		}
 	}
 	if len(match) > filesShown {
-		out = append(out, line("shown", "", fmt.Sprintf(x.word("editor.files.shown"), filesShown, len(match))))
+		out = append(out, line(ui.NoteInfo, "shown", "", fmt.Sprintf(x.word("editor.files.shown"), filesShown, len(match))))
 	}
 	group = x.word("editor.files.overrides")
 	lines := s.filesOverrides(d)
@@ -153,10 +153,10 @@ func (s *mapInspectionEdits) filesFields() []ui.InspectionField {
 		lines = []string{x.word("editor.files.nooverrides")}
 	}
 	for i, l := range lines {
-		out = append(out, line(fmt.Sprintf("override.%d", i), group, l))
+		out = append(out, line(ui.NoteNone, fmt.Sprintf("override.%d", i), group, l))
 	}
 	if x.modNotEnabled(x.mod) {
-		out = append(out, line(fmt.Sprintf("override.%d", len(lines)), group, x.word("editor.files.notenabled")))
+		out = append(out, line(ui.NoteInfo, fmt.Sprintf("override.%d", len(lines)), group, x.word("editor.files.notenabled")))
 	}
 	return out
 }

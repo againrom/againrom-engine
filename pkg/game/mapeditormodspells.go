@@ -134,17 +134,17 @@ func (s *mapInspectionEdits) spellsPage(every bool) []ui.InspectionField {
 	}
 	project, err := s.projectOrOpen()
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	read, err := s.heldRows(project, nil, mod.SpellsFile)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	base := x.contextBase().table
 	g := mapload.SpellGameOf(base)
 	rows, err := spellsBook(base, read.Spells)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	own := s.spellsPageIcons(project, read.Spells, g)
 	var out []ui.InspectionField
@@ -278,7 +278,7 @@ func (s *mapInspectionEdits) chosenSpellFields(base *mapload.Table, d mod.SpellD
 	g := mapload.SpellGameOf(base)
 	id, ok := rules.SpellNumber(g, s.spell)
 	if s.spell == "" || !ok {
-		return []ui.InspectionField{x.pageLine("chosen", "", x.word("editor.spells.none")), x.pageLine("chosen.hint", "", x.word("editor.spells.none.hint"))}
+		return []ui.InspectionField{x.pageLine(ui.NoteInfo, "chosen", "", x.word("editor.spells.none")), x.pageLine(ui.NoteHint, "chosen.hint", "", x.word("editor.spells.none.hint"))}
 	}
 	head := x.spellHead(s.spell, id)
 	out := []ui.InspectionField{{Key: "chosen", ReadOnly: true, Text: true, TextValue: head, Lines: []ui.InspectionLine{{Text: head}}}}
@@ -382,7 +382,7 @@ func (s *mapInspectionEdits) spellPictureFields(row mod.SpellRow, icon *image.RG
 		}
 	}
 	if row.Imported.Val {
-		out = append(out, x.pageLine(prefix+"imported", "", x.word("editor.spells.imported")))
+		out = append(out, x.pageLine(ui.NoteInfo, prefix+"imported", "", x.word("editor.spells.imported")))
 	}
 	var kept []string
 	for _, k := range []struct {
@@ -398,7 +398,7 @@ func (s *mapInspectionEdits) spellPictureFields(row mod.SpellRow, icon *image.RG
 	out = append(out, x.keptLines(prefix, kept...)...)
 	other := prefix + strings.TrimPrefix(spellOtherGameKey, spellFieldPrefix)
 	if _, ok := s.otherGameInstall(); !ok {
-		return append(out, x.pageLine(other, "", x.word("editor.spells.othergame.absent")))
+		return append(out, x.pageLine(ui.NoteInfo, other, "", x.word("editor.spells.othergame.absent")))
 	}
 	return append(out, ui.InspectionField{Key: other, Label: x.word("editor.spells.othergame"), Meaning: x.word("editor.spells.othergame.help"), Action: true})
 }

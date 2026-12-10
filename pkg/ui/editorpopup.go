@@ -51,10 +51,14 @@ func blockRow(label string, open bool) popupRow {
 
 // popupRow is one row of a popup.
 type popupRow struct {
-	Column  int
-	Edit    *editorTextView
-	FitEdit bool
-	Kind    popupRowKind
+	Column int
+	// List marks a row of a list, drawn inside the list's frame; GapAfter
+	// leaves half a line under the row (spaceRows sets it).
+	List     bool
+	GapAfter bool
+	Edit     *editorTextView
+	FitEdit  bool
+	Kind     popupRowKind
 	// Over names the card caption a placed link stands over; the card leaves
 	// that caption undrawn.
 	Over []PanelField
@@ -73,6 +77,11 @@ type popupRow struct {
 	Buttons  []string
 	Disabled []bool
 	Armed    []bool
+	// Cells are a table row's text per column; CellShares each column's
+	// share of the row in percent. HeadCells draws them in the heading ink.
+	Cells      []string
+	CellShares []int
+	HeadCells  bool
 	// ButtonTips say on hover what each row button does; empty for none.
 	ButtonTips []string
 	// Lines is a multi-line row's height in rows, zero for six; First is
@@ -548,6 +557,7 @@ type popupSpec struct {
 	// head over its column, wrapped to its width.
 	ListColumns []listColumn
 	Notes       []string
+	NoteMeta    []noteMeta
 	NotesKeep   int
 	NoteInk     color.RGBA
 	Buttons     []string
@@ -631,6 +641,8 @@ type popupLayout struct {
 	ListHeads     []image.Rectangle
 	ListHeadLines [][]string
 	Notes         []image.Rectangle
+	NoteFrames    []image.Rectangle
+	NoteHeads     []noteHeadBox
 	Buttons       []image.Rectangle
 	Pitch         int
 	// ListRows and RowsFit are the list rows and the scrolled rows the
@@ -903,6 +915,15 @@ func popupFlowOf(s uiWindow, title, body *text.Font, w, pitch int) popupFlow {
 		if s.Body.MaxRows > 0 && popupRowCount(s) > s.Body.MaxRows {
 			room -= widgetSpriteSize + 2
 		}
+		if s.Body.Columns == 2 && s.Body.FirstColumn > 0 {
+			// A row in a column of its own share wraps to that share.
+			share := room * s.Body.FirstColumn / 100
+			if column, _ := popupRowPosition(s, i); column == 0 {
+				room = share - popupPad
+			} else {
+				room -= share
+			}
+		}
 		maxLines := max(1, (s.Place.Bounds.Dy()-2*popupPad)/pitch)
 		lines, _ := swatchLines(body, row.Label, room, maxLines)
 		f.rowExtra[i] = len(lines) - 1
@@ -1016,6 +1037,9 @@ func (f popupFlow) rowHeight(row popupRow, i, pitch int) int {
 	if i < len(f.rowExtra) {
 		h += f.rowExtra[i] * pitch
 	}
+	if row.GapAfter {
+		h += noteGap(pitch)
+	}
 	return h
 }
 
@@ -1121,6 +1145,17 @@ func popupRowsHeight(s uiWindow, flow popupFlow, pitch, shown int) int {
 	return slices.Max(heights)
 }
 
+// firstShare is the width of the first of two columns whose room is inner
+// wide: FirstColumn percent of it, or, beside a canvas with an Aside, all
+// but that width of the room the rows' bar of width bar has not taken, so
+// the bar does not move the canvas.
+func firstShare(s uiWindow, inner, bar int) int {
+	if c := s.Canvas; c != nil && c.Beside && c.Aside > 0 {
+		return inner + bar - c.Aside - popupPad
+	}
+	return inner * s.Body.FirstColumn / 100
+}
+
 func popupColumnWidth(s uiWindow, room int) int {
 	if s.Body.Columns > 1 {
 		room = room/s.Body.Columns - popupPad
@@ -1138,12 +1173,12 @@ func popupColumnWidth(s uiWindow, room int) int {
 // the scrolled rows and the extra lines of the first multi-line field, and the
 // least height that keeps them usable. s.Body.Rows is not modified.
 func popupFit(s uiWindow, body *text.Font, flow popupFlow, pitch, titleH, h int) (listRows, rowsFit, extraLines, minH int) {
-	fixed := titleH + popupPad + len(s.Notes.Lines)*pitch + popupPad + s.Grid.height() + s.Canvas.least() + flow.cardBand()
+	fixed := titleH + popupPad + s.Notes.height(pitch) + popupPad + s.Grid.height() + s.Canvas.least() + flow.cardBand()
 	fixed += flow.buttonLines * (pitch + 4 + popupPad)
 	// A card beside the rows stays clear of the note and button lines.
 	cardLeast := 0
 	if s.Card.Subject != nil && !flow.cardTop {
-		cardLeast = titleH + popupPad + flow.cardH + popupPad + len(s.Notes.Lines)*pitch + flow.buttonLines*(pitch+4+popupPad)
+		cardLeast = titleH + popupPad + flow.cardH + popupPad + s.Notes.height(pitch) + flow.buttonLines*(pitch+4+popupPad)
 	}
 	minRows := popupMinRows
 	if s.Place.Short {
@@ -1327,6 +1362,7 @@ func giveWay(s uiWindow, l popupLayout, room int, title, body *text.Font) (uiWin
 	if fold := len(s.Notes.Lines) - s.Notes.Keep; fold > 0 {
 		s.Title.Help = strings.TrimSpace(s.Title.Help + " " + strings.Join(s.Notes.Lines[:fold], " "))
 		s.Notes.Lines = s.Notes.Lines[fold:]
+		s.Notes.Meta = s.Notes.foldMeta(fold)
 		l = placeWindow(s, title, body)
 	}
 	return s, l
@@ -1392,8 +1428,14 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 		w = min(w, s.Place.Bounds.Dx())
 	}
 	if c := s.Canvas; c != nil && c.Beside {
-		// The first column holds the sheet at its own size and a scroll bar.
-		s.Body.FirstColumn = min(80, (c.Sheet.X+widgetSpriteSize+2+popupPad)*100/max(1, w-2*popupPad)+1)
+		// The first column holds the sheet at its own size and a scroll bar,
+		// or what an Aside of a fixed width leaves.
+		inner := max(1, w-2*popupPad)
+		if c.Aside > 0 {
+			s.Body.FirstColumn = max(20, min(90, (inner-c.Aside-popupPad)*100/inner))
+		} else {
+			s.Body.FirstColumn = min(80, (c.Sheet.X+widgetSpriteSize+2+popupPad)*100/inner+1)
+		}
 	}
 	flow := popupFlowOf(s, title, body, w, pitch)
 	titleH += flow.tabLines * pitch
@@ -1460,7 +1502,7 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 		list = newListBox(image.Rect(0, 0, w-2*popupPad-widgetSpriteSize, 0), max(1, s.List.Rows), body)
 		h += list.Rect.Dy() + popupPad + flow.listHeadH
 	}
-	h += len(s.Notes.Lines)*pitch + padY
+	h += s.Notes.height(pitch) + padY
 	h += flow.buttonLines * (pitch + 4 + popupPad)
 	s.Grid = fitGrid(s, w, h, sizedH, sized)
 	h += s.Grid.height()
@@ -1538,6 +1580,10 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 		contentY += flow.cardBand()
 	}
 	barShown := s.Body.MaxRows > 0 && popupBarCount(s) > s.Body.MaxRows
+	shareBar := 0
+	if barShown && !s.Body.ColumnBar {
+		shareBar = widgetSpriteSize + 2
+	}
 	switch {
 	case barShown && s.Body.ColumnBar && s.Body.Columns > 1:
 		// The bar stands at the right edge of the first column, which it scrolls.
@@ -1567,7 +1613,7 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 			columnW := (contentRight - r.Min.X - popupPad) / s.Body.Columns
 			left, right = left+column*columnW, left+column*columnW+popupColumnWidth(s, contentRight-left)
 			if first := s.Body.FirstColumn; first > 0 && s.Body.Columns == 2 {
-				share := (contentRight - r.Min.X - popupPad) * first / 100
+				share := firstShare(s, contentRight-r.Min.X-popupPad, shareBar)
 				left, right = r.Min.X+popupPad+column*share, r.Min.X+popupPad+share-popupPad
 				if column == 1 {
 					right = contentRight
@@ -1815,7 +1861,7 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 		y = top + g.height()
 	}
 	if c := s.Canvas; c != nil && c.Beside {
-		share := (contentRight - r.Min.X - popupPad) * s.Body.FirstColumn / 100
+		share := firstShare(s, contentRight-r.Min.X-popupPad, shareBar)
 		l.placeCanvas(c, image.Rect(r.Min.X, r.Min.Y, r.Min.X+popupPad+share, r.Max.Y), contentY, legend)
 	} else if c != nil {
 		y = l.placeCanvas(c, r, y, legend)
@@ -1838,10 +1884,7 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 		}
 		y = l.List.Rect.Max.Y + popupPad
 	}
-	for range s.Notes.Lines {
-		l.Notes = append(l.Notes, image.Rect(r.Min.X+popupPad, y, r.Max.X-popupPad, y+pitch))
-		y += pitch
-	}
+	y = s.Notes.place(&l, r.Min.X+popupPad, r.Max.X-popupPad, y, pitch)
 	if n := len(s.Buttons.Captions); n > 0 || s.Buttons.Switch != "" {
 		step := pitch + 4 + popupPad
 		y += popupPad
@@ -1921,7 +1964,7 @@ func wholeRows(s uiWindow, flow popupFlow, body *text.Font, w, pitch, titleH int
 	}
 	room := 0
 	if !s.Place.Bounds.Empty() {
-		room = s.Place.Bounds.Dy() - titleH - 2*popupPad - flow.buttonLines*(pitch+4+popupPad) - len(s.Notes.Lines)*pitch - flow.cardBand()
+		room = s.Place.Bounds.Dy() - titleH - 2*popupPad - flow.buttonLines*(pitch+4+popupPad) - s.Notes.height(pitch) - flow.cardBand()
 	}
 	line := fontHeight(body, 15)
 	out := rows
@@ -2463,6 +2506,19 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 			for i, line := range rr.LabelLines {
 				bodyText(label.Add(image.Pt(0, i*l.Pitch)), line, value)
 			}
+		} else if len(row.Cells) > 0 {
+			// A table row: each cell starts at its column's x, the same for
+			// every row, since the width is the row's less the button column.
+			cellInk := ink.Label
+			if row.HeadCells {
+				cellInk = ink.Title
+			}
+			tableW, at := rr.Rect.Dx()-popupButtonW-12, 0
+			for k, cell := range row.Cells {
+				w := tableW * row.CellShares[min(k, len(row.CellShares)-1)] / 100
+				bodyText(image.Rect(rr.Rect.Min.X+at, label.Min.Y, rr.Rect.Min.X+at+w, label.Max.Y), editorClip(body, cell, w-8), cellInk)
+				at += w
+			}
 		} else if s.Place.StripHeight > 0 {
 			bodyText(label, statusRowText(body, row.Label, label), ink.Label)
 		} else {
@@ -2560,7 +2616,7 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 		draw.Draw(dst, l.Marker.Intersect(l.Rect), &image.Uniform{C: ink.Title}, image.Point{}, draw.Src)
 	}
 	if g := s.Grid; g != nil {
-		drawPopupGrid(dst, body, frames, g, l, ink, pointer, pointerOK, held)
+		drawPopupGrid(dst, title, body, frames, g, l, ink, pointer, pointerOK, held)
 	}
 	if c := s.Canvas; c != nil && !l.Canvas.Empty() {
 		canvasSpan[0] = text.CapturedLen()
@@ -2577,6 +2633,9 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 	if l.HasList && s.List.Picture != nil {
 		drawEditorPicture(dst, editorPicture{Pic: s.List.Picture, Box: l.Aside, Clip: l.Aside})
 	}
+	for _, r := range listFrames(s.Body.Rows, l) {
+		outline(dst, r.Intersect(l.RowsViewport), ink.Edge)
+	}
 	if heading := listHeadFont(title, body); heading != nil {
 		for k, r := range l.ListHeads {
 			for j, line := range l.ListHeadLines[k] {
@@ -2584,9 +2643,7 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 			}
 		}
 	}
-	for i, r := range l.Notes {
-		bodyText(r, s.Notes.Lines[i], s.Notes.Ink)
-	}
+	s.Notes.draw(dst, l, title, body, ink, bodyText)
 	for i, r := range l.Buttons {
 		disabled := i < len(s.Buttons.Disabled) && s.Buttons.Disabled[i]
 		drawPushButton(dst, body, pushButton{Press: held, Rect: r, Label: s.Buttons.Captions[i], Literal: true, LabelRaise: labelRaise(body), Disabled: disabled, Focus: s.Buttons.Focus != nil && *s.Buttons.Focus == i, Hover: pointerOK && pointer.In(r)})
@@ -2830,7 +2887,7 @@ func headLines(body *text.Font, s string, width int) []string {
 // drawPopupGrid paints a grid's shown cells, each a push button holding its
 // picture, sunk and framed while chosen and ticked while marked, and the
 // grid's bar.
-func drawPopupGrid(dst *image.RGBA, body *text.Font, frames []*image.RGBA, g *popupGrid, l popupLayout, ink popupInk, pointer image.Point, pointerOK bool, press ...*buttonPress) {
+func drawPopupGrid(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, g *popupGrid, l popupLayout, ink popupInk, pointer image.Point, pointerOK bool, press ...*buttonPress) {
 	var held *buttonPress
 	if len(press) > 0 {
 		held = press[0]
@@ -2859,6 +2916,14 @@ func drawPopupGrid(dst *image.RGBA, body *text.Font, frames []*image.RGBA, g *po
 			label = l.GridHeadText[k]
 		} else {
 			label = g.RowHeads[l.GridTop+k]
+		}
+		if len(g.Groups) > 0 && title != nil && label != "" {
+			// A group's heading is a section heading, drawn as every one is.
+			r.Min.Y += max(0, (r.Dy()-l.Pitch)/2)
+			r.Max.Y = min(r.Max.Y, r.Min.Y+l.Pitch)
+			drawFrame(dst, panelFrame(r, ink.TitleGround, ink.Edge))
+			title.Draw(dst.SubImage(r).(*image.RGBA), editorClip(title, label, r.Dx()-8), r.Min.X+4, r.Min.Y+popupRowExtra/2, ink.Title)
+			continue
 		}
 		head(r, label, false)
 	}

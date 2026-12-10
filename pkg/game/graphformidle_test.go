@@ -49,7 +49,6 @@ func graphFormStateIn(t *testing.T, dir string) (*ui.MapEditor, *mapInspectionEd
 	}
 	showGraph(t, e)
 	s := e.Document().Edits.(*mapInspectionEdits)
-	graphAction(t, e, "graph.edit")
 	for _, n := range []int{11, 12} {
 		graphAction(t, e, ui.GraphOfferPrefix+strconv.Itoa(n)+".almx")
 		graphAction(t, e, ui.GraphAddOK)

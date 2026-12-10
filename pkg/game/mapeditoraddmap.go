@@ -207,7 +207,7 @@ func (s *mapInspectionEdits) addMapFields() []ui.InspectionField {
 	f := s.addMapPicks()
 	l, err := s.addMapLists(s.workspace, f)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	f.settle(l)
 	choice := func(key, label string, value int, labels []string) ui.InspectionField {
@@ -228,7 +228,7 @@ func (s *mapInspectionEdits) addMapFields() []ui.InspectionField {
 		names = append(names, name)
 	}
 	if len(names) == 0 {
-		out = append(out, x.pageLine("nomaps", "", x.word("editor.graph.addmap.nomaps")))
+		out = append(out, x.pageLine(ui.NoteInfo, "nomaps", "", x.word("editor.graph.addmap.nomaps")))
 	} else {
 		out = append(out, choice("map", "editor.graph.addmap.map", slices.IndexFunc(l.maps, func(e mod.MapEntry) bool { return e.Path == f.path }), names))
 	}

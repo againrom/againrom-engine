@@ -78,8 +78,12 @@ func TestEditorTreeLaysOutModWindowsAsTheFlatSpec(t *testing.T) {
 
 func treeMatchesSpec(t *testing.T, name string, s popupSpec, title, body *text.Font) {
 	t.Helper()
-	// The flat reference predates fixed-width columns.
+	// The flat reference predates fixed-width columns and the canvas beside
+	// the rows.
 	s.ColumnWidth = 0
+	if s.Canvas != nil && s.Canvas.Beside {
+		return
+	}
 	got, want := layoutPopup(s, title, body), legacyLayoutPopup(s, title, body)
 	if !s.Bounds.Empty() && want.Rect.Dy() > s.Bounds.Dy() {
 		// A window taller than its bounds gives way; the flat spec ran past.
@@ -327,11 +331,11 @@ func legacyPopupRowsHeight(s popupSpec, flow popupFlow, pitch, shown int) int {
 }
 
 func legacyPopupFit(s popupSpec, body *text.Font, flow popupFlow, pitch, titleH, h int) (listRows, rowsFit, extraLines, minH int) {
-	fixed := titleH + popupPad + len(s.Notes)*pitch + popupPad + s.Grid.height() + s.Canvas.least() + flow.cardBand()
+	fixed := titleH + popupPad + (uiNotes{Lines: s.Notes, Meta: s.NoteMeta}).height(pitch) + popupPad + s.Grid.height() + s.Canvas.least() + flow.cardBand()
 	fixed += flow.buttonLines * (pitch + 4 + popupPad)
 	cardLeast := 0
 	if s.Card != nil && !flow.cardTop {
-		cardLeast = titleH + popupPad + flow.cardH + popupPad + len(s.Notes)*pitch + flow.buttonLines*(pitch+4+popupPad)
+		cardLeast = titleH + popupPad + flow.cardH + popupPad + (uiNotes{Lines: s.Notes, Meta: s.NoteMeta}).height(pitch) + flow.buttonLines*(pitch+4+popupPad)
 	}
 	minRows := popupMinRows
 	if slices.ContainsFunc(s.Rows, func(r popupRow) bool { return r.Kind == popupDirection }) {
@@ -500,7 +504,7 @@ func legacyLayoutPopup(s popupSpec, title, body *text.Font) popupLayout {
 		list = newListBox(image.Rect(0, 0, w-2*popupPad-widgetSpriteSize, 0), max(1, s.ListRows), body)
 		h += list.Rect.Dy() + popupPad + flow.listHeadH
 	}
-	h += len(s.Notes)*pitch + popupPad
+	h += (uiNotes{Lines: s.Notes, Meta: s.NoteMeta}).height(pitch) + popupPad
 	h += flow.buttonLines * (pitch + 4 + popupPad)
 	s.Grid = legacyFitGrid(s, w, h, sizedH, sized)
 	h += s.Grid.height()
@@ -805,10 +809,7 @@ func legacyLayoutPopup(s popupSpec, title, body *text.Font) popupLayout {
 		}
 		y = l.List.Rect.Max.Y + popupPad
 	}
-	for range s.Notes {
-		l.Notes = append(l.Notes, image.Rect(r.Min.X+popupPad, y, r.Max.X-popupPad, y+pitch))
-		y += pitch
-	}
+	y = (uiNotes{Lines: s.Notes, Meta: s.NoteMeta}).place(&l, r.Min.X+popupPad, r.Max.X-popupPad, y, pitch)
 	if n := len(s.Buttons); n > 0 || s.SwitchButton != "" {
 		step := pitch + 4 + popupPad
 		y += popupPad

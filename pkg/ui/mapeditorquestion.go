@@ -35,14 +35,22 @@ type question struct {
 	high        int
 	notes       []string
 	state       bool
-	buttons     []string
-	disabled    []bool
+	// noteHead and noteTag head the notes' block and start each note; both
+	// empty draws the notes as plain lines.
+	noteHead, noteTag string
+	buttons           []string
+	disabled          []bool
 }
 
 // questionSpec is question q in the middle of the editor window, at its
 // natural width or the width the user dragged it to.
 func (e *MapEditor) questionSpec(q question) popupSpec {
 	body := e.bodyFont()
+	kind, head := NoteWarning, "editor.notes.warning"
+	if q.state {
+		kind, head = NoteInfo, "editor.notes.info"
+	}
+	q.noteHead, q.noteTag = e.word(head), e.noteTag(kind)
 	s := q.spec(e.word("editor.question.keys"), e.font, body, nil, e.window, func(w int) int { return e.popupWide(popPrompt, w) })
 	s.Bounds = e.popupBounds()
 	if s.List != nil {
@@ -88,6 +96,19 @@ func (q question) spec(keys string, title, body *text.Font, encode func(string) 
 	}
 	sizeGrid(s.Grid, q.high, body, encode, window)
 	s.Notes = q.notes
+	if q.noteTag != "" {
+		kind := NoteWarning
+		if q.state {
+			kind = NoteInfo
+		}
+		for i := range q.notes {
+			m := noteMeta{Kind: kind, Tag: q.noteTag}
+			if i == 0 {
+				m.Head = q.noteHead
+			}
+			s.NoteMeta = append(s.NoteMeta, m)
+		}
+	}
 	enc := encodedSpec(s, encode)
 	w := naturalWidth(&enc, title, body, s.LabelWidth)
 	s.LabelWidth, s.Notes = enc.LabelWidth, nil
@@ -95,7 +116,8 @@ func (q question) spec(keys string, title, body *text.Font, encode func(string) 
 		w = wide(w)
 	}
 	s.Width = min(w, window.X-16)
-	s.Notes = wrapNotes(q.notes, measure, s.Width)
+	s.Notes = q.notes
+	s.wrapNotes(measure)
 	return s
 }
 

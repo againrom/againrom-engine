@@ -54,7 +54,7 @@ func TestMapEditorDockedReportStaysInsideTheBottomPanel(t *testing.T) {
 							t.Fatalf("the panel is %v, want %d high", panel, want)
 						}
 						quiet := statusPixels(e)
-						width := panel.Dx() - 2*popupPad - 8
+						width := e.noteTextWidth(panel.Dx() - 2*popupPad)
 						text := textOfLines(t, e, lines, width)
 						e.openReport([]InspectionFinding{
 							{Error: true, Rule: "script-reference", Kind: "Unit", Index: 0, Cell: image.Pt(10, 10), HasCell: true, Text: text},

@@ -141,17 +141,17 @@ func TestModWindowGraphPageLabelsKeepTheirLetters(t *testing.T) {
 				lines = append(lines, e.PopupLines()...)
 			}
 			shown()
-			want := e.word("editor.graph.edit")
-			if !slices.Contains(lines, want) {
-				t.Errorf("the edit button does not read %q:\n%q", want, lines)
+			want := e.word("editor.graph.nothing")
+			if !strings.Contains(squashLines(lines), want) {
+				t.Errorf("the page does not read %q:\n%q", want, lines)
 			}
-			e.graphEdit, e.graphMission = true, 10
+			e.graphMission = 10
 			e.obj.doc = nil
 			shown()
 			e.graphLink = true
 			e.obj.doc = nil
 			shown()
-			for _, key := range []string{"editor.graph.openmaps", "editor.graph.link", "editor.graph.unlink"} {
+			for _, key := range []string{"editor.graph.addmap", "editor.graph.link", "editor.graph.unlink"} {
 				if w := e.word(key); !slices.Contains(lines, w) {
 					t.Errorf("no button reads %q:\n%q", w, lines)
 				}

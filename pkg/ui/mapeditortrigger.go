@@ -813,7 +813,7 @@ func (e *MapEditor) madeSpec(s popupSpec, made []popupMade) (popupSpec, []int) {
 	o.rowField, o.rowActs, o.rowOpen = map[int]int{}, map[int][]string{}, map[int]int{}
 	s.At, s.Bounds = e.keptCorner(popObject), e.popupBounds()
 	if o.note != "" {
-		s.Notes = append(s.Notes, o.note)
+		e.addNote(&s, NoteWarning, e.noteHead(NoteWarning), o.note, 0)
 	}
 	body := e.bodyFont()
 	s.Width = e.popupWide(popObject, min(naturalWidth(&s, e.font, body, 0), s.Bounds.Dx()))
@@ -831,7 +831,7 @@ func (e *MapEditor) madeSpec(s popupSpec, made []popupMade) (popupSpec, []int) {
 			o.rowActs[i] = m.Acts
 		}
 	}
-	s.Notes = wrapNotes(s.Notes, advanceOf(body), s.Width)
+	s.wrapNotes(advanceOf(body))
 	e.pageObjectRows(&s, true)
 	return s, make([]int, len(s.Rows))
 }
@@ -917,19 +917,19 @@ func (e *MapEditor) scriptSpec(v scriptView) (popupSpec, []int) {
 			e.parameterRows(i, &s, add, text)
 		}
 		if f.Key == "opcode" && e.doc.Script.Catalog.againrom(v.condition, v.node.Opcode) {
-			text(e.word("editor.node.againrom"), "warning")
+			e.addNote(&s, NoteWarning, e.noteHead(NoteWarning), e.word("editor.node.againrom"), width+2*popupPad)
 		}
 		if f.Key == "opcode" && len(o.fields) > 2 {
 			add(popupRow{Kind: popupHeading, Label: e.word("editor.node.parameters")}, -1)
 		}
 	}
 	if word := e.nodeRule().notice(e, v); word != "" {
-		text(e.word(word), "warning")
+		e.addNote(&s, NoteWarning, e.noteHead(NoteWarning), e.word(word), width+2*popupPad)
 	}
 	s.Buttons = []string{e.word("editor.button.apply"), e.word("editor.button.cancel")}
 	s.Disabled = []bool{!e.objectDirty() && !e.listedCondition(v), false}
 	if o.note != "" {
-		s.Notes = append(s.Notes, editorTextLines(e.bodyFont(), o.note, width)...)
+		e.addNote(&s, NoteWarning, e.noteHead(NoteWarning), o.note, width+2*popupPad)
 	}
 	for r, acts := range o.rowActs {
 		for _, a := range acts {

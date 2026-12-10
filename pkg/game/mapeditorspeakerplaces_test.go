@@ -112,6 +112,16 @@ func TestEverySpeakerPlaceOffersTheOnePick(t *testing.T) {
 				if got := strings.Join(strings.Fields(strings.Join(e.PopupLines(), " ")), " "); !strings.Contains(got, want) {
 					t.Fatalf("the refused woman does not name the cause %q:\n%s", want, trigLines(e))
 				}
+				// The refusal makes the window taller; it may now cover the
+				// unit, so the window is dragged by its title below the map's
+				// middle first.
+				if tr, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlTitle}); ok && e.CellPoint(pickFighterCell).In(tr.Inset(-60)) {
+					from := image.Pt((tr.Min.X+tr.Max.X)/2, (tr.Min.Y+tr.Max.Y)/2)
+					to := from.Add(image.Pt(0, 300))
+					e.Pointer(ui.Input{CursorX: from.X, CursorY: from.Y, PrimaryDown: true}, time.Unix(100, 0))
+					e.Pointer(ui.Input{CursorX: to.X, CursorY: to.Y, PrimaryDown: true}, time.Unix(101, 0))
+					e.Pointer(ui.Input{CursorX: to.X, CursorY: to.Y}, time.Unix(102, 0))
+				}
 				click(pickFighterCell)
 				messageButton(t, e, 0)
 				written := ""

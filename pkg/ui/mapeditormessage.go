@@ -489,21 +489,21 @@ func (e *MapEditor) messageSpec() (popupSpec, []int, bool) {
 		s.Rows[k].Column = 1
 	}
 	if note := e.dialogSharedNote(); note != "" {
-		s.Notes = append(s.Notes, note)
+		e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), note, 0)
 	}
 	if o.note != "" {
-		s.Notes = append(s.Notes, o.note)
+		e.addNote(&s, NoteWarning, e.noteHead(NoteWarning), o.note, 0)
 	}
 	// A refused speaker pick answers at the card whose pick is armed.
 	if e.speakerPicking() && e.pickWhy != "" && pickCard != "" {
-		s.Notes = append(s.Notes, fmt.Sprintf(e.word("editor.speaker.why.card"), pickCard, e.pickWhy))
+		e.addNote(&s, NoteWarning, e.noteHead(NoteWarning), fmt.Sprintf(e.word("editor.speaker.why.card"), pickCard, e.pickWhy), 0)
 	}
 	if e.dragCard > 0 {
 		s.Drag = &popupRowDrag{Row: e.dragCard - 1, At: e.pointer}
 	}
 	e.objectBackButton(&s)
 	s.LabelWidth = messageFaceColumn
-	s.Notes = wrapNotes(s.Notes, advanceOf(e.bodyFont()), s.Width)
+	s.wrapNotes(advanceOf(e.bodyFont()))
 	e.pageObjectRows(&s, true)
 	// The list scrolls alone; the line's fields beside it scroll apart
 	// from it when they pass the window's height.

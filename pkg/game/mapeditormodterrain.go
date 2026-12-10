@@ -76,14 +76,14 @@ func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
 	line := x.pageLine
 	held, err := s.heldRows(s.workspace.Project, nil, mod.TerrainFile)
 	if err != nil {
-		return []ui.InspectionField{line("error", "", err.Error())}
+		return []ui.InspectionField{line(ui.NoteWarning, "error", "", err.Error())}
 	}
 	rows := held.Terrain
 	var out []ui.InspectionField
 	if _, ok := freeTerrainGroup(rows); ok {
 		out = append(out, ui.InspectionField{Key: terrainAddKey, Label: x.word("editor.terrain.add"), Meaning: x.word("editor.terrain.add.help"), Action: true, Column: 1, Pick: []string{"png", "bmp"}})
 	} else {
-		out = append(out, line("full", "", x.word("editor.terrain.full")))
+		out = append(out, line(ui.NoteInfo, "full", "", x.word("editor.terrain.full")))
 	}
 	var kinds []ui.InspectionChoice
 	underlays := []ui.InspectionChoice{x.textChoice(0, x.word("editor.terrain.secondary.none"))}
@@ -134,7 +134,7 @@ func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
 			continue
 		}
 		if words == nil {
-			out = append(out, line(key+"state", "", x.word("editor.terrain.incomplete")))
+			out = append(out, line(ui.NoteWarning, key+"state", "", x.word("editor.terrain.incomplete")))
 		}
 		name := workspaceText(key+"name", x.word("editor.terrain.name"), g.Name)
 		name.Meaning = x.word("editor.terrain.name.help")

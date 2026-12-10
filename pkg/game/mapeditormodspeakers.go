@@ -60,11 +60,11 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 	}
 	project, err := s.projectOrOpen()
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	held, err := s.heldRows(project, nil, mod.SpeakersFile)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	add := workspaceText(speakersAddKey, x.word("editor.speakers.add"), "")
 	add.Pick = []string{"png"}
@@ -74,7 +74,7 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 		key := "speaker." + strconv.Itoa(i) + "."
 		start := len(out)
 		if r.Off {
-			out = append(out, x.pageLine(key+"off", "", x.word("editor.speakers.isoff")))
+			out = append(out, x.pageLine(ui.NoteInfo, key+"off", "", x.word("editor.speakers.isoff")))
 		} else {
 			name := workspaceText(key+"name", x.word("editor.speakers.name"), r.Name)
 			name.Meaning = x.word("editor.speakers.name.help")
@@ -93,7 +93,7 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 				out = append(out, ui.InspectionField{Key: key + "look", ReadOnly: true, Picture: face})
 			}
 			if r.Bound {
-				out = append(out, x.pageLine(key+"bound", "", fmt.Sprintf(x.word("editor.speakers.bound"), r.Unit, r.Map)))
+				out = append(out, x.pageLine(ui.NoteInfo, key+"bound", "", fmt.Sprintf(x.word("editor.speakers.bound"), r.Unit, r.Map)))
 			}
 			out = append(out, s.speakerFigureField(key, r))
 		}

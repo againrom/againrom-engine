@@ -496,7 +496,7 @@ func modesAct(e *MapEditor, name string) string {
 			page, _ := e.modGraph()
 			modesClick(e, center(layoutPopup(s, e.font, e.bodyFont()).CanvasBoxes.rect(firstHandout(page))))
 		}
-	case "ui:graph-edit", "ui:graph-link":
+	case "ui:graph-link":
 		key := strings.TrimPrefix(name, "ui:")
 		key = strings.Replace(key, "graph-", "graph.", 1)
 		if e.FocusModField(key) {
@@ -695,9 +695,9 @@ var modesPaths = []modesPath{
 	{"mod-graph", []string{"ui:mod-graph", "package", "package"}},
 	{"mod-graph-pan", []string{"ui:mod-graph", "package", "package", "pagedown"}},
 	{"mod-graph-node", []string{"ui:mod-graph", "package", "package", "ui:graph-node"}},
-	{"mod-graph-edit", []string{"ui:mod-graph-author", "package", "package", "ui:graph-edit", "ui:graph-node"}},
-	{"mod-graph-link", []string{"ui:mod-graph-author", "package", "package", "ui:graph-edit", "ui:graph-node", "ui:graph-link"}},
-	{"mod-graph-handout", []string{"ui:mod-graph-handouts", "package", "package", "ui:graph-edit", "ui:graph-handout"}},
+	{"mod-graph-edit", []string{"ui:mod-graph-author", "package", "package", "ui:graph-node"}},
+	{"mod-graph-link", []string{"ui:mod-graph-author", "package", "package", "ui:graph-node", "ui:graph-link"}},
+	{"mod-graph-handout", []string{"ui:mod-graph-handouts", "package", "package", "ui:graph-handout"}},
 	{"mod-tabs", []string{"ui:mod-second-map"}},
 	{"mod-maps", []string{"package", "package"}},
 	{"mod-maps-row", []string{"package", "package", "backtab"}},

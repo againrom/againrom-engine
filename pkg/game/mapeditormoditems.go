@@ -264,16 +264,13 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 	if !s.modPageHolds() {
 		return nil
 	}
-	line := func(key, text string) ui.InspectionField {
-		return ui.InspectionField{Key: key, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: x.inspectionUTF8(text)}}}
-	}
 	project, err := s.projectOrOpen()
 	if err != nil {
-		return []ui.InspectionField{line("error", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	read, err := s.heldRows(project, s.itemNames, itemFiles()...)
 	if err != nil {
-		return []ui.InspectionField{line("error", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	items, sets := read.Items, read.Strings
 	install := x.installItems()
@@ -326,7 +323,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		if pic := s.itemsPicture(rel, code); pic != nil {
 			fs = append(fs, ui.InspectionField{Key: key + "look", ReadOnly: true, Picture: pic})
 		} else if rel != "" {
-			fs = append(fs, line(key+"nopicture", x.word("editor.items.sprite.missing")))
+			fs = append(fs, x.pageLine(ui.NoteInfo, key+"nopicture", "", x.word("editor.items.sprite.missing")))
 		}
 		return fs
 	}
@@ -335,7 +332,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		var fs []ui.InspectionField
 		if off {
 			label = x.word("editor.items.on")
-			fs = append(fs, line(key+"state", x.word("editor.items.isoff")))
+			fs = append(fs, x.pageLine(ui.NoteInfo, key+"state", "", x.word("editor.items.isoff")))
 		}
 		return append(fs, ui.InspectionField{Key: key + "off", Label: label, Action: true, Column: 1})
 	}
@@ -368,7 +365,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 			slot.Choices = append(slot.Choices, x.textChoice(int64(i+1), x.equipmentSlotLabel(n)))
 		}
 		suit := int64(slices.IndexFunc(suits, func(v itemSuit) bool { return v.suit == r.Suit }) + 1)
-		forField := line(k+"for", x.word(x.editorTables().suitsNone()))
+		forField := x.pageLine(ui.NoteNone, k+"for", "", x.word(x.editorTables().suitsNone()))
 		if len(suits) > 0 {
 			forField = choice(k+"for", "editor.items.for", "editor.items.for.help", suit, suitWords...)
 		}

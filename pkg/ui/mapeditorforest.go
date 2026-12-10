@@ -192,7 +192,7 @@ func (e *MapEditor) forestDensityButton(k int) {
 // off while none is ticked.
 func (e *MapEditor) forestWindow(s *popupSpec) {
 	ticked := len(e.forestTicked())
-	s.Notes = append(s.Notes, fmt.Sprintf(e.word("editor.brush.forest.count"), ticked))
+	e.addNote(s, NoteInfo, e.noteHead(NoteInfo), fmt.Sprintf(e.word("editor.brush.forest.count"), ticked), 0)
 	s.Buttons, s.Disabled = append(s.Buttons, e.word("editor.brush.forest.clear")), append(s.Disabled, ticked == 0)
 }
 

@@ -107,7 +107,7 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 		return nil
 	}
 	if !x.worldMapTakesRows() {
-		return []ui.InspectionField{x.pageLine("catalog", "", x.word("editor.worldmap.catalog"))}
+		return []ui.InspectionField{x.pageLine(ui.NoteHint, "catalog", "", x.word("editor.worldmap.catalog"))}
 	}
 	chosen := s.chosenWorldMission(numbers)
 	a := x.worldMapArt()
@@ -123,7 +123,7 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	}
 	out := []ui.InspectionField{pick}
 	if x.registryPlaces(chosen) {
-		out = append(out, x.pageLine("fixed", "", fmt.Sprintf(x.word("editor.worldmap.fixed"), chosen)))
+		out = append(out, x.pageLine(ui.NoteInfo, "fixed", "", fmt.Sprintf(x.word("editor.worldmap.fixed"), chosen)))
 	} else if slices.ContainsFunc(marks, func(m ui.WorldMapMark) bool { return m.Number == chosen && m.Placed }) {
 		out = append(out, ui.InspectionField{Key: worldMapClearKey, Label: x.word("editor.worldmap.clear"), Meaning: x.word("editor.worldmap.clear.hint"), Action: true})
 	}
@@ -131,7 +131,7 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	if walker == mod.PartyMain {
 		walker = x.word("editor.worldmap.party.main")
 	}
-	out = append(out, x.pageLine("party", "", fmt.Sprintf(x.word("editor.worldmap.party"), walker)))
+	out = append(out, x.pageLine(ui.NoteInfo, "party", "", fmt.Sprintf(x.word("editor.worldmap.party"), walker)))
 	declared := ""
 	if row := newMissionIdentity(chosen, nil, flow.missions).row(); row != nil {
 		declared = row.Passage
@@ -145,7 +145,7 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	if won {
 		out = append(out, passage)
 	}
-	out = append(out, x.pageLine("road", "", line))
+	out = append(out, x.pageLine(ui.NoteInfo, "road", "", line))
 	var none []string
 	for _, m := range marks {
 		if m.Number > 0 && !m.Placed {
@@ -153,7 +153,7 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 		}
 	}
 	if len(none) > 0 {
-		out = append(out, x.pageLine("nopoint", "", fmt.Sprintf(x.word("editor.worldmap.nopoint"), strings.Join(none, ", "))))
+		out = append(out, x.pageLine(ui.NoteWarning, "nopoint", "", fmt.Sprintf(x.word("editor.worldmap.nopoint"), strings.Join(none, ", "))))
 	}
 	// The map's value reads each mark's point, "-" for none.
 	var points []string

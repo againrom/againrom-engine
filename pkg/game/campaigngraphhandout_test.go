@@ -51,7 +51,6 @@ func handoutEditFixture(t *testing.T, entry, towns string, files ...[2]string) (
 	}
 	showGraph(t, e)
 	s := e.Document().Edits.(*mapInspectionEdits)
-	graphAction(t, e, "graph.edit")
 	return e, s, dir
 }
 

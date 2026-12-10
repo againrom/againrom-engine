@@ -56,7 +56,6 @@ func TestCampaignGraphAddMapWritesBothRowsInOneStep(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			_, e, s, dir := graphEditFixture(t, "english")
 			files := tree(t, dir)
-			graphAction(t, e, "graph.edit")
 			before, steps, page := workspaceBytes(s.workspace), len(s.undoWorkspace), graphLines(s.CampaignGraph())
 			if err := graphAddMap(t, s, e, append([]string{"map", "maps/detour.alm"}, c.picks...)...); err != nil {
 				t.Fatal(err)
@@ -108,7 +107,6 @@ func TestCampaignGraphAddMapWritesBothRowsInOneStep(t *testing.T) {
 // or a map the mod does not hold writes nothing and takes no history step.
 func TestCampaignGraphAddMapListsMapsAndRefusesBadPicks(t *testing.T) {
 	_, e, s, dir := graphEditFixture(t, "english")
-	graphAction(t, e, "graph.edit")
 	graphAction(t, e, "graph.add")
 	var names []string
 	for _, f := range e.ObjectFields() {
@@ -144,7 +142,6 @@ func TestCampaignGraphAddMapListsMapsAndRefusesBadPicks(t *testing.T) {
 func addMapMod(t *testing.T, picks []string) (*FrontEnd, int) {
 	t.Helper()
 	_, e, s, dir := graphEditFixture(t, "english")
-	graphAction(t, e, "graph.edit")
 	if err := graphAddMap(t, s, e, append([]string{"map", "maps/detour.alm"}, picks...)...); err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +313,6 @@ func TestCampaignGraphAddMapLinkedMissionPlaysAsWithoutATownRow(t *testing.T) {
 // its win opens the town of the next main mission, not the town it is offered in.
 func TestCampaignGraphAddMapTownThenLinkPlaysAsLinked(t *testing.T) {
 	_, e, s, dir := graphEditFixture(t, "english")
-	graphAction(t, e, "graph.edit")
 	if err := graphAddMap(t, s, e, "map", "maps/detour.alm", "how", "0", "giver", "1"); err != nil {
 		t.Fatal(err)
 	}
@@ -348,7 +344,6 @@ func TestCampaignGraphAddMapTownThenLinkPlaysAsLinked(t *testing.T) {
 // a town hands out is left out, and is listed again once a link reaches it.
 func TestCampaignGraphAddMapAfterListsOnlyAcceptedAnchors(t *testing.T) {
 	_, e, s, _ := graphEditFixture(t, "english")
-	graphAction(t, e, "graph.edit")
 	if err := graphAddMap(t, s, e, "map", "maps/detour.alm", "how", "0", "giver", "1"); err != nil {
 		t.Fatal(err)
 	}

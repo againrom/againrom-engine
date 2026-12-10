@@ -173,6 +173,9 @@ type InspectionGoal struct {
 
 // InspectionField is one control or derived read-only block of a record.
 type InspectionField struct {
+	// Note marks a read-only text field as a note of that kind: the window
+	// shows it in its page's notes block, not as a row.
+	Note            NoteKind
 	Column          int
 	Action          bool
 	Icons           map[int64]*image.RGBA
@@ -195,6 +198,18 @@ type InspectionField struct {
 	ValueWidth int `json:"-"`
 	// Group is the heading the field shows under; "" for none.
 	Group string
+	// Detail, on a field of a list page's thing, is the view of the thing
+	// the field shows in: "" for the thing's own view, else the name a
+	// button of the key ModDetailKey+name opens, whose fields replace it.
+	// Inline, on an action, stands it as a button row among the fields
+	// instead of a button in the thing's head.
+	Detail string
+	Inline bool
+	// Cells, on a read-only field, are a table row's text per column, laid
+	// at CellShares (percent of the row); CellHead draws them as heads.
+	Cells      []string
+	CellShares []int
+	CellHead   bool
 	// IconTip shows a choice's picture at full size in the editor's tip
 	// over its row of the open list, and none in the row: a speaker's face,
 	// which a row's height cannot show.

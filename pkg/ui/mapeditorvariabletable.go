@@ -133,7 +133,7 @@ func (e *MapEditor) variableTableSpec(s *popupSpec, m *Picker) {
 		return rows[row].Text
 	}
 	if m.Len() == 0 {
-		s.Notes = []string{e.word("editor.variables.none")}
+		e.addNote(s, NoteInfo, e.noteHead(NoteInfo), e.word("editor.variables.none"), 0)
 	}
 	s.Width = e.popupWide(popList, min(naturalWidth(s, e.font, e.bodyFont(), 0), e.window.X-16))
 }

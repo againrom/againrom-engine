@@ -363,14 +363,16 @@ func showGraph(t *testing.T, e *ui.MapEditor) {
 	t.Fatalf("W shows no graph page: %q", e.PopupLines())
 }
 
-// clickGraphBox clicks the box of the shown graph whose text is want.
-func clickGraphBox(t *testing.T, e *ui.MapEditor, want string) {
+// openGraphBox double-clicks the box of the shown graph whose text is want:
+// the first click selects it, the second opens its map.
+func openGraphBox(t *testing.T, e *ui.MapEditor, want string) {
 	t.Helper()
 	texts, _ := e.PopupCanvasBoxes()
 	i := slices.Index(texts, want)
 	if i < 0 {
 		t.Fatalf("no box %q in %q", want, texts)
 	}
+	clickCanvasBox(t, e, i)
 	clickCanvasBox(t, e, i)
 }
 
@@ -486,17 +488,17 @@ func TestEditorGraphOfAModOpensTheModsMap(t *testing.T) {
 		}
 	}
 	modMap := filepath.Join(dir, "mission", "en", "map.alm")
-	clickGraphBox(t, e, "Mission 41 new")
+	openGraphBox(t, e, "Mission 41 new")
 	if got := openSource(e); got != modMap || f.x.mod.selected != "cellar" {
 		t.Fatalf("the added mission opened %q as %q", got, f.x.mod.selected)
 	}
 	showGraph(t, e)
-	clickGraphBox(t, e, "Mission 20 Ambush map")
+	openGraphBox(t, e, "Mission 20 Ambush map")
 	if got := openSource(e); got != modMap || f.x.mod.selected != "ambush" {
 		t.Fatalf("the replaced mission opened %q as %q", got, f.x.mod.selected)
 	}
 	showGraph(t, e)
-	clickGraphBox(t, e, "Mission 10 Ford")
+	openGraphBox(t, e, "Mission 10 Ford")
 	if got := openSource(e); got != "scenario/10.alm" {
 		t.Fatalf("an install mission opened %q", got)
 	}

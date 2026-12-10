@@ -95,8 +95,10 @@ type editorChrome struct {
 	graphBuilds            int       // the canvases built, for the tests that count them
 	wrapKept               wrapKept  // the mod window's notes and captions, broken to their width
 	barRects               barRectsKeep
-	graphEdit, graphLink   bool
+	graphLink              bool
 	graphAdd               bool
+	pressDouble            bool // the last press was the second of a double click
+	graphLegendChoice      graphLegendState
 	graphMission           int
 	graphPicked            bool // the fields are the host's selected town or hand-out
 	objectWheel, listWheel float64
@@ -1060,9 +1062,9 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 			s.ListAside = 84
 			s.TitleHelp = e.word("editor.arms.hint")
 		case e.reportDocked():
-			s.Notes = e.findingNotes(e.noteWidth(s.Width))
+			e.addFindingNotes(&s)
 			if e.report.hint != "" {
-				s.Notes = append(s.Notes, e.report.hint)
+				e.addNote(&s, NoteHint, e.word("editor.notes.report"), e.report.hint, 0)
 			}
 		default:
 			s.TitleHelp = e.report.hint
@@ -1071,9 +1073,10 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 			}
 			if e.report.outcome != "" {
 				errs, warnings := CountFindings(e.report.rows)
-				s.Notes = append(s.Notes, e.report.outcome, fmt.Sprintf(e.word("editor.panel.reportvalue"), errs, warnings))
+				e.addNote(&s, NoteInfo, e.word("editor.notes.report"), e.report.outcome, 0)
+				e.addNote(&s, NoteInfo, e.word("editor.notes.report"), fmt.Sprintf(e.word("editor.panel.reportvalue"), errs, warnings), 0)
 				if e.report.confirm != nil {
-					s.Notes = append(s.Notes, e.report.note)
+					e.addNote(&s, NoteWarning, e.word("editor.notes.report"), e.report.note, 0)
 				}
 			}
 		}
@@ -1109,7 +1112,9 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 			}
 		}
 		e.brushFit(&s)
-		s.Rows = append(s.Rows, e.placeNoteRows(note, s.Width)...)
+		if note != "" {
+			e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), note, 0)
+		}
 	case "catalog":
 		if e.doc == nil {
 			s.TitleHelp = e.word("editor.picker.hint")
@@ -1121,7 +1126,7 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 		if e.filter == editorScriptsFilter {
 			s.TitleHelp = e.word("editor.scripts.hint")
 			if len(e.rows()) == 0 && e.doc.ScriptNotice != "" {
-				s.Notes = append(s.Notes, e.doc.ScriptNotice)
+				e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), e.doc.ScriptNotice, 0)
 			}
 		}
 		for _, b := range e.listButtons() {
@@ -1141,12 +1146,8 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 			}
 			s.Rows = append(s.Rows, e.sackRows()...)
 			s.Rows = append(s.Rows, e.castRows()...)
-			if e.filter == editorCellSpellsFilter {
-				if note != "" {
-					s.Notes = append(s.Notes, note)
-				}
-			} else {
-				s.Rows = append(s.Rows, e.placeNoteRows(note, s.Width)...)
+			if note != "" {
+				e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), note, 0)
 			}
 			e.placeSwitch(&s)
 			e.placeRuinedSwitch(&s)
@@ -1158,7 +1159,7 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 		}
 	}
 	for _, note := range e.emptyPaletteNote() {
-		s.Rows = append(s.Rows, popupRow{Kind: popupText, Label: editorClip(e.bodyFont(), note, s.Width-2*popupPad-8)})
+		e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), note, 0)
 	}
 	counter := m != nil && m.Len() > 0
 	if counter {
@@ -1180,9 +1181,10 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 	if natural {
 		e.fitListPopupWidth(popList, &s)
 		if kind == "report" && len(e.report.goals) == 0 {
-			s.Notes = append(s.Notes, e.findingNotes(e.noteWidth(s.Width))...)
+			e.addFindingNotes(&s)
 		}
 	}
+	s.wrapNotes(advanceOf(e.bodyFont()))
 	if palette && len(s.Rows) == 0 && len(s.Notes) == 0 && len(s.Buttons) == 0 && s.Grid == nil {
 		return popupSpec{}, false
 	}
@@ -1192,7 +1194,14 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 func (e *MapEditor) fitListPopupWidth(id editorPopupID, s *popupSpec) {
 	body := e.bodyFont()
 	s.Width = min(s.Bounds.Dx(), e.popupWide(id, naturalWidth(s, e.font, body, 0)))
-	s.Notes = wrapNotes(s.Notes, advanceOf(body), s.Width)
+}
+
+// addFindingNotes puts the selected finding's text into s's notes as a
+// warning in the check report's block.
+func (e *MapEditor) addFindingNotes(s *popupSpec) {
+	if lines := e.findingNotes(e.noteTextWidth(e.noteWidth(s.Width) + 8)); len(lines) > 0 {
+		e.insertNoteLines(s, len(s.Notes), NoteWarning, e.word("editor.notes.report"), lines)
+	}
 }
 
 // findingNotes is the selected finding's text, wrapped to width and cut at
@@ -2450,6 +2459,7 @@ func (e *MapEditor) chromePointer(in Input, now time.Time) bool {
 		}
 		e.down, e.uiDown = true, true
 		double := e.clicks.press(p, now)
+		e.pressDouble = double
 		if e.menu != "" && target != popMenu {
 			e.menu = ""
 			if target != popBar && target != popToolbar {

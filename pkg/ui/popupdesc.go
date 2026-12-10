@@ -406,6 +406,19 @@ func (d popupDesc) build(b popupBinds, word func(string) string) (popupSpec, []p
 	if d.NoteInk != "" {
 		s.NoteInk = inspectionRoleColor(d.NoteInk)
 	}
+	// The window's notes are one block: warnings where the ink is the
+	// warning's, else information.
+	kind, head := NoteInfo, "editor.notes.info"
+	if d.NoteInk == "warning" {
+		kind, head = NoteWarning, "editor.notes.warning"
+	}
+	for i := range s.Notes {
+		m := noteMeta{Kind: kind, Tag: word(noteTagWord(kind))}
+		if i == 0 {
+			m.Head = word(head)
+		}
+		s.NoteMeta = append(s.NoteMeta, m)
+	}
 	if d.List != nil {
 		s.List, s.ListRows, s.ListAside, _ = c.listBox(d.List, word, nil)
 		for _, col := range d.List.Columns {

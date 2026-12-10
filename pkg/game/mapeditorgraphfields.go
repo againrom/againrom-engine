@@ -114,7 +114,7 @@ func (s *mapInspectionEdits) missionLinkFields(n int, row mod.Mission) []ui.Insp
 	p := ui.InspectionField{Key: "place", Label: x.word("editor.graph.place")}
 	places, err := s.missionPlaces(n)
 	if err != nil {
-		return append(out, x.pageLine("error", "", err.Error()))
+		return append(out, x.pageLine(ui.NoteWarning, "error", "", err.Error()))
 	}
 	for _, c := range places {
 		p.Choices = append(p.Choices, x.textChoice(int64(c.value), c.label))

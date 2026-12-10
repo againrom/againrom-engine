@@ -156,12 +156,7 @@ func newEditorMockup(desc []byte, lang string, window image.Point, title, body *
 	} else if body != nil && m.plain.Width > 0 {
 		// Notes are lines: each note wraps to the window's text width, as the
 		// prompt wraps its message.
-		measure := func(s string) int { return body.Advance(encode(s)) }
-		var lines []string
-		for _, n := range m.plain.Notes {
-			lines = append(lines, editorRule.plain(lineBox{Measure: measure, Width: m.plain.Width - 2*popupPad}, n)...)
-		}
-		m.plain.Notes = lines
+		m.plain.wrapNotes(func(s string) int { return body.Advance(encode(s)) })
 	}
 	m.paint = encodedSpec(m.plain, encode)
 	for i, r := range m.paint.Rows {
@@ -347,6 +342,13 @@ func encodedSpec(s popupSpec, encode func(string) string) popupSpec {
 	}
 	s.Title, s.TitleHelp, s.CloseLabel, s.SwitchButton = encode(s.Title), encode(s.TitleHelp), encode(s.CloseLabel), encode(s.SwitchButton)
 	s.Tabs, s.Buttons, s.Notes = all(s.Tabs), all(s.Buttons), all(s.Notes)
+	if len(s.NoteMeta) > 0 {
+		meta := slices.Clone(s.NoteMeta)
+		for i := range meta {
+			meta[i].Tag, meta[i].Head = encode(meta[i].Tag), encode(meta[i].Head)
+		}
+		s.NoteMeta = meta
+	}
 	columns := make([]listColumn, len(s.ListColumns))
 	for i, c := range s.ListColumns {
 		columns[i] = listColumn{Head: encode(c.Head), Share: c.Share}

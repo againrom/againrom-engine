@@ -227,10 +227,10 @@ func townsOfferName(k town.OfferKey) string {
 	return fmt.Sprintf("offer.%d.%d.%d.", k.Town, k.Chapter, k.NPC)
 }
 
-// townsFields is W's Towns page: the towns of the game and the mod, then the
-// tavern offers of each town and chapter; a change shows its mark and the
-// game's value beside it.
-func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
+// townsFields is W's Towns page: a list of towns, each with its own fields
+// and the table of its tavern offers; an offer's fields are the offer's
+// view (Detail). A change shows its mark and the game's value beside it.
+func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 	x := s.inspector
 	if !s.modPageHolds() || s.workspace.Project == nil {
 		return nil
@@ -240,75 +240,23 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 		return nil
 	}
 	d := s.workspace.Project
-	var out []ui.InspectionField
-	_, all := s.campaignMissions(d)
-	opens := []ui.InspectionChoice{x.wordChoice(0, "editor.towns.opens.start")}
-	for _, n := range all {
-		opens = append(opens, x.textChoice(int64(n), s.missionLabel(d, n)))
-	}
-	for _, id := range townIDs(book, d) {
-		base, now, rec, _ := townValues(book, d, id)
-		name := x.townShown(now)
-		start := len(out)
-		prefix := "town." + strconv.Itoa(id) + "."
-		switch {
-		case rec != nil && rec.Off:
-			name = fmt.Sprintf(x.word("editor.towns.isoff"), name)
-			out = append(out, ui.InspectionField{Key: prefix + "on", Label: x.word("editor.towns.switchon"), Meaning: x.word("editor.towns.switchon.hint"), Action: true, Column: 1})
-		default:
-			if rec != nil {
-				name = fmt.Sprintf(x.word("editor.towns.changed"), name)
-				out = append(out, x.pageLine(prefix+"game", "", fmt.Sprintf(x.word("editor.towns.game"), x.townShown(base), s.opensLabel(d, base.OpensAfter))))
-			}
-			f := workspaceText(prefix+"name", x.word("editor.towns.name"), now.Name)
-			f.Meaning = x.word("editor.towns.name.hint")
-			out = append(out, f)
-			o := ui.InspectionField{Key: prefix + "opens", Label: x.word("editor.towns.opens"), Meaning: x.word("editor.towns.opens.hint"), Value: int64(now.OpensAfter), Choices: slices.Clone(opens)}
-			if !slices.ContainsFunc(o.Choices, func(c ui.InspectionChoice) bool { return c.Value == o.Value }) {
-				o.Choices = append(o.Choices, x.textChoice(o.Value, s.opensLabel(d, now.OpensAfter)))
-			}
-			out = append(out, o)
-			px, py := "", ""
-			if p, _, ok := now.MapPoint.Stated(); ok {
-				px, py = strconv.Itoa(p.X), strconv.Itoa(p.Y)
-			}
-			fx, fy := workspaceText(prefix+"x", x.word("editor.towns.mapx"), px), workspaceText(prefix+"y", x.word("editor.towns.mapy"), py)
-			fx.Meaning, fy.Meaning = x.word("editor.towns.map.hint"), x.word("editor.towns.map.hint")
-			out = append(out, fx, fy)
-			if rec != nil {
-				var kept []string
-				for _, f := range rec.Fields {
-					if !slices.Contains([]string{"name", "opens-after", "map-point", mod.OffField}, f.Name) {
-						kept = append(kept, f.Name)
-					}
-				}
-				out = append(out, x.keptLines(prefix, kept...)...)
-			}
-			out = append(out, ui.InspectionField{Key: prefix + "off", Label: x.word("editor.towns.switchoff"), Meaning: x.word("editor.towns.switchoff.hint"), Action: true, Column: 1})
-		}
-		if rec != nil {
-			out = append(out, ui.InspectionField{Key: prefix + "reset", Label: x.word("editor.towns.reset"), Meaning: x.word("editor.towns.reset.hint"), Action: true, Column: 1})
-		}
-		for j := start; j < len(out); j++ {
-			out[j].Group = fmt.Sprintf("%s (%d)", name, id)
-		}
-	}
 	shown, off, base, err := s.townOffers(s.workspace)
 	if err != nil {
-		return append(out, x.pageLine("error", "", err.Error()))
+		shown, off = nil, nil
+		defer func() { out = append(out, x.pageLine(ui.NoteWarning, "error", "", err.Error())) }()
 	}
 	main, _ := s.campaignMissions(d)
 	cur := func(n int) []ui.InspectionChoice { return s.characterChoices(n) }
-	add := ui.InspectionField{Key: "add", Label: x.word("editor.towns.offer.add"), Meaning: x.word("editor.towns.offer.add.hint"),
-		Choices: append([]ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.choose")}, cur(0)...)}
+	// The offer of a chosen character is added by this field, which the
+	// window leaves out (no view opens it); the window's Add talk button
+	// chooses the character after.
+	add := ui.InspectionField{Key: "add", Label: x.word("editor.towns.offer.add"), Meaning: x.word("editor.towns.offer.add.hint"), Detail: "add",
+		Choices: append([]ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.add")}, cur(0)...)}
 	if book.offerTable() == town.InnTable && len(add.Choices) == 1 {
 		add = workspaceText("add", add.Label, "")
-		add.Meaning = x.word("editor.handout.npc")
+		add.Meaning, add.Detail = x.word("editor.handout.npc"), "add"
 	}
 	out = append(out, add)
-	for _, r := range off {
-		out = append(out, s.offerOffFields(r)...)
-	}
 	chapters := make([]ui.InspectionChoice, 0, len(main))
 	_, allMissions := s.campaignMissions(d)
 	missions := []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.nothing")}
@@ -336,18 +284,18 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 		return t.data, t.available, t.err
 	}
 	if book.offerTable() != town.InnTable {
-		// The rows come in the table's order; the list reads by town, then chapter.
+		// The rows come in the table's order; a town's table reads by chapter.
 		shown = slices.Clone(shown)
-		slices.SortStableFunc(shown, func(a, b town.OfferRow) int {
-			return cmp.Or(cmp.Compare(a.Town, b.Town), cmp.Compare(a.Chapter(), b.Chapter()))
-		})
+		slices.SortStableFunc(shown, func(a, b town.OfferRow) int { return cmp.Compare(a.Chapter(), b.Chapter()) })
 	}
-	for _, r := range shown {
+	// offerView is the fields of offer r's own view: the button back to its
+	// town, its title, its fields and its removal.
+	offerView := func(r town.OfferRow) (out []ui.InspectionField) {
 		k := book.offerTable().Key(r)
 		prefix := townsOfferName(k)
-		group := s.offerGroup(book, d, r)
 		_, game := keyed(base, k)
-		start := len(out)
+		out = append(out, ui.InspectionField{Key: ui.ModDetailKey, Label: x.word("editor.towns.back"), Action: true, Column: 1},
+			s.headingLine(prefix+"title", s.offerTitle(book, r)))
 		who := ui.InspectionField{Key: prefix + "npc", Label: x.word("editor.towns.offer.who"), Meaning: x.word("editor.towns.offer.who.hint"), Value: int64(r.NPC), Choices: cur(r.NPC)}
 		mission := ui.InspectionField{Key: prefix + "mission", Label: x.word("editor.towns.offer.mission"), Meaning: x.word("editor.towns.offer.mission.hint"), Value: int64(r.Topic), Choices: slices.Clone(missions)}
 		if !slices.ContainsFunc(mission.Choices, func(c ui.InspectionChoice) bool { return c.Value == mission.Value }) {
@@ -381,7 +329,7 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 			switch {
 			case !available:
 			case err != nil:
-				out = append(out, x.pageLine(prefix+"talk."+l, "", err.Error()))
+				out = append(out, x.pageLine(ui.NoteWarning, prefix+"talk."+l, "", err.Error()))
 			default:
 				out = append(out, langTextPair(l, prefix+"talk", x.word("editor.towns.talk"), x.word("editor.towns.talk.hint"), func(lang string) string {
 					text, available, err := source, true, error(nil)
@@ -400,11 +348,142 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 			label, hint = x.word("editor.towns.offer.off"), x.word("editor.towns.offer.off.hint")
 		}
 		out = append(out, ui.InspectionField{Key: prefix + "drop", Label: label, Meaning: hint, Action: true, Column: 1})
+		for j := range out {
+			out[j].Detail = prefix
+		}
+		return out
+	}
+	// offerLine is offer r's row of its town's table, with the button that
+	// opens its view; an offer the mod switched off has the switch on alone.
+	offerLine := func(r town.OfferRow, isOff bool) []ui.InspectionField {
+		prefix := townsOfferName(book.offerTable().Key(r))
+		line := s.tableRow(prefix+"row", s.offerCells(book, d, r, isOff), tableShares(book), false)
+		open := ui.InspectionField{Key: ui.ModDetailKey + prefix, Of: prefix + "row", Label: x.word("editor.towns.offer.open"), Meaning: x.word("editor.towns.offer.open.hint"), Action: true}
+		if !isOff {
+			return []ui.InspectionField{line, open}
+		}
+		view := append([]ui.InspectionField{{Key: ui.ModDetailKey, Label: x.word("editor.towns.back"), Action: true, Column: 1}, s.headingLine(prefix+"title", s.offerTitle(book, r))}, s.offerOffFields(r)...)
+		for i := range view {
+			view[i].Detail = prefix
+		}
+		return append([]ui.InspectionField{line, open}, view...)
+	}
+	opens := []ui.InspectionChoice{x.wordChoice(0, "editor.towns.opens.start")}
+	for _, n := range allMissions {
+		opens = append(opens, x.textChoice(int64(n), s.missionLabel(d, n)))
+	}
+	for _, id := range s.townsListed(book, d, shown, off) {
+		part, label := s.townPartFields(book, d, id, opens)
+		start := len(out)
+		out = append(out, part...)
+		out = append(out, s.headingLine("town."+strconv.Itoa(id)+".talks", x.word("editor.towns.part.talks")), x.pageLine(ui.NoteHint, "town."+strconv.Itoa(id)+".talkshelp", "", x.word("editor.towns.talks.help")))
+		var rows []town.OfferRow
+		for _, r := range shown {
+			if r.Town == id {
+				rows = append(rows, r)
+			}
+		}
+		if len(rows) > 0 || slices.ContainsFunc(off, func(r town.OfferRow) bool { return r.Town == id }) {
+			out = append(out, s.tableHead("town."+strconv.Itoa(id)+".talkshead", book))
+		}
+		for _, r := range rows {
+			out = append(out, offerLine(r, false)...)
+		}
+		for _, r := range off {
+			if r.Town == id {
+				out = append(out, offerLine(r, true)...)
+			}
+		}
+		out = append(out, ui.InspectionField{Key: "town." + strconv.Itoa(id) + ".addoffer", Label: x.word("editor.towns.offer.add"), Meaning: x.word("editor.towns.offer.add.hint"), Action: true, Inline: true, Column: 1})
+		for _, r := range rows {
+			out = append(out, offerView(r)...)
+		}
 		for j := start; j < len(out); j++ {
-			out[j].Group = group
+			out[j].Group = label
 		}
 	}
 	return out
+}
+
+// townsListed are the towns the Towns page lists: the game's and the mod's,
+// then any town only an offer names.
+func (s *mapInspectionEdits) townsListed(book *townBook, d *editorModDocument, shown, off []town.OfferRow) []int {
+	ids := book.catalog.IDs()
+	if townCatalogTakesLayer(book.catalog) {
+		ids = townIDs(book, d)
+	}
+	for _, r := range append(slices.Clone(shown), off...) {
+		if !slices.Contains(ids, r.Town) {
+			ids = append(ids, r.Town)
+		}
+	}
+	return ids
+}
+
+// headingLine is a heading across a town's view.
+func (s *mapInspectionEdits) headingLine(key, text string) ui.InspectionField {
+	return ui.InspectionField{Key: key, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: s.inspector.inspectionUTF8(text), Role: "heading"}}}
+}
+
+// tableShares are the columns of a town's talks table in percent: chapter,
+// character, what it gives, when it sounds; an inn table has two.
+func tableShares(book *townBook) []int {
+	if book.offerTable() == town.InnTable {
+		return []int{45, 55}
+	}
+	return []int{7, 25, 40, 28}
+}
+
+// tableHead is the head of a town's talks table.
+func (s *mapInspectionEdits) tableHead(key string, book *townBook) ui.InspectionField {
+	x := s.inspector
+	cells := []string{x.word("editor.towns.head.chapter"), x.word("editor.towns.head.character"), x.word("editor.towns.head.gives"), x.word("editor.towns.head.sounds")}
+	if book.offerTable() == town.InnTable {
+		cells = []string{x.word("editor.towns.head.character"), x.word("editor.towns.head.topic")}
+	}
+	return s.tableRow(key, cells, tableShares(book), true)
+}
+
+// tableRow is a read-only row of cells at the shares.
+func (s *mapInspectionEdits) tableRow(key string, cells []string, shares []int, head bool) ui.InspectionField {
+	text := strings.Join(cells, ", ")
+	return ui.InspectionField{Key: key, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: s.inspector.inspectionUTF8(text)}},
+		Cells: cells, CellShares: shares, CellHead: head}
+}
+
+// offerCells are offer r as a row of its town's table: its chapter, its
+// character, what it gives and when it sounds, no town named. An offer left
+// to the game's default town and an offer the mod switched off say so in the
+// last cell.
+func (s *mapInspectionEdits) offerCells(book *townBook, d *editorModDocument, r town.OfferRow, off bool) []string {
+	x := s.inspector
+	var cells []string
+	if book.offerTable() == town.InnTable {
+		cells = []string{s.characterLabel(r.NPC), strconv.Itoa(r.Topic)}
+	} else {
+		sounds := x.word("editor.towns.sounds.every")
+		if r.Once {
+			sounds = x.word("editor.towns.sounds.once")
+		}
+		if offerTownDefault(d, book.offerTable(), r) {
+			sounds += ", " + x.word("editor.towns.offer.default")
+		}
+		cells = []string{strconv.Itoa(r.Chapter()), s.characterLabel(r.NPC), s.missionLabel(d, r.Topic), sounds}
+	}
+	if off {
+		cells[len(cells)-1] = fmt.Sprintf(x.word("editor.towns.offer.isoff"), cells[len(cells)-1])
+	}
+	return cells
+}
+
+// offerTitle is the heading of offer r's own view.
+func (s *mapInspectionEdits) offerTitle(book *townBook, r town.OfferRow) string {
+	x := s.inspector
+	who := strings.TrimSuffix(s.characterLabel(r.NPC), fmt.Sprintf(" (%d)", r.NPC))
+	if book.offerTable() == town.InnTable {
+		return fmt.Sprintf(x.word("editor.towns.offer.title.inn"), who, r.Topic)
+	}
+	return fmt.Sprintf(x.word("editor.towns.offer.title"), who, r.Chapter())
 }
 
 // tavernQuestFields are a tavern row's fields beside its key and its
@@ -492,14 +571,21 @@ func (s *mapInspectionEdits) offerTownField(prefix string, table town.OfferTable
 		_, entry, _, _ := townValues(book, d, id)
 		f.Choices = append(f.Choices, x.textChoice(int64(id), fmt.Sprintf("%s (%d)", x.townShown(entry), id)))
 	}
-	k := table.Key(r)
-	if i := slices.IndexFunc(d.Towns, func(o mod.OfferRecord) bool { return o.Key() == k }); i >= 0 && d.Towns[i].TownDefault && r.Town == mod.TavernTownDefault {
+	if offerTownDefault(d, table, r) {
 		f.Value = 0
 	}
 	if !slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == f.Value }) {
 		f.Choices = append(f.Choices, x.textChoice(f.Value, strconv.Itoa(r.Town)))
 	}
 	return f
+}
+
+// offerTownDefault reports that the row r names no town in the draft d and
+// stands in the default town.
+func offerTownDefault(d *editorModDocument, table town.OfferTable, r town.OfferRow) bool {
+	k := table.Key(r)
+	i := slices.IndexFunc(d.Towns, func(o mod.OfferRecord) bool { return o.Key() == k })
+	return i >= 0 && d.Towns[i].TownDefault && r.Town == mod.TavernTownDefault
 }
 
 // conditionKindChoices are the kinds of a when condition by word, valued
@@ -694,20 +780,77 @@ func (s *mapInspectionEdits) conditionsRead(w *editorWorkspaceState, r town.Offe
 	return s.editHandout(w, r, "when", text)
 }
 
-func (s *mapInspectionEdits) offerGroup(book *townBook, d *editorModDocument, r town.OfferRow) string {
+// townGroupLabel is the town's row in the list: its number and name, marked
+// while the mod changes or switches it off.
+func (s *mapInspectionEdits) townGroupLabel(now town.Entry, rec *mod.TownRecord) string {
 	x := s.inspector
-	if book.offerTable() == town.InnTable {
-		return fmt.Sprintf(x.word("editor.towns.inn.group"), s.characterLabel(r.NPC), r.Topic)
+	label := x.townShown(now)
+	if now.Name != "" {
+		label = fmt.Sprintf(x.word("editor.towns.group"), now.ID, now.Name)
 	}
-	_, entry, _, _ := townValues(book, d, r.Town)
-	return fmt.Sprintf(x.word("editor.towns.offer.group"), x.townShown(entry), r.Chapter(), s.characterLabel(r.NPC), s.missionLabel(d, r.Topic))
+	switch {
+	case rec != nil && rec.Off:
+		label = fmt.Sprintf(x.word("editor.towns.isoff"), label)
+	case rec != nil:
+		label = fmt.Sprintf(x.word("editor.towns.changed"), label)
+	}
+	return label
 }
 
-// offerOffFields is the group of a game offer the mod has switched off.
+// townPartFields are the fields of the Town part of town id's view and the
+// town's row in the list; a town only an offer names has the row alone.
+func (s *mapInspectionEdits) townPartFields(book *townBook, d *editorModDocument, id int, opens []ui.InspectionChoice) ([]ui.InspectionField, string) {
+	x := s.inspector
+	base, now, rec, _ := townValues(book, d, id)
+	label := s.townGroupLabel(now, rec)
+	if !townCatalogTakesLayer(book.catalog) {
+		return nil, label
+	}
+	prefix := "town." + strconv.Itoa(id) + "."
+	out := []ui.InspectionField{s.headingLine(prefix+"part", x.word("editor.towns.part.town"))}
+	switch {
+	case rec != nil && rec.Off:
+		out = append(out, ui.InspectionField{Key: prefix + "on", Label: x.word("editor.towns.switchon"), Meaning: x.word("editor.towns.switchon.hint"), Action: true, Column: 1})
+	default:
+		if rec != nil {
+			out = append(out, x.pageLine(ui.NoteInfo, prefix+"game", "", fmt.Sprintf(x.word("editor.towns.game"), x.townShown(base), s.opensLabel(d, base.OpensAfter))))
+		}
+		f := workspaceText(prefix+"name", x.word("editor.towns.name"), now.Name)
+		f.Meaning = x.word("editor.towns.name.hint")
+		out = append(out, f)
+		o := ui.InspectionField{Key: prefix + "opens", Label: x.word("editor.towns.opens"), Meaning: x.word("editor.towns.opens.hint"), Value: int64(now.OpensAfter), Choices: slices.Clone(opens)}
+		if !slices.ContainsFunc(o.Choices, func(c ui.InspectionChoice) bool { return c.Value == o.Value }) {
+			o.Choices = append(o.Choices, x.textChoice(o.Value, s.opensLabel(d, now.OpensAfter)))
+		}
+		out = append(out, o)
+		px, py := "", ""
+		if p, _, ok := now.MapPoint.Stated(); ok {
+			px, py = strconv.Itoa(p.X), strconv.Itoa(p.Y)
+		}
+		fx, fy := workspaceText(prefix+"x", x.word("editor.towns.mapx"), px), workspaceText(prefix+"y", x.word("editor.towns.mapy"), py)
+		fx.Meaning, fy.Meaning = x.word("editor.towns.map.hint"), x.word("editor.towns.map.hint")
+		out = append(out, fx, fy)
+		if rec != nil {
+			var kept []string
+			for _, f := range rec.Fields {
+				if !slices.Contains([]string{"name", "opens-after", "map-point", mod.OffField}, f.Name) {
+					kept = append(kept, f.Name)
+				}
+			}
+			out = append(out, x.keptLines(prefix, kept...)...)
+		}
+		out = append(out, ui.InspectionField{Key: prefix + "off", Label: x.word("editor.towns.switchoff"), Meaning: x.word("editor.towns.switchoff.hint"), Action: true, Column: 1})
+	}
+	if rec != nil {
+		out = append(out, ui.InspectionField{Key: prefix + "reset", Label: x.word("editor.towns.reset"), Meaning: x.word("editor.towns.reset.hint"), Action: true, Column: 1})
+	}
+	return out, label
+}
+
+// offerOffFields is the switch on of a game offer the mod has switched off.
 func (s *mapInspectionEdits) offerOffFields(r town.OfferRow) []ui.InspectionField {
 	x := s.inspector
-	group := fmt.Sprintf(x.word("editor.towns.offer.isoff"), s.offerGroup(s.townsBook(), s.workspace.Project, r))
-	return []ui.InspectionField{{Key: townsOfferName(s.townsBook().offerTable().Key(r)) + "drop", Label: x.word("editor.towns.offer.on"), Meaning: x.word("editor.towns.offer.on.hint"), Action: true, Column: 1, Group: group}}
+	return []ui.InspectionField{{Key: townsOfferName(s.townsBook().offerTable().Key(r)) + "drop", Label: x.word("editor.towns.offer.on"), Meaning: x.word("editor.towns.offer.on.hint"), Action: true, Column: 1}}
 }
 
 // setTownsField makes one edit of the Towns page one draft step, the value
@@ -740,10 +883,16 @@ func (s *mapInspectionEdits) townsPageDraft(k kindFiles, key, value string) erro
 		if err != nil || npc <= 0 {
 			return gone
 		}
-		return s.addOffer(w, npc)
-	case strings.HasPrefix(key, "town.") && townCatalogTakesLayer(book.catalog):
+		return s.addOffer(w, npc, 0)
+	case strings.HasPrefix(key, "town."):
 		_, id, field, ok := modRowKey(key)
 		if !ok || field == "" {
+			return gone
+		}
+		if field == "addoffer" {
+			return s.addTownOffer(w, id)
+		}
+		if !townCatalogTakesLayer(book.catalog) {
 			return gone
 		}
 		if err := s.editTown(w, book, id, field, value); err != nil {
@@ -995,9 +1144,26 @@ func (s *mapInspectionEdits) editTown(w *editorWorkspaceState, book *townBook, i
 	return nil
 }
 
+// addTownOffer adds an offer to town id, said by the first character of the
+// catalog that has a chapter free; the offer's fields choose the character.
+func (s *mapInspectionEdits) addTownOffer(w *editorWorkspaceState, id int) error {
+	full := s.inspector.word("editor.towns.err.nochapter")
+	for _, c := range s.characterChoices(0) {
+		if c.Value <= 0 {
+			continue
+		}
+		err := s.addOffer(w, int(c.Value), id)
+		if err == nil || err.Error() != full {
+			return err
+		}
+	}
+	return errors.New(full)
+}
+
 // addOffer adds a tavern offer of character npc in the first chapter the
-// character has none, with a talk text in each language.
-func (s *mapInspectionEdits) addOffer(w *editorWorkspaceState, npc int) error {
+// character has none, with a talk text in each language: in town id, or in
+// the town of the chapter for 0.
+func (s *mapInspectionEdits) addOffer(w *editorWorkspaceState, npc, townID int) error {
 	rows, base, err := s.handoutRows(w)
 	if err != nil {
 		return err
@@ -1007,11 +1173,17 @@ func (s *mapInspectionEdits) addOffer(w *editorWorkspaceState, npc int) error {
 	table := book.offerTable()
 	if table == town.InnTable {
 		main = book.catalog.IDs()
+		if townID > 0 {
+			main = []int{townID}
+		}
 	}
 	for _, n := range main {
 		next, err := s.newHandout(rows, n, "add."+string(table), fmt.Sprintf("%d 0", npc))
 		if err != nil {
 			return err
+		}
+		if townID > 0 && table != town.InnTable {
+			next.Town = townID
 		}
 		if table == town.InnTable {
 			for {
@@ -1022,7 +1194,9 @@ func (s *mapInspectionEdits) addOffer(w *editorWorkspaceState, npc int) error {
 				}
 				next.Topic++
 			}
-		} else if slices.ContainsFunc(rows, func(r town.OfferRow) bool { return r.Place == "" && r.NPC == npc && r.Chapter() == n }) {
+		} else if slices.ContainsFunc(rows, func(r town.OfferRow) bool {
+			return r.Place == "" && r.NPC == npc && r.Chapter() == n && (townID == 0 || r.Town == townID)
+		}) {
 			continue
 		}
 		key := table.Key(next)

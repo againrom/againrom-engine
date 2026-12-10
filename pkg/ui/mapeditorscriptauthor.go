@@ -233,7 +233,7 @@ func (e *MapEditor) variableSpec(v scriptVariableView) (popupSpec, []int, bool) 
 		s.Disabled = []bool{false, v.label == "", false}
 	}
 	if !v.addressed {
-		s.Notes = []string{e.word("editor.labels.unused")}
+		e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), e.word("editor.labels.unused"), 0)
 	}
 	// The links wrap to the window's width: the widest a link may ask.
 	s.Width = min(e.window.X-16, e.popupWide(popObject, e.window.X-16))
@@ -259,7 +259,7 @@ func (e *MapEditor) variableSpec(v scriptVariableView) (popupSpec, []int, bool) 
 		e.scriptPopupLink(&s, &links, scriptPopupLink{record: v.constant, title: e.scriptRowText(v.constant, 2)})
 	}
 	s.Width = e.popupWide(popObject, min(naturalWidth(&s, e.font, e.bodyFont(), 0), e.window.X-16))
-	s.Notes = wrapNotes(s.Notes, advanceOf(e.bodyFont()), s.Width)
+	s.wrapNotes(advanceOf(e.bodyFont()))
 	e.pageObjectRows(&s, true)
 	return s, links, true
 }

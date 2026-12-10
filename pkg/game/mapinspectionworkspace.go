@@ -421,14 +421,16 @@ func workspaceText(key, label, value string) ui.InspectionField {
 	return ui.InspectionField{Key: key, Label: label, Text: true, TextValue: value}
 }
 
-// pageLine is a read-only line of text on one of W's pages, in group.
-func (x *MapInspector) pageLine(key, group, text string) ui.InspectionField {
-	return ui.InspectionField{Key: key, Group: group, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: x.inspectionUTF8(text)}}}
+// pageLine is a read-only line of text on one of W's pages, in group. A note
+// kind other than ui.NoteNone makes it a note: the page shows it in its notes
+// block, marked by its kind, and not as a row.
+func (x *MapInspector) pageLine(note ui.NoteKind, key, group, text string) ui.InspectionField {
+	return ui.InspectionField{Key: key, Group: group, ReadOnly: true, Text: true, TextValue: text, Note: note, Lines: []ui.InspectionLine{{Text: x.inspectionUTF8(text)}}}
 }
 
 // dataLine is a line showing text whose value is v, data an import copies.
 func (x *MapInspector) dataLine(key, v, text string) ui.InspectionField {
-	f := x.pageLine(key, "", text)
+	f := x.pageLine(ui.NoteNone, key, "", text)
 	f.TextValue = v
 	return f
 }
@@ -443,7 +445,9 @@ func (x *MapInspector) keptLines(prefix string, keys ...string) []ui.InspectionF
 		named[i] = x.keyName(k)
 	}
 	v := strings.Join(named, ", ")
-	return []ui.InspectionField{x.dataLine(prefix+"kept", v, fmt.Sprintf(x.word("editor.page.kept"), v))}
+	kept := x.dataLine(prefix+"kept", v, fmt.Sprintf(x.word("editor.page.kept"), v))
+	kept.Note = ui.NoteInfo
+	return []ui.InspectionField{kept}
 }
 
 // keyName is a mod file key as the window names the setting it holds, the

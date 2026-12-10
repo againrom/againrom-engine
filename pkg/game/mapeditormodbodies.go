@@ -204,11 +204,11 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 	}
 	project, err := s.projectOrOpen()
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	held, err := s.heldRows(project, nil, bodyFiles(project)...)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
+		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	out := []ui.InspectionField{{Key: bodiesAddKey, Label: x.word("editor.bodies.add"), Meaning: x.word("editor.bodies.add.help"), Action: true, Column: 1, Pick: []string{"png"}}}
 	bodies, weapons := held.Bodies.Bodies, held.Bodies.Weapons
@@ -233,7 +233,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 		name.Meaning = x.word("editor.bodies.name.help")
 		out = append(out, name)
 		if b.Off {
-			out = append(out, x.pageLine(key+"off", "", x.word("editor.bodies.isoff")))
+			out = append(out, x.pageLine(ui.NoteInfo, key+"off", "", x.word("editor.bodies.isoff")))
 		} else {
 			for _, p := range []struct{ field, label, path string }{{"picture", "picture", b.Heroes}, {"picturelight", "picturelight", b.HeroesLight}} {
 				f := workspaceText(key+p.field, x.word("editor.bodies."+p.label), p.path)
@@ -241,7 +241,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 				out = append(out, f)
 			}
 			if problem := s.bodyProblem(project, b); problem != "" {
-				out = append(out, x.pageLine(key+"state", "", fmt.Sprintf(x.word("editor.bodies.state"), problem)))
+				out = append(out, x.pageLine(ui.NoteWarning, key+"state", "", fmt.Sprintf(x.word("editor.bodies.state"), problem)))
 			}
 			dirs := ui.InspectionField{Key: key + "directions", Label: x.word("editor.bodies.directions"), Meaning: x.word("editor.bodies.directions.help"), Value: int64(b.Directions),
 				Choices: []ui.InspectionChoice{x.wordChoice(8, "editor.bodies.directions.8"), x.wordChoice(5, "editor.bodies.directions.5")}}

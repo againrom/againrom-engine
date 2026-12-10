@@ -94,8 +94,14 @@ func naturalWidth(s *popupSpec, title, body *text.Font, least int) int {
 		}
 		width = max(width, 2*popupPad+need)
 	}
-	for _, n := range s.Notes {
-		width = max(width, 2*(popupPad+popupTextInset)+min(measure(n), most))
+	notes := uiNotes{Lines: s.Notes, Meta: s.NoteMeta}
+	tagW := notes.tagWidth(body)
+	for i, n := range s.Notes {
+		extra := 0
+		if notes.meta(i).Kind != NoteNone {
+			extra = tagW + 2*noteFramePad
+		}
+		width = max(width, 2*(popupPad+popupTextInset)+min(measure(n), most)+extra)
 	}
 	if g := s.Grid; g != nil {
 		cols := g.Cols

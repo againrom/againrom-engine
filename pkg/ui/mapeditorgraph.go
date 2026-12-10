@@ -196,26 +196,62 @@ func graphKindOf(n CampaignGraphNode) graphKind {
 }
 
 // graphLegend is the legend of the kinds page shows, in the table's order:
-// each kind's name after a swatch of its colour.
-func (e *MapEditor) graphLegend(page CampaignGraphPage) []canvasMark {
+// each kind's name after a swatch of its colour, then the marks a mod puts
+// on nodes, each with what it says.
+func (e *MapEditor) graphLegend(page CampaignGraphPage) (kinds, marks []canvasMark) {
 	shown := map[graphKind]bool{}
 	for _, n := range page.Nodes {
 		shown[graphKindOf(n)] = true
 	}
-	var out []canvasMark
 	for k, kind := range graphKinds {
 		if shown[graphKind(k)] {
-			out = append(out, canvasMark{Text: e.word("editor.graph.kind." + kind.key), Ink: kind.ink})
+			kinds = append(kinds, canvasMark{Text: e.word("editor.graph.kind." + kind.key), Ink: kind.ink})
 		}
 	}
 	if page.Mod {
-		// The marks a mod puts on nodes stand in the same legend, each with
-		// what it says, in both modes of the page.
 		for _, m := range e.graphMarks(CampaignGraphNode{MapMark: true, FlowMark: true, AddedMark: true, PartyMark: true}) {
-			out = append(out, canvasMark{Text: m.Text + ": " + e.word("editor.graph.legend."+m.key), Ink: m.Ink})
+			marks = append(marks, canvasMark{Text: m.Text + ": " + e.word("editor.graph.legend."+m.key), Ink: m.Ink})
+		}
+	}
+	return kinds, marks
+}
+
+// graphLegendRows is the legend as rows of the page's side column: a
+// heading, then each group under its own sub-heading, one item a line.
+func (e *MapEditor) graphLegendRows(page CampaignGraphPage) []popupRow {
+	kinds, marks := e.graphLegend(page)
+	if len(kinds)+len(marks) == 0 {
+		return nil
+	}
+	out := []popupRow{{Kind: popupHeading, Label: e.word("editor.graph.legend")}}
+	for _, group := range []struct {
+		head  string
+		items []canvasMark
+	}{{"editor.graph.legend.kinds", kinds}, {"editor.graph.legend.marks", marks}} {
+		if len(group.items) == 0 {
+			continue
+		}
+		out = append(out, popupRow{Kind: popupText, Label: e.word(group.head), Ink: editorGold})
+		for _, m := range group.items {
+			out = append(out, popupRow{Kind: popupText, Label: m.Text, Swatch: &popupSwatch{color: m.Ink}})
 		}
 	}
 	return out
+}
+
+// graphEditing reports the graph page open on a mod it can edit: a click
+// on a box selects it and shows its fields.
+func (e *MapEditor) graphEditing() bool {
+	if !e.modWindow || e.modPage != modPageGraph {
+		return false
+	}
+	page, _ := e.modGraph()
+	return graphEditable(page)
+}
+
+// graphEditable reports a page of an open mod the game reads and builds.
+func graphEditable(page CampaignGraphPage) bool {
+	return page.Mod && !page.Unread && !page.Refused && !page.Unbuilt
 }
 
 // modGraph is the campaign graph the host draws, and whether W has the page.
@@ -228,20 +264,55 @@ func (e *MapEditor) modGraph() (CampaignGraphPage, bool) {
 	return p, len(p.Nodes) > 0 || p.Unread
 }
 
-// graphCaptionKey is the key the graph page's buttons name as the line they
-// stand on: the first line of the page.
+// graphCaptionKey is the key of the page's own button, the new map's: it
+// stands on a row of its own under the help line.
 const graphCaptionKey = "graph.caption"
 
-// modGraphRows lays W's graph page: a caption, the legend of the mod marks
-// when a mod is open, and the graph as the popup's canvas.
+// graphLegendState is the player's choice for the legend of an editable
+// page: none yet, shown or hidden. Without a choice the legend is shown while
+// no box is selected and hidden under a selected box's fields.
+type graphLegendState uint8
+
+const (
+	graphLegendAuto graphLegendState = iota
+	graphLegendOpen
+	graphLegendShut
+)
+
+// graphLegendShown reports the legend shown beside the graph.
+func (e *MapEditor) graphLegendShown(page CampaignGraphPage) bool {
+	if !graphEditable(page) {
+		return true
+	}
+	switch e.graphLegendChoice {
+	case graphLegendOpen:
+		return true
+	case graphLegendShut:
+		return false
+	}
+	return e.graphMission == 0 && !e.graphPicked && !e.graphAdd
+}
+
+// graphAside is the width of the graph page's right column: the help line,
+// the selected box's fields and the legend. The graph takes the rest.
+const graphAside = 420
+
+// modGraphRows lays W's graph page: the graph as the popup's canvas in the
+// first column, and in the second the page's help line, the fields of the
+// selected box and the legend.
 func (e *MapEditor) modGraphRows(s *popupSpec, links *[]int, page CampaignGraphPage) {
 	o := &e.obj
 	o.rowBlock, o.usesShown, o.viewOffer, o.cell, o.usesFold = nil, false, false, -1, 0
 	o.first, o.rowField = len(s.Rows), map[int]int{}
 	s.Columns = 1
-	caption := len(s.Rows)
+	if len(page.Nodes) > 0 {
+		// The rows stand in the second column, beside the graph.
+		s.Columns = 2
+	}
+	// A label too long for the narrow column stands over its field.
+	s.Fit = true
 	text := func(words string) {
-		for _, part := range e.modLines(words, s.Width-40) {
+		for _, part := range e.modLines(words, graphAside-3*popupPad-widgetSpriteSize-2-2*popupTextInset) {
 			s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: part}), append(*links, 0)
 		}
 	}
@@ -253,35 +324,34 @@ func (e *MapEditor) modGraphRows(s *popupSpec, links *[]int, page CampaignGraphP
 		text(e.word("editor.graph.refused"))
 	case page.Unbuilt:
 		text(e.word("editor.graph.unbuilt"))
-	case page.Mod && !e.graphEdit:
-		text(e.word("editor.graph.mod"))
 	case page.Mod:
+		text(e.word("editor.graph.mod"))
 	default:
 		text(e.word("editor.graph.install"))
-		text(e.word("editor.graph.readonly"))
 	}
-	if page.Mod {
-		if !page.Refused && !page.Unbuilt {
-			if e.graphEdit {
-				text(e.word("editor.graph.select"))
-				if e.graphMission > 0 && !e.graphPicked {
-					text(e.editorHostText(fmt.Sprintf(e.plainWord("editor.graph.mission"), e.graphMission)))
-				}
-				if e.graphLink {
-					text(e.word("editor.graph.target"))
-				}
-			}
-			if len(s.Rows) > caption {
-				e.modRowButtons(&s.Rows[caption], caption, graphCaptionKey)
-			}
-			e.objectFieldRows(s, links)
+	if graphEditable(page) {
+		s.Rows, *links = append(s.Rows, popupRow{Kind: popupText}), append(*links, 0)
+		e.modRowButtons(&s.Rows[len(s.Rows)-1], len(s.Rows)-1, graphCaptionKey)
+		switch {
+		case e.graphMission > 0 && !e.graphPicked && !e.graphAdd:
+			text(e.editorHostText(fmt.Sprintf(e.plainWord("editor.graph.mission"), e.graphMission)))
+		case !e.graphPicked && !e.graphAdd:
+			text(e.word("editor.graph.nothing"))
+		}
+		if e.graphLink {
+			text(e.word("editor.graph.target"))
+		}
+		e.objectFieldRows(s, links)
+	}
+	if e.graphLegendShown(page) {
+		for _, row := range e.graphLegendRows(page) {
+			s.Rows, *links = append(s.Rows, row), append(*links, 0)
 		}
 	}
 	// The graph grows down to the status strip and scrolls the rest.
 	s.Room = e.popupRoom()
-	text(e.word("editor.graph.levels"))
 	s.Canvas = e.graphCanvas(page)
-	if e.graphEdit && page.Mod && !page.Refused && !page.Unbuilt && !e.graphLink {
+	if graphEditable(page) && !e.graphLink {
 		s.Drops = []popupDrop{{From: popupCanvasBox, To: popupCanvasBox, Word: "place"}, {From: popupCanvasBox, To: popupCanvasLine, Word: "place"}}
 	}
 }
@@ -438,7 +508,6 @@ type graphKey struct {
 	font, body *text.Font
 	book       words.Book
 	hasBook    bool
-	edit       bool
 	picked     bool
 	mission    int
 }
@@ -453,7 +522,7 @@ func (e *MapEditor) graphCanvas(page CampaignGraphPage) *popupCanvas {
 	if len(page.Nodes) == 0 {
 		return nil
 	}
-	key := graphKey{font: e.font, body: e.bodyFont(), book: e.book, hasBook: e.hasBook, edit: e.graphEdit, picked: e.graphPicked, mission: e.graphMission}
+	key := graphKey{font: e.font, body: e.bodyFont(), book: e.book, hasBook: e.hasBook, picked: e.graphPicked, mission: e.graphMission}
 	k := &e.graphKept
 	if k.canvas == nil || k.key != key || !reflect.DeepEqual(k.page, page) {
 		e.graphBuilds++
@@ -513,10 +582,10 @@ func (e *MapEditor) buildGraphCanvas(page CampaignGraphPage) *popupCanvas {
 	for i, n := range page.Nodes {
 		b := e.graphBox(n)
 		b.Fixed = n.Kind != GraphMission || !n.AddedMark
-		if e.graphEdit && page.Mod && !page.Refused && !page.Unbuilt && (n.Kind == GraphMission || n.Pick != "") {
+		if graphEditable(page) && (n.Kind == GraphMission || n.Pick != "") {
 			b.Inert = false
-			if n.Kind == GraphMission && n.Number == e.graphMission || n.Kind != GraphMission && e.graphPicked && n.Selected {
-				b.Edge = editorWarning
+			if n.Kind == GraphMission && n.Number == e.graphMission && !e.graphPicked || n.Kind != GraphMission && e.graphPicked && n.Selected {
+				b.Edge, b.Chosen = editorWarning, true
 			}
 		}
 		for _, m := range b.Marks {
@@ -848,7 +917,7 @@ func (e *MapEditor) buildGraphCanvas(page CampaignGraphPage) *popupCanvas {
 		sheet = max(sheet, r.Max.Y+graphPad)
 	}
 	c.Sheet = image.Pt(right+graphPad, sheet)
-	c.Legend = e.graphLegend(page)
+	c.Beside, c.Aside = true, graphAside
 	return c
 }
 
@@ -996,7 +1065,7 @@ func (e *MapEditor) graphKey(key string) bool {
 		e.graphLink = false
 		return true
 	}
-	if e.graphEdit && e.obj.focus >= 0 && e.obj.focus < len(e.obj.fields) {
+	if e.obj.focus >= 0 && e.obj.focus < len(e.obj.fields) && e.graphEditing() {
 		return false
 	}
 	s, _, ok := e.objectSpec()
@@ -1029,8 +1098,10 @@ func (e *MapEditor) graphKey(key string) bool {
 	return true
 }
 
-// graphPress is a press on the graph: on a mission's box it opens the
-// mission's map, on the ground it takes hold of the sheet.
+// graphPress is a press on the graph: on a box of a mod it selects the box
+// and shows its fields, and a second press of a double click on a mission
+// opens its map; on a page that edits nothing a press on a mission opens its
+// map; on the ground it takes hold of the sheet.
 func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 	if part == popupCanvasGround {
 		e.graphHeld, e.graphFrom = true, p
@@ -1040,7 +1111,7 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 	if n < 0 || n >= len(page.Nodes) {
 		return
 	}
-	if e.graphEdit && page.Mod && !page.Refused && !page.Unbuilt && page.Nodes[n].Kind != GraphMission && page.Nodes[n].Pick != "" && !e.graphLink {
+	if graphEditable(page) && page.Nodes[n].Kind != GraphMission && page.Nodes[n].Pick != "" && !e.graphLink {
 		if err := e.applyModField(); err != nil {
 			return
 		}
@@ -1054,7 +1125,7 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 		e.obj.focus = len(e.obj.fields)
 		return
 	}
-	if e.graphEdit && page.Mod && !page.Refused && !page.Unbuilt && page.Nodes[n].Kind == GraphMission {
+	if graphEditable(page) && page.Nodes[n].Kind == GraphMission {
 		if err := e.applyModField(); err != nil {
 			return
 		}
@@ -1071,6 +1142,9 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 		e.dropObject()
 		e.loadObject()
 		e.obj.focus = len(e.obj.fields)
+		if e.pressDouble {
+			e.openGraphNode(page.Nodes[n])
+		}
 		return
 	}
 	e.openGraphNode(page.Nodes[n])
@@ -1124,16 +1198,13 @@ const (
 
 func (e *MapEditor) modFieldScope() string {
 	if e.modPage == modPageGraph {
-		if e.graphEdit && e.graphPicked {
+		if e.graphPicked {
 			return graphPickScope
 		}
-		if e.graphEdit && e.graphAdd {
+		if e.graphAdd {
 			return GraphAddScope
 		}
-		if e.graphEdit {
-			return "campaign." + strconv.Itoa(e.graphMission)
-		}
-		return "campaign.0"
+		return "campaign." + strconv.Itoa(e.graphMission)
 	}
 	if scope := modPageScope(e.modPage); scope != "" {
 		return scope
@@ -1150,7 +1221,7 @@ func (e *MapEditor) graphAction(key, value string) error {
 		if _, err := e.commandSetMapField(mapField{Scope: GraphAddScope, Key: GraphAddOpen, Value: rel}); err != nil {
 			return err
 		}
-		e.graphEdit, e.graphAdd, e.graphPicked, e.graphLink = true, true, false, false
+		e.graphAdd, e.graphPicked, e.graphLink = true, false, false
 	}
 	switch key {
 	case GraphIncoming:
@@ -1158,15 +1229,21 @@ func (e *MapEditor) graphAction(key, value string) error {
 		if err == nil && i >= 0 && i < len(page.Nodes) && (page.Nodes[i].Kind == GraphMission || page.Nodes[i].Pick != "") {
 			e.dropObject()
 			e.loadObject()
-			e.graphLink = false
+			e.graphLink, e.pressDouble = false, false
 			e.graphPress(popupCanvasBox, i, image.Point{})
 			return nil
 		}
-	case "graph.edit":
-		if err := e.applyModField(); err != nil {
-			return err
+	case "graph.open":
+		if i := slices.IndexFunc(page.Nodes, func(n CampaignGraphNode) bool { return n.Kind == GraphMission && n.Number == e.graphMission }); i >= 0 && !e.graphPicked {
+			e.openGraphNode(page.Nodes[i])
 		}
-		e.graphEdit, e.graphLink, e.graphAdd = !e.graphEdit, false, false
+		return nil
+	case "graph.legend":
+		e.graphLegendChoice = graphLegendShut
+		if !e.graphLegendShown(page) {
+			e.graphLegendChoice = graphLegendOpen
+		}
+		return nil
 	case "graph.add":
 		if _, err := e.commandSetMapField(mapField{Scope: GraphAddScope, Key: GraphAddOpen}); err != nil {
 			e.message = err.Error()

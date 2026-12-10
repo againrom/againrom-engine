@@ -156,19 +156,18 @@ func (e *MapEditor) loadObject() {
 			o.fields = host.WorkspaceFields(e.modFieldScope())
 			if e.modPage == modPageGraph {
 				page, _ := e.modGraph()
-				if page.Mod && !page.Unread && !page.Refused && !page.Unbuilt {
-					label := e.plainWord("editor.graph.edit")
-					if e.graphEdit {
-						label = e.plainWord("editor.graph.openmaps")
+				if graphEditable(page) {
+					// The page's buttons are rows of the selected box's fields:
+					// the map's own first, the arrow and the new map after them.
+					if i := slices.IndexFunc(page.Nodes, func(n CampaignGraphNode) bool { return n.Kind == GraphMission && n.Number == e.graphMission }); i >= 0 && !e.graphPicked && !e.graphAdd && (page.Nodes[i].Source != "" || page.Nodes[i].ModMission > 0) {
+						o.fields = append([]InspectionField{{Key: "graph.open", Label: e.plainWord("editor.graph.open"), Action: true}}, o.fields...)
 					}
-					// The page's buttons stand on its first line, beside the
-					// instruction of the mode they switch.
-					o.fields = append([]InspectionField{{Key: "graph.edit", Label: label, Action: true, Of: graphCaptionKey}}, o.fields...)
-					if e.graphEdit && !e.graphAdd {
+					if !e.graphAdd {
 						o.fields = append(o.fields, InspectionField{Key: "graph.add", Label: e.plainWord("editor.graph.addmap"), Action: true, Of: graphCaptionKey})
 					}
-					if e.graphEdit && slices.ContainsFunc(o.fields, func(f InspectionField) bool { return f.Key == "AutoGetMission" }) {
-						o.fields = append(o.fields, InspectionField{Key: "graph.link", Label: e.plainWord("editor.graph.link"), Action: true, Of: graphCaptionKey}, InspectionField{Key: "graph.unlink", Label: e.plainWord("editor.graph.unlink"), Action: true, Of: graphCaptionKey})
+					o.fields = append(o.fields, InspectionField{Key: "graph.legend", Label: e.plainWord("editor.graph.legend"), Action: true, Of: graphCaptionKey})
+					if slices.ContainsFunc(o.fields, func(f InspectionField) bool { return f.Key == "AutoGetMission" }) {
+						o.fields = append(o.fields, InspectionField{Key: "graph.link", Label: e.plainWord("editor.graph.link"), Action: true}, InspectionField{Key: "graph.unlink", Label: e.plainWord("editor.graph.unlink"), Action: true})
 					}
 				}
 			}
@@ -300,6 +299,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		textWidth = max(100, s.Width/max(1, s.Columns)-2*popupPad-20)
 	}
 	group := ""
+	var pageNotes []pageNote
 	// fieldRows adds field i's rows under label, its own when label is
 	// empty, after its group's heading where heads is set and the group
 	// changes. It reports the row that edits the field, -1 for none. Both
@@ -326,10 +326,15 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		if hiddenField(r, f) || f.Grid || f.Book != nil || f.WorldMap != nil || paired[i] {
 			return -1
 		}
+		if f.ReadOnly && f.Note != NoteNone && e.modWindow {
+			pageNotes = append(pageNotes, e.fieldNotes(f)...)
+			return -1
+		}
 		if heads && f.Group != group {
 			group = f.Group
 			s.Rows, *links = append(s.Rows, popupRow{Kind: popupHeading, Label: e.editorHostText(f.Group), Help: e.groupNote(f.Group)}), append(*links, 0)
 		}
+		body := len(s.Rows)
 		if f.ReadOnly {
 			for _, current := range fields {
 				if current.Key == f.Key {
@@ -357,6 +362,20 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				// reads as its label and value.
 				lines = []InspectionLine{{Text: e.editorHostText(strings.TrimPrefix(f.Label+": "+f.TextValue, ": "))}}
 			}
+			// A line that carries row buttons (a table row of a list page)
+			// takes its column's width less its buttons.
+			lineWidth := textWidth
+			if e.modWindow && slices.ContainsFunc(o.fields, func(g InspectionField) bool { return g.Action && g.Of == f.Key }) {
+				lineWidth = max(textWidth, max(s.Width, e.modWindowSize().X)/max(1, s.Columns)-2*popupPad-popupButtonW-60)
+			}
+			if len(f.Cells) > 0 && len(f.CellShares) > 0 {
+				cells := make([]string, len(f.Cells))
+				for k, c := range f.Cells {
+					cells[k] = e.editorHostText(c)
+				}
+				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: strings.Join(cells, ", "), Cells: cells, CellShares: f.CellShares, HeadCells: f.CellHead}), append(*links, 0)
+				lines = nil
+			}
 			for _, line := range lines {
 				kind := popupText
 				if line.Role == "heading" {
@@ -364,7 +383,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				}
 				parts := []string{line.Text}
 				if f.Path == "" {
-					parts = editorTextLines(e.bodyFont(), line.Text, textWidth)
+					parts = editorTextLines(e.bodyFont(), line.Text, lineWidth)
 				}
 				for _, part := range parts {
 					s.Rows, *links = append(s.Rows, popupRow{Kind: kind, Label: part}), append(*links, 0)
@@ -373,10 +392,10 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			if f.Picture != nil {
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Portrait: f.Picture, Lines: 4}), append(*links, 0)
 			}
-			if e.modWindow && len(s.Rows) > start {
-				e.modRowButtons(&s.Rows[start], start, f.Key)
-				if len(s.Rows[start].Buttons) > 0 && s.Rows[start].Tip == "" {
-					s.Rows[start].Tip = s.Rows[start].Label
+			if e.modWindow && len(s.Rows) > body {
+				e.modRowButtons(&s.Rows[body], body, f.Key)
+				if len(s.Rows[body].Buttons) > 0 && s.Rows[body].Tip == "" {
+					s.Rows[body].Tip = s.Rows[body].Label
 				}
 			}
 			deferColumn()
@@ -576,6 +595,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			fieldRows(i, "", true)
 		}
 	}
+	e.addPageNotes(s, pageNotes)
 	// A unit window mode without the edits has its switch as its one button.
 	if !native || mode.edits {
 		s.Buttons = []string{e.word("editor.button.apply"), e.word("editor.button.cancel")}
@@ -585,8 +605,8 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		s.Buttons = append(s.Buttons, e.word("editor.person.reset"))
 	}
 	o.viewOffer = e.viewOffered()
-	if o.note != "" {
-		s.Notes = append(s.Notes, editorTextLines(e.bodyFont(), o.note, 400)...)
+	if o.note != "" && !e.modWindow {
+		e.addNote(s, NoteWarning, e.noteHead(NoteWarning), o.note, 400+2*popupPad)
 	}
 }
 

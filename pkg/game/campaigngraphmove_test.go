@@ -23,7 +23,6 @@ func TestCampaignGraphSelectedMissionLinks(t *testing.T) {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
 			_, e, s, _ := graphEditFixture(t, "english")
 			e.Layout(width, width*9/16)
-			graphAction(t, e, "graph.edit")
 			if err := graphAddMap(t, s, e, "map", "maps/detour.alm", "how", "1", "after", "20"); err != nil {
 				t.Fatal(err)
 			}
@@ -55,7 +54,6 @@ func TestCampaignGraphSelectedLooseMapGuest(t *testing.T) {
 		t.Fatal(err)
 	}
 	showGraph(t, e)
-	graphAction(t, e, "graph.edit")
 	clickGraphMission(t, e, 21)
 	var keys []string
 	for _, f := range e.ObjectFields() {
@@ -105,7 +103,6 @@ func TestGraphNumberFollowsFileThenPlace(t *testing.T) {
 
 func TestGraphTownPlacementMovesTalkAndRemovesOffer(t *testing.T) {
 	_, e, s, _ := graphEditFixture(t, "english")
-	graphAction(t, e, "graph.edit")
 	if err := graphAddMap(t, s, e, "map", "maps/detour.alm", "how", "0"); err != nil {
 		t.Fatal(err)
 	}

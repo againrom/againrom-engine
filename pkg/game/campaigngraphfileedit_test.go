@@ -75,7 +75,6 @@ func TestCampaignGraphEditsAModOfNumberNamedMaps(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				e, s, dir := numberNamedFixture(t, entry, rows)
 				files := tree(t, dir)
-				graphAction(t, e, "graph.edit")
 				clickGraphMission(t, e, 20)
 				for _, edit := range []struct{ key, value string }{{"AutoGetMission", "-1"}, {"landing", "0"}, {"add", "maps/detour.alm"}} {
 					before, steps := workspaceBytes(s.workspace), len(s.undoWorkspace)

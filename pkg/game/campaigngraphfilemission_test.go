@@ -48,6 +48,14 @@ func clickGraphMission(t *testing.T, e *ui.MapEditor, n int) {
 	clickCanvasBox(t, e, i)
 }
 
+// openGraphMission double-clicks the box of mission n: the first click
+// selects it, the second opens its map.
+func openGraphMission(t *testing.T, e *ui.MapEditor, n int) {
+	t.Helper()
+	clickGraphMission(t, e, n)
+	clickGraphMission(t, e, n)
+}
+
 // A mod that replaces missions by map files named as their numbers, with no
 // missions file, lists each as a row of W's mission list; the graph node of
 // each opens the mod's map as that row does, in each language of the word
@@ -95,16 +103,16 @@ func TestEditorGraphOpensAMissionAMapFileReplaces(t *testing.T) {
 			}
 
 			showGraph(t, e)
-			clickGraphMission(t, e, 30)
+			openGraphMission(t, e, 30)
 			if got := openSource(e); got != filepath.Join(dir, "10.alm") {
 				t.Fatalf("a mission with no map opened %q", got)
 			}
-			clickGraphMission(t, e, 20)
+			openGraphMission(t, e, 20)
 			if got := openSource(e); got != filepath.Join(dir, "20.alm") || f.x.mod.selected != "20.alm" || e.Document().Name != "map 20" {
 				t.Fatalf("mission 20 opened %q as %q", got, f.x.mod.selected)
 			}
 			showGraph(t, e)
-			clickGraphMission(t, e, 31)
+			openGraphMission(t, e, 31)
 			if got := openSource(e); got != filepath.Join(dir, "31.alm") || f.x.mod.selected != "31.alm" {
 				t.Fatalf("mission 31 opened %q as %q", got, f.x.mod.selected)
 			}
@@ -163,12 +171,12 @@ func TestEditorGraphOfRowsAndAMapFile(t *testing.T) {
 		t.Fatalf("mod mission rows %v, want %v", got, want)
 	}
 	showGraph(t, e)
-	clickGraphMission(t, e, 10)
+	openGraphMission(t, e, 10)
 	if got := openSource(e); got != filepath.Join(dir, "10.alm") || f.x.mod.selected != "10.alm" {
 		t.Fatalf("mission 10 opened %q as %q", got, f.x.mod.selected)
 	}
 	showGraph(t, e)
-	clickGraphMission(t, e, 20)
+	openGraphMission(t, e, 20)
 	if got := openSource(e); got != row || f.x.mod.selected != "ambush" {
 		t.Fatalf("mission 20 opened %q as %q", got, f.x.mod.selected)
 	}
