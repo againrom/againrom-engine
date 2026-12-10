@@ -186,11 +186,13 @@ copying those counts.
 | `docs/divergences/rom2-music.md` |
 | `docs/divergences/rom2-names.md` |
 | `docs/divergences/rom2-orders.md` |
+| `docs/divergences/rom2-orders-collect.md` |
 | `docs/divergences/rom2-orders-movement.md` |
 | `docs/divergences/rom2-orders-restoration.md` |
 | `docs/divergences/rom2-outposts.md` |
 | `docs/divergences/rom2-saves.md` |
 | `docs/divergences/rom2-saves-actors.md` |
+| `docs/divergences/rom2-saves-session.md` |
 | `docs/divergences/rom2-saves-structures.md` |
 | `docs/divergences/rom2-saves-town.md` |
 | `docs/divergences/rom2-scripts.md` |

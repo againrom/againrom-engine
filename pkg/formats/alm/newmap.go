@@ -3,6 +3,7 @@ package alm
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 )
 
 // Bounds of a new map's sides: the original editor's dialog offers 32 to 256
@@ -51,6 +52,10 @@ func DefaultNewMapOf(f Format) NewMapSpec {
 	form := &newMapForms[f]
 	return NewMapSpec{Width: NewMapDefaultSide, Height: NewMapDefaultSide, Tile: form.tile, Altitude: form.altitude, Format: f}
 }
+
+// NewMapSides are the sides format f's new-map list offers; Validate accepts
+// every side of its own rule, listed or not (R2-ASSET-469).
+func NewMapSides(f Format) []int { return slices.Clone(newMapForms[f].sides) }
 
 // newMapWord is one defaulted type-0 word.
 type newMapWord struct {
@@ -202,6 +207,7 @@ func NewMap(spec NewMapSpec) (*Document, error) {
 type newMapForm struct {
 	tile         uint16
 	altitude     uint8
+	sides        []int
 	version      uint32
 	records      []uint32
 	metaSize     int
@@ -218,13 +224,13 @@ type newMapForm struct {
 // (R2-ASSET-231); its contents are DIV-5750. Fills: TERR-246, R2-ASSET-469.
 var newMapForms = [...]newMapForm{
 	FirstFormat: {
-		tile: 0x11, altitude: 64,
+		tile: 0x11, altitude: 64, sides: []int{32, 48, 64, 80, 128, 256},
 		version: newMapVersion, records: newMapRecords[:], metaSize: MetaSize,
 		metaWords: newMapMeta, name: newMapName, roster: newMapRoster,
 		fixed: map[uint32][]byte{9: make([]byte, newMapType9Size), 7: make([]byte, newMapType7Size)},
 	},
 	SecondFormat: {
-		tile: 0x11, altitude: 64,
+		tile: 0x11, altitude: 64, sides: []int{48, 80, 144, 208, 256},
 		version: rom2MaxVersion, records: secondNewRecords, metaSize: rom2MetaSize, metaDeclared: rom2MetaDeclared,
 		metaWords: secondNewMeta,
 		fixed:     map[uint32][]byte{9: make([]byte, newMapType9Size), 7: make([]byte, newMapType7Size), 12: secondNewHead()},

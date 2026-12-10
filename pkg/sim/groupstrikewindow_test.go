@@ -101,3 +101,26 @@ func TestSecondGameStrikeWindowHoldsTheMemberFromAJoinedFoe(t *testing.T) {
 		})
 	}
 }
+
+// A stamp just before the block counter's low word wraps ends its window at
+// the wrap (R2-ENGINE-3103).
+func TestSecondGameStrikeWindowEndsAtTheCounterWrap(t *testing.T) {
+	w := strikeFixture(t)
+	m := leashAt(w, 2)
+	m.MaxHP, m.HP = 4000, 4000
+	o := w.savedOrder(2)
+	i := indexOfEntity(w.entities, 2)
+	w.tick = uint64(0xfffc) * scriptCycle
+	o.Strike.Stamped, o.Strike.Stamp = true, w.groupClock()
+	if !w.strikeWindow(i, o) {
+		t.Fatal("window closed at the stamp")
+	}
+	w.tick = uint64(0xfffc+9) * scriptCycle
+	if w.strikeWindow(i, o) {
+		t.Fatal("window open 9 blocks after the stamp across the wrap, want closed at the wrap")
+	}
+	w.tick = uint64(0xfffc+3) * scriptCycle
+	if !w.strikeWindow(i, o) {
+		t.Fatal("window closed 3 blocks after the stamp, before the wrap")
+	}
+}

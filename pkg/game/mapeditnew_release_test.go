@@ -71,11 +71,12 @@ func creatureClass(t *testing.T, x *MapInspector) int16 {
 func TestReleaseMapEditorListsAndOpensEveryNewMapSize(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	x := installedInspector(t)
-	rows := newMapRows()
-	if len(rows) != len(newMapSides) || rows[0].Key != "new/32x32" {
+	sides := alm.NewMapSides(alm.FirstFormat)
+	rows := newMapRows(alm.FirstFormat)
+	if len(rows) != len(sides) || rows[0].Key != "new/32x32" {
 		t.Fatalf("new map rows %+v", rows)
 	}
-	for _, side := range newMapSides {
+	for _, side := range sides {
 		e := x.Editor()
 		if err := e.Open(newMapSource(side, side)); err != nil {
 			t.Fatalf("%dx%d: %v", side, side, err)

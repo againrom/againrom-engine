@@ -214,6 +214,16 @@ func TestCollectRingCellNeedsTheTakersFootprintOpen(t *testing.T) {
 	if order, ok := w.OrderSackCollect(7); !ok || order.X != 10 || order.Y != 10 {
 		t.Fatalf("collect %+v/%v, want the centre sack", order, ok)
 	}
+	// A ground unit on a ring cell refuses it (R2-ENGINE-3011).
+	w = secondWorld(t, 1, Bounds{Width: 24, Height: 24}, nil,
+		Entity{ID: 7, X: 10, Y: 10, TypeID: HumanTypeID, Humanoid: true, Owner: SelfSlot, HP: 100, MaxHP: 100, ScanRange: 3},
+		Entity{ID: 8, X: 11, Y: 10, Owner: SelfSlot, HP: 100, MaxHP: 100})
+	if err := w.ReplaceGroundSacks([]Sack{{X: 11, Y: 10, Gold: 1}, {X: 12, Y: 10, Gold: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	if order, ok := w.OrderSackCollect(7); !ok || order.X != 12 || order.Y != 10 {
+		t.Fatalf("collect %+v/%v, want the unoccupied ring-2 cell (12,10)", order, ok)
+	}
 	first, err := NewSpelledWorld(1, Bounds{Width: 24, Height: 24}, ModeCanonical, nil,
 		[]Entity{{ID: 7, X: 10, Y: 10, TypeID: HumanTypeID, Humanoid: true, Owner: SelfSlot, HP: 100, MaxHP: 100, ScanRange: 3}}, nil, nil)
 	if err != nil {

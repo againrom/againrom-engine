@@ -69,8 +69,8 @@ func (w *World) OrderSackPickup(taker EntityID, at CellPoint) (order Command, ok
 // OrderSackCollect plans one hero's collect key through the pickup admission:
 // the collect pickup of the found sack; refused when the search finds none.
 // stepSackPickups calls it again after each collect take. The centre takes
-// the sack test alone; a ring cell also needs the taker's footprint open to
-// its domain there, with no route or occupancy test (R2-ENGINE-1625).
+// the sack test alone; a ring cell also needs its footprint square clear of
+// the taker's move-kind plane-two bits (R2-ENGINE-3011).
 // DIV-4882, DIV-4883, DIV-4884.
 func (w *World) OrderSackCollect(taker EntityID) (order Command, ok bool) {
 	e, ok := w.collectTaker(taker)
@@ -84,7 +84,7 @@ func (w *World) OrderSackCollect(taker EntityID) (order Command, ok bool) {
 		if x < 0 || y < 0 || x >= int64(w.bounds.Width) || y >= int64(w.bounds.Height) {
 			return false
 		}
-		if !w.terrainOpenFootprint(e, int32(x), int32(y)) {
+		if !w.terrainOpenFootprint(e, int32(x), int32(y), secondMoveKindMasks[e.Domain]) {
 			return false
 		}
 		at := CellPoint{X: int32(x), Y: int32(y)}

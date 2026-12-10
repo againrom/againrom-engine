@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,22 +30,33 @@ func TestNewMapSizeHelpStatesTheSideRule(t *testing.T) {
 // alm.NewMapMinSide to alm.NewMapMaxSide in steps of alm.NewMapSideStep, and
 // the list is ascending, without a repeat.
 func TestNewMapSidesFollowTheConstructorsRule(t *testing.T) {
-	if len(newMapSides) == 0 {
-		t.Fatal("the window lists no side")
+	for _, f := range []alm.Format{alm.FirstFormat, alm.SecondFormat} {
+		sides := alm.NewMapSides(f)
+		if len(sides) == 0 {
+			t.Fatalf("format %d: the window lists no side", f)
+		}
+		prev := 0
+		for _, side := range sides {
+			if side <= prev {
+				t.Errorf("side %d does not ascend past %d", side, prev)
+			}
+			prev = side
+			if side < alm.NewMapMinSide || side > alm.NewMapMaxSide || side%alm.NewMapSideStep != 0 {
+				t.Errorf("side %d breaks the rule %d..%d step %d", side, alm.NewMapMinSide, alm.NewMapMaxSide, alm.NewMapSideStep)
+			}
+			spec := alm.DefaultNewMapOf(f)
+			spec.Width, spec.Height = side, side
+			if err := spec.Validate(); err != nil {
+				t.Errorf("side %d: %v", side, err)
+			}
+		}
 	}
-	prev := 0
-	for _, side := range newMapSides {
-		if side <= prev {
-			t.Errorf("side %d does not ascend past %d", side, prev)
-		}
-		prev = side
-		if side < alm.NewMapMinSide || side > alm.NewMapMaxSide || side%alm.NewMapSideStep != 0 {
-			t.Errorf("side %d breaks the rule %d..%d step %d", side, alm.NewMapMinSide, alm.NewMapMaxSide, alm.NewMapSideStep)
-		}
-		spec := alm.DefaultNewMap()
-		spec.Width, spec.Height = side, side
-		if err := spec.Validate(); err != nil {
-			t.Errorf("side %d: %v", side, err)
-		}
+	// The second game's five sides, with its default among them (R2-ASSET-469).
+	if got := alm.NewMapSides(alm.SecondFormat); !slices.Equal(got, []int{48, 80, 144, 208, 256}) || !slices.Contains(got, alm.NewMapDefaultSide) {
+		t.Errorf("second game sides %v, want 48 80 144 208 256", got)
+	}
+	rows := newMapRows(alm.SecondFormat)
+	if len(rows) != 5 || rows[0].Key != "new/48x48" {
+		t.Errorf("second game rows %+v", rows)
 	}
 }

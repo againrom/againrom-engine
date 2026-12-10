@@ -165,7 +165,7 @@ func (x *MapInspector) modHost() ui.ModWindowHost {
 }
 
 func (x *MapInspector) Editor() *ui.MapEditor {
-	rows := newMapRows()
+	rows := newMapRows(alm.FormatNamed(x.installGame().Edition().MapFormat))
 	// Archive maps by mission number, loose maps by title.
 	maps := slices.Clone(x.Maps)
 	for i := range maps {

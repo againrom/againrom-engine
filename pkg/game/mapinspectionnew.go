@@ -19,23 +19,20 @@ import (
 
 // A new map is opened through the same route as an installed one: the source
 // "new/<W>x<H>" is read by MapInspector.Open, the catalogue lists one row per
-// size of newMapSides, and the editor window, the command line and the tests
+// side of the format's list, and the editor window, the command line and the tests
 // reach the map the same way.
 var newMapPrefix = ui.MapSourceKey(ui.SourceNew, "")
-
-// newMapSides is the short list of sides the window offers, square maps. The
-// constructor accepts every multiple of 8 from 32 to 256 (DIV-3208).
-var newMapSides = []int{32, 48, 64, 80, 128, 256}
 
 func newMapSource(w, h int) string { return fmt.Sprintf("%s%dx%d", newMapPrefix, w, h) }
 
 // NewMapSource is the source of the new map whose size is written "<W>x<H>".
 func NewMapSource(size string) string { return newMapPrefix + size }
 
-// newMapRows are the catalogue rows of the new-map sizes.
-func newMapRows() []ui.EditorMap {
-	rows := make([]ui.EditorMap, len(newMapSides))
-	for i, side := range newMapSides {
+// newMapRows are the catalogue rows of format f's new-map sides (DIV-3208).
+func newMapRows(f alm.Format) []ui.EditorMap {
+	sides := alm.NewMapSides(f)
+	rows := make([]ui.EditorMap, len(sides))
+	for i, side := range sides {
 		rows[i] = ui.EditorMap{Key: newMapSource(side, side), Label: fmt.Sprintf("New map %d x %d", side, side)}
 	}
 	return rows
