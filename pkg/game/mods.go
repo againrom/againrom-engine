@@ -1,8 +1,6 @@
 package game
 
 import (
-	"errors"
-
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
@@ -17,7 +15,7 @@ func BaseID(info InstallInfo) string { return info.BaseID() }
 // leaves the items a SetModItems call already added in place.
 func (f *FrontEnd) SetMods(r sim.Rules, set mod.Set, acceptUnmarked bool) error {
 	if f == nil || f.Table == nil {
-		return errors.New("the front end has no definition table to carry the mods")
+		return errModFrontEnd
 	}
 	f.Table.Rules = r
 	// The items, characters and conditions the other calls added stay: the

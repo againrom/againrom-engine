@@ -18,7 +18,7 @@ func numberedMapDraft(t *testing.T) *mapInspectionEdits {
 	t.Helper()
 	f, _ := graphFixture(t)
 	x := f.x
-	x.table = companionTable(t)
+	x.table = speakerTable(t)
 	x.archives.Containers.Overlay(ScenarioRegistry, func() ([]byte, error) { return testPlayRegistry(), nil })
 	x.mod = &editorMod{id: "route", base: "rom1-en", flow: x.installFlow(), loaded: &modrt.Result{}, checks: &modMapChecks{}}
 	w := &editorWorkspaceState{Package: editorPackageSpec{ID: x.mod.id}, Project: &editorModDocument{Selected: -1,

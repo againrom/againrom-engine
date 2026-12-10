@@ -63,9 +63,15 @@ func WaterPhase(group, col, row int, animCtr uint32) int {
 // it names stays inside 0..127 for every water input, since the group it
 // substitutes is at most 11.
 func ResolveAnimated(word uint16, col, row int, animCtr uint32) TileRef {
+	return ResolveAnimatedWith(word, col, row, animCtr, nil)
+}
+
+// ResolveAnimatedWith is ResolveAnimated with the grid's mod water test. A mod
+// water word draws its own frames with no animation (ResolveWith).
+func ResolveAnimatedWith(word uint16, col, row int, animCtr uint32, modWater func(uint16) bool) TileRef {
 	g, b, sub := splitTileWord(word)
 	if !IsWaterGroup(g) {
-		return TileRef{Slot: g*blendColumns + b, Sub: sub}
+		return ResolveWith(word, modWater)
 	}
 	phase := WaterPhase(g, col, row, animCtr)
 	return TileRef{Slot: (waterGroupBase+phase)*blendColumns + b, Sub: sub, Water: true}

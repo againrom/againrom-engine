@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"slices"
 
 	"againrom/pkg/mod"
@@ -24,7 +23,7 @@ func (f *FrontEnd) setModCompanions(d mod.CompanionData) ([]mod.Override, error)
 		return nil, nil
 	}
 	if f == nil || f.Table == nil {
-		return nil, fmt.Errorf("the front end has no definition table to carry the mods")
+		return nil, errModFrontEnd
 	}
 	d, overrides, err := mod.MergeCompanions(d)
 	if err != nil {

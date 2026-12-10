@@ -324,6 +324,7 @@ func graphFixtureDrawn(t *testing.T, entry string, a *Archives, font *text.Font,
 		}
 	}
 	withInstallTable(x)
+	withInstallSpeakers(t, x)
 	x.archives.Containers.Overlay(ScenarioRegistry, func() ([]byte, error) { return graphRegistry(), nil })
 	for i, name := range names {
 		address, _ := MissionMap([]int{10, 20, 31}[i])

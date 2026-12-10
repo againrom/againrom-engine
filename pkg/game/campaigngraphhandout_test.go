@@ -28,7 +28,7 @@ var handoutTalks = []string{"main/text/inn/npc/npc05m30.txt", "main/text/inn/npc
 func handoutEditFixture(t *testing.T, entry, towns string, files ...[2]string) (*ui.MapEditor, *mapInspectionEdits, string) {
 	t.Helper()
 	f, e := graphFixtureIn(t, entry, nil, []string{"Ford", "Ambush", "Vault"})
-	f.x.table = companionTable(t)
+	f.x.table = speakerTable(t)
 	for _, p := range handoutTalks {
 		f.x.archives.Containers.Overlay(p, func() ([]byte, error) { return []byte("<part=1>\r\nwords"), nil })
 	}
@@ -217,7 +217,7 @@ func TestCampaignGraphHandoutsSaveAsTheHandMadeModAndReopen(t *testing.T) {
 func reopenedGraph(t *testing.T, dir string) []string {
 	t.Helper()
 	x := contextInspector(t)
-	x.table = companionTable(t)
+	x.table = speakerTable(t)
 	x.archives.Containers.Overlay(ScenarioRegistry, func() ([]byte, error) { return graphRegistry(), nil })
 	x.archives.Containers.Overlay("scenario/10.alm", func() ([]byte, error) { return synth.ALM(synth.ALMOptions{Width: 24, Height: 24}), nil })
 	for _, p := range handoutTalks {

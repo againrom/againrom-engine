@@ -606,7 +606,7 @@ func (x *MapInspector) peopleArt(units []alm.Unit, t *mapload.Table) (map[sim.En
 			if err != nil {
 				return nil
 			}
-			v, err := ui.NewViewer("", terrain.Grid{Width: plain.Width, Height: plain.Height, Tiles: terrain.RenderTileWords(plain.Tiles), Altitudes: plain.Altitudes}, x.tiles)
+			v, err := ui.NewViewer("", terrain.Grid{Width: plain.Width, Height: plain.Height, Tiles: terrain.RenderTileWords(plain.Tiles), Altitudes: plain.Altitudes, ModWater: modWaterOf(x.table)}, x.tiles)
 			if err != nil {
 				return nil
 			}

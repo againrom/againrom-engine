@@ -330,7 +330,7 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	}
 	// No block plane: the editor must show border cells too. No fog plane,
 	// scripts, mission party substitution or runtime spawns.
-	g := mapGrid(m, nil)
+	g := mapGrid(m, nil, x.table)
 	v, err := ui.NewViewerWithStatics(source, g, x.tiles.Admit(m.Meta.Bitmask), x.statics, true, false,
 		terrain.AnimGateTiles, x.structures, true)
 	if err != nil {

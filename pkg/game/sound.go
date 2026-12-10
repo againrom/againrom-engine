@@ -70,11 +70,24 @@ func OpenSounds(root string) *SoundBank {
 	if err != nil {
 		return nil
 	}
-	r, err := readRegistry(containers, SfxRegistry, false)
+	bank, err := soundBankOver(containers)
 	if err != nil {
 		return nil
 	}
-	return &SoundBank{src: containers, entries: sfxSlotTable(r), cache: make(map[int]soundCacheEntry)}
+	return bank
+}
+
+// soundBankOver is the bank over the sound archive src, with its slot table
+// resolved. An archive whose registry will not read still answers a bank that
+// holds what src holds, beside the error.
+func soundBankOver(src *vfs.FS) (*SoundBank, error) {
+	bank := &SoundBank{src: src, cache: make(map[int]soundCacheEntry)}
+	r, err := readRegistry(src, SfxRegistry, false)
+	if err != nil {
+		return bank, err
+	}
+	bank.entries = sfxSlotTable(r)
+	return bank, nil
 }
 
 // openSoundArchive opens the install's sound archive at root alone, its

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"againrom/pkg/rowtable"
 	"againrom/pkg/savedclass"
 	"encoding/binary"
 	"fmt"
@@ -62,17 +63,13 @@ var secondSavedForms = savedForms{
 
 // savedFormRows are the games' saved forms by the name an edition's Save
 // field gives.
-var savedFormRows = map[string]savedForms{"rom1": firstSavedForms, "rom2": secondSavedForms}
+var savedFormRows = rowtable.New("saved form", "Save",
+	rowtable.Row[savedForms]{Name: "rom1", Value: firstSavedForms}, rowtable.Row[savedForms]{Name: "rom2", Value: secondSavedForms})
 
-// editionSavedForms are the saved forms edition e names, the first game's for
-// a name without a row. A SAVE's engine document is written in the records
-// the game's original reads by the row of the document's kind.
-func editionSavedForms(e base.Edition) savedForms {
-	if forms, ok := savedFormRows[e.Save]; ok {
-		return forms
-	}
-	return firstSavedForms
-}
+// editionSavedForms are the saved forms edition e names; a name without a
+// row panics. A SAVE's engine document is written in the records the game's
+// original reads by the row of the document's kind.
+func editionSavedForms(e base.Edition) savedForms { return savedFormRows.Of(e.Save) }
 
 // savedFormKind is the document kind a snapshot writes.
 func savedFormKind(s Snapshot) campaignRecordKind {

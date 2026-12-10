@@ -200,6 +200,19 @@ func TestCompositeWaterIgnoresImpassable(t *testing.T) {
 		t.Fatalf("Placeholders = %d, want 0", r.Placeholders)
 	}
 	cellUniform(t, r, 0, 0, 1, rampColor(fillOf(waterBase, 4)), "impassable water")
+
+	// A mod group (13: tile4-04) the grid's water test calls water draws its own
+	// frame, not the dirt composite; without the test it draws the composite.
+	const modGroup, modBase = 13, 150
+	src := compositeSource()
+	src[terrain.TilePath(4, 4)] = solidStrip(8, func(k int) byte { return fillOf(modBase, k) })
+	mod := terrain.Grid{Width: 1, Height: 1, Tiles: []uint16{tileWord(modGroup, 0, 3) | terrain.ImpassableBit},
+		ModWater: func(w uint16) bool { return w&^terrain.ImpassableBit == tileWord(modGroup, 0, 3) }}
+	r, err = terrain.Composite(terrain.LoadTileset(src), mod, 1)
+	if err != nil {
+		t.Fatalf("composite mod: %v", err)
+	}
+	cellUniform(t, r, 0, 0, 1, rampColor(fillOf(modBase, 3)), "impassable mod water")
 }
 
 func TestCompositeWithoutDirt(t *testing.T) {

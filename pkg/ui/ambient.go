@@ -250,7 +250,7 @@ func (v *Viewer) ambientSnapshot() ambientSnapshot {
 	if len(v.grid.Tiles) == v.grid.Width*v.grid.Height {
 		for row := row0; row <= row1; row++ {
 			for col := col0; col <= col1; col++ {
-				if terrain.Resolve(v.grid.Tiles[row*v.grid.Width+col]).Water {
+				if terrain.ResolveWith(v.grid.Tiles[row*v.grid.Width+col], v.grid.ModWater).Water {
 					s.river = append(s.river, image.Pt(col, row))
 				}
 			}

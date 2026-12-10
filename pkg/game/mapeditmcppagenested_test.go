@@ -232,7 +232,10 @@ func TestReadWriteTownsPage(t *testing.T) {
 	pageWrite(t, h, scope, []any{row(added+".when.1", "hero", "1"), map[string]any{"key": added + ".when.2", "remove": true},
 		row(added+".when.3", "cmp", "1")})
 	pageRefuses(t, h, scope, "declares no global", []any{newRow(added+".addwhen", "global")})
-	pageRefuses(t, h, scope, "no character", []any{newRow(added+".addwhen", "companion")})
+	// The install holds speaker records, so a companion condition is offered
+	// one of them; it is written and taken out again.
+	pageWrite(t, h, scope, []any{newRow(added+".addwhen", "companion")})
+	pageWrite(t, h, scope, []any{map[string]any{"key": added + ".when.3", "remove": true}})
 	read = nestedReadShowsPage(t, h, scope)
 	for key, want := range map[string]string{added + ".missionkey": "10", added + ".talk": "1", added + ".lasts": "1", added + ".town": "0", added + ".speaker": speaker,
 		added + ".when.1.kind": "5", added + ".when.1.hero": "1", added + ".when.2.kind": "3", added + ".when.2.cmp": "1"} {

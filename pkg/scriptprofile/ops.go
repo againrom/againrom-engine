@@ -440,7 +440,7 @@ func OpRows(ops Ops, condition bool) []Op { return opLists[opKey{ops, condition,
 // AddressesRegister reports that operation id of the family addresses a
 // variable register; every game's rows name the same ids.
 func AddressesRegister(condition bool, id uint32) bool {
-	for ops := range opsProfiles {
+	for ops := range opsProfiles.Rows() {
 		if o, ok := OpRow(Ops(ops), condition, id); ok && o.Register {
 			return true
 		}
@@ -454,7 +454,7 @@ const globalRole = "global"
 // AddressesGlobal reports that operation id of the family names a mod global
 // in its first parameter; every game's rows name the same ids (DIV-5108).
 func AddressesGlobal(condition bool, id uint32) bool {
-	for ops := range opsProfiles {
+	for ops := range opsProfiles.Rows() {
 		if o, ok := OpRow(Ops(ops), condition, id); ok && len(o.Signature) > 0 && o.Signature[0].Role == globalRole {
 			return true
 		}

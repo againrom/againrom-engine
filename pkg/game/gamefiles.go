@@ -13,6 +13,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/menu"
+	"againrom/pkg/rowtable"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -494,31 +495,23 @@ func npcFaceList(t *mapload.Table, whole bool) map[int32]data.NPCFace {
 	return out
 }
 
-// gameFilesRow is one game's file readers under the name an edition's Files
-// field gives.
-type gameFilesRow struct {
-	name  string
-	files *gameFiles
-}
-
-// gameFilesRows are the rows of file readers. The readers reach this table
-// through the lookup, so init fills it once the rows are built.
-var gameFilesRows []gameFilesRow
+// gameFilesRows are the rows of file readers by the name an edition's Files
+// field gives. The readers reach this table through the lookup, so init
+// fills it once the rows are built, then checks every table the editions
+// name.
+var gameFilesRows *rowtable.Rows[*gameFiles]
 
 func init() {
-	gameFilesRows = []gameFilesRow{{"rom1", &firstGameFiles}, {"rom2", &secondGameFiles}}
+	gameFilesRows = rowtable.New("files", "Files",
+		rowtable.Row[*gameFiles]{Name: "rom1", Value: &firstGameFiles}, rowtable.Row[*gameFiles]{Name: "rom2", Value: &secondGameFiles})
+	if err := base.CheckEditions(); err != nil {
+		panic(err)
+	}
 }
 
-// editionFiles are the file readers edition e names, the first row's for a
-// name without a row.
-func editionFiles(e base.Edition) *gameFiles {
-	for _, r := range gameFilesRows {
-		if r.name == e.Files {
-			return r.files
-		}
-	}
-	return gameFilesRows[0].files
-}
+// editionFiles are the file readers edition e names; a name without a row
+// panics.
+func editionFiles(e base.Edition) *gameFiles { return gameFilesRows.Of(e.Files) }
 
 // filesOf are the file readers of game g.
 func filesOf(g base.Game) *gameFiles { return editionFiles(g.Edition()) }

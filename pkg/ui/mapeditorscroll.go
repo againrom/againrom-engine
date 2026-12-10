@@ -220,6 +220,9 @@ func (e *MapEditor) objectAreas() []scrollArea {
 	if ok {
 		l = layoutPopup(s, e.font, e.bodyFont())
 	}
+	if ok && l.hosted {
+		out = append(out, listArea(l.List, s.List, nil, &e.objectWheel))
+	}
 	if ok && e.modWindow && e.modNotesMore > 0 && len(l.Notes) > 0 {
 		out = append(out, scrollArea{Wheel: &e.objectWheel, Over: l.Notes, Step: func(rows int) {
 			e.modNotesTop = max(0, min(e.modNotesTop+rows, e.modNotesMore))

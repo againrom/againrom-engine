@@ -171,6 +171,22 @@ type InspectionGoal struct {
 	OpenIndex int
 }
 
+// InspectionTable is the data of a table a page hosts in the popup's list
+// box: the head and the share (percent of the row) of each column, and the
+// rows.
+type InspectionTable struct {
+	Heads  []string
+	Shares []int
+	Rows   []InspectionTableRow
+}
+
+// InspectionTableRow is a table row's text per column and the key of the
+// action a press on the row runs.
+type InspectionTableRow struct {
+	Cells []string
+	Key   string
+}
+
 // InspectionField is one control or derived read-only block of a record.
 type InspectionField struct {
 	// Note marks a read-only text field as a note of that kind: the window
@@ -205,11 +221,9 @@ type InspectionField struct {
 	// instead of a button in the thing's head.
 	Detail string
 	Inline bool
-	// Cells, on a read-only field, are a table row's text per column, laid
-	// at CellShares (percent of the row); CellHead draws them as heads.
-	Cells      []string
-	CellShares []int
-	CellHead   bool
+	// Table, on a read-only field, stands in the page's column as the
+	// popup's list box with the table's columns.
+	Table *InspectionTable
 	// IconTip shows a choice's picture at full size in the editor's tip
 	// over its row of the open list, and none in the row: a speaker's face,
 	// which a row's height cannot show.

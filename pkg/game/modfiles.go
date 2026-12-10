@@ -55,15 +55,20 @@ func newModFileLayer(archives *Archives, order mod.Precedence, sounds *vfs.FS) *
 // the shared ones, since the archives are shared by every front end over the
 // install. A layer already made keeps its order and sounds.
 func (f *FrontEnd) modFileLayer(order mod.Precedence, sounds *vfs.FS) *modFiles {
-	if f.Archives.mods != nil {
-		return f.Archives.mods
+	f.Archives = layeredArchives(f.Archives, order, sounds)
+	return f.Archives.mods
+}
+
+// layeredArchives is a, or when it has no layer yet its own copy whose
+// containers fork a's and carry a new layer.
+func layeredArchives(a *Archives, order mod.Precedence, sounds *vfs.FS) *Archives {
+	if a.mods != nil {
+		return a
 	}
-	fs := f.Archives.Containers.Fork()
-	own := *f.Archives
-	own.Containers = fs
+	own := *a
+	own.Containers = a.Containers.Fork()
 	own.mods = newModFileLayer(&own, order, sounds)
-	f.Archives = &own
-	return own.mods
+	return &own
 }
 
 // ModFileOverrides are the lines naming each install path a later mod serves

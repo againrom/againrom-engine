@@ -36,6 +36,11 @@ type Grid struct {
 	// different arguments to them.
 	Altitudes []uint8
 
+	// ModWater is the map's water test for a word of a mod group, the table's
+	// block-plane test carried as data (the renderer may not import the
+	// loader), or nil for none: install words then keep the group test alone.
+	ModWater func(word uint16) bool
+
 	// Overlay is the map's Width*Height object grid in row-major order — one
 	// PLACEMENT BYTE per cell, exactly as alm.Map.Overlay holds them, 0 meaning
 	// *no object* — or nil for a caller that has none. It rides here for the

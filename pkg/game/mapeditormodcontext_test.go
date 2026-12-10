@@ -10,6 +10,8 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/base"
+	"againrom/pkg/data"
+	"againrom/pkg/formats/reg"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -42,6 +44,50 @@ func withInstallTable(x *MapInspector) {
 	// A mod that serves install files has the table read again from them.
 	x.archives.Containers.Overlay("world/data/data.bin", func() ([]byte, error) { return synth.DataBinUnitsTable(nil, nil), nil })
 	x.archives.Containers.Overlay("scenario/npc.reg", func() ([]byte, error) { return synth.NPCReg(nil), nil })
+}
+
+// speakerTable is companionTable holding the speaker records 0 to 63 as well,
+// as the game's launch has them: the fork a mod is admitted on checks a town
+// row's npc against them.
+func speakerTable(t *testing.T) *mapload.Table {
+	t.Helper()
+	table := companionTable(t)
+	for n := int32(0); n < 64; n++ {
+		if _, held := table.NPCCatalog.Faces[n]; !held {
+			table.NPCCatalog.Faces[n] = data.NPCFace{}
+		}
+	}
+	return table
+}
+
+// withInstallSpeakers is withSpeakerRecords for the records 0 to 63.
+func withInstallSpeakers(t *testing.T, x *MapInspector) {
+	t.Helper()
+	ids := make([]int32, 64)
+	for n := range ids {
+		ids[n] = int32(n)
+	}
+	withSpeakerRecords(t, x, ids...)
+}
+
+// withSpeakerRecords gives the editor x an NPC table holding the records ids,
+// in its table and in the install files a table read again from them needs, as
+// the game's launch has them: the fork a mod is admitted on checks a town
+// row's npc against them.
+func withSpeakerRecords(t *testing.T, x *MapInspector, ids ...int32) {
+	t.Helper()
+	records := map[int32]int32{}
+	for _, n := range ids {
+		records[n] = 0
+	}
+	raw := synth.NPCReg(records)
+	parsed, err := reg.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := data.LoadNPCCatalog(parsed)
+	x.table.NPC, x.table.NPCCatalog = catalog.Defs, catalog
+	x.archives.Containers.Overlay("scenario/npc.reg", func() ([]byte, error) { return raw, nil })
 }
 
 // withMission makes the mod at dir also declare a mission, so the editor's
@@ -212,5 +258,32 @@ func TestEditorModContextFollowsSecondGameProfile(t *testing.T) {
 	}
 	if !reflect.DeepEqual(f.Table.Build.StraightCone, sim.StraightCone(profile.StraightCone)) {
 		t.Errorf("StraightCone = %+v, want %+v", f.Table.Build.StraightCone, sim.StraightCone(profile.StraightCone))
+	}
+}
+
+// The front end a mod is admitted on in the editor carries every field the
+// launch's carries: both are the one builder's resources over the install's
+// archives and table, so a font, sound bank or picture a later mod kind reads
+// is set in the fork as it is at the launch. Each field of the fork is held
+// exactly where the launch's, built over the same fixture install, is held.
+func TestEditorForkCarriesEveryFieldTheLaunchSets(t *testing.T) {
+	x := contextInspector(t)
+	c, err := x.installCampaign()
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := *x.table
+	launch, _ := newInstallResources(installInputs{Root: x.archives.Root, Share: readInstallShare(x.archives),
+		Defs: &Definitions{Table: &table}, Campaign: c})
+	f, _, err := x.admittedFork(modrt.Result{}, nil)
+	if err != nil || f == nil {
+		t.Fatalf("admittedFork: %v", err)
+	}
+	fork, held := reflect.ValueOf(f.InstallResources), reflect.ValueOf(launch)
+	for i := 0; i < held.NumField(); i++ {
+		name := held.Type().Field(i).Name
+		if held.Field(i).IsZero() != fork.Field(i).IsZero() {
+			t.Errorf("%s: the launch's is zero %v, the fork's is zero %v", name, held.Field(i).IsZero(), fork.Field(i).IsZero())
+		}
 	}
 }

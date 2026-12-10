@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
+
+	"againrom/pkg/rowtable"
 )
 
 const (
@@ -63,11 +65,12 @@ const (
 
 // formatNames are the grammars by the name an edition's MapFormat field
 // gives.
-var formatNames = map[string]Format{"rom1": FirstFormat, "rom2": SecondFormat}
+var formatNames = rowtable.New("map format", "MapFormat",
+	rowtable.Row[Format]{Name: "rom1", Value: FirstFormat}, rowtable.Row[Format]{Name: "rom2", Value: SecondFormat})
 
-// FormatNamed is the grammar an edition names for a new map, the first
-// game's for a name without a row. A map on disk is read by its version.
-func FormatNamed(name string) Format { return formatNames[name] }
+// FormatNamed is the grammar an edition names for a new map; a name without
+// a row panics. A map on disk is read by its version.
+func FormatNamed(name string) Format { return formatNames.Of(name) }
 
 type dialect = Format
 

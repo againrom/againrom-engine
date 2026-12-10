@@ -131,10 +131,16 @@ func TestModTownsPageListsATownsOffersWithoutItsNameAndAddsATalkToIt(t *testing.
 		fields := s.WorkspaceFields(ui.ModTownsScope)
 		group = townsField(t, s, "town.1.name").Group
 		for _, f := range fields {
-			if strings.HasSuffix(f.Key, ".row") && f.Group == group {
-				texts, keys = append(texts, f.Lines[0].Text), append(keys, f.Key)
-			} else if strings.HasSuffix(f.Key, ".row") && strings.HasPrefix(f.Key, "offer.1.") {
-				t.Fatalf("an offer of town 1 stands under %q", f.Group)
+			if f.Table == nil {
+				continue
+			}
+			for _, r := range f.Table.Rows {
+				key := strings.TrimPrefix(r.Key, ui.ModDetailKey)
+				if f.Group == group {
+					texts, keys = append(texts, strings.Join(r.Cells, ", ")), append(keys, key)
+				} else if strings.HasPrefix(key, "offer.1.") {
+					t.Fatalf("an offer of town 1 stands under %q", f.Group)
+				}
 			}
 		}
 		return texts, keys, group
@@ -154,7 +160,7 @@ func TestModTownsPageListsATownsOffersWithoutItsNameAndAddsATalkToIt(t *testing.
 	if added < 0 {
 		t.Fatalf("no new row among %q", keys)
 	}
-	prefix := strings.TrimSuffix(keys[added], "row")
+	prefix := keys[added]
 	if f := townsField(t, s, prefix+"npc"); f.Group != group || f.Detail != prefix || len(f.Choices) == 0 {
 		t.Fatalf("the new offer's character field is %+v", f)
 	}

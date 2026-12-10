@@ -527,7 +527,7 @@ func composeTerrain(ts *Tileset, g Grid, heights []uint8, needHeights bool, mesh
 	for row := 0; row < g.Height; row++ {
 		for col := 0; col < g.Width; col++ {
 			word := g.Tiles[row*g.Width+col]
-			ref := Resolve(word)
+			ref := ResolveWith(word, g.ModWater)
 
 			q := p.quad(col, row)
 			flat := p.flatCell(col, row)

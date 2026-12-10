@@ -68,7 +68,14 @@ func spellPicturesGame(t *testing.T, spells string, n int) (*mapload.Table, *vfs
 		{Path: data.ProjectilePrefix + "install/cast.256", Data: install},
 		{Path: data.ProjectilePrefix + "install/shot.256", Data: install},
 	})
-	return &mapload.Table{Edition: &base.Edition{Spells: spells}, Spells: rows}, fs
+	return &mapload.Table{Edition: spellsEdition(spells), Spells: rows}, fs
+}
+
+// spellsEdition is the first game's edition naming the spell set spells.
+func spellsEdition(spells string) *base.Edition {
+	e := base.GameROM1.Edition()
+	e.Spells = spells
+	return &e
 }
 
 // spellPicturesFront is a front end of the game over table and fs, its

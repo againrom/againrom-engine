@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"image"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -257,6 +258,58 @@ func TestDescriptionListColumnsPaintEachCellInsideItsColumn(t *testing.T) {
 				}
 			}
 		})
+	}
+	// A page's table stands in the list box, hosted in the page's right
+	// column: its heads and cells lie in the shared columns, a cut cell has
+	// the list's cell tip and a press on a row runs the row's action.
+	for _, lang := range []string{"en", "ru"} {
+		t.Run(lang+"/hosted", func(t *testing.T) {
+			e, _ := answersEditor(t, lang)
+			table := &InspectionTable{Heads: []string{"Chapter", "Character", "Gives", "Sounds"}, Shares: []int{7, 25, 40, 28}, Rows: []InspectionTableRow{
+				{Cells: []string{"1", "Hero", "A mission", strings.Repeat("every time the talk sounds ", 4)}, Key: ModDetailKey + "offer.1.5."},
+			}}
+			e.doc.Edits = townsTableHost{everyPageHost: e.doc.Edits.(everyPageHost), table: table}
+			_ = e.Key("package")
+			turnTo(t, e, modPageTowns)
+			s, _, _ := e.modSpec()
+			l := layoutPopup(s, e.font, e.bodyFont())
+			if !l.hosted || !l.HasList || len(l.ListHeads) != len(table.Heads) || l.List.Rect.Min.X <= l.RowsViewport.Min.X+l.RowsViewport.Dx()/5 {
+				t.Fatalf("the table is not the list box in the right column: hosted %v heads %d list %v", l.hosted, len(l.ListHeads), l.List.Rect)
+			}
+			if len(l.List.Columns) != len(table.Heads) || slices.Contains(l.List.Columns, 0) {
+				t.Fatalf("the list has columns %v for %d heads", l.List.Columns, len(table.Heads))
+			}
+			for _, rr := range l.Rows {
+				if !s.Rows[rr.Index].Hosts && rr.Rect.Overlaps(l.List.Rect.Union(l.ListHeads[0])) {
+					t.Fatalf("row %d at %v stands over the table at %v", rr.Index, rr.Rect, l.List.Rect)
+				}
+			}
+			cell := l.List.Cell(0, 3)
+			tip, ok := popupTipAt(s.Bounds, e.font, e.bodyFont(), s, l, center(cell), true)
+			if want := e.editorHostText(table.Rows[0].Cells[3]); !ok || tip.Text != want {
+				t.Fatalf("the cut cell's tip is %q (%v), want %q", tip.Text, ok, want)
+			}
+			modesClick(e, center(l.List.Row(0)))
+			if e.obj.detail != "offer.1.5." {
+				t.Fatalf("a press on the row opened %q", e.obj.detail)
+			}
+		})
+	}
+}
+
+// townsTableHost gives the Towns page one town with a table of talks.
+type townsTableHost struct {
+	everyPageHost
+	table *InspectionTable
+}
+
+func (h townsTableHost) WorkspaceFields(scope string) []InspectionField {
+	if scope != ModTownsScope {
+		return h.everyPageHost.WorkspaceFields(scope)
+	}
+	return []InspectionField{
+		{Key: "town.1.name", Label: "Name", Text: true, TextValue: "Plagat", Group: "Plagat"},
+		{Key: "town.1.talkstable", ReadOnly: true, Text: true, Group: "Plagat", Table: h.table},
 	}
 }
 

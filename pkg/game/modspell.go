@@ -27,7 +27,7 @@ func (f *FrontEnd) setModSpells(d mod.SpellData) ([]mod.Override, error) {
 		return nil, nil
 	}
 	if f == nil || f.Table == nil {
-		return nil, fmt.Errorf("the front end has no definition table to carry the mods")
+		return nil, errModFrontEnd
 	}
 	for _, r := range d.Rows {
 		if line, msg := mapload.ModSpellRefusal(f.Table, r); msg != "" {

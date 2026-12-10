@@ -1349,6 +1349,17 @@ func (e *MapEditor) modPress(p image.Point) bool {
 		e.modGridPress(n)
 		return true
 	}
+	if part == popupListBar {
+		return true
+	}
+	if part == popupListRow {
+		// A row of the page's table runs the action its key names.
+		top, count := s.List.Visible()
+		if e.applyModField() == nil && n < count && top+n < len(e.obj.tableKeys) {
+			_ = e.modAction(e.obj.tableKeys[top+n], "")
+		}
+		return true
+	}
 	if part == popupCanvasBox || part == popupCanvasGround {
 		if e.modPage == modPageGraph {
 			e.graphPress(part, n, p)

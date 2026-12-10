@@ -1,6 +1,9 @@
 package sim
 
 import (
+	"fmt"
+
+	"againrom/pkg/rowtable"
 	"againrom/pkg/rules"
 	"againrom/pkg/scriptprofile"
 )
@@ -308,11 +311,21 @@ func DialectOf(ops scriptprofile.Ops) ScriptDialect {
 func (d ScriptDialect) Known() bool { return int(d) < len(dialectProfiles) }
 
 // dialectNames are the dialects by the name an edition's Script field gives.
-var dialectNames = map[string]ScriptDialect{"rom1": ScriptROM1, "rom2": ScriptROM2}
+var dialectNames = rowtable.New("script dialect", "Script",
+	rowtable.Row[ScriptDialect]{Name: "rom1", Value: ScriptROM1}, rowtable.Row[ScriptDialect]{Name: "rom2", Value: ScriptROM2})
 
-// DialectNamed is the dialect an edition names, the first game's for a name
-// without a row.
-func DialectNamed(name string) ScriptDialect { return dialectNames[name] }
+// DialectNamed is the dialect an edition names; a name without a row panics.
+func DialectNamed(name string) ScriptDialect { return dialectNames.Of(name) }
+
+// name is the row name of dialect d; a dialect without a row panics.
+func (d ScriptDialect) name() string {
+	for _, r := range dialectNames.Rows() {
+		if r.Value == d {
+			return r.Name
+		}
+	}
+	panic(fmt.Sprintf("sim: script dialect %d has no row", d))
+}
 
 // HoldsScriptState reports whether the game of dialect d keeps the second
 // game's script state: its gameProfile's holdsScriptState.
@@ -340,13 +353,13 @@ func (g gameProfile) diaryCap() uint32 {
 const secondGameDiaryCountCap = 14
 
 // newGameProfile chooses the profile of a World running the script dialect
-// d: the dialect's row of its table, the first row for a dialect without
-// one, each row built afresh. It runs on every path that builds a World:
+// d: the dialect's row of its table, each row built afresh; a dialect
+// without a row panics. It runs on every path that builds a World:
 // mission start and the controlled script copy (initializeROM2Script), and
 // the decoder (the base form and the second game's wrapper).
 func newGameProfile(d ScriptDialect) gameProfile {
-	rows := [...]func() gameProfile{
-		ScriptROM1: func() gameProfile {
+	rows := rowtable.New[func() gameProfile]("game profile", "",
+		rowtable.Row[func() gameProfile]{Name: "rom1", Value: func() gameProfile {
 			return gameProfile{
 				sessionReturn:       sessionReturnPasses,
 				buildings:           firstGameBuildings,
@@ -362,8 +375,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cellMoveSkipsOrigin: true,
 				castApproach:        firstGameCastApproach,
 			}
-		},
-		ScriptROM2: func() gameProfile {
+		}},
+		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameSecond,
 				groupRoute:                 secondGameGroupRoute,
@@ -486,12 +499,9 @@ func newGameProfile(d ScriptDialect) gameProfile {
 					},
 				},
 			}
-		},
-	}
-	if int(d) >= len(rows) {
-		d = ScriptROM1
-	}
-	p := rows[d]()
+		}},
+	)
+	p := rows.Of(d.name())()
 	p.dialect = d
 	return p
 }

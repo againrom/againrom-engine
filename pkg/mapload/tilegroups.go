@@ -64,3 +64,8 @@ func CheckTileGroups(m *alm.Map, t *Table) error {
 	}
 	return nil
 }
+
+// IsWater reports whether word shows water under t's mod rows: the block
+// plane's water test (rawWater), which a renderer asks through the grid it
+// draws.
+func (t *Table) IsWater(word uint16) bool { return rawWater(word, t.ModTerrain()) }

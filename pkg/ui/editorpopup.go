@@ -77,11 +77,9 @@ type popupRow struct {
 	Buttons  []string
 	Disabled []bool
 	Armed    []bool
-	// Cells are a table row's text per column; CellShares each column's
-	// share of the row in percent. HeadCells draws them in the heading ink.
-	Cells      []string
-	CellShares []int
-	HeadCells  bool
+	// Hosts stands the popup's list box, with its column heads, in the
+	// row's place: in its column, the width of the row.
+	Hosts bool
 	// ButtonTips say on hover what each row button does; empty for none.
 	ButtonTips []string
 	// Lines is a multi-line row's height in rows, zero for six; First is
@@ -635,6 +633,7 @@ type popupLayout struct {
 	RowsViewport image.Rectangle
 	List         listBox
 	HasList      bool
+	hosted       bool            // the list box stands in a row, not below the rows
 	Aside        image.Rectangle // the column ListAside keeps
 	// ListHeads are the list columns' head boxes and ListHeadLines their
 	// lines; none without ListColumns.
@@ -733,11 +732,25 @@ type popupFlow struct {
 	// bandScrolls counts the band under the rows among the scrolled lines.
 	bandScrolls bool
 	// listColumns are the list columns' widths, listHeads their head lines
-	// and listHeadH the band they take over the list.
+	// and listHeadH the band they take over the list. A row that hosts the
+	// list has them for its own width hostW, and hostH is its height.
 	listColumns []int
 	listHeads   [][]string
 	listHeadH   int
+	hostW       int
+	hostH       int
 }
+
+// hostRow is the index of the row that hosts the list box, -1 for none.
+func (s uiWindow) hostRow() int {
+	if s.List.Picker == nil {
+		return -1
+	}
+	return slices.IndexFunc(s.Body.Rows, func(r popupRow) bool { return r.Hosts })
+}
+
+// listBelow reports that the list box stands below the rows, not in one.
+func (s uiWindow) listBelow() bool { return s.List.Picker != nil && s.hostRow() < 0 }
 
 // listColumn is one column of a list: its head and its share of the width.
 type listColumn struct {
@@ -761,11 +774,17 @@ func listHeadLines(s uiWindow, heading, body *text.Font, w int) ([]int, [][]stri
 	if s.List.Picker == nil || len(s.List.Columns) == 0 {
 		return nil, nil, 0
 	}
-	widths := listColumnWidths(s.List, heading, body, w-2*popupPad-widgetSpriteSize-s.List.Aside-2*listTextX)
-	stops := columnStops(widths, w-2*popupPad-widgetSpriteSize-s.List.Aside-2*listTextX)
-	heads := make([][]string, len(s.List.Columns))
+	return listHeadsIn(s.List, heading, body, w-2*popupPad-widgetSpriteSize-s.List.Aside)
+}
+
+// listHeadsIn is listHeadLines for list in a box room wide, bar excluded.
+func listHeadsIn(list uiList, heading, body *text.Font, room int) ([]int, [][]string, int) {
+	room -= 2 * listTextX
+	widths := listColumnWidths(list, heading, body, room)
+	stops := columnStops(widths, room)
+	heads := make([][]string, len(list.Columns))
 	lines := 1
-	for k, c := range s.List.Columns {
+	for k, c := range list.Columns {
 		heads[k] = editorTextLines(heading, c.Head, max(1, stops[k+1]-stops[k]-listColumnGap))
 		lines = max(lines, len(heads[k]))
 	}
@@ -856,7 +875,39 @@ func rowHasControl(row popupRow) bool {
 // and the tab's side padding.
 func tabCaptionWidth(body *text.Font, caption string) int { return body.Advance(caption) + 16 }
 
-// popupFlowOf is popup s's flow at outer width w. Every popup's button row
+// popupFlowOf is popup s's flow at outer width w: popupFlowRows, and the list
+// box's place and heads when a row hosts it.
+func popupFlowOf(s uiWindow, title, body *text.Font, w, pitch int) popupFlow {
+	f := popupFlowRows(s, title, body, w, pitch)
+	if i := s.hostRow(); i >= 0 {
+		f.hostList(s, listHeadFont(title, body), body, w, i)
+	}
+	return f
+}
+
+// hostList sizes the list box that row i hosts: its column's width, the
+// widths and head lines of its columns and the row's height.
+func (f *popupFlow) hostList(s uiWindow, heading, body *text.Font, w, i int) {
+	contentRight := w - popupPad
+	if s.Card.Subject != nil && !f.cardTop {
+		contentRight -= cardAside(s) + popupPad
+	}
+	barShown := s.Body.MaxRows > 0 && popupBarCount(s) > s.Body.MaxRows
+	shareBar := 0
+	if barShown && !s.Body.ColumnBar {
+		shareBar = widgetSpriteSize + 2
+	}
+	if barShown && !(s.Body.ColumnBar && s.Body.Columns > 1) {
+		contentRight -= widgetSpriteSize + 2
+	}
+	column, _ := popupRowPosition(s, i)
+	left, right := popupColumnSpan(s, 0, contentRight, shareBar, barShown, column)
+	f.hostW = right - left - widgetSpriteSize
+	f.listColumns, f.listHeads, f.listHeadH = listHeadsIn(s.List, heading, body, f.hostW)
+	f.hostH = f.listHeadH + newListBox(image.Rect(0, 0, f.hostW, 0), max(1, s.List.Rows), body).Rect.Dy()
+}
+
+// popupFlowRows is popup s's flow at outer width w. Every popup's button row
 // takes as many lines as keep every button inside. With Fit set, and in
 // every popup of several columns for its rows:
 //   - the label column widens to the longest label, up to half the row, and
@@ -868,7 +919,7 @@ func tabCaptionWidth(body *text.Font, caption string) int { return body.Advance(
 //
 // The tabs of every popup take as many lines as keep every caption whole.
 // With Fit set the card stands above the rows when cardOnTop says so.
-func popupFlowOf(s uiWindow, title, body *text.Font, w, pitch int) popupFlow {
+func popupFlowRows(s uiWindow, title, body *text.Font, w, pitch int) popupFlow {
 	f := popupFlow{tabsPerLine: len(s.Tabs.Captions), rowExtra: make([]int, len(s.Body.Rows)), labelOver: make([]bool, len(s.Body.Rows))}
 	if len(s.Tabs.Captions) > 0 {
 		f.tabLines = 1
@@ -1039,6 +1090,9 @@ func (f popupFlow) rowHeight(row popupRow, i, pitch int) int {
 	if row.Kind == popupDirection {
 		h = 3 * pitch
 	}
+	if row.Hosts && f.hostH > 0 {
+		h = f.hostH
+	}
 	if i < len(f.rowExtra) {
 		h += f.rowExtra[i] * pitch
 	}
@@ -1150,6 +1204,55 @@ func popupRowsHeight(s uiWindow, flow popupFlow, pitch, shown int) int {
 	return slices.Max(heights)
 }
 
+// placeListHeads stands the head of each column of the list box width wide at
+// left, over a list whose heads' band starts at y.
+func (l *popupLayout) placeListHeads(flow popupFlow, left, y, width int) {
+	x := left + listTextX
+	stops := columnStops(flow.listColumns, width-2*listTextX)
+	for k := range flow.listHeads {
+		l.ListHeads = append(l.ListHeads, image.Rect(x+stops[k], y, x+stops[k+1]-listColumnGap/2, y+flow.listHeadH-popupPad))
+	}
+	l.ListHeadLines = flow.listHeads
+}
+
+// placeHostedList stands the list box, with its heads, in row rect, which
+// hostList sized.
+func (l *popupLayout) placeHostedList(flow popupFlow, rect image.Rectangle, rows int, body *text.Font) {
+	if len(flow.listHeads) > 0 {
+		l.placeListHeads(flow, rect.Min.X, rect.Min.Y, flow.hostW)
+	}
+	top := rect.Min.Y + flow.listHeadH
+	l.List = newListBox(image.Rect(rect.Min.X, top, rect.Min.X+flow.hostW, top), max(1, rows), body)
+	l.List.Columns = flow.listColumns
+	l.HasList, l.hosted = true, true
+}
+
+// popupColumnSpan is the left and right edge of a row of column in a popup
+// whose left edge is minX and whose rows end at contentRight; shareBar is the
+// width the rows' bar takes from the first column's share, barShown that the
+// bar stands.
+func popupColumnSpan(s uiWindow, minX, contentRight, shareBar int, barShown bool, column int) (left, right int) {
+	left, right = minX+popupPad, contentRight
+	if s.Body.Columns > 1 {
+		columnW := (contentRight - minX - popupPad) / s.Body.Columns
+		left, right = left+column*columnW, left+column*columnW+popupColumnWidth(s, contentRight-left)
+		if first := s.Body.FirstColumn; first > 0 && s.Body.Columns == 2 {
+			share := firstShare(s, contentRight-minX-popupPad, shareBar)
+			left, right = minX+popupPad+column*share, minX+popupPad+share-popupPad
+			if column == 1 {
+				right = contentRight
+			}
+		}
+		if barShown && s.Body.ColumnBar && column == 0 {
+			right -= widgetSpriteSize + 2
+		}
+	}
+	if s.Body.Columns <= 1 {
+		right = left + popupColumnWidth(s, right-left)
+	}
+	return left, right
+}
+
 // firstShare is the width of the first of two columns whose room is inner
 // wide: FirstColumn percent of it, or, beside a canvas with an Aside, all
 // but that width of the room the rows' bar of width bar has not taken, so
@@ -1221,7 +1324,7 @@ func popupFit(s uiWindow, body *text.Font, flow popupFlow, pitch, titleH, h int)
 		fixed += bandLines(s) * pitch
 	}
 	lp, listBase := 0, 0
-	if s.List.Picker != nil {
+	if s.listBelow() {
 		listBase = newListBox(image.Rect(0, 0, 10, 0), 0, body).Rect.Dy()
 		lp = newListBox(image.Rect(0, 0, 10, 0), 1, body).Rect.Dy() - listBase
 		fixed += listBase + popupPad + flow.listHeadH
@@ -1242,10 +1345,10 @@ func popupFit(s uiWindow, body *text.Font, flow popupFlow, pitch, titleH, h int)
 	if s.Place.Short {
 		listLeast = 1
 	}
-	if s.List.Picker != nil {
+	if s.listBelow() {
 		least += listLeast * lp
 	}
-	if flexRows && s.List.Picker == nil {
+	if flexRows && !s.listBelow() {
 		for i := top; i < len(s.Body.Rows) && i < top+minRows; i++ {
 			least += rowH(i)
 		}
@@ -1254,7 +1357,7 @@ func popupFit(s uiWindow, body *text.Font, flow popupFlow, pitch, titleH, h int)
 	h = max(h, minH)
 	avail := h - fixed
 	switch {
-	case s.List.Picker != nil:
+	case s.listBelow():
 		listRows = max(listLeast, avail/lp)
 		if s.List.Most > 0 {
 			listRows = min(listRows, s.List.Most)
@@ -1357,7 +1460,7 @@ func giveWay(s uiWindow, l popupLayout, room int, title, body *text.Font) (uiWin
 	if s.Place.Short {
 		least = 1
 	}
-	if s.List.Picker != nil && s.List.Rows > least {
+	if s.listBelow() && s.List.Rows > least {
 		step := max(1, newListBox(image.Rect(0, 0, 10, 0), 1, body).Rect.Dy()-newListBox(image.Rect(0, 0, 10, 0), 0, body).Rect.Dy())
 		s.List.Rows = max(least, s.List.Rows-(l.Rect.Dy()-room+step-1)/step)
 		if l = placeWindow(s, title, body); l.Rect.Dy() <= room {
@@ -1453,7 +1556,7 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 			sizedH = min(sizedH, max(minH, s.Place.Bounds.Dy()))
 		}
 		lr, rf, extra, _ = popupFit(s, body, flow, pitch, titleH, sizedH)
-		if s.List.Picker != nil {
+		if s.listBelow() {
 			s.List.Rows = lr
 		}
 		if s.Body.MaxRows > 0 {
@@ -1503,7 +1606,7 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 	}
 	h := titleH + padY + flow.cardBand() + rowsH
 	var list listBox
-	if s.List.Picker != nil {
+	if s.listBelow() {
 		list = newListBox(image.Rect(0, 0, w-2*popupPad-widgetSpriteSize, 0), max(1, s.List.Rows), body)
 		h += list.Rect.Dy() + popupPad + flow.listHeadH
 	}
@@ -1612,27 +1715,15 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 		if row.placed() {
 			continue
 		}
-		left, right := r.Min.X+popupPad, contentRight
+		column, number := 0, 0
 		if s.Body.Columns > 1 {
-			column, line := popupRowPosition(s, index)
-			columnW := (contentRight - r.Min.X - popupPad) / s.Body.Columns
-			left, right = left+column*columnW, left+column*columnW+popupColumnWidth(s, contentRight-left)
-			if first := s.Body.FirstColumn; first > 0 && s.Body.Columns == 2 {
-				share := firstShare(s, contentRight-r.Min.X-popupPad, shareBar)
-				left, right = r.Min.X+popupPad+column*share, r.Min.X+popupPad+share-popupPad
-				if column == 1 {
-					right = contentRight
-				}
-			}
-			if barShown && s.Body.ColumnBar && column == 0 {
-				right -= widgetSpriteSize + 2
-			}
-			at, _ := popupLineAt(s, column, line, 1<<30)
+			column, number = popupRowPosition(s, index)
+		}
+		left, right := popupColumnSpan(s, r.Min.X, contentRight, shareBar, barShown, column)
+		if s.Body.Columns > 1 {
+			at, _ := popupLineAt(s, column, number, 1<<30)
 			y = contentY + at*pitch + columnExtra[column]
 			columnExtra[column] += flow.rowHeight(row, index, pitch) - pitch
-		}
-		if s.Body.Columns <= 1 {
-			right = left + popupColumnWidth(s, right-left)
 		}
 		rowH := flow.rowHeight(row, index, pitch)
 		extra, over := flow.rowExtra[index], flow.labelOver[index]
@@ -1680,6 +1771,10 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 				// A card with no drop-down: its number's line runs across.
 				rr.Label, rr.Control = line, image.Rectangle{}
 			}
+		}
+		if row.Hosts && s.hostRow() == index {
+			rr.Label, rr.Control = image.Rectangle{}, image.Rectangle{}
+			l.placeHostedList(flow, rr.Rect, s.List.Rows, body)
 		}
 		if row.Swatch != nil {
 			top := y + (pitch-legendSwatch)/2
@@ -1871,14 +1966,9 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 	} else if c != nil {
 		y = l.placeCanvas(c, r, y, legend)
 	}
-	if s.List.Picker != nil {
+	if s.listBelow() {
 		if len(flow.listHeads) > 0 {
-			x := r.Min.X + popupPad + listTextX
-			stops := columnStops(flow.listColumns, r.Dx()-2*popupPad-widgetSpriteSize-s.List.Aside-2*listTextX)
-			for k := range flow.listHeads {
-				l.ListHeads = append(l.ListHeads, image.Rect(x+stops[k], y, x+stops[k+1]-listColumnGap/2, y+flow.listHeadH-popupPad))
-			}
-			l.ListHeadLines = flow.listHeads
+			l.placeListHeads(flow, r.Min.X+popupPad, y, r.Dx()-2*popupPad-widgetSpriteSize-s.List.Aside)
 			y += flow.listHeadH
 		}
 		l.List = newListBox(image.Rect(r.Min.X+popupPad, y, r.Max.X-popupPad-widgetSpriteSize-s.List.Aside, y), max(1, s.List.Rows), body)
@@ -2187,6 +2277,14 @@ func (l popupLayout) hit(p image.Point) (popupPart, int) {
 	}
 	if row, _, ok := l.rowButtonAt(p); ok {
 		return popupRowButton, row
+	}
+	if l.hosted {
+		if p.In(l.List.Bar()) {
+			return popupListBar, 0
+		}
+		if row, ok := l.List.RowAt(p); ok {
+			return popupListRow, row
+		}
 	}
 	// The row drawn last stands on top, as a row placed on a held card.
 	for _, r := range slices.Backward(l.Rows) {
@@ -2518,19 +2616,8 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 			for i, line := range rr.LabelLines {
 				bodyText(label.Add(image.Pt(0, i*l.Pitch)), line, value)
 			}
-		} else if len(row.Cells) > 0 {
-			// A table row: each cell starts at its column's x, the same for
-			// every row, since the width is the row's less the button column.
-			cellInk := ink.Label
-			if row.HeadCells {
-				cellInk = ink.Title
-			}
-			tableW, at := rr.Rect.Dx()-popupButtonW-12, 0
-			for k, cell := range row.Cells {
-				w := tableW * row.CellShares[min(k, len(row.CellShares)-1)] / 100
-				bodyText(image.Rect(rr.Rect.Min.X+at, label.Min.Y, rr.Rect.Min.X+at+w, label.Max.Y), editorClip(body, cell, w-8), cellInk)
-				at += w
-			}
+		} else if row.Hosts {
+			// The list box stands here and is drawn with the list.
 		} else if s.Place.StripHeight > 0 {
 			bodyText(label, statusRowText(body, row.Label, label), ink.Label)
 		} else {
@@ -2751,6 +2838,14 @@ func popupTipAt(bounds image.Rectangle, title, body *text.Font, spec popupSpec, 
 	}
 	if p.In(l.TitleHelp) {
 		return helpTip(bounds, body, l.TitleHelp, s.Title.Help), true
+	}
+	if l.hosted {
+		// The list stands in a row, which answers for the cells it holds.
+		box := l.List
+		box.HeadingFace = title
+		if tip, ok := listCellTip(bounds, body, s.List, box, p); ok {
+			return tip, true
+		}
 	}
 	// The row drawn last stands on top: a row placed on a held card answers
 	// over the place that holds the card.

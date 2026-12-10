@@ -4264,9 +4264,9 @@ func paletteRGBA(img *image.Paletted, x, y int) color.RGBA {
 // choice is testable without an engine context.
 func (v *Viewer) resolveCell(word uint16, col, row int) terrain.TileRef {
 	if v.animate && v.fogAt(col, row) == FogVisible {
-		return terrain.ResolveAnimated(word, col, row, v.anim.Count())
+		return terrain.ResolveAnimatedWith(word, col, row, v.anim.Count(), v.grid.ModWater)
 	}
-	return terrain.Resolve(word)
+	return terrain.ResolveWith(word, v.grid.ModWater)
 }
 
 // placeholderImage lazily builds the solid fill used for absent slots.

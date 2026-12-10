@@ -604,48 +604,17 @@ func NewModFrontEnd(root string, files mod.FileData) (*FrontEnd, error) {
 	if err != nil {
 		return nil, err
 	}
-	table := defs.Table
-
-	screens := ScreensDescription(archives.Base.Profile)
-	assets, err := LoadMainMenuArt(archives.artSource(), archives.Base.Profile)
+	campaign, campaignErr := loadInstallCampaign(archives)
+	resources, err := newInstallResources(installInputs{Root: root, Share: share, Defs: defs, Sounds: soundBank,
+		Campaign: campaign, CampaignErr: campaignErr})
 	if err != nil {
 		return nil, err
 	}
 
-	if share.staticsErr != nil {
-		return nil, share.staticsErr
-	}
-	statics := cloneCandidateStatics(share.statics)
-
-	if share.unitsErr != nil {
-		return nil, share.unitsErr
-	}
-	units := cloneCandidateUnits(share.units)
-
-	openingParty := MissionParty(defs.StartWeapon, defs.Bodies, table)
-	LoadHeroBody(archives.Containers, units, openingParty[0].BodyDir, data.HeroBody(openingParty[0].Body))
-
-	// AN UNREADABLE STRUCTURE REGISTRY FAILS STARTUP, for the reason an
-	// unreadable object or unit registry does: a registry that will not read is
-	// an install missing a piece the game needs, and the check exists to say so
-	// before a window opens rather than after. Every class it cannot draw is a
-	// skip the census counts, so only the registry itself is fatal.
-	if share.structuresErr != nil {
-		return nil, share.structuresErr
-	}
-	structures := cloneCandidateStructures(share.structures)
-
-	// THE SOUND SUBSYSTEM, resolved here exactly once and apart from the four
-	// required archives above: the archive and its slot table, the per-class
-	// sound array and attack delay off the graphics archive already open, and
-	// the device itself, opened at this PROCESS'S OWN soundOptions —
-	// cmd/againrom's SetSoundOptions call, when there is one, has already run
-	// by the time this line does (main.go's own ordering, mirroring
-	// SetPartySkill's).
-	if files.Empty() {
-		soundBank = OpenSounds(root)
-	}
-	soundClasses := share.unitSounds
+	// THE SOUND DEVICES are opened here exactly once, at this PROCESS'S OWN
+	// soundOptions — cmd/againrom's SetSoundOptions call, when there is one, has
+	// already run by the time this line does (main.go's own ordering, mirroring
+	// SetPartySkill's). The archives they play from are in the resources above.
 	audioSettings := audio.Settings{
 		Master: soundOptions.Volume,
 		Muted:  !soundOptions.Enabled,
@@ -654,17 +623,57 @@ func NewModFrontEnd(root string, files mod.FileData) (*FrontEnd, error) {
 		soundChannelVolumes.Settings(audio.SpeechChannel, audioSettings))
 	processAudio := sharedAudio.NewScope()
 	soundPlayer, speechPlayer := processAudio.Player(audio.EffectsChannel), processAudio.Player(audio.SpeechChannel)
-	musicBank := OpenMusicFor(root, GameMusic(archives.Base.Profile))
 	musicPlayer, _ := ui.OpenMusic(soundChannelVolumes.Settings(audio.MusicChannel, audioSettings))
 	ambientPlayer := processAudio.Ambient()
 	cutsceneAudioPlayer, _ := ui.OpenCutsceneAudio(audioSettings)
 
-	// The campaign spine, off the same container filesystem and under the
-	// carried-error rule the font below states (campaign.go). It is read HERE
-	// and once, beside the definition table and the NPC table, rather than at
-	// the moment a mission ends — the tier that owns a running mission opens
-	// nothing, and a front end that went looking for an archive after a win
-	// would answer differently depending on when it was asked.
+	return &FrontEnd{
+		InstallResources: resources,
+		RuntimeServices: RuntimeServices{
+			Sound:               soundOptions,
+			SoundChannels:       soundChannelVolumes,
+			speech:              speechService{player: speechPlayer},
+			SoundPlayer:         soundPlayer,
+			MusicPlayer:         musicPlayer,
+			AmbientPlayer:       ambientPlayer,
+			Random:              random.NewService(random.Session{}),
+			CutsceneAudioPlayer: cutsceneAudioPlayer,
+		},
+		CampaignSession: CampaignSession{
+			fame: begunFame(),
+			// Built over the campaign just read, on the same statement, so there is no
+			// window in which a front end holds a campaign and no town for it. A zero
+			// campaign yields a town with no chapter, which is what an install
+			// declaring none has always meant one level up.
+			Town: NewTown(campaign),
+		},
+		Presentation: Presentation{
+			// The default lives here and nowhere else, so the command's flag has one
+			// value to override rather than a second copy to agree with.
+			Markers: Markers{Objects: true, Units: true, Statics: true},
+		},
+	}, nil
+}
+
+// installInputs is what one install's resources are built from: its root, the
+// share of decoded archives and registries, the definitions read under it, the
+// sound bank (nil opens the root's own), the font a caller already holds (nil
+// reads the archives' own) and the campaign read from it with the error that
+// came with it.
+type installInputs struct {
+	Root        string
+	Share       *installShare
+	Defs        *Definitions
+	Sounds      *SoundBank
+	Font        *text.Font
+	Campaign    Campaign
+	CampaignErr error
+}
+
+// loadInstallCampaign is the campaign the launch reads from archives: the
+// registry's spine with the edition's end stage, default transition rewards
+// and towns, and the error the town check carried.
+func loadInstallCampaign(archives *Archives) (Campaign, error) {
 	campaign, campaignErr := LoadCampaign(archives.Containers)
 	campaign.EndStage = archives.Base.Profile.Edition().CampaignEndStage
 	if campaignErr == nil {
@@ -672,12 +681,64 @@ func NewModFrontEnd(root string, files mod.FileData) (*FrontEnd, error) {
 		campaign.Towns = townBookOf(archives.Base.Profile)
 		campaignErr = campaign.checkTowns()
 	}
+	return campaign, campaignErr
+}
+
+// newInstallResources is the one builder of the install's resources, called by
+// the game's launch and by the editor's mod fork alike. It reads every picture,
+// font, sound bank and registry through in.Share's archives, so a fork passing
+// its own served archives gets the mods' files in every one of them. It builds
+// all it can: the resources and the first refusal of a part the game cannot
+// start without (the launch returns it, the fork keeps what it has).
+func newInstallResources(in installInputs) (InstallResources, error) {
+	root, share, defs := in.Root, in.Share, in.Defs
+	archives := share.archives
+	var first error
+	keep := func(err error) {
+		if first == nil {
+			first = err
+		}
+	}
+	soundBank := in.Sounds
+	if soundBank == nil {
+		soundBank = OpenSounds(root)
+	}
+	soundClasses := share.unitSounds
+	musicBank := OpenMusicFor(root, GameMusic(archives.Base.Profile))
+	campaign, campaignErr := in.Campaign, in.CampaignErr
+	table := defs.Table
+
+	screens := ScreensDescription(archives.Base.Profile)
+	assets, err := LoadMainMenuArt(archives.artSource(), archives.Base.Profile)
+	keep(err)
+
+	keep(share.staticsErr)
+	statics := cloneCandidateStatics(share.statics)
+
+	keep(share.unitsErr)
+	units := cloneCandidateUnits(share.units)
+
+	openingParty := MissionParty(defs.StartWeapon, defs.Bodies, table)
+	if units != nil {
+		LoadHeroBody(archives.Containers, units, openingParty[0].BodyDir, data.HeroBody(openingParty[0].Body))
+	}
+
+	// AN UNREADABLE STRUCTURE REGISTRY FAILS STARTUP, for the reason an
+	// unreadable object or unit registry does: a registry that will not read is
+	// an install missing a piece the game needs, and the check exists to say so
+	// before a window opens rather than after. Every class it cannot draw is a
+	// skip the census counts, so only the registry itself is fatal.
+	keep(share.structuresErr)
+	structures := cloneCandidateStructures(share.structures)
 
 	// Off the same container filesystem as everything above, and its error is
 	// CARRIED rather than returned. The two results are assigned together, so a
 	// caller cannot reach the font without the variable that says why there is
 	// none.
-	font, fontErr := LoadFont(archives.Containers, DefaultFont, FontShades)
+	font, fontErr := in.Font, error(nil)
+	if font == nil {
+		font, fontErr = LoadFont(archives.Containers, DefaultFont, FontShades)
+	}
 
 	// Character generation is now on every ordinary mission-entry route, so its
 	// fixed controls are part of a usable install rather than an optional map
@@ -689,11 +750,12 @@ func NewModFrontEnd(root string, files mod.FileData) (*FrontEnd, error) {
 	// payload is never read. The edition's generator description names it.
 	var chargenAssets *ChargenAssets
 	if !archives.Base.Profile.Limits.NoCharacterGeneration {
-		if chargenAssets, err = LoadChargenAssets(archives.artSource(), GeneratorDescription(archives.Base.Profile), archives.Game()); err != nil {
-			return nil, err
-		}
+		chargenAssets, err = LoadChargenAssets(archives.artSource(), GeneratorDescription(archives.Base.Profile), archives.Game())
+		keep(err)
 		// Tips that keep the install's font draw in the font loaded above.
-		if p := chargenAssets.Presentation; p.TipFont == nil && fontErr == nil {
+		if err != nil {
+			chargenAssets = nil
+		} else if p := chargenAssets.Presentation; p.TipFont == nil && fontErr == nil {
 			p.TipFont = font
 		}
 	}
@@ -738,7 +800,7 @@ func NewModFrontEnd(root string, files mod.FileData) (*FrontEnd, error) {
 	// rule, so this line either makes Russian text draw correctly or changes
 	// nothing at all. A nil font is left alone — there is nothing to set it on,
 	// and a selector without an atlas draws no more than an atlas without one.
-	if font != nil {
+	if font != nil && in.Font == nil {
 		font.Selector = LanguageSelector(archives.Containers)
 	}
 
@@ -747,111 +809,84 @@ func NewModFrontEnd(root string, files mod.FileData) (*FrontEnd, error) {
 	// beside its containers — but every row it lists is READ through the
 	// loose filesystem opened over that same root.
 	loose, err := DirMaps(root, archives.Loose)
-	if err != nil {
-		return nil, err
-	}
+	keep(err)
 
-	return &FrontEnd{
-		InstallResources: InstallResources{
-			Archives: archives,
-			Assets:   assets,
-			// The resolved word set. App hands it to the application, and the town
-			// screen reads its notice-button word directly, because that screen
-			// composes its own dialogue layout.
-			Words: words.Words(),
-			// Off the CONTAINER FILESYSTEM, like the menu and the two loaders above:
-			// terrain.TilePathPrefix and DirtPath carry graphics.res's identity
-			// segment now, so the tile strips are named by address and the render
-			// package says which container they come from. The graphics handle this
-			// line used to stand beside is gone with the teardown: nothing in this
-			// package holds a `*res.Archive` any more.
-			Tiles: terrain.LoadTileset(archives.Containers),
-			// The campaign's speaker table: the portrait half of the one NPC
-			// catalog the placement table was built from (0141), and the
-			// Humans rows where the game's files add them.
-			NPCFaces:   speakerFaces(table),
-			Statics:    statics,
-			Units:      units,
-			Structures: structures,
-			// THE SPELL ART, and its failure is NOT fatal. The three bundles above are
-			// the map's own furniture and a run without them is a run missing its
-			// ground; a projectile sheet is what a cast looks like, and the font's
-			// rule applies — a mission does not fail to open over a cosmetic asset.
-			// An install with no projectile registry draws no spell art and starts.
-			Projectiles: loadProjectilesOrNil(archives.Containers, data.SpellPresentationNamed(archives.Game().Edition().Spells).Game),
-			// Off the CONTAINER FILESYSTEM's enumeration, filtered to the scenario
-			// identity, rather than off a scan of the scenario handle: the campaign
-			// maps are addressed like every other entry in the set. Every container
-			// this front-end reads is now reached the one way, by an address carrying
-			// its identity.
-			//
-			// WithMissions is composed OVER the finished list, not folded into
-			// BuildMapList: the mission rows are a second question asked of the same
-			// answer, so this is the one place both questions are asked and
-			// BuildMapList itself stays a pure function of the two sources.
-			Maps:          WithMissions(BuildMapList(loose, ArchiveMaps(archives.Containers))),
-			Font:          resolved(font, fontErr),
-			ChargenAssets: chargenAssets,
-			TownSchoolArt: onFirstRead(share.townSchool),
-			TownTavernArt: onFirstRead(share.townTavern),
-			TownSquareArt: onFirstRead(share.townSquare),
-			Table:         table,
+	return InstallResources{
+		Archives: archives,
+		Assets:   assets,
+		// The resolved word set. App hands it to the application, and the town
+		// screen reads its notice-button word directly, because that screen
+		// composes its own dialogue layout.
+		Words: words.Words(),
+		// Off the CONTAINER FILESYSTEM, like the menu and the two loaders above:
+		// terrain.TilePathPrefix and DirtPath carry graphics.res's identity
+		// segment now, so the tile strips are named by address and the render
+		// package says which container they come from. The graphics handle this
+		// line used to stand beside is gone with the teardown: nothing in this
+		// package holds a `*res.Archive` any more.
+		Tiles: terrain.LoadTileset(archives.Containers),
+		// The campaign's speaker table: the portrait half of the one NPC
+		// catalog the placement table was built from (0141), and the
+		// Humans rows where the game's files add them.
+		NPCFaces:   speakerFaces(table),
+		Statics:    statics,
+		Units:      units,
+		Structures: structures,
+		// THE SPELL ART, and its failure is NOT fatal. The three bundles above are
+		// the map's own furniture and a run without them is a run missing its
+		// ground; a projectile sheet is what a cast looks like, and the font's
+		// rule applies — a mission does not fail to open over a cosmetic asset.
+		// An install with no projectile registry draws no spell art and starts.
+		Projectiles: loadProjectilesOrNil(archives.Containers, data.SpellPresentationNamed(archives.Game().Edition().Spells).Game),
+		// Off the CONTAINER FILESYSTEM's enumeration, filtered to the scenario
+		// identity, rather than off a scan of the scenario handle: the campaign
+		// maps are addressed like every other entry in the set. Every container
+		// this front-end reads is now reached the one way, by an address carrying
+		// its identity.
+		//
+		// WithMissions is composed OVER the finished list, not folded into
+		// BuildMapList: the mission rows are a second question asked of the same
+		// answer, so this is the one place both questions are asked and
+		// BuildMapList itself stays a pure function of the two sources.
+		Maps:          WithMissions(BuildMapList(loose, ArchiveMaps(archives.Containers))),
+		Font:          resolved(font, fontErr),
+		ChargenAssets: chargenAssets,
+		TownSchoolArt: onFirstRead(share.townSchool),
+		TownTavernArt: onFirstRead(share.townTavern),
+		TownSquareArt: onFirstRead(share.townSquare),
+		Table:         table,
 
-			AttackPointer: resolved(pointer, pointerErr),
+		AttackPointer: resolved(pointer, pointerErr),
 
-			CursorRegistry: resolved(cursorRegistry, cursorRegistryErr),
+		CursorRegistry: resolved(cursorRegistry, cursorRegistryErr),
 
-			BottomHUDArt:    resolved(bottomHUDArt, bottomHUDArtErr),
-			CommandPanelArt: resolved(commandPanelArt, commandPanelArtErr),
+		BottomHUDArt:    resolved(bottomHUDArt, bottomHUDArtErr),
+		CommandPanelArt: resolved(commandPanelArt, commandPanelArtErr),
 
-			SackFrames:     sackFrames,
-			SackBoundaries: LoadSackBoundaries(archives.Containers),
+		SackFrames:     sackFrames,
+		SackBoundaries: LoadSackBoundaries(archives.Containers),
 
-			StartWeapon: resolved(defs.StartWeapon, defs.StartWeaponErr),
-			Bodies:      defs.Bodies,
+		StartWeapon: resolved(defs.StartWeapon, defs.StartWeaponErr),
+		Bodies:      defs.Bodies,
 
-			SoundBank:    soundBank,
-			SpeechBank:   OpenSpeech(root),
-			SoundClasses: soundClasses,
-			MusicBank:    musicBank,
+		SoundBank:    soundBank,
+		SpeechBank:   OpenSpeech(root),
+		SoundClasses: soundClasses,
+		MusicBank:    musicBank,
 
-			// Off the SAME walk as Table itself — defs.Table.Humans is exactly
-			// what LoadDefinitions (table.go) already assembled the placement
-			// collections from, so this is a second field naming a value that
-			// exists rather than a second read of the file.
-			Humans: defs.Table.Humans,
+		// Off the SAME walk as Table itself — defs.Table.Humans is exactly
+		// what LoadDefinitions (table.go) already assembled the placement
+		// collections from, so this is a second field naming a value that
+		// exists rather than a second read of the file.
+		Humans: defs.Table.Humans,
 
-			// Read out of the container filesystem already open, beside the NPC
-			// table and on its reasoning (campaign.go). NOT FATAL and reported
-			// nowhere but the field: an install that will not yield a campaign
-			// still opens every mission it holds, and the only thing it cannot
-			// do is name what follows one.
-			Campaign: resolved(campaign, campaignErr),
-		},
-		RuntimeServices: RuntimeServices{
-			Sound:               soundOptions,
-			SoundChannels:       soundChannelVolumes,
-			speech:              speechService{player: speechPlayer},
-			SoundPlayer:         soundPlayer,
-			MusicPlayer:         musicPlayer,
-			AmbientPlayer:       ambientPlayer,
-			Random:              random.NewService(random.Session{}),
-			CutsceneAudioPlayer: cutsceneAudioPlayer,
-		},
-		CampaignSession: CampaignSession{
-			fame: begunFame(),
-			// Built over the campaign just read, on the same statement, so there is no
-			// window in which a front end holds a campaign and no town for it. A zero
-			// campaign yields a town with no chapter, which is what an install
-			// declaring none has always meant one level up.
-			Town: NewTown(campaign),
-		},
-		Presentation: Presentation{
-			// The default lives here and nowhere else, so the command's flag has one
-			// value to override rather than a second copy to agree with.
-			Markers: Markers{Objects: true, Units: true, Statics: true},
-		},
-	}, nil
+		// Read out of the container filesystem already open, beside the NPC
+		// table and on its reasoning (campaign.go). NOT FATAL and reported
+		// nowhere but the field: an install that will not yield a campaign
+		// still opens every mission it holds, and the only thing it cannot
+		// do is name what follows one.
+		Campaign: resolved(campaign, campaignErr),
+	}, first
 }
 
 // CheckLine is the one-line summary the headless mode prints: how many rows the
@@ -1261,7 +1296,7 @@ func (f *FrontEnd) loadMap(index int) (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.M
 	// startup, handed over per map, art on and no flag anywhere on the path. A
 	// front-end holding none — a hand-assembled one — passes nil and draws
 	// no building, which is the map screen this story inherits.
-	mv, err := LoadMapViewerFor(f.Archives.Game(), f.Tiles, data, e.Source, f.Markers,
+	mv, err := LoadMapViewerFor(f.Archives.Game(), f.Table, f.Tiles, data, e.Source, f.Markers,
 		StaticLayer{Set: f.Statics, Art: true, AnimGate: terrain.AnimGateAll},
 		StructureLayer{Set: f.Structures, Art: true})
 	if err != nil {

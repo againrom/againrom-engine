@@ -82,14 +82,19 @@ func (x *MapInspector) installPaths() []string {
 	return paths
 }
 
-// serveModFiles serves files on f's own file layer, a sound on a fork of the
-// install's sound archive, as the game's launch serves them.
-func (x *MapInspector) serveModFiles(f *FrontEnd, files mod.FileData) error {
-	var sounds *vfs.FS
+// forkedInstallSounds is a fork of the install's sound archive, nil with none.
+func (x *MapInspector) forkedInstallSounds() *vfs.FS {
 	if s := x.installSounds(); s != nil {
-		sounds = s.Fork()
+		return s.Fork()
 	}
-	return f.modFileLayer(files.Order, sounds).serveInstallFiles(f.Archives, files.Files)
+	return nil
+}
+
+// serveModFiles serves files on a's own file layer, a sound on sounds, as the
+// game's launch serves them; the archives that carry the layer are returned.
+func serveModFiles(a *Archives, files mod.FileData, sounds *vfs.FS) (*Archives, error) {
+	own := layeredArchives(a, files.Order, sounds)
+	return own, own.mods.serveInstallFiles(own, files.Files)
 }
 
 // heldInstallFiles is the files of files/ the project d holds, by
@@ -355,10 +360,11 @@ func (x *MapInspector) modFileOverrides(m *editorMod, view draftView) []string {
 	}
 	archives := *x.archives
 	archives.mods = nil
-	f := &FrontEnd{InstallResources: InstallResources{Archives: &archives}}
-	if err := x.serveModFiles(f, files); err != nil {
+	served, err := serveModFiles(&archives, files, x.forkedInstallSounds())
+	if err != nil {
 		return []string{err.Error()}
 	}
+	f := &FrontEnd{InstallResources: InstallResources{Archives: served}}
 	var out []string
 	for _, o := range f.ModFileOverrides() {
 		out = append(out, "override: "+o)

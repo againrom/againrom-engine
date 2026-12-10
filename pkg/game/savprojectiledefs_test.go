@@ -21,7 +21,7 @@ func projectileDefsFront(t *testing.T, modded bool) *FrontEnd {
 	t.Helper()
 	f := restoredFacingFront(t)
 	f.Archives.Base = base.Match{Profile: base.Profile{Game: base.GameROM1}}
-	f.Table.Edition = &base.Edition{Game: base.GameROM1, Spells: "rom1"}
+	f.Table.Edition = spellsEdition("rom1")
 	rows := dbCollection{{}}
 	for _, s := range rules.SpellProfile(rules.SpellGameFirst) {
 		rows = append(rows, dbEntry{name: strings.ReplaceAll(s.Name, "_", " "),

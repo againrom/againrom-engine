@@ -68,7 +68,7 @@ func (s *mapInspectionEdits) unitWorld(c *inspectionUnitViews) (*mapWorld, *alm.
 	if err != nil {
 		return nil, nil, err
 	}
-	v, err := ui.NewViewer("", terrain.Grid{Width: m.Width, Height: m.Height, Tiles: terrain.RenderTileWords(m.Tiles), Altitudes: m.Altitudes}, s.inspector.tiles)
+	v, err := ui.NewViewer("", terrain.Grid{Width: m.Width, Height: m.Height, Tiles: terrain.RenderTileWords(m.Tiles), Altitudes: m.Altitudes, ModWater: modWaterOf(s.inspector.table)}, s.inspector.tiles)
 	if err != nil {
 		return nil, nil, err
 	}

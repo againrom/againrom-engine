@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	"againrom/pkg/base"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/rules"
@@ -45,7 +44,7 @@ func TestSpellSwitchBookRowsOnBothGames(t *testing.T) {
 		sim.LearnBookSpell(&e, id, table)
 	}
 	for _, spells := range []string{"rom1", "rom2"} {
-		tab := &mapload.Table{Edition: &base.Edition{Spells: spells}}
+		tab := &mapload.Table{Edition: spellsEdition(spells)}
 		ground := spellBookRows(tab)
 		if rows := spellBookOrder(tab, ground); !slices.Equal(rows, ground) {
 			t.Fatalf("%s: without a mod the book leaves the game's own rows", spells)

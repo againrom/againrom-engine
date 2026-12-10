@@ -5,6 +5,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/vfs"
 	"errors"
 	"fmt"
 	"slices"
@@ -78,22 +79,30 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 	archives.Containers, archives.mods = archives.Containers.Fork(), nil
 	archives.mapChecks = kept.within(modMapContext{base: base.table, source: x.archives, language: archives.Base.Profile.Language,
 		files: result.Files.Files, towns: result.Towns})
-	f := &FrontEnd{InstallResources: InstallResources{Table: &table, Archives: &archives, Campaign: resolved(c, nil), Humans: table.Humans,
-		Units: cloneCandidateUnits(x.units)}}
-	if x.font != nil {
-		f.Font = resolved(x.font, nil)
+	served, defs := &archives, &Definitions{Table: &table}
+	var sounds *SoundBank
+	if soundFiles := x.forkedInstallSounds(); soundFiles != nil {
+		sounds, _ = soundBankOver(soundFiles)
 	}
 	if !result.Files.Empty() {
-		if err := x.serveModFiles(f, result.Files); err != nil {
+		var soundFiles *vfs.FS
+		if sounds != nil {
+			soundFiles = sounds.src
+		}
+		if served, err = serveModFiles(served, result.Files, soundFiles); err != nil {
 			return nil, ModDataReport{}, err
 		}
-		defs, err := LoadDefinitionsOf(f.Archives.Containers, f.Archives.Base.Profile)
-		if err != nil {
+		if defs, err = LoadDefinitionsOf(served.Containers, served.Base.Profile); err != nil {
 			return nil, ModDataReport{}, err
 		}
-		f.Table, f.Humans = defs.Table, defs.Table.Humans
 	}
-	f.Bodies, _ = ReadBodyList(f.Archives.Containers)
+	defs.Bodies, _ = ReadBodyList(served.Containers)
+	share := readInstallShare(served)
+	// The editor's own unit bundle and font stand in the fork, as it opened them.
+	share.units, share.unitsErr = x.units, nil
+	resources, _ := newInstallResources(installInputs{Root: served.Root, Share: share, Defs: defs, Sounds: sounds, Font: x.font,
+		Campaign: c})
+	f := &FrontEnd{InstallResources: resources}
 	if err := f.SetMods(result.Rules, result.Set, false); err != nil {
 		return nil, ModDataReport{}, err
 	}
@@ -107,7 +116,7 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 // contextError is err in the window's words where the install lacks what the
 // mods' bodies are checked against, else err's own text.
 func (x *MapInspector) contextError(err error) string {
-	if errors.Is(err, errModBodiesInstall) {
+	if errors.Is(err, errModFrontEnd) {
 		return x.word("editor.mod.err.bodyinstall")
 	}
 	return err.Error()

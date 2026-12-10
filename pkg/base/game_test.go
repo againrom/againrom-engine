@@ -3,6 +3,8 @@ package base
 import (
 	"strings"
 	"testing"
+
+	"againrom/pkg/rowtable"
 )
 
 func TestRootGameComesFromItsFiles(t *testing.T) {
@@ -163,6 +165,17 @@ func TestAThirdGameIsOneMoreRow(t *testing.T) {
 		ModFamily:    []string{"rom3"},
 	}
 	games = append(append([]GameRow(nil), kept...), third)
+
+	// A name no table row carries is refused where the table is checked; a
+	// row for it makes the third game one more row of each table.
+	rowtable.New("files", "Files", rowtable.Row[int]{Name: "rom1"}, rowtable.Row[int]{Name: "rom2"}, rowtable.Row[int]{Name: "rom3"})
+	if err := CheckEditions(); err != nil {
+		t.Fatalf("a third game with its row: %v", err)
+	}
+	rowtable.New("files", "Files", rowtable.Row[int]{Name: "rom1"}, rowtable.Row[int]{Name: "rom2"})
+	if err := CheckEditions(); err == nil || !strings.Contains(err.Error(), `"rom3"`) {
+		t.Fatalf("a third game naming a files row a table lacks: %v", err)
+	}
 
 	for _, c := range []struct {
 		extra []string

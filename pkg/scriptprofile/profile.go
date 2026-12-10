@@ -10,8 +10,11 @@
 package scriptprofile
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
+
+	"againrom/pkg/rowtable"
 )
 
 // The original script machine's numbers.
@@ -232,18 +235,20 @@ func (p Profile) onExtendedMachine() Profile {
 	return p
 }
 
-// opsProfiles are the profiles by operation vocabulary: one row per game's
-// vocabulary, in Ops order.
-var opsProfiles = [...]*Profile{OpsFirst: &First, OpsSecond: &Second}
+// opsProfiles are the profiles by the name an edition's Script field gives:
+// one row per game's vocabulary, in Ops order.
+var opsProfiles = rowtable.New("script profile", "Script",
+	rowtable.Row[*Profile]{Name: "rom1", Value: &First}, rowtable.Row[*Profile]{Name: "rom2", Value: &Second})
 
 // For is the one script profile selector: the profile of operation
-// vocabulary ops, the first row's for a vocabulary without one, on the
-// extended machine when the map carries the Againrom script record.
+// vocabulary ops, on the extended machine when the map carries the Againrom
+// script record. A vocabulary without a row panics.
 func For(ops Ops, extended bool) Profile {
-	p := *opsProfiles[0]
-	if int(ops) < len(opsProfiles) {
-		p = *opsProfiles[ops]
+	rows := opsProfiles.Rows()
+	if int(ops) >= len(rows) {
+		panic(fmt.Sprintf("scriptprofile: operation vocabulary %d has no row", ops))
 	}
+	p := *rows[ops].Value
 	if extended {
 		return p.onExtendedMachine()
 	}

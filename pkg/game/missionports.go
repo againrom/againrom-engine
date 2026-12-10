@@ -37,7 +37,7 @@ func (s installMission) decodeMission(addr string, loose bool) (*MapView, error)
 	}
 	// The mission viewer receives every cycle-capable object. Its live fog
 	// gate decides which of them moves on each rendered frame.
-	mv, err := LoadMapViewerFor(s.in.Archives.Game(), s.in.Tiles, mapBytes, addr, s.markers,
+	mv, err := LoadMapViewerFor(s.in.Archives.Game(), s.in.Table, s.in.Tiles, mapBytes, addr, s.markers,
 		StaticLayer{Set: s.in.Statics, Art: true, AnimGate: terrain.AnimGateAll},
 		StructureLayer{Set: s.in.Structures, Art: true})
 	if err != nil {

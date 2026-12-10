@@ -122,7 +122,7 @@ func (v *Viewer) SetScorchedCells(cells []uint16) {
 func (v *Viewer) ScorchedScenery() (ground, objects int) {
 	for _, key := range v.scorchedCells {
 		x, y := int(key&255), int(key>>8)
-		if x < v.grid.Width && y < v.grid.Height && terrain.IsImpassable(v.tileWord(x, y)) && !terrain.Resolve(v.tileWord(x, y)).Water {
+		if x < v.grid.Width && y < v.grid.Height && terrain.IsImpassable(v.tileWord(x, y)) && !terrain.ResolveWith(v.tileWord(x, y), v.grid.ModWater).Water {
 			ground++
 		}
 	}

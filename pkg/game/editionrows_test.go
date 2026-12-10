@@ -52,8 +52,24 @@ func TestEditionNamesItsDeepRows(t *testing.T) {
 			t.Errorf("%s: dialect %d runs operations %d of another dialect", g, editionDialect(e), ops)
 		}
 	}
-	if got := of(base.Edition{Files: "rom9", Save: "rom9", Script: "rom9", MapFormat: "rom9", Spells: "rom9"}); !same(got, first) {
-		t.Errorf("an edition naming no row reads %+v, want the first game's", got)
+	for name, lookup := range map[string]func(base.Edition){
+		"files":  func(e base.Edition) { editionFiles(e) },
+		"forms":  func(e base.Edition) { editionSavedForms(e) },
+		"script": func(e base.Edition) { editionDialect(e) },
+		"format": func(e base.Edition) { alm.FormatNamed(e.MapFormat) },
+		"spells": func(e base.Edition) { data.SpellPresentationNamed(e.Spells) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("an edition naming no %s row was answered", name)
+				}
+			}()
+			lookup(base.Edition{Files: "rom9", Save: "rom9", Script: "rom9", MapFormat: "rom9", Spells: "rom9"})
+		}()
+	}
+	if err := base.CheckEditions(); err != nil {
+		t.Errorf("the games' editions: %v", err)
 	}
 	if tableFiles(nil) != &firstGameFiles || tableDialect(nil) != sim.ScriptROM1 {
 		t.Error("no table is not the first game's")

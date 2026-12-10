@@ -188,13 +188,23 @@ type MapView struct {
 // this story, so a caller with no bundle says so in the call.
 func LoadMapViewer(tiles *terrain.Tileset, data []byte, fallbackTitle string, markers Markers, layer StaticLayer,
 	structures StructureLayer) (*MapView, error) {
-	return LoadMapViewerFor("", tiles, data, fallbackTitle, markers, layer, structures)
+	return LoadMapViewerFor("", nil, tiles, data, fallbackTitle, markers, layer, structures)
+}
+
+// modWaterOf is the grid's mod water test: the table's own water test, nil
+// where t adds no mod terrain.
+func modWaterOf(t *mapload.Table) func(uint16) bool {
+	if t.ModTerrain() == nil {
+		return nil
+	}
+	return t.IsWater
 }
 
 // mapGrid is the one terrain grid of a decoded map, with block as the
 // passability plane (nil where the view shows border cells).
-func mapGrid(m *alm.Map, block []uint8) terrain.Grid {
+func mapGrid(m *alm.Map, block []uint8, t *mapload.Table) terrain.Grid {
 	return terrain.Grid{
+		ModWater:   modWaterOf(t),
 		Width:      m.Width,
 		Height:     m.Height,
 		Tiles:      terrain.RenderTileWords(m.Tiles),
@@ -210,7 +220,7 @@ func MapOpener(g base.Game) func([]byte) (*alm.Map, error) { return filesOf(g).o
 
 // LoadMapViewerFor is LoadMapViewer reading the map the way game g's files are
 // laid out; the empty game is the first.
-func LoadMapViewerFor(g base.Game, tiles *terrain.Tileset, data []byte, fallbackTitle string, markers Markers, layer StaticLayer,
+func LoadMapViewerFor(g base.Game, table *mapload.Table, tiles *terrain.Tileset, data []byte, fallbackTitle string, markers Markers, layer StaticLayer,
 	structures StructureLayer) (*MapView, error) {
 	m, err := MapOpener(g)(data)
 	if err != nil {
@@ -254,7 +264,7 @@ func LoadMapViewerFor(g base.Game, tiles *terrain.Tileset, data []byte, fallback
 	// an empty list for a nil bundle whatever the records hold. Gating them on
 	// the bundle would make the map layers a viewer sees depend on what the
 	// caller loaded rather than on what the map contains.
-	viewer, err := ui.NewViewerWithStatics(title, mapGrid(m, mapload.Passability(m)), tiles.Admit(m.Meta.Bitmask), layer.Set, layer.Art, markers.Statics, layer.AnimGate, structures.Set, structures.Art)
+	viewer, err := ui.NewViewerWithStatics(title, mapGrid(m, mapload.Passability(m), table), tiles.Admit(m.Meta.Bitmask), layer.Set, layer.Art, markers.Statics, layer.AnimGate, structures.Set, structures.Art)
 	if err != nil {
 		return nil, err
 	}

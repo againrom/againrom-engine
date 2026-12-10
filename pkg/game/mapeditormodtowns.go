@@ -353,20 +353,20 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 		}
 		return out
 	}
-	// offerLine is offer r's row of its town's table, with the button that
-	// opens its view; an offer the mod switched off has the switch on alone.
-	offerLine := func(r town.OfferRow, isOff bool) []ui.InspectionField {
+	// offerLine is offer r's row of its town's table; a press on it opens
+	// the offer's view.
+	offerLine := func(r town.OfferRow, isOff bool) ui.InspectionTableRow {
+		return ui.InspectionTableRow{Cells: s.offerCells(book, d, r, isOff), Key: ui.ModDetailKey + townsOfferName(book.offerTable().Key(r))}
+	}
+	// offOfferView is the view of an offer the mod switched off: the switch
+	// on alone.
+	offOfferView := func(r town.OfferRow) []ui.InspectionField {
 		prefix := townsOfferName(book.offerTable().Key(r))
-		line := s.tableRow(prefix+"row", s.offerCells(book, d, r, isOff), tableShares(book), false)
-		open := ui.InspectionField{Key: ui.ModDetailKey + prefix, Of: prefix + "row", Label: x.word("editor.towns.offer.open"), Meaning: x.word("editor.towns.offer.open.hint"), Action: true}
-		if !isOff {
-			return []ui.InspectionField{line, open}
-		}
 		view := append([]ui.InspectionField{{Key: ui.ModDetailKey, Label: x.word("editor.towns.back"), Action: true, Column: 1}, s.headingLine(prefix+"title", s.offerTitle(book, r))}, s.offerOffFields(r)...)
 		for i := range view {
 			view[i].Detail = prefix
 		}
-		return append([]ui.InspectionField{line, open}, view...)
+		return view
 	}
 	opens := []ui.InspectionChoice{x.wordChoice(0, "editor.towns.opens.start")}
 	for _, n := range allMissions {
@@ -383,15 +383,23 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 				rows = append(rows, r)
 			}
 		}
-		if len(rows) > 0 || slices.ContainsFunc(off, func(r town.OfferRow) bool { return r.Town == id }) {
-			out = append(out, s.tableHead("town."+strconv.Itoa(id)+".talkshead", book))
-		}
-		for _, r := range rows {
-			out = append(out, offerLine(r, false)...)
-		}
+		var offs []town.OfferRow
 		for _, r := range off {
 			if r.Town == id {
-				out = append(out, offerLine(r, true)...)
+				offs = append(offs, r)
+			}
+		}
+		if len(rows)+len(offs) > 0 {
+			var lines []ui.InspectionTableRow
+			for _, r := range rows {
+				lines = append(lines, offerLine(r, false))
+			}
+			for _, r := range offs {
+				lines = append(lines, offerLine(r, true))
+			}
+			out = append(out, s.talksTable("town."+strconv.Itoa(id)+".talkstable", book, lines))
+			for _, r := range offs {
+				out = append(out, offOfferView(r)...)
 			}
 		}
 		out = append(out, ui.InspectionField{Key: "town." + strconv.Itoa(id) + ".addoffer", Label: x.word("editor.towns.offer.add"), Meaning: x.word("editor.towns.offer.add.hint"), Action: true, Inline: true, Column: 1})
@@ -434,21 +442,20 @@ func tableShares(book *townBook) []int {
 	return []int{7, 25, 40, 28}
 }
 
-// tableHead is the head of a town's talks table.
-func (s *mapInspectionEdits) tableHead(key string, book *townBook) ui.InspectionField {
+// talksTable is a town's talks table as one read-only field: the heads and
+// shares of its columns and its rows. Its lines read as one row each, for a
+// host that shows no table.
+func (s *mapInspectionEdits) talksTable(key string, book *townBook, rows []ui.InspectionTableRow) ui.InspectionField {
 	x := s.inspector
-	cells := []string{x.word("editor.towns.head.chapter"), x.word("editor.towns.head.character"), x.word("editor.towns.head.gives"), x.word("editor.towns.head.sounds")}
+	heads := []string{x.word("editor.towns.head.chapter"), x.word("editor.towns.head.character"), x.word("editor.towns.head.gives"), x.word("editor.towns.head.sounds")}
 	if book.offerTable() == town.InnTable {
-		cells = []string{x.word("editor.towns.head.character"), x.word("editor.towns.head.topic")}
+		heads = []string{x.word("editor.towns.head.character"), x.word("editor.towns.head.topic")}
 	}
-	return s.tableRow(key, cells, tableShares(book), true)
-}
-
-// tableRow is a read-only row of cells at the shares.
-func (s *mapInspectionEdits) tableRow(key string, cells []string, shares []int, head bool) ui.InspectionField {
-	text := strings.Join(cells, ", ")
-	return ui.InspectionField{Key: key, ReadOnly: true, Text: true, TextValue: text, Lines: []ui.InspectionLine{{Text: s.inspector.inspectionUTF8(text)}},
-		Cells: cells, CellShares: shares, CellHead: head}
+	f := ui.InspectionField{Key: key, ReadOnly: true, Text: true, Table: &ui.InspectionTable{Heads: heads, Shares: tableShares(book), Rows: rows}}
+	for _, r := range rows {
+		f.Lines = append(f.Lines, ui.InspectionLine{Text: x.inspectionUTF8(strings.Join(r.Cells, ", "))})
+	}
+	return f
 }
 
 // offerCells are offer r as a row of its town's table: its chapter, its

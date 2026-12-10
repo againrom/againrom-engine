@@ -40,7 +40,7 @@ const starlarkModule = "go.starlark.net"
 var allow = map[string][]string{
 	"pkg/formats/res":    {"pkg/namefold"},
 	"pkg/formats/reg":    {"pkg/namefold"},
-	"pkg/formats/alm":    {"pkg/scriptprofile"},
+	"pkg/formats/alm":    {"pkg/scriptprofile", "pkg/rowtable"},
 	"pkg/formats/spr256": {"pkg/formats/pal"},
 	"pkg/formats/spr16":  {"pkg/formats/pal"},
 	// The byte-cursor leaf is the one bounded little-endian reader; the SAV
@@ -86,18 +86,21 @@ var allow = map[string][]string{
 	"pkg/vfs":        {"pkg/formats/res", "pkg/installpath", "pkg/namefold"},
 	// The data tier classifies a spell row's damage pair by asking the
 	// simulation's spell-arm table, the one owner of which arm heals or drains.
-	"pkg/data": {"pkg/vfs", "pkg/formats/reg", "pkg/rules", "pkg/namefold", "pkg/sim", "pkg/herokind"},
+	"pkg/data": {"pkg/vfs", "pkg/formats/reg", "pkg/rules", "pkg/namefold", "pkg/sim", "pkg/herokind", "pkg/rowtable"},
 	// The simulation's item effect is the shop stock generator's effect record,
 	// one type for the item and for the enchant that draws it.
-	"pkg/sim": {"pkg/rules", "pkg/random", "pkg/intmath", "pkg/herokind", "pkg/scriptprofile", "pkg/shopstock", "pkg/savedclass", "pkg/itemvalue"},
+	"pkg/sim": {"pkg/rules", "pkg/random", "pkg/intmath", "pkg/herokind", "pkg/scriptprofile", "pkg/shopstock", "pkg/savedclass", "pkg/itemvalue", "pkg/rowtable"},
 	// The chooser by the starting hero's class and sex is a leaf every tier
 	// that chooses a record by the hero can name.
 	"pkg/herokind": {},
 	// The one table of a map script's limits; the format, the simulation, the
 	// editor and its window size and check against it.
-	"pkg/scriptprofile": {},
-	"pkg/rules":         {},
-	"pkg/intmath":       {},
+	"pkg/scriptprofile": {"pkg/rowtable"},
+	// The named-row table an edition's string fields name rows of; the game
+	// table's check reads it. A stdlib-only leaf.
+	"pkg/rowtable": {},
+	"pkg/rules":    {},
+	"pkg/intmath":  {},
 	// The random service is a leaf: its generators and named streams import
 	// nothing of this tree, so every tier that draws can name it.
 	"pkg/random": {},
@@ -463,7 +466,7 @@ var allow = map[string][]string{
 	// The base profile leaf names the known game installs and detects one from
 	// a directory listing and the main archive's digest. It imports only the
 	// install name resolver; pkg/game and the commands read it.
-	"pkg/base": {"pkg/installpath"},
+	"pkg/base": {"pkg/installpath", "pkg/rowtable"},
 	// The install name resolver maps a name under an install root onto the
 	// file on disk whatever the case of its name. It imports nothing of this
 	// tree; every reader of an install file builds its path through it.

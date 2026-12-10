@@ -53,11 +53,16 @@ type objectEdit struct {
 	focus   int
 	open    int
 	choice  *Picker
-	choices choiceList
-	search  string
-	note    string
-	first   int // the spec row of the first field
-	cell    int // the spec row of the cell, -1 when it is not movable
+	// table is the list a page's table field stands in, kept while its rows
+	// are the same so its scroll holds; tableKeys are the keys of the
+	// actions its rows run.
+	table     *Picker
+	tableKeys []string
+	choices   choiceList
+	search    string
+	note      string
+	first     int // the spec row of the first field
+	cell      int // the spec row of the cell, -1 when it is not movable
 	// rowField maps a spec row to the field it edits; rowField2 maps a
 	// paired row to its second field; rowActs are the actions of a script
 	// popup row's buttons.
@@ -205,6 +210,38 @@ func (e *MapEditor) loadObject() {
 func (e *MapEditor) objectHasFields() bool {
 	e.loadObject()
 	return len(e.obj.fields) > 0
+}
+
+// modTableRows is the most rows a page's table shows before it scrolls.
+const modTableRows = 12
+
+// hostTable gives popup s a table's list box: its columns, with the heads and
+// shares the host names, and a row of cells per row of t. No row is selected;
+// a press on a row runs the action its key names.
+func (e *MapEditor) hostTable(s *popupSpec, t *InspectionTable) {
+	o := &e.obj
+	rows := make([]PickerRow, len(t.Rows))
+	o.tableKeys = o.tableKeys[:0]
+	for i, r := range t.Rows {
+		cells := make([]string, len(r.Cells))
+		for k, c := range r.Cells {
+			cells[k] = e.editorHostText(c)
+		}
+		rows[i].Text, rows[i].Choosable = strings.Join(cells, "\t"), true
+		o.tableKeys = append(o.tableKeys, r.Key)
+	}
+	if o.table == nil || !slices.EqualFunc(o.table.Rows(), rows, func(a, b PickerRow) bool { return a.Text == b.Text }) {
+		o.table = NewPicker(rows).SetWindow(min(len(rows), modTableRows))
+		o.table.sel = -1
+	}
+	s.List, s.ListRows = o.table, min(max(1, len(rows)), modTableRows)
+	for k, h := range t.Heads {
+		share := 1
+		if len(t.Shares) > 0 {
+			share = t.Shares[min(k, len(t.Shares)-1)]
+		}
+		s.ListColumns = append(s.ListColumns, listColumn{Head: e.editorHostText(h), Share: share})
+	}
 }
 
 // objectFieldRows adds the cell's pick row and a row per field to the object
@@ -368,12 +405,9 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			if e.modWindow && slices.ContainsFunc(o.fields, func(g InspectionField) bool { return g.Action && g.Of == f.Key }) {
 				lineWidth = max(textWidth, max(s.Width, e.modWindowSize().X)/max(1, s.Columns)-2*popupPad-popupButtonW-60)
 			}
-			if len(f.Cells) > 0 && len(f.CellShares) > 0 {
-				cells := make([]string, len(f.Cells))
-				for k, c := range f.Cells {
-					cells[k] = e.editorHostText(c)
-				}
-				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: strings.Join(cells, ", "), Cells: cells, CellShares: f.CellShares, HeadCells: f.CellHead}), append(*links, 0)
+			if f.Table != nil && s.List == nil {
+				e.hostTable(s, f.Table)
+				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Hosts: true}), append(*links, 0)
 				lines = nil
 			}
 			for _, line := range lines {

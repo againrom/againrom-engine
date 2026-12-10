@@ -48,6 +48,7 @@ modder or developer can notice gets no entry.
 - [BASE] Renumbering a mod global in the editor also moves the global conditions written in a row's when list and lists those rows as users, so the mod still passes the check.
 - [BASE] The mod window's Terrain page gives a mod water ground its shore and its joint with other water (water and water_strips), as the file and the game accept them.
 - [BASE] The forest brush plants no trees on a mod's water ground and plants on every mod land ground.
+- [BASE] Mod water now draws as water in the game and the editor instead of dirt, and the editor's mod check refuses the same mods the game refuses at launch.
 
 ### For developers
 

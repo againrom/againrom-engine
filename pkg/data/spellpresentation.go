@@ -1,6 +1,7 @@
 package data
 
 import (
+	"againrom/pkg/rowtable"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
@@ -221,34 +222,25 @@ func (s *SpellPresentation) BurstLightAt(frame int) (LightStep, bool) {
 }
 
 // spellPresentations are the sets by the name an edition's Spells field
-// gives; the first row answers an unknown game or name.
-var spellPresentations = []struct {
-	name string
-	set  *SpellPresentation
-}{
-	{"rom1", &firstSpellPresentation},
-	{"rom2", &secondSpellPresentation},
-}
+// gives; the first row answers an unknown spell game.
+var spellPresentations = rowtable.New("spell presentation", "Spells",
+	rowtable.Row[*SpellPresentation]{Name: "rom1", Value: &firstSpellPresentation},
+	rowtable.Row[*SpellPresentation]{Name: "rom2", Value: &secondSpellPresentation},
+)
 
 // SpellPresentationOf is the set of spell game game.
 func SpellPresentationOf(game rules.SpellGame) *SpellPresentation {
-	for _, r := range spellPresentations {
-		if r.set.Game == game {
-			return r.set
+	for _, r := range spellPresentations.Rows() {
+		if r.Value.Game == game {
+			return r.Value
 		}
 	}
-	return spellPresentations[0].set
+	return spellPresentations.Rows()[0].Value
 }
 
-// SpellPresentationNamed is the set an edition names.
-func SpellPresentationNamed(name string) *SpellPresentation {
-	for _, r := range spellPresentations {
-		if r.name == name {
-			return r.set
-		}
-	}
-	return spellPresentations[0].set
-}
+// SpellPresentationNamed is the set an edition names; a name without a row
+// panics.
+func SpellPresentationNamed(name string) *SpellPresentation { return spellPresentations.Of(name) }
 
 // FirstSpellPresentation is the first game's set.
 func FirstSpellPresentation() *SpellPresentation { return &firstSpellPresentation }

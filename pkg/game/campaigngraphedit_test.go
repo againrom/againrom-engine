@@ -21,7 +21,7 @@ const graphEditableRows = "# Kept comment\n[[mission]]\nkind = \"campaign\"\nkey
 func graphEditFixture(t *testing.T, entry string) (*testPlayFixture, *ui.MapEditor, *mapInspectionEdits, string) {
 	t.Helper()
 	f, e := graphFixtureIn(t, entry, nil, []string{"Ford", "Ambush", "Vault"})
-	f.x.table = companionTable(t)
+	f.x.table = speakerTable(t)
 	f.x.archives.Containers.Overlay(ScenarioRegistry, func() ([]byte, error) { return testPlayRegistry(), nil })
 	dir := writeEditorMod(t, t.TempDir(), graphEditableRows)
 	for _, file := range []string{"maps/first.alm", "maps/detour.alm", "maps/en/detour.alm", "maps/ru/detour.alm"} {

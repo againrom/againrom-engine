@@ -82,12 +82,19 @@ func splitTileWord(word uint16) (g, b, sub int) {
 // all 65536 words and never rejects, so an off-corpus word simply names a
 // slot the tileset may not hold, which the compositor turns into a reported
 // placeholder rather than an error.
-func Resolve(word uint16) TileRef {
+func Resolve(word uint16) TileRef { return ResolveWith(word, nil) }
+
+// ResolveWith is Resolve with the grid's mod water test: a word of a mod
+// group (13 and up) the test calls water is flagged Water and keeps its own
+// frames (slot g*4 + b), still. A nil test adds no mod water.
+func ResolveWith(word uint16, modWater func(uint16) bool) TileRef {
 	g, b, sub := splitTileWord(word)
 
 	water := IsWaterGroup(g)
 	if water {
 		g = waterGroupBase // phase 0 — animation disabled
+	} else if g >= alm.InstallTileGroups && modWater != nil && modWater(word) {
+		water = true
 	}
 	return TileRef{Slot: g*blendColumns + b, Sub: sub, Water: water}
 }

@@ -31,10 +31,10 @@ func (f *FrontEnd) SetModBodies(bodies mod.BodyData) error {
 	return err
 }
 
-// errModBodiesInstall is the refusal of mod bodies on a front end without the
-// weapon table, archives or unit bundle they are checked against; the editor
-// words it through its window words.
-var errModBodiesInstall = errors.New("the install has no weapon table, archives or unit bundle for the mods' bodies")
+// errModFrontEnd is the one refusal of a mod set on a front end without the
+// definition table, weapon table, archives or unit bundle the mods are applied
+// to and checked against; the editor words it through its window words.
+var errModFrontEnd = errors.New("the front end has no definition table, weapon table, archives or unit bundle to carry the mods")
 
 // setModBodies is SetModBodies answering the fields a later mod set over an
 // earlier one.
@@ -43,7 +43,7 @@ func (f *FrontEnd) setModBodies(bodies mod.BodyData) ([]mod.Override, error) {
 		return nil, nil
 	}
 	if f.Table == nil || f.Table.Weapons == nil || f.Archives == nil || f.Archives.Containers == nil || f.Units == nil {
-		return nil, errModBodiesInstall
+		return nil, errModFrontEnd
 	}
 	src := f.Archives.Containers
 	list, built, overrides, err := layerModBodies(src, f.Units, f.Table.Weapons, f.Bodies, bodies)

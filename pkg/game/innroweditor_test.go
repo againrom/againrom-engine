@@ -85,6 +85,7 @@ func innEditor(t *testing.T, dir string) *mapInspectionEdits {
 	x.archives.Containers.Overlay(secondTownText, func() ([]byte, error) {
 		return []byte("#npc2108talk31\r\n<part=1 npc=2108>\r\nOld words.\r\n#other\r\nKeep.\r\n"), nil
 	})
+	withSpeakerRecords(t, x, 2108, 4321)
 	x.Maps = []MapEntry{{Source: "30.alm", FromArchive: true}}
 	if err := x.SetMod(dir); err != nil {
 		t.Fatal(err)

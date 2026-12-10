@@ -230,7 +230,7 @@ func TestTheChosenSecondLivesAreData(t *testing.T) {
 }
 
 func TestAnEditionNamesItsSet(t *testing.T) {
-	for name, want := range map[string]rules.SpellGame{"rom1": rules.SpellGameFirst, "rom2": rules.SpellGameSecond, "": rules.SpellGameFirst} {
+	for name, want := range map[string]rules.SpellGame{"rom1": rules.SpellGameFirst, "rom2": rules.SpellGameSecond} {
 		if got := SpellPresentationNamed(name).Game; got != want {
 			t.Errorf("%q: %d, want %d", name, got, want)
 		}
