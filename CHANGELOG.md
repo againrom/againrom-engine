@@ -21,6 +21,7 @@ modder or developer can notice gets no entry.
 
 - [BASE] A save kept only as .savx opens LOAD on the main menu, and save numbers no longer repeat between .sav and .savx.
 - [BASE] Each companion's party walks to its mission on the world map along a road of its own colour; the main party's road is unchanged.
+- [BASE] A mage on automatic support heals the first wounded companion within Heal's reach and leaves a unit without Bless and Haste for 20 ticks after a Bless; a returning Outpost monster whose cell is taken waits for it instead of appearing on a distant free cell.
 
 ### For map makers and modders
 

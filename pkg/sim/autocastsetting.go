@@ -116,14 +116,17 @@ func (w *World) SetAutoCast(player uint32, s AutoCastSetting) bool {
 // autoCastTiers lists, per level bit, the first-game arms the level adds:
 // Heal and Shield (R2-ENGINE-346); Bless and Haste; the four protections and
 // Invisibility (R2-ENGINE-347). Second-game rows reach them through their arm.
+// blessPaused: the level skips a candidate a Bless was prepared at within
+// blessPauseTicks (R2-ENGINE-1200, R2-ENGINE-349).
 var autoCastTiers = [...]struct {
-	bit  AutoCastSetting
-	mana int32
-	arms []uint16
+	bit         AutoCastSetting
+	mana        int32
+	arms        []uint16
+	blessPaused bool
 }{
-	{0x08, 5, autoCastArmsAt(1)},
-	{0x10, 10, autoCastArmsAt(2)},
-	{0x20, 40, autoCastArmsAt(3)},
+	{0x08, 5, autoCastArmsAt(1), false},
+	{0x10, 10, autoCastArmsAt(2), true},
+	{0x20, 40, autoCastArmsAt(3), false},
 }
 
 // AutoCastLevelOfArm is the level whose list holds arm, or zero.
@@ -234,7 +237,7 @@ func (w *World) supportCast(ci int) {
 	}
 	pick := supportPicks[policy.pick]
 	candidates := pick.candidates(w, ci, s, healRule, policy)
-	if ti, ok := w.firstHurt(candidates); ok && w.autoCastAt(ci, ti, heal, false, policy.freeHeal) {
+	if ti, ok := pick.patient(w, ci, candidates); ok && w.autoCastAt(ci, ti, heal, false, policy.freeHeal) {
 		return
 	}
 	pick.finish(w, ci, s, candidates, policy)
@@ -242,14 +245,47 @@ func (w *World) supportCast(ci int) {
 
 // firstHurt is the heal arms' patient past the caster: the first candidate
 // in list order whose integer health quotient is below 1 and that has a
-// health system (AI-785, AI-789, MAGIC-485).
-func (w *World) firstHurt(candidates []int) (int, bool) {
+// health system (AI-785, AI-789, MAGIC-485). inReach keeps only candidates
+// within the caster's Heal reach by the automatic choice's reach test
+// (R2-ENGINE-1793).
+func (w *World) firstHurt(ci int, candidates []int, inReach bool) (int, bool) {
+	caster := w.entities[ci]
+	rule, known := w.bookSpell(caster, uint32(w.spellIDOfArm(autoCastRoleArm(autoCastHealer))))
 	for _, ti := range candidates {
-		if t := w.entities[ti]; t.MaxHP > 0 && t.HP/t.MaxHP < 1 {
-			return ti, true
+		t := w.entities[ti]
+		if t.MaxHP <= 0 || t.HP/t.MaxHP >= 1 {
+			continue
 		}
+		if inReach && (!known || !w.withinCastReach(&caster, &t, w.castReachOf(caster, rule), reachChoice)) {
+			continue
+		}
+		return ti, true
 	}
 	return -1, false
+}
+
+// blessPauseTicks is how long after a Bless is prepared at a unit the
+// support level leaves Bless and Haste at it (R2-ENGINE-349).
+const blessPauseTicks = 20
+
+// blessPaused reports a unit a Bless was prepared at within blessPauseTicks.
+func (w *World) blessPaused(ti int) bool {
+	at := w.entities[ti].blessPrepared
+	return at != 0 && w.tick-(at-1) <= blessPauseTicks
+}
+
+// notePreparedCast is the target's record of the last cast prepared at it:
+// the one cast preparer writes the spell and the clock on its target
+// (R2-ENGINE-1143), and only a Bless is ever read back.
+func (w *World) notePreparedCast(c bookCast) {
+	ti := indexOfEntity(w.entities, c.Target)
+	if c.AtCell || ti < 0 {
+		return
+	}
+	w.entities[ti].blessPrepared = 0
+	if c.Spell == w.blessingSpell() {
+		w.entities[ti].blessPrepared = w.tick + 1
+	}
 }
 
 // supportPickRule selects how support past Heal chooses its target: every
@@ -262,9 +298,12 @@ const (
 )
 
 // supportPick holds a supportPickRule's candidate list and its cast past Heal.
+// patient is Heal's patient past the caster: tested against Heal's reach, or
+// for the drawn rule taken from a list that holds only candidates within it.
 type supportPick struct {
 	candidates func(w *World, ci int, s AutoCastSetting, heal SpellRule, policy supportCastPolicy) []int
 	finish     func(w *World, ci int, s AutoCastSetting, candidates []int, policy supportCastPolicy)
+	patient    func(w *World, ci int, candidates []int) (int, bool)
 }
 
 // supportPicks holds the body each supportPickRule runs.
@@ -279,6 +318,9 @@ var supportPicks = [...]supportPick{
 					return
 				}
 				for _, ti := range candidates {
+					if l.blessPaused && w.blessPaused(ti) {
+						continue
+					}
 					for _, arm := range l.arms {
 						if spellArmOf(arm).autoCast.role == autoCastHider && (ti == ci || w.autoCastNeutral(ci, ti)) {
 							continue
@@ -291,6 +333,9 @@ var supportPicks = [...]supportPick{
 			}
 			w.autoCastAt(ci, ci, autoCastRoleArm(autoCastHider), true, false)
 		},
+		patient: func(w *World, ci int, candidates []int) (int, bool) {
+			return w.firstHurt(ci, candidates, true)
+		},
 	},
 	supportPicksDrawn: {
 		candidates: func(w *World, ci int, s AutoCastSetting, heal SpellRule, policy supportCastPolicy) []int {
@@ -301,6 +346,9 @@ var supportPicks = [...]supportPick{
 				return
 			}
 			w.supportDraw(ci, candidates, policy)
+		},
+		patient: func(w *World, ci int, candidates []int) (int, bool) {
+			return w.firstHurt(ci, candidates, false)
 		},
 	},
 }

@@ -231,8 +231,10 @@ func (w *World) outpostGroup(owner, selector uint32) *SavedGroup {
 }
 
 // returnOutpostMembers re-creates each member from its template through the
-// one actor builder and re-forms the Group; a member still standing, or one
-// no cell takes, stays as it is. Any member placed restarts the countdown.
+// one actor builder and re-forms the Group; a member still standing stays as
+// it is, and one the positioning search places nowhere does not come back on
+// this pass (R2-ENGINE-531, R2-ENGINE-1818). Any member placed restarts the
+// countdown.
 func (w *World) returnOutpostMembers(k int) {
 	o := w.outposts[k]
 	var placed []EntityID
@@ -250,7 +252,8 @@ func (w *World) returnOutpostMembers(k int) {
 
 // recreateOutpostMember removes the member's body, takes its unit off the
 // dead list and builds it again from the template under its own id: around
-// the Outpost at its radius, else at the member's start cell (DIV-5184).
+// the Outpost at its radius, else at the member's start cell at radius 0, by
+// the second game's positioning search alone (DIV-5184).
 func (w *World) recreateOutpostMember(o Outpost, m PassiveBody) (EntityID, bool) {
 	if i := indexOfEntity(w.entities, m.ID); i >= 0 {
 		if w.entities[i].Decay < decayDarkStage || !w.remove([]EntityID{m.ID}) {
@@ -265,20 +268,9 @@ func (w *World) recreateOutpostMember(o Outpost, m PassiveBody) (EntityID, bool)
 	if o.Radius != 0 {
 		x, y, r = o.X, o.Y, int32(o.Radius)
 	}
-	id, err := w.createActor(body, t.Carried, t.Worn, x, y, outpostPlacement(x, y, r), true,
+	id, err := w.createActor(body, t.Carried, t.Worn, x, y, secondPlacement(x, y, r), true,
 		actorCreationProfile{reuse: m.ID, keepsID: o.KeepsID, ungrouped: true})
 	return id, err == nil
-}
-
-// outpostPlacement is the positioning search around (x, y) at radius r
-// (R2-ENGINE-531), then the free cell nearest (x, y) when it finds none.
-func outpostPlacement(x, y, r int32) actorSearch {
-	return func(n *World, i int) (int32, int32, bool) {
-		if px, py, ok := secondPlacement(x, y, r)(n, i); ok {
-			return px, py, true
-		}
-		return nearestFreeCell(x, y)(n, i)
-	}
 }
 
 // reformOutpostGroup puts the returned members in owner's Group with the

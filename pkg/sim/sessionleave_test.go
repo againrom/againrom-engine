@@ -222,9 +222,5 @@ func TestSecondPlacementSkipsRowsBelowTwelveOnASessionMapOnly(t *testing.T) {
 		if !ok || (CellPoint{x, y}) != tc.want {
 			t.Fatalf("%s: placed at %d,%d (%v), want %v", tc.name, x, y, ok, tc.want)
 		}
-		ox, oy, ok := outpostPlacement(20, 12, 3)(w, i)
-		if !ok || (CellPoint{ox, oy}) != tc.want {
-			t.Fatalf("%s: outpost placed at %d,%d (%v), want %v", tc.name, ox, oy, ok, tc.want)
-		}
 	}
 }

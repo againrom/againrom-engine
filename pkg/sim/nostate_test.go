@@ -381,6 +381,9 @@ var nstPinned = []struct {
 		{"deadRank", "uint32"},
 		{"AreaHitCount", "int32"},
 		{"CellMoveWord", "uint16"},
+		// The Bless mark the support level pauses on, carried by its own
+		// byte form section while it pauses.
+		{"blessPrepared", "uint64"},
 	}},
 	{"RetreatContinuation", reflect.TypeOf(RetreatContinuation{}), []nstField{
 		{"Known", "bool"}, {"Pending", "bool"}, {"Failure", "bool"}, {"Complete", "bool"},

@@ -95,7 +95,9 @@ func TestSessionOutpostsKeepAGroupWithOneMemberAlive(t *testing.T) {
 	}
 }
 
-func TestSessionOutpostsReturnOnTheNearestFreeCellWhenTheCellIsTaken(t *testing.T) {
+// A member whose cell another unit holds is placed nowhere and stays away
+// until the cell is free (R2-ENGINE-531, R2-ENGINE-1818).
+func TestSessionOutpostsReturnAMemberOnlyOnceItsCellIsFree(t *testing.T) {
 	for _, c := range sessionReturnCases() {
 		t.Run(c.name, func(t *testing.T) {
 			w := c.world(t, sessionReturnEntities())
@@ -115,12 +117,18 @@ func TestSessionOutpostsReturnOnTheNearestFreeCellWhenTheCellIsTaken(t *testing.
 			if i := indexOfEntity(w.entities, hid); i < 0 || w.entities[i].X != 20 || w.entities[i].Y != 20 {
 				t.Fatalf("the blocker did not stand on 20,20 (id %d)", hid)
 			}
-			if n := stepsUntilBack(w, (sessionReturnPasses+4)*scriptCycle*4, 4); n > (sessionReturnPasses+4)*scriptCycle*4 {
-				t.Fatal("the group did not come back")
+			limit := (sessionReturnPasses + 4) * scriptCycle * 4
+			if n := stepsUntilBack(w, limit, 4); n <= limit {
+				t.Fatalf("the member came back after %d steps while its cell was taken", n)
 			}
-			e := w.entities[indexOfEntity(w.entities, 4)]
-			if (e.X == 20 && e.Y == 20) || e.X < 19 || e.X > 21 || e.Y < 19 || e.Y > 21 {
-				t.Fatalf("member came back at %d,%d, want a cell next to the taken 20,20", e.X, e.Y)
+			if !w.remove([]EntityID{hid}) {
+				t.Fatal("remove the blocker")
+			}
+			if n := stepsUntilBack(w, limit, 4); n > limit {
+				t.Fatal("the group did not come back once its cell was free")
+			}
+			if e := w.entities[indexOfEntity(w.entities, 4)]; e.X != 20 || e.Y != 20 {
+				t.Fatalf("member came back at %d,%d, want its own cell 20,20", e.X, e.Y)
 			}
 		})
 	}

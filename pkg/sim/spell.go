@@ -1723,6 +1723,7 @@ func (w *World) queueBookCast(c bookCast) bool {
 	copy(w.bookCasts[i+1:], w.bookCasts[i:])
 	w.bookCasts[i] = c
 	w.noteCommandOrder(c.Caster)
+	w.notePreparedCast(c)
 	return true
 }
 
@@ -2598,14 +2599,19 @@ func (w *World) attackRange(ci int) int64 {
 	e := w.entities[ci]
 	if id := uint32(e.AutoSpell); id != 0 && knowsSpell(e, id) && w.AutoCastLevelOfSpell(e.AutoSpell) == 0 {
 		if rule, ok := w.bookSpell(e, id); ok && e.Mana >= int32(rule.ManaCost) {
-			var level int32
-			if rule.School < skillSlots {
-				level = e.Skill[rule.School]
-			}
-			return spellRangeOf(w.rules, rule, spellPowerUnder(w.rules, rule, level, e.Mind), rangeCast)
+			return w.castReachOf(e, rule)
 		}
 	}
 	return int64(e.Reach)
+}
+
+// castReachOf is the cast reach of rule for caster e at e's own power.
+func (w *World) castReachOf(e Entity, rule SpellRule) int64 {
+	var level int32
+	if rule.School < skillSlots {
+		level = e.Skill[rule.School]
+	}
+	return spellRangeOf(w.rules, rule, spellPowerUnder(w.rules, rule, level, e.Mind), rangeCast)
 }
 
 // autoCastRefreshNum and autoCastRefreshDen are the owner's own re-cast

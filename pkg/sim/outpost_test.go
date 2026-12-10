@@ -284,3 +284,34 @@ func TestOutpostNewGroupIsRefusedAtTheIdentityCeiling(t *testing.T) {
 		t.Fatal("an Outpost group was added past the identity ceiling")
 	}
 }
+
+// A member whose start cell another unit holds is placed nowhere at radius 0
+// and stays away while the Group lists the others (R2-ENGINE-531,
+// R2-ENGINE-1818); it comes back on the pass after the Group empties again.
+func TestOutpostMemberWithNoCellStaysAway(t *testing.T) {
+	w := outpostWorld(t)
+	w.DeclareOutposts(OutpostMap{Runs: true, Entries: []OutpostEntry{{Group: 7, Percent: 0}}})
+	if !w.remove([]EntityID{2, 3}) {
+		t.Fatal("remove")
+	}
+	blocker, err := w.createActor(outpostActor(9, SelfSlot, 3, 10, 10), nil, [EquipSlots]ItemInstance{}, 10, 10,
+		nearestFreeCell(10, 10), false, actorCreationProfile{ungrouped: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	worldPasses(w, 1)
+	if o := outpostOf(t, w, 2, 7); indexOfEntity(w.entities, 2) >= 0 || indexOfEntity(w.entities, 3) < 0 || o.Counting {
+		t.Fatalf("member 2 at %d, member 3 at %d, counting %v", indexOfEntity(w.entities, 2),
+			indexOfEntity(w.entities, 3), o.Counting)
+	}
+	if !w.remove([]EntityID{blocker, 3}) {
+		t.Fatal("remove")
+	}
+	worldPasses(w, 1)
+	for _, want := range []Entity{outpostActor(2, 2, 7, 10, 10), outpostActor(3, 2, 7, 13, 11)} {
+		i := indexOfEntity(w.entities, want.ID)
+		if i < 0 || w.entities[i].X != want.X || w.entities[i].Y != want.Y {
+			t.Fatalf("member %d at %d did not come back on its cell", want.ID, i)
+		}
+	}
+}

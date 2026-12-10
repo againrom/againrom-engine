@@ -804,6 +804,11 @@ type Entity struct {
 	AreaHitCount int32
 
 	CellMoveWord uint16
+
+	// blessPrepared is one past the tick a Bless was last prepared at this
+	// unit, 0 when the last cast prepared at it was another or none
+	// (notePreparedCast). The byte form's Bless mark section carries it.
+	blessPrepared uint64
 }
 
 // Guard is the constructor/felled default. Patrol, Defend, Follow and

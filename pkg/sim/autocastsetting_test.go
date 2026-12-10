@@ -275,3 +275,57 @@ func TestAutoCastSupportOnTheAttackRouteFollowsTheCommandRange(t *testing.T) {
 		}
 	}
 }
+
+// TestAutoCastHealsInReachAndPausesAfterBless is the support level's choice:
+// Heal goes to the first wounded candidate within Heal's reach
+// (R2-ENGINE-1793), and Bless and Haste leave a unit a Bless was prepared at
+// for 20 ticks (R2-ENGINE-1200, R2-ENGINE-349), across the byte form too.
+func TestAutoCastHealsInReachAndPausesAfterBless(t *testing.T) {
+	// Companion 2 stands 12 cells off, past Heal's reach of 6; 3 is in reach.
+	w := acsWorld(t, Relations{}, AutoCastMinimum|AutoCastOwn, acsMask(6), 0,
+		acsUnit(2, SelfSlot, 14, 40), acsUnit(3, SelfSlot, 5, 40))
+	if spell, target, cast := acsLevel(w); !cast || spell != 6 || target != 3 {
+		t.Fatalf("heal: cast %v spell %d at %d, want Heal at the companion in reach", cast, spell, target)
+	}
+
+	w = acsWorld(t, Relations{}, AutoCastAverage|AutoCastOwn, acsMask(23), 0,
+		acsUnit(2, SelfSlot, 4, 100), acsUnit(3, SelfSlot, 5, 100))
+	want := []EntityID{2, 3, 2}
+	var form []byte
+	for k, target := range want {
+		if k == 2 {
+			w.tick += 21
+		}
+		w.bookCasts = nil
+		if spell, at, cast := acsLevel(w); !cast || spell != 23 || at != target {
+			t.Fatalf("attempt %d: cast %v spell %d at %d, want Bless at %d", k, cast, spell, at, target)
+		}
+		if k == 0 {
+			var err error
+			if form, err = w.MarshalBinary(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	var back World
+	if err := back.UnmarshalBinary(form); err != nil {
+		t.Fatal(err)
+	}
+	back.bookCasts = nil
+	if spell, at, cast := acsLevel(&back); !cast || spell != 23 || at != 3 {
+		t.Fatalf("after the byte form: cast %v spell %d at %d, want Bless at 3", cast, spell, at)
+	}
+
+	// Bless prepared at the caster and at 2 leaves Haste at both as well.
+	w = acsWorld(t, Relations{}, AutoCastAverage|AutoCastOwn, acsMask(23, 24), 0,
+		acsUnit(2, SelfSlot, 4, 100), acsUnit(3, SelfSlot, 5, 100))
+	for _, at := range []EntityID{1, 2} {
+		if !w.castOrder(0, Cast(1, at, 23)) {
+			t.Fatalf("Bless at %d refused", at)
+		}
+		w.bookCasts = nil
+	}
+	if spell, at, cast := acsLevel(w); !cast || spell != 23 || at != 3 {
+		t.Fatalf("haste: cast %v spell %d at %d, want Bless at 3", cast, spell, at)
+	}
+}
