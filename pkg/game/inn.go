@@ -5,6 +5,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -295,10 +296,12 @@ func innSeats(p innProfile, home *Town, options, hires []innOffer) ([]innSeat, i
 }
 
 type innActorInput struct {
-	party    []mapload.PartyMember
-	stock    []tavernStockActor
-	record   data.NPCFace
-	known    bool
+	party  []mapload.PartyMember
+	stock  []tavernStockActor
+	record data.NPCFace
+	known  bool
+	// figure is a mod speaker record's tavern figure (data.NPCEntry.Figure).
+	figure   string
 	campaign *secondCampaign
 	install  *InstallResources
 }
@@ -332,6 +335,13 @@ func innActor(p innProfile, npc int, in innActorInput) innPerson {
 	}
 	if p.tokenActors {
 		rec, known, party, stock := in.record, in.known, in.party, in.stock
+		if known && rec.Kind == data.NPCModPicture {
+			// A mod's speaker record answers no live actor: its cell draws
+			// the sheet its figure names, none without one, and its face
+			// stands below the panel.
+			fig, _ := mod.ParseTavernFigure(in.figure)
+			return innPerson{object: tavernTalkObject{live: -1, hero: fig.Hero, mage: fig.Mage, human: !fig.Hero, sheet: fig.Sheet}}
+		}
 		if known && rec.Tokens.Has(data.NPCTokenPlatoon) && mapload.TableEdition(nil).TavernType(npc) {
 			return innPerson{object: platoonTalkObject(npc, party)}
 		}
@@ -578,6 +588,7 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 			payload = t.townPayload()
 		} else if talk, voices, ok := t.rowTalk(req.building, req.offer, req.npc); ok {
 			payload, req.voices = talk, voices
+			t.sess.Town.hearOnce(req.npc, req.offer.Mission)
 		} else {
 			payload = t.townPayloadFor(req.building, req.offer, req.npc)
 		}

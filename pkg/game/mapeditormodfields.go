@@ -119,6 +119,15 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		}
 		out = append(out, ui.InspectionField{Key: "report", Label: x.word("editor.mod.report"), Value: value, Column: 1, Choices: choices})
 	}
+	road := ui.InspectionField{Key: "route_color", Label: x.word("editor.mod.routecolor"), Meaning: x.word("editor.mod.routecolor.hint"), Column: 1,
+		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.mod.routecolor.auto")}}
+	for i, name := range mod.RouteColorNames() {
+		road.Choices = append(road.Choices, x.wordChoice(int64(i+1), "editor.mod.routecolor."+name))
+		if name == p.RouteColor {
+			road.Value = int64(i + 1)
+		}
+	}
+	out = append(out, road)
 	off := "editor.mod.offno"
 	if d := s.workspace.Project; d != nil && d.Selected >= 0 && d.Selected < len(d.Missions) && d.Missions[d.Selected].Off {
 		off = "editor.mod.offyes"

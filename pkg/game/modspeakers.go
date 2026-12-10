@@ -10,6 +10,8 @@ import (
 	"image/png"
 	"path"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapedit"
@@ -51,7 +53,7 @@ func speakerLayer(records []mod.Speaker, selector int) ([]data.NPCLayerRecord, e
 	var layer []data.NPCLayerRecord
 	for _, r := range records {
 		face := data.NPCFace{Kind: data.NPCModPicture, HasWindow: true}
-		entry := data.NPCEntry{ID: r.ID, Section: fmt.Sprintf("npc%d", r.ID), Mod: r.Mod, Map: r.Map, Unit: r.Unit, Bound: r.Bound, BoundMod: r.BoundMod}
+		entry := data.NPCEntry{ID: r.ID, Section: fmt.Sprintf("npc%d", r.ID), Mod: r.Mod, Map: r.Map, Unit: r.Unit, Bound: r.Bound, BoundMod: r.BoundMod, Figure: r.Figure}
 		if r.Bound {
 			face.Unit = entry.BoundUnit()
 		}
@@ -86,6 +88,9 @@ func (f *FrontEnd) setModSpeakers(d mod.SpeakerData) ([]mod.Override, error) {
 	if f.Table == nil {
 		return nil, errors.New("the install has no speaker records for the mods to add to")
 	}
+	if err := checkSpeakerFigures(d.Speakers); err != nil {
+		return nil, err
+	}
 	layer, err := speakerLayer(records, f.textSelector())
 	if err != nil {
 		return nil, err
@@ -93,6 +98,45 @@ func (f *FrontEnd) setModSpeakers(d mod.SpeakerData) ([]mod.Override, error) {
 	f.Table.NPCCatalog = f.Table.NPCCatalog.WithLayer(layer)
 	f.NPCFaces = speakerFaces(f.Table)
 	return overrides, nil
+}
+
+// checkSpeakerFigures refuses a record of a mod's file whose figure is a
+// sheet the first game's tavern does not load, naming the mod, the file and
+// the figure's line. A loaded sheet the install lacks draws the cell's
+// ground alone, as for the install's own talkers (DIV-1408).
+func checkSpeakerFigures(records []mod.Speaker) error {
+	sheets := tavernSheets(ROM1TownDescription())
+	for _, r := range records {
+		fig, _ := mod.ParseTavernFigure(r.Figure)
+		if r.Off || r.Figure == "" || slices.Contains(sheets, fig) {
+			continue
+		}
+		names := make([]string, len(sheets))
+		for k, s := range sheets {
+			names[k] = s.String()
+		}
+		return r.Errorf("figure", "figure %s is not a sheet the tavern draws; it draws %s", r.Figure, strings.Join(names, ", "))
+	}
+	return nil
+}
+
+// checkRowSpeakers refuses a tavern row of towns that names a speaker
+// record no loaded mod holds in catalog, naming the row's mod, file and the
+// speaker's line. The speakers kind applies after the towns, so it judges
+// the rows.
+func checkRowSpeakers(towns mod.TownData, catalog *data.NPCCatalog) error {
+	for _, r := range towns.Offers {
+		at := slices.IndexFunc(r.Fields, func(f mod.PatchField) bool { return f.Name == "speaker" })
+		if r.Off || at < 0 {
+			continue
+		}
+		if e, ok := catalog.Entry(int32(r.Row.Speaker)); !ok || e.Mod == "" {
+			src := r.Source
+			src.Line = r.Fields[at].Line
+			return src.Errorf("tavern row %v: speaker %d is not a speaker record of a loaded mod (%s)", r.Key(), r.Row.Speaker, mod.SpeakersFile)
+		}
+	}
+	return nil
 }
 
 // speakerSelector is the install's text selector, 0 with no install open.

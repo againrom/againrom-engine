@@ -34,6 +34,9 @@ type itemRecord struct {
 	item    *mod.ItemRow
 	weapon  *mod.WeaponRow
 	baseRow int
+	// treasure is the added sell-only item; it takes a row of the carried
+	// items' table.
+	treasure *mod.TreasureRow
 	// pairs are the [[material]] records that allow a pair, for its picture
 	// and its shown name.
 	pairs map[itemPair]mod.ItemMaterial
@@ -83,6 +86,9 @@ func itemModOrder(items mod.ItemData) []string {
 	}
 	for _, w := range items.Weapons {
 		add(w.Mod)
+	}
+	for _, r := range items.Treasures {
+		add(r.Mod)
 	}
 	for _, c := range items.Changes {
 		add(c.Mod)
@@ -145,6 +151,18 @@ func itemPatches(items mod.ItemData, classes []*itemClass, t *mapload.Table) ([]
 				added[w.Key] = w.Mod
 			}
 			weaponKeys[w.Key] = true
+		}
+		for _, r := range items.Treasures {
+			if r.Mod != id {
+				continue
+			}
+			patches = append(patches, mod.Patch[string, itemRecord]{Source: mod.Source{Mod: r.Mod, File: r.File, Line: r.Line}, Key: r.Key,
+				Fields: []mod.PatchField{{Name: "row", Line: r.Line}},
+				Apply:  func(rec *itemRecord) { *rec = itemRecord{key: r.Key, treasure: &r} }})
+			if _, ok := added[r.Key]; !ok {
+				added[r.Key] = r.Mod
+			}
+			delete(weaponKeys, r.Key)
 		}
 		for _, c := range items.Changes {
 			if c.Mod != id {
@@ -518,6 +536,11 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 	}
 	var pictures []picture
 	var pairPictures []pairPicture
+	var treasureIcons []treasureIcon
+	carried, nextCarried := map[int]data.OverlayRow{}, 1
+	if t.MagicItems != nil {
+		nextCarried = max(t.MagicItems.Len(), 1)
+	}
 	bodies, addedWeapons := f.Bodies, 0
 	for _, rec := range l.Records {
 		if _, named := l.Named[rec.key]; !named {
@@ -607,6 +630,26 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 				return nil, err
 			}
 			pairPictures = append(pairPictures, pics...)
+		case rec.treasure != nil:
+			r := *rec.treasure
+			if t.MagicItems == nil {
+				return nil, itemFileError(r.Mod, r.File, r.Line, "the install has no carried item table for a treasure")
+			}
+			code, ok := nextTreasureCode(&nextCarried)
+			if !ok {
+				return nil, itemFileError(r.Mod, r.File, r.Line, "no free row: the carried item table holds rows up to %d, and every one a treasure may take is in use", maxTreasureRow)
+			}
+			carried[int(uint8(code))] = data.OverlayRow{Name: r.Key, Params: []int32{r.Price}}
+			if names[code], err = shown(r.Mod, r.File, r.NameLine, r.Name); err != nil {
+				return nil, err
+			}
+			icon, err := modItemSprite(r.Mod, r.File, r.SpriteLine, r.Dir, r.Sprite, items.Pictures)
+			if err != nil {
+				return nil, err
+			}
+			treasureIcons = append(treasureIcons, treasureIcon{row: r, code: code, icon: icon})
+			added = append(added, mapload.ModItem{Mod: r.Mod, Key: r.Key, Code: uint16(code), Row: uint8(code), StandInCode: uint16(code),
+				Price: r.Price, Treasure: true})
 		default:
 			shipped := data.ItemMasks(maskTable(rec.class.base), rec.row)
 			if rec.masks == shipped && slices.Equal(rec.params, rec.class.base.EntryParams(rec.row)) && len(rec.pairs) == 0 {
@@ -643,6 +686,9 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 		return data.NewRowOverlay(c.base, c.rows)
 	}
 	t.Armors, t.Shields, t.Weapons = overlay(armors), overlay(shields), overlay(weapons)
+	if len(carried) > 0 {
+		t.MagicItems = data.NewRowOverlay(t.MagicItems, carried)
+	}
 
 	for i, r := range addedRows {
 		if err := checkItemNumbers(r, data.ItemCode(added[i].Code), t); err != nil {
@@ -663,6 +709,11 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 		}
 		if addedWeapons > 0 {
 			if err := f.setBodyList(bodies); err != nil {
+				return nil, err
+			}
+		}
+		for _, p := range treasureIcons {
+			if err := files.serveBytes(p.row.Mod, p.row.File, graphicsPrefix+data.ItemIconPath(p.code), p.icon); err != nil {
 				return nil, err
 			}
 		}

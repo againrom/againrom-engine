@@ -1145,6 +1145,12 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 	if e.text == "town-label" && m.Title == "" {
 		m.Title = b.in.Words.WorldHomeTitle
 	}
+	if e.place.kind != placeTown {
+		if row := b.missionRow(m.Number); row != nil {
+			// The road to a mission is its row's colour, else its party's.
+			m.Road = row.RoadColor()
+		}
+	}
 	if e.place.kind == placeTown {
 		m.Anchor, m.Region, m.Enabled = townMapPoint(e.town.MapPoint, partyPlace{placeTown, e.town.ID}, a)
 	} else if e.point == "registry" {

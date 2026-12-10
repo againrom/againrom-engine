@@ -5,9 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
+	"againrom/pkg/mapload"
+	"againrom/pkg/rules"
 	"againrom/pkg/savename"
 )
 
@@ -53,14 +56,42 @@ func TestSaveFolderListsAndLoadsBothExtensions(t *testing.T) {
 }
 
 func TestSaveExtensionRule(t *testing.T) {
-	if got := saveExtOf(Snapshot{}); got != ".sav" {
+	if got := saveExtOf(labelledSave(3, "plain")); got != ".sav" {
 		t.Fatalf("state without a mod: %q", got)
-	}
-	if got := saveExtOf(Snapshot{guest: &guestMission{}}); got != ".sav" {
-		t.Fatalf("state under a mod: %q", got)
 	}
 	if got := savename.For(true); got != ".savx" {
 		t.Fatalf("extended state: %q", got)
+	}
+	// A mod item an original item stands in for fits SAV; a treasure, whose
+	// object holds its own code, makes the state SAVX, which LOADs back.
+	set := modTestSet(150)
+	for _, c := range []struct {
+		item mapload.ModItem
+		ext  string
+	}{
+		{mapload.ModItem{Mod: "skill-cap", Key: "x", Code: 0x0e01, StandInCode: 0x0e02}, ".sav"},
+		{mapload.ModItem{Mod: "skill-cap", Key: "cup", Code: 0x0e01, StandInCode: 0x0e01, Treasure: true}, ".savx"},
+	} {
+		f := currentTrainingCity(t)
+		f.Table.Mods.Items = []mapload.ModItem{c.item}
+		if err := f.SetMods(rules.Default(), set, false); err != nil {
+			t.Fatal(err)
+		}
+		buyTrainingItem(t, f)
+		store := SaveStore{Dir: t.TempDir()}
+		save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
+		name, err := save(false)
+		if err != nil || filepath.Ext(name) != c.ext {
+			t.Fatalf("%s: written as %q (%v), want %s", c.item.Key, name, err, c.ext)
+		}
+		raw, err := os.ReadFile(filepath.Join(store.Dir, name))
+		if err != nil || saveExtOf(raw) != c.ext {
+			t.Fatalf("%s: the bytes read as %q (%v)", c.item.Key, saveExtOf(raw), err)
+		}
+		same := modTownFront(t, f, []mapload.ModItem{c.item}, set, rules.Default())
+		if _, town, err := same.RestoreOriginal(raw); err != nil || !town || !slices.Contains(modTownCodes(same, "hero"), c.item.Code) {
+			t.Fatalf("%s: the LOAD (town %v, %v) holds %v", c.item.Key, town, err, modTownCodes(same, "hero"))
+		}
 	}
 }
 

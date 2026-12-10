@@ -311,6 +311,34 @@ func readModMark(doc sav.DocumentData) (modMark, bool, error) {
 	return mark, true, nil
 }
 
+// markHoldsOwnItems reports a save whose state does not fit SAV: its mod
+// mark lists an item object that holds the item's own code, a treasure that
+// no original item stands in for. Such a save is SAVX: the SAV and the mark
+// that names the item.
+func markHoldsOwnItems(saved []byte) bool {
+	engine, err := sav.EngineDocument(saved)
+	if err != nil || !sav.MayCarryNativeMods(engine) {
+		return false
+	}
+	doc, err := sav.DecodeDocumentData(engine)
+	if err != nil {
+		return false
+	}
+	mark, ok, err := readModMark(doc)
+	if err != nil || !ok {
+		return false
+	}
+	for _, it := range mark.Items {
+		if it.Object < 0 || it.Object >= len(doc.Objects) || !savedItemClass(doc.Objects[it.Object].Class) {
+			continue
+		}
+		if code, err := savedStructureValue(&doc.Objects[it.Object], "F40"); err == nil && uint16(code) == it.Code {
+			return true
+		}
+	}
+	return false
+}
+
 func modNames(set mod.Set) string {
 	var names []string
 	for _, m := range set.Mods {

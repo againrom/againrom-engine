@@ -43,6 +43,7 @@ func TestItemsWriterKeepsTheBytesOutsideTheFieldsItChanges(t *testing.T) {
 	d.Changes[0].Off = &off
 	d.Materials = nil
 	d.Weapons = append(d.Weapons, WeaponRow{Key: "star", NameKey: "item.star", Base: "Dagger", Params: []WeaponParamValue{{WeaponParam: WeaponParams[0], Value: 9}}})
+	d.Treasures = append(d.Treasures, TreasureRow{Key: "cup", NameKey: "item.cup", Price: 300, Sprite: "assets/items/cup.png"})
 	out, err := kind.Write(ItemsFile, []byte(src), Data{Items: d})
 	if err != nil {
 		t.Fatal(err)
@@ -52,12 +53,14 @@ func TestItemsWriterKeepsTheBytesOutsideTheFieldsItChanges(t *testing.T) {
 	// one row writer appends it.
 	want = strings.Replace(want, "price = 7\n\n", "price = 7\n\noff = true\n", 1)
 	want = strings.Replace(want, "[[material]]\nitem = \"Soft Mail\"\ntier = \"Common\"\nmaterial = \"Bone\"\nallow = true\n",
-		"[[weapon]]\nkey = \"star\"\nname = \"item.star\"\nbase = \"Dagger\"\nprice = 9\n", 1)
+		"[[weapon]]\nkey = \"star\"\nname = \"item.star\"\nbase = \"Dagger\"\nprice = 9\n"+
+			"[[treasure]]\nkey = \"cup\"\nname = \"item.cup\"\nprice = 300\nsprite = \"assets/items/cup.png\"\n", 1)
 	if string(out) != want {
 		t.Fatalf("written:\n%s\nwant:\n%s", out, want)
 	}
 	back, err := ParseItems("m", ItemsFile, out, text, "en")
-	if err != nil || back.Changes[0].Off == nil || !*back.Changes[0].Off || len(back.Weapons) != 1 || back.Rows[0].Price != 55 {
+	if err != nil || back.Changes[0].Off == nil || !*back.Changes[0].Off || len(back.Weapons) != 1 || back.Rows[0].Price != 55 ||
+		len(back.Treasures) != 1 || back.Treasures[0].Price != 300 {
 		t.Fatalf("read back %+v, %v", back, err)
 	}
 }

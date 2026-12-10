@@ -26,6 +26,7 @@ var modStockReaders = map[string]string{
 	"pkg/game/moditemlayer.go setModItems": "the writer",
 	"pkg/game/mods.go SetMods":             "the carry into the session's mod context",
 	"pkg/mapload/layers.go LayerItem":      "the layer lookup",
+	"pkg/mapload/layers.go Treasure":       "the treasure lookup a sale shelves by",
 }
 
 // modStockEntries are the named entries: a function that reads the session's

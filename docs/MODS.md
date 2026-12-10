@@ -721,15 +721,16 @@ pack it again.
 
 ## Items
 
-`data/items.toml` holds four kinds of table. `[[item]]` adds an armour or
+`data/items.toml` holds five kinds of table. `[[item]]` adds an armour or
 shield item and `[[change]]` sets the price, weight, defence or absorption of
 a shipped row (`docs/1272/story.md`). `[[material]]` allows or forbids one
 material for one tier of a row. `[[weapon]]` adds a weapon row as a copy of a
-shipped one. Row, tier and material names are those of the install's
-`Data.bin`, which every first-game install spells in English.
+shipped one. `[[treasure]]` adds an item to sell (below). Row, tier and
+material names are those of the install's `Data.bin`, which every first-game
+install spells in English.
 
 `off = true` in a `[[change]]` switches its row off; `off = false` switches it
-back on. An `[[item]]` or `[[weapon]]` row a mod adds, named by its `key`,
+back on. An `[[item]]`, `[[weapon]]` or `[[treasure]]` row a mod adds, named by its `key`,
 then takes no item code: no shop, party or map offers it. A shipped row
 switched off keeps its shipped numbers, and every material mask of its tiers is
 emptied, so no shop sells it; an item of it a save already holds still loads.
@@ -817,6 +818,41 @@ range      = 3
 price      = 900
 ```
 
+### Treasures
+
+A `[[treasure]]` table adds a treasure: an item that is only sold. It is
+never worn or used. It lies in the pack, a map places it on the ground or in
+a sack as it places any item, a script action that gives an item gives it,
+and every shop buys it and never sells it: a sold treasure goes on no shelf.
+
+| key | value |
+|---|---|
+| `key` | the row's key: 1 to 32 of `a`-`z`, `0`-`9` and `_`, starting with a letter |
+| `name` | a text key, the shown name |
+| `price` | the value of one unit, 1 to 100000000 |
+| `sprite` | an 80x80 PNG, the inventory picture |
+
+Every key is required; any other key is refused naming the file and the line.
+A treasure takes a row of the carried items' table (`MagicItems`), whose
+parameter 0 is an ordinary row's value (`ITEM-MAGVAL-090`), so the shop pays
+for it as for any item: half the quantity times the price, rounded up
+(`SHOP-SELL-010`). The row is the lowest free one past the install's rows up
+to 127, skipping each row the documents gate reads (`ITEM-DOC-053`); a mod
+set past that is refused naming the row's file and line. 127 is the second
+game's bound too: its bag reads bit 7 of a carried code's row as a book. The
+second game's table holds 96 rows (`R2-ASSET-421`), so its treasures take
+rows from 97; its shop pays and keeps a treasure off its shelves by the same
+deal rule.
+
+```toml
+# A gold cup, sold for 750.
+[[treasure]]
+key    = "gold_cup"
+name   = "item.gold_cup"
+price  = 1500
+sprite = "assets/items/gold-cup.png"
+```
+
 ### Two mods on one row
 
 Items merge through the layer step of the merged kinds. A field is one
@@ -837,6 +873,13 @@ same pair of the base row (code and row) and the leaf lists the object with
 its true code and row; LOAD under the same mod set writes them back. A save
 whose leaf lists no such object, as every save written before this, holds
 shipped items only.
+
+A treasure has no install item code and no item stands in for it: its object
+holds its own code and the leaf lists it by mod and key. Such a state does not
+fit SAV, so the one save producer writes it as SAVX, the SAV with that record,
+under `.savx` (owner ruling); a state without a treasure is written exactly as
+before. The Save window, a named save and the mission-start save name it
+`.savx`; the quick and timed slots keep their `.sav` names.
 
 ## Spell names
 
@@ -1191,6 +1234,7 @@ add a mission; see Campaign flow below.
 | `report` | optional, a row with a `map`; the name of a dialogue file in the map's dialogue folder (`<stem>.dialogs/<name>.toml`, see Interactive dialogues) whose nodes offer no replies. The town plays it once after the mission's win (see Mission reports) |
 | `report-place` | optional, only with `report`; `"tavern"` or `"inn"`: the room page the report plays in. Without it the report plays in the town's talk room: the tavern in the first game, the inn in the second |
 | `passage` | optional, first game; `"map"`, `"brief"` or `"none"`: how the win that opens the mission leads into it (see The road to a mission) |
+| `route_color` | optional, both games; a palette name, `"road"`, `"red"`, `"blue"`, `"green"`, `"cyan"`, `"violet"`, `"orange"`, `"white"` or `"magenta"`: the colour of the road to the mission on the world map. No RGB value is read (see Road colours) |
 | `map-point` | optional; the mission's world-map point, written as a town's `map-point` (see Towns): `{ object = n }`, `{ record = true }` or `{ point = [x, y], rect = [x, y, w, h] }`. A mission the install's registry places keeps the registry's point |
 | `off` | `true` switches off the mission of `number` another mod declares; the table holds only `number`, `off` and `kind` |
 
@@ -1485,6 +1529,47 @@ map = "maps/west.alm"
 AutoGetMission = 20
 party = "npc23"
 map-point = { object = 4 }
+```
+
+### Road colours
+
+Each party's road on the world map has its colour (DIV-6098), in both
+games. The main party's road is drawn as the install draws it. A road
+another party walks, a row's `party` of companions, takes one colour of the
+palette chosen by the party's member keys, so one party keeps one colour in
+every mission and after LOAD. A row's `route_color` overrides that colour
+for the road to its mission; the destination cross takes the same colour,
+also when it plays alone. The colour tints the install's route ball and
+cross by their brightness: the brightest pixel draws the palette colour.
+
+| name | colour (R, G, B) |
+|---|---|
+| `road` | the install's own road, untinted |
+| `red` | 232, 48, 40 |
+| `blue` | 48, 104, 240 |
+| `green` | 40, 184, 64 |
+| `cyan` | 40, 204, 224 |
+| `violet` | 152, 72, 232 |
+| `orange` | 248, 140, 24 |
+| `white` | 250, 250, 250 |
+| `magenta` | 232, 56, 192 |
+
+A party's own colour is one of the eight after `road`: the 32-bit FNV-1a
+hash of its keys (`npc22`, or the members' keys in name order joined by
+commas) modulo 8, in the table's order. Two parties can share a colour; a
+row's `route_color` separates them. Any other value is refused by
+`againrom -check` and at launch, naming the mod, the file and the line. The
+mod window's Missions page offers the field as Road colour: Auto (no
+`route_color`) or a palette name.
+
+```toml
+[[mission]]
+kind = "campaign"
+key = "east"
+number = 11
+map = "maps/east.alm"
+party = "npc22"
+route_color = "orange"
 ```
 
 ### Mission reports
@@ -2216,6 +2301,8 @@ or switches the row off with `off = true`.
 | `when` | a list of conditions that must all hold (see "Tavern quests"); `won`, `global`, `class` and `sex` are members of the same list (see "Offer rows that wait on a global") |
 | `talk` | the name of a dialogue of the mod's `dialogs/` folder the talk plays in place of the install's text (see "Tavern quests") |
 | `lasts` | the row's lifetime in main missions from its chapter (see "Tavern quests") |
+| `once` | `true` on a talk with nothing to give: the talk plays once, then the talker leaves (see "Report talks") |
+| `speaker` | a speaker record of a mod (see "Speakers") that speaks for the row's NPC record in its `talk` (see "Tavern quests") |
 | `off` | `true` switches the row off and stands alone in its table |
 
 A row with `won` waits: the tavern does not seat its talker until the
@@ -2223,7 +2310,7 @@ campaign has won every mission of the list. A SAVE holds the wins, so a SAVE
 and LOAD in the town keeps the answer. `won` must not name the row's own
 mission, and names each mission once.
 
-No other key is read; `text`, a speaker name or a picture is refused as an
+No other key is read; `text`, a speaker's name or a picture is refused as an
 unknown key. `mission` may also be a string: the `key` of a mission row of
 the same mod (see "Tavern quests"). The talk speaks the install's text at
 `main/text/inn/npc/npc<NN>m<M>.txt`, with the mission, or the chapter for a
@@ -2319,6 +2406,17 @@ game):
   `lasts = 0` stands until the mission is won. When the check compares two
   rows of one NPC record, a row with `lasts` counts as standing from its
   chapter on.
+- `speaker = N` names a speaker record of a loaded mod, 20000 to 99999
+  (see "Speakers"), that speaks for the row's `npc` (`DIV-6108`): the
+  talk's pages that name no speaker show its face, the row's talk cell
+  draws its `figure`, the left panel shows its face, and a report of the
+  row's mission has it as giver. The row's key keeps `npc`: the scenario's
+  talk pairs and a SAVE name the install's record. A row with `speaker`
+  needs `talk`, since the install's talk text names its own speakers. A
+  number no loaded mod holds refuses the launch at the row's line. The
+  first game's talk window shows a face and no name.
+- A page's `speaker` in the `talk` dialogue may name a mod's record too:
+  the page shows its face, as any page of the dialogue folder does.
 - `town` absent puts the row in town 1, Plagat.
 
 A taken quest is a campaign record as any side mission, shown on the world
@@ -2328,8 +2426,9 @@ the record and its age; the lifetime is read from the row.
 The Towns page edits a tavern row's quest in place, each change one undo
 step: the mission as a choice over the mod's mission rows with a key, the
 talk as a choice over the `dialogs/` files with an Open dialogue button
-that shows it in the dialogue window, `lasts`, and the town, where "Not
-stated (Plagat)" leaves `town` absent. Add condition appends a condition of
+that shows it in the dialogue window, `lasts`, the speaker as a choice
+over the mod's speaker records, where "None" leaves `speaker` absent, and
+the town, where "Not stated (Plagat)" leaves `town` absent. Add condition appends a condition of
 a chosen kind; each condition shows its kind's fields and a Remove button.
 A value the launch check refuses is refused in its words. A talk a row
 names cannot be deleted. The dialogue tools take `folder = "dialogs"` for
@@ -2343,6 +2442,30 @@ mission = "smugglers"
 when    = [{ won = 30 }, { global = 1, cmp = 4, value = 3 }]
 talk    = "smugglers"
 lasts   = 1
+```
+
+### Report talks
+
+A tavern row with nothing to give (`mission = 0` or absent) and a `talk` may
+carry `once = true` (`DIV-6103`, first game): the talk plays the first time
+the player opens it while its `when` holds, and then the tavern no longer
+seats the talker for that row. The played mark is saved with the mod's
+campaign state beside the mission reports' marks (see Mission reports), so a
+SAVE and LOAD neither plays the talk again nor loses the mark. `once` on a
+row that gives a mission, or on a row without `talk`, is refused at launch
+naming the mod, the file, the line and the row; `once` must be `true` or
+`false`. `lasts` keeps its meaning. A row without `once` plays at every
+visit, as before. The Towns page shows the choice Plays: At every visit or
+Once, one undo step, and the towns tools read and write it as `once`, 0 or 1.
+
+```toml
+# Talk on the completion of a task: once mission 31 is won, NPC 41 tells of it once.
+[[tavern]]
+chapter = 40
+npc     = 41
+when    = [{ won = 31 }]
+talk    = "ford-cleared"
+once    = true
 ```
 
 ### Shop and school rows
@@ -2744,7 +2867,16 @@ name = "Karl"                  # shown in the editor's speaker lists
 picture = "assets/speakers/karl.png"  # a PNG of 72x96 pixels; may be left out with map and unit
 map = "maps/en/ambush.alm"     # by choice, with unit: the map's path in the mod
 unit = 12                      # the unit's script number on that map, 1 to 65535
+figure = "HeroMage"            # by choice: the tavern sheet a tavern row's talk cell draws it in
 ```
+
+`figure` names the sheet the first game's tavern draws a talker in when a tavern row names the
+record as its `speaker` (see "Tavern quests", `DIV-6108`): `HeroFighter`, `HeroMage` or
+`Unit<n>`, one of the sheets the tavern loads (n is 1 to 15, 29, 30, 32, 41 to 44, 52, 61, 62
+or 64; `TOWN-470`). The cell picks a shipped animation whole (`TAVERN-TALKPIC-016`): it reads no
+sex and paints no worn item, so a record has no `wear` key. Without `figure` the cell draws its
+ground alone. Any other value refuses the launch at the record's line. The Speakers page picks
+`figure` from the same list; None leaves it absent. A record a tavern row names is not removed.
 
 A record with `map` and `unit` is bound to that unit: the unit is the speaker. `unit` is the number
 a script names the unit by, not its place in the map's unit list, so the record stays with the unit

@@ -300,6 +300,20 @@ func TestModSpeakersPageEditsSpeakers(t *testing.T) {
 				t.Fatalf("the changed row: %+v", got[0])
 			}
 			pageRefused(t, s, ui.ModSpeakersScope, "speaker.0.name", "", "")
+			// The tavern figure is a choice of the sheets the tavern draws;
+			// None takes the key out of the file.
+			pageStep(t, s, ui.ModSpeakersScope, "speaker.0.figure", "2")
+			if got = heldSpeakers(t, s); got[0].Figure != "HeroMage" || !strings.Contains(string(s.workspace.Project.Files[mod.SpeakersFile]), `figure = "HeroMage"`) {
+				t.Fatalf("the figure: %+v", got[0])
+			}
+			if p := pageField(t, s, ui.ModSpeakersScope, "speaker.0.figure"); p.Value != 2 || len(p.Choices) != 29 {
+				t.Fatalf("figure field %+v", p)
+			}
+			pageRefused(t, s, ui.ModSpeakersScope, "speaker.0.figure", "Unit20", "Unit20")
+			pageStep(t, s, ui.ModSpeakersScope, "speaker.0.figure", "0")
+			if got = heldSpeakers(t, s); got[0].Figure != "" || strings.Contains(string(s.workspace.Project.Files[mod.SpeakersFile]), "figure") {
+				t.Fatalf("None left the figure: %+v", got[0])
+			}
 			if err := s.modRowsGate(speakersRows); err != nil {
 				t.Fatal(err)
 			}

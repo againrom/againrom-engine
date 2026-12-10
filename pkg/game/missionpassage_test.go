@@ -2,6 +2,7 @@ package game
 
 import (
 	"image"
+	"image/color"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -179,13 +180,34 @@ func briefOf(t *testing.T, f *FrontEnd, s *townScreen, n int) {
 	}
 }
 
-// crossOf asserts the destination Cross alone at at: no route, the party
-// where it stood, the Cross drawn there; it walks the animation and answers.
-func crossOf(t *testing.T, s *townScreen, at image.Point, n int) {
+// mainRoad is the main party's road as the fixture draws it, with no Ball
+// picture: the colour the world map drew before roads had colours.
+var mainRoad = color.RGBA{R: 245, G: 214, B: 76, A: 255}
+
+// paletteColor is the road palette's colour name.
+func paletteColor(t *testing.T, name string) color.RGBA {
+	t.Helper()
+	c, ok := mod.RouteColorNamed(name)
+	if !ok {
+		t.Fatalf("no palette colour %q", name)
+	}
+	return c
+}
+
+// crossOf asserts the destination Cross alone at at, drawn in want: no
+// route, the party where it stood; it walks the animation and answers.
+func crossOf(t *testing.T, s *townScreen, at image.Point, n int, want color.RGBA) {
 	t.Helper()
 	v := s.WorldMapView()
 	if len(v.Route) != 0 || !v.CrossOnly || v.Selected < 0 || v.Selected >= len(v.Missions) || v.Missions[v.Selected].Number != n || v.Missions[v.Selected].Anchor != at {
 		t.Fatalf("cross of %d: route %v crossOnly %t selected %d missions %+v, want the Cross at %v", n, v.Route, v.CrossOnly, v.Selected, v.Missions, at)
+	}
+	// The Cross's fallback dot is read on its rim, outside the task flag's
+	// smaller dot at the same point, with the town scrolls folded away.
+	under := v
+	under.HideScrolls = true
+	if got := ui.ComposeWorldMap(under).RGBAAt(at.X+4, at.Y); got != want {
+		t.Fatalf("cross of %d drawn in %v, want %v", n, got, want)
 	}
 	stood := v.Position
 	for i := 0; i < 4000; i++ {
@@ -202,14 +224,21 @@ func crossOf(t *testing.T, s *townScreen, at image.Point, n int) {
 	t.Fatalf("the Cross at %d never arrived", n)
 }
 
-// roadOf asserts the road from from to to, walks it and answers it.
-func roadOf(t *testing.T, s *townScreen, from, to image.Point, n int) []image.Point {
+// roadOf asserts the road from from to to drawn in want, walks it and
+// answers it. The colour is read at the road's first stamp, with the party's
+// flag that stands on it moved off the map.
+func roadOf(t *testing.T, s *townScreen, from, to image.Point, n int, want color.RGBA) []image.Point {
 	t.Helper()
 	v := s.WorldMapView()
 	if len(v.Route) < 2 || v.Route[0] != from || v.Route[len(v.Route)-1] != to {
 		t.Fatalf("road to %d = %v, want %v to %v", n, v.Route, from, to)
 	}
 	route := v.Route
+	full := v
+	full.RouteShown, full.Position, full.HideScrolls = len(v.Route), image.Pt(-99, -99), true
+	if got := ui.ComposeWorldMap(full).RGBAAt(from.X, from.Y); got != want {
+		t.Fatalf("road to %d drawn in %v, want %v", n, got, want)
+	}
 	for i := 0; i < 4000; i++ {
 		if act := s.WorldMapTick(); act.Open != nil {
 			if _, _, _, _, _, _, _, _, _, _, err := act.Open(); err != nil {
@@ -231,23 +260,28 @@ func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
 	ten, twenty := image.Pt(2, 13), image.Pt(32, 23)
 	base := passageFront(t, "")
 	openMissionFlow(t, base, 10)
-	road := roadOf(t, passageScreen(t, base, winPassage(t, base, 10)), ten, twenty, 20)
+	road := roadOf(t, passageScreen(t, base, winPassage(t, base, 10)), ten, twenty, 20, mainRoad)
 	if want := worldMapRoute(base.worldMapAssets().mode(0).graph, ten, twenty, worldMapFallbackStep); !reflect.DeepEqual(road, want) {
 		t.Fatalf("installed road %v, want %v", road, want)
 	}
 	at11, at12 := "map-point = { point = [12, 23], rect = [10, 21, 5, 5] }\n", "map-point = { point = [22, 23], rect = [20, 21, 5, 5] }\n"
 	npc22, npc23 := "party = \"npc22\"\n", "party = \"npc23\"\n"
+	// Each companion's party walks in its own palette colour by its key; a
+	// row's route_color overrides it for the walk to that mission.
+	violet, magenta, orange := paletteColor(t, "violet"), paletteColor(t, "magenta"), paletteColor(t, "orange")
 	for _, c := range []struct {
 		name, eleven, twelve string
 		walk12, load         bool
 		companion            [2]int
 		cross11              bool
+		road12               color.RGBA
 	}{
-		{"11 a companion's with a point and none to leave from", npc22 + at11, npc23, false, false, [2]int{22, 23}, true},
-		{"links without points", npc22, npc23, false, false, [2]int{22, 23}, false},
-		{"links with points, loaded inside 12", npc22 + at11, npc23 + at12, true, true, [2]int{22, 23}, true},
-		{"12 the main party's without a point", npc22, "", false, false, [2]int{22, 0}, false},
-		{"11 and 12 the main party's without points", "", "", false, false, [2]int{0, 0}, false},
+		{"11 a companion's with a point and none to leave from", npc22 + at11, npc23, false, false, [2]int{22, 23}, true, color.RGBA{}},
+		{"links without points", npc22, npc23, false, false, [2]int{22, 23}, false, color.RGBA{}},
+		{"links with points, loaded inside 12", npc22 + at11, npc23 + at12, true, true, [2]int{22, 23}, true, magenta},
+		{"links with points, 12's row names its road's colour", npc22 + at11, npc23 + at12 + "route_color = \"orange\"\n", true, false, [2]int{22, 23}, true, orange},
+		{"12 the main party's without a point", npc22, "", false, false, [2]int{22, 0}, false, color.RGBA{}},
+		{"11 and 12 the main party's without points", "", "", false, false, [2]int{0, 0}, false, color.RGBA{}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rows := passageRows(c.eleven, c.twelve)
@@ -262,14 +296,14 @@ func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
 				}
 			}
 			if s11 := passageScreen(t, f, winPassage(t, f, 10)); c.cross11 {
-				crossOf(t, s11, image.Pt(12, 23), 11)
+				crossOf(t, s11, image.Pt(12, 23), 11, violet)
 			} else {
 				briefOf(t, f, s11, 11)
 			}
 			plays()
 			s := passageScreen(t, f, winPassage(t, f, 11))
 			if c.walk12 {
-				roadOf(t, s, image.Pt(12, 23), image.Pt(22, 23), 12)
+				roadOf(t, s, image.Pt(12, 23), image.Pt(22, 23), 12, c.road12)
 			} else {
 				briefOf(t, f, s, 12)
 			}
@@ -288,7 +322,7 @@ func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
 				}
 				f = g
 			}
-			got := roadOf(t, passageScreen(t, f, winPassage(t, f, 12)), ten, twenty, 20)
+			got := roadOf(t, passageScreen(t, f, winPassage(t, f, 12)), ten, twenty, 20, mainRoad)
 			if !reflect.DeepEqual(got, road) {
 				t.Fatalf("road 12 to 20 %v, want the road 10 to 20 %v", got, road)
 			}

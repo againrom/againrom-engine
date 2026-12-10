@@ -39,6 +39,9 @@ type NPCEntry struct {
 	Bound bool
 	// BoundMod is the mod whose map the binding names.
 	BoundMod string
+	// Figure is the tavern talk-cell sheet a mod's record names, as its
+	// speakers file writes it; empty on every registry record.
+	Figure string
 }
 
 // BoundUnit is the unit the record is bound to.

@@ -27,16 +27,29 @@ damage-min = 9
 damage-max = 14
 range      = 3
 price      = 700
+
+[[treasure]]
+key    = "gold_cup"
+name   = "item.gold_cup"
+price  = 1500
+sprite = "assets/items/gold-cup.png"
 `
 
 func TestParseItemsReadsMaterialsAndWeaponRows(t *testing.T) {
 	d, err := ParseItems("m", ItemsFile, []byte(goodMaterialsAndWeapons),
-		textOf(map[string]string{"item.meteoric_spear": "Star Iron Spear", "item.star_spear": "Star Spear"}), "en")
+		textOf(map[string]string{"item.meteoric_spear": "Star Iron Spear", "item.star_spear": "Star Spear", "item.gold_cup": "Gold Cup"}), "en")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Materials) != 2 || len(d.Weapons) != 1 || d.Empty() {
-		t.Fatalf("materials %d weapons %d", len(d.Materials), len(d.Weapons))
+	if len(d.Materials) != 2 || len(d.Weapons) != 1 || len(d.Treasures) != 1 || d.Empty() {
+		t.Fatalf("materials %d weapons %d treasures %d", len(d.Materials), len(d.Weapons), len(d.Treasures))
+	}
+	if r := d.Treasures[0]; r != (TreasureRow{Mod: "m", File: ItemsFile, Line: 24, Key: "gold_cup", NameKey: "item.gold_cup", Name: "Gold Cup",
+		NameLine: 26, Price: 1500, Sprite: "assets/items/gold-cup.png", SpriteLine: 28}) {
+		t.Fatalf("%+v", r)
+	}
+	if (ItemData{Treasures: d.Treasures}).Empty() {
+		t.Fatal("a file of treasures alone reads as empty")
 	}
 	m := d.Materials[0]
 	if m.Item != "Spear" || m.Tier != "Common" || m.Material != "Meteoric" || !m.Allow || m.AllowLine != 5 ||
@@ -77,6 +90,12 @@ func TestParseItemsRefusesBadMaterialsAndWeaponRows(t *testing.T) {
 		{"[[weapon]]\nkey = \"W\"\nname = \"n\"\nbase = \"Spear\"\n", `data/items.toml:2: key "W" must be`},
 		{"[[weapon]]\nkey = \"w\"\nname = \"x\"\nbase = \"Spear\"\n", `data/items.toml:3: text key "x"`},
 		{"[[weapon]]\nkey = \"w\"\nname = \"n\"\nbase = \"Spear\"\n[[weapon]]\nkey = \"w\"\nname = \"n\"\nbase = \"Spear\"\n", `data/items.toml:5: key "w" is already used at line 1`},
+		{"[[treasure]]\nkey = \"t\"\nname = \"n\"\nprice = 5\n", "data/items.toml:1: [[treasure]] has no sprite"},
+		{"[[treasure]]\nkey = \"t\"\nname = \"n\"\nsprite = \"assets/items/t.png\"\n", "data/items.toml:1: [[treasure]] has no price"},
+		{"[[treasure]]\nkey = \"t\"\nname = \"n\"\nprice = 0\nsprite = \"assets/items/t.png\"\n", "data/items.toml:4: price is 0, outside 1..100000000"},
+		{"[[treasure]]\nkey = \"t\"\nname = \"n\"\nprice = 5\nsprite = \"assets/items/t.png\"\nslot = \"body\"\n", `data/items.toml:6: unknown key "slot" in [[treasure]]`},
+		{"[[treasure]]\nkey = \"t\"\nname = \"x\"\nprice = 5\nsprite = \"assets/items/t.png\"\n", `data/items.toml:3: text key "x"`},
+		{"[[weapon]]\nkey = \"w\"\nname = \"n\"\nbase = \"Spear\"\n[[treasure]]\nkey = \"w\"\nname = \"n\"\nprice = 5\nsprite = \"assets/items/t.png\"\n", `data/items.toml:5: key "w" is already used at line 1`},
 	} {
 		_, err := ParseItems("m", ItemsFile, []byte(c.src), text, "en")
 		if err == nil || !strings.HasPrefix(err.Error(), c.want) {

@@ -39,7 +39,7 @@ type Reference struct {
 
 // The values of a mod's files that name another file of the mod.
 var (
-	ItemSprite       = Reference{Kind: "items", tables: []string{"item", "change", "weapon", "material"}, fields: []string{"sprite"}, exts: []string{".png"}}
+	ItemSprite       = Reference{Kind: "items", tables: []string{"item", "change", "weapon", "material", "treasure"}, fields: []string{"sprite"}, exts: []string{".png"}}
 	BodySheetPicture = Reference{Kind: "body sheets", tables: []string{"body"}, fields: []string{"heroes", "heroes_l"}, exts: []string{".png"}}
 	MissionMap       = Reference{Kind: "missions", tables: []string{"mission"}, fields: []string{"map"}, loose: true, role: referenceMap}
 	MissionTexts     = Reference{Kind: "missions", tables: []string{"mission"}, fields: []string{"texts"}, loose: true, role: referencePages}

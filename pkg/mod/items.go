@@ -160,6 +160,7 @@ type ItemData struct {
 	Changes   []ItemChange
 	Materials []ItemMaterial
 	Weapons   []WeaponRow
+	Treasures []TreasureRow
 	// Pictures are sprite PNGs by their clean path in the mod, read in place
 	// of the mod's file: the editor's drafts not written yet.
 	Pictures map[string][]byte
@@ -171,7 +172,7 @@ type ItemData struct {
 
 // Empty reports that no mod adds or edits an item.
 func (d ItemData) Empty() bool {
-	return len(d.Rows) == 0 && len(d.Changes) == 0 && len(d.Materials) == 0 && len(d.Weapons) == 0
+	return len(d.Rows) == 0 && len(d.Changes) == 0 && len(d.Materials) == 0 && len(d.Weapons) == 0 && len(d.Treasures) == 0
 }
 
 // ItemFileError is a refusal of a data file, naming the file and the line.
@@ -452,7 +453,7 @@ func ParseItems(id, file string, data []byte, text func(key string) (string, boo
 	}
 	if len(tables[0].pairs) != 0 {
 		p := tables[0].pairs[0]
-		return ItemData{}, bad(p.line, "%s is outside an [[item]] or [[change]] table (or [[material]], [[weapon]])", p.key)
+		return ItemData{}, bad(p.line, "%s is outside an [[item]] or [[change]] table (or [[material]], [[weapon]], [[treasure]])", p.key)
 	}
 	var out ItemData
 	keys := map[string]int{}
@@ -490,8 +491,18 @@ func ParseItems(id, file string, data []byte, text func(key string) (string, boo
 			}
 			keys[w.Key] = t.line
 			out.Weapons = append(out.Weapons, w)
+		case t.name == "treasure" && t.array:
+			r, err := treasureRowFrom(id, file, t, text, lang)
+			if err != nil {
+				return ItemData{}, err
+			}
+			if first, dup := keys[r.Key]; dup {
+				return ItemData{}, bad(t.line, "key %q is already used at line %d", r.Key, first)
+			}
+			keys[r.Key] = t.line
+			out.Treasures = append(out.Treasures, r)
 		default:
-			return ItemData{}, bad(t.line, "unknown table %q (this file holds [[item]], [[change]], [[material]] and [[weapon]])", t.name)
+			return ItemData{}, bad(t.line, "unknown table %q (this file holds [[item]], [[change]], [[material]], [[weapon]] and [[treasure]])", t.name)
 		}
 	}
 	return out, nil

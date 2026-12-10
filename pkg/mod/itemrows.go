@@ -88,6 +88,26 @@ type WeaponRow struct {
 	SpriteLine int
 }
 
+// TreasureRow is a sell-only item a mod adds: a name, a price and an
+// inventory picture. It is never worn or used, and no shop sells it.
+type TreasureRow struct {
+	Mod  string
+	File string
+	Line int
+	// Dir is the mod's folder or RES file, set by the loader that read the file.
+	Dir string
+
+	Key      string
+	NameKey  string
+	Name     string
+	NameLine int
+	// Price is the value of one unit; a shop buys it for half, rounded up.
+	Price int32
+	// Sprite is the PNG of the inventory picture, relative to the mod folder.
+	Sprite     string
+	SpriteLine int
+}
+
 func weaponParamKeys() string {
 	keys := make([]string, len(WeaponParams))
 	for i, p := range WeaponParams {
@@ -219,6 +239,63 @@ func weaponRowFrom(id, file string, t tomlTable, text func(string) (string, bool
 	}
 	w.Name = name
 	return w, nil
+}
+
+func treasureRowFrom(id, file string, t tomlTable, text func(string) (string, bool), lang string) (TreasureRow, error) {
+	bad := func(line int, format string, args ...any) error {
+		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
+	}
+	r := TreasureRow{Mod: id, File: file, Line: t.line}
+	have := map[string]bool{}
+	for _, p := range t.pairs {
+		have[p.key] = true
+		str := func() (string, error) {
+			if p.val.kind != tomlString || strings.TrimSpace(p.val.str) == "" {
+				return "", bad(p.line, "%s must be a non-empty string", p.key)
+			}
+			return p.val.str, nil
+		}
+		var err error
+		switch p.key {
+		case "key":
+			if r.Key, err = str(); err == nil && !itemKeyPattern.MatchString(r.Key) {
+				err = bad(p.line, "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", r.Key)
+			}
+		case "name":
+			r.NameLine = p.line
+			r.NameKey, err = str()
+		case "price":
+			switch {
+			case p.val.kind != tomlInt:
+				err = bad(p.line, "price must be an integer, not %s", p.val.kind)
+			case p.val.num < 1 || p.val.num > maxItemPrice:
+				err = bad(p.line, "price is %d, outside 1..%d", p.val.num, maxItemPrice)
+			default:
+				r.Price = int32(p.val.num)
+			}
+		case "sprite":
+			r.SpriteLine = p.line
+			if r.Sprite, err = str(); err == nil {
+				_, err = ItemSprite.Check(file, p.line, "sprite", r.Sprite)
+			}
+		default:
+			err = bad(p.line, "unknown key %q in [[treasure]] (keys: key, name, price, sprite)", p.key)
+		}
+		if err != nil {
+			return TreasureRow{}, err
+		}
+	}
+	for _, need := range []string{"key", "name", "price", "sprite"} {
+		if !have[need] {
+			return TreasureRow{}, bad(t.line, "[[treasure]] has no %s", need)
+		}
+	}
+	name, err := itemText(file, r.NameLine, r.NameKey, text, lang)
+	if err != nil {
+		return TreasureRow{}, err
+	}
+	r.Name = name
+	return r, nil
 }
 
 func weaponParamIndex(key string) int {

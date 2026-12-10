@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"maps"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -48,7 +49,7 @@ func tavernQuestFront(t *testing.T, dir string) *FrontEnd {
 	// The fixture install holds mission 31's map, which the mod's row keeps.
 	f.Archives.Containers.Overlay("scenario/31.alm", func() ([]byte, error) { return []byte{0}, nil })
 	res := runTownModsFor(t, "rom1-en", dir, "quest")
-	f.Table.Mods.Globals = res.Data.Globals
+	f.Table.Mods.Globals, f.Table.Mods.Set = res.Data.Globals, res.Set
 	if _, _, err := f.setModMissions(res.Data.Missions, res.Data.Towns.HandedOut()); err != nil {
 		t.Fatal(err)
 	}
@@ -77,6 +78,81 @@ func tavernQuestReload(t *testing.T, f *FrontEnd, dir string) *FrontEnd {
 		t.Fatalf("LOAD of the town SAV: town %v, %v", inTown, err)
 	}
 	return g
+}
+
+// hearTavernTalk loads f's town through the app, opens the tavern talk of
+// the row labelled row, pages through it and leaves; it answers the talk.
+func hearTavernTalk(t *testing.T, f *FrontEnd, row string) []byte {
+	t.Helper()
+	s := f.TownScreen().(*townScreen)
+	app := f.App("quest")
+	app.Layout(640, 480)
+	app.SetSaveSeams(nil, func() []ui.SaveEntry { return []ui.SaveEntry{{Name: "town.ags", Label: "Town"}} },
+		func(string) (ui.MapOpener, bool, error) { s.resetForNewGame(); return nil, true, nil })
+	if err := app.HeadlessKey("load"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.HeadlessActivate("@first"); err != nil {
+		t.Fatal(err)
+	}
+	s.CloseTip()
+	for _, step := range []string{"TAVERN", row} {
+		if err := app.HeadlessActivate(step); err != nil {
+			t.Fatal(step, err)
+		}
+	}
+	payload := s.talkPage().payload
+	for n := 0; s.room == roomTalk && n < 8; n++ {
+		if err := app.HeadlessKey("enter"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	return payload
+}
+
+// A once tavern row with nothing to give waits for its win, plays its talk
+// the first time it is opened and is seated no more; the played mark rides
+// the mod mark, so a SAVE and LOAD neither seats it again nor loses it.
+func TestAOnceTavernTalkPlaysOnceThroughSaveAndLoad(t *testing.T) {
+	dir := t.TempDir()
+	files := maps.Clone(tavernQuestFiles)
+	files["data/towns.toml"] = "[[tavern]]\nchapter = 40\nnpc = 41\nmission = 0\nwhen = [{ won = 30 }]\ntalk = \"smugglers\"\nonce = true\n"
+	for name, s := range files {
+		writeFileAll(t, filepath.Join(dir, "quest", filepath.FromSlash(name)), []byte(s))
+	}
+	talker := func(f *FrontEnd) bool {
+		return slices.ContainsFunc(f.Town.Offers(TownTavern), func(o TownOffer) bool { return o.NPC == 41 })
+	}
+	f := tavernQuestFront(t, dir)
+	f.Town.Won(30)
+	if f = tavernQuestReload(t, f, dir); f.Town.Chapter() != 40 || !talker(f) {
+		t.Fatalf("chapter %d after the win of 30 and a LOAD: tavern %+v", f.Town.Chapter(), f.Town.Offers(TownTavern))
+	}
+	payload := hearTavernTalk(t, f, "NPC 41")
+	if !bytes.Contains(payload, []byte("Smugglers took the ford.")) || bytes.Contains(payload, []byte("Reward")) {
+		t.Fatalf("the once talk is %q", payload)
+	}
+	heard := modReportStore{"quest": {{Talk: "town 1 chapter 40 npc 41", Played: true}}}
+	if talker(f) || !reflect.DeepEqual(f.Town.reports, heard) {
+		t.Fatalf("after the talk: tavern %+v, reports %+v", f.Town.Offers(TownTavern), f.Town.reports)
+	}
+	s, label, err := f.Snapshot(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := f.ExportCurrentSave(s, label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, mark := savedMark(t, raw); !reflect.DeepEqual(mark.Reports, heard) {
+		t.Fatalf("the mod mark holds reports %+v", mark.Reports)
+	}
+	if f = tavernQuestReload(t, f, dir); talker(f) || !reflect.DeepEqual(f.Town.reports, heard) {
+		t.Fatalf("after SAVE and LOAD: tavern %+v, reports %+v", f.Town.Offers(TownTavern), f.Town.reports)
+	}
 }
 
 // A tavern row of a mod hands out its mission by key in Plagat: it waits
@@ -111,36 +187,11 @@ func TestATavernQuestByKeyTalksOnConditionsAndLasts(t *testing.T) {
 	if !talker(f) {
 		t.Fatalf("after SAVE and LOAD the tavern offers %+v", f.Town.Offers(TownTavern))
 	}
-	s := f.TownScreen().(*townScreen)
-	app := f.App("quest")
-	app.Layout(640, 480)
-	app.SetSaveSeams(nil, func() []ui.SaveEntry { return []ui.SaveEntry{{Name: "town.ags", Label: "Town"}} },
-		func(string) (ui.MapOpener, bool, error) { s.resetForNewGame(); return nil, true, nil })
-	if err := app.HeadlessKey("load"); err != nil {
-		t.Fatal(err)
-	}
-	if err := app.HeadlessActivate("@first"); err != nil {
-		t.Fatal(err)
-	}
-	s.CloseTip()
-	for _, step := range []string{"TAVERN", "NPC 41"} {
-		if err := app.HeadlessActivate(step); err != nil {
-			t.Fatal(step, err)
-		}
-	}
-	payload := s.talkPage().payload
+	payload := hearTavernTalk(t, f, "NPC 41")
 	for _, want := range []string{"<part=1 npc=7>", "Smugglers took the ford.", "<part=2 npc=41>", "Drive them off.\r\nReward: 250"} {
 		if !bytes.Contains(payload, []byte(want)) {
 			t.Fatalf("the talk lacks %q: %q", want, payload)
 		}
-	}
-	for n := 0; s.room == roomTalk && n < 8; n++ {
-		if err := app.HeadlessKey("enter"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := app.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
 	}
 	if !slices.Contains(f.Town.Available(), 31) || talker(f) {
 		t.Fatalf("after the talk: available %v, tavern %+v", f.Town.Available(), f.Town.Offers(TownTavern))

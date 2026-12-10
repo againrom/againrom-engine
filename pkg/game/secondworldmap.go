@@ -55,7 +55,7 @@ func (t *townScreen) enterLocation(l partyPlace) ui.TownAction {
 		// them as it seats.
 		enterLocation(&c.bank)
 		if tables, ok := secondShopTables(t.in.Table); ok && t.draws != nil {
-			c.refillShop(shopArrival{tables: tables, multiplier: t.switches.townInstall(t.in).stockMultiplier, draw: newShopDraw(arrivedFromWorldMap, nil, func() *random.Stream { return t.draws.stream(random.ShopStock) })})
+			c.refillShop(shopArrival{tables: tables, table: t.in.Table, multiplier: t.switches.townInstall(t.in).stockMultiplier, draw: newShopDraw(arrivedFromWorldMap, nil, func() *random.Stream { return t.draws.stream(random.ShopStock) })})
 		}
 		if err := t.sess.partyItems(t.in.Table).arriveTown(); err != nil {
 			return ui.TownAction{Msg: err.Error()}

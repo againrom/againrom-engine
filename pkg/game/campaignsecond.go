@@ -217,7 +217,7 @@ func (r secondCampaignRules) arriveLoaded(f *FrontEnd, c *restoreCandidate) {
 	}
 	if tables, ok := secondShopTables(f.Table); ok {
 		second.adoptLegacyHero(tables)
-		second.refillShop(shopArrival{tables: tables, multiplier: f.townInstall().stockMultiplier, draw: f.shopDraw(arrivedByLoad)})
+		second.refillShop(shopArrival{tables: tables, table: f.Table, multiplier: f.townInstall().stockMultiplier, draw: f.shopDraw(arrivedByLoad)})
 	}
 }
 

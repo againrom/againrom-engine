@@ -17,8 +17,16 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [BASE] Each companion's party walks to its mission on the world map along a road of its own colour; the main party's road is unchanged.
+
 ### For map makers and modders
 
+- [BASE] A mission row's route_color (a palette name: road, red, blue, green, cyan, violet, orange, white, magenta) sets the colour of the road to that mission; the Missions page offers it as Road colour.
+- [ROM1] A tavern talk row with nothing to give may state once = true: the talk plays once and the talker leaves; the mark survives SAVE and LOAD; the Towns page and the towns tools set it.
+- [ROM1] A tavern row with a talk may name speaker = <a mod speaker record>: its face on pages that name no speaker, in the left panel and as a report's giver; the talk cell draws the record's figure (HeroFighter, HeroMage or Unit<n>); the Towns page picks the speaker, the Speakers page the figure.
+- [BASE] A mod adds treasures, items only to sell, with a name, a price and a picture: shops pay half and never sell them, the Items page makes one from a picture, and a save holding one is written as .savx.
 - [BASE] A mod window field keeps its typed text when you click another field or close the window, and the field you type in has a visible frame.
 - [BASE] The editor no longer makes a mod with a weapon body row read-only; a real refusal there is in the window's language.
 - [BASE] The mod window's Dialogues page lists each dialogue with its node count, triggers, first speaker and an Open button, and says when there are none.

@@ -77,7 +77,7 @@ func (t *townScreen) tavernCandidates() []tavernCandidate {
 		} else {
 			o := seat.offer()
 			cell := ui.TownSurfaceCell{Label: fmt.Sprintf("NPC %d", o.NPC), Semantic: fmt.Sprintf("NPC %d", o.NPC), Enabled: true, Portrait: true, TalkOnly: true}
-			if frames := tavernTalkFrames(art, t.tavernTalkObject(o.NPC)); len(frames) > 0 {
+			if frames := tavernTalkFrames(art, t.tavernTalkObject(t.sess.Town.tavernTalker(o.NPC, o.Mission))); len(frames) > 0 {
 				cell.Picture, cell.Frames = frames[0], frames
 			}
 			out = append(out, tavernCandidate{key: tavernCandidateKey{kind: tavernCandidateOffer, id: o.Index}, offer: o, cell: cell, seat: seat})
@@ -306,7 +306,7 @@ func (t *townScreen) TownSurface() ui.TownSurfaceView {
 			v.CandidatePixels, v.CandidateText = t.tavernDetailPixels, t.tavernDetailText
 		}
 	} else if hasSelection && selected.key.kind == tavernCandidateOffer {
-		t.renderTavernTalkDetail(&v, selected.offer.NPC)
+		t.renderTavernTalkDetail(&v, t.sess.Town.tavernTalker(selected.offer.NPC, selected.offer.Mission))
 	}
 	v.RosterUnpainted = !hasSelection && (len(candidates) == 0 || candidates[0].key.kind != tavernCandidateMercenary)
 	hires := 0

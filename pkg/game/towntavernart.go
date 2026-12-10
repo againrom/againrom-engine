@@ -2,7 +2,9 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
+	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -47,17 +49,59 @@ func LoadTownTavernArt(d *town.Description, src terrain.EntrySource) (*ui.TownTa
 	for i := range a.CommandButtons {
 		a.CommandButtons[i] = pic(fmt.Sprintf("command-button/%d", i))
 	}
-	for _, name := range []string{"unit", "talk-unit"} {
+	for _, name := range tavernUnitSheets {
 		for typ, frames := range set.Numbered(name) {
 			if typ > 0 && typ < len(a.UnitFrames) {
 				a.UnitFrames[typ], a.Units[typ] = frames, frames[0]
 			}
 		}
 	}
-	for i, name := range [2]string{"hero-fighter", "hero-mage"} {
+	for i, name := range tavernHeroSheets {
 		a.HeroFrames[i] = set.Pictures(name)
 	}
 	scene, problems := loadRoomSceneArt(d, "tavern", src)
 	a.Scene = scene
 	return a, problems
+}
+
+// tavernUnitSheets are the tavern page's art entries of numbered Unit<n>
+// sheets, and tavernHeroSheets its HeroFighter and HeroMage sheets, in
+// ui.TownTavernArt.HeroFrames order.
+var (
+	tavernUnitSheets = []string{"unit", "talk-unit"}
+	tavernHeroSheets = [2]string{"hero-fighter", "hero-mage"}
+)
+
+// tavernSheets are the talk-cell sheets the tavern room of description d
+// loads (LoadTownTavernArt), as the figures a speaker record names them by:
+// HeroFighter, HeroMage, then each Unit<n> of a numbered sheet entry by n.
+func tavernSheets(d *town.Description) []mod.TavernFigure {
+	var heroes [2]bool
+	units := map[int]bool{}
+	for _, r := range d.Rooms {
+		for _, e := range r.Art {
+			if r.Name != "tavern" {
+				continue
+			}
+			if i := slices.Index(tavernHeroSheets[:], e.Name); i >= 0 {
+				heroes[i] = true
+			}
+			keys := e.Keys()
+			for n := 1; slices.Contains(tavernUnitSheets, e.Name) && n <= mod.MaxTavernSheet; n++ {
+				units[n] = units[n] || slices.Contains(keys, fmt.Sprintf(e.Key, n))
+			}
+		}
+	}
+	var out []mod.TavernFigure
+	for i, loaded := range heroes {
+		if loaded {
+			out = append(out, mod.TavernFigure{Hero: true, Mage: i == 1})
+		}
+	}
+	for n := 1; n <= mod.MaxTavernSheet; n++ {
+		if units[n] {
+			out = append(out, mod.TavernFigure{Sheet: n})
+		}
+	}
+	return out
 }

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -216,13 +217,24 @@ func TestReadWriteTownsPage(t *testing.T) {
 	}
 	pageWrite(t, h, scope, []any{row(added, "missionkey", "first", "talk", "ford", "lasts", "1", "town", "0")})
 	added, _ = offerOf(9)
+	// The row's speaker is a choice of the mod's speaker records; a record
+	// a row names is not removed.
+	size := speakerPictureSize()
+	h.set(t, ui.ModSpeakersScope, speakersAddKey, facePNGSized(t, size.X, size.Y))
+	speaker := strconv.Itoa(int(heldSpeakers(t, h.edits())[0].ID))
+	pageWrite(t, h, scope, []any{row(added, "speaker", speaker)})
+	other := strconv.Itoa(int(heldSpeakers(t, h.edits())[0].ID) + 1)
+	pageRefuses(t, h, scope, other, []any{row(added, "speaker", other)})
+	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": ui.ModSpeakersScope, "key": "speaker.0.remove", "value": ""})); !strings.Contains(msg, mod.TownsFile) {
+		t.Fatalf("removing the row's speaker is refused with %q", msg)
+	}
 	pageWrite(t, h, scope, []any{newRow(added+".addwhen", "hero"), newRow(added+".addwhen", "won"), newRow(added+".addwhen", "chapter")})
 	pageWrite(t, h, scope, []any{row(added+".when.1", "hero", "1"), map[string]any{"key": added + ".when.2", "remove": true},
 		row(added+".when.3", "cmp", "1")})
 	pageRefuses(t, h, scope, "declares no global", []any{newRow(added+".addwhen", "global")})
 	pageRefuses(t, h, scope, "no character", []any{newRow(added+".addwhen", "companion")})
 	read = nestedReadShowsPage(t, h, scope)
-	for key, want := range map[string]string{added + ".missionkey": "10", added + ".talk": "1", added + ".lasts": "1", added + ".town": "0",
+	for key, want := range map[string]string{added + ".missionkey": "10", added + ".talk": "1", added + ".lasts": "1", added + ".town": "0", added + ".speaker": speaker,
 		added + ".when.1.kind": "5", added + ".when.1.hero": "1", added + ".when.2.kind": "3", added + ".when.2.cmp": "1"} {
 		at, _ := ui.ModRowOf(key, townsRows.shape())
 		if got := read.value(t, at.Row, at.Field); got != want {
@@ -260,6 +272,7 @@ func TestReadWriteTownsPage(t *testing.T) {
 		offers = append(offers, name)
 		w := o.Row.When
 		if r := o.Row; name == added && (r.MissionKey != "first" || r.Topic != 10 || r.Talk.Name != "ford" || r.Lasts != 1 || r.Town != mod.TavernTownDefault || !o.TownDefault ||
+			strconv.Itoa(r.Speaker) != speaker ||
 			len(w) != 2 || w[0].Hero != town.HeroMage || w[1].Chapter == 0 || w[1].Cmp != 1) {
 			t.Fatalf("the mod reader finds the quest row %s as %+v", added, o)
 		}
@@ -280,6 +293,23 @@ func TestReadWriteTownsPage(t *testing.T) {
 		if b, err := os.ReadFile(filepath.Join(h.dir, filepath.FromSlash(rel))); err != nil || mod.TalkBody(b) != words {
 			t.Fatalf("the saved %s talk of %s is %q: %v", l, kept, b, err)
 		}
+	}
+	// The once toggle of a talk with nothing to give is one undo step, and
+	// the saved mod reads it back.
+	steps = len(h.edits().undoWorkspace)
+	pageWrite(t, h, scope, []any{row(kept, "mission", "0", "talk", "words", "once", "1")})
+	if got := len(h.edits().undoWorkspace); got != steps+1 {
+		t.Fatalf("the once toggle took %d undo steps", got-steps)
+	}
+	if read = h.nestedRead(t, scope); read.value(t, kept, "once") != "1" {
+		t.Fatalf("read_towns gives %s.once as %q", kept, read.value(t, kept, "once"))
+	}
+	h.set(t, "package", "save", "")
+	_, res = h.loaded(t)
+	if !slices.ContainsFunc(res.Towns.Offers, func(o mod.OfferRecord) bool {
+		return strings.TrimSuffix(townsOfferName(town.TavernTable.Key(o.Row)), ".") == kept && o.Row.Once && o.Row.Talk.Name == "words" && o.Row.Topic == 0
+	}) {
+		t.Fatalf("the mod reader finds no once row %s in %+v", kept, res.Towns.Offers)
 	}
 }
 

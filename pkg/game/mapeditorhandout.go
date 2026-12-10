@@ -581,7 +581,7 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 				r.When[i].Global.Mod = w.Package.ID
 			}
 		}
-	case "talk", "lasts", "missionkey":
+	case "talk", "lasts", "once", "missionkey", "speaker":
 		if r.Place != "" || s.townsBook().offerTable() == town.InnTable {
 			return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
 		}
@@ -633,7 +633,7 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 // the towns file writes it, a talk by its bare name or its number in the
 // mod's dialogue folder (talkNames); empty text takes the key out.
 // missionkey names the mission by the key of the mod's mission row of that
-// number, 0 by its number.
+// number, 0 by its number; once is the page's 0 or 1.
 func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.OfferRow, key, text string) (town.OfferRow, error) {
 	x := s.inspector
 	switch key {
@@ -651,6 +651,28 @@ func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.Of
 			return r, fmt.Errorf(x.word("editor.towns.err.missionkey"), text)
 		}
 		return s.missionByKey(w, r, w.Project.Missions[i].Key)
+	case "once":
+		// The page's choice gives 0 or 1, the file true or false.
+		switch text {
+		case "", "0", "false":
+			r.Once = false
+		case "1", "true":
+			r.Once = true
+		default:
+			return r, fmt.Errorf(x.word("editor.towns.err.once"), text)
+		}
+		return r, nil
+	case "speaker":
+		n, err := strconv.Atoi(text)
+		if text == "" || err == nil && n == 0 {
+			r.Speaker = 0
+			return r, nil
+		}
+		if err != nil || !slices.ContainsFunc(s.modSpeakerRecords(), func(sp mod.Speaker) bool { return int(sp.ID) == n }) {
+			return r, fmt.Errorf(x.word("editor.towns.err.speaker"), text)
+		}
+		r.Speaker = n
+		return r, nil
 	}
 	switch key {
 	case "talk":

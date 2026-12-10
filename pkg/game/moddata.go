@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 
+	"againrom/pkg/data"
 	"againrom/pkg/mod"
 )
 
@@ -75,7 +76,14 @@ var modDataAppliers = map[string]modDataApply{
 	"speakers": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
 		overrides, err := f.setModSpeakers(d.Speakers)
 		r.override(overrides)
-		return err
+		if err != nil {
+			return err
+		}
+		var catalog *data.NPCCatalog
+		if f.Table != nil {
+			catalog = f.Table.NPCCatalog
+		}
+		return checkRowSpeakers(d.Towns, catalog)
 	},
 	"terrain":  func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModTerrain(d.Terrain) },
 	"settings": func(*FrontEnd, mod.Data, *ModDataReport) error { return nil },

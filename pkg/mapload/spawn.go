@@ -1384,4 +1384,7 @@ type ModItem struct {
 	// against.
 	Layer  int8
 	Anchor uint8
+	// Treasure marks a sell-only carried item: no shop shelves it, and a
+	// save holds its own code, as no original item stands in for it.
+	Treasure bool
 }

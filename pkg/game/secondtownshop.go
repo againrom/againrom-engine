@@ -173,7 +173,7 @@ func (s *Shop) enter(tables secondshop.Tables, location int, rnd secondshop.Rand
 		return
 	}
 	if p.refillOnEntry && (len(s.shelves[0]) == 0 || s.filled != location) {
-		s.generate(nil, shopRawDraw(rnd))
+		s.generate(s.tbl, shopRawDraw(rnd))
 	}
 }
 
@@ -281,14 +281,17 @@ func (s *Shop) leave(bag *[]sim.ItemInstance) {
 // no stock.
 func (s *Shop) drawStock(tables secondshop.Tables, location int, rnd secondshop.Rand) {
 	s.category, s.tables, s.location = 0, tables, location
-	s.generate(nil, shopRawDraw(rnd))
+	s.generate(s.tbl, shopRawDraw(rnd))
 }
 
 // shopArrival is what a town arrival's refill reads: the install's shop
 // tables, the launch's stock multiplier, the town arrived at and what the
 // arrival draws from.
 type shopArrival struct {
-	tables     secondshop.Tables
+	tables secondshop.Tables
+	// table is the item table the tables were read from; it names the
+	// mods' treasures, which a sale puts on no shelf.
+	table      *mapload.Table
 	multiplier int32
 	location   int
 	draw       shopDraw
@@ -301,7 +304,7 @@ func (s *Shop) refill(a shopArrival) bool {
 	if s.dealHolds() {
 		return false
 	}
-	s.stockMultiplier = a.multiplier
+	s.stockMultiplier, s.tbl = a.multiplier, a.table
 	s.drawStock(a.tables, a.location, a.draw.raw())
 	return true
 }

@@ -30,6 +30,9 @@ func readItems(r DataReader, d *Data, rel string, src []byte) error {
 	for i := range items.Weapons {
 		items.Weapons[i].Dir = r.Dir
 	}
+	for i := range items.Treasures {
+		items.Treasures[i].Dir = r.Dir
+	}
 	if !slices.Contains(d.Items.Mods, r.Mod) {
 		d.Items.Mods = append(d.Items.Mods, r.Mod)
 	}
@@ -37,6 +40,7 @@ func readItems(r DataReader, d *Data, rel string, src []byte) error {
 	d.Items.Changes = append(d.Items.Changes, items.Changes...)
 	d.Items.Materials = append(d.Items.Materials, items.Materials...)
 	d.Items.Weapons = append(d.Items.Weapons, items.Weapons...)
+	d.Items.Treasures = append(d.Items.Treasures, items.Treasures...)
 	return nil
 }
 

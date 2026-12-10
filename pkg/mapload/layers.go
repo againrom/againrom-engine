@@ -33,6 +33,20 @@ func LayerItemIn(items []ModItem, code uint16) (ModItem, bool) {
 	return ModItem{}, false
 }
 
+// Treasure reports that a code names a treasure a mod adds: a sell-only
+// carried item.
+func Treasure(t *Table, code uint16) bool {
+	if t == nil || code == 0 {
+		return false
+	}
+	for _, m := range t.Mods.Items {
+		if m.Code == code && m.Treasure {
+			return true
+		}
+	}
+	return false
+}
+
 // ActiveLayers returns the layers a member wears that his pack still backs: a
 // worn layer is one unit of its code held in the pack, so a layer whose unit was
 // sold, dropped or traded away is no longer worn. carried is the pack's item

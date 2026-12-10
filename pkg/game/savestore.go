@@ -231,7 +231,8 @@ func readBoundedSave(r io.Reader, reportedSize int64) ([]byte, error) {
 	return b, nil
 }
 
-// WriteOriginal atomically claims the lowest free game####.sav slot. The
+// WriteOriginal atomically claims the lowest free game####.sav slot, or
+// game####.savx for a state that does not fit SAV (saveExtOf). The
 // originalDir fence admits only this store's launch-issued private profile.
 func (s SaveStore) WriteOriginal(originalDir string, data []byte) (string, error) {
 	if err := refuseProfileWriteTarget(s.Dir, originalDir, s.profile); err != nil {
@@ -240,11 +241,12 @@ func (s SaveStore) WriteOriginal(originalDir string, data []byte) (string, error
 	validate := func(dir saveDirectoryIdentity) error {
 		return refuseProfileWriteTarget(dir.path, originalDir, s.profile)
 	}
-	return s.write(data, "save-original", savename.Original, validate, func(at int) (string, bool) {
+	ext := saveExtOf(data)
+	return s.write(data, "save-original", ext, validate, func(at int) (string, bool) {
 		if at >= 10000 {
 			return "", false
 		}
-		return fmt.Sprintf("game%04d%s", at, savename.Original), true
+		return fmt.Sprintf("game%04d%s", at, ext), true
 	})
 }
 
@@ -389,7 +391,9 @@ func sameOrDescendantPhysical(parent, child string) (bool, error) {
 
 func directoryHasRequiredArchives(dir string) (bool, error) { return installFence.IsInstall(dir) }
 
-func saveExtOf(Snapshot) string { return savename.For(false) }
+// saveExtOf is the extension the bytes of a save are written under: SAVX
+// when the state does not fit SAV (markHoldsOwnItems), SAV otherwise.
+func saveExtOf(raw []byte) string { return savename.For(markHoldsOwnItems(raw)) }
 
 // OriginalStore reads installed saves and has no write capability.
 type OriginalStore struct {

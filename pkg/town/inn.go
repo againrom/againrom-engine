@@ -47,6 +47,13 @@ type OfferRow struct {
 	// main missions), N both for N main missions, LastsUntilWon until the
 	// row's mission is won.
 	Lasts int `json:"lasts,omitempty"`
+	// Once makes a tavern talk row with nothing to give play its Talk once:
+	// the first opening marks it heard and the tavern seats it no more.
+	Once bool `json:"once,omitempty"`
+	// Speaker, when set, is the mod speaker record that speaks for a tavern
+	// row's NPC record: its face on the talk's pages that name no speaker
+	// and its figure in the row's talk cell. NPC still names the row.
+	Speaker int `json:"speaker,omitempty"`
 }
 
 // LastsUntilWon is the Lasts of a row that stands until its mission is won.
@@ -319,7 +326,8 @@ func (r OfferRow) Equal(o OfferRow) bool {
 	return r.Kind == o.Kind && r.Topic == o.Topic && r.NPC == o.NPC && r.Town == o.Town && r.After == o.After &&
 		slices.Equal(r.Stages, o.Stages) && slices.Equal(r.Zero, o.Zero) && slices.Equal(r.Nonzero, o.Nonzero) &&
 		slices.Equal(r.One, o.One) && slices.Equal(r.Any, o.Any) &&
-		r.Place == o.Place && r.From == o.From && slices.Equal(r.When, o.When) && r.MissionKey == o.MissionKey && r.Talk == o.Talk && r.Lasts == o.Lasts
+		r.Place == o.Place && r.From == o.From && slices.Equal(r.When, o.When) && r.MissionKey == o.MissionKey && r.Talk == o.Talk && r.Lasts == o.Lasts &&
+		r.Once == o.Once && r.Speaker == o.Speaker
 }
 
 func (r OfferRow) Gates() [][]int { return [][]int{r.Zero, r.Nonzero, r.One, r.Any} }
@@ -412,6 +420,12 @@ func (c *Catalog) validateOffers(towns map[int]bool) error {
 			return bad("lasts is stated on a row without one chapter; a tavern row with a chapter lasts from it")
 		case r.Talk != (TalkDialogue{}) && (!tavern || !talk || r.Talk.Name == ""):
 			return bad("talk %q is stated on a row that is not a tavern talk", r.Talk.Name)
+		case r.Once && r.Kind == OfferMission:
+			return bad("once is stated on a row that gives mission %d; a once row is a talk with nothing to give", r.Topic)
+		case r.Once && r.Talk.Name == "":
+			return bad("once is stated on a row without a talk; a once row plays its talk once")
+		case r.Speaker != 0 && r.Talk.Name == "":
+			return bad("speaker %d is stated on a row without a talk dialogue; the install's talk text names its own speakers", r.Speaker)
 		}
 		for _, c := range r.When {
 			names := "when names won mission"

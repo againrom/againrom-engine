@@ -31,6 +31,10 @@ type WorldMapMission struct {
 	MarkerAt WorldMapPlace
 	Enabled  bool
 	Problem  string
+	// Road is the colour of the road to the record and of its Cross: zero
+	// draws the install's own Ball and Cross, any other tints both
+	// (DIV-6098).
+	Road color.RGBA
 }
 
 // WorldMapPlace places a sprite at a point. Its zero value centres the
@@ -343,16 +347,20 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 	if shown > len(v.Route) {
 		shown = len(v.Route)
 	}
+	ball, cross, dot, mark := v.Ball, v.Cross, worldMapRoute, worldMapMark
+	if road := worldMapRoad(v); road.A != 0 {
+		ball, cross, dot, mark = tintWorldMapPicture(v.Ball, road), tintWorldMapPicture(v.Cross, road), road, road
+	}
 	for i := 0; i < shown; i += worldMapBallStride {
-		stampAt(dst, v.Ball, v.Route[i], worldMapRoute, 2)
+		stampAt(dst, ball, v.Route[i], dot, 2)
 	}
 	if v.MarkersOverRoute {
 		drawWorldMapMarkers(dst, v)
 	}
 	if len(v.Route) > 0 && v.Returning && (v.Destination != v.Position || !v.AtHome) {
-		placeSprite(dst, v.Cross, v.Destination, v.CrossAt, worldMapMark, 4)
+		placeSprite(dst, cross, v.Destination, v.CrossAt, mark, 4)
 	} else if (len(v.Route) > 0 || v.CrossOnly) && v.Selected >= 0 && v.Selected < len(v.Missions) && v.Missions[v.Selected].Enabled && (v.CrossOnly || v.Missions[v.Selected].Anchor != v.Position || !v.AtHome) {
-		placeSprite(dst, v.Cross, v.Missions[v.Selected].Anchor, v.CrossAt, worldMapMark, 4)
+		placeSprite(dst, cross, v.Missions[v.Selected].Anchor, v.CrossAt, mark, 4)
 	}
 	if i := worldMapTaskFlag(v); i >= 0 {
 		placeSprite(dst, v.Available, v.Missions[i].Anchor, v.AvailableAt, color.RGBA{R: 220, G: 210, B: 175, A: 255}, 3)
@@ -451,6 +459,56 @@ func stampAt(dst *image.RGBA, pic image.Image, p image.Point, fallback color.RGB
 			}
 		}
 	}
+}
+
+// worldMapRoad is the colour of the road the view draws: the selected
+// record's Road; the homeward road is the main party's, zero.
+func worldMapRoad(v WorldMapView) color.RGBA {
+	if v.Returning || v.Selected < 0 || v.Selected >= len(v.Missions) {
+		return color.RGBA{}
+	}
+	return v.Missions[v.Selected].Road
+}
+
+// tintWorldMapPicture is pic drawn in c: each pixel keeps its alpha and
+// takes c scaled by its luminance over the picture's brightest, so the
+// brightest pixel draws c itself. An absent picture stays absent and its
+// fallback dot draws c.
+func tintWorldMapPicture(pic image.Image, c color.RGBA) image.Image {
+	if !worldMapImagePresent(pic) {
+		return pic
+	}
+	b := pic.Bounds()
+	out := image.NewNRGBA(b)
+	lum := make([]uint32, b.Dx()*b.Dy())
+	top := uint32(0)
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			n := color.NRGBAModel.Convert(pic.At(x, y)).(color.NRGBA)
+			if n.A == 0 {
+				continue
+			}
+			l := (299*uint32(n.R) + 587*uint32(n.G) + 114*uint32(n.B)) / 1000
+			lum[(y-b.Min.Y)*b.Dx()+x-b.Min.X] = l
+			top = max(top, l)
+			out.SetNRGBA(x, y, color.NRGBA{A: n.A})
+		}
+	}
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			n := out.NRGBAAt(x, y)
+			if n.A == 0 {
+				continue
+			}
+			l, t := lum[(y-b.Min.Y)*b.Dx()+x-b.Min.X], top
+			if t == 0 {
+				// A wholly black picture draws c.
+				l, t = 1, 1
+			}
+			out.SetNRGBA(x, y, color.NRGBA{R: uint8(uint32(c.R) * l / t), G: uint8(uint32(c.G) * l / t), B: uint8(uint32(c.B) * l / t), A: n.A})
+		}
+	}
+	return out
 }
 
 // placeSprite draws pic at p by place. With no picture the fallback dot stays

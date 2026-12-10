@@ -426,10 +426,41 @@ func (s *mapInspectionEdits) tavernQuestFields(prefix string, table town.OfferTa
 		out = append(out, ui.InspectionField{Key: prefix + "talkopen", Of: prefix + "talk", Label: x.word("editor.towns.offer.dialogue.open"),
 			Meaning: x.word("editor.towns.offer.dialogue.open.hint"), Action: true, Column: 1, Dialogue: ui.DialogueRef{Folder: mod.ModDialogs, Name: r.Talk.Name}})
 	}
+	out = append(out, s.offerSpeakerField(prefix, r))
 	lasts, _ := mod.OfferValue(table, "lasts", r)
 	f := workspaceText(prefix+"lasts", x.word("editor.towns.offer.lasts"), lasts)
 	f.Meaning = x.word("editor.towns.offer.lasts.hint")
-	return append(out, f, s.offerTownField(prefix, table, r))
+	once := ui.InspectionField{Key: prefix + "once", Label: x.word("editor.towns.offer.once"), Meaning: x.word("editor.towns.offer.once.hint"),
+		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.once.every"), x.wordChoice(1, "editor.towns.offer.once.on")}}
+	if r.Once {
+		once.Value = 1
+	}
+	return append(out, f, once, s.offerTownField(prefix, table, r))
+}
+
+// offerSpeakerField is the choice of a tavern row's speaker: None, the row's
+// NPC record, then each speaker record of the mod, valued by its number.
+func (s *mapInspectionEdits) offerSpeakerField(prefix string, r town.OfferRow) ui.InspectionField {
+	x := s.inspector
+	f := ui.InspectionField{Key: prefix + "speaker", Label: x.word("editor.towns.offer.speaker"), Meaning: x.word("editor.towns.offer.speaker.hint"),
+		Value: int64(r.Speaker), Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.speaker.none")}}
+	for _, sp := range s.modSpeakerRecords() {
+		f.Choices = append(f.Choices, x.textChoice(int64(sp.ID), speakerName(sp)))
+	}
+	if !slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == f.Value }) {
+		f.Choices = append(f.Choices, x.textChoice(f.Value, fmt.Sprintf(x.word("editor.towns.offer.speaker.missing"), r.Speaker)))
+	}
+	return f
+}
+
+// modSpeakerRecords are the open mod's speaker records that are not off, as
+// the Speakers page holds them.
+func (s *mapInspectionEdits) modSpeakerRecords() []mod.Speaker {
+	held, err := s.heldRows(s.workspace.Project, nil, mod.SpeakersFile)
+	if err != nil {
+		return nil
+	}
+	return slices.DeleteFunc(held.Speakers.Speakers, func(r mod.Speaker) bool { return r.Off })
 }
 
 // offerTownField is the choice of a tavern row's town: each town of the
@@ -1049,7 +1080,7 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 		return nil
 	}
 	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages", "global", "globalcmp", "globalvalue",
-		"talk", "when", "lasts", "missionkey", "addwhen"}, field) && !strings.HasPrefix(field, "when.") {
+		"talk", "when", "lasts", "once", "missionkey", "addwhen", "speaker"}, field) && !strings.HasPrefix(field, "when.") {
 		return gone
 	}
 	next, err := s.editHandout(w, r, field, value)

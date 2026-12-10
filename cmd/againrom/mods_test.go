@@ -89,9 +89,18 @@ func TestMissingOrMalformedModIsRefusedByName(t *testing.T) {
 	mods := t.TempDir()
 	writeMod(t, mods, "alpha", goodManifest("alpha"))
 	writeMod(t, mods, "bad", "id = \"bad\"\n")
+	writeMod(t, mods, "road", goodManifest("road"))
+	if err := os.MkdirAll(filepath.Join(mods, "road", "data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	row := "[[mission]]\nkind = \"campaign\"\nkey = \"first\"\nnumber = 10\nroute_color = \"pink\"\n"
+	if err := os.WriteFile(filepath.Join(mods, "road", "data", "missions.toml"), []byte(row), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct{ mods, want string }{
 		{"alpha,ghost", `mod "ghost"`},
 		{"bad", `mod "bad"`},
+		{"road", `mod "road": data/missions.toml:5: route_color is "pink"; use "road" or "red"`},
 		{"../alpha", "not a valid mod id"},
 		{"alpha,alpha", "named twice"},
 	} {

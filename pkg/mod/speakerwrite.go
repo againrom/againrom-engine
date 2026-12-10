@@ -82,6 +82,11 @@ func speakerSourceRows(list []Speaker) ([]sourceRow, error) {
 		if sets("unit") {
 			pairs = append(pairs, missionPair{"unit", strconv.Itoa(int(s.Unit))})
 		}
+		if sets("figure") && s.Figure != "" {
+			if err := add("figure", s.Figure); err != nil {
+				return nil, err
+			}
+		}
 		if sets(OffField) {
 			pairs = append(pairs, missionPair{OffField, strconv.FormatBool(s.Off)})
 		}

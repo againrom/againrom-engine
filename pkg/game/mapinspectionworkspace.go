@@ -36,6 +36,8 @@ type editorPackageSpec struct {
 	// Report is the row's report dialogue and ReportPlace its room page,
 	// both empty when the row names none.
 	Report, ReportPlace string `json:",omitempty"`
+	// RouteColor is the row's route_color, empty for the automatic colour.
+	RouteColor string `json:",omitempty"`
 	// Kept is the route held under the other kind of the kind choice.
 	Kept *editorRouteSpec `json:",omitempty"`
 }
@@ -738,6 +740,18 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 		}
 	case "report":
 		return s.setReport(w, value)
+	case "route_color":
+		// The choice's value is 0 for the automatic colour, else the
+		// palette's index plus one.
+		n, err := strconv.Atoi(strings.TrimSpace(value))
+		names := mod.RouteColorNames()
+		if err != nil || n < 0 || n > len(names) {
+			return fmt.Errorf(s.inspector.word("editor.mod.err.range"), s.inspector.word("editor.mod.routecolor"), 0, len(names))
+		}
+		p.RouteColor = ""
+		if n > 0 {
+			p.RouteColor = names[n-1]
+		}
 	case "class", "sex":
 		word, ok := s.inspector.editorTables().heroWord(key, value)
 		if !ok {
@@ -877,7 +891,7 @@ func (p editorPackageSpec) mission(b []byte, pages map[string][]byte, place mod.
 		}
 	}
 	m.AutoGetMission, m.MainParty = p.AutoGetMission, p.MainParty
-	m.Report, m.ReportPlace = p.Report, p.ReportPlace
+	m.Report, m.ReportPlace, m.RouteColor = p.Report, p.ReportPlace, p.RouteColor
 	return m
 }
 

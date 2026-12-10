@@ -128,6 +128,11 @@ func (s *mapInspectionEdits) keyCitedElsewhere(d *editorModDocument, key string,
 					return true
 				}
 			}
+			for _, r := range items.Treasures {
+				if r.NameKey == key {
+					return true
+				}
+			}
 		}
 	}
 	for _, k := range mod.DataKinds() {

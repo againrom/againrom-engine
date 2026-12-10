@@ -327,6 +327,33 @@ var offerLasts = offerKey{name: "lasts",
 	},
 	has: func(r town.OfferRow) bool { return r.Lasts != 0 }}
 
+// offerOnce makes a tavern talk row play its talk once (OfferRow.Once).
+var offerOnce = offerKey{name: "once",
+	read: func(file string, p tomlPair, r *town.OfferRow) error {
+		if p.val.kind != tomlBool {
+			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("once must be true or false, not %s", p.val.kind)}
+		}
+		r.Once = p.val.flag
+		return nil
+	},
+	copy:  func(dst *town.OfferRow, src town.OfferRow) { dst.Once = src.Once },
+	write: func(r town.OfferRow) string { return strconv.FormatBool(r.Once) },
+	has:   func(r town.OfferRow) bool { return r.Once }}
+
+// offerSpeaker is a tavern talk row's speaker: a mod's speaker record, from
+// FirstModSpeaker to LastModSpeaker, that speaks for the row's NPC record.
+var offerSpeaker = offerKey{name: "speaker",
+	read: func(file string, p tomlPair, r *town.OfferRow) error {
+		if p.val.kind != tomlInt || p.val.num < FirstModSpeaker || p.val.num > LastModSpeaker {
+			return &ItemFileError{File: file, Line: p.line, Msg: fmt.Sprintf("speaker must be a mod's speaker record, from %d to %d; npc names the install's record", FirstModSpeaker, LastModSpeaker)}
+		}
+		r.Speaker = int(p.val.num)
+		return nil
+	},
+	copy:  func(dst *town.OfferRow, src town.OfferRow) { dst.Speaker = src.Speaker },
+	write: func(r town.OfferRow) string { return strconv.Itoa(r.Speaker) },
+	has:   func(r town.OfferRow) bool { return r.Speaker != 0 }}
+
 // conditionKeys are the keys of each kind of a when condition, its kind
 // first.
 var conditionKeys = [][]string{{"won"}, {"global", "cmp", "value"}, {"chapter", "cmp"}, {"companion", "in"}, {"hero"}}
@@ -620,7 +647,7 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerFloor("chapter"),
 		offerInt("npc", true, 0, func(r *town.OfferRow) *int { return &r.NPC }),
 		offerTavernMission,
-	), offerTalk, offerLasts),
+	), offerTalk, offerLasts, offerOnce, offerSpeaker),
 	town.ShopTable:   buildingOffers,
 	town.SchoolTable: buildingOffers,
 	town.InnTable: offerTable(

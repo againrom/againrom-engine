@@ -708,6 +708,7 @@ func (s *Shop) rules() shopRules[ShopItem, ShopShelf] {
 		shelve:    func(i ShopItem) ShopShelf { return p.shelve(s, i) },
 		put:       func(items []ShopItem, i ShopItem) []ShopItem { return p.put(s, items, i) },
 		order:     p.order(s), join: p.join,
-		unsold: func(i ShopItem) bool { return slices.Contains(p.unsold, i.Code) },
+		unsold:    func(i ShopItem) bool { return slices.Contains(p.unsold, i.Code) },
+		unshelved: func(i ShopItem) bool { return mapload.Treasure(s.tbl, uint16(i.Code)) },
 	}
 }

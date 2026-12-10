@@ -239,7 +239,7 @@ func TestItemsPageTypesOnlyNamesAndNumbers(t *testing.T) {
 				}
 			}
 		case len(f.Pick) != 0:
-			if last != "sprite" {
+			if last != "sprite" && f.Key != itemsNewTreasure {
 				t.Errorf("file choice %s", f.Key)
 			}
 		case strings.Contains(f.Key, ".name."):
@@ -286,6 +286,29 @@ func TestItemsPageImportsASpriteByTheLayersRule(t *testing.T) {
 	f, ok := itemsField(s, "item.armour.look")
 	if !ok || f.Picture == nil || f.Picture.Bounds().Dx() != 32 || f.Picture.RGBAAt(4, 4) != (color.RGBA{200, 40, 40, 255}) {
 		t.Fatalf("the sprite is not shown: %+v", f)
+	}
+
+	// A treasure is added from a picture in one step, priced and named on
+	// the page, and the map editor's item choices offer it.
+	x.contextBase().table.MagicItems = treasureMagicItems()
+	cup, _ := assetFile(t, "cup.png", assetPNG(t, 40, 40, color.RGBA{220, 180, 40, 255}))
+	steps = len(s.undoWorkspace)
+	setItems(t, s, itemsNewTreasure, cup)
+	if f, ok := itemsField(s, "treasure.treasure.sprite"); !ok || f.TextValue != mod.AssetsFolder+"/items/cup.png" || len(s.undoWorkspace) != steps+1 {
+		t.Fatalf("the new treasure's sprite %+v, steps %d", f, len(s.undoWorkspace)-steps)
+	}
+	setItems(t, s, "treasure.treasure.price", "250")
+	setItems(t, s, "treasure.treasure.name.en", "Gold Cup")
+	m, ok := modItemOf(x, "treasure")
+	if !ok || !m.Treasure || m.Price != 250 {
+		t.Fatalf("the context's treasure %+v %v", m, ok)
+	}
+	if !slices.ContainsFunc(x.recordCatalog("item"), func(c ui.InspectionChoice) bool { return c.Value == int64(m.Code) }) {
+		t.Fatalf("the item choices do not offer the treasure %#x", m.Code)
+	}
+	setItems(t, s, "treasure.treasure.remove", "true")
+	if _, ok := itemsField(s, "treasure.treasure.price"); ok {
+		t.Fatal("the removed treasure is still listed")
 	}
 }
 

@@ -84,6 +84,14 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 		}
 		out = append(out, record{w.Line, sourceRow{table: "weapon", identity: "weapon " + w.Key, pairs: pairs}})
 	}
+	for _, r := range d.Treasures {
+		pairs := []missionPair{{"key", str("key", r.Key)}, {"name", str("name", r.NameKey)}, {"price", num(r.Price)}}
+		pairs = opt(pairs, "sprite", r.Sprite)
+		if firstErr != nil {
+			return nil, firstErr
+		}
+		out = append(out, record{r.Line, sourceRow{table: "treasure", identity: "treasure " + r.Key, pairs: pairs}})
+	}
 	for _, c := range d.Changes {
 		pairs := []missionPair{{"item", str("item", c.Item)}}
 		if firstErr != nil {

@@ -179,6 +179,7 @@ func draftItems(r DataReader, d *Data, view DraftView, text func() (textLookup, 
 	items.Changes = slices.DeleteFunc(items.Changes, func(c ItemChange) bool { return fixed(c.File) })
 	items.Materials = slices.DeleteFunc(items.Materials, func(r ItemMaterial) bool { return fixed(r.File) })
 	items.Weapons = slices.DeleteFunc(items.Weapons, func(r WeaponRow) bool { return fixed(r.File) })
+	items.Treasures = slices.DeleteFunc(items.Treasures, func(r TreasureRow) bool { return fixed(r.File) })
 	if items.Empty() {
 		items.Mods = nil
 	}

@@ -3,6 +3,7 @@ package mod
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"againrom/pkg/namefold"
@@ -41,7 +42,10 @@ type Speaker struct {
 	// BoundMod is the mod whose map the record is bound to: the one that set
 	// Map and Unit, not a later mod that only renames the record.
 	BoundMod string
-	Off      bool
+	// Figure is the tavern talk-cell sheet the record is drawn in, as the
+	// file writes it (TavernFigure); empty names none.
+	Figure string
+	Off    bool
 
 	Fields []PatchField
 }
@@ -56,7 +60,7 @@ type SpeakerData struct {
 func (d SpeakerData) Empty() bool { return len(d.Speakers) == 0 }
 
 // ParseSpeakers reads data/speakers.toml of the mod id: [[speaker]] tables
-// with the keys id, name, picture, map, unit and off. A refusal names the file
+// with the keys id, name, picture, map, unit, figure and off. A refusal names the file
 // and the line.
 func ParseSpeakers(id, file string, data []byte) (SpeakerData, error) {
 	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
@@ -107,13 +111,18 @@ func ParseSpeakers(id, file string, data []byte) (SpeakerData, error) {
 					err = bad(p.line, "unit must be a unit's script number, from 1 to 65535")
 				}
 				s.Unit, hasUnit = int32(p.val.num), true
+			case "figure":
+				text(&s.Figure)
+				if _, ok := ParseTavernFigure(s.Figure); err == nil && !ok {
+					err = bad(p.line, "figure %q is not a tavern figure: HeroFighter, HeroMage or Unit<n>, n from 1 to %d", s.Figure, MaxTavernSheet)
+				}
 			case OffField:
 				if p.val.kind != tomlBool {
 					err = bad(p.line, "off must be true or false, not %s", p.val.kind)
 				}
 				s.Off = p.val.flag
 			default:
-				err = bad(p.line, "unknown key %q (keys: id, name, picture, map, unit, off)", p.key)
+				err = bad(p.line, "unknown key %q (keys: id, name, picture, map, unit, figure, off)", p.key)
 			}
 			if err != nil {
 				return SpeakerData{}, err
@@ -163,8 +172,51 @@ func (s Speaker) apply(r *Speaker) {
 			r.Picture, r.PictureBytes = s.Picture, s.PictureBytes
 		case "map", "unit":
 			r.Map, r.Unit, r.Bound, r.BoundMod = s.Map, s.Unit, s.Bound, s.Mod
+		case "figure":
+			r.Figure = s.Figure
 		}
 	}
+}
+
+// MaxTavernSheet is the highest n of a Unit<n> tavern sheet a figure may
+// name: the inn sheets' census tops out at Unit64 (TOWN-470).
+const MaxTavernSheet = 64
+
+// TavernFigure is the sheet a tavern talk cell draws a speaker record in, the
+// object bits the cell's loader reads (TAVERN-TALKPIC-016): HeroMage or
+// HeroFighter when Hero, else Unit<Sheet>. The loader reads no sex and paints
+// no worn layer: each sheet is a shipped animation drawn whole.
+type TavernFigure struct {
+	Hero, Mage bool
+	Sheet      int
+}
+
+// ParseTavernFigure reads a figure as the speakers file writes it:
+// HeroFighter, HeroMage or Unit<n> with n from 1 to MaxTavernSheet.
+func ParseTavernFigure(s string) (TavernFigure, bool) {
+	switch s {
+	case "HeroFighter":
+		return TavernFigure{Hero: true}, true
+	case "HeroMage":
+		return TavernFigure{Hero: true, Mage: true}, true
+	}
+	digits, ok := strings.CutPrefix(s, "Unit")
+	n, err := strconv.Atoi(digits)
+	if !ok || err != nil || n < 1 || n > MaxTavernSheet || strconv.Itoa(n) != digits {
+		return TavernFigure{}, false
+	}
+	return TavernFigure{Sheet: n}, true
+}
+
+// String is the figure as the speakers file writes it.
+func (f TavernFigure) String() string {
+	switch {
+	case f.Hero && f.Mage:
+		return "HeroMage"
+	case f.Hero:
+		return "HeroFighter"
+	}
+	return "Unit" + strconv.Itoa(f.Sheet)
 }
 
 // MergeSpeakers is the speaker records of the set after the layer step. Layer

@@ -92,6 +92,7 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 			if r.Bound {
 				out = append(out, x.pageLine(key+"bound", "", fmt.Sprintf(x.word("editor.speakers.bound"), r.Unit, r.Map)))
 			}
+			out = append(out, s.speakerFigureField(key, r))
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.speakers.remove"), Meaning: x.word("editor.speakers.remove.help"), Action: true, Column: 1})
 		for k := start; k < len(out); k++ {
@@ -99,6 +100,42 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 		}
 	}
 	return out
+}
+
+// speakerFigureField is the choice of record r's tavern figure: None, then
+// each sheet the first game's tavern draws, valued from 1 in that order.
+func (s *mapInspectionEdits) speakerFigureField(key string, r mod.Speaker) ui.InspectionField {
+	x := s.inspector
+	f := ui.InspectionField{Key: key + "figure", Label: x.word("editor.speakers.figure"), Meaning: x.word("editor.speakers.figure.help"),
+		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.speakers.figure.none")}}
+	for i, sheet := range tavernSheets(ROM1TownDescription()) {
+		f.Choices = append(f.Choices, x.textChoice(int64(i+1), sheet.String()))
+		if sheet.String() == r.Figure {
+			f.Value = int64(i + 1)
+		}
+	}
+	if r.Figure != "" && f.Value == 0 {
+		f.Value = int64(len(f.Choices))
+		f.Choices = append(f.Choices, x.textChoice(f.Value, r.Figure))
+	}
+	return f
+}
+
+// speakerFigure is the figure a Speakers page value names: a choice's
+// number, or a figure as the file writes it; "" for None.
+func speakerFigure(value string) (string, bool) {
+	sheets := tavernSheets(ROM1TownDescription())
+	if n, err := strconv.Atoi(strings.TrimSpace(value)); err == nil {
+		if n == 0 {
+			return "", true
+		}
+		if n < 0 || n > len(sheets) {
+			return "", false
+		}
+		return sheets[n-1].String(), true
+	}
+	fig, ok := mod.ParseTavernFigure(strings.TrimSpace(value))
+	return fig.String(), ok && slices.Contains(sheets, fig)
 }
 
 // editSpeakers is one draft step of the speakers file in the project w.
@@ -223,6 +260,19 @@ func (s *mapInspectionEdits) editSpeaker(k kindFiles, d *mod.SpeakerData, i int,
 		}
 		r.Name = value
 		r.SetField("name")
+	case "figure":
+		if r.Off {
+			return gone
+		}
+		fig, ok := speakerFigure(value)
+		if !ok {
+			return fmt.Errorf(x.word("editor.speakers.err.figure"), value)
+		}
+		if r.Figure = fig; fig == "" {
+			r.Fields = slices.DeleteFunc(slices.Clone(r.Fields), func(f mod.PatchField) bool { return f.Name == "figure" })
+		} else {
+			r.SetField("figure")
+		}
 	default:
 		return gone
 	}
@@ -282,15 +332,18 @@ func (s *mapInspectionEdits) speakerPictureImport(i int, value string, gone erro
 	}}, nil
 }
 
-// speakerUses is where the open project names record id in a message: the
-// project's page and strings files, the open map's pages and the mod's page
-// files the project does not hold.
+// speakerUses is where the open project names record id in a message or a
+// tavern row: the towns file, the project's page and strings files, the
+// open map's pages and the mod's page files the project does not hold.
 func (s *mapInspectionEdits) speakerUses(w *editorWorkspaceState, id int32) []string {
 	var uses []string
 	scan := func(place string, b []byte) {
 		if namesSpeaker(string(b), int(id)) && !slices.Contains(uses, place) {
 			uses = append(uses, place)
 		}
+	}
+	if slices.ContainsFunc(w.Project.Towns, func(o mod.OfferRecord) bool { return !o.Off && o.Row.Speaker == int(id) }) {
+		uses = append(uses, mod.TownsFile)
 	}
 	held := map[string]bool{}
 	for name, b := range w.Project.Files {

@@ -65,15 +65,30 @@ func chapterRowIn(rows []town.OfferRow, n int, b TownBuilding, npc, mission int)
 
 // shows reports whether building b's element of the live chapter is on
 // offer now: the row's test over what the campaign has won and the mod
-// globals it holds.
+// globals it holds; a once row that has played is not.
 func (t *Town) shows(b TownBuilding, npc, mission int) bool {
 	n := t.ChapterData().Mission
 	r, ok := t.camp.chapterRow(n, b, npc, mission)
+	if ok && r.Once && t.reports.wasHeard(r.Talk.Mod, r) {
+		return false
+	}
 	var audience *offerAudience
 	if t.audience != nil {
 		audience = t.audience()
 	}
 	return !ok || innState{every: true, stage: n, won: t.Done, globals: t.camp.Towns.globalsOver(t.globals), audience: audience}.admits(r)
+}
+
+// tavernTalker is the record that speaks for the live chapter's tavern row
+// of npc: the mod speaker record the row names, else npc itself.
+func (t *Town) tavernTalker(npc, mission int) int {
+	if t == nil {
+		return npc
+	}
+	if r, ok := t.camp.chapterRow(t.ChapterData().Mission, TownTavern, npc, mission); ok && r.Speaker != 0 {
+		return r.Speaker
+	}
+	return npc
 }
 
 // bindAudience lets the session's town read the party for its rows'

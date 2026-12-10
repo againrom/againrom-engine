@@ -139,6 +139,10 @@ func tavernTalkFrames(art *ui.TownTavernArt, o tavernTalkObject) []image.Image {
 func (t *townScreen) tavernTalkObject(npc int) tavernTalkObject {
 	rec, known := t.in.NPCFaces[int32(npc)]
 	in := innActorInput{party: t.shopParty(), stock: t.tavernStockActors(), record: rec, known: known, campaign: t.state(), install: t.in}
+	if t.in.Table != nil {
+		e, _ := t.in.Table.NPCCatalog.Entry(int32(npc))
+		in.figure = e.Figure
+	}
 	return innActor(t.innProfile(), npc, in).object
 }
 

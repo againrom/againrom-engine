@@ -16,6 +16,32 @@ import (
 // five bits wide, so each item table has room for rows 0 to 31.
 const maxItemRow = 31
 
+// maxTreasureRow is the highest carried row a treasure takes. A carried code
+// spends its whole low byte on the row (ITEM-CODE-029); the second game's
+// bag reads bit 7 of that byte as a book, so both games stop below it.
+const maxTreasureRow = 0x7f
+
+// nextTreasureCode is the carried code of the lowest free row from *next on,
+// which it moves past. A row the documents gate reads (ITEM-DOC-053) is
+// skipped, so a treasure never opens the documents panel.
+func nextTreasureCode(next *int) (data.ItemCode, bool) {
+	for ; *next <= maxTreasureRow; *next++ {
+		code := data.ItemCode(data.ItemClassCarried<<8 | *next)
+		if !data.RaisesDocuments(code) {
+			*next++
+			return code, true
+		}
+	}
+	return 0, false
+}
+
+// treasureIcon is the inventory picture a treasure's sprite gives its code.
+type treasureIcon struct {
+	row  mod.TreasureRow
+	code data.ItemCode
+	icon []byte
+}
+
 // itemClass is one of the three item tables a code's class field selects.
 type itemClass struct {
 	name string

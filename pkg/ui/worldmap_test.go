@@ -237,6 +237,30 @@ func TestWorldMapCompositionStampsBallOnlyAtEveryEighthRevealedCoordinate(t *tes
 			t.Fatalf("route point %d (%v) = %v, want %v", i, p, c, want)
 		}
 	}
+	// A Ball keeps its own pixels on a road of zero colour (the main
+	// party's) and on the homeward road; a record's Road tints it by
+	// luminance, the brightest pixel drawing the colour itself, and tints
+	// the Cross's dot at the record.
+	ball := image.NewRGBA(image.Rect(0, 0, 3, 3))
+	ball.SetRGBA(1, 1, color.RGBA{R: 240, G: 200, B: 60, A: 255})
+	ball.SetRGBA(0, 1, color.RGBA{R: 120, G: 100, B: 30, A: 255})
+	blue := color.RGBA{R: 48, G: 104, B: 240, A: 255}
+	v.Ball, v.Selected = ball, 0
+	for _, c := range []struct {
+		road                color.RGBA
+		returning           bool
+		centre, side, cross color.RGBA
+	}{
+		{color.RGBA{}, false, ball.RGBAAt(1, 1), ball.RGBAAt(0, 1), worldMapMark},
+		{blue, false, blue, color.RGBA{R: 24, G: 52, B: 120, A: 255}, blue},
+		{blue, true, ball.RGBAAt(1, 1), ball.RGBAAt(0, 1), worldMapFallback},
+	} {
+		v.Missions[0].Road, v.Returning = c.road, c.returning
+		got := ComposeWorldMap(v)
+		if centre, side, cross := got.RGBAAt(10, 5), got.RGBAAt(9, 5), got.RGBAAt(600, 470); centre != c.centre || side != c.side || cross != c.cross {
+			t.Fatalf("road %v returning %t: ball %v %v cross %v, want %v %v %v", c.road, c.returning, centre, side, cross, c.centre, c.side, c.cross)
+		}
+	}
 }
 
 func TestApplicationDrivesAndDrawsTheWorldMapThroughTown(t *testing.T) {

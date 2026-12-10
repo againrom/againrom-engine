@@ -118,6 +118,9 @@ type Mission struct {
 	// MapPoint is the mission's world-map point, as a town's map-point
 	// states it; a number the registry places keeps the registry's point.
 	MapPoint *town.MapPoint `json:",omitempty"`
+	// RouteColor names the colour of the road to the mission from
+	// RouteColors; empty takes its party's (RoadColor).
+	RouteColor string `json:",omitempty"`
 
 	// Class and Sex name the starting heroes a guest mission plays for, as
 	// herokind.Parse reads them; both empty is every hero. Missions after one
@@ -567,6 +570,12 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			case "passage":
 				if m.Passage, err = str(); err == nil && !slices.Contains(Passages, m.Passage) {
 					err = bad(p.line, "passage is %q; use \"%s\"", m.Passage, strings.Join(Passages, `" or "`))
+				}
+			case "route_color":
+				if m.RouteColor, err = str(); err == nil {
+					if _, ok := RouteColorNamed(m.RouteColor); !ok {
+						err = bad(p.line, "route_color is %q; use \"%s\"", m.RouteColor, strings.Join(RouteColorNames(), `" or "`))
+					}
 				}
 			case "map-point":
 				var mp town.MapPoint

@@ -58,6 +58,9 @@ type shopRules[T any, S ~int] struct {
 	// unsold names an item the sale leaves on the table; one of price 0
 	// stays under any rules.
 	unsold func(T) bool
+	// unshelved names an item the sale takes and puts on no shelf, so the
+	// shop never sells it.
+	unshelved func(T) bool
 }
 
 // sells is the one check of a merchant's item: n units in stock and a purse
@@ -318,7 +321,9 @@ func (d *shopDeal[T, S]) sell(r shopRules[T, S], purse int64) (paid int64, ok bo
 			continue
 		}
 		paid += shopHalfUp(r.count(place.ShopItem) * r.price(place.ShopItem))
-		d.returnToShelf(r, r.shelve(place.ShopItem), place.ShopItem)
+		if r.unshelved == nil || !r.unshelved(place.ShopItem) {
+			d.returnToShelf(r, r.shelve(place.ShopItem), place.ShopItem)
+		}
 	}
 	d.table = kept
 	return paid, true

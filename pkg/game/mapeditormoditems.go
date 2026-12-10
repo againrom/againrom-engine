@@ -26,7 +26,11 @@ const (
 	itemsNewWeapon   = "new.weapon"
 	itemsNewChange   = "new.change"
 	itemsNewMaterial = "new.material"
+	itemsNewTreasure = "new.treasure"
 )
+
+// newTreasurePrice is the price a treasure the page adds starts with.
+const newTreasurePrice = 100
 
 // itemNumberWords are the labels of an added armour row's numbers, which a
 // refused number names.
@@ -234,14 +238,15 @@ func rowOff(items mod.ItemData, key string) bool {
 // ownItem reports that key names an armour or weapon row the mod adds.
 func ownItem(items mod.ItemData, key string) bool {
 	return slices.ContainsFunc(items.Rows, func(r mod.ItemRow) bool { return r.Key == key }) ||
-		slices.ContainsFunc(items.Weapons, func(w mod.WeaponRow) bool { return w.Key == key })
+		slices.ContainsFunc(items.Weapons, func(w mod.WeaponRow) bool { return w.Key == key }) ||
+		slices.ContainsFunc(items.Treasures, func(r mod.TreasureRow) bool { return r.Key == key })
 }
 
 // itemThings is the number of things the items page lists: each added row,
 // each change of a game item and each material record. A change of an added
 // row is that row's switch, not a thing of its own.
 func itemThings(items mod.ItemData) int {
-	n := len(items.Rows) + len(items.Weapons) + len(items.Materials)
+	n := len(items.Rows) + len(items.Weapons) + len(items.Materials) + len(items.Treasures)
 	for _, c := range items.Changes {
 		if !ownItem(items, c.Item) {
 			n++
@@ -278,6 +283,9 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		s.itemChoice(itemsNewChange, x.word("editor.items.new.change"), x.word("editor.items.new.change.help"), "", install, anyItem, nil, true),
 		s.itemChoice(itemsNewMaterial, x.word("editor.items.new.material"), x.word("editor.items.new.material.help"), "", install, anyItem, items.Weapons, true),
 	}
+	addTreasure := workspaceText(itemsNewTreasure, x.word("editor.items.new.treasure"), "")
+	addTreasure.Pick, addTreasure.Meaning = []string{"png"}, x.word("editor.items.new.treasure.help")
+	out = append(out, addTreasure)
 	heads := map[string]bool{}
 	group := func(head string, fields ...ui.InspectionField) {
 		// Two records may carry one name (two armours from one game item); a
@@ -394,6 +402,13 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		fields = append(fields, sprite(k, w.Sprite, codeOf(w.Base))...)
 		fields = append(fields, switchRow(k, rowOff(items, w.Key))...)
 		group(fmt.Sprintf(x.word("editor.items.weapon"), itemPlaceName(w.Name, w.Key)), append(fields, remove(k))...)
+	}
+	for _, r := range items.Treasures {
+		k := "treasure." + r.Key + "."
+		fields := append(names(k, r.NameKey), num(k+"price", "editor.items.price", "editor.items.treasure.price.help", r.Price))
+		fields = append(fields, sprite(k, r.Sprite, 0)...)
+		fields = append(fields, switchRow(k, rowOff(items, r.Key))...)
+		group(fmt.Sprintf(x.word("editor.items.treasure"), itemPlaceName(r.Name, r.Key)), append(fields, remove(k))...)
 	}
 	for i, c := range items.Changes {
 		if ownItem(items, c.Item) {
@@ -537,9 +552,12 @@ func (s *mapInspectionEdits) itemsEdit(key, value string) (*ui.InspectionDocumen
 	if value == "0" && slices.Contains(itemsPrompts, key) {
 		return nil, nil
 	}
+	if key == itemsNewTreasure && value != "" {
+		return s.newTreasure(value, false)
+	}
 	if record, id, field, ok := modRowIDs(key, 1); ok && field == "sprite" && value != "" {
 		switch record {
-		case "item", "weapon":
+		case "item", "weapon", "treasure":
 			_, d, err := s.ImportItemSprite(id, value, false)
 			return d, err
 		case "material":
@@ -581,6 +599,13 @@ var itemsRows = pageRows{kinds: []pageKind{
 		return ids
 	}},
 	placedKind("material", func(d mod.Data) int { return len(d.Items.Materials) }),
+	{name: "treasure", ids: func(_ *mapInspectionEdits, d mod.Data) []string {
+		var ids []string
+		for _, r := range d.Items.Treasures {
+			ids = append(ids, r.Key)
+		}
+		return ids
+	}},
 }, draft: (*mapInspectionEdits).itemsDraft, files: func(*editorModDocument) []string { return itemFiles() },
 	text: func(s *mapInspectionEdits) rowText { return s.itemNames }}
 
@@ -622,6 +647,12 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			d.Changes = append(d.Changes, c)
 			return nil
 		})
+	case itemsNewTreasure:
+		im, err := s.itemSpriteImport(value, s.newTreasureEdit())
+		if err != nil {
+			return err
+		}
+		return k.importFiles(im)
 	case itemsNewMaterial:
 		return s.writeItemsDraft(k.w, func(d *mod.ItemData, _ map[string]mod.Strings) error {
 			it, name, ok := pickedItem(value, install, anyItem, d.Weapons)
@@ -636,7 +667,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 	if !ok || field == "" {
 		return gone
 	}
-	if field == "sprite" && value != "" && (record == "item" || record == "weapon" || record == "material") {
+	if field == "sprite" && value != "" && (record == "item" || record == "weapon" || record == "treasure" || record == "material") {
 		edit := itemRowSprite(id, x.modGone("editor.items.err.gone", id))
 		if record == "material" {
 			edit = materialSpriteEdit(id, x.modGone("editor.items.err.gone", "material."+id+".sprite"))
@@ -676,7 +707,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 	}
 	return s.writeItemsDraft(k.w, func(d *mod.ItemData, sets map[string]mod.Strings) error {
 		if lang, ok := strings.CutPrefix(field, "name."); ok {
-			if record == "item" || record == "weapon" {
+			if record == "item" || record == "weapon" || record == "treasure" {
 				return setItemRowName(d, sets, record, id, lang, value, gone)
 			}
 			if record == "material" {
@@ -775,6 +806,23 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			default:
 				return gone
 			}
+		case "treasure":
+			i := slices.IndexFunc(d.Treasures, func(r mod.TreasureRow) bool { return r.Key == id })
+			if i < 0 {
+				return gone
+			}
+			switch field {
+			case "price":
+				return number(&d.Treasures[i].Price, x.word("editor.items.price"))
+			case "sprite":
+				// A treasure always shows a picture: an empty sprite keeps it.
+			case "off":
+				switchItemRow(d, id)
+			case "remove":
+				removeItemRow(d, id)
+			default:
+				return gone
+			}
 		case "change", "material":
 			n, err := strconv.Atoi(id)
 			if err != nil || n < 0 || record == "change" && n >= len(d.Changes) || record == "material" && n >= len(d.Materials) {
@@ -831,8 +879,10 @@ func setItemRowName(d *mod.ItemData, sets map[string]mod.Strings, record, id, la
 		if i := slices.IndexFunc(d.Rows, func(r mod.ItemRow) bool { return r.Key == id }); i >= 0 {
 			nameKey = &d.Rows[i].NameKey
 		}
-	} else if i := slices.IndexFunc(d.Weapons, func(w mod.WeaponRow) bool { return w.Key == id }); i >= 0 {
+	} else if i := slices.IndexFunc(d.Weapons, func(w mod.WeaponRow) bool { return w.Key == id }); record == "weapon" && i >= 0 {
 		nameKey = &d.Weapons[i].NameKey
+	} else if i := slices.IndexFunc(d.Treasures, func(r mod.TreasureRow) bool { return r.Key == id }); record == "treasure" && i >= 0 {
+		nameKey = &d.Treasures[i].NameKey
 	}
 	if nameKey == nil || sets[lang] == nil {
 		return gone
@@ -971,6 +1021,7 @@ func switchItemRow(d *mod.ItemData, key string) {
 func removeItemRow(d *mod.ItemData, key string) {
 	d.Rows = slices.DeleteFunc(d.Rows, func(r mod.ItemRow) bool { return r.Key == key })
 	d.Weapons = slices.DeleteFunc(d.Weapons, func(w mod.WeaponRow) bool { return w.Key == key })
+	d.Treasures = slices.DeleteFunc(d.Treasures, func(r mod.TreasureRow) bool { return r.Key == key })
 	d.Changes = slices.DeleteFunc(d.Changes, func(c mod.ItemChange) bool { return c.Item == key })
 	d.Materials = slices.DeleteFunc(d.Materials, func(m mod.ItemMaterial) bool { return m.Item == key })
 }
@@ -998,15 +1049,46 @@ func (s *mapInspectionEdits) ImportItemSprite(key, source string, replace bool) 
 	}, itemRowSprite(key, s.inspector.modGone("editor.items.err.gone", key)))
 }
 
+// itemSpriteEdit is an items edit that takes the path a picture import gave.
+type itemSpriteEdit func(d *mod.ItemData, sets map[string]mod.Strings, rel string) error
+
+// newTreasure imports the host picture source into the open mod and adds a
+// treasure that shows it, in one draft step through the one file import.
+func (s *mapInspectionEdits) newTreasure(source string, replace bool) (*ui.InspectionDocument, error) {
+	_, d, err := s.importItemSprite(source, replace, func() (*ui.InspectionDocument, error) {
+		return s.newTreasure(source, true)
+	}, s.newTreasureEdit())
+	return d, err
+}
+
+// newTreasureEdit adds a treasure showing the picture rel: its key is the
+// record key rule's "treasure", numbered while held, its name in every
+// language the page's word for a treasure, and its price newTreasurePrice.
+func (s *mapInspectionEdits) newTreasureEdit() itemSpriteEdit {
+	return func(d *mod.ItemData, sets map[string]mod.Strings, rel string) error {
+		key := mod.RecordKey("treasure", func(k string) bool { return ownItem(*d, k) })
+		nameKey := makeTextKey(sets, "item."+key)
+		for _, l := range textLanguages() {
+			sets[l][nameKey] = s.inspector.word("editor.items.treasure.name")
+		}
+		d.Treasures = append(d.Treasures, mod.TreasureRow{Key: key, NameKey: nameKey, Price: newTreasurePrice, Sprite: rel})
+		return nil
+	}
+}
+
 // itemRowSprite makes rel the sprite of the added row key.
-func itemRowSprite(key string, gone error) func(*mod.ItemData, string) error {
-	return func(d *mod.ItemData, rel string) error {
+func itemRowSprite(key string, gone error) itemSpriteEdit {
+	return func(d *mod.ItemData, _ map[string]mod.Strings, rel string) error {
 		if i := slices.IndexFunc(d.Rows, func(r mod.ItemRow) bool { return r.Key == key }); i >= 0 {
 			d.Rows[i].Sprite = rel
 			return nil
 		}
 		if i := slices.IndexFunc(d.Weapons, func(r mod.WeaponRow) bool { return r.Key == key }); i >= 0 {
 			d.Weapons[i].Sprite = rel
+			return nil
+		}
+		if i := slices.IndexFunc(d.Treasures, func(r mod.TreasureRow) bool { return r.Key == key }); i >= 0 {
+			d.Treasures[i].Sprite = rel
 			return nil
 		}
 		return gone
@@ -1016,7 +1098,7 @@ func itemRowSprite(key string, gone error) func(*mod.ItemData, string) error {
 // importItemSprite imports the host picture source and makes edit's change
 // of the items with its path in the same draft step; again repeats the
 // import once a held file may be replaced.
-func (s *mapInspectionEdits) importItemSprite(source string, replace bool, again func() (*ui.InspectionDocument, error), edit func(*mod.ItemData, string) error) (string, *ui.InspectionDocument, error) {
+func (s *mapInspectionEdits) importItemSprite(source string, replace bool, again func() (*ui.InspectionDocument, error), edit itemSpriteEdit) (string, *ui.InspectionDocument, error) {
 	if err := s.prepareWorkspace(); err != nil {
 		return "", nil, err
 	}
@@ -1033,13 +1115,13 @@ func (s *mapInspectionEdits) importItemSprite(source string, replace bool, again
 
 // itemSpriteImport is the host picture source on its way into the mod as
 // an item sprite, with edit's change of the items given its path.
-func (s *mapInspectionEdits) itemSpriteImport(source string, edit func(*mod.ItemData, string) error) (pageImport, error) {
+func (s *mapInspectionEdits) itemSpriteImport(source string, edit itemSpriteEdit) (pageImport, error) {
 	rel, data, err := s.modAssetDraft(mod.ItemSprite.Kind, source, modAssetName(source))
 	if err != nil {
 		return pageImport{}, err
 	}
 	return pageImport{files: []modDraftFile{{rel, data}}, edit: func(w *editorWorkspaceState, rels []string) error {
-		return s.writeItemsDraft(w, func(d *mod.ItemData, _ map[string]mod.Strings) error { return edit(d, rels[0]) })
+		return s.writeItemsDraft(w, func(d *mod.ItemData, sets map[string]mod.Strings) error { return edit(d, sets, rels[0]) })
 	}}, nil
 }
 
@@ -1056,8 +1138,8 @@ func (s *mapInspectionEdits) materialSprite(n, source string, replace bool) (*ui
 
 // materialSpriteEdit makes rel the sprite of the material record at place
 // n and allows its pair.
-func materialSpriteEdit(n string, gone error) func(*mod.ItemData, string) error {
-	return func(d *mod.ItemData, rel string) error {
+func materialSpriteEdit(n string, gone error) itemSpriteEdit {
+	return func(d *mod.ItemData, _ map[string]mod.Strings, rel string) error {
 		i, err := strconv.Atoi(n)
 		if err != nil || i < 0 || i >= len(d.Materials) {
 			return gone

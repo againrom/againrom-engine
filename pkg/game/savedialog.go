@@ -141,9 +141,7 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 			// overwrite must leave the World and its hash as they were.
 			var raw []byte
 			var notice string
-			var captured Snapshot
 			err = f.captureSave(captureTentative, request.OnMap, func(s Snapshot, _ string) error {
-				captured = s
 				notifySaveCapture(observers, "f2", s)
 				var err error
 				raw, notice, err = f.playerMissionSave(s, label)
@@ -152,8 +150,9 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 			if err != nil {
 				return ui.PreparedSave{}, f.playerSaveError(err)
 			}
-			ext := saveExtOf(captured)
-			if own, ok := savename.Of(request.Name); ok {
+			// A state that does not fit SAV is SAVX whatever the name says.
+			ext := saveExtOf(raw)
+			if own, ok := savename.Of(request.Name); ok && ext == savename.Original {
 				ext = own
 			}
 			payloads := []namedSavePayload{{ext, raw}}

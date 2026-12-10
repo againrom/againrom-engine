@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -11,6 +12,7 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/modrt"
 	"againrom/pkg/ui"
 )
 
@@ -324,6 +326,78 @@ func TestEditorMissionFormWritesTheReportByNameInTheFirstGame(t *testing.T) {
 	}
 	if table, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(mod.MissionsFile))); err != nil || bytes.Contains(table, []byte("report")) {
 		t.Fatalf("saved table after None:\n%s %v", table, err)
+	}
+}
+
+// The Missions page offers the road colour as Auto and the palette; the
+// chosen name is saved into the row and loads back, Auto takes it out, and
+// the game's mod load refuses a name outside the palette by mod, file and
+// line.
+func TestEditorMissionFormWritesTheRoadColour(t *testing.T) {
+	f, e := workspaceFixture(t)
+	decl := "[[mission]]\nkey = 'first'\nnumber = 25\nmap = 'maps/first.alm'\nafter = 20\nparty = [{character = 'npc22'}]\n"
+	dir := writeEditorMod(t, t.TempDir(), decl)
+	writeTestPlayInput(t, filepath.Join(dir, "maps", "first.alm"), e.Document().SourceBytes)
+	s := selectProject(t, f, e, dir, "maps/first.alm")
+	field := func(want int64) {
+		t.Helper()
+		for _, f := range s.WorkspaceFields("package") {
+			if f.Key != "route_color" {
+				continue
+			}
+			var labels []string
+			for _, c := range f.Choices {
+				labels = append(labels, c.Label)
+			}
+			if len(labels) != 1+len(mod.RouteColors) || labels[0] != "Auto" || labels[7] != "Orange" || f.Value != want {
+				t.Fatalf("road colour choices %q value %d, want value %d", labels, f.Value, want)
+			}
+			return
+		}
+		t.Fatal("the Missions page has no road colour field")
+	}
+	table := func() []byte {
+		t.Helper()
+		if _, err := s.SaveIntoMod(); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(mod.MissionsFile)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	field(0)
+	if _, err := s.SetWorkspaceField("package", "route_color", "7"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField("package", "route_color", "10"); err == nil {
+		t.Fatal("a choice past the palette was accepted")
+	}
+	field(7)
+	if b := table(); !bytes.Contains(b, []byte(`route_color = "orange"`)) {
+		t.Fatalf("saved table:\n%s", b)
+	}
+	if m := loadWorkspaceMod(t, f.root, dir, 0); m.RouteColor != "orange" || m.RoadColor() != mod.RouteColors[6].Color {
+		t.Fatalf("reloaded road colour %q %v", m.RouteColor, m.RoadColor())
+	}
+	if _, err := s.SetWorkspaceField("package", "route_color", "0"); err != nil {
+		t.Fatal(err)
+	}
+	field(0)
+	b := table()
+	if bytes.Contains(b, []byte("route_color")) {
+		t.Fatalf("saved table after Auto:\n%s", b)
+	}
+	b = append(b, []byte("route_color = \"pink\"\n")...)
+	writeFileAll(t, filepath.Join(dir, filepath.FromSlash(mod.MissionsFile)), b)
+	entries, err := mod.Resolve(filepath.Dir(dir), []string{filepath.Base(dir)})
+	if err == nil {
+		_, err = modrt.Load(entries, BaseID(InspectInstall(f.root)), nil, modrt.Options{})
+	}
+	want := fmt.Sprintf("mod %q: %s:%d: route_color is \"pink\"", filepath.Base(dir), mod.MissionsFile, bytes.Count(b, []byte("\n")))
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("load of a row naming pink: %v, want %q", err, want)
 	}
 }
 

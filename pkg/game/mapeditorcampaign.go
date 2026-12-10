@@ -14,7 +14,7 @@ import (
 
 func campaignFieldKey(key string) bool {
 	return key == "AutoGetMission" || key == "landing" || key == "guest" || key == "chapter" ||
-		key == "gold" || key == "class" || key == "sex" || key == "report" || rowTableKey(key)
+		key == "gold" || key == "class" || key == "sex" || key == "report" || key == "route_color" || rowTableKey(key)
 }
 
 func (s *mapInspectionEdits) campaignRow(w *editorWorkspaceState, n int) (int, error) {
