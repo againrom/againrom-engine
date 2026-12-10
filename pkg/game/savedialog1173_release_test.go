@@ -401,7 +401,7 @@ func TestReleaseSaveDialog1173TownPairOverwriteAndRefusal(t *testing.T) {
 		}
 	}
 	gold := f.Town.gold
-	f.Town.gold = -1
+	f.Town.gold = 1 << 32
 	if err := app.HeadlessGameMenuAction("save"); err != nil {
 		t.Fatal(err)
 	}
@@ -416,7 +416,7 @@ func TestReleaseSaveDialog1173TownPairOverwriteAndRefusal(t *testing.T) {
 			t.Fatal("failed preparation published output", err)
 		}
 	}
-	if f.Town.gold != -1 {
+	if f.Town.gold != 1<<32 {
 		t.Fatal("failed preparation changed current purse")
 	}
 	f.Town.gold = gold

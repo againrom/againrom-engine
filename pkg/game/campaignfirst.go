@@ -54,6 +54,8 @@ func (firstCampaignRules) recordProfile() campaignRecordProfile {
 	return campaignRecordProfile{offerLabels: offerLabelsOfChapter}
 }
 
+func (firstCampaignRules) purse() townPurse { return townPurse{signed: true} }
+
 func (r firstCampaignRules) validateSession(s *currentSessionData) error {
 	if r.ownsGame(s.Game) != nil {
 		return fmt.Errorf("invalid current save game")

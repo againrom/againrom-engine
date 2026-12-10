@@ -207,7 +207,7 @@ func TestSaveSeamsUsesOneProducerAcrossProvenance(t *testing.T) {
 func TestSaveSeamsRejectsInvalidCurrentStateWithoutPublishing(t *testing.T) {
 	f, document := originalCityRouteFixture(t)
 	document.err = errors.New("obsolete writer must not choose the route")
-	f.Town.gold = -1
+	f.Town.gold = 1 << 32
 	before := mapload.CloneParty(f.Carried)
 	dir := t.TempDir()
 	save, _, _ := f.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)

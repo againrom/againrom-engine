@@ -97,9 +97,13 @@ func (secondCampaignRules) refuseCompleted(f *FrontEnd, s Snapshot) error {
 	return nil
 }
 
+// purse: the second game's town reads the purse word unsigned (DIV-6129).
+func (secondCampaignRules) purse() townPurse { return townPurse{} }
+
 // recordProfile: the bank states the record of a session that holds the
 // destinations campaign; its town record carries its own home word, and a
 // SAVE writes the offer labels as LOAD stated them.
+
 func (secondCampaignRules) recordProfile() campaignRecordProfile {
 	return campaignRecordProfile{stated: secondStatedRecord,
 		statedHome:  [campaignRecordKinds]campaignHome{townRecord: homeTown},

@@ -297,7 +297,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 	}
 	for _, p := range sf.Players {
 		if p.Participant == 0 {
-			s.Town.gold = int(p.Money)
+			s.Town.gold = fileCampaign(sf).purse().gold(p.Money)
 			s.Town.playerColor = uint8(p.Fields.Value["F44"])
 			break
 		}
@@ -403,12 +403,12 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 		}
 	}
 	if savedPurse != nil {
-		candidate.town.gold = int(*savedPurse)
+		candidate.town.gold = fileCampaign(sf).purse().gold(*savedPurse)
 	}
 	if currentSession != nil {
 		candidate.offered = currentSession.Offered
 		if currentSession.MissionGold != nil {
-			candidate.town.gold = *currentSession.MissionGold
+			candidate.town.gold = fileCampaign(sf).purse().gold(uint32(*currentSession.MissionGold))
 		}
 	}
 	return &originalMissionPlan{candidate: candidate, restored: restored, report: report, savedPurse: savedPurse}, nil

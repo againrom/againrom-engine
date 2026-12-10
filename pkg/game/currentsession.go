@@ -112,7 +112,11 @@ func projectCurrentSession(doc *sav.DocumentData, s Snapshot) error {
 	documentMission := s.DocumentMission
 	a.Session.DocumentMission = &documentMission
 	if s.Mission != 0 {
+		// The record keeps the purse word, so a negative balance stays in range.
 		gold := s.Gold
+		if word, ok := campaignOf(s.game).purse().word(s.Gold); ok {
+			gold = int(word)
+		}
 		a.Session.MissionGold = &gold
 	}
 	if s.ApplicationState != nil && !s.ApplicationState.LocalOnly {

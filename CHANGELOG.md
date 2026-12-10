@@ -22,6 +22,7 @@ modder or developer can notice gets no entry.
 - [BASE] A save kept only as .savx opens LOAD on the main menu, and save numbers no longer repeat between .sav and .savx.
 - [BASE] Each companion's party walks to its mission on the world map along a road of its own colour; the main party's road is unchanged.
 - [BASE] A mage on automatic support heals the first wounded companion within Heal's reach and leaves a unit without Bless and Haste for 20 ticks after a Bless; a returning Outpost monster whose cell is taken waits for it instead of appearing on a distant free cell.
+- [ROM1] A purse a script took below zero now shows as negative in town and buys nothing in a shop, school or tavern; the save keeps the same 32 bits.
 
 ### For map makers and modders
 
