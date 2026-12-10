@@ -19,10 +19,16 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] A save kept only as .savx opens LOAD on the main menu, and save numbers no longer repeat between .sav and .savx.
 - [BASE] Each companion's party walks to its mission on the world map along a road of its own colour; the main party's road is unchanged.
 
 ### For map makers and modders
 
+- [BASE] The mod window keeps one size on every page; add buttons are plain labelled buttons; the chosen row is marked and a new row is chosen and shown; long lists scroll apart from the inspector; empty lists say so; a refused field shows in the window.
+- [BASE] The mod window's status, warnings and refusals read as sentences in the window's language and name the mission; a warning leaves when its cause is gone.
+- [BASE] The mod window's Start, Graph and World map pages: Close mod asks about unsaved changes, the mods path follows the typed id, the graph names towns and visitors, the world map marks the chosen mission.
+- [BASE] The mod window's Missions, Characters, Spells and Terrain pages use plain words, name the next mission, ask before removing a mission and caption their grids.
+- [BASE] The mod window's Items, Towns, Bodies, Companions, Screens, Settings, Speakers and Globals pages name records by their meaning, mark switched-off items, show speaker faces and let a setting's key be renamed.
 - [BASE] A mission row's route_color (a palette name: road, red, blue, green, cyan, violet, orange, white, magenta) sets the colour of the road to that mission; the Missions page offers it as Road colour.
 - [ROM1] A tavern talk row with nothing to give may state once = true: the talk plays once and the talker leaves; the mark survives SAVE and LOAD; the Towns page and the towns tools set it.
 - [ROM1] A tavern row with a talk may name speaker = <a mod speaker record>: its face on pages that name no speaker, in the left panel and as a report's giver; the talk cell draws the record's figure (HeroFighter, HeroMage or Unit<n>); the Towns page picks the speaker, the Speakers page the figure.

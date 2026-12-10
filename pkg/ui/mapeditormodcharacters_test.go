@@ -43,6 +43,12 @@ func TestModCharactersPageTitleAndRowsHaveHelp(t *testing.T) {
 			}
 			for row, field := range e.obj.rowField {
 				f := e.obj.fields[field]
+				if f.Action {
+					if len(s.Rows[row].ButtonTips) != 1 || s.Rows[row].ButtonTips[0] != e.editorHostText(f.Meaning) {
+						t.Errorf("%s full %v: button %s has tips %q", lang, full, f.Key, s.Rows[row].ButtonTips)
+					}
+					continue
+				}
 				if f.Meaning == "" || s.Rows[row].Help != e.editorHostText(f.Meaning) {
 					t.Errorf("%s full %v: field %s has popup help %q", lang, full, f.Key, s.Rows[row].Help)
 				}
@@ -67,7 +73,7 @@ func TestModWindowShowsCharactersThroughTheScopeTable(t *testing.T) {
 	e.doc.Edits = charactersHost{modesWorkspace: host, full: true}
 	e.showModPage(modPageCharacters)
 	spec, _, ok := e.modSpec()
-	if !ok || !slices.ContainsFunc(spec.Rows, func(row popupRow) bool { return slices.Contains(row.Buttons, "Delete character") }) {
+	if !ok || !slices.ContainsFunc(spec.Rows, func(row popupRow) bool { return slices.Contains(row.Buttons, "Remove character") }) {
 		t.Fatalf("the popup row builder lost the delete button: %+v", spec.Rows)
 	}
 }

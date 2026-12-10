@@ -116,6 +116,14 @@ func (e *MapEditor) placeSpec(id editorPopupID, s *popupSpec) {
 	e.pageSpec(id, s)
 }
 
+// presetSize gives spec s of popup id the size its builder states for every
+// page, while nobody dragged a size of their own.
+func (e *MapEditor) presetSize(id editorPopupID, s *popupSpec, size image.Point) {
+	if e.places[id].size == (image.Point{}) {
+		s.Size, s.MinWidth = size, size.X
+	}
+}
+
 // keepInRoom stands spec s of popup id, while nobody dragged or sized it, in
 // the middle of the editor window, or offset from the window it opened from
 // (openCentred), then moves it left and up by what its laid out window hangs

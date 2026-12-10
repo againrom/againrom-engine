@@ -89,6 +89,9 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 			file.Pick = []string{"png"}
 			file.Meaning = x.word("editor.speakers.picture.help")
 			out = append(out, name, x.dataLine(key+"file", r.Picture, pic), file)
+			if face, err := decodeSpeakerPicture(r.PictureBytes); err == nil && len(r.PictureBytes) != 0 {
+				out = append(out, ui.InspectionField{Key: key + "look", ReadOnly: true, Picture: face})
+			}
 			if r.Bound {
 				out = append(out, x.pageLine(key+"bound", "", fmt.Sprintf(x.word("editor.speakers.bound"), r.Unit, r.Map)))
 			}

@@ -25,41 +25,80 @@ func (s *mapInspectionEdits) graphOffers() []ui.InspectionField {
 	return out
 }
 
-func (s *mapInspectionEdits) missionLinkFields(n int, row mod.Mission) []ui.InspectionField {
+// graphNodeLabel is the name a graph node goes by in a mission's link fields.
+func (s *mapInspectionEdits) graphNodeLabel(node ui.CampaignGraphNode) string {
 	x, w := s.inspector, s.workspace
+	switch node.Kind {
+	case ui.GraphMission:
+		return s.missionLabel(w.Project, node.Number)
+	case ui.GraphTown:
+		return fmt.Sprintf(x.word("editor.graph.town"), node.Number)
+	case ui.GraphHandout:
+		switch node.Place {
+		case ui.GraphShop:
+			return x.word("editor.graph.shop")
+		case ui.GraphSchool:
+			return x.word("editor.graph.school")
+		}
+		return fmt.Sprintf(x.word("editor.graph.inn"), node.Number)
+	}
+	return x.word("editor.graph.start")
+}
+
+// successorField is the Follows at once choice of campaign mission n, whose
+// row holds auto: the campaign's own route (0), no arrow (-1) or one of the
+// missions the graph shows. The Graph page and the Missions page both show
+// the field this one way.
+func (s *mapInspectionEdits) successorField(page ui.CampaignGraphPage, n int, auto *int) ui.InspectionField {
+	x := s.inspector
+	var outgoing []string
+	if at := slices.IndexFunc(page.Nodes, func(v ui.CampaignGraphNode) bool { return v.Kind == ui.GraphMission && v.Number == n }); at >= 0 {
+		for _, edge := range page.Routes {
+			if edge.From == at {
+				outgoing = append(outgoing, s.graphNodeLabel(page.Nodes[edge.To]))
+			}
+		}
+	}
+	f := ui.InspectionField{Key: "AutoGetMission", Label: x.word("editor.graph.successor")}
+	inherited := x.word("editor.graph.inherit")
+	cleared := x.word("editor.graph.unlink")
+	current := joinGraphNames(outgoing, x.word("editor.graph.none"))
+	if auto == nil {
+		inherited = current + " (" + inherited + ")"
+	} else if *auto == -1 {
+		cleared = current + " (" + cleared + ")"
+	}
+	f.Choices = []ui.InspectionChoice{x.textChoice(0, inherited), x.textChoice(-1, cleared)}
+	if auto != nil {
+		f.Value = int64(*auto)
+	}
+	for _, node := range page.Nodes {
+		if node.Kind == ui.GraphMission && node.Number != n && (node.AddedMark || !node.Side) {
+			f.Choices = append(f.Choices, x.textChoice(int64(node.Number), s.graphNodeLabel(node)))
+		}
+	}
+	if auto != nil && *auto > 0 && s.workspace.Project != nil && !slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == f.Value }) {
+		f.Choices = append(f.Choices, x.textChoice(f.Value, s.missionLabel(s.workspace.Project, *auto)))
+	}
+	return f
+}
+
+func (s *mapInspectionEdits) missionLinkFields(n int, row mod.Mission) []ui.InspectionField {
+	x := s.inspector
 	page := s.CampaignGraph()
-	var incoming, outgoing []string
+	var incoming []string
 	in := ui.InspectionField{Key: ui.GraphIncoming, Label: x.word("editor.graph.incoming"), Value: -1}
 	var parent int
-	label := func(node ui.CampaignGraphNode) string {
-		switch node.Kind {
-		case ui.GraphMission:
-			return s.missionLabel(w.Project, node.Number)
-		case ui.GraphTown:
-			return fmt.Sprintf(x.word("editor.graph.town"), node.Number)
-		case ui.GraphHandout:
-			switch node.Place {
-			case ui.GraphShop:
-				return x.word("editor.graph.shop")
-			case ui.GraphSchool:
-				return x.word("editor.graph.school")
-			}
-			return fmt.Sprintf(x.word("editor.graph.inn"), node.Number)
-		}
-		return x.word("editor.graph.start")
-	}
+	label := s.graphNodeLabel
 	at := slices.IndexFunc(page.Nodes, func(v ui.CampaignGraphNode) bool { return v.Kind == ui.GraphMission && v.Number == n })
 	for _, edge := range page.Routes {
-		switch at {
-		case edge.To:
+		if at == edge.To {
 			p := page.Nodes[edge.From]
 			incoming = append(incoming, label(p))
 			in.Choices = append(in.Choices, x.textChoice(int64(edge.From), label(p)))
 			if p.Kind == ui.GraphMission {
 				parent = p.Number
 			}
-		case edge.From:
-			outgoing = append(outgoing, label(page.Nodes[edge.To]))
 		}
 	}
 	if len(in.Choices) == 1 {
@@ -67,26 +106,8 @@ func (s *mapInspectionEdits) missionLinkFields(n int, row mod.Mission) []ui.Insp
 	} else {
 		in.Choices = append([]ui.InspectionChoice{x.textChoice(-1, joinGraphNames(incoming, x.word("editor.graph.none")))}, in.Choices...)
 	}
-	out := []ui.InspectionField{in}
-	f := ui.InspectionField{Key: "AutoGetMission", Label: x.word("editor.graph.successor")}
-	inherited := x.word("editor.graph.inherit")
-	cleared := x.word("editor.graph.unlink")
-	current := joinGraphNames(outgoing, x.word("editor.graph.none"))
-	if row.AutoGetMission == nil {
-		inherited = current + " (" + inherited + ")"
-	} else if *row.AutoGetMission == -1 {
-		cleared = current + " (" + cleared + ")"
-	}
-	f.Choices = []ui.InspectionChoice{x.textChoice(0, inherited), x.textChoice(-1, cleared)}
-	if row.AutoGetMission != nil {
-		f.Value = int64(*row.AutoGetMission)
-	}
-	for _, node := range page.Nodes {
-		if node.Kind == ui.GraphMission && node.Number != n && (node.AddedMark || !node.Side) {
-			f.Choices = append(f.Choices, x.textChoice(int64(node.Number), label(node)))
-		}
-	}
-	out = append(out, f)
+	out := []ui.InspectionField{in, s.successorField(page, n, row.AutoGetMission)}
+	w := s.workspace
 	if s.addedRow(w, n) < 0 {
 		return out
 	}

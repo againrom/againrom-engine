@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/launch"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/namefold"
@@ -21,10 +22,7 @@ func (s *mapInspectionEdits) startScreenFields() []ui.InspectionField {
 	p := s.workspace.Package
 	mods := x.modsFolder()
 	newGroup := x.word("editor.mod.start.new")
-	modsGroup := x.word("editor.mod.window")
-	if mods != "" {
-		modsGroup = fmt.Sprintf(x.word("editor.mod.start.mods"), mods)
-	}
+	modsGroup := x.word("editor.mod.start.mods")
 
 	idField := workspaceText("id", x.word("editor.mod.id"), p.ID)
 	idField.Column, idField.Group = 0, newGroup
@@ -34,16 +32,16 @@ func (s *mapInspectionEdits) startScreenFields() []ui.InspectionField {
 	titleField.Column, titleField.Group = 0, newGroup
 	titleField.Meaning = x.modFieldHelp("title")
 
-	targetText := x.word("editor.mod.err.nooutput")
+	// The new mod's folder follows the id as it is typed; with no mods folder
+	// the right column says so and this column shows no path.
+	var pathLines []ui.InspectionField
 	if mods != "" {
-		if proposed := x.proposedModFolder(p.ID); proposed != "" {
-			targetText = proposed
-		} else {
-			targetText = filepath.Join(mods, "<id>")
-		}
+		pathLines = append(pathLines, ui.InspectionField{
+			Key: "newpath", Group: newGroup, Column: 0, ReadOnly: true, Text: true,
+			Label: x.word("editor.mod.folder"), Path: filepath.Join(mods, ui.EchoToken), Echo: "id",
+			TextValue: filepath.Join(mods, ui.EchoToken),
+		})
 	}
-	pathLine := x.pageLine("newpath", newGroup, x.word("editor.mod.folder")+": "+targetText)
-	pathLine.Column = 0
 
 	createBtn := ui.InspectionField{
 		Key:     "newmod",
@@ -54,13 +52,18 @@ func (s *mapInspectionEdits) startScreenFields() []ui.InspectionField {
 		Group:   newGroup,
 	}
 
-	out := []ui.InspectionField{idField, titleField, pathLine, createBtn}
+	out := append([]ui.InspectionField{idField, titleField}, pathLines...)
+	out = append(out, createBtn)
 
 	if mods == "" {
-		line := x.pageLine("start.nomods", modsGroup, x.word("editor.mod.err.nooutput"))
+		line := x.pageLine("start.nomods", modsGroup, fmt.Sprintf(x.word("editor.mod.start.nofolder"), launch.EditorModsDir.Flag))
 		line.Column = 1
 		return append(out, line)
 	}
+	out = append(out, ui.InspectionField{
+		Key: "start.path", Group: modsGroup, Column: 1, ReadOnly: true, Text: true,
+		Label: x.word("editor.mod.start.modsfolder"), Path: mods, TextValue: mods,
+	})
 	entries, err := mod.Scan(mods)
 	if err != nil {
 		line := x.pageLine("start.err", modsGroup, err.Error())

@@ -54,7 +54,7 @@ func identityGridShown(t *testing.T, e *MapEditor) (tabs []string, active int, p
 		down := false
 		for _, c := range calls {
 			if b, ok := c.state.(pushButton); ok && c.kind == widgetPushButton && c.rect == tab {
-				down = b.Pressed
+				down = b.Pressed || b.Selected
 			}
 		}
 		pressed = append(pressed, down)

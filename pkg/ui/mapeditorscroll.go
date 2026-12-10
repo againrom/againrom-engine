@@ -259,7 +259,7 @@ func (e *MapEditor) objectAreas() []scrollArea {
 	if a, ok := e.pagedArea(popObject, s, l); ok {
 		out = append(out, a)
 	} else if s.MaxRows != 0 {
-		out = append(out, rangeArea(l.RowBar, s.Top, popupRowCount(specWindow(s))-s.MaxRows, s.MaxRows,
+		out = append(out, rangeArea(l.RowBar, s.Top, popupBarCount(specWindow(s))-s.MaxRows, s.MaxRows,
 			nil, &e.objectWheel, func(n int) { e.objectTop = n }))
 	}
 	return out

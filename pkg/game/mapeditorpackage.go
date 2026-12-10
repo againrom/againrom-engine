@@ -170,7 +170,7 @@ func (s *mapInspectionEdits) closeMod(force bool) (*ui.InspectionDocument, error
 		return nil, nil
 	}
 	if !force && s.Dirty() {
-		return nil, &ui.WorkspaceLeave{Folder: ""}
+		return nil, &ui.WorkspaceConfirmation{Action: "closemod", Message: x.word("editor.mod.askclose"), Confirm: x.word("editor.mod.closediscard")}
 	}
 	x.setEditorMod(nil)
 	s.modDir = ""

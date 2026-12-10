@@ -84,6 +84,15 @@ var companionsRows = pageRows{kinds: []pageKind{placedKind("join", func(d mod.Da
 		return nil
 	}}
 
+// joinBuilding is the building a conversation happens in, in the page's
+// words; a building without a word stays as the file names it.
+func (x *MapInspector) joinBuilding(name string) string {
+	if name == mod.BuildingTavern {
+		return x.word("editor.companions.building.tavern")
+	}
+	return name
+}
+
 // joinName names a condition by its companion and chapter.
 func (s *mapInspectionEdits) joinName(j mod.CompanionJoin) string {
 	return fmt.Sprintf(s.inspector.word("editor.companions.name"), s.characterLabel(j.Companion), j.Chapter)
@@ -118,6 +127,11 @@ func (s *mapInspectionEdits) companionsFields() []ui.InspectionField {
 		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
 	}
 	out := []ui.InspectionField{{Key: companionsAddKey, Label: x.word("editor.companions.add"), Meaning: x.word("editor.companions.add.help"), Action: true, Column: 1}}
+	// With no companion left to add, the button would only refuse: the page
+	// says why in its place.
+	if s.addJoin(&mod.CompanionData{Joins: slices.Clone(held.Companions.Joins)}) != nil {
+		out[0] = x.pageLine(companionsAddKey, "", x.word("editor.companions.err.none"))
+	}
 	c := x.joinCampaign()
 	chapterLabel := func(v int) string { return fmt.Sprintf(x.word("editor.companions.chapter.value"), v) }
 	number := func(key, label, hint string, v int, vals []int, name func(int) string) ui.InspectionField {
@@ -143,7 +157,7 @@ func (s *mapInspectionEdits) companionsFields() []ui.InspectionField {
 			out = append(out,
 				number(key+"chapter", x.word("editor.companions.chapter"), x.word("editor.companions.chapter.help"), j.Chapter, joinChapters(c), chapterLabel),
 				number(key+"companion", x.word("editor.companions.companion"), x.word("editor.companions.companion.help"), j.Companion, joinGrants(c, j.Chapter), s.characterLabel),
-				x.pageLine(key+"building", "", fmt.Sprintf(x.word("editor.companions.building"), j.Building)),
+				x.pageLine(key+"building", "", fmt.Sprintf(x.word("editor.companions.building"), x.joinBuilding(j.Building))),
 				number(key+"talk", x.word("editor.companions.talk"), x.word("editor.companions.talk.help"), j.Talk, talks, s.characterLabel))
 			if p := x.joinProblem(j); p != "" {
 				out = append(out, x.pageLine(key+"state", "", fmt.Sprintf(x.word("editor.companions.state"), p)))

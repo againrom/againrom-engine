@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"math"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"againrom/pkg/render/camera"
@@ -237,6 +238,9 @@ type InspectionField struct {
 	Small  bool             `json:",omitempty"`
 	Marks  map[int64]string `json:"-"`
 	Ticked []int64          `json:",omitempty"`
+	// Captions, on a Grid field of W, name each cell under its picture, by
+	// the choice's value; the grid's Groups head its cells.
+	Captions map[int64]string `json:"-"`
 	// Book, on a field of W, is the spell book its page shows under the
 	// grid, drawn by the game's book painter.
 	Book *InspectionBook `json:"-"`
@@ -267,6 +271,42 @@ type InspectionField struct {
 	// ChoiceRows, on a choice field of a page of rows of W, is the key of
 	// the row a choice names, by the choice's value.
 	ChoiceRows map[int64]string `json:",omitempty"`
+	// Path, on a read-only text field of W, is a folder path shown after the
+	// field's Label on one line, its start cut and marked when it does not
+	// fit. EchoToken in it is replaced by the text typed now in the field
+	// whose key is Echo, so the line follows the typing.
+	Path string `json:",omitempty"`
+	Echo string `json:",omitempty"`
+}
+
+// EchoToken is the part of a Path that the typed text of the field named by
+// Echo stands in for.
+const EchoToken = "<id>"
+
+// pathLine is the one line of a field with a Path: its label, then the path
+// with the typed text put in and its start cut to the width.
+func (e *MapEditor) pathLine(f InspectionField, width int) string {
+	path := f.Path
+	if f.Echo != "" {
+		for i, g := range e.obj.fields {
+			if g.Key != f.Echo || i >= len(e.obj.buf) {
+				continue
+			}
+			if typed := strings.TrimSpace(e.obj.buf[i]); typed != "" {
+				path = strings.Replace(path, EchoToken, typed, 1)
+			}
+		}
+	}
+	head := ""
+	if f.Label != "" {
+		head = e.editorHostText(f.Label + ": ")
+	}
+	body := e.bodyFont()
+	if body == nil {
+		return head + e.editorHostText(path)
+	}
+	fit := textfit.Spec{Measure: body.Advance, Unit: textfit.Byte, Side: textfit.Start}
+	return head + fit.Fit(e.editorHostText(path), width-body.Advance(head))
 }
 
 // InspectionChoice is one value a field can take; Label is in the font's bytes.

@@ -60,8 +60,7 @@ func popupShownRows(s uiWindow, shown int) []int {
 		if s.Body.Columns > 1 {
 			column, line = popupRowPosition(s, i)
 		}
-		top := popupColumnTop(s, column)
-		if line >= top && line < top+shown {
+		if _, shows := popupLineAt(s, column, line, shown); shows {
 			out = append(out, i)
 		}
 		if s.Body.Columns <= 1 {
@@ -85,4 +84,46 @@ func popupColumnTop(s uiWindow, column int) int {
 		return s.Body.ColumnTops[column]
 	}
 	return s.Body.Top
+}
+
+// popupColumnFixed is the lines at the head of a column that stay in place
+// while it scrolls.
+func popupColumnFixed(s uiWindow, column int) int {
+	if column < len(s.Body.ColumnFixed) {
+		return s.Body.ColumnFixed[column]
+	}
+	return 0
+}
+
+// popupLineAt is the place, from the column's first shown line, that the
+// column's line stands at, and whether it shows within shown lines: a fixed
+// line stands at its own place, the others move up by the column's top.
+func popupLineAt(s uiWindow, column, line, shown int) (int, bool) {
+	fixed := popupColumnFixed(s, column)
+	if line < fixed {
+		return line, true
+	}
+	at := line - popupColumnTop(s, column)
+	return at, at >= fixed && at < shown
+}
+
+// popupColumnLines is the lines of one column; rows placed on the card take
+// none.
+func popupColumnLines(s uiWindow, column int) int {
+	n := 0
+	for _, row := range s.Body.Rows {
+		if !row.placed() && max(0, min(row.Column, max(1, s.Body.Columns)-1)) == column {
+			n++
+		}
+	}
+	return n
+}
+
+// popupBarCount is the lines the body's scroll bar counts: the longest
+// column's, or the first column's alone while it owns the bar.
+func popupBarCount(s uiWindow) int {
+	if s.Body.ColumnBar {
+		return popupColumnLines(s, 0)
+	}
+	return popupRowCount(s)
 }

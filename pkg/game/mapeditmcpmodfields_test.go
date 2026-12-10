@@ -414,8 +414,11 @@ func TestModFieldsReachThePackageKeysTheWindowKept(t *testing.T) {
 		t.Fatalf("output reads %q, want %q", got, out)
 	}
 	h.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
-	if asks, _ := h.set(t, "package", "closemod", "")["asks"].(map[string]any); asks["key"] != "folder-open" {
-		t.Fatalf("closemod over unsaved changes asks %v", asks)
+	if asks, _ := h.set(t, "package", "closemod", "")["asks"].(map[string]any); asks["key"] != "closemod" {
+		t.Fatalf("closemod over unsaved changes asks %v, want its own question and not the open-another-map one", asks)
+	}
+	if _, ok := h.value(t, "package", "newmod"); ok {
+		t.Fatal("closemod closed the mod before the question was answered")
 	}
 	h.must("key", map[string]any{"name": "escape"})
 	asks, _ := h.set(t, "package", "publish", "")["asks"].(map[string]any)
@@ -501,9 +504,13 @@ func TestModFieldsLeaveQuestionGuardsFolderOpen(t *testing.T) {
 	h := modFieldsMod(t, pagesInstall)
 	h.set(t, ui.ModGlobalsScope, ui.GlobalNewKey, "")
 	other := t.TempDir()
-	for _, c := range []struct{ key, value string }{{"folder-open", other}, {"folder-open", ""}, {"closemod", ""}, {"folder", other}} {
+	for _, c := range []struct{ key, value string }{{"closemod", ""}, {"folder-open", other}, {"folder-open", ""}, {"folder", other}} {
 		asks, _ := h.set(t, "package", c.key, c.value)["asks"].(map[string]any)
-		if asks["key"] != "folder-open" || asks["value"] != "confirmed" {
+		want := map[string]string{"closemod": "closemod"}[c.key]
+		if want == "" {
+			want = "folder-open"
+		}
+		if asks["key"] != want || asks["value"] != "confirmed" {
 			t.Fatalf("%s %q asks %v", c.key, c.value, asks)
 		}
 		if !h.edits().Dirty() {
@@ -517,6 +524,8 @@ func TestModFieldsLeaveQuestionGuardsFolderOpen(t *testing.T) {
 		}
 		h.must("key", map[string]any{"name": "escape"})
 	}
+	// Cancel on the window's own question leaves its first field to type in.
+	h.must("key", map[string]any{"name": "escape"})
 	h.must("undo", map[string]any{})
 	if _, ok := h.value(t, ui.ModGlobalsScope, "global.0.name"); ok {
 		t.Fatal("the asked calls added an undo step: the global stays after one undo")

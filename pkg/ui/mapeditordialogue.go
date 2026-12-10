@@ -1373,11 +1373,22 @@ func fieldsLines(s popupSpec) int {
 	return n
 }
 
-// fieldsArea is the region of the Dialog window's right column while its
-// rows pass the window's height: the wheel over it moves that column alone.
+// fieldsTopRef is the first line the right column shows while it scrolls
+// apart from the list: the Dialog window's, or the mod window's own, which
+// outlives the rebuilds of its rows.
+func (e *MapEditor) fieldsTopRef() *int {
+	if e.messagePage == 0 && e.modWindow {
+		return &e.modFieldsTop
+	}
+	return &e.obj.fieldsTop
+}
+
+// fieldsArea is the region of the right column of the Dialog window or of a
+// mod page of a list and its chosen thing, while its rows pass the window's
+// height: the wheel over it moves that column alone.
 func (e *MapEditor) fieldsArea(s popupSpec, l popupLayout) (scrollArea, bool) {
 	most := fieldsLines(s) - s.MaxRows
-	if e.messagePage == 0 || len(s.ColumnTops) < 2 || s.MaxRows <= 0 || most <= 0 {
+	if e.messagePage == 0 && !s.ColumnBar || len(s.ColumnTops) < 2 || s.MaxRows <= 0 || most <= 0 {
 		return scrollArea{}, false
 	}
 	left := l.RowsViewport.Max.X
@@ -1387,8 +1398,9 @@ func (e *MapEditor) fieldsArea(s popupSpec, l popupLayout) (scrollArea, bool) {
 		}
 	}
 	over := image.Rect(left, l.RowsViewport.Min.Y, l.RowsViewport.Max.X, l.RowsViewport.Max.Y)
-	return rangeArea(image.Rectangle{}, e.obj.fieldsTop, most, s.MaxRows, []image.Rectangle{over}, &e.objectWheel,
-		func(n int) { e.obj.fieldsTop = max(0, min(n, most)) }), true
+	top := e.fieldsTopRef()
+	return rangeArea(image.Rectangle{}, *top, most, s.MaxRows, []image.Rectangle{over}, &e.objectWheel,
+		func(n int) { *top = max(0, min(n, most)) }), true
 }
 
 // replyScope is the bindings of the open reply: its text and settings and

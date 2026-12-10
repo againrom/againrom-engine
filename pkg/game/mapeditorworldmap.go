@@ -120,11 +120,15 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	passage := ui.InspectionField{Key: worldMapPassageKey, Label: x.word("editor.worldmap.passage"), Meaning: x.word("editor.worldmap.passage.hint"),
 		Value:   int64(max(0, slices.Index(worldMapPassages, declared))),
 		Choices: x.wordChoices("editor.worldmap.passage.default", "editor.worldmap.passage.map", "editor.worldmap.passage.brief", "editor.worldmap.passage.none")}
-	out = append(out, passage)
-	road, from, line := s.worldMapRoad(flow, b, chosen)
+	road, from, line, won := s.worldMapRoad(flow, b, chosen)
+	// A mission no win opens has no passage to choose: the page states how it
+	// opens, once. A mission a win opens shows its choice, then what it gives.
+	if won {
+		out = append(out, passage)
+	}
 	out = append(out, x.pageLine("road", "", line))
 	var none []string
-	marks := s.worldMapMarks(b, numbers, chosen)
+	marks := s.worldMapMarks(b, numbers, chosen, titles)
 	for _, m := range marks {
 		if m.Number > 0 && !m.Placed {
 			none = append(none, strconv.Itoa(m.Number))
@@ -153,26 +157,45 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 }
 
 // worldMapRoad is whether the game's passage into n (passageOf) draws a
-// road, its origin and the page's line of it.
-func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBuilder, n int) (bool, int, string) {
+// road, its origin, the page's line of it, and whether a win opens n at all:
+// a mission the campaign starts with or a town opens has no passage.
+func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBuilder, n int) (bool, int, string, bool) {
 	x := s.inspector
 	won, ok := openedBy(flow.missions, flow.campaign, worldWon, n)
 	if !ok {
-		return false, 0, x.word("editor.worldmap.road.town")
+		if s.campaignStartsWith(n) {
+			return false, 0, x.word("editor.worldmap.road.start"), false
+		}
+		return false, 0, x.word("editor.worldmap.road.town"), false
 	}
 	point := func(m int) bool { return b.missionPoint(m).Enabled }
 	p := passageOf(flow.missions, flow.campaign, worldWon, won, n, point)
 	switch {
 	case p.kind == passageNone:
-		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.none"), won)
+		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.none"), won), true
 	case p.kind == passageBrief:
-		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.brief"), won)
+		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.brief"), won), true
 	case p.crossOnly:
-		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.cross"), won)
+		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.cross"), won), true
 	case !point(p.from):
-		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.stands"), won)
+		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.stands"), won), true
 	}
-	return true, p.from, fmt.Sprintf(x.word("editor.worldmap.road.map"), won, p.from)
+	return true, p.from, fmt.Sprintf(x.word("editor.worldmap.road.map"), won, p.from), true
+}
+
+// campaignStartsWith reports that the graph's start node leads straight to
+// mission n.
+func (s *mapInspectionEdits) campaignStartsWith(n int) bool {
+	page := s.CampaignGraph()
+	for _, e := range page.Routes {
+		if e.From < 0 || e.From >= len(page.Nodes) || e.To < 0 || e.To >= len(page.Nodes) {
+			continue
+		}
+		if to := page.Nodes[e.To]; page.Nodes[e.From].Kind == ui.GraphStart && to.Kind == ui.GraphMission && to.Number == n {
+			return true
+		}
+	}
+	return false
 }
 
 // worldMapView is the map as the game composes it, with the road from
@@ -197,13 +220,16 @@ func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int,
 
 // worldMapMarks are each mission at the point the game reads for it, then
 // each town; a mission the registry places takes no drag.
-func (s *mapInspectionEdits) worldMapMarks(b worldMapEntryBuilder, numbers []int, chosen int) []ui.WorldMapMark {
+func (s *mapInspectionEdits) worldMapMarks(b worldMapEntryBuilder, numbers []int, chosen int, titles map[int]string) []ui.WorldMapMark {
 	x := s.inspector
 	var out []ui.WorldMapMark
 	for _, n := range numbers {
 		m := b.missionPoint(n)
 		k := ui.WorldMapMark{Number: n, Label: strconv.Itoa(n), At: m.Anchor, Placed: m.Enabled, Chosen: n == chosen,
 			Tip: fmt.Sprintf(x.word("editor.worldmap.mark.tip"), n)}
+		if k.Chosen {
+			k.Name = titles[n]
+		}
 		if x.registryPlaces(n) {
 			k.Fixed, k.Tip = true, fmt.Sprintf(x.word("editor.worldmap.mark.fixed"), n)
 		}

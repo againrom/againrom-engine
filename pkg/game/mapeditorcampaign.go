@@ -177,14 +177,27 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 
 // missionDraft admits parsed project rows without publishing files or context.
 func (s *mapInspectionEdits) missionDraft(w *editorWorkspaceState) (*campaignFlow, error) {
+	f, _, err := s.missionFork(w)
+	if err != nil {
+		return nil, err
+	}
+	if f == nil {
+		return nil, fmt.Errorf("%s", s.inspector.word("editor.graph.unbuilt"))
+	}
+	return forkFlow(f), nil
+}
+
+// missionFork is the fork the project rows of w build and the report of the
+// run that built it, published nowhere.
+func (s *mapInspectionEdits) missionFork(w *editorWorkspaceState) (*FrontEnd, ModDataReport, error) {
 	x := s.inspector
 	view := projectView(x.mod.files, w.Project.Files)
 	if x.mod.loaded == nil {
-		return nil, fmt.Errorf("%s", x.word("editor.graph.unbuilt"))
+		return nil, ModDataReport{}, fmt.Errorf("%s", x.word("editor.graph.unbuilt"))
 	}
 	result := *x.mod.loaded
 	if err := x.campaignDraftRows(&result, w, view); err != nil {
-		return nil, err
+		return nil, ModDataReport{}, err
 	}
 	// The project's install files stand over the mod's own, so a talk text
 	// the draft holds is served to the check.
@@ -198,17 +211,10 @@ func (s *mapInspectionEdits) missionDraft(w *editorWorkspaceState) (*campaignFlo
 	}
 	own, err := mod.OverlayInstallFiles(x.mod.id, modrt.LanguageFor(x.mod.base), own, view)
 	if err != nil {
-		return nil, err
+		return nil, ModDataReport{}, err
 	}
 	result.Files.Files = append(rest, own...)
-	f, _, err := x.admittedFork(result, x.mod.checks)
-	if err != nil {
-		return nil, err
-	}
-	if f == nil {
-		return nil, fmt.Errorf("%s", x.word("editor.graph.unbuilt"))
-	}
-	return forkFlow(f), nil
+	return x.admittedFork(result, x.mod.checks)
 }
 
 func (x *MapInspector) campaignDraftRows(result *modrt.Result, w *editorWorkspaceState, view draftView) error {

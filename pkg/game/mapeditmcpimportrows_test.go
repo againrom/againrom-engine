@@ -272,7 +272,7 @@ func TestImportModRowsRefusesALineThePageCannotWrite(t *testing.T) {
 	h, from, name := spellsImport(t, func(r *mod.SpellRow) { r.SelfCast = mod.SpellBool{Set: true, Val: true} })
 	for _, dry := range []bool{true, false} {
 		msg := toolError(t, h.tool("import_mod_rows", map[string]any{"from_mod": from, "page": "spells", "keys": []string{"spell." + name}, "dry": dry}))
-		if !strings.Contains(msg, `"spell.`+name+`"`) || !strings.Contains(msg, "kept (self_cast)") {
+		if !strings.Contains(msg, `"spell.`+name+`"`) || !strings.Contains(msg, "kept (casting on oneself)") {
 			t.Fatalf("dry %v: the row is refused with %q", dry, msg)
 		}
 	}

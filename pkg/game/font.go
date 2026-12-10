@@ -3,6 +3,7 @@ package game
 import (
 	"againrom/pkg/installinfo"
 	"fmt"
+	"slices"
 
 	"againrom/pkg/formats/spr16"
 	"againrom/pkg/render/terrain"
@@ -109,6 +110,28 @@ func (c FontAtlasClass) glyphs(atlas []byte) ([]text.Glyph, error) {
 		out = append(out, text.Glyph{Width: f.Width, Height: f.Height, Pixels: pixels})
 	}
 	return out, nil
+}
+
+// narrowUnderscore makes the underscore of the editor's copy of a face as wide
+// as a letter. The install's face draws it two letters wide, so a key such as
+// skill_cap reads with a doubled underscore. The game's own text keeps the
+// face as it ships.
+func narrowUnderscore(f *text.Font) {
+	u, o := int('_')-text.FirstChar, int('o')-text.FirstChar
+	if f == nil || u >= len(f.Glyphs) || o >= len(f.Glyphs) {
+		return
+	}
+	g, letter := &f.Glyphs[u], f.Glyphs[o]
+	if g.Width <= 0 || letter.Advance <= 0 || g.Advance <= letter.Advance {
+		return
+	}
+	pixels := slices.Clone(g.Pixels)
+	for i := range pixels {
+		if i%g.Width > letter.Advance {
+			pixels[i] = text.Pixel{}
+		}
+	}
+	g.Pixels, g.Advance = pixels, letter.Advance
 }
 
 // LoadFont is the one font loader: it joins font base's atlas, decoded as

@@ -161,12 +161,14 @@ func (e *MapEditor) loadObject() {
 					if e.graphEdit {
 						label = e.plainWord("editor.graph.openmaps")
 					}
-					o.fields = append([]InspectionField{{Key: "graph.edit", Label: label, Action: true, Column: 1}}, o.fields...)
+					// The page's buttons stand on its first line, beside the
+					// instruction of the mode they switch.
+					o.fields = append([]InspectionField{{Key: "graph.edit", Label: label, Action: true, Of: graphCaptionKey}}, o.fields...)
 					if e.graphEdit && !e.graphAdd {
-						o.fields = append(o.fields, InspectionField{Key: "graph.add", Label: e.plainWord("editor.graph.addmap"), Action: true, Column: 1})
+						o.fields = append(o.fields, InspectionField{Key: "graph.add", Label: e.plainWord("editor.graph.addmap"), Action: true, Of: graphCaptionKey})
 					}
 					if e.graphEdit && slices.ContainsFunc(o.fields, func(f InspectionField) bool { return f.Key == "AutoGetMission" }) {
-						o.fields = append(o.fields, InspectionField{Key: "graph.link", Label: e.plainWord("editor.graph.link"), Action: true, Column: 1}, InspectionField{Key: "graph.unlink", Label: e.plainWord("editor.graph.unlink"), Action: true, Column: 1})
+						o.fields = append(o.fields, InspectionField{Key: "graph.link", Label: e.plainWord("editor.graph.link"), Action: true, Of: graphCaptionKey}, InspectionField{Key: "graph.unlink", Label: e.plainWord("editor.graph.unlink"), Action: true, Of: graphCaptionKey})
 					}
 				}
 			}
@@ -347,6 +349,9 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				return -1
 			}
 			lines := f.Lines
+			if f.Path != "" {
+				lines = []InspectionLine{{Text: e.pathLine(f, max(textWidth, s.Width/max(1, s.Columns)-2*popupPad-20))}}
+			}
 			if len(lines) == 0 && f.Text && f.TextValue != "" {
 				// A read-only text field that gives no lines of its own
 				// reads as its label and value.
@@ -357,7 +362,11 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				if line.Role == "heading" {
 					kind = popupHeading
 				}
-				for _, part := range editorTextLines(e.bodyFont(), line.Text, textWidth) {
+				parts := []string{line.Text}
+				if f.Path == "" {
+					parts = editorTextLines(e.bodyFont(), line.Text, textWidth)
+				}
+				for _, part := range parts {
 					s.Rows, *links = append(s.Rows, popupRow{Kind: kind, Label: part}), append(*links, 0)
 				}
 			}
@@ -384,6 +393,11 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		if label == "" {
 			label = e.editorHostText(f.Label)
 		}
+		// A text kept per language says which language this field edits;
+		// a pair of fields tags each of its halves instead.
+		if _, hasPair := pairOf[i]; f.Tag != "" && !hasPair && label != "" {
+			label += " (" + e.editorHostText(f.Tag) + ")"
+		}
 		// A window of several columns gives each label its column or a line
 		// of its own (popupFlowOf), so its labels stay whole.
 		if !native && !plainShown && s.Columns < 2 {
@@ -397,27 +411,37 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			row.Value = e.editorHostText(o.buf[i])
 		}
 		if f.Action {
-			row.Kind = popupChoice
-			if e.modWindow && e.modPage == modPageGraph {
-				row.Kind = popupText
-			}
+			// An action field is its button alone: the caption is the
+			// button's, and what the field means is the button's tip.
+			row.Kind = popupText
 			row.Label = ""
 			row.Value = ""
 			row.Buttons = []string{e.editorHostText(f.Label)}
+			row.Armed, row.Focus = []bool{row.Focus}, false
+			if f.Meaning != "" {
+				row.ButtonTips = []string{e.editorHostText(f.Meaning)}
+			}
 		}
 		if f.CellPair != "" && e.editable() {
 			row.Buttons = []string{e.word("editor.object.pick")}
 			row.Armed = []bool{e.pick == pickScriptCell && o.pickField == i}
 		}
 		if e.modWindow && strings.HasSuffix(f.Key, ".character") {
-			row.Buttons = []string{"..."}
+			// A per-character row opens its details and removes itself.
+			row.Buttons = []string{e.word("editor.mod.details")}
+			gone := strings.TrimSuffix(f.Key, "character") + "remove"
+			if slices.ContainsFunc(o.fields, func(g InspectionField) bool { return g.Key == gone && g.Action }) {
+				row.Buttons = append(row.Buttons, e.word("editor.mod.remove"))
+			}
 		}
-		if e.modWindow && f.Key == "source" {
+		if e.modWindow && f.Key == "source" && len(f.Choices) > 0 {
 			row.Buttons = []string{e.word("editor.mod.remove")}
 		}
 		// The field's meaning is its (?) help, never lines in the window.
 		meaning := f.Meaning
-		if fields == nil && o.buf[i] != fieldInput(f) {
+		if fields == nil && !e.modWindow && o.buf[i] != fieldInput(f) {
+			// A map object's meaning describes its saved value; a mod field's
+			// help is the same whatever is typed.
 			meaning = ""
 		}
 		inherited := f.Inherited
@@ -458,7 +482,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			row.Pair = &popupRowPair{Value: val2, Tag: e.editorHostText(f2.Tag), Focus: j == o.focus, Caret: caret2}
 			o.rowField2[n] = j
 		}
-		if meaning != "" {
+		if meaning != "" && !f.Action {
 			row.Help = e.editorHostText(meaning)
 		}
 		if e.modWindow && !f.Action {
@@ -543,7 +567,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 	default:
 		for _, i := range fieldOrder(o.fields) {
 			f := o.fields[i]
-			if e.modWindow && e.modPage != modPageGraph && f.Action && (f.Of != "" || f.Column == 0 && (f.Key == "add" || f.Key == "up" || f.Key == "down" || f.Key == "remove")) {
+			if e.modWindow && f.Action && (f.Of != "" || e.modPage != modPageGraph && f.Column == 0 && (f.Key == "add" || f.Key == "up" || f.Key == "down" || f.Key == "remove")) {
 				continue
 			}
 			if e.modWindow && f.Parent != "" && f.Parent != o.detail {
@@ -750,13 +774,20 @@ func (e *MapEditor) focusObjectField(i int) {
 	}
 	column, line := popupRowPosition(specWindow(s), row)
 	top, at := &e.objectTop, s.Top
-	if e.messagePage != 0 && column == 1 && len(s.ColumnTops) > 1 {
-		// The Dialog window's right column scrolls apart from its list.
-		top, at = &e.obj.fieldsTop, s.ColumnTops[1]
+	if column == 1 && len(s.ColumnTops) > 1 {
+		// A right column scrolls apart from its list.
+		top, at = e.fieldsTopRef(), s.ColumnTops[1]
 	}
-	if line < at {
-		*top = line
-	} else if s.MaxRows > 0 && line >= at+s.MaxRows {
+	fixed := 0
+	if column < len(s.ColumnFixed) {
+		fixed = s.ColumnFixed[column]
+	}
+	if line < fixed {
+		return // a line at a column's head stays in place
+	}
+	if line-at < fixed {
+		*top = line - fixed
+	} else if s.MaxRows > 0 && line-at >= s.MaxRows {
 		*top = line - s.MaxRows + 1
 	}
 }

@@ -212,7 +212,7 @@ func TestModSpeakerRefusesWhileTheRecordsDidNotLoad(t *testing.T) {
 			if s.CanAddSpeaker(speakerLady, miss) {
 				t.Fatal("a mod whose records did not load offers a record")
 			}
-			want := s.inspector.word("editor.mod.readonly") + " " + issue
+			want := s.inspector.word("editor.mod.readonly") + " " + s.inspector.modRefusalWords(issue)
 			if got := s.SpeakerAddRefusal(miss); got != want {
 				t.Fatalf("the click would show %q", got)
 			}

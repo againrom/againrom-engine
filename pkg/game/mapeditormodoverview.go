@@ -1,7 +1,7 @@
 package game
 
 import (
-	"fmt"
+	"bytes"
 	"strings"
 
 	"againrom/pkg/mod"
@@ -25,7 +25,7 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 		st.Issues = append(st.Issues, refusal)
 	}
 	if m.refusal != "" {
-		st.Issues = append(st.Issues, x.word("editor.mod.overview.refused")+" "+m.refusal)
+		st.Issues = append(st.Issues, x.word("editor.mod.overview.refused")+" "+x.modRefusalWords(m.refusal))
 	}
 	graphWarnings := map[string]bool{}
 	if len(m.report.Warnings) != 0 && s.campaignLocked() == nil {
@@ -33,18 +33,40 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 			graphWarnings[line] = true
 		})
 	}
-	for _, w := range m.report.Warnings {
+	for _, w := range s.checkWarnings() {
 		if graphWarnings[w] {
 			continue
 		}
-		page, onPage := warningPage(w)
-		line := w
-		if onPage {
-			line = fmt.Sprintf(x.word("editor.mod.overview.warn"), x.word(modPageTab[page]))
-		}
-		st.Warnings = append(st.Warnings, ui.ModStatusLine{Text: line, Page: page})
+		st.Warnings = append(st.Warnings, s.modWarningLine(w))
 	}
 	return st
+}
+
+// checkWarnings are the check's warnings for the mission rows the project
+// holds: the open run's while the rows are as their file has them, else the
+// run of the fork the rows build, kept until the rows change again. A draft
+// the check cannot build keeps the open run's.
+func (s *mapInspectionEdits) checkWarnings() []string {
+	m := s.inspector.mod
+	if s.workspace == nil || s.workspace.Project == nil || m.loaded == nil {
+		return m.report.Warnings
+	}
+	d := s.workspace.Project
+	rows, err := writeHeld(mod.MissionsFile, d.Source, d.data())
+	if err != nil || bytes.Equal(rows, d.Source) {
+		return m.report.Warnings
+	}
+	towns, _, _ := d.townsDraft()
+	key := string(rows) + "\n" + string(towns)
+	if m.warned.key == key {
+		return m.warned.lines
+	}
+	lines := m.report.Warnings
+	if _, report, err := s.missionFork(s.workspace); err == nil {
+		lines = report.Warnings
+	}
+	m.warned = modWarned{key: key, lines: lines}
+	return lines
 }
 
 // modPageTab is the tab word of each page a status warning opens.

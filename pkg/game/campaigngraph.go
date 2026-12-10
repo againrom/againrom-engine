@@ -682,12 +682,33 @@ func (s *mapInspectionEdits) CampaignGraph() ui.CampaignGraphPage {
 			n.ModMission = s.modMissionRow(n.Number)
 		}
 		n := &page.Nodes[i]
+		n.Name = s.graphName(*n)
 		n.Selected = n.Pick != "" && n.Pick == s.handout
 		if !page.Mod || page.Refused || page.Unbuilt {
 			n.Pick = ""
 		}
 	}
 	return page
+}
+
+// graphName is the name node n shows beside its number: the campaign's town
+// as the Towns page names it, a tavern visitor as the message popup names a
+// speaker; empty when the game gives none.
+func (s *mapInspectionEdits) graphName(n ui.CampaignGraphNode) string {
+	x := s.inspector
+	switch {
+	case n.Kind == ui.GraphTown:
+		book := s.townsBook()
+		if book == nil || s.workspace == nil || s.workspace.Project == nil {
+			return ""
+		}
+		_, now, _, _ := townValues(book, s.workspace.Project, chapterTown)
+		return x.townShown(now)
+	case n.Kind == ui.GraphHandout && n.Place == ui.GraphInn && n.Number > 0:
+		name, _ := x.speakerLabel(nil, int64(n.Number))
+		return name
+	}
+	return ""
 }
 
 // shownFlow is the campaign W's pages show, with the graph page's flags: the

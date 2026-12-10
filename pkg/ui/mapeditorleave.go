@@ -94,6 +94,13 @@ func (e *MapEditor) leaveSpec() popupSpec {
 	if e.prompt.then.open {
 		title, proceed = e.word("editor.leave.title.open"), e.word("editor.leave.open")
 	}
+	if e.prompt.then.workspace {
+		// The step is W's: it closes the mod (no folder to open) or opens another.
+		title = e.word("editor.leave.title.openmod")
+		if e.prompt.then.source == "" {
+			title, proceed = e.word("editor.leave.title.closemod"), e.word("editor.leave.close")
+		}
+	}
 	if e.prompt.then.closeMap {
 		title = e.word("editor.leave.title.map")
 	}

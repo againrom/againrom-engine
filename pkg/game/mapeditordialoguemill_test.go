@@ -274,7 +274,7 @@ func TestDialoguesPageListsOpensAndStartsDialogues(t *testing.T) {
 		lines = append(lines, f.Key+" "+f.Label+" "+f.TextValue)
 	}
 	want := "info.dialogue dialogue 2 nodes. Started by Mill"
-	if len(lines) != 3 || lines[0] != want || lines[1] != "open.dialogue Open dialogue " || lines[2] != "new New dialogue " {
+	if len(lines) != 3 || lines[0] != want || lines[1] != "open.dialogue Open dialogue " || lines[2] != "new Add a dialogue " {
 		t.Fatalf("the Dialogues page:\n%q", lines)
 	}
 	if err := e.OpenDialogue("dialogue"); err != nil || !e.DialogueOpen() {

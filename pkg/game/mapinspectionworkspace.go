@@ -206,6 +206,7 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 		return nil
 	}
 	w := &editorWorkspaceState{Pages: map[string][]byte{}, Package: editorPackageSpec{ID: "authored-map", Title: "Authored map", Kind: mod.MissionGuest, Manifest: defaultPackageManifest(s.inspector.installGame())}}
+	w.Package.Manifest.Description = s.inspector.word("editor.mod.description.default")
 	if s.model == nil {
 		// No map is open: the workspace is the opened mod's alone, or empty
 		// draft fields for the New mod form on the start screen.
@@ -437,8 +438,32 @@ func (x *MapInspector) keptLines(prefix string, keys ...string) []ui.InspectionF
 	if len(keys) == 0 {
 		return nil
 	}
-	v := strings.Join(keys, ", ")
+	named := make([]string, len(keys))
+	for i, k := range keys {
+		named[i] = x.keyName(k)
+	}
+	v := strings.Join(named, ", ")
 	return []ui.InspectionField{x.dataLine(prefix+"kept", v, fmt.Sprintf(x.word("editor.page.kept"), v))}
+}
+
+// keyName is a mod file key as the window names the setting it holds, the
+// key itself where the words name none.
+func (x *MapInspector) keyName(key string) string {
+	if id, ok := keyWords[key]; ok {
+		return x.word(id)
+	}
+	return key
+}
+
+// keyWords are the word ids of the mod file keys W names.
+var keyWords = map[string]string{
+	"layer": "editor.key.layer", "figure": "editor.key.figure", "selection": "editor.key.selection",
+	"off_false": "editor.key.off_false", "missions": "editor.key.missions", "cite": "editor.key.cite",
+	"rays": "editor.key.rays", "effect": "editor.key.effect", "heal_hostile": "editor.key.heal_hostile",
+	"self_cast": "editor.key.self_cast", "area_hits": "editor.key.area_hits", "power": "editor.key.power",
+	"damage_factor": "editor.key.damage_factor", "range_bonus": "editor.key.range_bonus",
+	"duration_factor": "editor.key.duration_factor", "magnitude": "editor.key.magnitude",
+	"building.tavern": "editor.key.building.tavern",
 }
 
 // workspaceScope is a page of the mod window with a scope of its own: its
@@ -712,7 +737,7 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 	}
 	switch key {
 	case "AutoGetMission":
-		if strings.TrimSpace(value) == "" {
+		if v := strings.TrimSpace(value); v == "" || v == "0" {
 			p.AutoGetMission = nil
 		} else {
 			n, err := strconv.Atoi(strings.TrimSpace(value))

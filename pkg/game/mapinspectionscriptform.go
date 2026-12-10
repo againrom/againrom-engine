@@ -203,6 +203,10 @@ func (x *MapInspector) inLanguage(err error) error {
 		said := words.Refusal{ID: own.ID, Args: args}
 		return &liftedLimit{text: said.Worded(words.For(x.pageLanguage())), limit: own.limit, cause: own.cause}
 	}
+	var file *mod.ItemFileError
+	if errors.As(err, &file) && !worded(err) {
+		return &liftedLimit{text: x.modRefusalWords(file.Error()), cause: err}
+	}
 	return err
 }
 

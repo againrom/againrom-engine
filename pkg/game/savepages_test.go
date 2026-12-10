@@ -123,6 +123,17 @@ func TestAnyGameSaveMatchesTheNamePatternWhateverTheContent(t *testing.T) {
 	if !anyGameSave(dir) {
 		t.Fatal("game0007.sav with any content is a save file")
 	}
+	only := t.TempDir()
+	if err := os.WriteFile(filepath.Join(only, "game0000.savx"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !anyGameSave(only) {
+		t.Fatal("a folder with only a .savx save keeps LOAD locked")
+	}
+	name, err := (SaveStore{Dir: only}).WriteOriginal("", labelledSave(3, "x"))
+	if err != nil || name != "game0001.sav" {
+		t.Fatalf("slot beside game0000.savx: %q, %v", name, err)
+	}
 }
 
 // TestSecondGamePagesAskDeleteInTheQuestionWindow: the second game's Load and

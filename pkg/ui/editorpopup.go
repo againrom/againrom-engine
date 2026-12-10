@@ -476,6 +476,9 @@ type popupSpec struct {
 	GripHover   bool
 	CentreSize  image.Point
 	ColumnTops  []int
+	// ColumnFixed and ColumnBar are uiBody's.
+	ColumnFixed []int
+	ColumnBar   bool
 	ButtonFocus *int
 	Columns     int
 	ColumnWidth int
@@ -841,20 +844,6 @@ func rowHasControl(row popupRow) bool {
 // and the tab's side padding.
 func tabCaptionWidth(body *text.Font, caption string) int { return body.Advance(caption) + 16 }
 
-// tabRowWidth is the least outer width at which popupFlowOf keeps every
-// caption of tabs whole on one line: each tab as wide as the widest caption
-// needs. Zero for no tabs or no font.
-func tabRowWidth(body *text.Font, tabs []string) int {
-	if body == nil || len(tabs) == 0 {
-		return 0
-	}
-	widest := 0
-	for _, t := range tabs {
-		widest = max(widest, tabCaptionWidth(body, t))
-	}
-	return len(tabs)*widest + 2*popupPad
-}
-
 // popupFlowOf is popup s's flow at outer width w. Every popup's button row
 // takes as many lines as keep every button inside. With Fit set, and in
 // every popup of several columns for its rows:
@@ -903,6 +892,8 @@ func popupFlowOf(s uiWindow, title, body *text.Font, w, pitch int) popupFlow {
 	}
 	if f.tabsPerLine > 0 {
 		f.tabLines = (len(s.Tabs.Captions) + f.tabsPerLine - 1) / f.tabsPerLine
+		// The lines share the tabs evenly, so no line holds two stragglers.
+		f.tabsPerLine = (len(s.Tabs.Captions) + f.tabLines - 1) / f.tabLines
 	}
 	for i, row := range s.Body.Rows {
 		if row.Swatch == nil {
@@ -1435,7 +1426,8 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 		shown = 0
 		for i := range s.Body.Rows {
 			column, line := popupRowPosition(s, i)
-			shown = max(shown, line-popupColumnTop(s, column)+1)
+			at, _ := popupLineAt(s, column, line, 1<<30)
+			shown = max(shown, at+1)
 		}
 	}
 	if s.Body.MaxRows > 0 {
@@ -1531,7 +1523,17 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 	if !flow.cardBelow {
 		contentY += flow.cardBand()
 	}
-	if s.Body.MaxRows > 0 && popupRowCount(s) > s.Body.MaxRows {
+	barShown := s.Body.MaxRows > 0 && popupBarCount(s) > s.Body.MaxRows
+	switch {
+	case barShown && s.Body.ColumnBar && s.Body.Columns > 1:
+		// The bar stands at the right edge of the first column, which it scrolls.
+		left := r.Min.X + popupPad
+		edge := left + popupColumnWidth(s, contentRight-left)
+		if first := s.Body.FirstColumn; first > 0 && s.Body.Columns == 2 {
+			edge = left + (contentRight-left)*first/100 - popupPad
+		}
+		l.RowBar = image.Rect(edge-widgetSpriteSize, contentY, edge, contentY+barH)
+	case barShown:
 		l.RowBar = image.Rect(contentRight-widgetSpriteSize, contentY, contentRight, contentY+barH)
 		contentRight -= widgetSpriteSize + 2
 	}
@@ -1557,7 +1559,11 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 					right = contentRight
 				}
 			}
-			y = contentY + (line-popupColumnTop(s, column))*pitch + columnExtra[column]
+			if barShown && s.Body.ColumnBar && column == 0 {
+				right -= widgetSpriteSize + 2
+			}
+			at, _ := popupLineAt(s, column, line, 1<<30)
+			y = contentY + at*pitch + columnExtra[column]
 			columnExtra[column] += flow.rowHeight(row, index, pitch) - pitch
 		}
 		if s.Body.Columns <= 1 {
@@ -2296,7 +2302,7 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 		}
 	}
 	if !l.RowBar.Empty() {
-		drawVScrollBar(dst, frames, vScrollBar{Rect: l.RowBar, Pos: s.Body.Top, Count: popupRowCount(s) - s.Body.MaxRows + 1}.withPointer(pointer, pointerOK))
+		drawVScrollBar(dst, frames, vScrollBar{Rect: l.RowBar, Pos: popupColumnTop(s, 0), Count: popupBarCount(s) - s.Body.MaxRows + 1}.withPointer(pointer, pointerOK))
 	}
 	if s.Card.Subject != nil && !l.Card.Empty() {
 		font := s.Card.Font
@@ -2405,6 +2411,11 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 			continue
 		}
 		label := rr.Label
+		if row.Kind == popupText && row.Focus {
+			// The chosen row of a list: a lighter ground with the gold edge
+			// across the row, which no heading or plain line has.
+			drawFrame(dst, panelFrame(rr.Rect.Intersect(l.Rect), editorRowChosenInk, ink.Edge))
+		}
 		if row.Kind == popupCard {
 			// The card's ground over the rows it holds, lighter while it is
 			// held; a struck card is a strip in the hint ink.

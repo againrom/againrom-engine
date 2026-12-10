@@ -229,7 +229,7 @@ func TestFoldWindowShowsTheReason(t *testing.T) {
 		if name != "scriptfold" {
 			return
 		}
-		if strings.Join(s.Notes, "") != e.word("editor.scriptform.fits") || s.NoteInk != editorPaper {
+		if strings.Join(strings.Fields(strings.Join(s.Notes, " ")), " ") != strings.Join(strings.Fields(e.word("editor.scriptform.fits")), " ") || s.NoteInk != editorPaper {
 			t.Errorf("notes %q ink %v", s.Notes, s.NoteInk)
 		}
 	})

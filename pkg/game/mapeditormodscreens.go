@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
@@ -123,8 +124,8 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 		}, 0)
 	}
 	names := x.wordChoices
-	remove := func(key, label string) ui.InspectionField {
-		return ui.InspectionField{Key: key, Label: label, Meaning: x.word("editor.screens.removeline.help"), Action: true, Column: 1}
+	remove := func(key, label, of string) ui.InspectionField {
+		return ui.InspectionField{Key: key, Label: x.word("editor.screens.removeone"), Meaning: label + ". " + x.word("editor.screens.removeline.help"), Action: true, Of: of + "." + x.editorTextLanguage()}
 	}
 	for i, sc := range held.Screens.Screens {
 		key := "screen." + strconv.Itoa(i) + "."
@@ -149,30 +150,55 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 				for j, k := range sc.TextKeys {
 					n := strconv.Itoa(j + 1)
 					out = append(out, textPair(key+"text."+n, fmt.Sprintf(x.word("editor.screens.paragraph"), j+1), x.word("editor.screens.body.help"), k)...)
-					out = append(out, remove(key+"text."+n+".remove", fmt.Sprintf(x.word("editor.screens.removeparagraph"), j+1)))
+					out = append(out, remove(key+"text."+n+".remove", fmt.Sprintf(x.word("editor.screens.removeparagraph"), j+1), key+"text."+n))
 				}
 			case mod.ScreenList:
 				for j, k := range sc.ItemKeys {
 					n := strconv.Itoa(j + 1)
 					out = append(out, textPair(key+"items."+n, fmt.Sprintf(x.word("editor.screens.line"), j+1), x.word("editor.screens.body.help"), k)...)
-					out = append(out, remove(key+"items."+n+".remove", fmt.Sprintf(x.word("editor.screens.removeline"), j+1)))
+					out = append(out, remove(key+"items."+n+".remove", fmt.Sprintf(x.word("editor.screens.removeline"), j+1), key+"items."+n))
 				}
 			case mod.ScreenTable:
 				for j, r := range sc.RowKeys {
 					n := strconv.Itoa(j + 1)
 					out = append(out, textPair(key+"rows."+n+".0", fmt.Sprintf(x.word("editor.screens.rowlabel"), j+1), x.word("editor.screens.body.help"), r[0])...)
 					out = append(out, textPair(key+"rows."+n+".1", fmt.Sprintf(x.word("editor.screens.rowvalue"), j+1), x.word("editor.screens.body.help"), r[1])...)
-					out = append(out, remove(key+"rows."+n+".remove", fmt.Sprintf(x.word("editor.screens.removerow"), j+1)))
+					out = append(out, remove(key+"rows."+n+".remove", fmt.Sprintf(x.word("editor.screens.removerow"), j+1), key+"rows."+n+".0"))
 				}
 			}
 			out = append(out, ui.InspectionField{Key: key + "addline", Label: x.word("editor.screens.addline." + sc.Kind), Meaning: x.word("editor.screens.addline.help"), Action: true, Column: 1})
 		}
-		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.screens.remove"), Meaning: x.word("editor.screens.remove.help"), Action: true, Column: 1})
+		removeLabel, removeHelp := x.word("editor.screens.remove"), x.word("editor.screens.remove.help")
+		if mod.IsAction(sc.Kind) {
+			removeLabel, removeHelp = x.word("editor.screens.removeaction"), x.word("editor.screens.removeaction.help")
+		}
+		out = append(out, ui.InspectionField{Key: key + "remove", Label: removeLabel, Meaning: removeHelp, Action: true, Column: 1})
+		head := s.screenHead(sc, sets)
 		for k := start; k < len(out); k++ {
-			out[k].Group = sc.Key
+			out[k].Group = head
 		}
 	}
 	return out
+}
+
+// screenHead is the heading a screen has in the list: what it is, its title
+// or menu text, and its key, which tells two alike apart.
+func (s *mapInspectionEdits) screenHead(sc mod.Screen, sets map[string]mod.Strings) string {
+	x := s.inspector
+	lang := x.editorTextLanguage()
+	kind, text := "", sets[lang][sc.TitleKey]
+	if i := slices.Index(screenActions, sc.Kind); i >= 0 {
+		kind, text = x.word(screenActionWords[i]), ""
+	} else if i := slices.Index(screenKinds, sc.Kind); i >= 0 {
+		kind = x.word(screenKindWords[i])
+	}
+	if text == "" {
+		text = sets[lang][sc.MenuKey]
+	}
+	if text == "" || utf8.RuneCountInString(text) > 40 {
+		return fmt.Sprintf(x.word("editor.screens.head.untitled"), kind, sc.Key)
+	}
+	return fmt.Sprintf(x.word("editor.screens.head"), kind, text, sc.Key)
 }
 
 // setScreensField makes one edit of the Screens page a draft step.

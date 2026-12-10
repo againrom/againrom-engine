@@ -71,7 +71,7 @@ func TestStartScreenNewModCreatesInModsFolderWithNoMapOpen(t *testing.T) {
 		t.Fatalf("start screen does not list created mod %s: %+v", dir, listed)
 	}
 	if !slices.ContainsFunc(listed, func(f ui.InspectionField) bool {
-		return strings.HasPrefix(f.Key, "start.mod.") && strings.Contains(f.Group, mods)
+		return f.Key == "start.path" && f.Path == mods
 	}) {
 		t.Fatalf("start screen mods group does not name %s: %+v", mods, listed)
 	}

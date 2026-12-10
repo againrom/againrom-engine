@@ -11,12 +11,14 @@ var (
 	editorPaper     = color.RGBA{0xd6, 0xc4, 0x9b, 255}
 	editorLight     = color.RGBA{0xf3, 0xe5, 0xbe, 255}
 	editorGold      = color.RGBA{0xb8, 0x95, 0x4f, 255}
-	editorWarning   = color.RGBA{0xb8, 0x5e, 0x46, 255}
+	editorWarning   = color.RGBA{0xe2, 0x8a, 0x6e, 255}
 	editorCondition = color.RGBA{0x78, 0xb6, 0xc2, 255}
 	// popupHintInk is the grey of an empty field's hint and a row that is off.
 	popupHintInk = color.RGBA{0x8a, 0x80, 0x6c, 255}
 	// editorSelectInk is the ground of the selected text in a typed field.
 	editorSelectInk = color.RGBA{0x55, 0x65, 0x8c, 255}
+	// editorRowChosenInk is the ground of the chosen row of a list.
+	editorRowChosenInk = color.RGBA{0x5c, 0x49, 0x2c, 255}
 	// editorGridInk is the map grid's line.
 	editorGridInk = color.RGBA{0x60, 0x58, 0x48, 255}
 	editorGhost   = color.RGBA{128, 128, 128, 128}

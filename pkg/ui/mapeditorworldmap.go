@@ -21,6 +21,8 @@ type WorldMapMark struct {
 	At            image.Point
 	Placed, Fixed bool
 	Chosen        bool
+	// Name is the chosen mission's title, shown after its number in its mark.
+	Name string
 }
 
 // worldMapAside is the room between the map and the column of the marks
@@ -49,8 +51,29 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap) (*popupCanvas, []popupDro
 	line := fontHeight(body, 15)
 	c := &popupCanvas{Picture: m.Picture}
 	aside, y, widest := size.X+worldMapAside, 0, 0
-	for _, k := range m.Marks {
-		label := e.editorHostText(k.Label)
+	// The chosen mark keeps its point; every other mark that would lie on a
+	// mark already placed steps down until it lies on none, so each can be
+	// read and pressed.
+	var taken []image.Rectangle
+	order := make([]int, 0, len(m.Marks))
+	for i, k := range m.Marks {
+		if k.Chosen {
+			order = append(order, i)
+		}
+	}
+	for i, k := range m.Marks {
+		if !k.Chosen {
+			order = append(order, i)
+		}
+	}
+	c.Boxes = make([]canvasBox, len(m.Marks))
+	for _, i := range order {
+		k := m.Marks[i]
+		label := k.Label
+		if k.Chosen && k.Name != "" {
+			label += " " + k.Name
+		}
+		label = e.editorHostText(label)
 		w := 3 * line
 		if body != nil {
 			w = body.Advance(label)
@@ -61,19 +84,46 @@ func (e *MapEditor) modWorldMap(m *InspectionWorldMap) (*popupCanvas, []popupDro
 			b.Fill, b.Edge = editorPanel, editorGold
 		}
 		if k.Chosen {
-			b.Band = editorGold
+			b.Band = editorWarning
 		}
 		if k.Placed {
-			b.Area = image.Rect(k.At.X-w/2, k.At.Y-h/2, k.At.X-w/2+w, k.At.Y-h/2+h)
+			// A long mark keeps inside the map's edge; its point stays under it.
+			left, top := max(0, min(k.At.X-w/2, size.X-w)), max(0, min(k.At.Y-h/2, size.Y-h))
+			b.Area = image.Rect(left, top, left+w, top+h)
+			if !k.Chosen {
+				b.Area = worldMapClear(b.Area, taken, size.Y)
+			}
+			taken = append(taken, b.Area)
 		} else {
 			b.Area = image.Rect(aside, y, aside+w, y+h)
 			y, widest = y+h+2, max(widest, w)
 		}
-		c.Boxes = append(c.Boxes, b)
+		c.Boxes[i] = b
 	}
 	c.Sheet = image.Pt(aside+widest, max(size.Y, y))
 	c.Height = c.Sheet.Y
 	return c, []popupDrop{{From: popupCanvasBox, To: popupCanvasGround, Word: "move"}}
+}
+
+// worldMapClear is r moved down, a mark's height and a pixel at a time, until
+// it lies on none of taken; it stays where it is when no place below, to the
+// map's bottom edge, is free.
+func worldMapClear(r image.Rectangle, taken []image.Rectangle, bottom int) image.Rectangle {
+	lies := func(at image.Rectangle) bool {
+		for _, t := range taken {
+			if !at.Intersect(t).Empty() {
+				return true
+			}
+		}
+		return false
+	}
+	step := image.Pt(0, r.Dy()+1)
+	for at := r; at.Max.Y <= bottom; at = at.Add(step) {
+		if !lies(at) {
+			return at
+		}
+	}
+	return r
 }
 
 // worldMapDrop sends field f the move of carry c's mark to the map point

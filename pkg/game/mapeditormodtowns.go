@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -105,11 +106,19 @@ func (s *mapInspectionEdits) missionLabel(d *editorModDocument, n int) string {
 	return fmt.Sprintf(x.word("editor.towns.mission"), n)
 }
 
+// opensLabel is the mission a town opens after, "From the start" for none.
+func (s *mapInspectionEdits) opensLabel(d *editorModDocument, n int) string {
+	if n == 0 {
+		return s.inspector.word("editor.towns.opens.start")
+	}
+	return s.missionLabel(d, n)
+}
+
 func (s *mapInspectionEdits) characterLabel(npc int) string {
 	x := s.inspector
 	if t := x.table; t != nil && t.NPCCatalog != nil {
 		if e, ok := t.NPCCatalog.Entry(int32(npc)); ok {
-			return fmt.Sprintf("%s (%d)", x.npcName(e, nil), npc)
+			return fmt.Sprintf("%s (%d)", x.npcName(e, s.row().heroRoles), npc)
 		}
 	}
 	return fmt.Sprintf(x.word("editor.towns.character"), npc)
@@ -249,14 +258,14 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 		default:
 			if rec != nil {
 				name = fmt.Sprintf(x.word("editor.towns.changed"), name)
-				out = append(out, x.pageLine(prefix+"game", "", fmt.Sprintf(x.word("editor.towns.game"), x.townShown(base), s.missionLabel(d, base.OpensAfter))))
+				out = append(out, x.pageLine(prefix+"game", "", fmt.Sprintf(x.word("editor.towns.game"), x.townShown(base), s.opensLabel(d, base.OpensAfter))))
 			}
 			f := workspaceText(prefix+"name", x.word("editor.towns.name"), now.Name)
 			f.Meaning = x.word("editor.towns.name.hint")
 			out = append(out, f)
 			o := ui.InspectionField{Key: prefix + "opens", Label: x.word("editor.towns.opens"), Meaning: x.word("editor.towns.opens.hint"), Value: int64(now.OpensAfter), Choices: slices.Clone(opens)}
 			if !slices.ContainsFunc(o.Choices, func(c ui.InspectionChoice) bool { return c.Value == o.Value }) {
-				o.Choices = append(o.Choices, x.textChoice(o.Value, s.missionLabel(d, now.OpensAfter)))
+				o.Choices = append(o.Choices, x.textChoice(o.Value, s.opensLabel(d, now.OpensAfter)))
 			}
 			out = append(out, o)
 			px, py := "", ""
@@ -325,6 +334,13 @@ func (s *mapInspectionEdits) townsFields() []ui.InspectionField {
 			sections[lang] = t
 		}
 		return t.data, t.available, t.err
+	}
+	if book.offerTable() != town.InnTable {
+		// The rows come in the table's order; the list reads by town, then chapter.
+		shown = slices.Clone(shown)
+		slices.SortStableFunc(shown, func(a, b town.OfferRow) int {
+			return cmp.Or(cmp.Compare(a.Town, b.Town), cmp.Compare(a.Chapter(), b.Chapter()))
+		})
 	}
 	for _, r := range shown {
 		k := book.offerTable().Key(r)

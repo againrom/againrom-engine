@@ -72,7 +72,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		}
 		if f.Key == "chapter" || f.Key == "id" && x.mod != nil || fixed && (f.Key == "kind" || f.Key == "number" || f.Key == "key") || campaign && f.Key == "after" || (campaign && p.Guest == 0 && len(p.Party) == 0 || p.MainParty) && (f.Key == "guest" || f.Key == "gold") || len(p.Party) > 0 && (f.Key == "guest" || f.Key == "chapter") {
 			f.ReadOnly = true
-			f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + fieldLabel(*f)}}
+			f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + x.readOnlyValue(*f)}}
 		}
 	}
 	landing := int64(missionLanding(p.mission(nil, nil, mod.MissionPlace{})))
@@ -86,18 +86,16 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 			choices = append(choices, x.wordChoice(1, "editor.mod.party"))
 		}
 		if campaign {
-			auto := ""
-			if p.AutoGetMission != nil {
-				auto = strconv.Itoa(*p.AutoGetMission)
-			}
-			out = append(out, ui.InspectionField{Key: "AutoGetMission", Label: x.word("editor.graph.successor"), Meaning: x.word("editor.graph.flowhint"), Text: true, TextValue: auto, Column: 1})
+			f := s.successorField(s.CampaignGraph(), p.Number, p.AutoGetMission)
+			f.Meaning, f.Column = x.word("editor.graph.flowhint"), 1
+			out = append(out, f)
 		}
 		out = append(out, ui.InspectionField{Key: "landing", Label: x.word("editor.mod.landing"), Value: landing, Column: 1, Choices: choices})
 		if campaign && s.campaignLocked() != nil {
 			for i := range out {
 				if f := &out[i]; f.Key == "AutoGetMission" || f.Key == "landing" {
 					f.ReadOnly = true
-					f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + fieldLabel(*f)}}
+					f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + x.readOnlyValue(*f)}}
 				}
 			}
 		}
@@ -128,11 +126,9 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		}
 	}
 	out = append(out, road)
-	off := "editor.mod.offno"
 	if d := s.workspace.Project; d != nil && d.Selected >= 0 && d.Selected < len(d.Missions) && d.Missions[d.Selected].Off {
-		off = "editor.mod.offyes"
+		out = append(out, x.modLine("off", x.word("editor.mod.offyes")))
 	}
-	out = append(out, x.modLine("off", x.word(off)))
 	for _, key := range []string{missionTitleKey, missionBriefKey} {
 		out = append(out, s.missionTextFields(key)...)
 	}
@@ -290,6 +286,15 @@ func fieldLabel(f ui.InspectionField) string {
 		}
 	}
 	return strconv.FormatInt(f.Value, 10)
+}
+
+// readOnlyValue is the value a read-only line shows: the field's own, and
+// the word for none where it is a number 0 that no choice names.
+func (x *MapInspector) readOnlyValue(f ui.InspectionField) string {
+	if !f.Text && f.Value == 0 && !slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == 0 }) {
+		return x.inspectionUTF8(x.word("editor.graph.none"))
+	}
+	return fieldLabel(f)
 }
 
 // catalogChoices are the catalog's characters as a page's character choice
@@ -528,7 +533,7 @@ func (x *MapInspector) modContextRefusal() string {
 	if x.mod == nil || x.mod.contextIssue == "" {
 		return ""
 	}
-	return x.word("editor.mod.readonly") + " " + x.mod.contextIssue
+	return x.word("editor.mod.readonly") + " " + x.modRefusalWords(x.mod.contextIssue)
 }
 
 func (s *mapInspectionEdits) ModSummary() string {

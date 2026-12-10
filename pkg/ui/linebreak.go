@@ -293,9 +293,19 @@ func wrapNotes(notes []string, measure func(string) int, width int) []string {
 	}
 	var out []string
 	for _, n := range notes {
-		out = append(out, editorRule.plain(lineBox{Measure: measure, Width: width - 2*(popupPad+popupTextInset)}, n)...)
+		out = append(out, flushLines(editorRule.plain(lineBox{Measure: measure, Width: width - 2*(popupPad+popupTextInset)}, n))...)
 	}
 	return out
+}
+
+// flushLines is a wrapped text's lines with the break spaces that begin a
+// continuation line dropped, so every line of a shown text starts on its
+// margin; the text's first line stays as it is.
+func flushLines(lines []string) []string {
+	for i := 1; i < len(lines); i++ {
+		lines[i] = strings.TrimLeft(lines[i], " ")
+	}
+	return lines
 }
 
 func nonEmptyRuns(runs []inkRun) []inkRun {

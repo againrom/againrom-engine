@@ -102,7 +102,13 @@ func TestEditorOffersTheBasesOfBothGames(t *testing.T) {
 	for _, f := range s.manifestFields() {
 		if f.Key == "applies-to" {
 			for _, c := range f.Choices {
-				offered = append(offered, c.Label)
+				// A choice names its base in words and ends in the id the
+				// mod file holds.
+				at := strings.LastIndex(c.Label, "(")
+				if at < 0 || !strings.HasSuffix(c.Label, ")") {
+					t.Fatalf("applies-to choice %q names no base id", c.Label)
+				}
+				offered = append(offered, c.Label[at+1:len(c.Label)-1])
 			}
 		}
 	}

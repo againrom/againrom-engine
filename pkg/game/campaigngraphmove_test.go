@@ -204,8 +204,10 @@ func TestGraphMoveSavesAndPlaysNumberedMaps(t *testing.T) {
 		}
 	}
 	if slices.ContainsFunc(s.graphOffers(), func(f ui.InspectionField) bool { return f.Key == ui.GraphOfferPrefix+"11.almx" }) ||
-		slices.ContainsFunc(s.ModStatus().Warnings, func(w ui.ModStatusLine) bool { return strings.Contains(w.Text, "11.almx") }) {
-		t.Fatal("a used map is still offered or warned about")
+		slices.ContainsFunc(s.ModStatus().Warnings, func(w ui.ModStatusLine) bool {
+			return w.Text == fmt.Sprintf(s.inspector.word("editor.mod.warn.nothing"), "11.almx")
+		}) {
+		t.Fatalf("a used map is still offered or warned about: %+v", s.ModStatus().Warnings)
 	}
 	graphAction(t, e, ui.GraphOfferPrefix+"12.almx")
 	if s.addMap.after != 11 {

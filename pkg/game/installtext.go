@@ -263,6 +263,39 @@ func EncodeHostText(s string, selector int) string {
 	return b
 }
 
+// cyrillicLatin is each Cyrillic letter in Latin letters, for a font that
+// draws no Cyrillic: a name stays readable and keeps its first capital.
+var cyrillicLatin = map[rune]string{
+	'а': "a", 'б': "b", 'в': "v", 'г': "g", 'д': "d", 'е': "e", 'ё': "yo", 'ж': "zh", 'з': "z", 'и': "i", 'й': "y",
+	'к': "k", 'л': "l", 'м': "m", 'н': "n", 'о': "o", 'п': "p", 'р': "r", 'с': "s", 'т': "t", 'у': "u", 'ф': "f",
+	'х': "kh", 'ц': "ts", 'ч': "ch", 'ш': "sh", 'щ': "shch", 'ъ': "", 'ы': "y", 'ь': "", 'э': "e", 'ю': "yu", 'я': "ya",
+}
+
+// latinForm is s for a font with no Cyrillic: each Cyrillic letter reads as
+// its Latin letters, every other character as it is.
+func latinForm(s string) string {
+	var out strings.Builder
+	for _, r := range s {
+		capital := r == 'Ё' || r >= 'А' && r <= 'Я'
+		switch {
+		case r == 'Ё':
+			r = 'ё'
+		case capital:
+			r += 'а' - 'А'
+		}
+		if l, ok := cyrillicLatin[r]; ok {
+			if capital && l != "" {
+				out.WriteByte(l[0] - 'a' + 'A')
+				l = l[1:]
+			}
+			out.WriteString(l)
+			continue
+		}
+		out.WriteRune(r)
+	}
+	return out.String()
+}
+
 // hostTexts keeps the texts EncodeHostText encoded last: the editor asks for
 // the same labels every time it builds a form.
 var hostTexts = struct {

@@ -21,7 +21,7 @@ func (s *mapInspectionEdits) characterSources(key, label, meaning string) ui.Ins
 	x := s.inspector
 	choices, _ := x.identityChoices(s.mission())
 	f := ui.InspectionField{Key: key, Label: label, Meaning: meaning,
-		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.characters.choose")}}
+		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.characters.choose."+key)}}
 	base := x.contextBase().table
 	for _, c := range choices {
 		id, ok := x.identityOf(c.Value)
@@ -36,7 +36,7 @@ func (s *mapInspectionEdits) characterSources(key, label, meaning string) ui.Ins
 
 func (s *mapInspectionEdits) characterFace(key string, r mod.CharacterRow) ui.InspectionField {
 	x := s.inspector
-	f := ui.InspectionField{Key: key, Label: x.word("editor.characters.face"), Meaning: x.word("editor.characters.face.hint"),
+	f := ui.InspectionField{Key: key, Label: x.word("editor.characters.face"), Meaning: x.word("editor.characters.face.hint"), IconTip: true,
 		Value: int64(r.Face), Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.characters.inherit")}}
 	t := x.table
 	if r.Target != "" {
@@ -96,8 +96,10 @@ func (s *mapInspectionEdits) charactersFields() []ui.InspectionField {
 		return []ui.InspectionField{x.pageLine("error", "", err.Error())}
 	}
 	sets := read.Strings
+	// A row is headed by its name; the place number is added only where two
+	// rows would read alike.
+	heads, same := make([]string, len(rows.Rows)), map[string]int{}
 	for i, r := range rows.Rows {
-		prefix := "character." + strconv.Itoa(i) + "."
 		name := r.Name
 		if name == "" {
 			name = fmt.Sprintf(x.word("editor.characters.default"), i+1)
@@ -108,7 +110,15 @@ func (s *mapInspectionEdits) charactersFields() []ui.InspectionField {
 		if r.Target != "" {
 			name = fmt.Sprintf(x.word("editor.characters.changed"), name)
 		}
-		name = fmt.Sprintf("%s (%d)", name, i+1)
+		heads[i] = name
+		same[name]++
+	}
+	for i, r := range rows.Rows {
+		prefix := "character." + strconv.Itoa(i) + "."
+		name := heads[i]
+		if same[name] > 1 {
+			name = fmt.Sprintf("%s (%d)", name, i+1)
+		}
 		start := len(out)
 		if !r.Off {
 			hint := x.word("editor.characters.name.hint")

@@ -26,7 +26,7 @@ func TestEditorNativeChoiceWordsUseFontBytesInBothLanguages(t *testing.T) {
 				if choice >= len(f.Choices) {
 					t.Fatal("missing choice", key, choice)
 				}
-				want, _ := textinput.EncodeText(words.For(lang).Text(word), 0, textinput.Substitute)
+				want, _ := textinput.EncodeText(latinForm(words.For(lang).Text(word)), 0, textinput.Substitute)
 				if f.Choices[choice].Label != want {
 					t.Fatalf("%s choice %d is not font-encoded: %q != %q", key, choice, f.Choices[choice].Label, want)
 				}
@@ -52,7 +52,7 @@ func TestEditorNativeChoiceWordsUseFontBytesInBothLanguages(t *testing.T) {
 			// A sack item's recipe list opens with the plain item, in the
 			// map maker's language.
 			plain := map[string]string{"en": "No recipe (plain item)", "ru": "Без рецепта (простой предмет)"}[lang]
-			want, _ := textinput.EncodeText(plain, 0, textinput.Substitute)
+			want, _ := textinput.EncodeText(latinForm(plain), 0, textinput.Substitute)
 			if c := recipeChoices(s, fieldChoiceAsk{key: "recipe"}); len(c) == 0 || c[0].Label != want {
 				t.Fatalf("recipe choices %v, want %q first", c, plain)
 			}

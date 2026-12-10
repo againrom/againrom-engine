@@ -421,6 +421,10 @@ func (e *MapEditor) fieldControlRect(n, choice int) (image.Rectangle, bool) {
 				}
 				return r.Buttons[choice], true
 			}
+			if r.Control.Empty() && len(r.Buttons) > 0 && e.obj.fields[n].Action {
+				// An action field is a plain button: its control is that button.
+				return r.Buttons[0], true
+			}
 			return r.Control, true
 		}
 	}

@@ -94,9 +94,16 @@ func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
 		}
 	}
 	grid := ui.InspectionField{Key: terrainGridKey, Label: x.word("editor.terrain.grounds"), Grid: true, Value: int64(s.ground),
-		Icons: map[int64]*image.RGBA{}, Variations: map[int64][]*image.RGBA{}}
+		Icons: map[int64]*image.RGBA{}, Variations: map[int64][]*image.RGBA{}, Captions: map[int64]string{}}
+	gameCells, modCells := ui.InspectionChoiceGroup{Head: x.inspectionUTF8(x.word("editor.terrain.captiongame"))}, ui.InspectionChoiceGroup{Head: x.inspectionUTF8(x.word("editor.terrain.captionmod"))}
 	cell := func(value int64, name string, words []uint16) {
 		grid.Choices = append(grid.Choices, x.textChoice(value, name))
+		if value < 0 {
+			gameCells.Values = append(gameCells.Values, value)
+		} else {
+			modCells.Values = append(modCells.Values, value)
+			grid.Captions[value] = x.inspectionUTF8(name)
+		}
 		for _, w := range words {
 			if pic := swatchOf(x.tiles, w); pic != nil {
 				grid.Variations[value] = append(grid.Variations[value], pic)
@@ -159,6 +166,10 @@ func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
 			out[i].Group = g.Name
 		}
 	}
+	grid.Groups = []ui.InspectionChoiceGroup{gameCells}
+	if len(modCells.Values) > 0 {
+		grid.Groups = append(grid.Groups, modCells)
+	}
 	return append(out, grid)
 }
 
@@ -180,6 +191,9 @@ func (s *mapInspectionEdits) terrainEdit(key, value string) (*ui.InspectionDocum
 		}
 		s.ground = g
 		return nil, nil
+	}
+	if strings.HasSuffix(key, ".name") && (strings.TrimSpace(value) == "" || len(value) > 32) {
+		return nil, errors.New(s.inspector.word("editor.terrain.err.name"))
 	}
 	if key != terrainAddKey {
 		return s.editKind(func(k kindFiles) error { return s.terrainDraft(k, groundKind+"."+key, value) })

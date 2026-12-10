@@ -325,6 +325,8 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		fs := []ui.InspectionField{f}
 		if pic := s.itemsPicture(rel, code); pic != nil {
 			fs = append(fs, ui.InspectionField{Key: key + "look", ReadOnly: true, Picture: pic})
+		} else if rel != "" {
+			fs = append(fs, line(key+"nopicture", x.word("editor.items.sprite.missing")))
 		}
 		return fs
 	}
@@ -336,6 +338,13 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 			fs = append(fs, line(key+"state", x.word("editor.items.isoff")))
 		}
 		return append(fs, ui.InspectionField{Key: key + "off", Label: label, Action: true, Column: 1})
+	}
+	// offTag marks the heading of a switched-off record, so the list shows it.
+	offTag := func(head string, off bool) string {
+		if off {
+			return fmt.Sprintf(x.word("editor.items.headoff"), head)
+		}
+		return head
 	}
 	remove := func(key string) ui.InspectionField {
 		return ui.InspectionField{Key: key + "remove", Label: x.word("editor.items.remove"), Action: true, Column: 1}
@@ -378,14 +387,14 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		fields = append(fields, sprite(k, r.Sprite, codeOf(r.StandIn))...)
 		var kept []string
 		if r.Layer != "" {
-			kept = append(kept, "layer")
+			kept = append(kept, x.word("editor.items.kept.layer"))
 		}
 		if r.Figure != "" {
-			kept = append(kept, "figure")
+			kept = append(kept, x.word("editor.items.kept.figure"))
 		}
 		fields = append(fields, x.keptLines(k, kept...)...)
 		fields = append(fields, switchRow(k, rowOff(items, r.Key))...)
-		group(fmt.Sprintf(x.word("editor.items.armour"), itemPlaceName(r.Name, r.Key)), append(fields, remove(k))...)
+		group(offTag(fmt.Sprintf(x.word("editor.items.armour"), itemPlaceName(r.Name, r.Key)), rowOff(items, r.Key)), append(fields, remove(k))...)
 	}
 	for _, w := range items.Weapons {
 		k := "weapon." + w.Key + "."
@@ -401,14 +410,14 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		}
 		fields = append(fields, sprite(k, w.Sprite, codeOf(w.Base))...)
 		fields = append(fields, switchRow(k, rowOff(items, w.Key))...)
-		group(fmt.Sprintf(x.word("editor.items.weapon"), itemPlaceName(w.Name, w.Key)), append(fields, remove(k))...)
+		group(offTag(fmt.Sprintf(x.word("editor.items.weapon"), itemPlaceName(w.Name, w.Key)), rowOff(items, w.Key)), append(fields, remove(k))...)
 	}
 	for _, r := range items.Treasures {
 		k := "treasure." + r.Key + "."
 		fields := append(names(k, r.NameKey), num(k+"price", "editor.items.price", "editor.items.treasure.price.help", r.Price))
 		fields = append(fields, sprite(k, r.Sprite, 0)...)
 		fields = append(fields, switchRow(k, rowOff(items, r.Key))...)
-		group(fmt.Sprintf(x.word("editor.items.treasure"), itemPlaceName(r.Name, r.Key)), append(fields, remove(k))...)
+		group(offTag(fmt.Sprintf(x.word("editor.items.treasure"), itemPlaceName(r.Name, r.Key)), rowOff(items, r.Key)), append(fields, remove(k))...)
 	}
 	for i, c := range items.Changes {
 		if ownItem(items, c.Item) {
@@ -433,14 +442,14 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 			fields = append(fields, f)
 		}
 		if c.Off != nil && !*c.Off {
-			fields = append(fields, x.keptLines(k, "off = false")...)
+			fields = append(fields, x.keptLines(k, x.word("editor.items.kept.off"))...)
 		}
 		fields = append(fields, switchRow(k, c.Off != nil && *c.Off)...)
 		name := c.Item
 		if it.name != "" {
 			name = it.shown
 		}
-		group(fmt.Sprintf(x.word("editor.items.change"), name), append(fields, remove(k))...)
+		group(offTag(fmt.Sprintf(x.word("editor.items.change"), name), c.Off != nil && *c.Off), append(fields, remove(k))...)
 	}
 	t := x.contextBase().table
 	for i, m := range items.Materials {
@@ -472,9 +481,25 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 			name = itemPlaceName(items.Weapons[w].Name, m.Item)
 			fields = append(fields, sprite(k, m.Sprite, 0)...)
 		}
-		group(fmt.Sprintf(x.word("editor.items.material"), name), append(fields, remove(k))...)
+		head := fmt.Sprintf(x.word("editor.items.material"), name)
+		if t != nil && shape >= 0 && material >= 0 {
+			// Two records of one item differ by tier, material and allowed or
+			// forbidden; the heading says which.
+			state := x.word("editor.items.state.allow")
+			if !m.Allow {
+				state = x.word("editor.items.state.forbid")
+			}
+			head = fmt.Sprintf(x.word("editor.items.materialstate"), head, x.scaleText("tier", t.Shapes, shape), x.scaleText("material", t.Materials, material), state)
+		}
+		group(head, append(fields, remove(k))...)
 	}
 	return out
+}
+
+// scaleText is entry i of the tier or material scale sc by its word on axis.
+func (x *MapInspector) scaleText(axis string, sc data.ScaleTable, i int) string {
+	name := sc.EntryName(i)
+	return x.itemGroupText(axis, name, data.RowKey(name))
 }
 
 // scaleChoice is a choice of the first n entries of the tier or material

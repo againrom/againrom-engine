@@ -179,44 +179,39 @@ func manyGroundsEditor(t *testing.T, size image.Point, bare bool) (*MapEditor, *
 	return nil, nil, nil
 }
 
-// A press on the (?) mark of a row shows that row's help and never runs the
-// row's action; a press on the row's button still runs it.
-func TestPressOnARowHelpMarkNeverRunsItsAction(t *testing.T) {
+// An action field is a plain labelled button: it carries no (?) mark, its
+// help is the button's tip, and a press on the button runs it.
+func TestActionRowIsAPlainButtonWithATip(t *testing.T) {
 	for _, size := range []image.Point{{640, 480}, {1024, 768}} {
 		e, calls, requests := manyGroundsEditor(t, size, false)
 		s, _, _ := e.modSpec()
 		l := layoutPopup(s, e.font, e.bodyFont())
-		marks, buttons := 0, 0
+		buttons, pressed := 0, 0
 		for _, rr := range l.Rows {
-			if rr.Help.Empty() || !rr.Help.In(l.RowsViewport) || !strings.Contains(s.Rows[rr.Index].Help, "Add") && !strings.Contains(s.Rows[rr.Index].Help, "Deletes") {
+			row := s.Rows[rr.Index]
+			if len(row.Buttons) == 0 || row.Label != "" || len(rr.Buttons) == 0 || !rr.Buttons[0].In(l.RowsViewport) {
 				continue
 			}
-			marks++
-			before := len(calls.lines)
-			at := center(rr.Help)
-			if part, _ := l.hit(at); part != popupRowHelp {
-				t.Fatalf("%v: hit at the help mark of row %d is %d", size, rr.Index, part)
+			if !rr.Help.Empty() || row.Help != "" {
+				t.Fatalf("%v: button row %q has a help mark", size, row.Buttons[0])
 			}
-			modesClick(e, at)
-			if len(calls.lines) != before || len(requests) != 0 {
-				t.Fatalf("%v: a press on the help mark ran the row: %v", size, calls.lines[before:])
+			if len(row.ButtonTips) == 0 || row.ButtonTips[0] == "" {
+				t.Fatalf("%v: button %q has no tip", size, row.Buttons[0])
 			}
-			if tip, ok := popupTipAt(s.Bounds, e.font, e.bodyFont(), s, l, at, true); !ok || len(tip.Lines) == 0 {
-				t.Fatalf("%v: the press shows no help", size)
-			}
-			if len(rr.Buttons) > 0 && !rr.Buttons[0].Empty() && strings.Contains(s.Rows[rr.Index].Help, "Deletes") && buttons == 0 {
+			if pressed == 0 && row.Buttons[0] == "Delete ground" {
+				before := len(calls.lines)
 				modesClick(e, center(rr.Buttons[0]))
 				if len(calls.lines) == before {
-					t.Fatalf("%v: a press on the row's button ran nothing", size)
+					t.Fatalf("%v: a press on the button ran nothing", size)
 				}
-				buttons++
+				pressed++
 			}
-			s, _, _ = e.modSpec()
-			l = layoutPopup(s, e.font, e.bodyFont())
+			buttons++
 		}
-		if marks == 0 {
-			t.Fatalf("%v: no row with a help mark", size)
+		if buttons == 0 || pressed == 0 {
+			t.Fatalf("%v: %d button rows, %d pressed", size, buttons, pressed)
 		}
+		_ = requests
 	}
 }
 

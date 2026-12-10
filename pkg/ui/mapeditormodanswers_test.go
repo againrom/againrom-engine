@@ -228,7 +228,7 @@ func TestModMissionsPageCarriesRemoveAndAddMap(t *testing.T) {
 	press("package addmap", func(r popupRowRect) (image.Rectangle, bool) {
 		s, _, _ := e.modSpec()
 		row := s.Rows[r.Index]
-		return firstButton(r), row.Label == e.word("editor.mod.addmap.label") && slices.Equal(row.Buttons, []string{e.word("editor.mod.addmap")})
+		return firstButton(r), strings.HasPrefix(row.Label, e.word("editor.mod.addmap.label")+": ") && slices.Equal(row.Buttons, []string{e.word("editor.mod.addmap")})
 	})
 }
 

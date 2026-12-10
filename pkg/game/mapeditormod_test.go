@@ -274,7 +274,9 @@ func TestEditorMissionPageEditsClassAndSexAndShowsCarryAndOff(t *testing.T) {
 	writeTestPlayInput(t, filepath.Join(dir, "maps", "first.alm"), e.Document().SourceBytes)
 	s := selectProject(t, f, e, dir, "maps/first.alm")
 	fields := heroFields(s)
-	if fields["class"].Value != 2 || fields["sex"].Value != 0 || fields["off"].TextValue != "No" || !fields["off"].ReadOnly {
+	// A mission that is on carries no "Switched off: No" line: only a row a
+	// file switches off says so.
+	if _, shown := fields["off"]; fields["class"].Value != 2 || fields["sex"].Value != 0 || shown {
 		t.Fatalf("mission page fields %+v", fields)
 	}
 	if c, carried := fields["carry"]; !carried || !c.ReadOnly {
@@ -482,12 +484,16 @@ func TestEditorRemovingOnlyGuestMissionsReconnectsSuccessors(t *testing.T) {
 			}
 			builtCampaign(t, f)
 			_, err := s.SetWorkspaceField("package", "remove", "")
-			if kind == "guest" {
-				if _, ok := err.(*ui.WorkspaceConfirmation); !ok || len(s.workspace.Project.Missions) != 2 || s.workspace.Project.Missions[1].After != 26 {
-					t.Fatalf("guest reconnect did not ask without changing links: %v", err)
-				}
-				_, err = s.SetWorkspaceField("package", "remove", "confirmed")
+			// Every removal asks first and changes nothing until it is
+			// answered; the guest mission's also keeps the links it would
+			// reconnect.
+			if _, ok := err.(*ui.WorkspaceConfirmation); !ok || len(s.workspace.Project.Missions) != 2 {
+				t.Fatalf("%s: the removal did not ask without changing the mod: %v", kind, err)
 			}
+			if kind == "guest" && s.workspace.Project.Missions[1].After != 26 {
+				t.Fatalf("guest reconnect changed links before the answer: %+v", s.workspace.Project.Missions[1])
+			}
+			_, err = s.SetWorkspaceField("package", "remove", "confirmed")
 			if err != nil {
 				t.Fatalf("remove %s: %v", kind, err)
 			}

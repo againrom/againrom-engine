@@ -109,22 +109,26 @@ func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]st
 			continue
 		}
 		rel, script := one.rel, one.script
+		at := rel
+		if name := s.warnedMission(rel); name != "" {
+			at = name + " (" + rel + ")"
+		}
 		uses, loose := scriptGlobalUses(one.model.Profile(), script, one.dialogues)
 		for _, n := range loose {
 			key := "editor.globals.use.action"
 			if n.Condition {
 				key = "editor.globals.use.condition"
 			}
-			if place := fmt.Sprintf(x.word(key), rel, n.Index); !slices.Contains(out[n.ID], place) {
+			if place := fmt.Sprintf(x.word(key), at, n.Index); !slices.Contains(out[n.ID], place) {
 				out[n.ID] = append(out[n.ID], place)
 			}
 		}
 		for _, u := range uses {
 			var place string
 			if u.Trigger >= 0 {
-				place = fmt.Sprintf(x.word("editor.globals.use.trigger"), rel, script.Triggers[u.Trigger].Name)
+				place = fmt.Sprintf(x.word("editor.globals.use.trigger"), at, script.Triggers[u.Trigger].Name)
 			} else {
-				place = fmt.Sprintf(x.word("editor.globals.use.reply"), rel, u.File, u.Node, u.Reply)
+				place = fmt.Sprintf(x.word("editor.globals.use.reply"), at, u.File, u.Node, u.Reply)
 			}
 			if !slices.Contains(out[u.ID], place) {
 				out[u.ID] = append(out[u.ID], place)

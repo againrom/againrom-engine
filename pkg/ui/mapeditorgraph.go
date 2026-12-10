@@ -49,10 +49,13 @@ const (
 // node opens; ModMission, when not zero, is the row of the open mod's
 // mission list that holds the mission's map instead.
 type CampaignGraphNode struct {
-	Kind        GraphNodeKind
-	Place       GraphPlace
-	Number      int
-	Title       string
+	Kind   GraphNodeKind
+	Place  GraphPlace
+	Number int
+	Title  string
+	// Name is the name of a town, or of a tavern's visitor, when the
+	// game gives one; the box shows it where it has no name to show.
+	Name        string
 	MissionKey  string
 	GuestAfter  int
 	Column, Row int
@@ -205,6 +208,13 @@ func (e *MapEditor) graphLegend(page CampaignGraphPage) []canvasMark {
 			out = append(out, canvasMark{Text: e.word("editor.graph.kind." + kind.key), Ink: kind.ink})
 		}
 	}
+	if page.Mod {
+		// The marks a mod puts on nodes stand in the same legend, each with
+		// what it says, in both modes of the page.
+		for _, m := range e.graphMarks(CampaignGraphNode{MapMark: true, FlowMark: true, AddedMark: true, PartyMark: true}) {
+			out = append(out, canvasMark{Text: m.Text + ": " + e.word("editor.graph.legend."+m.key), Ink: m.Ink})
+		}
+	}
 	return out
 }
 
@@ -218,6 +228,10 @@ func (e *MapEditor) modGraph() (CampaignGraphPage, bool) {
 	return p, len(p.Nodes) > 0 || p.Unread
 }
 
+// graphCaptionKey is the key the graph page's buttons name as the line they
+// stand on: the first line of the page.
+const graphCaptionKey = "graph.caption"
+
 // modGraphRows lays W's graph page: a caption, the legend of the mod marks
 // when a mod is open, and the graph as the popup's canvas.
 func (e *MapEditor) modGraphRows(s *popupSpec, links *[]int, page CampaignGraphPage) {
@@ -225,6 +239,7 @@ func (e *MapEditor) modGraphRows(s *popupSpec, links *[]int, page CampaignGraphP
 	o.rowBlock, o.usesShown, o.viewOffer, o.cell, o.usesFold = nil, false, false, -1, 0
 	o.first, o.rowField = len(s.Rows), map[int]int{}
 	s.Columns = 1
+	caption := len(s.Rows)
 	text := func(words string) {
 		for _, part := range e.modLines(words, s.Width-40) {
 			s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: part}), append(*links, 0)
@@ -238,17 +253,14 @@ func (e *MapEditor) modGraphRows(s *popupSpec, links *[]int, page CampaignGraphP
 		text(e.word("editor.graph.refused"))
 	case page.Unbuilt:
 		text(e.word("editor.graph.unbuilt"))
-	case page.Mod:
+	case page.Mod && !e.graphEdit:
 		text(e.word("editor.graph.mod"))
+	case page.Mod:
 	default:
 		text(e.word("editor.graph.install"))
 		text(e.word("editor.graph.readonly"))
 	}
 	if page.Mod {
-		for _, m := range e.graphMarks(CampaignGraphNode{MapMark: !e.graphEdit, FlowMark: !e.graphEdit, AddedMark: !e.graphEdit, PartyMark: !e.graphEdit}) {
-			row := popupRow{Kind: popupText, Label: m.Text, Value: e.word("editor.graph.legend." + m.key), Ink: m.Ink}
-			s.Rows, *links = append(s.Rows, row), append(*links, 0)
-		}
 		if !page.Refused && !page.Unbuilt {
 			if e.graphEdit {
 				text(e.word("editor.graph.select"))
@@ -258,6 +270,9 @@ func (e *MapEditor) modGraphRows(s *popupSpec, links *[]int, page CampaignGraphP
 				if e.graphLink {
 					text(e.word("editor.graph.target"))
 				}
+			}
+			if len(s.Rows) > caption {
+				e.modRowButtons(&s.Rows[caption], caption, graphCaptionKey)
 			}
 			e.objectFieldRows(s, links)
 		}
@@ -319,14 +334,19 @@ func (e *MapEditor) graphBox(n CampaignGraphNode) canvasBox {
 	case GraphTown:
 		b.Bare, b.Band = true, graphNoBand
 		b.Lines, b.Tip = []string{number(e.plainWord("editor.graph.town"))}, number(e.plainWord("editor.graph.town.tip"))
+		if n.Name != "" && !n.Destination {
+			b.Lines[0] = e.editorHostText(fmt.Sprintf(e.plainWord("editor.graph.town.named"), n.Name, n.Number))
+		}
 		if n.Destination {
 			b.Tip = number(e.plainWord("editor.graph.destination.tip"))
 		}
 	case GraphFilm:
 		files := e.editorHostText(n.Title)
-		b.Lines, b.Tip = []string{e.word("editor.graph.kind.film"), files}, e.word("editor.graph.film.start")
+		when := e.word("editor.graph.film.line.start")
+		b.Lines, b.Tip = []string{e.word("editor.graph.kind.film"), when}, e.word("editor.graph.film.start")
 		if n.Number > 0 {
 			b.Tip = number(e.plainWord("editor.graph.film.won"))
+			b.Lines[1] = number(e.plainWord("editor.graph.film.line.won"))
 		}
 		b.Tip += ": " + files
 	case GraphHandout:
@@ -338,8 +358,14 @@ func (e *MapEditor) graphBox(n CampaignGraphNode) canvasBox {
 			b.Lines = []string{e.word("editor.graph.school")}
 		case n.Empty:
 			b.Lines, b.Tip = []string{number(e.plainWord("editor.graph.inn.none"))}, e.word("editor.graph.handout.none")
+			if n.Name != "" {
+				b.Lines[0] = e.editorHostText(fmt.Sprintf(e.plainWord("editor.graph.inn.none.named"), n.Name))
+			}
 		default:
 			b.Lines = []string{number(e.plainWord("editor.graph.inn"))}
+			if n.Name != "" {
+				b.Lines[0] = e.editorHostText(fmt.Sprintf(e.plainWord("editor.graph.inn.named"), n.Name))
+			}
 		}
 		quest := n.Title
 		if n.Payment > 0 {
@@ -400,7 +426,7 @@ func (e *MapEditor) modLines(words string, width int) []string {
 	if lines, ok := k.lines[at]; ok {
 		return lines
 	}
-	lines := editorTextLines(font, words, width)
+	lines := flushLines(editorTextLines(font, words, width))
 	k.lines[at] = lines
 	return lines
 }

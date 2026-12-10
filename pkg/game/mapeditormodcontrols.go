@@ -47,7 +47,7 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 		return d, true, err
 	}
 	if key == "closemod" {
-		d, err := s.closeMod(false)
+		d, err := s.closeMod(value == "confirmed")
 		return d, true, err
 	}
 	if key == "unpack" || key == "unpack-replace" {
@@ -186,12 +186,20 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		m := d.Missions[i]
 		remaining := slices.ContainsFunc(d.Missions[:i], func(m mod.Mission) bool { return !m.Off }) ||
 			slices.ContainsFunc(d.Missions[i+1:], func(m mod.Mission) bool { return !m.Off })
-		if s.addedRow(w, m.Number) == i {
-			for _, next := range d.Missions {
-				if next.After == m.Number && next.After != m.After && value != "confirmed" {
-					return &ui.WorkspaceConfirmation{Action: "remove", Message: s.inspector.word("editor.mod.reconnect")}
-				}
+		added := s.addedRow(w, m.Number) == i
+		if !added && !remaining {
+			return errors.New(s.inspector.word("editor.mod.err.lastmission"))
+		}
+		if value != "confirmed" {
+			// A removal is asked before it runs: the mission by its name, or
+			// the arrows its removal leaves without a source.
+			message := fmt.Sprintf(s.inspector.word("editor.mod.removeask"), s.missionLabel(d, m.Number))
+			if added && slices.ContainsFunc(d.Missions, func(next mod.Mission) bool { return next.After == m.Number && next.After != m.After }) {
+				message = s.inspector.word("editor.mod.reconnect")
 			}
+			return &ui.WorkspaceConfirmation{Action: "remove", Message: message}
+		}
+		if added {
 			if err := s.placeMission(w, m.Number, missionPlacement{op: "remove"}); err != nil {
 				return err
 			}
@@ -199,9 +207,6 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 				return nil
 			}
 		} else {
-			if !remaining {
-				return errors.New(s.inspector.word("editor.mod.err.lastmission"))
-			}
 			d.removeMissionRow(i)
 		}
 		d.Loose = ""

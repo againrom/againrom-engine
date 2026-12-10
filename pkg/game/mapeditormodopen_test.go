@@ -104,7 +104,7 @@ func TestEditorOpensEveryFixtureMod(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err = modrt.Load(mods, BaseID(InspectInstall(x.archives.Root)), nil, modrt.Options{})
-			if err != nil && !slices.Contains(status.Issues, x.word("editor.mod.readonly")+" "+err.Error()) {
+			if err != nil && !slices.Contains(status.Issues, x.word("editor.mod.readonly")+" "+x.modRefusalWords(err.Error())) {
 				t.Fatalf("status issues %q, want %q", status.Issues, err)
 			}
 		})

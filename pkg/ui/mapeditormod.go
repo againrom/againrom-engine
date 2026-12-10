@@ -61,10 +61,22 @@ func (e *MapEditor) modButtonIndex(action string) int {
 	return -1
 }
 
-// modWindowWidth is the mod window's least width before a remembered size or
-// the editor's own width limits it; a tab row that needs more widens it to
-// that, the same on every page (tabRowWidth).
-const modWindowWidth = 1160
+// The mod window's own size before the modder drags one: the same on every
+// page, so the tabs and the buttons never move under the pointer. The tab row
+// wraps to the width, a long list scrolls inside its column, and the editor's
+// own room limits both.
+const (
+	modWindowWidth  = 1500
+	modWindowHeight = 800
+	// modWindowFallback is the width of a room too small for the whole window.
+	modWindowFallback = 1160
+)
+
+// modWindowSize is the mod window's size for a page of any rows: its own size
+// or what the editor's room holds of it.
+func (e *MapEditor) modWindowSize() image.Point {
+	return image.Pt(min(modWindowWidth, e.window.X-16), min(modWindowHeight, e.popupRoom().Dy()-8))
+}
 
 func (e *MapEditor) FocusModField(key string) bool {
 	if !e.modWindow {
@@ -221,6 +233,7 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 			}
 		}
 	}
+	before := modGroups(e.obj.fields)
 	_, err := e.commandSetMapField(mapField{Scope: scope, Key: key, Value: value})
 	if err == nil && missionKey != "" {
 		e.graphMission = 0
@@ -251,14 +264,15 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 			e.obj.focus = len(e.obj.fields)
 			return nil
 		}
-		// The refusal is the editor's message; the window's notes hold only
-		// the save state.
+		// The refusal of one field stands in the window's notes, not in a
+		// message that covers the window.
 		e.obj.note = e.editorHostText(err.Error())
-		e.message = err.Error()
+		e.modRefusal = e.obj.note
 		return err
 	}
 	e.modConfirm = ""
 	e.modStatus = ""
+	e.modRefusal = ""
 	e.message = ""
 	e.modWindow = true
 	e.objectHidden = false
@@ -280,8 +294,50 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 		e.graphMission, e.graphLink, e.graphPicked, e.graphAdd = 0, false, false, false
 		e.openModPage()
 	}
+	e.chooseNewThing(before)
 	e.objectSpec()
 	return nil
+}
+
+// modGroups is the things of a list page in order: its fields' groups.
+func modGroups(fields []InspectionField) []string {
+	var groups []string
+	for _, f := range fields {
+		if f.Group != "" && !slices.Contains(groups, f.Group) {
+			groups = append(groups, f.Group)
+		}
+	}
+	return groups
+}
+
+// chooseNewThing makes the thing an action just added the chosen one, shows
+// it in the list and focuses its first field to type in. before is the
+// page's things before the action.
+func (e *MapEditor) chooseNewThing(before []string) {
+	if !slices.Contains(modListPages, e.modPage) {
+		return
+	}
+	after := modGroups(e.obj.fields)
+	if len(after) <= len(before) {
+		return
+	}
+	at := len(after) - 1
+	for i := range before {
+		if before[i] != after[i] {
+			at = i
+			break
+		}
+	}
+	if e.modChosen == nil {
+		e.modChosen = map[int]int{}
+	}
+	e.modChosen[e.modPage], e.modReveal = at, true
+	for i, f := range e.obj.fields {
+		if f.Group == after[at] && !f.Action && !f.ReadOnly {
+			e.obj.focus = i
+			return
+		}
+	}
 }
 
 // askModQuestion makes the confirmation the host asks W's question; mission
@@ -327,6 +383,9 @@ func (e *MapEditor) modButton(n int) error {
 		return nil
 	}
 	key := buttons[n].action
+	if key == "moveold" && e.modDirty() {
+		return nil
+	}
 	if ask := modPathRows[key]; ask != nil {
 		// A typed field edit is applied first, as the other buttons do, so the
 		// route asks about unsaved changes with it; a field that asks a path
@@ -733,7 +792,13 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	if s.Tabs, s.ActiveTab = e.modTabs(); len(s.Tabs) > 0 {
 		s.TabSwitch = true
 	}
-	s.Width = e.popupWide(popObject, min(max(modWindowWidth, tabRowWidth(e.bodyFont(), s.Tabs)), e.window.X-16))
+	size := e.modWindowSize()
+	s.Width = e.popupWide(popObject, min(modWindowFallback, e.window.X-16))
+	if size.X == modWindowWidth && size.Y == modWindowHeight {
+		// A room that holds the whole window gives every page this one size;
+		// a smaller room fits each page to what it holds.
+		e.presetSize(popObject, &s, size)
+	}
 	status := e.currentModStatus()
 	switch e.modPage {
 	case modPageGraph:
@@ -786,6 +851,12 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		s.Buttons = append(s.Buttons, e.word(b.word))
 	}
 	s.Disabled = nil
+	if n := e.modButtonIndex("moveold"); n >= 0 && e.modConfirm == "" && e.modDirty() {
+		// The move changes the mod's folder and carries no unsaved edit: the
+		// note above the buttons says the edits are not saved.
+		s.Disabled = make([]bool, len(s.Buttons))
+		s.Disabled[n] = true
+	}
 	if e.modConfirm != "" {
 		s.Buttons = []string{e.word("editor.mod.confirm"), e.word("editor.button.cancel")}
 		if e.modConfirmLabel != "" {
@@ -808,11 +879,26 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	s.TitleHelp = e.editorHostText(e.plainWord(helpWord) + "\n" + keys)
 	s.Notes = nil
 	e.modStatusLinks = map[int]int{}
+	if e.modRefusal != "" {
+		for _, part := range e.modLines(e.modRefusal, s.Width-20) {
+			s.Notes = append(s.Notes, "! "+part)
+		}
+	}
 	if note := e.modSaveState(); note != "" {
 		s.Notes = append(s.Notes, e.modLines(e.editorHostText(note), s.Width-20)...)
 	}
 	if status.Open {
+		// A refusal the page's mission line already says is not said twice.
+		shown := ""
+		for _, f := range o.fields {
+			if f.Key == ModChainKey {
+				shown = f.TextValue
+			}
+		}
 		for _, issue := range status.Issues {
+			if issue == shown {
+				continue
+			}
 			s.Notes = append(s.Notes, e.modLines(e.editorHostText(issue), s.Width-20)...)
 		}
 		if e.modConfirm == "" {
@@ -831,14 +917,39 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			}
 		}
 	}
-	s.MaxRows = max(3, (e.popupRoom().Dy()-fontHeight(e.font, 15)-len(s.Notes)*(fontHeight(e.bodyFont(), 15)+popupRowExtra)-60)/(fontHeight(e.bodyFont(), 15)+popupRowExtra))
+	s.MaxRows = max(3, (size.Y-fontHeight(e.font, 15)-len(s.Notes)*(fontHeight(e.bodyFont(), 15)+popupRowExtra)-60)/(fontHeight(e.bodyFont(), 15)+popupRowExtra))
 	// The layout pass takes rows away until a wrapped button row fits the
 	// editor window, measured from the bounds' top wherever the window stands.
-	want, count := e.objectTop, popupRowCount(specWindow(s))
+	listed := s.ColumnBar
+	want, count := e.objectTop, popupBarCount(specWindow(s))
 	s.Top = max(0, min(want, count-s.MaxRows))
+	if listed {
+		s.ColumnTops = []int{s.Top, 0}
+	}
 	s.MaxRows = e.rowsFit(s)
+	if listed {
+		if e.modReveal && e.modListLine >= 0 {
+			// A new or chosen row shows: scroll the list to it.
+			if fixed := s.ColumnFixed[0]; e.modListLine >= fixed {
+				if e.modListLine-want < fixed {
+					want = e.modListLine - fixed
+				} else if e.modListLine-want >= s.MaxRows {
+					want = e.modListLine - s.MaxRows + 1
+				}
+			}
+		}
+		e.modReveal = false
+		key := [2]int{e.modPage, e.modChosen[e.modPage]}
+		if key != e.modFieldsKey {
+			e.modFieldsKey, e.modFieldsTop = key, 0
+		}
+		e.modFieldsTop = max(0, min(e.modFieldsTop, fieldsLines(s)-s.MaxRows))
+	}
 	e.objectTop = max(0, min(want, count-s.MaxRows))
 	s.Top = e.objectTop
+	if listed {
+		s.ColumnTops = []int{e.objectTop, e.modFieldsTop}
+	}
 	// Only the graph page keeps its rows still above a canvas that scrolls
 	// alone; every other page is one list of rows that the wheel and the
 	// bar move together, so a one-column page shows the rows it scrolled to.
@@ -855,13 +966,29 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 // pictures, its rows fitted and scrolled as every grid popup's are.
 func (e *MapEditor) modGrid(f InspectionField, width int) *popupGrid {
 	g := &popupGrid{Side: gridCellSide, Top: e.modGridTop, LeastRows: 1}
-	for _, c := range f.Choices {
+	if len(f.Captions) > 0 {
+		g.CaptionH = fontHeight(e.bodyFont(), 15)
+	}
+	indices := map[int64]int{}
+	for n, c := range f.Choices {
+		indices[c.Value] = n
 		cell := popupGridCell{Icon: f.Icons[c.Value], Tip: c.Label, TipPictures: f.Variations[c.Value], Pressed: c.Value == f.Value,
-			Ticked: slices.Contains(f.Ticked, c.Value), Inert: slices.Contains(f.Shut, c.Value)}
+			Ticked: slices.Contains(f.Ticked, c.Value), Inert: slices.Contains(f.Shut, c.Value), Caption: f.Captions[c.Value]}
 		if f.Small && cell.Icon == nil {
 			cell.Label = f.Marks[c.Value]
 		}
 		g.Cells = append(g.Cells, cell)
+	}
+	for _, group := range f.Groups {
+		row := popupGridGroup{Block: group.Block, Head: group.Head}
+		for _, v := range group.Values {
+			if n, ok := indices[v]; ok {
+				row.Cells = append(row.Cells, n)
+			}
+		}
+		if len(row.Cells) > 0 {
+			g.Groups = append(g.Groups, row)
+		}
 	}
 	return g
 }
@@ -919,7 +1046,11 @@ func (e *MapEditor) modMapRows(s *popupSpec, links *[]int) {
 		}
 		add(row, keys, values, picks)
 	}
-	add(popupRow{Kind: popupText, Label: e.word("editor.mod.addmap.label"), Buttons: []string{e.word("editor.mod.addmap")}, Column: 0}, []string{"addmap"}, []string{""}, nil)
+	if e.doc != nil {
+		// The row names the map it adds, the one open.
+		label := e.word("editor.mod.addmap.label") + ": " + e.leaveName(e.doc.Source)
+		add(popupRow{Kind: popupText, Label: editorClip(e.bodyFont(), label, s.Width/2-20), Buttons: []string{e.word("editor.mod.addmap")}, Column: 0}, []string{"addmap"}, []string{""}, nil)
+	}
 	add(popupRow{Kind: popupText, Label: e.word("editor.mod.addmaps.label"), Buttons: []string{e.word("editor.mod.addmaps")}, Column: 0}, []string{"addmaps"}, []string{""}, nil)
 }
 
@@ -931,7 +1062,9 @@ var (
 	modListEmpty = []struct {
 		page int
 		word string
-	}{{page: modPageTerrain, word: "editor.terrain.empty"}, {page: modPageCharacters, word: "editor.characters.empty"}, {page: modPageItems, word: "editor.items.empty"}, {page: modPageTowns, word: "editor.towns.empty"}}
+	}{{page: modPageTerrain, word: "editor.terrain.empty"}, {page: modPageCharacters, word: "editor.characters.empty"}, {page: modPageItems, word: "editor.items.empty"}, {page: modPageTowns, word: "editor.towns.empty"},
+		{page: modPageBodies, word: "editor.bodies.empty"}, {page: modPageCompanions, word: "editor.companions.empty"}, {page: modPageScreens, word: "editor.screens.empty"},
+		{page: modPageSettings, word: "editor.settings.empty"}, {page: modPageSpeakers, word: "editor.speakers.empty"}, {page: modPageGlobals, word: "editor.globals.empty"}}
 )
 
 // modListEmptyWord is the word list page n says while it holds no thing.
@@ -956,13 +1089,10 @@ func (e *MapEditor) modListRows(s *popupSpec, links *[]int, fieldRows func(int, 
 			s.Rows[k].Column = c
 		}
 	}
-	var groups []string
+	groups := modGroups(o.fields)
 	grid := false
 	for i, f := range o.fields {
 		grid = grid || f.Grid
-		if f.Group != "" && !slices.Contains(groups, f.Group) {
-			groups = append(groups, f.Group)
-		}
 		if f.Group == "" {
 			at := len(s.Rows)
 			fieldRows(i, "", false)
@@ -974,9 +1104,15 @@ func (e *MapEditor) modListRows(s *popupSpec, links *[]int, fieldRows func(int, 
 	}
 	chosen := max(0, min(e.modChosen[e.modPage], len(groups)-1))
 	e.modListRow = map[int]int{}
+	e.modListLine = -1
 	if !grid && len(groups) > 0 {
+		// The adders and the heading stay while the list under them scrolls.
+		s.ColumnFixed, s.ColumnBar = []int{len(s.Rows) + 1, 1}, true
 		s.Rows, *links = append(s.Rows, popupRow{Kind: popupHeading, Label: e.word(modPageWords[e.modPage].tabWord)}), append(*links, 0)
 		for k, g := range groups {
+			if k == chosen {
+				e.modListLine = len(s.Rows)
+			}
 			e.modListRow[len(s.Rows)] = k
 			label := e.editorHostText(g)
 			s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: label, Tip: label, Focus: k == chosen}), append(*links, 0)
@@ -996,7 +1132,7 @@ func (e *MapEditor) modListRows(s *popupSpec, links *[]int, fieldRows func(int, 
 	head := popupRow{Kind: popupText, Label: e.editorHostText(g), Tip: e.editorHostText(g), Column: 1}
 	var keys []string
 	for _, f := range o.fields {
-		if f.Group == g && f.Action {
+		if f.Group == g && f.Action && f.Of == "" {
 			head.Buttons, keys = append(head.Buttons, e.editorHostText(f.Label)), append(keys, f.Key)
 		}
 	}
@@ -1123,6 +1259,10 @@ func (e *MapEditor) modPress(p image.Point) bool {
 	}
 	if part == popupRowButton {
 		if row, k, ok := l.rowButtonAt(p); ok {
+			if i, found := e.obj.rowField[row]; found && k == 1 && strings.HasSuffix(e.obj.fields[i].Key, ".character") {
+				_ = e.modAction(strings.TrimSuffix(e.obj.fields[i].Key, "character")+"remove", "")
+				return true
+			}
 			if i, found := e.obj.rowField[row]; found && e.obj.fields[i].Key == "source" {
 				_ = e.modAction("remove", "")
 				return true

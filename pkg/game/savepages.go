@@ -240,12 +240,12 @@ func saveSlotNumber(name string) (int, bool) {
 	return n, true
 }
 
-// isGameSaveName is the original's game*.sav pattern.
+// isGameSaveName is the game* pattern under either save extension.
 func isGameSaveName(name string) bool {
-	return len(name) >= len("game.sav") && namefold.HostEqual(name[:4], "game") && savename.IsOriginal(name)
+	return len(name) >= len("game.sav") && namefold.HostEqual(name[:4], "game") && savename.Is(name)
 }
 
-// anyGameSave reports whether dir holds a file named game*.sav, whatever its
+// anyGameSave reports whether dir holds a game* save of either extension, whatever its
 // content (R2-ENGINE-437).
 func anyGameSave(dir string) bool {
 	if dir == "" {

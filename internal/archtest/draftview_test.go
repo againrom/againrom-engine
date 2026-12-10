@@ -48,7 +48,7 @@ func TestDraftViewSecondRoutesAreFound(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := strings.Join(got, "\n")
-	for _, want := range []string{"draftTerrain reads a draft by its exact name", "readInventory deletes a name itself", "readInventory does not call projectView", "openModContext takes a draft map", "missionFiles takes a draft map", "missionDraft does not call projectView"} {
+	for _, want := range []string{"draftTerrain reads a draft by its exact name", "readInventory deletes a name itself", "readInventory does not call projectView", "openModContext takes a draft map", "missionFiles takes a draft map", "missionFork does not call projectView"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("findings %q lack %q", joined, want)
 		}

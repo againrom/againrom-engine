@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -151,12 +152,22 @@ func (x *MapInspector) weaponName(row int) string {
 	return weaponRowName(x.table.Weapons, row)
 }
 
-// weaponLabel is the heading of a weapon's body in the list.
-func (x *MapInspector) weaponLabel(w mod.WeaponBody) string {
-	name := w.Weapon
-	if name == "" {
-		name = x.weaponName(w.Row)
+// weaponShownNames are the names the install shows for its weapon rows, by
+// weapon table row; the table's own names are English.
+func (x *MapInspector) weaponShownNames() map[int]string {
+	out := map[int]string{}
+	for _, it := range x.installItems() {
+		if it.table == "weapon" {
+			out[it.row] = it.shown
+		}
 	}
+	return out
+}
+
+// weaponLabel is the heading of a weapon's body in the list.
+func (x *MapInspector) weaponLabel(w mod.WeaponBody, shown map[int]string) string {
+	row := x.weaponRowOf(w)
+	name := cmp.Or(shown[row], w.Weapon, x.weaponName(w.Row))
 	if name == "" {
 		name = fmt.Sprintf(x.word("editor.bodies.weapon.row"), w.Row)
 	}
@@ -201,11 +212,12 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 	}
 	out := []ui.InspectionField{{Key: bodiesAddKey, Label: x.word("editor.bodies.add"), Meaning: x.word("editor.bodies.add.help"), Action: true, Column: 1, Pick: []string{"png"}}}
 	bodies, weapons := held.Bodies.Bodies, held.Bodies.Weapons
+	shown := x.weaponShownNames()
 	if rows := x.bodiesFreeRows(weapons); len(rows) > 0 {
 		pick := ui.InspectionField{Key: bodiesWeaponKey, Label: x.word("editor.bodies.weapon.add"), Meaning: x.word("editor.bodies.weapon.add.help"),
 			Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.bodies.weapon.choose")}}
 		for _, row := range rows {
-			pick.Choices = append(pick.Choices, x.textChoice(int64(row), x.weaponName(row)))
+			pick.Choices = append(pick.Choices, x.textChoice(int64(row), cmp.Or(shown[row], x.weaponName(row))))
 		}
 		out = append(out, pick)
 	}
@@ -275,7 +287,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 		}
 		out = append(out, f, ui.InspectionField{Key: key + "remove", Label: x.word("editor.bodies.weapon.remove"), Meaning: x.word("editor.bodies.weapon.remove.help"), Action: true, Column: 1})
 		for j := start; j < len(out); j++ {
-			out[j].Group = x.weaponLabel(w)
+			out[j].Group = x.weaponLabel(w, shown)
 		}
 	}
 	return out
@@ -636,7 +648,7 @@ func (s *mapInspectionEdits) editBody(b *mod.BodyData, i int, field, value strin
 		var users []string
 		for _, w := range b.Weapons {
 			if w.Body == body.Name {
-				users = append(users, x.weaponLabel(w))
+				users = append(users, x.weaponLabel(w, x.weaponShownNames()))
 			}
 		}
 		if len(users) > 0 {

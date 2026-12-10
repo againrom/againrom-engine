@@ -21,6 +21,11 @@ import (
 // the context its admitted fork gives the editor: the table and tileset, the
 // character catalog, and what applying the mod's data reported. Its files,
 // the kinds whose files it holds and its check report make its overview.
+type modWarned struct {
+	key   string
+	lines []string
+}
+
 type editorMod struct {
 	source, manifest []byte
 	digest           string
@@ -54,6 +59,9 @@ type editorMod struct {
 	strips map[int][4]int
 	// base is the base the mod was run for at open.
 	base string
+	// warned is the check's warnings for the project's mission rows, kept
+	// for the rows and the towns draft they were made from.
+	warned modWarned
 	// filesCheck is the files page's report of the install files the mod
 	// and the mods the starter enables carry, made when first shown.
 	filesCheck *[]string

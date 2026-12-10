@@ -66,16 +66,44 @@ func (x *MapInspector) spellLabel(name string, id int) string {
 	return x.inspectionUTF8(strings.ReplaceAll(name, "_", " "))
 }
 
-// spellInitials is the text a catalog cell without a picture shows: the
-// first letter of each word of the name.
-func spellInitials(name string) string {
-	var out []byte
-	for _, w := range strings.Split(rules.SpellKey(name), "_") {
-		if w != "" {
-			out = append(out, w[0])
+// spellMarks are the texts the catalog cells without a picture show, one
+// per name: the first letter of each word of the name, the first word
+// lengthened for the names that would share one.
+func spellMarks(names []string) []string {
+	words := make([][]string, len(names))
+	depth, marks := make([]int, len(names)), make([]string, len(names))
+	for i, name := range names {
+		for _, w := range strings.Split(rules.SpellKey(name), "_") {
+			if w != "" {
+				words[i] = append(words[i], w)
+			}
+		}
+		depth[i] = 1
+	}
+	for {
+		count := map[string]int{}
+		for i, parts := range words {
+			marks[i] = ""
+			for j, w := range parts {
+				n := 1
+				if j == 0 {
+					n = depth[i]
+				}
+				marks[i] += w[:min(len(w), n)]
+			}
+			count[marks[i]]++
+		}
+		grew := false
+		for i, parts := range words {
+			if count[marks[i]] > 1 && len(parts) > 0 && depth[i] < len(parts[0]) {
+				depth[i]++
+				grew = true
+			}
+		}
+		if !grew {
+			return marks
 		}
 	}
-	return string(out)
 }
 
 // spellsBook is the book the mod's rows d give the game of table base: the
@@ -138,6 +166,7 @@ func (s *mapInspectionEdits) spellsPage(every bool) []ui.InspectionField {
 	look := x.spellsLook()
 	ground := spellBookRows(base)
 	catalog := rules.SpellCatalog()
+	marks := spellMarks(catalog)
 	grid := ui.InspectionField{Key: spellsGridKey, Label: x.word("editor.spells.catalog"), Grid: true, Small: true,
 		Icons: map[int64]*image.RGBA{}, Marks: map[int64]string{}}
 	for i, name := range catalog {
@@ -152,7 +181,7 @@ func (s *mapInspectionEdits) spellsPage(every bool) []ui.InspectionField {
 		if pic := cutBookIcon(look.atlas, ground, own, uint16(id)); ok && pic != nil {
 			grid.Icons[v] = pic
 		}
-		grid.Marks[v] = spellInitials(name)
+		grid.Marks[v] = marks[i]
 		if ok && slices.Contains(rows, uint16(id)) {
 			grid.Ticked = append(grid.Ticked, v)
 		}
@@ -160,9 +189,14 @@ func (s *mapInspectionEdits) spellsPage(every bool) []ui.InspectionField {
 			grid.Value = v
 		}
 	}
+	grid.Groups = []ui.InspectionChoiceGroup{{Head: x.inspectionUTF8(grid.Label)}}
+	for _, c := range grid.Choices {
+		grid.Groups[0].Values = append(grid.Groups[0].Values, c.Value)
+	}
 	out = append(out, grid)
 
 	book := &ui.InspectionBook{Art: look.art, Grow: x.inspectionUTF8(fmt.Sprintf(x.word("editor.spells.full"), rules.SpellBookPositions())),
+		Caption: x.inspectionUTF8(x.word("editor.spells.book")),
 		Drops: []ui.InspectionDrop{
 			{From: ui.DropBook, To: ui.DropBook, Word: "move"},
 			{From: ui.DropGrid, To: ui.DropBook, Word: "add"},
@@ -312,8 +346,8 @@ func (s *mapInspectionEdits) spellFields(base *mapload.Table, d mod.SpellData, o
 	}
 	num("book_position", "editor.spells.cell", text(row.BookPosition), slot)
 	out = append(out, s.spellPictureFields(row, own[uint16(id)], prefix)...)
-	off := ui.InspectionField{Key: prefix + mod.OffField, Label: x.word("editor.spells.off"), Meaning: x.word("editor.spells.off.help"), Value: 1,
-		Choices: []ui.InspectionChoice{x.wordChoice(1, "editor.spells.no"), x.wordChoice(2, "editor.spells.off")}}
+	off := ui.InspectionField{Key: prefix + mod.OffField, Label: x.word("editor.spells.state"), Meaning: x.word("editor.spells.off.help"), Value: 1,
+		Choices: []ui.InspectionChoice{x.wordChoice(1, "editor.spells.on"), x.wordChoice(2, "editor.spells.off")}}
 	if row.Off.Set && row.Off.Val {
 		off.Value = 2
 	}
@@ -384,7 +418,7 @@ func (s *mapInspectionEdits) spellGlobalFields(g mod.SpellGlobal, prefix string)
 		return fmt.Sprintf("%d/%d", v.Num, v.Den)
 	}
 	for _, r := range spellRatios(&g) {
-		f := workspaceText(prefix+r.key, x.word(r.word), ratio(*r.v))
+		f := workspaceText(prefix+r.key, fmt.Sprintf(x.word("editor.spells.multiplier"), x.word(r.word)), ratio(*r.v))
 		f.Inherit, f.Inherited, f.Meaning, f.Column = true, "1", x.word("editor.spells.ratio"), 1
 		out = append(out, f)
 	}

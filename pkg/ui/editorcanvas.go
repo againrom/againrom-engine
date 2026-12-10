@@ -331,11 +331,14 @@ func drawCanvasSheet(dst *image.RGBA, c *popupCanvas, l popupLayout, ink popupIn
 		if !b.Inert || b.Bare || l.canvasShown(i).Empty() {
 			continue
 		}
-		edge := b.Edge
+		edge, fill := b.Edge, b.Fill
 		if edge == (color.RGBA{}) {
 			edge = ink.Edge
 		}
-		drawFrame(clip, panelFrame(l.CanvasBoxes[i].rect, b.Fill, edge))
+		if fill == (color.RGBA{}) {
+			fill = ink.TitleGround
+		}
+		drawFrame(clip, panelFrame(l.CanvasBoxes[i].rect, fill, edge))
 	}
 }
 

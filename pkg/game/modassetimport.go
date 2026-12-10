@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -172,7 +173,7 @@ func (x *MapInspector) modWritable() error {
 func (x *MapInspector) hostFileBytes(source string, limit int64, check func([]byte) error, notFile error) ([]byte, error) {
 	st, err := os.Stat(source)
 	if err != nil {
-		return nil, err
+		return nil, x.hostFileError(source, err)
 	}
 	if st.IsDir() {
 		return nil, notFile
@@ -182,12 +183,24 @@ func (x *MapInspector) hostFileBytes(source string, limit int64, check func([]by
 	}
 	data, err := os.ReadFile(source)
 	if err != nil {
-		return nil, err
+		return nil, x.hostFileError(source, err)
 	}
 	if err := check(data); err != nil {
 		return nil, x.inLanguage(err)
 	}
 	return data, nil
+}
+
+// hostFileError is the operating system's refusal err of the host file
+// source in the window's words: what is missing or forbidden, and the path.
+func (x *MapInspector) hostFileError(source string, err error) error {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf(x.word("editor.asset.err.missing"), source)
+	case errors.Is(err, fs.ErrPermission):
+		return fmt.Errorf(x.word("editor.asset.err.denied"), source)
+	}
+	return fmt.Errorf(x.word("editor.asset.err.unread"), source)
 }
 
 // heldModFile is the spelling under which the open project holds the file

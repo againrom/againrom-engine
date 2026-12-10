@@ -241,10 +241,10 @@ func TestCampaignGraphStatesTheModMarksInWords(t *testing.T) {
 	for _, want := range []string{
 		"Tavern, NPC 130 Smugglers, Reward: 250",
 		"The campaign with the open mod's changes. A click on a mission opens its map.",
-		"map the mod replaces this mission's map",
-		"flow the mod changes what follows it; its arrow has this colour",
-		"new the mod adds this mission",
-		"party a guest party of the mod plays this mission",
+		"map: the mod replaces this mission's map",
+		"flow: the mod changes what follows it; its arrow has this colour",
+		"new: the mod adds this mission",
+		"party: a guest party of the mod plays this mission",
 		"Mission 10 Crossing map", "Mission 20 Watch flow", "Mission 31 Side new party",
 	} {
 		if !slices.Contains(lines, want) {
@@ -260,8 +260,8 @@ func TestCampaignGraphStatesTheModMarksInWords(t *testing.T) {
 	}
 	e.SetWords(words.For("ru"))
 	lines = e.PopupLines()
-	for _, want := range []string{"карта мод заменяет карту этой миссии", "порядок мод меняет то, что идет после нее; ее стрелка этого цвета",
-		"новая мод добавляет эту миссию", "отряд эту миссию играет гостевой отряд мода", "Миссия 31 Side новая отряд",
+	for _, want := range []string{"карта: мод заменяет карту этой миссии", "порядок: мод меняет то, что идет после нее; ее стрелка этого цвета",
+		"новая: мод добавляет эту миссию", "отряд: эту миссию играет гостевой отряд мода", "Миссия 31 Side новая отряд",
 		"Таверна, NPC 130 Smugglers, Награда: 250"} {
 		if !slices.Contains(lines, want) {
 			t.Errorf("the Russian graph lacks %q", want)
@@ -646,7 +646,7 @@ func TestCampaignGraphColoursEachKindFromOneTable(t *testing.T) {
 	if len(c.Areas) != 1 || c.Areas[0].Edge != graphKinds[graphKindTown].ink {
 		t.Errorf("the town's areas are %v, one in the town's colour wanted", c.Areas)
 	}
-	if film := c.Boxes[1].Lines; len(film) != 2 || film[1] != "start/01.smk" {
+	if film := c.Boxes[1].Lines; len(film) != 2 || film[1] != "at the start" {
 		t.Errorf("the film box reads %q", film)
 	}
 	for _, lang := range []string{"en", "ru"} {

@@ -9,6 +9,10 @@ import (
 	"againrom/pkg/render/textfit"
 )
 
+// tabChosenStyle is the look of the tab of the page shown in a strip that
+// switches: a gold box with a light edge.
+var tabChosenStyle = pushButtonStyle{Fill: editorGold, Selected: editorGold, Border: editorLight, Width: 1}
+
 var tabPageMarks = [2]string{"<", ">"}
 var tabPageWords = [2]string{"editor.tabs.previous", "editor.tabs.next"}
 
@@ -145,6 +149,15 @@ func (l tabLayout) hit(p image.Point) (popupPart, int) {
 func (t tabStrip) draw(dst *image.RGBA, f *text.Font, l tabLayout, held *buttonPress, part popupPart, at int) {
 	for i, tab := range l.rects {
 		chosen := t.Switch && l.active == i
+		if chosen && dst != nil && f != nil {
+			// The shown page's tab is a lit box with its caption set once in
+			// the dark ink, not a sunk bevel whose shadow draws the caption twice.
+			drawPushButton(dst, f, pushButton{Rect: tab, Style: &tabChosenStyle, Selected: true})
+			label := l.captions[i]
+			clip := dst.SubImage(tab.Inset(1)).(*image.RGBA)
+			f.Draw(clip, label, tab.Min.X+(tab.Dx()-f.Advance(label))/2, tab.Min.Y+(tab.Dy()-f.Height())/2, editorInk)
+			continue
+		}
 		drawPushButton(dst, f, pushButton{Press: held, Rect: tab, Label: l.captions[i], Literal: true, LabelRaise: labelRaise(f), Focus: l.active == i && !t.Switch, Pressed: chosen, Inside: chosen, Hover: part == popupTab && at == i})
 	}
 	for i, close := range l.closes {

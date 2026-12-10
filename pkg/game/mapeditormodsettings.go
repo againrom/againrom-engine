@@ -43,7 +43,9 @@ func (s *mapInspectionEdits) settingsFields() []ui.InspectionField {
 		key := "setting." + strconv.Itoa(i) + "."
 		start := len(out)
 		out = append(out, langTextPair(x.editorTextLanguage(), key+"label", x.word("editor.settings.label"), x.word("editor.settings.label.help"), func(l string) string { return st.Labels[l] }, 0)...)
-		out = append(out, ui.InspectionField{Key: key + "type", Label: x.word("editor.settings.type"), Meaning: x.word("editor.settings.type.help"), Value: int64(st.Kind), Choices: kinds})
+		keyField := workspaceText(key+"key", x.word("editor.settings.key"), st.Key)
+		keyField.Meaning = x.word("editor.settings.key.help")
+		out = append(out, keyField, ui.InspectionField{Key: key + "type", Label: x.word("editor.settings.type"), Meaning: x.word("editor.settings.type.help"), Value: int64(st.Kind), Choices: kinds})
 		switch st.Kind {
 		case mod.KindInt:
 			out = append(out, s.settingNumber(key+"default", x.word("editor.settings.default"), x.word("editor.settings.default.help"), st.Default.Int),
@@ -67,10 +69,19 @@ func (s *mapInspectionEdits) settingsFields() []ui.InspectionField {
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.settings.remove"), Meaning: x.word("editor.settings.remove.help"), Action: true, Column: 1})
 		for k := start; k < len(out); k++ {
-			out[k].Group = st.Key
+			out[k].Group = settingHead(x, st)
 		}
 	}
 	return out
+}
+
+// settingHead is the heading of a setting in the list: its label in the
+// editor's language, then its key, which tells two alike apart.
+func settingHead(x *MapInspector, st mod.Setting) string {
+	if label := st.Labels[x.editorTextLanguage()]; label != "" {
+		return fmt.Sprintf(x.word("editor.settings.head"), label, st.Key)
+	}
+	return st.Key
 }
 
 // settingNumber is the text field of a number of a setting.
@@ -144,6 +155,16 @@ func (s *mapInspectionEdits) editSetting(d *mod.SettingData, i int, field, value
 	st := &d.Settings[i]
 	if field == "remove" {
 		d.Settings = slices.Delete(d.Settings, i, i+1)
+		return nil
+	}
+	if field == "key" {
+		if !mod.ValidSettingKey(value) {
+			return errors.New(x.word("editor.settings.err.key"))
+		}
+		if slices.ContainsFunc(d.Settings, func(o mod.Setting) bool { return o.Key == value }) && value != st.Key {
+			return fmt.Errorf(x.word("editor.settings.err.keytaken"), value)
+		}
+		st.Key = value
 		return nil
 	}
 	if lang, ok := strings.CutPrefix(field, "label."); ok {

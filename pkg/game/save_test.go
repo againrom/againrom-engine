@@ -461,7 +461,7 @@ func TestAtomicSavePublicationBoundaries(t *testing.T) {
 		if name != "game0001.sav" {
 			t.Fatalf("published name = %q", name)
 		}
-		if want := []string{"create", "write", "sync", "close", "publish", "publish"}; !reflect.DeepEqual(ops.calls, want) {
+		if want := []string{"create", "write", "sync", "close", "publish"}; !reflect.DeepEqual(ops.calls, want) {
 			t.Fatalf("operation order = %v, want %v", ops.calls, want)
 		}
 		got, err := os.ReadFile(filepath.Join(dir, name))

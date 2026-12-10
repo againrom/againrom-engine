@@ -482,6 +482,7 @@ func TestItemsPageListsTwoRecordsOfOneGameItemAsTwoRows(t *testing.T) {
 			{itemsNewChange, "Cap"}, {itemsNewChange, "Cap"}} {
 			setItems(t, s, add.key, installValue(t, x, add.item))
 		}
+		setItems(t, s, "material.1.tier", "2")
 		var groups []string
 		for _, f := range s.WorkspaceFields(ui.ModItemsScope) {
 			if f.Group != "" && !slices.Contains(groups, f.Group) {
@@ -490,6 +491,17 @@ func TestItemsPageListsTwoRecordsOfOneGameItemAsTwoRows(t *testing.T) {
 		}
 		if len(groups) != 8 {
 			t.Fatalf("%s: the Items page lists %d rows %q, want 8", lang, len(groups), groups)
+		}
+		// Two material rows of one item are told apart by what they say, not by a number.
+		var materials []string
+		for _, g := range groups {
+			if strings.Contains(g, "Soft Mail") && strings.Contains(g, ":") && (strings.Contains(g, "Material") || strings.Contains(g, "Материал")) {
+				materials = append(materials, g)
+			}
+		}
+		forbidden := map[string]string{"en": "forbidden", "ru": "запрещен"}[lang]
+		if len(materials) != 2 || materials[0] == materials[1] || strings.Contains(strings.Join(materials, "|"), "(2)") || !strings.Contains(materials[1], forbidden) || !strings.Contains(materials[0], forbidden) {
+			t.Fatalf("%s: the two material rows read %q, want each to name its tier, material and %q state", lang, materials, forbidden)
 		}
 		held, err := s.heldRows(s.workspace.Project, s.itemNames, mod.ItemsFile)
 		if err != nil {

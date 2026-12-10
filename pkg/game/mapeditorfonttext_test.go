@@ -50,7 +50,12 @@ func TestEditorNotesAndDefaultNamesDrawWithoutReplacementMarks(t *testing.T) {
 		lang     string
 	}{{1, "ru"}, {0, ""}, {0, "ru"}} {
 		book := words.For(tc.lang)
-		enc := func(w string) string { return EncodeHostText(w, tc.selector) }
+		enc := func(w string) string {
+			if tc.selector == 0 {
+				w = latinForm(w)
+			}
+			return EncodeHostText(w, tc.selector)
+		}
 		e, x := fontEditor(t, triggerMap(t), tc.selector, tc.lang)
 		where := book.Lang() + "/" + string(rune('0'+tc.selector))
 		if _, err := formHost(e).ExtendScript(); err != nil {

@@ -19,8 +19,10 @@ type InspectionBook struct {
 	Chosen uint32
 	Tips   []string
 	Grow   string
-	Drops  []InspectionDrop
-	Toggle string
+	// Caption, when set, stands above the book.
+	Caption string
+	Drops   []InspectionDrop
+	Toggle  string
 }
 
 // DropPlace is where a drag starts or ends on a page with a book.
@@ -58,15 +60,23 @@ const bookGrow, bookGrowGap = 20, 6
 func (e *MapEditor) modBook(b *InspectionBook, width int) (*popupCanvas, []popupDrop) {
 	cols := bookColumnsOf(len(b.Cells))
 	view := max(bookAtlasW(cols)+2*(bookGrow+bookGrowGap), width-2*popupPad)
+	// A caption stands in a band above the book.
+	top := 0
+	if b.Caption != "" {
+		top = fontHeight(e.bodyFont(), 15) + 2
+	}
 	bar := image.Rect(0, 0, view-2, bookBarH)
-	c := &popupCanvas{Sheet: image.Pt(view, bookBarH+2), Height: bookBarH + 2}
+	c := &popupCanvas{Sheet: image.Pt(view, bookBarH+2+top), Height: bookBarH + 2 + top}
+	if top > 0 {
+		c.Lines = append(c.Lines, canvasLine{Points: []image.Point{{X: 0, Y: top / 2}}, Ink: editorPaper, Label: b.Caption})
+	}
 	if b.Art != nil {
 		c.Picture = composeSpellBar(b.Art, nil, b.Cells, b.Chosen, bar, cols, 0)
-		c.Picture.Rect = c.Picture.Rect.Add(image.Pt(1, 1))
+		c.Picture.Rect = c.Picture.Rect.Add(image.Pt(1, 1+top))
 	}
 	cells := bookCellRects(bar, cols)
 	for i, r := range cells[:min(len(cells), len(b.Cells))] {
-		box := canvasBox{Area: r.Add(image.Pt(1, 1)), Bare: c.Picture != nil, Empty: b.Cells[i].ID == 0, Held: b.Cells[i].Icon}
+		box := canvasBox{Area: r.Add(image.Pt(1, 1+top)), Bare: c.Picture != nil, Empty: b.Cells[i].ID == 0, Held: b.Cells[i].Icon}
 		if b.Cells[i].Dim && box.Held != nil {
 			// Without the book's art the cell holds its icon: dimmed by the same rule.
 			held := image.NewRGBA(box.Held.Bounds())
@@ -80,7 +90,7 @@ func (e *MapEditor) modBook(b *InspectionBook, width int) (*popupCanvas, []popup
 		c.Boxes = append(c.Boxes, box)
 	}
 	if b.Grow != "" && len(cells) > 0 {
-		top, bottom := cells[0].Min.Y+1, cells[len(cells)-1].Max.Y+1
+		top, bottom := cells[0].Min.Y+1+top, cells[len(cells)-1].Max.Y+1+top
 		left, right := cells[0].Min.X+1-bookGrowGap-bookGrow, cells[cols-1].Max.X+1+bookGrowGap
 		for _, x := range []int{left, right} {
 			c.Boxes = append(c.Boxes, canvasBox{Area: image.Rect(x, top, x+bookGrow, bottom), Lines: []string{"+"}, Inert: true, Tip: b.Grow})

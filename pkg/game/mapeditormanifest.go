@@ -13,9 +13,10 @@ import (
 	"againrom/pkg/ui"
 )
 
-// defaultPackageManifest is a new package's manifest: it applies to game's family.
+// defaultPackageManifest is a new package's manifest: it applies to game's
+// family and names no author or description, which the modder writes.
 func defaultPackageManifest(game base.Game) mod.Manifest {
-	return mod.Manifest{Version: "1.0.0", Author: "Againrom", Description: "Map editor mission package", API: 1, AppliesTo: []string{base.ModFamilyOf(game)}}
+	return mod.Manifest{Version: "1.0.0", API: 1, AppliesTo: []string{base.ModFamilyOf(game)}}
 }
 
 // installGame is the game of the open install, the first game with none.
@@ -62,6 +63,9 @@ func (p editorPackageSpec) manifestBytes(source []byte) ([]byte, error) {
 			if list, ok := values[k.Name].([]string); ok && !k.Bases && len(list) == 0 {
 				delete(values, k.Name)
 			}
+			if text, ok := values[k.Name].(string); ok && text == "" && (k.Name == "author" || k.Name == "description") {
+				delete(values, k.Name)
+			}
 		}
 	}
 	out, err := mod.WriteManifest(source, values)
@@ -85,6 +89,31 @@ func manifestBases() []string {
 	return names
 }
 
+// baseName is the applies-to entry id in the window's words; an id the table
+// of bases lacks stays as written.
+func (x *MapInspector) baseName(id string) string {
+	if word, ok := baseWords[id]; ok {
+		return x.word(word)
+	}
+	return id
+}
+
+// baseWords are the word ids of the applies-to entries of base.ModBases.
+var baseWords = map[string]string{
+	base.AllBases: "editor.mod.base.common", base.ROM1: "editor.mod.base.rom1", base.ROM1EN: "editor.mod.base.rom1-en",
+	base.ROM1RU: "editor.mod.base.rom1-ru", base.ROM2: "editor.mod.base.rom2", base.ROM2EN: "editor.mod.base.rom2-en",
+	base.ROM2RU: "editor.mod.base.rom2-ru",
+}
+
+// baseNames is a comma-separated list of applies-to entries, each by its name.
+func (x *MapInspector) baseNames(list string) string {
+	ids := strings.Split(list, ",")
+	for i, id := range ids {
+		ids[i] = x.baseName(strings.TrimSpace(id))
+	}
+	return strings.Join(ids, ", ")
+}
+
 func (s *mapInspectionEdits) manifestFields() []ui.InspectionField {
 	p := s.workspace.Package
 	values := p.manifestValues()
@@ -102,7 +131,7 @@ func (s *mapInspectionEdits) manifestFields() []ui.InspectionField {
 		if k.Bases {
 			f.Text, f.Value = false, -1
 			for n, base := range bases {
-				f.Choices = append(f.Choices, s.inspector.textChoice(int64(n), base))
+				f.Choices = append(f.Choices, s.inspector.textChoice(int64(n), s.inspector.baseName(base)))
 				if base == value {
 					f.Value = int64(n)
 				}

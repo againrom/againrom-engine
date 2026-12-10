@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/locale"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
@@ -128,6 +129,7 @@ func NewMapInspector(root string) (*MapInspector, error) {
 		return nil, err
 	}
 	x.font.Selector = LanguageSelector(a.Containers)
+	narrowUnderscore(x.font)
 	x.cardFont = x.font
 	if d := GeneratorDescription(a.Base.Profile); !a.Base.Profile.Limits.NoCharacterGeneration && d != nil && d.Words.TipFont == "text" {
 		card, err := chargenFont(a.artSource(), d.Words.TextFont)
@@ -142,6 +144,7 @@ func NewMapInspector(root string) (*MapInspector, error) {
 	// An install without it keeps font1 throughout.
 	if body, err := LoadFont(a.Containers, DocumentFont, FontCoverage); err == nil {
 		body.Selector = x.font.Selector
+		narrowUnderscore(body)
 		x.body = body
 	}
 	loose, err := DirMaps(root, a.Loose)
@@ -222,6 +225,11 @@ func (x *MapInspector) inspectionUTF8(s string) string {
 	selector := 0
 	if x.font != nil {
 		selector = x.font.Selector
+	}
+	// A font with no Cyrillic draws none: a Cyrillic name reads there as
+	// Latin letters.
+	if locale.CodePageOf(selector) == 0 {
+		s = latinForm(s)
 	}
 	return EncodeHostText(s, selector)
 }

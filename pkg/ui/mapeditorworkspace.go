@@ -289,6 +289,7 @@ func (e *MapEditor) showModPage(n int) {
 		e.graphLink = false
 	}
 	e.modPage, e.objectTop, e.modGridTop, e.graphAt = n, 0, 0, image.Point{}
+	e.modRefusal, e.modReveal = "", true
 	e.obj.focus = 0
 	if reload {
 		e.dropObject()

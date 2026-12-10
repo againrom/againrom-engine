@@ -155,19 +155,27 @@ type editorMode struct {
 	// modChosen is the thing each list page shows, by page, its place among
 	// the page's things; modListRow maps the shown list's rows to theirs.
 	modChosen, modListRow map[int]int
-	modConfirm            string
-	modConfirmLabel       string
-	modConfirmMission     string // the mission row a pending question of the mission tools is about
-	modStatus             string
-	modDiscarding         bool // the leave question's discard is opening the folder
-	catalog               bool
-	prompt                editorPrompt
-	pick                  pickKind
-	pickNote              string // what the last click of the armed pick found
-	pickWhy               string // why that click found no speaker, whole, for the message popup
-	brush                 brushState
-	report                reportState
-	panel                 bool // the Map panel stands in the list popup under any list
+	// modFieldsTop is the first line a list page's right column shows, and
+	// modListLine the line of the chosen row in the list's column. modReveal
+	// asks the next layout to scroll the list to that line, and modRefusal
+	// is the one line W shows for the field its last edit refused.
+	modFieldsTop, modListLine int
+	modFieldsKey              [2]int // the page and chosen thing modFieldsTop belongs to
+	modReveal                 bool
+	modRefusal                string
+	modConfirm                string
+	modConfirmLabel           string
+	modConfirmMission         string // the mission row a pending question of the mission tools is about
+	modStatus                 string
+	modDiscarding             bool // the leave question's discard is opening the folder
+	catalog                   bool
+	prompt                    editorPrompt
+	pick                      pickKind
+	pickNote                  string // what the last click of the armed pick found
+	pickWhy                   string // why that click found no speaker, whole, for the message popup
+	brush                     brushState
+	report                    reportState
+	panel                     bool // the Map panel stands in the list popup under any list
 }
 
 // keptMode is the part of the mode an open map keeps while another map is

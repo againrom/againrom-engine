@@ -78,6 +78,11 @@ type uiBody struct {
 	ColumnWidth int
 	FirstColumn int
 	ColumnTops  []int
+	// ColumnFixed is, per column, how many lines at its head stay in place
+	// while the column scrolls. ColumnBar gives the scroll bar to the first
+	// column alone, at that column's right edge, counting only its lines.
+	ColumnFixed []int
+	ColumnBar   bool
 	LabelWidth  int
 	Top         int
 	MaxRows     int
@@ -165,7 +170,7 @@ func specTree(s popupSpec) uiNode {
 		add(uiNode{Kind: uiTabsKind, Data: tabStrip{Captions: s.Tabs, Active: s.ActiveTab, Switch: s.TabSwitch}})
 	}
 	add(uiNode{Kind: uiBodyKind, Data: uiBody{
-		Rows: s.Rows, Columns: s.Columns, ColumnWidth: s.ColumnWidth, FirstColumn: s.FirstColumn, ColumnTops: s.ColumnTops, LabelWidth: s.LabelWidth,
+		Rows: s.Rows, Columns: s.Columns, ColumnWidth: s.ColumnWidth, FirstColumn: s.FirstColumn, ColumnTops: s.ColumnTops, ColumnFixed: s.ColumnFixed, ColumnBar: s.ColumnBar, LabelWidth: s.LabelWidth,
 		Top: s.Top, MaxRows: s.MaxRows, Page: s.Page,
 	}})
 	if s.Card != nil || s.CardFont != nil || s.CardAside != 0 || s.CardScale != 0 || s.CardBelow || s.BandLines != 0 {

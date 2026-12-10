@@ -16,7 +16,7 @@ import (
 // DraftViewFiles are the files that hold the readers, each with its readers.
 var DraftViewFiles = map[string][]string{
 	"pkg/game/mapeditormod.go":        {"projectFiles", "rowFiles", "missionFiles", "checkMissionSet"},
-	"pkg/game/mapeditorcampaign.go":   {"missionDraft", "campaignDraftRows"},
+	"pkg/game/mapeditorcampaign.go":   {"missionFork", "campaignDraftRows"},
 	"pkg/game/modmapsave.go":          {"readInventory"},
 	"pkg/game/mapeditormodcontext.go": {"openModContext", "draftTerrain", "draftModContext"},
 	"pkg/game/mapeditormodfiles.go":   {"filesOverrides", "modFileOverrides"},
@@ -25,7 +25,7 @@ var DraftViewFiles = map[string][]string{
 }
 
 // DraftViewCallers must call projectView; the others take a draftView.
-var DraftViewCallers = map[string]bool{"projectFiles": true, "readInventory": true, "missionDraft": true,
+var DraftViewCallers = map[string]bool{"projectFiles": true, "readInventory": true, "missionFork": true,
 	"draftModContext": true, "filesOverrides": true, "speakerDraftFiles": true, "draftSpeakersFile": true, "testPlayWith": true}
 
 // DraftViewOverlays put the view over the run's records and so delete

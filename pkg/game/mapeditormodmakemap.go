@@ -299,7 +299,7 @@ func (s *mapInspectionEdits) addFolderMaps(w *editorWorkspaceState, folder strin
 	}
 	names, err := folderNames(folder)
 	if err != nil {
-		return fmt.Errorf(x.word("editor.mod.err.mapsfolder"), folder, err)
+		return fmt.Errorf(x.word("editor.mod.err.mapsfolder"), folder)
 	}
 	maps := mod.FolderMaps(names)
 	if only != "" {
@@ -311,13 +311,13 @@ func (s *mapInspectionEdits) addFolderMaps(w *editorWorkspaceState, folder strin
 	_, err = s.addMaps(d, maps, func(name string) ([]byte, error) {
 		host := filepath.Join(folder, filepath.FromSlash(name))
 		if st, err := os.Stat(host); err != nil {
-			return nil, fmt.Errorf(x.word("editor.mod.err.mapsfolder"), folder, err)
+			return nil, x.hostFileError(host, err)
 		} else if st.Size() > mod.MaxFileBytes {
 			return nil, fmt.Errorf(x.word("editor.mod.err.filebig"), name, mod.MaxFileBytes)
 		}
 		b, err := os.ReadFile(host)
 		if err != nil {
-			return nil, fmt.Errorf(x.word("editor.mod.err.mapsfolder"), folder, err)
+			return nil, x.hostFileError(host, err)
 		}
 		return b, nil
 	})
