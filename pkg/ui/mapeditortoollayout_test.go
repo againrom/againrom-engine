@@ -123,6 +123,21 @@ func TestMapEditorObjectsAndTreesEntriesOpenTheObjectBrush(t *testing.T) {
 // holds Drop zones or Draw trigger area; the toolbar and L reach the area
 // tool, which on this map without a script says so.
 func TestMapEditorScenarioListHoldsTheDropZoneToggle(t *testing.T) {
+	// A list taller than the picker's default window shows as many rows as
+	// the window's list area holds.
+	tall, _ := newModesEditor(t, "full")
+	tall.Layout(1920, 1080)
+	for i := 0; i < 60; i++ {
+		tall.doc.Records = append(tall.doc.Records, InspectionRecord{Kind: "Condition", Index: 10 + i, Section: 7, Key: uint64(1000 + i)})
+	}
+	tall.showRecords(editorScriptsFilter)
+	tall.places[popList].at = image.Pt(300, 60)
+	edgeDrag(t, tall, bottomEdge, image.Pt(0, 600))
+	ts, _ := tall.listSpec()
+	area := layoutPopup(ts, tall.font, tall.bodyFont()).ListRows
+	if _, n := ts.List.Visible(); n != min(area, ts.List.Len()) || n <= pickerVisible {
+		t.Fatalf("the tall Scenario list shows %d of %d rows, its area holds %d", n, ts.List.Len(), area)
+	}
 	e, _ := newModesEditor(t, "full")
 	e.showRecords(editorScriptsFilter)
 	e.places[popObject].at = image.Pt(0, e.window.Y) // a selected record's popup stands clear of the list

@@ -979,7 +979,7 @@ func (e *MapEditor) syncList(kind string, window int) *Picker {
 	} else {
 		e.model.SetRows(rows)
 	}
-	e.model.SetWindow(window)
+	e.model.SetRowLimit(max(window, pickerVisible)).SetWindow(window)
 	if sel != e.modelSync {
 		e.modelSync = sel
 		if sel >= 0 {
