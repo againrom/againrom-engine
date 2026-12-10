@@ -957,34 +957,38 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	}
 	e.modNotesMore = 0
 	if len(foot.Notes) > modNotesShown {
-		// The notes keep to modNotesShown lines on every page: the last says
-		// which lines show, and the wheel over them scrolls the rest.
+		// The notes keep to modNotesShown lines: whole records, the last
+		// line says which; the wheel scrolls by records.
 		total, room := len(foot.Notes), modNotesShown-1
-		e.modNotesMore = total - room
+		var starts []int
+		for i, m := range foot.NoteMeta {
+			if !m.Cont {
+				starts = append(starts, i)
+			}
+		}
+		starts = append(starts, total)
+		last := len(starts) - 2
+		e.modNotesMore = last
+		for e.modNotesMore > 0 && total-starts[e.modNotesMore-1] <= room {
+			e.modNotesMore--
+		}
 		e.modNotesTop = max(0, min(e.modNotesTop, e.modNotesMore))
+		from, to := starts[e.modNotesTop], starts[e.modNotesTop+1]
+		shown := e.modNotesTop + 1
+		for shown <= last && starts[shown+1]-from <= room {
+			to = starts[shown+1]
+			shown++
+		}
 		links := map[int]int{}
 		for at, page := range e.modStatusLinks {
-			if at >= e.modNotesTop && at < e.modNotesTop+room {
-				links[at-e.modNotesTop] = page
+			if at >= from && at < to {
+				links[at-from] = page
 			}
 		}
 		e.modStatusLinks = links
-		// The line counts records, as the heading does: the first record
-		// shown is the one the top line belongs to, the last the one the
-		// bottom line belongs to.
-		records := func(upTo int) int {
-			n := 0
-			for _, m := range foot.NoteMeta[:upTo] {
-				if !m.Cont {
-					n++
-				}
-			}
-			return n
-		}
-		foot.Notes = append(slices.Clone(foot.Notes[e.modNotesTop:e.modNotesTop+room]),
-			fmt.Sprintf(e.word("editor.mod.notes.more"), max(1, records(e.modNotesTop+1)), records(e.modNotesTop+room), entries))
-		foot.NoteMeta = append(slices.Clone(foot.NoteMeta[e.modNotesTop:e.modNotesTop+room]), noteMeta{Kind: NoteInfo, Tag: e.noteTag(NoteInfo)})
-		foot.NoteMeta[0].Cont = false
+		foot.Notes = append(slices.Clone(foot.Notes[from:to]),
+			fmt.Sprintf(e.word("editor.mod.notes.more"), e.modNotesTop+1, shown, entries))
+		foot.NoteMeta = append(slices.Clone(foot.NoteMeta[from:to]), noteMeta{Kind: NoteInfo, Tag: e.noteTag(NoteInfo)})
 	}
 	if len(foot.Notes) > 0 {
 		foot.NoteMeta[0].Head = e.editorHostText(fmt.Sprintf(e.plainWord("editor.notes.head"), entries))

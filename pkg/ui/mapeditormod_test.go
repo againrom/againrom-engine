@@ -434,6 +434,38 @@ func TestModWindowOpensOnMissionsWithStatusLineAndStartScreen(t *testing.T) {
 	if e.modPage != modPageGraph || !e.modWindow {
 		t.Fatalf("the window's key left page %d, open %v", e.modPage, e.modWindow)
 	}
+	// Wrapped warnings scroll by records, each shown whole.
+	var texts []string
+	we := modesWordsEditor(t, "workspace", "en", image.Pt(1280, 1080))
+	whost := we.doc.Edits.(*modesWorkspace)
+	whost.status = ModStatus{Open: true}
+	for i := range 5 {
+		texts = append(texts, fmt.Sprintf("Warning %d %s", i+1, strings.TrimSpace(strings.Repeat("wide words that fill the notes line again and again ", 6))))
+		whost.status.Warnings = append(whost.status.Warnings, ModStatusLine{Text: texts[i], Page: ModMissionsPage})
+	}
+	_ = we.Key("package")
+	for top := range 3 {
+		we.modNotesTop = top
+		s, _, _ := we.modSpec()
+		var recs []string
+		wrapped := false
+		for i := range len(s.Notes) - 1 {
+			if s.NoteMeta[i].Cont {
+				recs[len(recs)-1] += " " + s.Notes[i]
+				wrapped = true
+			} else {
+				recs = append(recs, s.Notes[i])
+			}
+		}
+		if len(recs) == 0 || strings.Join(strings.Fields(recs[0]), " ") != texts[top] || !wrapped {
+			t.Fatalf("top %d: the notes show %q, want record %d first and wrapped", top, recs, top+1)
+		}
+		for i, r := range recs {
+			if strings.Join(strings.Fields(r), " ") != texts[top+i] {
+				t.Fatalf("top %d: record %d reads %q, want all of %q", top, i, r, texts[top+i])
+			}
+		}
+	}
 	// With no mod open, W shows the start screen with no tabs and Open other.
 	host.status = ModStatus{Open: false}
 	if s, _, _ := e.modSpec(); len(s.Tabs) != 0 || len(s.Buttons) != len(modStartButtons) {
