@@ -906,9 +906,45 @@ func (e *MapEditor) buildGraphCanvas(page CampaignGraphPage) *popupCanvas {
 			lay(k, frame[ed.From], frame[ed.To])
 		}
 	}
+	// A lane never runs through a town's frame it does not belong to: its
+	// upright stretch moves to the right of the frames it would cross, each
+	// such lane on a lane of its own; a line out of a town leaves the frame
+	// at the caption's level, above the boxes it holds.
+	reach, moved, leftAt := 0, 0, map[int]int{}
+	for k, ed := range page.Edges {
+		pts := c.Lines[k].Points
+		if inside(k) || route[k] != routeLane || len(pts) < 5 {
+			continue
+		}
+		if outward(k) {
+			y := frame[ed.From].Min.Y + caption/2 + leftAt[ed.From]*graphRunStep
+			leftAt[ed.From]++
+			pts[0].Y, pts[1].Y = y, y
+		}
+		x := pts[1].X
+		y0, y1 := min(pts[1].Y, pts[2].Y), max(pts[1].Y, pts[2].Y)+1
+		hit := -1
+		for changed := true; changed; {
+			changed = false
+			for i, n := range page.Nodes {
+				if n.Kind != GraphTown || i == home[ed.From] || i == home[ed.To] {
+					continue
+				}
+				if r := frame[i]; x >= r.Min.X && x < r.Max.X && y0 < r.Max.Y && y1 > r.Min.Y {
+					x, hit, changed = r.Max.X, i, true
+				}
+			}
+		}
+		if hit >= 0 {
+			moved++
+			x += moved * graphLane
+			pts[1].X, pts[2].X = x, x
+			reach = max(reach, x)
+		}
+	}
 	c.Lines = stepCrossings(c.Lines)
 	last := cols - 1
-	right := left[last] + widths[last]
+	right := max(left[last]+widths[last], reach)
 	if len(ends[last]) > 0 || gutter[last] > 0 {
 		right += inset[last] + len(ends[last])*graphLane
 	}

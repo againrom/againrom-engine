@@ -223,7 +223,14 @@ func editFieldText(body *text.Font, row popupRow, box image.Rectangle) (string, 
 	if row.Value == "" {
 		return editorClip(body, row.Hint, room), true
 	}
-	return editorClip(body, row.Value, room), false
+	if body == nil {
+		return row.Value, false
+	}
+	if row.FitEdit {
+		return editorClip(body, row.Value, room), false
+	}
+	// A value too long for its field keeps its start and its end.
+	return textfit.Spec{Measure: body.Advance, Unit: textfit.Byte, Side: textfit.Middle}.Fit(row.Value, room), false
 }
 
 func drawEditorInput(dst *image.RGBA, f *text.Font, row popupRow, box image.Rectangle, ink popupInk, value color.RGBA) {

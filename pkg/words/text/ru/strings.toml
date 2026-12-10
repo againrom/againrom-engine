@@ -3217,7 +3217,7 @@
 "editor.worldmap.mark.tip" = "Миссия %d: щелкните, чтобы выбрать, перетащите, чтобы сдвинуть ее точку."
 "editor.worldmap.mark.fixed" = "Миссия %d стоит там, где ее размещает карта установки."
 "editor.worldmap.choice.none" = "без точки: щелкните по карте, чтобы поставить"
-"editor.mod.notes.more" = "... строки %d-%d из %d: прокрутите здесь"
+"editor.mod.notes.more" = "... записи %d-%d из %d: прокрутите здесь"
 "editor.note.warning" = "Внимание"
 "editor.note.hint" = "Подсказка"
 "editor.note.info" = "Сведения"

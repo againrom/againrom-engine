@@ -24,6 +24,8 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] Mod window pages read cleanly: section headings in the plain font, a gap between a label and its help mark, long paths and descriptions cut in the middle, screen paragraphs wrap, terrain names whole under their icons, graph lines keep out of town frames, the notes scroll line counts records.
+- [BASE] The map editor draws its text at a whole number of screen pixels per point and keeps at least a Full HD layout, so letters no longer deform at fractional Windows display scaling (125%, 150%, 175%).
 - [BASE] Editor windows show their notes in one framed block with a heading (Notes, Hint, Check report); each line says whether it is a warning, a hint or information, and texts of different kinds on the mod window pages no longer touch. The notes scroll line of the mod window reads in Russian again instead of garbled letters.
 - [BASE] The mod window's Campaign graph page has one mode: a click selects a mission or a town and shows its fields beside the graph, a double click or Open map opens the map; the legend is its own block.
 - [BASE] The mod window's Towns page lists towns only; a town shows its tavern talks as a table, a talk opens its own fields, and Add talk adds a talk to the town.

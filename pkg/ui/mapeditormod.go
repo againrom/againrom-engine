@@ -863,6 +863,8 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	}
 	if e.modPage != modPageGraph {
 		spaceRows(s.Rows)
+	} else {
+		spaceStackedButtons(s.Rows)
 	}
 	s.Buttons = nil
 	for _, b := range e.activeModButtons() {
@@ -967,8 +969,20 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			}
 		}
 		e.modStatusLinks = links
+		// The line counts records, as the heading does: the first record
+		// shown is the one the top line belongs to, the last the one the
+		// bottom line belongs to.
+		records := func(upTo int) int {
+			n := 0
+			for _, m := range foot.NoteMeta[:upTo] {
+				if !m.Cont {
+					n++
+				}
+			}
+			return n
+		}
 		foot.Notes = append(slices.Clone(foot.Notes[e.modNotesTop:e.modNotesTop+room]),
-			fmt.Sprintf(e.word("editor.mod.notes.more"), e.modNotesTop+1, e.modNotesTop+room, total))
+			fmt.Sprintf(e.word("editor.mod.notes.more"), max(1, records(e.modNotesTop+1)), records(e.modNotesTop+room), entries))
 		foot.NoteMeta = append(slices.Clone(foot.NoteMeta[e.modNotesTop:e.modNotesTop+room]), noteMeta{Kind: NoteInfo, Tag: e.noteTag(NoteInfo)})
 		foot.NoteMeta[0].Cont = false
 	}
@@ -1050,6 +1064,16 @@ func (e *MapEditor) modGrid(f InspectionField, width int) *popupGrid {
 			cell.Label = f.Marks[c.Value]
 		}
 		g.Cells = append(g.Cells, cell)
+	}
+	if body := e.bodyFont(); body != nil && g.CaptionH > 0 {
+		// A caption stands whole under its picture: the cell widens to the
+		// longest word of any, up to a cap, and a longer caption wraps.
+		for _, c := range g.Cells {
+			for _, word := range lineWords(c.Caption) {
+				g.Side = min(max(g.Side, body.Advance(word)+8), 2*gridCellSide)
+			}
+		}
+		g.CaptionH = 2 * fontHeight(body, 15)
 	}
 	for _, group := range f.Groups {
 		row := popupGridGroup{Block: group.Block, Head: group.Head}

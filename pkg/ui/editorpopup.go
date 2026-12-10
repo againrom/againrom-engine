@@ -1004,12 +1004,17 @@ func popupFlowOf(s uiWindow, title, body *text.Font, w, pitch int) popupFlow {
 	return f
 }
 
-// helpMarkW is the width a row's (?) mark takes from the end of its label.
+// popupHelpGap is the space kept between the end of a label and its (?) mark,
+// on top of the label's own slack: more than a character of the body face.
+const popupHelpGap = 10
+
+// helpMarkW is the width a row's (?) mark takes from the end of its label,
+// with the gap that keeps the label's last letter off the mark.
 func helpMarkW(row popupRow, pitch int) int {
 	if row.Help == "" || row.placed() {
 		return 0
 	}
-	return pitch
+	return pitch + popupHelpGap
 }
 
 // cardBand is the height the card takes above or under the rows, 0 while it
@@ -1977,6 +1982,12 @@ func wholeRows(s uiWindow, flow popupFlow, body *text.Font, w, pitch, titleH int
 		if flow.labelOver[i] {
 			field = popupColumnWidth(s, inner)
 		}
+		if flow.rowExtra[i] == 0 {
+			// Buttons beside the box take the width the text wraps to.
+			for _, bw := range rowButtonWidths(s, row, body, pitch) {
+				field -= bw + 4
+			}
+		}
 		count := 0
 		for _, part := range strings.Split(row.Value, "\n") {
 			count += max(1, len(editorTextLines(body, part, field-8)))
@@ -2408,7 +2419,8 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 				drawHelpMark(dst, body, l.TitleHelp, ink, pointerOK && pointer.In(l.TitleHelp))
 			}
 			clip := dst.SubImage(image.Rect(l.Title.Min.X+popupPad, l.Title.Min.Y, end-2, l.Title.Max.Y)).(*image.RGBA)
-			title.Draw(clip, editorClip(title, s.Title.Text, clip.Bounds().Dx()), l.Title.Min.X+popupPad, l.Title.Min.Y+popupRowExtra/2, ink.Title)
+			face := sectionFont(title, body)
+			face.Draw(clip, editorClip(face, s.Title.Text, clip.Bounds().Dx()), l.Title.Min.X+popupPad, l.Title.Min.Y+popupRowExtra/2, ink.Title)
 		}
 		closeLabel := "x"
 		if s.Title.Close != "" {
@@ -2460,13 +2472,13 @@ func drawPopup(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA, sp
 				edge = ink.Title
 			}
 			drawFrame(dst, panelFrame(band, ink.TitleGround, edge))
-			if title != nil {
+			if head := sectionFont(title, body); head != nil {
 				x := rr.Rect.Min.X + 4
 				if row.Fold != FoldNone {
 					// The fold mark, as a tree row draws it before its text.
-					title.Draw(dst.SubImage(band).(*image.RGBA), rowFoldMarks[row.Fold], x, rr.Rect.Min.Y+popupRowExtra/2, ink.Title)
+					head.Draw(dst.SubImage(band).(*image.RGBA), rowFoldMarks[row.Fold], x, rr.Rect.Min.Y+popupRowExtra/2, ink.Title)
 				}
-				title.Draw(dst.SubImage(band).(*image.RGBA), row.Label, x+foldIndent(row), rr.Rect.Min.Y+popupRowExtra/2, ink.Title)
+				head.Draw(dst.SubImage(band).(*image.RGBA), row.Label, x+foldIndent(row), rr.Rect.Min.Y+popupRowExtra/2, ink.Title)
 			}
 			continue
 		}
@@ -2686,11 +2698,7 @@ func rowFull(title, body *text.Font, row popupRow, rr popupRowRect) (string, boo
 	}
 	full := strings.TrimSpace(row.Label + " " + row.Value)
 	if row.Kind == popupHeading {
-		f := title
-		if f == nil {
-			f = body
-		}
-		return full, f.Advance(row.Label) > rr.Rect.Dx()-4-foldIndent(row)
+		return full, sectionFont(title, body).Advance(row.Label) > rr.Rect.Dx()-4-foldIndent(row)
 	}
 	label := rr.Label
 	if row.Kind == popupCard && !row.Struck {
@@ -2917,12 +2925,12 @@ func drawPopupGrid(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA
 		} else {
 			label = g.RowHeads[l.GridTop+k]
 		}
-		if len(g.Groups) > 0 && title != nil && label != "" {
+		if face := sectionFont(title, body); len(g.Groups) > 0 && face != nil && label != "" {
 			// A group's heading is a section heading, drawn as every one is.
 			r.Min.Y += max(0, (r.Dy()-l.Pitch)/2)
 			r.Max.Y = min(r.Max.Y, r.Min.Y+l.Pitch)
 			drawFrame(dst, panelFrame(r, ink.TitleGround, ink.Edge))
-			title.Draw(dst.SubImage(r).(*image.RGBA), editorClip(title, label, r.Dx()-8), r.Min.X+4, r.Min.Y+popupRowExtra/2, ink.Title)
+			face.Draw(dst.SubImage(r).(*image.RGBA), editorClip(face, label, r.Dx()-8), r.Min.X+4, r.Min.Y+popupRowExtra/2, ink.Title)
 			continue
 		}
 		head(r, label, false)
@@ -2956,8 +2964,14 @@ func drawPopupGrid(dst *image.RGBA, title, body *text.Font, frames []*image.RGBA
 		if g.CaptionH > 0 {
 			pic.Max.Y -= g.CaptionH
 			if body != nil && cell.Caption != "" {
-				s := editorClip(body, cell.Caption, c.Dx()-4)
-				body.Draw(dst.SubImage(c).(*image.RGBA), s, c.Min.X+(c.Dx()-body.Advance(s))/2, pic.Max.Y-2, ink.Label)
+				lines := editorTextLines(body, cell.Caption, c.Dx()-4)
+				if per := max(1, g.CaptionH/fontHeight(body, 15)); len(lines) > per {
+					lines = append(lines[:per-1], strings.Join(lines[per-1:], " "))
+				}
+				for k, line := range lines {
+					line = editorClip(body, line, c.Dx()-4)
+					body.Draw(dst.SubImage(c).(*image.RGBA), line, c.Min.X+(c.Dx()-body.Advance(line))/2, pic.Max.Y-2+k*fontHeight(body, 15), ink.Label)
+				}
 			}
 		}
 		box := pic.Inset(4)

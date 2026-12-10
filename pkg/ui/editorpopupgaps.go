@@ -38,6 +38,23 @@ func popupRowGroup(r popupRow) int {
 	return 3
 }
 
+// buttonOnly is a row that is its buttons alone: no label, value or control.
+// Two of them one under the other stand a gap apart.
+func buttonOnly(r popupRow) bool {
+	return r.Kind == popupText && r.Label == "" && r.Value == "" && len(r.Buttons) > 0 && !r.List && !r.placed()
+}
+
+// spaceStackedButtons gives each button-only row that stands directly over
+// another one the gap under it, on a page whose other rows keep their own
+// spacing.
+func spaceStackedButtons(rows []popupRow) {
+	for i := 0; i+1 < len(rows); i++ {
+		if buttonOnly(rows[i]) && buttonOnly(rows[i+1]) && rows[i].Column == rows[i+1].Column {
+			rows[i].GapAfter = true
+		}
+	}
+}
+
 // spaceRows marks the rows that end a block of one kind with a gap under
 // them: before a heading, and where the next row is of another kind. A
 // heading stays with the rows under it. Each column is spaced on its own.
@@ -50,7 +67,7 @@ func spaceRows(rows []popupRow) {
 		rows[i].GapAfter = false
 		if prev, ok := last[rows[i].Column]; ok {
 			a, b := popupRowGroup(rows[prev]), popupRowGroup(rows[i])
-			if a != 0 && (b == 0 || a != b) {
+			if a != 0 && (b == 0 || a != b || buttonOnly(rows[prev]) && buttonOnly(rows[i])) {
 				rows[prev].GapAfter = true
 			}
 		}

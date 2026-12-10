@@ -187,7 +187,7 @@ func (n uiNotes) draw(dst *image.RGBA, l popupLayout, title, body *text.Font, in
 	for _, h := range l.NoteHeads {
 		band := h.Band.Intersect(l.Rect)
 		drawFrame(dst, panelFrame(band, ink.TitleGround, ink.Edge))
-		if f := title; f != nil {
+		if f := sectionFont(title, body); f != nil {
 			f.Draw(dst.SubImage(band).(*image.RGBA), h.Head, h.Band.Min.X+4, h.Band.Min.Y+popupRowExtra/2, ink.Title)
 		}
 	}

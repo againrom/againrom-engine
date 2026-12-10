@@ -232,6 +232,9 @@ type InspectionField struct {
 	Toward int
 	// ListAll uses the whole window to fit the list when neither side of the field can hold it.
 	ListAll bool
+	// Wrap, on a text field, shows it as a box that wraps the text and grows
+	// until the text shows whole.
+	Wrap bool
 	// Link, on a read-only field, is the record its row opens in the one
 	// window, with Back to this one: a unit's sack. The zero RecordRef
 	// opens none.

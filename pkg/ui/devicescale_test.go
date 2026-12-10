@@ -303,18 +303,42 @@ func TestMissionFrameAndPointerAtEveryDeviceScale(t *testing.T) {
 }
 
 // At every device scale the map editor lays out in points, draws its frame
-// in points and scales it once onto the device pixels, and its input door
-// brings a device pixel back to the point it lies in.
+// in points and scales it once onto the device pixels by a whole number of
+// device pixels per point (so no glyph column is doubled unevenly, in a
+// 2560x1440 window too), and its input door brings a device pixel back to the
+// point it lies in.
 func TestMapEditorFrameAndPointerAtEveryDeviceScale(t *testing.T) {
 	got := recordScaledBlits(t)
+	for _, c := range []struct {
+		scale  float64
+		device image.Point
+		factor float64
+	}{
+		{1.25, image.Pt(2560, 1440), 1}, {1.5, image.Pt(2560, 1440), 1}, {1.75, image.Pt(2560, 1440), 1},
+		{1.5, image.Pt(3840, 2160), 2}, {2, image.Pt(3840, 2160), 2}, {1.25, image.Pt(1920, 1080), 1},
+		{2, image.Pt(1280, 720), 1}, {2, image.Pt(2560, 1440), 1},
+	} {
+		atDeviceScale(t, c.scale)
+		e := NewMapEditor(nil, nil, nil)
+		e.LayoutF(float64(c.device.X)/c.scale, float64(c.device.Y)/c.scale)
+		want := image.Pt(int(float64(c.device.X)/c.factor), int(float64(c.device.Y)/c.factor))
+		if e.deviceScale != c.factor || e.window != want || (e.window.X < 1920 || e.window.Y < 1080) && c.device.X >= 1920 && c.device.Y >= 1080 {
+			t.Fatalf("window %v at scale %v: factor %v, points %v; want %v and %v", c.device, c.scale, e.deviceScale, e.window, c.factor, want)
+		}
+	}
 	for _, s := range deviceScales {
 		atDeviceScale(t, s)
 		e := NewMapEditor(nil, nil, nil)
-		lw, lh := (&frameGuard{game: e}).LayoutF(float64(pointsWindow.X), float64(pointsWindow.Y))
-		device := image.Pt(int(float64(pointsWindow.X)*s), int(float64(pointsWindow.Y)*s))
-		if e.window != pointsWindow || image.Pt(int(lw), int(lh)) != device {
-			t.Fatalf("scale %v: editor window %v, layout %vx%v; want %v in %v", s, e.window, lw, lh, pointsWindow, device)
+		lw, lh := (&frameGuard{game: e}).LayoutF(3840/s, 2160/s)
+		device := image.Pt(3840, 2160)
+		k := e.deviceScale
+		if k != math.Trunc(k) || k < 1 || k != wholeScale(s, device) {
+			t.Fatalf("scale %v: editor presents by %v device pixels per point, want a whole number", s, k)
 		}
+		if want := image.Pt(int(float64(device.X)/k), int(float64(device.Y)/k)); e.window != want || image.Pt(int(lw), int(lh)) != device {
+			t.Fatalf("scale %v: editor window %v, layout %vx%v; want %v in %v", s, e.window, lw, lh, want, device)
+		}
+		s := k
 		*got = nil
 		screen := ebiten.NewImage(device.X, device.Y)
 		e.Draw(screen)

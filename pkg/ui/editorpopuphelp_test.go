@@ -24,6 +24,18 @@ func TestPopupHelpMarkShowsItsHelpWrapped(t *testing.T) {
 	if mark.Empty() || l.Rows[0].Label.Max.X > mark.Min.X || !l.Rows[1].Help.Empty() {
 		t.Fatalf("row marks %v %v, label %v", mark, l.Rows[1].Help, l.Rows[0].Label)
 	}
+	// A label of any length ends a row height or more before its mark.
+	var rows []popupRow
+	for n := 3; n <= 40; n += 3 {
+		rows = append(rows, popupRow{Kind: popupEdit, Label: strings.Repeat("n", n), Help: "help"})
+	}
+	gaps := layoutPopup(popupSpec{Title: "Window", At: image.Pt(10, 10), Width: 400, Fit: true, Bounds: image.Rect(0, 0, 1280, 720), Rows: rows}, body, body)
+	for i, rr := range gaps.Rows {
+		end := rr.Label.Min.X + body.Advance(rows[rr.Index].Label)
+		if rr.Help.Empty() || end > rr.Help.Min.X || rr.Help.Min.X-end < gaps.Pitch {
+			t.Fatalf("row %d: label %q ends at %d, mark at %v, label %v rect %v", i, rows[rr.Index].Label, end, rr.Help, rr.Label, rr.Rect)
+		}
+	}
 	for _, at := range []image.Point{center(mark), center(l.TitleHelp)} {
 		tip, ok := popupTipAt(s.Bounds, body, body, s, l, at, true)
 		if !ok || len(tip.Lines) < 2 || strings.Join(tip.Lines, "") != help {

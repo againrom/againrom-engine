@@ -149,7 +149,11 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 			case mod.ScreenInfo:
 				for j, k := range sc.TextKeys {
 					n := strconv.Itoa(j + 1)
-					out = append(out, textPair(key+"text."+n, fmt.Sprintf(x.word("editor.screens.paragraph"), j+1), x.word("editor.screens.body.help"), k)...)
+					para := textPair(key+"text."+n, fmt.Sprintf(x.word("editor.screens.paragraph"), j+1), x.word("editor.screens.body.help"), k)
+					for p := range para {
+						para[p].Wrap = true
+					}
+					out = append(out, para...)
 					out = append(out, remove(key+"text."+n+".remove", fmt.Sprintf(x.word("editor.screens.removeparagraph"), j+1), key+"text."+n))
 				}
 			case mod.ScreenList:

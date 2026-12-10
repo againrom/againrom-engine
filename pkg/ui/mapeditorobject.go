@@ -429,6 +429,9 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		} else if f.Text {
 			row.Value = e.editorHostText(o.buf[i])
 		}
+		if f.Wrap && row.Kind == popupEdit {
+			row.Kind, row.Lines, row.Whole = popupMultiline, 1, true
+		}
 		if f.Action {
 			// An action field is its button alone: the caption is the
 			// button's, and what the field means is the button's tip.

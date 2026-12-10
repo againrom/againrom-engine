@@ -54,6 +54,16 @@ func listHeadFont(title, body *text.Font) *text.Font {
 	return body
 }
 
+// sectionFont is the face of an editor window's title and section headings,
+// for measuring and paint: the window's plain body face, in the heading ink,
+// where the decorative title face draws capitals that read as other letters.
+func sectionFont(title, body *text.Font) *text.Font {
+	if body != nil {
+		return body
+	}
+	return title
+}
+
 // listColumnNeeds are the widths list's columns ask: each the wider of its
 // head in the heading face and its widest cell in the body face, every row
 // counted, plus the column gap.

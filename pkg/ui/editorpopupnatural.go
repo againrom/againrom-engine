@@ -50,7 +50,7 @@ func naturalWidth(s *popupSpec, title, body *text.Font, least int) int {
 		if s.TitleHelp != "" {
 			marks += titleH + 4
 		}
-		width = max(width, 2*popupPad+title.Advance(s.Title)+marks)
+		width = max(width, 2*popupPad+sectionFont(title, body).Advance(s.Title)+marks)
 	}
 	for _, r := range s.Rows {
 		if r.placed() {
@@ -64,8 +64,8 @@ func naturalWidth(s *popupSpec, title, body *text.Font, least int) int {
 		switch {
 		case r.Kind == popupHeading:
 			heading := measure
-			if title != nil {
-				heading = title.Advance
+			if face := sectionFont(title, body); face != nil {
+				heading = face.Advance
 			}
 			need = 4 + foldIndent(r) + heading(r.Label)
 		case r.Kind == popupMultiline:
@@ -125,8 +125,8 @@ func naturalWidth(s *popupSpec, title, body *text.Font, least int) int {
 		pitch := newListBox(image.Rectangle{}, 1, body).Pitch
 		for _, row := range s.List.Rows() {
 			advance := measure
-			if row.Heading && title != nil {
-				advance = title.Advance
+			if face := listHeadFont(title, body); row.Heading && face != nil {
+				advance = face.Advance
 			}
 			lead := listRowLead(row, pitch, listTextX)
 			width = max(width, 2*popupPad+widgetSpriteSize+s.ListAside+2*listTextX+lead+advance(row.Text))

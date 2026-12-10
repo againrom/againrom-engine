@@ -26,6 +26,9 @@ const (
 	// Start keeps the tail and marks its start: the end of a path is the part
 	// that tells folders apart.
 	Start
+	// Middle keeps the head and the tail and marks the cut between them: the
+	// start and the end of a path or a sentence both tell it apart.
+	Middle
 )
 
 // Spec is how one screen fits its text.
@@ -51,6 +54,16 @@ func (f Spec) Continued(s string, max int) string { return f.cut(s, max) }
 
 func (f Spec) cut(s string, max int) string {
 	cuts := f.boundaries(s)
+	if f.Side == Middle {
+		units := len(cuts) - 1
+		for n := units - 1; n >= 1; n-- {
+			head, tail := n/2, n-n/2
+			if t := s[:cuts[head]] + Mark + s[cuts[units-tail]:]; f.Measure(t) <= max {
+				return t
+			}
+		}
+		f.Side = End
+	}
 	part := func(n int) string { // the kept part of n units
 		if f.Side == Start {
 			return s[cuts[len(cuts)-1-n]:]

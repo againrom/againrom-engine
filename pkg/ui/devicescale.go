@@ -52,6 +52,28 @@ type displayRow struct {
 	filter func() frameFilter
 	// ink fills the window under a scaled frame.
 	ink color.Color
+	// whole lays the surface out in whole device pixels per point: the
+	// monitor's scale is rounded to a whole number, so a glyph is never
+	// resampled by a fraction. The device pixels the whole factor leaves over
+	// at the right and bottom edge show ink.
+	whole bool
+}
+
+// wholeMinLayout is the smallest layout, in points, a whole factor leaves.
+var wholeMinLayout = image.Pt(1920, 1080)
+
+// wholeScale is the whole number of device pixels per point a surface that
+// lays out in whole factors uses at device scale s in a window of dev device
+// pixels: s rounded (half up), capped so the layout keeps at least
+// wholeMinLayout points, and at least 1.
+func wholeScale(s float64, dev image.Point) float64 {
+	if !(s >= 1) || math.IsInf(s, 0) {
+		return 1
+	}
+	k := math.Floor(s + 0.5)
+	k = math.Min(k, float64(dev.X/wholeMinLayout.X))
+	k = math.Min(k, float64(dev.Y/wholeMinLayout.Y))
+	return math.Max(1, k)
 }
 
 // gamePresentation is the front end and a lone viewer: device pixels, drawn
@@ -66,12 +88,17 @@ var editorPresentation = displayRow{
 	pointer: pointerToPoints,
 	filter:  func() frameFilter { return filterOf(false, false) },
 	ink:     editorInk,
+	whole:   true,
 }
 
 // layout is the one LayoutF: it sets the surface's device scale through
 // setScale, lays the surface out in its unit and answers the device size.
 func (p displayRow) layout(outsideW, outsideH float64, setScale func(float64), lay func(w, h int) (int, int)) (float64, float64) {
 	w := widgetkit.WindowPixels(outsideW, outsideH, widgetkit.MonitorDeviceScale())
+	if p.whole {
+		w.Scale = wholeScale(w.Scale, w.Device)
+		w.Points = image.Pt(max(1, int(float64(w.Device.X)/w.Scale)), max(1, int(float64(w.Device.Y)/w.Scale)))
+	}
 	setScale(w.Scale)
 	if p.unit == unitPoints {
 		lay(w.Points.X, w.Points.Y)

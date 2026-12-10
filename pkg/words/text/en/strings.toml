@@ -3221,7 +3221,7 @@
 "editor.worldmap.mark.tip" = "Mission %d: click to choose it, drag to move its point."
 "editor.worldmap.mark.fixed" = "Mission %d stands where the install's map places it."
 "editor.worldmap.choice.none" = "no point: click the map to place it"
-"editor.mod.notes.more" = "... lines %d-%d of %d: scroll here"
+"editor.mod.notes.more" = "... notes %d-%d of %d: scroll here"
 "editor.note.warning" = "Warning"
 "editor.note.hint" = "Hint"
 "editor.note.info" = "Info"

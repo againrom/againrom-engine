@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image"
 	"math"
 	"testing"
 
@@ -27,15 +28,17 @@ func TestDisplayPresentationRowsReadOneLayout(t *testing.T) {
 			t.Fatalf("game at scale %v: LayoutF %v,%v and device scale %v; want %v and %v", s, lw, lh, a.deviceScale, want.Device, s)
 		}
 		e := NewMapEditor(nil, nil, nil)
-		if ew, eh := e.LayoutF(ow, oh); ew != float64(want.Device.X) || eh != float64(want.Device.Y) || e.deviceScale != s || e.window != want.Points {
-			t.Fatalf("editor at scale %v: LayoutF %v,%v, window %v and device scale %v; want %v, points %v and %v", s, ew, eh, e.window, e.deviceScale, want.Device, want.Points, s)
+		k := wholeScale(s, want.Device)
+		wantPoints := image.Pt(int(float64(want.Device.X)/k), int(float64(want.Device.Y)/k))
+		if ew, eh := e.LayoutF(ow, oh); ew != float64(want.Device.X) || eh != float64(want.Device.Y) || e.deviceScale != k || e.window != wantPoints {
+			t.Fatalf("editor at scale %v: LayoutF %v,%v, window %v and device scale %v; want %v, points %v and whole scale %v", s, ew, eh, e.window, e.deviceScale, want.Device, wantPoints, k)
 		}
-		px, py := widgetkit.PointOfDevice(7, 5, s)
-		if got := editorPresentation.scaled(s); got != (s != 1) {
-			t.Fatalf("editor scaled at %v: %v, want %v", s, got, s != 1)
+		px, py := widgetkit.PointOfDevice(7, 5, k)
+		if got := editorPresentation.scaled(k); got != (k != 1) {
+			t.Fatalf("editor scaled at %v: %v, want %v", k, got, k != 1)
 		}
-		if x, y := editorPresentation.toLayout(7, 5, s); x != px || y != py {
-			t.Fatalf("editor pointer at scale %v: %d,%d, want %d,%d", s, x, y, px, py)
+		if x, y := editorPresentation.toLayout(7, 5, k); x != px || y != py {
+			t.Fatalf("editor pointer at scale %v: %d,%d, want %d,%d", k, x, y, px, py)
 		}
 		if x, y := gamePresentation.toLayout(7, 5, s); x != 7 || y != 5 {
 			t.Fatalf("game pointer at scale %v: %d,%d, want the device pixel", s, x, y)
