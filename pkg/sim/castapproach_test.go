@@ -231,21 +231,47 @@ func TestAComputerMageWithAnEmptyListCastsIdTwentyEight(t *testing.T) {
 	}
 }
 
+// The second game's yield first runs a nested planner level on the same
+// victim: its Mind draw, nesting again below 30, else its book draw; the
+// hand-back's attack order stands over it (R2-ENGINE-3585).
 func TestAHighMindMageHandsThreeInTenEngagesBack(t *testing.T) {
-	handed, cast := 0, 0
+	handed, cast, nested := 0, 0, 0
 	for seed := uint64(1); seed <= 200; seed++ {
-		w := engageMageWorld(t, 1<<1, 100, hlArrow())
-		w.entities[0].Mind = 60
-		w.rng = rng{state: seed}
-		w.orderAttack(0, 2)
-		if _, ok := w.bookCastIndex(1); ok {
-			cast++
-		} else if w.entities[0].HasAttackTarget {
+		var after [2]rng
+		var tookCast [2]bool
+		for g, nests := range []bool{false, true} {
+			w := engageMageWorld(t, 1<<1, 100, hlArrow())
+			if nests {
+				w.game.creatureAim = secondGameCreatureAim
+			}
+			w.entities[0].Mind = 60
+			w.rng = rng{state: seed}
+			w.orderAttack(0, 2)
+			_, tookCast[g] = w.bookCastIndex(1)
+			if !tookCast[g] && !w.entities[0].HasAttackTarget {
+				t.Fatalf("seed %d: neither a cast nor the engage", seed)
+			}
+			after[g] = w.rng
+		}
+		if tookCast[0] != tookCast[1] {
+			t.Fatalf("seed %d: the nested level changed the outcome", seed)
+		}
+		want := after[0]
+		if !tookCast[0] {
 			handed++
+			for want.aiRange(100) < 30 {
+				nested++
+			}
+			want.aiRange(1)
+		} else {
+			cast++
+		}
+		if after[1] != want {
+			t.Fatalf("seed %d: the second game's draws end at %+v, want %+v", seed, after[1], want)
 		}
 	}
-	if handed == 0 || cast == 0 || handed+cast != 200 || handed > 90 {
-		t.Fatalf("over 200 seeds %d engages were handed back and %d cast", handed, cast)
+	if handed == 0 || cast == 0 || handed+cast != 200 || handed > 90 || nested == 0 {
+		t.Fatalf("over 200 seeds %d engages were handed back (%d nested yields) and %d cast", handed, nested, cast)
 	}
 }
 

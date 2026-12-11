@@ -119,7 +119,8 @@ func (w *World) refreshMaskedGroupActivity() {
 
 // mageEngageCast is the full-book draw of the engage routine (AI-554,
 // MAGIC-AI-012) for a computer mage given its victim. Above Mind 59 a 30 in
-// 100 draw hands the pass back to the ordinary engage. Otherwise it draws
+// 100 draw hands the pass back to the ordinary engage, in the second game
+// after a nested planner level's draws (offensiveChoice). Otherwise it draws
 // uniformly from the affordable non-defensive ids 1..28 of its book; an empty
 // list casts id 28 when the book holds it. The cast is aimed at the victim; out
 // of reach the mage walks into reach with the cast armed, and during a loaded
@@ -131,40 +132,13 @@ func (w *World) refreshMaskedGroupActivity() {
 func (w *World) mageEngageCast(i int, victim EntityID) bool {
 	e := w.entities[i]
 	r := castRequest{issuer: castEngage, caster: i, aim: castAim{target: victim, victim: victim}}
-	if !w.computerControlledUnit(e) || !skillMage(e) || w.castRecoveryRefuses(r) {
+	id, drew := w.offensiveChoice(i, victim)
+	if !drew {
 		return false
 	}
-	if e.Mind > 59 && w.rng.aiRange(100) < 30 {
-		if !w.castOwned(r) {
-			// The hand-back's engage order replaces an armed one (AI-376).
-			w.dropCastApproach(i)
-		}
-		return false
-	}
-	var choices []SpellRule
-	for _, rule := range w.spells {
-		if !bookWalkTakes(rule.ID) {
-			continue
-		}
-		var resolved bool
-		rule, resolved = BookRuleFor(e, rule)
-		if !resolved || rule.Defensive || !bookAffords(e, rule) ||
-			!knowsSpell(e, uint32(rule.ID)) || !spellApplicable(rule) {
-			continue
-		}
-		choices = append(choices, rule)
-	}
-	var id uint32
-	fallback, falls := bookWalkFallback(w.game.bookWalkNoFallback)
-	switch {
-	case len(choices) > 0:
-		id = uint32(choices[w.rng.aiRange(int32(len(choices)))].ID)
-	case falls && knowsSpell(e, fallback):
-		id = fallback
-	default:
-		// A walk with nothing affordable is a miss: the engage's attack
-		// replaces the retained order, as the hand-back's does (MAGIC-430,
-		// R2-ENGINE-902).
+	if id == 0 {
+		// The hand-back's engage order replaces an armed one (AI-376), and so
+		// does a walk with nothing affordable (MAGIC-430, R2-ENGINE-902).
 		if !w.castOwned(r) {
 			w.dropCastApproach(i)
 		}
@@ -208,6 +182,45 @@ func (w *World) mageEngageCast(i int, victim EntityID) bool {
 		return w.queueBookCast(bookCast{Caster: e.ID, Target: victim, Spell: uint16(id), X: v.X, Y: v.Y, Retained: true})
 	}
 	return false
+}
+
+// offensiveChoice is the draw of the offensive choice: false when its gates
+// refuse with no draw, else the drawn id, or 0 when the Mind draw yields or
+// nothing is affordable. Where the profile nests, the yield first runs a
+// planner level on the same victim (R2-ENGINE-3585).
+func (w *World) offensiveChoice(i int, victim EntityID) (uint32, bool) {
+	e := w.entities[i]
+	r := castRequest{issuer: castEngage, caster: i, aim: castAim{target: victim, victim: victim}}
+	if !w.computerControlledUnit(e) || !skillMage(e) || w.castRecoveryRefuses(r) {
+		return 0, false
+	}
+	if e.Mind > 59 && w.rng.aiRange(100) < 30 {
+		if w.game.creatureAim.yieldNests {
+			w.plannerLevelDraws(i, victim)
+		}
+		return 0, true
+	}
+	var choices []SpellRule
+	for _, rule := range w.spells {
+		if !bookWalkTakes(rule.ID) {
+			continue
+		}
+		var resolved bool
+		rule, resolved = BookRuleFor(e, rule)
+		if !resolved || rule.Defensive || !bookAffords(e, rule) ||
+			!knowsSpell(e, uint32(rule.ID)) || !spellApplicable(rule) {
+			continue
+		}
+		choices = append(choices, rule)
+	}
+	fallback, falls := bookWalkFallback(w.game.bookWalkNoFallback)
+	switch {
+	case len(choices) > 0:
+		return uint32(choices[w.rng.aiRange(int32(len(choices)))].ID), true
+	case falls && knowsSpell(e, fallback):
+		return fallback, true
+	}
+	return 0, true
 }
 
 // underCommand reports a held movement or structure attack order.

@@ -89,18 +89,41 @@ func (w *World) withdrawalArm(i int) (withdrawArm, []int) {
 	// build compares canonical Entity.HP as int32. The shipped bounds and
 	// the unrepresentable high-health edge are recorded by DIV-352.
 	if e.HP <= e.Wimpy {
-		if hostile := w.withdrawalHostiles(i, w.fleeTestRadius(i)); len(hostile) != 0 {
+		if hostile := w.withdrawalHostiles(i, w.fleeTestRadius(i)); w.withdrawTestCounts(hostile) {
 			return withdrawFlee, hostile
 		}
 	}
 	// The back-off test is unread under the curse (R2-ENGINE-2872), so a
 	// petrified unit takes the flee test alone.
 	if e.HP <= e.Withdraw && !stone {
-		if hostile := w.withdrawalHostiles(i, 2); len(hostile) != 0 {
+		if hostile := w.withdrawalHostiles(i, 2); w.withdrawTestCounts(hostile) {
 			return withdrawBackOff, hostile
 		}
 	}
 	return withdrawNone, nil
+}
+
+// withdrawTestCounts is the count a withdrawal test needs, by the profile's
+// rule (withdrawCounts).
+func (w *World) withdrawTestCounts(hostile []int) bool {
+	return withdrawCounts[w.game.withdrawCount](w, hostile)
+}
+
+// withdrawCountRule is what a withdrawal test counts in its list.
+type withdrawCountRule uint8
+
+const (
+	withdrawCountsListed withdrawCountRule = iota
+	withdrawCountsLiving
+)
+
+// withdrawCounts: the first game's tests count any listed unit. The second
+// game's flee test returned 0 with only dead hostiles in reach
+// (R2-ENGINE-3586), and its back-off test counts the same list builder
+// (R2-ENGINE-2969).
+var withdrawCounts = [...]func(*World, []int) bool{
+	withdrawCountsListed: func(_ *World, list []int) bool { return len(list) != 0 },
+	withdrawCountsLiving: anyLiving,
 }
 
 func (w *World) withdrawalActor(i int, obs *withdrawalObs) {

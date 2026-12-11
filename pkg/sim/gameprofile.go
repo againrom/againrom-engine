@@ -33,8 +33,11 @@ type gameProfile struct {
 	// scrollPointer: a reader holds one scroll pointer. A scroll read during
 	// a started scroll cast waits in it, the started cast's release destroys
 	// it, and its own cast then pays mana; a replaced waiting scroll is lost
-	// (AI-1273, AI-1274).
+	// (AI-1273, AI-1274, R2-ENGINE-3587).
 	scrollPointer bool
+	// scrollReplacesUnstarted: a scroll read before the caster's scroll cast
+	// starts replaces that cast, and the first scroll is lost (R2-ENGINE-3587).
+	scrollReplacesUnstarted bool
 
 	// tickClock: session clock or native uint64 tick (tickClocks).
 	tickClock tickClockRule
@@ -183,7 +186,9 @@ type gameProfile struct {
 	fleeBlockRadius int64
 	// fleeTeleports: a unit that books Teleport and can pay it casts it
 	// to flee or back off, and walks otherwise (R2-ENGINE-1418).
-	fleeTeleports   bool
+	fleeTeleports bool
+	// withdrawCount: what the flee and back-off tests count (withdrawCounts).
+	withdrawCount   withdrawCountRule
 	postRingOrder   bool
 	groupDetect     detectMeasure
 	cellMoveRetries bool
@@ -418,6 +423,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cellEvent:                  cellEventRelocating,
 				cellEntryStopsAtHeld:       true,
 				bookListsScrolls:           true,
+				scrollPointer:              true,
+				scrollReplacesUnstarted:    true,
 				scoreEffectSpell:           18,
 				blow:                       secondGameBlow,
 				skillAward:                 secondGameSkillAward,
@@ -456,6 +463,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				fleeSightExtra:             5,
 				fleeBlockRadius:            5,
 				fleeTeleports:              true,
+				withdrawCount:              withdrawCountsLiving,
 				postRingOrder:              true,
 				groupDetect:                detectEdge,
 				cellMoveRetries:            true,

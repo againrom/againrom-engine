@@ -24,7 +24,10 @@ type creatureAimProfile struct {
 	aims []creatureAim
 	// scanBeyond: a scan aim casts only when caster and victim stand more
 	// than this many cells apart (R2-ENGINE-651, R2-ENGINE-654).
-	scanBeyond  int64
+	scanBeyond int64
+	// yieldNests: the offensive choice's Mind yield runs a nested planner
+	// level on the same victim before it hands the pass back (R2-ENGINE-3585).
+	yieldNests  bool
 	absent      absentVictimRule
 	scanMasks   [3]byte
 	stepOffsets *[8][2]int32
@@ -52,7 +55,7 @@ var absentVictimRules = [...]absentVictimRow{
 
 var firstGameCreatureAim = creatureAimProfile{}
 
-var secondGameCreatureAim = creatureAimProfile{aims: secondCreatureAims[:], scanBeyond: 2,
+var secondGameCreatureAim = creatureAimProfile{aims: secondCreatureAims[:], scanBeyond: 2, yieldNests: true,
 	absent: absentVictimSkips, scanMasks: secondMoveKindMasks, stepOffsets: &stepOf, stepEdge: stepPacksKey}
 
 // SecondGameMoveKindMasks are the block masks of the second game's move kinds
@@ -215,14 +218,11 @@ func (w *World) creatureEngageCast(i int, victim EntityID) bool {
 	if !e.hasCreatureSpells() {
 		return w.mageEngageCast(i, victim)
 	}
-	if vi := indexOfEntity(w.entities, victim); vi >= 0 && absentVictimRules[w.game.creatureAim.absent].skipsDraw(w.entities[vi].OffMap) {
+	id, drew := w.creatureSlotDraw(i, victim)
+	if !drew {
 		return true
 	}
 	w.engageDrew = append(w.engageDrew, e.ID)
-	id := w.creatureSpellPick(e)
-	if !w.creatureKeepsPick(i, victim, id) {
-		id = 0
-	}
 	r := castRequest{issuer: castCreature, caster: i, spell: id, aim: castAim{victim: victim}}
 	if w.castOwned(r) {
 		return false
@@ -252,6 +252,32 @@ func (w *World) creatureEngageCast(i int, victim EntityID) bool {
 		return false
 	}
 	return w.armCreatureCast(i, victim, target, x, y, atCell, id)
+}
+
+// creatureSlotDraw is the slot half of a planner level: no draw for a victim
+// the profile skips, else every slot drawn and the kept pick, or 0.
+func (w *World) creatureSlotDraw(i int, victim EntityID) (uint32, bool) {
+	if vi := indexOfEntity(w.entities, victim); vi >= 0 && absentVictimRules[w.game.creatureAim.absent].skipsDraw(w.entities[vi].OffMap) {
+		return 0, false
+	}
+	id := w.creatureSpellPick(w.entities[i])
+	if !w.creatureKeepsPick(i, victim, id) {
+		id = 0
+	}
+	return id, true
+}
+
+// plannerLevelDraws is a nested level of the planner creatureEngageCast is:
+// its slot draw and, with no pick, the offensive choice's draws on the same
+// victim. It stores no order; the level that called it stores its own over
+// whatever this level prepared (R2-ENGINE-3585).
+func (w *World) plannerLevelDraws(i int, victim EntityID) {
+	if w.entities[i].hasCreatureSpells() {
+		if id, drew := w.creatureSlotDraw(i, victim); !drew || id != 0 {
+			return
+		}
+	}
+	w.offensiveChoice(i, victim)
 }
 
 // crossingDefersCast reports a caster still crossing into a cell: both games'

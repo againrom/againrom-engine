@@ -137,8 +137,6 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	if !e.Living() || e.OffMap || w.stoneCursed(ci) || w.motionActive(e.ID) {
 		return false
 	}
-	_, waiting := w.queuedScrollIndex(e.ID)
-	queued := w.castOwned(r) || waiting
 	if !w.sourceMutationReady(ci) {
 		return false
 	}
@@ -195,13 +193,22 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	} else if !w.consumeCarriedUnit(ci, index) {
 		return false
 	}
+	// A read before the caster's scroll cast starts takes its place where the
+	// profile says so; the first scroll has left the pack and is lost
+	// (R2-ENGINE-3587).
+	if k, ok := w.scrollIndex(e.ID); ok && w.game.scrollReplacesUnstarted && !w.orderStateAt(ci).scrollBegun() {
+		if !w.retireSessionObject(w.scrollCasts[k].Item, w.scrollCasts[k].Reservation) {
+			return false
+		}
+		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
+	}
+	_, waiting := w.queuedScrollIndex(e.ID)
+	queued := w.castOwned(r) || waiting
 	c := ScrollCast{Caster: e.ID, Target: target, X: x, Y: y, AtCell: atCell, Index: uint16(index), Item: item.Clone(), Reservation: reservation, Queued: queued}
 	if atCell {
 		c.Target = 0
 	}
-	if ahead, ok := w.scrollIndex(e.ID); queued && ok && w.game.scrollPointer {
-		c.Held = w.scrollCasts[ahead].Started
-	}
+	c.Held = queued && w.game.scrollPointer && w.orderStateAt(ci).scrollBegun()
 	k := sort.Search(len(w.scrollCasts), func(i int) bool { return w.scrollCasts[i].Caster >= e.ID })
 	if queued {
 		// A third scroll replaces the waiting one. A scroll the pointer held

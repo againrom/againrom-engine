@@ -98,31 +98,41 @@ func hideEntity(t *testing.T, w *World, id EntityID) {
 
 // A withdrawing second-game unit keeps an invisible hostile in its list while
 // a member of its Group detects it, wherever the unit itself looks; the first
-// game asks the same group.
+// game asks the same group. A dead hostile alone passes neither of the second
+// game's tests, flee or back-off (R2-ENGINE-3586); the first game's list
+// counts it.
 func TestSecondWithdrawalListAsksTheGroupToDetect(t *testing.T) {
 	for _, tc := range []struct {
-		name         string
-		second       bool
-		mateDetects  uint8
-		wantWithdraw bool
+		name        string
+		second      bool
+		mateDetects uint8
+		dead        bool
+		want        withdrawArm
 	}{
-		{"second game, no detector", true, 0, false},
-		{"second game, a member detects", true, 3, true},
-		{"first game, a member detects", false, 3, true},
+		{"second game, no detector", true, 0, false, withdrawNone},
+		{"second game, a member detects", true, 3, false, withdrawFlee},
+		{"first game, a member detects", false, 3, false, withdrawFlee},
+		{"second game, a dead hostile alone", true, 0, true, withdrawNone},
+		{"first game, a dead hostile alone", false, 0, true, withdrawFlee},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			self := withdrawalFighter(1, 2, 20, 20, 30)
-			self.Wimpy = 30
+			self.Wimpy, self.Withdraw = 30, 30
 			hero := withdrawalFighter(2, SelfSlot, 23, 20, 100)
+			if tc.dead {
+				hero = withdrawalFighter(2, SelfSlot, 21, 20, -1)
+			}
 			mate := withdrawalFighter(3, 2, 24, 22, 100)
 			mate.SeeInvisible = tc.mateDetects
 			w := engWorld(t, engRel(t, [3]uint32{2, SelfSlot, 1}), self, hero, mate)
 			if tc.second {
 				secondProfileOf(w)
 			}
-			hideEntity(t, w, 2)
-			if arm, _ := w.withdrawalArm(0); (arm == withdrawFlee) != tc.wantWithdraw {
-				t.Fatalf("arm %d, want withdraw %t", arm, tc.wantWithdraw)
+			if !tc.dead {
+				hideEntity(t, w, 2)
+			}
+			if arm, _ := w.withdrawalArm(0); arm != tc.want {
+				t.Fatalf("arm %d, want %d", arm, tc.want)
 			}
 		})
 	}

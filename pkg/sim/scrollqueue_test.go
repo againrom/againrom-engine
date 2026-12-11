@@ -49,10 +49,10 @@ func teleportStack(w *World) uint32 {
 }
 
 // Two teleport scrolls used in a row both cast, the second after the first.
-// In the first game the second, read during the started first cast, sits in
-// the reader's one scroll pointer: it survives a save, the first cast's
-// release destroys it, and the second cast pays Teleport's mana (AI-1274).
-// The second game keeps the scroll and pays nothing.
+// In both games the second, read during the started first cast, sits in the
+// reader's one scroll pointer: it survives a save, the first cast's release
+// destroys it, and the second cast pays Teleport's mana (AI-1274,
+// R2-ENGINE-3587).
 func TestScrollQueueTwoTeleportsBothCast(t *testing.T) {
 	scrollQueueGames(t, func(t *testing.T, second bool) {
 		w := scrollQueueWorld(t, second, 2)
@@ -62,8 +62,8 @@ func TestScrollQueueTwoTeleportsBothCast(t *testing.T) {
 		if scrollQueuedCount(w) != 1 || len(w.scrollCasts) != 2 || w.scrollCasts[0].Queued {
 			t.Fatalf("second scroll not queued behind the first: %+v", w.scrollCasts)
 		}
-		if !w.scrollCasts[0].Started || w.scrollCasts[1].Held == second {
-			t.Fatalf("second scroll held %v behind a started cast: %+v", !second, w.scrollCasts)
+		if !w.scrollCasts[0].Started || !w.scrollCasts[1].Held {
+			t.Fatalf("second scroll not held behind a started cast: %+v", w.scrollCasts)
 		}
 		if !second {
 			form, err := w.MarshalBinary()
@@ -89,8 +89,38 @@ func TestScrollQueueTwoTeleportsBothCast(t *testing.T) {
 		if !reflect.DeepEqual(seen, []CellPoint{first, next}) || len(w.carried[0]) != 1 || len(w.scrollCasts) != 0 {
 			t.Fatalf("relocations %v, pack %+v, casts %+v", seen, w.carried[0], w.scrollCasts)
 		}
-		if paid := before - least; spent == second || paid != map[bool]int32{false: 7, true: 0}[second] {
+		if paid := before - least; !spent || paid != 7 {
 			t.Fatalf("spent %v, mana paid %d", spent, paid)
+		}
+	})
+}
+
+// Two scrolls read before the first cast starts: the second game casts once,
+// at the second read's cell, the first scroll gone from the pack and no mana
+// paid (R2-ENGINE-3587); the first game casts both, the second after the
+// first.
+func TestScrollReadBeforeTheCastStartsReplacesIt(t *testing.T) {
+	scrollQueueGames(t, func(t *testing.T, second bool) {
+		w := scrollQueueWorld(t, second, 3)
+		first, next := CellPoint{X: 6, Y: 5}, CellPoint{X: 8, Y: 7}
+		Step(w, []Command{UseScrollAt(1, 0, first), UseScrollAt(1, 0, next)})
+		want := map[bool]int{false: 2, true: 1}[second]
+		if len(w.scrollCasts) != want || teleportStack(w) != 1 || w.scrollCasts[0].X != map[bool]int32{false: first.X, true: next.X}[second] {
+			t.Fatalf("records %d want %d, pack %d: %+v", len(w.scrollCasts), want, teleportStack(w), w.scrollCasts)
+		}
+		var seen []CellPoint
+		before, least := w.entities[0].Mana, w.entities[0].Mana
+		for n := 0; n < 400 && len(w.scrollCasts) != 0; n++ {
+			Step(w, nil)
+			least = min(least, w.entities[0].Mana)
+			at := CellPoint{X: w.entities[0].X, Y: w.entities[0].Y}
+			if (at == first || at == next) && (len(seen) == 0 || seen[len(seen)-1] != at) {
+				seen = append(seen, at)
+			}
+		}
+		wantSeen := map[bool][]CellPoint{false: {first, next}, true: {next}}[second]
+		if !reflect.DeepEqual(seen, wantSeen) || teleportStack(w) != 1 || before != least {
+			t.Fatalf("relocations %v want %v, pack %d, mana %d to %d", seen, wantSeen, teleportStack(w), before, least)
 		}
 	})
 }
@@ -125,7 +155,8 @@ func TestScrollQueueWaitsBehindBookWindUp(t *testing.T) {
 	})
 }
 
-// A scroll used during a cast recovery waits for the recovery to end.
+// A scroll used during a cast recovery waits for the recovery to end and
+// pays no mana (R2-ENGINE-3587 for the second game).
 func TestScrollQueueWaitsBehindRecovery(t *testing.T) {
 	scrollQueueGames(t, func(t *testing.T, second bool) {
 		w := scrollQueueWorld(t, second, 1)
@@ -135,15 +166,16 @@ func TestScrollQueueWaitsBehindRecovery(t *testing.T) {
 		if scrollQueuedCount(w) != 1 || w.entities[0].CastWait == 0 {
 			t.Fatalf("scroll did not wait: casts %+v wait %d", w.scrollCasts, w.entities[0].CastWait)
 		}
-		moved := -1
+		moved, before, least := -1, w.entities[0].Mana, w.entities[0].Mana
 		for n := 1; n < 400 && moved < 0; n++ {
 			Step(w, nil)
+			least = min(least, w.entities[0].Mana)
 			if w.entities[0].X == target.X && w.entities[0].Y == target.Y {
 				moved = n
 			}
 		}
-		if moved < 30 || len(w.scrollCasts) != 0 || len(w.carried[0]) != 1 {
-			t.Fatalf("teleport at %d, casts %+v, pack %+v", moved, w.scrollCasts, w.carried[0])
+		if moved < 30 || len(w.scrollCasts) != 0 || len(w.carried[0]) != 1 || least != before {
+			t.Fatalf("teleport at %d, casts %+v, pack %+v, mana %d to %d", moved, w.scrollCasts, w.carried[0], before, least)
 		}
 	})
 }
@@ -182,15 +214,16 @@ func TestScrollQueueThirdReplacesWaitingAndSaves(t *testing.T) {
 		if scrollQueuedCount(w) != 1 || len(w.scrollCasts) != 1 || w.scrollCasts[0].X != b.X || w.scrollCasts[0].Y != b.Y || teleportStack(w) != 2 {
 			t.Fatalf("waiting scroll not replaced: casts %+v pack %+v", w.scrollCasts, w.carried[0])
 		}
-		// Behind a started cast the first game's waiting scroll is held in the
-		// scroll pointer, and a third read loses it (AI-1274); the second game
-		// returns it.
+		// Behind a started cast the waiting scroll is held in the scroll
+		// pointer, and a third read loses it (AI-1274; the second game's two
+		// reads in one wind-up are Unknown in R2-ENGINE-3587 and compose the
+		// same way).
 		h := scrollQueueWorld(t, second, 3)
 		Step(h, []Command{UseScrollAt(1, 0, a)})
 		Step(h, []Command{UseScrollAt(1, 0, b)})
 		Step(h, []Command{UseScrollAt(1, 0, CellPoint{X: 9, Y: 9})})
-		if want := map[bool]uint32{false: 0, true: 1}[second]; len(h.scrollCasts) != 2 || teleportStack(h) != want {
-			t.Fatalf("third read: pack %d, want %d; casts %+v", teleportStack(h), want, h.scrollCasts)
+		if len(h.scrollCasts) != 2 || teleportStack(h) != 0 {
+			t.Fatalf("third read: pack %d, want 0; casts %+v", teleportStack(h), h.scrollCasts)
 		}
 		if second {
 			// The synthetic second-game state has no native form to save.

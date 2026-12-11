@@ -94,6 +94,13 @@ func TestNativeItemHistoryRearmOrdinarySaveAndByteEdits(t *testing.T) {
 	if !ok || got.ActorLoad.Source.Class != 0 || got.NativeBasis != basis {
 		t.Fatal("cold ordinary LOAD lost current native item history", got.NativeBasis)
 	}
+	// The worn element and the modifier slot come back as saved, and the tick
+	// after LOAD applies no worn item again (R2-ENGINE-3588).
+	cold.live.tick()
+	got, _ = cold.live.world.Entity(id)
+	if worn := e.SecondaryDamage; worn == (sim.SecondaryDamage{}) || got.SecondaryDamage != worn || got.NativeBasis != basis {
+		t.Fatal("the tick after LOAD changed the worn element", worn, got.SecondaryDamage, got.NativeBasis)
+	}
 	for _, row := range actions.Bindings {
 		if row.ID == id && !row.Structure && !row.Missing {
 			changed, _ := savedActorRaw(&doc.Objects[row.Object-1], "UD4", 64)
