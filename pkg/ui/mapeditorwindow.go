@@ -1194,6 +1194,7 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 func (e *MapEditor) fitListPopupWidth(id editorPopupID, s *popupSpec) {
 	body := e.bodyFont()
 	s.Width = min(s.Bounds.Dx(), e.popupWide(id, naturalWidth(s, e.font, body, 0)))
+	s.wrapNotes(advanceOf(body))
 }
 
 // addFindingNotes puts the selected finding's text into s's notes as a

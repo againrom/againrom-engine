@@ -217,6 +217,11 @@ func TestReleaseSlowAtPower255KeepsTheSpeedFloor(t *testing.T) {
 		return out
 	}
 	transit := func(w *sim.World) uint16 {
+		// A struck unit answers its attacker and may be mid-step at the speed
+		// it had; the step it takes next is the one the floor rates.
+		for i := 0; i < 600 && entity(w, 2).Transit != 0; i++ {
+			sim.Step(w, nil)
+		}
 		sim.Step(w, []sim.Command{sim.MoveTo(2, sim.CellPoint{X: 6, Y: 50})})
 		return entity(w, 2).TransitTotal
 	}

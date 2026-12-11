@@ -55,6 +55,7 @@ modder or developer can notice gets no entry.
 - [BASE] Mod water now draws as water in the game and the editor instead of dirt, and the editor's mod check refuses the same mods the game refuses at launch.
 - [BASE] A companion a mod map places under a computer owner fights as that owner's unit, from his record once met; killed in a won mission he is dead and no town grants him again; the map checks note such a placement.
 - [BASE] the editor's X pages title.txt and briefing.txt of a mod mission map are the mission row's title and briefing, shown in the mod window and the Task window; the text window names its page.
+- [BASE] The editor's Groups and selection windows keep a long note inside the window, and panning the campaign graph redraws only the canvas.
 
 ### For developers
 

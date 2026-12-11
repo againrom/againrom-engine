@@ -171,9 +171,12 @@ func Grow(was Settled, calls []text.DrawCall, region image.Rectangle) (image.Rec
 			}
 		}
 	}
+	// A call with no extent paints nothing and no position places it, so it
+	// is never matched by order: a view redrawn alone may clip a different
+	// number of them.
 	outside := func(c text.DrawCall) bool {
 		e := Extent(c)
-		return e.Empty() || !e.Overlaps(region)
+		return !e.Empty() && !e.Overlaps(region)
 	}
 	i, j := 0, 0
 	for {
@@ -198,7 +201,7 @@ func Grow(was Settled, calls []text.DrawCall, region image.Rectangle) (image.Rec
 func Resettle(was Settled, calls []text.DrawCall, hashes []uint64, frame *image.RGBA, region image.Rectangle) (Settled, []text.DrawCall) {
 	inside := func(c text.DrawCall) bool {
 		e := Extent(c)
-		return !e.Empty() && e.Overlaps(region)
+		return e.Empty() || e.Overlaps(region)
 	}
 	var sub []text.DrawCall
 	for _, c := range calls {
