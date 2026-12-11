@@ -844,7 +844,7 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 		"invWeaponEverEquipped": true, "invLayers": true, "invFigureLayers": true,
 		"stopped": true, "unpaced": true, "mission": true, "shop": true, "projectiles": true,
 		"derives": true, "derivedSkills": true, "skillBonus": true, "derivedPotions": true,
-		"collectOrdered": true,
+		"collectOffered": true,
 	}
 	cosmetic := map[string]bool{"prev": true, "crossing": true, "deathSlide": true, "stamped": true, "walk": true, "relocated": true, "died": true, "hurt": true, "blows": true, "strikes": true, "scene": true,
 		"pendingDamage": true, "soundEntities": true, "heard": true,

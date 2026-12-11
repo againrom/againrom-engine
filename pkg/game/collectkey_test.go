@@ -188,7 +188,10 @@ func TestSecondGameCollectKeyOrdersOneHeroWhoCollectsUntilTheSearchFails(t *test
 	}
 }
 
-func TestSecondGameCollectKeyOrdersTheFirstMemberWhoseSearchFindsASack(t *testing.T) {
+// The key's message names one member, the first the member test admits; that
+// member's search alone decides, and a later member is never offered
+// (R2-ENGINE-3605).
+func TestSecondGameCollectKeyOffersOnlyTheFirstAdmittedMember(t *testing.T) {
 	f, _, hero, other, cells := collectRowMission(t)
 	w := f.live.world
 	// An id the World does not hold is a member the admission refuses.
@@ -198,7 +201,8 @@ func TestSecondGameCollectKeyOrdersTheFirstMemberWhoseSearchFindsASack(t *testin
 	}
 	f.live.pending = f.live.pending[:0]
 	// The hero stands on the third sack, the only one left, out of the
-	// other's reach: the other, first in the press, is passed over.
+	// other's reach: the other, first in the press, finds nothing and the
+	// hero is not offered.
 	keep, ro := cells[2], int32(other.ScanRange)
 	if d := keep.X - other.X; d <= ro && -d <= ro && keep.Y-other.Y <= ro && other.Y-keep.Y <= ro {
 		t.Fatalf("fixture: sack %+v is in the other hero %+v's reach", keep, other)
@@ -212,7 +216,12 @@ func TestSecondGameCollectKeyOrdersTheFirstMemberWhoseSearchFindsASack(t *testin
 	if e, _ := w.Entity(other.ID); e.X != other.X || e.Y != other.Y {
 		t.Fatalf("fixture: the other hero moved to (%d,%d)", e.X, e.Y)
 	}
+	before := w.Hash()
 	pressCollect(f.live, other, hero)
+	if q := f.live.pending; len(q) != 0 || w.Hash() != before {
+		t.Fatalf("P with the first member's search empty queued %+v, want nothing", q)
+	}
+	pressCollect(f.live, hero, other)
 	if q := f.live.pending; len(q) != 1 || q[0].Entity != hero.ID || q[0].X != keep.X || q[0].Y != keep.Y {
 		t.Fatalf("P queued %+v, want the hero %d's pickup at %+v", q, hero.ID, keep)
 	}
@@ -221,8 +230,8 @@ func TestSecondGameCollectKeyOrdersTheFirstMemberWhoseSearchFindsASack(t *testin
 	if err := w.TakeSack(other.ID, keep.X, keep.Y); err != nil {
 		t.Fatal(err)
 	}
-	before := w.Hash()
-	pressCollect(f.live, other, hero)
+	before = w.Hash()
+	pressCollect(f.live, hero, other)
 	if q := f.live.pending; len(q) != 0 || w.Hash() != before {
 		t.Fatalf("P with no sack in reach queued %+v", q)
 	}

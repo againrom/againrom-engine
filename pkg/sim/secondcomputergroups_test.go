@@ -89,8 +89,9 @@ func TestSecondMissionStartGuardBelowTheFloorTakesTwenty(t *testing.T) {
 // A second-game Summon's new Group takes the guard setter with no range
 // argument: programme 1, the member's geometry and +0x2d = +0x38 = the
 // widest sum raised to MinimalGuardRange, +0x39 zero; the member holds order
-// 0xb (R2-ENGINE-788). The first game's cheat summon, the same builder,
-// keeps its order-none Group.
+// 0xb (R2-ENGINE-788). The commanded cell +0x0a stays the record
+// constructor's 0 (R2-ENGINE-3611). The first game's cheat summon, the same
+// builder, keeps its order-none Group and the creature's cell.
 func TestSecondSummonGroupTakesTheGuardSetter(t *testing.T) {
 	w := summonWorld(t, 0x25, 0)
 	if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50, blowDirect) {
@@ -107,6 +108,9 @@ func TestSecondSummonGroupTakesTheGuardSetter(t *testing.T) {
 		t.Fatalf("summoned Group programme %d sum %d radius %d base %d +0x39 %d, want %d, %d, %d, %d and 0",
 			g.AI[0x20], g.AI[0x2c], g.AI[0x2d], g.AI[0x38], g.AI[0x39], orderGuard, sum, want, want)
 	}
+	if g.AI[0x0a] != 0 || g.AI[0x0b] != 0 || g.AI[0x45] != 1 {
+		t.Fatalf("summoned Group commanded cell %#x %#x gate %d, want 0, 0 and 1", g.AI[0x0a], g.AI[0x0b], g.AI[0x45])
+	}
 	if o := w.savedOrder(2); w.entities[i].ActorState != actorStateGuard || o == nil || o.State != uint32(actorStateGuard) {
 		t.Fatalf("summoned creature state %#x order %v, want 0xb", w.entities[i].ActorState, o)
 	}
@@ -119,5 +123,7 @@ func TestSecondSummonGroupTakesTheGuardSetter(t *testing.T) {
 	}
 	if g := c.savedGroupFor(id); g == nil || g.AI[0x20] != orderNone || g.AI[0x2d] != 0 {
 		t.Fatalf("first game: the cheat summon's Group %v, want programme 0 and radius 0", g)
+	} else if e, _ := c.Entity(id); g.AI[0x0a] != uint8(e.X) || g.AI[0x0b] != uint8(e.Y) {
+		t.Fatalf("first game: the cheat summon's commanded cell %d,%d, want its cell %d,%d", g.AI[0x0a], g.AI[0x0b], e.X, e.Y)
 	}
 }

@@ -26,6 +26,7 @@ modder or developer can notice gets no entry.
 - [ROM1] [ROM2] A spell kill trains the spell's own school and a mage's blow the weapon's element; in the second game a Fire Ball makes both owners hostile at once and a purse below zero cannot drop gold; the backpack shows a negative purse with its minus; in the first game a second scroll read during a cast burns and costs mana, and on a multiplayer map a cleared computer group comes back around its centre; computer creatures without the mage class no longer cast from a book.
 - [ROM2] the pick-up key no longer picks a sack on a cell a ground unit stands on; the map editor's new-map list offers the second game's five sizes.
 - [ROM2] A scroll read before the first scroll's cast starts takes its place (the first scroll is lost); one read during a scroll cast casts after it and costs mana; a computer mage that yields draws again before it attacks; a hurt unit with only dead enemies near no longer flees or teleports.
+- [ROM1] A hostile spell that takes no health, such as Curse or Slow, now provokes its victim and turns both sides hostile; a defensive spell does not. [ROM2] P sends only the first selected hero to collect; if he finds no sack, nobody goes.
 
 ### For map makers and modders
 

@@ -44,7 +44,9 @@ func blowKind(a Entity) int8 {
 
 // pointAttribution is the non-Defensive PointEffect tail. Drain Life builds no
 // point envelope and bypasses it. Definition loss clears prior credit; an
-// ownerless but still defined caster retains it.
+// ownerless but still defined caster retains it. Where the profile says so the
+// tail then runs the blow hook with the caster, whether or not the child did
+// damage (MAGIC-643).
 func (w *World) pointAttribution(ci, ti int, rule SpellRule) {
 	defensive := rule.Defensive
 	if rule.bookInstance {
@@ -69,6 +71,9 @@ func (w *World) pointAttribution(ci, ti int, rule SpellRule) {
 	target.KillCreditSource = source.ID
 	target.HasKillCredit = true
 	w.tailSpell(target, rule)
+	if w.game.pointTailHook {
+		w.flipOnBlow(ci, ti, blowDirect)
+	}
 }
 
 // areaAttribution is the distinct AreaEffect tail. Wall of Earth and Light do

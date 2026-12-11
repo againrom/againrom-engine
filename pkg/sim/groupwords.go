@@ -102,8 +102,10 @@ var (
 	// the programme byte is the value the write carries (R2-ENGINE-1893).
 	rowScriptGuard = groupOrder{words: rowStanceGuard.words, centroid: fineSubCells, radius: radiusSpread, notice: noticeFromRadius}
 	// rowGuardSetter is that setter at its own programme byte 1, with no
-	// +0x00 store: the second game's Summon Group (R2-ENGINE-788).
-	rowGuardSetter = groupOrder{words: wordOrder | wordGeometry | wordRadius | wordNotice,
+	// +0x00 store: the second game's Summon Group (R2-ENGINE-788). Its
+	// commanded cell is written 0, the record constructor's fill, which the
+	// setter leaves (R2-ENGINE-3611).
+	rowGuardSetter = groupOrder{words: wordOrder | wordGeometry | wordRadius | wordNotice | wordCommanded,
 		centroid: fineSubCells, radius: radiusSpread, notice: noticeFromRadius}
 	// rowNativeRecord carries a native group record into a constructed
 	// Group: its order, base, roam counter and commanded cell.

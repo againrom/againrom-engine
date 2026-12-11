@@ -100,6 +100,12 @@ func (w *World) OrderSackCollect(taker EntityID) (order Command, ok bool) {
 	return order, false
 }
 
+// SackCollector reports whether taker passes the collect key's member test.
+func (w *World) SackCollector(taker EntityID) bool {
+	_, ok := w.collectTaker(taker)
+	return ok
+}
+
 // collectTaker is the collect key's member test: a living hero of the local
 // player on the map, in a game whose pickup key collects.
 func (w *World) collectTaker(taker EntityID) (Entity, bool) {

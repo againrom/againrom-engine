@@ -217,10 +217,10 @@ type mapWorld struct {
 	// world resumed from its bytes needs nothing of it.
 	groupTag uint32
 
-	// collectOrdered is whether the collect key press being dispatched has
-	// ordered a member (grab). The press's calls are one synchronous walk, so
-	// nothing saved or hashed reads it.
-	collectOrdered bool
+	// collectOffered is whether the collect key press being dispatched has
+	// offered its one member (grab). The press's calls are one synchronous
+	// walk, so nothing saved or hashed reads it.
+	collectOffered bool
 
 	// tiers is which TIER each entity's art is drawn in, keyed by entity id. It
 	// lives here for the sixth time for the reason every memory above it does
@@ -3828,17 +3828,18 @@ func (mw *mapWorld) grab(entity uint32, col, row int, action ui.GrabAction) {
 		}
 		mw.pickUpUnderfoot(sim.EntityID(mw.invSubject.ID))
 	case ui.GrabCollect:
-		// One press orders the first member, in the selection's order, whose
-		// search finds a sack; col is the member's place in the press
-		// (DIV-4882).
+		// One press offers only the first member, in the selection's order,
+		// that the collect key admits; that member's search alone decides
+		// whether anyone collects. col is the member's place in the press
+		// (R2-ENGINE-3605, DIV-4882).
 		if col == 0 {
-			mw.collectOrdered = false
+			mw.collectOffered = false
 		}
-		if mw.collectOrdered {
+		if mw.collectOffered || !mw.world.SackCollector(sim.EntityID(entity)) {
 			return
 		}
+		mw.collectOffered = true
 		if order, ok := mw.world.OrderSackCollect(sim.EntityID(entity)); ok {
-			mw.collectOrdered = true
 			mw.queueGroup(func(tag uint32) sim.Command {
 				order.Group = tag
 				return order
