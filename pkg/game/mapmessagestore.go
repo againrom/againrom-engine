@@ -177,13 +177,39 @@ func eventSection(text, key string) (string, bool) {
 	return s, s != ""
 }
 
+// missionTextPage reports that page name of w is the title or briefing of
+// the mission row the workspace's map is, and the row field key that holds
+// it. The text of such a page is the row's text keys in the strings files,
+// not a page file. A map no row names, a disabled row and a map whose pages
+// are sections of an install text file have no such page.
+func (w *editorWorkspaceState) missionTextPage(name string) (string, bool) {
+	d := w.Project
+	if w.Sections != "" || d == nil || d.Selected < 0 || d.Selected >= len(d.Missions) || d.Missions[d.Selected].Off {
+		return "", false
+	}
+	switch name {
+	case titlePage:
+		return missionTitleKey, true
+	case briefingPage:
+		return missionBriefKey, true
+	}
+	return "", false
+}
+
 // heldPageNames are the pages of w in order: the sections of its text file, else
 // its page files by name.
 func heldPageNames(w *editorWorkspaceState) []string {
 	if w.Sections != "" {
 		return eventSectionKeys(string(w.Pages[w.Sections]))
 	}
-	return slices.Sorted(maps.Keys(w.Pages))
+	names := slices.Collect(maps.Keys(w.Pages))
+	for _, name := range []string{titlePage, briefingPage} {
+		if _, ok := w.missionTextPage(name); ok && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }
 
 // pageText is page name of w as the pages window shows it, UTF-8, and
@@ -191,6 +217,11 @@ func heldPageNames(w *editorWorkspaceState) []string {
 func (x *MapInspector) pageText(w *editorWorkspaceState, name string) (string, bool) {
 	if w.Sections != "" {
 		return eventSection(string(w.Pages[w.Sections]), name)
+	}
+	if field, ok := w.missionTextPage(name); ok {
+		if text, held := x.missionPageText(w, field); held {
+			return text, true
+		}
 	}
 	b, ok := w.Pages[name]
 	return installText(nil, editorPageSource.holding(b), x.pageCode()).text(), ok
@@ -218,7 +249,11 @@ func (s *mapInspectionEdits) pageFields() []ui.InspectionField {
 		page.Choices = append(page.Choices, x.textChoice(int64(i+1), name+": "+readers(name)))
 	}
 	body, _ := x.pageText(s.workspace, s.page)
-	return []ui.InspectionField{page, workspaceText("body", x.word("editor.pages.body"), body)}
+	label := x.word("editor.pages.body")
+	if s.page != "" {
+		label = fmt.Sprintf(x.word("editor.pages.bodyof"), s.page)
+	}
+	return []ui.InspectionField{page, workspaceText("body", label, body)}
 }
 
 // pageReaders words who reads a page: the actions whose shown text names
@@ -264,6 +299,9 @@ func (s *mapInspectionEdits) setPageField(key, value string) (*ui.InspectionDocu
 		return nil, nil
 	case "body":
 		return s.changeWorkspace(func(w *editorWorkspaceState) error {
+			if field, ok := w.missionTextPage(s.page); ok {
+				return s.putMissionPage(w, field, value)
+			}
 			return s.withPage(w, s.page, value)
 		})
 	}

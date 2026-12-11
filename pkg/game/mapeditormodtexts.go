@@ -17,6 +17,35 @@ const (
 	missionBriefKey = "missionbriefing"
 )
 
+// missionPageText is the text the mission row of w cites for the field key,
+// in the language the game reads: its own string, else the English one.
+func (x *MapInspector) missionPageText(w *editorWorkspaceState, field string) (string, bool) {
+	r := w.Project.Missions[w.Project.Selected]
+	cited := r.TitleKey
+	if field == missionBriefKey {
+		cited = r.BriefKey
+	}
+	if cited == "" {
+		return "", false
+	}
+	look, err := w.Project.textLookup(x.pageLanguage())
+	if err != nil {
+		return "", false
+	}
+	text, ok := look(cited)
+	return text, ok && text != ""
+}
+
+// putMissionPage sets the title or briefing page of w: the text goes into
+// the mission row's text keys, the one store the mod window and the game
+// read. The text is held to the rules of a page.
+func (s *mapInspectionEdits) putMissionPage(w *editorWorkspaceState, field, text string) error {
+	if err := s.inspector.checkPageText(text, false); err != nil {
+		return err
+	}
+	return s.editMissionText(w, field+"."+s.inspector.editorTextLanguage(), text)
+}
+
 // textLanguages is the codes of the languages a mod's strings files hold,
 // English first.
 func textLanguages() []string {

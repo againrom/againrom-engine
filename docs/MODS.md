@@ -1219,7 +1219,7 @@ add a mission; see Campaign flow below.
 | `number` | required; the mission number the mission runs as, 1..65535; a `guest` row may not use a campaign number or one of the install's `scenario` container; a `replace` row must (see Replacing a campaign mission) |
 | `map` | the map file inside the mod folder (at most 1 MiB); optional for a campaign row of an installed mission |
 | `texts` | optional; a folder inside the mod whose `*.txt` files (at most 64) serve as the mission's `main/text/battle/m<number>/` files: `eventNN.txt`, `tipsNN.txt`, `briefmap.txt`, the world map's mission text, and `units.txt`, the names of the map's placed units. Write them in UTF-8; the game encodes each into the running install's bytes, so one folder reads right on the English and the Russian base. Typographic quotes, dashes, the ellipsis and the no-break space are written as their plain forms (`"`, `'`, `-`, `...`, a space); any other character the install has no byte for is dropped, and the map check names it when the editor saves into the mod. A file that is not valid UTF-8 is served byte for byte, as mods written before UTF-8 were. A short install-encoded Russian file whose high bytes happen to form valid UTF-8 (CP866 `e2 a0 ac`) is read as UTF-8; whole sentences are not |
-| `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`, written into the mission's `title.txt` and `briefing.txt` |
+| `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`: the one store of the mission's title and of the briefing the in-game Task window shows, served as the mission's `title.txt` and `briefing.txt`. The mod window's Name and Briefing fields and the editor's X pages `title.txt` and `briefing.txt` of this mission's map read and write these keys, so an edit in one shows in the other and no page file is written for them. A `title.txt` or `briefing.txt` in the row's `texts` folder is kept for mods written before the keys: it is read, in the game and in X, only while the row has no key or the key has no text in the game's language or in English; a row's key text always wins over it |
 | `after` | guest rows only, required; the mission whose win starts this mission: a campaign mission whose successor is a town, or a guest mission of the active mods |
 | `party` | who plays the row: `"main"`, `"hero"`, one character key (`"npc22"`), a list of keys (`["npc22", "sellsword"]`) or an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...], wear = ["..."], pack = ["..."] }` tables, 1 to 8 members (see Guest parties and Row gear). Without `party` or `guest` the main party plays the row. Every character plays from the registry of met characters (see The registry of met characters) |
 | `guest` | an older form of `party = "npc<N>"` that still loads: a companion of the campaign (a town `AddHero` or a map handover) who plays the row; not with `party` |
@@ -3456,7 +3456,13 @@ body. Tab still switches the fields. Supported pages are `title.txt`, `briefing.
 `units.txt`, `eventNN.txt` and `tipsNN.txt`; numbers use at least two digits and can exceed
 99. Shift+Enter inserts a new line, Ctrl+A selects the field and Enter applies
 it. Pages use UTF-8; an unrepresentable character or an oversized page is
-refused with the entered text retained. Map, page and route changes share
+refused with the entered text retained. The text window's title names the page
+it edits. For a map that is a mission of the open mod, `title.txt` and
+`briefing.txt` are the mission row's `title` and `briefing` text keys, in the
+editor's own language: X shows that text, and an edit writes it into the mod's
+`strings.toml` and cites it from the row, as the mod window's Name and Briefing
+fields do; both show a change made in the other at once. A map outside any mod
+keeps `title.txt` and `briefing.txt` as page files. Map, page and route changes share
 Undo/Redo. Saving only an ALM refuses unsaved page or route changes.
 
 W opens the mod window. With no mod open it shows the start screen: New mod

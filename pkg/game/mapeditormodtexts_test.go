@@ -295,3 +295,66 @@ func TestMissionTextEditWritesOnlyItsOwnLanguage(t *testing.T) {
 		t.Fatalf("clearing English left an empty entry: %q", en)
 	}
 }
+
+// The X title and briefing pages of a mission map are the mission row's
+// title and briefing keys: an edit on either side shows on the other, the
+// save writes no page file for them, and a legacy page file without a key
+// still shows.
+func TestMissionMapTitleAndBriefingPagesAreTheRowsTexts(t *testing.T) {
+	s, dir := terrainPage(t)
+	own := s.inspector.editorTextLanguage()
+	body := func(page string) ui.InspectionField {
+		t.Helper()
+		if _, err := s.SetWorkspaceField("pages", "page", page); err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range s.WorkspaceFields("pages") {
+			if f.Key == "body" {
+				return f
+			}
+		}
+		t.Fatal("no page body field")
+		return ui.InspectionField{}
+	}
+	if f := body("briefing.txt"); !strings.Contains(f.Label, "briefing.txt") {
+		t.Fatalf("the text window does not name its page: %q", f.Label)
+	}
+	s.workspace.Pages[briefingPage] = []byte("Old page\r\n")
+	if f := body("briefing.txt"); f.TextValue != "Old page\r\n" {
+		t.Fatalf("a page file under a row without a key shows %q", f.TextValue)
+	}
+	if _, err := s.SetWorkspaceField("pages", "body", "Hold the bridge."); err != nil {
+		t.Fatal(err)
+	}
+	if r := selectedRow(s); r.BriefKey == "" || r.Brief != "Hold the bridge." {
+		t.Fatalf("the page edit left the row %q %q", r.BriefKey, r.Brief)
+	}
+	if f, _ := packageField(s, missionBriefKey+"."+own); f.TextValue != "Hold the bridge." {
+		t.Fatalf("the mod window shows %q", f.TextValue)
+	}
+	if _, err := s.SetWorkspaceField("package", missionBriefKey+"."+own, "Hold the ford."); err != nil {
+		t.Fatal(err)
+	}
+	if f := body("briefing.txt"); f.TextValue != "Hold the ford." {
+		t.Fatalf("the page shows %q after the mod window edit", f.TextValue)
+	}
+	body("title.txt")
+	if _, err := s.SetWorkspaceField("pages", "body", "The Ford"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	for name := range tree(t, dir) {
+		if strings.HasSuffix(name, "/"+titlePage) || strings.HasSuffix(name, "/"+briefingPage) {
+			t.Fatalf("the save wrote the page file %s", name)
+		}
+	}
+	d, _, err := mod.DescribeMissions(dir, "authored-map", own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(d.Missions, func(m mod.Mission) bool { return m.Title == "The Ford" }); i < 0 || d.Missions[i].Brief != "Hold the ford." {
+		t.Fatalf("the saved rows read %+v", d.Missions)
+	}
+}

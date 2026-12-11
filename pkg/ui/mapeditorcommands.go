@@ -780,6 +780,10 @@ func (e *MapEditor) commandSetMapField(f mapField) (editorChange, error) {
 	if err != nil && !(next != nil && errors.As(err, &ask)) {
 		return editorChange{}, err
 	}
+	if err == nil && f.Scope == "pages" {
+		// A page edit can change the texts the mod window's fields show.
+		e.refreshModFields()
+	}
 	if next != nil && e.doc != nil && next.Edits != e.doc.Edits {
 		if checkErr := checkOpened(next); checkErr != nil {
 			return editorChange{}, checkErr

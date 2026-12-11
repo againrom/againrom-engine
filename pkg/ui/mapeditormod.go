@@ -194,6 +194,19 @@ func (e *MapEditor) modAction(key, value string) error {
 // shows W again with its focus kept: the field route of W's fields, buttons
 // and rows, and of set_mod_field. A confirmation the host asks stands as W's
 // question. A leave of unsaved changes asks the leave question.
+// refreshModFields reads the open mod window's fields again, keeping its
+// focus and detail; a closed window has nothing to read.
+func (e *MapEditor) refreshModFields() {
+	if !e.modWindow {
+		return
+	}
+	focus, detail := e.obj.focus, e.obj.detail
+	e.dropObject()
+	e.loadObject()
+	e.obj.detail = detail
+	e.obj.focus = min(focus, len(e.obj.fields)+e.modButtonCount()-1)
+}
+
 func (e *MapEditor) modSetField(scope, key, value string) error {
 	if mission := e.modConfirmMission; mission != "" && e.modConfirm == key && value == "confirmed" {
 		// The answer to a mission tool's question acts on that mission's row.

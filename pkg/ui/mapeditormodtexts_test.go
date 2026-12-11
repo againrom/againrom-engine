@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -79,5 +80,14 @@ func TestModInlinePairedTextsEditBothLanguages(t *testing.T) {
 	got := strings.Join(calls.lines, "\n")
 	if !strings.Contains(got, `Workspace package missiontitle.en "Bridge"`) || !strings.Contains(got, `Workspace package missiontitle.ru "Most"`) {
 		t.Fatalf("paired edits did not reach both languages:\n%s", got)
+	}
+	// A page edit that changes the texts shows in the open window's fields.
+	host.fields = slices.Clone(host.fields)
+	host.fields[2].TextValue = "Hold the ford"
+	if _, err := e.commandSetMapField(mapField{Scope: "pages", Key: "body", Value: "Hold the ford"}); err != nil {
+		t.Fatal(err)
+	}
+	if i := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == "missionbriefing.en" }); i < 0 || e.obj.fields[i].TextValue != "Hold the ford" {
+		t.Fatalf("the mod window kept its old texts: %+v", e.obj.fields)
 	}
 }

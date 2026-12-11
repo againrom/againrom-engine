@@ -345,7 +345,7 @@ func TestMapEditorWorkspaceRefusesBeforeChangingFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := e.Document().Edits.(*mapInspectionEdits)
-	workspacePage(t, e, "title.txt", "Changed")
+	workspacePage(t, e, "briefmap.txt", "Changed")
 	before := tree(t, folder)
 	if _, err := s.SetWorkspaceField("package", "folder", folder); err == nil {
 		t.Fatal("opening a dirty package did not ask")
@@ -359,7 +359,7 @@ func TestMapEditorWorkspaceRefusesBeforeChangingFiles(t *testing.T) {
 		t.Fatal("opening a package did not reach Save/Discard/Cancel", err)
 	}
 	_ = e.Key("escape")
-	if !reflect.DeepEqual(before, tree(t, folder)) || string(s.workspace.Pages["title.txt"]) != "Changed" {
+	if !reflect.DeepEqual(before, tree(t, folder)) || string(s.workspace.Pages["briefmap.txt"]) != "Changed" {
 		t.Fatal("refused reopen lost a draft")
 	}
 	writeTestPlayInput(t, filepath.Join(folder, filepath.FromSlash(s.place().Pages("")), "event99.txt"), bytes.Repeat([]byte{'A'}, mod.MaxFileBytes+1))
@@ -411,14 +411,14 @@ func TestMapEditorWorkspaceImportsManualModAsAnOwnedCopy(t *testing.T) {
 		t.Fatal("source choice retained first mission pages")
 	}
 	_ = e.Key("escape")
-	workspacePage(t, e, "title.txt", "Копия\nИзменена")
+	workspacePage(t, e, "briefmap.txt", "Копия\nИзменена")
 	if err := workspaceField(e, "package", 9, "1"); err != nil {
 		t.Fatal(err)
 	}
 	if err := workspaceField(e, "package", 9, "2"); err != nil {
 		t.Fatal(err)
 	}
-	if string(e.Document().Edits.(*mapInspectionEdits).workspace.Pages["title.txt"]) != "Копия\nИзменена" {
+	if string(e.Document().Edits.(*mapInspectionEdits).workspace.Pages["briefmap.txt"]) != "Копия\nИзменена" {
 		t.Fatal("mission switch lost unsaved page")
 	}
 	_ = e.Key("escape")
@@ -452,7 +452,7 @@ func TestMapEditorWorkspaceImportsManualModAsAnOwnedCopy(t *testing.T) {
 	if !ok {
 		t.Fatal("saved project lost selected mission")
 	}
-	if m.Kind != mod.MissionGuest || m.Number != 21 || string(m.TextFiles["title.txt"]) != "Копия\nИзменена" || string(m.TextFiles["event02.txt"]) != "Second mission only" || m.TextFiles["event01.txt"] != nil || !bytes.Equal(m.MapBytes, second) {
+	if m.Kind != mod.MissionGuest || m.Number != 21 || string(m.TextFiles["briefmap.txt"]) != "Копия\nИзменена" || string(m.TextFiles["event02.txt"]) != "Second mission only" || m.TextFiles["event01.txt"] != nil || !bytes.Equal(m.MapBytes, second) {
 		t.Fatal("in-place save lost the mission or text draft")
 	}
 	_ = before
