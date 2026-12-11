@@ -17,6 +17,8 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+## 0.170.0
+
 ### For players
 
 - [BASE] A save kept only as .savx opens LOAD on the main menu, and save numbers no longer repeat between .sav and .savx.
