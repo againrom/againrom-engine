@@ -30,6 +30,10 @@ const (
 	joinsFromChoices       = 1
 )
 
+// newSecondCharacterA2D is a new file's A +0x2d: the client object's +0x28,
+// which its slot +0x54 sets to 1 (R2-ENGINE-3730).
+const newSecondCharacterA2D = 1
+
 // newFirstCharacterFlags is a new first-game file's flags: bit 0 the short
 // form, bit 2 Play (HERO-241).
 const newFirstCharacterFlags = 5
@@ -51,6 +55,22 @@ func (f *FrontEnd) generatedItems(res ui.ChargenResult) *storedItems {
 		return &storedItems{}
 	}
 	return partyItems(party[0], f.Table)
+}
+
+// generatedSkillXP is the generator's hero's skill experience, skill 1
+// first: each skill's experience at the level the generator trains it to,
+// which a new second-game file's E holds (R2-ENGINE-3730, Medium for the
+// values).
+func (f *FrontEnd) generatedSkillXP(res ui.ChargenResult) [5]uint32 {
+	var xp [5]uint32
+	party := f.generatorParty(res)
+	if len(party) == 0 {
+		return xp
+	}
+	for i := range xp {
+		xp[i] = uint32(data.SkillXPFor(party[0].Hero.Skill[data.SkillBlade+int32(i)]))
+	}
+	return xp
 }
 
 // recordEffects is an item's effects as a record holds them.

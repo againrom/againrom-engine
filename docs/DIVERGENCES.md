@@ -128,11 +128,13 @@ copying those counts.
 | `docs/divergences/client-input-and-keys.md` |
 | `docs/divergences/client-minimap.md` |
 | `docs/divergences/client-mission-screen.md` |
+| `docs/divergences/client-mission-screen-enemy-cards.md` |
 | `docs/divergences/client-presentation-other.md` |
 | `docs/divergences/client-presentation-sound.md` |
 | `docs/divergences/client-room-presentation.md` |
 | `docs/divergences/combat-and-ai.md` |
 | `docs/divergences/combat-and-ai-attack-and-hold-orders.md` |
+| `docs/divergences/combat-and-ai-hold-position.md` |
 | `docs/divergences/combat-and-ai-corpse-teardown.md` |
 | `docs/divergences/combat-and-ai-darkness.md` |
 | `docs/divergences/combat-and-ai-registry-passes.md` |
@@ -172,9 +174,11 @@ copying those counts.
 | `docs/divergences/persistence-original-saves-format.md` |
 | `docs/divergences/rendering.md` |
 | `docs/divergences/rom2.md` |
+| `docs/divergences/rom2-chat-commands.md` |
 | `docs/divergences/rom2-campaign.md` |
 | `docs/divergences/rom2-combat.md` |
 | `docs/divergences/rom2-magic.md` |
+| `docs/divergences/rom2-magic-blizzard.md` |
 | `docs/divergences/rom2-magic-light-and-darkness.md` |
 | `docs/divergences/rom2-magic-spell-power.md` |
 | `docs/divergences/rom2-magic-staged-and-poison.md` |
@@ -186,6 +190,7 @@ copying those counts.
 | `docs/divergences/rom2-music.md` |
 | `docs/divergences/rom2-names.md` |
 | `docs/divergences/rom2-orders.md` |
+| `docs/divergences/rom2-orders-l-order.md` |
 | `docs/divergences/rom2-orders-collect.md` |
 | `docs/divergences/rom2-orders-movement.md` |
 | `docs/divergences/rom2-orders-restoration.md` |

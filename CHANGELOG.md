@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [ROM2] A new multiplayer character's file now holds its starting skill experience; an invisible unit stays hidden when it attacks an ownerless creature or building, and while it walks up to a building.
+
 ## 0.170.0
 
 ### For players

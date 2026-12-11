@@ -49,8 +49,9 @@ func fileEnter(t *testing.T, c sessionCase, record []byte) *FrontEnd {
 }
 
 // A second-game female fighter with skill slot 3 is written at Accept as
-// the original writes a new character: A +0x2c 0x80, +0x2e the slot, +0x2f
-// 5, E money 1000 and D the generator's hero's twelve worn records; read
+// the original writes a new character: A +0x2c 0x80, +0x2d 1, +0x2e the
+// slot, +0x2f 5, E money 1000, E skill experience 5727 at the slot and 1593
+// at skill 5, and D the generator's hero's twelve worn records; read
 // back and entered, the hero is that fighter with that skill and weapon.
 func TestNewSecondCharacterKeepsItsChoicesAtEntry(t *testing.T) {
 	c := sessionEndCases()[1]
@@ -84,8 +85,8 @@ func TestNewSecondCharacterKeepsItsChoicesAtEntry(t *testing.T) {
 			t.Fatalf("D record %d word %04x, want the generator's %04x", i, r.Word, want[i].Code)
 		}
 	}
-	if file.A.Unit != 0x80 || file.A.Rest[1] != 3 || file.A.Rest[2] != 5 || file.E.Money != 1000 || file.Bag != nil || held != len(slices.DeleteFunc(slices.Clone(want[:]), func(i sim.ItemInstance) bool { return i.Code == 0 })) {
-		t.Fatalf("A %+v, money %d, F %v, %d worn records %x", file.A, file.E.Money, file.Bag != nil, held, file.Worn)
+	if file.A.Unit != 0x80 || file.A.Rest[0] != 1 || file.A.Rest[1] != 3 || file.A.Rest[2] != 5 || file.E.Money != 1000 || file.E.SkillXP != [5]uint32{0, 0, 5727, 0, 1593} || file.Bag != nil || held != len(slices.DeleteFunc(slices.Clone(want[:]), func(i sim.ItemInstance) bool { return i.Code == 0 })) {
+		t.Fatalf("A %+v, money %d, skill experience %v, F %v, %d worn records %x", file.A, file.E.Money, file.E.SkillXP, file.Bag != nil, held, file.Worn)
 	}
 	stored, err := secondStoredCharacter(f, b)
 	if err != nil || !slices.Equal(stored.result.Choices, res.Choices) || stored.items != nil {

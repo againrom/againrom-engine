@@ -662,10 +662,12 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 	var position Entity
 	var closed bool
 	var flight int64
+	var victimOwner uint32
 	valid := false
 	if structure {
 		if s, ok := w.attackStructure(*e); ok {
 			position, closed, valid = structurePosition(s), InStructureReach(*e, s), true
+			victimOwner = s.Owner
 			flight = rangedExtraDistance(structureStrikeDistance(*e, s))
 			if w.game.blow.ownerlessNoFlight && s.Owner == 0 {
 				flight = 0
@@ -676,6 +678,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		// A loaded order on a vetoed victim ends here.
 		if ti >= 0 && (w.entities[ti].OrdinaryTargetable() || w.windUpLandsOnBody(*e)) && !w.entities[ti].OffMap && !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti) {
 			position, closed, valid = w.entities[ti], w.closedOn(i, ti), true
+			victimOwner = position.Owner
 			flight = rangedExtra(*e, position)
 			if w.game.blow.ownerlessNoFlight && position.Owner == 0 {
 				flight = 0
@@ -756,7 +759,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		_, weaponSpellEligible := w.weaponSpell(*e)
 		weaponSpellEligible = weaponSpellEligible && !structure
 		e.startAction(w.tick, w.chargeTicks(*e)+relaxTicks(*e))
-		if !structure {
+		if swingHidingRules[w.game.blow.swingHiding].swing(*e, structure, victimOwner) {
 			// The swing start ends the attacker's invisibility on the next
 			// update, before the blow and its reach test.
 			w.endHidingNextUpdate(e.ID)
@@ -1049,6 +1052,9 @@ type blowRule struct {
 	// ownerlessNoFlight: a target whose owner is 0 adds no flight term
 	// (R2-ENGINE-2919).
 	ownerlessNoFlight bool
+	// swingHiding: where an attack ends the attacker's invisibility
+	// (swingHidingRules).
+	swingHiding swingHidingRule
 	// poisonTickNoReaction: a continuing Poison tick pays its caster but
 	// runs no blow reaction on the victim (R2-ENGINE-2870).
 	poisonTickNoReaction bool
@@ -1076,7 +1082,40 @@ var firstGameBlow = blowRule{riderPastCutoff: true}
 
 var secondGameBlow = blowRule{draw: blowDrawsEffectsFirst, zeroSpread: zeroSpreadSkips,
 	signedProtection: true, riderPastCutoff: true, poisonTickNoReaction: true,
-	landsOnBody: true, windUpByte: true, ownerlessNoFlight: true, negativeMaxBlows: true}
+	landsOnBody: true, windUpByte: true, ownerlessNoFlight: true, negativeMaxBlows: true,
+	swingHiding: swingHidingOwnedVictim}
+
+// swingHidingRule selects where an attack ends the attacker's invisibility.
+type swingHidingRule uint8
+
+const (
+	swingHidingUnitVictim swingHidingRule = iota
+	swingHidingOwnedVictim
+)
+
+// swingHidingRow holds a swingHidingRule's bodies: swing reports whether a
+// swing start ends the invisibility, approach runs on each step toward a
+// structure.
+type swingHidingRow struct {
+	swing    func(a Entity, structure bool, victimOwner uint32) bool
+	approach func(w *World, id EntityID)
+}
+
+// swingHidingRules: the first game's swing ends it at every unit victim and
+// the approach to a structure ends it; the second game's strike check ends it
+// only when the attacker and the victim, unit or structure, have an owner,
+// and the approach keeps it (R2-ENGINE-2211, R2-ENGINE-3769; Medium that an
+// order on a Building reaches the swing).
+var swingHidingRules = [...]swingHidingRow{
+	swingHidingUnitVictim: {
+		swing:    func(_ Entity, structure bool, _ uint32) bool { return !structure },
+		approach: func(w *World, id EntityID) { w.removeAttachedSpell(id, w.hidingSpell()) },
+	},
+	swingHidingOwnedVictim: {
+		swing:    func(a Entity, _ bool, victimOwner uint32) bool { return a.Owner != 0 && victimOwner != 0 },
+		approach: func(*World, EntityID) {},
+	},
+}
 
 // blowValue is the physical pair's value and makes its draws, in the order
 // the rule holds. Bless that takes effect gives base plus spread, Curse the

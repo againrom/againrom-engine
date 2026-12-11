@@ -161,9 +161,10 @@ func firstCharacterRecord(f *FrontEnd, c storedCharacter, _ int) ([]byte, error)
 // carried records and A +0x2f is the server's 4; every other section and
 // field is kept (R2-SESSION-517, R2-SESSION-671, DIV-5259). A new file is A
 // with the identity pair, the name, the start unit row of the chosen sex and
-// class, the chosen skill slot and +0x2f = 5, B and C empty, D the
-// generator's hero's worn records and E with the start money and the four
-// statistics (R2-SESSION-670, R2-SESSION-672, DIV-5241).
+// class, +0x2d = 1, the chosen skill slot and +0x2f = 5, B and C empty, D the
+// generator's hero's worn records and E with the start money, the four
+// statistics and the generator's skill experience (R2-SESSION-670,
+// R2-SESSION-672, R2-ENGINE-3730, DIV-5241).
 func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, error) {
 	var file a2c.Character
 	if c.doc == nil {
@@ -172,7 +173,7 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 			return nil, fmt.Errorf("no start unit row for the generated character")
 		}
 		a := a2c.A{ID0: 1, ID1: uint32(at), ListKey: a2c.ListKeyAny, Name: []byte(c.result.Name), Unit: byte(unit) << 6}
-		a.Rest[1], a.Rest[2] = skillSlot(c.result), newSecondCharacter
+		a.Rest[0], a.Rest[1], a.Rest[2] = newSecondCharacterA2D, skillSlot(c.result), newSecondCharacter
 		worn, _, err := secondRecords(f.generatedItems(c.result))
 		if err != nil {
 			return nil, err
@@ -182,7 +183,7 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 			Kills:   make([]byte, a2c.KillsSize),
 			Hotkeys: make([]byte, a2c.HotkeysSize),
 			Worn:    worn,
-			E:       a2c.E{Money: secondCharacterMoney},
+			E:       a2c.E{Money: secondCharacterMoney, SkillXP: f.generatedSkillXP(c.result)},
 		}
 	} else {
 		var err error

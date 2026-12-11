@@ -57,17 +57,19 @@ func pageSection(tag uint32, plain []byte) []byte {
 }
 
 // newA2CFile is a new second-game file from the claims: A with the pair
-// (1, id1), the list value, the name and unit byte 0; B's 2560 zero bytes as
-// 20 repeat packets of 127 and one of 20; C's 72 zero bytes; E with money
-// 1000 and the four statistics, each stored field the reader's chain solved
-// by hand, a zero pad before each field whose key bit is set.
+// (1, id1), the list value, the name, unit byte 0 and +0x2d 1; B's 2560 zero
+// bytes as 20 repeat packets of 127 and one of 20; C's 72 zero bytes; E with
+// money 1000, the four statistics and the skill experience T(20) = 5727 at
+// the chosen skill 1 and T(10) = 1593 at skill 5, each stored field the
+// reader's chain solved by hand, a zero pad before each field whose key bit
+// is set.
 func newA2CFile(id1 uint32, name string, stats [4]int) []byte {
 	a := make([]byte, 0x34)
 	binary.LittleEndian.PutUint32(a, 1)
 	binary.LittleEndian.PutUint32(a[4:], id1)
 	binary.LittleEndian.PutUint32(a[8:], 0x529c0291)
 	copy(a[0x0c:], name)
-	a[0x2e], a[0x2f] = 1, 5
+	a[0x2d], a[0x2e], a[0x2f] = 1, 1, 5
 	f := binary.LittleEndian.AppendUint32(nil, 0x04507989)
 	f = append(f, pageSection(0xAAAAAAAA, a)...)
 	b := binary.LittleEndian.AppendUint32(nil, 2560)
@@ -85,12 +87,14 @@ func newA2CFile(id1 uint32, name string, stats [4]int) []byte {
 	binary.LittleEndian.PutUint32(plain[0x10:], 1000)
 	v := [4]uint8{uint8(stats[0]), uint8(stats[1]), uint8(stats[2]), uint8(stats[3])}
 	copy(plain[0x14:], v[:])
+	binary.LittleEndian.PutUint32(plain[0x20:], 5727)
+	binary.LittleEndian.PutUint32(plain[0x30:], 1593)
 	sum := pageSum(plain)
 	key := uint16(sum & 0x7fff)
 	var zero uint32
 	stored := []uint32{0x1529251, zero - 0x13141516, zero - 0xabcdef, 0x17ff12aa, 1000 + 0x21524542,
 		uint32(v[0] - 1000*0x11&0xff), uint32(v[1] - v[0]*3), uint32(v[2] - v[0] - v[1]*5), uint32(v[3] - v[0]*7 - v[2]*9),
-		0x10121974, 0, 0xdadedade, 0, 0, 0, 0}
+		0x10121974, 0, 5727 ^ 0xdadedade, 5727 * 0x771, 0, 0, 1593}
 	pads := []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 14, 13, 9, 10, 11, 12, 13}
 	f = binary.LittleEndian.AppendUint32(f, 0x41392521)
 	f = binary.LittleEndian.AppendUint32(f, uint32(0x34+bits.OnesCount16(key)))

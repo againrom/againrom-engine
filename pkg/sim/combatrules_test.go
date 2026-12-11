@@ -143,6 +143,46 @@ func TestInvisibleAttackerKeepsItWhileApproaching(t *testing.T) {
 	})
 }
 
+// In the second game the strike check leaves the attacker's Invisibility a
+// remainder of one only when the victim, a unit or a Building, has an owner;
+// an ownerless victim leaves it running, and the walk to a Building keeps it.
+func TestSecondGameSwingEndsInvisibilityOnlyAtAnOwnedVictim(t *testing.T) {
+	for _, owner := range []uint32{0, 3} {
+		w := hiddenAttacker(t, true, 5)
+		w.entities[1].Owner = owner
+		Step(w, nil)
+		r, ok := hidingLeft(w)
+		if w.entities[0].AttackPhase != AttackCharging || !ok || owner != 0 && r != 1 || owner == 0 && r <= 1 {
+			t.Fatalf("unit victim owner %d: phase %d remaining=%d present=%v", owner, w.entities[0].AttackPhase, r, ok)
+		}
+	}
+	hide := secondRow(SpellRule{ID: 12, Arm: InvisibilitySpellArm(), TargetsUnit: true, Defensive: true, Delivery: 1})
+	for _, owner := range []uint32{0, 3} {
+		a, s := structureCombatActor(), structureCombatTarget()
+		a.ID, a.Owner, a.AttackCharge = 1, SelfSlot, 4
+		s.Col, s.Owner = 7, owner
+		w, err := NewStructuredWorld(17, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{}, []Entity{a}, nil,
+			Relations{}, nil, nil, []SpellRule{hide}, GhostTemplate{}, []Structure{s})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+		if !w.attachEffect(1, 1, hide, EffectInvisible, 1, 300, EffectDuration) {
+			t.Fatal("invisibility did not attach")
+		}
+		Step(w, []Command{AttackStructure(1, 0)})
+		for n := 0; w.entities[0].AttackPhase != AttackCharging; n++ {
+			if r, ok := hidingLeft(w); !ok || r <= 1 || n > 60 {
+				t.Fatalf("Building owner %d, step %d before the swing: remaining=%d present=%v", owner, n, r, ok)
+			}
+			Step(w, nil)
+		}
+		if r, ok := hidingLeft(w); !ok || owner != 0 && r != 1 || owner == 0 && r <= 1 {
+			t.Fatalf("Building owner %d at the swing start: remaining=%d present=%v", owner, r, ok)
+		}
+	}
+}
+
 // Instant 34 stores the low 16 bits of its parameter, and the hit routine reads
 // both words signed: a defence of 40000 reads -25536, a negative absorption adds
 // its magnitude to the physical part.
