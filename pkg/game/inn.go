@@ -530,7 +530,9 @@ func (in *InstallResources) roomButtonCaption(b town.ButtonSpec, hireSeat, hired
 	return ""
 }
 
-var innButtonVerbs = map[string]innVerb{"hire": innHire, "talk": innTalk, "exit": innExit, "get": innGet, "about": innAbout}
+// innButtonVerbs maps a page button's name to its verb. Leave is the session
+// Inn page's Exit, on the original's third plaque.
+var innButtonVerbs = map[string]innVerb{"hire": innHire, "talk": innTalk, "exit": innExit, "leave": innExit, "get": innGet, "about": innAbout}
 
 // innButtonVerb maps a control name to its inn verb; the Sleep control is
 // recognised by the one test sleep.go owns.

@@ -321,7 +321,7 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	for _, b := range r.Buttons {
 		names = append(names, b.Name)
 	}
-	if fmt.Sprint(names) != "[get about exit]" || r.Seats == nil || r.Seats.Columns != 4 {
+	if fmt.Sprint(names) != "[get about leave]" || r.Seats == nil || r.Seats.Columns != 4 {
 		t.Fatalf("session Inn buttons %v, card grid %+v; want Get, About quest, Exit over four cards", names, r.Seats)
 	}
 	w, owner := v.f.live.world, s.visit.owner

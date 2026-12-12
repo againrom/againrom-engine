@@ -2,8 +2,10 @@ package game
 
 import (
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -205,6 +207,24 @@ func TestSessionSecondInnShowsNoCampaignSpeaker(t *testing.T) {
 			s.enterSeats()
 			if len(seats) != 0 || hires != 0 || s.composed.seat != -1 || c.talking != nil {
 				t.Fatalf("session inn seats %+v, hires %d, selection %d: want no campaign speaker and no card selected", seats, hires, s.composed.seat)
+			}
+			// The page is the town Inn's scene with the original's button
+			// panel and three plaques in place of the Sleep strip, no tip.
+			r := s.pageRoom(s.townDescription().Room("inn"))
+			var buttons, front []string
+			for _, b := range r.Buttons {
+				buttons = append(buttons, fmt.Sprint(b.Name, b.Rect.Rectangle(), b.Off))
+			}
+			for _, l := range r.Scene.Layers {
+				if l.Group == "front" && (l.When == nil || l.When.If == "" || s.sceneCondition(l.When.If)) {
+					front = append(front, l.Art)
+				}
+			}
+			want := "[get(484,44)-(624,90)plaque/0 about(484,91)-(624,137)plaque/1 leave(484,138)-(624,184)plaque/2]"
+			if fmt.Sprint(buttons) != want || slices.Contains(front, "upper") || !slices.Contains(front, "buttons-area") ||
+				!slices.Contains(front, "upper-seam") || r.QuestSeats.Card.Offset.Pt() != image.Pt(16, 52) || s.roomTipRow("inn") != nil {
+				t.Fatalf("session inn buttons %v, front layers %v, card offset %v, tip %v; want %s over the buttons area and no tip",
+					buttons, front, r.QuestSeats.Card.Offset.Pt(), s.roomTipRow("inn") != nil, want)
 			}
 			if e := v.leave(t); e.X != v.cell.X || e.Y != v.cell.Y {
 				t.Fatalf("left at %d,%d, want his own cell %v", e.X, e.Y, v.cell)

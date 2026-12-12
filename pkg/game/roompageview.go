@@ -3,7 +3,6 @@ package game
 import (
 	"image"
 	"image/draw"
-	"strings"
 
 	"againrom/pkg/render/text"
 	"againrom/pkg/town"
@@ -168,9 +167,10 @@ func placeRoomPerson(s *town.SeatSpec, pic func(string) image.Image, card ui.Tow
 	return p
 }
 
-// placeNotePerson places a selected card that is no person: its line wrapped
-// on the card board from the card's offset, and portrait in the figure
-// frame, over a page-sized picture.
+// placeNotePerson places a selected card that is no person: its line on the
+// card board from the card's offset, wrapped and spread as the QUESTS panel
+// draws a quest's line, and portrait in the figure frame, over a page-sized
+// picture.
 func placeNotePerson(s *town.SeatSpec, size image.Point, font *text.Font, note string, portrait *image.RGBA) ui.RoomPerson {
 	if s == nil {
 		return ui.RoomPerson{}
@@ -178,11 +178,7 @@ func placeNotePerson(s *town.SeatSpec, size image.Point, font *text.Font, note s
 	canvas := image.NewRGBA(image.Rectangle{Max: size})
 	if c := s.Card; c != nil && font != nil {
 		box := c.Rect.Rectangle()
-		at := box.Min.Add(c.Offset.Pt())
-		for _, line := range wrapNoteLine(font, note, box.Dx()-2*c.Offset.Pt().X) {
-			font.Draw(canvas, line, at.X, at.Y, ui.TownRoomText)
-			at.Y += font.Height()
-		}
+		ui.DrawQuestText(canvas, font, note, box.Min.Add(c.Offset.Pt()), box.Dx()-2*c.Offset.Pt().X, font.Height()+2, ui.CardLabelInk)
 	}
 	if f := s.Figure; f != nil && portrait != nil {
 		box := f.Rect.Rectangle()
@@ -192,27 +188,6 @@ func placeNotePerson(s *town.SeatSpec, size image.Point, font *text.Font, note s
 		draw.Draw(canvas, dst, portrait, portrait.Bounds().Min.Add(dst.Min.Sub(at)), draw.Over)
 	}
 	return ui.RoomPerson{Picture: canvas}
-}
-
-// wrapNoteLine breaks s at spaces into lines no wider than width.
-func wrapNoteLine(f *text.Font, s string, width int) []string {
-	var lines []string
-	line := ""
-	for _, word := range strings.Fields(s) {
-		next := word
-		if line != "" {
-			next = line + " " + word
-		}
-		if line != "" && f.Advance(next) > width {
-			lines = append(lines, line)
-			next = word
-		}
-		line = next
-	}
-	if line != "" {
-		lines = append(lines, line)
-	}
-	return lines
 }
 
 // pagePicture is the page art of name, nil without a lookup or a name.

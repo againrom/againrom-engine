@@ -1060,6 +1060,10 @@ const (
 	compactPanelH = 242
 )
 
+// CardLabelInk is the character card's label ink; a session Inn's quest
+// card line draws in it too.
+var CardLabelInk = color.RGBA{189, 158, 74, 255}
+
 func CompactPanelLayout(background *image.RGBA) PanelLayout {
 	rightInset := 0
 	if background != nil {
@@ -1080,7 +1084,7 @@ func CompactPanelLayout(background *image.RGBA) PanelLayout {
 
 		Fill:       color.RGBA{R: 0x10, G: 0x12, B: 0x18, A: 0xff},
 		Border:     color.RGBA{R: 0x8a, G: 0x74, B: 0x46, A: 0xff},
-		LabelColor: color.RGBA{189, 158, 74, 255},
+		LabelColor: CardLabelInk,
 		ValueColor: color.RGBA{107, 154, 123, 255},
 
 		Rows: []PanelRow{

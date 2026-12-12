@@ -288,6 +288,8 @@ func (v roomPageView) questPage(r *town.RoomSpec, page *screenart.Set, list []in
 		}
 		content.buttons = append(content.buttons, rb)
 	}
+	// The GIVEN mark and the selected card's line draw in the card font.
+	content.font = t.in.missionCardFont()
 	content.hired = mainWord(&words, mainSlotQuestGiven, false)
 	content.appearance = &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}}}
 	icons := page.Pictures("quest")
@@ -302,7 +304,10 @@ func (v roomPageView) questPage(r *town.RoomSpec, page *screenart.Set, list []in
 	}
 	if seat := t.composed.seat; seat >= 0 && seat < len(list) {
 		o := *list[seat].quest
-		font := t.in.tipFont()
+		font := content.font
+		if font == nil {
+			font = t.in.tipFont()
+		}
 		if font == nil {
 			font = t.in.Font.Value()
 		}

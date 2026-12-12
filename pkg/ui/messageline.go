@@ -332,19 +332,38 @@ func (q questPanel) dialog(f *text.Font, art *DialogFrame) (Dialog, bool) {
 	width := questPanelW - 2*questPanelInset
 	d.Lines = append(d.Lines, dialogLine{Runs: []inkRun{{Text: q.title}}, At: image.Pt((questPanelW-f.Advance(q.title))/2, questPanelInset),
 		Ink: ink, Shadow: messageShadow})
-	y := questPanelInset + pitch
-	for _, s := range q.lines {
+	lines, y := questLines(f, q.lines, image.Pt(questPanelInset, questPanelInset+pitch), width, pitch, ink)
+	d.Lines = append(d.Lines, lines...)
+	d.Box = image.Rect(0, 0, questPanelW, y-messageLinePad+questPanelInset)
+	return d, true
+}
+
+// questLines are texts wrapped to width and each line spread over it, from
+// at, one line every pitch, as a quest's line draws on the QUESTS panel and
+// on a session Inn's card board; y is below the last line.
+func questLines(f *text.Font, texts []string, at image.Point, width, pitch int, ink color.RGBA) (lines []dialogLine, y int) {
+	y = at.Y
+	for _, s := range texts {
 		for _, ln := range noticeRowLines(f, noticeRow{{Text: s}}, width, 0, func(s string) string { return s }) {
 			var b strings.Builder
 			for _, r := range ln.runs {
 				b.WriteString(r.Text)
 			}
-			d.Lines = append(d.Lines, dialogLine{Runs: []inkRun{{Text: b.String()}}, At: image.Pt(questPanelInset, y), Ink: ink, Justify: true, Width: width})
+			lines = append(lines, dialogLine{Runs: []inkRun{{Text: b.String()}}, At: image.Pt(at.X, y), Ink: ink, Justify: true, Width: width})
 			y += pitch
 		}
 	}
-	d.Box = image.Rect(0, 0, questPanelW, y-messageLinePad+questPanelInset)
-	return d, true
+	return lines, y
+}
+
+// DrawQuestText draws a quest's line on dst from at as the QUESTS panel
+// draws its lines: wrapped to width, each line spread over it, pitch apart.
+func DrawQuestText(dst *image.RGBA, f *text.Font, s string, at image.Point, width, pitch int, ink color.RGBA) {
+	if f == nil || f.Height() <= 0 || pitch <= 0 {
+		return
+	}
+	lines, _ := questLines(f, []string{s}, at, width, pitch, ink)
+	drawDialogLines(dst, f, lines)
 }
 
 // under is msg, the message line's picture, with the panel drawn below its

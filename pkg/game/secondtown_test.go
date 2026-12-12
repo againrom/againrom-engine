@@ -99,7 +99,7 @@ func TestRom2TownDescriptionShape(t *testing.T) {
 			t.Errorf("campaign room %q is not in the description", name)
 		}
 	}
-	if r := d.Room("inn"); r == nil || r.Page != "inn" || r.Seats == nil || r.Seats.Count() != 18 || len(r.Buttons) != 6 || r.QuestSeats == nil {
+	if r := d.Room("inn"); r == nil || r.Page != "inn" || r.Seats == nil || r.Seats.Count() != 18 || len(r.Buttons) != 7 || r.QuestSeats == nil {
 		t.Fatal("the inn is not an inn page with 18 seats, a quest card grid and the town's 4 and the map's 3 buttons")
 	}
 	if TownDescription(p) != nil {

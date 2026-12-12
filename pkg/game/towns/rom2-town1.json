@@ -237,7 +237,13 @@
        {"name": "button/0", "format": "picture", "key": "graphics/interface/shopbutton1.bmp", "size": [120, 52], "transparent": "black", "required": true, "cite": ["R2-ENGINE-246", "DIV-4440"]},
        {"name": "button/1", "format": "picture", "key": "graphics/interface/shopbutton2.bmp", "size": [140, 46], "transparent": "black", "required": true, "cite": ["R2-ENGINE-246", "DIV-4440"]},
        {"name": "button/2", "format": "picture", "key": "graphics/interface/shopbutton3.bmp", "size": [140, 46], "transparent": "black", "required": true, "cite": ["R2-ENGINE-246", "DIV-4440"]},
-       {"name": "button/3", "format": "picture", "key": "graphics/interface/shopbutton4.bmp", "size": [120, 52], "transparent": "black", "required": true, "cite": ["R2-ENGINE-246", "DIV-4440"]}
+       {"name": "button/3", "format": "picture", "key": "graphics/interface/shopbutton4.bmp", "size": [120, 52], "transparent": "black", "required": true, "cite": ["R2-ENGINE-246", "DIV-4440"]},
+       {"name": "plaque/0", "format": "picture", "key": "graphics/interface/inn/button1off.bmp", "size": [140, 46], "required": true, "cite": ["R2-ENGINE-246", "DIV-5310"]},
+       {"name": "plaque/0/on", "format": "picture", "key": "graphics/interface/inn/button1on.bmp", "size": [140, 46], "required": true, "cite": ["R2-ENGINE-246", "DIV-5310"]},
+       {"name": "plaque/1", "format": "picture", "key": "graphics/interface/inn/button2off.bmp", "size": [140, 46], "required": true, "cite": ["R2-ENGINE-246", "DIV-5310"]},
+       {"name": "plaque/1/on", "format": "picture", "key": "graphics/interface/inn/button2on.bmp", "size": [140, 46], "required": true, "cite": ["R2-ENGINE-246", "DIV-5310"]},
+       {"name": "plaque/2", "format": "picture", "key": "graphics/interface/inn/button3off.bmp", "size": [140, 46], "required": true, "cite": ["R2-ENGINE-246", "DIV-5310"]},
+       {"name": "plaque/2/on", "format": "picture", "key": "graphics/interface/inn/button3on.bmp", "size": [140, 46], "required": true, "cite": ["R2-ENGINE-246", "DIV-5310"]}
      ],
      "seats": {"first": [176, 416, 224, 480], "step": [48, 0], "row-step": [0, -64], "columns": 6, "rows": 3,
                "back": "back", "hire-back": "hire-back", "actor": "actor", "patron": "patron", "select": "helper", "frame-ms": 125, "compare": "greater",
@@ -245,7 +251,7 @@
                "figure": {"rect": [0, 238, 160, 480], "offset": [11, 2], "cite": ["R2-SESSION-203"]},
                "cite": ["R2-ENGINE-247", "R2-ENGINE-248", "DIV-2964"]},
      "quest-seats": {"first": [176, 416, 224, 480], "step": [48, 0], "row-step": [0, -64], "columns": 4, "rows": 3, "back": "back", "select": "helper",
-               "card": {"rect": [0, 0, 160, 238], "offset": [20, 78], "cite": ["R2-ENGINE-3787", "DIV-5310"]},
+               "card": {"rect": [0, 0, 160, 238], "offset": [16, 52], "cite": ["R2-ENGINE-3787", "DIV-5310"]},
                "figure": {"rect": [0, 238, 160, 480], "centre": true, "cite": ["R2-ENGINE-3787", "DIV-5310"]},
                "cite": ["R2-ENGINE-3731", "DIV-5310"]},
      "pane": {"rect": [480, 238, 640, 480], "book": false, "cite": ["R2-ENGINE-246", "R2-SESSION-204", "R2-SESSION-214"]},
@@ -253,9 +259,10 @@
        {"name": "sleep", "rect": [494, 15, 614, 67], "on": "button/0", "word": "tavern.sleep", "if": "town-inn", "cite": ["R2-ENGINE-246", "DIV-4440"]},
        {"name": "hire", "rect": [483, 67, 623, 113], "on": "button/1", "caption": 258, "fire-caption": 259, "if": "town-inn", "cite": ["R2-ENGINE-246", "R2-ENGINE-496", "DIV-3110"]},
        {"name": "talk", "rect": [483, 114, 623, 160], "on": "button/2", "caption": 242, "if": "town-inn", "cite": ["R2-ENGINE-246"]},
-       {"name": "get", "rect": [483, 67, 623, 113], "on": "button/1", "caption": 351, "if": "map-quests", "cite": ["R2-ENGINE-3731", "DIV-5310"]},
-       {"name": "about", "rect": [483, 114, 623, 160], "on": "button/2", "caption": 352, "if": "map-quests", "cite": ["R2-ENGINE-3787", "DIV-5310"]},
-       {"name": "exit", "rect": [494, 160, 614, 212], "on": "button/3", "caption": 232, "cite": ["R2-ENGINE-246", "R2-ENGINE-250"]}
+       {"name": "get", "rect": [484, 44, 624, 90], "off": "plaque/0", "on": "plaque/0/on", "caption": 351, "if": "map-quests", "cite": ["R2-ENGINE-246", "R2-ENGINE-3731", "DIV-5310"]},
+       {"name": "about", "rect": [484, 91, 624, 137], "off": "plaque/1", "on": "plaque/1/on", "caption": 352, "if": "map-quests", "cite": ["R2-ENGINE-246", "R2-ENGINE-3787", "DIV-5310"]},
+       {"name": "leave", "rect": [484, 138, 624, 184], "off": "plaque/2", "on": "plaque/2/on", "caption": 232, "if": "map-quests", "cite": ["R2-ENGINE-246", "DIV-5310"]},
+       {"name": "exit", "rect": [494, 160, 614, 212], "on": "button/3", "caption": 232, "if": "town-inn", "cite": ["R2-ENGINE-246", "R2-ENGINE-250"]}
      ],
      "scene": {
        "view": {"size": [640, 480], "cite": ["R2-ENGINE-246"]},
@@ -267,6 +274,8 @@
          {"name": "left-stats-seam", "format": "picture", "key": "graphics/interface/inn/luover.bmp", "size": [16, 238], "transparent": "black", "required": true, "cite": ["R2-ENGINE-246", "DIV-2964"]},
          {"name": "left-picture-seam", "format": "picture", "key": "graphics/interface/inn/ldover.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["R2-ENGINE-246", "DIV-2964"]},
          {"name": "upper", "format": "picture", "key": "graphics/interface/shopmenu.bmp", "size": [176, 238], "transparent": "black", "required": true, "cite": ["R2-ENGINE-246", "DIV-4440"]},
+         {"name": "buttons-area", "format": "picture", "key": "graphics/interface/inn/buttonsarea.bmp", "size": [160, 238], "required": true, "cite": ["R2-ENGINE-246", "DIV-5310"]},
+         {"name": "upper-seam", "format": "picture", "key": "graphics/interface/inn/ruover.bmp", "size": [16, 238], "transparent": "black", "required": true, "cite": ["R2-ENGINE-246", "DIV-5310"]},
          {"name": "candle", "format": "series", "key": "graphics/interface/inn/candle/t%04d.bmp", "count": 10,
           "max-size": [640, 480], "cite": ["R2-ENGINE-248"]},
          {"name": "cauldron", "format": "series", "key": "graphics/interface/inn/cauldron/t%04d.bmp", "count": 21,
@@ -337,7 +346,9 @@
          {"group": "back", "actor": "tender", "mode": "copy", "at": [240, 152], "clip": [160, 0, 480, 480], "cite": ["R2-ENGINE-246", "R2-ENGINE-248"]},
          {"group": "front", "art": "left-stats-seam", "mode": "over", "at": [160, 0], "cite": ["R2-ENGINE-246"]},
          {"group": "front", "art": "left-picture-seam", "mode": "over", "at": [160, 238], "cite": ["R2-ENGINE-246"]},
-         {"group": "front", "art": "upper", "mode": "over", "at": [464, 0], "cite": ["R2-ENGINE-246", "DIV-2964", "DIV-4440"]}
+         {"group": "front", "art": "upper", "mode": "over", "at": [464, 0], "when": {"if": "town-inn", "cite": ["R2-ENGINE-246", "DIV-4440"]}, "cite": ["R2-ENGINE-246", "DIV-2964", "DIV-4440"]},
+         {"group": "front", "art": "upper-seam", "mode": "over", "at": [464, 0], "when": {"if": "map-quests", "cite": ["R2-ENGINE-246", "DIV-5310"]}, "cite": ["R2-ENGINE-246", "DIV-5310"]},
+         {"group": "front", "art": "buttons-area", "mode": "copy", "at": [480, 0], "when": {"if": "map-quests", "cite": ["R2-ENGINE-246", "DIV-5310"]}, "cite": ["R2-ENGINE-246", "DIV-5310"]}
        ],
        "cite": ["R2-ENGINE-246", "R2-ENGINE-248"]},
      "cite": ["R2-ENGINE-245", "R2-ENGINE-246", "R2-ENGINE-247"]},
