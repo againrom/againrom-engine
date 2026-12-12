@@ -54,20 +54,42 @@ var shopStockRule = stockRule{stock: KindShopStock, size: func(*Editor) int { re
 	},
 }
 
+// innOfferRule is an Inn's offer record: the type-11a entry that names the Inn
+// by its sign-extended identity, as a Shop's stock entry does (R2-ASSET-132).
+var innOfferRule = stockRule{stock: KindInnOffer, size: func(*Editor) int { return alm.SecondType11A }, notOwner: "an Inn",
+	id: func(e *Editor, at int, _ *section) (uint32, bool) {
+		if !alm.IsInnKind(uint32(byte(e.u32(at + alm.ObjectKind)))) {
+			return 0, false
+		}
+		return alm.ShopStockID(binary.LittleEndian.Uint16(e.data[at+alm.ObjectIdentity:])), true
+	},
+}
+
 // firstStocks are the owners a format without its own stock rows gives a
 // stock: a unit.
-var firstStocks = map[Kind]stockRule{KindUnit: unitStockRule}
+var firstStocks = map[Kind][]stockRule{KindUnit: {unitStockRule}}
 
-// AddStock makes the stock of owner record index of kind owner, by the rule
-// the map's format row gives that kind.
+// AddStock makes the stock of owner record index of kind owner, by the first
+// rule the map's format row gives that kind whose owner test the record
+// passes; the first rule reports the refusal when none does.
 func (e *Editor) AddStock(owner Kind, index int) (int, error) {
 	stocks := firstStocks
 	if row, ok := formatRows[e.locate().format]; ok && row.stocks != nil {
 		stocks = row.stocks
 	}
-	rule, ok := stocks[owner]
+	rules, ok := stocks[owner]
 	if !ok {
 		return -1, fmt.Errorf("mapedit: a %s has no stock in this map's format", sectionName(owner))
+	}
+	rule := rules[0]
+	if w, err := e.walkIndex(owner, "add stock to", index); err == nil {
+		at, _ := w.at(index)
+		for _, r := range rules {
+			if _, ok := r.id(e, at, w.sec); ok {
+				rule = r
+				break
+			}
+		}
 	}
 	return e.addStock(owner, rule, index)
 }

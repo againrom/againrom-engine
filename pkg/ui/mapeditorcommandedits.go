@@ -121,13 +121,14 @@ func (e *MapEditor) commandAddStock(owner RecordRef) (editorChange, error) {
 	if !ok {
 		return editorChange{}, errNoEditHost
 	}
+	old := e.doc
 	next, err := host.AddStock(owner)
 	if err != nil {
 		return editorChange{}, err
 	}
 	var ref *RecordRef
 	if next != nil {
-		ref = newestOf(next, owner.Kind.Stock())
+		ref = newestOf(next, owner.Kind.grownStock(old, next))
 	}
 	return e.adopted(next, ref)
 }

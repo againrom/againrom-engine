@@ -23,6 +23,7 @@ const (
 	KindEnchantment
 	KindShopStock // type 11b, the stock of a second-game Shop (R2-ENGINE-2110)
 	KindMusicArea // type 12, a second-game music area (R2-ASSET-084)
+	KindInnOffer  // type 11a, the offer classes of a second-game Inn (R2-ASSET-132)
 )
 
 // section is one row of the record-section table: where a kind's records
@@ -112,7 +113,7 @@ type formatRow struct {
 	planes map[Plane]PlaneRule
 	// stocks are the owner kinds the format gives a stock, each with its
 	// rule; nil: the first game's.
-	stocks map[Kind]stockRule
+	stocks map[Kind][]stockRule
 	// extraTypes are the record type ids beyond alm.TypeIDCount framed by locate.
 	extraTypes []uint32
 	// tiles is the tile classifier the random fill draws look-alikes by; nil:

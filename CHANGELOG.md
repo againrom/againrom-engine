@@ -31,6 +31,10 @@ modder or developer can notice gets no entry.
 - [ROM2] Multiplayer: tavern quests now finish (kill, hunt, escort, parcel, message) or fail, and pay gold, experience and items once when you return to the giving Inn, with lines in the message area.
 - [ROM2] Multiplayer: the Games and Players lists stand inside their box; the character file keeps the gold at a death, on Change Map, on Exit to Windows and on closing the window; a hero hit to exactly zero health falls and can return with Space; a multiplayer map has no save or load.
 
+### For map makers and modders
+
+- [ROM2] The map editor edits a second-game Inn's quest offer flags and item, beside each Shop's stock bounds.
+
 ## 0.170.0
 
 ### For players

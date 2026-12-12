@@ -247,6 +247,12 @@ func IsShopKind(kind uint32) bool {
 	return kind == 0x22 || kind == 0x23 || kind >= 0x5d && kind <= 0x5f || kind >= 0x69 && kind <= 0x6b
 }
 
+// IsInnKind reports a type-4 kind the second game's inn selector opens an inn
+// page for: the Inn kinds (R2-ENGINE-3787).
+func IsInnKind(kind uint32) bool {
+	return kind >= 0x43 && kind <= 0x45 || kind >= 0x63 && kind <= 0x65 || kind >= 0x6f && kind <= 0x71
+}
+
 // ShopStockID is the id a type-11b entry names a Shop by: the type-4 identity
 // word sign-extended (R2-ENGINE-2110).
 func ShopStockID(identity uint16) uint32 { return uint32(int32(int16(identity))) }
@@ -305,6 +311,26 @@ func (m *Map) listRecords(index int) []byte {
 		return nil
 	}
 	return p[offsets[index]:offsets[index+1]]
+}
+
+// InnOffer is one type-11a record: the type-4 id of the Inn it names, its
+// flag word and its item word (R2-ASSET-132).
+type InnOffer struct {
+	ID, Flags uint32
+	Item      uint16
+}
+
+// InnOffers decodes the type-11a records in file order. ok is false when the
+// map carries no type-11 record or its length disagrees with the type-0 counts.
+func (m *Map) InnOffers() (out []InnOffer, ok bool) {
+	if m.Meta.Count11[0] > 0 && m.listRecords(0) == nil {
+		return nil, false
+	}
+	le := binary.LittleEndian
+	for p := m.listRecords(0); len(p) > 0; p = p[rom2Type11A:] {
+		out = append(out, InnOffer{ID: le.Uint32(p), Flags: le.Uint32(p[4:]), Item: le.Uint16(p[8:])})
+	}
+	return out, true
 }
 
 func (m *Map) InnItems() map[uint32]uint16 {

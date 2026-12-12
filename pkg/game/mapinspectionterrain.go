@@ -96,7 +96,7 @@ func dropZoneOf(m *mapedit.Editor, i int) int {
 // unit's stock.
 var resizeKinds = map[mapedit.Kind]ui.RecordKind{mapedit.KindUnit: ui.KindUnit, mapedit.KindStructure: ui.KindStructure, mapedit.KindLoot: ui.KindSack,
 	mapedit.KindAction: ui.KindAction, mapedit.KindCondition: ui.KindCondition, mapedit.KindTrigger: ui.KindTrigger, mapedit.KindPlayer: ui.KindPlayer,
-	mapedit.KindEnchantment: ui.KindEnchantment, mapedit.KindShopStock: ui.KindShopStock, mapedit.KindMusicArea: "MusicArea"}
+	mapedit.KindEnchantment: ui.KindEnchantment, mapedit.KindShopStock: ui.KindShopStock, mapedit.KindInnOffer: ui.KindInnOffer, mapedit.KindMusicArea: "MusicArea"}
 
 func resizeRows(items []mapedit.ResizeItem) []ui.MapResizeRecord {
 	out := make([]ui.MapResizeRecord, len(items))

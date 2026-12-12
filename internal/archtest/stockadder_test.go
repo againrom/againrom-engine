@@ -61,7 +61,7 @@ func TestMapStockHasOneAdder(t *testing.T) {
 	if adders != 1 {
 		t.Errorf("pkg/mapedit declares %d stock adders, want 1", adders)
 	}
-	if len(literalFiles) != 1 || literalFiles["shopstock.go"] != 2 {
-		t.Errorf("stock rules are declared in %v, want two in shopstock.go", literalFiles)
+	if len(literalFiles) != 1 || literalFiles["shopstock.go"] != 3 {
+		t.Errorf("stock rules are declared in %v, want three in shopstock.go", literalFiles)
 	}
 }

@@ -13,7 +13,10 @@ const (
 	KindStock     RecordKind = "Stock"
 	// KindShopStock is the stock entry of a Shop, listed beside the stock a
 	// unit owns.
-	KindShopStock   RecordKind = "ShopStock"
+	KindShopStock RecordKind = "ShopStock"
+	// KindInnOffer is the offer entry of an Inn, listed beside the stock of a
+	// Shop.
+	KindInnOffer    RecordKind = "InnOffer"
 	KindScenery     RecordKind = "Scenery"
 	KindSection     RecordKind = "Section"
 	KindPlayer      RecordKind = "Player"
@@ -46,17 +49,18 @@ type recordKindRow struct {
 	owned, placed, scripted, listed bool
 	editable, fielded, addressed    bool
 	rank, filter                    int
-	stock                           RecordKind // the kind of the stock record the host makes for one; "": none
+	stocks                          []RecordKind // the kinds of stock record the host makes for one, by the owner's own kind; none: none
 }
 
 // recordKinds holds every record kind the editor knows: the one place a
 // kind's abilities are written.
 var recordKinds = map[RecordKind]recordKindRow{
-	KindUnit:        {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 1, filter: 1, stock: KindStock},
+	KindUnit:        {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 1, filter: 1, stocks: []RecordKind{KindStock}},
 	KindSack:        {placed: true, listed: true, editable: true, fielded: true, rank: 2, filter: 3},
-	KindStructure:   {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 3, filter: 2, stock: KindShopStock},
+	KindStructure:   {owned: true, placed: true, listed: true, editable: true, fielded: true, addressed: true, rank: 3, filter: 2, stocks: []RecordKind{KindShopStock, KindInnOffer}},
 	KindStock:       {listed: true, editable: true, fielded: true, filter: 3},
 	KindShopStock:   {listed: true, editable: true, fielded: true, filter: 3},
+	KindInnOffer:    {listed: true, editable: true, fielded: true, filter: 3},
 	KindScenery:     {listed: true, filter: 4},
 	KindPlayer:      {listed: true, fielded: true, filter: editorPlayersFilter},
 	KindTrigger:     {scripted: true, fielded: true},
@@ -93,7 +97,33 @@ func (k RecordKind) Addressed() bool { return recordKinds[k].addressed }
 
 // Stock is the kind of the stock record a record of this kind owns, "" for a
 // kind that owns none.
-func (k RecordKind) Stock() RecordKind { return recordKinds[k].stock }
+func (k RecordKind) Stock() RecordKind {
+	if s := recordKinds[k].stocks; len(s) > 0 {
+		return s[0]
+	}
+	return ""
+}
+
+// grownStock is the kind of stock record that d holds more of than old, among
+// the kinds a record of kind k owns; the first kind when none grew.
+func (k RecordKind) grownStock(old, d *InspectionDocument) RecordKind {
+	count := func(doc *InspectionDocument, kind RecordKind) (n int) {
+		if doc != nil {
+			for _, r := range doc.Records {
+				if r.Kind == kind {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	for _, s := range recordKinds[k].stocks {
+		if count(d, s) > count(old, s) {
+			return s
+		}
+	}
+	return k.Stock()
+}
 
 // DragRank orders the placed kinds when one press hits several; zero for a
 // kind a drag does not move.

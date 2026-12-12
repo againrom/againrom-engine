@@ -515,6 +515,14 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 			add(r)
 		}
 	}
+	// An Inn's offer entry names its Inn by id and stands on no cell.
+	if inns, ok := m.InnOffers(); ok {
+		for i, s := range inns {
+			r := ui.InspectionRecord{Kind: ui.KindInnOffer, Section: 11, Index: i, Label: fmt.Sprintf("inn %d", int32(s.ID)), Size: image.Pt(1, 1)}
+			r.Details = fieldEdits.recordFieldDetails(r.Kind, i)
+			add(r)
+		}
+	}
 	v.SetSackFrames(x.sacks)
 	v.SetSacks(sacks)
 	// A row with a scenery word names every nonzero byte by it, with no value.

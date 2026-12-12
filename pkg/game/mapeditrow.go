@@ -298,10 +298,10 @@ var editRows = map[alm.Format]*editRow{
 		overrides: secondOverrides,
 		// A node and a trigger go as the first game's; type-7 rows keep +0x28.
 		// DIV-6042.
-		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true, ui.KindShopStock: true, ui.KindScenery: true, ui.KindPlayer: true},
+		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true, ui.KindShopStock: true, ui.KindInnOffer: true, ui.KindScenery: true, ui.KindPlayer: true},
 		sets:    kindSet{ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true},
 		// A trigger's 184 bytes are the first game's fields (R2-ENGINE-1316).
-		fieldKinds: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindStock: true, ui.KindShopStock: true, ui.KindPlayer: true, ui.KindTrigger: true, ui.KindEnchantment: true},
+		fieldKinds: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindStock: true, ui.KindShopStock: true, ui.KindInnOffer: true, ui.KindPlayer: true, ui.KindTrigger: true, ui.KindEnchantment: true},
 		stockOwner: ui.KindStructure, stockKind: ui.KindShopStock, stockWord: "editor.stock.selectshop", stockMadeWord: "editor.stock.createdshop",
 		stockChecks: []stockCheck{
 			{leastOwners: 1, mostOwners: math.MaxInt, mostPrior: math.MaxInt, note: "editor.check.stock.unowned"},

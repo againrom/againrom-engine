@@ -66,9 +66,11 @@ var almReferences = nameTable{
 	// trigger row measures and writes through the record's one trigger
 	// decoder and encoder, and the two form moves frame and decode it.
 	"editor.go/(*Editor).locate":    {"alm.PayloadExtent", "alm.ScriptRecordTypeID"},
-	"shopstock.go/" + fileScope:     {"alm.IsShopKind", "alm.SecondType11B", "alm.ShopStockCategories", "alm.ShopStockID", "alm.ShopStockWords"},
+	"shopstock.go/" + fileScope:     {"alm.IsInnKind", "alm.IsShopKind", "alm.SecondType11A", "alm.SecondType11B", "alm.ShopStockCategories", "alm.ShopStockID", "alm.ShopStockWords"},
 	"shopstock.go/shopStockLayout":  {"alm.SecondMeta11Count", "alm.SecondType11A", "alm.SecondType11C"},
 	"shopstock.go/shopStockSection": {"alm.SecondMeta11Count", "alm.SecondType11B", "alm.SecondTypeLists"},
+	"innoffer.go/innOfferLayout":    {"alm.SecondMeta11Count", "alm.SecondType11B", "alm.SecondType11C"},
+	"innoffer.go/innOfferSection":   {"alm.SecondMeta11Count", "alm.SecondType11A", "alm.SecondTypeLists"},
 	"section.go/sectionFor":         {"alm.ScriptRecordTypeID"},
 	// The second game's placed-element rows read its record layout from the
 	// format's exported constants.

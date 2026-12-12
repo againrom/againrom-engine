@@ -64,6 +64,7 @@ func init() {
 		},
 		KindEnchantment: enchantmentSection(secondEnchantmentFields),
 		KindShopStock:   shopStockSection(),
+		KindInnOffer:    innOfferSection(),
 		// The areas after the head; the head stands at 0,0 with radius 0
 		// (R2-ASSET-084) and is no area of a cell.
 		KindMusicArea: {name: "music area", typeID: alm.SecondTypeMusic, count: alm.SecondMetaMusicCount, x: 0, y: 4, cellShift: 8,
@@ -98,7 +99,7 @@ func init() {
 	// reads as kind 0x21, a building of a by b cells from its record's cell
 	// (R2-ENGINE-1288, R2-ENGINE-2137); the stamp is the first game's
 	// (DIV-5746).
-	formatRows[alm.SecondFormat] = formatRow{own: own, ops: scriptprofile.OpsSecond, stocks: map[Kind]stockRule{KindStructure: shopStockRule}, extraTypes: []uint32{alm.SecondTypeLists, alm.SecondTypeMusic}, planes: map[Plane]PlaneRule{
+	formatRows[alm.SecondFormat] = formatRow{own: own, ops: scriptprofile.OpsSecond, stocks: map[Kind][]stockRule{KindStructure: {shopStockRule, innOfferRule}}, extraTypes: []uint32{alm.SecondTypeLists, alm.SecondTypeMusic}, planes: map[Plane]PlaneRule{
 		PlaneTile:       {},
 		PlaneHeight:     {Band: secondBand},
 		PlaneImpassable: {Band: secondBand, ClearsObjects: true},
