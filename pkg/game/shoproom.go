@@ -782,6 +782,7 @@ func (t *shopController) shopEquipFromPackValues(i int) ui.TownAction {
 		if !t.shopTakeOnePackItem(item) {
 			return ui.TownAction{}
 		}
+		t.shopDrinkPotion(item)
 		return ui.TownInfo("used")
 	}
 	if reader, spell, refusal, readable := t.shopBookReader(item); readable {
@@ -853,6 +854,7 @@ func (t *shopController) shopEquipFromShelfValues(i int) ui.TownAction {
 			return ui.TownAction{}
 		}
 		t.sess.Town.gold -= int(item.Price)
+		t.shopDrinkPotion(item.Instance())
 		return ui.TownInfo("used")
 	}
 	if reader, spell, refusal, readable := t.shopBookReader(item.Instance()); readable {
@@ -932,6 +934,7 @@ func (t *shopController) shopEquipFromTableValues(i int) ui.TownAction {
 		if !taken.Mine {
 			t.sess.Town.gold -= int(taken.ShopItem.Price)
 		}
+		t.shopDrinkPotion(taken.ShopItem.Instance())
 		return ui.TownInfo("used")
 	}
 	if reader, spell, refusal, readable := t.shopBookReader(place.ShopItem.Instance()); readable {

@@ -24,6 +24,7 @@ modder or developer can notice gets no entry.
 - [BASE] With the spell book open, F5 to F8 now pick the spell as a click on its book cell does, and the next click on a target casts it.
 - [BASE] Items that raise health or mana regeneration now show the value with a percent sign, as in the original.
 - [BASE] After C opens the spell book, F5 to F8 now pick the spell and the next click on a target casts it once and closes the book, as in the original.
+- [BASE] Body, Reaction, Mind and Spirit potions drunk in the town now raise the attribute for good, as in a mission.
 
 ## 0.170.0
 

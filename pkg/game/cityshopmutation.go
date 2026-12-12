@@ -1101,6 +1101,7 @@ func (t *shopController) cityShopUse(item ShopItem, take func() (ShopItem, error
 		if _, err := take(); err != nil {
 			return ui.TownAction{}, err
 		}
+		t.shopDrinkPotion(item.Instance())
 		return ui.TownInfo("used"), nil
 	}
 	if reader, spell, _, readable := t.shopBookReader(item.Instance()); readable {

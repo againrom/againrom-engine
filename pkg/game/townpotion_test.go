@@ -83,6 +83,13 @@ func TestTownPotionIsUsedUpAndChangesNothing(t *testing.T) {
 						f.Shop.table = []ShopPlace{{ShopItem: shopItemFromInstance(potion, 1), Mine: true}}
 					}
 					before := mapload.CloneParty(f.Carried)[0]
+					// An attribute potion raises its attribute for good; the rest change nothing.
+					var gain [4]int32
+					if k := shape.effect.Kind; k >= 2 && k <= 5 {
+						gain[map[uint8]int{2: 0, 4: 1, 3: 2, 5: 3}[k]] = int32(shape.effect.Operand)
+					}
+					drunk := before
+					drunk.Hero = mapload.PotionHero(before.Hero, gain)
 					gold := f.Town.Gold()
 					var action ui.TownAction
 					switch route {
@@ -101,12 +108,15 @@ func TestTownPotionIsUsedUpAndChangesNothing(t *testing.T) {
 						route == "shelf" && len(f.Shop.Shelf(ShelfMagic)) != 0 {
 						t.Fatalf("potion not used up: %+v pack %v table %v gold %d->%d", action, s.shopPackStacks(), f.Shop.Table(), gold, f.Town.Gold())
 					}
-					townPotionUnchanged(t, before, f.Carried[0], f.Table)
+					if gain != ([4]int32{}) && f.Carried[0].Hero == before.Hero {
+						t.Fatalf("attribute potion gave no gain: %+v", f.Carried[0].Hero)
+					}
+					townPotionUnchanged(t, drunk, f.Carried[0], f.Table)
 					if !topology || route != "pack" {
 						return
 					}
 					fresh := cityShopColdLoad(t, f)
-					townPotionUnchanged(t, before, fresh.Carried[0], fresh.Table)
+					townPotionUnchanged(t, drunk, fresh.Carried[0], fresh.Table)
 					m := &f.Carried[0]
 					w, st := townPotionMissionStart(t, fresh.Carried[:1])
 					control, cst := townPotionMissionStart(t, []mapload.PartyMember{*m})
