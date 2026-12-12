@@ -63,6 +63,9 @@ type ChargenSetup struct {
 	// Detailed is the source-backed wording used after Forward. It is nil for
 	// the legacy diagnostic screen.
 	Detailed *ChargenDetailed
+	// DifficultyLocked draws the three difficulty controls disabled: no
+	// pointer hit, no keyboard focus, no selection. The draft keeps Normal.
+	DifficultyLocked bool
 	// Preview projects a legal detailed draft without opening a mission. The
 	// callback owns the game-side derivation; this model only replaces its
 	// complete cached answer after an accepted edit.
@@ -417,7 +420,7 @@ func (c *Chargen) defaultName() bool {
 // SelectDifficulty changes only the pre-create draft. Forward, Back and the
 // detailed stat Reset preserve it; a newly opened generator starts at Normal.
 func (c *Chargen) SelectDifficulty(level int) {
-	if c != nil && c.stage == PreCreateStage && level >= 0 && level < generatorLevels {
+	if c != nil && c.stage == PreCreateStage && !c.setup.DifficultyLocked && level >= 0 && level < generatorLevels {
 		c.preLevel = level
 	}
 }
@@ -766,7 +769,21 @@ func (c *Chargen) Move(d int) {
 	if n == 0 {
 		return
 	}
+	step := 1
+	if d < 0 {
+		step = -1
+	}
 	c.focus = ((c.focus+d)%n + n) % n
+	for i := 0; i < n && c.focusOnLockedLevel(); i++ {
+		c.focus = ((c.focus+step)%n + n) % n
+	}
+}
+
+// focusOnLockedLevel reports a keyboard focus on a difficulty control that a
+// locked setup disables.
+func (c *Chargen) focusOnLockedLevel() bool {
+	id := c.preFocusControl()
+	return c.stage == PreCreateStage && c.setup.DifficultyLocked && id >= chargenLevel0 && id <= chargenLevel2
 }
 
 // Adjust drives the focused row: a choice row cycles its option index within

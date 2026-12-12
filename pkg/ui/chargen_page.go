@@ -197,7 +197,31 @@ func (c *Chargen) heroState(i int, hover chargenControl) generatorState {
 
 func (c *Chargen) levelState(i int, hover chargenControl) generatorState {
 	id := chargenLevel0 + chargenControl(i)
+	if c.setup.DifficultyLocked {
+		return generatorState{}
+	}
 	return generatorState{selected: c.preLevel == i, hovered: hover == id || c.preFocusControl() == id}
+}
+
+// drawLevels draws the three difficulty controls. A locked setup draws none
+// of their state art: the background already holds each at rest, and the
+// generator art has no disabled picture, so the control's own pixels (the
+// mask bytes it owns, else its art rectangle) take remapDisabled.
+func (c *Chargen) drawLevels(dst *image.RGBA, hover chargenControl) {
+	l, p := c.layout(), c.art()
+	if !c.setup.DifficultyLocked {
+		for i := range l.PreCreate.Levels {
+			drawStateArt(dst, l.PreCreate.Levels[i].Art, p.Levels[i], c.levelState(i, hover))
+		}
+		return
+	}
+	for i, lv := range l.PreCreate.Levels {
+		if m := p.PreMask; m != nil {
+			remapDisabledOwned(dst, m.Bounds(), func(x, y int) bool { return int(m.ColorIndexAt(x, y)) == lv.Mask })
+		} else {
+			remapDisabled(dst, preControlRect(c, chargenLevel0+chargenControl(i)))
+		}
+	}
 }
 
 // preControlRegion is a pre-create control's own rectangle: the name field,
@@ -265,7 +289,7 @@ func composePreCreateCycle(dst *image.RGBA, c *Chargen, p *ChargenPresentation) 
 			ns.neighbourHovered = true
 			drawStateArt(dst, l.PreCreate.Heroes[*n].Art, p.Choices[*n], ns)
 		}
-	case id >= chargenLevel0 && id <= chargenLevel2:
+	case id >= chargenLevel0 && id <= chargenLevel2 && !c.setup.DifficultyLocked:
 		i := int(id - chargenLevel0)
 		s := c.levelState(i, chargenNone)
 		s.selected, s.hovered = s.selected && focus != id, true
@@ -425,9 +449,13 @@ func preControlAt(c *Chargen, p image.Point) chargenControl {
 		if !p.In(art.PreMask.Bounds()) {
 			return chargenNone
 		}
-		return preMaskControl(l, art.PreMask.ColorIndexAt(p.X, p.Y))
+		id := preMaskControl(l, art.PreMask.ColorIndexAt(p.X, p.Y))
+		if c.setup.DifficultyLocked && id >= chargenLevel0 && id <= chargenLevel2 {
+			return chargenNone
+		}
+		return id
 	}
-	for id := chargenLevel0; id <= chargenLevel2; id++ {
+	for id := chargenLevel0; id <= chargenLevel2 && !c.setup.DifficultyLocked; id++ {
 		if rows.holds(int(id), p) {
 			return id
 		}
@@ -602,9 +630,7 @@ func composeChargenPage(c *Chargen, hover, pressed chargenControl, tipState ...T
 	pre := &l.PreCreate
 	copyNative(dst, p.Background, pre.Background.At.Pt(), dst.Bounds())
 	c.paintLoops(dst)
-	for i := range pre.Levels {
-		drawStateArt(dst, pre.Levels[i].Art, p.Levels[i], c.levelState(i, hover))
-	}
+	c.drawLevels(dst, hover)
 	for _, i := range pre.HeroOrder {
 		drawStateArt(dst, pre.Heroes[i].Art, p.Choices[i], c.heroState(i, hover))
 	}

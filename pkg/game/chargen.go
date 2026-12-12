@@ -255,6 +255,7 @@ func (in *InstallResources) roomCardFromGenerator() bool {
 func (f *FrontEnd) generatorSetup(setup *ui.ChargenSetup, start generatorStart) {
 	p := f.generatorRow()
 	setup.AcceptShowsTown = start == generatorStartTown
+	setup.DifficultyLocked = start == generatorStartCharacter
 	for i, h := range f.generator().PreCreate.Heroes {
 		if i >= len(setup.Presets) {
 			break

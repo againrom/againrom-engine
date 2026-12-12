@@ -93,6 +93,8 @@ type HeadlessChargenControl struct {
 	Label  string `json:"label,omitempty"`
 	Value  int    `json:"value,omitempty"`
 	Chosen bool   `json:"chosen,omitempty"`
+	// Disabled marks a control the page draws grey and takes no input on.
+	Disabled bool `json:"disabled,omitempty"`
 }
 
 // HeadlessChargen is the generation screen as a scenario sees it: which page is
@@ -188,8 +190,12 @@ func (c *Chargen) preCreateControls() []HeadlessChargenControl {
 		HeadlessChargenControl{Focus: c.focusIndex(chargenBack), Kind: ChargenControlBack},
 		HeadlessChargenControl{Focus: c.focusIndex(chargenForward), Kind: ChargenControlForward})
 	for i, label := range []string{"easy", "normal", "hard"} {
-		out = append(out, HeadlessChargenControl{Focus: c.focusIndex(chargenLevel0 + chargenControl(i)), Kind: ChargenControlDifficulty,
-			Label: label, Value: i + 1, Chosen: c.preLevel == i})
+		focus := c.focusIndex(chargenLevel0 + chargenControl(i))
+		if c.setup.DifficultyLocked {
+			focus = -1
+		}
+		out = append(out, HeadlessChargenControl{Focus: focus, Kind: ChargenControlDifficulty,
+			Label: label, Value: i + 1, Chosen: c.preLevel == i, Disabled: c.setup.DifficultyLocked})
 	}
 	return out
 }

@@ -67,8 +67,27 @@ func drawWidgetSprite(dst, pic *image.RGBA, at image.Point, clip image.Rectangle
 // remapDisabled is the level-3 remap a disabled widget requests over r
 // after painting.
 func remapDisabled(dst *image.RGBA, r image.Rectangle) {
-	if l, err := backdrop.New(backdrop.RGB565, backdrop.Full); err == nil {
+	remapDisabledOwned(dst, r, nil)
+}
+
+// remapDisabledOwned is remapDisabled over only the pixels owned reports in
+// r; a nil owned takes every pixel of r.
+func remapDisabledOwned(dst *image.RGBA, r image.Rectangle, owned func(x, y int) bool) {
+	l, err := backdrop.New(backdrop.RGB565, backdrop.Full)
+	if err != nil {
+		return
+	}
+	if owned == nil {
 		l.Apply(dst, r, dst.Bounds(), 1)
+		return
+	}
+	r = r.Intersect(dst.Bounds())
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			if owned(x, y) {
+				l.Apply(dst, image.Rect(x, y, x+1, y+1), dst.Bounds(), 1)
+			}
+		}
 	}
 }
 

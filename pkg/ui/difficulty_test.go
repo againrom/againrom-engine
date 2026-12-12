@@ -83,6 +83,41 @@ func TestChargenDifficultyDraftInputAndState(t *testing.T) {
 	if NewChargen(setup).Difficulty() != 2 {
 		t.Fatal("new generator inherited a previous draft")
 	}
+
+	// A locked setup (the multiplayer entry) disables the three controls.
+	open := setup
+	setup.DifficultyLocked = true
+	lc := NewChargen(setup)
+	la := newTestApp(t, appRows(1), okLoader(t))
+	if err := la.OpenChargen(lc, func(ChargenResult) (MapOpener, error) { return okOpener(t), nil }); err != nil {
+		t.Fatal(err)
+	}
+	state, _ := la.HeadlessChargenState()
+	for _, name := range []string{"easy", "normal", "hard"} {
+		if ctl, ok := state.Control(ChargenControlDifficulty, name); !ok || !ctl.Disabled || ctl.Focus != -1 {
+			t.Fatalf("locked %s control: %+v", name, ctl)
+		}
+	}
+	for range 2 * len(testGenerator().PreCreate.Focus) {
+		if err := la.HeadlessKey("down"); err != nil {
+			t.Fatal(err)
+		}
+		if id := lc.preFocusControl(); id >= chargenLevel0 && id <= chargenLevel2 {
+			t.Fatal("keyboard focus reached a locked difficulty control")
+		}
+	}
+	for i := range 3 {
+		pt := preLevelOrigin[i].Add(image.Pt(2, 2))
+		la.step(appInput{CursorX: pt.X, CursorY: pt.Y, PrimaryPressed: true}, now)
+		la.step(appInput{CursorX: pt.X, CursorY: pt.Y, PrimaryReleased: true}, now)
+		if lc.Difficulty() != 2 {
+			t.Fatalf("click on locked level %d changed difficulty to %d", i, lc.Difficulty())
+		}
+	}
+	p := preLevelOrigin[0].Add(image.Pt(1, 1))
+	if composeChargenPage(lc, chargenNone, chargenNone).RGBAAt(p.X, p.Y) == composeChargenPage(NewChargen(open), chargenNone, chargenNone).RGBAAt(p.X, p.Y) {
+		t.Fatal("locked level draws as an enabled one")
+	}
 }
 
 func TestChargenDifficultyArtStates(t *testing.T) {

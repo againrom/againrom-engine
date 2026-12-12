@@ -32,6 +32,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Multiplayer: the Games and Players lists stand inside their box; the character file keeps the gold at a death, on Change Map, on Exit to Windows and on closing the window; a hero hit to exactly zero health falls and can return with Space; a multiplayer map has no save or load.
 - [ROM2] A computer mage heals a unit that is both its ally and its enemy, as the original does, and an empty spell book walk takes the original's one random draw.
 - [ROM2] Multiplayer opens the original's full-screen character page (gold and counts, statistics card, figure, Accept, Delete, Rename, Cancel); Rename keeps Russian names; the connection boxes take the original's sizes and colours, and Select Connection stands over the statistics page after the generator's Accept.
+- [BASE] Multiplayer: the character generator's difficulty buttons are grey and inert; the character keeps Normal.
 
 ### For map makers and modders
 
