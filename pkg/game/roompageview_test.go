@@ -172,6 +172,18 @@ func TestRoomPersonCardFollowsItsRoomData(t *testing.T) {
 	}
 }
 
+func TestSessionInnCentresQuestPortraitInOval(t *testing.T) {
+	portrait := image.NewRGBA(image.Rect(0, 0, 160, 240))
+	draw.Draw(portrait, image.Rect(16, 50, 138, 198), image.NewUniform(roomPageFigInk), image.Point{}, draw.Src)
+	for _, tc := range secondVisitTowns {
+		seats := secondTownDescription(tc.town).Room("inn").QuestSeats
+		p := placeNotePerson(seats, image.Pt(640, 480), nil, "", portrait)
+		if got, want := opaqueBounds(p.Picture), image.Rect(27, 290, 149, 438); got != want {
+			t.Errorf("%s quest portrait = %v, want %v in the oval", tc.name, got, want)
+		}
+	}
+}
+
 // TestFirstTavernRoomCarriesItsPageGeometry pins the first game's tavern
 // room data: 48x64 seats six a row from the bottom-left, the card moved
 // right by 12 over its board and the figure centred and moved by (8,1).

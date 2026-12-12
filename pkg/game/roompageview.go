@@ -2,7 +2,6 @@ package game
 
 import (
 	"image"
-	"image/draw"
 
 	"againrom/pkg/render/text"
 	"againrom/pkg/town"
@@ -180,12 +179,8 @@ func placeNotePerson(s *town.SeatSpec, size image.Point, font *text.Font, note s
 		box := c.Rect.Rectangle()
 		ui.DrawQuestText(canvas, font, note, box.Min.Add(c.Offset.Pt()), box.Dx()-2*c.Offset.Pt().X, font.Height()+2, ui.CardLabelInk)
 	}
-	if f := s.Figure; f != nil && portrait != nil {
-		box := f.Rect.Rectangle()
-		fig := ui.RoomFigure{Rect: box, Offset: f.Offset.Pt(), Centre: f.Centre}
-		at := fig.Origin(portrait.Bounds().Size())
-		dst := image.Rectangle{Min: at, Max: at.Add(portrait.Bounds().Size())}.Intersect(box)
-		draw.Draw(canvas, dst, portrait, portrait.Bounds().Min.Add(dst.Min.Sub(at)), draw.Over)
+	if portrait != nil {
+		ui.DrawRoomPerson(canvas, placeRoomPerson(s, nil, ui.TownCharacterView{}, portrait))
 	}
 	return ui.RoomPerson{Picture: canvas}
 }
