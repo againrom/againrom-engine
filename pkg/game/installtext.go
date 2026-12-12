@@ -238,12 +238,20 @@ func encodeInstallRunes(s string, selector int, fallback bool) []byte {
 	return []byte(b)
 }
 
-// EncodeHostText is the editor's host text in the font's bytes: on a selector
-// that remaps the font a rune in textFallback takes its plain form, then the
-// codec's Substitute policy draws '?' for a rune with no byte or a byte that
-// draws another letter. Other selectors encode as before.
+type hostFallback uint8
+
+const (
+	hostDefault hostFallback = iota
+	hostLatinWithoutCodePage
+)
+
+// EncodeHostText uses plain forms on remapped fonts and '?' for missing glyphs.
 func EncodeHostText(s string, selector int) string {
-	k := hostTextKey{s, selector}
+	return encodeHostText(s, selector, hostDefault)
+}
+
+func encodeHostText(s string, selector int, fallback hostFallback) string {
+	k := hostTextKey{s, selector, fallback}
 	hostTexts.Lock()
 	b, ok := hostTexts.m[k]
 	hostTexts.Unlock()
@@ -251,6 +259,9 @@ func EncodeHostText(s string, selector int) string {
 		return b
 	}
 	t := s
+	if fallback == hostLatinWithoutCodePage && locale.CodePageOf(selector) == 0 {
+		t = latinForm(t)
+	}
 	if locale.FontRemaps(selector) {
 		t = plainForm(t)
 	}
@@ -309,6 +320,7 @@ const hostTextKept = 4096
 type hostTextKey struct {
 	s        string
 	selector int
+	fallback hostFallback
 }
 
 // ModTextDropped reports the first rune of a mod's text file that the base
