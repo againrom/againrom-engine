@@ -2,11 +2,11 @@
 
 ## Result
 
-In a second-game session, entering a map Inn opens the Inn page of its town kind with no campaign speaker,
-no Sleep, Hire or Talk, and no dialogue. The Inn's offers stand as quest cards along the bottom. A selected
-card shows its line and its target's portrait; About quest shows what the quest kind asks. Get marks the card
-GIVEN, a second Get removes the mark and Get on another card moves it. Leaving with a GIVEN card takes the
-quest, the line that the quest was accepted appears, and the quest stays open for the map.
+In a second-game session, a map Inn opens the Inn page of its town kind with no campaign speaker or dialogue,
+and its offers stand as quest cards along the bottom. A selected card shows its line and its target's
+portrait; About quest opens a box with Ok saying what the quest kind asks. Get marks the card GIVEN, a second
+Get removes the mark and Get on another card moves it. Leaving with a GIVEN card takes the quest, the accepted
+line appears, and a QUESTS panel at the map's upper left lists each open quest by its card line.
 
 ## Authority
 
@@ -28,6 +28,8 @@ quest, the line that the quest was accepted appears, and the quest stays open fo
 6. Exit with a GIVEN card takes that offer by its key; the quest stays open for the map.
 7. On the held quest's card Get removes GIVEN, and Exit then gives the quest up.
 8. A town Inn keeps Sleep, Hire, Talk and Exit in the shop's four-button layout.
+9. About quest opens a box with the kind's description and one Ok; Ok, Enter and Escape close it, the page stays.
+10. While the player holds open quests, the map's QUESTS panel lists each by its card line; with none it is gone.
 
 ## Code
 
@@ -37,15 +39,16 @@ quest, the line that the quest was accepted appears, and the quest stays open fo
 | page buttons and seats | `pkg/game/innquestpage.go:53` pageRoom over the town JSON | `if` conditions, `quest-seats` grid |
 | card list | `pkg/game/inn.go:68` innPageSeats | quest seats `innquestpage.go:35` |
 | page actions | `pkg/game/inn.go` innAction | Get and About quest `innquestpage.go:74` |
-| popup box | `pkg/game/tips.go:128` room tip | About quest text in the Inn room's popup |
-| offer generator | `pkg/sim/innquest.go:112` OpenInn | blocks 1 and 2, keyed offers |
+| popup box | `pkg/ui/widgetnotice.go:27` dialogRun, text window `dialog.go:495` | town box `townbox.go:28` |
+| map quest panel | `pkg/ui/messageline.go:241` messagePresent | panel `messageline.go:324` as a Dialog value |
+| offer generator | `pkg/sim/innquest.go:112` OpenInn | blocks 1 and 2, keyed offers; `InnTaken` |
 | session state record | `pkg/game/missionshop.go:85` missionShopVisit | GIVEN and give-up marks; request at close `innquestpage.go:114` |
 
 ## Proof
 
 | test | rules |
 |---|---|
-| `TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne` | 1, 4, 5, 6 |
+| `TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne` | 1, 4, 5, 6, 9, 10 |
 | `TestSessionSecondInnShowsNoCampaignSpeaker` | 1, 2, 4 |
 | `TestMapInnQuestsSurviveMissionSaveAndPayOnce` | 3, 6 |
 | `TestSecondInnButtonsAreSleepFirstInTheShopsLayout`, `TestSecondInnSleepButtonAndCardProfiles` | 8 |
@@ -56,5 +59,5 @@ Release tests at the release: `TestReleaseSecondInnHire*`, `TestTavernInterior*`
 
 ## Open debt
 
-- The map's QUESTS panel, completion, rewards and notices: BACKLOG item 2.
+- Completion, rewards and notices: BACKLOG item 2. The panel's kind icon and the box's line rule: DIV-5310.
 - Generator blocks 3, 4, 5, 7, 8 and 9 and the class, level and distance gates: DIV-5310.
