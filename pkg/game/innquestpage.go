@@ -97,7 +97,7 @@ func (t *townScreen) showTakenQuests() {
 		return
 	}
 	var lines []string
-	for _, o := range v.live.world.InnTaken(v.owner) {
+	for _, o := range v.building.InnTaken(v.live.world) {
 		if s := t.questCardText(o); s != "" {
 			lines = append(lines, s)
 		}
