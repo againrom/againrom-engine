@@ -224,7 +224,9 @@ func Fit(m Manifest, base string) []Refusal {
 	}
 	if !Applies(m.AppliesTo, base) {
 		bases := strings.Join(m.AppliesTo, ",")
-		reason := Refuse("editor.mod.why.appliesto", fmt.Errorf("applies-to %s does not include the active base %s", bases, base), bases, base)
+		reason := Refuse("editor.mod.why.appliesto", fmt.Errorf("applies-to %s does not include the active base %s", bases, base), bases, base).ReadWith(func(rd Reader) (string, []any) {
+			return "editor.mod.why.appliesto", []any{rd.BaseNames(bases), rd.BaseNames(base)}
+		})
 		out = append(out, Refusal{Kind: RefusedBase, Mod: m.ID, Base: base, AppliesTo: m.AppliesTo,
 			err: fmt.Errorf("mod %q: %w", m.ID, reason)})
 	}

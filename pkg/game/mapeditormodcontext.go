@@ -116,8 +116,8 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 
 func (x *MapInspector) contextError(err error) string {
 	var r *words.Refusal
-	if errors.As(err, &r) && r.ID == "editor.mod.err.bodyinstall" {
-		return r.Worded(words.For(x.pageLanguage()))
+	if errors.As(err, &r) {
+		return r.WordedBy(words.For(x.pageLanguage()), modReader{x: x})
 	}
 	return err.Error()
 }

@@ -43,11 +43,7 @@ func (x *MapInspector) modRefusal(line string, cause error) string {
 	var r *words.Refusal
 	var say string
 	if errors.As(cause, &r) {
-		local := *r
-		if r.ID == "editor.mod.why.appliesto" {
-			local.Args = []any{x.baseNames(r.Args[0].(string)), x.baseNames(r.Args[1].(string))}
-		}
-		say = local.Worded(words.For(x.pageLanguage()))
+		say = r.WordedBy(words.For(x.pageLanguage()), modReader{x: x})
 	} else {
 		say = fmt.Sprintf(x.word("editor.mod.why.other"), reason)
 	}
@@ -70,22 +66,7 @@ func (s *mapInspectionEdits) modWarningLine(warning error) ui.ModStatusLine {
 	line := ui.ModStatusLine{Page: opens}
 	var r *words.Refusal
 	if errors.As(warning, &r) {
-		local := *r
-		switch r.ID {
-		case "editor.mod.warn.mapplain":
-			file := r.Args[0].(string)
-			if name := s.warnedMission(file); name != "" {
-				local.ID = "editor.mod.warn.map"
-				local.Args = []any{name, file, r.Args[1]}
-			}
-		case "editor.mod.warn.companion":
-			d := &editorModDocument{}
-			if s.workspace != nil && s.workspace.Project != nil {
-				d = s.workspace.Project
-			}
-			local.Args = []any{s.missionLabel(d, r.Args[0].(int)), s.characterLabel(r.Args[1].(int))}
-		}
-		line.Text = local.Worded(words.For(x.pageLanguage()))
+		line.Text = r.WordedBy(words.For(x.pageLanguage()), modReader{x: x, s: s})
 		return line
 	}
 	if page != "" {
@@ -95,6 +76,32 @@ func (s *mapInspectionEdits) modWarningLine(warning error) ui.ModStatusLine {
 	line.Text = fmt.Sprintf(x.word("editor.mod.warn.other"), reason)
 	return line
 }
+
+// modReader gives a refusal the names the window knows. Without the edits
+// there is no project to name missions from.
+type modReader struct {
+	x *MapInspector
+	s *mapInspectionEdits
+}
+
+func (r modReader) BaseNames(list string) string { return r.x.baseNames(list) }
+
+func (r modReader) MissionOf(mapFile string) string {
+	if r.s == nil {
+		return ""
+	}
+	return r.s.warnedMission(mapFile)
+}
+
+func (r modReader) MissionLabel(number int) string {
+	d := &editorModDocument{}
+	if r.s != nil && r.s.workspace != nil && r.s.workspace.Project != nil {
+		d = r.s.workspace.Project
+	}
+	return r.s.missionLabel(d, number)
+}
+
+func (r modReader) CharacterLabel(npc int) string { return r.s.characterLabel(npc) }
 
 // warnedMission is the name of the mission whose map is the file a check
 // warning names: its title, else its key; empty when no row holds that map.

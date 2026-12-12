@@ -99,11 +99,11 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 				}
 				end := strings.Index(t, "]]")
 				if end < 0 {
-					return nil, fmt.Errorf("line %d: unterminated table header", n+1)
+					return nil, Refuse("editor.mod.why.tomlheader", fmt.Errorf("line %d: unterminated table header", n+1), n+1)
 				}
 				name := strings.TrimSpace(t[2:end])
 				if !validKey(name) {
-					return nil, fmt.Errorf("line %d: %q is not a plain table name", n+1, name)
+					return nil, Refuse("editor.mod.why.tomltable", fmt.Errorf("line %d: %q is not a plain table name", n+1, name), n+1, name)
 				}
 				if err := onlyComment(t[end+2:]); err != nil {
 					return nil, fmt.Errorf("line %d: %w", n+1, err)
@@ -117,11 +117,11 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 			}
 			end := strings.IndexByte(t, ']')
 			if end < 0 {
-				return nil, fmt.Errorf("line %d: unterminated table header", n+1)
+				return nil, Refuse("editor.mod.why.tomlheader", fmt.Errorf("line %d: unterminated table header", n+1), n+1)
 			}
 			name := strings.TrimSpace(t[1:end])
 			if !validKey(name) {
-				return nil, fmt.Errorf("line %d: %q is not a plain table name", n+1, name)
+				return nil, Refuse("editor.mod.why.tomltable", fmt.Errorf("line %d: %q is not a plain table name", n+1, name), n+1, name)
 			}
 			if err := onlyComment(t[end+1:]); err != nil {
 				return nil, fmt.Errorf("line %d: %w", n+1, err)
@@ -141,7 +141,7 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 			}
 			rest = strings.TrimSpace(rest)
 			if !strings.HasPrefix(rest, "=") {
-				return nil, fmt.Errorf("line %d: expected key = value", n+1)
+				return nil, Refuse("editor.mod.why.tomlpair", fmt.Errorf("line %d: expected key = value", n+1), n+1)
 			}
 			if err := CheckTextKey(k); err != nil {
 				return nil, fmt.Errorf("line %d: %w", n+1, err)
@@ -150,11 +150,11 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 		} else {
 			eq := strings.IndexByte(t, '=')
 			if eq <= 0 {
-				return nil, fmt.Errorf("line %d: expected key = value", n+1)
+				return nil, Refuse("editor.mod.why.tomlpair", fmt.Errorf("line %d: expected key = value", n+1), n+1)
 			}
 			key = strings.TrimSpace(t[:eq])
 			if !validKey(key) {
-				return nil, fmt.Errorf("line %d: %q is not a plain key", n+1, key)
+				return nil, Refuse("editor.mod.why.tomlkey", fmt.Errorf("line %d: %q is not a plain key", n+1, key), n+1, key)
 			}
 			after = t[eq+1:]
 		}

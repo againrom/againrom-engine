@@ -40,6 +40,7 @@ modder or developer can notice gets no entry.
 
 - [ROM2] The map editor edits a second-game Inn's quest offer flags and item, beside each Shop's stock bounds.
 - [BASE] Map panel: a Briefing line shows the mission's briefing text and opens it for editing; the Task window, X briefing.txt, the mod window and the panel share one text.
+- [BASE] syntax errors in mod TOML files (unclosed table header, bad key = value line, bad table or key name) now read in Russian in the map editor
 
 ## 0.170.0
 

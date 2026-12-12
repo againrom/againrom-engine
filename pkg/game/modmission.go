@@ -479,7 +479,9 @@ func (f *FrontEnd) companionWarning(c Campaign, d mod.MissionData, m mod.Mission
 	}
 	if _, ok := met.meeting(npc, landingTown(c, d, m)); !ok {
 		log := itemFileError(m.Mod, m.File, m.Line, "companion %d of mission %d is met nowhere after it; his record joins nowhere", npc, m.Number)
-		return mod.Refuse("editor.mod.warn.companion", log, m.Number, npc), nil
+		return mod.Refuse("editor.mod.warn.companion", log, m.Number, npc).ReadWith(func(rd mod.Reader) (string, []any) {
+			return "editor.mod.warn.companion", []any{rd.MissionLabel(m.Number), rd.CharacterLabel(npc)}
+		}), nil
 	}
 	return nil, nil
 }
@@ -853,7 +855,13 @@ func (f *FrontEnd) modMapWarnings(d mod.MissionData) (mod.Warnings, error) {
 			if m.Map != "" && !strings.ContainsAny(m.Map, " \t\r\n\f") &&
 				(finding.Kind == "" || finding.Index >= 0) &&
 				(!finding.HasCell || finding.Cell.X >= 0 && finding.Cell.Y >= 0) {
-				warning = mod.Refuse("editor.mod.warn.mapplain", warning, m.Map, finding.Text)
+				file, text := m.Map, finding.Text
+				warning = mod.Refuse("editor.mod.warn.mapplain", warning, file, text).ReadWith(func(rd mod.Reader) (string, []any) {
+					if name := rd.MissionOf(file); name != "" {
+						return "editor.mod.warn.map", []any{name, file, text}
+					}
+					return "editor.mod.warn.mapplain", []any{file, text}
+				})
 			}
 			warnings = append(warnings, warning)
 		}
