@@ -148,6 +148,37 @@ func (w *World) innPlayerOrder() []uint32 {
 	return owners
 }
 
+// innKillDeath counts a death toward the open kill and hunt quests of the
+// player whose unit took the kill: a kill quest finishes on its named unit, a
+// hunt on its count of units of its class (R2-ENGINE-3786, kinds 1 and 2).
+func (w *World) innKillDeath(e Entity) {
+	if !w.game.innDeliveries || !w.visits || !e.HasKillCredit || len(w.rom2.InnQuests) == 0 {
+		return
+	}
+	k := indexOfEntity(w.entities, e.KillCreditSource)
+	if k < 0 {
+		return
+	}
+	killer := w.entities[k].Owner
+	for i := range w.rom2.InnQuests {
+		q := &w.rom2.InnQuests[i]
+		if q.State != innActive || q.Owner != killer {
+			continue
+		}
+		switch {
+		case q.Kind == innKill && q.Subject == uint32(e.ID):
+			q.Progress = q.Count
+		case q.Kind == innHunt && q.Subject == uint32(e.Class):
+			q.Progress = min(q.Progress+1, q.Count)
+		default:
+			continue
+		}
+		if q.Progress >= q.Count {
+			q.State = innFinished
+		}
+	}
+}
+
 func (w *World) innEscortDeath(e Entity) {
 	if !w.game.innDeliveries || e.RetainedU148() != 0 {
 		return

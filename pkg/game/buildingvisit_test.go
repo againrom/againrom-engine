@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -357,6 +358,7 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 		t.Fatalf("Escape left the box open %v, page open %v; want the box closed over the page", open, s.MissionShopOpen())
 	}
 	s.in.Words.Hover[mainSlotQuestCard+1], s.in.Words.Hover[mainSlotQuestPanel] = "KILL %d MONSTERS. NAME: %s.", "QUESTS:"
+	s.in.Words.QuestFailed = ui.AuthoredWords().QuestFailed
 	line := s.questCardText(w, *seats[1].quest)
 	s.Back()
 	taken := w.CurrentPolicy().ROM2.InnQuests
@@ -386,5 +388,8 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	v.f.live.deterministicFrame()
 	if _, lines := v.f.live.view.Quests(); len(lines) != 0 {
 		t.Fatalf("map QUESTS panel %q after the quest failed, want none", lines)
+	}
+	if !slices.ContainsFunc(v.f.live.view.MessageLines(), func(m ui.MessageLine) bool { return m.Text == s.in.Words.QuestFailed }) {
+		t.Fatalf("no failed notice among %v", v.f.live.view.MessageLines())
 	}
 }

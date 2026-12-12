@@ -46,6 +46,8 @@ type InnQuest struct {
 	OfferPasses                   uint8          `json:",omitempty"`
 	// Count is a hunt's kill count; zero on every other kind.
 	Count uint8 `json:",omitempty"`
+	// Progress is the kills counted toward Count; zero on every other kind.
+	Progress uint8 `json:",omitempty"`
 }
 
 func cloneInnQuests(rows []InnQuest) []InnQuest {
@@ -78,7 +80,7 @@ func (r innRecords) validate() error {
 		hunt := q.Kind == innKill || q.Kind == innHunt
 		if !hunt && (q.Kind < innEscort || q.Kind > innMessage || q.Target == 0 || q.Target == q.Giver || q.Count != 0) ||
 			hunt && (q.Target != 0 || q.Kind == innKill && q.Count != 1 || q.Count == 0 || q.Count > innHuntMost) ||
-			q.State > innOffered || q.Owner == 0 ||
+			q.State > innOffered || q.Owner == 0 || q.Progress > q.Count ||
 			q.Kind == innParcel && (q.Subject == 0 || q.Subject > 65535) ||
 			len(q.Prizes) > 254 || q.Ready && q.State != innFinished || !q.Ready && len(q.Prizes) > 0 ||
 			q.OfferPasses > 121 || q.State != innOffered && q.OfferPasses != 0 {

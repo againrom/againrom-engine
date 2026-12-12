@@ -28,6 +28,11 @@ const InnGiveUp = 0xaaaaaaaa
 // innHuntMost is the largest kill count a hunt offer names (R2-ENGINE-536).
 const innHuntMost = 9
 
+// innHuntDivisor divides the hero's experience total into a kill offer's
+// reward: the offer classes' reward fields are unread, so a kill pays as a
+// parcel does.
+const innHuntDivisor = 100
+
 type InnSite struct {
 	Structure StructureID
 	Key       uint32
@@ -154,7 +159,7 @@ func (v BuildingVisit) OpenInn(w *World, privilege byte) {
 	s, _ := w.scriptStructure(site.Structure, true)
 	hunt := func(kind uint8, subject uint32, count uint8) {
 		if len(w.rom2.InnQuests) < maxROM2Groups {
-			w.rom2.InnQuests = append(w.rom2.InnQuests, InnQuest{Kind: kind, State: innOffered, Owner: visitor.Owner, Giver: site.Key, Subject: subject, Count: count, OfferPasses: passes})
+			w.rom2.InnQuests = append(w.rom2.InnQuests, InnQuest{Kind: kind, State: innOffered, Owner: visitor.Owner, Giver: site.Key, Subject: subject, Count: count, Reward: total / innHuntDivisor, OfferPasses: passes})
 		}
 	}
 	if w.visits {
@@ -249,6 +254,8 @@ type InnOption struct {
 	Col, Row int32
 	Item     uint16
 	Amount   int32
+	Failed   bool
+	Giver    uint32
 	quest    int
 	prize    int
 }
@@ -290,7 +297,7 @@ func (v BuildingVisit) InnOptions(w *World) []InnOption {
 // option is quest row i as a list entry; a delivery whose Inn the map no
 // longer holds has none.
 func (q InnQuest) option(w *World, i int) (InnOption, bool) {
-	o := InnOption{Key: fmt.Sprintf("quest%d", q.Kind), Kind: q.Kind, Subject: q.Subject, Count: q.Count, Target: q.Target, quest: i}
+	o := InnOption{Key: fmt.Sprintf("quest%d", q.Kind), Kind: q.Kind, Subject: q.Subject, Count: q.Count, Target: q.Target, Giver: q.Giver, quest: i}
 	if q.Target == 0 {
 		return o, true
 	}
@@ -388,20 +395,88 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) bool {
 		w.clearInnOffers(q.Giver, q.Owner)
 		return true
 	}
-	switch o.Key {
-	case "treasuremoney":
-		if !w.creditMoney(e.Owner, uint32(q.payment())) {
-			return false
-		}
-	case "treasurexp":
-		w.innTraining(indexOfEntity(w.entities, e.ID), q.payment())
-	case "treasureitem":
-		if uint32(index) >= uint32(len(choices)-1) || !w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], 1)}, w.Purse(e.Owner)) {
-			return false
-		}
+	if !w.payInnOption(e, q, o) {
+		return false
 	}
 	w.rom2.InnQuests = slices.Delete(w.rom2.InnQuests, o.quest, o.quest+1)
 	return true
+}
+
+// payInnOption pays one entry of a finished quest's reward list to the
+// visitor: gold to the purse, experience through skill training, an item to
+// the pack.
+func (w *World) payInnOption(e Entity, q InnQuest, o InnOption) bool {
+	switch o.Key {
+	case "treasuremoney":
+		return w.creditMoney(e.Owner, uint32(q.payment()))
+	case "treasurexp":
+		w.innTraining(indexOfEntity(w.entities, e.ID), q.payment())
+	case "treasureitem":
+		return o.prize < len(q.Prizes) && w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], 1)}, w.Purse(e.Owner))
+	}
+	return true
+}
+
+// InnReward is what a hand-in paid: gold, experience and the items that
+// fitted the pack.
+type InnReward struct {
+	Kind             uint8
+	Gold, Experience int32
+	Items            int
+}
+
+// InnHandIn settles the visitor's finished quest of this Inn on a session
+// map, where the page has no reward list to choose from: every entry of the
+// list is paid, then the quest is removed so the Inn offers again. An entry
+// that cannot be paid (a full pack) is lost with the list. A quest of no
+// reward builds no list and stays finished (R2-ENGINE-2342).
+func (v BuildingVisit) InnHandIn(w *World) (InnReward, bool) {
+	e, site, ok := v.inn(w)
+	if !ok || !w.visits {
+		return InnReward{}, false
+	}
+	i := slices.IndexFunc(w.rom2.InnQuests, func(q InnQuest) bool {
+		return q.Owner == e.Owner && q.Giver == site.Key && q.State == innFinished
+	})
+	if i < 0 {
+		return InnReward{}, false
+	}
+	q := w.rom2.InnQuests[i]
+	if !q.Ready {
+		return InnReward{}, false
+	}
+	paid := InnReward{Kind: q.Kind}
+	for _, o := range v.InnOptions(w) {
+		if !w.payInnOption(e, q, o) {
+			continue
+		}
+		switch o.Key {
+		case "treasuremoney":
+			paid.Gold = q.payment()
+		case "treasurexp":
+			paid.Experience = q.payment()
+		case "treasureitem":
+			paid.Items++
+		}
+	}
+	w.rom2.InnQuests = slices.Delete(w.rom2.InnQuests, i, i+1)
+	return paid, true
+}
+
+// InnSettled is the visitor's finished and failed quests: the entries a
+// notice names, each with its Failed mark.
+func (BuildingVisit) InnSettled(w *World, owner uint32) []InnOption {
+	var out []InnOption
+	for i, q := range w.rom2.InnQuests {
+		if q.Owner != owner || q.State != innFinished && q.State != innFailed {
+			continue
+		}
+		if o, ok := q.option(w, i); ok {
+			o.Failed = q.State == innFailed
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 func (w *World) innTraining(i int, amount int32) {

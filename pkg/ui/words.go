@@ -78,7 +78,13 @@ type Words struct {
 	NewMission string
 	// QuestAccepted is patch.txt row 0x58, the line a quest taken at a map
 	// Inn posts (owner observation, DIV-5310).
-	QuestAccepted   string
+	QuestAccepted string
+	// QuestDone, QuestFailed and QuestReward are the lines a finished quest,
+	// a failed quest and its payment post; the reward line takes gold,
+	// experience and the item count (DIV-5310).
+	QuestDone       string
+	QuestFailed     string
+	QuestReward     string
 	MenuExitMain    string
 	MenuExitWindows string
 
@@ -297,6 +303,9 @@ func AuthoredWords() Words {
 		QuestHeading:        "Quest Objectives and Hints:",
 		NewMission:          "You've got a new mission!",
 		QuestAccepted:       "You have accepted the quest",
+		QuestDone:           "You have completed the quest",
+		QuestFailed:         "You have failed the quest",
+		QuestReward:         "Reward: %d gold, %d experience, %d items",
 		MenuEndQuest:        "~END QUEST",
 		MenuReturn:          "~RETURN TO GAME",
 		MenuAbort:           "ABORT GAME",

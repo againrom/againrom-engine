@@ -106,7 +106,55 @@ func (t *townScreen) showTakenQuests() {
 			}
 		}
 		live.view.SetQuests(mainWord(&t.in.Words, mainSlotQuestPanel, false), lines)
+		t.announceSettled(live, owner)
 	})
+}
+
+// announceSettled posts the completed or failed line once for each quest of
+// owner that has settled; a quest the Inn has paid or cleared is forgotten.
+func (t *townScreen) announceSettled(live *mapWorld, owner uint32) {
+	now := make(map[[4]uint32]bool)
+	for _, o := range (sim.BuildingVisit{}).InnSettled(live.world, owner) {
+		key := [4]uint32{uint32(o.Kind), o.Subject, o.Target, o.Giver}
+		now[key] = true
+		if live.questTold[key] {
+			continue
+		}
+		line := t.in.Words.QuestDone
+		if o.Failed {
+			line = t.in.Words.QuestFailed
+		}
+		if line != "" {
+			live.view.PostMessage(line, ui.MessageWhite, 30*time.Second)
+		}
+	}
+	live.questTold = now
+}
+
+// handInQuest pays the finished quest the entering hero holds at this Inn
+// and posts the reward line, then lets the Inn offer again. It runs before
+// the page reads the hero's pack.
+func (t *townScreen) handInQuest(mw *mapWorld, hero sim.EntityID, owner uint32) {
+	b := sim.BuildingVisit{Entity: hero, Structure: mw.shop.structure, Class: mw.shop.class, Town: mw.shop.town}
+	b.OpenInn(mw.world, mw.innPrivilege(owner))
+	paid, ok := b.InnHandIn(mw.world)
+	if !ok {
+		return
+	}
+	mw.refreshPack()
+	mw.push()
+	if line := t.in.Words.QuestReward; line != "" && mw.view != nil && (paid.Gold != 0 || paid.Experience != 0 || paid.Items != 0) {
+		mw.view.PostMessage(fmt.Sprintf(line, paid.Gold, paid.Experience, paid.Items), ui.MessageWhite, 30*time.Second)
+	}
+}
+
+// innPrivilege is the owner's cheat privilege byte the Inn's reward gate
+// reads.
+func (mw *mapWorld) innPrivilege(owner uint32) byte {
+	if owner < uint32(len(mw.cheats.privilege)) {
+		return mw.cheats.privilege[owner]
+	}
+	return 0
 }
 
 // questAbout is part 1 of quest.txt section questN, the kind's description.

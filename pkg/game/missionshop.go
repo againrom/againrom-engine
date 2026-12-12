@@ -204,6 +204,9 @@ func (t *townScreen) OpenMissionShop() bool {
 	hero := mw.shop.customer
 	k := mw.managedMember(hero)
 	e, alive := mw.world.Entity(hero)
+	if mw.shop.class == sim.VisitInn && mw.mission.buildings.visits && alive {
+		t.handInQuest(mw, hero, e.Owner)
+	}
 	items, held := mw.world.CarriedItems(hero)
 	if k < 0 || !alive || !e.Alive() || !held {
 		return false
@@ -222,11 +225,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	v.quests = mw.shop.class == sim.VisitInn && mw.mission.buildings.visits
 	v.building = sim.BuildingVisit{Entity: hero, Structure: mw.shop.structure, Class: mw.shop.class, Town: mw.shop.town}
 	if v.building.Class == sim.VisitInn {
-		var privilege byte
-		if owner < uint32(len(mw.cheats.privilege)) {
-			privilege = mw.cheats.privilege[owner]
-		}
-		v.building.OpenInn(mw.world, privilege)
+		v.building.OpenInn(mw.world, mw.innPrivilege(owner))
 		var src entrySource
 		if t.in.Archives != nil && t.in.Archives.Containers != nil {
 			src = t.in.Archives.Containers

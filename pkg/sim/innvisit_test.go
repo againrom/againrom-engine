@@ -408,3 +408,70 @@ func TestSkillGainCapCarryAndRaise(t *testing.T) {
 		}
 	})
 }
+
+func killInnUnit(w *World, id, killer EntityID) {
+	i := indexOfEntity(w.entities, id)
+	w.entities[i].HasKillCredit, w.entities[i].KillCreditSource = true, killer
+	w.entities[i].setCurrentHealth(-1)
+	w.processNewKillCredits(map[EntityID]bool{id: true})
+}
+
+func TestSessionInnKillQuestFinishesAndPaysOnce(t *testing.T) {
+	w, _, v := innVisitWorld(t)
+	w.SetBuildingVisits(true, nil)
+	enterQuestInn(t, w, v, 0)
+	w.rom2.InnQuests = []InnQuest{{Kind: innKill, State: innActive, Owner: 1, Giver: 7, Subject: 3, Count: 1, Reward: 1249}, {Kind: innHunt, State: innActive, Owner: 1, Giver: 9, Subject: 0, Count: 2, Reward: 500}}
+	killInnUnit(w, 3, 1)
+	if got := w.rom2.InnQuests[1]; got.State != innActive || got.Progress != 1 {
+		t.Fatalf("hunt of two after one kill: %+v", got)
+	}
+	if got := w.rom2.InnQuests[0]; got.State != innFinished || got.Progress != 1 {
+		t.Fatalf("kill quest after its target died: %+v", got)
+	}
+	before := w.Purse(1)
+	v.OpenInn(w, 0)
+	paid, ok := v.InnHandIn(w)
+	if !ok || paid.Gold != 1000 || paid.Experience != 1000 || w.Purse(1) != before+1000 {
+		t.Fatalf("hand-in %+v %v, purse %d from %d", paid, ok, w.Purse(1), before)
+	}
+	if _, again := v.InnHandIn(w); again || w.Purse(1) != before+1000 {
+		t.Fatal("the reward was paid twice")
+	}
+	v.OpenInn(w, 0)
+	if len(v.InnOptions(w)) == 0 {
+		t.Fatal("the Inn offered nothing after the quest was paid")
+	}
+	w.rom2.InnQuests = []InnQuest{
+		{Kind: innHunt, State: innFinished, Owner: 1, Giver: 7, Count: 2, Progress: 2},
+		{Kind: innHunt, State: innFinished, Owner: 1, Giver: 9, Count: 2, Progress: 2},
+	}
+	if s := v.InnSettled(w, 1); len(s) != 2 || s[0].Giver == s[1].Giver {
+		t.Fatalf("two hunts of one type name %+v, want one entry per giving Inn", s)
+	}
+	before = w.Purse(1)
+	v.OpenInn(w, 0)
+	if _, ok := v.InnHandIn(w); ok || len(w.rom2.InnQuests) != 2 || w.rom2.InnQuests[0].State != innFinished || w.Purse(1) != before {
+		t.Fatalf("a zero reward was handed in: %+v", w.rom2.InnQuests)
+	}
+}
+
+func TestSessionInnFailedEscortPaysNothingAndOffersAgain(t *testing.T) {
+	w, _, v := innVisitWorld(t)
+	w.SetBuildingVisits(true, nil)
+	enterQuestInn(t, w, v, 0)
+	if !v.ChooseInn(w, 0) || w.rom2.InnQuests[0].Kind != innEscort {
+		t.Fatal("escort not taken")
+	}
+	before := w.Purse(1)
+	killInnUnit(w, 2, 3)
+	if got := w.rom2.InnQuests[0].State; got != innFailed {
+		t.Fatalf("escort death left state %d", got)
+	}
+	if _, ok := v.InnHandIn(w); ok || w.Purse(1) != before {
+		t.Fatal("a failed quest paid")
+	}
+	v.OpenInn(w, 0)
+	if len(v.InnOptions(w)) == 0 || slices.ContainsFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.State == innFailed }) {
+		t.Fatalf("no new offer after failure: %+v", w.rom2.InnQuests)
+	}
+}

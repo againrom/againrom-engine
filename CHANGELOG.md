@@ -28,6 +28,7 @@ modder or developer can notice gets no entry.
 - [BASE] Multiplayer: after Accept on a character the original's Select Connection, TCP/IP Settings and Create or Join Game boxes open; Create leads to the map choice, Games and Join wait for network play.
 - [ROM2] Multiplayer: a map's Inn shows its quest cards with Get, About quest and Exit, with no campaign talk; Get marks a card GIVEN, Exit takes it, and a QUESTS panel on the map lists the open quests.
 - [ROM2] Multiplayer: a map's Shop stocks its shelves by that map's own shop record (price range, draws and quantity per category), so each map's shop has its own price ceiling; a Shop with no record keeps the town stock.
+- [ROM2] Multiplayer: tavern quests now finish (kill, hunt, escort, parcel, message) or fail, and pay gold, experience and items once when you return to the giving Inn, with lines in the message area.
 
 ## 0.170.0
 
