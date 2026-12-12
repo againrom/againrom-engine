@@ -420,7 +420,7 @@ func (c *Chargen) defaultName() bool {
 // SelectDifficulty changes only the pre-create draft. Forward, Back and the
 // detailed stat Reset preserve it; a newly opened generator starts at Normal.
 func (c *Chargen) SelectDifficulty(level int) {
-	if c != nil && c.stage == PreCreateStage && !c.setup.DifficultyLocked && level >= 0 && level < generatorLevels {
+	if c != nil && c.stage == PreCreateStage && !c.preControlDisabled(chargenLevel0+chargenControl(level)) && level >= 0 && level < generatorLevels {
 		c.preLevel = level
 	}
 }
@@ -782,8 +782,7 @@ func (c *Chargen) Move(d int) {
 // focusOnLockedLevel reports a keyboard focus on a difficulty control that a
 // locked setup disables.
 func (c *Chargen) focusOnLockedLevel() bool {
-	id := c.preFocusControl()
-	return c.stage == PreCreateStage && c.setup.DifficultyLocked && id >= chargenLevel0 && id <= chargenLevel2
+	return c.preControlDisabled(c.preFocusControl())
 }
 
 // Adjust drives the focused row: a choice row cycles its option index within
