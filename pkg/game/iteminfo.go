@@ -420,10 +420,17 @@ func itemEffectInfoLine(effect sim.ItemEffect, table *mapload.Table, installed .
 		case 8:
 			return fmt.Sprintf("#%s %d", name, value) + suffix
 		default:
-			if value < 0 {
-				return fmt.Sprintf("#%s ", name) + fmt.Sprintf("-%d", -value) + suffix
+			// The default arm appends the literal `%` for tags 8 and 11
+			// (ITEM-154, R2-ENGINE-712); no claim places it against a mode
+			// suffix, so it follows the number.
+			percent := ""
+			if effect.Kind == 8 || effect.Kind == 11 {
+				percent = "%"
 			}
-			return fmt.Sprintf("#%s %+d", name, value) + suffix
+			if value < 0 {
+				return fmt.Sprintf("#%s ", name) + fmt.Sprintf("-%d", -value) + percent + suffix
+			}
+			return fmt.Sprintf("#%s %+d", name, value) + percent + suffix
 		}
 	}
 }

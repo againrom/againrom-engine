@@ -101,6 +101,8 @@ func TestItemFormatterUsesInstalledStatsLabelsAndOriginalLiteralForms(t *testing
 		{sim.ItemEffect{Kind: 2, Mode: 2, Operand: 5}, "#Installed Body: +5% (continuous 0)"},
 		{sim.ItemEffect{Kind: 2, Mode: 4, Operand: 5}, "#Installed Body:   5.0 (charges 0)"},
 		{sim.ItemEffect{Kind: 2, Mode: 8, Operand: 5}, "#Installed Body 5 (single use)"},
+		{sim.ItemEffect{Kind: 8, Operand: 30}, "#" + w.ItemStats[8] + " +30%"},
+		{sim.ItemEffect{Kind: 11, Operand: 12}, "#" + w.ItemStats[11] + " +12%"},
 		{sim.ItemEffect{Kind: 43, Operand: 2 | 3<<8}, "#Installed Damage: 2-5"},
 		{sim.ItemEffect{Kind: 41, Operand: 1 | 3<<16}, "#Casts spell 1"},
 		{sim.ItemEffect{Kind: 42, Operand: 1}, " of spell 1"},
