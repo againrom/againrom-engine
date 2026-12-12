@@ -21,6 +21,8 @@ const (
 	saveWriteControl
 	saveDeleteControl
 	saveCancelControl
+	// saveRenameControl is the character page's Rename plaque.
+	saveRenameControl
 )
 
 func (a *App) SetSaveDialogSeams(seams SaveDialogSeams) {
@@ -86,7 +88,11 @@ func (v pageView) controls() []saveControl {
 	if len(v.page.focusOrder) != 0 {
 		return v.page.focusOrder
 	}
-	return []saveControl{saveNameControl, saveListControl, saveWriteControl, saveDeleteControl, saveCancelControl}
+	controls := []saveControl{saveNameControl, saveListControl, saveWriteControl, saveDeleteControl, saveCancelControl}
+	if !v.page.rename.Empty() {
+		controls = append(controls, saveRenameControl)
+	}
+	return controls
 }
 
 func (v pageView) moveFocus(delta int) {
@@ -169,7 +175,7 @@ func (a *App) rowAt(v pageView, p image.Point) (int, bool) {
 }
 
 func (v pageView) latchID(c saveControl, row int) int {
-	ids := []int{3, 4, 5, 6, 7, 0, 1, 2}
+	ids := []int{3, 4, 5, 6, 7, 0, 1, 2, 8}
 	if len(v.page.latchIDs) != 0 {
 		ids = v.page.latchIDs
 	}
@@ -182,7 +188,7 @@ func (v pageView) latchID(c saveControl, row int) int {
 // controlDisabled reports whether control c is disabled: Write while the
 // page needs a listed save and none is, or while its name field is empty;
 // Delete while no save can be deleted or a question awaits its answer in the
-// page's body.
+// page's body; Rename while no character row is selected.
 func (f *flow) controlDisabled(v pageView, c saveControl) bool {
 	switch c {
 	case saveWriteControl:
@@ -195,6 +201,9 @@ func (f *flow) controlDisabled(v pageView, c saveControl) bool {
 			return false
 		}
 		return !f.canDeletePage(v) || v.confirmingInPage()
+	case saveRenameControl:
+		_, _, picked := v.selected()
+		return !picked || f.pages.characterFiles.Rename == nil || v.confirmingInPage()
 	}
 	return false
 }

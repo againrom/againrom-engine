@@ -123,6 +123,12 @@ type SavePage struct {
 	errorName                                 string
 	latchIDs                                  []int
 	ink                                       color.RGBA
+	// full is the character page's full-screen frame, drawn in place of
+	// the backdrop, the window, the list's well and the buttons; nil draws
+	// the window page.
+	full *CharacterFrame
+	// rename is the Rename plaque of the character page; empty has none.
+	rename image.Rectangle
 }
 
 // PageText is one caption: centred in Box when Box is set, else drawn from
@@ -201,6 +207,9 @@ type pageSeams struct {
 type CharacterPage struct {
 	Title, OK, New string
 	Delete         bool
+	// Frame, when it holds a loader, shows the list on the full-screen
+	// character page (R2-ENGINE-1844) instead of the window.
+	Frame *CharacterFrame
 }
 
 func defaultCharacterPage() CharacterPage {
@@ -221,6 +230,11 @@ type CharacterFiles struct {
 	New           func() *ChargenEntry
 	Maps          func(character string) []MapChoiceItem
 	Enter         func(character, mapSource string) (MapOpener, error)
+	// Sheet is the named character as the character page shows it; false
+	// shows the empty panels.
+	Sheet func(character string) (CharacterSheet, bool)
+	// Rename stores the named character under a new name.
+	Rename func(character, name string) error
 }
 
 // SetCharacterPage installs a game's character role data.
@@ -263,6 +277,9 @@ func (p SavePage) asCharacterList(c CharacterPage) SavePage {
 		p.Buttons[loadDeleteButton] = PageButton{}
 	}
 	p.OKNeedsSave = false
+	if c.Frame.usable() {
+		c.Frame.place(&p, c.Delete)
+	}
 	return p
 }
 

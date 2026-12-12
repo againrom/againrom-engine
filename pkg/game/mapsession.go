@@ -31,6 +31,9 @@ type storedCharacter struct {
 	items *storedItems
 	// doc is the loaded document a rewrite keeps; nil is a new file.
 	doc []byte
+	// tally is monsters killed, players killed and died as the file holds
+	// them (section E +0, +8 and +0xc; DIV-6198).
+	tally [3]uint32
 }
 
 // maxStoredStat bounds a statistic read from a file to the byte the
@@ -104,6 +107,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 		return storedCharacter{}, err
 	}
 	s.purse, s.items = c.E.Money, items
+	s.tally = [3]uint32{c.E.Player[0], c.E.Player[2], c.E.Player[3]}
 	for i, xp := range c.E.SkillXP {
 		if xp > math.MaxInt32 {
 			return storedCharacter{}, fmt.Errorf("skill %d experience %d is out of range", i+1, xp)

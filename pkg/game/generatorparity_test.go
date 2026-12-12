@@ -19,6 +19,7 @@ type generatorParityWaiver struct {
 // not share. A field one description gains is a field the other must state
 // or waive here.
 var generatorParityWaivers = []generatorParityWaiver{
+	{"loader", "rom1", "the first game's character list keeps its window; only the second game's install has the loader's art (R2-ENGINE-1844)"},
 	{"detail.plate-seam", "rom2", "no second-game claim names a strip at the skill column's left edge beside the attribute plate (R2-ENGINE-286)"},
 	{"detail.doll-seam", "rom2", "no second-game claim names a strip at the skill column's right edge beside the inventory (R2-ENGINE-286)"},
 	{"detail.focus", "rom2", "the second game's detail page has no keyboard focus walk (DIV-2771)"},

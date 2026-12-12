@@ -3,10 +3,15 @@ package ui
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"slices"
 	"testing"
 	"time"
 )
+
+// noticeCornerClear is the side of a window's corner ornament an answer
+// must stay clear of.
+const noticeCornerClear = 36
 
 // clickConnectionAnswer presses and releases the open box's answer i.
 func clickConnectionAnswer(t *testing.T, a *App, i int, now time.Time) {
@@ -79,8 +84,8 @@ func TestConnectionBoxesLeadFromAcceptToTheMapChoice(t *testing.T) {
 			}
 			key("enter")
 			if got := box("Select Connection for Multiplayer Game"); !slices.Equal(got.Rows, []string{"TCP/IP"}) ||
-				!slices.Equal(got.Answers, []string{"Ok", "Cancel"}) {
-				t.Fatalf("Select Connection %+v", got)
+				!slices.Equal(got.Answers, []string{"Ok", "Cancel"}) || a.flow.loadUI.connect.under != nil {
+				t.Fatalf("Select Connection %+v over a generator %v, want it over the character page", got, a.flow.loadUI.connect.under != nil)
 			}
 			key("escape")
 			closed()
@@ -89,8 +94,13 @@ func TestConnectionBoxesLeadFromAcceptToTheMapChoice(t *testing.T) {
 			closed()
 			key("enter")
 			key("enter")
-			if got := box("TCP/IP Settings"); !slices.Equal(got.Rows, []string{"Enter", "name"}) || got.Field != "" {
+			if got := box("TCP/IP Settings"); !slices.Equal(got.Rows, []string{"Enter name"}) || got.Field != "" {
 				t.Fatalf("TCP/IP Settings %+v", got)
+			}
+			// The prompt stands at the left of the text box, as the original's.
+			set := a.flow.loadUI.connect.run.layout(a.flow.menuFont, a.flow.loadPage().Panel)
+			if n := len(set.Lines); n < 2 || set.Lines[n-1].At.X != set.Text.Min.X || set.Lines[0].Ink != connectInk {
+				t.Fatalf("TCP/IP Settings lines %+v, want the title grey and the prompt at %d", set.Lines, set.Text.Min.X)
 			}
 			if err := a.HeadlessType("host 1", false); err != nil {
 				t.Fatal(err)
@@ -122,6 +132,29 @@ func TestConnectionBoxesLeadFromAcceptToTheMapChoice(t *testing.T) {
 					t.Fatalf("list %d at %v is not inside the box body %v under its head %v", i, w, lay.Body, lay.HeadingBox)
 				}
 			}
+			// Each list is nine framed rows, and the answers stand clear of
+			// the corner ornaments (owner's picture of the original).
+			if lay.List.Rows != 9 || len(lay.Wells) != 18 || lay.Wells[0].Rect.Dy() != lay.List.Pitch-1 {
+				t.Fatalf("lists of %d rows, %d row frames, want two lists of nine framed rows", lay.List.Rows, len(lay.Wells))
+			}
+			// The title and Players head grey, the Games head gold.
+			inks := map[string]color.RGBA{}
+			for _, ln := range lay.Lines {
+				if len(ln.Runs) > 0 {
+					inks[ln.Runs[0].Text] = ln.Ink
+				}
+			}
+			if inks["Create or Join Game"] != connectInk || inks["Games"] != connectGold || inks["Players"] != connectInk {
+				t.Fatalf("Create or Join Game inks %v", inks)
+			}
+			b, side := lay.Body, image.Pt(noticeCornerClear, noticeCornerClear)
+			for i, r := range lay.Answers {
+				for _, at := range []image.Point{b.Min, {b.Max.X - side.X, b.Min.Y}, {b.Min.X, b.Max.Y - side.Y}, b.Max.Sub(side)} {
+					if r.Overlaps(image.Rectangle{Min: at, Max: at.Add(side)}) {
+						t.Fatalf("answer %d at %v reaches a corner of %v", i, r, lay.Body)
+					}
+				}
+			}
 			clickConnectionAnswer(t, a, 0, now)
 			clickConnectionAnswer(t, a, 1, now)
 			if box("Create or Join Game"); len(asked) != 0 {
@@ -142,10 +175,15 @@ func TestConnectionBoxesLeadFromAcceptToTheMapChoice(t *testing.T) {
 			closed()
 			a.flow.loadList.Select(1)
 			clickPageButton(t, a, loadOKButton, now)
+			model := a.flow.chargen
 			acceptChargen(t, a)
 			box("Select Connection for Multiplayer Game")
 			if rows := rowTexts(a); !slices.Equal(rows, []string{"Hero", "Beta", "New Character"}) {
 				t.Fatalf("rows under the box %q", rows)
+			}
+			// After the generator's Accept the box stands over its last page.
+			if a.flow.loadUI.connect.under == nil || a.flow.loadUI.connect.under != model {
+				t.Fatal("Select Connection after the generator's Accept does not stand over the generator's page")
 			}
 			key("enter")
 			if got := box("TCP/IP Settings"); got.Field != "host1" {

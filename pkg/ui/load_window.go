@@ -48,6 +48,8 @@ type loadWindow struct {
 	// connect is the multiplayer connection box over the character page; it
 	// owns the page's input while open.
 	connect connection
+	// sheet is the character page's selected character as last read.
+	sheet characterSheetCache
 	// role is the list page's open role; nil is the Load page (openRole).
 	role *listRole
 	// edit is the edit state of a page the flow holds; the save page keeps
@@ -89,6 +91,10 @@ func loadButtonRect(i int) image.Rectangle { return firstLoadPage(LoadWindowWord
 // pageListBox is a page's shared list.
 func (a *App) pageListBox(v pageView) listBox {
 	box := newListBox(v.page.List, v.page.Rows, a.flow.menuFont)
+	if v.page.full != nil {
+		box = listAtPitch(v.page.List, v.page.Rows, v.page.full.pitch())
+		box.Look = v.page.full.rowLook()
+	}
 	box.Ruled, box.Framed, box.BarGap = v.page.Ruled, v.page.Framed, v.page.BarGap
 	box.Dark = v.page.Ruled || v.page.Framed
 	return box
@@ -215,6 +221,8 @@ func (a *App) activateControl(v pageView, c saveControl) {
 		}
 	case saveDeleteControl:
 		f.confirmDeletePage(v)
+	case saveRenameControl:
+		f.renameSelected(v)
 	case saveNameControl, saveWriteControl:
 		a.submitPage(v)
 	case saveCancelControl:

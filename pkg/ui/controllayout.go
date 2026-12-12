@@ -66,5 +66,5 @@ func (p SavePage) saveLayout() controlLayout {
 	for i, c := range []saveControl{saveWriteControl, saveDeleteControl, saveCancelControl} {
 		l = append(l, controlRow{int(c), p.Buttons[i].Rect})
 	}
-	return l
+	return append(l, controlRow{int(saveRenameControl), p.rename})
 }

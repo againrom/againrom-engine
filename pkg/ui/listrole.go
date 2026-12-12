@@ -275,8 +275,9 @@ func (f *flow) showCharacters(back Screen, pick func(SaveEntry) bool) (string, b
 
 // newCharacter shows the store's generator over the list (R2-ENGINE-1840,
 // MENU-169). The generator's accept stores the character and opens the list
-// again with the new file's row selected and Select Connection over it; its
-// Back and Escape return to the list.
+// again with the new file's row selected and Select Connection over the
+// generator's last page, as the original's pictures show it; its Back and
+// Escape return to the list.
 func (f *flow) newCharacter() {
 	create := f.pages.characterFiles.New
 	if create == nil {
@@ -297,6 +298,9 @@ func (f *flow) newCharacter() {
 		}
 		if name, ok := f.showCharacters(back, func(s SaveEntry) bool { return !listed[s.Name] }); ok {
 			f.openConnection(name)
+			if f.loadUI.connect.open() {
+				f.loadUI.connect.under = e.Model
+			}
 		}
 		return nil, nil
 	}

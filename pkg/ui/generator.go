@@ -30,6 +30,9 @@ type GeneratorDescription struct {
 	Words     GeneratorWords     `json:"words"`
 	PreCreate GeneratorPreCreate `json:"pre-create"`
 	Detail    GeneratorDetail    `json:"detail"`
+	// Loader is the character page the detail page's panels frame; nil
+	// keeps the character list in its window.
+	Loader    *GeneratorLoader   `json:"loader"`
 	TipCycles GeneratorTipCycles `json:"tip-cycles"`
 	// Hover is how the game's hover help draws, the generator's and every
 	// other screen's; nil draws the shared hover help.
@@ -260,6 +263,37 @@ type GeneratorPane struct {
 	Rect  GeneratorRect  `json:"rect"`
 	Keyed bool           `json:"keyed"`
 	Cite  []string       `json:"cite"`
+}
+
+// GeneratorLoader is the character page (R2-ENGINE-1844): the detail page's
+// panels with the loader's board and column, the character rows in the
+// column, the four counts on the board and the command captions' text rows.
+type GeneratorLoader struct {
+	Plate    GeneratorPane          `json:"plate"`
+	Column   GeneratorPane          `json:"column"`
+	List     GeneratorRect          `json:"list"`
+	Rows     int                    `json:"rows"`
+	Pitch    int                    `json:"pitch"`
+	RowInk   GeneratorInk           `json:"row-ink"`
+	Selected GeneratorInk           `json:"selected-ink"`
+	Fill     GeneratorInk           `json:"selected-fill"`
+	Message  GeneratorRect          `json:"message"`
+	Counts   [4]GeneratorLoaderLine `json:"counts"`
+	LabelInk GeneratorInk           `json:"label-ink"`
+	ValueInk GeneratorInk           `json:"value-ink"`
+	// Commands are the main text rows of Accept, Delete, Rename and Cancel
+	// on the detail page's four plaques; Labels those of the four counts.
+	Commands [4]int   `json:"commands"`
+	Labels   [4]int   `json:"labels"`
+	Cite     []string `json:"cite"`
+}
+
+// GeneratorLoaderLine is one count on the board: its label and its value,
+// each centred in its rectangle.
+type GeneratorLoaderLine struct {
+	Label GeneratorRect `json:"label"`
+	Value GeneratorRect `json:"value"`
+	Cite  []string      `json:"cite"`
 }
 
 // GeneratorSkill is one skill cell of a class column.

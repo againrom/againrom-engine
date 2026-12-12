@@ -9,7 +9,7 @@ import (
 )
 
 // The character list page's data is the game's row: the engine's title, Ok
-// and New row in the install language, and Delete in the first game alone.
+// and New row in the install language, and Delete in both games.
 func TestCharacterPageIsTheGamesRow(t *testing.T) {
 	for _, tc := range []struct {
 		id, lang       string
@@ -18,8 +18,8 @@ func TestCharacterPageIsTheGamesRow(t *testing.T) {
 	}{
 		{base.ROM1EN, "english", true, "Characters", "Accept", "New Character"},
 		{base.ROM1RU, "russian", true, "Персонажи", "Принять", "Новый персонаж"},
-		{base.ROM2EN, "english", false, "Characters", "Accept", "New Character"},
-		{base.ROM2RU, "russian", false, "Персонажи", "Принять", "Новый персонаж"},
+		{base.ROM2EN, "english", true, "Characters", "Accept", "New Character"},
+		{base.ROM2RU, "russian", true, "Персонажи", "Принять", "Новый персонаж"},
 	} {
 		profile, ok := base.Find(tc.id)
 		if !ok {

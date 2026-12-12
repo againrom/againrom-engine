@@ -66,15 +66,24 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		return nil, fmt.Errorf("list page has no installed font")
 	}
 	s := &savePaint{pix: image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))}
-	if page.background.A != 0 {
+	if g := v.ui.connect.overGenerator(); g != nil {
+		draw.Draw(s.pix, s.pix.Bounds(), composeChargenPage(g, chargenNone, chargenNone), image.Point{}, draw.Src)
+		pointer, pointerOK := a.pointerFrame()
+		a.composeConnection(s.pix, font, v, pointer, pointerOK)
+		return s, nil
+	}
+	switch {
+	case page.full != nil:
+		a.paintCharacterPage(s.pix, v)
+	case page.background.A != 0:
 		draw.Draw(s.pix, s.pix.Bounds(), image.NewUniform(page.background), image.Point{}, draw.Src)
-	} else {
+	default:
 		a.flow.menuPlacement().backdrop.paint(a, s.pix)
 	}
 	if page.fill.A != 0 {
 		drawFrame(s.pix, panelFrame(page.Panel, page.fill, page.border))
 	}
-	if !page.artOnly || a.flow.menuArt != nil {
+	if page.full == nil && (!page.artOnly || a.flow.menuArt != nil) {
 		drawFrame(s.pix, windowFrame(page.windowPanel(), a.flow.menuArt))
 	}
 	ink := townShellText
@@ -106,7 +115,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 	layout := page.saveLayout()
 	button := func(c saveControl, b PageButton) {
 		r := layout.rect(int(c))
-		if r.Empty() {
+		if r.Empty() || page.full != nil {
 			return
 		}
 		value := a.flow.saveCaption(b.word, b.Caption)
@@ -190,8 +199,12 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		}
 		if v.list != nil {
 			box := a.pageListBox(v)
-			if font != nil {
-				a.drawPageList(s.pix, font, v, func(row, width int) string {
+			rowFont := font
+			if page.full != nil {
+				rowFont = page.full.rowFont()
+			}
+			if rowFont != nil {
+				a.drawPageList(s.pix, rowFont, v, func(row, width int) string {
 					value := v.list.Rows()[row].Text
 					if page.fileNames {
 						return a.flow.menuDisplayText(a.saveTextFit(value, width))

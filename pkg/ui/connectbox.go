@@ -2,7 +2,9 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"strings"
+	"unicode/utf8"
 
 	"againrom/pkg/render/text"
 	"againrom/pkg/ui/widgetkit"
@@ -52,7 +54,12 @@ const (
 	connectSelect
 	connectSettings
 	connectGames
+	// connectRename is the character page's Rename box over the page.
+	connectRename
 )
+
+// connectNameLimit is the most bytes a character's name holds (a2c A).
+const connectNameLimit = 31
 
 // The answers of Create or Join Game, left to right.
 const (
@@ -65,11 +72,27 @@ const (
 const connectAddressLimit = 63
 
 var (
-	// connectSettingsBox is TCP/IP Settings' window: the prompt centred under
-	// the title, the field under it, Ok and Cancel at the bottom.
-	connectSettingsBox = Dialog{ShapeSize: image.Pt(320, 232), TextTop: 44, TextWidth: 280, LinePitch: 17,
-		AnswerSize: image.Pt(96, 24), AnswerGap: 16, AnswerBottom: 20}
-	connectFieldRect = image.Rect(40, 124, 280, 148)
+	// The boxes' titles, prompt and rows stand in the answers' grey; the
+	// selected row and the Games head in gold (owner's pictures of the
+	// original).
+	connectInk, connectGold = pushButtonIdleInk, tavernCardText
+	// connectSettingsBox is TCP/IP Settings' window: the title, the prompt
+	// at the left under it, the field under the prompt, Ok and Cancel at
+	// the bottom.
+	connectSettingsBox = Dialog{ShapeSize: image.Pt(576, 224), TitleTop: 28, TextTop: 54, TextWidth: 502, LinePitch: 17,
+		AnswerSize: image.Pt(166, 21), AnswerGap: 84, AnswerBottom: 30,
+		TitleInk: connectInk, TextInk: connectInk, TextLeft: true}
+	connectFieldRect = image.Rect(37, 80, 543, 105)
+	// connectSelectBox is Select Connection's window: six framed rows, Ok
+	// and Cancel wide under them; the one row is the selected one.
+	connectSelectBox = Dialog{Window: image.Pt(576, 288), ListTop: 82, ListRows: 6, ListMargin: 42,
+		AnswerSize: image.Pt(166, 21), AnswerGap: 84, AnswerBottom: 30, TitleInk: connectInk, TextInk: connectGold}
+	// connectGamesBox is Create or Join Game's window as the owner's
+	// picture of the original has it: two lists of nine framed rows under
+	// their heads, the four answers inside the corner ornaments.
+	connectGamesBox = Dialog{Window: image.Pt(584, 352), ListTop: 80, ListRows: 9, ListMargin: 53,
+		AnswerSize: image.Pt(90, 22), AnswerGap: 22, AnswerBottom: 30,
+		TitleInk: connectInk, HeadInks: []color.RGBA{connectGold, connectInk}}
 )
 
 // connection is the multiplayer connection boxes over the character page
@@ -81,33 +104,68 @@ type connection struct {
 	run       dialogRun
 	address   string
 	caret     int
+	// name is the Rename box's field, listed the name it opened with and
+	// renameWord its title.
+	name, listed, renameWord string
+	// under is the generator whose last page the boxes stand over after its
+	// Accept; nil stands them over the character page.
+	under *Chargen
 }
 
 func (c *connection) open() bool { return c.stage != connectClosed }
 
-// edit applies the field's keys: printable ASCII without spaces.
-func (c *connection) edit(keys TextInputKeys) {
-	s := widgetkit.EditText(TextInputState{Text: c.address, Caret: c.caret, Anchor: c.caret}, keys,
-		TextInputRules{ByteUnits: true, Limit: connectAddressLimit, Accept: func(r rune) bool { return r > 0x20 && r <= 0x7e }})
-	c.address, c.caret = s.Text, s.Caret
+// overGenerator is the generator the open box stands over, or nil.
+func (c *connection) overGenerator() *Chargen {
+	if !c.open() || c.under == nil || c.under.setup.PreCreate == nil {
+		return nil
+	}
+	return c.under
 }
 
-// field is the TCP/IP Settings field as drawn: the address's end that fits,
-// the caret after the typed text.
-func (c *connection) field(font *text.Font, phase bool) *dialogEdit {
+// text is the open box's field text: the name in the Rename box, else the
+// address; fielded reports whether the open box has a field.
+func (c *connection) text() *string {
+	if c.stage == connectRename {
+		return &c.name
+	}
+	return &c.address
+}
+
+func (c *connection) fielded() bool { return c.stage == connectSettings || c.stage == connectRename }
+
+// edit applies the field's keys: the address takes printable ASCII without
+// spaces; the name takes each letter the install's encoder stores as one
+// byte, so its bound counts the stored bytes.
+func (c *connection) edit(keys TextInputKeys, encode func(rune) (byte, bool)) {
+	rules := TextInputRules{ByteUnits: true, Limit: connectAddressLimit, Accept: func(r rune) bool { return r > 0x20 && r <= 0x7e }}
+	if c.stage == connectRename {
+		rules = TextInputRules{Limit: connectNameLimit, Accept: func(r rune) bool {
+			_, ok := encode(r)
+			return ok
+		}}
+	}
+	t := c.text()
+	s := widgetkit.EditText(TextInputState{Text: *t, Caret: c.caret, Anchor: c.caret}, keys, rules)
+	*t, c.caret = s.Text, s.Caret
+}
+
+// field is the open box's field as drawn: the text's end that fits, the
+// caret after the typed text; display turns the text into the font's bytes.
+func (c *connection) field(font *text.Font, phase bool, display func(string) string) *dialogEdit {
 	e := editField{Rect: connectFieldRect, TextH: listFallbackPitch - listPitchExtra, Focus: true, Phase: phase}
-	shown, caret := c.address, min(c.caret, len(c.address))
+	value := display(*c.text())
+	shown, caret := value, min(c.caret, len(value))
 	if font != nil {
 		e.TextH = font.Height()
 		start := 0
-		for start < caret && font.Advance(c.address[start:caret]) > e.Rect.Dx()-16 {
+		for start < caret && font.Advance(value[start:caret]) > e.Rect.Dx()-16 {
 			start++
 		}
-		shown = c.address[start:]
+		shown = value[start:]
 		for shown != "" && font.Advance(shown) > e.Rect.Dx()-12 {
 			shown = shown[:len(shown)-1]
 		}
-		e.Caret = font.Advance(c.address[start:caret])
+		e.Caret = font.Advance(value[start:caret])
 	}
 	return &dialogEdit{Field: e, Line: &dialogLine{Runs: []inkRun{{Text: shown}}, Ink: listRowInk}}
 }
@@ -117,19 +175,56 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 	w := f.connectionWords()
 	switch stage {
 	case connectSelect:
-		return Dialog{Title: w.Select, Runs: []noticeRow{{{Text: w.Protocol}}}, Answers: []string{w.OK, w.Cancel}}
+		d := connectSelectBox
+		d.Title, d.Runs, d.Answers = w.Select, []noticeRow{{{Text: w.Protocol}}}, []string{w.OK, w.Cancel}
+		return d
 	case connectSettings:
+		// The prompt stands on one line, as the original's box shows it.
 		d := connectSettingsBox
 		d.Title, d.Answers = w.Settings, []string{w.OK, w.Cancel}
-		for _, line := range strings.Split(w.Prompt, "#") {
-			d.Runs = append(d.Runs, noticeRow{{Text: line}})
-		}
+		d.Runs = []noticeRow{{{Text: strings.ReplaceAll(w.Prompt, "#", " ")}}}
 		return d
 	case connectGames:
-		return Dialog{Title: w.CreateOrJoin, Heads: []string{w.Games, w.Players},
-			Answers: []string{w.Games, w.Join, w.Create, w.Cancel}, Default: connectCreate}
+		d := connectGamesBox
+		d.Title, d.Heads = w.CreateOrJoin, []string{w.Games, w.Players}
+		d.Answers, d.Default = []string{w.Games, w.Join, w.Create, w.Cancel}, connectCreate
+		return d
+	case connectRename:
+		d := connectSettingsBox
+		d.Title, d.Answers = f.loadUI.connect.renameWord, []string{w.OK, w.Cancel}
+		return d
 	}
 	return Dialog{}
+}
+
+// openRename opens the Rename box over the character page for the listed
+// character entry, its field holding the name. A store that cannot rename
+// opens nothing.
+func (f *flow) openRename(entry SaveEntry, title string) {
+	if f.pages.characterFiles.Rename == nil {
+		return
+	}
+	c := &f.loadUI.connect
+	c.character, c.name, c.listed, c.renameWord, c.under = entry.Name, entry.Label, entry.Label, title, nil
+	f.showConnection(connectRename)
+}
+
+// renameCharacter is the Rename box's Ok: the store renames the file and
+// the page lists again with that row selected; a refusal stands on the
+// message line. The name it opened with writes nothing.
+func (f *flow) renameCharacter() {
+	c := &f.loadUI.connect
+	var err error
+	if c.name != c.listed {
+		err = f.pages.characterFiles.Rename(c.character, c.name)
+	}
+	f.showConnection(connectClosed)
+	f.loadUI.sheet = characterSheetCache{}
+	character := c.character
+	f.showCharacters(f.loadBack, func(s SaveEntry) bool { return s.Name == character })
+	if err != nil {
+		f.sayEngine(err.Error())
+	}
 }
 
 // openConnection opens Select Connection over the character page for the
@@ -139,7 +234,7 @@ func (f *flow) openConnection(character string) {
 	if c := f.pages.characterFiles; c.Maps == nil || c.Enter == nil {
 		return
 	}
-	f.loadUI.connect.character = character
+	f.loadUI.connect.character, f.loadUI.connect.under = character, nil
 	f.showConnection(connectSelect)
 }
 
@@ -147,7 +242,10 @@ func (f *flow) openConnection(character string) {
 func (f *flow) showConnection(stage connectStage) {
 	c := &f.loadUI.connect
 	c.stage, c.run = stage, dialogRun{Dialog: f.connectionDialog(stage)}
-	c.caret = len(c.address)
+	c.caret = utf8.RuneCountInString(*c.text())
+	if stage == connectClosed {
+		c.under = nil
+	}
 	f.loadUI.resetPointer()
 }
 
@@ -170,6 +268,10 @@ func (f *flow) answerConnection(answer int) {
 		f.chooseCharacterMap(c.character)
 	case c.stage == connectGames && answer > connectCreate:
 		f.showConnection(connectSettings)
+	case c.stage == connectRename && answer == 0:
+		f.renameCharacter()
+	case c.stage == connectRename:
+		f.showConnection(connectClosed)
 	}
 }
 
@@ -182,8 +284,8 @@ func (f *flow) cancelConnection() {
 // typed and editing keys, and an answer moves along the boxes.
 func (a *App) stepConnection(v pageView, in appInput) {
 	c := &v.ui.connect
-	if keys := textInputKeys(in); c.stage == connectSettings && !in.Unfocused && keys != (TextInputKeys{}) {
-		c.edit(keys)
+	if keys := textInputKeys(in); c.fielded() && !in.Unfocused && keys != (TextInputKeys{}) {
+		c.edit(keys, a.flow.menuEncoder())
 	}
 	font := a.flow.menuFont
 	l := c.run.layout(font, v.page.Panel)
@@ -204,8 +306,8 @@ func connectDisplay(s string) string { return s }
 // composeConnection draws the open box over the page.
 func (a *App) composeConnection(dst *image.RGBA, font *text.Font, v pageView, pointer image.Point, pointerOK bool) {
 	c := &v.ui.connect
-	if c.stage == connectSettings {
-		c.run.Edit = c.field(font, a.blink.on())
+	if c.fielded() {
+		c.run.Edit = c.field(font, a.blink.on(), a.flow.menuDisplayText)
 	}
 	c.run.compose(dst, font, v.page.Panel, a.flow.menuArt, a.media.scroll, connectDisplay, pointer, pointerOK)
 }
@@ -224,7 +326,7 @@ func (a *App) HeadlessConnection() (HeadlessConnection, bool) {
 		return HeadlessConnection{}, false
 	}
 	c := &a.flow.loadUI.connect
-	out := HeadlessConnection{Title: c.run.Title, Heads: c.run.Heads, Answers: c.run.Answers, Field: c.address}
+	out := HeadlessConnection{Title: c.run.Title, Heads: c.run.Heads, Answers: c.run.Answers, Field: *c.text()}
 	for _, row := range c.run.Runs {
 		var b strings.Builder
 		for _, r := range row {

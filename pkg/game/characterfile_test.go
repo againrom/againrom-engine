@@ -249,6 +249,47 @@ func TestInstalledShapeFileEntersWithItsItemsAndSkill(t *testing.T) {
 	if got := fileCarried(t, f); carried != 2 {
 		t.Fatalf("carried %v, want two swords", got)
 	}
+	// Rename stores a Cyrillic name in the install's code page (selector 1
+	// the original's input shift of it) and keeps every other byte, the
+	// item sections among them; the list reads the name back.
+	for _, tc := range []struct {
+		selector int
+		stored   []byte
+	}{{0, []byte{0xc8, 0xe2, 0xe0, 0xed}}, {1, []byte{0x88, 0xa2, 0xa0, 0xad}}} {
+		front := c.front(t)
+		font := *missionFont()
+		font.Selector = tc.selector
+		front.Font = resolved(&font, nil)
+		store := CharacterStore{Dir: filepath.Join(t.TempDir(), "characters")}
+		dir := store.path(filesOf(front.Archives.Game()).characters)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, c.file)
+		if err := os.WriteFile(path, b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		seams := front.characterFiles(store)
+		if err := seams.Rename(c.file, "Иван"); err != nil {
+			t.Fatalf("selector %d: Rename: %v", tc.selector, err)
+		}
+		want, err := a2c.Read(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want.A.Name = tc.stored
+		wanted, err := a2c.Write(want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		after, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(after, wanted) {
+			t.Fatalf("selector %d: the renamed file differs from the file with the name %x alone changed: %v", tc.selector, tc.stored, err)
+		}
+		if rows, _ := seams.List(); len(rows) != 1 || rows[0].Label != "Иван" {
+			t.Fatalf("selector %d: rows %+v, want the name read back", tc.selector, rows)
+		}
+	}
 }
 
 // A checksum-valid file whose F holds more items than the cap is refused

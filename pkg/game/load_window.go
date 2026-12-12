@@ -61,12 +61,19 @@ func connectionWordsOf(t *TextTable, protocol string) ui.ConnectionWords {
 func (f *FrontEnd) characterPage() ui.CharacterPage {
 	selector := f.textSelector()
 	files := filesOf(f.Archives.Game())
-	return ui.CharacterPage{
+	page := ui.CharacterPage{
 		Title:  encodeEngineWord(f.Words.Engine.Text("characters.title"), selector),
 		OK:     encodeEngineWord(f.Words.Engine.Text("characters.ok"), selector),
 		Delete: files.characterDelete,
 		New:    f.Words.Engine.Text(files.characters.newEntry),
 	}
+	// A generator with a loader shows the list on the full-screen character
+	// page; the portrait of no character says no unit is selected.
+	if a := f.ChargenAssets; a != nil && a.Presentation != nil && a.Presentation.Layout != nil && a.Presentation.Layout.Loader != nil {
+		page.Frame = &ui.CharacterFrame{Art: a.Presentation, Words: a.LoaderWords,
+			Empty: [2]string{f.Words.SelectionStatus[0], f.Words.SelectionStatus[1]}}
+	}
+	return page
 }
 
 func prepareLoadDelete(dir, token string, fences []string, profiles ...*runtimeProfileAccess) (func() error, error) {

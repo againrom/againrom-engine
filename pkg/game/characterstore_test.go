@@ -168,8 +168,8 @@ func TestCharacterStoreListsEachGamesFolder(t *testing.T) {
 		!slices.Equal(names, []string{"20.a2c", "30.A2C", "10.a2c"}) || message != "Unreadable character files left out: 3" {
 		t.Errorf("second game rows %q %q message %q", names, got, message)
 	}
-	if second.CanDelete != nil || second.PrepareDelete != nil {
-		t.Errorf("the second game's store deletes")
+	if second.CanDelete == nil || second.PrepareDelete == nil || !second.CanDelete("20.a2c") || second.CanDelete("../rom1/game0000.chr") {
+		t.Errorf("the second game's store does not delete its own rows alone")
 	}
 	first := storeFront(t, base.ROM1EN).characterFiles(store)
 	rows, message = first.List()

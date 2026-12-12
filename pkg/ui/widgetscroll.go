@@ -296,6 +296,15 @@ type listBox struct {
 	// fitted to its column with the cut mark, and a rule parts the columns.
 	Columns   []int
 	wrapPitch int
+	// Look, when set, is the list's own row look in place of the shared
+	// one: no well and no bar, each row centred.
+	Look *listLook
+}
+
+// listLook is a list's own row look: the rows' ink, the selected row's ink
+// and the opaque fill under it.
+type listLook struct {
+	Row, Selected, Fill color.RGBA
 }
 
 // listColumnGap is the room between a column's text and the next column.
@@ -459,7 +468,7 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 			r := l.Row(i)
 			drawEditField(dst, editField{Rect: image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y-1)}, nil)
 		}
-	} else {
+	} else if l.Look == nil {
 		drawEditField(dst, listWell(l), nil)
 	}
 	if m != nil && f != nil {
@@ -470,8 +479,15 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 		for i := 0; i < count && i < l.Rows; i++ {
 			r := l.Row(i)
 			ink := listRowInk
+			if l.Look != nil {
+				ink = l.Look.Row
+			}
 			if top+i == m.Selection() {
-				if l.Dark {
+				ink = listSelectedInk
+				if l.Look != nil {
+					draw.Draw(dst, r, &image.Uniform{C: l.Look.Fill}, image.Point{}, draw.Src)
+					ink = l.Look.Selected
+				} else if l.Dark {
 					fill := r
 					if l.Framed {
 						// The frame's top line and right edge stay lit.
@@ -482,7 +498,6 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 					draw.Draw(dst, r, &image.Uniform{C: listSelectFill}, image.Point{}, draw.Over)
 					outline(dst, r, listSelectEdge)
 				}
-				ink = listSelectedInk
 			}
 			if rows := m.Rows(); top+i < len(rows) && rows[top+i].Ink != (color.RGBA{}) {
 				ink = rows[top+i].Ink
@@ -501,7 +516,9 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 			row := dst.SubImage(r.Inset(1)).(*image.RGBA)
 			line := rowText(top+i, width)
 			if len(l.Columns) == 0 {
-				if l.wrapPitch > 0 {
+				if l.Look != nil {
+					drawChargenCentered(dst, face, line, r, ink)
+				} else if l.wrapPitch > 0 {
 					lines, _ := visibleListLines(face, box, line)
 					step := max(1, face.Height())
 					for i, line := range lines {
@@ -533,7 +550,9 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 			}
 		}
 	}
-	drawVScrollBar(dst, frames, listBar(l, m).withPointer(pointer, pointerOK))
+	if l.Look == nil {
+		drawVScrollBar(dst, frames, listBar(l, m).withPointer(pointer, pointerOK))
+	}
 }
 
 var (

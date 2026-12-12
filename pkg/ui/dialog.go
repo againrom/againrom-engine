@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"image"
 	"image/color"
 
@@ -53,6 +54,21 @@ type Dialog struct {
 	// Edit with its rectangle relative to the window's corner.
 	Heads   []string
 	Default int
+	// Window, when set, is a list window's size centred on Panel; ListTop
+	// is then the first list row's offset below its top, ListRows the rows
+	// of each list, each its own frame, and ListMargin the lists' side
+	// margin. A list window with AnswerSize set places its answers by
+	// AnswerSize, AnswerGap and AnswerBottom.
+	Window                        image.Point
+	ListTop, ListRows, ListMargin int
+	// TitleInk and TextInk, when set, replace a notice window's title ink
+	// and its rows' or lines' ink; HeadInks the heads' inks by index.
+	// TextLeft starts a text window's lines at its text box's left edge;
+	// TitleTop, when set, is its title box's offset below its top.
+	TitleInk, TextInk color.RGBA
+	HeadInks          []color.RGBA
+	TextLeft          bool
+	TitleTop          int
 	// Display turns a word into the bytes the font draws; nil is as given.
 	Display func(string) string
 
@@ -455,6 +471,7 @@ func layoutNoticeWindow(s Dialog, f *text.Font) dialogLayout {
 		return layoutNoticeText(s, f)
 	}
 	l := newNoticeWindowLayout(f, s.Panel, len(s.Answers))
+	shapeNoticeWindow(&l, s, f)
 	others, heads := splitNoticeLists(&l, len(s.Heads))
 	l.Frames = []dialogFrame{{Spec: windowFrame(l.Body, s.Frame)}}
 	if f == nil {
@@ -464,19 +481,33 @@ func layoutNoticeWindow(s Dialog, f *text.Font) dialogLayout {
 	lines := noticeWindowLines(s, f, l)
 	top := min(max(s.Top, 0), noticeMaxTop(len(lines), l.List.Rows))
 	l.TopClamped = top
-	l.Lines = append(l.Lines, townShellTitleLine(f, display(s.Title), l.HeadingBox))
+	l.Lines = append(l.Lines, inkedLine(townShellTitleLine(f, display(s.Title), l.HeadingBox), s.TitleInk))
 	for i, at := range heads {
-		l.Lines = append(l.Lines, dialogLine{Runs: []inkRun{{Text: display(s.Heads[i])}}, At: at, Ink: townShellText})
+		head := dialogLine{Runs: []inkRun{{Text: display(s.Heads[i])}}, At: at, Ink: townShellText}
+		if i < len(s.HeadInks) {
+			head = inkedLine(head, s.HeadInks[i])
+		}
+		l.Lines = append(l.Lines, head)
 	}
 	for _, o := range others {
 		l.Wells = append(l.Wells, listWell(o))
 		l.Bars = append(l.Bars, vScrollBar{Rect: o.Bar(), Count: 1, Disabled: true})
 	}
+	if s.ListRows > 0 {
+		// Each row is its own frame in place of the lists' wells.
+		l.Wells = l.Wells[:0]
+		for _, box := range append([]listBox{l.List}, others...) {
+			for i := range box.Rows {
+				r := box.Row(i)
+				l.Wells = append(l.Wells, editField{Rect: image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y-1)})
+			}
+		}
+	}
 	for i := 0; i < l.List.Rows && top+i < len(lines); i++ {
 		ln := lines[top+i]
 		r := l.List.Row(i)
 		l.Lines = append(l.Lines, dialogLine{Runs: ln.runs, At: image.Pt(r.Min.X+listTextX+ln.indent, r.Min.Y+listTextY),
-			Clip: r.Inset(1), Ink: listRowInk, AlertInk: noticeAlertInk})
+			Clip: r.Inset(1), Ink: cmp.Or(s.TextInk, listRowInk), AlertInk: noticeAlertInk})
 	}
 	for i, line := range noticeFlowLines(f, display(s.Hint), l.Hint.Dx()) {
 		if i >= noticeHintLines {
@@ -484,8 +515,9 @@ func layoutNoticeWindow(s Dialog, f *text.Font) dialogLayout {
 		}
 		l.Lines = append(l.Lines, dialogLine{Runs: []inkRun{{Text: line}}, At: image.Pt(l.Hint.Min.X, l.Hint.Min.Y+i*(f.Height()+1)), Ink: townShellText})
 	}
-	well := listWell(l.List)
-	l.Edit = &dialogEdit{Field: well}
+	if s.ListRows == 0 {
+		l.Edit = &dialogEdit{Field: listWell(l.List)}
+	}
 	bar := noticeBar(l, top, len(lines))
 	l.Bar, l.BarLive = &bar, true
 	return l
@@ -512,8 +544,9 @@ func layoutNoticeText(s Dialog, f *text.Font) dialogLayout {
 		return l
 	}
 	if s.Title != "" {
-		l.HeadingBox = image.Rect(b.Min.X+8, b.Min.Y+10, b.Max.X-8, b.Min.Y+34)
-		l.Lines = append(l.Lines, townShellTitleLine(f, dialogDisplayOf(s)(s.Title), l.HeadingBox))
+		top := cmp.Or(s.TitleTop, 10)
+		l.HeadingBox = image.Rect(b.Min.X+8, b.Min.Y+top, b.Max.X-8, b.Min.Y+top+24)
+		l.Lines = append(l.Lines, inkedLine(townShellTitleLine(f, dialogDisplayOf(s)(s.Title), l.HeadingBox), s.TitleInk))
 	}
 	for i, ln := range noticeWindowLines(s, f, l) {
 		y := l.Text.Min.Y + i*l.LinePitch
@@ -525,9 +558,39 @@ func layoutNoticeText(s Dialog, f *text.Font) dialogLayout {
 			width += f.Advance(run.Text)
 		}
 		x := (l.Text.Min.X+l.Text.Max.X)/2 - width/2
-		l.Lines = append(l.Lines, dialogLine{Runs: ln.runs, At: image.Pt(x, y), Ink: townShellText, AlertInk: noticeAlertInk})
+		if s.TextLeft {
+			x = l.Text.Min.X
+		}
+		l.Lines = append(l.Lines, dialogLine{Runs: ln.runs, At: image.Pt(x, y), Ink: cmp.Or(s.TextInk, townShellText), AlertInk: noticeAlertInk})
 	}
 	return l
+}
+
+// shapeNoticeWindow applies s's window size, list rows and answer places to
+// the list window layout l.
+func shapeNoticeWindow(l *dialogLayout, s Dialog, f *text.Font) {
+	b := l.Body
+	if s.Window != (image.Point{}) {
+		at := s.Panel.Min.Add(s.Panel.Size().Sub(s.Window).Div(2))
+		b = image.Rectangle{Min: at, Max: at.Add(s.Window)}
+		l.Rect, l.Body = b, b
+		// The title's line stands 40 pixels above the first list row.
+		l.HeadingBox = image.Rect(b.Min.X+8, b.Min.Y+s.ListTop-52, b.Max.X-8, b.Min.Y+s.ListTop-28)
+	}
+	if s.AnswerSize != (image.Point{}) {
+		l.Answers = noticeAnswers(b, s.AnswerSize, s.AnswerGap, s.AnswerBottom, max(len(s.Answers), 1))
+	}
+	if s.ListRows > 0 {
+		m := cmp.Or(s.ListMargin, noticeWindowMargin)
+		// With heads the lists stand one row lower, each head in that row.
+		top, rows := b.Min.Y+s.ListTop, s.ListRows
+		if len(s.Heads) > 0 {
+			top -= newListBox(image.Rect(0, 0, 1, 0), 1, f).Pitch
+			rows++
+		}
+		l.List = newListBox(image.Rect(b.Min.X+m, top, b.Max.X-m-widgetSpriteSize, top), rows, f)
+		l.Hint = image.Rect(b.Min.X+m, l.List.Rect.Max.Y+8, b.Max.X-m, l.Answers[0].Min.Y-4)
+	}
 }
 
 // splitNoticeLists parts a list window's list into n lists side by side, a
@@ -551,6 +614,14 @@ func splitNoticeLists(l *dialogLayout, n int) (others []listBox, heads []image.P
 		}
 	}
 	return others, heads
+}
+
+// inkedLine is ln in ink, or as it is when ink is unset.
+func inkedLine(ln dialogLine, ink color.RGBA) dialogLine {
+	if ink.A != 0 {
+		ln.Ink = ink
+	}
+	return ln
 }
 
 // townShellTitleLine is a line standing where drawTownShellText stands it.

@@ -127,6 +127,7 @@ func firstCharacterRecord(f *FrontEnd, c storedCharacter, _ int) ([]byte, error)
 		if file, err = alch.Read(c.doc); err != nil {
 			return nil, err
 		}
+		file.Name = []byte(c.result.Name)
 	} else {
 		file.Store74 = uint32(chargenChoiceIndex(c.result, chargenChoiceSex))<<7 | uint32(chargenChoiceIndex(c.result, chargenChoiceClass))<<6
 		face := 1
@@ -190,6 +191,7 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 		if file, err = a2c.Read(c.doc); err != nil {
 			return nil, err
 		}
+		file.A.Name = []byte(c.result.Name)
 		file.E.Money = c.purse
 		for i := range file.E.SkillXP {
 			xp := c.skillXP[data.SkillBlade+int32(i)]
@@ -421,6 +423,26 @@ func (f *FrontEnd) ConfigureCharacters(app *ui.App, store CharacterStore) {
 	}
 }
 
+// characterSheet is stored character c as the character page shows it: the
+// purse and the file's tally, the statistics card and figure of the party
+// member the map entry would make of it.
+func (f *FrontEnd) characterSheet(c storedCharacter) ui.CharacterSheet {
+	s := ui.CharacterSheet{Counts: [4]int64{int64(c.purse), int64(c.tally[0]), int64(c.tally[1]), int64(c.tally[2])}}
+	party := f.storedParty(c)
+	if len(party) == 0 {
+		return s
+	}
+	member := party[0]
+	s.Subject = partyPanelSubject(member, f.Table, f.Words)
+	s.Subject.Unplaced = true
+	if f.Archives != nil {
+		if doll, _ := composeUnitFigure(f.Archives.Containers, equipmentFromSlots(member.Worn), memberFigureID(member)); doll != nil {
+			s.Doll = doll
+		}
+	}
+	return s
+}
+
 // characterFiles is the page's store over the game's row of store.
 func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 	files := filesOf(f.Archives.Game())
@@ -463,6 +485,30 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 			}
 			return f.sessionOpener(s)
 		},
+	}
+	out.Sheet = func(character string) (ui.CharacterSheet, bool) {
+		c, err := f.readStoredCharacter(store, row, character)
+		if err != nil {
+			return ui.CharacterSheet{}, false
+		}
+		return f.characterSheet(c), true
+	}
+	// Rename rewrites the file whole with the new name in its name field,
+	// encoded in the install's code page as a save label is (R2-ENGINE-1854
+	// names a name write of section A; DIV-6199). The items are not read
+	// back into the rewrite, so the item sections keep their bytes.
+	out.Rename = func(character, name string) error {
+		encoded, err := encodeSaveLabel(name, selector)
+		if err != nil {
+			return err
+		}
+		c, err := f.readStoredCharacter(store, row, character)
+		if err != nil {
+			return err
+		}
+		c.result.Name, c.items = encoded, nil
+		_, _, err = f.writeCharacter(row, store, c, character)
+		return err
 	}
 	if !f.directNewGame() {
 		// The new entry runs the campaign's generator pages and stores the

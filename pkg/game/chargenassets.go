@@ -27,6 +27,9 @@ type ChargenAssets struct {
 	// EnterName is the line the page's enter writes.
 	HeroNames [4]string
 	EnterName string
+	// LoaderWords are the character page's four command captions, then its
+	// four count labels.
+	LoaderWords [8]string
 }
 
 // chargenTextAt is one required generator slot, or the address-bearing error a
@@ -143,6 +146,10 @@ func generatorArt(l *ui.GeneratorDescription) []screenart.Entry {
 	pane("doll-seam", d.DollSeam)
 	pane("card", &d.Card)
 	pane("card-seam", d.CardSeam)
+	if lo := l.Loader; lo != nil {
+		pane("loader-plate", &lo.Plate)
+		pane("loader-column", &lo.Column)
+	}
 	column := d.ColumnRect.Rectangle().Size()
 	inColumn := &screenart.Rect{0, 0, column.X, column.Y}
 	// Each cell's three pictures load in the order the page reads them:
@@ -224,6 +231,9 @@ func LoadChargenAssets(src terrain.EntrySource, l *ui.GeneratorDescription, game
 	}
 	p.DollPane.Body, p.DollPane.Seam = set.Picture("doll"), set.Picture("doll-seam")
 	p.CardBackground, p.CardSeam = rgbaOf(set.Picture("card")), set.Picture("card-seam")
+	if l.Loader != nil {
+		p.LoaderPlate, p.LoaderColumn = set.Picture("loader-plate"), set.Picture("loader-column")
+	}
 	for class, c := range d.Classes {
 		p.Columns[class], p.ColumnMask[class] = set.Picture(fmt.Sprintf("column/%d", class)), set.Mask(fmt.Sprintf("column-mask/%d", class))
 		for skill := range c.Skills[:c.Selectable] {
@@ -300,6 +310,13 @@ func LoadChargenAssets(src terrain.EntrySource, l *ui.GeneratorDescription, game
 				if *c.dst, err = get(command.Slot); err != nil {
 					return nil, err
 				}
+			}
+		}
+	}
+	if lo := l.Loader; lo != nil {
+		for i, slot := range append(lo.Commands[:], lo.Labels[:]...) {
+			if a.LoaderWords[i], err = get(slot); err != nil {
+				return nil, err
 			}
 		}
 	}

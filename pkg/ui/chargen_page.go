@@ -22,6 +22,9 @@ type ChargenPresentation struct {
 	Amulet     image.Image
 	Forward    image.Image
 	Plate      image.Image
+	// LoaderPlate and LoaderColumn are the character page's board and
+	// column; nil where the description has no loader.
+	LoaderPlate, LoaderColumn image.Image
 	// Choices and Levels hold each hero's and level's state art, in the
 	// order the description lists it.
 	Choices     [4][3]image.Image
@@ -681,7 +684,30 @@ func detailedSkillArt(states [3]image.Image) detailedSkillPictures {
 // picture shows its on picture, with the label 1 px lower, only while pressed
 // and hovered; one with only an on picture draws it over the body then.
 func chargenCommandPanel(c *Chargen, hover, pressed chargenControl) buttonPanel {
-	l, p := c.layout(), c.art()
+	l := c.layout()
+	var labels map[chargenControl]string
+	if detail := c.setup.Detailed; detail != nil {
+		labels = map[chargenControl]string{chargenPlay: detail.Play, chargenReset: detail.Reset, chargenBack: detail.Back, chargenRestore: detail.Restore}
+	}
+	captions := make([]string, len(l.Detail.Commands))
+	hovered, down := -1, -1
+	for i, cmd := range l.Detail.Commands {
+		id, _ := generatorControlNamed(cmd.Role)
+		captions[i] = labels[id]
+		if hover == id {
+			hovered = i
+		}
+		if pressed == id {
+			down = i
+		}
+	}
+	return generatorCommandPanel(l, c.art(), captions, hovered, down)
+}
+
+// generatorCommandPanel is the detail page's command panel with captions on
+// its plaques in order, plaque hover under the pointer and plaque pressed
+// held down; the generator's pages and the character page build it here.
+func generatorCommandPanel(l *GeneratorDescription, p *ChargenPresentation, captions []string, hover, pressed int) buttonPanel {
 	d := &l.Detail
 	ink := plaqueCommandInk
 	ink.Rest = d.CommandInk.RGBA()
@@ -696,18 +722,34 @@ func chargenCommandPanel(c *Chargen, hover, pressed chargenControl) buttonPanel 
 		comp.Sink = &sink
 	}
 	art := panelArt{Body: p.NavArt, Seam: p.NavSeam, Plaques: make([][2]image.Image, len(d.Commands))}
-	var labels map[chargenControl]string
-	if detail := c.setup.Detailed; detail != nil {
-		labels = map[chargenControl]string{chargenPlay: detail.Play, chargenReset: detail.Reset, chargenBack: detail.Back, chargenRestore: detail.Restore}
-	}
 	buttons := make([]panelButton, len(d.Commands))
 	for i, cmd := range d.Commands {
-		id, _ := generatorControlNamed(cmd.Role)
 		comp.Plaques[i] = cmd.Rect.Rectangle()
 		art.Plaques[i] = p.NavButtons[i]
-		buttons[i] = panelButton{Captions: []string{labels[id]}, Hover: hover == id, Pressed: pressed == id, Inside: hover == id}
+		caption := ""
+		if i < len(captions) {
+			caption = captions[i]
+		}
+		buttons[i] = panelButton{Captions: []string{caption}, Hover: hover == i, Pressed: pressed == i, Inside: hover == i}
 	}
 	return buildButtonPanel(comp, art, buttons)
+}
+
+// drawGeneratorDoll draws the detail page's doll pane and figure on it; a
+// nil figure calls missing with the pane instead.
+func drawGeneratorDoll(dst *image.RGBA, l *GeneratorDescription, p *ChargenPresentation, figure image.Image, missing func(image.Rectangle)) {
+	d := &l.Detail
+	doll := d.Doll.Rect.Rectangle()
+	if p.DollPane.Body != nil {
+		drawTownPane(dst, p.DollPane, doll, paneRect(d.DollSeam))
+	} else {
+		draw.Draw(dst, doll.Inset(2), &image.Uniform{C: l.Page.Backdrop.RGBA()}, image.Point{}, draw.Src)
+	}
+	if figure == nil {
+		missing(doll)
+		return
+	}
+	copyNativeOver(dst, figure, doll.Min.Add(d.Preview.FigureOffset.Pt()), doll)
 }
 
 // drawChargenMessage writes msg centred in the message strip with a
@@ -924,20 +966,12 @@ func composeChargenDetailedPage(c *Chargen, hover, pressed chargenControl, tipSt
 	if p.Font != nil {
 		drawCharacterPaneBody(dst, c.CardView())
 	}
-	doll := d.Doll.Rect.Rectangle()
-	if p.DollPane.Body != nil {
-		drawTownPane(dst, p.DollPane, doll, paneRect(d.DollSeam))
-	} else {
-		draw.Draw(dst, doll.Inset(2), &image.Uniform{C: l.Page.Backdrop.RGBA()}, image.Point{}, draw.Src)
-	}
-	if preview.Doll == nil {
+	drawGeneratorDoll(dst, l, p, preview.Doll, func(image.Rectangle) {
 		if p.Font != nil {
 			at := d.Preview.MissingAt.Pt()
 			p.Font.Draw(dst, d.Preview.Missing, at.X, at.Y, d.Preview.MissingInk.RGBA())
 		}
-	} else {
-		copyNativeOver(dst, preview.Doll, doll.Min.Add(d.Preview.FigureOffset.Pt()), doll)
-	}
+	})
 	if p.Font != nil && d.Message != nil {
 		drawChargenMessage(dst, p.Font, d.Message.Rectangle(), c.message)
 	}

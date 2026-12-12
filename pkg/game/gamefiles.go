@@ -97,8 +97,8 @@ type gameFiles struct {
 	ownSaves        bool
 	boundedSaveView bool
 	// characterDelete shows Delete on the character list page: the first
-	// game's page has it (MENU-ROUTE-163); the second game's page controls are
-	// Unknown (R2-ENGINE-1844).
+	// game's page has it (MENU-ROUTE-163); the second game's page has
+	// Accept, Delete, Rename and Cancel (owner's picture of the original).
 	characterDelete bool
 	// multiplayerMaps states the multiplayer map choice filter and level
 	// column rule (SESS-100, R2-ASSET-403, R2-ENGINE-1842).
@@ -296,6 +296,7 @@ var secondGameMenu = ui.GameMenuProfile{Rows: ui.SecondGameMenuRows, TownRootPan
 var secondGameFiles = gameFiles{
 	testMissionRefusals:  map[string]error{mod.MissionGuest: errors.New("Test play plays first-game maps only: this campaign has no guest missions")},
 	characters:           secondCharacterFiles,
+	characterDelete:      true,
 	catalogPalettes:      true,
 	editorTables:         secondEditorTables,
 	choiceCatalogs:       secondChoiceCatalogs,

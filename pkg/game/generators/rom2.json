@@ -171,6 +171,28 @@
     "default-skill": 0,
     "cite": ["R2-ENGINE-283", "R2-ENGINE-286", "R2-ENGINE-288", "DIV-2770", "DIV-2771"]
   },
+  "loader": {
+    "plate": {"key": "graphics/interface/chrgen/loader/leftup.bmp", "size": [160, 238], "rect": [0, 0, 160, 238], "cite": ["R2-ENGINE-1844", "owner"]},
+    "column": {"key": "graphics/interface/chrgen/loader/centerarea.bmp", "size": [320, 480], "rect": [160, 0, 480, 480], "cite": ["R2-ENGINE-1844", "owner"]},
+    "list": [216, 69, 424, 277],
+    "rows": 13,
+    "pitch": 16,
+    "row-ink": [196, 180, 120],
+    "selected-ink": [196, 180, 120],
+    "selected-fill": [44, 44, 44],
+    "message": [184, 284, 456, 316],
+    "counts": [
+      {"label": [0, 47, 160, 59], "value": [0, 60, 160, 76], "cite": ["owner"]},
+      {"label": [0, 82, 160, 94], "value": [0, 95, 160, 111], "cite": ["owner"]},
+      {"label": [0, 115, 160, 127], "value": [0, 128, 160, 144], "cite": ["owner"]},
+      {"label": [0, 150, 160, 162], "value": [0, 163, 160, 179], "cite": ["owner"]}
+    ],
+    "label-ink": [200, 192, 170],
+    "value-ink": [232, 200, 96],
+    "commands": [238, 240, 241, 78],
+    "labels": [89, 244, 245, 246],
+    "cite": ["R2-ENGINE-1840", "R2-ENGINE-1844", "owner"]
+  },
   "tip-cycles": {
     "pre-create-cycle": [[80, 100, 120, 140], [20, 40, 60], [160, 180]],
     "hover-wait-ms": 500, "step-gap-ms": 300,

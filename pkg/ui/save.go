@@ -208,11 +208,16 @@ func menuFit(font *text.Font) textfit.Spec {
 	return textfit.Spec{Measure: measure, Unit: textfit.Byte, Side: textfit.End}
 }
 
-func (f *flow) menuDisplayText(s string) string {
-	encode := f.encodeMenuKey
-	if encode == nil {
-		encode = defaultMenuKeyEncode
+// menuEncoder is the install's rune encoder, or the ASCII one.
+func (f *flow) menuEncoder() func(rune) (byte, bool) {
+	if f.encodeMenuKey == nil {
+		return defaultMenuKeyEncode
 	}
+	return f.encodeMenuKey
+}
+
+func (f *flow) menuDisplayText(s string) string {
+	encode := f.menuEncoder()
 	var b strings.Builder
 	for _, r := range s {
 		c, ok := encode(r)
@@ -556,10 +561,7 @@ func (f *flow) chooseGameMenuAccelerator(r rune, before ...func(gameMenuAction))
 	if f.screen != ScreenGameMenu || f.menuList == nil {
 		return false
 	}
-	encode := f.encodeMenuKey
-	if encode == nil {
-		encode = defaultMenuKeyEncode
-	}
+	encode := f.menuEncoder()
 	sel := f.menuSelector()
 	b, ok := encode(r)
 	if !ok {
