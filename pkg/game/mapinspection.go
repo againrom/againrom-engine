@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/alm"
-	"againrom/pkg/locale"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
@@ -219,19 +218,13 @@ func (x *MapInspector) pageCode() TextCode {
 	return TextCode{Selector: x.font.Selector}
 }
 
-// inspectionUTF8 is the editor's host text in the font's bytes: the plain-form
-// table, then the install text codec under its Substitute policy.
+// inspectionUTF8 keeps Cyrillic names readable on fonts without a code page.
 func (x *MapInspector) inspectionUTF8(s string) string {
 	selector := 0
 	if x.font != nil {
 		selector = x.font.Selector
 	}
-	// A font with no Cyrillic draws none: a Cyrillic name reads there as
-	// Latin letters.
-	if locale.CodePageOf(selector) == 0 {
-		s = latinForm(s)
-	}
-	return EncodeHostText(s, selector)
+	return encodeHostText(s, selector, hostLatinWithoutCodePage)
 }
 
 // wordChoice is the one builder of a choice whose label is a word id: the
