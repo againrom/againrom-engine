@@ -46,23 +46,33 @@ func ModSpellNumber(t *Table, target string) (uint16, bool) {
 }
 
 func ModSpellRefusal(t *Table, r mod.SpellRow) (line int, msg string) {
+	line, err := CheckModSpell(t, r)
+	if err != nil {
+		return line, err.Error()
+	}
+	return line, ""
+}
+
+var errNoSpellTable = mod.Refuse("editor.mod.why.spells", fmt.Errorf("the game has no spell table"))
+
+func CheckModSpell(t *Table, r mod.SpellRow) (int, error) {
 	if t == nil {
-		return r.Line, "the game has no spell table"
+		return r.Line, errNoSpellTable
 	}
 	spells, err := data.LoadSpells(t.spells())
 	if err != nil || len(spells) == 0 {
-		return r.Line, "the game has no spell table"
+		return r.Line, errNoSpellTable
 	}
 	i := modSpellIndex(spells, r.Target)
 	if i < 0 {
-		return r.Line, fmt.Sprintf("spell %q is not a row of the spell table", r.Target)
+		return r.Line, fmt.Errorf("spell %q is not a row of the spell table", r.Target)
 	}
 	sp := spells[i]
 	if t.SpellArms != nil && r.DamageMax.Set && r.DamageMax.Val > 255 {
-		return r.DamageMax.Line, fmt.Sprintf("%s damage.max is %d, outside the second game's 0..255", sp.Name, r.DamageMax.Val)
+		return r.DamageMax.Line, fmt.Errorf("%s damage.max is %d, outside the second game's 0..255", sp.Name, r.DamageMax.Val)
 	}
 	if r.DamageMax.Set && sp.DamageMin <= 0 && sp.DamageMax <= 0 {
-		return r.DamageMax.Line, fmt.Sprintf("%s has no damage or healing pair to edit", sp.Name)
+		return r.DamageMax.Line, fmt.Errorf("%s has no damage or healing pair to edit", sp.Name)
 	}
 	if e := r.Effect; e != nil {
 		kind, mode := effectKindName(sp.Effect.Kind), effectModeName(sp.Effect.Mode)
@@ -73,27 +83,31 @@ func ModSpellRefusal(t *Table, r mod.SpellRow) (line int, msg string) {
 			mode = e.Mode
 		}
 		if kind != "none" && mode == "" {
-			return e.Line, fmt.Sprintf("%s has no effect mode to keep; give effect.mode with effect.kind", sp.Name)
+			return e.Line, fmt.Errorf("%s has no effect mode to keep; give effect.mode with effect.kind", sp.Name)
 		}
 	}
 	rule := modSpellRule(t, i+1)
 	if r.HealHostile.Set {
 		if _, restorative := data.ClassifySpell(int(rule.ArmID()), sp.DamageMin, sp.DamageMax); !restorative {
-			return r.HealHostile.Line, fmt.Sprintf("%s does not heal, so heal_hostile does not apply to it", sp.Name)
+			return r.HealHostile.Line, fmt.Errorf("%s does not heal, so heal_hostile does not apply to it", sp.Name)
 		}
 	}
 	if r.SelfCast.Set {
 		if damaging, _ := data.ClassifySpell(int(rule.ArmID()), sp.DamageMin, sp.DamageMax); !damaging {
-			return r.SelfCast.Line, fmt.Sprintf("%s does not damage, so self_cast does not apply to it", sp.Name)
+			return r.SelfCast.Line, fmt.Errorf("%s does not damage, so self_cast does not apply to it", sp.Name)
 		}
 	}
 	if r.AreaHits.Set && !sp.Area {
-		return r.AreaHits.Line, fmt.Sprintf("%s is not an area spell, so area_hits does not apply to it", sp.Name)
+		return r.AreaHits.Line, fmt.Errorf("%s is not an area spell, so area_hits does not apply to it", sp.Name)
 	}
 	if r.Rays.Set && !sim.SpellArmFiresRays(rule.ArmID()) {
-		return r.Rays.Line, fmt.Sprintf("%s does not fire rays, so rays does not apply to it", sp.Name)
+		return r.Rays.Line, fmt.Errorf("%s does not fire rays, so rays does not apply to it", sp.Name)
 	}
-	return modSpellFormulaRefusal(SpellGameOf(t), sp, rule, r)
+	line, msg := modSpellFormulaRefusal(SpellGameOf(t), sp, rule, r)
+	if msg != "" {
+		return line, fmt.Errorf("%s", msg)
+	}
+	return line, nil
 }
 
 // modSpellRule is spell number id as t's game runs it: its arm and format.
@@ -142,7 +156,7 @@ func SpellFormulas(t *Table, d mod.SpellData) (rules.SpellFormulaSet, error) {
 	}
 	spells, err := data.LoadSpells(t.spells())
 	if err != nil || len(spells) == 0 {
-		return set, fmt.Errorf("the game has no spell table")
+		return set, errNoSpellTable
 	}
 	for _, r := range d.Rows {
 		i := modSpellIndex(spells, r.Target)

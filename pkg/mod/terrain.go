@@ -161,7 +161,7 @@ func ParseTerrain(id, file string, data []byte) (TerrainData, error) {
 				}
 			case "name":
 				if g.Name, err = text(); err == nil && (strings.TrimSpace(g.Name) == "" || len(g.Name) > 32) {
-					err = bad(p.line, "name must be 1 to 32 bytes")
+					err = Refuse("editor.mod.why.namelength", bad(p.line, "name must be 1 to 32 bytes"), "32")
 				}
 			case "minimap":
 				var s string

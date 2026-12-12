@@ -425,7 +425,7 @@ func (l *loader) load(thread *starlark.Thread, name string) (starlark.StringDict
 // describe turns an interpreter error into one that names the mod, the file and
 // the line of the failing statement.
 func describe(modID string, err error) error {
-	return fmt.Errorf("mod %q: %s", modID, where(err))
+	return mod.WithWords(fmt.Errorf("mod %q: %s", modID, where(err)), err)
 }
 
 // where renders an interpreter error as "file:line: message".

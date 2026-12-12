@@ -411,7 +411,7 @@ func modItemSprite(modID, file string, line int, dir, rel string, pictures map[s
 		png, _, err = mod.ItemSprite.ReadIn(dir, rel)
 	}
 	if err != nil {
-		return nil, itemFileError(modID, file, line, "sprite %q: %v", rel, err)
+		return nil, mod.WithWords(itemFileError(modID, file, line, "sprite %q: %v", rel, err), err)
 	}
 	icon, err := modIconSprite(png)
 	if err != nil {
@@ -496,7 +496,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 	}
 	t := f.Table
 	if t == nil || t.Shapes == nil || t.Materials == nil || t.Armors == nil || t.Shields == nil || t.Weapons == nil {
-		return nil, errors.New("the install has no item tables for the mods to extend")
+		return nil, mod.Refuse("editor.mod.why.items", errors.New("the install has no item tables for the mods to extend"))
 	}
 	armors := &itemClass{name: "armour", base: t.Armors, shop: data.ArmorShopClass, rows: map[int]data.OverlayRow{}, next: t.Armors.Len()}
 	shields := &itemClass{name: "shield", base: t.Shields, shop: data.ShieldShopClass, rows: map[int]data.OverlayRow{}, next: t.Shields.Len()}

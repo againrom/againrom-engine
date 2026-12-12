@@ -223,8 +223,10 @@ func Fit(m Manifest, base string) []Refusal {
 			err: fmt.Errorf("mod %q: api %d is not supported (this game runs api %d)", m.ID, m.API, SupportedAPI)})
 	}
 	if !Applies(m.AppliesTo, base) {
+		bases := strings.Join(m.AppliesTo, ",")
+		reason := Refuse("editor.mod.why.appliesto", fmt.Errorf("applies-to %s does not include the active base %s", bases, base), bases, base)
 		out = append(out, Refusal{Kind: RefusedBase, Mod: m.ID, Base: base, AppliesTo: m.AppliesTo,
-			err: fmt.Errorf("mod %q: applies-to %s does not include the active base %s", m.ID, strings.Join(m.AppliesTo, ","), base)})
+			err: fmt.Errorf("mod %q: %w", m.ID, reason)})
 	}
 	return out
 }

@@ -265,11 +265,19 @@ func (t Tree) ReadInside(name string) ([]byte, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
+	missing := func() error {
+		log := fmt.Errorf("%s: no such file in the mod folder", rel)
+		file := rel[strings.LastIndexAny(rel, " \t\r\n\f")+1:]
+		if file == "" || strings.Contains(rel, "\n") {
+			return log
+		}
+		return Refuse("editor.mod.why.nofile", log, file)
+	}
 	if t.packed != nil {
 		n, ok := t.packed.lookup(rel)
 		switch {
 		case !ok:
-			return nil, "", fmt.Errorf("%s: no such file in the mod folder", rel)
+			return nil, "", missing()
 		case n.Dir:
 			return nil, "", fmt.Errorf("%s is not a file", rel)
 		case n.Size > MaxFileBytes:
@@ -280,7 +288,7 @@ func (t Tree) ReadInside(name string) ([]byte, string, error) {
 	}
 	full, err := t.host(rel)
 	if err != nil {
-		return nil, "", fmt.Errorf("%s: no such file in the mod folder", rel)
+		return nil, "", missing()
 	}
 	root, err := resolvedPath(t.path)
 	if err != nil {
@@ -288,7 +296,7 @@ func (t Tree) ReadInside(name string) ([]byte, string, error) {
 	}
 	real, err := resolvedPath(full)
 	if err != nil {
-		return nil, "", fmt.Errorf("%s: no such file in the mod folder", rel)
+		return nil, "", missing()
 	}
 	if real != root && !strings.HasPrefix(real, root+string(filepath.Separator)) {
 		return nil, "", fmt.Errorf("%q leads outside the mod folder", name)

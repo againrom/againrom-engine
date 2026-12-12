@@ -6,6 +6,7 @@ import (
 	"againrom/pkg/modrt"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/vfs"
+	"againrom/pkg/words"
 	"errors"
 	"fmt"
 	"slices"
@@ -113,48 +114,44 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 	return f, report, nil
 }
 
-// contextError is err in the window's words where the install lacks what the
-// mods' bodies are checked against, else err's own text.
 func (x *MapInspector) contextError(err error) string {
-	if errors.Is(err, errModFrontEnd) {
-		return x.word("editor.mod.err.bodyinstall")
+	var r *words.Refusal
+	if errors.As(err, &r) && r.ID == "editor.mod.err.bodyinstall" {
+		return r.Worded(words.For(x.pageLanguage()))
 	}
 	return err.Error()
 }
 
 // openModContext runs the mod m names and builds its admitted fork, for the
 // base of the install at root. It answers the issue that keeps the mod in
-// the context beneath, empty when the fork was built or none can be.
+// the context beneath, nil when the fork was built or none can be.
 //
 // A mod the game refuses for its missions still opens: the missions are the
 // document the editor edits, and Save admits them again. The refusal is kept
 // for the overview and the context holds every other kind.
-func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, view draftView, draft *editorWorkspaceState) string {
+func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, view draftView, draft *editorWorkspaceState) error {
 	base := BaseID(InspectInstall(root))
 	m.base = base
 	result, err := modrt.Load([]mod.Entry{e}, base, nil, modrt.Options{})
 	if err != nil {
-		return err.Error()
+		return err
 	}
 	lang := modrt.LanguageFor(base)
 	if view.drafts != nil {
 		r, err := m.dataReader(lang, view.Draft)
 		if err != nil {
-			return err.Error()
+			return err
 		}
 		r.Dir = m.dir
 		if err := mod.OverlayDrafts(r, &result.Data, view); err != nil {
-			return err.Error()
+			return err
 		}
 	}
 	if err := draftTerrain(&result, m, lang, view); err != nil {
-		return err.Error()
+		return err
 	}
 	m.loaded, m.checks = &result, &modMapChecks{}
-	issue := ""
-	if err := checkMissionProjection(x.word, m.described.Missions, result.Missions); err != nil {
-		issue = err.Error()
-	}
+	issue := checkMissionProjection(x.word, m.described.Missions, result.Missions)
 	admission := result
 	if draft != nil && draft.Project != nil {
 		candidate := result
@@ -164,13 +161,13 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 	}
 	f, report, err := x.admittedFork(admission, m.checks)
 	if err != nil && !admission.Missions.Empty() {
-		m.refusal = x.contextError(err)
+		m.refusal, m.refusalCause = err.Error(), err
 		others := admission
 		others.Missions = mod.MissionData{}
 		f, report, err = x.admittedFork(others, m.checks)
 	}
 	if err != nil {
-		return x.contextError(err)
+		return err
 	}
 	m.report = report
 	if f == nil {
@@ -274,6 +271,7 @@ func (s *mapInspectionEdits) draftModContext(w *editorWorkspaceState) error {
 	}
 	next := *x.mod
 	next.context, next.report, next.fileOverrides, next.refusal = nil, ModDataReport{}, nil, ""
+	next.contextCause, next.refusalCause = nil, nil
 	next.flow, next.filesCheck = nil, nil
 	next.files = slices.Clone(x.mod.files)
 	tree, err := mod.OpenTree(next.dir)
@@ -291,8 +289,8 @@ func (s *mapInspectionEdits) draftModContext(w *editorWorkspaceState) error {
 	if x.archives != nil {
 		root = x.archives.Root
 	}
-	if issue := x.openModContext(&next, mod.Load(next.dir), root, projectView(next.files, files), w); issue != "" {
-		return fmt.Errorf("%s: %s", fmt.Sprintf(x.word("editor.mod.err.mod"), next.id), issue)
+	if issue := x.openModContext(&next, mod.Load(next.dir), root, projectView(next.files, files), w); issue != nil {
+		return fmt.Errorf("%s: %s", fmt.Sprintf(x.word("editor.mod.err.mod"), next.id), x.contextError(issue))
 	}
 	x.setEditorMod(&next)
 	s.speakers = nil

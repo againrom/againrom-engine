@@ -378,7 +378,7 @@ func LoadStrings(dir, lang string) (Strings, error) {
 	}
 	data, _, err := t.ReadInside(file)
 	if err != nil {
-		return nil, &ItemFileError{File: file, Msg: err.Error()}
+		return nil, WithWords(&ItemFileError{File: file, Msg: err.Error()}, err)
 	}
 	return ParseStrings(file, data)
 }

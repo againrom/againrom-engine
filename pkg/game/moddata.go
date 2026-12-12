@@ -13,6 +13,7 @@ import (
 type ModDataReport struct {
 	Overrides []string
 	Warnings  []string
+	warnings  mod.Warnings
 	Applied   []string
 }
 
@@ -64,7 +65,8 @@ var modDataAppliers = map[string]modDataApply{
 		if err != nil {
 			return err
 		}
-		r.Warnings = append(r.Warnings, warnings...)
+		r.warnings = warnings
+		r.Warnings = warnings.Lines()
 		r.Applied = append(r.Applied, tableMissions(f.Table).Replacements()...)
 		return nil
 	},

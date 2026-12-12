@@ -896,7 +896,7 @@ func (m *Mission) ReadFiles(dir string) error {
 	if m.Map != "" {
 		b, _, err := MissionMap.ReadIn(dir, m.Map)
 		if err != nil {
-			return bad("map: %v", err)
+			return WithWords(bad("map: %v", err), err)
 		}
 		m.MapBytes = b
 		if m.DialogueFiles, err = m.readDialogues(dir); err != nil {
@@ -914,7 +914,7 @@ func (m *Mission) ReadFiles(dir string) error {
 	layer, err := m.ReadPageLayer(PageMod, dir, m.language)
 	m.TextFiles, m.OtherLanguageTexts = layer.Files, layer.Other
 	if err != nil {
-		return bad("texts: %v", err)
+		return WithWords(bad("texts: %v", err), err)
 	}
 	return nil
 }
@@ -993,7 +993,7 @@ func DialogueFolder(dir, folder string, drafts map[string][]byte, under, file st
 		files = DialogueFiles(names, MaxFileBytes, func(e string) ([]byte, bool) {
 			b, _, err := t.ReadInside(folder + "/" + e)
 			if err != nil {
-				readErr = &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf("dialogues: %v", err)}
+				readErr = WithWords(&ItemFileError{File: file, Line: line, Msg: fmt.Sprintf("dialogues: %v", err)}, err)
 				return nil, false
 			}
 			return b, true

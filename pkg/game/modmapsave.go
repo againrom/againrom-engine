@@ -23,7 +23,7 @@ import (
 // the kinds whose files it holds and its check report make its overview.
 type modWarned struct {
 	key   string
-	lines []string
+	lines mod.Warnings
 }
 
 type editorMod struct {
@@ -38,6 +38,8 @@ type editorMod struct {
 	files, kinds     []string
 	refusal          string // why the game refuses the mod's missions; empty when it admits them
 	contextIssue     string
+	contextCause     error
+	refusalCause     error
 	dir              string
 	id               string
 	// described is the mod's missions as read at open; missions is the list
@@ -137,7 +139,9 @@ func (x *MapInspector) SetMod(dir string) error {
 		}
 		m.snapshot[editorPackageRecord] = sha256.Sum256(m.ownershipRecord)
 	}
-	m.contextIssue = x.openModContext(m, e, root, draftView{}, nil)
+	if issue := x.openModContext(m, e, root, draftView{}, nil); issue != nil {
+		m.contextIssue, m.contextCause = issue.Error(), issue
+	}
 	x.setEditorMod(m)
 	return nil
 }

@@ -196,11 +196,11 @@ func (x *MapInspector) hostFileBytes(source string, limit int64, check func([]by
 func (x *MapInspector) hostFileError(source string, err error) error {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return fmt.Errorf(x.word("editor.asset.err.missing"), source)
+		return x.inLanguage(wordCause(err, "editor.asset.err.missing", source))
 	case errors.Is(err, fs.ErrPermission):
-		return fmt.Errorf(x.word("editor.asset.err.denied"), source)
+		return x.inLanguage(wordCause(err, "editor.asset.err.denied", source))
 	}
-	return fmt.Errorf(x.word("editor.asset.err.unread"), source)
+	return x.inLanguage(wordCause(err, "editor.asset.err.unread", source))
 }
 
 // heldModFile is the spelling under which the open project holds the file

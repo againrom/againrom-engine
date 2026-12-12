@@ -30,8 +30,8 @@ func (f *FrontEnd) setModSpells(d mod.SpellData) ([]mod.Override, error) {
 		return nil, errModFrontEnd
 	}
 	for _, r := range d.Rows {
-		if line, msg := mapload.ModSpellRefusal(f.Table, r); msg != "" {
-			return nil, itemFileError(r.Mod, r.File, line, "%s", msg)
+		if line, err := mapload.CheckModSpell(f.Table, r); err != nil {
+			return nil, mod.WithWords(itemFileError(r.Mod, r.File, line, "%s", err), err)
 		}
 	}
 	if _, at, msg := mapload.ModSpellProfile(f.Table, d); msg != "" {
@@ -88,7 +88,7 @@ func (f *FrontEnd) setModSpellPictures(d mod.SpellData) error {
 				}
 			}
 			if err != nil {
-				return itemFileError(p.Picture.Mod, p.Picture.File, p.Picture.Line, "%s %q: %v", p.Field, p.Picture.Path, err)
+				return mod.WithWords(itemFileError(p.Picture.Mod, p.Picture.File, p.Picture.Line, "%s %q: %v", p.Field, p.Picture.Path, err), err)
 			}
 			sheets = append(sheets, modSpellSheet{p, int32(picture), b})
 		}

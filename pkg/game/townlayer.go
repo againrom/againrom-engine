@@ -237,7 +237,7 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 		}
 		art, err := readModTownArt(desc, file)
 		if err != nil {
-			return nil, nil, described[e.Description].Errorf("description %s: %v", file.Path, err)
+			return nil, nil, mod.WithWords(described[e.Description].Errorf("description %s: %v", file.Path, err), err)
 		}
 		if book.art == nil {
 			book.art = map[*town.Description]map[string][]byte{}
@@ -338,7 +338,7 @@ func readModTownArt(d *town.Description, file *mod.TownDescriptionFile) (map[str
 	for _, f := range files {
 		b, _, err := mod.TownArt.ReadIn(file.Dir, f.Path)
 		if err != nil {
-			return nil, fmt.Errorf("art %q: %v", f.Key, err)
+			return nil, fmt.Errorf("art %q: %w", f.Key, err)
 		}
 		out[f.Key] = b
 	}

@@ -41,7 +41,7 @@ type liftedLimit struct {
 
 func (l *liftedLimit) Error() string {
 	if l.ID != "" {
-		return l.Refusal.Error()
+		return l.Refusal.Worded(words.Book{})
 	}
 	return l.text
 }
@@ -205,7 +205,7 @@ func (x *MapInspector) inLanguage(err error) error {
 	}
 	var file *mod.ItemFileError
 	if errors.As(err, &file) && !worded(err) {
-		return &liftedLimit{text: x.modRefusalWords(file.Error()), cause: err}
+		return &liftedLimit{text: x.modRefusal(file.Error(), err), cause: err}
 	}
 	return err
 }

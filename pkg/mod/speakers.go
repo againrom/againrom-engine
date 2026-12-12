@@ -237,7 +237,7 @@ func MergeSpeakers(d SpeakerData) ([]Speaker, []Override, error) {
 			return nil, nil, s.Errorf("name", "speaker record %d has no name", s.ID)
 		}
 		if len(s.PictureBytes) == 0 && !s.Bound {
-			return nil, nil, s.Errorf("picture", "speaker record %d has no picture and is bound to no unit", s.ID)
+			return nil, nil, Refuse("editor.mod.why.speaker", s.Errorf("picture", "speaker record %d has no picture and is bound to no unit", s.ID), strconv.Itoa(int(s.ID)))
 		}
 	}
 	slices.SortFunc(l.Records, func(a, b Speaker) int { return int(a.ID - b.ID) })
