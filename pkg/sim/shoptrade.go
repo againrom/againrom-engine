@@ -57,3 +57,82 @@ func (w *World) TradeCarried(hero EntityID, sold []int, bought []ItemStack, purs
 	*w = n
 	return true
 }
+
+// WearStep is one change of the body a Shop page made: the pack unit equal to
+// Item goes on in Slot, taking the item in Displace off to the pack when
+// Displace is not zero, or, with Off set, the item in Slot comes off to the
+// pack.
+type WearStep struct {
+	Item           ItemInstance
+	Slot, Displace int
+	Off            bool
+}
+
+// WearCarried applies one Shop deal's body changes to hero as one atomic
+// operation that advances no clock, the rule TradeCarried follows. The bought
+// stacks join the pack first, so a step may wear what the deal just bought;
+// the steps then run in order. A refused part, or a step that does not leave
+// its item in its slot, leaves the world unchanged and reports false.
+func (w *World) WearCarried(hero EntityID, bought []ItemStack, steps []WearStep) bool {
+	i := indexOfEntity(w.entities, hero)
+	if i < 0 || w.entities[i].Owner >= w.players() || !w.hasActorContainer(i) || !w.sourceMutationReady(i) {
+		return false
+	}
+	for _, stack := range bought {
+		if stack.ObjectID != 0 || stack.Code == 0 || stack.Count == 0 || stack.Count > 65535 || len(stack.Effects) > 4096 || stack.Instance().ValidateWeight() != nil {
+			return false
+		}
+	}
+	if len(bought) > 0 && !w.cheatHoldingCapacity(bought, nil, false) {
+		return false
+	}
+	n := w.sourceMutationCopy(i)
+	before := n.beginLoadMutation(i)
+	for _, stack := range bought {
+		if !n.addCarried(i, stack) {
+			return false
+		}
+	}
+	if !n.finishLoadMutation(i, before) {
+		return false
+	}
+	for _, s := range steps {
+		if s.Slot < 1 || s.Slot > EquipSlots {
+			return false
+		}
+		if s.Off {
+			if n.equipment[i][s.Slot-1].Empty() {
+				return false
+			}
+			n.unequip(i, s.Slot)
+			n.reclassAfterEquipment(i)
+			if !n.equipment[i][s.Slot-1].Empty() {
+				return false
+			}
+			continue
+		}
+		index := -1
+		for k := range n.carried[i] {
+			if SameUnit(s.Item, n.carried[i][k].Instance(), UnitDeal) {
+				index = k
+				break
+			}
+		}
+		if index < 0 {
+			return false
+		}
+		n.equip(i, index, s.Slot, s.Displace)
+		n.reclassAfterEquipment(i)
+		if got := n.equipment[i][s.Slot-1]; got.Code != s.Item.Code {
+			return false
+		}
+	}
+	if !n.savedMutationValid() {
+		return false
+	}
+	if len(bought) > 0 {
+		n.publishActorItems(i, SelfSlot, false)
+	}
+	*w = n
+	return true
+}

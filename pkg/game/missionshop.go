@@ -254,7 +254,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	row := t.hostShopRow()
 	row.bag = func(*CampaignSession, int) *[]sim.ItemInstance { return v.pack }
 	row.settle = t.settleMissionDeal
-	row.wornFixed = true
+	row.wornFixed = !mw.mission.buildings.visits || mw.shop.class != sim.VisitShop
 	row.host.leave = t.Back
 	t.bindShop(row)
 	t.shopMember = 0
@@ -335,6 +335,9 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 			held = append(held, v.rule.placeUnits(deal, p)...)
 		}
 	}
+	if !t.commitMissionWorn(v) {
+		return false
+	}
 	stacks, ok := mw.world.CarriedStacks(v.hero)
 	if !ok {
 		return false
@@ -355,6 +358,53 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	mw.push()
 	mw.mission.buildings.dealt(mw)
 	return true
+}
+
+// commitMissionWorn makes the customer's body in the world what the page
+// shows: each slot whose page item differs from the world's is put on from the
+// world's pack, or taken off. An item the page wears that the world holds
+// nowhere was bought straight onto the body and joins the pack in the same
+// WearCarried call. It runs before the pack is settled, so the pack diff sees
+// only real trades.
+func (t *townScreen) commitMissionWorn(v *missionShopVisit) bool {
+	world := v.live.world
+	have, ok := world.EquippedItems(v.hero)
+	stacks, packed := world.CarriedStacks(v.hero)
+	page := t.shopWornItemSlots(0)
+	if !ok || !packed || page == nil {
+		return false
+	}
+	avail := make([]uint32, len(stacks))
+	for k, s := range stacks {
+		avail[k] = s.Count
+	}
+	var steps []sim.WearStep
+	var bought []sim.ItemStack
+	for slot := 1; slot <= sim.EquipSlots; slot++ {
+		want, now := page[slot-1], have[slot-1]
+		if want.Empty() && now.Empty() || !want.Empty() && !now.Empty() && sim.SameUnit(want, now, sim.UnitDeal) {
+			continue
+		}
+		if want.Empty() {
+			if !slices.ContainsFunc(page[:], func(o sim.ItemInstance) bool { return !o.Empty() && sim.SameUnit(o, now, sim.UnitDeal) }) {
+				steps = append(steps, sim.WearStep{Slot: slot, Off: true})
+			}
+			continue
+		}
+		if k := slices.IndexFunc(stacks, func(s sim.ItemStack) bool { return sim.SameUnit(want, s.Instance(), sim.UnitDeal) }); k < 0 || avail[k] == 0 {
+			bought = append(bought, sim.StackItem(want, 1))
+		} else {
+			avail[k]--
+		}
+		displace := 0
+		for other := 1; other <= sim.EquipSlots && displace == 0; other++ {
+			if other != slot && page[other-1].Empty() && !have[other-1].Empty() {
+				displace = other
+			}
+		}
+		steps = append(steps, sim.WearStep{Item: want, Slot: slot, Displace: displace})
+	}
+	return len(steps) == 0 || world.WearCarried(v.hero, bought, steps)
 }
 
 // shopDealDiff matches the world's pack, unit by unit, against the units the

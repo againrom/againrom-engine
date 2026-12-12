@@ -12,7 +12,9 @@ import (
 	"againrom/internal/synth"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/secondshop"
 	"againrom/pkg/sim"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
 
@@ -62,7 +64,7 @@ type visit struct {
 	cell mapload.Cell
 }
 
-func visitEnter(t *testing.T, c sessionCase) visit {
+func visitEnter(t *testing.T, c sessionCase, carried ...sim.ItemStack) visit {
 	t.Helper()
 	f, app, dir, id, _ := returnSession(t, c)
 	if f.townUI == nil {
@@ -70,6 +72,11 @@ func visitEnter(t *testing.T, c sessionCase) visit {
 		app.SetTown(f.townUI)
 	}
 	mw := f.live
+	for _, stack := range carried {
+		if !mw.world.CheatAddItem(id, stack) {
+			t.Fatal("the hero refused the carried item")
+		}
+	}
 	mw.useStructure(uint32(id), uint32(mw.world.Structures()[0].ID))
 	for range 4000 {
 		if err := app.HeadlessStep(); err != nil {
@@ -112,6 +119,71 @@ func TestSessionShopEntryTakesTheHeroOffTheMapAndLeaveReturnsHim(t *testing.T) {
 				t.Fatalf("left at %d,%d, want his own cell %v", e.X, e.Y, v.cell)
 			}
 		})
+	}
+}
+
+func TestSessionShopEquipsTheVisitingHero(t *testing.T) {
+	for _, c := range visitCases() {
+		for _, gesture := range []string{"drag", "double click"} {
+			for _, source := range []string{"bought", "carried", "shelf"} {
+				if source == "shelf" && gesture != "double click" {
+					continue
+				}
+				t.Run(c.name+"/"+source+"/"+gesture, func(t *testing.T) {
+					var carried []sim.ItemStack
+					if source == "carried" {
+						carried = []sim.ItemStack{{Code: eqMaceCode, Kind: 2, Count: 1, Price: 40}}
+					}
+					v := visitEnter(t, c, carried...)
+					s, w := v.f.townUI, v.f.live.world
+					if d, ok := s.composedTown(); ok {
+						s.composed.art[d.Town+"/shop"] = &townRoomArt{scene: &town.Art{}}
+					}
+					if !s.AtTownShop() || !s.shownRoom() {
+						t.Fatal("no shop page")
+					}
+					deal := s.deal()
+					deal.tables.Weapons = secondShopTestCollection{1: {0, 0, 0, 0, 1}, 2: {0, 0, 0, 0, 1}}
+					if source != "carried" {
+						deal.shelves[0] = secondShopItems(deal.tables, []secondshop.Item{{Table: secondshop.Weapon, Row: 2, Count: 1, Price: 40}})
+						s.openStockedShopShelf()
+						if source == "bought" {
+							missionShopBuy(s)
+						}
+					}
+					pack, gold := missionShopPack(v.f, v.hero)
+					if source != "shelf" && !slices.Contains(pack, eqMaceCode) {
+						t.Fatalf("missing mace in pack %x, page %x", pack, s.shopPackItems())
+					}
+					tick := w.Tick()
+					if source == "shelf" {
+						s.row.settle(func() ui.TownAction { return s.shopEquipFromShelf(0) })
+					} else {
+						at := secondShopPagePoint(t, v.app, "pack", secondDollReleasePack(t, v.app, s, eqMaceCode).Index)
+						if gesture == "drag" {
+							secondShopDrag(t, v.app, at, secondShopPagePoint(t, v.app, "doll_box", 0))
+						} else {
+							for range 2 {
+								shopTap(t, v.app, at, "press", "release")
+							}
+						}
+					}
+					worn, _ := w.Equipped(v.hero)
+					if page := s.shopWornSnapshot()[0].Code; page != eqMaceCode || worn[0] != eqMaceCode {
+						t.Fatalf("slot 1 after %s: page %04x, world %04x, want %04x", gesture, page, worn[0], eqMaceCode)
+					}
+					if w.Tick() != tick || len(deal.Table()) != 0 {
+						t.Fatal("wear advanced the clock or left an offer")
+					}
+					v.leave(t)
+					worn, _ = w.Equipped(v.hero)
+					after, purse := missionShopPack(v.f, v.hero)
+					if worn[0] != eqMaceCode || !slices.Contains(after, eqSwordCode) || slices.Contains(after, eqMaceCode) || (source == "shelf") != (purse < gold) || source != "shelf" && purse != gold {
+						t.Fatalf("after exit: slot 1 %04x, pack %x, purse %d (was %d)", worn[0], after, purse, gold)
+					}
+				})
+			}
+		}
 	}
 }
 

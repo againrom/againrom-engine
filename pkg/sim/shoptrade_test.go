@@ -7,9 +7,9 @@ import (
 )
 
 func init() {
-	worldMethods = append(worldMethods, "TradeCarried")
+	worldMethods = append(worldMethods, "TradeCarried", "WearCarried")
 	slices.Sort(worldMethods)
-	worldWriters = append(worldWriters, "TradeCarried")
+	worldWriters = append(worldWriters, "TradeCarried", "WearCarried")
 }
 
 // shopUseReport runs one structure use to its end and returns every Shop use

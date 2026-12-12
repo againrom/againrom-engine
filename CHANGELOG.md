@@ -38,6 +38,7 @@ modder or developer can notice gets no entry.
 - [BASE] a multiplayer character who fell on a map can enter the next map again; its items no longer refuse with "saved item address is already bound"
 - [BASE] a multiplayer game no longer shows Save Game and Load Game in its menu and makes no autosave
 - [BASE] a multiplayer hero who falls at low health is offered the return to the game (Space) at once instead of after half a minute
+- [BASE] the shop in a multiplayer map now lets the hero put items on and take them off, bought items included
 
 ### For map makers and modders
 
