@@ -3462,7 +3462,9 @@ it edits. For a map that is a mission of the open mod, `title.txt` and
 editor's own language: X shows that text, and an edit writes it into the mod's
 `strings.toml` and cites it from the row, as the mod window's Name and Briefing
 fields do; both show a change made in the other at once. A map outside any mod
-keeps `title.txt` and `briefing.txt` as page files. Map, page and route changes share
+keeps `title.txt` and `briefing.txt` as page files. The Map panel's Briefing line (right after Description)
+shows the first line of that same briefing text, and a click opens it in the text window as X `briefing.txt` does;
+an edit through the line, X or the mod window shows in the other two at once. Map, page and route changes share
 Undo/Redo. Saving only an ALM refuses unsaved page or route changes.
 
 W opens the mod window. With no mod open it shows the start screen: New mod

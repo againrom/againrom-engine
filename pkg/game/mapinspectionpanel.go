@@ -109,7 +109,7 @@ const alliedRelation = 2
 func (s *mapInspectionEdits) MapFacts() ui.InspectionMapFacts {
 	b := s.model.Bytes()
 	if s.facts != nil && bytes.Equal(s.factsFor, b) {
-		return *s.facts
+		return s.withBriefing(*s.facts)
 	}
 	r := s.row()
 	m, err := s.model.Map()
@@ -129,7 +129,7 @@ func (s *mapInspectionEdits) MapFacts() ui.InspectionMapFacts {
 		}
 	}
 	s.facts, s.factsFor = &f, b
-	return f
+	return s.withBriefing(f)
 }
 
 const (

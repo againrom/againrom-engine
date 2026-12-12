@@ -1050,6 +1050,7 @@
 "editor.panel.size" = "Size"
 "editor.panel.name" = "Name"
 "editor.panel.description" = "Description"
+"editor.panel.briefing" = "Briefing"
 "editor.panel.reads" = "Read by the game"
 "editor.panel.secondreads" = "the name goes to the network-game announcement and to the English edition's map list, which also reads the description; no screen showing them was found"
 "editor.panel.none" = "none"

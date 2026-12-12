@@ -961,6 +961,7 @@
 "editor.panel.size" = "Размер"
 "editor.panel.name" = "Название"
 "editor.panel.description" = "Описание"
+"editor.panel.briefing" = "Задание"
 "editor.panel.reads" = "Читает игра"
 "editor.panel.secondreads" = "название уходит в объявление сетевой игры и в список карт английского издания, который читает и описание; экран, где их видно, не найден"
 "editor.panel.none" = "нет"

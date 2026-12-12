@@ -588,3 +588,13 @@ func (s *mapInspectionEdits) messagePageName(n uint32) string {
 func (s *mapInspectionEdits) messagePage(n uint32) (string, bool) {
 	return s.inspector.pageText(s.workspace, s.messagePageName(n))
 }
+
+// withBriefing adds to f the briefing the Task window shows, as pageText reads it.
+func (s *mapInspectionEdits) withBriefing(f ui.InspectionMapFacts) ui.InspectionMapFacts {
+	if s.model == nil || !s.row().offersScope("pages") || s.prepareWorkspace() != nil || s.workspace == nil || s.workspace.Sections != "" {
+		return f
+	}
+	f.HasBriefing = true
+	f.Briefing, _ = s.inspector.pageText(s.workspace, briefingPage)
+	return f
+}

@@ -22,6 +22,7 @@ type mapPanelEdits struct {
 	modSaves int
 	mode     int64
 	size     int
+	page     string
 }
 
 func (p *mapPanelEdits) Dirty() bool                        { return false }
@@ -52,6 +53,12 @@ func (p *mapPanelEdits) SetGoalTarget(int, RecordKind, int) (*InspectionDocument
 }
 func (p *mapPanelEdits) SetDropCell(image.Point) (*InspectionDocument, error) { return nil, nil }
 func (p *mapPanelEdits) WorkspaceFields(scope string) []InspectionField {
+	if scope == "pages" {
+		return []InspectionField{
+			{Key: "page", Label: "Page", Text: true, TextValue: p.page},
+			{Key: "body", Label: "Body", Text: true, TextValue: p.facts.Briefing},
+		}
+	}
 	if scope != "metadata" {
 		return nil
 	}
@@ -62,7 +69,10 @@ func (p *mapPanelEdits) WorkspaceFields(scope string) []InspectionField {
 		{Key: ModeFieldKey, Label: "Mode", Value: p.mode, Choices: []InspectionChoice{{Value: 1, Label: "Single-player"}, {Value: 4, Label: "Multiplayer"}}},
 	}
 }
-func (p *mapPanelEdits) SetWorkspaceField(_, key, value string) (*InspectionDocument, error) {
+func (p *mapPanelEdits) SetWorkspaceField(scope, key, value string) (*InspectionDocument, error) {
+	if scope == "pages" && key == "page" {
+		p.page = value
+	}
 	if key == ModeFieldKey {
 		p.mode, _ = strconv.ParseInt(value, 10, 64)
 	}
@@ -71,7 +81,7 @@ func (p *mapPanelEdits) SetWorkspaceField(_, key, value string) (*InspectionDocu
 
 // playable is the facts of a map with a start point and a win.
 func playable() InspectionMapFacts {
-	return InspectionMapFacts{Name: "Bridge", Description: "Hold the bridge.", Mode: MapModeSingle, Players: 2, Sides: 2,
+	return InspectionMapFacts{Name: "Bridge", Description: "Hold the bridge.", Briefing: "Hold it for a day.\nThen leave.", HasBriefing: true, Mode: MapModeSingle, Players: 2, Sides: 2,
 		Drops: []image.Point{{X: 12, Y: 14}}, Wins: []string{"Bridge held"}, Losses: []string{"Bridge lost"}, Protects: 1}
 }
 
@@ -143,6 +153,9 @@ func TestMapPanelLinesStateTheMapAndOpenTheirPlace(t *testing.T) {
 		}},
 		{"description", "Description Hold the bridge.", func(e *MapEditor, _ *mapPanelEdits) bool {
 			return e.prompt.kind == promptWorkspace && e.prompt.field == 1
+		}},
+		{"briefing", "Briefing Hold it for a day.", func(e *MapEditor, p *mapPanelEdits) bool {
+			return e.prompt.kind == promptWorkspace && e.prompt.scope == "pages" && e.prompt.field == 1 && p.page == "briefing.txt"
 		}},
 		{"players", "Players 2 players, 2 sides", func(e *MapEditor, _ *mapPanelEdits) bool {
 			// The tree shows the Players branch; this host offers no

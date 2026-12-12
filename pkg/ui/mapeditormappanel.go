@@ -32,11 +32,16 @@ const NewMapMultiplayer = "/multiplayer"
 // UTF-8.
 type InspectionMapFacts struct {
 	Name, Description string
-	Mode              uint32 // type-0 +0x70
-	Players, Sides    int
-	Drops             []image.Point // the cells the drop actions name
-	Wins, Losses      []string      // the names of the triggers that win or lose the map
-	Protects          int           // the checks that lose the map when their unit dies
+	// Briefing is the text the game's Task window shows for the map; HasBriefing
+	// is that the map has a briefing page to read and write (the line is off
+	// without it).
+	Briefing       string
+	HasBriefing    bool
+	Mode           uint32 // type-0 +0x70
+	Players, Sides int
+	Drops          []image.Point // the cells the drop actions name
+	Wins, Losses   []string      // the names of the triggers that win or lose the map
+	Protects       int           // the checks that lose the map when their unit dies
 	// The lines the map's format has no field for are off: the mode word, the
 	// start point and the metadata prompt the name and description open.
 	NoMode, NoStart, NoMetadata bool
@@ -78,6 +83,7 @@ const (
 	linkNone panelLink = iota
 	linkName
 	linkDescription
+	linkBriefing
 	linkPlayers
 	linkMode
 	linkStart
@@ -139,6 +145,10 @@ func (e *MapEditor) panelLines(f InspectionMapFacts, findings []InspectionFindin
 		{label: e.word("editor.panel.size"), value: fmt.Sprintf("%d x %d", e.doc.Width, e.doc.Height)},
 		{label: e.word("editor.panel.name"), value: text(f.Name), link: link(linkName)},
 		{label: e.word("editor.panel.description"), value: text(f.Description), link: link(linkDescription)},
+	}
+	if f.HasBriefing {
+		first, _, _ := strings.Cut(strings.TrimSpace(f.Briefing), "\n")
+		lines = append(lines, mapLine{label: e.word("editor.panel.briefing"), value: text(first), link: linkBriefing})
 	}
 	if f.Reads != "" {
 		lines = append(lines, mapLine{label: e.word("editor.panel.reads"), value: f.Reads})
@@ -325,6 +335,8 @@ func (e *MapEditor) panelFollow(link panelLink) {
 		e.openMetadata("name")
 	case linkDescription:
 		e.openMetadata("description")
+	case linkBriefing:
+		e.openPage("briefing.txt")
 	case linkMode:
 		e.openMetadata(ModeFieldKey)
 	case linkPlayers:
