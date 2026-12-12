@@ -3,12 +3,10 @@ package game
 import (
 	"fmt"
 	"image"
-	"image/draw"
 	"strings"
 	"time"
 
 	"againrom/pkg/mapload"
-	"againrom/pkg/render/text"
 	"againrom/pkg/screenart"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
@@ -28,25 +26,6 @@ const (
 // questPage reports whether the shown inn page is a session map's Inn: its
 // seats are the Inn's quest cards for the visitor.
 func (t *townScreen) questPage() bool { return t != nil && t.visit != nil && t.visit.quests }
-
-// questSeats are the cards of the Inn's list for the visitor: the held quest
-// alone while the visitor holds one of this Inn, else the offers in list
-// order (R2-ENGINE-2341: no list is built while a quest of the Inn is open).
-func (t *townScreen) questSeats() []innSeat {
-	v := t.visit
-	w := v.live.world
-	if held, ok := v.building.InnHeld(w); ok {
-		return []innSeat{{quest: &held}}
-	}
-	var out []innSeat
-	for _, o := range v.building.InnOptions(w) {
-		if o.Kind != 0 {
-			o := o
-			out = append(out, innSeat{index: len(out), quest: &o})
-		}
-	}
-	return out
-}
 
 // pageRoom is room r as the page shows it now: only the buttons whose
 // condition holds, and on a map Inn's page the quest card grid as its seats.
@@ -77,7 +56,7 @@ func (t *townScreen) questAction(seat *innSeat, verb innVerb) ui.TownAction {
 		return ui.TownAction{}
 	}
 	if verb == innAbout {
-		t.tip = roomTip{of: t.state(), room: t.roomName(), text: questAbout(v.questText, seat.quest.Kind), revision: t.tip.revision + 1}
+		t.showRoomText(questAbout(v.questText, seat.quest.Kind))
 		return ui.TownAction{}
 	}
 	if _, held := v.building.InnHeld(v.live.world); held {
@@ -230,65 +209,22 @@ func (v roomPageView) questPage(r *town.RoomSpec, page *screenart.Set, list []in
 		}
 		content.seats = append(content.seats, in)
 	}
-	if seat := t.composed.seat; seat >= 0 && seat < len(list) && r.Seats != nil {
-		content.person = t.questPerson(r.Seats, *list[seat].quest, v.Size())
-	}
-	return buildRoomPage(r, page.Picture, len(list), 0, content)
-}
-
-// questPerson draws the selected card's line on the card board and its
-// target's portrait in the figure frame, over a page-sized picture.
-func (t *townScreen) questPerson(s *town.SeatSpec, o sim.InnOption, size image.Point) ui.RoomPerson {
-	canvas := image.NewRGBA(image.Rectangle{Max: size})
-	if c := s.Card; c != nil {
+	if seat := t.composed.seat; seat >= 0 && seat < len(list) {
+		o := *list[seat].quest
 		font := t.in.tipFont()
 		if font == nil {
 			font = t.in.Font.Value()
 		}
-		if font != nil {
-			box := c.Rect.Rectangle()
-			at := box.Min.Add(c.Offset.Pt())
-			width := box.Dx() - 2*c.Offset.Pt().X
-			for _, line := range wrapQuestLine(font, t.questCardText(o), width) {
-				font.Draw(canvas, line, at.X, at.Y, ui.TownRoomText)
-				at.Y += font.Height()
+		var portrait *image.RGBA
+		if t.in.Units != nil {
+			class, _, _ := t.questTarget(o)
+			var src entrySource
+			if t.in.Archives != nil {
+				src = t.in.Archives.Containers
 			}
+			portrait = classPortrait(src, t.in.Units.Classes[class], 0, make(map[string]*image.RGBA))
 		}
+		content.person = placeNotePerson(r.Seats, v.Size(), font, t.questCardText(o), portrait)
 	}
-	if f := s.Figure; f != nil && t.in.Units != nil {
-		class, _, _ := t.questTarget(o)
-		var src entrySource
-		if t.in.Archives != nil {
-			src = t.in.Archives.Containers
-		}
-		if pic := classPortrait(src, t.in.Units.Classes[class], 0, make(map[string]*image.RGBA)); pic != nil {
-			box := f.Rect.Rectangle()
-			fig := ui.RoomFigure{Rect: box, Offset: f.Offset.Pt(), Centre: f.Centre}
-			at := fig.Origin(pic.Bounds().Size())
-			dst := image.Rectangle{Min: at, Max: at.Add(pic.Bounds().Size())}.Intersect(box)
-			draw.Draw(canvas, dst, pic, pic.Bounds().Min.Add(dst.Min.Sub(at)), draw.Over)
-		}
-	}
-	return ui.RoomPerson{Picture: canvas}
-}
-
-// wrapQuestLine breaks s at spaces into lines no wider than width.
-func wrapQuestLine(f *text.Font, s string, width int) []string {
-	var lines []string
-	line := ""
-	for _, word := range strings.Fields(s) {
-		next := word
-		if line != "" {
-			next = line + " " + word
-		}
-		if line != "" && f.Advance(next) > width {
-			lines = append(lines, line)
-			next = word
-		}
-		line = next
-	}
-	if line != "" {
-		lines = append(lines, line)
-	}
-	return lines
+	return buildRoomPage(r, page.Picture, len(list), 0, content)
 }

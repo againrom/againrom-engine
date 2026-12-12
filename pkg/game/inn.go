@@ -74,6 +74,25 @@ func (t *townScreen) innPageSeats() ([]innSeat, int) {
 	return innSeats(p, t.sess.Town, options, hires)
 }
 
+// questSeats are the cards of the Inn's list for the visitor: the held quest
+// alone while the visitor holds one of this Inn, else the offers in list
+// order (R2-ENGINE-2341: no list is built while a quest of the Inn is open).
+func (t *townScreen) questSeats() []innSeat {
+	v := t.visit
+	w := v.live.world
+	if held, ok := v.building.InnHeld(w); ok {
+		return []innSeat{{quest: &held}}
+	}
+	var out []innSeat
+	for _, o := range v.building.InnOptions(w) {
+		if o.Kind != 0 {
+			o := o
+			out = append(out, innSeat{index: len(out), quest: &o})
+		}
+	}
+	return out
+}
+
 // innPage reports whether room r is an inn page. The key is the page and
 // not the seats because a town description may hold a tavern or inn page
 // with no seat grid, which still lists and chooses its rows.
