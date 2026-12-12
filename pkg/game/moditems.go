@@ -37,7 +37,7 @@ func nextTreasureCode(next *int) (data.ItemCode, bool) {
 
 // treasureIcon is the inventory picture a treasure's sprite gives its code.
 type treasureIcon struct {
-	row  mod.TreasureRow
+	row  mod.ItemRow
 	code data.ItemCode
 	icon []byte
 }

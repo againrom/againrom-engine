@@ -24,9 +24,10 @@ func writeItems(_ string, source []byte, d Data) ([]byte, error) {
 // the row it names and a material by its pair, a repeat numbered.
 func itemSourceRows(d ItemData) ([]sourceRow, error) {
 	type record struct {
-		line int
-		row  sourceRow
+		line, rank int
+		row        sourceRow
 	}
+	const changeRank = int(ItemTreasure) + 1
 	var out []record
 	var firstErr error
 	str := func(key, value string) string {
@@ -48,49 +49,49 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 		return pairs
 	}
 	for _, r := range d.Rows {
-		pairs := []missionPair{{"key", str("key", r.Key)}, {"name", str("name", r.NameKey)}, {"slot", str("slot", r.Slot)},
-			{"defence", num(r.Defence)}, {"absorption", num(r.Absorption)}, {"weight", num(r.Weight)}, {"price", num(r.Price)},
-			{"stand-in", str("stand-in", r.StandIn)}}
-		switch r.Suit {
-		case SuitFighter:
-			pairs = append(pairs, missionPair{"for", str("for", "fighter")})
-		case SuitMage:
-			pairs = append(pairs, missionPair{"for", str("for", "mage")})
-		}
-		if r.Stock {
-			pairs = append(pairs, missionPair{"shop", "true"})
-		}
-		pairs = opt(pairs, "sprite", r.Sprite)
-		pairs = opt(pairs, "layer", r.Layer)
-		if r.Layer != "" && r.Anchor != r.Slot {
-			pairs = opt(pairs, "anchor", r.Anchor)
-		}
-		pairs = opt(pairs, "figure", r.Figure)
-		if firstErr != nil {
-			return nil, firstErr
-		}
-		out = append(out, record{r.Line, sourceRow{table: "item", identity: "item " + r.Key, pairs: pairs}})
-	}
-	for _, w := range d.Weapons {
-		pairs := []missionPair{{"key", str("key", w.Key)}, {"name", str("name", w.NameKey)}, {"base", str("base", w.Base)}}
-		pairs = opt(pairs, "sprite", w.Sprite)
-		if firstErr != nil {
-			return nil, firstErr
-		}
-		for _, wp := range WeaponParams {
-			if i := slices.IndexFunc(w.Params, func(v WeaponParamValue) bool { return v.Key == wp.Key }); i >= 0 {
-				pairs = append(pairs, missionPair{wp.Key, num(w.Params[i].Value)})
+		var pairs []missionPair
+		identity, rank := r.Kind.Table()+" "+r.Key, int(r.Kind)
+		switch r.Kind {
+		case ItemArmour:
+			pairs = []missionPair{{"key", str("key", r.Key)}, {"name", str("name", r.NameKey)}, {"slot", str("slot", r.Slot)},
+				{"defence", num(r.Defence)}, {"absorption", num(r.Absorption)}, {"weight", num(r.Weight)}, {"price", num(r.Price)},
+				{"stand-in", str("stand-in", r.StandIn)}}
+			switch r.Suit {
+			case SuitFighter:
+				pairs = append(pairs, missionPair{"for", str("for", "fighter")})
+			case SuitMage:
+				pairs = append(pairs, missionPair{"for", str("for", "mage")})
 			}
+			if r.Stock {
+				pairs = append(pairs, missionPair{"shop", "true"})
+			}
+			pairs = opt(pairs, "sprite", r.Sprite)
+			pairs = opt(pairs, "layer", r.Layer)
+			if r.Layer != "" && r.Anchor != r.Slot {
+				pairs = opt(pairs, "anchor", r.Anchor)
+			}
+			pairs = opt(pairs, "figure", r.Figure)
+		case ItemWeapon:
+			pairs = []missionPair{{"key", str("key", r.Key)}, {"name", str("name", r.NameKey)}, {"base", str("base", r.Base)}}
+			pairs = opt(pairs, "sprite", r.Sprite)
+			for _, wp := range WeaponParams {
+				if i := slices.IndexFunc(r.Params, func(v WeaponParamValue) bool { return v.Key == wp.Key }); i >= 0 {
+					pairs = append(pairs, missionPair{wp.Key, num(r.Params[i].Value)})
+				}
+			}
+		case ItemTreasure:
+			pairs = []missionPair{{"key", str("key", r.Key)}, {"name", str("name", r.NameKey)}, {"price", num(r.Price)}}
+			pairs = opt(pairs, "sprite", r.Sprite)
+		case ItemMaterial:
+			pairs = []missionPair{{"item", str("item", r.Item)}, {"tier", str("tier", r.Tier)}, {"material", str("material", r.Material)}, {"allow", strconv.FormatBool(r.Allow)}}
+			pairs = opt(pairs, "sprite", r.Sprite)
+			pairs = opt(pairs, "name", r.NameKey)
+			identity, rank = "material "+r.Item+"\x00"+r.Tier+"\x00"+r.Material, changeRank+1
 		}
-		out = append(out, record{w.Line, sourceRow{table: "weapon", identity: "weapon " + w.Key, pairs: pairs}})
-	}
-	for _, r := range d.Treasures {
-		pairs := []missionPair{{"key", str("key", r.Key)}, {"name", str("name", r.NameKey)}, {"price", num(r.Price)}}
-		pairs = opt(pairs, "sprite", r.Sprite)
 		if firstErr != nil {
 			return nil, firstErr
 		}
-		out = append(out, record{r.Line, sourceRow{table: "treasure", identity: "treasure " + r.Key, pairs: pairs}})
+		out = append(out, record{r.Line, rank, sourceRow{table: r.Kind.Table(), identity: identity, pairs: pairs}})
 	}
 	for _, c := range d.Changes {
 		pairs := []missionPair{{"item", str("item", c.Item)}}
@@ -108,16 +109,7 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 		if c.Off != nil {
 			pairs = append(pairs, missionPair{"off", strconv.FormatBool(*c.Off)})
 		}
-		out = append(out, record{c.Line, sourceRow{table: "change", identity: "change " + c.Item, pairs: pairs}})
-	}
-	for _, m := range d.Materials {
-		pairs := []missionPair{{"item", str("item", m.Item)}, {"tier", str("tier", m.Tier)}, {"material", str("material", m.Material)}, {"allow", strconv.FormatBool(m.Allow)}}
-		pairs = opt(pairs, "sprite", m.Sprite)
-		pairs = opt(pairs, "name", m.NameKey)
-		if firstErr != nil {
-			return nil, firstErr
-		}
-		out = append(out, record{m.Line, sourceRow{table: "material", identity: "material " + m.Item + "\x00" + m.Tier + "\x00" + m.Material, pairs: pairs}})
+		out = append(out, record{c.Line, changeRank, sourceRow{table: "change", identity: "change " + c.Item, pairs: pairs}})
 	}
 	slices.SortStableFunc(out, func(a, b record) int {
 		if (a.line == 0) != (b.line == 0) {
@@ -125,6 +117,9 @@ func itemSourceRows(d ItemData) ([]sourceRow, error) {
 				return 1
 			}
 			return -1
+		}
+		if a.line == 0 {
+			return cmp.Compare(a.rank, b.rank)
 		}
 		return cmp.Compare(a.line, b.line)
 	})

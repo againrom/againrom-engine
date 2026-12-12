@@ -375,10 +375,11 @@ func TestItemsPageAddedRowsRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", game, err)
 		}
-		if len(res.Items.Rows) != 1 || len(res.Items.Weapons) != 1 {
+		armours, weapons := res.Items.Of(mod.ItemArmour), res.Items.Of(mod.ItemWeapon)
+		if len(armours) != 1 || len(weapons) != 1 {
 			t.Fatalf("%s: the published items %+v", game, res.Items)
 		}
-		armour, weapon := res.Items.Rows[0], res.Items.Weapons[0]
+		armour, weapon := armours[0], weapons[0]
 		if armour.Key != "armour" || armour.StandIn != "Chain Mail" || weapon.Key != "weapon" || weapon.Base != "Dagger" {
 			t.Fatalf("%s: the published rows %+v, %+v", game, armour, weapon)
 		}

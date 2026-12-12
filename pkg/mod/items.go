@@ -85,32 +85,37 @@ const (
 	maxItemNameRunes  = 40
 )
 
-// ItemRow is one item a mod adds. Its numbers are those of the item when it is
-// made of iron and of common quality, which every other material and quality
-// scales; the engine writes them into the item table row it allocates.
+// ItemRow is one row a mod adds to the item tables, of the kind its table
+// names. The header up to Price is every kind's; the fields after it are
+// those of one kind and zero in the others.
 type ItemRow struct {
 	Mod  string
 	File string
 	Line int
 	// Dir is the mod's folder or RES file, set by the loader that read the file.
-	Dir string
+	Dir  string
+	Kind ItemKind
 
+	// Key is empty for a material, which names a row in Item.
 	Key     string
 	NameKey string
 	// Name is the text of NameKey in the language the game runs in.
-	Name       string
-	NameLine   int
+	Name     string
+	NameLine int
+	// Sprite is the PNG of the inventory picture, relative to the mod folder.
+	Sprite     string
+	SpriteLine int
+	// Price of a treasure is one unit's; a shop buys it for half.
+	Price int32
+
+	// An armour or shield row's numbers are those of the item made of iron
+	// and of common quality, which every other material and quality scales;
+	// the engine writes them into the item table row it allocates.
 	Slot       string
 	SlotNo     int
 	Defence    int32
 	Absorption int32
 	Weight     int32
-	Price      int32
-	// Sprite is the PNG of the item's inventory picture, relative to the mod
-	// folder; empty when the item shows its stand-in's picture. SpriteLine is
-	// the line that gives it.
-	Sprite     string
-	SpriteLine int
 	// StandIn names the original item a save holds in this item's place;
 	// StandInLine is the line that gives it.
 	StandIn     string
@@ -132,6 +137,22 @@ type ItemRow struct {
 	// gives it.
 	Figure     string
 	FigureLine int
+
+	// A weapon row copies the shipped row Base names, with the parameters it
+	// sets.
+	Base     string
+	BaseLine int
+	Params   []WeaponParamValue
+
+	// A material allows or forbids one material for one tier of an armour,
+	// shield or weapon row: one bit of the row's five material masks
+	// (DAT-MATMASK-020). Item names the row as the item tables spell it, or
+	// the key of a weapon row a mod adds.
+	Item      string
+	Tier      string
+	Material  string
+	Allow     bool
+	AllowLine int
 }
 
 // ItemChange edits fields of an item the game already has. A nil field is left
@@ -155,11 +176,8 @@ type ItemChange struct {
 
 // ItemData is what the mods of a set add and edit, in load order.
 type ItemData struct {
-	Rows      []ItemRow
-	Changes   []ItemChange
-	Materials []ItemMaterial
-	Weapons   []WeaponRow
-	Treasures []TreasureRow
+	Rows    []ItemRow
+	Changes []ItemChange
 	// Pictures are sprite PNGs by their clean path in the mod, read in place
 	// of the mod's file: the editor's drafts not written yet.
 	Pictures map[string][]byte
@@ -171,7 +189,7 @@ type ItemData struct {
 
 // Empty reports that no mod adds or edits an item.
 func (d ItemData) Empty() bool {
-	return len(d.Rows) == 0 && len(d.Changes) == 0 && len(d.Materials) == 0 && len(d.Weapons) == 0 && len(d.Treasures) == 0
+	return len(d.Rows) == 0 && len(d.Changes) == 0
 }
 
 // ItemFileError is a refusal of a data file, naming the file and the line.
@@ -469,37 +487,32 @@ func parseItems(id, dir, file string, data []byte, text func(string) (string, bo
 			out.Changes = append(out.Changes, c)
 			continue
 		}
-		required, ok := itemRowKeys[t.name]
+		kind, ok := itemKindOf(t.name)
 		if !t.array || !ok {
 			return ItemData{}, bad(t.line, "unknown table %q (this file holds [[item]], [[change]], [[material]], [[weapon]] and [[treasure]])", t.name)
 		}
-		row := ItemRow{Mod: id, Dir: dir, File: file, Line: t.line, Suit: SuitAny}
-		if err := out.itemRowFrom(row, t, required, keys, text, lang); err != nil {
+		row := itemKinds[kind].blank
+		row.Mod, row.Dir, row.File, row.Line, row.Kind = id, dir, file, t.line, kind
+		r, err := itemRowFrom(row, t, keys, text, lang)
+		if err != nil {
 			return ItemData{}, err
 		}
+		out.Rows = append(out.Rows, r)
 	}
 	return out, nil
 }
 
-var itemRowKeys = map[string][]string{
-	"item":     {"key", "name", "slot", "stand-in"},
-	"material": {"item", "tier", "material", "allow"},
-	"weapon":   {"key", "name", "base"},
-	"treasure": {"key", "name", "price", "sprite"},
-}
-
-func (out *ItemData) itemRowFrom(r ItemRow, t tomlTable, required []string, keys map[string]int, text func(string) (string, bool), lang string) error {
-	file := r.File
+// itemRowFrom is the one reader of an added row of every kind.
+func itemRowFrom(r ItemRow, t tomlTable, keys map[string]int, text func(string) (string, bool), lang string) (ItemRow, error) {
+	file, k := r.File, itemKinds[r.Kind]
 	bad := func(line int, format string, args ...any) error {
 		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
 	}
-	var m ItemMaterial
-	var w WeaponRow
 	have := map[string]int{}
 	for _, p := range t.pairs {
 		have[p.key] = p.line
 		str := func() (string, error) {
-			if t.name != "item" && (p.val.kind != tomlString || strings.TrimSpace(p.val.str) == "") {
+			if k.strict && (p.val.kind != tomlString || strings.TrimSpace(p.val.str) == "") {
 				return "", bad(p.line, "%s must be a non-empty string", p.key)
 			}
 			if p.val.kind != tomlString {
@@ -517,113 +530,47 @@ func (out *ItemData) itemRowFrom(r ItemRow, t tomlTable, required []string, keys
 			if r.Sprite, err = str(); err == nil {
 				_, err = ItemSprite.Check(file, p.line, "sprite", r.Sprite)
 			}
-		case p.key == "key" && t.name != "material":
+		case p.key == "key" && k.keyed:
 			if r.Key, err = str(); err == nil && !itemKeyPattern.MatchString(r.Key) {
 				err = bad(p.line, "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", r.Key)
 			}
-		case t.name == "material":
-			switch p.key {
-			case "item":
-				m.Item, err = str()
-			case "tier":
-				m.Tier, err = str()
-			case "material":
-				m.Material, err = str()
-			case "allow":
-				if p.val.kind != tomlBool {
-					err = bad(p.line, "allow must be true or false, not %s", p.val.kind)
-				}
-				m.Allow, m.AllowLine = p.val.flag, p.line
-			default:
-				err = bad(p.line, "unknown key %q in [[material]] (keys: item, tier, material, allow, sprite, name)", p.key)
-			}
-		case t.name == "weapon":
-			if p.key == "base" {
-				w.BaseLine = p.line
-				w.Base, err = str()
-				break
-			}
-			i := weaponParamIndex(p.key)
-			if i < 0 {
-				err = bad(p.line, "%q is not a weapon parameter a mod may set (keys: key, name, base, sprite, %s); every other parameter keeps the base row's value", p.key, weaponParamKeys())
-				break
-			}
-			wp := WeaponParams[i]
-			if p.val.kind != tomlInt {
-				err = bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
-				break
-			}
-			if p.val.num < wp.Min || p.val.num > wp.Max {
-				err = bad(p.line, "%s is %d, outside %d..%d", p.key, p.val.num, wp.Min, wp.Max)
-				break
-			}
-			w.Params = append(w.Params, WeaponParamValue{WeaponParam: wp, Value: int32(p.val.num), Line: p.line})
-		case t.name == "treasure":
-			switch {
-			case p.key != "price":
-				err = bad(p.line, "unknown key %q in [[treasure]] (keys: key, name, price, sprite)", p.key)
-			case p.val.kind != tomlInt:
-				err = bad(p.line, "price must be an integer, not %s", p.val.kind)
-			case p.val.num < 1 || p.val.num > maxItemPrice:
-				err = bad(p.line, "price is %d, outside 1..%d", p.val.num, maxItemPrice)
-			default:
-				r.Price = int32(p.val.num)
-			}
-		case t.name == "item":
-			err = r.armourField(p, str, bad)
+		default:
+			err = k.field(&r, p, str, bad)
 		}
 		if err != nil {
-			return err
+			return r, err
 		}
 	}
-	for _, need := range required {
+	for _, need := range k.required {
 		if _, ok := have[need]; !ok {
-			return bad(t.line, "[[%s]] has no %s", t.name, need)
+			return r, bad(t.line, "[[%s]] has no %s", t.name, need)
 		}
 	}
-	if t.name == "material" && !m.Allow && (r.Sprite != "" || r.NameKey != "") {
-		return bad(m.AllowLine, "a forbidden material takes no sprite and no name")
+	if k.check != nil {
+		if err := k.check(r, bad); err != nil {
+			return r, err
+		}
 	}
 	if line, ok := have["anchor"]; ok && r.Layer == "" {
-		return bad(line, "anchor needs layer = \"under\" or \"over\"")
+		return r, bad(line, "anchor needs layer = \"under\" or \"over\"")
 	}
 	if r.Layer != "" && r.Anchor == "" {
 		r.Anchor, r.AnchorNo = r.Slot, ItemSlots[r.Slot]
 	}
-	if t.name != "material" || r.NameKey != "" {
+	if k.keyed || r.NameKey != "" {
 		name, err := itemText(file, r.NameLine, r.NameKey, text, lang)
 		if err != nil {
-			return err
+			return r, err
 		}
 		r.Name = name
 	}
-	if t.name != "material" {
+	if k.keyed {
 		if first, dup := keys[r.Key]; dup {
-			if t.name == "item" {
-				return bad(t.line, "item key %q is already used at line %d", r.Key, first)
-			}
-			return bad(t.line, "key %q is already used at line %d", r.Key, first)
+			return r, bad(t.line, "%s %q is already used at line %d", k.keyWord, r.Key, first)
 		}
 		keys[r.Key] = t.line
 	}
-	switch t.name {
-	case "item":
-		out.Rows = append(out.Rows, r)
-	case "material":
-		m.Mod, m.Dir, m.File, m.Line = r.Mod, r.Dir, file, r.Line
-		m.NameKey, m.Name, m.NameLine = r.NameKey, r.Name, r.NameLine
-		m.Sprite, m.SpriteLine = r.Sprite, r.SpriteLine
-		out.Materials = append(out.Materials, m)
-	case "weapon":
-		w.Mod, w.Dir, w.File, w.Line = r.Mod, r.Dir, file, r.Line
-		w.Key, w.NameKey, w.Name, w.NameLine = r.Key, r.NameKey, r.Name, r.NameLine
-		w.Sprite, w.SpriteLine = r.Sprite, r.SpriteLine
-		out.Weapons = append(out.Weapons, w)
-	case "treasure":
-		out.Treasures = append(out.Treasures, TreasureRow{Mod: r.Mod, Dir: r.Dir, File: file, Line: r.Line,
-			Key: r.Key, NameKey: r.NameKey, Name: r.Name, NameLine: r.NameLine, Price: r.Price, Sprite: r.Sprite, SpriteLine: r.SpriteLine})
-	}
-	return nil
+	return r, nil
 }
 
 func (r *ItemRow) armourField(p tomlPair, str func() (string, error), bad func(int, string, ...any) error) error {

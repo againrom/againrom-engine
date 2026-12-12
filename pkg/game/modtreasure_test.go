@@ -17,10 +17,10 @@ func treasureMagicItems() data.Collection {
 	return data.NewRowOverlay(nil, map[int]data.OverlayRow{1: {Name: "Potion_Healing", Params: []int32{40}}, 27: {Name: "Scroll_Light", Params: []int32{10}}})
 }
 
-func testTreasure(t *testing.T, modID, key string, price int32) (mod.TreasureRow, map[string][]byte) {
+func testTreasure(t *testing.T, modID, key string, price int32) (mod.ItemRow, map[string][]byte) {
 	t.Helper()
 	rel := "assets/items/" + key + ".png"
-	return mod.TreasureRow{Mod: modID, File: "data/items.toml", Line: 30, Key: key, NameKey: "item." + key, Name: "Gold Cup", NameLine: 32,
+	return mod.ItemRow{Kind: mod.ItemTreasure, Mod: modID, File: "data/items.toml", Line: 30, Key: key, NameKey: "item." + key, Name: "Gold Cup", NameLine: 32,
 		Price: price, Sprite: rel, SpriteLine: 34}, map[string][]byte{rel: assetPNG(t, 40, 40, color.RGBA{220, 180, 40, 255})}
 }
 
@@ -33,7 +33,7 @@ func TestATreasureIsSoldForHalfAndNeverWornOrShelved(t *testing.T) {
 	tab.MagicItems = treasureMagicItems()
 	f := itemFrontWithIcons(t, tab)
 	row, pictures := testTreasure(t, "m", "gold_cup", 1501)
-	if err := f.SetModItems(mod.ItemData{Treasures: []mod.TreasureRow{row}, Pictures: pictures}); err != nil {
+	if err := f.SetModItems(mod.ItemData{Rows: []mod.ItemRow{row}, Pictures: pictures}); err != nil {
 		t.Fatal(err)
 	}
 	// Row 28 is the documents row (0x0e1c), so the treasure takes row 29.
@@ -80,7 +80,7 @@ func TestATreasureIsSoldForHalfAndNeverWornOrShelved(t *testing.T) {
 
 	full := fixtureItemTable(10, 5, 5)
 	full.MagicItems = data.NewRowOverlay(nil, map[int]data.OverlayRow{maxTreasureRow: {Name: "Potion_Last", Params: []int32{1}}})
-	err := itemFrontWithIcons(t, full).SetModItems(mod.ItemData{Treasures: []mod.TreasureRow{row}, Pictures: pictures})
+	err := itemFrontWithIcons(t, full).SetModItems(mod.ItemData{Rows: []mod.ItemRow{row}, Pictures: pictures})
 	if want := `mod "m": data/items.toml:30: no free row`; err == nil || !strings.HasPrefix(err.Error(), want) {
 		t.Fatalf("a full carried table: %v", err)
 	}

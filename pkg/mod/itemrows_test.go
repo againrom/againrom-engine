@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -41,25 +42,26 @@ func TestParseItemsReadsMaterialsAndWeaponRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Materials) != 2 || len(d.Weapons) != 1 || len(d.Treasures) != 1 || d.Empty() {
-		t.Fatalf("materials %d weapons %d treasures %d", len(d.Materials), len(d.Weapons), len(d.Treasures))
+	materials, weapons, treasures := d.Of(ItemMaterial), d.Of(ItemWeapon), d.Of(ItemTreasure)
+	if len(materials) != 2 || len(weapons) != 1 || len(treasures) != 1 || len(d.Rows) != 4 || d.Empty() {
+		t.Fatalf("materials %d weapons %d treasures %d", len(materials), len(weapons), len(treasures))
 	}
-	if r := d.Treasures[0]; r != (TreasureRow{Mod: "m", File: ItemsFile, Line: 24, Key: "gold_cup", NameKey: "item.gold_cup", Name: "Gold Cup",
+	if r := treasures[0]; !reflect.DeepEqual(r, ItemRow{Mod: "m", File: ItemsFile, Line: 24, Kind: ItemTreasure, Key: "gold_cup", NameKey: "item.gold_cup", Name: "Gold Cup",
 		NameLine: 26, Price: 1500, Sprite: "assets/items/gold-cup.png", SpriteLine: 28}) {
 		t.Fatalf("%+v", r)
 	}
-	if (ItemData{Treasures: d.Treasures}).Empty() {
+	if (ItemData{Rows: treasures}).Empty() {
 		t.Fatal("a file of treasures alone reads as empty")
 	}
-	m := d.Materials[0]
+	m := materials[0]
 	if m.Item != "Spear" || m.Tier != "Common" || m.Material != "Meteoric" || !m.Allow || m.AllowLine != 5 ||
 		m.Sprite != "assets/sprites/meteoric_spear.png" || m.Name != "Star Iron Spear" || m.Line != 1 {
 		t.Fatalf("%+v", m)
 	}
-	if f := d.Materials[1]; f.Allow || f.Material != "Iron" || f.Line != 9 {
+	if f := materials[1]; f.Allow || f.Material != "Iron" || f.Line != 9 {
 		t.Fatalf("%+v", f)
 	}
-	w := d.Weapons[0]
+	w := weapons[0]
 	if w.Key != "star_spear" || w.Name != "Star Spear" || w.Base != "Spear" || w.BaseLine != 18 || w.Line != 15 {
 		t.Fatalf("%+v", w)
 	}

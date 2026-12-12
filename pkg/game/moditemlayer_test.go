@@ -11,12 +11,12 @@ import (
 	"againrom/pkg/vfs"
 )
 
-func testMaterial(modID, item, tier, material string, allow bool) mod.ItemMaterial {
-	return mod.ItemMaterial{Mod: modID, File: "data/items.toml", Line: 7, AllowLine: 11, Item: item, Tier: tier, Material: material, Allow: allow}
+func testMaterial(modID, item, tier, material string, allow bool) mod.ItemRow {
+	return mod.ItemRow{Kind: mod.ItemMaterial, Mod: modID, File: "data/items.toml", Line: 7, AllowLine: 11, Item: item, Tier: tier, Material: material, Allow: allow}
 }
 
-func testWeapon(modID, key, base string, params map[string]int32) mod.WeaponRow {
-	w := mod.WeaponRow{Mod: modID, File: "data/items.toml", Line: 20, Key: key, Name: "Name " + key, NameLine: 22, Base: base, BaseLine: 23}
+func testWeapon(modID, key, base string, params map[string]int32) mod.ItemRow {
+	w := mod.ItemRow{Kind: mod.ItemWeapon, Mod: modID, File: "data/items.toml", Line: 20, Key: key, Name: "Name " + key, NameLine: 22, Base: base, BaseLine: 23}
 	for _, p := range mod.WeaponParams {
 		if v, ok := params[p.Key]; ok {
 			w.Params = append(w.Params, mod.WeaponParamValue{WeaponParam: p, Value: v, Line: 24})
@@ -66,7 +66,7 @@ func TestSetModItemsAllowedMaterialRollsInTheShop(t *testing.T) {
 	f := itemFrontWithIcons(t, tab, leatherDagger)
 	m := testMaterial("m", "Dagger", "Common", "Leather", true)
 	m.NameKey, m.Name, m.NameLine = "n", "Hide Knife", 12
-	if err := f.SetModItems(mod.ItemData{Materials: []mod.ItemMaterial{m}}); err != nil {
+	if err := f.SetModItems(mod.ItemData{Rows: []mod.ItemRow{m}}); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(weaponPoolCodes(tab), leatherDagger) || !slices.Contains(weaponPoolCodes(tab), data.ComposeItemCode(0, 1, 0, 1)) {
@@ -89,7 +89,7 @@ func TestSetModItemsForbiddenMaterialNeverRolls(t *testing.T) {
 	if !slices.Contains(armourPoolCodes(tab), leatherMail) {
 		t.Fatal("the fixture sells no leather soft mail")
 	}
-	if err := itemFront(tab).SetModItems(mod.ItemData{Materials: []mod.ItemMaterial{testMaterial("m", "Soft Mail", "Common", "Leather", false)}}); err != nil {
+	if err := itemFront(tab).SetModItems(mod.ItemData{Rows: []mod.ItemRow{testMaterial("m", "Soft Mail", "Common", "Leather", false)}}); err != nil {
 		t.Fatal(err)
 	}
 	pool := armourPoolCodes(tab)
@@ -104,7 +104,7 @@ func TestSetModItemsForbiddenMaterialNeverRolls(t *testing.T) {
 
 func TestSetModItemsRefusesAnAllowedPairWithoutAPicture(t *testing.T) {
 	tab := fixtureItemTable(10, 5, 5)
-	err := itemFrontWithIcons(t, tab).SetModItems(mod.ItemData{Materials: []mod.ItemMaterial{testMaterial("m", "Dagger", "Rare", "Leather", true)}})
+	err := itemFrontWithIcons(t, tab).SetModItems(mod.ItemData{Rows: []mod.ItemRow{testMaterial("m", "Dagger", "Rare", "Leather", true)}})
 	want := `mod "m": data/items.toml:7: weapon row "Dagger" tier "Rare" material "Leather" has no inventory picture`
 	if err == nil || !strings.HasPrefix(err.Error(), want) {
 		t.Fatalf("%v", err)
@@ -113,7 +113,7 @@ func TestSetModItemsRefusesAnAllowedPairWithoutAPicture(t *testing.T) {
 
 func TestSetModItemsMaterialRefusals(t *testing.T) {
 	for _, c := range []struct {
-		m    mod.ItemMaterial
+		m    mod.ItemRow
 		want string
 	}{
 		{testMaterial("m", "Gown", "Common", "Iron", true), `data/items.toml:7: "Gown" is neither a row`},
@@ -121,7 +121,7 @@ func TestSetModItemsMaterialRefusals(t *testing.T) {
 		{testMaterial("m", "Dagger", "Common", "Mithril", true), `data/items.toml:7: material "Mithril" is not one of`},
 		{testMaterial("m", "star", "Common", "Iron", true), `"star" is neither a row`},
 	} {
-		err := itemFront(fixtureItemTable(10, 5, 5)).SetModItems(mod.ItemData{Materials: []mod.ItemMaterial{c.m}})
+		err := itemFront(fixtureItemTable(10, 5, 5)).SetModItems(mod.ItemData{Rows: []mod.ItemRow{c.m}})
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", c.want, err)
 		}
@@ -132,7 +132,7 @@ func TestSetModItemsAddsAWeaponRowFromABaseRow(t *testing.T) {
 	tab := fixtureItemTable(10, 5, 5)
 	base := tab.Weapons.EntryParams(1)
 	w := testWeapon("m", "star", "Dagger", map[string]int32{"damage-min": 9, "damage-max": 14, "range": 3, "price": 300})
-	if err := itemFront(tab).SetModItems(mod.ItemData{Weapons: []mod.WeaponRow{w}}); err != nil {
+	if err := itemFront(tab).SetModItems(mod.ItemData{Rows: []mod.ItemRow{w}}); err != nil {
 		t.Fatal(err)
 	}
 	if tab.Weapons.Len() != 6 || tab.Weapons.EntryName(5) != "star" {
@@ -180,7 +180,7 @@ func TestSetModItemsAddedWeaponRowIsDrawnWithItsBaseRowsBody(t *testing.T) {
 	tab := fixtureItemTable(10, 5, 5)
 	f := itemFrontWithIcons(t, tab, data.ComposeItemCode(0, 1, 0, 1))
 	f.Bodies = data.NewBodyList("swordsman", "axeman", "spearman", "bowman")
-	if err := f.SetModItems(mod.ItemData{Weapons: []mod.WeaponRow{testWeapon("m", "star", "Dagger", nil)}}); err != nil {
+	if err := f.SetModItems(mod.ItemData{Rows: []mod.ItemRow{testWeapon("m", "star", "Dagger", nil)}}); err != nil {
 		t.Fatal(err)
 	}
 	if b := f.Bodies.RowEntry(5); b != "swordsman" {
@@ -219,16 +219,16 @@ func TestSetModItemsWeaponRowTakesMaterialsAndPictures(t *testing.T) {
 	tab := fixtureItemTable(10, 5, 5)
 	base := data.ComposeItemCode(0, 1, 0, 1)
 	f := itemFrontWithIcons(t, tab, base)
-	err := f.SetModItems(mod.ItemData{Weapons: []mod.WeaponRow{testWeapon("m", "star", "Dagger", nil)},
-		Materials: []mod.ItemMaterial{testMaterial("m", "star", "Common", "Leather", true)}})
+	err := f.SetModItems(mod.ItemData{Rows: []mod.ItemRow{testWeapon("m", "star", "Dagger", nil),
+		testMaterial("m", "star", "Common", "Leather", true)}})
 	want := `mod "m": data/items.toml:7: weapon row "star" tier "Common" material "Leather" has no inventory picture`
 	if err == nil || !strings.HasPrefix(err.Error(), want) {
 		t.Fatalf("%v", err)
 	}
 	tab = fixtureItemTable(10, 5, 5)
 	f = itemFrontWithIcons(t, tab, base, data.ComposeItemCode(1, 1, 0, 1))
-	if err := f.SetModItems(mod.ItemData{Weapons: []mod.WeaponRow{testWeapon("m", "star", "Dagger", nil)},
-		Materials: []mod.ItemMaterial{testMaterial("m", "star", "Common", "Leather", true)}}); err != nil {
+	if err := f.SetModItems(mod.ItemData{Rows: []mod.ItemRow{testWeapon("m", "star", "Dagger", nil),
+		testMaterial("m", "star", "Common", "Leather", true)}}); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(weaponPoolCodes(tab), data.ComposeItemCode(1, 1, 0, 5)) {
@@ -247,15 +247,15 @@ func TestSetModItemsWeaponRowRefusals(t *testing.T) {
 		tab   *mapload.Table
 		want  string
 	}{
-		{mod.ItemData{Weapons: []mod.WeaponRow{testWeapon("m", "star", "Halberd", nil)}}, fixtureItemTable(10, 5, 5),
+		{mod.ItemData{Rows: []mod.ItemRow{testWeapon("m", "star", "Halberd", nil)}}, fixtureItemTable(10, 5, 5),
 			`mod "m": data/items.toml:23: base "Halberd": the weapon table has no row named "Halberd"`},
-		{mod.ItemData{Weapons: []mod.WeaponRow{testWeapon("m", "star", "Dagger", nil)}}, fixtureItemTable(10, 5, 32),
+		{mod.ItemData{Rows: []mod.ItemRow{testWeapon("m", "star", "Dagger", nil)}}, fixtureItemTable(10, 5, 32),
 			`mod "m": data/items.toml:20: no free row: the weapon table holds 32 rows`},
-		{mod.ItemData{Weapons: []mod.WeaponRow{testWeapon("a", "star", "Dagger", nil), testWeapon("b", "star", "Dagger", nil)}}, fixtureItemTable(10, 5, 5),
+		{mod.ItemData{Rows: []mod.ItemRow{testWeapon("a", "star", "Dagger", nil), testWeapon("b", "star", "Dagger", nil)}}, fixtureItemTable(10, 5, 5),
 			`item star is added by mod "a" and named by mod "b", and neither loads after the other`},
-		{mod.ItemData{Weapons: []mod.WeaponRow{testWeapon("a", "star", "Dagger", nil)}, Materials: []mod.ItemMaterial{testMaterial("b", "star", "Common", "Iron", false)}}, fixtureItemTable(10, 5, 5),
+		{mod.ItemData{Rows: []mod.ItemRow{testWeapon("a", "star", "Dagger", nil), testMaterial("b", "star", "Common", "Iron", false)}}, fixtureItemTable(10, 5, 5),
 			`item star is added by mod "a" and named by mod "b"`},
-		{mod.ItemData{Materials: []mod.ItemMaterial{testMaterial("a", "Dagger", "Common", "Iron", false), testMaterial("b", "Dagger", "Common", "Iron", true)}}, fixtureItemTable(10, 5, 5),
+		{mod.ItemData{Rows: []mod.ItemRow{testMaterial("a", "Dagger", "Common", "Iron", false), testMaterial("b", "Dagger", "Common", "Iron", true)}}, fixtureItemTable(10, 5, 5),
 			`item weapon Dagger Common Iron is set by mod "a" and by mod "b", and neither loads after the other`},
 	} {
 		err := itemFront(c.tab).SetModItems(c.items)
@@ -268,8 +268,8 @@ func TestSetModItemsWeaponRowRefusals(t *testing.T) {
 func TestSetModItemsLaterModWinsAMaskBitWithLoadAfter(t *testing.T) {
 	tab := fixtureItemTable(10, 5, 5)
 	items := mod.ItemData{
-		Materials: []mod.ItemMaterial{testMaterial("a", "Soft Mail", "Common", "Leather", true), testMaterial("b", "Soft Mail", "Common", "Leather", false)},
-		Mods:      []string{"a", "b"}, Order: mod.Precedence{"b": {"a"}},
+		Rows: []mod.ItemRow{testMaterial("a", "Soft Mail", "Common", "Leather", true), testMaterial("b", "Soft Mail", "Common", "Leather", false)},
+		Mods: []string{"a", "b"}, Order: mod.Precedence{"b": {"a"}},
 	}
 	overrides, err := itemFront(tab).setModItems(items)
 	if err != nil {
@@ -320,13 +320,13 @@ func TestSetModItemsWeaponRowRefusesDamageTheByteWouldWrap(t *testing.T) {
 		{map[string]int32{"damage-min": 130, "damage-max": 140}, `damage-min 130 and damage-max 140 scale to base 260 and spread 20 at tier "Common" material "Iron"`},
 		{map[string]int32{"damage-min": 0, "damage-max": 130}, `scale to base 0 and spread 260 at tier "Common" material "Iron"`},
 	} {
-		err := itemFront(big()).SetModItems(mod.ItemData{Weapons: []mod.WeaponRow{testWeapon("m", "star", "Dagger", c.params)}})
+		err := itemFront(big()).SetModItems(mod.ItemData{Rows: []mod.ItemRow{testWeapon("m", "star", "Dagger", c.params)}})
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v: %v; want %q", c.params, err, c.want)
 		}
 	}
 	// In order and within a byte on every pair the masks allow: 127 * 2 = 254.
-	if err := itemFront(big()).SetModItems(mod.ItemData{Weapons: []mod.WeaponRow{testWeapon("m", "star", "Dagger", map[string]int32{"damage-min": 100, "damage-max": 127})}}); err != nil {
+	if err := itemFront(big()).SetModItems(mod.ItemData{Rows: []mod.ItemRow{testWeapon("m", "star", "Dagger", map[string]int32{"damage-min": 100, "damage-max": 127})}}); err != nil {
 		t.Errorf("an in-order row within a byte is refused: %v", err)
 	}
 }

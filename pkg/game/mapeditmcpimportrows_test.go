@@ -92,17 +92,18 @@ func TestImportModRowsCopiesRowsWithPicturesAndTextsAsOneUndoStep(t *testing.T) 
 		t.Fatalf("the result's rows %v", r["rows"])
 	}
 	d := h.items(t)
-	if len(d.Items.Rows) != 1 || d.Items.Rows[0].Name != "Mail of Ash" || d.Items.Rows[0].Price != 55 || d.Strings["ru"][d.Items.Rows[0].NameKey] != "Пепельная кольчуга" {
-		t.Fatalf("the armour arrived as %+v", d.Items.Rows)
+	armours, materials := d.Items.Of(mod.ItemArmour), d.Items.Of(mod.ItemMaterial)
+	if len(armours) != 1 || armours[0].Name != "Mail of Ash" || armours[0].Price != 55 || d.Strings["ru"][armours[0].NameKey] != "Пепельная кольчуга" {
+		t.Fatalf("the armour arrived as %+v", armours)
 	}
-	if got := h.edits().workspace.Project.Files[d.Items.Rows[0].Sprite]; !bytes.Equal(got, h.sprite) {
-		t.Fatalf("the sprite %s holds %d bytes, want %d", d.Items.Rows[0].Sprite, len(got), len(h.sprite))
+	if got := h.edits().workspace.Project.Files[armours[0].Sprite]; !bytes.Equal(got, h.sprite) {
+		t.Fatalf("the sprite %s holds %d bytes, want %d", armours[0].Sprite, len(got), len(h.sprite))
 	}
-	if len(d.Items.Weapons) != 2 || len(d.Items.Materials) != 1 || "weapon."+d.Items.Materials[0].Item != weapon {
-		t.Fatalf("the material names %+v, the copied weapon is %s", d.Items.Materials, weapon)
+	if len(d.Items.Of(mod.ItemWeapon)) != 2 || len(materials) != 1 || "weapon."+materials[0].Item != weapon {
+		t.Fatalf("the material names %+v, the copied weapon is %s", materials, weapon)
 	}
 	h.must("undo", map[string]any{})
-	if d := h.items(t); len(d.Items.Rows) != 0 || len(d.Items.Weapons) != 1 || len(d.Items.Materials) != 0 {
+	if d := h.items(t); len(d.Items.Of(mod.ItemArmour)) != 0 || len(d.Items.Of(mod.ItemWeapon)) != 1 || len(d.Items.Of(mod.ItemMaterial)) != 0 {
 		t.Fatal("one undo did not take the whole import back")
 	}
 }
@@ -147,8 +148,8 @@ func TestImportModRowsRefusesADanglingReferenceAndRenameMapsIt(t *testing.T) {
 	second, _ := rows[1].(string)
 	args["rename"] = map[string]string{"weapon.weapon": second}
 	h.must("import_mod_rows", h.call(args))
-	if d := h.items(t); len(d.Items.Materials) != 1 || "weapon."+d.Items.Materials[0].Item != second {
-		t.Fatalf("the material names %+v, want %s", d.Items.Materials, second)
+	if m := h.items(t).Items.Of(mod.ItemMaterial); len(m) != 1 || "weapon."+m[0].Item != second {
+		t.Fatalf("the material names %+v, want %s", m, second)
 	}
 }
 

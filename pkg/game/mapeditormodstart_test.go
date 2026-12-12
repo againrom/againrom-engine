@@ -332,8 +332,8 @@ func TestRussianOnlyMaterialNameLoadsOnBothBases(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", base, err)
 		}
-		if len(res.Items.Materials) != 1 || res.Items.Materials[0].Name != "Мягкая кольчуга" {
-			t.Fatalf("%s materials %+v", base, res.Items.Materials)
+		if m := res.Items.Of(mod.ItemMaterial); len(m) != 1 || m[0].Name != "Мягкая кольчуга" {
+			t.Fatalf("%s materials %+v", base, m)
 		}
 	}
 }

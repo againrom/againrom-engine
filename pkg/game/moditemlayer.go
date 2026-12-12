@@ -29,18 +29,18 @@ type itemRecord struct {
 	row    int
 	params []int32
 	masks  [data.ShopShapes]uint16
-	// item is the added armour or shield item; weapon the added weapon row
-	// and baseRow the shipped row it copies.
-	item    *mod.ItemRow
-	weapon  *mod.WeaponRow
+	// added is the row a mod adds: an armour or shield item, a weapon row
+	// copying the shipped row baseRow, or a treasure, which takes a row of
+	// the carried items' table.
+	added   *mod.ItemRow
 	baseRow int
-	// treasure is the added sell-only item; it takes a row of the carried
-	// items' table.
-	treasure *mod.TreasureRow
 	// pairs are the [[material]] records that allow a pair, for its picture
 	// and its shown name.
-	pairs map[itemPair]mod.ItemMaterial
+	pairs map[itemPair]mod.ItemRow
 }
+
+// adds reports that the record is an added row of kind k.
+func (rec itemRecord) adds(k mod.ItemKind) bool { return rec.added != nil && rec.added.Kind == k }
 
 // shippedItemKey is the layer key of a shipped row. An added key holds no
 // space, so the two never meet.
@@ -81,23 +81,22 @@ func itemModOrder(items mod.ItemData) []string {
 	for _, m := range items.Mods {
 		add(m)
 	}
-	for _, r := range items.Rows {
-		add(r.Mod)
-	}
-	for _, w := range items.Weapons {
-		add(w.Mod)
-	}
-	for _, r := range items.Treasures {
-		add(r.Mod)
+	for _, k := range addedKinds {
+		for _, r := range items.Of(k) {
+			add(r.Mod)
+		}
 	}
 	for _, c := range items.Changes {
 		add(c.Mod)
 	}
-	for _, m := range items.Materials {
+	for _, m := range items.Of(mod.ItemMaterial) {
 		add(m.Mod)
 	}
 	return order
 }
+
+// addedKinds are the keyed kinds in the order the layer takes them.
+var addedKinds = []mod.ItemKind{mod.ItemArmour, mod.ItemWeapon, mod.ItemTreasure}
 
 // itemPatches turns the mods' item records into layer patches, mod by mod in
 // load order and, within a mod, added items, added weapon rows, changes, then
@@ -110,59 +109,43 @@ func itemPatches(items mod.ItemData, classes []*itemClass, t *mapload.Table) ([]
 	added := map[string]string{}
 	weaponKeys := map[string]bool{}
 	for _, id := range itemModOrder(items) {
-		for _, r := range items.Rows {
-			if r.Mod != id {
-				continue
-			}
-			class := armors
-			if r.SlotNo == 2 {
-				class = shields
-			}
-			patches = append(patches, mod.Patch[string, itemRecord]{Source: mod.Source{Mod: r.Mod, File: r.File, Line: r.Line}, Key: r.Key,
-				Fields: []mod.PatchField{{Name: "row", Line: r.Line}},
-				Apply:  func(rec *itemRecord) { *rec = itemRecord{key: r.Key, class: class, item: &r} }})
-			if _, ok := added[r.Key]; !ok {
-				added[r.Key] = r.Mod
-			}
-			delete(weaponKeys, r.Key)
-		}
-		for _, w := range items.Weapons {
-			if w.Mod != id {
-				continue
-			}
-			base := weapons.lookup(w.Base)
-			if base == 0 {
-				return nil, itemFileError(w.Mod, w.File, w.BaseLine, "base %q: the weapon table has no row named %q", w.Base, w.Base)
-			}
-			params := slices.Clone(weapons.base.EntryParams(base))
-			for _, p := range w.Params {
-				for len(params) <= p.Column {
-					params = append(params, -1)
+		for _, k := range addedKinds {
+			for _, r := range items.Of(k) {
+				if r.Mod != id {
+					continue
 				}
-				params[p.Column] = p.Value
+				made := itemRecord{key: r.Key, added: &r}
+				switch k {
+				case mod.ItemArmour:
+					made.class = armors
+					if r.SlotNo == 2 {
+						made.class = shields
+					}
+				case mod.ItemWeapon:
+					base := weapons.lookup(r.Base)
+					if base == 0 {
+						return nil, itemFileError(r.Mod, r.File, r.BaseLine, "base %q: the weapon table has no row named %q", r.Base, r.Base)
+					}
+					made.params = slices.Clone(weapons.base.EntryParams(base))
+					for _, p := range r.Params {
+						for len(made.params) <= p.Column {
+							made.params = append(made.params, -1)
+						}
+						made.params[p.Column] = p.Value
+					}
+					made.class, made.masks, made.baseRow = weapons, data.ItemMasks(maskTable(weapons.base), base), base
+				}
+				patches = append(patches, mod.Patch[string, itemRecord]{Source: mod.Source{Mod: r.Mod, File: r.File, Line: r.Line}, Key: r.Key,
+					Fields: []mod.PatchField{{Name: "row", Line: r.Line}},
+					Apply: func(rec *itemRecord) {
+						*rec = made
+						rec.params = slices.Clone(made.params)
+					}})
+				if _, ok := added[r.Key]; !ok {
+					added[r.Key] = r.Mod
+				}
+				weaponKeys[r.Key] = k == mod.ItemWeapon
 			}
-			masks := data.ItemMasks(maskTable(weapons.base), base)
-			patches = append(patches, mod.Patch[string, itemRecord]{Source: mod.Source{Mod: w.Mod, File: w.File, Line: w.Line}, Key: w.Key,
-				Fields: []mod.PatchField{{Name: "row", Line: w.Line}},
-				Apply: func(rec *itemRecord) {
-					*rec = itemRecord{key: w.Key, class: weapons, params: slices.Clone(params), masks: masks, weapon: &w, baseRow: base}
-				}})
-			if _, ok := added[w.Key]; !ok {
-				added[w.Key] = w.Mod
-			}
-			weaponKeys[w.Key] = true
-		}
-		for _, r := range items.Treasures {
-			if r.Mod != id {
-				continue
-			}
-			patches = append(patches, mod.Patch[string, itemRecord]{Source: mod.Source{Mod: r.Mod, File: r.File, Line: r.Line}, Key: r.Key,
-				Fields: []mod.PatchField{{Name: "row", Line: r.Line}},
-				Apply:  func(rec *itemRecord) { *rec = itemRecord{key: r.Key, treasure: &r} }})
-			if _, ok := added[r.Key]; !ok {
-				added[r.Key] = r.Mod
-			}
-			delete(weaponKeys, r.Key)
 		}
 		for _, c := range items.Changes {
 			if c.Mod != id {
@@ -182,7 +165,7 @@ func itemPatches(items mod.ItemData, classes []*itemClass, t *mapload.Table) ([]
 			}
 			patches = append(patches, p)
 		}
-		for _, m := range items.Materials {
+		for _, m := range items.Of(mod.ItemMaterial) {
 			if m.Mod != id {
 				continue
 			}
@@ -256,7 +239,7 @@ func itemChangePatch(c mod.ItemChange, classes []*itemClass, t *mapload.Table) (
 
 // itemMaterialPatch is one mask bit of a shipped row or of a weapon row a mod
 // loaded so far adds: the field "<tier> <material>".
-func itemMaterialPatch(m mod.ItemMaterial, classes []*itemClass, t *mapload.Table, weaponKeys map[string]bool) (mod.Patch[string, itemRecord], error) {
+func itemMaterialPatch(m mod.ItemRow, classes []*itemClass, t *mapload.Table, weaponKeys map[string]bool) (mod.Patch[string, itemRecord], error) {
 	bad := func(line int, format string, args ...any) error {
 		return itemFileError(m.Mod, m.File, line, format, args...)
 	}
@@ -280,7 +263,7 @@ func itemMaterialPatch(m mod.ItemMaterial, classes []*itemClass, t *mapload.Tabl
 		Fields: []mod.PatchField{{Name: t.Shapes.EntryName(shape) + " " + t.Materials.EntryName(material), Line: m.AllowLine}},
 		Apply: func(rec *itemRecord) {
 			bit := uint16(1) << uint(material)
-			pairs := make(map[itemPair]mod.ItemMaterial, len(rec.pairs)+1)
+			pairs := make(map[itemPair]mod.ItemRow, len(rec.pairs)+1)
 			for k, v := range rec.pairs {
 				pairs[k] = v
 			}
@@ -308,7 +291,7 @@ func scaleIndex(s data.ScaleTable, name string, n int) int {
 
 // checkWeaponDamage refuses a mod weapon row whose damage-min exceeds its
 // damage-max, or whose scaled base or spread leaves 0..255 on an allowed pair.
-func checkWeaponDamage(w mod.WeaponRow, params []int32, masks [data.ShopShapes]uint16, t *mapload.Table) error {
+func checkWeaponDamage(w mod.ItemRow, params []int32, masks [data.ShopShapes]uint16, t *mapload.Table) error {
 	if len(params) <= 7 {
 		return nil
 	}
@@ -365,8 +348,8 @@ func pairPicturesOf(rec itemRecord, bits [data.ShopShapes]uint16, t *mapload.Tab
 			code := data.ComposeItemCode(material, rec.class.shop(rec.params), shape, rec.row)
 			p := pairPicture{code: code, icon: rowSprite,
 				what: fmt.Sprintf("%s row %q tier %q material %q", rec.class.name, rowName(rec), t.Shapes.EntryName(shape), t.Materials.EntryName(material))}
-			if rec.weapon != nil {
-				p.src = mod.Source{Mod: rec.weapon.Mod, File: rec.weapon.File, Line: rec.weapon.Line}
+			if rec.adds(mod.ItemWeapon) {
+				p.src = mod.Source{Mod: rec.added.Mod, File: rec.added.File, Line: rec.added.Line}
 				p.from = data.ComposeItemCode(material, rec.class.shop(rec.params), shape, rec.baseRow)
 			}
 			if has {
@@ -396,7 +379,7 @@ func pairPicturesOf(rec itemRecord, bits [data.ShopShapes]uint16, t *mapload.Tab
 
 // rowName is the name a mod spells a record's row with.
 func rowName(rec itemRecord) string {
-	if rec.weapon != nil || rec.item != nil {
+	if rec.adds(mod.ItemWeapon) || rec.adds(mod.ItemArmour) {
 		return rec.key
 	}
 	return rec.class.base.EntryName(rec.row)
@@ -547,8 +530,8 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 			continue
 		}
 		switch {
-		case rec.item != nil:
-			r := *rec.item
+		case rec.adds(mod.ItemArmour):
+			r := *rec.added
 			class := rec.class
 			if class.next > maxItemRow {
 				return nil, itemFileError(r.Mod, r.File, r.Line, "no free row: the %s table holds %d rows, the most an item code names, and every one is in use", class.name, maxItemRow+1)
@@ -593,8 +576,8 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 				Price: price, Stock: r.Stock, Layer: layerDepth(r.Layer), Anchor: uint8(r.AnchorNo),
 			})
 			addedRows = append(addedRows, r)
-		case rec.weapon != nil:
-			w := *rec.weapon
+		case rec.adds(mod.ItemWeapon):
+			w := *rec.added
 			if weapons.next > maxItemRow {
 				return nil, itemFileError(w.Mod, w.File, w.Line, "no free row: the weapon table holds %d rows, the most an item code names, and every one is in use", maxItemRow+1)
 			}
@@ -630,8 +613,8 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 				return nil, err
 			}
 			pairPictures = append(pairPictures, pics...)
-		case rec.treasure != nil:
-			r := *rec.treasure
+		case rec.adds(mod.ItemTreasure):
+			r := *rec.added
 			if t.MagicItems == nil {
 				return nil, itemFileError(r.Mod, r.File, r.Line, "the install has no carried item table for a treasure")
 			}

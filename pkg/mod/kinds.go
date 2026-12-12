@@ -185,8 +185,8 @@ var dataKinds = []DataKind{
 				return ""
 			}
 			s := fmt.Sprintf("items added=%d changed=%d materials=%d weapons=%d",
-				len(d.Items.Rows), len(d.Items.Changes), len(d.Items.Materials), len(d.Items.Weapons))
-			if n := len(d.Items.Treasures); n > 0 {
+				len(d.Items.Of(ItemArmour)), len(d.Items.Changes), len(d.Items.Of(ItemMaterial)), len(d.Items.Of(ItemWeapon)))
+			if n := len(d.Items.Of(ItemTreasure)); n > 0 {
 				s += fmt.Sprintf(" treasures=%d", n)
 			}
 			return s

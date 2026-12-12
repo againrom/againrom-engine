@@ -135,7 +135,7 @@ func installFind(items []installItem, name string) (installItem, bool) {
 // install item's value is its place in items counted from 1, an own row's
 // follows them. The record's item named current is the value; prompt
 // offers a first choice that picks none.
-func (s *mapInspectionEdits) itemChoice(key, label, help, current string, items []installItem, keep func(installItem) bool, own []mod.WeaponRow, prompt bool) ui.InspectionField {
+func (s *mapInspectionEdits) itemChoice(key, label, help, current string, items []installItem, keep func(installItem) bool, own []mod.ItemRow, prompt bool) ui.InspectionField {
 	x := s.inspector
 	f := ui.InspectionField{Key: key, Label: label, Meaning: help, Icons: map[int64]*image.RGBA{}}
 	if prompt {
@@ -172,7 +172,7 @@ func (s *mapInspectionEdits) itemChoice(key, label, help, current string, items 
 // pickedItem is the name the items file spells for the choice value of an
 // itemChoice over the same items, keep and own; false for a value it does
 // not offer.
-func pickedItem(value string, items []installItem, keep func(installItem) bool, own []mod.WeaponRow) (installItem, string, bool) {
+func pickedItem(value string, items []installItem, keep func(installItem) bool, own []mod.ItemRow) (installItem, string, bool) {
 	v, err := strconv.Atoi(value)
 	switch {
 	case err != nil || v < 1:
@@ -237,16 +237,14 @@ func rowOff(items mod.ItemData, key string) bool {
 
 // ownItem reports that key names an armour or weapon row the mod adds.
 func ownItem(items mod.ItemData, key string) bool {
-	return slices.ContainsFunc(items.Rows, func(r mod.ItemRow) bool { return r.Key == key }) ||
-		slices.ContainsFunc(items.Weapons, func(w mod.WeaponRow) bool { return w.Key == key }) ||
-		slices.ContainsFunc(items.Treasures, func(r mod.TreasureRow) bool { return r.Key == key })
+	return slices.ContainsFunc(items.Rows, func(r mod.ItemRow) bool { return r.Kind.Keyed() && r.Key == key })
 }
 
 // itemThings is the number of things the items page lists: each added row,
 // each change of a game item and each material record. A change of an added
 // row is that row's switch, not a thing of its own.
 func itemThings(items mod.ItemData) int {
-	n := len(items.Rows) + len(items.Weapons) + len(items.Materials) + len(items.Treasures)
+	n := len(items.Rows)
 	for _, c := range items.Changes {
 		if !ownItem(items, c.Item) {
 			n++
@@ -278,7 +276,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		s.itemChoice(itemsNewArmour, x.word("editor.items.new.armour"), x.word("editor.items.new.armour.help"), "", install, armourBase, nil, true),
 		s.itemChoice(itemsNewWeapon, x.word("editor.items.new.weapon"), x.word("editor.items.new.weapon.help"), "", install, weaponBase, nil, true),
 		s.itemChoice(itemsNewChange, x.word("editor.items.new.change"), x.word("editor.items.new.change.help"), "", install, anyItem, nil, true),
-		s.itemChoice(itemsNewMaterial, x.word("editor.items.new.material"), x.word("editor.items.new.material.help"), "", install, anyItem, items.Weapons, true),
+		s.itemChoice(itemsNewMaterial, x.word("editor.items.new.material"), x.word("editor.items.new.material.help"), "", install, anyItem, items.Of(mod.ItemWeapon), true),
 	}
 	addTreasure := workspaceText(itemsNewTreasure, x.word("editor.items.new.treasure"), "")
 	addTreasure.Pick, addTreasure.Meaning = []string{"png"}, x.word("editor.items.new.treasure.help")
@@ -358,7 +356,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 	for _, v := range suits {
 		suitWords = append(suitWords, v.word)
 	}
-	for _, r := range items.Rows {
+	for _, r := range items.Of(mod.ItemArmour) {
 		k := "item." + r.Key + "."
 		slot := ui.InspectionField{Key: k + "slot", Label: x.word("editor.items.slot"), Meaning: x.word("editor.items.slot.help"), Value: int64(slices.Index(slots, r.Slot) + 1)}
 		for i, n := range slots {
@@ -393,7 +391,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		fields = append(fields, switchRow(k, rowOff(items, r.Key))...)
 		group(offTag(fmt.Sprintf(x.word("editor.items.armour"), itemPlaceName(r.Name, r.Key)), rowOff(items, r.Key)), append(fields, remove(k))...)
 	}
-	for _, w := range items.Weapons {
+	for _, w := range items.Of(mod.ItemWeapon) {
 		k := "weapon." + w.Key + "."
 		fields := append(names(k, w.NameKey), s.itemChoice(k+"base", x.word("editor.items.base"), x.word("editor.items.base.help"), w.Base, install, weaponBase, nil, false))
 		for _, wp := range mod.WeaponParams {
@@ -409,7 +407,7 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		fields = append(fields, switchRow(k, rowOff(items, w.Key))...)
 		group(offTag(fmt.Sprintf(x.word("editor.items.weapon"), itemPlaceName(w.Name, w.Key)), rowOff(items, w.Key)), append(fields, remove(k))...)
 	}
-	for _, r := range items.Treasures {
+	for _, r := range items.Of(mod.ItemTreasure) {
 		k := "treasure." + r.Key + "."
 		fields := append(names(k, r.NameKey), num(k+"price", "editor.items.price", "editor.items.treasure.price.help", r.Price))
 		fields = append(fields, sprite(k, r.Sprite, 0)...)
@@ -449,13 +447,13 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 		group(offTag(fmt.Sprintf(x.word("editor.items.change"), name), c.Off != nil && *c.Off), append(fields, remove(k))...)
 	}
 	t := x.contextBase().table
-	for i, m := range items.Materials {
+	for i, m := range items.Of(mod.ItemMaterial) {
 		k := "material." + strconv.Itoa(i) + "."
 		allow := int64(2)
 		if m.Allow {
 			allow = 1
 		}
-		fields := []ui.InspectionField{s.itemChoice(k+"item", x.word("editor.items.pair.item"), x.word("editor.items.pair.item.help"), m.Item, install, anyItem, items.Weapons, false)}
+		fields := []ui.InspectionField{s.itemChoice(k+"item", x.word("editor.items.pair.item"), x.word("editor.items.pair.item.help"), m.Item, install, anyItem, items.Of(mod.ItemWeapon), false)}
 		shape, material := -1, -1
 		if t != nil {
 			var f ui.InspectionField
@@ -474,8 +472,8 @@ func (s *mapInspectionEdits) itemsFields() []ui.InspectionField {
 			if shape >= 0 && material >= 0 {
 				fields = append(fields, sprite(k, m.Sprite, int64(data.ComposeItemCode(material, it.class, shape, it.row)))...)
 			}
-		} else if w := slices.IndexFunc(items.Weapons, func(w mod.WeaponRow) bool { return w.Key == m.Item }); w >= 0 {
-			name = itemPlaceName(items.Weapons[w].Name, m.Item)
+		} else if w := items.Find(mod.ItemWeapon, m.Item); w >= 0 {
+			name = itemPlaceName(items.Rows[w].Name, m.Item)
 			fields = append(fields, sprite(k, m.Sprite, 0)...)
 		}
 		head := fmt.Sprintf(x.word("editor.items.material"), name)
@@ -547,7 +545,7 @@ func (s *mapInspectionEdits) newItemRow(d *mod.ItemData, sets map[string]mod.Str
 		prefix = "weapon"
 	}
 	key := mod.RecordKey(prefix, func(k string) bool {
-		return slices.ContainsFunc(d.Rows, func(r mod.ItemRow) bool { return r.Key == k }) || slices.ContainsFunc(d.Weapons, func(w mod.WeaponRow) bool { return w.Key == k })
+		return d.Find(mod.ItemArmour, k) >= 0 || d.Find(mod.ItemWeapon, k) >= 0
 	})
 	nameKey := makeTextKey(sets, "item."+key)
 	name := []rune(it.shown)
@@ -558,7 +556,7 @@ func (s *mapInspectionEdits) newItemRow(d *mod.ItemData, sets map[string]mod.Str
 		sets[l][nameKey] = string(name)
 	}
 	if it.table == "weapon" {
-		d.Weapons = append(d.Weapons, mod.WeaponRow{Key: key, NameKey: nameKey, Base: it.name})
+		d.Rows = append(d.Rows, mod.ItemRow{Kind: mod.ItemWeapon, Key: key, NameKey: nameKey, Base: it.name})
 		return
 	}
 	d.Rows = append(d.Rows, mod.ItemRow{Key: key, NameKey: nameKey, Slot: itemSlotName(it.class), SlotNo: it.class, StandIn: it.name, Suit: mod.SuitAny})
@@ -597,20 +595,8 @@ var itemsPrompts = []string{itemsNewArmour, itemsNewWeapon, itemsNewChange, item
 // rows by their keys, the changes of game items and the material records
 // by their places in the file.
 var itemsRows = pageRows{kinds: []pageKind{
-	{name: "item", ids: func(_ *mapInspectionEdits, d mod.Data) []string {
-		var ids []string
-		for _, r := range d.Items.Rows {
-			ids = append(ids, r.Key)
-		}
-		return ids
-	}},
-	{name: "weapon", ids: func(_ *mapInspectionEdits, d mod.Data) []string {
-		var ids []string
-		for _, w := range d.Items.Weapons {
-			ids = append(ids, w.Key)
-		}
-		return ids
-	}},
+	keyedItemKind(mod.ItemArmour),
+	keyedItemKind(mod.ItemWeapon),
 	{name: "change", placed: true, ids: func(_ *mapInspectionEdits, d mod.Data) []string {
 		var ids []string
 		for i, c := range d.Items.Changes {
@@ -620,16 +606,21 @@ var itemsRows = pageRows{kinds: []pageKind{
 		}
 		return ids
 	}},
-	placedKind("material", func(d mod.Data) int { return len(d.Items.Materials) }),
-	{name: "treasure", ids: func(_ *mapInspectionEdits, d mod.Data) []string {
+	placedKind("material", func(d mod.Data) int { return len(d.Items.Of(mod.ItemMaterial)) }),
+	keyedItemKind(mod.ItemTreasure),
+}, draft: (*mapInspectionEdits).itemsDraft, files: func(*editorModDocument) []string { return itemFiles() },
+	text: func(s *mapInspectionEdits) rowText { return s.itemNames }}
+
+// keyedItemKind is the page kind of the added rows of kind k, by their keys.
+func keyedItemKind(k mod.ItemKind) pageKind {
+	return pageKind{name: k.Table(), ids: func(_ *mapInspectionEdits, d mod.Data) []string {
 		var ids []string
-		for _, r := range d.Items.Treasures {
+		for _, r := range d.Items.Of(k) {
 			ids = append(ids, r.Key)
 		}
 		return ids
-	}},
-}, draft: (*mapInspectionEdits).itemsDraft, files: func(*editorModDocument) []string { return itemFiles() },
-	text: func(s *mapInspectionEdits) rowText { return s.itemNames }}
+	}}
+}
 
 // itemsDraft is the items page's edit of key to value in the draft step k;
 // a sprite imports its picture in the same step.
@@ -677,11 +668,11 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 		return k.importFiles(im)
 	case itemsNewMaterial:
 		return s.writeItemsDraft(k.w, func(d *mod.ItemData, _ map[string]mod.Strings) error {
-			it, name, ok := pickedItem(value, install, anyItem, d.Weapons)
+			it, name, ok := pickedItem(value, install, anyItem, d.Of(mod.ItemWeapon))
 			if !ok {
 				return gone
 			}
-			d.Materials = append(d.Materials, x.newItemMaterial(it, name))
+			d.Rows = append(d.Rows, x.newItemMaterial(it, name))
 			return nil
 		})
 	}
@@ -734,15 +725,19 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			}
 			if record == "material" {
 				n, err := strconv.Atoi(id)
-				if err != nil || n < 0 || n >= len(d.Materials) || !d.Materials[n].Allow {
+				if err != nil || n < 0 {
 					return gone
 				}
-				return setItemMaterialName(&d.Materials[n], sets, lang, value, gone)
+				i := d.Nth(mod.ItemMaterial, n)
+				if i < 0 || !d.Rows[i].Allow {
+					return gone
+				}
+				return setItemMaterialName(&d.Rows[i], sets, lang, value, gone)
 			}
 		}
 		switch record {
 		case "item":
-			i := slices.IndexFunc(d.Rows, func(r mod.ItemRow) bool { return r.Key == id })
+			i := d.Find(mod.ItemArmour, id)
 			if i < 0 {
 				return gone
 			}
@@ -798,11 +793,11 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 				return gone
 			}
 		case "weapon":
-			i := slices.IndexFunc(d.Weapons, func(w mod.WeaponRow) bool { return w.Key == id })
+			i := d.Find(mod.ItemWeapon, id)
 			if i < 0 {
 				return gone
 			}
-			w := &d.Weapons[i]
+			w := &d.Rows[i]
 			switch p := slices.IndexFunc(mod.WeaponParams, func(p mod.WeaponParam) bool { return p.Key == field }); {
 			case p >= 0:
 				w.Params = slices.DeleteFunc(slices.Clone(w.Params), func(v mod.WeaponParamValue) bool { return v.Key == field })
@@ -829,13 +824,13 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 				return gone
 			}
 		case "treasure":
-			i := slices.IndexFunc(d.Treasures, func(r mod.TreasureRow) bool { return r.Key == id })
+			i := d.Find(mod.ItemTreasure, id)
 			if i < 0 {
 				return gone
 			}
 			switch field {
 			case "price":
-				return number(&d.Treasures[i].Price, x.word("editor.items.price"))
+				return number(&d.Rows[i].Price, x.word("editor.items.price"))
 			case "sprite":
 				// A treasure always shows a picture: an empty sprite keeps it.
 			case "off":
@@ -847,7 +842,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 			}
 		case "change", "material":
 			n, err := strconv.Atoi(id)
-			if err != nil || n < 0 || record == "change" && n >= len(d.Changes) || record == "material" && n >= len(d.Materials) {
+			if err != nil || n < 0 || record == "change" && n >= len(d.Changes) || record == "material" && d.Nth(mod.ItemMaterial, n) < 0 {
 				return gone
 			}
 			if record == "material" {
@@ -897,14 +892,10 @@ func installOf(items []installItem, name string) installItem {
 // has none; an empty name leaves the language without the text.
 func setItemRowName(d *mod.ItemData, sets map[string]mod.Strings, record, id, lang, value string, gone error) error {
 	var nameKey *string
-	if record == "item" {
-		if i := slices.IndexFunc(d.Rows, func(r mod.ItemRow) bool { return r.Key == id }); i >= 0 {
+	if k := slices.IndexFunc(addedKinds, func(k mod.ItemKind) bool { return k.Table() == record }); k >= 0 {
+		if i := d.Find(addedKinds[k], id); i >= 0 {
 			nameKey = &d.Rows[i].NameKey
 		}
-	} else if i := slices.IndexFunc(d.Weapons, func(w mod.WeaponRow) bool { return w.Key == id }); record == "weapon" && i >= 0 {
-		nameKey = &d.Weapons[i].NameKey
-	} else if i := slices.IndexFunc(d.Treasures, func(r mod.TreasureRow) bool { return r.Key == id }); record == "treasure" && i >= 0 {
-		nameKey = &d.Treasures[i].NameKey
 	}
 	if nameKey == nil || sets[lang] == nil {
 		return gone
@@ -922,7 +913,7 @@ func setItemRowName(d *mod.ItemData, sets map[string]mod.Strings, record, id, la
 
 // setItemMaterialName sets the optional override name of material record m in
 // lang; clearing every language clears NameKey.
-func setItemMaterialName(m *mod.ItemMaterial, sets map[string]mod.Strings, lang, value string, gone error) error {
+func setItemMaterialName(m *mod.ItemRow, sets map[string]mod.Strings, lang, value string, gone error) error {
 	if !slices.Contains(textLanguages(), lang) || sets[lang] == nil {
 		return gone
 	}
@@ -953,7 +944,7 @@ func setItemMaterialName(m *mod.ItemMaterial, sets map[string]mod.Strings, lang,
 // it, named name: the first tier and material its masks do not allow, the
 // first of each for a weapon row the mod adds or a row that allows them all.
 // It is not allowed yet: a picture chosen for it, or the allow choice, does.
-func (x *MapInspector) newItemMaterial(it installItem, name string) mod.ItemMaterial {
+func (x *MapInspector) newItemMaterial(it installItem, name string) mod.ItemRow {
 	t := x.contextBase().table
 	shape, material := 0, 0
 	if t != nil && it.name != "" {
@@ -977,7 +968,7 @@ func (x *MapInspector) newItemMaterial(it installItem, name string) mod.ItemMate
 			}
 		}
 	}
-	m := mod.ItemMaterial{Item: name}
+	m := mod.ItemRow{Kind: mod.ItemMaterial, Item: name}
 	if t != nil {
 		m.Tier, m.Material = t.Shapes.EntryName(shape), t.Materials.EntryName(material)
 	}
@@ -986,11 +977,12 @@ func (x *MapInspector) newItemMaterial(it installItem, name string) mod.ItemMate
 
 // setItemMaterial makes one edit of the material record n.
 func (x *MapInspector) setItemMaterial(d *mod.ItemData, n int, field, value string, install []installItem, pick func(int) (int, error), gone error) error {
-	m := &d.Materials[n]
+	i := d.Nth(mod.ItemMaterial, n)
+	m := &d.Rows[i]
 	t := x.contextBase().table
 	switch field {
 	case "item":
-		_, name, ok := pickedItem(value, install, anyItem, d.Weapons)
+		_, name, ok := pickedItem(value, install, anyItem, d.Of(mod.ItemWeapon))
 		if !ok {
 			return gone
 		}
@@ -1020,7 +1012,7 @@ func (x *MapInspector) setItemMaterial(d *mod.ItemData, n int, field, value stri
 	case "sprite":
 		m.Sprite = ""
 	case "remove":
-		d.Materials = slices.Delete(d.Materials, n, n+1)
+		d.Rows = slices.Delete(d.Rows, i, i+1)
 	default:
 		return gone
 	}
@@ -1041,11 +1033,10 @@ func switchItemRow(d *mod.ItemData, key string) {
 // removeItemRow takes the added row key out of the mod with the changes and
 // material masks that name it.
 func removeItemRow(d *mod.ItemData, key string) {
-	d.Rows = slices.DeleteFunc(d.Rows, func(r mod.ItemRow) bool { return r.Key == key })
-	d.Weapons = slices.DeleteFunc(d.Weapons, func(w mod.WeaponRow) bool { return w.Key == key })
-	d.Treasures = slices.DeleteFunc(d.Treasures, func(r mod.TreasureRow) bool { return r.Key == key })
+	d.Rows = slices.DeleteFunc(d.Rows, func(r mod.ItemRow) bool {
+		return r.Kind.Keyed() && r.Key == key || r.Kind == mod.ItemMaterial && r.Item == key
+	})
 	d.Changes = slices.DeleteFunc(d.Changes, func(c mod.ItemChange) bool { return c.Item == key })
-	d.Materials = slices.DeleteFunc(d.Materials, func(m mod.ItemMaterial) bool { return m.Item == key })
 }
 
 // itemFiles are the items file and the strings files of its names.
@@ -1093,7 +1084,7 @@ func (s *mapInspectionEdits) newTreasureEdit() itemSpriteEdit {
 		for _, l := range textLanguages() {
 			sets[l][nameKey] = s.inspector.word("editor.items.treasure.name")
 		}
-		d.Treasures = append(d.Treasures, mod.TreasureRow{Key: key, NameKey: nameKey, Price: newTreasurePrice, Sprite: rel})
+		d.Rows = append(d.Rows, mod.ItemRow{Kind: mod.ItemTreasure, Key: key, NameKey: nameKey, Price: newTreasurePrice, Sprite: rel})
 		return nil
 	}
 }
@@ -1101,17 +1092,11 @@ func (s *mapInspectionEdits) newTreasureEdit() itemSpriteEdit {
 // itemRowSprite makes rel the sprite of the added row key.
 func itemRowSprite(key string, gone error) itemSpriteEdit {
 	return func(d *mod.ItemData, _ map[string]mod.Strings, rel string) error {
-		if i := slices.IndexFunc(d.Rows, func(r mod.ItemRow) bool { return r.Key == key }); i >= 0 {
-			d.Rows[i].Sprite = rel
-			return nil
-		}
-		if i := slices.IndexFunc(d.Weapons, func(r mod.WeaponRow) bool { return r.Key == key }); i >= 0 {
-			d.Weapons[i].Sprite = rel
-			return nil
-		}
-		if i := slices.IndexFunc(d.Treasures, func(r mod.TreasureRow) bool { return r.Key == key }); i >= 0 {
-			d.Treasures[i].Sprite = rel
-			return nil
+		for _, k := range addedKinds {
+			if i := d.Find(k, key); i >= 0 {
+				d.Rows[i].Sprite = rel
+				return nil
+			}
 		}
 		return gone
 	}
@@ -1163,10 +1148,13 @@ func (s *mapInspectionEdits) materialSprite(n, source string, replace bool) (*ui
 func materialSpriteEdit(n string, gone error) itemSpriteEdit {
 	return func(d *mod.ItemData, _ map[string]mod.Strings, rel string) error {
 		i, err := strconv.Atoi(n)
-		if err != nil || i < 0 || i >= len(d.Materials) {
+		if err == nil && i >= 0 {
+			i = d.Nth(mod.ItemMaterial, i)
+		}
+		if err != nil || i < 0 {
 			return gone
 		}
-		d.Materials[i].Sprite, d.Materials[i].Allow = rel, true
+		d.Rows[i].Sprite, d.Rows[i].Allow = rel, true
 		return nil
 	}
 }

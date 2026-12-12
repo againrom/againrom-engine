@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -50,9 +51,9 @@ func TestItemsWriterKeepsTheBytesOutsideTheFieldsItChanges(t *testing.T) {
 	price, off := int32(55), true
 	d.Rows[0].Price = price
 	d.Changes[0].Off = &off
-	d.Materials = nil
-	d.Weapons = append(d.Weapons, WeaponRow{Key: "star", NameKey: "item.star", Base: "Dagger", Params: []WeaponParamValue{{WeaponParam: WeaponParams[0], Value: 9}}})
-	d.Treasures = append(d.Treasures, TreasureRow{Key: "cup", NameKey: "item.cup", Price: 300, Sprite: "assets/items/cup.png"})
+	d.Rows = slices.DeleteFunc(d.Rows, func(r ItemRow) bool { return r.Kind == ItemMaterial })
+	d.Rows = append(d.Rows, ItemRow{Kind: ItemTreasure, Key: "cup", NameKey: "item.cup", Price: 300, Sprite: "assets/items/cup.png"},
+		ItemRow{Kind: ItemWeapon, Key: "star", NameKey: "item.star", Base: "Dagger", Params: []WeaponParamValue{{WeaponParam: WeaponParams[0], Value: 9}}})
 	out, err := kind.Write(ItemsFile, []byte(src), Data{Items: d})
 	if err != nil {
 		t.Fatal(err)
@@ -68,8 +69,8 @@ func TestItemsWriterKeepsTheBytesOutsideTheFieldsItChanges(t *testing.T) {
 		t.Fatalf("written:\n%s\nwant:\n%s", out, want)
 	}
 	back, err := ParseItems("m", ItemsFile, out, text, "en")
-	if err != nil || back.Changes[0].Off == nil || !*back.Changes[0].Off || len(back.Weapons) != 1 || back.Rows[0].Price != 55 ||
-		len(back.Treasures) != 1 || back.Treasures[0].Price != 300 {
+	if err != nil || back.Changes[0].Off == nil || !*back.Changes[0].Off || len(back.Of(ItemWeapon)) != 1 || back.Rows[0].Price != 55 ||
+		len(back.Of(ItemTreasure)) != 1 || back.Of(ItemTreasure)[0].Price != 300 {
 		t.Fatalf("read back %+v, %v", back, err)
 	}
 }

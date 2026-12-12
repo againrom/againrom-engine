@@ -2,39 +2,152 @@ package mod
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"againrom/pkg/locale"
 )
 
-// ItemMaterial allows or forbids one material for one tier of an armour,
-// shield or weapon row: one bit of the row's five material masks
-// (DAT-MATMASK-020). Item names the row as the item tables spell it, or the
-// key of a weapon row a mod adds; Tier and Material are the names of the
-// shape and material rows.
-type ItemMaterial struct {
-	Mod  string
-	File string
-	Line int
-	// Dir is the mod's folder or RES file, set by the loader that read the file.
-	Dir string
+// ItemKind is the table of the items file an added row is read from.
+type ItemKind uint8
 
-	Item     string
-	Tier     string
-	Material string
-	Allow    bool
-	// AllowLine is the line that sets allow.
-	AllowLine int
-	// Sprite is the PNG of the pair's inventory picture, relative to the mod
-	// folder; empty when the install or the added row's base gives one.
-	Sprite     string
-	SpriteLine int
-	// NameKey is the text key of the pair's shown name and Name its text; both
-	// empty when the pair shows the name the item tables give it.
-	NameKey  string
-	Name     string
-	NameLine int
+const (
+	ItemArmour ItemKind = iota // [[item]]: armour or shield
+	ItemWeapon
+	ItemTreasure
+	ItemMaterial
+)
+
+// itemKind is what the reader knows of one kind; strict refuses an empty
+// string.
+type itemKind struct {
+	table    string
+	required []string
+	blank    ItemRow
+	keyed    bool
+	strict   bool
+	keyWord  string
+	field    func(r *ItemRow, p tomlPair, str func() (string, error), bad func(int, string, ...any) error) error
+	check    func(r ItemRow, bad func(int, string, ...any) error) error
+}
+
+var itemKinds = [...]itemKind{
+	ItemArmour: {table: "item", required: []string{"key", "name", "slot", "stand-in"}, blank: ItemRow{Suit: SuitAny},
+		keyed: true, keyWord: "item key", field: (*ItemRow).armourField},
+	ItemWeapon: {table: "weapon", required: []string{"key", "name", "base"},
+		keyed: true, strict: true, keyWord: "key", field: (*ItemRow).weaponField},
+	ItemTreasure: {table: "treasure", required: []string{"key", "name", "price", "sprite"},
+		keyed: true, strict: true, keyWord: "key", field: (*ItemRow).treasureField},
+	ItemMaterial: {table: "material", required: []string{"item", "tier", "material", "allow"},
+		strict: true, field: (*ItemRow).materialField, check: forbiddenMaterial},
+}
+
+func itemKindOf(table string) (ItemKind, bool) {
+	for k, s := range itemKinds {
+		if s.table == table {
+			return ItemKind(k), true
+		}
+	}
+	return 0, false
+}
+
+// Table is the items file's table of the kind.
+func (k ItemKind) Table() string { return itemKinds[k].table }
+
+// Keyed reports that a row of the kind has a key of its own.
+func (k ItemKind) Keyed() bool { return itemKinds[k].keyed }
+
+// Of is the rows of kind k, in load order.
+func (d ItemData) Of(k ItemKind) []ItemRow {
+	var out []ItemRow
+	for _, r := range d.Rows {
+		if r.Kind == k {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// Find is the place in Rows of the row of kind k keyed key, or -1.
+func (d ItemData) Find(k ItemKind, key string) int {
+	return slices.IndexFunc(d.Rows, func(r ItemRow) bool { return r.Kind == k && r.Key == key })
+}
+
+// Nth is the place in Rows of the n-th row of kind k from 0, or -1.
+func (d ItemData) Nth(k ItemKind, n int) int {
+	for i, r := range d.Rows {
+		if r.Kind != k {
+			continue
+		}
+		if n == 0 {
+			return i
+		}
+		n--
+	}
+	return -1
+}
+
+func (r *ItemRow) materialField(p tomlPair, str func() (string, error), bad func(int, string, ...any) error) error {
+	var err error
+	switch p.key {
+	case "item":
+		r.Item, err = str()
+	case "tier":
+		r.Tier, err = str()
+	case "material":
+		r.Material, err = str()
+	case "allow":
+		if p.val.kind != tomlBool {
+			err = bad(p.line, "allow must be true or false, not %s", p.val.kind)
+		}
+		r.Allow, r.AllowLine = p.val.flag, p.line
+	default:
+		err = bad(p.line, "unknown key %q in [[material]] (keys: item, tier, material, allow, sprite, name)", p.key)
+	}
+	return err
+}
+
+func forbiddenMaterial(r ItemRow, bad func(int, string, ...any) error) error {
+	if !r.Allow && (r.Sprite != "" || r.NameKey != "") {
+		return bad(r.AllowLine, "a forbidden material takes no sprite and no name")
+	}
+	return nil
+}
+
+func (r *ItemRow) weaponField(p tomlPair, str func() (string, error), bad func(int, string, ...any) error) error {
+	if p.key == "base" {
+		var err error
+		r.BaseLine = p.line
+		r.Base, err = str()
+		return err
+	}
+	i := weaponParamIndex(p.key)
+	if i < 0 {
+		return bad(p.line, "%q is not a weapon parameter a mod may set (keys: key, name, base, sprite, %s); every other parameter keeps the base row's value", p.key, weaponParamKeys())
+	}
+	wp := WeaponParams[i]
+	if p.val.kind != tomlInt {
+		return bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+	}
+	if p.val.num < wp.Min || p.val.num > wp.Max {
+		return bad(p.line, "%s is %d, outside %d..%d", p.key, p.val.num, wp.Min, wp.Max)
+	}
+	r.Params = append(r.Params, WeaponParamValue{WeaponParam: wp, Value: int32(p.val.num), Line: p.line})
+	return nil
+}
+
+func (r *ItemRow) treasureField(p tomlPair, _ func() (string, error), bad func(int, string, ...any) error) error {
+	switch {
+	case p.key != "price":
+		return bad(p.line, "unknown key %q in [[treasure]] (keys: key, name, price, sprite)", p.key)
+	case p.val.kind != tomlInt:
+		return bad(p.line, "price must be an integer, not %s", p.val.kind)
+	case p.val.num < 1 || p.val.num > maxItemPrice:
+		return bad(p.line, "price is %d, outside 1..%d", p.val.num, maxItemPrice)
+	}
+	r.Price = int32(p.val.num)
+	return nil
 }
 
 // WeaponParam is one parameter of a weapon row a mod may set: its key, its
@@ -64,48 +177,6 @@ type WeaponParamValue struct {
 	WeaponParam
 	Value int32
 	Line  int
-}
-
-// WeaponRow is a weapon row a mod adds: a copy of the shipped row Base names,
-// with the parameters it sets.
-type WeaponRow struct {
-	Mod  string
-	File string
-	Line int
-	// Dir is the mod's folder or RES file, set by the loader that read the file.
-	Dir string
-
-	Key      string
-	NameKey  string
-	Name     string
-	NameLine int
-	Base     string
-	BaseLine int
-	Params   []WeaponParamValue
-	// Sprite is the PNG of the row's inventory picture for every material and
-	// tier; empty when each pair shows the base row's picture of that pair.
-	Sprite     string
-	SpriteLine int
-}
-
-// TreasureRow is a sell-only item a mod adds: a name, a price and an
-// inventory picture. It is never worn or used, and no shop sells it.
-type TreasureRow struct {
-	Mod  string
-	File string
-	Line int
-	// Dir is the mod's folder or RES file, set by the loader that read the file.
-	Dir string
-
-	Key      string
-	NameKey  string
-	Name     string
-	NameLine int
-	// Price is the value of one unit; a shop buys it for half, rounded up.
-	Price int32
-	// Sprite is the PNG of the inventory picture, relative to the mod folder.
-	Sprite     string
-	SpriteLine int
 }
 
 func weaponParamKeys() string {

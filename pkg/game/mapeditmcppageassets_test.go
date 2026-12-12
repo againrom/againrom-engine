@@ -143,8 +143,9 @@ func TestReadWriteItemsPage(t *testing.T) {
 		},
 		finds: func(res modrt.Result) bool {
 			d := res.Items
-			return len(d.Rows) == 1 && d.Rows[0].Price == 55 && len(d.Changes) == 1 && d.Changes[0].Price != nil && *d.Changes[0].Price == 7 &&
-				len(d.Weapons) == 1 && d.Weapons[0].Name == "Star Blade" && d.Rows[0].Name == "Mail of Ash"
+			a, w := d.Of(mod.ItemArmour), d.Of(mod.ItemWeapon)
+			return len(a) == 1 && a[0].Price == 55 && len(d.Changes) == 1 && d.Changes[0].Price != nil && *d.Changes[0].Price == 7 &&
+				len(w) == 1 && w[0].Name == "Star Blade" && a[0].Name == "Mail of Ash"
 		},
 		refuse: []any{row("item.armour", "price", "66"), row("change.0", "price", "a lot")}, words: "a lot"}.round(t, h)
 
