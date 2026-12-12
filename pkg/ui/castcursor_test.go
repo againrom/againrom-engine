@@ -337,4 +337,23 @@ func TestQuickKeyWithTheBookOpenIsAClickOnTheCell(t *testing.T) {
 	if ords, _ := tapAt(v, x, y); len(ords) != 1 || ords[0].kind != orderKindCast || ords[0].victim != panelVictimID {
 		t.Fatalf("quick key with the book open, then a click on a unit: %+v", ords)
 	}
+
+	// A book that C opened keeps its one-shot: the key only swaps the spell.
+	a, v = castCursorApp(t)
+	pressPanelKey(t, a, "space")
+	chooseSpell(t, v, castTarget)
+	pressPanelKey(t, a, "space")
+	pressPanelKey(t, a, "c")
+	slots = spellSlots(castArea)
+	v.SetQuickSpells(&slots)
+	v.quickSpell(0, false, -1, -1)
+	x, y = cellPoint(v, castCells.ground[0], castCells.ground[1])
+	ords, _ := tapAt(v, x, y)
+	if len(ords) != 1 || ords[0].kind != orderKindCast || ords[0].spell != castArea {
+		t.Fatalf("C, then a quick key, then a click: %+v", ords)
+	}
+	if v.hudShown(hudPanelBook) || v.castOnce || v.spellModeLive() {
+		t.Fatalf("after the one cast: book %v once %v live %v, want the book closed and the hook spent",
+			v.hudShown(hudPanelBook), v.castOnce, v.spellModeLive())
+	}
 }

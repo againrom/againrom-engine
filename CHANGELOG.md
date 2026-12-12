@@ -23,6 +23,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Foot soldiers and other non-mage humans without a bow no longer strike flying creatures (bats, dragons, succubi), as in the Russian edition, on both editions.
 - [BASE] With the spell book open, F5 to F8 now pick the spell as a click on its book cell does, and the next click on a target casts it.
 - [BASE] Items that raise health or mana regeneration now show the value with a percent sign, as in the original.
+- [BASE] After C opens the spell book, F5 to F8 now pick the spell and the next click on a target casts it once and closes the book, as in the original.
 
 ## 0.170.0
 

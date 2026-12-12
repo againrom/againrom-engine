@@ -104,8 +104,12 @@ func (v *Viewer) quickSpell(slot int, ctrl bool, x, y int) {
 			}
 		}
 	}
-	// Book open: the key is a click on the spell's cell.
+	// Book open: the key is a click on the spell's cell, except that a live
+	// C one-shot only takes the spell and keeps its arm.
 	if id := v.quickSpells[slot].Spell; id != 0 && !ctrl && v.hudShown(hudPanelBook) && v.bookOffers(id) {
+		if v.castOnce && v.spellArmed {
+			return
+		}
 		v.clearArmedCast()
 		v.armBookSpell()
 		return
