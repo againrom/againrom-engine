@@ -10,6 +10,10 @@ import (
 
 const returnLineLife = 30 * time.Second
 
+// sessionHeroFallHealth is the negative health a fallen session hero is taken
+// to at once (DIV-6228).
+const sessionHeroFallHealth = 10
+
 func (mw *mapWorld) waitingHero() (sim.EntityID, bool) {
 	if mw == nil || mw.mission == nil || mw.mission.fall != fallReturns || mw.world == nil {
 		return 0, false
@@ -73,8 +77,9 @@ func (mw *mapWorld) settleHeroReturn() {
 
 // settleHeroFall is the fall of the session's hero. The original treats health
 // of zero or below as death, while the world keeps a unit at exactly zero
-// downed and never ages its body; a session hero at zero takes the one health
-// that makes him fall, and the fall rule runs once before his body is torn down.
+// downed, and a body above -10 loses one health per 64 ticks. A fallen session
+// hero above -10 is taken to -10 at once so the return is offered without the
+// wait; the fall rule runs once before his body is torn down.
 func (mw *mapWorld) settleHeroFall() {
 	m := mw.mission
 	if m == nil || mw.world == nil || len(m.state.Start.IDs) == 0 {
@@ -98,7 +103,7 @@ func (mw *mapWorld) settleHeroFall() {
 			m.buildings.fell(mw)
 		}
 	}
-	if e.Downed() {
-		mw.pending = append(mw.pending, sim.Damage(id, 1))
+	if !e.InLife(sim.LifeBones) {
+		mw.pending = append(mw.pending, sim.Damage(id, e.HP+sessionHeroFallHealth))
 	}
 }

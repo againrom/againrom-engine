@@ -37,6 +37,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A multiplayer map's Inn now shows the full Inn screen of its kind (town, Kaarg or druid) with the original's Get, About quest and Exit panel, the quests as cards along the bottom and the chosen quest's monster in the lower-left frame.
 - [BASE] a multiplayer character who fell on a map can enter the next map again; its items no longer refuse with "saved item address is already bound"
 - [BASE] a multiplayer game no longer shows Save Game and Load Game in its menu and makes no autosave
+- [BASE] a multiplayer hero who falls at low health is offered the return to the game (Space) at once instead of after half a minute
 
 ### For map makers and modders
 

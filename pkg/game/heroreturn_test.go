@@ -259,3 +259,20 @@ func TestSessionMapOffersNoSaveOrLoad(t *testing.T) {
 		})
 	}
 }
+
+func TestSessionHeroLeftAtLowHealthIsOfferedTheReturnAtOnce(t *testing.T) {
+	for _, c := range sessionEndCases() {
+		t.Run(c.name, func(t *testing.T) {
+			f, _, _, id, _ := returnSession(t, c)
+			mw := f.live
+			mw.pending = append(mw.pending, sim.Damage(id, returnHeroEntity(t, f, id).HP+3))
+			for tick := 0; tick < 60; tick++ {
+				mw.tick()
+				if _, waiting := mw.waitingHero(); waiting {
+					return
+				}
+			}
+			t.Fatal("a hero left at health -3 was not offered the return within 60 ticks")
+		})
+	}
+}
