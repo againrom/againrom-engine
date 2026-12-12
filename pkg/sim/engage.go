@@ -219,6 +219,10 @@ func (w *World) offensiveChoice(i int, victim EntityID) (uint32, bool) {
 		return uint32(choices[w.rng.aiRange(int32(len(choices)))].ID), true
 	case falls && knowsSpell(e, fallback):
 		return fallback, true
+	case !falls:
+		// With no fallback the walk still calls the range draw with count 0
+		// (R2-ENGINE-3726): one stream value, answer 0.
+		w.rng.aiRange(0)
 	}
 	return 0, true
 }

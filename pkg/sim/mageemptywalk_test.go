@@ -133,6 +133,27 @@ func TestASecondGameStaffCasterWithoutABookStrikesAtOnce(t *testing.T) {
 	}
 }
 
+// The second game's offensive choice with nothing affordable still calls the
+// range draw once with count 0 (R2-ENGINE-3726), so the walk consumes one
+// stream value and answers 0; the first game's walk draws nothing then.
+func TestASecondGameEmptyBookWalkConsumesOneDraw(t *testing.T) {
+	for _, second := range []bool{true, false} {
+		w := emptyWalkMage(t, second, false)
+		w.entities[0].Mana, w.entities[0].Mind = 0, 20
+		want := w.rng
+		if second {
+			want.raw()
+		}
+		id, drew := w.offensiveChoice(0, 2)
+		if !drew || id != 0 {
+			t.Fatalf("second %v: choice (%d, %v), want (0, true)", second, id, drew)
+		}
+		if w.rng.state != want.state {
+			t.Fatalf("second %v: the empty walk left the stream at %d, want %d", second, w.rng.state, want.state)
+		}
+	}
+}
+
 // A first-game computer mage whose book holds no spell it can pay for
 // attacks too: an empty walk with no id 28 returns 0 and the engage writes
 // the attack order over the retained cast order (MAGIC-430). Before, the

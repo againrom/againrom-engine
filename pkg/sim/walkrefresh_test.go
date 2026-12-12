@@ -111,6 +111,32 @@ func TestBareOriginalMoverImportHydratesWalkRefreshCounters(t *testing.T) {
 		}
 	})
 
+	// A second-game walker loaded mid-step finishes the saved step with no
+	// walk call and no route request, and requests its first route after the
+	// step ends (R2-ENGINE-3279).
+	t.Run("second game finishes the saved step before its first route request", func(t *testing.T) {
+		w, m, cs, bs := savedMotionFixture(t, 224, 128, 32, 0, 2, 3, 8)
+		w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+		m.StaticRoute = []uint16{0x1010, 0x1011, 0x1012, 0x1013}
+		m.DynamicRoute = []uint16{0x1010, 0x1011, 0x1012}
+		m.Mover[0x09], m.Mover[0x78] = 2, 4
+		importSavedMotion(t, w, m, cs, bs)
+		stepEnd, request := -1, -1
+		for k := 0; k < 12 && request < 0; k++ {
+			got, _, _, _ := w.SavedActorMotions()
+			if stepEnd < 0 && got[0].Position.FineX == 128 && !w.ActorMotionActive(7) {
+				stepEnd = k
+			}
+			if len(w.routes[0]) > 0 || w.entities[0].Walk.Searches > 0 {
+				request = k
+			}
+			Step(w, nil)
+		}
+		if stepEnd < 0 || request < 0 || request <= stepEnd {
+			t.Fatalf("saved step ended at tick %d, first route request at tick %d, want the step first", stepEnd, request)
+		}
+	})
+
 	// A second-game mover keeps its saved counts and refreshes on the first
 	// walk call only past the thresholds (R2-ENGINE-2880).
 	t.Run("second game keeps the saved counts", func(t *testing.T) {

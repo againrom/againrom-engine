@@ -2706,11 +2706,21 @@ func (w *World) autoCastTarget(ci int, rule SpellRule) (EntityID, bool) {
 }
 
 // computerHealRefuses reports a target outside a computer mage's automatic heal
-// under the profile's rule: any owner but the caster's that is not allied, or
-// that is hostile (DIV-4756).
+// under the profile's rule: any owner but the caster's whose relation byte
+// lacks the allied bit. The candidate filter tests that bit alone, so a
+// relation that also carries the hostile bit keeps its unit (R2-ENGINE-3688,
+// DIV-4756).
 func (w *World) computerHealRefuses(caster, t Entity) bool {
-	return w.game.computerHealOwnSide && w.computerControlledUnit(caster) && t.Owner != caster.Owner &&
-		(!w.relations.Locked(caster.Owner, t.Owner) || w.hostileTo(&caster, &t))
+	return w.computerHealOwnerRule(caster, t) && !w.relations.Locked(caster.Owner, t.Owner)
+}
+
+// computerHealKeeps reports a unit the allied bit keeps, hostile bit or not.
+func (w *World) computerHealKeeps(caster, t Entity) bool {
+	return w.computerHealOwnerRule(caster, t) && w.relations.Locked(caster.Owner, t.Owner)
+}
+
+func (w *World) computerHealOwnerRule(caster, t Entity) bool {
+	return w.game.computerHealOwnSide && w.computerControlledUnit(caster) && t.Owner != caster.Owner
 }
 
 func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power int32) (EntityID, bool) {
@@ -2769,7 +2779,7 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 			// Nearest wins, so the key ascends with the distance.
 			key = distance
 		} else {
-			if t.Owner != caster.Owner && w.hostileTo(&caster, &t) && !rule.HealHostile || t.MaxHP <= 0 || t.HP >= t.MaxHP ||
+			if t.Owner != caster.Owner && w.hostileTo(&caster, &t) && !rule.HealHostile && !w.computerHealKeeps(caster, t) || t.MaxHP <= 0 || t.HP >= t.MaxHP ||
 				w.computerHealRefuses(caster, t) {
 				continue
 			}

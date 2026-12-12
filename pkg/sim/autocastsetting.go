@@ -497,7 +497,7 @@ func (w *World) autoCastCandidates(ci int, s AutoCastSetting, healsHostile bool)
 		// Support policy exempts self from target bits, hostility and sight.
 		if i != ci {
 			switch {
-			case w.hostileTo(&caster, &t):
+			case w.hostileTo(&caster, &t) && !w.computerHealKeeps(caster, t):
 				if !healsHostile {
 					continue
 				}
