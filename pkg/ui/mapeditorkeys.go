@@ -386,8 +386,8 @@ func (e *MapEditor) Key(key string) error {
 	if e.textKey(key) {
 		return nil
 	}
-	if e.modWindow && !e.prompt.open() {
-		if handled, err := e.modKey(key); handled {
+	if handle := e.windowRules().key; handle != nil && !e.prompt.open() {
+		if handled, err := handle(e, key); handled {
 			return err
 		}
 	}

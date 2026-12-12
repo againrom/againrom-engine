@@ -1377,8 +1377,8 @@ func fieldsLines(s popupSpec) int {
 // apart from the list: the Dialog window's, or the mod window's own, which
 // outlives the rebuilds of its rows.
 func (e *MapEditor) fieldsTopRef() *int {
-	if e.messagePage == 0 && e.modWindow {
-		return &e.modFieldsTop
+	if top := e.windowRules().fieldsTop; e.messagePage == 0 && top != nil {
+		return top
 	}
 	return &e.obj.fieldsTop
 }

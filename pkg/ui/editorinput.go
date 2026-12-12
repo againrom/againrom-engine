@@ -172,7 +172,7 @@ func (e *MapEditor) inputTarget() (*string, editorInputPolicy, string) {
 		if !field.Text {
 			p.limit = 64
 			p.bytes = editorNumericBytes
-			if scope == "metadata" || scope == "package" && name != "source" && !e.modWindow {
+			if scope == "metadata" || scope == "package" && name != "source" && e.windowRules().scope == nil {
 				p.bytes = editorHexBytes
 			}
 		}

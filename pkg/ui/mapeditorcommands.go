@@ -883,7 +883,7 @@ func (e *MapEditor) commandResizeMap(r MapResize) (editorChange, error) {
 func (e *MapEditor) commandHistory(redo bool) (editorChange, error) {
 	e.leave(leaveDrag | leavePick)
 	var host InspectionEdits
-	if e.modWindow {
+	if e.windowRules().scope != nil {
 		host, _ = e.modEdits().(InspectionEdits)
 	} else if e.editable() {
 		host = e.doc.Edits

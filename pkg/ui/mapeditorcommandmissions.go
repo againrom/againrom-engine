@@ -480,7 +480,7 @@ func (e *MapEditor) commandAddMapsFromFolder(folder string) (editorChange, error
 	if !e.currentModStatus().Open {
 		return editorChange{}, words.Refuse("editor.refusal.no_mod_open_new")
 	}
-	if e.modPage != modPageFields {
+	if !e.pageRules().missions {
 		e.turnModPage(0)
 	}
 	before, known := e.doc, e.modMapPaths()
@@ -546,7 +546,7 @@ func (e *MapEditor) commandCopyModMaps(c modMapsCopy) (editorChange, error) {
 	if !ok {
 		return editorChange{}, errNoEditHost
 	}
-	if e.modPage != modPageFields {
+	if !e.pageRules().missions {
 		e.turnModPage(0)
 	}
 	keys := map[string]bool{}

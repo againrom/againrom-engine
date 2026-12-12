@@ -142,12 +142,71 @@ func (e *MapEditor) dropObject() { e.obj.doc, e.obj.record = nil, -2 }
 // map leaves the window's fields, focus and typed values as they are.
 const modObjectRecord = -3
 
+// A nil commitField keeps edits buffered until Apply. A zero notes limit
+// leaves all notes visible. Only workspace records supply a field scope.
+type objectWindowRules struct {
+	record                         int
+	scope                          func(*MapEditor) string
+	rows                           func(*MapEditor) (popupSpec, []int, bool)
+	commitField                    func(*MapEditor) error
+	buttons                        func(*MapEditor) []modButtonRow
+	runButton                      func(*MapEditor, int) error
+	action                         func(*MapEditor, string, string) error
+	key                            func(*MapEditor, string) (bool, error)
+	notes                          windowNotes
+	fieldsTop                      *int
+	gridTop                        *int
+	chain, characterSuffix, source string
+	toolbar                        []string
+	searchChoices, keepOnSwitch    bool
+}
+
+type windowNotes struct {
+	lines     int
+	top, last *int
+}
+
+func (e *MapEditor) windowRules() objectWindowRules {
+	if !e.modWindow {
+		return objectWindowRules{record: e.selected}
+	}
+	return e.modWindowRules()
+}
+
+var modWindowRow objectWindowRules
+
+func (e *MapEditor) modWindowRules() objectWindowRules {
+	w := modWindowRow
+	w.notes.top, w.notes.last = &e.modNotesTop, &e.modNotesMore
+	w.fieldsTop, w.gridTop = &e.modFieldsTop, &e.modGridTop
+	return w
+}
+
+func init() {
+	modWindowRow = objectWindowRules{
+		record: modObjectRecord, scope: (*MapEditor).modFieldScope,
+		rows: (*MapEditor).modSpec, commitField: (*MapEditor).applyModField,
+		buttons: (*MapEditor).activeModButtons, runButton: (*MapEditor).modButton,
+		action: (*MapEditor).modAction, key: (*MapEditor).modKey,
+		notes: windowNotes{lines: modNotesShown},
+		chain: ModChainKey, characterSuffix: ".character", source: "source",
+		toolbar:       []string{"add", "up", "down", "remove"},
+		searchChoices: true, keepOnSwitch: true,
+	}
+}
+
+func (w objectWindowRules) characterDetail(key string) (string, bool) {
+	if w.characterSuffix != "" {
+		if prefix, ok := strings.CutSuffix(key, w.characterSuffix); ok {
+			return prefix + ".", true
+		}
+	}
+	return "", false
+}
+
 // objectRecord is the record the object window shows now.
 func (e *MapEditor) objectRecord() int {
-	if e.modWindow {
-		return modObjectRecord
-	}
-	return e.selected
+	return e.windowRules().record
 }
 
 func (e *MapEditor) loadObject() {
@@ -156,10 +215,10 @@ func (e *MapEditor) loadObject() {
 		return
 	}
 	*o = objectEdit{doc: e.doc, record: e.objectRecord(), focus: -1, open: -1, cell: -1, pickField: -1}
-	if e.modWindow {
+	if scope := e.windowRules().scope; scope != nil {
 		if host, ok := e.workspace(); ok {
-			o.fields = host.WorkspaceFields(e.modFieldScope())
-			if e.modPage == modPageGraph {
+			o.fields = host.WorkspaceFields(scope(e))
+			if e.pageRules().graph {
 				page, _ := e.modGraph()
 				if graphEditable(page) {
 					// The page's buttons are rows of the selected box's fields:
@@ -249,8 +308,9 @@ func (e *MapEditor) hostTable(s *popupSpec, t *InspectionTable) {
 func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 	e.loadObject()
 	o := &e.obj
+	w := e.windowRules()
 	r := InspectionRecord{Kind: KindMod}
-	if !e.modWindow {
+	if w.scope == nil {
 		r = e.doc.Records[e.selected]
 	}
 	o.rowBlock, o.usesShown, o.viewOffer, o.cell, o.usesFold = nil, false, false, -1, 0
@@ -276,7 +336,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 	s.Fit = s.Fit || plainShown
 	native := e.nativeUnitWindow()
 	// The unit window's sections head its fields.
-	if !e.modWindow && !plainShown && !native {
+	if w.scope == nil && !plainShown && !native {
 		s.Rows, *links = append(s.Rows, popupRow{Kind: popupHeading, Label: e.word("editor.object.fields")}), append(*links, 0)
 	}
 	o.first = len(s.Rows)
@@ -363,7 +423,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		if hiddenField(r, f) || f.Grid || f.Book != nil || f.WorldMap != nil || paired[i] {
 			return -1
 		}
-		if f.ReadOnly && f.Note != NoteNone && e.modWindow {
+		if f.ReadOnly && f.Note != NoteNone && w.notes.lines > 0 {
 			pageNotes = append(pageNotes, e.fieldNotes(f)...)
 			return -1
 		}
@@ -385,7 +445,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 				}
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupLink, Label: "> " + label}), append(*links, -(id+1))
 			}
-			if e.modWindow && f.Key == ModChainKey {
+			if w.chain != "" && f.Key == w.chain {
 				e.modChainRow(s, links, f)
 				deferColumn()
 				return -1
@@ -402,7 +462,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			// A line that carries row buttons (a table row of a list page)
 			// takes its column's width less its buttons.
 			lineWidth := textWidth
-			if e.modWindow && slices.ContainsFunc(o.fields, func(g InspectionField) bool { return g.Action && g.Of == f.Key }) {
+			if w.action != nil && slices.ContainsFunc(o.fields, func(g InspectionField) bool { return g.Action && g.Of == f.Key }) {
 				lineWidth = max(textWidth, max(s.Width, e.modWindowSize().X)/max(1, s.Columns)-2*popupPad-popupButtonW-60)
 			}
 			if f.Table != nil && s.List == nil {
@@ -426,7 +486,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			if f.Picture != nil {
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Portrait: f.Picture, Lines: 4}), append(*links, 0)
 			}
-			if e.modWindow && len(s.Rows) > body {
+			if w.action != nil && len(s.Rows) > body {
 				e.modRowButtons(&s.Rows[body], body, f.Key)
 				if len(s.Rows[body].Buttons) > 0 && s.Rows[body].Tip == "" {
 					s.Rows[body].Tip = s.Rows[body].Label
@@ -482,20 +542,20 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			row.Buttons = []string{e.word("editor.object.pick")}
 			row.Armed = []bool{e.pick == pickScriptCell && o.pickField == i}
 		}
-		if e.modWindow && strings.HasSuffix(f.Key, ".character") {
+		if detail, ok := w.characterDetail(f.Key); ok {
 			// A per-character row opens its details and removes itself.
 			row.Buttons = []string{e.word("editor.mod.details")}
-			gone := strings.TrimSuffix(f.Key, "character") + "remove"
+			gone := detail + "remove"
 			if slices.ContainsFunc(o.fields, func(g InspectionField) bool { return g.Key == gone && g.Action }) {
 				row.Buttons = append(row.Buttons, e.word("editor.mod.remove"))
 			}
 		}
-		if e.modWindow && f.Key == "source" && len(f.Choices) > 0 {
+		if w.source != "" && f.Key == w.source && len(f.Choices) > 0 {
 			row.Buttons = []string{e.word("editor.mod.remove")}
 		}
 		// The field's meaning is its (?) help, never lines in the window.
 		meaning := f.Meaning
-		if fields == nil && !e.modWindow && o.buf[i] != fieldInput(f) {
+		if fields == nil && w.commitField == nil && o.buf[i] != fieldInput(f) {
 			// A map object's meaning describes its saved value; a mod field's
 			// help is the same whatever is typed.
 			meaning = ""
@@ -541,7 +601,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		if meaning != "" && !f.Action {
 			row.Help = e.editorHostText(meaning)
 		}
-		if e.modWindow && !f.Action {
+		if w.action != nil && !f.Action {
 			e.modRowButtons(&row, n, f.Key)
 		}
 		s.Rows, *links = append(s.Rows, row), append(*links, 0)
@@ -618,15 +678,15 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		}
 		s.Fit = true
 		o.rowBlock = map[int]string{}
-	case e.modWindow && slices.Contains(modListPages, e.modPage):
+	case w.scope != nil && e.pageRules().emptyWord != "":
 		e.modListRows(s, links, fieldRows)
 	default:
 		for _, i := range fieldOrder(o.fields) {
 			f := o.fields[i]
-			if e.modWindow && f.Action && (f.Of != "" || e.modPage != modPageGraph && f.Column == 0 && (f.Key == "add" || f.Key == "up" || f.Key == "down" || f.Key == "remove")) {
+			if w.action != nil && f.Action && (f.Of != "" || !e.pageRules().graph && f.Column == 0 && slices.Contains(w.toolbar, f.Key)) {
 				continue
 			}
-			if e.modWindow && f.Parent != "" && f.Parent != o.detail {
+			if w.scope != nil && f.Parent != "" && f.Parent != o.detail {
 				continue
 			}
 			fieldRows(i, "", true)
@@ -642,7 +702,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		s.Buttons = append(s.Buttons, e.word("editor.person.reset"))
 	}
 	o.viewOffer = e.viewOffered()
-	if o.note != "" && !e.modWindow {
+	if o.note != "" && w.notes.lines == 0 {
 		e.addNote(s, NoteWarning, e.noteHead(NoteWarning), o.note, 400+2*popupPad)
 	}
 }
@@ -875,7 +935,8 @@ func (e *MapEditor) objectRowPress(part popupPart, n int) {
 	if len(o.fields) == 0 || !ok || i < 0 || i >= len(o.fields) {
 		return
 	}
-	if o.fields[i].Book != nil && !e.modWindow {
+	w := e.windowRules()
+	if o.fields[i].Book != nil && w.scope == nil {
 		e.openUnitBook(i)
 		return
 	}
@@ -890,16 +951,16 @@ func (e *MapEditor) objectRowPress(part popupPart, n int) {
 		return
 	}
 	o.focus = i
-	if e.modWindow && o.fields[i].Action && len(o.fields[i].Pick) == 0 {
-		_ = e.modAction(o.fields[i].Key, "")
+	if w.action != nil && o.fields[i].Action && len(o.fields[i].Pick) == 0 {
+		_ = w.action(e, o.fields[i].Key, "")
 		return
 	}
 	if ask := e.modPathShown(); ask != nil {
 		e.askPathQuestion(ask(e))
 		return
 	}
-	if e.modWindow && part == popupRowButton && strings.HasSuffix(o.fields[i].Key, ".character") {
-		o.detail = strings.TrimSuffix(o.fields[i].Key, "character")
+	if detail, ok := w.characterDetail(o.fields[i].Key); part == popupRowButton && ok {
+		o.detail = detail
 		e.focusObjectField(min(i+1, len(o.fields)-1))
 		return
 	}
@@ -1044,8 +1105,8 @@ func (e *MapEditor) chooseObjectChoice(row int) {
 	if commit {
 		e.applyObject()
 	}
-	if e.modWindow {
-		_ = e.applyModField()
+	if commit := e.windowRules().commitField; commit != nil {
+		_ = commit(e)
 	}
 }
 
@@ -1102,7 +1163,9 @@ func (e *MapEditor) dropdownOpen() bool {
 	return e.obj.open >= 0 && e.obj.doc == e.doc && e.obj.record == e.objectRecord()
 }
 
-func (e *MapEditor) searchableObjectChoices() bool { return e.modWindow || e.nativeUnitWindow() }
+func (e *MapEditor) searchableObjectChoices() bool {
+	return e.windowRules().searchChoices || e.nativeUnitWindow()
+}
 
 // objectTyping reports that the keyboard edits an object popup field.
 func (e *MapEditor) objectTyping() bool {
@@ -1137,8 +1200,8 @@ func (e *MapEditor) endFieldTyping() {
 
 // objectButton is Apply (0) or Cancel (1).
 func (e *MapEditor) objectButton(n int) {
-	if e.modWindow {
-		e.modButton(n)
+	if run := e.windowRules().runButton; run != nil {
+		_ = run(e, n)
 		return
 	}
 	if n == 2 && e.messagePage != 0 && e.dialog != nil && !e.dialog.fresh {
@@ -1164,8 +1227,8 @@ func (e *MapEditor) objectButton(n int) {
 // parse, or a field the host refuses, shows its reason in the popup and
 // changes nothing.
 func (e *MapEditor) applyObject() {
-	if e.modWindow {
-		_ = e.applyModField()
+	if commit := e.windowRules().commitField; commit != nil {
+		_ = commit(e)
 		return
 	}
 	if e.messagePage != 0 {
@@ -1264,7 +1327,7 @@ func (e *MapEditor) ObjectFields() []InspectionField {
 
 // closeObject closes the object popup; the selection stays.
 func (e *MapEditor) closeObject() {
-	if e.modWindow {
+	if e.windowRules().scope != nil {
 		e.obj.doc = nil
 	}
 	e.modWindow = false

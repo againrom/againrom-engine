@@ -149,11 +149,12 @@ func (e *MapEditor) windowFields() []windowFieldState {
 
 // popupButtonKey is the key of button n of the popup's button row.
 func (e *MapEditor) popupButtonKey(n int) string {
+	w := e.windowRules()
 	switch {
-	case e.modWindow && e.modConfirm != "":
+	case w.buttons != nil && e.modConfirm != "":
 		return []string{"confirm", "back"}[min(n, 1)]
-	case e.modWindow:
-		if b := e.activeModButtons(); n < len(b) {
+	case w.buttons != nil:
+		if b := w.buttons(e); n < len(b) {
 			return b[n].action
 		}
 	case n == 0:
@@ -199,12 +200,12 @@ func (e *MapEditor) windowControls() []windowControl {
 			if hasField && field >= 0 && field < len(ids) {
 				c.Field = ids[field]
 			}
-			if e.modWindow {
-				c.Key, c.Value = "source", acts[k]
+			if w := e.windowRules(); w.source != "" {
+				c.Key, c.Value = w.source, acts[k]
 				if keys := e.obj.modKeys[rr.Index]; k < len(keys) && keys[k] != "" {
 					c.Key = keys[k]
 				}
-				if c.Field == "source" {
+				if c.Field == w.source {
 					c.Key, c.Value = "remove", ""
 				}
 			}
@@ -333,8 +334,8 @@ func (e *MapEditor) commandSetPopupField(a popupFieldArgs) (editorChange, error)
 	} else {
 		e.TextInput(a.Value)
 	}
-	if e.modWindow {
-		if err := e.applyModField(); err != nil {
+	if commit := e.windowRules().commitField; commit != nil {
+		if err := commit(e); err != nil {
 			return editorChange{}, err
 		}
 	}
@@ -406,14 +407,14 @@ func choicePathHolds(f InspectionField, path []int, value int64) bool {
 
 // openModWindow opens W as its key does, when it is not shown.
 func (e *MapEditor) openModWindow() error {
-	if e.modWindow && !e.objectHidden {
+	if e.ModWindowOpen() && !e.objectHidden {
 		return nil
 	}
 	e.message = ""
 	if err := e.keyWorkspace("package"); err != nil {
 		return err
 	}
-	if !e.modWindow {
+	if !e.ModWindowOpen() {
 		return words.Refuse("editor.refusal.mod_window_does_open", e.mcpDisplay(e.message))
 	}
 	return nil
@@ -536,7 +537,7 @@ func (e *MapEditor) commandAddMapToMod(a addMapArgs) (editorChange, error) {
 	if !e.currentModStatus().Open {
 		return editorChange{}, words.Refuse("editor.refusal.no_mod_open_new")
 	}
-	if e.modPage != modPageFields {
+	if !e.pageRules().missions {
 		e.turnModPage(0)
 	}
 	before := e.doc

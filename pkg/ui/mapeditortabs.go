@@ -232,17 +232,17 @@ func (e *MapEditor) keyMapStep(key string) error {
 	if n < 2 || e.prompt.modal() {
 		return nil
 	}
-	step, window := 1, e.modWindow
+	step, window := 1, e.windowRules()
 	if key == "prevmap" {
 		step = n - 1
 	}
-	if window {
-		if err := e.applyModField(); err != nil {
+	if window.keepOnSwitch {
+		if err := window.commitField(e); err != nil {
 			return err
 		}
 	}
 	e.ShowOpenMap((e.shownMap + step) % n)
-	if window {
+	if window.keepOnSwitch {
 		e.modWindow, e.objectHidden, e.obj.doc = true, false, nil
 		e.loadObject()
 		e.objectSpec()

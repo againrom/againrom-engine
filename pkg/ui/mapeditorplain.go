@@ -253,7 +253,7 @@ func (e *MapEditor) plainOffer() (plainView, bool) {
 
 // ownWindow is the kind of the record whose own object window shows.
 func (e *MapEditor) ownWindow() (RecordKind, bool) {
-	if e.modWindow || e.messagePage != 0 || e.doc == nil || e.selected < 0 || e.selected >= len(e.doc.Records) {
+	if e.windowRules().scope != nil || e.messagePage != 0 || e.doc == nil || e.selected < 0 || e.selected >= len(e.doc.Records) {
 		return "", false
 	}
 	if _, ok := e.scriptPopup(); ok {

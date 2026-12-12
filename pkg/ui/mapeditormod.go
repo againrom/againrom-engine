@@ -81,7 +81,7 @@ func (e *MapEditor) modWindowSize() image.Point {
 }
 
 func (e *MapEditor) FocusModField(key string) bool {
-	if !e.modWindow {
+	if e.windowRules().scope == nil {
 		return false
 	}
 	e.loadObject()
@@ -104,7 +104,7 @@ func (e *MapEditor) FocusModField(key string) bool {
 		return true
 	}
 	page := e.modPage
-	if page != modPageGraph && modPageScope(page) == "" {
+	if !pageRule(page).graph && modPageScope(page) == "" {
 		return false
 	}
 	// The graph page and the pages of a scope of their own hold their own
@@ -167,7 +167,8 @@ func (e *MapEditor) applyModField() error {
 // the focus, as Enter does, and reports whether the focus may move. A value
 // the field refuses shows its refusal and keeps the focus.
 func (e *MapEditor) leaveModField() bool {
-	return !e.modWindow || e.applyModField() == nil
+	commit := e.windowRules().commitField
+	return commit == nil || commit(e) == nil
 }
 
 func (e *MapEditor) modAction(key, value string) error {
@@ -177,7 +178,7 @@ func (e *MapEditor) modAction(key, value string) error {
 	if _, ok := e.workspace(); !ok {
 		return nil
 	}
-	if e.modPage == modPageDialogues && (key == DialogueNewKey || strings.HasPrefix(key, DialogueOpenKey)) {
+	if e.pageRules().dialogues && (key == DialogueNewKey || strings.HasPrefix(key, DialogueOpenKey)) {
 		return e.modSetField(ModDialoguesScope, key, value)
 	}
 	scope := "package"
@@ -197,7 +198,7 @@ func (e *MapEditor) modAction(key, value string) error {
 // refreshModFields reads the open mod window's fields again, keeping its
 // focus and detail; a closed window has nothing to read.
 func (e *MapEditor) refreshModFields() {
-	if !e.modWindow {
+	if e.windowRules().scope == nil {
 		return
 	}
 	focus, detail := e.obj.focus, e.obj.detail
@@ -219,7 +220,7 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 		e.askLeave(leaveStep{open: true, source: strings.TrimSpace(value), workspace: true})
 		return nil
 	}
-	if name, ok := strings.CutPrefix(key, ModDetailKey); ok && e.modWindow && slices.Contains(modListPages, e.modPage) {
+	if name, ok := strings.CutPrefix(key, ModDetailKey); ok && e.windowRules().action != nil && e.pageRules().emptyWord != "" {
 		e.obj.detail = name
 		return nil
 	}
@@ -231,7 +232,7 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 			return e.OpenDialogue(name)
 		}
 	}
-	if i := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key && f.Action && f.Dialogue.Name != "" }); i >= 0 && e.modWindow {
+	if i := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key && f.Action && f.Dialogue.Name != "" }); i >= 0 && e.windowRules().action != nil {
 		return e.openModDialogue(e.obj.fields[i].Dialogue)
 	}
 	focus, detail := e.obj.focus, e.obj.detail
@@ -333,7 +334,7 @@ func modGroups(fields []InspectionField) []string {
 // it in the list and focuses its first field to type in. before is the
 // page's things before the action.
 func (e *MapEditor) chooseNewThing(before []string) {
-	if !slices.Contains(modListPages, e.modPage) {
+	if e.pageRules().emptyWord == "" {
 		return
 	}
 	after := modGroups(e.obj.fields)
@@ -451,7 +452,7 @@ const modChoose = ".pick"
 // Choose that asks the system folder window, and the host has that window.
 // A host without one types the field.
 func (e *MapEditor) modChosenOnly(i int) bool {
-	if !e.modWindow || !e.hasPathDialog() || i < 0 || i >= len(e.obj.fields) {
+	if e.windowRules().action == nil || !e.hasPathDialog() || i < 0 || i >= len(e.obj.fields) {
 		return false
 	}
 	key := e.obj.fields[i].Key
@@ -519,7 +520,7 @@ func (e *MapEditor) modFocusField() (InspectionField, bool) {
 // press or Enter asks; nil for a typed path or a field that asks none.
 func (e *MapEditor) modPathShown() func(*MapEditor) pathQuestion {
 	o := &e.obj
-	if !e.modWindow || e.prompt.open() || o.focus < 0 || o.focus >= len(o.fields) || o.focus >= len(o.buf) {
+	if e.windowRules().action == nil || e.prompt.open() || o.focus < 0 || o.focus >= len(o.fields) || o.focus >= len(o.buf) {
 		return nil
 	}
 	if f := o.fields[o.focus]; !f.ReadOnly && o.buf[o.focus] == fieldInput(f) {
@@ -577,10 +578,10 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		}
 		return true, nil
 	}
-	if e.modPage == modPageGraph && e.graphKey(key) {
+	if e.pageRules().graph && e.graphKey(key) {
 		return true, nil
 	}
-	if e.modPage != modPageFields && modPageScope(e.modPage) == "" && !e.graphEditing() && (key == "tab" || key == "backtab") {
+	if !e.pageRules().missions && modPageScope(e.modPage) == "" && !e.graphEditing() && (key == "tab" || key == "backtab") {
 		n, step := e.modButtonCount(), 1
 		if key == "backtab" {
 			step = n - 1
@@ -734,7 +735,7 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 // entered keeps the focus, so nothing typed is lost or read as a map key.
 func (e *MapEditor) modYieldKeys() {
 	o := &e.obj
-	if !e.modWindow || e.prompt.open() || e.modConfirm != "" || o.doc != e.doc || o.record != modObjectRecord {
+	if e.windowRules().key == nil || e.prompt.open() || e.modConfirm != "" || o.doc != e.doc || o.record != modObjectRecord {
 		return
 	}
 	if o.focus >= 0 && o.focus < len(o.fields) && o.focus < len(o.buf) && o.buf[o.focus] != fieldInput(o.fields[o.focus]) {
@@ -746,7 +747,7 @@ func (e *MapEditor) modYieldKeys() {
 func (e *MapEditor) keyModBacktab(string) error { return nil }
 
 func (e *MapEditor) modNativeKeys(in editorNativeInput) (bool, error) {
-	if !e.modWindow || e.prompt.open() {
+	if e.windowRules().key == nil || e.prompt.open() {
 		return false, nil
 	}
 	if in.justPressed(ebiten.KeyTab) {
@@ -820,11 +821,12 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		e.presetSize(popObject, &s, size)
 	}
 	status := e.currentModStatus()
-	switch e.modPage {
-	case modPageGraph:
-		page, _ := e.modGraph()
-		e.modGraphRows(&s, &links, page)
-	default:
+	w := e.modWindowRules()
+	page := e.pageRules()
+	if page.graph {
+		graph, _ := e.modGraph()
+		e.modGraphRows(&s, &links, graph)
+	} else {
 		e.objectFieldRows(&s, &links)
 		for _, f := range o.fields {
 			if f.Grid {
@@ -847,7 +849,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		s.Columns = 2
 	}
 	for _, f := range o.fields {
-		if f.Key != "source" || e.modPage != modPageFields {
+		if f.Key != w.source || !page.missions {
 			continue
 		}
 		// Every mission of the mod is a row under the mod's maps; the
@@ -866,21 +868,21 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			o.rowActs[index] = []string{strconv.FormatInt(f.Choices[n].Value, 10)}
 		}
 	}
-	if e.modPage == modPageFields && status.Open {
+	if page.missions && status.Open {
 		e.modMapRows(&s, &links)
 	}
 	// A page whose rows all stand in the first column is one column wide,
 	// its label column as wide as its labels need (Fit).
-	if e.modPage != modPageGraph && !slices.ContainsFunc(s.Rows, func(r popupRow) bool { return r.Column > 0 }) {
+	if !page.graph && !slices.ContainsFunc(s.Rows, func(r popupRow) bool { return r.Column > 0 }) {
 		s.Columns, s.Fit = 1, true
 	}
-	if e.modPage != modPageGraph {
+	if !page.graph {
 		spaceRows(s.Rows)
 	} else {
 		spaceStackedButtons(s.Rows)
 	}
 	s.Buttons = nil
-	for _, b := range e.activeModButtons() {
+	for _, b := range w.buttons(e) {
 		s.Buttons = append(s.Buttons, e.word(b.word))
 	}
 	s.Disabled = nil
@@ -902,10 +904,10 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	// The title's (?) says what the page changes in the game, then its keys;
 	// the notes hold only what the modder must see now.
 	keys := e.plainWord("editor.mod.keys")
-	if e.modPage == modPageGraph {
+	if page.graph {
 		keys = e.plainWord("editor.graph.keys")
 	}
-	helpWord := modPageWords[e.modPage].helpWord
+	helpWord := page.helpWord
 	if !status.Open {
 		helpWord = "editor.mod.start.help"
 	}
@@ -926,7 +928,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		// A refusal the page's mission line already says is not said twice.
 		shown := ""
 		for _, f := range o.fields {
-			if f.Key == ModChainKey {
+			if f.Key == w.chain {
 				shown = f.TextValue
 			}
 		}
@@ -968,11 +970,11 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			entries++
 		}
 	}
-	e.modNotesMore = 0
-	if len(foot.Notes) > modNotesShown {
-		// The notes keep to modNotesShown lines: whole records, the last
-		// line says which; the wheel scrolls by records.
-		total, room := len(foot.Notes), modNotesShown-1
+	notes := w.notes
+	*notes.last = 0
+	if len(foot.Notes) > notes.lines {
+		// Reserve the last line for the range of visible records.
+		total, room := len(foot.Notes), notes.lines-1
 		var starts []int
 		for i, m := range foot.NoteMeta {
 			if !m.Cont {
@@ -981,13 +983,13 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		}
 		starts = append(starts, total)
 		last := len(starts) - 2
-		e.modNotesMore = last
-		for e.modNotesMore > 0 && total-starts[e.modNotesMore-1] <= room {
-			e.modNotesMore--
+		*notes.last = last
+		for *notes.last > 0 && total-starts[*notes.last-1] <= room {
+			*notes.last--
 		}
-		e.modNotesTop = max(0, min(e.modNotesTop, e.modNotesMore))
-		from, to := starts[e.modNotesTop], starts[e.modNotesTop+1]
-		shown := e.modNotesTop + 1
+		*notes.top = max(0, min(*notes.top, *notes.last))
+		from, to := starts[*notes.top], starts[*notes.top+1]
+		shown := *notes.top + 1
 		for shown <= last && starts[shown+1]-from <= room {
 			to = starts[shown+1]
 			shown++
@@ -1000,7 +1002,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		}
 		e.modStatusLinks = links
 		foot.Notes = append(slices.Clone(foot.Notes[from:to]),
-			fmt.Sprintf(e.word("editor.mod.notes.more"), e.modNotesTop+1, shown, entries))
+			fmt.Sprintf(e.word("editor.mod.notes.more"), *notes.top+1, shown, entries))
 		foot.NoteMeta = append(slices.Clone(foot.NoteMeta[from:to]), noteMeta{Kind: NoteInfo, Tag: e.noteTag(NoteInfo)})
 	}
 	if len(foot.Notes) > 0 {
@@ -1056,7 +1058,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	// Only the graph page keeps its rows still above a canvas that scrolls
 	// alone; every other page is one list of rows that the wheel and the
 	// bar move together, so a one-column page shows the rows it scrolled to.
-	if e.modPage == modPageGraph {
+	if page.graph {
 		s.ColumnTops = []int{e.objectTop}
 	}
 	// modPress hits this spec itself, so it stands where objectSpec does.
@@ -1167,29 +1169,6 @@ func (e *MapEditor) modMapRows(s *popupSpec, links *[]int) {
 	add(popupRow{Kind: popupText, Label: e.word("editor.mod.addmaps.label"), Buttons: []string{e.word("editor.mod.addmaps")}, Column: 0}, []string{"addmaps"}, []string{""}, nil)
 }
 
-// modListPages are W's pages of things laid as a list and a chosen thing
-// (modListRows); a page's things are its fields' groups. modListEmpty is
-// what each says while it holds none.
-var (
-	modListPages = []int{modPageTerrain, modPageCharacters, modPageItems, modPageTowns, modPageBodies, modPageCompanions, modPageScreens, modPageSettings, modPageSpeakers, modPageGlobals}
-	modListEmpty = []struct {
-		page int
-		word string
-	}{{page: modPageTerrain, word: "editor.terrain.empty"}, {page: modPageCharacters, word: "editor.characters.empty"}, {page: modPageItems, word: "editor.items.empty"}, {page: modPageTowns, word: "editor.towns.empty"},
-		{page: modPageBodies, word: "editor.bodies.empty"}, {page: modPageCompanions, word: "editor.companions.empty"}, {page: modPageScreens, word: "editor.screens.empty"},
-		{page: modPageSettings, word: "editor.settings.empty"}, {page: modPageSpeakers, word: "editor.speakers.empty"}, {page: modPageGlobals, word: "editor.globals.empty"}}
-)
-
-// modListEmptyWord is the word list page n says while it holds no thing.
-func modListEmptyWord(n int) string {
-	for _, p := range modListEmpty {
-		if p.page == n {
-			return p.word
-		}
-	}
-	return ""
-}
-
 // modListRows lays a page of things: left, the page's adders (its fields of
 // no group) and the list of its things, one row each, none where the
 // page's grid lists them; right, the chosen thing's name line with its
@@ -1197,9 +1176,9 @@ func modListEmptyWord(n int) string {
 func (e *MapEditor) modListRows(s *popupSpec, links *[]int, fieldRows func(int, string, bool) int) {
 	o := &e.obj
 	s.Columns = 2
-	if e.modPage == modPageTowns {
+	if width := e.pageRules().firstColumn; width > 0 {
 		// A few towns need a narrow list; the talks table takes the rest.
-		s.FirstColumn = 22
+		s.FirstColumn = width
 	}
 	column := func(at, c int) {
 		for k := at; k < len(s.Rows); k++ {
@@ -1237,7 +1216,7 @@ func (e *MapEditor) modListRows(s *popupSpec, links *[]int, fieldRows func(int, 
 	}
 	if len(groups) == 0 {
 		at := len(s.Rows)
-		if word := modListEmptyWord(e.modPage); word != "" {
+		if word := e.pageRules().emptyWord; word != "" {
 			for _, part := range e.modLines(e.editorHostText(e.plainWord(word)), s.Width/2-40) {
 				s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: part}), append(*links, 0)
 			}
@@ -1326,7 +1305,8 @@ func (e *MapEditor) mapsFolderQuestion() pathQuestion {
 }
 
 func (e *MapEditor) modPress(p image.Point) bool {
-	if !e.modWindow {
+	w := e.windowRules()
+	if w.runButton == nil {
 		return false
 	}
 	// The press hits the window as drawn, after the room has stood it.
@@ -1378,7 +1358,7 @@ func (e *MapEditor) modPress(p image.Point) bool {
 		return true
 	}
 	if part == popupCanvasBox || part == popupCanvasGround {
-		if e.modPage == modPageGraph {
+		if e.pageRules().graph {
 			e.graphPress(part, n, p)
 		}
 		if f, ok := e.modWorldMapField(); ok && part == popupCanvasBox {
@@ -1395,18 +1375,21 @@ func (e *MapEditor) modPress(p image.Point) bool {
 	}
 	if part == popupRowButton {
 		if row, k, ok := l.rowButtonAt(p); ok {
-			if i, found := e.obj.rowField[row]; found && k == 1 && strings.HasSuffix(e.obj.fields[i].Key, ".character") {
-				_ = e.modAction(strings.TrimSuffix(e.obj.fields[i].Key, "character")+"remove", "")
-				return true
-			}
-			if i, found := e.obj.rowField[row]; found && e.obj.fields[i].Key == "source" {
-				_ = e.modAction("remove", "")
-				return true
+			if i, found := e.obj.rowField[row]; found {
+				key := e.obj.fields[i].Key
+				if detail, ok := w.characterDetail(key); k == 1 && ok {
+					_ = w.action(e, detail+"remove", "")
+					return true
+				}
+				if key == w.source {
+					_ = w.action(e, "remove", "")
+					return true
+				}
 			}
 			if actions := e.obj.rowActs[row]; k < len(actions) {
 				// A row's button opens its mission, or runs the key its map
 				// action names.
-				key := "source"
+				key := w.source
 				if keys := e.obj.modKeys[row]; k < len(keys) && keys[k] != "" {
 					key = keys[k]
 				}
@@ -1428,7 +1411,7 @@ func (e *MapEditor) modPress(p image.Point) bool {
 			}
 		}
 	}
-	if k, ok := e.modListRow[n]; ok && part == popupRowLine && slices.Contains(modListPages, e.modPage) {
+	if k, ok := e.modListRow[n]; ok && part == popupRowLine && e.pageRules().emptyWord != "" {
 		e.modChosen[e.modPage], e.obj.detail = k, ""
 		return true
 	}

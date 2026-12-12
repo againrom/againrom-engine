@@ -152,7 +152,7 @@ func (e *MapEditor) mcpWindowState(state map[string]any) {
 		buttons = []windowControl{}
 	}
 	state["buttons"] = buttons
-	if !e.modWindow {
+	if e.windowRules().buttons == nil {
 		return
 	}
 	st := e.currentModStatus()

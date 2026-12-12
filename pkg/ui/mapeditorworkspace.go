@@ -101,7 +101,9 @@ func (e *MapEditor) modEdits() any {
 
 // modOverCatalog reports the mod window open over the map list, the state
 // of W with no map open.
-func (e *MapEditor) modOverCatalog() bool { return e.modWindow && e.catalog && e.doc == nil }
+func (e *MapEditor) modOverCatalog() bool {
+	return e.windowRules().rows != nil && e.catalog && e.doc == nil
+}
 
 // modStatus is the status of the mod W works in; a host that does not
 // implement ModStatusProvider is treated as an open mod.
@@ -132,25 +134,40 @@ const (
 	modPageWorldMap   // the missions' points and passages on the world map
 )
 
+type modPageRule struct {
+	name, tabWord, helpWord, emptyWord string
+	missions, graph, dialogues         bool
+	firstColumn                        int
+}
+
+func pageRule(n int) modPageRule {
+	if n < 0 || n >= len(modPageWords) {
+		return modPageRule{}
+	}
+	return modPageWords[n]
+}
+
+func (e *MapEditor) pageRules() modPageRule { return pageRule(e.modPage) }
+
 // modPageWords is each page's name, which mod_page and state use, its tab
 // word and the help its title's (?) mark shows, what the page changes in the
 // game, in the order of the pages.
-var modPageWords = []struct{ name, tabWord, helpWord string }{
-	{name: "missions", tabWord: "editor.mod.missions", helpWord: "editor.mod.missions.help"},
-	{name: "graph", tabWord: "editor.graph.tab", helpWord: "editor.graph.help"},
-	{name: "terrain", tabWord: "editor.mod.terrain", helpWord: "editor.terrain.help"},
-	{name: "items", tabWord: "editor.mod.items", helpWord: "editor.items.help"},
+var modPageWords = []modPageRule{
+	{name: "missions", tabWord: "editor.mod.missions", helpWord: "editor.mod.missions.help", missions: true},
+	{name: "graph", tabWord: "editor.graph.tab", helpWord: "editor.graph.help", graph: true},
+	{name: "terrain", tabWord: "editor.mod.terrain", helpWord: "editor.terrain.help", emptyWord: "editor.terrain.empty"},
+	{name: "items", tabWord: "editor.mod.items", helpWord: "editor.items.help", emptyWord: "editor.items.empty"},
 	{name: "files", tabWord: "editor.mod.files", helpWord: "editor.files.help"},
-	{name: "characters", tabWord: "editor.mod.characters", helpWord: "editor.characters.help"},
+	{name: "characters", tabWord: "editor.mod.characters", helpWord: "editor.characters.help", emptyWord: "editor.characters.empty"},
 	{name: "spells", tabWord: "editor.mod.spells", helpWord: "editor.spells.help"},
-	{name: "dialogues", tabWord: "editor.mod.dialogues", helpWord: "editor.dialogues.help"},
-	{name: "towns", tabWord: "editor.mod.towns", helpWord: "editor.towns.help"},
-	{name: "bodies", tabWord: "editor.mod.bodies", helpWord: "editor.bodies.help"},
-	{name: "companions", tabWord: "editor.mod.companions", helpWord: "editor.companions.help"},
-	{name: "screens", tabWord: "editor.mod.screens", helpWord: "editor.screens.help"},
-	{name: "settings", tabWord: "editor.mod.settings", helpWord: "editor.settings.help"},
-	{name: "speakers", tabWord: "editor.mod.speakers", helpWord: "editor.speakers.help"},
-	{name: "globals", tabWord: "editor.mod.globals", helpWord: "editor.globals.help"},
+	{name: "dialogues", tabWord: "editor.mod.dialogues", helpWord: "editor.dialogues.help", dialogues: true},
+	{name: "towns", tabWord: "editor.mod.towns", helpWord: "editor.towns.help", emptyWord: "editor.towns.empty", firstColumn: 22},
+	{name: "bodies", tabWord: "editor.mod.bodies", helpWord: "editor.bodies.help", emptyWord: "editor.bodies.empty"},
+	{name: "companions", tabWord: "editor.mod.companions", helpWord: "editor.companions.help", emptyWord: "editor.companions.empty"},
+	{name: "screens", tabWord: "editor.mod.screens", helpWord: "editor.screens.help", emptyWord: "editor.screens.empty"},
+	{name: "settings", tabWord: "editor.mod.settings", helpWord: "editor.settings.help", emptyWord: "editor.settings.empty"},
+	{name: "speakers", tabWord: "editor.mod.speakers", helpWord: "editor.speakers.help", emptyWord: "editor.speakers.empty"},
+	{name: "globals", tabWord: "editor.mod.globals", helpWord: "editor.globals.help", emptyWord: "editor.globals.empty"},
 	{name: "worldmap", tabWord: "editor.worldmap.tab", helpWord: "editor.worldmap.help"},
 }
 
@@ -289,8 +306,8 @@ func (e *MapEditor) turnModPage(n int) bool {
 func (e *MapEditor) showModPage(n int) {
 	// The graph page and the pages of modScopePages hold fields of their
 	// own scope.
-	reload := e.modPage == modPageGraph || n == modPageGraph || modPageScope(e.modPage) != "" || modPageScope(n) != ""
-	if n != modPageGraph {
+	reload := e.pageRules().graph || pageRule(n).graph || modPageScope(e.modPage) != "" || modPageScope(n) != ""
+	if !pageRule(n).graph {
 		e.graphLink = false
 	}
 	e.modPage, e.objectTop, e.modGridTop, e.graphAt = n, 0, 0, image.Point{}
@@ -300,7 +317,7 @@ func (e *MapEditor) showModPage(n int) {
 		e.dropObject()
 		e.loadObject()
 	}
-	if n != modPageFields && modPageScope(n) == "" {
+	if !pageRule(n).missions && modPageScope(n) == "" {
 		e.obj.focus = len(e.obj.fields)
 	}
 }
@@ -313,7 +330,7 @@ func (e *MapEditor) openModPage() {
 }
 
 func (e *MapEditor) workspace() (InspectionWorkspace, bool) {
-	if e.modWindow {
+	if e.windowRules().scope != nil {
 		host, ok := Seam[InspectionWorkspace](e.modEdits())
 		return host, ok
 	}
@@ -413,7 +430,7 @@ func (e *MapEditor) keyNewline(string) error {
 }
 
 func (e *MapEditor) keyClear(string) error {
-	if e.prompt.open() || (e.messagePage != 0 || e.modWindow) && e.objectTyping() {
+	if e.prompt.open() || (e.messagePage != 0 || e.windowRules().commitField != nil) && e.objectTyping() {
 		if m, _ := e.inputModel(); m != nil {
 			m.SelectAll()
 			m.Replace("")

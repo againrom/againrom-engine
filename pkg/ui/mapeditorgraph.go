@@ -242,7 +242,7 @@ func (e *MapEditor) graphLegendRows(page CampaignGraphPage) []popupRow {
 // graphEditing reports the graph page open on a mod it can edit: a click
 // on a box selects it and shows its fields.
 func (e *MapEditor) graphEditing() bool {
-	if !e.modWindow || e.modPage != modPageGraph {
+	if e.windowRules().scope == nil || !e.pageRules().graph {
 		return false
 	}
 	page, _ := e.modGraph()
@@ -1091,7 +1091,7 @@ func (e *MapEditor) graphPan(d image.Point) {
 
 // graphShown reports W open on its graph page.
 func (e *MapEditor) graphShown() bool {
-	return e.modWindow && e.modPage == modPageGraph && !e.prompt.open()
+	return e.windowRules().scope != nil && e.pageRules().graph && !e.prompt.open()
 }
 
 // graphKey moves the graph by a key: the arrows a row or two columns' gap,
@@ -1233,7 +1233,7 @@ const (
 )
 
 func (e *MapEditor) modFieldScope() string {
-	if e.modPage == modPageGraph {
+	if e.pageRules().graph {
 		if e.graphPicked {
 			return graphPickScope
 		}

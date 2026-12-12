@@ -223,9 +223,10 @@ func (e *MapEditor) objectAreas() []scrollArea {
 	if ok && l.hosted {
 		out = append(out, listArea(l.List, s.List, nil, &e.objectWheel))
 	}
-	if ok && e.modWindow && e.modNotesMore > 0 && len(l.Notes) > 0 {
+	w := e.windowRules()
+	if notes := w.notes; ok && notes.lines > 0 && *notes.last > 0 && len(l.Notes) > 0 {
 		out = append(out, scrollArea{Wheel: &e.objectWheel, Over: l.Notes, Step: func(rows int) {
-			e.modNotesTop = max(0, min(e.modNotesTop+rows, e.modNotesMore))
+			*notes.top = max(0, min(*notes.top+rows, *notes.last))
 		}})
 	}
 	if e.graphShown() || ok && s.Canvas != nil {
@@ -249,9 +250,9 @@ func (e *MapEditor) objectAreas() []scrollArea {
 		}
 		out = append(out, a)
 	}
-	if e.modWindow {
-		if ms, _, ok := e.modSpec(); ok && ms.Grid != nil {
-			if a, ok := e.gridArea(layoutPopup(ms, e.font, e.bodyFont()), ms.Grid, &e.modGridTop, &e.objectWheel); ok {
+	if w.gridTop != nil {
+		if ms, _, ok := w.rows(e); ok && ms.Grid != nil {
+			if a, ok := e.gridArea(layoutPopup(ms, e.font, e.bodyFont()), ms.Grid, w.gridTop, &e.objectWheel); ok {
 				out = append(out, a)
 			}
 		}

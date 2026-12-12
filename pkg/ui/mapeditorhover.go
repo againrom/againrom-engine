@@ -65,8 +65,8 @@ func (e *MapEditor) gridCellAt(p image.Point) (popupGridCell, image.Rectangle, b
 	case popList:
 		s, ok = e.listSpec()
 	case popObject:
-		if e.modWindow {
-			s, _, ok = e.modSpec()
+		if rows := e.windowRules().rows; rows != nil {
+			s, _, ok = rows(e)
 		}
 	case popPrompt:
 		s, ok = e.promptSpec()

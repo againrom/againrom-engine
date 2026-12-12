@@ -1460,8 +1460,8 @@ func (e *MapEditor) recordTitle(r InspectionRecord) string {
 
 func (e *MapEditor) objectSpecRows() (popupSpec, []int, bool) {
 	e.obj.viewOffer = false
-	if e.modWindow && !e.prompt.open() && (!e.catalog || e.modOverCatalog()) {
-		return e.modSpec()
+	if rows := e.windowRules().rows; rows != nil && !e.prompt.open() && (!e.catalog || e.modOverCatalog()) {
+		return rows(e)
 	}
 	if e.messagePage != 0 && (!e.objectBlocked() || !e.catalog && !e.objectHidden && e.speakerPicking()) {
 		return e.messageSpec()
@@ -1895,7 +1895,7 @@ func (e *MapEditor) drawListWindow(pic *image.RGBA, s popupSpec) {
 // drawObjectFigure draws a person's figure in the unit window's place for
 // it; any other record's picture is the window's picture row.
 func (e *MapEditor) drawObjectFigure(pic *image.RGBA, s popupSpec) {
-	if e.modWindow || e.selected < 0 || e.selected >= len(e.doc.Records) {
+	if e.windowRules().scope != nil || e.selected < 0 || e.selected >= len(e.doc.Records) {
 		return // group popup, mod window
 	}
 	r := e.doc.Records[e.selected]
