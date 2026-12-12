@@ -23,6 +23,12 @@ var townBoxShape = Dialog{ShapeSize: image.Pt(432, 208), TextTop: 40, TextWidth:
 
 var townBoxPanel = image.Rect(0, 0, frame.W, frame.H)
 
+// townBox is the open box's window and the text it was built for.
+type townBox struct {
+	run  *dialogRun
+	text string
+}
+
 // townBoxRun is the open box's window, built again when the town's text
 // changes; nil when the town shows no box.
 func (f *flow) townBoxRun() *dialogRun {
@@ -32,18 +38,18 @@ func (f *flow) townBoxRun() *dialogRun {
 		body = s.TownBox()
 	}
 	if body == "" {
-		f.townBox, f.townBoxText = nil, ""
+		f.townBox = townBox{}
 		return nil
 	}
-	if f.townBox == nil || f.townBoxText != body {
+	if f.townBox.run == nil || f.townBox.text != body {
 		d := townBoxShape
 		for _, line := range strings.Split(body, "\n") {
 			d.Runs = append(d.Runs, noticeRow{{Text: strings.TrimRight(line, "\r")}})
 		}
 		d.Answers = []string{f.connectionWords().OK}
-		f.townBox, f.townBoxText = &dialogRun{Dialog: d}, body
+		f.townBox = townBox{run: &dialogRun{Dialog: d}, text: body}
 	}
-	return f.townBox
+	return f.townBox.run
 }
 
 // closeTownBox closes the open box and reports whether one was open.
@@ -52,7 +58,7 @@ func (f *flow) closeTownBox() bool {
 		return false
 	}
 	f.town.(TownBoxScreen).CloseTownBox()
-	f.townBox, f.townBoxText = nil, ""
+	f.townBox = townBox{}
 	return true
 }
 
