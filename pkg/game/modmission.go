@@ -273,8 +273,8 @@ func (g *guestMission) clone() *guestMission {
 // lines naming the same mod, file and line. It runs once, after SetMods and
 // the other mod tables and before any game is opened.
 func (f *FrontEnd) SetModMissions(d mod.MissionData) (warnings []string, err error) {
-	_, warnings, err = f.setModMissions(d, nil)
-	return warnings, err
+	_, notes, err := f.setModMissions(d, nil)
+	return notes.Lines(), err
 }
 
 // setModMissions is SetModMissions answering the missions a later mod
@@ -282,14 +282,14 @@ func (f *FrontEnd) SetModMissions(d mod.MissionData) (warnings []string, err err
 // campaignMap, a file without a counterpart coming back as a warning; then
 // the records merge through mod.MergeMissions. handed are the mission
 // numbers the mods' town rows hand out, which reach an added mission.
-func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod.Override, []string, error) {
+func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod.Override, mod.Warnings, error) {
 	if declared.Empty() {
 		return nil, nil, nil
 	}
 	if f == nil || f.Table == nil || f.Archives == nil || f.Archives.Containers == nil {
 		return nil, nil, errors.New("the front end has no definition table or archives to carry the mods' missions")
 	}
-	declared, unmatched, err := declared.Listed(f.campaignMap)
+	declared, unmatched, err := declared.ListedWarnings(f.campaignMap, nil)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -311,7 +311,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 		return nil, nil, err
 	}
 	src := f.Archives.Containers
-	var met []string
+	var met mod.Warnings
 	for _, m := range d.Missions {
 		bad := func(format string, args ...any) error {
 			return itemFileError(m.Mod, m.File, m.Line, format, args...)
@@ -319,9 +319,9 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 		if err := checkAdjust(f.Table, m); err != nil {
 			return nil, nil, itemFileError(m.Mod, m.File, m.AdjustLine, "%v", err)
 		}
-		if line, err := f.checkCompanion(c, d, m); err != nil {
+		if line, err := f.companionWarning(c, d, m); err != nil {
 			return nil, nil, bad("%v", err)
-		} else if line != "" {
+		} else if line != nil {
 			met = append(met, line)
 		}
 		address, _ := MissionMap(m.Number)
@@ -333,7 +333,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 				return nil, nil, bad("%v", err)
 			}
 			if err := f.checkGuestParty(m, m.Number); err != nil {
-				return nil, nil, bad("%v", err)
+				return nil, nil, mod.WithWords(bad("%v", err), err)
 			}
 			continue
 		}
@@ -342,10 +342,10 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) ([]mod
 		}
 		town, _ := c.NextMission(d.Chain(m)[0].After)
 		if err := f.checkGuestParty(m, town.Mission); err != nil {
-			return nil, nil, itemFileError(m.Mod, m.File, m.PartyLine, "%v", err)
+			return nil, nil, mod.WithWords(itemFileError(m.Mod, m.File, m.PartyLine, "%v", err), err)
 		}
 	}
-	warnings, err := f.checkModMaps(d)
+	warnings, err := f.modMapWarnings(d)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -461,18 +461,27 @@ func landingTown(c Campaign, d mod.MissionData, m mod.Mission) int {
 // campaign, and a warning line when the campaign meets him nowhere after it,
 // so his record joins nowhere while the mission still plays.
 func (f *FrontEnd) checkCompanion(c Campaign, d mod.MissionData, m mod.Mission) (string, error) {
+	warning, err := f.companionWarning(c, d, m)
+	if warning != nil {
+		return warning.Error(), err
+	}
+	return "", err
+}
+
+func (f *FrontEnd) companionWarning(c Campaign, d mod.MissionData, m mod.Mission) (*mod.WordRefusal, error) {
 	npc := m.Companion()
 	if npc == 0 {
-		return "", nil
+		return nil, nil
 	}
 	met := newTownInstall(f.Table, data.BodyList{}, c, nil).joins(mapHandovers(c, f.Archives.Containers, f.Table)...)
 	if m.Guest != 0 && !met.holds(npc) {
-		return "", fmt.Errorf("companion %d is no companion of this install's campaign: no town grants him and no map hands him over", npc)
+		return nil, fmt.Errorf("companion %d is no companion of this install's campaign: no town grants him and no map hands him over", npc)
 	}
 	if _, ok := met.meeting(npc, landingTown(c, d, m)); !ok {
-		return itemFileError(m.Mod, m.File, m.Line, "companion %d of mission %d is met nowhere after it; his record joins nowhere", npc, m.Number).Error(), nil
+		log := itemFileError(m.Mod, m.File, m.Line, "companion %d of mission %d is met nowhere after it; his record joins nowhere", npc, m.Number)
+		return mod.Refuse("editor.mod.warn.companion", log, m.Number, npc), nil
 	}
-	return "", nil
+	return nil, nil
 }
 
 // checkGuestParty refuses a party member of guest mission m, whose chain ends
@@ -519,7 +528,7 @@ func (in townInstall) guestMember(g mod.GuestMember, town int, ref []mapload.Par
 	t := in.table
 	c, ok := catalogCharacter(t, g.Character)
 	if !ok {
-		return mapload.PartyMember{}, fmt.Errorf("character %q is not in the character catalog (npc<n> of npc.reg, or the key of a mod's [[character]])", g.Character)
+		return mapload.PartyMember{}, mod.Refuse("editor.mod.why.character", fmt.Errorf("character %q is not in the character catalog (npc<n> of npc.reg, or the key of a mod's [[character]])", g.Character), g.Character)
 	}
 	cells, worn, pack := rowGear(g.RowGear, t)
 	s, err := guestSpec(t, c, g, cells, town)
@@ -812,8 +821,13 @@ func (f *FrontEnd) modMapInspector() (*MapInspector, error) {
 // the mods declare, with the texts that mission ships. An error finding
 // refuses the mission; the lines of the warnings come back.
 func (f *FrontEnd) checkModMaps(d mod.MissionData) ([]string, error) {
+	warnings, err := f.modMapWarnings(d)
+	return warnings.Lines(), err
+}
+
+func (f *FrontEnd) modMapWarnings(d mod.MissionData) (mod.Warnings, error) {
 	var x *MapInspector
-	var warnings []string
+	var warnings mod.Warnings
 	for _, m := range d.Missions {
 		if m.Campaign() && m.Map == "" {
 			continue
@@ -835,7 +849,13 @@ func (f *FrontEnd) checkModMaps(d mod.MissionData) ([]string, error) {
 				refusals = append(refusals, finding.Line())
 				continue
 			}
-			warnings = append(warnings, itemFileError(m.Mod, m.File, m.Line, "map %s: %s", m.Map, finding.Line()).Error())
+			warning := itemFileError(m.Mod, m.File, m.Line, "map %s: %s", m.Map, finding.Line())
+			if m.Map != "" && !strings.ContainsAny(m.Map, " \t\r\n\f") &&
+				(finding.Kind == "" || finding.Index >= 0) &&
+				(!finding.HasCell || finding.Cell.X >= 0 && finding.Cell.Y >= 0) {
+				warning = mod.Refuse("editor.mod.warn.mapplain", warning, m.Map, finding.Text)
+			}
+			warnings = append(warnings, warning)
 		}
 		if len(refusals) > 0 {
 			return nil, itemFileError(m.Mod, m.File, m.Line, "map %s: %s", m.Map, strings.Join(refusals, "; "))

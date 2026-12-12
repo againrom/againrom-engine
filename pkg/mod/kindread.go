@@ -17,21 +17,9 @@ func readItems(r DataReader, d *Data, rel string, src []byte) error {
 	if err != nil {
 		return err
 	}
-	items, err := ParseItems(r.Mod, rel, src, look, r.Lang)
+	items, err := parseItems(r.Mod, r.Dir, rel, src, look, r.Lang)
 	if err != nil {
 		return err
-	}
-	for i := range items.Rows {
-		items.Rows[i].Dir = r.Dir
-	}
-	for i := range items.Materials {
-		items.Materials[i].Dir = r.Dir
-	}
-	for i := range items.Weapons {
-		items.Weapons[i].Dir = r.Dir
-	}
-	for i := range items.Treasures {
-		items.Treasures[i].Dir = r.Dir
 	}
 	if !slices.Contains(d.Items.Mods, r.Mod) {
 		d.Items.Mods = append(d.Items.Mods, r.Mod)
@@ -103,7 +91,7 @@ func ReadSpeakers(id, dir, rel string, src []byte, pending func(rel string) ([]b
 		}
 		data, _, err := SpeakerPicture.ReadIn(dir, s.Picture)
 		if err != nil {
-			return SpeakerData{}, &ItemFileError{File: rel, Line: s.fieldLine("picture"), Msg: fmt.Sprintf("picture %q: %v", s.Picture, err)}
+			return SpeakerData{}, WithWords(&ItemFileError{File: rel, Line: s.fieldLine("picture"), Msg: fmt.Sprintf("picture %q: %v", s.Picture, err)}, err)
 		}
 		s.PictureBytes = data
 	}
@@ -182,7 +170,7 @@ func readTowns(r DataReader, d *Data, rel string, src []byte) error {
 		}
 		data, path, err := TownDescription.ReadIn(r.Dir, t.Entry.Description)
 		if err != nil {
-			return &ItemFileError{File: rel, Line: t.LineOf("description"), Msg: fmt.Sprintf("description %q: %v", t.Entry.Description, err)}
+			return WithWords(&ItemFileError{File: rel, Line: t.LineOf("description"), Msg: fmt.Sprintf("description %q: %v", t.Entry.Description, err)}, err)
 		}
 		t.Description = &TownDescriptionFile{Path: path, Data: data, Dir: r.Dir}
 		t.Entry.Description = ModDescriptionName(r.Mod, path)

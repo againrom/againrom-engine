@@ -129,10 +129,25 @@ func (d MissionData) Listed(held func(n int) error) (MissionData, []string, erro
 }
 
 func (d MissionData) ListedWithOffers(held func(int) error, offer func(Mission, string)) (MissionData, []string, error) {
+	listed, warnings, err := d.ListedWarnings(held, offer)
+	return listed, warnings.Lines(), err
+}
+
+type Warnings []error
+
+func (w Warnings) Lines() []string {
+	var lines []string
+	for _, warning := range w {
+		lines = append(lines, warning.Error())
+	}
+	return lines
+}
+
+func (d MissionData) ListedWarnings(held func(int) error, offer func(Mission, string)) (MissionData, Warnings, error) {
 	if len(d.maps) == 0 {
 		return d, nil, nil
 	}
-	var warnings []string
+	var warnings Warnings
 	var kept []missionMap
 	named := map[string]map[string]bool{}
 	for _, m := range d.maps {
@@ -144,10 +159,10 @@ func (d MissionData) ListedWithOffers(held func(int) error, offer func(Mission, 
 		}
 		if held != nil {
 			if err := held(m.Number); err != nil {
-				line := fmt.Sprintf("mod %q: %s: %v; the file replaces nothing", m.Mod, m.File, err)
-				warnings = append(warnings, line)
+				line := fmt.Errorf("mod %q: %s: %v; the file replaces nothing", m.Mod, m.File, err)
+				warnings = append(warnings, Refuse("editor.mod.warn.nothing", line, m.File))
 				if offer != nil {
-					offer(m.Mission, line)
+					offer(m.Mission, line.Error())
 				}
 				continue
 			}

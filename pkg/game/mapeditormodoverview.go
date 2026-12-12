@@ -25,16 +25,16 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 		st.Issues = append(st.Issues, refusal)
 	}
 	if m.refusal != "" {
-		st.Issues = append(st.Issues, x.word("editor.mod.overview.refused")+" "+x.modRefusalWords(m.refusal))
+		st.Issues = append(st.Issues, x.word("editor.mod.overview.refused")+" "+x.modRefusal(m.refusal, m.refusalCause))
 	}
 	graphWarnings := map[string]bool{}
-	if len(m.report.Warnings) != 0 && s.campaignLocked() == nil {
+	if len(m.report.warnings) != 0 && s.campaignLocked() == nil {
 		_, _, _ = m.description().WithMissions(nil).ListedWithOffers(x.missionAnswer(), func(_ mod.Mission, line string) {
 			graphWarnings[line] = true
 		})
 	}
 	for _, w := range s.checkWarnings() {
-		if graphWarnings[w] {
+		if graphWarnings[w.Error()] {
 			continue
 		}
 		st.Warnings = append(st.Warnings, s.modWarningLine(w))
@@ -46,24 +46,24 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 // holds: the open run's while the rows are as their file has them, else the
 // run of the fork the rows build, kept until the rows change again. A draft
 // the check cannot build keeps the open run's.
-func (s *mapInspectionEdits) checkWarnings() []string {
+func (s *mapInspectionEdits) checkWarnings() mod.Warnings {
 	m := s.inspector.mod
 	if s.workspace == nil || s.workspace.Project == nil || m.loaded == nil {
-		return m.report.Warnings
+		return m.report.warnings
 	}
 	d := s.workspace.Project
 	rows, err := writeHeld(mod.MissionsFile, d.Source, d.data())
 	if err != nil || bytes.Equal(rows, d.Source) {
-		return m.report.Warnings
+		return m.report.warnings
 	}
 	towns, _, _ := d.townsDraft()
 	key := string(rows) + "\n" + string(towns)
 	if m.warned.key == key {
 		return m.warned.lines
 	}
-	lines := m.report.Warnings
+	lines := m.report.warnings
 	if _, report, err := s.missionFork(s.workspace); err == nil {
-		lines = report.Warnings
+		lines = report.warnings
 	}
 	m.warned = modWarned{key: key, lines: lines}
 	return lines

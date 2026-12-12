@@ -34,7 +34,7 @@ func (f *FrontEnd) SetModBodies(bodies mod.BodyData) error {
 // errModFrontEnd is the one refusal of a mod set on a front end without the
 // definition table, weapon table, archives or unit bundle the mods are applied
 // to and checked against; the editor words it through its window words.
-var errModFrontEnd = errors.New("the front end has no definition table, weapon table, archives or unit bundle to carry the mods")
+var errModFrontEnd = mod.Refuse("editor.mod.err.bodyinstall", errors.New("the front end has no definition table, weapon table, archives or unit bundle to carry the mods"))
 
 // setModBodies is SetModBodies answering the fields a later mod set over an
 // earlier one.
@@ -276,7 +276,7 @@ func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir 
 	}
 	raw, _, err := mod.BodySheetPicture.ReadIn(b.Dir, path)
 	if err != nil {
-		return nil, bad("%v", err)
+		return nil, mod.WithWords(bad("%v", err), err)
 	}
 	img, err := decodeBodySheet(raw)
 	if err != nil {

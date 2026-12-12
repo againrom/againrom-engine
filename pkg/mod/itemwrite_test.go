@@ -38,6 +38,15 @@ func TestItemsWriterKeepsTheBytesOutsideTheFieldsItChanges(t *testing.T) {
 	if err != nil || string(same) != src {
 		t.Fatalf("an unchanged set rewrote the file (%v):\n%s", err, same)
 	}
+	all := src + goodMaterialsAndWeapons
+	mixed, err := ParseItems("m", ItemsFile, []byte(all), text, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err = kind.Write(ItemsFile, []byte(all), Data{Items: mixed})
+	if err != nil || string(same) != all {
+		t.Fatalf("mixed rows changed (%v):\n%s", err, same)
+	}
 	price, off := int32(55), true
 	d.Rows[0].Price = price
 	d.Changes[0].Off = &off

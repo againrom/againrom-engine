@@ -58,7 +58,7 @@ func modTerrain(d mod.TerrainData, served map[string]modFileEntry, src terrain.E
 			path := terrain.GroupStripPath(row.Group, b)
 			at := mod.Source{Mod: row.Mod, File: row.File, Line: row.Line}
 			if _, ok := served[mod.FoldAddress(path)]; !ok {
-				return mod.TerrainData{}, at.Errorf("terrain group %d has no strip for column %d; a group carries four strips, files/%s/%s and the next three", row.Group, b, mod.CommonFiles, terrain.GroupStripPath(row.Group, 0))
+				return mod.TerrainData{}, mod.Refuse("editor.mod.why.strip", at.Errorf("terrain group %d has no strip for column %d; a group carries four strips, files/%s/%s and the next three", row.Group, b, mod.CommonFiles, terrain.GroupStripPath(row.Group, 0)), fmt.Sprint(row.Group), fmt.Sprint(b))
 			}
 			data, err := src.ReadFile(path)
 			if err != nil {
