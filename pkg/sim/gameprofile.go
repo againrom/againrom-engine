@@ -62,7 +62,7 @@ type gameProfile struct {
 	// structureOwners: the byte form keeps structure owners; only the second
 	// game's check 20 reads them.
 	structureOwners bool
-	// scriptCount: unit and member presence checks 1, 5 and 8
+	// scriptCount: unit and member presence checks 1, 5, 8 and 18
 	// (scriptCountRules, R2-ENGINE-1696).
 	scriptCount scriptCountRule
 	// outcomeReport: how the outcome reads the lose and win counters
@@ -260,6 +260,8 @@ type gameProfile struct {
 	// cellEntryStopsAtHeld: a wide entry stops after the first held cell
 	// (R2-ENGINE-3013).
 	cellEntryStopsAtHeld bool
+	// A flier takes the centre move without the entry word (R2-ENGINE-3834).
+	cellMoveAir bool
 	// cellMoveStand: the order reset a cell move applies at the new cell;
 	// zero leaves the unit's order (MOVE-129, AI-535).
 	cellMoveStand scriptedOrderReset
@@ -422,6 +424,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cellTail:                   cellTailTargeted,
 				cellEvent:                  cellEventRelocating,
 				cellEntryStopsAtHeld:       true,
+				cellMoveAir:                true,
 				bookListsScrolls:           true,
 				scrollPointer:              true,
 				scrollReplacesUnstarted:    true,

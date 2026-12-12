@@ -89,25 +89,51 @@ func TestMissionLossReasonPerEvent(t *testing.T) {
 			if body, kind, shown := v.NoticeState(); !shown || kind != ui.NoticeFailure || body != want {
 				t.Fatalf("the notice shows %q/%v/%v, want %q", body, kind, shown, want)
 			}
+			if len(tc.checks) != 0 {
+				missionSteps(mw, 1)
+				if _, lost := mw.world.ScriptCounters(); lost != 2 || mw.mission.lossReason != 1 || outcomeText(mw, want) != want {
+					t.Fatalf("second count %d changed the first reason to %d", lost, mw.mission.lossReason)
+				}
+			}
 		})
 	}
 }
 
-// The first loss takes the notice: a fall after the script's loss keeps
-// the script's reason.
+// The first loss takes the notice, including a fall before the script reports.
 func TestMissionLossReasonKeepsTheFirstLoss(t *testing.T) {
-	mw, v := lossReasonMission(t, nil, nil,
-		[]sim.ScriptInstant{{Op: sim.ScriptInstantLose, Args: [10]int32{5}}},
-		[]sim.ScriptTrigger{missionTrigger(3, 1, true, 0)})
-	missionSteps(mw, 1)
-	if err := mw.world.HeadlessKill(1); err != nil {
-		t.Fatal(err)
-	}
-	missionSteps(mw, 2)
-	if mw.mission.lossReason != 5 {
-		t.Fatalf("reason %d after the hero's later fall, want the script's 5", mw.mission.lossReason)
-	}
-	if body, _, shown := v.NoticeState(); !shown || body != "The caravan is lost.\r\n" {
-		t.Fatalf("the notice shows %q/%v, want the script's failure5", body, shown)
+	for _, tc := range []struct {
+		name   string
+		ticks  int
+		falls  []sim.EntityID
+		reason int32
+		body   string
+	}{
+		{"death before report", 14, []sim.EntityID{2}, 3, "Iglez is dead.\r\n"},
+		{"death after report", 15, []sim.EntityID{1}, 5, "The caravan is lost.\r\n"},
+		{"two deaths before report", 14, []sim.EntityID{3, 1}, 4, "Dina is dead.\r\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mw, v := lossReasonMission(t, nil, nil,
+				[]sim.ScriptInstant{{Op: sim.ScriptInstantLose, Args: [10]int32{5}}},
+				[]sim.ScriptTrigger{missionTrigger(3, 1, true, 0)})
+			for range tc.ticks {
+				mw.tick()
+			}
+			if _, lost := mw.world.ScriptCounters(); lost != 5 || mw.mission.announced != (tc.ticks == 15) {
+				t.Fatalf("tick %d: stored=%d announced=%t, want 5 reported only at tick 15", tc.ticks, lost, mw.mission.announced)
+			}
+			for _, id := range tc.falls {
+				if err := mw.world.HeadlessKill(id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			missionSteps(mw, 2)
+			if mw.mission.lossReason != tc.reason {
+				t.Fatalf("reason %d, want the first loss %d", mw.mission.lossReason, tc.reason)
+			}
+			if body, _, shown := v.NoticeState(); !shown || body != tc.body {
+				t.Fatalf("the notice shows %q/%v, want %q", body, shown, tc.body)
+			}
+		})
 	}
 }

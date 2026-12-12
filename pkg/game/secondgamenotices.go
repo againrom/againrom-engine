@@ -15,17 +15,18 @@ const (
 )
 
 type missionMessagePolicy struct {
-	source    missionMessageSource
-	retain    bool
-	immediate bool
-	specials  int
+	source     missionMessageSource
+	retain     bool
+	immediate  bool
+	specials   int
+	deathOrder bool
 }
 
 // The campaign service supplies the delivery row. Latches reduce the ordered
 // report pipeline by discarding raises while a notice owns the screen.
 var missionMessagePolicies = [...]missionMessagePolicy{
 	{source: messageLatches, retain: false, immediate: false, specials: 0},
-	{source: messageReport, retain: true, immediate: true, specials: 1},
+	{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true},
 }
 
 type missionMessageEffect uint8
@@ -122,31 +123,14 @@ func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 	p := m.messagePolicy()
 	if stage == messageStep {
 		if !m.announced || m.outcome == sim.OutcomeWon {
-			// THE CHARACTERS ARE TESTED FIRST, AHEAD OF Outcome() ITSELF. The engine's
-			// own reporter tests a loss before a win (see Outcome() below), and this
-			// test placed after it would let a winning trigger latch on the very step
-			// a character died — so this is not a rule beside the engine's two, it
-			// is that same three-test order carried one test further up, ahead of both
-			// counters.
-			//
-			// A FALLEN CHARACTER WHO CAN STILL BE HEALED IS NOT LOST. The guarded
-			// set is the party, and a member's fall defers the loss while his body
-			// dwells or Heal can still raise it. A blow or the corpse walk to -10
-			// ends that window; a body at exactly 0 never decays (HERO-ZERO-070).
-			// The original loses on the primary's fall instead: DIV-219.
-			//
-			// ONE DEAD CHARACTER IS ENOUGH and the walk stops at it. His fall is
-			// the loss's cause, and missionLossReason turns it into the reason.
+			// A guarded death takes precedence over this step's script report.
+			// A character still dying or healable stays in play (DIV-219).
 			o := sim.OutcomeUndecided
 			var cause lossCause
 			if id, lost := mw.guardedCharacterLost(); lost {
 				o, cause = sim.OutcomeLost, lossCause{fallen: id, fell: true}
 			}
-			// THE OUTCOME COMES FROM Outcome() AND NEVER FROM THE COUNTERS, when the
-			// character test above left the question open. The counters only rise,
-			// nothing clears them inside a mission, and one repeating check drives the
-			// lose counter up without bound — so `> 0` is the wrong predicate and
-			// nothing above pkg/sim re-derives an outcome.
+			// Only the simulation decides when the counters report a result.
 			if o == sim.OutcomeUndecided {
 				o = mw.world.Outcome()
 			}

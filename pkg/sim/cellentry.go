@@ -146,8 +146,7 @@ var cellEventBodies = [...]cellEventBody{
 	},
 	// Entering the cell casts nothing; the step that ends centred on the
 	// unit's own cell passes the unit to the move with the target, tail
-	// bytes 4 and 5 (R2-ENGINE-1778, MOVE-129). Air units stay outside both,
-	// as on entry.
+	// bytes 4 and 5 (R2-ENGINE-1778, MOVE-129). Only entry stores a retry.
 	cellEventRelocating: {
 		entry: func(w *World, i int, b [cellTailLen]byte) bool {
 			if b[0] != w.cellMoveEvent() {
@@ -160,7 +159,7 @@ var cellEventBodies = [...]cellEventBody{
 		},
 		centred: func(w *World, i int) {
 			e := w.entities[i]
-			if e.Domain != DomainGround && e.Domain != DomainGhost {
+			if e.Domain == DomainAir && !w.game.cellMoveAir {
 				return
 			}
 			b, ok := w.cellTailOf(e.X, e.Y)

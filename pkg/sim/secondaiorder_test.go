@@ -74,46 +74,41 @@ func TestSecondGameGroupAcquisitionDetectsWideInvisibleByEdgeDistance(t *testing
 }
 
 func TestSecondGameRefusedCellMoveIsTriedAgainWhenIdle(t *testing.T) {
-	hero := engFighterOne(1, SelfSlot, 8, 10)
-	hero.Speed = 16
-	blocker := engFighterOne(2, SelfSlot, 30, 40)
-	w, err := NewRelatedWorld(1, engBounds, ModeCanonical, Terrain{}, []Entity{hero, blocker}, secondGameScript(t, nil, nil, nil), engRel(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	wakeGroups(w)
-	if err := w.DeclareCellTails([]CellTail{{X: 10, Y: 10, Bytes: [cellTailLen]byte{secondCellEvent, 0, 10, 10, 30, 40}}}); err != nil {
-		t.Fatal(err)
-	}
-	const word = 30 | 40<<8
-	cmds := []Command{MoveTo(1, CellPoint{X: 10, Y: 10})}
-	var held bool
-	for tick := 1; tick <= 300 && !held; tick++ {
-		Step(w, cmds)
-		cmds = nil
-		e, _ := w.Entity(1)
-		held = e.X == 10 && e.Y == 10 && e.Transit == 0 && !e.HasTarget && e.CellMoveWord == word
-	}
-	if !held {
-		e, _ := w.Entity(1)
-		t.Fatalf("the refused unit is at (%d,%d) with word %#x", e.X, e.Y, e.CellMoveWord)
-	}
-	back := worldRoundTripForTest(t, w)
-	if got, _ := back.Entity(1); got.CellMoveWord != word || w.Hash() != back.Hash() {
-		t.Fatalf("the byte form kept word %#x", got.CellMoveWord)
-	}
-	if !w.relocateActor(1, 40, 40, nil) {
-		t.Fatal("the blocker could not leave")
-	}
-	for tick := 1; tick <= 300; tick++ {
-		Step(w, nil)
-		if e, _ := w.Entity(1); e.X == 30 && e.Y == 40 {
-			if e.CellMoveWord != 0 {
-				t.Fatalf("word %#x outlived the move", e.CellMoveWord)
+	for _, tc := range cellMoveWalkCases {
+		t.Run(tc.name, func(t *testing.T) {
+			hero := engFighterOne(1, SelfSlot, 8, 10)
+			hero.Speed = 16
+			blocker := engFighterOne(2, SelfSlot, 30, 40)
+			hero.Domain, blocker.Domain = tc.domain, tc.domain
+			w := cellMoveWalkWorld(t, hero, blocker)
+			cmds := []Command{MoveTo(1, CellPoint{X: 10, Y: 10})}
+			for tick := 1; tick <= 300 && !w.cellMovePending(1); tick++ {
+				Step(w, cmds)
+				cmds = nil
 			}
-			return
-		}
+			if !w.cellMovePending(1) {
+				t.Fatal("no centre move attempted")
+			}
+			Step(w, nil)
+			if e, _ := w.Entity(1); e.X != 10 || e.Y != 10 || !arrived(e) || e.CellMoveWord != tc.word {
+				t.Fatalf("the refused unit is at (%d,%d) with word %#x", e.X, e.Y, e.CellMoveWord)
+			}
+			back := worldRoundTripForTest(t, w)
+			if got, _ := back.Entity(1); got.CellMoveWord != tc.word || w.Hash() != back.Hash() {
+				t.Fatalf("the byte form kept word %#x", got.CellMoveWord)
+			}
+			scriptTicks(back, 32, nil)
+			if !w.relocateActor(1, 40, 40, nil) || !back.relocateActor(1, 40, 40, nil) {
+				t.Fatal("the blocker could not leave")
+			}
+			scriptTicks(w, 32, nil)
+			scriptTicks(back, 32, nil)
+			if e, _ := w.Entity(1); e.X != tc.retryX || e.Y != tc.retryY || e.CellMoveWord != 0 {
+				t.Fatalf("exit cleared after one refusal: (%d,%d), word %#x", e.X, e.Y, e.CellMoveWord)
+			}
+			if e, _ := back.Entity(1); e.X != 10 || e.Y != 10 || e.CellMoveWord != 0 {
+				t.Fatalf("exit cleared after two refusals: (%d,%d), word %#x", e.X, e.Y, e.CellMoveWord)
+			}
+		})
 	}
-	e, _ := w.Entity(1)
-	t.Fatalf("the unit stayed at (%d,%d)", e.X, e.Y)
 }

@@ -41,6 +41,7 @@ modder or developer can notice gets no entry.
 - [BASE] the shop in a multiplayer map now lets the hero put items on and take them off, bought items included
 - [ROM2] the multiplayer Inn places a selected quest target portrait in the left oval as the original does
 - [BASE] the map QUESTS list now draws inside the same popup frame as the tips
+- [ROM2] a mission failure keeps the first reported reason, and flying units can use the teleport of mission 53
 
 ### For map makers and modders
 

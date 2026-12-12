@@ -1020,18 +1020,8 @@ func (o Outcome) defined() bool {
 	return o == OutcomeUndecided || o == OutcomeWon || o == OutcomeLost
 }
 
-// The two phases of the sixteen-sub-tick cycle this file runs on.
-//
-// A tick here is the original's SUB-TICK — the unit its own clock paces against
-// a millisecond period — and sixteen of them are one FULL tick. The script pass
-// runs on phase 6 of that cycle and the outcome report on phase 15, and both
-// numbers are the engine's own: the pass is dispatched from the arm its
-// scheduler selects with `sub % 16 == 6`, and the reporter from the arm selected
-// with `== 15`. So the whole authored script is evaluated once every sixteen
-// ticks and the outcome is read nine ticks later, in that same cycle.
-//
-// scriptCycle is spelled once and both phases are taken modulo it, so the two
-// cannot come to disagree about how long a full tick is.
+// The script reads phase 6 at entry. The loss report reads phase 15 after
+// the increment, eight steps later (R2-ENGINE-3832).
 const (
 	scriptCycle       = 16
 	scriptPassPhase   = 6
@@ -1287,7 +1277,7 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 			tr.silence(i, c, ScriptSilenceNoUnit)
 			return
 		}
-		if scriptVIPDead(e) {
+		if scriptCountRules[w.game.scriptCount].vipDead(e) {
 			w.lost++
 			tr.vipLoss(i, c.Unit)
 		}
@@ -2404,21 +2394,17 @@ func (w *World) cmdGroupEscort(in ScriptInstant, state uint8) {
 // and it is reachable from an authored 256, which the byte path folds to 0.
 const escortRangeDefault uint8 = 3
 
-// scriptReport applies the campaign reporter's exact-one counter tests.
-//
-// LOSE IS TESTED FIRST, so a mission that wins and loses inside one pass is
-// lost. And both tests are for EXACTLY ONE rather than for any nonzero count:
-// that is the reporter's own comparison, and it has a consequence worth stating
-// because a map can reach it — two losing arms firing in one pass take the
-// counter from 0 to 2, and no report is ever made.
-//
-// Loss is terminal. A won mission can subsequently fail, but a lost mission
-// cannot win without a separate reset (TRIG-END-009, MISSION-DEFEAT-045).
-func (w *World) scriptReport() {
-	if w.outcome == OutcomeLost {
-		return
+// A loss takes precedence and is terminal (TRIG-END-009, MISSION-DEFEAT-045).
+func (w *World) scriptReport(tr *ScriptTrace) {
+	row := outcomeReports[w.game.outcomeReport]
+	if row.loses(w.lost) {
+		w.outcome = OutcomeLost
+	} else if w.outcome != OutcomeLost && row.wins(w.won) {
+		w.outcome = OutcomeWon
 	}
-	outcomeReports[w.game.outcomeReport](w)
+	if tr != nil {
+		tr.Report, tr.Outcome = true, w.outcome
+	}
 }
 
 // outcomeRule is how the report reads the lose and win counters.
@@ -2431,22 +2417,16 @@ const (
 
 // outcomeReports: the first game reads each counter as exactly one; the
 // second reads the lose counter as positive and the win counter as nonzero.
-var outcomeReports = [...]func(*World){
-	outcomeAtOne: func(w *World) {
-		if w.lost == 1 {
-			w.outcome = OutcomeLost
-			return
-		}
-		if w.won == 1 {
-			w.outcome = OutcomeWon
-		}
+var outcomeReports = [...]struct {
+	loses, wins func(uint32) bool
+}{
+	outcomeAtOne: {
+		loses: func(n uint32) bool { return n == 1 },
+		wins:  func(n uint32) bool { return n == 1 },
 	},
-	outcomeAtNonzero: func(w *World) {
-		if int32(w.lost) > 0 {
-			w.outcome = OutcomeLost
-		} else if w.won != 0 {
-			w.outcome = OutcomeWon
-		}
+	outcomeAtNonzero: {
+		loses: func(n uint32) bool { return int32(n) > 0 },
+		wins:  func(n uint32) bool { return n != 0 },
 	},
 }
 
@@ -2510,7 +2490,7 @@ func scriptDead(e Entity) bool { return !e.Alive() && !e.Dying() }
 func scriptListed(e Entity) bool { return !terminalRegistryActor(&e) }
 
 // scriptCountRule selects the unit and member presence predicates of checks 1,
-// 5 and 8 (R2-ENGINE-1696).
+// 5, 8 and 18 (R2-ENGINE-1696, R2-ENGINE-3833).
 type scriptCountRule uint8
 
 const (
@@ -2521,16 +2501,19 @@ const (
 type scriptCountRow struct {
 	scriptAlive  func(e Entity) bool
 	countsMember func(e Entity) bool
+	vipDead      func(e Entity) bool
 }
 
 var scriptCountRules = [...]scriptCountRow{
 	scriptCountLiving: {
 		scriptAlive:  func(e Entity) bool { return !scriptDead(e) },
 		countsMember: func(e Entity) bool { return !e.Downed() },
+		vipDead:      scriptVIPDead,
 	},
 	scriptCountListed: {
 		scriptAlive:  scriptListed,
 		countsMember: scriptListed,
+		vipDead:      func(e Entity) bool { return e.ReachedTeardown() },
 	},
 }
 
@@ -2542,7 +2525,7 @@ func (w *World) scriptCountsMember(e Entity) bool {
 	return scriptCountRules[w.game.scriptCount].countsMember(e)
 }
 
-// scriptVIPDead is the narrower teardown predicate used by check 18. The
+// scriptVIPDead is the first game's teardown predicate for check 18. The
 // original admits the mission-loss side effect only after the dying countdown
 // has expired and health has reached -10; an authored zero-health body is a
 // stable, healable objective rather than a completed death (HERO-ZERO-070,

@@ -825,42 +825,12 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	// free tick.
 	w.stepAutoCasts(unionOfClaims(released, commanded))
 
-	// LEGACY NATIVE SESSIONS run their mission script here. Source-clock sessions
-	// already ran the entry-phase arm in beginSessionTick and report only after
-	// the body in endSessionTick. The historical native policy below is DIV-778.
-	// THE MISSION SCRIPT RUNS HERE, BEFORE ANYTHING MOVES, and on one phase of a
-	// sixteen-tick cycle rather than on every tick. A tick here is the original's
-	// sub-tick; its scheduler runs the whole authored script on phase 6 of the
-	// sixteen and reads the outcome on phase 15, so the script is evaluated once
-	// per full tick and every condition measures the world as this tick found it.
-	//
-	// The two phases are distinct, so at most one arm runs in any tick and
-	// their order relative to each other is a fact about the cycle rather than
-	// about this switch. Both stand after the commands — an order given this
-	// tick is visible to nothing until it has moved something — and before
-	// the walk below, which is the one placement the pass's own contract fixes.
-	// AND THE ENGAGEMENT DECISION RUNS ON THE SAME PHASE, after the script
-	// pass. The original places both on slot 6 of the sixteen — the script by
-	// its scheduler and the AI by `server+0x04 % 16 == 6` — and nothing
-	// published orders the two against each other, so the order here is ours:
-	// the script is the authored surface and the decision is the reaction to
-	// it, so a group's world changes before it decides in it rather than after.
-	// AND THE ACTOR PASS RUNS AFTER THE GROUP LAYER ON THIS SAME PHASE (D-4,
-	// 0099): the group layer's clear is what hands a member over to it, so the
-	// actor a group has just released acts only after that hand-over has
-	// happened, in the same tick. THE WITHDRAWAL TAIL RUNS LAST (1037): its
-	// decoded dispatcher position is after every group-order arm, and placing
-	// it after actorPass extends that same post-dispatch rule to this build's
-	// actor-layer orders. A retreat thus replaces any attack or walk the
-	// ordinary decision just produced.
-	//
-	// It runs whatever the mission's outcome, because the two are separate slots
-	// of one tick in the original and neither gates the other.
-	//
-	// THE TRACE IS TAKEN HERE AND NOWHERE ELSE. Its tick is the one the phase
-	// arithmetic above is done on — the pre-increment tick — and the three
-	// script values are read after the phase because that is where they mean
-	// "what the script just did"; nothing later in a step moves any of them.
+	// The native clock runs the script after commands and before movement
+	// (DIV-778). The session clock ran it at entry. Both report at endStep.
+	// On the script phase, groups react to the script and release actors
+	// before the actor pass. Withdrawal can replace either layer's orders.
+	// A decided outcome leaves these passes running.
+	// The trace names the entry tick. The report updates its outcome.
 	tickClocks[w.game.tickClock].midStep(w, tr, obs, withdrawals)
 	if tr != nil {
 		tr.Won, tr.Lost, tr.Outcome = w.won, w.lost, w.outcome
@@ -1963,7 +1933,7 @@ func decayAges(hp int32) bool {
 	return LifeBones.Holds(int64(hp), 0, false)
 }
 
-// runNativeTickPhase runs the native tick's script, world and report passes
+// runNativeTickPhase runs the native tick's script and world passes
 // on their phases of the tick the step started on.
 func (w *World) runNativeTickPhase(tr *ScriptTrace, obs *castObs, withdrawals *withdrawalObs) {
 	if tr != nil {
@@ -1982,11 +1952,6 @@ func (w *World) runNativeTickPhase(tr *ScriptTrace, obs *castObs, withdrawals *w
 	case worldPassPhase:
 		w.summonCapPass()
 		w.periodicBuildings()
-	case scriptReportPhase:
-		if tr != nil {
-			tr.Report = true
-		}
-		w.scriptReport()
 	}
 }
 
@@ -2003,6 +1968,12 @@ const (
 
 func (e *Entity) readyForTeardown() bool {
 	return !e.CorpseRemoved() && e.Decay == DecayFallen && e.Dwell == 0 && !e.OrdinaryTargetable()
+}
+
+// ReachedTeardown models the death store after the fall timer, even if
+// the loot transfer is still pending (R2-ENGINE-1943, R2-ENGINE-625).
+func (e *Entity) ReachedTeardown() bool {
+	return e.readyForTeardown() || terminalRegistryActor(e)
 }
 
 // Keep the existing spent-loot columns for a body that remains fallen.

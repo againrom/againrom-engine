@@ -214,9 +214,20 @@ func TestSecondGameTakeItemVisitsExtantOnMapEntitiesOnce(t *testing.T) {
 func TestSecondGameFailureReasonWinsAndFirstGameDialectStaysInert(t *testing.T) {
 	s := secondGameScript(t, nil, []ScriptInstant{{Op: 4}, {Op: 4}, {Op: 5, Args: [10]int32{19}}}, []ScriptTrigger{{Instants: acts(0, 1, 2), Once: true}})
 	w := scriptWorld(t, s, nil)
-	scriptTicks(w, 16, nil)
+	scriptTicks(w, 14, nil)
+	if w.Outcome() != OutcomeUndecided {
+		t.Fatal("the script decided the loss before the result tick")
+	}
+	if tr := StepTraced(w, nil); !tr.Report || tr.Outcome != OutcomeLost {
+		t.Fatalf("entry %d: report=%t outcome=%v, want the loss at entry 14", tr.Tick, tr.Report, tr.Outcome)
+	}
 	if won, lost := w.ScriptCounters(); won != 2 || lost != 19 || w.Outcome() != OutcomeLost {
 		t.Fatalf("counters%d/%d outcome%v", won, lost, w.Outcome())
+	}
+	win := scriptWorld(t, secondGameScript(t, nil, []ScriptInstant{{Op: 4}}, []ScriptTrigger{{Instants: acts(0), Once: true}}), nil)
+	scriptTicks(win, 15, nil)
+	if win.Outcome() != OutcomeUndecided || StepTraced(win, nil).Outcome != OutcomeWon {
+		t.Fatal("a victory without a loss changed ticks")
 	}
 	first, err := NewScript(s.Checks(), []ScriptInstant{{Op: 35}}, nil)
 	if err != nil {
@@ -224,6 +235,28 @@ func TestSecondGameFailureReasonWinsAndFirstGameDialectStaysInert(t *testing.T) 
 	}
 	if first.Dialect() != ScriptROM1 || len(first.Unsupported()) != 1 {
 		t.Fatal("ROM1 admitted ROM2 operation")
+	}
+}
+
+func TestSecondGameVIPCountsOnlyAfterTheDeathStore(t *testing.T) {
+	s := secondGameScript(t, []ScriptCheck{{Op: ScriptCheckVIP, Register: 3, Unit: 32, HasUnit: true}}, nil, nil)
+	w := scriptWorld(t, s, []Entity{{ID: 32, Owner: SelfSlot, X: 4, Y: 4, HP: 40, MaxHP: 40}})
+	scriptTicks(w, 6, nil)
+	w.setUnitProperty(0, propertyHealth, -10)
+	if tr := StepTraced(w, nil); !tr.Pass || tr.Lost != 0 || !w.entities[0].CorpseRemoved() {
+		t.Fatalf("entry 6: pass=%t lost=%d terminal=%t, want the first check before death", tr.Pass, tr.Lost, w.entities[0].CorpseRemoved())
+	}
+	scriptTicks(w, 15, nil)
+	if tr := StepTraced(w, nil); !tr.Pass || tr.Lost != 1 || tr.Outcome != OutcomeUndecided || len(tr.Checks) != 1 || tr.Checks[0].Wrote {
+		t.Fatalf("entry 22: lost=%d outcome=%v checks=%+v", tr.Lost, tr.Outcome, tr.Checks)
+	}
+	scriptTicks(w, 7, nil)
+	if tr := StepTraced(w, nil); !tr.Report || tr.Lost != 1 || tr.Outcome != OutcomeLost {
+		t.Fatalf("entry 30: report=%t lost=%d outcome=%v", tr.Report, tr.Lost, tr.Outcome)
+	}
+	scriptTicks(w, 16, nil)
+	if _, lost := w.ScriptCounters(); lost != 2 || w.ScriptRegister(3) != 0 {
+		t.Fatalf("second pass: lost=%d register=%d", lost, w.ScriptRegister(3))
 	}
 }
 

@@ -16,7 +16,7 @@ func (c SessionClock) phase() int32 { return int32(c.SubTick) % 16 }
 
 func (c SessionClock) scriptDue() bool { return c.phase() == 6 }
 func (c SessionClock) poolsDue() bool  { return c.phase() == 12 }
-func (c SessionClock) reportDue() bool { return c.phase() == 15 }
+func (c SessionClock) reportDue() bool { return c.phase() == scriptReportPhase }
 
 // These are distinct mutations because the subtick increments before commands
 // and actor dispatch, while the fulltick increments after reporting returns.
@@ -95,8 +95,23 @@ func (w *World) clearSessionClock() {
 
 func (w *World) nativeBeginTick(*ScriptTrace, *castObs, *withdrawalObs) {}
 func (w *World) sessionMidTick(*ScriptTrace, *castObs, *withdrawalObs)  {}
-func (w *World) advanceNativeTick(*ScriptTrace)                         { w.tick++ }
 func (w *World) restoreSessionClock(uint32, bool)                       { w.initSessionClock() }
+
+// Report a pending loss on entry 14 (R2-ENGINE-3832, R2-ENGINE-624).
+// Without a loss, keep the native victory notice on entry 15.
+func (w *World) advanceNativeTick(tr *ScriptTrace) {
+	w.tick++
+	switch phase := w.tick % scriptCycle; phase {
+	case scriptReportPhase, 0:
+		due := uint64(0)
+		if outcomeReports[w.game.outcomeReport].loses(w.lost) {
+			due = scriptReportPhase
+		}
+		if phase == due {
+			w.scriptReport(tr)
+		}
+	}
+}
 
 func (w *World) restoreNativeClock(high uint32, known bool) {
 	w.tick, w.hasSessionClock = uint64(high)<<32|uint64(uint32(w.tick)), known
@@ -165,10 +180,7 @@ func (w *World) beginSessionTick(tr *ScriptTrace, obs *castObs, withdrawals *wit
 func (w *World) endSessionTick(tr *ScriptTrace) {
 	c, _ := w.SessionClock()
 	if c.reportDue() {
-		if tr != nil {
-			tr.Report = true
-		}
-		w.scriptReport()
+		w.scriptReport(tr)
 		c.advanceFullTick()
 		w.fullTick = c.FullTick
 	}

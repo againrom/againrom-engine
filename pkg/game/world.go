@@ -1861,6 +1861,7 @@ func rosterBodyArt(units *terrain.UnitSet, src terrain.EntrySource, typeID int32
 // guardedCharacterLost reports the first guarded character the mission has
 // lost, by entity.
 func (mw *mapWorld) guardedCharacterLost() (sim.EntityID, bool) {
+	var fallen []sim.EntityID
 	if mw.mission != nil {
 		for _, id := range mw.mission.guarded {
 			e, ok := mw.entity(id)
@@ -1881,11 +1882,31 @@ func (mw *mapWorld) guardedCharacterLost() (sim.EntityID, bool) {
 				continue
 			}
 			if !ok || mw.mission.fall == fallDefeats && !e.Alive() && !e.Dying() && !e.Restorable() {
+				if !mw.mission.messagePolicy().deathOrder {
+					return id, true
+				}
+				if !ok || e.ReachedTeardown() {
+					fallen = append(fallen, id)
+				}
+			}
+		}
+	}
+	if len(fallen) == 0 {
+		return 0, false
+	}
+	// Death sends precede the result tick. For several in one step the
+	// dead list records teardown order (R2-ENGINE-625, R2-ENGINE-631).
+	if len(fallen) > 1 {
+		for _, id := range mw.world.DeadList() {
+			if !slices.Contains(fallen, id) {
+				continue
+			}
+			if member := mw.missionPartyMember(id); member != nil && partyFailureReason(*member, mw.mission.table) > 0 {
 				return id, true
 			}
 		}
 	}
-	return 0, false
+	return fallen[0], true
 }
 
 // lossCause is what decided a mission's loss: the guarded character whose
