@@ -15,10 +15,12 @@ import (
 
 // The map Inn page's main text rows: quest kind k's card line is row
 // mainSlotQuestCard+k-1, the 25 map regions run west to east and north to
-// south from mainSlotQuestRegion, and the GIVEN mark is mainSlotQuestGiven.
+// south from mainSlotQuestRegion, the map's QUESTS panel title is
+// mainSlotQuestPanel and the GIVEN mark is mainSlotQuestGiven.
 const (
 	mainSlotQuestCard   = 285
 	mainSlotQuestRegion = 317
+	mainSlotQuestPanel  = 342
 	mainSlotQuestGiven  = 344
 	questRegionSide     = 5
 )
@@ -56,7 +58,7 @@ func (t *townScreen) questAction(seat *innSeat, verb innVerb) ui.TownAction {
 		return ui.TownAction{}
 	}
 	if verb == innAbout {
-		t.showRoomText(questAbout(v.questText, seat.quest.Kind))
+		v.about = questAbout(v.questText, seat.quest.Kind)
 		return ui.TownAction{}
 	}
 	if _, held := v.building.InnHeld(v.live.world); held {
@@ -69,6 +71,38 @@ func (t *townScreen) questAction(seat *innSeat, verb innVerb) ui.TownAction {
 		v.given = seat.index
 	}
 	return ui.TownAction{}
+}
+
+// TownBox is the About quest box's text over a map Inn's page.
+func (t *townScreen) TownBox() string {
+	if !t.questPage() {
+		return ""
+	}
+	return t.visit.about
+}
+
+// CloseTownBox closes the About quest box; the page stays as it was.
+func (t *townScreen) CloseTownBox() {
+	if t.questPage() {
+		t.visit.about = ""
+	}
+}
+
+// showTakenQuests sets the map's QUESTS panel to the visitor's open quests
+// of every Inn, each by its card line (main text row mainSlotQuestPanel
+// heads it).
+func (t *townScreen) showTakenQuests() {
+	v := t.visit
+	if v.live.view == nil {
+		return
+	}
+	var lines []string
+	for _, o := range v.live.world.InnTaken(v.owner) {
+		if s := t.questCardText(o); s != "" {
+			lines = append(lines, s)
+		}
+	}
+	v.live.view.SetQuests(mainWord(&t.in.Words, mainSlotQuestPanel, false), lines)
 }
 
 // questAbout is part 1 of quest.txt section questN, the kind's description.
@@ -114,6 +148,7 @@ func (t *townScreen) takeMarkedQuest() {
 	v.live.refreshPack()
 	v.live.push()
 	v.live.mission.buildings.dealt(v.live)
+	t.showTakenQuests()
 	if line := t.in.Words.QuestAccepted; request != sim.InnGiveUp && line != "" && v.live.view != nil {
 		v.live.view.PostMessage(line, ui.MessageWhite, 30*time.Second)
 	}

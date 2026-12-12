@@ -2668,6 +2668,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 	} else {
 		a.hasTownCursor = false
 	}
+	if a.stepTownBox(in) {
+		return
+	}
 	if town, ok := a.flow.town.(TownSquareAnimator); ok && atTownSquare(a.flow.town) && !in.Unfocused {
 		p := image.Pt(-1, -1)
 		if a.hasTownCursor {
@@ -4786,6 +4789,7 @@ func (a *App) composeTownScreen() (*image.RGBA, error) {
 		return nil, err
 	}
 	overlayTownDialogueWithPolicy(pix, a.flow.town, &a.dialogueBackdrop)
+	a.composeTownBox(pix, a.flow.menuFont)
 	return pix, nil
 }
 

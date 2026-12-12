@@ -342,9 +342,31 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 			t.Fatalf("Get %d on card %d marks %d, want %d", i+1, step.seat, s.visit.given, step.given)
 		}
 	}
+	s.visit.questText = lineText{row: questTextSource, body: []byte("#quest2\r\n<part=1>Kill several.<part=2>Done.\r\n"), ok: true}
+	s.questAction(&seats[0], innAbout)
+	if rows, answers, open := v.app.HeadlessTownBox(); !open || fmt.Sprint(rows) != "[Kill several.]" || len(answers) != 1 {
+		t.Fatalf("About quest box %v %v open %v, want the kind's description with one Ok", rows, answers, open)
+	}
+	sessionKey(t, v.app, "enter")
+	if _, _, open := v.app.HeadlessTownBox(); open || !s.MissionShopOpen() || s.visit.given != 1 {
+		t.Fatalf("Ok left the box open %v, page open %v, mark %d; want the page as it was", open, s.MissionShopOpen(), s.visit.given)
+	}
+	s.questAction(&seats[0], innAbout)
+	sessionKey(t, v.app, "escape")
+	if _, _, open := v.app.HeadlessTownBox(); open || !s.MissionShopOpen() {
+		t.Fatalf("Escape left the box open %v, page open %v; want the box closed over the page", open, s.MissionShopOpen())
+	}
+	s.in.Words.Hover[mainSlotQuestCard+1], s.in.Words.Hover[mainSlotQuestPanel] = "KILL %d MONSTERS. NAME: %s.", "QUESTS:"
+	line := s.questCardText(*seats[1].quest)
 	s.Back()
 	taken := w.CurrentPolicy().ROM2.InnQuests
 	if s.MissionShopOpen() || len(taken) != 1 || taken[0].State != 0 || taken[0].Count != 3 {
 		t.Fatalf("Exit left %+v, want the GIVEN card's hunt of three open", taken)
+	}
+	if title, lines := v.f.live.view.Quests(); title != "QUESTS:" || line == "" || fmt.Sprint(lines) != "["+line+"]" {
+		t.Fatalf("map QUESTS panel %q %q, want the taken card's line %q", title, lines, line)
+	}
+	if pic, _, _, ok := v.f.live.view.MessageLog(); !ok || pic.Bounds().Dx() < 352 {
+		t.Fatal("the map draws no 352-pixel QUESTS panel under the message line")
 	}
 }

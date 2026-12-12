@@ -2337,6 +2337,8 @@ func newMapWorldWith(w *sim.World, sched [][]sim.Command, units *terrain.UnitSet
 		}
 		return ui.StepCost{Rate: int(rate), Transit: int(transit), Adjacent: adjacent}, true
 	})
+	// A map opens with no QUESTS panel; an Inn's page sets it (innquestpage.go).
+	v.SetQuests("", nil)
 	return mw
 }
 

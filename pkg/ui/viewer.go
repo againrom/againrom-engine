@@ -1154,6 +1154,8 @@ type Viewer struct {
 	effectImages map[*terrain.EffectFrame]*ebiten.Image
 
 	messages messageList
+	// quests is the QUESTS panel drawn under the message line (SetQuests).
+	quests questPanel
 	// engineText turns engine text (UTF-8) into install bytes; the flow that
 	// opens the map sets it to its menuText.
 	engineText   func(string) string

@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"image/draw"
 	"slices"
 	"strings"
 	"time"
@@ -238,12 +239,12 @@ func composeMessages(lines []MessageLine, f *text.Font) *image.RGBA {
 // line: no font or no lines. The picture is composed again only when the
 // lines have changed.
 func (v *Viewer) messagePresent() (*image.RGBA, image.Point, bool) {
-	if v.font == nil || len(v.messages.lines) == 0 && !v.playerPaused {
+	if v.font == nil || len(v.messages.lines) == 0 && !v.playerPaused && len(v.quests.lines) == 0 {
 		return nil, image.Point{}, false
 	}
 	if v.messagePic == nil || v.messageBuilt != v.messages.serial || v.messageSmooth != v.textSmoothingEnabled {
 		v.messagePic, v.messageBlit, v.messageText = glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
-			return composeMessages(v.MessageLines(), v.font)
+			return v.quests.under(composeMessages(v.MessageLines(), v.font), v.font, v.dialogFrame)
 		})
 		v.messageFresh = true
 		v.messageBuilt, v.messageSmooth = v.messages.serial, v.textSmoothingEnabled
@@ -287,4 +288,85 @@ func (v *Viewer) MessageLog() (*image.RGBA, image.Point, []MessageDraw, bool) {
 		out[i] = MessageDraw{Text: ln.Text, Ink: ln.Ink, Pen: at.Add(image.Pt(0, i*pitch))}
 	}
 	return pic, at, out, true
+}
+
+// questPanel is the map's QUESTS panel under the message line: its title
+// over one text per open quest. No text draws no panel.
+type questPanel struct {
+	title string
+	lines []string
+}
+
+// The QUESTS panel in frame pixels: its width, the text's inset from the
+// frame's edge and the gap between the message line and the panel.
+const (
+	questPanelW     = 352
+	questPanelInset = 16
+	questPanelGap   = 4
+)
+
+// SetQuests sets the QUESTS panel to title over lines, one per open quest;
+// no lines take the panel away.
+func (v *Viewer) SetQuests(title string, lines []string) {
+	if v.quests.title == title && slices.Equal(v.quests.lines, lines) {
+		return
+	}
+	v.quests = questPanel{title: title, lines: slices.Clone(lines)}
+	v.messages.serial++
+}
+
+// Quests is the QUESTS panel's title and texts; no texts while none shows.
+func (v *Viewer) Quests() (string, []string) { return v.quests.title, slices.Clone(v.quests.lines) }
+
+// dialog is the panel as a value of the one dialog builder: the notice
+// frame art, the title centred and each text wrapped to the panel and
+// spread over its width as the notice body's justified lines are.
+func (q questPanel) dialog(f *text.Font, art *DialogFrame) (Dialog, bool) {
+	if f == nil || f.Height() <= 0 || len(q.lines) == 0 {
+		return Dialog{}, false
+	}
+	look := AuthoredDialogueLayout()
+	d := Dialog{Frame: art, Fill: look.Fill, Border: look.Border}
+	ink := messageInkColor(MessageGrey)
+	pitch := f.Height() + messageLinePad
+	width := questPanelW - 2*questPanelInset
+	d.Lines = append(d.Lines, dialogLine{Runs: []inkRun{{Text: q.title}}, At: image.Pt((questPanelW-f.Advance(q.title))/2, questPanelInset),
+		Ink: ink, Shadow: messageShadow})
+	y := questPanelInset + pitch
+	for _, s := range q.lines {
+		for _, ln := range noticeRowLines(f, noticeRow{{Text: s}}, width, 0, func(s string) string { return s }) {
+			var b strings.Builder
+			for _, r := range ln.runs {
+				b.WriteString(r.Text)
+			}
+			d.Lines = append(d.Lines, dialogLine{Runs: []inkRun{{Text: b.String()}}, At: image.Pt(questPanelInset, y), Ink: ink, Justify: true, Width: width})
+			y += pitch
+		}
+	}
+	d.Box = image.Rect(0, 0, questPanelW, y-messageLinePad+questPanelInset)
+	return d, true
+}
+
+// under is msg, the message line's picture, with the panel drawn below its
+// lines; the panel stands at the top when no line stands.
+func (q questPanel) under(msg *image.RGBA, f *text.Font, art *DialogFrame) *image.RGBA {
+	d, ok := q.dialog(f, art)
+	if !ok {
+		return msg
+	}
+	top, width := 0, questPanelW
+	if msg != nil {
+		top, width = msg.Bounds().Dy()+questPanelGap, max(width, msg.Bounds().Dx())
+	}
+	start := markCapture()
+	panel := RenderNotice(d, f, "", nil)
+	shiftCapture(start, image.Pt(0, top))
+	out := image.NewRGBA(image.Rect(0, 0, width, top+d.Box.Dy()))
+	if msg != nil {
+		draw.Draw(out, msg.Bounds(), msg, image.Point{}, draw.Src)
+	}
+	if panel != nil {
+		draw.Draw(out, panel.Bounds().Add(image.Pt(0, top)), panel, image.Point{}, draw.Src)
+	}
+	return out
 }

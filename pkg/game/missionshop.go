@@ -95,10 +95,12 @@ type missionShopVisit struct {
 	end       func()
 	// quests marks a session map's Inn: its page lists the Inn's quest
 	// cards. given is the card marked GIVEN, -1 for none, and giveUp the
-	// held quest's mark taken off (R2-ENGINE-3731).
+	// held quest's mark taken off (R2-ENGINE-3731). about is the text of
+	// the About quest box open over the page, empty for none.
 	quests bool
 	given  int
 	giveUp bool
+	about  string
 }
 
 type visitRule struct {

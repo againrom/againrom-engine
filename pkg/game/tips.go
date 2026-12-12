@@ -209,12 +209,6 @@ func (t *townScreen) advanceShopSecondTip() {
 	t.tip.text = t.reader().read(&row.Second)
 }
 
-// showRoomText builds the shown room's popup with text, as About quest on a
-// map Inn's card does.
-func (t *townScreen) showRoomText(text string) {
-	t.tip = roomTip{of: t.state(), room: t.roomName(), text: text, revision: t.tip.revision + 1}
-}
-
 // CloseTip dismisses the built popup until the next build.
 func (t *townScreen) CloseTip() {
 	if t == nil {
