@@ -474,7 +474,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				autoCastSight:              autoCastAlliedSight,
 				weaponSpell:                weaponSpellKept,
 				autoCastDefault:            autoCastDefaultFull,
-				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, yieldsToWithdrawal: true, groundSlotOnly: true, shield: shieldAfterCandidateHeal},
+				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, yieldsToWithdrawal: true, groundSlotOnly: true, shield: shieldAfterCandidateHeal, groupPassOnly: true},
 				absentFloorPercent:         25,
 				computerHealOwnSide:        true,
 				spareMageTypes:             secondGameSpareMageTypes,
@@ -508,6 +508,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 					primaryCells:     true,
 					supportOrder:     true,
 					attackRegroup: attackRegroupRule{
+						prologueGroup:      true,
 						vetoRegroup:        true,
 						attachLeaveStates:  []uint8{actorStateDefend, actorStateFollow, actorStateAcquire, actorStateRetreat, actorStatePickupComplete, actorStateSupport},
 						moveGroupLeaves:    true,

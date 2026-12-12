@@ -61,7 +61,7 @@ func groupEntities(g *SavedGroup) []EntityID {
 // TestAnAttackOrderMovesEverySelectedUnitIntoOneFreshOrderZeroGroup: the
 // first game's attack order moves exactly its resolved units into one fresh
 // Group at order 0, in command order; the Groups they leave stay listed
-// (AI-1111, AI-CMD-033, SAV-GRPCMD-578). The second game keeps its own regroup.
+// (AI-1111, AI-CMD-033, SAV-GRPCMD-578); the second game's does too.
 func TestAnAttackOrderMovesEverySelectedUnitIntoOneFreshOrderZeroGroup(t *testing.T) {
 	t.Parallel()
 
@@ -88,10 +88,13 @@ func TestAnAttackOrderMovesEverySelectedUnitIntoOneFreshOrderZeroGroup(t *testin
 		t.Errorf("the emptied Hold Group is %+v, want it listed with no member", hold)
 	}
 
+	// R2-ENGINE-3810: the second game's handler fills a new Group too.
 	w2, guard2, _ := attackGroupWorld(t, true)
 	Step(w2, []Command{Attack(1, 9), Attack(2, 9)})
-	if w2.savedGroupFor(1).ID != guard2 || w2.savedGroupFor(2).ID != guard2 {
-		t.Errorf("second game: the Guard attackers left their Group for %d and %d", w2.savedGroupFor(1).ID, w2.savedGroupFor(2).ID)
+	g2 := w2.savedGroupFor(1)
+	if g2 == nil || g2.ID == guard2 || g2.AI[0x20] != orderNone || w2.savedGroupFor(2) == nil || w2.savedGroupFor(2).ID != g2.ID {
+		t.Errorf("second game: the Guard attackers stand in %+v and %+v, want one fresh Group at order 0",
+			g2, w2.savedGroupFor(2))
 	}
 }
 
@@ -126,8 +129,7 @@ func TestASelfTargetAttackMemberAcquiresAtItsOwnCell(t *testing.T) {
 
 // TestARefusedAttackMemberJoinsTheGroupAndKeepsItsState: a petrified unit the
 // attack step refuses still joins the order's fresh Group (AI-1111), and
-// keeps the state and saved order it had; the second game leaves it in its
-// own Group.
+// keeps the state and saved order it had, in both games (R2-ENGINE-3810).
 func TestARefusedAttackMemberJoinsTheGroupAndKeepsItsState(t *testing.T) {
 	t.Parallel()
 
@@ -147,12 +149,6 @@ func TestARefusedAttackMemberJoinsTheGroupAndKeepsItsState(t *testing.T) {
 			t.Errorf("second=%t: the refused unit is at state %#x, order %+v, victim %t; want 0xc kept and no victim", second, e.ActorState, o, e.HasAttackTarget)
 		}
 		g := w.savedGroupFor(3)
-		if second {
-			if g == nil || g.ID != holdID {
-				t.Errorf("second game: the refused unit moved to %+v, want its Hold Group %d", g, holdID)
-			}
-			continue
-		}
 		if g == nil || g.ID == holdID || g.AI[0x20] != orderNone || !slices.Equal(groupEntities(g), []EntityID{3, 1}) {
 			t.Errorf("the refused unit stands in %+v, want the fresh order-0 Group of [3 1]", g)
 		}

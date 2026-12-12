@@ -160,6 +160,9 @@ type supportCastPolicy struct {
 	yieldsToWithdrawal bool
 	groundSlotOnly     bool // AI-866, R2-ENGINE-2003
 	shield             supportShield
+	// groupPassOnly: the computer heal runs from the Group programme arms, so
+	// only on the Group pass tick (R2-ENGINE-3818).
+	groupPassOnly bool
 }
 
 // supportHeld is the idle-only policy's hold, by the rule the policy holds.
@@ -220,6 +223,9 @@ func (w *World) supportCast(ci int) {
 		return
 	}
 	if !manaWordCovers(caster.Mana, policy.minimumMana) || s&autoCastTiers[0].bit == 0 || policy.idleOnly && w.supportHeld(ci, policy) {
+		return
+	}
+	if policy.groupPassOnly && !tickClocks[w.game.tickClock].scriptPassStep(w) {
 		return
 	}
 	if policy.yieldsToWithdrawal && w.withdrawalHolds(ci) {

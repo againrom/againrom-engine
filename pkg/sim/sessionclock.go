@@ -51,6 +51,8 @@ type tickClockRow struct {
 	scriptPassJustRan func(w *World) bool
 	construct         func(w *World)
 	restore           func(w *World, high uint32, known bool)
+	// scriptPassStep reports, inside a step, that this step is the pass step.
+	scriptPassStep func(w *World) bool
 }
 
 var tickClocks = [...]tickClockRow{
@@ -59,6 +61,7 @@ var tickClocks = [...]tickClockRow{
 		midStep:           (*World).sessionMidTick,
 		endStep:           (*World).endSessionTick,
 		scriptPassJustRan: (*World).sessionScriptPassJustRan,
+		scriptPassStep:    (*World).sessionScriptPassJustRan,
 		construct:         (*World).initSessionClock,
 		restore:           (*World).restoreSessionClock,
 	},
@@ -67,6 +70,7 @@ var tickClocks = [...]tickClockRow{
 		midStep:           (*World).runNativeTickPhase,
 		endStep:           (*World).advanceNativeTick,
 		scriptPassJustRan: (*World).nativeScriptPassJustRan,
+		scriptPassStep:    (*World).nativeScriptPassStep,
 		construct:         (*World).clearSessionClock,
 		restore:           (*World).restoreNativeClock,
 	},
@@ -107,6 +111,12 @@ func (w *World) sessionScriptPassJustRan() bool {
 
 func (w *World) nativeScriptPassJustRan() bool {
 	return w.tick > 0 && (w.tick-1)%scriptCycle == scriptPassPhase
+}
+
+// The session clock runs its pass when the step begins; the native clock runs
+// it in runNativeTickPhase on this phase and advances the tick at the end.
+func (w *World) nativeScriptPassStep() bool {
+	return w.tick%scriptCycle == scriptPassPhase
 }
 
 // SessionClock returns the session pair. False names a World without one,

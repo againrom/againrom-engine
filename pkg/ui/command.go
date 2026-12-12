@@ -1537,6 +1537,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// Read AFTER the release has been accounted for, so the frame a press ends
 	// on is not itself "a press in progress".
 	g.held = v.held
+	castMoved := g.tap && g.cursor == "move" && v.missionMode() == modeCast && !v.castSightAt(g.x, g.y)
 	if g.tap && v.itemCast != nil && g.cursor == "cast" {
 		v.releaseItemCast(g.x, g.y)
 		return nil, false
@@ -1600,6 +1601,11 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		// A click under the cast cursor that issued no cast is the C hook's
 		// miscast: the hook is spent like a cast.
 		v.endCastOnce()
+	}
+	// The move a cast arm becomes outside sight clears a key-armed Cast when
+	// units are selected; a book-chosen spell stays (AI-1286).
+	if castMoved && hadUnits && v.spellArmed && !v.spellNeedsBook {
+		v.dropCastKeyArm()
 	}
 
 	// THE RIGHT BUTTON CANCELS AND NEVER ORDERS (`AI-INPUT-127`): right up

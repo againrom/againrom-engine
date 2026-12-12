@@ -14,6 +14,9 @@ func hurtComputerMage(t *testing.T, second bool, mana int32, cost uint16) *World
 	e := &w.entities[0]
 	e.Mana, e.MaxMana, e.HP = mana, 65535, e.MaxHP-10
 	e.Book.Slots[heal-1].ManaCost = cost
+	if second {
+		w.tick = scriptPassPhase
+	}
 	return w
 }
 
@@ -28,6 +31,19 @@ func TestComputerHealReadsTheSignedManaWord(t *testing.T) {
 			w.supportCast(0)
 			if got := len(w.bookCasts) == 1; got != tc.want || w.rng != before {
 				t.Errorf("second %v mana %d: cast %v, want %v; drew %v", second, tc.mana, got, tc.want, w.rng != before)
+			}
+		}
+		// R2-ENGINE-3818: the second game heals only in the step that runs the
+		// Group pass.
+		for _, tc := range []struct {
+			entry uint64
+			want  bool
+		}{{scriptPassPhase - 1, !second}, {scriptPassPhase, true}, {scriptPassPhase + 1, !second}} {
+			w := hurtComputerMage(t, second, 11, 3)
+			w.tick = tc.entry
+			Step(w, nil)
+			if got := len(w.bookCasts) == 1; got != tc.want {
+				t.Errorf("second %v: the step entered at tick %d healed %v, want %v", second, tc.entry, got, tc.want)
 			}
 		}
 	}

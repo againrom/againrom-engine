@@ -182,12 +182,18 @@ func (v *Viewer) castKey() bool {
 // book that C opened closes, through the same switch the icon and Space read,
 // so no panel disagrees with its icon afterwards.
 func (v *Viewer) endCastOnce() {
-	v.armSpellCast()
-	v.spellNeedsBook, v.castOnce = true, false
-	v.cmdOverlayHidden = false
+	v.dropCastKeyArm()
 	if v.hudShown(hudPanelBook) {
 		v.toggleHudPanel(hudPanelBook)
 	}
+}
+
+// dropCastKeyArm lowers a key-armed Cast to the book-chosen way and leaves
+// the book as it is: the spell stays selected, live only while it is shown.
+func (v *Viewer) dropCastKeyArm() {
+	v.armSpellCast()
+	v.spellNeedsBook, v.castOnce = true, false
+	v.cmdOverlayHidden = false
 }
 
 // showSpellBar opens a closed spell bar and leaves an open one, so a second C

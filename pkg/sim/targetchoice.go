@@ -30,9 +30,10 @@ type orderProfile struct {
 }
 
 // attackRegroupRule is the data of the attack order's regroup, read by the
-// World's attack regroup methods (ordermembers.go). The first game moves the
-// order's resolved units into one fresh order-0 Group and resets each accepted
-// member; the second game regroups a unit by itself at its step.
+// World's attack regroup methods (ordermembers.go). Both games move the
+// order's resolved units into one fresh order-0 Group and reset each accepted
+// member (R2-ENGINE-3810); the second game also regroups a unit by itself at
+// its step.
 type attackRegroupRule struct {
 	// prologueGroup moves the order's resolved units into one fresh order-0
 	// Group before the step.

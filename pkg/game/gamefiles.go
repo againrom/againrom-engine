@@ -59,9 +59,6 @@ type gameFiles struct {
 	// deathItems builds a table's death item draw; nil, the first game's,
 	// draws no death item.
 	deathItems func(*mapload.Table) sim.DeathItemDraw
-	// storedOwnWeight keeps a native Human's stored own weight in a SAVE
-	// instead of its worn weight: no second-game claim states the rule.
-	storedOwnWeight bool
 	// storedWeaponSpell writes a worn Weapon's Spell as the World holds it,
 	// without building a missing one: no second-game claim states the rule.
 	storedWeaponSpell bool
@@ -382,7 +379,6 @@ var secondGameFiles = gameFiles{
 	creatureDifficulty:   mapload.SecondGameCreatureDifficulty,
 	orderThresholds:      true,
 	deathItems:           secondDeathItems,
-	storedOwnWeight:      true,
 	storedWeaponSpell:    true,
 	releasedSpellReadout: true,
 	itemNameKeys:         worldPrefix + "data/itemname.bin",

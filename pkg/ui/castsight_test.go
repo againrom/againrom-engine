@@ -33,6 +33,15 @@ func castSightFixture(t *testing.T, arm string, gate bool) (*App, *Viewer, *int)
 	case "target":
 		pressPanelKey(t, a, "space")
 		chooseSpell(t, v, castTarget)
+	case "key":
+		pressPanelKey(t, a, "space")
+		chooseSpell(t, v, castArea)
+		pressPanelKey(t, a, "space")
+		pressPanelKey(t, a, "c")
+		pressPanelKey(t, a, "book")
+		if !v.spellModeLive() || v.hudShown(hudPanelBook) {
+			t.Fatal("setup: the C hook is not armed with the book closed")
+		}
 	case "item":
 		if !v.ArmItemCast(panelCasterID, 0, castArea, "scroll") {
 			t.Fatal("setup: the item cast did not arm")
@@ -103,8 +112,9 @@ func TestCastCursorOneCornerInSightIsEnough(t *testing.T) {
 // cast. A book spell stays chosen; an item cast is dropped and its sink is
 // not called. The control is the same click with the gate off, which casts.
 func TestCastClickOnDarkGroundMoves(t *testing.T) {
-	cells := map[string][2]int{"area": castCells.ground, "item": castCells.ground, "target": castCells.other}
-	for _, arm := range []string{"area", "target", "item"} {
+	cells := map[string][2]int{"area": castCells.ground, "item": castCells.ground, "target": castCells.other,
+		"key": castCells.ground}
+	for _, arm := range []string{"area", "target", "item", "key"} {
 		t.Run(arm, func(t *testing.T) {
 			cell := cells[arm]
 			_, v, sent := castSightFixture(t, arm, true)
@@ -121,6 +131,11 @@ func TestCastClickOnDarkGroundMoves(t *testing.T) {
 			if arm == "item" {
 				if v.itemCast != nil {
 					t.Fatal("the item cast stayed armed after the move")
+				}
+			} else if arm == "key" {
+				// AI-1286: the move arm's tail clears the armed Cast.
+				if v.selectedSpell == 0 || v.spellModeLive() || v.castOnce {
+					t.Fatalf("the C hook survived the move: spell %d live %v", v.selectedSpell, v.spellModeLive())
 				}
 			} else if v.selectedSpell == 0 || !v.spellModeLive() {
 				t.Fatalf("the book spell was dropped by the move: spell %d live %v", v.selectedSpell, v.spellModeLive())

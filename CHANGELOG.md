@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A computer mage heals a unit that is both its ally and its enemy, as the original does, and an empty spell book walk takes the original's one random draw.
 - [ROM2] Multiplayer opens the original's full-screen character page (gold and counts, statistics card, figure, Accept, Delete, Rename, Cancel); Rename keeps Russian names; the connection boxes take the original's sizes and colours, and Select Connection stands over the statistics page after the generator's Accept.
 - [BASE] Multiplayer: the character generator's difficulty buttons are grey and inert; the character keeps Normal.
+- [ROM1] A click on dark ground under a spell armed by C or a quick-spell key moves the units and puts that spell down; a spell chosen in the open book stays armed. [ROM2] An attack order gathers the ordered units into one new group, so they no longer walk back to their old group's cell; computer healers heal once per group pass; a save writes a placed person's own weight as the weight of what he wears.
 
 ### For map makers and modders
 

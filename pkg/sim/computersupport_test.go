@@ -218,5 +218,9 @@ func computerSupportFixture(t *testing.T, second bool, owner, control uint32, ma
 		t.Fatal("fixture caster is inactive or busy")
 	}
 	holdGroups(w)
+	if second {
+		// The second game's computer support runs on the Group pass tick.
+		w.tick = scriptPassPhase
+	}
 	return w, shield.ID, heal.ID
 }

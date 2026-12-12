@@ -124,7 +124,8 @@ func projectSavedActorValues(document *sav.DocumentData, bindings []SnapshotSAVA
 // projectWornOwnWeight writes a native Human's own weight as its worn set
 // when it carries no loaded weight record. An equip adds the item's weight to
 // own weight and a removal subtracts it from the loaded value (SAV-792,
-// HERO-170, HERO-171); the first game's SAVE runs this pass (DIV-3358).
+// HERO-170, HERO-171); both games' SAVE runs this pass (DIV-3358,
+// R2-ENGINE-3820).
 func projectWornOwnWeight(document *sav.DocumentData, bindings []SnapshotSAVActor, world *sim.World) error {
 	for _, binding := range bindings {
 		if binding.Retired || binding.ObjectIndex == 0 || int(binding.ObjectIndex) > len(document.Objects) {
