@@ -58,7 +58,7 @@ func TestCharacterPageIsTheFullScreenFrame(t *testing.T) {
 				t.Fatal(err)
 			}
 			page, plaque := a.flow.loadPage(), func(i int) image.Rectangle { return l.Detail.Commands[i].Rect.Rectangle() }
-			if page.full == nil || !page.List.In(l.Loader.Column.Rect.Rectangle()) || page.Rows != l.Loader.Rows ||
+			if page.paint == nil || !page.List.In(l.Loader.Column.Rect.Rectangle()) || page.Rows != l.Loader.Rows ||
 				page.Buttons[loadOKButton].Rect != plaque(characterAccept) || page.Buttons[loadDeleteButton].Rect != plaque(characterDelete) ||
 				page.Buttons[loadCancelButton].Rect != plaque(characterCancel) || len(page.Texts) != 0 {
 				t.Fatalf("the character page is not the full-screen frame: list %v buttons %+v", page.List, page.Buttons)

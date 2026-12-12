@@ -91,10 +91,10 @@ func loadButtonRect(i int) image.Rectangle { return firstLoadPage(LoadWindowWord
 // pageListBox is a page's shared list.
 func (a *App) pageListBox(v pageView) listBox {
 	box := newListBox(v.page.List, v.page.Rows, a.flow.menuFont)
-	if v.page.full != nil {
-		box = listAtPitch(v.page.List, v.page.Rows, v.page.full.pitch())
-		box.Look = v.page.full.rowLook()
+	if v.page.rowPitch > 0 {
+		box = listAtPitch(v.page.List, v.page.Rows, v.page.rowPitch)
 	}
+	box.Look = v.page.rowLook
 	box.Ruled, box.Framed, box.BarGap = v.page.Ruled, v.page.Framed, v.page.BarGap
 	box.Dark = v.page.Ruled || v.page.Framed
 	return box

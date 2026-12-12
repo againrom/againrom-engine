@@ -73,8 +73,8 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		return s, nil
 	}
 	switch {
-	case page.full != nil:
-		a.paintCharacterPage(s.pix, v)
+	case page.paint != nil:
+		page.paint(a, s.pix, v)
 	case page.background.A != 0:
 		draw.Draw(s.pix, s.pix.Bounds(), image.NewUniform(page.background), image.Point{}, draw.Src)
 	default:
@@ -83,7 +83,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 	if page.fill.A != 0 {
 		drawFrame(s.pix, panelFrame(page.Panel, page.fill, page.border))
 	}
-	if page.full == nil && (!page.artOnly || a.flow.menuArt != nil) {
+	if page.paint == nil && (!page.artOnly || a.flow.menuArt != nil) {
 		drawFrame(s.pix, windowFrame(page.windowPanel(), a.flow.menuArt))
 	}
 	ink := townShellText
@@ -115,7 +115,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 	layout := page.saveLayout()
 	button := func(c saveControl, b PageButton) {
 		r := layout.rect(int(c))
-		if r.Empty() || page.full != nil {
+		if r.Empty() || page.paint != nil {
 			return
 		}
 		value := a.flow.saveCaption(b.word, b.Caption)
@@ -200,8 +200,8 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		if v.list != nil {
 			box := a.pageListBox(v)
 			rowFont := font
-			if page.full != nil {
-				rowFont = page.full.rowFont()
+			if page.rowFont != nil {
+				rowFont = page.rowFont
 			}
 			if rowFont != nil {
 				a.drawPageList(s.pix, rowFont, v, func(row, width int) string {

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"againrom/pkg/namefold"
+	"againrom/pkg/render/text"
 )
 
 // SavePageProfile is the rule set of a save or load page: whether it browses
@@ -123,12 +124,15 @@ type SavePage struct {
 	errorName                                 string
 	latchIDs                                  []int
 	ink                                       color.RGBA
-	// full is the character page's full-screen frame, drawn in place of
-	// the backdrop, the window, the list's well and the buttons; nil draws
-	// the window page.
-	full *CharacterFrame
-	// rename is the Rename plaque of the character page; empty has none.
-	rename image.Rectangle
+	// paint, when set, paints the page art, replacing backdrop, window and buttons.
+	paint func(a *App, dst *image.RGBA, v pageView)
+	// rowFont, rowPitch and rowLook, when set, are the list's own face, pitch and look.
+	rowFont  *text.Font
+	rowPitch int
+	rowLook  *listLook
+	// rename is the Rename plaque, renameWord its caption.
+	rename     image.Rectangle
+	renameWord string
 }
 
 // PageText is one caption: centred in Box when Box is set, else drawn from

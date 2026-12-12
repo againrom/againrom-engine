@@ -91,7 +91,9 @@ func (c *CharacterFrame) place(p *SavePage, del bool) {
 		p.Buttons[loadDeleteButton] = PageButton{Rect: c.plaque(characterDelete), Caption: c.Words[characterDelete]}
 	}
 	p.Buttons[loadCancelButton] = PageButton{Rect: c.plaque(characterCancel), Caption: c.Words[characterCancel]}
-	p.full = c
+	p.renameWord = c.Words[characterRename]
+	p.rowFont, p.rowPitch, p.rowLook = c.rowFont(), c.pitch(), c.rowLook()
+	p.paint = func(a *App, dst *image.RGBA, v pageView) { a.paintCharacterPage(c, dst, v) }
 }
 
 // rowFont is the face of the rows, the counts' values and the captions.
@@ -129,8 +131,7 @@ func (f *flow) characterSheet(v pageView) (CharacterSheet, bool) {
 // board and column, the command panel with its four captions, and for the
 // selected character its counts, statistics card and figure; with none the
 // board and card are empty and the portrait says no unit is selected.
-func (a *App) paintCharacterPage(dst *image.RGBA, v pageView) {
-	c := v.page.full
+func (a *App) paintCharacterPage(c *CharacterFrame, dst *image.RGBA, v pageView) {
 	p, l := c.Art, c.Art.Layout
 	d, lo := &l.Detail, l.Loader
 	drawTownPane(dst, TownPane{Body: p.LoaderPlate}, lo.Plate.Rect.Rectangle(), image.Rectangle{})
@@ -192,7 +193,7 @@ func (a *App) paintCharacterPage(dst *image.RGBA, v pageView) {
 // renameSelected is the Rename plaque: it opens the Rename box for the
 // selected character.
 func (f *flow) renameSelected(v pageView) {
-	if entry, _, ok := v.selected(); ok && v.page.full != nil {
-		f.openRename(entry, v.page.full.Words[characterRename])
+	if entry, _, ok := v.selected(); ok && !v.page.rename.Empty() {
+		f.openRename(entry, v.page.renameWord)
 	}
 }
