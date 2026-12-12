@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -300,5 +301,50 @@ func TestSessionSummonUsingAShopOrAnInnStaysOnTheMap(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
+	c := visitCasesOf(67)[1]
+	c.mapB = func(t *testing.T) []byte {
+		return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
+			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7}}})
+	}
+	v := visitEnter(t, c)
+	s := v.f.townUI
+	if !s.MissionShopOpen() || !s.questPage() {
+		t.Fatal("the session Inn did not open its quest page")
+	}
+	r := s.pageRoom(s.townDescription().Room(s.roomName()))
+	var names []string
+	for _, b := range r.Buttons {
+		names = append(names, b.Name)
+	}
+	if fmt.Sprint(names) != "[get about exit]" || r.Seats == nil || r.Seats.Columns != 4 {
+		t.Fatalf("session Inn buttons %v, card grid %+v; want Get, About quest, Exit over four cards", names, r.Seats)
+	}
+	w, owner := v.f.live.world, s.visit.owner
+	policy := w.CurrentPolicy()
+	policy.ROM2.InnQuests = []sim.InnQuest{{Kind: 2, State: 3, Owner: owner, Giver: 7, Subject: 9, Count: 2}, {Kind: 2, State: 3, Owner: owner, Giver: 7, Subject: 9, Count: 3}}
+	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	seats, _ := s.innPageSeats()
+	if len(seats) != 2 || seats[0].quest == nil || seats[1].quest.Request != sim.InnOfferKey+1 {
+		t.Fatalf("cards %+v, want the Inn's two offers and no campaign speaker", seats)
+	}
+	steps := []struct {
+		seat, given int
+	}{{0, 0}, {0, -1}, {0, 0}, {1, 1}}
+	for i, step := range steps {
+		s.questAction(&seats[step.seat], innGet)
+		if s.visit.given != step.given {
+			t.Fatalf("Get %d on card %d marks %d, want %d", i+1, step.seat, s.visit.given, step.given)
+		}
+	}
+	s.Back()
+	taken := w.InnTaken(owner)
+	if s.MissionShopOpen() || len(taken) != 1 || taken[0].Count != 3 {
+		t.Fatalf("Exit took %+v, want the GIVEN card's hunt of three", taken)
 	}
 }

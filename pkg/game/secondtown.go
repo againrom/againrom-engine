@@ -213,7 +213,7 @@ func (t *townScreen) advanceRoom() {
 	s.Advance()
 	if r := d.Room(room); r != nil && r.Seats != nil && s.Active() {
 		var frames []image.Image
-		if list, _ := t.innPageSeats(); t.composed.seat >= 0 && t.composed.seat < len(list) {
+		if list, _ := t.innPageSeats(); t.composed.seat >= 0 && t.composed.seat < len(list) && list[t.composed.seat].quest == nil {
 			frames = t.innPatron(r, t.roomArt(d, room).page, list[t.composed.seat].word.npc).frames
 		}
 		t.advanceSeats(s, r.Seats, frames)
@@ -250,7 +250,8 @@ func (t *townScreen) enterSeats() {
 	t.sess.addOfferIdentities(t.in.townInstall(), base.JoinInnEntry, c.innOptions())
 	t.composed.patrons = nil
 	t.composed.seat = -1
-	if seats, _ := t.innPageSeats(); len(seats) > 0 {
+	// A map Inn's page opens with no card selected (owner observation).
+	if seats, _ := t.innPageSeats(); len(seats) > 0 && !t.questPage() {
 		t.composed.seat = 0
 	}
 	t.composed.seatFrames, t.composed.seatHeldOn = nil, false
@@ -422,13 +423,17 @@ const secondInnHiredMark = 257
 func (v roomPageView) page(r *town.RoomSpec, page *screenart.Set, words ui.Words, font *text.Font) ui.RoomPage {
 	c := v.t.state()
 	list, hires, targets := v.controls(r)
+	r = v.t.pageRoom(r)
 	content := roomPageContents{font: font, style: v.t.in.roomButtonStyle(v.d)}
 	content.targets = targets
+	if v.t.questPage() {
+		return v.questPage(r, page, list, words, content)
+	}
 	if r.Seats != nil {
 		content.person = v.patron(r, page)
 	}
 	hireSeat, hired := v.hireSeat()
-	for _, b := range v.scene().ShownButtons(r.Buttons) {
+	for _, b := range r.Buttons {
 		rb := ui.RoomButton{Rect: b.Rect.Rectangle(), Off: page.Picture(b.Off), Caption: v.t.in.roomButtonCaption(b, hireSeat, hired)}
 		if b.On != "" {
 			rb.On = page.Picture(b.On)
@@ -489,7 +494,7 @@ func (v roomPageView) ControlAt(p image.Point) (ui.TownSquareControl, bool) {
 	}
 	list, hires, targets := v.controls(r)
 	content := roomPageContents{targets: targets}
-	page := buildRoomPage(r, nil, len(list), hires, content)
+	page := buildRoomPage(v.t.pageRoom(r), nil, len(list), hires, content)
 	c, hit := page.ControlAt(p)
 	return c.Square, hit
 }
@@ -497,8 +502,11 @@ func (v roomPageView) ControlAt(p image.Point) (ui.TownSquareControl, bool) {
 func (v roomPageView) controls(r *town.RoomSpec) ([]innSeat, int, []ui.RoomControl) {
 	list, hires := v.t.innPageSeats()
 	exitRow := len(list) + len(v.t.innMapChoiceRows()) + 1
+	if v.t.questPage() {
+		exitRow = len(v.t.innRows(true)) - 1
+	}
 	var targets []ui.RoomControl
-	for i, b := range r.Buttons {
+	for i, b := range v.t.pageRoom(r).Buttons {
 		target, _ := innControl(v.t.innProfile(), v.t.sess.Town, list, v.t.composed.seat, exitRow, b.Name, i)
 		targets = append(targets, ui.RoomControl{Square: target})
 	}

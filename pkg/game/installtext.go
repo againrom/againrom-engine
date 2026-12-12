@@ -98,6 +98,7 @@ const (
 	dialogsSlotQuestObjectives = 0x26
 	dialogsSlotQuestHeading    = 68
 	patchSlotNewMission        = 0x61
+	patchSlotQuestAccepted     = 0x58
 	dialogsSlotEndQuest        = 0x27
 	dialogsSlotReturn          = 0x28
 	dialogsSlotChangeMap       = 0x2a
@@ -722,6 +723,9 @@ func (w *InstallWords) Words() ui.Words {
 	d(&out.QuestHeading, dialogsSlotQuestHeading)
 	if s, ok := w.patchRow(patchSlotNewMission); ok {
 		out.NewMission = s
+	}
+	if s, ok := w.patchRow(patchSlotQuestAccepted); ok {
+		out.QuestAccepted = s
 	}
 	d(&out.MenuEndQuest, dialogsSlotEndQuest)
 	d(&out.MenuReturn, dialogsSlotReturn)

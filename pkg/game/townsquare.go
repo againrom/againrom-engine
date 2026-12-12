@@ -158,6 +158,10 @@ var townConditions = map[string]func(t *townScreen) bool{
 	"save-admitted": func(t *townScreen) bool { return t.saveAdmitted() },
 	// The school's tip popup exists: built at entry and not closed.
 	"school-tip": func(t *townScreen) bool { return t.tipShown("school") },
+	// A session map's Inn shows its quest cards and Get and About quest; a
+	// town's Inn its campaign seats and Sleep, Hire and Talk.
+	"map-quests": func(t *townScreen) bool { return t.questPage() },
+	"town-inn":   func(t *townScreen) bool { return !t.questPage() },
 }
 
 // townHooks are the campaign hooks the description names, each run for the

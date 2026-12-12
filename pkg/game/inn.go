@@ -66,6 +66,9 @@ func hostInnProfile(m town.InnMode) innProfile {
 
 // innPageSeats keeps hires and talkers in campaign order.
 func (t *townScreen) innPageSeats() ([]innSeat, int) {
+	if t.questPage() {
+		return t.questSeats(), 0
+	}
 	p := t.innProfile()
 	options, hires := t.campaignTown().innInput(p)
 	return innSeats(p, t.sess.Town, options, hires)
@@ -114,6 +117,9 @@ func innSeatOfferRows(p innProfile, seats []innSeat, hires int, hired func(npc i
 	}
 	for i := hires; i < len(seats); i++ {
 		seat := &seats[i]
+		if seat.quest != nil {
+			continue
+		}
 		topic := p.rows.topic[0]
 		if seat.word.topic > 0 {
 			topic = p.rows.topic[1]
@@ -234,9 +240,12 @@ func (t *townScreen) innAct(rows []innRow, i int) ui.TownAction {
 	return rows[i].apply(t)
 }
 
+// innSeat is one seat of an inn page: a campaign word, or on a map Inn's
+// page a quest card.
 type innSeat struct {
 	word  innOffer
 	index int
+	quest *sim.InnOption
 }
 
 func (s innSeat) offer() TownOffer {
@@ -387,6 +396,8 @@ const (
 	innTalk
 	innExit
 	innActivate
+	innGet
+	innAbout
 )
 
 func innButtons(p innProfile, home *Town, seat *innSeat, sleep bool) [4]bool {
@@ -408,6 +419,8 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 		}
 	}
 	switch verb {
+	case innGet, innAbout:
+		return t.questAction(seat, verb)
 	case innSleep:
 		t.sleep()
 	case innExit:
@@ -498,7 +511,7 @@ func (in *InstallResources) roomButtonCaption(b town.ButtonSpec, hireSeat, hired
 	return ""
 }
 
-var innButtonVerbs = map[string]innVerb{"hire": innHire, "talk": innTalk, "exit": innExit}
+var innButtonVerbs = map[string]innVerb{"hire": innHire, "talk": innTalk, "exit": innExit, "get": innGet, "about": innAbout}
 
 // innButtonVerb maps a control name to its inn verb; the Sleep control is
 // recognised by the one test sleep.go owns.
@@ -516,6 +529,12 @@ func innControl(p innProfile, home *Town, seats []innSeat, selected, exitRow int
 		seat = &seats[selected]
 	}
 	verb, found := innButtonVerb(name)
+	if found && (verb == innGet || verb == innAbout) {
+		if seat == nil || seat.quest == nil {
+			return ui.TownSquareControl{}, false
+		}
+		return ui.TownSquareControl{Kind: ui.TownSquareControlButton, Door: button}, true
+	}
 	if !found || !innButtons(p, home, seat, true)[verb] {
 		return ui.TownSquareControl{}, false
 	}
@@ -534,7 +553,7 @@ func innControl(p innProfile, home *Town, seats []innSeat, selected, exitRow int
 
 func (t *townScreen) TownSquareButton(i int) ui.TownAction {
 	d := t.townDescription()
-	r := d.Room(t.roomName())
+	r := t.pageRoom(d.Room(t.roomName()))
 	if r == nil || i < 0 || i >= len(r.Buttons) {
 		return ui.TownAction{}
 	}

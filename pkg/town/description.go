@@ -521,9 +521,11 @@ type RoomSpec struct {
 	MusicRule *RoomMusicSpec `json:"music-rule"`
 	// Seats and Buttons are a page's own controls as data: the seat grid its
 	// page draws the campaign's roster in, and its buttons in index order.
-	Seats   *SeatSpec    `json:"seats"`
-	Buttons []ButtonSpec `json:"buttons"`
-	Regions []RegionSpec `json:"regions"`
+	Seats *SeatSpec `json:"seats"`
+	// QuestSeats is the grid a map Inn's quest cards take instead of Seats.
+	QuestSeats *SeatSpec    `json:"quest-seats"`
+	Buttons    []ButtonSpec `json:"buttons"`
+	Regions    []RegionSpec `json:"regions"`
 	// Pane is the page's character pane; nil shows none.
 	Pane *PaneSpec `json:"pane"`
 	// Shop is a shop page's own drawing rules; nil keeps the first game's.

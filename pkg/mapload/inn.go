@@ -21,6 +21,9 @@ func InnPlacements(m *alm.Map, t *Table) sim.InnMap {
 		if u.DefID&4 != 0 {
 			inns.Escorts = append(inns.Escorts, sim.EntityID(i))
 		}
+		if u.DefID&1 != 0 {
+			inns.Targets = append(inns.Targets, sim.EntityID(i))
+		}
 	}
 	return inns
 }

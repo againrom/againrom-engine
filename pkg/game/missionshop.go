@@ -93,6 +93,12 @@ type missionShopVisit struct {
 	rule      *visitRule
 	pack      *[]sim.ItemInstance
 	end       func()
+	// quests marks a session map's Inn: its page lists the Inn's quest
+	// cards. given is the card marked GIVEN, -1 for none, and giveUp the
+	// held quest's mark taken off (R2-ENGINE-3731).
+	quests bool
+	given  int
+	giveUp bool
 }
 
 type visitRule struct {
@@ -182,7 +188,8 @@ func (t *townScreen) OpenMissionShop() bool {
 		mw.shop.stock.inputEpoch = new(byte)
 	}
 	owner := uint32(e.Owner)
-	v := &missionShopVisit{saved: *t, live: mw, hero: hero, owner: owner, room: room, rule: rule}
+	v := &missionShopVisit{saved: *t, live: mw, hero: hero, owner: owner, room: room, rule: rule, given: -1}
+	v.quests = mw.shop.class == sim.VisitInn && mw.mission.buildings.visits
 	v.building = sim.BuildingVisit{Entity: hero, Structure: mw.shop.structure, Class: mw.shop.class, Town: mw.shop.town}
 	if v.building.Class == sim.VisitInn {
 		var privilege byte
@@ -240,6 +247,7 @@ func (t *townScreen) closeMissionShop() bool {
 	if v.building.Class != sim.VisitInn {
 		t.commitMissionDeal(v)
 	}
+	t.takeMarkedQuest()
 	t.dropMissionShop()
 	v.live.last = time.Time{}
 	return true

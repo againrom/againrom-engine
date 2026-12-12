@@ -4,14 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"againrom/pkg/secondshop"
 	"againrom/pkg/sim"
-	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
 
@@ -105,7 +103,7 @@ func TestSessionSecondShopBuyMovesTheUnitAndThePriceAndWrites(t *testing.T) {
 	}
 }
 
-func TestSessionSecondInnListsTheSinglePlayerOffers(t *testing.T) {
+func TestSessionSecondInnShowsNoCampaignSpeaker(t *testing.T) {
 	for _, tc := range secondVisitTowns {
 		t.Run(tc.name, func(t *testing.T) {
 			v := visitEnter(t, visitCasesOf(tc.inn)[1])
@@ -113,53 +111,22 @@ func TestSessionSecondInnListsTheSinglePlayerOffers(t *testing.T) {
 			if !s.MissionShopOpen() || s.roomName() != "inn" || c.current.id != tc.town {
 				t.Fatalf("page open %v room %q town %d, want the inn of town %d", s.MissionShopOpen(), s.roomName(), c.current.id, tc.town)
 			}
-			want := fmt.Sprint(innAt(tc.town, c.bank[768], nil).innOptions())
-			if got := fmt.Sprint(c.innOptions()); got != want || len(c.innOptions()) == 0 {
-				t.Fatalf("offers %s, want the single-player offers %s", got, want)
+			if len(c.innOptions()) == 0 {
+				t.Fatalf("town %d has no campaign offer to withhold", tc.town)
 			}
-			listed := false
+			seats, hires := s.innPageSeats()
 			for _, r := range s.Rows() {
-				listed = listed || strings.Contains(r.Text, fmt.Sprint(tc.innOffered))
-			}
-			if !listed {
-				t.Errorf("the page's rows %v list no offer of NPC %d", s.Rows(), tc.innOffered)
-			}
-			if rows := s.innRows(true); len(rows) == 0 || rows[0].verb != innSleep {
-				t.Errorf("the inn lost Sleep: %v", s.Rows())
-			}
-			s.composed.seat, c.innBits = -1, map[int]bool{tc.innOffered: true}
-			s.enterSeats()
-			if s.composed.seat != 0 || c.innBits != nil {
-				t.Fatal("inn entry did not select the first seat and refresh the hire state")
-			}
-			var o innOffer
-			for _, offer := range c.innOptions() {
-				if offer.kind == town.OfferMission && o.kind == 0 {
-					o = offer
+				if strings.Contains(r.Text, fmt.Sprint(tc.innOffered)) {
+					t.Errorf("the page's rows %v list the campaign's NPC %d", s.Rows(), tc.innOffered)
 				}
 			}
-			if o.kind != town.OfferMission {
-				t.Fatalf("town %d offers no mission", tc.town)
-			}
-			ref := *c
-			ref.available = slices.Clone(c.available)
-			ref.talkTo(o)
-			if ref.bank == c.bank && len(ref.available) == len(c.available) {
-				t.Fatalf("offer %+v changes nothing in the single-player rule", o)
-			}
-			s.startInnTalk(secondInnProfile(), innTalkRequest{building: TownTavern, npc: o.npc, word: &o, key: secondTalkKey(o.npc, o.topic),
-				payload: []byte("<NPC=1,PART=1>\r\nWord.\r\n"), loaded: true})
-			if c.bank != ref.bank || !slices.Equal(c.available, ref.available) {
-				t.Fatalf("taking offer %+v: available %v, the single-player rule gives %v", o, c.available, ref.available)
-			}
-			for range 4 {
-				s.AdvanceTownDialogue()
+			s.composed.seat = 0
+			s.enterSeats()
+			if len(seats) != 0 || hires != 0 || s.composed.seat != -1 || c.talking != nil {
+				t.Fatalf("session inn seats %+v, hires %d, selection %d: want no campaign speaker and no card selected", seats, hires, s.composed.seat)
 			}
 			if e := v.leave(t); e.X != v.cell.X || e.Y != v.cell.Y {
 				t.Fatalf("left at %d,%d, want his own cell %v", e.X, e.Y, v.cell)
-			}
-			if kept := secondOf(v.f.townUI.sess); kept.bank != ref.bank || !slices.Equal(kept.available, ref.available) {
-				t.Fatalf("the session kept available %v, want %v", kept.available, ref.available)
 			}
 		})
 	}
