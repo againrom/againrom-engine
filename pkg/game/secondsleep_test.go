@@ -61,7 +61,7 @@ func TestSecondInnSleepButtonAndCardProfiles(t *testing.T) {
 	for _, id := range []int{1, 2, 3} {
 		f, s := sleepTown(id)
 		d := s.townDescription()
-		r := d.Room("inn")
+		r := s.pageRoom(d.Room("inn"))
 		if len(r.Buttons) != 4 || r.Buttons[0].Name != "sleep" || r.Buttons[0].Word != "tavern.sleep" || r.Buttons[0].Rect.Rectangle() != ui.ShopButtonRect(0) {
 			t.Fatal("inn has no data-driven Sleep plaque", id, r.Buttons)
 		}

@@ -59,7 +59,7 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 	var events []innArrival
 	for _, site := range w.innMap.Sites {
 		for _, q := range w.rom2.InnQuests {
-			if q.State != innActive || q.Target != site.Key {
+			if q.State != innActive || q.Target == 0 || q.Target != site.Key {
 				continue
 			}
 			event := innArrival{target: site.Key, subject: q.Subject, parcel: q.Kind == innParcel}

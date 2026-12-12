@@ -604,7 +604,7 @@ func TestFlow(t *testing.T) {
 			"saveRefused": false,
 			"chargen":     false, "chargenBegin": false,
 			"chargenBack": false, "chargenGate": false, "newGameChargen": false, "newGameDirect": false,
-			"town": false, "townList": false,
+			"town": false, "townList": false, "townBox": false,
 			// One record: the screen shown over the running mission.
 			"cover":       false,
 			"endingSeams": false, "ending": false,

@@ -619,6 +619,8 @@ type flow struct {
 	// because those two are the only mutations the seam has.
 	town     TownScreen
 	townList *Picker
+	// townBox is the notice box open over the town page (townbox.go).
+	townBox townBox
 	// cover is the screen shown over the running mission, if any (cover.go).
 	cover coverShown
 
@@ -1584,7 +1586,7 @@ func (f *flow) escape() (exit bool) {
 		f.clearMessage()
 		return false
 	case ScreenTown:
-		if f.advanceTownDialogue() {
+		if f.advanceTownDialogue() || f.closeTownBox() {
 			return false
 		}
 		// ESCAPE UNWINDS A ROOM AT A TIME AND THEN THE TOWN, which is the same

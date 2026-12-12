@@ -21,7 +21,9 @@ type Words struct {
 	// TEXT-HOVERCHAR-050 / TEXT-HOVERROOM-051 / TEXT-HOVERTEXT-052:
 	// finite main.txt table, indexed by the confirmed hover consumers.
 	// Missing installed entries stay empty and suppress that tooltip.
-	Hover     [274]string
+	// Slots 285..357 are the map Inn page's quest card lines, map regions
+	// and captions.
+	Hover     [358]string
 	SiteHints [19]string // TEXT-HOVERTEXT-052, sites.txt local marker indices.
 	// The dialogue and legacy single-button panel control, global slot 77
 	// (`MENU-STRTAB-008`, L06181). Success and failure use their own
@@ -73,7 +75,10 @@ type Words struct {
 	OutcomeContinue string
 	// NewMission is patch.txt row 0x61, the line the second game's script
 	// event 250 posts (R2-ENGINE-891).
-	NewMission      string
+	NewMission string
+	// QuestAccepted is patch.txt row 0x58, the line a quest taken at a map
+	// Inn posts (owner observation, DIV-5310).
+	QuestAccepted   string
 	MenuExitMain    string
 	MenuExitWindows string
 
@@ -291,6 +296,7 @@ func AuthoredWords() Words {
 		MenuQuestObjectives: "~QUEST OBJECTIVES",
 		QuestHeading:        "Quest Objectives and Hints:",
 		NewMission:          "You've got a new mission!",
+		QuestAccepted:       "You have accepted the quest",
 		MenuEndQuest:        "~END QUEST",
 		MenuReturn:          "~RETURN TO GAME",
 		MenuAbort:           "ABORT GAME",

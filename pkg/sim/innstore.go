@@ -44,6 +44,8 @@ type InnQuest struct {
 	Prizes                        []ItemInstance `json:",omitempty"`
 	Ready                         bool           `json:",omitempty"`
 	OfferPasses                   uint8          `json:",omitempty"`
+	// Count is a hunt's kill count; zero on every other kind.
+	Count uint8 `json:",omitempty"`
 }
 
 func cloneInnQuests(rows []InnQuest) []InnQuest {
@@ -73,7 +75,10 @@ func (r innRecords) validate() error {
 		return fmt.Errorf("sim: too many inn quests")
 	}
 	for _, q := range rows {
-		if q.Kind < innEscort || q.Kind > innMessage || q.State > innOffered || q.Owner == 0 || q.Target == 0 || q.Target == q.Giver ||
+		hunt := q.Kind == innKill || q.Kind == innHunt
+		if !hunt && (q.Kind < innEscort || q.Kind > innMessage || q.Target == 0 || q.Target == q.Giver || q.Count != 0) ||
+			hunt && (q.Target != 0 || q.Kind == innKill && q.Count != 1 || q.Count == 0 || q.Count > innHuntMost) ||
+			q.State > innOffered || q.Owner == 0 ||
 			q.Kind == innParcel && (q.Subject == 0 || q.Subject > 65535) ||
 			len(q.Prizes) > 254 || q.Ready && q.State != innFinished || !q.Ready && len(q.Prizes) > 0 ||
 			q.OfferPasses > 121 || q.State != innOffered && q.OfferPasses != 0 {

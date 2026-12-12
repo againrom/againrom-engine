@@ -16,7 +16,7 @@ func TestSecondInnButtonsAreSleepFirstInTheShopsLayout(t *testing.T) {
 	order := []string{"sleep", "hire", "talk", "exit"}
 	for _, id := range []int{1, 2, 3} {
 		_, s := sleepTown(id)
-		r := s.townDescription().Room("inn")
+		r := s.pageRoom(s.townDescription().Room("inn"))
 		if len(r.Buttons) != len(order) {
 			t.Fatalf("town %d: %d buttons", id, len(r.Buttons))
 		}

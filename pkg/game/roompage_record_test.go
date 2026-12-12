@@ -95,7 +95,11 @@ func TestRoomPageRecord(t *testing.T) {
 					line("%s person %d known %v lines %v", key, i, patron.known, ui.PanelStatement(ui.AuthoredPanelLayout(), patron.subject))
 				}
 			}
-			for i, b := range r.Buttons {
+			buttons := r.Buttons
+			if innPage(r) {
+				buttons = s.pageRoom(r).Buttons
+			}
+			for i, b := range buttons {
 				line("%s button %d %s %v", key, i, b.Name, b.Rect.Rectangle())
 				for _, p := range recordPageEdges(b.Rect.Rectangle()) {
 					s.composed.pointer = p

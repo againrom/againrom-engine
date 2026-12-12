@@ -84,6 +84,10 @@ func mapInnCycle(t *testing.T, kind string) {
 		c.objects[0].Field0E = 1
 		want = "Escort the knight"
 	}
+	if kind != "escort" {
+		guard := secondGuardMission()
+		c.humans, c.units = guard.humans, guard.units
+	}
 	c.buildings[67] = dbEntry{name: "Inn", params: []int32{1, 1, 0, 100, 1, 1}}
 	f, app, screen, _ := secondBagFrontOf(t, nil, c)
 	secondBagEnter(t, f, app, screen)
@@ -147,6 +151,11 @@ func mapInnCycle(t *testing.T, kind string) {
 		index := slices.IndexFunc(rows, func(r ui.TownRow) bool { return strings.Contains(r.Text, want) })
 		if index < 1 || rows[0].Text != f.Words.TavernSleep {
 			t.Fatalf("Sleep or quest.txt offer %q missing in the inn: %+v", want, rows)
+		}
+		for _, q := range f.live.world.CurrentPolicy().ROM2.InnQuests {
+			if q.Kind == 1 || q.Kind == 2 {
+				t.Fatalf("single-player Inn built a hunt or kill offer: %+v", q)
+			}
 		}
 		return index
 	}
