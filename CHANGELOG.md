@@ -21,6 +21,7 @@ modder or developer can notice gets no entry.
 
 - [ROM2] A new multiplayer character's file now holds its starting skill experience; an invisible unit stays hidden when it attacks an ownerless creature or building, and while it walks up to a building.
 - [ROM2] Foot soldiers and other non-mage humans without a bow no longer strike flying creatures (bats, dragons, succubi), as in the Russian edition, on both editions.
+- [BASE] With the spell book open, F5 to F8 now pick the spell as a click on its book cell does, and the next click on a target casts it.
 
 ## 0.170.0
 

@@ -49,12 +49,10 @@ func TestQuickSpellFeedbackDoesNotConflateCurrentArmOrSlot(t *testing.T) {
 	}
 	v.quickSpell(0, false, -1, -1)
 	selected, _, _ := v.spellbookPresent()
-	if selected.RGBAAt(cell.Min.X, cell.Min.Y) != spellbookSelected || v.spellArmed {
-		t.Fatal("current cell not marked independently of Cast")
+	if selected.RGBAAt(cell.Min.X, cell.Min.Y) != spellbookSelected || !v.spellArmed {
+		t.Fatal("open-book key is not the cell click's arm")
 	}
-	if _, ok := commandPanelSelected(v); ok {
-		t.Fatal("select-only key lit an armed command")
-	}
+	v.clearArmedCast()
 	v.toggleHudPanel(hudPanelBook)
 	v.quickSpell(0, false, -1, -1)
 	if cell, ok := commandPanelSelected(v); !ok || cell != commandCellCast {
@@ -188,12 +186,10 @@ func TestQuickSpellInvokeCurrentAndArmedAreSeparate(t *testing.T) {
 	_, v, slots := quickSpellApp(t)
 	*slots = spellSlots(89, 3)
 	v.quickSpell(0, false, -1, -1)
-	if v.selectedSpell != 89 || v.missionMode() != modeNone {
-		t.Fatal("open-book invocation must select only")
+	if v.selectedSpell != 89 || !v.spellModeLive() {
+		t.Fatal("open-book invocation must arm as a cell click does")
 	}
-	if _, selected := commandPanelSelected(v); selected {
-		t.Fatal("select-only invocation lit armed command overlay")
-	}
+	v.clearArmedCast()
 	v.toggleHudPanel(hudPanelBook)
 	v.quickSpell(0, false, -1, -1)
 	if v.selectedSpell != 89 || v.missionMode() != modeCast || v.hudShown(hudPanelBook) {
@@ -268,7 +264,7 @@ func TestQuickSpellHeadlessAliasesAndScaledHover(t *testing.T) {
 		if err := a.HeadlessKey(key); err != nil {
 			t.Fatal(err)
 		}
-		if slots[i].Spell != uint32(100+i) || v.selectedSpell != slots[i].Spell || v.spellArmed {
+		if slots[i].Spell != uint32(100+i) || v.selectedSpell != slots[i].Spell || !v.spellArmed {
 			t.Fatalf("alias %s: slots%v current%d", key, *slots, v.selectedSpell)
 		}
 	}

@@ -326,3 +326,15 @@ func TestRightClickCancelClosesTheBookWhenCastIsArmedWhoeverOpenedIt(t *testing.
 		t.Fatalf("cancel with no spell chosen: book %v sel %v, want open and deselected", v.hudShown(hudPanelBook), v.sel)
 	}
 }
+
+func TestQuickKeyWithTheBookOpenIsAClickOnTheCell(t *testing.T) {
+	a, v := castCursorApp(t)
+	pressPanelKey(t, a, "space")
+	slots := spellSlots(castTarget)
+	v.SetQuickSpells(&slots)
+	v.quickSpell(0, false, -1, -1)
+	x, y := cellPoint(v, castCells.other[0], castCells.other[1])
+	if ords, _ := tapAt(v, x, y); len(ords) != 1 || ords[0].kind != orderKindCast || ords[0].victim != panelVictimID {
+		t.Fatalf("quick key with the book open, then a click on a unit: %+v", ords)
+	}
+}
