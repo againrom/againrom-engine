@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"againrom/pkg/mapload"
+	"againrom/pkg/render/text"
 	"againrom/pkg/screenart"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
@@ -25,12 +26,14 @@ const (
 	questRegionSide     = 5
 )
 
-// questPage reports whether the shown inn page is a session map's Inn: its
-// seats are the Inn's quest cards for the visitor.
-func (t *townScreen) questPage() bool { return t != nil && t.visit != nil && t.visit.quests }
+// questPage reports whether the shown inn page is a map Inn's whose profile
+// seats the Inn's quest cards for the visitor.
+func (t *townScreen) questPage() bool {
+	return t != nil && t.visit != nil && t.innProfile().seats == innQuestCards
+}
 
 // pageRoom is room r as the page shows it now: only the buttons whose
-// condition holds, and on a map Inn's page the quest card grid as its seats.
+// condition holds, and on a quest card page the quest card grid as its seats.
 func (t *townScreen) pageRoom(r *town.RoomSpec) *town.RoomSpec {
 	if r == nil {
 		return nil
@@ -54,7 +57,7 @@ func (t *townScreen) pageRoom(r *town.RoomSpec) *town.RoomSpec {
 // (R2-ENGINE-3731). About quest shows the kind's description.
 func (t *townScreen) questAction(seat *innSeat, verb innVerb) ui.TownAction {
 	v := t.visit
-	if !t.questPage() || seat == nil || seat.quest == nil {
+	if v == nil || seat == nil || seat.quest == nil {
 		return ui.TownAction{}
 	}
 	if verb == innAbout {
@@ -73,9 +76,10 @@ func (t *townScreen) questAction(seat *innSeat, verb innVerb) ui.TownAction {
 	return ui.TownAction{}
 }
 
-// TownBox is the About quest box's text over a map Inn's page.
+// TownBox is the About quest box's text over a map Inn's page; About quest
+// on a quest card alone sets it.
 func (t *townScreen) TownBox() string {
-	if !t.questPage() {
+	if t == nil || t.visit == nil {
 		return ""
 	}
 	return t.visit.about
@@ -83,7 +87,7 @@ func (t *townScreen) TownBox() string {
 
 // CloseTownBox closes the About quest box; the page stays as it was.
 func (t *townScreen) CloseTownBox() {
-	if t.questPage() {
+	if t != nil && t.visit != nil {
 		t.visit.about = ""
 	}
 }
@@ -276,55 +280,43 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 	return format
 }
 
-// questPage is the map Inn's page: each card's back and its kind's picture,
-// the GIVEN mark on the marked card, and the selected card's line on the
-// card board and its target's portrait in the figure frame.
-func (v roomPageView) questPage(r *town.RoomSpec, page *screenart.Set, list []innSeat, words ui.Words, content roomPageContents) ui.RoomPage {
+// questCards are the quest card seats' inputs and person on the page: each
+// card's kind picture, the mark on the marked card or on the held quest's
+// card while it is kept, and the selected card's line in font on the card
+// board with its target's portrait in the figure frame.
+func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []innSeat, font *text.Font) ([]roomSeatInput, ui.RoomPerson) {
 	t := v.t
-	for _, b := range r.Buttons {
-		rb := ui.RoomButton{Rect: b.Rect.Rectangle(), Off: page.Picture(b.Off), Caption: t.in.roomButtonCaption(b, false, false)}
-		if b.On != "" {
-			rb.On = page.Picture(b.On)
-		}
-		content.buttons = append(content.buttons, rb)
-	}
-	// The GIVEN mark and the selected card's line draw in the card font.
-	content.font = t.in.missionCardFont()
-	content.hired = mainWord(&words, mainSlotQuestGiven, false)
-	content.appearance = &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}}}
 	icons := page.Pictures("quest")
 	w := t.visit.live.world
-	_, held := t.visit.building.InnHeld(t.visit.live.world)
+	_, held := t.visit.building.InnHeld(w)
+	var seats []roomSeatInput
 	for i, s := range list {
 		in := roomSeatInput{hired: i == t.visit.given || held && !t.visit.giveUp}
 		if k := int(s.quest.Kind) - 1; k >= 0 && k < len(icons) && icons[k] != nil {
 			in.frames = []image.Image{icons[k]}
 		}
-		content.seats = append(content.seats, in)
+		seats = append(seats, in)
 	}
-	if seat := t.composed.seat; seat >= 0 && seat < len(list) {
-		o := *list[seat].quest
-		font := content.font
-		if font == nil {
-			font = t.in.tipFont()
-		}
-		if font == nil {
-			font = t.in.Font.Value()
-		}
-		var portrait *image.RGBA
-		if t.in.Units != nil {
-			class, _, _ := t.questTarget(w, o)
-			if class < 0 {
-				content.person = placeNotePerson(r.Seats, v.Size(), font, t.questCardText(w, o), nil)
-				return buildRoomPage(r, page.Picture, len(list), 0, content)
-			}
+	seat := t.composed.seat
+	if seat < 0 || seat >= len(list) {
+		return seats, ui.RoomPerson{}
+	}
+	o := *list[seat].quest
+	if font == nil {
+		font = t.in.tipFont()
+	}
+	if font == nil {
+		font = t.in.Font.Value()
+	}
+	var portrait *image.RGBA
+	if t.in.Units != nil {
+		if class, _, _ := t.questTarget(w, o); class >= 0 {
 			var src entrySource
 			if t.in.Archives != nil {
 				src = t.in.Archives.Containers
 			}
 			portrait = classPortrait(src, t.in.Units.Classes[class], 0, make(map[string]*image.RGBA))
 		}
-		content.person = placeNotePerson(r.Seats, v.Size(), font, t.questCardText(w, o), portrait)
 	}
-	return buildRoomPage(r, page.Picture, len(list), 0, content)
+	return seats, placeNotePerson(r.Seats, v.Size(), font, t.questCardText(w, o), portrait)
 }

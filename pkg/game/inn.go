@@ -21,7 +21,31 @@ type innProfile struct {
 	hire                                     *hireProfile
 	hireTalkKey                              string
 	rows                                     innRowProfile
+	// The page: where its seats come from, the main-text slot of the mark
+	// a hired or GIVEN seat shows and the caption placement it shows in
+	// (nil: the seat grid's), whether the mark and the selected seat's
+	// line draw in the card font, whether the page opens with no seat
+	// selected and shows no room tip, and whether a map visit to the Inn
+	// shows this page rather than its delivery list.
+	seats                                       innSeatSource
+	mark                                        int
+	markAppearance                              *town.SeatAppearance
+	cardFont, noFirstSeat, noRoomTip, visitPage bool
 }
+
+// innSeatSource is where an inn page's seats come from.
+type innSeatSource uint8
+
+const (
+	// innCampaignSeats are the campaign's hires and talkers.
+	innCampaignSeats innSeatSource = iota
+	// innQuestCards are the visited map Inn's quest cards for the visitor.
+	innQuestCards
+)
+
+// innSessionMode is the inn mode a session map's Inn visit names; no town
+// description names it.
+const innSessionMode town.InnMode = "session"
 
 // innRowProfile is how an inn page lists its rows: a Sleep row first, the
 // hire seats listed, whether choosing a seat row selects that seat, the
@@ -41,19 +65,35 @@ type innRowProfile struct {
 // key (R2-ENGINE-220, DIV-2635); its rows are Sleep, then HIRE or FIRE per
 // hire seat (R2-ENGINE-246) and TALK per talk seat, then the exit. The
 // chapter's rows are its talk seats only, one with nothing to say listed
-// and choosable, which is REG-SCN-064's zero arm.
+// and choosable, which is REG-SCN-064's zero arm. The session row is the
+// bank's with the session map Inn's page: its quest cards as seats, the
+// GIVEN mark in the card font, no card selected at entry and no room tip.
 var hostInnProfiles = map[town.InnMode]*innProfile{
 	town.InnChapter: {liveOffers: true,
 		tokenActors: true, disablePoorHire: true, squadHire: true, joinOnOpen: true, queueOffers: true, hire: &tavernHires,
 		rows: innRowProfile{talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
-			quiet: "the tavern is quiet - nobody here has work in this chapter"}},
+			quiet: "the tavern is quiet - nobody here has work in this chapter"},
+		mark: secondInnHiredMark},
 	town.InnBank: {uniqueSpeakers: true, identityActors: true, keyedActors: true,
 		sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
-		rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit}},
+		rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
+		mark: secondInnHiredMark},
+	innSessionMode: {uniqueSpeakers: true, identityActors: true, keyedActors: true,
+		sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
+		rows:  innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
+		seats: innQuestCards, mark: mainSlotQuestGiven,
+		markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}}},
+		cardFont:       true, noFirstSeat: true, noRoomTip: true, visitPage: true},
 }
 
-// innProfile is the profile the town host's inn mode names.
-func (t *townScreen) innProfile() innProfile { return hostInnProfile(t.hostRules().Inn) }
+// innProfile is the profile the shown map visit's inn mode names, else the
+// one the town host's inn mode names.
+func (t *townScreen) innProfile() innProfile {
+	if t.visit != nil && t.visit.inn != "" {
+		return hostInnProfile(t.visit.inn)
+	}
+	return hostInnProfile(t.hostRules().Inn)
+}
 
 // hostInnProfile is the profile inn mode m names, and the chapter profile
 // where it names none.
@@ -64,12 +104,13 @@ func hostInnProfile(m town.InnMode) innProfile {
 	return *hostInnProfiles[town.InnChapter]
 }
 
-// innPageSeats keeps hires and talkers in campaign order.
+// innPageSeats are the page's seats from its profile's source: the quest
+// cards, or hires and talkers in campaign order.
 func (t *townScreen) innPageSeats() ([]innSeat, int) {
-	if t.questPage() {
+	p := t.innProfile()
+	if p.seats == innQuestCards {
 		return t.questSeats(), 0
 	}
-	p := t.innProfile()
 	options, hires := t.campaignTown().innInput(p)
 	return innSeats(p, t.sess.Town, options, hires)
 }

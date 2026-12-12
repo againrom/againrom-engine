@@ -250,8 +250,8 @@ func (t *townScreen) enterSeats() {
 	t.sess.addOfferIdentities(t.in.townInstall(), base.JoinInnEntry, c.innOptions())
 	t.composed.patrons = nil
 	t.composed.seat = -1
-	// A map Inn's page opens with no card selected (owner observation).
-	if seats, _ := t.innPageSeats(); len(seats) > 0 && !t.questPage() {
+	// A quest card page opens with no card selected (owner observation).
+	if seats, _ := t.innPageSeats(); len(seats) > 0 && !t.innProfile().noFirstSeat {
 		t.composed.seat = 0
 	}
 	t.composed.seatFrames, t.composed.seatHeldOn = nil, false
@@ -416,21 +416,18 @@ func (in *InstallResources) roomButtonStyle(d *town.Description) *ui.RoomButtonS
 // (R2-ENGINE-497).
 const secondInnHiredMark = 257
 
-// page is the inn page as the room's data lays it out: each seat's back
-// and its person's frame, the hired mark over a hire actor whose copied word
-// has the high bit, and the selected seat's person. No hire actor is drawn
-// while no seat is selected (R2-ENGINE-497, DIV-2964).
+// page is the inn page as the room's data and the inn profile lay it out:
+// the buttons, each seat's back and input from the profile's seat source,
+// the profile's mark in its font and placement, and the selected seat's
+// person.
 func (v roomPageView) page(r *town.RoomSpec, page *screenart.Set, words ui.Words, font *text.Font) ui.RoomPage {
-	c := v.t.state()
+	p := v.t.innProfile()
 	list, hires, targets := v.controls(r)
 	r = v.t.pageRoom(r)
-	content := roomPageContents{font: font, style: v.t.in.roomButtonStyle(v.d)}
+	content := roomPageContents{font: font, style: v.t.in.roomButtonStyle(v.d), appearance: p.markAppearance}
 	content.targets = targets
-	if v.t.questPage() {
-		return v.questPage(r, page, list, words, content)
-	}
-	if r.Seats != nil {
-		content.person = v.patron(r, page)
+	if p.cardFont {
+		content.font = v.t.in.missionCardFont()
 	}
 	hireSeat, hired := v.hireSeat()
 	for _, b := range r.Buttons {
@@ -443,22 +440,32 @@ func (v roomPageView) page(r *town.RoomSpec, page *screenart.Set, words ui.Words
 	if r.Seats == nil {
 		return buildRoomPage(r, page.Picture, 0, 0, content)
 	}
-	if secondInnHiredMark < len(words.Hover) {
-		content.hired = words.Hover[secondInnHiredMark]
+	content.hired = mainWord(&words, p.mark, false)
+	if p.seats == innQuestCards {
+		content.seats, content.person = v.questCards(r, page, list, content.font)
+	} else {
+		content.seats, content.person = v.campaignSeats(r, page, list, hires), v.patron(r, page)
 	}
+	return buildRoomPage(r, page.Picture, len(list), hires, content)
+}
+
+// campaignSeats are the campaign seats' inputs: each person's frame, and
+// the hired mark over a hire actor whose copied word has the high bit. No
+// hire actor is drawn while no seat is selected (R2-ENGINE-497, DIV-2964).
+func (v roomPageView) campaignSeats(r *town.RoomSpec, page *screenart.Set, list []innSeat, hires int) []roomSeatInput {
+	c := v.t.state()
+	var seats []roomSeatInput
 	for i, o := range list {
 		s := roomSeatInput{}
 		if i < hires && v.t.composed.seat < 0 {
 			s.hidden = true
 		} else {
 			s.frames, s.frame = v.t.innPatron(r, page, o.word.npc).frames, v.t.seatFrame(i)
-			if i < hires && c.hired(o.word.npc) && secondInnHiredMark < len(words.Hover) {
-				s.hired = true
-			}
+			s.hired = i < hires && c.hired(o.word.npc)
 		}
-		content.seats = append(content.seats, s)
+		seats = append(seats, s)
 	}
-	return buildRoomPage(r, page.Picture, len(list), hires, content)
+	return seats
 }
 
 // hireSeat reports whether the selected seat is a hire actor's and whether
@@ -501,8 +508,9 @@ func (v roomPageView) ControlAt(p image.Point) (ui.TownSquareControl, bool) {
 
 func (v roomPageView) controls(r *town.RoomSpec) ([]innSeat, int, []ui.RoomControl) {
 	list, hires := v.t.innPageSeats()
+	// A profile that lists an exit row exits on the row list's last row.
 	exitRow := len(list) + len(v.t.innMapChoiceRows()) + 1
-	if v.t.questPage() {
+	if v.t.innProfile().rows.exit != "" {
 		exitRow = len(v.t.innRows(true)) - 1
 	}
 	var targets []ui.RoomControl

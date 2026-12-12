@@ -27,6 +27,12 @@ var innProfileTypes = map[string]bool{"innProfile": true, "innRowProfile": true}
 // the caption word table names them.
 var innCaptionFields = map[string]bool{"TavernHire": true, "TavernFire": true, "TavernTalk": true, "TavernExit": true}
 
+// innPageViewBuilders are the room page view's methods that build a page:
+// page lays out the inn page an inn profile row describes, and ControlAt
+// hit-tests it. Another view method building a page is a second content
+// method of one Inn kind; that kind is a row of the profile table.
+var innPageViewBuilders = map[string]bool{"page": true, "ControlAt": true}
+
 // innPageNameEntries are the functions that may still compare a room's page
 // with the inn page names, each with the reason it is not an inn page fork.
 var innPageNameEntries = map[string]string{
@@ -38,8 +44,9 @@ var innPageNameEntries = map[string]string{
 // LoadDrawnTextSources returns them, each second builder of the inn page:
 // a read of the profile table outside its picker, a profile literal, a call
 // of the row producer outside its caller, a read of a named caption word
-// outside the caption word table, and a comparison or case of a .Page
-// selector with "tavern" or "inn" outside innPageNameEntries.
+// outside the caption word table, a comparison or case of a .Page selector
+// with "tavern" or "inn" outside innPageNameEntries, and a room page built
+// by a roomPageView method outside innPageViewBuilders.
 func CheckInnPage(files map[string]string) []Violation {
 	names := make([]string, 0, len(files))
 	for name := range files {
@@ -65,6 +72,7 @@ func CheckInnPage(files map[string]string) []Violation {
 			switch d := decl.(type) {
 			case *ast.FuncDecl:
 				owner = d.Name.Name
+				vs = append(vs, innPageContentFork(d, at)...)
 			case *ast.GenDecl:
 				owner = genDeclName(d)
 			}
@@ -87,6 +95,31 @@ func genDeclName(d *ast.GenDecl) string {
 
 var innOfferSourceMarkers = map[string]bool{
 	"choice": true, "InnOption": true, "InnOptions": true, "ChooseInn": true, "innMapChoice": true,
+}
+
+// innPageContentFork reports a roomPageView method outside
+// innPageViewBuilders that calls buildRoomPage.
+func innPageContentFork(d *ast.FuncDecl, at func(ast.Node) string) []Violation {
+	if d.Recv == nil || len(d.Recv.List) != 1 || d.Body == nil || innPageViewBuilders[d.Name.Name] {
+		return nil
+	}
+	typ := d.Recv.List[0].Type
+	if p, ok := typ.(*ast.StarExpr); ok {
+		typ = p.X
+	}
+	if id, ok := typ.(*ast.Ident); !ok || id.Name != "roomPageView" {
+		return nil
+	}
+	var vs []Violation
+	ast.Inspect(d.Body, func(n ast.Node) bool {
+		if c, ok := n.(*ast.CallExpr); ok {
+			if id, ok := c.Fun.(*ast.Ident); ok && id.Name == "buildRoomPage" {
+				vs = append(vs, Violation{From: at(c), Reason: d.Name.Name + " builds a room page beside page; an Inn kind's page is a row of " + innProfileTable})
+			}
+		}
+		return true
+	})
+	return vs
 }
 
 func innPageForks(body ast.Node, owner string, at func(ast.Node) string) []Violation {

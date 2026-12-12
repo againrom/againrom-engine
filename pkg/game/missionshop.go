@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
 
@@ -118,11 +119,13 @@ type missionShopVisit struct {
 	rule      *visitRule
 	pack      *[]sim.ItemInstance
 	end       func()
-	// quests marks a session map's Inn: its page lists the Inn's quest
-	// cards. given is the card marked GIVEN, -1 for none, and giveUp the
-	// held quest's mark taken off (R2-ENGINE-3731). about is the text of
-	// the About quest box open over the page, empty for none.
-	quests bool
+	// inn is the inn mode whose profile the visit's Inn page reads, empty
+	// for the town host's; a session map's Inn names innSessionMode, whose
+	// page lists the Inn's quest cards. given is the card marked GIVEN, -1
+	// for none, and giveUp the held quest's mark taken off (R2-ENGINE-3731).
+	// about is the text of the About quest box open over the page, empty
+	// for none.
+	inn    town.InnMode
 	given  int
 	giveUp bool
 	about  string
@@ -222,7 +225,9 @@ func (t *townScreen) OpenMissionShop() bool {
 	}
 	owner := uint32(e.Owner)
 	v := &missionShopVisit{saved: *t, live: mw, hero: hero, owner: owner, room: room, rule: rule, given: -1}
-	v.quests = mw.shop.class == sim.VisitInn && mw.mission.buildings.visits
+	if mw.shop.class == sim.VisitInn && mw.mission.buildings.visits {
+		v.inn = innSessionMode
+	}
 	v.building = sim.BuildingVisit{Entity: hero, Structure: mw.shop.structure, Class: mw.shop.class, Town: mw.shop.town}
 	if v.building.Class == sim.VisitInn {
 		v.building.OpenInn(mw.world, mw.innPrivilege(owner))

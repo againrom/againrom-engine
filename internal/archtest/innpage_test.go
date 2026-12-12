@@ -29,6 +29,8 @@ func TestCheckInnPageNamesEachPlantedShape(t *testing.T) {
 		{"the retired square entry", "package game\nfunc AtTownSquare(r *town.RoomSpec) bool { return r.Page == \"inn\" }\n", "AtTownSquare compares a page"},
 		{"a page that is not an inn", "package game\nfunc f(r *town.RoomSpec) bool { return r.Page == \"school\" }\n", ""},
 		{"a room name", "package game\nfunc f(t *townScreen) bool { return t.roomName() == \"inn\" }\n", ""},
+		{"a second inn page content method", "package game\nfunc (v roomPageView) questPage() ui.RoomPage { return buildRoomPage(nil, nil, 0, 0) }\n", "questPage builds a room page beside page"},
+		{"the inn page and its hit test", "package game\nfunc (v roomPageView) page() ui.RoomPage { return buildRoomPage(nil, nil, 0, 0) }\nfunc (v roomPageView) ControlAt() { buildRoomPage(nil, nil, 0, 0) }\n", ""},
 		{"the picker", "package game\nfunc g() innProfile { return hostInnProfile(0) }\n", ""},
 		{"offer carries choice", "package game\ntype innOffer struct{ choice *int }\n", "innOffer declares source-only choice"},
 		{"list branches on choice", "package game\nfunc innPageRows(s []seat) { if s[0].choice != nil {} }\n", "innPageRows branches on offer source choice"},
