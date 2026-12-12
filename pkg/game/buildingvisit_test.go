@@ -343,8 +343,8 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 		}
 	}
 	s.Back()
-	taken := w.InnTaken(owner)
-	if s.MissionShopOpen() || len(taken) != 1 || taken[0].Count != 3 {
-		t.Fatalf("Exit took %+v, want the GIVEN card's hunt of three", taken)
+	taken := w.CurrentPolicy().ROM2.InnQuests
+	if s.MissionShopOpen() || len(taken) != 1 || taken[0].State != 0 || taken[0].Count != 3 {
+		t.Fatalf("Exit left %+v, want the GIVEN card's hunt of three open", taken)
 	}
 }

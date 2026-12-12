@@ -313,19 +313,6 @@ func (v BuildingVisit) InnHeld(w *World) (InnOption, bool) {
 	return InnOption{}, false
 }
 
-// InnTaken is player owner's open quests in row order, the map's quest panel.
-func (w *World) InnTaken(owner uint32) []InnOption {
-	var out []InnOption
-	for i, q := range w.rom2.InnQuests {
-		if q.Owner == owner && q.State == innActive {
-			if o, ok := q.option(w, i); ok {
-				out = append(out, o)
-			}
-		}
-	}
-	return out
-}
-
 func (v BuildingVisit) ChooseInn(w *World, request uint32) bool {
 	if request == InnGiveUp {
 		e, site, ok := v.inn(w)
