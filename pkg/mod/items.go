@@ -11,7 +11,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"unicode/utf8"
 )
 
 var itemKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
@@ -444,6 +443,10 @@ func lookupOrder(order []string, load func(lang string) (Strings, error)) (func(
 // its string in the game's language and reports whether the key exists; lang
 // names that language in a refusal. A refusal names the file and the line.
 func ParseItems(id, file string, data []byte, text func(key string) (string, bool), lang string) (ItemData, error) {
+	return parseItems(id, "", file, data, text, lang)
+}
+
+func parseItems(id, dir, file string, data []byte, text func(string) (string, bool), lang string) (ItemData, error) {
 	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
 	if err != nil {
 		return ItemData{}, fileError(file, err)
@@ -458,191 +461,257 @@ func ParseItems(id, file string, data []byte, text func(key string) (string, boo
 	var out ItemData
 	keys := map[string]int{}
 	for _, t := range tables[1:] {
-		switch {
-		case t.name == "item" && t.array:
-			row, err := itemRowFrom(id, file, t, text, lang)
-			if err != nil {
-				return ItemData{}, err
-			}
-			if first, dup := keys[row.Key]; dup {
-				return ItemData{}, bad(t.line, "item key %q is already used at line %d", row.Key, first)
-			}
-			keys[row.Key] = t.line
-			out.Rows = append(out.Rows, row)
-		case t.name == "change" && t.array:
+		if t.array && t.name == "change" {
 			c, err := itemChangeFrom(id, file, t)
 			if err != nil {
 				return ItemData{}, err
 			}
 			out.Changes = append(out.Changes, c)
-		case t.name == "material" && t.array:
-			m, err := itemMaterialFrom(id, file, t, text, lang)
-			if err != nil {
-				return ItemData{}, err
-			}
-			out.Materials = append(out.Materials, m)
-		case t.name == "weapon" && t.array:
-			w, err := weaponRowFrom(id, file, t, text, lang)
-			if err != nil {
-				return ItemData{}, err
-			}
-			if first, dup := keys[w.Key]; dup {
-				return ItemData{}, bad(t.line, "key %q is already used at line %d", w.Key, first)
-			}
-			keys[w.Key] = t.line
-			out.Weapons = append(out.Weapons, w)
-		case t.name == "treasure" && t.array:
-			r, err := treasureRowFrom(id, file, t, text, lang)
-			if err != nil {
-				return ItemData{}, err
-			}
-			if first, dup := keys[r.Key]; dup {
-				return ItemData{}, bad(t.line, "key %q is already used at line %d", r.Key, first)
-			}
-			keys[r.Key] = t.line
-			out.Treasures = append(out.Treasures, r)
-		default:
+			continue
+		}
+		required, ok := itemRowKeys[t.name]
+		if !t.array || !ok {
 			return ItemData{}, bad(t.line, "unknown table %q (this file holds [[item]], [[change]], [[material]], [[weapon]] and [[treasure]])", t.name)
+		}
+		row := ItemRow{Mod: id, Dir: dir, File: file, Line: t.line, Suit: SuitAny}
+		if err := out.itemRowFrom(row, t, required, keys, text, lang); err != nil {
+			return ItemData{}, err
 		}
 	}
 	return out, nil
 }
 
-func itemRowFrom(id, file string, t tomlTable, text func(string) (string, bool), lang string) (ItemRow, error) {
+var itemRowKeys = map[string][]string{
+	"item":     {"key", "name", "slot", "stand-in"},
+	"material": {"item", "tier", "material", "allow"},
+	"weapon":   {"key", "name", "base"},
+	"treasure": {"key", "name", "price", "sprite"},
+}
+
+func (out *ItemData) itemRowFrom(r ItemRow, t tomlTable, required []string, keys map[string]int, text func(string) (string, bool), lang string) error {
+	file := r.File
 	bad := func(line int, format string, args ...any) error {
 		return &ItemFileError{File: file, Line: line, Msg: fmt.Sprintf(format, args...)}
 	}
-	r := ItemRow{Mod: id, File: file, Line: t.line, Suit: SuitAny}
-	var have = map[string]int{}
-	nameLine := t.line
+	var m ItemMaterial
+	var w WeaponRow
+	have := map[string]int{}
 	for _, p := range t.pairs {
 		have[p.key] = p.line
 		str := func() (string, error) {
+			if t.name != "item" && (p.val.kind != tomlString || strings.TrimSpace(p.val.str) == "") {
+				return "", bad(p.line, "%s must be a non-empty string", p.key)
+			}
 			if p.val.kind != tomlString {
 				return "", bad(p.line, "%s must be a string, not %s", p.key, p.val.kind)
 			}
 			return p.val.str, nil
 		}
-		num := func(max int64) (int32, error) {
-			if p.val.kind != tomlInt {
-				return 0, bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
-			}
-			if p.val.num < 0 || p.val.num > max {
-				return 0, bad(p.line, "%s is %d, outside 0..%d", p.key, p.val.num, max)
-			}
-			return int32(p.val.num), nil
-		}
 		var err error
-		switch p.key {
-		case "key":
-			if r.Key, err = str(); err == nil && !itemKeyPattern.MatchString(r.Key) {
-				err = bad(p.line, "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", r.Key)
-			}
-		case "name":
-			nameLine = p.line
+		switch {
+		case p.key == "name":
+			r.NameLine = p.line
 			r.NameKey, err = str()
-		case "slot":
-			if r.Slot, err = str(); err == nil {
-				n, ok := ItemSlots[r.Slot]
-				if !ok {
-					if r.Slot == "weapon" {
-						err = bad(p.line, "slot \"weapon\": a mod cannot add a weapon yet (slots: %s)", strings.Join(ItemSlotNames(), ", "))
-					} else {
-						err = bad(p.line, "unknown slot %q (slots: %s)", r.Slot, strings.Join(ItemSlotNames(), ", "))
-					}
-				}
-				r.SlotNo = n
-			}
-		case "defence":
-			r.Defence, err = num(maxItemDefence)
-		case "absorption":
-			r.Absorption, err = num(maxItemAbsorption)
-		case "weight":
-			r.Weight, err = num(maxItemWeight)
-		case "price":
-			r.Price, err = num(maxItemPrice)
-		case "sprite":
+		case p.key == "sprite":
 			r.SpriteLine = p.line
 			if r.Sprite, err = str(); err == nil {
 				_, err = ItemSprite.Check(file, p.line, "sprite", r.Sprite)
 			}
-		case "stand-in":
-			r.StandInLine = p.line
-			if r.StandIn, err = str(); err == nil && strings.TrimSpace(r.StandIn) == "" {
-				err = bad(p.line, "stand-in is empty")
+		case p.key == "key" && t.name != "material":
+			if r.Key, err = str(); err == nil && !itemKeyPattern.MatchString(r.Key) {
+				err = bad(p.line, "key %q must be 1 to 32 of a-z, 0-9 and '_', starting with a letter", r.Key)
 			}
-		case "for":
-			var who string
-			if who, err = str(); err == nil {
-				switch who {
-				case "any":
-					r.Suit = SuitAny
-				case "fighter":
-					r.Suit = SuitFighter
-				case "mage":
-					r.Suit = SuitMage
-				default:
-					err = bad(p.line, "for is %q; use any, fighter or mage", who)
+		case t.name == "material":
+			switch p.key {
+			case "item":
+				m.Item, err = str()
+			case "tier":
+				m.Tier, err = str()
+			case "material":
+				m.Material, err = str()
+			case "allow":
+				if p.val.kind != tomlBool {
+					err = bad(p.line, "allow must be true or false, not %s", p.val.kind)
 				}
+				m.Allow, m.AllowLine = p.val.flag, p.line
+			default:
+				err = bad(p.line, "unknown key %q in [[material]] (keys: item, tier, material, allow, sprite, name)", p.key)
 			}
-		case "layer":
-			r.LayerLine = p.line
-			var placement string
-			if placement, err = str(); err == nil {
-				switch placement {
-				case LayerMain:
-					r.Layer = ""
-				case LayerUnder, LayerOver:
-					r.Layer = placement
-				default:
-					err = bad(p.line, "layer is %q; use under, main or over", placement)
-				}
+		case t.name == "weapon":
+			if p.key == "base" {
+				w.BaseLine = p.line
+				w.Base, err = str()
+				break
 			}
-		case "anchor":
-			if r.Anchor, err = str(); err == nil {
-				n, ok := AnchorSlots[r.Anchor]
-				if !ok {
-					err = bad(p.line, "unknown anchor %q (anchors: %s)", r.Anchor, strings.Join(AnchorSlotNames(), ", "))
-				}
-				r.AnchorNo = n
+			i := weaponParamIndex(p.key)
+			if i < 0 {
+				err = bad(p.line, "%q is not a weapon parameter a mod may set (keys: key, name, base, sprite, %s); every other parameter keeps the base row's value", p.key, weaponParamKeys())
+				break
 			}
-		case "figure":
-			r.FigureLine = p.line
-			if r.Figure, err = str(); err == nil && strings.TrimSpace(r.Figure) == "" {
-				err = bad(p.line, "figure is empty")
+			wp := WeaponParams[i]
+			if p.val.kind != tomlInt {
+				err = bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+				break
 			}
-		case "shop":
-			if p.val.kind != tomlBool {
-				err = bad(p.line, "shop must be true or false, not %s", p.val.kind)
+			if p.val.num < wp.Min || p.val.num > wp.Max {
+				err = bad(p.line, "%s is %d, outside %d..%d", p.key, p.val.num, wp.Min, wp.Max)
+				break
 			}
-			r.Stock = p.val.flag
-		default:
-			err = bad(p.line, "unknown key %q in [[item]]", p.key)
+			w.Params = append(w.Params, WeaponParamValue{WeaponParam: wp, Value: int32(p.val.num), Line: p.line})
+		case t.name == "treasure":
+			switch {
+			case p.key != "price":
+				err = bad(p.line, "unknown key %q in [[treasure]] (keys: key, name, price, sprite)", p.key)
+			case p.val.kind != tomlInt:
+				err = bad(p.line, "price must be an integer, not %s", p.val.kind)
+			case p.val.num < 1 || p.val.num > maxItemPrice:
+				err = bad(p.line, "price is %d, outside 1..%d", p.val.num, maxItemPrice)
+			default:
+				r.Price = int32(p.val.num)
+			}
+		case t.name == "item":
+			err = r.armourField(p, str, bad)
 		}
 		if err != nil {
-			return ItemRow{}, err
+			return err
 		}
 	}
-	for _, need := range []string{"key", "name", "slot", "stand-in"} {
+	for _, need := range required {
 		if _, ok := have[need]; !ok {
-			return ItemRow{}, bad(t.line, "[[item]] has no %s", need)
+			return bad(t.line, "[[%s]] has no %s", t.name, need)
 		}
+	}
+	if t.name == "material" && !m.Allow && (r.Sprite != "" || r.NameKey != "") {
+		return bad(m.AllowLine, "a forbidden material takes no sprite and no name")
 	}
 	if line, ok := have["anchor"]; ok && r.Layer == "" {
-		return ItemRow{}, bad(line, "anchor needs layer = \"under\" or \"over\"")
+		return bad(line, "anchor needs layer = \"under\" or \"over\"")
 	}
 	if r.Layer != "" && r.Anchor == "" {
 		r.Anchor, r.AnchorNo = r.Slot, ItemSlots[r.Slot]
 	}
-	name, ok := text(r.NameKey)
-	if !ok {
-		return ItemRow{}, bad(nameLine, "text key %q is not in %s (nor in %s)", r.NameKey, StringsFile(lang), StringsFile(locale.Fallback))
+	if t.name != "material" || r.NameKey != "" {
+		name, err := itemText(file, r.NameLine, r.NameKey, text, lang)
+		if err != nil {
+			return err
+		}
+		r.Name = name
 	}
-	if n := utf8.RuneCountInString(name); n == 0 || n > maxItemNameRunes {
-		return ItemRow{}, bad(nameLine, "the text of %q has %d characters; an item name has 1 to %d", r.NameKey, n, maxItemNameRunes)
+	if t.name != "material" {
+		if first, dup := keys[r.Key]; dup {
+			if t.name == "item" {
+				return bad(t.line, "item key %q is already used at line %d", r.Key, first)
+			}
+			return bad(t.line, "key %q is already used at line %d", r.Key, first)
+		}
+		keys[r.Key] = t.line
 	}
-	r.Name, r.NameLine = name, nameLine
-	return r, nil
+	switch t.name {
+	case "item":
+		out.Rows = append(out.Rows, r)
+	case "material":
+		m.Mod, m.Dir, m.File, m.Line = r.Mod, r.Dir, file, r.Line
+		m.NameKey, m.Name, m.NameLine = r.NameKey, r.Name, r.NameLine
+		m.Sprite, m.SpriteLine = r.Sprite, r.SpriteLine
+		out.Materials = append(out.Materials, m)
+	case "weapon":
+		w.Mod, w.Dir, w.File, w.Line = r.Mod, r.Dir, file, r.Line
+		w.Key, w.NameKey, w.Name, w.NameLine = r.Key, r.NameKey, r.Name, r.NameLine
+		w.Sprite, w.SpriteLine = r.Sprite, r.SpriteLine
+		out.Weapons = append(out.Weapons, w)
+	case "treasure":
+		out.Treasures = append(out.Treasures, TreasureRow{Mod: r.Mod, Dir: r.Dir, File: file, Line: r.Line,
+			Key: r.Key, NameKey: r.NameKey, Name: r.Name, NameLine: r.NameLine, Price: r.Price, Sprite: r.Sprite, SpriteLine: r.SpriteLine})
+	}
+	return nil
+}
+
+func (r *ItemRow) armourField(p tomlPair, str func() (string, error), bad func(int, string, ...any) error) error {
+	num := func(max int64) (int32, error) {
+		if p.val.kind != tomlInt {
+			return 0, bad(p.line, "%s must be an integer, not %s", p.key, p.val.kind)
+		}
+		if p.val.num < 0 || p.val.num > max {
+			return 0, bad(p.line, "%s is %d, outside 0..%d", p.key, p.val.num, max)
+		}
+		return int32(p.val.num), nil
+	}
+	var err error
+	switch p.key {
+	case "slot":
+		if r.Slot, err = str(); err == nil {
+			n, ok := ItemSlots[r.Slot]
+			if !ok {
+				if r.Slot == "weapon" {
+					err = bad(p.line, "slot \"weapon\": a mod cannot add a weapon yet (slots: %s)", strings.Join(ItemSlotNames(), ", "))
+				} else {
+					err = bad(p.line, "unknown slot %q (slots: %s)", r.Slot, strings.Join(ItemSlotNames(), ", "))
+				}
+			}
+			r.SlotNo = n
+		}
+	case "defence":
+		r.Defence, err = num(maxItemDefence)
+	case "absorption":
+		r.Absorption, err = num(maxItemAbsorption)
+	case "weight":
+		r.Weight, err = num(maxItemWeight)
+	case "price":
+		r.Price, err = num(maxItemPrice)
+	case "stand-in":
+		r.StandInLine = p.line
+		if r.StandIn, err = str(); err == nil && strings.TrimSpace(r.StandIn) == "" {
+			err = bad(p.line, "stand-in is empty")
+		}
+	case "for":
+		var who string
+		if who, err = str(); err == nil {
+			switch who {
+			case "any":
+				r.Suit = SuitAny
+			case "fighter":
+				r.Suit = SuitFighter
+			case "mage":
+				r.Suit = SuitMage
+			default:
+				err = bad(p.line, "for is %q; use any, fighter or mage", who)
+			}
+		}
+	case "layer":
+		r.LayerLine = p.line
+		var placement string
+		if placement, err = str(); err == nil {
+			switch placement {
+			case LayerMain:
+				r.Layer = ""
+			case LayerUnder, LayerOver:
+				r.Layer = placement
+			default:
+				err = bad(p.line, "layer is %q; use under, main or over", placement)
+			}
+		}
+	case "anchor":
+		if r.Anchor, err = str(); err == nil {
+			n, ok := AnchorSlots[r.Anchor]
+			if !ok {
+				err = bad(p.line, "unknown anchor %q (anchors: %s)", r.Anchor, strings.Join(AnchorSlotNames(), ", "))
+			}
+			r.AnchorNo = n
+		}
+	case "figure":
+		r.FigureLine = p.line
+		if r.Figure, err = str(); err == nil && strings.TrimSpace(r.Figure) == "" {
+			err = bad(p.line, "figure is empty")
+		}
+	case "shop":
+		if p.val.kind != tomlBool {
+			err = bad(p.line, "shop must be true or false, not %s", p.val.kind)
+		}
+		r.Stock = p.val.flag
+	default:
+		err = bad(p.line, "unknown key %q in [[item]]", p.key)
+	}
+	return err
 }
 
 func itemChangeFrom(id, file string, t tomlTable) (ItemChange, error) {

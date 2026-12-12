@@ -17,21 +17,9 @@ func readItems(r DataReader, d *Data, rel string, src []byte) error {
 	if err != nil {
 		return err
 	}
-	items, err := ParseItems(r.Mod, rel, src, look, r.Lang)
+	items, err := parseItems(r.Mod, r.Dir, rel, src, look, r.Lang)
 	if err != nil {
 		return err
-	}
-	for i := range items.Rows {
-		items.Rows[i].Dir = r.Dir
-	}
-	for i := range items.Materials {
-		items.Materials[i].Dir = r.Dir
-	}
-	for i := range items.Weapons {
-		items.Weapons[i].Dir = r.Dir
-	}
-	for i := range items.Treasures {
-		items.Treasures[i].Dir = r.Dir
 	}
 	if !slices.Contains(d.Items.Mods, r.Mod) {
 		d.Items.Mods = append(d.Items.Mods, r.Mod)
