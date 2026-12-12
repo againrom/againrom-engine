@@ -42,6 +42,9 @@ type MissionTipDress struct {
 // SetMissionTipDress dresses the mission popup.
 func (v *Viewer) SetMissionTipDress(d MissionTipDress) {
 	ensureLayerImage(&v.mtip.pic, image.Point{})
+	if v.mtip.dress.Art != d.Art {
+		v.messagePic = nil
+	}
 	v.mtip.dress = d
 }
 

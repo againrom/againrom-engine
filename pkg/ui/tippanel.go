@@ -36,6 +36,8 @@ type TipPanelView struct {
 	TextInset [4]int
 	// Owner is the tip table row the popup was built from.
 	Owner TipOwner
+	// Positioned lines replace the text and controls. A pointer keeps views comparable.
+	list *[]dialogLine
 }
 
 // textRect is where the view's text draws and its fit is tested.
@@ -48,7 +50,7 @@ func (v TipPanelView) textRect() image.Rectangle {
 }
 
 func (v TipPanelView) Showing() bool {
-	return v.Art != nil && v.Font != nil && v.Text != "" && !v.Rect.Empty()
+	return v.Font != nil && !v.Rect.Empty() && (v.list != nil || v.Art != nil && v.Text != "")
 }
 
 func (v TipPanelView) Covers(p image.Point) bool { return v.Showing() && p.In(v.Rect) }
@@ -81,7 +83,7 @@ func TipPanelToggleRect(r image.Rectangle) image.Rectangle {
 }
 
 func TipPanelControlAt(v TipPanelView, p image.Point) (TipControlKind, bool) {
-	if !v.Showing() || !p.In(v.Rect) {
+	if v.list != nil || !v.Covers(p) {
 		return TipControlNone, false
 	}
 	l := tipPanelLayout(v.Rect)
@@ -101,7 +103,7 @@ func TipPanelListRect(r image.Rectangle) image.Rectangle {
 }
 
 func TipPanelEventAt(v TipPanelView, p image.Point, down bool) (TipControlKind, bool) {
-	if !v.Showing() || !p.In(v.Rect) {
+	if v.list != nil || !v.Covers(p) {
 		return TipControlNone, false
 	}
 	l := tipPanelLayout(v.Rect)
@@ -158,7 +160,12 @@ func TipPanelFitHeight(font *text.Font, s string, width int) int {
 	if len(lines) > 0 {
 		h += (len(lines) - 1) * (font.Height() + 2)
 	}
-	return min(456, max(104, 72+((max(0, h-72)+31)/32)*32))
+	return min(456, max(104, tipFrameHeight(h)))
+}
+
+// The two corners and shadow take 72 pixels. Each tile row adds 32.
+func tipFrameHeight(h int) int {
+	return 72 + ((max(0, h-72)+31)/32)*32
 }
 
 func TipPanelShrinkRect(bounds image.Rectangle, font *text.Font, s string) image.Rectangle {
@@ -173,7 +180,19 @@ func ComposeTipPanel(dst *image.RGBA, v TipPanelView) {
 	if dst == nil || !v.Showing() {
 		return
 	}
-	drawFrame(dst, frameSpec{Kind: frameTip, Rect: v.Rect, Art: v.Art.Frame})
+	frame := frameSpec{Kind: frameTip, Rect: v.Rect}
+	if v.Art != nil {
+		frame.Art = v.Art.Frame
+	}
+	if v.list != nil && !frame.Art.valid() {
+		look := AuthoredDialogueLayout()
+		frame = panelFrame(frame.body(), look.Fill, look.Border)
+	}
+	drawFrame(dst, frame)
+	if v.list != nil {
+		drawDialogLines(dst.SubImage(frame.body()).(*image.RGBA), v.Font, *v.list)
+		return
+	}
 	drawTipText(dst, v.Font, tipTextLines(v.Font, v.Text, v.textRect().Dx()), v.textRect())
 	closeLabel := v.CloseLabel
 	if closeLabel == "" {

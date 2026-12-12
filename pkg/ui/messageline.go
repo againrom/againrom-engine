@@ -244,7 +244,7 @@ func (v *Viewer) messagePresent() (*image.RGBA, image.Point, bool) {
 	}
 	if v.messagePic == nil || v.messageBuilt != v.messages.serial || v.messageSmooth != v.textSmoothingEnabled {
 		v.messagePic, v.messageBlit, v.messageText = glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
-			return v.quests.under(composeMessages(v.MessageLines(), v.font), v.font, v.dialogFrame)
+			return v.quests.under(composeMessages(v.MessageLines(), v.font), v.font, v.mtip.dress.Art)
 		})
 		v.messageFresh = true
 		v.messageBuilt, v.messageSmooth = v.messages.serial, v.textSmoothingEnabled
@@ -318,26 +318,6 @@ func (v *Viewer) SetQuests(title string, lines []string) {
 // Quests is the QUESTS panel's title and texts; no texts while none shows.
 func (v *Viewer) Quests() (string, []string) { return v.quests.title, slices.Clone(v.quests.lines) }
 
-// dialog is the panel as a value of the one dialog builder: the notice
-// frame art, the title centred and each text wrapped to the panel and
-// spread over its width as the notice body's justified lines are.
-func (q questPanel) dialog(f *text.Font, art *DialogFrame) (Dialog, bool) {
-	if f == nil || f.Height() <= 0 || len(q.lines) == 0 {
-		return Dialog{}, false
-	}
-	look := AuthoredDialogueLayout()
-	d := Dialog{Frame: art, Fill: look.Fill, Border: look.Border}
-	ink := messageInkColor(MessageGrey)
-	pitch := f.Height() + messageLinePad
-	width := questPanelW - 2*questPanelInset
-	d.Lines = append(d.Lines, dialogLine{Runs: []inkRun{{Text: q.title}}, At: image.Pt((questPanelW-f.Advance(q.title))/2, questPanelInset),
-		Ink: ink, Shadow: messageShadow})
-	lines, y := questLines(f, q.lines, image.Pt(questPanelInset, questPanelInset+pitch), width, pitch, ink)
-	d.Lines = append(d.Lines, lines...)
-	d.Box = image.Rect(0, 0, questPanelW, y-messageLinePad+questPanelInset)
-	return d, true
-}
-
 // questLines are texts wrapped to width and each line spread over it, from
 // at, one line every pitch, as a quest's line draws on the QUESTS panel and
 // on a session Inn's card board; y is below the last line.
@@ -368,25 +348,28 @@ func DrawQuestText(dst *image.RGBA, f *text.Font, s string, at image.Point, widt
 
 // under is msg, the message line's picture, with the panel drawn below its
 // lines; the panel stands at the top when no line stands.
-func (q questPanel) under(msg *image.RGBA, f *text.Font, art *DialogFrame) *image.RGBA {
-	d, ok := q.dialog(f, art)
-	if !ok {
+func (q questPanel) under(msg *image.RGBA, f *text.Font, art *TipPanelArt) *image.RGBA {
+	if f == nil || f.Height() <= 0 || len(q.lines) == 0 {
 		return msg
 	}
-	top, width := 0, questPanelW
+	shadow := frameRows[frameTip].shadow
+	top, width := 0, questPanelW+shadow
 	if msg != nil {
 		top, width = msg.Bounds().Dy()+questPanelGap, max(width, msg.Bounds().Dx())
 	}
-	start := markCapture()
-	panel := RenderNotice(d, f, "", nil)
-	shiftCapture(start, image.Pt(0, top))
-	out := image.NewRGBA(image.Rect(0, 0, width, top+d.Box.Dy()))
+	ink := messageInkColor(MessageGrey)
+	pitch := f.Height() + messageLinePad
+	title := dialogLine{Runs: []inkRun{{Text: q.title}}, At: image.Pt((questPanelW-f.Advance(q.title))/2, top+questPanelInset),
+		Ink: ink, Shadow: messageShadow}
+	lines, y := questLines(f, q.lines, image.Pt(questPanelInset, title.At.Y+pitch), questPanelW-2*questPanelInset, pitch, ink)
+	lines = append([]dialogLine{title}, lines...)
+	h := tipFrameHeight(y - top - messageLinePad + questPanelInset + shadow)
+	box := image.Rect(0, top, questPanelW+shadow, top+h)
+	out := image.NewRGBA(image.Rect(0, 0, width, box.Max.Y))
 	if msg != nil {
 		draw.Draw(out, msg.Bounds(), msg, image.Point{}, draw.Src)
 	}
-	if panel != nil {
-		draw.Draw(out, panel.Bounds().Add(image.Pt(0, top)), panel, image.Point{}, draw.Src)
-	}
+	ComposeTipPanel(out, TipPanelView{Rect: box, Art: art, Font: f, list: &lines})
 	return out
 }
 

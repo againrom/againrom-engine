@@ -996,7 +996,6 @@ func (v *Viewer) SetDialogFrame(art *DialogFrame) {
 	if v.dialogFrame != art {
 		v.noticePic = nil
 		v.noticeFresh = true
-		v.messagePic = nil
 	}
 	for i := range v.noticeLayouts {
 		v.noticeLayouts[i].Frame = art

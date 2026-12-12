@@ -40,6 +40,7 @@ modder or developer can notice gets no entry.
 - [BASE] a multiplayer hero who falls at low health is offered the return to the game (Space) at once instead of after half a minute
 - [BASE] the shop in a multiplayer map now lets the hero put items on and take them off, bought items included
 - [ROM2] the multiplayer Inn places a selected quest target portrait in the left oval as the original does
+- [BASE] the map QUESTS list now draws inside the same popup frame as the tips
 
 ### For map makers and modders
 

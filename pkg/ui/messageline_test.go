@@ -418,6 +418,32 @@ func TestMessagePictureFollowsTheLinesAndTheFont(t *testing.T) {
 	}
 }
 
+func TestQuestPanelUsesTipFrame(t *testing.T) {
+	v := messageViewerSized(t, 640, 480, shippedShapeFont())
+	v.SetDialogFrame(dialogueClaimFrame())
+	art := tipTestArt()
+	v.SetMissionTipDress(MissionTipDress{Art: art})
+	v.SetQuests("A", []string{strings.Repeat("A", 31) + " A"})
+	var pic *image.RGBA
+	calls := recordWidgets(t, func() { pic, _, _, _ = v.MessageLog() })
+	if len(calls) != 1 || calls[0].kind != widgetFrame || pic == nil {
+		t.Fatalf("QUESTS drew %d widgets, want one frame and no controls", len(calls))
+	}
+	frame := calls[0].state.(frameSpec)
+	want := image.Rect(0, 0, 360, 104)
+	if frame.Kind != frameTip || frame.Art != art.Frame || frame.Rect != want || pic.Bounds() != want {
+		t.Fatalf("QUESTS frame kind %d at %v, picture %v, want the mission tip frame at %v", frame.Kind, frame.Rect, pic.Bounds(), want)
+	}
+	if pic.RGBAAt(0, 0) != art.Frame.Pieces[1].RGBAAt(0, 0) {
+		t.Fatal("QUESTS did not paint the tip corner")
+	}
+	for _, p := range []image.Point{{171, 16}, {16, 33}, {16, 50}} {
+		if pic.RGBAAt(p.X, p.Y) != messageInkColor(MessageGrey) {
+			t.Errorf("missing title or wrapped quest text at %v", p)
+		}
+	}
+}
+
 // A line posted before the viewer has a font is kept and drawn once it does.
 func TestMessageLinePostedWithoutAFontStandsUntilOneIsSet(t *testing.T) {
 	v, err := NewViewer("message-nofont", grid(messageGrid, messageGrid), &terrain.Tileset{})
