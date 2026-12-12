@@ -130,7 +130,7 @@ func (f *flow) menuRows() []gameMenuRow {
 			{Label: f.words.MenuReturn, Fallback: 'R', Action: gameMenuPageReturn, Enabled: true},
 		}
 	}
-	state := gameMenuRowState{campaign: f.menuContext.Campaign, canSave: f.menuCanSave, canLoad: f.menuCanLoad, canSound: f.menuCanSound, townSaveClosed: !f.savePoint(saveMenuRow).open()}
+	state := gameMenuRowState{campaign: f.menuContext.Campaign, canSave: f.menuCanSave, canLoad: f.menuCanLoad, canSound: f.menuCanSound, townSaveClosed: !f.savePoint(saveMenuRow).open(), session: f.menuContext.Session()}
 	rows := gameMenuRootRows(f.pages.menu.rowsAt(f.menuSurface), f.words, state)
 	for i := range rows {
 		if rows[i].Action == gameMenuKeys {

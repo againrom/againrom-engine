@@ -3989,7 +3989,9 @@ func (a *App) syncViewerLayout() {
 		v.Layout(a.winW, a.winH)
 		if a.flow.screen == ScreenMap && a.mapEntry != nil && a.mapEntryViewer != v {
 			a.mapEntryViewer = v
-			a.mapEntry(v)
+			if !v.readGameMenuContext().Session() {
+				a.mapEntry(v)
+			}
 		}
 	}
 }

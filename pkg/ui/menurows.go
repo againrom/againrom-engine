@@ -70,12 +70,15 @@ const (
 	menuRowCanLoad
 	menuRowCanSound
 	menuRowTownSave
+	menuRowSaves
+	menuRowCampaignSaves
 )
 
 type gameMenuRowState struct {
 	campaign, canSave, canLoad, canSound bool
 	// townSaveClosed is the town Save row's save point closed.
 	townSaveClosed bool
+	session        bool
 }
 
 func (s gameMenuRowState) holds(c menuRowCondition) bool {
@@ -92,6 +95,10 @@ func (s gameMenuRowState) holds(c menuRowCondition) bool {
 		return s.canSound
 	case menuRowTownSave:
 		return !s.townSaveClosed
+	case menuRowSaves:
+		return !s.session
+	case menuRowCampaignSaves:
+		return s.campaign && !s.session
 	}
 	return true
 }
@@ -103,8 +110,8 @@ func (s gameMenuRowState) holds(c menuRowCondition) bool {
 // (DIV-4939); the second game's mission shares these rows.
 var firstGameMenuRows = GameMenuRows{
 	Mission: []GameMenuRowSpec{
-		{menuWordSave, 'S', gameMenuSave, menuRowAlways, menuRowCampaignSave},
-		{menuWordLoad, 'L', gameMenuLoad, menuRowCampaign, menuRowCanLoad},
+		{menuWordSave, 'S', gameMenuSave, menuRowSaves, menuRowCampaignSave},
+		{menuWordLoad, 'L', gameMenuLoad, menuRowCampaignSaves, menuRowCanLoad},
 		{menuWordDiplomacy, 'D', gameMenuDiplomacy, menuRowStandalone, menuRowAlways},
 		{menuWordGameOptions, 'O', gameMenuGameOptions, menuRowAlways, menuRowAlways},
 		{menuWordSoundOptions, 'N', gameMenuSoundOptions, menuRowAlways, menuRowCanSound},
@@ -114,8 +121,8 @@ var firstGameMenuRows = GameMenuRows{
 		{menuWordReturn, 'R', gameMenuReturn, menuRowAlways, menuRowAlways},
 	},
 	Town: []GameMenuRowSpec{
-		{menuWordSave, 'S', gameMenuSave, menuRowAlways, menuRowTownSave},
-		{menuWordLoad, 'L', gameMenuLoad, menuRowAlways, menuRowAlways},
+		{menuWordSave, 'S', gameMenuSave, menuRowSaves, menuRowTownSave},
+		{menuWordLoad, 'L', gameMenuLoad, menuRowSaves, menuRowAlways},
 		{menuWordGameOptions, 'O', gameMenuGameOptions, menuRowAlways, menuRowAlways},
 		{menuWordSoundOptions, 'N', gameMenuSoundOptions, menuRowAlways, menuRowAlways},
 		{menuWordAbort, 'E', gameMenuAbortGame, menuRowAlways, menuRowAlways},
@@ -129,8 +136,8 @@ var firstGameMenuRows = GameMenuRows{
 // text; the mission keeps the first game's rows.
 var SecondGameMenuRows = GameMenuRows{
 	Town: []GameMenuRowSpec{
-		{menuWordSave, menuKeyFixed | 'S', gameMenuSave, menuRowAlways, menuRowTownSave},
-		{menuWordLoad, menuKeyFixed | 'L', gameMenuLoad, menuRowAlways, menuRowAlways},
+		{menuWordSave, menuKeyFixed | 'S', gameMenuSave, menuRowSaves, menuRowTownSave},
+		{menuWordLoad, menuKeyFixed | 'L', gameMenuLoad, menuRowSaves, menuRowAlways},
 		{menuWordSoundOptions, menuKeyFixed | 'N', gameMenuSoundOptions, menuRowAlways, menuRowAlways},
 		{menuWordAbort, menuKeyFixed | 'E', gameMenuAbortGame, menuRowAlways, menuRowAlways},
 		{menuWordReturn, menuKeyFixed | 'R', gameMenuReturn, menuRowAlways, menuRowAlways},

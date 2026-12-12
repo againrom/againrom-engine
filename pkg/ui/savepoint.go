@@ -97,7 +97,7 @@ var saveGateRows = []saveGateRow{
 		[saveKinds]saveAnswer{saveMenuAction: answerAsk, saveMenuWindow: answerSilent, saveMenuRow: answerSilent, saveKey: answerAsk,
 			saveKeyWithLoad: answerSilent, saveQuickKey: answerSilent, saveAutosave: answerSilent}},
 	{pointSession, func(f *flow, at Screen) bool {
-		return (at == ScreenMap || at == ScreenTown && missionShopOpen(f.town)) && f.viewer.readGameMenuContext().Exit == GameMenuExitLeavesMap
+		return (at == ScreenMap || at == ScreenTown && missionShopOpen(f.town)) && f.viewer.readGameMenuContext().Session()
 	}, everyKind(answerSilent)},
 	{pointNotCampaign, func(f *flow, at Screen) bool { return at == ScreenMap && !f.viewer.readGameMenuContext().Campaign }, keyKindsSilent},
 }

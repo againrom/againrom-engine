@@ -60,6 +60,9 @@ type GameMenuContext struct {
 	Relations   []GameMenuRelation
 }
 
+// Session says the map is a multiplayer session: no save, no load.
+func (c GameMenuContext) Session() bool { return c.Exit == GameMenuExitLeavesMap }
+
 // GameMenuContextSource reads the current live game. A function is used so a
 // relation changed by a mission script is read at menu open rather than copied
 // when the map was loaded.
