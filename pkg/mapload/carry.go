@@ -209,20 +209,30 @@ func wornItems(w *sim.World, id sim.EntityID) [sim.EquipSlots]sim.ItemInstance {
 func CarryRoster(party []PartyMember, w *sim.World, ids []sim.EntityID,
 	roster map[sim.EntityID]PartyMember) []PartyMember {
 	out, liveIDs := CarryRosterIDs(party, w, ids, roster)
-	retain := func(item sim.ItemInstance) sim.ItemInstance {
-		item.ObjectID = 0
-		return item
-	}
 	// A new mission or the town has no copy of the completed World's object
 	// registry. Its local handles cannot accompany this value-only projection.
 	// Full cross-world Token/child identity ownership remains DIV804 debt.
 	for i := range out {
 		c := out[i].Carry
+		if c != nil && c.OrderedStacks == nil && w != nil && i < len(liveIDs) {
+			c.OrderedStacks, _ = w.CarriedStacks(liveIDs[i])
+		}
+	}
+	return DropObjectIDs(out)
+}
+
+// DropObjectIDs clears the completed World's saved-object addresses from every
+// item a carried party holds, so the next world binds each item once. It
+// changes out in place and returns it.
+func DropObjectIDs(out []PartyMember) []PartyMember {
+	retain := func(item sim.ItemInstance) sim.ItemInstance {
+		item.ObjectID = 0
+		return item
+	}
+	for i := range out {
+		c := out[i].Carry
 		if c == nil {
 			continue
-		}
-		if c.OrderedStacks == nil && w != nil && i < len(liveIDs) {
-			c.OrderedStacks, _ = w.CarriedStacks(liveIDs[i])
 		}
 		for j := range c.ItemInstances {
 			c.ItemInstances[j] = retain(c.ItemInstances[j])

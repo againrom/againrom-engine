@@ -313,7 +313,7 @@ func (s *mapSession) fell(mw *mapWorld) {
 func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	party := carriedParty(ms.Party, ms.World, ms.Start.IDs, ms.Start.Roster)
 	if !heroStands(ms) {
-		party = mapload.DropHired(mapload.CarryPartyOf(ms.Party, ms.World, ms.Start.IDs, func(sim.Entity) bool { return true }))
+		party = mapload.DropObjectIDs(mapload.DropHired(mapload.CarryPartyOf(ms.Party, ms.World, ms.Start.IDs, func(sim.Entity) bool { return true })))
 	}
 	if len(party) == 0 || party[0].Carry == nil || len(ms.Start.IDs) == 0 {
 		return ""

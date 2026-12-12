@@ -35,6 +35,7 @@ modder or developer can notice gets no entry.
 - [BASE] Multiplayer: the character generator's difficulty buttons are grey and inert; the character keeps Normal.
 - [ROM1] A click on dark ground under a spell armed by C or a quick-spell key moves the units and puts that spell down; a spell chosen in the open book stays armed. [ROM2] An attack order gathers the ordered units into one new group, so they no longer walk back to their old group's cell; computer healers heal once per group pass; a save writes a placed person's own weight as the weight of what he wears.
 - [ROM2] A multiplayer map's Inn now shows the full Inn screen of its kind (town, Kaarg or druid) with the original's Get, About quest and Exit panel, the quests as cards along the bottom and the chosen quest's monster in the lower-left frame.
+- [BASE] a multiplayer character who fell on a map can enter the next map again; its items no longer refuse with "saved item address is already bound"
 
 ### For map makers and modders
 

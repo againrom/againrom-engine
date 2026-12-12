@@ -14,6 +14,7 @@ import (
 	"againrom/pkg/formats/a2c"
 	"againrom/pkg/formats/alch"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -300,5 +301,46 @@ func TestMultiplayerMapEndIsDeterministic(t *testing.T) {
 				t.Fatalf("runs differ: files equal %v, hashes %x and %x", bytes.Equal(files[0], files[1]), hashes[0], hashes[1])
 			}
 		})
+	}
+}
+
+func TestFallenCharacterReentersWithPurchasedItems(t *testing.T) {
+	for _, c := range sessionEndCases() {
+		for _, count := range []uint32{1, 2} {
+			t.Run(c.name, func(t *testing.T) {
+				f, app, dir := sessionApp(t, c)
+				sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
+				if app.Screen() != ui.ScreenMap {
+					t.Fatal(app.HeadlessMessage())
+				}
+				w := f.live.world
+				id := secondMissionActor(t, w).ID
+				sword := mapload.ItemInstanceFromCode(eqSwordCode, f.Table)
+				if !w.TradeCarried(id, nil, []sim.ItemStack{sim.StackItem(sword, count)}, c.purse-5*count) {
+					t.Fatal("sword purchase refused")
+				}
+				equipmentReturnEquip(t, f, id, eqSwordCode, 1)
+				worn, _ := w.EquippedItems(id)
+				if worn[0].Code != eqSwordCode {
+					t.Fatalf("no sword worn: %+v", worn[0].Code)
+				}
+				g := sessionGains{xp: secondMissionActor(t, w).SkillXP, purse: w.Purse(sim.SelfSlot)}
+				g.items, g.worn = sessionHolding(t, f)
+				returnFall(t, f, id)
+				sessionEnd(t, f, app, "leave")
+				b, err := os.ReadFile(filepath.Join(dir, c.file))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if fresh := fileEnter(t, c, b); fileWorn(t, fresh)[0] != eqSwordCode {
+					t.Fatal("character file lost the worn sword")
+				}
+				sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
+				if app.Screen() != ui.ScreenMap {
+					t.Fatalf("re-entry refused: %s", app.HeadlessMessage())
+				}
+				sessionWantParty(t, f, g, true)
+			})
+		}
 	}
 }
