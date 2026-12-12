@@ -907,6 +907,9 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	if !w.blowInReach(*a, *t) || t.MaxHP == 0 || t.MaxHP < 0 && !w.game.blow.negativeMaxBlows {
 		return
 	}
+	if w.game.blow.flyerRefusal && w.refusesFlyerBlow(ai, *t) {
+		return
+	}
 
 	rule := w.game.blow
 	dmg := w.blowValue(*a, rule)
@@ -1058,6 +1061,36 @@ type blowRule struct {
 	// poisonTickNoReaction: a continuing Poison tick pays its caster but
 	// runs no blow reaction on the victim (R2-ENGINE-2870).
 	poisonTickNoReaction bool
+	// flyerRefusal: a Human or Humanoid attacker that is not a mage and
+	// whose attack type is not 5 strikes no flyer (R2-ENGINE-1605,
+	// R2-ENGINE-3747; refusesFlyerBlow).
+	flyerRefusal bool
+}
+
+// flyerBlowAttackType is the attack type that spares a Human or Humanoid
+// attacker the flyer refusal: the bow, crossbow and thrower class
+// (R2-ENGINE-1605).
+const flyerBlowAttackType = 5
+
+// refusesFlyerBlow reports whether the second game's unit strike refuses a
+// blow by attacker ai on t. The Russian program tests virtual +0x30 (the
+// Humanoid flag), the mage bit of +0x4c (isMage), the attack type of the
+// attacker's block and the target's movement type 3 (DomainAir). The attack
+// type is the equipped weapon's definition column; an empty weapon slot reads
+// as a type other than 5, and a weapon whose definition is not bound is not
+// refused, as its type is unknown (R2-ENGINE-1605: the writers of the
+// attacker's type byte are unread, Medium).
+func (w *World) refusesFlyerBlow(ai int, t Entity) bool {
+	a := w.entities[ai]
+	if !a.Humanoid || isMage(a) || t.Domain != DomainAir {
+		return false
+	}
+	weapon := w.equipment[ai][slotWeapon]
+	if weapon.Empty() {
+		return true
+	}
+	d := weapon.SourceEquipment.Definition
+	return d.Present && d.AttackType != flyerBlowAttackType
 }
 
 // zeroSpreadRule selects the draw a physical part makes at spread 0.
@@ -1083,7 +1116,7 @@ var firstGameBlow = blowRule{riderPastCutoff: true}
 var secondGameBlow = blowRule{draw: blowDrawsEffectsFirst, zeroSpread: zeroSpreadSkips,
 	signedProtection: true, riderPastCutoff: true, poisonTickNoReaction: true,
 	landsOnBody: true, windUpByte: true, ownerlessNoFlight: true, negativeMaxBlows: true,
-	swingHiding: swingHidingOwnedVictim}
+	swingHiding: swingHidingOwnedVictim, flyerRefusal: true}
 
 // swingHidingRule selects where an attack ends the attacker's invisibility.
 type swingHidingRule uint8

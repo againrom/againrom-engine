@@ -71,3 +71,35 @@ func scriptFor(t *testing.T, second bool) *Script {
 	}
 	return nil
 }
+
+// The second game's unit strike refuses a Human or Humanoid attacker that is
+// no mage and holds no type-5 weapon against a flyer; a mage and the first
+// game strike it (R2-ENGINE-1605, R2-ENGINE-3747).
+func TestSecondGameMeleeHumanDoesNotStrikeAFlyer(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		second bool
+		mage   bool
+		want   bool
+	}{{"second game melee", true, false, false}, {"second game mage", true, true, true}, {"first game melee", false, false, true}} {
+		fighter := asFighter(asHero, SelfSlot, 30, 40)
+		fighter.Humanoid = true
+		// the engagement law lets only an air mover reach an air target
+		fighter.Domain = DomainAir
+		if tc.mage {
+			fighter.MaxMana, fighter.Mana = 10, 10
+		}
+		foe := asFoe(asFoeA, 31, 40)
+		foe.Domain = DomainAir
+		w := asWorld(t, tc.second, fighter, foe)
+		w.entities[0].AttackCharge = 1
+		cmds := []Command{Attack(asHero, asFoeA)}
+		for k := 0; k < 40; k++ {
+			Step(w, cmds)
+			cmds = nil
+		}
+		if hit := w.entities[1].HP != 1000; hit != tc.want {
+			t.Errorf("%s: blow landed %v (health %d)", tc.name, hit, w.entities[1].HP)
+		}
+	}
+}
