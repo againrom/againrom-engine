@@ -105,20 +105,21 @@ type secondMissionContent struct {
 	// conditions are the type-7 condition nodes.
 	conditions []alm.ScriptNode
 	// scenario are more files of the scenario archive, other missions maps.
-	scenario  []synth.File
-	pointers  []alm.StructureAction
-	innWords  [][3]uint32
-	buildings dbCollection
-	main      []synth.File
-	graphics  []synth.File
-	font      bool
-	side      int
-	mission   int
-	units     []alm.Unit
-	humans    map[int]dbEntry
-	creatures map[int]dbEntry
-	spells    map[int]dbEntry
-	casters   []alm.Enchantment
+	scenario   []synth.File
+	pointers   []alm.StructureAction
+	innWords   [][3]uint32
+	shopStocks []alm.ShopStock
+	buildings  dbCollection
+	main       []synth.File
+	graphics   []synth.File
+	font       bool
+	side       int
+	mission    int
+	units      []alm.Unit
+	humans     map[int]dbEntry
+	creatures  map[int]dbEntry
+	spells     map[int]dbEntry
+	casters    []alm.Enchantment
 	// gate is type-0 dword 0x84 and level dword 0x88; outposts are type-10
 	// records.
 	gate     uint32
@@ -145,6 +146,7 @@ func secondMissionMapOf(w, h int, c secondMissionContent) []byte {
 	le.PutUint32(meta[0x20:], uint32(len(c.objects)))
 	le.PutUint32(meta[0x24:], uint32(len(c.units)))
 	le.PutUint32(meta[0x34:], uint32(len(c.innWords)))
+	le.PutUint32(meta[0x38:], uint32(len(c.shopStocks)))
 	le.PutUint32(meta[0x3c:], uint32(len(c.pointers)))
 	le.PutUint32(meta[0x30:], uint32(len(c.outposts)))
 	le.PutUint32(meta[0x84:], c.gate)
@@ -206,6 +208,19 @@ func secondMissionMapOf(w, h int, c secondMissionContent) []byte {
 		for _, v := range row {
 			pointers = le.AppendUint32(pointers, v)
 		}
+	}
+	for _, s := range c.shopStocks {
+		rec := make([]byte, 84)
+		le.PutUint32(rec[0:], s.ID)
+		for i, cat := range s.Categories {
+			w := alm.ShopStockWords
+			le.PutUint32(rec[w[0]+4*i:], cat.Mask)
+			le.PutUint32(rec[w[1]+4*i:], cat.MinPrice)
+			le.PutUint32(rec[w[2]+4*i:], cat.MaxPrice)
+			le.PutUint32(rec[w[3]+4*i:], cat.Draws)
+			le.PutUint32(rec[w[4]+4*i:], cat.Quantity)
+		}
+		pointers = append(pointers, rec...)
 	}
 	for _, r := range c.pointers {
 		pointers = le.AppendUint32(le.AppendUint32(le.AppendUint32(pointers, r.ID), r.Gate), r.Position)

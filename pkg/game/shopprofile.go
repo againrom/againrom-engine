@@ -215,6 +215,17 @@ type shopRecordPatch struct {
 	value            int32
 }
 
+func (s *Shop) setRecord(location int, record secondshop.Record) {
+	if s.records == nil {
+		s.records = make(shopRecords)
+	}
+	r := record
+	s.records[location] = &r
+	if s.filled == location {
+		s.filled = 0
+	}
+}
+
 func (s *Shop) patch(rows []shopRecordPatch, event int32) {
 	var before secondshop.Record
 	if current := s.records[s.filled]; current != nil {

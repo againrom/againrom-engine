@@ -20,8 +20,33 @@ type missionShopState struct {
 	class     sim.VisitClass
 	town      int
 	stock     *Shop
+	stocks    map[sim.StructureID]*Shop
 	open      bool
 	inside    []sim.EntityID
+}
+
+func (s *missionShopState) shopStock(perStructure bool) *Shop {
+	if perStructure {
+		return s.stocks[s.structure]
+	}
+	return s.stock
+}
+
+func (s *missionShopState) setShopStock(perStructure bool, structure sim.StructureID, shop *Shop) {
+	if perStructure {
+		if s.stocks == nil {
+			s.stocks = map[sim.StructureID]*Shop{}
+		}
+		s.stocks[structure] = shop
+		return
+	}
+	s.stock = shop
+}
+
+// keepStock stores the visit's shelves: per Shop structure on a session map,
+// one stock otherwise.
+func (v *missionShopVisit) keepStock(shop *Shop) {
+	v.live.shop.setShopStock(v.rule != nil && !v.rule.campaign, v.building.Structure, shop)
 }
 
 type worldAdmission struct {
@@ -183,11 +208,14 @@ func (t *townScreen) OpenMissionShop() bool {
 	if k < 0 || !alive || !e.Alive() || !held {
 		return false
 	}
-	if mw.shop.stock == nil {
-		if mw.shop.stock = rule.stock(t); mw.shop.stock == nil {
+	perStructure := !rule.campaign
+	stock := mw.shop.shopStock(perStructure)
+	if stock == nil {
+		if stock = rule.stock(t); stock == nil {
 			return false
 		}
-		mw.shop.stock.inputEpoch = new(byte)
+		stock.inputEpoch = new(byte)
+		mw.shop.setShopStock(perStructure, mw.shop.structure, stock)
 	}
 	owner := uint32(e.Owner)
 	v := &missionShopVisit{saved: *t, live: mw, hero: hero, owner: owner, room: room, rule: rule, given: -1}
@@ -217,7 +245,7 @@ func (t *townScreen) OpenMissionShop() bool {
 			pack = append(pack, u.Clone())
 		}
 	}
-	v.pack, v.end = rule.seat(&n, mw.shop.stock, mw.shop.town, pack)
+	v.pack, v.end = rule.seat(&n, stock, mw.shop.town, pack)
 	t.visit, t.sess = v, &n
 	row := t.hostShopRow()
 	row.bag = func(*CampaignSession, int) *[]sim.ItemInstance { return v.pack }
@@ -262,7 +290,7 @@ func (t *townScreen) dropMissionShop() {
 		return
 	}
 	if t.row.dealOf != nil {
-		v.live.shop.stock = t.deal()
+		v.keepStock(t.deal())
 	}
 	v.live.shop.open = false
 	if v.end != nil {
@@ -284,7 +312,7 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 	}
 	if !t.commitMissionDeal(v) {
 		*t.deal(), *v.pack, t.sess.Town.gold = *shop, bag, gold
-		v.live.shop.stock = t.deal()
+		v.keepStock(t.deal())
 		return ui.TownAction{}
 	}
 	return a
@@ -296,7 +324,7 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	mw := v.live
 	deal := t.deal()
-	mw.shop.stock = deal
+	v.keepStock(deal)
 	held := cloneItemInstances(*v.pack)
 	for _, p := range deal.Table() {
 		if p.Mine {

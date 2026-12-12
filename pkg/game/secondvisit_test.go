@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/secondshop"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -48,6 +49,86 @@ func TestSessionSecondShopOpensTheKindsTownPage(t *testing.T) {
 			}
 		})
 	}
+	t.Run("11b record", func(t *testing.T) {
+		stock := alm.ShopStock{
+			ID: alm.ShopStockID(7),
+			Categories: [alm.ShopStockCategories]alm.ShopCategory{
+				{Mask: 0x04000000, MinPrice: 0, MaxPrice: 500, Draws: 20, Quantity: 2},
+				{Mask: 0x04000000, MinPrice: 5000, MaxPrice: 19200, Draws: 20, Quantity: 1},
+			},
+		}
+		duplicate := alm.ShopStock{
+			ID: alm.ShopStockID(7),
+			Categories: [alm.ShopStockCategories]alm.ShopCategory{
+				{Mask: 0x04000000, MinPrice: 0, MaxPrice: 30000, Draws: 20, Quantity: 1},
+			},
+		}
+		c := visitCasesOf(34)[1]
+		c.mapB = func(t *testing.T) []byte {
+			return secondMissionMapOf(128, 128, secondMissionContent{
+				level:      1,
+				objects:    []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 34, Field0C: 1, Field12: 7}},
+				shopStocks: []alm.ShopStock{stock, duplicate},
+			})
+		}
+		front := c.front
+		c.front = func(t *testing.T) *FrontEnd {
+			f := front(t)
+			items := sleepCollection{secondShopTestCollection{
+				6: {400}, 35: {400},
+				7: {1200}, 36: {1200},
+				8: {10000}, 37: {10000},
+				9: {25000}, 38: {25000},
+				69: {10}, 70: {10}, 71: {10}, 72: {10}, 73: {10}, 74: {10},
+			}, 128}
+			spells := sleepCollection{secondShopTestCollection{}, 16}
+			for spell, price := range map[int]int32{1: 1000, 2: 300, 3: 25000} {
+				row := make([]int32, 22)
+				row[21] = price
+				spells.secondShopTestCollection[spell] = row
+			}
+			f.Table.MagicItems, f.Table.Magic, f.Table.Spells = items, items, spells
+			return f
+		}
+		v := visitEnter(t, c)
+		s := v.f.townUI
+		if !s.MissionShopOpen() || s.roomName() != "shop" {
+			t.Fatalf("page open %v room %q, want shop", s.MissionShopOpen(), s.roomName())
+		}
+		deal := s.deal()
+		want := secondshop.Record{
+			{Min: 0, Max: 500, Draws: 20, Bound: 2, Mask: 0x04000000},
+			{Min: 5000, Max: 19200, Draws: 20, Bound: 1, Mask: 0x04000000},
+		}
+		if deal.location != 1 || deal.filled != 1 || *deal.records[1] != want {
+			t.Fatalf("stock for town %d filled %d from record %+v, want %+v", deal.location, deal.filled, *deal.records[1], want)
+		}
+		if len(deal.shelves[0]) == 0 || len(deal.shelves[1]) == 0 || len(deal.shelves[2]) != 0 || len(deal.shelves[3]) != 0 {
+			t.Fatalf("shelf counts %d/%d/%d/%d, want nonempty 0 and 1 and empty 2 and 3",
+				len(deal.shelves[0]), len(deal.shelves[1]), len(deal.shelves[2]), len(deal.shelves[3]))
+		}
+		sawLow, sawHigh := false, false
+		for k, shelf := range deal.shelves {
+			for _, it := range shelf {
+				if it.Price > want[k].Max {
+					t.Fatalf("shelf %d holds item %+v priced %d above ceiling %d", k, it, it.Price, want[k].Max)
+				}
+				if k == 0 && (it.Price == 300 || it.Price == 400) {
+					sawLow = true
+				}
+				if k == 1 && it.Price == 10000 {
+					sawHigh = true
+				}
+			}
+		}
+		if !sawLow || !sawHigh {
+			t.Fatalf("shelves missed expected items: low=%v high=%v", sawLow, sawHigh)
+		}
+		if *v.f.Town.second.shop.records[1] != secondshop.NewGameRecords[1] {
+			t.Fatalf("single-player town 1 shop record changed to %+v", *v.f.Town.second.shop.records[1])
+		}
+		v.leave(t)
+	})
 }
 
 func TestSessionSecondShopBuyMovesTheUnitAndThePriceAndWrites(t *testing.T) {

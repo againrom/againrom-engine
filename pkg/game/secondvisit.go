@@ -1,11 +1,43 @@
 package game
 
 import (
+	"math"
 	"slices"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/secondshop"
 	"againrom/pkg/sim"
 )
+
+// mapShopRecord is the type-11b stock record of structure on m (R2-ASSET-131,
+// R2-ENGINE-512, R2-ENGINE-539, DIV-6191).
+func mapShopRecord(m *alm.Map, structure sim.StructureID) (secondshop.Record, bool) {
+	if m == nil || int(structure) < 0 || int(structure) >= len(m.Objects) {
+		return secondshop.Record{}, false
+	}
+	stocks, ok := m.ShopStocks()
+	if !ok {
+		return secondshop.Record{}, false
+	}
+	id := alm.ShopStockID(m.Objects[structure].Field12)
+	for _, s := range stocks {
+		if s.ID == id {
+			var r secondshop.Record
+			for i, c := range s.Categories {
+				r[i] = secondshop.Category{
+					Min:   int32(min(c.MinPrice, math.MaxInt32)),
+					Max:   int32(min(c.MaxPrice, math.MaxInt32)),
+					Draws: int32(min(c.Draws, maxSecondShopDraws)),
+					Bound: int32(min(c.Quantity, maxSecondShopBound)),
+					Mask:  c.Mask,
+				}
+			}
+			return r, true
+		}
+	}
+	return secondshop.Record{}, false
+}
 
 var bankVisits = visitRule{
 	rooms:    map[sim.VisitClass]string{sim.VisitShop: "shop", sim.VisitInn: "inn"},
@@ -15,7 +47,14 @@ var bankVisits = visitRule{
 		if c == nil {
 			return nil
 		}
-		return cloneShopMutation(&c.shop)
+		shop := cloneShopMutation(&c.shop)
+		if mw := t.sess.live; mw != nil && mw.mission != nil && mw.mission.state != nil &&
+			mw.mission.buildings.visits && mw.shop.class == sim.VisitShop {
+			if rec, ok := mapShopRecord(mw.mission.state.Map, mw.shop.structure); ok {
+				shop.setRecord(mw.shop.town, rec)
+			}
+		}
+		return shop
 	},
 	seat: func(n *CampaignSession, stock *Shop, town int, pack []sim.ItemInstance) (*[]sim.ItemInstance, func()) {
 		orig := n.Town.second
