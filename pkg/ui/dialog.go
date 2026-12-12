@@ -47,6 +47,12 @@ type Dialog struct {
 	TextTop, TextWidth, LinePitch int
 	AnswerGap, AnswerBottom       int
 	Latch                         *buttonLatch
+	// Heads part a list window's list into lists side by side, each under
+	// its head; the rows fill the first and the others stand empty. Default
+	// is the answer Enter takes. A text window draws Title at its top and
+	// Edit with its rectangle relative to the window's corner.
+	Heads   []string
+	Default int
 	// Display turns a word into the bytes the font draws; nil is as given.
 	Display func(string) string
 
@@ -147,6 +153,9 @@ type dialogLayout struct {
 	Bar       *vScrollBar
 	BarFrames []*image.RGBA
 	BarLive   bool
+	// Wells and Bars are the empty lists beside a list window's first.
+	Wells []editField
+	Bars  []vScrollBar
 	// Portrait is a notice's pane, painted right after the frames.
 	Portrait image.Rectangle
 }
@@ -230,6 +239,12 @@ func drawDialogParts(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dial
 			}
 		}
 		drawEditField(dst, l.Edit.Field, label)
+	}
+	for _, w := range l.Wells {
+		drawEditField(dst, w, nil)
+	}
+	for _, b := range l.Bars {
+		drawVScrollBar(dst, frames, b)
 	}
 	for _, b := range l.Pushes {
 		drawPushButton(dst, f, b)
@@ -440,6 +455,7 @@ func layoutNoticeWindow(s Dialog, f *text.Font) dialogLayout {
 		return layoutNoticeText(s, f)
 	}
 	l := newNoticeWindowLayout(f, s.Panel, len(s.Answers))
+	others, heads := splitNoticeLists(&l, len(s.Heads))
 	l.Frames = []dialogFrame{{Spec: windowFrame(l.Body, s.Frame)}}
 	if f == nil {
 		return l
@@ -449,6 +465,13 @@ func layoutNoticeWindow(s Dialog, f *text.Font) dialogLayout {
 	top := min(max(s.Top, 0), noticeMaxTop(len(lines), l.List.Rows))
 	l.TopClamped = top
 	l.Lines = append(l.Lines, townShellTitleLine(f, display(s.Title), l.HeadingBox))
+	for i, at := range heads {
+		l.Lines = append(l.Lines, dialogLine{Runs: []inkRun{{Text: display(s.Heads[i])}}, At: at, Ink: townShellText})
+	}
+	for _, o := range others {
+		l.Wells = append(l.Wells, listWell(o))
+		l.Bars = append(l.Bars, vScrollBar{Rect: o.Bar(), Count: 1, Disabled: true})
+	}
 	for i := 0; i < l.List.Rows && top+i < len(lines); i++ {
 		ln := lines[top+i]
 		r := l.List.Row(i)
@@ -480,8 +503,17 @@ func layoutNoticeText(s Dialog, f *text.Font) dialogLayout {
 	}
 	l := dialogLayout{Rect: b, Body: b, Text: image.Rect(x, b.Min.Y+s.TextTop, x+s.TextWidth, bottom), Answers: answers, LinePitch: s.LinePitch}
 	l.Frames = []dialogFrame{{Spec: windowFrame(b, s.Frame)}}
+	if s.Edit != nil {
+		e := *s.Edit
+		e.Field.Rect = e.Field.Rect.Add(b.Min)
+		l.Edit = &e
+	}
 	if f == nil {
 		return l
+	}
+	if s.Title != "" {
+		l.HeadingBox = image.Rect(b.Min.X+8, b.Min.Y+10, b.Max.X-8, b.Min.Y+34)
+		l.Lines = append(l.Lines, townShellTitleLine(f, dialogDisplayOf(s)(s.Title), l.HeadingBox))
 	}
 	for i, ln := range noticeWindowLines(s, f, l) {
 		y := l.Text.Min.Y + i*l.LinePitch
@@ -496,6 +528,29 @@ func layoutNoticeText(s Dialog, f *text.Font) dialogLayout {
 		l.Lines = append(l.Lines, dialogLine{Runs: ln.runs, At: image.Pt(x, y), Ink: townShellText, AlertInk: noticeAlertInk})
 	}
 	return l
+}
+
+// splitNoticeLists parts a list window's list into n lists side by side, a
+// window margin apart and one row lower so each head stands in that row:
+// l.List becomes the first, the others are returned with every head's point.
+func splitNoticeLists(l *dialogLayout, n int) (others []listBox, heads []image.Point) {
+	if n < 1 {
+		return nil, nil
+	}
+	full := l.List
+	left := full.Rect.Min.X
+	width := (full.Bar().Max.X - left - (n-1)*noticeWindowMargin) / n
+	for i := range n {
+		x := left + i*(width+noticeWindowMargin)
+		heads = append(heads, image.Pt(x, full.Rect.Min.Y+listTextY))
+		box := listAtPitch(image.Rect(x, full.Rect.Min.Y+full.Pitch, x+width-widgetSpriteSize, 0), max(full.Rows-1, 1), full.Pitch)
+		if i == 0 {
+			l.List = box
+		} else {
+			others = append(others, box)
+		}
+	}
+	return others, heads
 }
 
 // townShellTitleLine is a line standing where drawTownShellText stands it.

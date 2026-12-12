@@ -539,7 +539,7 @@ func MapListHint(w Words, row PickerRow, column int) ([]string, bool) {
 // page gives its rows a hint.
 func (a *App) pageTooltip(p image.Point) tooltipTarget {
 	v, open := a.flow.openPage()
-	if !open || v.list == nil || v.ui.confirm || v.ui.mismatch != nil || a.tooltip.baseFont == nil {
+	if !open || v.list == nil || v.ui.confirm || v.ui.mismatch != nil || v.ui.connect.open() || a.tooltip.baseFont == nil {
 		return tooltipTarget{}
 	}
 	if v.page.NameHint != "" && v.page.layout().holds(pageNameControl, p) {

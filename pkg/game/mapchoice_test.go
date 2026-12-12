@@ -298,3 +298,25 @@ func TestMultiplayerMapChoiceWordsFollowInstallLanguage(t *testing.T) {
 		}
 	}
 }
+
+// The connection boxes' titles, prompt, list heads and buttons are the
+// dialogs table's lines, and the protocol row is the word given; a table
+// without a line leaves that word to the box's default.
+func TestConnectionWordsAreTheDialogsTableLines(t *testing.T) {
+	src := installFixture{DialogsTextPath: textFile(152, map[int]string{0: "ok", 1: "cancel", 83: "games", 85: "players",
+		86: "create", 87: "join", 116: "prompt#two", 142: "create or join", 146: "select", 149: "settings"})}
+	got := connectionWordsOf(LoadTextTable(src, DialogsTextPath, TextCode{}), "row")
+	want := ui.ConnectionWords{Select: "select", Protocol: "row", Settings: "settings", Prompt: "prompt#two",
+		CreateOrJoin: "create or join", Games: "games", Players: "players", Join: "join", Create: "create", OK: "ok", Cancel: "cancel"}
+	if got != want {
+		t.Fatalf("words %+v, want %+v", got, want)
+	}
+	if got := connectionWordsOf(nil, "row"); got != (ui.ConnectionWords{Protocol: "row"}) {
+		t.Fatalf("no table gives %+v", got)
+	}
+	for _, lang := range []string{"english", "russian"} {
+		if words.For(lang).Text("connect.protocol") == "" {
+			t.Errorf("%s: no protocol row word", lang)
+		}
+	}
+}

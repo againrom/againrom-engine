@@ -18,7 +18,7 @@ const returnWait = 3000
 func returnSession(t *testing.T, c sessionCase) (*FrontEnd, *ui.App, string, sim.EntityID, [data.SkillSlots]int32) {
 	t.Helper()
 	f, app, stored := sessionApp(t, c)
-	sessionKey(t, app, "enter", "enter")
+	sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 	if app.Screen() != ui.ScreenMap || f.live == nil || f.live.mission.fall != fallReturns {
 		t.Fatalf("no session map entered: %s", app.HeadlessMessage())
 	}

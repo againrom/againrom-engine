@@ -41,7 +41,7 @@ func fileEnter(t *testing.T, c sessionCase, record []byte) *FrontEnd {
 	t.Helper()
 	c.record = func(*testing.T) []byte { return record }
 	f, app, _ := sessionApp(t, c)
-	sessionKey(t, app, "enter", "enter")
+	sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 	if f.live == nil {
 		t.Fatalf("no map entered: %s", app.HeadlessMessage())
 	}
@@ -109,7 +109,7 @@ func TestNewSecondCharacterKeepsItsChoicesAtEntry(t *testing.T) {
 func TestSecondCharacterFileCarriesWornAndCarriedItems(t *testing.T) {
 	c := sessionEndCases()[1]
 	f, app, stored := sessionApp(t, c)
-	sessionKey(t, app, "enter", "enter")
+	sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 	sessionGain(t, f)
 	hero := secondMissionActor(t, f.live.world)
 	if !f.live.world.CheatAddItem(hero.ID, sim.ItemStack{Code: eqSwordCode, Count: 1}) {

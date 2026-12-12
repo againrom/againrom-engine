@@ -1551,6 +1551,8 @@ func (f *flow) escape() (exit bool) {
 	case ScreenLoad, ScreenSave:
 		if v, ok := f.openPage(); ok && v.ui.mismatch != nil {
 			f.closeModMismatch()
+		} else if ok && v.ui.connect.open() {
+			f.cancelConnection()
 		} else if ok {
 			f.cancelPage(v)
 		}

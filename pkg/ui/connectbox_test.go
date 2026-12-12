@@ -1,0 +1,149 @@
+package ui
+
+import (
+	"fmt"
+	"image"
+	"slices"
+	"testing"
+	"time"
+)
+
+// clickConnectionAnswer presses and releases the open box's answer i.
+func clickConnectionAnswer(t *testing.T, a *App, i int, now time.Time) {
+	t.Helper()
+	l := a.flow.loadUI.connect.run.layout(a.flow.menuFont, a.flow.loadPage().Panel)
+	if i >= len(l.Answers) {
+		t.Fatalf("answer %d of %d", i, len(l.Answers))
+	}
+	r := l.Answers[i]
+	x, y, ok := a.nativeFrameToWindow(r.Min.Add(r.Size().Div(2)))
+	if !ok {
+		t.Fatalf("answer %d at %v is not in the window", i, r)
+	}
+	a.step(appInput{CursorX: x, CursorY: y}, now)
+	clickAt(a, now, image.Pt(x, y))
+}
+
+// Accept on a character row, and the new character's Accept, open Select
+// Connection over the character page with the one protocol row. Ok goes on to
+// TCP/IP Settings, whose field keeps its text, then to Create or Join Game,
+// whose two lists are empty; Games and Join change nothing, Create opens the
+// character's map choice. Cancel and Escape go one box back each time, and
+// Select Connection's goes back to the character page.
+func TestConnectionBoxesLeadFromAcceptToTheMapChoice(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	for name, a := range multiplayerApps(t) {
+		t.Run(name, func(t *testing.T) {
+			a.flow.menuFont = gameMenuTestFont()
+			calls := &characterStoreCalls{rows: []SaveEntry{{Name: "b.chr", Label: "Beta"}}}
+			files := fakeCharacterFiles(calls)
+			var asked []string
+			files.Maps = func(character string) []MapChoiceItem {
+				asked = append(asked, character)
+				return []MapChoiceItem{{Source: "m.alm", Row: PickerRow{Text: "Map", Choosable: true}}}
+			}
+			files.Enter = func(string, string) (MapOpener, error) { return nil, fmt.Errorf("no map") }
+			files.New = func() *ChargenEntry {
+				return &ChargenEntry{Model: NewChargen(chargenNamedSetup()), Begin: func(res ChargenResult) (MapOpener, error) {
+					calls.rows = append([]SaveEntry{{Name: "a.chr", Label: res.Name}}, calls.rows...)
+					return nil, nil
+				}}
+			}
+			a.SetCharacterFiles(files)
+			a.SetConnectionWords(ConnectionWords{Protocol: "TCP/IP", Prompt: "Enter#name"})
+			key := func(k string) {
+				t.Helper()
+				if err := a.HeadlessKey(k); err != nil {
+					t.Fatal(err)
+				}
+			}
+			box := func(title string) HeadlessConnection {
+				t.Helper()
+				got, open := a.HeadlessConnection()
+				if !open || got.Title != title || !a.CharacterList() {
+					t.Fatalf("box %v %q over the character list %v, want %q", open, got.Title, a.CharacterList(), title)
+				}
+				if _, err := a.composeListPage(); err != nil {
+					t.Fatal(err)
+				}
+				return got
+			}
+			closed := func() {
+				t.Helper()
+				if _, open := a.HeadlessConnection(); open || !a.CharacterList() || a.HeadlessListSelection() != 0 {
+					t.Fatalf("box %v, character list %v row %d, want the page on row 0", open, a.CharacterList(), a.HeadlessListSelection())
+				}
+			}
+			if err := a.HeadlessActivate("multi player"); err != nil {
+				t.Fatal(err)
+			}
+			key("enter")
+			if got := box("Select Connection for Multiplayer Game"); !slices.Equal(got.Rows, []string{"TCP/IP"}) ||
+				!slices.Equal(got.Answers, []string{"Ok", "Cancel"}) {
+				t.Fatalf("Select Connection %+v", got)
+			}
+			key("escape")
+			closed()
+			key("enter")
+			clickConnectionAnswer(t, a, 1, now)
+			closed()
+			key("enter")
+			key("enter")
+			if got := box("TCP/IP Settings"); !slices.Equal(got.Rows, []string{"Enter", "name"}) || got.Field != "" {
+				t.Fatalf("TCP/IP Settings %+v", got)
+			}
+			if err := a.HeadlessType("host 1", false); err != nil {
+				t.Fatal(err)
+			}
+			key("escape")
+			box("Select Connection for Multiplayer Game")
+			key("enter")
+			if got := box("TCP/IP Settings"); got.Field != "host1" {
+				t.Fatalf("the field holds %q, want the typed host1 kept", got.Field)
+			}
+			clickConnectionAnswer(t, a, 1, now)
+			box("Select Connection for Multiplayer Game")
+			key("enter")
+			clickConnectionAnswer(t, a, 0, now)
+			games := box("Create or Join Game")
+			if !slices.Equal(games.Heads, []string{"Games", "Players"}) || len(games.Rows) != 0 ||
+				!slices.Equal(games.Answers, []string{"Games", "Join", "Create", "Cancel"}) {
+				t.Fatalf("Create or Join Game %+v", games)
+			}
+			clickConnectionAnswer(t, a, 0, now)
+			clickConnectionAnswer(t, a, 1, now)
+			if box("Create or Join Game"); len(asked) != 0 {
+				t.Fatalf("Games or Join asked for maps of %q", asked)
+			}
+			clickConnectionAnswer(t, a, 3, now)
+			box("TCP/IP Settings")
+			key("enter")
+			key("escape")
+			box("TCP/IP Settings")
+			key("enter")
+			clickConnectionAnswer(t, a, 2, now)
+			if _, open := a.HeadlessConnection(); open || a.CharacterList() || !slices.Equal(rowTexts(a), []string{"Map"}) ||
+				!slices.Equal(asked, []string{"b.chr"}) {
+				t.Fatalf("Create left box %v list %v rows %q asked %q, want the map choice", open, a.CharacterList(), rowTexts(a), asked)
+			}
+			key("escape")
+			closed()
+			a.flow.loadList.Select(1)
+			clickPageButton(t, a, loadOKButton, now)
+			acceptChargen(t, a)
+			box("Select Connection for Multiplayer Game")
+			if rows := rowTexts(a); !slices.Equal(rows, []string{"Hero", "Beta", "New Character"}) {
+				t.Fatalf("rows under the box %q", rows)
+			}
+			key("enter")
+			if got := box("TCP/IP Settings"); got.Field != "host1" {
+				t.Fatalf("the field holds %q after a map choice, want host1", got.Field)
+			}
+			key("enter")
+			key("enter")
+			if !slices.Equal(asked, []string{"b.chr", "a.chr"}) {
+				t.Fatalf("the new character's Create asked %q", asked)
+			}
+		})
+	}
+}

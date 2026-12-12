@@ -131,7 +131,8 @@ func sessionKey(t *testing.T, app *ui.App, keys ...string) {
 	}
 }
 
-// Accepting the character row opens the game's map choice; Cancel returns to
+// Accepting the character row opens Select Connection, and Ok, Ok and Create
+// in the connection boxes open the game's map choice; Cancel returns to
 // the character list on that row; Ok enters the chosen map with the stored
 // character as the party, holding its statistics, purse and experience.
 func TestCharacterRowEntersAMultiplayerMapWithTheStoredCharacter(t *testing.T) {
@@ -143,6 +144,14 @@ func TestCharacterRowEntersAMultiplayerMapWithTheStoredCharacter(t *testing.T) {
 				t.Fatalf("setup: character list %v rows %d", app.CharacterList(), len(app.HeadlessRows()))
 			}
 			sessionKey(t, app, "enter")
+			if box, open := app.HeadlessConnection(); !open || !app.CharacterList() || len(box.Rows) != 1 {
+				t.Fatalf("Accept opened box %v %+v over the character list %v, want Select Connection", open, box, app.CharacterList())
+			}
+			sessionKey(t, app, "enter", "enter")
+			if box, open := app.HeadlessConnection(); !open || len(box.Answers) != 4 {
+				t.Fatalf("Ok, Ok opened box %v %+v, want Create or Join Game", open, box)
+			}
+			sessionKey(t, app, "enter")
 			if rows := app.HeadlessRows(); app.CharacterList() || len(rows) != 1 {
 				t.Fatalf("the character row left the list %v with %d rows, want the one map: %s",
 					!app.CharacterList(), len(rows), app.HeadlessMessage())
@@ -151,7 +160,7 @@ func TestCharacterRowEntersAMultiplayerMapWithTheStoredCharacter(t *testing.T) {
 			if !app.CharacterList() || app.HeadlessListSelection() != 0 {
 				t.Fatalf("Cancel left list %v selection %d, want the character row", app.CharacterList(), app.HeadlessListSelection())
 			}
-			sessionKey(t, app, "enter", "enter")
+			sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 			if app.Screen() != ui.ScreenMap || f.live == nil {
 				t.Fatalf("Ok on the map left %v: %s", app.Screen(), app.HeadlessMessage())
 			}
@@ -219,7 +228,7 @@ func TestMultiplayerMapEntryIsDeterministic(t *testing.T) {
 			var hashes [2]uint64
 			for i := range hashes {
 				f, app, _ := sessionApp(t, c)
-				sessionKey(t, app, "enter", "enter")
+				sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 				if f.live == nil {
 					t.Fatalf("run %d entered no map: %s", i, app.HeadlessMessage())
 				}

@@ -696,6 +696,7 @@ func (f *flow) openListPage(back Screen, role *listRole) {
 	}
 	v.ui.confirm, v.ui.remove = false, nil
 	v.ui.mismatch, v.ui.mismatchTown = nil, false
+	v.ui.connect.stage = connectClosed
 	v.edit.prepared, v.edit.removePath = nil, ""
 	if !role.named {
 		v.edit.listFocus = true

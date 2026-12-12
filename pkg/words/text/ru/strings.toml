@@ -166,6 +166,9 @@
 "characters.full" = "Свободных имен файлов персонажей не осталось. Сначала удалите персонажа."
 "characters.unstored" = "У этой игры нет папки персонажей, куда можно сохранить персонажа."
 
+# Select Connection's one row: the original lists the system's provider name.
+"connect.protocol" = "Подключение Internet TCP/IP для DirectPlay"
+
 # Multiplayer map choice page: title, buttons, level column and empty label.
 "mapchoice.title" = "Выбор карты"
 "mapchoice.ok" = "ОК"

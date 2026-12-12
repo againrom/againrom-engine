@@ -153,9 +153,9 @@ func noticeBar(l dialogLayout, top, lines int) vScrollBar {
 }
 
 // step runs one tick of the window's input and reports the answer that
-// closes it: Enter takes the first, a released press the answer it began on.
-// In a list window the arrow, page, Home and End keys, the wheel and the bar
-// scroll the list. Escape is the caller's.
+// closes it: Enter takes the Default, a released press the answer it began
+// on. In a list window the arrow, page, Home and End keys, the wheel and the
+// bar scroll the list. Escape is the caller's.
 func (w *dialogRun) step(in appInput, p image.Point, ok bool, l dialogLayout, lines int) (int, bool) {
 	if in.Unfocused {
 		w.press.Clear()
@@ -163,7 +163,7 @@ func (w *dialogRun) step(in appInput, p image.Point, ok bool, l dialogLayout, li
 		return 0, false
 	}
 	if in.Enter {
-		return 0, true
+		return w.Default, true
 	}
 	if l.LinePitch == 0 && w.scrollStep(in, p, ok, l, lines) {
 		return 0, false

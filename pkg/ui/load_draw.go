@@ -101,7 +101,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		caption(t)
 	}
 	pointer, pointerOK := a.pointerFrame()
-	window := v.ui.mismatch != nil
+	window := v.ui.mismatch != nil || v.ui.connect.open()
 	hover := pointerOK && !window && !v.asking()
 	layout := page.saveLayout()
 	button := func(c saveControl, b PageButton) {
@@ -238,7 +238,9 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		}
 		button(c, b)
 	}
-	if window {
+	if v.ui.connect.open() {
+		a.composeConnection(s.pix, font, v, pointer, pointerOK)
+	} else if window {
 		w := v.ui.mismatch
 		w.compose(s.pix, font, page.Panel, a.flow.menuArt, a.media.scroll, a.modMismatchDisplay, pointer, pointerOK)
 	} else if v.asking() {
@@ -317,7 +319,7 @@ func (a *App) drawPageQuestion(pix *image.RGBA, font *text.Font, v pageView) {
 // drawPageList draws the list.
 func (a *App) drawPageList(pix *image.RGBA, font *text.Font, v pageView, rowText listRowText) {
 	pointer, pointerOK := a.pointerFrame()
-	pointerOK = pointerOK && v.ui.mismatch == nil && !v.asking()
+	pointerOK = pointerOK && v.ui.mismatch == nil && !v.ui.connect.open() && !v.asking()
 	drawListBox(pix, font, a.media.scroll, a.pageListBox(v), v.list, rowText, pointer, pointerOK)
 }
 

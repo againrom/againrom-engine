@@ -183,7 +183,8 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 	if err := os.Chtimes(file, old, old); err != nil {
 		t.Fatal(err)
 	}
-	sessionKey(t, app, "enter")
+	// Accept opened Select Connection over the list: Ok, Ok and Create.
+	sessionKey(t, app, "enter", "enter", "enter")
 	if app.CharacterList() || app.Screen() == ui.ScreenMap {
 		t.Fatalf("step 2: the character row opened %v: %s", app.Screen(), app.HeadlessMessage())
 	}
@@ -218,7 +219,7 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 			// the character list.
 			if !first {
 				sessionEnd(t, f, app, "leave")
-				sessionKey(t, app, "enter")
+				sessionKey(t, app, "enter", "enter", "enter", "enter")
 			}
 			first = false
 			for range m {
@@ -283,7 +284,7 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 
 	// Step 6: the same character on the next admitted installed map.
 	second := open[(slices.Index(open, entered)+1)%len(open)]
-	sessionKey(t, app, "enter")
+	sessionKey(t, app, "enter", "enter", "enter", "enter")
 	for range second {
 		sessionKey(t, app, "down")
 	}

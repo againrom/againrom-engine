@@ -45,6 +45,9 @@ type loadWindow struct {
 	// question is the delete question of a page that asks in a window; it
 	// owns the page's input while the deletion awaits its answer.
 	question dialogRun
+	// connect is the multiplayer connection box over the character page; it
+	// owns the page's input while open.
+	connect connection
 	// role is the list page's open role; nil is the Load page (openRole).
 	role *listRole
 	// edit is the edit state of a page the flow holds; the save page keeps
@@ -329,6 +332,10 @@ func (a *App) stepPage(v pageView, in appInput) {
 	e := v.edit
 	if v.ui.mismatch != nil {
 		a.stepModMismatch(v, in)
+		return
+	}
+	if v.ui.connect.open() {
+		a.stepConnection(v, in)
 		return
 	}
 	if v.asking() {

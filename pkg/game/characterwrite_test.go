@@ -172,6 +172,13 @@ func TestNewCharacterIsGeneratedStoredAndListed(t *testing.T) {
 				if app.Screen() != ui.ScreenLoad {
 					t.Fatalf("Accept left %v: %s", app.Screen(), app.HeadlessMessage())
 				}
+				if _, open := app.HeadlessConnection(); !open {
+					t.Fatal("Accept opened no Select Connection over the list")
+				}
+				key("escape")
+				if _, open := app.HeadlessConnection(); open || !app.CharacterList() {
+					t.Fatalf("Cancel kept the box %v, character list %v", open, app.CharacterList())
+				}
 				b, err := os.ReadFile(filepath.Join(store.Dir, tc.dir, file))
 				if want := tc.want(at, fallbackHeroName, stats); err != nil || string(b) != string(want) {
 					t.Fatalf("%s: %x, %v\nwant %x", file, b, err, want)

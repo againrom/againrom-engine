@@ -168,6 +168,9 @@
 "characters.full" = "No free character file name is left. Delete a character first."
 "characters.unstored" = "This game has no character folder to store the character in."
 
+# Select Connection's one row: the original lists the system's provider name.
+"connect.protocol" = "Internet TCP/IP Connection For DirectPlay"
+
 # Multiplayer map choice page: title, buttons, level column and empty label.
 "mapchoice.title" = "Select Map"
 "mapchoice.ok" = "OK"

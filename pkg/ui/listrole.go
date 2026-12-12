@@ -72,7 +72,7 @@ func loadListRole() *listRole {
 
 // characterListRole is the character list the menu's Multiplayer button
 // opens: the store's character rows, then the New row. Ok on the New row
-// opens the store's generator; Ok on a character row opens the map choice
+// opens the store's generator; Ok on a character row opens Select Connection
 // (DIV-2369, DIV-5196).
 func characterListRole() *listRole {
 	return &listRole{
@@ -248,7 +248,7 @@ func (f *flow) characterRows(pageView) listing {
 }
 
 // acceptCharacter is Ok on the character list: the New row runs
-// newCharacter, a character row chooseCharacterMap.
+// newCharacter, a character row opens the connection boxes.
 func (f *flow) acceptCharacter() {
 	i, ok := f.loadList.Choose()
 	switch {
@@ -256,26 +256,27 @@ func (f *flow) acceptCharacter() {
 	case i == len(f.saves):
 		f.newCharacter()
 	case i >= 0 && i < len(f.saves):
-		f.chooseCharacterMap(f.saves[i].Name)
+		f.openConnection(f.saves[i].Name)
 	}
 }
 
 // showCharacters opens the character list over back with the first row pick
-// accepts selected.
-func (f *flow) showCharacters(back Screen, pick func(SaveEntry) bool) {
+// accepts selected, and answers that row's name.
+func (f *flow) showCharacters(back Screen, pick func(SaveEntry) bool) (string, bool) {
 	f.openListPage(back, characterListRole())
 	for j, s := range f.saves {
 		if pick(s) {
 			f.loadList.Select(j)
-			break
+			return s.Name, true
 		}
 	}
+	return "", false
 }
 
 // newCharacter shows the store's generator over the list (R2-ENGINE-1840,
 // MENU-169). The generator's accept stores the character and opens the list
-// again with the new file's row selected; its Back and Escape return to the
-// list.
+// again with the new file's row selected and Select Connection over it; its
+// Back and Escape return to the list.
 func (f *flow) newCharacter() {
 	create := f.pages.characterFiles.New
 	if create == nil {
@@ -294,17 +295,19 @@ func (f *flow) newCharacter() {
 		if open, err := e.Begin(res); err != nil || open != nil {
 			return open, err
 		}
-		f.showCharacters(back, func(s SaveEntry) bool { return !listed[s.Name] })
+		if name, ok := f.showCharacters(back, func(s SaveEntry) bool { return !listed[s.Name] }); ok {
+			f.openConnection(name)
+		}
 		return nil, nil
 	}
 	f.armChargen(e.Model, begin, ScreenLoad)
 }
 
 // chooseCharacterMap opens the map choice for the character file named
-// character, with no connection step (DIV-5196). Cancel and Escape show the
-// character list again with that row selected; Ok enters the chosen map with
-// the character, and a refusal shows the list with the reason on its message
-// line. The end of the entered map shows the list again the same way.
+// character: Create in Create or Join Game (DIV-5196). Cancel and Escape
+// show the character list again with that row selected; Ok enters the chosen
+// map with the character, and a refusal shows the list with the reason on its
+// message line. The end of the entered map shows the list again the same way.
 func (f *flow) chooseCharacterMap(character string) {
 	c := f.pages.characterFiles
 	if c.Maps == nil || c.Enter == nil {

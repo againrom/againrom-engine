@@ -188,6 +188,8 @@ type pageSeams struct {
 	characterFiles CharacterFiles
 	// mapWords is the map role's words.
 	mapWords MapChoiceWords
+	// connectionWords are the connection boxes' words.
+	connectionWords ConnectionWords
 }
 
 // CharacterPage is the list page's character role, the page the menu's

@@ -30,7 +30,29 @@ func (f *FrontEnd) wireLoadWindow(a *ui.App) {
 			a.SetSavePages(*pages(f))
 		}
 		a.SetCharacterPage(f.characterPage())
+		a.SetConnectionWords(f.connectionWords())
 	}
+}
+
+// connectionWords are the multiplayer connection boxes' words: the install's
+// dialogs table, which both games number alike, and the engine's protocol
+// row, as the original lists the system's provider name there (DIV-5196).
+func (f *FrontEnd) connectionWords() ui.ConnectionWords {
+	return connectionWordsOf(LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode()),
+		encodeEngineWord(f.Words.Engine.Text("connect.protocol"), f.textSelector()))
+}
+
+// connectionWordsOf are the boxes' words in dialogs table t with the
+// protocol row.
+func connectionWordsOf(t *TextTable, protocol string) ui.ConnectionWords {
+	w := ui.ConnectionWords{Protocol: protocol}
+	for i, p := range map[int]*string{146: &w.Select, 149: &w.Settings, 116: &w.Prompt, 142: &w.CreateOrJoin, 83: &w.Games,
+		85: &w.Players, 87: &w.Join, 86: &w.Create, 0: &w.OK, 1: &w.Cancel} {
+		if s, ok := t.At(i); ok {
+			*p = s
+		}
+	}
+	return w
 }
 
 // characterPage is the character list page's data: the engine's title, Ok

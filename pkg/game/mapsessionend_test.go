@@ -146,7 +146,7 @@ func sessionEnd(t *testing.T, f *FrontEnd, app *ui.App, route string) {
 func sessionFirstMap(t *testing.T, c sessionCase, route string) (*FrontEnd, *ui.App, string, sessionGains) {
 	t.Helper()
 	f, app, stored := sessionApp(t, c)
-	sessionKey(t, app, "enter", "enter")
+	sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 	if app.Screen() != ui.ScreenMap || f.live == nil {
 		t.Fatalf("no map entered: %s", app.HeadlessMessage())
 	}
@@ -250,7 +250,7 @@ func TestMultiplayerMapEndWritesTheGainsForTheNextMap(t *testing.T) {
 			t.Run(c.name+"/"+route, func(t *testing.T) {
 				f, app, stored, g := sessionFirstMap(t, c, route)
 				sessionWantFile(t, c, g)
-				sessionKey(t, app, "enter", "enter")
+				sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 				if app.Screen() != ui.ScreenMap || f.live == nil {
 					t.Fatalf("the second map was not entered: %s", app.HeadlessMessage())
 				}
@@ -275,7 +275,7 @@ func TestRewrittenSecondCharacterFileGivesTheGains(t *testing.T) {
 	_, _, _, g := sessionFirstMap(t, c, "leave")
 	c.record = func(*testing.T) []byte { return g.file }
 	f, app, _ := sessionApp(t, c)
-	sessionKey(t, app, "enter", "enter")
+	sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 	if f.live == nil {
 		t.Fatalf("no map entered: %s", app.HeadlessMessage())
 	}
@@ -290,7 +290,7 @@ func TestMultiplayerMapEndIsDeterministic(t *testing.T) {
 			var hashes [2]uint64
 			for i := range hashes {
 				f, app, _, g := sessionFirstMap(t, c, "leave")
-				sessionKey(t, app, "enter", "enter")
+				sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 				if f.live == nil {
 					t.Fatalf("run %d entered no second map: %s", i, app.HeadlessMessage())
 				}

@@ -26,7 +26,7 @@ func TestMultiplayerMapHostileUnitActsOnTheCharacterHero(t *testing.T) {
 		return b
 	}
 	f, app, _ := sessionApp(t, c)
-	sessionKey(t, app, "enter", "enter")
+	sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 	if f.live == nil {
 		t.Fatalf("the map was not entered: %s", app.HeadlessMessage())
 	}
