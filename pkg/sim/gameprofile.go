@@ -135,9 +135,6 @@ type gameProfile struct {
 	castPay castPayRule
 	// blowRelation: reverse-hostility gate on area blows (blowRelationRules).
 	blowRelation blowRelationRule
-	// pointTailHook: the non-Defensive point tail runs the blow hook with the
-	// caster, also for a child that does no damage (MAGIC-643, AI-650).
-	pointTailHook bool
 	// rayReach: the range bound on Prismatic Spray's side targets
 	// (rayReachRules, R2-ENGINE-1766).
 	rayReach rayReachRule
@@ -392,7 +389,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				orders:              orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}},
 				cellMoveSkipsOrigin: true,
 				castApproach:        firstGameCastApproach,
-				pointTailHook:       true,
 			}
 		}},
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {

@@ -71,9 +71,7 @@ func (w *World) pointAttribution(ci, ti int, rule SpellRule) {
 	target.KillCreditSource = source.ID
 	target.HasKillCredit = true
 	w.tailSpell(target, rule)
-	if w.game.pointTailHook {
-		w.flipOnBlow(ci, ti, blowDirect)
-	}
+	blowRelationRules[w.game.blowRelation].pointTail(w, ci, ti, blowDirect)
 }
 
 // areaAttribution is the distinct AreaEffect tail. Wall of Earth and Light do

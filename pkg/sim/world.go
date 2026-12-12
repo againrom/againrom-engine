@@ -2845,6 +2845,9 @@ type blowRelationPolicy struct {
 	answersAreaHit   func(w *World, ai, ti int)
 	areaCountsAsBlow func(row areaArm) bool
 	damagePayload    func(w *World, ci, ti int, kind blowHookKind)
+	// pointTail: the non-Defensive point tail runs the blow hook with the
+	// caster, even for a child that inflicts no damage (MAGIC-643, AI-650).
+	pointTail func(w *World, ci, ti int, kind blowHookKind)
 }
 
 var blowRelationRules = [...]blowRelationPolicy{
@@ -2852,11 +2855,13 @@ var blowRelationRules = [...]blowRelationPolicy{
 		answersAreaHit:   (*World).reverseHostileOnBlow,
 		areaCountsAsBlow: func(row areaArm) bool { return row.blow },
 		damagePayload:    (*World).flipAnyDamageBlow,
+		pointTail:        (*World).flipAnyDamageBlow,
 	},
 	blowRelationAreaGated: {
 		answersAreaHit:   (*World).reverseHostileOnAreaGate,
 		areaCountsAsBlow: func(row areaArm) bool { return row.blow || !row.unattributed },
 		damagePayload:    (*World).flipDirectDamageBlow,
+		pointTail:        func(*World, int, int, blowHookKind) {},
 	},
 }
 
