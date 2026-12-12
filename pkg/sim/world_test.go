@@ -54,6 +54,9 @@ func init() {
 	// Native LOAD restores an extended program's state past the session block.
 	worldMethods = append(worldMethods, "ScriptExtendedState", "RestoreScriptExtendedState")
 	worldWriters = append(worldWriters, "RestoreScriptExtendedState")
+	// Native LOAD restores a first-game World's objective states.
+	worldMethods = append(worldMethods, "ObjectiveState", "Objectives", "RestoreObjectives")
+	worldWriters = append(worldWriters, "RestoreObjectives")
 	// A mission's entry seats its mod's global variables.
 	worldMethods = append(worldMethods, "ScriptGlobals", "SeatScriptGlobals")
 	worldWriters = append(worldWriters, "SeatScriptGlobals")
@@ -238,6 +241,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"RouteCost":            {reflect.ValueOf(int32(2)), reflect.ValueOf(int32(1))},
 	"SavedSackCellKey":     {reflect.ValueOf(uint16(0))},
 	"ScriptRegister":       {reflect.ValueOf(int32(0))},
+	"ObjectiveState":       {reflect.ValueOf(1)},
 	"ConditionHolds":       {reflect.ValueOf(ScriptPair{})},
 	"ScriptLatched":        {reflect.ValueOf(int32(0))},
 	"ScriptTriggerBlocked": {reflect.ValueOf(int32(0))},

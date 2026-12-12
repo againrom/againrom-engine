@@ -30,6 +30,10 @@ type currentScriptProgram struct {
 	Triggers []sim.ScriptTrigger
 	Extended *currentExtendedScript `json:",omitempty"`
 	Globals  []sim.ScriptGlobal     `json:",omitempty"`
+	// Objectives are the sub-objective states of a first-game World, whose
+	// bank is not the second game's policy record (DIV-6220); absent, as in
+	// an older save, every state is 0.
+	Objectives []int32 `json:",omitempty"`
 }
 
 // currentExtendedScript is an extended program's machine and state.
@@ -43,7 +47,7 @@ const maxCurrentScriptNodes = 65536
 func captureCurrentScriptProgram(w *sim.World) *currentScriptProgram {
 	p := w.Script()
 	state := w.ScriptExtendedState()
-	out := &currentScriptProgram{Dialect: p.Dialect(), Checks: p.Checks(), Instants: p.Instants(), Triggers: p.Triggers(), Globals: state.Globals}
+	out := &currentScriptProgram{Dialect: p.Dialect(), Checks: p.Checks(), Instants: p.Instants(), Triggers: p.Triggers(), Globals: state.Globals, Objectives: w.Objectives()}
 	if p.Extended() {
 		out.Extended = &currentExtendedScript{Variables: p.Variables(), State: state}
 	}
@@ -129,6 +133,7 @@ func (p *currentScriptProgram) UnmarshalJSON(raw []byte) error {
 		Checks, Instants, Triggers json.RawMessage
 		Extended                   *currentExtendedScript
 		Globals                    []sim.ScriptGlobal
+		Objectives                 []int32
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.DisallowUnknownFields()
@@ -138,7 +143,10 @@ func (p *currentScriptProgram) UnmarshalJSON(raw []byte) error {
 	if len(fields.Globals) > scriptprofile.LastGlobal {
 		return fmt.Errorf("current script program holds %d globals", len(fields.Globals))
 	}
-	next := currentScriptProgram{Dialect: fields.Dialect, Extended: fields.Extended, Globals: fields.Globals}
+	if len(fields.Objectives) > sim.ObjectiveSlots {
+		return fmt.Errorf("current script program holds %d objective states", len(fields.Objectives))
+	}
+	next := currentScriptProgram{Dialect: fields.Dialect, Extended: fields.Extended, Globals: fields.Globals, Objectives: fields.Objectives}
 	checks := next.Dialect.Profile().Registers
 	if next.Extended != nil {
 		checks = maxCurrentScriptNodes
@@ -218,6 +226,9 @@ func restoreCurrentScriptProgram(ms *Mission, table *mapload.Table, p *currentSc
 		return err
 	}
 	if err := ms.World.RestoreScriptProgram(program); err != nil {
+		return err
+	}
+	if err := ms.World.RestoreObjectives(p.Objectives); err != nil {
 		return err
 	}
 	if p.Extended == nil && p.Globals == nil {

@@ -24,7 +24,10 @@ func currentScriptFixture(t *testing.T) (*FrontEnd, Snapshot, *sim.World) {
 		{Op: sim.ScriptInstantIncVariable, Args: [10]int32{70}},
 		{Op: sim.ScriptInstantSetVariable, Args: [10]int32{10, 17}},
 		{Op: sim.ScriptInstantWin}, {Op: sim.ScriptInstantLose},
-	}, []sim.ScriptTrigger{{Instants: [4]int32{0, 1, 2, 3}, Once: true, Latch: 18}})
+		// Sub-objective 2 completed: the first game's own objective span (DIV-6220).
+		{Op: sim.ScriptInstantObjective, Args: [10]int32{2, 2}},
+	}, []sim.ScriptTrigger{{Instants: [4]int32{0, 1, 2, 3}, Once: true, Latch: 18},
+		{Instants: [4]int32{4, sim.ScriptNone, sim.ScriptNone, sim.ScriptNone}, Once: true, Latch: 19}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +39,7 @@ func currentScriptFixture(t *testing.T) (*FrontEnd, Snapshot, *sim.World) {
 		sim.Step(w, nil)
 	}
 	won, lost := w.ScriptCounters()
-	if !w.ScriptLatched(18) || w.ScriptRegister(10) != 17 || w.ScriptRegister(70) != 1 || won != 1 || lost != 1 {
+	if !w.ScriptLatched(18) || w.ScriptRegister(10) != 17 || w.ScriptRegister(70) != 1 || won != 1 || lost != 1 || w.ObjectiveState(2) != 3 {
 		t.Fatal("live program did not establish independent register/latch/counter discriminators")
 	}
 	snapshot.World, err = w.MarshalBinary()
@@ -75,6 +78,11 @@ func checkCurrentScriptState(t *testing.T, want, got *sim.World) {
 	for i := int32(0); i < 1000; i++ {
 		if want.ScriptLatched(i) != got.ScriptLatched(i) {
 			t.Fatal("current trigger latch changed", i)
+		}
+	}
+	for i := 0; i < sim.ObjectiveSlots; i++ {
+		if want.ObjectiveState(i) != got.ObjectiveState(i) {
+			t.Fatal("sub-objective state changed", i)
 		}
 	}
 	aIDs, bIDs := []sim.EntityID{}, []sim.EntityID{}

@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"againrom/pkg/base"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -55,7 +56,7 @@ func TestReleaseSecondMapObjectiveWiring(t *testing.T) {
 				t.Fatalf("map %d reads an objective slot", n)
 			}
 		}
-		labels := secondGameObjectiveLabels(archives.Containers, code, n)
+		labels := filesOf(base.GameROM2).task.objectiveLabels(archives.Containers, code, n)
 		if len(labels) != 3 || labels[0] != "" || labels[1] == "" || labels[2] == "" {
 			t.Fatalf("map %d texts %q", n, labels)
 		}

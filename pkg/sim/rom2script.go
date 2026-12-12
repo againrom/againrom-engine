@@ -66,6 +66,18 @@ type scriptOpRows struct {
 // profile holds these same maps, so profiles compare equal by content.
 var secondGameRows = secondGameScriptRows()
 
+// firstGameRows are the first game's rows: instant 36 alone, the second
+// game's body on the World's own objective span (DIV-6220).
+var firstGameRows = scriptOpRows{instant: map[int32]func(*World, ScriptInstant, *castObs){ScriptInstantObjective: runObjectiveInstant}}
+
+// runObjectiveInstant is instant 36 (n, mode) in either game: objective n
+// takes mode and the event it raises is reported (R2-ENGINE-046).
+func runObjectiveInstant(w *World, in ScriptInstant, obs *castObs) {
+	if event := w.writeObjective(int64(in.Args[0]), in.Args[1]); event != objectiveNoEvent {
+		obs.recordScriptMessage(event)
+	}
+}
+
 func secondGameScriptRows() scriptOpRows {
 	return scriptOpRows{
 		check: map[int32]func(*World, ScriptCheck) (int32, bool){
@@ -145,11 +157,7 @@ func secondGameScriptRows() scriptOpRows {
 			ScriptInstantSetScenario: func(w *World, in ScriptInstant, _ *castObs) {
 				w.setROM2Scenario(in.Args[0], in.Args[1])
 			},
-			ScriptInstantObjective: func(w *World, in ScriptInstant, obs *castObs) {
-				if event := WriteObjective(&w.rom2.Scenario, int64(in.Args[0]), in.Args[1]); event != objectiveNoEvent {
-					obs.recordScriptMessage(event)
-				}
-			},
+			ScriptInstantObjective:  runObjectiveInstant,
 			ScriptInstantDiagnostic: func(*World, ScriptInstant, *castObs) {},
 			ScriptInstantTakeItemFromMap: func(w *World, in ScriptInstant, _ *castObs) {
 				if !in.HasItem {

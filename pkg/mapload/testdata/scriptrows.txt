@@ -53,6 +53,7 @@
 0 false 0x20|Take group off map|DO-|2:group
 0 false 0x21|Return group to map|DO-|2:group
 0 false 0x22|Set unit field|DO-|4:unit,1:selector,1:value
+0 false 0x24|Set sub-objective state|DO-|1:objective,1:state
 0 false 0x10002|Drop location (build time)|DO-|5:cell,6:
 0 false 0x10003|Object form (build time)|-O-|none
 0 false 0x4100|Set undying (Againrom)|DOA|4:unit,1:undying
@@ -116,7 +117,7 @@
 1 false 0x21|Put each group member back on the map|DO-|2:group
 1 false 0x22|Set unit health, defence or absorption|DO-|4:unit,1:,1:value
 1 false 0x23|Set scenario variable|DO-|1:,1:value
-1 false 0x24|Set scenario state 752+n|DO-|1:,1:value
+1 false 0x24|Set sub-objective state|DO-|1:objective,1:state
 1 false 0x26|Take item out of listed units' bags|DO-|8:item
 1 false 0x27|Clear group forced activity|DO-|2:group
 1 false 0x10002|Compiler parameter|DO-|5:,6:

@@ -2037,6 +2037,10 @@ type World struct {
 	// sorted by id (scriptglobal.go); nil outside a mod that declares one.
 	globals []ScriptGlobal
 
+	// objectives are the sub-objective states of a World without the second
+	// game's bank, objective n at n: the bank's objective span (DIV-6220).
+	objectives [ObjectiveSlots]int32
+
 	// rawSessionHead and rawSessionMid are the two opaque session-block spans
 	// ImportOriginalSession carries in from an original save and nothing in
 	// this package reads (SAV-SESS-031, docs/1130/story.md).

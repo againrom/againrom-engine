@@ -241,7 +241,8 @@ var editRows = map[alm.Format]*editRow{
 		text:       fieldTable{},
 		// A message is a page file of its own; the lost notice takes 255.
 		messages: messageStore{message: messagePageForm, label: "%d", least: 1, reserved: []uint32{uint32(ReservedMessageNumber)},
-			fresh: newMessagePage, markup: true, firstPage: titlePage, name: missionPageNamed},
+			fresh: newMessagePage, markup: true, firstPage: titlePage, name: missionPageNamed,
+			task: briefingPage, objective: objectiveKeyForm + ".txt"},
 	},
 	alm.SecondFormat: {
 		// The placed records, a type-9 record and a type-3 byte.
@@ -380,6 +381,7 @@ var editRows = map[alm.Format]*editRow{
 		messages: messageStore{
 			files:   missionTextFiles{{min: 1, source: missionTextSource}, {min: math.MinInt, source: questTextSource}},
 			message: "event%d", label: "event%d", reserved: []uint32{250, 253, 254, 255}, name: sectionKeyNamed,
+			task: briefingKey, objective: objectiveKeyForm, taskFile: missionTextSource,
 		},
 		admissions: secondAdmissions,
 		// The unit record holds no mana word, and what the mode-8 record

@@ -3453,8 +3453,8 @@ of one message for a conversation.
 
 X edits mission pages. Enter after the page name continues directly into its
 body. Tab still switches the fields. Supported pages are `title.txt`, `briefing.txt`, `briefmap.txt`,
-`units.txt`, `eventNN.txt` and `tipsNN.txt`; numbers use at least two digits and can exceed
-99. Shift+Enter inserts a new line, Ctrl+A selects the field and Enter applies
+`units.txt`, `eventNN.txt`, `tipsNN.txt` and `subobjectiveN.txt` (N 0 to 15); event and tip numbers use at least
+two digits and can exceed 99. Shift+Enter inserts a new line, Ctrl+A selects the field and Enter applies
 it. Pages use UTF-8; an unrepresentable character or an oversized page is
 refused with the entered text retained. The text window's title names the page
 it edits. For a map that is a mission of the open mod, `title.txt` and
@@ -3466,6 +3466,19 @@ keeps `title.txt` and `briefing.txt` as page files. The Map panel's Briefing lin
 shows the first line of that same briefing text, and a click opens it in the text window as X `briefing.txt` does;
 an edit through the line, X or the mod window shows in the other two at once. Map, page and route changes share
 Undo/Redo. Saving only an ALM refuses unsaved page or route changes.
+
+Sub-objectives (both games). Below the Briefing line the Map panel lists one line per sub-objective, `Sub-objective
+N` with its first line, and an `add...` line; each opens its page in the text window. The second game keeps them as
+the `#subobjectiveN` sections of the mission text, beside `#briefing`; a first-game map keeps them as the page files
+`subobjectiveN.txt` of its texts, beside `briefing.txt`. Sub-objective N is the N a trigger names. Row 0 is a line
+break the editor writes, as every installed second-game mission holds it; the game reads the rows from 0 up to the
+first missing or empty one. An emptied text removes the sub-objective and the later ones move up; the page's
+`Place among the sub-objectives` field moves it to another place. A move or a removal renumbers the map's
+`Set sub-objective state` actions with it, as one Undo step, so each names the same sub-objective; an action whose
+sub-objective was removed keeps its number, and the pages window names its trigger. In play the Task window shows the briefing and below it each sub-objective a trigger has opened, with its
+mark. The trigger action `Set sub-objective state` (action 36, in both games' action lists and in the trigger
+wizard) takes the sub-objective, chosen by its text, and the state: Open (1), Done (2) or Failed (4). The first
+game's marks are frames of its own `radiob.256`; the state is saved with the game. Up to 15 sub-objectives fit.
 
 W opens the mod window. With no mod open it shows the start screen: New mod
 creates `<mods folder>/<id>` with `mod.toml` immediately (no open map needed),

@@ -111,6 +111,28 @@ func TestSecondGameObjectiveModeStoresAndNotifications(t *testing.T) {
 			t.Fatalf("admitted index%d", index)
 		}
 	}
+	// The first game runs the same instant on the World's own span, which
+	// the byte form carries; an n outside it writes nothing (DIV-6220).
+	first, err := NewScript(nil, []ScriptInstant{{Op: 36, Args: [10]int32{1, 1}}, {Op: 36, Args: [10]int32{2, 4}}, {Op: 36, Args: [10]int32{16, 1}}},
+		[]ScriptTrigger{{Instants: acts(0, 1, 2), Once: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := scriptWorld(t, first, nil)
+	for n := 0; n < 7; n++ {
+		StepReported(w, nil)
+	}
+	raw, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cold World
+	if err := cold.UnmarshalBinary(raw); err != nil || cold.Hash() != w.Hash() {
+		t.Fatal("objective span changed on cold restore", err)
+	}
+	if got := []int32{cold.ObjectiveState(0), cold.ObjectiveState(1), cold.ObjectiveState(2), cold.ObjectiveState(16)}; !reflect.DeepEqual(got, []int32{0, 1, 5, 0}) {
+		t.Fatalf("first-game objective states %v, want [0 1 5 0]", got)
+	}
 }
 
 func TestSecondGameDiagnosticInstantKeepsDefaultNoop(t *testing.T) {

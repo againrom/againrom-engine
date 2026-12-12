@@ -87,10 +87,11 @@ func TestSecondMapClickPicksTheSpeaker(t *testing.T) {
 			t.Fatal(err)
 		}
 		e.Document().Viewer.SetFlat(true)
+		// The cell's upper part: the floating windows reach the cells' centre row.
 		click := func(cell image.Point) {
-			hover := e.CellPoint(cell)
-			e.Pointer(ui.Input{CursorX: hover.X, CursorY: hover.Y}, time.Time{})
 			p := e.CellPoint(cell)
+			p.Y -= (e.CellPoint(cell.Add(image.Pt(0, 1))).Y - p.Y) / 3
+			e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y}, time.Time{})
 			messageClick(t, e, image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}, true)
 		}
 		openPageOne(t, e)

@@ -47,13 +47,15 @@ type gameProfile struct {
 	outposts bool
 	// outpost: how the game's Outposts bring a group back (outpostRow).
 	outpost outpostRow
-	// scriptRows: the second game's script op bodies, added to the shared ones;
+	// scriptRows: the game's own script op bodies, added to the shared ones;
 	// a dialect without rows runs the shared bodies only.
 	scriptRows scriptOpRows
 	// dialect is the script dialect this profile serves.
 	dialect ScriptDialect
 	// holdsScriptState: the World holds the second game's script state.
 	holdsScriptState bool
+	// objectives: where the World keeps its objective states.
+	objectives objectiveStore
 	// dropsEmptyScript: a World started with an empty script holds none.
 	dropsEmptyScript bool
 	// scriptSeed is the non-zero register written at session start
@@ -391,6 +393,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				orders:              orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}},
 				cellMoveSkipsOrigin: true,
 				castApproach:        firstGameCastApproach,
+				scriptRows:          firstGameRows,
 			}
 		}},
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
@@ -412,6 +415,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				sessionLeave:               secondGameSearch,
 				scriptRows:                 secondGameRows,
 				holdsScriptState:           true,
+				objectives:                 objectivesInBank,
 				scriptSeed:                 scriptRegisterSeed{register: 901, value: 1},
 				structureOwners:            true,
 				scriptCount:                scriptCountListed,

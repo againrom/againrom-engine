@@ -147,8 +147,9 @@ func lineTextRows() []lineTextRow {
 					ev, evOK = []byte(body), body != ""
 				}
 				labels, slots := secondGameFailureEntries(src, code, 10)
-				return []any{payload, ok, ev, evOK, secondGameBriefing(src, base.GameROM2.Edition(), 10),
-					secondGameObjectiveLabels(src, code, 10), labels, slots}
+				briefing, _ := filesOf(base.GameROM2).task.page(src, InstallTextCode(src, base.GameROM2.Edition()), 10, briefingKey)
+				return []any{payload, ok, ev, evOK, briefing,
+					filesOf(base.GameROM2).task.objectiveLabels(src, code, 10), labels, slots}
 			},
 			func(src entrySource, _ []byte, code TextCode) any {
 				raw, err := src.ReadFile("main/text/mission10.txt")

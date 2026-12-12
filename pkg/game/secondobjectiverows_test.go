@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -45,7 +46,7 @@ func TestSecondGameObjectiveRowsPerState(t *testing.T) {
 	} {
 		t.Run(lang.name, func(t *testing.T) {
 			src := missionSource{"main/text/mission21.txt": objectiveMissionText(t, lang.texts)}
-			labels := secondGameObjectiveLabels(src, TextCode{}, 21)
+			labels := filesOf(base.GameROM2).task.objectiveLabels(src, TextCode{}, 21)
 			if want := append([]string{""}, lang.texts...); !reflect.DeepEqual(labels, want) {
 				t.Fatalf("the cached texts are %q, want %q", labels, want)
 			}
@@ -86,5 +87,31 @@ func TestSecondGameObjectiveRowsPerState(t *testing.T) {
 				t.Fatalf("the rows in cache order are %v, want %v (slot 756 has no text)", got, want)
 			}
 		})
+	}
+	// The first game reads the same texts from its page files, row 0 a line
+	// break, and shows sub-objective 2 once a trigger runs instant 36 on it
+	// (DIV-6220); a mission without the pages reads none, as before.
+	src := missionSource{}
+	if got := filesOf(base.GameROM1).task.objectiveLabels(src, TextCode{}, 5); got != nil {
+		t.Fatalf("a first-game mission without pages reads %q", got)
+	}
+	texts := []string{"\r\n", "Find the sack.", "Reach the elder.", ""}
+	for i, s := range texts {
+		src[fmt.Sprintf("main/text/battle/m5/subobjective%d.txt", i)] = []byte(s)
+	}
+	labels := filesOf(base.GameROM1).task.objectiveLabels(src, TextCode{}, 5)
+	if want := []string{"", texts[1], texts[2]}; !reflect.DeepEqual(labels, want) {
+		t.Fatalf("the first game's cached texts are %q, want %q", labels, want)
+	}
+	w := missionWorld(t, []sim.ScriptInstant{{Op: sim.ScriptInstantObjective, Args: [10]int32{2, 1}}}, []sim.ScriptTrigger{missionTrigger(3, 1, true, 0)})
+	mw := &mapWorld{world: w, mission: &missionNotices{table: readUnder(base.GameROM1, &mapload.Table{}), objectiveLabels: labels}}
+	if got := gameMenuContext(mw, true, "briefing").Objectives; got != nil {
+		t.Fatalf("before the trigger the first game shows %v", got)
+	}
+	for range 48 {
+		sim.Step(w, nil)
+	}
+	if got, want := gameMenuContext(mw, true, "briefing").Objectives, []ui.QuestObjective{{Text: texts[2], Mark: 0}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("after the trigger the first game shows %v, want %v", got, want)
 	}
 }

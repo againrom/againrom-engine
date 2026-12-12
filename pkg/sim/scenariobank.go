@@ -1,5 +1,11 @@
 package sim
 
+import (
+	"encoding/binary"
+	"fmt"
+	"slices"
+)
+
 // ScenarioBank is the second game's scenario.dll DWORD bank: 1024 slots
 // (R2-ENGINE-045). Slots ObjectiveSlotBase..+ObjectiveSlots-1 hold the
 // mission's objective states; objective n is slot 752 + n (R2-ENGINE-046,
@@ -57,25 +63,145 @@ func WriteObjective(bank *ScenarioBank, n int64, mode int32) int32 {
 	if index < 0 || index >= int64(len(bank)) {
 		return objectiveNoEvent
 	}
-	old := bank[index]
+	return writeObjectiveSlot(&bank[index], mode)
+}
+
+// writeObjectiveSlot is instant 36's store of mode into one objective slot
+// and the event it raises: the one writer of an objective state.
+func writeObjectiveSlot(slot *int32, mode int32) int32 {
+	old := *slot
 	switch mode {
 	case 1:
 		if old == 0 {
-			bank[index] = 1
+			*slot = 1
 		}
 	case 2:
 		if old == 4 {
 			return objectiveNoEvent
 		}
-		bank[index] = 3
+		*slot = 3
 		if old&2 == 0 {
 			return ObjectiveEventDone
 		}
 	case 4:
-		bank[index] = 5
+		*slot = 5
 		return ObjectiveEventMode4
 	default:
-		bank[index] = mode
+		*slot = mode
 	}
 	return objectiveNoEvent
+}
+
+// objectiveStore is where a game keeps its objective states, a row of
+// objectiveStores: the World's own span (DIV-6220), the zero row, or the
+// second game's bank.
+type objectiveStore uint8
+
+const (
+	objectivesOwn objectiveStore = iota
+	objectivesInBank
+)
+
+// objectiveStores answer objective n's state slot, nil outside the store.
+var objectiveStores = [...]func(w *World, n int64) *int32{
+	objectivesOwn: func(w *World, n int64) *int32 {
+		if n < 0 || n >= ObjectiveSlots {
+			return nil
+		}
+		return &w.objectives[n]
+	},
+	// Bank slot 752 + n (R2-ENGINE-046).
+	objectivesInBank: func(w *World, n int64) *int32 {
+		index := int64(ObjectiveSlotBase) + n
+		if index < 0 || index >= int64(len(ScenarioBank{})) {
+			return nil
+		}
+		if _, ok := w.ROM2ScenarioValue(int32(index)); !ok {
+			return nil
+		}
+		return &w.rom2.Scenario[index]
+	},
+}
+
+// objectiveSlot is objective n's state slot in the game's store.
+func (w *World) objectiveSlot(n int64) *int32 {
+	return objectiveStores[w.game.objectives](w, n)
+}
+
+// writeObjective is instant 36 on w's objective n.
+func (w *World) writeObjective(n int64, mode int32) int32 {
+	if slot := w.objectiveSlot(n); slot != nil {
+		return writeObjectiveSlot(slot, mode)
+	}
+	return objectiveNoEvent
+}
+
+// ObjectiveState is objective n's state as instant 36 left it, 0 for an n
+// the World holds no state for.
+func (w *World) ObjectiveState(n int) int32 {
+	if slot := w.objectiveSlot(int64(n)); slot != nil {
+		return *slot
+	}
+	return 0
+}
+
+// Objectives is the World's own objective span, nil when every state is 0,
+// as in a game whose states stand in the second game's bank.
+func (w *World) Objectives() []int32 {
+	if w.objectives == [ObjectiveSlots]int32{} {
+		return nil
+	}
+	return slices.Clone(w.objectives[:])
+}
+
+// RestoreObjectives seats the World's own objective span from states, at
+// most ObjectiveSlots of them; nil clears it.
+func (w *World) RestoreObjectives(states []int32) error {
+	if len(states) > ObjectiveSlots {
+		return fmt.Errorf("sim: %d objective states, at most %d", len(states), ObjectiveSlots)
+	}
+	w.objectives = [ObjectiveSlots]int32{}
+	copy(w.objectives[:], states)
+	return nil
+}
+
+// objectiveFormVersion carries the World's own objective span.
+const objectiveFormVersion byte = 153
+
+// appendObjectives is the outermost wrapper: the World's own objective
+// span, written only when a state is nonzero, so a World without one keeps
+// its bytes.
+func (w *World) appendObjectives(b []byte) []byte {
+	if w.objectives == [ObjectiveSlots]int32{} {
+		return b
+	}
+	ws := beginWrapper(b)
+	for _, v := range w.objectives {
+		b = binary.LittleEndian.AppendUint32(b, uint32(v))
+	}
+	return endWrapper(b, ws, objectiveFormVersion)
+}
+
+func (w *World) unmarshalObjectives(data []byte, proof formProof) error {
+	fail := func() error { return fmt.Errorf("malformed objective section") }
+	env, ok := readWrapper(data, objectiveFormVersion)
+	if !ok {
+		return fail()
+	}
+	s := env.section()
+	if len(s) != 4*ObjectiveSlots {
+		return fail()
+	}
+	next := *w
+	if err := next.unmarshalForm(env.base(), proof); err != nil {
+		return err
+	}
+	for i := range next.objectives {
+		next.objectives[i] = int32(binary.LittleEndian.Uint32(s[4*i:]))
+	}
+	if !next.marshalsTo(data, proof) {
+		return fail()
+	}
+	*w = next
+	return nil
 }

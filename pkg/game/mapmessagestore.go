@@ -13,9 +13,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/textfit"
 	"againrom/pkg/scriptprofile"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -41,6 +43,12 @@ type messageStore struct {
 	firstPage string
 	// name is the page a typed name that the workspace lacks may become.
 	name func(string) (string, error)
+	// task is the page the mission's briefing is and objective the page
+	// name form of sub-objective n, the pages the Task window reads
+	// (missionTextPages); taskFile is the text file whose sections they
+	// are, nil where they are page files.
+	task, objective string
+	taskFile        *textSource
 }
 
 // The names of a mission's own page files.
@@ -253,7 +261,15 @@ func (s *mapInspectionEdits) pageFields() []ui.InspectionField {
 	if s.page != "" {
 		label = fmt.Sprintf(x.word("editor.pages.bodyof"), s.page)
 	}
-	return []ui.InspectionField{page, workspaceText("body", label, body)}
+	fields := []ui.InspectionField{page, workspaceText("body", label, body)}
+	st := s.row().messages
+	if n, ok := st.objectiveNumber(s.page); ok && n <= len(x.objectiveTexts(s.workspace, st)) {
+		fields = append(fields, workspaceText("order", x.word("editor.pages.objectiveorder"), strconv.Itoa(n)))
+	}
+	if s.objectiveNote != "" {
+		fields = append(fields, x.pageLine(ui.NoteWarning, "objectivelost", "", s.objectiveNote))
+	}
+	return fields
 }
 
 // pageReaders words who reads a page: the actions whose shown text names
@@ -298,12 +314,27 @@ func (s *mapInspectionEdits) setPageField(key, value string) (*ui.InspectionDocu
 		s.page = value
 		return nil, nil
 	case "body":
+		if n, ok := s.row().messages.objectiveNumber(s.page); ok {
+			return s.editObjective(n, value, 0)
+		}
 		return s.changeWorkspace(func(w *editorWorkspaceState) error {
 			if field, ok := w.missionTextPage(s.page); ok {
 				return s.putMissionPage(w, field, value)
 			}
 			return s.withPage(w, s.page, value)
 		})
+	case "order":
+		st := s.row().messages
+		n, ok := st.objectiveNumber(s.page)
+		order, err := strconv.Atoi(strings.TrimSpace(value))
+		if !ok || err != nil {
+			return nil, wordErr("editor.err.objectiveorder", len(s.inspector.objectiveTexts(s.workspace, st)))
+		}
+		doc, err := s.editObjective(n, "", order)
+		if err == nil {
+			s.page = st.objectivePage(order)
+		}
+		return doc, err
 	}
 	return nil, fmt.Errorf("unknown page field %q", key)
 }
@@ -481,6 +512,32 @@ func (x *MapInspector) messageTargets(targets map[uint32][]ui.InspectionScriptTa
 	}
 	rows = append(rows, ui.InspectionScriptTarget{Record: -1, Name: x.inspectionUTF8(x.word("editor.message.new")), NewChoice: ui.NewMessageChoice})
 	targets[ui.ScriptMessageParameter] = rows
+	x.objectiveTargets(targets, w, st)
+}
+
+// objectiveTargets are action 36's choices: each sub-objective of w by its
+// number with its first line, and the modes that open it, complete it and
+// fail it (R2-ENGINE-046).
+func (x *MapInspector) objectiveTargets(targets map[uint32][]ui.InspectionScriptTarget, w *editorWorkspaceState, st messageStore) {
+	var rows []ui.InspectionScriptTarget
+	if w != nil {
+		for i, text := range x.objectiveTexts(w, st) {
+			line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+			label := x.inspectionUTF8(fmt.Sprintf("%d: %s", i+1, line))
+			rows = append(rows, ui.InspectionScriptTarget{Value: uint32(i + 1), Record: -1, Name: label, Choice: label})
+		}
+	}
+	targets[ui.ScriptObjectiveParameter] = rows
+	states := []ui.InspectionScriptTarget{
+		{Value: 1, Name: x.word("editor.param.objective.open")},
+		{Value: 2, Name: x.word("editor.param.objective.done")},
+		{Value: 4, Name: x.word("editor.param.objective.failed")},
+	}
+	for i := range states {
+		states[i].Record, states[i].Name = -1, x.inspectionUTF8(states[i].Name)
+		states[i].Choice = states[i].Name
+	}
+	targets[ui.ScriptObjectiveStateParameter] = states
 }
 
 // sectionsForSave is the edited text file a save writes into the mod
@@ -589,12 +646,216 @@ func (s *mapInspectionEdits) messagePage(n uint32) (string, bool) {
 	return s.inspector.pageText(s.workspace, s.messagePageName(n))
 }
 
-// withBriefing adds to f the briefing the Task window shows, as pageText reads it.
+// withBriefing adds to f the briefing and the sub-objectives the Task window
+// shows, as pageText reads them, where the workspace holds the mission's
+// task pages: page files, or the sections of the mission's own text file.
 func (s *mapInspectionEdits) withBriefing(f ui.InspectionMapFacts) ui.InspectionMapFacts {
-	if s.model == nil || !s.row().offersScope("pages") || s.prepareWorkspace() != nil || s.workspace == nil || s.workspace.Sections != "" {
+	if s.model == nil || !s.row().offersScope("pages") || s.prepareWorkspace() != nil || s.workspace == nil {
 		return f
 	}
-	f.HasBriefing = true
-	f.Briefing, _ = s.inspector.pageText(s.workspace, briefingPage)
+	st, w := s.row().messages, s.workspace
+	if w.Sections != "" && (st.taskFile == nil || s.inspector.eventTextAddress(s.source, st).row != st.taskFile) {
+		return f
+	}
+	f.HasBriefing, f.BriefingPage = true, st.task
+	f.Briefing, _ = s.inspector.pageText(w, st.task)
+	texts := s.inspector.objectiveTexts(w, st)
+	for i, text := range texts {
+		f.Objectives = append(f.Objectives, ui.InspectionObjective{Page: st.objectivePage(i + 1), Text: text})
+	}
+	if len(texts)+1 < sim.ObjectiveSlots {
+		f.NewObjective = st.objectivePage(len(texts) + 1)
+	}
 	return f
+}
+
+// objectivePage is the page name of sub-objective n in the store.
+func (st messageStore) objectivePage(n int) string { return fmt.Sprintf(st.objective, n) }
+
+// objectiveNumber is the sub-objective page name holds past row 0, and
+// whether it holds one.
+func (st messageStore) objectiveNumber(name string) (int, bool) {
+	for n := 1; st.objective != "" && n < sim.ObjectiveSlots; n++ {
+		if st.objectivePage(n) == name {
+			return n, true
+		}
+	}
+	return 0, false
+}
+
+// objectiveTexts are the texts of sub-objectives 1, 2, ... of w up to the
+// first absent or empty one, where the game's reader stops (R2-ENGINE-890).
+// Row 0 is the line break the installed texts hold there; a trigger names
+// sub-objective n by n.
+func (x *MapInspector) objectiveTexts(w *editorWorkspaceState, st messageStore) []string {
+	var out []string
+	for n := 1; st.objective != "" && n < sim.ObjectiveSlots; n++ {
+		text, ok := x.pageText(w, st.objectivePage(n))
+		if !ok || text == "" {
+			break
+		}
+		out = append(out, text)
+	}
+	return out
+}
+
+// putObjectives makes texts sub-objectives 1, 2, ... of w after the text
+// check: row 0 a line break when w lacks it, and the page after the last
+// left empty where w held one, so the game's reader stops there.
+func (s *mapInspectionEdits) putObjectives(w *editorWorkspaceState, texts []string) error {
+	st := s.row().messages
+	held := len(s.inspector.objectiveTexts(w, st))
+	if text, ok := s.inspector.pageText(w, st.objectivePage(0)); !ok || text == "" {
+		if err := s.putPage(w, st.objectivePage(0), "\r\n", false); err != nil {
+			return err
+		}
+	}
+	for i, text := range texts {
+		if err := s.withPage(w, st.objectivePage(i+1), text); err != nil {
+			return err
+		}
+	}
+	if held <= len(texts) {
+		return nil
+	}
+	name := st.objectivePage(len(texts) + 1)
+	if w.Sections == "" {
+		w.Pages[name] = []byte{}
+		return nil
+	}
+	next, err := withTextSection(string(w.Pages[w.Sections]), name, "")
+	if err != nil {
+		return wordErr("editor.err.sectionshadow", name)
+	}
+	w.Pages[w.Sections] = []byte(next)
+	return nil
+}
+
+// setObjective edits sub-objective n of w, one past the last adding one: a
+// blank text removes it and the later ones move up; order moves it to
+// that place among the others.
+func (s *mapInspectionEdits) setObjective(w *editorWorkspaceState, n int, text string, order int) error {
+	texts := s.inspector.objectiveTexts(w, s.row().messages)
+	from, err := objectiveOrder(len(texts), n, text, order)
+	if err != nil {
+		return err
+	}
+	if from == nil {
+		return s.withPage(w, s.row().messages.objectivePage(n), text)
+	}
+	next := make([]string, len(from))
+	for i, f := range from {
+		if f == 0 || f == n && order == 0 {
+			next[i] = text
+		} else {
+			next[i] = texts[f-1]
+		}
+	}
+	return s.putObjectives(w, next)
+}
+
+// objectiveOrder is the edit setObjective makes of sub-objectives 1..count:
+// for each place after it, the number that place held before, 0 for a new
+// one. A number missing from it was removed. Nil is a page past the add
+// line, which moves none.
+func objectiveOrder(count, n int, text string, order int) ([]int, error) {
+	from := make([]int, count)
+	for i := range from {
+		from[i] = i + 1
+	}
+	switch {
+	case order != 0:
+		if n > count || order < 1 || order > count {
+			return nil, wordErr("editor.err.objectiveorder", count)
+		}
+		return slices.Insert(slices.Delete(from, n-1, n), order-1, n), nil
+	case n > count+1:
+		return nil, nil
+	case strings.TrimSpace(text) == "":
+		if n <= count {
+			from = slices.Delete(from, n-1, n)
+		}
+	case n == count+1:
+		from = append(from, 0)
+	}
+	return from, nil
+}
+
+// editObjective is setObjective with the map's action-36 nodes following
+// their sub-objective to its new number, one Undo step. A node whose
+// sub-objective the edit removes keeps its number, and the pages window
+// names its trigger.
+func (s *mapInspectionEdits) editObjective(n int, text string, order int) (*ui.InspectionDocument, error) {
+	if err := s.prepareWorkspace(); err != nil {
+		return nil, err
+	}
+	count := len(s.inspector.objectiveTexts(s.workspace, s.row().messages))
+	from, err := objectiveOrder(count, n, text, order)
+	if err != nil {
+		return nil, err
+	}
+	moves, lost := s.objectiveNodes(count, from)
+	saved := *s
+	saved.undoWorkspace = slices.Clone(s.undoWorkspace)
+	steps := len(s.undoWorkspace)
+	if len(moves) > 0 {
+		if _, err := s.change(func(m *mapedit.Editor) (bool, error) {
+			mark := m.Mark()
+			for _, mv := range moves {
+				if _, err := s.setFieldOn(m, ui.KindAction, mapedit.KindAction, mv.index, "value0", int64(mv.to)); err != nil {
+					return false, err
+				}
+			}
+			m.Squash(mark)
+			return true, nil
+		}); err != nil {
+			return nil, err
+		}
+	}
+	doc, err := s.changeWorkspace(func(w *editorWorkspaceState) error { return s.setObjective(w, n, text, order) })
+	if err != nil {
+		*s = saved
+		return nil, err
+	}
+	if len(s.undoWorkspace) == steps+2 {
+		s.undoWorkspace = s.undoWorkspace[:steps+1]
+	}
+	s.objectiveNote = ""
+	if len(lost) > 0 {
+		s.objectiveNote = fmt.Sprintf(s.inspector.word("editor.pages.objectivelost"), strings.Join(lost, ", "))
+	}
+	return doc, nil
+}
+
+// objectiveMove is an action node of the map and the sub-objective number
+// it is to name.
+type objectiveMove struct{ index, to int }
+
+// objectiveNodes are the moves of the map's action-36 nodes the order from
+// of count sub-objectives makes, and the triggers, by name or number, of
+// the nodes whose sub-objective it removes.
+func (s *mapInspectionEdits) objectiveNodes(count int, from []int) (moves []objectiveMove, lost []string) {
+	_, sc, err := wizardScript(s.model)
+	if err != nil || from == nil {
+		return nil, nil
+	}
+	removed := map[uint32]bool{}
+	for i, node := range sc.Actions {
+		v := int(node.Value[0])
+		if node.Opcode != scriptprofile.ObjectiveOp || v < 1 || v > count {
+			continue
+		}
+		at := slices.Index(from, v)
+		if at < 0 {
+			removed[node.ID] = true
+		} else if at+1 != v {
+			moves = append(moves, objectiveMove{i, at + 1})
+		}
+	}
+	for i, t := range sc.Triggers {
+		if slices.ContainsFunc(t.Acts, func(id uint32) bool { return id != 0 && removed[id] }) {
+			lost = append(lost, cmp.Or(t.Name, "#"+strconv.Itoa(i+1)))
+		}
+	}
+	return moves, lost
 }

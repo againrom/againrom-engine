@@ -262,7 +262,7 @@ func scriptInstantSupported(in ScriptInstant) bool {
 		ScriptInstantCastAtCell, ScriptInstantCastAtUnit, ScriptInstantCellEffectAge,
 		ScriptInstantFormation, ScriptInstantDropAll, ScriptInstantCellTail,
 		ScriptInstantUnitEffectAge, ScriptInstantProperty, ScriptInstantStructField,
-		ScriptInstantUndying:
+		ScriptInstantUndying, ScriptInstantObjective:
 		return true
 	case ScriptInstantGroupOrder:
 		return groupOrderSupported(in.Args[0])

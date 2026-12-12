@@ -13,30 +13,61 @@ import (
 // identified m110's briefing on the original objectives panel. MISSION-TEXT-005
 // establishes the mission text family; ALM.Description is a map label.
 func MissionObjectives(src entrySource, mission int) string {
-	return installText(src, briefingSource.at(mission), TextCode{}).text()
+	text, _ := missionTextPages{}.page(src, TextCode{}, mission, briefingKey)
+	return text
 }
 
 // MissionObjectivesFor is the objectives text of the mission as game g's files
 // lay it out.
 func MissionObjectivesFor(src entrySource, game base.Game, mission int) string {
-	return filesOf(game).briefing(src, game.Edition(), mission)
+	task := filesOf(game).task
+	text, _ := task.page(src, task.textCode(src, game.Edition()), mission, briefingKey)
+	return text
 }
 
-// secondGameBriefing is the briefing section of the second game's mission text
-// file.
-func secondGameBriefing(src entrySource, e base.Edition, mission int) string {
-	briefing, _ := installText(src, missionTextSource.at(mission), InstallTextCode(src, e)).sectionText("briefing")
-	return briefing
-}
-
-func secondGameObjectiveLabels(src entrySource, code TextCode, mission int) []string {
-	text := installText(src, missionTextSource.at(mission), code)
-	if !text.present() {
-		return nil
+// textCode is the text code the task texts take: the install's for the
+// sections of a mission text file; page files take none and read no id.
+func (p missionTextPages) textCode(src entrySource, e base.Edition) TextCode {
+	if !p.sections {
+		return TextCode{}
 	}
+	return InstallTextCode(src, e)
+}
+
+// The keys of a mission's task texts: the briefing, and sub-objective n
+// under the key the form gives n.
+const (
+	briefingKey      = "briefing"
+	objectiveKeyForm = "subobjective%d"
+)
+
+// missionTextPages is where a game keeps a mission's task texts: the #key
+// sections of its mission text file (R2-ENGINE-037), or the page files
+// <key>.txt of its text folder, the first game's briefing.txt and its
+// sub-objective pages in the second game's shape (DIV-6220).
+type missionTextPages struct{ sections bool }
+
+// page is the one reader of a task text: key's text, trimmed of white space,
+// and whether the mission holds it with at least one byte.
+func (p missionTextPages) page(src entrySource, code TextCode, mission int, key string) (string, bool) {
+	if p.sections {
+		return installText(src, missionTextSource.at(mission), code).sectionText(key)
+	}
+	dir := missionPageDirSource.at(mission)
+	if !dir.ok {
+		return "", false
+	}
+	t := installText(src, briefingSource.named(dir.within(key+".txt").path), TextCode{})
+	return t.text(), len(t.bytes()) > 0
+}
+
+// objectiveLabels are the mission's sub-objective texts, row i the text of
+// key i from 0 to the first absent or empty one, so row i pairs with
+// objective state i (R2-ENGINE-890).
+func (p missionTextPages) objectiveLabels(src entrySource, code TextCode, mission int) []string {
 	var labels []string
-	for i := 0; i < 1024-752; i++ {
-		label, ok := text.sectionText(fmt.Sprintf("subobjective%d", i))
+	for i := 0; i < 1024-sim.ObjectiveSlotBase; i++ {
+		label, ok := p.page(src, code, mission, fmt.Sprintf(objectiveKeyForm, i))
 		if !ok {
 			break
 		}
@@ -66,7 +97,7 @@ func loadMissionText(mw *mapWorld, src entrySource, ms *Mission, t *mapload.Tabl
 		return
 	}
 	if row.subobjectives {
-		mw.mission.objectiveLabels = secondGameObjectiveLabels(src, code, ms.Number)
+		mw.mission.objectiveLabels = mw.mission.files().task.objectiveLabels(src, code, ms.Number)
 	}
 	if row.npcKeys {
 		mw.mission.npcKeys = secondGameNPCKeys(ms, t)
@@ -91,17 +122,17 @@ func outcomeText(mw *mapWorld, body string) string {
 }
 
 // missionObjectives is the one producer of the objectives window's rows:
-// for each cached text i, in cache order, whose bank slot 752+i is nonzero,
-// the text and the mark its state selects (R2-ENGINE-888). A game whose row
-// reads no sub-objectives shows none.
+// for each cached text i, in cache order, whose objective state i is
+// nonzero, the text and the mark its state selects (R2-ENGINE-888). A game
+// whose row reads no sub-objectives shows none.
 func (mw *mapWorld) missionObjectives() []ui.QuestObjective {
-	if !mw.mission.files().objectives.subobjectives {
+	if mw.mission == nil || !mw.mission.files().objectives.subobjectives {
 		return nil
 	}
 	var rows []ui.QuestObjective
 	for i, label := range mw.mission.objectiveLabels {
-		value, ok := mw.world.ROM2ScenarioValue(int32(sim.ObjectiveSlotBase + i))
-		if !ok || value == 0 {
+		value := mw.world.ObjectiveState(i)
+		if value == 0 {
 			continue
 		}
 		rows = append(rows, ui.QuestObjective{Text: label, Mark: objectiveMark(value)})

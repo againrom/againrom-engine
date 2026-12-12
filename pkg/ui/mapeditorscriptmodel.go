@@ -115,6 +115,9 @@ const (
 	ScriptAreaSpellParameter  = scriptprofile.ParamAreaSpell
 	ScriptPropertyParameter   = scriptprofile.ParamProperty // the unit property action 34's selector names
 	ScriptGlobalParameter     = scriptprofile.ParamGlobal   // a global variable of the open mod
+	// The sub-objective action 36 sets and the state it sets.
+	ScriptObjectiveParameter      = scriptprofile.ParamObjective
+	ScriptObjectiveStateParameter = scriptprofile.ParamObjectiveState
 )
 
 // operations are the catalog's operations of a family.

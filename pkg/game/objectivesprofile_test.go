@@ -30,9 +30,10 @@ func TestObjectivesAndOutcomeAnswersPerGame(t *testing.T) {
 		briefing string
 		rows     []ui.QuestObjective
 	}{
-		{"first plain", base.GameROM1, "briefing", nil},
-		{"first padded", base.GameROM1, "  briefing\n", nil},
-		{"first empty", base.GameROM1, "", nil},
+		// The first game reads the same rows (DIV-6220).
+		{"first plain", base.GameROM1, "briefing", opened},
+		{"first padded", base.GameROM1, "  briefing\n", opened},
+		{"first empty", base.GameROM1, "", opened},
 		{"second plain", base.GameROM2, "briefing", opened},
 		{"second padded", base.GameROM2, "  briefing\n", opened},
 		{"second empty", base.GameROM2, "", opened},

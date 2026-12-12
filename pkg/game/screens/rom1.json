@@ -126,7 +126,10 @@
        {"name": "piece/7", "format": "frame", "key": "graphics/interface/lm.256", "frame": 7, "required": true, "cite": ["owner"]},
        {"name": "piece/8", "format": "frame", "key": "graphics/interface/lm.256", "frame": 8, "required": true, "cite": ["owner"]},
        {"name": "portrait", "format": "frame", "key": "graphics/interface/t_border.256", "frame": 0, "cite": ["owner"]},
-       {"name": "portrait-back", "format": "picture", "key": "graphics/interface/t_back.bmp", "size": [160, 240], "cite": ["owner"]}
+       {"name": "portrait-back", "format": "picture", "key": "graphics/interface/t_back.bmp", "size": [160, 240], "cite": ["owner"]},
+       {"name": "objective-mark/0", "format": "frame", "key": "graphics/interface/radiob.256", "frame": 2, "cite": ["DIV-6221"]},
+       {"name": "objective-mark/1", "format": "frame", "key": "graphics/interface/radiob.256", "frame": 3, "cite": ["DIV-6221"]},
+       {"name": "objective-mark/2", "format": "frame", "key": "graphics/interface/radiob.256", "frame": 0, "cite": ["DIV-6221"]}
      ],
      "cite": ["owner"]},
     {"screen": "game-options",

@@ -144,8 +144,8 @@ func TestMapDescriptionIsOneLinkedValue(t *testing.T) {
 	e.Layout(1920, 1080)
 	s, links := e.panelSpec()
 	n := 0
-	for i, link := range links {
-		if link == linkDescription {
+	for i, line := range links {
+		if line.link == linkDescription {
 			n++
 			if n == 1 && s.Rows[i].Value != p.facts.Description {
 				t.Fatal("the description row lost part of its value")

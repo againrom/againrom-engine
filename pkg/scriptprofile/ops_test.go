@@ -12,7 +12,7 @@ func TestOpRowsCarryTheOldWordKeysAndRegisterSlots(t *testing.T) {
 	words := map[Ops]map[bool][]uint32{
 		OpsFirst: {
 			true:  {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 65538, 16641, 16642, 16645},
-			false: {2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 65538, 16640, 16643, 16644, 16646},
+			false: {2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 36, 65538, 16640, 16643, 16644, 16646},
 		},
 		OpsSecond: {
 			true:  {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 65538, 16642},
@@ -37,6 +37,7 @@ func TestOpRowsCarryTheOldWordKeysAndRegisterSlots(t *testing.T) {
 			if ops == OpsSecond && !condition {
 				want[SetGlobalOp] = "editor.action.op16643"
 				want[AddGlobalOp] = "editor.action.op16644"
+				want[ObjectiveOp] = "editor.action.op36"
 			}
 			for _, row := range OpRows(ops, condition) {
 				if row.Word != want[row.ID] {

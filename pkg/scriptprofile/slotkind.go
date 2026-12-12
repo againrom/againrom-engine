@@ -19,7 +19,22 @@ const (
 	ParamProperty
 	// ParamGlobal is a global variable of the open mod.
 	ParamGlobal
+	// ParamObjective is the sub-objective action 36 sets, ParamObjectiveState
+	// the state it sets.
+	ParamObjective
+	ParamObjectiveState
 )
+
+// objectiveKind is the kind action 36's slot has: its first number names
+// the sub-objective, its second the state, a plain number or an untyped
+// slot the profile reads as one; 0 for any other slot.
+func objectiveKind(p Profile, condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
+	plain := types[slot] == slotInt || types[slot] == 0 && p.UntypedAsInt
+	if condition || opcode != ObjectiveOp || !plain || slot > 1 {
+		return 0
+	}
+	return ParamObjective + uint32(slot)
+}
 
 // SlotTypes are the type codes a node's slots have in the vocabulary of p. A
 // slot that stores no type reads as the cell axis the operation's row states
@@ -46,6 +61,9 @@ func SlotTypes(p Profile, condition bool, opcode uint32, types [10]uint32) [10]u
 // the one reading of what a slot means.
 func SlotKind(p Profile, condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
 	types = SlotTypes(p, condition, opcode, types)
+	if kind := objectiveKind(p, condition, opcode, types, slot); kind != 0 {
+		return kind
+	}
 	if VocabularyOf(p.Ops).Kinds == FirstKinds {
 		return firstKind(condition, opcode, types, slot)
 	}

@@ -35,7 +35,7 @@ func TestScriptOpRowsAreTheSecondGameOps(t *testing.T) {
 		t.Errorf("instant rows = %d, want %d", len(rows.instant), len(instantOps))
 	}
 	first := newGameProfile(ScriptROM1).scriptRows
-	if len(first.check) != 0 || len(first.instant) != 0 {
-		t.Errorf("first game holds script rows: %d checks, %d instants", len(first.check), len(first.instant))
+	if len(first.check) != 0 || len(first.instant) != 1 || first.instant[ScriptInstantObjective] == nil {
+		t.Errorf("first game holds script rows: %d checks, %d instants; want instant 36 alone", len(first.check), len(first.instant))
 	}
 }

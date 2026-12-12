@@ -39,9 +39,10 @@ type gameFiles struct {
 	choiceCatalogs editorChoiceCatalogs
 	// compileScript gives the game's Worlds the dialect the edition's Script
 	// names.
-	compileScript  func(*alm.Map, mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport, error)
-	menuLayout     menu.Layout
-	briefing       func(src entrySource, e base.Edition, mission int) string
+	compileScript func(*alm.Map, mapload.ScriptRefs) (*sim.Script, mapload.ScriptReport, error)
+	menuLayout    menu.Layout
+	// task is where the game keeps a mission's briefing and sub-objectives.
+	task           missionTextPages
 	eventText      func(src entrySource, e base.Edition, mission, event int) ([]byte, bool)
 	unitKeys       mapload.UnitKeys
 	carryStockOnly bool
@@ -256,9 +257,6 @@ var firstGameFiles = gameFiles{
 	openMap:           alm.Open,
 	compileScript:     mapload.CompileScript,
 	menuLayout:        menu.FirstLayout,
-	briefing: func(src entrySource, _ base.Edition, mission int) string {
-		return MissionObjectives(src, mission)
-	},
 	eventText: func(src entrySource, _ base.Edition, mission, event int) ([]byte, bool) {
 		return ReadEventText(src, mission, event)
 	},
@@ -283,7 +281,8 @@ var firstGameFiles = gameFiles{
 	bookSpellcaster: true,
 	unitVoices:      firstGameVoices,
 	generator:       generatorProfile{documents: true, start: generatorStartMission},
-	objectives:      objectivesProfile{},
+	// DIV-6220: the second game's sub-objectives, read from page files.
+	objectives: objectivesProfile{subobjectives: true},
 }
 
 // secondGameMenu's town popup stands at (100,100), 440x340 (R2-ENGINE-441).
@@ -358,7 +357,7 @@ var secondGameFiles = gameFiles{
 	openMap:             alm.OpenROM2,
 	compileScript:       mapload.CompileROM2Script,
 	menuLayout:          menu.SecondLayout,
-	briefing:            secondGameBriefing,
+	task:                missionTextPages{sections: true},
 	eventText: func(src entrySource, e base.Edition, mission, event int) ([]byte, bool) {
 		text := installText(src, missionTextSource.at(mission), InstallTextCode(src, e))
 		if !text.present() {

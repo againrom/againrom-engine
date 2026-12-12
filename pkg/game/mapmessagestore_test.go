@@ -6,9 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/pkg/mapedit"
+	"againrom/pkg/mapload"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
 
@@ -115,5 +118,144 @@ func TestFirstMapPagesWindowListsItsPagesAndTheirReaders(t *testing.T) {
 	}
 	if body := s.WorkspaceFields("pages")[1].TextValue; body != "Second page" {
 		t.Fatalf("page 2 shows %q", body)
+	}
+}
+
+// The Map panel of either game states the briefing and each sub-objective,
+// and the pages window adds, edits, reorders and removes sub-objectives in
+// the store the game reads: the second game's sections of the mission
+// text, the first game's page files (R2-ENGINE-890, DIV-6220). The game's
+// reader over the store takes the line-break row 0 and the rows left;
+// action 36's numbers choose a sub-objective and a state.
+func TestMapPanelListsAndEditsTheSubObjectivesOfBothGames(t *testing.T) {
+	second, _ := secondEventTextHost(t, eventTextFixture)
+	_, e := workspaceFixture(t)
+	workspacePage(t, e, "briefing.txt", "Go north.")
+	first := e.Document().Edits.(*mapInspectionEdits)
+	for _, tc := range []struct {
+		name string
+		s    *mapInspectionEdits
+		task missionTextPages
+		src  func(w *editorWorkspaceState) missionSource
+	}{
+		{"first", first, missionTextPages{}, func(w *editorWorkspaceState) missionSource {
+			src := missionSource{}
+			for name, b := range w.Pages {
+				src["main/text/battle/m1/"+name] = b
+			}
+			return src
+		}},
+		{"second", second, missionTextPages{sections: true}, func(w *editorWorkspaceState) missionSource {
+			return missionSource{"main/text/mission1.txt": w.Pages[w.Sections]}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, st := tc.s, tc.s.row().messages
+			var d *ui.InspectionDocument
+			set := func(n int, key, value string) {
+				t.Helper()
+				if _, err := s.SetWorkspaceField("pages", "page", st.objectivePage(n)); err != nil {
+					t.Fatal(err)
+				}
+				var err error
+				if d, err = s.SetWorkspaceField("pages", key, value); err != nil || d == nil {
+					t.Fatalf("sub-objective %d %s %q: %v", n, key, value, err)
+				}
+			}
+			texts := func() []string {
+				var out []string
+				for _, o := range s.MapFacts().Objectives {
+					out = append(out, strings.TrimSpace(o.Text))
+				}
+				return out
+			}
+			set(1, "body", "Find the sack.")
+			set(2, "body", "Reach the elder.")
+			set(3, "body", "Rest.")
+			f := s.MapFacts()
+			if !f.HasBriefing || f.BriefingPage != st.task || strings.TrimSpace(f.Briefing) != "Go north." || f.NewObjective != st.objectivePage(4) {
+				t.Fatalf("briefing facts %v %q %q, new %q", f.HasBriefing, f.BriefingPage, f.Briefing, f.NewObjective)
+			}
+			if got, want := texts(), []string{"Find the sack.", "Reach the elder.", "Rest."}; !slices.Equal(got, want) {
+				t.Fatalf("sub-objectives %q, want %q", got, want)
+			}
+			// A trigger per sub-objective whose action 36 names it.
+			names := []string{"Sack", "Elder", "Rest"}
+			for k, name := range names {
+				open := ui.WizardNode{Opcode: scriptprofile.ObjectiveOp, Types: [10]uint32{mapload.ScriptInt, mapload.ScriptInt}, Values: [10]uint32{uint32(k + 1), 1}}
+				if _, err := s.WriteTrigger(ui.WizardTrigger{Index: -1, Name: name, Pairs: []ui.WizardPair{{Left: wizardOne, Right: wizardOne}}, Actions: []ui.WizardNode{open}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			named := func() map[string]uint32 {
+				_, sc, err := wizardScript(s.model)
+				if err != nil {
+					t.Fatal(err)
+				}
+				byID := map[uint32]uint32{}
+				for _, n := range sc.Actions {
+					if n.Opcode == scriptprofile.ObjectiveOp {
+						byID[n.ID] = n.Value[0]
+					}
+				}
+				out := map[string]uint32{}
+				for _, tr := range sc.Triggers {
+					for _, id := range tr.Acts {
+						if v, ok := byID[id]; ok && slices.Contains(names, tr.Name) {
+							out[tr.Name] = v
+						}
+					}
+				}
+				return out
+			}
+			lostNote := func() string {
+				for _, f := range s.WorkspaceFields("pages") {
+					if f.Key == "objectivelost" {
+						return f.TextValue
+					}
+				}
+				return ""
+			}
+			set(3, "order", "1")
+			if got := named(); got["Sack"] != 2 || got["Elder"] != 3 || got["Rest"] != 1 || lostNote() != "" {
+				t.Fatalf("after the move the actions name %v, note %q", got, lostNote())
+			}
+			// One Undo takes back the move of the texts and of the numbers.
+			if _, err := s.Undo(); err != nil {
+				t.Fatal(err)
+			}
+			if got := named(); got["Sack"] != 1 || got["Elder"] != 2 || got["Rest"] != 3 || texts()[0] != "Find the sack." {
+				t.Fatalf("after Undo the actions name %v, texts %q", got, texts())
+			}
+			if _, err := s.Redo(); err != nil {
+				t.Fatal(err)
+			}
+			set(2, "body", " ")
+			if got, want := texts(), []string{"Rest.", "Reach the elder."}; !slices.Equal(got, want) {
+				t.Fatalf("after the move and the removal %q, want %q", got, want)
+			}
+			if got, note := named(), lostNote(); got["Elder"] != 2 || got["Rest"] != 1 || got["Sack"] != 2 ||
+				!strings.Contains(note, "Sack") || strings.Contains(note, "Elder") || strings.Contains(note, "Rest") {
+				t.Fatalf("after the removal the actions name %v, note %q", got, note)
+			}
+			if got, want := tc.task.objectiveLabels(tc.src(s.workspace), TextCode{}, 1), []string{"", "Rest.", "Reach the elder."}; !slices.Equal(got, want) {
+				t.Fatalf("the game reads %q, want %q", got, want)
+			}
+			var objectives, states []uint32
+			for _, target := range d.Script.Targets[ui.ScriptObjectiveParameter] {
+				objectives = append(objectives, target.Value)
+			}
+			for _, target := range d.Script.Targets[ui.ScriptObjectiveStateParameter] {
+				states = append(states, target.Value)
+			}
+			if !slices.Equal(objectives, []uint32{1, 2}) || !slices.Equal(states, []uint32{1, 2, 4}) {
+				t.Fatalf("action 36 offers sub-objectives %v and states %v", objectives, states)
+			}
+			for slot, want := range []uint32{ui.ScriptObjectiveParameter, ui.ScriptObjectiveStateParameter} {
+				if kind := d.Script.Catalog.ParameterKind(false, 36, [10]uint32{mapload.ScriptInt, mapload.ScriptInt}, slot); kind != want {
+					t.Fatalf("action 36 slot %d has kind %d, want %d", slot, kind, want)
+				}
+			}
+		})
 	}
 }

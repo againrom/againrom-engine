@@ -11,11 +11,15 @@ import (
 	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
+	"againrom/pkg/sim"
 	"againrom/pkg/vfs"
 )
 
 func missionPageName(name string) bool {
 	if name == titlePage || name == briefingPage || name == briefMapPage || name == unitNamesPage {
+		return true
+	}
+	if _, ok := objectivePageNumber(name); ok {
 		return true
 	}
 	prefixes := []string{eventPagePrefix}
@@ -37,6 +41,17 @@ func missionPageName(name string) bool {
 		return err == nil && fmt.Sprintf("%s%02d.txt", prefix, n) == name
 	}
 	return false
+}
+
+// objectivePageNumber is the sub-objective a page file name holds, within
+// the objective states a World keeps, and whether it holds one.
+func objectivePageNumber(name string) (int, bool) {
+	var n int
+	form := objectiveKeyForm + ".txt"
+	if _, err := fmt.Sscanf(name, form, &n); err != nil || n < 0 || n >= sim.ObjectiveSlots || fmt.Sprintf(form, n) != name {
+		return 0, false
+	}
+	return n, true
 }
 
 // AssembleModMission copies the installed map of mission and its event and

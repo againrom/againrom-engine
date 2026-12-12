@@ -42,6 +42,7 @@ modder or developer can notice gets no entry.
 - [ROM2] the multiplayer Inn places a selected quest target portrait in the left oval as the original does
 - [BASE] the map QUESTS list now draws inside the same popup frame as the tips
 - [ROM2] a mission failure keeps the first reported reason, and flying units can use the teleport of mission 53
+- [BASE] The Task window lists the sub-objectives a map's triggers have opened, with their marks, in both games, and they survive save and load; map authors add, edit, move and remove them on the editor's Map panel.
 
 ### For map makers and modders
 

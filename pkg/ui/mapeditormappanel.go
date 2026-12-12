@@ -32,11 +32,17 @@ const NewMapMultiplayer = "/multiplayer"
 // UTF-8.
 type InspectionMapFacts struct {
 	Name, Description string
-	// Briefing is the text the game's Task window shows for the map; HasBriefing
-	// is that the map has a briefing page to read and write (the line is off
-	// without it).
+	// Briefing is the text the game's Task window shows for the map, held as
+	// page BriefingPage; HasBriefing is that the map has the task pages to
+	// read and write (the briefing and sub-objective lines are off without
+	// them). Objectives are the sub-objectives the window may show below
+	// it, in number order, and NewObjective the page a new one takes, ""
+	// when no more fit.
 	Briefing       string
+	BriefingPage   string
 	HasBriefing    bool
+	Objectives     []InspectionObjective
+	NewObjective   string
 	Mode           uint32 // type-0 +0x70
 	Players, Sides int
 	Drops          []image.Point // the cells the drop actions name
@@ -62,6 +68,12 @@ type InspectionMapFacts struct {
 	ModeShown bool
 }
 
+// InspectionObjective is one sub-objective of the map: the page that holds
+// its text, and the text.
+type InspectionObjective struct {
+	Page, Text string
+}
+
 // InspectionMapPanel is implemented by edits whose host states the facts of
 // the Map panel.
 type InspectionMapPanel interface {
@@ -83,7 +95,7 @@ const (
 	linkNone panelLink = iota
 	linkName
 	linkDescription
-	linkBriefing
+	linkPage
 	linkPlayers
 	linkMode
 	linkStart
@@ -92,11 +104,12 @@ const (
 	linkTestPlay
 )
 
-// mapLine is one line of the panel: its label, its value and its link. Warn
-// marks a line a check finds wanting.
+// mapLine is one line of the panel: its label, its value and its link, and
+// the page a linkPage line opens. Warn marks a line a check finds wanting.
 type mapLine struct {
 	label, value string
 	link         panelLink
+	page         string
 	warn         bool
 }
 
@@ -147,8 +160,14 @@ func (e *MapEditor) panelLines(f InspectionMapFacts, findings []InspectionFindin
 		{label: e.word("editor.panel.description"), value: text(f.Description), link: link(linkDescription)},
 	}
 	if f.HasBriefing {
-		first, _, _ := strings.Cut(strings.TrimSpace(f.Briefing), "\n")
-		lines = append(lines, mapLine{label: e.word("editor.panel.briefing"), value: text(first), link: linkBriefing})
+		first := func(s string) string { line, _, _ := strings.Cut(strings.TrimSpace(s), "\n"); return text(line) }
+		lines = append(lines, mapLine{label: e.word("editor.panel.briefing"), value: first(f.Briefing), link: linkPage, page: f.BriefingPage})
+		for i, o := range f.Objectives {
+			lines = append(lines, mapLine{label: fmt.Sprintf(e.word("editor.panel.objective"), i+1), value: first(o.Text), link: linkPage, page: o.Page})
+		}
+		if f.NewObjective != "" {
+			lines = append(lines, mapLine{label: e.word("editor.panel.objectivenew"), value: e.word("editor.panel.objectiveadd"), link: linkPage, page: f.NewObjective})
+		}
 	}
 	if f.Reads != "" {
 		lines = append(lines, mapLine{label: e.word("editor.panel.reads"), value: f.Reads})
@@ -258,14 +277,14 @@ func (e *MapEditor) defeatLine(f InspectionMapFacts) mapLine {
 	return l
 }
 
-func (e *MapEditor) panelSpec() (popupSpec, []panelLink) {
+func (e *MapEditor) panelSpec() (popupSpec, []mapLine) {
 	s := popupSpec{Title: e.word("editor.panel.title"), TitleHelp: e.word("editor.panel.hint"), At: e.keptCorner(popList), Bounds: e.popupBounds(), Room: e.mapArea(), Fit: true}
 	p, ok := e.mapPanel()
 	if !ok {
 		return s, nil
 	}
-	var links []panelLink
-	for _, l := range e.panelLines(p.MapFacts(), e.panelFindings()) {
+	lines := e.panelLines(p.MapFacts(), e.panelFindings())
+	for _, l := range lines {
 		kind := popupText
 		if l.link != linkNone {
 			kind = popupLink
@@ -278,10 +297,10 @@ func (e *MapEditor) panelSpec() (popupSpec, []panelLink) {
 		if strings.ContainsAny(r.Value, "\r\n") {
 			r.Value, r.Tip = collapseGaps(r.Value), r.Value
 		}
-		s.Rows, links = append(s.Rows, r), append(links, l.link)
+		s.Rows = append(s.Rows, r)
 	}
 	s.Width = naturalWidth(&s, e.font, e.bodyFont(), 0)
-	return s, links
+	return s, lines
 }
 
 // PanelOpen reports whether the Map panel is what the list popup shows.
@@ -323,20 +342,27 @@ func (e *MapEditor) panelPress(p image.Point) {
 		e.cancelPopup(popList)
 	case popupRowLine, popupRowControl:
 		if n < len(links) {
-			e.panelFollow(links[n])
+			e.panelFollowLine(links[n])
 		}
 	}
 }
 
-// panelFollow opens the place a panel line names.
+// panelFollowLine opens the place a panel line names: its page, or its link.
+func (e *MapEditor) panelFollowLine(l mapLine) {
+	if l.link == linkPage {
+		e.openPage(l.page)
+		return
+	}
+	e.panelFollow(l.link)
+}
+
+// panelFollow opens the place a panel link names.
 func (e *MapEditor) panelFollow(link panelLink) {
 	switch link {
 	case linkName:
 		e.openMetadata("name")
 	case linkDescription:
 		e.openMetadata("description")
-	case linkBriefing:
-		e.openPage("briefing.txt")
 	case linkMode:
 		e.openMetadata(ModeFieldKey)
 	case linkPlayers:

@@ -597,6 +597,17 @@ func setGlobalRow(ops Ops) Op {
 		Presets: []WizardPreset{{Order: 17, Word: "editor.wizard.a.setglobal", Fields: map[string]string{"global": "global", "value": "value"}}}}
 }
 
+// ObjectiveOp is the action that sets a sub-objective's state.
+const ObjectiveOp = 36
+
+// objectiveRow is action 36 (n, mode), which sets sub-objective n's state
+// (R2-ENGINE-046): the second game's own, and the first game's by owner
+// direction (DIV-6220).
+func objectiveRow(ops Ops) Op {
+	return Op{Ops: ops, ID: ObjectiveOp, Name: "Set sub-objective state", Word: "editor.action.op36", Decoded: true, Offered: true, Signature: sig(number("objective"), number("state")),
+		Presets: []WizardPreset{{Order: 36, Word: "editor.wizard.a.objective"}}}
+}
+
 func addGlobalRow(ops Ops) Op {
 	return Op{Ops: ops, ID: AddGlobalOp, Name: "Add to global (Againrom)", Word: "editor.action.op16644", Decoded: true, Again: true, Signature: sig(number("global"), number("delta")),
 		Presets: []WizardPreset{{Order: 18, Word: "editor.wizard.a.addglobal", Fields: map[string]string{"global": "global", "delta": "delta"}}}}
@@ -671,6 +682,7 @@ var firstActions = []Op{
 		Presets: []WizardPreset{{Order: 11, Word: "editor.wizard.a.groupback"}}},
 	{ID: 34, Name: "Set unit field", Word: "editor.action.op34", Decoded: true, Offered: true, Signature: sig(unit("unit"), number("selector"), number("value")), // TRIG-PROPERTY-036
 		Presets: []WizardPreset{{Order: 23, Word: "editor.wizard.a.property", Fields: map[string]string{"selector": "property", "value": "value"}}}},
+	objectiveRow(OpsFirst),
 	{ID: constantOp, Name: "Drop location (build time)", Word: "editor.action.op65538", Decoded: true, Offered: true, Signature: sig(cell("cell")), CopyRefused: "editor.trigger.copydropzone", // TRIG-DROP-013
 		Presets: []WizardPreset{{Order: 12, Word: "editor.wizard.a.drop", SubjectWord: "editor.wizard.s.mission"}}},
 	{ID: formOp, Name: "Object form (build time)", Offered: true},
@@ -784,7 +796,7 @@ var secondActions = []Op{
 	{Ops: OpsSecond, ID: 33, Name: "Put each group member back on the map", Word: "editor.second.action.33", Decoded: true, Offered: true, Signature: sig(group)},                                                   // R2-ENGINE-1744
 	{Ops: OpsSecond, ID: 34, Name: "Set unit health, defence or absorption", Word: "editor.second.action.34", Decoded: true, Offered: true, Signature: sig(unit("unit"), number(""), number("value"))},              // R2-ENGINE-1749
 	{Ops: OpsSecond, ID: 35, Name: "Set scenario variable", Word: "editor.second.action.35", Decoded: true, Offered: true, Signature: sig(number(""), number("value"))},
-	{Ops: OpsSecond, ID: 36, Name: "Set scenario state 752+n", Word: "editor.second.action.36", Decoded: true, Offered: true, Signature: sig(number(""), number("value"))},
+	objectiveRow(OpsSecond),
 	{Ops: OpsSecond, ID: 38, Name: "Take item out of listed units' bags", Word: "editor.second.action.38", Decoded: true, Offered: true, Signature: sig(item)}, // R2-ENGINE-1747
 	{Ops: OpsSecond, ID: 39, Name: "Clear group forced activity", Word: "editor.second.action.39", Decoded: true, Offered: true, Signature: sig(group)},
 	setGlobalRow(OpsSecond),

@@ -81,7 +81,9 @@ func (p *mapPanelEdits) SetWorkspaceField(scope, key, value string) (*Inspection
 
 // playable is the facts of a map with a start point and a win.
 func playable() InspectionMapFacts {
-	return InspectionMapFacts{Name: "Bridge", Description: "Hold the bridge.", Briefing: "Hold it for a day.\nThen leave.", HasBriefing: true, Mode: MapModeSingle, Players: 2, Sides: 2,
+	return InspectionMapFacts{Name: "Bridge", Description: "Hold the bridge.", Briefing: "Hold it for a day.\nThen leave.", BriefingPage: "briefing.txt", HasBriefing: true,
+		Objectives:   []InspectionObjective{{Page: "subobjective1.txt", Text: "Find the sack."}, {Page: "subobjective2.txt", Text: "Reach the elder.\nThen rest."}},
+		NewObjective: "subobjective3.txt", Mode: MapModeSingle, Players: 2, Sides: 2,
 		Drops: []image.Point{{X: 12, Y: 14}}, Wins: []string{"Bridge held"}, Losses: []string{"Bridge lost"}, Protects: 1}
 }
 
@@ -156,6 +158,17 @@ func TestMapPanelLinesStateTheMapAndOpenTheirPlace(t *testing.T) {
 		}},
 		{"briefing", "Briefing Hold it for a day.", func(e *MapEditor, p *mapPanelEdits) bool {
 			return e.prompt.kind == promptWorkspace && e.prompt.scope == "pages" && e.prompt.field == 1 && p.page == "briefing.txt"
+		}},
+		// One line per sub-objective, then the line that adds one; each
+		// opens its page.
+		{"sub-objective 1", "Sub-objective 1 Find the sack.", func(e *MapEditor, p *mapPanelEdits) bool {
+			return e.prompt.kind == promptWorkspace && e.prompt.scope == "pages" && e.prompt.field == 1 && p.page == "subobjective1.txt"
+		}},
+		{"sub-objective 2", "Sub-objective 2 Reach the elder.", func(e *MapEditor, p *mapPanelEdits) bool {
+			return e.prompt.kind == promptWorkspace && e.prompt.scope == "pages" && p.page == "subobjective2.txt"
+		}},
+		{"new sub-objective", "Sub-objective add...", func(e *MapEditor, p *mapPanelEdits) bool {
+			return e.prompt.kind == promptWorkspace && e.prompt.scope == "pages" && p.page == "subobjective3.txt"
 		}},
 		{"players", "Players 2 players, 2 sides", func(e *MapEditor, _ *mapPanelEdits) bool {
 			// The tree shows the Players branch; this host offers no
