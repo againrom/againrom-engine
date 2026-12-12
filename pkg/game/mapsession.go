@@ -277,18 +277,41 @@ func (f *FrontEnd) endSession(s *mapSession, ms *Mission) string {
 	if ms == nil || ms.World == nil {
 		return ""
 	}
+	if !heroStands(ms) {
+		return ""
+	}
 	if err := ms.World.NormalizeMissionSurvivors(sim.SelfSlot); err != nil {
 		return fmt.Sprintf("the character was not written: %v", err)
 	}
 	return f.writeSession(s, ms)
 }
 
+// heroStands is whether the session's hero is on the map and alive: a hero
+// whose fall already wrote the file, or whose body was torn down, is not
+// written again by the session's other writers.
+func heroStands(ms *Mission) bool {
+	if len(ms.Start.IDs) == 0 {
+		return false
+	}
+	hero, ok := ms.World.Entity(ms.Start.IDs[0])
+	return ok && hero.Alive()
+}
+
+// fell writes the character at the hero's fall, with what he held and earned
+// up to that moment (R2-ENGINE-1868); the writer runs before the body is torn
+// down and before the return penalty.
+func (s *mapSession) fell(mw *mapWorld) {
+	if s.write != nil && mw != nil && mw.mission != nil && mw.mission.state != nil {
+		s.write(mw.mission.state)
+	}
+}
+
 func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	party := carriedParty(ms.Party, ms.World, ms.Start.IDs, ms.Start.Roster)
-	if len(party) == 0 || party[0].Carry == nil || len(ms.Start.IDs) == 0 {
-		return ""
+	if !heroStands(ms) {
+		party = mapload.DropHired(mapload.CarryPartyOf(ms.Party, ms.World, ms.Start.IDs, func(sim.Entity) bool { return true }))
 	}
-	if hero, ok := ms.World.Entity(ms.Start.IDs[0]); !ok || !hero.Alive() {
+	if len(party) == 0 || party[0].Carry == nil || len(ms.Start.IDs) == 0 {
 		return ""
 	}
 	gains := s.character
@@ -324,7 +347,7 @@ func (s *mapSession) autosave(mw *mapWorld) {
 	if s.write == nil || mw == nil || mw.mission == nil || mw.mission.state == nil {
 		return
 	}
-	if s.wrote && s.file.store.now().Sub(s.wroteAt) <= dealWriteGap {
+	if !heroStands(mw.mission.state) || s.wrote && s.file.store.now().Sub(s.wroteAt) <= dealWriteGap {
 		return
 	}
 	s.write(mw.mission.state)

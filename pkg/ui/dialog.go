@@ -543,7 +543,7 @@ func splitNoticeLists(l *dialogLayout, n int) (others []listBox, heads []image.P
 	for i := range n {
 		x := left + i*(width+noticeWindowMargin)
 		heads = append(heads, image.Pt(x, full.Rect.Min.Y+listTextY))
-		box := listAtPitch(image.Rect(x, full.Rect.Min.Y+full.Pitch, x+width-widgetSpriteSize, 0), max(full.Rows-1, 1), full.Pitch)
+		box := listAtPitch(image.Rect(x, full.Rect.Min.Y+full.Pitch, x+width-widgetSpriteSize, full.Rect.Max.Y), max(full.Rows-1, 1), full.Pitch)
 		if i == 0 {
 			l.List = box
 		} else {

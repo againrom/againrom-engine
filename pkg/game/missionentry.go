@@ -182,6 +182,9 @@ type buildingRule struct {
 	// awarded runs after a step in which a unit of the player gained
 	// experience.
 	awarded func(mw *mapWorld)
+	// fell runs once when the player's hero falls, before his body is torn
+	// down.
+	fell func(mw *mapWorld)
 }
 
 // fresh is a mission started rather than resumed.
@@ -221,7 +224,7 @@ func sessionEntry(s *mapSession) mapEntry {
 		party:     partyKept,
 		mapFile:   mapLooseFile,
 		fall:      fallReturns,
-		buildings: buildingRule{visits: true, dealt: s.autosave, awarded: s.awarded},
+		buildings: buildingRule{visits: true, dealt: s.autosave, awarded: s.awarded, fell: s.fell},
 		exit:      ui.GameMenuExitLeavesMap,
 		outposts:  &sim.OutpostMap{Rule: sim.SessionOutpostRule},
 		local:     localHuman,

@@ -41,6 +41,7 @@ const (
 	pointMissionShop
 	pointTownCannotSave
 	pointNotCampaign
+	pointSession
 )
 
 // saveGate is a save point's answer: open, or the row that closed it and
@@ -95,6 +96,9 @@ var saveGateRows = []saveGateRow{
 	{pointTownCannotSave, func(f *flow, at Screen) bool { return at == ScreenTown && !townCanSave(f.town) },
 		[saveKinds]saveAnswer{saveMenuAction: answerAsk, saveMenuWindow: answerSilent, saveMenuRow: answerSilent, saveKey: answerAsk,
 			saveKeyWithLoad: answerSilent, saveQuickKey: answerSilent, saveAutosave: answerSilent}},
+	{pointSession, func(f *flow, at Screen) bool {
+		return (at == ScreenMap || at == ScreenTown && missionShopOpen(f.town)) && f.viewer.readGameMenuContext().Exit == GameMenuExitLeavesMap
+	}, everyKind(answerSilent)},
 	{pointNotCampaign, func(f *flow, at Screen) bool { return at == ScreenMap && !f.viewer.readGameMenuContext().Campaign }, keyKindsSilent},
 }
 

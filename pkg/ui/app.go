@@ -1411,6 +1411,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		return false
 	}
 	if in.Close {
+		a.flow.leaveSessionMap()
 		return true
 	}
 	if a.cutsceneDrain {

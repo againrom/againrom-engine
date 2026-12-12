@@ -523,6 +523,9 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		// that owns the optional audio device. The production wrapper emits
 		// UISoundOptionsTest when this accepted action is dispatched.
 	case gameMenuConfirmEndQuest:
+		if f.leaveSession() {
+			return
+		}
 		f.setMenuUp(false)
 		f.setScreen(ScreenPicker)
 		f.leaveMap()
@@ -540,6 +543,9 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		f.toMenu()
 		f.clearMessage()
 	case gameMenuExitWindows:
+		if f.advance != nil && f.menuBack == ScreenMap {
+			f.menuContext.Exit.take(f.advance)
+		}
 		f.setMenuUp(false)
 		f.menuExit = true
 	}

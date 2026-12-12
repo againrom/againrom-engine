@@ -57,6 +57,7 @@ func (mw *mapWorld) settleHeroReturn() {
 		}
 	}
 	m.returning = nil
+	mw.settleHeroFall()
 	if _, waiting := mw.waitingHero(); !waiting {
 		m.returnOffered = false
 		return
@@ -67,5 +68,37 @@ func (mw *mapWorld) settleHeroReturn() {
 	m.returnOffered = true
 	if line := mw.view.Words().Engine.Text("session.return"); line != "" {
 		mw.view.PostEngineMessage(line, ui.MessageWhite, returnLineLife)
+	}
+}
+
+// settleHeroFall is the fall of the session's hero. The original treats health
+// of zero or below as death, while the world keeps a unit at exactly zero
+// downed and never ages its body; a session hero at zero takes the one health
+// that makes him fall, and the fall rule runs once before his body is torn down.
+func (mw *mapWorld) settleHeroFall() {
+	m := mw.mission
+	if m == nil || mw.world == nil || len(m.state.Start.IDs) == 0 {
+		return
+	}
+	id := m.state.Start.IDs[0]
+	e, ok := mw.entity(id)
+	if !ok || e.Owner != sim.SelfSlot {
+		return
+	}
+	if e.Alive() {
+		m.fellWritten = false
+		return
+	}
+	if e.CorpseRemoved() {
+		return
+	}
+	if !m.fellWritten {
+		m.fellWritten = true
+		if m.buildings.fell != nil {
+			m.buildings.fell(mw)
+		}
+	}
+	if e.Downed() {
+		mw.pending = append(mw.pending, sim.Damage(id, 1))
 	}
 }

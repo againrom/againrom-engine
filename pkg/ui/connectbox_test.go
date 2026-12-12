@@ -110,6 +110,18 @@ func TestConnectionBoxesLeadFromAcceptToTheMapChoice(t *testing.T) {
 				!slices.Equal(games.Answers, []string{"Games", "Join", "Create", "Cancel"}) {
 				t.Fatalf("Create or Join Game %+v", games)
 			}
+			// Both lists stand inside the box body, under the heads, above the
+			// answers.
+			lay := a.flow.loadUI.connect.run.layout(a.flow.menuFont, a.flow.loadPage().Panel)
+			wells := []image.Rectangle{lay.List.Rect.Inset(-1)}
+			for _, w := range lay.Wells {
+				wells = append(wells, w.Rect)
+			}
+			for i, w := range wells {
+				if !w.In(lay.Body) || w.Min.Y <= lay.HeadingBox.Max.Y || w.Max.Y > lay.Answers[0].Min.Y {
+					t.Fatalf("list %d at %v is not inside the box body %v under its head %v", i, w, lay.Body, lay.HeadingBox)
+				}
+			}
 			clickConnectionAnswer(t, a, 0, now)
 			clickConnectionAnswer(t, a, 1, now)
 			if box("Create or Join Game"); len(asked) != 0 {

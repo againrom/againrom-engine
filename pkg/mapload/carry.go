@@ -86,6 +86,12 @@ type Carry struct {
 // him by its own map's drop cell and mints his pools from the fold, exactly as
 // it does for a party that came from no save at all.
 func CarryParty(party []PartyMember, w *sim.World, ids []sim.EntityID) []PartyMember {
+	return CarryPartyOf(party, w, ids, func(e sim.Entity) bool { return e.Alive() })
+}
+
+// CarryPartyOf is CarryParty for the members present admits: a session writes a
+// hero at his fall, before his body is torn down, with what he held and earned.
+func CarryPartyOf(party []PartyMember, w *sim.World, ids []sim.EntityID, present func(sim.Entity) bool) []PartyMember {
 	out := OwnParty(party)
 	for i := range out {
 		out[i].Saved = nil
@@ -108,7 +114,7 @@ func CarryParty(party []PartyMember, w *sim.World, ids []sim.EntityID) []PartyMe
 			break
 		}
 		e, ok := live[ids[i]]
-		if !ok || !e.Alive() {
+		if !ok || !present(e) {
 			continue
 		}
 		c := Carry{SkillXP: e.SkillXP, Equipped: worn(w, ids[i]), EquippedItems: wornItems(w, ids[i])}

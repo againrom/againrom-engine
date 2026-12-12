@@ -95,3 +95,14 @@ func (v *Viewer) readGameMenuContext() GameMenuContext {
 	c.Objectives = append([]QuestObjective(nil), c.Objectives...)
 	return c
 }
+
+// leaveSessionMap ends a multiplayer session's map through the exit the game
+// menu takes, so closing the program writes the character as leaving does.
+func (f *flow) leaveSessionMap() {
+	if f == nil || f.viewer == nil || f.advance == nil || (f.screen != ScreenMap && f.screen != ScreenGameMenu) {
+		return
+	}
+	if f.viewer.readGameMenuContext().Exit == GameMenuExitLeavesMap {
+		GameMenuExitLeavesMap.take(f.advance)
+	}
+}

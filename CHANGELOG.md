@@ -29,6 +29,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Multiplayer: a map's Inn shows its quest cards with Get, About quest and Exit, with no campaign talk; Get marks a card GIVEN, Exit takes it, and a QUESTS panel on the map lists the open quests.
 - [ROM2] Multiplayer: a map's Shop stocks its shelves by that map's own shop record (price range, draws and quantity per category), so each map's shop has its own price ceiling; a Shop with no record keeps the town stock.
 - [ROM2] Multiplayer: tavern quests now finish (kill, hunt, escort, parcel, message) or fail, and pay gold, experience and items once when you return to the giving Inn, with lines in the message area.
+- [ROM2] Multiplayer: the Games and Players lists stand inside their box; the character file keeps the gold at a death, on Change Map, on Exit to Windows and on closing the window; a hero hit to exactly zero health falls and can return with Space; a multiplayer map has no save or load.
 
 ## 0.170.0
 

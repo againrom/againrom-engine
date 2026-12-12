@@ -898,6 +898,9 @@ type missionNotices struct {
 	hasReturnCell bool
 	returnOffered bool
 	returning     []sim.EntityID
+	// fellWritten is set once the hero's fall has run the fall rule, and
+	// cleared when he stands again.
+	fellWritten bool
 
 	// announced is whether the outcome has been latched, outcome which way it
 	// went, and outcomeShown whether its notice has reached the screen.

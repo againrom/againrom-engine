@@ -172,40 +172,90 @@ func TestSessionHeroReturnsAtFullHealthAndManaEachTime(t *testing.T) {
 	}
 }
 
-func TestSessionDeathWritesNoCharacterFile(t *testing.T) {
+func TestSessionDeathWritesTheCharacterFile(t *testing.T) {
 	for _, c := range sessionEndCases() {
 		for _, returned := range []bool{false, true} {
-			name := c.name + "/fallen"
-			if returned {
-				name = c.name + "/returned"
-			}
-			t.Run(name, func(t *testing.T) {
-				f, app, stored, id, xp := returnSession(t, c)
-				// The file as the session left it before the fall: the
-				// second game's setup kill autosaved its experience.
-				held, err := os.ReadFile(filepath.Join(stored, c.file))
-				if err != nil {
-					t.Fatal(err)
-				}
-				purse := f.live.world.Purse(sim.SelfSlot)
-				returnFall(t, f, id)
+			for _, exact := range []bool{false, true} {
+				name := c.name + "/fallen"
 				if returned {
+					name = c.name + "/returned"
+				}
+				if exact {
+					name += "/exactly-zero"
+				}
+				t.Run(name, func(t *testing.T) {
+					f, app, stored, id, xp := returnSession(t, c)
+					if !f.live.world.CheatAddGold(uint32(returnHeroEntity(t, f, id).Owner), 250) {
+						t.Fatal("purse fixture refused")
+					}
+					purse := f.live.world.Purse(sim.SelfSlot)
+					held, worn := sessionHolding(t, f)
+					if exact {
+						f.live.pending = append(f.live.pending, sim.Damage(id, returnHeroEntity(t, f, id).HP))
+						for tick := 0; tick < returnWait; tick++ {
+							f.live.tick()
+							if _, waiting := f.live.waitingHero(); waiting {
+								break
+							}
+						}
+						if _, waiting := f.live.waitingHero(); !waiting {
+							t.Fatal("the hero at zero health never fell")
+						}
+					} else {
+						returnFall(t, f, id)
+					}
+					// The file the fall wrote holds the gold and the experience the
+					// hero held at that moment, before any return penalty.
+					b, err := os.ReadFile(filepath.Join(stored, c.file))
+					if err != nil {
+						t.Fatal(err)
+					}
+					if !returned {
+						sessionEnd(t, f, app, "leave")
+						after, err := os.ReadFile(filepath.Join(stored, c.file))
+						if err != nil || !bytes.Equal(after, b) {
+							t.Fatalf("leaving a fallen hero changed the file: %v", err)
+						}
+						sessionWantFile(t, c, sessionGains{xp: xp, purse: purse, items: held, worn: worn, file: b})
+						return
+					}
 					sessionKey(t, app, "space")
 					f.live.tick()
-				}
-				sessionEnd(t, f, app, "leave")
-				b, err := os.ReadFile(filepath.Join(stored, c.file))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !returned {
-					if !bytes.Equal(b, held) {
-						t.Fatal("the fallen character's file changed")
+					sessionEnd(t, f, app, "leave")
+					b, err = os.ReadFile(filepath.Join(stored, c.file))
+					if err != nil {
+						t.Fatal(err)
 					}
-					return
-				}
-				sessionWantFile(t, c, sessionGains{xp: returnPenalty(xp), purse: purse, file: b})
-			})
+					sessionWantFile(t, c, sessionGains{xp: returnPenalty(xp), purse: purse, file: b})
+				})
+			}
 		}
+	}
+}
+
+// A multiplayer session map has no save and no load: the game menu offers
+// neither row, the quick and function keys do nothing, and entering the map
+// and closing the menu write no save file.
+func TestSessionMapOffersNoSaveOrLoad(t *testing.T) {
+	for _, c := range sessionEndCases() {
+		t.Run(c.name, func(t *testing.T) {
+			_, app, _, _, _ := returnSession(t, c)
+			for _, key := range []string{"f2", "f3"} {
+				sessionKey(t, app, key)
+				if app.Screen() != ui.ScreenMap {
+					t.Fatalf("%s opened %v on the session map", key, app.Screen())
+				}
+			}
+			sessionKey(t, app, "load")
+			if app.Screen() != ui.ScreenMap {
+				t.Fatalf("the Load key opened %v on the session map", app.Screen())
+			}
+			openMissionGameMenu(t, app)
+			for _, row := range []string{"save", "load"} {
+				if err := app.HeadlessGameMenuAction(row); err == nil || app.Screen() != ui.ScreenGameMenu {
+					t.Fatalf("the session game menu took %q: %v, screen %v", row, err, app.Screen())
+				}
+			}
+		})
 	}
 }
