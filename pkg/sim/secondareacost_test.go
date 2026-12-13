@@ -116,6 +116,13 @@ func TestASecondGameGroundRouteGoesRoundAPoisonCloudAndAWallOfEarthClosesItsCell
 			t.Errorf("wall cell (%d,%d) route cost %d, want %d", x, y, got, sacBase<<2)
 		}
 	}
+
+	w = sacWorld(t, walker())
+	sacLand(t, w, sacPoison, 10, 10)
+	Step(w, nil)
+	if !sacWalk(t, w, 10, 10)[cellKey(10, 10)] {
+		t.Error("the walker did not enter the cloud that holds its goal")
+	}
 }
 
 func TestASecondGameStepSpeedUnderOneAndTwoAreas(t *testing.T) {
