@@ -636,6 +636,8 @@ func TestFlow(t *testing.T) {
 			"menuPress": false, "questBar": false,
 			// A game's load and save pages as data.
 			"pages": false,
+			// The Diplomacy Settings window's local copy of the relations.
+			"diplomacy": false,
 		}
 		if ft.NumField() != len(wantFields) {
 			names := make([]string, ft.NumField())

@@ -2151,7 +2151,7 @@ func (v *Viewer) SetFont(f *text.Font) {
 
 // TextSelector names the current font alphabet; an absent font uses selector0.
 func (v *Viewer) TextSelector() int {
-	if v.font == nil {
+	if v == nil || v.font == nil {
 		return 0
 	}
 	return v.font.Selector

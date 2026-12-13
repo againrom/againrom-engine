@@ -237,6 +237,18 @@ func (r *Relations) changeRelation(from, to uint32, p2 int32) {
 	r.cells[i] = byte(int32(r.cells[i]&^3) + p2)
 }
 
+// setBits writes the bits of mask at [from][to] from v and keeps the cell's
+// other bits: the Diplomacy Settings window's write. A cell it would leave
+// unchanged is not written, so an empty relation stays empty.
+func (r *Relations) setBits(from, to uint32, mask, v byte) {
+	i, ok := r.relationIndex(from, to)
+	if !ok || r.Byte(from, to)&mask == v&mask {
+		return
+	}
+	r.materialise()
+	r.cells[i] = r.cells[i]&^mask | v&mask
+}
+
 // Byte is the whole byte at [from][to], and zero where the matrix holds no such
 // cell. Every bit above bit 0 reaches a caller through this and through nothing
 // else.

@@ -13,7 +13,8 @@ var gameMenuProfiles = []struct {
 	profile GameMenuProfile
 }{
 	{"first", GameMenuProfile{}},
-	{"second", GameMenuProfile{Rows: SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440), NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, WindowsCloseMenu: true, EndQuestFocus: 1, AbortGameFocus: 2}},
+	{"second", GameMenuProfile{Rows: SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440), NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, WindowsCloseMenu: true, EndQuestFocus: 1, AbortGameFocus: 2,
+		DiplomacyColumns: []DiplomacyColumn{DiplomacyEnemy, DiplomacyAlliance, DiplomacyVisible, DiplomacySilent}}},
 }
 
 // decodedRootRows is each place's decoded list, written apart from the data.

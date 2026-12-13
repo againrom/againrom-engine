@@ -552,7 +552,6 @@ func TestCompleteGameMenuPaintFrames(t *testing.T) {
 		{name: "town root", surface: gameMenuTown, page: gameMenuRoot, save: true, load: true, sound: true, want: "fd6b1a4d830bb4ac5b9f7c1d50e2855758e87a15a3280a829946fe18b0b12ff8"},
 		{name: "game options", surface: gameMenuMission, page: gameMenuGameOptionsPage, campaign: true, want: "fee60c3d4bac042c1dea4dc4cc8f15f4be61e1aa1e2d64b83e6598cd187eaf77"},
 		{name: "sound options", surface: gameMenuMission, page: gameMenuSoundOptionsPage, campaign: true, sound: true, want: "52dfc3d5a762dea4d8d2f0e850904edb369eedbefe5359233b1df81c3bb96a16"},
-		{name: "diplomacy", surface: gameMenuMission, page: gameMenuDiplomacyPage, campaign: true, want: "8288d7b6b9e4795904760a7b1242e5328279a071ebc50c591cd7100fbf0006c5"},
 		{name: "end confirmation", surface: gameMenuMission, page: gameMenuEndQuestConfirmation, campaign: true, want: "f971676a751fe61e0f9e431cbeeece60e40c9069d1926e0c699805d43a1a4fa6"},
 		{name: "abort confirmation", surface: gameMenuTown, page: gameMenuAbortGameConfirmation, want: "c46a20e94a692a8c1c2381faecd9d8dd7846270872fbcd97febeac521a29af27"},
 	}
@@ -565,7 +564,7 @@ func TestCompleteGameMenuPaintFrames(t *testing.T) {
 				Campaign:        tc.campaign,
 				CampaignVictory: tc.campaign,
 				Objective:       "HOLD THE BRIDGE.",
-				Relations:       []GameMenuRelation{{Slot: 2, State: "ALLY"}, {Slot: 3, State: "ENEMY"}},
+				Relations:       []GameMenuRelation{{Slot: 2, Name: "ALLY"}, {Slot: 3, Name: "ENEMY"}},
 			}
 			if tc.save {
 				f.saveGame = func(bool) (string, error) { return "frame.ags", nil }

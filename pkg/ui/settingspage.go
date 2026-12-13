@@ -25,6 +25,8 @@ const (
 	settingsHidden settingsKind = iota
 	settingsCaption
 	settingsText
+	// settingsBar is a framed bar with its label at its left.
+	settingsBar
 	settingsCheck
 	settingsRadio
 	settingsSlider
@@ -32,13 +34,18 @@ const (
 	settingsList
 )
 
+// settingsBarInset is a settingsBar label's offset from the bar's left edge.
+const settingsBarInset = 10
+
 // settingsControl is one control; its kind picks how it draws, what a press
 // does and which keys it takes.
 type settingsControl struct {
-	kind     settingsKind
-	rect     image.Rectangle
-	label    string
-	literal  bool
+	kind    settingsKind
+	rect    image.Rectangle
+	label   string
+	literal bool
+	// gold draws a caption in the menu gold.
+	gold     bool
 	on       bool
 	disabled bool
 	group    choiceGroup
@@ -87,6 +94,8 @@ func (f *flow) settingsPage() (settingsPage, bool) {
 		return soundOptionsPage(), true
 	case f.menuPage == gameMenuKeysPage:
 		return keysPage(f.menuFont), true
+	case f.menuPage == gameMenuDiplomacyPage:
+		return diplomacyPage(), true
 	}
 	return settingsPage{}, false
 }
@@ -126,9 +135,16 @@ func (a *App) drawSettingsControl(dst *image.RGBA, c settingsControl, row int, f
 	since := markCapture()
 	switch c.kind {
 	case settingsCaption:
-		font.Draw(dst.SubImage(r).(*image.RGBA), gameMenuLabelText(c.label), r.Min.X, r.Min.Y, gameMenuText)
+		ink := gameMenuText
+		if c.gold {
+			ink = loadSelectedText
+		}
+		font.Draw(dst.SubImage(r).(*image.RGBA), gameMenuLabelText(c.label), r.Min.X, r.Min.Y, ink)
 	case settingsText:
 		font.Draw(dst, c.label, r.Min.X+r.Dx()/2-font.Advance(c.label)/2, r.Min.Y+(r.Dy()-font.Height())/2, gameMenuText)
+	case settingsBar:
+		drawPushButton(dst, font, pushButton{Rect: r})
+		font.Draw(dst.SubImage(r).(*image.RGBA), c.label, r.Min.X+settingsBarInset, r.Min.Y+(r.Dy()-font.Height())/2, gameMenuText)
 	case settingsCheck:
 		g := choiceGroup{Kind: choiceCheck, Rect: r, Labels: []string{c.label}, Focus: focused, Disabled: c.disabled,
 			Off: f.gameOptions.Checks[0], On: f.gameOptions.Checks[1]}

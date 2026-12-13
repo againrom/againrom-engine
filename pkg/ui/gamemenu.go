@@ -94,6 +94,9 @@ const (
 	gameMenuKeys
 	gameMenuKeyList
 	gameMenuKeyDefaults
+	// gameMenuDiplomacyMark toggles the Diplomacy Settings checkbox its row's
+	// Mark names.
+	gameMenuDiplomacyMark
 )
 
 // gameMenuPage is the state within ScreenGameMenu. Keeping every destination
@@ -138,6 +141,9 @@ type gameMenuRow struct {
 	Mod int
 	// Width is a mod row's label width in pixels.
 	Width int
+	// Mark is a gameMenuDiplomacyMark row's checkbox: its player row times
+	// the column count, plus its column.
+	Mark int
 }
 
 func (r gameMenuRow) text() string {

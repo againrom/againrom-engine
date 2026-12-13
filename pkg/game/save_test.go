@@ -850,7 +850,7 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 		"pendingDamage": true, "soundEntities": true, "heard": true,
 		"spellSoundCues": true,
 		"markElements":   true, "fadingMarks": true, "shots": true, "flights": true, "drawnMoving": true,
-		"invDollGesture": true, "questTold": true}
+		"invDollGesture": true, "questTold": true, "silent": true}
 
 	ft := reflect.TypeOf(mapWorld{})
 	for i := 0; i < ft.NumField(); i++ {

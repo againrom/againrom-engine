@@ -673,8 +673,11 @@ type flow struct {
 	menuSurface gameMenuSurface
 	menuPage    gameMenuPage
 	// menuPress is the menu buttons' press latch (MENU-116).
-	menuPress           buttonLatch
-	menuContext         GameMenuContext
+	menuPress   buttonLatch
+	menuContext GameMenuContext
+	// diplomacy is the Diplomacy Settings window's local copy of the
+	// context's relations while the window is open; OK keeps it.
+	diplomacy           diplomacyWindow
 	menuCanSave         bool
 	menuCanLoad         bool
 	menuCanSound        bool

@@ -65,7 +65,9 @@ type menuRowCondition int
 const (
 	menuRowAlways menuRowCondition = iota
 	menuRowCampaign
-	menuRowStandalone
+	// menuRowNoLoad is a map whose menu lists no Load: a standalone map or a
+	// multiplayer session.
+	menuRowNoLoad
 	menuRowCampaignSave
 	menuRowCanLoad
 	menuRowCanSound
@@ -85,8 +87,8 @@ func (s gameMenuRowState) holds(c menuRowCondition) bool {
 	switch c {
 	case menuRowCampaign:
 		return s.campaign
-	case menuRowStandalone:
-		return !s.campaign
+	case menuRowNoLoad:
+		return !s.campaign || s.session
 	case menuRowCampaignSave:
 		return s.campaign && s.canSave
 	case menuRowCanLoad:
@@ -104,15 +106,17 @@ func (s gameMenuRowState) holds(c menuRowCondition) bool {
 }
 
 // firstGameMenuRows: the mission (MENU-ITEM-011) shows Load or Diplomacy by
-// the campaign boolean; quest objectives keeps the inert immediate M behind
-// its `~Q`, and the town's Abort Game the immediate E (MENU-KEY-013). The
-// town (MENU-ITEM-012) puts Save before Load. Keys is the engine's row
+// the campaign boolean (the pair is exclusive, R2-ENGINE-2712), and a
+// multiplayer session Diplomacy, as the second game's session menu shows it;
+// quest objectives keeps the inert immediate M
+// behind its `~Q`, and the town's Abort Game the immediate E (MENU-KEY-013).
+// The town (MENU-ITEM-012) puts Save before Load. Keys is the engine's row
 // (DIV-4939); the second game's mission shares these rows.
 var firstGameMenuRows = GameMenuRows{
 	Mission: []GameMenuRowSpec{
 		{menuWordSave, 'S', gameMenuSave, menuRowSaves, menuRowCampaignSave},
 		{menuWordLoad, 'L', gameMenuLoad, menuRowCampaignSaves, menuRowCanLoad},
-		{menuWordDiplomacy, 'D', gameMenuDiplomacy, menuRowStandalone, menuRowAlways},
+		{menuWordDiplomacy, 'D', gameMenuDiplomacy, menuRowNoLoad, menuRowAlways},
 		{menuWordGameOptions, 'O', gameMenuGameOptions, menuRowAlways, menuRowAlways},
 		{menuWordSoundOptions, 'N', gameMenuSoundOptions, menuRowAlways, menuRowCanSound},
 		{menuWordKeys, 'K', gameMenuKeys, menuRowAlways, menuRowAlways},

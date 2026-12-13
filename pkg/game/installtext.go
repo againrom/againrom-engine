@@ -107,6 +107,10 @@ const (
 	dialogsSlotExitMain        = 0x2c
 	dialogsSlotExitWindows     = 0x2d
 	dialogsSlotAbort           = 0x4d
+	dialogsSlotOK              = 0
+	dialogsSlotCancel          = 1
+	dialogsSlotDiplomacyHeader = 79
+	dialogsSlotDiplomacyTitle  = 145
 
 	// The map-selection list's column captions (TEXT-083).
 	dialogsSlotMapListSize    = 134
@@ -747,6 +751,10 @@ func (w *InstallWords) Words() ui.Words {
 	d(&out.OutcomeContinue, dialogsSlotContinue)
 	d(&out.MenuExitMain, dialogsSlotExitMain)
 	d(&out.MenuExitWindows, dialogsSlotExitWindows)
+	d(&out.DiplomacyTitle, dialogsSlotDiplomacyTitle)
+	d(&out.DiplomacyHeader, dialogsSlotDiplomacyHeader)
+	d(&out.MenuOK, dialogsSlotOK)
+	d(&out.MenuCancel, dialogsSlotCancel)
 	d(&out.MapListSize, dialogsSlotMapListSize)
 	d(&out.MapListColumns[0], dialogsSlotMapListColumn0)
 	d(&out.MapListColumns[1], dialogsSlotMapListColumn1)

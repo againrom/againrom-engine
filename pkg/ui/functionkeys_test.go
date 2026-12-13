@@ -141,7 +141,7 @@ func TestFunctionKeyContextTableUsesOriginalActions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHaltFix(t, haltOpts{})
 			h.v.SetGameMenuContext(func() GameMenuContext {
-				return GameMenuContext{Campaign: tc.campaign, Relations: []GameMenuRelation{{Slot: 3, State: "ally"}}}
+				return GameMenuContext{Campaign: tc.campaign, Relations: []GameMenuRelation{{Slot: 3, Name: "ally"}}}
 			})
 			if tc.town {
 				h.a.SetTown(&stubTown{rows: []TownRow{{Text: "town", Choosable: true}}})
@@ -161,7 +161,7 @@ func TestFunctionKeyContextTableUsesOriginalActions(t *testing.T) {
 			if len(tc.saves) > 0 && h.a.flow.msg != AuthoredWords().SaveAcknowledgement {
 				t.Fatalf("Save lost its common acknowledgement: %q", h.a.flow.msg)
 			}
-			if tc.page == gameMenuDiplomacyPage && !reflect.DeepEqual(h.a.flow.menuContext.Relations, []GameMenuRelation{{Slot: 3, State: "ally"}}) {
+			if tc.page == gameMenuDiplomacyPage && !reflect.DeepEqual(h.a.flow.menuContext.Relations, []GameMenuRelation{{Slot: 3, Name: "ally"}}) {
 				t.Fatal("Diplomacy did not read the live relation context")
 			}
 		})
@@ -256,7 +256,7 @@ func TestFunctionKeyNavigationOwnsEarlierHeldMouseRelease(t *testing.T) {
 		{"map Load", false, false, false, 200, 380},
 		{"town Save", true, false, true, 200, 155},
 		{"town Load", true, false, false, 200, 380},
-		{"standalone Diplomacy", false, true, false, 200, 175},
+		{"standalone Diplomacy", false, true, false, 396, 364},
 	} {
 		for _, downWithKey := range []bool{false, true} {
 			t.Run(tc.name+map[bool]string{false: "/earlier-down", true: "/same-frame-down"}[downWithKey], func(t *testing.T) {
@@ -305,7 +305,7 @@ func TestFunctionKeyNavigationOwnsEarlierHeldMouseRelease(t *testing.T) {
 					}
 				case tc.standalone:
 					if h.a.flow.menuPage != gameMenuRoot {
-						t.Fatal("fresh Return click was suppressed")
+						t.Fatal("fresh Cancel click was suppressed")
 					}
 				default:
 					if len(spy.loaded) != 1 {

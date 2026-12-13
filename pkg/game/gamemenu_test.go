@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"testing"
 
 	"againrom/pkg/audio"
@@ -22,21 +23,29 @@ func TestGameMenuContextReadsLiveOrderedRelations(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := w.Hash()
-	ctx := gameMenuContext(&mapWorld{world: w}, false, "Reach the gate")
+	mw := &mapWorld{world: w}
+	ctx := gameMenuContext(mw, false, "Reach the gate")
 	if after := w.Hash(); after != before {
 		t.Fatalf("reading the menu context moved hashed state: %#x -> %#x", before, after)
 	}
-	want := []struct {
-		slot  uint32
-		state string
-	}{{3, "ALLIED"}, {5, "NEUTRAL"}, {7, "HOSTILE"}}
-	if ctx.Campaign || ctx.Objective != "Reach the gate" || len(ctx.Relations) != len(want) {
+	want := []ui.GameMenuRelation{{Slot: 3, Name: "3", Marks: [ui.DiplomacyColumnKinds]bool{ui.DiplomacyAlliance: true}},
+		{Slot: 5, Name: "5"}, {Slot: 7, Name: "7", Marks: [ui.DiplomacyColumnKinds]bool{ui.DiplomacyEnemy: true}}}
+	if ctx.Campaign || ctx.Objective != "Reach the gate" || !slices.Equal(ctx.Relations, want) || ctx.Diplomacy == nil {
 		t.Fatalf("context = %+v", ctx)
 	}
-	for i := range want {
-		if ctx.Relations[i].Slot != want[i].slot || ctx.Relations[i].State != want[i].state {
-			t.Errorf("relation %d = %+v, want %+v", i, ctx.Relations[i], want[i])
-		}
+	// OK's relations: 3 enemy and visible, 5 silent, 7 cleared.
+	kept := slices.Clone(want)
+	kept[0].Marks = [ui.DiplomacyColumnKinds]bool{ui.DiplomacyEnemy: true, ui.DiplomacyVisible: true}
+	kept[1].Marks[ui.DiplomacySilent] = true
+	kept[2].Marks = [ui.DiplomacyColumnKinds]bool{}
+	ctx.Diplomacy(kept)
+	sim.Step(w, mw.pending)
+	r := w.Relations()
+	if r.Byte(sim.SelfSlot, 3) != 0x11 || r.Byte(sim.SelfSlot, 5) != 0 || r.Byte(sim.SelfSlot, 7) != 0 || r.Byte(3, sim.SelfSlot) != 0 {
+		t.Fatalf("relations after OK: 3 %#x, 5 %#x, 7 %#x", r.Byte(sim.SelfSlot, 3), r.Byte(sim.SelfSlot, 5), r.Byte(sim.SelfSlot, 7))
+	}
+	if again := gameMenuContext(mw, false, ""); !slices.Equal(again.Relations, kept) {
+		t.Fatalf("relations read again %+v, want %+v", again.Relations, kept)
 	}
 }
 

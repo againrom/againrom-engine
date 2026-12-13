@@ -32,16 +32,49 @@ func gameMenuContext(mw *mapWorld, campaign bool, objective string) ui.GameMenuC
 	sort.Slice(slots, func(i, j int) bool { return slots[i] < slots[j] })
 	relations := mw.world.Relations()
 	for _, slot := range slots {
-		state := "NEUTRAL"
-		switch {
-		case relations.Hostile(sim.SelfSlot, slot):
-			state = "HOSTILE"
-		case relations.Locked(sim.SelfSlot, slot):
-			state = "ALLIED"
+		r := ui.GameMenuRelation{Slot: slot, Name: mw.cheatDisplayPlayerName(slot)}
+		cell := relations.Byte(sim.SelfSlot, slot)
+		for c, bit := range diplomacyBits {
+			r.Marks[c] = bit != 0 && cell&bit != 0
 		}
-		ctx.Relations = append(ctx.Relations, ui.GameMenuRelation{Slot: slot, State: state})
+		r.Marks[ui.DiplomacySilent] = mw.silent[slot]
+		ctx.Relations = append(ctx.Relations, r)
 	}
+	ctx.Diplomacy = mw.keepDiplomacy
 	return ctx
+}
+
+// diplomacyBits are the relation bits the Diplomacy Settings columns mark in
+// the local Player's relation toward a Player: bit 0 hostile (R2-ENGINE-1794,
+// AI-DIPLO-004), bit 1 ally (R2-ENGINE-1794), 0x10 vision (R2-ENGINE-2652).
+// Silent marks no bit any claim names; the map keeps it (DIV-6299).
+var diplomacyBits = [ui.DiplomacyColumnKinds]byte{ui.DiplomacyEnemy: 1, ui.DiplomacyAlliance: 2, ui.DiplomacyVisible: 0x10}
+
+const diplomacyMask = 1 | 2 | 0x10
+
+// keepDiplomacy queues the local Player's changed relations as the window's
+// OK left them and keeps each silent mark.
+func (mw *mapWorld) keepDiplomacy(relations []ui.GameMenuRelation) {
+	now := mw.world.Relations()
+	for _, r := range relations {
+		var bits byte
+		for c, bit := range diplomacyBits {
+			if r.Marks[c] {
+				bits |= bit
+			}
+		}
+		if now.Byte(sim.SelfSlot, r.Slot)&diplomacyMask != bits {
+			mw.pending = append(mw.pending, sim.SetRelation(sim.SelfSlot, r.Slot, diplomacyMask, bits))
+		}
+		if r.Marks[ui.DiplomacySilent] {
+			if mw.silent == nil {
+				mw.silent = make(map[uint32]bool)
+			}
+			mw.silent[r.Slot] = true
+		} else {
+			delete(mw.silent, r.Slot)
+		}
+	}
 }
 
 type gameMenuAudioSetter interface {

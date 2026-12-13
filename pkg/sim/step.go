@@ -206,6 +206,11 @@ const (
 	// runs it. A subscript the script does not have is ignored. Like
 	// KindSetVariable it is applied before entity lookup.
 	KindRunInstant uint8 = 0x48
+	// KindSetRelation is an Againrom command with no original opcode, the
+	// Diplomacy Settings window's write: the relation of Player toward Player
+	// X takes the bits of Y that Group masks and keeps its other bits. It is
+	// applied before entity lookup.
+	KindSetRelation uint8 = 0x4b
 )
 
 // OrderGuard, OrderStandGround and OrderSupport are the values KindGroupStance's
@@ -564,6 +569,10 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 		if c.Kind == KindRunInstant {
 			w.runScriptInstant(c.X)
+			continue
+		}
+		if c.Kind == KindSetRelation {
+			w.relations.setBits(c.Player, uint32(c.X), byte(c.Group), byte(c.Y))
 			continue
 		}
 		// The listed-unit arms stand BEFORE the entity lookup, because such an

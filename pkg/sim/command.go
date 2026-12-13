@@ -251,3 +251,11 @@ func ReturnHero(hero EntityID, at CellPoint) Command {
 func RunInstant(k int32) Command {
 	return Command{Kind: KindRunInstant, X: k}
 }
+
+// SetRelation asks the world to write the bits mask names in the relation of
+// Player from toward Player to, taking them from bits. The constructor
+// assigns fields only; a Player the relation does not hold is ignored by the
+// arm.
+func SetRelation(from, to uint32, mask, bits byte) Command {
+	return Command{Kind: KindSetRelation, Player: from, X: int32(to), Y: int32(bits), Group: uint32(mask)}
+}

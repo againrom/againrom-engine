@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"slices"
 	"strings"
 
 	"againrom/pkg/render/frame"
@@ -89,15 +90,7 @@ func (f *flow) menuRows() []gameMenuRow {
 	case gameMenuQuestObjectivesPage:
 		return f.questRows()
 	case gameMenuDiplomacyPage:
-		rows := []gameMenuRow{literalMenuRow("DIPLOMACY")}
-		if len(f.menuContext.Relations) == 0 {
-			rows = append(rows, literalMenuRow("NO OTHER SIDES ARE PRESENT."))
-		} else {
-			for _, relation := range f.menuContext.Relations {
-				rows = append(rows, literalMenuRow(fmt.Sprintf("SIDE %d: %s", relation.Slot, relation.State)))
-			}
-		}
-		return append(rows, pageReturnRow())
+		return f.diplomacyRows()
 	case gameMenuEndQuestConfirmation:
 		if f.menuContext.CampaignVictory {
 			rows := []gameMenuRow{{Label: f.words.MenuVictory, Fallback: 'V', Action: gameMenuVictory, Enabled: f.menuContext.VictoryAvailable}}
@@ -270,6 +263,11 @@ func (f *flow) rebuildGameMenu(page gameMenuPage, selection int) {
 	} else if page != gameMenuGameOptionsPage {
 		f.gameOptions.draft = nil
 	}
+	if page == gameMenuDiplomacyPage && f.menuPage != page {
+		f.diplomacy = diplomacyWindow{relations: slices.Clone(f.menuContext.Relations)}
+	} else if page != gameMenuDiplomacyPage {
+		f.diplomacy = diplomacyWindow{}
+	}
 	f.menuPage = page
 	if page == gameMenuRoot {
 		f.refreshGameMenuGates()
@@ -284,7 +282,7 @@ func (f *flow) rebuildGameMenu(page gameMenuPage, selection int) {
 	if page == gameMenuGameOptionsPage && f.gameOptions.Read != nil {
 		f.menuList.SetWindow(len(f.menuRows()))
 	}
-	if page == gameMenuSoundOptionsPage && f.soundOptions.Read != nil {
+	if page == gameMenuSoundOptionsPage && f.soundOptions.Read != nil || page == gameMenuDiplomacyPage {
 		f.menuList.SetWindow(len(f.menuRows()))
 	}
 	if page == gameMenuQuestObjectivesPage {
@@ -396,6 +394,9 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 				return
 			}
 		}
+		if f.menuPage == gameMenuDiplomacyPage {
+			f.keepDiplomacy()
+		}
 		if f.menuPage == gameMenuSoundOptionsPage && f.soundOptions.ReadAcknowledgments != nil &&
 			f.soundOptions.WriteAcknowledgments != nil && f.soundOptions.acknowledgments != f.soundOptions.ReadAcknowledgments() {
 			if err := f.soundOptions.WriteAcknowledgments(f.soundOptions.acknowledgments); err != nil {
@@ -458,6 +459,11 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		f.rebuildGameMenu(gameMenuQuestObjectivesPage, 0)
 	case gameMenuDiplomacy:
 		f.rebuildGameMenu(gameMenuDiplomacyPage, 0)
+	case gameMenuDiplomacyMark:
+		if rows := f.menuRows(); selection >= 0 && selection < len(rows) {
+			f.toggleDiplomacyMark(rows[selection].Mark)
+		}
+		f.rebuildGameMenu(gameMenuDiplomacyPage, selection)
 	case gameMenuEndQuest:
 		f.rebuildGameMenu(gameMenuEndQuestConfirmation, f.pages.menu.EndQuestFocus)
 	case gameMenuAbortGame:
@@ -627,6 +633,7 @@ func (f *flow) closeGameMenu() {
 	f.setScreen(f.menuBack)
 	f.menuPage = gameMenuRoot
 	f.gameOptions.draft = nil
+	f.diplomacy = diplomacyWindow{}
 	f.menuList = nil
 	f.menuContext = GameMenuContext{}
 	f.clearMessage()
@@ -650,6 +657,9 @@ type GameMenuProfile struct {
 	// opens with focus on.
 	EndQuestFocus  int
 	AbortGameFocus int
+	// DiplomacyColumns are the Diplomacy Settings window's columns in order,
+	// one under each header word after the first; nil is the first game's.
+	DiplomacyColumns []DiplomacyColumn
 }
 
 // SetGameMenuProfile adopts the game's game-menu data.

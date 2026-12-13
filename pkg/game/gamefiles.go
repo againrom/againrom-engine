@@ -290,7 +290,8 @@ var firstGameFiles = gameFiles{
 
 // secondGameMenu's town popup stands at (100,100), 440x340 (R2-ENGINE-441).
 var secondGameMenu = ui.GameMenuProfile{Rows: ui.SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440),
-	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, WindowsCloseMenu: true, EndQuestFocus: 1, AbortGameFocus: 2}
+	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, WindowsCloseMenu: true, EndQuestFocus: 1, AbortGameFocus: 2,
+	DiplomacyColumns: []ui.DiplomacyColumn{ui.DiplomacyEnemy, ui.DiplomacyAlliance, ui.DiplomacyVisible, ui.DiplomacySilent}}
 
 var secondGameFiles = gameFiles{
 	testMissionRefusals:  map[string]error{mod.MissionGuest: errors.New("Test play plays first-game maps only: this campaign has no guest missions")},

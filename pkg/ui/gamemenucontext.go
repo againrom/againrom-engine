@@ -1,12 +1,29 @@
 package ui
 
-// GameMenuRelation is one live roster slot as the Diplomacy page presents it.
-// State is already presentation vocabulary. The Client does not duplicate the
-// simulation relation bit masks.
+// GameMenuRelation is one live roster slot as the Diplomacy Settings window
+// presents it: the Player's name and the local Player's mark of each column
+// kind toward it. The Client does not duplicate the simulation relation bit
+// masks.
 type GameMenuRelation struct {
 	Slot  uint32
-	State string
+	Name  string
+	Marks [DiplomacyColumnKinds]bool
 }
+
+// DiplomacyColumn is what one column of the Diplomacy Settings window marks.
+type DiplomacyColumn uint8
+
+const (
+	DiplomacyEnemy DiplomacyColumn = iota
+	DiplomacyAlliance
+	DiplomacyVisible
+	DiplomacySilent
+	DiplomacyColumnKinds
+)
+
+// GameMenuDiplomacy takes the relations the Diplomacy Settings window's OK
+// keeps.
+type GameMenuDiplomacy func([]GameMenuRelation)
 
 // QuestObjective is one shown row of the objectives window: its text and the
 // subobj.256 frame its state selects, NoObjectiveMark for none
@@ -58,6 +75,8 @@ type GameMenuContext struct {
 	Objective   string
 	Objectives  []QuestObjective
 	Relations   []GameMenuRelation
+	// Diplomacy keeps the window's relations; nil shows them unchangeable.
+	Diplomacy GameMenuDiplomacy
 }
 
 // Session says the map is a multiplayer session: no save, no load.

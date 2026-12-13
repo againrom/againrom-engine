@@ -87,6 +87,13 @@ type Words struct {
 	QuestReward     string
 	MenuExitMain    string
 	MenuExitWindows string
+	// The Diplomacy Settings window's words, dialogs.txt rows 145 (its
+	// title), 79 (its header: Player, then one word over each column), 0 and
+	// 1 (OK and Cancel).
+	DiplomacyTitle  string
+	DiplomacyHeader string
+	MenuOK          string
+	MenuCancel      string
 
 	// The shop's four command-button captions, global slots 72, 70, 71 and 73
 	// (`SHOP-050`, `0x48`/`0x46`/`0x47`/`0x49`), in the panel's own button
@@ -314,6 +321,10 @@ func AuthoredWords() Words {
 		OutcomeContinue:     "CONTINUE",
 		MenuExitMain:        "~EXIT TO MAIN MENU",
 		MenuExitWindows:     "EXIT TO ~WINDOWS",
+		DiplomacyTitle:      "DIPLOMACY SETTINGS",
+		DiplomacyHeader:     "    PLAYER           ENEMY  ALLIANCE  SILENT",
+		MenuOK:              "OK",
+		MenuCancel:          "CANCEL",
 
 		// The EN root's own resolved SHOP-050 strings, so an install with no
 		// main.txt (or the standalone viewer) still shows the shipped words.

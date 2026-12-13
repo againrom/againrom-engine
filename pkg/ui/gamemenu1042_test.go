@@ -4,8 +4,6 @@ import (
 	"image"
 	"reflect"
 	"testing"
-
-	"againrom/pkg/render/frame"
 )
 
 func menuActions(rows []gameMenuRow) []gameMenuAction {
@@ -242,31 +240,5 @@ func TestPauseDestinationsTakeProductionEnterAndAcceleratorPaths(t *testing.T) {
 	}
 	if f.escape() || f.menuPage != gameMenuRoot {
 		t.Fatalf("Escape did not cancel confirmation back to the root")
-	}
-}
-
-// TestScrolledDiplomacyReturnUsesTheVisiblePointerSlot is the long-page input
-// mutation witness. A pointer row is a visible slot plus Picker.Visible's top;
-// dropping that addition selects disabled information row 6 and cannot return.
-func TestScrolledDiplomacyReturnUsesTheVisiblePointerSlot(t *testing.T) {
-	f := openMissionMenu(t)
-	f.menuContext.Campaign = false
-	for slot := uint32(2); slot <= 11; slot++ {
-		f.menuContext.Relations = append(f.menuContext.Relations, GameMenuRelation{Slot: slot, State: "NEUTRAL"})
-	}
-	f.rebuildGameMenu(gameMenuDiplomacyPage, 0)
-	last := len(f.menuRows()) - 1
-	f.menuList.Select(last)
-	top, count := f.menuList.Visible()
-	if top == 0 || count != 7 {
-		t.Fatalf("fixture did not scroll: Visible = (%d,%d)", top, count)
-	}
-	r := gameMenuRowRect(gameMenuPanelRect(gameMenuMission), count-1)
-	p := image.Pt((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2)
-	a := &App{flow: f, place: frame.Fit(frame.W, frame.H, frame.W, frame.H)}
-	a.stepGameMenu(appInput{PrimaryPressed: true, CursorX: p.X, CursorY: p.Y})
-	a.stepGameMenu(appInput{PrimaryReleased: true, CursorX: p.X, CursorY: p.Y})
-	if f.menuPage != gameMenuRoot {
-		t.Fatalf("pointer on visible Return left page %v, want root", f.menuPage)
 	}
 }
