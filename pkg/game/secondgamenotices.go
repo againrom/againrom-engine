@@ -20,12 +20,15 @@ type missionMessagePolicy struct {
 	immediate  bool
 	specials   int
 	deathOrder bool
+	// objectives makes the objective events (253, 254) of the script report
+	// act as the second game's rows do, though the policy reads latches.
+	objectives bool
 }
 
 // The campaign service supplies the delivery row. Latches reduce the ordered
 // report pipeline by discarding raises while a notice owns the screen.
 var missionMessagePolicies = [...]missionMessagePolicy{
-	{source: messageLatches, retain: false, immediate: false, specials: 0},
+	{source: messageLatches, retain: false, immediate: false, specials: 0, objectives: true},
 	{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true},
 }
 
@@ -63,6 +66,14 @@ func (mw *mapWorld) acceptMissionMessages(messages []int32, source missionMessag
 		return
 	}
 	p := m.messagePolicy()
+	if p.source != source && source == messageReport && p.objectives {
+		for _, event := range messages {
+			if event == sim.ObjectiveEventDone || event == sim.ObjectiveEventMode4 {
+				mw.applyMissionMessage(event)
+			}
+		}
+		return
+	}
 	if p.source != source || !p.retain && m.open {
 		return
 	}
@@ -78,7 +89,12 @@ func (mw *mapWorld) applyMissionMessage(event int32) bool {
 	effect := messageDialogue
 	for _, row := range missionMessageSpecials {
 		if event == row.number {
-			effect = row.effects[mw.mission.messagePolicy().specials]
+			p := mw.mission.messagePolicy()
+			column := p.specials
+			if p.objectives && (event == sim.ObjectiveEventDone || event == sim.ObjectiveEventMode4) {
+				column = missionMessagePolicies[1].specials
+			}
+			effect = row.effects[column]
 			break
 		}
 	}

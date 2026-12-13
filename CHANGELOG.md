@@ -47,6 +47,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The Inn reward "enchant" now offers a copy of one of your worn items with its first effect raised, when the hero has four school skills above 75 and the reward is large, and taking it wears the copy in place of the original
 - [ROM2] Inn plaques show their pressed picture while held, also in multiplayer, and Exit sounds when it leaves; Get and About quest are grey until a quest is chosen; the character page greys Delete and Rename on New Character, and Create or Join Game greys Games and Join.
 - [ROM2] Multiplayer Inns offer only the quests the original would (target class, strength and distance; summons for a mage who knows the spell; rivals who own an Inn); a hunt names a creature kind and level and counts every kill of it, respawned group members included; the reward page shows the coin picture, XP, Upgrade magic and Selected as the original.
+- [ROM1] Completing or failing a mission sub-objective now plays the same sounds as in the second game
 
 ### For map makers and modders
 

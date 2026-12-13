@@ -110,3 +110,26 @@ func TestInstallWordsTakeTheNewMissionRow(t *testing.T) {
 		t.Fatalf("no patch table reads %q", got)
 	}
 }
+
+// The first game's script report plays the objective events as the second
+// game does: 253 entry 0xe, 254 entry 0x10, no dialogue queued, no notice. An
+// ordinary message in that report is still dropped by its latch policy.
+func TestFirstGameObjectiveEventsPlayTheirEntryWhenIdle(t *testing.T) {
+	p := &heldVoicePlayer{}
+	bank := fixedUISoundBank{}
+	for _, slot := range []ui.UISoundSlot{ui.UISoundMissionComplete, ui.UISoundMissionFailed} {
+		bank[int(slot)] = audio.Sample{Rate: audio.DeviceRate, PCM: []int16{int16(slot)}}
+	}
+	v := &ui.Viewer{}
+	v.Layout(640, 480)
+	v.SetAudio(p, bank)
+	mw := &mapWorld{view: v, mission: &missionNotices{table: readUnder(base.GameROM1, &mapload.Table{})}}
+	mw.observeScriptMessages([]int32{253, 7})
+	mw.observeScriptMessages([]int32{254})
+	if !reflect.DeepEqual(p.slots, []int{14, 16}) {
+		t.Fatalf("played slots %v, want [14 16]", p.slots)
+	}
+	if len(mw.mission.pendingMessages) != 0 || mw.mission.open || len(v.MessageLines()) != 0 {
+		t.Fatal("an objective event queued a dialogue, opened a notice or posted a line")
+	}
+}
