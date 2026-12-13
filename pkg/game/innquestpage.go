@@ -244,7 +244,7 @@ func (t *townScreen) takeMarkedQuest() {
 func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, at image.Point, placed bool) {
 	switch o.Kind {
 	case 2:
-		return int32(o.Subject), image.Point{}, false
+		return o.Class, image.Point{}, false
 	case 1, 4, 11:
 		e, ok := w.Entity(sim.EntityID(o.Subject))
 		if !ok {
@@ -339,17 +339,48 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 	return format
 }
 
-// rewardCell is what a reward entry's cell shows (R2-ENGINE-3855): gold and
-// experience their number, word x 250; an item, the enchant entry included,
-// its inventory picture. The gold sprite and the experience picture are
-// unread, so those cells show the number alone (DIV-5310).
-func (t *townScreen) rewardCell(o *sim.InnOption, in *roomSeatInput) {
+// The reward box's main text rows and their points in a cell
+// (R2-ENGINE-3903, R2-ENGINE-3904): XP, Upgrade, magic and Selected.
+const (
+	mainSlotRewardXP       = 0x2e
+	mainSlotRewardUpgrade  = 0x161
+	mainSlotRewardMagic    = 0x162
+	mainSlotRewardSelected = 0x163
+)
+
+var (
+	rewardNumberAt   = image.Pt(3, 0x42)
+	rewardRowAt      = image.Pt(0x28, 0x23)
+	rewardSecondAt   = image.Pt(0x28, 0x2d)
+	rewardSelectedAt = image.Pt(0x28, 0xf)
+)
+
+// rewardCell is what cell i of a reward list shows (R2-ENGINE-3903): gold
+// frame 0 of the money picture at the corner and its number, experience
+// the XP row and its number, an item its inventory picture, with the
+// Upgrade and magic rows when it is past the second cell and the cell before
+// it is gold or experience; the chosen cell adds the Selected row.
+func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
+	o := list[i].quest
 	if o.Kind != 0 {
 		return
 	}
+	row := func(slot int, at image.Point) ui.RoomCaption {
+		return ui.RoomCaption{Text: mainWord(&t.in.Words, slot, false), At: at, Centred: true}
+	}
+	if i == t.visit.given {
+		selected := row(mainSlotRewardSelected, rewardSelectedAt)
+		selected.Marked = true
+		in.texts = append(in.texts, selected)
+	}
 	if o.Item == 0 {
-		in.price = fmt.Sprint(o.Amount)
-		return
+		in.texts = append(in.texts, ui.RoomCaption{Text: fmt.Sprint(o.Amount), At: rewardNumberAt})
+		if o.Key == "treasurexp" {
+			in.texts = append(in.texts, row(mainSlotRewardXP, rewardRowAt))
+			return
+		}
+	} else if i > 1 && list[i-1].quest.Kind == 0 && list[i-1].quest.Item == 0 {
+		in.texts = append(in.texts, row(mainSlotRewardUpgrade, rewardRowAt), row(mainSlotRewardMagic, rewardSecondAt))
 	}
 	mw := t.visit.live
 	if mw.mission == nil {
@@ -358,7 +389,15 @@ func (t *townScreen) rewardCell(o *sim.InnOption, in *roomSeatInput) {
 	if mw.invIconCache == nil {
 		mw.invIconCache = make(map[uint16]*image.RGBA)
 	}
-	if icon, _ := itemIcon(mw.mission.src, mw.mission.table, o.Item, mw.invIconCache); icon != nil {
+	// Code 0 names no item: the cache holds the gold picture under it.
+	icon, cached := mw.invIconCache[o.Item]
+	if o.Item == 0 && !cached {
+		icon = loadInventoryGoldIcon(mw.mission.src)
+		mw.invIconCache[0] = icon
+	} else if o.Item != 0 {
+		icon, _ = itemIcon(mw.mission.src, mw.mission.table, o.Item, mw.invIconCache)
+	}
+	if icon != nil {
 		in.frames = []image.Image{icon}
 	}
 }
@@ -374,11 +413,11 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 	_, held := t.visit.building.InnHeld(w)
 	var seats []roomSeatInput
 	for i, s := range list {
-		in := roomSeatInput{hired: i == t.visit.given || held && !t.visit.giveUp}
+		in := roomSeatInput{hired: s.quest.Kind != 0 && (i == t.visit.given || held && !t.visit.giveUp)}
 		if k := int(s.quest.Kind) - 1; k >= 0 && k < len(icons) && icons[k] != nil {
 			in.frames = []image.Image{icons[k]}
 		}
-		t.rewardCell(s.quest, &in)
+		t.rewardCell(list, i, &in)
 		seats = append(seats, in)
 	}
 	seat := t.composed.seat

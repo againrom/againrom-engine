@@ -53,6 +53,10 @@ func buildRoomPage(r *town.RoomSpec, pic func(string) image.Image, n, hires int,
 				}
 				seat.Captions = append(seat.Captions, ui.RoomCaption{Text: value, Font: content.font, Place: ui.RoomCaptionPlace(caption.Place)})
 			}
+			for _, c := range row.texts {
+				c.Font, c.Place = content.font, ui.RoomCaptionAt
+				seat.Captions = append(seat.Captions, c)
+			}
 			p.Seats = append(p.Seats, seat)
 		}
 	}
@@ -93,6 +97,8 @@ type roomSeatInput struct {
 	frame                   int
 	hidden, selected, hired bool
 	price, detail           string
+	// texts stand at their own points of the seat, in the page font.
+	texts []ui.RoomCaption
 }
 
 func surfaceRoomContents(v ui.TownSurfaceView, appearance *town.SeatAppearance) roomPageContents {

@@ -16,6 +16,9 @@ type BuildRules struct {
 	StraightCone StraightCone
 	// OutpostSpread: the type-10 pass keeps the members' spread (R2-ENGINE-511).
 	OutpostSpread bool
+	// InnOwnerGroups: the Inn's group-kill offers skip the Inn owner's groups
+	// (R2-ENGINE-537).
+	InnOwnerGroups bool
 	// Path is the install's [Path Finding] route values; nil runs the shipped
 	// ones (ShippedPathFinding). Like the rest it is input: it is not in the
 	// world hash or the save, so a save loads under the values of the install

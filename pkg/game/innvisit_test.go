@@ -207,8 +207,8 @@ func mapInnCycle(t *testing.T, kind string) {
 	open(0)
 	choices := screen.Rows()
 	gold := slices.IndexFunc(choices, func(r ui.TownRow) bool { return strings.Contains(r.Text, "Coins") })
-	if gold < 0 {
-		t.Fatalf("no resource-backed payment at giver: %+v", choices)
+	if gold < 0 || screen.questPage() || screen.rewardPage() {
+		t.Fatalf("no reward row at giver, or a reward cell page outside the session: %+v", choices)
 	}
 	before := f.live.world.Purse(unit.Owner)
 	screen.Choose(gold)

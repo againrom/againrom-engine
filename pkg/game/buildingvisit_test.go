@@ -3,8 +3,10 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -396,10 +398,26 @@ func TestSessionInnRewardGridPaysTheMarkedCellOrKeepsTheList(t *testing.T) {
 	if !s.rewardPage() || len(seats) != 2 || r.Seats == nil || r.Seats.Columns != 3 {
 		t.Fatalf("reward page %v, cells %d, grid %+v; want gold and experience three to a row", s.rewardPage(), len(seats), r.Seats)
 	}
-	var cell roomSeatInput
-	s.rewardCell(seats[0].quest, &cell)
-	if cell.price != "1000" {
-		t.Fatalf("gold cell shows %q, want 1000", cell.price)
+	hover := s.in.Words.Hover
+	s.in.Words.Hover[mainSlotRewardXP], s.in.Words.Hover[mainSlotRewardUpgrade] = "XP", "Upgrade"
+	s.in.Words.Hover[mainSlotRewardMagic], s.in.Words.Hover[mainSlotRewardSelected] = "magic", "Selected"
+	cells := make([]roomSeatInput, 3)
+	list := append(slices.Clone(seats), innSeat{quest: &sim.InnOption{Key: "treasureitem", Item: 3661}})
+	s.visit.given = 1
+	for i := range cells {
+		s.rewardCell(list, i, &cells[i])
+	}
+	s.visit.given, s.in.Words.Hover = -1, hover
+	number := ui.RoomCaption{Text: "1000", At: image.Pt(3, 0x42)}
+	row := func(text string, x, y int) ui.RoomCaption {
+		return ui.RoomCaption{Text: text, At: image.Pt(x, y), Centred: true}
+	}
+	selected := row("Selected", 0x28, 0xf)
+	selected.Marked = true
+	for i, want := range [][]ui.RoomCaption{{number}, {selected, number, row("XP", 0x28, 0x23)}, {row("Upgrade", 0x28, 0x23), row("magic", 0x28, 0x2d)}} {
+		if got := cells[i]; got.price != "" || !reflect.DeepEqual(got.texts, want) || i == 1 && len(got.frames) != 0 {
+			t.Fatalf("reward cell %d shows %q %+v with %d pictures, want %+v", i, got.price, got.texts, len(got.frames), want)
+		}
 	}
 	s.visit.questText = lineText{row: questTextSource, body: []byte("#treasuremoney\r\n<part=1>Gold.\r\n"), ok: true}
 	s.questAction(&seats[0], innAbout)

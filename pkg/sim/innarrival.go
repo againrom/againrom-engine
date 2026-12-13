@@ -204,7 +204,7 @@ func (w *World) innPlayerOrder() []uint32 {
 
 // innKillDeath is the kill tail's three events for the open quests
 // (R2-ENGINE-3786, R2-ENGINE-3853). The unit's death finishes a kill or an
-// intercept of it and counts toward a hunt of its class; the death of its
+// intercept of it and counts toward a hunt of its key; the death of its
 // group's last living member finishes a group kill or raid of that group; the
 // death of its owner's last living unit finishes a rival quest on that owner.
 // Each finishes only when the killer's player holds the quest; an intercept or
@@ -229,7 +229,7 @@ func (w *World) innKillDeath(e Entity) {
 			case innKill, innIntercept:
 				hit = unitEvent && q.Subject == uint32(e.ID)
 			case innHunt:
-				hit = unitEvent && q.Subject == uint32(e.Class) && q.Owner == killer
+				hit = unitEvent && q.Subject == w.innKey(e) && q.Owner == killer
 			case innGroupKill, innRaid:
 				hit = lastOfGroup && q.Subject == group && q.Party == e.Owner
 			case innRival:

@@ -71,7 +71,7 @@ func LoadDefinitionsOf(fsys *vfs.FS, p base.Profile) (*Definitions, error) {
 // setProfileRules sets the build rules a profile names.
 func setProfileRules(b *sim.BuildRules, p base.Profile) {
 	b.StraightCone = sim.StraightCone(p.StraightCone)
-	b.OutpostSpread = p.OutpostSpread
+	b.OutpostSpread, b.InnOwnerGroups = p.OutpostSpread, p.InnOwnerGroups
 	b.HeroBodyRaise, b.DeathSackCap = p.HeroBodyRaise, p.DeathSackCap
 }
 

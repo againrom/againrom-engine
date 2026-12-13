@@ -116,6 +116,10 @@ type Profile struct {
 	// below -61 health to -61 (R2-ENGINE-1825).
 	HeroBodyRaise bool
 
+	// InnOwnerGroups: the Inn's group-kill offers skip the Inn owner's
+	// groups (R2-ENGINE-537, R2-ENGINE-3902).
+	InnOwnerGroups bool
+
 	// DeathSackCap: a death bag merges nothing into a cell's sack of this
 	// many entries or more; 0 is no bound (R2-ENGINE-1828).
 	DeathSackCap int
@@ -197,6 +201,8 @@ var Profiles = []Profile{
 		OutpostSpread: true,
 		// R2-ENGINE-1825: the Russian corpse walk raises a hero body to -61.
 		HeroBodyRaise: true,
+		// R2-ENGINE-537: the Russian block 3 compares the group's owner with the Inn's.
+		InnOwnerGroups: true,
 		// R2-ENGINE-1828: the Russian sack merge refuses a bag at 1024 entries.
 		DeathSackCap: 1024,
 	},

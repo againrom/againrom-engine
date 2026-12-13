@@ -492,12 +492,13 @@ func TestSessionInnFailedEscortPaysNothingAndOffersAgain(t *testing.T) {
 
 func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 	unit := func(id EntityID, owner uint32, x, y int32, group uint32, class, value int32) Entity {
-		return Entity{ID: id, Owner: owner, X: x, Y: y, HP: 40, MaxHP: 40, Group: group, Class: class, TypeID: 5, XPValue: value}
+		return Entity{ID: id, Owner: owner, X: x, Y: y, HP: 40, MaxHP: 40, Group: group, Class: class, TypeID: class, XPValue: value}
 	}
-	hero := Entity{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, Speed: 10}
+	hero := Entity{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, Speed: 10, NativeClass: NativeClass{Present: true}, KnownSpells: 1 << innSummonsSpell}
 	hero.NativeBasis.ScalarsPresent, hero.NativeBasis.ScalarKnown = true, 1<<ScalarU130
 	hero.NativeBasis.Scalars[ScalarU130] = 124900
-	entities := []Entity{hero, unit(5, 4, 10, 10, 2, 0x30, 40), unit(6, 4, 11, 10, 2, 0x30, 70), unit(7, 4, 12, 12, 3, 0x31, 30), unit(8, 4, 15, 5, 0, 0x32, 25)}
+	entities := []Entity{hero, unit(5, 4, 10, 10, 2, 0x41, 40), unit(6, 4, 11, 10, 2, 0x41, 70), unit(7, 4, 12, 12, 3, 0x42, 30), unit(8, 4, 15, 5, 0, 0x43, 25)}
+	values := map[uint32]int32{0x141: 40, 0x242: 30, 0x143: 25}
 	buildings := []Structure{{ID: 0, Kind: 67, Col: 2, Row: 2, Width: 1, Height: 1, Owner: 1}, {ID: 1, Kind: 68, Col: 14, Row: 14, Width: 1, Height: 1, Owner: 2},
 		{ID: 2, Kind: 68, Col: 17, Row: 17, Width: 1, Height: 1, Owner: 4}}
 	var relations Relations
@@ -506,8 +507,12 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	InnMap{Sites: []InnSite{{Structure: 0, Key: 7, Col: 2, Row: 2, Word: 3, Flags: 4}, {Structure: 1, Key: 9, Col: 14, Row: 14}},
-		Intercepts: []EntityID{8}, GroupTargets: []uint32{2}, Raiders: []uint32{3}}.Bind(w)
+	InnMap{Sites: []InnSite{{Structure: 0, Key: 7, Col: 2, Row: 2, Word: 3, Flags: innSummonsFlag | innGateMid}, {Structure: 1, Key: 9, Col: 14, Row: 14}},
+		Intercepts: []EntityID{8}, GroupTargets: []uint32{2}, Raiders: []uint32{3}, Levels: []uint8{5: 1, 6: 1, 7: 2, 8: 1}, Flagged: []uint32{4},
+		UnitValue: func(class int32, level uint8) (int32, bool) {
+			v, ok := values[uint32(class)|uint32(level)<<8]
+			return v, ok
+		}}.Bind(w)
 	w.SetMainHeroes([]EntityID{1})
 	w.SetBuildingVisits(true, nil)
 	v := BuildingVisit{Entity: 1, Class: VisitInn, Structure: 0}
@@ -542,8 +547,8 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 	if q := byKind[innMessage]; q.Subject != 1 || q.Target != 9 || q.Reward != 124900/50 || q.Duration < 651 || q.Duration > 1087 {
 		t.Fatalf("message %+v, want the hero to Inn 9 within 17 x 256 x 1.5..2.5 / 10 ticks paying a fiftieth", q)
 	}
-	if q := byKind[innHunt]; q.Reward != int32(q.Count)*map[uint32]int32{0x30: 40, 0x31: 30, 0x32: 25}[q.Subject] {
-		t.Fatalf("hunt %+v, want its count times the class's value", q)
+	if q := byKind[innHunt]; values[q.Subject] == 0 || q.Reward != int32(q.Count)*values[q.Subject] {
+		t.Fatalf("hunt %+v, want a class and level key and its count times that row's value", q)
 	}
 	for i := range w.rom2.InnQuests {
 		w.rom2.InnQuests[i].State, w.rom2.InnQuests[i].OfferPasses = innActive, 0
@@ -611,5 +616,56 @@ func TestInnEnchantRewardCopiesWornItemAndWearsIt(t *testing.T) {
 	}
 	if items, _ := w.Carried(1); len(items) != 0 {
 		t.Fatalf("the replaced piece stayed in the pack: %v", items)
+	}
+}
+
+func TestSessionInnGatesRefuseOffersAndHuntCountsEveryKill(t *testing.T) {
+	unit := func(id EntityID, class, defence int32) Entity {
+		return Entity{ID: id, Owner: 4, X: 10, Y: 10, HP: 40, MaxHP: 40, Class: class, TypeID: class, Defence: defence, XPValue: 9}
+	}
+	hero := Entity{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, Speed: 10, NativeClass: NativeClass{Present: true}}
+	entities := []Entity{hero, unit(5, 0x41, 0), unit(6, 0x55, 0), unit(7, 0x56, 200), unit(8, 0x55, 0)}
+	entities[2].Owner, entities[1].Group = 5, 2
+	buildings := []Structure{{ID: 0, Kind: 67, Col: 2, Row: 2, Width: 1, Height: 1, Owner: 4}}
+	w, err := NewStructuredWorld(7, Bounds{Width: 20, Height: 20}, ModeCanonical, Terrain{}, entities, secondGameScript(t, nil, nil, nil), Relations{}, nil, nil, nil, GhostTemplate{}, buildings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	InnMap{Sites: []InnSite{{Structure: 0, Key: 7, Col: 2, Row: 2, Flags: innSummonsFlag | innGateHigh}}, Targets: []EntityID{5, 6, 7}, GroupTargets: []uint32{2},
+		Levels: []uint8{5: 3, 6: 3, 7: 3, 8: 2, 9: 3, 10: 3, 11: 3}, UnitValue: func(class int32, level uint8) (int32, bool) { return class + int32(level), true }}.Bind(w)
+	w.SetMainHeroes([]EntityID{1})
+	w.SetBuildingVisits(true, nil)
+	v := BuildingVisit{Entity: 1, Class: VisitInn, Structure: 0}
+	enterQuestInn(t, w, v, 0)
+	// Unit 5's class needs flag 0x20, unit 7's defence is above the level
+	// window, unit 8's level makes another key, and a hero without spell 22
+	// gets no summons offer. The English build offers the Inn owner's group.
+	rows := w.rom2.InnQuests
+	if len(rows) != 3 || rows[0].Kind != innHunt || rows[0].Subject != 0x355 && rows[0].Subject != 0x255 || rows[1].Kind != innKill || rows[1].Subject != 6 ||
+		rows[2].Kind != innGroupKill || rows[2].Party != 4 {
+		t.Fatalf("offers %+v, want one hunt of class 0x55, the kill of unit 6 and the Inn owner's group", rows)
+	}
+	if q := rows[0]; q.Count < 1 || q.Count > 4 || q.Reward != int32(q.Count)*(0x55+int32(q.Subject>>8)) {
+		t.Fatalf("hunt %+v, want 1..4 of a key held by one unit, paying the count times its row's value", q)
+	}
+	rows[0].Subject, rows[0].State, rows[0].Count = 0x355, innActive, 3
+	w.entities = append(w.entities, unit(9, 0x55, 0), unit(10, 0x55, 0), unit(11, 0x55, 0))
+	killInnUnit(w, 8, 1)
+	killInnUnit(w, 9, 3)
+	if q := w.rom2.InnQuests[0]; q.State != innActive || q.Progress != 0 {
+		t.Fatalf("hunt %+v after a kill of another level and one credited to nobody, want open at 0", q)
+	}
+	for _, id := range []EntityID{6, 10, 11} {
+		killInnUnit(w, id, 1)
+	}
+	if q := w.rom2.InnQuests[0]; q.State != innFinished || q.Progress != 3 {
+		t.Fatalf("hunt %+v after three kills of its key with one at generation, want finished at 3", q)
+	}
+	for _, russian := range []bool{true, false} {
+		w.rom2.InnQuests, w.build.InnOwnerGroups = nil, russian
+		v.OpenInn(w, 0)
+		if slices.ContainsFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.Kind == innGroupKill }) == russian {
+			t.Fatalf("Russian build %v offered %+v; only the English build offers the Inn owner's group", russian, w.rom2.InnQuests)
+		}
 	}
 }

@@ -74,13 +74,18 @@ const (
 	RoomCaptionBottomLeft
 	// RoomCaptionMark is centred in red, clipped to the seat.
 	RoomCaptionMark
+	// RoomCaptionAt stands at At from the seat's corner, its left edge or,
+	// Centred, its middle there, in the card ink or, Marked, in red.
+	RoomCaptionAt
 )
 
 // RoomCaption is one text of a seat; a nil font or empty text draws none.
 type RoomCaption struct {
-	Text  string
-	Font  *text.Font
-	Place RoomCaptionPlace
+	Text            string
+	Font            *text.Font
+	Place           RoomCaptionPlace
+	At              image.Point
+	Centred, Marked bool
 }
 
 // RoomPerson is the selected seat's person: its statistics card, placed,
@@ -283,6 +288,16 @@ func drawRoomCaption(dst *image.RGBA, c RoomCaption, r image.Rectangle) {
 	case RoomCaptionMark:
 		w, _ := c.Font.Measure(c.Text)
 		c.Font.Draw(dst.SubImage(r).(*image.RGBA), c.Text, r.Min.X+(r.Dx()-w)/2, r.Min.Y+(r.Dy()-c.Font.Height())/2, roomCaptionMarkInk)
+	case RoomCaptionAt:
+		at, ink := r.Min.Add(c.At), tavernCardText
+		if c.Centred {
+			w, _ := c.Font.Measure(c.Text)
+			at.X -= w / 2
+		}
+		if c.Marked {
+			ink = roomCaptionMarkInk
+		}
+		c.Font.Draw(dst.SubImage(r).(*image.RGBA), c.Text, at.X, at.Y, ink)
 	}
 }
 

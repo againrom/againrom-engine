@@ -9,8 +9,10 @@ import (
 )
 
 // InnPlacements is the map's Inn data: each Inn with its type-11a word and
-// flags, the type-6 units by their flag bits 4, 1 and 2, and the type-10
-// group numbers by their flag bits 4 and 8 (R2-ENGINE-537).
+// flags, the type-6 units by their flag bits 4, 1 and 2 and each unit's
+// level byte (its row's face), the type-10 group numbers by their flag bits
+// 4 and 8 (R2-ENGINE-537), and the type-5 players whose word +4 has bit 2
+// (player +0xa60, R2-ENGINE-1291).
 func InnPlacements(m *alm.Map, t *Table) sim.InnMap {
 	var inns sim.InnMap
 	if m == nil {
@@ -29,7 +31,23 @@ func InnPlacements(m *alm.Map, t *Table) sim.InnMap {
 		site := sim.InnSite{Structure: sim.StructureID(i), Key: key, Col: int32(o.X >> 8), Row: int32(o.Y >> 8), Word: words[key], Flags: flags[key]}
 		inns.Sites = append(inns.Sites, site)
 	}
+	if t != nil {
+		inns.Levels = make([]uint8, len(m.Units))
+		inns.UnitValue = func(class int32, level uint8) (int32, bool) { return unitKeyValue(t, class, level) }
+	}
+	for i, g := range m.Groups {
+		if g.Participant&2 != 0 {
+			inns.Flagged = append(inns.Flagged, uint32(i+1))
+		}
+	}
 	for i, u := range m.Units {
+		if inns.Levels != nil && t.units() != nil {
+			if r := Resolve(u, t); r.Arm == ArmUnits && r.Found() {
+				if d, err := data.NewUnitDef(t.units().EntryName(r.Index), t.units().EntryParams(r.Index)); err == nil {
+					inns.Levels[i] = t.unitKeys().placedCreatureFace(u, d)
+				}
+			}
+		}
 		if u.DefID&4 != 0 {
 			inns.Escorts = append(inns.Escorts, sim.EntityID(i))
 		}
@@ -50,6 +68,23 @@ func InnPlacements(m *alm.Map, t *Table) sim.InnMap {
 		}
 	}
 	return inns
+}
+
+// unitKeyValue is the experience value of the Units row a hunt key names:
+// the last row, row 0 never, whose type and face equal the key's class and
+// level (R2-ENGINE-3900).
+func unitKeyValue(t *Table, class int32, level uint8) (int32, bool) {
+	units := t.units()
+	if units == nil {
+		return 0, false
+	}
+	for i := units.Len() - 1; i >= 1; i-- {
+		d, err := data.NewUnitDef(units.EntryName(i), units.EntryParams(i))
+		if err == nil && d.TypeID == class && d.Face == int32(level) {
+			return d.XPValue, true
+		}
+	}
+	return 0, false
 }
 
 // innEnchantData is the tables the Inn's enchant reward reads: a worn
