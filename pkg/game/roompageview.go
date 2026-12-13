@@ -386,6 +386,12 @@ func finishRoomPage(p *ui.RoomPage, c roomPageContents) {
 		return
 	}
 	p.Panel = ui.RoomPanel{Composition: ui.TownRoomEntryPanel, Style: c.style, TrackPointer: true, HoverInside: true}
+	// A plaque whose target cannot act is Disabled: the panel draws it as the
+	// style draws one and its hit refuses the press.
+	buttons := make([]ui.PanelButton, max(len(c.buttons), len(c.targets)))
+	for i, target := range c.targets {
+		buttons[i].Disabled = target.Square.Kind == ui.TownSquareControlNone
+	}
 	for i, b := range c.buttons {
 		p.Panel.Composition.Plaques = append(p.Panel.Composition.Plaques, b.Rect)
 		pair := [2]image.Image{b.Off, b.On}
@@ -393,12 +399,10 @@ func finishRoomPage(p *ui.RoomPage, c roomPageContents) {
 			pair[1] = b.Off
 		}
 		p.Panel.Art.Plaques = append(p.Panel.Art.Plaques, pair)
-		// A plaque whose target cannot act draws as the style draws one.
-		button := ui.PanelButton{Disabled: i < len(c.targets) && c.targets[i].Square.Kind == ui.TownSquareControlNone}
 		if b.Caption != "" {
-			button.Captions = []string{b.Caption}
+			buttons[i].Captions = []string{b.Caption}
 		}
-		p.Panel.Buttons = append(p.Panel.Buttons, button)
+		p.Panel.Buttons = append(p.Panel.Buttons, buttons[i])
 	}
 	for i, s := range p.Seats {
 		p.AfterPane = append(p.AfterPane, ui.RoomHit{Rect: s.Rect, Enabled: true,
@@ -406,7 +410,7 @@ func finishRoomPage(p *ui.RoomPage, c roomPageContents) {
 	}
 	for i, target := range c.targets {
 		if i < len(p.Buttons) {
-			p.AfterPane = append(p.AfterPane, ui.RoomHit{Rect: p.Buttons[i], Enabled: target.Square.Kind != ui.TownSquareControlNone, Control: target})
+			p.AfterPane = append(p.AfterPane, ui.RoomHit{Rect: p.Buttons[i], Enabled: !buttons[i].Disabled, Control: target})
 		}
 	}
 }

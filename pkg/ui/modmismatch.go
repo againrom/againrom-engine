@@ -193,7 +193,7 @@ func modMismatchRow(word string, r ModMismatchRow) noticeRow {
 // under changed mods has its own title and hint over the rows of what went.
 func (f *flow) modMismatchWindow(m ModMismatch) *dialogRun {
 	w := &dialogRun{}
-	w.Title, w.Answers, w.Hint = f.word("load.mods.title"), []string{f.word("load.mods.ok")}, f.word("load.mods.hint")
+	w.Title, w.Answers, w.Hint = f.word("load.mods.title"), dialogAnswers(f.word("load.mods.ok")), f.word("load.mods.hint")
 	switch m.Reason {
 	case ModMismatchUnmarked:
 		w.Runs = append(w.Runs, modMismatchRow(f.word("load.mods.unmarked"), ModMismatchRow{}))

@@ -2380,9 +2380,9 @@ func (l popupLayout) splitterRect() image.Rectangle {
 	r, x, y := l.Rect, l.Rect.Min.X+l.Rect.Dx()/2, l.Rect.Min.Y+l.Rect.Dy()/2
 	const thick = popupEdgeBand / 2
 	marks := controlLayout{
-		{int(edgeLeft), image.Rect(r.Min.X, y-popupGripSide, r.Min.X+thick, y+popupGripSide)},
-		{int(edgeRight), image.Rect(r.Max.X-thick, y-popupGripSide, r.Max.X, y+popupGripSide)},
-		{int(edgeTop), image.Rect(x-popupGripSide, r.Min.Y, x+popupGripSide, r.Min.Y+thick)},
+		{id: int(edgeLeft), rect: image.Rect(r.Min.X, y-popupGripSide, r.Min.X+thick, y+popupGripSide)},
+		{id: int(edgeRight), rect: image.Rect(r.Max.X-thick, y-popupGripSide, r.Max.X, y+popupGripSide)},
+		{id: int(edgeTop), rect: image.Rect(x-popupGripSide, r.Min.Y, x+popupGripSide, r.Min.Y+thick)},
 	}
 	return marks.rect(int(l.splitter)).Intersect(r)
 }

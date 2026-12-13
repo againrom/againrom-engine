@@ -197,27 +197,25 @@ func (c *Chargen) heroState(i int, hover chargenControl) generatorState {
 
 func (c *Chargen) levelState(i int, hover chargenControl) generatorState {
 	id := chargenLevel0 + chargenControl(i)
-	if c.preControlDisabled(id) {
-		return generatorState{}
-	}
 	return generatorState{selected: c.preLevel == i, hovered: hover == id || c.preFocusControl() == id}
 }
 
-// drawLevels draws the three difficulty controls. A locked setup draws none
-// of their state art: the background already holds each at rest, and the
+// drawLevels draws the three difficulty controls. A Disabled one draws none
+// of its state art: the background already holds each at rest, and the
 // generator art has no disabled picture, so the control's own pixels (the
 // mask bytes it owns, else its art rectangle) take remapDisabled.
 func (c *Chargen) drawLevels(dst *image.RGBA, hover chargenControl) {
-	l, p := c.layout(), c.art()
+	l, p, rows := c.layout(), c.art(), preControlLayout(c)
 	for i, lv := range l.PreCreate.Levels {
-		if !c.preControlDisabled(chargenLevel0 + chargenControl(i)) {
+		row := rows.row(int(chargenLevel0) + i)
+		if !row.Disabled {
 			drawStateArt(dst, lv.Art, p.Levels[i], c.levelState(i, hover))
 			continue
 		}
 		if m := p.PreMask; m != nil {
 			remapDisabledOwned(dst, m.Bounds(), func(x, y int) bool { return int(m.ColorIndexAt(x, y)) == lv.Mask })
 		} else {
-			remapDisabled(dst, preControlRect(c, chargenLevel0+chargenControl(i)))
+			remapDisabled(dst, row.rect)
 		}
 	}
 }
@@ -287,7 +285,7 @@ func composePreCreateCycle(dst *image.RGBA, c *Chargen, p *ChargenPresentation) 
 			ns.neighbourHovered = true
 			drawStateArt(dst, l.PreCreate.Heroes[*n].Art, p.Choices[*n], ns)
 		}
-	case id >= chargenLevel0 && id <= chargenLevel2 && !c.preControlDisabled(id):
+	case id >= chargenLevel0 && id <= chargenLevel2 && !preControlLayout(c).disabled(int(id)):
 		i := int(id - chargenLevel0)
 		s := c.levelState(i, chargenNone)
 		s.selected, s.hovered = s.selected && focus != id, true
@@ -398,17 +396,22 @@ func detailedControlAt(c *Chargen, p image.Point) chargenControl {
 // preControlLayout is the pre-create page's controls, built from its layout
 // and art: a level, a hero and the forward arrow are their pictures' extents,
 // every other control its layout region. A picture a setup lacks leaves an
-// empty row.
+// empty row, and a setup with no layout or art empty rows. A setup that locks
+// the difficulty sets its three level controls Disabled on the pre-create
+// page.
 func preControlLayout(c *Chargen) controlLayout {
-	l, p := c.layout(), c.art()
-	if l == nil || p == nil {
+	if c == nil {
 		return nil
 	}
+	l, p := c.layout(), c.art()
+	locked := c.stage == PreCreateStage && c.setup.DifficultyLocked
 	rows := make(controlLayout, 0, int(chargenRestore))
 	for id := chargenName; id <= chargenRestore; id++ {
 		var r image.Rectangle
+		levels := id >= chargenLevel0 && id <= chargenLevel2
 		switch {
-		case id >= chargenLevel0 && id <= chargenLevel2:
+		case l == nil || p == nil:
+		case levels:
 			i := int(id - chargenLevel0)
 			if pic := p.Levels[i][0]; pic != nil {
 				r = pic.Bounds().Add(l.PreCreate.Levels[i].Art[0].At.Pt())
@@ -425,7 +428,7 @@ func preControlLayout(c *Chargen) controlLayout {
 		default:
 			r = preControlRegion(l, id)
 		}
-		rows = append(rows, controlRow{int(id), r})
+		rows = append(rows, controlRow{id: int(id), rect: r, Disabled: levels && locked})
 	}
 	return rows
 }
@@ -448,13 +451,13 @@ func preControlAt(c *Chargen, p image.Point) chargenControl {
 			return chargenNone
 		}
 		id := preMaskControl(l, art.PreMask.ColorIndexAt(p.X, p.Y))
-		if c.preControlDisabled(id) {
+		if rows.disabled(int(id)) {
 			return chargenNone
 		}
 		return id
 	}
 	for id := chargenLevel0; id <= chargenLevel2; id++ {
-		if !c.preControlDisabled(id) && rows.holds(int(id), p) {
+		if rows.holds(int(id), p) {
 			return id
 		}
 	}
@@ -867,11 +870,6 @@ func drawChargenCentered(dst *image.RGBA, f *text.Font, value string, box image.
 	}
 	w, h := f.Measure(value)
 	f.Draw(dst, value, box.Min.X+(box.Dx()-w)/2, box.Min.Y+(box.Dy()-h)/2, c)
-}
-
-// preControlDisabled is the one disabled value of a pre-create control row.
-func (c *Chargen) preControlDisabled(id chargenControl) bool {
-	return c != nil && c.stage == PreCreateStage && c.setup.DifficultyLocked && id >= chargenLevel0 && id <= chargenLevel2
 }
 
 // detailedStatButton is a stat button: disabled, then pressed light while

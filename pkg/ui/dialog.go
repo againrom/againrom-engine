@@ -43,14 +43,11 @@ type Dialog struct {
 	// apart and AnswerBottom above the bottom. Latch holds the answer pressed.
 	Runs                          []noticeRow
 	Hint                          string
-	Answers                       []string
+	Answers                       []dialogAnswer
 	ShapeSize, AnswerSize         image.Point
 	TextTop, TextWidth, LinePitch int
 	AnswerGap, AnswerBottom       int
 	Latch                         *buttonLatch
-	// AnswersOff marks the answers that cannot act: drawn disabled, their
-	// press refused.
-	AnswersOff []bool
 	// Heads part a list window's list into lists side by side, each under
 	// its head; the rows fill the first and the others stand empty. Default
 	// is the answer Enter takes. A text window draws Title at its top and
@@ -281,12 +278,9 @@ func drawDialogParts(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dial
 	}
 	drawDialogLines(dst, f, l.Lines)
 	for i, r := range l.Answers {
-		label := ""
-		if i < len(s.Answers) {
-			label = s.Answers[i]
-		}
+		answer := s.answer(i)
 		inside := pointerOK && pointer.In(r)
-		b := pushButton{Rect: r, Label: label, Hover: inside, Inside: inside, Disabled: s.answerOff(i)}
+		b := pushButton{Rect: r, Label: answer.Label, Hover: inside, Inside: inside, Disabled: answer.Disabled}
 		if s.Latch != nil {
 			b.Pressed = s.Latch.Pressed(i)
 		}
@@ -294,8 +288,44 @@ func drawDialogParts(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dial
 	}
 }
 
-// answerOff reports whether answer i cannot act.
-func (s Dialog) answerOff(i int) bool { return i >= 0 && i < len(s.AnswersOff) && s.AnswersOff[i] }
+// dialogAnswer is one answer of a dialog: its label, and Disabled when the
+// page sets it unable to act: drawn disabled, its press refused.
+type dialogAnswer struct {
+	Label    string
+	Disabled bool
+}
+
+// String is the answer's label.
+func (a dialogAnswer) String() string { return a.Label }
+
+// dialogAnswers are enabled answers with labels.
+func dialogAnswers(labels ...string) []dialogAnswer {
+	out := make([]dialogAnswer, len(labels))
+	for i, label := range labels {
+		out[i].Label = label
+	}
+	return out
+}
+
+// answerLabels are the answers' labels in order, nil for none.
+func answerLabels(answers []dialogAnswer) []string {
+	if len(answers) == 0 {
+		return nil
+	}
+	out := make([]string, len(answers))
+	for i, a := range answers {
+		out[i] = a.Label
+	}
+	return out
+}
+
+// answer is answer i, the zero answer past the dialog's answers.
+func (s Dialog) answer(i int) dialogAnswer {
+	if i < 0 || i >= len(s.Answers) {
+		return dialogAnswer{}
+	}
+	return s.Answers[i]
+}
 
 // drawDialog lays s out and paints it over dst with no pointer: the one
 // layout and the one painter for a value whose parts are given.

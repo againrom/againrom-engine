@@ -69,8 +69,8 @@ func TipPanelTextRect(r image.Rectangle) image.Rectangle { return TipPanelListRe
 // tipPanelLayout is a panel's two controls, placed from its rectangle r.
 func tipPanelLayout(r image.Rectangle) controlLayout {
 	return controlLayout{
-		{int(TipControlClose), image.Rect(r.Max.X-120, r.Max.Y-40, r.Max.X-40, r.Max.Y-22)},
-		{int(TipControlToggle), image.Rect(r.Min.X+40, r.Max.Y-40, r.Max.X-124, r.Max.Y-24)},
+		{id: int(TipControlClose), rect: image.Rect(r.Max.X-120, r.Max.Y-40, r.Max.X-40, r.Max.Y-22)},
+		{id: int(TipControlToggle), rect: image.Rect(r.Min.X+40, r.Max.Y-40, r.Max.X-124, r.Max.Y-24)},
 	}
 }
 

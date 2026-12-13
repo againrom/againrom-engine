@@ -45,7 +45,7 @@ func (c *popupCanvas) lineTarget(p image.Point) (controlRow, bool) {
 		for i, line := range c.Lines {
 			for k := 1; k < len(line.Points); k++ {
 				a, b := line.Points[k-1], line.Points[k]
-				c.segments = append(c.segments, controlRow{i, image.Rect(a.X, a.Y, b.X, b.Y).Inset(-3)})
+				c.segments = append(c.segments, controlRow{id: i, rect: image.Rect(a.X, a.Y, b.X, b.Y).Inset(-3)})
 			}
 		}
 	}

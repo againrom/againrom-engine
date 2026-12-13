@@ -244,9 +244,9 @@ func (v *Viewer) goldModalBox() image.Rectangle {
 func (v *Viewer) goldModalLayout() controlLayout {
 	box := v.goldModalBox()
 	return controlLayout{
-		{int(goldFocusEdit), image.Rect(box.Min.X+16, box.Min.Y+56, box.Max.X-16, box.Min.Y+84)},
-		{int(goldFocusAction), image.Rect(box.Min.X+16, box.Max.Y-48, box.Min.X+16+120, box.Max.Y-16)},
-		{int(goldFocusCancel), image.Rect(box.Max.X-16-120, box.Max.Y-48, box.Max.X-16, box.Max.Y-16)},
+		{id: int(goldFocusEdit), rect: image.Rect(box.Min.X+16, box.Min.Y+56, box.Max.X-16, box.Min.Y+84)},
+		{id: int(goldFocusAction), rect: image.Rect(box.Min.X+16, box.Max.Y-48, box.Min.X+16+120, box.Max.Y-16)},
+		{id: int(goldFocusCancel), rect: image.Rect(box.Max.X-16-120, box.Max.Y-48, box.Max.X-16, box.Max.Y-16)},
 	}
 }
 

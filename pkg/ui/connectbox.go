@@ -176,24 +176,24 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 	switch stage {
 	case connectSelect:
 		d := connectSelectBox
-		d.Title, d.Runs, d.Answers = w.Select, []noticeRow{{{Text: w.Protocol}}}, []string{w.OK, w.Cancel}
+		d.Title, d.Runs, d.Answers = w.Select, []noticeRow{{{Text: w.Protocol}}}, dialogAnswers(w.OK, w.Cancel)
 		return d
 	case connectSettings:
 		// The prompt stands on one line, as the original's box shows it.
 		d := connectSettingsBox
-		d.Title, d.Answers = w.Settings, []string{w.OK, w.Cancel}
+		d.Title, d.Answers = w.Settings, dialogAnswers(w.OK, w.Cancel)
 		d.Runs = []noticeRow{{{Text: strings.ReplaceAll(w.Prompt, "#", " ")}}}
 		return d
 	case connectGames:
 		d := connectGamesBox
 		d.Title, d.Heads = w.CreateOrJoin, []string{w.Games, w.Players}
-		d.Answers, d.Default = []string{w.Games, w.Join, w.Create, w.Cancel}, connectCreate
 		// Games and Join have no transport to act on (DIV-5196).
-		d.AnswersOff = []bool{true, true, false, false}
+		d.Answers, d.Default = []dialogAnswer{{Label: w.Games, Disabled: true}, {Label: w.Join, Disabled: true},
+			{Label: w.Create}, {Label: w.Cancel}}, connectCreate
 		return d
 	case connectRename:
 		d := connectSettingsBox
-		d.Title, d.Answers = f.loadUI.connect.renameWord, []string{w.OK, w.Cancel}
+		d.Title, d.Answers = f.loadUI.connect.renameWord, dialogAnswers(w.OK, w.Cancel)
 		return d
 	}
 	return Dialog{}
@@ -335,7 +335,7 @@ func (a *App) HeadlessConnection() (HeadlessConnection, bool) {
 		return HeadlessConnection{}, false
 	}
 	c := &a.flow.loadUI.connect
-	out := HeadlessConnection{Title: c.run.Title, Heads: c.run.Heads, Answers: c.run.Answers, Field: *c.text()}
+	out := HeadlessConnection{Title: c.run.Title, Heads: c.run.Heads, Answers: answerLabels(c.run.Answers), Field: *c.text()}
 	for _, row := range c.run.Runs {
 		var b strings.Builder
 		for _, r := range row {

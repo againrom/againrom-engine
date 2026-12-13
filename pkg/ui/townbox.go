@@ -46,7 +46,7 @@ func (f *flow) townBoxRun() *dialogRun {
 		for _, line := range strings.Split(body, "\n") {
 			d.Runs = append(d.Runs, noticeRow{{Text: strings.TrimRight(line, "\r")}})
 		}
-		d.Answers = []string{f.connectionWords().OK}
+		d.Answers = dialogAnswers(f.connectionWords().OK)
 		f.townBox = townBox{run: &dialogRun{Dialog: d}, text: body}
 	}
 	return f.townBox.run
@@ -96,5 +96,5 @@ func (a *App) HeadlessTownBox() (rows, answers []string, open bool) {
 	for _, row := range b.Runs {
 		rows = append(rows, row[0].Text)
 	}
-	return rows, b.Answers, true
+	return rows, answerLabels(b.Answers), true
 }

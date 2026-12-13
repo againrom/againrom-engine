@@ -27,9 +27,9 @@ var docSheetRect = image.Rect(0, 0, frame.W, frame.H)
 
 // docControls are the panel's three controls, in frame pixels (MENU-DOC-009).
 var docControls = controlLayout{
-	{docControlLeft, image.Rect(0, 200, 56, 240)},
-	{docControlRight, image.Rect(576, 200, 636, 240)},
-	{docControlOK, image.Rect(560, 416, 604, 448)},
+	{id: docControlLeft, rect: image.Rect(0, 200, 56, 240)},
+	{id: docControlRight, rect: image.Rect(576, 200, 636, 240)},
+	{id: docControlOK, rect: image.Rect(560, 416, 604, 448)},
 }
 
 // The rows' rectangles, where the composer blits each control's art.

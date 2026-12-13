@@ -15,14 +15,14 @@ const (
 var (
 	savePanelRect    = image.Rect(24, 12, 616, 468)
 	saveDialogLayout = controlLayout{
-		{int(saveDirectoryControl), image.Rect(106, 52, 436, 79)},
-		{int(saveOpenControl), image.Rect(444, 52, 530, 79)},
-		{int(saveUpControl), image.Rect(538, 52, 602, 79)},
-		{int(saveListControl), image.Rect(38, 88, 602, 235)},
-		{int(saveNameControl), image.Rect(106, 266, 602, 293)},
-		{int(saveDeleteControl), image.Rect(138, 432, 254, 458)},
-		{int(saveWriteControl), image.Rect(262, 432, 378, 458)},
-		{int(saveCancelControl), image.Rect(386, 432, 502, 458)},
+		{id: int(saveDirectoryControl), rect: image.Rect(106, 52, 436, 79)},
+		{id: int(saveOpenControl), rect: image.Rect(444, 52, 530, 79)},
+		{id: int(saveUpControl), rect: image.Rect(538, 52, 602, 79)},
+		{id: int(saveListControl), rect: image.Rect(38, 88, 602, 235)},
+		{id: int(saveNameControl), rect: image.Rect(106, 266, 602, 293)},
+		{id: int(saveDeleteControl), rect: image.Rect(138, 432, 254, 458)},
+		{id: int(saveWriteControl), rect: image.Rect(262, 432, 378, 458)},
+		{id: int(saveCancelControl), rect: image.Rect(386, 432, 502, 458)},
 	}
 	saveListRect   = saveControlRect(saveListControl)
 	saveListArg    = image.Rect(saveListRect.Min.X, saveListRect.Min.Y, saveListRect.Max.X-24, saveListRect.Max.Y)

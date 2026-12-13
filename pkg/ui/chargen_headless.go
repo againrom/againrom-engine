@@ -189,9 +189,10 @@ func (c *Chargen) preCreateControls() []HeadlessChargenControl {
 	out = append(out,
 		HeadlessChargenControl{Focus: c.focusIndex(chargenBack), Kind: ChargenControlBack},
 		HeadlessChargenControl{Focus: c.focusIndex(chargenForward), Kind: ChargenControlForward})
+	rows := preControlLayout(c)
 	for i, label := range []string{"easy", "normal", "hard"} {
 		focus := c.focusIndex(chargenLevel0 + chargenControl(i))
-		disabled := c.preControlDisabled(chargenLevel0 + chargenControl(i))
+		disabled := rows.disabled(int(chargenLevel0) + i)
 		if disabled {
 			focus = -1
 		}
