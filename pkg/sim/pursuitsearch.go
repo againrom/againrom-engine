@@ -73,7 +73,7 @@ func (w *World) pursue(s *routeScratch, i int, entry pursuitEntry, heldFirstCall
 		p.AimX, p.AimY = victim.x, victim.y
 		p.Count = uint16(len(w.routes[i]))
 		if len(w.routes[i]) == 0 {
-			w.cancelPursuit(s, i)
+			w.cancelPursuit(s, i, t.ID)
 			return
 		}
 		p.Held, p.Victim, p.Passes = true, t.ID, 0
@@ -118,7 +118,7 @@ func (w *World) pursue(s *routeScratch, i int, entry pursuitEntry, heldFirstCall
 			return
 		}
 		if aimsAtEnd {
-			w.cancelPursuit(s, i)
+			w.cancelPursuit(s, i, t.ID)
 		}
 		return
 	}
@@ -129,10 +129,13 @@ func (w *World) pursue(s *routeScratch, i int, entry pursuitEntry, heldFirstCall
 
 // cancelPursuit is the raised route-failure flag of pursuer i: the walk ends
 // and the order machine answers the refusal (AI-ROUTE-045, DIV-1520). The
-// pursuit forgets its victim, so an order at the same victim later starts
-// with a full search (DIV-2557).
-func (w *World) cancelPursuit(s *routeScratch, i int) {
-	w.entities[i].Pursuit = PursuitSearch{}
+// search record keeps the victim the search ran for, so the next pass at the
+// same victim skips the victim-change block (DIV-2557); a refusal that never
+// reached a search clears the record elsewhere.
+func (w *World) cancelPursuit(s *routeScratch, i int, victim EntityID) {
+	p := &w.entities[i].Pursuit
+	p.Held, p.Victim = true, victim
+	moverBodies[w.game.movers].shareSearch(w, i)
 	if w.restAt(s, i) {
 		w.answerRefusedPursuit(i, searchNear)
 	}

@@ -231,7 +231,13 @@ func originalSpellRange(rule SpellRule, level, mind int32) uint8 {
 func (w *World) RefreshPlayerBooks(player uint32) int {
 	walked := 0
 	for i := range w.entities {
-		if w.entities[i].Owner != player || !w.entities[i].Book.HasInstances() {
+		if w.entities[i].Owner != player {
+			continue
+		}
+		if e := &w.entities[i]; e.Humanoid && e.ActorLoad.Source.Class == 0 && rated(*e) {
+			e.setHumanTurnRate(aloneSpeed(*e))
+		}
+		if !w.entities[i].Book.HasInstances() {
 			continue
 		}
 		RefreshBook(w.rules, &w.entities[i], w.spells)

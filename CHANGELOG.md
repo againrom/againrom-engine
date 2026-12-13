@@ -25,6 +25,7 @@ modder or developer can notice gets no entry.
 - [ROM2] In multiplayer a fallen hero waiting for the return keeps the "press Space" prompt on screen, however long it waits or however many times it falls.
 - [BASE] The F5 best-gear switch no longer dresses a mage (or a fighter) in invisible items that only add Strength: every piece it gives is a real item with its picture.
 - [ROM2] In multiplayer a quest taken at the Inn shows its text on the map again, and the quest panel stands at a fixed place over the message lines, as in the original, instead of moving down with them.
+- [BASE] A pursuer whose route search just failed no longer forgets whom it was chasing (both games); after loading a first-game mission save your Humans turn at the rate their speed gives from the first moment, as in the original.
 
 ## 0.171.0
 

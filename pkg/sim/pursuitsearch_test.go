@@ -304,8 +304,8 @@ func TestPickerBSkipsOccupiedCellsAndAFullRingCancels(t *testing.T) {
 	}
 	w = ringWorld(t, ringOne(cell{}))
 	Step(w, []Command{cbOrder(1, 2)})
-	if e := cbAt(t, w, 1); !e.PursuitIdle || e.X != 12 || e.Y != 10 || e.Pursuit.Held {
-		t.Errorf("with the ring full the pursuer is idle %v at (%d,%d) holding %+v, want idle at (12,10) with nothing held",
+	if e := cbAt(t, w, 1); !e.PursuitIdle || e.X != 12 || e.Y != 10 || !e.Pursuit.Held || e.Pursuit.Victim != 2 {
+		t.Errorf("with the ring full the pursuer is idle %v at (%d,%d) holding %+v, want idle at (12,10) still holding victim 2",
 			e.PursuitIdle, e.X, e.Y, e.Pursuit)
 	}
 }

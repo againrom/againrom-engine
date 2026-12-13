@@ -15,6 +15,9 @@ func TestPlayerBookWalkGivesTeleportTheCurrentPowerRange(t *testing.T) {
 		return e
 	}
 	w := spWorld(t, 91, []SpellRule{rule}, stale(1, SelfSlot, 4), stale(2, 2, 12))
+	for i := range w.entities {
+		w.entities[i].Humanoid, w.entities[i].Speed, w.entities[i].RotationSpeed = true, 21, 5
+	}
 	if got := SpellCharacteristicsFor(testFirstGame, Rules{}, w.entities[0], w.spells[0]).Range; got != 1 {
 		t.Fatalf("stored Teleport range %d, want 1", got)
 	}
@@ -23,6 +26,12 @@ func TestPlayerBookWalkGivesTeleportTheCurrentPowerRange(t *testing.T) {
 	}
 	if got := SpellCharacteristicsFor(testFirstGame, Rules{}, w.entities[0], w.spells[0]).Range; got != 3 {
 		t.Fatalf("Teleport range after the walk %d, want 1 + 6/3 = 3", got)
+	}
+	if want := int32(uint8(aloneSpeed(w.entities[0]))); w.entities[0].RotationSpeed != want || want == 5 {
+		t.Fatalf("turn rate after the walk %d, want the derived speed's low byte %d", w.entities[0].RotationSpeed, want)
+	}
+	if w.entities[1].RotationSpeed != 5 {
+		t.Fatalf("another player's turn rate %d, want its stored 5", w.entities[1].RotationSpeed)
 	}
 	if got := w.entities[1].Book.Slots[25].Range; got != 1 {
 		t.Fatalf("another player's Teleport range %d, want its stored 1", got)
