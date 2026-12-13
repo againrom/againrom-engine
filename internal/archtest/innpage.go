@@ -15,9 +15,12 @@ import (
 const (
 	innProfileTable  = "hostInnProfiles"
 	innProfilePicker = "hostInnProfile"
-	innRowProducer   = "innPageRows"
-	innRowCaller     = "innRows"
-	innCaptionWords  = "namedMainWords"
+	// innProfileInit sets the table: its rows hold seat functions that reach
+	// the picker, which a package-level initializer may not.
+	innProfileInit  = "init"
+	innRowProducer  = "innPageRows"
+	innRowCaller    = "innRows"
+	innCaptionWords = "namedMainWords"
 )
 
 // innProfileTypes are the profile types only the profile table builds.
@@ -137,14 +140,14 @@ func innPageForks(body ast.Node, owner string, at func(ast.Node) string) []Viola
 				})
 			}
 		case *ast.Ident:
-			if x.Name == innProfileTable && owner != innProfileTable && owner != innProfilePicker {
+			if x.Name == innProfileTable && owner != innProfileTable && owner != innProfileInit && owner != innProfilePicker {
 				report(x, owner+" reads "+innProfileTable+"; an inn profile is picked by "+innProfilePicker+" only")
 			}
 			if (owner == innRowProducer || owner == "innAct") && innOfferSourceMarkers[x.Name] {
 				report(x, owner+" branches on offer source "+x.Name+"; read the one innOfferRow")
 			}
 		case *ast.CompositeLit:
-			if id, ok := x.Type.(*ast.Ident); ok && innProfileTypes[id.Name] && owner != innProfileTable {
+			if id, ok := x.Type.(*ast.Ident); ok && innProfileTypes[id.Name] && owner != innProfileTable && owner != innProfileInit {
 				report(x, owner+" builds an "+id.Name+" literal; inn profiles are rows of "+innProfileTable)
 			}
 		case *ast.CallExpr:

@@ -6,6 +6,8 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/render/text"
+	"againrom/pkg/screenart"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -21,27 +23,50 @@ type innProfile struct {
 	hire                                     *hireProfile
 	hireTalkKey                              string
 	rows                                     innRowProfile
-	// The page: where its seats come from, the main-text slot of the mark
-	// a hired or GIVEN seat shows and the caption placement it shows in
-	// (nil: the seat grid's), whether the mark and the selected seat's
-	// line draw in the card font, whether the page opens with no seat
-	// selected and shows no room tip, and whether a map visit to the Inn
-	// shows this page rather than its delivery list.
-	seats                                       innSeatSource
-	mark                                        int
-	markAppearance                              *town.SeatAppearance
-	cardFont, noFirstSeat, noRoomTip, visitPage bool
+	// The page: the list of seats and how many are hires, the room page's
+	// seat inputs and selected person, the main-text slot of the mark a
+	// hired or GIVEN seat shows and the caption placement it shows in (nil:
+	// the seat grid's), the font the mark and the selected seat's line
+	// draw in, the seat selected at entry (-1: none), whether the page
+	// shows no room tip, whether a map visit to the Inn shows this page
+	// rather than its delivery list, and whether the page is a quest card
+	// board.
+	seatList                         func(t *townScreen, p innProfile) ([]innSeat, int)
+	pageSeats                        func(v roomPageView, r *town.RoomSpec, page *screenart.Set, list []innSeat, hires int, font *text.Font) ([]roomSeatInput, ui.RoomPerson)
+	mark                             int
+	markAppearance                   *town.SeatAppearance
+	pageFont                         func(in *InstallResources, base *text.Font) *text.Font
+	openSeat                         int
+	noRoomTip, visitPage, questBoard bool
 }
 
-// innSeatSource is where an inn page's seats come from.
-type innSeatSource uint8
+// keepFont is the page font of a page that draws in the page's own font.
+func keepFont(_ *InstallResources, base *text.Font) *text.Font { return base }
 
-const (
-	// innCampaignSeats are the campaign's hires and talkers.
-	innCampaignSeats innSeatSource = iota
-	// innQuestCards are the visited map Inn's quest cards for the visitor.
-	innQuestCards
-)
+// cardPageFont is the page font of a page that draws in the card font.
+func cardPageFont(in *InstallResources, _ *text.Font) *text.Font { return in.missionCardFont() }
+
+// campaignSeatList is the seat list of the campaign's hires and talkers.
+func campaignSeatList(t *townScreen, p innProfile) ([]innSeat, int) {
+	options, hires := t.campaignTown().innInput(p)
+	return innSeats(p, t.sess.Town, options, hires)
+}
+
+// questSeatList is the seat list of the visited map Inn's quest cards for
+// the visitor: no hire seats.
+func questSeatList(t *townScreen, _ innProfile) ([]innSeat, int) { return t.questSeats(), 0 }
+
+// campaignPageSeats are the room page's seat inputs and person of the
+// campaign's seats.
+func campaignPageSeats(v roomPageView, r *town.RoomSpec, page *screenart.Set, list []innSeat, hires int, _ *text.Font) ([]roomSeatInput, ui.RoomPerson) {
+	return v.campaignSeats(r, page, list, hires), v.patron(r, page)
+}
+
+// questPageSeats are the room page's seat inputs and person of the quest
+// cards.
+func questPageSeats(v roomPageView, r *town.RoomSpec, page *screenart.Set, list []innSeat, _ int, font *text.Font) ([]roomSeatInput, ui.RoomPerson) {
+	return v.questCards(r, page, list, font)
+}
 
 // innSessionMode is the inn mode a session map's Inn visit names; no town
 // description names it.
@@ -68,22 +93,28 @@ type innRowProfile struct {
 // and choosable, which is REG-SCN-064's zero arm. The session row is the
 // bank's with the session map Inn's page: its quest cards as seats, the
 // GIVEN mark in the card font, no card selected at entry and no room tip.
-var hostInnProfiles = map[town.InnMode]*innProfile{
-	town.InnChapter: {liveOffers: true,
-		tokenActors: true, disablePoorHire: true, squadHire: true, joinOnOpen: true, queueOffers: true, hire: &tavernHires,
-		rows: innRowProfile{talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
-			quiet: "the tavern is quiet - nobody here has work in this chapter"},
-		mark: secondInnHiredMark},
-	town.InnBank: {uniqueSpeakers: true, identityActors: true, keyedActors: true,
-		sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
-		rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
-		mark: secondInnHiredMark},
-	innSessionMode: {uniqueSpeakers: true, identityActors: true, keyedActors: true,
-		sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
-		rows:  innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
-		seats: innQuestCards, mark: mainSlotQuestGiven,
-		markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}, {Value: "price", Place: int(ui.RoomCaptionBottomLeft)}}},
-		cardFont:       true, noFirstSeat: true, noRoomTip: true, visitPage: true},
+var hostInnProfiles map[town.InnMode]*innProfile
+
+// The rows are set in init: their seat functions reach the profile lookup,
+// which a package-level initializer may not.
+func init() {
+	hostInnProfiles = map[town.InnMode]*innProfile{
+		town.InnChapter: {pageFont: keepFont, seatList: campaignSeatList, pageSeats: campaignPageSeats, liveOffers: true,
+			tokenActors: true, disablePoorHire: true, squadHire: true, joinOnOpen: true, queueOffers: true, hire: &tavernHires,
+			rows: innRowProfile{talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
+				quiet: "the tavern is quiet - nobody here has work in this chapter"},
+			mark: secondInnHiredMark},
+		town.InnBank: {pageFont: keepFont, seatList: campaignSeatList, pageSeats: campaignPageSeats, uniqueSpeakers: true, identityActors: true, keyedActors: true,
+			sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
+			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
+			mark: secondInnHiredMark},
+		innSessionMode: {pageFont: cardPageFont, openSeat: -1, seatList: questSeatList, pageSeats: questPageSeats, uniqueSpeakers: true, identityActors: true, keyedActors: true,
+			sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
+			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
+			mark: mainSlotQuestGiven, questBoard: true,
+			markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}, {Value: "price", Place: int(ui.RoomCaptionBottomLeft)}}},
+			noRoomTip:      true, visitPage: true},
+	}
 }
 
 // innProfile is the profile the shown map visit's inn mode names, else the
@@ -104,15 +135,10 @@ func hostInnProfile(m town.InnMode) innProfile {
 	return *hostInnProfiles[town.InnChapter]
 }
 
-// innPageSeats are the page's seats from its profile's source: the quest
-// cards, or hires and talkers in campaign order.
+// innPageSeats are the page's seats from its profile's seat list.
 func (t *townScreen) innPageSeats() ([]innSeat, int) {
 	p := t.innProfile()
-	if p.seats == innQuestCards {
-		return t.questSeats(), 0
-	}
-	options, hires := t.campaignTown().innInput(p)
-	return innSeats(p, t.sess.Town, options, hires)
+	return p.seatList(t, p)
 }
 
 // questSeats are the cards of the Inn's list for the visitor: the held quest

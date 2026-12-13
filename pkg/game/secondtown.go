@@ -257,8 +257,8 @@ func (t *townScreen) enterSeats() {
 	t.composed.patrons = nil
 	t.composed.seat = -1
 	// A quest card page opens with no card selected (owner observation).
-	if seats, _ := t.innPageSeats(); len(seats) > 0 && !t.innProfile().noFirstSeat {
-		t.composed.seat = 0
+	if seats, _ := t.innPageSeats(); len(seats) > 0 {
+		t.composed.seat = t.innProfile().openSeat
 	}
 	t.composed.seatFrames, t.composed.seatHeldOn = nil, false
 	t.composed.seatTicks, t.composed.seatPhase = 0, 0
@@ -469,11 +469,8 @@ func (v roomPageView) page(r *town.RoomSpec, page *screenart.Set, words ui.Words
 	p := v.t.innProfile()
 	list, hires, targets := v.controls(r)
 	r = v.t.pageRoom(r)
-	content := roomPageContents{font: font, style: v.t.in.roomButtonStyle(v.d), appearance: p.markAppearance}
+	content := roomPageContents{font: p.pageFont(v.t.in, font), style: v.t.in.roomButtonStyle(v.d), appearance: p.markAppearance}
 	content.targets = targets
-	if p.cardFont {
-		content.font = v.t.in.missionCardFont()
-	}
 	hireSeat, hired := v.hireSeat()
 	for _, b := range r.Buttons {
 		rb := ui.RoomButton{Rect: b.Rect.Rectangle(), Off: page.Picture(b.Off), Caption: v.t.in.roomButtonCaption(v.t.questListButton(b), hireSeat, hired)}
@@ -486,11 +483,7 @@ func (v roomPageView) page(r *town.RoomSpec, page *screenart.Set, words ui.Words
 		return buildRoomPage(r, page.Picture, 0, 0, content)
 	}
 	content.hired = mainWord(&words, p.mark, false)
-	if p.seats == innQuestCards {
-		content.seats, content.person = v.questCards(r, page, list, content.font)
-	} else {
-		content.seats, content.person = v.campaignSeats(r, page, list, hires), v.patron(r, page)
-	}
+	content.seats, content.person = p.pageSeats(v, r, page, list, hires, content.font)
 	return buildRoomPage(r, page.Picture, len(list), hires, content)
 }
 

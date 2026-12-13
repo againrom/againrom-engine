@@ -29,7 +29,7 @@ const (
 // questPage reports whether the shown inn page is a map Inn's whose profile
 // seats the Inn's quest cards for the visitor.
 func (t *townScreen) questPage() bool {
-	return t != nil && t.visit != nil && t.innProfile().seats == innQuestCards
+	return t != nil && t.visit != nil && t.innProfile().questBoard
 }
 
 // pageRoom is room r as the page shows it now: only the buttons whose
