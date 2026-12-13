@@ -896,7 +896,6 @@ type missionNotices struct {
 	buildings     buildingRule
 	returnCell    mapload.Cell
 	hasReturnCell bool
-	returnOffered bool
 	returning     []sim.EntityID
 	// fellWritten is set once the hero's fall has run the fall rule, and
 	// cleared when he stands again.

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"strings"
 	"time"
 
 	"againrom/pkg/mapload"
@@ -62,24 +63,29 @@ func (mw *mapWorld) settleHeroReturn() {
 	}
 	m.returning = nil
 	mw.settleHeroFall()
-	if _, waiting := mw.waitingHero(); !waiting {
-		m.returnOffered = false
+	if _, waiting := mw.waitingHero(); !waiting || mw.view == nil {
 		return
 	}
-	if m.returnOffered || mw.view == nil {
-		return
-	}
-	m.returnOffered = true
-	if line := mw.view.Words().Engine.Text("session.return"); line != "" {
-		mw.view.PostEngineMessage(line, ui.MessageWhite, returnLineLife)
-	}
+	mw.offerReturn()
 }
 
-// settleHeroFall is the fall of the session's hero. The original treats health
-// of zero or below as death, while the world keeps a unit at exactly zero
-// downed, and a body above -10 loses one health per 64 ticks. A fallen session
-// hero above -10 is taken to -10 at once so the return is offered without the
-// wait; the fall rule runs once before his body is torn down.
+// offerReturn posts the return line again whenever it is not standing.
+func (mw *mapWorld) offerReturn() {
+	line := mw.view.Words().Engine.Text("session.return")
+	if line == "" {
+		return
+	}
+	for _, l := range mw.view.MessageLines() {
+		if l.Text != "" && strings.HasPrefix(line, l.Text) {
+			return
+		}
+	}
+	mw.view.PostEngineMessage(line, ui.MessageWhite, returnLineLife)
+}
+
+// settleHeroFall is the fall of the session's hero: health of zero or below
+// is death, and a body above -10 is taken to -10 at once so the return is
+// offered without the wait. The fall rule runs once before the body is torn down.
 func (mw *mapWorld) settleHeroFall() {
 	m := mw.mission
 	if m == nil || mw.world == nil || len(m.state.Start.IDs) == 0 {

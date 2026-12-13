@@ -276,3 +276,32 @@ func TestSessionHeroLeftAtLowHealthIsOfferedTheReturnAtOnce(t *testing.T) {
 		})
 	}
 }
+
+func TestSessionHeroThatFallsAgainIsOfferedTheReturnAgain(t *testing.T) {
+	for _, c := range sessionEndCases() {
+		t.Run(c.name, func(t *testing.T) {
+			f, app, _, id, _ := returnSession(t, c)
+			mw := f.live
+			line := f.Words.Engine.Text("session.return")
+			offered := func() bool {
+				return slices.ContainsFunc(mw.view.MessageLines(), func(l ui.MessageLine) bool { return l.Text == line })
+			}
+			for round := 1; round <= 3; round++ {
+				returnFall(t, f, id)
+				if !offered() {
+					t.Fatalf("fall %d: the message line holds no %q", round, line)
+				}
+				mw.view.ClearMessages()
+				mw.tick()
+				if !offered() {
+					t.Fatalf("fall %d: a waiting hero was left without the offer once the line was gone", round)
+				}
+				sessionKey(t, app, "space")
+				mw.tick()
+				if e := returnHeroEntity(t, f, id); !e.Alive() {
+					t.Fatalf("fall %d: Space did not return the hero", round)
+				}
+			}
+		})
+	}
+}
