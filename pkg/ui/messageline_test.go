@@ -430,17 +430,23 @@ func TestQuestPanelUsesTipFrame(t *testing.T) {
 		t.Fatalf("QUESTS drew %d widgets, want one frame and no controls", len(calls))
 	}
 	frame := calls[0].state.(frameSpec)
-	want := image.Rect(0, 0, 360, 104)
-	if frame.Kind != frameTip || frame.Art != art.Frame || frame.Rect != want || pic.Bounds() != want {
+	want := image.Rect(0, 13, 360, 117)
+	if frame.Kind != frameTip || frame.Art != art.Frame || frame.Rect != want || pic.Bounds() != image.Rect(0, 0, 360, 117) {
 		t.Fatalf("QUESTS frame kind %d at %v, picture %v, want the mission tip frame at %v", frame.Kind, frame.Rect, pic.Bounds(), want)
 	}
-	if pic.RGBAAt(0, 0) != art.Frame.Pieces[1].RGBAAt(0, 0) {
+	if pic.RGBAAt(0, 13) != art.Frame.Pieces[1].RGBAAt(0, 0) {
 		t.Fatal("QUESTS did not paint the tip corner")
 	}
-	for _, p := range []image.Point{{171, 16}, {16, 33}, {16, 50}} {
+	for _, p := range []image.Point{{171, 29}, {16, 46}, {16, 63}} {
 		if pic.RGBAAt(p.X, p.Y) != messageInkColor(MessageGrey) {
 			t.Errorf("missing title or wrapped quest text at %v", p)
 		}
+	}
+	v.PostMessage("Sword", MessageWhite, 3*time.Second)
+	calls = recordWidgets(t, func() { pic, _, _, _ = v.MessageLog() })
+	_, _, draws, _ := v.MessageLog()
+	if frame := calls[0].state.(frameSpec); frame.Rect != want || len(draws) != 1 || draws[0].Pen.Y != messageOriginY {
+		t.Fatalf("QUESTS frame at %v with a message line at %v, want the frame where it was and the line where it always is", frame.Rect, draws)
 	}
 }
 

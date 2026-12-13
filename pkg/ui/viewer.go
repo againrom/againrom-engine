@@ -1159,8 +1159,10 @@ type Viewer struct {
 	questFeed func()
 	// engineText turns engine text (UTF-8) into install bytes; the flow that
 	// opens the map sets it to its menuText.
-	engineText   func(string) string
-	messagePic   *image.RGBA
+	engineText func(string) string
+	messagePic *image.RGBA
+	// messageTop is the row of messagePic the message lines start at: below the QUESTS panel when one stands.
+	messageTop   int
 	messageBuilt int
 	messageFresh bool
 	messageImg   *ebiten.Image
@@ -3486,6 +3488,13 @@ type hudLayer struct {
 
 // drawHUDLayer uploads a composed layer, draws it at at and logs it.
 func (v *Viewer) drawHUDLayer(screen *ebiten.Image, l hudLayer, pic *image.RGBA, at image.Point) {
+	v.drawHUDLayerSeen(screen, l, pic, pic, at)
+}
+
+// drawHUDLayerSeen draws pic as drawHUDLayer does and logs seen as what the
+// frame shows there: the picture with its glyphs, when pic is the same
+// picture without the glyphs the overlay repaints.
+func (v *Viewer) drawHUDLayerSeen(screen *ebiten.Image, l hudLayer, pic, seen *image.RGBA, at image.Point) {
 	if l.fresh == nil || *l.fresh {
 		uploadLayerImage(l.img, pic)
 		if l.fresh != nil {
@@ -3500,7 +3509,7 @@ func (v *Viewer) drawHUDLayer(screen *ebiten.Image, l hudLayer, pic *image.RGBA,
 	} else {
 		screen.DrawImage(*l.img, &op)
 	}
-	v.canvasLog.over(pic, at)
+	v.canvasLog.over(seen, at)
 }
 
 var blitColumnLayer = func(screen, img *ebiten.Image, op *ebiten.DrawImageOptions, layer string) {
@@ -3817,8 +3826,7 @@ func (v *Viewer) layerMessage(screen *ebiten.Image, f *windowPass) {
 	pic, at, ok := v.messagePresent()
 	endTextCapture(messageCapture, at)
 	if ok {
-		blit := v.messageBlitOf(pic)
-		v.drawHUDLayer(screen, hudLayer{&v.messageImg, &v.messageFresh, ""}, blit, at)
+		v.drawHUDLayerSeen(screen, hudLayer{&v.messageImg, &v.messageFresh, ""}, v.messageBlitOf(pic), pic, at)
 	}
 }
 

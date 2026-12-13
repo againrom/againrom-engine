@@ -5,7 +5,11 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/hajimehoshi/ebiten/v2"
+
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/render/text"
+	"againrom/pkg/render/textsmooth"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -110,4 +114,70 @@ func sessionInnShare(frame *image.RGBA, pic image.Image, r image.Rectangle, at i
 		}
 	}
 	return float64(same) / float64(all)
+}
+
+// TestReleaseSessionInnTakenQuestShowsItsTextOnTheMap takes a quest at a
+// session Inn and reads the map's QUESTS panel with text smoothing on: every
+// session kind has a card line, and no glyph of the panel is hidden.
+func TestReleaseSessionInnTakenQuestShowsItsTextOnTheMap(t *testing.T) {
+	c := visitCasesOf(67)[1]
+	c.front = func(t *testing.T) *FrontEnd { return secondGameFront(t) }
+	c.mapB = func(t *testing.T) []byte {
+		return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
+			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7}}})
+	}
+	v := visitEnter(t, c)
+	s := v.f.townUI
+	w, owner := v.f.live.world, s.visit.owner
+	var unit sim.Entity
+	for _, e := range w.Entities() {
+		if e.Alive() {
+			unit = e
+			break
+		}
+	}
+	for kind := uint8(1); kind <= 13; kind++ {
+		if _, known := sim.InnCardOf(kind); !known || kind == 3 {
+			continue
+		}
+		o := sim.InnOption{Kind: kind, Subject: uint32(unit.ID), Count: 3, Class: unit.Class, Col: 5, Row: 5}
+		if s.questCardText(w, o) == "" {
+			t.Errorf("kind %d: the taken quest's panel line is empty", kind)
+		}
+	}
+	policy := w.CurrentPolicy()
+	policy.ROM2.InnQuests = []sim.InnQuest{{Kind: 2, State: 3, Owner: owner, Giver: 7, Subject: 9, Count: 2}}
+	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	seats, _ := s.innPageSeats()
+	s.questAction(&seats[0], innGet)
+	s.Back()
+	v.app.SetTextSmoothing(true)
+	v.app.Layout(1920, 1080)
+	for range 3 {
+		if err := v.app.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	text.StartAudit()
+	v.app.Draw(ebiten.NewImage(1920, 1080))
+	text.StopAudit()
+	v.app.TextSettle()
+	title, lines := v.f.live.view.Quests()
+	if title == "" || len(lines) != 1 || lines[0] == "" {
+		t.Fatalf("map QUESTS panel %q %q, want a title and the taken quest's line", title, lines)
+	}
+	kept := 0
+	for _, ft := range v.app.TextFates() {
+		switch ft.Fate {
+		case textsmooth.Hidden:
+			t.Fatalf("a glyph at (%d,%d) is hidden: the QUESTS panel draws without its text", ft.Call.X, ft.Call.Y)
+		case textsmooth.Kept:
+			kept++
+		}
+	}
+	if kept == 0 {
+		t.Fatal("the frame kept no glyph")
+	}
 }

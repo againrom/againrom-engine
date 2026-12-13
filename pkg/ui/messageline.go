@@ -298,11 +298,12 @@ type questPanel struct {
 }
 
 // The QUESTS panel in frame pixels: its width, the text's inset from the
-// frame's edge and the gap between the message line and the panel.
+// frame's edge and the row the frame starts at in the view, measured on the
+// original's multiplayer map.
 const (
 	questPanelW     = 352
 	questPanelInset = 16
-	questPanelGap   = 4
+	questPanelTop   = 21
 )
 
 // SetQuests sets the QUESTS panel to title over lines, one per open quest;
@@ -346,26 +347,27 @@ func DrawQuestText(dst *image.RGBA, f *text.Font, s string, at image.Point, widt
 	drawDialogLines(dst, f, lines)
 }
 
-// under is msg, the message line's picture, with the panel drawn below its
-// lines; the panel stands at the top when no line stands.
+// under is msg, the message line's picture, with the panel drawn over it at
+// its fixed place: the original shows it over the lines below the first, not
+// below the lines.
 func (q questPanel) under(msg *image.RGBA, f *text.Font, art *TipPanelArt) *image.RGBA {
 	if f == nil || f.Height() <= 0 || len(q.lines) == 0 {
 		return msg
 	}
 	shadow := frameRows[frameTip].shadow
-	top, width := 0, questPanelW+shadow
-	if msg != nil {
-		top, width = msg.Bounds().Dy()+questPanelGap, max(width, msg.Bounds().Dx())
-	}
 	ink := messageInkColor(MessageGrey)
 	pitch := f.Height() + messageLinePad
+	top := questPanelTop - messageOriginY
 	title := dialogLine{Runs: []inkRun{{Text: q.title}}, At: image.Pt((questPanelW-f.Advance(q.title))/2, top+questPanelInset),
 		Ink: ink, Shadow: messageShadow}
 	lines, y := questLines(f, q.lines, image.Pt(questPanelInset, title.At.Y+pitch), questPanelW-2*questPanelInset, pitch, ink)
 	lines = append([]dialogLine{title}, lines...)
-	h := tipFrameHeight(y - top - messageLinePad + questPanelInset + shadow)
-	box := image.Rect(0, top, questPanelW+shadow, top+h)
-	out := image.NewRGBA(image.Rect(0, 0, width, box.Max.Y))
+	box := image.Rect(0, top, questPanelW+shadow, top+tipFrameHeight(y-top-messageLinePad+questPanelInset+shadow))
+	width, bottom := box.Dx(), box.Max.Y
+	if msg != nil {
+		width, bottom = max(width, msg.Bounds().Dx()), max(bottom, msg.Bounds().Dy())
+	}
+	out := image.NewRGBA(image.Rect(0, 0, width, bottom))
 	if msg != nil {
 		draw.Draw(out, msg.Bounds(), msg, image.Point{}, draw.Src)
 	}

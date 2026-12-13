@@ -24,6 +24,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor stays fast with the Units, Groups, Sacks and other list windows open on a big map: the side tree no longer rebuilds every record row each frame.
 - [ROM2] In multiplayer a fallen hero waiting for the return keeps the "press Space" prompt on screen, however long it waits or however many times it falls.
 - [BASE] The F5 best-gear switch no longer dresses a mage (or a fighter) in invisible items that only add Strength: every piece it gives is a real item with its picture.
+- [ROM2] In multiplayer a quest taken at the Inn shows its text on the map again, and the quest panel stands at a fixed place over the message lines, as in the original, instead of moving down with them.
 
 ## 0.171.0
 
