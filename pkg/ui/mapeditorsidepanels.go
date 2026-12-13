@@ -975,7 +975,10 @@ type editorTree struct {
 	// itself; the next Select of any record clears it.
 	entry bool
 	// last is the branch of the last member row chosen.
-	last string
+	last     string
+	built    map[string][]treeMember
+	builtDoc *InspectionDocument
+	builtLen int
 }
 
 // treeRow is what a tree row stands for: a branch, a member (a record, a
@@ -1010,10 +1013,17 @@ func (e *MapEditor) treeMembers(c editorCategory) []treeMember {
 	var out []treeMember
 	switch c.members {
 	case membersRecords:
+		if e.tree.builtDoc != e.doc || e.tree.builtLen != len(e.doc.Records) {
+			e.tree.built, e.tree.builtDoc, e.tree.builtLen = map[string][]treeMember{}, e.doc, len(e.doc.Records)
+		}
+		if m, ok := e.tree.built[c.key]; ok {
+			return m
+		}
 		for _, id := range e.recordsOf(c.filter) {
 			r := e.doc.Records[id]
 			out = append(out, treeMember{text: e.recordSummary(id), key: e.treeKey(fmt.Sprintf("%s #%d", r.Kind, r.Index), r.Label), row: treeRow{of: c.key, member: true, record: id}})
 		}
+		e.tree.built[c.key] = out
 	case membersScripts:
 		headings := []string{e.word("editor.scripts.triggers"), e.word("editor.scripts.variables"), e.word("editor.scripts.conditions"), e.word("editor.scripts.actions")}
 		for section, ids := range e.scriptSections() {
