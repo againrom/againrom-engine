@@ -267,16 +267,17 @@ func (t *townScreen) takeMarkedQuest() {
 // questTarget is the unit class an offer names and the cell its unit stands
 // on; a hunt names a class and no cell.
 func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, at image.Point, placed bool) {
-	switch o.Kind {
-	case 2:
+	card, _ := sim.InnCardOf(o.Kind)
+	switch card.Target {
+	case sim.InnTargetClass:
 		return o.Class, image.Point{}, false
-	case 1, 4, 11:
+	case sim.InnTargetUnit, sim.InnTargetUnitClass:
 		e, ok := w.Entity(sim.EntityID(o.Subject))
 		if !ok {
 			return -1, image.Point{}, false
 		}
-		return e.Class, image.Pt(int(e.X), int(e.Y)), o.Kind != 4
-	case 3:
+		return e.Class, image.Pt(int(e.X), int(e.Y)), card.Target == sim.InnTargetUnit
+	case sim.InnTargetGroup:
 		var sum image.Point
 		n := 0
 		for _, e := range w.Entities() {
@@ -288,7 +289,7 @@ func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, at
 			return -1, image.Point{}, false
 		}
 		return -1, sum.Div(n), true
-	case 13:
+	case sim.InnTargetStructure:
 		for _, s := range w.Structures() {
 			if s.Owner == o.Subject {
 				return -1, image.Pt(int(s.Col), int(s.Row)), true
@@ -329,36 +330,40 @@ func (t *townScreen) questLandmark(w *sim.World, at image.Point) string {
 // questCardText is an offer's card line, main text row 284+kind formatted
 // as the owner's pictures show it: a unit's name carries its count.
 func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
-	format := mainWord(&t.in.Words, mainSlotQuestCard+int(o.Kind)-1, false)
+	card, known := sim.InnCardOf(o.Kind)
+	if !known {
+		return ""
+	}
+	format := mainWord(&t.in.Words, mainSlotQuestCard+card.Slot, false)
 	if format == "" {
 		return ""
 	}
 	class, at, placed := t.questTarget(w, o)
 	name, _ := ui.DisplayName(ui.InspectionUnit, "", int(class), &t.in.Words)
 	name = fmt.Sprintf("%s(%d)", name, max(o.Count, 1))
-	switch o.Kind {
-	case 1:
+	switch card.Text {
+	case sim.InnCardUnitPlace:
 		if !placed {
 			return ""
 		}
 		return fmt.Sprintf(format, name, t.questRegion(w, at), t.questLandmark(w, at))
-	case 2:
+	case sim.InnCardHunt:
 		return fmt.Sprintf(format, o.Count, name)
-	case 3:
+	case sim.InnCardGroupPlace:
 		if !placed {
 			return ""
 		}
 		return fmt.Sprintf(format, t.questRegion(w, at), t.questLandmark(w, at))
-	case 4, 5:
+	case sim.InnCardDestRegion:
 		return fmt.Sprintf(format, t.questRegion(w, image.Pt(int(o.Col), int(o.Row))))
-	case 6:
+	case sim.InnCardTimed:
 		seconds := o.Seconds()
 		return fmt.Sprintf(format, seconds/60, seconds%60, t.questRegion(w, image.Pt(int(o.Col), int(o.Row))))
-	case 8, 9, 10:
+	case sim.InnCardCount:
 		return fmt.Sprintf(format, o.Count)
-	case 11:
+	case sim.InnCardName:
 		return fmt.Sprintf(format, name)
-	case 13:
+	case sim.InnCardRegion:
 		return fmt.Sprintf(format, t.questRegion(w, at))
 	}
 	return format
@@ -439,8 +444,8 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 	var seats []roomSeatInput
 	for i, s := range list {
 		in := roomSeatInput{hired: s.quest.Kind != 0 && (i == t.visit.given || held && !t.visit.giveUp)}
-		if k := int(s.quest.Kind) - 1; k >= 0 && k < len(icons) && icons[k] != nil {
-			in.frames = []image.Image{icons[k]}
+		if card, ok := sim.InnCardOf(s.quest.Kind); ok && card.Slot < len(icons) && icons[card.Slot] != nil {
+			in.frames = []image.Image{icons[card.Slot]}
 		}
 		t.rewardCell(list, i, &in)
 		seats = append(seats, in)

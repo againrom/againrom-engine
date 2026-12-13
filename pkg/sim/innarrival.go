@@ -28,17 +28,17 @@ func (w *World) checkInnPosts() {
 				continue
 			}
 			near := func(i int) bool { e := w.entities[i]; return e.Alive() && !e.OffMap && site.within(e) }
-			switch q.Kind {
-			case innIntercept:
+			row, _ := innKindOf(q.Kind)
+			switch row.post {
+			case postUnit:
 				if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 && near(i) {
 					q.State = innFailed
 				}
-			case innRaid:
+			case postGroup:
 				if slices.ContainsFunc(w.innMembers(q.Party, q.Subject), near) {
 					q.State = innFailed
 				}
-			case innZombies, innSkeletons, innGhosts:
-				row := innSummons[slices.IndexFunc(innSummons[:], func(r innSummonsRow) bool { return r.kind == q.Kind })]
+			case postCount:
 				var counted []int
 				var h uint16
 				for i, e := range w.entities {
@@ -116,7 +116,8 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 			if q.State != innActive || q.Target == 0 || q.Target != site.Key || q.Target == q.Giver {
 				continue
 			}
-			event := innArrival{target: site.Key, subject: q.Subject, parcel: q.Kind == innParcel}
+			row, _ := innKindOf(q.Kind)
+			event := innArrival{target: site.Key, subject: q.Subject, parcel: row.arrive == arriveParcel}
 			if event.parcel {
 				event.carrier = w.takeInnParcels(site, uint16(q.Subject)|0x0e00)
 				if event.carrier == 0 {
@@ -140,20 +141,21 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 }
 
 func (q *InnQuest) arrive(event innArrival, now uint32) {
-	if q.State != innActive || q.Target != event.target || q.Target == q.Giver || q.Subject != event.subject || (q.Kind == innParcel) != event.parcel {
+	row, _ := innKindOf(q.Kind)
+	if q.State != innActive || q.Target != event.target || q.Target == q.Giver || q.Subject != event.subject || (row.arrive == arriveParcel) != event.parcel {
 		return
 	}
-	switch q.Kind {
-	case innEscort:
+	switch row.arrive {
+	case arriveUnit:
 		if !event.unitAlive {
 			return
 		}
-	case innParcel:
+	case arriveParcel:
 		if event.carrier != q.Owner {
 			q.State = innFailed
 			return
 		}
-	case innMessage:
+	case arriveTimed:
 		if now >= q.Start+(q.Duration*1000>>4) {
 			q.State = innFailed
 			return
@@ -218,21 +220,22 @@ func (w *World) innKillDeath(e Entity) {
 		killer = w.entities[k].Owner
 	}
 	group := effectiveGroup(&e)
-	lastOfGroup := (slices.Contains(w.innMap.GroupTargets, group) || slices.Contains(w.innMap.Raiders, group)) && len(w.innMembers(e.Owner, group)) == 0
+	lastOfGroup := w.groupFlagged(group) && len(w.innMembers(e.Owner, group)) == 0
 	lastOfOwner := !slices.ContainsFunc(w.entities, func(o Entity) bool { return o.Owner == e.Owner && o.Alive() })
 	unitEvent := e.RetainedU148() == 0
 	keep := w.rom2.InnQuests[:0]
 	for _, q := range w.rom2.InnQuests {
 		hit := false
+		row, _ := innKindOf(q.Kind)
 		if q.State == innActive {
-			switch q.Kind {
-			case innKill, innIntercept:
+			switch row.hit {
+			case hitUnit:
 				hit = unitEvent && q.Subject == uint32(e.ID)
-			case innHunt:
+			case hitKey:
 				hit = unitEvent && q.Subject == w.innKey(e) && q.Owner == killer
-			case innGroupKill, innRaid:
+			case hitGroup:
 				hit = lastOfGroup && q.Subject == group && q.Party == e.Owner
-			case innRival:
+			case hitOwner:
 				hit = lastOfOwner && q.Subject == e.Owner
 			}
 		}
@@ -243,7 +246,7 @@ func (w *World) innKillDeath(e Entity) {
 			if q.Progress >= q.Count {
 				q.State = innFinished
 			}
-		case q.Kind == innIntercept || q.Kind == innRaid:
+		case row.withdraw:
 			continue
 		}
 		keep = append(keep, q)
@@ -256,7 +259,7 @@ func (w *World) innEscortDeath(e Entity) {
 		return
 	}
 	for i, q := range w.rom2.InnQuests {
-		if q.State == innActive && q.Kind == innEscort && q.Subject == uint32(e.ID) {
+		if row, _ := innKindOf(q.Kind); q.State == innActive && row.deathFails && q.Subject == uint32(e.ID) {
 			w.rom2.InnQuests[i].State = innFailed
 		}
 	}
