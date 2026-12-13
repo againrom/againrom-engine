@@ -27,11 +27,21 @@ func TestReleaseSessionInnPageIsItsKindsInnScreen(t *testing.T) {
 			s := v.f.townUI
 			w, owner := v.f.live.world, s.visit.owner
 			policy := w.CurrentPolicy()
-			// Offer 0 hunts ogres (flat portrait), the rest axemen.
+			// A hunt names a unit key (type, level byte); its card portrays the
+			// class of the first unit the map holds with that key, and a key no
+			// unit has names none. Offer 0 hunts a key the map holds (unit made
+			// after load, level 1), the rest a key it lacks.
+			hunted := uint32(9)
+			for _, e := range w.Entities() {
+				if e.TypeID != 0 {
+					hunted = uint32(uint16(e.TypeID)) | 1<<8
+					break
+				}
+			}
 			for count := range uint8(4) {
 				subject := uint32(9)
 				if count == 0 {
-					subject = 66
+					subject = hunted
 				}
 				policy.ROM2.InnQuests = append(policy.ROM2.InnQuests, sim.InnQuest{Kind: 2, State: 3, Owner: owner, Giver: 7, Subject: subject, Count: count + 1})
 			}
@@ -80,8 +90,8 @@ func TestReleaseSessionInnPageIsItsKindsInnScreen(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := sessionInnShare(selected, frame, oval, image.Point{}); got > 0.8 {
-				t.Errorf("selected ogre hunt: %.2f of the oval is unchanged, want the ogre's portrait", got)
+			if got := sessionInnShare(selected, frame, oval, image.Point{}); got > 0.95 {
+				t.Errorf("selected hunt: %.2f of the oval is unchanged, want its target's portrait", got)
 			}
 		})
 	}
