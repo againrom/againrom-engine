@@ -108,11 +108,11 @@ type armourPiece struct {
 }
 
 // armourPieces walks the armour catalogue and yields every piece the table
-// builds and the wearer may wear: mage-ness decides which.
+// has and the wearer may wear: mage-ness decides which.
 func armourPieces(t *Table, mage bool) iter.Seq[armourPiece] {
 	return func(yield func(armourPiece) bool) {
 		for row := range data.CatalogueRows(t.Armors, data.ArmorShopClass) {
-			for shape, material := range data.BuiltPairs(t.Shapes, t.Materials) {
+			for shape, material := range row.Pairs() {
 				code := row.Code(shape, material)
 				a, err := data.ArmorFromCode(code, t.Shapes, t.Materials, t.Armors)
 				if err != nil {
@@ -196,7 +196,7 @@ func BestBladeName(t *Table, material int) (string, error) {
 	var code data.ItemCode
 	score := int32(-1)
 	for row := range data.CatalogueRows(t.Weapons, data.WeaponShopClass) {
-		for shape, m := range data.BuiltPairs(t.Shapes, t.Materials) {
+		for shape, m := range row.Pairs() {
 			if m != material {
 				continue
 			}

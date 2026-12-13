@@ -47,7 +47,7 @@ func TestReleaseBestGearFighter(t *testing.T) {
 	}
 	pieces := 0
 	for slot := 1; slot < len(worn); slot++ {
-		if worn[slot].Empty() {
+		if worn[slot].Empty() || len(worn[slot].Effects) == 0 {
 			continue
 		}
 		a, err := data.ArmorFromCode(data.ItemCode(worn[slot].Code), f.Table.Shapes, f.Table.Materials, f.Table.Armors)
@@ -96,15 +96,12 @@ func TestReleaseBestGearMage(t *testing.T) {
 		t.Fatal("no Stone Curse staff at 100 in the pack")
 	}
 	best := map[int32]int32{}
-	for row := 1; row < tb.Armors.Len(); row++ {
-		p := tb.Armors.EntryParams(row)
-		for shape := range tb.Shapes.Len() {
-			for mat := range tb.Materials.Len() {
-				code := data.ComposeItemCode(mat, int(p[4]), shape, row)
-				a, err := data.ArmorFromCode(code, tb.Shapes, tb.Materials, tb.Armors)
-				if ok, _ := data.AllowsItem(code, true, tb.Weapons, tb.Shields, tb.Armors); err == nil && ok {
-					best[a.Slot] = max(best[a.Slot], a.Defence+a.Absorption)
-				}
+	for row := range data.CatalogueRows(tb.Armors, data.ArmorShopClass) {
+		for shape, mat := range row.Pairs() {
+			code := row.Code(shape, mat)
+			a, err := data.ArmorFromCode(code, tb.Shapes, tb.Materials, tb.Armors)
+			if ok, _ := data.AllowsItem(code, true, tb.Weapons, tb.Shields, tb.Armors); err == nil && ok {
+				best[a.Slot] = max(best[a.Slot], a.Defence+a.Absorption)
 			}
 		}
 	}
@@ -139,11 +136,11 @@ func TestReleaseBestGearPicksAreTheShippedOnes(t *testing.T) {
 		pack  []string
 	}{
 		{false, map[int]string{0: "Very Rare Crystal Two Handed Sword" + fx, 2: "Very Rare Crystal Ring" + fx,
-			3: "Very Rare Crystal Amulet" + fx, 4: "Very Rare Crystal Scale Mail" + fx, 5: "Very Rare Crystal Plate Cuirass" + fx,
-			6: "Very Rare Crystal Plate Bracers" + fx, 7: "Very Rare Crystal Scale Gauntlets" + fx, 8: "Very Rare Crystal Plate Boots" + fx}, nil},
+			3: "Very Rare Crystal Amulet" + fx, 4: "Very Rare Crystal Plate Cuirass" + fx, 5: "Very Rare Crystal Plate Bracers" + fx,
+			6: "Very Rare Crystal Scale Gauntlets" + fx, 7: "Very Rare Crystal Plate Boots" + fx}, nil},
 		{true, map[int]string{0: "Wood Staff {castSpell=Prismatic_Spray:100}", 2: "Very Rare Crystal Ring" + fx,
-			3: "Very Rare Meteoric Amulet" + fx, 4: "Very Rare Crystal Hat" + fx, 5: "Very Rare Crystal Dress" + fx,
-			6: "Very Rare Crystal Cape" + fx, 7: "Very Rare Crystal Gloves" + fx, 8: "Very Rare Crystal Shoes" + fx},
+			3: "Very Rare Meteoric Amulet" + fx, 4: "Very Rare None Hat" + fx, 5: "Very Rare None Dress" + fx,
+			6: "Very Rare None Cape" + fx, 7: "Very Rare None Gloves" + fx, 8: "Very Rare None Shoes" + fx},
 			[]string{"Wood Staff {castSpell=Stone_Curse:100}"}},
 	}
 	for _, c := range cases {
@@ -187,4 +184,32 @@ func TestReleaseBestGearThroughTheGuestParty(t *testing.T) {
 			t.Fatalf("member %d (mage %v) has Strength +3 on the ring: %v, want %v", i, m.Mage, got, want)
 		}
 	}
+}
+
+func TestReleaseBestGearCellsAreRealItems(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	f := releaseFront(t)
+	for _, mage := range []bool{false, true} {
+		cells, pack, err := bestGearCells(f.Table, mage)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for pos, cell := range append(pack, mapCells(cells)...) {
+			item, ok := mapload.CheatItem(cell, f.Table)
+			if !ok || item.Empty() {
+				t.Fatalf("mage=%v: %q (%d) is no item", mage, cell, pos)
+			}
+			if icon, err := loadItemIcon(f.Archives.Containers, graphicsPrefix+data.ItemIconPath(data.ItemCode(item.Code))); icon == nil {
+				t.Fatalf("mage=%v: %q has no picture: %v", mage, cell, err)
+			}
+		}
+	}
+}
+
+func mapCells(cells map[int]string) []string {
+	var out []string
+	for _, c := range cells {
+		out = append(out, c)
+	}
+	return out
 }

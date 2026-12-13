@@ -23,6 +23,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor no longer refuses to edit a map of the game install or of a packed mod: every field, command and speaker works, and Save puts the map into a mod of its own in the mods folder, naming it in the status line.
 - [BASE] The map editor stays fast with the Units, Groups, Sacks and other list windows open on a big map: the side tree no longer rebuilds every record row each frame.
 - [ROM2] In multiplayer a fallen hero waiting for the return keeps the "press Space" prompt on screen, however long it waits or however many times it falls.
+- [BASE] The F5 best-gear switch no longer dresses a mage (or a fighter) in invisible items that only add Strength: every piece it gives is a real item with its picture.
 
 ## 0.171.0
 
