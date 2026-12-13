@@ -29,7 +29,7 @@ func Inclusive(src Source, lo, hi int) (int, bool) {
 // The effect tag that casts a spell, and the tries a cast or a weighted pick
 // takes before it fails; a cast found on the last try fails too.
 const (
-	castSpell = 41
+	castSpell = CastKind
 	tries     = 100
 )
 
@@ -66,17 +66,16 @@ type Base struct {
 }
 
 // castPoints is the points a cast g adds to an item that sums it with the
-// ordinary effects: its power word times the cast row's cost (SHOP-158).
+// ordinary effects: its power word times the cast row's cost (SHOP-158). A
+// drawn cast's power is 1..100, so its word reads the same unsigned.
 func (e Enchant) castPoints(g EffectDraw) EffectDraw {
-	cost := int32(0)
-	if e.Effects != nil && castSpell < e.Effects.Len() {
-		if p := e.Effects.EntryParams(castSpell); len(p) > 0 {
-			cost = p[0]
-		}
-	}
-	g.Points, g.Cast = OperandPower(g.Effect.Operand)*cost, 0
+	row, _ := e.row(castSpell)
+	g.Points, g.Cast = int32(row.Points(g.Effect.Operand)), 0
 	return g
 }
+
+// row is kind's effect row under the shop's rules.
+func (e Enchant) row(kind uint8) (EffectRow, bool) { return EffectRowOf(e.Effects, ShopTagRules, kind) }
 
 // EffectDraw is one effect an enchant made: the effect, the points an
 // ordinary effect costs and the price a cast adds.
@@ -233,16 +232,13 @@ func (e Enchant) pick(fighter bool, slot int, src Source) (uint8, bool) {
 
 // Ordinary is an effect of kind within budget and capacity: a value of
 // 1..min(capacity/cost, budget's payload, maximum), raised to the minimum; a
-// damage kind 44..48 draws a base and a spread instead.
+// ranged row draws a base and a spread instead.
 func (e Enchant) Ordinary(kind uint8, budget int64, capacity int32, src Source) (EffectDraw, bool) {
-	if e.Effects == nil || int(kind) >= e.Effects.Len() || budget <= 0 || capacity <= 0 {
+	row, ok := e.row(kind)
+	if !ok || row.Cost <= 0 || budget <= 0 || capacity <= 0 {
 		return EffectDraw{}, false
 	}
-	p := e.Effects.EntryParams(int(kind))
-	if len(p) < 3 || p[0] <= 0 {
-		return EffectDraw{}, false
-	}
-	cost, minimum, maximum := p[0], p[1], p[2]
+	cost, minimum, maximum := row.Cost, row.Minimum, row.Maximum
 	capacityMax := capacity / cost
 	x := float64(budget)/float64(50*int64(capacity)) - 1
 	if x <= 0 {
@@ -255,16 +251,17 @@ func (e Enchant) Ordinary(kind uint8, budget int64, capacity int32, src Source) 
 	}
 	draw, _ := Inclusive(src, 1, int(payloadMax))
 	payload := max(int32(draw), minimum)
-	if Ranged(kind) {
+	operand, points := uint32(payload), payload*cost
+	if row.Form == FormRange {
 		base, _ := Inclusive(src, 1, int(min(payloadMax, 255)))
 		spread, ok := Inclusive(src, 1, int(min(payloadMax, 255)/2))
 		if !ok {
 			return EffectDraw{}, false
 		}
-		return EffectDraw{Effect: Effect{Kind: kind, Operand: PackRange(uint8(base), uint8(spread), 0)},
-			Points: int32(base+spread) * cost}, true
+		operand = PackRange(uint8(base), uint8(spread), 0)
+		points = int32(row.Points(operand))
 	}
-	return EffectDraw{Effect: Effect{Kind: kind, Operand: uint32(payload)}, Points: payload * cost}, true
+	return EffectDraw{Effect: Effect{Kind: kind, Operand: operand}, Points: points}, true
 }
 
 // Cast is a castspell effect within budget: a spell drawn from the mage's or

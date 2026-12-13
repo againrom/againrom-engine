@@ -62,11 +62,7 @@ var SecondItemPrice = ItemPriceRow{
 	WrapCast:          true,
 }
 
-const (
-	fixedPriceKind = 1
-	damageFirst    = 44
-	damageLast     = 48
-)
+const fixedPriceKind = 1
 
 // PointsMarkup is trunc((1.5^(S/70)+1)*S*50), negative for S < 0, capped
 // above at cap (SHOP-163, R2-ENGINE-2337).
@@ -156,11 +152,11 @@ func EffectsPrice(base int64, effects []Effect, class ItemClass, magic, spells P
 			continue
 		}
 		magnitude := effectScalar(e.Mode, e.Operand)
-		switch {
-		case e.Kind == castSpell:
+		switch ShopTagRules.Row(e.Kind, 0, 0, 0).Form {
+		case FormCast:
 			magnitude = OperandPower(e.Operand)
-		case e.Kind >= damageFirst && e.Kind <= damageLast:
-			magnitude = int32(OperandBase(e.Operand)) + int32(OperandSpread(e.Operand))
+		case FormRange:
+			magnitude = int32(FormRange.Value(e.Operand))
 		}
 		points += magnitude * params[row.CostCol]
 	}

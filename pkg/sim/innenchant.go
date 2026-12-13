@@ -1,6 +1,10 @@
 package sim
 
-import "slices"
+import (
+	"slices"
+
+	"againrom/pkg/shopstock"
+)
 
 // InnEnchantData is what the map's tables give the Inn's enchant reward
 // (R2-ENGINE-3890): the capacity a worn piece's code starts with, and the
@@ -11,60 +15,12 @@ type InnEnchantData struct {
 	Row      func(tag uint8) (weight, maximum int32, ok bool)
 }
 
-const (
-	innEnchantTagCast   = 0x29
-	innEnchantRangeLow  = 0x2c
-	innEnchantRangeHigh = 0x31
-)
-
-// innEnchantValue is the value of an effect the limit reads and the size the
-// level pays for: a cast's power word, a ranged effect's base plus spread,
-// else the operand.
-func innEnchantValue(e ItemEffect) int64 {
-	switch {
-	case e.Kind == innEnchantTagCast:
-		return int64(e.Operand >> 16)
-	case e.Kind >= innEnchantRangeLow && e.Kind <= innEnchantRangeHigh:
-		return int64(e.Operand&0xff) + int64(e.Operand>>8&0xff)
-	}
-	return int64(e.Operand)
-}
-
-// innEnchantLimit is L of R2-ENGINE-3890 for an effect of value v and row
-// maximum m: the least of the tag's cap and the room under the maximum. This
-// build reads RU's min(M - v, cap) in both roots and skips a piece whose L is
-// not above 0 (DIV-6231).
-func innEnchantLimit(tag uint8, v, m int64) int64 {
-	var limit int64
-	switch {
-	case tag >= 2 && tag <= 5, tag >= 0x10 && tag <= 0x13:
-		limit = 1
-	case tag == 8, tag == 0xb:
-		limit = 20
-	case tag == 6, tag == 7, tag == 9, tag == 0xa, tag == 0xc, tag == 0xd, tag == 0xf, tag == 0x2b:
-		limit = 8
-	case tag >= 0x14 && tag <= 0x25:
-		limit = 5
-	case tag == innEnchantTagCast:
-		return min(100-v, 8)
-	case tag >= innEnchantRangeLow && tag <= innEnchantRangeHigh:
-		limit = 8
-	default:
-		return 0
-	}
-	return min(m-v, limit)
-}
-
-// innEnchantRaise adds a to the effect's field.
-func innEnchantRaise(e *ItemEffect, a uint32) {
-	switch {
-	case e.Kind == innEnchantTagCast:
-		e.Operand += a << 16
-	case e.Kind >= innEnchantRangeLow && e.Kind <= innEnchantRangeHigh:
-		e.Operand = e.Operand&^0xff | (e.Operand+a)&0xff
-	default:
-		e.Operand += a
-	}
+// row is tag's effect row under the Inn's rules. Its Limit is L of
+// R2-ENGINE-3890: this build reads RU's min(M - value, cap) in both roots
+// and skips a piece whose L is not above 0 (DIV-6231).
+func (d InnEnchantData) row(tag uint8) (shopstock.EffectRow, bool) {
+	weight, maximum, ok := d.Row(tag)
+	return shopstock.InnTagRules.Row(tag, weight, 0, maximum), ok
 }
 
 // innEnchantCopy is the one copy of a worn piece with its first effect
@@ -95,27 +51,27 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 		}
 		level := int64(data.Capacity(worn.Code))
 		for _, e := range worn.Effects {
-			weight, _, _ := data.Row(e.Kind)
-			level -= innEnchantValue(e) * int64(weight)
+			row, _ := data.row(e.Kind)
+			level -= row.Points(e.Operand)
 		}
-		first := worn.Effects[0]
-		weight, maximum, ok := data.Row(first.Kind)
-		if !ok || level <= 0 || int64(weight) > level {
+		row, ok := data.row(worn.Effects[0].Kind)
+		weight := int64(row.Cost)
+		if !ok || level <= 0 || weight > level {
 			continue
 		}
-		limit := innEnchantLimit(first.Kind, innEnchantValue(first), int64(maximum))
+		limit := row.Limit(worn.Effects[0].Operand)
 		if limit <= 0 {
 			continue
 		}
 		a := max(1, reward*limit/8000000)
 		a = min(a, limit)
-		if weight > 0 && a*int64(weight) > level {
-			a = level / int64(weight)
+		if weight > 0 && a*weight > level {
+			a = level / weight
 		}
 		piece := worn.Clone()
 		piece.ObjectID = 0
 		piece.Effects = slices.Clone(piece.Effects)
-		innEnchantRaise(&piece.Effects[0], uint32(a))
+		piece.Effects[0].Operand = row.Raise(piece.Effects[0].Operand, uint32(a))
 		copies = append(copies, piece)
 		slots = append(slots, uint8(slot))
 	}

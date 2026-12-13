@@ -5,6 +5,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
@@ -103,14 +104,14 @@ func innEnchantData(t *Table) sim.InnEnchantData {
 			return data.ItemMagCap(t.Shapes, t.Materials, c.C(), c.A())
 		},
 		Row: func(tag uint8) (int32, int32, bool) {
-			if t.Magic == nil || int(tag) <= 0 || int(tag) >= t.Magic.Len() {
+			if t.Magic == nil || tag == 0 {
 				return 0, 0, false
 			}
-			p := t.Magic.EntryParams(int(tag))
-			if len(p) < 3 {
+			row, ok := shopstock.EffectRowOf(t.Magic, shopstock.InnTagRules, tag)
+			if !ok {
 				return 0, 0, false
 			}
-			return p[0], p[2], true
+			return row.Cost, row.Maximum, true
 		},
 	}
 }
