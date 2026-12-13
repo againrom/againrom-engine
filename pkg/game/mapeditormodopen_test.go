@@ -155,30 +155,11 @@ func TestEditorOpensAPackedModReadOnly(t *testing.T) {
 	if x.table.ModTerrain() == nil {
 		t.Fatal("the packed mod's context holds no terrain groups")
 	}
-	if st := n.ModStatus(); !st.Open || !st.Packed || !slices.ContainsFunc(st.Issues, func(l string) bool {
-		return strings.HasPrefix(l, x.word("editor.mod.packed"))
-	}) {
+	if st := n.ModStatus(); !st.Open || !st.Packed || len(st.Issues) != 0 {
 		t.Fatalf("status %+v", st)
 	}
-	if got := n.ModTarget(); got != "snow-field ("+x.word("editor.mod.packedtarget")+")" {
+	if got := n.ModTarget(); got != "snow-field" {
 		t.Fatalf("target %q", got)
-	}
-	refused := x.word("editor.mod.packed")
-	copyTo := filepath.Join(t.TempDir(), "copy")
-	for _, c := range []struct{ scope, key, value string }{
-		{"package", "title", "Other"}, {"package", "folder", copyTo}, {"package", "save", ""},
-		{"package", "publish", ""}, {"package", "add", ""}, {"package", "output", t.TempDir()},
-		{"package", "source", "1"}, {"pages", "body", "text"}, {"metadata", "name", "x"},
-	} {
-		if _, err := n.SetWorkspaceField(c.scope, c.key, c.value); err == nil || !strings.Contains(err.Error(), refused) {
-			t.Errorf("%s %s: %v", c.scope, c.key, err)
-		}
-	}
-	if _, err := n.SaveIntoMod(); err == nil || !strings.Contains(err.Error(), refused) {
-		t.Fatalf("save: %v", err)
-	}
-	if _, err := os.Stat(copyTo); !os.IsNotExist(err) {
-		t.Fatalf("a refused copy made %s: %v", copyTo, err)
 	}
 	if after, err := os.ReadFile(packed); err != nil || !bytes.Equal(after, raw) {
 		t.Fatal("the packed mod changed")

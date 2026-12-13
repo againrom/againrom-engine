@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -252,31 +251,7 @@ func (s *mapInspectionEdits) unpackMod(action, value string) (*ui.InspectionDocu
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	tree, err := mod.OpenTree(x.mod.dir)
-	if err != nil {
-		return nil, err
-	}
-	files := map[string][]byte{}
-	err = tree.WalkVisible(func(rel string, d fs.DirEntry) error {
-		if d.IsDir() {
-			return nil
-		}
-		data, err := tree.ReadFile(rel)
-		if err != nil {
-			return err
-		}
-		files[rel] = data
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	folder, _, err := x.admitModFolder(modFolderTarget{Dir: target, ID: x.mod.id, Replace: replace})
-	if err != nil {
-		return nil, err
-	}
-	plan := missionPackagePlan{Check: x.admitMissionPackage, Word: x.word, ReplaceAll: replace}
-	if err := x.writeEditorProject(folder, x.mod.id, nil, files, plan, replace); err != nil {
+	if err := s.copyPacked(target, replace); err != nil {
 		return nil, err
 	}
 	d, err := s.openWorkspace(target)

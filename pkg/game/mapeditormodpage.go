@@ -16,7 +16,7 @@ import (
 // writable and no read-only refusal of its records holds.
 func (s *mapInspectionEdits) modPageGate() error {
 	x := s.inspector
-	if err := x.modWritable(); err != nil {
+	if err := s.modWritable(); err != nil {
 		return err
 	}
 	if msg := x.modContextRefusal(); msg != "" {

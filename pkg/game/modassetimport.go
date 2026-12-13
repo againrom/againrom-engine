@@ -119,7 +119,7 @@ func (s *mapInspectionEdits) modAssetBytes(kind, name string, data []byte) (stri
 // takes and the sort of asset it is.
 func (s *mapInspectionEdits) modAssetPlace(kind, name string) (string, *modAsset, error) {
 	x := s.inspector
-	if err := x.modWritable(); err != nil {
+	if err := s.modWritable(); err != nil {
 		return "", nil, err
 	}
 	var takes []string
@@ -158,12 +158,12 @@ func (x *MapInspector) notModAsset(kind, name string) error {
 	return fmt.Errorf(x.word("editor.asset.err.type"), name, mod.AssetsFolder+"/"+kind, strings.Join(takes, ", "))
 }
 
-// modWritable refuses an import into no mod or a packed mod.
-func (x *MapInspector) modWritable() error {
-	if x.mod == nil {
-		return errors.New(x.word("editor.mod.err.nofolder"))
+// modWritable refuses an import into no mod; a packed mod is edited in the project and unpacked at Save.
+func (s *mapInspectionEdits) modWritable() error {
+	if s.inspector.mod == nil {
+		return errors.New(s.inspector.word("editor.mod.err.nofolder"))
 	}
-	return x.modReadOnly()
+	return nil
 }
 
 // hostFileBytes is the bytes of the host file source on its way into a

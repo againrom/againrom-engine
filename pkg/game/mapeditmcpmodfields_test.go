@@ -444,7 +444,7 @@ func TestModFieldsReachThePackageKeysTheWindowKept(t *testing.T) {
 	if h.fields(t, "package").Asks != nil {
 		t.Fatal("escape left the question pending")
 	}
-	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": "unpack", "value": "confirmed"})); !strings.Contains(msg, "asks no question") {
+	if msg := toolError(t, h.tool("set_mod_field", map[string]any{"scope": "package", "key": "unpack", "value": "confirmed"})); !strings.Contains(msg, "asks no question") && !strings.Contains(msg, "no field or button") {
 		t.Fatalf("unpack confirmed after Back: %q", msg)
 	}
 	if _, err := os.Stat(filepath.Join(out, filepath.Base(h.dir))); err == nil {

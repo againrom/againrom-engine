@@ -129,7 +129,10 @@ func (s *mapInspectionEdits) planOldPaths(tree mod.Tree, old []mod.OldPath) (old
 func (s *mapInspectionEdits) moveOldPaths() (*ui.InspectionDocument, error) {
 	x := s.inspector
 	s.saveNote = ""
-	if err := x.modWritable(); err != nil {
+	if err := s.modWritable(); err != nil {
+		return nil, err
+	}
+	if err := s.writableMod(); err != nil {
 		return nil, err
 	}
 	if err := s.prepareWorkspace(); err != nil {

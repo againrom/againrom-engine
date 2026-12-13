@@ -497,14 +497,31 @@ func TestCarryModSpeakersPutsTheFilesOnTheMission(t *testing.T) {
 	}
 }
 
-func TestModSpeakerOutsideAModKeepsTheRefusal(t *testing.T) {
+func TestModSpeakerOnAnInstallMapSavesIntoAWritableMod(t *testing.T) {
 	_, s := speakerPickEditor(t)
+	mods := t.TempDir()
+	s.inspector.SetTestPlay(TestPlayHost{ModsFolder: mods})
+	s.source = "scenario/20.alm"
 	_, miss := s.UnitSpeaker(speakerLady)
-	if s.CanAddSpeaker(speakerLady, miss) {
-		t.Fatal("a map outside a mod offered a record")
+	if !s.CanAddSpeaker(speakerLady, miss) {
+		t.Fatalf("an install map did not offer the record: %+v", miss)
 	}
-	if _, err := s.AddSpeaker(speakerLady, "Lady", "x.png"); err == nil {
-		t.Fatal("a map outside a mod wrote a record")
+	id, err := s.AddUnitSpeaker(speakerLady, "Lady")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := s.inspector.mod
+	if m == nil || m.packed || !strings.HasPrefix(m.dir, mods) || s.ModTarget() != m.id {
+		t.Fatalf("the speaker made no writable mod: %+v", m)
+	}
+	if got, shown := s.UnitSpeaker(speakerLady); got != id || shown.Cause != ui.SpeakerShown {
+		t.Fatalf("the unit answers %d %+v, want %d", got, shown, id)
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	if body := tree(t, m.dir)[mod.SpeakersFile]; !strings.Contains(body, "Lady") {
+		t.Fatalf("the mod holds no record of Lady: %q", body)
 	}
 }
 

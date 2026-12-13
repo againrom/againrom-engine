@@ -669,9 +669,6 @@ func (s *mapInspectionEdits) SetWorkspaceField(scope, key, value string) (_ *ui.
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
-	if err := s.inspector.modReadOnly(); err != nil && !opensMod(scope, key, value) {
-		return nil, err
-	}
 	if scope == "metadata" {
 		return s.setMapMetadata(key, value)
 	}

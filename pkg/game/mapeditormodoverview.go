@@ -18,9 +18,6 @@ func (s *mapInspectionEdits) ModStatus() ui.ModStatus {
 		return ui.ModStatus{}
 	}
 	st := ui.ModStatus{Open: true, ID: m.id, Packed: m.packed}
-	if err := x.modReadOnly(); err != nil {
-		st.Issues = append(st.Issues, err.Error())
-	}
 	if refusal := x.modContextRefusal(); refusal != "" {
 		st.Issues = append(st.Issues, refusal)
 	}

@@ -66,9 +66,6 @@ func (s *mapInspectionEdits) PlaceModMission(mission string, to ui.ModMissionPla
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
-	if err := s.inspector.modReadOnly(); err != nil {
-		return nil, err
-	}
 	return s.changeWorkspace(func(w *editorWorkspaceState) error {
 		trial := s.editsOver(w)
 		return trial.placeModMission(w, mission, to)
@@ -111,9 +108,6 @@ func (s *mapInspectionEdits) placeModMission(w *editorWorkspaceState, mission st
 func (s *mapInspectionEdits) WriteModMission(mission string, fields []ui.ModField) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
 	if err := s.prepareWorkspace(); err != nil {
-		return nil, err
-	}
-	if err := s.inspector.modReadOnly(); err != nil {
 		return nil, err
 	}
 	return s.changeWorkspace(func(w *editorWorkspaceState) error {

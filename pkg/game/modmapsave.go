@@ -235,38 +235,24 @@ func (m *editorMod) entryFor(source string) (mod.Mission, bool) {
 	return mod.Mission{}, false
 }
 
-// modReadOnly is the one test at the write boundary of the mod the editor
-// works in: every edit W makes and every Save into the mod passes it. A
-// packed mod refuses them all; it answers nil for any other mod and none.
-func (x *MapInspector) modReadOnly() error {
-	if x.mod == nil || !x.mod.packed {
-		return nil
-	}
-	return fmt.Errorf("%s %s", x.word("editor.mod.packed"), x.mod.dir)
-}
-
-// ModTarget names the mod Save writes into; empty when none is named.
-func (s *mapInspectionEdits) ModTarget() string {
-	if s.inspector == nil || s.inspector.mod == nil {
-		return ""
-	}
-	if s.inspector.mod.packed {
-		return s.inspector.mod.id + " (" + s.inspector.word("editor.mod.packedtarget") + ")"
-	}
-	return s.inspector.mod.id
-}
-
 // SaveIntoMod saves the current project through the staged package writer.
 func (s *mapInspectionEdits) SaveIntoMod() (string, error) {
 	defer func() { s.errorsAllowed = false }()
 	s.saveNote = ""
-	x, m := s.inspector, s.inspector.mod
-	if m == nil {
-		return "", errors.New(x.word("editor.mod.err.nofoldername"))
+	x := s.inspector
+	if x.mod == nil || x.mod.packed {
+		was := x.mod == nil
+		if was && s.model == nil {
+			return "", errors.New(x.word("editor.mod.err.nofoldername"))
+		}
+		if err := s.ensureMod(); err != nil {
+			return "", err
+		}
+		if was {
+			return s.source, nil
+		}
 	}
-	if err := x.modReadOnly(); err != nil {
-		return "", err
-	}
+	m := x.mod
 	if s.model == nil {
 		return s.saveWorkspacePackage(m.dir)
 	}

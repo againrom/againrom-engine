@@ -32,21 +32,11 @@ var modButtons = []modButtonRow{
 	{action: "close", word: "editor.mod.close"},
 }
 
-// modPackedButtons is W's button row while a packed mod is open read-only.
-var modPackedButtons = []modButtonRow{
-	{action: "unpack", word: "editor.mod.unpack"},
-	{action: "closemod", word: "editor.mod.closemod"},
-	{action: "close", word: "editor.mod.close"},
-}
-
 // activeModButtons is W's button row for its current state.
 func (e *MapEditor) activeModButtons() []modButtonRow {
 	st := e.currentModStatus()
 	if !st.Open {
 		return modStartButtons
-	}
-	if st.Packed {
-		return modPackedButtons
 	}
 	return modButtons
 }

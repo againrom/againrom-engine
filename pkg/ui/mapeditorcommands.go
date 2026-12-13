@@ -1771,13 +1771,7 @@ func (c editorCommand) mcpRun(e *MapEditor, raw json.RawMessage) (any, error) {
 	if busy != nil {
 		return nil, busy
 	}
-	if c.window && e.doc != nil && e.doc.ReadOnly != "" {
-		return nil, errors.New(e.doc.ReadOnly)
-	}
 	if !c.opens && !c.window && (!e.editable() || e.catalog) {
-		if e.doc != nil && e.doc.ReadOnly != "" {
-			return nil, errors.New(e.doc.ReadOnly)
-		}
 		return nil, words.Refuse("editor.refusal.no_editable_map_open")
 	}
 	before := e.doc

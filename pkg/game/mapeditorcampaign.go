@@ -81,9 +81,6 @@ func (s *mapInspectionEdits) campaignLocked() error {
 	if x.mod == nil || s.workspace == nil || s.workspace.Project == nil {
 		return fmt.Errorf("%s", x.word("editor.graph.readonly"))
 	}
-	if err := x.modReadOnly(); err != nil {
-		return err
-	}
 	if stock := x.installFlow(); stock == nil || x.graphUnread(stock.campaign) {
 		return fmt.Errorf("%s", x.word("editor.graph.unread"))
 	}

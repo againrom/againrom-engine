@@ -90,11 +90,8 @@ func TestModWindowOpenButtonOpensAPackedModReadOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	e, x, _ := openModByButton(t, packed)
-	if x.mod == nil || !x.mod.packed || x.modReadOnly() == nil || !e.ModWindowOpen() {
+	if x.mod == nil || !x.mod.packed || !e.ModWindowOpen() {
 		t.Fatalf("opened %+v", x.mod)
-	}
-	if !strings.Contains(strings.Join(e.PopupLines(), "\n"), x.word("editor.mod.packed")) {
-		t.Fatalf("W does not say the mod is packed:\n%s", strings.Join(e.PopupLines(), "\n"))
 	}
 	if b, err := os.ReadFile(packed); err != nil || !bytes.Equal(b, raw) {
 		t.Fatal("the packed mod changed")

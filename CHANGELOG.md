@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [BASE] A fallen mage keeps the mage look even with a sword; Backspace on an empty mission chat line brings back the last line; the View Cutscenes window is centred in its frame.
+- [BASE] The map editor no longer refuses to edit a map of the game install or of a packed mod: every field, command and speaker works, and Save puts the map into a mod of its own in the mods folder, naming it in the status line.
 
 ## 0.171.0
 

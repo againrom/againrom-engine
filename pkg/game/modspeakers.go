@@ -235,11 +235,13 @@ func (s *mapInspectionEdits) boundSpeaker(unit int) (int64, bool) {
 // shown first, no record carries its picture, or a record of the list shows
 // it.
 func (s *mapInspectionEdits) speakerMissOffersRecord(miss ui.SpeakerMiss) bool {
-	if m := s.inspector.mod; m == nil || m.packed {
-		return false
-	}
 	switch miss.Cause {
 	case ui.SpeakerNoFit, ui.SpeakerNotFirst, ui.SpeakerNoPicture, ui.SpeakerShown:
+		if m := s.inspector.mod; m == nil || m.packed {
+			// ensureMod makes the mod the record is written into.
+			id, _ := s.autoModName()
+			return m != nil || id != ""
+		}
 		_, ok := s.speakerMapKey()
 		return ok
 	}
@@ -339,6 +341,9 @@ func (s *mapInspectionEdits) unitSpeakerLook(unit int) (*image.RGBA, error) {
 // with no picture, which shows the unit itself.
 func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(file string) (string, []byte, error)) (int64, error) {
 	x := s.inspector
+	if err := s.ensureMod(); err != nil {
+		return 0, err
+	}
 	key, ok := s.speakerMapKey()
 	if !ok || x.mod.packed {
 		return 0, x.inLanguage(wordErr("editor.speaker.err.nomod"))
