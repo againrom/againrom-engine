@@ -77,6 +77,7 @@ type InnMap struct {
 	GroupTargets []uint32
 	Raiders      []uint32
 	ItemFromCode func(uint16) ItemInstance
+	Enchant      InnEnchantData
 }
 
 func (m InnMap) Bind(w *World) []BuildingVisit {
@@ -103,6 +104,7 @@ func (m InnMap) Bind(w *World) []BuildingVisit {
 	w.innMap.GroupTargets = slices.Clone(m.GroupTargets)
 	w.innMap.Raiders = slices.Clone(m.Raiders)
 	w.innMap.ItemFromCode = m.ItemFromCode
+	w.innMap.Enchant = m.Enchant
 	if w.innMap.ItemFromCode == nil {
 		w.innMap.ItemFromCode = PlainItem
 	}
@@ -159,7 +161,7 @@ func (v BuildingVisit) OpenInn(w *World, privilege byte) {
 		}
 		if q.State == innFinished {
 			if !q.Ready && (q.Reward != 0 || privilege > 50) {
-				q.preparePrizes(w)
+				q.preparePrizes(w, visitor.Owner, privilege)
 			}
 			return
 		}
@@ -430,18 +432,23 @@ func (w *World) innMessageTime(from, to InnSite, hero Entity) (uint32, bool) {
 
 func (q InnQuest) payment() int32 { return min(max(q.Reward, 250), 16383000) / 250 * 250 }
 
-func (q *InnQuest) preparePrizes(w *World) {
+func (q *InnQuest) preparePrizes(w *World, owner uint32, privilege byte) {
 	q.Ready = true
-	if w.deathItems == nil {
-		return
-	}
 	x := min(max(q.Reward, 250), 16383000)
-	for _, roll := range []DeathItemRoll{{Min: x, Max: 2 * x, Mask: 0x1b7fffff}, {Min: 3 * x / 4, Max: 3 * x / 2, Mask: 0x2bffffff}} {
-		items := w.deathItems(roll, func() int { return int(w.rng.raw()) })
-		for _, item := range items {
-			if item.Code != 0 && len(q.Prizes) < 254 {
-				q.Prizes = append(q.Prizes, item.Clone())
+	if w.deathItems != nil {
+		for _, roll := range []DeathItemRoll{{Min: x, Max: 2 * x, Mask: 0x1b7fffff}, {Min: 3 * x / 4, Max: 3 * x / 2, Mask: 0x2bffffff}} {
+			items := w.deathItems(roll, func() int { return int(w.rng.raw()) })
+			for _, item := range items {
+				if item.Code != 0 && len(q.Prizes) < 254 {
+					q.Prizes = append(q.Prizes, item.Clone())
+				}
 			}
+		}
+	}
+	if hero, ok := w.innHero(owner); ok && len(q.Prizes) < 254 {
+		if piece, slot, ok := w.innEnchantCopy(indexOfEntity(w.entities, hero.ID), int64(x), privilege); ok {
+			q.Prizes = append(q.Prizes, piece)
+			q.Enchant = slot
 		}
 	}
 }
@@ -493,7 +500,7 @@ func (v BuildingVisit) InnOptions(w *World) []InnOption {
 			out = []InnOption{{Key: "treasuremoney", Amount: q.payment(), quest: i}, {Key: "treasurexp", Amount: q.payment(), quest: i}}
 			for j, item := range q.Prizes {
 				key := "treasureitem"
-				if j == len(q.Prizes)-1 {
+				if q.Enchant != 0 && j == len(q.Prizes)-1 {
 					key = "treasureenchant"
 				}
 				out = append(out, InnOption{Key: key, Item: item.Code, quest: i, prize: j})
@@ -632,16 +639,9 @@ func (w *World) payInnOption(e Entity, q InnQuest, o InnOption) bool {
 	case "treasureitem":
 		return o.prize < len(q.Prizes) && w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], 1)}, w.Purse(e.Owner))
 	case "treasureenchant":
-		return o.prize < len(q.Prizes) && w.innEnchant(e, q.Prizes[o.prize])
+		return o.prize < len(q.Prizes) && w.innEnchant(e, q, q.Prizes[o.prize])
 	}
 	return true
-}
-
-// innEnchant applies the enchant entry. The original calls the item's slots
-// +0x38 and +0x3c, whose effect is unread (R2-ENGINE-2369); this build puts
-// the item in the pack as an ordinary prize (DIV-6231).
-func (w *World) innEnchant(e Entity, item ItemInstance) bool {
-	return w.TradeCarried(e.ID, nil, []ItemStack{StackItem(item, 1)}, w.Purse(e.Owner))
 }
 
 // InnSettled is the visitor's finished and failed quests: the entries a

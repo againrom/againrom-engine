@@ -44,6 +44,7 @@ modder or developer can notice gets no entry.
 - [ROM2] a mission failure keeps the first reported reason, and flying units can use the teleport of mission 53
 - [BASE] The Task window lists the sub-objectives a map's triggers have opened, with their marks, in both games, and they survive save and load; map authors add, edit, move and remove them on the editor's Map panel.
 - [ROM2] On a multiplayer map the Inn now offers all ten quest kinds (destroy a group, intercept a unit or a raid, raise and bring undead, defeat a rival player, a timed letter), and a finished quest shows its rewards three to a row: the player takes one or leaves the choice for the next visit.
+- [ROM2] The Inn reward "enchant" now offers a copy of one of your worn items with its first effect raised, when the hero has four school skills above 75 and the reward is large, and taking it wears the copy in place of the original
 
 ### For map makers and modders
 

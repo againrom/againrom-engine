@@ -43,7 +43,10 @@ type InnQuest struct {
 	Duration, Start               uint32         `json:",omitempty"`
 	Prizes                        []ItemInstance `json:",omitempty"`
 	Ready                         bool           `json:",omitempty"`
-	OfferPasses                   uint8          `json:",omitempty"`
+	// Enchant is the worn slot 1..12 the last prize was copied from, the
+	// enchant entry (R2-ENGINE-3890); zero when the list has none.
+	Enchant     uint8 `json:",omitempty"`
+	OfferPasses uint8 `json:",omitempty"`
 	// Count is a hunt's kill count or a summons quest's threshold; zero on
 	// every other kind.
 	Count uint8 `json:",omitempty"`
@@ -111,7 +114,7 @@ func (r innRecords) validate() error {
 	}
 	for _, q := range rows {
 		if !validInnQuest(q) || q.State > innOffered || q.Owner == 0 || q.Progress > q.Count ||
-			len(q.Prizes) > 254 || q.Ready && q.State != innFinished || !q.Ready && len(q.Prizes) > 0 ||
+			len(q.Prizes) > 254 || q.Enchant > EquipSlots || q.Enchant != 0 && len(q.Prizes) == 0 || q.Ready && q.State != innFinished || !q.Ready && len(q.Prizes) > 0 ||
 			q.OfferPasses > 121 || q.State != innOffered && q.OfferPasses != 0 {
 			return fmt.Errorf("sim: invalid inn quest for player %d at inn %d", q.Owner, q.Giver)
 		}

@@ -283,7 +283,7 @@ func TestInnQuestVacantInnClearsOnlyItsOffers(t *testing.T) {
 }
 
 func TestInnQuestRewardUsesTheVisitingUnitOnce(t *testing.T) {
-	for _, key := range []string{"treasuremoney", "treasureenchant", "treasurexp"} {
+	for _, key := range []string{"treasuremoney", "treasureitem", "treasurexp"} {
 		t.Run(key, func(t *testing.T) {
 			w, _, v := innVisitWorld(t)
 			v.Entity = 2
@@ -322,7 +322,7 @@ func TestInnQuestRewardUsesTheVisitingUnitOnce(t *testing.T) {
 				if w.Purse(1) != 1000 {
 					t.Fatal(w.Purse(1))
 				}
-			case "treasureenchant":
+			case "treasureitem":
 				items, _ := w.Carried(2)
 				if !slices.Equal(items, []uint16{0xe05}) {
 					t.Fatal(items)
@@ -445,7 +445,7 @@ func TestSessionInnKillQuestFinishesAndPaysOnce(t *testing.T) {
 		t.Fatalf("the rest of the list outlived the chosen cell: %+v", w.rom2.InnQuests)
 	}
 	rest := w.rom2.InnQuests
-	w.rom2.InnQuests = []InnQuest{{Kind: innKill, State: innFinished, Owner: 1, Giver: 7, Subject: 3, Count: 1, Progress: 1, Reward: 1249, Ready: true,
+	w.rom2.InnQuests = []InnQuest{{Kind: innKill, State: innFinished, Owner: 1, Giver: 7, Subject: 3, Count: 1, Progress: 1, Reward: 1249, Ready: true, Enchant: 1,
 		Prizes: []ItemInstance{PlainItem(3661), PlainItem(3662)}}}
 	if list := v.InnOptions(w); len(list) != 4 || list[2].Key != "treasureitem" || list[3].Key != "treasureenchant" || list[3].Item != 3662 {
 		t.Fatalf("reward list %+v, want gold, experience, an item and the enchant entry last", list)
@@ -585,5 +585,31 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 	killInnUnit(w, 7, 1)
 	if find(innRival).State != innFinished || find(innRaid).State != innFailed {
 		t.Fatal("the owner's last death did not finish the rival quest")
+	}
+}
+
+func TestInnEnchantRewardCopiesWornItemAndWearsIt(t *testing.T) {
+	w, _, v := innVisitWorld(t)
+	w.innMap.Enchant = InnEnchantData{
+		Capacity: func(uint16) int32 { return 1000 },
+		Row:      func(uint8) (int32, int32, bool) { return 2, 100, true },
+	}
+	worn := ItemInstance{Code: 0x1001, Kind: 2, Effects: []ItemEffect{{Kind: 0x14, Operand: 10}}}
+	w.equipment[0][0] = worn
+	w.rom2.InnQuests = []InnQuest{{Kind: innKill, State: innFinished, Owner: 1, Giver: 7, Subject: 3, Count: 1, Progress: 1, Reward: 8000000}}
+	enterQuestInn(t, w, v, 51)
+	list := v.InnOptions(w)
+	if len(list) == 0 || list[len(list)-1].Key != "treasureenchant" {
+		t.Fatalf("reward list %+v, want the enchant entry last", list)
+	}
+	if !v.ChooseInn(w, list[len(list)-1].Request) {
+		t.Fatal("the enchant entry was refused")
+	}
+	got := w.equipment[0][0]
+	if len(got.Effects) != 1 || got.Effects[0].Kind != 0x14 || got.Effects[0].Operand != 15 {
+		t.Fatalf("worn item %+v, want the copy with its first effect raised by 5", got)
+	}
+	if items, _ := w.Carried(1); len(items) != 0 {
+		t.Fatalf("the replaced piece stayed in the pack: %v", items)
 	}
 }

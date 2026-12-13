@@ -3,6 +3,7 @@ package mapload
 import (
 	"slices"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/sim"
 )
@@ -22,6 +23,7 @@ func InnPlacements(m *alm.Map, t *Table) sim.InnMap {
 		flags[o.ID] = o.Flags
 	}
 	inns.ItemFromCode = func(code uint16) sim.ItemInstance { return ItemInstanceFromCode(code, t) }
+	inns.Enchant = innEnchantData(t)
 	for i, o := range m.Objects {
 		key := alm.ShopStockID(o.Field12)
 		site := sim.InnSite{Structure: sim.StructureID(i), Key: key, Col: int32(o.X >> 8), Row: int32(o.Y >> 8), Word: words[key], Flags: flags[key]}
@@ -48,4 +50,32 @@ func InnPlacements(m *alm.Map, t *Table) sim.InnMap {
 		}
 	}
 	return inns
+}
+
+// innEnchantData is the tables the Inn's enchant reward reads: a worn
+// piece's capacity from its shape and material, and an effect tag's row of
+// the Magic table, weight first and maximum third.
+func innEnchantData(t *Table) sim.InnEnchantData {
+	if t == nil {
+		return sim.InnEnchantData{}
+	}
+	return sim.InnEnchantData{
+		Capacity: func(code uint16) int32 {
+			c := data.ItemCode(code)
+			if !c.Family().Equipment() || t.Shapes == nil || t.Materials == nil {
+				return 0
+			}
+			return data.ItemMagCap(t.Shapes, t.Materials, c.C(), c.A())
+		},
+		Row: func(tag uint8) (int32, int32, bool) {
+			if t.Magic == nil || int(tag) <= 0 || int(tag) >= t.Magic.Len() {
+				return 0, 0, false
+			}
+			p := t.Magic.EntryParams(int(tag))
+			if len(p) < 3 {
+				return 0, 0, false
+			}
+			return p[0], p[2], true
+		},
+	}
 }
