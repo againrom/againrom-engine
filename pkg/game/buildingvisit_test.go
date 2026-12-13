@@ -377,6 +377,67 @@ func TestSessionSummonUsingAShopOrAnInnStaysOnTheMap(t *testing.T) {
 	}
 }
 
+func TestSessionInnRewardGridPaysTheMarkedCellOrKeepsTheList(t *testing.T) {
+	c := visitCasesOf(67)[1]
+	c.mapB = func(t *testing.T) []byte {
+		return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
+			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7}}})
+	}
+	v := visitEnter(t, c)
+	s, w := v.f.townUI, v.f.live.world
+	owner := s.visit.owner
+	policy := w.CurrentPolicy()
+	policy.ROM2.InnQuests = []sim.InnQuest{{Kind: 1, State: 1, Owner: owner, Giver: 7, Subject: uint32(v.hero), Count: 1, Progress: 1, Reward: 1249, Ready: true}}
+	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	seats := s.questSeats()
+	r := s.pageRoom(s.townDescription().Room(s.roomName()))
+	if !s.rewardPage() || len(seats) != 2 || r.Seats == nil || r.Seats.Columns != 3 {
+		t.Fatalf("reward page %v, cells %d, grid %+v; want gold and experience three to a row", s.rewardPage(), len(seats), r.Seats)
+	}
+	var cell roomSeatInput
+	s.rewardCell(seats[0].quest, &cell)
+	if cell.price != "1000" {
+		t.Fatalf("gold cell shows %q, want 1000", cell.price)
+	}
+	s.visit.questText = lineText{row: questTextSource, body: []byte("#treasuremoney\r\n<part=1>Gold.\r\n"), ok: true}
+	s.questAction(&seats[0], innAbout)
+	if rows, _, open := v.app.HeadlessTownBox(); !open || fmt.Sprint(rows) != "[Gold.]" {
+		t.Fatalf("About on the gold cell shows %v open %v, want its treasure section", rows, open)
+	}
+	sessionKey(t, v.app, "escape")
+	purse := w.Purse(owner)
+	s.Back()
+	if got := w.CurrentPolicy().ROM2.InnQuests; len(got) != 1 || got[0].State != 1 || w.Purse(owner) != purse {
+		t.Fatalf("Exit with no cell marked left %+v and purse %d from %d; want the list and the quest kept", got, w.Purse(owner), purse)
+	}
+	v.leave(t)
+	v.f.live.useStructure(uint32(v.hero), uint32(w.Structures()[0].ID))
+	for range 4000 {
+		if s.MissionShopOpen() {
+			break
+		}
+		if err := v.app.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seats = s.questSeats()
+	if !s.MissionShopOpen() || len(seats) != 2 || seats[0].quest.Key != "treasuremoney" {
+		t.Fatalf("the next visit shows %d cells, open %v; want the same reward list", len(seats), s.MissionShopOpen())
+	}
+	s.in.Words.QuestReward = ui.AuthoredWords().QuestReward
+	s.questAction(&seats[0], innGet)
+	s.Back()
+	if got := w.CurrentPolicy().ROM2.InnQuests; len(got) != 0 || w.Purse(owner) != purse+1000 {
+		t.Fatalf("Exit with the gold cell marked left %+v and purse %d from %d; want 1000 paid and the list gone", got, w.Purse(owner), purse)
+	}
+	line := s.rewardLine(*seats[0].quest)
+	if line == "" || !slices.ContainsFunc(v.f.live.view.MessageLines(), func(m ui.MessageLine) bool { return m.Text == line }) {
+		t.Fatalf("no reward line %q among %v", line, v.f.live.view.MessageLines())
+	}
+}
+
 func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	c := visitCasesOf(67)[1]
 	c.mapB = func(t *testing.T) []byte {

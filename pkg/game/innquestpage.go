@@ -47,9 +47,18 @@ func (t *townScreen) pageRoom(r *town.RoomSpec) *town.RoomSpec {
 	}
 	if t.questPage() && r.QuestSeats != nil {
 		out.Seats = r.QuestSeats
+		if t.rewardPage() {
+			grid := *r.QuestSeats
+			grid.Columns, grid.Rows = rewardColumns, (grid.Columns*grid.Rows+rewardColumns-1)/rewardColumns
+			out.Seats = &grid
+		}
 	}
 	return &out
 }
+
+// rewardColumns is the reward list's cells per row; the list takes the quest
+// cards' first cell and steps (R2-ENGINE-3855; DIV-5310 for the place).
+const rewardColumns = 3
 
 // questAction is Get and About quest on the selected card. Get marks the
 // card GIVEN, takes the mark off a card that has it and moves it from any
@@ -61,7 +70,7 @@ func (t *townScreen) questAction(seat *innSeat, verb innVerb) ui.TownAction {
 		return ui.TownAction{}
 	}
 	if verb == innAbout {
-		v.about = questAbout(v.questText, seat.quest.Kind)
+		v.about = questAbout(v.questText, seat.quest.Key)
 		return ui.TownAction{}
 	}
 	if _, held := v.building.InnHeld(v.live.world); held {
@@ -135,21 +144,29 @@ func (t *townScreen) announceSettled(live *mapWorld, owner uint32) {
 	live.questTold = now
 }
 
-// handInQuest pays the finished quest the entering hero holds at this Inn
-// and posts the reward line, then lets the Inn offer again. It runs before
-// the page reads the hero's pack.
-func (t *townScreen) handInQuest(mw *mapWorld, hero sim.EntityID, owner uint32) {
+// openQuestInn runs the Inn's entry for the entering hero before the page
+// reads the Inn's list: a finished quest of this Inn builds its reward list,
+// else the Inn builds its offers (R2-ENGINE-536, R2-ENGINE-2342).
+func (t *townScreen) openQuestInn(mw *mapWorld, hero sim.EntityID, owner uint32) {
 	b := sim.BuildingVisit{Entity: hero, Structure: mw.shop.structure, Class: mw.shop.class, Town: mw.shop.town}
 	b.OpenInn(mw.world, mw.innPrivilege(owner))
-	paid, ok := b.InnHandIn(mw.world)
-	if !ok {
-		return
+}
+
+// rewardLine is the reward line for the one entry o of a reward list.
+func (t *townScreen) rewardLine(o sim.InnOption) string {
+	var gold, experience, items int32
+	switch o.Key {
+	case "treasuremoney":
+		gold = o.Amount
+	case "treasurexp":
+		experience = o.Amount
+	default:
+		items = 1
 	}
-	mw.refreshPack()
-	mw.push()
-	if line := t.in.Words.QuestReward; line != "" && mw.view != nil && (paid.Gold != 0 || paid.Experience != 0 || paid.Items != 0) {
-		mw.view.PostMessage(fmt.Sprintf(line, paid.Gold, paid.Experience, paid.Items), ui.MessageWhite, 30*time.Second)
+	if t.in.Words.QuestReward == "" {
+		return ""
 	}
+	return fmt.Sprintf(t.in.Words.QuestReward, gold, experience, items)
 }
 
 // innPrivilege is the owner's cheat privilege byte the Inn's reward gate
@@ -161,9 +178,11 @@ func (mw *mapWorld) innPrivilege(owner uint32) byte {
 	return 0
 }
 
-// questAbout is part 1 of quest.txt section questN, the kind's description.
-func questAbout(src lineText, kind uint8) string {
-	body, ok := src.sectionText(fmt.Sprintf("quest%d", kind))
+// questAbout is part 1 of quest.txt section key: questN, a quest kind's
+// description, or a reward entry's treasure section (R2-ENGINE-3855,
+// R2-ENGINE-3856). A key the file lacks shows no box.
+func questAbout(src lineText, key string) string {
+	body, ok := src.sectionText(key)
 	if !ok {
 		return ""
 	}
@@ -177,15 +196,18 @@ func questAbout(src lineText, kind uint8) string {
 }
 
 // takeMarkedQuest sends the page's one request as the page closes: the
-// marked card's offer key, or the give-up request when the held quest's mark
-// was taken off (R2-ENGINE-3731, R2-ENGINE-1912). A taken quest posts the
-// accepted line.
+// marked card's offer key or reward index, or the give-up request when the
+// held quest's mark was taken off (R2-ENGINE-3731, R2-ENGINE-1912,
+// R2-ENGINE-3855). With no card marked it sends none, so a reward list and
+// its finished quest stay for the next visit. A taken quest posts the
+// accepted line, a taken reward the reward line.
 func (t *townScreen) takeMarkedQuest() {
 	if !t.questPage() {
 		return
 	}
 	v := t.visit
 	var request uint32
+	var chosen sim.InnOption
 	switch {
 	case v.giveUp:
 		request = sim.InnGiveUp
@@ -194,7 +216,8 @@ func (t *townScreen) takeMarkedQuest() {
 		if v.given >= len(seats) {
 			return
 		}
-		request = seats[v.given].quest.Request
+		chosen = *seats[v.given].quest
+		request = chosen.Request
 	default:
 		return
 	}
@@ -205,7 +228,13 @@ func (t *townScreen) takeMarkedQuest() {
 	v.live.push()
 	v.live.mission.buildings.dealt(v.live)
 	t.showTakenQuests()
-	if line := t.in.Words.QuestAccepted; request != sim.InnGiveUp && line != "" && v.live.view != nil {
+	line := t.in.Words.QuestAccepted
+	if request == sim.InnGiveUp {
+		line = ""
+	} else if chosen.Kind == 0 {
+		line = t.rewardLine(chosen)
+	}
+	if line != "" && v.live.view != nil {
 		v.live.view.PostMessage(line, ui.MessageWhite, 30*time.Second)
 	}
 }
@@ -216,12 +245,30 @@ func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, at
 	switch o.Kind {
 	case 2:
 		return int32(o.Subject), image.Point{}, false
-	case 1, 4:
+	case 1, 4, 11:
 		e, ok := w.Entity(sim.EntityID(o.Subject))
 		if !ok {
 			return -1, image.Point{}, false
 		}
-		return e.Class, image.Pt(int(e.X), int(e.Y)), o.Kind == 1
+		return e.Class, image.Pt(int(e.X), int(e.Y)), o.Kind != 4
+	case 3:
+		var sum image.Point
+		n := 0
+		for _, e := range w.Entities() {
+			if e.Owner == o.Party && e.Group == o.Subject && e.Alive() {
+				sum, n = sum.Add(image.Pt(int(e.X), int(e.Y))), n+1
+			}
+		}
+		if n == 0 {
+			return -1, image.Point{}, false
+		}
+		return -1, sum.Div(n), true
+	case 13:
+		for _, s := range w.Structures() {
+			if s.Owner == o.Subject {
+				return -1, image.Pt(int(s.Col), int(s.Row)), true
+			}
+		}
 	}
 	return -1, image.Point{}, false
 }
@@ -272,12 +319,48 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 		return fmt.Sprintf(format, name, t.questRegion(w, at), t.questLandmark(w, at))
 	case 2:
 		return fmt.Sprintf(format, o.Count, name)
+	case 3:
+		if !placed {
+			return ""
+		}
+		return fmt.Sprintf(format, t.questRegion(w, at), t.questLandmark(w, at))
 	case 4, 5:
 		return fmt.Sprintf(format, t.questRegion(w, image.Pt(int(o.Col), int(o.Row))))
 	case 6:
-		return fmt.Sprintf(format, 0, 0, t.questRegion(w, image.Pt(int(o.Col), int(o.Row))))
+		seconds := o.Seconds()
+		return fmt.Sprintf(format, seconds/60, seconds%60, t.questRegion(w, image.Pt(int(o.Col), int(o.Row))))
+	case 8, 9, 10:
+		return fmt.Sprintf(format, o.Count)
+	case 11:
+		return fmt.Sprintf(format, name)
+	case 13:
+		return fmt.Sprintf(format, t.questRegion(w, at))
 	}
 	return format
+}
+
+// rewardCell is what a reward entry's cell shows (R2-ENGINE-3855): gold and
+// experience their number, word x 250; an item, the enchant entry included,
+// its inventory picture. The gold sprite and the experience picture are
+// unread, so those cells show the number alone (DIV-5310).
+func (t *townScreen) rewardCell(o *sim.InnOption, in *roomSeatInput) {
+	if o.Kind != 0 {
+		return
+	}
+	if o.Item == 0 {
+		in.price = fmt.Sprint(o.Amount)
+		return
+	}
+	mw := t.visit.live
+	if mw.mission == nil {
+		return
+	}
+	if mw.invIconCache == nil {
+		mw.invIconCache = make(map[uint16]*image.RGBA)
+	}
+	if icon, _ := itemIcon(mw.mission.src, mw.mission.table, o.Item, mw.invIconCache); icon != nil {
+		in.frames = []image.Image{icon}
+	}
 }
 
 // questCards are the quest card seats' inputs and person on the page: each
@@ -295,10 +378,11 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 		if k := int(s.quest.Kind) - 1; k >= 0 && k < len(icons) && icons[k] != nil {
 			in.frames = []image.Image{icons[k]}
 		}
+		t.rewardCell(s.quest, &in)
 		seats = append(seats, in)
 	}
 	seat := t.composed.seat
-	if seat < 0 || seat >= len(list) {
+	if seat < 0 || seat >= len(list) || list[seat].quest.Kind == 0 {
 		return seats, ui.RoomPerson{}
 	}
 	o := *list[seat].quest

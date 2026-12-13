@@ -7,7 +7,61 @@ func (w *World) innTime() uint32 { return uint32(w.tick * 1000 / 16) }
 func (w *World) periodicBuildings() {
 	w.ageInnOffers()
 	w.checkInnArrivalsAt(w.innTime())
+	w.checkInnPosts()
 	w.outpostPass()
+}
+
+// checkInnPosts is each Inn's periodic check of the quests that name it
+// (R2-ENGINE-3852). An intercept fails when its unit stands within the Inn's
+// radius, a raid when a member of its group does. A summons quest counts its
+// player's living units of its class within the radius; at its threshold it
+// finishes with h x h / 5, or h x h >> 3 for ghosts, h the 16-bit sum of
+// their maximum health, and sets each counted unit's health to -50.
+func (w *World) checkInnPosts() {
+	if !w.game.innDeliveries || !w.visits || len(w.rom2.InnQuests) == 0 {
+		return
+	}
+	for _, site := range w.innMap.Sites {
+		for n := range w.rom2.InnQuests {
+			q := &w.rom2.InnQuests[n]
+			if q.State != innActive || q.Target != site.Key || q.Target != q.Giver {
+				continue
+			}
+			near := func(i int) bool { e := w.entities[i]; return e.Alive() && !e.OffMap && site.within(e) }
+			switch q.Kind {
+			case innIntercept:
+				if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 && near(i) {
+					q.State = innFailed
+				}
+			case innRaid:
+				if slices.ContainsFunc(w.innMembers(q.Party, q.Subject), near) {
+					q.State = innFailed
+				}
+			case innZombies, innSkeletons, innGhosts:
+				row := innSummons[slices.IndexFunc(innSummons[:], func(r innSummonsRow) bool { return r.kind == q.Kind })]
+				var counted []int
+				var h uint16
+				for i, e := range w.entities {
+					if e.Owner == q.Owner && e.Class == row.class && near(i) {
+						counted = append(counted, i)
+						h += uint16(e.MaxHP)
+					}
+				}
+				if len(counted) < int(q.Count) {
+					continue
+				}
+				square := int32(uint32(h) * uint32(h))
+				q.Reward = square >> 3
+				if row.fifth {
+					q.Reward = square / 5
+				}
+				q.State = innFinished
+				for _, i := range counted {
+					w.setUnitProperty(i, propertyHealth, -50)
+				}
+			}
+		}
+	}
 }
 
 func (w *World) clearInnOffers(giver, owner uint32) {
@@ -59,7 +113,7 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 	var events []innArrival
 	for _, site := range w.innMap.Sites {
 		for _, q := range w.rom2.InnQuests {
-			if q.State != innActive || q.Target == 0 || q.Target != site.Key {
+			if q.State != innActive || q.Target == 0 || q.Target != site.Key || q.Target == q.Giver {
 				continue
 			}
 			event := innArrival{target: site.Key, subject: q.Subject, parcel: q.Kind == innParcel}
@@ -86,7 +140,7 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 }
 
 func (q *InnQuest) arrive(event innArrival, now uint32) {
-	if q.State != innActive || q.Target != event.target || q.Subject != event.subject || (q.Kind == innParcel) != event.parcel {
+	if q.State != innActive || q.Target != event.target || q.Target == q.Giver || q.Subject != event.subject || (q.Kind == innParcel) != event.parcel {
 		return
 	}
 	switch q.Kind {
@@ -148,35 +202,53 @@ func (w *World) innPlayerOrder() []uint32 {
 	return owners
 }
 
-// innKillDeath counts a death toward the open kill and hunt quests of the
-// player whose unit took the kill: a kill quest finishes on its named unit, a
-// hunt on its count of units of its class (R2-ENGINE-3786, kinds 1 and 2).
+// innKillDeath is the kill tail's three events for the open quests
+// (R2-ENGINE-3786, R2-ENGINE-3853). The unit's death finishes a kill or an
+// intercept of it and counts toward a hunt of its class; the death of its
+// group's last living member finishes a group kill or raid of that group; the
+// death of its owner's last living unit finishes a rival quest on that owner.
+// Each finishes only when the killer's player holds the quest; an intercept or
+// raid credited to anyone else is withdrawn.
 func (w *World) innKillDeath(e Entity) {
-	if !w.game.innDeliveries || !w.visits || !e.HasKillCredit || len(w.rom2.InnQuests) == 0 {
+	if !w.game.innDeliveries || !w.visits || len(w.rom2.InnQuests) == 0 {
 		return
 	}
-	k := indexOfEntity(w.entities, e.KillCreditSource)
-	if k < 0 {
-		return
+	var killer uint32
+	if k := indexOfEntity(w.entities, e.KillCreditSource); e.HasKillCredit && k >= 0 {
+		killer = w.entities[k].Owner
 	}
-	killer := w.entities[k].Owner
-	for i := range w.rom2.InnQuests {
-		q := &w.rom2.InnQuests[i]
-		if q.State != innActive || q.Owner != killer {
-			continue
+	group := effectiveGroup(&e)
+	lastOfGroup := (slices.Contains(w.innMap.GroupTargets, group) || slices.Contains(w.innMap.Raiders, group)) && len(w.innMembers(e.Owner, group)) == 0
+	lastOfOwner := !slices.ContainsFunc(w.entities, func(o Entity) bool { return o.Owner == e.Owner && o.Alive() })
+	unitEvent := e.RetainedU148() == 0
+	keep := w.rom2.InnQuests[:0]
+	for _, q := range w.rom2.InnQuests {
+		hit := false
+		if q.State == innActive {
+			switch q.Kind {
+			case innKill, innIntercept:
+				hit = unitEvent && q.Subject == uint32(e.ID)
+			case innHunt:
+				hit = unitEvent && q.Subject == uint32(e.Class) && q.Owner == killer
+			case innGroupKill, innRaid:
+				hit = lastOfGroup && q.Subject == group && q.Party == e.Owner
+			case innRival:
+				hit = lastOfOwner && q.Subject == e.Owner
+			}
 		}
 		switch {
-		case q.Kind == innKill && q.Subject == uint32(e.ID):
-			q.Progress = q.Count
-		case q.Kind == innHunt && q.Subject == uint32(e.Class):
+		case !hit:
+		case q.Owner == killer:
 			q.Progress = min(q.Progress+1, q.Count)
-		default:
+			if q.Progress >= q.Count {
+				q.State = innFinished
+			}
+		case q.Kind == innIntercept || q.Kind == innRaid:
 			continue
 		}
-		if q.Progress >= q.Count {
-			q.State = innFinished
-		}
+		keep = append(keep, q)
 	}
+	w.rom2.InnQuests = keep
 }
 
 func (w *World) innEscortDeath(e Entity) {

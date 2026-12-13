@@ -5,17 +5,42 @@ import (
 	"slices"
 )
 
+// The quest kinds of the offer blocks (R2-ENGINE-3785) and the quest states.
 const (
-	innKill     = 1
-	innHunt     = 2
-	innEscort   = 4
-	innParcel   = 5
-	innMessage  = 6
-	innActive   = 0
-	innFinished = 1
-	innFailed   = 2
-	innOffered  = 3
+	innKill      = 1
+	innHunt      = 2
+	innGroupKill = 3
+	innEscort    = 4
+	innParcel    = 5
+	innMessage   = 6
+	innZombies   = 8
+	innSkeletons = 9
+	innGhosts    = 10
+	innIntercept = 11
+	innRaid      = 12
+	innRival     = 13
+	innActive    = 0
+	innFinished  = 1
+	innFailed    = 2
+	innOffered   = 3
 )
+
+// innSummons is block 7: the kind a draw of 0, 1 or 2 picks, the class word
+// of the units its Inn counts and whether its reward is h x h / 5 or
+// h x h >> 3 (R2-ENGINE-3851, R2-ENGINE-3852, R2-ENGINE-3786).
+var innSummons = [...]innSummonsRow{{innGhosts, 0x45, false}, {innSkeletons, 0x59, true}, {innZombies, 0x52, true}}
+
+type innSummonsRow struct {
+	kind  uint8
+	class int32
+	fifth bool
+}
+
+// innSummonsFlag is the type-11a flag that opens block 7 (R2-ENGINE-536).
+const innSummonsFlag = 4
+
+// innDraws is the most candidates a block collects (R2-ENGINE-3850).
+const innDraws = 0x100
 
 // InnOfferKey is the first request value that names an offer by its key;
 // a value below it indexes the list the page shows (R2-ENGINE-3731).
@@ -25,28 +50,32 @@ const InnOfferKey = 0x100
 // Inn (R2-ENGINE-1912, R2-ENGINE-2366).
 const InnGiveUp = 0xaaaaaaaa
 
-// innHuntMost is the largest kill count a hunt offer names (R2-ENGINE-536).
-const innHuntMost = 9
+// innHuntMost is the largest kill count a hunt offer names: the inclusive
+// draw of 8, plus 2 (R2-ENGINE-3854).
+const innHuntMost = 10
 
-// innHuntDivisor divides the hero's experience total into a kill offer's
-// reward: the offer classes' reward fields are unread, so a kill pays as a
-// parcel does.
-const innHuntDivisor = 100
-
+// InnSite is one Inn of the map: its structure, key and cell, its type-11a
+// parcel word and its type-11a flags.
 type InnSite struct {
 	Structure StructureID
 	Key       uint32
 	Col, Row  int32
 	Word      uint16
+	Flags     uint32
 }
 
 // InnMap is the map's Inn data: the Inns, the units whose type-6 flag bit 4
-// makes them escorts (block 6) and bit 1 kill targets (block 2), and the
-// item a parcel word names (R2-ENGINE-537).
+// makes them escorts (block 6), bit 1 kill targets (block 2) and bit 2
+// intercept targets (block 4), the group numbers whose type-10 flag 4 makes
+// them group targets (block 3) and flag 8 raiders (block 5), and the item a
+// parcel word names (R2-ENGINE-537).
 type InnMap struct {
 	Sites        []InnSite
 	Escorts      []EntityID
 	Targets      []EntityID
+	Intercepts   []EntityID
+	GroupTargets []uint32
+	Raiders      []uint32
 	ItemFromCode func(uint16) ItemInstance
 }
 
@@ -70,6 +99,9 @@ func (m InnMap) Bind(w *World) []BuildingVisit {
 	}
 	w.innMap.Escorts = slices.Clone(m.Escorts)
 	w.innMap.Targets = slices.Clone(m.Targets)
+	w.innMap.Intercepts = slices.Clone(m.Intercepts)
+	w.innMap.GroupTargets = slices.Clone(m.GroupTargets)
+	w.innMap.Raiders = slices.Clone(m.Raiders)
 	w.innMap.ItemFromCode = m.ItemFromCode
 	if w.innMap.ItemFromCode == nil {
 		w.innMap.ItemFromCode = PlainItem
@@ -150,21 +182,22 @@ func (v BuildingVisit) OpenInn(w *World, privilege byte) {
 			break
 		}
 	}
-	offer := func(kind uint8, subject uint32, dest InnSite, divisor int32) {
-		if dest.Key == 0 || len(w.rom2.InnQuests) >= maxROM2Groups {
-			return
+	add := func(q InnQuest) {
+		if len(w.rom2.InnQuests) < maxROM2Groups {
+			q.State, q.Owner, q.Giver, q.OfferPasses = innOffered, visitor.Owner, site.Key, passes
+			w.rom2.InnQuests = append(w.rom2.InnQuests, q)
 		}
-		w.rom2.InnQuests = append(w.rom2.InnQuests, InnQuest{Kind: kind, State: innOffered, Owner: visitor.Owner, Giver: site.Key, Target: dest.Key, Subject: subject, Reward: total / divisor, OfferPasses: passes})
+	}
+	offer := func(kind uint8, subject uint32, dest InnSite, divisor int32) {
+		if dest.Key != 0 {
+			add(InnQuest{Kind: kind, Target: dest.Key, Subject: subject, Reward: total / divisor})
+		}
 	}
 	s, _ := w.scriptStructure(site.Structure, true)
-	hunt := func(kind uint8, subject uint32, count uint8) {
-		if len(w.rom2.InnQuests) < maxROM2Groups {
-			w.rom2.InnQuests = append(w.rom2.InnQuests, InnQuest{Kind: kind, State: innOffered, Owner: visitor.Owner, Giver: site.Key, Subject: subject, Count: count, Reward: total / innHuntDivisor, OfferPasses: passes})
-		}
-	}
+	// Blocks 1 to 5 and 7 to 9 build on a session map only.
 	if w.visits {
-		if class, count, ok := w.innHuntDraw(visitor.Owner); ok {
-			hunt(innHunt, class, count)
+		if q, ok := w.innHuntDraw(visitor.Owner); ok {
+			add(q)
 		}
 	}
 	var targets []EntityID
@@ -178,7 +211,14 @@ func (v BuildingVisit) OpenInn(w *World, privilege byte) {
 		}
 	}
 	if len(targets) > 0 {
-		hunt(innKill, uint32(targets[w.rng.uniform(int32(len(targets)-1))]), 1)
+		id := targets[w.rng.uniform(int32(len(targets)-1))]
+		unit, _ := w.Entity(id)
+		add(InnQuest{Kind: innKill, Subject: uint32(id), Count: 1, Reward: 2 * unit.ExperienceValue()})
+	}
+	if w.visits {
+		w.innGroupOffer(innGroupKill, w.innMap.GroupTargets, 5, 0, func(owner uint32) bool { return owner != s.Owner }, add)
+		w.innInterceptOffer(visitor.Owner, site, add)
+		w.innGroupOffer(innRaid, w.innMap.Raiders, 6, site.Key, func(owner uint32) bool { return w.relations.Hostile(visitor.Owner, owner) }, add)
 	}
 	var escorts []EntityID
 	for _, id := range w.innMap.Escorts {
@@ -191,6 +231,18 @@ func (v BuildingVisit) OpenInn(w *World, privilege byte) {
 		escort := escorts[w.rng.uniform(int32(len(escorts)-1))]
 		offer(innEscort, uint32(escort), w.otherInn(site.Key), 33)
 	}
+	if w.visits {
+		if site.Flags&innSummonsFlag != 0 {
+			row := innSummons[w.rng.uniform(int32(len(innSummons)-1))]
+			add(InnQuest{Kind: row.kind, Target: site.Key, Count: uint8(w.rng.uniform(6) + 3)})
+		}
+		w.innRivalOffer(s.Owner, add)
+		if dest := w.otherInn(site.Key); dest.Key != 0 {
+			if ticks, ok := w.innMessageTime(site, dest, hero); ok {
+				add(InnQuest{Kind: innMessage, Target: dest.Key, Subject: uint32(hero.ID), Duration: ticks, Reward: total / 50})
+			}
+		}
+	}
 	dest := w.otherInn(site.Key)
 	if site.Word != 0 {
 		offer(innParcel, uint32(site.Word), dest, 100)
@@ -198,12 +250,15 @@ func (v BuildingVisit) OpenInn(w *World, privilege byte) {
 }
 
 // innHuntDraw is block 1 of the offer generator: the living creatures of
-// owners that hold no main hero, counted per class in entity order, one class
-// drawn and its count kept to nine (R2-ENGINE-536). DIV-5310 names the gates
-// this build does not apply.
-func (w *World) innHuntDraw(visitor uint32) (uint32, uint8, bool) {
+// owners that hold no main hero, counted per class in entity order, and one
+// class drawn. Its count is drawn by how many the map holds, and its reward
+// is the count times the experience value of the class's first creature
+// (R2-ENGINE-536, R2-ENGINE-3854). DIV-5310 names the gates this build does
+// not apply and the unit-table value it stands in for.
+func (w *World) innHuntDraw(visitor uint32) (InnQuest, bool) {
 	var classes []int32
 	counts := make(map[int32]int)
+	values := make(map[int32]int32)
 	for _, e := range w.entities {
 		if e.TypeID == 0 || e.Owner == visitor || !e.Alive() || e.OffMap || e.Decay != DecayNone {
 			continue
@@ -213,14 +268,164 @@ func (w *World) innHuntDraw(visitor uint32) (uint32, uint8, bool) {
 		}
 		if counts[e.Class] == 0 {
 			classes = append(classes, e.Class)
+			values[e.Class] = e.ExperienceValue()
 		}
 		counts[e.Class]++
 	}
 	if len(classes) == 0 {
-		return 0, 0, false
+		return InnQuest{}, false
 	}
 	class := classes[w.rng.uniform(int32(len(classes)-1))]
-	return uint32(class), uint8(min(counts[class], innHuntMost)), true
+	var count int32
+	switch n := counts[class]; {
+	case n < 2:
+		count = w.rng.uniform(3) + 1
+	case n < 4:
+		count = w.rng.uniform(4) + 2
+	case n < 8:
+		count = w.rng.uniform(5) + 2
+	default:
+		count = w.rng.uniform(8) + 2
+	}
+	return InnQuest{Kind: innHunt, Subject: uint32(class), Count: uint8(count), Reward: count * values[class]}, true
+}
+
+// innComputerOwners are the owners of living units that hold no main hero,
+// ascending: the players a block walks.
+func (w *World) innComputerOwners() []uint32 {
+	var owners []uint32
+	for _, e := range w.entities {
+		if !e.Alive() || slices.Contains(owners, e.Owner) {
+			continue
+		}
+		if _, player := w.innHero(e.Owner); !player {
+			owners = append(owners, e.Owner)
+		}
+	}
+	slices.Sort(owners)
+	return owners
+}
+
+// innMembers are the living members of owner's group number, in entity
+// order.
+func (w *World) innMembers(owner, group uint32) []int {
+	var out []int
+	for i := range w.entities {
+		e := &w.entities[i]
+		if e.Owner == owner && effectiveGroup(e) == group && e.Alive() {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// innNamed reports whether a registered quest already names the unit or
+// group a block would offer: a kill or intercept names a unit, a group kill
+// or raid a group (R2-ENGINE-3850).
+func (w *World) innNamed(group bool, owner, subject uint32) bool {
+	return slices.ContainsFunc(w.rom2.InnQuests, func(q InnQuest) bool {
+		if q.Subject != subject || q.State == innOffered {
+			return false
+		}
+		if group {
+			return q.Party == owner && (q.Kind == innGroupKill && q.State == innActive || q.Kind == innRaid)
+		}
+		return q.Kind == innKill && q.State == innActive || q.Kind == innIntercept
+	})
+}
+
+// innGroupOffer is blocks 3 and 5: the flagged groups of the computer owners
+// admit takes, each with a living member and named by no quest, one drawn;
+// its reward is scale times its largest member's experience value
+// (R2-ENGINE-3850). Block 5's quest names the giving Inn as target.
+func (w *World) innGroupOffer(kind uint8, flagged []uint32, scale int32, target uint32, admit func(uint32) bool, add func(InnQuest)) {
+	type candidate struct {
+		owner, group uint32
+		value        int32
+	}
+	var found []candidate
+	for _, owner := range w.innComputerOwners() {
+		if !admit(owner) {
+			continue
+		}
+		for _, group := range flagged {
+			members := w.innMembers(owner, group)
+			if len(members) == 0 || w.innNamed(true, owner, group) || len(found) >= innDraws {
+				continue
+			}
+			c := candidate{owner: owner, group: group}
+			for _, i := range members {
+				c.value = max(c.value, w.entities[i].ExperienceValue())
+			}
+			found = append(found, c)
+		}
+	}
+	if len(found) == 0 {
+		return
+	}
+	c := found[w.rng.uniform(int32(len(found)-1))]
+	add(InnQuest{Kind: kind, Subject: c.group, Party: c.owner, Target: target, Reward: scale * c.value})
+}
+
+// innInterceptOffer is block 4: the type-6 bit-2 units of the computer
+// owners hostile to the visitor, living and named by no quest, one drawn;
+// it names the giving Inn and pays 3 x the unit's experience value
+// (R2-ENGINE-3850).
+func (w *World) innInterceptOffer(visitor uint32, site InnSite, add func(InnQuest)) {
+	owners := w.innComputerOwners()
+	var found []EntityID
+	for _, id := range w.innMap.Intercepts {
+		unit, ok := w.Entity(id)
+		if ok && unit.Alive() && !unit.OffMap && slices.Contains(owners, unit.Owner) && w.relations.Hostile(visitor, unit.Owner) &&
+			!w.innNamed(false, 0, uint32(id)) && len(found) < innDraws {
+			found = append(found, id)
+		}
+	}
+	if len(found) == 0 {
+		return
+	}
+	unit, _ := w.Entity(found[w.rng.uniform(int32(len(found)-1))])
+	add(InnQuest{Kind: innIntercept, Subject: uint32(unit.ID), Target: site.Key, Reward: 3 * unit.ExperienceValue()})
+}
+
+// innRivalOffer is block 8: the computer owners the Inn's owner is hostile
+// to that hold a structure, one drawn; it pays 10 x the largest experience
+// value of that owner's units (R2-ENGINE-3851).
+func (w *World) innRivalOffer(innOwner uint32, add func(InnQuest)) {
+	var found []uint32
+	for _, owner := range w.innComputerOwners() {
+		if w.relations.Hostile(innOwner, owner) && slices.ContainsFunc(w.structures, func(s Structure) bool { return s.Owner == owner }) && len(found) < innDraws {
+			found = append(found, owner)
+		}
+	}
+	if len(found) == 0 {
+		return
+	}
+	owner := found[w.rng.uniform(int32(len(found)-1))]
+	var value int32
+	for _, e := range w.entities {
+		if e.Owner == owner && e.Alive() {
+			value = max(value, e.ExperienceValue())
+		}
+	}
+	add(InnQuest{Kind: innRival, Subject: owner, Reward: 10 * value})
+}
+
+// innMessageTime is block 9's time limit in ticks: the distance between the
+// two Inns times 256 times (r + 1.5) over the hero's speed, truncated
+// (R2-ENGINE-3851). r is a draw of 0..0x7fff over 0x8000 and the speed
+// stands for the hero's word +0x8c; DIV-5310 keeps both open. The distance
+// is held in 16 fraction bits, so the product is exact integer arithmetic. A
+// hero of no speed has no message offer.
+func (w *World) innMessageTime(from, to InnSite, hero Entity) (uint32, bool) {
+	if hero.Speed <= 0 {
+		return 0, false
+	}
+	dx := int64(byte(from.Col)) - int64(byte(to.Col))
+	dy := int64(byte(from.Row)) - int64(byte(to.Row))
+	distance := isqrt64((dx*dx + dy*dy) << 32)
+	r := int64(w.rng.raw()) + 0xc000
+	return uint32(int32(distance * r / (int64(hero.Speed) << 23))), true
 }
 
 func (q InnQuest) payment() int32 { return min(max(q.Reward, 250), 16383000) / 250 * 250 }
@@ -242,14 +447,19 @@ func (q *InnQuest) preparePrizes(w *World) {
 }
 
 // InnOption is one entry of an Inn's list for its visitor: an offer, named
-// by Request from InnOfferKey up, or a prize, named by its index. Kind is the
-// offer's quest kind, Subject its unit or class and Count its kill count.
+// by Request from InnOfferKey up, or a reward, named by its index. Kind is
+// the offer's quest kind, Subject its unit, class, group, player or hero,
+// Party a group's owner, Count its kill count or threshold and Duration a
+// message's time limit in ticks. A reward list is the gold, the experience
+// and the prize items, the last item the enchant entry (R2-ENGINE-3855).
 type InnOption struct {
 	Key      string
 	Request  uint32
 	Kind     uint8
 	Subject  uint32
+	Party    uint32
 	Count    uint8
+	Duration uint32
 	Target   uint32
 	Col, Row int32
 	Item     uint16
@@ -280,11 +490,14 @@ func (v BuildingVisit) InnOptions(w *World) []InnOption {
 			if !q.Ready {
 				return nil
 			}
-			out = nil
+			out = []InnOption{{Key: "treasuremoney", Amount: q.payment(), quest: i}, {Key: "treasurexp", Amount: q.payment(), quest: i}}
 			for j, item := range q.Prizes {
-				out = append(out, InnOption{Key: "treasureitem", Item: item.Code, quest: i, prize: j})
+				key := "treasureitem"
+				if j == len(q.Prizes)-1 {
+					key = "treasureenchant"
+				}
+				out = append(out, InnOption{Key: key, Item: item.Code, quest: i, prize: j})
 			}
-			out = append(out, InnOption{Key: "treasuremoney", Amount: q.payment(), quest: i}, InnOption{Key: "treasurexp", Amount: q.payment(), quest: i})
 			for j := range out {
 				out[j].Request = uint32(j)
 			}
@@ -294,10 +507,14 @@ func (v BuildingVisit) InnOptions(w *World) []InnOption {
 	return out
 }
 
+// Seconds is a message offer's time limit in whole seconds: the arrival
+// check reads Duration in sixteenths of a second.
+func (o InnOption) Seconds() uint32 { return o.Duration >> 4 }
+
 // option is quest row i as a list entry; a delivery whose Inn the map no
 // longer holds has none.
 func (q InnQuest) option(w *World, i int) (InnOption, bool) {
-	o := InnOption{Key: fmt.Sprintf("quest%d", q.Kind), Kind: q.Kind, Subject: q.Subject, Count: q.Count, Target: q.Target, Giver: q.Giver, quest: i}
+	o := InnOption{Key: fmt.Sprintf("quest%d", q.Kind), Kind: q.Kind, Subject: q.Subject, Party: q.Party, Count: q.Count, Duration: q.Duration, Target: q.Target, Giver: q.Giver, quest: i}
 	if q.Target == 0 {
 		return o, true
 	}
@@ -402,9 +619,10 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) bool {
 	return true
 }
 
-// payInnOption pays one entry of a finished quest's reward list to the
-// visitor: gold to the purse, experience through skill training, an item to
-// the pack.
+// payInnOption pays the one chosen entry of a finished quest's reward list
+// to the visitor: gold to the purse, experience through skill training, an
+// item to the pack, the enchant entry by innEnchant (R2-ENGINE-2342,
+// R2-ENGINE-2369).
 func (w *World) payInnOption(e Entity, q InnQuest, o InnOption) bool {
 	switch o.Key {
 	case "treasuremoney":
@@ -413,54 +631,17 @@ func (w *World) payInnOption(e Entity, q InnQuest, o InnOption) bool {
 		w.innTraining(indexOfEntity(w.entities, e.ID), q.payment())
 	case "treasureitem":
 		return o.prize < len(q.Prizes) && w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], 1)}, w.Purse(e.Owner))
+	case "treasureenchant":
+		return o.prize < len(q.Prizes) && w.innEnchant(e, q.Prizes[o.prize])
 	}
 	return true
 }
 
-// InnReward is what a hand-in paid: gold, experience and the items that
-// fitted the pack.
-type InnReward struct {
-	Kind             uint8
-	Gold, Experience int32
-	Items            int
-}
-
-// InnHandIn settles the visitor's finished quest of this Inn on a session
-// map, where the page has no reward list to choose from: every entry of the
-// list is paid, then the quest is removed so the Inn offers again. An entry
-// that cannot be paid (a full pack) is lost with the list. A quest of no
-// reward builds no list and stays finished (R2-ENGINE-2342).
-func (v BuildingVisit) InnHandIn(w *World) (InnReward, bool) {
-	e, site, ok := v.inn(w)
-	if !ok || !w.visits {
-		return InnReward{}, false
-	}
-	i := slices.IndexFunc(w.rom2.InnQuests, func(q InnQuest) bool {
-		return q.Owner == e.Owner && q.Giver == site.Key && q.State == innFinished
-	})
-	if i < 0 {
-		return InnReward{}, false
-	}
-	q := w.rom2.InnQuests[i]
-	if !q.Ready {
-		return InnReward{}, false
-	}
-	paid := InnReward{Kind: q.Kind}
-	for _, o := range v.InnOptions(w) {
-		if !w.payInnOption(e, q, o) {
-			continue
-		}
-		switch o.Key {
-		case "treasuremoney":
-			paid.Gold = q.payment()
-		case "treasurexp":
-			paid.Experience = q.payment()
-		case "treasureitem":
-			paid.Items++
-		}
-	}
-	w.rom2.InnQuests = slices.Delete(w.rom2.InnQuests, i, i+1)
-	return paid, true
+// innEnchant applies the enchant entry. The original calls the item's slots
+// +0x38 and +0x3c, whose effect is unread (R2-ENGINE-2369); this build puts
+// the item in the pack as an ordinary prize (DIV-6231).
+func (w *World) innEnchant(e Entity, item ItemInstance) bool {
+	return w.TradeCarried(e.ID, nil, []ItemStack{StackItem(item, 1)}, w.Purse(e.Owner))
 }
 
 // InnSettled is the visitor's finished and failed quests: the entries a

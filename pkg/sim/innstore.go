@@ -44,10 +44,43 @@ type InnQuest struct {
 	Prizes                        []ItemInstance `json:",omitempty"`
 	Ready                         bool           `json:",omitempty"`
 	OfferPasses                   uint8          `json:",omitempty"`
-	// Count is a hunt's kill count; zero on every other kind.
+	// Count is a hunt's kill count or a summons quest's threshold; zero on
+	// every other kind.
 	Count uint8 `json:",omitempty"`
 	// Progress is the kills counted toward Count; zero on every other kind.
 	Progress uint8 `json:",omitempty"`
+	// Party is the owner of a group kill's or raid's group; zero on every
+	// other kind.
+	Party uint32 `json:",omitempty"`
+}
+
+// innTargets is what each quest kind keeps in Target: no Inn, another Inn
+// than the giver, or the giving Inn itself.
+var innTargets = map[uint8]uint8{innKill: 0, innHunt: 0, innGroupKill: 0, innRival: 0,
+	innEscort: 1, innParcel: 1, innMessage: 1, innZombies: 2, innSkeletons: 2, innGhosts: 2, innIntercept: 2, innRaid: 2}
+
+// validInnQuest reports whether q's fields fit its kind.
+func validInnQuest(q InnQuest) bool {
+	place, known := innTargets[q.Kind]
+	switch {
+	case !known,
+		place == 0 && q.Target != 0,
+		place == 1 && (q.Target == 0 || q.Target == q.Giver),
+		place == 2 && q.Target != q.Giver,
+		q.Party != 0 && q.Kind != innGroupKill && q.Kind != innRaid:
+		return false
+	}
+	switch q.Kind {
+	case innKill:
+		return q.Count == 1
+	case innHunt:
+		return q.Count != 0 && q.Count <= innHuntMost
+	case innZombies, innSkeletons, innGhosts:
+		return q.Count >= 3 && q.Count <= 9 && q.Subject == 0
+	case innParcel:
+		return q.Count == 0 && q.Subject != 0 && q.Subject <= 65535
+	}
+	return q.Count == 0
 }
 
 func cloneInnQuests(rows []InnQuest) []InnQuest {
@@ -77,11 +110,7 @@ func (r innRecords) validate() error {
 		return fmt.Errorf("sim: too many inn quests")
 	}
 	for _, q := range rows {
-		hunt := q.Kind == innKill || q.Kind == innHunt
-		if !hunt && (q.Kind < innEscort || q.Kind > innMessage || q.Target == 0 || q.Target == q.Giver || q.Count != 0) ||
-			hunt && (q.Target != 0 || q.Kind == innKill && q.Count != 1 || q.Count == 0 || q.Count > innHuntMost) ||
-			q.State > innOffered || q.Owner == 0 || q.Progress > q.Count ||
-			q.Kind == innParcel && (q.Subject == 0 || q.Subject > 65535) ||
+		if !validInnQuest(q) || q.State > innOffered || q.Owner == 0 || q.Progress > q.Count ||
 			len(q.Prizes) > 254 || q.Ready && q.State != innFinished || !q.Ready && len(q.Prizes) > 0 ||
 			q.OfferPasses > 121 || q.State != innOffered && q.OfferPasses != 0 {
 			return fmt.Errorf("sim: invalid inn quest for player %d at inn %d", q.Owner, q.Giver)

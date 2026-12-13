@@ -82,7 +82,7 @@ var hostInnProfiles = map[town.InnMode]*innProfile{
 		sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
 		rows:  innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
 		seats: innQuestCards, mark: mainSlotQuestGiven,
-		markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}}},
+		markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}, {Value: "price", Place: int(ui.RoomCaptionBottomLeft)}}},
 		cardFont:       true, noFirstSeat: true, noRoomTip: true, visitPage: true},
 }
 
@@ -116,8 +116,9 @@ func (t *townScreen) innPageSeats() ([]innSeat, int) {
 }
 
 // questSeats are the cards of the Inn's list for the visitor: the held quest
-// alone while the visitor holds one of this Inn, else the offers in list
-// order (R2-ENGINE-2341: no list is built while a quest of the Inn is open).
+// alone while the visitor holds one of this Inn, else the list in order: the
+// offers, or a finished quest's reward entries (R2-ENGINE-2341: no list is
+// built while a quest of the Inn is open; R2-ENGINE-3855).
 func (t *townScreen) questSeats() []innSeat {
 	v := t.visit
 	w := v.live.world
@@ -126,12 +127,20 @@ func (t *townScreen) questSeats() []innSeat {
 	}
 	var out []innSeat
 	for _, o := range v.building.InnOptions(w) {
-		if o.Kind != 0 {
-			o := o
-			out = append(out, innSeat{index: len(out), quest: &o})
-		}
+		o := o
+		out = append(out, innSeat{index: len(out), quest: &o})
 	}
 	return out
+}
+
+// rewardPage reports whether the map Inn's page shows a reward list: its
+// seats are reward entries, which carry no quest kind.
+func (t *townScreen) rewardPage() bool {
+	if !t.questPage() {
+		return false
+	}
+	seats := t.questSeats()
+	return len(seats) > 0 && seats[0].quest.Kind == 0
 }
 
 // innPage reports whether room r is an inn page. The key is the page and

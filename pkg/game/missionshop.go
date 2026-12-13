@@ -208,7 +208,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	k := mw.managedMember(hero)
 	e, alive := mw.world.Entity(hero)
 	if mw.shop.class == sim.VisitInn && mw.mission.buildings.visits && alive {
-		t.handInQuest(mw, hero, e.Owner)
+		t.openQuestInn(mw, hero, e.Owner)
 	}
 	items, held := mw.world.CarriedItems(hero)
 	if k < 0 || !alive || !e.Alive() || !held {
