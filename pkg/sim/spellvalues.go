@@ -57,6 +57,12 @@ func spellDurationOf(s *spellRow, r Rules, rule SpellRule, power int32, p durati
 // of a unit times 1.025^power (durationSlow) or 1.05^power (durationFast),
 // truncated, saturating at durationTickCeiling.
 func lastingTicks(power int32, base int32, scale durationScale) uint16 {
+	return lastingTicksStored(power, base, scale, false)
+}
+
+// lastingTicksStored is lastingTicks whose word either saturates or, with
+// wrap, keeps the low 16 bits of the product (R2-ENGINE-4046).
+func lastingTicksStored(power int32, base int32, scale durationScale, wrap bool) uint16 {
 	if base <= 0 {
 		return 0
 	}
@@ -73,7 +79,7 @@ func lastingTicks(power int32, base int32, scale durationScale) uint16 {
 			factor = durationFastQ56[power]
 		}
 		hi, lo := bits.Mul64(m, factor)
-		if hi>>56 != 0 {
+		if hi>>56 != 0 && !wrap {
 			return durationTickCeiling
 		}
 		v = hi<<8 | lo>>56
@@ -85,7 +91,7 @@ func lastingTicks(power int32, base int32, scale durationScale) uint16 {
 		carry, _ := bits.Mul64(f.Frac, m)
 		v = f.Whole*m + carry
 	}
-	if v > durationTickCeiling {
+	if v > durationTickCeiling && !wrap {
 		return durationTickCeiling
 	}
 	return uint16(v)
@@ -205,6 +211,9 @@ func spellLastingTicksUnder(s *spellRow, r Rules, rule SpellRule, power int32) u
 			// application and in the spell record alike.
 			return uint16(min(int64(power)<<4, durationTickCeiling))
 		}
+		if s.durationWraps && spellArmOf(rule.arm()).durationLaw == lawSlow {
+			return lastingTicksStored(power, rule.SpellDuration, durationSlow, true)
+		}
 		return spellLastingTicks(rule, power)
 	}
 	base := int64(rule.SpellDuration)
@@ -214,7 +223,11 @@ func spellLastingTicksUnder(s *spellRow, r Rules, rule SpellRule, power int32) u
 	if base <= 0 {
 		return 0
 	}
-	return uint16(min(base*16*int64(f)/1000, durationTickCeiling))
+	v := base * 16 * int64(f) / 1000
+	if s.durationWraps && spellArmOf(rule.arm()).durationLaw == lawSlow {
+		return uint16(v)
+	}
+	return uint16(min(v, durationTickCeiling))
 }
 
 // lastingRule reports a row whose point effect lasts its power-scaled
