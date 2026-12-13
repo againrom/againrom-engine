@@ -150,7 +150,11 @@ func TestCutsceneLibraryRulesRowsAndButtonsByLayout(t *testing.T) {
 		if box.Rows != rows || !box.Ruled || box.Pitch != 19 {
 			t.Fatalf("%s: list box %d rows ruled %v", game, box.Rows, box.Ruled)
 		}
-		pic := a.composeCutsceneLibrary()
+		var pic *image.RGBA
+		calls := recordWidgets(t, func() { pic = a.composeCutsceneLibrary() })
+		if len(calls) == 0 || calls[0].kind != widgetFrame || calls[0].rect != image.Rect(124, 60, 516, 420) {
+			t.Fatalf("%s: expected a centred 392x360 frame, got %v", game, calls)
+		}
 		x := box.Rect.Min.X + 3*box.Rect.Dx()/4
 		for i := 0; i < rows; i++ {
 			r := box.Row(i)

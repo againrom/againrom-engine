@@ -1271,14 +1271,11 @@ func (mw *mapWorld) syncJoinedHeroes() {
 		}
 		mw.figures[id] = memberFigureID(*member)
 		if body, dir, ok := redressPartyMember(mw.world, id, member, mw.mission.list, heroInPlay); ok {
-			LoadHeroBody(mw.mission.src, mw.units, dir, body)
-			if mw.units != nil {
-				if art := mw.units.Bodies[data.HeroBodyKey(dir, body)]; art != nil {
-					if mw.art == nil {
-						mw.art = make(map[sim.EntityID]*terrain.UnitClass)
-					}
-					mw.art[id] = art
+			if art := LoadHeroBody(mw.mission.src, mw.units, dir, body, member.Mage); art != nil {
+				if mw.art == nil {
+					mw.art = make(map[sim.EntityID]*terrain.UnitClass)
 				}
+				mw.art[id] = art
 			}
 		}
 		if mw.chars == nil {
@@ -1546,7 +1543,7 @@ func canonicalizePartyAppearance(ms *Mission, units *terrain.UnitSet, src entryS
 			continue
 		}
 		if body, dir, ok := redressPartyMember(ms.World, ms.Start.IDs[i], &ms.Party[i], list, heroCreated); ok {
-			LoadHeroBody(src, units, dir, body)
+			LoadHeroBody(src, units, dir, body, member.Mage)
 		}
 	}
 	redressPlacedHeroes(ms, list)
@@ -1620,7 +1617,7 @@ func (mw *mapWorld) redressEquipped(before []wornBefore) {
 			continue
 		}
 		if body, dir, ok := redressPartyMember(mw.world, b.id, member, mw.mission.list, heroInPlay); ok {
-			LoadHeroBody(mw.mission.src, mw.units, dir, body)
+			LoadHeroBody(mw.mission.src, mw.units, dir, body, member.Mage)
 		}
 	}
 }
@@ -1663,7 +1660,7 @@ func (mw *mapWorld) redressLifeChanges(before map[sim.EntityID]bool) {
 		}
 		if member := mw.equippedMember(id); member != nil {
 			if body, dir, ok := redressPartyMember(mw.world, id, member, mw.mission.list, heroInPlay); ok {
-				LoadHeroBody(mw.mission.src, mw.units, dir, body)
+				LoadHeroBody(mw.mission.src, mw.units, dir, body, member.Mage)
 			}
 			continue
 		}
@@ -1724,7 +1721,7 @@ func partyArt(ms *Mission, units *terrain.UnitSet) map[sim.EntityID]*terrain.Uni
 	var out map[sim.EntityID]*terrain.UnitClass
 	for i := 0; i < n; i++ {
 		member := ms.Party[i]
-		body := units.Bodies[data.HeroBodyKey(member.BodyDir, data.HeroBody(member.Body))]
+		body := LoadHeroBody(nil, units, member.BodyDir, data.HeroBody(member.Body), member.Mage)
 		if body == nil {
 			continue
 		}
@@ -1752,7 +1749,7 @@ func missionAppearanceArt(ms *Mission, units *terrain.UnitSet, list data.BodyLis
 		}
 		if e, ok := ms.World.Entity(id); ok && e.Decay >= sim.DecayBones {
 			if class, matched := data.HeroBodyClass(data.HeroBody(member.Body)); matched {
-				if resolved := rosterBodyArt(units, src, drawnTypeID(e, heroes), member.BodyDir, data.HeroBody(member.Body), class); resolved != nil {
+				if resolved := rosterBodyArt(units, src, drawnTypeID(e, heroes), member.BodyDir, data.HeroBody(member.Body), class, member.Mage); resolved != nil {
 					if out == nil {
 						out = make(map[sim.EntityID]*terrain.UnitClass)
 					}
@@ -1778,7 +1775,7 @@ func missionAppearanceArt(ms *Mission, units *terrain.UnitSet, list data.BodyLis
 		}
 		body, dir := look.Body, look.Dir
 		e, _ := ms.World.Entity(id)
-		resolved := rosterBodyArt(units, src, drawnTypeID(e, heroes), dir, body, look.Class)
+		resolved := rosterBodyArt(units, src, drawnTypeID(e, heroes), dir, body, look.Class, member.Mage)
 		if resolved == nil {
 			continue
 		}
@@ -1843,15 +1840,14 @@ func placedClientHeroes(ms *Mission, t *mapload.Table) map[sim.EntityID]int32 {
 // rosterBodyArt is the art of a placed person drawn from worn equipment. A rider
 // keeps his own mounted class record: the equipment body class names a foot
 // sheet (UNIT-APPEAR-030, HERO-DOLL-078).
-func rosterBodyArt(units *terrain.UnitSet, src terrain.EntrySource, typeID int32, dir string, body data.HeroBody, class int32) *terrain.UnitClass {
+func rosterBodyArt(units *terrain.UnitSet, src terrain.EntrySource, typeID int32, dir string, body data.HeroBody, class int32, mage bool) *terrain.UnitClass {
 	if data.FigureHasHorse(typeID) && !data.FigureIsHero(typeID) {
 		if own := units.Classes[typeID]; own != nil {
 			return own
 		}
 	}
 	if data.FigureIsHero(typeID) {
-		LoadHeroBody(src, units, dir, body)
-		if pc := units.Bodies[data.HeroBodyKey(dir, body)]; pc != nil {
+		if pc := LoadHeroBody(src, units, dir, body, mage); pc != nil {
 			return pc
 		}
 	}
@@ -3315,17 +3311,7 @@ func (mw *mapWorld) refreshAppearance() {
 	}
 	look := heroAppearance(mw.world, id, subject, mw.invParty.list, heroInPlay)
 	body, dir, class := look.Body, look.Dir, look.Class
-	key := data.HeroBodyKey(dir, body)
-	LoadHeroBody(mw.mission.src, mw.units, dir, body)
-
-	// A NIL BUNDLE RESOLVES NOTHING, LoadHeroBody's own guard restated for
-	// the read below: that call already skipped over a nil mw.units without
-	// touching it, and this function must too before indexing its own Bodies
-	// field.
-	if mw.units == nil {
-		return
-	}
-	resolved := mw.units.Bodies[key]
+	resolved := LoadHeroBody(mw.mission.src, mw.units, dir, body, subject.Mage)
 	if resolved == nil {
 		return
 	}

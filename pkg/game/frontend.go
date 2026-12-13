@@ -720,7 +720,7 @@ func newInstallResources(in installInputs) (InstallResources, error) {
 
 	openingParty := MissionParty(defs.StartWeapon, defs.Bodies, table)
 	if units != nil {
-		LoadHeroBody(archives.Containers, units, openingParty[0].BodyDir, data.HeroBody(openingParty[0].Body))
+		LoadHeroBody(archives.Containers, units, openingParty[0].BodyDir, data.HeroBody(openingParty[0].Body), openingParty[0].Mage)
 	}
 
 	// AN UNREADABLE STRUCTURE REGISTRY FAILS STARTUP, for the reason an

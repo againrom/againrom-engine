@@ -312,17 +312,19 @@ func (a *App) composeCutsceneLibrary() *image.RGBA {
 	if a.assets != nil {
 		draw.Draw(dst, dst.Bounds(), a.assets.Compose(a.sel.State()), image.Point{}, draw.Src)
 	}
-	drawFrame(dst, windowFrame(a.cutsceneLayout().Panel.Rectangle(), a.flow.menuArt))
+	layout := a.cutsceneLayout()
+	panel := windowFrame(layout.Panel.Rectangle(), a.flow.menuArt)
+	panel.Snap = true
+	drawFrame(dst, panel)
 	font := a.flow.menuFont
 	if font == nil {
 		return dst
 	}
-	drawTownShellText(dst, font, a.media.words.Title, a.cutsceneLayout().Title.Rectangle(), townShellText)
+	drawTownShellText(dst, font, a.media.words.Title, layout.Title.Rectangle(), townShellText)
 	entries := a.seenCutscenes()
 	list := a.movieList()
 	pointer, pointerOK := a.pointerFrame()
 	box := a.movieListBox()
-	layout := a.cutsceneLayout()
 	drawListBox(dst, font, a.media.scroll, box, list, func(row, _ int) string { return entries[row].Title }, pointer, pointerOK)
 	// The message line stands a button's height and a gap above the buttons.
 	messageY := layout.OK.Rectangle().Min.Y - 26

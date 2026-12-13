@@ -1,15 +1,16 @@
 package ui
 
 import (
-	"againrom/pkg/ui/widgetkit"
 	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"againrom/pkg/render/text"
+	"againrom/pkg/ui/widgetkit"
 )
 
 const cheatChatLimit = 256
@@ -124,8 +125,19 @@ func (a *App) stepCheatChat(in appInput) appInput {
 			c.recall(in.Up)
 		default:
 			if !in.Viewer.Alt {
-				c.line = widgetkit.EditText(TextInputState{Text: c.line}, textInputKeys(in),
-					TextInputRules{AppendOnly: true, SplitLineBreaks: true, ByteLimit: cheatChatLimit}).Text
+				keys := textInputKeys(in)
+				rules := TextInputRules{AppendOnly: true, SplitLineBreaks: true, ByteLimit: cheatChatLimit}
+				if keys.Backspace {
+					c.line = widgetkit.EditText(TextInputState{Text: c.line}, TextInputKeys{Backspace: true}, rules).Text
+					if n := len(c.history); c.line == "" && n > 0 {
+						c.line = c.history[n-1]
+						c.history = slices.Delete(c.history, n-1, n)
+					}
+					keys.Backspace = false
+				}
+				if keys.Typed != "" {
+					c.line = widgetkit.EditText(TextInputState{Text: c.line}, keys, rules).Text
+				}
 				c.pos = len(c.history)
 			}
 		}

@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [BASE] A fallen mage keeps the mage look even with a sword; Backspace on an empty mission chat line brings back the last line; the View Cutscenes window is centred in its frame.
+
 ## 0.171.0
 
 ### For players

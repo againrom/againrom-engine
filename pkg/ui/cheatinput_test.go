@@ -529,4 +529,35 @@ func TestCheatChatHistoryRecallsSessionLines(t *testing.T) {
 	if len(chats) != 4 || len(a.cheatInput.history) != 3 {
 		t.Fatalf("sent %v, history %v", chats, a.cheatInput.history)
 	}
+	key("escape")
+	key("enter")
+	if err := a.HeadlessType("Я", false); err != nil {
+		t.Fatal(err)
+	}
+	key("backspace")
+	if got := state(); got != "#three" {
+		t.Fatalf("Backspace on the last character restored %q", got)
+	}
+	key("up")
+	if got := state(); got != "#two" {
+		t.Fatalf("Up after restore shows %q", got)
+	}
+	key("down")
+	if got := state(); got != "#three" {
+		t.Fatalf("Down lost the restored draft: %q", got)
+	}
+	key("escape")
+	key("enter")
+	key("backspace")
+	if got := state(); got != "#two" || len(chats) != 4 || len(a.cheatInput.history) != 1 {
+		t.Fatalf("Backspace on empty: draft %q, sent %v, history %v", got, chats, a.cheatInput.history)
+	}
+	key("escape")
+	key("enter")
+	in := a.headlessIdleInput()
+	in.Backspace, in.Typed = true, "!"
+	a.step(in, a.headlessAt())
+	if got := state(); got != "#one!" || len(a.cheatInput.history) != 0 {
+		t.Fatalf("Backspace with text: draft %q, history %v", got, a.cheatInput.history)
+	}
 }

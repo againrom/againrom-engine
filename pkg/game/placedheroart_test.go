@@ -9,6 +9,44 @@ import (
 	"againrom/pkg/sim"
 )
 
+func TestHeroCorpseFollowsMemberWithSharedEquipment(t *testing.T) {
+	src := missionSource{}
+	for _, body := range []data.HeroBody{data.BodySwordsman, data.BodyUnarmed, data.BodyMageStaff} {
+		src[graphicsPrefix+data.HeroSheetPath(data.HeroDirHeroes, body)] = regCurSheet256()
+	}
+	list := data.NewBodyList(data.BodyUnarmed, data.BodySwordsman)
+	var worn [sim.EquipSlots]uint16
+	worn[0] = appearanceCode(appearRowSword)
+	worn[data.HeroArmourSlot-1] = appearanceCode(1)
+	for _, mage := range []bool{false, true} {
+		w := heroAppearanceWorld(t, []sim.Entity{
+			{ID: 1, X: 3, Y: 3, HP: 10, MaxHP: 10, TypeID: sim.HeroTypeID(mage, false)},
+			{ID: 2, X: 5, Y: 5, HP: 10, MaxHP: 10, TypeID: sim.HeroTypeID(!mage, false)},
+		}, []sim.Stock{{ID: 1, Equipped: worn}, {ID: 2, Equipped: worn}})
+		set := &terrain.UnitSet{Classes: map[int32]*terrain.UnitClass{
+			1: {Name: "unarmed"}, 3: {Name: "swordsman"}, 24: {Name: "mage_st"},
+		}}
+		ms := &Mission{World: w, Party: []mapload.PartyMember{{Mage: mage}},
+			Start: mapload.Start{IDs: []sim.EntityID{1}, Roster: map[sim.EntityID]mapload.PartyMember{2: {Mage: !mage}}}}
+		canonicalizePartyAppearance(ms, set, src, list)
+		art := missionAppearanceArt(ms, set, list, src, nil)
+		for i, isMage := range []bool{mage, !mage} {
+			id := sim.EntityID(i + 1)
+			want := "unarmed"
+			if isMage {
+				want = "mage_st"
+			}
+			got := art[id]
+			if got == nil || got.Name != "swordsman" || got.Corpse == nil {
+				t.Fatalf("hero %d: missing swordsman or corpse, got %+v", id, got)
+			}
+			if got.Corpse.Name != want {
+				t.Fatalf("party mage %v, hero %d: fell as %s, want %s", mage, id, got.Corpse.Name, want)
+			}
+		}
+	}
+}
+
 func TestKilledPlacedHeroKeepsPCBodyBindingThroughDecay(t *testing.T) {
 	const id sim.EntityID = 55
 	var worn [sim.EquipSlots]uint16

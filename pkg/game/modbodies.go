@@ -296,7 +296,7 @@ func modBodyClass(src entrySource, units *terrain.UnitSet, b mod.BodySheet, dir 
 		rec.Selection = image.Rect(s[0], s[1], s[2], s[3])
 	}
 	sheets := sheetCache{src: src, decoded: map[string]*spr256.Sprite{}, converted: map[string][]*terrain.StaticFrame{}}
-	return composeHeroBody(&rec, frames, nil, heroDyingBody(&sheets, units, dir, data.HeroBody(b.Name))), nil
+	return composeHeroBody(&rec, frames, nil, heroDyingBody(&sheets, units, dir, false)), nil
 }
 
 // modBodyAnim is a supplied body's descriptor, derived by the same arithmetic

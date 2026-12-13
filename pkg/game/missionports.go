@@ -50,7 +50,7 @@ func (s installMission) nameJoinedRoster(ms *Mission) { s.in.canonicalizeJoinedR
 
 func (s installMission) loadPartyBodies(ms *Mission, units *terrain.UnitSet) {
 	for _, member := range ms.Party {
-		LoadHeroBody(s.in.Archives.Containers, units, member.BodyDir, data.HeroBody(member.Body))
+		LoadHeroBody(s.in.Archives.Containers, units, member.BodyDir, data.HeroBody(member.Body), member.Mage)
 	}
 }
 
