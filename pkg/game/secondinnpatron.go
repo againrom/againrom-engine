@@ -25,9 +25,9 @@ type secondInnPatron struct {
 	info [12][]string
 }
 
-// secondInnPatronKey is a seated person of one page.
+// secondInnPatronKey is a seated person of one page, by the room's name: the page room is rebuilt for each paint.
 type secondInnPatronKey struct {
-	room *town.RoomSpec
+	room string
 	npc  int
 }
 
@@ -35,7 +35,7 @@ type secondInnPatronKey struct {
 // seat art and member portrait composers (R2-SESSION-203, R2-SESSION-213).
 func (t *townScreen) innPatron(r *town.RoomSpec, page *screenart.Set, npc int) *secondInnPatron {
 	seats := r.Seats
-	key := secondInnPatronKey{room: r, npc: npc}
+	key := secondInnPatronKey{room: r.Name, npc: npc}
 	if p := t.composed.patrons[key]; p != nil {
 		return p
 	}

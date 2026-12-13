@@ -73,7 +73,7 @@ func TestSecondInnSleepButtonAndCardProfiles(t *testing.T) {
 		f.ChargenAssets = &ChargenAssets{Presentation: &ui.ChargenPresentation{Layout: GeneratorDescription(base.Profile{Game: base.GameROM2})}}
 		seats, _ := s.state().innSeats()
 		s.composed = &townSceneState{seat: 0, patrons: map[secondInnPatronKey]*secondInnPatron{
-			{room: r, npc: seats[0].npc}: {known: true, subject: ui.PanelSubject{Name: "Sleeper"}},
+			{room: r.Name, npc: seats[0].npc}: {known: true, subject: ui.PanelSubject{Name: "Sleeper"}},
 		}}
 		person := (roomPageView{t: s, d: d, room: "inn"}).patron(r, &screenart.Set{})
 		hero, _, _ := s.heroPane(r.Pane)

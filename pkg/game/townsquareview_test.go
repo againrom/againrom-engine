@@ -123,7 +123,7 @@ func TestSecondSquareViewFollowsTheRoomData(t *testing.T) {
 		if screen.composed.patrons == nil {
 			screen.composed.patrons = map[secondInnPatronKey]*secondInnPatron{}
 		}
-		screen.composed.patrons[secondInnPatronKey{room: d.Room("inn"), npc: seats[0].npc}] = &secondInnPatron{known: true,
+		screen.composed.patrons[secondInnPatronKey{room: "inn", npc: seats[0].npc}] = &secondInnPatron{known: true,
 			figure: image.NewRGBA(image.Rect(0, 0, 4, 4)), mask: &ui.SlotMask{W: 4, H: 4, Slot: make([]uint8, 16)}}
 	}
 	plant(d)

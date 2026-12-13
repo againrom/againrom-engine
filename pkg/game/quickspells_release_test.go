@@ -213,8 +213,8 @@ func TestReleaseQuickSpellsSaveFreshLoadAndCast(t *testing.T) {
 		t.Fatalf("assignment=%v current%d armed%v", got, current, armed)
 	}
 	key(a, "f5")
-	if _, current, armed := f.live.view.QuickSpellState(); current != 16 || armed {
-		t.Fatal("open-book invoke must select only")
+	if _, current, armed := f.live.view.QuickSpellState(); current != 16 || !armed {
+		t.Fatal("open-book invoke must act as a click on the spell's cell: select and arm")
 	}
 	key(a, "book")
 	key(a, "f5")

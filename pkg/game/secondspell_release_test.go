@@ -127,6 +127,10 @@ func TestReleaseSecondGameMissionTenMageHealsHimselfNotTheHero(t *testing.T) {
 		}
 		for _, ev := range events {
 			if ev.Caster != mage.ID || ev.Spell != 24 {
+				// A drop paid for another spell of his is not the Heal's.
+				if ev.Caster == mage.ID {
+					paid = -1
+				}
 				continue
 			}
 			if ev.Target == hero {
