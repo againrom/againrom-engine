@@ -124,15 +124,15 @@ type SavePage struct {
 	errorName                                 string
 	latchIDs                                  []int
 	ink                                       color.RGBA
-	// paint, when set, paints the page art, replacing backdrop, window and buttons.
-	paint func(a *App, dst *image.RGBA, v pageView)
+	// A picture backdrop fills the frame in place of a menu window.
+	backdrop *pageBackdrop
+	plaques  *ChargenPresentation
+	preview  *pagePreview
 	// rowFont, rowPitch and rowLook, when set, are the list's own face, pitch and look.
 	rowFont  *text.Font
 	rowPitch int
 	rowLook  *listLook
-	// rename is the Rename plaque, renameWord its caption.
-	rename     image.Rectangle
-	renameWord string
+	rename   PageButton
 	// plaquesLive: the page's plaques have no disabled look and take every
 	// press; a control that cannot act then does nothing on its release.
 	plaquesLive bool
@@ -155,11 +155,12 @@ type PageText struct {
 	word    string
 }
 
-// PageButton is one push button.
+// PageButton is one push button. On a panel, plaque is its slot in the art.
 type PageButton struct {
 	Rect    image.Rectangle
 	Caption string
 	word    string
+	plaque  int
 }
 
 // PageConfirm is the delete confirmation: Before at At and the selected

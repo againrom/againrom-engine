@@ -713,26 +713,16 @@ func chargenCommandPanel(c *Chargen, hover, pressed chargenControl) buttonPanel 
 	if detail := c.setup.Detailed; detail != nil {
 		labels = map[chargenControl]string{chargenPlay: detail.Play, chargenReset: detail.Reset, chargenBack: detail.Back, chargenRestore: detail.Restore}
 	}
-	captions := make([]string, len(l.Detail.Commands))
-	hovered, down := -1, -1
+	buttons := make([]panelButton, len(l.Detail.Commands))
 	for i, cmd := range l.Detail.Commands {
 		id, _ := generatorControlNamed(cmd.Role)
-		captions[i] = labels[id]
-		if hover == id {
-			hovered = i
-		}
-		if pressed == id {
-			down = i
-		}
+		buttons[i] = panelButton{Captions: []string{labels[id]}, Hover: hover == id, Inside: hover == id, Pressed: pressed == id}
 	}
-	return generatorCommandPanel(l, c.art(), captions, hovered, down, nil)
+	return generatorCommandPanel(l, c.art(), buttons)
 }
 
-// generatorCommandPanel is the detail page's command panel with captions on
-// its plaques in order, plaque hover under the pointer, plaque pressed held
-// down and the plaques off marks disabled; the generator's pages and the
-// character page build it here.
-func generatorCommandPanel(l *GeneratorDescription, p *ChargenPresentation, captions []string, hover, pressed int, off []bool) buttonPanel {
+// generatorCommandPanel puts the caller's buttons on the generator's plaques in order.
+func generatorCommandPanel(l *GeneratorDescription, p *ChargenPresentation, buttons []panelButton) buttonPanel {
 	d := &l.Detail
 	ink := plaqueCommandInk
 	ink.Rest = d.CommandInk.RGBA()
@@ -747,17 +737,9 @@ func generatorCommandPanel(l *GeneratorDescription, p *ChargenPresentation, capt
 		comp.Sink = &sink
 	}
 	art := panelArt{Body: p.NavArt, Seam: p.NavSeam, Plaques: make([][2]image.Image, len(d.Commands))}
-	buttons := make([]panelButton, len(d.Commands))
 	for i, cmd := range d.Commands {
 		comp.Plaques[i] = cmd.Rect.Rectangle()
 		art.Plaques[i] = p.NavButtons[i]
-		caption := ""
-		if i < len(captions) {
-			caption = captions[i]
-		}
-		disabled := i < len(off) && off[i]
-		buttons[i] = panelButton{Captions: []string{caption}, Hover: hover == i && !disabled, Pressed: pressed == i,
-			Inside: hover == i, Disabled: disabled}
 	}
 	return buildButtonPanel(comp, art, buttons)
 }

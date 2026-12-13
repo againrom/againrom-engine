@@ -57,38 +57,107 @@ func (a *App) composePage(v pageView) (*image.RGBA, error) {
 	return s.pix, nil
 }
 
-// paintPage paints the page: the backing and frames, the captions, then the
-// name and directory fields, the list or the question, the message line and
-// the buttons, and the window that owns the input.
+// paintPage puts the backdrop, plaques and preview under the list or question.
+// Window buttons follow the message. The window that owns input comes last.
 func (a *App) paintPage(v pageView) (*savePaint, error) {
 	page, font, e := v.page, a.flow.menuFont, v.edit
 	if font == nil && !page.deferredText {
 		return nil, fmt.Errorf("list page has no installed font")
 	}
 	s := &savePaint{pix: image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))}
+	pointer, pointerOK := a.pointerFrame()
 	if g := v.ui.connect.overGenerator(); g != nil {
 		draw.Draw(s.pix, s.pix.Bounds(), composeChargenPage(g, chargenNone, chargenNone), image.Point{}, draw.Src)
-		pointer, pointerOK := a.pointerFrame()
 		a.composeConnection(s.pix, font, v, pointer, pointerOK)
 		return s, nil
 	}
+	window := v.ui.mismatch != nil || v.ui.connect.open()
+	hover := pointerOK && !window && !v.asking()
+	layout := page.saveLayout()
+	ink := townShellText
+	if page.ink != (color.RGBA{}) {
+		ink = page.ink
+	}
+	button := func(c saveControl, b PageButton) pushButton {
+		r := layout.rect(int(c))
+		if r.Empty() {
+			return pushButton{}
+		}
+		value := a.flow.saveCaption(b.word, b.Caption)
+		if page.fitButtons {
+			value = a.flow.menuDisplayText(a.saveTextFit(value, r.Dx()-10))
+		}
+		inside := hover && pointer.In(r)
+		return pushButton{Rect: r, Label: value, Hover: inside, Inside: inside, Disabled: a.flow.controlDisabled(v, c),
+			Focus: page.keyboardFocus && e.focus == c, Pressed: v.ui.press.Pressed(v.latchID(c, 0))}
+	}
+	drawButton := func(b pushButton) {
+		if font != nil {
+			drawPushButton(s.pix, font, b)
+			return
+		}
+		value, r := b.Label, b.Rect
+		b.Label = ""
+		drawPushButton(s.pix, nil, b)
+		cink := ink
+		if b.Disabled {
+			cink = loadDisabledText
+		}
+		s.label(value, r.Min.X+(r.Dx()-a.saveTextWidth(value))/2, r.Min.Y+5, cink)
+	}
 	switch {
-	case page.paint != nil:
-		page.paint(a, s.pix, v)
+	case page.backdrop != nil:
+		b := page.backdrop
+		drawTownPane(s.pix, TownPane{Body: b.plate}, b.plateBox, image.Rectangle{})
+		copyNative(s.pix, b.column, b.columnBox.Min, b.columnBox)
+		drawTownPane(s.pix, TownPane{Seam: b.seam}, image.Rectangle{}, b.seamBox)
 	case page.background.A != 0:
 		draw.Draw(s.pix, s.pix.Bounds(), image.NewUniform(page.background), image.Point{}, draw.Src)
 	default:
 		a.flow.menuPlacement().backdrop.paint(a, s.pix)
 	}
+	commands := make([]pushButton, 0, len(page.Buttons)+1)
+	var plaques []panelButton
+	if art := page.plaques; art != nil {
+		plaques = make([]panelButton, len(art.Layout.Detail.Commands))
+	}
+	command := func(c saveControl, b PageButton) {
+		state := button(c, b)
+		if state.Rect.Empty() {
+			return
+		}
+		if plaques != nil {
+			plaques[b.plaque] = panelButton{Captions: []string{state.Label}, Hover: state.Hover && !state.Disabled,
+				Inside: state.Inside, Pressed: state.Pressed, Disabled: state.Disabled}
+		} else {
+			commands = append(commands, state)
+		}
+	}
+	for i, c := range pageButtonControls {
+		b := page.Buttons[i]
+		if v.confirmingInPage() && page.confirmRows > 0 {
+			if c == saveWriteControl && v.ui.remove != nil || c == saveDeleteControl && v.ui.remove == nil {
+				continue
+			}
+			b = page.confirmButtons[i]
+		}
+		command(c, b)
+	}
+	command(saveRenameControl, page.rename)
+	if art := page.plaques; art != nil {
+		panel := generatorCommandPanel(art.Layout, art, plaques)
+		panel.drawBody(s.pix)
+		panel.drawButtons(s.pix, page.rowFont)
+	}
+	if page.preview != nil {
+		sheet, ok := a.flow.characterSheet(v)
+		page.preview.draw(s.pix, page.rowFont, sheet, ok)
+	}
 	if page.fill.A != 0 {
 		drawFrame(s.pix, panelFrame(page.Panel, page.fill, page.border))
 	}
-	if page.paint == nil && (!page.artOnly || a.flow.menuArt != nil) {
+	if page.backdrop == nil && (!page.artOnly || a.flow.menuArt != nil) {
 		drawFrame(s.pix, windowFrame(page.windowPanel(), a.flow.menuArt))
-	}
-	ink := townShellText
-	if page.ink != (color.RGBA{}) {
-		ink = page.ink
 	}
 	label := func(value string, at image.Point, c color.RGBA) {
 		if page.deferredText || font == nil {
@@ -108,35 +177,6 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 	}
 	for _, t := range v.captions() {
 		caption(t)
-	}
-	pointer, pointerOK := a.pointerFrame()
-	window := v.ui.mismatch != nil || v.ui.connect.open()
-	hover := pointerOK && !window && !v.asking()
-	layout := page.saveLayout()
-	button := func(c saveControl, b PageButton) {
-		r := layout.rect(int(c))
-		if r.Empty() || page.paint != nil {
-			return
-		}
-		value := a.flow.saveCaption(b.word, b.Caption)
-		if page.fitButtons {
-			value = a.flow.menuDisplayText(a.saveTextFit(value, r.Dx()-10))
-		}
-		inside := hover && pointer.In(r)
-		disabled := a.flow.controlDisabled(v, c)
-		bstate := pushButton{Rect: r, Label: value, Hover: inside, Inside: inside, Disabled: disabled,
-			Focus: page.keyboardFocus && e.focus == c, Pressed: v.ui.press.Pressed(v.latchID(c, 0))}
-		if font != nil {
-			drawPushButton(s.pix, font, bstate)
-			return
-		}
-		bstate.Label = ""
-		drawPushButton(s.pix, nil, bstate)
-		cink := ink
-		if disabled {
-			cink = loadDisabledText
-		}
-		s.label(value, r.Min.X+(r.Dx()-a.saveTextWidth(value))/2, r.Min.Y+5, cink)
 	}
 	if v.confirmingInPage() {
 		if page.confirmRows > 0 {
@@ -194,7 +234,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		}
 		for i, c := range []saveControl{saveOpenControl, saveUpControl} {
 			if !page.Navigation[i].Rect.Empty() {
-				button(c, page.Navigation[i])
+				drawButton(button(c, page.Navigation[i]))
 			}
 		}
 		if v.list != nil {
@@ -241,15 +281,8 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 	if !page.Message.Empty() {
 		a.drawPageMessage(s.pix, font, v)
 	}
-	for i, c := range []saveControl{saveWriteControl, saveDeleteControl, saveCancelControl} {
-		b := page.Buttons[i]
-		if v.confirmingInPage() && page.confirmRows > 0 {
-			if c == saveWriteControl && v.ui.remove != nil || c == saveDeleteControl && v.ui.remove == nil {
-				continue
-			}
-			b = page.confirmButtons[i]
-		}
-		button(c, b)
+	for _, b := range commands {
+		drawButton(b)
 	}
 	if v.ui.connect.open() {
 		a.composeConnection(s.pix, font, v, pointer, pointerOK)

@@ -60,18 +60,16 @@ func (c *CharacterFrame) pitch() int {
 	return listFallbackPitch
 }
 
-// plaque is command i's plaque.
-func (c *CharacterFrame) plaque(i int) image.Rectangle {
-	return c.Art.Layout.Detail.Commands[i].Rect.Rectangle()
+type pageBackdrop struct {
+	plate, column, seam          image.Image
+	plateBox, columnBox, seamBox image.Rectangle
 }
 
-// plaques are the four commands' plaques as controls, by command.
-func (c *CharacterFrame) plaques() controlLayout {
-	l := make(controlLayout, characterCommands)
-	for i := range l {
-		l[i] = controlRow{i, c.plaque(i)}
-	}
-	return l
+// pagePreview supplies the selected row's count labels, card and figure.
+type pagePreview struct {
+	art    *ChargenPresentation
+	labels [4]string
+	empty  [2]string
 }
 
 // place lays the character list page p out on the frame: the rows in the
@@ -84,16 +82,24 @@ func (c *CharacterFrame) place(p *SavePage, del bool) {
 	p.List, p.Rows = lo.List.Rectangle(), lo.Rows
 	p.Framed, p.Ruled, p.RowHint = false, false, true
 	p.Message = lo.Message.Rectangle()
-	p.rename = c.plaque(characterRename)
-	p.Buttons[loadOKButton] = PageButton{Rect: c.plaque(characterAccept), Caption: c.Words[characterAccept]}
+	button := func(i int) PageButton {
+		return PageButton{Rect: c.Art.Layout.Detail.Commands[i].Rect.Rectangle(), Caption: c.Words[i], plaque: i}
+	}
+	p.Buttons[loadOKButton] = button(characterAccept)
 	p.Buttons[loadDeleteButton] = PageButton{}
 	if del {
-		p.Buttons[loadDeleteButton] = PageButton{Rect: c.plaque(characterDelete), Caption: c.Words[characterDelete]}
+		p.Buttons[loadDeleteButton] = button(characterDelete)
 	}
-	p.Buttons[loadCancelButton] = PageButton{Rect: c.plaque(characterCancel), Caption: c.Words[characterCancel]}
-	p.renameWord = c.Words[characterRename]
+	p.rename = button(characterRename)
+	p.Buttons[loadCancelButton] = button(characterCancel)
 	p.rowFont, p.rowPitch, p.rowLook = c.rowFont(), c.pitch(), c.rowLook()
-	p.paint = func(a *App, dst *image.RGBA, v pageView) { a.paintCharacterPage(c, dst, v) }
+	p.backdrop = &pageBackdrop{
+		plate: c.Art.LoaderPlate, plateBox: lo.Plate.Rect.Rectangle(),
+		column: c.Art.LoaderColumn, columnBox: lo.Column.Rect.Rectangle(),
+		seam: c.Art.CardSeam, seamBox: paneRect(c.Art.Layout.Detail.CardSeam),
+	}
+	p.plaques = c.Art
+	p.preview = &pagePreview{art: c.Art, labels: [4]string(c.Words[characterCommands:]), empty: c.Empty}
 }
 
 // rowFont is the face of the rows, the counts' values and the captions.
@@ -127,50 +133,13 @@ func (f *flow) characterSheet(v pageView) (CharacterSheet, bool) {
 	return s.sheet, s.ok
 }
 
-// paintCharacterPage draws the character page under its rows: the loader's
-// board and column, the command panel with its four captions, and for the
-// selected character its counts, statistics card and figure; with none the
-// board and card are empty and the portrait says no unit is selected.
-func (a *App) paintCharacterPage(c *CharacterFrame, dst *image.RGBA, v pageView) {
-	p, l := c.Art, c.Art.Layout
+func (v pagePreview) draw(dst *image.RGBA, font *text.Font, sheet CharacterSheet, has bool) {
+	p, l := v.art, v.art.Layout
 	d, lo := &l.Detail, l.Loader
-	drawTownPane(dst, TownPane{Body: p.LoaderPlate}, lo.Plate.Rect.Rectangle(), image.Rectangle{})
-	column := lo.Column.Rect.Rectangle()
-	copyNative(dst, p.LoaderColumn, column.Min, column)
-	if p.CardSeam != nil {
-		drawTownPane(dst, TownPane{Seam: p.CardSeam}, image.Rectangle{}, paneRect(d.CardSeam))
-	}
-	pointer, ok := a.pointerFrame()
-	idle := ok && !v.ui.connect.open() && v.ui.mismatch == nil && !v.asking()
-	controls := [characterCommands]saveControl{saveWriteControl, saveDeleteControl, saveRenameControl, saveCancelControl}
-	captions := make([]string, characterCommands)
-	off := make([]bool, characterCommands)
-	hover, pressed := -1, -1
-	if row, on := c.plaques().hit(pointer); idle && on {
-		hover = row.id
-	}
-	for i := range characterCommands {
-		if i == characterDelete && v.page.Buttons[loadDeleteButton].Rect.Empty() {
-			if hover == i {
-				hover = -1
-			}
-			continue
-		}
-		captions[i] = c.Words[i]
-		// A command that cannot act draws disabled, as the page's buttons do.
-		off[i] = a.flow.controlDisabled(v, controls[i])
-		if v.ui.press.Pressed(v.latchID(controls[i], 0)) {
-			pressed = i
-		}
-	}
-	panel := generatorCommandPanel(l, p, captions, hover, pressed, off)
-	panel.drawBody(dst)
-	panel.drawButtons(dst, c.rowFont())
-	sheet, has := a.flow.characterSheet(v)
 	if has && p.Font != nil {
 		for i, line := range lo.Counts {
-			drawChargenCentered(dst, p.Font, c.Words[characterCommands+i], line.Label.Rectangle(), lo.LabelInk.RGBA())
-			drawChargenCentered(dst, c.rowFont(), strconv.FormatInt(sheet.Counts[i], 10), line.Value.Rectangle(), lo.ValueInk.RGBA())
+			drawChargenCentered(dst, p.Font, v.labels[i], line.Label.Rectangle(), lo.LabelInk.RGBA())
+			drawChargenCentered(dst, font, strconv.FormatInt(sheet.Counts[i], 10), line.Value.Rectangle(), lo.ValueInk.RGBA())
 		}
 	}
 	if p.Font != nil {
@@ -188,7 +157,7 @@ func (a *App) paintCharacterPage(c *CharacterFrame, dst *image.RGBA, v pageView)
 	}
 	drawGeneratorDoll(dst, l, p, figure, func(r image.Rectangle) {
 		if p.Font != nil {
-			drawSelectionStatus(dst, p.Font, r, [3]string{c.Empty[0], c.Empty[1]})
+			drawSelectionStatus(dst, p.Font, r, [3]string{v.empty[0], v.empty[1]})
 		}
 	})
 }
@@ -196,7 +165,7 @@ func (a *App) paintCharacterPage(c *CharacterFrame, dst *image.RGBA, v pageView)
 // renameSelected is the Rename plaque: it opens the Rename box for the
 // selected character.
 func (f *flow) renameSelected(v pageView) {
-	if entry, _, ok := v.selected(); ok && !v.page.rename.Empty() {
-		f.openRename(entry, v.page.renameWord)
+	if entry, _, ok := v.selected(); ok && !v.page.rename.Rect.Empty() {
+		f.openRename(entry, v.page.rename.Caption)
 	}
 }

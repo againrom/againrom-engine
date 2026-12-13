@@ -86,6 +86,12 @@ const (
 	loadCancelButton
 )
 
+var pageButtonControls = [...]saveControl{
+	loadOKButton:     saveWriteControl,
+	loadDeleteButton: saveDeleteControl,
+	loadCancelButton: saveCancelControl,
+}
+
 func loadButtonRect(i int) image.Rectangle { return firstLoadPage(LoadWindowWords{}).layout().rect(i) }
 
 // pageListBox is a page's shared list.
@@ -117,8 +123,7 @@ func (v pageView) buttonAt(p image.Point) (int, bool) {
 // pageButtonDisabled reports whether page button i is disabled: the controls
 // the buttons stand for, in order Ok, Delete and Cancel.
 func (f *flow) pageButtonDisabled(v pageView, i int) bool {
-	controls := [...]saveControl{saveWriteControl, saveDeleteControl, saveCancelControl}
-	return i >= 0 && i < len(controls) && f.controlDisabled(v, controls[i])
+	return i >= 0 && i < len(pageButtonControls) && f.controlDisabled(v, pageButtonControls[i])
 }
 
 // canDeletePage reports whether the selected row is a save the page may

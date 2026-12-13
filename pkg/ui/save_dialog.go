@@ -89,7 +89,7 @@ func (v pageView) controls() []saveControl {
 		return v.page.focusOrder
 	}
 	controls := []saveControl{saveNameControl, saveListControl, saveWriteControl, saveDeleteControl, saveCancelControl}
-	if !v.page.rename.Empty() {
+	if !v.page.rename.Rect.Empty() {
 		controls = append(controls, saveRenameControl)
 	}
 	return controls
