@@ -28,6 +28,7 @@ modder or developer can notice gets no entry.
 - [BASE] A pursuer whose route search just failed no longer forgets whom it was chasing (both games); after loading a first-game mission save your Humans turn at the rate their speed gives from the first moment, as in the original.
 - [BASE] Second game: a negative purse shows a minus sign in the shop, town 1 Buy figure sits where the original puts it, each Inn talk option keeps its own row; first game: in original-randomness mode square animations and shopkeeper pauses draw as the original does.
 - [ROM2] A lasting spell's duration at a power above the normal range wraps past its 16-bit word instead of stopping at the longest duration.
+- [ROM2] A kill-group quest at the Inn now shows the group's unit portrait in the oval.
 
 ## 0.171.0
 

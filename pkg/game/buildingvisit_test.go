@@ -531,6 +531,11 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 			t.Fatalf("an escort card names class %d, want its unit's class %d", class, e.Class)
 		}
 	}
+	if e, _ := w.Entity(hero); true {
+		if class, _, placed := s.questTarget(w, sim.InnOption{Kind: 3, Party: e.Owner, Subject: e.Group}); class < 0 || !placed {
+			t.Fatalf("a group card names class %d placed %v, want its first living member's class", class, placed)
+		}
+	}
 	policy = w.CurrentPolicy()
 	policy.ROM2.InnQuests[0].State = 2
 	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {

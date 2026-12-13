@@ -280,15 +280,19 @@ func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, at
 	case sim.InnTargetGroup:
 		var sum image.Point
 		n := 0
+		class = -1
 		for _, e := range w.Entities() {
 			if e.Owner == o.Party && e.Group == o.Subject && e.Alive() {
+				if n == 0 {
+					class = e.Class
+				}
 				sum, n = sum.Add(image.Pt(int(e.X), int(e.Y))), n+1
 			}
 		}
 		if n == 0 {
 			return -1, image.Point{}, false
 		}
-		return -1, sum.Div(n), true
+		return class, sum.Div(n), true
 	case sim.InnTargetStructure:
 		for _, s := range w.Structures() {
 			if s.Owner == o.Subject {
