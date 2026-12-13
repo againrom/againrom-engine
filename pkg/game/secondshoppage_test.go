@@ -240,8 +240,10 @@ func TestSecondShopPageGoldFollowsTheBag(t *testing.T) {
 	c := secondShopSample()
 	*c.heroBag() = nil
 	s := secondShopPage(c, 1000)
-	s.shop.page = func() *town.ShopSpec { return &town.ShopSpec{MoneyLast: true, TableShelfBack: true} }
-	if v := s.ShopScreen(); !v.Pack[0].Money || v.Pack[1].Occupied() {
+	s.shop.page = func() *town.ShopSpec {
+		return &town.ShopSpec{MoneyLast: true, MoneySigned: true, TableShelfBack: true}
+	}
+	if v := s.ShopScreen(); !v.Pack[0].Money || !v.Pack[0].MoneySigned || v.Pack[1].Occupied() {
 		t.Fatalf("empty bag: pack %+v", v.Pack[:2])
 	}
 	s.click(ui.ShopControlShelfPick, 0)
@@ -276,8 +278,11 @@ func TestSecondShopPageGoldFollowsTheBag(t *testing.T) {
 func TestSecondShopRoomsCarryTheOriginalsArt(t *testing.T) {
 	for id := 1; id <= 3; id++ {
 		r := secondTownDescription(id).Room("shop")
-		if r == nil || r.Shop == nil || !r.Shop.MoneyLast || !r.Shop.TableShelfBack {
+		if r == nil || r.Shop == nil || !r.Shop.MoneyLast || !r.Shop.MoneySigned || !r.Shop.TableShelfBack {
 			t.Fatalf("town %d: shop rules %+v", id, r)
+		}
+		if id > 1 && r.Shop.ValueOffset != ([4]town.Point{}) {
+			t.Errorf("town %d value offsets %v, want zero", id, r.Shop.ValueOffset)
 		}
 		keys := map[string]string{}
 		for _, a := range r.Art {
@@ -290,9 +295,15 @@ func TestSecondShopRoomsCarryTheOriginalsArt(t *testing.T) {
 			}
 		}
 	}
+	if rom1Shop := ROM1TownDescription().Room("shop"); rom1Shop.Shop.MoneySigned {
+		t.Errorf("first game shop marks MoneySigned")
+	}
 	r := secondTownDescription(1).Room("shop")
 	if want := [4]town.Point{{1, 6}, {0, 4}, {1, 6}, {0, 6}}; r.Shop.LabelOffset != want {
 		t.Errorf("town 1 label offsets %v, want %v", r.Shop.LabelOffset, want)
+	}
+	if want := [4]town.Point{{0, 0}, {0, -2}, {0, 0}, {0, 0}}; r.Shop.ValueOffset != want {
+		t.Errorf("town 1 value offsets %v, want %v", r.Shop.ValueOffset, want)
 	}
 	keys := map[string]string{}
 	for _, a := range r.Scene.Art {

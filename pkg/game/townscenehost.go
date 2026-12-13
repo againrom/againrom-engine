@@ -41,6 +41,10 @@ func (h townSceneHost) StopSound(v town.Voice) {
 	}
 }
 
+func (h townSceneHost) DrawForm(source, form string, n int) int {
+	return h.t.sceneDrawForm(source, form, n)
+}
+
 func (t *townScreen) sceneArt(name string) *town.Art {
 	if t == nil || t.sess == nil {
 		return nil
@@ -90,19 +94,25 @@ var sceneDraws = map[string]sceneDraw{
 	"training":  {townDraws.schoolDraw, random.School},
 }
 
-func (t *townScreen) sceneDraw(source string, n int) int { return sceneDrawFrom(t.draws, source, n) }
+func (t *townScreen) sceneDraw(source string, n int) int {
+	return sceneDrawFrom(t.draws, source, "", n)
+}
+
+func (t *townScreen) sceneDrawForm(source, form string, n int) int {
+	return sceneDrawFrom(t.draws, source, form, n)
+}
 
 // sceneDrawFrom is one bounded draw of a scene's host source: its seam when
 // set, else its stream, else the session stream of that name.
-func sceneDrawFrom(draws townDraws, source string, n int) int {
+func sceneDrawFrom(draws townDraws, source, form string, n int) int {
 	bind, ok := sceneDraws[source]
 	if !ok {
-		return boundedPresentationRoll(nil, draws.stream(random.Name(source)), n)
+		return boundedPresentationRollForm(nil, draws.stream(random.Name(source)), form, n)
 	}
 	if draw := bind.seam(draws); draw != nil {
-		return boundedPresentationRoll(draw, nil, n)
+		return boundedPresentationRollForm(draw, nil, form, n)
 	}
-	return boundedPresentationRoll(nil, draws.stream(bind.stream), n)
+	return boundedPresentationRollForm(nil, draws.stream(bind.stream), form, n)
 }
 
 // sceneRawFrom is one raw value 0..RandMax of a scene's host source: its

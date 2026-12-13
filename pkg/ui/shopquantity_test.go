@@ -15,10 +15,17 @@ import (
 func TestShopQuantityAndPurseDrawInTheGridFontLeftAligned(t *testing.T) {
 	missionFont, gridFont := townShellRosterTestFont(), numeralFont()
 	r := image.Rect(100, 50, 180, 130)
-	for _, cell := range []ShopCell{
-		{Back: ShopBackItem, Count: 4321},
-		{Money: true, Count: 4321},
+	negLarge, negSmall := int32(-1100), int32(-100)
+	for _, tc := range []struct {
+		cell ShopCell
+		want string
+	}{
+		{ShopCell{Back: ShopBackItem, Count: 4321}, "4,3210"},
+		{ShopCell{Money: true, Count: 4321}, "4,321"},
+		{ShopCell{Money: true, MoneySigned: true, Count: uint32(negLarge)}, "-1,100"},
+		{ShopCell{Money: true, Count: uint32(negSmall)}, "4,294,967,196"},
 	} {
+		cell := tc.cell
 		dst := image.NewRGBA(image.Rect(0, 0, 300, 300))
 		calls := text.Record(func() { drawShopCell(dst, nil, missionFont, gridFont, cell, r, false, nil) })
 		var faces, shadows []text.DrawCall
@@ -35,8 +42,8 @@ func TestShopQuantityAndPurseDrawInTheGridFontLeftAligned(t *testing.T) {
 			}
 		}
 		// An occupied cell then draws its price, 0, through the same font.
-		if got := recordedText(gridFont, faces); got != "4,321" && got != "4,3210" {
-			t.Fatalf("cell %+v drew %q, want its grouped quantity first", cell, got)
+		if got := recordedText(gridFont, faces); got != tc.want {
+			t.Fatalf("cell %+v drew %q, want %q", cell, got, tc.want)
 		}
 		if len(shadows) == 0 || len(faces) == 0 {
 			t.Fatalf("cell %+v drew %d shadow and %d face calls", cell, len(shadows), len(faces))

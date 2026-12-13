@@ -5,7 +5,7 @@
   "view": {"size": [640, 480], "cite": ["TOWN-503", "DIV-1940"]},
   "clock": {"period-ms": 67, "compare": "greater", "cite": ["TOWN-404", "TOWN-492", "DIV-1623"]},
   "random": [
-    {"name": "animation", "source": "host", "cite": ["TOWN-400", "TOWN-402", "TOWN-404", "DIV-835"]},
+    {"name": "animation", "source": "host", "form": "modulo", "cite": ["TOWN-400", "TOWN-402", "TOWN-404", "MAGIC-285", "DIV-835"]},
     {"name": "ambient", "source": "host", "cite": ["TOWN-415", "TOWN-417", "DIV-859"]},
     {"name": "wildlife", "source": "lcg", "multiplier": 214013, "increment": 2531011, "shift": 16, "mask": 32767,
      "cite": ["AI-RAND-058", "TOWN-491", "DIV-1942"]}
@@ -406,7 +406,7 @@
        {"name": "plaque-player", "format": "picture", "key": "graphics/interface/costm%d.bmp", "index": [{"count": 7, "base": 1, "cite": ["SHOP-SCREEN-037"]}], "transparent": "black", "cite": ["SHOP-SCREEN-037"]}
      ],
      "scene": {
-       "random": [{"name": "idle", "source": "host", "cite": ["SHOP-ANIMATION-081", "DIV-851"]}],
+       "random": [{"name": "idle", "source": "host", "form": "modulo", "cite": ["SHOP-ANIMATION-081", "MAGIC-285", "DIV-851"]}],
        "sounds": {
          "slots": [
            {"name": "put-on", "source": "shop-interior", "key": "put_on.wav", "restart": true, "cite": ["SHOP-SOUND-135", "VIDEO-SFX-099"]},

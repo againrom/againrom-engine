@@ -284,7 +284,7 @@ func TestSecondInnTalkEffects(t *testing.T) {
 // The inn lists one TALK row per kind 0 or 3 NPC key in option order; a row
 // runs the first option with its key and shows its npc%dtalk%d section.
 func TestSecondInnScreenTalksToEachSpeaker(t *testing.T) {
-	text := synth.File{Path: "text/town.txt", Data: []byte("#npc517talk10\r\n<NPC=517,PART=1>\r\nFirst page.\r\n#npc2108talk31\r\n<NPC=2108,PART=1>\r\nThirty-one.\r\n#other\r\n")}
+	text := synth.File{Path: "text/town.txt", Data: []byte("#npc517talk10\r\n<NPC=517,PART=1>\r\nFirst page.\r\n#npc2108talk31\r\n<NPC=2108,PART=1>\r\nThirty-one.\r\n#npc2022talk74\r\n<NPC=2022,PART=1>\r\nFirst seventy-four.\r\n#npc2022talk93\r\n<NPC=2022,PART=1>\r\nSecond ninety-three.\r\n#other\r\n")}
 	f, app, screen := secondCampaignFixtureFiles(t, false, text)
 	c := innAt(2, 30, nil)
 	c.available = []partyPlace{{2, 2}, {1, 21}}
@@ -323,6 +323,19 @@ func TestSecondInnScreenTalksToEachSpeaker(t *testing.T) {
 	screen.Choose(1)
 	if c.current != (partyPlace{}) || c.room != secondTownSquare || len(c.available) != 4 {
 		t.Fatal("GATES from the square", c)
+	}
+	// Repeated actor keys keep one TALK row per option, and each runs the
+	// first option with that key (R2-ENGINE-968, R2-ENGINE-220).
+	dup := innAt(2, 20, map[int]int32{959: 1, 981: 1})
+	dup.room = secondTownInn
+	f.Town.second = dup
+	wantDup := []ui.TownRow{{Text: f.Words.TavernSleep, Choosable: true}, {Text: "TALK 2022", Choosable: true}, {Text: "TALK 2022", Choosable: true}, {Text: "EXIT", Choosable: true}}
+	if !reflect.DeepEqual(screen.Rows(), wantDup) {
+		t.Fatalf("duplicate actor rows %v, want %v", screen.Rows(), wantDup)
+	}
+	screen.Choose(2)
+	if body, ok := screen.dialogueBody(); !ok || body != "First seventy-four.\r\n" || !reflect.DeepEqual(dup.available, []partyPlace{{2, 2}, {1, 74}}) {
+		t.Fatalf("second TALK 2022: body %q ok %v available %v", body, ok, dup.available)
 	}
 }
 

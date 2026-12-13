@@ -379,6 +379,9 @@ func (d *Description) validateScene(s *SceneSpec, rooms map[string]bool, fail fu
 	for _, r := range s.Random {
 		switch r.Source {
 		case "host":
+			if r.Form != "" && r.Form != "scaled" && r.Form != "modulo" {
+				return fail("draw source %q has unknown form %q", r.Name, r.Form)
+			}
 		case "lcg":
 			if r.Mask == 0 {
 				return fail("generator %q has no mask", r.Name)

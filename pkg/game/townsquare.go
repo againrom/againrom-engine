@@ -280,6 +280,10 @@ func (t *townScreen) chooseSquare(i int) ui.TownAction {
 }
 
 func boundedPresentationRoll(draw func(int) int, fallback *random.Stream, n int) int {
+	return boundedPresentationRollForm(draw, fallback, "", n)
+}
+
+func boundedPresentationRollForm(draw func(int) int, fallback *random.Stream, form string, n int) int {
 	if n <= 0 {
 		return 0
 	}
@@ -287,7 +291,11 @@ func boundedPresentationRoll(draw func(int) int, fallback *random.Stream, n int)
 	if draw != nil {
 		value = draw(n)
 	} else if fallback != nil {
-		value = fallback.Scaled(n)
+		if form == "modulo" && fallback.Shared() {
+			value = fallback.Raw()
+		} else {
+			value = fallback.Scaled(n)
+		}
 	}
 	value %= n
 	if value < 0 {

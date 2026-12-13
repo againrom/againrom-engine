@@ -89,11 +89,12 @@ type ClockSpec struct {
 }
 
 // RandomSpec names a draw source. "host" draws are bounded draws the Host
-// supplies. "lcg" is a linear congruential generator the composer keeps for
-// the life of the process, seeded once from the Host's seed.
+// supplies; Form names the original-mode form ("" / "scaled", or "modulo").
+// "lcg" is a linear congruential generator kept for the process.
 type RandomSpec struct {
 	Name       string   `json:"name"`
 	Source     string   `json:"source"`
+	Form       string   `json:"form"`
 	Multiplier uint32   `json:"multiplier"`
 	Increment  uint32   `json:"increment"`
 	Shift      uint     `json:"shift"`
@@ -539,17 +540,19 @@ type RegionSpec struct {
 	Cite  []string `json:"cite"`
 }
 
-// ShopSpec is a shop page's rules as data. MoneyLast shows the gold
-// after the bag's items; TableShelfBack draws the merchant's items on the
-// table on the shelf's backs; LabelOffset moves each command plaque's label
-// line, in plaque order; ShelfGems draws a shelf scroll gem dark while the
-// shelf cannot turn that way.
+// ShopSpec is a shop page's rules as data. MoneyLast shows gold after the
+// bag's items; MoneySigned draws the money cell signed; TableShelfBack draws
+// merchant items on the table on shelf backs; LabelOffset and ValueOffset
+// move each command plaque's label and value lines; ShelfGems dims a shelf
+// scroll gem when it cannot turn.
 type ShopSpec struct {
 	SpeechDir      string   `json:"speech-dir"`
 	MoneyLast      bool     `json:"money-last"`
+	MoneySigned    bool     `json:"money-signed"`
 	ShelfGems      bool     `json:"shelf-gems"`
 	TableShelfBack bool     `json:"table-shelf-back"`
 	LabelOffset    [4]Point `json:"label-offset"`
+	ValueOffset    [4]Point `json:"value-offset"`
 	Cite           []string `json:"cite"`
 }
 

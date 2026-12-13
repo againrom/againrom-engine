@@ -14,7 +14,7 @@ import (
 )
 
 type innProfile struct {
-	liveOffers, uniqueSpeakers               bool
+	liveOffers                               bool
 	tokenActors, identityActors, keyedActors bool
 	disablePoorHire, squadHire               bool
 	sectionText, joinOnOpen, applyTalk       bool
@@ -86,13 +86,14 @@ type innRowProfile struct {
 }
 
 // hostInnProfiles are the profiles the town host's inn mode names. The
-// bank's talk seats are one per NPC key, each the first option with that
-// key (R2-ENGINE-220, DIV-2635); its rows are Sleep, then HIRE or FIRE per
-// hire seat (R2-ENGINE-246) and TALK per talk seat, then the exit. The
-// chapter's rows are its talk seats only, one with nothing to say listed
-// and choosable, which is REG-SCN-064's zero arm. The session row is the
-// bank's with the session map Inn's page: its quest cards as seats, the
-// GIVEN mark in the card font, no card selected at entry and no room tip.
+// bank keeps one talk seat per option in order, and TALK runs the first
+// option with that NPC key (R2-ENGINE-968, R2-ENGINE-220, DIV-2635); its rows
+// are Sleep, then HIRE or FIRE per hire seat (R2-ENGINE-246) and TALK per
+// talk seat, then the exit. The chapter's rows are its talk seats only, one
+// with nothing to say listed and choosable, which is REG-SCN-064's zero arm.
+// The session row is the bank's with the session map Inn's page: its quest
+// cards as seats, the GIVEN mark in the card font, no card selected at entry
+// and no room tip.
 var hostInnProfiles map[town.InnMode]*innProfile
 
 // The rows are set in init: their seat functions reach the profile lookup,
@@ -104,11 +105,11 @@ func init() {
 			rows: innRowProfile{talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
 				quiet: "the tavern is quiet - nobody here has work in this chapter"},
 			mark: secondInnHiredMark},
-		town.InnBank: {pageFont: keepFont, seatList: campaignSeatList, pageSeats: campaignPageSeats, uniqueSpeakers: true, identityActors: true, keyedActors: true,
+		town.InnBank: {pageFont: keepFont, seatList: campaignSeatList, pageSeats: campaignPageSeats, identityActors: true, keyedActors: true,
 			sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
 			mark: secondInnHiredMark},
-		innSessionMode: {pageFont: cardPageFont, openSeat: -1, seatList: questSeatList, pageSeats: questPageSeats, uniqueSpeakers: true, identityActors: true, keyedActors: true,
+		innSessionMode: {pageFont: cardPageFont, openSeat: -1, seatList: questSeatList, pageSeats: questPageSeats, identityActors: true, keyedActors: true,
 			sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
 			mark: mainSlotQuestGiven, questBoard: true,
@@ -357,10 +358,8 @@ func innTalkRows(rows []TownOffer) []innSeat {
 	return out
 }
 
-// innRoster projects talk options once, in the order of the live offer arrays:
-// a pair leaves them when the tavern is left with its mission queued, so the
-// next visit lists only the pairs they still hold. Key uniqueness is an
-// independent policy; neither changes the saved offer arrays.
+// innRoster projects talk options in order: live offer arrays for the first
+// game, or every talk option in option order (R2-ENGINE-968).
 func innRoster(p innProfile, home *Town, options []innOffer) []innSeat {
 	var live []innSeat
 	if p.liveOffers {
@@ -372,18 +371,7 @@ func innRoster(p innProfile, home *Town, options []innOffer) []innSeat {
 			}
 		}
 	}
-	if !p.uniqueSpeakers {
-		return live
-	}
-	var out []innSeat
-	seen := map[int]bool{}
-	for _, s := range live {
-		if !seen[s.word.npc] {
-			seen[s.word.npc] = true
-			out = append(out, s)
-		}
-	}
-	return out
+	return live
 }
 
 // innSeats lists hires and talkers.
@@ -571,7 +559,13 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 			}
 		} else {
 			if p.sectionText {
-				req.key, req.word = secondTalkKey(seat.word.npc, seat.word.topic), &seat.word
+				word := seat.word
+				if c := t.state(); c != nil {
+					if first, ok := c.innWord(seat.word.npc); ok {
+						word = first
+					}
+				}
+				req.key, req.word = secondTalkKey(word.npc, word.topic), &word
 			}
 			if !p.sectionText {
 				t.composeShopFaces()

@@ -33,10 +33,9 @@ type panelComposition struct {
 	Bare bool
 	// FitLine trims a single-line caption to its plaque.
 	FitLine bool
-	// LabelShift moves each plaque's label line, in plaque order;
-	// ValueShift moves every plaque's value line.
+	// LabelShift and ValueShift move each plaque's label and value lines.
 	LabelShift []image.Point
-	ValueShift image.Point
+	ValueShift []image.Point
 	Ink        plaqueInk
 	// Sink, when set, replaces plaqueSink: how far a held caption moves.
 	Sink *image.Point
@@ -80,11 +79,14 @@ func (p RoomPanel) build() buttonPanel {
 	}
 	for i := 0; i < n; i++ {
 		r, b := c.Plaques[i], buttons[i]
-		var shift image.Point
+		var shift, valueShift image.Point
 		if i < len(c.LabelShift) {
 			shift = c.LabelShift[i]
 		}
-		face := &plaqueFace{Ink: c.Ink, Sink: sink, Captions: panelCaptions(r, b.Captions, c.FitLine, shift, c.ValueShift)}
+		if i < len(c.ValueShift) {
+			valueShift = c.ValueShift[i]
+		}
+		face := &plaqueFace{Ink: c.Ink, Sink: sink, Captions: panelCaptions(r, b.Captions, c.FitLine, shift, valueShift)}
 		var pair [2]image.Image
 		if i < len(art.Plaques) {
 			pair = art.Plaques[i]

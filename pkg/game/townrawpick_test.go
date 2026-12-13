@@ -34,6 +34,19 @@ func TestTownRawPickReadsRandUnderTheOriginalGenerator(t *testing.T) {
 	if got := tavern.Actor("tender").(*town.Alternating).Delay; got != 5047*time.Millisecond {
 		t.Errorf("the tavern delay at rand() 32767 is %v, want 5047ms", got)
 	}
+	// Square animation and shop interior use modulo forms in original mode
+	// (MAGIC-285): at rand() = 99, 99%100 = 99 (scaled would be 0); at
+	// rand() = 3, 5000+1000*(3%5) = 8000ms (scaled would be 5000ms).
+	square := s.scene(s.townDescription(), "square")
+	rt.Random.Begin(random.Session{Mode: random.Original, Shared: sharedStateBefore(99)})
+	if got := square.Pick("animation", "", 100); got != 99 {
+		t.Errorf("square animation pick at rand() 99 is %d, want 99", got)
+	}
+	shop := s.scene(s.townDescription(), "shop")
+	rt.Random.Begin(random.Session{Mode: random.Original, Shared: sharedStateBefore(3)})
+	if got := shop.Pick("idle", "", 5); got != 3 {
+		t.Errorf("shop idle pick at rand() 3 is %d, want 3", got)
+	}
 
 	f, app, screen := secondCampaignFixtureFiles(t, false)
 	c := innAt(2, 30, map[int]int32{532: 1, 552: 2})

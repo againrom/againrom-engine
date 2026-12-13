@@ -15,15 +15,28 @@ func (s *Scene) random(name string) *RandomSpec {
 	return nil
 }
 
+// FormHost is an optional Host capability for host sources with a named form.
+type FormHost interface {
+	DrawForm(source, form string, n int) int
+}
+
 // draw is one value in the named arithmetic form from the named source:
-// a host source answers its own bounded draw; a generator answers
-// "scaled" (r*n/mask) % n or "masked" (r*n/mask) & (n-1).
+// a host source answers its own bounded draw (in form or the source's Form);
+// a generator answers "scaled" (r*n/mask) % n or "masked" (r*n/mask) & (n-1).
 func (s *Scene) draw(source, form string, n int) int {
 	r := s.random(source)
 	if r == nil || n <= 0 {
 		return 0
 	}
 	if r.Source == "host" {
+		if form == "" {
+			form = r.Form
+		}
+		if form != "" {
+			if fh, ok := s.host.(FormHost); ok {
+				return fh.DrawForm(source, form, n)
+			}
+		}
 		return s.host.Draw(source, n)
 	}
 	g := s.generator(r)

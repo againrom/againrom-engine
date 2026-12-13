@@ -58,9 +58,10 @@ type ShopLayout struct {
 	// for a deal whose table holds more places than the strip shows.
 	TableScroll bool
 
-	// LabelOffset moves each command button's label line from the shared
-	// label band.
+	// LabelOffset and ValueOffset move each command button's label and value
+	// lines from their shared bands.
 	LabelOffset [4]image.Point
+	ValueOffset [4]image.Point
 }
 
 // firstShopLayout is the first game's page (SHOP-SCREEN-030 … 035,

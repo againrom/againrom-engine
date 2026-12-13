@@ -92,6 +92,15 @@ func TestSecondShopDollWearsFromTheBagAndTakesOffIntoIt(t *testing.T) {
 	doll := func(slot int) ui.ShopControl { return ui.ShopControl{Kind: ui.ShopControlDoll, Index: slot - 1} }
 	before := secondDollNow(s, c)
 
+	if v := s.ShopScreen(); v.Pack[s.packCell(0)].Back != ui.ShopBackItem || v.Pack[s.packCell(1)].Back != ui.ShopBackUnusable {
+		t.Fatalf("fighter hero strip backs: axe %d staff %d", v.Pack[s.packCell(0)].Back, v.Pack[s.packCell(1)].Back)
+	}
+	s.sess.Carried[0].Mage = true
+	if v := s.ShopScreen(); v.Pack[s.packCell(0)].Back != ui.ShopBackItem || v.Pack[s.packCell(1)].Back != ui.ShopBackItem {
+		t.Fatalf("mage hero strip backs: axe %d staff %d", v.Pack[s.packCell(0)].Back, v.Pack[s.packCell(1)].Back)
+	}
+	s.sess.Carried[0].Mage = false
+
 	s.ShopDrag(secondDollPack(s, 1), doll(1))
 	if got := secondDollNow(s, c); !reflect.DeepEqual(got, before) {
 		t.Fatal("the fighter's doll took the mage's staff")

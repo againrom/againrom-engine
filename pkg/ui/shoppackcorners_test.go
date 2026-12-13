@@ -75,10 +75,14 @@ func TestShopLabelOffsetMovesTheLabelLine(t *testing.T) {
 	}
 	l := firstShopLayout
 	l.LabelOffset[1] = image.Pt(1, 4)
+	l.ValueOffset[1] = image.Pt(0, -2)
 	panel := shopButtonPanel(ShopScreenView{Layout: &l}, image.Point{}, false)
 	face := panel.buttons[1].Face
-	if face.Captions[0].Rect != plain[0].Rect.Add(image.Pt(1, 4)) {
-		t.Fatalf("the layout's offset did not reach the plaque: %v", face.Captions[0].Rect)
+	if face.Captions[0].Rect != plain[0].Rect.Add(image.Pt(1, 4)) || face.Captions[1].Rect != plain[1].Rect.Add(image.Pt(0, -2)) {
+		t.Fatalf("layout offsets did not reach plaque: label %v value %v", face.Captions[0].Rect, face.Captions[1].Rect)
+	}
+	if other := panel.buttons[0].Face.Captions[1].Rect; other != panelCaptions(shopButtonRects[0], []string{"Undo", "0"}, true, image.Point{}, image.Point{})[1].Rect {
+		t.Fatalf("other button value rect moved: %v", other)
 	}
 }
 

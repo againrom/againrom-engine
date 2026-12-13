@@ -32,20 +32,25 @@ func (s *RoomButtonStyle) oneLine(i int) bool {
 	return s != nil && i >= 0 && i < len(s.OneLine) && s.OneLine[i]
 }
 
-// shift moves comp's label lines, the plaques' own shifts kept, and its
-// value lines by the style's shifts.
+// shift moves comp's label and value lines by the style's shifts, keeping
+// each plaque's own offsets.
 func (s *RoomButtonStyle) shift(comp *panelComposition) {
 	if s == nil || s.LabelShift == (image.Point{}) && s.ValueShift == (image.Point{}) {
 		return
 	}
 	label := make([]image.Point, len(comp.Plaques))
+	value := make([]image.Point, len(comp.Plaques))
 	for i := range label {
 		if i < len(comp.LabelShift) {
 			label[i] = comp.LabelShift[i]
 		}
 		label[i] = label[i].Add(s.LabelShift)
+		if i < len(comp.ValueShift) {
+			value[i] = comp.ValueShift[i]
+		}
+		value[i] = value[i].Add(s.ValueShift)
 	}
-	comp.LabelShift, comp.ValueShift = label, comp.ValueShift.Add(s.ValueShift)
+	comp.LabelShift, comp.ValueShift = label, value
 }
 
 // plaqueInk is the style's ink; base without a style.

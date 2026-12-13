@@ -152,7 +152,7 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 		k := t.packStack(i)
 		switch {
 		case k == -1:
-			v.Pack[i] = ui.ShopCell{Money: true, Count: uint32(purse)}
+			v.Pack[i] = ui.ShopCell{Money: true, MoneySigned: t.pageRules().MoneySigned, Count: uint32(purse)}
 		case k >= 0 && k < len(stacks):
 			v.Pack[i] = t.labelled(t.shopPackCell(stacks[k]), stacks[k].Instance())
 			if t.hasCityShopTopology() && v.Pack[i].UseItemKey != "" {

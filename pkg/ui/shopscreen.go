@@ -219,7 +219,9 @@ type ShopCell struct {
 	// original, whose quantity is re-read from the campaign's gold, and which
 	// draws backinv.bmp with the coin sprite over it (SHOP-SCREEN-036 arm a,
 	// SHOP-MONEY-048). It carries no icon and no price; Count is the purse.
-	Money bool
+	// MoneySigned draws Count as signed int32 (R2-ENGINE-3574).
+	Money       bool
+	MoneySigned bool
 
 	// Mine selects which of the two plaque families the price is drawn on:
 	// costm on the player's side, costs on the merchant's.
@@ -883,8 +885,8 @@ func shopPlaqueIndex(price int32) int {
 
 // drawShopQuantity paints a quantity or purse left-aligned in the ramp over a
 // flat shadow. The caller passes font2, the grid painter's font (SHOP-106).
-func drawShopQuantity(dst *image.RGBA, font *text.Font, count uint32, r image.Rectangle) {
-	digits := GroupDigits(int64(count))
+func drawShopQuantity(dst *image.RGBA, font *text.Font, count int64, r image.Rectangle) {
+	digits := GroupDigits(count)
 	x, y := r.Min.X+10, r.Max.Y-15
 	font.DrawFlat(dst, digits, x+shopPriceShadow, y+shopPriceShadow, messageShadowColor)
 	font.Draw(dst, digits, x, y, shopPriceInk)
@@ -922,8 +924,14 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 			blit(dst, art.Back[ShopBackItem], r.Min.X, r.Min.Y)
 			blit(dst, art.Coin, r.Min.X, r.Min.Y)
 		}
-		if cell.Count > 1 && priceFont != nil {
-			drawShopQuantity(dst, priceFont, cell.Count, r)
+		if priceFont != nil {
+			n := int64(cell.Count)
+			if cell.MoneySigned {
+				n = int64(int32(cell.Count))
+			}
+			if n < 0 || n > 1 {
+				drawShopQuantity(dst, priceFont, n, r)
+			}
 		}
 		return
 	}
@@ -947,7 +955,7 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 		drawItemStarTrail(dst, image.Pt(r.Min.X, r.Min.Y+1), cell.StarPhase, field)
 	}
 	if cell.Count > 1 && priceFont != nil {
-		drawShopQuantity(dst, priceFont, cell.Count, r)
+		drawShopQuantity(dst, priceFont, int64(cell.Count), r)
 	}
 	drawShopPlaque(dst, art, priceFont, cell, r)
 }
@@ -1213,7 +1221,7 @@ func shopButtonPanel(v ShopScreenView, hover image.Point, hasHover bool) buttonP
 		b.Pressed = v.Press == (ShopControl{Kind: ShopControlButton, Index: i})
 	}
 	comp := shopPanel
-	comp.Body, comp.Plaques, comp.LabelShift = l.Buttons, l.Button[:], l.LabelOffset[:]
+	comp.Body, comp.Plaques, comp.LabelShift, comp.ValueShift = l.Buttons, l.Button[:], l.LabelOffset[:], l.ValueOffset[:]
 	comp.Ink = v.ButtonStyle.plaqueInk(comp.Ink)
 	v.ButtonStyle.shift(&comp)
 	return buildButtonPanel(comp, art, buttons)
