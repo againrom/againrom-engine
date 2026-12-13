@@ -36,15 +36,16 @@ func freshAreaCost(base, mask uint8) uint8 {
 }
 
 // areaLayerMask is the set of layer slots the live clouds occupy at key, one
-// bit per areaLayerSpells entry.
+// bit per areaLayerSpells entry, taken by the row's arm (R2-ENGINE-3950).
 func (w *World) areaLayerMask(key uint16) uint8 {
 	var mask uint8
 	for _, e := range w.effects {
 		if e.Mode != areaModeCloud || !containsKey(e.Cells, key) {
 			continue
 		}
+		arm := w.spellArm(e.Spell)
 		for layer, spell := range areaLayerSpells {
-			if spell == e.Spell {
+			if spell == arm {
 				mask |= 1 << layer
 			}
 		}
