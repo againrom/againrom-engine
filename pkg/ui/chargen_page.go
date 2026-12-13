@@ -725,13 +725,14 @@ func chargenCommandPanel(c *Chargen, hover, pressed chargenControl) buttonPanel 
 			down = i
 		}
 	}
-	return generatorCommandPanel(l, c.art(), captions, hovered, down)
+	return generatorCommandPanel(l, c.art(), captions, hovered, down, nil)
 }
 
 // generatorCommandPanel is the detail page's command panel with captions on
-// its plaques in order, plaque hover under the pointer and plaque pressed
-// held down; the generator's pages and the character page build it here.
-func generatorCommandPanel(l *GeneratorDescription, p *ChargenPresentation, captions []string, hover, pressed int) buttonPanel {
+// its plaques in order, plaque hover under the pointer, plaque pressed held
+// down and the plaques off marks disabled; the generator's pages and the
+// character page build it here.
+func generatorCommandPanel(l *GeneratorDescription, p *ChargenPresentation, captions []string, hover, pressed int, off []bool) buttonPanel {
 	d := &l.Detail
 	ink := plaqueCommandInk
 	ink.Rest = d.CommandInk.RGBA()
@@ -754,7 +755,9 @@ func generatorCommandPanel(l *GeneratorDescription, p *ChargenPresentation, capt
 		if i < len(captions) {
 			caption = captions[i]
 		}
-		buttons[i] = panelButton{Captions: []string{caption}, Hover: hover == i, Pressed: pressed == i, Inside: hover == i}
+		disabled := i < len(off) && off[i]
+		buttons[i] = panelButton{Captions: []string{caption}, Hover: hover == i && !disabled, Pressed: pressed == i,
+			Inside: hover == i, Disabled: disabled}
 	}
 	return buildButtonPanel(comp, art, buttons)
 }

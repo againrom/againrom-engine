@@ -380,14 +380,15 @@ func finishRoomPage(p *ui.RoomPage, c roomPageContents) {
 		return
 	}
 	p.Panel = ui.RoomPanel{Composition: ui.TownRoomEntryPanel, Style: c.style, TrackPointer: true, HoverInside: true}
-	for _, b := range c.buttons {
+	for i, b := range c.buttons {
 		p.Panel.Composition.Plaques = append(p.Panel.Composition.Plaques, b.Rect)
 		pair := [2]image.Image{b.Off, b.On}
 		if b.On == nil {
 			pair[1] = b.Off
 		}
 		p.Panel.Art.Plaques = append(p.Panel.Art.Plaques, pair)
-		button := ui.PanelButton{}
+		// A plaque whose target cannot act draws as the style draws one.
+		button := ui.PanelButton{Disabled: i < len(c.targets) && c.targets[i].Square.Kind == ui.TownSquareControlNone}
 		if b.Caption != "" {
 			button.Captions = []string{b.Caption}
 		}

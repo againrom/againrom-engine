@@ -188,6 +188,8 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 		d := connectGamesBox
 		d.Title, d.Heads = w.CreateOrJoin, []string{w.Games, w.Players}
 		d.Answers, d.Default = []string{w.Games, w.Join, w.Create, w.Cancel}, connectCreate
+		// Games and Join have no transport to act on (DIV-5196).
+		d.AnswersOff = []bool{true, true, false, false}
 		return d
 	case connectRename:
 		d := connectSettingsBox

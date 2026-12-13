@@ -148,6 +148,14 @@ type TownSquareAnimator interface {
 	AdvanceTownSquareAnimation()
 }
 
+// TownSquarePresser is the optional seam a composed page's left press
+// crosses: down at the press over p, up at the release or when the window
+// loses focus. The page shows the plaque the press holds pressed while the
+// pointer stays on it.
+type TownSquarePresser interface {
+	TownSquarePress(p image.Point, down bool)
+}
+
 // TownSurfaceScreen is the shared-shell seam used by the tavern and school.
 // The view carries only resolved presentation values; mutations cross through
 // the same TownAction door as the older row and shop seams.

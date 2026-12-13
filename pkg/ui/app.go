@@ -3041,6 +3041,15 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 	// through to the switch below unchanged — the row-button layout's own
 	// keyboard path is the only way to use such an install at all.
 	if v, ready := townSquareView(a.flow.town); ready {
+		if s, ok := a.flow.town.(TownSquarePresser); ok {
+			p, on := a.windowToNativeFrame(in.CursorX, in.CursorY)
+			if in.PrimaryPressed && on {
+				s.TownSquarePress(p, true)
+			}
+			if in.PrimaryReleased || in.Unfocused {
+				s.TownSquarePress(p, false)
+			}
+		}
 		if in.PrimaryReleased {
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
 				if button, shown := townDialogueButton(a.flow.town); shown && p.In(button) {

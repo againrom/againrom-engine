@@ -144,6 +144,7 @@ func (a *App) paintCharacterPage(c *CharacterFrame, dst *image.RGBA, v pageView)
 	idle := ok && !v.ui.connect.open() && v.ui.mismatch == nil && !v.asking()
 	controls := [characterCommands]saveControl{saveWriteControl, saveDeleteControl, saveRenameControl, saveCancelControl}
 	captions := make([]string, characterCommands)
+	off := make([]bool, characterCommands)
 	hover, pressed := -1, -1
 	if row, on := c.plaques().hit(pointer); idle && on {
 		hover = row.id
@@ -156,11 +157,13 @@ func (a *App) paintCharacterPage(c *CharacterFrame, dst *image.RGBA, v pageView)
 			continue
 		}
 		captions[i] = c.Words[i]
+		// A command that cannot act draws disabled, as the page's buttons do.
+		off[i] = a.flow.controlDisabled(v, controls[i])
 		if v.ui.press.Pressed(v.latchID(controls[i], 0)) {
 			pressed = i
 		}
 	}
-	panel := generatorCommandPanel(l, p, captions, hover, pressed)
+	panel := generatorCommandPanel(l, p, captions, hover, pressed, off)
 	panel.drawBody(dst)
 	panel.drawButtons(dst, c.rowFont())
 	sheet, has := a.flow.characterSheet(v)

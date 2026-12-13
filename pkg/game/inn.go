@@ -493,8 +493,12 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 	case innSleep:
 		t.sleep()
 	case innExit:
-		if p.leaveScene && t.visit == nil {
+		// A map Inn opens the campaign's page (R2-ENGINE-3787) and its Exit
+		// requests the same leave sound.
+		if p.leaveScene {
 			t.raiseShownRoomEvent(roomEventLeave)
+		}
+		if p.leaveScene && t.visit == nil {
 			t.squareView().LeaveRoom(t.roomName())
 		} else {
 			t.Back()

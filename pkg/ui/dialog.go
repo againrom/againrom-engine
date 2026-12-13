@@ -48,6 +48,9 @@ type Dialog struct {
 	TextTop, TextWidth, LinePitch int
 	AnswerGap, AnswerBottom       int
 	Latch                         *buttonLatch
+	// AnswersOff marks the answers that cannot act: drawn disabled, their
+	// press refused.
+	AnswersOff []bool
 	// Heads part a list window's list into lists side by side, each under
 	// its head; the rows fill the first and the others stand empty. Default
 	// is the answer Enter takes. A text window draws Title at its top and
@@ -283,13 +286,16 @@ func drawDialogParts(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dial
 			label = s.Answers[i]
 		}
 		inside := pointerOK && pointer.In(r)
-		b := pushButton{Rect: r, Label: label, Hover: inside, Inside: inside}
+		b := pushButton{Rect: r, Label: label, Hover: inside, Inside: inside, Disabled: s.answerOff(i)}
 		if s.Latch != nil {
 			b.Pressed = s.Latch.Pressed(i)
 		}
 		drawPushButton(dst, f, b)
 	}
 }
+
+// answerOff reports whether answer i cannot act.
+func (s Dialog) answerOff(i int) bool { return i >= 0 && i < len(s.AnswersOff) && s.AnswersOff[i] }
 
 // drawDialog lays s out and paints it over dst with no pointer: the one
 // layout and the one painter for a value whose parts are given.

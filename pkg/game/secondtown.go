@@ -73,6 +73,9 @@ type townSceneState struct {
 	// pointer is the last pointer update the shown room had; (-1,-1) off
 	// the screen.
 	pointer image.Point
+	// held is the page plaque a left press holds, its index plus one; zero
+	// while none is held.
+	held int
 
 	// hero is the shown member's face, composed again after a room entry.
 	hero *secondHeroFace
@@ -376,7 +379,39 @@ func (v roomPageView) Paint(dst *image.RGBA, groups ...string) {
 	p := v.page(r, page, words, font)
 	p.Scene = v
 	p.Pointer = ui.RoomPointer{At: v.t.composed.pointer, Hover: true, Cell: -1}
+	if h := v.t.composed.held; h > 0 {
+		p.Pointer.Press = ui.TownSurfaceControl{Kind: ui.TownSurfaceControlButton, Index: h - 1}
+	}
 	ui.DrawRoomPage(dst, p)
+}
+
+// TownSquarePress holds the shown page's plaque under p at a left press and
+// lets it go at the release; a plaque that cannot act takes no press.
+func (t *townScreen) TownSquarePress(p image.Point, down bool) {
+	if t == nil || t.composed == nil {
+		return
+	}
+	t.composed.held = 0
+	d, room, ok := t.composedRoom()
+	if !down || !ok || !t.AtTownSquare() {
+		return
+	}
+	r := d.Room(room)
+	if r == nil || r.Page == "shop" {
+		return
+	}
+	v := t.roomView(room)
+	c, hit := v.ControlAt(p)
+	if !hit || c.Kind == ui.TownSquareControlNone {
+		return
+	}
+	_, _, targets := v.controls(r)
+	for i, target := range targets {
+		if target.Square == c {
+			t.composed.held = i + 1
+			return
+		}
+	}
 }
 
 // engineWord is an engine word in the install's code page, the form a button
