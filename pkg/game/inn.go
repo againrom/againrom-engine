@@ -493,9 +493,13 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 	case innSleep:
 		t.sleep()
 	case innExit:
-		// A map Inn opens the campaign's page (R2-ENGINE-3787) and its Exit
-		// requests the same leave sound.
-		if p.leaveScene {
+		// Exit's leave sound is requested at its press (R2-ENGINE-3930); a
+		// row or key reaching it asks here.
+		switch {
+		case !p.leaveScene:
+		case t.composed != nil && t.composed.leaveAsked:
+			t.composed.leaveAsked = false
+		default:
 			t.raiseShownRoomEvent(roomEventLeave)
 		}
 		if p.leaveScene && t.visit == nil {
@@ -605,9 +609,6 @@ func innControl(p innProfile, home *Town, seats []innSeat, selected, exitRow int
 	}
 	verb, found := innButtonVerb(name)
 	if found && (verb == innGet || verb == innAbout) {
-		if seat == nil || seat.quest == nil {
-			return ui.TownSquareControl{}, false
-		}
 		return ui.TownSquareControl{Kind: ui.TownSquareControlButton, Door: button}, true
 	}
 	if !found || !innButtons(p, home, seat, true)[verb] {
@@ -634,11 +635,16 @@ func (t *townScreen) TownSquareButton(i int) ui.TownAction {
 	}
 	seats, _ := t.innPageSeats()
 	selected := t.composed.seat
-	if selected < 0 || selected >= len(seats) {
-		return ui.TownAction{}
-	}
 	verb, ok := innButtonVerb(r.Buttons[i].Name)
 	if !ok {
+		return ui.TownAction{}
+	}
+	// About quest on a map Inn's page requests Talk on its release while
+	// the page lists quests or rewards, chosen card or none (R2-ENGINE-3930).
+	if verb == innAbout && t.questPage() && len(t.questSeats()) != 0 {
+		t.raiseShownRoomEvent(roomEventTalk)
+	}
+	if selected < 0 || selected >= len(seats) {
 		return ui.TownAction{}
 	}
 	return t.innAction(t.innProfile(), &seats[selected], verb)

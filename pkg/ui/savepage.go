@@ -133,6 +133,12 @@ type SavePage struct {
 	// rename is the Rename plaque, renameWord its caption.
 	rename     image.Rectangle
 	renameWord string
+	// plaquesLive: the page's plaques have no disabled look and take every
+	// press; a control that cannot act then does nothing on its release.
+	plaquesLive bool
+	// pressSounds and releaseSounds are the sound members a control
+	// requests at its press and at its release over the same plaque.
+	pressSounds, releaseSounds map[saveControl]string
 }
 
 // PageText is one caption: centred in Box when Box is set, else drawn from
@@ -214,7 +220,14 @@ type CharacterPage struct {
 	// Frame, when it holds a loader, shows the list on the full-screen
 	// character page (R2-ENGINE-1844) instead of the window.
 	Frame *CharacterFrame
+	// Sounds are the sound members the frame's plaques request: Accept,
+	// Delete and Cancel at their press, Rename at its release; an empty
+	// member requests nothing.
+	Sounds CharacterSounds
 }
+
+// CharacterSounds names the sound member of each character page plaque.
+type CharacterSounds struct{ Accept, Delete, Cancel, Rename string }
 
 func defaultCharacterPage() CharacterPage {
 	return CharacterPage{Title: "Characters", OK: "Accept", New: "New Character", Delete: true}
@@ -283,6 +296,9 @@ func (p SavePage) asCharacterList(c CharacterPage) SavePage {
 	p.OKNeedsSave = false
 	if c.Frame.usable() {
 		c.Frame.place(&p, c.Delete)
+		p.plaquesLive = true
+		p.pressSounds = map[saveControl]string{saveWriteControl: c.Sounds.Accept, saveDeleteControl: c.Sounds.Delete, saveCancelControl: c.Sounds.Cancel}
+		p.releaseSounds = map[saveControl]string{saveRenameControl: c.Sounds.Rename}
 	}
 	return p
 }

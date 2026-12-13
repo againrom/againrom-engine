@@ -56,6 +56,31 @@ func (t *townScreen) pageRoom(r *town.RoomSpec) *town.RoomSpec {
 	return &out
 }
 
+// rewardCaptions are the main text rows the page's Get and About quest
+// plaques take while it shows a reward list: Select and About award
+// (R2-ENGINE-3931).
+var rewardCaptions = map[int]int{351: 356, 352: 357}
+
+// questListButton is plaque b as the page's state shows it: the quest
+// captions over offers, the award captions over a reward list, none over an
+// empty page. Only the caption follows the state; the plaque keeps its look.
+func (t *townScreen) questListButton(b town.ButtonSpec) town.ButtonSpec {
+	if !t.questPage() || b.Caption == nil {
+		return b
+	}
+	to, ok := rewardCaptions[*b.Caption]
+	if !ok {
+		return b
+	}
+	switch {
+	case t.rewardPage():
+		b.Caption = &to
+	case len(t.questSeats()) == 0:
+		b.Caption = nil
+	}
+	return b
+}
+
 // rewardColumns is the reward list's cells per row; the list takes the quest
 // cards' first cell and steps (R2-ENGINE-3855; DIV-5310 for the place).
 const rewardColumns = 3

@@ -188,8 +188,14 @@ func (v pageView) latchID(c saveControl, row int) int {
 // controlDisabled reports whether control c is disabled: Write while the
 // page needs a listed save and none is, or while its name field is empty;
 // Delete while no save can be deleted or a question awaits its answer in the
-// page's body; Rename while no character row is selected.
+// page's body; Rename while no character row is selected. A page of live
+// plaques draws none disabled.
 func (f *flow) controlDisabled(v pageView, c saveControl) bool {
+	return !v.page.plaquesLive && f.controlBlocked(v, c)
+}
+
+// controlBlocked reports whether control c has nothing to act on.
+func (f *flow) controlBlocked(v pageView, c saveControl) bool {
 	switch c {
 	case saveWriteControl:
 		if v.confirming() {

@@ -29,6 +29,9 @@ type dialogRun struct {
 	top   int
 	press buttonLatch
 	bar   scrollBarInput
+	// took is set by a step in which a mouse press took an answer that can
+	// act; the caller reads it and clears it.
+	took bool
 }
 
 // noticeLine is one wrapped line of a row: its runs, as the font draws them,
@@ -170,7 +173,8 @@ func (w *dialogRun) step(in appInput, p image.Point, ok bool, l dialogLayout, li
 	}
 	at, on := l.answerAt(p)
 	if in.PrimaryPressed {
-		w.press.Press(at, ok && on && !w.answerOff(at))
+		w.took = ok && on && !w.answerOff(at)
+		w.press.Press(at, w.took)
 		return 0, false
 	}
 	if in.PrimaryReleased {

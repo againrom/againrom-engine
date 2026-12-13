@@ -333,12 +333,31 @@ func (g innGates) near(e Entity, bound int32) bool {
 	return int32(byte(cellOf(&e).chebyshevTo(cell{x: g.site.Col, y: g.site.Row}))) < bound
 }
 
-// innLevel is a placed unit's level byte; any other unit has none.
+// innLevel is a unit's level byte: the map's value for a placed unit, 1 for
+// a unit made after the map loaded (R2-ENGINE-3973).
 func (w *World) innLevel(e Entity) uint8 {
 	if i := int(e.ID); i >= 0 && i < len(w.innMap.Levels) {
 		return w.innMap.Levels[i]
 	}
-	return 0
+	if w.innMap.Levels == nil {
+		return 0
+	}
+	return 1
+}
+
+// setInnLevel gives unit id a level byte; the map's slice is copied, never
+// written in place, since a candidate World shares it.
+func (w *World) setInnLevel(id EntityID, level uint8) {
+	i := int(id)
+	if w.innMap.Levels == nil || i < len(w.innMap.Levels) && w.innMap.Levels[i] == level || i >= len(w.innMap.Levels) && level == 1 {
+		return
+	}
+	levels := slices.Clone(w.innMap.Levels)
+	for len(levels) <= i {
+		levels = append(levels, 1)
+	}
+	levels[i] = level
+	w.innMap.Levels = levels
 }
 
 // innKey is a unit's hunt key: its class word OR its level byte shifted 8
@@ -557,11 +576,15 @@ func (q *InnQuest) preparePrizes(w *World, owner uint32, privilege byte) {
 	x := min(max(q.Reward, 250), 16383000)
 	if w.deathItems != nil {
 		for _, roll := range []DeathItemRoll{{Min: x, Max: 2 * x, Mask: 0x1b7fffff}, {Min: 3 * x / 4, Max: 3 * x / 2, Mask: 0x2bffffff}} {
-			items := w.deathItems(roll, func() int { return int(w.rng.raw()) })
-			for _, item := range items {
-				if item.Code != 0 && len(q.Prizes) < 254 {
-					q.Prizes = append(q.Prizes, item.Clone())
+			var bag []ItemInstance
+			for _, item := range w.deathItems(roll, func() int { return int(w.rng.raw()) }) {
+				if item.Code != 0 {
+					bag = append(bag, item)
 				}
+			}
+			// One element of each bag enters the list (R2-ENGINE-3970).
+			if len(bag) != 0 {
+				q.Prizes = append(q.Prizes, bag[w.rng.uniform(int32(len(bag)-1))].Clone())
 			}
 		}
 	}
@@ -577,8 +600,9 @@ func (q *InnQuest) preparePrizes(w *World, owner uint32, privilege byte) {
 // by Request from InnOfferKey up, or a reward, named by its index. Kind is
 // the offer's quest kind, Subject its unit, class, group, player or hero,
 // Party a group's owner, Count its kill count or threshold and Duration a
-// message's time limit in ticks. A reward list is the gold, the experience
-// and the prize items, the last item the enchant entry (R2-ENGINE-3855).
+// message's time limit in ticks. A reward list is the prize items, the gold,
+// the experience, then the enchant entry when one was made (R2-ENGINE-3970,
+// R2-ENGINE-3855).
 type InnOption struct {
 	Key      string
 	Request  uint32
@@ -620,13 +644,17 @@ func (v BuildingVisit) InnOptions(w *World) []InnOption {
 			if !q.Ready {
 				return nil
 			}
-			out = []InnOption{{Key: "treasuremoney", Amount: q.payment(), quest: i}, {Key: "treasurexp", Amount: q.payment(), quest: i}}
-			for j, item := range q.Prizes {
-				key := "treasureitem"
-				if q.Enchant != 0 && j == len(q.Prizes)-1 {
-					key = "treasureenchant"
-				}
-				out = append(out, InnOption{Key: key, Item: item.Code, quest: i, prize: j})
+			items := len(q.Prizes)
+			if q.Enchant != 0 {
+				items--
+			}
+			out = nil
+			for j := range items {
+				out = append(out, InnOption{Key: "treasureitem", Item: q.Prizes[j].Code, quest: i, prize: j})
+			}
+			out = append(out, InnOption{Key: "treasuremoney", Amount: q.payment(), quest: i}, InnOption{Key: "treasurexp", Amount: q.payment(), quest: i})
+			if q.Enchant != 0 {
+				out = append(out, InnOption{Key: "treasureenchant", Item: q.Prizes[items].Code, quest: i, prize: items})
 			}
 			for j := range out {
 				out[j].Request = uint32(j)

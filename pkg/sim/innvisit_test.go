@@ -447,8 +447,8 @@ func TestSessionInnKillQuestFinishesAndPaysOnce(t *testing.T) {
 	rest := w.rom2.InnQuests
 	w.rom2.InnQuests = []InnQuest{{Kind: innKill, State: innFinished, Owner: 1, Giver: 7, Subject: 3, Count: 1, Progress: 1, Reward: 1249, Ready: true, Enchant: 1,
 		Prizes: []ItemInstance{PlainItem(3661), PlainItem(3662)}}}
-	if list := v.InnOptions(w); len(list) != 4 || list[2].Key != "treasureitem" || list[3].Key != "treasureenchant" || list[3].Item != 3662 {
-		t.Fatalf("reward list %+v, want gold, experience, an item and the enchant entry last", list)
+	if list := v.InnOptions(w); len(list) != 4 || list[0].Key != "treasureitem" || list[1].Key != "treasuremoney" || list[2].Key != "treasurexp" || list[3].Key != "treasureenchant" || list[3].Item != 3662 {
+		t.Fatalf("reward list %+v, want an item, gold, experience and the enchant entry last", list)
 	}
 	w.rom2.InnQuests = rest
 	v.OpenInn(w, 0)
@@ -667,5 +667,29 @@ func TestSessionInnGatesRefuseOffersAndHuntCountsEveryKill(t *testing.T) {
 		if slices.ContainsFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.Kind == innGroupKill }) == russian {
 			t.Fatalf("Russian build %v offered %+v; only the English build offers the Inn owner's group", russian, w.rom2.InnQuests)
 		}
+	}
+}
+
+// A unit made after the map loaded holds level 1 for the Inn hunt, a placed
+// unit its map value, and the map's level list is never written in place
+// (R2-ENGINE-3973).
+func TestInnLevelOfUnitsMadeAfterTheMapLoaded(t *testing.T) {
+	w, _, _ := innVisitWorld(t)
+	placed := []uint8{0, 3, 3, 3}
+	w.innMap.Levels = placed
+	if got := w.innLevel(w.entities[1]); got != 3 {
+		t.Fatalf("placed unit level %d, want its map value 3", got)
+	}
+	template := w.entities[2]
+	id, err := w.createActor(template, nil, [EquipSlots]ItemInstance{}, 6, 6, nearestFreeCell(6, 6), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := w.innLevel(w.entities[indexOfEntity(w.entities, id)]); got != 1 {
+		t.Fatalf("created unit level %d, want 1", got)
+	}
+	w.setInnLevel(id, 4)
+	if got := w.innLevel(w.entities[indexOfEntity(w.entities, id)]); got != 4 || len(placed) != 4 || placed[3] != 3 {
+		t.Fatalf("a rebuilt unit level %d, map list %v: want 4 and the map's list unchanged", got, placed)
 	}
 }

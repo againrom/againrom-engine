@@ -349,7 +349,7 @@ func (w *World) recreateOutpostMember(o Outpost, m PassiveBody) (EntityID, bool)
 	body := *t.Body
 	body.Group, body.CommandGroup = o.Group, 0
 	id, err := w.createActor(body, t.Carried, t.Worn, at.x, at.y, freeCellSearch(at.x, at.y, r, row.seat), true,
-		actorCreationProfile{reuse: reuse, keepsID: keepsID, ungrouped: true})
+		actorCreationProfile{reuse: reuse, keepsID: keepsID, ungrouped: true, level: w.innLevel(*m.Body), hasLevel: true})
 	return id, err == nil
 }
 

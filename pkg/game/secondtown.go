@@ -76,6 +76,9 @@ type townSceneState struct {
 	// held is the page plaque a left press holds, its index plus one; zero
 	// while none is held.
 	held int
+	// leaveAsked is set once the press of Exit has requested the leave
+	// sound, so the action that follows the release requests none.
+	leaveAsked bool
 
 	// hero is the shown member's face, composed again after a room entry.
 	hero *secondHeroFace
@@ -392,6 +395,9 @@ func (t *townScreen) TownSquarePress(p image.Point, down bool) {
 		return
 	}
 	t.composed.held = 0
+	if down {
+		t.composed.leaveAsked = false
+	}
 	d, room, ok := t.composedRoom()
 	if !down || !ok || !t.AtTownSquare() {
 		return
@@ -409,6 +415,10 @@ func (t *townScreen) TownSquarePress(p image.Point, down bool) {
 	for i, target := range targets {
 		if target.Square == c {
 			t.composed.held = i + 1
+			if verb, _ := innButtonVerb(t.pageRoom(r).Buttons[i].Name); verb == innExit && t.innProfile().leaveScene {
+				t.raiseShownRoomEvent(roomEventLeave)
+				t.composed.leaveAsked = true
+			}
 			return
 		}
 	}
@@ -466,7 +476,7 @@ func (v roomPageView) page(r *town.RoomSpec, page *screenart.Set, words ui.Words
 	}
 	hireSeat, hired := v.hireSeat()
 	for _, b := range r.Buttons {
-		rb := ui.RoomButton{Rect: b.Rect.Rectangle(), Off: page.Picture(b.Off), Caption: v.t.in.roomButtonCaption(b, hireSeat, hired)}
+		rb := ui.RoomButton{Rect: b.Rect.Rectangle(), Off: page.Picture(b.Off), Caption: v.t.in.roomButtonCaption(v.t.questListButton(b), hireSeat, hired)}
 		if b.On != "" {
 			rb.On = page.Picture(b.On)
 		}

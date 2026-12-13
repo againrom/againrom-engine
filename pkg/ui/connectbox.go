@@ -296,7 +296,14 @@ func (a *App) stepConnection(v pageView, in appInput) {
 		lines = len(c.run.noticeLines(font, l, connectDisplay))
 	}
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
-	if answer, done := c.run.step(in, p, ok, l, lines); done {
+	c.run.took = false
+	answer, done := c.run.step(in, p, ok, l, lines)
+	// An answer that can act requests the common control sound at its mouse
+	// press (R2-ENGINE-3933); one that cannot takes no press.
+	if c.run.took && c.stage != connectRename {
+		a.playUISound(UISoundCommonControl)
+	}
+	if done {
 		a.flow.answerConnection(answer)
 	}
 }

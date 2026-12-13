@@ -27,10 +27,13 @@ type gameFiles struct {
 	hover               ui.HoverProfile
 	// dollSounds state how the mission inventory decides a figure change and
 	// the sfx.res members it plays; empty sources stay silent.
-	dollSounds     dollSoundProfile
-	cursorHotspots [28]image.Point
-	table          databin.Layout
-	openMap        func([]byte) (*alm.Map, error)
+	dollSounds dollSoundProfile
+	// characterSounds are the sfx.res members the character page's plaques
+	// request; empty members stay silent.
+	characterSounds ui.CharacterSounds
+	cursorHotspots  [28]image.Point
+	table           databin.Layout
+	openMap         func([]byte) (*alm.Map, error)
 	// catalogPalettes: the editor's unit and structure palettes list every
 	// data.bin row by its name, and a placement names its row or says it has none.
 	catalogPalettes bool
@@ -300,8 +303,9 @@ var secondGameFiles = gameFiles{
 	hire:                 &bankHires,
 	dollSounds: dollSoundProfile{mixed: dollAnyGain,
 		on: dollSoundSource{member: "put_on.wav"}, off: dollSoundSource{member: "put_off.wav"}},
-	hover:          ui.KindRectangleHover,
-	cursorHotspots: secondCursorHotspots,
+	characterSounds: ui.CharacterSounds{Accept: "Click_Ok.wav", Delete: "Delete.wav", Cancel: "Undo.wav", Rename: "Rename.wav"},
+	hover:           ui.KindRectangleHover,
+	cursorHotspots:  secondCursorHotspots,
 	portraitWindows: portraitWindowProfile{
 		fallback: ui.AuthoredDialogueLayout().PortraitWindow,
 		byType: map[int32]image.Point{

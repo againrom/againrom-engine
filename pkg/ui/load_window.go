@@ -462,15 +462,24 @@ func (a *App) stepPage(v pageView, in appInput) {
 			v.ui.rowPressed = false
 		}
 		enabled := rowOK && (v.page.keyboardFocus || !f.controlDisabled(v, c))
-		v.ui.press.Press(v.latchID(c, row), enabled && (c != saveListControl || v.page.activateRows))
+		took := enabled && (c != saveListControl || v.page.activateRows)
+		v.ui.press.Press(v.latchID(c, row), took)
+		if member := v.page.pressSounds[c]; took && member != "" {
+			a.requestInterfaceSound(member)
+		}
 	}
 	if in.PrimaryReleased {
 		_, activate := v.ui.press.Release(v.latchID(c, row), rowOK)
 		if activate && c != saveDirectoryControl && c != saveNameControl {
+			if member := v.page.releaseSounds[c]; member != "" {
+				a.requestInterfaceSound(member)
+			}
 			if v.page.controlSound {
 				a.playUISound(UISoundCommonControl)
 			}
-			a.activateControl(v, c)
+			if !v.page.plaquesLive || !f.controlBlocked(v, c) {
+				a.activateControl(v, c)
+			}
 		}
 	}
 }

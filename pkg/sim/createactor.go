@@ -28,6 +28,10 @@ type actorCreationProfile struct {
 	keepsID bool
 	// ungrouped: no new Group; the caller puts the actor in its Group.
 	ungrouped bool
+	// level is the level byte a rebuilt member takes from its template
+	// when hasLevel; any other actor starts at 1.
+	level    uint8
+	hasLevel bool
 }
 
 // createActor is the one runtime builder of an actor and its group: the cheat
@@ -147,6 +151,11 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 			return 0, err
 		}
 	}
+	level := uint8(1)
+	if p.hasLevel {
+		level = p.level
+	}
+	n.setInnLevel(id, level)
 	*w = n
 	return id, nil
 }

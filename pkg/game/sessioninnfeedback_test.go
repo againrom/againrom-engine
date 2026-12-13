@@ -10,11 +10,11 @@ import (
 )
 
 // Census of the session Inn page's controls: every plaque names an on
-// picture and shows it while a press holds it, a plaque that cannot act
-// takes no press, and each control requests the sound the second game's
-// Inn requests for its kind: the card the seat grid's helper.wav, Exit
-// out.wav when it acts, as the campaign Inn's does (R2-ENGINE-687), Get and
-// About quest none (DIV-6243).
+// picture and shows it while a press holds it, with or without a card
+// chosen, and each control requests the sound the second game's Inn
+// requests for its kind: the card the seat grid's helper.wav, Exit out.wav
+// at its press, About quest talk.wav at its release, Get none
+// (R2-ENGINE-3930, DIV-6243).
 func TestSessionInnControlsShowTheirPressAndSound(t *testing.T) {
 	c := visitCasesOf(67)[1]
 	c.mapB = func(t *testing.T) []byte {
@@ -93,8 +93,8 @@ func TestSessionInnControlsShowTheirPressAndSound(t *testing.T) {
 		}
 		return held, keys
 	}
-	if held, keys := press("get"); held || len(keys) != 0 {
-		t.Errorf("Get with no card chosen: held %v, sounds %v; want no press and no sound", held, keys)
+	if held, keys := press("get"); !held || len(keys) != 0 {
+		t.Errorf("Get with no card chosen: held %v, sounds %v; want its press and no sound", held, keys)
 	}
 	from := len(rec.requests)
 	s.SelectTownSquare(1)
@@ -104,7 +104,7 @@ func TestSessionInnControlsShowTheirPressAndSound(t *testing.T) {
 	for _, want := range []struct {
 		name  string
 		sound []string
-	}{{"get", nil}, {"about", nil}, {"leave", nil}} {
+	}{{"get", nil}, {"about", nil}, {"leave", []string{"inn-interior:out.wav"}}} {
 		held, keys := press(want.name)
 		if !held || len(keys) != len(want.sound) {
 			t.Errorf("plaque %s: held %v, sounds %v; want its on picture and %v", want.name, held, keys, want.sound)
@@ -115,14 +115,27 @@ func TestSessionInnControlsShowTheirPressAndSound(t *testing.T) {
 	}
 	// Get acts on the chosen card; the action lists the page's rows again,
 	// the offer added above among them. Exit then acts on its release.
+	// About quest requests talk.wav on its release over the plaque.
+	at := centre(plaque["about"])
+	pointer("move", at)
+	pointer("press", at)
+	from = len(rec.requests)
+	pointer("release", at)
+	if !requested(rec, from, "talk.wav") {
+		t.Errorf("About quest released on its plaque requested %v, want talk.wav", rec.keys(from))
+	}
 	for _, name := range []string{"get", "leave"} {
 		at := centre(plaque[name])
 		pointer("move", at)
+		from = len(rec.requests)
 		pointer("press", at)
+		if name == "leave" && !requested(rec, from, "out.wav") {
+			t.Errorf("Exit pressed requested %v, want out.wav", rec.keys(from))
+		}
 		from = len(rec.requests)
 		pointer("release", at)
 	}
-	if !requested(rec, from, "out.wav") || s.MissionShopOpen() {
-		t.Errorf("Exit released on its plaque requested %v, Inn open %v; want inn-interior:out.wav and the Inn left", rec.keys(from), s.MissionShopOpen())
+	if requested(rec, from, "out.wav") || s.MissionShopOpen() {
+		t.Errorf("Exit released on its plaque requested %v, Inn open %v; want no second sound and the Inn left", rec.keys(from), s.MissionShopOpen())
 	}
 }

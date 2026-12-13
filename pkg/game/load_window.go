@@ -66,6 +66,7 @@ func (f *FrontEnd) characterPage() ui.CharacterPage {
 		OK:     encodeEngineWord(f.Words.Engine.Text("characters.ok"), selector),
 		Delete: files.characterDelete,
 		New:    f.Words.Engine.Text(files.characters.newEntry),
+		Sounds: files.characterSounds,
 	}
 	// A generator with a loader shows the list on the full-screen character
 	// page; the portrait of no character says no unit is selected.

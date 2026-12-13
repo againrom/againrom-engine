@@ -9,9 +9,10 @@ import (
 
 // Census of the multiplayer pages' push controls: the character page's
 // plaques and the connection boxes' answers draw through the one push-button
-// painter with their hover, pressed and disabled states, a control that
-// cannot act draws disabled and takes no press, and they request the sound
-// the second game's Load page and notice answers request: none.
+// painter with their hover and pressed states, the character page's plaques
+// never draw disabled, a connection answer that cannot act draws disabled and
+// takes no press and one that can requests the common control sound at its
+// press (R2-ENGINE-3932, R2-ENGINE-3933).
 func TestMultiplayerPageControlsShowTheirStatesAndSounds(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	for name, a := range multiplayerApps(t) {
@@ -24,7 +25,8 @@ func TestMultiplayerPageControlsShowTheirStatesAndSounds(t *testing.T) {
 				LoaderColumn: panelTestPicture(image.Rect(0, 0, 320, 480), board)}
 			words := [8]string{"Accept", "Delete", "Rename", "Cancel", "GOLD", "MONSTERS", "PLAYERS", "DIED"}
 			a.SetCharacterPage(CharacterPage{Title: "Characters", OK: "Accept", New: "New Character", Delete: true,
-				Frame: &CharacterFrame{Art: art, Words: words, Empty: [2]string{"No units", "selected"}}})
+				Sounds: CharacterSounds{Accept: "Click_Ok.wav", Delete: "Delete.wav", Cancel: "Undo.wav", Rename: "Rename.wav"},
+				Frame:  &CharacterFrame{Art: art, Words: words, Empty: [2]string{"No units", "selected"}}})
 			files := fakeCharacterFiles(&characterStoreCalls{rows: []SaveEntry{{Name: "b.a2c", Label: "Beta"}}})
 			files.Rename = func(string, string) error { return nil }
 			a.SetCharacterFiles(files)
@@ -63,7 +65,7 @@ func TestMultiplayerPageControlsShowTheirStatesAndSounds(t *testing.T) {
 				name string
 				row  int
 				off  [characterCommands]bool
-			}{{"Beta", 0, [characterCommands]bool{}}, {"New Character", 1, [characterCommands]bool{characterDelete: true, characterRename: true}}} {
+			}{{"Beta", 0, [characterCommands]bool{}}, {"New Character", 1, [characterCommands]bool{}}} {
 				a.flow.loadList.Select(row.row)
 				got := drawn()
 				for i := range characterCommands {
@@ -72,6 +74,26 @@ func TestMultiplayerPageControlsShowTheirStatesAndSounds(t *testing.T) {
 						t.Errorf("on %s plaque %d drawn %v disabled %v, want disabled %v", row.name, i, ok, b.Disabled, row.off[i])
 					}
 				}
+			}
+			// No plaque draws disabled, so Delete takes its press on the New
+			// Character row, and the sounds are the original's (R2-ENGINE-3932).
+			a.flow.loadList.Select(1)
+			del := window(plaque(characterDelete))
+			a.step(appInput{CursorX: del.X, CursorY: del.Y}, now)
+			a.step(appInput{CursorX: del.X, CursorY: del.Y, PrimaryPressed: true}, now)
+			if b := drawn()[plaque(characterDelete)]; !b.sunk() {
+				t.Errorf("Delete on the New Character row not held: %+v", b)
+			}
+			a.step(appInput{CursorX: 0, CursorY: 0}, now)
+			a.step(appInput{CursorX: 0, CursorY: 0, PrimaryReleased: true}, now)
+			page := a.flow.loadView().page
+			for control, member := range map[saveControl]string{saveWriteControl: "Click_Ok.wav", saveDeleteControl: "Delete.wav", saveCancelControl: "Undo.wav"} {
+				if page.pressSounds[control] != member {
+					t.Errorf("control %d press sound %q, want %q", control, page.pressSounds[control], member)
+				}
+			}
+			if page.releaseSounds[saveRenameControl] != "Rename.wav" || len(page.releaseSounds) != 1 {
+				t.Errorf("release sounds %v, want Rename.wav on Rename only", page.releaseSounds)
 			}
 			a.flow.loadList.Select(0)
 			at := window(plaque(characterAccept))
@@ -98,8 +120,8 @@ func TestMultiplayerPageControlsShowTheirStatesAndSounds(t *testing.T) {
 				a.step(appInput{CursorX: at.X, CursorY: at.Y}, now)
 				a.step(appInput{CursorX: at.X, CursorY: at.Y, PrimaryPressed: true}, now)
 				b := drawn()[lay.Answers[i]]
-				if c.run.press.Pressed(i) != want || b.sunk() != want {
-					t.Errorf("answer %d held %v drawn sunk %v, want %v", i, c.run.press.Pressed(i), b.sunk(), want)
+				if c.run.press.Pressed(i) != want || b.sunk() != want || c.run.took != want {
+					t.Errorf("answer %d held %v drawn sunk %v sound %v, want %v", i, c.run.press.Pressed(i), b.sunk(), c.run.took, want)
 				}
 				a.step(appInput{CursorX: 0, CursorY: 0}, now)
 				a.step(appInput{CursorX: 0, CursorY: 0, PrimaryReleased: true}, now)

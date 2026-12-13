@@ -1074,6 +1074,12 @@ func (a *App) playUISound(slot UISoundSlot) {
 	playUISound(a.soundPlayer, a.soundBank, slot)
 }
 
+// requestInterfaceSound requests the named sound member of the installed
+// bank for a control press or release, unless that member plays.
+func (a *App) requestInterfaceSound(member string) {
+	a.menuSounds.RequestFor("interface-control", a.soundPlayer, a.namedSounds(), member)
+}
+
 // namedSounds is the installed bank's member lookup, or nil when the bank has
 // none.
 func (a *App) namedSounds() NamedSoundBank {
