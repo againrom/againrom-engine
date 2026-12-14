@@ -304,6 +304,15 @@ func worldCarrierSet() []worldCarrier {
 				townGuestReturn: restoreModGlobals,
 				townWinRefused:  restoreModGlobals,
 				townWin:         carryModGlobals}},
+		{home: "World mod document registers, from the campaign store on the town or a loaded SAV's state, over the registers of the mod that plays the mission",
+			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatModDocuments},
+			town: map[carrierTownPoint]func(carrierTown) error{
+				townCapture:     func(c carrierTown) error { c.s.registers = c.t.registers; return nil },
+				townRestore:     restoreModRegisters,
+				townMarked:      restoreModRegisters,
+				townGuestReturn: restoreModRegisters,
+				townWinRefused:  restoreModRegisters,
+				townWin:         carryModRegisters}},
 		{home: "World win of a mod mission whose row names a report, waiting on the town until a talk room plays it (DIV-5771)",
 			town: map[carrierTownPoint]func(carrierTown) error{
 				townCapture:     func(c carrierTown) error { c.s.reports = c.t.reports; return nil },
@@ -458,6 +467,61 @@ func seatModGlobals(c carrierSeat) error {
 		list = append(list, sim.ScriptGlobal{ID: g.ID, Value: v})
 	}
 	return c.ms.World.SeatScriptGlobals(list)
+}
+
+// seatModDocuments gives the mission the document registers the mod that
+// plays it declares, each with its folder's code and the state a loaded SAV
+// restored for its id, else the campaign store's, else empty; a map outside
+// a mod holds none.
+func seatModDocuments(c carrierSeat) error {
+	if c.table == nil {
+		return nil
+	}
+	m := c.r.town.missionIdentity(c.r.n, tableMissions(c.table)).mapMission()
+	if m == nil {
+		return nil
+	}
+	held := c.ms.World.DocumentRegisters()
+	if !registersHoldState(held) {
+		held = c.r.town.modRegisters()[m.Mod]
+	}
+	// A fresh start adds the entries the row's adjust gives.
+	var gifts [][2]int32
+	if c.r.fresh() {
+		for _, a := range c.r.town.missionIdentity(c.r.n, tableMissions(c.table)).adjust() {
+			for _, g := range a.Documents {
+				if register, entry, ok := mod.DocumentGift(g); ok && entry != 0 {
+					gifts = append(gifts, [2]int32{register, entry})
+				}
+			}
+		}
+	}
+	var list []sim.DocumentRegister
+	for _, r := range c.table.Mods.Documents.Of(m.Mod) {
+		folder, ok := mapload.Folder(c.table, m.Mod, r.ID, 0)
+		if !ok {
+			continue
+		}
+		seat := sim.DocumentRegister{ID: r.ID, Code: folder.Code}
+		for _, e := range r.Entries {
+			seat.Declared = append(seat.Declared, e.ID)
+		}
+		var h sim.DocumentRegister
+		if i := slices.IndexFunc(held, func(h sim.DocumentRegister) bool { return h.ID == r.ID }); i >= 0 {
+			h = held[i]
+		}
+		for _, e := range seat.Declared {
+			if slices.Contains(h.Held, e) || slices.Contains(gifts, [2]int32{r.ID, e}) {
+				seat.Held = append(seat.Held, e)
+			}
+			if slices.Contains(h.Read, e) {
+				seat.Read = append(seat.Read, e)
+			}
+		}
+		seat.Opened = h.Opened
+		list = append(list, seat)
+	}
+	return c.ms.World.SeatDocumentRegisters(list)
 }
 
 // restoreModGlobals puts a Snapshot's globals on the town.

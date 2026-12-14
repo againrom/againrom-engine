@@ -2673,7 +2673,10 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 	//
 	// The early return is what stops the drained request from also reaching
 	// the equip questions below with a code none of them can answer for.
-	if data.RaisesDocuments(code) {
+	// A mod register's folder opens the same panel on its register.
+	register, folder := mw.world.DocumentRegisterOf(uint16(code))
+	if data.RaisesDocuments(code) || folder {
+		mw.view.ChooseDocumentRegister(register.ID)
 		mw.view.RaiseCover(ui.CoverDocuments)
 		return
 	}

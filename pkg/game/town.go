@@ -84,6 +84,9 @@ type Town struct {
 	// globals is the campaign's store of mod globals (modGlobalStore); nil
 	// at a new campaign, whose globals are at their initials.
 	globals modGlobalStore
+	// registers is the campaign's state of the mods' document registers
+	// (modRegisterStore); nil at a new campaign.
+	registers modRegisterStore
 	// reports is the campaign's reports of won mod missions
 	// (modReportStore); nil at a new campaign.
 	reports modReportStore

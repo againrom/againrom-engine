@@ -1,0 +1,8 @@
+id          = "mill-letters"
+title       = "Mill letters"
+version     = "1.0.0"
+author      = "Againrom"
+description = "Declares two document registers: the miller's letters and a map case."
+api         = 1
+applies-to  = ["rom1"]
+entry       = "main.star"

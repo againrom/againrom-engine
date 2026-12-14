@@ -12,12 +12,36 @@ import (
 // (AdjustStats); Skills the five skill slots, each named by the fighter's
 // or the mage's word (AdjustSkills); he wears the RowGear's cells over what
 // he wears, an empty cell giving nothing, then its Wear, the piece he wore
-// in a slot going to the pack.
+// in a slot going to the pack. Documents are the start gifts of the mod's
+// document registers (DocumentGift): a register's folder into his pack, an
+// entry into its register. Mod is the mod whose row the game reads it from;
+// a file does not write it.
 type Adjustment struct {
 	Character string
 	Stats     [4]AdjustValue `json:",omitempty"`
 	Skills    [5]AdjustValue `json:",omitempty"`
 	RowGear
+	Documents []string `json:",omitempty"`
+	Mod       string   `json:"-"`
+}
+
+// DocumentGift reads one start gift of an adjustment: "R" gives the folder of
+// register R, "R.E" adds entry E to register R (entry 0 for a folder). Ids
+// run 1 to 64; false for any other text.
+func DocumentGift(s string) (register, entry int32, ok bool) {
+	reg, ent, two := strings.Cut(s, ".")
+	r, err := strconv.Atoi(reg)
+	if err != nil || r < 1 || r > MaxDocumentRegisters || reg != strconv.Itoa(r) {
+		return 0, 0, false
+	}
+	if !two {
+		return int32(r), 0, true
+	}
+	e, err := strconv.Atoi(ent)
+	if err != nil || e < 1 || e > MaxDocumentEntries || ent != strconv.Itoa(e) {
+		return 0, 0, false
+	}
+	return int32(r), int32(e), true
 }
 
 // AdjustValue is one number an adjustment changes when On: N is the value
@@ -75,6 +99,17 @@ func parseAdjust(file string, p tomlPair) ([]Adjustment, error) {
 					err = bad("adjust entry %d: hero must be true", i+1)
 				}
 				a.Character = PartyHero
+			case "documents":
+				gifts, gerr := adjustItems(f.val)
+				for _, g := range gifts {
+					if _, _, ok := DocumentGift(g); !ok && gerr == nil {
+						gerr = fmt.Errorf("%q is no register id or register.entry of 1 to %d", g, MaxDocumentRegisters)
+					}
+				}
+				if gerr != nil {
+					err = bad("adjust entry %d: documents %v", i+1, gerr)
+				}
+				a.Documents = gifts
 			default:
 				if gear, gerr := readGear(&a.RowGear, f.key, f.val); gear {
 					if gerr != nil {
@@ -219,6 +254,13 @@ func adjustText(list []Adjustment, str func(field, s string) string) (string, er
 			return "", err
 		}
 		fields = append(fields, gear...)
+		if len(a.Documents) != 0 {
+			q, err := writeStringList(a.Documents)
+			if err != nil {
+				return "", fmt.Errorf("adjust.documents: %w", err)
+			}
+			fields = append(fields, "documents = "+q)
+		}
 		entries = append(entries, "{ "+strings.Join(fields, ", ")+" }")
 	}
 	return "[" + strings.Join(entries, ", ") + "]", nil
@@ -232,6 +274,7 @@ func CloneAdjust(list []Adjustment) []Adjustment {
 	out := slices.Clone(list)
 	for i := range out {
 		out[i].RowGear = out[i].RowGear.Clone()
+		out[i].Documents = slices.Clone(out[i].Documents)
 	}
 	return out
 }

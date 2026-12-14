@@ -132,6 +132,7 @@ const (
 	modPageSpeakers   // the mod's speaker records
 	modPageGlobals    // the mod's global variables
 	modPageWorldMap   // the missions' points and passages on the world map
+	modPageDocuments  // the mod's document registers and their entries
 )
 
 type modPageRule struct {
@@ -169,6 +170,7 @@ var modPageWords = []modPageRule{
 	{name: "speakers", tabWord: "editor.mod.speakers", helpWord: "editor.speakers.help", emptyWord: "editor.speakers.empty"},
 	{name: "globals", tabWord: "editor.mod.globals", helpWord: "editor.globals.help", emptyWord: "editor.globals.empty"},
 	{name: "worldmap", tabWord: "editor.worldmap.tab", helpWord: "editor.worldmap.help"},
+	{name: "documents", tabWord: "editor.mod.documents", helpWord: "editor.documents.help", emptyWord: "editor.documents.empty"},
 }
 
 // The workspace scopes of W's pages of a scope of their own.
@@ -201,7 +203,12 @@ const (
 	ModGlobalsScope = "globals"
 	// ModWorldMapScope is the missions' points and passages on the world map.
 	ModWorldMapScope = "worldmap"
+	// ModDocumentsScope is the mod's document registers and their entries.
+	ModDocumentsScope = "documents"
 )
+
+// DocumentNewKey is the Documents page's adder of a register.
+const DocumentNewKey = "newregister"
 
 // ModDetailKey heads the key of a button that opens a view of the chosen
 // thing of a list page (InspectionField.Detail); the window holds the view,
@@ -225,7 +232,7 @@ const (
 var modScopePages = []struct {
 	page  int
 	scope string
-}{{modPageWorldMap, ModWorldMapScope}, {modPageTerrain, ModTerrainScope}, {modPageCharacters, ModCharactersScope}, {modPageItems, ModItemsScope}, {modPageSpells, ModSpellsScope}, {modPageDialogues, ModDialoguesScope}, {modPageTowns, ModTownsScope}, {modPageBodies, ModBodiesScope}, {modPageCompanions, ModCompanionsScope}, {modPageScreens, ModScreensScope}, {modPageSettings, ModSettingsScope}, {modPageSpeakers, ModSpeakersScope}, {modPageGlobals, ModGlobalsScope}, {modPageFiles, ModFilesScope}}
+}{{modPageWorldMap, ModWorldMapScope}, {modPageTerrain, ModTerrainScope}, {modPageCharacters, ModCharactersScope}, {modPageItems, ModItemsScope}, {modPageSpells, ModSpellsScope}, {modPageDialogues, ModDialoguesScope}, {modPageTowns, ModTownsScope}, {modPageBodies, ModBodiesScope}, {modPageCompanions, ModCompanionsScope}, {modPageScreens, ModScreensScope}, {modPageSettings, ModSettingsScope}, {modPageSpeakers, ModSpeakersScope}, {modPageGlobals, ModGlobalsScope}, {modPageDocuments, ModDocumentsScope}, {modPageFiles, ModFilesScope}}
 
 // modHeldPages are the pages of modScopePages kept out of W: no tab or key
 // reaches them.

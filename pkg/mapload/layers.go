@@ -33,6 +33,20 @@ func LayerItemIn(items []ModItem, code uint16) (ModItem, bool) {
 	return ModItem{}, false
 }
 
+// Folder is the folder item of a mod's document register whose code is
+// code, or, for code 0, whose mod and register are modID and register.
+func Folder(t *Table, modID string, register int32, code uint16) (ModItem, bool) {
+	if t == nil {
+		return ModItem{}, false
+	}
+	for _, m := range t.Mods.Items {
+		if m.Register != 0 && (code != 0 && m.Code == code || code == 0 && m.Mod == modID && m.Register == register) {
+			return m, true
+		}
+	}
+	return ModItem{}, false
+}
+
 // Treasure reports that a code names a treasure a mod adds: a sell-only
 // carried item.
 func Treasure(t *Table, code uint16) bool {

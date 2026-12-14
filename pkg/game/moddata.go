@@ -25,6 +25,9 @@ type modDataApply func(f *FrontEnd, d mod.Data, r *ModDataReport) error
 // (ui.App.SetModScreens) and the mods' run takes the settings.
 var modDataAppliers = map[string]modDataApply{
 	"items": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+		if f.Table != nil {
+			f.Table.Mods.Documents = d.Documents
+		}
 		overrides, err := f.setModItems(d.Items)
 		r.override(overrides)
 		return err
@@ -59,6 +62,9 @@ var modDataAppliers = map[string]modDataApply{
 		}
 		return nil
 	},
+	// The registers' folders are items: the items above seat the registers
+	// on the table and build the folders.
+	"documents": func(*FrontEnd, mod.Data, *ModDataReport) error { return nil },
 	"missions": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
 		overrides, warnings, err := f.setModMissions(d.Missions, d.Towns.HandedOut())
 		r.override(overrides)

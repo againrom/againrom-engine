@@ -711,6 +711,8 @@ type flow struct {
 	docArt   *DocumentPanelArt
 	docFont  *text.Font
 	docPanel *documentPanel
+	// docRegister is the register the panel shows: 0 for the stock one.
+	docRegister int32
 
 	// modUI is the state of the screens mods declare (modscreens.go).
 	modUI modScreenState

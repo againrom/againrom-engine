@@ -128,6 +128,8 @@ var presetFields = map[string]wizParam{
 	"relation":       {kind: wpRelation, labelWord: "editor.wizard.p.relation"},
 	"variable":       {kind: wpVariable, labelWord: "editor.wizard.p.variable"},
 	"global":         {kind: wpGlobal, labelWord: "editor.wizard.p.global"},
+	"register":       {kind: wpNumber, labelWord: "editor.wizard.p.register", def: 1},
+	"entry":          {kind: wpNumber, labelWord: "editor.wizard.p.entry", def: 1},
 	"property":       {kind: wpProperty, labelWord: "editor.wizard.p.property", def: 6},
 	"spell":          {kind: wpSpell, labelWord: "editor.wizard.p.spell", def: 1},
 	"gold":           {kind: wpNumber, labelWord: "editor.wizard.p.gold", def: 500},

@@ -11,12 +11,12 @@ import (
 func TestOpRowsCarryTheOldWordKeysAndRegisterSlots(t *testing.T) {
 	words := map[Ops]map[bool][]uint32{
 		OpsFirst: {
-			true:  {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 65538, 16641, 16642, 16645},
-			false: {2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 36, 65538, 16640, 16643, 16644, 16646},
+			true:  {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 65538, 16641, 16642, 16645, 16649, 16650},
+			false: {2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 33, 34, 36, 65538, 16640, 16643, 16644, 16646, 16647, 16648},
 		},
 		OpsSecond: {
-			true:  {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 65538, 16642},
-			false: {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 65538, 16643, 16644},
+			true:  {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 65538, 16642, 16649, 16650},
+			false: {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 65538, 16643, 16644, 16647, 16648},
 		},
 	}
 	prefix := map[Ops]map[bool]string{
@@ -33,10 +33,14 @@ func TestOpRowsCarryTheOldWordKeysAndRegisterSlots(t *testing.T) {
 			if ops == OpsSecond && condition {
 				want[UnitLeftCellOp] = "editor.check.op16645"
 				want[ReadGlobalOp] = "editor.check.op16642"
+				want[RegisterOpenedOp] = "editor.check.op16649"
+				want[EntryReadOp] = "editor.check.op16650"
 			}
 			if ops == OpsSecond && !condition {
 				want[SetGlobalOp] = "editor.action.op16643"
 				want[AddGlobalOp] = "editor.action.op16644"
+				want[GiveFolderOp] = "editor.action.op16647"
+				want[AddEntryOp] = "editor.action.op16648"
 				want[ObjectiveOp] = "editor.action.op36"
 			}
 			for _, row := range OpRows(ops, condition) {
@@ -96,7 +100,7 @@ func TestSecondGameActionsUnchangedByFirstGameTeleport(t *testing.T) {
 	if _, ok := OpRow(OpsSecond, false, TeleportCellOp); ok {
 		t.Fatal("the second game's action table carries the first game's teleport action")
 	}
-	want := []uint32{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 16643, 16644, 65538}
+	want := []uint32{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 38, 39, 16643, 16644, 16647, 16648, 65538}
 	rows := OpRows(OpsSecond, false)
 	if len(rows) != len(want) {
 		t.Fatalf("second actions count %d, want %d", len(rows), len(want))

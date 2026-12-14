@@ -1,10 +1,15 @@
 package game
 
 import (
+	"bytes"
 	"fmt"
+	"image/png"
 
+	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/render/text"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -119,6 +124,70 @@ func (s documentSource) Documents() []ui.DocumentPage {
 		}
 	}
 	return out
+}
+
+// liveRegister is the register id the live mission holds, with the mod
+// declaration of its entries.
+func (s documentSource) liveRegister(register int32) (sim.DocumentRegister, mod.DocumentRegister, bool) {
+	if s.f == nil || s.f.live == nil || s.f.live.world == nil {
+		return sim.DocumentRegister{}, mod.DocumentRegister{}, false
+	}
+	for _, r := range s.f.live.world.DocumentRegisters() {
+		if r.ID != register {
+			continue
+		}
+		folder, ok := mapload.Folder(s.f.Table, "", 0, r.Code)
+		if !ok {
+			break
+		}
+		decl, ok := s.f.Table.Mods.Documents.Register(folder.Mod, register)
+		return r, decl, ok
+	}
+	return sim.DocumentRegister{}, mod.DocumentRegister{}, false
+}
+
+// RegisterDocuments is the pages of a mod register's folder: the entries it
+// holds, in the register's order, a text in the install's alphabet or a
+// picture at its natural size. An entry that does not resolve is dropped.
+func (s documentSource) RegisterDocuments(register int32) []ui.DocumentPage {
+	held, decl, ok := s.liveRegister(register)
+	if !ok {
+		return nil
+	}
+	var out []ui.DocumentPage
+	for _, id := range held.Held {
+		e, ok := decl.Entry(id)
+		if !ok {
+			continue
+		}
+		if e.PictureBytes != nil {
+			img, err := png.Decode(bytes.NewReader(e.PictureBytes))
+			if err != nil {
+				continue
+			}
+			out = append(out, ui.DocumentPage{Picture: rgbaOf(img), Entry: id})
+			continue
+		}
+		text, err := encodeSaveLabel(e.Text, s.f.textSelector())
+		if err != nil || text == "" {
+			continue
+		}
+		out = append(out, ui.DocumentPage{Text: text, Entry: id})
+	}
+	return out
+}
+
+// RegisterClosed queues the close of a mod register's panel for the next
+// tick: one close of the register, then each entry the player reached.
+func (s documentSource) RegisterClosed(register int32, seen []int32) {
+	if s.f == nil || s.f.live == nil {
+		return
+	}
+	mw := s.f.live
+	mw.pending = append(mw.pending, sim.DocumentRead(register, 0))
+	for _, e := range seen {
+		mw.pending = append(mw.pending, sim.DocumentRead(register, e))
+	}
 }
 
 // documentArt is the front end's one copy of the panel's bitmaps, loaded on

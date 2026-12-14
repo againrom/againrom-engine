@@ -1362,6 +1362,9 @@ type ModContext struct {
 	// Globals are the global variables each mod declares; a mission seats
 	// the initials of the mod that plays it.
 	Globals mod.GlobalData
+	// Documents are the document registers each mod declares; a mission
+	// seats those of the mod that plays it.
+	Documents mod.DocumentData
 }
 
 // ModItem is an item a mod added, in the form the save writer and the shop
@@ -1387,4 +1390,11 @@ type ModItem struct {
 	// Treasure marks a sell-only carried item: no shop shelves it, and a
 	// save holds its own code, as no original item stands in for it.
 	Treasure bool
+	// Register is the document register a folder item is, 0 for any other
+	// item. A folder is a treasure of price 0 whose use opens its register.
+	Register int32
 }
+
+// FolderKey is the item key of the folder of register id: no treasure key
+// holds a dot, so it names no other item of its mod.
+func FolderKey(id int32) string { return fmt.Sprintf("register.%d", id) }

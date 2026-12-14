@@ -25,10 +25,48 @@ import (
 func (id missionIdentity) adjust() []mod.Adjustment {
 	for _, m := range []*mod.Mission{id.own, id.replaced, id.campaign} {
 		if m != nil {
-			return m.Adjust
+			out := mod.CloneAdjust(m.Adjust)
+			for i := range out {
+				out[i].Mod = m.Mod
+			}
+			return out
 		}
 	}
 	return nil
+}
+
+// adjustFolders are the folder items of the registers adjustment a gives,
+// those whose folder exists already, in p's pack or in elsewhere (the other
+// characters, records and ground), left out.
+func adjustFolders(p mapload.PartyMember, a mod.Adjustment, table *mapload.Table, elsewhere []sim.ItemInstance) []sim.ItemInstance {
+	var out []sim.ItemInstance
+	carried := mapload.MemberCarriedItems(p, table)
+	for _, g := range a.Documents {
+		register, entry, ok := mod.DocumentGift(g)
+		if !ok || entry != 0 {
+			continue
+		}
+		folder, ok := mapload.Folder(table, a.Mod, register, 0)
+		if !ok || sim.ItemAmong(folder.Code, carried, elsewhere) {
+			continue
+		}
+		out = append(out, mapload.ItemInstanceFromCode(folder.Code, table))
+		elsewhere = append(slices.Clone(elsewhere), out[len(out)-1])
+	}
+	return out
+}
+
+// membersItems are the pack and worn items of members.
+func membersItems(table *mapload.Table, members ...[]mapload.PartyMember) []sim.ItemInstance {
+	var out []sim.ItemInstance
+	for _, list := range members {
+		for _, m := range list {
+			out = append(out, mapload.MemberCarriedItems(m, table)...)
+			worn := mapload.MemberItemEquipment(m, table)
+			out = append(out, worn[:]...)
+		}
+	}
+	return out
 }
 
 // heroKey is the registry key of the main hero of party.
@@ -78,7 +116,7 @@ func adjustTo(v mod.AdjustValue, cur, most int32) int32 {
 // each through that state's own producers: the derive of his source Human,
 // the town's wear of an item and the pack write. An item he has no room for
 // stays out of him and is answered, for the caller to put on the ground.
-func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table) ([]sim.ItemInstance, error) {
+func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table, elsewhere ...sim.ItemInstance) ([]sim.ItemInstance, error) {
 	statMost, skillMost := adjustCaps(table)
 	source := mapload.HasSourceActor(*p)
 	cur := [4]int32{p.Hero.Body, p.Hero.Reaction, p.Hero.Mind, p.Hero.Spirit}
@@ -163,6 +201,14 @@ func adjustMember(p *mapload.PartyMember, a mod.Adjustment, table *mapload.Table
 		}
 		spill = append(spill, item)
 	}
+	// The register folders go into his pack, each one he has no room for out.
+	for _, folder := range adjustFolders(*p, a, table, elsewhere) {
+		if next, ok := memberWithMore(*p, []sim.ItemInstance{folder}, table); ok {
+			*p = next
+			continue
+		}
+		spill = append(spill, folder)
+	}
 	return spill, nil
 }
 
@@ -224,6 +270,17 @@ func checkAdjust(table *mapload.Table, m mod.Mission) error {
 				return fmt.Errorf("adjust: %s: %q is no item of the item tables", a.Character, name)
 			}
 		}
+		var docs mod.DocumentData
+		if table != nil {
+			docs = table.Mods.Documents
+		}
+		for _, g := range a.Documents {
+			register, entry, _ := mod.DocumentGift(g)
+			r, ok := docs.Register(m.Mod, register)
+			if _, held := r.Entry(entry); !ok || entry != 0 && !held {
+				return fmt.Errorf("adjust: %s: documents %q names no register or entry of mod %q", a.Character, g, m.Mod)
+			}
+		}
 	}
 	return nil
 }
@@ -243,6 +300,18 @@ func (f *FrontEnd) adjustRegistry(n int, party []mapload.PartyMember) (bool, err
 	return true, f.adjustRecords(id, list, party)
 }
 
+// recordHoldings are the items the party that played, the carried party and
+// the guest records hold when the registry records are adjusted.
+func recordHoldings(f *FrontEnd, party []mapload.PartyMember) []sim.ItemInstance {
+	out := membersItems(f.Table, party, f.Carried)
+	for r := f.Town.guest; r != nil; r = r.previous {
+		if r.member != nil {
+			out = append(out, membersItems(f.Table, []mapload.PartyMember{*r.member})...)
+		}
+	}
+	return out
+}
+
 // adjustRecords is adjustRegistry's change of the records.
 func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, party []mapload.PartyMember) error {
 	hero := heroKey(f.Carried)
@@ -256,7 +325,7 @@ func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, part
 			continue
 		}
 		if a, ok := adjustFor(f.Table, list, registryKey(*r.member), hero); ok {
-			if _, err := adjustMember(r.member, a, f.Table); err != nil {
+			if _, err := adjustMember(r.member, a, f.Table, recordHoldings(f, party)...); err != nil {
 				return err
 			}
 		}
@@ -275,7 +344,7 @@ func (f *FrontEnd) adjustRecords(id missionIdentity, list []mod.Adjustment, part
 			continue
 		}
 		if a, ok := adjustFor(f.Table, list, key, hero); ok {
-			if _, err := adjustMember(&p, a, f.Table); err != nil {
+			if _, err := adjustMember(&p, a, f.Table, recordHoldings(f, party)...); err != nil {
 				return err
 			}
 			records = append(records, &p)

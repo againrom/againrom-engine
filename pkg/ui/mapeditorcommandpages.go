@@ -205,6 +205,8 @@ var modRowPages = []ModRowPage{
 		[]ModRowAdd{{Key: "newspeaker", Help: "a speaker named New speaker; value is its png of the computer, imported into the mod"}}, ""},
 	{ModGlobalsScope, "global.N: name, initial, note (in the page's language), id and users (lines)",
 		[]ModRowAdd{{Key: GlobalNewKey, Help: "a global of the first free number, called global<number>; no value"}}, ""},
+	{ModDocumentsScope, "register.N: name, icon (a png path; empty: stock), id, users, addtext, addpicture (a png path), remove; register.N.entry.M: text or picture (a png path), users, remove",
+		[]ModRowAdd{{Key: DocumentNewKey, Help: "a register of the first free number; no value"}}, ""},
 	{ModFilesScope, "install.PATH (each install file the page lists by its filter, at most 40, PATH as the install names it): a field for each language folder, common, en and ru, each a file of the computer imported into the mod as the replacement of PATH in that folder (its help names the file the mod holds there); held.FILE (each file the mod holds under files/, FILE its path in the mod): drop (an action that takes the file out of the mod; remove true presses it). A file the mod holds already is replaced only through set_mod_field, which asks first",
 		nil, FilesFilterKey},
 }
@@ -385,7 +387,7 @@ func modPageReaders() []editorReader {
 			args = append(args, opt("filter", textArg("Set the page's filter field first, as the page's own filter is set; it stays the page's filter, which write_"+p.Name()+" and set_mod_field "+p.Scope+" then see. Empty lists the page unfiltered; none keeps the filter the page holds")))
 		}
 		out = append(out, editorReader{name: "read_" + p.Name(),
-			help: "The " + p.Name() + " page of the mod window (W) whole, as its page shows it: fields are the page's own (its add fields and lines), rows are its rows in order, each with its key, which write_" + p.Name() + " takes, its group (the name over the row), its fields, each with the key after the row's key, label, kind (text, number, choice, line, action), value, choice, enabled, help, pick and choices, and rows: the rows that stand under it, each a row of its own key; a text in one language is given in every language. Rows: " + p.Rows + ". A field of more than 32 choices lists them only with verbose",
+			help: "The " + p.Name() + " page of the mod window (W) whole, as its page shows it: fields are the page's own (its add fields and lines), rows are its rows in order, each with its key, which write_" + p.Name() + " takes, its group (the name over the row), its fields, each with the key after the row's key, label, kind (text, number, choice, line, action), value, choice, enabled, help, pick and choices, and rows: the rows that stand under it, each a row of its own key; a text in one language is given in every language. Rows: " + p.Rows,
 			args: args,
 			read: func(e *MapEditor, raw json.RawMessage) (any, error) { return e.readModPage(p, raw) }})
 	}
@@ -397,12 +399,12 @@ func modPageCommands() []editorCommand {
 	var out []editorCommand
 	for _, p := range modRowPages {
 		row := map[string]any{"type": "object", "additionalProperties": false, "properties": map[string]any{
-			"key":    textArg("A row's key, as read_" + p.Name() + " lists it, a row under another row included; none for a new row"),
+			"key":    textArg("A row's key, as read_" + p.Name() + " lists it; none for a new row"),
 			"add":    textArg("For a new row, the page's add field, or for a row under a row that row's add field after its key: " + p.addHelp()),
 			"value":  textArg("The add field's value"),
 			"fields": modFieldsArg("The row's fields in the order they are set: each key after the row's key, and value; a choice by its number or label, a picture by the path of a file of the computer"),
 			"remove": boolArg("Remove the row after its fields, as its remove button does")}}
-		out = append(out, windowCommand("write_"+p.Name(), "Write rows of the "+p.Name()+" page of the mod window (W) as one edit and one undo step: rows named by key change their fields and are removed, rows with add are new; every edit goes the page's own route, new rows first, then the rows from the last up, a row under another row (as read_"+p.Name()+" gives it) by its own key before that row. A picture or file is imported into the mod in the same edit; one over a file the mod holds already writes nothing and reports the file, as set_mod_field asks about it: the same call with confirmed true replaces it. A row or field the page refuses, or does not show, is refused in its words and the call changes nothing, as is an edit that moves other rows the call names. The result's rows are each row's key after the write, empty for a removed row; read_"+p.Name()+" reads the page back. Rows: "+p.Rows,
+		out = append(out, windowCommand("write_"+p.Name(), "Write rows of the "+p.Name()+" page of the mod window (W) as one edit and one undo step: rows named by key change their fields and are removed, rows with add are new; edits go the page's own route, new rows first, then the rows from the last up, a row under another by its own key before that row. A picture or file is imported into the mod in the same edit; one over a file the mod holds already writes nothing and reports the file: the same call with confirmed true replaces it. A row or field the page refuses is refused in its words and the call changes nothing. The result's rows are each row's key after the write, empty for a removed row. Rows: "+p.Rows,
 			[]commandArg{req("rows", map[string]any{"type": "array", "minItems": 1, "description": "The rows to write", "items": row}),
 				opt("confirmed", boolArg("Answer yes to the question the last call of this tool asked about a file the mod holds; the rows are the same"))},
 			func(e *MapEditor, raw json.RawMessage) (modPageWrite, error) { return e.decodeWritePage(p, raw) },

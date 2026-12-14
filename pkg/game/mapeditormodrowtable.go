@@ -134,9 +134,26 @@ var missionRowTables = [len(ui.ModMissionRowTables)]missionRowTable{{
 			out = append(out, ui.InspectionField{Key: prefix + key, Label: x.word(word), Text: true, TextValue: v.String(), Column: 1, Parent: prefix,
 				Meaning: x.word("editor.mod.help.adjustvalue")})
 		}
-		return out
+		// The start gifts of the mod's document registers: a register's
+		// folder ("R") or an entry ("R.E"), split by commas.
+		return append(out, ui.InspectionField{Key: prefix + "documents", Label: x.word("editor.mod.adjustdocuments"), Text: true,
+			TextValue: strings.Join(p.Adjust[at].Documents, ", "), Column: 1, Parent: prefix, Meaning: x.word("editor.mod.help.adjustdocuments")})
 	},
-	edit: func(_ *mapInspectionEdits, p *editorPackageSpec, at int, field, value string) (bool, error) {
+	edit: func(s *mapInspectionEdits, p *editorPackageSpec, at int, field, value string) (bool, error) {
+		if field == "documents" {
+			var gifts []string
+			for _, g := range strings.Split(value, ",") {
+				if g = strings.TrimSpace(g); g == "" {
+					continue
+				}
+				if _, _, ok := mod.DocumentGift(g); !ok {
+					return true, errors.New(s.inspector.word("editor.mod.err.adjustdocuments"))
+				}
+				gifts = append(gifts, g)
+			}
+			p.Adjust[at].Documents = gifts
+			return true, nil
+		}
 		v, _ := p.Adjust[at].Number(field)
 		if v == nil {
 			return false, nil

@@ -25,6 +25,7 @@ var kindFixtures = map[string]string{
 	"terrain":       "snow-field",
 	"settings":      "skill-cap",
 	"globals":       "mill-globals",
+	"documents":     "mill-letters",
 }
 
 // Every declared kind has a name, a file a packed mod can hold, a key, a

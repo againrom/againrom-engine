@@ -1,0 +1,30 @@
+# The miller's letters: the stock documents icon, two text entries.
+[[register]]
+id   = 1
+name = "docs.letters"
+
+[[entry]]
+register = 1
+id       = 1
+text     = "docs.letters.debt"
+
+[[entry]]
+register = 1
+id       = 2
+text     = "docs.letters.mill"
+
+# The map case: its own icon, a text and a picture.
+[[register]]
+id   = 2
+name = "docs.mapcase"
+icon = "assets/documents/mapcase.png"
+
+[[entry]]
+register = 2
+id       = 1
+text     = "docs.mapcase.note"
+
+[[entry]]
+register = 2
+id       = 2
+picture  = "assets/documents/ford.png"

@@ -80,6 +80,7 @@ var modPageTab = map[string]string{
 	ui.ModSettingsScope:   "editor.mod.settings",
 	ui.ModSpeakersScope:   "editor.mod.speakers",
 	ui.ModGlobalsScope:    "editor.mod.globals",
+	ui.ModDocumentsScope:  "editor.mod.documents",
 }
 
 // warningPage is the page that edits the file a check warning names, and
@@ -101,6 +102,7 @@ func warningPage(warning string) (string, bool) {
 		{ui.ModSettingsScope, []string{mod.SettingsName}},
 		{ui.ModSpeakersScope, []string{mod.SpeakersFile}},
 		{ui.ModGlobalsScope, []string{mod.GlobalsFile}},
+		{ui.ModDocumentsScope, []string{mod.DocumentsFile}},
 	} {
 		for _, f := range p.files {
 			if strings.Contains(warning, f) {

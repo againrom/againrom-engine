@@ -43,10 +43,14 @@ var coverRows = [coverKinds]coverRow{
 		shows:    ScreenDocuments,
 		holdsMap: true,
 		build: func(f *flow) bool {
+			f.docRegister = 0
+			if f.viewer != nil {
+				f.docRegister, f.viewer.docRegister = f.viewer.docRegister, 0
+			}
 			if f.docSrc == nil {
 				return false
 			}
-			pages := f.docSrc.Documents()
+			pages := registerPages(f.docSrc, f.docRegister)
 			if len(pages) == 0 {
 				return false
 			}
@@ -55,6 +59,9 @@ var coverRows = [coverKinds]coverRow{
 			return true
 		},
 		release: func(f *flow) {
+			if r, ok := f.docSrc.(RegisterSource); ok && f.docRegister != 0 && f.docPanel != nil {
+				r.RegisterClosed(f.docRegister, f.docPanel.seenEntries())
+			}
 			f.docPanel = nil
 			f.setDocUp(false)
 		},
@@ -138,6 +145,15 @@ func (a *App) holdMapUnderCover(in appInput, now time.Time) {
 func (v *Viewer) RaiseCover(kind CoverKind) {
 	if v != nil && kind < coverKinds {
 		v.coverRequests |= 1 << kind
+	}
+}
+
+// ChooseDocumentRegister names the register the next documents request
+// opens: 0 is the stock register, any other a mod register's folder. The
+// panel's build takes it and leaves 0.
+func (v *Viewer) ChooseDocumentRegister(register int32) {
+	if v != nil {
+		v.docRegister = register
 	}
 }
 

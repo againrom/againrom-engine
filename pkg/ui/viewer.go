@@ -1012,6 +1012,9 @@ type Viewer struct {
 	// the tier above asked for through RaiseCover, drained by the App on the
 	// map arm. A bit carries nothing else: each screen shows its whole content.
 	coverRequests uint8
+	// docRegister is the register a standing documents request opens: 0 for
+	// the stock one.
+	docRegister int32
 
 	// Cell identities and one-shot requests store index plus one; zero
 	// means no preceding cell or pending action. TakeInventoryUnequip

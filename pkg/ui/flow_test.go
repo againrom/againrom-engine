@@ -636,6 +636,8 @@ func TestFlow(t *testing.T) {
 			"menuPress": false, "questBar": false,
 			// A game's load and save pages as data.
 			"pages": false,
+			// The register the documents panel shows.
+			"docRegister": false,
 			// The Diplomacy Settings window's local copy of the relations.
 			"diplomacy": false,
 		}

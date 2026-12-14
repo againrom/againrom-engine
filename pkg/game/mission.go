@@ -213,7 +213,7 @@ func placeParty(m *alm.Map, t *mapload.Table, party []mapload.PartyMember,
 			continue
 		}
 		member = mapload.CloneParty([]mapload.PartyMember{member})[0]
-		items, err := adjustMember(&member, a, t)
+		items, err := adjustMember(&member, a, t, startHoldings(m, t, placed, spill)...)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("adjust %s: %v", a.Character, err)
 		}
@@ -230,7 +230,7 @@ func placeParty(m *alm.Map, t *mapload.Table, party []mapload.PartyMember,
 				return nil, false
 			}
 			next := mapload.CloneParty([]mapload.PartyMember{*p})[0]
-			items, err := adjustMember(&next, a, table)
+			items, err := adjustMember(&next, a, table, startHoldings(m, table, placed, spill)...)
 			if err != nil {
 				return nil, false
 			}
@@ -248,6 +248,20 @@ func placeParty(m *alm.Map, t *mapload.Table, party []mapload.PartyMember,
 	}
 	mapload.WithdrawPartyPlacements(m, t, placed)
 	return placed, authored, t, nil
+}
+
+// startHoldings are the items a mission start holds beside the member it
+// adjusts: the party, the map's ground and unit-bag items, the waiting
+// records and what already lies spilled.
+func startHoldings(m *alm.Map, t *mapload.Table, party []mapload.PartyMember, spill map[int][]sim.ItemInstance) []sim.ItemInstance {
+	out := append(membersItems(t, party), mapload.MapItems(m, t)...)
+	if t != nil {
+		out = append(out, membersItems(t, t.Waiting)...)
+	}
+	for _, items := range spill {
+		out = append(out, items...)
+	}
+	return out
 }
 
 // startMissionFromWith places the party with draws; nil is the placement

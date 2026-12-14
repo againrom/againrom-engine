@@ -1320,6 +1320,14 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 		write(w.globalAt(c.Args[0]))
 		return
 
+	case scriptprofile.RegisterOpenedOp:
+		write(w.documentOpened(c.Args[0]))
+		return
+
+	case scriptprofile.EntryReadOp:
+		write(w.documentRead(c.Args[0], c.Args[1]))
+		return
+
 	case ScriptCheckSackAt:
 		// THE SACK QUERY. It belongs HERE, beside ScriptCheckVariable, and not in
 		// the second switch below: a check-14 node carries two plain X/Y
@@ -1753,6 +1761,10 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 		w.setGlobal(in.Args[0], in.Args[1])
 	case scriptprofile.AddGlobalOp:
 		w.setGlobal(in.Args[0], w.globalAt(in.Args[0])+in.Args[1])
+	case scriptprofile.GiveFolderOp:
+		w.giveDocumentFolder(in, obs)
+	case scriptprofile.AddEntryOp:
+		w.addDocumentEntry(in.Args[0], in.Args[1])
 	case ScriptInstantWin:
 		w.won++
 	case ScriptInstantLose:

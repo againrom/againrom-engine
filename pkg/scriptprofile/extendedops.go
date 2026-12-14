@@ -9,6 +9,12 @@ const (
 	AddGlobalOp    = 0x4104
 	UnitLeftCellOp = 0x4105 // DIV-5204
 	TeleportCellOp = 0x4106 // DIV-5200
+	// The document register operations: give a register's folder, add an
+	// entry, and the two events of the documents screen's close.
+	GiveFolderOp     = 0x4107
+	AddEntryOp       = 0x4108
+	RegisterOpenedOp = 0x4109
+	EntryReadOp      = 0x410a
 )
 
 // messageOp is the original's message action. One that asks for an
@@ -44,6 +50,7 @@ var ExtendedOps = []ExtendedOp{
 	{Name: "leftcell", Ops: []OpID{{true, UnitLeftCellOp}}, Word: "editor.script.limit.leftcell"},
 	{Name: "global", Ops: []OpID{{true, ReadGlobalOp}, {false, SetGlobalOp}, {false, AddGlobalOp}}, Word: "editor.script.limit.global", Counted: true, Original: true},
 	{Name: "teleport", Ops: []OpID{{false, TeleportCellOp}}, Word: "editor.script.limit.teleport", Counted: true, Original: true},
+	{Name: "documents", Ops: []OpID{{false, GiveFolderOp}, {false, AddEntryOp}, {true, RegisterOpenedOp}, {true, EntryReadOp}}, Word: "editor.script.limit.documents", Counted: true, Original: true},
 }
 
 // ExtendedOpAt is the index in ExtendedOps of the row of a node of the

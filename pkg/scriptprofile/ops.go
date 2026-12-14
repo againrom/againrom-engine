@@ -583,6 +583,32 @@ var firstChecks = []Op{
 	{Condition: true, ID: UnitLeftCellOp, Name: "Unit changed its cell", Word: "editor.check.op16645", Decoded: true, Again: true, Signature: sig(unit("unit")),
 		Presets: []WizardPreset{{Order: 25, Word: "editor.wizard.c.leftcell", Right: 1}}},
 	readGlobalRow(OpsFirst),
+	registerOpenedRow(OpsFirst),
+	entryReadRow(OpsFirst),
+}
+
+// The document register operations are rows of both games' tables, built
+// once here: the second game follows the first. The events are the closes
+// of a register's documents screen and an entry the player scrolled to
+// before a close; the actions give a register's folder and add an entry.
+func registerOpenedRow(ops Ops) Op {
+	return Op{Ops: ops, Condition: true, ID: RegisterOpenedOp, Name: "Register opened (Againrom)", Word: "editor.check.op16649", Decoded: true, Offered: true, Again: true, Signature: sig(number("register")),
+		Presets: []WizardPreset{{Order: 26, Word: "editor.wizard.c.registeropened", SubjectWord: "editor.wizard.s.items", Fields: map[string]string{"register": "register"}, ChooseCmp: true, Compared: "count", Right: 1, Cmp: 4}}}
+}
+
+func entryReadRow(ops Ops) Op {
+	return Op{Ops: ops, Condition: true, ID: EntryReadOp, Name: "Entry read (Againrom)", Word: "editor.check.op16650", Decoded: true, Offered: true, Again: true, Signature: sig(number("register"), number("entry")),
+		Presets: []WizardPreset{{Order: 27, Word: "editor.wizard.c.entryread", SubjectWord: "editor.wizard.s.items", Fields: map[string]string{"register": "register", "entry": "entry"}, Right: 1}}}
+}
+
+func giveFolderRow(ops Ops) Op {
+	return Op{Ops: ops, ID: GiveFolderOp, Name: "Give register folder (Againrom)", Word: "editor.action.op16647", Decoded: true, Offered: true, Again: true, Signature: sig(unit("unit"), number("register")),
+		Presets: []WizardPreset{{Order: 37, Word: "editor.wizard.a.givefolder", SubjectWord: "editor.wizard.s.items", Fields: map[string]string{"register": "register"}}}}
+}
+
+func addEntryRow(ops Ops) Op {
+	return Op{Ops: ops, ID: AddEntryOp, Name: "Add register entry (Againrom)", Word: "editor.action.op16648", Decoded: true, Offered: true, Again: true, Signature: sig(number("register"), number("entry")),
+		Presets: []WizardPreset{{Order: 38, Word: "editor.wizard.a.addentry", SubjectWord: "editor.wizard.s.items", Fields: map[string]string{"register": "register", "entry": "entry"}}}}
 }
 
 // The mod global operations are rows of both games' tables, built once here
@@ -689,6 +715,8 @@ var firstActions = []Op{
 	{ID: undying, Name: "Set undying (Againrom)", Word: "editor.action.op16640", Decoded: true, Offered: true, Again: true, Signature: sig(unit("unit"), number("undying"))}, // DIV-4009
 	setGlobalRow(OpsFirst),
 	addGlobalRow(OpsFirst),
+	giveFolderRow(OpsFirst),
+	addEntryRow(OpsFirst),
 	{ID: TeleportCellOp, Name: "Teleport (Againrom)", Word: "editor.action.op16646", Decoded: true, Offered: true, Again: true, Signature: sig(cell("source"), cell("cell2")), // DIV-5200
 		Presets: []WizardPreset{{Order: 35, Word: "editor.wizard.a.teleport", Fields: map[string]string{"source": "teleportsource", "cell2": "teleporttarget"}}}},
 }
@@ -734,6 +762,8 @@ var secondChecks = []Op{
 	{Ops: OpsSecond, Condition: true, ID: UnitLeftCellOp, Name: "Unit changed its cell", Word: "editor.check.op16645", Decoded: true, Again: true, Signature: sig(unit("unit")),
 		Presets: []WizardPreset{{Word: "editor.wizard.c.leftcell", Right: 1}}},
 	readGlobalRow(OpsSecond),
+	registerOpenedRow(OpsSecond),
+	entryReadRow(OpsSecond),
 	{Ops: OpsSecond, Condition: true, ID: constantOp, Name: "Number", Word: "editor.second.check.65538", Decoded: true, Offered: true},
 }
 
@@ -801,6 +831,8 @@ var secondActions = []Op{
 	{Ops: OpsSecond, ID: 39, Name: "Clear group forced activity", Word: "editor.second.action.39", Decoded: true, Offered: true, Signature: sig(group)},
 	setGlobalRow(OpsSecond),
 	addGlobalRow(OpsSecond),
+	giveFolderRow(OpsSecond),
+	addEntryRow(OpsSecond),
 	// The compiler appends the node's value slots 0 and 1 as bytes to a list
 	// whatever trigger names it (R2-ENGINE-042, R2-ENGINE-1727): a trigger
 	// copy names the same node, so the list gains no entry. The list is the

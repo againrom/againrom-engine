@@ -366,7 +366,7 @@ func TestMissionRowTablesShareGearFieldsAndMoves(t *testing.T) {
 	for _, field := range s.WorkspaceFields("package") {
 		for _, table := range []string{"party", "adjust"} {
 			prefix := table + ".1."
-			if field.Parent == prefix && !field.Action && field.Key != prefix+"level" && !slices.Contains(adjustNumberKeys(), strings.TrimPrefix(field.Key, prefix)) {
+			if field.Parent == prefix && !field.Action && field.Key != prefix+"level" && field.Key != prefix+"documents" && !slices.Contains(adjustNumberKeys(), strings.TrimPrefix(field.Key, prefix)) {
 				gear[table] = append(gear[table], strings.TrimPrefix(field.Key, prefix))
 			}
 		}

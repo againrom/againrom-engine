@@ -2037,6 +2037,10 @@ type World struct {
 	// sorted by id (scriptglobal.go); nil outside a mod that declares one.
 	globals []ScriptGlobal
 
+	// documents are the mod's document registers, sorted by id
+	// (documents.go); nil outside a mod that declares one.
+	documents []DocumentRegister
+
 	// objectives are the sub-objective states of a World without the second
 	// game's bank, objective n at n: the bank's objective span (DIV-6220).
 	objectives [ObjectiveSlots]int32

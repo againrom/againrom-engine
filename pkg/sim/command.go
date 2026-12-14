@@ -251,6 +251,13 @@ func ReturnHero(hero EntityID, at CellPoint) Command {
 	return Command{Kind: KindReturnHero, Entity: hero, X: at.X, Y: at.Y}
 }
 
+// DocumentRead tells the world of the documents screen's close: entry 0 is
+// the close of register's screen, any other an entry the player saw. The
+// constructor assigns fields only.
+func DocumentRead(register, entry int32) Command {
+	return Command{Kind: KindDocumentRead, X: register, Y: entry}
+}
+
 // RunInstant asks the world to run compiled instant k of its script, the
 // action a trigger runs when it fires. The constructor assigns fields only;
 // an instant the program does not have is ignored by the arm.

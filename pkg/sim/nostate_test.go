@@ -143,6 +143,8 @@ var nstPinned = []struct {
 		{"scriptCells", "[]sim.ScriptCell"},
 		// A mod's global variables; the outermost form wrapper carries them.
 		{"globals", "[]sim.ScriptGlobal"},
+		// A mod's document registers; the DOC1 form wrapper carries them.
+		{"documents", "[]sim.DocumentRegister"},
 		// A first-game World's objective states; the OBJ1 form wrapper carries them.
 		{"objectives", "[16]int32"},
 		{"rawSessionHead", "[48]uint8"},

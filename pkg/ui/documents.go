@@ -108,6 +108,8 @@ type DocumentPanelArt struct {
 type DocumentPage struct {
 	Picture *image.RGBA
 	Text    string
+	// Entry is the register entry the page shows; 0 on the stock register.
+	Entry int32
 }
 
 // DocumentSource is the presentation seam for the campaign document
@@ -118,6 +120,28 @@ type DocumentPage struct {
 // collection as it stood when the front end was constructed.
 type DocumentSource interface {
 	Documents() []DocumentPage
+}
+
+// RegisterSource is a DocumentSource that also serves the mods' document
+// registers. The panel is the same panel: register 0 is the stock register
+// Documents answers, any other a mod register RegisterDocuments answers.
+// RegisterClosed is told on the panel's close of a mod register the entries
+// whose pages the player reached.
+type RegisterSource interface {
+	DocumentSource
+	RegisterDocuments(register int32) []DocumentPage
+	RegisterClosed(register int32, seen []int32)
+}
+
+// registerPages is the pages of register on src.
+func registerPages(src DocumentSource, register int32) []DocumentPage {
+	if register == 0 {
+		return src.Documents()
+	}
+	if r, ok := src.(RegisterSource); ok {
+		return r.RegisterDocuments(register)
+	}
+	return nil
 }
 
 // documentPanel is the panel's own state: which element is current, which line
@@ -137,6 +161,9 @@ type documentPanel struct {
 	// empty and every page step over it returns false — which is what makes
 	// an arrow on a picture move to the next document.
 	lines [][]docLine
+	// seen marks each page the player reached: an entry counts as read once
+	// any part of it was on the panel.
+	seen []bool
 
 	doc  int
 	line int
@@ -171,6 +198,10 @@ const (
 // empty page, which is what a front end with no font atlas would draw anyway.
 func newDocumentPanel(art *DocumentPanelArt, font *text.Font, pages []DocumentPage) *documentPanel {
 	p := &documentPanel{art: art, font: font, pages: pages, hover: docNoControl}
+	p.seen = make([]bool, len(pages))
+	if len(pages) > 0 {
+		p.seen[0] = true
+	}
 	p.lines = make([][]docLine, len(pages))
 	for i, page := range pages {
 		if page.Text == "" || font == nil {
@@ -318,6 +349,28 @@ func (p *documentPanel) step(dir int) {
 	}
 	p.doc = next
 	p.line = 0
+	p.seen[next] = true
+}
+
+// HeadlessRegisterClose opens the panel of register on src, closes it at
+// once and answers the entries the close reports as seen: the first page's.
+func HeadlessRegisterClose(src DocumentSource, register int32) []int32 {
+	pages := registerPages(src, register)
+	if len(pages) == 0 {
+		return nil
+	}
+	return newDocumentPanel(nil, nil, pages).seenEntries()
+}
+
+// seenEntries is the entries of the pages the player reached, in page order.
+func (p *documentPanel) seenEntries() []int32 {
+	var out []int32
+	for i, s := range p.seen {
+		if s && p.pages[i].Entry != 0 {
+			out = append(out, p.pages[i].Entry)
+		}
+	}
+	return out
 }
 
 // page is the lines the current element's current page draws, at most

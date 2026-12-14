@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image/png"
 	"io/fs"
 	"os"
 	"path"
@@ -40,6 +41,7 @@ var modAssets = []modAsset{
 	{folder: mod.SpellIcon.Kind, ref: mod.SpellIcon, check: func(b []byte) error { _, err := decodeSpellIcon(b); return err }},
 	{folder: mod.SpellEffect.Kind, ref: mod.SpellEffect, check: effectSheetCheck(true)},
 	{folder: mod.SpellEffect.Kind, ref: mod.SpellEffect, check: effectSheetCheck(false)},
+	{folder: documentAssets, ref: mod.DocumentPicture, check: func(b []byte) error { _, err := png.Decode(bytes.NewReader(b)); return err }},
 }
 
 func init() {

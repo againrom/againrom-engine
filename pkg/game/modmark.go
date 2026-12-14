@@ -37,6 +37,9 @@ type modMark struct {
 	// Globals are the campaign store of mod globals by mod; in a mission
 	// save, the values the mission entered with.
 	Globals map[string][]modMarkGlobal `json:"globals,omitempty"`
+	// Documents are the campaign store of mod document registers by mod; in
+	// a mission save, the registers the mission entered with.
+	Documents map[string][]modMarkRegister `json:"documents,omitempty"`
 	// Reports are the campaign's reports of won mod missions by mod.
 	Reports modReportStore `json:"reports,omitempty"`
 	// Dead are the registry keys dead in the registry, sorted; absent from
@@ -274,9 +277,9 @@ func projectModDomain(doc *sav.DocumentData) ([]modMarkObject, error) {
 // markDocumentForMods writes the mod mark into a document that is about to be
 // encoded: every actor field is projected into the original domain and the true
 // values go into the AgainromMods leaf, beside the campaign store of mod
-// globals, the reports and the registry dead. Without an active mod set the
-// document is left exactly as it is.
-func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkLayer, globals modGlobalStore, reports modReportStore, dead ...string) error {
+// globals and document registers, the reports and the registry dead.
+// Without an active mod set the document is left exactly as it is.
+func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.ModItem, layers []modMarkLayer, globals modGlobalStore, documents modRegisterStore, reports modReportStore, dead ...string) error {
 	if set.Empty() {
 		return nil
 	}
@@ -289,7 +292,7 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 		return err
 	}
 	mark := modMark{Format: modMarkFormat, SetDigest: set.Digest(), SetRecord: set.Record(), Domain: domain, Items: standIns, Layers: layers,
-		Globals: globals.mark(), Reports: reports.mark(), Dead: slices.Clone(dead)}
+		Globals: globals.mark(), Documents: documents.mark(), Reports: reports.mark(), Dead: slices.Clone(dead)}
 	payload, err := json.Marshal(mark)
 	if err != nil {
 		return err
@@ -317,8 +320,10 @@ func readModMark(doc sav.DocumentData) (modMark, bool, error) {
 
 // markHoldsOwnItems reports a save whose state does not fit SAV: its mod
 // mark lists an item object that holds the item's own code, a treasure that
-// no original item stands in for. Such a save is SAVX: the SAV and the mark
-// that names the item.
+// no original item stands in for, or the save holds a mod document
+// register's state, in the mark's campaign store or in the mission's live
+// registers. Such a save is SAVX: the SAV and the mark that names the item
+// or the register.
 func markHoldsOwnItems(saved []byte) bool {
 	engine, err := sav.EngineDocument(saved)
 	if err != nil || !sav.MayCarryNativeMods(engine) {
@@ -331,6 +336,9 @@ func markHoldsOwnItems(saved []byte) bool {
 	mark, ok, err := readModMark(doc)
 	if err != nil || !ok {
 		return false
+	}
+	if len(mark.Documents) != 0 || liveRegistersHoldState(doc) {
+		return true
 	}
 	for _, it := range mark.Items {
 		if it.Object < 0 || it.Object >= len(doc.Objects) || !savedItemClass(doc.Objects[it.Object].Class) {
@@ -474,6 +482,9 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
 	load.globals = globals.admitted(ctx)
+	if load.documents, err = markedRegisters(mark.Documents); err != nil {
+		return modMarkLoad{}, modMarkRefusal("%v", err)
+	}
 	if load.reports, err = markedReports(mark.Reports); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
@@ -508,6 +519,9 @@ type modMarkLoad struct {
 	// globals is the campaign store of mod globals the mark holds, as the
 	// active mods admit it.
 	globals modGlobalStore
+	// documents is the campaign store of mod document registers the mark
+	// holds.
+	documents modRegisterStore
 	// reports are the campaign's mission reports the mark holds.
 	reports modReportStore
 	// dead are the registry keys dead in the registry the mark holds.

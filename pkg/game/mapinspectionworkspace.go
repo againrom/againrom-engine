@@ -542,6 +542,7 @@ func workspaceScopeRows() []workspaceScope {
 		rowsPage(modPage(ui.ModSettingsScope, (*edits).settingsFields, (*edits).setSettingsField), settingsRows),
 		rowsPage(modPage(ui.ModSpeakersScope, (*edits).speakersFields, (*edits).setSpeakersField), speakersRows),
 		rowsPage(modPage(ui.ModGlobalsScope, (*edits).globalsFields, (*edits).setGlobalsField), globalsRows),
+		rowsPage(modPage(ui.ModDocumentsScope, (*edits).documentsFields, (*edits).setDocumentsField), documentsRows),
 		rowsPage(modPage(ui.ModFilesScope, (*edits).filesFields, (*edits).setFilesField), filesRows()),
 		dialoguesPage(modPage(ui.ModDialoguesScope, (*edits).dialoguesFields, (*edits).setDialoguesField)),
 	}

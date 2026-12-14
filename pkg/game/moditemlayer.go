@@ -472,9 +472,15 @@ func (f *FrontEnd) SetModItems(items mod.ItemData) error {
 }
 
 // setModItems is SetModItems answering the fields a later mod set over an
-// earlier one.
+// earlier one. Each document register the table's mods declare adds its
+// folder: a treasure row of price 0 named by the register, with the
+// register's icon or the stock documents icon.
 func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
-	if items.Empty() {
+	var docs mod.DocumentData
+	if f.Table != nil {
+		docs = f.Table.Mods.Documents
+	}
+	if items.Empty() && docs.Empty() {
 		return nil, nil
 	}
 	t := f.Table
@@ -654,6 +660,30 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 			pairPictures = append(pairPictures, pics...)
 		}
 	}
+	var folderIcons []treasureIcon
+	for _, r := range docs.Registers {
+		if t.MagicItems == nil {
+			return nil, itemFileError(r.Mod, r.File, r.Line, "the install has no carried item table for a register's folder")
+		}
+		code, ok := nextTreasureCode(&nextCarried)
+		if !ok {
+			return nil, itemFileError(r.Mod, r.File, r.Line, "no free row for the folder of register %d: the carried item table holds rows up to %d", r.ID, maxTreasureRow)
+		}
+		key := mapload.FolderKey(r.ID)
+		carried[int(uint8(code))] = data.OverlayRow{Name: key, Params: []int32{0}}
+		if names[code], err = shown(r.Mod, r.File, r.Line, r.Name); err != nil {
+			return nil, err
+		}
+		var icon []byte
+		if r.IconBytes != nil {
+			if icon, err = modIconSprite(r.IconBytes); err != nil {
+				return nil, itemFileError(r.Mod, r.File, r.Line, "icon %q: %v", r.Icon, err)
+			}
+		}
+		folderIcons = append(folderIcons, treasureIcon{row: mod.ItemRow{Mod: r.Mod, File: r.File}, code: code, icon: icon})
+		added = append(added, mapload.ModItem{Mod: r.Mod, Key: key, Code: uint16(code), Row: uint8(code), StandInCode: uint16(code),
+			Treasure: true, Register: r.ID})
+	}
 	// A shipped row switched off keeps its shipped numbers and allows no
 	// pair, so no shop rolls it; an item of it a save holds still loads.
 	for _, rec := range itemLayer0(classes) {
@@ -697,6 +727,18 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 		}
 		for _, p := range treasureIcons {
 			if err := files.serveBytes(p.row.Mod, p.row.File, graphicsPrefix+data.ItemIconPath(p.code), p.icon); err != nil {
+				return nil, err
+			}
+		}
+		stock := graphicsPrefix + data.ItemIconPath(data.QuestDocumentCode)
+		for _, p := range folderIcons {
+			if p.icon != nil {
+				if err := files.serveBytes(p.row.Mod, p.row.File, graphicsPrefix+data.ItemIconPath(p.code), p.icon); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			if err := files.serve(modFileEntry{mod: p.row.Mod, file: p.row.File, address: graphicsPrefix + data.ItemIconPath(p.code), read: func() ([]byte, error) { return fs.ReadFile(stock) }}); err != nil {
 				return nil, err
 			}
 		}

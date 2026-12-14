@@ -213,6 +213,10 @@ const (
 	// X takes the bits of Y that Group masks and keeps its other bits. It is
 	// applied before entity lookup.
 	KindSetRelation uint8 = 0x4b
+	// KindDocumentRead is an Againrom command with no original opcode, the
+	// documents screen's close: X is a mod register, Y 0 for the close of its
+	// screen or an entry the player saw. It is applied before entity lookup.
+	KindDocumentRead uint8 = 0x4c
 )
 
 // OrderGuard, OrderStandGround and OrderSupport are the values KindGroupStance's
@@ -575,6 +579,10 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 		if c.Kind == KindSetRelation {
 			w.relations.setBits(c.Player, uint32(c.X), byte(c.Group), byte(c.Y))
+			continue
+		}
+		if c.Kind == KindDocumentRead {
+			w.applyDocumentRead(c.X, c.Y)
 			continue
 		}
 		// The listed-unit arms stand BEFORE the entity lookup, because such an

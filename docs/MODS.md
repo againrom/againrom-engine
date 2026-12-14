@@ -30,6 +30,7 @@ mission number. Only the manifest is required.
 | weapon bodies | `data/wpnbodies.toml`, `data/weapon-bodies.toml` | TOML subset | held file | shared |
 | terrain | `data/terrain.toml` | TOML subset; 8-bit BMP strips | held file; strip group via install path | shared |
 | globals | `data/globals.toml` | TOML subset | held file | shared; a note per language |
+| documents | `data/documents.toml`, `assets/documents/*.png` | TOML subset; PNG | held file; register icon and entry picture | shared; text keys |
 | missions | `data/missions.toml` | TOML subset | held file; row map and texts | shared; {lang} in map |
 | towns | `data/towns.toml`, `assets/towns/**/*.json`, `assets/towns/**/*.bmp` | TOML subset; JSON; BMP; UTF-8 TXT | held file; description; mod: art; talk install path | shared; talk texts per language |
 | speakers | `data/speakers.toml`, `assets/speakers/*.png` | TOML subset; PNG faces | held file; row picture | shared |
@@ -158,6 +159,7 @@ catalog. Every held data file is read automatically before the optional entry sc
 | weapon bodies | `data/wpnbodies.toml` (also `data/weapon-bodies.toml`) | the weapon row, by `weapon`, `row` or both | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a weapon row is never switched off | Weapon bodies, `DIV-2912`, `DIV-3911` |
 | terrain | `data/terrain.toml` | `group` | configuration | no: a group is one mod's | New terrain tiles, `docs/1573/story.md`, `docs/1890/story.md`, `DIV-4412`, `DIV-4413` |
 | globals | `data/globals.toml` | `id`, from 1 to 1024, within the mod | configuration | no: a global is its mod's own, and a map sees the globals of the mod that plays it | Global variables, `DIV-5108`, `docs/1750/story.md`, `DIV-5421`, `docs/1804/story.md` |
+| documents | `data/documents.toml` | register `id`, from 1 to 64, within the mod; entry `id` within its register | configuration | no: a register is its mod's own | Document registers, `docs/1941/story.md` |
 | missions | `data/missions.toml` | `number`; `key` within the mod | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later mission replaces the whole mission; `off` switches a mission off; one guest mission plays after one win | Missions, `docs/1408/story.md`, `docs/1508/story.md`, `DIV-4001` |
 | towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a town, a tavern row or an inn row off | Towns, Tavern rows, Inn rows, `docs/1486/story.md`, `docs/1513/story.md`, `docs/1532/story.md` |
 | speakers | `data/speakers.toml` | `id`, a record number from 20000 to 99999 | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a record off | Speakers, `docs/1624/story.md` |
@@ -232,6 +234,74 @@ a choice that adds a global and puts it in the slot.
 
 A town's offer row can also wait on a global: see "Offer rows that wait on a
 global" under Towns.
+
+## Document registers
+
+A mod declares document registers in `data/documents.toml`. A register is
+one folder item with its own name and icon; its entries are its options, in
+file order, each a text or a picture (`docs/1941/story.md`).
+
+```toml
+[[register]]
+id   = 2
+name = "docs.mapcase"                  # a text key, the folder's name
+icon = "assets/documents/mapcase.png"  # optional 80x80 PNG
+
+[[entry]]
+register = 2
+id       = 1
+text     = "docs.mapcase.note"         # a text key
+
+[[entry]]
+register = 2
+id       = 2
+picture  = "assets/documents/ford.png" # a PNG drawn at its size
+```
+
+A register takes an `id` from 1 to 64 within the mod; an entry an `id` from
+1 to 64 within its register, below the register's table. An entry holds one
+of `text` and `picture`. Without `icon` the folder shows the stock documents
+icon. A refusal names the file and the line.
+
+Each register adds its folder as an item of the carried table, as a
+treasure of price 0 takes a row (Treasures). The folder is passed, dropped,
+lies on the ground and is picked up as any item; its use opens the documents
+panel on its register, the same panel the stock Valuable Documents open.
+
+The map editor's mod window has a Documents page that writes this file: Add
+a register, and per register its name (in the page's language), its icon (a
+PNG imported into `assets/documents/`; empty for the stock icon), its number,
+the triggers and mission starts that give its folder, its entries (a text in
+the page's language or an imported PNG) each with the triggers and mission
+starts that add it, Add a text entry, Add a picture entry and Remove.
+
+A map's script names a register and an entry by their ids:
+
+| node | kind | slots | effect |
+|---|---|---|---|
+| Give register folder | action | unit, register | the folder goes into the unit's bag, unless it lies anywhere in the world |
+| Add register entry | action | register, entry | the register holds the entry; one it holds already changes nothing |
+| Register opened | check | register | the number of closes of the register's panel |
+| Entry read | check | register, entry | 1 once the player reached the entry's page before a close, else 0 |
+
+An entry added reaches the register wherever its folder is. The close of a
+register's panel counts one open and marks each entry whose page the player
+reached; a trigger on «at least 1» fires on that close. The nodes run on
+both script records of the first game and on a map of the second game, which
+follows the first. The trigger wizard offers them in both games as "A
+register's documents closed", "A register entry read", "Give a register's
+folder" and "Add an entry to a register", under Items. A mission seats the registers of the
+mod that plays it. A row's `adjust` gives folders and entries at a fresh
+start (`documents`, Character adjustments).
+
+Scope is one campaign run, as for globals. A won mission gives its
+registers' state (held entries, entries read, opens) back to the campaign,
+and the next mission of the mod starts with it: a folder carried in a bag
+keeps its entries. A town save keeps the campaign's registers (`documents`
+in the save's mod record); a mission save keeps the live registers and
+the campaign's. A save that holds a folder, or a register's state with no
+folder in the world, is SAVX (Saves under Items); the stock game's Valuable
+Documents stay SAV.
 
 ## mod.toml
 
@@ -1830,7 +1900,10 @@ by `character` (a catalog key: `npc<n>` or a mod character's key) or
   `fire` name the same slot; a table names a slot once);
 - the gear keys of Row gear: he wears the items the cells name over what
   he wears (an empty cell gives nothing), then wears `wear` and takes
-  `pack`.
+  `pack`;
+- `documents`: start gifts of the mod's document registers (Document
+  registers), strings: `"R"` puts register R's folder into his pack unless
+  he carries it, `"R.E"` adds entry E to register R.
 
 An integer sets the value; a string `"+N"` or `"-N"` adds or subtracts N.
 The value is kept within 1..100, or the field's own maximum where lower.
@@ -1848,8 +1921,8 @@ whole change through that state, as training and the shop change him. A
 key the mission meets nowhere changes nothing.
 
 In the map editor the Missions page shows each adjustment as rows
-(`adjust.N.character`, the numbers, the gear fields of Row gear, Up, Down,
-Remove) and an Add adjustment button; the editor tools' `write_mission`
+(`adjust.N.character`, the numbers, the gear fields of Row gear,
+`adjust.N.documents`, Up, Down, Remove) and an Add adjustment button; the editor tools' `write_mission`
 writes the same `adjust.N.*` fields and `mod_missions` reads `adjust` back.
 
 ### Row gear

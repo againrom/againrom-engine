@@ -1111,3 +1111,25 @@ func unitRowBlock(class int32, index int, def data.UnitDef, worn [sim.EquipSlots
 		treasureMin: def.TreasureMin, treasureMax: def.TreasureMax, deathItem: t.deathItem(def), capacity: data.UnitCapacity(),
 		skill: skill, knownSpells: known, book: book, creatureSpells: slots, worn: worn}
 }
+
+// MapItems are the items a map authors on its ground and in its units' bags,
+// read by the producers a world built from the map uses.
+func MapItems(m *alm.Map, t *Table) []sim.ItemInstance {
+	var out []sim.ItemInstance
+	if sacks, err := sacksFrom(m, t); err == nil {
+		for _, s := range sacks {
+			out = append(out, s.ItemInstances...)
+			for _, code := range s.Items {
+				out = append(out, sim.PlainItem(code))
+			}
+		}
+	}
+	if stock, err := stockFrom(m, t); err == nil {
+		for _, s := range stock {
+			for _, it := range s.items {
+				out = append(out, it.item)
+			}
+		}
+	}
+	return out
+}

@@ -70,6 +70,9 @@ type Snapshot struct {
 	// globals is the town's store of mod globals at capture; the mod mark
 	// writes it.
 	globals modGlobalStore
+	// registers is the town's store of mod document registers at capture;
+	// the mod mark writes it.
+	registers modRegisterStore
 	// reports is the town's reports of won mod missions at capture; the mod
 	// mark writes it.
 	reports modReportStore

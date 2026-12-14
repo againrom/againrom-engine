@@ -62,6 +62,9 @@ func init() {
 	// A mission's entry seats its mod's global variables.
 	worldMethods = append(worldMethods, "ScriptGlobals", "SeatScriptGlobals")
 	worldWriters = append(worldWriters, "SeatScriptGlobals")
+	// A mission's entry seats its mod's document registers.
+	worldMethods = append(worldMethods, "DocumentRegisters", "DocumentRegisterOf", "SeatDocumentRegisters")
+	worldWriters = append(worldWriters, "SeatDocumentRegisters")
 	// Mission completion is an explicit boundary writer, never a tick API.
 	worldMethods = append(worldMethods, "NormalizeMissionSurvivors")
 	worldWriters = append(worldWriters, "NormalizeMissionSurvivors")
@@ -184,6 +187,7 @@ func init() {
 var worldArgReaders = map[string][]reflect.Value{
 	"ROM2ScenarioValue":    {reflect.ValueOf(int32(753))},
 	"RecoverySteps":        {reflect.ValueOf(uint8(0))},
+	"DocumentRegisterOf":   {reflect.ValueOf(uint16(0x0e40))},
 	"CellFootprints":       {reflect.ValueOf(map[EntityID]uint32{})},
 	"CellPlanes":           {reflect.ValueOf(CellPlaneStart{Base: &SavedCellPlanes{}, Overlay: []byte{1}})},
 	"BuildingCellPlanes":   {reflect.ValueOf(uint16(0)), reflect.ValueOf(byte(0x21)), reflect.ValueOf(byte(0x21))},

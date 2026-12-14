@@ -331,6 +331,27 @@ var dataKinds = []DataKind{
 			return fmt.Sprintf("globals=%d", len(d.Globals.Globals))
 		},
 	},
+	// Each register's folder takes a carried item row in the item layer.
+	{
+		Format: "TOML subset; PNG", Language: "shared; text keys", Found: "held file; register icon and entry picture", State: true,
+		Paths: []string{"assets/documents/*.png"}, references: []Reference{DocumentPicture},
+		Name: "documents", Files: []string{DocumentsFile}, Key: "register `id`, from 1 to 64, within the mod; entry `id` within its register",
+		Class: ConfigurationData, Layer: LayerOwn,
+		Base:   "a register is its mod's folder of documents and its entries; the install's Valuable Documents are the stock register and take no row",
+		Shared: "no: a register is its mod's own",
+		read:   readDocuments, text: true, write: writeDocuments,
+		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftDocuments,
+		summary: func(d Data) string {
+			if d.Documents.Empty() {
+				return ""
+			}
+			n := 0
+			for _, r := range d.Documents.Registers {
+				n += len(r.Entries)
+			}
+			return fmt.Sprintf("documents registers=%d entries=%d", len(d.Documents.Registers), n)
+		},
+	},
 	{
 		Format: "TOML subset", Language: "shared; {lang} in map", Found: "held file; row map and texts", State: true,
 		references: []Reference{MissionMap, MissionTexts},
@@ -597,6 +618,8 @@ type Data struct {
 	Speakers SpeakerData
 	// Globals are the global variables each mod declares.
 	Globals GlobalData
+	// Documents are the document registers each mod declares.
+	Documents DocumentData
 	// Settings are the knobs the mod declares.
 	Settings SettingData
 	// Strings are the text of each language by its code, as the editor
