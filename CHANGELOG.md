@@ -61,6 +61,7 @@ modder or developer can notice gets no entry.
 - [BASE] A document register's «opened» count and read entries now start empty in each mission; folders and their entries still carry to the next mission.
 - [BASE] The map editor's warning when a speaker cannot be added (no mod folder set) now reads in Russian instead of question marks.
 - [BASE] The map editor's campaign graph labels a tavern box with the NPC key the mod files use (npc22) and the speaker name in brackets, so NPC 22 reads as the traitor mage and no longer as a wrong table name.
+- [BASE] The map editor and its MCP tools insert mod missions into the campaign chain (for example 10 → 11 → 12 → 20); a mission reached through AutoGetMission starts like the install's mission 20, with no world map screen, unless its row sets passage.
 
 ## 0.171.0
 

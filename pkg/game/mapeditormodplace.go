@@ -95,12 +95,30 @@ func (s *mapInspectionEdits) placeModMission(w *editorWorkspaceState, mission st
 			if i < 0 || list[i].Role() != mod.MapUnused {
 				return fmt.Errorf(s.inspector.word("editor.mod.err.mapunknown"), mission)
 			}
+			if to.Kind == mod.MissionCampaign {
+				return s.placeInChain(w, 0, list[i].Path, to)
+			}
 			return s.makeDraftMission(w, list[i].Path, to)
 		case to.Kind == ui.ModMissionDraft:
 			return s.writeMissionRow(w, at, []ui.ModField{{Key: "remove", Value: "confirmed"}})
+		case to.Kind == mod.MissionCampaign:
+			return s.placeInChain(w, d.Missions[at].Number, "", to)
 		}
 		return s.routeMission(w, at, to)
 	})
+}
+
+// placeInChain puts mission old, or the draft map rel when old is 0, into
+// the campaign chain after mission to.After as the Graph page's place field
+// does: the rows' AutoGetMission lead to.After's win to it and its win on to
+// the mission to.After led to. to.Number is the number the page's number
+// field takes, 0 for the page's own choice.
+func (s *mapInspectionEdits) placeInChain(w *editorWorkspaceState, old int, rel string, to ui.ModMissionPlace) error {
+	number := ""
+	if to.Number != 0 {
+		number = strconv.Itoa(to.Number)
+	}
+	return s.placeMission(w, old, missionPlacement{op: "place", place: addMapForm{path: rel, afterMission: true, after: to.After}, number: number})
 }
 
 // WriteModMission sets fields of the open mod's mission named by its key, or

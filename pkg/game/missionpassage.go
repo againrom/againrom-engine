@@ -96,7 +96,8 @@ func (t *townScreen) missionPassage(n, successor int) passage {
 // without one the road shows when both ends have a point; a party with no
 // point to leave from gets the destination Cross alone at a mission that has
 // one; else a mod's row shows its text and an installed mission opens as
-// before. The main party
+// before. A campaign row n's own automatic link reaches starts as the
+// installed mission does: the road, else at once (DIV-6037). The main party
 // with no won point on the line stands where it stands (DIV-5738).
 func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(int) bool) passage {
 	p := passage{won: n, to: successor, walker: missionWalker(missions, successor)}
@@ -108,12 +109,15 @@ func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, succ
 	if row != nil {
 		declared = row.Passage
 	}
+	next, linked := c.AutoAdvance(n)
+	installed := row == nil || linked && next == successor && row.Campaign()
 	switch {
 	case declared == mod.PassageNone:
 	case declared == mod.PassageBrief:
 		p.kind = passageBrief
 	case road:
 		p.kind = passageMap
+	case installed && declared == "":
 	case row != nil && !walks && point(successor):
 		p.kind, p.crossOnly = passageMap, true
 	case row != nil:

@@ -1442,6 +1442,16 @@ party = "main"
 Payment = 75
 ```
 
+The same links insert several missions into the chain: rows for 10
+(`AutoGetMission = 11`), 11 (`= 12`) and 12 (`= 20`) play 10, 11, 12, 20.
+While an inserted mission plays, the campaign stands on the main mission
+before it: that chapter's town data, mercenary roster and records stay, and
+an inserted mission pays only its own `Payment`. Without the mod the install's
+link returns (10, 20). Switching 11 off while 10's row still links to it is
+refused as a missing target; switch off or replace the link with it. The
+editor's Graph page place field, `place_mission` `kind` `campaign` and
+`move_mission` `place` write these rows (see `docs/MAPEDIT-MCP.md`).
+
 Campaign and replace rows default to the main party; `party = "main"` states
 that explicitly. Either may instead set `party` to a character key or a list
 of keys, or the array of tables a guest row takes. `gold` is that guest party's purse. A guest
@@ -1569,11 +1579,15 @@ Without `passage`, the road shows when the party has a point to walk from
 and the mission has a point (the registry's, else the row's `map-point`);
 the cross alone shows when only the mission has a point and its party has
 none to leave from; otherwise a mission a mod's row names shows `brief`,
-and an installed mission no row names opens at once, as before. `map` for
-a mission with no point shows `brief`. A SAVE is refused while a passage leads into a
-guest link, which the win has already begun.
+and an installed mission no row names opens at once, as before. A
+`campaign` or `replace` row the won mission's `AutoGetMission` reaches
+starts as an installed mission does, as 20 starts after 10: the road when
+both ends have one, else it opens at once, with no cross and no text
+screen. `map` for a mission with no point shows `brief`. A SAVE is refused
+while a passage leads into a guest link, which the win has already begun.
 
-For example, 11 and 12 between 10 and 20: the win of 10 shows 11's text,
+For example, 11 and 12 between 10 and 20: the win of 10 opens 11 at once
+(its party has no point to leave from),
 the win of 11 walks from 11's point to 12's, and the win of 12 walks the
 main party from 10's point to 20, the road the installed campaign shows:
 

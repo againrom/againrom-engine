@@ -140,9 +140,23 @@ func winPassage(t *testing.T, f *FrontEnd, n int) ui.NoticeDest {
 		t.Fatalf("plays %d, want %d", f.liveMission, n)
 	}
 	f.live.mission.outcome = sim.OutcomeWon
-	dest, line, _ := continueMission(frontTransitions{f}, n, f.live.mission.state, listAdvance)()
+	dest, line, open := continueMission(frontTransitions{f}, n, f.live.mission.state, listAdvance)()
 	t.Logf("win %d: %v %q", n, dest, line)
+	if dest == ui.NoticeToMission && open != nil {
+		if _, _, _, _, _, _, _, _, _, _, err := open(); err != nil {
+			t.Fatalf("the win of %d opens its successor: %v", n, err)
+		}
+	}
 	return dest
+}
+
+// atOnce asserts that the win opened mission n with no world map between,
+// as the installed mission 20 opens when no road leads to it.
+func atOnce(t *testing.T, f *FrontEnd, dest ui.NoticeDest, n int) {
+	t.Helper()
+	if dest != ui.NoticeToMission || f.liveMission != n {
+		t.Fatalf("the win went to %v playing %d, want mission %d at once", dest, f.liveMission, n)
+	}
 }
 
 // passageScreen is the town screen a passage stands on.
@@ -252,8 +266,8 @@ func roadOf(t *testing.T, s *townScreen, from, to image.Point, n int, want color
 }
 
 // The owner's chain 10, 11, 12, 20. The installed campaign walks 10 to 20
-// as the base did. With 11 and 12 between, a mission without a point shows
-// its text, a link walks from the previous link's point, and the main party
+// as the base did. With 11 and 12 between, a mission without a road opens
+// at once unless its row's passage says otherwise, a link walks from the previous link's point, and the main party
 // walks to 20 from 10, the last mission with a point it won, also when it
 // played 11 or 12 itself and when the game is loaded inside 12.
 func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
@@ -266,22 +280,27 @@ func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
 	}
 	at11, at12 := "map-point = { point = [12, 23], rect = [10, 21, 5, 5] }\n", "map-point = { point = [22, 23], rect = [20, 21, 5, 5] }\n"
 	npc22, npc23 := "party = \"npc22\"\n", "party = \"npc23\"\n"
+	asMap, asBrief := "passage = \"map\"\n", "passage = \"brief\"\n"
 	// Each companion's party walks in its own palette colour by its key; a
-	// row's route_color overrides it for the walk to that mission.
+	// row's route_color overrides it for the walk to that mission. A row the
+	// automatic link reaches with no road and no passage opens at once, as
+	// the installed 20 does.
 	violet, magenta, orange := paletteColor(t, "violet"), paletteColor(t, "magenta"), paletteColor(t, "orange")
 	for _, c := range []struct {
 		name, eleven, twelve string
 		walk12, load         bool
 		companion            [2]int
-		cross11              bool
+		start11              string
 		road12               color.RGBA
 	}{
-		{"11 a companion's with a point and none to leave from", npc22 + at11, npc23, false, false, [2]int{22, 23}, true, color.RGBA{}},
-		{"links without points", npc22, npc23, false, false, [2]int{22, 23}, false, color.RGBA{}},
-		{"links with points, loaded inside 12", npc22 + at11, npc23 + at12, true, true, [2]int{22, 23}, true, magenta},
-		{"links with points, 12's row names its road's colour", npc22 + at11, npc23 + at12 + "route_color = \"orange\"\n", true, false, [2]int{22, 23}, true, orange},
-		{"12 the main party's without a point", npc22, "", false, false, [2]int{22, 0}, false, color.RGBA{}},
-		{"11 and 12 the main party's without points", "", "", false, false, [2]int{0, 0}, false, color.RGBA{}},
+		{"11 a companion's with a point and none to leave from", npc22 + at11, npc23, false, false, [2]int{22, 23}, "", color.RGBA{}},
+		{"11 the same with passage map", npc22 + at11 + asMap, npc23, false, false, [2]int{22, 23}, "cross", color.RGBA{}},
+		{"links without points", npc22, npc23, false, false, [2]int{22, 23}, "", color.RGBA{}},
+		{"11 without a point with passage brief", npc22 + asBrief, npc23, false, false, [2]int{22, 23}, "brief", color.RGBA{}},
+		{"links with points, loaded inside 12", npc22 + at11 + asMap, npc23 + at12, true, true, [2]int{22, 23}, "cross", magenta},
+		{"links with points, 12's row names its road's colour", npc22 + at11, npc23 + at12 + "route_color = \"orange\"\n", true, false, [2]int{22, 23}, "", orange},
+		{"12 the main party's without a point", npc22, "", false, false, [2]int{22, 0}, "", color.RGBA{}},
+		{"11 and 12 the main party's without points", "", "", false, false, [2]int{0, 0}, "", color.RGBA{}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rows := passageRows(c.eleven, c.twelve)
@@ -295,17 +314,19 @@ func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
 					}
 				}
 			}
-			if s11 := passageScreen(t, f, winPassage(t, f, 10)); c.cross11 {
-				crossOf(t, s11, image.Pt(12, 23), 11, violet)
-			} else {
-				briefOf(t, f, s11, 11)
+			switch dest := winPassage(t, f, 10); c.start11 {
+			case "cross":
+				crossOf(t, passageScreen(t, f, dest), image.Pt(12, 23), 11, violet)
+			case "brief":
+				briefOf(t, f, passageScreen(t, f, dest), 11)
+			default:
+				atOnce(t, f, dest, 11)
 			}
 			plays()
-			s := passageScreen(t, f, winPassage(t, f, 11))
-			if c.walk12 {
-				roadOf(t, s, image.Pt(12, 23), image.Pt(22, 23), 12, c.road12)
+			if dest := winPassage(t, f, 11); c.walk12 {
+				roadOf(t, passageScreen(t, f, dest), image.Pt(12, 23), image.Pt(22, 23), 12, c.road12)
 			} else {
-				briefOf(t, f, s, 12)
+				atOnce(t, f, dest, 12)
 			}
 			if f.liveMission != 12 {
 				t.Fatalf("12's passage opened %d", f.liveMission)
@@ -336,7 +357,7 @@ func TestPassageWalksEachPartyFromItsLastPoint(t *testing.T) {
 // The text screen shows a row's own title and briefing, else its texts
 // folder's files, else the default.
 func TestPassageBriefShowsTheRowsTextFirst(t *testing.T) {
-	f := passageFront(t, passageRows("party = \"npc22\"\n", "party = \"npc23\"\ntitle = \"west.title\"\nbriefing = \"west.brief\"\n"))
+	f := passageFront(t, passageRows("party = \"npc22\"\npassage = \"brief\"\n", "party = \"npc23\"\ntitle = \"west.title\"\nbriefing = \"west.brief\"\npassage = \"brief\"\n"))
 	text := func(s *townScreen, n int, title, brief string) {
 		t.Helper()
 		v := s.WorldMapView()

@@ -43,7 +43,7 @@ func modMissionCommands() []editorCommand {
 		windowCommand("write_mission", "Set fields of one mission row of the open mod as the Missions page does, in order, as one undo step: kind, number, after, key, guest, gold, class, sex, report, landing, the party's party.N.* fields (character, level) and the adjust's adjust.N.* fields (character, body, reaction, mind, spirit, blade, axe, bludgeon, pike, shooting: 45 sets, +10 or -10 adds, empty off), both tables' gear fields (weapon, shield and armour0 to armour7: an item code or name, 0 empty, -1 his own; armour: 1 sets all eight cells, 0 his own; wear and pack: item names split by commas) and buttons (party.0.add, adjust.0.add, N.up, N.down, N.remove), missiontitle.LANG and missionbriefing.LANG; passage (map, brief, none, empty for the game's default) and map-point (X,Y in world-map pixels, empty to take it away) as the World map page writes them; AutoGetMission (the successor) and a campaign or replacing row's route fields go the Graph page's mission route. A field the page does not offer, or a change the page or mod reader refuses, is refused in their words and changes nothing. mod_missions reads the rows back; mod_fields package lists a chosen row's fields",
 			[]commandArg{mission, req("fields", modFieldsArg("Fields in the order they are set: each key and value"))},
 			(*MapEditor).decodeWriteMission, (*MapEditor).commandWriteMission),
-		windowCommand("move_mission", "Move one mission of the open mod as one edit: number renumbers it (a guest or added mission moves its chain and hand-outs with it, as the number field does), step moves its row up or down the Missions page's list, place puts an added mission at another place of the campaign graph as the Graph page's place field does. Give exactly one",
+		windowCommand("move_mission", "Move one mission of the open mod as one edit: number renumbers it (a guest or added mission moves its chain and hand-outs with it, as the number field does), step moves its row up or down the Missions page's list, place puts an added mission at another place of the campaign graph as the Graph page's place field does, drafts too. Give exactly one",
 			[]commandArg{mission, opt("number", intArg("The number it runs as or replaces")), opt("step", textArg("Row order on the Missions page", "up", "down")),
 				opt("place", textArg("Graph place: a mission number it then follows, a place choice of mod_fields campaign.N's place field, or a hand-out row's pick"))},
 			(*MapEditor).decodeMoveMission, (*MapEditor).commandMoveMission),
@@ -289,6 +289,11 @@ func (e *MapEditor) commandMoveMission(a missionMove) (editorChange, error) {
 		return e.writeMission(a.Mission, []ModField{{Key: a.Step}})
 	}
 	n, err := e.modMissionNumber(a.Mission)
+	if after, aerr := strconv.Atoi(a.Place); err != nil && aerr == nil && after > 0 && e.modDraftMap(a.Mission) {
+		// A draft map placed after a mission becomes a campaign mission
+		// there, as place_mission kind campaign makes it.
+		return e.commandPlaceMission(missionPlaceArgs{Mission: a.Mission, Kind: ModMissionCampaign, After: after})
+	}
 	if err != nil {
 		return editorChange{}, err
 	}
@@ -304,6 +309,12 @@ func (e *MapEditor) modMissionNumber(mission string) (int, error) {
 		}
 	}
 	return 0, words.Refuse("editor.refusal.open_mod_has_no_mission_mod", mission)
+}
+
+// modDraftMap reports that rel is a map of the open mod no mission row names.
+func (e *MapEditor) modDraftMap(rel string) bool {
+	host, ok := Seam[ModMissionPlacer](e.modEdits())
+	return ok && slices.ContainsFunc(host.ModMissionPlaces(), func(p ModMissionPlace) bool { return p.Kind == ModMissionDraft && p.Map == rel })
 }
 
 // renumbering is a renumber call.

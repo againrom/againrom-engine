@@ -571,6 +571,10 @@ func (e *MapEditor) commandAddMapToMod(a addMapArgs) (editorChange, error) {
 // ModMissionDraft is the kind of a map of the mod that no mission row names.
 const ModMissionDraft = "draft"
 
+// ModMissionCampaign is the kind of a mission the campaign chain plays at
+// once after the win of the mission it is placed after.
+const ModMissionCampaign = "campaign"
+
 // ModMissionPlace is a map of the open mod as a mission: its row's key, its
 // map, its kind (draft, guest, replace or campaign), the number it runs as or
 // replaces, and for a guest the mission whose win starts it.
@@ -744,8 +748,8 @@ func (e *MapEditor) decodePlaceMission(raw json.RawMessage) (missionPlaceArgs, e
 		return a, err
 	}
 	switch {
-	case !slices.Contains([]string{ModMissionDraft, "guest", "replace"}, a.Kind):
-		return a, words.Refuse("editor.refusal.kind_draft_guest_replace")
+	case !slices.Contains([]string{ModMissionDraft, "guest", "replace", ModMissionCampaign}, a.Kind):
+		return a, words.Refuse("editor.refusal.kind_draft_guest_replace_campaign")
 	case a.Kind == "replace" && a.Number <= 0:
 		return a, words.Refuse("editor.refusal.replacement_names_campaign_mission")
 	case a.Kind == ModMissionDraft && (a.Number != 0 || a.After != 0):
@@ -754,6 +758,8 @@ func (e *MapEditor) decodePlaceMission(raw json.RawMessage) (missionPlaceArgs, e
 		return a, words.Refuse("editor.refusal.after_goes_kind_guest")
 	case a.Number < 0 || a.After < 0:
 		return a, words.Refuse("editor.refusal.number_after_mission_numbers")
+	case a.Kind == ModMissionCampaign && a.After == 0:
+		return a, words.Refuse("editor.refusal.campaign_takes_after")
 	}
 	return a, nil
 }
