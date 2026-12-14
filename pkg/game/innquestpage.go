@@ -264,43 +264,54 @@ func (t *townScreen) takeMarkedQuest() {
 	}
 }
 
-// questTarget is the unit class an offer names and the cell its unit stands
+// questTarget is the unit class an offer names, the picture level of its unit
+// (zero when it states none) and the cell its unit stands
 // on; a hunt names a class and no cell.
-func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, at image.Point, placed bool) {
+func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, tier int, at image.Point, placed bool) {
 	card, _ := sim.InnCardOf(o.Kind)
 	switch card.Target {
 	case sim.InnTargetClass:
-		return o.Class, image.Point{}, false
+		return o.Class, 0, image.Point{}, false
 	case sim.InnTargetUnit, sim.InnTargetUnitClass:
 		e, ok := w.Entity(sim.EntityID(o.Subject))
 		if !ok {
-			return -1, image.Point{}, false
+			return -1, 0, image.Point{}, false
 		}
-		return e.Class, image.Pt(int(e.X), int(e.Y)), card.Target == sim.InnTargetUnit
+		return e.Class, t.unitTier(e.ID), image.Pt(int(e.X), int(e.Y)), card.Target == sim.InnTargetUnit
 	case sim.InnTargetGroup:
 		var sum image.Point
 		n := 0
 		class = -1
+		first := sim.EntityID(0)
 		for _, e := range w.Entities() {
 			if e.Owner == o.Party && e.Group == o.Subject && e.Alive() {
 				if n == 0 {
-					class = e.Class
+					class, first = e.Class, e.ID
 				}
 				sum, n = sum.Add(image.Pt(int(e.X), int(e.Y))), n+1
 			}
 		}
 		if n == 0 {
-			return -1, image.Point{}, false
+			return -1, 0, image.Point{}, false
 		}
-		return class, sum.Div(n), true
+		return class, t.unitTier(first), sum.Div(n), true
 	case sim.InnTargetStructure:
 		for _, s := range w.Structures() {
 			if s.Owner == o.Subject {
-				return -1, image.Pt(int(s.Col), int(s.Row)), true
+				return -1, 0, image.Pt(int(s.Col), int(s.Row)), true
 			}
 		}
 	}
-	return -1, image.Point{}, false
+	return -1, 0, image.Point{}, false
+}
+
+// unitTier is the picture level the map gives a unit; zero for a unit it states
+// none for and when no visit is open.
+func (t *townScreen) unitTier(id sim.EntityID) int {
+	if t.visit == nil || t.visit.live == nil {
+		return 0
+	}
+	return t.visit.live.tiers[id]
 }
 
 // questRegion is the main text name of the fifth of the map cell at stands
@@ -342,7 +353,7 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 	if format == "" {
 		return ""
 	}
-	class, at, placed := t.questTarget(w, o)
+	class, _, at, placed := t.questTarget(w, o)
 	name, _ := ui.DisplayName(ui.InspectionUnit, "", int(class), &t.in.Words)
 	name = fmt.Sprintf("%s(%d)", name, max(o.Count, 1))
 	switch card.Text {
@@ -467,12 +478,12 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 	}
 	var portrait *image.RGBA
 	if t.in.Units != nil {
-		if class, _, _ := t.questTarget(w, o); class >= 0 {
+		if class, tier, _, _ := t.questTarget(w, o); class >= 0 {
 			var src entrySource
 			if t.in.Archives != nil {
 				src = t.in.Archives.Containers
 			}
-			portrait = classPortrait(src, t.in.Units.Classes[class], 0, make(map[string]*image.RGBA))
+			portrait = classPortrait(src, t.in.Units.Classes[class], tier, make(map[string]*image.RGBA))
 		}
 	}
 	return seats, placeNotePerson(r.Seats, v.Size(), font, t.questCardText(w, o), portrait)

@@ -511,6 +511,13 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	s.in.Words.Hover[mainSlotQuestCard+1], s.in.Words.Hover[mainSlotQuestPanel] = "KILL %d MONSTERS. NAME: %s.", "QUESTS:"
 	s.in.Words.QuestFailed = ui.AuthoredWords().QuestFailed
 	line := s.questCardText(w, *seats[1].quest)
+	v.f.live.tiers = map[sim.EntityID]int{sim.EntityID(v.f.live.mission.ids[0]): 2}
+	if _, tier, _, _ := s.questTarget(w, sim.InnOption{Kind: 4, Subject: uint32(v.f.live.mission.ids[0])}); tier != 2 {
+		t.Fatalf("an escort card names level %d, want its unit's level 2", tier)
+	}
+	if _, tier, _, _ := s.questTarget(w, sim.InnOption{Kind: 5, Subject: 3661}); tier != 0 {
+		t.Fatalf("a parcel card names level %d, want none", tier)
+	}
 	s.Back()
 	taken := w.CurrentPolicy().ROM2.InnQuests
 	if s.MissionShopOpen() || len(taken) != 1 || taken[0].State != 0 || taken[0].Count != 3 {
@@ -523,16 +530,16 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 		t.Fatal("the map draws no 352-pixel QUESTS panel under the message line")
 	}
 	hero := sim.EntityID(v.f.live.mission.ids[0])
-	if class, _, _ := s.questTarget(w, sim.InnOption{Kind: 5, Subject: 3661}); class >= 0 {
+	if class, _, _, _ := s.questTarget(w, sim.InnOption{Kind: 5, Subject: 3661}); class >= 0 {
 		t.Fatalf("a parcel card names class %d, want no portrait", class)
 	}
 	if e, _ := w.Entity(hero); true {
-		if class, _, _ := s.questTarget(w, sim.InnOption{Kind: 4, Subject: uint32(hero)}); class != e.Class {
+		if class, _, _, _ := s.questTarget(w, sim.InnOption{Kind: 4, Subject: uint32(hero)}); class != e.Class {
 			t.Fatalf("an escort card names class %d, want its unit's class %d", class, e.Class)
 		}
 	}
 	if e, _ := w.Entity(hero); true {
-		if class, _, placed := s.questTarget(w, sim.InnOption{Kind: 3, Party: e.Owner, Subject: e.Group}); class < 0 || !placed {
+		if class, _, _, placed := s.questTarget(w, sim.InnOption{Kind: 3, Party: e.Owner, Subject: e.Group}); class < 0 || !placed {
 			t.Fatalf("a group card names class %d placed %v, want its first living member's class", class, placed)
 		}
 	}

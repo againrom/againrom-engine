@@ -31,6 +31,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A kill-group quest at the Inn now shows the group's unit portrait in the oval.
 - [ROM2] On a multiplayer map the menu lists Diplomacy and no Save Game; Diplomacy opens the Diplomacy Settings window, where enemy, alliance and visible set the relation toward each side on OK.
 - [ROM2] The quest list on a multiplayer map uses the original's smaller font, a box beside each quest and text wrapped in a column to its right.
+- [ROM2] An Inn quest oval shows the target unit at its level, as the original does.
 
 ## 0.171.0
 
