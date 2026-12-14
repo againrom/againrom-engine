@@ -335,14 +335,15 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 			held = append(held, v.rule.placeUnits(deal, p)...)
 		}
 	}
-	if !t.commitMissionWorn(v) {
+	taken, ok := t.commitMissionWorn(v)
+	if !ok {
 		return false
 	}
 	stacks, ok := mw.world.CarriedStacks(v.hero)
 	if !ok {
 		return false
 	}
-	sold, bought := shopDealDiff(stacks, held, v.rule, t.in.Table)
+	sold, bought := shopDealDiff(stacks, held, taken, v.rule, t.in.Table, t.row.bagUnit)
 	purse, _ := purseWord(t.sess.Town.gold)
 	if len(sold) == 0 && len(bought) == 0 && purse == mw.world.Purse(v.owner) {
 		return true
@@ -366,13 +367,13 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 // nowhere was bought straight onto the body and joins the pack in the same
 // WearCarried call. It runs before the pack is settled, so the pack diff sees
 // only real trades.
-func (t *townScreen) commitMissionWorn(v *missionShopVisit) bool {
+func (t *townScreen) commitMissionWorn(v *missionShopVisit) (taken []sim.ItemInstance, ok bool) {
 	world := v.live.world
-	have, ok := world.EquippedItems(v.hero)
+	have, haveOK := world.EquippedItems(v.hero)
 	stacks, packed := world.CarriedStacks(v.hero)
 	page := t.shopWornItemSlots(0)
-	if !ok || !packed || page == nil {
-		return false
+	if !haveOK || !packed || page == nil {
+		return nil, false
 	}
 	avail := make([]uint32, len(stacks))
 	for k, s := range stacks {
@@ -388,8 +389,12 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit) bool {
 		if want.Empty() {
 			if !slices.ContainsFunc(page[:], func(o sim.ItemInstance) bool { return !o.Empty() && sim.SameUnit(o, now, sim.UnitDeal) }) {
 				steps = append(steps, sim.WearStep{Slot: slot, Off: true})
+				taken = append(taken, now)
 			}
 			continue
+		}
+		if !now.Empty() {
+			taken = append(taken, now)
 		}
 		if k := slices.IndexFunc(stacks, func(s sim.ItemStack) bool { return sim.SameUnit(want, s.Instance(), sim.UnitDeal) }); k < 0 || avail[k] == 0 {
 			bought = append(bought, sim.StackItem(want, 1))
@@ -400,11 +405,15 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit) bool {
 		for other := 1; other <= sim.EquipSlots && displace == 0; other++ {
 			if other != slot && page[other-1].Empty() && !have[other-1].Empty() {
 				displace = other
+				taken = append(taken, have[other-1])
 			}
 		}
 		steps = append(steps, sim.WearStep{Item: want, Slot: slot, Displace: displace})
 	}
-	return len(steps) == 0 || world.WearCarried(v.hero, bought, steps)
+	if len(steps) == 0 {
+		return nil, true
+	}
+	return taken, world.WearCarried(v.hero, bought, steps)
 }
 
 // shopDealDiff matches the world's pack, unit by unit, against the units the
@@ -412,11 +421,44 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit) bool {
 // unmatched held unit is bought. A unit matches by every field the pack
 // merges on but its saved object and its price, which the page's table does
 // not keep.
-func shopDealDiff(stacks []sim.ItemStack, held []sim.ItemInstance, rule *visitRule, table *mapload.Table) (sold []int, bought []sim.ItemStack) {
+//
+// A unit the wear took off lands in the world's pack in the form it was worn
+// in, which the page's pack cannot hold; the page holds it in the pack's own
+// form (pageForm). Such a unit is converted: the world's unit is sold and
+// the page's unit bought in its place, so the pack keeps one unit, now shown.
+func shopDealDiff(stacks []sim.ItemStack, held, taken []sim.ItemInstance, rule *visitRule, table *mapload.Table, pageForm func(sim.ItemInstance) sim.ItemInstance) (sold []int, bought []sim.ItemStack) {
 	used := make([]bool, len(held))
+	takenUsed := make([]bool, len(taken))
 	for e, s := range stacks {
 		unit, shown := rule.viewOf(table, s.Instance())
 		if !shown {
+			for range s.Count {
+				k := slices.IndexFunc(taken, func(u sim.ItemInstance) bool { return sim.SameUnit(s.Instance(), u, sim.UnitDeal) })
+				for k >= 0 && takenUsed[k] {
+					next := slices.IndexFunc(taken[k+1:], func(u sim.ItemInstance) bool { return sim.SameUnit(s.Instance(), u, sim.UnitDeal) })
+					if next < 0 {
+						k = -1
+					} else {
+						k += 1 + next
+					}
+				}
+				if k < 0 {
+					continue
+				}
+				form := pageForm(taken[k])
+				j := 0
+				for j < len(held) && (used[j] || !sim.SameUnit(form, held[j], sim.UnitDeal)) {
+					j++
+				}
+				if j == len(held) {
+					continue
+				}
+				takenUsed[k], used[j] = true, true
+				sold = append(sold, e)
+				h := rule.worldOf(table, held[j])
+				h.ObjectID = 0
+				bought = append(bought, sim.StackItem(h, 1))
+			}
 			continue
 		}
 		for range s.Count {

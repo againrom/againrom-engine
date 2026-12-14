@@ -48,6 +48,7 @@ modder or developer can notice gets no entry.
 - [BASE] Two stacks of the same item that differ only in hidden fields (stored weight, kind or equipment bytes) now merge into one when picked up, moved or taken off, as in the original; a save that holds them apart still loads as two.
 - [ROM2] When your character dies in a mission, the message lines now read "Your character is dead." and "Press SPACE to continue game" in the installed language, as in the original.
 - [ROM2] At the Inn award page the award you click is outlined, hovering an award shows its item text (XP, Money or the item's lines), and Select then Exit gives you the one you picked.
+- [ROM2] In a multiplayer shop, an item you put on over another worn item no longer makes the taken-off item vanish from the shop page or double in your pack.
 
 ### For map makers and modders
 
