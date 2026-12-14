@@ -1147,6 +1147,7 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 	// from the menu over them.
 	v.SetWords(f.words)
 	v.SetDialogFrame(f.menuArt)
+	v.questMark = f.gameOptions.Checks[0]
 	if f.helpScroll != nil {
 		v.setHelpScrollArt(f.helpScroll.frames)
 	}

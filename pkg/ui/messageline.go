@@ -244,7 +244,7 @@ func (v *Viewer) messagePresent() (*image.RGBA, image.Point, bool) {
 	}
 	if v.messagePic == nil || v.messageBuilt != v.messages.serial || v.messageSmooth != v.textSmoothingEnabled {
 		v.messagePic, v.messageBlit, v.messageText = glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
-			return v.quests.under(composeMessages(v.MessageLines(), v.font), v.font, v.mtip.dress.Art)
+			return v.quests.under(composeMessages(v.MessageLines(), v.font), v.cardFont(), v.mtip.dress.Art, v.questMark)
 		})
 		v.messageFresh = true
 		v.messageBuilt, v.messageSmooth = v.messages.serial, v.textSmoothingEnabled
@@ -290,7 +290,8 @@ func (v *Viewer) MessageLog() (*image.RGBA, image.Point, []MessageDraw, bool) {
 	return pic, at, out, true
 }
 
-// questPanel is the map's QUESTS panel under the message line: its title
+// questPanel is the map's QUESTS panel under the message line, drawn in the
+// card font (the smaller font the original draws it in): its title
 // over one text per open quest. No text draws no panel.
 type questPanel struct {
 	title string
@@ -303,6 +304,10 @@ type questPanel struct {
 const (
 	questPanelW     = 352
 	questPanelInset = 16
+	questMarkX      = 28
+	questMarkSize   = 24
+	questTextX      = 54
+	questTextW      = 266
 	questPanelTop   = 21
 )
 
@@ -350,7 +355,7 @@ func DrawQuestText(dst *image.RGBA, f *text.Font, s string, at image.Point, widt
 // under is msg, the message line's picture, with the panel drawn over it at
 // its fixed place: the original shows it over the lines below the first, not
 // below the lines.
-func (q questPanel) under(msg *image.RGBA, f *text.Font, art *TipPanelArt) *image.RGBA {
+func (q questPanel) under(msg *image.RGBA, f *text.Font, art *TipPanelArt, mark image.Image) *image.RGBA {
 	if f == nil || f.Height() <= 0 || len(q.lines) == 0 {
 		return msg
 	}
@@ -360,8 +365,16 @@ func (q questPanel) under(msg *image.RGBA, f *text.Font, art *TipPanelArt) *imag
 	top := questPanelTop - messageOriginY
 	title := dialogLine{Runs: []inkRun{{Text: q.title}}, At: image.Pt((questPanelW-f.Advance(q.title))/2, top+questPanelInset),
 		Ink: ink, Shadow: messageShadow}
-	lines, y := questLines(f, q.lines, image.Pt(questPanelInset, title.At.Y+pitch), questPanelW-2*questPanelInset, pitch, ink)
-	lines = append([]dialogLine{title}, lines...)
+	lines := []dialogLine{title}
+	y := title.At.Y + pitch
+	marks := make([]int, len(q.lines))
+	for i, s := range q.lines {
+		rows, end := questLines(f, []string{s}, image.Pt(questTextX, y), questTextW, pitch, ink)
+		lines = append(lines, rows...)
+		rowH := max(end-y, questMarkSize)
+		marks[i] = y + (rowH-questMarkSize)/2
+		y += rowH
+	}
 	box := image.Rect(0, top, questPanelW+shadow, top+tipFrameHeight(y-top-messageLinePad+questPanelInset+shadow))
 	width, bottom := box.Dx(), box.Max.Y
 	if msg != nil {
@@ -372,6 +385,11 @@ func (q questPanel) under(msg *image.RGBA, f *text.Font, art *TipPanelArt) *imag
 		draw.Draw(out, msg.Bounds(), msg, image.Point{}, draw.Src)
 	}
 	ComposeTipPanel(out, TipPanelView{Rect: box, Art: art, Font: f, list: &lines})
+	for _, my := range marks {
+		at := image.Pt(questMarkX-1, my)
+		drawChoiceGroup(out, nil, choiceGroup{Kind: choiceCheck, Rect: image.Rectangle{Min: at, Max: at.Add(image.Pt(questMarkSize, questMarkSize))},
+			Labels: []string{""}, Off: mark})
+	}
 	return out
 }
 

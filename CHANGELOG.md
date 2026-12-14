@@ -30,6 +30,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A lasting spell's duration at a power above the normal range wraps past its 16-bit word instead of stopping at the longest duration.
 - [ROM2] A kill-group quest at the Inn now shows the group's unit portrait in the oval.
 - [ROM2] On a multiplayer map the menu lists Diplomacy and no Save Game; Diplomacy opens the Diplomacy Settings window, where enemy, alliance and visible set the relation toward each side on OK.
+- [ROM2] The quest list on a multiplayer map uses the original's smaller font, a box beside each quest and text wrapped in a column to its right.
 
 ## 0.171.0
 

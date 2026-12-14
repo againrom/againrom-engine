@@ -423,11 +423,16 @@ func TestQuestPanelUsesTipFrame(t *testing.T) {
 	v.SetDialogFrame(dialogueClaimFrame())
 	art := tipTestArt()
 	v.SetMissionTipDress(MissionTipDress{Art: art})
-	v.SetQuests("A", []string{strings.Repeat("A", 31) + " A"})
+	small := shippedShapeFont()
+	for i := 1; i < len(small.Glyphs); i++ {
+		small.Glyphs[i].Advance = 4
+	}
+	v.SetCardFont(small)
+	v.SetQuests("A", []string{strings.Repeat("A", 61) + " A"})
 	var pic *image.RGBA
 	calls := recordWidgets(t, func() { pic, _, _, _ = v.MessageLog() })
-	if len(calls) != 1 || calls[0].kind != widgetFrame || pic == nil {
-		t.Fatalf("QUESTS drew %d widgets, want one frame and no controls", len(calls))
+	if len(calls) != 3 || calls[0].kind != widgetFrame || calls[1].kind != widgetCheck || pic == nil {
+		t.Fatalf("QUESTS drew %d widgets %v, want one frame and one unchecked box", len(calls), calls)
 	}
 	frame := calls[0].state.(frameSpec)
 	want := image.Rect(0, 13, 360, 117)
@@ -437,7 +442,7 @@ func TestQuestPanelUsesTipFrame(t *testing.T) {
 	if pic.RGBAAt(0, 13) != art.Frame.Pieces[1].RGBAAt(0, 0) {
 		t.Fatal("QUESTS did not paint the tip corner")
 	}
-	for _, p := range []image.Point{{171, 29}, {16, 46}, {16, 63}} {
+	for _, p := range []image.Point{{173, 29}, {questTextX, 46}, {questTextX, 63}} {
 		if pic.RGBAAt(p.X, p.Y) != messageInkColor(MessageGrey) {
 			t.Errorf("missing title or wrapped quest text at %v", p)
 		}

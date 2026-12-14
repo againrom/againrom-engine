@@ -1155,7 +1155,9 @@ type Viewer struct {
 
 	messages messageList
 	// quests is the QUESTS panel drawn under the message line (SetQuests).
-	quests    questPanel
+	quests questPanel
+	// questMark is the unchecked box standing left of each quest.
+	questMark image.Image
 	questFeed func()
 	// engineText turns engine text (UTF-8) into install bytes; the flow that
 	// opens the map sets it to its menuText.
