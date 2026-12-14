@@ -103,26 +103,27 @@ func spellSelfKind(rule sim.SpellRule) bool {
 	return spellSelfOnly(rule) || sim.SpellArmSelfAimed(rule.ArmID()) && !rule.TargetsUnit && rule.Area
 }
 
-// spellBookTarget resolves a book entry's target routing: a complete catalog
-// reads AI-1306's per-spell table (DIV-6338 for the second game's values);
-// custom tables keep the rule columns.
-func spellBookTarget(game rules.SpellGame, fixed bool, rule sim.SpellRule) (pointTarget, unitTarget bool) {
-	if fixed {
-		switch rules.SpellBookTarget(game, int(rule.ID)) {
-		case rules.BookTargetPoint:
-			return true, false
-		case rules.BookTargetUnit:
-			return false, true
-		}
+// spellBookTarget is a book entry's target in every book: the catalog value
+// (AI-1306, DIV-6338), else the rule columns' cell order and no unit cursor.
+func spellBookTarget(game rules.SpellGame, rule sim.SpellRule) (pointTarget, unitTarget bool) {
+	switch rules.SpellBookTarget(game, int(rule.ID)) {
+	case rules.BookTargetPoint:
+		return true, false
+	case rules.BookTargetUnit:
+		return false, true
 	}
-	return !rule.TargetsUnit && (rule.Area || sim.SpellArmPointTarget(rule.ArmID())), false
+	return spellRuleCellOrder(rule), false
+}
+
+// spellRuleCellOrder: a row naming no unit, an area or a cell-aimed arm.
+func spellRuleCellOrder(rule sim.SpellRule) bool {
+	return !rule.TargetsUnit && (rule.Area || sim.SpellArmPointTarget(rule.ArmID()))
 }
 
 // spellBookSelfCastable is a double-click's cast on the caster: a row whose
-// click order names a unit, not a cell, and whose rules admit the caster.
+// rule columns name a unit, not a cell, and whose rules admit the caster.
 func spellBookSelfCastable(rule sim.SpellRule) bool {
-	pointTarget := !rule.TargetsUnit && (rule.Area || sim.SpellArmPointTarget(rule.ArmID()))
-	return !pointTarget && sim.SpellMayTargetCaster(rule)
+	return !spellRuleCellOrder(rule) && sim.SpellMayTargetCaster(rule)
 }
 
 // bookOrder lists the table in cell-row order when every row is in it (true), else in table order.
@@ -150,7 +151,6 @@ func spellbookOf(game rules.SpellGame, r sim.Rules, e sim.Entity, table []sim.Sp
 	w ui.Words, icon func(uint16) *image.RGBA, rows []uint16) []ui.SpellEntry {
 	var book []ui.SpellEntry
 	ordered, _ := bookOrder(table, nil)
-	_, fixed := bookOrder(table, rows)
 	for _, rule := range ordered {
 		var known bool
 		rule, known = sim.BookRuleFor(e, rule)
@@ -163,7 +163,7 @@ func spellbookOf(game rules.SpellGame, r sim.Rules, e sim.Entity, table []sim.Sp
 		// strings and derives neither.
 		auto := e.AutoSpell != 0 && uint32(e.AutoSpell) == uint32(rule.ID)
 		characteristics := sim.SpellCharacteristicsFor(game, r, e, rule)
-		pointTarget, bookUnit := spellBookTarget(game, fixed, rule)
+		pointTarget, bookUnit := spellBookTarget(game, rule)
 		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], PointTarget: pointTarget, BookUnitTarget: bookUnit, SelfOnly: spellSelfKind(rule), SelfCastable: spellBookSelfCastable(rule),
 			Autocast: auto, Info: spellInfoLines(rule, characteristics, names[rule.ID], &w, rows)}
 		// THE ICON IS OPTIONAL AND ITS ABSENCE IS ORDINARY (0141;
@@ -217,7 +217,7 @@ func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity,
 		if !known {
 			knowers = []spellKnower{{rule, sim.SpellCharacteristicsFor(game, r, selected[0], rule)}}
 		}
-		pointTarget, bookUnit := spellBookTarget(game, fixed, rule)
+		pointTarget, bookUnit := spellBookTarget(game, rule)
 		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], Unavailable: !known,
 			PointTarget: known && pointTarget, BookUnitTarget: known && bookUnit, SelfOnly: known && spellSelfKind(rule), SelfCastable: known && spellBookSelfCastable(rule),
 			Info: spellPopupLines(knowers, names[rule.ID], &w, rows)}

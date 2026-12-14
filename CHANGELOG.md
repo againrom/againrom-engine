@@ -49,6 +49,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The trigger window of second-game maps now shows plain names for checks, actions and group commands (for example Unit inside box, Set campaign variable, Patrol), names the variable, event and countdown slots, and the goal list and new area checks use the same names; operations without a known meaning keep a neutral name such as Order 12.
 - [BASE] Map editor: Ctrl+C on a selection box asks which layers to copy (ground tiles, heights, trees and objects, units, structures, sacks) and Ctrl+V pastes exactly those, leaving the other layers of the target as they are; Don't show again remembers the choice, and Tools, Ctrl+C: what to copy changes it.
 - [ROM2] More trigger checks, actions and group commands of second-game maps now have plain names, for example Sack on cell, Cells between two units, Outpost respawn timer and Keep within N cells of a unit.
+- [BASE] A mod's spell book now aims each spell (at a unit or at a point) exactly as the stock book does, whatever the order of its spell table.
 
 ## 0.171.0
 

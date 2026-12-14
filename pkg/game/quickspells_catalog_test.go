@@ -138,6 +138,37 @@ func TestQuickSpellsCatalogIdentityUnionAndCustomTable(t *testing.T) {
 	}
 }
 
+// A mod's table, reversed, one short, one added: stock targets, rule default.
+func TestCustomBookTableTakesStockTargets(t *testing.T) {
+	allKnown := []sim.Entity{{KnownSpells: ^uint32(0)}}
+	for _, game := range []rules.SpellGame{testFirstGame, testSecondGame} {
+		rows := rules.SpellBookRows(game)
+		var table []sim.SpellRule
+		for i := len(rows) - 1; i >= 0; i-- {
+			if rows[i] != 0 {
+				table = append(table, sim.SpellRule{ID: rows[i]})
+			}
+		}
+		table = append(table[1:], sim.SpellRule{ID: 89})
+		book, fixed := selectedSpellbook(game, sim.Rules{}, allKnown, table, nil, ui.Words{}, nil, rows)
+		if fixed || len(book) != len(table) {
+			t.Fatalf("game %d: custom table fixed=%v len=%d, want table order of %d", game, fixed, len(book), len(table))
+		}
+		for _, entry := range book {
+			want := rules.SpellBookTarget(game, int(entry.ID))
+			unit, point := want == rules.BookTargetUnit, want == rules.BookTargetPoint
+			if entry.ID == 89 {
+				unit, point = false, false
+			} else if want == rules.BookTargetRule {
+				t.Fatalf("game %d: stock book spell %d has no catalog target", game, entry.ID)
+			}
+			if entry.BookUnitTarget != unit || entry.PointTarget != point {
+				t.Fatalf("game %d spell %d: unit=%v point=%v, want unit=%v point=%v", game, entry.ID, entry.BookUnitTarget, entry.PointTarget, unit, point)
+			}
+		}
+	}
+}
+
 func quickCitySource1119(t *testing.T, indices []int32) []byte {
 	t.Helper()
 	d := cityfixture.City(false)
