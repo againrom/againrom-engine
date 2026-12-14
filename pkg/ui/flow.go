@@ -1334,6 +1334,7 @@ func (f *flow) finishContinuedMission() {
 	if f.screen != ScreenGameMenu || f.menuBack != ScreenMap || f.advance == nil {
 		return
 	}
+	f.dropMenuPage()
 	f.setMenuUp(false)
 	f.setScreen(ScreenMap)
 	f.menuPage = gameMenuRoot
@@ -1548,7 +1549,7 @@ func (f *flow) escape() (exit bool) {
 		f.openGameMenu(ScreenMap)
 		return false
 	case ScreenGameMenu:
-		if f.menuPage == gameMenuRoot {
+		if f.menuPageRow().root {
 			f.closeGameMenu()
 		} else {
 			f.leaveMenuWindow(0)

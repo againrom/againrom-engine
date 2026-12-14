@@ -87,15 +87,8 @@ func (c settingsControl) hit() image.Rectangle {
 
 // settingsPage is the open settings page, when its controls are wired.
 func (f *flow) settingsPage() (settingsPage, bool) {
-	switch {
-	case f.menuPage == gameMenuGameOptionsPage && f.gameOptions.Read != nil:
-		return gameOptionsPage(), true
-	case f.menuPage == gameMenuSoundOptionsPage && f.soundOptions.Read != nil:
-		return soundOptionsPage(), true
-	case f.menuPage == gameMenuKeysPage:
-		return keysPage(f.menuFont), true
-	case f.menuPage == gameMenuDiplomacyPage:
-		return diplomacyPage(), true
+	if s := f.menuPageRow().settings; s != nil {
+		return s(f)
 	}
 	return settingsPage{}, false
 }

@@ -2,10 +2,8 @@ package ui
 
 import (
 	"errors"
-	"fmt"
 	"image"
 	"image/color"
-	"slices"
 	"strings"
 
 	"againrom/pkg/render/frame"
@@ -63,74 +61,10 @@ type LoadGame func(name string) (open MapOpener, town bool, err error)
 // directory search for `game*.sav`; the shape — a row refused before it is
 // picked rather than a failure reported after — is the same.
 func (f *flow) menuRows() []gameMenuRow {
-	switch f.menuPage {
-	case gameMenuGameOptionsPage:
-		return f.gameOptionsRows()
-	case gameMenuKeysPage:
-		return f.keysPageRows()
-	case gameMenuSoundOptionsPage:
-		if f.soundOptions.Read != nil {
-			return f.soundOptionRows()
-		}
-		enabled, volume, available := f.readMenuSound()
-		if !available {
-			return []gameMenuRow{literalMenuRow("SOUND DEVICE UNAVAILABLE"), pageReturnRow()}
-		}
-		state := "OFF"
-		if enabled {
-			state = "ON"
-		}
-		return []gameMenuRow{
-			{Label: "~SOUND: " + state, Fallback: 'S', Action: gameMenuToggleSound, Enabled: f.setMenuSound != nil},
-			{Label: fmt.Sprintf("VOLUME ~DOWN: %d", volume), Fallback: 'D', Action: gameMenuVolumeDown, Enabled: f.setMenuSound != nil && volume > 0},
-			{Label: fmt.Sprintf("VOLUME ~UP: %d", volume), Fallback: 'U', Action: gameMenuVolumeUp, Enabled: f.setMenuSound != nil && volume < 100},
-			{Label: "~TEST SOUND", Fallback: 'T', Action: gameMenuTestSound, Enabled: true},
-			pageReturnRow(),
-		}
-	case gameMenuQuestObjectivesPage:
-		return f.questRows()
-	case gameMenuDiplomacyPage:
-		return f.diplomacyRows()
-	case gameMenuEndQuestConfirmation:
-		if f.menuContext.CampaignVictory {
-			rows := []gameMenuRow{{Label: f.words.MenuVictory, Fallback: 'V', Action: gameMenuVictory, Enabled: f.menuContext.VictoryAvailable}}
-			rows = append(rows, f.abandonRows()...)
-			return append(rows,
-				gameMenuRow{Label: f.words.MenuExitMain, Fallback: 'E', Action: gameMenuExitMain, Enabled: true},
-				gameMenuRow{Label: f.words.MenuExitWindows, Fallback: 'W', Action: gameMenuExitWindows, Enabled: true},
-				gameMenuRow{Label: f.words.MenuReturn, Fallback: 'R', Action: gameMenuPageReturn, Enabled: true})
-		}
-		rows := []gameMenuRow{{Label: f.words.MenuChangeMap, Fallback: 'C', Action: gameMenuConfirmEndQuest, Enabled: true}}
-		rows = append(rows, f.abandonRows()...)
-		return append(rows,
-			gameMenuRow{Label: f.words.MenuExitMain, Fallback: 'E', Action: gameMenuExitMain, Enabled: true},
-			gameMenuRow{Label: f.words.MenuExitWindows, Fallback: 'W', Action: gameMenuExitWindows, Enabled: true},
-			gameMenuRow{Label: f.words.MenuReturn, Fallback: 'R', Action: gameMenuPageReturn, Enabled: true})
-	case gameMenuAbortGameConfirmation:
-		return []gameMenuRow{
-			{Label: f.words.MenuExitMain, Fallback: 'E', Action: gameMenuExitMain, Enabled: true},
-			{Label: f.words.MenuExitWindows, Fallback: 'W', Action: gameMenuExitWindows, Enabled: true},
-			{Label: f.words.MenuReturn, Fallback: 'R', Action: gameMenuPageReturn, Enabled: true},
-		}
-	case gameMenuModActionConfirmation:
-		i := f.modUI.pending - 1
-		if i < 0 || i >= len(f.modUI.screens) {
-			return []gameMenuRow{{Label: f.words.MenuReturn, Fallback: 'R', Action: gameMenuPageReturn, Enabled: true}}
-		}
-		label, width := f.fitMenuRowLabel(f.menuDisplayText(f.modUI.screens[i].Title))
-		return []gameMenuRow{
-			{Label: label, Action: gameMenuModActionConfirm, Enabled: true, Literal: true, Mod: i + 1, Width: width},
-			{Label: f.words.MenuReturn, Fallback: 'R', Action: gameMenuPageReturn, Enabled: true},
-		}
+	if rows := f.menuPageRow().rows; rows != nil {
+		return rows(f)
 	}
-	state := gameMenuRowState{campaign: f.menuContext.Campaign, canSave: f.menuCanSave, canLoad: f.menuCanLoad, canSound: f.menuCanSound, townSaveClosed: !f.savePoint(saveMenuRow).open(), session: f.menuContext.Session()}
-	rows := gameMenuRootRows(f.pages.menu.rowsAt(f.menuSurface), f.words, state)
-	for i := range rows {
-		if rows[i].Action == gameMenuKeys {
-			rows[i].Label = f.menuText(rows[i].Label)
-		}
-	}
-	return f.withModRows(rows)
+	return nil
 }
 
 // withModRows appends one row for each mod screen placed in the in-game menu.
@@ -250,43 +184,21 @@ func (f *flow) refreshGameMenuGates() {
 func (f *flow) rebuildGameMenu(page gameMenuPage, selection int) {
 	if f.menuPage != page {
 		f.settingsHold = settingsHold{}
-	}
-	if page == gameMenuSoundOptionsPage && f.menuPage != page {
-		f.initSoundTracks()
-	}
-	if page == gameMenuSoundOptionsPage && f.menuPage != page && f.soundOptions.ReadAcknowledgments != nil {
-		f.soundOptions.acknowledgments = f.soundOptions.ReadAcknowledgments()
-	}
-	if page == gameMenuGameOptionsPage && f.menuPage != page && f.gameOptions.Read != nil {
+		f.dropMenuPage()
 		f.menuPage = page
-		f.gameOptions.draft = f.newGameOptionsDraft()
-	} else if page != gameMenuGameOptionsPage {
-		f.gameOptions.draft = nil
-	}
-	if page == gameMenuDiplomacyPage && f.menuPage != page {
-		f.diplomacy = diplomacyWindow{relations: slices.Clone(f.menuContext.Relations)}
-	} else if page != gameMenuDiplomacyPage {
-		f.diplomacy = diplomacyWindow{}
-	}
-	f.menuPage = page
-	if page == gameMenuRoot {
-		f.refreshGameMenuGates()
-	}
-	f.menuList = NewPicker(gameMenuPickerRows(f.menuRows()))
-	f.menuList.SetWindow(7)
-	if page == gameMenuRoot {
-		if n := len(f.menuRows()); n > 7 {
-			f.menuList.SetWindow(n)
+		if open := f.menuPageRow().open; open != nil {
+			open(f)
 		}
 	}
-	if page == gameMenuGameOptionsPage && f.gameOptions.Read != nil {
-		f.menuList.SetWindow(len(f.menuRows()))
+	row := f.menuPageRow()
+	if row.refresh != nil {
+		row.refresh(f)
 	}
-	if page == gameMenuSoundOptionsPage && f.soundOptions.Read != nil || page == gameMenuDiplomacyPage {
-		f.menuList.SetWindow(len(f.menuRows()))
-	}
-	if page == gameMenuQuestObjectivesPage {
-		selection = len(f.menuRows()) - 1
+	rows := f.menuRows()
+	f.menuList = NewPicker(gameMenuPickerRows(rows))
+	f.menuList.SetWindow(row.listWindow.size(len(rows)))
+	if row.focus == menuFocusLast {
+		selection = len(rows) - 1
 	}
 	f.menuList.Select(selection)
 	f.clearMessage()
@@ -387,22 +299,8 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		}
 		f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
 	case gameMenuPageReturn:
-		if f.menuPage == gameMenuGameOptionsPage && f.gameOptions.draft != nil {
-			if err := f.commitGameOptions(); err != nil {
-				f.rebuildGameMenu(gameMenuGameOptionsPage, selection)
-				f.sayEngine(f.gameOptionsFailure(err))
-				return
-			}
-		}
-		if f.menuPage == gameMenuDiplomacyPage {
-			f.keepDiplomacy()
-		}
-		if f.menuPage == gameMenuSoundOptionsPage && f.soundOptions.ReadAcknowledgments != nil &&
-			f.soundOptions.WriteAcknowledgments != nil && f.soundOptions.acknowledgments != f.soundOptions.ReadAcknowledgments() {
-			if err := f.soundOptions.WriteAcknowledgments(f.soundOptions.acknowledgments); err != nil {
-				f.sayInstallThenEngine(f.soundOptions.Words.NotSaved, err.Error())
-				return
-			}
+		if keep := f.menuPageRow().keep; keep != nil && !keep(f, selection) {
+			return
 		}
 		f.leaveMenuWindow(0)
 	case gameMenuAcknowledgments:
@@ -447,27 +345,11 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 	case gameMenuLoad:
 		f.setMenuUp(false)
 		f.openLoad(ScreenGameMenu)
-	case gameMenuGameOptions:
-		f.rebuildGameMenu(gameMenuGameOptionsPage, 0)
-	case gameMenuSoundOptions:
-		f.rebuildGameMenu(gameMenuSoundOptionsPage, 0)
-	case gameMenuKeys:
-		f.clearMessage()
-		f.rebuildGameMenu(gameMenuKeysPage, 0)
-	case gameMenuQuestObjectives:
-		f.questTop, f.questPress, f.questBar = 0, buttonLatch{}, scrollBarInput{}
-		f.rebuildGameMenu(gameMenuQuestObjectivesPage, 0)
-	case gameMenuDiplomacy:
-		f.rebuildGameMenu(gameMenuDiplomacyPage, 0)
 	case gameMenuDiplomacyMark:
 		if rows := f.menuRows(); selection >= 0 && selection < len(rows) {
 			f.toggleDiplomacyMark(rows[selection].Mark)
 		}
 		f.rebuildGameMenu(gameMenuDiplomacyPage, selection)
-	case gameMenuEndQuest:
-		f.rebuildGameMenu(gameMenuEndQuestConfirmation, f.pages.menu.EndQuestFocus)
-	case gameMenuAbortGame:
-		f.rebuildGameMenu(gameMenuAbortGameConfirmation, f.pages.menu.AbortGameFocus)
 	case gameMenuToggleTips:
 		if f.gameOptions.draft != nil {
 			f.toggleDraftTips()
@@ -559,6 +441,10 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		}
 		f.setMenuUp(false)
 		f.menuExit = true
+	default:
+		if page, focus, ok := f.menuPageForAction(action); ok {
+			f.rebuildGameMenu(page, focus)
+		}
 	}
 }
 
@@ -629,11 +515,10 @@ func (f *flow) leaveSession() bool {
 }
 
 func (f *flow) closeGameMenu() {
+	f.dropMenuPage()
 	f.setMenuUp(false)
 	f.setScreen(f.menuBack)
 	f.menuPage = gameMenuRoot
-	f.gameOptions.draft = nil
-	f.diplomacy = diplomacyWindow{}
 	f.menuList = nil
 	f.menuContext = GameMenuContext{}
 	f.clearMessage()
@@ -680,8 +565,7 @@ func (f *flow) leaveMenuWindow(selection int) {
 }
 
 func (f *flow) menuPanelSurface() gameMenuSurface {
-	if f.menuPage == gameMenuEndQuestConfirmation || f.menuPage == gameMenuAbortGameConfirmation ||
-		f.menuPage == gameMenuModActionConfirmation {
+	if f.menuPageRow().panel == menuPanelTown {
 		return gameMenuTown
 	}
 	return f.menuSurface

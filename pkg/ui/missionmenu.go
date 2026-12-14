@@ -274,7 +274,7 @@ func (f *flow) menuPlacement() menuWindowPlacement {
 	if f.menuBack != ScreenMap || !f.menuWindowShown() {
 		pl.menuWindowHost = wideFrameHost
 	}
-	if f.pages.menu.TownRootPanel != (image.Rectangle{}) && f.menuPage == gameMenuRoot {
+	if f.pages.menu.TownRootPanel != (image.Rectangle{}) && f.menuPageRow().root {
 		pl.town = f.pages.menu.TownRootPanel
 	}
 	return pl
@@ -329,10 +329,8 @@ func (f *flow) shownWindow() menuWindow {
 		return windowMod
 	case f.settingsShown():
 		return windowSettings
-	case f.menuPage == gameMenuQuestObjectivesPage:
-		return windowQuest
 	}
-	return windowGameMenu
+	return f.menuPageRow().window
 }
 
 func (f *flow) settingsShown() bool {

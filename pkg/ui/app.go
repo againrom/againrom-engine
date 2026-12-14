@@ -3253,9 +3253,8 @@ func (a *App) stepGameMenu(in appInput) bool {
 	if p, ok := a.flow.settingsPage(); ok {
 		return a.stepSettingsPage(p, in)
 	}
-	if a.flow.menuPage == gameMenuQuestObjectivesPage {
-		a.stepQuestObjectives(in)
-		return false
+	if step := a.flow.menuPageRow().step; step != nil {
+		return step(a, in)
 	}
 	list := a.flow.menuList
 	if list == nil {

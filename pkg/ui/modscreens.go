@@ -589,6 +589,7 @@ func (f *flow) runModAction(i int) {
 		return
 	}
 	f.modUI.pending = 0
+	f.dropMenuPage()
 	f.setMenuUp(false)
 	f.setScreen(ScreenMap)
 	f.menuPage = gameMenuRoot

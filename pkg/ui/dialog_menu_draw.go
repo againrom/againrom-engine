@@ -23,11 +23,11 @@ func (a *App) GameMenuPanel() (pic *image.RGBA) {
 	if a.flow.screen != ScreenGameMenu {
 		return a.flow.menuPlacement().underlay.layer(a)
 	}
-	if a.flow.menuPage == gameMenuQuestObjectivesPage {
-		return a.questPicture()
-	}
 	if p, ok := a.flow.settingsPage(); ok {
 		return a.settingsPicture(p)
+	}
+	if pic := a.flow.menuPageRow().picture; pic != nil {
+		return pic(a)
 	}
 	dst := composeGameMenuPanel(a.flow.menuFont, a.flow.menuPanelSurface(), a.flow.menuRows(), a.flow.menuList, a.flow.menuArt, a.menuPointer(), a.flow.menuGeometryProfile())
 	if message := a.gameMenuAcknowledgement(); message != "" {
