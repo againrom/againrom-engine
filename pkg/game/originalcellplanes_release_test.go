@@ -150,7 +150,7 @@ func originalCellPlaneReference1115(t *testing.T, f *FrontEnd, source *sav.File)
 	pairs := [13][2]int{0: {2, 1}, 1: {5, 1}, 2: {4, 1}, 3: {7, 1}, 4: {6, 1}, 5: {5, 6}, 6: {3, 7}, 7: {8, 6}, 12: {10, 1}}
 	levels := [4]string{"23243422224444", "35331324224244", "23243424224244", "55555522224444"}
 	for cell := range want.Cost {
-		want.Cost[cell], want.CostKnown[cell] = 1, 1
+		want.Cost[cell] = 1
 	}
 	for y := 0; y < m.Height; y++ {
 		for x := 0; x < m.Width; x++ {
@@ -226,17 +226,11 @@ func originalCellPlanesCheck1115(t *testing.T, door string, w *sim.World, want *
 	}{
 		{"Cost", &got.Cost, &want.Cost}, {"Static", &got.Static, &want.Static},
 		{"Dynamic", &got.Dynamic, &want.Dynamic}, {"Height", &got.Height, &want.Height},
-		{"CostKnown", &got.CostKnown, &want.CostKnown},
 	} {
 		for cell, expected := range plane.want {
 			if plane.got[cell] != expected {
 				t.Fatalf("%s %s[%04x]=%02x want%02x", door, plane.name, cell, plane.got[cell], expected)
 			}
-		}
-	}
-	for cell, known := range got.CostKnown {
-		if known != 1 {
-			t.Fatalf("%s dropped cost authority at%04x", door, cell)
 		}
 	}
 	return got

@@ -79,20 +79,6 @@ func TestArea1164SeventhCastPaysOnceAtAdmissionAndRelease(t *testing.T) {
 	}
 }
 
-func TestArea1164MissingOwnerRefusesBeforePaintingOrSpending(t *testing.T) {
-	for _, spell := range []uint16{2, 3} {
-		w := retainedWallCells1162(t, true)
-		w.savedMotion = nil // explicit missing owner, not a legitimate loaded state
-		caster := effectMage(1, 15, 16, 1<<3)
-		w.entities = []Entity{caster}
-		fire := SpellRule{ID: spell, Area: true, Distribution: 4, Radius: 2, AreaDuration: 1}
-		before := w.Hash()
-		if w.areaLandingRefusal(fire, 0, 16, 16) == "" || w.landArea(fire, 0, 1, true, 15, 16, 16, 16, nil) || w.Hash() != before {
-			t.Fatal("missing current owner allowed a partial cast")
-		}
-	}
-}
-
 func TestTheAdmissionPredicateAndTheLandingAgreeOnEveryAreaRow(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

@@ -259,7 +259,7 @@ func transportCloudWorld(t *testing.T) *World {
 	for y := int32(0); y < w.bounds.Height; y++ {
 		for x := int32(0); x < w.bounds.Width; x++ {
 			key := cellKey(x, y)
-			p.Cost[key], p.CostKnown[key] = 8, 1
+			p.Cost[key] = 8
 		}
 	}
 	if err := w.ImportOriginalCellPlanes(p); err != nil {

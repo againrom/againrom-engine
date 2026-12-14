@@ -56,7 +56,7 @@ func (w *World) writeSavedCost(key uint16, v uint8) {
 		return
 	}
 	p := w.savedCellPlanes
-	p.Cost[key], p.CostKnown[key] = v, 1
+	p.Cost[key] = v
 }
 
 // settleCostWindow writes the held bytes, the area-effect tick's recompute
@@ -73,6 +73,6 @@ func (w *World) settleCostWindow() {
 	}
 	slices.Sort(keys)
 	for _, key := range keys {
-		w.savedCellPlanes.Cost[key], w.savedCellPlanes.CostKnown[key] = win.due[key], 1
+		w.savedCellPlanes.Cost[key] = win.due[key]
 	}
 }

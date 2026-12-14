@@ -116,7 +116,7 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 // original planes the bytes are the ones this producer writes for the cell's
 // block row (projectCurrentTerrain) and its terrain cost.
 func currentAreaCellRecord(doc *sav.DocumentData, world *sim.World, key uint16) sav.DocumentCellData {
-	if planes, ok := world.SavedCellPlanes(); ok && planes.CostKnown[key] != 0 {
+	if planes, ok := world.SavedCellPlanes(); ok {
 		return sav.DocumentCellData{Cell: key, Cost: planes.Cost[key], Static: planes.Static[key] &^ 0x20}
 	}
 	p := world.CurrentPolicy()

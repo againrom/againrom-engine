@@ -35,7 +35,7 @@ func sackCellWorld1115(t *testing.T, payload *[52]byte) *World {
 	}
 	p := new(SavedCellPlanes)
 	p.Costs[0], p.Costs[5] = 255, 6
-	p.Cost[sackCell1115], p.CostKnown[sackCell1115] = 37, 1
+	p.Cost[sackCell1115] = 37
 	p.Static[sackCell1115], p.Dynamic[sackCell1115], p.Height[sackCell1115] = 0x12, 0x90, 17
 	if err := w.ImportOriginalCellPlanes(p); err != nil {
 		t.Fatal(err)
@@ -56,7 +56,6 @@ func copySackCellSavedWorld(t *testing.T, w *World) *World {
 // cell creation/deletion, recompute or projection functions under test.
 func literalSackPlanes1115(w *World, cost, stat, dyn, grid byte) {
 	w.savedCellPlanes.Cost[sackCell1115] = cost
-	w.savedCellPlanes.CostKnown[sackCell1115] = 1
 	w.savedCellPlanes.Static[sackCell1115] = stat
 	w.savedCellPlanes.Dynamic[sackCell1115] = dyn
 	w.grid[20*32+10] = grid
@@ -94,9 +93,8 @@ func TestSavedSackCell1115RegistrationExistingIsOnlySlotWrite(t *testing.T) {
 			binary.LittleEndian.PutUint32(p[12:], 0xdeadbeef)
 		}
 		w := sackCellWorld1115(t, &p)
-		// Existing reuse needs neither a known current Cost nor a resolvable
-		// Building because it performs no recomputation.
-		w.savedCellPlanes.CostKnown[sackCell1115] = 0
+		// Existing reuse needs no resolvable Building because it performs no
+		// recomputation.
 		before := mustMarshal(t, w)
 		want := copySackCellSavedWorld(t, w)
 		copy(want.cellRecords[0].Payload[16:20], []byte{0x12, 0x34, 0x56, 0x78})
@@ -192,8 +190,8 @@ func TestSavedSackCell1115DeletionKeepsNeighborCellsTailsAndBlocks(t *testing.T)
 	w.writeCellTail(0x1409, [6]byte{0, 19, 5, 7, 9, 11})
 	w.writeCellTail(0x140a, [6]byte{0, 31, 7, 8, 6, 5})
 	w.writeCellTail(0x140b, [6]byte{0, 23, 15, 17, 19, 21})
-	w.savedCellPlanes.Cost[0x1409], w.savedCellPlanes.CostKnown[0x1409] = 97, 1
-	w.savedCellPlanes.Cost[0x140b], w.savedCellPlanes.CostKnown[0x140b] = 89, 1
+	w.savedCellPlanes.Cost[0x1409] = 97
+	w.savedCellPlanes.Cost[0x140b] = 89
 	w.savedCellPlanes.Static[0x1409], w.savedCellPlanes.Dynamic[0x1409] = 3, 0x41
 	w.savedCellPlanes.Static[0x140b], w.savedCellPlanes.Dynamic[0x140b] = 1, 0x42
 	w.syncNativeSavedPlaneGrid()
@@ -313,7 +311,6 @@ func TestSavedSackCell1115UnsupportedPreflightIsAtomic(t *testing.T) {
 		{"register-no-planes", "plane authority", false, false, func(w *World) { w.savedCellPlanes = nil }, sackKey1115},
 		{"remove-no-planes", "plane authority", true, true, func(w *World) { w.savedCellPlanes = nil }, sackKey1115},
 		{"zero-opaque-key", "nonzero opaque Sack key", false, false, func(*World) {}, 0},
-		{"unknown-new-cost", "known current cost", false, false, func(w *World) { w.savedCellPlanes.CostKnown[sackCell1115] = 0 }, sackKey1115},
 		{"unresolved-building", "unresolved Building", true, true, func(w *World) { w.cellRecords[0].Payload[12] = 0x19 }, sackKey1115},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

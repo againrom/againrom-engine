@@ -154,9 +154,9 @@ func assertOriginalTerrainPlanes1115(t *testing.T, got *sim.SavedCellPlanes, wid
 			if originalTerrainBorder1115(width, height, x, y) {
 				static = 0x1f
 			}
-			if got.Cost[cell] != cost || got.Height[cell] != heightByte || got.Static[cell] != static || got.Dynamic[cell] != static || got.CostKnown[cell] != 1 {
-				t.Fatalf("%dx%d cell (%d,%d)/%04x: cost/height/static/dynamic/known = %d/%d/%02x/%02x/%d, want %d/%d/%02x/%02x/1",
-					width, height, x, y, cell, got.Cost[cell], got.Height[cell], got.Static[cell], got.Dynamic[cell], got.CostKnown[cell], cost, heightByte, static, static)
+			if got.Cost[cell] != cost || got.Height[cell] != heightByte || got.Static[cell] != static || got.Dynamic[cell] != static {
+				t.Fatalf("%dx%d cell (%d,%d)/%04x: cost/height/static/dynamic = %d/%d/%02x/%02x, want %d/%d/%02x/%02x",
+					width, height, x, y, cell, got.Cost[cell], got.Height[cell], got.Static[cell], got.Dynamic[cell], cost, heightByte, static, static)
 			}
 		}
 	}

@@ -29,7 +29,7 @@ func OriginalTerrainPlanesWith(m *alm.Map, costs [11]byte, groups *mod.TerrainDa
 	}
 	p := &sim.SavedCellPlanes{Costs: costs}
 	for i := range p.Cost {
-		p.Cost[i], p.CostKnown[i] = 1, 1
+		p.Cost[i] = 1
 	}
 	for y := 0; y < m.Height; y++ {
 		for x := 0; x < m.Width; x++ {

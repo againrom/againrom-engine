@@ -103,8 +103,6 @@ func (w *World) areaPaintIssue(rule SpellRule, x, y int32) string {
 				if issue := w.savedCellRecomputeIssue(*c); issue != "" {
 					return issue
 				}
-			} else if w.savedCellPlanes != nil && w.savedCellPlanes.CostKnown[key] == 0 {
-				return "new area cell construction lacks known current cost"
 			}
 			if w.savedCellPlanes == nil {
 				for _, spell := range areaLayerSpells {

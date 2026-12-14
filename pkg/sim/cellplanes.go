@@ -24,7 +24,7 @@ type CellPlaneStart struct {
 // native grid (passable bits 0..1, the scenery bit 3 as bit 2), with bit 2 set
 // as well where the map's raw domain value is 2 or the Overlay plane marks the
 // cell; Dynamic's low three bits follow Static; Cost and Height are the native
-// planes' bytes and CostKnown is 1. Every other byte is the base's: the border
+// planes' bytes. Every other byte is the base's: the border
 // stamp, the Overlay's Static 5 outside the low bits and the cost table.
 func (w *World) CellPlanes(s CellPlaneStart) *SavedCellPlanes {
 	planes := &SavedCellPlanes{}
@@ -43,7 +43,7 @@ func (w *World) CellPlanes(s CellPlaneStart) *SavedCellPlanes {
 		stat := cellTerrain(grid, at < len(s.Overlay) && s.Overlay[at] != 0)
 		planes.Static[key] = planes.Static[key]&^7 | stat
 		planes.Dynamic[key] = planes.Dynamic[key]&^7 | planes.Static[key]&7
-		planes.Cost[key], planes.Height[key], planes.CostKnown[key] = w.cost[at], w.height[at], 1
+		planes.Cost[key], planes.Height[key] = w.cost[at], w.height[at]
 	}
 	return planes
 }

@@ -138,7 +138,7 @@ func generatedMissionSample(t *testing.T, f *FrontEnd) map[string]json.RawMessag
 	planes, planesPresent := w.SavedCellPlanes()
 	put("planes/present", planesPresent)
 	if planesPresent {
-		for name, plane := range map[string][65536]byte{"Cost": planes.Cost, "Static": planes.Static, "Dynamic": planes.Dynamic, "Height": planes.Height, "CostKnown": planes.CostKnown} {
+		for name, plane := range map[string][65536]byte{"Cost": planes.Cost, "Static": planes.Static, "Dynamic": planes.Dynamic, "Height": planes.Height} {
 			var cells []byte
 			for y := 0; y < int(f.live.mission.state.Map.Height); y++ {
 				for x := 0; x < int(f.live.mission.state.Map.Width); x++ {

@@ -410,12 +410,6 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 		a.Roster = append(a.Roster, captureCurrentParty(id, p))
 	}
 	slices.SortFunc(a.Roster, func(x, y currentPartyMember) int { return int(x.Entity) - int(y.Entity) })
-	if planes, ok := w.SavedCellPlanes(); ok {
-		_, cells, _, _ := w.SavedActorMotions()
-		for _, cell := range cells {
-			a.CellCosts = append(a.CellCosts, sim.CurrentCellCost{Cell: cell.Cell, Cost: planes.Cost[cell.Cell]})
-		}
-	}
 	if _, cells, present := w.SavedStructures(); present {
 		current := make(map[uint16]bool, len(cells))
 		for _, cell := range cells {

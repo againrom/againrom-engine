@@ -23,7 +23,7 @@ func goldPickupSavedWorld(t *testing.T, gold uint32) *World {
 		t.Fatal(err)
 	}
 	planes := new(SavedCellPlanes)
-	planes.Cost[sackCell1115], planes.CostKnown[sackCell1115] = 37, 1
+	planes.Cost[sackCell1115] = 37
 	planes.Static[sackCell1115], planes.Dynamic[sackCell1115] = 0x32, 0x90
 	planes.Costs[0], planes.Costs[5] = 255, 6
 	if err := w.ImportOriginalCellPlanes(planes); err != nil {

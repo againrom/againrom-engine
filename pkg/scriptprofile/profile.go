@@ -120,6 +120,9 @@ type Profile struct {
 	AliveHeldBody bool
 	// UntypedAsInt: a parameter whose type is unset reads as an integer.
 	UntypedAsInt bool
+	// UnmarkingCheck is the check operation whose Group and unit references
+	// the trigger binder's second record pass leaves unmarked; 0 for none.
+	UnmarkingCheck int32
 }
 
 // EmptyRule is what an empty map script compiles to.
@@ -206,7 +209,8 @@ const (
 	LateReferences
 )
 
-// First is the first game's profile. Second is the second game's: its
+// First is the first game's profile: its binder marks no Group through a
+// group-count check, opcode 1 (AI-452). Second is the second game's: its
 // session holds 1000 registers and 70 Players, and its other limits are the
 // first game's.
 // Extended is the extended machine's: a pair is one condition of a group,
@@ -215,7 +219,7 @@ const (
 var (
 	First = Profile{Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
 		Registers: FirstRegisters, TickRegister: FirstTickRegister, Players: FirstPlayers, Latches: Latches,
-		Triggers: Triggers, MaxID: MaxID, Empty: EmptyNil}
+		Triggers: Triggers, MaxID: MaxID, Empty: EmptyNil, UnmarkingCheck: 1}
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
 		Registers: SecondRegisters, TickRegister: SecondTickRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
 		Triggers: Triggers, MaxID: MaxID,

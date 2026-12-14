@@ -2761,7 +2761,7 @@ func newWorld(seed uint64, b Bounds, mode Mode, t Terrain, ents []Entity, s *Scr
 // two would be two places for "the plane holds no such cell" to be answered
 // differently.
 func (w *World) costAt(c cell) uint8 {
-	if key, ok := savedPlaneKey(c.x, c.y); ok && w.savedCellPlanes != nil && w.savedCellPlanes.CostKnown[key] != 0 {
+	if key, ok := savedPlaneKey(c.x, c.y); ok && w.savedCellPlanes != nil {
 		return w.savedCellPlanes.Cost[key]
 	}
 	if i, ok := w.cellIndex(c.x, c.y); ok {

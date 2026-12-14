@@ -37,7 +37,7 @@ func TestCurrentCloudRecordsOwnFirstBlockProjection(t *testing.T) {
 					planes := &sim.SavedCellPlanes{}
 					planes.Costs[0] = 255
 					for _, key := range areas[0].Cells {
-						planes.Cost[key], planes.CostKnown[key] = 17, 1
+						planes.Cost[key] = 17
 						planes.Static[key], planes.Dynamic[key] = 0x12, 0x96
 					}
 					planes.Static[0x1818], planes.Dynamic[0x1818] = 0x40, 0x90

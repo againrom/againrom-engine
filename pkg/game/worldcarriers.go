@@ -627,14 +627,16 @@ func importCurrentTerminalActors(c carrierDecode) error {
 	return restoreDepartedContents(c.ms, c.actions, c.terminal)
 }
 
-// restoreCurrentPlaneResidue seats the actions leaf's cell costs with the cell
-// plane residue that matches the loaded document.
+// restoreCurrentPlaneResidue seats the cell plane residue that matches the
+// loaded document. A LOAD takes every cost and height from the install
+// (SAV-LOAD-057, TERR-PASS-053), so the cell costs an older leaf carries are
+// read and not applied.
 func restoreCurrentPlaneResidue(c carrierDecode) error {
 	residue, err := matchingCurrentPlaneResidue(c.ms.savedDocument.Document, c.actions.CellPlaneResidue)
 	if err != nil {
 		return err
 	}
-	return c.ms.World.RestoreCurrentCellCosts(c.actions.CellCosts, residue...)
+	return c.ms.World.RestoreCurrentCellCosts(nil, residue...)
 }
 
 // settleLoadedApplication restores, on the opened driver, the application

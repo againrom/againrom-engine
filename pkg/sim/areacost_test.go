@@ -356,7 +356,7 @@ func TestRewriteImportedLayerCostsRewritesTheLayeredCell(t *testing.T) {
 	t.Parallel()
 	w := acPlaneWorld(t)
 	w.motionCell(0x1010).Payload[0] = 8
-	w.savedCellPlanes.Cost[0x1313], w.savedCellPlanes.CostKnown[0x1313] = 11, 1
+	w.savedCellPlanes.Cost[0x1313] = 11
 	w.savedCellPlanes.Cost[0x1010] = 8
 	w.RewriteImportedLayerCosts()
 	if got := w.savedCellPlanes.Cost[0x1010]; got != 32 {
@@ -376,7 +376,7 @@ func TestSavedPlaneFormKeepsADecayedLayeredCellAcrossLoad(t *testing.T) {
 	w := acPlaneWorld(t)
 	w.motionCell(0x1010).Payload[0] = 8
 	layered := cell{x: 0x10, y: 0x10}
-	w.savedCellPlanes.Cost[0x1010], w.savedCellPlanes.CostKnown[0x1010] = 32, 1
+	w.savedCellPlanes.Cost[0x1010] = 32
 	if got := w.readCost(layered, true); got != 8 {
 		t.Fatalf("the first read answers %d, want the baseline 8", got)
 	}

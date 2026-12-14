@@ -201,7 +201,7 @@ func TestAreas1164RestoredBeforeFreshAndUnifiedCurrentCells(t *testing.T) {
 	for y := 18; y <= 22; y++ {
 		for x := 18; x <= 22; x++ {
 			key := y*256 + x
-			w.savedCellPlanes.Cost[key], w.savedCellPlanes.CostKnown[key] = 8, 1
+			w.savedCellPlanes.Cost[key] = 8
 		}
 	}
 	if err := w.ImportOriginalWorldEffectDrivers(&SavedWorldEffects{Areas: []SavedAreaDriver{{ID: 1, Root: 0, Identity: 17, Key: 0x1414, Layer: 2, Mode: AreaModeCloud, Spell: 8, Cells: []uint16{0x1414}}}}); err != nil {

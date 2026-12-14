@@ -12,8 +12,8 @@ func footprintWorld(t *testing.T, ents ...Entity) *World {
 	w := trapWorld(t, ents...)
 	p := w.CellPlanes(CellPlaneStart{})
 	p.Costs[0] = 255
-	for k := range p.CostKnown {
-		p.CostKnown[k], p.Cost[k] = 1, 8
+	for k := range p.Cost {
+		p.Cost[k] = 8
 	}
 	var rows []SavedCellRecord
 	var cells []SavedActorCell

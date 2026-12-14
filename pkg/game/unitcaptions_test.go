@@ -151,7 +151,7 @@ func TestCampaignHireNamesUseTheTypeWithoutChangingState(t *testing.T) {
 		t.Fatal("caption projection changed party, actor names, World or SAV bytes")
 	}
 	t.Logf("World=%x SAV=%x bytes=%d", hash, sha256.Sum256(before), len(before))
-	if hash != 0xa10e13c69766b34e || fmt.Sprintf("%x", sha256.Sum256(before)) != "fe7d93fa1cb153600df7be0bbb597e24b29624d685d524bf6ba4434d8217f29b" {
+	if hash != 0x7338d6e212bca123 || fmt.Sprintf("%x", sha256.Sum256(before)) != "fe7d93fa1cb153600df7be0bbb597e24b29624d685d524bf6ba4434d8217f29b" {
 		t.Fatal("World or SAV differs from the unchanged production fixture")
 	}
 	id := mw.mission.ids[0]

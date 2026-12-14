@@ -133,19 +133,12 @@ func (f *FrontEnd) finalizeCurrentPlaneResidue(doc *sav.DocumentData, s Snapshot
 		return err
 	}
 	ordinary := currentPlaneOrdinaryFields(doc)
-	_, cells, _, _ := w.SavedActorMotions()
-	hasCell := map[uint16]bool{}
-	for _, cell := range cells {
-		hasCell[cell.Cell] = true
-	}
+	// The cost plane is not saved: a LOAD prices every cell from the install
+	// (TERR-PASS-053, SAV-LOAD-057), so a row names Static and Dynamic only.
 	a.CellPlaneResidue = nil
 	for key := range 65536 {
 		cell := uint16(key)
 		row := currentCellPlaneResidue{Cell: cell}
-		if !hasCell[cell] && len(ordinary.cells[cell]) == 0 && planes.Cost[cell] != base.Cost[cell] {
-			row.Fields |= currentPlaneCost
-			row.Cost = planes.Cost[cell]
-		}
 		if len(ordinary.blocks[cell]) == 0 {
 			if planes.Static[cell] != base.Static[cell] {
 				row.Fields |= currentPlaneStatic
@@ -187,10 +180,12 @@ func matchingCurrentPlaneResidue(doc *sav.DocumentData, rows currentCellPlaneRes
 		if row.Fields&currentPlaneCost != 0 && len(ordinary.cells[row.Cell]) != 0 || row.Fields&(currentPlaneStatic|currentPlaneDynamic) != 0 && len(ordinary.blocks[row.Cell]) != 0 {
 			return nil, fmt.Errorf("current plane residue conflicts with ordinary cell %04x", row.Cell)
 		}
-		value := sim.CurrentCellPlaneResidue{Cell: row.Cell}
-		if row.Fields&currentPlaneCost != 0 {
-			value.Cost = &row.Cost
+		// An older row's cost is read and not applied: the LOAD's cost is
+		// the install's (SAV-LOAD-057).
+		if row.Fields&(currentPlaneStatic|currentPlaneDynamic) == 0 {
+			continue
 		}
+		value := sim.CurrentCellPlaneResidue{Cell: row.Cell}
 		if row.Fields&currentPlaneStatic != 0 {
 			value.Static = &row.Static
 		}

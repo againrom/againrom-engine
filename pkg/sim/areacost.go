@@ -118,7 +118,7 @@ func (w *World) layeredPlaneCell(key uint16) bool {
 // whatever a step's window holds back.
 func (w *World) layeredPlaneCellNow(key uint16) bool {
 	p := w.savedCellPlanes
-	if p == nil || p.CostKnown[key] == 0 || p.Static[key]&0x20 == 0 {
+	if p == nil || p.Static[key]&0x20 == 0 {
 		return false
 	}
 	c := w.motionCell(key)
@@ -282,7 +282,7 @@ func (w *World) RewriteImportedLayerCosts() {
 	}
 	for _, c := range w.cellRecords {
 		if w.layeredPlaneCellNow(c.Cell) {
-			p.Cost[c.Cell], p.CostKnown[c.Cell] = w.savedCellCost(c), 1
+			p.Cost[c.Cell] = w.savedCellCost(c)
 		}
 	}
 }

@@ -129,7 +129,7 @@ func refusedEntryFixture(t *testing.T) *World {
 	p := new(SavedCellPlanes)
 	p.Costs[0], p.Costs[5] = 255, 6
 	for _, k := range []uint16{0x100f, 0x1010, 0x110f, 0x1110, 0x1011, 0x1111} {
-		p.Cost[k], p.CostKnown[k], p.Static[k] = 33, 1, 0x20
+		p.Cost[k], p.Static[k] = 33, 0x20
 	}
 	if err := w.ImportOriginalCellPlanes(p); err != nil {
 		t.Fatal(err)

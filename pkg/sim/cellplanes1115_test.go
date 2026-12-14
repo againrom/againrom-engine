@@ -79,7 +79,6 @@ func cellPlanesFixture(t *testing.T, existingDestination bool) (*World, *SavedCe
 	p.Costs[0] = 255
 	p.Costs[5] = 6
 	p.Cost[0x100f], p.Cost[0x1010] = 37, 11
-	p.CostKnown[0x100f], p.CostKnown[0x1010] = 1, 1
 	p.Static[0x100f], p.Dynamic[0x100f] = 0x20, 0x60
 	p.Dynamic[0x1010] = 0x40
 	p.Height[0x100f], p.Height[0x1010] = 17, 19
@@ -233,7 +232,7 @@ func TestSavedCellPlanes1115NativeConsistencyIsAtomic(t *testing.T) {
 		t.Fatal(err)
 	}
 	valid := mustMarshal(t, w)
-	start := len(valid) - entityIDFloorLen - spellDeliverySpanLen - 40 - 327691
+	start := len(valid) - entityIDFloorLen - spellDeliverySpanLen - 40 - (4*65536 + 11)
 	gridAt := 34 + 16*32 + 15
 	blocksAt := start - 4 - 2*4
 	for _, tc := range []struct {
@@ -244,7 +243,7 @@ func TestSavedCellPlanes1115NativeConsistencyIsAtomic(t *testing.T) {
 		{"grid-vs-raw-static", func(b []byte) { b[gridAt] ^= 1 }},
 		{"raw-dynamic-vs-block", func(b []byte) { b[start+2*65536+0x100f] ^= 0x40 }},
 		{"block-vs-raw-plane", func(b []byte) { b[blocksAt+2] ^= 0x40 }},
-		{"class-zero-cost", func(b []byte) { b[start+5*65536] = 0 }},
+		{"class-zero-cost", func(b []byte) { b[start+4*65536] = 0 }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bad := bytes.Clone(valid)
@@ -269,12 +268,8 @@ func TestSavedCellPlanes1115ExplicitTailNodesAndAtomicImport(t *testing.T) {
 	tail := [6]byte{9, 31, 7, 8, 6, 5}
 	w.writeCellTail(0x1111, tail)
 	w.writeCellTail(0x1212, tail)
-	p.CostKnown[0x1111], p.Cost[0x1111], p.Static[0x1111] = 1, 13, 0x10
-	before := mustMarshal(t, w)
-	if err := w.ImportOriginalCellPlanes(p); err == nil || !bytes.Equal(before, mustMarshal(t, w)) {
-		t.Fatal("late unknown tail-only baseline partly adopted")
-	}
-	p.CostKnown[0x1212], p.Cost[0x1212] = 1, 21
+	p.Cost[0x1111], p.Static[0x1111] = 13, 0x10
+	p.Cost[0x1212] = 21
 	if err := w.ImportOriginalCellPlanes(p); err != nil {
 		t.Fatal(err)
 	}
@@ -286,7 +281,7 @@ func TestSavedCellPlanes1115ExplicitTailNodesAndAtomicImport(t *testing.T) {
 		t.Fatal("explicit tail owner missing or baseline captured after record bit")
 	}
 	// A later native tail write creates its node immediately, not on SAVE.
-	w.savedCellPlanes.CostKnown[0x1313], w.savedCellPlanes.Cost[0x1313] = 1, 23
+	w.savedCellPlanes.Cost[0x1313] = 23
 	w.writeCellTail(0x1313, tail)
 	if c := w.motionCell(0x1313); c == nil || c.Payload[0] != 23 || !bytes.Equal(c.Payload[0x2c:0x32], tail[:]) {
 		t.Fatal("later explicit tail owner did not create a node")
@@ -322,11 +317,7 @@ func TestSavedCellPlanes1115FirstNativeTailNodeAndConflictingTailFault(t *testin
 	w.writeCellTail(0x1111, tail)
 	p := new(SavedCellPlanes)
 	p.Costs[0] = 255
-	before := mustMarshal(t, w)
-	if err := w.ImportOriginalCellPlanes(p); err == nil || !bytes.Equal(before, mustMarshal(t, w)) || w.savedMotion != nil || len(w.cellRecords) > 0 {
-		t.Fatal("unknown first-node baseline was partly adopted")
-	}
-	p.CostKnown[0x1111], p.Cost[0x1111] = 1, 17
+	p.Cost[0x1111] = 17
 	if err := w.ImportOriginalCellPlanes(p); err != nil {
 		t.Fatal(err)
 	}
@@ -351,29 +342,23 @@ func TestSavedCellPlanes1115FirstNativeTailNodeAndConflictingTailFault(t *testin
 	}
 }
 
-func TestSavedCellPlanes1115UnknownCostAndUnresolvedBuildingRefuseBeforeMutation(t *testing.T) {
-	for _, building := range []bool{false, true} {
-		w, p := cellPlanesFixture(t, building)
-		if building {
-			binary.LittleEndian.PutUint32(w.motionCell(0x1010).Payload[12:], 0xdeadbeef)
-		} else {
-			p.CostKnown[0x1010] = 0
-		}
-		if err := w.ImportOriginalCellPlanes(p); err != nil {
-			t.Fatal(err)
-		}
-		before, _ := w.SavedCellPlanes()
-		cells := append([]SavedActorCell(nil), w.cellRecords...)
-		Step(w, nil)
-		after, _ := w.SavedCellPlanes()
-		if *before != *after || !reflect.DeepEqual(cells, w.cellRecords) {
-			t.Fatal("unsupported recomputation partially changed planes/nodes")
-		}
-		if w.motionFor(7).Issue == "" || w.ActorMotionActive(7) {
-			t.Fatal("missing authority silently accepted")
-		}
-		_ = mustMarshal(t, w)
+func TestSavedCellPlanes1115UnresolvedBuildingRefusesBeforeMutation(t *testing.T) {
+	w, p := cellPlanesFixture(t, true)
+	binary.LittleEndian.PutUint32(w.motionCell(0x1010).Payload[12:], 0xdeadbeef)
+	if err := w.ImportOriginalCellPlanes(p); err != nil {
+		t.Fatal(err)
 	}
+	before, _ := w.SavedCellPlanes()
+	cells := append([]SavedActorCell(nil), w.cellRecords...)
+	Step(w, nil)
+	after, _ := w.SavedCellPlanes()
+	if *before != *after || !reflect.DeepEqual(cells, w.cellRecords) {
+		t.Fatal("unsupported recomputation partially changed planes/nodes")
+	}
+	if w.motionFor(7).Issue == "" || w.ActorMotionActive(7) {
+		t.Fatal("missing authority silently accepted")
+	}
+	_ = mustMarshal(t, w)
 }
 
 func TestSavedCellPlanes1115FlatBlockScanBoundaries(t *testing.T) {
@@ -395,24 +380,24 @@ func TestSavedCellPlanes1115FlatBlockScanBoundaries(t *testing.T) {
 
 func TestSavedCellPlanes1115FixedWireDetachedAtomic(t *testing.T) {
 	w, p := cellPlanesFixture(t, true)
-	p.Cost[0x2222], p.Static[0x2222], p.Dynamic[0x2222], p.Height[0x2222], p.CostKnown[0x2222] = 1, 2, 3, 4, 1
+	p.Cost[0x2222], p.Static[0x2222], p.Dynamic[0x2222], p.Height[0x2222] = 1, 2, 3, 4
 	p.Costs[10] = 11
 	before := mustMarshal(t, w)
 	badp := *p
-	badp.CostKnown[65535] = 2
+	badp.Costs[0] = 254
 	if err := w.ImportOriginalCellPlanes(&badp); err == nil || !bytes.Equal(before, mustMarshal(t, w)) {
-		t.Fatal("late invalid knowledge partly imported")
+		t.Fatal("late invalid cost table partly imported")
 	}
 	if err := w.ImportOriginalCellPlanes(p); err != nil {
 		t.Fatal(err)
 	}
 	valid := mustMarshal(t, w)
-	const span = 327691
+	const span = 4*65536 + 11
 	start := len(valid) - entityIDFloorLen - spellDeliverySpanLen - 40 - span
 	if valid[0] != formatVersion || binary.LittleEndian.Uint32(valid[len(valid)-entityIDFloorLen-spellDeliverySpanLen-40:]) != span || !bytes.Equal(valid[len(valid)-entityIDFloorLen-spellDeliverySpanLen-36:len(valid)-entityIDFloorLen-spellDeliverySpanLen], make([]byte, 36)) {
 		t.Fatal("wrong independent fixed suffix")
 	}
-	for plane, want := range []byte{1, 2, 3, 4, 1} {
+	for plane, want := range []byte{1, 2, 3, 4} {
 		if valid[start+plane*65536+0x2222] != want {
 			t.Fatal("wire plane order differs")
 		}
@@ -435,7 +420,7 @@ func TestSavedCellPlanes1115FixedWireDetachedAtomic(t *testing.T) {
 			binary.LittleEndian.PutUint32(b[len(b)-entityIDFloorLen-spellDeliverySpanLen-40:], span-1)
 			return b
 		},
-		func(b []byte) []byte { b[start+4*65536+65535] = 2; return b },
+		func(b []byte) []byte { b[start+4*65536] = 254; return b },
 		func(b []byte) []byte { return b[:len(b)-1] },
 	} {
 		bad := mutate(bytes.Clone(valid))

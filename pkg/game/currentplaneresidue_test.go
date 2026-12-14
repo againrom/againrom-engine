@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/sim"
 )
 
 func currentPlaneResidueSource(t *testing.T) *FrontEnd {
@@ -41,12 +42,13 @@ func loadCurrentPlaneDocument(t *testing.T, doc sav.DocumentData) *FrontEnd {
 }
 
 func TestCurrentPlaneResidueYieldsToOrdinaryCellAndBlockEdits(t *testing.T) {
-	for _, edit := range []string{"none", "deleted-cell", "deleted-cell-block", "outside-block", "low-dynamic-block"} {
+	for _, edit := range []string{"none", "older-leaf", "deleted-cell", "deleted-cell-block", "outside-block", "low-dynamic-block"} {
 		t.Run(edit, func(t *testing.T) {
 			f := currentPlaneResidueSource(t)
 			doc, a := currentRootSAVDocument(t, f)
-			if len(a.CellPlaneResidue) != 4 {
-				t.Fatal("fixture must isolate four omitted plane cells", a.CellPlaneResidue)
+			// The cost plane is not saved (TERR-PASS-053): 100f's cost is no row.
+			if len(a.CellPlaneResidue) != 3 {
+				t.Fatal("fixture must isolate three omitted plane cells", a.CellPlaneResidue)
 			}
 			leaf, _, _ := sav.NativeActions(doc.State)
 			switch edit {
@@ -68,17 +70,32 @@ func TestCurrentPlaneResidueYieldsToOrdinaryCellAndBlockEdits(t *testing.T) {
 			if !bytes.Equal(leaf, unchanged) {
 				t.Fatal("ordinary edit changed the residue policy")
 			}
+			if edit == "older-leaf" {
+				// An older engine leaf carried 100f's cost as a residue row and
+				// each Cell record's current cost; it loads, and neither applies.
+				row := currentCellPlaneResidue{Cell: 0x100f, Fields: currentPlaneCost, Cost: 17, Anchor: currentPlaneOrdinaryFields(&doc).anchor(0x100f)}
+				a.CellPlaneResidue = append(a.CellPlaneResidue, row)
+				slices.SortFunc(a.CellPlaneResidue, func(x, y currentCellPlaneResidue) int { return int(x.Cell) - int(y.Cell) })
+				for _, cell := range doc.World.Cells {
+					a.CellCosts = append(a.CellCosts, sim.CurrentCellCost{Cell: cell.Cell, Cost: 99})
+				}
+				older, err := json.Marshal(a)
+				if err != nil || len(a.CellCosts) == 0 {
+					t.Fatal("older leaf", err)
+				}
+				if err := sav.SetNativeActions(&doc.State, older); err != nil {
+					t.Fatal(err)
+				}
+			}
 			cold := loadCurrentPlaneDocument(t, doc)
 			planes, present := cold.live.world.SavedCellPlanes()
 			if !present {
 				t.Fatal("plane carrier lost")
 			}
-			cost := byte(17)
-			if edit == "deleted-cell" || edit == "deleted-cell-block" {
-				cost = 8
-			}
-			if planes.Cost[0x100f] != cost {
-				t.Fatalf("deleted-cell cost=%d want%d", planes.Cost[0x100f], cost)
+			// The LOAD prices 100f from the install (SAV-LOAD-057), whatever
+			// cost the saved World held there.
+			if live, _ := f.live.world.SavedCellPlanes(); live.Cost[0x100f] != 17 || planes.Cost[0x100f] != 8 {
+				t.Fatalf("saved cost %d, loaded cost %d; want 17 and the installed 8", live.Cost[0x100f], planes.Cost[0x100f])
 			}
 			outsideStatic, outsideDynamic := byte(0), byte(16)
 			if edit == "outside-block" {
@@ -94,8 +111,11 @@ func TestCurrentPlaneResidueYieldsToOrdinaryCellAndBlockEdits(t *testing.T) {
 			if planes.Static[0x0909] != lowStatic || planes.Dynamic[0x0909] != lowDynamic {
 				t.Fatal("low-Dyn Block edit lost", planes.Static[0x0909], planes.Dynamic[0x0909])
 			}
-			if edit == "none" && cold.live.world.Hash() != f.live.world.Hash() {
-				t.Fatal("unchanged residue did not preserve the entire current World")
+			if live, _ := f.live.world.SavedCellPlanes(); edit == "none" || edit == "older-leaf" {
+				live.Cost[0x100f] = 8
+				if *live != *planes {
+					t.Fatal("unchanged residue did not preserve the planes past the installed cost")
+				}
 			}
 			if edit == "deleted-cell" {
 				_, cells, _, _ := cold.live.world.SavedActorMotions()

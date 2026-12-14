@@ -262,10 +262,13 @@ func cellStateOriginalDoor1115(t *testing.T, fromMap, bit4 bool) (*FrontEnd, *ui
 // Independent literal plane expectation for the synthetic40x40 zero ALM.
 // The square map has an eight-cell border; the raw planes retain stride256.
 // No current importer, cell constructor or projection helper builds this value.
-func cellStateWantPlanes1115(bit4 bool, tick int) *sim.SavedCellPlanes {
+// loadedAt is the tick a LOAD built the World at, -1 for none. A LOAD
+// prices every cell from the install (SAV-LOAD-057), so a cost the
+// deletion restored before it is the installed 8 after it.
+func cellStateWantPlanes1115(bit4 bool, tick, loadedAt int) *sim.SavedCellPlanes {
 	p := &sim.SavedCellPlanes{Costs: [11]byte{255, 8, 8, 9, 14, 6, 12, 11, 16, 8, 6}}
 	for i := range p.Cost {
-		p.Cost[i], p.CostKnown[i] = 1, 1
+		p.Cost[i] = 1
 	}
 	for y := 0; y < 40; y++ {
 		for x := 0; x < 40; x++ {
@@ -286,7 +289,10 @@ func cellStateWantPlanes1115(bit4 bool, tick int) *sim.SavedCellPlanes {
 		if bit4 {
 			old = 0x10
 		}
-		p.Cost[0x100f], p.Static[0x100f], p.Dynamic[0x100f] = 17, old, old
+		p.Static[0x100f], p.Dynamic[0x100f] = old, old
+		if loadedAt < 1 {
+			p.Cost[0x100f] = 17
+		}
 		if tick < 5 {
 			p.Dynamic[0x100f] |= 0x40
 		}
@@ -295,13 +301,13 @@ func cellStateWantPlanes1115(bit4 bool, tick int) *sim.SavedCellPlanes {
 	return p
 }
 
-func cellStateAssertPlanes1115(t *testing.T, w *sim.World, bit4 bool, tick int) *sim.SavedCellPlanes {
+func cellStateAssertPlanes1115(t *testing.T, w *sim.World, bit4 bool, tick, loadedAt int) *sim.SavedCellPlanes {
 	t.Helper()
 	got, present := w.SavedCellPlanes()
 	if !present || got == nil {
 		t.Fatal("explicit synthetic registry did not establish cell-plane authority")
 	}
-	want := cellStateWantPlanes1115(bit4, tick)
+	want := cellStateWantPlanes1115(bit4, tick, loadedAt)
 	if got.Costs != want.Costs {
 		t.Fatal("cell-lifecycle cost parameters changed", got.Costs, want.Costs)
 	}
@@ -311,7 +317,6 @@ func cellStateAssertPlanes1115(t *testing.T, w *sim.World, bit4 bool, tick int) 
 	}{
 		{"cost", &got.Cost, &want.Cost}, {"static", &got.Static, &want.Static},
 		{"dynamic", &got.Dynamic, &want.Dynamic}, {"height", &got.Height, &want.Height},
-		{"known", &got.CostKnown, &want.CostKnown},
 	} {
 		for cell, value := range plane.want {
 			if plane.got[cell] != value {
@@ -322,9 +327,9 @@ func cellStateAssertPlanes1115(t *testing.T, w *sim.World, bit4 bool, tick int) 
 	return got
 }
 
-func cellStateCheck1115(t *testing.T, f *FrontEnd, bit4 bool, tick int) Snapshot {
+func cellStateCheck1115(t *testing.T, f *FrontEnd, bit4 bool, tick, loadedAt int) Snapshot {
 	t.Helper()
-	planes := cellStateAssertPlanes1115(t, f.live.world, bit4, tick)
+	planes := cellStateAssertPlanes1115(t, f.live.world, bit4, tick, loadedAt)
 	e, motion := crossingMotion1115(t, f)
 	wantCell, wantFine := uint16(0x100f), byte(224)
 	if tick > 0 {
@@ -378,7 +383,7 @@ func cellStateCheck1115(t *testing.T, f *FrontEnd, bit4 bool, tick int) Snapshot
 	planeEnd := clockEnd - 4 - int(binary.LittleEndian.Uint32(nativeForm[clockEnd-4:]))
 	planeEnd -= 4 + int(binary.LittleEndian.Uint32(nativeForm[planeEnd-4:]))
 	planeEnd -= 4 + int(binary.LittleEndian.Uint32(nativeForm[planeEnd-4:]))
-	if beforeAutoHealing1191(t, nativeForm)[0] != 95 || binary.LittleEndian.Uint32(legacy[len(legacy)-4:]) != 0 || planeEnd < 4 || binary.LittleEndian.Uint32(nativeForm[planeEnd-4:]) != 327691 ||
+	if beforeAutoHealing1191(t, nativeForm)[0] != 95 || binary.LittleEndian.Uint32(legacy[len(legacy)-4:]) != 0 || planeEnd < 4 || binary.LittleEndian.Uint32(nativeForm[planeEnd-4:]) != 4*65536+11 ||
 		snapshot.SavedDocument == nil || snapshot.SavedDocument.Document == nil || snapshot.SavedDocument.Document.World == nil {
 		t.Fatal("cell lifecycle lacks complete native plane state before form84 objects and story 1139's own carried-resume span")
 	}
@@ -424,7 +429,7 @@ func cellStateCheck1115(t *testing.T, f *FrontEnd, bit4 bool, tick int) Snapshot
 	}
 	// This independent literal scan must replace the source delta list. In
 	// particular stale/duplicate/out-of-window/Dyn<=15 source rows cannot append.
-	wantPlanes := cellStateWantPlanes1115(bit4, tick)
+	wantPlanes := cellStateWantPlanes1115(bit4, tick, loadedAt)
 	var wantBlocks []sav.BlockRecord
 	for cell := 0x0807; cell <= 0xeded; cell++ {
 		if wantPlanes.Dynamic[cell] > 15 {
@@ -444,11 +449,11 @@ func TestSavedCellState1115OriginalDoorsConstructorDeletionNativeContinuation(t 
 				t.Run(fmt.Sprintf("fromMap=%t/bit4=%t/saveAt=%d", fromMap, bit4, saveAt), func(t *testing.T) {
 					f, app, store := cellStateOriginalDoor1115(t, fromMap, bit4)
 					for tick := 0; tick < saveAt; tick++ {
-						cellStateCheck1115(t, f, bit4, tick)
+						cellStateCheck1115(t, f, bit4, tick, -1)
 						f.live.tick()
 					}
 					f.live.world.PruneGroupsForSave() // SAVE prunes first; the rest of it changes nothing
-					before := cellStateCheck1115(t, f, bit4, saveAt)
+					before := cellStateCheck1115(t, f, bit4, saveAt, -1)
 					hash := f.live.world.Hash()
 					name := crossingMenuSave(t, app, store)
 					if f.live.world.Hash() != hash {
@@ -467,8 +472,10 @@ func TestSavedCellState1115OriginalDoorsConstructorDeletionNativeContinuation(t 
 					save, list, load := fresh.SaveSeams(store, OriginalStore{}, nil)
 					freshApp.SetSaveSeams(save, list, load)
 					groundAppLoad(t, freshApp, list, name)
-					after := cellStateCheck1115(t, fresh, bit4, saveAt)
-					if !bytes.Equal(before.World, after.World) || !reflect.DeepEqual(before.SavedDocument.Document.World.Cells, after.SavedDocument.Document.World.Cells) || !reflect.DeepEqual(before.SavedDocument.Document.World.Blocks, after.SavedDocument.Document.World.Blocks) {
+					after := cellStateCheck1115(t, fresh, bit4, saveAt, saveAt)
+					// Past the deletion the LOAD's cost at 100f is the install's,
+					// so the World equals the continuous one only before it.
+					if saveAt == 0 && !bytes.Equal(before.World, after.World) || !reflect.DeepEqual(before.SavedDocument.Document.World.Cells, after.SavedDocument.Document.World.Cells) || !reflect.DeepEqual(before.SavedDocument.Document.World.Blocks, after.SavedDocument.Document.World.Blocks) {
 						t.Fatal("fresh native LOAD reconstructed or lost cell lifecycle state")
 					}
 					secondStore := SaveStore{Dir: t.TempDir()}
@@ -480,23 +487,24 @@ func TestSavedCellState1115OriginalDoorsConstructorDeletionNativeContinuation(t 
 					save, list, load = second.SaveSeams(secondStore, OriginalStore{}, nil)
 					secondApp.SetSaveSeams(save, list, load)
 					groundAppLoad(t, secondApp, list, secondName)
-					secondSnapshot := cellStateCheck1115(t, second, bit4, saveAt)
-					if !bytes.Equal(before.World, secondSnapshot.World) || !reflect.DeepEqual(before.SavedDocument.Document.World.Cells, secondSnapshot.SavedDocument.Document.World.Cells) || !reflect.DeepEqual(before.SavedDocument.Document.World.Blocks, secondSnapshot.SavedDocument.Document.World.Blocks) {
+					secondSnapshot := cellStateCheck1115(t, second, bit4, saveAt, saveAt)
+					if !bytes.Equal(after.World, secondSnapshot.World) || !reflect.DeepEqual(before.SavedDocument.Document.World.Cells, secondSnapshot.SavedDocument.Document.World.Cells) || !reflect.DeepEqual(before.SavedDocument.Document.World.Blocks, secondSnapshot.SavedDocument.Document.World.Blocks) {
 						t.Fatal("second SAV/cold LOAD lost exact cell planes or payloads")
 					}
-					fresh = second
 					for tick := saveAt + 1; tick <= 20; tick++ {
 						f.live.tick()
 						fresh.live.tick()
+						second.live.tick()
 						if tick <= 5 {
-							cellStateCheck1115(t, f, bit4, tick)
-							cellStateCheck1115(t, fresh, bit4, tick)
+							cellStateCheck1115(t, f, bit4, tick, -1)
+							cellStateCheck1115(t, fresh, bit4, tick, saveAt)
+							cellStateCheck1115(t, second, bit4, tick, saveAt)
 						}
-						if f.live.world.Hash() != fresh.live.world.Hash() {
+						if fresh.live.world.Hash() != second.live.world.Hash() || saveAt == 0 && f.live.world.Hash() != fresh.live.world.Hash() {
 							t.Fatal("native cell-lifecycle continuation diverged", tick)
 						}
 					}
-					cellStateAssertPlanes1115(t, fresh.live.world, bit4, 20)
+					cellStateAssertPlanes1115(t, second.live.world, bit4, 20, saveAt)
 				})
 			}
 		}

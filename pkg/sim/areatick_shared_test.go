@@ -27,8 +27,8 @@ func savedTwin(t *testing.T, w *World) *World {
 	twin.savedWorldEffects = &SavedWorldEffects{Areas: []SavedAreaDriver{{ID: 1, Root: 0, Identity: 17, Key: r.Key, Layer: uint8(layer), Mode: r.Mode, Spell: r.Spell}}}
 	twin.refreshSavedSpellGraph()
 	planes := &SavedCellPlanes{}
-	for k := range planes.CostKnown {
-		planes.Cost[k], planes.CostKnown[k] = 8, 1
+	for k := range planes.Cost {
+		planes.Cost[k] = 8
 	}
 	twin.savedCellPlanes = planes
 	twin.paintSavedArea(0)

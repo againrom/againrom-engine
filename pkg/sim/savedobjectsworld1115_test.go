@@ -282,7 +282,7 @@ func sourceCopyWorld(t *testing.T) *World {
 		[]SavedStructureCell{{Cell: 0x140a, BaselineCost: 11, BaselineStatic: 2}, {Cell: 0x140b, BaselineCost: 19, BaselineStatic: 1, ID: 9, HasStructure: true}}, bytes.Clone(w.grid)); err != nil {
 		t.Fatal(err)
 	}
-	w.savedCellPlanes.Cost[0x140b], w.savedCellPlanes.CostKnown[0x140b] = 19, 1
+	w.savedCellPlanes.Cost[0x140b] = 19
 	w.savedCellPlanes.Static[0x140b], w.savedCellPlanes.Dynamic[0x140b] = 0x21, 0x21
 	w.syncNativeSavedPlaneGrid()
 	w.refreshSavedPlaneBlocks()
@@ -308,7 +308,6 @@ func TestSavedObjectsWorld1115SourceMutationCopyOwnsTouchedStorage(t *testing.T)
 		{"cell-payload", func(w *World) { w.cellRecords[0].Payload[16]++ }},
 		{"current-block", func(w *World) { w.savedMotion.Blocks[0].Dyn++ }},
 		{"saved-plane-cost", func(w *World) { w.savedCellPlanes.Cost[0x140a]++ }},
-		{"saved-plane-cost-known", func(w *World) { w.savedCellPlanes.CostKnown[0x140a] = 0 }},
 		{"saved-plane-static", func(w *World) { w.savedCellPlanes.Static[0x140a]++ }},
 		{"saved-plane-dynamic", func(w *World) { w.savedCellPlanes.Dynamic[0x140a]++ }},
 		{"saved-plane-height", func(w *World) { w.savedCellPlanes.Height[0x140a]++ }},

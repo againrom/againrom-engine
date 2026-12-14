@@ -37,6 +37,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The world keeps its whole-tick counter through save and load, so healing after loading an original save follows that save; a recovery stored as 0 lasts 256 steps, as in the original.
 - [ROM1] A sack picked up with the pickup cursor goes into the hero's pack at the first cell the pack strip shows, and later items go to the same place, as in the original.
 - [ROM1] The in-game menu, options and quest objectives cast their shadow onto the darkened map; the edge of the fog is shaded pixel by pixel with the original's 17 darkness steps. [ROM2] The victory and failure pages cast their shadow onto the scene under them.
+- [ROM1] Loading a save prices the ground and its height from the map, as the original does, and a group the mission script only counts is no longer woken at mission start.
 
 ## 0.171.0
 

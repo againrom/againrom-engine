@@ -75,7 +75,7 @@ func nativeProjection(t *testing.T, f *FrontEnd, m *alm.Map, w *sim.World) *sim.
 		}
 		planes.Static[key] = planes.Static[key]&^7 | stat
 		planes.Dynamic[key] = planes.Dynamic[key]&^7 | planes.Static[key]&7
-		planes.Cost[key], planes.Height[key], planes.CostKnown[key] = p.Cost[at], p.Height[at], 1
+		planes.Cost[key], planes.Height[key] = p.Cost[at], p.Height[at]
 	}
 	return planes
 }
@@ -137,7 +137,6 @@ func cellPlaneDifferences(got, want *sim.SavedCellPlanes, causes map[uint16]stri
 			{"Static", got.Static[k], want.Static[k]},
 			{"Dynamic", got.Dynamic[k], want.Dynamic[k]},
 			{"Cost", got.Cost[k], want.Cost[k]},
-			{"CostKnown", got.CostKnown[k], want.CostKnown[k]},
 			{"Height", got.Height[k], want.Height[k]},
 		} {
 			if pl.a == pl.b {
@@ -655,10 +654,12 @@ func cellPlaneTicks(t *testing.T, cut string, worlds ...*sim.World) {
 // TestReleaseCellPlanesSurviveSaveColdLoadAndTicks SAVEs three missions and
 // LOADs each SAV cold in a separate World: a fresh mission, the mission of
 // that SAV (an engine-SAV mission) and a mission from an original SAV of the
-// corpus. Each cold World holds the continuous World's hash and cell planes,
-// and both walk alike with equal hashes and Cost planes over the next 256
-// ticks. Loss control: a SAV whose Block records hold the constructor's
-// bytes for the cells the mission start occupied LOADs to a different World.
+// corpus. The fresh mission's cold World holds its Static and Dynamic planes
+// and the install's Cost and Height; each later cold World holds the LOADed
+// World's hash and cell planes, and both walk alike with equal hashes and
+// Cost planes over the next 256 ticks. Loss control: a SAV whose Block
+// records hold the constructor's bytes for the cells the mission start
+// occupied LOADs to a different World.
 func TestReleaseCellPlanesSurviveSaveColdLoadAndTicks(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
@@ -673,8 +674,17 @@ func TestReleaseCellPlanesSurviveSaveColdLoadAndTicks(t *testing.T) {
 	if !ok {
 		t.Fatal("fresh mission SAV did not LOAD")
 	}
-	assertCurrentWorldEqual(t, f.live.world, engine.live.world, "fresh SAVE and cold LOAD")
-	cellPlanesEqual(t, f.live.world, engine.live.world, "fresh SAVE and cold LOAD")
+	// A LOAD prices every cell and sets every height from the install
+	// (SAV-LOAD-057); Static and Dynamic are the SAVEd World's.
+	installed, err := readOriginalCellPlanes(f.live.mission.state.Map, f.Archives.Containers, f.Table.ModTerrain())
+	if err != nil || installed == nil {
+		t.Fatal("installed constructor planes", err)
+	}
+	saved, _ := f.live.world.SavedCellPlanes()
+	loaded, _ := engine.live.world.SavedCellPlanes()
+	if loaded.Cost != installed.Cost || loaded.Height != installed.Height || loaded.Static != saved.Static || loaded.Dynamic != saved.Dynamic {
+		t.Fatal("fresh SAVE and cold LOAD: the LOAD's planes are not the install's cost and height over the saved blocks")
+	}
 	again, ok := cellPlaneLoad(t, cellPlaneSave(t, engine, "Cell planes engine"), "cell planes engine SAV again")
 	if !ok {
 		t.Fatal("engine-SAV mission SAV did not LOAD")
@@ -705,13 +715,13 @@ func TestReleaseCellPlanesSurviveSaveColdLoadAndTicks(t *testing.T) {
 		t.Fatal(err)
 	}
 	if control, ok := cellPlaneLoad(t, crooked, "cell planes loss control"); ok {
-		if p, _ := control.live.world.SavedCellPlanes(); control.live.world.Hash() == f.live.world.Hash() {
-			q, _ := f.live.world.SavedCellPlanes()
+		if p, _ := control.live.world.SavedCellPlanes(); control.live.world.Hash() == engine.live.world.Hash() {
+			q, _ := engine.live.world.SavedCellPlanes()
 			t.Fatalf("constructor Block bytes on %d occupied cells LOAD to the same World (planes equal %t)", changed, *p == *q)
 		}
 	}
 
-	cellPlaneTicks(t, "fresh and engine-SAV missions", f.live.world, engine.live.world, again.live.world)
+	cellPlaneTicks(t, "engine-SAV missions", engine.live.world, again.live.world)
 
 	root := os.Getenv("AGAINROM_SAVE_CORPUS")
 	if root == "" {

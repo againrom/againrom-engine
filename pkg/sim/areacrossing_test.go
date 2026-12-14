@@ -165,7 +165,7 @@ func TestACrossingRecomputesTheWholeFootprint(t *testing.T) {
 func TestSavedPlaneLayerCostIsWrittenAfterTheActors(t *testing.T) {
 	t.Parallel()
 	w := acPlaneWorld(t)
-	w.savedCellPlanes.Cost[0x1111], w.savedCellPlanes.CostKnown[0x1111] = 8, 1
+	w.savedCellPlanes.Cost[0x1111] = 8
 	w.openCostWindow()
 	if w.costWindow == nil {
 		t.Fatal("no window on a saved plane world with cell records")
@@ -208,7 +208,7 @@ func TestSavedPlaneLayerEndsAfterTheActorsOfItsTick(t *testing.T) {
 	build := func(layer bool, remaining uint16) *World {
 		w := acPlaneWorldWith(t, []Entity{{ID: 1, X: 0x10, Y: 0x11, Speed: 16}})
 		for _, k := range []uint16{0x1011, target} {
-			w.savedCellPlanes.Cost[k], w.savedCellPlanes.CostKnown[k] = 8, 1
+			w.savedCellPlanes.Cost[k] = 8
 		}
 		if layer {
 			w.addAreaEffect(cellEffect{Key: target, Spell: 3, Remaining: remaining, Mode: areaModeCloud, Cells: []uint16{target}})
@@ -249,7 +249,7 @@ func TestASavedPlaneCrossingRecomputesTheEnteredLayeredCell(t *testing.T) {
 	const from, target = uint16(0x1110), uint16(0x1111)
 	w := acPlaneWorldWith(t, []Entity{{ID: 1, X: 0x10, Y: 0x11, Speed: 16}})
 	for _, k := range []uint16{from, target} {
-		w.savedCellPlanes.Cost[k], w.savedCellPlanes.CostKnown[k] = 8, 1
+		w.savedCellPlanes.Cost[k] = 8
 	}
 	w.occupyMissionStartCells()
 	w.addAreaEffect(cellEffect{Key: target, Spell: 3, Remaining: 200, Mode: areaModeCloud, Cells: []uint16{target}})

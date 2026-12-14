@@ -27,8 +27,7 @@ func (w *World) registerSavedSackCell(cell uint16, sackKey uint32) (bool, string
 		w.syncCurrentCellSack(cell, sackKey)
 		return true, ""
 	}
-	// createSavedCell refuses unknown current cost before changing the World.
-	// Its new zero52 payload has no Building key needing external authority.
+	// The new zero52 payload has no Building key needing external authority.
 	if issue := w.createSavedCell(cell); issue != "" {
 		return false, issue
 	}

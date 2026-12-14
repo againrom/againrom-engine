@@ -8,15 +8,21 @@ import (
 )
 
 // SavedCellPlanes holds original plane bytes independently of the translated
-// native grid. CostKnown=0 is explicit missing authority, not a zero cost.
-// Costs is the original Cost[0..10] table; recomputation uses Costs[5].
+// native grid: the four planes the world constructor fills and no fifth
+// (TERR-238). Costs is the original Cost[0..10] table; recomputation uses
+// Costs[5].
 type SavedCellPlanes struct {
 	Cost, Static, Dynamic, Height [65536]byte
-	CostKnown                     [65536]byte
 	Costs                         [11]byte
 }
 
-const savedCellPlanePayloadLen = 5*65536 + 11
+// savedCellPlanePayloadLen is the plane section's span. An older form also
+// carried a fifth plane of cost-known bytes before the table; the reader
+// skips it (savedCellPlaneOlderLen).
+const (
+	savedCellPlanePayloadLen = 4*65536 + 11
+	savedCellPlaneOlderLen   = 5*65536 + 11
+)
 
 func (w *World) SavedCellPlanes() (*SavedCellPlanes, bool) {
 	if w.savedCellPlanes == nil {
@@ -38,13 +44,6 @@ func (w *World) ImportOriginalCellPlanes(planes *SavedCellPlanes) error {
 	}
 	if err := savedCellPlaneFault(planes); err != nil {
 		return err
-	}
-	if !w.game.cellEntries {
-		for _, tail := range w.cellTails {
-			if tail.Bytes != [cellTailLen]byte{} && w.motionCell(tail.Key) == nil && planes.CostKnown[tail.Key] == 0 {
-				return fmt.Errorf("native cell-tail construction lacks known current cost at %04x", tail.Key)
-			}
-		}
 	}
 	out := *planes
 	w.savedCellPlanes = &out
@@ -100,11 +99,6 @@ func savedCellPlaneFault(p *SavedCellPlanes) error {
 	if p.Costs[0] != 255 {
 		return fmt.Errorf("saved cell cost table class zero must be 255")
 	}
-	for _, known := range p.CostKnown {
-		if known > 1 {
-			return fmt.Errorf("saved cell cost knowledge is not boolean")
-		}
-	}
 	return nil
 }
 
@@ -124,19 +118,7 @@ func (w *World) savedCellPlaneStateFault() error {
 					}
 				}
 			} else if tail.Bytes != [cellTailLen]byte{} {
-				// An unresolved later native tail creation remains saveable only
-				// with the explicit unknown-cost motion issue that disclosed it.
-				knownGap := false
-				if p.CostKnown[tail.Key] == 0 && w.savedMotion != nil {
-					for _, m := range w.savedMotion.Motions {
-						if m.Issue == "new cell construction lacks known current cost" {
-							knownGap = true
-						}
-					}
-				}
-				if !knownGap {
-					return fmt.Errorf("current nonzero cell tail has no Cell record at %04x", tail.Key)
-				}
+				return fmt.Errorf("current nonzero cell tail has no Cell record at %04x", tail.Key)
 			}
 		}
 	}
@@ -199,7 +181,6 @@ func (w *World) appendSavedCellPlanes(b []byte) []byte {
 		b = append(b, p.Static[:]...)
 		b = append(b, p.Dynamic[:]...)
 		b = append(b, p.Height[:]...)
-		b = append(b, p.CostKnown[:]...)
 		b = append(b, p.Costs[:]...)
 		return binary.LittleEndian.AppendUint32(b, savedCellPlanePayloadLen)
 	}
@@ -215,13 +196,20 @@ func splitSavedCellPlanes(data []byte) ([]byte, *SavedCellPlanes, error) {
 	if n == 0 {
 		return data[:end], nil, nil
 	}
-	if n != savedCellPlanePayloadLen || end-headerLen < savedCellPlanePayloadLen {
+	if n != savedCellPlanePayloadLen && n != savedCellPlaneOlderLen || end-headerLen < int(n) {
 		return nil, nil, fmt.Errorf("invalid fixed saved cell plane span")
 	}
-	start := end - savedCellPlanePayloadLen
+	start := end - int(n)
 	src := data[start:end]
 	p := new(SavedCellPlanes)
-	for _, dst := range [][]byte{p.Cost[:], p.Static[:], p.Dynamic[:], p.Height[:], p.CostKnown[:], p.Costs[:]} {
+	// An older form's fifth plane said which costs it held; every cost is
+	// the plane's now, so the reader skips it.
+	var older [65536]byte
+	planes := [][]byte{p.Cost[:], p.Static[:], p.Dynamic[:], p.Height[:], p.Costs[:]}
+	if n == savedCellPlaneOlderLen {
+		planes = [][]byte{p.Cost[:], p.Static[:], p.Dynamic[:], p.Height[:], older[:], p.Costs[:]}
+	}
+	for _, dst := range planes {
 		copy(dst, src)
 		src = src[len(dst):]
 	}
@@ -446,9 +434,6 @@ func (w *World) createSavedCell(key uint16) string {
 		w.cellRecords[at] = SavedActorCell{Cell: key}
 		return ""
 	}
-	if p.CostKnown[key] == 0 {
-		return "new cell construction lacks known current cost"
-	}
 	// SAV-CELLENTRY-582: zero52, then capture both baselines before setting
 	// this-record bit on the current static plane. Existing records are reused.
 	c := SavedActorCell{Cell: key}
@@ -485,7 +470,7 @@ func restoreCellPlanes(w *World, c *SavedActorCell, key uint16) {
 func carryCellPlanes(w *World, c *SavedActorCell, key uint16) {
 	p := w.savedCellPlanes
 	carry := p.Static[key] & 0x10
-	p.Cost[key], p.CostKnown[key], p.Static[key] = c.Payload[0], 1, c.Payload[1]|carry
+	p.Cost[key], p.Static[key] = c.Payload[0], c.Payload[1]|carry
 	// The actor-detach helper restores Dynamic too. Sack deletion does
 	// not: its recomputed bit5/layer result survives the node removal.
 	p.Dynamic[key] |= carry
@@ -559,9 +544,6 @@ func (w *World) planeMotionBoundaryIssue(i int, to uint16) string {
 					found = issue
 					return false
 				}
-			} else if anchor == to && w.savedCellPlanes.CostKnown[key] == 0 {
-				found = "new cell construction lacks known current cost"
-				return false
 			}
 			return true
 		})

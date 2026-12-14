@@ -11,10 +11,11 @@ import (
 // Players wide (70 in the second game).
 func TestProfilesHoldTheEnginesLimits(t *testing.T) {
 	want := Profile{Pairs: 3, Actions: 4, MaxCompare: 5, Registers: 100, TickRegister: 93, Latches: 1000, Triggers: 1000, MaxID: 5000,
-		Empty: EmptyNil, Players: 50}
+		Empty: EmptyNil, Players: 50, UnmarkingCheck: 1}
 	if First != want {
 		t.Errorf("First = %+v, want %+v", First, want)
 	}
+	want.UnmarkingCheck = 0
 	want.Registers, want.TickRegister, want.Ops, want.Empty, want.Players = 1000, 999, OpsSecond, EmptyCompiles, 70
 	want.OmittedActions, want.Drops, want.Consts, want.Omit = OmittedBuildTime, DropPacked, ConstValue, OmitByAnyFailure
 	want.TriggerOmit, want.Units, want.Late = TriggersOmitOnCheck, UnitByRole, LateReferences
@@ -30,7 +31,7 @@ func TestProfilesHoldTheEnginesLimits(t *testing.T) {
 // 10000 triggers with a latch each, the original's codes and id cap.
 func TestExtendedProfileHoldsTheOwnersLimits(t *testing.T) {
 	want := Profile{Pairs: 64, Actions: 64, MaxCompare: 5, TickRegister: 93, Latches: 10000, Triggers: 10000, MaxID: 5000,
-		Variables: 4096, Groups: true, Extended: true, Empty: EmptyNil, Players: 50}
+		Variables: 4096, Groups: true, Extended: true, Empty: EmptyNil, Players: 50, UnmarkingCheck: 1}
 	if Extended != want {
 		t.Errorf("Extended = %+v, want %+v", Extended, want)
 	}

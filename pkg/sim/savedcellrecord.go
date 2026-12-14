@@ -311,8 +311,7 @@ func (w *World) syncFootprint(i int) {
 		slot := w.footprintSlot(key, layer)
 		held := slot != nil && slot.Bound && slot.Entity == e.ID
 		if covered && !held {
-			p := w.savedCellPlanes
-			agrees = slot != nil && (slot.Bound || slot.Key != 0) || p != nil && w.motionCell(key) == nil && p.CostKnown[key] == 0
+			agrees = slot != nil && (slot.Bound || slot.Key != 0)
 		} else {
 			agrees = covered || !held
 		}

@@ -23,7 +23,7 @@ func TestNativeActorRegistryRestoresFootprintWithoutReplacingOriginalMotion(t *t
 	for y := 0; y < 32; y++ {
 		for x := 0; x < 32; x++ {
 			key := y*256 + x
-			w.savedCellPlanes.Cost[key], w.savedCellPlanes.CostKnown[key] = 8, 1
+			w.savedCellPlanes.Cost[key] = 8
 		}
 	}
 	for _, key := range []uint16{0x0808, 0x0809, 0x0908, 0x0909} {
@@ -99,7 +99,7 @@ func TestNativeMovementCarriesActorCellRegistry(t *testing.T) {
 		for y := 0; y < 16; y++ {
 			for x := 0; x < 16; x++ {
 				key := y*256 + x
-				w.savedCellPlanes.Cost[key], w.savedCellPlanes.CostKnown[key] = 8, 1
+				w.savedCellPlanes.Cost[key] = 8
 			}
 		}
 		w.savedCellPlanes.Static[c.Cell], w.savedCellPlanes.Dynamic[c.Cell] = 0x20, 0x20|byte(0x40<<layer)
@@ -136,7 +136,7 @@ func TestNativeRegistryPreservesImportedCellsUntilMovement(t *testing.T) {
 		for y := 0; y < 16; y++ {
 			for x := 0; x < 16; x++ {
 				key := y*256 + x
-				w.savedCellPlanes.Cost[key], w.savedCellPlanes.CostKnown[key] = 8, 1
+				w.savedCellPlanes.Cost[key] = 8
 			}
 		}
 		for _, key := range []uint16{0x0203, 0x0707} {
