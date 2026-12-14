@@ -225,8 +225,8 @@ func TestReleaseSelfSpellKindsAreShieldAndFireSacrifice(t *testing.T) {
 	if !slices.Equal(self, []uint32{cursorSacrifice, cursorShield}) {
 		t.Fatalf("self spells %v, want Fire Sacrifice and Shield", self)
 	}
-	if !slices.Contains(point, uint32(cursorSacrifice)) || slices.Contains(point, uint32(cursorShield)) {
-		t.Fatalf("cell-ordered spells %v: Fire Sacrifice must keep its cell order and Shield none", point)
+	if slices.Contains(point, uint32(cursorSacrifice)) || slices.Contains(point, uint32(cursorShield)) {
+		t.Fatalf("cell-ordered spells %v: Fire Sacrifice and Shield take actor orders (AI-1306)", point)
 	}
 	// Loss control: the row rule alone misses Fire Sacrifice.
 	for _, rule := range mapload.SpellRules(f.Table) {

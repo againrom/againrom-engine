@@ -47,6 +47,7 @@ func (v *Viewer) castCursorAt(x, y int) (string, bool) {
 	if v.itemCast != nil {
 		return "cast", true
 	}
+	bookUnit := v.bookTargetsUnit(v.selectedSpell)
 	switch v.spellAim(v.selectedSpell) {
 	case aimArea:
 		return "cast", true
@@ -54,7 +55,18 @@ func (v *Viewer) castCursorAt(x, y int) (string, bool) {
 		if id, hit := v.castVictimAt(x, y); hit && v.spellCasterHolds(id) {
 			return "cast", true
 		}
+		if bookUnit {
+			if mask, _, _ := v.hoverMask(x, y); mask&(hoverMaskUnit|hoverMaskAirUnit) == 0 {
+				return "move", true
+			}
+		}
 	default:
+		if bookUnit {
+			if mask, _, _ := v.hoverMask(x, y); mask&(hoverMaskUnit|hoverMaskAirUnit) == 0 {
+				return "move", true
+			}
+			return "cast", true
+		}
 		if _, hit := v.castVictimAt(x, y); hit {
 			return "cast", true
 		}

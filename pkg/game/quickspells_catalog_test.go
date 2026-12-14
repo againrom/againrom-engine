@@ -87,6 +87,43 @@ func TestQuickSpellsCatalogIdentityUnionAndCustomTable(t *testing.T) {
 	if fixed || len(book) != 3 || book[0].ID != 89 || !book[0].Unavailable || book[1].ID != 16 || book[1].Unavailable {
 		t.Fatalf("custom table identity/order lost: %+v fixed%v", book, fixed)
 	}
+	// AI-1306: all 24 first-game book cells (14 unit, 10 point), while the
+	// second game keeps its rule-derived targeting on the shared builder.
+	wantUnit := []bool{
+		true, false, false, true, true, true, true, true,
+		true, true, true, false, true, false, false, false,
+		true, false, false, true, false, true, false, true,
+	}
+	allKnown := []sim.Entity{{KnownSpells: ^uint32(0)}}
+	book, fixed = selectedSpellbook(testFirstGame, sim.Rules{}, allKnown, table, nil, ui.Words{}, nil, originalBookIDs)
+	if !fixed || len(book) != 24 {
+		t.Fatalf("full first-game book fixed=%v len=%d", fixed, len(book))
+	}
+	unitCount := 0
+	for i, entry := range book {
+		if entry.BookUnitTarget != wantUnit[i] || entry.PointTarget != !wantUnit[i] {
+			t.Fatalf("cell %d (spell %d): unit=%v point=%v, want unit=%v", i, entry.ID, entry.BookUnitTarget, entry.PointTarget, wantUnit[i])
+		}
+		if entry.BookUnitTarget {
+			unitCount++
+		}
+	}
+	if unitCount != 14 {
+		t.Fatalf("unit-targeted cells = %d, want 14", unitCount)
+	}
+	secondTable := make([]sim.SpellRule, 29)
+	for i := range secondTable {
+		secondTable[i] = sim.SpellRule{ID: uint16(i + 1), TargetsUnit: i+1 == 25}
+	}
+	secondBook, _ := selectedSpellbook(testSecondGame, sim.Rules{}, allKnown, secondTable, nil, ui.Words{}, nil, originalBookIDs)
+	for _, entry := range secondBook {
+		if entry.BookUnitTarget {
+			t.Fatalf("second game spell %d set first-game BookUnitTarget", entry.ID)
+		}
+		if entry.ID == 25 && entry.PointTarget {
+			t.Fatal("second game Control Spirit lost rule-derived unit target")
+		}
+	}
 }
 
 func quickCitySource1119(t *testing.T, indices []int32) []byte {

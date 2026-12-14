@@ -34,6 +34,9 @@ type SpellEntry struct {
 	// PointTarget keeps ground spells aimed at the clicked cell even when a
 	// creature covers that pixel. False preserves custom unit-target entries.
 	PointTarget bool
+	// BookUnitTarget marks a first-game book cell whose entry is 1 (AI-1306):
+	// cast turns to move off units and a cast click emits no order without a hit.
+	BookUnitTarget bool
 	// SelfOnly marks a spell cast on its own caster: the cast cursor shows
 	// only over the caster. False keeps the unit-target reading.
 	SelfOnly bool
@@ -563,6 +566,15 @@ func (v *Viewer) bookTargetsPoint(id uint32) bool {
 	for _, entry := range v.spellbook {
 		if entry.ID == id {
 			return entry.PointTarget
+		}
+	}
+	return false
+}
+
+func (v *Viewer) bookTargetsUnit(id uint32) bool {
+	for _, entry := range v.spellbook {
+		if entry.ID == id {
+			return entry.BookUnitTarget
 		}
 	}
 	return false

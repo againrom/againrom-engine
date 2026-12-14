@@ -218,6 +218,7 @@ type gesture struct {
 	held      bool
 	spell     uint32
 	pointCast bool
+	unitCast  bool
 	bodySpell bool // the spell's pick may name a body
 	x, y      int
 	px, py    int
@@ -558,7 +559,7 @@ func decide(cur selection, ents []MapEntity, groundAt func(x, y float64) (col, r
 	kind := cursorOrderKind(g.cursor)
 	// Only the cast cursor carries the spell (AI-CLICK-050).
 	if kind != orderKindCast {
-		g.spell, g.pointCast, g.bodySpell = 0, false, false
+		g.spell, g.pointCast, g.unitCast, g.bodySpell = 0, false, false, false
 	}
 	if kind == orderKindCast {
 		present = bookCasters(present, g.spell)
@@ -619,13 +620,14 @@ func decide(cur selection, ents []MapEntity, groundAt func(x, y float64) (col, r
 			return cur, nil, orders, true
 		}
 		// A `cast` press that named no unit is the EMPTY-GROUND cast and
-		// falls through to the cell walk below, which sets `cell`. An
-		// `attack` press that named no unit becomes a plain move, which is
+		// falls through to the cell walk below, which sets `cell`, except
+		// first-game unit-table entries emit no order without a hit (AI-1306).
+		// An `attack` press that named no unit becomes a plain move, which is
 		// `AI-CLICK-050`'s own second arm for that cursor.
 		if kind == orderKindAttack {
 			kind = orderKindMove
 		}
-		if kind == orderKindDefend {
+		if kind == orderKindDefend || kind == orderKindCast && g.unitCast && g.hit.Kind == InspectionNone {
 			return cur, nil, nil, false
 		}
 	}
@@ -1522,6 +1524,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		hit:       v.hover.hit.subject,
 		spell:     v.selectedSpell,
 		pointCast: v.bookTargetsPoint(v.selectedSpell),
+		unitCast:  v.bookTargetsUnit(v.selectedSpell),
 		bodySpell: v.spellNamesBody(v.selectedSpell),
 		shift:     v.shiftLatch,
 		x:         in.CursorX, y: in.CursorY, px: v.pressX, py: v.pressY,

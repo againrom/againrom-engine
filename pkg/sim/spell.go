@@ -480,6 +480,23 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 // IT IS READ-ONLY AND ROLLS NOTHING, which is what lets the same function
 // answer for BookSpellRefusal, the lawful real-save instrument, and for the
 // pre-cost gate inside castSpell.
+func (w *World) controlSpiritCellRefusal(ci int, x, y int32) string {
+	if ci < 0 {
+		return "control spirit has no caster"
+	}
+	corpse := w.controlSpiritCorpseAt(x, y)
+	if corpse < 0 {
+		return "control spirit target is not a bones corpse"
+	}
+	if _, available := w.NextEntityID(); !available {
+		return "no entity id left to raise into"
+	}
+	if _, ok := w.raiseTemplate(w.entities[corpse]); !ok {
+		return "no ghost template loaded"
+	}
+	return ""
+}
+
 func (w *World) pointEffectRefusal(ci, vi int, rule SpellRule, power int32) string {
 	arm := spellArmOf(rule.arm())
 	if rule.Area || rule.Damaging || rule.Restorative || arm.drain || arm.prismatic {
@@ -487,18 +504,11 @@ func (w *World) pointEffectRefusal(ci, vi int, rule SpellRule, power int32) stri
 	}
 	switch {
 	case arm.controlSpirit:
-		if ci < 0 {
-			return "control spirit has no caster"
+		if r := w.controlSpiritCellRefusal(ci, w.entities[vi].X, w.entities[vi].Y); r != "" {
+			return r
 		}
-		corpse := w.controlSpiritCorpseAt(w.entities[vi].X, w.entities[vi].Y)
-		if corpse < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[vi]) {
+		if w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[vi]) {
 			return "control spirit target is not a bones corpse"
-		}
-		if _, available := w.NextEntityID(); !available {
-			return "no entity id left to raise into"
-		}
-		if _, ok := w.raiseTemplate(w.entities[corpse]); !ok {
-			return "no ghost template loaded"
 		}
 		return ""
 	case arm.teleport:
@@ -1076,23 +1086,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		return false
 	}
 	if arm.controlSpirit {
-		// Control Spirit consumes its target and creates a new actor, so the
-		// indices resolved before apply no longer name the two actors. Rebind
-		// both before the common observation/training tail.
-		ci = indexOfEntity(w.entities, casterID)
-		vi = indexOfEntity(w.entities, w.burst.raised)
-		w.burst.raised = 0
-		w.markSpellEffect(ci, rule.ID)
-		if vi >= 0 {
-			w.markSpellEffect(vi, rule.ID)
-		}
-		if w.entities[ci].Alive() {
-			w.entities[ci].CastWait = uint16(w.castRecoveryTicks(ci, originEstimate, rule))
-		}
-		if vi >= 0 {
-			obs.recordFrom(w, ci, vi, rule, false, castFromX, castFromY)
-		}
-		w.awardBookCast(ci, rule.ID)
+		w.finishControlSpiritCast(casterID, rule, castFromX, castFromY, obs)
 		return true
 	}
 	ci, vi = w.summonIndices(summoned, ci, vi)
@@ -1128,16 +1122,39 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	return true
 }
 
+func (w *World) finishControlSpiritCast(casterID EntityID, rule SpellRule, castFromX, castFromY int32, obs *castObs) {
+	ci := indexOfEntity(w.entities, casterID)
+	vi := indexOfEntity(w.entities, w.burst.raised)
+	w.burst.raised = 0
+	if ci < 0 {
+		return
+	}
+	w.markSpellEffect(ci, rule.ID)
+	if vi >= 0 {
+		w.markSpellEffect(vi, rule.ID)
+	}
+	if w.entities[ci].Alive() {
+		w.entities[ci].CastWait = uint16(w.castRecoveryTicks(ci, originEstimate, rule))
+	}
+	if vi >= 0 {
+		obs.recordFrom(w, ci, vi, rule, false, castFromX, castFromY)
+	}
+	w.awardBookCast(ci, rule.ID)
+}
+
 // castBookAt is the point-target counterpart of castSpell. Area effects land
-// at the point; Teleport moves its caster there. Both use the same book,
-// power-scaled range, cadence and cost as a unit-target cast.
+// at the point; Teleport moves its caster there; Control Spirit raises at the
+// cell. All use the same book, power-scaled range, cadence and cost.
 func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) bool {
 	caster := &w.entities[ci]
+	casterID := caster.ID
+	castFromX, castFromY := caster.X, caster.Y
 	if !caster.Alive() || !bookCaster(*caster) || !knowsSpell(*caster, spellID) {
 		return false
 	}
 	rule, ok := w.bookSpell(*caster, spellID)
-	if !ok || (!rule.Area && !spellArmOf(rule.arm()).pointTarget) || !spellApplicable(rule) {
+	arm := spellArmOf(rule.arm())
+	if !ok || (!rule.Area && !arm.pointTarget && !arm.controlSpirit) || !spellApplicable(rule) {
 		return false
 	}
 	var level int32
@@ -1149,17 +1166,33 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 		return false
 	}
 	if !castPayRules[w.game.castPay].payAndCheck(w, ci, rule, w.bookAlreadyPaid(caster.ID, spellID), castRefusals{
-		heal:  noRefusal,
-		apply: func() string { return w.areaLandingRefusal(rule, uint16(power), x, y) },
+		heal: noRefusal,
+		apply: func() string {
+			if arm.controlSpirit {
+				return w.controlSpiritCellRefusal(ci, x, y)
+			}
+			return w.areaLandingRefusal(rule, uint16(power), x, y)
+		},
 	}) {
 		return false
 	}
 	w.refreshAppliedBook(ci, spellID)
-	if spellArmOf(rule.arm()).teleport {
+	if arm.teleport {
 		if !w.presentedAtAdmission(rule) {
 			obs.recordAt(w, ci, rule, x, y)
 		}
 		w.relocateActor(ci, x, y, obs)
+	} else if arm.controlSpirit {
+		corpse := w.controlSpiritCorpseAt(x, y)
+		if corpse < 0 {
+			return false
+		}
+		w.burst.raised = 0
+		if consumed, _ := w.raiseControlSpirit(ci, corpse); !consumed {
+			return false
+		}
+		w.finishControlSpiritCast(casterID, rule, castFromX, castFromY, obs)
+		return true
 	} else {
 		if !w.landArea(rule, uint16(power), caster.ID, true, caster.X, caster.Y, x, y, obs) {
 			return false
@@ -1913,7 +1946,8 @@ func (w *World) bookSpellCellAdmissionRange(ci int, x, y int32, spellID uint32, 
 	if !ok {
 		return "spell row absent"
 	}
-	if !rule.Area && !spellArmOf(rule.arm()).pointTarget {
+	arm := spellArmOf(rule.arm())
+	if !rule.Area && !arm.pointTarget && !arm.controlSpirit {
 		return "spell does not target a cell"
 	}
 	if !spellApplicable(rule) {
@@ -1931,6 +1965,9 @@ func (w *World) bookSpellCellAdmissionRange(ci int, x, y int32, spellID uint32, 
 		return refusalCellOutOfRange
 	}
 	if r := castPayRules[w.game.castPay].admitRefusal(func() string {
+		if arm.controlSpirit {
+			return w.controlSpiritCellRefusal(ci, x, y)
+		}
 		return w.areaLandingRefusal(rule, uint16(power), x, y)
 	}); r != "" {
 		return r
@@ -2265,6 +2302,12 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 			continue
 		}
+		castIndex, castExists := w.bookCastIndex(state.Caster)
+		ci = indexOfEntity(w.entities, state.Caster)
+		if ci < 0 {
+			i = castIndex
+			continue
+		}
 		rule, _ := w.findSpell(uint32(f.Spell))
 		recovery := uint16(w.castRecoveryTicks(ci, originBook, rule))
 		// Application can fell any set of book casters in an area. clearFelled
@@ -2272,7 +2315,6 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		// move to another index or be removed. Rebind it by caster id before any
 		// later mutation. The recovery draw above remains part of every applied
 		// book action.
-		castIndex, castExists := w.bookCastIndex(state.Caster)
 		if !w.entities[ci].Alive() {
 			w.clearFelled(ci)
 			i, _ = w.bookCastIndex(state.Caster)

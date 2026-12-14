@@ -103,6 +103,21 @@ func spellSelfKind(rule sim.SpellRule) bool {
 	return spellSelfOnly(rule) || sim.SpellArmSelfAimed(rule.ArmID()) && !rule.TargetsUnit && rule.Area
 }
 
+// spellBookTarget resolves a book entry's target routing: a complete first-game
+// catalog reads AI-1306's 24-cell table; the second game and custom tables keep
+// the rule columns.
+func spellBookTarget(game rules.SpellGame, fixed bool, rule sim.SpellRule) (pointTarget, unitTarget bool) {
+	if fixed {
+		switch rules.SpellBookTarget(game, int(rule.ID)) {
+		case rules.BookTargetPoint:
+			return true, false
+		case rules.BookTargetUnit:
+			return false, true
+		}
+	}
+	return !rule.TargetsUnit && (rule.Area || sim.SpellArmPointTarget(rule.ArmID())), false
+}
+
 // spellBookSelfCastable is a double-click's cast on the caster: a row whose
 // click order names a unit, not a cell, and whose rules admit the caster.
 func spellBookSelfCastable(rule sim.SpellRule) bool {
@@ -135,6 +150,7 @@ func spellbookOf(game rules.SpellGame, r sim.Rules, e sim.Entity, table []sim.Sp
 	w ui.Words, icon func(uint16) *image.RGBA, rows []uint16) []ui.SpellEntry {
 	var book []ui.SpellEntry
 	ordered, _ := bookOrder(table, nil)
+	_, fixed := bookOrder(table, rows)
 	for _, rule := range ordered {
 		var known bool
 		rule, known = sim.BookRuleFor(e, rule)
@@ -147,7 +163,8 @@ func spellbookOf(game rules.SpellGame, r sim.Rules, e sim.Entity, table []sim.Sp
 		// strings and derives neither.
 		auto := e.AutoSpell != 0 && uint32(e.AutoSpell) == uint32(rule.ID)
 		characteristics := sim.SpellCharacteristicsFor(game, r, e, rule)
-		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], PointTarget: !rule.TargetsUnit && (rule.Area || sim.SpellArmPointTarget(rule.ArmID())), SelfOnly: spellSelfKind(rule), SelfCastable: spellBookSelfCastable(rule),
+		pointTarget, bookUnit := spellBookTarget(game, fixed, rule)
+		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], PointTarget: pointTarget, BookUnitTarget: bookUnit, SelfOnly: spellSelfKind(rule), SelfCastable: spellBookSelfCastable(rule),
 			Autocast: auto, Info: spellInfoLines(rule, characteristics, names[rule.ID], &w, rows)}
 		// THE ICON IS OPTIONAL AND ITS ABSENCE IS ORDINARY (0141;
 		// `MAGIC-ICON-024`). Four shipped spells are in no slot of the icon
@@ -200,8 +217,9 @@ func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity,
 		if !known {
 			knowers = []spellKnower{{rule, sim.SpellCharacteristicsFor(game, r, selected[0], rule)}}
 		}
+		pointTarget, bookUnit := spellBookTarget(game, fixed, rule)
 		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], Unavailable: !known,
-			PointTarget: known && !rule.TargetsUnit && (rule.Area || sim.SpellArmPointTarget(rule.ArmID())), SelfOnly: known && spellSelfKind(rule), SelfCastable: known && spellBookSelfCastable(rule),
+			PointTarget: known && pointTarget, BookUnitTarget: known && bookUnit, SelfOnly: known && spellSelfKind(rule), SelfCastable: known && spellBookSelfCastable(rule),
 			Info: spellPopupLines(knowers, names[rule.ID], &w, rows)}
 		// Autocast remains the existing primary-unit gesture, not a new
 		// group policy inferred from the book-command population claim.

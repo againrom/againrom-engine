@@ -92,6 +92,15 @@ func TestBookCastOfControlSpiritUnderAGroundActorConsumesTheCorpseOnly(t *testin
 		t.Fatalf("actors %v, want caster and the ground actor", actorKinds(w))
 	}
 	csConsumedOnly(t, w, 2)
+
+	// Cell-ordered Control Spirit (AI-1306 cell 17 = 0) raises a bones corpse
+	// at the targeted cell.
+	wCell := hlGhostWorld(t, 34, []SpellRule{csRule()}, hlGhostTemplate(), caster, corpse)
+	wCell.entities[1].HP, wCell.entities[1].Decay = -10, DecayBones
+	spRunCast(wCell, CastAt(1, 25, CellPoint{X: 2, Y: 2}))
+	if len(wCell.entities) != 2 || wCell.entities[1].ID == 2 || wCell.entities[1].Class != hlGhostTemplate().Class || wCell.entities[1].X != 2 || wCell.entities[1].Y != 2 {
+		t.Fatalf("cell Control Spirit actors = %+v, want caster and raised ghost at (2,2)", wCell.entities)
+	}
 }
 
 // With no bones body on the cell, a body at a later stage there is not
