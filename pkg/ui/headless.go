@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"image"
-	"image/draw"
 	"math"
 	"slices"
 	"sort"
@@ -330,8 +329,8 @@ func (a *App) HeadlessMessage() string {
 	return a.flow.msg
 }
 
-// headlessFrame returns the current CPU composition through composeScreen.
-// A native mission menu returns its placed layer with a note naming the absent
+// headlessFrame returns the current CPU composition: the CPU steps of
+// townLayers. A native mission menu returns its placed layer with a note naming the absent
 // mission backdrop. Full mission frames require App.Draw and GPU readback.
 // Other screens that cannot compose on the CPU return an error and no image.
 // This method reads no ebiten-owned image.
@@ -354,45 +353,11 @@ func (a *App) headlessFrame(scaled bool) (pix *image.RGBA, note string, err erro
 	if a.flow.mapShowing() {
 		return nil, "", fmt.Errorf("headless frame: %s screen draws through Viewer.Draw directly onto the ebiten canvas, no CPU composite", a.Screen())
 	}
-	var dialogue *image.RGBA
-	if detached, ok := a.detachedTownDialogue(); ok {
-		// A wide town separates its native room columns. Compose that room
-		// without the modal so the modal can remain one centred rectangle after
-		// widening, matching Draw's GPU order.
-		pix, err = a.composeTownRoom()
-		dialogue = detached
-	} else {
-		pix, err = a.composeScreen()
+	f := &townCPUPass{}
+	if err := composeLayerSet(townLayers, a, f); err != nil {
+		return nil, "", err
 	}
-	if err != nil {
-		return nil, "", fmt.Errorf("headless frame: %s screen: %w", a.Screen(), err)
-	}
-	menuPanel := a.GameMenuPanel()
-	if a.flow.screen == ScreenGameMenu && menuPanel == nil {
-		note = "the in-game menu's dim and panel are not in this frame: paintGameMenu draws with ebiten's vector package, no CPU composite"
-	}
-	// The same segment layout the windowed GPU blit consumes widens this CPU
-	// witness. cmd/screenshot therefore sees the actual logical width selected
-	// by Layout, including an anchored town column or centred native surface.
-	wide := a.widenNativeFrame(pix)
-	if dialogue != nil {
-		p := planDetachedDialogue(wide.Bounds(), dialogue, a.dialogueBackdrop.policy)
-		a.dialogueBackdrop.apply(wide, townDialogueShows(a.flow.town))
-		art, body := townDialogueFrame(a.flow.town)
-		a.dialogueBackdrop.applyFrameShadows(wide, art, body, p.at, nil)
-		p.paint(wide)
-	}
-	if menuPanel != nil {
-		if p, ok := popupDim(wide.Bounds(), AuthoredNoticeBackdrop()); ok {
-			paintPopupDimRGBA(wide, p)
-		}
-		layout := newWideFrameLayout(wide.Bounds().Dx(), wideFrameCentered)
-		at, _ := layout.nativeToWide(image.Point{})
-		a.menuShadowPlan(at, 1, wide.Bounds()).paint(wide, nil)
-		layout.plan().paint(wide, menuPanel, draw.Over)
-	}
-	a.paintTooltip(wide)
-	return wide, note, nil
+	return f.wide, f.note, nil
 }
 
 func (a *App) headlessNoticeFrame() (*image.RGBA, error) {

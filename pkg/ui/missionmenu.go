@@ -377,22 +377,49 @@ func (a *App) menuShadowPlan(at image.Point, scale float64, bounds image.Rectang
 	return planFrameShadows(f.menuWindowFrame(), at, scale, bounds, shadowRemap, a.dialogueBackdrop.shadowTable)
 }
 
-// menuOverMapPlan is the game menu window over the mission: the window
-// position of its frame origin, its scale, its frame shadow and the transform
-// that places its panel.
-type menuOverMapPlan struct {
+// menuTarget is the surface a game menu plan stands on: the window over the
+// mission frame, or the wide town canvas before it is placed in the window.
+type menuTarget int
+
+const (
+	menuOverMission menuTarget = iota
+	menuOnWideCanvas
+)
+
+// gameMenuPlan is the game menu window over a frame: the position of its
+// frame origin on the target, its scale, its frame shadow and the transform
+// that places its panel; on the wide canvas also the dim under it and the
+// blits that place the native panel.
+type gameMenuPlan struct {
 	x, y, scale float64
 	shadow      frameShadowPlan
 	transform   menuTransform
+	dim         popupDimPlan
+	dimmed      bool
+	blits       wideFramePlan
 }
 
-// planMenuOverMap plans the game menu window over the mission in a window of
-// bounds, or false when no menu layer stands over the map.
-func (a *App) planMenuOverMap(bounds image.Rectangle) (p menuOverMapPlan, ok bool) {
+// planGameMenu plans the game menu window on target in a surface of bounds,
+// or false when no menu layer stands there. On the wide canvas the town
+// stays visible under one dim and the native panel stands centred, never
+// stretched.
+func (a *App) planGameMenu(bounds image.Rectangle, target menuTarget) (p gameMenuPlan, ok bool) {
+	placement := a.flow.menuPlacement()
+	if target == menuOnWideCanvas {
+		if a.flow.screen != ScreenGameMenu {
+			return p, false
+		}
+		layout := newWideFrameLayout(bounds.Dx(), wideFrameCentered)
+		at, _ := layout.nativeToWide(image.Point{})
+		p.x, p.y, p.scale, p.transform = float64(at.X), float64(at.Y), 1, placement.transform
+		p.dim, p.dimmed = popupDim(bounds, AuthoredNoticeBackdrop())
+		p.shadow = a.menuShadowPlan(at, 1, bounds)
+		p.blits = layout.plan()
+		return p, true
+	}
 	if !a.place.Valid() {
 		return p, false
 	}
-	placement := a.flow.menuPlacement()
 	placement.underlay.drawOver(a.flow, func() { ok = true })
 	if !ok {
 		return p, false
@@ -408,7 +435,7 @@ func (a *App) planMenuOverMap(bounds image.Rectangle) (p menuOverMapPlan, ok boo
 // paintGameMenuOverMap runs the plan on the CPU window frame: the frame
 // shadow, then the window's panel placed into the window.
 func (a *App) paintGameMenuOverMap(out *image.RGBA) {
-	p, ok := a.planMenuOverMap(out.Bounds())
+	p, ok := a.planGameMenu(out.Bounds(), menuOverMission)
 	if !ok {
 		return
 	}

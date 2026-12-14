@@ -4076,72 +4076,10 @@ func (a *App) Draw(screen *ebiten.Image) {
 		return
 	}
 
-	if canvas := a.canvas; ensureLayerImage(&a.canvas, image.Pt(frame.W, frame.H)) != canvas {
-		a.canvasLog.stale = true
-	}
-	a.canvasLog.begin(a.canvas.Bounds())
-	a.wideDialogue = nil
-	if a.textSmoothingEnabled {
-		// OWNER DECISION METHOD C (DIV-1385): every glyph this switch, the
-		// dialogue overlay and the tooltip below place is captured here, in
-		// present's own 640x480 coordinate space (prepareWideCanvas's base
-		// layout is always that exact identity mapping — wideframe.go), and
-		// still rasterised. settleTextFrame then keeps only the glyphs that
-		// survived into present and erases their raster before the
-		// sharp-bilinear blit, so the smoothed overlay repaints exactly the
-		// visible text: a tooltip or dialogue pasted over a glyph hides it.
-		text.ResetCapture()
-		text.SetCapture(false)
-	}
-	if h, ok := screenHandlers[a.flow.screen]; ok && h.Draw != nil {
-		h.Draw(a)
-	}
-
-	a.canvasLog.end()
-	present := a.prepareWideCanvas(a.baseWideFrameLayout())
-	if a.wideDialogue != nil {
-		calls, span := text.Captured(), a.wideDialogueCalls
-		shows := townDialogueShows(a.flow.town)
-		a.dialogueBackdrop.drawWithCalls(present, &a.presentLog, shows, calls[:span[0]])
-		remap := a.dialogueBackdrop.plan(present.Bounds(), shows)
-		remapCaptured(calls[span[1]:], remap.rect, remap.table, remap.shows)
-		art, body := townDialogueFrame(a.flow.town)
-		at := planDetachedDialogue(present.Bounds(), a.wideDialogue, a.dialogueBackdrop.policy).at
-		a.dialogueBackdrop.drawFrameShadows(present, &a.presentLog, art, body, at, 1, calls[:span[0]])
-		if mask := a.dialogueBackdrop.shadowMask; mask != nil && art.valid() {
-			remapCapturedMask(calls[span[1]:], mask.Rect, a.dialogueBackdrop.shadowTable(), mask, mask.Rect.Min, true)
-		}
-	}
-	paintDetachedTownDialogue(present, a.wideDialogue, &a.presentLog, a.dialogueBackdrop.policy)
-	if a.flow.screen == ScreenGameMenu {
-		a.paintGameMenuOnWideCanvas(present)
-	}
-	a.drawTooltip(present)
-	a.presentLog.end()
-	var capturedText []text.DrawCall
-	if a.textSmoothingEnabled {
-		text.StopCapture()
-		capturedText = append(capturedText, text.Captured()...)
-	}
-	a.textLayers = append(a.textLayers[:0], textLayer{capturedText, present.Bounds(), &a.presentLog})
-	if a.place.Valid() {
-		ox, oy := a.place.Origin()
-		var op ebiten.DrawImageOptions
-		op.GeoM.Scale(a.place.Scale(), a.place.Scale())
-		op.GeoM.Translate(ox, oy)
-		op.Filter = ebiten.FilterNearest
-		// The final blit of the native composite to the window, through the
-		// owner's FrameSmoothing scaler. See drawFinalFrame.
-		a.textCaptured = len(capturedText)
-		present, capturedText = settleText(present, &a.presentLog, capturedText, &a.textEraser,
-			&a.settledBuf, &a.settledTex, &a.textSettleFallbacks)
-		a.textKept = len(capturedText)
-		drawFinalFrame(screen, present, &op, &townCompositeSharpBuf, a.frameFilter())
-		if len(capturedText) > 0 {
-			a.textOverlay.draw(screen, capturedText, a.place.Scale(), ox, oy)
-		}
-	}
-	a.drawCursor(screen)
+	// The town frame's layer set, the canvas steps then the window steps.
+	f := &townWindowPass{}
+	drawLayerSet(townLayers, a, screen, f, false, false)
+	drawLayerSet(townLayers, a, screen, f, true, false)
 }
 
 // prepareWideCanvas places the unchanged native 640x480 non-mission
@@ -4209,25 +4147,6 @@ func paintDetachedTownDialogue(dst *ebiten.Image, dialogue *image.RGBA, log *pix
 	op.GeoM.Translate(float64(p.at.X), float64(p.at.Y))
 	dst.SubImage(p.clip).(*ebiten.Image).DrawImage(ebiten.NewImageFromImage(p.pic), &op)
 	log.overClipped(p.pic, p.at, p.clip)
-}
-
-// paintGameMenuOnWideCanvas leaves the widened town visible under one dim and
-// keeps the native menu panel centred. Newly inserted pixels therefore belong
-// to the paused interface, while no installed panel bitmap is stretched.
-func (a *App) paintGameMenuOnWideCanvas(dst *ebiten.Image) {
-	if dst == nil {
-		return
-	}
-	if p, ok := popupDim(dst.Bounds(), AuthoredNoticeBackdrop()); ok {
-		paintPopupDim(dst, &a.presentLog, p)
-	}
-	layout := newWideFrameLayout(dst.Bounds().Dx(), wideFrameCentered)
-	at, _ := layout.nativeToWide(image.Point{})
-	a.dialogueBackdrop.drawShadowPlan(dst, &a.presentLog, a.menuShadowPlan(at, 1, dst.Bounds()), text.Captured())
-	a.composeMenuCanvas(menuCompose{message: (*App).wideMenuMessageShown})
-	plan := layout.plan()
-	blitNativeIntoWide(dst, a.menuCanvas, plan)
-	logNativeIntoWide(&a.presentLog, &a.menuLog, plan)
 }
 
 // menuCompose is whether the panel's glyphs are captured and when the message
@@ -4373,13 +4292,13 @@ func (a *App) drawCursor(screen *ebiten.Image) {
 // drawGameMenuOverMap places the shared menu layer over the mission when the
 // placement's underlay stands one there.
 func (a *App) drawGameMenuOverMap(screen *ebiten.Image) {
-	if p, ok := a.planMenuOverMap(screen.Bounds()); ok {
+	if p, ok := a.planGameMenu(screen.Bounds(), menuOverMission); ok {
 		a.drawMenuLayerOverMap(screen, p)
 	}
 }
 
 // drawMenuLayerOverMap composes the menu layer and blits it over the map.
-func (a *App) drawMenuLayerOverMap(screen *ebiten.Image, p menuOverMapPlan) {
+func (a *App) drawMenuLayerOverMap(screen *ebiten.Image, p gameMenuPlan) {
 	captured := a.composeMenuCanvas(menuCompose{capture: true, message: (*App).overlayMenuMessageShown})
 	a.textLayers = append(a.textLayers, textLayer{captured, a.menuCanvas.Bounds(), &a.menuLog})
 	menuCanvas, kept := settleText(a.menuCanvas, &a.menuLog, captured, &a.menuEraser,

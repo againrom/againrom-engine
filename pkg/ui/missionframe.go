@@ -8,21 +8,51 @@ import (
 	"againrom/pkg/render/text"
 )
 
-// missionLayer is one step of the mission frame. The window executor
-// (drawFrame for the canvas steps, Viewer.Draw for the placed ones) runs
-// window; the CPU executor (headlessMissionFrame) runs cpu.
-type missionLayer struct {
+// frameLayer is one step of a frame; a layer set is a frame in paint order.
+// H owns the frame, W and C are what its window and CPU steps pass on. The
+// window executor (drawLayerSet) runs window; the CPU executor
+// (composeLayerSet) runs cpu. missionLayers and townLayers are the sets.
+type frameLayer[H, W, C any] struct {
 	name string
 	// placed steps draw on the window after the canvas is settled; the
 	// others draw on the canvas.
 	placed bool
 	// editor steps also run in the map editor's frame.
 	editor bool
-	window func(*Viewer, *ebiten.Image, *windowPass)
+	window func(H, *ebiten.Image, W)
 	// cpu is nil for a step the CPU frame does not compose.
-	cpu func(*Viewer, *cpuPass) error
+	cpu func(H, C) error
 	// cpuSkips names what the CPU frame leaves out of the step.
 	cpuSkips string
+}
+
+// missionLayer is a step of the mission frame: drawFrame runs the canvas
+// steps, Viewer.Draw the placed ones, headlessMissionFrame the CPU steps.
+type missionLayer = frameLayer[*Viewer, *windowPass, *cpuPass]
+
+// drawLayerSet is the window executor: the canvas steps of set, or with
+// placed the window steps, in list order; in an editor's frame only the
+// editor steps.
+func drawLayerSet[H, W, C any](set []frameLayer[H, W, C], h H, screen *ebiten.Image, w W, placed, editorView bool) {
+	for _, l := range set {
+		if l.placed == placed && (l.editor || !editorView) {
+			l.window(h, screen, w)
+		}
+	}
+}
+
+// composeLayerSet is the CPU executor: every step of set that has a cpu,
+// in list order, until one fails.
+func composeLayerSet[H, W, C any](set []frameLayer[H, W, C], h H, c C) error {
+	for _, l := range set {
+		if l.cpu == nil {
+			continue
+		}
+		if err := l.cpu(h, c); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // missionLayers is the mission frame in paint order, the original's: the map
@@ -93,12 +123,8 @@ type windowPass struct {
 	readoutShown bool
 }
 
-// drawLayers is the window executor: the canvas steps, or with placed the
-// window steps, in list order. The map editor's frame runs the editor steps.
+// drawLayers runs the window executor over missionLayers. The map editor's
+// frame runs the editor steps.
 func (v *Viewer) drawLayers(screen *ebiten.Image, f *windowPass, placed bool) {
-	for _, l := range missionLayers {
-		if l.placed == placed && (l.editor || !v.editorView) {
-			l.window(v, screen, f)
-		}
-	}
+	drawLayerSet(missionLayers, v, screen, f, placed, v.editorView)
 }
