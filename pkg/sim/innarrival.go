@@ -117,7 +117,7 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 				continue
 			}
 			row, _ := innKindOf(q.Kind)
-			event := innArrival{target: site.Key, subject: q.Subject, parcel: row.arrive.carried}
+			event := innArrival{target: site.Key, subject: q.Subject, parcel: row.carried()}
 			if event.parcel {
 				event.carrier = w.takeInnParcels(site, uint16(q.Subject)|0x0e00)
 				if event.carrier == 0 {
@@ -142,14 +142,14 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 
 func (q *InnQuest) arrive(event innArrival, now uint32) {
 	row, _ := innKindOf(q.Kind)
-	if q.State != innActive || q.Target != event.target || q.Target == q.Giver || q.Subject != event.subject || row.arrive.carried != event.parcel {
+	if q.State != innActive || q.Target != event.target || q.Target == q.Giver || q.Subject != event.subject || row.carried() != event.parcel {
 		return
 	}
 	switch {
-	case row.arrive.alive && !event.unitAlive:
+	case row.escorted() && !event.unitAlive:
 		return
-	case row.arrive.ownerOnly && event.carrier != q.Owner,
-		row.arrive.limited && now >= q.Start+(q.Duration*1000>>4):
+	case row.carried() && event.carrier != q.Owner,
+		row.timed && now >= q.Start+(q.Duration*1000>>4):
 		q.State = innFailed
 		return
 	}
@@ -251,7 +251,7 @@ func (w *World) innEscortDeath(e Entity) {
 		return
 	}
 	for i, q := range w.rom2.InnQuests {
-		if row, _ := innKindOf(q.Kind); q.State == innActive && row.deathFails && q.Subject == uint32(e.ID) {
+		if row, _ := innKindOf(q.Kind); q.State == innActive && row.escorted() && q.Subject == uint32(e.ID) {
 			w.rom2.InnQuests[i].State = innFailed
 		}
 	}

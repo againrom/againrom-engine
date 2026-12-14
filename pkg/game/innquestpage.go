@@ -256,21 +256,21 @@ func (t *townScreen) takeMarkedQuest() {
 	}
 }
 
-// questTarget is the unit class an offer names, the picture level of its unit
-// (zero when it states none) and the cell its unit stands
-// on; a hunt names a class and no cell.
+// questTarget is the unit class a card's subject names, the picture level of
+// its unit (zero when it states none) and its place: a unit's cell, a group's
+// centre, an owner's first structure; a hunt key names a class and no cell.
 func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, tier int, at image.Point, placed bool) {
 	card, _ := sim.InnCardOf(o.Kind)
-	switch card.Target {
-	case sim.InnTargetClass:
+	switch card.Subject {
+	case sim.InnSubjectKey:
 		return o.Class, 0, image.Point{}, false
-	case sim.InnTargetUnit, sim.InnTargetUnitClass:
+	case sim.InnSubjectUnit, sim.InnSubjectHero:
 		e, ok := w.Entity(sim.EntityID(o.Subject))
 		if !ok {
 			return -1, 0, image.Point{}, false
 		}
-		return e.Class, t.unitTier(e.ID), image.Pt(int(e.X), int(e.Y)), card.Target == sim.InnTargetUnit
-	case sim.InnTargetGroup:
+		return e.Class, t.unitTier(e.ID), image.Pt(int(e.X), int(e.Y)), true
+	case sim.InnSubjectGroup:
 		var sum image.Point
 		n := 0
 		class = -1
@@ -287,7 +287,7 @@ func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, ti
 			return -1, 0, image.Point{}, false
 		}
 		return class, t.unitTier(first), sum.Div(n), true
-	case sim.InnTargetStructure:
+	case sim.InnSubjectOwner:
 		for _, s := range w.Structures() {
 			if s.Owner == o.Subject {
 				return -1, 0, image.Pt(int(s.Col), int(s.Row)), true

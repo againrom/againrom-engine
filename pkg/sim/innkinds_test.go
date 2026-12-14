@@ -59,6 +59,45 @@ func TestInnKindAddedAsRowIsOfferedDrawnAndPaid(t *testing.T) {
 	}
 }
 
+// A kind added as a row that recombines values no shipped row combines, a
+// unit of the Inn owner's escorts led to another Inn within a time limit,
+// is offered, taken, delivered and shown through the one path of each step.
+func TestInnKindAddedAsTimedEscortRowIsOfferedTakenAndDelivered(t *testing.T) {
+	const added = 14
+	saved := innKinds
+	innKinds = append(slices.Clone(saved), innKind{kind: added, place: placeOther, subject: InnSubjectUnit, list: listEscorts, admit: admitOwn,
+		gates: gateSettled | gateUnoffered, timed: true, share: true, scale: 40,
+		card: InnCard{Slot: 13, Args: []InnCardArg{InnCardArgMinutes, InnCardArgRegionDest}, Shows: true}})
+	t.Cleanup(func() { innKinds = saved })
+
+	w, _, v := innVisitWorld(t)
+	w.entities[0].Speed = 10
+	options := enterQuestInn(t, w, v, 0)
+	at := slices.IndexFunc(options, func(o InnOption) bool { return o.Kind == added })
+	if at < 0 {
+		t.Fatalf("offers %+v, want one of the added kind", options)
+	}
+	q := w.rom2.InnQuests[options[at].quest]
+	if q.Subject != 2 || q.Target != 9 || q.Reward != 124900/40 || q.Duration == 0 || !validInnQuest(q) {
+		t.Fatalf("added offer %+v, want escort 2 to Inn 9 paying a fortieth within a time limit", q)
+	}
+	if card, ok := InnCardOf(added); !ok || card.Subject != InnSubjectUnit {
+		t.Fatalf("card %+v %v, want the page to find the unit", card, ok)
+	}
+	if !v.ChooseInn(w, options[at].Request) {
+		t.Fatal("the added kind's offer was refused")
+	}
+	taken := w.rom2.InnQuests[slices.IndexFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.Kind == added })]
+	if taken.State != innActive || taken.Start != w.innTime() {
+		t.Fatalf("taken %+v, want active with its clock started", taken)
+	}
+	w.entities[1].X, w.entities[1].Y = 12, 12
+	w.checkInnArrivalsAt(taken.Start)
+	if !slices.ContainsFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.Kind == added && q.State == innFinished }) {
+		t.Fatalf("quests %+v, want the added kind finished on the escort's arrival in time", w.rom2.InnQuests)
+	}
+}
+
 // A delivery kind added as a row with its own card line and its own arrival
 // form (no time limit) is offered by the one delivery builder, settled by
 // the one arrival check and paid through the reward list.
@@ -67,7 +106,6 @@ func TestInnKindAddedAsDeliveryRowCarriesItsOwnForms(t *testing.T) {
 	saved := innKinds
 	row, _ := innKindOf(innMessage)
 	row.kind, row.scale, row.timed = added, 20, false
-	row.arrive, row.accept = innArrive{}, innAccept{}
 	row.card = InnCard{Slot: 14, Args: []InnCardArg{InnCardArgRegionDest, InnCardArgCount}}
 	innKinds = append(slices.Clone(saved), row)
 	t.Cleanup(func() { innKinds = saved })
