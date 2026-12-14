@@ -9,19 +9,38 @@ import (
 	"strings"
 )
 
-// The mission frame scan: the frame is one plan, missionLayers, walked by
-// the window executor (drawLayers) and the CPU executor
-// (headlessMissionFrame), and the final-frame filter rule is one table,
+// The frame layer scan: each frame is one layer set walked by the window and
+// CPU executors (drawLayerSet and composeLayerSet) — missionLayers from
+// Viewer.drawLayers and Viewer.headlessMissionFrame, townLayers from App.Draw
+// and App.headlessFrame — and the final-frame filter rule is one table,
 // stageOf in pkg/ui/framestage.go. In pkg/ui production code it refuses a
 // filter name compared (==, != or a switch case) outside framestage.go, and
-// any use of missionLayers outside its declaration and the two executors.
+// any use of either layer set outside its declaration and its two callers.
 
 var missionFilterNames = map[string]bool{"filterSmooth": true, "filterSharp": true, "filterPixel": true}
 
-var missionLayerWalkers = map[string]bool{"drawLayers": true, "headlessMissionFrame": true}
+type frameLayerSet struct {
+	name    string
+	walkers map[string]bool
+	allowed string
+}
 
-// CheckMissionFrame reports every second filter rule and every second walk
-// of the mission frame plan. files is keyed by module-relative slash path.
+var frameLayerSets = []frameLayerSet{
+	{
+		name:    "missionLayers",
+		walkers: map[string]bool{"Viewer.drawLayers": true, "Viewer.headlessMissionFrame": true},
+		allowed: "Viewer.drawLayers and Viewer.headlessMissionFrame",
+	},
+	{
+		name:    "townLayers",
+		walkers: map[string]bool{"App.Draw": true, "App.headlessFrame": true},
+		allowed: "App.Draw and App.headlessFrame",
+	},
+}
+
+// CheckMissionFrame reports every second filter rule and every unauthorized
+// use of missionLayers or townLayers. files is keyed by module-relative slash
+// path.
 func CheckMissionFrame(files map[string]string) []Violation {
 	var names []string
 	for name := range files {
@@ -31,8 +50,12 @@ func CheckMissionFrame(files map[string]string) []Violation {
 		}
 	}
 	sort.Strings(names)
+	rules := make(map[string]frameLayerSet, len(frameLayerSets))
+	for _, s := range frameLayerSets {
+		rules[s.name] = s
+	}
 	var vs []Violation
-	declared := false
+	declared := make(map[string]bool, len(frameLayerSets))
 	for _, name := range names {
 		fset := token.NewFileSet()
 		f, err := parser.ParseFile(fset, name, files[name], parser.SkipObjectResolution)
@@ -46,18 +69,21 @@ func CheckMissionFrame(files map[string]string) []Violation {
 			return ok && missionFilterNames[id.Name]
 		}
 		for _, d := range f.Decls {
-			walker := false
+			caller := ""
 			var own map[*ast.Ident]bool
 			switch d := d.(type) {
 			case *ast.FuncDecl:
-				walker = missionLayerWalkers[d.Name.Name]
+				caller = d.Name.Name
+				if recv := receiverName(d.Recv); recv != "" {
+					caller = recv + "." + caller
+				}
 			case *ast.GenDecl:
 				own = map[*ast.Ident]bool{}
 				for _, sp := range d.Specs {
 					if vsp, ok := sp.(*ast.ValueSpec); ok {
 						for _, id := range vsp.Names {
-							if id.Name == "missionLayers" {
-								own[id], declared = true, true
+							if _, ok := rules[id.Name]; ok {
+								own[id], declared[id.Name] = true, true
 							}
 						}
 					}
@@ -76,16 +102,18 @@ func CheckMissionFrame(files map[string]string) []Violation {
 						}
 					}
 				case *ast.Ident:
-					if n.Name == "missionLayers" && !walker && !own[n] {
-						vs = append(vs, Violation{From: at(n), Reason: "missionLayers used outside drawLayers and headlessMissionFrame"})
+					if rule, ok := rules[n.Name]; ok && !rule.walkers[caller] && !own[n] {
+						vs = append(vs, Violation{From: at(n), Reason: rule.name + " used outside " + rule.allowed})
 					}
 				}
 				return true
 			})
 		}
 	}
-	if !declared {
-		vs = append(vs, Violation{From: "pkg/ui", Reason: "no missionLayers declaration scanned - the mission frame scan found nothing to read"})
+	for _, s := range frameLayerSets {
+		if !declared[s.name] {
+			vs = append(vs, Violation{From: "pkg/ui", Reason: "no " + s.name + " declaration scanned - the mission frame scan found nothing to read"})
+		}
 	}
 	return vs
 }

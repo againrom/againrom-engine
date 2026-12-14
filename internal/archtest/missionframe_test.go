@@ -13,8 +13,10 @@ import (
 // TestCheckMissionFrameNamesEachViolation drives the scan with planted
 // copies of each refused shape.
 func TestCheckMissionFrameNamesEachViolation(t *testing.T) {
-	plan := "package ui\nvar missionLayers = []int{}\nfunc drawLayers() { for range missionLayers {} }\n" +
-		"func headlessMissionFrame() { _ = missionLayers }\n"
+	plan := "package ui\nvar missionLayers = []int{}\nfunc (*Viewer) drawLayers() { for range missionLayers {} }\n" +
+		"func (*Viewer) headlessMissionFrame() { _ = missionLayers }\n"
+	town := "package ui\nvar townLayers = []int{}\nfunc (*App) Draw() { _ = townLayers }\n" +
+		"func (*App) headlessFrame() { _ = townLayers }\n"
 	stage := "package ui\nfunc stageOf(f int) int { if f == filterSmooth { return 1 }; switch f { case filterPixel: return 2 }; return 0 }\n"
 	cases := []struct {
 		name, src, want string
@@ -24,10 +26,11 @@ func TestCheckMissionFrameNamesEachViolation(t *testing.T) {
 		{"a filter switch", "package ui\nfunc blit(f int) { switch f { case filterSharp: } }\n", "switched on outside framestage.go"},
 		{"a second walk", "package ui\nfunc drawAgain() { for range missionLayers {} }\n", "missionLayers used outside"},
 		{"a copy of the plan", "package ui\nvar other = missionLayers\n", "missionLayers used outside"},
+		{"a second town walk", "package ui\nfunc (*Viewer) Draw() { for range townLayers {} }\n", "townLayers used outside"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			files := map[string]string{"pkg/ui/missionframe.go": plan, "pkg/ui/framestage.go": stage}
+			files := map[string]string{"pkg/ui/missionframe.go": plan, "pkg/ui/townframe.go": town, "pkg/ui/framestage.go": stage}
 			if tc.src != "" {
 				files["pkg/ui/a.go"] = tc.src
 			}
@@ -46,8 +49,8 @@ func TestCheckMissionFrameNamesEachViolation(t *testing.T) {
 			}
 		})
 	}
-	if vs := CheckMissionFrame(nil); len(vs) != 1 {
-		t.Fatalf("CheckMissionFrame(nil) = %v, want one violation", vs)
+	if vs := CheckMissionFrame(nil); len(vs) != len(frameLayerSets) {
+		t.Fatalf("CheckMissionFrame(nil) = %v, want %d violations", vs, len(frameLayerSets))
 	}
 }
 
