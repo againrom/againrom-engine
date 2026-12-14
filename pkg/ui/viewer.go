@@ -1166,7 +1166,12 @@ type Viewer struct {
 	questCard   questCard
 	// questMark is the unchecked box standing left of each quest.
 	questMark image.Image
-	questFeed func()
+	// questTick is the ticked box of a finished quest; questsFlip is the W toggle.
+	questTick image.Image
+	// questCardMode is set by the game for a map that has the QUESTS card.
+	questCardMode bool
+	questsFlip    bool
+	questFeed     func()
 	// engineText turns engine text (UTF-8) into install bytes; the flow that
 	// opens the map sets it to its menuText.
 	engineText   func(string) string

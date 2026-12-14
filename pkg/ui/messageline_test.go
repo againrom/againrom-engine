@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"image/draw"
 	"slices"
 	"strings"
 	"testing"
@@ -456,6 +457,46 @@ func TestQuestPanelUsesTipFrame(t *testing.T) {
 	_, _, draws, _ := v.MessageLog()
 	if pic.Bounds() != want || at != image.Pt(messageOriginX, questPanelTop) || len(draws) != 1 || draws[0].Pen.Y != messageOriginY {
 		t.Fatalf("QUESTS card %v at %v with a message line at %v, want the card where it was and the line where it always is", pic.Bounds(), at, draws)
+	}
+}
+
+// The QUESTS card toggles with W: a card with no quest is the one-line plaque
+// once toggled, a card with quests hides, and a finished quest ticks its box.
+func TestQuestCardToggleNoneAndTick(t *testing.T) {
+	v := messageViewerSized(t, 640, 480, shippedShapeFont())
+	v.SetDialogFrame(dialogueClaimFrame())
+	v.SetMissionTipDress(MissionTipDress{Art: tipTestArt()})
+	v.SetCardFont(shippedShapeFont())
+	box := func(c color.RGBA) *image.RGBA {
+		m := image.NewRGBA(image.Rect(0, 0, questMarkSize, questMarkSize))
+		draw.Draw(m, m.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
+		return m
+	}
+	v.questMark, v.questTick = box(color.RGBA{200, 0, 0, 255}), box(color.RGBA{0, 200, 0, 255})
+	v.SetQuestsNone("NO QUESTS")
+	if _, _, ok := v.QuestCard(); ok {
+		t.Fatal("a card with no quest drew before the toggle")
+	}
+	v.ToggleQuests()
+	plaque, _, ok := v.QuestCard()
+	if !ok || plaque.Bounds().Dx() != questPanelW+frameRows[frameTip].shadow {
+		t.Fatalf("no plaque after the toggle: %v", ok)
+	}
+	v.ToggleQuests()
+	v.SetQuests("Q", []string{"A B"})
+	pending, _, ok := v.QuestCard()
+	if !ok {
+		t.Fatal("quests did not show the card")
+	}
+	pending = &image.RGBA{Pix: append([]byte(nil), pending.Pix...)}
+	v.SetQuestsDone([]bool{true})
+	done, _, _ := v.QuestCard()
+	if slices.Equal(pending.Pix, done.Pix) {
+		t.Fatal("a finished quest's box is not ticked")
+	}
+	v.ToggleQuests()
+	if _, _, ok := v.QuestCard(); ok {
+		t.Fatal("the toggle did not hide the card")
 	}
 }
 

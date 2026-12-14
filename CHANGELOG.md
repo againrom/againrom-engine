@@ -49,6 +49,8 @@ modder or developer can notice gets no entry.
 - [ROM2] When your character dies in a mission, the message lines now read "Your character is dead." and "Press SPACE to continue game" in the installed language, as in the original.
 - [ROM2] At the Inn award page the award you click is outlined, hovering an award shows its item text (XP, Money or the item's lines), and Select then Exit gives you the one you picked.
 - [ROM2] In a multiplayer shop, an item you put on over another worn item no longer makes the taken-off item vanish from the shop page or double in your pack.
+- [ROM1] In multiplayer maps, W now shows and hides the QUESTS card, and a card with no quest shows a NO QUESTS plaque; weapon swap there moves to Shift+W. Single-player missions keep W for weapon swap.
+- [ROM2] On the map, W now shows and hides the QUESTS card, and a card with no quest shows a NO QUESTS plaque; weapon swap moves to Shift+W.
 
 ### For map makers and modders
 

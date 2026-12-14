@@ -92,6 +92,8 @@ type appInput struct {
 	Close   bool
 	Viewer  Input // the camera input, used only on the map screen
 	layout  *PlayerMissionKeys
+	// questCard is whether the open map has the QUESTS card (a multiplayer map).
+	questCard bool
 
 	CursorX, CursorY int
 	PrimaryPressed   bool // primary mouse button went down this tick
@@ -453,6 +455,8 @@ type appInput struct {
 	// quality-of-life keys: W, Home and End on the map arm. Each changes
 	// nothing until pressed (DIV-2948, DIV-2950).
 	WeaponSwap bool
+	// Quests is the second game's W: it shows or hides the QUESTS card.
+	Quests     bool
 	ZoomReset  bool
 	SpeedReset bool
 
@@ -527,7 +531,7 @@ func onlyKey(key ebiten.Key) func(ebiten.Key) bool {
 // the arrow keys, Enter and the wheel. The menu screen deliberately reads no
 // keys but Esc — it is driven by the pointer, and keyboard navigation of the
 // brooch is not part of this front-end.
-func readAppInput(keys missionKeyAction, player *PlayerMissionKeys) appInput {
+func readAppInput(keys missionKeyAction, player *PlayerMissionKeys, card bool) appInput {
 	dev := readInput()
 	_, wy := ebiten.Wheel()
 	// The keys of other kinds: text fields, lists, dialogues, the menu and the
@@ -581,7 +585,7 @@ func readAppInput(keys missionKeyAction, player *PlayerMissionKeys) appInput {
 		// reading Viewer.Input already gives Shift (readInput, viewer.go).
 		ShiftHeld: dev.Shift,
 	}
-	in.layout = player
+	in.layout, in.questCard = player, card
 	in.readMissionKeyRows(keys, inpututil.IsKeyJustPressed, heldkey.Pressed, dev.Ctrl)
 	in.Enter, in.WindowToggle = splitAltEnter(dev.Alt, in.Enter)
 	return in
@@ -1130,7 +1134,7 @@ func (a *App) Layout(outsideWidth, outsideHeight int) (int, int) {
 // Update gathers one tick of input and hands it to step. It holds no logic, so
 // nothing the front-end decides is out of a test's reach.
 func (a *App) Update() error {
-	exit := a.step(readAppInput(a.activeMissionKeys(), a.activePlayerKeys()), time.Now())
+	exit := a.step(readAppInput(a.activeMissionKeys(), a.activePlayerKeys(), a.activeQuestCard()), time.Now())
 	a.applyPointerMode(false)
 	if exit {
 		return ebiten.Termination
@@ -1949,6 +1953,9 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 			// End is read beside the cadence keys (DIV-2948, DIV-2950).
 			if in.WeaponSwap {
 				v.swapWeapons()
+			}
+			if in.Quests {
+				v.ToggleQuests()
 			}
 			if in.ZoomReset {
 				v.resetZoom()

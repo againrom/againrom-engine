@@ -32,6 +32,7 @@ const (
 	missionKeyAttack
 	missionKeyAutocast
 	missionKeyWeaponSwap
+	missionKeyQuests
 	missionKeyRetreatSetting
 	missionKeyFormation
 	missionKeyTimeFlow
@@ -82,12 +83,22 @@ const (
 	secondGameKeys
 )
 
+// missionKeyCard is what a row asks of the mode: a QUESTS card or none.
+type missionKeyCard uint8
+
+const (
+	cardKeysHave missionKeyCard = iota + 1
+	cardKeysLack
+)
+
 // missionKeyBinding is one row: a key with what it asks of Ctrl, Shift and
 // Alt, a press edge or (hold) a level, and the action it sets. arg is the
 // group digit, or the ordinal that names a quick-spell slot in the profile
 // settings; index is that slot's place among the nine.
 type missionKeyBinding struct {
-	only             missionKeyGames
+	only missionKeyGames
+	// card asks whether the mode has the QUESTS card: zero is either.
+	card             missionKeyCard
 	name             string
 	key              ebiten.Key
 	ctrl, shift, alt keyMod
@@ -150,6 +161,11 @@ func missionShortcutMarks(p missionKeyAction, k PlayerMissionKeys) []string {
 // SetMissionKeys selects the edition's mission bindings.
 func (a *App) SetMissionKeys(name string) { a.missionKeys = missionKeyProfiles[name] }
 
+// activeQuestCard is whether the map on show has the QUESTS card.
+func (a *App) activeQuestCard() bool {
+	return a.flow != nil && a.flow.viewer != nil && a.flow.viewer.questCardMode
+}
+
 func (a *App) activeMissionKeys() missionKeyAction {
 	if a.flow != nil && a.flow.mapShowing() {
 		return a.missionKeys
@@ -176,7 +192,9 @@ func missionBindings(p missionKeyAction) []missionKeyBinding {
 		{only: secondGameKeys, name: "l", key: ebiten.KeyL, ctrl: modFree, action: missionKeySupport},
 		{name: "a", key: ebiten.KeyA, ctrl: modFree, alt: modFree, action: missionKeyAttack},
 		{name: "a", key: ebiten.KeyA, ctrl: modHeld, alt: modFree, action: missionKeyAutocast},
-		{name: "w", key: ebiten.KeyW, ctrl: modFree, action: missionKeyWeaponSwap},
+		{card: cardKeysLack, name: "w", key: ebiten.KeyW, ctrl: modFree, action: missionKeyWeaponSwap},
+		{card: cardKeysHave, name: "w", key: ebiten.KeyW, ctrl: modFree, shift: modFree, action: missionKeyQuests},
+		{card: cardKeysHave, name: "w", key: ebiten.KeyW, ctrl: modFree, shift: modHeld, action: missionKeyWeaponSwap},
 		// Settings under Ctrl (MENU-057, ANIM-NUM-020, keyboard.tsv rows 48 and 50).
 		{name: "w", key: ebiten.KeyW, ctrl: modHeld, action: missionKeyRetreatSetting},
 		{name: "f", key: ebiten.KeyF, ctrl: modHeld, action: missionKeyFormation},
@@ -279,8 +297,12 @@ func (in *appInput) readMissionKeyRows(p missionKeyAction, pressed, held func(eb
 	if in.layout != nil {
 		player = *in.layout
 	}
+	card := in.questCard || missionKeyPolicies[p].games&secondGameKeys != 0
 	for _, b := range missionKeyRows(p, player) {
 		down := pressed
+		if b.card == cardKeysHave && !card || b.card == cardKeysLack && card {
+			continue
+		}
 		if b.hold {
 			down = held
 		}
@@ -334,6 +356,8 @@ func (in *appInput) readMissionKeyRows(p missionKeyAction, pressed, held func(eb
 			in.Autocast = true
 		case missionKeyWeaponSwap:
 			in.WeaponSwap = true
+		case missionKeyQuests:
+			in.Quests = true
 		case missionKeyRetreatSetting:
 			in.Retreat = true
 		case missionKeyFormation:

@@ -99,6 +99,8 @@ const (
 	dialogsSlotQuestHeading    = 68
 	patchSlotNewMission        = 0x61
 	patchSlotQuestAccepted     = 0x58
+	patchSlotQuestReturn       = 90
+	mainSlotQuestNone          = 343
 	patchSlotCharacterDead     = 68
 	dialogsSlotEndQuest        = 0x27
 	dialogsSlotReturn          = 0x28
@@ -685,6 +687,7 @@ func (w *InstallWords) Words() ui.Words {
 	for i := range out.SkillRaised {
 		g(&out.SkillRaised[i], mainSlotSkillRaised+i)
 	}
+	g(&out.QuestNone, mainSlotQuestNone)
 	g(&out.PickedUp, mainSlotPickedUp)
 	g(&out.PickedUpNow, mainSlotPickedUpNow)
 	g(&out.PickedUpPieces, mainSlotPickedUpPieces)
@@ -743,6 +746,9 @@ func (w *InstallWords) Words() ui.Words {
 	}
 	if s, ok := w.patchRow(patchSlotQuestAccepted); ok {
 		out.QuestAccepted = s
+	}
+	if s, ok := w.patchRow(patchSlotQuestReturn); ok {
+		out.QuestReturn = s
 	}
 	for i := range out.CharacterDead {
 		if s, ok := w.patchRow(patchSlotCharacterDead + i); ok {

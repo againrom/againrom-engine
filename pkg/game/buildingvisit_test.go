@@ -595,3 +595,12 @@ func TestSessionInnRewardItemCellIsOutlinedWhenClickedAndSelectPutsItInThePack(t
 		t.Fatalf("pack %v, quests %v; want the clicked item taken and the list gone", items, w.CurrentPolicy().ROM2.InnQuests)
 	}
 }
+
+// The QUESTS card lists open quests, then finished ones ticked; a failed quest has no row.
+func TestQuestCardRowsTickFinishedQuests(t *testing.T) {
+	text := func(_ *sim.World, o sim.InnOption) string { return fmt.Sprint("q", o.Subject) }
+	lines, done := questCardRows(nil, []sim.InnOption{{Subject: 1}}, []sim.InnOption{{Subject: 2}, {Subject: 3, Failed: true}}, text)
+	if fmt.Sprint(lines, done) != "[q1 q2] [false true]" {
+		t.Fatalf("card rows %v done %v, want q1 open and q2 ticked, the failed one absent", lines, done)
+	}
+}

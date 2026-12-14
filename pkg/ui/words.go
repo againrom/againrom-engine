@@ -85,9 +85,13 @@ type Words struct {
 	// QuestDone, QuestFailed and QuestReward are the lines a finished quest,
 	// a failed quest and its payment post; the reward line takes gold,
 	// experience and the item count (DIV-5310).
-	QuestDone       string
-	QuestFailed     string
-	QuestReward     string
+	QuestDone   string
+	QuestFailed string
+	QuestReward string
+	// QuestNone is the one line of the QUESTS card with no quest; QuestReturn
+	// the line posted once a quest is done and its reward not taken.
+	QuestNone       string
+	QuestReturn     string
 	MenuExitMain    string
 	MenuExitWindows string
 	// The Diplomacy Settings window's words, dialogs.txt rows 145 (its
@@ -316,6 +320,8 @@ func AuthoredWords() Words {
 		CharacterDead:       [2]string{"Your character is dead.", "Press SPACE to continue game"},
 		QuestDone:           "You have completed the quest",
 		QuestFailed:         "You have failed the quest",
+		QuestNone:           "NO QUESTS",
+		QuestReturn:         "Return back to the Inn to get a reward!",
 		QuestReward:         "Reward: %d gold, %d experience, %d items",
 		MenuEndQuest:        "~END QUEST",
 		MenuReturn:          "~RETURN TO GAME",
@@ -444,6 +450,7 @@ func (w Words) OnLayout(l Dialog) Dialog {
 func (v *Viewer) SetWords(w Words) {
 	w.UnitNames = slices.Clone(w.UnitNames)
 	v.words = w
+	v.SetQuestsNone(w.QuestNone)
 	v.noticeLayouts[0] = w.OnLayout(v.noticeLayouts[0])
 	v.noticeLayouts[1] = w.OnLayout(v.noticeLayouts[1])
 	if w.MenuVictory != "" {

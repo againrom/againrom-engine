@@ -44,7 +44,7 @@ func missionKeyLine(b missionKeyBinding) string {
 func TestMissionKeyTableListsEveryKeyOnce(t *testing.T) {
 	both := []string{
 		"f no-ctrl = grab",
-		"a no-ctrl no-alt = attack", "a ctrl no-alt = autocast", "w no-ctrl = weapon-swap", "w ctrl = retreat-setting",
+		"a no-ctrl no-alt = attack", "a ctrl no-alt = autocast", "w ctrl = retreat-setting", "w no-ctrl = weapon-swap", "w no-ctrl no-shift = quests", "w no-ctrl shift = weapon-swap",
 		"f ctrl = formation", "n ctrl = time-flow", "o ctrl = smoothing", "u ctrl = auto-healing",
 		"h ctrl = show-health", "l ctrl = numerals",
 		"k ctrl shift = kill", "semicolon ctrl shift no-alt = chip", "f4 ctrl shift no-alt = reveal",
@@ -142,7 +142,7 @@ func missionRow(t *testing.T, p missionKeyAction, action missionKeyAction, key e
 	t.Helper()
 	var found []missionKeyBinding
 	for _, b := range missionBindings(p) {
-		if b.action == action && b.key == key {
+		if b.action == action && b.key == key && b.card != cardKeysHave {
 			found = append(found, b)
 		}
 	}
@@ -187,7 +187,8 @@ func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, sh
 	in.Book = pressed(ebiten.KeyB) || pressed(ebiten.KeyQ)
 	in.Doll = pressed(ebiten.KeyJ)
 	in.Autocast = pressed(ebiten.KeyA) && ctrl && !alt
-	in.WeaponSwap = pressed(ebiten.KeyW) && !ctrl
+	in.WeaponSwap = pressed(ebiten.KeyW) && !ctrl && (!second || shift)
+	in.Quests = second && pressed(ebiten.KeyW) && !ctrl && !shift
 	in.ZoomReset = pressed(ebiten.KeyHome) && !ctrl && !shift && !alt
 	in.SpeedReset = pressed(ebiten.KeyEnd) && !ctrl && !shift && !alt
 	in.ClearMessages = pressed(ebiten.KeyBackspace) && !alt
@@ -286,11 +287,12 @@ func TestMissionKeyRowsReadAsTheBaseRead(t *testing.T) {
 func TestMovedMissionKeyNamesPressAsTheBaseCasesDid(t *testing.T) {
 	for _, profile := range []string{"", "pickup-p"} {
 		for name, want := range map[string]appInput{
-			"a": {Attack: true}, "w": {WeaponSwap: true}, "e": {SelectAll: true}, "b": {Book: true},
+			"a": {Attack: true}, "e": {SelectAll: true}, "b": {Book: true},
 			"q": {Book: true}, "i": {Inventory: true}, "backquote": {Inventory: true}, "j": {Doll: true},
 			"space": {Panels: true}, "0": {Pause: true}, "numpad-0": {Pause: true}, "f1": {Help: true},
 			"f2": {QuickSave: true}, "f3": {QuickLoad: true}, "numpad-plus": {Faster: true},
 			"numpad-minus": {Slower: true},
+			"w":            {WeaponSwap: profile == "", Quests: profile != ""},
 		} {
 			var got appInput
 			if !got.missionKeyNamed(missionKeyProfiles[profile], name) {
@@ -300,6 +302,11 @@ func TestMovedMissionKeyNamesPressAsTheBaseCasesDid(t *testing.T) {
 				t.Errorf("profile %q %q:\n got %+v\nwant %+v", profile, name, got, want)
 			}
 		}
+	}
+	// The first game's multiplayer map has the card: W shows it.
+	cardIn := appInput{questCard: true}
+	if !cardIn.missionKeyNamed(missionKeyPatrol, "w") || !cardIn.Quests || cardIn.WeaponSwap {
+		t.Errorf("first game with the QUESTS card: W gave %+v, want Quests only", cardIn)
 	}
 }
 

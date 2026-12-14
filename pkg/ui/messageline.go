@@ -297,6 +297,10 @@ func (v *Viewer) MessageLog() (*image.RGBA, image.Point, []MessageDraw, bool) {
 type questPanel struct {
 	title string
 	lines []string
+	// done marks the quests finished with the reward not taken: their box shows a tick.
+	done []bool
+	// none is the one line of the plaque a panel with no quest shows.
+	none string
 }
 
 // questCard is the composed QUESTS card and what it was composed for.
@@ -310,6 +314,7 @@ type questCard struct {
 
 type questCardKey struct {
 	serial     int
+	flip       bool
 	font, card *text.Font
 	art        *TipPanelArt
 	smooth     bool
@@ -321,14 +326,14 @@ type questCardKey struct {
 // and painted among the map view's children over the message lines
 // (R2-ENGINE-4179, MENU-241).
 func (v *Viewer) questCardPresent() (*image.RGBA, image.Point, bool) {
-	if v.font == nil || len(v.quests.lines) == 0 {
+	if v.font == nil || !v.questsShown() {
 		return nil, image.Point{}, false
 	}
-	key := questCardKey{v.questSerial, v.font, v.cardFont(), v.mtip.dress.Art, v.textSmoothingEnabled}
+	key := questCardKey{v.questSerial, v.questsFlip, v.font, v.cardFont(), v.mtip.dress.Art, v.textSmoothingEnabled}
 	c := &v.questCard
 	if c.pic == nil || c.built != key {
 		c.pic, c.blit, c.glyphs = glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
-			return v.quests.card(v.cardFont(), v.mtip.dress.Art, v.questMark)
+			return v.quests.card(v.cardFont(), v.mtip.dress.Art, v.questMark, v.questTick)
 		})
 		c.fresh, c.built = true, key
 	}
@@ -377,10 +382,44 @@ func (v *Viewer) SetQuests(title string, lines []string) {
 	v.questSerial++
 }
 
+// SetQuestsDone marks which quests are finished with their reward not taken;
+// the card draws a tick in their box.
+func (v *Viewer) SetQuestsDone(done []bool) {
+	if slices.Equal(v.quests.done, done) {
+		return
+	}
+	v.quests.done = slices.Clone(done)
+	v.questSerial++
+}
+
+// SetQuestsNone sets the line of the plaque a QUESTS card with no quest shows.
+func (v *Viewer) SetQuestsNone(s string) {
+	if v.quests.none != s {
+		v.quests.none = s
+		v.questSerial++
+	}
+}
+
+// ToggleQuests shows the QUESTS card, or hides it while it shows. A card with
+// quests shows by default; with none it shows only once toggled.
+// SetQuestCardMode says whether the map has the QUESTS card; it decides what
+// the W key does (the mission key table, rows asking for a card).
+func (v *Viewer) SetQuestCardMode(on bool) { v.questCardMode = on }
+
+func (v *Viewer) ToggleQuests() { v.questsFlip = !v.questsFlip }
+
+// questsShown reports whether the QUESTS card draws this frame.
+func (v *Viewer) questsShown() bool {
+	if len(v.quests.lines) == 0 {
+		return v.questsFlip && v.quests.none != ""
+	}
+	return !v.questsFlip
+}
+
 // Quests is the QUESTS panel's title and texts; no texts while none shows.
 func (v *Viewer) Quests() (string, []string) { return v.quests.title, slices.Clone(v.quests.lines) }
 
-// questLines are texts wrapped to width and each line spread over it, from
+// questLines are texts wrapped to width and each line spread over it, the last included, from
 // at, one line every pitch, as a quest's line draws on the QUESTS panel and
 // on a session Inn's card board; y is below the last line.
 func questLines(f *text.Font, texts []string, at image.Point, width, pitch int, ink color.RGBA) (lines []dialogLine, y int) {
@@ -410,9 +449,19 @@ func DrawQuestText(dst *image.RGBA, f *text.Font, s string, at image.Point, widt
 
 // card composes the QUESTS card through the tip panel's builder, its frame's
 // top-left corner at the picture's origin; nil for no font or no quest.
-func (q questPanel) card(f *text.Font, art *TipPanelArt, mark image.Image) *image.RGBA {
-	if f == nil || f.Height() <= 0 || len(q.lines) == 0 {
+func (q questPanel) card(f *text.Font, art *TipPanelArt, mark, tick image.Image) *image.RGBA {
+	if f == nil || f.Height() <= 0 {
 		return nil
+	}
+	if len(q.lines) == 0 {
+		if q.none == "" {
+			return nil
+		}
+		box := image.Rect(0, 0, questPanelW+frameRows[frameTip].shadow, tipFrameHeight(f.Height()+2*questPanelInset))
+		out := image.NewRGBA(box)
+		line := dialogLine{Runs: []inkRun{{Text: q.none}}, At: image.Pt((questPanelW-f.Advance(q.none))/2, (box.Dy()-frameRows[frameTip].shadow-f.Height())/2), Ink: messageInkColor(MessageGrey), Shadow: messageShadow}
+		ComposeTipPanel(out, TipPanelView{Rect: box, Art: art, Font: f, list: &[]dialogLine{line}})
+		return out
 	}
 	shadow := frameRows[frameTip].shadow
 	ink := messageInkColor(MessageGrey)
@@ -432,12 +481,20 @@ func (q questPanel) card(f *text.Font, art *TipPanelArt, mark image.Image) *imag
 	box := image.Rect(0, 0, questPanelW+shadow, tipFrameHeight(y-messageLinePad+questPanelInset+shadow))
 	out := image.NewRGBA(box)
 	ComposeTipPanel(out, TipPanelView{Rect: box, Art: art, Font: f, list: &lines})
-	for _, my := range marks {
+	for i, my := range marks {
 		at := image.Pt(questMarkX-1, my)
 		drawChoiceGroup(out, nil, choiceGroup{Kind: choiceCheck, Rect: image.Rectangle{Min: at, Max: at.Add(image.Pt(questMarkSize, questMarkSize))},
-			Labels: []string{""}, Off: mark})
+			Labels: []string{""}, Off: mark, On: tick, Mask: tickMask(q.done, i)})
 	}
 	return out
+}
+
+// tickMask is the checkbox mask of quest i: its box ticked when it is done.
+func tickMask(done []bool, i int) uint32 {
+	if i < len(done) && done[i] {
+		return 1
+	}
+	return 0
 }
 
 func (v *Viewer) SetQuestFeed(feed func()) {

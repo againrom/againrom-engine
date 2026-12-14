@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"strings"
@@ -132,15 +133,27 @@ func (t *townScreen) showTakenQuests() {
 	owner, live := v.owner, v.live
 	live.view.SetQuestFeed(func() {
 		w := live.world
-		var lines []string
-		for _, o := range (sim.BuildingVisit{}).InnOpenQuests(w, owner) {
-			if s := t.questCardText(w, o); s != "" {
-				lines = append(lines, s)
-			}
-		}
+		lines, done := questCardRows(w, sim.BuildingVisit{}.InnOpenQuests(w, owner), sim.BuildingVisit{}.InnSettled(w, owner), t.questCardText)
 		live.view.SetQuests(mainWord(&t.in.Words, mainSlotQuestPanel, false), lines)
+		live.view.SetQuestsDone(done)
 		t.announceSettled(live, owner)
 	})
+}
+
+// questCardRows are the QUESTS card's lines: the open quests, then each finished
+// quest whose reward is not taken, marked done (a failed quest has no row).
+func questCardRows(w *sim.World, open, settled []sim.InnOption, text func(*sim.World, sim.InnOption) string) (lines []string, done []bool) {
+	for _, o := range open {
+		if s := text(w, o); s != "" {
+			lines, done = append(lines, s), append(done, false)
+		}
+	}
+	for _, o := range settled {
+		if s := text(w, o); s != "" && !o.Failed {
+			lines, done = append(lines, s), append(done, true)
+		}
+	}
+	return lines, done
 }
 
 // announceSettled posts the completed or failed line once for each quest of
@@ -153,7 +166,7 @@ func (t *townScreen) announceSettled(live *mapWorld, owner uint32) {
 		if live.questTold[key] {
 			continue
 		}
-		line := t.in.Words.QuestDone
+		line := cmp.Or(t.in.Words.QuestReturn, t.in.Words.QuestDone)
 		if o.Failed {
 			line = t.in.Words.QuestFailed
 		}
