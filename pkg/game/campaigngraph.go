@@ -692,8 +692,9 @@ func (s *mapInspectionEdits) CampaignGraph() ui.CampaignGraphPage {
 }
 
 // graphName is the name node n shows beside its number: the campaign's town
-// as the Towns page names it, a tavern visitor as the message popup names a
-// speaker; empty when the game gives none.
+// as the Towns page names it, a tavern visitor by the key its mod files use
+// (npc22) with the message popup's speaker name beside it when one exists;
+// empty when the game gives none.
 func (s *mapInspectionEdits) graphName(n ui.CampaignGraphNode) string {
 	x := s.inspector
 	switch {
@@ -705,8 +706,11 @@ func (s *mapInspectionEdits) graphName(n ui.CampaignGraphNode) string {
 		_, now, _, _ := townValues(book, s.workspace.Project, chapterTown)
 		return x.townShown(now)
 	case n.Kind == ui.GraphHandout && n.Place == ui.GraphInn && n.Number > 0:
-		name, _ := x.speakerLabel(nil, int64(n.Number))
-		return name
+		key := mod.InstallCharacterKey(int32(n.Number))
+		if name, _ := x.speakerLabel(s.row().heroRoles, int64(n.Number)); name != "" {
+			return key + " (" + name + ")"
+		}
+		return key
 	}
 	return ""
 }

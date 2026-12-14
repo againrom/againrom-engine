@@ -60,6 +60,7 @@ modder or developer can notice gets no entry.
 - [BASE] A mod can declare its own documents: each register is a folder item with its own name and icon holding text or picture entries; triggers give a folder and add entries, react when a register is opened or an entry read, and the mod window has a Documents page that shows where each entry is given.
 - [BASE] A document register's «opened» count and read entries now start empty in each mission; folders and their entries still carry to the next mission.
 - [BASE] The map editor's warning when a speaker cannot be added (no mod folder set) now reads in Russian instead of question marks.
+- [BASE] The map editor's campaign graph labels a tavern box with the NPC key the mod files use (npc22) and the speaker name in brackets, so NPC 22 reads as the traitor mage and no longer as a wrong table name.
 
 ## 0.171.0
 

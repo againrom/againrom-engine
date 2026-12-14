@@ -603,3 +603,15 @@ func TestEditorGraphPageChangesNothing(t *testing.T) {
 		t.Fatalf("the page wrote into the profile: %v", got)
 	}
 }
+
+// A tavern box names its visitor by the key the mod files use, and the speaker
+// name beside it is the message popup's role, never a name-table row.
+func TestGraphInnBoxNamesVisitorByKey(t *testing.T) {
+	f, e := graphFixtureIn(t, "english", nil, nil)
+	_ = e
+	s := &mapInspectionEdits{inspector: f.x}
+	got := s.graphName(ui.CampaignGraphNode{Kind: ui.GraphHandout, Place: ui.GraphInn, Number: 22})
+	if !strings.HasPrefix(got, "npc22") || strings.Contains(got, "Nayra") {
+		t.Fatalf("npc 22 box name = %q, want the key npc22 first", got)
+	}
+}
