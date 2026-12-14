@@ -1,8 +1,9 @@
 # AGENTS.md — engine
 
-This repository is the public game. This file is its whole rule set. The
-brief that opens a task supplies anything task-specific: reserved IDs, extra
-gates, and where the result is returned.
+This repository is the public game engine, licensed GPL-3.0-or-later;
+`knowledge/` is its pinned evidence snapshot. This file is the whole rule set.
+When a task or issue names reserved IDs, extra checks or where to report,
+follow it.
 
 ## Boundaries
 
@@ -11,18 +12,18 @@ gates, and where the result is returned.
   `cd knowledge && go run ./tools/claim <ID>` and cite the claim, not a
   remembered paraphrase. Againrom code and tests are never evidence about ROM1.
   `knowledge/` is read-only here; only its pin moves.
-- The owner decides what Againrom does. A difference from ROM1 is one row in
+- The maintainers decide what Againrom does. A difference from ROM1 is one row in
   the matching subsystem file under `docs/divergences/`, chosen by the row's own
   Subsystem text; `docs/DIVERGENCES.md` is the index and row-format spec and
   takes no rows. `internal/divledger` and `cmd/divcensus` read
   `docs/divergences/*.md`.
-- Never commit an install byte, extracted game asset, owner save, screenshot,
+- Never commit an install byte, extracted game asset, player save, screenshot,
   generated render, original program code, or source whose licence does not
   admit it into a GPL-3.0-or-later work. A licensed open-source component
   enters only as `docs/PROVENANCE.md` admits it, with its notice and licence
   text. Lawful installs are read-only inputs. A tool that can write takes an
   explicit output path and never defaults into an install. The game's
-  automatic player profile is the owner's exception: when the executable is
+  automatic player profile is the one exception: when the executable is
   inside an install, use `Againrom/` beside it, or the user configuration
   directory's `Againrom/` when that profile cannot be written. Only that
   selected profile may be written; installed files and explicitly selected
@@ -36,13 +37,12 @@ Nothing identifies the tool, model, vendor or session that produced a change:
 not a commit message, tag, branch name, pull request, review report, code
 comment or repository file. That excludes `Co-Authored-By` trailers naming an
 assistant, session links such as `Claude-Session:`, "Generated with" lines,
-model names and model IDs, and task trailers. Engine and knowledge commits
-carry the project identity `Againrom <noreply@againrom.invalid>`; all other
-commits carry the owner's Git identity. Story, experiment, claim and
-divergence IDs are project identifiers and remain allowed. Naming the model or
-effort an agent runs on in agent or tool configuration is configuration, not
-attribution. `.claude/settings.json` switches off Claude Code's automatic
-commit and pull-request attribution.
+model names and model IDs, and task trailers. Commits that land on `main`
+carry the project identity `Againrom <noreply@againrom.invalid>`. Story,
+experiment, claim and divergence IDs are project identifiers and remain
+allowed. Naming the model or effort an agent runs on in agent or tool
+configuration is configuration, not attribution. The repository's agent
+settings turn off automatic commit and pull-request attribution.
 
 ## Shape of the code
 
@@ -69,15 +69,15 @@ commit and pull-request attribution.
   `internal/archtest` holds production literals at zero and ratchets the test
   count in `internal/archtest/commandliteral_baseline.go`
   (`go run ./internal/archtest/cmd/commandliteral`).
-- One builder per kind (owner). A kind is anything the engine builds more
+- One builder per kind. A kind is anything the engine builds more
   than once: a screen, room, dialog, widget, save or load path, document
   producer, loader or decoder, record writer, a game or locale branch, or a
   test that several call sites ask (sight, busy). Before adding code that
   builds, reads, writes or decides an instance of a kind the engine already
   has, find its builder and extend it with data. A sibling function, a copied
   loader, a parallel type or a new branch on game identity is a second
-  builder. A second builder needs an owner decision that the brief states;
-  without one it is a returning review finding. If a fix needs a builder that
+  builder. A second builder needs a maintainer-approved decision that the task
+  or pull request states; without one it is a review finding. If a fix needs a builder that
   does not exist, make the builder first: the existing instances built
   unchanged, the new one added as data. A kind made one builder gets a guard
   in `internal/archtest` only where a cheap static source check states it; no
@@ -120,7 +120,7 @@ commit and pull-request attribution.
   `pkg/game/timedautosave_release_test.go`. These are not supported game-save
   inputs. A sidecar producer and its test reader must change together.
 
-## Lane work
+## Making a change
 
 1. Reproduce the smallest failing behaviour and name its production route.
 2. Add a focused regression test or an independently constructed witness.
@@ -128,29 +128,29 @@ commit and pull-request attribution.
    only where that result reaches them.
 4. While editing: `git diff --check`, `gofmt`, focused tests; `go build ./...`
    when command or public compile surfaces change; `go vet ./...` for
-   concurrency, unsafe or broad refactors. On the final candidate, once: its
+   concurrency, unsafe or broad refactors. On the final commit, once: its
    focused tests, `scripts/check-fast.sh` (gofmt, the asset scan, and every
    package compiled with its fast set: the ordinary tests faster than the
    limit, fastest first within the package's time budget, and every test the
-   last full run did not time; bounded at 60 seconds) and the gates the brief
+   last full run did not time; bounded at 60 seconds) and any checks the task
    names. Also once, beside it: `scripts/check-touched.sh <base>` with
-   `AGAINROM_ASSETS` set to the Russian install. It runs the ordinary and
-   release tests the change can reach, within 180 seconds, and the lane returns
-   its counts (selected, run, passed, failed, left). Whole packages, the whole
-   `go test ./...`, the release set and the scenarios run at a release, the
-   guard packages at the landing; none runs in a lane unless it is the focused
-   test of the change.
-   A tool you run to inspect behaviour from a `wt-*` worktree is built with
+   `AGAINROM_ASSETS` set to a lawful install (any language). It runs the
+   ordinary and release tests the change can reach, within 180 seconds, and
+   reports its counts (selected, run, passed, failed, left). Whole packages,
+   the whole `go test ./...`, the release set and the scenarios run at a
+   release, the guard packages in review; none runs for a change unless it is
+   the focused test of the change.
+   A tool you run to inspect behaviour from a linked Git worktree is built with
    `scripts/build-tools.sh <output-dir> [package...]`; a plain `go build`
    there stamps the enclosing repository's revision, not the worktree's.
-5. For shipped-data, save or visual behaviour, name the EN and RU release
-   witness that must run. Fixture-only tests never claim install validation.
-6. Commit, push the exact branch SHA, and return base, candidate, changed files,
-   each kind the change touches with the builder it used, evidence and
-   remaining Unknowns.
+5. For shipped-data, save or visual behaviour, name the release
+   witnesses that must run. Fixture-only tests never claim install validation.
+6. Commit on a branch and open a pull request that states the base, changed
+   files, each kind the change touches with the builder it used, evidence and
+   remaining Unknowns. Maintainers review and land it.
 
 A story writes one `docs/<NNNN>/story.md` in the form `docs/STORY-FORMAT.md`
-states (owner): a plain Result, numbered Rules each named by a Proof row, at
+states: a plain Result, numbered Rules each named by a Proof row, at
 most 6144 bytes. Long evidence goes to the review report. `internal/storydoc`
 checks it.
 
@@ -159,12 +159,12 @@ repeats the same failure shape, or a new rule is proposed.
 
 ## Prose
 
-Write documents in English and owner chat in Russian.
+Write documents in English.
 
 - Lead with the result. State facts directly.
 - Use short sentences, concrete nouns, exact counts, paths, commits, and
   confidence levels.
-- Separate observation, inference, owner direction, and Unknown. Do not turn a
+- Separate observation, inference, maintainer direction, and Unknown. Do not turn a
   bounded search into a universal claim.
 - Name the input and instrument beside a derived number. A conclusion may claim
   no more than the evidence excludes.
