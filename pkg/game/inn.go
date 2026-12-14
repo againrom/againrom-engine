@@ -31,13 +31,22 @@ type innProfile struct {
 	// shows no room tip, whether a map visit to the Inn shows this page
 	// rather than its delivery list, and whether the page is a quest card
 	// board.
-	seatList                         func(t *townScreen, p innProfile) ([]innSeat, int)
-	pageSeats                        func(v roomPageView, r *town.RoomSpec, page *screenart.Set, list []innSeat, hires int, font *text.Font) ([]roomSeatInput, ui.RoomPerson)
-	mark                             int
-	markAppearance                   *town.SeatAppearance
-	pageFont                         func(in *InstallResources, base *text.Font) *text.Font
-	openSeat                         int
-	noRoomTip, visitPage, questBoard bool
+	seatList             func(t *townScreen, p innProfile) ([]innSeat, int)
+	pageSeats            func(v roomPageView, r *town.RoomSpec, page *screenart.Set, list []innSeat, hires int, font *text.Font) ([]roomSeatInput, ui.RoomPerson)
+	mark                 int
+	markAppearance       *town.SeatAppearance
+	pageFont             func(in *InstallResources, base *text.Font) *text.Font
+	openSeat             int
+	noRoomTip, visitPage bool
+	board                *innBoard
+}
+
+// innBoard is a quest card board's data: the main text row each caption
+// takes while the board lists a reward, and the reward list's cells per row
+// (the list takes the quest cards' first cell and steps).
+type innBoard struct {
+	awardCaption map[int]int
+	awardColumns int
 }
 
 // keepFont is the page font of a page that draws in the page's own font.
@@ -112,7 +121,7 @@ func init() {
 		innSessionMode: {pageFont: cardPageFont, openSeat: -1, seatList: questSeatList, pageSeats: questPageSeats, identityActors: true, keyedActors: true,
 			sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
-			mark: mainSlotQuestGiven, questBoard: true,
+			mark: mainSlotQuestGiven, board: &innBoard{awardCaption: map[int]int{351: 356, 352: 357}, awardColumns: 3},
 			markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}, {Value: "price", Place: int(ui.RoomCaptionBottomLeft)}}},
 			noRoomTip:      true, visitPage: true},
 	}

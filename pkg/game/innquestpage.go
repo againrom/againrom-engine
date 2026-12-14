@@ -29,7 +29,7 @@ const (
 // questPage reports whether the shown inn page is a map Inn's whose profile
 // seats the Inn's quest cards for the visitor.
 func (t *townScreen) questPage() bool {
-	return t != nil && t.visit != nil && t.innProfile().questBoard
+	return t != nil && t.visit != nil && t.innProfile().board != nil
 }
 
 // pageRoom is room r as the page shows it now: only the buttons whose
@@ -49,17 +49,13 @@ func (t *townScreen) pageRoom(r *town.RoomSpec) *town.RoomSpec {
 		out.Seats = r.QuestSeats
 		if t.rewardPage() {
 			grid := *r.QuestSeats
-			grid.Columns, grid.Rows = rewardColumns, (grid.Columns*grid.Rows+rewardColumns-1)/rewardColumns
+			cols := t.innProfile().board.awardColumns
+			grid.Columns, grid.Rows = cols, (grid.Columns*grid.Rows+cols-1)/cols
 			out.Seats = &grid
 		}
 	}
 	return &out
 }
-
-// rewardCaptions are the main text rows the page's Get and About quest
-// plaques take while it shows a reward list: Select and About award
-// (R2-ENGINE-3931).
-var rewardCaptions = map[int]int{351: 356, 352: 357}
 
 // questListButton is plaque b as the page's state shows it: the quest
 // captions over offers, the award captions over a reward list, none over an
@@ -68,7 +64,7 @@ func (t *townScreen) questListButton(b town.ButtonSpec) town.ButtonSpec {
 	if !t.questPage() || b.Caption == nil {
 		return b
 	}
-	to, ok := rewardCaptions[*b.Caption]
+	to, ok := t.innProfile().board.awardCaption[*b.Caption]
 	if !ok {
 		return b
 	}
@@ -80,10 +76,6 @@ func (t *townScreen) questListButton(b town.ButtonSpec) town.ButtonSpec {
 	}
 	return b
 }
-
-// rewardColumns is the reward list's cells per row; the list takes the quest
-// cards' first cell and steps (R2-ENGINE-3855; DIV-5310 for the place).
-const rewardColumns = 3
 
 // questAction is Get and About quest on the selected card. Get marks the
 // card GIVEN, takes the mark off a card that has it and moves it from any
