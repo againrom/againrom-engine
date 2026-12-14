@@ -380,6 +380,7 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 // (R2-ENGINE-3903, R2-ENGINE-3904): XP, Upgrade, magic and Selected.
 const (
 	mainSlotRewardXP       = 0x2e
+	mainSlotRewardMoney    = 0x4a
 	mainSlotRewardUpgrade  = 0x161
 	mainSlotRewardMagic    = 0x162
 	mainSlotRewardSelected = 0x163
@@ -396,7 +397,8 @@ var (
 // frame 0 of the money picture at the corner and its number, experience
 // the XP row and its number, an item its inventory picture, with the
 // Upgrade and magic rows when it is past the second cell and the cell before
-// it is gold or experience; the chosen cell adds the Selected row.
+// it is gold or experience; the clicked cell is outlined and the chosen cell
+// adds the Selected row.
 func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 	o := list[i].quest
 	if o.Kind != 0 {
@@ -404,6 +406,15 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 	}
 	row := func(slot int, at image.Point) ui.RoomCaption {
 		return ui.RoomCaption{Text: mainWord(&t.in.Words, slot, false), At: at, Centred: true}
+	}
+	in.outlined = i == t.composed.seat
+	switch {
+	case o.Key == "treasurexp":
+		in.hover = []string{mainWord(&t.in.Words, mainSlotRewardXP, false)}
+	case o.Item == 0:
+		in.hover = []string{mainWord(&t.in.Words, mainSlotRewardMoney, false)}
+	case t.visit.live.mission != nil:
+		in.hover = itemInstanceInfoLines(sim.PlainItem(o.Item), t.visit.live.mission.table, t.in.Words)
 	}
 	if i == t.visit.given {
 		selected := row(mainSlotRewardSelected, rewardSelectedAt)

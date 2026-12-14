@@ -556,3 +556,42 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 		t.Fatalf("no failed notice among %v", v.f.live.view.MessageLines())
 	}
 }
+
+func TestSessionInnRewardItemCellIsOutlinedWhenClickedAndSelectPutsItInThePack(t *testing.T) {
+	c := visitCasesOf(67)[1]
+	c.mapB = func(t *testing.T) []byte {
+		return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
+			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7}}})
+	}
+	v := visitEnter(t, c)
+	s, w := v.f.townUI, v.f.live.world
+	policy := w.CurrentPolicy()
+	policy.ROM2.InnQuests = []sim.InnQuest{{Kind: 1, State: 1, Owner: s.visit.owner, Giver: 7, Subject: uint32(v.hero), Count: 1, Progress: 1, Reward: 1249, Ready: true,
+		Prizes: []sim.ItemInstance{sim.PlainItem(3661), sim.PlainItem(3662)}}}
+	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	addRoomSounds(v.f)
+	if d, ok := s.composedTown(); ok {
+		room := s.displayRoom()
+		s.composed.art[d.Town+"/"+room] = &townRoomArt{scene: &town.Art{Frames: map[string][]image.Image{}}, page: recordPageArt(d.Room(room))}
+	}
+	list := s.questSeats()
+	s.SelectTownSquare(2)
+	cells := make([]roomSeatInput, len(list))
+	for i := range cells {
+		s.rewardCell(list, i, &cells[i])
+	}
+	if cells[0].outlined || !cells[1].outlined || cells[2].outlined {
+		t.Fatalf("outlined cells %v %v %v after a click on the second cell, want only it", cells[0].outlined, cells[1].outlined, cells[2].outlined)
+	}
+	if len(cells[1].hover) == 0 || len(cells[2].hover) != 1 || len(cells[3].hover) != 1 {
+		t.Fatalf("hover item %q gold %q xp %q; want the item lines and one word each for gold and experience", cells[1].hover, cells[2].hover, cells[3].hover)
+	}
+	s.TownSquareButton(0)
+	s.Back()
+	items, _ := w.CarriedItems(v.hero)
+	if !slices.ContainsFunc(items, func(it sim.ItemInstance) bool { return it.Code == 3662 }) || len(w.CurrentPolicy().ROM2.InnQuests) != 0 {
+		t.Fatalf("pack %v, quests %v; want the clicked item taken and the list gone", items, w.CurrentPolicy().ROM2.InnQuests)
+	}
+}
