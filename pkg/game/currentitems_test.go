@@ -608,7 +608,7 @@ func TestCurrentItemSplitPreservesIndependentChildren(t *testing.T) {
 			split = item
 		}
 	}
-	if split.ID == 0 || split.Spell == 0 || split.Value.Count != 1 {
+	if split.ID == 0 || split.Spell == 0 || split.Value.Count != 2 {
 		t.Fatal("split child identities lost", split)
 	}
 	currentItemRoundTrip(t, cold)

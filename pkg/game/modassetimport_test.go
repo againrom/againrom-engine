@@ -331,7 +331,7 @@ func TestImportTakesEverySortTheTreeKeepsUnderAssets(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("the import takes %v; the tree keeps %v", got, want)
 	}
-	if kinds := modAssetKinds(); !reflect.DeepEqual(kinds, []string{"items", "bodies", "speakers", "towns", "spells"}) {
+	if kinds := modAssetKinds(); !reflect.DeepEqual(kinds, []string{"items", "bodies", "speakers", "towns", "spells", "documents"}) {
 		t.Fatalf("the import's kinds are %v", kinds)
 	}
 

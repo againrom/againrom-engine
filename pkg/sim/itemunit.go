@@ -24,10 +24,15 @@ const (
 	UnitPricedObject
 	// UnitObject keeps the saved object alone.
 	UnitObject
-	// UnitMerge keeps what a container merge retains: the item, its price,
-	// its kind and its native record apart from the record's identity and
-	// runtime words.
+	// UnitMerge keeps what a new container merge compares (ITEM-STACK-003):
+	// the item code and stackability, the price and the native record apart
+	// from the record's identity and runtime words. Kind, weight and
+	// equipment operands are left out; the destination keeps its own.
 	UnitMerge
+	// UnitLoaded is a saved container's cells as restored: UnitMerge with
+	// kind, weight and equipment operands compared again, so a save that
+	// holds two stacks of one code restores two stacks.
+	UnitLoaded
 	// UnitWorn keeps the item across worn changes, a Weapon's owned Spell
 	// left out: TakeOffWorn deletes it and WearWorn builds it again, so the
 	// Weapon taken off is the one worn before.
@@ -64,6 +69,10 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 	case UnitPricedObject:
 		return i.ObjectID == j.ObjectID && i.Price == j.Price && ItemEqual(i, j)
 	case UnitMerge:
+		i.WeightPresent, i.Weight, i.SourceEquipment = false, 0, SourceEquipment{}
+		j.WeightPresent, j.Weight, j.SourceEquipment = false, 0, SourceEquipment{}
+		return ItemEqual(i, j) && i.Price == j.Price && nativeItemMergeEqual(i.NativeRecord, j.NativeRecord)
+	case UnitLoaded:
 		return ItemEqual(i, j) && i.Price == j.Price && i.Kind == j.Kind && nativeItemMergeEqual(i.NativeRecord, j.NativeRecord)
 	case UnitWorn:
 		i.SourceEquipment.Spell, j.SourceEquipment.Spell = SourceItemSpell{}, SourceItemSpell{}

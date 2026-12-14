@@ -153,31 +153,16 @@ func effectiveCensus(t *testing.T, bind bool) []string {
 	return out
 }
 
-// TestEffectiveMergeCensus: two bows whose effective operands are identical,
-// a plain one and one as its constructor writes it, end in one cell on every
-// route that puts an item in a pack, bound or unbound, in either order. A
-// bow whose Weapon byte 21 differs keeps its own cell from a constructed
-// one, and joins a plain one only where the stored-form rule already joined
-// it: an unbound incoming plain value (DIV-762). Without merge operands, as a
-// second-game world is built, every pair keeps its former outcome.
+// TestEffectiveMergeCensus: two bows of one code end in one cell on every
+// route that puts an item in a pack, bound or unbound, in either order,
+// whatever their weight or equipment operands: the merge compares the code
+// alone and the destination keeps its own fields (ITEM-STACK-003,
+// ITEM-MERGE-129; DIV-762, DIV-754).
 func TestEffectiveMergeCensus(t *testing.T) {
 	got := effectiveCensus(t, true)
-	t.Logf("census with merge operands:\n%s", strings.Join(got, "\n"))
 	for _, line := range got {
-		f := strings.Fields(line)
-		pair, merged := f[2], f[3] == "merged=true"
-		want := true
-		switch pair {
-		case "plain<-byte-21", "constructed<-byte-21", "byte-21<-constructed":
-			want = false
-		case "byte-21<-plain":
-			// The stored-form rule lets an unbound plain value take a held
-			// Item's blocks; a saved object joins by its operands only. A
-			// Sack on the map and a grant hold no saved object.
-			want = f[1] == "bound=false" || f[0] == "pickup" || f[0] == "grant"
-		}
-		if merged != want {
-			t.Errorf("%s: want merged=%v", line, want)
+		if !strings.HasSuffix(line, "merged=true") {
+			t.Errorf("%s: want merged=true", line)
 		}
 	}
 }
@@ -186,8 +171,8 @@ func TestEffectiveMergeCensus(t *testing.T) {
 // both orders, unbound and bound, and requires one cell holding both units
 // that keeps the destination: its object, form and weight. A bound incoming
 // object is retired, the saved pack weighs what the pack weighs, and the
-// pack survives a native continuation. A bow with Weapon byte 21 set keeps
-// its own cell beside the constructed bow.
+// pack survives a native continuation. A bow with Weapon byte 21 set joins
+// the constructed bow and the destination keeps its own form.
 func checkEffectiveRoute(t *testing.T, name string, boundIncoming bool) {
 	t.Helper()
 	var route func(t *testing.T, bind, bound bool, held, incoming ItemInstance) *World
@@ -236,8 +221,8 @@ func checkEffectiveRoute(t *testing.T, name string, boundIncoming bool) {
 			}
 		}
 		w := route(t, true, bound, built, packMergeBlockBow())
-		if len(w.carried[0]) != 2 {
-			t.Fatalf("bound %v: pack %s; want the byte-21 bow in its own cell", bound, packCells(w.carried[0]))
+		if len(w.carried[0]) != 1 || w.carried[0][0].Count != 2 || w.carried[0][0].SourceEquipment != built.SourceEquipment {
+			t.Fatalf("bound %v: pack %s; want the byte-21 bow in the destination's cell", bound, packCells(w.carried[0]))
 		}
 	}
 }
@@ -271,13 +256,13 @@ func TestGrantedBowJoinsTheBowOfEqualEffectiveOperands(t *testing.T) {
 }
 
 // Without merge operands, as a second-game world is built, a plain bow and a
-// constructed bow given as saved objects keep their cells.
-func TestWithoutMergeOperandsStoredFormsStayApart(t *testing.T) {
+// constructed bow given as saved objects join: the code alone is compared.
+func TestWithoutMergeOperandsStoredFormsJoin(t *testing.T) {
 	w := effectiveMergeWorld(t, false, true, []ItemStack{StackItem(packMergeBow, 1)}, []ItemStack{StackItem(packMergeBuiltBow(false), 1)})
 	if err := w.MoveCarried(8, 7, packMergeBow.Code, 1); err != nil {
 		t.Fatal(err)
 	}
-	if len(w.carried[0]) != 2 {
-		t.Fatalf("pack %s; want two cells", packCells(w.carried[0]))
+	if len(w.carried[0]) != 1 || w.carried[0][0].Count != 2 {
+		t.Fatalf("pack %s; want one cell x2", packCells(w.carried[0]))
 	}
 }

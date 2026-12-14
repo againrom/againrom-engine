@@ -71,7 +71,7 @@ func TestRearrangeCarriedUnequalQuantityAndIdentity(t *testing.T) {
 	for _, bound := range []bool{false, true} {
 		for _, count := range []uint32{1, 3} {
 			for _, whole := range []bool{false, true} {
-				w := effectiveMergeWorld(t, true, bound, []ItemStack{StackItem(packMergeBow, count), StackItem(packMergeBlockBow(), 2)}, nil)
+				w := effectiveMergeWorld(t, true, bound, []ItemStack{StackItem(packMergeBow, count), StackItem(packMergeCheap, 2)}, nil)
 				before := cloneStacks(w.carried[0])
 				Step(w, []Command{RearrangeCarried(7, 0, 1, whole)})
 				want := cloneStacks(before)

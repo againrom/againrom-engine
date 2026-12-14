@@ -11,8 +11,9 @@ import (
 // Bound objects retain their graph roots; returned values own their metadata.
 func foldContainer(c []ItemStack) []ItemStack { return foldStacks(c, false) }
 
-// foldStacks is foldContainer; with words, cells of unequal loaded words stay
-// apart.
+// foldStacks is foldContainer; with words it folds a restored container: cells
+// of unequal loaded words stay apart, and so do cells that differ in kind,
+// weight or equipment operands.
 func foldStacks(c []ItemStack, words bool) []ItemStack {
 	var out []ItemStack
 	for _, st := range c {
@@ -29,9 +30,14 @@ func foldStacks(c []ItemStack, words bool) []ItemStack {
 			// ItemEqual deliberately excludes transaction price for every
 			// non-Potion class. A container cell cannot: one Count has only
 			// one Price to preserve, so equal objects bought for different
-			// amounts remain separate cells. Kind is retained for the same
-			// reason (DIV-747): one cell cannot preserve two concrete kinds.
-			if nativeItemRecordEqual(out[k].NativeRecord, st.NativeRecord) && CanMergeItemValues(out[k].Instance(), st.Instance()) {
+			// amounts remain separate cells. A restored container compares
+			// kind, weight and equipment operands too, so a save's cells
+			// stay as saved; a new fold keeps the destination's.
+			rule := UnitMerge
+			if words {
+				rule = UnitLoaded
+			}
+			if nativeItemRecordEqual(out[k].NativeRecord, st.NativeRecord) && SameUnit(out[k].Instance(), st.Instance(), rule) {
 				out[k].Count += st.Count
 				merged = true
 				break
@@ -324,7 +330,7 @@ func normaliseHoldings(ents []Entity, in []Stock) ([][]ItemStack, [][EquipSlots]
 	}
 	for i := range out {
 		if !ordered[i] {
-			out[i] = foldContainer(out[i])
+			out[i] = foldStacks(out[i], true)
 		}
 	}
 	for _, st := range in {

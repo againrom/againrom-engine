@@ -45,6 +45,7 @@ modder or developer can notice gets no entry.
 - [BASE] The mission screen now stacks its parts as the original does: the message lines lie under the tip, the quest card and the chat line, and the side panels, boxes, menu and pointer paint over them in the original's order.
 - [BASE] When a quick save, an autosave or a save is refused, the message is now in the game's language: Russian on a Russian install.
 - [ROM2] Shields, potions, books and scrolls bought or carried in the second game are now saved with the item type the original gives them; older saves still load.
+- [BASE] Two stacks of the same item that differ only in hidden fields (stored weight, kind or equipment bytes) now merge into one when picked up, moved or taken off, as in the original; a save that holds them apart still loads as two.
 
 ### For map makers and modders
 

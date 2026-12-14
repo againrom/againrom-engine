@@ -377,7 +377,7 @@ func TestItemObjects1115LiveSplitProjectsNewChildrenAndUnknowns(t *testing.T) {
 		}
 	}
 	locations := r.Locations(split.ID)
-	if split.ID == 0 || len(locations) != 1 || locations[0].Owner.Kind != sim.SavedOwnerActorPack || split.Value.Count != 1 || split.Effects[0] == split.Effects[1] || split.Effects[0] == parent.Effects[0] || split.Spell == parent.Spell || split.Coverage.Unknown&sim.SavedUnknownF47 == 0 {
+	if split.ID == 0 || len(locations) != 1 || locations[0].Owner.Kind != sim.SavedOwnerActorPack || split.Value.Count != 2 || split.Effects[0] == split.Effects[1] || split.Effects[0] == parent.Effects[0] || split.Spell == parent.Spell || split.Coverage.Unknown&sim.SavedUnknownF47 == 0 {
 		t.Fatal("split identity/alias or explicit constructor Unknown lost", split)
 	}
 	for _, binding := range state.Objects.Items {

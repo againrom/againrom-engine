@@ -157,8 +157,8 @@ func TestMovedBowJoinsTheEqualBoundBow(t *testing.T) {
 // A bow looted from a map archer is the constructor's bow, and it joins the
 // pack's plain bow as that plain bow, which constructs to the same value
 // (ITEM-STACK-003, ITEM-MERGE-129). A looted bow that differs from it only in
-// Weapon bytes 22 and 23 joins too; one that differs in another block byte
-// stays apart: DIV-762 keeps that operand.
+// Weapon bytes 22 and 23 joins too, and so does one that differs in another
+// block byte: the merge compares the code alone (DIV-762).
 func TestLootedBowJoinsThePlainBow(t *testing.T) {
 	for _, bound := range []bool{true, false} {
 		w := packMergeWorld(t, true, bound, []ItemStack{StackItem(packMergeBow, 1)}, nil, packMergeBuiltBow(false), packMergeBuiltBow(true), packMergeBlockBow())
@@ -167,13 +167,12 @@ func TestLootedBowJoinsThePlainBow(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := w.carried[0]
-		if len(got) != 2 || got[0].ObjectID != held || got[0].Count != 3 || got[0].WeightPresent ||
-			!ItemEqual(got[1].Instance(), packMergeBlockBow()) || got[1].Count != 1 {
-			t.Fatalf("bound %v: pack after the loot %s; want the plain bow x3 and the bow with another block byte x1", bound, packCells(got))
+		if len(got) != 1 || got[0].ObjectID != held || got[0].Count != 4 || got[0].WeightPresent {
+			t.Fatalf("bound %v: pack after the loot %s; want the plain bow x4", bound, packCells(got))
 		}
 		if bound {
-			if w.savedObjects.item(held).Value.Count != 3 {
-				t.Fatalf("held object count %d, want 3", w.savedObjects.item(held).Value.Count)
+			if w.savedObjects.item(held).Value.Count != 4 {
+				t.Fatalf("held object count %d, want 4", w.savedObjects.item(held).Value.Count)
 			}
 			reloadOperations(t, w)
 		}
@@ -191,8 +190,8 @@ func packMergeTailBow(a, b byte) ItemInstance {
 // A bow that differs from the held bow only in Weapon bytes 22 and 23 is one
 // item to the player: it joins the held bow, which keeps its own two bytes,
 // and the incoming Item's are dropped with it (ITEM-STACK-003,
-// ITEM-MERGE-129, DIV-762). A bow that differs in another block byte stays
-// apart, and every cell survives a cold reload.
+// ITEM-MERGE-129, DIV-762). A bow that differs in another block byte joins
+// the same way, and the cell survives a cold reload.
 func TestPickupJoinsTheBowDifferingInWeaponBytes22And23(t *testing.T) {
 	for _, bound := range []bool{true, false} {
 		held := packMergeTailBow(1, 2)
@@ -202,9 +201,8 @@ func TestPickupJoinsTheBowDifferingInWeaponBytes22And23(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := w.carried[0]
-		if len(got) != 2 || got[0].ObjectID != id || got[0].Count != 4 || got[0].SourceEquipment != held.SourceEquipment ||
-			got[1].Count != 1 || got[1].SourceEquipment.Attack[21] != 9 {
-			t.Fatalf("bound %v: pack after the pickup %s; want the held bow x4 with its own bytes and the block-byte bow x1", bound, packCells(got))
+		if len(got) != 1 || got[0].ObjectID != id || got[0].Count != 5 || got[0].SourceEquipment != held.SourceEquipment {
+			t.Fatalf("bound %v: pack after the pickup %s; want the held bow x5 with its own bytes", bound, packCells(got))
 		}
 		if bound && w.savedObjects.item(id).Value.SourceEquipment != held.SourceEquipment {
 			t.Fatalf("held object blocks %+v, want the destination's", w.savedObjects.item(id).Value.SourceEquipment)

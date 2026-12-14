@@ -79,13 +79,29 @@ func TestNativeItemsWithDistinctObjectKeysJoinThePack(t *testing.T) {
 		func(i *ItemInstance) { i.NativeRecord.Token.Reference++ },
 		func(i *ItemInstance) { i.NativeRecord.F48++ },
 		func(i *ItemInstance) { i.Price++ },
-		func(i *ItemInstance) { i.WeightPresent = true; i.Weight = 1 },
 		func(i *ItemInstance) { i.Effects = []ItemEffect{{Kind: 12, Operand: 1}} },
 	} {
 		other := b.Clone()
 		change(&other)
 		if CanMergeItemValues(a, other) {
 			t.Fatal("distinct retained values merge")
+		}
+	}
+	// The merge compares the code alone for kind, weight and equipment
+	// operands (DIV-747, DIV-754, DIV-762); a restored container keeps them
+	// as saved.
+	for _, change := range []func(*ItemInstance){
+		func(i *ItemInstance) { i.Kind = a.Kind + 1 },
+		func(i *ItemInstance) { i.WeightPresent = true; i.Weight = 5 },
+		func(i *ItemInstance) { i.SourceEquipment.Attack[21] = 9 },
+	} {
+		other := b.Clone()
+		change(&other)
+		if !CanMergeItemValues(a, other) {
+			t.Fatal("equal-code items differing in kind, weight or equipment stay apart")
+		}
+		if SameUnit(a, other, UnitLoaded) {
+			t.Fatal("a restored container folds cells that differ in kind, weight or equipment")
 		}
 	}
 }
