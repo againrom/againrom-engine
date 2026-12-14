@@ -167,6 +167,8 @@ func init() {
 	worldWriters = append(worldWriters, "RefreshPlayerBooks")
 	worldMethods = append(worldMethods, "DeclareOutposts", "AdoptLoadedOutposts", "Outposts")
 	worldWriters = append(worldWriters, "DeclareOutposts", "AdoptLoadedOutposts")
+	worldMethods = append(worldMethods, "MarkSelfDiplomacy")
+	worldWriters = append(worldWriters, "MarkSelfDiplomacy")
 	worldMethods = append(worldMethods, "FillReturnedPools", "CopyCarriedInputs")
 	worldWriters = append(worldWriters, "FillReturnedPools", "CopyCarriedInputs")
 	slices.Sort(worldMethods)

@@ -67,6 +67,19 @@ func TestOutpostTypeTenPassBuildsOneOutpostPerComputerGroup(t *testing.T) {
 	if o := outpostOf(t, w, 3, 7); o.Reload != 120 || o.Countdown != 120 || o.Radius != 0 {
 		t.Fatalf("owner 3 group 7 = %+v, want the defaults", o)
 	}
+	// The map build's Self loop marks every unit of a computer owner whose
+	// byte toward Self has bits 0..2 clear, and only with the gate open
+	// (R2-ENGINE-535, R2-ENGINE-4044).
+	w = outpostWorld(t)
+	w.MarkSelfDiplomacy(false, SelfSlot)
+	w.MarkSelfDiplomacy(true, 0)
+	w.relations.Set(3, SelfSlot, 4)
+	w.MarkSelfDiplomacy(true, SelfSlot)
+	for id, want := range map[EntityID]bool{1: false, 2: true, 3: true, 4: true, 5: false} {
+		if e, _ := w.Entity(id); e.SuppressRewards != want {
+			t.Fatalf("unit %d reward mark %v, want %v", id, e.SuppressRewards, want)
+		}
+	}
 }
 
 func TestOutpostShutGateAndFirstGameBuildNone(t *testing.T) {
@@ -313,5 +326,55 @@ func TestOutpostMemberWithNoCellStaysAway(t *testing.T) {
 		if i < 0 || w.entities[i].X != want.X || w.entities[i].Y != want.Y {
 			t.Fatalf("member %d at %d did not come back on its cell", want.ID, i)
 		}
+	}
+}
+
+// An entry with flag 1 gives its Outpost the action slot its position names:
+// the Outpost runs it once at its build and once after each return, not once
+// per member (R2-ENGINE-510, R2-ENGINE-4084). An entry without flag 1 runs
+// none, and the slot survives the byte form.
+func TestOutpostRunsItsActionAtBuildAndAfterEachReturn(t *testing.T) {
+	s, err := NewROM2Script(nil, []ScriptInstant{
+		{Op: ScriptInstantIncVariable, Args: [scriptParams]int32{1}},
+		{Slot: 2, Op: ScriptInstantIncVariable, Args: [scriptParams]int32{2}},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := NewSpelledWorld(1, Bounds{Width: 32, Height: 32}, ModeCanonical, nil, []Entity{
+		outpostActor(1, SelfSlot, 3, 9, 20), outpostActor(2, 2, 7, 10, 10), outpostActor(3, 2, 7, 13, 11),
+		outpostActor(4, 2, 8, 20, 20)}, s, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.DeclareOutposts(OutpostMap{Runs: true, Entries: []OutpostEntry{
+		{Group: 7, Percent: 1, Flags: 1, Action: 2}, {Group: 8, Percent: 1, Action: 0},
+	}})
+	if o := outpostOf(t, w, 2, 7); !o.HasAction || o.Action != 2 {
+		t.Fatalf("group 7 Outpost = %+v, want action slot 2", o)
+	}
+	if got := [2]int32{w.registerAt(1), w.registerAt(2)}; got != [2]int32{0, 1} {
+		t.Fatalf("after the build registers 1, 2 = %v, want [0 1]", got)
+	}
+	if !w.remove([]EntityID{2, 3}) {
+		t.Fatal("remove")
+	}
+	worldPasses(w, 3)
+	if indexOfEntity(w.entities, 2) < 0 || indexOfEntity(w.entities, 3) < 0 {
+		t.Fatal("group 7 did not come back")
+	}
+	if got := [2]int32{w.registerAt(1), w.registerAt(2)}; got != [2]int32{0, 2} {
+		t.Fatalf("after one return of two members registers 1, 2 = %v, want [0 2]", got)
+	}
+	data, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back World
+	if err := back.UnmarshalBinary(data); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(back.Outposts(), w.Outposts()) || back.Hash() != w.Hash() {
+		t.Fatal("the action slot does not survive the byte form")
 	}
 }

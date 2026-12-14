@@ -374,6 +374,9 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 		if err := r.fill.seatLocalHuman(ms.World); err != nil {
 			return preparedMap{}, err
 		}
+		// The Self loop reads the local seat, so it runs after it; a LOAD
+		// reads the mark from the file instead (R2-ENGINE-535).
+		ms.World.MarkSelfDiplomacy(mapload.SelfMark(ms.Map))
 	}
 	err = seatWorld(r, ports.rules(), ports.install.missionTable(), ms, mv.Viewer)
 	if err != nil {

@@ -21,6 +21,10 @@ type Outpost struct {
 	Counting     bool
 	Members      []PassiveBody
 	KeepsID      bool `json:",omitempty"`
+	// HasAction and Action are +0xb8: the script action slot the Outpost
+	// runs at its build and after each return (R2-ENGINE-510, R2-ENGINE-4084).
+	HasAction bool  `json:",omitempty"`
+	Action    int32 `json:",omitempty"`
 }
 
 // OutpostMap is what a map gives the type-10 pass: whether the pass runs
@@ -50,12 +54,17 @@ var MapOutpostRule = OutpostRule{IgnoresGate: false, AnyOwner: false, ProfileRet
 var SessionOutpostRule = OutpostRule{IgnoresGate: true, AnyOwner: true, ProfileReturn: true, KeepsID: true}
 
 // OutpostEntry is the part of a type-10 entry the pass carries: the group
-// number it matches, the reload percent and the flag bits (R2-ASSET-120).
+// number it matches, the reload percent, the flag bits (R2-ASSET-120) and the
+// action slot its position names, OutpostNoAction for none.
 type OutpostEntry struct {
 	Group   uint32
 	Percent int32
 	Flags   uint32
+	Action  int32
 }
+
+// OutpostNoAction is an entry whose position names no action node.
+const OutpostNoAction int32 = -1
 
 const (
 	// outpostScale is S of R2-ENGINE-1819: the constructor's 100.
@@ -64,6 +73,9 @@ const (
 	outpostPercent = 120
 	// outpostKeepsSpread is the entry flag whose absence sets the radius to 0.
 	outpostKeepsSpread = 2
+	// outpostRunsAction is the entry flag that sets the action; a matching
+	// entry without it sets none (R2-ENGINE-1670).
+	outpostRunsAction = 1
 	// outpostLoadedReload is the reload a loaded Outpost holds (R2-SESSION-503).
 	outpostLoadedReload = 120
 	sessionReturnPasses = 60
@@ -145,6 +157,11 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 			if e.Flags&outpostKeepsSpread == 0 {
 				o.Radius = 0
 			}
+			o.HasAction = e.Flags&outpostRunsAction != 0 && e.Action >= 0
+			o.Action = 0
+			if o.HasAction {
+				o.Action = e.Action
+			}
 		}
 		o.Countdown = o.Reload
 		for _, i := range members {
@@ -154,6 +171,20 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 			o.Members = append(o.Members, t)
 		}
 		w.outposts = append(w.outposts, o)
+	}
+	// Each Outpost then runs its action once, in build order. The original runs
+	// it inside its group loop; this build runs it after, so an action cannot
+	// change the Groups the loop still reads.
+	for _, o := range slices.Clone(w.outposts) {
+		w.runOutpostAction(o)
+	}
+}
+
+// runOutpostAction runs an Outpost's action slot once through the script's
+// slot runner; an Outpost with none runs nothing.
+func (w *World) runOutpostAction(o Outpost) {
+	if o.HasAction {
+		w.runSlotAction(o.Action)
 	}
 }
 
@@ -296,6 +327,9 @@ func (w *World) returnOutpostMembers(k int) {
 	if len(placed) != 0 {
 		w.reformOutpostGroup(o.Owner, o.Group, placed)
 	}
+	// The action runs once after the member loop, not once per member
+	// (R2-ENGINE-4084).
+	w.runOutpostAction(o)
 }
 
 // outpostRebuild readies one member's return: the id the actor takes, whether

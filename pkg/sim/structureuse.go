@@ -201,7 +201,7 @@ func (w *World) advanceStructureUse(scratch *routeScratch, i int) bool {
 func (w *World) applyStructureUse(i, si int) {
 	s := w.structures[si]
 	if slot := s.pointerSlot(); slot > 0 {
-		w.runStructureAction(slot)
+		w.runSlotAction(slot)
 		return
 	}
 	if class := w.visitClass(s.Kind); class != VisitNone {
@@ -242,9 +242,10 @@ func (w *World) applyStructureUse(i, si int) {
 	*w = n
 }
 
-// runStructureAction runs, once per arrival, the instant compiled from source
-// action slot slot; a slot no instant came from runs nothing.
-func (w *World) runStructureAction(slot int32) {
+// runSlotAction runs the instant compiled from source action slot slot: once
+// per Pointer arrival, and an Outpost's action; a slot no instant came from
+// runs nothing.
+func (w *World) runSlotAction(slot int32) {
 	if w.script == nil {
 		return
 	}

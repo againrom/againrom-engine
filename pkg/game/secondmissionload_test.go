@@ -100,8 +100,12 @@ func secondMissionMap(w, h int) []byte { return secondMissionMapOf(w, h, secondM
 type secondMissionContent struct {
 	players int
 	stances map[[2]int]uint16
-	objects []alm.Object
-	actions []alm.ScriptNode
+	// names and participants replace a roster record's name and its
+	// participant word, by record.
+	names        map[int]string
+	participants map[int]uint32
+	objects      []alm.Object
+	actions      []alm.ScriptNode
 	// conditions are the type-7 condition nodes.
 	conditions []alm.ScriptNode
 	// scenario are more files of the scenario archive, other missions maps.
@@ -159,6 +163,12 @@ func secondMissionMapOf(w, h int, c secondMissionContent) []byte {
 	}
 	for at, w := range c.stances {
 		le.PutUint16(group[76*at[0]+alm.GroupRelations+2*at[1]:], w)
+	}
+	for i, name := range c.names {
+		copy(group[76*i+0x0c:76*i+0x2c], append([]byte(name), make([]byte, 0x20)...))
+	}
+	for i, p := range c.participants {
+		le.PutUint32(group[76*i+4:], p)
 	}
 	var objects []byte
 	for _, o := range c.objects {

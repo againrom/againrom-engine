@@ -45,7 +45,7 @@ func TestExtendedSecondGameScriptKeepsItsPointerSlots(t *testing.T) {
 	if sign.UseAmount != 1 {
 		t.Fatalf("Pointer %+v, want slot 1", sign)
 	}
-	// runStructureAction runs the instant whose slot is the Pointer's.
+	// runSlotAction runs the instant whose slot is the Pointer's.
 	var ran *sim.ScriptInstant
 	for _, in := range w.Script().Instants() {
 		if in.Slot == sign.UseAmount {

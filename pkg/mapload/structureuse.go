@@ -31,14 +31,9 @@ func PointerSlots(m *alm.Map) []int32 {
 func pointerSlots(objects []alm.Object, recs []alm.StructureAction, actions []alm.ScriptNode) []int32 {
 	var out []int32
 	for _, r := range recs {
-		if r.Gate == 0 || uint64(r.Position) >= uint64(len(actions)) {
+		slot, ok := actionSlot(actions, r.Position)
+		if r.Gate == 0 || !ok {
 			continue
-		}
-		slot := int32(0)
-		for _, n := range actions[:r.Position] {
-			if runtimeAction(n) {
-				slot++
-			}
 		}
 		for i, o := range objects {
 			if uint32(o.Field12) != r.ID || !sim.PointerKind(uint16(byte(o.Kind))) {
@@ -51,6 +46,22 @@ func pointerSlots(objects []alm.Object, recs []alm.StructureAction, actions []al
 		}
 	}
 	return out
+}
+
+// actionSlot is the compiler's source slot of the action node at position: the
+// count of earlier nodes runtimeAction admits (R2-ENGINE-520, R2-ENGINE-1670).
+// ok is false for a position past the action array.
+func actionSlot(actions []alm.ScriptNode, position uint32) (int32, bool) {
+	if uint64(position) >= uint64(len(actions)) {
+		return 0, false
+	}
+	slot := int32(0)
+	for _, n := range actions[:position] {
+		if runtimeAction(n) {
+			slot++
+		}
+	}
+	return slot, true
 }
 
 // StructureUseMetadata resolves the two named original potion identities from

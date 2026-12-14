@@ -22,6 +22,7 @@ type gameProfile struct {
 	// creatureAim: the creature slot cast's aims and planner gates.
 	creatureAim            creatureAimProfile
 	suppressedRewards      bool
+	selfMark               bool
 	fillsEmptyCreatureBook bool
 	// deathRollAt64: the death roll admits type id 0x40 (R2-ENGINE-940).
 	deathRollAt64 bool
@@ -402,6 +403,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				groupRoute:                 secondGameGroupRoute,
 				creatureAim:                secondGameCreatureAim,
 				suppressedRewards:          true,
+				selfMark:                   true,
 				fillsEmptyCreatureBook:     true,
 				deathRollAt64:              true,
 				deathItemRoll:              true,
