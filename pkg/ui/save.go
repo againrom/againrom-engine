@@ -649,6 +649,10 @@ type GameMenuProfile struct {
 	NativeMissionWindows bool
 	// MissionBackdrop overrides the popup wash; zero keeps the notice backdrop.
 	MissionBackdrop color.RGBA
+	// ShadowInPanel keeps the menu window's frame shadow in the panel's own
+	// picture, toned where the picture is empty; otherwise the shadow remaps
+	// the scene under the panel (MENU-ART-014, DIV-2725).
+	ShadowInPanel bool
 	// WindowsCloseMenu makes the last button of a window opened from the menu
 	// (and Escape on it) close the window and the menu, back to the screen
 	// behind; otherwise it returns to the menu's root.

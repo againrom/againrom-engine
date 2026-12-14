@@ -27,6 +27,11 @@ type MissionScreen struct {
 	// MovieOnScreen centres a movie on the live frame at its 640x480 place
 	// plus the centring offset, with black around it.
 	MovieOnScreen bool
+	// ShroudGradient shades a shroud quad by its corner levels interpolated
+	// across its two triangles, darkening each channel by level/16, instead
+	// of the span ramp through the shroud table; no claim of the second game
+	// states its shroud pass.
+	ShroudGradient bool
 }
 
 // SetMissionScreen adopts the game's mission screen layout data.

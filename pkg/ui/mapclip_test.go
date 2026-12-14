@@ -17,9 +17,10 @@ type mapCoverageTarget struct {
 func (r *mapCoverageTarget) DrawTriangles(vertices []ebiten.Vertex, indices []uint16, _ *ebiten.Image, _ *ebiten.DrawTrianglesOptions) {
 	vertices = append([]ebiten.Vertex(nil), vertices...)
 	for i := range vertices {
-		vertices[i].ColorA = 1
+		vertices[i].ColorR, vertices[i].ColorG, vertices[i].ColorB, vertices[i].ColorA = 1, 1, 1, 1
+		vertices[i].Custom2, vertices[i].Custom3 = 0, (32+512)+1024*(32+512)
 	}
-	r.headlessShroudTarget.DrawTriangles(vertices, indices, nil, &ebiten.DrawTrianglesOptions{Blend: ebiten.BlendCopy})
+	r.headlessShroudTarget.DrawTrianglesShader(vertices, indices, nil, nil)
 }
 
 func TestMapViewportTerrainCoversFractionalSpansAndOrigins(t *testing.T) {

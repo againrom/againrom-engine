@@ -104,7 +104,7 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 	f := a.flow
 	g := p.dialog
 	dst := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
-	drawFrame(dst, g.frame(f.menuArt))
+	drawDialog(dst, f.menuFont, Dialog{Box: dst.Bounds(), Frames: []dialogFrame{f.menuPlacement().frame(g.frame(f.menuArt))}})
 	font := f.menuFont
 	title := gameMenuLabelText(p.title(f))
 	font.Draw(dst, title, g.Min.X+(p.titleSpan-font.Advance(title))/2, g.Min.Y+20, gameMenuText)

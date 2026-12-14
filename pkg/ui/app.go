@@ -4233,8 +4233,11 @@ func (a *App) paintGameMenuOnWideCanvas(dst *ebiten.Image) {
 	if p, ok := popupDim(dst.Bounds(), AuthoredNoticeBackdrop()); ok {
 		paintPopupDim(dst, &a.presentLog, p)
 	}
+	layout := newWideFrameLayout(dst.Bounds().Dx(), wideFrameCentered)
+	at, _ := layout.nativeToWide(image.Point{})
+	a.dialogueBackdrop.drawShadowPlan(dst, &a.presentLog, a.menuShadowPlan(at, 1, dst.Bounds()), text.Captured())
 	a.composeMenuCanvas(menuCompose{message: (*App).wideMenuMessageShown})
-	plan := newWideFrameLayout(dst.Bounds().Dx(), wideFrameCentered).plan()
+	plan := layout.plan()
 	blitNativeIntoWide(dst, a.menuCanvas, plan)
 	logNativeIntoWide(&a.presentLog, &a.menuLog, plan)
 }
@@ -4402,6 +4405,8 @@ func (a *App) drawMenuLayerOverMap(screen *ebiten.Image) {
 	op.GeoM.Translate(ox+float64(menuAt.X)*scale, oy+float64(menuAt.Y)*scale)
 	op.Filter = ebiten.FilterNearest
 	finalFrameFilter = a.frameFilter()
+	at := image.Pt(int(ox+float64(menuAt.X)*scale), int(oy+float64(menuAt.Y)*scale))
+	a.dialogueBackdrop.drawShadowPlan(screen, nil, a.menuShadowPlan(at, scale, screen.Bounds()), nil)
 	blitMenuOverMap(screen, menuCanvas, &op)
 	if len(kept) > 0 {
 		a.menuOverlay.draw(screen, kept, scale, ox+float64(menuAt.X)*scale, oy+float64(menuAt.Y)*scale)

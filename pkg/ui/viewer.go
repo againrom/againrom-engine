@@ -846,7 +846,9 @@ type Viewer struct {
 	noticeReplyHeld      int
 	noticeLayouts        [4]Dialog
 	dialogFrame          *DialogFrame
-	fogCanvas, fogInk    *ebiten.Image
+	fogCanvas, fogSteps  *ebiten.Image
+	fogTable             *ebiten.Image
+	fogTableFormat       [2]uint8
 	failureLoadCheck     func() bool
 	noticeBackdrop       color.RGBA
 	noticeBackdropCustom bool
@@ -4331,9 +4333,9 @@ func (v *Viewer) paintNotice(screen *ebiten.Image) {
 		return
 	}
 	l := v.noticeLayout()
-	row := l.styleRow()
-	if row.frameShadows {
-		body := image.Rectangle{Max: l.Box.Size().Sub(image.Pt(row.inset, row.inset))}
+	if l.shadowsOnScene() {
+		band := l.shadowBand()
+		body := image.Rectangle{Max: l.Box.Size().Sub(image.Pt(band, band))}
 		v.dialogueBackdrop.drawFrameShadows(screen, &v.canvasLog, l.Frame, body, at, scale, text.Captured()[:max(0, noticeCapture)])
 	}
 	if v.noticeFresh {
@@ -4345,7 +4347,7 @@ func (v *Viewer) paintNotice(screen *ebiten.Image) {
 	op.GeoM.Scale(scale, scale)
 	op.GeoM.Translate(float64(at.X), float64(at.Y))
 	clip := screen.Bounds()
-	if row.frameShadows {
+	if l.shadowsOnScene() {
 		clip = dialoguePolicyClip(v.dialogueBackdrop.policy, clip)
 	}
 	if clip.Empty() {

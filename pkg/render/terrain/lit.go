@@ -7,7 +7,7 @@ import "image"
 // cell is resolved and placed exactly as Composite does, but every terrain pixel
 // is attenuated by the per-vertex relief level (TERR-LIGHT-011). The level grid is
 // computed from the height field and the light (LevelGrid), and per pixel the row
-// is the bilinear interpolation of the cell's four corner levels (InterpRow),
+// is the flat blitter's ramp of the cell's four corner levels (InterpRow),
 // applied through the shading transform (ShadeRGBA) with the light's sky tint.
 //
 // A cell's four corner levels are the grid vertices at (col,row), (col+1,row),

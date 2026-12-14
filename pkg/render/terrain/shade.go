@@ -117,35 +117,37 @@ func TintChannel(ch, tint uint8) uint8 {
 	return ShadeChannel(ch, tint, identityLevel)
 }
 
-// InterpRow returns the attenuation row for a pixel at (x, y) inside a
-// cell-wide square, as the truncated bilinear interpolation of the cell's
-// four corner levels (TERR-LIGHT-011). Corners are l00 = top-left (the
-// cell's own vertex), l10 = top-right, l01 = bottom-left, l11 =
-// bottom-right.
+// InterpRow is the flat blitter's level at (x, y) of a cell-wide square: the
+// span ramp of InterpSpan over cell rows, its row step the difference shifted
+// right, rounding down (TERR-LIGHT-011). Corners are l00 = top-left (the
+// cell's own vertex), l10 = top-right, l01 = bottom-left, l11 = bottom-right.
 func InterpRow(l00, l10, l01, l11 uint8, x, y, cell int) int {
-	return InterpSpan(l00, l10, l01, l11, x, y, cell, cell)
+	return spanRamp(l00, l10, l01, l11, x, y, cell, cell, true)
 }
 
-// InterpSpan is InterpRow with the two axes' denominators given separately: the
-// fraction is x/spanX, y/spanY, and everything else — the corner order, the
-// bilinear blend, the truncation — is InterpRow's arithmetic unchanged. InterpRow
-// is exactly the equal-denominator call InterpSpan(.., cell, cell).
-//
-// The axes part company on a height-displaced cell: the level is still
-// interpolated across the cell's 32 columns, but down a drawn span whose
-// height is the column's own S(i) rather than the 32 rows of a square.
-// Passing that span here keeps the level ramp inside the pixels actually
-// drawn, and keeps the one place a level is computed a single place.
-//
-// A non-positive denominator on either axis has no fraction to take and returns
-// the top-left corner level, as InterpRow's own degenerate case always did.
+// InterpSpan is the one level ramp of a terrain quad, for the light and the
+// shroud (TERR-GEOM-033, TERR-FOG-037): at column x of spanX and row y of the
+// column's drawn span spanY, an accumulator in units of 0x200 a level, seeded
+// with 0x100, steps by the difference of the column's bottom and top levels
+// over spanY, truncated toward zero. The column's top and bottom levels step
+// evenly across the spanX columns. A non-positive span returns the top-left
+// level.
 func InterpSpan(l00, l10, l01, l11 uint8, x, y, spanX, spanY int) int {
+	return spanRamp(l00, l10, l01, l11, x, y, spanX, spanY, false)
+}
+
+// spanRamp is InterpSpan's arithmetic; floorStep divides the row step rounding
+// down, as the flat blitter's shift does, instead of toward zero.
+func spanRamp(l00, l10, l01, l11 uint8, x, y, spanX, spanY int, floorStep bool) int {
 	if spanX <= 0 || spanY <= 0 {
 		return int(l00)
 	}
-	fx := float64(x) / float64(spanX)
-	fy := float64(y) / float64(spanY)
-	top := float64(l00)*(1-fx) + float64(l10)*fx
-	bot := float64(l01)*(1-fx) + float64(l11)*fx
-	return int(top*(1-fy) + bot*fy)
+	top := int(l00)<<9 + (int(l10)-int(l00))*x*512/spanX
+	bot := int(l01)<<9 + (int(l11)-int(l01))*x*512/spanX
+	d := bot - top
+	step := d / spanY
+	if floorStep && d < 0 && d%spanY != 0 {
+		step--
+	}
+	return (top + 0x100 + y*step) >> 9
 }

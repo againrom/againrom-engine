@@ -16,6 +16,13 @@ type menuWindowPlacement struct {
 	menuWindowHost
 	mission, town image.Rectangle
 	wash          color.RGBA
+	shadowInPanel bool
+}
+
+// frame is the menu window frame s as the panel's picture draws it: without
+// its shadow when the shadow falls on the scene under the panel.
+func (pl menuWindowPlacement) frame(s frameSpec) dialogFrame {
+	return dialogFrame{Spec: s, Body: !pl.shadowInPanel}
 }
 
 // menuWindowHost is one row of where a hosted window stands, given as the
@@ -80,6 +87,7 @@ func (p GameMenuProfile) placement() menuWindowPlacement {
 		pl.menuWindowHost = missionViewHost
 	}
 	pl.wash = p.MissionBackdrop
+	pl.shadowInPanel = p.ShadowInPanel
 	return pl
 }
 
@@ -349,6 +357,26 @@ func (f *flow) windowPanel(w menuWindow) image.Rectangle {
 		return p.dialog.Rectangle
 	}
 	return gameMenuPanelRectFor(f.menuPanelSurface(), f.menuRows(), f.menuGeometryProfile())
+}
+
+// menuWindowFrame is the frame of the window the game menu shows: a settings
+// page's own dialog, else the shown window's panel.
+func (f *flow) menuWindowFrame() frameSpec {
+	if p, ok := f.settingsPage(); ok {
+		return p.dialog.frame(f.menuArt)
+	}
+	return windowFrame(f.windowPanel(f.shownWindow()), f.menuArt)
+}
+
+// menuShadowPlan is the game menu window's frame shadow over the scene under
+// the panel, whose frame origin stands at at scaled by scale. It is empty when
+// the shadow stays in the panel's picture or no panel picture is drawn.
+func (a *App) menuShadowPlan(at image.Point, scale float64, bounds image.Rectangle) frameShadowPlan {
+	f := a.flow
+	if f == nil || f.screen != ScreenGameMenu || f.menuFont == nil || f.menuPlacement().shadowInPanel {
+		return frameShadowPlan{}
+	}
+	return planFrameShadows(f.menuWindowFrame(), at, scale, bounds, shadowRemap, a.dialogueBackdrop.shadowTable)
 }
 
 func (a *App) missionMenuRect() image.Rectangle {

@@ -36,6 +36,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A spell whose caster must turn first now spends its mana when the caster faces the target, and is refused there if the mana is gone; Poison Cloud and ten other spell pictures stay over a unit a projectile reaches.
 - [ROM2] The world keeps its whole-tick counter through save and load, so healing after loading an original save follows that save; a recovery stored as 0 lasts 256 steps, as in the original.
 - [ROM1] A sack picked up with the pickup cursor goes into the hero's pack at the first cell the pack strip shows, and later items go to the same place, as in the original.
+- [ROM1] The in-game menu, options and quest objectives cast their shadow onto the darkened map; the edge of the fog is shaded pixel by pixel with the original's 17 darkness steps. [ROM2] The victory and failure pages cast their shadow onto the scene under them.
 
 ## 0.171.0
 

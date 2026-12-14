@@ -6,6 +6,7 @@ import (
 	"image/draw"
 	"testing"
 
+	"againrom/pkg/render/backdrop"
 	"againrom/pkg/render/terrain"
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -81,21 +82,70 @@ func TestShroudStillHidesUnseenTerrain(t *testing.T) {
 	}
 }
 
-func TestHeadlessShroudRasterInterpolatesAndCopiesTriangleAlpha(t *testing.T) {
-	r := headlessShroudTarget{pixels: image.NewRGBA(image.Rect(0, 0, 4, 4))}
-	r.Fill(color.Black)
-	r.DrawTriangles([]ebiten.Vertex{
-		{DstX: 0, DstY: 0, ColorA: 0},
-		{DstX: 4, DstY: 0, ColorA: 1},
-		{DstX: 0, DstY: 4, ColorA: 1},
-	}, []uint16{0, 1, 2}, nil, &ebiten.DrawTrianglesOptions{Blend: ebiten.BlendCopy})
-	if r.err != nil {
-		t.Fatal(r.err)
+// TestShroudPassDrawsTheSpanRampThroughTheTable: a frontier cell with
+// corners visible, explored, unseen and visible (levels 0, 8, 16, 0) is
+// shrouded pixel by pixel on the integer span ramp, and each level keeps
+// (16-L)/16 of the packed channels (TERR-FOG-037, TERR-FOG-083,
+// TERR-FOG-084, DIV-515).
+func TestShroudPassDrawsTheSpanRampThroughTheTable(t *testing.T) {
+	if _, err := ebiten.NewShader([]byte(shroudShader)); err != nil {
+		t.Fatalf("shroud shader: %v", err)
 	}
-	if got := r.pixels.RGBAAt(0, 0); got != (color.RGBA{A: 64}) {
-		t.Fatalf("triangle centre alpha = %v, want 64 replacing the opaque fill", got)
+	v, err := NewViewer("shroud ramp", grid(16, 16), &terrain.Tileset{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := r.pixels.RGBAAt(3, 3); got != (color.RGBA{A: 255}) {
-		t.Fatalf("pixel outside the triangle = %v, want retained opaque fill", got)
+	v.cam.X, v.cam.Y, v.cam.Zoom, v.cam.ViewW, v.cam.ViewH = 0, 0, 1, 96, 96
+	plane := make([]byte, 16*16)
+	for i := range plane {
+		plane[i] = FogVisible
+	}
+	plane[1*16+2], plane[2*16+1] = FogExplored, FogUnseen
+	v.SetFog(plane, 16, 16)
+	mask, err := v.HeadlessShroudMask()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 32; i++ {
+		for j := 0; j < 32; j++ {
+			top, bottom := 128*i, 8192-256*i
+			level := (top + 256 + j*((bottom-top)/32)) >> 9
+			if got, want := mask.RGBAAt(32+i, 32+j).A, uint8((level*255+8)/16); got != want {
+				t.Fatalf("pixel (%d,%d) of the frontier cell: alpha %d, want level %d as %d", i, j, got, level, want)
+			}
+		}
+	}
+	if got := mask.RGBAAt(80, 80).A; got != 0 {
+		t.Fatalf("an all-visible cell is shrouded: alpha %d", got)
+	}
+	v.SetMissionScreen(MissionScreen{ShroudGradient: true})
+	v.cam.X, v.cam.Y, v.cam.Zoom, v.cam.ViewW, v.cam.ViewH = 0, 0, 1, 96, 96
+	if mask, err = v.HeadlessShroudMask(); err != nil {
+		t.Fatal(err)
+	}
+	if got := mask.RGBAAt(32, 63).A; got != 247 {
+		t.Fatalf("second game: the gradient's bottom-left pixel has alpha %d, want 31/32 of the unseen corner, 247", got)
+	}
+	for _, c := range []struct {
+		level int
+		in    color.RGBA
+		want  color.RGBA
+	}{
+		{8, color.RGBA{248, 252, 248, 255}, color.RGBA{123, 125, 123, 255}},
+		{16, color.RGBA{248, 252, 248, 255}, color.RGBA{0, 0, 0, 255}},
+		{4, color.RGBA{128, 64, 32, 255}, color.RGBA{98, 48, 24, 255}},
+	} {
+		p := int(c.in.R)>>3<<11 | int(c.in.G)>>2<<5 | int(c.in.B)>>3
+		at := image.Pt((c.level-1)%4*256+p%256, (c.level-1)/4*256+p/256)
+		if got := shroudTable(backdrop.RGB565, backdrop.Full).RGBAAt(at.X, at.Y); got != c.want {
+			t.Errorf("table row %d of %v = %v, want %v", c.level, c.in, got, c.want)
+		}
+		reduced, err := backdrop.NewLevel(backdrop.RGB565, backdrop.Reduced, uint8(c.level))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := shroudTable(backdrop.RGB565, backdrop.Reduced).RGBAAt(at.X, at.Y), reduced.Color(c.in); got != want {
+			t.Errorf("reduced table row %d of %v = %v, want %v", c.level, c.in, got, want)
+		}
 	}
 }

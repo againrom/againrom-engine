@@ -43,26 +43,12 @@ func noPanicShade(t *testing.T, name string, fn func()) {
 	fn()
 }
 
-// TestInterpRow covers AC-6: truncated bilinear interpolation of the four corner
-// levels — exact at the four corners, the truncated blend inside, and constant
-// when the corners are equal. corners: l00=top-left, l10=top-right,
-// l01=bottom-left, l11=bottom-right; fx=x/cell, fy=y/cell.
-//
-// The bilinear value is
-//
-//	v = l00·(1−fx)(1−fy) + l10·fx(1−fy) + l01·(1−fx)fy + l11·fx·fy
-//
-// truncated toward zero. With corners 10,20,30,40 and cell=32:
-//
-//	(0,0)   -> 10          (top-left corner)
-//	(32,0)  -> 20          (top-right corner)
-//	(0,32)  -> 30          (bottom-left corner)
-//	(32,32) -> 40          (bottom-right corner)
-//	(16,16) -> (10+20+30+40)/4 = 25                          (exact)
-//	(16,8)  -> .375·(10+20) + .125·(30+40) = 11.25+8.75 = 20 (exact)
-//	(8,0)   -> 10·.75 + 20·.25 = 12.5 -> trunc 12            (top edge, fractional fx)
-//	(24,0)  -> 10·.25 + 20·.75 = 17.5 -> trunc 17
-//	equal corners (all 50) -> 50 everywhere
+// TestInterpRow covers the flat blitter's ramp (TERR-LIGHT-011, TERR-GEOM-033):
+// top = l00·512 + (l10−l00)·512·x/cell, bottom likewise, then
+// (top + 0x100 + y·floor((bottom−top)/cell)) >> 9. The 0x100 seed rounds
+// half levels up: (8,0) is 12.5 -> 13. The row step rounds down: corners
+// 21,22,5,5 at (1,31) give 5 where a truncated step gives 6. Expected values
+// are computed from that formula.
 func TestInterpRow(t *testing.T) {
 	cell := terrain.CellSize // 32
 	cases := []struct {
@@ -77,8 +63,9 @@ func TestInterpRow(t *testing.T) {
 		{"bottom-right corner", 10, 20, 30, 40, cell, cell, 40},
 		{"center exact", 10, 20, 30, 40, cell / 2, cell / 2, 25},
 		{"fx.5 fy.25 exact", 10, 20, 30, 40, cell / 2, cell / 4, 20},
-		{"top edge fx.25 trunc", 10, 20, 30, 40, cell / 4, 0, 12},
-		{"top edge fx.75 trunc", 10, 20, 30, 40, 3 * cell / 4, 0, 17},
+		{"top edge fx.25 seeded", 10, 20, 30, 40, cell / 4, 0, 13},
+		{"top edge fx.75 seeded", 10, 20, 30, 40, 3 * cell / 4, 0, 18},
+		{"falling step rounds down", 21, 22, 5, 5, 1, 31, 5},
 		{"equal corners interior", 50, 50, 50, 50, 7, 13, 50},
 		{"equal corners at corner", 50, 50, 50, 50, cell, cell, 50},
 	}
@@ -91,15 +78,13 @@ func TestInterpRow(t *testing.T) {
 	}
 }
 
-// TestInterpSpan covers the two-denominator interpolator: InterpSpan is
-// InterpRow with x and y given separate denominators, so a level can ramp
-// down a drawn span shorter or taller than the 32 rows of a square cell.
+// TestInterpSpan covers the sloped blitter's span ramp (TERR-GEOM-033):
 //
-//	fx = x/spanX, fy = y/spanY
-//	v  = trunc( (l00(1−fx) + l10·fx)(1−fy) + (l01(1−fx) + l11·fx)·fy )
+//	top = l00·512 + trunc((l10−l00)·512·x/spanX), bottom likewise
+//	v   = (top + 0x100 + y·trunc((bottom−top)/spanY)) >> 9
 //
-// (a) With equal denominators it IS InterpRow, over a swept domain — which is
-// also what makes the existing TestInterpRow a check on this function.
+// (a) With equal denominators and a bottom level at or above the top it is
+// InterpRow: the two differ only in rounding a falling row step.
 // (b) With spanY != spanX the vertical fraction is y/spanY, so the same y takes a
 // different level on a short span than on a 32-row one: corners 0/0 over 64/64 at
 // y = 4 give 32 on an 8-row span and 8 on a 32-row one. Interpolating over the
@@ -108,13 +93,13 @@ func TestInterpRow(t *testing.T) {
 // InterpRow's own degenerate answer.
 //
 // Expected values are computed from the formula above, not from the
-// implementation, and no case sits on an integer boundary where truncation could
-// go either way.
+// implementation. The last case is the review's: corners 0,0,16,16 at row 1
+// of 32 give level 1.
 func TestInterpSpan(t *testing.T) {
 	cell := terrain.CellSize // 32
 
-	// (a) equal denominators reproduce InterpRow exactly.
-	for _, corners := range [][4]uint8{{10, 20, 30, 40}, {95, 0, 47, 63}, {50, 50, 50, 50}} {
+	// (a) equal denominators with rising bottoms reproduce InterpRow.
+	for _, corners := range [][4]uint8{{10, 20, 30, 40}, {0, 95, 47, 95}, {50, 50, 50, 50}} {
 		for _, span := range []int{1, 7, 8, cell} {
 			for y := 0; y <= span; y++ {
 				for x := 0; x <= span; x++ {
@@ -132,10 +117,10 @@ func TestInterpSpan(t *testing.T) {
 	// (b) independent denominators. Corners 10 (TL), 20 (TR), 30 (BL), 40 (BR)
 	// over 32 columns and a 7-row span:
 	//
-	//	(16,3): fx=1/2 -> top=15, bot=35; fy=3/7 -> 15+20·3/7 = 23.571 -> 23
-	//	(0,3) : fx=0   -> top=10, bot=30; fy=3/7 -> 10+20·3/7 = 18.571 -> 18
-	//	(32,6): fx=1   -> top=20, bot=40; fy=6/7 -> 20+20·6/7 = 37.142 -> 37
-	//	(8,1) : fx=1/4 -> top=12.5, bot=32.5; fy=1/7 -> 15.357     -> 15
+	//	(16,3): top=7680, step=10240/7=1462 -> (7680+256+4386)>>9 = 24
+	//	(0,3) : top=5120, step=1462 -> (5120+256+4386)>>9 = 19
+	//	(32,6): top=10240, step=1462 -> (10240+256+8772)>>9 = 37
+	//	(8,1) : top=6400, step=1462 -> (6400+256+1462)>>9 = 15
 	for _, c := range []struct {
 		name               string
 		l00, l10, l01, l11 uint8
@@ -146,8 +131,9 @@ func TestInterpSpan(t *testing.T) {
 		{"span 7: top-right corner", 10, 20, 30, 40, cell, 0, cell, 7, 20},
 		{"span 7: bottom-left corner", 10, 20, 30, 40, 0, 7, cell, 7, 30},
 		{"span 7: bottom-right corner", 10, 20, 30, 40, cell, 7, cell, 7, 40},
-		{"span 7: mid column, row 3", 10, 20, 30, 40, cell / 2, 3, cell, 7, 23},
-		{"span 7: left column, row 3", 10, 20, 30, 40, 0, 3, cell, 7, 18},
+		{"span 7: mid column, row 3", 10, 20, 30, 40, cell / 2, 3, cell, 7, 24},
+		{"span 7: left column, row 3", 10, 20, 30, 40, 0, 3, cell, 7, 19},
+		{"seeded row 1 of 32", 0, 0, 16, 16, 0, 1, cell, cell, 1},
 		{"span 7: right column, row 6", 10, 20, 30, 40, cell, 6, cell, 7, 37},
 		{"span 7: quarter column, row 1", 10, 20, 30, 40, cell / 4, 1, cell, 7, 15},
 		{"span 8 at y=4 is the midpoint", 0, 0, 64, 64, 0, 4, cell, 8, 32},

@@ -116,6 +116,12 @@ func fogScale(state uint8) float32 {
 	return fogScaleTable[state]
 }
 
+// fogLevel is the shroud level of one fog state: 0 visible, 8 explored, 16
+// unseen (TERR-FOG-084).
+func fogLevel(state uint8) uint8 {
+	return uint8(16 - 16*fogScale(state))
+}
+
 // SetFogReveal changes the temporary display override without editing fog.
 func (v *Viewer) SetFogReveal(on bool) { v.fogReveal = on }
 

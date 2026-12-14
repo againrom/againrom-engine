@@ -19,7 +19,7 @@ func nativeMenuApp(t *testing.T, size image.Point) *App {
 	a.flow = openMissionMenu(t)
 	a.flow.menuFont = chargenTestFont()
 	a.flow.viewer = backdropViewer(t)
-	a.SetGameMenuProfile(GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, WindowsCloseMenu: true})
+	a.SetGameMenuProfile(GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, ShadowInPanel: true, WindowsCloseMenu: true})
 	a.Layout(size.X, size.Y)
 	a.flow.setMenuUp(true)
 	return a

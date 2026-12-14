@@ -490,6 +490,10 @@ func (r *recordingTarget) DrawTriangles(vertices []ebiten.Vertex, indices []uint
 	})
 }
 
+func (r *recordingTarget) DrawTrianglesShader(vertices []ebiten.Vertex, indices []uint16, _ *ebiten.Shader, _ *ebiten.DrawTrianglesShaderOptions) {
+	r.DrawTriangles(vertices, indices, nil, nil)
+}
+
 // TestDrawDisplacedSubmitsWithScaledTileVerticesThroughSharedIndices - SC-13:
 // drawDisplaced driven against a recordingTarget over a sloped, lit map.
 //

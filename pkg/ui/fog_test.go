@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"againrom/pkg/render/terrain"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // TestFogScale is spec AC-8's own table: exactly 1, 0.5, 0 for the three
@@ -351,11 +353,18 @@ func TestFogFrontierSubmitsFourIndependentLatticeCorners(t *testing.T) {
 			}
 			shroud := &recordingTarget{}
 			v.drawShroudTiles(shroud, nil)
-			if len(shroud.calls) != len(order) {
-				t.Fatal("shroud and terrain use different mesh walks")
+			var quad []ebiten.Vertex
+			for _, c := range shroud.calls {
+				if c.verts[0].DstX == got[0].DstX && c.verts[0].DstY == got[0].DstY {
+					quad = c.verts
+				}
 			}
-			for i, q := range shroud.calls[at].verts {
-				if q.ColorA != 1-factors[i] || q.DstX != got[i].DstX || q.DstY != got[i].DstY {
+			if len(quad) != 4 {
+				t.Fatal("shroud skipped the frontier cell or left the terrain mesh")
+			}
+			for i, q := range quad {
+				levels := [4]float32{q.ColorR, q.ColorG, q.ColorB, q.ColorA}
+				if levels[i] != 1-factors[i] || q.DstX != got[i].DstX || q.DstY != got[i].DstY {
 					t.Fatalf("shroud corner %d=%+v, terrain=%+v", i, q, got[i])
 				}
 			}

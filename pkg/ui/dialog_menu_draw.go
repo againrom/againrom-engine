@@ -73,7 +73,7 @@ func (a *App) menuPointer() gameMenuPointer {
 func composeGameMenuPanel(font *text.Font, s gameMenuSurface, rows []gameMenuRow, list *Picker, art *DialogFrame, pointer gameMenuPointer, at ...menuPlacer) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
 	panel := gameMenuPanelRectFor(s, rows, at...)
-	spec := Dialog{Box: dst.Bounds(), Frames: []dialogFrame{{Spec: windowFrame(panel, art)}}}
+	spec := Dialog{Box: dst.Bounds(), Frames: []dialogFrame{placementOf(at).frame(windowFrame(panel, art))}}
 	if list != nil {
 		top, count := list.Visible()
 		for slot := 0; slot < count && top+slot < len(rows); slot++ {

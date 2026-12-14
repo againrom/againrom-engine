@@ -386,7 +386,10 @@ func (a *App) headlessFrame(scaled bool) (pix *image.RGBA, note string, err erro
 		if p, ok := popupDim(wide.Bounds(), AuthoredNoticeBackdrop()); ok {
 			paintPopupDimRGBA(wide, p)
 		}
-		newWideFrameLayout(wide.Bounds().Dx(), wideFrameCentered).plan().paint(wide, menuPanel, draw.Over)
+		layout := newWideFrameLayout(wide.Bounds().Dx(), wideFrameCentered)
+		at, _ := layout.nativeToWide(image.Point{})
+		a.menuShadowPlan(at, 1, wide.Bounds()).paint(wide, nil)
+		layout.plan().paint(wide, menuPanel, draw.Over)
 	}
 	a.paintTooltip(wide)
 	return wide, note, nil

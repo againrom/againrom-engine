@@ -366,28 +366,42 @@ func layoutDialog(s Dialog, f *text.Font) dialogLayout {
 // as frameRow is for a frame kind: the line rule and what its visible lines
 // trim, the justified paragraphs, indent and flat shadow of a body line, the
 // button ramp, the band kept inside the box for the frame's shadows, the
-// default body ink, whether the frame's shadows fall on the scene under the
-// notice, whether the second button is drawn, whether a disabled first button
-// refuses a press, and the portrait pane's procedure.
+// default body ink, whether the second button is drawn, whether a disabled
+// first button refuses a press, and the portrait pane's procedure.
 type noticeStyleRow struct {
-	rule         lineRule
-	trim         string
-	paragraphs   bool
-	indent       int
-	textShadow   int
-	ramp         pushButtonRamp
-	inset        int
-	ink          color.RGBA
-	frameShadows bool
-	secondary    bool
-	refuseOff    bool
-	portrait     func(*image.RGBA, Dialog, *image.RGBA)
+	rule       lineRule
+	trim       string
+	paragraphs bool
+	indent     int
+	textShadow int
+	ramp       pushButtonRamp
+	inset      int
+	ink        color.RGBA
+	secondary  bool
+	refuseOff  bool
+	portrait   func(*image.RGBA, Dialog, *image.RGBA)
 }
 
 var noticeStyles = [...]noticeStyleRow{
 	NoticeStylePlain: {rule: noticeRule, secondary: true, portrait: drawPlainPortrait},
 	NoticeStyleDialogue: {rule: dialogueRule, trim: " \t", paragraphs: true, indent: dialogueIndent, textShadow: dialogueTextShadow,
-		ramp: pushButtonDialogue, inset: noticeShadow, ink: dialogueInk, frameShadows: true, refuseOff: true, portrait: drawDialoguePortrait},
+		ramp: pushButtonDialogue, inset: noticeShadow, ink: dialogueInk, refuseOff: true, portrait: drawDialoguePortrait},
+}
+
+// shadowBand is the band kept inside the box for the frame's shadows: the
+// style's and the value's own.
+func (s Dialog) shadowBand() int { return s.styleRow().inset + s.FrameInset }
+
+// shadowsOnScene reports a notice whose frame's shadows fall on the scene
+// under its box: one that keeps a band for them (DLG-PANEL-035,
+// R2-ENGINE-1302). A notice without a band casts none inside its box.
+func (s Dialog) shadowsOnScene() bool { return s.shadowBand() > 0 }
+
+// sceneShadowFrame is the frame whose shadows a notice at at casts on the
+// scene, in scene coordinates.
+func (s Dialog) sceneShadowFrame(at image.Point, policy DialogueBackdrop) frameSpec {
+	band := s.shadowBand()
+	return s.Frame.dialogueFrame(image.Rectangle{Max: s.Box.Size().Sub(image.Pt(band, band))}.Add(at), policy)
 }
 
 // styleRow is the value's row of noticeStyles; an unknown style is plain.
@@ -442,13 +456,13 @@ func layoutNoticeBox(s Dialog, f *text.Font) dialogLayout {
 // when the style's shadows fall on the scene, and the value's colours when
 // the art is not whole.
 func noticeBoxFrame(s Dialog, row noticeStyleRow, size image.Point) dialogFrame {
-	inset := row.inset + s.FrameInset
+	inset := s.shadowBand()
 	body := image.Rect(0, 0, size.X-inset, size.Y-inset)
 	if !s.Frame.valid() {
 		return dialogFrame{Spec: panelFrame(body, s.Fill, s.Border)}
 	}
 	spec := windowFrame(body, s.Frame)
-	if !row.frameShadows {
+	if !s.shadowsOnScene() {
 		return dialogFrame{Spec: spec}
 	}
 	spec.Policy = s.DialogueBackdrop

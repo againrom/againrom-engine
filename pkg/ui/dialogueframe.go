@@ -56,8 +56,8 @@ func ComposeDialogueNotice(dst *image.RGBA, layout Dialog, font *text.Font, body
 	if pic == nil {
 		return
 	}
-	if layout.styleRow().frameShadows {
-		s := layout.Frame.dialogueFrame(image.Rectangle{Max: layout.Box.Size().Sub(image.Pt(noticeShadow, noticeShadow))}.Add(at), layout.DialogueBackdrop)
+	if layout.shadowsOnScene() {
+		s := layout.sceneShadowFrame(at, layout.DialogueBackdrop)
 		planFrameShadows(s, image.Point{}, 1, dst.Bounds(), shadowOverPicture, s.Policy.shadowTable).paint(dst, nil)
 	}
 	composeDialogueImageWithPolicy(dst, pic, at, layout.DialogueBackdrop)

@@ -121,7 +121,7 @@ func (v *Viewer) canvasRemapsMap() bool {
 	if _, shows, _ := v.DialogueBackdropPlan(); shows > 0 {
 		return true
 	}
-	return v.noticeOpen && v.font != nil && v.noticeLayout().styleRow().frameShadows
+	return v.noticeOpen && v.font != nil && v.noticeLayout().shadowsOnScene()
 }
 
 // blitMapToWindow scales the zoom-1 composition onto the window once, by the
