@@ -1643,7 +1643,8 @@ func withinCellCastReach(a, b castReachEnd, reach int64) bool {
 	return (cell{x: a.x, y: a.y}).chebyshevTo(cell{x: b.x, y: b.y}) <= reach
 }
 
-// chargeBookCast pays the admitted book cast of actor ci and starts its action.
+// chargeBookCast pays the book cast of actor ci, unless its castPayTime waits
+// for the caster's turn, and starts its action.
 // A Teleport whose caster faces its target is presented here; one
 // still turning is presented by presentAdmittedCasts on the tick its turn
 // ends. Its release reports no second cast.
@@ -1653,6 +1654,28 @@ func (w *World) chargeBookCast(ci int, rule SpellRule) {
 	if s := w.orderStateAt(ci); s.charging() && !w.castHeldNextTick(ci, w.bookCasts[s.bookAt]) {
 		w.presentBookCast(ci, w.bookCasts[s.bookAt], rule)
 	}
+}
+
+// admitFacingPayment pays the cast of record c, whose flight is f, at its
+// admission and reports whether it stands: paid, or a row that pays at its
+// release.
+func (w *World) admitFacingPayment(ci int, c *bookCast, f ActorCast) bool {
+	rule, _ := w.bookSpell(w.entities[ci], uint32(f.Spell))
+	w.admitBookPayment(ci, rule)
+	return rule.Delivery == 0 || c.Paid
+}
+
+// refuseCastMana is record i's mana refusal: a one-shot cast ends and a
+// retained order waits pending for the cost (MAGIC-340). It reports whether
+// the record was removed.
+func (w *World) refuseCastMana(i int) bool {
+	c := &w.bookCasts[i]
+	if !c.Retained {
+		w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+		return true
+	}
+	c.Phase, c.Progress, c.Complete = bookPending, 0, false
+	return false
 }
 
 // presentAdmittedCasts presents each Teleport that stepBookCasts
@@ -2153,21 +2176,25 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			held = w.turnToCastAim(ci, f.Target, f.AtCell, f.X, f.Y)
 		}
 		if held {
+			// The admission pays on the tick the turn ends the hold
+			// (castPayTime).
+			if w.game.castPayTime == payAtAdmission && !c.Paid && !w.castHeldNextTick(ci, *c) &&
+				!w.admitFacingPayment(ci, c, f) && w.refuseCastMana(i) {
+				continue
+			}
 			if obs != nil {
 				obs.held = append(obs.held, c.Caster)
 			}
 			i++
 			continue
 		}
-		if w.game.paysFacingAim && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci]) {
-			// The wind-up starts facing the aim and pays there; without the
-			// cost it is asked again next tick (R2-ENGINE-543, R2-ENGINE-544).
-			rule, _ := w.bookSpell(w.entities[ci], uint32(f.Spell))
-			w.admitBookPayment(ci, rule)
-			if rule.Delivery != 0 && !c.Paid {
-				i++
+		if w.game.castPayTime != payAtOrder && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci]) &&
+			!w.admitFacingPayment(ci, c, f) {
+			if w.game.castPayTime == payAtAdmission && w.refuseCastMana(i) {
 				continue
 			}
+			i++
+			continue
 		}
 		if c.Remaining > 0 {
 			c.Remaining--
@@ -2180,11 +2207,9 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		refusal := w.releaseBookRefusal(ci, state)
 		f = state.flight()
 		if isManaRefusal(refusal) {
-			if !c.Retained {
-				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+			if w.refuseCastMana(i) {
 				continue
 			}
-			c.Phase, c.Progress, c.Complete = bookPending, 0, false
 			i++
 			continue
 		}

@@ -18,8 +18,10 @@ func markedProjectileWorld(t *testing.T, picture, segments int32) *World {
 	return w
 }
 
+// Pictures 20 and 30 take the countdown-32 arm; 18 and 24 (Poison Cloud) the
+// held arm (MAGIC-MARK-060). Each resolved call reports one mark.
 func TestProjectileMarksFollowPositiveResolvedActorCalls(t *testing.T) {
-	for _, picture := range []int32{20, 30} {
+	for _, picture := range []int32{20, 30, 18, 24} {
 		t.Run(fmt.Sprint(picture), func(t *testing.T) {
 			w := markedProjectileWorld(t, picture, 2)
 			want := ProjectileMark{Target: 2, Picture: picture}
@@ -46,7 +48,7 @@ func TestProjectileMarksExcludeCallsWithoutActorCallback(t *testing.T) {
 			case "zero segments":
 				p.ActionSegments = 0
 			case "other picture":
-				p.Picture = 18
+				p.Picture = 34
 			case "second game":
 				w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
 			case "no target":

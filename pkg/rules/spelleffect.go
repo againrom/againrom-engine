@@ -61,6 +61,9 @@ const (
 	TargetMarkNone TargetMark = iota
 	TargetMarkHeal
 	TargetMarkDrainLife
+	// TargetMarkHeld appends one element of the picture's kind held at
+	// 0xffff, with no by-kind check, on each resolved call (MAGIC-MARK-060).
+	TargetMarkHeld
 )
 
 // PictureCapability is one projectile picture's row: its target mark, its
@@ -85,30 +88,30 @@ var (
 )
 
 // The first game's rows (ANIM-143, ANIM-149, ANIM-PHASECLOCK-028,
-// MAGIC-BOLTSTILL-072, DIV-944, DIV-1814) and the second game's
+// MAGIC-BOLTSTILL-072, MAGIC-MARK-060, DIV-944, DIV-1814) and the second game's
 // (R2-ENGINE-447, R2-ENGINE-992, R2-ENGINE-994). A picture no row names
 // takes the zero row.
 var pictureCapabilities = [...][]PictureCapability{
 	SpellGameFirst: {
 		{Picture: 7, Deformation: true},
 		{Picture: 13, Unbound: true},
-		{Picture: 18, Drive: followHalf, Unbound: true},
+		{Picture: 18, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
 		{Picture: 20, Mark: TargetMarkHeal, Drive: followFirst, Unbound: true},
-		{Picture: 24, Drive: followHalf, Unbound: true},
-		{Picture: 28, Drive: followHalf, Unbound: true},
+		{Picture: 24, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
+		{Picture: 28, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
 		{Picture: 30, Mark: TargetMarkDrainLife, Drive: followFirst, Unbound: true},
 		{Picture: 34, Drive: pathRamp},
 		{Picture: 36, Drive: pathRamp, Unbound: true},
-		{Picture: 40, Drive: followHalf, Unbound: true},
-		{Picture: 44, Drive: followHalf, Unbound: true},
-		{Picture: 48, Drive: followHalf, Unbound: true},
+		{Picture: 40, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
+		{Picture: 44, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
+		{Picture: 48, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
 		{Picture: 51, Drive: EffectDrive{EffectTravel, FrameCounter}, Unbound: true, SoundPhase: 8},
-		{Picture: 52, Drive: followHalf, Unbound: true},
-		{Picture: 54, Drive: followHalf, Unbound: true},
-		{Picture: 56, Drive: followHalf, Unbound: true},
+		{Picture: 52, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
+		{Picture: 54, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
+		{Picture: 56, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
 		{Picture: 60, Drive: EffectDrive{EffectStill, FrameCounterLess1}},
-		{Picture: 62, Drive: followHalf, Unbound: true},
-		{Picture: 64, Drive: followHalf, Unbound: true},
+		{Picture: 62, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
+		{Picture: 64, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
 	},
 	SpellGameSecond: {
 		{Picture: 7, Deformation: true},

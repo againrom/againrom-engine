@@ -33,6 +33,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The quest list on a multiplayer map uses the original's smaller font, a box beside each quest and text wrapped in a column to its right.
 - [ROM2] An Inn quest oval shows the target unit at its level, as the original does.
 - [ROM2] An Outpost runs its map action when it is built and each time its group returns; on a map that opens the Outpost gate, units of a computer owner at peace with the player named Self give no kill reward.
+- [ROM1] A spell whose caster must turn first now spends its mana when the caster faces the target, and is refused there if the mana is gone; Poison Cloud and ten other spell pictures stay over a unit a projectile reaches.
 
 ## 0.171.0
 

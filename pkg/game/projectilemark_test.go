@@ -276,6 +276,38 @@ func TestProjectileTargetMarksRefreshKindsAndClearStaleBindings(t *testing.T) {
 	if len(wide) == 0 || wide[0].Mark.Record != terrain.MarkKind(6) {
 		t.Fatal("shared target shower builder absent")
 	}
+	// A Poison Cloud projectile's resolved call appends an element held at
+	// 0xffff on each call, with no by-kind check, drawn as the one record
+	// above the actor (MAGIC-MARK-060, MAGIC-CLOUD-065).
+	mw.projectiles.Sheets[24] = mw.projectiles.Sheets[20]
+	mw.advanceEffectMarks(sim.ProjectileMark{Target: target, Picture: 24}, sim.ProjectileMark{Target: target, Picture: 24})
+	mw.advanceEffectMarks()
+	var driven []markElement
+	for _, el := range mw.markElements {
+		if el.Driver {
+			driven = append(driven, el)
+		}
+	}
+	if len(driven) != 2 || driven[0].Kind != 24 || driven[0].Count != 0xfffe || driven[1].Count != 0xfffe || mw.world.Hash() != before {
+		t.Fatal("a Poison Cloud call did not append its held element", mw.markElements)
+	}
+	cloud := 0
+	for _, m := range mw.markDraws(target, 1) {
+		if m.Mark.Record == 24 && m.Mark.DX == 0 && m.Mark.DY == -32 && m.Mark.Depth == 0 && m.Mark.Phase == 0xfffe%6 {
+			cloud++
+		}
+	}
+	if cloud != 2 {
+		t.Fatalf("drew %d Poison Cloud records, want one per held element", cloud)
+	}
+	held := mw.captureTargetMarks()
+	if err := validateTargetMarks(held); err != nil || len(held) != 4 {
+		t.Fatal("the held elements did not cross the snapshot", held, err)
+	}
+	mw.restoreTargetMarks(held)
+	if back := mw.captureTargetMarks(); !reflect.DeepEqual(back, held) {
+		t.Fatal("the snapshot did not restore the held elements", back)
+	}
 	// A replacement source record cannot inherit a previous actor's mark.
 	entities := mw.world.Entities()
 	for i := range entities {

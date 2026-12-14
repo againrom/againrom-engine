@@ -510,7 +510,7 @@ func (mw *mapWorld) captureHealBursts() []SnapshotHealBurst {
 func (mw *mapWorld) captureTargetMarks() []SnapshotTargetMark {
 	var out []SnapshotTargetMark
 	for _, el := range mw.markElements {
-		if el.Transient && mw.markTargetPresent(el) {
+		if (el.Transient || el.Driver) && mw.markTargetPresent(el) {
 			out = append(out, SnapshotTargetMark{el.Entity, uint32(el.Kind)<<16 | uint32(el.Count), el.Seed})
 		}
 	}

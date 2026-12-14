@@ -40,6 +40,8 @@ func expectedMark(game SpellGame, p int32) TargetMark {
 		return TargetMarkHeal
 	case game == SpellGameFirst && p == 30, game == SpellGameSecond && p == 60:
 		return TargetMarkDrainLife
+	case game == SpellGameFirst && (p == 18 || p == 24 || p == 28 || p == 40 || p == 44 || p == 48 || p == 52 || p == 54 || p == 56 || p == 62 || p == 64):
+		return TargetMarkHeld
 	}
 	return TargetMarkNone
 }

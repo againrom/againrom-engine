@@ -25,8 +25,12 @@ type markElement struct {
 	Picture   int
 	Count     uint16
 	Transient bool
-	Seed      uint32
-	Identity  markTargetIdentity
+	// Driver is an element a projectile's resolved call appended held at
+	// 0xffff: it counts down to its end and stands apart from the lasting
+	// effect's own element.
+	Driver   bool
+	Seed     uint32
+	Identity markTargetIdentity
 	// Spawned is how many spark cohorts an overwritten mark had released; its
 	// remaining sparks finish and no more are added. Zero means no limit.
 	Spawned int
@@ -103,7 +107,7 @@ func (mw *mapWorld) advanceEffectMarks(marks ...sim.ProjectileMark) {
 	held := make(map[sim.EntityID]map[heldMark]bool, len(live))
 	for _, el := range mw.markElements {
 		mark := heldMark{el.Kind, el.Picture}
-		if el.Transient {
+		if el.Transient || el.Driver {
 			if !mw.markTargetPresent(el) || el.Count <= 1 {
 				continue
 			}
@@ -112,6 +116,9 @@ func (mw *mapWorld) advanceEffectMarks(marks ...sim.ProjectileMark) {
 		}
 		el.Count--
 		kept = append(kept, el)
+		if el.Driver {
+			continue
+		}
 		if held[el.Entity] == nil {
 			held[el.Entity] = make(map[heldMark]bool)
 		}
@@ -131,7 +138,7 @@ func (mw *mapWorld) advanceEffectMarks(marks ...sim.ProjectileMark) {
 		mw.refreshProjectileMark(m)
 	}
 	kept = mw.markElements
-	sort.Slice(kept, func(i, j int) bool {
+	sort.SliceStable(kept, func(i, j int) bool {
 		if kept[i].Entity != kept[j].Entity {
 			return kept[i].Entity < kept[j].Entity
 		}
@@ -142,11 +149,17 @@ func (mw *mapWorld) advanceEffectMarks(marks ...sim.ProjectileMark) {
 
 func (mw *mapWorld) refreshProjectileMark(m sim.ProjectileMark) {
 	kind := int(m.Picture)
-	if rules.PictureCapabilityOf(mw.world.SpellGame(), m.Picture).Mark == rules.TargetMarkNone {
+	mark := rules.PictureCapabilityOf(mw.world.SpellGame(), m.Picture).Mark
+	if mark == rules.TargetMarkNone {
 		return
 	}
 	e, ok := mw.entity(m.Target)
 	if !ok || e.OffMap || targetMarkIdentity(e) != sourceMarkIdentity(m.Binding) {
+		return
+	}
+	if mark == rules.TargetMarkHeld {
+		mw.markElements = append(mw.markElements, markElement{Entity: m.Target, Kind: kind, Picture: kind,
+			Count: markElementStart, Driver: true, Identity: targetMarkIdentity(e)})
 		return
 	}
 	el := markElement{Entity: m.Target, Kind: kind, Picture: kind, Count: healBurstLife, Transient: true,
@@ -179,7 +192,7 @@ func (mw *mapWorld) markDraws(id sim.EntityID, tileSize int) []ui.UnitMark {
 	alive := mw.world.EntityAlive(id)
 	// Overwritten target marks finish their sparks beside the current ones.
 	for _, el := range append(slices.Clone(mw.markElements), mw.fadingMarks...) {
-		if el.Entity != id || (!el.Transient && !alive) {
+		if el.Entity != id || (!el.Transient && !alive) || el.Driver && !mw.markTargetPresent(el) {
 			continue
 		}
 		sheet := mw.projectiles.Sheet(el.Picture)

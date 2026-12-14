@@ -47,43 +47,81 @@ func scriptedTurningPaymentWorld(t *testing.T) *World {
 // the tick of that fall. first is the step that carries the order, if any.
 func manaDebits(t *testing.T, w *World, first []Command) (falls []int32, facing []bool) {
 	t.Helper()
+	falls, facing, _ = manaDebitTicks(t, w, first)
+	return falls, facing
+}
+
+// manaDebitTicks is manaDebits with the step index of each fall and, as
+// facing, whether the caster's facing byte equals the heading with its turn
+// ended (second game) or on its turn's last step (first game).
+func manaDebitTicks(t *testing.T, w *World, first []Command) (falls []int32, facing []bool, at []int) {
+	t.Helper()
 	cmds := first
-	for range 120 {
+	for k := range 120 {
 		before := w.entities[0].Mana
 		events := StepObserved(w, cmds)
 		cmds = nil
 		e := w.entities[0]
 		if e.Mana < before {
 			falls = append(falls, before-e.Mana)
-			facing = append(facing, !e.Turning() && e.Facing == w.headingBetween(e, w.entities[1]))
+			facing = append(facing, e.Turning() != playsSecondGame(w) && e.Facing == w.headingBetween(e, w.entities[1]))
+			at = append(at, k)
 		}
 		for _, ev := range events {
 			if ev.Caster == 1 && ev.Spell == 1 {
-				return falls, facing
+				return falls, facing, at
 			}
 		}
 	}
 	t.Fatal("no Fire Arrow released in 120 ticks")
-	return nil, nil
+	return nil, nil, nil
 }
 
-// A second-game cast at a unit behind its caster pays its mana once, when
-// the caster faces the target and the wind-up starts: the cast routine that
-// subtracts the cost (R2-ENGINE-544) runs after the cast initializer
-// (R2-ENGINE-543), which the order reaches only once the facing equals the
-// heading (R2-ENGINE-926). The first game still pays at the order, while the
-// caster turns. Fails while the second game pays at the order.
+// A cast at a unit behind its caster pays its mana once, when the caster
+// faces the target. In the second game the cast routine that subtracts the
+// cost (R2-ENGINE-544) runs after the cast initializer (R2-ENGINE-543),
+// which the order reaches only once the facing equals the heading
+// (R2-ENGINE-926). In the first game the admission that subtracts it runs
+// once the facing gate passes (MAGIC-340, MOVE-107): on the turn's last
+// step, the tick before the countdown starts (MAGIC-TELEPORT-370), and not
+// on any earlier tick.
 func TestASecondGameCastPaysWhenItsCasterFacesTheTarget(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		w := turningPaymentWorld(t, second)
 		cost := hlArrow().ManaCost
-		falls, facing := manaDebits(t, w, []Command{Cast(1, 2, 1)})
+		falls, facing, at := manaDebitTicks(t, w, []Command{Cast(1, 2, 1)})
 		if len(falls) != 1 || falls[0] != cost {
 			t.Fatalf("second %v: mana fell by %v, want once by %d", second, falls, cost)
 		}
-		if facing[0] != second {
-			t.Fatalf("second %v: the caster faced its target when it paid: %v, want %v", second, facing[0], second)
+		if !facing[0] || at[0] == 0 {
+			t.Fatalf("second %v: paid on step %d facing %v, want after the order, facing the target", second, at[0], facing[0])
 		}
+	}
+}
+
+// A first-game cast whose caster turns first is refused for mana on the tick
+// the facing gate passes, not at the order (MAGIC-340): a caster that loses
+// its mana during the turn pays nothing, and the one-shot cast ends without
+// a release.
+func TestAFirstGameTurningCastIsRefusedForManaWhenItFaces(t *testing.T) {
+	w := turningPaymentWorld(t, false)
+	StepObserved(w, []Command{Cast(1, 2, 1)})
+	if k, ok := w.bookCastIndex(1); !ok || w.bookCasts[k].Paid || !w.entities[0].Turning() {
+		t.Fatalf("fixture: the order holds %+v, turning %v", w.bookCasts, w.entities[0].Turning())
+	}
+	w.entities[0].Mana = 1
+	for k := range 60 {
+		for _, ev := range StepObserved(w, nil) {
+			if ev.Caster == 1 && ev.Spell == 1 {
+				t.Fatalf("step %d: a Fire Arrow was released without its mana", k)
+			}
+		}
+		if w.entities[0].Mana < 1 {
+			t.Fatalf("step %d: mana %d, want no payment from 1", k, w.entities[0].Mana)
+		}
+	}
+	if _, ok := w.bookCastIndex(1); ok || w.entities[0].Facing != w.headingBetween(w.entities[0], w.entities[1]) {
+		t.Fatalf("the refused cast stands %+v, facing %d", w.bookCasts, w.entities[0].Facing)
 	}
 }
 

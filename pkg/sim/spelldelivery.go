@@ -228,15 +228,35 @@ func (w *World) admitBookPayment(ci int, rule SpellRule) {
 	}
 }
 
-// paymentAwaitsFacing reports a cast whose payment waits for its wind-up:
-// under paysFacingAim, while its caster turns toward an aim that is not
-// itself, or while it lacks the cost, which the wind-up start asks again.
+// castPayTimeRule is when a book cast at another unit or a cell pays.
+type castPayTimeRule uint8
+
+const (
+	// payAtOrder: the order pays, before its caster turns.
+	payAtOrder castPayTimeRule = iota
+	// payAtAdmission: the admission pays on the tick after which its
+	// caster's turn no longer holds the wind-up, the tick a Teleport is
+	// presented; short of the cost it refuses there (MAGIC-340, MOVE-107,
+	// MAGIC-TELEPORT-370).
+	payAtAdmission
+	// payAtWindUp: the wind-up start facing the aim pays; short of the cost
+	// it is asked again next tick (R2-ENGINE-543, R2-ENGINE-544,
+	// R2-ENGINE-926).
+	payAtWindUp
+)
+
+// paymentAwaitsFacing reports a cast whose payment waits for its caster's
+// turn toward an aim that is not itself, or, at the wind-up start, for the
+// cost.
 func (w *World) paymentAwaitsFacing(ci int, c bookCast, rule SpellRule) bool {
-	if !w.game.paysFacingAim {
-		return false
-	}
 	e := &w.entities[ci]
-	return e.Turning() && c.Target != c.Caster || !bookAffords(*e, rule)
+	switch w.game.castPayTime {
+	case payAtAdmission:
+		return w.castHeldNextTick(ci, c) || !bookAffords(*e, rule)
+	case payAtWindUp:
+		return e.Turning() && c.Target != c.Caster || !bookAffords(*e, rule)
+	}
+	return false
 }
 
 // Admission fan visuals are returned in the same Step that prepared them.

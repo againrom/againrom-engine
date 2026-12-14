@@ -222,12 +222,20 @@ func validateTargetMarks(rows []SnapshotTargetMark) error {
 	for _, r := range rows {
 		kind, count := r.Element>>16, uint16(r.Element)
 		key := [2]uint32{uint32(r.Entity), kind}
-		known := false
+		// A shower mark is one per kind and lives 32 rebuilds; a driver's
+		// held element may repeat and counts down from 0xffff.
+		shower, held := false, false
 		for _, g := range base.Games() {
 			game := data.SpellPresentationNamed(g.Edition().Spells).Game
-			known = known || rules.PictureCapabilityOf(game, int32(kind)).Mark != rules.TargetMarkNone
+			switch rules.PictureCapabilityOf(game, int32(kind)).Mark {
+			case rules.TargetMarkNone:
+			case rules.TargetMarkHeld:
+				held = true
+			default:
+				shower = true
+			}
 		}
-		if !known || count == 0 || count > healBurstLife || seen[key] {
+		if count == 0 || !held && (!shower || count > healBurstLife || seen[key]) {
 			return fmt.Errorf("invalid current target mark")
 		}
 		seen[key] = true
@@ -236,7 +244,7 @@ func validateTargetMarks(rows []SnapshotTargetMark) error {
 }
 
 func (mw *mapWorld) restoreTargetMarks(rows []SnapshotTargetMark) {
-	mw.markElements = slices.DeleteFunc(mw.markElements, func(el markElement) bool { return el.Transient })
+	mw.markElements = slices.DeleteFunc(mw.markElements, func(el markElement) bool { return el.Transient || el.Driver })
 	mw.fadingMarks = nil
 	for _, r := range rows {
 		e, ok := mw.entity(r.Entity)
@@ -244,7 +252,8 @@ func (mw *mapWorld) restoreTargetMarks(rows []SnapshotTargetMark) {
 			continue
 		}
 		kind := int(r.Element >> 16)
+		driver := rules.PictureCapabilityOf(mw.world.SpellGame(), int32(kind)).Mark == rules.TargetMarkHeld
 		mw.markElements = append(mw.markElements, markElement{Entity: r.Entity, Kind: kind, Picture: kind,
-			Count: uint16(r.Element), Transient: true, Seed: r.Seed, Identity: targetMarkIdentity(e)})
+			Count: uint16(r.Element), Transient: !driver, Driver: driver, Seed: r.Seed, Identity: targetMarkIdentity(e)})
 	}
 }

@@ -130,10 +130,9 @@ type gameProfile struct {
 	castStamp castStampRule
 	// flight: the transports that wait the Euclidean distance (flightsBySpeed).
 	flight flightRule
-	// paysFacingAim: a book cast at another unit or a cell pays when its
-	// wind-up starts facing the aim, not at the order (R2-ENGINE-543,
-	// R2-ENGINE-544, R2-ENGINE-926).
-	paysFacingAim bool
+	// castPayTime: when a book cast at another unit or a cell pays
+	// (castPayTimeRule).
+	castPayTime castPayTimeRule
 	// castPay: cast debit order against application refusals (castPayRules).
 	castPay castPayRule
 	// blowRelation: reverse-hostility gate on area blows (blowRelationRules).
@@ -394,6 +393,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				orders:              orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}},
 				cellMoveSkipsOrigin: true,
 				castApproach:        firstGameCastApproach,
+				castPayTime:         payAtAdmission,
 				scriptRows:          firstGameRows,
 			}
 		}},
@@ -450,7 +450,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				castRecovery:               castRecoveryLowByte,
 				castStamp:                  castStampsRoutine,
 				flight:                     flightEveryRow,
-				paysFacingAim:              true,
+				castPayTime:                payAtWindUp,
 				castPay:                    castPayBeforeRefusal,
 				blowRelation:               blowRelationAreaGated,
 				rayReach:                   rayReachKeyed,
