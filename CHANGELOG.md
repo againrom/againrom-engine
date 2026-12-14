@@ -46,6 +46,7 @@ modder or developer can notice gets no entry.
 - [BASE] When a quick save, an autosave or a save is refused, the message is now in the game's language: Russian on a Russian install.
 - [ROM2] Shields, potions, books and scrolls bought or carried in the second game are now saved with the item type the original gives them; older saves still load.
 - [BASE] Two stacks of the same item that differ only in hidden fields (stored weight, kind or equipment bytes) now merge into one when picked up, moved or taken off, as in the original; a save that holds them apart still loads as two.
+- [ROM2] When your character dies in a mission, the message lines now read "Your character is dead." and "Press SPACE to continue game" in the installed language, as in the original.
 
 ### For map makers and modders
 

@@ -79,6 +79,9 @@ type Words struct {
 	// QuestAccepted is patch.txt row 0x58, the line a quest taken at a map
 	// Inn posts (owner observation, DIV-5310).
 	QuestAccepted string
+	// CharacterDead is patch.txt rows 68 and 69, the two lines the second
+	// game shows when the player's character dies.
+	CharacterDead [2]string
 	// QuestDone, QuestFailed and QuestReward are the lines a finished quest,
 	// a failed quest and its payment post; the reward line takes gold,
 	// experience and the item count (DIV-5310).
@@ -310,6 +313,7 @@ func AuthoredWords() Words {
 		QuestHeading:        "Quest Objectives and Hints:",
 		NewMission:          "You've got a new mission!",
 		QuestAccepted:       "You have accepted the quest",
+		CharacterDead:       [2]string{"Your character is dead.", "Press SPACE to continue game"},
 		QuestDone:           "You have completed the quest",
 		QuestFailed:         "You have failed the quest",
 		QuestReward:         "Reward: %d gold, %d experience, %d items",

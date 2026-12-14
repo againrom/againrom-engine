@@ -20,6 +20,8 @@ type missionMessagePolicy struct {
 	immediate  bool
 	specials   int
 	deathOrder bool
+	// deathLines posts the character-dead lines when a guarded character falls.
+	deathLines bool
 	// objectives makes the objective events (253, 254) of the script report
 	// act as the second game's rows do, though the policy reads latches.
 	objectives bool
@@ -29,8 +31,12 @@ type missionMessagePolicy struct {
 // report pipeline by discarding raises while a notice owns the screen.
 var missionMessagePolicies = [...]missionMessagePolicy{
 	{source: messageLatches, retain: false, immediate: false, specials: 0, objectives: true},
-	{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true},
+	{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true, deathLines: true},
 }
+
+// characterDeadLife is how long the character-dead lines stay on the message
+// line.
+const characterDeadLife = 30 * time.Second
 
 type missionMessageEffect uint8
 
@@ -155,7 +161,15 @@ func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 					mw.closeNotice()
 					m.outcomeShown, m.delayedVictory = false, false
 				}
+				fresh := !m.announced || m.outcome != sim.OutcomeLost
 				mw.recordMissionOutcome(o, cause)
+				if fresh && cause.fell && p.deathLines && mw.view != nil {
+					for _, line := range mw.view.Words().CharacterDead {
+						if line != "" {
+							mw.view.PostMessage(line, ui.MessageWhite, characterDeadLife)
+						}
+					}
+				}
 			}
 		}
 
