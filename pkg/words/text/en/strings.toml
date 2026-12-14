@@ -3318,6 +3318,8 @@
 "editor.worldmap.fixed" = "Mission %d stands where the install's map places it: a click on the map does not move it."
 "editor.worldmap.clear" = "Clear the point"
 "editor.worldmap.clear.hint" = "Takes the chosen mission's point away: it has no point again."
+"editor.worldmap.play" = "Test path"
+"editor.worldmap.play.hint" = "Plays on this map the path the game draws from the previous mission's point to the chosen one. Esc or a second press stops it."
 "editor.worldmap.map" = "World map"
 "editor.worldmap.map.hint" = "choose N chooses mission N; move N X,Y puts its point at X,Y in map pixels, kept inside the picture; clear N takes its point away. A click on the map places the chosen mission."
 "editor.worldmap.mark.tip" = "Mission %d: click to choose it, drag to move its point."

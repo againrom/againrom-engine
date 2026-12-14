@@ -48,13 +48,14 @@ type mapInspectionEdits struct {
 	characterAdding              bool
 	ground                       int // the terrain page's pressed ground: a mod group, or below 0 one of the game's
 	page                         string
-	eventFrom                    string // the mod folder the event text was read from, "" for the install
-	eventBase                    []byte // the install's own event text as a UTF-8 file, what a mod without the file serves
-	eventNote                    string // why the event text cannot be edited, "" when it can
-	objectiveNote                string // the triggers whose sub-objective the last edit removed, "" for none
-	spell                        string // the spells page's chosen spell, by catalog name
-	spellGlobals                 bool   // the spells page shows its globals unfolded
-	worldMission                 int    // the World map page's chosen mission, 0 for its first
+	eventFrom                    string         // the mod folder the event text was read from, "" for the install
+	eventBase                    []byte         // the install's own event text as a UTF-8 file, what a mod without the file serves
+	eventNote                    string         // why the event text cannot be edited, "" when it can
+	objectiveNote                string         // the triggers whose sub-objective the last edit removed, "" for none
+	spell                        string         // the spells page's chosen spell, by catalog name
+	spellGlobals                 bool           // the spells page shows its globals unfolded
+	worldMission                 int            // the World map page's chosen mission, 0 for its first
+	worldPlay                    *worldMapState // the World map page's path preview while it runs, nil for none
 	undoWorkspace, redoWorkspace []editorWorkspaceSnapshot
 
 	errorsAllowed bool                   // the user confirmed the next save with the report's errors

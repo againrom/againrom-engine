@@ -278,6 +278,9 @@ type InspectionField struct {
 	// WorldMap, on a field of W, is the world map its page shows, with the
 	// marks a press chooses and a drag moves.
 	WorldMap *InspectionWorldMap `json:"-"`
+	// Off, on an Action field of W, makes its button inert; the text is the
+	// reason its tip gives.
+	Off string `json:",omitempty"`
 	// Of, on an Action field of W, is the key of the field whose row
 	// carries it as a button; "" for a button of a row of its own.
 	Of string `json:",omitempty"`
@@ -799,6 +802,7 @@ func (e *MapEditor) Update() error {
 		}
 		return nil
 	}
+	e.worldMapStep()
 	if native.closing {
 		if err := e.Key("close"); err != nil {
 			return err

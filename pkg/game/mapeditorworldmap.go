@@ -146,6 +146,11 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 		out = append(out, passage)
 	}
 	out = append(out, x.pageLine(ui.NoteInfo, "road", "", line))
+	play := ui.InspectionField{Key: ui.WorldMapPlayKey, Label: x.word("editor.worldmap.play"), Meaning: x.word("editor.worldmap.play.hint"), Action: true}
+	if !road {
+		play.Off = line
+	}
+	out = append(out, play)
 	var none []string
 	for _, m := range marks {
 		if m.Number > 0 && !m.Placed {
@@ -170,7 +175,7 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	}
 	view := s.worldMapView(b, numbers, chosen, from, road)
 	out = append(out, ui.InspectionField{Key: worldMapKey, Label: x.word("editor.worldmap.map"), Meaning: x.word("editor.worldmap.map.hint"),
-		Text: true, TextValue: strings.Join(points, "; "), WorldMap: &ui.InspectionWorldMap{Picture: ui.ComposeWorldMap(view), Marks: marks}})
+		Text: true, TextValue: strings.Join(points, "; "), WorldMap: &ui.InspectionWorldMap{Picture: ui.ComposeWorldMap(view), Marks: marks, Playing: s.worldPlay != nil}})
 	return out
 }
 
@@ -217,8 +222,29 @@ func (s *mapInspectionEdits) campaignStartsWith(n int) bool {
 }
 
 // worldMapView is the map as the game composes it, with the road from
-// mission from to chosen when road (startTravel).
+// mission from to chosen when road (startTravel); while a path preview runs,
+// the preview's own state, at the frame it has reached.
 func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int, chosen, from int, road bool) ui.WorldMapView {
+	st := s.worldPlay
+	if st == nil {
+		st = worldMapPreview(b, numbers, chosen, from, road)
+	}
+	v := st.view(worldMapViewInput{})
+	v.HideScrolls = true
+	if s.worldPlay == nil {
+		v.RouteShown = len(v.Route)
+	}
+	if !road {
+		// No party walks: its flag stands off the map.
+		v.Position = image.Pt(-worldMapNoPoint.X, -worldMapNoPoint.Y)
+	}
+	return v
+}
+
+// worldMapPreview is the game's world map state standing at mission from's
+// point, travelling to chosen when road: the one state the road's picture and
+// the path preview both read.
+func worldMapPreview(b worldMapEntryBuilder, numbers []int, chosen, from int, road bool) *worldMapState {
 	records := make([]worldMapEntry, len(numbers))
 	for i, n := range numbers {
 		records[i] = worldMapEntry{place: partyPlace{id: n}, point: "registry"}
@@ -227,13 +253,37 @@ func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int,
 	if road {
 		st.startTravel(slices.Index(numbers, chosen))
 	}
-	v := st.view(worldMapViewInput{})
-	v.HideScrolls, v.RouteShown = true, len(v.Route)
-	if !road {
-		// No party walks: its flag stands off the map.
-		v.Position = image.Pt(-worldMapNoPoint.X, -worldMapNoPoint.Y)
+	return st
+}
+
+// toggleWorldPath starts the path preview of the chosen mission's road, or
+// ends the one that runs.
+func (s *mapInspectionEdits) toggleWorldPath() error {
+	if s.worldPlay != nil {
+		s.worldPlay = nil
+		return nil
 	}
-	return v
+	flow, _ := s.shownFlow()
+	numbers, _ := s.worldMapMissions()
+	if flow == nil || len(numbers) == 0 {
+		return errors.New(s.inspector.word("editor.mod.err.nomission"))
+	}
+	chosen := s.chosenWorldMission(numbers)
+	b := worldMapEntryBuilder{assets: s.inspector.worldMapArt(), rows: &flow.missions}
+	road, from, line, _ := s.worldMapRoad(flow, b, chosen)
+	if !road {
+		return errors.New(line)
+	}
+	s.worldPlay = worldMapPreview(b, numbers, chosen, from, true)
+	return nil
+}
+
+// stepWorldPath advances the path preview one paint, as the game's map does
+// (tick); the preview ends where the game's travel arrives.
+func (s *mapInspectionEdits) stepWorldPath() {
+	if s.worldPlay != nil && s.worldPlay.tick() {
+		s.worldPlay = nil
+	}
 }
 
 // worldMapMarks are each mission at the point the game reads for it, then
@@ -276,6 +326,15 @@ func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.Inspection
 	x := s.inspector
 	numbers, _ := s.worldMapMissions()
 	n, field, v := s.chosenWorldMission(numbers), "", strings.TrimSpace(value)
+	switch key {
+	case ui.WorldMapPlayKey:
+		return nil, s.toggleWorldPath()
+	case ui.WorldMapStepKey:
+		s.stepWorldPath()
+		return nil, nil
+	}
+	// Any other edit or choice ends a preview of the old road.
+	s.worldPlay = nil
 	switch key {
 	case worldMapMissionKey:
 		return nil, s.chooseWorldMission(v)

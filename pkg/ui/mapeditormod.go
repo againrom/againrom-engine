@@ -665,6 +665,9 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		}
 		// A button with Pick asks for its file below, as a file field does.
 		if o.focus >= 0 && o.focus < len(o.fields) && o.fields[o.focus].Action && len(o.fields[o.focus].Pick) == 0 {
+			if o.fields[o.focus].Off != "" {
+				return true, nil
+			}
 			return true, e.modAction(o.fields[o.focus].Key, "")
 		}
 		if ask := e.modPathShown(); ask != nil {
@@ -689,6 +692,9 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		if e.dropdownOpen() {
 			o.open = -1
 			return true, nil
+		}
+		if e.worldMapPlaying() {
+			return true, e.modAction(WorldMapPlayKey, "")
 		}
 		if o.focus >= 0 && o.focus < len(o.fields) && o.buf[o.focus] != fieldInput(o.fields[o.focus]) {
 			o.buf[o.focus] = fieldInput(o.fields[o.focus])

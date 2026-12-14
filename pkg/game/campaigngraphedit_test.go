@@ -19,11 +19,16 @@ import (
 const graphEditableRows = "# Kept comment\n[[mission]]\nkind = \"campaign\"\nkey = \"first\"\nnumber = 10\nmap = \"maps/first.alm\"\n"
 
 func graphEditFixture(t *testing.T, entry string) (*testPlayFixture, *ui.MapEditor, *mapInspectionEdits, string) {
+	return graphEditFixtureRows(t, entry, graphEditableRows)
+}
+
+// graphEditFixtureRows is graphEditFixture over a mod of the given mission rows.
+func graphEditFixtureRows(t *testing.T, entry, rows string) (*testPlayFixture, *ui.MapEditor, *mapInspectionEdits, string) {
 	t.Helper()
 	f, e := graphFixtureIn(t, entry, nil, []string{"Ford", "Ambush", "Vault"})
 	f.x.table = speakerTable(t)
 	f.x.archives.Containers.Overlay(ScenarioRegistry, func() ([]byte, error) { return testPlayRegistry(), nil })
-	dir := writeEditorMod(t, t.TempDir(), graphEditableRows)
+	dir := writeEditorMod(t, t.TempDir(), rows)
 	for _, file := range []string{"maps/first.alm", "maps/detour.alm", "maps/en/detour.alm", "maps/ru/detour.alm"} {
 		writeFileAll(t, filepath.Join(dir, filepath.FromSlash(file)), synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: file}))
 	}

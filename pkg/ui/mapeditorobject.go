@@ -537,6 +537,9 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			if f.Meaning != "" {
 				row.ButtonTips = []string{e.editorHostText(f.Meaning)}
 			}
+			if f.Off != "" {
+				row.Disabled, row.ButtonTips = []bool{true}, []string{e.editorHostText(f.Off)}
+			}
 		}
 		if f.CellPair != "" && e.editable() {
 			row.Buttons = []string{e.word("editor.object.pick")}

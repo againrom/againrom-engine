@@ -11,6 +11,33 @@ import (
 type InspectionWorldMap struct {
 	Picture *image.RGBA
 	Marks   []WorldMapMark
+	// Playing is a path preview running in Picture: the window advances it
+	// one step each frame (WorldMapStepKey) until the host ends it.
+	Playing bool
+}
+
+// WorldMapStepKey is the W field whose set advances a running path preview by
+// one frame; WorldMapPlayKey starts the preview or, while it runs, stops it.
+const (
+	WorldMapStepKey = "step"
+	WorldMapPlayKey = "play"
+)
+
+// worldMapPlaying reports that the shown World map page runs a path preview.
+func (e *MapEditor) worldMapPlaying() bool {
+	f, ok := e.modWorldMapField()
+	return ok && f.WorldMap.Playing
+}
+
+// worldMapStep advances a running path preview by one frame and shows the
+// page again with its focus kept.
+func (e *MapEditor) worldMapStep() {
+	if !e.worldMapPlaying() {
+		return
+	}
+	if _, err := e.commandSetMapField(mapField{Scope: ModWorldMapScope, Key: WorldMapStepKey}); err == nil {
+		e.refreshModFields()
+	}
 }
 
 // WorldMapMark is a mark: its mission (0 for a town) and At, its point when

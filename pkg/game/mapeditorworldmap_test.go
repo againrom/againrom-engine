@@ -93,3 +93,61 @@ func TestWorldMapPageClickPlacesTheChosenMission(t *testing.T) {
 		t.Fatal("undo of the edits did not restore the mod")
 	}
 }
+
+// Pressing Test path on a mission whose predecessor has a point starts the
+// game's travel from that point to the chosen mission's point; a mission with
+// no predecessor point has the button off, with the road's line as its reason.
+func TestWorldMapPageTestPathStartsTheTravel(t *testing.T) {
+	rows := "[[mission]]\nkey = \"first\"\nnumber = 25\nmap = \"maps/first.alm\"\nafter = 20\nmap-point = { point = [100, 100], rect = [90, 90, 20, 20] }\n" +
+		"[[mission]]\nkey = \"second\"\nnumber = 26\nmap = \"maps/detour.alm\"\nafter = 25\nmap-point = { point = [400, 300], rect = [390, 290, 20, 20] }\n"
+	_, e, s, _ := graphEditFixtureRows(t, "", rows)
+	s.inspector.worldArt = &worldMapAssets{
+		desc: &WorldMapDescription{Records: "registry", Page: WorldMapPagePolicy{WinTravel: true}},
+		data: &globalMapData{},
+	}
+	for range 20 {
+		if e.FocusModField(ui.WorldMapPlayKey) {
+			break
+		}
+		if err := e.Key("package"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	off := func() string {
+		for _, f := range s.WorkspaceFields(ui.ModWorldMapScope) {
+			if f.Key == ui.WorldMapPlayKey {
+				return f.Off
+			}
+		}
+		t.Fatal("the World map page has no Test path button")
+		return ""
+	}
+	if off() == "" {
+		t.Fatal("mission 25 has no predecessor, and its button is on")
+	}
+	if err := graphField(t, e, worldMapMissionKey, "26"); err != nil {
+		t.Fatal(err)
+	}
+	if off() != "" || !e.FocusModField(ui.WorldMapPlayKey) {
+		t.Fatalf("mission 26 follows mission 25 and its button is off: %q", off())
+	}
+	if err := e.Key("enter"); err != nil {
+		t.Fatal(err)
+	}
+	p := s.worldPlay
+	if p == nil || p.selected < 0 || len(p.route) == 0 {
+		t.Fatalf("the press started no travel: %+v", p)
+	}
+	if p.current != image.Pt(100, 100) || p.missions[p.selected].Number != 26 || p.route[len(p.route)-1] != image.Pt(400, 300) {
+		t.Fatalf("the travel runs from %v to mission %d ending at %v", p.current, p.missions[p.selected].Number, p.route[len(p.route)-1])
+	}
+	if _, err := s.SetWorkspaceField(ui.ModWorldMapScope, ui.WorldMapStepKey, ""); err != nil || s.worldPlay == nil || s.worldPlay.shown == 0 {
+		t.Fatalf("a step did not reveal the road: %v", err)
+	}
+	if err := e.Key("escape"); err != nil {
+		t.Fatal(err)
+	}
+	if s.worldPlay != nil {
+		t.Fatal("Esc left the preview running")
+	}
+}
