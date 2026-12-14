@@ -408,12 +408,12 @@ func (t *townScreen) TownSquarePress(p image.Point, down bool) {
 	}
 	v := t.roomView(room)
 	c, hit := v.ControlAt(p)
-	if !hit || c.Kind == ui.TownSquareControlNone {
+	if !hit {
 		return
 	}
 	_, _, targets := v.controls(r)
 	for i, target := range targets {
-		if target.Square == c {
+		if !target.Disabled && target.Square == c {
 			t.composed.held = i + 1
 			if verb, _ := innButtonVerb(t.pageRoom(r).Buttons[i].Name); verb == innExit && t.innProfile().leaveScene {
 				t.raiseShownRoomEvent(roomEventLeave)
@@ -553,8 +553,8 @@ func (v roomPageView) controls(r *town.RoomSpec) ([]innSeat, int, []ui.RoomContr
 	}
 	var targets []ui.RoomControl
 	for i, b := range v.t.pageRoom(r).Buttons {
-		target, _ := innControl(v.t.innProfile(), v.t.sess.Town, list, v.t.composed.seat, exitRow, b.Name, i)
-		targets = append(targets, ui.RoomControl{Square: target})
+		target, acts := innControl(v.t.innProfile(), v.t.sess.Town, list, v.t.composed.seat, exitRow, b.Name, i)
+		targets = append(targets, ui.RoomControl{Square: target, Disabled: !acts})
 	}
 	return list, hires, targets
 }

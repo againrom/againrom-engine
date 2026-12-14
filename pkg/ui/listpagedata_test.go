@@ -17,7 +17,7 @@ import (
 func TestListPageAddedAsDataPaintsAndStepsThroughTheOnePath(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	ground := color.RGBA{R: 30, G: 60, B: 90, A: 255}
-	for _, rule := range []blockedRule{blockedDisabled, blockedInert} {
+	for _, rule := range []blockedRule{blockedDisabled, blockedLive} {
 		a, calls := loadScrollApp(t, 1)
 		a.flow.menuFont = gameMenuTestFont()
 		a.SetSaveDelete(func(string) bool { return false }, func(string) (func() error, error) { return nil, nil })
@@ -65,12 +65,12 @@ func TestListPageAddedAsDataPaintsAndStepsThroughTheOnePath(t *testing.T) {
 		a.step(appInput{CursorX: p.X, CursorY: p.Y}, now)
 		a.step(appInput{CursorX: p.X, CursorY: p.Y, PrimaryPressed: true}, now)
 		drawn, _ = buttons()
-		if b := drawn[del]; b.sunk() != (rule == blockedInert) {
+		if b := drawn[del]; b.sunk() != (rule == blockedLive) {
 			t.Errorf("rule %d: Delete held %+v", rule, b)
 		}
 		a.step(appInput{CursorX: p.X, CursorY: p.Y, PrimaryReleased: true}, now)
 		wantDelete := []string{}
-		if rule == blockedInert {
+		if rule == blockedLive {
 			wantDelete = []string{chrgenMembers[3]}
 		}
 		if got := rec.members(); !slices.Equal(got, wantDelete) || a.flow.loadUI.confirm || len(calls.prepared) != 0 {

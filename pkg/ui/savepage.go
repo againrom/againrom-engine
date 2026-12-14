@@ -319,7 +319,7 @@ func (p SavePage) asCharacterList(c CharacterPage) SavePage {
 	p.OKNeedsSave = false
 	if c.Frame.usable() {
 		c.Frame.place(&p, c.Delete)
-		p.blocked = blockedInert
+		p.blocked = blockedLive
 		p.pressSounds = map[saveControl]string{saveWriteControl: c.Sounds.Accept, saveDeleteControl: c.Sounds.Delete, saveCancelControl: c.Sounds.Cancel}
 		p.releaseSounds = map[saveControl]string{saveRenameControl: c.Sounds.Rename}
 	}

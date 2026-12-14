@@ -477,7 +477,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 		_, activate := v.ui.press.Release(v.latchID(c, row), rowOK)
 		if activate && c != saveDirectoryControl && c != saveNameControl {
 			v.page.released(a, c)
-			if !f.controlState(v, c).inert {
+			if !f.controlState(v, c).disabled {
 				a.activateControl(v, c)
 			}
 		}

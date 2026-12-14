@@ -185,20 +185,24 @@ func (v pageView) latchID(c saveControl, row int) int {
 	return ids[c]
 }
 
-// controlState is a control's one disabled value. disabled draws it disabled
-// and refuses its press where the page takes no keyboard focus; inert draws
-// it enabled and lets it take its press, and its release acts on nothing.
-type controlState struct{ disabled, inert bool }
+// controlState is a control's one disabled value. disabled refuses the
+// control's action: its release acts on nothing. live is the control's look:
+// a live control is drawn enabled and gives press feedback though it is
+// disabled; a control that is not live is drawn disabled and takes no press.
+type controlState struct{ disabled, live bool }
+
+// looksDisabled reports whether the control is drawn disabled and takes no press.
+func (s controlState) looksDisabled() bool { return s.disabled && !s.live }
 
 // blockedRule is the state a page gives a control with nothing to act on.
 type blockedRule uint8
 
 const (
 	blockedDisabled blockedRule = iota
-	blockedInert
+	blockedLive
 )
 
-var blockedStates = [...]controlState{blockedDisabled: {disabled: true}, blockedInert: {inert: true}}
+var blockedStates = [...]controlState{blockedDisabled: {disabled: true}, blockedLive: {disabled: true, live: true}}
 
 // controlState is control c's state: free while it has something to act on,
 // else the state the page's blocked rule gives it.
@@ -209,8 +213,10 @@ func (f *flow) controlState(v pageView, c saveControl) controlState {
 	return blockedStates[v.page.blocked]
 }
 
-// controlDisabled reports whether control c is disabled.
-func (f *flow) controlDisabled(v pageView, c saveControl) bool { return f.controlState(v, c).disabled }
+// controlDisabled reports whether control c is drawn disabled and takes no press.
+func (f *flow) controlDisabled(v pageView, c saveControl) bool {
+	return f.controlState(v, c).looksDisabled()
+}
 
 // controlBlocked reports whether control c has nothing to act on: Write while
 // the page needs a listed save and none is, or while its name field is empty;

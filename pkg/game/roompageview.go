@@ -390,7 +390,7 @@ func finishRoomPage(p *ui.RoomPage, c roomPageContents) {
 	// style draws one and its hit refuses the press.
 	buttons := make([]ui.PanelButton, max(len(c.buttons), len(c.targets)))
 	for i, target := range c.targets {
-		buttons[i].Disabled = target.Square.Kind == ui.TownSquareControlNone
+		buttons[i].Disabled = target.Disabled
 	}
 	for i, b := range c.buttons {
 		p.Panel.Composition.Plaques = append(p.Panel.Composition.Plaques, b.Rect)

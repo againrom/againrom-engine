@@ -49,6 +49,35 @@ func TestListPageHasNoPainterCallback(t *testing.T) {
 	}
 }
 
+// A page refuses a press by its control's disabled value, never by the
+// control's kind, and a disabled control has no second refusal flag.
+func TestNoPageRefusesAPressByControlKind(t *testing.T) {
+	root := moduleRootForTest(t)
+	files, err := filepath.Glob(filepath.Join(root, "pkg", "game", "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range files {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "TownSquareControlNone") {
+			t.Errorf("%s names TownSquareControlNone: refuse a press by the control's Disabled value", filepath.Base(path))
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(root, "pkg", "ui", "save_dialog.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "inert") {
+		t.Error("save_dialog.go names inert: a control that looks live while disabled is controlState.live")
+	}
+}
+
 func TestPagePainterNamesNoCharacterFrame(t *testing.T) {
 	wd, err := os.Getwd()
 	if err != nil {

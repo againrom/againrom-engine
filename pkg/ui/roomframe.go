@@ -8,6 +8,9 @@ type RoomControl struct {
 	Square  TownSquareControl
 	Corner  CharacterPaneCorner
 	Pane    bool
+	// Disabled is the control's one disabled value: the page draws its plaque
+	// as the style draws a disabled one and every press on it is refused.
+	Disabled bool
 }
 
 type RoomHit struct {
