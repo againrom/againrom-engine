@@ -201,7 +201,7 @@ func (w *World) advanceStructureUse(scratch *routeScratch, i int) bool {
 func (w *World) applyStructureUse(i, si int) {
 	s := w.structures[si]
 	if slot := s.pointerSlot(); slot > 0 {
-		w.runSlotAction(slot)
+		w.runSlotAction(slot, true)
 		return
 	}
 	if class := w.visitClass(s.Kind); class != VisitNone {
@@ -242,11 +242,19 @@ func (w *World) applyStructureUse(i, si int) {
 	*w = n
 }
 
-// runSlotAction runs the instant compiled from source action slot slot: once
-// per Pointer arrival, and an Outpost's action; a slot no instant came from
-// runs nothing.
-func (w *World) runSlotAction(slot int32) {
+// runSlotAction runs one compiled instant: once per Pointer arrival, and an
+// Outpost's action. A Pointer's word indexes the compiled program (byIndex),
+// so with earlier nodes omitted it runs a later node's instant, and an index
+// past the program runs nothing (R2-ENGINE-4131, R2-ENGINE-3609). An Outpost
+// names the source action slot; a slot no instant came from runs nothing.
+func (w *World) runSlotAction(slot int32, byIndex bool) {
 	if w.script == nil {
+		return
+	}
+	if byIndex {
+		if slot >= 0 && int(slot) < len(w.script.instants) {
+			w.runInstantObserved(w.script.instants[slot], w.castObservation)
+		}
 		return
 	}
 	for _, in := range w.script.instants {

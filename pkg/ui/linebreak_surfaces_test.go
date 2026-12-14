@@ -139,7 +139,7 @@ func breakSurfaces() []breakSurface {
 				return "-"
 			}
 			var out []string
-			for _, ln := range documentLines(c.font, c.text, c.width, 9) {
+			for _, ln := range documentLines(c.font, c.text, c.width) {
 				out = append(out, fmt.Sprintf("%q|%q|%v|%v", ln.words, ln.text, ln.indent, ln.justify))
 			}
 			return breakDump(out)

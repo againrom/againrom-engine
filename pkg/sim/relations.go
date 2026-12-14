@@ -60,6 +60,14 @@ const relationHostile = 1 << 0
 // the lock holds against every blow.
 const relationLocked = 1 << 1
 
+// relationVision is bit 4 of [owner][viewer] and relationSighted bit 3 of
+// [viewer][owner]: either lets the viewer's fog take the owner's bodies in
+// the second game (R2-ENGINE-4130, R2-ENGINE-2652).
+const (
+	relationVision  = 1 << 4
+	relationSighted = 1 << 3
+)
+
 // Relations is one world's relation, indexed [me][him] by Player number, at
 // its game's width.
 //

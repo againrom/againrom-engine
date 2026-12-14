@@ -444,15 +444,25 @@ func (w *World) Sight(owner uint32) []byte {
 }
 
 // fogRevealed is the stamp's owner gate: the viewer's reveal bit 0x8 for the
-// body's owner (R2-ENGINE-648, TERR-TILE-079). No claim names the bit's
-// writer in either game; the viewer's own slot holds it, and no other owner
-// is known to (DIV-4182).
-func fogRevealed(viewer, owner uint32) bool { return owner == viewer }
+// body's owner (R2-ENGINE-648, TERR-TILE-079). The viewer's own bodies pass.
+// In a game whose relation carries sight, the bodies of owner Q pass for
+// viewer P when M[Q][P] holds the vision bit 0x10 or M[P][Q] holds 0x08
+// (R2-ENGINE-4130, R2-ENGINE-826); the first game admits no other owner
+// (DIV-4182).
+func (w *World) fogRevealed(viewer, owner uint32) bool {
+	if owner == viewer {
+		return true
+	}
+	if !w.game.relationSight {
+		return false
+	}
+	return w.relations.Byte(owner, viewer)&relationVision != 0 || w.relations.Byte(viewer, owner)&relationSighted != 0
+}
 
 // RevealsOwner reports whether the fog stamp of viewer takes the bodies of
 // owner: the stamp's owner gate, which a SAV writer asks for the sight a
 // session matrix stores (R2-ENGINE-826).
-func (w *World) RevealsOwner(viewer, owner uint32) bool { return fogRevealed(viewer, owner) }
+func (w *World) RevealsOwner(viewer, owner uint32) bool { return w.fogRevealed(viewer, owner) }
 
 // fogStamp ORs one body's fog stamp into stamp, the one walk of both games
 // (R2-ENGINE-643..646; TERR-FOG-266 states the first game's with the same
@@ -464,7 +474,7 @@ func (w *World) RevealsOwner(viewer, owner uint32) bool { return fogRevealed(vie
 // Only the fog reads this; the AI reader marches unchanged.
 func (w *World) fogStamp(stamp []byte, viewer uint32, e *Entity) {
 	word := e.SightWord(e.Humanoid)
-	if !fogRevealed(viewer, e.Owner) || e.Decay >= decayDarkStage || word == 0 {
+	if !w.fogRevealed(viewer, e.Owner) || e.Decay >= decayDarkStage || word == 0 {
 		return
 	}
 	from := cellOf(e)

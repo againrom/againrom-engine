@@ -123,12 +123,11 @@ type lineRule struct {
 
 // lineBox is what one asking measures with.
 type lineBox struct {
-	Measure     func(string) int // nil: no measure
-	Width       int
-	FirstIndent int // narrows the first line of every paragraph
-	Indent      int // narrows, and marks, every line after a paragraph's first
-	MaxLines    int // 0: no cap
-	Rows        []int
+	Measure  func(string) int // nil: no measure
+	Width    int
+	Indent   int // narrows, and marks, every line after a paragraph's first
+	MaxLines int // 0: no cap
+	Rows     []int
 }
 
 // brokenLine is one line: its ink runs, its indent, where it stands in its paragraph and
@@ -580,11 +579,7 @@ func (s *scan) run() []span {
 	for first := true; i < len(s.t); first = false {
 		t := s.t
 		limit, indent := s.box.Width, 0
-		if first {
-			if s.box.FirstIndent > 0 {
-				limit = max(0, limit-s.box.FirstIndent)
-			}
-		} else {
+		if !first {
 			limit -= s.box.Indent
 			indent = s.box.Indent
 		}

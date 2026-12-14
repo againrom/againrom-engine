@@ -41,6 +41,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A mage on automatic healing now heals itself when hurt, otherwise the first hurt unit near it, checking its own square first and then outward ring by ring, as the original does; own units no longer come before allies and neutrals.
 - [ROM1] Spells cast from the book pick their target as in the original: unit spells show the move cursor away from units and need a unit under the click, Control Spirit takes the clicked cell, and Fire Sacrifice takes the caster.
 - [ROM2] Book spells now pick their target as in the first game: the cursor and the click on bare ground, your own unit or an enemy follow the same rule.
+- [ROM1] a document's paragraph wraps its first line to the whole page and draws it indented. [ROM2] allies whose relation gives vision uncover the fog; objective rows draw white, red or grey by state; the Russian game refuses a map too strong or too weak in the English text; a signpost runs the compiled action its place in the list names.
 
 ## 0.171.0
 

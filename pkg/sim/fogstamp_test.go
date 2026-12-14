@@ -141,6 +141,28 @@ func TestTheFogStampLeavesTheAIReaderAndServesTheSecondGame(t *testing.T) {
 	if n := litCount(w.actorSight(0)); n != 69 {
 		t.Errorf("the second game's AI reader lights %d cells, want 69", n)
 	}
+	// Viewer 2 takes owner 1's bodies only through the relation's sight
+	// bits, and in the second game only (R2-ENGINE-4130).
+	none := make([]byte, len(first))
+	stampDiff(t, "second game, no sight bit", w.Sight(2), none)
+	for _, c := range []struct {
+		from, to uint32
+		bit      byte
+	}{{1, 2, relationVision}, {2, 1, relationSighted}} {
+		w.relations = Relations{}
+		w.relations.Set(c.from, c.to, c.bit)
+		w.game = newGameProfile(ScriptROM2)
+		stampDiff(t, "second game, sight bit", w.Sight(2), first)
+		if !w.RevealsOwner(2, 1) {
+			t.Errorf("M[%d][%d] = %#x: the SAV writer's gate refuses viewer 2", c.from, c.to, c.bit)
+		}
+		w.game = newGameProfile(ScriptROM1)
+		stampDiff(t, "first game, sight bit", w.Sight(2), none)
+	}
+	w.relations = Relations{}
+	w.relations.Set(1, 2, relationLocked|relationSighted)
+	w.game = newGameProfile(ScriptROM2)
+	stampDiff(t, "second game, 0x08 the wrong way", w.Sight(2), none)
 }
 
 // The second game's first hero, Mind 25 and Agility 36, carries the sight

@@ -108,7 +108,8 @@ func TestSecondGameMapChoiceRefusesMapsOutsideTheBounds(t *testing.T) {
 func TestSecondGameEntryRefusesTooWeakAndTooStrong(t *testing.T) {
 	texts := map[string]map[uint8]string{
 		"english": {joinTooStrong: "Character is too strong for this map.", joinTooWeak: "Character is too weak for this map."},
-		"ru":      {joinTooStrong: "Персонаж слишком силен для этой карты.", joinTooWeak: "Персонаж слишком слаб для этой карты."},
+		// The Russian join sends the English texts (R2-ENGINE-4134).
+		"ru": {joinTooStrong: "Character is too strong for this map.", joinTooWeak: "Character is too weak for this map."},
 	}
 	for _, tc := range []struct {
 		level uint32

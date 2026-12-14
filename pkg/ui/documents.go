@@ -86,8 +86,9 @@ const docLinePitchPad = 2
 var docTextColor = color.RGBA{0x42, 0x2c, 0x10, 0xff}
 
 // docParagraphIndent is how far a paragraph's own first line is shifted right
-// of the margin, in frame pixels: the font4 data file's own indent dword, 14,
-// which also narrows the justified width of that line (TEXT-139, DIV-1387).
+// of the margin, in frame pixels: the font4 data file's own indent dword, 14.
+// The paint narrows that line's justified width by it; the wrap does not
+// (TEXT-139, TEXT-179).
 const docParagraphIndent = 14
 
 type DocumentPanelArt struct {
@@ -175,9 +176,9 @@ func newDocumentPanel(art *DocumentPanelArt, font *text.Font, pages []DocumentPa
 		if page.Text == "" || font == nil {
 			continue
 		}
-		// The wrap is the original's rule (DIV-302); it also indents and
-		// justifies (DIV-1387).
-		p.lines[i] = documentLines(font, page.Text, docContentWidth, docParagraphIndent)
+		// The wrap is the original's rule (DIV-302); the paint indents and
+		// justifies.
+		p.lines[i] = documentLines(font, page.Text, docContentWidth)
 	}
 	return p
 }
@@ -200,12 +201,12 @@ type docLine struct {
 
 // documentLines splits s into docLines: each CRLF-separated piece is broken
 // independently by the document row of the line breaker, a blank piece being
-// an empty line. The row's paragraph indent narrows a paragraph's first line;
-// the lines that end their paragraph are left ragged and every other line is
-// justified.
-func documentLines(font *text.Font, s string, width, indent int) []docLine {
+// an empty line. Every line, a paragraph's first included, fits the one width
+// (TEXT-179); the lines that end their paragraph are left ragged and every
+// other line is justified.
+func documentLines(font *text.Font, s string, width int) []docLine {
 	var out []docLine
-	box := lineBox{Measure: boxOf(font), Width: width, FirstIndent: indent}
+	box := lineBox{Measure: boxOf(font), Width: width}
 	for _, l := range documentRule.lines(box, inkRun{Text: s}) {
 		out = append(out, docLine{words: spaceWords(l.Text()), text: l.Text(), indent: l.First, justify: !l.Last && l.Text() != ""})
 	}

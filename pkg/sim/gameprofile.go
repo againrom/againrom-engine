@@ -17,6 +17,9 @@ import (
 type gameProfile struct {
 	// spellGame: the game whose spell effect rules the World's driver takes.
 	spellGame rules.SpellGame
+	// relationSight: the fog stamp admits another owner's bodies by the
+	// relation's sight bits (fogRevealed).
+	relationSight bool
 	// groupRoute: the saved Group AI's routes and handler rules.
 	groupRoute groupRouteProfile
 	// creatureAim: the creature slot cast's aims and planner gates.
@@ -402,6 +405,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		}},
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
 			return gameProfile{
+				relationSight:              true,
 				spellGame:                  rules.SpellGameSecond,
 				groupRoute:                 secondGameGroupRoute,
 				creatureAim:                secondGameCreatureAim,

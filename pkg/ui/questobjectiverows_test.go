@@ -139,6 +139,21 @@ func TestQuestObjectiveRowsDrawTheirMarks(t *testing.T) {
 	if l.Button.Min.Y <= l.Rows[3].Text.Y {
 		t.Fatalf("the button %v stands above the last row at %d", l.Button, l.Rows[3].Text.Y)
 	}
+	// Each row's text takes the ink of its mark's style; the row without a
+	// mark keeps the row above's (R2-ENGINE-4139, R2-ENGINE-888).
+	wantInk := []color.RGBA{{210, 210, 210, 255}, {255, 255, 255, 255}, {255, 64, 64, 255}, {255, 64, 64, 255}}
+	for i, r := range l.Rows {
+		box := image.Rect(r.Text.X, r.Text.Y, r.Text.X+120, r.Text.Y+f.questPitch())
+		inks := map[color.RGBA]int{}
+		for y := box.Min.Y; y < box.Max.Y; y++ {
+			for x := box.Min.X; x < box.Max.X; x++ {
+				inks[pix.RGBAAt(x, y)]++
+			}
+		}
+		if inks[wantInk[i]] == 0 || inks[townShellText] != 0 {
+			t.Errorf("row %d (mark %d) text inks %v, want %v", i, r.Mark, inks, wantInk[i])
+		}
+	}
 }
 
 // A Russian row reaches the font's bytes as the briefing does, one byte per

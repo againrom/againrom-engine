@@ -175,9 +175,10 @@
 "mapchoice.cancel" = "Отмена"
 "mapchoice.level" = "Уровень %d"
 "mapchoice.empty" = "Нет карт"
-# The entry's refusal of a map below and above the character's level bounds.
-"mapchoice.toostrong" = "Персонаж слишком силен для этой карты."
-"mapchoice.tooweak" = "Персонаж слишком слаб для этой карты."
+# The entry's refusal of a map below and above the character's level bounds:
+# the Russian join sends the English texts (R2-ENGINE-4134).
+"mapchoice.toostrong" = "Character is too strong for this map."
+"mapchoice.tooweak" = "Character is too weak for this map."
 
 # Multiplayer map message line while the fallen hero waits for a return.
 "session.return" = "Ваш герой пал. Нажмите Пробел, чтобы вернуться в игру."

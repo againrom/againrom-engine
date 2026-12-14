@@ -67,6 +67,17 @@ type questLayout struct {
 	Rows               []questRowLayout
 }
 
+// questRowInks is the text ink of an objective row by its mark frame: the
+// brightest entry of the style ramp its state selects, grey 17i for frame 1,
+// (255i, 64i, 64i)/15 for frame 2 and grey 14i for frame 0 (R2-ENGINE-4139). A
+// row with no mark keeps the previous row's ink; the first such row the
+// panel's own (R2-ENGINE-888).
+var questRowInks = [...]color.RGBA{
+	0: {210, 210, 210, 255},
+	1: {255, 255, 255, 255},
+	2: {255, 64, 64, 255},
+}
+
 // questRowLayout is one objective row: its mark frame and rectangle, and its
 // text lines from Text down at the window's line pitch.
 type questRowLayout struct {
@@ -164,21 +175,25 @@ func (a *App) questPicture() *image.RGBA {
 	if font == nil {
 		return pix
 	}
-	label := func(s string, x, y int) {
+	label := func(s string, x, y int, ink color.RGBA) {
 		font.Draw(pix, s, x+1, y+1, color.RGBA{A: 255})
-		font.Draw(pix, s, x, y, townShellText)
+		font.Draw(pix, s, x, y, ink)
 	}
-	label(f.words.QuestHeading, l.Heading.X, l.Heading.Y)
+	label(f.words.QuestHeading, l.Heading.X, l.Heading.Y, townShellText)
 	lines := f.questLines()
 	pitch := f.questPitch()
 	count := max(1, questBarRect.Dy()/pitch)
 	top := min(max(0, f.questTop), max(0, len(lines)-count))
 	for i := 0; i < count && top+i < len(lines); i++ {
-		label(lines[top+i], l.Body.X, l.Body.Y+i*pitch)
+		label(lines[top+i], l.Body.X, l.Body.Y+i*pitch, townShellText)
 	}
+	ink := townShellText
 	for _, r := range l.Rows {
+		if r.Mark >= 0 && r.Mark < len(questRowInks) {
+			ink = questRowInks[r.Mark]
+		}
 		for i, line := range r.Lines {
-			label(line, r.Text.X, r.Text.Y+i*pitch)
+			label(line, r.Text.X, r.Text.Y+i*pitch, ink)
 		}
 	}
 	pointer, pointerOK := a.pointerFrame()

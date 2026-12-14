@@ -33,7 +33,7 @@ func TestDocumentTextColourMatchesTheOriginalReferenceScreenshots(t *testing.T) 
 func TestWrapDocumentTextKeepsBlankPiecesAndIndentsEachParagraphsFirstLine(t *testing.T) {
 	font := documentsTestFont()
 	text := "AB CD\r\n\r\nEF GH IJ\r\n \r\nKL"
-	lines := documentLines(font, text, 1000, 20) // width 1000: nothing wraps within a paragraph
+	lines := documentLines(font, text, 1000) // width 1000: nothing wraps within a paragraph
 	if len(lines) != 5 {
 		t.Fatalf("documentLines produced %d lines, want 5 -- a blank piece and a piece of spaces each draw one empty line",
 			len(lines))
@@ -52,12 +52,10 @@ func TestWrapDocumentTextKeepsBlankPiecesAndIndentsEachParagraphsFirstLine(t *te
 	}
 }
 
-// TestWrapDocumentParagraphIndentsOnlyTheFirstLineAndNarrowsItsBudget is the
-// exact mechanism the Royal Edict reference screenshots forced
-// (docParagraphIndent's own header): the SAME words, wrapped at the SAME
-// width, break in a DIFFERENT place once the first line's own budget is
-// narrowed by the indent -- which is what pushes a word off the original's
-// first line while every later line, never narrowed, keeps its own word.
+// TestWrapDocumentParagraphIndentsOnlyTheFirstLineAndNarrowsItsBudget pins
+// that the wrap fits a paragraph's first line to the same width as every
+// other line (TEXT-179): the indent marks the first line for the paint and
+// takes nothing from its budget.
 func TestWrapDocumentParagraphIndentsOnlyTheFirstLineAndNarrowsItsBudget(t *testing.T) {
 	font := documentsTestFont()
 	words := []string{"AB", "CD", "EF"}
@@ -73,15 +71,9 @@ func TestWrapDocumentParagraphIndentsOnlyTheFirstLineAndNarrowsItsBudget(t *test
 		t.Fatalf("fixture space advance = %d, want 12 (this test's own arithmetic below assumes it)", adv)
 	}
 
-	noIndent := documentLines(font, strings.Join(words, " "), 60, 0)
-	if len(noIndent) != 2 || noIndent[0].text != "AB CD" || noIndent[1].text != "EF" {
-		t.Fatalf(`indent 0: got %+v, want ["AB CD" "EF"]`, noIndent)
-	}
-
-	indented := documentLines(font, strings.Join(words, " "), 60, 20)
-	if len(indented) != 2 || indented[0].text != "AB" || indented[1].text != "CD EF" {
-		t.Fatalf(`indent 20: got %+v, want ["AB" "CD EF"] -- the indent must narrow only the FIRST `+
-			`line's own budget`, indented)
+	indented := documentLines(font, strings.Join(words, " "), 60)
+	if len(indented) != 2 || indented[0].text != "AB CD" || indented[1].text != "EF" {
+		t.Fatalf(`got %+v, want ["AB CD" "EF"] -- the first line fits the whole width`, indented)
 	}
 	if !indented[0].indent || !indented[0].justify {
 		t.Errorf("first group: indent=%v justify=%v, want both true (opens the paragraph, is not its last line)",
@@ -166,7 +158,7 @@ func TestDocumentRuleBreaksStrictlyKeepsOverWideWordsWholeAndTakesCRLFPieces(t *
 		{"empty input", "", 1000, nil},
 		{"no collapse", "AB  CD", 1000, []string{"AB  CD"}},
 	} {
-		got := documentTexts(documentLines(font, c.text, c.width, 0))
+		got := documentTexts(documentLines(font, c.text, c.width))
 		if len(got) != len(c.want) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 			continue
@@ -181,19 +173,27 @@ func TestDocumentRuleBreaksStrictlyKeepsOverWideWordsWholeAndTakesCRLFPieces(t *
 }
 
 // TestDocumentParagraphIndentIsFourteenAndNarrowsTheFirstLineStrictly pins the
-// font data file's indent (TEXT-139, DIV-1387) through the first line's own
-// width budget: "AB CD" measures 44, so at width 44+14 the indented first line
-// breaks and one pixel more keeps it whole.
+// font data file's indent (TEXT-139) and the panel's wrap of a paragraph's
+// first line to the whole rectangle (TEXT-179): a first line measuring 444,
+// past 456 - 14 and short of 456, stays one line, marked indented.
 func TestDocumentParagraphIndentIsFourteenAndNarrowsTheFirstLineStrictly(t *testing.T) {
 	if docParagraphIndent != 14 {
 		t.Fatalf("docParagraphIndent = %d, want 14", docParagraphIndent)
 	}
 	font := documentsTestFont()
-	if got := documentTexts(documentLines(font, "AB CD", 44+docParagraphIndent, docParagraphIndent)); len(got) != 2 {
-		t.Errorf("width 58: %q, want the first line broken", got)
+	s := strings.Repeat("AB ", 15) + "ABC"
+	if w, _ := font.Measure(s); w != 444 {
+		t.Fatalf("fixture line measures %d, want 444", w)
 	}
-	if got := documentTexts(documentLines(font, "AB CD", 45+docParagraphIndent, docParagraphIndent)); len(got) != 1 {
-		t.Errorf("width 59: %q, want one line", got)
+	p := newDocumentPanel(nil, font, []DocumentPage{{Text: s}})
+	if got := documentTexts(p.lines[0]); len(got) != 1 || !p.lines[0][0].indent {
+		t.Errorf("the panel wraps a 444 px first line to %q, want one indented line", got)
+	}
+	if got := documentTexts(documentLines(font, "AB CD", 44)); len(got) != 2 {
+		t.Errorf("width 44: %q, want the line broken (strict fit)", got)
+	}
+	if got := documentTexts(documentLines(font, "AB CD", 45)); len(got) != 1 {
+		t.Errorf("width 45: %q, want one line", got)
 	}
 }
 

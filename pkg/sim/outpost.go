@@ -184,7 +184,7 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 // slot runner; an Outpost with none runs nothing.
 func (w *World) runOutpostAction(o Outpost) {
 	if o.HasAction {
-		w.runSlotAction(o.Action)
+		w.runSlotAction(o.Action, false)
 	}
 }
 

@@ -109,22 +109,23 @@ func pointerMessages(w *World) []int32 {
 }
 
 // The compiler omitted source slot 1, so the instant from slot 2 is the
-// program's second: a Pointer naming slot 2 runs it, and one naming the
-// omitted slot 1 runs nothing. Indexing the program by the slot fails both.
+// program's second. A Pointer's word indexes the compiled program
+// (R2-ENGINE-4131): word 1 runs that second instant, a later node's, and
+// word 2, past the program, runs nothing.
 func TestPointerRunsTheInstantCompiledFromItsSlot(t *testing.T) {
 	instants := []ScriptInstant{{Op: ScriptInstantMessage, Args: [10]int32{7}}, {Slot: 2, Op: ScriptInstantMessage, Args: [10]int32{19}}}
-	if got := pointerMessages(pointerWorldWith(t, 0x4a, 2, instants)); !reflect.DeepEqual(got, []int32{19}) {
-		t.Fatalf("slot 2 gave messages %v, want [19]", got)
+	if got := pointerMessages(pointerWorldWith(t, 0x4a, 1, instants)); !reflect.DeepEqual(got, []int32{19}) {
+		t.Fatalf("word 1 gave messages %v, want [19]", got)
 	}
-	if got := pointerMessages(pointerWorldWith(t, 0x4a, 1, instants)); len(got) != 0 {
-		t.Fatalf("the omitted slot 1 gave messages %v", got)
+	if got := pointerMessages(pointerWorldWith(t, 0x4a, 2, instants)); len(got) != 0 {
+		t.Fatalf("word 2, past the program, gave messages %v", got)
 	}
 }
 
 // The slots ride the byte form's script slot section; a form without it
 // reads slot 0 for every instant, which no Pointer names.
 func TestScriptSlotsSurviveTheByteForm(t *testing.T) {
-	w := pointerWorldWith(t, 0x4a, 2, []ScriptInstant{{Op: ScriptInstantMessage, Args: [10]int32{7}}, {Slot: 2, Op: ScriptInstantMessage, Args: [10]int32{19}}})
+	w := pointerWorldWith(t, 0x4a, 1, []ScriptInstant{{Op: ScriptInstantMessage, Args: [10]int32{7}}, {Slot: 2, Op: ScriptInstantMessage, Args: [10]int32{19}}})
 	form, err := w.MarshalBinary()
 	if err != nil {
 		t.Fatal(err)
@@ -155,8 +156,8 @@ func TestScriptSlotsSurviveTheByteForm(t *testing.T) {
 	if err := oldCold.UnmarshalBinary(old); err != nil {
 		t.Fatal(err)
 	}
-	if got := pointerMessages(&oldCold); len(got) != 0 {
-		t.Fatalf("an older form's Pointer gave messages %v", got)
+	if got := pointerMessages(&oldCold); !reflect.DeepEqual(got, []int32{19}) {
+		t.Fatalf("an older form's Pointer gave messages %v, want its index's [19]", got)
 	}
 	bad := append([]byte(nil), form...)
 	bad[len(bad)-9-4*2-4]++
