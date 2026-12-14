@@ -103,9 +103,9 @@ func spellSelfKind(rule sim.SpellRule) bool {
 	return spellSelfOnly(rule) || sim.SpellArmSelfAimed(rule.ArmID()) && !rule.TargetsUnit && rule.Area
 }
 
-// spellBookTarget resolves a book entry's target routing: a complete first-game
-// catalog reads AI-1306's 24-cell table; the second game and custom tables keep
-// the rule columns.
+// spellBookTarget resolves a book entry's target routing: a complete catalog
+// reads AI-1306's per-spell table (DIV-6338 for the second game's values);
+// custom tables keep the rule columns.
 func spellBookTarget(game rules.SpellGame, fixed bool, rule sim.SpellRule) (pointTarget, unitTarget bool) {
 	if fixed {
 		switch rules.SpellBookTarget(game, int(rule.ID)) {

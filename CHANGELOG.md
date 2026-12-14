@@ -40,6 +40,7 @@ modder or developer can notice gets no entry.
 - [ROM1] Loading a save prices the ground and its height from the map, as the original does, and a group the mission script only counts is no longer woken at mission start.
 - [ROM1] A mage on automatic healing now heals itself when hurt, otherwise the first hurt unit near it, checking its own square first and then outward ring by ring, as the original does; own units no longer come before allies and neutrals.
 - [ROM1] Spells cast from the book pick their target as in the original: unit spells show the move cursor away from units and need a unit under the click, Control Spirit takes the clicked cell, and Fire Sacrifice takes the caster.
+- [ROM2] Book spells now pick their target as in the first game: the cursor and the click on bare ground, your own unit or an enemy follow the same rule.
 
 ## 0.171.0
 

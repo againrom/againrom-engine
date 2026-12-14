@@ -10,6 +10,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -87,8 +88,7 @@ func TestQuickSpellsCatalogIdentityUnionAndCustomTable(t *testing.T) {
 	if fixed || len(book) != 3 || book[0].ID != 89 || !book[0].Unavailable || book[1].ID != 16 || book[1].Unavailable {
 		t.Fatalf("custom table identity/order lost: %+v fixed%v", book, fixed)
 	}
-	// AI-1306: all 24 first-game book cells (14 unit, 10 point), while the
-	// second game keeps its rule-derived targeting on the shared builder.
+	// AI-1306: all 24 first-game book cells (14 unit, 10 point).
 	wantUnit := []bool{
 		true, false, false, true, true, true, true, true,
 		true, true, true, false, true, false, false, false,
@@ -111,17 +111,29 @@ func TestQuickSpellsCatalogIdentityUnionAndCustomTable(t *testing.T) {
 	if unitCount != 14 {
 		t.Fatalf("unit-targeted cells = %d, want 14", unitCount)
 	}
-	secondTable := make([]sim.SpellRule, 29)
+	// DIV-6338: the second game reads the same path; a spell the first game's
+	// book also has takes the first game's value, every book cell has one.
+	secondTable := make([]sim.SpellRule, 28)
 	for i := range secondTable {
-		secondTable[i] = sim.SpellRule{ID: uint16(i + 1), TargetsUnit: i+1 == 25}
+		secondTable[i] = sim.SpellRule{ID: uint16(i + 1)}
 	}
-	secondBook, _ := selectedSpellbook(testSecondGame, sim.Rules{}, allKnown, secondTable, nil, ui.Words{}, nil, originalBookIDs)
+	secondRows := rules.SpellBookRows(testSecondGame)
+	secondBook, secondFixed := selectedSpellbook(testSecondGame, sim.Rules{}, allKnown, secondTable, nil, ui.Words{}, nil, secondRows)
+	if !secondFixed {
+		t.Fatal("second game's book is not complete")
+	}
 	for _, entry := range secondBook {
-		if entry.BookUnitTarget {
-			t.Fatalf("second game spell %d set first-game BookUnitTarget", entry.ID)
+		if entry.ID == 0 {
+			continue
 		}
-		if entry.ID == 25 && entry.PointTarget {
-			t.Fatal("second game Control Spirit lost rule-derived unit target")
+		if entry.BookUnitTarget == entry.PointTarget {
+			t.Fatalf("second game spell %d: unit=%v point=%v, want exactly one", entry.ID, entry.BookUnitTarget, entry.PointTarget)
+		}
+		spell, _ := rules.GameSpellOf(testSecondGame, int(entry.ID))
+		if n, ok := rules.SpellNumber(testFirstGame, spell.Name); ok {
+			if first := rules.SpellBookTarget(testFirstGame, n); first != rules.BookTargetRule && first != spell.BookTarget {
+				t.Fatalf("second game %s has book target %d, the first game's is %d", spell.Name, spell.BookTarget, first)
+			}
 		}
 	}
 }
