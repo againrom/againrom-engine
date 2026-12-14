@@ -60,6 +60,7 @@ func (c *CharacterFrame) pitch() int {
 	return listFallbackPitch
 }
 
+// pageBackdrop is a picture ground: the plate, the column and the seam.
 type pageBackdrop struct {
 	plate, column, seam          image.Image
 	plateBox, columnBox, seamBox image.Rectangle

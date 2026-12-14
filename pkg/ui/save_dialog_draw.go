@@ -55,7 +55,7 @@ func firstSavePage() SavePage {
 		Navigation:  [2]PageButton{button(saveOpenControl, "open"), button(saveUpControl, "up")},
 		initialName: "save", selection: TextReplaceAllSelection,
 		focusOrder: []saveControl{saveDirectoryControl, saveOpenControl, saveUpControl, saveListControl, saveNameControl, saveWriteControl, saveDeleteControl, saveCancelControl},
-		background: color.RGBA{R: 8, G: 10, B: 14, A: 255}, fill: layout.Fill, border: layout.Border,
+		pageGround: pageGround{colour: color.RGBA{R: 8, G: 10, B: 14, A: 255}}, fill: layout.Fill, border: layout.Border,
 		frame: image.Rect(8, 0, 632, 480),
 		blocks: []saveTextBlock{{word: "context", at: image.Pt(38, 307), width: 560, rows: 3, pitch: 16},
 			{word: "message-hint", at: image.Pt(38, 388), width: 560, rows: 2, pitch: 16}},

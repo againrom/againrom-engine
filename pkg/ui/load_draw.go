@@ -57,7 +57,39 @@ func (a *App) composePage(v pageView) (*image.RGBA, error) {
 	return s.pix, nil
 }
 
-// paintPage puts the backdrop, plaques and preview under the list or question.
+// pageGround is what a list page paints first. backdrop, when set, is a
+// picture filling the screen; else colour, when opaque, fills it; else the
+// page is a window over the menu's backdrop.
+type pageGround struct {
+	backdrop *pageBackdrop
+	colour   color.RGBA
+}
+
+func (g pageGround) paint(a *App, dst *image.RGBA) {
+	switch {
+	case g.backdrop != nil:
+		b := g.backdrop
+		drawTownPane(dst, TownPane{Body: b.plate}, b.plateBox, image.Rectangle{})
+		copyNative(dst, b.column, b.columnBox.Min, b.columnBox)
+		drawTownPane(dst, TownPane{Seam: b.seam}, image.Rectangle{}, b.seamBox)
+	case g.colour.A != 0:
+		draw.Draw(dst, dst.Bounds(), image.NewUniform(g.colour), image.Point{}, draw.Src)
+	default:
+		a.flow.menuPlacement().backdrop.paint(a, dst)
+	}
+}
+
+// overMenu reports whether the page is a window over the game menu.
+func (g pageGround) overMenu() bool { return g.backdrop == nil && g.colour.A == 0 }
+
+// framed reports whether the menu's window frame closes round the panel:
+// over the menu always, on a colour only with the menu's art, on a picture
+// never.
+func (g pageGround) framed(a *App) bool {
+	return g.overMenu() || g.backdrop == nil && a.flow.menuArt != nil
+}
+
+// paintPage puts the ground, plaques and preview under the list or question.
 // Window buttons follow the message. The window that owns input comes last.
 func (a *App) paintPage(v pageView) (*savePaint, error) {
 	page, font, e := v.page, a.flow.menuFont, v.edit
@@ -105,17 +137,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		}
 		s.label(value, r.Min.X+(r.Dx()-a.saveTextWidth(value))/2, r.Min.Y+5, cink)
 	}
-	switch {
-	case page.backdrop != nil:
-		b := page.backdrop
-		drawTownPane(s.pix, TownPane{Body: b.plate}, b.plateBox, image.Rectangle{})
-		copyNative(s.pix, b.column, b.columnBox.Min, b.columnBox)
-		drawTownPane(s.pix, TownPane{Seam: b.seam}, image.Rectangle{}, b.seamBox)
-	case page.background.A != 0:
-		draw.Draw(s.pix, s.pix.Bounds(), image.NewUniform(page.background), image.Point{}, draw.Src)
-	default:
-		a.flow.menuPlacement().backdrop.paint(a, s.pix)
-	}
+	page.pageGround.paint(a, s.pix)
 	commands := make([]pushButton, 0, len(page.Buttons)+1)
 	var plaques []panelButton
 	if art := page.plaques; art != nil {
@@ -156,7 +178,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 	if page.fill.A != 0 {
 		drawFrame(s.pix, panelFrame(page.Panel, page.fill, page.border))
 	}
-	if page.backdrop == nil && (!page.artOnly || a.flow.menuArt != nil) {
+	if page.framed(a) {
 		drawFrame(s.pix, windowFrame(page.windowPanel(), a.flow.menuArt))
 	}
 	label := func(value string, at image.Point, c color.RGBA) {

@@ -285,7 +285,7 @@ func (f *flow) menuWindowShown() bool {
 	case ScreenGameMenu:
 		return true
 	case ScreenSave:
-		return f.saveScreen != nil && !f.saveScreen.page.standalone
+		return f.saveScreen != nil && f.saveScreen.page.overMenu()
 	case ScreenLoad:
 		return f.loadBack == ScreenGameMenu
 	case ScreenMod:

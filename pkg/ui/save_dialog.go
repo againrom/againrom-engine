@@ -185,16 +185,37 @@ func (v pageView) latchID(c saveControl, row int) int {
 	return ids[c]
 }
 
-// controlDisabled reports whether control c is disabled: Write while the
-// page needs a listed save and none is, or while its name field is empty;
-// Delete while no save can be deleted or a question awaits its answer in the
-// page's body; Rename while no character row is selected. A page of live
-// plaques draws none disabled.
-func (f *flow) controlDisabled(v pageView, c saveControl) bool {
-	return !v.page.plaquesLive && f.controlBlocked(v, c)
+// controlState is a control's one disabled value. disabled draws it disabled
+// and refuses its press where the page takes no keyboard focus; inert draws
+// it enabled and lets it take its press, and its release acts on nothing.
+type controlState struct{ disabled, inert bool }
+
+// blockedRule is the state a page gives a control with nothing to act on.
+type blockedRule uint8
+
+const (
+	blockedDisabled blockedRule = iota
+	blockedInert
+)
+
+var blockedStates = [...]controlState{blockedDisabled: {disabled: true}, blockedInert: {inert: true}}
+
+// controlState is control c's state: free while it has something to act on,
+// else the state the page's blocked rule gives it.
+func (f *flow) controlState(v pageView, c saveControl) controlState {
+	if !f.controlBlocked(v, c) {
+		return controlState{}
+	}
+	return blockedStates[v.page.blocked]
 }
 
-// controlBlocked reports whether control c has nothing to act on.
+// controlDisabled reports whether control c is disabled.
+func (f *flow) controlDisabled(v pageView, c saveControl) bool { return f.controlState(v, c).disabled }
+
+// controlBlocked reports whether control c has nothing to act on: Write while
+// the page needs a listed save and none is, or while its name field is empty;
+// Delete while no save can be deleted or a question awaits its answer in the
+// page's body; Rename while no character row is selected.
 func (f *flow) controlBlocked(v pageView, c saveControl) bool {
 	switch c {
 	case saveWriteControl:

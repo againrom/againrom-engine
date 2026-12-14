@@ -17,6 +17,7 @@ func TestListPageHasNoPainterCallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	pages := map[string]bool{"SavePage": true, "SavePageProfile": true, "PageButton": true}
+	gone := map[string]bool{"plaquesLive": true, "artOnly": true, "standalone": true, "background": true}
 	for node := range ast.Preorder(f) {
 		spec, ok := node.(*ast.TypeSpec)
 		if !ok || !pages[spec.Name.Name] {
@@ -28,6 +29,11 @@ func TestListPageHasNoPainterCallback(t *testing.T) {
 		}
 		delete(pages, spec.Name.Name)
 		for _, field := range st.Fields.List {
+			for _, name := range field.Names {
+				if gone[name.Name] {
+					t.Errorf("%s.%s is back. A page's ground, sounds and blocked rule are its pageGround, pageSounds and blocked values", spec.Name, name)
+				}
+			}
 			if _, callback := field.Type.(*ast.FuncType); !callback {
 				continue
 			}

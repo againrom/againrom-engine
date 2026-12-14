@@ -19,9 +19,9 @@ type SavePageProfile struct {
 	activateRows, retainDeletedRow, clearDeleteAttempt       bool
 	clearListMessage, preserveListPointer, stopListError     bool
 	fitButtons, selectNameOnOpen, reportDeletePath           bool
-	standalone, artOnly, deferredText                        bool
-	// controlSound plays the common control sound when a control activates.
-	controlSound bool
+	deferredText                                             bool
+	// pageSounds are the sounds the page's controls request.
+	pageSounds
 	// wheel steps the list by key and wheel while it is the page's list in
 	// use; hoverWheel turns it by the wheel with the pointer over it while
 	// another control holds focus. A zero hoverWheel says the page has none.
@@ -43,9 +43,8 @@ func FileBrowserPageProfile() SavePageProfile {
 		fileNames: true, directories: true, overwriteQuestion: true, keyboardFocus: true,
 		activateRows: true, retainDeletedRow: true, clearDeleteAttempt: true,
 		clearListMessage: true, preserveListPointer: true, stopListError: true,
-		fitButtons: true, selectNameOnOpen: true, reportDeletePath: true,
-		standalone: true, artOnly: true, deferredText: true,
-		controlSound: true, wheel: saveListFocused, hoverWheel: saveListHover,
+		fitButtons: true, selectNameOnOpen: true, reportDeletePath: true, deferredText: true,
+		pageSounds: pageSounds{controlSound: true}, wheel: saveListFocused, hoverWheel: saveListHover,
 	}
 }
 
@@ -56,9 +55,8 @@ func SlotListPageProfile() SavePageProfile {
 		fileNames: false, directories: false, overwriteQuestion: false, keyboardFocus: false,
 		activateRows: false, retainDeletedRow: false, clearDeleteAttempt: false,
 		clearListMessage: false, preserveListPointer: false, stopListError: false,
-		fitButtons: false, selectNameOnOpen: false, reportDeletePath: false,
-		standalone: false, artOnly: false, deferredText: false,
-		controlSound: false, wheel: pickerList, // no hover wheel: the list keeps no name box focus
+		fitButtons: false, selectNameOnOpen: false, reportDeletePath: false, deferredText: false,
+		pageSounds: pageSounds{}, wheel: pickerList, // no hover wheel: the list keeps no name box focus
 	}
 }
 
@@ -113,7 +111,7 @@ type SavePage struct {
 	initialName                               string
 	focusOrder                                []saveControl
 	selection                                 TextSelection
-	background, fill, border                  color.RGBA
+	fill, border                              color.RGBA
 	frame                                     image.Rectangle
 	blocks                                    []saveTextBlock
 	empty, detail                             PageText
@@ -124,21 +122,45 @@ type SavePage struct {
 	errorName                                 string
 	latchIDs                                  []int
 	ink                                       color.RGBA
-	// A picture backdrop fills the frame in place of a menu window.
-	backdrop *pageBackdrop
-	plaques  *ChargenPresentation
-	preview  *pagePreview
+	// pageGround is what the page paints first.
+	pageGround
+	// plaques is the panel whose plaques the page's buttons are; nil draws
+	// them as push buttons. preview shows the selected row's sheet.
+	plaques *ChargenPresentation
+	preview *pagePreview
 	// rowFont, rowPitch and rowLook, when set, are the list's own face, pitch and look.
 	rowFont  *text.Font
 	rowPitch int
 	rowLook  *listLook
 	rename   PageButton
-	// plaquesLive: the page's plaques have no disabled look and take every
-	// press; a control that cannot act then does nothing on its release.
-	plaquesLive bool
-	// pressSounds and releaseSounds are the sound members a control
-	// requests at its press and at its release over the same plaque.
+	// blocked is the state a control with nothing to act on takes.
+	blocked blockedRule
+}
+
+// pageSounds are the sounds a page's controls request: pressSounds and
+// releaseSounds name the bank member a control requests at its taken press
+// and at its activating release; controlSound adds the common control sound
+// at every activating release.
+type pageSounds struct {
+	controlSound               bool
 	pressSounds, releaseSounds map[saveControl]string
+}
+
+// pressed requests control c's press sound.
+func (s pageSounds) pressed(a *App, c saveControl) {
+	if member := s.pressSounds[c]; member != "" {
+		a.requestInterfaceSound(member)
+	}
+}
+
+// released requests control c's release sounds.
+func (s pageSounds) released(a *App, c saveControl) {
+	if member := s.releaseSounds[c]; member != "" {
+		a.requestInterfaceSound(member)
+	}
+	if s.controlSound {
+		a.playUISound(UISoundCommonControl)
+	}
 }
 
 // PageText is one caption: centred in Box when Box is set, else drawn from
@@ -297,7 +319,7 @@ func (p SavePage) asCharacterList(c CharacterPage) SavePage {
 	p.OKNeedsSave = false
 	if c.Frame.usable() {
 		c.Frame.place(&p, c.Delete)
-		p.plaquesLive = true
+		p.blocked = blockedInert
 		p.pressSounds = map[saveControl]string{saveWriteControl: c.Sounds.Accept, saveDeleteControl: c.Sounds.Delete, saveCancelControl: c.Sounds.Cancel}
 		p.releaseSounds = map[saveControl]string{saveRenameControl: c.Sounds.Rename}
 	}
