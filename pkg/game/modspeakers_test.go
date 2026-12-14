@@ -546,3 +546,38 @@ func TestTwoModsNamingOneSpeaker(t *testing.T) {
 		t.Fatalf("merged %+v overrides %v", got, overrides)
 	}
 }
+
+// A map file outside any mod, with a mods folder set and no mod made, gets
+// its mod folder from the first speaker added: the folder is made, opened as
+// the map's mod, and the record survives save and reload.
+func TestModSpeakerOnAHostMapMakesTheModFolder(t *testing.T) {
+	_, s := speakerPickEditor(t)
+	mods := t.TempDir()
+	s.inspector.SetTestPlay(TestPlayHost{ModsFolder: mods})
+	if s.inspector.mod != nil {
+		t.Fatal("the map starts inside a mod")
+	}
+	_, miss := s.UnitSpeaker(speakerLady)
+	if !s.CanAddSpeaker(speakerLady, miss) {
+		t.Fatalf("a map with no mod folder did not offer the record: %+v", miss)
+	}
+	if _, err := s.AddUnitSpeaker(speakerLady, "Lady"); err != nil {
+		t.Fatal(err)
+	}
+	m := s.inspector.mod
+	if m == nil || m.packed || filepath.Dir(m.dir) != mods {
+		t.Fatalf("the speaker made no mod folder in the mods folder: %+v", m)
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.inspector.SetMod(m.dir); err != nil {
+		t.Fatal(err)
+	}
+	if body := tree(t, m.dir)[mod.SpeakersFile]; !strings.Contains(body, "Lady") {
+		t.Fatalf("the reloaded mod holds no record of Lady: %q", body)
+	}
+	if _, shown := s.UnitSpeaker(speakerLady); shown.Cause != ui.SpeakerShown {
+		t.Fatalf("after reload the unit answers %+v", shown)
+	}
+}

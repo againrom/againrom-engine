@@ -2627,6 +2627,7 @@
 "editor.mod.nodialog" = "This system has no file window. Type the path here and press Enter."
 "editor.mod.err.nocopy" = "unpack this packed mod before publishing"
 "editor.mod.err.nooutput" = "choose an explicit Publish folder"
+"editor.mod.err.nomodsfolder" = "The editor cannot make the map's mod folder: no mods folder is set. Set it in the mod window, on its start screen."
 "editor.mod.err.outputinside" = "the Publish folder must be outside the working mod"
 "editor.mod.err.outputtaken" = "%s already contains a folder with mod ID %s; choose another Publish folder"
 "editor.mod.err.addmap" = "add the open map to the mod before publishing"

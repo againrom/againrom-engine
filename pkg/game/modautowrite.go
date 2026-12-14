@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
 )
 
@@ -31,11 +32,18 @@ func (s *mapInspectionEdits) autoModName() (id, dir string) {
 		return "", ""
 	}
 	src := ui.ParseMapSource(s.source)
-	if src.Kind != ui.SourceScenario && src.Kind != ui.SourceLoose {
+	file := ""
+	switch src.Kind {
+	case ui.SourceScenario, ui.SourceLoose:
+		file = path.Base(src.Path)
+	case ui.SourceHost:
+		file = filepath.Base(src.Path)
+	case ui.SourceNew:
+	default:
 		return "", ""
 	}
 	var name strings.Builder
-	for _, r := range strings.TrimSuffix(path.Base(src.Path), path.Ext(src.Path)) {
+	for _, r := range namefold.Host(strings.TrimSuffix(file, path.Ext(file))) {
 		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
 			name.WriteRune(r)
 		}
@@ -70,7 +78,7 @@ func (s *mapInspectionEdits) ensureMod() error {
 	}
 	id, _ := s.autoModName()
 	if id == "" {
-		return errors.New(x.word("editor.mod.err.nooutput"))
+		return errors.New(x.word("editor.mod.err.nomodsfolder"))
 	}
 	if err := s.prepareWorkspace(); err != nil {
 		return err
