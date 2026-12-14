@@ -27,12 +27,22 @@ type MissionScreen struct {
 	// MovieOnScreen centres a movie on the live frame at its 640x480 place
 	// plus the centring offset, with black around it.
 	MovieOnScreen bool
-	// ShroudGradient shades a shroud quad by its corner levels interpolated
-	// across its two triangles, darkening each channel by level/16, instead
-	// of the span ramp through the shroud table; no claim of the second game
-	// states its shroud pass.
-	ShroudGradient bool
+	// ShroudEdge is how a shroud quad is shaded (shroudUniforms).
+	ShroudEdge ShroudEdge
 }
+
+// ShroudEdge is the shading of one shroud quad.
+type ShroudEdge uint8
+
+const (
+	// ShroudEdgeRamp shades each pixel by its level's span ramp through the
+	// shroud table (TERR-FOG-084).
+	ShroudEdgeRamp ShroudEdge = iota
+	// ShroudEdgeGradient darkens each channel by the quad's corner levels
+	// over 16, interpolated across its two triangles; no claim of the second
+	// game states its shroud pass.
+	ShroudEdgeGradient
+)
 
 // SetMissionScreen adopts the game's mission screen layout data.
 func (v *Viewer) SetMissionScreen(s MissionScreen) {

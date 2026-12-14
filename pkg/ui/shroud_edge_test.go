@@ -118,7 +118,7 @@ func TestShroudPassDrawsTheSpanRampThroughTheTable(t *testing.T) {
 	if got := mask.RGBAAt(80, 80).A; got != 0 {
 		t.Fatalf("an all-visible cell is shrouded: alpha %d", got)
 	}
-	v.SetMissionScreen(MissionScreen{ShroudGradient: true})
+	v.SetMissionScreen(MissionScreen{ShroudEdge: ShroudEdgeGradient})
 	v.cam.X, v.cam.Y, v.cam.Zoom, v.cam.ViewW, v.cam.ViewH = 0, 0, 1, 96, 96
 	if mask, err = v.HeadlessShroudMask(); err != nil {
 		t.Fatal(err)

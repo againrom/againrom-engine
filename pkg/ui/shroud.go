@@ -143,15 +143,15 @@ func shroudTable(layout backdrop.Layout, mode backdrop.Mode) *image.RGBA {
 
 // shroudUniforms is the pass's pixel format and the game's shading of a quad.
 func (v *Viewer) shroudUniforms() map[string]any {
-	bits, gradient := float32(6), float32(0)
+	bits := float32(6)
 	if v.dialogueBackdrop.policy.Layout == backdrop.RGB555 {
 		bits = 5
 	}
-	if v.missionScreen.ShroudGradient {
-		gradient = 1
-	}
-	return map[string]any{"GreenBits": bits, "Gradient": gradient}
+	return map[string]any{"GreenBits": bits, "Gradient": shroudEdgeGradient[v.missionScreen.ShroudEdge]}
 }
+
+// shroudEdgeGradient is the pass's Gradient uniform for each ShroudEdge.
+var shroudEdgeGradient = [...]float32{ShroudEdgeRamp: 0, ShroudEdgeGradient: 1}
 
 // drawShroudTiles submits every drawn cell with a shrouded corner as its
 // terrain quad. A cell whose four corners are visible draws nothing

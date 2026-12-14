@@ -444,19 +444,28 @@ func (w *World) Sight(owner uint32) []byte {
 }
 
 // fogRevealed is the stamp's owner gate: the viewer's reveal bit 0x8 for the
-// body's owner (R2-ENGINE-648, TERR-TILE-079). The viewer's own bodies pass.
-// In a game whose relation carries sight, the bodies of owner Q pass for
-// viewer P when M[Q][P] holds the vision bit 0x10 or M[P][Q] holds 0x08
-// (R2-ENGINE-4130, R2-ENGINE-826); the first game admits no other owner
-// (DIV-4182).
+// body's owner (R2-ENGINE-648, TERR-TILE-079). The viewer's own bodies pass;
+// another owner's pass by the profile's fogOwnerRule.
 func (w *World) fogRevealed(viewer, owner uint32) bool {
-	if owner == viewer {
-		return true
-	}
-	if !w.game.relationSight {
-		return false
-	}
-	return w.relations.Byte(owner, viewer)&relationVision != 0 || w.relations.Byte(viewer, owner)&relationSighted != 0
+	return owner == viewer || fogOwnerRules[w.game.fogOwners](w, viewer, owner)
+}
+
+// fogOwnerRule is which other owner's bodies the fog stamp admits.
+type fogOwnerRule uint8
+
+const (
+	fogOwnOnly fogOwnerRule = iota
+	fogOwnersByRelation
+)
+
+// fogOwnerRules: the first game admits no other owner (DIV-4182); the second
+// admits owner Q for viewer P when M[Q][P] holds the vision bit 0x10 or
+// M[P][Q] holds 0x08 (R2-ENGINE-4130, R2-ENGINE-826).
+var fogOwnerRules = [...]func(w *World, viewer, owner uint32) bool{
+	fogOwnOnly: func(*World, uint32, uint32) bool { return false },
+	fogOwnersByRelation: func(w *World, viewer, owner uint32) bool {
+		return w.relations.Byte(owner, viewer)&relationVision != 0 || w.relations.Byte(viewer, owner)&relationSighted != 0
+	},
 }
 
 // RevealsOwner reports whether the fog stamp of viewer takes the bodies of

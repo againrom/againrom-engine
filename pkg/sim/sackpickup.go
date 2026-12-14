@@ -40,6 +40,22 @@ const (
 	pickupStoresIndex uint16 = 2
 )
 
+// pickupIndexRule is whether a map pickup order stores its pack insert index.
+type pickupIndexRule uint8
+
+const (
+	pickupIndexStored pickupIndexRule = iota
+	pickupIndexKept
+)
+
+// pickupIndexWrites: the first game stores the map click's index on the
+// actor; the second leaves the actor's index, as no second-game claim stores
+// one there.
+var pickupIndexWrites = [...]func(w *World, i int, index uint32){
+	pickupIndexStored: (*World).storeInsertIndex,
+	pickupIndexKept:   func(*World, int, uint32) {},
+}
+
 // SackPickupOutcome is how one pickup call ended.
 type SackPickupOutcome uint8
 

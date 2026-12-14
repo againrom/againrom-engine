@@ -12,20 +12,23 @@ import (
 // per difference. newGameProfile is its one chooser and the only code that
 // asks the game; each branch reads its field. The zero value is the first
 // game's profile, as a World with no second-game script state runs the first
-// game. A flag names what the second game does. The spell rules a World
+// game. A column that picks a routine is a value both rows set; a flag names
+// what the second game does. The spell rules a World
 // applies are the spellRow its spellGame selects, not a field of each row.
 type gameProfile struct {
 	// spellGame: the game whose spell effect rules the World's driver takes.
 	spellGame rules.SpellGame
-	// relationSight: the fog stamp admits another owner's bodies by the
-	// relation's sight bits (fogRevealed).
-	relationSight bool
+	// fogOwners: which other owner's bodies the fog stamp admits
+	// (fogOwnerRules).
+	fogOwners fogOwnerRule
 	// groupRoute: the saved Group AI's routes and handler rules.
 	groupRoute groupRouteProfile
 	// creatureAim: the creature slot cast's aims and planner gates.
-	creatureAim            creatureAimProfile
-	suppressedRewards      bool
-	selfMark               bool
+	creatureAim       creatureAimProfile
+	suppressedRewards bool
+	// selfMark: which units the map build's Self loop marks
+	// (MarkSelfDiplomacy).
+	selfMark               selfMarkRule
 	fillsEmptyCreatureBook bool
 	// deathRollAt64: the death roll admits type id 0x40 (R2-ENGINE-940).
 	deathRollAt64 bool
@@ -145,9 +148,9 @@ type gameProfile struct {
 	rayReach rayReachRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
 	bookWalkNoFallback bool
-	// pickupKeepsIndex: the map pickup order leaves the pack insert index;
-	// no second-game claim stores one there.
-	pickupKeepsIndex bool
+	// pickupIndex: whether the map pickup order stores the pack insert index
+	// (pickupIndexRule).
+	pickupIndex pickupIndexRule
 	// castApproach: the cast approach's row; zero is the second game's.
 	castApproach castApproachRow
 	// searchStop: whether a search tests its goal, its frontier and its
@@ -206,8 +209,9 @@ type gameProfile struct {
 	// keepsSuppressedAcquirer: the engage refuses no suppressed acquirer
 	// (AI-GUARD-007).
 	keepsSuppressedAcquirer bool
-	// noHealArmReach: no unit takes the heal arm's reach rule (MAGIC-320).
-	noHealArmReach bool
+	// healArm: which units take the heal arm's reach condition and listed
+	// patient order (healArmTakers).
+	healArm healArmRule
 	// castSight: a book cast at a unit asks no sight of its caster or of
 	// a computer mage's Group, at the admission or the release; the spell's
 	// range alone bounds it (R2-ENGINE-1136, R2-ENGINE-1143).
@@ -401,16 +405,21 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				castApproach:        firstGameCastApproach,
 				castPayTime:         payAtAdmission,
 				scriptRows:          firstGameRows,
+				fogOwners:           fogOwnOnly,
+				healArm:             healArmHumanUnits,
+				selfMark:            selfMarkNone,
+				pickupIndex:         pickupIndexStored,
+				castRecovery:        castRecoveryClamped,
 			}
 		}},
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
 			return gameProfile{
-				relationSight:              true,
+				fogOwners:                  fogOwnersByRelation,
 				spellGame:                  rules.SpellGameSecond,
 				groupRoute:                 secondGameGroupRoute,
 				creatureAim:                secondGameCreatureAim,
 				suppressedRewards:          true,
-				selfMark:                   true,
+				selfMark:                   selfMarkComputerUnits,
 				fillsEmptyCreatureBook:     true,
 				deathRollAt64:              true,
 				deathItemRoll:              true,
@@ -462,7 +471,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blowRelation:               blowRelationAreaGated,
 				rayReach:                   rayReachKeyed,
 				bookWalkNoFallback:         true,
-				pickupKeepsIndex:           true,
+				pickupIndex:                pickupIndexKept,
 				searchStop:                 searchStopPairs,
 				worldListSweep:             true,
 				nearSearchFootprint:        true,
@@ -486,7 +495,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				cellMoveRetries:            true,
 				fleesUnderStone:            true,
 				keepsSuppressedAcquirer:    true,
-				noHealArmReach:             true,
+				healArm:                    healArmNoUnit,
 				castSight:                  castSightUnasked,
 				autoCastSight:              autoCastAlliedSight,
 				weaponSpell:                weaponSpellKept,

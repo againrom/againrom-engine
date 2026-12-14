@@ -2518,10 +2518,27 @@ func (w *World) engaged(ci int) bool {
 	return false
 }
 
-// healArmRules reports whether e takes the heal arm's reach condition: a
-// first-game unit of a human participant (MAGIC-320, MAGIC-322).
+// healArmRules reports whether e takes the heal arm's reach condition and the
+// listed Heal patient order, by the profile's healArmRule.
 func (w *World) healArmRules(e Entity) bool {
-	return !w.game.noHealArmReach && w.playerControlledUnit(e)
+	return healArmTakers[w.game.healArm](w, e)
+}
+
+// healArmRule is which units take the heal arm's reach condition and its
+// listed patient order; every other unit takes the combat gate of its attack
+// route and the scored automatic choice.
+type healArmRule uint8
+
+const (
+	healArmHumanUnits healArmRule = iota
+	healArmNoUnit
+)
+
+// healArmTakers: the first game's human participant units (MAGIC-320,
+// MAGIC-322, MENU-221); the second game's no unit.
+var healArmTakers = [...]func(w *World, e Entity) bool{
+	healArmHumanUnits: (*World).playerControlledUnit,
+	healArmNoUnit:     func(*World, Entity) bool { return false },
 }
 
 // victimInReach reports whether e holds a unit victim it can strike from
