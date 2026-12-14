@@ -293,11 +293,11 @@ func (s *Shop) visibleShelf() []int {
 }
 
 // TestSecondShopPutDropsAnEntryWithNoReadBack: a shelf entry whose bag unit
-// reads back as no table item (armour row 3 coded as the shield part) leaves
+// reads back as no table item (armour row 3 coded as the weapon part) leaves
 // the shelf when an item is filed there, and every other entry keeps its
 // place and count: the shelf a read-back of every entry gives.
 func TestSecondShopPutDropsAnEntryWithNoReadBack(t *testing.T) {
-	tables := secondshop.Tables{Armors: secondShopTestCollection{3: {0, 0, 0, 0, 2}, 4: {0, 0, 0, 0, 6}}}
+	tables := secondshop.Tables{Armors: secondShopTestCollection{3: {0, 0, 0, 0, 1}, 4: {0, 0, 0, 0, 6}}}
 	readBack := func(shelf []ShopItem, i ShopItem) []ShopItem {
 		return secondShopItems(tables, shopstock.Insert(secondItems(shelf), secondshop.Stacking, secondItem(i)))
 	}

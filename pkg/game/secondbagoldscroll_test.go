@@ -76,7 +76,7 @@ func TestSecondBagEffectlessScrollOfAMissionFileComesHome(t *testing.T) {
 	if packs, _ := secondBagHeld(cold.live.world, cold.live.mission.ids); !slices.Equal(packs[0], bagLabels([]sim.ItemInstance{old})) {
 		t.Fatalf("cold LOAD hero pack %v, want the scroll as saved %v", packs[0], bagLabels([]sim.ItemInstance{old}))
 	}
-	secondBagArrivesHome(t, cold, sim.ItemInstance{Code: old.Code, Price: old.Price})
+	secondBagArrivesHome(t, cold, sim.ItemInstance{Code: old.Code, Kind: 4, Price: old.Price})
 }
 
 // A town file whose hero pack holds the starting scroll 0x0e1c with no
@@ -111,5 +111,5 @@ func TestSecondBagEffectlessStartingScrollOfATownFileComesHome(t *testing.T) {
 	if packs, _ := secondBagHeld(cold.live.world, cold.live.mission.ids); !slices.Equal(packs[0], bagLabels([]sim.ItemInstance{old})) {
 		t.Fatalf("mission hero pack %v, want the scroll as saved %v", packs[0], bagLabels([]sim.ItemInstance{old}))
 	}
-	secondBagArrivesHome(t, cold, sim.ItemInstance{Code: old.Code, Price: old.Price})
+	secondBagArrivesHome(t, cold, sim.ItemInstance{Code: old.Code, Kind: 4, Price: old.Price})
 }

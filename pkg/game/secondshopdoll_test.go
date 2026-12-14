@@ -112,7 +112,7 @@ func TestSecondShopDollWearsFromTheBagAndTakesOffIntoIt(t *testing.T) {
 		t.Fatalf("the targe is still worn: %+v", hero.WornItems[1])
 	}
 	bag := *c.heroBag()
-	if len(bag) != 3 || bag[2].Code != secondDollTarge || bag[2].Kind != 0 {
+	if len(bag) != 3 || bag[2].Code != secondDollTarge || bag[2].Kind != 1 {
 		t.Fatalf("the bag after the take-off is %+v, want the axe, the staff and the targe as a bag unit", bag)
 	}
 	if _, ok := secondshop.FromInstance(bag[2]); !ok {

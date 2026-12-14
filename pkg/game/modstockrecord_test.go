@@ -191,40 +191,40 @@ second stocked: table 1 row 28 class 0 material 0 price 120 count 1 effects 0
 second stocked: table 2 row 5 class 0 material 0 price 90 count 1 effects 0
 second stocked: table 1 row 30 class 0 material 0 price 45 count 1 effects 0
 second location 1 r0 shelf 0 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 1 r0 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 1 r0 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 1 r0 shelf 0 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 1 r1 shelf 0 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 1 r1 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 1 r1 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 1 r1 shelf 0 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 1 r2 shelf 0 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 1 r2 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 1 r2 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 1 r2 shelf 0 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 1 r5 shelf 0 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 1 r5 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 1 r5 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 1 r5 shelf 0 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 2 r0 shelf 0 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 2 r0 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 2 r0 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 2 r0 shelf 0 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 2 r1 shelf 0 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 2 r1 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 2 r1 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 2 r1 shelf 0 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 2 r2 shelf 0 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 2 r2 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 2 r2 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 2 r2 shelf 0 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 2 r5 shelf 0 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 2 r5 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 2 r5 shelf 0 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 2 r5 shelf 0 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 3 r0 shelf 3 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 3 r0 shelf 3 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 3 r0 shelf 3 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 3 r0 shelf 3 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 3 r1 shelf 3 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 3 r1 shelf 3 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 3 r1 shelf 3 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 3 r1 shelf 3 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 3 r2 shelf 3 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 3 r2 shelf 3 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 3 r2 shelf 3 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 3 r2 shelf 3 #2 of 3: code 0x071e price 45 units 1 kind 1
 second location 3 r5 shelf 3 #0 of 3: code 0x071c price 120 units 1 kind 1
-second location 3 r5 shelf 3 #1 of 3: code 0x0205 price 90 units 1 kind 0
+second location 3 r5 shelf 3 #1 of 3: code 0x0205 price 90 units 1 kind 1
 second location 3 r5 shelf 3 #2 of 3: code 0x071e price 45 units 1 kind 1
 layer 0x071c: false key "" layer 0 anchor 0
 layer 0x0205: false key "" layer 0 anchor 0

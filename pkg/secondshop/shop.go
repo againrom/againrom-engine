@@ -185,15 +185,18 @@ func (t Tables) baseProduct(it Item) float64 {
 func (t Tables) Part(it Item) int { return int(param(t.equipment(it.Table), it.Row, colPart)) }
 
 // NameKey is the key of the item's line in the shipped item-name table
-// (R2-ENGINE-267; the key form is DIV-3046's chosen join): equipment
-// material<<12 | part<<8 | class<<5 | row, a magic item 0x0e00 | row. A book
-// has none.
+// (R2-ENGINE-267, R2-ENGINE-2670): equipment material<<12 | kind<<8 |
+// class<<5 | row, a magic item 0x0e00 | row. A book has none.
 func (t Tables) NameKey(it Item) (uint16, bool) {
 	switch it.Table {
-	case Armor, Shield, Weapon:
-		return uint16(it.Material&0xf)<<12 | uint16(t.Part(it)&0xf)<<8 | uint16(it.Class&0x7)<<5 | uint16(it.Row&0x1f), true
+	case Armor:
+		return itemID(it.Material&0xf, t.Part(it)&0xf, it.Class&0x7, it.Row&0x1f), true
+	case Shield:
+		return itemID(it.Material&0xf, partShield, it.Class&0x7, it.Row&0x1f), true
+	case Weapon:
+		return itemID(it.Material&0xf, partWeapon, it.Class&0x7, it.Row&0x1f), true
 	case Magic:
-		return 0x0e00 | uint16(it.Row&0xff), true
+		return itemID(0, partMagic, 0, it.Row), true
 	}
 	return 0, false
 }

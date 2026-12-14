@@ -18,7 +18,7 @@ func (t Tables) ShownPrice(it Item) int32 {
 func (t Tables) ShownFlag(it Item) bool {
 	key, _ := t.NameKey(it)
 	if it.Table == Book {
-		key = uint16(partMagic<<8 | bookRow | it.Spell)
+		key = itemID(0, partMagic, 0, bookRow|it.Spell)
 		if t.TemplateCode != nil {
 			key = t.TemplateCode(key)
 		}

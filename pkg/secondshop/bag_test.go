@@ -19,9 +19,9 @@ func (c bagTestCollection) EntryDoubles(int) []float64 { return nil }
 // spell a castspell effect and a book a teachspell effect.
 func TestBagUnitsRoundTrip(t *testing.T) {
 	tables := Tables{
-		Armors:  bagTestCollection{7: {0, 0, 0, 0, 9}},
+		Armors:  bagTestCollection{7: {0, 0, 0, 0, 9}, 8: {0, 0, 0, 0, -1}},
 		Shields: bagTestCollection{2: {0, 0, 0, 0, 2}},
-		Weapons: bagTestCollection{4: {0, 0, 0, 0, 1}, 5: {0, 0, 0, 0, -1}},
+		Weapons: bagTestCollection{4: {0, 0, 0, 0, 1}},
 	}
 	items := []Item{
 		{Table: Armor, Row: 7, Class: 3, Material: 5, Count: 1, Price: 4000},
@@ -49,8 +49,8 @@ func TestBagUnitsRoundTrip(t *testing.T) {
 	if !ok || len(taken) != 3 || len(left) != 4 || !reflect.DeepEqual(stack, items[3]) {
 		t.Fatalf("take: %d left, %d taken, %+v", len(left), len(taken), stack)
 	}
-	// A weapon row with no body part has no ID form.
-	if _, ok := tables.Instance(Item{Table: Weapon, Row: 5, Count: 1}); ok {
+	// An armour row with no body part has no ID form.
+	if _, ok := tables.Instance(Item{Table: Armor, Row: 8, Count: 1}); ok {
 		t.Fatal("a row with part -1 was coded")
 	}
 	// Loss control: a unit with an identity the bag never writes is refused.
@@ -100,9 +100,9 @@ func TestKeptUnitTakesAnEffectlessScrollHome(t *testing.T) {
 	for _, tc := range []struct {
 		in, want sim.ItemInstance
 	}{
-		{sim.ItemInstance{Code: 0x0e1c, Kind: 4, Price: 50000}, sim.ItemInstance{Code: 0x0e1c, Price: 50000}},
-		{sim.ItemInstance{Code: 0x0e1c, Kind: 4, Price: 100, Effects: spell}, sim.ItemInstance{Code: 0x0e1c, Price: 100}},
-		{sim.ItemInstance{Code: 0x0e01, Kind: 3, Price: 20}, sim.ItemInstance{Code: 0x0e01, Price: 20}},
+		{sim.ItemInstance{Code: 0x0e1c, Kind: 4, Price: 50000}, sim.ItemInstance{Code: 0x0e1c, Kind: 4, Price: 50000}},
+		{sim.ItemInstance{Code: 0x0e1c, Kind: 4, Price: 100, Effects: spell}, sim.ItemInstance{Code: 0x0e1c, Kind: 4, Price: 100}},
+		{sim.ItemInstance{Code: 0x0e01, Kind: 3, Price: 20}, sim.ItemInstance{Code: 0x0e01, Kind: 3, Price: 20}},
 	} {
 		if got, ok := KeptUnit(tc.in, bagTestDecode); !ok || !reflect.DeepEqual(got, tc.want) {
 			t.Fatalf("KeptUnit(%+v) = %+v, %v; want %+v", tc.in, got, ok, tc.want)
@@ -146,9 +146,9 @@ func TestKeptUnitLosesNothing(t *testing.T) {
 		in, want sim.ItemInstance
 	}{
 		{sim.ItemInstance{Code: 0x2101, Kind: 2, Price: 40, Weight: 9, WeightPresent: true, Effects: cast}, sim.ItemInstance{Code: 0x2101, Kind: 2, Price: 40, Effects: cast}},
-		{sim.ItemInstance{Code: 0x4201, Kind: 1, Price: 15}, sim.ItemInstance{Code: 0x4201, Price: 15}},
+		{sim.ItemInstance{Code: 0x4201, Kind: 1, Price: 15}, sim.ItemInstance{Code: 0x4201, Kind: 1, Price: 15}},
 		{sim.ItemInstance{Code: 0x0e8c, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}, sim.ItemInstance{Code: 0x0e8c, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}},
-		{sim.ItemInstance{Code: 0x0e01, Kind: 3, Price: 20, Effects: []sim.ItemEffect{{Kind: 6, Operand: 30}}}, sim.ItemInstance{Code: 0x0e01, Price: 20}},
+		{sim.ItemInstance{Code: 0x0e01, Kind: 3, Price: 20, Effects: []sim.ItemEffect{{Kind: 6, Operand: 30}}}, sim.ItemInstance{Code: 0x0e01, Kind: 3, Price: 20}},
 		{crown, crown},
 		// Equipment keeps a price below 0 and one past the cap (R2-ENGINE-2337).
 		{sim.ItemInstance{Code: 0x2101, Kind: 2, Price: -40, Effects: cast}, sim.ItemInstance{Code: 0x2101, Kind: 2, Price: -40, Effects: cast}},
@@ -185,7 +185,7 @@ func TestUnitTakesTheBagForm(t *testing.T) {
 		kind uint8
 	}{
 		{sim.ItemInstance{ObjectID: 3, Code: 0x2101, Kind: 1, Price: 40, Weight: 9, WeightPresent: true}, 2},
-		{sim.ItemInstance{Code: 0x4201, Kind: 1, Price: 15}, 0},
+		{sim.ItemInstance{Code: 0x4201, Kind: 1, Price: 15}, 1},
 		{sim.ItemInstance{Code: 0x5321, Kind: 3, Price: 80, Effects: []sim.ItemEffect{{Kind: 41, Operand: 9 | 2<<16}, {Kind: 7}}}, 1},
 	} {
 		got := Unit(tc.in)
@@ -198,5 +198,73 @@ func TestUnitTakesTheBagForm(t *testing.T) {
 	}
 	if got := Unit(sim.ItemInstance{Code: 0x5321, Effects: []sim.ItemEffect{{Kind: 41, Operand: 9 | 2<<16}, {Kind: 7}}}); len(got.Effects) != 1 || got.Effects[0] != (sim.ItemEffect{Kind: 41, Operand: 9 | 2<<16}) {
 		t.Fatalf("the enchanted armour's effects are %+v, want its castspell only", got.Effects)
+	}
+}
+
+type namedMagicTestCollection map[int]string
+
+func (c namedMagicTestCollection) Len() int                   { return 128 }
+func (c namedMagicTestCollection) EntryParams(int) []int32    { return nil }
+func (c namedMagicTestCollection) EntryRaw(int) []byte        { return nil }
+func (c namedMagicTestCollection) EntryDoubles(int) []float64 { return nil }
+func (c namedMagicTestCollection) EntryName(i int) string     { return c[i] }
+
+// TestItemTypeAndIDFollowClaim checks R2-ENGINE-2670 IDs, types and old saves.
+func TestItemTypeAndIDFollowClaim(t *testing.T) {
+	tables := Tables{
+		Weapons: bagTestCollection{4: {0, 0, 0, 0, 1}},
+		Shields: bagTestCollection{2: {0, 0, 0, 0, 2}},
+		MagicItems: namedMagicTestCollection{
+			1:  "Book Fire",
+			6:  "Scroll Fire Arrow",
+			35: "SuperScroll Fire Arrow",
+			40: "Big Potion",
+			41: "Ring of Speed",
+			70: "Potion Big Healing",
+		},
+	}
+	for _, tc := range []struct {
+		name     string
+		item     Item
+		wantCode uint16
+		wantKind uint8
+	}{
+		{"weapon", Item{Table: Weapon, Material: 2, Class: 1, Row: 4, Price: 100}, 2<<12 | 1<<8 | 1<<5 | 4, 2},
+		{"shield", Item{Table: Shield, Material: 5, Class: 3, Row: 2, Price: 200}, 5<<12 | 2<<8 | 3<<5 | 2, 1},
+		{"potion row >= 32", Item{Table: Magic, Row: 70, Price: 83}, 0x0e00 | 70, 3},
+		{"book row", Item{Table: Magic, Row: 1, Price: 500}, 0x0e00 | 1, 5},
+		{"scroll row", Item{Table: Magic, Row: 6, Price: 50}, 0x0e00 | 6, 4},
+		{"superscroll row >= 32", Item{Table: Magic, Row: 35, Price: 250}, 0x0e00 | 35, 4},
+		{"non-prefix Potion", Item{Table: Magic, Row: 40, Price: 10}, 0x0e00 | 40, 0},
+		{"other magic row", Item{Table: Magic, Row: 41, Price: 10}, 0x0e00 | 41, 0},
+	} {
+		got, ok := tables.Instance(tc.item)
+		if !ok || got.Code != tc.wantCode || got.Kind != tc.wantKind {
+			t.Errorf("%s: Instance = (%#04x, kind %d, ok %v), want (%#04x, kind %d)", tc.name, got.Code, got.Kind, ok, tc.wantCode, tc.wantKind)
+		}
+		if key, ok := tables.NameKey(tc.item); !ok || key != tc.wantCode {
+			t.Errorf("%s: NameKey = (%#04x, %v), want %#04x", tc.name, key, ok, tc.wantCode)
+		}
+		if _, ok := FromInstance(got); !ok {
+			t.Errorf("%s: FromInstance refused new unit %+v", tc.name, got)
+		}
+	}
+	// Old saves hold type 0 for shields and magic items.
+	for _, old := range []sim.ItemInstance{
+		{Code: 5<<12 | 2<<8 | 3<<5 | 2, Kind: 0, Price: 200},
+		{Code: 0x0e00 | 70, Kind: 0, Price: 83},
+	} {
+		if _, ok := FromInstance(old); !ok {
+			t.Errorf("FromInstance refused pre-fix unit %+v", old)
+		}
+	}
+	for _, bad := range []sim.ItemInstance{
+		{Code: 5<<12 | 2<<8 | 3<<5 | 2, Kind: 2, Price: 200},
+		{Code: 0x0e00 | 70, Kind: 1, Price: 83},
+		{Code: 2<<12 | 1<<8 | 1<<5 | 4, Kind: 1, Price: 100},
+	} {
+		if _, ok := FromInstance(bad); ok {
+			t.Errorf("FromInstance accepted invalid kind %+v", bad)
+		}
 	}
 }

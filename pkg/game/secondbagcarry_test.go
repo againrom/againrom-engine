@@ -233,7 +233,8 @@ func TestSecondBagPotionsComeHome(t *testing.T) {
 	}
 	secondBagWin(t, f, 10)
 	screen.enterLocation(partyPlace{kind: placeTown, id: 2})
-	if got, want := bagLabels(*f.Town.second.heroBag()), bagLabels([]sim.ItemInstance{secondBagPotion, secondBagPotion}); !slices.Equal(got, want) {
+	wantPotion := sim.ItemInstance{Code: secondBagPotion.Code, Kind: 3, Price: secondBagPotion.Price}
+	if got, want := bagLabels(*f.Town.second.heroBag()), bagLabels([]sim.ItemInstance{wantPotion, wantPotion}); !slices.Equal(got, want) {
 		t.Fatalf("bag at town 2 %v, want %v", got, want)
 	}
 	if left := mapload.MemberCarriedItems(f.Carried[0], f.Table); len(left) != 0 {

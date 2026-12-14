@@ -7,11 +7,8 @@ import (
 	"againrom/pkg/sim"
 )
 
-// The hero's bag holds the engine's one item instance, one per unit. The
-// item ID is material<<12 | part<<8 | class<<5 | row (R2-ENGINE-403,
-// R2-ENGINE-327); a magic item takes part 14 and a book part 14 with row
-// bit 7 set (DIV-3043's chosen codes). Effects are the item's Effect list:
-// tag, flags and the u32 at +0x40 (R2-ENGINE-403, R2-ENGINE-414).
+// The hero's bag holds one item instance per unit (R2-ENGINE-403,
+// R2-ENGINE-327, R2-ENGINE-414, R2-ENGINE-2670, DIV-3043).
 const (
 	partWeapon   = 1
 	partShield   = 2
@@ -19,27 +16,61 @@ const (
 	bookRow      = 0x80
 	tagCastSpell = 41
 	tagTeach     = 42
-	// typeArmor and typeWeapon are the +0x44 type bytes placement reads
-	// (R2-ENGINE-333); the other kinds' bytes are Unknown and stay zero.
-	typeArmor  = 1
-	typeWeapon = 2
+	typeArmor    = 1
+	typeShield   = 1
+	typeWeapon   = 2
+	typePotion   = 3
+	typeScroll   = 4
+	typeBook     = 5
 )
+
+// itemID packs material, kind, class and row (R2-ENGINE-2670).
+func itemID(material, kind, class, row int) uint16 {
+	return uint16((material&0xff)<<12 | (kind&0xff)<<8 | (class&0xff)<<5 | (row & 0xff))
+}
+
+type namedCollection interface {
+	EntryName(i int) string
+}
+
+func (t Tables) magicType(row int) uint8 {
+	if t.MagicItems == nil || row < 0 || row >= t.MagicItems.Len() {
+		return 0
+	}
+	named, ok := t.MagicItems.(namedCollection)
+	if !ok {
+		return 0
+	}
+	return shopstock.MagicItemKind(named.EntryName(row))
+}
 
 // Instance is one unit of it as the bag holds it, or false when the item
 // has no ID form: a part outside the equipment range or a row past 5 bits.
 func (t Tables) Instance(it Item) (sim.ItemInstance, bool) {
 	part := 0
+	kind := typeOf(it.Table)
 	switch it.Table {
-	case Armor, Shield, Weapon:
+	case Armor:
 		part = t.Part(it)
+	case Shield:
+		part = partShield
+	case Weapon:
+		if t.Weapons != nil && it.Row >= t.Weapons.Len() {
+			return sim.ItemInstance{}, false
+		}
+		part = partWeapon
+	case Magic:
+		if t.MagicItems != nil && it.Row >= t.MagicItems.Len() {
+			return sim.ItemInstance{}, false
+		}
+		kind = t.magicType(it.Row)
 	}
-	return unit(it, part)
+	return unit(it, part, kind)
 }
 
-// unit is Instance over the item's equipment part, which the tables answer
-// for a shop item and the ID for a worn one.
-func unit(it Item, part int) (sim.ItemInstance, bool) {
-	out := sim.ItemInstance{Price: it.Price, Kind: typeOf(it.Table)}
+// unit is Instance over the item's equipment part and type byte.
+func unit(it Item, part int, kind uint8) (sim.ItemInstance, bool) {
+	out := sim.ItemInstance{Price: it.Price, Kind: kind}
 	switch it.Table {
 	case Armor, Shield, Weapon:
 		if part < partWeapon || part >= partMagic || it.Row < 0 || it.Row > 0x1f || it.Class < 0 || it.Class > 7 || it.Material < 0 || it.Material > 0xf {
@@ -48,18 +79,18 @@ func unit(it Item, part int) (sim.ItemInstance, bool) {
 		if !enchantForm(it.Effects) {
 			return sim.ItemInstance{}, false
 		}
-		out.Code = uint16(it.Material)<<12 | uint16(part)<<8 | uint16(it.Class)<<5 | uint16(it.Row)
+		out.Code = itemID(it.Material, part, it.Class, it.Row)
 		out.Effects = slices.Clone(it.Effects)
 	case Magic:
 		if it.Row < 0 || it.Row >= bookRow {
 			return sim.ItemInstance{}, false
 		}
-		out.Code = partMagic<<8 | uint16(it.Row)
+		out.Code = itemID(0, partMagic, 0, it.Row)
 	case Book:
 		if it.Spell < 0 || it.Spell >= bookRow {
 			return sim.ItemInstance{}, false
 		}
-		out.Code = partMagic<<8 | bookRow | uint16(it.Spell)
+		out.Code = itemID(0, partMagic, 0, bookRow|it.Spell)
 		out.Effects = []sim.ItemEffect{{Kind: tagTeach, Operand: uint32(it.Spell)}}
 	default:
 		return sim.ItemInstance{}, false
@@ -67,15 +98,34 @@ func unit(it Item, part int) (sim.ItemInstance, bool) {
 	return out, true
 }
 
-// typeOf is the type byte of a table's units.
+// typeOf is a table's +0x44 type byte (R2-ENGINE-333, R2-ENGINE-2670).
 func typeOf(table Kind) uint8 {
 	switch table {
 	case Armor:
 		return typeArmor
+	case Shield:
+		return typeShield
 	case Weapon:
 		return typeWeapon
 	}
 	return 0
+}
+
+// validBagType accepts R2-ENGINE-2670 types and old-save 0 on shields/magic.
+func validBagType(table Kind, kind uint8) bool {
+	switch table {
+	case Armor:
+		return kind == typeArmor
+	case Shield:
+		return kind == typeShield || kind == 0
+	case Weapon:
+		return kind == typeWeapon
+	case Magic:
+		return kind == 0 || kind == typePotion || kind == typeScroll || kind == typeBook
+	case Book:
+		return kind == 0
+	}
+	return false
 }
 
 // idItem reads an item ID as the shop item it names, quantity 1 with no
@@ -142,7 +192,7 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 			}
 		}
 	}
-	if out, ok := unit(it, int(in.Code>>8)&0xf); ok {
+	if out, ok := unit(it, int(in.Code>>8)&0xf, typeOf(it.Table)); ok {
 		out.LoadedWord = in.LoadedWord
 		return out
 	}
@@ -177,22 +227,25 @@ func KeptUnit(in sim.ItemInstance, decode func(code uint16) sim.ItemInstance) (s
 	if in.ObjectID != 0 || in.NativeRecord != nil {
 		return sim.ItemInstance{}, false
 	}
-	if _, ok := FromInstance(in); ok {
-		return in.Clone(), true
-	}
 	out := Unit(in)
 	it, ok := FromInstance(out)
 	if !ok {
 		return sim.ItemInstance{}, false
 	}
 	back := MissionUnit(out, decode)
-	if it.Table == Magic && len(in.Effects) == 0 && (in.Kind == 3 || in.Kind == 4) {
+	if it.Table == Magic {
+		out.Kind = back.Kind
+	}
+	if it.Table == Magic && len(in.Effects) == 0 && (in.Kind == typePotion || in.Kind == typeScroll) {
 		back.Effects = nil
 	}
-	if !sim.SameUnit(back, in, sim.UnitForm) {
-		return sim.ItemInstance{}, false
+	if sim.SameUnit(back, in, sim.UnitForm) {
+		return out, true
 	}
-	return out, true
+	if _, ok := FromInstance(in); ok && (it.Table != Magic || in.Kind == 0) {
+		return in.Clone(), true
+	}
+	return sim.ItemInstance{}, false
 }
 
 // signedPrice reports whether table k's price can be below 0: equipment's
@@ -203,7 +256,7 @@ func signedPrice(k Kind) bool { return k == Armor || k == Shield || k == Weapon 
 // false when the instance is not one Instance writes.
 func FromInstance(in sim.ItemInstance) (Item, bool) {
 	it, ok := idItem(in.Code)
-	if !ok || in.Kind != typeOf(it.Table) || in.Price < 0 && !signedPrice(it.Table) || in.ObjectID != 0 || in.NativeRecord != nil || in.WeightPresent || in.Weight != 0 || in.SourceEquipment != (sim.SourceEquipment{}) {
+	if !ok || !validBagType(it.Table, in.Kind) || in.Price < 0 && !signedPrice(it.Table) || in.ObjectID != 0 || in.NativeRecord != nil || in.WeightPresent || in.Weight != 0 || in.SourceEquipment != (sim.SourceEquipment{}) {
 		return Item{}, false
 	}
 	it.Price = in.Price
