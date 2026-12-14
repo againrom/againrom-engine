@@ -187,6 +187,7 @@ func init() {
 		{key: "drawarea", label: "L", act: (*MapEditor).keyDrawArea, help: keys(lineArea)},
 		{key: "newtrigger", label: "F4", act: (*MapEditor).menuKey, help: keys(helpLine{Word: "editor.keys.newtrigger"})},
 		{key: "copytrigger", act: (*MapEditor).menuKey, unlisted: "Tools menu and the trigger window's Copy"},
+		{key: copyLayersKey, act: func(e *MapEditor, _ string) error { e.openCopySettings(); return nil }, unlisted: "Tools menu"},
 		{label: "click", help: []helpEntry{{screenClone, lineCloneCell}, {screenDrop, lineDropCell}, {screenGoal, lineTargetCell}, {screenMove, lineMoveCell}, {screenPlace, linePlaceCell}}},
 		{label: "Drag", help: []helpEntry{{screenKeys, lineSelectBox}, {screenKeys, lineBoxMove}, {screenPlace, linePlace}}},
 		{label: "1..9", help: []helpEntry{{screenKeys, lineGroups}, {screenSelection, lineGroups}}},
@@ -569,6 +570,8 @@ func (e *MapEditor) keyEnter(string) error {
 	case promptDelete:
 		e.playerDeleteGo()
 		return nil
+	case promptCopyLayers:
+		return e.copyLayersGo()
 	case promptPlace:
 		return nil
 	case promptField, promptWorkspace:

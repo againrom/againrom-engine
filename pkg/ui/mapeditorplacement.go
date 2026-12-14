@@ -181,7 +181,8 @@ func (e *MapEditor) placement() (placementFrame, bool) {
 // pastePlacement fills f with what the paste brush's clip places, read off
 // d, the host's preview of the map after the paste: each record the paste
 // added with its footprint, the footprint of each record it refuses, and
-// for a terrain patch its cells on the map with the objects on them.
+// for a terrain patch its cells on the map when it carries tiles or heights
+// and the objects on them when it carries objects.
 func (e *MapEditor) pastePlacement(f *placementFrame, d *InspectionDocument, clip InspectionClip) {
 	v := d.Viewer
 	for _, r := range e.newRecords(d) {
@@ -195,14 +196,19 @@ func (e *MapEditor) pastePlacement(f *placementFrame, d *InspectionDocument, cli
 			f.Cells = append(f.Cells, placementCells{Rect: r.Footprint, Refused: true})
 		}
 	}
-	size := clip.Patch()
+	size, layers := clip.Patch(), clipLayers(clip)
 	if size.X <= 0 || size.Y <= 0 {
 		return
 	}
-	f.Ground = image.Rectangle{Min: f.Cell, Max: f.Cell.Add(size)}.Intersect(image.Rect(0, 0, d.Width, d.Height))
-	f.GroundView = v
+	ground := image.Rectangle{Min: f.Cell, Max: f.Cell.Add(size)}.Intersect(image.Rect(0, 0, d.Width, d.Height))
+	if layers&(CopyTiles|CopyHeights) != 0 {
+		f.Ground, f.GroundView = ground, v
+	}
+	if layers&CopyObjects == 0 {
+		return
+	}
 	for _, p := range v.staticPlacements() {
-		if p.Frame == nil || !p.Cell.In(f.Ground) {
+		if p.Frame == nil || !p.Cell.In(ground) {
 			continue
 		}
 		if rect, ok := spriteScreenRect(p.Rect(), v.cam); ok {

@@ -40,6 +40,7 @@ func pasteEditor(t *testing.T) (*MapEditor, *pastePreviewHost) {
 	e.Fit()
 	boxDrag(e, image.Pt(8, 8), image.Pt(12, 11))
 	_ = e.Key("copy")
+	_ = e.Key("enter")
 	if e.selection.clip == nil || e.selection.clip.Patch() != image.Pt(5, 4) {
 		t.Fatalf("the copy left the clip %v", e.selection.clip)
 	}

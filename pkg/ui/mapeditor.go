@@ -389,6 +389,8 @@ type MapEditor struct {
 	testPartyKept               map[string]map[string]bool // the party window's choice by card key, kept in the editor's profile
 	testPartyHero               int                        // the kind of hero the map maker last chose in the party window
 	testPartyCustom             bool                       // the party window's switch for a mission with its own party: false is Standard, true Custom
+	copySkip                    CopyLayers                 // the layers Ctrl+C on a box leaves out, kept in the editor's profile
+	copyQuiet                   bool                       // Ctrl+C on a box copies without the copy window, kept in the editor's profile
 	message                     string
 	messageKept                 string // the message of an error that left the map and its history as they were
 	down, moved                 bool

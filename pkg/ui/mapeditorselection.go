@@ -347,9 +347,9 @@ func (e *MapEditor) selectionHost() (InspectionSelection, bool) {
 
 // selectionKey is Ctrl+C, which copies the group or the selected record, and
 // Ctrl+V, which arms the paste brush: the next click on the map pastes the
-// copied records there. A copy of a selection box takes every unit,
-// structure and sack whose cell the box holds, whichever tab chose the box's
-// records.
+// copied records there. A copy of a selection box asks which layers it
+// takes (askCopyLayers): of the record layers, every unit, structure or sack
+// whose cell the box holds, whichever tab chose the box's records.
 func (e *MapEditor) selectionKey(key string) error {
 	if e.doc == nil || e.catalog {
 		return nil
@@ -362,18 +362,14 @@ func (e *MapEditor) selectionKey(key string) error {
 	e.leave(leaveDrag | leavePick)
 	if key == "copy" {
 		refs := e.selectionRefs()
-		_, ok := Seam[InspectionAreaCopy](h)
-		box := e.selection.box
-		if !ok || box.Empty() {
-			box = image.Rectangle{}
-		} else {
-			refs = e.cellRecords(box, nil)
+		if _, ok := Seam[InspectionAreaCopy](h); ok && !e.selection.box.Empty() {
+			return e.askCopyLayers(e.selection.box)
 		}
-		if len(refs) == 0 && box.Empty() {
+		if len(refs) == 0 {
 			e.noteSelection(e.word("editor.selection.none"), nil)
 			return nil
 		}
-		clip, note, err := e.copyOf(refs, box)
+		clip, note, err := e.copyOf(refs, image.Rectangle{})
 		if err != nil {
 			e.message = err.Error()
 			return err

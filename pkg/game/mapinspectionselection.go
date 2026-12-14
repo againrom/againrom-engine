@@ -30,6 +30,41 @@ type selectionClip struct {
 	// table is the document of the source map, built when a trigger copy first
 	// asks for it.
 	table *ui.InspectionDocument
+	// skip is the layers Only left out; zero keeps every layer.
+	skip ui.CopyLayers
+}
+
+// Layers is the layers the clip keeps.
+func (c *selectionClip) Layers() ui.CopyLayers { return ui.CopyAll &^ c.skip }
+
+// Only is the clip with the layers l alone: the records of the record layers
+// l leaves out dropped, and the cell planes it leaves out taken out of the
+// patch, which PastePatch then leaves as they stand on the target. A patch
+// left with no plane is no patch; the origin stays the box's top-left cell.
+func (c *selectionClip) Only(l ui.CopyLayers) ui.InspectionClip {
+	out := *c
+	out.skip = c.skip | ui.CopyAll&^l
+	out.records = slices.DeleteFunc(slices.Clone(c.records), func(r clipRecord) bool {
+		layer := ui.RecordLayer(r.ref.Kind)
+		return layer != 0 && l&layer == 0
+	})
+	if c.patch != nil {
+		p := *c.patch
+		if l&ui.CopyTiles == 0 {
+			p.Tiles = nil
+		}
+		if l&ui.CopyHeights == 0 {
+			p.Heights = nil
+		}
+		if l&ui.CopyObjects == 0 {
+			p.Objects = nil
+		}
+		out.patch = &p
+		if p.Tiles == nil && p.Heights == nil && p.Objects == nil {
+			out.patch = nil
+		}
+	}
+	return &out
 }
 
 type clipRecord struct {

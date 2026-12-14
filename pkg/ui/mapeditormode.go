@@ -89,6 +89,9 @@ const (
 	// promptModChoice asks which of a mod map button's choices its action
 	// takes; pick holds the field and the action.
 	promptModChoice
+	// promptCopyLayers asks which layers Ctrl+C copies of a selection box;
+	// from the Tools menu it keeps the choice and copies nothing.
+	promptCopyLayers
 )
 
 // modPick is what a promptModChoice holds: the one field whose choices are
@@ -132,6 +135,8 @@ type editorPrompt struct {
 	gridTop int
 	// pick is what a promptModChoice holds.
 	pick *modPick
+	// layers is what a promptCopyLayers holds.
+	layers *copyPrompt
 }
 
 func (p editorPrompt) open() bool { return p.kind != promptNone }

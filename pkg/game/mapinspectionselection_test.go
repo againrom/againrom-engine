@@ -547,6 +547,9 @@ func TestMapEditorBoxCopyOnAListTabTakesEveryKind(t *testing.T) {
 			if err := e.Key("copy"); err != nil {
 				t.Fatal(err)
 			}
+			if err := e.Key("enter"); err != nil {
+				t.Fatal(err)
+			}
 			if !strings.Contains(e.StatusLine(), "4 records") {
 				t.Errorf("status %q after the copy", e.StatusLine())
 			}

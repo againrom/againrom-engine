@@ -47,6 +47,7 @@ modder or developer can notice gets no entry.
 
 - [ROM2] the Units palette now draws pictures for creatures, the Mod window offers missions, texts, pages, handouts, import and diff on second-game maps and with no map open, and the Groups window lists the map's groups.
 - [ROM2] The trigger window of second-game maps now shows plain names for checks, actions and group commands (for example Unit inside box, Set campaign variable, Patrol), names the variable, event and countdown slots, and the goal list and new area checks use the same names; operations without a known meaning keep a neutral name such as Order 12.
+- [BASE] Map editor: Ctrl+C on a selection box asks which layers to copy (ground tiles, heights, trees and objects, units, structures, sacks) and Ctrl+V pastes exactly those, leaving the other layers of the target as they are; Don't show again remembers the choice, and Tools, Ctrl+C: what to copy changes it.
 
 ## 0.171.0
 

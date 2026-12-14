@@ -320,6 +320,9 @@ func TestMapEditorCommandEditsMatchTheWindowRoutes(t *testing.T) {
 			if err := e.Key("copy"); err != nil {
 				t.Fatal(err)
 			}
+			if err := e.Key("enter"); err != nil {
+				t.Fatal(err)
+			}
 			pasteAt(t, e, image.Pt(20, 20))
 		}, fixed(commandCall{"copy_records", map[string]any{"area": []int{10, 10, 15, 15}, "x": 20, "y": 20}})},
 		{"move_area", box, func(t *testing.T, e *ui.MapEditor) {

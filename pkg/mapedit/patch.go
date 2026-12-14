@@ -7,8 +7,10 @@ import (
 )
 
 // Patch is a rectangle of the three cell planes, row by row: W x H tile
-// words, heights and object class bytes. Objects is nil when the map it was
-// copied from carries no type-3 record.
+// words, heights and object class bytes. A nil plane is one the patch does
+// not carry, and its paste leaves that plane of the map as it stands:
+// Objects is nil when the map it was copied from carries no type-3 record,
+// and a copy of chosen layers leaves out the planes not chosen.
 type Patch struct {
 	W, H    int
 	Tiles   []uint16
@@ -61,7 +63,7 @@ func (e *Editor) PastePatch(p Patch, at Cell) (bool, error) {
 // bands: the tile, height and object planes.
 func (e *Editor) pastePatch(p Patch, at Cell, bands [3]int) (bool, error) {
 	n := p.W * p.H
-	if p.W < 1 || p.H < 1 || len(p.Tiles) != n || len(p.Heights) != n || p.Objects != nil && len(p.Objects) != n {
+	if p.W < 1 || p.H < 1 || p.Tiles != nil && len(p.Tiles) != n || p.Heights != nil && len(p.Heights) != n || p.Objects != nil && len(p.Objects) != n {
 		return false, fmt.Errorf("mapedit: a %dx%d patch with %d tiles, %d heights and %d objects", p.W, p.H, len(p.Tiles), len(p.Heights), len(p.Objects))
 	}
 	f := e.locate()
@@ -93,10 +95,10 @@ func (e *Editor) pastePatch(p Patch, at Cell, bands [3]int) (bool, error) {
 				continue
 			}
 			i, k := y*gw+x, py*p.W+px
-			if inside(x, y, tileBand) {
+			if p.Tiles != nil && inside(x, y, tileBand) {
 				nextT[i] = p.Tiles[k]
 			}
-			if inside(x, y, heightBand) {
+			if p.Heights != nil && inside(x, y, heightBand) {
 				nextH[i] = p.Heights[k]
 			}
 			if nextO != nil && inside(x, y, objectBand) {

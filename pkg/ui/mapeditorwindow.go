@@ -1708,6 +1708,8 @@ func (e *MapEditor) promptSpecBase() (popupSpec, bool) {
 		return e.scriptFormSpec(), true
 	case promptDelete:
 		return e.playerDeleteSpec(), true
+	case promptCopyLayers:
+		return e.copyLayersSpec(), true
 	}
 	w := e.popupWide(popPrompt, min(560, e.window.X-16))
 	text := w - 2*popupPad - 60
@@ -2549,6 +2551,9 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 			return
 		case promptDelete:
 			e.playerDeletePress(p)
+			return
+		case promptCopyLayers:
+			e.copyLayersPress(p)
 			return
 		}
 		if e.promptListPress(p) {

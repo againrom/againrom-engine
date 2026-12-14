@@ -354,7 +354,7 @@ func (e *MapEditor) showPanel(i int, show bool) bool {
 // with the error reading it gave, and the writer that keeps a new state. A
 // missing or unreadable state restores the left panel and minimizes the
 // bottom panel. The file also keeps floating placement, toolbar visibility
-// and the party window's choice.
+// and the party and copy windows' choices.
 func (e *MapEditor) SetPanelProfile(data []byte, readErr error, save func([]byte) error) {
 	e.panels.save = save
 	p := readPanelProfile(data, readErr)
@@ -371,6 +371,7 @@ func (e *MapEditor) SetPanelProfile(data []byte, readErr error, save func([]byte
 	e.props.plain = p.plain
 	e.kept = p.windows
 	e.testPartyHero, e.testPartyKept, e.testPartyCustom = p.partyHero, p.party, p.partyCustom
+	e.copySkip, e.copyQuiet = p.copySkip, p.copyQuiet
 	e.relayout()
 }
 
@@ -436,7 +437,16 @@ type panelProfile struct {
 	partyHero   int
 	partyCustom bool
 	party       map[string]map[string]bool
+	// copySkip and copyQuiet are the copy window's choice: the layers
+	// Ctrl+C on a box leaves out, and whether it copies without asking.
+	copySkip  CopyLayers
+	copyQuiet bool
 }
+
+// copyEntry is the profile file's entry for the copy window's choice: the
+// names of the layers left out and the "don't show again" box. A name the
+// file holds that names no layer is left out of the reading.
+const copyEntry = "copy"
 
 // testPartyEntry is the profile file's entry for the party window's choice,
 // and testPartyMost the most cards it keeps.
@@ -574,6 +584,20 @@ func readPanelProfile(data []byte, readErr error) panelProfile {
 			out.party[key] = boxes
 		}
 	}
+	// The copy window's entry: one that does not read leaves every layer
+	// copied and the window shown.
+	var copied struct {
+		Skip  []string
+		Quiet bool
+	}
+	if json.Unmarshal(all[copyEntry], &copied) == nil {
+		out.copyQuiet = copied.Quiet
+		for _, l := range copyLayerRows {
+			if slices.Contains(copied.Skip, l.name) {
+				out.copySkip |= l.layer
+			}
+		}
+	}
 	return out
 }
 
@@ -617,13 +641,22 @@ func (p panelProfile) bytes() []byte {
 		}
 		kept[testPartyEntry] = map[string]any{"hero": p.partyHero, "custom": p.partyCustom, "cards": cards}
 	}
+	if p.copySkip != 0 || p.copyQuiet {
+		skip := []string{}
+		for _, l := range copyLayerRows {
+			if p.copySkip&l.layer != 0 {
+				skip = append(skip, l.name)
+			}
+		}
+		kept[copyEntry] = map[string]any{"skip": skip, "quiet": p.copyQuiet}
+	}
 	b, _ := json.Marshal(kept)
 	return append(b, '\n')
 }
 
 // panelStateBytes is the editor's panel state as the profile file keeps it.
 func (e *MapEditor) panelStateBytes() []byte {
-	p := panelProfile{sides: e.panels.state, plain: e.props.plain, windows: e.kept, partyHero: e.testPartyHero, partyCustom: e.testPartyCustom, party: e.testPartyKept}
+	p := panelProfile{sides: e.panels.state, plain: e.props.plain, windows: e.kept, partyHero: e.testPartyHero, partyCustom: e.testPartyCustom, party: e.testPartyKept, copySkip: e.copySkip, copyQuiet: e.copyQuiet}
 	for i, w := range floatWindows {
 		p.floats[i].hidden = w.row == popToolbar && e.panels.toolbarHidden
 		if e.panels.floats[w.row] {

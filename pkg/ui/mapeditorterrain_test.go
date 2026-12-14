@@ -174,8 +174,10 @@ func TestBoxCopyTakesTheTerrainUnderTheBox(t *testing.T) {
 		t.Fatalf("the box is %v with %d outline lines", e.selection.box, len(e.marqueeLines()))
 	}
 	_ = e.Key("copy")
+	_ = e.Key("enter")
 	boxDrag(e, image.Pt(14, 14), image.Pt(15, 15))
 	_ = e.Key("copy")
+	_ = e.Key("enter")
 	want := []string{"CopyArea [{Unit 0}] (8,8)-(13,12)", "CopyArea [] (14,14)-(16,16)"}
 	if !slices.Equal(h.calls.lines, want) {
 		t.Fatalf("calls %q, want %q", h.calls.lines, want)

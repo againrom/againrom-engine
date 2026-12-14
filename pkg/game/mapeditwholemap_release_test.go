@@ -209,6 +209,9 @@ func TestReleaseMapEditorTerrainPatchPastesTerrainHeightsAndTrees(t *testing.T) 
 	if err := e.Key("copy"); err != nil {
 		t.Fatal(err)
 	}
+	if err := e.Key("enter"); err != nil {
+		t.Fatal(err)
+	}
 	terrainFrame(t, x, e, "patch-box")
 	edge := image.Pt(src.Width-3, src.Height-2)
 	for _, to := range []image.Point{target, edge} {
