@@ -148,6 +148,47 @@ func TestModDocumentRegistersRound(t *testing.T) {
 		t.Fatal("the byte form does not carry the registers")
 	}
 
+	// The next mission seats the entries each register holds, with no open and
+	// no entry read: the counts are per mission. A loaded save keeps them.
+	ended := w.DocumentRegisters()
+	if ended[0].Opened != 1 || !reflect.DeepEqual(ended[0].Read, []int32{1}) {
+		t.Fatalf("the mission ended with %+v", ended)
+	}
+	next, err := sim.NewStockedWorld(1, sim.Bounds{Width: 10, Height: 10}, sim.ModeCanonical, sim.Terrain{},
+		[]sim.Entity{{ID: hero, X: 1, Y: 1, HP: 5, MaxHP: 5}}, script, sim.Relations{}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seatTable := &mapload.Table{Mods: mapload.ModContext{
+		Missions:  mod.MissionData{Missions: []mod.Mission{{Mod: "mill-letters", Number: 1}}},
+		Documents: docs,
+		Items: []mapload.ModItem{{Mod: "mill-letters", Key: mapload.FolderKey(1), Code: lettersCode, Treasure: true, Register: 1},
+			{Mod: "mill-letters", Key: mapload.FolderKey(2), Code: caseCode, Treasure: true, Register: 2}}}}
+	town := &Town{registers: modRegisterStore{}.with("mill-letters", ended)}
+	if err := seatModDocuments(carrierSeat{r: missionRequest{n: 1, town: town}, table: seatTable, ms: &Mission{World: next}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range next.DocumentRegisters() {
+		was := ended[slices.IndexFunc(ended, func(e sim.DocumentRegister) bool { return e.ID == r.ID })]
+		if !reflect.DeepEqual(r.Held, was.Held) || r.Opened != 0 || len(r.Read) != 0 {
+			t.Fatalf("register %d seated as %+v after %+v", r.ID, r, was)
+		}
+	}
+	loaded, err := sim.NewStockedWorld(1, sim.Bounds{Width: 10, Height: 10}, sim.ModeCanonical, sim.Terrain{},
+		[]sim.Entity{{ID: hero, X: 1, Y: 1, HP: 5, MaxHP: 5}}, script, sim.Relations{}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := loaded.SeatDocumentRegisters(ended); err != nil {
+		t.Fatal(err)
+	}
+	if err := seatModDocuments(carrierSeat{r: missionRequest{n: 1, town: &Town{}}, table: seatTable, ms: &Mission{World: loaded}}); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(loaded.DocumentRegisters(), ended) {
+		t.Fatalf("a loaded save seated %+v, want %+v", loaded.DocumentRegisters(), ended)
+	}
+
 	// A start gift of a folder another character holds gives nothing; with
 	// nobody holding it, it gives the folder once.
 	table := &mapload.Table{Mods: mapload.ModContext{Items: []mapload.ModItem{{Mod: "mill-letters", Key: mapload.FolderKey(1), Code: lettersCode, Treasure: true, Register: 1}}}}

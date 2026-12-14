@@ -55,6 +55,7 @@ modder or developer can notice gets no entry.
 - [ROM2] More trigger checks, actions and group commands of second-game maps now have plain names, for example Sack on cell, Cells between two units, Outpost respawn timer and Keep within N cells of a unit.
 - [BASE] A mod's spell book now aims each spell (at a unit or at a point) exactly as the stock book does, whatever the order of its spell table.
 - [BASE] A mod can declare its own documents: each register is a folder item with its own name and icon holding text or picture entries; triggers give a folder and add entries, react when a register is opened or an entry read, and the mod window has a Documents page that shows where each entry is given.
+- [BASE] A document register's «opened» count and read entries now start empty in each mission; folders and their entries still carry to the next mission.
 
 ## 0.171.0
 

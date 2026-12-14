@@ -472,7 +472,8 @@ func seatModGlobals(c carrierSeat) error {
 // seatModDocuments gives the mission the document registers the mod that
 // plays it declares, each with its folder's code and the state a loaded SAV
 // restored for its id, else the campaign store's, else empty; a map outside
-// a mod holds none.
+// a mod holds none. The opens and the entries read count per mission: only a
+// loaded SAV restores them; the campaign store gives the entries held.
 func seatModDocuments(c carrierSeat) error {
 	if c.table == nil {
 		return nil
@@ -482,7 +483,8 @@ func seatModDocuments(c carrierSeat) error {
 		return nil
 	}
 	held := c.ms.World.DocumentRegisters()
-	if !registersHoldState(held) {
+	counted := registersHoldState(held)
+	if !counted {
 		held = c.r.town.modRegisters()[m.Mod]
 	}
 	// A fresh start adds the entries the row's adjust gives.
@@ -514,11 +516,13 @@ func seatModDocuments(c carrierSeat) error {
 			if slices.Contains(h.Held, e) || slices.Contains(gifts, [2]int32{r.ID, e}) {
 				seat.Held = append(seat.Held, e)
 			}
-			if slices.Contains(h.Read, e) {
+			if counted && slices.Contains(h.Read, e) {
 				seat.Read = append(seat.Read, e)
 			}
 		}
-		seat.Opened = h.Opened
+		if counted {
+			seat.Opened = h.Opened
+		}
 		list = append(list, seat)
 	}
 	return c.ms.World.SeatDocumentRegisters(list)

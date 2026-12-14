@@ -296,8 +296,10 @@ start (`documents`, Character adjustments).
 
 Scope is one campaign run, as for globals. A won mission gives its
 registers' state (held entries, entries read, opens) back to the campaign,
-and the next mission of the mod starts with it: a folder carried in a bag
-keeps its entries. A town save keeps the campaign's registers (`documents`
+and the next mission of the mod starts with the entries each register holds:
+a folder carried in a bag keeps its entries. The opens and the entries read
+count per mission, so each mission starts them at zero and empty; a mission
+save keeps its mission's counts. A town save keeps the campaign's registers (`documents`
 in the save's mod record); a mission save keeps the live registers and
 the campaign's. A save that holds a folder, or a register's state with no
 folder in the world, is SAVX (Saves under Items); the stock game's Valuable
