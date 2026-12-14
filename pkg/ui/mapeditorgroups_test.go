@@ -268,10 +268,10 @@ func TestMapEditorGroupsWindowRows(t *testing.T) {
 			t.Fatalf("the Groups window reads %q, lacks %q", got, want)
 		}
 	}
-	// The palette lists no group; a group's pictures and its delete button
-	// stand in the chosen group's window.
-	if s, _ := e.listSpec(); s.List != nil || len(s.Rows) != 0 {
-		t.Fatalf("the Groups palette lists rows: %v", s.Rows)
+	// The palette lists the groups too; a group's pictures and its delete
+	// button stand in the chosen group's window.
+	if s, _ := e.listSpec(); s.List != nil || len(s.Rows) < 4 {
+		t.Fatalf("the Groups palette lists %d rows, want the groups", len(s.Rows))
 	}
 	r, ok := e.FindControl(ControlQuery{Role: ControlGroupsRow, N: 1, K: 1, Flag: false})
 	if !ok {

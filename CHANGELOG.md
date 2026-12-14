@@ -43,6 +43,10 @@ modder or developer can notice gets no entry.
 - [ROM2] Book spells now pick their target as in the first game: the cursor and the click on bare ground, your own unit or an enemy follow the same rule.
 - [ROM1] a document's paragraph wraps its first line to the whole page and draws it indented. [ROM2] allies whose relation gives vision uncover the fog; objective rows draw white, red or grey by state; the Russian game refuses a map too strong or too weak in the English text; a signpost runs the compiled action its place in the list names.
 
+### For map makers and modders
+
+- [ROM2] the Units palette now draws pictures for creatures, the Mod window offers missions, texts, pages, handouts, import and diff on second-game maps and with no map open, and the Groups window lists the map's groups.
+
 ## 0.171.0
 
 ### For players

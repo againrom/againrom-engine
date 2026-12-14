@@ -366,7 +366,12 @@ func (s *mapInspectionEdits) identityFigure(id mapload.Identity, sprites bool) *
 		if !ok {
 			return nil
 		}
-		draw.class = x.unitClass(u.ClassID)
+		// The sheet the started mission draws it with: the second game's
+		// record names a server, no class.
+		draw.class = x.personDraws()[identityChoiceValue(id)].class
+		if draw.class == nil {
+			draw.class = x.unitClass(u.ClassID)
+		}
 		draw.tier, _ = placementTier(u, x.table)
 	} else {
 		draw = x.personDraws()[identityChoiceValue(id)]
@@ -426,7 +431,7 @@ type personDraw struct {
 	shown func() *image.RGBA
 }
 
-// personDraws are the class sheets the mission draws each person and named
+// personDraws are the class sheets the mission draws each creature, person and named
 // identity of the choices last built with, by value: every one placed on one
 // new map, the map started as a mission starts it (on the table a composed
 // named character's start resolves him on, mapload.PlaceOn), its look
@@ -446,9 +451,6 @@ func (x *MapInspector) personDraws() map[int64]personDraw {
 	values := slices.Sorted(maps.Keys(x.identities))
 	for _, v := range values {
 		id := x.identities[v]
-		if id.Kind == mapload.UnitCreature {
-			continue
-		}
 		u, on, ok := mapload.PlaceOn(alm.Unit{}, id, x.table, x.identityMission)
 		if !ok {
 			continue

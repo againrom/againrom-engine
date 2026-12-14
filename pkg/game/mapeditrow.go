@@ -365,6 +365,9 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionModMaps](), reflect.TypeFor[ui.InspectionModMapActions](),
 			reflect.TypeFor[ui.ModWindowHost](), reflect.TypeFor[ui.ModStatusProvider](), reflect.TypeFor[ui.ModCampaignGraph](),
 			reflect.TypeFor[ui.InspectionVariableLabels](),
+			// The Mod window's missions, texts, pages, handouts, import and diff.
+			reflect.TypeFor[ui.ModMissionPlacer](), reflect.TypeFor[ui.ModTexts](), reflect.TypeFor[ui.ModPageRows](),
+			reflect.TypeFor[ui.ModHandoutWriter](), reflect.TypeFor[ui.ModFolders](), reflect.TypeFor[ui.ModGlobalRenumber](),
 			// A text field takes its file width: player name 32, node name and
 			// texts 64, map name 64 with its zero (R2-ENGINE-2288). The trigger
 			// name keeps 64 of the 128-byte prefix (DIV-5745) and every field
@@ -468,7 +471,16 @@ func rowFor(m *mapedit.Editor) *editRow {
 	return editRows[alm.FirstFormat]
 }
 
-func (s *mapInspectionEdits) row() *editRow { return rowFor(s.model) }
+// row is the row of the open map's format; with no map open, of the install's
+// game.
+func (s *mapInspectionEdits) row() *editRow {
+	if s.model == nil && s.inspector != nil {
+		if r, ok := editRows[alm.FormatNamed(s.inspector.installGame().Edition().MapFormat)]; ok {
+			return r
+		}
+	}
+	return rowFor(s.model)
+}
 
 // narrowScripts: a script node or trigger takes the narrower write, which
 // scriptRefusal words.

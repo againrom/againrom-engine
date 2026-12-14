@@ -533,6 +533,7 @@ func (e *MapEditor) groupsSpec() popupSpec {
 	}
 	e.wholeNoteBind(sc)
 	s, _ := groupsDesc().build(sc, e.word)
+	s.Rows, _ = e.groupsList(e.groupsWidth())
 	s.At, s.Bounds = e.keptCorner(popList), e.popupBounds()
 	e.fitListPopupWidth(popList, &s)
 	return s
@@ -544,6 +545,11 @@ func (e *MapEditor) groupsPress(p image.Point) {
 	switch part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); part {
 	case popupClose:
 		e.cancelPopup(popList)
+	case popupRowLine, popupRowControl:
+		// A group's line does what its tree row does.
+		if _, acts := e.groupsList(e.groupsWidth()); n < len(acts) && acts[n].group.set {
+			e.chooseGroup(acts[n].group, true)
+		}
 	case popupButton:
 		if n < len(s.Disabled) && s.Disabled[n] {
 			return
@@ -565,6 +571,19 @@ func (e *MapEditor) controlGroupsRowRect(player, group int, cross bool) (image.R
 			return image.Rectangle{}, false
 		}
 		return e.FindControl(ControlQuery{Role: ControlGroupDelete})
+	}
+	if e.groupsShown() {
+		s, _ := e.listSpec()
+		_, acts := e.groupsList(e.groupsWidth())
+		for n, a := range acts {
+			if a.group.set && a.group.player == player && a.group.group == group {
+				for _, row := range layoutPopup(s, e.font, e.bodyFont()).Rows {
+					if row.Index == n {
+						return row.Rect, true
+					}
+				}
+			}
+		}
 	}
 	for n, row := range e.treeRowsNow() {
 		if row.group.set && row.group.player == player && row.group.group == group {
@@ -595,7 +614,7 @@ func (e *MapEditor) GroupsText() []string {
 		return nil
 	}
 	s := e.groupsSpec()
-	rows, _ := e.groupsList(e.popupWide(popList, 460) - 2*popupPad - 8)
+	rows, _ := e.groupsList(e.groupsWidth())
 	var out []string
 	for _, r := range rows {
 		out = append(out, strings.TrimSpace(r.Label+" "+r.Value))
@@ -738,3 +757,6 @@ func (e *MapEditor) groupLabelRows() []mapLabel {
 
 // GroupBadges is how many badges the chosen group shows.
 func (e *MapEditor) GroupBadges() int { return len(e.mapLabelsOf(labelGroup)) }
+
+// groupsWidth is the text width of a line of the Groups window's list.
+func (e *MapEditor) groupsWidth() int { return e.popupWide(popList, 460) - 2*popupPad - 8 }
