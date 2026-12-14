@@ -33,11 +33,18 @@ const (
 	offerUnit                    // one unit drawn over the kill targets
 	offerGroup                   // one flagged group drawn
 	offerIntercept               // one unit drawn over the intercept targets
-	offerEscort                  // one escort drawn, delivered to another Inn
+	offerDeliver                 // a delivery to another Inn, its subject from the row's source
 	offerSummons                 // one kind of the pooled rows drawn
 	offerRival                   // one rival owner drawn
-	offerMessage                 // a timed delivery to another Inn
-	offerParcel                  // the Inn's parcel word delivered to another Inn
+)
+
+// innSubjectFrom is where a delivery's subject comes from.
+type innSubjectFrom uint8
+
+const (
+	fromEscort innSubjectFrom = iota // one of the owner's escorts, drawn before the Inn
+	fromHero                         // the visiting hero
+	fromWord                         // the giving Inn's parcel word
 )
 
 // innAdmit is whose groups a group offer walks: those the Inn's owner does
@@ -70,40 +77,35 @@ const (
 	postCount              // enough of the owner's class units near the Inn finish it
 )
 
-// innArriveShape names how a kind's arrival at its target Inn settles.
-type innArriveShape uint8
+// innArrive is how a kind's arrival at its target Inn settles. A row with
+// none has no arrival.
+type innArrive struct {
+	carried   bool // the subject is an item word taken from a hero's pack at the Inn
+	ownerOnly bool // carried: another hero's pack fails the quest
+	alive     bool // the named unit must arrive alive
+	limited   bool // the named unit must arrive within the quest's time limit
+}
+
+// innAccept is what taking an offer of a kind does besides marking it
+// active.
+type innAccept struct {
+	lives bool // the named unit must still live
+	pack  bool // the subject item is put in the hero's pack
+	clock bool // the clock starts
+}
+
+// InnCardArg names one argument of a kind's card line, in the order the
+// row's main text row formats them.
+type InnCardArg uint8
 
 const (
-	arriveNone   innArriveShape = iota
-	arriveUnit                  // the named unit arrives alive
-	arriveTimed                 // the named unit arrives within the time limit
-	arriveParcel                // the quest's owner carries the named item there
-)
-
-// innAcceptShape names what taking an offer of a kind does besides marking
-// it active.
-type innAcceptShape uint8
-
-const (
-	acceptPlain  innAcceptShape = iota
-	acceptUnit                  // the named unit must still live
-	acceptParcel                // the item is put in the hero's pack
-	acceptTimed                 // the clock starts
-)
-
-// InnCardText names which arguments a kind's card line formats.
-type InnCardText uint8
-
-const (
-	InnCardPlain      InnCardText = iota // the row as it is
-	InnCardUnitPlace                     // unit name, region, landmark; needs a placed unit
-	InnCardHunt                          // kill count, unit name
-	InnCardGroupPlace                    // region, landmark; needs a placed group
-	InnCardDestRegion                    // region of the target Inn
-	InnCardTimed                         // minutes, seconds, region of the target Inn
-	InnCardCount                         // the count
-	InnCardName                          // unit name
-	InnCardRegion                        // region of the named place
+	InnCardArgCount      InnCardArg = iota // the count
+	InnCardArgName                         // unit name with its count
+	InnCardArgRegionAt                     // region of the named place
+	InnCardArgLandmarkAt                   // landmark of the named place
+	InnCardArgRegionDest                   // region of the target Inn
+	InnCardArgMinutes                      // whole minutes of the time limit
+	InnCardArgSeconds                      // seconds past the minutes
 )
 
 // InnTarget names how a kind's card finds the class and place it shows.
@@ -121,9 +123,14 @@ const (
 // InnCard is how a kind shows on the Inn page: Slot is the offset of its
 // picture in the page's quest pictures and of its row in main text from the
 // first quest card row.
+//
+// Args are the card line's arguments, none for a line shown as it is.
+// Placed says the line needs the target's place and shows nothing without
+// one.
 type InnCard struct {
 	Slot   int
-	Text   InnCardText
+	Args   []InnCardArg
+	Placed bool
 	Target InnTarget
 }
 
@@ -148,6 +155,8 @@ type innKind struct {
 	admit   innAdmit
 	near    int32 // group offers: the distance bound, 0 for the map's bound
 	flagged func(InnMap) []uint32
+	from    innSubjectFrom // delivery offers: where the subject comes from
+	timed   bool           // delivery offers: a time limit drawn from the distance
 
 	// Events.
 	hit        innHitShape
@@ -155,8 +164,8 @@ type innKind struct {
 	heldOnly   bool // an offer's registered quest names its subject only while active
 	deathFails bool // the named unit's death fails the quest
 	post       innPostShape
-	arrive     innArriveShape
-	accept     innAcceptShape
+	arrive     innArrive
+	accept     innAccept
 
 	// Summons rows: the class word counted and the reward divisor.
 	class int32
@@ -169,31 +178,31 @@ type innKind struct {
 // offer in turn, so the order is the order of the draws.
 var innKinds = []innKind{
 	{kind: innHunt, countMin: 1, countMax: innHuntMost, offer: offerHunt, session: true, hit: hitKey,
-		card: InnCard{1, InnCardHunt, InnTargetClass}},
+		card: InnCard{Slot: 1, Args: []InnCardArg{InnCardArgCount, InnCardArgName}, Target: InnTargetClass}},
 	{kind: innKill, countMin: 1, countMax: 1, offer: offerUnit, session: true, scale: 2, hit: hitUnit, heldOnly: true,
-		card: InnCard{0, InnCardUnitPlace, InnTargetUnit}},
+		card: InnCard{Slot: 0, Args: []InnCardArg{InnCardArgName, InnCardArgRegionAt, InnCardArgLandmarkAt}, Placed: true, Target: InnTargetUnit}},
 	{kind: innGroupKill, party: true, offer: offerGroup, session: true, scale: 5, admit: admitOutsiders,
 		flagged: func(m InnMap) []uint32 { return m.GroupTargets }, hit: hitGroup, heldOnly: true,
-		card: InnCard{2, InnCardGroupPlace, InnTargetGroup}},
+		card: InnCard{Slot: 2, Args: []InnCardArg{InnCardArgRegionAt, InnCardArgLandmarkAt}, Placed: true, Target: InnTargetGroup}},
 	{kind: innIntercept, place: placeGiver, offer: offerIntercept, session: true, scale: 3, hit: hitUnit, withdraw: true, post: postUnit,
-		card: InnCard{10, InnCardName, InnTargetUnit}},
+		card: InnCard{Slot: 10, Args: []InnCardArg{InnCardArgName}, Target: InnTargetUnit}},
 	{kind: innRaid, place: placeGiver, party: true, offer: offerGroup, session: true, scale: 6, admit: admitHostile, near: innNear,
 		flagged: func(m InnMap) []uint32 { return m.Raiders }, hit: hitGroup, withdraw: true, post: postGroup,
-		card: InnCard{11, InnCardPlain, InnTargetNone}},
-	{kind: innEscort, place: placeOther, offer: offerEscort, scale: 33, deathFails: true, arrive: arriveUnit, accept: acceptUnit,
-		card: InnCard{3, InnCardDestRegion, InnTargetUnitClass}},
+		card: InnCard{Slot: 11}},
+	{kind: innEscort, place: placeOther, offer: offerDeliver, from: fromEscort, scale: 33, deathFails: true, arrive: innArrive{alive: true}, accept: innAccept{lives: true},
+		card: InnCard{Slot: 3, Args: []InnCardArg{InnCardArgRegionDest}, Target: InnTargetUnitClass}},
 	{kind: innGhosts, place: placeGiver, countMin: 3, countMax: 9, subject: subjectNone, offer: offerSummons, session: true,
-		post: postCount, class: 0x45, card: InnCard{9, InnCardCount, InnTargetNone}},
+		post: postCount, class: 0x45, card: InnCard{Slot: 9, Args: []InnCardArg{InnCardArgCount}}},
 	{kind: innSkeletons, place: placeGiver, countMin: 3, countMax: 9, subject: subjectNone, offer: offerSummons, session: true,
-		post: postCount, class: 0x59, fifth: true, card: InnCard{8, InnCardCount, InnTargetNone}},
+		post: postCount, class: 0x59, fifth: true, card: InnCard{Slot: 8, Args: []InnCardArg{InnCardArgCount}}},
 	{kind: innZombies, place: placeGiver, countMin: 3, countMax: 9, subject: subjectNone, offer: offerSummons, session: true,
-		post: postCount, class: 0x52, fifth: true, card: InnCard{7, InnCardCount, InnTargetNone}},
+		post: postCount, class: 0x52, fifth: true, card: InnCard{Slot: 7, Args: []InnCardArg{InnCardArgCount}}},
 	{kind: innRival, offer: offerRival, session: true, scale: 10, hit: hitOwner,
-		card: InnCard{12, InnCardRegion, InnTargetStructure}},
-	{kind: innMessage, place: placeOther, offer: offerMessage, session: true, scale: 50, arrive: arriveTimed, accept: acceptTimed,
-		card: InnCard{5, InnCardTimed, InnTargetNone}},
-	{kind: innParcel, place: placeOther, subject: subjectWord, offer: offerParcel, scale: 100, arrive: arriveParcel, accept: acceptParcel,
-		card: InnCard{4, InnCardDestRegion, InnTargetNone}},
+		card: InnCard{Slot: 12, Args: []InnCardArg{InnCardArgRegionAt}, Target: InnTargetStructure}},
+	{kind: innMessage, place: placeOther, offer: offerDeliver, session: true, from: fromHero, timed: true, scale: 50, arrive: innArrive{limited: true}, accept: innAccept{clock: true},
+		card: InnCard{Slot: 5, Args: []InnCardArg{InnCardArgMinutes, InnCardArgSeconds, InnCardArgRegionDest}}},
+	{kind: innParcel, place: placeOther, subject: subjectWord, offer: offerDeliver, from: fromWord, scale: 100, arrive: innArrive{carried: true, ownerOnly: true}, accept: innAccept{pack: true},
+		card: InnCard{Slot: 4, Args: []InnCardArg{InnCardArgRegionDest}}},
 }
 
 // innSummons is the summons rows of the table: the kind a draw of 0, 1 or 2
@@ -286,18 +295,8 @@ func (c innOffering) offer(row *innKind) {
 			func(e Entity) bool { return g.window(e) && g.near(e, bound) }, c.add)
 	case offerIntercept:
 		w.innInterceptOffer(row.kind, row.scale, c.visitor, g, c.add)
-	case offerEscort:
-		var escorts []EntityID
-		for _, id := range w.innMap.Escorts {
-			unit, ok := w.Entity(id)
-			if ok && unit.Owner == c.owner && unit.Alive() && unit.Decay == DecayNone && !slices.ContainsFunc(c.rows, func(q InnQuest) bool { return q.Kind == row.kind && q.Subject == uint32(id) }) {
-				escorts = append(escorts, id)
-			}
-		}
-		if len(escorts) > 0 {
-			escort := escorts[w.rng.uniform(int32(len(escorts)-1))]
-			c.deliver(row, uint32(escort), w.otherInn(site.Key))
-		}
+	case offerDeliver:
+		c.deliver(row)
 	case offerSummons:
 		// The pooled rows draw once, at the first of them.
 		first := slices.IndexFunc(innKinds, func(k innKind) bool { return k.offer == offerSummons })
@@ -314,26 +313,52 @@ func (c innOffering) offer(row *innKind) {
 		c.add(InnQuest{Kind: pick.kind, Target: site.Key, Count: uint8(w.rng.uniform(6) + 3)})
 	case offerRival:
 		w.innRivalOffer(row.kind, row.scale, c.owner, c.add)
-	case offerMessage:
-		if dest := w.otherInn(site.Key); dest.Key != 0 {
-			if ticks, ok := w.innMessageTime(site, dest, c.hero); ok {
-				c.add(InnQuest{Kind: row.kind, Target: dest.Key, Subject: uint32(c.hero.ID), Duration: ticks, Reward: c.total / row.scale})
-			}
-		}
-	case offerParcel:
-		dest := w.otherInn(site.Key)
-		if site.Word != 0 {
-			c.deliver(row, uint32(site.Word), dest)
-		}
 	}
 }
 
-// deliver offers row's kind to dest, paying the hero's experience total
-// over row.scale.
-func (c innOffering) deliver(row *innKind, subject uint32, dest InnSite) {
-	if dest.Key != 0 {
-		c.add(InnQuest{Kind: row.kind, Target: dest.Key, Subject: subject, Reward: c.total / row.scale})
+// deliver offers row's kind to another Inn, paying the hero's experience
+// total over row.scale. An escort is drawn before the Inn, the other
+// subjects are read after it, as the draws of the original offers fall.
+func (c innOffering) deliver(row *innKind) {
+	w, site := c.w, c.site
+	var subject uint32
+	subjectOf := func() bool {
+		switch row.from {
+		case fromEscort:
+			var escorts []EntityID
+			for _, id := range w.innMap.Escorts {
+				unit, ok := w.Entity(id)
+				if ok && unit.Owner == c.owner && unit.Alive() && unit.Decay == DecayNone && !slices.ContainsFunc(c.rows, func(q InnQuest) bool { return q.Kind == row.kind && q.Subject == uint32(id) }) {
+					escorts = append(escorts, id)
+				}
+			}
+			if len(escorts) == 0 {
+				return false
+			}
+			subject = uint32(escorts[w.rng.uniform(int32(len(escorts)-1))])
+		case fromHero:
+			subject = uint32(c.hero.ID)
+		case fromWord:
+			subject = uint32(site.Word)
+		}
+		return row.from != fromWord || subject != 0
 	}
+	if row.from == fromEscort && !subjectOf() {
+		return
+	}
+	dest := w.otherInn(site.Key)
+	if row.from != fromEscort && !subjectOf() || dest.Key == 0 {
+		return
+	}
+	q := InnQuest{Kind: row.kind, Target: dest.Key, Subject: subject, Reward: c.total / row.scale}
+	if row.timed {
+		ticks, ok := w.innMessageTime(site, dest, c.hero)
+		if !ok {
+			return
+		}
+		q.Duration = ticks
+	}
+	c.add(q)
 }
 
 // valid reports whether q's fields fit its kind.

@@ -689,20 +689,19 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) bool {
 	e, _, _ := v.inn(w)
 	if q.State == innOffered {
 		row, _ := innKindOf(q.Kind)
-		switch row.accept {
-		case acceptUnit:
-			if !w.EntityAlive(EntityID(q.Subject)) {
-				w.rom2.InnQuests = slices.Delete(w.rom2.InnQuests, o.quest, o.quest+1)
-				return false
-			}
-		case acceptParcel:
+		if row.accept.lives && !w.EntityAlive(EntityID(q.Subject)) {
+			w.rom2.InnQuests = slices.Delete(w.rom2.InnQuests, o.quest, o.quest+1)
+			return false
+		}
+		if row.accept.pack {
 			hero, ok := w.innHero(q.Owner)
 			code := uint16(q.Subject) | 0x0e00
 			item := w.innMap.ItemFromCode(code)
 			if !ok || !w.TradeCarried(hero.ID, nil, []ItemStack{StackItem(item, 1)}, w.Purse(q.Owner)) {
 				return false
 			}
-		case acceptTimed:
+		}
+		if row.accept.clock {
 			q.Start = w.innTime()
 		}
 		q.State = innActive

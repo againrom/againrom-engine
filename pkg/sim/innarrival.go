@@ -117,7 +117,7 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 				continue
 			}
 			row, _ := innKindOf(q.Kind)
-			event := innArrival{target: site.Key, subject: q.Subject, parcel: row.arrive == arriveParcel}
+			event := innArrival{target: site.Key, subject: q.Subject, parcel: row.arrive.carried}
 			if event.parcel {
 				event.carrier = w.takeInnParcels(site, uint16(q.Subject)|0x0e00)
 				if event.carrier == 0 {
@@ -142,24 +142,16 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 
 func (q *InnQuest) arrive(event innArrival, now uint32) {
 	row, _ := innKindOf(q.Kind)
-	if q.State != innActive || q.Target != event.target || q.Target == q.Giver || q.Subject != event.subject || (row.arrive == arriveParcel) != event.parcel {
+	if q.State != innActive || q.Target != event.target || q.Target == q.Giver || q.Subject != event.subject || row.arrive.carried != event.parcel {
 		return
 	}
-	switch row.arrive {
-	case arriveUnit:
-		if !event.unitAlive {
-			return
-		}
-	case arriveParcel:
-		if event.carrier != q.Owner {
-			q.State = innFailed
-			return
-		}
-	case arriveTimed:
-		if now >= q.Start+(q.Duration*1000>>4) {
-			q.State = innFailed
-			return
-		}
+	switch {
+	case row.arrive.alive && !event.unitAlive:
+		return
+	case row.arrive.ownerOnly && event.carrier != q.Owner,
+		row.arrive.limited && now >= q.Start+(q.Duration*1000>>4):
+		q.State = innFailed
+		return
 	}
 	q.State = innFinished
 }

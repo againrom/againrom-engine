@@ -356,32 +356,32 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 	class, _, at, placed := t.questTarget(w, o)
 	name, _ := ui.DisplayName(ui.InspectionUnit, "", int(class), &t.in.Words)
 	name = fmt.Sprintf("%s(%d)", name, max(o.Count, 1))
-	switch card.Text {
-	case sim.InnCardUnitPlace:
-		if !placed {
-			return ""
-		}
-		return fmt.Sprintf(format, name, t.questRegion(w, at), t.questLandmark(w, at))
-	case sim.InnCardHunt:
-		return fmt.Sprintf(format, o.Count, name)
-	case sim.InnCardGroupPlace:
-		if !placed {
-			return ""
-		}
-		return fmt.Sprintf(format, t.questRegion(w, at), t.questLandmark(w, at))
-	case sim.InnCardDestRegion:
-		return fmt.Sprintf(format, t.questRegion(w, image.Pt(int(o.Col), int(o.Row))))
-	case sim.InnCardTimed:
-		seconds := o.Seconds()
-		return fmt.Sprintf(format, seconds/60, seconds%60, t.questRegion(w, image.Pt(int(o.Col), int(o.Row))))
-	case sim.InnCardCount:
-		return fmt.Sprintf(format, o.Count)
-	case sim.InnCardName:
-		return fmt.Sprintf(format, name)
-	case sim.InnCardRegion:
-		return fmt.Sprintf(format, t.questRegion(w, at))
+	if card.Placed && !placed {
+		return ""
 	}
-	return format
+	if len(card.Args) == 0 {
+		return format
+	}
+	args := make([]any, len(card.Args))
+	for i, a := range card.Args {
+		switch a {
+		case sim.InnCardArgCount:
+			args[i] = o.Count
+		case sim.InnCardArgName:
+			args[i] = name
+		case sim.InnCardArgRegionAt:
+			args[i] = t.questRegion(w, at)
+		case sim.InnCardArgLandmarkAt:
+			args[i] = t.questLandmark(w, at)
+		case sim.InnCardArgRegionDest:
+			args[i] = t.questRegion(w, image.Pt(int(o.Col), int(o.Row)))
+		case sim.InnCardArgMinutes:
+			args[i] = o.Seconds() / 60
+		case sim.InnCardArgSeconds:
+			args[i] = o.Seconds() % 60
+		}
+	}
+	return fmt.Sprintf(format, args...)
 }
 
 // The reward box's main text rows and their points in a cell

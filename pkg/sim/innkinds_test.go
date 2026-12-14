@@ -58,3 +58,49 @@ func TestInnKindAddedAsRowIsOfferedDrawnAndPaid(t *testing.T) {
 		t.Fatalf("reward list %+v, purse %d -> %d, want %d paid", list, before, w.Purse(1), paid)
 	}
 }
+
+// A delivery kind added as a row with its own card line and its own arrival
+// form (no time limit) is offered by the one delivery builder, settled by
+// the one arrival check and paid through the reward list.
+func TestInnKindAddedAsDeliveryRowCarriesItsOwnForms(t *testing.T) {
+	const added = 15
+	saved := innKinds
+	row, _ := innKindOf(innMessage)
+	row.kind, row.scale, row.timed = added, 20, false
+	row.arrive, row.accept = innArrive{}, innAccept{}
+	row.card = InnCard{Slot: 14, Args: []InnCardArg{InnCardArgRegionDest, InnCardArgCount}}
+	innKinds = append(slices.Clone(saved), row)
+	t.Cleanup(func() { innKinds = saved })
+
+	w, _, v := innVisitWorld(t)
+	w.SetBuildingVisits(true, nil)
+	options := enterQuestInn(t, w, v, 0)
+	at := slices.IndexFunc(options, func(o InnOption) bool { return o.Kind == added })
+	if at < 0 {
+		t.Fatalf("offers %+v, want one of the added kind", options)
+	}
+	q := w.rom2.InnQuests[options[at].quest]
+	if q.Subject != 1 || q.Target != 9 || q.Reward != 124900/20 || q.Duration != 0 || !validInnQuest(q) {
+		t.Fatalf("added offer %+v, want the hero to Inn 9 paying a twentieth with no time limit", q)
+	}
+	if card, ok := InnCardOf(added); !ok || card.Slot != 14 || len(card.Args) != 2 {
+		t.Fatalf("card %+v %v, want the added row's own line", card, ok)
+	}
+	if !v.ChooseInn(w, options[at].Request) {
+		t.Fatal("the added kind's offer was refused")
+	}
+	w.leaveBuilding(0)
+	w.placeAt(0, 10, 10)
+	w.checkInnArrivalsAt(1 << 30)
+	finished := slices.IndexFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.Kind == added && q.State == innFinished })
+	if finished < 0 {
+		t.Fatalf("quests %+v, want the added kind finished on arrival long past any limit", w.rom2.InnQuests)
+	}
+	before := w.Purse(1)
+	paid := w.rom2.InnQuests[finished].payment()
+	list := enterQuestInn(t, w, v, 0)
+	money := slices.IndexFunc(list, func(o InnOption) bool { return o.Key == "treasuremoney" })
+	if money < 0 || !v.ChooseInn(w, list[money].Request) || w.Purse(1) != before+uint32(paid) {
+		t.Fatalf("reward list %+v, purse %d -> %d, want %d paid", list, before, w.Purse(1), paid)
+	}
+}
