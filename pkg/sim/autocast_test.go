@@ -191,7 +191,10 @@ func TestIdleHealUsesOwnerAllianceNeutralPriority(t *testing.T) {
 	build := func(rel Relations, targets ...Entity) *World {
 		caster := acCaster(1, 2, 2, 50, 1<<6, 0)
 		caster.Owner = 1
-		return hlWorld(t, 61, rel, []SpellRule{hlHeal()}, append([]Entity{caster}, targets...)...)
+		w := hlWorld(t, 61, rel, []SpellRule{hlHeal()}, append([]Entity{caster}, targets...)...)
+		// The tier ranking is the order of every unit the participant arm leaves.
+		w.game.noHealArmReach = true
+		return w
 	}
 	wounded := func(id EntityID, owner uint32, x int32) Entity {
 		e := spEnt(id, x, 2)

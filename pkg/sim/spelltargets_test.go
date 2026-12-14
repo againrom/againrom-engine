@@ -108,7 +108,10 @@ func unbiddenHealWorld(t *testing.T, hostile bool, ally bool) *World {
 	}
 	heal := hlHeal()
 	heal.HealHostile = hostile
-	return hlWorld(t, 9, acEnemies(t), []SpellRule{heal}, ents...)
+	w := hlWorld(t, 9, acEnemies(t), []SpellRule{heal}, ents...)
+	// The tier ranking is the order of every unit the participant arm leaves.
+	w.game.noHealArmReach = true
+	return w
 }
 
 func TestHealHostileLetsAnUnbiddenHealChooseAnEnemyLast(t *testing.T) {

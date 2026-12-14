@@ -2783,8 +2783,34 @@ func (w *World) computerHealOwnerRule(caster, t Entity) bool {
 	return w.game.computerHealOwnSide && w.computerControlledUnit(caster) && t.Owner != caster.Owner
 }
 
+// listedHealPatient is a first-game participant mage's Heal patient: itself
+// when hurt, else the first hurt non-hostile unit of the block around it,
+// centre first then each ring out to the reach (MENU-221). The candidate side
+// and sight are the support list's (autoCastCandidates); a candidate the
+// spell cannot take is dropped.
+func (w *World) listedHealPatient(ci int, rule SpellRule, reach int64) (EntityID, bool) {
+	caster := w.entities[ci]
+	if caster.MaxHP > 0 && caster.HP/caster.MaxHP < 1 {
+		return caster.ID, true
+	}
+	var kept []int
+	for _, ti := range w.autoCastCandidates(ci, autoCastTargets, rule.HealHostile) {
+		if t := w.entities[ti]; spellTargetable(t, rule) && !prismaticBodyPrimary(t, rule) {
+			kept = append(kept, ti)
+		}
+	}
+	ti, ok := w.firstHurt(ci, w.areaListOrder(ci, kept, reach, false), false)
+	if !ok {
+		return 0, false
+	}
+	return w.entities[ti].ID, true
+}
+
 func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power int32) (EntityID, bool) {
 	caster := w.entities[ci]
+	if rule.Restorative && !rule.Damaging && w.healArmRules(caster) {
+		return w.listedHealPatient(ci, rule, reach)
+	}
 	var sight autoChoiceSight
 	var best EntityID
 	var bestTier int

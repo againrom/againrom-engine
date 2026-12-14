@@ -129,7 +129,8 @@ func TestOrderFiveWithNoCandidateTakesTheMoveArm(t *testing.T) {
 }
 
 // TestTheGroupPassAndIdleHealingChooseTheSamePatient: with an own unit hurt at
-// ring 3 and a neutral one at ring 1, every route heals the own one (AI-1113).
+// ring 3 and a neutral one at ring 1, every route heals the first hurt unit of
+// the block, the neutral one at ring 1; a hurt mage heals itself first (MENU-221).
 func TestTheGroupPassAndIdleHealingChooseTheSamePatient(t *testing.T) {
 	t.Parallel()
 
@@ -144,9 +145,16 @@ func TestTheGroupPassAndIdleHealingChooseTheSamePatient(t *testing.T) {
 			default:
 				Step(w, nil)
 			}
-			if got, cast := healOrderedAt(w); !cast || got != 3 {
-				t.Errorf("order %d, %s: Heal ordered %v at %d, want at the own unit 3", order, route, cast, got)
+			if got, cast := healOrderedAt(w); !cast || got != 4 {
+				t.Errorf("order %d, %s: Heal ordered %v at %d, want the ring 1 unit 4", order, route, cast, got)
 			}
 		}
+	}
+
+	w := healArmWorld(t, orderStandGround, SelfSlot, true, hurtUnit(4, 5, 9, 8, 20))
+	w.entities[0].HP = 30
+	w.autoCast(0)
+	if got, cast := healOrderedAt(w); !cast || got != 1 {
+		t.Errorf("hurt mage: Heal ordered %v at %d, want itself", cast, got)
 	}
 }
