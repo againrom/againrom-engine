@@ -336,6 +336,9 @@ func TestThePackBarsHitTestNamesTheElementUnderTheCursor(t *testing.T) {
 	if idx, ok := v.inventoryPackCellAt(x, y); !ok || idx != 1 {
 		t.Errorf("cell 0 after one scroll names (%d,%v), want (1,true)", idx, ok)
 	}
+	if got, other := v.PackScrollBase(5), v.PackScrollBase(6); got != 1 || other != 0 {
+		t.Errorf("pack scroll base subject %d other %d, want 1 and 0", got, other)
+	}
 
 	// The bar is drawn full width whatever is carried, so most of it is empty
 	// cells for a short pack, and an empty cell names no element.

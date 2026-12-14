@@ -142,6 +142,9 @@ type gameProfile struct {
 	rayReach rayReachRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
 	bookWalkNoFallback bool
+	// pickupKeepsIndex: the map pickup order leaves the pack insert index;
+	// no second-game claim stores one there.
+	pickupKeepsIndex bool
 	// castApproach: the cast approach's row; zero is the second game's.
 	castApproach castApproachRow
 	// searchStop: whether a search tests its goal, its frontier and its
@@ -455,6 +458,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blowRelation:               blowRelationAreaGated,
 				rayReach:                   rayReachKeyed,
 				bookWalkNoFallback:         true,
+				pickupKeepsIndex:           true,
 				searchStop:                 searchStopPairs,
 				worldListSweep:             true,
 				nearSearchFootprint:        true,

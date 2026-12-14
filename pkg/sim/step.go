@@ -42,7 +42,8 @@ type Command struct {
 	// Player is the roster slot addressed by KindPlayerParameter or
 	// KindPlayerDropGold, or the player whose units an order lists
 	// (ListsUnits), zero for any owner's. It is not an entity ID. Parameter
-	// commands do not require that player to own an actor.
+	// commands do not require that player to own an actor. MapPickUp carries
+	// its pack index here.
 	Player uint32
 	X, Y   int32
 	Group  uint32
@@ -188,7 +189,8 @@ const (
 	KindUseScrollAt  uint8 = 22
 	KindUseStructure uint8 = 23
 	// KindPickUp walks to the sack at (X, Y) and holds a pending pickup there;
-	// Spell pickupCollects marks the collect key's repeating pickup.
+	// Spell pickupCollects marks the collect key's repeating pickup and
+	// pickupStoresIndex the map click's pack index in Player.
 	KindPickUp           uint8 = 24
 	KindRearrangeCarried uint8 = 25
 	// KindPlayerParameter is ROM1 player-command opcode 0x46. Player is the
@@ -641,6 +643,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			// write does not know which of those the walk below is about to
 			// hit; it fires only when the order actually changes the target,
 			// so a re-issued identical destination keeps its route.
+			if c.Kind == KindPickUp && c.Spell == pickupStoresIndex && !w.game.pickupKeepsIndex {
+				w.storeInsertIndex(i, uint32(uint16(c.Player)))
+			}
 			w.attachMoveOrder(i, c.X, c.Y, c.Kind == KindPickUp)
 			if c.Kind == KindPickUp && c.Spell == pickupCollects {
 				e.PendingOrder.Collect = true

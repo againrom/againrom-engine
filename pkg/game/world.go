@@ -3866,12 +3866,17 @@ func (mw *mapWorld) grab(entity uint32, col, row int, action ui.GrabAction) {
 	}
 }
 
-// orderPickup queues the World's pickup order for the sack at (x, y) when the
-// World admits it (ITEM-PICK-016). queueGroup is the one queue every order
-// reaches, so a later order for the same entity overwrites this one in the
-// World as the original's does (AI-CMD-032, AI-STATE-011).
+// orderPickup queues the World's map pickup order for the sack at (x, y) when
+// the World admits it (ITEM-PICK-016), carrying the unit's pack scroll base
+// (ITEM-246). queueGroup is the one queue every order reaches, so a later
+// order for the same entity overwrites this one in the World as the
+// original's does (AI-CMD-032, AI-STATE-011).
 func (mw *mapWorld) orderPickup(id sim.EntityID, x, y int32) {
-	if order, ok := mw.world.OrderSackPickup(id, sim.CellPoint{X: x, Y: y}); ok {
+	var base uint16
+	if mw.view != nil {
+		base = mw.view.PackScrollBase(uint32(id))
+	}
+	if order, ok := mw.world.OrderMapPickup(id, sim.CellPoint{X: x, Y: y}, base); ok {
 		mw.queueGroup(func(uint32) sim.Command { return order })
 	}
 }

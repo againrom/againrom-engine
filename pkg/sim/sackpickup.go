@@ -33,8 +33,12 @@ type SackPickup struct {
 	Next    bool
 }
 
-// pickupCollects is the Spell operand of CollectPickUp.
-const pickupCollects uint16 = 1
+// pickupCollects is the Spell operand of CollectPickUp; pickupStoresIndex is
+// MapPickUp's.
+const (
+	pickupCollects    uint16 = 1
+	pickupStoresIndex uint16 = 2
+)
 
 // SackPickupOutcome is how one pickup call ended.
 type SackPickupOutcome uint8
@@ -64,6 +68,17 @@ func (w *World) OrderSackPickup(taker EntityID, at CellPoint) (order Command, ok
 		return order, false
 	}
 	return PickUp(taker, at), true
+}
+
+// OrderMapPickup is the map click's pickup order through the same admission.
+// packIndex is the first pack cell the taker's strip shows (ITEM-246); the
+// order stores it as the taker's pack insert index before the walk and leaves
+// it there, so the take and later adds go before that element (ITEM-248).
+func (w *World) OrderMapPickup(taker EntityID, at CellPoint, packIndex uint16) (order Command, ok bool) {
+	if _, ok = w.OrderSackPickup(taker, at); ok {
+		order = MapPickUp(taker, at, packIndex)
+	}
+	return order, ok
 }
 
 // OrderSackCollect plans one hero's collect key through the pickup admission:

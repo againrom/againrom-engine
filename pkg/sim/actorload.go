@@ -249,6 +249,21 @@ func (w *World) addCarried(i int, item ItemStack, otherActive ...int) bool {
 	return true
 }
 
+// storeInsertIndex writes the next-insert index of actor i's present
+// container, and of its bound saved container, which mirrors it.
+func (w *World) storeInsertIndex(i int, index uint32) {
+	a := &w.entities[i].ActorLoad
+	if !a.Present || !a.ContainerPresent {
+		return
+	}
+	a.InsertIndex = index
+	if w.savedObjects != nil {
+		if c := w.savedObjects.container(w.savedPackOwner(i)); c != nil {
+			c.InsertIndex = index
+		}
+	}
+}
+
 // firstMergeableHeld is the element of actor i's container that item joins,
 // or -1: the first one CanMergeItemValues accepts, whether or not either side
 // is a bound saved object (ITEM-MERGE-129 retains that destination).

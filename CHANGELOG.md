@@ -35,6 +35,7 @@ modder or developer can notice gets no entry.
 - [ROM2] An Outpost runs its map action when it is built and each time its group returns; on a map that opens the Outpost gate, units of a computer owner at peace with the player named Self give no kill reward.
 - [ROM1] A spell whose caster must turn first now spends its mana when the caster faces the target, and is refused there if the mana is gone; Poison Cloud and ten other spell pictures stay over a unit a projectile reaches.
 - [ROM2] The world keeps its whole-tick counter through save and load, so healing after loading an original save follows that save; a recovery stored as 0 lasts 256 steps, as in the original.
+- [ROM1] A sack picked up with the pickup cursor goes into the hero's pack at the first cell the pack strip shows, and later items go to the same place, as in the original.
 
 ## 0.171.0
 

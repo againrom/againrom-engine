@@ -21,7 +21,7 @@ func init() {
 	worldWriters = append(worldWriters, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
 	worldMethods = append(worldMethods, "PlayerParticipants", "RestorePlayerParticipants", "SetPlayerParticipant", "CurrentPlayers", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent")
 	worldWriters = append(worldWriters, "RestorePlayerParticipants", "SetPlayerParticipant", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent")
-	worldMethods = append(worldMethods, "ActorOrderProgress", "OrderSackPickup", "OrderSackCollect", "SackCollector", "PickUpSackUnderfoot", "SetSackDocuments", "SackPickupArrived")
+	worldMethods = append(worldMethods, "ActorOrderProgress", "OrderSackPickup", "OrderMapPickup", "OrderSackCollect", "SackCollector", "PickUpSackUnderfoot", "SetSackDocuments", "SackPickupArrived")
 	worldWriters = append(worldWriters, "PickUpSackUnderfoot", "SetSackDocuments", "ReleaseUnitShot")
 	worldMethods = append(worldMethods, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
 	worldWriters = append(worldWriters, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
@@ -189,6 +189,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"BuildingCellPlanes":   {reflect.ValueOf(uint16(0)), reflect.ValueOf(byte(0x21)), reflect.ValueOf(byte(0x21))},
 	"ActorOrderProgress":   {reflect.ValueOf(EntityID(7))},
 	"OrderSackPickup":      {reflect.ValueOf(EntityID(7)), reflect.ValueOf(CellPoint{X: 4, Y: 5})},
+	"OrderMapPickup":       {reflect.ValueOf(EntityID(7)), reflect.ValueOf(CellPoint{X: 4, Y: 5}), reflect.ValueOf(uint16(3))},
 	"OrderSackCollect":     {reflect.ValueOf(EntityID(7))},
 	"SackCollector":        {reflect.ValueOf(EntityID(7))},
 	"SackPickupArrived":    {reflect.ValueOf(EntityID(7))},

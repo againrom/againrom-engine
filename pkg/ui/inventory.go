@@ -788,6 +788,16 @@ func (v *Viewer) packScrollAt(cols int) int {
 	return s
 }
 
+// PackScrollBase is the first pack cell unit id's strip shows: the bar's
+// scroll while the bar shows that unit's pack, and 0, a strip never
+// scrolled, for any other unit (ITEM-246).
+func (v *Viewer) PackScrollBase(id uint32) uint16 {
+	if _, cols, ok := v.packBar(); ok && id != 0 && v.invSubject.ID == id {
+		return uint16(v.packScrollAt(cols))
+	}
+	return 0
+}
+
 // ScrollPack moves the mission grid by one element per end-strip press and
 // reports whether the visible window moved.
 func (v *Viewer) ScrollPack(delta int) bool {

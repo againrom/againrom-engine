@@ -62,6 +62,12 @@ func CollectPickUp(entity EntityID, at CellPoint) Command {
 	return Command{Kind: KindPickUp, Entity: entity, X: at.X, Y: at.Y, Spell: pickupCollects}
 }
 
+// MapPickUp is the map click's pickup order: PickUp carrying the pack index
+// the order stores as the taker's pack insert index, in Player.
+func MapPickUp(entity EntityID, at CellPoint, packIndex uint16) Command {
+	return Command{Kind: KindPickUp, Entity: entity, X: at.X, Y: at.Y, Spell: pickupStoresIndex, Player: uint32(packIndex)}
+}
+
 // Kill is the debug kill: it leaves the historic shallow dead value behind.
 func Kill(entity EntityID) Command {
 	return Command{Kind: KindKill, Entity: entity}
