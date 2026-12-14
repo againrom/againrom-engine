@@ -59,31 +59,31 @@
 0 false 0x4100|Set undying (Againrom)|DOA|4:unit,1:undying
 1 true 0x1|Units in group|DO-|2:group
 1 true 0x2|Unit inside box|DO-|4:unit,5:corner,6:,5:corner2,6:
-1 true 0x3|Terrain measure at unit is at most the limit|DO-|4:unit,1:,1:,1:limit
+1 true 0x3|Unit within N cells of a cell|DO-|4:unit,1:,1:,1:limit
 1 true 0x4|Unit health|DO-|4:unit,1:selector
 1 true 0x5|Unit alive|DO-|4:unit
-1 true 0x6|Measure between units|DO-|4:unit,4:unit2
-1 true 0x7|Measure from unit to cell|DO-|4:unit,5:cell,6:
+1 true 0x6|Cells between two units|DO-|4:unit,4:unit2
+1 true 0x7|Cells from unit to cell|DO-|4:unit,5:cell,6:
 1 true 0x8|Units of player|DO-|3:player
-1 true 0x9|Unit record word (kind 5)|DO-|4:unit
+1 true 0x9|Map id of the unit's attack target|DO-|4:unit
 1 true 0xa|Relation between players|DO-|3:player,3:player2
 1 true 0xb|No effect|D--|none
 1 true 0xc|Item is in unit's bag|DO-|4:unit,8:item
 1 true 0xd|No effect|D--|none
-1 true 0xe|Terrain test at cell|DO-|5:cell,6:
-1 true 0xf|Nearest measure from a player's units to cell|DO-|3:player,5:cell,6:
-1 true 0x10|Measure from a unit's item to cell|DO-|4:unit,8:item,5:cell,6:
+1 true 0xe|Sack on cell|DO-|5:cell,6:
+1 true 0xf|Cells from the nearest unit of a player to cell|DO-|3:player,5:cell,6:
+1 true 0x10|Cells from unit to cell, if it holds the item|DO-|4:unit,8:item,5:cell,6:
 1 true 0x11|Unit holds item|DO-|4:unit,8:item
 1 true 0x12|Lose if unit dies|DO-|4:unit
 1 true 0x13|Variable|DO-|1:variable
-1 true 0x14|Count of a player's buildings with word 0x42 above 0|DO-|3:player
-1 true 0x15|Word 0x42 of the object with a type-4 id|DO-|9:
+1 true 0x14|Count of a player's buildings with parameter 3 above 0|DO-|3:player
+1 true 0x15|Parameter 3 of the building with a type-4 id|DO-|9:
 1 true 0x16|Terrain cell exists|DO-|5:cell,6:,1:,1:
 1 true 0x17|Campaign variable|DO-|1:scenariovar
 1 true 0x18|Sub-objective state|DO-|1:objective
 1 true 0x19|Cell effect layer present|DO-|5:cell,6:,1:
 1 true 0x1a|Unit effect active|DO-|4:unit,1:
-1 true 0x1b|Unit tile position|DO-|none
+1 true 0x1b|Unit on cell centre|DO-|none
 1 true 0x10002|Number|DO-|none
 1 false 0x1|Add 1 to a session counter and to register 902|DO-|empty
 1 false 0x2|Show event text|DO-|1:eventtext
@@ -107,20 +107,20 @@
 1 false 0x17|Give gold|DO-|3:player,1:money
 1 false 0x18|Cast spell from cell at unit|DO-|5:cell,6:,4:unit,1:spell,1:power
 1 false 0x19|Cell event|DO-|1:,1:,5:cell,6:,5:cell2,6:,5:,6:
-1 false 0x1a|Set word 0x42 of the referenced object|DO-|9:structure,1:value
+1 false 0x1a|Set parameter 3 of a building|DO-|9:structure,1:value
 1 false 0x1b|Move unit to cell|DO-|4:unit,5:cell,6:
 1 false 0x1c|Give all items|DO-|4:unit,4:unit2
 1 false 0x1d|Set effect time on cell|DO-|5:cell,6:,1:spell,1:time
 1 false 0x1e|Set effect time on unit|DO-|4:unit,1:spell,1:time
-1 false 0x1f|Set group's Outpost return countdown|DO-|2:group,1:countdown
+1 false 0x1f|Set group's Outpost respawn timer|DO-|2:group,1:countdown
 1 false 0x20|Take group off map|DO-|2:group
 1 false 0x21|Return group to map|DO-|2:group
 1 false 0x22|Set unit property|DO-|4:unit,1:selector,1:value
 1 false 0x23|Set campaign variable|DO-|1:scenariovar,1:value
 1 false 0x24|Set sub-objective state|DO-|1:objective,1:state
-1 false 0x26|Take item out of listed units' bags|DO-|8:item
+1 false 0x26|Take an item out of listed units' bags|DO-|8:item
 1 false 0x27|Clear group forced activity|DO-|2:group
 1 false 0x10002|Drop cell|DO-|5:,6:
-1 false 0x7|Set the player's preference byte 0x1f|DO-|3:player,1:
+1 false 0x7|Set player's formation mode|DO-|3:player,1:
 1 false 0xe|No effect on play|DO-|4:unit
 1 false 0xf|No effect on play, same as action 14|DO-|4:unit

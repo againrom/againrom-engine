@@ -109,7 +109,7 @@ func TestSecondMapWizardWritesANewTriggerWithNewRows(t *testing.T) {
 	}
 	tr := sc.Triggers[0]
 	c, a := sc.Conditions[0], sc.Actions[0]
-	if c.Opcode != 21 || c.Type[0] != 9 || c.Value[0] != 1 || c.Label != "Word 0x42 of the object with a type-4 id" {
+	if c.Opcode != 21 || c.Type[0] != 9 || c.Value[0] != 1 || c.Label != "Parameter 3 of the building with a type-4 id" {
 		t.Fatalf("the new check reads %+v", c)
 	}
 	if a.Opcode != 21 || a.Type != cast.Types || a.Value != cast.Values || a.Label != "Cast spell from cell at cell" {
