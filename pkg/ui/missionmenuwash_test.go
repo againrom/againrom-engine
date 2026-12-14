@@ -19,7 +19,6 @@ func washViewerApp(t *testing.T, profile GameMenuProfile) (*App, *Viewer) {
 	a.flow.menuFont = chargenTestFont()
 	v := columnViewer(t)
 	v.SetPackShown(true)
-	v.DeferPointer(true)
 	a.flow.viewer = v
 	a.SetGameMenuProfile(profile)
 	a.Layout(MissionFrameW, MissionFrameH)

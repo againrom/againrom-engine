@@ -1156,17 +1156,18 @@ type Viewer struct {
 	effectImages map[*terrain.EffectFrame]*ebiten.Image
 
 	messages messageList
-	// quests is the QUESTS panel drawn under the message line (SetQuests).
-	quests questPanel
+	// quests is the QUESTS card drawn over the message line (SetQuests),
+	// questSerial its change count and questCard its composed picture.
+	quests      questPanel
+	questSerial int
+	questCard   questCard
 	// questMark is the unchecked box standing left of each quest.
 	questMark image.Image
 	questFeed func()
 	// engineText turns engine text (UTF-8) into install bytes; the flow that
 	// opens the map sets it to its menuText.
-	engineText func(string) string
-	messagePic *image.RGBA
-	// messageTop is the row of messagePic the message lines start at: below the QUESTS panel when one stands.
-	messageTop   int
+	engineText   func(string) string
+	messagePic   *image.RGBA
 	messageBuilt int
 	messageFresh bool
 	messageImg   *ebiten.Image
@@ -1280,11 +1281,10 @@ type Viewer struct {
 	middleDragX, middleDragY int
 	middleDragging           bool
 
-	// pointerDeferred is whether the CALLER composes this viewer's pointer,
-	// after whatever it draws over the frame this viewer returns (DeferPointer).
-	// False is the standalone developer viewer, which has nothing above it and
-	// draws its own at the end of drawFrame.
-	pointerDeferred bool
+	// host paints the frame steps an App session owns (frameHost); nil for
+	// the standalone developer viewer. chatImg is the chat entry's texture.
+	host    frameHost
+	chatImg *ebiten.Image
 
 	// sel is the selected units' ids, ascending, or the nil zero value for
 	// none.
@@ -3617,7 +3617,7 @@ func (v *Viewer) layerBackings(screen *ebiten.Image, f *windowPass) {
 }
 
 func (v *Viewer) layerPanel(screen *ebiten.Image, f *windowPass) {
-	// The unit information panel, after everything. It is outside the pass
+	// The unit information panel, in the right column. It is outside the pass
 	// slice for the reason the path overlay is: a pass carries filled
 	// rectangles and sprite placements in WORLD coordinates through the camera,
 	// and this is one image in WINDOW coordinates, so folding it in would widen
@@ -3667,7 +3667,7 @@ func (v *Viewer) layerSpellbook(screen *ebiten.Image, f *windowPass) {
 }
 
 func (v *Viewer) layerReadout(screen *ebiten.Image, f *windowPass) {
-	// The debug readout, last of all and in the other corner. It is the panel's
+	// The debug readout, under the message line in its corner. It is the panel's
 	// own shape at every step — decided entirely by readoutPresent, which
 	// needs no window, uploaded once per composition, placed by the same corner
 	// arithmetic — so the two boxes cannot come to disagree about how a box
@@ -3718,6 +3718,45 @@ func (v *Viewer) layerMinimap(screen *ebiten.Image, f *windowPass) {
 
 func (v *Viewer) layerMissionTip(screen *ebiten.Image, f *windowPass) {
 	v.paintMissionTip(screen)
+}
+
+func (v *Viewer) layerQuestCard(screen *ebiten.Image, f *windowPass) {
+	capture := beginTextCapture(v.textSmoothingEnabled)
+	pic, at, ok := v.questCardPresent()
+	endTextCapture(capture, at)
+	if ok {
+		c := &v.questCard
+		v.drawHUDLayerSeen(screen, hudLayer{&c.img, &c.fresh, ""}, v.questCardBlitOf(pic), pic, at)
+	}
+}
+
+// layerChatEntry paints the session's chat entry, a child of the map view
+// appended after the tip and the bands (MENU-241, R2-ENGINE-4178).
+func (v *Viewer) layerChatEntry(screen *ebiten.Image, f *windowPass) {
+	capture := beginTextCapture(v.textSmoothingEnabled)
+	pic, at, ok := v.chatEntryPresent()
+	endTextCapture(capture, at)
+	if ok {
+		v.drawHUDLayer(screen, hudLayer{&v.chatImg, nil, ""}, pic, at)
+	}
+}
+
+// chatEntryPresent is the host's chat entry and its frame position, or false
+// with no host or no open entry.
+func (v *Viewer) chatEntryPresent() (*image.RGBA, image.Point, bool) {
+	if v.host == nil {
+		return nil, image.Point{}, false
+	}
+	pic, at := v.host.cheatChatPicture()
+	return pic, at, pic != nil
+}
+
+// layerGameMenu paints the host's game menu window and its frame shadow over
+// the placed frame; the darkening under it is the popup backdrop step.
+func (v *Viewer) layerGameMenu(screen *ebiten.Image, f *windowPass) {
+	if v.host != nil {
+		v.host.drawGameMenuOverMap(screen)
+	}
 }
 
 func (v *Viewer) layerCursorMode(screen *ebiten.Image, f *windowPass) {
@@ -3794,20 +3833,16 @@ func (v *Viewer) layerPackBar(screen *ebiten.Image, f *windowPass) {
 }
 
 func (v *Viewer) layerCommandPanel(screen *ebiten.Image, f *windowPass) {
-	// THE COMMAND PANEL LAST OF THE FOUR, because it is the one that must never
-	// be covered: every other box down here can be switched off from it, and a
-	// switch under something else is a switch the player cannot reach. Nothing
-	// currently overlaps it — hudStackTops reserves its own step — so the
-	// order costs nothing today and is what keeps the guarantee true if a later
-	// box lands on the same pixels.
+	// The command panel, second of the column's children (MENU-237). Nothing
+	// overlaps it: hudStackTops reserves its own step.
 	if pic, at, ok := v.commandPanelPresent(); ok {
 		v.drawHUDLayer(screen, hudLayer{&v.commandPanelImg, nil, "controlPanel"}, pic, at)
 	}
 }
 
 func (v *Viewer) layerGold(screen *ebiten.Image, f *windowPass) {
-	// THE DROP GOLD EDITOR is a modal over every HUD box and under the message
-	// line. Its text is captured for the overlay like the pack bar's counts.
+	// THE DROP GOLD EDITOR is a root box over every HUD box (MENU-240). Its
+	// text is captured for the overlay like the pack bar's counts.
 	goldCapture := beginTextCapture(v.textSmoothingEnabled)
 	pic, at, ok := v.goldModalPresent()
 	endTextCapture(goldCapture, at)
@@ -3817,11 +3852,8 @@ func (v *Viewer) layerGold(screen *ebiten.Image, f *windowPass) {
 }
 
 func (v *Viewer) layerMessage(screen *ebiten.Image, f *windowPass) {
-	// THE MESSAGE LINE, last of all — over the inventory window too: it takes
-	// no input and gates nothing, so its place in the paint order is a
-	// visibility question alone, never a modality one.
-	//
-	// messagePresent decides everything and this decides nothing: it answers
+	// THE MESSAGE LINE, in the map view's own paint and under each of its
+	// children (MENU-241). messagePresent decides everything and this decides nothing: it answers
 	// false for a viewer with no font and one with no lines, and then no
 	// engine call is made here. The upload happens only for a picture that has
 	// not had one, and reuses the image already there while the box keeps its
@@ -3850,15 +3882,10 @@ func (v *Viewer) layerPopupBackdrop(screen *ebiten.Image, f *windowPass) {
 	v.paintPopupBackdrop(screen)
 }
 
+// layerPointer places the pointer over all of it, the game menu included,
+// through the frame's own placement.
 func (v *Viewer) layerPointer(screen *ebiten.Image, f *windowPass) {
-	// AND THE POINTER OVER ALL OF IT, for a viewer composing its own frame. A
-	// viewer inside an App session leaves this to the App, which composes the
-	// same three pictures after the in-game menu as well (App.Draw,
-	// DeferPointer).
-	if !v.pointerDeferred {
-		v.drawPointer(screen, 1, 0, 0)
-		v.canvasLog.unknown(screen.Bounds())
-	}
+	v.drawPointer(screen, v.place.Scale(), f.ox, f.oy)
 }
 
 // blitPointerLayer places one of the mission pointer's three pictures.
@@ -3871,10 +3898,9 @@ func (v *Viewer) layerPointer(screen *ebiten.Image, f *windowPass) {
 // under the panels and under the pause menu, and no assertion in this package
 // could see either. Production never replaces it.
 //
-// THE DEFAULT DRAWS THROUGH drawFinalFrame: the deferred pointer (App.Draw's
-// map branch) is scaled by the same v.place.Scale() as the mission frame it
-// stands over, so it shares that frame's scaler. The frame's own internal
-// pointer pass (drawFrame, scale 1) takes the single FilterNearest draw.
+// THE DEFAULT DRAWS THROUGH drawFinalFrame: the pointer step is scaled by the
+// same v.place.Scale() as the mission frame it stands over, so it shares that
+// frame's scaler.
 var blitPointerLayer = func(dst, img *ebiten.Image, op *ebiten.DrawImageOptions, layer string) {
 	drawFinalFrame(dst, img, op, &pointerSharpBuf, finalFrameFilter)
 }
@@ -3924,14 +3950,6 @@ func (v *Viewer) drawPointer(dst *ebiten.Image, scale, originX, originY float64)
 		blit(v.dragImg, at, "heldItem")
 	}
 }
-
-// DeferPointer tells this viewer that its caller composes the mission pointer
-// itself, after everything the caller draws over the frame this viewer returns.
-//
-// AN App SETS IT AND NOTHING ELSE DOES (flow.go, beside SetCursorManager). A
-// standalone viewer (cmd/mapview) has nothing composed over it and draws its
-// own.
-func (v *Viewer) DeferPointer(deferred bool) { v.pointerDeferred = deferred }
 
 func spriteGeoM(s staticScreenRect, zoom float64) ebiten.GeoM {
 	var g ebiten.GeoM
@@ -4313,8 +4331,9 @@ func SubCellBounds() image.Rectangle {
 
 // paintPopupBackdrop paints the popup's backdrop and then the notice, at the
 // one place in drawFrame where it stands over every mission layer, the right
-// column, the bottom boxes and the tooltip included. The menu and the deferred
-// pointer are painted after the frame.
+// column, the bottom boxes and the tooltip included: the darkening under the
+// game menu and the event panel (MENU-242). The menu window and the pointer
+// are the placed steps after it.
 func (v *Viewer) paintPopupBackdrop(screen *ebiten.Image) {
 	_, shows, _ := v.DialogueBackdropPlan()
 	if shows > 0 {

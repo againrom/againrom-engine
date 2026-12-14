@@ -377,6 +377,49 @@ func (a *App) menuShadowPlan(at image.Point, scale float64, bounds image.Rectang
 	return planFrameShadows(f.menuWindowFrame(), at, scale, bounds, shadowRemap, a.dialogueBackdrop.shadowTable)
 }
 
+// menuOverMapPlan is the game menu window over the mission: the window
+// position of its frame origin, its scale, its frame shadow and the transform
+// that places its panel.
+type menuOverMapPlan struct {
+	x, y, scale float64
+	shadow      frameShadowPlan
+	transform   menuTransform
+}
+
+// planMenuOverMap plans the game menu window over the mission in a window of
+// bounds, or false when no menu layer stands over the map.
+func (a *App) planMenuOverMap(bounds image.Rectangle) (p menuOverMapPlan, ok bool) {
+	if !a.place.Valid() {
+		return p, false
+	}
+	placement := a.flow.menuPlacement()
+	placement.underlay.drawOver(a.flow, func() { ok = true })
+	if !ok {
+		return p, false
+	}
+	place, menuAt := a.missionMenuPlacement()
+	ox, oy := place.Origin()
+	p.scale, p.transform = place.Scale(), placement.transform
+	p.x, p.y = ox+float64(menuAt.X)*p.scale, oy+float64(menuAt.Y)*p.scale
+	p.shadow = a.menuShadowPlan(image.Pt(int(p.x), int(p.y)), p.scale, bounds)
+	return p, true
+}
+
+// paintGameMenuOverMap runs the plan on the CPU window frame: the frame
+// shadow, then the window's panel placed into the window.
+func (a *App) paintGameMenuOverMap(out *image.RGBA) {
+	p, ok := a.planMenuOverMap(out.Bounds())
+	if !ok {
+		return
+	}
+	panel := p.transform.placedPanel(a)
+	if panel == nil {
+		return
+	}
+	p.shadow.paint(out, nil)
+	draw.Draw(out, out.Bounds(), panel, image.Point{}, draw.Over)
+}
+
 func (a *App) missionMenuRect() image.Rectangle {
 	f := a.flow
 	w := f.shownWindow()

@@ -25,34 +25,60 @@ type missionLayer struct {
 	cpuSkips string
 }
 
-// missionLayers is the mission frame in paint order.
+// missionLayers is the mission frame in paint order, the original's: the map
+// view's frame routine (the map, the message lines, the F12 box, then the map
+// view's children in list order), the right column's children, the boxes
+// pushed over the frame with the darkening under them, the pointer
+// (MENU-237, MENU-238, MENU-239, MENU-242, R2-ENGINE-4175, R2-ENGINE-4176).
 var missionLayers = []missionLayer{
 	{name: "map", editor: true, window: (*Viewer).layerMap, cpu: (*Viewer).cpuMap, cpuSkips: "the Heal/Drain shower and the fog"},
 	{name: "marks", window: (*Viewer).layerMarks, cpu: (*Viewer).cpuMarks, cpuSkips: "the pause wash and the grid"},
 	{name: "path strokes", window: (*Viewer).layerPathStrokes, cpuSkips: "the route strokes"},
 	{name: "numerals", window: (*Viewer).layerNumerals, cpu: (*Viewer).cpuNumerals},
 	{name: "backings", window: (*Viewer).layerBackings, cpu: (*Viewer).cpuBackings},
-	{name: "panel", window: (*Viewer).layerPanel, cpu: (*Viewer).cpuPanel},
-	{name: "spellbook", window: (*Viewer).layerSpellbook, cpu: (*Viewer).cpuSpellbook},
+	// The debug readout shares the message line's corner and stays under it.
 	{name: "readout", window: (*Viewer).layerReadout, cpuSkips: "the debug readout"},
+	// MENU-241, R2-ENGINE-4178: the message lines lie under every map view child.
+	{name: "message", window: (*Viewer).layerMessage, cpu: (*Viewer).cpuMessage},
 	{name: "frame rate", window: (*Viewer).layerFrameRate, cpuSkips: "the frame rate readout"},
-	{name: "minimap", window: (*Viewer).layerMinimap, cpu: (*Viewer).cpuMinimap},
+	// The map view's children: the tip popups, the inventory and spellbook
+	// bands, the chat entry (MENU-239, MENU-240, R2-ENGINE-4177, R2-ENGINE-4179).
+	{name: "quest card", window: (*Viewer).layerQuestCard, cpu: (*Viewer).cpuQuestCard},
 	{name: "mission tip", window: (*Viewer).layerMissionTip, cpuSkips: "the mission tip"},
+	{name: "pack bar", window: (*Viewer).layerPackBar, cpu: (*Viewer).cpuPackBar},
+	{name: "spellbook", window: (*Viewer).layerSpellbook, cpu: (*Viewer).cpuSpellbook},
+	{name: "chat entry", window: (*Viewer).layerChatEntry, cpu: (*Viewer).cpuChatEntry},
 	{name: "cursor mode", window: (*Viewer).layerCursorMode, cpuSkips: "the system cursor mode, not a picture"},
+	// The right column's children: minimap, command panel, character panel
+	// (MENU-237, R2-ENGINE-4175). The filler stands under the character
+	// card, which a short frame lays over it (DIV-6340).
+	{name: "minimap", window: (*Viewer).layerMinimap, cpu: (*Viewer).cpuMinimap},
+	{name: "command panel", window: (*Viewer).layerCommandPanel, cpu: (*Viewer).cpuCommandPanel},
+	{name: "panel", window: (*Viewer).layerPanel, cpu: (*Viewer).cpuPanel},
 	{name: "column filler", window: (*Viewer).layerColumnFiller, cpu: (*Viewer).cpuColumnFiller},
 	{name: "mission card", window: (*Viewer).layerMissionCard, cpuSkips: "the mission card"},
 	{name: "structure readout", window: (*Viewer).layerStructureReadout, cpuSkips: "the structure readout"},
 	{name: "worn", window: (*Viewer).layerWorn, cpuSkips: "the worn items window"},
-	{name: "pack bar", window: (*Viewer).layerPackBar, cpu: (*Viewer).cpuPackBar},
-	{name: "command panel", window: (*Viewer).layerCommandPanel, cpu: (*Viewer).cpuCommandPanel},
+	// Boxes pushed over the frame, each with its darkening under it
+	// (MENU-240, MENU-242, R2-ENGINE-4180).
 	{name: "gold", window: (*Viewer).layerGold, cpuSkips: "the drop gold editor"},
-	{name: "message", window: (*Viewer).layerMessage, cpu: (*Viewer).cpuMessage},
 	{name: "tooltip", window: (*Viewer).layerTooltip, cpuSkips: "the hover tooltip"},
-	{name: "popup backdrop", window: (*Viewer).layerPopupBackdrop, cpuSkips: "the popup dim, the dialogue backdrop and the notice"},
-	{name: "pointer", window: (*Viewer).layerPointer, cpuSkips: "the pointer"},
+	{name: "popup backdrop", window: (*Viewer).layerPopupBackdrop, cpu: (*Viewer).cpuPopupBackdrop, cpuSkips: "the dialogue backdrop and the notice"},
 	{name: "map to window", placed: true, editor: true, window: (*Viewer).layerMapToWindow, cpu: (*Viewer).cpuMapToWindow},
 	{name: "canvas to window", placed: true, editor: true, window: (*Viewer).layerCanvasToWindow, cpu: (*Viewer).cpuCanvasToWindow},
 	{name: "text overlay", placed: true, editor: true, window: (*Viewer).layerTextOverlay, cpuSkips: "the window-resolution text overlay"},
+	{name: "game menu", placed: true, window: (*Viewer).layerGameMenu, cpu: (*Viewer).cpuGameMenu, cpuSkips: "the menu's smoothed glyphs"},
+	// AI-CURSOR-219, R2-ENGINE-4181: the pointer is drawn at every present, over every surface.
+	{name: "pointer", placed: true, window: (*Viewer).layerPointer, cpuSkips: "the pointer"},
+}
+
+// frameHost paints the steps an App session owns inside the mission frame:
+// the chat entry among the map view's children and the game menu window over
+// the frame. A standalone viewer has none and draws neither.
+type frameHost interface {
+	cheatChatPicture() (*image.RGBA, image.Point)
+	drawGameMenuOverMap(screen *ebiten.Image)
+	paintGameMenuOverMap(out *image.RGBA)
 }
 
 // windowPass is what the window executor's steps pass on.

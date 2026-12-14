@@ -15,7 +15,6 @@ func TestAttackCursorAddsNoTargetStrokeToMissionFrame(t *testing.T) {
 			a, v, _ := atOnMap(t)
 			v.cam.Zoom = zoom
 			v.SetTextSmoothing(false)
-			v.DeferPointer(true)
 			for i := range v.entities {
 				v.entities[i].Hostile = v.entities[i].ID == atFoeID
 			}

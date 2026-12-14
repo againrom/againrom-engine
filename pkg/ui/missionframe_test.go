@@ -1,21 +1,34 @@
 package ui
 
 import (
+	"bytes"
+	"fmt"
 	"image"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-// TestMissionLayersNameWhatTheCPUFrameSkips pins the plan: the steps in
-// paint order, and a reason beside every step or part of one the CPU frame
-// leaves out.
+// TestMissionLayersNameWhatTheCPUFrameSkips pins the plan: the steps in the
+// original's paint order, and a reason beside every step or part of one the
+// CPU frame leaves out.
 func TestMissionLayersNameWhatTheCPUFrameSkips(t *testing.T) {
-	want := []string{"map", "marks", "path strokes", "numerals", "backings", "panel", "spellbook",
-		"readout", "frame rate", "minimap", "mission tip", "cursor mode", "column filler", "mission card",
-		"structure readout", "worn", "pack bar", "command panel", "gold", "message", "tooltip",
-		"popup backdrop", "pointer", "map to window", "canvas to window", "text overlay"}
+	want := []string{
+		// MENU-238, R2-ENGINE-4176: the map, the edge fills, the message
+		// lines, the F12 box.
+		"map", "marks", "path strokes", "numerals", "backings", "readout", "message", "frame rate",
+		// MENU-239, MENU-240, MENU-241, R2-ENGINE-4177..4179: the map view's children.
+		"quest card", "mission tip", "pack bar", "spellbook", "chat entry", "cursor mode",
+		// MENU-237, R2-ENGINE-4175: minimap, command panel, character panel;
+		// the filler under the card (DIV-6340).
+		"minimap", "command panel", "panel", "column filler", "mission card", "structure readout", "worn",
+		// MENU-242, R2-ENGINE-4180: boxes over the frame with the darkening under them.
+		"gold", "tooltip", "popup backdrop",
+		"map to window", "canvas to window", "text overlay", "game menu",
+		// AI-CURSOR-219, R2-ENGINE-4181: the pointer at every present.
+		"pointer"}
 	var got, skipped []string
 	placed := false
 	for _, l := range missionLayers {
@@ -33,7 +46,7 @@ func TestMissionLayersNameWhatTheCPUFrameSkips(t *testing.T) {
 			t.Errorf("%s: a canvas step after a placed one", l.name)
 		}
 		placed = placed || l.placed
-		if l.editor != (l.name == "map" || l.placed) {
+		if l.editor != (l.name == "map" || l.placed && l.name != "game menu" && l.name != "pointer") {
 			t.Errorf("%s: editor %v", l.name, l.editor)
 		}
 	}
@@ -41,7 +54,7 @@ func TestMissionLayersNameWhatTheCPUFrameSkips(t *testing.T) {
 		t.Fatalf("missionLayers = %q, want %q", got, want)
 	}
 	wantSkipped := []string{"path strokes", "readout", "frame rate", "mission tip", "cursor mode", "mission card",
-		"structure readout", "worn", "gold", "tooltip", "popup backdrop", "pointer", "text overlay"}
+		"structure readout", "worn", "gold", "tooltip", "text overlay", "pointer"}
 	if !slices.Equal(skipped, wantSkipped) {
 		t.Fatalf("CPU skips %q, want %q", skipped, wantSkipped)
 	}
@@ -84,5 +97,40 @@ func TestBothExecutorsWalkTheMissionLayers(t *testing.T) {
 	}
 	if !slices.Equal(cpu, composed) {
 		t.Errorf("CPU ran %q, want %q", cpu, composed)
+	}
+}
+
+// TestTheFrameUnderAnOpenGameMenuHoldsAcrossTicks: the pointer held at the
+// window's right edge scrolls the map from one tick to the next, and with the
+// game menu open the same ticks leave the drawn frame and the camera unchanged
+// (MENU-242, R2-ENGINE-4180).
+func TestTheFrameUnderAnOpenGameMenuHoldsAcrossTicks(t *testing.T) {
+	a, v, _ := atOnMap(t)
+	edge := atFrame(a.winW-1, a.winH/2)
+	now := atAt
+	screen := ebiten.NewImage(a.winW, a.winH)
+	defer screen.Dispose()
+	frame := func() []byte {
+		t.Helper()
+		now = now.Add(100 * time.Millisecond)
+		a.step(edge, now)
+		a.Draw(screen)
+		vals, known := frameValues(v)
+		return fmt.Appendf(nil, "%v %v %v %v", v.Camera().X, v.Camera().Y, vals, known)
+	}
+	if before := frame(); bytes.Equal(before, frame()) {
+		t.Fatalf("setup: the edge did not move the map (camera %v,%v)", v.Camera().X, v.Camera().Y)
+	}
+	esc := edge
+	esc.Escape = true
+	a.step(esc, now)
+	if a.Screen() != ScreenGameMenu {
+		t.Fatalf("setup: Escape landed on %v, want the game menu", a.Screen())
+	}
+	before := frame()
+	for range 3 {
+		if !bytes.Equal(before, frame()) {
+			t.Fatalf("the frame under the open game menu changed between ticks (camera %v,%v)", v.Camera().X, v.Camera().Y)
+		}
 	}
 }

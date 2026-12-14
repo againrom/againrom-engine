@@ -13,7 +13,6 @@ import (
 func TestCrystalBlackPixelsPreserveTheMissionUnderlay(t *testing.T) {
 	v := newStaticsViewer(t, staticsBundle(), true, true)
 	v.Layout(MissionFrameW, MissionFrameH)
-	v.DeferPointer(true)
 	black := color.RGBA{A: 255}
 	bevel := color.RGBA{G: 180, B: 30, A: 255}
 	nearBlack := color.RGBA{G: 1, A: 255}

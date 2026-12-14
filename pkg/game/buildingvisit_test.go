@@ -526,8 +526,8 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	if title, lines := v.f.live.view.Quests(); title != "QUESTS:" || line == "" || fmt.Sprint(lines) != "["+line+"]" {
 		t.Fatalf("map QUESTS panel %q %q, want the taken card's line %q", title, lines, line)
 	}
-	if pic, _, _, ok := v.f.live.view.MessageLog(); !ok || pic.Bounds().Dx() < 352 {
-		t.Fatal("the map draws no 352-pixel QUESTS panel under the message line")
+	if pic, _, ok := v.f.live.view.QuestCard(); !ok || pic.Bounds().Dx() < 352 {
+		t.Fatal("the map draws no 352-pixel QUESTS card")
 	}
 	hero := sim.EntityID(v.f.live.mission.ids[0])
 	if class, _, _, _ := s.questTarget(w, sim.InnOption{Kind: 5, Subject: 3661}); class >= 0 {

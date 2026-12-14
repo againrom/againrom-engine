@@ -105,7 +105,6 @@ func TestMissionNoticeCaptureDraw(t *testing.T) {
 			t.Run(fmt.Sprintf("%dx%d", size.X, size.Y), func(t *testing.T) {
 				v := noticeViewer(t)
 				v.ShowReadout(false)
-				v.DeferPointer(true)
 				font := noticeCaptureFont()
 				v.SetFont(font)
 				layout := noticeCaptureLayout()
@@ -263,7 +262,6 @@ func TestMissionNoticeCaptureDraw(t *testing.T) {
 func TestMissionNoticeCaptureClipped(t *testing.T) {
 	v := noticeViewer(t)
 	v.ShowReadout(false)
-	v.DeferPointer(true)
 	font := noticeCaptureFont()
 	v.SetFont(font)
 	v.Layout(1024, 768)

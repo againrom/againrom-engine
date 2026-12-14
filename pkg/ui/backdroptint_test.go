@@ -16,7 +16,6 @@ func TestTranslucentDialogueKeepsReachedHUDSmoothing(t *testing.T) {
 	v.Layout(1024, 768)
 	v.ShowReadout(true)
 	v.SetTextSmoothing(true)
-	v.DeferPointer(true)
 	layout := Dialog{Box: image.Rect(-200, -200, 1200, 1000), Fill: color.RGBA{A: 48}, Border: color.RGBA{A: 48}}
 	v.SetNoticeLayouts(layout, layout)
 	v.SetDialogue(Dialogue{})

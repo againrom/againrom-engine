@@ -68,7 +68,8 @@ func fillHeadlessRect(dst *image.RGBA, r screenRect, c color.RGBA) {
 // missionLayers: it runs each step's cpu in list order, the map surface, the
 // overlay rectangles, the numerals, the panel backings and the HUD pictures
 // on the logical canvas, then the canvas placed in the window by the
-// final-frame scaler's reference. A step with no cpu, and what a step's
+// final-frame scaler's reference and the host's game menu over it. A step
+// with no cpu, and what a step's
 // cpuSkips names, is not composed.
 func (v *Viewer) headlessMissionFrame(win image.Point) (*image.RGBA, []string, error) {
 	if v == nil || v.cam == nil || win.X <= 0 || win.Y <= 0 {
@@ -199,6 +200,29 @@ func (v *Viewer) cpuMinimap(f *cpuPass) error      { return f.cpuPicture(v.minim
 func (v *Viewer) cpuPackBar(f *cpuPass) error      { return f.cpuPicture(v.packBarPresent) }
 func (v *Viewer) cpuCommandPanel(f *cpuPass) error { return f.cpuPicture(v.commandPanelPresent) }
 func (v *Viewer) cpuMessage(f *cpuPass) error      { return f.cpuPicture(v.messagePresent) }
+func (v *Viewer) cpuQuestCard(f *cpuPass) error    { return f.cpuPicture(v.questCardPresent) }
+func (v *Viewer) cpuChatEntry(f *cpuPass) error    { return f.cpuPicture(v.chatEntryPresent) }
+
+// cpuPopupBackdrop composes the popup dim; the dialogue backdrop and the
+// notice are not composed (cpuSkips).
+func (v *Viewer) cpuPopupBackdrop(f *cpuPass) error {
+	if _, shows, _ := v.DialogueBackdropPlan(); shows > 0 {
+		return nil
+	}
+	if p, ok := v.popupDimPlanOf(); ok {
+		paintPopupDimRGBA(f.canvas, p)
+	}
+	return nil
+}
+
+// cpuGameMenu composes the host's game menu window and its frame shadow over
+// the window frame.
+func (v *Viewer) cpuGameMenu(f *cpuPass) error {
+	if v.host != nil {
+		v.host.paintGameMenuOverMap(f.out)
+	}
+	return nil
+}
 
 func (v *Viewer) cpuColumnFiller(f *cpuPass) error {
 	if pic, at, ok := v.columnFillerPresent(); ok && pic != nil {
@@ -244,12 +268,13 @@ func (a *App) headlessWindowFrame() (*image.RGBA, string, error) {
 	if win.X <= 0 || win.Y <= 0 {
 		return nil, "", fmt.Errorf("headless frame: the scenario names no window to scale into")
 	}
+	v := a.flow.viewer
 	menu := a.flow.menuPlacement().transform.placedPanel(a)
-	if a.cutscene == nil && a.flow.mapShowing() && menu == nil {
-		v := a.flow.viewer
+	if a.cutscene == nil && a.flow.mapShowing() && (v != nil || menu == nil) {
 		if v == nil {
 			return nil, "", fmt.Errorf("headless frame: no mission viewer")
 		}
+		v.host = a
 		pix, stages, err := v.headlessMissionFrame(win)
 		return pix, "stages: " + strings.Join(stages, "; "), err
 	}

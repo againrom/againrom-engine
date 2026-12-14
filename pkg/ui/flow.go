@@ -1185,10 +1185,6 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 		// does, rather than a second manager nobody set (docs/1030-cursor-
 		// lifecycle B2 "one manager, one current cursor").
 		v.SetCursorManager(f.cursor)
-		// AND THE POINTER IS THIS App's TO COMPOSE from here on: it paints the
-		// in-game menu over the frame this viewer returns, so the viewer must not
-		// put a pointer inside that frame (Viewer.DeferPointer, App.Draw).
-		v.DeferPointer(true)
 		if f.adoptRestoredApplication(v) {
 			// The prepared save owns the loaded cadence; no profile write.
 		} else if f.rung == defaultRung {

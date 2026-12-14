@@ -95,7 +95,6 @@ func runPausedPresentationProbe(dir string) error {
 	v := f.live.view
 	v.SetTextSmoothing(false)
 	v.ShowReadout(false)
-	v.DeferPointer(true)
 	id := f.live.mission.ids[0]
 	e, ok := f.live.world.Entity(id)
 	if !ok || e.HP <= 7 {
@@ -290,7 +289,6 @@ func probeInstalledScenery(f *FrontEnd, dir string, rep *probeReporter) error {
 	}
 	app.Layout(1024, 768)
 	v.SetFlat(true)
-	v.DeferPointer(true)
 	m := mv.Map
 	grid := terrain.Grid{Width: m.Width, Height: m.Height, Tiles: terrain.RenderTileWords(m.Tiles), Altitudes: m.Altitudes, Overlay: m.Overlay, Structures: StructureRecords(m.Objects)}
 	statics, _, animated := terrain.StaticPlacements(grid, f.Statics, nil, 0, terrain.AnimGateAll)

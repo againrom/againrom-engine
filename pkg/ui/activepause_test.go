@@ -94,7 +94,6 @@ func TestActivePauseDimsWorldBeforeReadableHUDAndResumesExactly(t *testing.T) {
 	h.v.SetFrameSmoothing(true)
 	h.v.SetTextSmoothing(false)
 	h.v.ShowReadout(true)
-	h.v.DeferPointer(true)
 	dst := ebiten.NewImage(1024, 768)
 	t.Cleanup(dst.Dispose)
 	wash := color.RGBA{A: 32}

@@ -4061,25 +4061,14 @@ func (a *App) Draw(screen *ebiten.Image) {
 	a.applyPointerMode(true)
 	if a.flow.mapShowing() {
 		if v := a.flow.viewer; v != nil {
-			v.Draw(screen)
-			a.drawCheatChat(screen)
-			a.textLayers = append(a.textLayers[:0], textLayer{v.textCalls, v.canvas.Bounds(), &v.canvasLog})
+			// The viewer's layer list paints the chat entry, the game menu
+			// and the pointer last, through the viewer's placement
+			// (missionLayers, DIV-249, DIV-211).
+			a.textLayers = append(a.textLayers[:0], textLayer{})
 			a.menuCaptured, a.menuKept = 0, 0
-			a.drawGameMenuOverMap(screen)
-			// THE POINTER IS COMPOSED LAST ON THIS BRANCH TOO (owner). It is the
-			// whole reason the viewer defers it: the in-game menu is painted onto the
-			// window above, after the frame the viewer returned, so a pointer drawn
-			// inside that frame is a pointer under the pause menu. This branch's
-			// return used to sit where this call is, which is also why drawCursor at
-			// the foot of Draw — the non-map screens' own pointer, already last in
-			// its branch — never covered the map.
-			//
-			// The mission placement is the VIEWER's and not the App's: the
-			// map uses a mission logical frame while the other screens use
-			// height 480, with independently expanded widths, scales and origins
-			// (DIV-249, DIV-211).
-			ox, oy := v.place.Origin()
-			v.drawPointer(screen, v.place.Scale(), ox, oy)
+			v.host = a
+			v.Draw(screen)
+			a.textLayers[0] = textLayer{v.textCalls, v.canvas.Bounds(), &v.canvasLog}
 			return
 		}
 		a.textLayers, a.menuCaptured, a.menuKept = a.textLayers[:0], 0, 0
@@ -4384,31 +4373,27 @@ func (a *App) drawCursor(screen *ebiten.Image) {
 // drawGameMenuOverMap places the shared menu layer over the mission when the
 // placement's underlay stands one there.
 func (a *App) drawGameMenuOverMap(screen *ebiten.Image) {
-	if a.place.Valid() {
-		a.flow.menuPlacement().underlay.drawOver(a.flow, func() { a.drawMenuLayerOverMap(screen) })
+	if p, ok := a.planMenuOverMap(screen.Bounds()); ok {
+		a.drawMenuLayerOverMap(screen, p)
 	}
 }
 
 // drawMenuLayerOverMap composes the menu layer and blits it over the map.
-func (a *App) drawMenuLayerOverMap(screen *ebiten.Image) {
+func (a *App) drawMenuLayerOverMap(screen *ebiten.Image, p menuOverMapPlan) {
 	captured := a.composeMenuCanvas(menuCompose{capture: true, message: (*App).overlayMenuMessageShown})
 	a.textLayers = append(a.textLayers, textLayer{captured, a.menuCanvas.Bounds(), &a.menuLog})
 	menuCanvas, kept := settleText(a.menuCanvas, &a.menuLog, captured, &a.menuEraser,
 		&a.menuBuf, &a.menuTex, &a.textSettleFallbacks)
 	a.menuCaptured, a.menuKept = len(captured), len(kept)
-	place, menuAt := a.missionMenuPlacement()
-	ox, oy := place.Origin()
-	scale := place.Scale()
 	var op ebiten.DrawImageOptions
-	op.GeoM.Scale(scale, scale)
-	op.GeoM.Translate(ox+float64(menuAt.X)*scale, oy+float64(menuAt.Y)*scale)
+	op.GeoM.Scale(p.scale, p.scale)
+	op.GeoM.Translate(p.x, p.y)
 	op.Filter = ebiten.FilterNearest
 	finalFrameFilter = a.frameFilter()
-	at := image.Pt(int(ox+float64(menuAt.X)*scale), int(oy+float64(menuAt.Y)*scale))
-	a.dialogueBackdrop.drawShadowPlan(screen, nil, a.menuShadowPlan(at, scale, screen.Bounds()), nil)
+	a.dialogueBackdrop.drawShadowPlan(screen, nil, p.shadow, nil)
 	blitMenuOverMap(screen, menuCanvas, &op)
 	if len(kept) > 0 {
-		a.menuOverlay.draw(screen, kept, scale, ox+float64(menuAt.X)*scale, oy+float64(menuAt.Y)*scale)
+		a.menuOverlay.draw(screen, kept, p.scale, p.x, p.y)
 	}
 }
 

@@ -97,7 +97,6 @@ func TestDialoguePartialShadowAfterWashReachesViewerDraw(t *testing.T) {
 			v.Layout(1024, 768)
 			v.ShowReadout(true)
 			v.SetTextSmoothing(true)
-			v.DeferPointer(true)
 			v.Draw(ebiten.NewImage(1024, 768))
 			if v.textSettleFallbacks != 0 {
 				t.Fatal("unexpected fallback", v.textSettleFallbacks)

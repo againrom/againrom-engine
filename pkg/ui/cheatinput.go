@@ -30,8 +30,6 @@ type cheatInputState struct {
 	history []string
 	pos     int
 	draft   string
-	image   *ebiten.Image
-	overlay textOverlay
 }
 
 var altLetterKeys = [...]ebiten.Key{
@@ -205,35 +203,6 @@ func (a *App) cheatChatPicture() (*image.RGBA, image.Point) {
 	v.font.DrawFlat(pic, caption, 4+messageShadow, 4+messageShadow, messageShadowColor)
 	v.font.Draw(pic, caption, 4, 4, messageInkColor(MessageWhite))
 	return pic, image.Pt(messageOriginX, max(messageOriginY, v.cam.ViewH-pic.Bounds().Dy()-messageOriginY))
-}
-
-func (a *App) drawCheatChat(screen *ebiten.Image) {
-	v := a.flow.viewer
-	if v == nil || !v.place.Valid() {
-		return
-	}
-	var at image.Point
-	pic, blit, calls := glyphPicture(true, func() *image.RGBA {
-		pic, point := a.cheatChatPicture()
-		at = point
-		return pic
-	})
-	if pic == nil {
-		return
-	}
-	c := &a.cheatInput
-	if !v.textSmoothingEnabled {
-		blit, calls = pic, nil
-	}
-	ensureLayerImage(&c.image, pic.Bounds().Size()).WritePixels(blit.Pix)
-	ox, oy := v.place.Origin()
-	var op ebiten.DrawImageOptions
-	op.GeoM.Scale(v.place.Scale(), v.place.Scale())
-	op.GeoM.Translate(ox+float64(at.X)*v.place.Scale(), oy+float64(at.Y)*v.place.Scale())
-	screen.DrawImage(c.image, &op)
-	if len(calls) > 0 {
-		c.overlay.draw(screen, calls, v.place.Scale(), ox+float64(at.X)*v.place.Scale(), oy+float64(at.Y)*v.place.Scale())
-	}
 }
 
 func (a *App) HeadlessChatState() (string, bool) {

@@ -430,28 +430,32 @@ func TestQuestPanelUsesTipFrame(t *testing.T) {
 	v.SetCardFont(small)
 	v.SetQuests("A", []string{strings.Repeat("A", 61) + " A"})
 	var pic *image.RGBA
-	calls := recordWidgets(t, func() { pic, _, _, _ = v.MessageLog() })
+	var at image.Point
+	calls := recordWidgets(t, func() { pic, at, _ = v.QuestCard() })
 	if len(calls) != 3 || calls[0].kind != widgetFrame || calls[1].kind != widgetCheck || pic == nil {
 		t.Fatalf("QUESTS drew %d widgets %v, want one frame and one unchecked box", len(calls), calls)
 	}
 	frame := calls[0].state.(frameSpec)
-	want := image.Rect(0, 13, 360, 117)
-	if frame.Kind != frameTip || frame.Art != art.Frame || frame.Rect != want || pic.Bounds() != image.Rect(0, 0, 360, 117) {
-		t.Fatalf("QUESTS frame kind %d at %v, picture %v, want the mission tip frame at %v", frame.Kind, frame.Rect, pic.Bounds(), want)
+	want := image.Rect(0, 0, 360, 104)
+	if frame.Kind != frameTip || frame.Art != art.Frame || frame.Rect != want || pic.Bounds() != want || at != image.Pt(messageOriginX, questPanelTop) {
+		t.Fatalf("QUESTS frame kind %d at %v, picture %v at %v, want the mission tip frame at %v", frame.Kind, frame.Rect, pic.Bounds(), at, want)
 	}
-	if pic.RGBAAt(0, 13) != art.Frame.Pieces[1].RGBAAt(0, 0) {
+	if pic.RGBAAt(0, 0) != art.Frame.Pieces[1].RGBAAt(0, 0) {
 		t.Fatal("QUESTS did not paint the tip corner")
 	}
-	for _, p := range []image.Point{{173, 29}, {questTextX, 46}, {questTextX, 63}} {
+	for _, p := range []image.Point{{173, 16}, {questTextX, 33}, {questTextX, 50}} {
 		if pic.RGBAAt(p.X, p.Y) != messageInkColor(MessageGrey) {
 			t.Errorf("missing title or wrapped quest text at %v", p)
 		}
 	}
+	if _, _, _, ok := v.MessageLog(); ok {
+		t.Fatal("the message picture carries the QUESTS card")
+	}
 	v.PostMessage("Sword", MessageWhite, 3*time.Second)
-	calls = recordWidgets(t, func() { pic, _, _, _ = v.MessageLog() })
+	pic, at, _ = v.QuestCard()
 	_, _, draws, _ := v.MessageLog()
-	if frame := calls[0].state.(frameSpec); frame.Rect != want || len(draws) != 1 || draws[0].Pen.Y != messageOriginY {
-		t.Fatalf("QUESTS frame at %v with a message line at %v, want the frame where it was and the line where it always is", frame.Rect, draws)
+	if pic.Bounds() != want || at != image.Pt(messageOriginX, questPanelTop) || len(draws) != 1 || draws[0].Pen.Y != messageOriginY {
+		t.Fatalf("QUESTS card %v at %v with a message line at %v, want the card where it was and the line where it always is", pic.Bounds(), at, draws)
 	}
 }
 
