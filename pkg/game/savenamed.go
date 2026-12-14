@@ -13,6 +13,7 @@ import (
 	"againrom/pkg/namefold"
 	"againrom/pkg/savename"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 type namedSavePayload struct {
@@ -46,22 +47,22 @@ func namedSaveBase(name string) (validatedSaveName, error) {
 	}
 	if name == "" || name != strings.TrimSpace(name) || strings.HasSuffix(name, ".") || len(name) > 120 ||
 		strings.ContainsAny(name, "<>:\"/\\|?*") || name == "." || name == ".." {
-		return "", fmt.Errorf("enter a save name without path separators or a trailing space/dot")
+		return "", words.Refuse("save.refused.bad_name")
 	}
 	for _, r := range name {
 		if r < 32 {
-			return "", fmt.Errorf("save name contains a control character")
+			return "", words.Refuse("save.refused.control_char")
 		}
 	}
 	if namefold.WindowsReserved(name) {
-		return "", fmt.Errorf("save name is reserved by the operating system")
+		return "", words.Refuse("save.refused.reserved_name")
 	}
 	return validatedSaveName(name), nil
 }
 
 func namedSaveDirectory(path string, fences []string, profiles ...*runtimeProfileAccess) (string, error) {
 	if strings.TrimSpace(path) == "" {
-		return "", fmt.Errorf("choose a save directory")
+		return "", words.Refuse("save.refused.choose_dir")
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {

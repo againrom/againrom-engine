@@ -48,7 +48,14 @@ var laterIDs = map[string]bool{"keys.action.bind-item": true, "keys.action.bind-
 	"picker.title": true, "picker.help": true, "picker.none": true, "picker.extent": true, "picker.refuse.loader": true,
 	"chargen.refuse.hero": true, "chargen.refuse.spread": true, "chargen.refuse.begin": true, "chargen.refuse.name": true,
 	"chargen.refuse.reserved": true, "chargen.refuse.row": true, "load.failure.flight": true,
-	"town.book.page": true}
+	"town.book.page":        true,
+	"autosave.timed_failed": true, "autosave.mission_start_failed": true, "autosave.stopped": true,
+	"autosave.timed_sequence_exhausted": true, "autosave.timed_slots_protected": true,
+	"quick.save_no_dir": true, "quick.save_sequence_exhausted": true, "quick.save_slots_protected": true, "quick.load_none": true,
+	"save.refused.no_game": true, "save.refused.completed": true, "save.refused.world_map_return": true,
+	"save.refused.list_map": true, "save.refused.passage": true,
+	"save.refused.label_rune": true, "save.refused.bad_name": true, "save.refused.control_char": true,
+	"save.refused.reserved_name": true, "save.refused.choose_dir": true}
 
 func TestTablesEqualTheReplacedWords(t *testing.T) {
 	f, err := os.Open(filepath.Join("testdata", "replaced.tsv"))

@@ -1,10 +1,10 @@
 package game
 
 import (
-	"fmt"
 	"sync"
 
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // autosaveQueue runs automatic saves off the frame thread, one at a time and in
@@ -20,6 +20,7 @@ type autosaveQueue struct {
 	idle    sync.Cond
 	pending []func()
 	running bool
+	words   words.Book
 	// results are finished jobs' outcomes, collected by the frame thread.
 	results []autosaveResult
 }
@@ -48,10 +49,10 @@ func (q *autosaveQueue) submit(inline, timed bool, failure string, job func() au
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
-					err := fmt.Errorf("autosave stopped: %v", r)
+					err := words.Refuse("autosave.stopped", r)
 					result = autosaveResult{timed: timed, err: err}
 					if !timed {
-						result.message = failure + err.Error()
+						result.message = failure + words.Said(q.words, err)
 					}
 				}
 			}()

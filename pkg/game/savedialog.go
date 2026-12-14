@@ -11,6 +11,7 @@ import (
 	"againrom/pkg/savename"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // ConfigureSaveSeams installs the player dialog and keeps LOAD in the directory
@@ -35,6 +36,7 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 	// Every later save, load, delete and exit waits for the queue first, so no
 	// automatic save finishes after a save the player made later.
 	queue := newAutosaveQueue()
+	queue.words = f.Words.Engine
 	app.SetBackgroundFlush(queue.wait)
 	app.SetMapEntryObserver(func(viewer *ui.Viewer) {
 		f.autosaveMissionStart(viewer, current, original, queue, observers...)
@@ -127,10 +129,10 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 			}
 			name, err := namedSaveBase(request.Name)
 			if err != nil {
-				return ui.PreparedSave{}, err
+				return ui.PreparedSave{}, f.playerSaveError(err)
 			}
 			if _, err := namedSaveDirectory(request.Directory, fences, store.profile); err != nil {
-				return ui.PreparedSave{}, err
+				return ui.PreparedSave{}, f.playerSaveError(err)
 			}
 			label := request.Label
 			if label == "" {
@@ -292,7 +294,7 @@ func encodeSaveLabel(label string, selector int) (string, error) {
 		// %U, not %q: the rune this reports is by definition one the
 		// alphabet the message itself is drawn in cannot show, so a
 		// player-legible message needs its ASCII code point instead.
-		return "", fmt.Errorf("SAV label cannot represent %U; choose a different name", refused.Rune)
+		return "", words.Refuse("save.refused.label_rune", refused.Rune)
 	}
 	return encoded, err
 }

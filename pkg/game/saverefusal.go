@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // refusalCondition is a closed save point: the key of a refusal table row
@@ -33,10 +34,26 @@ func (c refusalCondition) Error() string { return "save refusal " + strconv.Itoa
 type saveRefusal struct {
 	condition  refusalCondition
 	reasonWord string
+	word       string
 	text       string
 }
 
-func (r saveRefusal) Error() string { return r.text }
+func (r saveRefusal) Error() string {
+	if r.text != "" {
+		return r.text
+	}
+	if r.word != "" {
+		return (words.Book{}).Text(r.word)
+	}
+	return ""
+}
+
+func (r saveRefusal) playerWord() string {
+	if r.reasonWord != "" {
+		return r.reasonWord
+	}
+	return r.word
+}
 
 func (r saveRefusal) Is(target error) bool {
 	return target == r.condition || r.reasonWord != "" && target == errSavingUnavailable
@@ -57,11 +74,11 @@ func (t *refusalTable) refuse(c refusalCondition) error { return t[c] }
 
 var (
 	firstRefusals = refusals(
-		saveRefusal{condition: refusedNoGame, text: "there is no game to save yet"},
-		saveRefusal{condition: refusedCompleted, text: "the campaign is complete; there is no save point after its ending"},
-		saveRefusal{condition: refusedWorldMapReturn, text: "return to the city before saving"},
-		saveRefusal{condition: refusedListMap, text: "a map opened from the list is not a game and cannot be saved"},
-		saveRefusal{condition: refusedPassage, text: "the party is on its way to a mission; save inside it"},
+		saveRefusal{condition: refusedNoGame, word: "save.refused.no_game"},
+		saveRefusal{condition: refusedCompleted, word: "save.refused.completed"},
+		saveRefusal{condition: refusedWorldMapReturn, word: "save.refused.world_map_return"},
+		saveRefusal{condition: refusedListMap, word: "save.refused.list_map"},
+		saveRefusal{condition: refusedPassage, word: "save.refused.passage"},
 	)
 	secondRefusals = refusals(
 		firstRefusals[refusedCompleted],
@@ -84,8 +101,16 @@ func refusalReason(err error) (saveRefusal, bool) {
 // playerSaveError is err as the save dialog shows it: a refusal's reason in
 // the install's language, in UTF-8; any other error is itself.
 func (f *FrontEnd) playerSaveError(err error) error {
-	if r, ok := refusalReason(err); ok {
-		return errors.New(f.Words.Engine.Text(r.reasonWord))
+	if err == nil {
+		return nil
+	}
+	var r saveRefusal
+	if errors.As(err, &r) && r.playerWord() != "" {
+		return errors.New(f.Words.Engine.Text(r.playerWord()))
+	}
+	var wr *words.Refusal
+	if errors.As(err, &wr) {
+		return errors.New(words.Said(f.Words.Engine, wr))
 	}
 	return err
 }

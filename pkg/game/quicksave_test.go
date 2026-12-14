@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 func quickFixtureRaw(t *testing.T) []byte {
@@ -344,5 +345,47 @@ func TestQuickSaveAppFailureRecoveryAndManualDestination(t *testing.T) {
 	}
 	if got, err := os.ReadFile(filepath.Join(store.Dir, "rom1-quick-save-2.sav")); err != nil || !bytes.Equal(got, prior) {
 		t.Fatal("destination change touched prior slot", err)
+	}
+}
+
+func TestQuickSaveRefusalOnRussianProfilePostsRussianText(t *testing.T) {
+	f := currentPoolFixtureFront(t, 91, 92)
+	ru := words.For("russian")
+	font := missionFont()
+	font.Selector = 1
+	f.Font = resolved(font, nil)
+	f.Words.Engine = ru
+	store := SaveStore{Dir: t.TempDir()}
+	for slot := range 3 {
+		if err := os.WriteFile(filepath.Join(store.Dir, string(quickSaveBase(slot)))+".sav", []byte("foreign"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := f.App("russian quick refusal")
+	f.ConfigureSaveSeams(app, store, OriginalStore{}, nil)
+	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.HeadlessKey("0"); err != nil {
+		t.Fatal(err)
+	}
+	hash := f.live.world.Hash()
+	if err := app.HeadlessKey("f2"); err != nil {
+		t.Fatal(err)
+	}
+	var parts []string
+	for _, line := range f.live.view.MessageLines() {
+		parts = append(parts, line.Text)
+	}
+	got := strings.Join(parts, " ")
+	want := EncodeInstallText(ru.Text("quick.save_failed")+": "+ru.Text("quick.save_slots_protected"), 1)
+	if !strings.Contains(got, want) {
+		t.Fatalf("message %q does not contain Russian refusal %q", got, want)
+	}
+	if strings.Contains(got, "?") || strings.Contains(got, "Quicksave failed") || strings.Contains(got, "all three") {
+		t.Fatalf("message %q holds replacement glyph or English text", got)
+	}
+	if f.live.world.Hash() != hash {
+		t.Fatal("refused quick save changed hashed state")
 	}
 }

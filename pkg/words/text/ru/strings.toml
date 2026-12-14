@@ -114,6 +114,11 @@
 # Timed autosave rows; %d is the minute count.
 "autosave.toggle" = "Автосохранение"
 "autosave.interval" = "< Минут: %d >"
+"autosave.timed_failed" = "Автосохранение не удалось"
+"autosave.mission_start_failed" = "не удалось автосохранить начало миссии"
+"autosave.stopped" = "автосохранение остановлено: %v"
+"autosave.timed_sequence_exhausted" = "исчерпана нумерация автосохранений"
+"autosave.timed_slots_protected" = "все три слота автосохранения защищены"
 
 # Cutscene library and credits messages.
 "media.empty" = "Просмотренных роликов пока нет."
@@ -146,12 +151,22 @@
 "save.key_hint" = "Tab: выбор   Enter: действие   Esc: отмена"
 "save.latin_name_hint" = "Используйте символы игрового шрифта."
 
-# Why a SAVE is refused at this point of the second game.
+# Why a SAVE is refused.
+"save.refused.no_game" = "пока нет игры для сохранения"
+"save.refused.completed" = "кампания завершена; после финала сохраняться нельзя"
+"save.refused.world_map_return" = "вернитесь в город перед сохранением"
+"save.refused.list_map" = "карта, открытая из списка, не является игрой и не сохраняется"
+"save.refused.passage" = "отряд в пути на миссию; сохранитесь уже в ней"
 "save.refused.talk" = "Сначала закончите разговор."
 "save.refused.notice" = "Сначала закройте сообщение."
 "save.refused.world_map" = "Сохраняться можно в городе или на миссии, не на карте мира."
 "save.refused.lost" = "Миссия проиграна, ее нельзя сохранить."
 "save.refused.here" = "Здесь пока нельзя сохраниться."
+"save.refused.label_rune" = "метка SAV не может содержать %U; выберите другое имя"
+"save.refused.bad_name" = "введите имя сохранения без разделителей пути и пробела или точки в конце"
+"save.refused.control_char" = "имя сохранения содержит управляющий символ"
+"save.refused.reserved_name" = "имя сохранения зарезервировано операционной системой"
+"save.refused.choose_dir" = "выберите папку для сохранения"
 
 # Save and load pages: the answers of the second game's delete question.
 "load.delete.yes" = "Да"
@@ -203,8 +218,12 @@
 "load.mods.changed_title" = "Сохранение загружено с изменившимися модами"
 "load.mods.changed_hint" = "Этого в модах больше нет, поэтому игра это убрала."
 "quick.save_failed" = "Быстрое сохранение не удалось"
+"quick.save_no_dir" = "папка быстрого сохранения не задана"
+"quick.save_sequence_exhausted" = "исчерпана нумерация быстрых сохранений"
+"quick.save_slots_protected" = "все три слота быстрого сохранения защищены"
 "quick.load_done" = "Быстрая загрузка выполнена"
 "quick.load_failed" = "Быстрая загрузка не удалась"
+"quick.load_none" = "нет полного проверенного быстрого сохранения"
 "load.mods.quick_done" = "Быстрая загрузка выполнена с изменившимися модами"
 "load.mods.item_pack" = "{who}: {what} из мода {mod} [больше не определен и убран из рюкзака]"
 "load.mods.item_worn" = "{who}: {what} из мода {mod} [больше не определен, снят и убран]"

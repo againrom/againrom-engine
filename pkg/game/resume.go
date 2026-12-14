@@ -435,7 +435,7 @@ func (f *FrontEnd) SaveSeams(store SaveStore, orig OriginalStore, now func() tim
 			path, err = store.WriteOriginal(orig.Dir, b)
 			return err
 		})
-		return path, err
+		return path, f.playerSaveError(err)
 	}
 	// OURS FIRST, THE ORIGINAL GAME'S AFTER, and the two are NOT interleaved by
 	// time. A player who has just saved wants his own file at the top, and the

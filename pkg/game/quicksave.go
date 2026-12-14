@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 func quickSavePosition(slots [3]ownedSlot) (int, uint64, error) {
@@ -19,10 +20,10 @@ func quickSavePosition(slots [3]ownedSlot) (int, uint64, error) {
 		}
 	}
 	if newest == math.MaxUint64 {
-		return 0, 0, fmt.Errorf("quicksave sequence exhausted")
+		return 0, 0, words.Refuse("quick.save_sequence_exhausted")
 	}
 	if chosen < 0 {
-		return 0, 0, fmt.Errorf("all three quicksave slots are protected")
+		return 0, 0, words.Refuse("quick.save_slots_protected")
 	}
 	return chosen, newest + 1, nil
 }
@@ -35,7 +36,7 @@ func newestQuickSave(slots [3]ownedSlot) ([]byte, error) {
 		}
 	}
 	if chosen < 0 {
-		return nil, fmt.Errorf("no complete verified quicksave")
+		return nil, words.Refuse("quick.load_none")
 	}
 	return slots[chosen].raw, nil
 }
@@ -45,7 +46,7 @@ func (f *FrontEnd) configureQuickSave(app *ui.App, current *SaveStore, fences []
 		Save: func(onMap bool) error {
 			queue.wait()
 			if current.Dir == "" {
-				return fmt.Errorf("no quicksave directory")
+				return f.playerSaveError(words.Refuse("quick.save_no_dir"))
 			}
 			var snapshot Snapshot
 			err := f.captureSave(captureCommitted, onMap, func(s Snapshot, _ string) error {
@@ -53,25 +54,25 @@ func (f *FrontEnd) configureQuickSave(app *ui.App, current *SaveStore, fences []
 				return nil
 			})
 			if err != nil {
-				return err
+				return f.playerSaveError(err)
 			}
 			notifySaveCapture(observers, "f4", snapshot)
 			kind := quickSlots.forGame(f.savedGame())
 			slot, sequence, err := quickSavePosition(kind.scan(current.Dir))
 			if err != nil {
-				return err
+				return f.playerSaveError(err)
 			}
 			raw, _, err := f.playerMissionSave(snapshot, fmt.Sprintf("quicksave %d", slot+1))
 			if err != nil {
-				return err
+				return f.playerSaveError(err)
 			}
-			return kind.write(*current, fences, slot, sequence, raw, nil)
+			return f.playerSaveError(kind.write(*current, fences, slot, sequence, raw, nil))
 		},
 		Load: func() (ui.MapOpener, bool, error) {
 			queue.wait()
 			raw, err := newestQuickSave(quickSlots.forGame(f.savedGame()).scan(current.Dir))
 			if err != nil {
-				return nil, false, err
+				return nil, false, f.playerSaveError(err)
 			}
 			return f.RestoreOriginal(raw)
 		},

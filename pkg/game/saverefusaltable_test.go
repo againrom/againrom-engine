@@ -11,12 +11,12 @@ import (
 // A first-game row is today's text and no reason; a second-game row is
 // today's word and text.
 func TestSaveRefusalTablesGiveTodaysAnswers(t *testing.T) {
-	untyped := map[refusalCondition]string{
-		refusedNoGame:         "there is no game to save yet",
-		refusedCompleted:      "the campaign is complete; there is no save point after its ending",
-		refusedWorldMapReturn: "return to the city before saving",
-		refusedListMap:        "a map opened from the list is not a game and cannot be saved",
-		refusedPassage:        "the party is on its way to a mission; save inside it",
+	untyped := map[refusalCondition]struct{ word, text string }{
+		refusedNoGame:         {"save.refused.no_game", "there is no game to save yet"},
+		refusedCompleted:      {"save.refused.completed", "the campaign is complete; there is no save point after its ending"},
+		refusedWorldMapReturn: {"save.refused.world_map_return", "return to the city before saving"},
+		refusedListMap:        {"save.refused.list_map", "a map opened from the list is not a game and cannot be saved"},
+		refusedPassage:        {"save.refused.passage", "the party is on its way to a mission; save inside it"},
 	}
 	typed := map[refusalCondition]string{
 		refusedTalk:     "save.refused.talk",
@@ -44,13 +44,13 @@ func TestSaveRefusalTablesGiveTodaysAnswers(t *testing.T) {
 			if !errors.Is(err, c) {
 				t.Errorf("%s %d: errors.Is does not match its condition", tc.name, c)
 			}
-			if text, ok := untyped[c]; ok {
+			if want, ok := untyped[c]; ok {
 				_, reason := refusalReason(err)
-				if err.Error() != text || reason || errors.Is(err, errSavingUnavailable) {
-					t.Errorf("%s %d: %q reason %v unavailable %v, want %q and no reason", tc.name, c, err, reason, errors.Is(err, errSavingUnavailable), text)
+				if err.Error() != want.text || reason || errors.Is(err, errSavingUnavailable) {
+					t.Errorf("%s %d: %q reason %v unavailable %v, want %q and no reason", tc.name, c, err, reason, errors.Is(err, errSavingUnavailable), want.text)
 				}
-				if got := f.playerSaveError(err); got != err {
-					t.Errorf("%s %d: dialog shows %v, want the error itself", tc.name, c, got)
+				if got, wantRu := f.playerSaveError(err).Error(), ru.Text(want.word); got != wantRu {
+					t.Errorf("%s %d: dialog shows %q, want %q", tc.name, c, got, wantRu)
 				}
 				continue
 			}

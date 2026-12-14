@@ -116,6 +116,11 @@
 # Timed autosave rows; %d is the minute count.
 "autosave.toggle" = "Timed autosave"
 "autosave.interval" = "< Minutes: %d >"
+"autosave.timed_failed" = "Timed autosave failed"
+"autosave.mission_start_failed" = "cannot autosave mission start"
+"autosave.stopped" = "autosave stopped: %v"
+"autosave.timed_sequence_exhausted" = "timed autosave sequence exhausted"
+"autosave.timed_slots_protected" = "all three timed autosave slots are protected"
 
 # Cutscene library and credits messages.
 "media.empty" = "No cutscenes encountered yet."
@@ -148,12 +153,22 @@
 "save.key_hint" = "Tab: focus   Enter: choose   Esc: cancel"
 "save.latin_name_hint" = "Use characters supported by the game font."
 
-# Why a SAVE is refused at this point of the second game.
+# Why a SAVE is refused.
+"save.refused.no_game" = "there is no game to save yet"
+"save.refused.completed" = "the campaign is complete; there is no save point after its ending"
+"save.refused.world_map_return" = "return to the city before saving"
+"save.refused.list_map" = "a map opened from the list is not a game and cannot be saved"
+"save.refused.passage" = "the party is on its way to a mission; save inside it"
 "save.refused.talk" = "Finish the conversation before saving."
 "save.refused.notice" = "Close the message before saving."
 "save.refused.world_map" = "Save in a town or on a mission, not on the world map."
 "save.refused.lost" = "The mission is lost and cannot be saved."
 "save.refused.here" = "This place cannot be saved yet."
+"save.refused.label_rune" = "SAV label cannot represent %U; choose a different name"
+"save.refused.bad_name" = "enter a save name without path separators or a trailing space/dot"
+"save.refused.control_char" = "save name contains a control character"
+"save.refused.reserved_name" = "save name is reserved by the operating system"
+"save.refused.choose_dir" = "choose a save directory"
 
 # Save and load pages: the answers of the second game's delete question.
 "load.delete.yes" = "Yes"
@@ -205,8 +220,12 @@
 "load.mods.changed_title" = "The save was loaded under changed mods"
 "load.mods.changed_hint" = "The mods no longer hold these, so the game took them away."
 "quick.save_failed" = "Quicksave failed"
+"quick.save_no_dir" = "no quicksave directory"
+"quick.save_sequence_exhausted" = "quicksave sequence exhausted"
+"quick.save_slots_protected" = "all three quicksave slots are protected"
 "quick.load_done" = "Quickload complete"
 "quick.load_failed" = "Quickload failed"
+"quick.load_none" = "no complete verified quicksave"
 "load.mods.quick_done" = "Quickload complete under changed mods"
 "load.mods.item_pack" = "{who}: {what} of mod {mod} [is no longer defined and was removed from the pack]"
 "load.mods.item_worn" = "{who}: {what} of mod {mod} [is no longer defined and was taken off and removed]"

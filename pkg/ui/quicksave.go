@@ -3,6 +3,8 @@ package ui
 import (
 	"errors"
 	"time"
+
+	"againrom/pkg/words"
 )
 
 type QuickSaveControls struct {
@@ -68,7 +70,7 @@ func (a *App) stepQuickSave(save bool) {
 		}
 	}
 	if err != nil {
-		message = failed + ": " + f.menuText(err.Error())
+		message = failed + ": " + f.menuText(words.Said(f.words.Engine, err))
 	}
 	if f.screen == ScreenMap && f.viewer != nil {
 		f.viewer.PostMessage(message, MessageWhite, 15*time.Second)

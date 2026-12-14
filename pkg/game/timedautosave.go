@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 func (s OptionsStore) timedAutosave() (ui.TimedAutosaveSettings, error) {
@@ -51,7 +52,7 @@ func timedSavePosition(kind ownedSlotKind, dir string) (int, uint64, error) {
 		}
 	}
 	if newest == math.MaxUint64 {
-		return 0, 0, fmt.Errorf("timed autosave sequence exhausted")
+		return 0, 0, words.Refuse("autosave.timed_sequence_exhausted")
 	}
 	for offset := range 3 {
 		slot := (next + offset) % 3
@@ -59,7 +60,7 @@ func timedSavePosition(kind ownedSlotKind, dir string) (int, uint64, error) {
 			return slot, newest + 1, nil
 		}
 	}
-	return 0, 0, fmt.Errorf("all three timed autosave slots are protected")
+	return 0, 0, words.Refuse("autosave.timed_slots_protected")
 }
 
 func (f *FrontEnd) configureTimedAutosave(app *ui.App, current *SaveStore, fences []string, clock func() time.Time, q *autosaveQueue, observers ...func(string, Snapshot)) {
@@ -81,7 +82,7 @@ func (f *FrontEnd) configureTimedAutosave(app *ui.App, current *SaveStore, fence
 				reset()
 			}
 		}
-		return failure
+		return f.playerSaveError(failure)
 	}
 	app.SetTimedAutosaveControls(ui.TimedAutosaveControls{
 		Read: func() ui.TimedAutosaveSettings { return settings },
@@ -124,7 +125,7 @@ func (f *FrontEnd) configureTimedAutosave(app *ui.App, current *SaveStore, fence
 				return nil
 			})
 			if err != nil {
-				return err
+				return f.playerSaveError(err)
 			}
 			notifySaveCapture(observers, "timed", snapshot)
 			store := *current
