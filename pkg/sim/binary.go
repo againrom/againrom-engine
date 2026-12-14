@@ -1927,7 +1927,9 @@ func (w *World) encodePlayInto(b []byte) []byte {
 		// immediately above: an id naming no row this world's table loaded is a
 		// runtime answer (autoCast, spell.go) and not a decode-time fault.
 		binary.LittleEndian.PutUint16(b[o+217:o+219], e.AutoSpell)
-		b[o+219] = e.CastWait
+		// A wait of wrappedRecovery writes its low byte 0 here; the second-game
+		// section names it (rom2SaveFlagWait).
+		b[o+219] = byte(e.CastWait)
 		// THE MARK'S REMAINING TICKS ARE A WORD SINCE VERSION 50. It renders the
 		// attached effect's own duration field, which is a word in the thing being
 		// reconstructed and which instant 30 writes `(u16)p1` into; the campaign
@@ -2825,7 +2827,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 			// THE AUTOCAST PAIR AND THE SPELL EFFECT MARK (version 45), read back
 			// whole with no value refused on WeaponSpell's own ground above.
 			AutoSpell: binary.LittleEndian.Uint16(data[o+217 : o+219]),
-			CastWait:  data[o+219],
+			CastWait:  uint16(data[o+219]),
 			// THE MARK'S REMAINING TICKS ARE A WORD SINCE VERSION 50, which moved the
 			// two bytes after it up one.
 			SpellFX:      binary.LittleEndian.Uint16(data[o+220 : o+222]),

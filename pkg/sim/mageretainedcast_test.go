@@ -39,7 +39,7 @@ func TestAComputerMageDrawReplacesItsRetainedCastOrder(t *testing.T) {
 		k, ok := w.bookCastIndex(1)
 		switch {
 		case !ok:
-			if got := w.entities[0].CastWait; got != remaining {
+			if got := w.entities[0].CastWait; got != uint16(remaining) {
 				t.Fatalf("seed %d: the hand-back left a cast wait of %d, want %d", seed, got, remaining)
 			}
 			ended++

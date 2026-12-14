@@ -573,7 +573,7 @@ func TestRawRetreatProgressResumesWithOrWithoutItsCarrier(t *testing.T) {
 				e.HasAttackTarget, e.AttackTarget, e.AttackTargetKind = true, 2, AttackTargetUnit
 				e.AttackPhase, e.AttackCountdown = tc.phase, 3
 			}
-			e.CastWait = tc.castWait
+			e.CastWait = uint16(tc.castWait)
 			w.tick = 16 + scriptPassPhase - tc.lead
 			if issues := w.SavedGroupIssues(); len(issues) != 0 {
 				t.Fatalf("issues %v", issues)

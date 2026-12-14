@@ -180,3 +180,9 @@ func (s orderState) castBusy() bool {
 func (s orderState) ownsBody() bool {
 	return s.charging() || s.book == castRecovering || s.wait || s.scrollBegun()
 }
+
+// waitByte is the byte a recovery wait is written as, and whether the wait
+// is wrappedRecovery, which that byte holds as 0.
+func waitByte(e Entity) (b uint8, wrapped bool) {
+	return uint8(e.CastWait), e.CastWait == wrappedRecovery
+}

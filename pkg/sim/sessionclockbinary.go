@@ -9,10 +9,9 @@ import (
 // its relation. No entity, source binding or variable-section offset changes.
 const sessionClockLen = 5
 
+// A World without the session pair still carries the native whole-tick
+// counter (R2-ENGINE-3645), so the suffix writes the counter in both cases.
 func (w *World) sessionClockFault() error {
-	if !w.hasSessionClock && w.fullTick != 0 {
-		return fmt.Errorf("sim: absent session clock carries a full counter")
-	}
 	if w.hasSessionClock && w.tick > 0xffffffff {
 		return fmt.Errorf("sim: source session subtick exceeds uint32")
 	}

@@ -119,7 +119,7 @@ func TestAHitDuringAOneShotRecoveryIsCastAfterTheRecovery(t *testing.T) {
 		t.Fatal("the hit during the one-shot recovery was dropped")
 	}
 	c := w.bookCasts[k]
-	if c.Phase != bookRelaxing || c.Remaining != wait-1 || !c.Retained || !c.Complete || c.Spell != 1 || c.Target != 2 {
+	if c.Phase != bookRelaxing || c.Remaining != uint8(wait-1) || !c.Retained || !c.Complete || c.Spell != 1 || c.Target != 2 {
 		t.Fatalf("the drawn order is %+v, want a retained Arrow at unit 2 waiting %d recovery ticks", c, wait-1)
 	}
 	if got := creatureEntity(w).CastWait; got != 0 {

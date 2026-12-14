@@ -231,7 +231,11 @@ func TestAnOrderAfterAGoneTarget(t *testing.T) {
 		}
 		foe := gmUnit(9, 25, 25)
 		foe.Owner, foe.HP, foe.MaxHP = 9, 60, 60
-		w := gmWorld(t, second, swarmFighter(1, SelfSlot, 20, 20), foe)
+		// Installed rows hold a relax of 1 or more (R2-ENGINE-3110); a relax of
+		// 0 with a draw of 0 is a recovery byte 0, 256 steps (R2-ENGINE-3040).
+		fighter := swarmFighter(1, SelfSlot, 20, 20)
+		fighter.AttackRelax = 1
+		w := gmWorld(t, second, fighter, foe)
 		Step(w, []Command{GroupSwarmTo(1, CellPoint{X: 40, Y: 40}, 1)})
 		for range 200 {
 			if entityAt(t, w, 1).HasAttackTarget {

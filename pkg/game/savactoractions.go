@@ -198,9 +198,9 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 		// The wire timer is a byte. A wider native retained interval is
 		// explicitly carried by Actions; never modulo-truncate its next tick.
 		if !keepLoadedOrder {
-			countdown := worldOrderCountdown(e)
+			countdown := worldOrderCountdown(world, e)
 			if recovery {
-				countdown = uint32(e.CastWait)
+				countdown = uint32(uint8(e.CastWait))
 			}
 			if residue := e.HeldOrder; residue.Kind == sim.HeldOrderResidue {
 				if complete == 0 {
@@ -417,7 +417,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		// A book cast in recovery keeps its countdown; the caster starts no
 		// cast before it ends (MAGIC-CADENCE-126, DIV-3357).
 		if (action == 0xd || action == 0xe) && phase == 7 && value("U6C") <= 255 {
-			a.CastWait = uint8(value("U6C"))
+			a.CastWait = ms.World.RecoverySteps(uint8(value("U6C")))
 		}
 		// State 14 in sub-phase 5 is a point cast counting down to its
 		// application (MAGIC-TELEPORT-370, SAV-1254).
@@ -475,7 +475,11 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 				}
 			}
 			if a.HasTarget {
-				a.Phase, a.Countdown, a.HasTarget = originalAttackCycle(phase, value("U136"), action, order[9], value("U6C"))
+				countdown := value("U6C")
+				if phase == 7 && countdown <= 255 {
+					countdown = uint32(ms.World.RecoverySteps(uint8(countdown)))
+				}
+				a.Phase, a.Countdown, a.HasTarget = originalAttackCycle(phase, value("U136"), action, order[9], countdown)
 				if a.Phase == sim.AttackCharging && savedWeaponCastBorrow(state.Document, r) {
 					a.Phase = sim.AttackCasting
 				}
@@ -590,7 +594,7 @@ func holdOrderResidues(state *SnapshotSAVDocument, w *sim.World, held map[sim.En
 		if worldOrderComplete(e) == 0 {
 			residue.Complete = complete
 		}
-		if worldOrderCountdown(e) == 0 {
+		if e.AttackCountdown <= 0 {
 			residue.Countdown = countdown
 		}
 		if residue.Complete != 0 || residue.Countdown != 0 {
@@ -609,7 +613,11 @@ func worldOrderComplete(e sim.Entity) uint32 {
 	return 0
 }
 
-func worldOrderCountdown(e sim.Entity) uint32 {
+// A count of RecoverySteps(0) writes the byte 0 it lasts as (R2-ENGINE-3040).
+func worldOrderCountdown(w *sim.World, e sim.Entity) uint32 {
+	if e.AttackCountdown > 0 && e.AttackCountdown == int32(w.RecoverySteps(0)) {
+		return 0
+	}
 	return uint32(min(max(e.AttackCountdown, 0), 255))
 }
 

@@ -90,7 +90,6 @@ func TestSessionClockNativeMalformedAndLateRefusalsAreAtomic(t *testing.T) {
 	}
 	for _, edit := range []func([]byte) []byte{
 		func(b []byte) []byte { b[len(b)-entityIDFloorLen-spellDeliverySpanLen-65] = 2; return b },
-		func(b []byte) []byte { b[len(b)-entityIDFloorLen-spellDeliverySpanLen-65] = 0; return b },
 		func(b []byte) []byte { binary.LittleEndian.PutUint64(b[1:9], 0x100000000); return b },
 		func(b []byte) []byte { return b[:len(b)-1] },
 		func(b []byte) []byte {

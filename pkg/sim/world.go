@@ -648,7 +648,7 @@ type Entity struct {
 	// target stepped one cell out of range from going quiet for a whole period
 	// after it stepped back in.
 	AutoSpell uint16
-	CastWait  uint8
+	CastWait  uint16
 
 	// SpellFX and SpellFXSpell are the SPELL EFFECT MARK this entity is
 	// carrying: how many ticks of it are left, and which spell set it. Both

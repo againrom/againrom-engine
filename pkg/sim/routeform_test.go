@@ -977,7 +977,7 @@ func rtfBuild(version byte, tick uint64, seed uint64, b Bounds, mode Mode, grid 
 		// before 45 ever had.
 		if version >= 45 {
 			out = append(out, byte(e.AutoSpell), byte(e.AutoSpell>>8))
-			out = append(out, e.CastWait)
+			out = append(out, byte(e.CastWait))
 			// THE MARK'S REMAINING TICKS WIDENED TO A WORD AT VERSION 50: one byte
 			// before it, two from it on. No fixture this builder is ever given
 			// carries a mark, so both arms write the same zeros; the arms are written

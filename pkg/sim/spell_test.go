@@ -67,7 +67,7 @@ func spRunCast(w *World, cmd Command) []CastEvent {
 		if len(events) != 0 || w.bookCasts[i].Complete {
 			if w.bookCasts[i].Phase == bookRelaxing {
 				ci := indexOfEntity(w.entities, cmd.Entity)
-				w.entities[ci].CastWait = w.bookCasts[i].Remaining
+				w.entities[ci].CastWait = uint16(w.bookCasts[i].Remaining)
 			}
 			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 		}

@@ -19,8 +19,9 @@ type OriginalActorAction struct {
 	CreditSpell            int8
 	ActorState             uint8
 	PostX, PostY           int32
-	// CastWait is a book cast's remaining recovery (MAGIC-CADENCE-126).
-	CastWait uint8
+	// CastWait is a book cast's remaining recovery (MAGIC-CADENCE-126), in
+	// steps (RecoverySteps).
+	CastWait uint16
 }
 
 func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error {

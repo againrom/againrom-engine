@@ -96,7 +96,7 @@ func TestAWithdrawalEndsTheRetainedCastOrder(t *testing.T) {
 	if _, ok := w.bookCastIndex(1); ok {
 		t.Fatalf("the retained order outlived the withdrawal: %+v", w.bookCasts)
 	}
-	if got := w.entities[0].CastWait; got != remaining {
+	if got := w.entities[0].CastWait; got != uint16(remaining) {
 		t.Fatalf("the withdrawal left a cast wait of %d, want the recovery's %d", got, remaining)
 	}
 }

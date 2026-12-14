@@ -53,7 +53,7 @@ func finishCellCast(w *World) {
 		}
 		if w.bookCasts[0].Complete {
 			if w.bookCasts[0].Phase == bookRelaxing {
-				w.entities[0].CastWait = w.bookCasts[0].Remaining
+				w.entities[0].CastWait = uint16(w.bookCasts[0].Remaining)
 			}
 			w.bookCasts = nil
 			return

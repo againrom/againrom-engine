@@ -57,6 +57,8 @@ func init() {
 	// Native LOAD restores a first-game World's objective states.
 	worldMethods = append(worldMethods, "ObjectiveState", "Objectives", "RestoreObjectives")
 	worldWriters = append(worldWriters, "RestoreObjectives")
+	// The SAV head's clock pair and the recovery a saved byte lasts.
+	worldMethods = append(worldMethods, "SavedClock", "RecoverySteps")
 	// A mission's entry seats its mod's global variables.
 	worldMethods = append(worldMethods, "ScriptGlobals", "SeatScriptGlobals")
 	worldWriters = append(worldWriters, "SeatScriptGlobals")
@@ -181,6 +183,7 @@ func init() {
 // sample has no rated mover; steprate_test.go covers its rated composition.
 var worldArgReaders = map[string][]reflect.Value{
 	"ROM2ScenarioValue":    {reflect.ValueOf(int32(753))},
+	"RecoverySteps":        {reflect.ValueOf(uint8(0))},
 	"CellFootprints":       {reflect.ValueOf(map[EntityID]uint32{})},
 	"CellPlanes":           {reflect.ValueOf(CellPlaneStart{Base: &SavedCellPlanes{}, Overlay: []byte{1}})},
 	"BuildingCellPlanes":   {reflect.ValueOf(uint16(0)), reflect.ValueOf(byte(0x21)), reflect.ValueOf(byte(0x21))},

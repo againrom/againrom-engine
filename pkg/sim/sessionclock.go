@@ -89,8 +89,16 @@ func (w *World) initSessionClock() {
 	w.hasSessionClock, w.fullTick = true, DerivedFullTick(uint32(w.tick))
 }
 
+// clearSessionClock keeps the whole-tick counter: a new World holds 0
+// (R2-ENGINE-3645) and a decoded one the counter its form carried. A form
+// written before the counter carries 0 at any tick; it takes the count derived
+// from its tick, the value that engine wrote into the SAV head. A counter of 0
+// is the derived one below tick 15, so the rule changes no newer form.
 func (w *World) clearSessionClock() {
-	w.hasSessionClock, w.fullTick = false, 0
+	w.hasSessionClock = false
+	if w.fullTick == 0 {
+		w.fullTick = DerivedFullTick(uint32(w.tick))
+	}
 }
 
 func (w *World) nativeBeginTick(*ScriptTrace, *castObs, *withdrawalObs) {}
@@ -98,7 +106,9 @@ func (w *World) sessionMidTick(*ScriptTrace, *castObs, *withdrawalObs)  {}
 func (w *World) restoreSessionClock(uint32, bool)                       { w.initSessionClock() }
 
 // Report a pending loss on entry 14 (R2-ENGINE-3832, R2-ENGINE-624).
-// Without a loss, keep the native victory notice on entry 15.
+// Without a loss, keep the native victory notice on entry 15. The whole-tick
+// counter, Session +0, takes 1 after the tick becomes 15 mod 16
+// (R2-ENGINE-778); it starts at 0 with the tick (R2-ENGINE-3645).
 func (w *World) advanceNativeTick(tr *ScriptTrace) {
 	w.tick++
 	switch phase := w.tick % scriptCycle; phase {
@@ -111,13 +121,29 @@ func (w *World) advanceNativeTick(tr *ScriptTrace) {
 			w.scriptReport(tr)
 		}
 	}
+	if w.tick%scriptCycle == scriptReportPhase {
+		w.fullTick++
+	}
 }
 
+// restoreNativeClock keeps the whole-tick counter the SAV head gave the World
+// (R2-ENGINE-3645); an engine SAV written before the counter held the count
+// derived from its tick there.
 func (w *World) restoreNativeClock(high uint32, known bool) {
 	w.tick, w.hasSessionClock = uint64(high)<<32|uint64(uint32(w.tick)), known
-	if !known {
-		w.fullTick = 0
+}
+
+// SavedClock is the pair the SAV head writes: the session pair, else the
+// native tick's low word and the whole-tick counter (R2-SESSION-284).
+func (w *World) SavedClock() SessionClock {
+	if c, ok := w.SessionClock(); ok {
+		return c
 	}
+	full := w.fullTick
+	if w.game.tickClock == sessionTickClock {
+		full = DerivedFullTick(uint32(w.tick))
+	}
+	return SessionClock{SubTick: uint32(w.tick), FullTick: full}
 }
 
 func (w *World) sessionScriptPassJustRan() bool {

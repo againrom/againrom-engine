@@ -385,7 +385,7 @@ func (w *World) replaceRetainedCast(r castRequest) {
 		case bookCharging:
 			c.Retained = false
 		case bookRelaxing:
-			w.entities[i].CastWait = c.Remaining
+			w.entities[i].CastWait = c.relaxSteps()
 			w.bookCasts = append(w.bookCasts[:k], w.bookCasts[k+1:]...)
 		default:
 			w.bookCasts = append(w.bookCasts[:k], w.bookCasts[k+1:]...)
@@ -432,7 +432,7 @@ func (w *World) orderAfterRecovery(r castRequest) {
 		return
 	}
 	c := bookCast{Caster: e.ID, Target: target, Spell: uint16(r.spell), X: x, Y: y, AtCell: atCell,
-		Retained: true, Complete: true, Phase: bookRelaxing, Remaining: e.CastWait - 1}
+		Retained: true, Complete: true, Phase: bookRelaxing, Remaining: uint8(e.CastWait - 1)}
 	if c.Remaining == 0 {
 		c.Phase = bookBoundaryOne
 	}

@@ -105,7 +105,7 @@ func TestTheAutomaticCastIsThePlayersCastAtTheSameMoment(t *testing.T) {
 	at := func(w *World, events []CastEvent) frame {
 		e := w.entities[0]
 		return frame{casts: append([]bookCast(nil), w.bookCasts...), x: e.X, y: e.Y, facing: e.Facing,
-			mana: e.Mana, enemyHP: w.entities[1].HP, castWait: e.CastWait, released: len(events) != 0, turning: e.Turning()}
+			mana: e.Mana, enemyHP: w.entities[1].HP, castWait: uint8(e.CastWait), released: len(events) != 0, turning: e.Turning()}
 	}
 	cmds := []Command{Cast(osMage, osEnemy, 1)}
 	recovered := false

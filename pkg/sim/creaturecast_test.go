@@ -227,7 +227,7 @@ func TestAMissWhilePendingEndsTheRetainedOrderAndKeepsTheRecovery(t *testing.T) 
 	if _, ok := w.bookCastIndex(1); ok {
 		t.Error("a miss left the retained cast order armed")
 	}
-	if got := creatureEntity(w).CastWait; got != remaining {
+	if got := creatureEntity(w).CastWait; got != uint16(remaining) {
 		t.Errorf("the recovery left %d ticks, want %d", got, remaining)
 	}
 }

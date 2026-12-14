@@ -43,7 +43,7 @@ func (w *World) initializeActionClocks() {
 			if c.Phase == bookCharging {
 				n = max(n, int64(e.TurnRemaining)+int64(c.Remaining)+w.castRecoveryTicks(i, originEstimate, SpellRule{}))
 			} else if c.Phase == bookRelaxing {
-				n = max(n, int64(c.Remaining))
+				n = max(n, int64(c.relaxSteps()))
 			}
 		}
 		if k, ok := w.scrollIndex(e.ID); ok && w.scrollCasts[k].Started {

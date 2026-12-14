@@ -29,9 +29,10 @@ const (
 )
 
 // groupClock is server word +0, which counts group ticks, and fineClock the
-// server dword +4 (R2-SESSION-343). The word is the count of group passes,
-// tick / scriptCycle; the dword is the World tick (DIV-4503).
-func (w *World) groupClock() uint16 { return uint16(w.tick / scriptCycle) }
+// server dword +4 (R2-SESSION-343). The word is the low word of the
+// whole-tick counter (R2-ENGINE-1940, R2-ENGINE-778); the dword is the World
+// tick (DIV-4503).
+func (w *World) groupClock() uint16 { return uint16(w.fullTick) }
 func (w *World) fineClock() uint32  { return uint32(w.tick) }
 
 // recordBlow writes the blow's record on victim ti's command o: the striker

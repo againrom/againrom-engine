@@ -16,7 +16,22 @@ const (
 	rom2SaveFlagCommand byte = 1 << 3
 	rom2SaveFlagPlayers byte = 1 << 4
 	rom2SaveFlagItems   byte = 1 << 5
+	// rom2SaveFlagWait lists the entities whose CastWait is wrappedRecovery,
+	// which the entity record's wait byte holds as 0.
+	rom2SaveFlagWait byte = 1 << 6
 )
+
+// wrappedWaits is the ascending entity indices whose CastWait is
+// wrappedRecovery.
+func (w *World) wrappedWaits() []uint32 {
+	var out []uint32
+	for i, e := range w.entities {
+		if _, wrapped := waitByte(e); wrapped {
+			out = append(out, uint32(i))
+		}
+	}
+	return out
+}
 
 const (
 	rom2CellMaskBuilding  byte = 1 << 0
@@ -54,6 +69,10 @@ func (w *World) appendROM2MissionSave(b []byte) []byte {
 	items := w.loadedItemRows()
 	if len(items) > 0 {
 		flags |= rom2SaveFlagItems
+	}
+	waits := w.wrappedWaits()
+	if len(waits) > 0 {
+		flags |= rom2SaveFlagWait
 	}
 	if flags == 0 {
 		return b
@@ -112,7 +131,42 @@ func (w *World) appendROM2MissionSave(b []byte) []byte {
 	if flags&rom2SaveFlagItems != 0 {
 		b = appendLoadedItemRows(b, items)
 	}
+	if flags&rom2SaveFlagWait != 0 {
+		b = binary.LittleEndian.AppendUint32(b, uint32(len(waits)))
+		for _, i := range waits {
+			b = binary.LittleEndian.AppendUint32(b, i)
+		}
+	}
 	return endWrapper(b, ws, rom2MissionSaveFormVersion)
+}
+
+// readWrappedWaits gives each listed living entity, whose wait byte is 0,
+// the wait wrappedRecovery; the list is nonempty and ascending.
+func readWrappedWaits(entities []Entity, s []byte, at int) ([]Entity, int, bool) {
+	if at+4 > len(s) {
+		return nil, 0, false
+	}
+	n := uint64(binary.LittleEndian.Uint32(s[at:]))
+	at += 4
+	if n == 0 || n > uint64(len(entities)) || uint64(len(s)-at) < 4*n {
+		return nil, 0, false
+	}
+	out := slices.Clone(entities)
+	prior := int64(-1)
+	for range n {
+		i := int64(binary.LittleEndian.Uint32(s[at:]))
+		at += 4
+		if i <= prior || i >= int64(len(out)) || !out[i].Alive() {
+			return nil, 0, false
+		}
+		// The base form wrote the low byte, so a listed wait reads 0 there.
+		if b, _ := waitByte(out[i]); b != 0 {
+			return nil, 0, false
+		}
+		prior = i
+		out[i].CastWait = wrappedRecovery
+	}
+	return out, at, true
 }
 
 func appendSavedCellActorSlot(b []byte, slot SavedCellActorSlot) []byte {
@@ -153,7 +207,7 @@ func (w *World) unmarshalROM2MissionSave(data []byte, proof formProof) error {
 		return fail()
 	}
 	flags := s[0]
-	if flags == 0 || flags&^(rom2SaveFlagSession|rom2SaveFlagCells|rom2SaveFlagChain|rom2SaveFlagCommand|rom2SaveFlagPlayers|rom2SaveFlagItems) != 0 {
+	if flags == 0 || flags&^(rom2SaveFlagSession|rom2SaveFlagCells|rom2SaveFlagChain|rom2SaveFlagCommand|rom2SaveFlagPlayers|rom2SaveFlagItems|rom2SaveFlagWait) != 0 {
 		return fail()
 	}
 	next := *w
@@ -284,6 +338,12 @@ func (w *World) unmarshalROM2MissionSave(data []byte, proof formProof) error {
 			return fail()
 		}
 		at = len(s) - len(rest)
+	}
+	if flags&rom2SaveFlagWait != 0 {
+		ok := false
+		if next.entities, at, ok = readWrappedWaits(next.entities, s, at); !ok {
+			return fail()
+		}
 	}
 	if at != len(s) || !next.marshalsTo(data, proof) {
 		return fail()

@@ -162,7 +162,6 @@ func TestCadenceForm62RefusesEveryMalformedLifecycleClass(t *testing.T) {
 		{"incomplete pending carries progress", bookCast{Caster: 1, Target: 2, Spell: 1, Phase: bookPending, Progress: 1, Retained: true}},
 		{"incomplete pending is not retained", bookCast{Caster: 1, Target: 2, Spell: 1, Phase: bookPending}},
 		{"completed pending is not retained", bookCast{Caster: 1, Target: 2, Spell: 1, Phase: bookPending, Complete: true}},
-		{"relaxing has no countdown", bookCast{Caster: 1, Target: 2, Spell: 1, Phase: bookRelaxing, Complete: true, Retained: true}},
 		{"relaxing is incomplete", bookCast{Caster: 1, Target: 2, Spell: 1, Phase: bookRelaxing, Remaining: 1, Retained: true}},
 		{"relaxing is not retained", bookCast{Caster: 1, Target: 2, Spell: 1, Phase: bookRelaxing, Remaining: 1, Complete: true}},
 		{"relaxing carries progress", bookCast{Caster: 1, Target: 2, Spell: 1, Phase: bookRelaxing, Remaining: 1, Progress: 1, Complete: true, Retained: true}},
@@ -197,7 +196,7 @@ func TestCadenceForm62RefusesEveryMalformedLifecycleClass(t *testing.T) {
 func TestCadenceForm62NormalizesAndRefusesDeadCastRecoveryResidue(t *testing.T) {
 	build := func(wait uint8) *World {
 		dead := spEnt(1, 2, 2)
-		dead.HP, dead.CastWait = -1, wait
+		dead.HP, dead.CastWait = -1, uint16(wait)
 		return spWorld(t, 1045, nil, dead)
 	}
 	clean, residue := build(0), build(9)

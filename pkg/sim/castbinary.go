@@ -307,8 +307,9 @@ func bookCastFault(c bookCast) string {
 			return "charging phase carries completion residue"
 		}
 	case bookRelaxing:
-		if c.Remaining == 0 || !c.Complete || !c.Retained || c.Progress != 0 {
-			return "relaxing phase has inconsistent countdown, completion or retention"
+		// A relaxing byte of 0 owes wrappedRecovery steps (relaxSteps).
+		if !c.Complete || !c.Retained || c.Progress != 0 {
+			return "relaxing phase has inconsistent completion or retention"
 		}
 	case bookBoundaryOne, bookBoundaryTwo:
 		if c.Remaining != 0 || !c.Complete || !c.Retained || c.Progress != 0 {

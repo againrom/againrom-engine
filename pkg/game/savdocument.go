@@ -192,8 +192,7 @@ func validateSavedDocumentWorld(state *SnapshotSAVDocument, world *sim.World) er
 	if err := validateCurrentPlayerRoots(state, world); err != nil {
 		return err
 	}
-	clock, present := world.SessionClock()
-	if present && (clock.SubTick != state.Document.Head.CounterA || clock.FullTick != state.Document.Head.CounterB) || !present && uint32(world.Tick()) != state.Document.Head.CounterA {
+	if clock := world.SavedClock(); clock.SubTick != state.Document.Head.CounterA || clock.FullTick != state.Document.Head.CounterB {
 		return fmt.Errorf("saved SAV document clock differs from its native world")
 	}
 	entities := make(map[sim.EntityID]sim.Entity)
@@ -292,11 +291,7 @@ func snapshotSavedDocument(ms *Mission, fresh ...bool) (*SnapshotSAVDocument, er
 	if err != nil || state == nil || state.Document == nil {
 		return state, err
 	}
-	clock, present := ms.World.SessionClock()
-	if !present {
-		clock.SubTick = uint32(ms.World.Tick())
-		clock.FullTick = sim.DerivedFullTick(clock.SubTick)
-	}
+	clock := ms.World.SavedClock()
 	state.Document.Head.CounterA, state.Document.Head.CounterB = clock.SubTick, clock.FullTick
 	state.Document.World.Session.Raw08 = savedSessionHead(ms.World.RawSessionHead(), state.Document.World.Session.Raw08)
 	state.Document.World.Session.RawA828 = ms.World.RawSessionMid()

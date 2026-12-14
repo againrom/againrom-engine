@@ -290,7 +290,10 @@ func attackFault(e Entity) error {
 		int64(e.AttackCountdown) > chargeCeiling(e)+maxRangedExtra(e.AttackPhase):
 		return fmt.Errorf("%d tick(s) owed on a charge of %d plus its ranged bound, which no tick can leave",
 			e.AttackCountdown, chargeCeiling(e))
-	case e.AttackPhase == AttackRelaxing && int64(e.AttackCountdown) > relaxTicks(e)+relaxJitter+12:
+	// A recovery byte of 0 owes wrappedRecovery and counts down from it
+	// (R2-ENGINE-3040).
+	case e.AttackPhase == AttackRelaxing && int64(e.AttackCountdown) > relaxTicks(e)+relaxJitter+12 &&
+		e.AttackCountdown > wrappedRecovery:
 		return fmt.Errorf("%d tick(s) owed on a relax of %d, whose longest is %d",
 			e.AttackCountdown, relaxTicks(e), relaxTicks(e)+relaxJitter+12)
 	case (e.AttackPhase == AttackBoundaryOne || e.AttackPhase == AttackBoundaryTwo) && e.AttackCountdown != 0:

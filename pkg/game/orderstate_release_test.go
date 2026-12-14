@@ -26,7 +26,7 @@ func orderTrace(t *testing.T, f *FrontEnd, mage, foe sim.EntityID, ticks int) []
 		e := releaseEntity(t, f.live, mage)
 		_, book := runningBook(f, mage)
 		out = append(out, orderTick{X: e.X, Y: e.Y, Transit: int32(e.Transit), Moving: e.HasTarget && !e.HasAttackTarget,
-			CastWait: e.CastWait, Mana: e.Mana, TargetHP: releaseEntity(t, f.live, foe).HP, Book: book})
+			CastWait: uint8(e.CastWait), Mana: e.Mana, TargetHP: releaseEntity(t, f.live, foe).HP, Book: book})
 	}
 	return out
 }

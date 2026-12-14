@@ -68,7 +68,7 @@ type ActorContinuation struct {
 	Walk                                                        *WalkRefresh     `json:",omitempty"`
 	AttackPhase                                                 AttackPhase
 	AttackCountdown                                             int32
-	CastWait                                                    uint8
+	CastWait                                                    uint16
 	AutoSpell                                                   uint16
 	ActionClock                                                 ActionClock
 	FlightRun                                                   *FlightRun `json:",omitempty"`

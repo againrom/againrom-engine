@@ -31,11 +31,12 @@ const (
 //
 // Mana moves on every pass. Health moves on the pass whose count mod 4
 // equals the actor's runtime id mod 4 (R2-ENGINE-1205), so the actors of one
-// map heal on four staggered passes. The pass count is the sub-tick over
-// sixteen; the original counts passes in a counter of its own.
+// map heal on four staggered passes. The pass count is the whole-tick
+// counter, Session +0, as a signed remainder (R2-ENGINE-1205, R2-ENGINE-778).
 func (w *World) regenPass() {
 	const phases = healthRegenCycle / manaRegenCycle
-	if w.game.regenBodyLoss && w.tick%healthRegenCycle == regenPhase {
+	pass := int64(int32(w.fullTick)) % phases
+	if w.game.regenBodyLoss && w.tick%manaRegenCycle == regenPhase && pass == 0 {
 		w.regenBodyLoss()
 	}
 	if w.smoothRegen {
@@ -49,9 +50,8 @@ func (w *World) regenPass() {
 	if w.tick%manaRegenCycle != regenPhase {
 		return
 	}
-	pass := w.tick / manaRegenCycle
 	w.regenerateEach(regenPart{}, func(e *Entity) (regenPart, bool) {
-		return regenPart{}, pass%phases == uint64(e.SourceBinding.RuntimeID)%phases
+		return regenPart{}, pass == int64(e.SourceBinding.RuntimeID%phases)
 	})
 }
 

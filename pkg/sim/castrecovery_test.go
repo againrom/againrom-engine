@@ -32,6 +32,9 @@ func TestCastRecoveryCountPerGameAndSource(t *testing.T) {
 		{"first game scroll over a byte", castRecoveryClamped, 252, originScroll, false, true},
 		{"second game book over a byte", castRecoveryLowByte, 250, originBook, false, false},
 		{"second game staff over a byte", castRecoveryLowByte, 254, originStaff, false, false},
+		// A relax of -1 asks for the relax that brings the low byte to 0.
+		{"second game book whose low byte is 0", castRecoveryLowByte, -1, originBook, false, false},
+		{"second game staff whose low byte is 0", castRecoveryLowByte, -1, originStaff, false, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -44,9 +47,16 @@ func TestCastRecoveryCountPerGameAndSource(t *testing.T) {
 			if tc.src == originBook {
 				comp = complication
 			}
+			if tc.relax < 0 {
+				draw, _ := castRecoveryWant(w, 0, 2, comp)
+				tc.relax = int32(256 - draw - 2 - comp)
+				w.entities[0].AttackRelax = tc.relax
+			}
 			_, sum := castRecoveryWant(w, int64(tc.relax), 2, comp)
 			want := sum
 			switch {
+			case tc.rule == castRecoveryLowByte && sum&0xff == 0:
+				want = 256
 			case tc.rule == castRecoveryLowByte:
 				want = sum & 0xff
 			case (tc.src == originBook || tc.src == originScroll) && sum > 255:

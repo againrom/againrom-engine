@@ -207,7 +207,6 @@ func TestWorldMarshalBinaryIntoValidationLeavesBufferUntouched(t *testing.T) {
 		want   string
 	}{
 		{"identity-floor", func(w *World) { w.entityIDFloor = entityIDLimit + 1 }, "sim: entity identity floor exceeds namespace"},
-		{"session-clock", func(w *World) { w.hasSessionClock = false }, "sim: absent session clock carries a full counter"},
 		{"action-clock", func(w *World) { w.entities[0].ActionClock = ActionClock{End: 1} }, "sim: absent action clock carries a deadline"},
 		{"actor-load", func(w *World) { w.entities[0].ActorLoad.OwnWeight = 1 }, "sim: absent actor load has residue"},
 		{"stride", func(w *World) { w.entities[0].Stride.Rate = 1 }, "sim: entity 1: absent native stride carries state"},
@@ -395,7 +394,7 @@ func legacyBinaryBufferEncoding(w *World) []byte {
 		binary.LittleEndian.PutUint16(b[o+211:o+213], e.WeaponSpell)
 		binary.LittleEndian.PutUint32(b[o+213:o+217], uint32(e.WeaponSpellLevel))
 		binary.LittleEndian.PutUint16(b[o+217:o+219], e.AutoSpell)
-		b[o+219] = e.CastWait
+		b[o+219] = byte(e.CastWait)
 		binary.LittleEndian.PutUint16(b[o+220:o+222], e.SpellFX)
 		b[o+222] = e.SpellFXSpell
 		if e.OffMap {
