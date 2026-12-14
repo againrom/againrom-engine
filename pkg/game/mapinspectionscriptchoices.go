@@ -188,7 +188,8 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 // no preset, has no label, or still holds the name the editor writes into a
 // new node.
 func presetVariableLabel(n alm.ScriptNode) string {
-	if n.Opcode != 0x10002 || n.Label == mapload.ScriptOperationName(true, n.Opcode) {
+	if n.Opcode != 0x10002 || n.Label == mapload.ScriptOperationName(true, n.Opcode) ||
+		n.Label == mapload.ScriptOperationNameIn(scriptprofile.OpsSecond, true, n.Opcode) {
 		return ""
 	}
 	return n.Label

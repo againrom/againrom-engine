@@ -23,7 +23,7 @@ const secondNodeTextsAt = 0x9c
 func secondTextedNodes(t *testing.T) (b []byte, check, action int) {
 	t.Helper()
 	b = bytes.Clone(secondNewNodes(t).model.Bytes())
-	check, action = bytes.Index(b, []byte("Compiler parameter")), bytes.Index(b, []byte("Send event"))
+	check, action = bytes.Index(b, []byte("Number")), bytes.Index(b, []byte("Show event text"))
 	if check < 0 || action < 0 {
 		t.Fatal("the new nodes are not in the map")
 	}

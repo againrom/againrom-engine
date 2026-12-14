@@ -71,11 +71,11 @@ func TestSecondMapNewTriggerAndNodesWriteTheFieldsTheClaimsState(t *testing.T) {
 	if len(sc.Triggers) != 1 || sc.Triggers[0].Name != "Trigger" || sc.Triggers[0].Once != 1 {
 		t.Fatalf("the new trigger reads %+v", sc.Triggers)
 	}
-	if len(sc.Actions) != 1 || sc.Actions[0].Label != "Send event" || sc.Actions[0].Opcode != 2 || sc.Actions[0].ID != 1 ||
+	if len(sc.Actions) != 1 || sc.Actions[0].Label != "Show event text" || sc.Actions[0].Opcode != 2 || sc.Actions[0].ID != 1 ||
 		sc.Actions[0].Type[0] != 1 || sc.Actions[0].Value[0] != 1 {
 		t.Fatalf("the new action reads %+v", sc.Actions)
 	}
-	if len(sc.Conditions) != 1 || sc.Conditions[0].Label != "Compiler parameter" || sc.Conditions[0].Opcode != 0x10002 || sc.Conditions[0].ID != 1 {
+	if len(sc.Conditions) != 1 || sc.Conditions[0].Label != "Number" || sc.Conditions[0].Opcode != 0x10002 || sc.Conditions[0].ID != 1 {
 		t.Fatalf("the new check reads %+v", sc.Conditions)
 	}
 	secondNewNodeZeroes(t, m, mapedit.KindAction, 0)

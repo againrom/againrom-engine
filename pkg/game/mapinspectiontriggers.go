@@ -22,8 +22,10 @@ func conditionIDs(t alm.ScriptTrigger) []uint32 {
 	return out
 }
 
-func inspectionOperation(kind ui.RecordKind, opcode uint32) string {
-	return mapload.ScriptOperationName(kind == ui.KindCondition, opcode)
+// operationNameIn is the name of an operation in the vocabulary of ops, by
+// that vocabulary's naming rule.
+func operationNameIn(ops scriptprofile.Ops, condition bool, opcode uint32) string {
+	return operationNameBodies[scriptprofile.VocabularyOf(ops).Naming](ops, condition, opcode)
 }
 
 type inspectionScript struct {
@@ -205,8 +207,7 @@ func scriptCatalog(limits scriptprofile.Profile) ui.InspectionScriptCatalog {
 // operation is the node's operation in the map's game: its name where a
 // claim reads it, else the raw id where the second game's is not decoded.
 func (s *inspectionScript) operation(kind ui.RecordKind, opcode uint32) string {
-	condition := kind == ui.KindCondition
-	return operationNameBodies[scriptprofile.VocabularyOf(s.profile.Ops).Naming](s.profile.Ops, condition, opcode)
+	return operationNameIn(s.profile.Ops, kind == ui.KindCondition, opcode)
 }
 
 // operationNameBodies is the body of each naming rule, by its value.

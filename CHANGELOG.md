@@ -46,6 +46,7 @@ modder or developer can notice gets no entry.
 ### For map makers and modders
 
 - [ROM2] the Units palette now draws pictures for creatures, the Mod window offers missions, texts, pages, handouts, import and diff on second-game maps and with no map open, and the Groups window lists the map's groups.
+- [ROM2] The trigger window of second-game maps now shows plain names for checks, actions and group commands (for example Unit inside box, Set campaign variable, Patrol), names the variable, event and countdown slots, and the goal list and new area checks use the same names; operations without a known meaning keep a neutral name such as Order 12.
 
 ## 0.171.0
 

@@ -168,12 +168,12 @@ func (s *mapInspectionEdits) Goals() []ui.InspectionGoal {
 	var out []ui.InspectionGoal
 	heroes := s.inspector.heroLabels(s.row().heroRoles, "party role %d", "party role %d: %s", func(s string) string { return s })
 	for _, g := range goalRows(s.model, sc) {
-		out = append(out, goalListing(m, sc, heroes, g))
+		out = append(out, goalListing(m, sc, s.model.Profile().Ops, heroes, g))
 	}
 	return out
 }
 
-func goalListing(m *alm.Map, sc alm.Script, heroes ui.HeroLabels, g goalRow) ui.InspectionGoal {
+func goalListing(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, heroes ui.HeroLabels, g goalRow) ui.InspectionGoal {
 	pick := ui.KindUnit
 	if g.param == scriptStructParam {
 		pick = ui.KindStructure
@@ -200,7 +200,7 @@ func goalListing(m *alm.Map, sc alm.Script, heroes ui.HeroLabels, g goalRow) ui.
 	}
 	return ui.InspectionGoal{Arm: g.arm, Pick: pick, Kind: ui.KindCondition, Index: g.node, Cell: cell, HasCell: has,
 		OpenKind: openKind, OpenIndex: openIndex,
-		Text: fmt.Sprintf("%s: %s, %s", who, strings.ToLower(inspectionOperation(ui.KindCondition, n.Opcode)), target)}
+		Text: fmt.Sprintf("%s: %s, %s", who, strings.ToLower(operationNameIn(ops, true, n.Opcode)), target)}
 }
 
 func (s *mapInspectionEdits) DropGoals() []ui.InspectionGoal {

@@ -88,7 +88,7 @@ func addBoxArea(m *mapedit.Editor, box image.Rectangle, trigger int) error {
 	if id > limits.MaxID || !found && id+1 > limits.MaxID {
 		return wordErr("editor.err.nodeid", limits.MaxID)
 	}
-	rec, err := mapedit.NewScriptNode(mapload.ScriptOperationName(true, 2), 2, id,
+	rec, err := mapedit.NewScriptNode(mapload.ScriptOperationNameIn(limits.Ops, true, 2), 2, id,
 		mapedit.ScriptParam{Type: mapload.ScriptUnit, Value: boxAreaUnit},
 		mapedit.ScriptParam{Type: mapload.ScriptX, Value: uint32(box.Min.X)}, mapedit.ScriptParam{Type: mapload.ScriptY, Value: uint32(box.Min.Y)},
 		mapedit.ScriptParam{Type: mapload.ScriptX, Value: uint32(box.Max.X - 1)}, mapedit.ScriptParam{Type: mapload.ScriptY, Value: uint32(box.Max.Y - 1)})
@@ -100,7 +100,7 @@ func addBoxArea(m *mapedit.Editor, box image.Rectangle, trigger int) error {
 	}
 	if !found {
 		one = id + 1
-		rec, err := mapedit.NewScriptNode(mapload.ScriptOperationName(true, mapload.ScriptConstant), mapload.ScriptConstant, one, mapedit.ScriptParam{Type: mapload.ScriptInt, Value: 1})
+		rec, err := mapedit.NewScriptNode(mapload.ScriptOperationNameIn(limits.Ops, true, mapload.ScriptConstant), mapload.ScriptConstant, one, mapedit.ScriptParam{Type: mapload.ScriptInt, Value: 1})
 		if err != nil {
 			return err
 		}

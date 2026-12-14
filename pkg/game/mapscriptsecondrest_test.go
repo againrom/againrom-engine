@@ -32,7 +32,7 @@ func TestSecondMapRemainingScriptOperationsAreNamedAndEdit(t *testing.T) {
 		condition bool
 		id        uint32
 	}{{false, 9}, {true, 11}, {true, 13}} {
-		if w := word(c.condition, c.id); !strings.Contains(w, "Does nothing") {
+		if w := word(c.condition, c.id); !strings.Contains(w, "No effect") {
 			t.Errorf("condition %v operation %d is labelled %q", c.condition, c.id, w)
 		}
 	}

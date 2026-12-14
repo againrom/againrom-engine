@@ -61,7 +61,7 @@ func TestReleaseSecondMapScriptRowsAreNamedOrNotDecoded(t *testing.T) {
 					named++
 					if n.Opcode == mapload.ScriptConstant {
 						compiler++
-						if !strings.Contains(line, "Compiler parameter") {
+						if !strings.Contains(line, "Number") && !strings.Contains(line, "Drop cell") {
 							t.Errorf("%s: row %q is not a compiler parameter", entry.Source, line)
 						}
 					}

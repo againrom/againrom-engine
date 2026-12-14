@@ -700,33 +700,33 @@ var firstActions = []Op{
 // Action 6's vector follows its selector (R2-ENGINE-1726); check 65538
 // stores two and carries none. An id absent here is shown by its raw number.
 var secondChecks = []Op{
-	{Ops: OpsSecond, Condition: true, ID: 1, Name: "Group member count", Word: "editor.second.check.1", Decoded: true, Offered: true, Signature: sig(group)},
+	{Ops: OpsSecond, Condition: true, ID: 1, Name: "Units in group", Word: "editor.second.check.1", Decoded: true, Offered: true, Signature: sig(group)},
 	// No installed node holds check 2; its body tests U's cell against the
 	// four corner scalars, inclusive, and no other record holds an area
 	// (R2-ENGINE-1730, R2-ENGINE-2134).
-	{Ops: OpsSecond, Condition: true, ID: 2, Name: "Unit in rectangle", Word: "editor.second.check.2", Decoded: true, Offered: true, Shape: ShapeBox, Signature: sig(unit("unit"), cell("corner"), cell("corner2"))},
-	{Ops: OpsSecond, Condition: true, ID: 3, Name: "Terrain metric at unit is at most the limit", Word: "editor.second.check.3", Decoded: true, Offered: true, Signature: sig(unit("unit"), number(""), number(""), number("limit"))},
-	{Ops: OpsSecond, Condition: true, ID: 4, Name: "Unit field by selector", Word: "editor.second.check.4", Decoded: true, Offered: true, Signature: sig(unit("unit"), number(""))},
-	{Ops: OpsSecond, Condition: true, ID: 5, Name: "Unit state is not 16", Word: "editor.second.check.5", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
-	{Ops: OpsSecond, Condition: true, ID: 6, Name: "Location metric between units", Word: "editor.second.check.6", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))},
-	{Ops: OpsSecond, Condition: true, ID: 7, Name: "Location metric from unit to cell", Word: "editor.second.check.7", Decoded: true, Offered: true, Signature: sig(unit("unit"), cell("cell"))},
-	{Ops: OpsSecond, Condition: true, ID: 8, Name: "Member count of a player's groups", Word: "editor.second.check.8", Decoded: true, Offered: true, Signature: sig(player("player"))},
-	{Ops: OpsSecond, Condition: true, ID: 9, Name: "Unit's kind-5 record word", Word: "editor.second.check.9", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
+	{Ops: OpsSecond, Condition: true, ID: 2, Name: "Unit inside box", Word: "editor.second.check.2", Decoded: true, Offered: true, Shape: ShapeBox, Signature: sig(unit("unit"), cell("corner"), cell("corner2"))},
+	{Ops: OpsSecond, Condition: true, ID: 3, Name: "Terrain measure at unit is at most the limit", Word: "editor.second.check.3", Decoded: true, Offered: true, Signature: sig(unit("unit"), number(""), number(""), number("limit"))},
+	{Ops: OpsSecond, Condition: true, ID: 4, Name: "Unit health", Word: "editor.second.check.4", Decoded: true, Offered: true, Signature: sig(unit("unit"), number("selector"))},
+	{Ops: OpsSecond, Condition: true, ID: 5, Name: "Unit alive", Word: "editor.second.check.5", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
+	{Ops: OpsSecond, Condition: true, ID: 6, Name: "Measure between units", Word: "editor.second.check.6", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))},
+	{Ops: OpsSecond, Condition: true, ID: 7, Name: "Measure from unit to cell", Word: "editor.second.check.7", Decoded: true, Offered: true, Signature: sig(unit("unit"), cell("cell"))},
+	{Ops: OpsSecond, Condition: true, ID: 8, Name: "Units of player", Word: "editor.second.check.8", Decoded: true, Offered: true, Signature: sig(player("player"))},
+	{Ops: OpsSecond, Condition: true, ID: 9, Name: "Unit record word (kind 5)", Word: "editor.second.check.9", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
 	{Ops: OpsSecond, Condition: true, ID: 10, Name: "Relation between players", Word: "editor.second.check.10", Decoded: true, Offered: true, Signature: sig(player("player"), player("player2"))},
-	{Ops: OpsSecond, Condition: true, ID: 11, Name: "Does nothing", Word: "editor.second.check.11", Decoded: true},
+	{Ops: OpsSecond, Condition: true, ID: 11, Name: "No effect", Word: "editor.second.check.11", Decoded: true},
 	{Ops: OpsSecond, Condition: true, ID: 12, Name: "Item is in unit's bag", Word: "editor.second.check.12", Decoded: true, Offered: true, Signature: sig(unit("unit"), item)},
-	{Ops: OpsSecond, Condition: true, ID: 13, Name: "Does nothing", Word: "editor.second.check.13", Decoded: true},
+	{Ops: OpsSecond, Condition: true, ID: 13, Name: "No effect", Word: "editor.second.check.13", Decoded: true},
 	{Ops: OpsSecond, Condition: true, ID: 14, Name: "Terrain test at cell", Word: "editor.second.check.14", Decoded: true, Offered: true, Signature: sig(cell("cell"))},
-	{Ops: OpsSecond, Condition: true, ID: 15, Name: "Nearest metric from a player's units to cell", Word: "editor.second.check.15", Decoded: true, Offered: true, Signature: sig(player("player"), cell("cell"))},
-	{Ops: OpsSecond, Condition: true, ID: 16, Name: "Metric from a unit's item to cell", Word: secondWord(true, 16), Decoded: true, Offered: true, Signature: sig(unit("unit"), item, cell("cell"))},
+	{Ops: OpsSecond, Condition: true, ID: 15, Name: "Nearest measure from a player's units to cell", Word: "editor.second.check.15", Decoded: true, Offered: true, Signature: sig(player("player"), cell("cell"))},
+	{Ops: OpsSecond, Condition: true, ID: 16, Name: "Measure from a unit's item to cell", Word: secondWord(true, 16), Decoded: true, Offered: true, Signature: sig(unit("unit"), item, cell("cell"))},
 	{Ops: OpsSecond, Condition: true, ID: 17, Name: "Unit holds item", Word: "editor.second.check.17", Decoded: true, Offered: true, Signature: sig(unit("unit"), item)},
-	{Ops: OpsSecond, Condition: true, ID: 18, Name: "Failure counter while unit is in state 16", Word: "editor.second.check.18", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
-	{Ops: OpsSecond, Condition: true, ID: 19, Name: "Map register", Word: "editor.second.check.19", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable"))},
+	{Ops: OpsSecond, Condition: true, ID: 18, Name: "Lose if unit dies", Word: "editor.second.check.18", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
+	{Ops: OpsSecond, Condition: true, ID: 19, Name: "Variable", Word: "editor.second.check.19", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable"))},
 	{Ops: OpsSecond, Condition: true, ID: 20, Name: "Count of a player's buildings with word 0x42 above 0", Word: "editor.second.check.20", Decoded: true, Offered: true, Signature: sig(player("player"))},
 	{Ops: OpsSecond, Condition: true, ID: 21, Name: "Word 0x42 of the object with a type-4 id", Word: "editor.second.check.21", Decoded: true, Offered: true, Signature: []Slot{{slotStructure, ""}}}, // R2-ENGINE-1725
 	{Ops: OpsSecond, Condition: true, ID: 22, Name: "Terrain cell exists", Word: "editor.second.check.22", Decoded: true, Offered: true, Signature: sig(cell("cell"), number(""), number(""))},
-	{Ops: OpsSecond, Condition: true, ID: 23, Name: "Scenario variable", Word: "editor.second.check.23", Decoded: true, Offered: true, Signature: sig(number(""))},
-	{Ops: OpsSecond, Condition: true, ID: 24, Name: "Scenario variable 752+n", Word: "editor.second.check.24", Decoded: true, Offered: true, Signature: sig(number(""))},
+	{Ops: OpsSecond, Condition: true, ID: 23, Name: "Campaign variable", Word: "editor.second.check.23", Decoded: true, Offered: true, Signature: sig(number("scenariovar"))},
+	{Ops: OpsSecond, Condition: true, ID: 24, Name: "Sub-objective state", Word: "editor.second.check.24", Decoded: true, Offered: true, Signature: sig(number("objective"))},
 	{Ops: OpsSecond, Condition: true, ID: 25, Name: "Cell effect layer present", Word: "editor.second.check.25", Decoded: true, Offered: true, Signature: sig(cell("cell"), number(""))},
 	{Ops: OpsSecond, Condition: true, ID: 26, Name: "Unit effect active", Word: "editor.second.check.26", Decoded: true, Offered: true, Signature: sig(unit("unit"), number(""))},
 	{Ops: OpsSecond, Condition: true, ID: 27, Name: "Unit tile position", Word: "editor.second.check.27", Decoded: true, Offered: true},
@@ -734,7 +734,7 @@ var secondChecks = []Op{
 	{Ops: OpsSecond, Condition: true, ID: UnitLeftCellOp, Name: "Unit changed its cell", Word: "editor.check.op16645", Decoded: true, Again: true, Signature: sig(unit("unit")),
 		Presets: []WizardPreset{{Word: "editor.wizard.c.leftcell", Right: 1}}},
 	readGlobalRow(OpsSecond),
-	{Ops: OpsSecond, Condition: true, ID: constantOp, Name: "Compiler parameter", Word: "editor.second.check.65538", Decoded: true, Offered: true},
+	{Ops: OpsSecond, Condition: true, ID: constantOp, Name: "Number", Word: "editor.second.check.65538", Decoded: true, Offered: true},
 }
 
 // secondWord is the word key of a second-game operation. Rows whose literal
@@ -749,30 +749,30 @@ func secondWord(condition bool, id uint32) string {
 
 var secondActions = []Op{
 	{Ops: OpsSecond, ID: 1, Name: "Add 1 to a session counter and to register 902", Word: "editor.second.action.1", Decoded: true, Offered: true, Signature: sig()},
-	{Ops: OpsSecond, ID: 2, Name: "Send event", Word: "editor.second.action.2", Decoded: true, Offered: true, Signature: sig(number(""))},
-	{Ops: OpsSecond, ID: 3, Name: "Set map register", Word: "editor.second.action.3", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable"), number("value"))},
-	{Ops: OpsSecond, ID: 4, Name: "Win: add to win counter", Word: "editor.second.action.4", Decoded: true, Offered: true, Signature: sig()},                    // R2-ENGINE-1729
-	{Ops: OpsSecond, ID: 5, Name: "Lose: store failure reason", Word: "editor.second.action.5", Decoded: true, Offered: true, Signature: sig(number("reason"))}, // R2-ENGINE-1729
-	{Ops: OpsSecond, ID: 6, Name: "Group arm by selector", Word: "editor.second.action.6", Decoded: true, Offered: true, Grouped: true, Fallback: 3,
+	{Ops: OpsSecond, ID: 2, Name: "Show event text", Word: "editor.second.action.2", Decoded: true, Offered: true, Signature: sig(number("eventtext"))},
+	{Ops: OpsSecond, ID: 3, Name: "Set variable", Word: "editor.second.action.3", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable"), number("value"))},
+	{Ops: OpsSecond, ID: 4, Name: "Win", Word: "editor.second.action.4", Decoded: true, Offered: true, Signature: sig()},                  // R2-ENGINE-1729
+	{Ops: OpsSecond, ID: 5, Name: "Lose", Word: "editor.second.action.5", Decoded: true, Offered: true, Signature: sig(number("reason"))}, // R2-ENGINE-1729
+	{Ops: OpsSecond, ID: 6, Name: "Group command", Word: "editor.second.action.6", Decoded: true, Offered: true, Grouped: true, Fallback: 3,
 		Variants: worded(secondCommandVariants, "editor.second.command.%d")}, // R2-ENGINE-1726
 	// Actions 7, 14 and 15 are read (R2-ENGINE-2657).
 	{Ops: OpsSecond, ID: 7, Name: "Set the player's preference byte 0x1f", Word: "editor.second.action.7", Decoded: true, Offered: true, Signature: sig(player("player"), number(""))},
-	{Ops: OpsSecond, ID: 8, Name: "Increment map register", Word: "editor.second.action.8", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable"))},
-	{Ops: OpsSecond, ID: 9, Name: "Does nothing", Word: "editor.second.action.9", Decoded: true},
-	{Ops: OpsSecond, ID: 10, Name: "Set relation", Word: "editor.second.action.10", Decoded: true, Offered: true, Signature: sig(number(""), number(""), number("value"))},
+	{Ops: OpsSecond, ID: 8, Name: "Add 1 to variable", Word: "editor.second.action.8", Decoded: true, Offered: true, Register: true, Signature: sig(number("variable"))},
+	{Ops: OpsSecond, ID: 9, Name: "No effect", Word: "editor.second.action.9", Decoded: true},
+	{Ops: OpsSecond, ID: 10, Name: "Change relation", Word: "editor.second.action.10", Decoded: true, Offered: true, Signature: sig(number(""), number(""), number("value"))},
 	{Ops: OpsSecond, ID: 11, Name: "Item from first unit's bag to second unit's bag (effect not read)", Word: "editor.second.action.11", Decoded: true, Offered: true, EffectUnread: true, Signature: sig(unit("unit"), unit("unit2"), item)},
-	{Ops: OpsSecond, ID: 12, Name: "Build item into unit's bag", Word: "editor.second.action.12", Decoded: true, Offered: true, Signature: sig(unit("unit"), item)},                 // R2-ENGINE-1747
-	{Ops: OpsSecond, ID: 13, Name: "Take item out of unit's bag and destroy it", Word: "editor.second.action.13", Decoded: true, Offered: true, Signature: sig(unit("unit"), item)}, // R2-ENGINE-1747
-	{Ops: OpsSecond, ID: 14, Name: "Resend the unit's worn items to its owner", Word: "editor.second.action.14", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
-	{Ops: OpsSecond, ID: 15, Name: "Resend the unit's worn items to its owner, same as action 14", Word: "editor.second.action.15", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
+	{Ops: OpsSecond, ID: 12, Name: "Give new item", Word: "editor.second.action.12", Decoded: true, Offered: true, Signature: sig(unit("unit"), item)},       // R2-ENGINE-1747
+	{Ops: OpsSecond, ID: 13, Name: "Destroy unit's item", Word: "editor.second.action.13", Decoded: true, Offered: true, Signature: sig(unit("unit"), item)}, // R2-ENGINE-1747
+	{Ops: OpsSecond, ID: 14, Name: "No effect on play", Word: "editor.second.action.14", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
+	{Ops: OpsSecond, ID: 15, Name: "No effect on play, same as action 14", Word: "editor.second.action.15", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
 	{Ops: OpsSecond, ID: 16, Name: "Take unit off the map", Word: secondWord(false, 16), Decoded: true, Offered: true, Signature: sig(unit("unit"))},                                                             // R2-ENGINE-1743
-	{Ops: OpsSecond, ID: 17, Name: "Put unit back on the map", Word: "editor.second.action.17", Decoded: true, Offered: true, Signature: sig(unit("unit"))},                                                      // R2-ENGINE-1744
-	{Ops: OpsSecond, ID: 18, Name: "Replace unit by the second unit", Word: "editor.second.action.18", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))},                                // R2-ENGINE-1744
+	{Ops: OpsSecond, ID: 17, Name: "Return unit to map", Word: "editor.second.action.17", Decoded: true, Offered: true, Signature: sig(unit("unit"))},                                                            // R2-ENGINE-1744
+	{Ops: OpsSecond, ID: 18, Name: "Put unit in place of unit", Word: "editor.second.action.18", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))},                                      // R2-ENGINE-1744
 	{Ops: OpsSecond, ID: 19, Name: "Give unit to player", Word: "editor.second.action.19", Decoded: true, Offered: true, Signature: sig(unit("unit"), player("player"))},                                         // R2-ENGINE-1745
-	{Ops: OpsSecond, ID: 20, Name: "Drop unit's bag as a sack", Word: "editor.second.action.20", Decoded: true, Offered: true, Signature: sig(unit("unit"))},                                                     // R2-ENGINE-1748
+	{Ops: OpsSecond, ID: 20, Name: "Drop unit's items", Word: "editor.second.action.20", Decoded: true, Offered: true, Signature: sig(unit("unit"))},                                                             // R2-ENGINE-1748
 	{Ops: OpsSecond, ID: 21, Name: "Cast spell from cell at cell", Word: "editor.second.action.21", Decoded: true, Offered: true, Signature: sig(cell("cell"), cell("cell2"), number("spell"), number("power"))}, // R2-ENGINE-1741
-	{Ops: OpsSecond, ID: 22, Name: "Give each group member to player", Word: "editor.second.action.22", Decoded: true, Offered: true, Signature: sig(group, player("player"))},                                   // R2-ENGINE-1745
-	{Ops: OpsSecond, ID: 23, Name: "Add gold to player", Word: "editor.second.action.23", Decoded: true, Offered: true, Signature: sig(player("player"), number("money"))},                                       // R2-ENGINE-1746
+	{Ops: OpsSecond, ID: 22, Name: "Give group to player", Word: "editor.second.action.22", Decoded: true, Offered: true, Signature: sig(group, player("player"))},                                               // R2-ENGINE-1745
+	{Ops: OpsSecond, ID: 23, Name: "Give gold", Word: "editor.second.action.23", Decoded: true, Offered: true, Signature: sig(player("player"), number("money"))},                                                // R2-ENGINE-1746
 	{Ops: OpsSecond, ID: 24, Name: "Cast spell from cell at unit", Word: "editor.second.action.24", Decoded: true, Offered: true, Signature: sig(cell("cell"), unit("unit"), number("spell"), number("power"))},  // R2-ENGINE-1742
 	// Action 25 writes the cell event (p0, p1, source, target) on cell
 	// (p2, p3); the source and target are (p4, p5) and (p6, p7) when p4 is not
@@ -781,21 +781,21 @@ var secondActions = []Op{
 	// (R2-ENGINE-1779, Medium). Every shipped node holds p1 255 and the source
 	// equal to the cell (R2-ASSET-386, R2-ASSET-387). What another event does
 	// is unread.
-	{Ops: OpsSecond, ID: 25, Name: "Cell descriptor of eight bytes", Word: "editor.second.action.25", Decoded: true, Offered: true, EffectUnread: true, Signature: sig(number(""), number(""), cell("cell"), cell("cell2"), cell("")),
+	{Ops: OpsSecond, ID: 25, Name: "Cell event", Word: "editor.second.action.25", Decoded: true, Offered: true, EffectUnread: true, Signature: sig(number(""), number(""), cell("cell"), cell("cell2"), cell("")),
 		Presets: []WizardPreset{{Order: 35, Word: "editor.second.action.25.teleport", Command: CellMoveEvent}},
 		Variants: []Variant{{Value: CellMoveEvent, Name: "Teleport", Word: "editor.second.action.25.teleport",
 			Signature: sig(number("event"), number("unreadpower"), cell("entry"), cell("source"), cell("exit")),
 			Defaults:  map[int]uint32{1: 255}, Follows: map[int]int{4: 2}}}},
 	{Ops: OpsSecond, ID: 26, Name: "Set word 0x42 of the referenced object", Word: "editor.second.action.26", Decoded: true, Offered: true, Signature: sig(structure, number("value"))},
 	{Ops: OpsSecond, ID: 27, Name: "Move unit to cell", Word: "editor.second.action.27", Decoded: true, Offered: true, Signature: sig(unit("unit"), cell("cell"))},
-	{Ops: OpsSecond, ID: 28, Name: "Move unit's bag into the second unit's bag", Word: "editor.second.action.28", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))},                        // R2-ENGINE-1748
-	{Ops: OpsSecond, ID: 29, Name: "Set time left of a spell's area effects at cell", Word: "editor.second.action.29", Decoded: true, Offered: true, Signature: sig(cell("cell"), number("spell"), number("time"))}, // R2-ENGINE-1749
-	{Ops: OpsSecond, ID: 30, Name: "Set duration of a spell's effects on unit", Word: "editor.second.action.30", Decoded: true, Offered: true, Signature: sig(unit("unit"), number("spell"), number("time"))},       // R2-ENGINE-1749
-	{Ops: OpsSecond, ID: 31, Name: "Set group's Outpost return countdown", Word: "editor.second.action.31", Decoded: true, Offered: true, Signature: sig(group, number("countdown"))},                               // R2-ENGINE-1701
-	{Ops: OpsSecond, ID: 32, Name: "Take each group member off the map", Word: "editor.second.action.32", Decoded: true, Offered: true, Signature: sig(group)},                                                      // R2-ENGINE-1743
-	{Ops: OpsSecond, ID: 33, Name: "Put each group member back on the map", Word: "editor.second.action.33", Decoded: true, Offered: true, Signature: sig(group)},                                                   // R2-ENGINE-1744
-	{Ops: OpsSecond, ID: 34, Name: "Set unit health, defence or absorption", Word: "editor.second.action.34", Decoded: true, Offered: true, Signature: sig(unit("unit"), number(""), number("value"))},              // R2-ENGINE-1749
-	{Ops: OpsSecond, ID: 35, Name: "Set scenario variable", Word: "editor.second.action.35", Decoded: true, Offered: true, Signature: sig(number(""), number("value"))},
+	{Ops: OpsSecond, ID: 28, Name: "Give all items", Word: "editor.second.action.28", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))},                            // R2-ENGINE-1748
+	{Ops: OpsSecond, ID: 29, Name: "Set effect time on cell", Word: "editor.second.action.29", Decoded: true, Offered: true, Signature: sig(cell("cell"), number("spell"), number("time"))}, // R2-ENGINE-1749
+	{Ops: OpsSecond, ID: 30, Name: "Set effect time on unit", Word: "editor.second.action.30", Decoded: true, Offered: true, Signature: sig(unit("unit"), number("spell"), number("time"))}, // R2-ENGINE-1749
+	{Ops: OpsSecond, ID: 31, Name: "Set group's Outpost return countdown", Word: "editor.second.action.31", Decoded: true, Offered: true, Signature: sig(group, number("countdown"))},       // R2-ENGINE-1701
+	{Ops: OpsSecond, ID: 32, Name: "Take group off map", Word: "editor.second.action.32", Decoded: true, Offered: true, Signature: sig(group)},                                              // R2-ENGINE-1743
+	{Ops: OpsSecond, ID: 33, Name: "Return group to map", Word: "editor.second.action.33", Decoded: true, Offered: true, Signature: sig(group)},                                             // R2-ENGINE-1744
+	{Ops: OpsSecond, ID: 34, Name: "Set unit property", Word: "editor.second.action.34", Decoded: true, Offered: true, Signature: sig(unit("unit"), number("selector"), number("value"))},   // R2-ENGINE-1749
+	{Ops: OpsSecond, ID: 35, Name: "Set campaign variable", Word: "editor.second.action.35", Decoded: true, Offered: true, Signature: sig(number("scenariovar"), number("value"))},
 	objectiveRow(OpsSecond),
 	{Ops: OpsSecond, ID: 38, Name: "Take item out of listed units' bags", Word: "editor.second.action.38", Decoded: true, Offered: true, Signature: sig(item)}, // R2-ENGINE-1747
 	{Ops: OpsSecond, ID: 39, Name: "Clear group forced activity", Word: "editor.second.action.39", Decoded: true, Offered: true, Signature: sig(group)},
@@ -805,6 +805,6 @@ var secondActions = []Op{
 	// whatever trigger names it (R2-ENGINE-042, R2-ENGINE-1727): a trigger
 	// copy names the same node, so the list gains no entry. The list is the
 	// party placement's drop list (R2-ENGINE-2650).
-	{Ops: OpsSecond, ID: constantOp, Name: "Compiler parameter", Word: "editor.second.action.65538", Decoded: true, Offered: true, Signature: sig(cell("")),
+	{Ops: OpsSecond, ID: constantOp, Name: "Drop cell", Word: "editor.second.action.65538", Decoded: true, Offered: true, Signature: sig(cell("")),
 		CopyNamed: true},
 }
