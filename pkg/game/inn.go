@@ -27,26 +27,40 @@ type innProfile struct {
 	// seat inputs and selected person, the main-text slot of the mark a
 	// hired or GIVEN seat shows and the caption placement it shows in (nil:
 	// the seat grid's), the font the mark and the selected seat's line
-	// draw in, the seat selected at entry (-1: none), whether the page
-	// shows no room tip, whether a map visit to the Inn shows this page
-	// rather than its delivery list, and whether the page is a quest card
-	// board.
-	seatList             func(t *townScreen, p innProfile) ([]innSeat, int)
-	pageSeats            func(v roomPageView, r *town.RoomSpec, page *screenart.Set, list []innSeat, hires int, font *text.Font) ([]roomSeatInput, ui.RoomPerson)
-	mark                 int
-	markAppearance       *town.SeatAppearance
-	pageFont             func(in *InstallResources, base *text.Font) *text.Font
-	openSeat             int
-	noRoomTip, visitPage bool
-	board                *innBoard
+	// draw in, the seat selected at entry (-1: none), and the page's board.
+	seatList       func(t *townScreen, p innProfile) ([]innSeat, int)
+	pageSeats      func(v roomPageView, r *town.RoomSpec, page *screenart.Set, list []innSeat, hires int, font *text.Font) ([]roomSeatInput, ui.RoomPerson)
+	mark           int
+	markAppearance *town.SeatAppearance
+	pageFont       func(in *InstallResources, base *text.Font) *text.Font
+	openSeat       int
+	board          innBoard
 }
 
-// innBoard is a quest card board's data: the main text row each caption
-// takes while the board lists a reward, and the reward list's cells per row
-// (the list takes the quest cards' first cell and steps).
+// innBoard is what a map visit's Inn page shows of its row; the zero board
+// is a page of the room's own seats, captions and tip. cards: the page
+// seats its cards in the room's quest seat grid under the map-quests
+// plaques. awardCaption: the main text row each caption takes while the
+// page lists a reward; awardColumns: the reward list's cells per row (the
+// list takes the cards' first cell and steps). noRoomTip: the room's tip is
+// not shown. visitPage: a map visit shows this page, not the delivery list.
 type innBoard struct {
-	awardCaption map[int]int
-	awardColumns int
+	cards, noRoomTip, visitPage bool
+	awardCaption                map[int]int
+	awardColumns                int
+}
+
+// sessionBoard is the session map Inn's board.
+var sessionBoard = innBoard{cards: true, noRoomTip: true, visitPage: true, awardColumns: 3,
+	awardCaption: map[int]int{mainSlotGetQuest: mainSlotGetAward, mainSlotAboutQuest: mainSlotAboutAward}}
+
+// pageBoard is the shown page's board: its row's on a map visit's page, the
+// zero board on any other page.
+func (t *townScreen) pageBoard() innBoard {
+	if t == nil || t.visit == nil {
+		return innBoard{}
+	}
+	return t.innProfile().board
 }
 
 // keepFont is the page font of a page that draws in the page's own font.
@@ -102,7 +116,7 @@ type innRowProfile struct {
 // with nothing to say listed and choosable, which is REG-SCN-064's zero arm.
 // The session row is the bank's with the session map Inn's page: its quest
 // cards as seats, the GIVEN mark in the card font, no card selected at entry
-// and no room tip.
+// and the session board.
 var hostInnProfiles map[town.InnMode]*innProfile
 
 // The rows are set in init: their seat functions reach the profile lookup,
@@ -121,9 +135,8 @@ func init() {
 		innSessionMode: {pageFont: cardPageFont, openSeat: -1, seatList: questSeatList, pageSeats: questPageSeats, identityActors: true, keyedActors: true,
 			sectionText: true, applyTalk: true, leaveScene: true, soundBeforeTalk: true, hire: &bankHires, hireTalkKey: "npc%dabout",
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", hire: "HIRE %d", fire: "FIRE %d", exit: secondInnExit},
-			mark: mainSlotQuestGiven, board: &innBoard{awardCaption: map[int]int{351: 356, 352: 357}, awardColumns: 3},
-			markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}, {Value: "price", Place: int(ui.RoomCaptionBottomLeft)}}},
-			noRoomTip:      true, visitPage: true},
+			mark: mainSlotQuestGiven, board: sessionBoard,
+			markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}, {Value: "price", Place: int(ui.RoomCaptionBottomLeft)}}}},
 	}
 }
 
@@ -169,8 +182,8 @@ func (t *townScreen) questSeats() []innSeat {
 	return out
 }
 
-// rewardPage reports whether the map Inn's page shows a reward list: its
-// seats are reward entries, which carry no quest kind.
+// rewardPage reports whether the page's cards are a reward list: reward
+// entries carry no quest kind.
 func (t *townScreen) rewardPage() bool {
 	if !t.questPage() {
 		return false
@@ -668,9 +681,9 @@ func (t *townScreen) TownSquareButton(i int) ui.TownAction {
 	if !ok {
 		return ui.TownAction{}
 	}
-	// About quest on a map Inn's page requests Talk on its release while
-	// the page lists quests or rewards, chosen card or none (R2-ENGINE-3930).
-	if verb == innAbout && t.questPage() && len(t.questSeats()) != 0 {
+	// About quest requests Talk on its release while the page lists cards,
+	// chosen card or none (R2-ENGINE-3930).
+	if verb == innAbout && len(seats) != 0 {
 		t.raiseShownRoomEvent(roomEventTalk)
 	}
 	if selected < 0 || selected >= len(seats) {

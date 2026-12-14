@@ -30,8 +30,8 @@ var innProfileTypes = map[string]bool{"innProfile": true, "innRowProfile": true}
 // the caption word table names them.
 var innCaptionFields = map[string]bool{"TavernHire": true, "TavernFire": true, "TavernTalk": true, "TavernExit": true}
 
-// innBoardReaders are the functions that read an Inn row's quest board.
-var innBoardReaders = map[string]bool{"questPage": true, "pageRoom": true, "questListButton": true}
+// innBoardReader is the one function that reads an Inn row's board.
+const innBoardReader = "pageBoard"
 
 // innPageViewBuilders are the room page view's methods that build a page:
 // page lays out the inn page an inn profile row describes, and ControlAt
@@ -158,8 +158,8 @@ func innPageForks(body ast.Node, owner string, at func(ast.Node) string) []Viola
 				report(x, owner+" calls "+innRowProducer+"; the inn page rows are produced by "+innRowCaller+" only")
 			}
 		case *ast.SelectorExpr:
-			if x.Sel.Name == "board" && !innBoardReaders[owner] {
-				report(x, owner+" reads an Inn row's board; only "+"questPage, pageRoom and questListButton read it")
+			if x.Sel.Name == "board" && owner != innBoardReader {
+				report(x, owner+" reads an Inn row's board; only "+innBoardReader+" reads it")
 			}
 			if innCaptionFields[x.Sel.Name] && owner != innCaptionWords {
 				report(x, owner+" reads the named word "+x.Sel.Name+"; a button caption comes from its button row through "+innCaptionWords)

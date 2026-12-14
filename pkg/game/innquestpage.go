@@ -17,20 +17,23 @@ import (
 // The map Inn page's main text rows: quest kind k's card line is row
 // mainSlotQuestCard+k-1, the 25 map regions run west to east and north to
 // south from mainSlotQuestRegion, the map's QUESTS panel title is
-// mainSlotQuestPanel and the GIVEN mark is mainSlotQuestGiven.
+// mainSlotQuestPanel, the GIVEN mark is mainSlotQuestGiven, and the Get and
+// About quest plaques take mainSlotGetAward and mainSlotAboutAward over a
+// reward list.
 const (
 	mainSlotQuestCard   = 285
 	mainSlotQuestRegion = 317
 	mainSlotQuestPanel  = 342
 	mainSlotQuestGiven  = 344
+	mainSlotGetQuest    = 351
+	mainSlotAboutQuest  = 352
+	mainSlotGetAward    = 356
+	mainSlotAboutAward  = 357
 	questRegionSide     = 5
 )
 
-// questPage reports whether the shown inn page is a map Inn's whose profile
-// seats the Inn's quest cards for the visitor.
-func (t *townScreen) questPage() bool {
-	return t != nil && t.visit != nil && t.innProfile().board != nil
-}
+// questPage reports whether the shown page seats its board's cards.
+func (t *townScreen) questPage() bool { return t.pageBoard().cards }
 
 // pageRoom is room r as the page shows it now: only the buttons whose
 // condition holds, and on a quest card page the quest card grid as its seats.
@@ -45,11 +48,11 @@ func (t *townScreen) pageRoom(r *town.RoomSpec) *town.RoomSpec {
 			out.Buttons = append(out.Buttons, b)
 		}
 	}
-	if t.questPage() && r.QuestSeats != nil {
+	if b := t.pageBoard(); b.cards && r.QuestSeats != nil {
 		out.Seats = r.QuestSeats
 		if t.rewardPage() {
 			grid := *r.QuestSeats
-			cols := t.innProfile().board.awardColumns
+			cols := b.awardColumns
 			grid.Columns, grid.Rows = cols, (grid.Columns*grid.Rows+cols-1)/cols
 			out.Seats = &grid
 		}
@@ -61,10 +64,10 @@ func (t *townScreen) pageRoom(r *town.RoomSpec) *town.RoomSpec {
 // captions over offers, the award captions over a reward list, none over an
 // empty page. Only the caption follows the state; the plaque keeps its look.
 func (t *townScreen) questListButton(b town.ButtonSpec) town.ButtonSpec {
-	if !t.questPage() || b.Caption == nil {
+	if b.Caption == nil {
 		return b
 	}
-	to, ok := t.innProfile().board.awardCaption[*b.Caption]
+	to, ok := t.pageBoard().awardCaption[*b.Caption]
 	if !ok {
 		return b
 	}
@@ -216,12 +219,9 @@ func questAbout(src lineText, key string) string {
 // marked card's offer key or reward index, or the give-up request when the
 // held quest's mark was taken off (R2-ENGINE-3731, R2-ENGINE-1912,
 // R2-ENGINE-3855). With no card marked it sends none, so a reward list and
-// its finished quest stay for the next visit. A taken quest posts the
-// accepted line, a taken reward the reward line.
+// its finished quest stay for the next visit; only Get on a card marks one.
+// A taken quest posts the accepted line, a taken reward the reward line.
 func (t *townScreen) takeMarkedQuest() {
-	if !t.questPage() {
-		return
-	}
 	v := t.visit
 	var request uint32
 	var chosen sim.InnOption

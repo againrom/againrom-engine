@@ -116,9 +116,9 @@ func (t *townScreen) roomTipRules() ui.TipRooms {
 // roomTipRow is room's row of the game's tip table in the current town, nil
 // when the room shows no tip.
 func (t *townScreen) roomTipRow(room string) *ui.TipRow {
-	if t.innProfile().noRoomTip {
-		// A session map's Inn has no seats to hire: the town Inn's tip on
-		// them is not shown over its quest cards.
+	if t.pageBoard().noRoomTip {
+		// A board's cards replace the seats to hire: the town Inn's tip on
+		// them is not shown over the cards.
 		return nil
 	}
 	town := ""
