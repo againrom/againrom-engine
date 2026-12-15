@@ -107,6 +107,9 @@ var firstCharacterFiles = characterStoreRow{dir: "rom1", ext: ".chr", order: new
 var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c", order: newestFirst, newEntry: "characters.new",
 	name: func(b []byte) ([]byte, error) {
 		id, err := a2c.ReadIdentity(b)
+		if err == nil {
+			err = id.ListedUnder(a2c.SessionKey)
+		}
 		return id.Name, err
 	},
 	// The name is the identity pair's two numbers, as the original's; the

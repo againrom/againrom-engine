@@ -222,6 +222,33 @@ func TestReadIdentityDecodesAPageFile(t *testing.T) {
 	}
 }
 
+// The list keeps a file whose A +8 is the owner key or one of the two values
+// it replaces by the key, and leaves out every other (R2-ENGINE-1840,
+// R2-SESSION-778).
+func TestListedUnderKeepsTheOwnerKeyAndTheTwoFilledValues(t *testing.T) {
+	for _, tc := range []struct {
+		key, own uint32
+		want     bool
+	}{
+		{ListKeyAny, SessionKey, true}, {ListKeyFilled, SessionKey, true}, {0, SessionKey, true},
+		{7, SessionKey, false}, {7, 7, true}, {ListKeyAny, 7, true}, {0, 7, false},
+	} {
+		c := newCharacter(3, "Ranger", 0x40, [4]uint8{18, 22, 15, 25})
+		c.A.ListKey = tc.key
+		b, err := Write(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := ReadIdentity(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := id.ListedUnder(tc.own) == nil; got != tc.want || id.ListKey != tc.key {
+			t.Errorf("key %#x under %#x: listed %v, want %v", tc.key, tc.own, got, tc.want)
+		}
+	}
+}
+
 func TestReadIdentityRefusesBadMagicChecksumAndSize(t *testing.T) {
 	good := pageFile(1, 2, "Ranger", 0x7fff)
 	magic := append([]byte(nil), good...)

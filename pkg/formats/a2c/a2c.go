@@ -45,6 +45,12 @@ const (
 	// ListKeyAny is an A +8 value the list replaces by the application's
 	// own, so the list keeps the file under any value (R2-ENGINE-1840).
 	ListKeyAny = 0x529c0291
+	// ListKeyFilled is the other such value (R2-ENGINE-1840).
+	ListKeyFilled = 0xbaadf00d
+	// SessionKey is the owner key the application holds: the dword the
+	// server's message 0xe carries, which no store gives a value, so zero
+	// (R2-SESSION-778, Medium).
+	SessionKey = 0
 )
 
 // StartRows are the unit rows section A +0x2c bits 6 and 7 pick, in bit
@@ -55,7 +61,26 @@ var StartRows = [4]string{"Start_MF", "Start_MM", "Start_FF", "Start_FM"}
 // file name repeats and the name's bytes in the install's code page.
 type Identity struct {
 	ID0, ID1 uint32
-	Name     []byte
+	// ListKey is A +8.
+	ListKey uint32
+	Name    []byte
+}
+
+// ErrOwner is that section A +8 is not the application's owner key.
+var ErrOwner = errors.New("a2c: the file belongs to another owner key")
+
+// ListedUnder is nil when the list keeps the file under the owner key: A +8,
+// the two values the list replaces by the key read as the key, equals it
+// (R2-ENGINE-1840).
+func (i Identity) ListedUnder(key uint32) error {
+	k := i.ListKey
+	if k == ListKeyAny || k == ListKeyFilled {
+		k = key
+	}
+	if k != key {
+		return ErrOwner
+	}
+	return nil
 }
 
 // A is section A's fields (R2-SESSION-514).
@@ -121,7 +146,7 @@ func ReadIdentity(b []byte) (Identity, error) {
 	if err != nil {
 		return Identity{}, err
 	}
-	return Identity{ID0: a.ID0, ID1: a.ID1, Name: a.Name}, nil
+	return Identity{ID0: a.ID0, ID1: a.ID1, ListKey: a.ListKey, Name: a.Name}, nil
 }
 
 // sectionHeader is the 16-byte header every section starts with: tag,

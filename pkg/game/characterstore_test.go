@@ -21,6 +21,9 @@ func a2cFile(id0, id1 uint32, name string, key uint16, bad string) []byte {
 	a := make([]byte, 52)
 	binary.LittleEndian.PutUint32(a, id0)
 	binary.LittleEndian.PutUint32(a[4:], id1)
+	if bad == "owner" {
+		binary.LittleEndian.PutUint32(a[8:], 7)
+	}
 	copy(a[0x0c:0x2b], name)
 	var sum uint32
 	for _, c := range a {
@@ -135,8 +138,8 @@ func labels(rows []ui.SaveEntry) (names, labels []string) {
 }
 
 // Each game lists its own folder of the profile's character folder: the
-// files its decoder accepts by name, newest first, with the count of files
-// left out; other extensions and folders are not read, and listing writes
+// files its decoder accepts by name (the second game's also by owner key,
+// R2-SESSION-778), newest first, with the count of files left out; other extensions and folders are not read, and listing writes
 // nothing. The first game's Delete removes the chosen file alone.
 func TestCharacterStoreListsEachGamesFolder(t *testing.T) {
 	profile := t.TempDir()
@@ -148,6 +151,7 @@ func TestCharacterStoreListsEachGamesFolder(t *testing.T) {
 		{"40.a2c", a2cFile(4, 0, "Sum", 0x2222, "checksum"), 0},
 		{"50.a2c", a2cFile(5, 0, "Magic", 0x2222, "magic"), 0},
 		{"60.a2c", nil, 0},
+		{"65.a2c", a2cFile(6, 5, "Owned", 0x2222, "owner"), 0},
 		{"game0000.chr", alchFile("First", 0x8c), 0},
 		{"notes.txt", []byte("x"), 0},
 	})
@@ -165,7 +169,7 @@ func TestCharacterStoreListsEachGamesFolder(t *testing.T) {
 	second := storeFront(t, base.ROM2EN).characterFiles(store)
 	rows, message := second.List()
 	if names, got := labels(rows); !slices.Equal(got, []string{"Beta", "Gamma", "Alpha"}) ||
-		!slices.Equal(names, []string{"20.a2c", "30.A2C", "10.a2c"}) || message != "Unreadable character files left out: 3" {
+		!slices.Equal(names, []string{"20.a2c", "30.A2C", "10.a2c"}) || message != "Unreadable character files left out: 4" {
 		t.Errorf("second game rows %q %q message %q", names, got, message)
 	}
 	if second.CanDelete == nil || second.PrepareDelete == nil || !second.CanDelete("20.a2c") || second.CanDelete("../rom1/game0000.chr") {
