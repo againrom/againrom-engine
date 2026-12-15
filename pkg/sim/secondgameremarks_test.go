@@ -202,8 +202,8 @@ func TestSecondGameAction27RelocatesAndGuardsAComputerUnit(t *testing.T) {
 		t.Fatalf("computer unit's saved order %+v", o)
 	}
 	w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 2, HasUnit: true, Args: [10]int32{14, 12}})
-	if p, _ := w.Entity(2); p.X != 14 || p.Y != 12 || p.ActorState != actorStatePatrol {
-		t.Fatalf("player unit at (%d,%d) state %#x, want (14,12) patrol kept", p.X, p.Y, p.ActorState)
+	if p, _ := w.Entity(2); p.X != 14 || p.Y != 12 || p.ActorState != actorStateAcquire || p.PostX != 14 || p.PostY != 12 {
+		t.Fatalf("player unit at (%d,%d) state %#x post (%d,%d), want (14,12) stand post (14,12)", p.X, p.Y, p.ActorState, p.PostX, p.PostY)
 	}
 	w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 3, HasUnit: true, Args: [10]int32{10, 12}})
 	if c, _ := w.Entity(3); c.X != 20 || c.Y != 20 || c.ActorState != actorStateGuard || c.PostX != 20 || c.PostY != 20 {

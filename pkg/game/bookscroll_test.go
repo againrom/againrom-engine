@@ -118,6 +118,39 @@ func TestABookScrollNeedsOneOwnedUnit(t *testing.T) {
 	if got := mw.bookScrolls([]sim.Entity{enemy}); got != nil {
 		t.Fatalf("an enemy listed %+v", got)
 	}
+	// R2-ENGINE-4315: a selection of owned units lists the union of their
+	// carried scrolls and attaches each carrying unit's own bag index.
+	ally := sim.Entity{ID: 9, Owner: sim.SelfSlot, X: 4, Y: 4, HP: 100, MaxHP: 100}
+	s2, err := sim.NewROM2Script(nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w2, err := sim.NewStockedSpelledWorld(1, sim.Bounds{Width: 16, Height: 16}, sim.ModeCanonical, sim.Terrain{},
+		[]sim.Entity{
+			{ID: 7, Owner: sim.SelfSlot, X: 3, Y: 3, HP: 100, MaxHP: 100},
+			ally,
+			{ID: 10, Owner: sim.SelfSlot, X: 5, Y: 5, HP: 100, MaxHP: 100},
+		}, s2, sim.Relations{}, nil, []sim.Stock{
+			{ID: 7, ItemInstances: []sim.ItemInstance{bookScrollItem(1)}},
+			{ID: 9, ItemInstances: []sim.ItemInstance{bookScrollItem(24), bookScrollItem(1)}},
+		}, bookScrollTable())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mw2 := &mapWorld{world: w2}
+	sel := w2.Entities()
+	gotGroup := mw2.bookScrolls(sel)
+	if len(gotGroup) != 2 {
+		t.Fatalf("owned group scrolls %+v, want 2 spells", gotGroup)
+	}
+	book := bookScrollBook(t, sel, gotGroup...)
+	mw2.attachGroupScrolls(book, sel)
+	if u := book[0].ItemCast.Units; len(u) != 2 || u[0].Owner != 7 || u[0].Index != 0 || u[1].Owner != 9 || u[1].Index != 1 {
+		t.Fatalf("spell 1 group units = %+v", u)
+	}
+	if u := book[4].ItemCast.Units; len(u) != 1 || u[0].Owner != 9 || u[0].Index != 0 {
+		t.Fatalf("spell 24 group units = %+v", u)
+	}
 }
 
 // The book's identity is the pack's: the entry's cell and key pass the release

@@ -698,7 +698,7 @@ func (s *Shop) rules() shopRules[ShopItem, ShopShelf] {
 	p := s.profile()
 	return shopRules[ShopItem, ShopShelf]{
 		places: ShopTablePlaces, wholeBasket: p.wholeBasket,
-		keepEmptied: p.keepEmptied, fallback: p.fallback,
+		keepEmptied: p.keepEmptied, wrapSellCredit: p.wrapSellCredit, fallback: p.fallback,
 		count:     func(i ShopItem) int64 { return int64(i.Count) },
 		price:     func(i ShopItem) int64 { return int64(i.Price) },
 		withCount: func(i ShopItem, n int64) ShopItem { i.Count = int32(n); return i },

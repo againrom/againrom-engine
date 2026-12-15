@@ -56,4 +56,21 @@ func TestCompileRoutesApplyProfileEmptyRule(t *testing.T) {
 	if second.Dialect() != sim.ScriptROM2 {
 		t.Fatalf("second game script dialect = %d, want the second game's", second.Dialect())
 	}
+	// R2-ENGINE-4292: a second-game trigger with a nonzero first left ID and
+	// no complete pair keeps Once = false; one with a complete pair keeps Once.
+	src := alm.Script{
+		Conditions: []alm.ScriptNode{{ID: 1, Opcode: 100}},
+		Triggers: []alm.ScriptTrigger{
+			{Once: 1, Left: []uint32{1, 0, 0}, Right: []uint32{0, 0, 0}},
+			{Once: 1, Left: []uint32{1, 0, 0}, Right: []uint32{1, 0, 0}},
+		},
+	}
+	s1, _, err := CompileScriptFrom(src, ScriptRefs{})
+	if err != nil || len(s1.Triggers()) != 2 || !s1.Triggers()[0].Once || !s1.Triggers()[1].Once {
+		t.Fatalf("first game trigger Once: %v, %+v", err, s1)
+	}
+	s2, _, err := CompileROM2ScriptFrom(src, ScriptRefs{})
+	if err != nil || len(s2.Triggers()) != 2 || s2.Triggers()[0].Once || !s2.Triggers()[1].Once {
+		t.Fatalf("second game trigger Once: %v, %+v", err, s2)
+	}
 }

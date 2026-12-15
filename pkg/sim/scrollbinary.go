@@ -48,7 +48,7 @@ func (w *World) encodeScrolls(b []byte, off int) int {
 	return off
 }
 
-func decodeScrolls(b []byte, entities []Entity, bounds Bounds, spells []SpellRule) ([]ScrollCast, int, error) {
+func decodeScrolls(b []byte, entities []Entity, bounds Bounds, spells []SpellRule, spellOf func(ItemInstance) (uint16, ScrollPower, bool)) ([]ScrollCast, int, error) {
 	if len(b) < 4 {
 		return nil, 0, fmt.Errorf("sim: truncated scroll count")
 	}
@@ -81,7 +81,11 @@ func decodeScrolls(b []byte, entities []Entity, bounds Bounds, spells []SpellRul
 		if err != nil {
 			return nil, 0, err
 		}
-		id, _, ok := ScrollSpell(item)
+		var (
+			id uint16
+			ok bool
+		)
+		id, _, ok = spellOf(item)
 		found := false
 		for _, rule := range spells {
 			if rule.ID == id && spellApplicable(rule) && (!c.AtCell || !rule.TargetsUnit) {

@@ -235,13 +235,55 @@ func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity,
 	return book, fixed
 }
 
-// bookScrolls is what the book lists from the pack: the item cast arms one
-// owned unit alone, so a group lists none.
+// bookScrolls is what the book lists from the pack: every owned unit in the
+// selection contributes its own carried scrolls (R2-ENGINE-4315); a selection
+// holding a non-owned unit lists none.
 func (mw *mapWorld) bookScrolls(selected []sim.Entity) []sim.BookScroll {
-	if len(selected) != 1 || selected[0].Owner != sim.SelfSlot {
+	if len(selected) == 0 {
 		return nil
 	}
-	return mw.world.BookScrolls(selected[0].ID)
+	for _, e := range selected {
+		if e.Owner != sim.SelfSlot {
+			return nil
+		}
+	}
+	if len(selected) == 1 {
+		return mw.world.BookScrolls(selected[0].ID)
+	}
+	var out []sim.BookScroll
+	for _, e := range selected {
+		for _, s := range mw.world.BookScrolls(e.ID) {
+			if !slices.ContainsFunc(out, func(existing sim.BookScroll) bool { return existing.Spell == s.Spell }) {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
+}
+
+// attachGroupScrolls records each carrying selected unit's own bag index on
+// a multi-unit selection's book scroll cells so each unit reads from its own
+// bag (R2-ENGINE-4315).
+func (mw *mapWorld) attachGroupScrolls(book []ui.SpellEntry, selected []sim.Entity) {
+	if len(selected) <= 1 {
+		return
+	}
+	bySpell := make(map[uint16][]ui.BookItemCastUnit)
+	for _, e := range selected {
+		if e.Owner != sim.SelfSlot {
+			continue
+		}
+		for _, s := range mw.world.BookScrolls(e.ID) {
+			bySpell[s.Spell] = append(bySpell[s.Spell], ui.BookItemCastUnit{
+				Owner: uint32(e.ID), Index: s.Index, Key: itemCastKey(s.Item),
+			})
+		}
+	}
+	for i := range book {
+		if book[i].ItemCast != nil {
+			book[i].ItemCast.Units = bySpell[uint16(book[i].ID)]
+		}
+	}
 }
 
 // Refresh on ordinary frames too: a paused selection changes without a sim
@@ -270,6 +312,7 @@ func (mw *mapWorld) pushSpellbook() {
 	mw.view.SetBookPositions(len(rows))
 	if len(selected) != 0 {
 		book, fixed := selectedSpellbook(mw.world.SpellGame(), mw.world.Rules(), selected, mw.world.Spells(), mw.spellNames, mw.view.Words(), mw.spellIcon, rows, mw.bookScrolls(selected)...)
+		mw.attachGroupScrolls(book, selected)
 		if fixed {
 			markMovedSpells(book, rows, ground, mw.bookIcons)
 			mw.view.SetSpellbookCatalog(uint32(selected[0].ID), book)

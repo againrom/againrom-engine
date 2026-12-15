@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
@@ -754,11 +755,12 @@ func ItemRecipeEqual(a, b sim.ItemInstance) bool {
 // constructor's own materialisation of an unnamed relation and not a second rule
 // stated here, so "a map with no type-5 record" and "a map whose rows are all
 // zero" differ only where the file differs from them: the forced diagonals.
-func relationFrom(groups []alm.Group, players uint32) sim.Relations {
-	rel, err := sim.NewRelations(make([]byte, players*players))
+func relationFrom(groups []alm.Group, p scriptprofile.Profile) sim.Relations {
+	rel, err := sim.NewRelations(make([]byte, p.Players*p.Players))
 	if err != nil {
 		return sim.Relations{}
 	}
+	offRosterBodies[p.OffRoster](&rel, groups)
 	for i, g := range groups {
 		slot := uint32(i) + 1
 		for k, w := range g.Relation {
@@ -769,10 +771,32 @@ func relationFrom(groups []alm.Group, players uint32) sim.Relations {
 	return rel
 }
 
+// offRosterBodies starts pairs outside the map roster by the profile's
+// offRosterRule.
+var offRosterBodies = [...]func(rel *sim.Relations, groups []alm.Group){
+	scriptprofile.OffRosterZero: func(*sim.Relations, []alm.Group) {},
+	scriptprofile.OffRosterHostileByKind: func(rel *sim.Relations, groups []alm.Group) {
+		// R2-ENGINE-4442: pairs outside the map roster start at 1 both ways
+		// when exactly one kind byte (+0x2c, with 2 stored as 0) is zero.
+		kindZero := func(g alm.Group) bool { return g.Participant == 0 || g.Participant == 2 }
+		for i, gi := range groups {
+			si := uint32(i) + 1
+			ki := kindZero(gi)
+			for j := i + 1; j < len(groups); j++ {
+				if ki != kindZero(groups[j]) {
+					sj := uint32(j) + 1
+					rel.Set(si, sj, 1)
+					rel.Set(sj, si, 1)
+				}
+			}
+		}
+	},
+}
+
 // relationFor is relationFrom at the width of script's dialect; a nil script
 // is the dialect a world with none runs under.
 func relationFor(groups []alm.Group, script *sim.Script) sim.Relations {
-	return relationFrom(groups, script.Dialect().Profile().Players)
+	return relationFrom(groups, script.Dialect().Profile())
 }
 
 // spawnBlock is everything one placement's resolution is worth: the health both

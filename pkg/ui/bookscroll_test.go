@@ -66,6 +66,46 @@ func TestABookScrollCellArmsTheItemCastAndReachesHisOwnFigure(t *testing.T) {
 	if len(*shots) != 1 || (*shots)[0] != want || v.itemCast == nil {
 		t.Fatalf("sink %+v item cast %+v, want one %+v", *shots, v.itemCast, want)
 	}
+	// R2-ENGINE-4315: a multi-unit selection sends one scroll order per
+	// selected unit carrying the scroll (from its own bag), skipping a unit
+	// without it; an inventory-selected scroll sends only for its own unit.
+	*shots = nil
+	v.SetMissionScreen(MissionScreen{MultiUnitItemCast: true})
+	const allyID, thirdID uint32 = 901, 902
+	v.SetEntities([]MapEntity{
+		{ID: panelCasterID, Owner: 1, Cell: image.Pt(3, 3), Life: LifeAlive, SpellStateKnown: true},
+		{ID: allyID, Owner: 1, Cell: image.Pt(4, 3), Life: LifeAlive, SpellStateKnown: true},
+		{ID: thirdID, Owner: 1, Cell: image.Pt(5, 3), Life: LifeAlive, SpellStateKnown: true},
+		{ID: panelVictimID, Owner: 2, Cell: image.Pt(7, 3), Life: LifeAlive},
+	})
+	v.sel = selection{panelCasterID, allyID, thirdID}
+	entries := make([]SpellEntry, 24)
+	for i := range entries {
+		entries[i] = SpellEntry{ID: uint32(i + 1), Unavailable: true}
+	}
+	entries[4] = SpellEntry{ID: 24, Unavailable: true, ItemCast: &BookItemCast{
+		Index: 2, Key: "scrollA",
+		Units: []BookItemCastUnit{
+			{Owner: panelCasterID, Index: 2, Key: "scrollA"},
+			{Owner: allyID, Index: 5, Key: "scrollB"},
+		},
+	}}
+	v.SetSpellbookCatalog(panelCasterID, entries)
+	sbClick(v, x, y)
+	vx, vy := cellPoint(v, 7, 3)
+	tapAt(v, vx, vy)
+	if len(*shots) != 2 || (*shots)[0] != (bookScrollShot{panelCasterID, panelVictimID, 2, "scrollA"}) ||
+		(*shots)[1] != (bookScrollShot{allyID, panelVictimID, 5, "scrollB"}) {
+		t.Fatalf("multi-unit book scroll shots = %+v", *shots)
+	}
+	*shots = nil
+	if !v.ArmItemCast(allyID, 5, 24, "scrollB") {
+		t.Fatal("inventory item cast refused in multi-unit selection")
+	}
+	tapAt(v, vx, vy)
+	if len(*shots) != 1 || (*shots)[0] != (bookScrollShot{allyID, panelVictimID, 5, "scrollB"}) {
+		t.Fatalf("inventory item cast shots = %+v", *shots)
+	}
 }
 
 // A second press on the armed cell clears the arm, as on a spell cell, and a

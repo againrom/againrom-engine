@@ -94,3 +94,15 @@ var lateBodies = [...]func(p scriptprofile.Profile, t, v uint32) bool{
 		return (t == typeGroup || t == typePlayer || t == typeUnit) && v >= p.LateLow && v <= p.LateHigh
 	},
 }
+
+// onceBody stores a trigger's fire-once flag: whether every trigger keeps it
+// before its pairs are read, and whether a complete mapped pair keeps it.
+type onceBody struct {
+	everyTrigger bool
+	completePair bool
+}
+
+var onceBodies = [...]onceBody{
+	scriptprofile.OnceEveryTrigger:   {everyTrigger: true},
+	scriptprofile.OnceOnCompletePair: {completePair: true},
+}

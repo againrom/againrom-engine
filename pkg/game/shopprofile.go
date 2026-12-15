@@ -16,7 +16,7 @@ type shopProfile struct {
 	arrivalRefill                                      func(*Shop, shopArrival) bool
 	resetCategoryOnFill                                bool
 	binding                                            func(*townScreen) shopBinding
-	wholeBasket, keepEmptied                           bool
+	wholeBasket, keepEmptied, wrapSellCredit           bool
 	fallback                                           ShopShelf
 	split                                              func(ShopItem, int64) (ShopItem, ShopItem)
 	home                                               func(*Shop, ShopPlace) ShopShelf
@@ -68,7 +68,7 @@ var bankShopProfile = shopProfile{
 	arrivalRefill: (*Shop).refill, visits: bankVisits,
 	blockRestock: true, resetCategoryOnFill: true,
 	binding:     (*townScreen).bankShopRow,
-	wholeBasket: true,
+	wholeBasket: true, wrapSellCredit: true,
 	keepEmptied: true, fallback: ShelfBooks,
 	rawStream: true, refillOnEntry: true, undoOnEntry: true,
 	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {

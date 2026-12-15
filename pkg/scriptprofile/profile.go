@@ -123,6 +123,11 @@ type Profile struct {
 	// UnmarkingCheck is the check operation whose Group and unit references
 	// the trigger binder's second record pass leaves unmarked; 0 for none.
 	UnmarkingCheck int32
+	// Once: where the trigger compiler stores a trigger's fire-once flag
+	// (R2-ENGINE-4292).
+	Once OnceRule
+	// OffRoster: how pairs outside the map roster start (R2-ENGINE-4442).
+	OffRoster OffRosterRule
 }
 
 // EmptyRule is what an empty map script compiles to.
@@ -209,6 +214,28 @@ const (
 	LateReferences
 )
 
+// OnceRule is where the trigger compiler stores a trigger's fire-once flag.
+type OnceRule uint8
+
+const (
+	// OnceEveryTrigger stores the trigger's fire-once flag on every trigger.
+	OnceEveryTrigger OnceRule = iota
+	// OnceOnCompletePair stores the fire-once flag only inside a condition
+	// pair whose two ids are both nonzero and mapped (R2-ENGINE-4292).
+	OnceOnCompletePair
+)
+
+// OffRosterRule is how pairs outside the map roster start.
+type OffRosterRule uint8
+
+const (
+	// OffRosterZero leaves pairs outside the roster at zero.
+	OffRosterZero OffRosterRule = iota
+	// OffRosterHostileByKind starts them hostile both ways when exactly one
+	// participant kind byte is zero (R2-ENGINE-4442).
+	OffRosterHostileByKind
+)
+
 // First is the first game's profile: its binder marks no Group through a
 // group-count check, opcode 1 (AI-452). Second is the second game's: its
 // session holds 1000 registers and 70 Players, and its other limits are the
@@ -225,7 +252,8 @@ var (
 		Triggers: Triggers, MaxID: MaxID,
 		OmittedActions: OmittedBuildTime, Drops: DropPacked, Consts: ConstValue, Omit: OmitByAnyFailure,
 		TriggerOmit: TriggersOmitOnCheck, Units: UnitByRole, Late: LateReferences,
-		InstantSlots: true, AliveHeldBody: true, UntypedAsInt: true, LateLow: 8000, LateHigh: 9999}
+		InstantSlots: true, AliveHeldBody: true, UntypedAsInt: true, LateLow: 8000, LateHigh: 9999,
+		Once: OnceOnCompletePair, OffRoster: OffRosterHostileByKind}
 	Extended = First.onExtendedMachine()
 )
 

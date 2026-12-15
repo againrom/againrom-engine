@@ -1166,17 +1166,26 @@ func (w *World) setCellEffectTime(x, y, spell, duration int32) {
 		} // legacy anchor-only records
 		if e.Mode == areaModeCloud && containsKey(e.Cells, key) {
 			e.Remaining = life
-			return
+			if !w.game.retimeAllCellEffects {
+				return
+			}
 		}
 	}
 
 	if retained := w.savedWorldEffects; retained != nil {
+		changed := false
 		for _, d := range retained.Areas {
 			if d.Root >= 0 && d.Mode == areaModeCloud && int32(d.Spell) == spell && containsKey(d.Cells, key) {
 				w.savedSpellEffects[d.Root].AE4C = life
-				w.captureSavedGraphAreas()
-				return
+				changed = true
+				if !w.game.retimeAllCellEffects {
+					w.captureSavedGraphAreas()
+					return
+				}
 			}
+		}
+		if changed {
+			w.captureSavedGraphAreas()
 		}
 	}
 	// An effect written to zero is removed on the next decay pass rather than

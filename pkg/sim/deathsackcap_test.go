@@ -51,3 +51,57 @@ func TestDeathBagMergesNothingIntoASackOfTheBuildsBound(t *testing.T) {
 		}
 	}
 }
+
+// On a second-game session map the world pass culls sacks in list order while
+// count > trunc(W/2) and at 1/21 spawns one random sack below that bound;
+// campaign maps and the first game do neither (R2-ENGINE-4446).
+func TestSecondGameSessionSackPassCullsAndSpawns(t *testing.T) {
+	b := Bounds{Width: 32, Height: 32} // limit = 16
+	makeWorld := func(second, session bool) *World {
+		w, err := NewLootWorld(7, b, ModeCanonical, Terrain{}, nil, nil, Relations{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		setTestGame(w, second)
+		w.SetBuildRules(BuildRules{SessionMap: session})
+		w.SetDeathItemDraw(func(roll DeathItemRoll, _ func() int) []ItemInstance {
+			return []ItemInstance{{Code: 0x0e01, Kind: 3, Price: roll.Min}}
+		})
+		return w
+	}
+	excess := make([]Sack, 19)
+	for i := range excess {
+		excess[i] = makeSack(int32(i+1), 5, uint32(i+1), nil)
+	}
+	w := makeWorld(true, true)
+	if err := w.ReplaceGroundSacks(excess); err != nil {
+		t.Fatal(err)
+	}
+	w.sessionSackPass()
+	if got := w.Sacks(); len(got) != 16 || got[0].X != 4 {
+		t.Fatalf("after cull: len=%d first=%+v, want len=16 first X=4", len(got), got[0])
+	}
+	// Spawn on an empty session map within 400 passes (chance 1/21 per pass).
+	wSpawn := makeWorld(true, true)
+	for i := 0; i < 400 && len(wSpawn.Sacks()) == 0; i++ {
+		wSpawn.sessionSackPass()
+	}
+	got := wSpawn.Sacks()
+	if len(got) == 0 {
+		t.Fatal("session sack pass spawned no random sack in 400 passes")
+	}
+	if s := got[0]; s.X < 10 || s.X > 22 || s.Y < 10 || s.Y > 22 || s.Gold < 100 || s.Gold > 500 {
+		t.Fatalf("spawned sack out of claimed bounds: %+v", s)
+	}
+	// Campaign (SessionMap=false) and first game stay inert.
+	for _, tc := range []struct{ second, session bool }{{true, false}, {false, true}} {
+		inert := makeWorld(tc.second, tc.session)
+		if err := inert.ReplaceGroundSacks(excess); err != nil {
+			t.Fatal(err)
+		}
+		inert.sessionSackPass()
+		if len(inert.Sacks()) != len(excess) {
+			t.Fatalf("second=%v session=%v culled to %d, want %d", tc.second, tc.session, len(inert.Sacks()), len(excess))
+		}
+	}
+}

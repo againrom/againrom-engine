@@ -37,6 +37,18 @@ type gameProfile struct {
 	// signedGoldDrop: a hand gold drop compares the amount and the purse
 	// signed, so a purse below zero drops nothing (R2-ENGINE-3573).
 	signedGoldDrop bool
+	// dropGold: how a hand gold drop finds its anchor unit (dropGoldRules,
+	// R2-ENGINE-4290).
+	dropGold dropGoldRule
+	// retimeAllCellEffects: action 29 updates every matching layer on the cell
+	// instead of stopping at the first match (R2-ENGINE-4296).
+	retimeAllCellEffects bool
+	// itemCast: how the item-cast arm admits an item and reads its cast spell
+	// (itemCastRules, R2-ENGINE-4318).
+	itemCast itemCastRule
+	// sessionSackPass: on a session map the world pass culls ground sacks past
+	// W/2 and spawns a random sack at 1/21 below W/2 (R2-ENGINE-4446).
+	sessionSackPass bool
 	// scrollPointer: a reader holds one scroll pointer. A scroll read during
 	// a started scroll cast waits in it, the started cast's release destroys
 	// it, and its own cast then pays mana; a replaced waiting scroll is lost
@@ -410,6 +422,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				selfMark:            selfMarkNone,
 				pickupIndex:         pickupIndexStored,
 				castRecovery:        castRecoveryClamped,
+				dropGold:            dropGoldCheckedHead,
+				itemCast:            itemCastScroll,
 			}
 		}},
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
@@ -424,6 +438,10 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				deathRollAt64:              true,
 				deathItemRoll:              true,
 				signedGoldDrop:             true,
+				dropGold:                   dropGoldUncheckedHead,
+				retimeAllCellEffects:       true,
+				itemCast:                   itemCastAny,
+				sessionSackPass:            true,
 				tickClock:                  nativeTickClock,
 				buildingCasters:            buildingCastersBuilt,
 				outposts:                   true,

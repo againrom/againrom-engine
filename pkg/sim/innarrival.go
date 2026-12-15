@@ -9,6 +9,7 @@ func (w *World) periodicBuildings() {
 	w.checkInnArrivalsAt(w.innTime())
 	w.checkInnPosts()
 	w.outpostPass()
+	w.sessionSackPass()
 }
 
 // checkInnPosts is each Inn's periodic check of the quests that name it

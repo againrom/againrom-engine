@@ -230,6 +230,30 @@ func TestItemCastEmptyOrNonSpellFirstEffectDropsItemWithoutCastingInBothGames(t 
 		if len(w.ScrollCasts()) != 0 || len(stacks) != 1 || stacks[0].Count != 1 {
 			t.Fatalf("cell cast of unit-only scroll lost item or started cast: stacks=%+v casts=%+v", stacks, w.ScrollCasts())
 		}
+
+		// R2-ENGINE-4318: the second game's item-cast arm accepts a bag weapon
+		// with castSpell first, runs its cast, and clears it at release without
+		// returning it to the bag; the first game refuses non-scroll kinds.
+		wWeap := spellPowerGameWorld(t, second, 23, []SpellRule{arrow}, rel, nil, caster, victim)
+		weap := ItemInstance{Code: 0x0101, Kind: 2, Price: 100, Effects: []ItemEffect{{Kind: 41, Operand: 1 | 50<<16}}}
+		wWeap.carried[0] = []ItemStack{StackItem(weap, 1)}
+		Step(wWeap, []Command{UseScroll(1, 0, 2)})
+		if !second {
+			if len(wWeap.ScrollCasts()) != 0 {
+				t.Fatalf("first game accepted non-scroll weapon cast: %+v", wWeap.ScrollCasts())
+			}
+			return
+		}
+		if len(wWeap.ScrollCasts()) != 1 {
+			t.Fatalf("second game refused bag weapon item cast: %+v", wWeap.ScrollCasts())
+		}
+		for tick := 0; tick < 60 && len(wWeap.ScrollCasts()) > 0; tick++ {
+			Step(wWeap, nil)
+		}
+		bagAfter, _ := wWeap.CarriedStacks(1)
+		if len(wWeap.ScrollCasts()) != 0 || len(bagAfter) != 0 || wWeap.entities[1].HP >= victim.HP {
+			t.Fatalf("after weapon item cast: casts=%+v bag=%+v victimHP=%d", wWeap.ScrollCasts(), bagAfter, wWeap.entities[1].HP)
+		}
 	})
 }
 
@@ -391,7 +415,10 @@ func TestUseScrollOnNonScrollItemConsumesNothing(t *testing.T) {
 		actor := spEnt(1, 2, 2)
 		actor.Owner, actor.HP, actor.MaxHP = SelfSlot, 40, 100
 		w := spellPowerGameWorld(t, second, 71, nil, Relations{}, nil, actor)
-		potion := testPotion(ItemEffect{Kind: 6, Operand: 30})
+		// The second game admits a non-scroll cast-spell item and consumes an
+		// item whose first effect is not castSpell; this non-scroll item's
+		// castSpell names no spell, so both games refuse it before taking it.
+		potion := testPotion(ItemEffect{Kind: 41, Operand: 0})
 		w.carried[0] = []ItemStack{StackItem(potion, 3)}
 		Step(w, []Command{UseScroll(1, 0, 1)})
 		after, _ := w.CarriedStacks(1)

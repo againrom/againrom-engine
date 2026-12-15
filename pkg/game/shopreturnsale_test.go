@@ -34,11 +34,32 @@ func TestSaleSkipsPriceZeroAndTakesANegativePrice(t *testing.T) {
 		s = NewShop(1000)
 		s.policy = policy
 		s.PutOnTable(cursed)
-		if paid, ok := s.SellFor(7); ok || len(s.Table()) != 1 {
-			t.Errorf("%s: a purse of 7 paid a sale of %d", name, paid)
-		}
-		if paid, ok := s.SellFor(8); !ok || paid != -8 {
-			t.Errorf("%s: a purse of 8 got %d, %v, want -8", name, paid, ok)
+		if name == "first" {
+			if paid, ok := s.SellFor(7); ok || len(s.Table()) != 1 {
+				t.Errorf("%s: a purse of 7 paid a sale of %d", name, paid)
+			}
+			if paid, ok := s.SellFor(8); !ok || paid != -8 {
+				t.Errorf("%s: a purse of 8 got %d, %v, want -8", name, paid, ok)
+			}
+		} else {
+			// R2-ENGINE-4298: the second game adds the 32-bit credit with no
+			// compare; a negative payout or overflow past 2^31-1 wraps the purse.
+			if paid, ok := s.SellFor(7); !ok || paid != -8 {
+				t.Errorf("%s: a purse of 7 got %d, %v, want -8", name, paid, ok)
+			}
+			gold := 2147483000
+			sWrap := NewShop(1000)
+			sWrap.policy = policy
+			sWrap.PutOnTable(ShopItem{Code: 0x0101, Kind: 2, Price: 2000, Count: 1})
+			if !sWrap.sellBag(&gold) || gold != -2147483296 {
+				t.Errorf("%s: wrapped purse = %d, want -2147483296", name, gold)
+			}
+			sMul := NewShop(1000)
+			sMul.policy = policy
+			sMul.PutOnTable(ShopItem{Code: 0x0101, Kind: 2, Price: 1500000000, Count: 2})
+			if paid, ok := sMul.SellFor(0); !ok || paid != -647483647 {
+				t.Errorf("%s: 32-bit imul credit = %d, %v; want -647483647, true", name, paid, ok)
+			}
 		}
 	}
 }

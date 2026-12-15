@@ -96,7 +96,11 @@ func (t *shopController) shopSell() ui.TownAction {
 		return ui.TownAction{}
 	}
 	*t.deal() = *shop
-	t.sess.Town.gold += int(paid)
+	if t.deal().profile().wrapSellCredit {
+		t.sess.Town.gold = int(int32(uint32(t.sess.Town.gold) + uint32(paid)))
+	} else {
+		t.sess.Town.gold += int(paid)
+	}
 	t.finishOriginalCitySale(candidate, before, gold, int(paid))
 	msg := fmt.Sprintf("he pays %d; you have %d", paid, t.sess.Town.Gold())
 	if left := len(t.deal().Table()); left > 0 {

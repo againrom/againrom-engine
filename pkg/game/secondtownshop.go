@@ -261,7 +261,11 @@ func (s *Shop) sellBag(gold *int) bool {
 	if !ok {
 		return false
 	}
-	*gold += int(paid)
+	if s.profile().wrapSellCredit {
+		*gold = int(int32(uint32(*gold) + uint32(paid)))
+	} else {
+		*gold += int(paid)
+	}
 	return true
 }
 

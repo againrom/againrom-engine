@@ -194,8 +194,9 @@ func secondGameScriptRows() scriptOpRows {
 			ScriptInstantMoveItem: func(w *World, in ScriptInstant, _ *castObs) {
 				w.moveScriptItem(in)
 			},
-			// R2-ENGINE-1700: the cell move to (low8 p0, low8 p1), then a
-			// computer unit's Guard order, whether or not the cell took it.
+			// R2-ENGINE-1700, R2-ENGINE-4297: an accepted cell move runs
+			// stand-down (order 0xc); a computer unit then takes Guard 0xb
+			// whether or not the cell took it.
 			ScriptInstantRelocateUnit: func(w *World, in ScriptInstant, obs *castObs) {
 				if !in.HasUnit {
 					return
@@ -204,7 +205,9 @@ func secondGameScriptRows() scriptOpRows {
 				if i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap {
 					return
 				}
-				w.relocateActor(i, in.Args[0]&0xff, in.Args[1]&0xff, obs)
+				if w.relocateActor(i, in.Args[0]&0xff, in.Args[1]&0xff, obs) {
+					w.standScriptedUnit(i, actorStateAcquire, keepOrderDestination)
+				}
 				if w.computerControlledUnit(w.entities[i]) {
 					w.standScriptedUnit(i, actorStateGuard, keepOrderDestination)
 				}

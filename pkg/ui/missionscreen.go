@@ -29,6 +29,9 @@ type MissionScreen struct {
 	MovieOnScreen bool
 	// ShroudEdge is how a shroud quad is shaded (shroudUniforms).
 	ShroudEdge ShroudEdge
+	// MultiUnitItemCast lets an inventory-selected scroll cast for its own
+	// unit even while several units are selected (R2-ENGINE-4315).
+	MultiUnitItemCast bool
 }
 
 // ShroudEdge is the shading of one shroud quad.

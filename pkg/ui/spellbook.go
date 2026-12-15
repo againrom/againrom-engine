@@ -77,11 +77,21 @@ type SpellEntry struct {
 	Autocast bool
 }
 
+// BookItemCastUnit names one selected unit's own carried scroll in a multi-unit
+// scroll order (R2-ENGINE-4315).
+type BookItemCastUnit struct {
+	Owner uint32
+	Index int
+	Key   string
+}
+
 // BookItemCast is the pack cell and item identity ArmItemCast takes for a
-// scroll a book cell shows.
+// scroll a book cell shows. Units, when non-empty, lists every selected unit
+// carrying that scroll so each reads from its own bag.
 type BookItemCast struct {
 	Index int
 	Key   string
+	Units []BookItemCastUnit
 }
 
 // covered reports a cell drawn as unavailable: no spell and no scroll.

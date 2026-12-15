@@ -35,6 +35,9 @@ type ItemPriceRow struct {
 	RowScrolls bool
 	// WrapCast keeps the low 32 bits of a cast's price (R2-ENGINE-2336).
 	WrapCast bool
+	// WrapSurcharge truncates the surcharge to 32 bits and adds it in 32 bits
+	// before the signed cap, so a wrapped total stays negative (R2-ENGINE-4299).
+	WrapSurcharge bool
 }
 
 // ItemPriceRows are the games' effect-price rows by their edition's name.
@@ -60,6 +63,7 @@ var SecondItemPrice = ItemPriceRow{
 	CostCol:           0,
 	RowScrolls:        true,
 	WrapCast:          true,
+	WrapSurcharge:     true,
 }
 
 const fixedPriceKind = 1
@@ -159,6 +163,24 @@ func EffectsPrice(base int64, effects []Effect, class ItemClass, magic, spells P
 			magnitude = int32(FormRange.Value(e.Operand))
 		}
 		points += magnitude * params[row.CostCol]
+	}
+	if row.WrapSurcharge {
+		total := int32(base) + int32(cast)
+		if points != 0 {
+			n := float64(points)
+			v := (math.Pow(1.5, n/70) + 1) * n * 50
+			if t, ok := SpellTruncate(v); ok {
+				total += int32(t)
+			} else if v > 0 && row.Cap > 0 {
+				return row.Cap
+			} else {
+				return -1 << 31
+			}
+		}
+		if row.Cap > 0 && total >= int32(row.Cap) {
+			return row.Cap
+		}
+		return int64(total)
 	}
 	price := base + cast
 	if points != 0 {

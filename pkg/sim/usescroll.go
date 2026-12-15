@@ -119,13 +119,51 @@ func scrollKind(item ItemInstance) bool {
 	return item.Kind == 4 && item.Code>>8&15 == 14 && item.Price >= 0 && len(item.Effects) <= 64
 }
 
-func ScrollSpell(item ItemInstance) (uint16, ScrollPower, bool) {
-	if !scrollKind(item) || len(item.Effects) == 0 || item.Effects[0].Kind != 41 {
+func itemCastSpell(item ItemInstance) (uint16, ScrollPower, bool) {
+	if item.Price < 0 || len(item.Effects) == 0 || len(item.Effects) > 64 || item.Effects[0].Kind != 41 {
 		return 0, ScrollPower{}, false
 	}
 	e := item.Effects[0]
 	id := uint16(uint8(shopstock.OperandLow(e.Operand)))
 	return id, scrollPowerOf(shopstock.OperandHigh(e.Operand)), id != 0
+}
+
+func ScrollSpell(item ItemInstance) (uint16, ScrollPower, bool) {
+	if !scrollKind(item) {
+		return 0, ScrollPower{}, false
+	}
+	return itemCastSpell(item)
+}
+
+// itemCastRule selects how the item-cast arm admits an item and reads its
+// cast spell.
+type itemCastRule uint8
+
+const (
+	// itemCastScroll admits only scroll-kind items and reads the spell as a
+	// scroll.
+	itemCastScroll itemCastRule = iota
+	// itemCastAny admits any bag item whose effects fit and reads the item's
+	// first castSpell effect (R2-ENGINE-4318).
+	itemCastAny
+)
+
+// itemCastRow holds one itemCastRule's bodies: the class test before the
+// first effect is read, and the reader of the item's cast spell.
+type itemCastRow struct {
+	admits func(item ItemInstance) bool
+	spell  func(item ItemInstance) (uint16, ScrollPower, bool)
+}
+
+var itemCastRules = [...]itemCastRow{
+	itemCastScroll: {
+		admits: scrollKind,
+		spell:  ScrollSpell,
+	},
+	itemCastAny: {
+		admits: func(item ItemInstance) bool { return item.Price >= 0 && len(item.Effects) <= 64 },
+		spell:  itemCastSpell,
+	},
 }
 
 func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell bool) bool {
@@ -141,17 +179,19 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 		return false
 	}
 	item := w.carried[ci][index].Instance()
-	// ITEM-259, AI-617, R2-ENGINE-2259: the scroll arm takes one unit from the
-	// pack before testing the first effect; an empty list or another first kind
-	// ends the arm with no cast started and no code returning the taken unit.
-	if !scrollKind(item) {
+	// ITEM-259, AI-617, R2-ENGINE-2259, R2-ENGINE-4318: the scroll arm takes
+	// one unit from the pack before testing the first effect; an empty list or
+	// another first kind ends the arm with no cast started and no return. The
+	// second game tests no item class (a bag weapon with castSpell first casts).
+	row := itemCastRules[w.game.itemCast]
+	if !row.admits(item) {
 		return false
 	}
 	if len(item.Effects) == 0 || item.Effects[0].Kind != 41 {
 		w.consumeCarriedUnit(ci, index)
 		return false
 	}
-	id, _, ok := ScrollSpell(item)
+	id, _, ok := row.spell(item)
 	r.spell = uint32(id)
 	rule, found := w.findSpell(uint32(id))
 	if !ok || !found || !spellApplicable(rule) {
@@ -247,7 +287,7 @@ func (w *World) armScroll(ci int, r castRequest, c ScrollCast, rule SpellRule) {
 	w.clearOrder(ci)
 	// A caster out of reach walks into it through the builder a book cast's
 	// approach uses; a caster in reach gets no move order (it stands and casts).
-	if _, power, _ := ScrollSpell(c.Item); !w.scrollInReach(w.entities[ci], c, spellRangeOf(w.rules, rule, power.Byte, rangeCast)) {
+	if _, power, _ := itemCastSpell(c.Item); !w.scrollInReach(w.entities[ci], c, spellRangeOf(w.rules, rule, power.Byte, rangeCast)) {
 		w.armCastApproach(ci, &bookCast{Retained: true, X: c.X, Y: c.Y}, 0, false)
 	} else {
 		w.commandGroup([]int{ci}, orderNone, cell{})
@@ -379,7 +419,7 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 			w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
 			continue
 		}
-		id, power, _ := ScrollSpell(c.Item)
+		id, power, _ := itemCastSpell(c.Item)
 		rule, exists := w.findSpell(uint32(id))
 		if !exists || !w.entities[ci].Living() || w.entities[ci].OffMap {
 			if !w.cancelScrollAt(ci, k) {

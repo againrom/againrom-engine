@@ -361,6 +361,25 @@ func TestAnEffectWrittenToZeroIsRemovedRatherThanWrapped(t *testing.T) {
 	if got := w.CellEffects(); len(got) != 0 {
 		t.Errorf("the world holds %+v, want nothing", got)
 	}
+	// R2-ENGINE-4296: in the second game action 29 updates every matching slot
+	// on the cell; the first game stops at the first match.
+	k := cellKey(7, 9)
+	for _, second := range []bool{false, true} {
+		w2 := scWorld(t, mustScript(t, nil, nil, nil))
+		setTestGame(w2, second)
+		w2.effects = []cellEffect{
+			{Key: k, Spell: scAreaSpell, Remaining: 500, Mode: areaModeCloud, Cells: []uint16{k}},
+			{Key: k, Spell: scAreaSpell, Remaining: 500, Mode: areaModeCloud, Cells: []uint16{k}},
+		}
+		w2.setCellEffectTime(7, 9, int32(scAreaSpell), 12)
+		want0 := uint16(500)
+		if second {
+			want0 = 12
+		}
+		if w2.effects[0].Remaining != want0 || w2.effects[1].Remaining != 12 {
+			t.Errorf("second=%v: remaining = (%d, %d), want (%d, 12)", second, w2.effects[0].Remaining, w2.effects[1].Remaining, want0)
+		}
+	}
 }
 
 func TestASeventhEffectOnOneCellIsDropped(t *testing.T) {

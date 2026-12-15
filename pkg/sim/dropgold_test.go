@@ -116,6 +116,25 @@ func TestPlayerDropGoldRefusalsChangeNothing(t *testing.T) {
 	if w.Purse(SelfSlot) != below || len(w.Sacks()) != 0 {
 		t.Fatalf("second game, purse -100: purse %#x, ground %+v", w.Purse(SelfSlot), w.Sacks())
 	}
+	// R2-ENGINE-4290: the second game anchors on the player's head unit without
+	// testing off-map or downed state, and drops nothing when the list is empty.
+	for _, head := range []Entity{
+		{ID: 1, X: 10, Y: 20, Owner: SelfSlot, HP: 10, MaxHP: 10, OffMap: true},
+		{ID: 1, X: 10, Y: 20, Owner: SelfSlot, HP: -5, MaxHP: 10},
+	} {
+		w2 := dropGoldWorld(t, 500, nil, head, Entity{ID: 2, X: 30, Y: 40, Owner: SelfSlot, HP: 10, MaxHP: 10})
+		setTestGame(w2, true)
+		Step(w2, []Command{DropGold(SelfSlot, 100, CellPoint{X: 30, Y: 40})})
+		if _, ok := dropGoldSack(t, w2, 10, 20); !ok || w2.Purse(SelfSlot) != 400 {
+			t.Fatalf("second game head %+v: purse %d sacks %+v", head, w2.Purse(SelfSlot), w2.Sacks())
+		}
+	}
+	wEmpty := dropGoldWorld(t, 500, nil, Entity{ID: 1, X: 10, Y: 20, Owner: 2, HP: 10, MaxHP: 10})
+	setTestGame(wEmpty, true)
+	Step(wEmpty, []Command{DropGold(SelfSlot, 100, CellPoint{X: 10, Y: 20})})
+	if wEmpty.Purse(SelfSlot) != 500 || len(wEmpty.Sacks()) != 0 {
+		t.Fatalf("second game empty list: purse %d sacks %+v", wEmpty.Purse(SelfSlot), wEmpty.Sacks())
+	}
 }
 
 // Gold merges into the Sack already on the cell and leaves its items alone,

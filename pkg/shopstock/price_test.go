@@ -55,6 +55,8 @@ func TestEffectsPriceMatchesBothGamesRows(t *testing.T) {
 		{"negative cost", 10000, ItemArmor, []Effect{{Kind: 6, Operand: 70}}, 4167, 4167},
 		{"between caps 9999999 and 19999999", 1000, ItemWeapon, midCap, 9_999_999, 16_440_262},
 		{"above both caps", 1000, ItemWeapon, overBothCaps, 9_999_999, 19_999_999},
+		// R2-ENGINE-4299: surcharge truncates to 32 bits before the signed cap.
+		{"wrapped surcharge stays negative", 0, ItemArmor, []Effect{{Kind: 5, Operand: 1800}}, 9_999_999, -1258865487},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := EffectsPrice(tc.base, tc.effects, tc.class, magic, spells, FirstItemPrice); got != tc.wantFirst {

@@ -36,6 +36,10 @@ type shopRules[T any, S ~int] struct {
 	// placeholder until the customer leaves; without it the entry leaves
 	// the shelf.
 	keepEmptied bool
+	// wrapSellCredit computes each place's sale credit via 32-bit imul(q, P),
+	// * 0.5 + 0.5, low dword of 64-bit truncation, and 32-bit wrapping purse
+	// add with no compare (R2-ENGINE-4298).
+	wrapSellCredit bool
 	// fallback is the shelf an item goes to when its own is out of range.
 	fallback S
 
@@ -255,13 +259,29 @@ func (d *shopDeal[T, S]) sellTotal(r shopRules[T, S]) int64 {
 	return total
 }
 
+// shopSellCredit is one place's sale credit: exact half-up in the first game,
+// or 32-bit imul(q, P) * 0.5 + 0.5 truncated to its low 32 bits in the second
+// game (R2-ENGINE-4298).
+func shopSellCredit[T any, S ~int](r shopRules[T, S], item T) int64 {
+	if !r.wrapSellCredit {
+		return shopHalfUp(r.count(item) * r.price(item))
+	}
+	prod := int32(uint32(uint16(r.count(item))) * uint32(int32(r.price(item))))
+	return int64(int32(int64(float64(prod)*0.5 + 0.5)))
+}
+
 // sellPayout is what a sale credits: trunc(quantity x price / 2 + 1/2) a
 // place, below 0 for a negative price.
 func (d *shopDeal[T, S]) sellPayout(r shopRules[T, S]) int64 {
 	var total int64
 	for _, place := range d.table {
 		if r.sold(place) {
-			total += shopHalfUp(r.count(place.ShopItem) * r.price(place.ShopItem))
+			credit := shopSellCredit(r, place.ShopItem)
+			if r.wrapSellCredit {
+				total = int64(int32(uint32(total) + uint32(credit)))
+			} else {
+				total += credit
+			}
 		}
 	}
 	return total
@@ -311,7 +331,7 @@ func (d *shopDeal[T, S]) buy(r shopRules[T, S], purse int64) (bought []T, spend 
 // R2-ENGINE-2339), as does an unsold one (DIV-5650). A sale of total 0, or
 // one the purse cannot cover, refuses.
 func (d *shopDeal[T, S]) sell(r shopRules[T, S], purse int64) (paid int64, ok bool) {
-	if d.sellTotal(r) == 0 || purse+d.sellPayout(r) < 0 {
+	if d.sellTotal(r) == 0 || !r.wrapSellCredit && purse+d.sellPayout(r) < 0 {
 		return 0, false
 	}
 	kept := make([]shopPlace[T, S], 0, len(d.table))
@@ -320,7 +340,12 @@ func (d *shopDeal[T, S]) sell(r shopRules[T, S], purse int64) (paid int64, ok bo
 			kept = append(kept, place)
 			continue
 		}
-		paid += shopHalfUp(r.count(place.ShopItem) * r.price(place.ShopItem))
+		credit := shopSellCredit(r, place.ShopItem)
+		if r.wrapSellCredit {
+			paid = int64(int32(uint32(paid) + uint32(credit)))
+		} else {
+			paid += credit
+		}
 		if r.unshelved == nil || !r.unshelved(place.ShopItem) {
 			d.returnToShelf(r, r.shelve(place.ShopItem), place.ShopItem)
 		}

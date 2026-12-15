@@ -8,15 +8,27 @@ type itemCastSelection struct {
 	spell    uint32
 	key      string
 	fromBook bool
+	units    []BookItemCastUnit
 }
 type MapItemCast func(owner uint32, index int, key string, victim uint32, x, y int, atCell bool)
 
 func (v *Viewer) SetItemCastSink(sink MapItemCast) { v.itemCastSink = sink }
 
+func (v *Viewer) itemCastOwnerPresent(present []MapEntity, owner uint32) bool {
+	if !v.missionScreen.MultiUnitItemCast {
+		return len(present) == 1 && present[0].ID == owner && (v.localOwner == 0 || present[0].Owner == v.localOwner)
+	}
+	for _, e := range present {
+		if e.ID == owner {
+			return v.localOwner == 0 || e.Owner == v.localOwner
+		}
+	}
+	return false
+}
+
 func (v *Viewer) ArmItemCast(owner uint32, index int, spell uint32, key string) bool {
 	present := presentSelected(v.sel, v.entities)
-	if v.itemCastSink == nil || len(present) != 1 || present[0].ID != owner ||
-		v.localOwner != 0 && present[0].Owner != v.localOwner || index < 0 || spell == 0 {
+	if v.itemCastSink == nil || !v.itemCastOwnerPresent(present, owner) || index < 0 || spell == 0 {
 		return false
 	}
 	v.armed, v.selectedSpell, v.aimed = false, 0, commandNone
@@ -29,6 +41,21 @@ func (v *Viewer) ArmItemCast(owner uint32, index int, spell uint32, key string) 
 func (v *Viewer) pressBookScroll(spell uint32, s BookItemCast) {
 	if c := v.itemCast; c != nil && c.spell == spell && c.index == s.Index && c.key == s.Key {
 		v.clearScrollCast()
+		return
+	}
+	if len(s.Units) > 0 {
+		present := presentSelected(v.sel, v.entities)
+		if v.itemCastSink == nil || len(present) == 0 || s.Index < 0 || spell == 0 {
+			return
+		}
+		for _, e := range present {
+			if v.localOwner != 0 && e.Owner != v.localOwner {
+				return
+			}
+		}
+		v.armed, v.selectedSpell, v.aimed = false, 0, commandNone
+		v.armScrollCast(&itemCastSelection{owner: v.spellbookOwner, index: s.Index, spell: spell, key: s.Key, fromBook: true, units: append([]BookItemCastUnit(nil), s.Units...)})
+		v.cmdOverlayHidden = false
 		return
 	}
 	if v.ArmItemCast(v.spellbookOwner, s.Index, spell, s.Key) {
@@ -73,9 +100,31 @@ func (v *Viewer) releaseItemCast(x, y int) {
 		v.clearScrollCast()
 	}
 	present := presentSelected(v.sel, v.entities)
-	if len(present) != 1 || present[0].ID != c.owner {
-		v.clearScrollCast()
-		return
+	var targets []BookItemCastUnit
+	if len(c.units) > 0 {
+		inSel := make(map[uint32]bool, len(present))
+		for _, e := range present {
+			if v.localOwner != 0 && e.Owner != v.localOwner {
+				v.clearScrollCast()
+				return
+			}
+			inSel[e.ID] = true
+		}
+		for _, u := range c.units {
+			if inSel[u.Owner] {
+				targets = append(targets, u)
+			}
+		}
+		if len(targets) == 0 {
+			v.clearScrollCast()
+			return
+		}
+	} else {
+		if !v.itemCastOwnerPresent(present, c.owner) {
+			v.clearScrollCast()
+			return
+		}
+		targets = []BookItemCastUnit{{Owner: c.owner, Index: c.index, Key: c.key}}
 	}
 	col, row, inside := v.groundCellAt(float64(x), float64(y))
 	if !inside {
@@ -85,5 +134,7 @@ func (v *Viewer) releaseItemCast(x, y int) {
 		return
 	}
 	_, hit, hasHit := v.hoverMask(x, y)
-	v.itemCastSink(c.owner, c.index, c.key, hit, col, row, !hasHit)
+	for _, u := range targets {
+		v.itemCastSink(u.Owner, u.Index, u.Key, hit, col, row, !hasHit)
+	}
 }

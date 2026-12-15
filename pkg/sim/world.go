@@ -2804,7 +2804,7 @@ func (w *World) Bounds() Bounds { return w.bounds }
 // already consume; callers cannot retain or mutate the underlying record.
 func (w *World) CastingSpell(id EntityID) (spell uint16, remaining uint8, ok bool) {
 	if i, exists := w.scrollIndex(id); exists && w.scrollCasts[i].Started {
-		spell, _, _ = ScrollSpell(w.scrollCasts[i].Item)
+		spell, _, _ = itemCastSpell(w.scrollCasts[i].Item)
 		return spell, w.scrollCasts[i].Remaining, true
 	}
 	ei := indexOfEntity(w.entities, id)

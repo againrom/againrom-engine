@@ -47,6 +47,31 @@ func TestGameMenuContextReadsLiveOrderedRelations(t *testing.T) {
 	if again := gameMenuContext(mw, false, ""); !slices.Equal(again.Relations, kept) {
 		t.Fatalf("relations read again %+v, want %+v", again.Relations, kept)
 	}
+	// R2-ENGINE-4440, R2-ENGINE-4441: in the second game Silent is bit 0x04
+	// in M[SelfSlot][slot] (mask 0x17).
+	s2, err := sim.NewROM2Script(nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w2, err := sim.NewRelatedWorld(1, scenarioBounds, sim.ModeCanonical, sim.Terrain{}, []sim.Entity{
+		scenarioFighter(1, sim.SelfSlot, 1, 1),
+		scenarioFighter(2, 5, 4, 1),
+	}, s2, sim.Relations{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mw2 := &mapWorld{world: w2}
+	ctx2 := gameMenuContext(mw2, false, "")
+	ctx2.Relations[0].Marks[ui.DiplomacySilent] = true
+	ctx2.Relations[0].Marks[ui.DiplomacyVisible] = true
+	ctx2.Diplomacy(ctx2.Relations)
+	sim.Step(w2, mw2.pending)
+	if got := w2.Relations().Byte(sim.SelfSlot, 5); got != 0x14 {
+		t.Fatalf("second game relation after Silent+Visible = %#x, want 0x14", got)
+	}
+	if again2 := gameMenuContext(mw2, false, ""); !again2.Relations[0].Marks[ui.DiplomacySilent] || !again2.Relations[0].Marks[ui.DiplomacyVisible] {
+		t.Fatalf("second game relations read back %+v", again2.Relations)
+	}
 }
 
 type menuSettingsPlayer struct {

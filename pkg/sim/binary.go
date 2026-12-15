@@ -3333,7 +3333,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 	if err != nil {
 		return err
 	}
-	scrolls, scrollUsed, err := decodeScrolls(tail[used+gused+sused+cused+eused+tused+pused+spused+iwused+caused+ssused+stused+itemUsed:], ents, b, spells)
+	scrolls, scrollUsed, err := decodeScrolls(tail[used+gused+sused+cused+eused+tused+pused+spused+iwused+caused+ssused+stused+itemUsed:], ents, b, spells, itemCastSpell)
 	if err != nil {
 		return err
 	}
@@ -3351,6 +3351,12 @@ func (w *World) unmarshalBinary(data []byte) error {
 	game := newGameProfile(st.script.Dialect())
 	if w.formGame != nil {
 		game = *w.formGame
+	}
+	itemCast := itemCastRules[game.itemCast]
+	for _, c := range scrolls {
+		if !itemCast.admits(c.Item) {
+			return fmt.Errorf("sim: invalid reserved scroll")
+		}
 	}
 	rel = rel.sized(game.scriptLimits().Players)
 	dead, err := decodeOriginalDead(data[deadStart:deadEnd], b, ents, carried, equipment, game.decay)

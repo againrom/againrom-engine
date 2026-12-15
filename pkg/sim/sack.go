@@ -287,6 +287,48 @@ func (w *World) deathBagAt(x, y int32, items []ItemInstance) []ItemInstance {
 	return items
 }
 
+// sessionSackPass is the second game's multiplayer ground-sack pass
+// (R2-ENGINE-4446): while the list holds more than trunc(W/2) sacks it removes
+// sacks from the head in list order; then at 1/21 below that bound it adds one
+// random sack with 0..3 items in [10, 500] and 100..500 gold.
+func (w *World) sessionSackPass() {
+	if !w.game.sessionSackPass || !w.build.SessionMap {
+		return
+	}
+	limit := int(w.bounds.Width) / 2
+	for len(w.sacks) > limit {
+		s := w.sacks[0]
+		w.sacks = w.sacks[1:]
+		if w.savedCellPlanes != nil {
+			w.removeSavedSackCell(uint16(s.X) | uint16(s.Y)<<8)
+		}
+		if s.ObjectID != 0 && w.savedObjects != nil {
+			_ = w.savedObjects.RetireSack(s.ObjectID, s.Gold)
+		}
+	}
+	if w.rng.uniform(20) != 0 || len(w.sacks) >= limit || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
+		return
+	}
+	count := int(w.rng.uniform(3))
+	var items []ItemInstance
+	if count > 0 && w.deathItems != nil {
+		list := w.deathItems(DeathItemRoll{Min: 10, Max: 500, Mask: 0x2bffffff}, func() int { return int(w.rng.raw()) })
+		if len(list) > 0 {
+			for k := 0; k < count; k++ {
+				if it := list[w.rng.uniform(int32(len(list)-1))]; !it.Empty() {
+					items = append(items, it.Clone())
+				}
+			}
+		}
+	}
+	x := int32(w.rng.uniform(int32(byte(w.bounds.Width-20)))) + 10
+	y := int32(w.rng.uniform(int32(byte(w.bounds.Height-20)))) + 10
+	gold := uint32(w.rng.uniform(400) + 100)
+	if sackFault(w.bounds, Sack{X: x, Y: y}) == nil && w.terminalLootGround(x, y) {
+		w.pourSack(x, y, gold, items)
+	}
+}
+
 // Sacks returns the world's ground sacks, in the world's own ascending
 // order, as a fresh copy with each item list copied too: mutating the
 // result, or any item list in it, cannot reach the world it came from.

@@ -549,8 +549,11 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			rep.DroppedTriggers = append(rep.DroppedTriggers, i)
 			continue
 		}
+		once := onceBodies[p.Once]
 		var out sim.ScriptTrigger
-		out.Once = t.Once != 0
+		if once.everyTrigger {
+			out.Once = t.Once != 0
+		}
 		// The latch is the trigger's position in the MAP's array, not in this
 		// slice — a dropped trigger leaves its latch unused rather than shifting
 		// every later one onto its neighbour's.
@@ -562,6 +565,13 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			// comparison against register zero.
 			if left == 0 || right == 0 {
 				continue
+			}
+			if once.completePair {
+				if _, lok := registerOf[left]; lok {
+					if _, rok := registerOf[right]; rok {
+						out.Once = t.Once != 0
+					}
+				}
 			}
 			out.Pairs[k] = sim.ScriptPair{
 				Left:  lookupOr0(registerOf, left),
