@@ -1710,6 +1710,8 @@ func (e *MapEditor) promptSpecBase() (popupSpec, bool) {
 		return e.playerDeleteSpec(), true
 	case promptCopyLayers:
 		return e.copyLayersSpec(), true
+	case promptPictureCrop:
+		return e.pictureCropSpec(), true
 	}
 	w := e.popupWide(popPrompt, min(560, e.window.X-16))
 	text := w - 2*popupPad - 60
@@ -2424,6 +2426,7 @@ func (e *MapEditor) chromePointer(in Input, now time.Time) bool {
 	}
 	if e.uiDown {
 		e.graphDrag(p, in.PrimaryDown)
+		e.cropDrag(p, in.PrimaryDown)
 		e.carryMove(p, in.PrimaryDown)
 		if !in.PrimaryDown {
 			e.uiDown = false
@@ -2554,6 +2557,9 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 			return
 		case promptCopyLayers:
 			e.copyLayersPress(p)
+			return
+		case promptPictureCrop:
+			e.cropPress(p)
 			return
 		}
 		if e.promptListPress(p) {

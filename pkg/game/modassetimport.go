@@ -180,14 +180,22 @@ func (x *MapInspector) hostFileBytes(source string, limit int64, check func([]by
 	if st.IsDir() {
 		return nil, notFile
 	}
-	if st.Size() > limit {
-		return nil, fmt.Errorf(x.word("editor.asset.err.size"), limit)
-	}
-	data, err := os.ReadFile(source)
-	if err != nil {
-		return nil, x.hostFileError(source, err)
+	var data []byte
+	if c := x.cropped; c != nil && c.source == source {
+		data = c.png
+	} else {
+		if st.Size() > limit {
+			return nil, fmt.Errorf(x.word("editor.asset.err.size"), limit)
+		}
+		if data, err = os.ReadFile(source); err != nil {
+			return nil, x.hostFileError(source, err)
+		}
 	}
 	if err := check(data); err != nil {
+		var wrong *wrongPictureSize
+		if errors.As(err, &wrong) {
+			return nil, x.pictureCrop(source, wrong)
+		}
 		return nil, x.inLanguage(err)
 	}
 	return data, nil
@@ -284,6 +292,9 @@ type modDraftFile struct {
 // nil it is its own undo step, and again repeats it; else it runs in step w.
 func (s *mapInspectionEdits) importModFiles(w *editorWorkspaceState, im pageImport, replace bool, again func() (*ui.InspectionDocument, error)) ([]string, *ui.InspectionDocument, error) {
 	rels, ask := s.importPlaces(im.files, replace || im.own)
+	if ask == nil {
+		defer func() { s.inspector.cropped = nil }()
+	}
 	if ask != nil {
 		if w == nil {
 			s.assetAsk = &modAssetRequest{again: again}
@@ -370,6 +381,7 @@ func (s *mapInspectionEdits) setModAsset(key, value string) (*ui.InspectionDocum
 		ask := s.assetAsk
 		s.assetAsk = nil
 		if ask == nil || value != "confirmed" {
+			s.inspector.cropped = nil
 			return nil, true, nil
 		}
 		d, err := ask.again()

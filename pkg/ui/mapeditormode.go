@@ -92,6 +92,9 @@ const (
 	// promptCopyLayers asks which layers Ctrl+C copies of a selection box;
 	// from the Tools menu it keeps the choice and copies nothing.
 	promptCopyLayers
+	// promptPictureCrop cuts a picture of the wrong size down to the size
+	// its kind takes; crop holds the picture, the frame and the action.
+	promptPictureCrop
 )
 
 // modPick is what a promptModChoice holds: the one field whose choices are
@@ -137,6 +140,8 @@ type editorPrompt struct {
 	pick *modPick
 	// layers is what a promptCopyLayers holds.
 	layers *copyPrompt
+	// crop is what a promptPictureCrop holds.
+	crop *cropPrompt
 }
 
 func (p editorPrompt) open() bool { return p.kind != promptNone }

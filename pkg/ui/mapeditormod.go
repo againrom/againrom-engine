@@ -264,6 +264,11 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 			e.askLeave(leaveStep{open: true, source: leave.Folder, workspace: true})
 			return nil
 		}
+		var crop *PictureCrop
+		if errors.As(err, &crop) {
+			e.askCrop(crop, key, value)
+			return nil
+		}
 		var ask *WorkspaceConfirmation
 		if errors.As(err, &ask) {
 			e.askModQuestion(ask, "")

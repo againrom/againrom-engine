@@ -268,9 +268,20 @@ func TestSpeakerFaceIsTheImport(t *testing.T) {
 			}
 			source := facePNG(t)
 			face, _ := os.ReadFile(source)
-			id, err := s.AddSpeaker(speakerLady, "Lady", source)
+			// The small face is a request to cut: the crop saved takes the
+			// file's place, once, and the import writes it as a right-sized one.
+			_, cropErr := s.AddSpeaker(speakerLady, "Lady", small)
+			var crop *ui.PictureCrop
+			if !errors.As(cropErr, &crop) || crop.Want != speakerPictureSize() || crop.Picture.Bounds().Size() != image.Pt(4, 4) {
+				t.Fatalf("the small face answered %v, want a crop request", cropErr)
+			}
+			crop.Use(face)
+			id, err := s.AddSpeaker(speakerLady, "Lady", small)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if s.inspector.cropped != nil {
+				t.Fatal("the crop outlived the import")
 			}
 			rel := mod.AssetsFolder + "/speakers/" + itoa(id) + ".png"
 			if len(s.undoWorkspace) != steps+1 || !bytes.Equal(s.workspace.Project.Files[rel], face) || !reflect.DeepEqual(before, tree(t, dir)) {

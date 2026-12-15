@@ -260,7 +260,7 @@ func TestModFieldsSetEveryPageTheModReaderLoads(t *testing.T) {
 		}},
 		{pagesInstall, func(t *testing.T, _ *MapInspector) modPageCase {
 			return modPageCase{scope: ui.ModSpeakersScope, add: adds(ui.ModSpeakersScope, speakersAddKey, facePNGSized(t, size.X, size.Y)),
-				set: [2]string{"speaker.0.name", "Karl"}, refuse: [3]string{speakersAddKey, facePNGSized(t, size.X+1, size.Y), fmt.Sprint(size.X + 1)},
+				set: [2]string{"speaker.0.name", "Karl"}, refuse: [3]string{speakersAddKey, "", "path of a PNG"},
 				finds: func(_ mod.Entry, res modrt.Result) bool {
 					return len(res.Speakers.Speakers) == 1 && res.Speakers.Speakers[0].Name == "Karl"
 				}}

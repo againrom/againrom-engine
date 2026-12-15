@@ -69,6 +69,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor makes the map's mod folder itself when an action needs one (a speaker on the dialogue page of a map opened from a file or a new map), in the mods folder of the mod window's start screen; with no mods folder set it says so in words.
 - [BASE] One tavern character can offer several missions in a chapter: tavern rows take an order, the next row is offered once the current mission is taken, and the editor and its MCP tools add the next row.
 - [BASE] A new trigger action "Order a unit" gives one unit or hero an order in both games, or the order "stand", which clears its order and leaves it idle; the map editor and the trigger MCP tool write it, and it needs an extended map.
+- [BASE] In the map editor a speaker picture or spell icon of the wrong size opens a crop window: move and resize a frame of the right shape over the picture, see the result, and save it at the exact size.
 
 ## 0.171.0
 

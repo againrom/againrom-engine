@@ -32,6 +32,7 @@ type question struct {
 	list        *Picker
 	listRows    int
 	grid        *popupGrid
+	canvas      *popupCanvas
 	high        int
 	notes       []string
 	state       bool
@@ -114,6 +115,10 @@ func (q question) spec(keys string, title, body *text.Font, encode func(string) 
 	s.LabelWidth, s.Notes = enc.LabelWidth, nil
 	if wide != nil {
 		w = wide(w)
+	}
+	if q.canvas != nil {
+		s.Canvas = q.canvas
+		w = max(w, q.canvas.Sheet.X+2*popupPad+4)
 	}
 	s.Width = min(w, window.X-16)
 	s.Notes = q.notes

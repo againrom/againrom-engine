@@ -23,6 +23,7 @@ import (
 // steps one; it opens no scheduler, save store or audio device. All installed
 // resources are read-only.
 type MapInspector struct {
+	cropped        *croppedPicture // the crop the modder saved, read in place of its host file once
 	modOutput      string
 	archives       *Archives
 	tiles          *terrain.Tileset

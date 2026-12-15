@@ -572,6 +572,8 @@ func (e *MapEditor) keyEnter(string) error {
 		return nil
 	case promptCopyLayers:
 		return e.copyLayersGo()
+	case promptPictureCrop:
+		return e.cropSave()
 	case promptPlace:
 		return nil
 	case promptField, promptWorkspace:

@@ -22,6 +22,8 @@ var (
 	// editorGridInk is the map grid's line.
 	editorGridInk = color.RGBA{0x60, 0x58, 0x48, 255}
 	editorGhost   = color.RGBA{128, 128, 128, 128}
+	// cropShadeInk dims the part of a picture outside the crop frame.
+	cropShadeInk = color.RGBA{A: 150}
 	// legendMutedInk is the label of a legend row whose player is not shown.
 	legendMutedInk = color.RGBA{0x7a, 0x70, 0x5c, 255}
 	// The height mode icons' ground and the part a stroke lifts.
