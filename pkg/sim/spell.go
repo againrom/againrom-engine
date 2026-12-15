@@ -535,7 +535,7 @@ func (w *World) pointEffectRefusal(ci, vi int, rule SpellRule, power int32) stri
 	if kind == EffectNone {
 		return "row carries no effect kind"
 	}
-	if effectIsTimed(mode) && duration == 0 {
+	if effectIsTimed(mode) && duration == 0 && !w.spellRow().pulseBeforeFreeze {
 		return "effect duration is zero"
 	}
 	return ""
@@ -2870,6 +2870,9 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 	if rule.Restorative && !rule.Damaging && w.healArmRules(caster) {
 		return w.listedHealPatient(ci, rule, reach)
 	}
+	row := w.spellRow().second(rule)
+	scoreArea := row.scoreRadius > 0 && caster.AutoSpell == rule.ID && isMage(caster) && !w.computerControlledUnit(caster)
+	keepVictim := scoreArea && caster.HasAttackTarget && caster.AttackTargetKind == AttackTargetUnit
 	var sight autoChoiceSight
 	var best EntityID
 	var bestTier int
@@ -2918,7 +2921,7 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 			}
 			// A unit fighting the enemy a player ordered it onto casts at that
 			// enemy and at no other, however near another hostile stands.
-			if holdsOrderedVictim(caster) && t.ID != caster.AttackTarget {
+			if (keepVictim || holdsOrderedVictim(caster)) && t.ID != caster.AttackTarget {
 				continue
 			}
 			// Nearest wins, so the key ascends with the distance.
@@ -2945,7 +2948,7 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 			}
 			key = int64(t.HP) - int64(t.MaxHP)
 		}
-		if !w.autoChoiceSees(ci, i, &sight) {
+		if !(keepVictim && w.build.AppendAreaTarget) && !w.autoChoiceSees(ci, i, &sight) {
 			continue
 		}
 		better := !found
@@ -2966,6 +2969,9 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 		if better {
 			best, bestTier, bestDistance, bestDeficit, found = t.ID, tier, distance, key, true
 		}
+	}
+	if found && scoreArea && !w.positiveAreaScore(ci, best, row) {
+		return 0, false
 	}
 	return best, found
 }

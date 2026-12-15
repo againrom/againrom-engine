@@ -100,6 +100,7 @@ type skillAwardProfile struct {
 	// offMainDivisor, when positive, pays ceil(X / offMainDivisor) into a
 	// skill that is neither the actor's main skill nor freeSkill.
 	offMainDivisor int64
+	sessionDivisor int64
 	freeSkill      int32
 	// raise: the test that raises a skill (skillRaises).
 	raise skillRaiseRule
@@ -162,7 +163,7 @@ var firstGameSkillAward = skillAwardProfile{victimRow: true, mind: mindBinary64,
 // secondGameSkillAward is the second game's award (R2-ENGINE-480,
 // R2-ENGINE-486, R2-ENGINE-488, R2-ENGINE-1156, R2-ENGINE-1157,
 // R2-ENGINE-1158).
-var secondGameSkillAward = skillAwardProfile{offMainDivisor: 8, freeSkill: 5, raise: raiseAtNextLevel,
+var secondGameSkillAward = skillAwardProfile{sessionDivisor: 5, offMainDivisor: 8, freeSkill: 5, raise: raiseAtNextLevel,
 	standingVictim: true, victimPay: victimPaysComputer, ownedAttacker: true, spellNeedsMage: true, standingKiller: true,
 	victimRow: true, victimKinds: maxVictimKinds, paysNegative: true, mind: mindBinary64}
 
@@ -309,7 +310,11 @@ func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
 	if d := award.offMainDivisor; d > 0 && slot != award.freeSkill && slot != a.MainSkill {
 		gain = (gain + d - 1) / d
 	}
-	if cap := int64(w.rules.SkillXP(level+1) - w.rules.SkillXP(level)); gain > cap {
+	cap := int64(w.rules.SkillXP(level+1) - w.rules.SkillXP(level))
+	if w.build.SessionMap && award.sessionDivisor > 0 {
+		cap /= award.sessionDivisor
+	}
+	if gain > cap {
 		gain = cap
 	}
 	if a.ActorLoad.Source.Class == 2 {

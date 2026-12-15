@@ -141,8 +141,9 @@ type EquipMod struct {
 // assignments and leave only its additive numbers. A nil Weapon is a BARE
 // character, which is a state of the original and not a hole in this one.
 type Loadout struct {
-	Weapon *Weapon
-	Mod    EquipMod
+	StoredExperience *uint32
+	Weapon           *Weapon
+	Mod              EquipMod
 
 	// RotationSpeed is the definition-row base term. See the type doc above.
 	RotationSpeed int32
@@ -320,18 +321,19 @@ func (h Hero) RecomputeWithSkillXP(p Profile, l Loadout, live [SkillSlots]int32)
 
 func (h Hero) recompute(p Profile, l Loadout, live *[SkillSlots]int32) Derived {
 	// A slot at level L accounts for S(L) experience unless the caller holds
-	// the live per-slot counters; all six slots are summed, slot 0 included.
+	// the live per-slot counters.
 	var skillXP [SkillSlots]int32
-	var experienceSum int64
 	for i, level := range h.Skill {
 		if live != nil {
 			skillXP[i] = (*live)[i]
 		} else {
 			skillXP[i] = l.Rules.SkillXPExtended(level)
 		}
-		experienceSum += int64(skillXP[i])
 	}
-	experience := int32(min(experienceSum, math.MaxInt32))
+	experience := l.Rules.PoolExperience(skillXP)
+	if l.StoredExperience != nil {
+		experience = l.Rules.StoredPoolExperience(int32(*l.StoredExperience), skillXP)
+	}
 
 	// The weapon's additive part joins the worn items' terms before the
 	// clamps, as the original's modifier block holds both (HERO-MOD-016);
@@ -339,9 +341,7 @@ func (h Hero) recompute(p Profile, l Loadout, live *[SkillSlots]int32) Derived {
 	bare := Combat{AttackChargeTime: BareChargeTime, AttackRelaxTime: BareRelaxTime, Reach: 1, SkillSlot: activeSkill(l.Weapon)}
 	combat := FoldWeapon(bare, l.Weapon, h.Skill[SkillGeneral])
 	mod := l.Mod
-	// The pools grow by the experience the rules sum: all six slots in the
-	// first game, the five school slots in the second (R2-ENGINE-579).
-	in := HumanInput{Skill: h.Skill, Active: activeSkill(l.Weapon), Experience: l.Rules.PoolExperience(skillXP),
+	in := HumanInput{Skill: h.Skill, Active: activeSkill(l.Weapon), Experience: experience,
 		Fighter: p.Fighter, ManaPool: p.ManaColumn, Rider: p.Rider, TrainingCap: l.Rules.SkillCap(),
 		Speed: h.AuthoredSpeed, Sight: h.AuthoredSight, HealthMax: h.AuthoredHealthMax, ManaMax: h.AuthoredManaMax,
 		Terms: HumanTerms{HealthMax: mod.HealthMax, ManaMax: mod.ManaMax, Sight: mod.Sight << 8, SkillBonus: mod.SkillBonus,

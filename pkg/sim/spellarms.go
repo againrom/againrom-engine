@@ -189,6 +189,8 @@ func (w *World) landEffectDeltaMode(ti int, rule SpellRule, kind EffectKind, mag
 // P << 4 (R2-ENGINE-022); on every arm, the Effect renewal that keeps the
 // larger magnitude and duration (R2-ENGINE-986, R2-ENGINE-454).
 type secondArmRow struct {
+	scoreRadius                                           int32
+	leadCandidate                                         bool
 	drawnDuration, blankCurse, keepsLarger, powerDuration bool
 	// skipsFirstHealth: the first attach changes no health (R2-ENGINE-986).
 	skipsFirstHealth bool
@@ -205,15 +207,15 @@ const PrismaticSpellID = 14
 
 var spellArms = [...]spellArm{
 	{arm: 1, creatureAim: creatureAimVictim, second: renews},
-	{arm: 2, creatureAim: creatureAimVictimCell, burst: true, speedFlight: true, second: renews},
-	{arm: 3, creatureAim: creatureAimVictimCell, second: renews},
+	{arm: 2, creatureAim: creatureAimVictimCell, burst: true, speedFlight: true, second: secondArmRow{keepsLarger: true, scoreRadius: 1, leadCandidate: true}},
+	{arm: 3, creatureAim: creatureAimVictimCell, second: secondArmRow{keepsLarger: true, scoreRadius: 2, leadCandidate: true}},
 	{arm: 4, selfAimed: true, second: renews},
 	{arm: 5, magnitude: halfPower, formulaMagnitude: true, lastingDuration: true, autoCast: autoCastPlace{3, 2, autoCastNoRole},
 		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renews},
 	{arm: 6, heals: true, autoCast: autoCastPlace{1, 0, autoCastHealer}, creatureAim: creatureAimCaster, second: renews},
 	{arm: 7, magnitude: slowMagnitude, formulaMagnitude: true, creatureAim: creatureAimVictimCell, caption: captionRow{kind: SpellCaptionSpeed},
 		second: renews},
-	{arm: 8, poisonScaled: true, formulaMagnitude: true, creatureAim: creatureAimVictimCell, second: secondArmRow{keepsLarger: true, skipsFirstHealth: true}},
+	{arm: 8, poisonScaled: true, formulaMagnitude: true, creatureAim: creatureAimVictimCell, second: secondArmRow{keepsLarger: true, skipsFirstHealth: true, scoreRadius: 2}},
 	{arm: 9, creatureAim: creatureAimStepCell, second: renews},
 	{arm: 10, magnitude: halfPower, formulaMagnitude: true, lastingDuration: true, autoCast: autoCastPlace{3, 3, autoCastNoRole},
 		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renews},
@@ -235,7 +237,7 @@ var spellArms = [...]spellArm{
 	{arm: 19, creatureAim: creatureAimVictimCell, second: renews},
 	{arm: 20, applies: true, atActor: true, stoneCurse: true, attachAward: true, lastingDuration: true, durationLaw: lawSegmented,
 		second: secondArmRow{drawnDuration: true, blankCurse: true, keepsLarger: true}, creatureAim: creatureAimVictim},
-	{arm: 21, creatureAim: creatureAimVictimCell, second: renews},
+	{arm: 21, creatureAim: creatureAimVictimCell, second: secondArmRow{keepsLarger: true, scoreRadius: 2}},
 	{arm: 22, magnitude: halfPower, formulaMagnitude: true, lastingDuration: true, autoCast: autoCastPlace{3, 1, autoCastNoRole},
 		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renews},
 	{arm: 23, applies: true, atActor: true, sparesMages: true, own: ownEffect{EffectBless, true}, opposite: 27, formulaMagnitude: true, lastingDuration: true,

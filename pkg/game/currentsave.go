@@ -333,7 +333,7 @@ func applyCurrentCityHuman(unit *sav.CityUnitData, p mapload.PartyMember, table 
 		if err != nil {
 			return err
 		}
-		if p.Carry != nil {
+		if p.Carry != nil && !mapload.TableRules(table).UsesSchoolPoolExperience() {
 			h.Experience = 0
 			for _, xp := range p.Carry.SkillXP {
 				h.Experience += uint32(xp)

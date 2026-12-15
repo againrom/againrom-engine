@@ -7,10 +7,10 @@ func prismaticBodyPrimary(target Entity, rule SpellRule) bool {
 	return spellArmOf(rule.arm()).prismatic && !target.Living()
 }
 
-// prismaticGroup is the group whose shared sight chooses the secondaries:
+// castGroup is the group whose shared sight chooses the secondaries:
 // the caster's saved Group, else its command or map group, else the caster
 // alone. A player order has already built a one-member command group.
-func (w *World) prismaticGroup(ci int) aiGroup {
+func (w *World) castGroup(ci int) aiGroup {
 	c := w.entities[ci]
 	if g := w.savedGroupFor(c.ID); g != nil {
 		if members, ok := w.savedLiving(g); ok && containsIndex(members, ci) {
@@ -67,25 +67,26 @@ func (w *World) prismaticTurnCost(facing uint8, caster, candidate Entity) uint32
 // A caster-less cast has no group and answers the primary alone. The primary's
 // alarm and hostility flip come first (AI-DIPLO-084).
 func (w *World) prismaticVictims(ci, ti int, rule SpellRule, power int32) []int {
-	limit := rule.RayLimit(power)
 	if ci < 0 || ci >= len(w.entities) {
 		return []int{ti}
 	}
 	w.flipOnBlow(ci, ti, blowDirect)
-	cands := w.candidates(w.prismaticGroup(ci))
+	cands := w.candidates(w.castGroup(ci))
 	if len(cands) == 0 {
 		return []int{ti}
 	}
 	caster := w.entities[ci]
+	reach := rayReachRules[w.game.rayReach]
+	radius, power := reach.span(w, ci, rule, power)
+	limit := rule.RayLimit(power)
 	// The facing gate holds facing equal to the heading to the primary
 	// (MAGIC-REACH-179); admission here precedes the turn, so the heading stands in.
 	primary := w.entities[ti]
 	facing := w.headingBetween(caster, primary)
 	scores := make([]uint32, len(cands))
-	reach := rayReachRules[w.game.rayReach]
 	for k, i := range cands {
 		scores[k] = (uint32(edgeDistance(&caster, &w.entities[i]))<<8 + w.prismaticTurnCost(facing, caster, w.entities[i])) & 0xffff
-		if !reach.keeps(scores[k], rule.MaxRange) {
+		if !reach.keeps(scores[k], radius) {
 			scores[k] = 65535
 		}
 	}
@@ -125,6 +126,8 @@ const (
 
 // rayReachPolicy decides whether a ranked candidate may take a ray.
 type rayReachPolicy struct {
+	// span gives the range byte a ray may reach and the power its count reads.
+	span  func(w *World, ci int, rule SpellRule, power int32) (uint8, int32)
 	keeps func(score uint32, rangeByte uint8) bool
 }
 
@@ -132,6 +135,30 @@ type rayReachPolicy struct {
 // range; the second game keeps a candidate only while its key, 256 x edge
 // distance + turn, is within 256 x the spell's range byte (R2-ENGINE-1766).
 var rayReachRules = [...]rayReachPolicy{
-	rayReachAny:   {keeps: func(uint32, uint8) bool { return true }},
-	rayReachKeyed: {keeps: func(score uint32, r uint8) bool { return score <= uint32(r)<<8 }},
+	rayReachAny: {span: func(_ *World, _ int, rule SpellRule, power int32) (uint8, int32) { return rule.MaxRange, power },
+		keeps: func(uint32, uint8) bool { return true }},
+	rayReachKeyed: {span: (*World).castSpan, keeps: func(score uint32, r uint8) bool { return score <= uint32(r)<<8 }},
+}
+
+// castSpan is the range byte and count power of a cast read from the caster
+// (R2-ENGINE-4366): the range grows with the clamped power of the caster's
+// school skill and Mind, and a book's count reads that power too.
+func (w *World) castSpan(ci int, rule SpellRule, power int32) (uint8, int32) {
+	caster := w.entities[ci]
+	if rule.bookInstance {
+		if base, ok := w.findSpell(uint32(rule.ID)); ok {
+			rule.MaxRange, rule.School, rule.bookInstance = base.MaxRange, base.School, false
+		}
+	}
+	var level int32
+	if rule.School < skillSlots {
+		level = int32(int16(caster.Skill[rule.School]))
+	}
+	mind := int32(int16(caster.Mind))
+	p := spellPowerUnder(w.rules, rule, level, mind)
+	radius := uint8(spellRangeOf(w.rules, rule, p, rangeRecord))
+	if !rule.itemCast {
+		power = int32(uint8(max(level+mind-30, 0)))
+	}
+	return radius, power
 }

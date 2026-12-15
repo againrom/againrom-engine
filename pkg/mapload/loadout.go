@@ -93,8 +93,22 @@ func PartyLoadout(p PartyMember, t *Table) data.Loadout {
 	NormalizeShieldLoadout(&items, &carried, t)
 	loadout, _ := ResolveItemLoadout(items, p.Weapon, p.WeaponMaterialized, t)
 	AddLayers(&loadout, MemberLayers(p, t), t)
+	if p.Carry != nil && loadout.Rules.UsesSchoolPoolExperience() {
+		xp := uint32(loadout.Rules.PoolExperience(p.Carry.SkillXP))
+		loadout.StoredExperience = &xp
+		if p.Carry.NativeHistory != nil {
+			applyStoredExperience(&loadout, p.Carry.NativeHistory.Basis)
+		}
+	}
 	loadout.RotationSpeed = RotationSpeedBase(p.Hired(), p.HiredRotationSpeed, p.Class, t)
 	return loadout
+}
+
+func applyStoredExperience(l *data.Loadout, b sim.NativeActorBasis) {
+	if l.Rules.UsesSchoolPoolExperience() && b.ScalarIsKnown(sim.ScalarU130) {
+		value := b.Scalars[sim.ScalarU130]
+		l.StoredExperience = &value
+	}
 }
 
 // ResolveItemLoadout derives current equipment without a same-code cache.

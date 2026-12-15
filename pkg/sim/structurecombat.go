@@ -83,10 +83,8 @@ func structureStrikeDistance(a Entity, s Structure) int32 {
 	return strikeDistanceFrom(structureReachSource, nil, a, structurePosition(s))
 }
 
-// resolveStructureBlow is the physical countdown consumer, not the effect
-// consumer. UNIT-STRUCTDAMAGE-064: only the third combat pair participates,
-// and a zero spread suppresses even a nonzero base and consumes no damage draw.
-// UNIT-STRUCTDELIVERY-065: subtract as a word, without the effect path's clamp.
+// Physical blows subtract a word. A damaging weapon spell uses the effect clamp.
+// UNIT-STRUCTDAMAGE-064, UNIT-STRUCTDELIVERY-065, R2-ENGINE-2591.
 func (w *World) resolveStructureBlow(ai int) {
 	a := w.entities[ai]
 	si := indexOfStructure(w.structures, StructureID(a.AttackTarget))
@@ -94,15 +92,20 @@ func (w *World) resolveStructureBlow(ai int) {
 		return
 	}
 	s := &w.structures[si]
-	if s.MaxHealth == 0 || a.SecondaryDamage.Spread == 0 {
-		return
+	if rule, ok := w.weaponSpell(a); w.build.StructureWeaponSpell && ok && rule.Damaging && !rule.Area && rule.TargetsUnit {
+		w.applyStructureSpell(s, rule, min(max(a.WeaponSpellLevel, 0), spellPowerMax))
+		w.markSpellEffect(ai, rule.ID)
+	} else {
+		if s.MaxHealth == 0 || a.SecondaryDamage.Spread == 0 {
+			return
+		}
+		damage := int32(a.SecondaryDamage.Base) + w.rng.uniform(int32(a.SecondaryDamage.Spread)) - 5
+		if damage <= 0 {
+			return
+		}
+		w.removeBuildingCastersOn(s, damage)
+		s.Field42 -= uint16(damage)
 	}
-	damage := int32(a.SecondaryDamage.Base) + w.rng.uniform(int32(a.SecondaryDamage.Spread)) - 5
-	if damage <= 0 {
-		return
-	}
-	w.removeBuildingCastersOn(s, damage)
-	s.Field42 -= uint16(damage)
 	// Keep the existing HP-to-ruin policy and stop before another subtraction
 	// could wrap a ruin back to life. Original whole-world teardown is Unknown.
 	if int16(s.Field42) <= 0 {

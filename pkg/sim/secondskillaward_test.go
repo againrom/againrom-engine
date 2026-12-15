@@ -233,6 +233,19 @@ func TestSecondGameCastPaymentOffMainCreditsOne(t *testing.T) {
 }
 
 func TestSecondGameAwardCapAndRaise(t *testing.T) {
+	for _, d := range []ScriptDialect{ScriptROM1, ScriptROM2} {
+		h := awardHero(true, 24, 1, chosenLevels(1))
+		w := awardWorld(t, d, h, awardVictim(3))
+		w.SetBuildRules(BuildRules{SessionMap: true})
+		gap := awardXP(21) - awardXP(20)
+		if d == ScriptROM2 {
+			gap /= 5
+		}
+		w.awardSkill(0, 0, 5001, 1)
+		if got := w.entities[0].SkillXP[1] - h.SkillXP[1]; got != gap {
+			t.Fatalf("session %v got %d want %d", d, got, gap)
+		}
+	}
 	// X = 5001 at Mind 24 is 5251; a level 0 skill takes T(1) - T(0) = 100,
 	// reaches T(1) and rises to 1. Another skill: ceil(5251 / 8) = 657, capped
 	// at 100 as well.

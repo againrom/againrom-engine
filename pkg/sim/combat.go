@@ -796,7 +796,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 
 	rule, casting := w.weaponSpell(*e)
 	if structure {
-		casting = false // direct physical orders only; no structure spell diversion/rider
+		casting = false // resolveStructureBlow owns building releases
 	}
 	if e.AttackPhase == AttackCasting && !casting {
 		// Preserve the unavailable-cast fallback and its discarded jitter.

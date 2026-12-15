@@ -87,8 +87,10 @@ func TestSecondGameStrikeWindowHoldsTheMemberFromAJoinedFoe(t *testing.T) {
 					away = prev
 				}
 				if w.groupClock()-stamp < 30 {
-					if held || !walksTo(w, cell{int32(away & 0xff), int32(away >> 8)}) {
-						t.Fatalf("group pass %d inside the window: victim %d/%v; want none and the walk to +0x9c", n, v, held)
+					x, y := keyCell(away)
+					_, onMap := w.cellIndex(x, y)
+					if held || (onMap || m.HasTarget) && !walksTo(w, cell{x, y}) {
+						t.Fatalf("group pass %d inside the window: victim %d/%v; want walk to %04x, got %d,%d at %d,%d active=%v", n, v, held, away, m.TargetX, m.TargetY, m.X, m.Y, m.HasTarget)
 					}
 					continue
 				}

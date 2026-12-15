@@ -90,8 +90,12 @@ func TestSecondGamePointEffectRefusalChargesMana(t *testing.T) {
 		target := spEnt(2, 4, 2)
 		w := secondWorld(t, 11, Bounds{Width: 16, Height: 16}, []SpellRule{rule}, caster, target)
 		spRunCast(w, Cast(1, 2, 4))
-		if got := spAt(t, w, 1).Mana; got != 88 || len(w.attached) != 0 {
-			t.Fatalf("mana = %d attached = %d, want 88 and 0", got, len(w.attached))
+		if len(w.attached) != 1 || w.attached[0].Remaining != 0 {
+			t.Fatalf("want zero timer before the actor step, got %+v", w.attached)
+		}
+		w.stepAttachedEffects()
+		if got := spAt(t, w, 1).Mana; got != 88 || len(w.attached) != 1 || w.attached[0].Remaining != 65535 {
+			t.Fatalf("mana = %d attached = %+v, want 88 and one wrapped timer", got, w.attached)
 		}
 	})
 }

@@ -27,6 +27,17 @@ func structureCombatTarget() Structure {
 }
 
 func TestStructurePhysicalDamageAndDrawBoundaries(t *testing.T) {
+	a := structureCombatActor()
+	a.WeaponSpell, a.MaxMana, a.Mana = 1, 100, 1
+	w := structureCombatWorld(t, 0, a, structureCombatTarget())
+	w.game = newGameProfile(ScriptROM2)
+	w.build.StructureWeaponSpell = true
+	w.spells = []SpellRule{secondRow(SpellRule{ID: 1, TargetsUnit: true, Damaging: true, DamageMin: 40, DamageMax: 41})}
+	w.orderAttack(0, 0, AttackTargetStructure)
+	w.resolveStructureBlow(0)
+	if w.structures[0].Field42 != 64 || w.rng.state != 0x9e3779b97f4a7c15 || w.entities[0].Mana != 1 {
+		t.Fatalf("weapon spell HP=%d RNG=%x mana=%d", w.structures[0].Field42, w.rng.state, w.entities[0].Mana)
+	}
 	// Seed zero's first SplitMix word is e220a8397b1dcdaf. Multiplication
 	// reduction gives 1 at bound 1 and 226 at bound 255. Expected values below
 	// are literal arithmetic, not calls to the production damage/RNG functions.

@@ -22,6 +22,41 @@ func safeAreaWorld(t *testing.T, far bool) *World {
 	return hlWorld(t, 5, rel, []SpellRule{rule, acbShield()}, ents...)
 }
 
+func TestSelectedAreaScoreKeepsTheAttackTarget(t *testing.T) {
+	w := safeAreaWorld(t, false)
+	w.game = newGameProfile(ScriptROM2)
+	w.build.AppendAreaTarget = true
+	c := &w.entities[1]
+	c.Transit, c.TransitTotal, c.Facing = 3, 4, 64
+	c.Stride = NativeStride{Present: true, FromX: 5, FromY: 8, ToX: 6, ToY: 8, StepX: 64, Direction: 2}
+	for _, id := range []uint16{2, 3, 6, 7} {
+		c.X = 5
+		if id != 2 {
+			c.X = 6
+		}
+		c.Stride.FromX, c.Stride.ToX = c.X, c.X+1
+		row := w.spellRow().second(secondRow(SpellRule{ID: id}))
+		if got := w.positiveAreaScore(0, 2, row); got != (id == 2 || id == 3) {
+			t.Fatalf("moving candidate for spell %d passed=%v", id, got)
+		}
+	}
+	for _, id := range []uint16{2, 3, 6, 7} {
+		for _, far := range []bool{false, true} {
+			w := safeAreaWorld(t, far)
+			w.game = newGameProfile(ScriptROM2)
+			caster := &w.entities[0]
+			caster.AutoSpell, caster.HasAttackTarget, caster.AttackTarget = id, true, 2
+			caster.ScanRange = 14
+			rule := w.spells[0]
+			rule.ID = id
+			got, ok := w.autoCastTargetWithin(0, secondRow(rule), 12, 0)
+			if ok != far || ok && got != 2 {
+				t.Fatalf("arm %d far=%v got %d/%v", id, far, got, ok)
+			}
+		}
+	}
+}
+
 func TestUnorderedAreaCastSparesItsSide(t *testing.T) {
 	for _, attack := range []bool{false, true} {
 		t.Run(map[bool]string{false: "idle", true: "acquired-attack"}[attack], func(t *testing.T) {

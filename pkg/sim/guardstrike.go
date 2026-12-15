@@ -35,23 +35,19 @@ const (
 func (w *World) groupClock() uint16 { return uint16(w.fullTick) }
 func (w *World) fineClock() uint32  { return uint32(w.tick) }
 
-// recordBlow writes the blow's record on victim ti's command o: the striker
-// ai, the fine clock and the cell beyond the victim on the line from the
-// striker, held inside the map. Both differences are scaled by
-// strikeAwayCells over the larger of their magnitudes and truncated, so the
-// longer axis moves exactly strikeAwayCells (R2-ENGINE-1491). A striker on the
-// victim's own cell, a caster inside its own cloud, has no line: the scale
-// divides by zero and the cell is 0 (R2-ENGINE-1898).
+// R2-ENGINE-4340. Only the vector uses fractions. Truncate each sum before packing.
 func (w *World) recordBlow(ai, ti int, o *SavedActorOrder) {
 	a, v := w.entities[ai], w.entities[ti]
-	dx, dy := v.X-a.X, v.Y-a.Y
+	ax, ay := w.savedProjectileTargetPoint(a)
+	vx, vy := w.savedProjectileTargetPoint(v)
+	dx, dy := int32(uint16(vx))-int32(uint16(ax)), int32(uint16(vy))-int32(uint16(ay))
 	x, y := int32(0), int32(0)
 	if m := max(dx, -dx, dy, -dy); m > 0 {
-		x = min(max(v.X+strikeAwayCells*dx/m, 0), w.bounds.Width-1)
-		y = min(max(v.Y+strikeAwayCells*dy/m, 0), w.bounds.Height-1)
+		x = (v.X*m + strikeAwayCells*dx) / m
+		y = (v.Y*m + strikeAwayCells*dy) / m
 	}
 	o.Strike.Attacker, o.Strike.Clock, o.Strike.Held = a.ID, w.fineClock(), true
-	o.Strike.Away = uint16(uint8(x)) | uint16(uint8(y))<<8
+	o.Strike.Away = uint16((y << 8) + x)
 }
 
 // CommandStamp is cmd +0x16 as k holds it: the stamp, else the

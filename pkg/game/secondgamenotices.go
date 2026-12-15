@@ -20,6 +20,7 @@ type missionMessagePolicy struct {
 	immediate  bool
 	specials   int
 	deathOrder bool
+	heroFall   bool
 	// deathLines posts the character-dead lines when a guarded character falls.
 	deathLines bool
 	// objectives makes the objective events (253, 254) of the script report
@@ -31,7 +32,7 @@ type missionMessagePolicy struct {
 // report pipeline by discarding raises while a notice owns the screen.
 var missionMessagePolicies = [...]missionMessagePolicy{
 	{source: messageLatches, retain: false, immediate: false, specials: 0, objectives: true},
-	{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true, deathLines: true},
+	{source: messageReport, retain: true, immediate: true, specials: 1, deathOrder: true, heroFall: true, deathLines: true},
 }
 
 // characterDeadLife is how long the character-dead lines stay on the message

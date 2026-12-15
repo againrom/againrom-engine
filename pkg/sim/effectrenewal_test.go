@@ -85,6 +85,22 @@ func TestSecondGameRenewalUnderAClampReturnsToTheBase(t *testing.T) {
 func TestSecondGamePoisonCloudRenewalAppliesNothing(t *testing.T) {
 	poison := secondRow(SpellRule{ID: 6, School: 2, Area: true, Distribution: 3, SpellDuration: 5,
 		EffectKind: EffectHealth, EffectMode: EffectContinuous, EffectMagnitude: -2, EffectDuration: 8})
+	for _, tc := range []struct {
+		start, after uint16
+		hp           int32
+	}{
+		{0, 65535, 96}, {9600, 9598, 96}, {9601, 9601, 100}, {9608, 9608, 92}, {8, 6, 96}, {1, 0, 100},
+	} {
+		w := spSecondWorld(t, 1, []SpellRule{poison}, spEnt(1, 0, 0), spEnt(2, 1, 0))
+		if !w.attachEffect(2, 1, poison, EffectHealth, -4, tc.start, EffectContinuous) {
+			t.Fatalf("timer %d refused", tc.start)
+		}
+		w.stepAttachedEffects()
+		w.stepAttachedEffects()
+		if w.entities[1].HP != tc.hp || (tc.after == 0) != (len(w.attached) == 0) || tc.after != 0 && w.attached[0].Remaining != tc.after {
+			t.Errorf("timer %d: hp %d, records %+v", tc.start, w.entities[1].HP, w.attached)
+		}
+	}
 	w := spSecondWorld(t, 1, []SpellRule{poison}, spEnt(1, 0, 0), spEnt(2, 1, 0))
 	w.attachEffect(2, 1, poison, EffectHealth, -6, 100, EffectContinuous)
 	hp := w.entities[1].HP

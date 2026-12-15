@@ -1389,7 +1389,7 @@ func partyPanelSubject(p mapload.PartyMember, t *mapload.Table, installed ...ui.
 			s.Name, s.Char.Name = name, name
 		}
 	}
-	if p.Carry != nil {
+	if p.Carry != nil && !mapload.TableRules(t).UsesSchoolPoolExperience() {
 		s.Char.Experience = 0
 		for _, xp := range p.Carry.SkillXP {
 			s.Char.Experience += int(xp)
@@ -1879,6 +1879,12 @@ func (mw *mapWorld) guardedCharacterLost() (sim.EntityID, bool) {
 			}
 			if mw.mission.departed[id] {
 				continue
+			}
+			if ok && mw.mission.fall == fallDefeats && mw.mission.messagePolicy().heroFall && e.Decay == sim.DecayFallen && !e.Alive() {
+				if member := mw.missionPartyMember(id); member != nil && member.StartingHero {
+					fallen = append(fallen, id)
+					continue
+				}
 			}
 			if !ok || mw.mission.fall == fallDefeats && !e.Alive() && !e.Dying() && !e.Restorable() {
 				if !mw.mission.messagePolicy().deathOrder {

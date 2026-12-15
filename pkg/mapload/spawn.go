@@ -1307,12 +1307,15 @@ func (t *Table) deathItem(d data.UnitDef) sim.DeathItemRoll {
 }
 
 // bindTableInputs binds the table's rules and death item draw to w.
-func (t *Table) bindTableInputs(w *sim.World) {
+func (t *Table) bindTableInputs(w *sim.World, m *alm.Map) {
 	w.SetRules(t.rules())
+	var build sim.BuildRules
 	if t != nil {
 		w.SetDeathItemDraw(t.DeathItems)
-		w.SetBuildRules(t.Build)
+		build = t.Build
 	}
+	build.SessionMap = m != nil && int32(m.Meta.Word70) > 1
+	w.SetBuildRules(build)
 }
 
 // rules is the table's rules; a nil table runs under the original game's.

@@ -53,6 +53,29 @@ func lossReasonMission(t *testing.T, fallen []sim.EntityID, checks []sim.ScriptC
 // missionLossReason gives it, and the notice shows that reason's failure
 // entry; a reason outside the entries shows the generic body.
 func TestMissionLossReasonPerEvent(t *testing.T) {
+	for _, id := range []sim.EntityID{1, 2} {
+		mw, _ := lossReasonMission(t, nil, nil, nil, nil)
+		if err := mw.world.HeadlessDamage(id, 40); err != nil {
+			t.Fatal(err)
+		}
+		missionSteps(mw, 1)
+		e, _ := mw.entity(id)
+		if !e.Restorable() || mw.mission.announced != (id == 1) || id == 1 && mw.mission.lossReason != 2 {
+			t.Fatalf("fallen actor %d: HP %d decay %d announced %v reason %d", id, e.HP, e.Decay, mw.mission.announced, mw.mission.lossReason)
+		}
+	}
+	mw, _ := lossReasonMission(t, nil, nil, nil, nil)
+	if err := mw.world.HeadlessDamage(1, 40); err != nil {
+		t.Fatal(err)
+	}
+	if err := mw.world.HeadlessHeal(1); err != nil {
+		t.Fatal(err)
+	}
+	missionSteps(mw, 1)
+	if mw.mission.announced {
+		t.Fatal("hero revived before the check lost the mission")
+	}
+
 	lose := func(reason int32) []sim.ScriptInstant {
 		return []sim.ScriptInstant{{Op: sim.ScriptInstantLose, Args: [10]int32{reason}}}
 	}

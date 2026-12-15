@@ -114,7 +114,9 @@ type Profile struct {
 
 	// HeroBodyRaise: the corpse walk raises a body of class word 0x21..0x24
 	// below -61 health to -61 (R2-ENGINE-1825).
-	HeroBodyRaise bool
+	HeroBodyRaise        bool
+	AppendAreaTarget     bool
+	StructureWeaponSpell bool
 
 	// InnOwnerGroups: the Inn's group-kill offers skip the Inn owner's
 	// groups (R2-ENGINE-537, R2-ENGINE-3902).
@@ -206,7 +208,9 @@ var Profiles = []Profile{
 		// R2-ENGINE-511: the Russian group function stores the spread.
 		OutpostSpread: true,
 		// R2-ENGINE-1825: the Russian corpse walk raises a hero body to -61.
-		HeroBodyRaise: true,
+		HeroBodyRaise:        true,
+		AppendAreaTarget:     true,
+		StructureWeaponSpell: true,
 		// R2-ENGINE-537: the Russian block 3 compares the group's owner with the Inn's.
 		InnOwnerGroups: true,
 		// R2-ENGINE-1828: the Russian sack merge refuses a bag at 1024 entries.

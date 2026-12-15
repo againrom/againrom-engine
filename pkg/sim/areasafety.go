@@ -49,3 +49,47 @@ func (w *World) unsafeUnorderedArea(ci, ti int, rule SpellRule) bool {
 	}
 	return false
 }
+
+// R2-ENGINE-4365. A positive square permits the cast at the original victim.
+func (w *World) positiveAreaScore(ci int, target EntityID, row secondArmRow) bool {
+	caster := &w.entities[ci]
+	candidates := w.groupCandidates(w.castGroup(ci), false)
+	if w.build.AppendAreaTarget {
+		if ti := indexOfEntity(w.entities, target); ti >= 0 && !containsIndex(candidates, ti) {
+			candidates = append(candidates, ti)
+		}
+	}
+	for _, i := range candidates {
+		c := w.entities[i]
+		if !w.hostileTo(caster, &c) {
+			continue
+		}
+		x, y := c.X, c.Y
+		if row.leadCandidate {
+			fx, fy := w.savedProjectileTargetPoint(c)
+			if uint8(fx) != 128 || uint8(fy) != 128 {
+				step := stepOf[c.Facing>>5]
+				x, y = keyCell(uint16((y+step[1])<<8 + x + step[0]))
+			}
+		}
+		score := 0
+		for _, k := range w.blastCellsInMap(x, y, row.scoreRadius) {
+			ground, _ := w.cellLayerOccupants(keyCell(k))
+			if len(ground) == 0 {
+				continue
+			}
+			switch {
+			case w.hostileTo(caster, &w.entities[ground[0]]):
+				score++
+			case ground[0] == ci:
+				score -= 100
+			default:
+				score--
+			}
+		}
+		if score > 0 {
+			return true
+		}
+	}
+	return false
+}

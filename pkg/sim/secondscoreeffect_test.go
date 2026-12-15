@@ -34,10 +34,18 @@ func TestTheSecondGameOrdinaryScoreAddsTheEffectCost(t *testing.T) {
 	}
 }
 
-// R2-ENGINE-1491: the hit hook's away cell scales both differences by 10 over
-// the larger one and truncates.
+// R2-ENGINE-4340.
 func TestTheSecondGameAwayCellScalesByTheLargerAxis(t *testing.T) {
 	t.Parallel()
+	w := asWorld(t, true, asFighter(asHero, asSide, 10, 10), asFighter(asFoeA, SelfSlot, 13, 14))
+	a := &w.entities[0]
+	a.Stride = NativeStride{Present: true, FromX: 10, FromY: 10, ToX: 11, ToY: 10, StepX: 64, Direction: 2}
+	a.Transit, a.TransitTotal = 3, 4
+	var o SavedActorOrder
+	w.recordBlow(0, 1, &o)
+	if o.Strike.Away != 24<<8+19 {
+		t.Fatalf("fractional vector gave %04x", o.Strike.Away)
+	}
 	for _, tc := range []struct {
 		name         string
 		ax, ay       int32
@@ -45,14 +53,18 @@ func TestTheSecondGameAwayCellScalesByTheLargerAxis(t *testing.T) {
 		wantX, wantY int32
 	}{
 		{"south-east", 10, 10, 13, 14, 20, 24},
-		{"north-west", 30, 30, 27, 26, 20, 16},
+		{"north-west", 30, 30, 27, 26, 19, 16},
 		{"east", 10, 10, 12, 10, 22, 10},
-		{"held inside the map", 60, 10, 62, 10, 63, 10},
+		{"past east edge", 60, 10, 62, 10, 72, 10},
+		{"west borrow", 5, 12, 2, 12, 248, 11},
+		{"east carry", 248, 12, 252, 12, 6, 13},
 		// A caster inside its own cloud strikes its own cell: no line, so
 		// the scale divides by zero and the cell is 0 (R2-ENGINE-1898).
 		{"on the victim's own cell", 10, 10, 10, 10, 0, 0},
 	} {
-		w := asWorld(t, true, asFighter(asHero, asSide, tc.ax, tc.ay), asFighter(asFoeA, SelfSlot, tc.vx, tc.vy))
+		w := asWorld(t, true, asFighter(asHero, asSide, 1, 1), asFighter(asFoeA, SelfSlot, 2, 2))
+		w.entities[0].X, w.entities[0].Y = tc.ax, tc.ay
+		w.entities[1].X, w.entities[1].Y = tc.vx, tc.vy
 		var o SavedActorOrder
 		w.recordBlow(0, 1, &o)
 		if got := (cell{int32(o.Strike.Away & 0xff), int32(o.Strike.Away >> 8)}); got != (cell{tc.wantX, tc.wantY}) {

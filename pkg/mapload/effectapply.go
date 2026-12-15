@@ -101,6 +101,7 @@ func ApplyModifierBlock(loadout *data.Loadout, b sim.NativeActorBasis) {
 	if loadout == nil {
 		return
 	}
+	applyStoredExperience(loadout, b)
 	for i := range loadout.Mod.Protection {
 		if at := 48 + 2*i; b.ModifierByteKnown(at) && b.ModifierByteKnown(at+1) {
 			loadout.Mod.Protection[i] = int32(int16(binary.LittleEndian.Uint16(b.Modifier[at:])))

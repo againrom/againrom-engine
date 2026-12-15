@@ -486,7 +486,7 @@ func (w *World) effectDelta(target EntityID, kind EffectKind) int32 {
 // same-id and Bless/Curse annihilation rules.
 func (w *World) attachEffect(target, caster EntityID, rule SpellRule, kind EffectKind, magnitude int32, duration uint16, mode EffectMode) bool {
 	ti := indexOfEntity(w.entities, target)
-	if ti < 0 || duration == 0 || kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
+	if ti < 0 || duration == 0 && !w.spellRow().pulseBeforeFreeze || kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
 		return false
 	}
 	magnitude = w.landingMagnitude(ti, rule, kind, magnitude)
@@ -662,12 +662,13 @@ func (w *World) stepAttachedEffects() {
 				continue
 			}
 		}
-		if e.Remaining > 9600 || !effectIsTimed(e.Mode) {
+		pulseFirst := w.spellRow().pulseBeforeFreeze
+		if !effectIsTimed(e.Mode) || !pulseFirst && e.Remaining > 9600 {
 			i++
 			continue
 		}
 		beforeRemaining := e.Remaining
-		if e.Mode&EffectContinuous != 0 && beforeRemaining > 0 && beforeRemaining%8 == 0 {
+		if e.Mode&EffectContinuous != 0 && (pulseFirst || beforeRemaining > 0) && beforeRemaining%8 == 0 {
 			if ti := indexOfEntity(w.entities, e.Target); ti >= 0 {
 				if areaRow(w.spellArm(e.Spell)).poison {
 					w.applyPoisonAttachment(i, ti)
@@ -679,7 +680,11 @@ func (w *World) stepAttachedEffects() {
 				w.clearFelled(ti)
 			}
 		}
-		if e.Remaining > 0 {
+		if e.Remaining > 9600 {
+			i++
+			continue
+		}
+		if pulseFirst || e.Remaining > 0 {
 			e.Remaining--
 		}
 		if e.Remaining == 0 {

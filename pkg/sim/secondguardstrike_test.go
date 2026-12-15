@@ -258,6 +258,20 @@ func TestSecondGuardHurtMemberOutsideTheCircleKeepsItsPost(t *testing.T) {
 
 // A cold load keeps the blow, a retained stamp and the next combat decisions.
 func TestSecondGuardBlowAndTargetSurviveAColdLoad(t *testing.T) {
+	t.Run("borrowed row", func(t *testing.T) {
+		w := strikeFixture(t)
+		leashRun(w, 1)
+		i := indexOfEntity(w.entities, 2)
+		w.releaseAttack(i)
+		o := w.savedOrder(2)
+		o.Strike = SavedStrike{Attacker: leashHero, Away: 0x13ff, Held: true}
+		w.holdStrikeWindow(i, o, false)
+		cold := cloneWorld(t, w)
+		o = cold.savedOrder(2)
+		if !walksTo(cold, cell{255, 19}) || o.Strike.Away != 0x13ff || o.Raw[8] != 1 || o.Raw[10] != 255 || o.Raw[11] != 19 {
+			t.Fatalf("lost escape goal: %x %x", o.Strike.Away, o.Raw[8:12])
+		}
+	})
 	w, _ := strikePursuit(t)
 	o := w.savedOrder(2)
 	o.Strike.Stamped, o.Strike.Stamp = true, expiredStamp(w)

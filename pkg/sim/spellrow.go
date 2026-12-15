@@ -23,7 +23,8 @@ type spellRow struct {
 	armRows bool
 	// durationWraps: the slow law's duration word keeps the low 16 bits of
 	// its product, with no ceiling (R2-ENGINE-4046).
-	durationWraps bool
+	durationWraps     bool
+	pulseBeforeFreeze bool
 }
 
 // drainBody holds how a game rolls Drain Life's amount and credits the kill.
@@ -74,11 +75,12 @@ func init() {
 			heal: func(w *World, base, spread int64) int64 {
 				return base + 1 + int64(w.rng.uniform(secondDrawSpan(spread)))
 			},
-			columns:       SpellColumnDamage,
-			wholeColumns:  true,
-			poison:        func(mag, power int32) int32 { return poisonMagnitude(mag, power, 45) },
-			armRows:       true,
-			durationWraps: true,
+			columns:           SpellColumnDamage,
+			wholeColumns:      true,
+			poison:            func(mag, power int32) int32 { return poisonMagnitude(mag, power, 45) },
+			armRows:           true,
+			durationWraps:     true,
+			pulseBeforeFreeze: true,
 		},
 	}
 }

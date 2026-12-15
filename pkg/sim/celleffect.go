@@ -1037,7 +1037,11 @@ func (w *World) applyStructureSpellAt(x, y int32, rule SpellRule, power int32) b
 	if !ok {
 		return false
 	}
-	s := &w.structures[i]
+	w.applyStructureSpell(&w.structures[i], rule, power)
+	return true
+}
+
+func (w *World) applyStructureSpell(s *Structure, rule SpellRule, power int32) {
 	base, spread := w.spellRow().damageUnder(w.rules, rule, power)
 	if !w.spellRow().wholeDamageColumns(rule) {
 		base, spread = int64(uint8(base)), int64(uint8(spread))
@@ -1054,7 +1058,6 @@ func (w *World) applyStructureSpellAt(x, y int32, rule SpellRule, power int32) b
 	if int16(s.Field42) < 0 {
 		s.Field42 = 0
 	}
-	return true
 }
 
 // answerAreaBlow is a blow row's answer on victim ti from caster ci (an index,
@@ -1095,6 +1098,7 @@ func (w *World) applyPrismatic(ci, ti int, rule SpellRule, power int32) []CellPo
 }
 
 func (w *World) applyPrismaticItem(ci, ti int, rule SpellRule, power int32, itemCast bool) []CellPoint {
+	rule.itemCast = itemCast
 	if rule.Delivery == 2 {
 		return w.preparePrismatic(ci, ti, rule, power, itemCast)
 	}

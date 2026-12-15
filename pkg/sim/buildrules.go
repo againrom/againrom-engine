@@ -4,6 +4,9 @@ package sim
 // profile: install-derived input, carried across a decode and never encoded.
 // The zero value is a build that adds none.
 type BuildRules struct {
+	SessionMap           bool
+	AppendAreaTarget     bool
+	StructureWeaponSpell bool
 	// HeroBodyRaise: the corpse walk sets a hero body below decayHeroHP and
 	// not consumed to decayHeroHP, so the ladder never removes it
 	// (R2-ENGINE-1825).

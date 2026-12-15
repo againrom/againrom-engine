@@ -30,9 +30,23 @@ func TestPrismaticSideTargetsStayWithinTheRangeBound(t *testing.T) {
 		}
 		return out
 	}
-	if got, want := victims(build(true)), []EntityID{2, 3}; !reflect.DeepEqual(got, want) {
+	if got, want := victims(build(true)), []EntityID{2, 3, 5}; !reflect.DeepEqual(got, want) {
 		t.Errorf("second game: victims %v, want the primary and the foe inside the bound %v", got, want)
 	}
+	w := build(true)
+	w.entities[0].Skill[1] = 256
+	if got := victims(w); !reflect.DeepEqual(got, []EntityID{2, 3}) {
+		t.Errorf("book count at 256 gave %v", got)
+	}
+	rule.itemCast = true
+	if got := victims(w); !reflect.DeepEqual(got, []EntityID{2, 3, 5, 4}) {
+		t.Errorf("scroll count with caster range gave %v", got)
+	}
+	w.entities[0].Skill[1] = 0
+	if got := victims(w); !reflect.DeepEqual(got, []EntityID{2, 3}) {
+		t.Errorf("scroll extended its own reach, got %v", got)
+	}
+	rule.itemCast = false
 	if got, want := victims(build(false)), []EntityID{2, 3, 5, 4}; !reflect.DeepEqual(got, want) {
 		t.Errorf("first game: victims %v, want every ranked foe %v", got, want)
 	}
