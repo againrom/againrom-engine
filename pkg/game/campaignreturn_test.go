@@ -45,7 +45,7 @@ func TestAddChapterCompanionsOnASessionAloneGrantsOnce(t *testing.T) {
 
 // The return carries the survivors and the purse home and records no win.
 func TestCarryMissionHomeOnASessionAloneCarriesPartyAndPurse(t *testing.T) {
-	s := CampaignSession{Town: NewTown(Campaign{})}
+	s := CampaignSession{Town: NewTown(Campaign{}), live: &mapWorld{localSlot: sim.SelfSlot}}
 	ms := continuityMission(t, 10, sim.ScriptInstantWin)
 	if !ms.World.SetPurse(sim.SelfSlot, 733) {
 		t.Fatal("SetPurse refused SelfSlot")
@@ -75,7 +75,7 @@ func TestAPurseBelowZeroComesHomeNegativeInBothGames(t *testing.T) {
 		{"first", townInstall{}, -100},
 		{"second", townInstall{table: &mapload.Table{Edition: &second}}, -100},
 	} {
-		s := CampaignSession{Town: NewTown(Campaign{})}
+		s := CampaignSession{Town: NewTown(Campaign{}), live: &mapWorld{localSlot: sim.SelfSlot}}
 		ms := continuityMission(t, 10, sim.ScriptInstantWin)
 		if !ms.World.SetPurse(sim.SelfSlot, word) {
 			t.Fatal("SetPurse refused SelfSlot")
@@ -112,7 +112,7 @@ func TestCanLeaveMissionOnASessionAlone(t *testing.T) {
 // recorded, the successor is named and the town screen is never reached.
 func TestFinishMissionOnASessionAloneRecordsTheWinAndCarriesHome(t *testing.T) {
 	campaign := miniCampaign(t, declaring(10, 20))
-	s := CampaignSession{Town: NewTown(campaign)}
+	s := CampaignSession{Town: NewTown(campaign), live: &mapWorld{localSlot: sim.SelfSlot}}
 	ms := continuityMission(t, 10, sim.ScriptInstantWin)
 	if !ms.World.SetPurse(sim.SelfSlot, 733) {
 		t.Fatal("SetPurse refused SelfSlot")

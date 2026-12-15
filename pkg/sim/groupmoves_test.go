@@ -457,7 +457,7 @@ func TestAWalkerClaimsItsNextTileBeforeItsTurn(t *testing.T) {
 		if back.placementOpen(1, next.x, next.y) {
 			t.Fatal("the claim is lost in the byte form")
 		}
-		m, err := ProjectActorMotion(e, SavedActorMotion{Entity: 1}, nil, true)
+		m, err := w.ProjectActorMotion(e, SavedActorMotion{Entity: 1}, nil, true)
 		if err != nil {
 			t.Fatal(err)
 		}

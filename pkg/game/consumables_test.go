@@ -14,7 +14,7 @@ func TestScrollDisplayArmCannotSpendAChangedSlot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mw := &mapWorld{world: w, commanded: make(map[sim.EntityID]bool)}
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, commanded: make(map[sim.EntityID]bool)}
 	changed := item.Clone()
 	changed.Effects[0].Operand += 1 << 16
 	mw.useScroll(1, 0, fmt.Sprintf("%#v", changed), 1, 2, 2, false)

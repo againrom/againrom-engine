@@ -3,8 +3,6 @@ package game
 import (
 	"strings"
 	"time"
-
-	"againrom/pkg/sim"
 )
 
 // chatKey names one debug-letter operation.
@@ -128,7 +126,7 @@ func secondChatAdmit(mw *mapWorld, line string) chatAdmission {
 	if !mw.cheats.campaign {
 		return chatHostCommands
 	}
-	if mw.cheats.privilege[sim.SelfSlot] > 50 {
+	if mw.cheats.privilege[mw.localSlot] > 50 {
 		return chatCommands
 	}
 	if strings.HasPrefix(line, secondUnlock) {

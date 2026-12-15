@@ -107,7 +107,7 @@ func (mw *mapWorld) chatCommand(line string) {
 	g := mw.chatGame()
 	if !strings.HasPrefix(line, "#") {
 		if g.echo {
-			mw.cheatMessage(mw.cheatDisplayPlayerName(sim.SelfSlot) + ": " + EncodeInstallText(line, mw.view.TextSelector()))
+			mw.cheatMessage(mw.cheatDisplayPlayerName(mw.localSlot) + ": " + EncodeInstallText(line, mw.view.TextSelector()))
 		}
 		return
 	}
@@ -120,7 +120,7 @@ func (mw *mapWorld) chatCommand(line string) {
 			continue
 		}
 		mw.cheats.failure = nil
-		if row.gate == chatUnlocked && mw.cheats.privilege[sim.SelfSlot] <= 50 {
+		if row.gate == chatUnlocked && mw.cheats.privilege[mw.localSlot] <= 50 {
 			mw.cheatNotice(row.refuse)
 			return
 		}
@@ -147,7 +147,7 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 		if name == "Gold" || row.foldGold && strings.EqualFold(name, "Gold") {
 			before := mw.world.Purse(hero.Owner)
 			ok = mw.world.CheatAddGold(hero.Owner, count)
-			if ok && hero.Owner == sim.SelfSlot {
+			if ok && hero.Owner == mw.localSlot {
 				mw.announcePurseGrant(before, mw.world.Purse(hero.Owner))
 			}
 		} else if item, found := mapload.CheatItem(EncodeInstallText(name, mw.view.TextSelector()), mw.mission.table); found {
@@ -170,14 +170,14 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 	case chatKillHostile:
 		relations := mw.world.Relations()
 		for owner := uint32(0); owner < 50; owner++ {
-			if relations.Hostile(owner, sim.SelfSlot) {
+			if relations.Hostile(owner, mw.localSlot) {
 				mw.world.CheatKillPlayer(owner)
 			}
 		}
 		mw.cheatNotice(row.reply)
 	case chatKillCheaters:
 		for owner := uint32(0); owner < 50; owner++ {
-			if owner != sim.SelfSlot && mw.cheats.privilege[owner] > 50 {
+			if owner != mw.localSlot && mw.cheats.privilege[owner] > 50 {
 				mw.cheats.privilege[owner] = 0
 				mw.world.CheatKillPlayer(owner)
 			}
@@ -239,9 +239,9 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 // command and debug letter tests, posts line when the game has one and sends
 // reply.
 func (mw *mapWorld) chatUnlock(line string, reply int) {
-	mw.cheats.privilege[sim.SelfSlot] = 255
+	mw.cheats.privilege[mw.localSlot] = 255
 	if line != "" {
-		mw.cheatMessage(strings.Replace(line, "%s", mw.cheatDisplayPlayerName(sim.SelfSlot), 1))
+		mw.cheatMessage(strings.Replace(line, "%s", mw.cheatDisplayPlayerName(mw.localSlot), 1))
 	}
 	mw.cheatNotice(reply)
 }
@@ -299,7 +299,7 @@ func (mw *mapWorld) chatModify(row chatCommandRow, arg string, hero sim.Entity, 
 		case chatModifyGod:
 			if army {
 				for _, e := range mw.world.Entities() {
-					if e.Owner == sim.SelfSlot && mw.world.CheatGod(e.ID) {
+					if e.Owner == mw.localSlot && mw.world.CheatGod(e.ID) {
 						mw.recomputeDerived(e.ID)
 					}
 				}
@@ -321,7 +321,7 @@ func (mw *mapWorld) chatModify(row chatCommandRow, arg string, hero sim.Entity, 
 				}
 			}
 		case chatModifyKnowledge:
-			mw.cheats.knowledge = mw.cheats.privilege[sim.SelfSlot] > 10
+			mw.cheats.knowledge = mw.cheats.privilege[mw.localSlot] > 10
 		}
 		mw.cheatNotice(m.reply)
 		return

@@ -15,7 +15,7 @@ import (
 func (mw *mapWorld) queuedGold() uint32 {
 	var total uint64
 	for i, c := range mw.pending {
-		if c.Kind != sim.KindPlayerDropGold || c.Player != sim.SelfSlot {
+		if c.Kind != sim.KindPlayerDropGold || c.Player != mw.localSlot {
 			continue
 		}
 		if i < len(mw.pendingIgnored) && mw.pendingIgnored[i] {
@@ -28,7 +28,7 @@ func (mw *mapWorld) queuedGold() uint32 {
 
 // previewPurse is the primary purse the inventory displays.
 func (mw *mapWorld) previewPurse() uint32 {
-	purse, queued := mw.world.Purse(sim.SelfSlot), mw.queuedGold()
+	purse, queued := mw.world.Purse(mw.localSlot), mw.queuedGold()
 	if queued >= purse {
 		return 0
 	}
@@ -66,5 +66,5 @@ func (mw *mapWorld) enqueueGoldDrop(req ui.GoldDrop) {
 		}
 		at = sim.CellPoint{X: e.X, Y: e.Y}
 	}
-	mw.pending = append(mw.pending, sim.DropGold(sim.SelfSlot, amount, at))
+	mw.pending = append(mw.pending, sim.DropGold(mw.localSlot, amount, at))
 }

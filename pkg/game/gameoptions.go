@@ -187,7 +187,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 		read:  func(mw *mapWorld) int { return mw.autoHealingSetting() },
 		check: func(mw *mapWorld, v int) error { return mw.checkAutoHealing(v) },
 		apply: func(mw *mapWorld, v int) {
-			mw.pending = append(mw.pending, sim.SetPlayerParameter(sim.SelfSlot, sim.PlayerParameterAutoHealing, int32(v)))
+			mw.pending = append(mw.pending, sim.SetPlayerParameter(mw.localSlot, sim.PlayerParameterAutoHealing, int32(v)))
 		},
 		open:  openAutoHealing,
 		queue: queuedParameter(sim.PlayerParameterAutoHealing),
@@ -201,10 +201,10 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 	// The automatic-casting level; the edition's column offers the values
 	// and names the new-game level.
 	ui.GameOptionAutoCast: {initial: ui.GameOptionAutoCast.Default, adopt: ui.GameOptionAutoCast.Offered, recorded: true,
-		read: func(mw *mapWorld) int { return mw.autoCastSetting(sim.SelfSlot).LevelNumber() },
+		read: func(mw *mapWorld) int { return mw.autoCastSetting(mw.localSlot).LevelNumber() },
 		apply: func(mw *mapWorld, v int) {
 			// The level the world already reads queues nothing.
-			if mw.autoCastSetting(sim.SelfSlot).LevelNumber() != v {
+			if mw.autoCastSetting(mw.localSlot).LevelNumber() != v {
 				mw.setAutoCastLevel(sim.AutoCastLevel(v))
 			}
 		},
@@ -235,12 +235,12 @@ func openAutoHealing(mw *mapWorld, incoming []mapload.PartyMember, value int, pr
 			return err
 		}
 		if carried {
-			mw.world.ImportAutoHealing(sim.SelfSlot, inherited)
+			mw.world.ImportAutoHealing(mw.localSlot, inherited)
 			return nil
 		}
 		value = newGameAutoHealing
 	}
-	if !mw.world.SetAutoHealing(sim.SelfSlot, int32(value)) {
+	if !mw.world.SetAutoHealing(mw.localSlot, int32(value)) {
 		return fmt.Errorf("fresh party autohealing could not be initialized")
 	}
 	return nil
@@ -421,10 +421,10 @@ func (p *PersistenceContext) ensureGameOptionApplication(mw *mapWorld) {
 }
 
 func (mw *mapWorld) formationSetting() int {
-	mode, _ := mw.world.CommandFormationMode(sim.SelfSlot)
+	mode, _ := mw.world.CommandFormationMode(mw.localSlot)
 	value := int(sim.FormationSettingOfMode(mode))
 	for _, c := range mw.pending {
-		if c.Kind == sim.KindPlayerParameter && c.Player == sim.SelfSlot && sim.PlayerParameter(c.X) == sim.PlayerParameterFormation {
+		if c.Kind == sim.KindPlayerParameter && c.Player == mw.localSlot && sim.PlayerParameter(c.X) == sim.PlayerParameterFormation {
 			value = int(c.Y)
 			if value < 0 || value > 2 {
 				value = 1

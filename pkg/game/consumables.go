@@ -26,7 +26,7 @@ func (mw *mapWorld) useScroll(owner uint32, index int, key string, target uint32
 	}
 	id := sim.EntityID(owner)
 	e, ok := mw.entity(id)
-	if !ok || e.Owner != sim.SelfSlot {
+	if !ok || e.Owner != mw.localSlot {
 		return
 	}
 	stacks, ok := mw.world.CarriedStacks(id)

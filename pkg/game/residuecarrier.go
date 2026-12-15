@@ -555,7 +555,7 @@ func restoreAttackClocks(mw *mapWorld, r SnapshotResidue) {
 }
 
 func capturePendingCommands(mw *mapWorld, r *SnapshotResidue) {
-	r.PendingGameOptions = pendingGameOptions(mw.pending)
+	r.PendingGameOptions = pendingGameOptions(mw.pending, mw.localSlot)
 	r.PendingQueue = &SnapshotPendingQueue{Commands: append([]sim.Command(nil), mw.pending...)}
 	if len(mw.pending) != 0 {
 		r.PendingQueue.Ignored = make([]bool, len(mw.pending))

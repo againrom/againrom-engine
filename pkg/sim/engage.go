@@ -232,15 +232,15 @@ func underCommand(e Entity) bool {
 	return (e.HasTarget && !e.HasAttackTarget) || (e.HasAttackTarget && e.AttackTargetKind == AttackTargetStructure) || (e.HasPendingAttackTarget && e.PendingAttackTargetKind == AttackTargetStructure)
 }
 
-func holdsOrderedStructure(e Entity) bool {
-	return e.Owner == SelfSlot && e.ActorState == actorStateEngage &&
+func (w *World) holdsOrderedStructure(e Entity) bool {
+	return w.HumanOwner(e.Owner) && e.ActorState == actorStateEngage &&
 		(e.HasAttackTarget && e.AttackTargetKind == AttackTargetStructure || e.HasPendingAttackTarget && e.PendingAttackTargetKind == AttackTargetStructure)
 }
 
 // holdsOrderedVictim keeps a human unit's ordered victim out of stance scoring
 // until its engage state ends (AI-CMD-054, AI-RETAL-056).
-func holdsOrderedVictim(e Entity) bool {
-	return e.Owner == SelfSlot && e.ActorState == actorStateEngage &&
+func (w *World) holdsOrderedVictim(e Entity) bool {
+	return w.HumanOwner(e.Owner) && e.ActorState == actorStateEngage &&
 		(e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit || e.HasPendingAttackTarget && e.PendingAttackTargetKind == AttackTargetUnit)
 }
 
@@ -534,7 +534,7 @@ func groupKeys(ents []Entity) []groupAI {
 // own name is what removes both the second place and the inversion: see
 // noticeRadius, the base's only other reader, for the one place the margin is
 // added now.
-func freezeGroups(ents []Entity) []groupAI {
+func (w *World) freezeGroups(ents []Entity) []groupAI {
 	out := groupKeys(ents)
 	members := make(map[[2]uint32][]int, len(out))
 	for k := range ents {
@@ -545,7 +545,7 @@ func freezeGroups(ents []Entity) []groupAI {
 	}
 	for i := range out {
 		out[i].base = centroidNotice(ents, members[[2]uint32{out[i].owner, out[i].group}])
-		if out[i].owner == SelfSlot {
+		if w.HumanOwner(out[i].owner) {
 			out[i].order = orderStandGround
 		} else {
 			out[i].order = orderGuard
@@ -659,7 +659,7 @@ func (w *World) candidateCost(mi, ci int, order uint8) int32 {
 	// map this tree can load is wide enough for the narrowing to bite.
 	d := int32(uint8(cellOf(&m).chebyshevTo(cellOf(&c))))
 
-	if order == orderStandGround && !w.game.orders.standGroundScore && m.Owner == SelfSlot && (footprintSide(m.TokenSize) > 1 || footprintSide(c.TokenSize) > 1) {
+	if order == orderStandGround && !w.game.orders.standGroundScore && w.HumanOwner(m.Owner) && (footprintSide(m.TokenSize) > 1 || footprintSide(c.TokenSize) > 1) {
 		d = min(d, strikeDistanceFrom(engageReachSource, nil, m, c))
 	}
 

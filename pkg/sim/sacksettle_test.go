@@ -168,3 +168,18 @@ func TestTwoHeroesSentToOneSackBothEnd(t *testing.T) {
 		})
 	}
 }
+
+func TestPickUpSackCreditsAndReportsTheTakersOwner(t *testing.T) {
+	w, err := NewLootWorld(1, Bounds{Width: 8, Height: 8}, ModeCanonical, Terrain{},
+		[]Entity{{ID: 7, X: 3, Y: 3, Owner: 5}}, nil, Relations{}, []Sack{{X: 3, Y: 3, Gold: 40}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	taken, outcome := w.PickUpSackUnderfoot(7, SackDocuments{})
+	if outcome != SackPickupTaken {
+		t.Fatalf("outcome %d, want taken", outcome)
+	}
+	if taken.Purse != (PurseCredit{Player: 5, Before: 0, After: 40}) || w.Purse(5) != 40 || w.Purse(SelfSlot) != 0 {
+		t.Fatalf("purse credit %+v, purses %d/%d", taken.Purse, w.Purse(5), w.Purse(SelfSlot))
+	}
+}

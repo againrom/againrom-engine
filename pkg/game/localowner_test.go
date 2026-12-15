@@ -29,7 +29,7 @@ func TestTheFrontEndIsToldWhichSlotThePlayerHolds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartMission: %v", err)
 	}
-	_ = newMapWorld(w, nil, nil, v)
+	mw := newMapWorld(w, nil, nil, v)
 
 	if len(st.IDs) == 0 {
 		t.Fatal("the start placed no party — the equality below would hold vacuously")
@@ -40,10 +40,10 @@ func TestTheFrontEndIsToldWhichSlotThePlayerHolds(t *testing.T) {
 			member = e
 		}
 	}
-	if got := v.LocalOwner(); got != member.Owner {
-		t.Errorf("the front end was told the local participant holds slot %d while the "+
+	if mw.localSlot != member.Owner || v.LocalOwner() != mw.localSlot {
+		t.Errorf("the session holds local slot %d and the viewer %d while the "+
 			"party stands on slot %d — the numeral drift of the player's own units "+
-			"turns on these two agreeing", got, member.Owner)
+			"turns on these agreeing", mw.localSlot, v.LocalOwner(), member.Owner)
 	}
 	if v.LocalOwner() != sim.SelfSlot {
 		t.Errorf("the pushed slot is %d, want the roster slot the party takes (%d)",

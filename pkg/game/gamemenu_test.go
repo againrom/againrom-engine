@@ -23,7 +23,7 @@ func TestGameMenuContextReadsLiveOrderedRelations(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := w.Hash()
-	mw := &mapWorld{world: w}
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot}
 	ctx := gameMenuContext(mw, false, "Reach the gate")
 	if after := w.Hash(); after != before {
 		t.Fatalf("reading the menu context moved hashed state: %#x -> %#x", before, after)
@@ -60,7 +60,7 @@ func TestGameMenuContextReadsLiveOrderedRelations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mw2 := &mapWorld{world: w2}
+	mw2 := &mapWorld{world: w2, localSlot: sim.SelfSlot}
 	ctx2 := gameMenuContext(mw2, false, "")
 	ctx2.Relations[0].Marks[ui.DiplomacySilent] = true
 	ctx2.Relations[0].Marks[ui.DiplomacyVisible] = true

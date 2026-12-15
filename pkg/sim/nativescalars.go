@@ -129,7 +129,7 @@ func (w *World) nativeBasisNow(e Entity) NativeActorBasis {
 				m = *motion
 			}
 			if !m.Current && m.Issue == "" {
-				if current, err := ProjectActorMotion(e, m, w.Route(e.ID), w.savedMotion == nil); err == nil {
+				if current, err := w.ProjectActorMotion(e, m, w.Route(e.ID), w.savedMotion == nil); err == nil {
 					m = current
 				}
 			}

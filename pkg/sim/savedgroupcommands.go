@@ -18,7 +18,7 @@ import (
 // no Group: a count reads zero and a command changes nothing.
 func (w *World) resolveSavedGroups(selector uint32) ([]*SavedGroup, error) {
 	if selector == scriptprofile.PartyHeroesGroup {
-		return w.transientGroup(selector, w.liveOf(SelfSlot, func(id EntityID) bool { return slices.Contains(w.mainHeroes, id) })), nil
+		return w.transientGroup(selector, w.liveMainHeroes()), nil
 	}
 	if player, ok := w.game.scriptLimits().PlayerGroupOf(selector); ok {
 		return w.transientGroup(selector, w.liveOf(player, nil)), nil
@@ -58,6 +58,20 @@ func NamedGroup(n int, at func(i int) (rank int, carries bool)) int {
 // party's permanent members, mercenaries left out. The session sets it from
 // the party at mission entry, at LOAD and when a hero joins.
 func (w *World) SetMainHeroes(ids []EntityID) { w.mainHeroes = slices.Clone(ids) }
+
+// liveMainHeroes is the ascending ids of the living main heroes on the map
+// whose owner is a human player.
+func (w *World) liveMainHeroes() []EntityID {
+	var out []EntityID
+	for i := range w.entities {
+		e := &w.entities[i]
+		if !e.Alive() || !w.HumanOwner(e.Owner) || !slices.Contains(w.mainHeroes, e.ID) {
+			continue
+		}
+		out = insertAscending(out, e.ID)
+	}
+	return out
+}
 
 // liveOf is the ascending ids of the live actors the owner holds: of those in
 // only when only is set, else all of them, mercenaries included.

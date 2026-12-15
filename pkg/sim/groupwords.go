@@ -89,7 +89,7 @@ var (
 	// rowGate is the dispatch gate +0x45: a constructed Group's, the
 	// activity rebuild's of either game and a current SAV root Group's.
 	rowGate = groupOrder{words: wordActive}
-	// rowStanceStand is the constructed Stand Ground of a SelfSlot Group.
+	// rowStanceStand is the constructed Stand Ground of a human-slot Group.
 	rowStanceStand = groupOrder{words: wordOrder, programme: true}
 	// rowStanceGuard is the guard setter (AI-450): the members' fine
 	// centroid at +0x24 and its cell at +0x28 and +0x00, their spread at

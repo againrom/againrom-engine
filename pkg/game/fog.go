@@ -30,10 +30,10 @@ const fogPeriod = 32
 // in this step. A blocked placement moves nothing and reports no relocation.
 func (mw *mapWorld) localTeleportArrived(moved []sim.Relocation) bool {
 	for _, r := range moved {
-		if r.Owner != sim.SelfSlot || (r.FromX == r.ToX && r.FromY == r.ToY) {
+		if r.Owner != mw.localSlot || (r.FromX == r.ToX && r.FromY == r.ToY) {
 			continue
 		}
-		if caster, ok := mw.entity(r.Caster); ok && caster.Owner == sim.SelfSlot && caster.Living() && caster.X == r.ToX && caster.Y == r.ToY {
+		if caster, ok := mw.entity(r.Caster); ok && caster.Owner == mw.localSlot && caster.Living() && caster.X == r.ToX && caster.Y == r.ToY {
 			return true
 		}
 	}
@@ -171,7 +171,7 @@ func (mw *mapWorld) stampMoved() {
 	var moved []sim.EntityID
 	refreshed := mw.world.Tick()%fogPeriod == 0
 	for _, e := range mw.world.EntityView() {
-		if e.Owner != sim.SelfSlot {
+		if e.Owner != mw.localSlot {
 			continue
 		}
 		at := image.Point{X: int(e.X), Y: int(e.Y)}
@@ -192,7 +192,7 @@ func (mw *mapWorld) stampMoved() {
 	if len(moved) == 0 {
 		return
 	}
-	mw.fog.fold(mw.world.SightOf(sim.SelfSlot, moved))
+	mw.fog.fold(mw.world.SightOf(mw.localSlot, moved))
 }
 
 // stampAfterLoad is the party's first stamp after a LOAD (TERR-FOG-268): a
@@ -204,7 +204,7 @@ func (mw *mapWorld) stampAfterLoad() {
 	if mw.fog == nil || mw.world == nil || !mw.files().fogStampOnMove {
 		return
 	}
-	mw.fog.fold(mw.world.Sight(sim.SelfSlot))
+	mw.fog.fold(mw.world.Sight(mw.localSlot))
 	if mw.view != nil {
 		mw.push()
 	}

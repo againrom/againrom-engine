@@ -32,7 +32,7 @@ func TestASpellSelectedRoutesToCastAndZeroRoutesToTheAttackTheSeamAlwaysIssued(t
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	mw := &mapWorld{world: w, swing: make(map[sim.EntityID]int),
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, swing: make(map[sim.EntityID]int),
 		castRun: make(map[sim.EntityID]castRun), commanded: make(map[sim.EntityID]bool)}
 
 	before := w.Hash()
@@ -121,7 +121,7 @@ func TestTheAutocastSeamAppendsOneCommandToTheQueueTheOrdersUse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	mw := &mapWorld{world: w, swing: make(map[sim.EntityID]int),
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, swing: make(map[sim.EntityID]int),
 		castRun: make(map[sim.EntityID]castRun), commanded: make(map[sim.EntityID]bool)}
 
 	before := w.Hash()
@@ -304,7 +304,7 @@ func TestTheMarkingSpellsSchoolIsResolvedOffTheWorldsOwnTable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSpelledWorld: %v", err)
 	}
-	mw := &mapWorld{world: w}
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot}
 
 	for _, tc := range []struct {
 		id   uint16

@@ -199,10 +199,11 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	// MERC-DEATH-006 tallies the living mercenaries before the cull resets a
 	// fallen body, so a hired body the boundary raises still leaves the pool.
 	mercenaries := liveMercenaries(party, w, ids)
+	localSlot := s.localSlot()
 	// A failed source inverse must not discard its live effect lifetime or
 	// publish town rewards. Keep the complete mission for its lossless SAVE.
 	if w != nil {
-		if err := w.NormalizeMissionSurvivors(sim.SelfSlot); err != nil {
+		if err := w.NormalizeMissionSurvivors(localSlot); err != nil {
 			return fmt.Sprintf("mission %d return refused: %v", n, err)
 		}
 	}
@@ -246,10 +247,10 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	// Mission loot and the purse carried in become the town balance before the
 	// mission's payment is applied. Both are the same participant-owned u32.
 	if w != nil && s.Town != nil {
-		s.Town.gold = purseGold(w.Purse(sim.SelfSlot))
+		s.Town.gold = purseGold(w.Purse(localSlot))
 		_ = seatTownCarriers(townCarry, carrierTown{t: s.Town, w: w})
 		if s.live != nil && s.live.world == w && s.live.mission != nil && s.live.mission.state != nil {
-			s.Town.playerColor = uint8(missionPlayerColor(s.live.mission.state.Map, sim.SelfSlot))
+			s.Town.playerColor = uint8(missionPlayerColor(s.live.mission.state.Map, localSlot))
 		}
 	}
 	if address, ok := MissionMap(n); ok && s.Town != nil {

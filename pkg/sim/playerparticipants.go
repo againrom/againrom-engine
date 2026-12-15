@@ -3,6 +3,17 @@ package sim
 import (
 	"fmt"
 	"slices"
+
+	"againrom/pkg/scriptprofile"
+)
+
+// humanSlot values in World.humanSlots. Unknown is the zero value, which
+// answers the single-player set: SelfSlot is a human owner and every other
+// slot is not.
+const (
+	humanSlotUnknown uint8 = iota
+	humanSlotHuman
+	humanSlotComputer
 )
 
 type PlayerParticipant struct {
@@ -43,12 +54,14 @@ func (w *World) RestoreCurrentPlayers(players []SavedGroupPlayer, rows []PlayerP
 		next := *w
 		next.currentPlayers = n
 		w.savedGroups, w.currentPlayers = next.constructedGroups(w.savedGroups.native), n
+		w.syncHumanSlots()
 		return nil
 	}
 	if groups, available := w.SavedGroupPlayers(); available && !slices.Equal(groups, players) {
 		return fmt.Errorf("sim: current Player identities differ from command containers")
 	}
 	w.currentPlayers = n
+	w.syncHumanSlots()
 	return nil
 }
 
@@ -56,6 +69,7 @@ func (w *World) RestoreCurrentPlayers(players []SavedGroupPlayer, rows []PlayerP
 // Independent identities and values disappear; command containers remain.
 func (w *World) RestoreCurrentPlayerRegistryAbsent() {
 	w.currentPlayers = nil
+	w.syncHumanSlots()
 }
 
 func (w *World) currentPlayersFault() error {
@@ -90,6 +104,57 @@ func (w *World) computerControlledUnit(e Entity) bool {
 func (w *World) playerControlledSlot(slot uint32) bool {
 	owned, human := w.slotControl(slot)
 	return owned && human
+}
+
+// HumanOwner reports whether owner is a human player slot of this world. The
+// set is held by the world and is not saved or hashed; a world whose set has
+// not been derived holds the single-player set, SelfSlot alone.
+func (w *World) HumanOwner(owner uint32) bool {
+	if owner == 0 || owner >= scriptprofile.MaxPlayers {
+		return false
+	}
+	switch w.humanSlots[owner] {
+	case humanSlotHuman:
+		return true
+	case humanSlotComputer:
+		return false
+	default:
+		return owner == SelfSlot
+	}
+}
+
+// syncHumanSlots rebuilds the human-owner set from the current Player
+// participant words. SelfSlot is always in the set, and an absent table or an
+// unlisted or ambiguous slot adds no other human owner (DIV-1569).
+func (w *World) syncHumanSlots() {
+	for slot := uint32(1); slot < scriptprofile.MaxPlayers; slot++ {
+		if slot == SelfSlot {
+			w.humanSlots[slot] = humanSlotHuman
+		} else {
+			w.humanSlots[slot] = humanSlotComputer
+		}
+	}
+	s := w.currentPlayers
+	if s == nil || !s.ParticipantsPresent || len(s.Players) != len(s.Participants) {
+		return
+	}
+	var counts [scriptprofile.MaxPlayers]uint32
+	for _, p := range s.Players {
+		if p.Slot < scriptprofile.MaxPlayers {
+			counts[p.Slot]++
+		}
+	}
+	for i, p := range s.Players {
+		if p.Slot == 0 || p.Slot >= scriptprofile.MaxPlayers || counts[p.Slot] != 1 {
+			continue
+		}
+		if p.Slot == SelfSlot {
+			continue
+		}
+		if s.Participants[i].Value == 0 {
+			w.humanSlots[p.Slot] = humanSlotHuman
+		}
+	}
 }
 
 // MOVE-TERM-003, AI-ROUTE-045, ALM-140: test the complete control word.
@@ -128,6 +193,7 @@ func (w *World) RestorePlayerParticipants(rows []PlayerParticipant, present bool
 		return err
 	}
 	w.currentPlayers = n
+	w.syncHumanSlots()
 	return nil
 }
 
@@ -138,6 +204,7 @@ func (w *World) SetPlayerParticipant(id, value uint32) error {
 				n := cloneCurrentPlayers(w.currentPlayers)
 				n.Participants[i].Value = value
 				w.currentPlayers = n
+				w.syncHumanSlots()
 				return nil
 			}
 		}

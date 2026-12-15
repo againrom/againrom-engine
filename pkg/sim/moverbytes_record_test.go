@@ -98,7 +98,7 @@ func TestMoverBytesRecordSim(t *testing.T) {
 			} else {
 				w.ApplyMover(id, &old.Mover)
 			}
-			m, err := ProjectActorMotion(e, old, route, fresh)
+			m, err := w.ProjectActorMotion(e, old, route, fresh)
 			key := fmt.Sprintf("motion/%s/%d/%v", name, id, fresh)
 			if err != nil {
 				got[key] = "error"

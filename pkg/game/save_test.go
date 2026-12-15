@@ -824,6 +824,7 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 		"groupTag": true, "fog": true, "pending": true, "pendingIgnored": true, "castRun": true, "healBursts": true,
 		"visualIDs": true, "visualNext": true, "weaponSwap": true}
 	derivable := map[string]bool{
+		"localSlot":         true,
 		"playerColours":     true,
 		"authoredNames":     true,
 		"cheats":            true,

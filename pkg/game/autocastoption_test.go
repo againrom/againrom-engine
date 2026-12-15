@@ -45,10 +45,10 @@ func TestAutoCastOptionIsTheOneSetting(t *testing.T) {
 	if m, _ := f.Options.readAll(); m["AutoCastMode"] != "3" {
 		t.Fatal("profile key name", m)
 	}
-	if got := pendingGameOptions(mw.pending); len(got) != 1 || got[0] != (PendingGameOption{ui.GameOptionAutoCast, 3}) {
+	if got := pendingGameOptions(mw.pending, mw.localSlot); len(got) != 1 || got[0] != (PendingGameOption{ui.GameOptionAutoCast, 3}) {
 		t.Fatal("queued level is not a pending option", got)
 	}
-	if err := validatePendingGameOptions(pendingGameOptions(mw.pending)); err != nil {
+	if err := validatePendingGameOptions(pendingGameOptions(mw.pending, mw.localSlot)); err != nil {
 		t.Fatal(err)
 	}
 	mw.tick()

@@ -109,6 +109,7 @@ func (w *World) RestoreCurrentPlayerSlots(rows []CurrentPlayerSlot, money map[ui
 		}
 		next.purses[slot] = value
 	}
+	next.syncHumanSlots()
 	if err := savedGroupsFault(next.savedGroups, next.entities, next.originalDead); err != nil {
 		return err
 	}

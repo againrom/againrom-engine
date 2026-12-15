@@ -2442,6 +2442,7 @@ func (w *World) CopyCarriedInputs(src *World) {
 	w.rules = src.rules
 	w.diary = src.diary
 	w.loadedRecord = src.loadedRecord
+	w.humanSlots = src.humanSlots
 }
 
 // UnmarshalBinary replaces the whole of w with the world encoded in data.

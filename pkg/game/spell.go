@@ -243,7 +243,7 @@ func (mw *mapWorld) bookScrolls(selected []sim.Entity) []sim.BookScroll {
 		return nil
 	}
 	for _, e := range selected {
-		if e.Owner != sim.SelfSlot {
+		if e.Owner != mw.localSlot {
 			return nil
 		}
 	}
@@ -270,7 +270,7 @@ func (mw *mapWorld) attachGroupScrolls(book []ui.SpellEntry, selected []sim.Enti
 	}
 	bySpell := make(map[uint16][]ui.BookItemCastUnit)
 	for _, e := range selected {
-		if e.Owner != sim.SelfSlot {
+		if e.Owner != mw.localSlot {
 			continue
 		}
 		for _, s := range mw.world.BookScrolls(e.ID) {
@@ -588,8 +588,8 @@ func (mw *mapWorld) autoCastSetting(player uint32) sim.AutoCastSetting {
 // setAutoCastLevel queues the human player's setting at level, keeping the
 // target bits; a zero level is Off.
 func (mw *mapWorld) setAutoCastLevel(level sim.AutoCastSetting) {
-	next := mw.autoCastSetting(sim.SelfSlot).WithLevel(level)
-	mw.pending = append(mw.pending, sim.SetPlayerParameter(sim.SelfSlot, sim.PlayerParameterAutoCast, int32(next)))
+	next := mw.autoCastSetting(mw.localSlot).WithLevel(level)
+	mw.pending = append(mw.pending, sim.SetPlayerParameter(mw.localSlot, sim.PlayerParameterAutoCast, int32(next)))
 }
 
 // setAutocast is the ui.MapAutocast the loader hands the front-end: it turns
@@ -625,7 +625,7 @@ func (mw *mapWorld) dropOffAutocast() {
 		return
 	}
 	for _, e := range mw.world.EntityView() {
-		if e.Owner == sim.SelfSlot && e.AutoSpell != 0 && mw.autocastShown(e.ID, e.AutoSpell) != 0 &&
+		if e.Owner == mw.localSlot && e.AutoSpell != 0 && mw.autocastShown(e.ID, e.AutoSpell) != 0 &&
 			!slices.Contains(mw.bookRows, e.AutoSpell) {
 			mw.setAutocast(uint32(e.ID), 0)
 		}

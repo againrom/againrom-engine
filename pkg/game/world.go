@@ -141,27 +141,31 @@ type mapWorld struct {
 	fame             fameObserver
 	applicationState *SnapshotApplicationState
 	world            *sim.World
-	sched            [][]sim.Command
-	units            *terrain.UnitSet
-	view             *ui.Viewer
-	questTold        map[[4]uint32]bool
-	questLines       map[[4]uint32]string
-	scene            int
-	prev             map[sim.EntityID]image.Point
-	died             map[sim.EntityID]int
-	crossing         map[sim.EntityID]crossingMemo
-	deathSlide       map[sim.EntityID]crossingMemo
-	hurt             map[sim.EntityID]int
-	pendingDamage    []damageTickEvent
-	soundEntities    []ui.MapEntity
-	clock            *terrain.Ticker
-	last             time.Time
-	stopped          bool
-	unpaced          bool
-	pending          []sim.Command
-	pendingIgnored   []bool
-	deals            heldDeals
-	commanded        map[sim.EntityID]bool
+	// localSlot is the roster slot of the local player: the participant whose
+	// fog, selection, pages, purse and commands this map screen serves. It is
+	// set once when the map opens and enters no world byte, save or digest.
+	localSlot      uint32
+	sched          [][]sim.Command
+	units          *terrain.UnitSet
+	view           *ui.Viewer
+	questTold      map[[4]uint32]bool
+	questLines     map[[4]uint32]string
+	scene          int
+	prev           map[sim.EntityID]image.Point
+	died           map[sim.EntityID]int
+	crossing       map[sim.EntityID]crossingMemo
+	deathSlide     map[sim.EntityID]crossingMemo
+	hurt           map[sim.EntityID]int
+	pendingDamage  []damageTickEvent
+	soundEntities  []ui.MapEntity
+	clock          *terrain.Ticker
+	last           time.Time
+	stopped        bool
+	unpaced        bool
+	pending        []sim.Command
+	pendingIgnored []bool
+	deals          heldDeals
+	commanded      map[sim.EntityID]bool
 	// silent holds the Players the Diplomacy Settings window marks silent
 	// (DIV-6299); it enters no simulation and no save.
 	silent map[uint32]bool
@@ -200,8 +204,8 @@ type mapWorld struct {
 	// no simulation field or digest.
 	structureOwners map[sim.StructureID]uint32
 
-	// fog is the local participant's whole fog-of-war state: which cells
-	// sim.SelfSlot's own living entities can see right now and which cells have
+	// fog is the local participant's whole fog-of-war state: which cells the
+	// local slot's own living entities can see right now and which cells have
 	// ever been seen, sized from the world's own bounds. It is built and
 	// refreshed once in newMapWorldWith, BEFORE that constructor's tick-0 push,
 	// so a mission opens closed by construction rather than by an ordering this
@@ -1865,7 +1869,7 @@ func (mw *mapWorld) guardedCharacterLost() (sim.EntityID, bool) {
 	if mw.mission != nil {
 		for _, id := range mw.mission.guarded {
 			e, ok := mw.entity(id)
-			if ok && e.Owner != sim.SelfSlot {
+			if ok && e.Owner != mw.localSlot {
 				if mw.mission.departed == nil {
 					mw.mission.departed = make(map[sim.EntityID]bool)
 				}
@@ -2273,7 +2277,7 @@ func newMapWorldWith(w *sim.World, sched [][]sim.Command, units *terrain.UnitSet
 	tiers map[sim.EntityID]int, chars map[sim.EntityID]ui.UnitCharacter,
 	art map[sim.EntityID]*terrain.UnitClass, v *ui.Viewer) *mapWorld {
 	mw := &mapWorld{world: w, sched: sched, units: units, tiers: tiers, chars: chars,
-		art: art, view: v,
+		art: art, view: v, localSlot: sim.SelfSlot,
 
 		// The portrait cache is built HERE and not beside the pack's own,
 		// which is built only for a mission that has a party: a portrait is
@@ -2298,8 +2302,8 @@ func newMapWorldWith(w *sim.World, sched [][]sim.Command, units *terrain.UnitSet
 		// open.
 		clock: terrain.NewTicker(terrain.SpeedIndexPeriod(terrain.DefaultSpeedIndex))}
 	// THE FOG PLANE IS BUILT AND REFRESHED HERE, BEFORE THE TICK-0 PUSH BELOW:
-	// every cell starts unseen and this one refresh already lights
-	// sim.SelfSlot's own surroundings, so the screen a mission opens on is
+	// every cell starts unseen and this one refresh already lights the local
+	// slot's own surroundings, so the screen a mission opens on is
 	// closed by construction — the push a few lines down is what a developer
 	// would expect to be the first opportunity to see anything, and by the time
 	// it runs the plane already holds the party's opening view rather than the
@@ -2310,7 +2314,7 @@ func newMapWorldWith(w *sim.World, sched [][]sim.Command, units *terrain.UnitSet
 	// agree without either side converting.
 	b := w.Bounds()
 	mw.fog = newFogPlane(int(b.Width), int(b.Height))
-	mw.fog.refresh(w, sim.SelfSlot)
+	mw.fog.refresh(w, mw.localSlot)
 	mw.stampMoved()
 	// The first push uses the restored world's tick, or zero for a fresh map.
 	mw.push()
@@ -2330,9 +2334,9 @@ func newMapWorldWith(w *sim.World, sched [][]sim.Command, units *terrain.UnitSet
 	// was missing.
 	//
 	// IT WAS A ZERO UNTIL 0094 and the reason it stopped being one is not that the
-	// question got easier. This build's mission start puts the party on
-	// sim.SelfSlot, so on the campaign path the answer is no longer the map's to
-	// invent — it is the start's, already made, and this line reads it rather than
+	// question got easier. This build's mission start puts the party on the local
+	// slot, so on the campaign path the answer is no longer the map's to invent —
+	// it is the start's, already made, and this line reads it rather than
 	// deriving anything. A session join replaces the source without touching the
 	// consumer.
 	//
@@ -2344,7 +2348,7 @@ func newMapWorldWith(w *sim.World, sched [][]sim.Command, units *terrain.UnitSet
 	// comment says goes live the day a nonzero value is pushed "with no other
 	// change anywhere": a player may now arm an attack with his own units
 	// selected and not with somebody else's.
-	v.SetLocalOwner(sim.SelfSlot)
+	v.SetLocalOwner(mw.localSlot)
 	// WHAT A STEP ONTO A CELL WOULD COST A UNIT, handed over as the question
 	// and not as an answer.
 	//
@@ -3471,7 +3475,7 @@ func (mw *mapWorld) noteExperience() bool {
 	}
 	gained := false
 	for _, e := range mw.world.EntityView() {
-		if e.Owner != sim.SelfSlot {
+		if e.Owner != mw.localSlot {
 			continue
 		}
 		last, seen := mw.xpSeen[e.ID]
@@ -4323,7 +4327,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	if mw.mission != nil && mw.mission.state != nil && mw.mission.state.resumeBookWalk {
 		ms := mw.mission.state
 		ms.resumeBookWalk = false
-		mw.world.RefreshPlayerBooks(sim.SelfSlot)
+		mw.world.RefreshPlayerBooks(mw.localSlot)
 	}
 	cmds := mw.commands()
 	equipped := mw.queuedEquipActors()
@@ -4431,7 +4435,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// pushed. Ordinary updates retain the periodic world-tick cadence.
 	mw.stampMoved()
 	if mw.world.Tick()%fogPeriod == 0 || mw.localTeleportArrived(report.Relocations) {
-		mw.fog.refresh(mw.world, sim.SelfSlot)
+		mw.fog.refresh(mw.world, mw.localSlot)
 		mw.view.RefreshCheatFog()
 		// A mission's minimap shows its explored cells from the first
 		// periodic refresh that finds no opening notice up.
@@ -5231,7 +5235,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		if stone && !finePosition {
 			// The held body and a cold LOAD use the same canonical SAV position.
 			fineX, fineY, finePosition = 128, 128, true
-			if motion, err := sim.ProjectActorMotion(e, sim.SavedActorMotion{}, nil, false); err == nil {
+			if motion, err := mw.world.ProjectActorMotion(e, sim.SavedActorMotion{}, nil, false); err == nil {
 				cell = image.Pt(int(motion.Position.Cell&0xff), int(motion.Position.Cell>>8))
 				fineX, fineY = motion.Position.FineX, motion.Position.FineY
 			}
@@ -5397,9 +5401,9 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			// UNIT-VPLAYER-021, UNIT-VISBIT-044), read off the same relation
 			// matrix `pkg/sim/engage.go` already reads for engagement — not
 			// re-derived here, so a hostility rule changing has one place to
-			// change. `sim.SelfSlot` is the same local-participant slot
-			// `flow.go`'s own `v.SetLocalOwner(sim.SelfSlot)` already names.
-			Hostile: relations.Hostile(sim.SelfSlot, e.Owner),
+			// change. The local slot is the same local-participant slot
+			// the viewer's local owner already names.
+			Hostile: relations.Hostile(mw.localSlot, e.Owner),
 			// THE MISSION CURSOR'S PLAYER-CHARACTER GATE (`PARTY-FLAG-003`, Medium,
 			// read as `CUnit+0x18c` bit `0x1`). The mission-loss set is already
 			// exactly "every party member who is a player character and not a
@@ -5783,7 +5787,7 @@ type damageTickEvent struct {
 // drawable excludes an off-map unit and an invisible actor the local
 // participant does not detect (MAGIC-ACTOR-066).
 func (mw *mapWorld) drawable(e *sim.Entity) bool {
-	return !e.OffMap && !mw.world.InvisibleTo(e.ID, sim.SelfSlot)
+	return !e.OffMap && !mw.world.InvisibleTo(e.ID, mw.localSlot)
 }
 
 // observeDamage retains application order and the raw tick for delivery.

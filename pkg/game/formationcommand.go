@@ -8,7 +8,7 @@ import "againrom/pkg/sim"
 // order uses. It does not mutate the world, mark an entity commanded or step a
 // stopped world.
 func (mw *mapWorld) cycleFormation() {
-	player := uint32(sim.SelfSlot)
+	player := mw.localSlot
 	mode, found := mw.world.CommandFormationMode(player)
 	if !found {
 		return
@@ -28,7 +28,7 @@ func (mw *mapWorld) cycleFormation() {
 }
 
 func (mw *mapWorld) enqueueFormation(value int32) {
-	mw.pending = append(mw.pending, sim.SetPlayerParameter(sim.SelfSlot, sim.PlayerParameterFormation, value))
+	mw.pending = append(mw.pending, sim.SetPlayerParameter(mw.localSlot, sim.PlayerParameterFormation, value))
 	mw.rememberApplicationFormation(value)
 }
 

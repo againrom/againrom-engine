@@ -130,7 +130,7 @@ func (w *World) holdReplacesPendingRow(i int) {
 // what is in reach.
 func (w *World) walkGoalHeldByEnemy(i int) bool {
 	e := &w.entities[i]
-	if e.Owner != SelfSlot || !e.HasTarget || e.HasAttackTarget || e.PendingOrder.Kind != PendingNone {
+	if !w.HumanOwner(e.Owner) || !e.HasTarget || e.HasAttackTarget || e.PendingOrder.Kind != PendingNone {
 		return false
 	}
 	if (cell{x: e.X, y: e.Y}).chebyshevTo(cell{x: e.TargetX, y: e.TargetY}) != 1 {

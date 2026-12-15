@@ -168,12 +168,12 @@ func (w *World) constructedGroup(owner, selector uint32, members []int, named fu
 	g := SavedGroup{Selector: selector, Owner: SavedGroupReference{Class: 1, Owner: owner}}
 	setGroupWords(w, &g, members, rowGate, groupValues{active: 1})
 	state := uint32(0)
-	switch owner {
-	case 0:
+	switch {
+	case owner == 0:
 		// No Player holds the Group: no stance setter runs and no member
 		// gets an order block, so the Group dispatch decides nothing for
 		// it, as a Group with no Player record.
-	case SelfSlot:
+	case w.HumanOwner(owner):
 		setGroupWords(w, &g, members, rowStanceStand, groupValues{order: orderStandGround})
 		state = uint32(actorStateAcquire)
 	default:

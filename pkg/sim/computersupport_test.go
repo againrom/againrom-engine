@@ -24,7 +24,7 @@ func TestComputerMageSelfShield(t *testing.T) {
 		{"ROM2 computer self respects Heal gate", true, SelfSlot, 1, 60, false, true, AutoCastMaximum, false, 3},
 		{"ROM2 no Shield refuses", true, 7, 1, 60, true, false, 0, false, 3},
 		{"ROM2 unaffordable Shield refuses", true, 7, 1, 11, true, true, 0, false, 12},
-		{"ROM2 human other slot keeps existing policy", true, 7, 0, 60, true, true, AutoCastMinimum, false, 3},
+		{"ROM2 human other slot keeps minimum", true, 7, 0, 60, true, true, AutoCastMinimum, true, 3},
 		{"ROM2 human self keeps minimum", true, SelfSlot, 0, 5, false, true, AutoCastMinimum, true, 3},
 		{"ROM1 computer no Heal refuses", false, 7, 1, 60, false, true, AutoCastMinimum, false, 3},
 		{"ROM1 human self keeps minimum", false, SelfSlot, 0, 5, false, true, AutoCastMinimum, true, 3},

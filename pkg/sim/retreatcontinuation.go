@@ -29,7 +29,7 @@ func (w *World) retreatExecutorActive(i int) bool {
 // ungrouped says.
 func (w *World) executorActive(i int, ungrouped bool) bool {
 	e := w.entities[i]
-	if e.Owner == SelfSlot {
+	if w.HumanOwner(e.Owner) {
 		return true
 	}
 	if g := w.savedGroupFor(e.ID); g != nil {

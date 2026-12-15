@@ -219,7 +219,7 @@ func (w *World) supportCast(ci int) {
 			return
 		}
 		policy, s = computer, computerSupportSetting
-	} else if caster.Owner != SelfSlot {
+	} else if !w.HumanOwner(caster.Owner) {
 		return
 	}
 	if !manaWordCovers(caster.Mana, policy.minimumMana) || s&autoCastTiers[0].bit == 0 || policy.idleOnly && w.supportHeld(ci, policy) {

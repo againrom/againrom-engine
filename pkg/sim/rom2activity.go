@@ -24,7 +24,7 @@ func (w *World) rom2ActivityMask() *rom2Activity {
 	}
 	a := &rom2Activity{active: make(map[rom2GroupKey]bool)}
 	for _, row := range w.rom2.Groups {
-		if row.Forced || row.Owner == SelfSlot {
+		if row.Forced || w.HumanOwner(row.Owner) {
 			a.active[rom2GroupKey{row.Owner, row.Group}] = true
 		}
 	}
@@ -76,9 +76,8 @@ func (w *World) refreshROM2SavedGroupActivity(a *rom2Activity) {
 	}
 }
 
-// humanOwned reports a unit of the local player or of any owner the
-// participant words name a player: the owners whose units wake a computer
-// group's coarse block (R2-ENGINE-2998, R2-ENGINE-4425).
+// humanOwned reports a unit of any human player: the owners whose units wake a
+// computer group's coarse block (R2-ENGINE-2998, R2-ENGINE-4425).
 func (w *World) humanOwned(e Entity) bool {
-	return e.Owner == SelfSlot || w.playerControlledUnit(e)
+	return w.HumanOwner(e.Owner)
 }

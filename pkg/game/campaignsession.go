@@ -136,6 +136,15 @@ func (s *CampaignSession) activateLive(rules campaignService, mw *mapWorld, id m
 	return outgoing
 }
 
+// localSlot is the open map screen's local player slot, or the single-player
+// slot with no live map.
+func (s *CampaignSession) localSlot() uint32 {
+	if s != nil && s.live != nil && s.live.localSlot != 0 {
+		return s.live.localSlot
+	}
+	return sim.SelfSlot
+}
+
 // nextParty is the party the next mission opened by number starts with: the
 // one carried out of the last won mission, or the default the caller derives.
 func (s *CampaignSession) nextParty(fallback func() []mapload.PartyMember) []mapload.PartyMember {

@@ -60,6 +60,7 @@ func (w *World) ImportSavedGroupPlayers(players []SavedGroupPlayer, containers [
 		w.currentPlayers = &currentPlayerState{Players: slices.Clone(s.Players)}
 	}
 	w.savedGroups = s
+	w.syncHumanSlots()
 	return nil
 }
 

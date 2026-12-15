@@ -355,7 +355,7 @@ func (w *World) ApplyMover(id EntityID, m *[180]byte) bool {
 	e := w.entities[i]
 	EditMoverHead(m[:], func(h *MoverHead) {
 		h.Mask, h.Radius, h.SiegeRoute = r.Mask, r.Radius, constructorHead.SiegeRoute
-		if e.Owner == SelfSlot {
+		if w.HumanOwner(e.Owner) {
 			h.SiegeRoute = 0
 		}
 	})

@@ -1872,7 +1872,7 @@ func (w *World) RestoreOneShotPlayerCasts() int {
 	repaired := 0
 	for _, cast := range w.bookCasts {
 		ci := indexOfEntity(w.entities, cast.Caster)
-		if !cast.Retained || ci < 0 || w.entities[ci].Owner != SelfSlot ||
+		if !cast.Retained || ci < 0 || !w.HumanOwner(w.entities[ci].Owner) ||
 			w.computerControlledUnit(w.entities[ci]) || w.entities[ci].hasCreatureSpells() ||
 			cast.Phase == bookApproach && w.approachHeld(ci, cast) {
 			out = append(out, cast)
@@ -2493,7 +2493,7 @@ func (w *World) inCombat(ci int) bool {
 	}
 	e := w.entities[ci]
 	if w.healArmRules(e) {
-		return holdsOrderedVictim(e) || w.victimInReach(e) || w.hostileInReach(ci)
+		return w.holdsOrderedVictim(e) || w.victimInReach(e) || w.hostileInReach(ci)
 	}
 	return w.engaged(ci)
 }
@@ -2921,7 +2921,7 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 			}
 			// A unit fighting the enemy a player ordered it onto casts at that
 			// enemy and at no other, however near another hostile stands.
-			if (keepVictim || holdsOrderedVictim(caster)) && t.ID != caster.AttackTarget {
+			if (keepVictim || w.holdsOrderedVictim(caster)) && t.ID != caster.AttackTarget {
 				continue
 			}
 			// Nearest wins, so the key ascends with the distance.

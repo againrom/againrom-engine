@@ -22,7 +22,7 @@ func gameMenuContext(mw *mapWorld, campaign bool, objective string) ui.GameMenuC
 		mw.mission.delayedVictory && !mw.mission.victoryTaken
 	owners := make(map[uint32]struct{})
 	for _, entity := range mw.world.Entities() {
-		if entity.Owner != 0 && entity.Owner != sim.SelfSlot {
+		if entity.Owner != 0 && entity.Owner != mw.localSlot {
 			owners[entity.Owner] = struct{}{}
 		}
 	}
@@ -35,7 +35,7 @@ func gameMenuContext(mw *mapWorld, campaign bool, objective string) ui.GameMenuC
 	colBits, _, silentInMatrix := mw.diplomacyLayout()
 	for _, slot := range slots {
 		r := ui.GameMenuRelation{Slot: slot, Name: mw.cheatDisplayPlayerName(slot)}
-		cell := relations.Byte(sim.SelfSlot, slot)
+		cell := relations.Byte(mw.localSlot, slot)
 		for c, bit := range colBits {
 			r.Marks[c] = bit != 0 && cell&bit != 0
 		}
@@ -82,8 +82,8 @@ func (mw *mapWorld) keepDiplomacy(relations []ui.GameMenuRelation) {
 				bits |= bit
 			}
 		}
-		if now.Byte(sim.SelfSlot, r.Slot)&mask != bits {
-			mw.pending = append(mw.pending, sim.SetRelation(sim.SelfSlot, r.Slot, mask, bits))
+		if now.Byte(mw.localSlot, r.Slot)&mask != bits {
+			mw.pending = append(mw.pending, sim.SetRelation(mw.localSlot, r.Slot, mask, bits))
 		}
 		if silentInMatrix {
 			continue

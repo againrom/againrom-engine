@@ -47,7 +47,7 @@ func TestUnitPaletteBranchesUseSharedSingleAndUnitTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mw := &mapWorld{units: set}
+	mw := &mapWorld{units: set, localSlot: sim.SelfSlot}
 	for _, tc := range []struct {
 		class int32
 		tier  int
@@ -103,7 +103,7 @@ func TestStonePaletteCacheKeepsDistinctTypeSources(t *testing.T) {
 	typed := &terrain.UnitClass{Tiers: [][]*terrain.StaticFrame{{other}}}
 	set := &terrain.UnitSet{HasOwnerPalettes: true}
 	set.OwnerPalettes[0][55] = color.RGBA{R: 200, G: 100, B: 20, A: 255}
-	mw := &mapWorld{units: set}
+	mw := &mapWorld{units: set, localSlot: sim.SelfSlot}
 	for _, c := range []*terrain.UnitClass{owner, typed, owner, typed} {
 		want := byte(106)
 		if c == typed {

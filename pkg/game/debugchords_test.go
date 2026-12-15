@@ -7,7 +7,7 @@ import (
 )
 
 // unlockCheats gives the Player the chat unlock privilege.
-func unlockCheats(mw *mapWorld) { mw.cheats.privilege[sim.SelfSlot] = 255 }
+func unlockCheats(mw *mapWorld) { mw.cheats.privilege[mw.localSlot] = 255 }
 
 func TestCheatsUnlockedFollowsThePlayersPrivilege(t *testing.T) {
 	var none *FrontEnd
@@ -15,7 +15,7 @@ func TestCheatsUnlockedFollowsThePlayersPrivilege(t *testing.T) {
 		t.Fatal("a session with no mission reports the cheats unlocked")
 	}
 	f := &FrontEnd{}
-	f.live = &mapWorld{}
+	f.live = &mapWorld{localSlot: sim.SelfSlot}
 	if f.cheatsUnlocked() {
 		t.Fatal("a fresh mission reports the cheats unlocked")
 	}

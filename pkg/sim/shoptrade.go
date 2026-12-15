@@ -52,7 +52,7 @@ func (w *World) TradeCarried(hero EntityID, sold []int, bought []ItemStack, purs
 	}
 	n.purses[n.entities[i].Owner] = purse
 	if len(bought) > 0 {
-		n.publishActorItems(i, SelfSlot, false)
+		n.publishHumanActorItems(i, false)
 	}
 	*w = n
 	return true
@@ -131,7 +131,7 @@ func (w *World) WearCarried(hero EntityID, bought []ItemStack, steps []WearStep)
 		return false
 	}
 	if len(bought) > 0 {
-		n.publishActorItems(i, SelfSlot, false)
+		n.publishHumanActorItems(i, false)
 	}
 	*w = n
 	return true

@@ -272,6 +272,15 @@ func (s *mapSession) advance(ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 	}
 }
 
+// missionLocalSlot is the local player slot the live map was opened with, or
+// the single-player slot when no map is live.
+func missionLocalSlot(mw *mapWorld) uint32 {
+	if mw != nil && mw.localSlot != 0 {
+		return mw.localSlot
+	}
+	return sim.SelfSlot
+}
+
 // endSession writes the gains of ms's party back to s's file through the
 // character store: the survivors are normalized and carried as a won
 // mission's are, and the carried character's statistics, the purse and its
@@ -284,7 +293,7 @@ func (f *FrontEnd) endSession(s *mapSession, ms *Mission) string {
 	if !heroStands(ms) {
 		return ""
 	}
-	if err := ms.World.NormalizeMissionSurvivors(sim.SelfSlot); err != nil {
+	if err := ms.World.NormalizeMissionSurvivors(missionLocalSlot(f.live)); err != nil {
 		return fmt.Sprintf("the character was not written: %v", err)
 	}
 	return f.writeSession(s, ms)
@@ -324,7 +333,7 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	for i, v := range [4]int32{h.Body, h.Reaction, h.Mind, h.Spirit} {
 		gains.result.Stats[characterStats[i]] = int(v)
 	}
-	gains.purse = ms.World.Purse(sim.SelfSlot)
+	gains.purse = ms.World.Purse(missionLocalSlot(f.live))
 	gains.skillXP = party[0].Carry.SkillXP
 	gains.items = partyItems(party[0], f.Table)
 	// Every character write sets the time of the last write first, and a write

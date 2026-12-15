@@ -116,7 +116,7 @@ func (w *World) hasSavedFormations() bool {
 }
 
 // CommandFormationMode reads the same target the existing client command will
-// update. A missing target is explicit; SelfSlot/active-client policy is unchanged.
+// update. A missing target is explicit; human-slot/active-client policy is unchanged.
 func (w *World) CommandFormationMode(player uint32) (uint8, bool) {
 	if w.hasSavedFormations() {
 		if p := w.commandFormation(player); p != nil {

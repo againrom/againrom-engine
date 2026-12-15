@@ -128,7 +128,7 @@ func (w *World) CheatAddItem(hero EntityID, stack ItemStack) bool {
 	if !n.addCarried(i, stack) || !n.finishLoadMutation(i, before) || !n.savedMutationValid() {
 		return false
 	}
-	n.publishActorItems(i, SelfSlot, false)
+	n.publishHumanActorItems(i, false)
 	*w = n
 	return true
 }

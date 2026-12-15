@@ -32,5 +32,5 @@ func nextWimpyMode(mode int) int {
 }
 
 func (mw *mapWorld) enqueueRetreat(mode int) {
-	mw.pending = append(mw.pending, sim.SetPlayerParameter(sim.SelfSlot, sim.PlayerParameterRetreat, int32(mode)))
+	mw.pending = append(mw.pending, sim.SetPlayerParameter(mw.localSlot, sim.PlayerParameterRetreat, int32(mode)))
 }

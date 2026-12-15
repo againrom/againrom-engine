@@ -106,7 +106,7 @@ func (w *World) importLivingActors(batch []OriginalLivingActor, current map[Enti
 			staged.clearInvalidTargetReferences(item.Entity.ID)
 		}
 	}
-	staged.groups = freezeGroups(staged.entities)
+	staged.groups = staged.freezeGroups(staged.entities)
 	encoded, err := staged.MarshalBinary()
 	if err != nil {
 		return err

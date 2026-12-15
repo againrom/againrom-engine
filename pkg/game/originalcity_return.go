@@ -210,7 +210,7 @@ func (s *CampaignSession) captureMissionReturn(n int, party []mapload.PartyMembe
 		}
 		e, ok := entities[ids[i]]
 		p, carried := current[b.partyID]
-		if !ok || !carried || !e.Alive() || e.Owner != sim.SelfSlot || !sim.InPersistBand(e.TypeID) || !e.Humanoid ||
+		if !ok || !carried || !e.Alive() || e.Owner != s.live.localSlot || !sim.InPersistBand(e.TypeID) || !e.Humanoid ||
 			p.Carry == nil || !reflect.DeepEqual(p.Carry.LiveLoad, e.CurrentActorLoad()) {
 			return
 		}

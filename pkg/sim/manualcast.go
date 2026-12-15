@@ -104,7 +104,7 @@ func (w *World) beginManualCast(i int, c Command) bool {
 	}
 	// At progress zero a unit cast retains the player's separate attack endpoint
 	// for resume. Cell casts and stance-selected victims keep acquire-in-place.
-	resumes := c.Kind == KindCast && holdsOrderedVictim(w.entities[i])
+	resumes := c.Kind == KindCast && w.holdsOrderedVictim(w.entities[i])
 	w.clearActorCast(i)
 	w.clearOrder(i)
 	w.invalidateActorMotion(c.Entity, "manual cast supersedes original movement")
@@ -134,7 +134,7 @@ func (w *World) beginManualCast(i int, c Command) bool {
 // then (takePendingOrders), in reach or as an approach.
 func (w *World) castAfterStrike(i int, c Command) bool {
 	e := &w.entities[i]
-	resumes := c.Kind == KindCast && holdsOrderedVictim(*e)
+	resumes := c.Kind == KindCast && w.holdsOrderedVictim(*e)
 	w.clearActorCast(i)
 	w.clearOrder(i)
 	e.clearPendingAttack()

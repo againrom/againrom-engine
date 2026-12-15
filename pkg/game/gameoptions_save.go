@@ -15,10 +15,10 @@ type PendingGameOption struct {
 	Value  int
 }
 
-func pendingGameOptions(commands []sim.Command) []PendingGameOption {
+func pendingGameOptions(commands []sim.Command, player uint32) []PendingGameOption {
 	var out []PendingGameOption
 	for _, c := range commands {
-		if c.Kind != sim.KindPlayerParameter || c.Player != sim.SelfSlot {
+		if c.Kind != sim.KindPlayerParameter || c.Player != player {
 			continue
 		}
 		for o, r := range gameOptionRows {

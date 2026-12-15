@@ -86,7 +86,7 @@ func (w *World) constructMissingOrder(i int) *SavedActorOrder {
 		return o
 	}
 	state := uint32(actorStateGuard)
-	if e.Owner == SelfSlot {
+	if w.HumanOwner(e.Owner) {
 		state = uint32(actorStateAcquire)
 	}
 	w.savedGroups.Orders = append(w.savedGroups.Orders, constructedOrder(e, state))
@@ -310,10 +310,10 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 		// The stance decision leaves a victim a player's attack order named
 		// alone, and takes a unit whose ordered victim is gone back at guard.
 		ordered := &w.entities[i]
-		if holdsOrderedVictim(*ordered) || holdsOrderedStructure(*ordered) {
+		if w.holdsOrderedVictim(*ordered) || w.holdsOrderedStructure(*ordered) {
 			return
 		}
-		if ordered.Owner == SelfSlot && ordered.ActorState == actorStateEngage && !ordered.HasAttackTarget {
+		if w.HumanOwner(ordered.Owner) && ordered.ActorState == actorStateEngage && !ordered.HasAttackTarget {
 			ordered.ActorState = actorStateGuard
 			if o != nil {
 				o.State = uint32(actorStateGuard)

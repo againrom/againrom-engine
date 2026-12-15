@@ -62,7 +62,7 @@ func protectionFireRule() sim.SpellRule {
 // when the effect does.
 func TestAnAttachedEffectOpensAnElementAndACloseRemovesIt(t *testing.T) {
 	w := emWorld(t, 5, protectionFireRule())
-	mw := &mapWorld{world: w, projectiles: emSheets(terrain.MarkProtectionFire)}
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, projectiles: emSheets(terrain.MarkProtectionFire)}
 
 	mw.advanceEffectMarks()
 	if len(mw.markElements) != 0 {
@@ -109,7 +109,7 @@ func TestTheRebuildTurnsAnElementIntoItsBuilderRecords(t *testing.T) {
 	w := emWorld(t, 5, protectionFireRule())
 	emCast(t, w, 5)
 
-	mw := &mapWorld{world: w, projectiles: emSheets(terrain.MarkProtectionFire)}
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, projectiles: emSheets(terrain.MarkProtectionFire)}
 	mw.advanceEffectMarks()
 	got := mw.markDraws(2, 1)
 	want := terrain.EffectMarkRecords(terrain.MarkProtectionFire, terrain.MarkProtectionFire, mw.markElements[0].Count, 1)
@@ -128,7 +128,7 @@ func TestTheRebuildTurnsAnElementIntoItsBuilderRecords(t *testing.T) {
 		t.Errorf("the caster carries %d marks, want none — the effect is on the victim", len(other))
 	}
 
-	bare := &mapWorld{world: w, projectiles: emSheets()}
+	bare := &mapWorld{world: w, localSlot: sim.SelfSlot, projectiles: emSheets()}
 	bare.advanceEffectMarks()
 	if got := bare.markDraws(2, 1); len(got) != 0 {
 		t.Errorf("a picture with no sheet produced %d marks, want none", len(got))
@@ -177,7 +177,7 @@ func TestOwnerVisibleInvisibilityCrossesTheSeamAsTranslucent(t *testing.T) {
 		Defensive: true, EffectMode: sim.EffectDuration, SpellDuration: 60}
 	w := emWorld(t, 15, rule)
 	emCast(t, w, 15)
-	mw := &mapWorld{world: w, projectiles: emSheets()}
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, projectiles: emSheets()}
 	for _, d := range mw.entityDraws() {
 		if d.ID == 2 {
 			if !d.Translucent {
@@ -195,7 +195,7 @@ func TestStoneCurseCrossesTheSeamAsGrayscale(t *testing.T) {
 		EffectMagnitude: 5}
 	w := emWorld(t, 20, rule)
 	emCast(t, w, 20)
-	mw := &mapWorld{world: w, projectiles: emSheets()}
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, projectiles: emSheets()}
 	for _, d := range mw.entityDraws() {
 		if d.ID == 2 {
 			if !d.Stone {

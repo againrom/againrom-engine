@@ -119,6 +119,7 @@ func (w *World) RestoreGroupContinuations(rows []GroupContinuation, highWater ui
 	}
 	w.savedGroups = n
 	w.currentPlayers = current
+	w.syncHumanSlots()
 	return nil
 }
 

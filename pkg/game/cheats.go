@@ -52,7 +52,7 @@ func (f *FrontEnd) cheatsUnlocked() bool {
 }
 
 func (mw *mapWorld) cheatsUnlocked() bool {
-	return mw != nil && mw.cheats.privilege[sim.SelfSlot] > 50
+	return mw != nil && mw.cheats.privilege[mw.localSlot] > 50
 }
 
 func (f *FrontEnd) debugLetter(letter byte) {
@@ -75,7 +75,7 @@ func (mw *mapWorld) cheatPlayerName(owner uint32) string {
 			return alm.PlayerNameText.Decode([]byte(groups[owner-1].Name))
 		}
 	}
-	if owner == sim.SelfSlot && mw.mission != nil && len(mw.mission.party) != 0 {
+	if owner == mw.localSlot && mw.mission != nil && len(mw.mission.party) != 0 {
 		return mw.mission.party[0].Name
 	}
 	return strconv.FormatUint(uint64(owner), 10)
@@ -94,7 +94,7 @@ func (mw *mapWorld) cheatDisplayPlayerName(owner uint32) string {
 }
 
 func (mw *mapWorld) cheatNotice(code int) {
-	mw.cheatReply(code, sim.SelfSlot)
+	mw.cheatReply(code, mw.localSlot)
 }
 
 // cheatReply posts reply code for the Player in owner's slot: that Player's

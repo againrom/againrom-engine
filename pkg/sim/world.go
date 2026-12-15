@@ -2129,7 +2129,11 @@ type World struct {
 	// runtimeOrphans are the runtime-id bits a LOAD marked that no object carries.
 	runtimeOrphans []uint16
 	currentPlayers *currentPlayerState
-	savedMotion    *savedActorMotionState
+	// humanSlots is the set of human player slots this world decides for. It is
+	// derived from the current Player participant words, is not in the byte
+	// form or the digest, and its zero value answers the single-player set.
+	humanSlots  [scriptprofile.MaxPlayers]uint8
+	savedMotion *savedActorMotionState
 	// cellRecords holds the per-cell records (SAV cell entries), sorted by
 	// Cell; they belong to the cell planes, not to imported motion.
 	cellRecords []SavedActorCell
@@ -2690,12 +2694,14 @@ func newWorld(seed uint64, b Bounds, mode Mode, t Terrain, ents []Entity, s *Scr
 	w := &World{
 		rng: rng{state: seed}, bounds: b, mode: mode, grid: g, cost: cost, height: height,
 		relations: rel.materialised(),
-		entities:  cp, routes: make([][]cell, len(cp)), groups: freezeGroups(cp), sacks: loot,
+		entities:  cp, routes: make([][]cell, len(cp)), sacks: loot,
 		spells:  spellTable,
 		ghost:   ghost,
 		carried: carried, equipment: equipment, script: s,
 		structures: cs,
 	}
+	w.syncHumanSlots()
+	w.groups = w.freezeGroups(cp)
 	w.rebuildStructureSlots()
 	if err := w.pendingAttackFault(); err != nil {
 		return nil, err

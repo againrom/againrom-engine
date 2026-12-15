@@ -12,7 +12,7 @@ func PlaceMissionParty(b Bounds, grid []byte, entities []Entity, first int, pres
 	view := World{bounds: b, grid: grid, entities: entities}
 	population := 0
 	for i := range entities {
-		if entities[i].Owner == SelfSlot {
+		if view.HumanOwner(entities[i].Owner) {
 			population++
 		}
 		if i >= first && !preserved[i-first] {

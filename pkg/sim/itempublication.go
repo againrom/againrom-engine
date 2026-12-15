@@ -1,5 +1,15 @@
 package sim
 
+// publishHumanActorItems publishes actor i's reached Items when a human player
+// owns it, to that owner's slot.
+func (w *World) publishHumanActorItems(i int, equipment bool) (int, []SavedObjectID) {
+	owner := w.entities[i].Owner
+	if !w.HumanOwner(owner) {
+		return 0, nil
+	}
+	return w.publishActorItems(i, owner, equipment)
+}
+
 // publishActorItems clears pending flags on reached Items (SAV-1114).
 // The carried arm requires an owned persistent actor (SAV-POSTLOAD-222);
 // TakeSack uses it without the equipment arm.

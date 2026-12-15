@@ -138,10 +138,10 @@ func (mw *mapWorld) observeFame() {
 		return
 	}
 	next := mw.world.AppendCorpseStates(o.scratch[:0])
-	o.observe(next, mw.world.Relations())
+	o.observe(next, mw.world.Relations(), mw.localSlot)
 }
 
-func (o *fameObserver) observe(next []sim.CorpseState, relations sim.Relations) {
+func (o *fameObserver) observe(next []sim.CorpseState, relations sim.Relations, localSlot uint32) {
 	oldIndex := 0
 	for _, current := range next {
 		for oldIndex < len(o.previous) && o.previous[oldIndex].ID < current.ID {
@@ -152,7 +152,7 @@ func (o *fameObserver) observe(next []sim.CorpseState, relations sim.Relations) 
 			old = o.previous[oldIndex].Stage
 		}
 		if old < sim.DecayBones && current.Stage >= sim.DecayBones && current.Stage <= 4 &&
-			relations.Hostile(sim.SelfSlot, current.Owner) {
+			relations.Hostile(localSlot, current.Owner) {
 			o.state.Events++
 		}
 	}

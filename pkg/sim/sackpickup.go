@@ -137,7 +137,7 @@ func (w *World) SackCollector(taker EntityID) bool {
 	return ok
 }
 
-// collectTaker is the collect key's member test: a living hero of the local
+// collectTaker is the collect key's member test: a living hero of a human
 // player on the map, in a game whose pickup key collects.
 func (w *World) collectTaker(taker EntityID) (Entity, bool) {
 	i := indexOfEntity(w.entities, taker)
@@ -145,7 +145,7 @@ func (w *World) collectTaker(taker EntityID) (Entity, bool) {
 		return Entity{}, false
 	}
 	e := w.entities[i]
-	return e, e.Alive() && !e.OffMap && e.Owner == SelfSlot && InPersistBand(e.TypeID)
+	return e, e.Alive() && !e.OffMap && w.HumanOwner(e.Owner) && InPersistBand(e.TypeID)
 }
 
 // PickUpSackUnderfoot is the pickup key and the headless take: the taker takes
@@ -294,7 +294,11 @@ func (w *World) groundSackAt(x, y int32) (Sack, bool) {
 // to their holder, and the completion on the next Step. A sack with documents
 // and no holder able to carry them is refused before anything moves.
 func (w *World) pickUpSack(taker EntityID, sack Sack, docs SackDocuments) (SackPickup, SackPickupOutcome) {
-	taken := SackPickup{Taker: taker, Sack: sack, Purse: PurseCredit{Player: SelfSlot, Before: w.Purse(SelfSlot)}}
+	owner := uint32(0)
+	if i := indexOfEntity(w.entities, taker); i >= 0 {
+		owner = w.entities[i].Owner
+	}
+	taken := SackPickup{Taker: taker, Sack: sack, Purse: PurseCredit{Player: owner, Before: w.Purse(owner)}}
 	holders := []EntityID{taker}
 	if docs.Held && docs.Holder != taker {
 		holders = append(holders, docs.Holder)
@@ -330,6 +334,6 @@ func (w *World) pickUpSack(taker EntityID, sack Sack, docs SackDocuments) (SackP
 	for k := range taken.Holders {
 		taken.Holders[k].After, _ = w.CarriedStacks(taken.Holders[k].Holder)
 	}
-	taken.Purse.After = w.Purse(SelfSlot)
+	taken.Purse.After = w.Purse(owner)
 	return taken, SackPickupTaken
 }

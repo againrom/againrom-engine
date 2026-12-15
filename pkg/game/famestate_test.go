@@ -212,7 +212,7 @@ func TestFameObservationUsesCurrentHostilityResurrectionAndIdentity(t *testing.T
 		{[]sim.CorpseState{{ID: 10, Owner: 2, Stage: 3}}, hostile, 1},
 	}
 	for i, step := range steps {
-		observer.observe(step.states, step.rel)
+		observer.observe(step.states, step.rel, sim.SelfSlot)
 		if state.Events != step.want {
 			t.Fatalf("step %d events=%d, want %d", i, state.Events, step.want)
 		}

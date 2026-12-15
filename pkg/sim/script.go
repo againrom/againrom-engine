@@ -2278,7 +2278,7 @@ func (w *World) cmdGroupOrder(in ScriptInstant) {
 			return
 		}
 		var members []int
-		for _, id := range w.liveOf(SelfSlot, func(id EntityID) bool { return slices.Contains(w.mainHeroes, id) }) {
+		for _, id := range w.liveMainHeroes() {
 			members = append(members, indexOfEntity(w.entities, id))
 		}
 		selector, ok := w.commandScriptMembers(members)

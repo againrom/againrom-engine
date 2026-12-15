@@ -226,7 +226,7 @@ func (f *FrontEnd) citySnapshotFromMission(captured Snapshot) (*FrontEnd, Snapsh
 	}
 	world := *f.live.world
 	mercenaries := liveMercenaries(f.live.mission.party, &world, f.live.mission.ids)
-	if err := world.NormalizeMissionSurvivors(sim.SelfSlot); err != nil {
+	if err := world.NormalizeMissionSurvivors(f.live.localSlot); err != nil {
 		return nil, Snapshot{}, nil, err
 	}
 	mission := f.live.mission
@@ -240,8 +240,8 @@ func (f *FrontEnd) citySnapshotFromMission(captured Snapshot) (*FrontEnd, Snapsh
 		return nil, Snapshot{}, nil, err
 	}
 	n.Town.mercenaryBoundary(mercenaries)
-	n.Town.gold = purseGold(world.Purse(sim.SelfSlot))
-	n.Town.playerColor = uint8(missionPlayerColor(mission.state.Map, sim.SelfSlot))
+	n.Town.gold = purseGold(world.Purse(f.live.localSlot))
+	n.Town.playerColor = uint8(missionPlayerColor(mission.state.Map, f.live.localSlot))
 	n.Town.open = true
 	// An active mission is restartable in this detached city even if a tool
 	// originally opened it before its ordinary announcement was presented.

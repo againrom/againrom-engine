@@ -69,6 +69,7 @@ func (w *World) RestoreCurrentPlayerIdentities(ids map[uint32]uint32) error {
 	if err := savedGroupsFault(next.savedGroups, next.entities, next.originalDead); err != nil {
 		return err
 	}
+	next.syncHumanSlots()
 	*w = next
 	return nil
 }

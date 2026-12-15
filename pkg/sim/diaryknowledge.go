@@ -170,7 +170,7 @@ func diaryCount(d SavedDiary, row int) uint32 {
 // face, and zero for every other unit (UNIT-146).
 
 func (w *World) KnowledgeLevel(e Entity) int {
-	if e.Owner == SelfSlot {
+	if w.HumanOwner(e.Owner) {
 		return KnowledgeFull
 	}
 	u, ok := diaryBodies[w.game.diary].graded(w, e)
@@ -207,7 +207,7 @@ func (w *World) recordDiaryKill(ti int) {
 		return
 	}
 	killer := w.entities[ci]
-	if !InPersistBand(killer.TypeID) || killer.Dead() || killer.Owner != SelfSlot {
+	if !InPersistBand(killer.TypeID) || killer.Dead() || !w.HumanOwner(killer.Owner) {
 		return
 	}
 	u, ok := w.diaryUnitOf(victim)

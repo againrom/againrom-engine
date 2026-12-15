@@ -267,7 +267,7 @@ func TestABlowBecomesACommandInTheQueueTheOrdersUse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	mw := &mapWorld{world: w, swing: make(map[sim.EntityID]int), commanded: make(map[sim.EntityID]bool)}
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, swing: make(map[sim.EntityID]int), commanded: make(map[sim.EntityID]bool)}
 
 	before := w.Hash()
 	mw.affect(0, false)

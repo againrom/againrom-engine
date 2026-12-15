@@ -520,7 +520,7 @@ type MapEntity struct {
 	KnowledgeKnown bool
 
 	// Hostile is whether the LOCAL PARTICIPANT treats this entity's owner as an
-	// enemy: the simulation's own relation, `sim.Relations.Hostile(SelfSlot,
+	// enemy: the simulation's own relation, `sim.Relations.Hostile(localOwner,
 	// Owner)`, read once per tick and carried across whole (1031 B3).
 	//
 	// THIS IS THE PROJECTION 1031's HOSTILITY TEST READS, and it is the

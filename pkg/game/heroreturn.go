@@ -21,7 +21,7 @@ func (mw *mapWorld) waitingHero() (sim.EntityID, bool) {
 		return 0, false
 	}
 	for _, id := range mw.mission.guarded {
-		if e, ok := mw.entity(id); ok && e.Owner == sim.SelfSlot && !e.Alive() && e.CorpseRemoved() {
+		if e, ok := mw.entity(id); ok && e.Owner == mw.localSlot && !e.Alive() && e.CorpseRemoved() {
 			return id, true
 		}
 	}
@@ -99,7 +99,7 @@ func (mw *mapWorld) settleHeroFall() {
 	down := false
 	for _, id := range ids {
 		e, ok := mw.entity(id)
-		if !ok || e.Owner != sim.SelfSlot || e.Alive() {
+		if !ok || e.Owner != mw.localSlot || e.Alive() {
 			continue
 		}
 		down = true

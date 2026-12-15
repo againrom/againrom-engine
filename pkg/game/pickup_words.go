@@ -162,7 +162,7 @@ func (mw *mapWorld) announcePurseGrant(before, after uint32) {
 // one of this player's characters (DIV-3766).
 func (mw *mapWorld) announceItemGrant(holder sim.EntityID, before, after []sim.ItemStack) {
 	e, ok := mw.world.Entity(holder)
-	if !ok || e.Owner != sim.SelfSlot {
+	if !ok || e.Owner != mw.localSlot {
 		return
 	}
 	words := mw.view.Words()
@@ -173,7 +173,7 @@ func (mw *mapWorld) announceItemGrant(holder sim.EntityID, before, after []sim.I
 // Item a script gave one of the local player's characters.
 func (mw *mapWorld) observeGrants(credits []sim.PurseCredit, items []sim.ItemGrant) {
 	for _, c := range credits {
-		if c.Player == sim.SelfSlot {
+		if c.Player == mw.localSlot {
 			mw.announcePurseGrant(c.Before, c.After)
 		}
 	}

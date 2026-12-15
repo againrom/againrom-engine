@@ -28,7 +28,7 @@ func carriedAutoHealing(party []mapload.PartyMember) (uint32, bool, error) {
 
 func (mw *mapWorld) autoHealingSetting() int {
 	mode := -1
-	if percent, present := mw.world.AutoHealing(sim.SelfSlot); present {
+	if percent, present := mw.world.AutoHealing(mw.localSlot); present {
 		switch percent {
 		case 100:
 			mode = 0
@@ -39,7 +39,7 @@ func (mw *mapWorld) autoHealingSetting() int {
 		}
 	}
 	for _, c := range mw.pending {
-		if c.Kind == sim.KindPlayerParameter && c.Player == sim.SelfSlot && sim.PlayerParameter(c.X) == sim.PlayerParameterAutoHealing {
+		if c.Kind == sim.KindPlayerParameter && c.Player == mw.localSlot && sim.PlayerParameter(c.X) == sim.PlayerParameterAutoHealing {
 			mode = int(c.Y)
 		}
 	}
@@ -51,7 +51,7 @@ func (mw *mapWorld) checkAutoHealing(value int) error {
 	if present {
 		count := 0
 		for _, p := range players {
-			if p.Slot == sim.SelfSlot {
+			if p.Slot == mw.localSlot {
 				count++
 			}
 		}
@@ -60,7 +60,7 @@ func (mw *mapWorld) checkAutoHealing(value int) error {
 		}
 	}
 	probe := *mw.world
-	if !probe.SetAutoHealing(sim.SelfSlot, int32(value)) {
+	if !probe.SetAutoHealing(mw.localSlot, int32(value)) {
 		return fmt.Errorf("autohealing could not derive the party's mana floors")
 	}
 	return nil

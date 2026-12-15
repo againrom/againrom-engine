@@ -8,7 +8,11 @@ import "fmt"
 // after damage, equipment or terrain updates.
 // fresh marks a World without a saved motions plane. Existing mover bytes
 // remain authoritative when the plane is present or live carriers sync.
-func ProjectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh bool) (SavedActorMotion, error) {
+func (w *World) ProjectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh bool) (SavedActorMotion, error) {
+	return projectActorMotion(e, old, route, fresh, w.HumanOwner(e.Owner))
+}
+
+func projectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh bool, human bool) (SavedActorMotion, error) {
 	m := old
 	pack := func(x, y int32) (uint16, error) {
 		if x < 0 || x > 255 || y < 0 || y > 255 {
@@ -38,14 +42,14 @@ func ProjectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh 
 		if fresh && h.Mask == 0 {
 			h.Mask = MoverPassabilityMask(uint32(e.Domain) + 1)
 		}
-		if fresh && e.Owner != SelfSlot && h.Radius == 0 && h.SiegeRoute == 0 {
+		if fresh && !human && h.Radius == 0 && h.SiegeRoute == 0 {
 			h.Radius, h.SiegeRoute = constructorHead.Radius, constructorHead.SiegeRoute
 		}
 	})
 	// SAV-CELLFAIL-583 names the entry-position cache. An idle native AI's
 	// occupied cell owns it; the guard post remains an independent order field.
 	// Keep the existing constructor for moving, turning or terminal actors.
-	if fresh && e.Owner != SelfSlot {
+	if fresh && !human {
 		entry := uint16(e.PostX) | uint16(e.PostY)<<8
 		if e.Alive() && !e.OffMap && e.Transit == 0 && !e.HasTarget && !e.HasAttackTarget && !e.Turning() {
 			entry = here
@@ -127,7 +131,7 @@ func ProjectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh 
 
 // ProjectMotion is ProjectActorMotion with the walk counts.
 func (w *World) ProjectMotion(e Entity, old SavedActorMotion, fresh bool) (SavedActorMotion, error) {
-	m, err := ProjectActorMotion(e, old, w.Route(e.ID), fresh)
+	m, err := w.ProjectActorMotion(e, old, w.Route(e.ID), fresh)
 	if err == nil {
 		moverBodies[w.game.movers].storeWalk(e, w.pursuitWalkOf(e), &m.Mover)
 	}

@@ -923,7 +923,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 					w.commandStance([]int{i}, OrderStandGround)
 					continue
 				}
-				refusable := e.Owner != SelfSlot && w.attackerRefusable(i) || !e.HasAttackTarget && w.computerControlledUnit(*e)
+				refusable := !w.HumanOwner(e.Owner) && w.attackerRefusable(i) || !e.HasAttackTarget && w.computerControlledUnit(*e)
 				if atEnd && refusable {
 					if w.restAt(scratch, i) {
 						w.answerRefusedPursuit(i, searchNear)
@@ -1019,7 +1019,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		// DIV-1509, DIV-1577.
 		if loaded && e.AttackPhase == AttackReady && e.HasAttackTarget && (e.HasTarget || w.usingStructure(e.ID) || e.PendingOrder.Kind != PendingNone) &&
 			(e.PendingOrder.Kind == PendingNone || w.pendingLogicalProgress(i) == 0) {
-			if e.PendingOrder.Kind != PendingActorCast || !holdsOrderedVictim(*e) {
+			if e.PendingOrder.Kind != PendingActorCast || !w.holdsOrderedVictim(*e) {
 				e.clearActiveAttack()
 			}
 		}

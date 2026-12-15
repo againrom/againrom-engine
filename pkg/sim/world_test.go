@@ -19,7 +19,7 @@ func init() {
 	worldMethods = append(worldMethods, "SpellGame", "NativeMovers", "KeepsCastRetain", "ResidueOverBookCasts", "SavesMissionFog", "SkipsUnheldSelection", "RestoresCompanionObjective", "ShowMapFullCard", "UsesCellEntries", "SessionExtras", "SavedCellOrder", "EntityFootprintTarget")
 	worldMethods = append(worldMethods, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
 	worldWriters = append(worldWriters, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
-	worldMethods = append(worldMethods, "PlayerParticipants", "RestorePlayerParticipants", "SetPlayerParticipant", "CurrentPlayers", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent")
+	worldMethods = append(worldMethods, "PlayerParticipants", "RestorePlayerParticipants", "SetPlayerParticipant", "CurrentPlayers", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent", "HumanOwner")
 	worldWriters = append(worldWriters, "RestorePlayerParticipants", "SetPlayerParticipant", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent")
 	worldMethods = append(worldMethods, "ActorOrderProgress", "OrderSackPickup", "OrderMapPickup", "OrderSackCollect", "SackCollector", "PickUpSackUnderfoot", "SetSackDocuments", "SackPickupArrived")
 	worldWriters = append(worldWriters, "PickUpSackUnderfoot", "SetSackDocuments", "ReleaseUnitShot")
@@ -109,7 +109,7 @@ func init() {
 	worldMethods = append(worldMethods, "ConstructPlacementFacings")
 	worldWriters = append(worldWriters, "ConstructPlacementFacings")
 	// The Mover records: built once at mission start, written into a SAV's Mover.
-	worldMethods = append(worldMethods, "ConstructMissionMovers", "ApplyMover", "ProjectMotion")
+	worldMethods = append(worldMethods, "ConstructMissionMovers", "ApplyMover", "ProjectMotion", "ProjectActorMotion")
 	worldMethods = append(worldMethods, "ProjectPursuit", "ImportOriginalPursuits")
 	worldWriters = append(worldWriters, "ImportOriginalPursuits")
 	worldWriters = append(worldWriters, "ConstructMissionMovers")
@@ -202,6 +202,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"EntityAlive":          {reflect.ValueOf(EntityID(7))},
 	"KnowledgeLevel":       {reflect.ValueOf(Entity{})},
 	"FoldDiaryLooks":       {reflect.ValueOf([]SavedDiary(nil))},
+	"HumanOwner":           {reflect.ValueOf(uint32(SelfSlot))},
 	"AutoHealing":          {reflect.ValueOf(uint32(SelfSlot))},
 	"AutoCast":             {reflect.ValueOf(uint32(SelfSlot))},
 	"AutoCastStored":       {reflect.ValueOf(uint32(SelfSlot))},
@@ -211,6 +212,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"ActorFinePosition":    {reflect.ValueOf(EntityID(7))},
 	"ApplyMover":           {reflect.ValueOf(EntityID(7)), reflect.ValueOf(new([180]byte))},
 	"ProjectMotion":        {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(SavedActorMotion{Entity: 7}), reflect.ValueOf(true)},
+	"ProjectActorMotion":   {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(SavedActorMotion{Entity: 7}), reflect.ValueOf([][2]int32(nil)), reflect.ValueOf(true)},
 	"ProjectPursuit": {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(new([MoverLen]byte)),
 		reflect.ValueOf(func(EntityID) uint32 { return 0 }), reflect.ValueOf(func(uint32) bool { return false })},
 	"ActorMotionActive": {reflect.ValueOf(EntityID(7))},

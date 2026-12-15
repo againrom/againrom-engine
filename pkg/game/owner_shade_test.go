@@ -44,7 +44,7 @@ func TestEntityDrawsAppliesOwnerShadeAtTheProductionFrameSeam(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewWorld: %v", err)
 	}
-	mw := &mapWorld{world: w, units: set,
+	mw := &mapWorld{world: w, localSlot: sim.SelfSlot, units: set,
 		swing: make(map[sim.EntityID]int), died: make(map[sim.EntityID]int),
 		ownerFrames: make(map[ownerFrameKey]*terrain.StaticFrame)}
 	draws := mw.entityDraws()
@@ -163,7 +163,7 @@ func stoneOwnerWorld(t *testing.T, set *terrain.UnitSet, owner uint32, attacking
 		t.Fatalf("NewSpelledWorld: %v", err)
 	}
 	emCast(t, w, 20)
-	return w, &mapWorld{world: w, units: set, projectiles: emSheets(),
+	return w, &mapWorld{world: w, localSlot: sim.SelfSlot, units: set, projectiles: emSheets(),
 		swing: make(map[sim.EntityID]int), died: make(map[sim.EntityID]int),
 		ownerFrames: make(map[ownerFrameKey]*terrain.StaticFrame)}
 }

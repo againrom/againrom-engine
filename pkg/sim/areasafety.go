@@ -1,7 +1,7 @@
 package sim
 
 func (w *World) unsafeUnorderedArea(ci, ti int, rule SpellRule) bool {
-	if !rule.Area || !isMage(w.entities[ci]) || !w.healArmRules(w.entities[ci]) || holdsOrderedVictim(w.entities[ci]) {
+	if !rule.Area || !isMage(w.entities[ci]) || !w.healArmRules(w.entities[ci]) || w.holdsOrderedVictim(w.entities[ci]) {
 		return false
 	}
 	caster, target := w.entities[ci], w.entities[ti]

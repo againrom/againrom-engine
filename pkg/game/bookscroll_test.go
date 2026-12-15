@@ -137,7 +137,7 @@ func TestABookScrollNeedsOneOwnedUnit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mw2 := &mapWorld{world: w2}
+	mw2 := &mapWorld{world: w2, localSlot: sim.SelfSlot}
 	sel := w2.Entities()
 	gotGroup := mw2.bookScrolls(sel)
 	if len(gotGroup) != 2 {

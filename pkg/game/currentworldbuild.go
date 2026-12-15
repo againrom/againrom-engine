@@ -124,7 +124,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 			}
 		}
 	}
-	local := currentLocalPlayerRoot(w, s, containers, len(roots), func(i int) (uint32, uint32) { return roots[i].slot, roots[i].id })
+	local := currentLocalPlayerRoot(w, s, containers, len(roots), func(i int) (uint32, uint32) { return roots[i].slot, roots[i].id }, f.live.localSlot)
 	keys, objects := map[uint32]uint32{}, map[uint32]uint16{}
 	idKeys, idObjects := map[uint32]uint32{}, map[uint32]uint16{}
 	formations, formationsPresent := w.SavedPlayerFormations()
@@ -449,7 +449,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 // currentLocalPlayerRoot is the root of the local human Player: the Player
 // holding the starting hero, by its Group container or owner Slot, else the
 // first root of the local Slot, else the first root.
-func currentLocalPlayerRoot(w *sim.World, s Snapshot, containers map[sim.EntityID]uint32, n int, root func(int) (uint32, uint32)) int {
+func currentLocalPlayerRoot(w *sim.World, s Snapshot, containers map[sim.EntityID]uint32, n int, root func(int) (uint32, uint32), localSlot uint32) int {
 	first := func(match func(slot, id uint32) bool) int {
 		for i := range n {
 			if match(root(i)) {
@@ -475,7 +475,7 @@ func currentLocalPlayerRoot(w *sim.World, s Snapshot, containers map[sim.EntityI
 			}
 		}
 	}
-	if at := first(func(slot, _ uint32) bool { return slot == sim.SelfSlot }); at >= 0 || n == 0 {
+	if at := first(func(slot, _ uint32) bool { return slot == localSlot }); at >= 0 || n == 0 {
 		return at
 	}
 	return 0

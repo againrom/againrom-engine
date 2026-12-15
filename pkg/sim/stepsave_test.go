@@ -17,7 +17,7 @@ func TestASavedStepCarriesAndContinuesTheCorrectedPosition(t *testing.T) {
 		Step(w, nil)
 	}
 	e := w.Entities()[0]
-	saved, err := ProjectActorMotion(e, SavedActorMotion{Entity: 7}, w.Route(7), true)
+	saved, err := w.ProjectActorMotion(e, SavedActorMotion{Entity: 7}, w.Route(7), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestASavedStepCarriesAndContinuesTheCorrectedPosition(t *testing.T) {
 	for call := 9; call < 16; call++ {
 		Step(w, nil)
 		Step(loaded, nil)
-		want, err := ProjectActorMotion(w.Entities()[0], SavedActorMotion{Entity: 7}, w.Route(7), true)
+		want, err := w.ProjectActorMotion(w.Entities()[0], SavedActorMotion{Entity: 7}, w.Route(7), true)
 		if err != nil {
 			t.Fatal(err)
 		}

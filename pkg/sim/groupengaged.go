@@ -61,7 +61,7 @@ func (w *World) engagedFoes(owner uint32, members []int) []int {
 // unchanged. A foe counts only inside the clipped list, in both games
 // (DIV-1523).
 func (w *World) withEngagedFoes(owner uint32, members []int, order uint8, cands []int) []int {
-	if owner == 0 || owner == SelfSlot || !engagedOrder(order) {
+	if owner == 0 || w.HumanOwner(owner) || !engagedOrder(order) {
 		return cands
 	}
 	foes := inCircle(w.engagedFoes(owner, members), cands)
@@ -174,7 +174,7 @@ func (w *World) joinSavedEngagedGroups() {
 }
 
 func (w *World) joinEngagedGroup(owner uint32, order uint8, circle noticeCircle, members []int, held func(int) bool, joined func(int)) {
-	if owner == 0 || owner == SelfSlot || !engagedOrder(order) || len(members) == 0 {
+	if owner == 0 || w.HumanOwner(owner) || !engagedOrder(order) || len(members) == 0 {
 		return
 	}
 	foes := w.engagedFoes(owner, members)

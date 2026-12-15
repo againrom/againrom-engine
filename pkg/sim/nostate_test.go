@@ -191,6 +191,7 @@ var nstPinned = []struct {
 		{"passiveBodies", "[]sim.PassiveBody"},
 		{"runtimeOrphans", "[]uint16"},
 		{"currentPlayers", "*sim.currentPlayerState"},
+		{"humanSlots", "[70]uint8"},
 		{"savedMotion", "*sim.savedActorMotionState"},
 		{"cellRecords", "[]sim.SavedActorCell"},
 		{"movers", "[]sim.moverRecord"},

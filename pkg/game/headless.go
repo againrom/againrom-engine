@@ -796,7 +796,7 @@ func (f *FrontEnd) HeadlessSnapshot(screen ui.Screen) HeadlessState {
 			party = f.live.mission.party
 			ids = f.live.mission.ids
 		}
-		state.Purse = f.live.world.Purse(sim.SelfSlot)
+		state.Purse = f.live.world.Purse(f.live.localSlot)
 	} else if f.Town != nil {
 		state.Purse = uint32(f.Town.Gold())
 		if screen == ui.ScreenTown && f.townUI != nil {

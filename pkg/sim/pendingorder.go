@@ -145,7 +145,7 @@ func (w *World) takePendingOrders(pickedUp []EntityID) {
 		if p.RowAdmitted && w.admission(i).waits(executePending) {
 			continue
 		}
-		if p.Kind != PendingActorCast || !holdsOrderedVictim(*e) {
+		if p.Kind != PendingActorCast || !w.holdsOrderedVictim(*e) {
 			e.clearActiveAttack()
 		} else {
 			e.AttackPhase, e.AttackCountdown = AttackReady, 0

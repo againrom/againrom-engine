@@ -158,7 +158,7 @@ var attackLeftOutRows = [...]func(w *World, i int) bool{
 // spell, no armed damaging cast and a restorative spell.
 func (w *World) staffHealer(i int) bool {
 	e := w.entities[i]
-	if e.Owner != SelfSlot || !isMage(e) || e.WeaponSpell != 0 {
+	if !w.HumanOwner(e.Owner) || !isMage(e) || e.WeaponSpell != 0 {
 		return false
 	}
 	if e.AutoSpell != 0 {

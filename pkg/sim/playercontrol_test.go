@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"bytes"
+	"testing"
+)
 
 func TestThePlayerUnitTestCountsANeutralUnitWithNeitherSide(t *testing.T) {
 	type answer struct{ player, computer bool }
@@ -30,5 +33,27 @@ func TestThePlayerUnitTestCountsANeutralUnitWithNeitherSide(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestHumanOwnerSetFollowsParticipantsAndStaysOutOfTheWorldForm(t *testing.T) {
+	w := mustWorld(t, 1, Bounds{Width: 8, Height: 8}, []Entity{
+		{ID: 1, Owner: SelfSlot, X: 1, Y: 1}, {ID: 2, Owner: SelfSlot, X: 2, Y: 1}, {ID: 3, Owner: SelfSlot, X: 3, Y: 1}})
+	if !w.HumanOwner(SelfSlot) || w.HumanOwner(7) || w.HumanOwner(8) || w.HumanOwner(0) {
+		t.Fatal("single-player human set is not SelfSlot alone")
+	}
+	players := []SavedGroupPlayer{{ID: 91, Slot: SelfSlot}, {ID: 103, Slot: 7}, {ID: 105, Slot: 8}}
+	rows := []PlayerParticipant{{PlayerID: 91, Value: 1}, {PlayerID: 103, Value: 0}, {PlayerID: 105, Value: 1}}
+	if err := w.RestoreCurrentPlayers(players, rows, true); err != nil {
+		t.Fatal(err)
+	}
+	if !w.HumanOwner(SelfSlot) || !w.HumanOwner(7) || w.HumanOwner(8) {
+		t.Fatal("human set did not take the participant words")
+	}
+	form, hash := mustMarshal(t, w), w.Hash()
+	w.humanSlots[7] = humanSlotComputer
+	afterForm, afterHash := mustMarshal(t, w), w.Hash()
+	if afterHash != hash || !bytes.Equal(afterForm, form) {
+		t.Fatalf("human set entered the byte form or digest: hash %#x -> %#x, form equal %v", hash, afterHash, bytes.Equal(afterForm, form))
 	}
 }

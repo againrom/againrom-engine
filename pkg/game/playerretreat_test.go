@@ -20,7 +20,7 @@ func TestPlayerRetreat1089PressPartitionAndNativeNextQueue(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		mw := &mapWorld{world: w, commanded: make(map[sim.EntityID]bool)}
+		mw := &mapWorld{world: w, localSlot: sim.SelfSlot, commanded: make(map[sim.EntityID]bool)}
 		want := []sim.Command{
 			{Kind: sim.KindGroupRetreat, Entity: 10, Player: sim.SelfSlot, Group: 1},
 			{Kind: sim.KindGroupRetreat, Entity: 20, Player: sim.SelfSlot, Group: 1},
