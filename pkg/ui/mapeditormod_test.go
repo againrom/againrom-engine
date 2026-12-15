@@ -33,6 +33,7 @@ type modesWorkspace struct {
 	inMod       bool
 	actions     []ModMapAction
 	actionsOpen bool
+	openInMod   bool
 }
 
 func (p *modesWorkspace) InMod() bool                                    { return p.inMod }
@@ -539,3 +540,5 @@ func TestModWindowOpensWithNoMapOpen(t *testing.T) {
 }
 
 func (p *modesWorkspace) ModMapActions() ([]ModMapAction, bool) { return p.actions, p.actionsOpen }
+
+func (p *modesWorkspace) OpenMapInMod() bool { return p.openInMod }

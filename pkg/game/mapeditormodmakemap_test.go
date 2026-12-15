@@ -172,18 +172,17 @@ func TestMakeMissionReplacesACampaignNumberTheInstallHolds(t *testing.T) {
 
 func TestMakeRowNamesTheMapThatReplacesByFileName(t *testing.T) {
 	f, e, spare, dir := makeMapEditor(t, "")
-	a, ok := actionOf(t, spare, "20.alm")
-	if !ok || len(a.Buttons) != 1 || a.Buttons[0].Key != "makerow" {
+	if a, ok := actionOf(t, spare, "20.alm"); ok {
 		t.Fatalf("the by-name map offers %+v", a)
 	}
-	if a.Label != fmt.Sprintf(f.x.word("editor.mod.mapact.byname"), "20.alm", 20) || a.Buttons[0].Caption != fmt.Sprintf(f.x.word("editor.mod.makerow"), 20) || a.Buttons[0].Tip == "" {
-		t.Fatalf("the by-name map reads %q with %+v", a.Label, a.Buttons[0])
+	d := spare.project0()
+	at := slices.IndexFunc(d.Missions, func(m mod.Mission) bool { return m.ByFileName() && m.Number == 20 })
+	if at < 0 {
+		t.Fatal("the project holds no file-form mission 20")
 	}
-	if _, err := spare.SetWorkspaceField("package", "makerow", a.Buttons[0].Value); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := actionOf(t, spare, "20.alm"); ok {
-		t.Fatal("the by-name entry stays after Make row")
+	spare.makeRow(spare.workspace, at)
+	if row := d.Missions[at]; row.ByFileName() || row.Kind != mod.MissionReplace || row.Number != 20 || row.Key == "" {
+		t.Fatalf("the project holds the row %+v", row)
 	}
 	saveMod(t, e)
 	saved, ok := rowOf(reopened(t, f, dir), "20.alm")
@@ -200,7 +199,6 @@ func TestMapActionsRefuseInTheEditorsWordsAndLeaveNoDraft(t *testing.T) {
 			for _, c := range []struct{ key, value, want string }{
 				{"makemission", spare.modMaps()[0].Path, lang.taken},
 				{"makemission", "999|maps/spare.alm", lang.number},
-				{"makerow", "maps/spare.alm", ""},
 				{"makemission", "maps/none.alm", ""},
 				{"addmaps", filepath.Join(t.TempDir(), "absent"), ""},
 				{"addmaps", t.TempDir(), ""},

@@ -59,6 +59,7 @@ func (s *mapInspectionEdits) campaignFields(scope string) []ui.InspectionField {
 		return offers
 	}
 	w.Project.Selected = i
+	s.makeRow(w, i)
 	w.Package = modPackageSpec(w.Project.Missions[i], w.Package)
 	trial := *s
 	trial.workspace = w
@@ -134,6 +135,7 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 		return err
 	}
 	w.Project.Selected = i
+	s.makeRow(w, i)
 	w.Package = modPackageSpec(w.Project.Missions[i], pack)
 	trial := *s
 	trial.workspace = w

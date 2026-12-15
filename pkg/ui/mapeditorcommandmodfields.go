@@ -98,8 +98,10 @@ func (e *MapEditor) modScopeButtons(scope string) []modButtonState {
 						out = append(out, s)
 					}
 				}
-				out = append(out, modButtonState{Key: "addmap", Caption: e.mcpDisplay(e.plainWord("editor.mod.addmap")), Row: e.mcpDisplay(e.plainWord("editor.mod.addmap.label"))},
-					modButtonState{Key: "addmaps", Caption: e.mcpDisplay(e.plainWord("editor.mod.addmaps")), Row: e.mcpDisplay(e.plainWord("editor.mod.addmaps.label")), Help: "value: a map file of the computer, or a folder of maps"})
+				if e.doc != nil && !host.OpenMapInMod() {
+					out = append(out, modButtonState{Key: "addmap", Caption: e.mcpDisplay(e.plainWord("editor.mod.addmap")), Row: e.mcpDisplay(e.plainWord("editor.mod.addmap.label"))})
+				}
+				out = append(out, modButtonState{Key: "addmaps", Caption: e.mcpDisplay(e.plainWord("editor.mod.addmaps")), Row: e.mcpDisplay(e.plainWord("editor.mod.addmaps.label")), Help: "value: a map file of the computer, or a folder of maps"})
 			}
 		}
 		if f, ok := e.modMapList(); ok {

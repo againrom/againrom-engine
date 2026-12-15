@@ -1128,6 +1128,7 @@ type ModMapAction struct {
 // project is open.
 type InspectionModMapActions interface {
 	ModMapActions() ([]ModMapAction, bool)
+	OpenMapInMod() bool
 }
 
 // modMapRows adds the unused maps with their make buttons, and the rows that
@@ -1162,7 +1163,7 @@ func (e *MapEditor) modMapRows(s *popupSpec, links *[]int) {
 		}
 		add(row, keys, values, picks)
 	}
-	if e.doc != nil {
+	if e.doc != nil && !host.OpenMapInMod() {
 		// The row names the map it adds, the one open.
 		label := e.word("editor.mod.addmap.label") + ": " + e.leaveName(e.doc.Source)
 		add(popupRow{Kind: popupText, Label: editorClip(e.bodyFont(), label, s.Width/2-20), Buttons: []string{e.word("editor.mod.addmap")}, Column: 0}, []string{"addmap"}, []string{""}, nil)

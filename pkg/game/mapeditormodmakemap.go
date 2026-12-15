@@ -151,9 +151,6 @@ func (s *mapInspectionEdits) ModMapActions() ([]ui.ModMapAction, bool) {
 			if numbers := x.replaceNumbers(data); len(numbers) > 0 {
 				a.Buttons = append(a.Buttons, ui.ModMapButton{Caption: x.word("editor.mod.makereplace"), Key: "makemission", Value: e.Path, Tip: x.word("editor.mod.makereplace.tip"), Pick: x.replacePick(numbers)})
 			}
-		case mod.MapByName:
-			a.Label = fmt.Sprintf(x.word("editor.mod.mapact.byname"), name, e.Number)
-			a.Buttons = []ui.ModMapButton{{Caption: fmt.Sprintf(x.word("editor.mod.makerow"), e.Number), Key: "makerow", Value: e.Path, Tip: fmt.Sprintf(x.word("editor.mod.makerow.tip"), e.Number)}}
 		default:
 			continue
 		}
@@ -211,33 +208,30 @@ func (s *mapInspectionEdits) makeMission(w *editorWorkspaceState, value string) 
 	return nil
 }
 
-// makeRow writes the row of a map that replaces its mission by file name.
-func (s *mapInspectionEdits) makeRow(w *editorWorkspaceState, value string) error {
+// makeRow makes the file-form mission at its row.
+func (s *mapInspectionEdits) makeRow(w *editorWorkspaceState, at int) {
 	x, d := s.inspector, w.Project
-	if d == nil {
-		return errors.New(x.word("editor.mod.err.nomission"))
+	if d == nil || x.mod == nil || at < 0 || at >= len(d.Missions) {
+		return
 	}
 	list, data := s.mapList(d)
-	e, err := s.mapOf(list, value)
-	if err != nil {
-		return err
+	i := mapEntryOf(list, d.Missions[at].Map)
+	if i < 0 {
+		return
 	}
-	row, err := mod.MakeRow(w.Package.ID, data, e, x.pageLanguage(), x.missionAnswer())
+	row, err := mod.MakeRow(w.Package.ID, data, list[i], x.pageLanguage(), x.missionAnswer())
 	if err != nil {
-		return x.mapRefusal(err, e.Path, e.Number)
-	}
-	at := slices.IndexFunc(d.Missions, func(m mod.Mission) bool {
-		return m.Kind == mod.MissionReplace && m.Number == e.Number && namefold.ModTree(m.Map) == namefold.ModTree(e.Path)
-	})
-	if at < 0 {
-		d.Missions = append(d.Missions, row)
-		return nil
+		return
 	}
 	d.Missions[at] = row
 	if at == d.Selected {
 		w.Package = modPackageSpec(row, w.Package)
 	}
-	return nil
+}
+
+func (s *mapInspectionEdits) OpenMapInMod() bool {
+	d := s.project0()
+	return d != nil && d.ownMap() != ""
 }
 
 // addOpenMap copies the open map into the mod as a draft no row names. While

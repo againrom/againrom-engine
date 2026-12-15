@@ -19,8 +19,6 @@ func modMapActionsEditor(t *testing.T, lang string, size image.Point) (*MapEdito
 		{Label: "spare.alm: " + e.plainWord("editor.mod.map.unused"), Buttons: []ModMapButton{
 			{Caption: e.plainWord("editor.mod.makemission"), Key: "makemission", Value: "maps/spare.alm"},
 			{Caption: e.plainWord("editor.mod.makereplace"), Key: "makemission", Value: "maps/spare.alm", Tip: "tip", Pick: &InspectionField{Key: "makemission", Label: "Mission", Value: 30, Choices: []InspectionChoice{{Value: 30, Label: "30"}, {Value: 50, Label: "50: Title"}}}}}},
-		{Label: "7.alm: " + fmt.Sprintf(e.plainWord("editor.mod.map.byname"), 7), Buttons: []ModMapButton{
-			{Caption: fmt.Sprintf(e.plainWord("editor.mod.makerow"), 7), Key: "makerow", Value: "7.alm", Tip: "tip"}}},
 	}
 	if err := e.Key("package"); err != nil {
 		t.Fatal(err)
@@ -57,7 +55,6 @@ func TestModWindowMissionsPageOffersTheMapActions(t *testing.T) {
 				for _, c := range []struct{ caption, line string }{
 					{e.word("editor.mod.makemission"), `Workspace package makemission "maps/spare.alm"`},
 					{e.word("editor.mod.makereplace"), `Workspace package makemission "50|maps/spare.alm"`},
-					{fmt.Sprintf(e.word("editor.mod.makerow"), 7), `Workspace package makerow "7.alm"`},
 					{e.word("editor.mod.addmap"), `Workspace package addmap ""`},
 				} {
 					modesClick(e, pageButton(t, e, c.caption))
@@ -149,7 +146,6 @@ func TestModWindowMissionsPageShowsEveryMapCaptionWhole(t *testing.T) {
 		for _, size := range []image.Point{{1920, 1080}} {
 			t.Run(fmt.Sprintf("%s/%dx%d", lang, size.X, size.Y), func(t *testing.T) {
 				e, p := modMapActionsEditor(t, lang, size)
-				p.actions[1].Label = "20.alm: " + fmt.Sprintf(e.plainWord("editor.mod.map.byname"), 20)
 				p.actions = append(p.actions, ModMapAction{Label: "spare.alm: " + e.plainWord("editor.mod.map.missing")},
 					ModMapAction{Label: "9.alm: " + fmt.Sprintf(e.plainWord("editor.mod.map.guest"), 31, 20)})
 				s0, _, _ := e.modSpec()

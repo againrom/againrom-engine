@@ -498,8 +498,8 @@ func (e *MapEditor) decodeAddMapToMod(raw json.RawMessage) (addMapArgs, error) {
 		return a, err
 	}
 	switch {
-	case !slices.Contains([]string{"guest", "replace", "byname", "draft"}, a.Kind):
-		return a, words.Refuse("editor.refusal.kind_guest_replace_byname")
+	case !slices.Contains([]string{"guest", "replace", "draft"}, a.Kind):
+		return a, words.Refuse("editor.refusal.kind_guest_replace_draft")
 	case a.Kind == "replace" && a.Number <= 0:
 		return a, words.Refuse("editor.refusal.replacement_names_mission_number")
 	case a.Kind != "replace" && a.Number != 0:
@@ -559,8 +559,6 @@ func (e *MapEditor) commandAddMapToMod(a addMapArgs) (editorChange, error) {
 		err = e.modAction("makemission", rel)
 	case "replace":
 		err = e.modAction("makemission", strconv.Itoa(a.Number)+"|"+rel)
-	case "byname":
-		err = e.modAction("makerow", rel)
 	}
 	if err != nil {
 		return editorChange{}, err
