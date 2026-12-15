@@ -76,11 +76,11 @@ func TestStraightConeRowsBelongToTheEnglishSecondGameBuild(t *testing.T) {
 // Only the Russian second-game build raises a hero body on the corpse walk
 // (R2-ENGINE-1825); both second-game builds bound the sack merge.
 func TestCorpseRulesBelongToTheSecondGameBuilds(t *testing.T) {
-	for _, id := range []string{ROM1EN, ROM1RU, ROM2EN, ROM2RU} {
+	for _, id := range []string{ROM1EN, ROM1RU, ROM2EN, ROM2RU, ROM2} {
 		p, _ := Find(id)
 		ru, second := id == ROM2RU, id == ROM2EN || id == ROM2RU
-		if p.HeroBodyRaise != ru || (p.DeathSackCap == 1024) != second || !second && p.DeathSackCap != 0 {
-			t.Errorf("%s: hero body raise %v, death sack cap %d", id, p.HeroBodyRaise, p.DeathSackCap)
+		if p.HeroBodyRaise != ru || (p.DeathSackCap == 1024) != second || !second && p.DeathSackCap != 0 || p.InnEnchantOvershoot != (id == ROM2EN) {
+			t.Errorf("%s: hero body raise %v, death sack cap %d, inn enchant overshoot %v", id, p.HeroBodyRaise, p.DeathSackCap, p.InnEnchantOvershoot)
 		}
 	}
 }

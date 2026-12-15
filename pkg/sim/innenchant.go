@@ -15,9 +15,8 @@ type InnEnchantData struct {
 	Row      func(tag uint8) (weight, maximum int32, ok bool)
 }
 
-// row is tag's effect row under the Inn's rules. Its Limit is L of
-// R2-ENGINE-3890: this build reads RU's min(M - value, cap) in both roots
-// and skips a piece whose L is not above 0 (DIV-6231).
+// row is tag's effect row under the Inn's rules. Its StepLimit is L of
+// R2-ENGINE-3890 and R2-ENGINE-4234, which skips a piece whose L is 0.
 func (d InnEnchantData) row(tag uint8) (shopstock.EffectRow, bool) {
 	weight, maximum, ok := d.Row(tag)
 	return shopstock.InnTagRules.Row(tag, weight, 0, maximum), ok
@@ -59,11 +58,14 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 		if !ok || level <= 0 || weight > level {
 			continue
 		}
-		limit := row.Limit(worn.Effects[0].Operand)
-		if limit <= 0 {
+		limit := row.StepLimit(worn.Effects[0].Operand, w.build.InnEnchantOvershoot)
+		if limit == 0 {
 			continue
 		}
-		a := max(1, reward*limit/8000000)
+		a := reward * limit / 8000000
+		if a == 0 {
+			a = 1
+		}
 		a = min(a, limit)
 		if weight > 0 && a*weight > level {
 			a = level / weight

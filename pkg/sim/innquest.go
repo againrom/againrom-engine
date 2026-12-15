@@ -72,6 +72,11 @@ type InnMap struct {
 	Levels       []uint8
 	UnitValue    func(class int32, level uint8) (int32, bool)
 	Flagged      []uint32
+	// AllyRows are the Units rows the ally chooser reads, in table order from
+	// row 1, and AllyCreature the actor of the last row with a class word and
+	// a face (R2-ENGINE-4230, R2-ENGINE-4231); nil for a map with no table.
+	AllyRows     func() []InnAllyRow
+	AllyCreature func(class, face int32) (SpellCreature, bool)
 }
 
 // The type-11a flags that open the class gates' ranges: class words below
@@ -117,6 +122,7 @@ func (m InnMap) Bind(w *World) []BuildingVisit {
 	w.innMap.Levels = slices.Clone(m.Levels)
 	w.innMap.UnitValue = m.UnitValue
 	w.innMap.Flagged = slices.Clone(m.Flagged)
+	w.innMap.AllyRows, w.innMap.AllyCreature = m.AllyRows, m.AllyCreature
 	if w.innMap.ItemFromCode == nil {
 		w.innMap.ItemFromCode = PlainItem
 	}
@@ -394,6 +400,7 @@ func (q *InnQuest) preparePrizes(w *World, owner uint32, privilege byte) {
 			}
 		}
 	}
+	q.Ally = w.innAlly(owner, x)
 	if hero, ok := w.innHero(owner); ok && len(q.Prizes) < 254 {
 		if piece, slot, ok := w.innEnchantCopy(indexOfEntity(w.entities, hero.ID), int64(x), privilege); ok {
 			q.Prizes = append(q.Prizes, piece)
@@ -407,7 +414,7 @@ func (q *InnQuest) preparePrizes(w *World, owner uint32, privilege byte) {
 // the offer's quest kind, Subject its unit, class, group, player or hero,
 // Party a group's owner, Count its kill count or threshold and Duration a
 // message's time limit in ticks. A reward list is the prize items, the gold,
-// the experience, then the enchant entry when one was made (R2-ENGINE-3970,
+// the experience, the ally entry and then the enchant entry when made (R2-ENGINE-3970,
 // R2-ENGINE-3855).
 type InnOption struct {
 	Key      string
@@ -460,6 +467,9 @@ func (v BuildingVisit) InnOptions(w *World) []InnOption {
 				out = append(out, InnOption{Key: "treasureitem", Item: q.Prizes[j].Code, quest: i, prize: j})
 			}
 			out = append(out, InnOption{Key: "treasuremoney", Amount: q.payment(), quest: i}, InnOption{Key: "treasurexp", Amount: q.payment(), quest: i})
+			if q.Ally != 0 {
+				out = append(out, InnOption{Key: "treasureally", Subject: uint32(q.Ally), quest: i})
+			}
 			if q.Enchant != 0 {
 				out = append(out, InnOption{Key: "treasureenchant", Item: q.Prizes[items].Code, quest: i, prize: items})
 			}
@@ -537,19 +547,19 @@ func (BuildingVisit) InnOpenQuests(w *World, owner uint32) []InnOption {
 	return out
 }
 
-func (v BuildingVisit) ChooseInn(w *World, request uint32) bool {
+func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool) {
 	if request == InnGiveUp {
 		e, site, ok := v.inn(w)
 		if !ok {
-			return false
+			return nil, false
 		}
 		for i, q := range w.rom2.InnQuests {
 			if q.Owner == e.Owner && q.Giver == site.Key && q.State == innActive {
 				w.rom2.InnQuests[i].State = innFailed
-				return true
+				return nil, true
 			}
 		}
-		return false
+		return nil, false
 	}
 	choices := v.InnOptions(w)
 	index := int(request)
@@ -557,7 +567,7 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) bool {
 		index = slices.IndexFunc(choices, func(o InnOption) bool { return o.Request == request })
 	}
 	if index < 0 || uint64(index) >= uint64(len(choices)) {
-		return false
+		return nil, false
 	}
 	o := choices[index]
 	q := w.rom2.InnQuests[o.quest]
@@ -566,14 +576,14 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) bool {
 		row, _ := innKindOf(q.Kind)
 		if row.escorted() && !w.EntityAlive(EntityID(q.Subject)) {
 			w.rom2.InnQuests = slices.Delete(w.rom2.InnQuests, o.quest, o.quest+1)
-			return false
+			return nil, false
 		}
 		if row.carried() {
 			hero, ok := w.innHero(q.Owner)
 			code := uint16(q.Subject) | 0x0e00
 			item := w.innMap.ItemFromCode(code)
 			if !ok || !w.TradeCarried(hero.ID, nil, []ItemStack{StackItem(item, 1)}, w.Purse(q.Owner)) {
-				return false
+				return nil, false
 			}
 		}
 		if row.timed {
@@ -583,13 +593,22 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) bool {
 		q.OfferPasses = 0
 		w.rom2.InnQuests[o.quest] = q
 		w.clearInnOffers(q.Giver, q.Owner)
-		return true
+		return nil, true
 	}
+	var obs castObs
+	prev := w.castObservation
+	w.castObservation = &obs
+	defer func() {
+		w.castObservation = prev
+		if prev != nil {
+			prev.createdActors = append(prev.createdActors, obs.createdActors...)
+		}
+	}()
 	if !w.payInnOption(e, q, o) {
-		return false
+		return nil, false
 	}
 	w.rom2.InnQuests = slices.Delete(w.rom2.InnQuests, o.quest, o.quest+1)
-	return true
+	return obs.createdActors, true
 }
 
 // payInnOption pays the one chosen entry of a finished quest's reward list
@@ -604,6 +623,8 @@ func (w *World) payInnOption(e Entity, q InnQuest, o InnOption) bool {
 		w.innTraining(indexOfEntity(w.entities, e.ID), q.payment())
 	case "treasureitem":
 		return o.prize < len(q.Prizes) && w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], 1)}, w.Purse(e.Owner))
+	case "treasureally":
+		return w.innAllyJoin(e, q.Ally)
 	case "treasureenchant":
 		return o.prize < len(q.Prizes) && w.innEnchant(e, q, q.Prizes[o.prize])
 	}

@@ -148,9 +148,9 @@ func cheatCount(s string) (uint32, string) {
 	return 1, s
 }
 
-// rememberCreatedActor enters an actor the cheat summon or a Summon cast
-// built into the mission's actor manifest under its Units row name, so SAVE
-// writes it and LOAD names it again.
+// rememberCreatedActor enters an actor the cheat summon, a Summon cast or an
+// Inn ally built into the mission's actor manifest under its Units row name,
+// so SAVE writes it and LOAD names it again.
 func (mw *mapWorld) rememberCreatedActor(id sim.EntityID, name string) {
 	manifest := cloneActorManifest(mw.mission.state.ActorManifest)
 	if manifest == nil {
@@ -161,6 +161,15 @@ func (mw *mapWorld) rememberCreatedActor(id sim.EntityID, name string) {
 	mw.mission.state.ActorManifest = manifest
 	mw.installActorManifest(manifest, mw.mission.table)
 	mw.rememberCheatCharacter(id, name)
+}
+
+func (mw *mapWorld) rememberCreatedActors(actors []sim.CreatedActor) {
+	if mw.mission == nil || mw.mission.state == nil {
+		return
+	}
+	for _, a := range actors {
+		mw.rememberCreatedActor(a.ID, a.Name)
+	}
 }
 
 func (mw *mapWorld) rememberCheatCharacter(id sim.EntityID, name string) {

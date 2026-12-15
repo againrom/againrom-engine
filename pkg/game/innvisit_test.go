@@ -64,7 +64,7 @@ func TestMapInnTextReadsTheQuestAndRewardSections(t *testing.T) {
 }
 
 func TestMapInnQuestsSurviveMissionSaveAndPayOnce(t *testing.T) {
-	for _, kind := range []string{"parcel", "escort", "stored message"} {
+	for _, kind := range []string{"parcel", "escort", "stored message", "ally"} {
 		t.Run(kind, func(t *testing.T) { mapInnCycle(t, kind) })
 	}
 }
@@ -72,7 +72,7 @@ func TestMapInnQuestsSurviveMissionSaveAndPayOnce(t *testing.T) {
 func mapInnCycle(t *testing.T, kind string) {
 	t.Helper()
 	c := secondMissionContent{side: 128, objects: []alm.Object{{X: 58 << 8, Y: 100 << 8, Kind: 67, Field0C: 1, Field12: 7}, {X: 68 << 8, Y: 100 << 8, Kind: 67, Field0C: 1, Field12: 9}}, innWords: [][3]uint32{{7, 2, 3}},
-		buildings: make(dbCollection, 68), main: []synth.File{{Path: "text/quest.txt", Data: []byte("#quest4\r\nEscort the knight\r\n#quest5\r\nCarry the parcel\r\n#quest6\r\nDeliver the message\r\n#treasuremoney\r\nCoins\r\n#treasurexp\r\nTraining\r\n")}}}
+		buildings: make(dbCollection, 68), main: []synth.File{{Path: "text/quest.txt", Data: []byte("#quest4\r\nEscort the knight\r\n#quest5\r\nCarry the parcel\r\n#quest6\r\nDeliver the message\r\n#treasuremoney\r\nCoins\r\n#treasurexp\r\nTraining\r\n#treasureally\r\nAlly\r\n")}}}
 	want := "Carry the parcel"
 	if kind == "escort" {
 		knights := secondGuardMission()
@@ -87,6 +87,14 @@ func mapInnCycle(t *testing.T, kind string) {
 	if kind != "escort" {
 		guard := secondGuardMission()
 		c.humans, c.units = guard.humans, guard.units
+	}
+	if kind == "ally" {
+		p := make([]int32, 62)
+		for i := range p {
+			p[i] = -1
+		}
+		p[4], p[24], p[25], p[29], p[30], p[37], p[55] = 30, 17, 23, 0x42, 1, 40, 9201
+		c.creatures = map[int]dbEntry{2: {name: "InnAlly", params: p}}
 	}
 	c.buildings[67] = dbEntry{name: "Inn", params: []int32{1, 1, 0, 100, 1, 1}}
 	f, app, screen, _ := secondBagFrontOf(t, nil, c)
@@ -143,6 +151,56 @@ func mapInnCycle(t *testing.T, kind string) {
 			t.Fatalf("mission LOAD failed: %s", app.HeadlessMessage())
 		}
 		screen = f.TownScreen().(*townScreen)
+	}
+	if kind == "ally" {
+		w := f.live.world
+		policy := w.CurrentPolicy()
+		policy.ROM2.InnQuests = []sim.InnQuest{{Kind: 6, State: 1, Owner: 1, Giver: 7, Target: 9, Subject: uint32(hero), Reward: 800}}
+		if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+			t.Fatal(err)
+		}
+		before := make(map[sim.EntityID]bool)
+		for _, e := range w.Entities() {
+			before[e.ID] = true
+		}
+		open(0)
+		choices := screen.Rows()
+		allyRow := slices.IndexFunc(choices, func(r ui.TownRow) bool { return strings.Contains(r.Text, "Ally") })
+		if allyRow < 0 {
+			t.Fatalf("no ally reward row at giver: %+v", choices)
+		}
+		screen.Choose(allyRow)
+		var allyID sim.EntityID
+		found := false
+		for _, e := range f.live.world.Entities() {
+			if !before[e.ID] {
+				allyID, found = e.ID, true
+			}
+		}
+		if !found {
+			t.Fatal("choosing the ally reward added no entity")
+		}
+		checkAlly := func(phase string) {
+			t.Helper()
+			e, ok := f.live.world.Entity(allyID)
+			if !ok || e.Owner != 1 || e.TypeID != 0x42 {
+				t.Fatalf("%s: ally entity %+v ok=%v, want owner 1 type 0x42", phase, e, ok)
+			}
+			manifest := f.live.mission.state.ActorManifest
+			wantActor := SnapshotActor{ID: allyID, Name: "InnAlly", Constructed: true}
+			if manifest == nil || !slices.Contains(manifest.Actors, wantActor) {
+				t.Fatalf("%s: actor manifest %+v omits %+v", phase, manifest, wantActor)
+			}
+			ch := f.live.chars[allyID]
+			if !ch.Known || ch.Name != "InnAlly" || ch.Skills[1] != 17 || ch.Skills[2] != 23 {
+				t.Fatalf("%s: driver character %+v, want known InnAlly with resistances 17 and 23", phase, ch)
+			}
+		}
+		checkAlly("after join")
+		leave()
+		cold()
+		checkAlly("after LOAD")
+		return
 	}
 	open(0)
 	findOffer := func() int {

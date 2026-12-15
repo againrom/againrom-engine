@@ -22,8 +22,55 @@ type missionShopState struct {
 	town      int
 	stock     *Shop
 	stocks    map[sim.StructureID]*Shop
-	open      bool
-	inside    []sim.EntityID
+	// pending is each session Shop's refill counter (Shop +8): the tick
+	// raises it, the pending refill clears it.
+	pending map[sim.StructureID]int32
+	open    bool
+	inside  []sim.EntityID
+}
+
+// shopTickPeriod is the whole-tick (Session +0) period of the session Shop
+// tick: 180 world passes, 2880 sub-ticks, about three minutes at the second
+// game's 62 ms sub-tick (R2-ENGINE-4238, R2-ENGINE-778).
+const shopTickPeriod = 180
+
+// tickShops is the session Shop tick, run when a step ran the world pass: at
+// each whole-tick multiple of the period every Shop structure's stock holds a
+// pending refill, which runs at once unless the Shop is open (R2-ENGINE-4238).
+func (mw *mapWorld) tickShops() {
+	if mw == nil || mw.world == nil || mw.mission == nil || !mw.mission.buildings.visits || len(mw.shop.stocks) == 0 {
+		return
+	}
+	full, ran := mw.world.WorldPassJustRan()
+	if !ran || int32(full)%shopTickPeriod != 0 {
+		return
+	}
+	for id := range mw.shop.stocks {
+		if mw.shop.pending == nil {
+			mw.shop.pending = map[sim.StructureID]int32{}
+		}
+		mw.shop.pending[id]++
+	}
+	mw.refillShops(full)
+}
+
+// refillShops is the session Shop pending refill: a stock with a pending
+// count redraws all four shelves from its record unless a customer is at the
+// Shop or an open deal holds the stock; the count then clears, otherwise it
+// stays. The draw is seeded from the stock, the structure and the tick.
+func (mw *mapWorld) refillShops(full uint32) {
+	for id, shop := range mw.shop.stocks {
+		if shop == nil || mw.shop.pending[id] <= 0 || (mw.shop.open || mw.shop.waiting) && mw.shop.structure == id {
+			continue
+		}
+		if shop.policy == nil || shop.policy.arrivalRefill == nil {
+			continue
+		}
+		seed := shopExtraRollSeed(shop.drawSeed ^ int64(id)<<32 ^ int64(full))
+		if shop.policy.arrivalRefill(shop, shopArrival{draw: seededShopDraw(seed), tables: shop.tables, table: shop.tbl, multiplier: shop.stockMultiplier, location: shop.location}) {
+			mw.shop.pending[id] = 0
+		}
+	}
 }
 
 func (s *missionShopState) shopStock(perStructure bool) *Shop {
@@ -272,6 +319,18 @@ func (t *townScreen) OpenMissionShop() bool {
 // MissionShopOpen reports whether the Shop page shows over a mission.
 func (t *townScreen) MissionShopOpen() bool { return t != nil && t.visit != nil }
 
+func (v *missionShopVisit) chooseInn(request uint32) bool {
+	created, ok := v.building.ChooseInn(v.live.world, request)
+	if !ok {
+		return false
+	}
+	v.live.rememberCreatedActors(created)
+	v.live.refreshPack()
+	v.live.push()
+	v.live.mission.buildings.dealt(v.live)
+	return true
+}
+
 // closeMissionShop leaves the Shop room: its exit steps return the table,
 // what the visit traded is committed, and the town screen stands as it stood
 // before. The mission's pace restarts from the frame it resumes on.
@@ -297,6 +356,10 @@ func (t *townScreen) dropMissionShop() {
 		v.keepStock(t.deal())
 	}
 	v.live.shop.open = false
+	if v.live.world != nil {
+		full, _ := v.live.world.WorldPassJustRan()
+		v.live.refillShops(full)
+	}
 	if v.end != nil {
 		v.end()
 	}

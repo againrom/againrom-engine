@@ -73,6 +73,7 @@ func setProfileRules(b *sim.BuildRules, p base.Profile) {
 	b.StraightCone = sim.StraightCone(p.StraightCone)
 	b.OutpostSpread, b.InnOwnerGroups = p.OutpostSpread, p.InnOwnerGroups
 	b.HeroBodyRaise, b.DeathSackCap = p.HeroBodyRaise, p.DeathSackCap
+	b.InnEnchantOvershoot = p.InnEnchantOvershoot
 }
 
 // loadDefinitionsFor reads the table layout of g; the empty game is the first.

@@ -36,6 +36,10 @@ func newShopDraw(o shopOccasion, svc *random.Service, stream func() *random.Stre
 	return shopDraw{stream: stream()}
 }
 
+// seededShopDraw is the draw of a session Shop's timed refill: the seed it is
+// handed, with no shared stream.
+func seededShopDraw(seed int64) shopDraw { return shopDraw{seed: seed, own: true} }
+
 // shopDraw is the randomness a town arrival on occasion o draws its stock from
 // on the shared stock stream of the random service.
 func (f *FrontEnd) shopDraw(o shopOccasion) shopDraw {

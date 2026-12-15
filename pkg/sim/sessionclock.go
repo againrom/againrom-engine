@@ -53,6 +53,8 @@ type tickClockRow struct {
 	restore           func(w *World, high uint32, known bool)
 	// scriptPassStep reports, inside a step, that this step is the pass step.
 	scriptPassStep func(w *World) bool
+	// worldPassJustRan reports that the step just completed ran the world pass.
+	worldPassJustRan func(w *World) bool
 }
 
 var tickClocks = [...]tickClockRow{
@@ -62,6 +64,7 @@ var tickClocks = [...]tickClockRow{
 		endStep:           (*World).endSessionTick,
 		scriptPassJustRan: (*World).sessionScriptPassJustRan,
 		scriptPassStep:    (*World).sessionScriptPassJustRan,
+		worldPassJustRan:  (*World).sessionWorldPassJustRan,
 		construct:         (*World).initSessionClock,
 		restore:           (*World).restoreSessionClock,
 	},
@@ -71,6 +74,7 @@ var tickClocks = [...]tickClockRow{
 		endStep:           (*World).advanceNativeTick,
 		scriptPassJustRan: (*World).nativeScriptPassJustRan,
 		scriptPassStep:    (*World).nativeScriptPassStep,
+		worldPassJustRan:  (*World).nativeWorldPassJustRan,
 		construct:         (*World).clearSessionClock,
 		restore:           (*World).restoreNativeClock,
 	},
@@ -148,6 +152,22 @@ func (w *World) SavedClock() SessionClock {
 
 func (w *World) sessionScriptPassJustRan() bool {
 	return int32(uint32(w.tick)-1)%scriptCycle == scriptPassPhase
+}
+
+func (w *World) sessionWorldPassJustRan() bool {
+	return int32(uint32(w.tick)-1)%scriptCycle == worldPassPhase
+}
+
+func (w *World) nativeWorldPassJustRan() bool {
+	return w.tick > 0 && (w.tick-1)%scriptCycle == worldPassPhase
+}
+
+// WorldPassJustRan reports whether the step just completed ran the second
+// game's world pass, with the whole-tick counter (Session +0) that pass read:
+// the counter advances only after the pass, on the tick that becomes 15 mod 16
+// (R2-ENGINE-778). The Shop tick is one of the pass's members (R2-ENGINE-4238).
+func (w *World) WorldPassJustRan() (uint32, bool) {
+	return w.fullTick, tickClocks[w.game.tickClock].worldPassJustRan(w)
 }
 
 func (w *World) nativeScriptPassJustRan() bool {

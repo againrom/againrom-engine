@@ -277,12 +277,9 @@ func (t *townScreen) takeMarkedQuest() {
 	default:
 		return
 	}
-	if !v.building.ChooseInn(v.live.world, request) {
+	if !v.chooseInn(request) {
 		return
 	}
-	v.live.refreshPack()
-	v.live.push()
-	v.live.mission.buildings.dealt(v.live)
 	t.showTakenQuests()
 	line := t.in.Words.QuestAccepted
 	if request == sim.InnGiveUp {
@@ -452,6 +449,7 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 	case o.Key == "treasurexp":
 		cell.Text = []string{mainWord(&t.in.Words, mainSlotRewardXP, false)}
 		in.hover = cell.Text
+	case o.Key == "treasureally":
 	case o.Item == 0:
 		cell.Money = true
 		in.hover = []string{mainWord(&t.in.Words, mainSlotRewardMoney, false)}

@@ -35,6 +35,8 @@ func InnPlacements(m *alm.Map, t *Table) sim.InnMap {
 	if t != nil {
 		inns.Levels = make([]uint8, len(m.Units))
 		inns.UnitValue = func(class int32, level uint8) (int32, bool) { return unitKeyValue(t, class, level) }
+		inns.AllyRows = func() []sim.InnAllyRow { return innAllyRows(t) }
+		inns.AllyCreature = func(class, face int32) (sim.SpellCreature, bool) { return innAllyCreature(t, class, face) }
 	}
 	for i, g := range m.Groups {
 		if g.Participant&2 != 0 {
@@ -86,6 +88,49 @@ func unitKeyValue(t *Table, class int32, level uint8) (int32, bool) {
 		}
 	}
 	return 0, false
+}
+
+// innAllyRows are the Units rows from row 1 with the columns the ally chooser
+// reads (R2-ENGINE-4230); nil without a Units table.
+func innAllyRows(t *Table) []sim.InnAllyRow {
+	units := t.units()
+	if units == nil {
+		return nil
+	}
+	rows := make([]sim.InnAllyRow, 0, units.Len())
+	for i := 1; i < units.Len(); i++ {
+		row := sim.InnAllyRow{Name: units.EntryName(i)}
+		if d, err := data.NewUnitDef(row.Name, units.EntryParams(i)); err == nil {
+			row.TypeID, row.Face, row.ExperienceVal = d.TypeID, d.Face, d.XPValue
+		} else {
+			row.Name = ""
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// innAllyCreature is the actor of the last Units row whose class word and
+// face are class and face, the row the ally entry's word builds
+// (R2-ENGINE-2369).
+func innAllyCreature(t *Table, class, face int32) (sim.SpellCreature, bool) {
+	units := t.units()
+	if units == nil {
+		return sim.SpellCreature{}, false
+	}
+	for i := units.Len() - 1; i >= 1; i-- {
+		d, err := data.NewUnitDef(units.EntryName(i), units.EntryParams(i))
+		if err != nil || d.TypeID != class || d.Face != face {
+			continue
+		}
+		name := units.EntryName(i)
+		e, pack, worn, err := CheatActor(name, false, t, DifficultyNormal)
+		if err != nil {
+			return sim.SpellCreature{}, false
+		}
+		return sim.SpellCreature{Name: name, Actor: e, Pack: pack, Worn: worn}, true
+	}
+	return sim.SpellCreature{}, false
 }
 
 // innEnchantData is the tables the Inn's enchant reward reads: a worn

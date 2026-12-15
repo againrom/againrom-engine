@@ -19,6 +19,9 @@ type BuildRules struct {
 	// InnOwnerGroups: the Inn's group-kill offers skip the Inn owner's groups
 	// (R2-ENGINE-537).
 	InnOwnerGroups bool
+	// InnEnchantOvershoot: the Inn's enchant step gives the whole cap below
+	// the maximum and skips a piece at or above it (R2-ENGINE-4234).
+	InnEnchantOvershoot bool
 	// Path is the install's [Path Finding] route values; nil runs the shipped
 	// ones (ShippedPathFinding). Like the rest it is input: it is not in the
 	// world hash or the save, so a save loads under the values of the install

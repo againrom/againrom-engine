@@ -265,10 +265,7 @@ func (t *townScreen) innMapChoiceRows() []innOfferRow {
 			caption: t.innChoiceText(v.questText, o),
 			index:   i,
 			apply: func(t *townScreen) ui.TownAction {
-				if v.building.ChooseInn(v.live.world, index) {
-					v.live.refreshPack()
-					v.live.push()
-					v.live.mission.buildings.dealt(v.live)
+				if v.chooseInn(index) {
 					t.Back()
 				}
 				return ui.TownAction{}

@@ -31,9 +31,14 @@ func enterQuestInn(t *testing.T, w *World, v BuildingVisit, privilege byte) []In
 	return v.InnOptions(w)
 }
 
+func chooseInn(v BuildingVisit, w *World, request uint32) bool {
+	_, ok := v.ChooseInn(w, request)
+	return ok
+}
+
 func TestInnQuestOfferUsesMapAndVisitor(t *testing.T) {
 	w, m, v := innVisitWorld(t)
-	if v.ChooseInn(w, 0) || len(v.InnOptions(w)) != 0 {
+	if chooseInn(v, w, 0) || len(v.InnOptions(w)) != 0 {
 		t.Fatal("outside visitor was admitted")
 	}
 	choices := enterQuestInn(t, w, v, 0)
@@ -74,12 +79,12 @@ func TestInnQuestDeadEscortOfferLapses(t *testing.T) {
 	w.entities[1].setCurrentHealth(-1)
 	w.processNewKillCredits(map[EntityID]bool{2: true})
 	enterQuestInn(t, w, v, 0)
-	accepted := v.ChooseInn(w, 0)
+	accepted := chooseInn(v, w, 0)
 	w.checkInnArrivalsAt(w.innTime())
 	v.OpenInn(w, 0)
 	for i, o := range v.InnOptions(w) {
 		if o.Key == "treasuremoney" {
-			v.ChooseInn(w, uint32(i))
+			chooseInn(v, w, uint32(i))
 			break
 		}
 	}
@@ -94,7 +99,7 @@ func TestInnQuestDeadEscortOfferLapses(t *testing.T) {
 func TestInnQuestSourceKillGuard(t *testing.T) {
 	w, _, v := innVisitWorld(t)
 	enterQuestInn(t, w, v, 0)
-	if !v.ChooseInn(w, 0) {
+	if !chooseInn(v, w, 0) {
 		t.Fatal("escort missing")
 	}
 	e := &w.entities[1]
@@ -139,7 +144,7 @@ func TestInnQuestStoredMessageUsesLowWordAndFullEventKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	enterQuestInn(t, w, v, 0)
-	if !v.ChooseInn(w, 0) {
+	if !chooseInn(v, w, 0) {
 		t.Fatal("stored message refused")
 	}
 	q := &w.rom2.InnQuests[0]
@@ -158,7 +163,7 @@ func TestInnQuestStoredMessageUsesLowWordAndFullEventKey(t *testing.T) {
 func TestInnQuestParcelConsumesOneFromEachHumanAndLastDecides(t *testing.T) {
 	w, _, v := innVisitWorld(t)
 	enterQuestInn(t, w, v, 0)
-	if !v.ChooseInn(w, 1) {
+	if !chooseInn(v, w, 1) {
 		t.Fatal("parcel refused")
 	}
 	w.leaveBuilding(0)
@@ -216,7 +221,7 @@ func TestInnQuestMessageComparesWrappedDeadlineOnlyOnArrival(t *testing.T) {
 func TestInnQuestEscortPositionAndConditionalDeath(t *testing.T) {
 	w, _, v := innVisitWorld(t)
 	enterQuestInn(t, w, v, 0)
-	if !v.ChooseInn(w, 0) {
+	if !chooseInn(v, w, 0) {
 		t.Fatal("escort refused")
 	}
 	w.leaveBuilding(0)
@@ -248,13 +253,13 @@ func TestInnQuestEscortPositionAndConditionalDeath(t *testing.T) {
 func TestInnQuestCleanupKeepsTheParcelAndOtherOwner(t *testing.T) {
 	w, _, v := innVisitWorld(t)
 	enterQuestInn(t, w, v, 0)
-	if !v.ChooseInn(w, 1) {
+	if !chooseInn(v, w, 1) {
 		t.Fatal("parcel refused")
 	}
 	other := w.rom2.InnQuests[0]
 	other.Owner = 2
 	w.rom2.InnQuests = append(w.rom2.InnQuests, other)
-	if !v.ChooseInn(w, 0xaaaaaaaa) || w.rom2.InnQuests[0].State != innFailed || w.rom2.InnQuests[1].State != innActive {
+	if !chooseInn(v, w, 0xaaaaaaaa) || w.rom2.InnQuests[0].State != innFailed || w.rom2.InnQuests[1].State != innActive {
 		t.Fatal("special request selected wrong entries")
 	}
 	pack, _ := w.Carried(1)
@@ -314,7 +319,7 @@ func TestInnQuestRewardUsesTheVisitingUnitOnce(t *testing.T) {
 			}
 			opts := v.InnOptions(w)
 			i := slices.IndexFunc(opts, func(o InnOption) bool { return o.Key == key })
-			if !v.ChooseInn(w, uint32(i)) || v.ChooseInn(w, uint32(i)) || len(w.rom2.InnQuests) != 0 {
+			if !chooseInn(v, w, uint32(i)) || chooseInn(v, w, uint32(i)) || len(w.rom2.InnQuests) != 0 {
 				t.Fatal("payment missing or repeated", opts)
 			}
 			switch key {
@@ -434,14 +439,14 @@ func TestSessionInnKillQuestFinishesAndPaysOnce(t *testing.T) {
 	if len(list) != 2 || list[0].Key != "treasuremoney" || list[0].Amount != 1000 || list[1].Key != "treasurexp" || list[1].Request != 1 {
 		t.Fatalf("reward list %+v, want gold then experience of 1000", list)
 	}
-	if v.ChooseInn(w, 0xffffffff) || w.Purse(1) != before || len(v.InnOptions(w)) != 2 || w.rom2.InnQuests[0].State != innFinished {
+	if chooseInn(v, w, 0xffffffff) || w.Purse(1) != before || len(v.InnOptions(w)) != 2 || w.rom2.InnQuests[0].State != innFinished {
 		t.Fatalf("no cell chosen changed the list or the quest: %+v", w.rom2.InnQuests)
 	}
 	xp := w.entities[0].SkillXP
-	if !v.ChooseInn(w, 0) || w.Purse(1) != before+1000 || w.entities[0].SkillXP != xp {
+	if !chooseInn(v, w, 0) || w.Purse(1) != before+1000 || w.entities[0].SkillXP != xp {
 		t.Fatalf("the gold cell paid purse %d from %d, experience %v from %v", w.Purse(1), before, w.entities[0].SkillXP, xp)
 	}
-	if v.ChooseInn(w, 1) || len(v.InnOptions(w)) != 0 || w.Purse(1) != before+1000 || w.rom2.InnQuests[0].Kind != innHunt {
+	if chooseInn(v, w, 1) || len(v.InnOptions(w)) != 0 || w.Purse(1) != before+1000 || w.rom2.InnQuests[0].Kind != innHunt {
 		t.Fatalf("the rest of the list outlived the chosen cell: %+v", w.rom2.InnQuests)
 	}
 	rest := w.rom2.InnQuests
@@ -464,7 +469,7 @@ func TestSessionInnKillQuestFinishesAndPaysOnce(t *testing.T) {
 	}
 	before = w.Purse(1)
 	v.OpenInn(w, 0)
-	if len(v.InnOptions(w)) != 0 || v.ChooseInn(w, 0) || len(w.rom2.InnQuests) != 2 || w.rom2.InnQuests[0].State != innFinished || w.Purse(1) != before {
+	if len(v.InnOptions(w)) != 0 || chooseInn(v, w, 0) || len(w.rom2.InnQuests) != 2 || w.rom2.InnQuests[0].State != innFinished || w.Purse(1) != before {
 		t.Fatalf("a zero reward was handed in: %+v", w.rom2.InnQuests)
 	}
 }
@@ -473,7 +478,7 @@ func TestSessionInnFailedEscortPaysNothingAndOffersAgain(t *testing.T) {
 	w, _, v := innVisitWorld(t)
 	w.SetBuildingVisits(true, nil)
 	enterQuestInn(t, w, v, 0)
-	if !v.ChooseInn(w, 0) || w.rom2.InnQuests[0].Kind != innEscort {
+	if !chooseInn(v, w, 0) || w.rom2.InnQuests[0].Kind != innEscort {
 		t.Fatal("escort not taken")
 	}
 	before := w.Purse(1)
@@ -481,7 +486,7 @@ func TestSessionInnFailedEscortPaysNothingAndOffersAgain(t *testing.T) {
 	if got := w.rom2.InnQuests[0].State; got != innFailed {
 		t.Fatalf("escort death left state %d", got)
 	}
-	if v.ChooseInn(w, 0) || w.Purse(1) != before {
+	if chooseInn(v, w, 0) || w.Purse(1) != before {
 		t.Fatal("a failed quest paid")
 	}
 	v.OpenInn(w, 0)
@@ -607,7 +612,7 @@ func TestInnEnchantRewardCopiesWornItemAndWearsIt(t *testing.T) {
 	if len(list) == 0 || list[len(list)-1].Key != "treasureenchant" {
 		t.Fatalf("reward list %+v, want the enchant entry last", list)
 	}
-	if !v.ChooseInn(w, list[len(list)-1].Request) {
+	if !chooseInn(v, w, list[len(list)-1].Request) {
 		t.Fatal("the enchant entry was refused")
 	}
 	got := w.equipment[0][0]
@@ -616,6 +621,77 @@ func TestInnEnchantRewardCopiesWornItemAndWearsIt(t *testing.T) {
 	}
 	if items, _ := w.Carried(1); len(items) != 0 {
 		t.Fatalf("the replaced piece stayed in the pack: %v", items)
+	}
+	// The step at the maximum, 100 here (R2-ENGINE-4234): the Russian build
+	// brings a piece above it back to it and skips one at it; the English
+	// build skips a piece at it and passes it by up to cap - 1 below it.
+	for _, c := range []struct {
+		value     uint32
+		overshoot bool
+		want      uint32
+		raised    bool
+	}{{150, false, 100, true}, {100, false, 0, false}, {98, false, 100, true}, {98, true, 103, true}, {100, true, 0, false}, {150, true, 0, false}} {
+		w.build.InnEnchantOvershoot = c.overshoot
+		w.equipment[0][0] = ItemInstance{Code: 0x1001, Kind: 2, Effects: []ItemEffect{{Kind: 0x14, Operand: c.value}}}
+		piece, _, ok := w.innEnchantCopy(0, 8000000, 51)
+		if ok != c.raised || ok && piece.Effects[0].Operand != c.want {
+			t.Fatalf("value %d overshoot %v: got %v %+v, want raised %v to %d", c.value, c.overshoot, ok, piece.Effects, c.raised, c.want)
+		}
+	}
+}
+
+// The ally entry is built from the Units rows the chooser keeps, only while
+// the owner holds no unsummoned unit of a chooser class, and joins the
+// visitor's player on selection (R2-ENGINE-4230, R2-ENGINE-4231).
+func TestInnAllyEntryChoosesByExperienceAndJoinsThePlayer(t *testing.T) {
+	w, _, v := innVisitWorld(t)
+	rows := []InnAllyRow{
+		{Name: "Over", TypeID: 0x41, Face: 1, ExperienceVal: 60}, {Name: "Low", TypeID: 0x42, Face: 1, ExperienceVal: 40},
+		{Name: "Half.5", TypeID: 0x43, Face: 1, ExperienceVal: 49}, {Name: "Zombie", TypeID: 0x52, Face: 1, ExperienceVal: 50},
+		{Name: "Ghost", TypeID: 0x45, Face: 1, ExperienceVal: 48}, {Name: "Tie", TypeID: 0x44, Face: 2, ExperienceVal: 40},
+		{Name: "", TypeID: 0x44, Face: 1, ExperienceVal: 47}, {Name: "High", TypeID: 0x63, Face: 1, ExperienceVal: 45},
+	}
+	w.innMap.AllyRows = func() []InnAllyRow { return rows }
+	w.innMap.AllyCreature = func(class, face int32) (SpellCreature, bool) {
+		return SpellCreature{Name: "Low", Actor: Entity{HP: 30, MaxHP: 30, TypeID: class}}, class == 0x42 && face == 1
+	}
+	if got := w.innAlly(1, 800); got != 0x142 {
+		t.Fatalf("ally word %#x for reward 800, want the first row of the highest value at most 50, %#x", got, 0x142)
+	}
+	if got := w.innAlly(1, 12); got != 0 {
+		t.Fatalf("ally word %#x for reward 12, want none", got)
+	}
+	hold := Entity{ID: 30, Owner: 1, HP: 20, MaxHP: 20, TypeID: 0x41}
+	w.entities = append(w.entities, hold)
+	if got := w.innAlly(1, 800); got != 0 {
+		t.Fatalf("ally word %#x with an unsummoned unit held, want none", got)
+	}
+	w.entities[len(w.entities)-1].summonKey = 2
+	if got := w.innAlly(1, 800); got == 0 {
+		t.Fatal("a summoned unit held the ally entry")
+	}
+	w.entities[len(w.entities)-1].summonKey, w.entities[len(w.entities)-1].HP = 0, -10
+	if got := w.innAlly(1, 800); got == 0 {
+		t.Fatal("a unit at -10 health held the ally entry")
+	}
+	w.entities = w.entities[:len(w.entities)-1]
+	w.rom2.InnQuests = []InnQuest{{Kind: innKill, State: innFinished, Owner: 1, Giver: 7, Subject: 3, Count: 1, Progress: 1, Reward: 800}}
+	list := enterQuestInn(t, w, v, 0)
+	ally := slices.IndexFunc(list, func(o InnOption) bool { return o.Key == "treasureally" })
+	if ally < 0 || list[ally-1].Key != "treasurexp" || list[ally].Subject != 0x142 {
+		t.Fatalf("reward list %+v, want the ally entry after the experience entry", list)
+	}
+	before := len(w.entities)
+	created, ok := v.ChooseInn(w, list[ally].Request)
+	if !ok || len(w.entities) != before+1 {
+		t.Fatalf("selecting the ally left %d units, want %d", len(w.entities), before+1)
+	}
+	got := w.entities[len(w.entities)-1]
+	if got.Owner != 1 || got.summonKey != 0 || got.TypeID != 0x42 {
+		t.Fatalf("ally %+v, want an unsummoned unit of the visitor's player", got)
+	}
+	if len(created) != 1 || created[0] != (CreatedActor{ID: got.ID, Name: "Low"}) {
+		t.Fatalf("created actors %+v, want [%+v]", created, CreatedActor{ID: got.ID, Name: "Low"})
 	}
 }
 
@@ -679,6 +755,12 @@ func TestSessionInnGatesRefuseOffersAndHuntCountsEveryKill(t *testing.T) {
 		if slices.ContainsFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.Kind == innGroupKill }) == russian {
 			t.Fatalf("Russian build %v offered %+v; only the English build offers the Inn owner's group", russian, w.rom2.InnQuests)
 		}
+	}
+	// The undead window (R2-ENGINE-4232): the hunt's gate ends at 0x62, the
+	// wider gates at 0x63.
+	g := innGates{site: InnSite{Flags: innGateHigh}}
+	if !g.classGate(0x52, false) || !g.classGate(0x62, false) || g.classGate(0x63, false) || !g.classGate(0x63, true) || g.classGate(0x64, true) || g.classGate(0x51, true) {
+		t.Fatal("the class gates do not take 0x52..0x62 and 0x52..0x63")
 	}
 }
 

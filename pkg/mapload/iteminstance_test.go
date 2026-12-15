@@ -30,6 +30,14 @@ func (itemTestScale) EntryDoubles(int) []float64 {
 	return []float64{1, 1, 1, 1, 1, 1, 1, 1, 1}
 }
 
+type itemTestWideScale int
+
+func (s itemTestWideScale) Len() int           { return int(s) }
+func (itemTestWideScale) EntryName(int) string { return "" }
+func (itemTestWideScale) EntryDoubles(int) []float64 {
+	return []float64{5, 5, 5, 5, 5, 5, 5, 5, 5}
+}
+
 func TestScrollValueUsesItsOwnScaleSignedOperandsAndIntegerEffectSum(t *testing.T) {
 	spells := make(itemTestCollection, 32770)
 	for row, scalar := range map[int]int32{1: 80, 2: -80, 3: 1, 4: -800, 5: 800, 6: 500000000, 32769: 800} {
@@ -149,6 +157,22 @@ func TestEquipmentInstanceStoresAggregateOrdinaryAndCastEffectPrices(t *testing.
 	staff := storedItemPrice(30000, []sim.ItemEffect{{Kind: 41, Operand: 7 | uint32(90)<<16}}, shopstock.ItemWeapon, table)
 	if staff != 1002460 {
 		t.Fatalf("cast staff stored price = %d, want 1002460", staff)
+	}
+	// The session server's load lowers the first effect while the capacity,
+	// 25 here less 10 a point, is below 0 (R2-ENGINE-4235).
+	table.Shapes, table.Materials = itemTestWideScale(1), itemTestWideScale(1)
+	over := sim.ItemInstance{Code: uint16(data.ComposeItemCode(9, 1, 2, 20)), Kind: 2, Effects: []sim.ItemEffect{{Kind: 12, Operand: 22}, {Kind: 23, Operand: 1}}}
+	if got := LowerOverCapacity(over, table); got.Effects[0].Operand != 1 || got.Effects[1] != over.Effects[1] || over.Effects[0].Operand != 22 {
+		t.Fatalf("over-capacity item %+v from %+v, want the first effect lowered to 1 and the input kept", got.Effects, over.Effects)
+	}
+	fits := sim.ItemInstance{Code: over.Code, Kind: 2, Effects: []sim.ItemEffect{{Kind: 12, Operand: 1}}}
+	if got := LowerOverCapacity(fits, table); got.Effects[0].Operand != 1 {
+		t.Fatalf("a fitting item became %+v", got.Effects)
+	}
+	magic[44].params = []int32{10}
+	ranged := sim.ItemInstance{Code: over.Code, Kind: 2, Effects: []sim.ItemEffect{{Kind: 44, Operand: 2 | 5<<8}}}
+	if got := LowerOverCapacity(ranged, table); got.Effects[0].Operand != 5<<8 || ranged.Effects[0].Operand != 2|5<<8 {
+		t.Fatalf("ranged over-capacity item %+v from %+v, want base stopped at 0 with spread kept", got.Effects, ranged.Effects)
 	}
 }
 

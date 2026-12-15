@@ -120,6 +120,10 @@ type Profile struct {
 	// groups (R2-ENGINE-537, R2-ENGINE-3902).
 	InnOwnerGroups bool
 
+	// InnEnchantOvershoot: the Inn's enchant step gives the whole cap below
+	// the maximum and skips a piece at or above it (R2-ENGINE-4234).
+	InnEnchantOvershoot bool
+
 	// DeathSackCap: a death bag merges nothing into a cell's sack of this
 	// many entries or more; 0 is no bound (R2-ENGINE-1828).
 	DeathSackCap int
@@ -187,6 +191,8 @@ var Profiles = []Profile{
 		Limits:   rom2Limits,
 		// R2-ENGINE-797: pulse 2 repeats -1 and omits -2.
 		StraightCone: [5][]int32{2: {-1, -1, 0, 1, 2}},
+		// R2-ENGINE-4234: the English Inn enchant step passes the maximum.
+		InnEnchantOvershoot: true,
 		// R2-ENGINE-3041: the English merge refuses at 1024 too.
 		DeathSackCap: 1024,
 	},

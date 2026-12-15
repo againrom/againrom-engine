@@ -58,6 +58,7 @@ modder or developer can notice gets no entry.
 - [ROM2] An Inn quest card names the level of the creature in brackets, so a hunt of first-tier goblins reads GOBLIN(1) instead of the kill count.
 - [ROM2] Fixed an item a hero joined a multiplayer session with being duplicated through the Shop table when dropped from the doll and worn again.
 - [ROM2] The multiplayer character list leaves out a character file whose owner key is not the application's, and counts it with the unreadable files.
+- [ROM2] Multiplayer shops restock every three minutes while empty; Inn rewards can offer an ally, the Inn upgrade follows the install's language, and loaded characters' over-capacity items are trimmed.
 
 ### For map makers and modders
 

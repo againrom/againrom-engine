@@ -142,7 +142,7 @@ func secondFileItems(worn, bag []byte, t *mapload.Table) (*storedItems, error) {
 	out := &storedItems{}
 	total := len(d)
 	for i, r := range d {
-		out.worn[i] = recordItem(r.Word, r.Effects, nil, t)
+		out.worn[i] = mapload.LowerOverCapacity(recordItem(r.Word, r.Effects, nil, t), t)
 	}
 	if bag == nil {
 		return out, nil
@@ -156,7 +156,7 @@ func secondFileItems(worn, bag []byte, t *mapload.Table) (*storedItems, error) {
 			if total += int(r.Count); total > maxStoredItems {
 				return nil, fmt.Errorf("sections D and F hold more than %d items", maxStoredItems)
 			}
-			out.carried = append(out.carried, sim.StackItem(recordItem(r.Word, r.Effects, nil, t), uint32(r.Count)))
+			out.carried = append(out.carried, sim.StackItem(mapload.LowerOverCapacity(recordItem(r.Word, r.Effects, nil, t), t), uint32(r.Count)))
 		}
 	}
 	return out, nil

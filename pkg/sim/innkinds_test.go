@@ -42,7 +42,7 @@ func TestInnKindAddedAsRowIsOfferedDrawnAndPaid(t *testing.T) {
 	if _, ok := InnCardOf(added); !ok {
 		t.Fatal("the page found no card row for the added kind")
 	}
-	if !v.ChooseInn(w, options[at].Request) {
+	if !chooseInn(v, w, options[at].Request) {
 		t.Fatal("the added kind's offer was refused")
 	}
 	killInnUnit(w, 6, 1)
@@ -54,7 +54,7 @@ func TestInnKindAddedAsRowIsOfferedDrawnAndPaid(t *testing.T) {
 	paid := w.rom2.InnQuests[finished].payment()
 	list := enterQuestInn(t, w, v, 0)
 	money := slices.IndexFunc(list, func(o InnOption) bool { return o.Key == "treasuremoney" })
-	if money < 0 || !v.ChooseInn(w, list[money].Request) || w.Purse(1) != before+uint32(paid) {
+	if money < 0 || !chooseInn(v, w, list[money].Request) || w.Purse(1) != before+uint32(paid) {
 		t.Fatalf("reward list %+v, purse %d -> %d, want %d paid", list, before, w.Purse(1), paid)
 	}
 }
@@ -84,7 +84,7 @@ func TestInnKindAddedAsTimedEscortRowIsOfferedTakenAndDelivered(t *testing.T) {
 	if card, ok := InnCardOf(added); !ok || card.Subject != InnSubjectUnit {
 		t.Fatalf("card %+v %v, want the page to find the unit", card, ok)
 	}
-	if !v.ChooseInn(w, options[at].Request) {
+	if !chooseInn(v, w, options[at].Request) {
 		t.Fatal("the added kind's offer was refused")
 	}
 	taken := w.rom2.InnQuests[slices.IndexFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.Kind == added })]
@@ -124,7 +124,7 @@ func TestInnKindAddedAsDeliveryRowCarriesItsOwnForms(t *testing.T) {
 	if card, ok := InnCardOf(added); !ok || card.Slot != 14 || len(card.Args) != 2 {
 		t.Fatalf("card %+v %v, want the added row's own line", card, ok)
 	}
-	if !v.ChooseInn(w, options[at].Request) {
+	if !chooseInn(v, w, options[at].Request) {
 		t.Fatal("the added kind's offer was refused")
 	}
 	w.leaveBuilding(0)
@@ -138,7 +138,7 @@ func TestInnKindAddedAsDeliveryRowCarriesItsOwnForms(t *testing.T) {
 	paid := w.rom2.InnQuests[finished].payment()
 	list := enterQuestInn(t, w, v, 0)
 	money := slices.IndexFunc(list, func(o InnOption) bool { return o.Key == "treasuremoney" })
-	if money < 0 || !v.ChooseInn(w, list[money].Request) || w.Purse(1) != before+uint32(paid) {
+	if money < 0 || !chooseInn(v, w, list[money].Request) || w.Purse(1) != before+uint32(paid) {
 		t.Fatalf("reward list %+v, purse %d -> %d, want %d paid", list, before, w.Purse(1), paid)
 	}
 }

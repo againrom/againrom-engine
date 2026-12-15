@@ -122,5 +122,22 @@ func (r EffectRow) Limit(op uint32) int64 {
 	return min(ceiling-r.Form.Value(op), r.Cap)
 }
 
+// StepLimit is the limit of one Inn enchant step on an effect of operand op
+// (R2-ENGINE-4234): the second game's Russian build keeps Limit, negative
+// above the maximum, except in the cap-1 case, which gives 1 below the
+// maximum and 0 at or above it; the English build gives the whole cap below
+// the maximum and 0 at or above it, so a raise passes the maximum by up to
+// cap - 1 (overshoot). 0 skips the piece.
+func (r EffectRow) StepLimit(op uint32, overshoot bool) int64 {
+	limit := r.Limit(op)
+	if overshoot || r.Cap == 1 {
+		if limit > 0 {
+			return r.Cap
+		}
+		return 0
+	}
+	return limit
+}
+
 // Raise is op raised by a.
 func (r EffectRow) Raise(op, a uint32) uint32 { return r.Form.Raise(op, a) }
