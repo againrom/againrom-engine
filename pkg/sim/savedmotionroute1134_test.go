@@ -48,6 +48,75 @@ func TestSavedMotion1134ContinuationFromImportWalksToRouteGoal(t *testing.T) {
 	if len(after[0].StaticRoute) != 2 {
 		t.Fatalf("carried static route should stay untouched by walking it: %v", after[0].StaticRoute)
 	}
+
+	t.Run("far seven-point route walks toward head goal", func(t *testing.T) {
+		w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
+		m.DynamicRoute = nil
+		m.StaticRoute = []uint16{
+			uint16(16)<<8 | 20,
+			uint16(17)<<8 | 20,
+			uint16(18)<<8 | 20,
+			uint16(19)<<8 | 20,
+			uint16(20)<<8 | 20,
+			uint16(21)<<8 | 20,
+			uint16(22)<<8 | 20,
+		}
+		importSavedMotion(t, w, m, cs, bs)
+
+		at := indexOfEntity(w.entities, EntityID(7))
+		if e := w.entities[at]; !e.HasTarget || e.TargetX != 20 || e.TargetY != 16 {
+			t.Fatalf("far 7-point route should aim at head goal (20,16): hasTarget=%v x=%d y=%d", e.HasTarget, e.TargetX, e.TargetY)
+		}
+		arrived := false
+		for range 400 {
+			Step(w, nil)
+			at = indexOfEntity(w.entities, EntityID(7))
+			if e := w.entities[at]; !e.HasTarget {
+				arrived = true
+				if sx, sy := e.StepCell(); sx != 20 || sy != 16 {
+					t.Fatalf("far 7-point route ended away from head goal (20,16): x=%d y=%d", sx, sy)
+				}
+				break
+			}
+		}
+		if !arrived {
+			t.Fatal("unit never reached the far 7-point route's head goal")
+		}
+	})
+
+	t.Run("far three-point route takes one step and frees list", func(t *testing.T) {
+		w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
+		m.DynamicRoute = nil
+		m.StaticRoute = []uint16{
+			uint16(16)<<8 | 20,
+			uint16(16)<<8 | 21,
+			uint16(16)<<8 | 22,
+		}
+		importSavedMotion(t, w, m, cs, bs)
+
+		at := indexOfEntity(w.entities, EntityID(7))
+		if e := w.entities[at]; !e.HasTarget || e.TargetX != 16 || e.TargetY != 16 {
+			t.Fatalf("far 3-point route should take one step toward head (16,16): hasTarget=%v x=%d y=%d", e.HasTarget, e.TargetX, e.TargetY)
+		}
+		arrived := false
+		for range 200 {
+			Step(w, nil)
+			at = indexOfEntity(w.entities, EntityID(7))
+			if e := w.entities[at]; !e.HasTarget && e.Transit == 0 {
+				arrived = true
+				if e.X != 16 || e.Y != 16 {
+					t.Fatalf("far 3-point route stopped at (%d,%d), want one step (16,16)", e.X, e.Y)
+				}
+				if len(w.routes[at]) != 0 {
+					t.Fatalf("far 3-point route list should be empty after one step: %v", w.routes[at])
+				}
+				break
+			}
+		}
+		if !arrived {
+			t.Fatal("unit never completed the single step of the far 3-point route")
+		}
+	})
 }
 
 // TestSavedMotion1134ContinuationPrefersDynamicOverStatic proves DIV-951's

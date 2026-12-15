@@ -51,6 +51,7 @@ modder or developer can notice gets no entry.
 - [ROM2] In a multiplayer shop, an item you put on over another worn item no longer makes the taken-off item vanish from the shop page or double in your pack.
 - [ROM1] In multiplayer maps, W now shows and hides the QUESTS card, and a card with no quest shows a NO QUESTS plaque; weapon swap there moves to Shift+W. Single-player missions keep W for weapon swap.
 - [ROM2] On the map, W now shows and hides the QUESTS card, and a card with no quest shows a NO QUESTS plaque; weapon swap moves to Shift+W.
+- [BASE] A unit loaded from a save with a far route now walks toward its first point when the route has more than 5 points, or takes one step toward it and drops the route otherwise, as the original does.
 
 ### For map makers and modders
 

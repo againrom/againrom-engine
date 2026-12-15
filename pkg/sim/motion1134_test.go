@@ -42,36 +42,20 @@ func TestSavedMotion1134OutOfBoundsRouteCellRefusesAdmission(t *testing.T) {
 	}
 }
 
-// TestSavedMotion1134InBoundsRouteCellsAtTheMapEdgeAdmit proves the bounds
-// check is inclusive at 0 and Width-1/Height-1, not merely "small values
-// pass." Each edge cell is its own single-element list: the within-list
-// adjacency and domain-crossing checks (motionAdmissionIssue) never compare
-// across DynamicRoute/StaticRoute or against the unit's own position, only
-// consecutive elements of the same list, so a lone element never trips
-// either regardless of distance — what proves that is Issue staying empty
-// rather than becoming an "outside the native map" refusal.
-//
-// savedMotionFixture's unit sits at (15,16), so both (0,0) and (31,31) sit
-// far outside DIV-953's anchor radius: the dynamic cell that continuation
-// would otherwise prefer (DIV-951) is exactly the kind of distant-but-in-
-// bounds input that guard exists to withhold, so this is also its direct
-// witness. TestSavedMotion1134ContinuationFromImportWalksToRouteGoal already
-// covers an anchored route actually being walked; this test's own claim is
-// narrower and stays true regardless: neither edge cell is bounds-refused.
+// Map-edge route cells at (0,0) and (31,31) are admitted without bounds
+// refusal. Because the lone dynamic cell (31,31) is more than 2 cells from
+// (15,16) and has at most 5 nodes, continuation hands native movement one step
+// toward it while leaving the carried lists untouched (DIV-953, MOVE-283).
 func TestSavedMotion1134InBoundsRouteCellsAtTheMapEdgeAdmit(t *testing.T) {
 	w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
 	m.StaticRoute = []uint16{0}
 	m.DynamicRoute = []uint16{uint16(31)<<8 | 31}
 	importSavedMotion(t, w, m, cs, bs)
 	motions, _, _, present := w.SavedActorMotions()
-	if !present || motions[0].Issue != "" || !motions[0].Current || motions[0].Active {
-		t.Fatalf("map-edge route cells should admit, not bounds-refuse: present=%v issue=%q current=%v active=%v",
+	if !present || motions[0].Issue != "native movement continues the imported route" || motions[0].Current || motions[0].Active {
+		t.Fatalf("map-edge route cells should admit and continue: present=%v issue=%q current=%v active=%v",
 			present, motions[0].Issue, motions[0].Current, motions[0].Active)
 	}
-	// The carried lists stay exactly what was imported: the corpus/release
-	// audits and exportOriginalMoverRoutes compare and re-export these same
-	// fields against the source file before any tick runs, and an anchor
-	// refusal must not desync them from it either (pkg/sim/savedmotionroute.go).
 	if len(motions[0].StaticRoute) != 1 || motions[0].StaticRoute[0] != 0 {
 		t.Fatalf("carried static route should be untouched: %v", motions[0].StaticRoute)
 	}
@@ -80,11 +64,11 @@ func TestSavedMotion1134InBoundsRouteCellsAtTheMapEdgeAdmit(t *testing.T) {
 	}
 	at := indexOfEntity(w.entities, motions[0].Entity)
 	e := w.entities[at]
-	if e.HasTarget {
-		t.Fatalf("an unanchored edge cell should not become a native target: x=%d y=%d", e.TargetX, e.TargetY)
+	if !e.HasTarget || e.TargetX != 16 || e.TargetY != 17 {
+		t.Fatalf("far 1-node edge route should target one step (16,17): hasTarget=%v x=%d y=%d", e.HasTarget, e.TargetX, e.TargetY)
 	}
-	if got := w.routes[at]; len(got) != 0 {
-		t.Fatalf("an unanchored edge cell should not become a native route: %v", got)
+	if got := w.routes[at]; len(got) != 1 || got[0] != (cell{x: 16, y: 17}) {
+		t.Fatalf("far 1-node edge route should hold one step [(16,17)]: %v", got)
 	}
 }
 

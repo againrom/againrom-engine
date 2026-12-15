@@ -122,12 +122,12 @@ func TestReleaseOriginalMoverRouteDomainBlockedCellIsNotRefusedAcrossSaveReload1
 		if len(m.DynamicRoute) != 1 || m.DynamicRoute[0] != 0x1140 {
 			t.Fatalf("carried dynamic route should stay untouched: %v", m.DynamicRoute)
 		}
-		if !m.Current || m.Issue != "" {
-			t.Fatalf("a route naming a closed cell is admitted, not refused: current=%v active=%v issue=%q",
+		if m.Current || m.Active || m.Issue != "native movement continues the imported route" {
+			t.Fatalf("a far 1-node route naming a closed cell should continue one step: current=%v active=%v issue=%q",
 				m.Current, m.Active, m.Issue)
 		}
-		if len(f.live.world.Route(56)) != 0 {
-			t.Fatal("a route 51 cells from its unit was handed to native movement")
+		if r := f.live.world.Route(56); len(r) != 1 {
+			t.Fatalf("far 1-node route should stage one step, got %v", r)
 		}
 	}
 	check()
@@ -189,35 +189,41 @@ func TestReleaseOriginalMoverRouteAnchorGuardSurvivesSaveReload1134(t *testing.T
 		if len(m.DynamicRoute) != 4 || m.DynamicRoute[0] != 0x293a {
 			t.Fatalf("carried dynamic route should stay untouched: %v", m.DynamicRoute)
 		}
-		if !m.Current || m.Active || m.Issue != "" {
-			t.Fatalf("an unanchored route should be withheld with no Issue, not refused or continued: current=%v active=%v issue=%q",
+		if m.Current || m.Active || m.Issue != "native movement continues the imported route" {
+			t.Fatalf("far 4-node route should continue one step: current=%v active=%v issue=%q",
 				m.Current, m.Active, m.Issue)
 		}
 	}
 	check()
 	x, y, hasTarget := entityPosition()
-	if hasTarget {
-		t.Fatalf("entity 56 should carry no native target: x=%d y=%d", x, y)
+	if !hasTarget || len(f.live.world.Route(56)) != 1 {
+		t.Fatalf("entity 56 should stage one step toward the far head: x=%d y=%d hasTarget=%v route=%v",
+			x, y, hasTarget, f.live.world.Route(56))
 	}
 
 	for range 200 {
 		sim.Step(f.live.world, nil)
 	}
-	if nx, ny, hasTarget := entityPosition(); nx != x || ny != y || hasTarget {
-		t.Fatalf("F-2's own verify: entity 56 should not move over 200 ticks: x=%d y=%d hasTarget=%v", nx, ny, hasTarget)
+	nx, ny, hasTarget := entityPosition()
+	dx, dy := nx-x, ny-y
+	if dx < 0 {
+		dx = -dx
+	}
+	if dy < 0 {
+		dy = -dy
+	}
+	if max(dx, dy) > 1 || hasTarget || len(f.live.world.Route(56)) != 0 {
+		t.Fatalf("entity 56 should take at most one step and free its route: from=(%d,%d) to=(%d,%d) hasTarget=%v route=%v",
+			x, y, nx, ny, hasTarget, f.live.world.Route(56))
 	}
 	check()
-	// hash is captured here, AFTER the 200-tick verify, so it is compared
-	// against the exact state that gets written to the .ags below -- not
-	// against the pre-tick state, which 200 ordinary ticks legitimately
-	// changes all over the rest of the world regardless of entity 56.
 	hash := f.live.world.Hash()
 
 	if err := app.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.HeadlessGameMenuAction("save"); err != nil {
-		t.Fatalf("Save after loading an unanchored saved route: %v", err)
+		t.Fatalf("Save after loading a far saved route: %v", err)
 	}
 	entries, err := localSAVRows(store)
 	if err != nil || len(entries) != 1 {
@@ -226,7 +232,7 @@ func TestReleaseOriginalMoverRouteAnchorGuardSurvivesSaveReload1134(t *testing.T
 	groundAppLoad(t, app, list, entries[0].Name)
 	check()
 	if f.live.world.Hash() != hash {
-		t.Fatal("native SAVE/LOAD changed the withheld motion's state")
+		t.Fatal("native SAVE/LOAD changed the continued motion's state")
 	}
-	t.Log("entity 56's unanchored route stayed withheld and the unit stood across 200 ticks, LOAD, native SAVE and reload; Hash unchanged")
+	t.Log("entity 56's far 4-node route took at most one step, freed its route, and kept Hash across native SAVE and reload")
 }
