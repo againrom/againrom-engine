@@ -153,7 +153,7 @@ func secondDeathItems(t *mapload.Table) sim.DeathItemDraw {
 		if !ok {
 			return nil
 		}
-		return tables.DeathItems(roll.Min, roll.Max, roll.Mask, rnd)
+		return tables.DeathItems(roll.Min, roll.Max, roll.Mask, roll.Use, rnd)
 	}
 }
 

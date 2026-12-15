@@ -18,7 +18,7 @@ func TestDeathItemsAreTheShopDrawOfOneCategory(t *testing.T) {
 		kindWeapon | bitEnchanted | 1<<classShift | 1<<1} {
 		for seed := uint32(1); seed <= 10; seed++ {
 			g, h := &random.MSVC{State: seed}, &random.MSVC{State: seed}
-			got := tb.DeathItems(0, 100000, mask, func() int { return int(g.Rand()) })
+			got := tb.DeathItems(0, 100000, mask, 0, func() int { return int(g.Rand()) })
 			shelf := tb.Fill(Record{{Min: 0, Max: 100000, Draws: deathDraws, Bound: deathBound, Mask: mask}},
 				func() int { return int(h.Rand()) })[0]
 			if len(got) == 0 || len(got) != len(shelf) || g.State != h.State {
@@ -33,13 +33,46 @@ func TestDeathItemsAreTheShopDrawOfOneCategory(t *testing.T) {
 	}
 }
 
+// R2-ENGINE-3970: a class bit keeps only the equipment whose row use word
+// holds it, on the same draws. The fixture's armour rows 1 and 3 and shield
+// row 1 are the fighter's (bit 1); armour row 4 and shield row 2 are the
+// mage's (bit 2).
+func TestDeathItemsKeepOnlyTheVisitorsClass(t *testing.T) {
+	tb := sortTables()
+	mask := uint32(kindArmor | kindShield | 1<<classShift | 1<<1)
+	fighters := map[uint16]bool{}
+	for _, it := range []Item{{Table: Armor, Row: 1, Material: 1}, {Table: Armor, Row: 3, Material: 1}, {Table: Shield, Row: 1, Material: 1}} {
+		unit, ok := tb.Instance(it)
+		if !ok {
+			t.Fatal("fixture item has no bag form", it)
+		}
+		fighters[unit.Code] = true
+	}
+	for _, use := range []uint8{1, 2} {
+		for seed := uint32(1); seed <= 10; seed++ {
+			g, h := &random.MSVC{State: seed}, &random.MSVC{State: seed}
+			all := tb.DeathItems(0, 100000, mask, 0, func() int { return int(g.Rand()) })
+			got := tb.DeathItems(0, 100000, mask, use, func() int { return int(h.Rand()) })
+			var want []sim.ItemInstance
+			for _, it := range all {
+				if fighters[it.Code] == (use == 1) {
+					want = append(want, it)
+				}
+			}
+			if len(got) == 0 || len(got) == len(all) || !reflect.DeepEqual(got, want) || g.State != h.State {
+				t.Fatalf("use %d seed %d: %d of %d entries, want %d; states %d and %d", use, seed, len(got), len(all), len(want), g.State, h.State)
+			}
+		}
+	}
+}
+
 // R2-ENGINE-941: no candidate leaves the list empty, before the magic lead.
 func TestDeathItemsOfNoCandidate(t *testing.T) {
 	tb := enchantTables()
 	tb.MagicItems = fixtureRows{n: 80, params: map[int][]int32{69: {10}, 70: {10}, 71: {10}, 72: {10}, 73: {10}, 74: {10}}}
 	for _, mask := range []uint32{kindMagic, kindMagic | bitEnchanted, 0x64, 0} {
 		g := &random.MSVC{State: 3}
-		got := tb.DeathItems(1, 2, mask, func() int { return int(g.Rand()) })
+		got := tb.DeathItems(1, 2, mask, 0, func() int { return int(g.Rand()) })
 		if len(got) != 0 {
 			t.Fatalf("mask %#x: %d entries, want none", mask, len(got))
 		}
@@ -94,7 +127,7 @@ func TestDeathItemsInstalledOgreFailureBound(t *testing.T) {
 		}
 		w.SetRandom(random.Original, 1)
 		w.SetDeathItemDraw(func(r sim.DeathItemRoll, rnd func() int) []sim.ItemInstance {
-			return tb.DeathItems(r.Min, r.Max, r.Mask, rnd)
+			return tb.DeathItems(r.Min, r.Max, r.Mask, r.Use, rnd)
 		})
 		sim.Step(w, []sim.Command{sim.TerminalKill(1)})
 		if w.RandomState() != uint64(tc.death) {

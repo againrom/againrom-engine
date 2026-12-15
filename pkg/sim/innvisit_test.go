@@ -298,7 +298,9 @@ func TestInnQuestRewardUsesTheVisitingUnitOnce(t *testing.T) {
 				t.Fatal("zero reward below privilege gate", got)
 			}
 			v.OpenInn(w, 51)
-			if got := v.InnOptions(w); len(got) != 2 || got[0].Amount != 250 {
+			// The privilege also passes the stat potion's gate: a hero of
+			// stats 0 is offered one, then the gold and the experience.
+			if got := v.InnOptions(w); len(got) != 3 || got[0].Key != "treasureitem" || got[0].Item < 0xe41 || got[0].Item > 0xe44 || got[1].Amount != 250 {
 				t.Fatal("zero reward gate", got)
 			}
 			q.Reward = 1249
@@ -313,7 +315,7 @@ func TestInnQuestRewardUsesTheVisitingUnitOnce(t *testing.T) {
 			w.rom2.InnQuests = []InnQuest{q}
 			v.OpenInn(w, 0)
 			v.OpenInn(w, 0)
-			want := []DeathItemRoll{{Min: 1249, Max: 2498, Mask: 0x1b7fffff}, {Min: 936, Max: 1873, Mask: 0x2bffffff}}
+			want := []DeathItemRoll{{Min: 1249, Max: 2498, Mask: 0x1b7fffff, Use: 1}, {Min: 936, Max: 1873, Mask: 0x2bffffff, Use: 1}}
 			if !slices.Equal(rolls, want) {
 				t.Fatalf("reward generator calls %v", rolls)
 			}
@@ -336,6 +338,65 @@ func TestInnQuestRewardUsesTheVisitingUnitOnce(t *testing.T) {
 				if got := w.entities[1].SkillXP; got != [6]int32{0, 200, 25, 25, 25, 200} || w.entities[0].SkillXP[1] != 0 || w.entities[1].SkillExperienceTotal() != 0 {
 					t.Fatal(got)
 				}
+			}
+		})
+	}
+	// A mage's reward draws keep the mage's items, a fighter's the fighter's
+	// (R2-ENGINE-3970): the draw gets the class bit of the owner's hero.
+	w, _, v := innVisitWorld(t)
+	w.entities[0].NativeBasis.ScalarKnown |= 1 << ScalarU4C
+	w.entities[0].NativeBasis.Scalars[ScalarU4C] = 4
+	var rolls []DeathItemRoll
+	w.SetDeathItemDraw(func(roll DeathItemRoll, _ func() int) []ItemInstance {
+		rolls = append(rolls, roll)
+		return nil
+	})
+	w.rom2.InnQuests = []InnQuest{{Kind: innEscort, State: innFinished, Giver: 7, Target: 9, Owner: 1, Subject: 2, Reward: 1249}}
+	v.Entity = 2
+	enterQuestInn(t, w, v, 0)
+	if len(rolls) != 2 || rolls[0].Use != 2 || rolls[1].Use != 2 {
+		t.Fatalf("a mage's reward draws %v, want the mage's bit 2", rolls)
+	}
+}
+
+// The stat potion joins the reward list after the bag items when the hero's
+// experience total is above 18,000,000 and the reward at least 1,000,000,
+// or the privilege allows, and a stat is below its cap; the draw retries
+// until it names a stat below its cap (R2-ENGINE-3970, R2-ENGINE-4233).
+func TestInnRewardListHoldsAStatPotionBelowTheCap(t *testing.T) {
+	potions := func(w *World, v BuildingVisit, reward int32, privilege byte) []uint16 {
+		w.rom2.InnQuests = []InnQuest{{Kind: innEscort, State: innFinished, Giver: 7, Target: 9, Owner: 1, Subject: 2, Reward: reward}}
+		v.Entity = 2
+		var codes []uint16
+		for _, o := range enterQuestInn(t, w, v, privilege) {
+			if o.Key == "treasureitem" {
+				codes = append(codes, o.Item)
+			}
+		}
+		return codes
+	}
+	for _, c := range []struct {
+		name      string
+		total     uint32
+		reward    int32
+		privilege byte
+		stats     [4]int32
+		want      []uint16
+	}{
+		{"experience and reward", 18000001, 1000000, 0, [4]int32{52, 50, 48, 0}, []uint16{0xe44}},
+		{"experience at the bound", 18000000, 1000000, 0, [4]int32{}, nil},
+		{"reward below the bound", 18000001, 999999, 0, [4]int32{}, nil},
+		{"privilege", 0, 250, 51, [4]int32{52, 0, 48, 46}, []uint16{0xe42}},
+		{"every stat at its cap", 18000001, 1000000, 51, [4]int32{52, 50, 48, 46}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w, _, v := innVisitWorld(t)
+			w.SetRules(w.rules.WithClassStatCaps())
+			e := &w.entities[0]
+			e.NativeBasis.Scalars[ScalarU130] = c.total
+			e.NativeBasis.Body, e.Reaction, e.Mind, e.Spirit = uint16(c.stats[0]), c.stats[1], c.stats[2], c.stats[3]
+			if got := potions(w, v, c.reward, c.privilege); !slices.Equal(got, c.want) {
+				t.Fatalf("items %#x, want %#x", got, c.want)
 			}
 		})
 	}
@@ -638,6 +699,19 @@ func TestInnEnchantRewardCopiesWornItemAndWearsIt(t *testing.T) {
 			t.Fatalf("value %d overshoot %v: got %v %+v, want raised %v to %d", c.value, c.overshoot, ok, piece.Effects, c.raised, c.want)
 		}
 	}
+	// The gate counts the effective skill words above 75, not the trained
+	// bases (R2-ENGINE-3890).
+	w.build.InnEnchantOvershoot = false
+	w.equipment[0][0] = ItemInstance{Code: 0x1001, Kind: 2, Effects: []ItemEffect{{Kind: 0x14, Operand: 98}}}
+	for _, c := range []struct {
+		skill int32
+		want  bool
+	}{{80, true}, {70, false}} {
+		w.entities[0].Skill = [skillSlots]int32{0, c.skill, c.skill, c.skill, c.skill, 10}
+		if _, _, ok := w.innEnchantCopy(0, 1000000, 0); ok != c.want {
+			t.Fatalf("effective skill %d: enchant entry %v, want %v", c.skill, ok, c.want)
+		}
+	}
 }
 
 // The ally entry is built from the Units rows the chooser keeps, only while
@@ -761,6 +835,15 @@ func TestSessionInnGatesRefuseOffersAndHuntCountsEveryKill(t *testing.T) {
 	g := innGates{site: InnSite{Flags: innGateHigh}}
 	if !g.classGate(0x52, false) || !g.classGate(0x62, false) || g.classGate(0x63, false) || !g.classGate(0x63, true) || g.classGate(0x64, true) || g.classGate(0x51, true) {
 		t.Fatal("the class gates do not take 0x52..0x62 and 0x52..0x63")
+	}
+	// The level window reads the effective skill word, not the trained base
+	// (R2-ENGINE-320, R2-ENGINE-536).
+	if !w.SetNativeTraining(1, NativeTraining{Present: true, Levels: [skillSlots]int32{0, 10, 10, 10, 10, 10}}) {
+		t.Fatal("native training refused")
+	}
+	w.entities[0].Skill = [skillSlots]int32{0, 10, 10, 80, 10, 10}
+	if got := w.innGates(w.innMap.Sites[0], w.entities[0]); got.m != 80 {
+		t.Fatalf("offer skill %d, want the effective 80 over the trained 10", got.m)
 	}
 }
 

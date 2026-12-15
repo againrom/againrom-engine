@@ -2,6 +2,7 @@ package secondshop
 
 import (
 	"fmt"
+	"slices"
 
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
@@ -114,11 +115,16 @@ const (
 // DeathItems is the list a death's item draw generates (R2-ENGINE-941): the
 // shop draw of one category {least, most, 100 draws, bound 1, mask} on rnd,
 // without the mods' stocked items, each entry one unit as the bag holds it.
-// An entry with no bag form is a zero item in its place.
-func (t Tables) DeathItems(least, most int32, mask uint32, rnd Rand) []sim.ItemInstance {
+// An entry with no bag form is a zero item in its place. A nonzero use drops,
+// after the draw, each armour, shield or weapon whose row use word holds none
+// of its bits (R2-ENGINE-3970); the draws are the same.
+func (t Tables) DeathItems(least, most int32, mask uint32, use uint8, rnd Rand) []sim.ItemInstance {
 	cat := Category{Min: least, Max: most, Draws: deathDraws, Bound: deathBound, Mask: mask}
 	p := shopstock.Profile[Item, Item]{Repeat: effectRepeat, Categories: []shopstock.Category[Item, Item]{t.category(cat, rnd)}}
 	list := shopstock.Generate(p, picks(rnd))[0]
+	if use != 0 {
+		list = slices.DeleteFunc(slices.Clone(list), func(it Item) bool { return !t.usableBy(it, use) })
+	}
 	out := make([]sim.ItemInstance, len(list))
 	for i, it := range list {
 		if unit, ok := t.Instance(it); ok {
@@ -213,6 +219,17 @@ func (t Tables) enchantBase(it Item, cat Category) shopstock.Base {
 	fighter := t.fighter(it)
 	return shopstock.Base{Price: int32(t.Price(it)), Capacity: int32(t.levelProduct(it)), Ceiling: cat.Max,
 		Slot: t.Part(it), Fighter: fighter, Forced: !fighter && it.Table == Weapon, Class: itemClass(it.Table)}
+}
+
+// usableBy is whether the item's row use word holds a bit of use: 1 the
+// fighter's, 2 the mage's (R2-ENGINE-3970). Magic items and books have no
+// such column in the installed tables and pass.
+func (t Tables) usableBy(it Item, use uint8) bool {
+	switch it.Table {
+	case Armor, Shield, Weapon:
+		return param(t.equipment(it.Table), it.Row, colWeaponUse)&int32(use) != 0
+	}
+	return true
 }
 
 // fighter is whether an equipment row sets the fighter bit, bit 0 of its use

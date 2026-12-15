@@ -61,6 +61,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Multiplayer shops restock every three minutes while empty; Inn rewards can offer an ally, the Inn upgrade follows the install's language, and loaded characters' over-capacity items are trimmed.
 - [ROM1] Loading a save taken in a mod's guest mission keeps the dialogue speakers resolved for the player's chosen hero (such as the Monk instead of Danath).
 - [ROM2] A double click on an Inn quest row takes the offered quest or gives up the taken one, as the button does; the Shop no longer slows down with many items in the pack.
+- [ROM2] The Inn on multiplayer maps now offers quests and the enchant reward by your skill with worn gear counted, gives warriors warrior gear and mages mage gear in the reward bags, and offers a stat potion on a large reward; named items and mage spell items are still missing.
 
 ### For map makers and modders
 

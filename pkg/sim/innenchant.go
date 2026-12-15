@@ -34,7 +34,7 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 	}
 	trained := 0
 	for s := int32(1); s <= 5; s++ {
-		if w.trainedSkill(hero, s) > 75 {
+		if w.entities[hero].Skill[s] > 75 {
 			trained++
 		}
 	}

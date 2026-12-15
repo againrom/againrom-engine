@@ -84,9 +84,9 @@ func TestSecondShopMultiplierOffAndDeathItems(t *testing.T) {
 		if !reflect.DeepEqual(base, one) || g.State != h.State {
 			t.Fatalf("seed %d: a factor of one changed the stock", seed)
 		}
-		plain := tb.DeathItems(0, 100000, mask, func() int { return int(d.Rand()) })
+		plain := tb.DeathItems(0, 100000, mask, 0, func() int { return int(d.Rand()) })
 		tb.Rolls = rollsOf(3)
-		death := tb.DeathItems(0, 100000, mask, func() int { return int(e.Rand()) })
+		death := tb.DeathItems(0, 100000, mask, 0, func() int { return int(e.Rand()) })
 		tb.Rolls = Rolls{}
 		if !reflect.DeepEqual(plain, death) || d.State != e.State {
 			t.Fatalf("seed %d: the death's list changed with a factor of three", seed)

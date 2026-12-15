@@ -113,7 +113,7 @@ func TestReleaseSecondDeathDropUnitsRows(t *testing.T) {
 		}
 		for seed := uint32(1); seed <= 20; seed++ {
 			r := &random.MSVC{State: seed}
-			list := tables.DeathItems(d.ItemMin, d.ItemMax, uint32(d.ItemMask), func() int { return int(r.Rand()) })
+			list := tables.DeathItems(d.ItemMin, d.ItemMax, uint32(d.ItemMask), 0, func() int { return int(r.Rand()) })
 			if dragon && len(list) == 0 {
 				t.Errorf("%s seed %d: the dragon's list is empty", name, seed)
 			}

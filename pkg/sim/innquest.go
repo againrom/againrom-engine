@@ -3,6 +3,8 @@ package sim
 import (
 	"fmt"
 	"slices"
+
+	"againrom/pkg/rules"
 )
 
 // The quest kinds of the offer blocks (R2-ENGINE-3785) and the quest states.
@@ -234,7 +236,7 @@ func (w *World) innGates(site InnSite, hero Entity) innGates {
 	}
 	if i := indexOfEntity(w.entities, hero.ID); i >= 0 {
 		for s := int32(1); s <= 5; s++ {
-			g.m = max(g.m, w.trainedSkill(i, s))
+			g.m = max(g.m, w.entities[i].Skill[s])
 		}
 	}
 	return g
@@ -386,8 +388,13 @@ func (q InnQuest) payment() int32 { return min(max(q.Reward, 250), 16383000) / 2
 func (q *InnQuest) preparePrizes(w *World, owner uint32, privilege byte) {
 	q.Ready = true
 	x := min(max(q.Reward, 250), 16383000)
+	hero, heroOK := w.innHero(owner)
+	use := uint8(1)
+	if heroOK && skillMage(hero) {
+		use = 2
+	}
 	if w.deathItems != nil {
-		for _, roll := range []DeathItemRoll{{Min: x, Max: 2 * x, Mask: 0x1b7fffff}, {Min: 3 * x / 4, Max: 3 * x / 2, Mask: 0x2bffffff}} {
+		for _, roll := range []DeathItemRoll{{Min: x, Max: 2 * x, Mask: 0x1b7fffff, Use: use}, {Min: 3 * x / 4, Max: 3 * x / 2, Mask: 0x2bffffff, Use: use}} {
 			var bag []ItemInstance
 			for _, item := range w.deathItems(roll, func() int { return int(w.rng.raw()) }) {
 				if item.Code != 0 {
@@ -400,11 +407,63 @@ func (q *InnQuest) preparePrizes(w *World, owner uint32, privilege byte) {
 			}
 		}
 	}
+	if heroOK {
+		if potion, ok := w.innPotion(hero, x, privilege); ok {
+			q.Prizes = append(q.Prizes, potion)
+		}
+	}
 	q.Ally = w.innAlly(owner, x)
-	if hero, ok := w.innHero(owner); ok && len(q.Prizes) < 254 {
+	if heroOK && len(q.Prizes) < 254 {
 		if piece, slot, ok := w.innEnchantCopy(indexOfEntity(w.entities, hero.ID), int64(x), privilege); ok {
 			q.Prizes = append(q.Prizes, piece)
 			q.Enchant = slot
+		}
+	}
+}
+
+// innPotions are the stat potions in the builder's case order: Body, Mind,
+// Spirit, Reaction. Each names its MagicItems code and its slot among the
+// stats in Body, Reaction, Mind, Spirit order (R2-ENGINE-3970).
+var innPotions = [4]struct {
+	code uint16
+	stat int
+}{{0x0e41, 0}, {0x0e43, 2}, {0x0e44, 3}, {0x0e42, 1}}
+
+// innStat is the hero's stored stat in Body, Reaction, Mind, Spirit order,
+// without the worn and spell modifier.
+func (e Entity) innStat(slot int) int32 {
+	if e.ActorLoad.Source.Class != 0 {
+		return int32(int16(e.ActorLoad.Source.Stats[slot]))
+	}
+	return [4]int32{int32(int16(e.NativeBasis.Body)), e.Reaction, e.Mind, e.Spirit}[slot]
+}
+
+// innPotion is the stat potion the reward list holds after the two bag items:
+// offered when the hero's experience total is above 18,000,000 and the
+// reward at least 1,000,000, or the privilege allows, and a stat is below its
+// class-and-sex cap. Each draw of rand(3) is retried until its stat is below
+// the cap (R2-ENGINE-3970, R2-ENGINE-4233).
+func (w *World) innPotion(hero Entity, reward int32, privilege byte) (ItemInstance, bool) {
+	if !(int64(hero.SkillExperienceTotal()) > 18000000 && reward >= 1000000) && privilege <= 50 {
+		return ItemInstance{}, false
+	}
+	typeID := int32(hero.TypeID)
+	if hero.ActorLoad.Source.Class != 0 {
+		typeID = int32(hero.ActorLoad.Source.TypeID)
+	}
+	caps := w.rules.StatCapBase(skillMage(hero), rules.FemaleHeroTypeID(typeID))
+	var below [4]bool
+	open := false
+	for k, p := range innPotions {
+		below[k] = hero.innStat(p.stat) < caps[p.stat]
+		open = open || below[k]
+	}
+	if !open {
+		return ItemInstance{}, false
+	}
+	for {
+		if k := w.rng.uniform(3); below[k] {
+			return PlainItem(innPotions[k].code), true
 		}
 	}
 }

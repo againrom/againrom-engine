@@ -6,10 +6,14 @@ import (
 )
 
 // DeathItemRoll is a Units row's death item columns 41..44 (R2-ASSET-224):
-// the chance, the price bounds and the kind mask of the draw.
+// the chance, the price bounds and the kind mask of the draw. Use is not a
+// column: an Inn reward draw sets it to the visitor's class bit (1 fighter,
+// 2 mage) and the draw keeps only the equipment whose row use word holds that
+// bit; zero keeps every item (R2-ENGINE-3970). It is never encoded.
 type DeathItemRoll struct {
 	Chance, Min, Max int32
 	Mask             uint32
+	Use              uint8
 }
 
 // DeathItemDraw answers the list a death's item draw generates for roll,
