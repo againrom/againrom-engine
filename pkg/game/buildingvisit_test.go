@@ -408,16 +408,19 @@ func TestSessionInnRewardGridPaysTheMarkedCellOrKeepsTheList(t *testing.T) {
 		s.rewardCell(list, i, &cells[i])
 	}
 	s.visit.given, s.in.Words.Hover = -1, hover
-	number := ui.RoomCaption{Text: "1000", At: image.Pt(3, 0x42)}
 	row := func(text string, x, y int) ui.RoomCaption {
 		return ui.RoomCaption{Text: text, At: image.Pt(x, y), Centred: true}
 	}
 	selected := row("Selected", 0x28, 0xf)
 	selected.Marked = true
-	for i, want := range [][]ui.RoomCaption{{number}, {selected, number, row("XP", 0x28, 0x23)}, {row("Upgrade", 0x28, 0x23), row("magic", 0x28, 0x2d)}} {
-		if got := cells[i]; got.price != "" || !reflect.DeepEqual(got.texts, want) || i == 1 && len(got.frames) != 0 {
+	// The amounts and the XP row are the shop cell's, painted in its picture.
+	for i, want := range [][]ui.RoomCaption{nil, {selected}, {row("Upgrade", 0x28, 0x23), row("magic", 0x28, 0x2d)}} {
+		if got := cells[i]; got.price != "" || !reflect.DeepEqual(got.texts, want) || len(got.frames) != 0 {
 			t.Fatalf("reward cell %d shows %q %+v with %d pictures, want %+v", i, got.price, got.texts, len(got.frames), want)
 		}
+	}
+	if grid := r.Seats.Seat(0); grid.Dx() != ui.ShopCellSide || grid.Dy() != ui.ShopCellSide {
+		t.Fatalf("reward cell is %v, want the shop's %d square", grid, ui.ShopCellSide)
 	}
 	s.visit.questText = lineText{row: questTextSource, body: []byte("#treasuremoney\r\n<part=1>Gold.\r\n"), ok: true}
 	s.questAction(&seats[0], innAbout)
@@ -602,5 +605,23 @@ func TestQuestCardRowsTickFinishedQuests(t *testing.T) {
 	lines, done := questCardRows(nil, []sim.InnOption{{Subject: 1}}, []sim.InnOption{{Subject: 2}, {Subject: 3, Failed: true}}, text)
 	if fmt.Sprint(lines, done) != "[q1 q2] [false true]" {
 		t.Fatalf("card rows %v done %v, want q1 open and q2 ticked, the failed one absent", lines, done)
+	}
+	// A kill card names a place its slain target no longer has: the finished
+	// quest keeps its line, ticked, until its reward is taken.
+	mw := &mapWorld{}
+	slain := false
+	place := func(_ *sim.World, o sim.InnOption) string {
+		if slain {
+			return ""
+		}
+		return fmt.Sprint("kill", o.Subject)
+	}
+	quest := sim.InnOption{Kind: 2, Subject: 9}
+	lines, done = questCardRows(nil, []sim.InnOption{quest}, nil, mw.heldQuestText(place, []sim.InnOption{quest}, nil))
+	slain = true
+	lines2, done2 := questCardRows(nil, nil, []sim.InnOption{quest}, mw.heldQuestText(place, nil, []sim.InnOption{quest}))
+	lines3, _ := questCardRows(nil, nil, nil, mw.heldQuestText(place, nil, nil))
+	if fmt.Sprint(lines, done, lines2, done2, lines3) != "[kill9] [false] [kill9] [true] []" || len(mw.questLines) != 0 {
+		t.Fatalf("kill card rows %v %v, then finished %v %v, then taken %v; want the line kept ticked until taken", lines, done, lines2, done2, lines3)
 	}
 }

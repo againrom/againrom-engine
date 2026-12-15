@@ -227,6 +227,10 @@ type ShopCell struct {
 	// costm on the player's side, costs on the merchant's.
 	Mine bool
 
+	// Unpriced is a cell that is no deal: it draws no plaque and no figure. An
+	// Inn reward cell is one.
+	Unpriced bool
+
 	// Info is the characteristics hover, and it is this build's own addition to
 	// a screen the original draws no item text on.
 	Info []string
@@ -957,7 +961,21 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 	if cell.Count > 1 && priceFont != nil {
 		drawShopQuantity(dst, priceFont, int64(cell.Count), r)
 	}
-	drawShopPlaque(dst, art, priceFont, cell, r)
+	if !cell.Unpriced {
+		drawShopPlaque(dst, art, priceFont, cell, r)
+	}
+}
+
+// ShopCellSide is the side of one cell in pixels.
+const ShopCellSide = shopCellSize
+
+// ShopCellPicture is cell alone on a ShopCellSide square, painted as the shop's
+// grids paint it, so a page that shows items in cells of its own takes the
+// shop's size, frame, picture scale and quantity corner.
+func ShopCellPicture(art *ShopScreenArt, font, priceFont *text.Font, cell ShopCell) *image.RGBA {
+	pic := image.NewRGBA(image.Rect(0, 0, ShopCellSide, ShopCellSide))
+	drawShopCell(pic, art, font, priceFont, cell, pic.Bounds(), false, nil)
+	return pic
 }
 
 // drawShopPlaque paints the price plaque and the figure on it (SHOP-SCREEN-037,

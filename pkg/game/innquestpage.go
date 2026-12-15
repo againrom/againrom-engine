@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 	"time"
 
@@ -53,8 +54,13 @@ func (t *townScreen) pageRoom(r *town.RoomSpec) *town.RoomSpec {
 		out.Seats = r.QuestSeats
 		if t.rewardPage() {
 			grid := *r.QuestSeats
-			cols := b.awardColumns
+			cols, side := b.awardColumns, ui.ShopCellSide
 			grid.Columns, grid.Rows = cols, (grid.Columns*grid.Rows+cols-1)/cols
+			// A reward cell is the shop's cell: its side, from the grid's
+			// corner nearest the page's foot.
+			first := grid.First
+			grid.First = town.Rect{first[0], first[3] - side, first[0] + side, first[3]}
+			grid.Step, grid.RowStep = town.Point{side, 0}, town.Point{0, -side}
 			out.Seats = &grid
 		}
 	}
@@ -133,11 +139,31 @@ func (t *townScreen) showTakenQuests() {
 	owner, live := v.owner, v.live
 	live.view.SetQuestFeed(func() {
 		w := live.world
-		lines, done := questCardRows(w, sim.BuildingVisit{}.InnOpenQuests(w, owner), sim.BuildingVisit{}.InnSettled(w, owner), t.questCardText)
+		open, settled := sim.BuildingVisit{}.InnOpenQuests(w, owner), sim.BuildingVisit{}.InnSettled(w, owner)
+		lines, done := questCardRows(w, open, settled, live.heldQuestText(t.questCardText, open, settled))
 		live.view.SetQuests(mainWord(&t.in.Words, mainSlotQuestPanel, false), lines)
 		live.view.SetQuestsDone(done)
 		t.announceSettled(live, owner)
 	})
+}
+
+// heldQuestText is text with each quest's last line kept while the quest is
+// listed: a kill or group kill card names a place its slain target no longer
+// has, so a finished quest keeps the line it had while open until its reward
+// is taken and it leaves both lists.
+func (mw *mapWorld) heldQuestText(text func(*sim.World, sim.InnOption) string, open, settled []sim.InnOption) func(*sim.World, sim.InnOption) string {
+	key := func(o sim.InnOption) [4]uint32 { return [4]uint32{uint32(o.Kind), o.Subject, o.Target, o.Giver} }
+	kept := make(map[[4]uint32]string)
+	for _, o := range append(slices.Clone(open), settled...) {
+		kept[key(o)] = mw.questLines[key(o)]
+	}
+	mw.questLines = kept
+	return func(w *sim.World, o sim.InnOption) string {
+		if s := text(w, o); s != "" {
+			mw.questLines[key(o)] = s
+		}
+		return mw.questLines[key(o)]
+	}
 }
 
 // questCardRows are the QUESTS card's lines: the open quests, then each finished
@@ -400,18 +426,17 @@ const (
 )
 
 var (
-	rewardNumberAt   = image.Pt(3, 0x42)
 	rewardRowAt      = image.Pt(0x28, 0x23)
 	rewardSecondAt   = image.Pt(0x28, 0x2d)
 	rewardSelectedAt = image.Pt(0x28, 0xf)
 )
 
-// rewardCell is what cell i of a reward list shows (R2-ENGINE-3903): gold
-// frame 0 of the money picture at the corner and its number, experience
-// the XP row and its number, an item its inventory picture, with the
-// Upgrade and magic rows when it is past the second cell and the cell before
-// it is gold or experience; the clicked cell is outlined and the chosen cell
-// adds the Selected row.
+// rewardCell is what cell i of a reward list shows (R2-ENGINE-3903): the
+// shop's cell (ui.ShopCellPicture) holding gold as the money cell, experience
+// as the XP row, an item as its inventory picture, each with its amount in the
+// shop's quantity corner; the Upgrade and magic rows when it is past the
+// second cell and the cell before it is gold or experience; the clicked cell
+// is outlined and the chosen cell adds the Selected row.
 func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 	o := list[i].quest
 	if o.Kind != 0 {
@@ -421,45 +446,32 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 		return ui.RoomCaption{Text: mainWord(&t.in.Words, slot, false), At: at, Centred: true}
 	}
 	in.outlined = i == t.composed.seat
+	cell := ui.ShopCell{Back: ui.ShopBackItem, Unpriced: true, Count: uint32(max(o.Amount, 0))}
+	mw := t.visit.live
 	switch {
 	case o.Key == "treasurexp":
-		in.hover = []string{mainWord(&t.in.Words, mainSlotRewardXP, false)}
+		cell.Text = []string{mainWord(&t.in.Words, mainSlotRewardXP, false)}
+		in.hover = cell.Text
 	case o.Item == 0:
+		cell.Money = true
 		in.hover = []string{mainWord(&t.in.Words, mainSlotRewardMoney, false)}
-	case t.visit.live.mission != nil:
-		in.hover = itemInstanceInfoLines(sim.PlainItem(o.Item), t.visit.live.mission.table, t.in.Words)
+	case mw.mission != nil:
+		in.hover = itemInstanceInfoLines(sim.PlainItem(o.Item), mw.mission.table, t.in.Words)
+		if mw.invIconCache == nil {
+			mw.invIconCache = make(map[uint16]*image.RGBA)
+		}
+		cell.Icon, _ = itemIcon(mw.mission.src, mw.mission.table, o.Item, mw.invIconCache)
 	}
 	if i == t.visit.given {
 		selected := row(mainSlotRewardSelected, rewardSelectedAt)
 		selected.Marked = true
 		in.texts = append(in.texts, selected)
 	}
-	if o.Item == 0 {
-		in.texts = append(in.texts, ui.RoomCaption{Text: fmt.Sprint(o.Amount), At: rewardNumberAt})
-		if o.Key == "treasurexp" {
-			in.texts = append(in.texts, row(mainSlotRewardXP, rewardRowAt))
-			return
-		}
-	} else if i > 1 && list[i-1].quest.Kind == 0 && list[i-1].quest.Item == 0 {
+	if o.Item != 0 && i > 1 && list[i-1].quest.Kind == 0 && list[i-1].quest.Item == 0 {
 		in.texts = append(in.texts, row(mainSlotRewardUpgrade, rewardRowAt), row(mainSlotRewardMagic, rewardSecondAt))
 	}
-	mw := t.visit.live
-	if mw.mission == nil {
-		return
-	}
-	if mw.invIconCache == nil {
-		mw.invIconCache = make(map[uint16]*image.RGBA)
-	}
-	// Code 0 names no item: the cache holds the gold picture under it.
-	icon, cached := mw.invIconCache[o.Item]
-	if o.Item == 0 && !cached {
-		icon = loadInventoryGoldIcon(mw.mission.src)
-		mw.invIconCache[0] = icon
-	} else if o.Item != 0 {
-		icon, _ = itemIcon(mw.mission.src, mw.mission.table, o.Item, mw.invIconCache)
-	}
-	if icon != nil {
-		in.frames = []image.Image{icon}
+	if d, ok := t.composedTown(); ok {
+		in.back = ui.ShopCellPicture(t.shopRoomArt(d, "shop"), t.in.Font.Value(), t.in.missionCardFont(), cell)
 	}
 }
 

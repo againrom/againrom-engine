@@ -300,16 +300,21 @@ func (t *townScreen) dressShop(v *ui.ShopScreenView) {
 		v.Character = hero
 		v.Figure, v.SlotMask, v.OrdinaryDollMask, v.SlotInfo = hero.Figure, mask, mask, info
 	}
+	v.Art = t.shopRoomArt(d, room)
+	v.Scene = t.roomView(room)
+	v.TipPanel = t.roomTipView(room)
+}
+
+// shopRoomArt is the pictures the shop page of room paints with, made on first
+// use. The pane's book draws on the mission bar's book art, as the first
+// game's shop does.
+func (t *townScreen) shopRoomArt(d *town.Description, room string) *ui.ShopScreenArt {
 	a := t.roomArt(d, room)
 	if a.shop == nil {
-		// The pane's book draws on the mission bar's book art, as the first
-		// game's shop does.
 		a.shop = shopArtOf(a.page)
 		a.shop.Book = t.in.BottomHUDArt.Value()
 	}
-	v.Art = a.shop
-	v.Scene = t.roomView(room)
-	v.TipPanel = t.roomTipView(room)
+	return a.shop
 }
 
 // shopItemRows are the resolver's row tables of the shop's item tables.

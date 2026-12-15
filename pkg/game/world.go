@@ -145,6 +145,7 @@ type mapWorld struct {
 	units            *terrain.UnitSet
 	view             *ui.Viewer
 	questTold        map[[4]uint32]bool
+	questLines       map[[4]uint32]string
 	scene            int
 	prev             map[sim.EntityID]image.Point
 	died             map[sim.EntityID]int

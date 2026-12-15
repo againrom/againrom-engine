@@ -54,6 +54,7 @@ modder or developer can notice gets no entry.
 - [BASE] A unit loaded from a save with a far route now walks toward its first point when the route has more than 5 points, or takes one step toward it and drops the route otherwise, as the original does.
 - [ROM1] A mage struck from outside its reach now heals a wounded ally or itself before it casts its armed spell.
 - [ROM2] After leaving a multiplayer session the character list shows the character as it is now, not as it was before the session.
+- [ROM2] The Inn award cells on a multiplayer map are drawn as the shop's cells with the amount in the corner and SELECTED on the chosen one, and a finished quest stays in the QUESTS list until its reward is taken.
 
 ### For map makers and modders
 

@@ -41,7 +41,11 @@ func buildRoomPage(r *town.RoomSpec, pic func(string) image.Image, n, hires int,
 			if i < len(content.seats) {
 				row = content.seats[i]
 			}
-			seat := ui.RoomSeat{Rect: s.Seat(i), Back: pagePicture(pic, back), Frames: row.frames, Frame: row.frame, Animated: appearance.Phase && row.selected, Hidden: row.hidden, Boxed: appearance.Boxed, Outlined: row.outlined, Hover: row.hover}
+			seatBack := pagePicture(pic, back)
+			if row.back != nil {
+				seatBack = row.back
+			}
+			seat := ui.RoomSeat{Rect: s.Seat(i), Back: seatBack, Frames: row.frames, Frame: row.frame, Animated: appearance.Phase && row.selected, Hidden: row.hidden, Boxed: appearance.Boxed, Outlined: row.outlined, Hover: row.hover}
 			captions := appearance.Captions
 			if len(captions) == 0 {
 				captions = []town.SeatCaption{{Value: "hired"}}
@@ -93,7 +97,9 @@ type roomPageContents struct {
 }
 
 type roomSeatInput struct {
-	frames                  []image.Image
+	frames []image.Image
+	// back replaces the seat grid's back picture where set.
+	back                    image.Image
 	frame                   int
 	hidden, selected, hired bool
 	// outlined draws the selection outline over the seat.
