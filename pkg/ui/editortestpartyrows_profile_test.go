@@ -14,7 +14,7 @@ func TestPanelProfileKeepsThePartyKeysAsWritten(t *testing.T) {
 	if p.partyHero != 2 || !p.partyCustom || len(p.party) != 2 {
 		t.Fatalf("profile read %+v", p)
 	}
-	if want := (map[string]bool{"on": true, "skills": true, "spells": false, "best": true}); !maps.Equal(p.party["hero"], want) {
+	if want := (map[string]int{"on": testPartyTicked, "skills": testPartyTicked, "spells": 0, "best": testPartyTicked}); !maps.Equal(p.party["hero"], want) {
 		t.Fatalf("hero card %v, want %v", p.party["hero"], want)
 	}
 	if got, want := testPartyMemberOf(p.party["npc22"], testRows()), tpm(false, false, true, false); got != want {

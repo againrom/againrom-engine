@@ -45,34 +45,42 @@ func CharacterMember(t *Table, s CharacterSpec, party []PartyMember) (PartyMembe
 	return CampaignActor(t, CampaignActorSpec{CharacterSpec: s, Profile: CampaignActorProfile{PlayerCharacter: true}}, party)
 }
 
-func characterTemplate(t *Table, s CharacterSpec, party []PartyMember, exactRow bool) (PartyMember, bool) {
+// CharacterRow is the Humans row the character of s is built from beside
+// party, and its server id.
+func CharacterRow(t *Table, s CharacterSpec, party []PartyMember, exactRow bool) (row int, serverID int32, ok bool) {
 	if t == nil || t.Humans == nil {
-		return PartyMember{}, false
+		return 0, 0, false
 	}
-	var serverID int32
-	row := s.Row
+	row = s.Row
 	if s.NPC != 0 && row == 0 {
 		if t.NPC == nil || len(party) == 0 {
-			return PartyMember{}, false
+			return 0, 0, false
 		}
 		hero := StartingHeroKind(HeroHold{Party: party})
 		id, ok := t.NPC.CampaignServerID(s.NPC, s.Mission, hero.Mage(), hero.Female())
 		if !ok {
-			return PartyMember{}, false
+			return 0, 0, false
 		}
 		serverID, row = id, data.FindHumanByServerID(t.Humans, id)
 		if row == data.NotFound {
-			return PartyMember{}, false
+			return 0, 0, false
 		}
-	} else {
-		if row < 1 || row >= t.Humans.Len() {
-			return PartyMember{}, false
-		}
-		id, ok := data.HumanServerID(t.Humans.EntryParams(row))
-		if !exactRow && (!ok || data.FindHumanByServerID(t.Humans, id) != row) {
-			return PartyMember{}, false
-		}
-		serverID = id
+		return row, serverID, true
+	}
+	if row < 1 || row >= t.Humans.Len() {
+		return 0, 0, false
+	}
+	id, ok := data.HumanServerID(t.Humans.EntryParams(row))
+	if !exactRow && (!ok || data.FindHumanByServerID(t.Humans, id) != row) {
+		return 0, 0, false
+	}
+	return row, id, true
+}
+
+func characterTemplate(t *Table, s CharacterSpec, party []PartyMember, exactRow bool) (PartyMember, bool) {
+	row, serverID, ok := CharacterRow(t, s, party, exactRow)
+	if !ok {
+		return PartyMember{}, false
 	}
 	local := t
 	if s.Face > 0 || len(s.Cells) > 0 {

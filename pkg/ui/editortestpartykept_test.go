@@ -148,7 +148,7 @@ func TestThePartyGearSwitchIsKeptAndNeedsTheGear(t *testing.T) {
 	e := partyEditor(t, p, "en")
 	e.SetPanelProfile(nil, nil, save)
 	_ = e.Key("testplay")
-	if got := e.TestPartyChoice(); got[0].Rows[rowBest] || got[1].Rows[rowBest] {
+	if got := e.TestPartyChoice(); got[0].Rows[rowBest] != 0 || got[1].Rows[rowBest] != 0 {
 		t.Fatalf("the switch starts on: %+v", got)
 	}
 	partyClick(t, e, testPartyRowBest, 0)
@@ -157,7 +157,7 @@ func TestThePartyGearSwitchIsKeptAndNeedsTheGear(t *testing.T) {
 	f := partyEditor(t, again, "en")
 	f.SetPanelProfile(bytes.Replace(file, []byte(`"hero":{`), []byte(`"npc25":{"on":true,"best":true},"hero":{`), 1), nil, save)
 	_ = f.Key("testplay")
-	if got := f.TestPartyChoice(); !got[0].Rows[rowBest] || !got[1].Rows[rowBest] {
+	if got := f.TestPartyChoice(); got[0].Rows[rowBest] == 0 || got[1].Rows[rowBest] == 0 {
 		t.Fatalf("the file's choice reads as %+v", got)
 	}
 	if s, _ := f.promptSpec(); !s.Grid.Cells[testPartyRowBest*2].Ticked || s.Grid.Cells[testPartyRowBest*2+1].Ticked || !s.Grid.Cells[testPartyRowBest*2+1].Inert || s.Grid.Cells[testPartyRowBest*2+1].Tip == "" {

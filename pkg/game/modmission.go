@@ -542,6 +542,20 @@ func (in townInstall) guestMember(g mod.GuestMember, town int, ref []mapload.Par
 	if err != nil {
 		return mapload.PartyMember{}, err
 	}
+	if guestGearIsKit(g.Gear) {
+		kit, ok := guestKit(t, s, ref, g.Gear)
+		if !ok {
+			return mapload.PartyMember{}, fmt.Errorf("character %q has no %s kit in the Humans rows", g.Character, g.Gear)
+		}
+		for pos, cell := range kit {
+			if _, named := s.Cells[pos]; !named {
+				if s.Cells == nil {
+					s.Cells = map[int]string{}
+				}
+				s.Cells[pos] = cell
+			}
+		}
+	}
 	name := ""
 	if c.NPC == 0 && c.Name != "" {
 		if name, err = encodeSaveLabel(c.Name, selector); err != nil {
@@ -804,7 +818,7 @@ func grantGuestMember(p *mapload.PartyMember, g mod.GuestMember, table *mapload.
 		if !r.Has(g) {
 			continue
 		}
-		if err := guestRowSteps[i].grant(p, table); err != nil {
+		if err := guestRowSteps[i].grant(p, g, table); err != nil {
 			return err
 		}
 	}

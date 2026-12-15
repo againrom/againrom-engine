@@ -255,7 +255,7 @@ func (e *MapEditor) decodeTestPlay(raw json.RawMessage) (testPlayCall, error) {
 			if k < 0 || !cards[i].Offered[k] {
 				return c, words.Refuse("editor.refusal.card_takes_no_row", p.Card, r)
 			}
-			c.party[i].Rows[k] = true
+			c.party[i].Rows[k] = uint8(max(1, len(rows[k].Values)))
 		}
 	}
 	if len(a.Party) == 0 {
@@ -329,7 +329,7 @@ func (e *MapEditor) testPartyRead(p *testPartyPrompt) map[string]any {
 			if card.Offered[k] {
 				offered = append(offered, r.Profile)
 			}
-			if m.Rows[k] && card.Offered[k] {
+			if m.Rows[k] != 0 && card.Offered[k] {
 				with = append(with, r.Profile)
 			}
 		}

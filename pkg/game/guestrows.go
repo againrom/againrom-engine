@@ -12,7 +12,7 @@ import (
 // grant itself.
 type guestRowStep struct {
 	offered func(table *mapload.Table, mage bool) bool
-	grant   func(p *mapload.PartyMember, table *mapload.Table) error
+	grant   func(p *mapload.PartyMember, g mod.GuestMember, table *mapload.Table) error
 }
 
 // guestRowSteps is the game's step of each row of mod.GuestRows, by index.
@@ -20,15 +20,19 @@ type guestRowStep struct {
 var guestRowSteps = [len(mod.GuestRows)]guestRowStep{
 	{
 		offered: func(*mapload.Table, bool) bool { return true },
-		grant:   grantSkills,
+		grant: func(p *mapload.PartyMember, _ mod.GuestMember, table *mapload.Table) error {
+			return grantSkills(p, table)
+		},
 	},
 	{
 		offered: func(_ *mapload.Table, mage bool) bool { return mage },
-		grant:   grantSpells,
+		grant: func(p *mapload.PartyMember, _ mod.GuestMember, table *mapload.Table) error {
+			return grantSpells(p, table)
+		},
 	},
 	{
 		offered: bestGearOffered,
-		grant:   grantBestGear,
+		grant:   grantGearChoice,
 	},
 }
 
@@ -41,6 +45,9 @@ func guestRows() []ui.TestPlayRow {
 	rows := make([]ui.TestPlayRow, len(mod.GuestRows))
 	for i, r := range mod.GuestRows {
 		rows[i] = ui.TestPlayRow{Label: r.Label, NoTip: r.NoTip, Profile: r.Profile}
+		for _, v := range r.Values {
+			rows[i].Values = append(rows[i].Values, guestGearWords[v])
+		}
 	}
 	return rows
 }
@@ -54,9 +61,22 @@ func guestRowsOffered(table *mapload.Table, mage bool) (offered [ui.TestPlayMost
 	return offered
 }
 
-// guestCard is the party window's card of a character.
-func guestCard(table *mapload.Table, mage bool) ui.TestPlayCard {
-	return ui.TestPlayCard{Offered: guestRowsOffered(table, mage)}
+// guestCard is the party window's card of a character: kits is the mask of
+// the gear values, bit n for the nth, the character's Humans rows give him,
+// and the best gear comes beside them where the item tables hold it.
+func guestCard(table *mapload.Table, mage bool, kits uint8) ui.TestPlayCard {
+	c := ui.TestPlayCard{Offered: guestRowsOffered(table, mage)}
+	for i, r := range mod.GuestRows {
+		if len(r.Values) == 0 {
+			continue
+		}
+		c.Picks[i] = kits
+		if c.Offered[i] {
+			c.Picks[i] |= 1 << len(r.Values)
+		}
+		c.Offered[i] = c.Picks[i] != 0
+	}
+	return c
 }
 
 // grantSkills trains every skill of p to the rules' cap through the school's
@@ -102,4 +122,26 @@ func grantSpells(p *mapload.PartyMember, table *mapload.Table) error {
 		readPartyBook(p, s.ID, table, func() bool { return true })
 	}
 	return nil
+}
+
+// guestGearIsKit reports that a gear value is the cells of a Humans row, not
+// the best gear.
+func guestGearIsKit(v string) bool { return v != "" && v != mod.GuestGearBest }
+
+// grantGearChoice is the gear row's step: the best gear is dressed on the
+// built member; a kit is the cells the builder gave him (guestKit).
+func grantGearChoice(p *mapload.PartyMember, g mod.GuestMember, table *mapload.Table) error {
+	if g.Gear != mod.GuestGearBest {
+		return nil
+	}
+	return grantBestGear(p, table)
+}
+
+// guestGearWords are the words of the gear values in the party window.
+var guestGearWords = map[string]string{
+	mod.GuestGearOwn:       "editor.testparty.gear.own",
+	mod.GuestGearStarting:  "editor.testparty.gear.starting",
+	mod.GuestGearMonastery: "editor.testparty.gear.monastery",
+	mod.GuestGearPrisoner:  "editor.testparty.gear.prisoner",
+	mod.GuestGearBest:      "editor.testparty.gear.best",
 }

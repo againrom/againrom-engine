@@ -436,7 +436,7 @@ type panelProfile struct {
 	windows     map[string]image.Point
 	partyHero   int
 	partyCustom bool
-	party       map[string]map[string]bool
+	party       map[string]map[string]int
 	// copySkip and copyQuiet are the copy window's choice: the layers
 	// Ctrl+C on a box leaves out, and whether it copies without asking.
 	copySkip  CopyLayers
@@ -574,12 +574,16 @@ func readPanelProfile(data []byte, readErr error) panelProfile {
 			out.partyHero = 0
 		}
 		for _, key := range slices.Sorted(maps.Keys(party.Cards)) {
-			var boxes map[string]bool
-			if key == "" || len(out.party) == testPartyMost || json.Unmarshal(party.Cards[key], &boxes) != nil {
+			var raw map[string]json.RawMessage
+			if key == "" || len(out.party) == testPartyMost || json.Unmarshal(party.Cards[key], &raw) != nil {
+				continue
+			}
+			boxes, ok := testPartyBoxes(raw)
+			if !ok {
 				continue
 			}
 			if out.party == nil {
-				out.party = map[string]map[string]bool{}
+				out.party = map[string]map[string]int{}
 			}
 			out.party[key] = boxes
 		}
@@ -637,7 +641,7 @@ func (p panelProfile) bytes() []byte {
 	if p.partyHero != 0 || p.partyCustom || len(p.party) > 0 {
 		cards := map[string]any{}
 		for key, boxes := range p.party {
-			cards[key] = boxes
+			cards[key] = testPartyBoxesOut(boxes)
 		}
 		kept[testPartyEntry] = map[string]any{"hero": p.partyHero, "custom": p.partyCustom, "cards": cards}
 	}

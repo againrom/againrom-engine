@@ -60,11 +60,11 @@ func TestThePartyWindowPressSwitchesTheBoxDrawn(t *testing.T) {
 									case testPartyRowPlays:
 										want.On = !want.On
 									case testPartyRowSkills:
-										want.Rows[rowSkills] = !want.Rows[rowSkills]
+										want.Rows[rowSkills] = 1 - want.Rows[rowSkills]
 									case testPartyRowBest:
-										want.Rows[rowBest] = !want.Rows[rowBest]
+										want.Rows[rowBest] = 1 - want.Rows[rowBest]
 									default:
-										want.Rows[rowSpells] = !want.Rows[rowSpells]
+										want.Rows[rowSpells] = 1 - want.Rows[rowSpells]
 									}
 								}
 								if got[i] != want {
@@ -77,11 +77,11 @@ func TestThePartyWindowPressSwitchesTheBoxDrawn(t *testing.T) {
 								if cell.Ticked != got[i].On {
 									t.Fatalf("kind %d: card %d (%s) plays %v, box shows %v", e.TestPartyHero(), i, k.Name, got[i].On, cell.Ticked)
 								}
-								if cell := s.Grid.Cells[testPartyRowBest*len(cards)+i]; cell.Ticked != (got[i].Rows[rowBest] && k.Offered[rowBest]) || cell.Inert == k.Offered[rowBest] {
+								if cell := s.Grid.Cells[testPartyRowBest*len(cards)+i]; cell.Ticked != (got[i].Rows[rowBest] != 0 && k.Offered[rowBest]) || cell.Inert == k.Offered[rowBest] {
 									t.Fatalf("kind %d: gear box of %s shows %+v for %+v", e.TestPartyHero(), k.Name, cell, got[i])
 								}
 								if k.Offered[rowSpells] {
-									if s.Grid.Cells[testPartyRowSpells*len(cards)+i].Ticked != got[i].Rows[rowSpells] {
+									if s.Grid.Cells[testPartyRowSpells*len(cards)+i].Ticked != (got[i].Rows[rowSpells] != 0) {
 										t.Fatalf("kind %d: spells box of %s", e.TestPartyHero(), k.Name)
 									}
 								}

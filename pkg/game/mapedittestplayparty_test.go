@@ -259,7 +259,7 @@ func TestTestPlayWritesTheChosenParty(t *testing.T) {
 	}
 	_ = e.Key("testplay")
 	choice := e.TestPartyChoice()
-	if !e.TestPartyOpen() || !choice[0].On || !choice[0].Rows[rowSkills] || !choice[1].On || !choice[1].Rows[rowSpells] || !choice[2].On || choice[3].On {
+	if !e.TestPartyOpen() || !choice[0].On || choice[0].Rows[rowSkills] == 0 || !choice[1].On || choice[1].Rows[rowSpells] == 0 || !choice[2].On || choice[3].On {
 		t.Fatalf("the second window starts from %+v", choice)
 	}
 }

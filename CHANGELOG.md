@@ -85,6 +85,7 @@ modder or developer can notice gets no entry.
 - [BASE] In the map editor a speaker picture or spell icon of the wrong size opens a crop window: move and resize a frame of the right shape over the picture, see the result, and save it at the exact size.
 - [BASE] The mod window's world map tab: "Test path" plays what the game shows on the way to a mission: the path from the town that offers it, the path from the previous mission, or the mission's cross mark when there is no origin; the button is off for a mission with no point and for the campaign's first mission.
 - [BASE] A map that replaces a mission by its file name no longer shows a button in the map settings; editing its campaign fields on the Missions page makes its row, and the open-map button shows only for a map that is not in the mod.
+- [ROM1] In the map test-play window (F5) each companion now gets a chosen kit: starting, monastery, prisoner or best.
 
 ## 0.171.0
 

@@ -2,10 +2,12 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 )
 
 // bestGearRules is what the best-gear switch of a test party gives. A fighter
@@ -105,4 +107,81 @@ func grantBestGear(p *mapload.PartyMember, table *mapload.Table) error {
 		return err
 	}
 	return mapload.WearPartyCells(p, cells, pack, table, materializeStartingWeapon)
+}
+
+// guestKitRowName is the name of the Humans row whose cells are the kit
+// value of a character built from the row named built: his own row for own
+// outside the four families a hero is created from, else the row of that
+// stage of his family.
+func guestKitRowName(built, value string) (string, bool) {
+	family := built
+	if at := strings.LastIndexByte(built, '_'); at > 0 && allDigits(built[at+1:]) {
+		family = built[:at]
+	}
+	if !slices.Contains(data.ChargenBaseNames(), family) {
+		if value == mod.GuestGearOwn {
+			return built, true
+		}
+		return "", false
+	}
+	switch value {
+	case mod.GuestGearStarting:
+		return family, true
+	case mod.GuestGearMonastery:
+		return family + "_2", true
+	case mod.GuestGearPrisoner:
+		return family + "_3", true
+	}
+	return "", false
+}
+
+// guestKit is the ten equipment cells of the Humans row that is the kit
+// value of the character s builds beside ref; false when the install holds
+// no such row or one of its cells names no item. A cell the row leaves empty
+// is empty in the kit.
+func guestKit(t *mapload.Table, s mapload.CharacterSpec, ref []mapload.PartyMember, value string) (map[int]string, bool) {
+	row, _, ok := mapload.CharacterRow(t, s, ref, false)
+	if !ok {
+		return nil, false
+	}
+	name, ok := guestKitRowName(t.Humans.EntryName(row), value)
+	if !ok {
+		return nil, false
+	}
+	kit := data.FindHumanByName(t.Humans, name)
+	if kit == data.NotFound {
+		return nil, false
+	}
+	cells := map[int]string{}
+	for i, c := range t.Humans.EntryStrings(kit) {
+		if i < data.HumanCellCount {
+			cells[i] = c
+		}
+	}
+	if mapload.CheckCharacterCells(t, cells) != nil {
+		return nil, false
+	}
+	return cells, true
+}
+
+// guestKits is the mask of the kit values, bit n for the nth of
+// mod.GuestGears, that character g beside ref has in the install.
+func (in townInstall) guestKits(g mod.GuestMember, town int, ref []mapload.PartyMember) (kits uint8) {
+	c, ok := catalogCharacter(in.table, g.Character)
+	if !ok {
+		return 0
+	}
+	s, err := guestSpec(in.table, c, g, nil, town)
+	if err != nil {
+		return 0
+	}
+	for n, v := range mod.GuestGears {
+		if !guestGearIsKit(v) {
+			continue
+		}
+		if _, ok := guestKit(in.table, s, ref, v); ok {
+			kits |= 1 << (n + 1)
+		}
+	}
+	return kits
 }

@@ -47,11 +47,11 @@ func partyBoxPress(t *testing.T, e *MapEditor, label string) {
 					case testPartyRowPlays:
 						want.On = !want.On
 					case testPartyRowSkills:
-						want.Rows[rowSkills] = !want.Rows[rowSkills]
+						want.Rows[rowSkills] = 1 - want.Rows[rowSkills]
 					case testPartyRowBest:
-						want.Rows[rowBest] = !want.Rows[rowBest]
+						want.Rows[rowBest] = 1 - want.Rows[rowBest]
 					default:
-						want.Rows[rowSpells] = !want.Rows[rowSpells]
+						want.Rows[rowSpells] = 1 - want.Rows[rowSpells]
 					}
 				}
 				if after[i] != want {

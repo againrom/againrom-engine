@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json"
 	"fmt"
 	"image"
 	"maps"
@@ -26,6 +27,10 @@ type TestPlayCard struct {
 	// Offered is, by the host's row, whether the character can take the
 	// row; a box of a row not offered takes no press.
 	Offered [TestPlayMostRows]bool
+	// Picks is, by the host's row, for a choice row the values the character
+	// takes, as a mask with bit n for the row's nth value; a switch row has
+	// none.
+	Picks [TestPlayMostRows]uint8
 }
 
 // TestPlayMostRows is the most rows after the plays row that the window
@@ -39,20 +44,28 @@ const TestPlayMostRows = 8
 // profile file.
 type TestPlayRow struct {
 	Label, NoTip, Profile string
+	// Values, for a choice row, are the word keys of its values, 1 first;
+	// the box then holds 0 for none or the number of its value, and the last
+	// value is the one an old profile's tick meant. A switch row has none.
+	Values []string
 }
 
 // TestPlayMember is what the window chose for one card: whether the
 // character plays, and by the host's row whether he comes with what the row
 // grants.
 type TestPlayMember struct {
-	On   bool
-	Rows [TestPlayMostRows]bool
+	On bool
+	// Rows is 0 or 1 for a switch row, and for a choice row 0 or the
+	// number of its value.
+	Rows [TestPlayMostRows]uint8
 }
 
 // offered is m with every row the card is not offered for cleared.
 func (m TestPlayMember) offered(c TestPlayCard) TestPlayMember {
 	for i := range m.Rows {
-		m.Rows[i] = m.Rows[i] && c.Offered[i]
+		if !c.Offered[i] || c.Picks[i] != 0 && c.Picks[i]&(1<<m.Rows[i]) == 0 {
+			m.Rows[i] = 0
+		}
 	}
 	return m
 }
@@ -108,6 +121,11 @@ func testPartyKey(c TestPlayCard) string {
 // testPartyRowPlays is the party window's first row; each row after it is
 // a row the host names.
 const testPartyRowPlays = 0
+
+// testPartyTicked is the value a box holds in the profile file when an old
+// file kept it as a tick: a switch is on, and a choice row takes its last
+// value.
+const testPartyTicked = -1
 
 // testPartyOnKey is the key of the plays box in the profile file; the other
 // boxes are kept by the profile key of their row.
@@ -169,24 +187,31 @@ func testPartyOffer(host InspectionTestPlayParty, from int) (int, []TestPlayCard
 // under its profile key. A box of the profile file that no row names stays.
 func (e *MapEditor) testPartyKeep(key string, m TestPlayMember) {
 	if e.testPartyKept == nil {
-		e.testPartyKept = map[string]map[string]bool{}
+		e.testPartyKept = map[string]map[string]int{}
 	}
 	boxes := maps.Clone(e.testPartyKept[key])
 	if boxes == nil {
-		boxes = map[string]bool{}
+		boxes = map[string]int{}
 	}
-	boxes[testPartyOnKey] = m.On
+	boxes[testPartyOnKey] = 0
+	if m.On {
+		boxes[testPartyOnKey] = 1
+	}
 	for i, r := range e.prompt.party.rows {
-		boxes[r.Profile] = m.Rows[i]
+		boxes[r.Profile] = int(m.Rows[i])
 	}
 	e.testPartyKept[key] = boxes
 }
 
 // testPartyMemberOf is the choice kept as boxes, read through rows.
-func testPartyMemberOf(boxes map[string]bool, rows []TestPlayRow) TestPlayMember {
-	m := TestPlayMember{On: boxes[testPartyOnKey]}
+func testPartyMemberOf(boxes map[string]int, rows []TestPlayRow) TestPlayMember {
+	m := TestPlayMember{On: boxes[testPartyOnKey] != 0}
 	for i, r := range rows {
-		m.Rows[i] = boxes[r.Profile]
+		v := boxes[r.Profile]
+		if v == testPartyTicked {
+			v = max(1, len(r.Values))
+		}
+		m.Rows[i] = uint8(max(0, min(v, max(1, len(r.Values)))))
 	}
 	return m
 }
@@ -326,8 +351,12 @@ func testPartyCell(row int, rows []TestPlayRow, c TestPlayCard, name string, m T
 		return cell
 	}
 	i := row - 1
-	on := m.Rows[i] && c.Offered[i]
+	m = m.offered(c)
+	on := m.Rows[i] != 0
 	cell := popupGridCell{Pressed: on, Ticked: on, Inert: !c.Offered[i] || !custom}
+	if on && len(rows[i].Values) > 0 {
+		cell.Label = word(rows[i].Values[m.Rows[i]-1])
+	}
 	if tip := rows[i].NoTip; tip != "" && !c.Offered[i] {
 		cell.Tip = word(tip)
 	}
@@ -374,7 +403,7 @@ func (e *MapEditor) testPartySwitch(row, card int) {
 	case row == testPartyRowPlays:
 		m.On = !m.On
 	case row > testPartyRowPlays && row <= len(p.rows) && c.Offered[row-1]:
-		m.Rows[row-1] = !m.Rows[row-1]
+		m.Rows[row-1] = testPartyNext(m.Rows[row-1], p.rows[row-1], c.Picks[row-1])
 	default:
 		return
 	}
@@ -383,6 +412,20 @@ func (e *MapEditor) testPartySwitch(row, card int) {
 		p.heroIn = false
 	}
 	e.savePanels()
+}
+
+// testPartyNext is the value after v in a row: a switch row flips, and a
+// choice row takes the next of the card's values, then none.
+func testPartyNext(v uint8, r TestPlayRow, picks uint8) uint8 {
+	if len(r.Values) == 0 {
+		return 1 - min(v, 1)
+	}
+	for n := int(v) + 1; n <= len(r.Values); n++ {
+		if picks&(1<<n) != 0 {
+			return uint8(n)
+		}
+	}
+	return 0
 }
 
 // testPartyGo leaves the party window and plays the map with the choice,
@@ -411,4 +454,44 @@ func (e *MapEditor) testPartyGo() error {
 	}
 	e.leave(leavePrompt)
 	return e.testPlayBy(func() (string, error) { return p.host.TestPlayParty(hero, choice) })
+}
+
+// testPartyBoxes reads one card's boxes of the profile file: a number is a
+// value, and a tick of an old file is testPartyTicked. A card with another
+// kind of box does not read.
+func testPartyBoxes(raw map[string]json.RawMessage) (map[string]int, bool) {
+	boxes := make(map[string]int, len(raw))
+	for k, v := range raw {
+		var tick bool
+		var n int
+		switch {
+		case json.Unmarshal(v, &tick) == nil:
+			boxes[k] = 0
+			if tick {
+				boxes[k] = testPartyTicked
+			}
+		case json.Unmarshal(v, &n) == nil:
+			boxes[k] = n
+		default:
+			return nil, false
+		}
+	}
+	return boxes, true
+}
+
+// testPartyBoxesOut is one card's boxes as the profile file writes them: a
+// tick an old file kept stays a tick, and a value is its number.
+func testPartyBoxesOut(boxes map[string]int) map[string]any {
+	out := make(map[string]any, len(boxes))
+	for k, v := range boxes {
+		switch v {
+		case testPartyTicked:
+			out[k] = true
+		case 0:
+			out[k] = false
+		default:
+			out[k] = v
+		}
+	}
+	return out
 }

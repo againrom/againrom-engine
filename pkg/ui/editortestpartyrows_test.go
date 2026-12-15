@@ -26,7 +26,15 @@ func testRows() []TestPlayRow {
 
 // tpm is a window choice with the plays box and the three rows as named here.
 func tpm(on, skills, spells, best bool) TestPlayMember {
-	return TestPlayMember{On: on, Rows: [TestPlayMostRows]bool{rowSkills: skills, rowSpells: spells, rowBest: best}}
+	return TestPlayMember{On: on, Rows: [TestPlayMostRows]uint8{rowSkills: b2u(skills), rowSpells: b2u(spells), rowBest: b2u(best)}}
+}
+
+// b2u is the value of a switch box.
+func b2u(on bool) uint8 {
+	if on {
+		return 1
+	}
+	return 0
 }
 
 // offered is the rows of a card whose character casts or whose install holds

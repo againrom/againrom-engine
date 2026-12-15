@@ -1,8 +1,25 @@
 package mod
 
-import "strconv"
+import (
+	"slices"
+	"strconv"
+	"strings"
+)
 
-// GuestRow is one switch row of a guest party member: what a mission file
+// GuestGears are the values of the gear row, in the order the window cycles
+// them; best is last.
+var GuestGears = [...]string{GuestGearOwn, GuestGearStarting, GuestGearMonastery, GuestGearPrisoner, GuestGearBest}
+
+// guestGearWant spells GuestGears as the mission file does.
+func guestGearWant() string {
+	q := make([]string, len(GuestGears))
+	for i, g := range GuestGears {
+		q[i] = strconv.Quote(g)
+	}
+	return strings.Join(q, ", ")
+}
+
+// GuestRow is one row of a guest party member: what a mission file
 // key, the editor's party window and its profile file all call the same
 // choice. The mission parser, the mission writer, the party window, the
 // window's profile memory and the grant read GuestRows and nothing else for
@@ -17,15 +34,19 @@ type GuestRow struct {
 	// NoTip is the word key of the tip a box shows on a card the row is not
 	// offered for; empty when such a box shows none.
 	NoTip string
-	// Want is the one value the key takes, as the mission file spells it.
+	// Values, for a choice row, are the values the key takes in the order
+	// the window cycles them, the last the one a legacy tick meant; a switch
+	// row has none.
+	Values []string
+	// Want is what the key takes, as the mission file spells it.
 	Want string
 	// Hint says what the value means, for the parse error.
 	Hint string
 	// Has reports that the member asks for the row.
 	Has func(GuestMember) bool
-	// Set makes the member ask for the row.
-	Set func(*GuestMember)
-	// Valid reports that a parsed value is Want.
+	// Set makes the member ask for the row, with value for a choice row.
+	Set func(*GuestMember, string)
+	// Valid reports that a parsed value is one the key takes.
 	Valid func(tomlValue) bool
 	// Text is the written value of a member that asks for the row; quote
 	// writes a string value under the field name it is checked by.
@@ -40,7 +61,7 @@ var GuestRows = [...]GuestRow{
 		Key: "skills", Profile: "skills", Label: "editor.testparty.skills",
 		Want: strconv.Itoa(GuestSkills), Hint: "every skill at the rules' cap",
 		Has:   func(g GuestMember) bool { return g.Skills != 0 },
-		Set:   func(g *GuestMember) { g.Skills = GuestSkills },
+		Set:   func(g *GuestMember, _ string) { g.Skills = GuestSkills },
 		Valid: func(v tomlValue) bool { return v.kind == tomlInt && v.num == GuestSkills },
 		Text:  func(g GuestMember, _ func(string, string) string) string { return strconv.Itoa(g.Skills) },
 	},
@@ -48,16 +69,16 @@ var GuestRows = [...]GuestRow{
 		Key: "spells", Profile: "spells", Label: "editor.testparty.spells",
 		Want: strconv.Quote(GuestSpellsAll), Hint: "every spell the member can learn",
 		Has:   func(g GuestMember) bool { return g.Spells != "" },
-		Set:   func(g *GuestMember) { g.Spells = GuestSpellsAll },
+		Set:   func(g *GuestMember, _ string) { g.Spells = GuestSpellsAll },
 		Valid: func(v tomlValue) bool { return v.kind == tomlString && v.str == GuestSpellsAll },
 		Text:  func(g GuestMember, quote func(string, string) string) string { return quote("party.spells", g.Spells) },
 	},
 	{
 		Key: "gear", Profile: "best", Label: "editor.testparty.best", NoTip: "editor.testparty.best.none",
-		Want: strconv.Quote(GuestGearBest), Hint: "the best gear of the member's class",
+		Values: GuestGears[:], Want: guestGearWant(), Hint: "the best gear of the member's class, or the kit of one of his Humans rows",
 		Has:   func(g GuestMember) bool { return g.Gear != "" },
-		Set:   func(g *GuestMember) { g.Gear = GuestGearBest },
-		Valid: func(v tomlValue) bool { return v.kind == tomlString && v.str == GuestGearBest },
+		Set:   func(g *GuestMember, v string) { g.Gear = v },
+		Valid: func(v tomlValue) bool { return v.kind == tomlString && slices.Contains(GuestGears[:], v.str) },
 		Text:  func(g GuestMember, quote func(string, string) string) string { return quote("party.gear", g.Gear) },
 	},
 }

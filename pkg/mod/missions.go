@@ -184,15 +184,21 @@ type GuestMember struct {
 	// Spells, when GuestSpellsAll, opens the mission with every spell the
 	// member can learn in his book; empty keeps the member's own.
 	Spells string
-	// Gear, when GuestGearBest, opens the mission with the member in the
-	// best equipment the item tables hold for his class; empty keeps the
-	// member's own.
+	// Gear, when one of GuestGears, opens the mission with the member in
+	// that kit: the best equipment the item tables hold for his class, or the
+	// equipment cells of one of his Humans rows; empty keeps the member's own.
 	Gear string
 }
 
 const (
-	// GuestGearBest is the one value Gear takes.
-	GuestGearBest = "best"
+	// GuestGearBest is the gear value of the best equipment the item tables
+	// hold for the member's class; the other values of GuestGears are the
+	// kits of his Humans rows.
+	GuestGearOwn       = "own"
+	GuestGearStarting  = "starting"
+	GuestGearMonastery = "monastery"
+	GuestGearPrisoner  = "prisoner"
+	GuestGearBest      = "best"
 	// GuestSkills is the one value the skills key of a party member takes.
 	GuestSkills = 100
 	// GuestSpellsAll is the one value the spells key of a party member takes.
@@ -858,7 +864,7 @@ func parseGuestParty(file string, p tomlPair) ([]GuestMember, error) {
 				if !row.Valid(f.val) {
 					err = bad("party member %d: %s must be %s (%s); leave the key out to keep the member's own", i+1, row.Key, row.Want, row.Hint)
 				}
-				row.Set(&g)
+				row.Set(&g, f.val.str)
 			}
 			if err != nil {
 				return nil, err

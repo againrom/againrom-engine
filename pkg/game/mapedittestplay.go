@@ -673,7 +673,7 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 	}
 	ref := []mapload.PartyMember{{StartingHero: true, PlayerCharacter: true, Mage: hero.Mage(),
 		FigureDir: string(data.FigureDirFor(hero.Mage(), hero.Female()))}}
-	heroCard := guestCard(x.table, hero.Mage())
+	heroCard := guestCard(x.table, hero.Mage(), 0)
 	heroCard.Hero = true
 	cards, members := []ui.TestPlayCard{heroCard}, []mod.GuestMember{{Hero: true}}
 	for _, r := range rows {
@@ -687,7 +687,7 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 			continue
 		}
 		face := composeMemberPortrait(x.archives.artSource(), x.units, 0, mapload.EquipmentFromParty(p), p).Figure
-		card := guestCard(x.table, p.Mage)
+		card := guestCard(x.table, p.Mage, in.guestKits(g, town, ref))
 		card.Name, card.Key, card.Portrait = x.inspectionUTF8(x.messageUTF8([]byte(p.Name))), g.Character, ui.SpeakerPortrait(face, image.Rectangle{})
 		cards = append(cards, card)
 		members = append(members, g)
@@ -727,8 +727,12 @@ func (s *mapInspectionEdits) TestPlayParty(hero int, choice []ui.TestPlayMember)
 		}
 		g := members[i]
 		for j, r := range mod.GuestRows {
-			if c.Rows[j] && cards[i].Offered[j] {
-				r.Set(&g)
+			if v := c.Rows[j]; v != 0 && cards[i].Offered[j] {
+				value := ""
+				if len(r.Values) > 0 {
+					value = r.Values[v-1]
+				}
+				r.Set(&g, value)
 			}
 		}
 		party = append(party, g)
