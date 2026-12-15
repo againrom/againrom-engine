@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -88,28 +89,34 @@ func (mw *mapWorld) offerReturn() {
 // offered without the wait. The fall rule runs once before the body is torn down.
 func (mw *mapWorld) settleHeroFall() {
 	m := mw.mission
-	if m == nil || mw.world == nil || len(m.state.Start.IDs) == 0 {
+	if m == nil || mw.world == nil {
 		return
 	}
-	id := m.state.Start.IDs[0]
-	e, ok := mw.entity(id)
-	if !ok || e.Owner != sim.SelfSlot {
-		return
+	ids := slices.Clone(m.guarded)
+	if len(m.state.Start.IDs) != 0 && !slices.Contains(ids, m.state.Start.IDs[0]) {
+		ids = append(ids, m.state.Start.IDs[0])
 	}
-	if e.Alive() {
-		m.fellWritten = false
-		return
-	}
-	if e.CorpseRemoved() {
-		return
-	}
-	if !m.fellWritten {
-		m.fellWritten = true
-		if m.buildings.fell != nil {
-			m.buildings.fell(mw)
+	down := false
+	for _, id := range ids {
+		e, ok := mw.entity(id)
+		if !ok || e.Owner != sim.SelfSlot || e.Alive() {
+			continue
+		}
+		down = true
+		if e.CorpseRemoved() {
+			continue
+		}
+		if !m.fellWritten {
+			m.fellWritten = true
+			if m.buildings.fell != nil {
+				m.buildings.fell(mw)
+			}
+		}
+		if !e.InLife(sim.LifeBones) {
+			mw.pending = append(mw.pending, sim.Damage(id, e.HP+sessionHeroFallHealth))
 		}
 	}
-	if !e.InLife(sim.LifeBones) {
-		mw.pending = append(mw.pending, sim.Damage(id, e.HP+sessionHeroFallHealth))
+	if !down {
+		m.fellWritten = false
 	}
 }

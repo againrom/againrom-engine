@@ -66,6 +66,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A party body that stops on a new cell lights its sight at once, a Russian-edition monster's blow on a player's unit in a one-map session leaves no attacker memory, and any player's unit wakes a nearby monster group.
 - [ROM2] Script triggers, gold drops, shop prices, scroll casts by a group, spell items from the bag, ground sacks on multiplayer maps and diplomacy now follow the original second game.
 - [ROM2] In multiplayer the Inn now shows the enemy portrait on raid quests, shows the enemy at its real level, and the reward list shows item tooltips with characteristics.
+- [BASE] A multiplayer hero who ends at exactly zero health is now always taken down and offered the return, whichever place he holds in the party.
 
 ### For map makers and modders
 
