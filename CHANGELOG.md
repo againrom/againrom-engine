@@ -65,6 +65,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Hero health and mana grow from the stored experience total, the cap of an award is a fifth of the gap on a multiplayer map, a mage with a Spell weapon strikes a building with the spell, the main hero counts as lost the moment it falls, a mage casts an area spell only when its square scores above 0, effect timers and Prismatic Spray reach follow the original, and a struck guard records an escape cell that may lie past the map edge.
 - [ROM2] A party body that stops on a new cell lights its sight at once, a Russian-edition monster's blow on a player's unit in a one-map session leaves no attacker memory, and any player's unit wakes a nearby monster group.
 - [ROM2] Script triggers, gold drops, shop prices, scroll casts by a group, spell items from the bag, ground sacks on multiplayer maps and diplomacy now follow the original second game.
+- [ROM2] In multiplayer the Inn now shows the enemy portrait on raid quests, shows the enemy at its real level, and the reward list shows item tooltips with characteristics.
 
 ### For map makers and modders
 

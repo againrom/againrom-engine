@@ -551,6 +551,9 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 		if class, _, _, placed := s.questTarget(w, sim.InnOption{Kind: 3, Party: e.Owner, Subject: e.Group}); class < 0 || !placed {
 			t.Fatalf("a group card names class %d placed %v, want its first living member's class", class, placed)
 		}
+		if class, _, _, placed := s.questTarget(w, sim.InnOption{Kind: 12, Party: e.Owner, Subject: e.Group}); class < 0 || !placed {
+			t.Fatalf("a raid card names class %d placed %v, want its group's portrait like the group kill", class, placed)
+		}
 	}
 	policy = w.CurrentPolicy()
 	policy.ROM2.InnQuests[0].State = 2
@@ -596,6 +599,14 @@ func TestSessionInnRewardItemCellIsOutlinedWhenClickedAndSelectPutsItInThePack(t
 	}
 	if len(cells[1].hover) == 0 || len(cells[2].hover) != 1 || len(cells[3].hover) != 1 {
 		t.Fatalf("hover item %q gold %q xp %q; want the item lines and one word each for gold and experience", cells[1].hover, cells[2].hover, cells[3].hover)
+	}
+	mission := v.f.live.mission
+	v.f.live.mission = nil
+	var bare roomSeatInput
+	s.rewardCell(list, 1, &bare)
+	v.f.live.mission = mission
+	if len(bare.hover) == 0 {
+		t.Fatal("a reward item cell on a map with no mission record has no tooltip lines")
 	}
 	s.TownSquareButton(0)
 	s.Back()

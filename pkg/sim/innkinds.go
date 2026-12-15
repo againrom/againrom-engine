@@ -220,7 +220,7 @@ var innKinds = []innKind{
 		card: InnCard{Slot: 10, Args: []InnCardArg{InnCardArgName}, Shows: true}},
 	{kind: innRaid, place: placeGiver, party: true, subject: InnSubjectGroup, list: listRaiders, admit: admitHostile, near: innNear,
 		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 6, hit: hitGroup, withdraw: true, post: postGroup,
-		card: InnCard{Slot: 11}},
+		card: InnCard{Slot: 11, Shows: true}},
 	{kind: innEscort, place: placeOther, subject: InnSubjectUnit, list: listEscorts, admit: admitOwn, gates: gateSettled | gateUnoffered,
 		share: true, scale: 33, card: InnCard{Slot: 3, Args: []InnCardArg{InnCardArgRegionDest}, Shows: true}},
 	{kind: innGhosts, place: placeGiver, countMin: 3, countMax: 9, pooled: true, needs: innSummonsNeeds, session: true,

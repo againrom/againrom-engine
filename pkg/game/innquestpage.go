@@ -305,16 +305,16 @@ func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, ti
 		if !ok {
 			return -1, 0, image.Point{}, false
 		}
-		return e.Class, t.unitTier(e.ID), image.Pt(int(e.X), int(e.Y)), true
+		return e.Class, t.unitTier(e), image.Pt(int(e.X), int(e.Y)), true
 	case sim.InnSubjectGroup:
 		var sum image.Point
 		n := 0
 		class = -1
-		first := sim.EntityID(0)
+		var first sim.Entity
 		for _, e := range w.Entities() {
 			if e.Owner == o.Party && e.Group == o.Subject && e.Alive() {
 				if n == 0 {
-					class, first = e.Class, e.ID
+					class, first = e.Class, e
 				}
 				sum, n = sum.Add(image.Pt(int(e.X), int(e.Y))), n+1
 			}
@@ -333,13 +333,21 @@ func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, ti
 	return -1, 0, image.Point{}, false
 }
 
-// unitTier is the picture level the map gives a unit; zero for a unit it states
-// none for and when no visit is open.
-func (t *townScreen) unitTier(id sim.EntityID) int {
+// unitTier is a unit's picture level: its binding's face, else the map's
+// level for its id; zero for none.
+func (t *townScreen) unitTier(e sim.Entity) int {
 	if t.visit == nil || t.visit.live == nil {
 		return 0
 	}
-	return t.visit.live.tiers[id]
+	mw := t.visit.live
+	if mw.mission != nil {
+		if tier, ok := sourceActorTier(e, mw.mission.table); ok && tier > 0 {
+			return tier
+		}
+	} else if tier, ok := sourceActorTier(e, t.in.Table); ok && tier > 0 {
+		return tier
+	}
+	return mw.tiers[e.ID]
 }
 
 // questRegion is the main text name of the fifth of the map cell at stands
@@ -453,12 +461,16 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 	case o.Item == 0:
 		cell.Money = true
 		in.hover = []string{mainWord(&t.in.Words, mainSlotRewardMoney, false)}
-	case mw.mission != nil:
-		in.hover = itemInstanceInfoLines(sim.PlainItem(o.Item), mw.mission.table, t.in.Words)
+	default:
+		in.hover = itemInstanceInfoLines(sim.PlainItem(o.Item), t.in.Table, t.in.Words)
 		if mw.invIconCache == nil {
 			mw.invIconCache = make(map[uint16]*image.RGBA)
 		}
-		cell.Icon, _ = itemIcon(mw.mission.src, mw.mission.table, o.Item, mw.invIconCache)
+		src := mw.archive()
+		if src == nil && t.in.Archives != nil {
+			src = t.in.Archives.Containers
+		}
+		cell.Icon, _ = itemIcon(src, t.in.Table, o.Item, mw.invIconCache)
 	}
 	if i == t.visit.given {
 		selected := row(mainSlotRewardSelected, rewardSelectedAt)
