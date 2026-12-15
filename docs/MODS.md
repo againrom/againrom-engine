@@ -3470,7 +3470,21 @@ the operations supported by the current runtime. D sets the party drop cell;
 E on a drop action can edit another drop independently. G retains the goal
 presets and target picker.
 
-Two operations exist only in Againrom. The action "Set undying (Againrom)"
+In either game, choose **Order a unit** under **Units**, next to **Take a
+unit off the map**. Pick a placed unit or a hero such as the main hero or
+the prisoner. The unit leaves its previous group and takes the selected
+group command alone. **Stop** cancels the order. The unit stays idle until
+its own AI acts or another order arrives. **Stand Ground** still lets it
+fight in place. Save the map as `.almx`. The action node (0x410b) stays in
+section 7 and the extended script record (type 100) holds its trigger.
+
+For example, on an extended map, give the main hero a **Move** order to
+cell (20, 25) and use **Stop** in a later trigger. The corresponding
+`write_trigger` action rows are `{"item":"a.unitorder","params":[10001,4,[20,25]]}`
+and `{"item":"a.unitorder","params":[10001,0]}`. The unit comes first,
+then the command and its arguments. See `trigger_items` for the choices.
+
+The action "Set undying (Againrom)"
 names a unit and a state, 1 to set or 0 to clear. While set, the unit does
 not die: damage keeps lowering its health below zero, down to -32768, and
 the unit stays alive, keeps acting and can still be attacked and healed.

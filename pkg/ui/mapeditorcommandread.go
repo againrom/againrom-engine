@@ -458,6 +458,12 @@ func (e *MapEditor) readTriggerItems(raw json.RawMessage) (any, error) {
 					param["hero_band"] = "10001..11000"
 				}
 				switch p.kind {
+				case wpCommand:
+					var orders []InspectionChoice
+					for _, c := range e.itemCommands(it) {
+						orders = append(orders, InspectionChoice{int64(c), e.mcpDisplay(e.commandName(c))})
+					}
+					param["choices"] = orders
 				case wpGlobal:
 					param["choices"] = e.globalChoices()
 				case wpDialogue:

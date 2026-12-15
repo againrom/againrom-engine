@@ -142,12 +142,8 @@ func (e *MapEditor) wizardTextParam(p wizParam, text string) (string, error) {
 	return "", words.Refuse("editor.refusal.parameter_takes_no_text", wizParamNames[p.kind])
 }
 
-// wizItemTakes reports that item it takes params as write_trigger gives
-// them: a text only at a dialogue or global parameter, and at a parameter
-// that says where a dialog comes from the item's own source. Of the items
-// one key names (a dialog from a message page or from a dialogue file) the
-// first that takes the parameters is the row's.
-func wizItemTakes(it wizItem, params []json.RawMessage) bool {
+// A shared item key selects the layout that takes this command or dialog source.
+func (e *MapEditor) wizItemTakes(it wizItem, params []json.RawMessage) bool {
 	if len(params) > len(it.params) {
 		return false
 	}
@@ -161,6 +157,11 @@ func wizItemTakes(it wizItem, params []json.RawMessage) bool {
 			}
 		case p.kind == wpSource:
 			if json.Unmarshal(raw, &v) != nil || v != int64(it.sourceValue()) {
+				return false
+			}
+		case p.kind == wpCommand:
+			var command uint32
+			if json.Unmarshal(raw, &command) != nil || !slices.Contains(e.itemCommands(it), command) {
 				return false
 			}
 		}

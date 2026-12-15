@@ -204,7 +204,7 @@ func opItems(rows []scriptprofile.Op) []wizItem {
 	for _, op := range rows {
 		for _, preset := range op.ReadyPresets() {
 			var commands []uint32
-			if op.Grouped {
+			if op.IsOrder() {
 				commands = op.Values()
 			} else {
 				commands = []uint32{0}
@@ -266,7 +266,7 @@ func opItems(rows []scriptprofile.Op) []wizItem {
 // another cell; none for an operation without that form.
 func formPins(op scriptprofile.Op, c uint32, slots [10]scriptprofile.Slot) ([]wizPin, map[int]int) {
 	f, ok := op.Variant(c)
-	if !ok || op.Grouped {
+	if !ok || op.IsOrder() {
 		return nil, nil
 	}
 	pins := []wizPin{{0, slots[0].Type, f.Value}}
@@ -312,7 +312,7 @@ func slotParams(slots [10]scriptprofile.Slot, c int64, preset scriptprofile.Wiza
 			p.slot = slot.Type
 		}
 		p.inNode, p.at = true, s+1
-		if p.kind == wpGroup && preset.GroupFirst {
+		if p.kind == wpGroup && preset.GroupFirst || slot.Role == "recipient" {
 			out = slices.Insert(out, 0, p)
 		} else {
 			out = append(out, p)
@@ -676,9 +676,8 @@ func (e *MapEditor) itemCommands(it wizItem) []uint32 {
 	}
 	want, _, _ := it.itemSlots(false)
 	var out []uint32
-	group, _ := scriptprofile.GroupRow(e.doc.Script.Profile().Ops)
-	for _, c := range e.doc.Script.Catalog.GroupCommands {
-		sig, ok := e.doc.Script.Catalog.signature(false, group.ID, c)
+	for _, c := range e.orderCommands(it.opcode) {
+		sig, ok := e.doc.Script.Catalog.signature(false, it.opcode, c)
 		var got [10]uint32
 		for s := range sig {
 			got[s] = sig[s].Type
@@ -957,7 +956,7 @@ func (e *MapEditor) paramField(condition bool, i, k int, value string) Inspectio
 		f.Choices = e.registryChoices(condition, it, k, n)
 	case wpCommand:
 		f.Value = n
-		for _, c := range e.doc.Script.Catalog.GroupCommands {
+		for _, c := range e.orderCommands(it.opcode) {
 			if e.commandItem(condition, i, c) >= 0 {
 				f.Choices = append(f.Choices, InspectionChoice{int64(c), e.commandName(c)})
 			}

@@ -44,6 +44,8 @@ func (e *MapEditor) commandWord(k uint32) (string, bool) {
 		}
 	}
 	switch k {
+	case 0:
+		return e.word("editor.command.0"), true
 	case 1:
 		return e.word("editor.command.1"), true
 	case 2:

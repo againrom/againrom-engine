@@ -155,7 +155,7 @@ func (e *MapEditor) nodeOpName(condition bool, opcode, value uint32) string {
 // value in the shown map's game, false where the row reads none.
 func (e *MapEditor) nodeForm(condition bool, opcode, value uint32) (scriptprofile.Variant, bool) {
 	op, ok := scriptprofile.OpRow(e.doc.Script.Profile().Ops, condition, opcode)
-	if !ok || op.Grouped {
+	if !ok || op.IsOrder() {
 		return scriptprofile.Variant{}, false
 	}
 	return op.Variant(value)
@@ -164,7 +164,7 @@ func (e *MapEditor) nodeForm(condition bool, opcode, value uint32) (scriptprofil
 // formed reports an operation whose first parameter chooses a named form.
 func (e *MapEditor) formed(condition bool, opcode uint32) bool {
 	op, ok := scriptprofile.OpRow(e.doc.Script.Profile().Ops, condition, opcode)
-	return ok && !op.Grouped && len(op.Variants) > 0
+	return ok && !op.IsOrder() && len(op.Variants) > 0
 }
 
 // nodeCommand is the parameter that chooses a node's slots: the first
@@ -341,11 +341,17 @@ func (e *MapEditor) targetText(t, v uint32) string {
 	return strconv.FormatUint(uint64(v), 10)
 }
 
-// groupCommandNode reports a group command action, whose first parameter is
-// a command word, in a game whose operation row lists the commands.
-func (e *MapEditor) groupCommandNode(condition bool, opcode uint32) bool {
+func (e *MapEditor) orderNode(condition bool, opcode uint32) bool {
 	op, ok := scriptprofile.OpRow(e.doc.Script.Profile().Ops, condition, opcode)
-	return ok && op.Grouped
+	return ok && op.IsOrder()
+}
+
+func (e *MapEditor) orderCommands(opcode uint32) []uint32 {
+	op, _ := scriptprofile.OpRow(e.doc.Script.Profile().Ops, false, opcode)
+	if op.Grouped {
+		return e.doc.Script.Catalog.GroupCommands
+	}
+	return op.Values()
 }
 
 func (e *MapEditor) orderSlot(condition bool, opcode uint32, types [10]uint32) int {
@@ -380,7 +386,7 @@ func (e *MapEditor) nodeParams(condition bool, opcode uint32, types, values [10]
 		case t == scriptX && s+1 < len(types) && types[s+1] == scriptY:
 			value = fmt.Sprintf("%d,%d", v, values[s+1])
 			s++
-		case e.groupCommandNode(condition, opcode) && s == 0 && t == scriptConst:
+		case e.orderNode(condition, opcode) && s == 0 && t == scriptConst:
 			value = e.commandName(v)
 		case t == scriptInt && e.doc.Script.Catalog.againrom(condition, opcode):
 			value = strconv.FormatInt(slotValue(t, v), 10)
@@ -607,7 +613,7 @@ func (e *MapEditor) nodeFields(v scriptView, types [10]uint32, opcode, command u
 	var ops []InspectionChoice
 	for _, op := range e.doc.Script.Catalog.operations(v.condition) {
 		ops = append(ops, InspectionChoice{int64(op.Opcode), e.opName(v.condition, op.Opcode)})
-		if row, ok := scriptprofile.OpRow(e.doc.Script.Profile().Ops, v.condition, op.Opcode); ok && op.Named && !row.Grouped {
+		if row, ok := scriptprofile.OpRow(e.doc.Script.Profile().Ops, v.condition, op.Opcode); ok && op.Named && !row.IsOrder() {
 			for _, f := range row.Variants {
 				ops = append(ops, InspectionChoice{formChoice(op.Opcode, f.Value), e.word(f.Word)})
 			}
@@ -652,8 +658,8 @@ func (e *MapEditor) nodeFields(v scriptView, types [10]uint32, opcode, command u
 				f.Label = fmt.Sprintf(e.word("editor.node.followslabel"), f.Label, e.slotLabel(v.condition, opcode, command, from, types[from]))
 			}
 			s++
-		case e.groupCommandNode(v.condition, opcode) && s == 0 && t == scriptConst:
-			for _, c := range e.doc.Script.Catalog.GroupCommands {
+		case e.orderNode(v.condition, opcode) && s == 0 && t == scriptConst:
+			for _, c := range e.orderCommands(opcode) {
 				f.Choices = append(f.Choices, InspectionChoice{int64(c), e.commandName(c)})
 			}
 		case objectParameter(kind), kind >= ScriptSpellParameter && kind <= ScriptPropertyParameter,
@@ -730,7 +736,7 @@ func (e *MapEditor) retypeNode() {
 	}
 	opcode, _ := strconv.ParseInt(strings.TrimSpace(text["opcode"]), 10, 64)
 	command := int64(0)
-	if e.groupCommandNode(v.condition, uint32(opcode)) {
+	if e.orderNode(v.condition, uint32(opcode)) {
 		command, _ = strconv.ParseInt(strings.TrimSpace(text["value0"]), 10, 64)
 		if o.types[0] != scriptConst {
 			command = 0

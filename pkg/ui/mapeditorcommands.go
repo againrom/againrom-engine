@@ -1530,7 +1530,7 @@ func (e *MapEditor) commandWizardRow(condition bool, a triggerRowArgs) (wizRow, 
 	items := e.wizItems(condition)
 	at := -1
 	for i, it := range items {
-		if wizItemKey(it) == a.Item && (at < 0 || !wizItemTakes(items[at], a.Params) && wizItemTakes(it, a.Params)) {
+		if wizItemKey(it) == a.Item && (at < 0 || !e.wizItemTakes(items[at], a.Params) && e.wizItemTakes(it, a.Params)) {
 			at = i
 		}
 	}
@@ -1574,6 +1574,12 @@ func (e *MapEditor) commandWizardRow(condition bool, a triggerRowArgs) (wizRow, 
 		vals[len(it.params)+1] = strconv.Itoa(*a.Comparison)
 	}
 	for k, p := range it.params {
+		if p.kind == wpCommand {
+			command, err := strconv.ParseUint(vals[k+1], 10, 32)
+			if err != nil || !slices.Contains(e.itemCommands(it), uint32(command)) {
+				return wizRow{}, words.Refuse("editor.refusal.item_parameter", a.Item, k, e.plainWord("editor.wizard.range"))
+			}
+		}
 		if p.kind != wpUnit && p.kind != wpGroup {
 			continue
 		}

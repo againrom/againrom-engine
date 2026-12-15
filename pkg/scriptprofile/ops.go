@@ -72,10 +72,8 @@ type Op struct {
 	// EffectUnread is that a claim reads the operation's slots but not what
 	// it does: the trigger wizard offers no ready row of it.
 	EffectUnread bool
-	// Variants are the readings by the value of the first parameter. With
-	// Grouped they are group commands: slot 0 is the command, a signature
-	// holds the slots after it, and the target group takes the last slot
-	// unless the signature places it. Otherwise a variant holds every slot.
+	// Order variants omit the command in slot 0. A group goes in the last
+	// slot unless the signature places it. Other variants hold every slot.
 	Variants []Variant
 	Grouped  bool
 	// Fallback is the command a grouped node takes where its own states no
@@ -168,6 +166,8 @@ func (o Op) Variant(value uint32) (Variant, bool) {
 
 const groupSlotType = 2
 
+func (o Op) IsOrder() bool { return o.Grouped || !o.Condition && o.ID == UnitOrderOp }
+
 // OrderSlot is the first group slot of types when o is the group command row.
 func (o Op) OrderSlot(types [10]uint32) (int, bool) {
 	if !o.Grouped {
@@ -199,9 +199,9 @@ func (o Op) Slots(value uint32) ([10]Slot, bool) {
 	var out [10]Slot
 	s, ok := o.Signature, o.HasSignature()
 	v, found := o.Variant(value)
-	if o.Grouped {
+	if o.IsOrder() {
 		s, ok = v.Signature, found
-		if ok && !slices.ContainsFunc(s, func(x Slot) bool { return x.Type == slotGroup }) {
+		if ok && o.Grouped && !slices.ContainsFunc(s, func(x Slot) bool { return x.Type == slotGroup }) {
 			out[9] = group[0]
 		}
 		s = append([]Slot{{slotConst, "command"}}, s...)
@@ -509,6 +509,27 @@ var secondCommandVariants = []Variant{
 	{Value: 15, Signature: sig(group, unit("unit"), number("value"))}, {Value: 17, Signature: sig()}, {Value: 18, Signature: number("value")},
 }
 
+// Put the recipient before any target so both bind in file order.
+func unitOrderRow(ops Ops, commands []Variant, order int) Op {
+	variants := []Variant{{Value: 0, Signature: unit("recipient")}}
+	for _, v := range commands {
+		slots := unit("recipient")
+		for _, s := range v.Signature {
+			if s.Type == slotGroup {
+				continue
+			}
+			if s.Type == slotUnit {
+				s.Role = "unit2"
+			}
+			slots = append(slots, s)
+		}
+		v.Signature = slots
+		variants = append(variants, v)
+	}
+	return Op{Ops: ops, ID: UnitOrderOp, Name: "Order a unit", Word: "editor.wizard.a.unitorder", Decoded: true, Offered: true, Again: true,
+		Variants: variants, Presets: []WizardPreset{{Order: order, Fields: map[string]string{"range": "range"}}}}
+}
+
 // worded is variants with the word key format gives each value.
 func worded(variants []Variant, format string) []Variant {
 	out := slices.Clone(variants)
@@ -674,6 +695,7 @@ var firstActions = []Op{
 		Presets: []WizardPreset{{Order: 19, Word: "editor.wizard.a.takeitem"}}},
 	{ID: 16, Name: "Take unit off map", Word: "editor.action.op16", Decoded: true, Offered: true, Signature: sig(unit("unit")), // TRIG-OFFMAP-041
 		Presets: []WizardPreset{{Order: 8, Word: "editor.wizard.a.unitoff"}}},
+	unitOrderRow(OpsFirst, firstCommandVariants, 8),
 	{ID: 17, Name: "Return unit to map", Word: "editor.action.op17", Decoded: true, Offered: true, Signature: sig(unit("unit")), // TRIG-RETURN-042
 		Presets: []WizardPreset{{Order: 9, Word: "editor.wizard.a.unitback"}}},
 	{ID: 18, Name: "Replace unit on map", Word: "editor.action.op18", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2")), // TRIG-MAPGROUP-043
@@ -795,7 +817,8 @@ var secondActions = []Op{
 	{Ops: OpsSecond, ID: 13, Name: "Destroy unit's item", Word: "editor.second.action.13", Decoded: true, Offered: true, Signature: sig(unit("unit"), item)}, // R2-ENGINE-1747
 	{Ops: OpsSecond, ID: 14, Name: "No effect on play", Word: "editor.second.action.14", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
 	{Ops: OpsSecond, ID: 15, Name: "No effect on play, same as action 14", Word: "editor.second.action.15", Decoded: true, Offered: true, Signature: sig(unit("unit"))},
-	{Ops: OpsSecond, ID: 16, Name: "Take unit off the map", Word: secondWord(false, 16), Decoded: true, Offered: true, Signature: sig(unit("unit"))},                                                             // R2-ENGINE-1743
+	{Ops: OpsSecond, ID: 16, Name: "Take unit off the map", Word: secondWord(false, 16), Decoded: true, Offered: true, Signature: sig(unit("unit"))}, // R2-ENGINE-1743
+	unitOrderRow(OpsSecond, secondCommandVariants, 0),
 	{Ops: OpsSecond, ID: 17, Name: "Return unit to map", Word: "editor.second.action.17", Decoded: true, Offered: true, Signature: sig(unit("unit"))},                                                            // R2-ENGINE-1744
 	{Ops: OpsSecond, ID: 18, Name: "Put unit in place of unit", Word: "editor.second.action.18", Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"))},                                      // R2-ENGINE-1744
 	{Ops: OpsSecond, ID: 19, Name: "Give unit to player", Word: "editor.second.action.19", Decoded: true, Offered: true, Signature: sig(unit("unit"), player("player"))},                                         // R2-ENGINE-1745

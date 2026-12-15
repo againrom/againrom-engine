@@ -36,6 +36,9 @@ type extendedCase struct {
 var wizardOne = ui.WizardNode{Opcode: 0x10002, Types: [10]uint32{mapload.ScriptInt}, Values: [10]uint32{1}}
 
 var extendedCases = map[string]extendedCase{
+	"unitorder": {action: true, node: scriptNode{label: "Stop", opcode: scriptprofile.UnitOrderOp, id: 1, values: []uint32{0, 91}, tags: []uint32{7, 4}},
+		kind: ui.KindAction, index: 1, opcode: scriptprofile.UnitOrderOp,
+		act: ui.WizardNode{Opcode: scriptprofile.UnitOrderOp, Types: [10]uint32{mapload.ScriptConst, mapload.ScriptUnit}, Values: [10]uint32{0, 91}}},
 	"dialogue": {action: true, node: scriptNode{label: "talk", opcode: 2, id: 1, values: []uint32{5, 1}, tags: []uint32{1, 1}},
 		kind: ui.KindAction, index: 1, opcode: 2,
 		act: ui.WizardNode{Opcode: 2, Label: "talk", Types: [10]uint32{mapload.ScriptInt, mapload.ScriptInt}, Values: [10]uint32{5, 1}}},

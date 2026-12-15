@@ -2055,7 +2055,7 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 			w.returnToMap(i)
 		}
 
-	case ScriptInstantGroupOrder:
+	case ScriptInstantGroupOrder, scriptprofile.UnitOrderOp:
 		w.cmdGroupOrder(in)
 
 	// THE THREE SPELL ARMS (0165). The two cast arms only APPEND a pending
@@ -2243,19 +2243,45 @@ func (w *World) scriptItemHolder(in ScriptInstant) (int, bool) {
 	return i, i >= 0
 }
 
-// cmdGroupOrder dispatches opcode 6 against the Group registry.
+// cmdGroupOrder dispatches orders against the Group registry.
 func (w *World) cmdGroupOrder(in ScriptInstant) {
-	// Every order lives in a registry Group's own words and each member decides
-	// from the Group that holds it. A Player's group is no Group of the registry
-	// and holds no order, so no order is carried through it and the editor
-	// refuses to write one. Main Heroes is ordered as the player orders
-	// selected units: the live heroes move into one new command Group, which
-	// then takes the order.
-	if in.HasGroup && w.game.scriptLimits().ReservedGroup(in.Group) {
+	if in.Op == scriptprofile.UnitOrderOp {
+		i := indexOfEntity(w.entities, in.Unit)
+		order := in.Args[0]
+		if !in.HasUnit || i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap ||
+			order != 0 && !w.game.groupRoute.runsGroupOrder(order) {
+			return
+		}
+		if order == subCommandAttack || order == subCommandDefend || order == subCommandFollow {
+			if !in.HasUnit2 || indexOfEntity(w.entities, in.Unit2) < 0 {
+				return
+			}
+		}
+		selector, ok := w.commandScriptMembers([]int{i})
+		if !ok {
+			return
+		}
+		w.cancelStructureUse(in.Unit)
+		if order == int32(orderNone) {
+			w.clearActorCast(i)
+			w.entities[i].clearAttack()
+			w.entities[i].Retreat = RetreatContinuation{}
+			w.entities[i].HeldOrder = HeldOrder{}
+			w.clearOrder(i)
+			w.standScriptedUnit(i, actorStateAcquire, clearOrderDestination)
+			return
+		}
+		in.HasGroup, in.Group = true, selector
+		in.Unit, in.HasUnit = in.Unit2, in.HasUnit2
+	} else if in.HasGroup && w.game.scriptLimits().ReservedGroup(in.Group) {
 		if in.Group != scriptprofile.PartyHeroesGroup {
 			return
 		}
-		selector, ok := w.commandMainHeroes()
+		var members []int
+		for _, id := range w.liveOf(SelfSlot, func(id EntityID) bool { return slices.Contains(w.mainHeroes, id) }) {
+			members = append(members, indexOfEntity(w.entities, id))
+		}
+		selector, ok := w.commandScriptMembers(members)
 		if !ok {
 			return
 		}

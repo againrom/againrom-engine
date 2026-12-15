@@ -190,15 +190,8 @@ func (w *World) commandSavedGroup(members []int, order uint8, ordered cell) {
 	w.newSavedCommandGroup(members, order, ordered, true, w.savedCommandContainer(members), true)
 }
 
-// commandMainHeroes moves the live main heroes into one new command Group, as
-// the player's own order to selected units does, and answers its selector. The
-// heroes leave the Groups they stood in. It answers false when no hero lives
-// or the Group cannot be made.
-func (w *World) commandMainHeroes() (uint32, bool) {
-	var members []int
-	for _, id := range w.liveOf(SelfSlot, func(id EntityID) bool { return slices.Contains(w.mainHeroes, id) }) {
-		members = append(members, indexOfEntity(w.entities, id))
-	}
+// A script ordering selected actors gives them their own command Group.
+func (w *World) commandScriptMembers(members []int) (uint32, bool) {
 	if len(members) == 0 || !w.newSavedCommandGroup(members, orderNone, cell{}, true, w.savedCommandContainer(members), true) {
 		return 0, false
 	}
