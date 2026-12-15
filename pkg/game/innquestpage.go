@@ -208,7 +208,7 @@ func (t *townScreen) announceSettled(live *mapWorld, owner uint32) {
 // else the Inn builds its offers (R2-ENGINE-536, R2-ENGINE-2342).
 func (t *townScreen) openQuestInn(mw *mapWorld, hero sim.EntityID, owner uint32) {
 	b := sim.BuildingVisit{Entity: hero, Structure: mw.shop.structure, Class: mw.shop.class, Town: mw.shop.town}
-	b.OpenInn(mw.world, mw.innPrivilege(owner))
+	mw.openInn(b, mw.innPrivilege(owner))
 }
 
 // rewardLine is the reward line for the one entry o of a reward list.

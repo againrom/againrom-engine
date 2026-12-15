@@ -1,0 +1,312 @@
+package sim
+
+// applyCommands is phase 1 of a tick: every command in cmds, in slice order,
+// is applied to its entity. Step and StepHeld both run it, so one dispatch
+// decides what a kind does. It returns the actors an explicit attack or cast
+// claimed.
+func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
+	var commanded map[EntityID]bool
+	claim := func(id EntityID) {
+		if commanded == nil {
+			commanded = make(map[EntityID]bool)
+		}
+		commanded[id] = true
+	}
+	// runs marks the commands a listed-unit order has already taken.
+	var runs *orderRuns
+	for k, c := range cmds {
+		if runs == nil {
+			runs = newOrderRuns(len(cmds))
+		}
+		if runs.consumed[k] {
+			continue
+		}
+		// Opcode 0x46 addresses a PLAYER, not an entity. Its dispatch therefore
+		// stands before both the group arm and the entity lookup, beside those
+		// two alternative command scopes rather than behind either one.
+		if c.Kind == KindPlayerParameter {
+			w.applyPlayerParameter(c.Player, PlayerParameter(c.X), c.Y)
+			continue
+		}
+		if c.Kind == KindPlayerDropGold {
+			w.applyPlayerDropGold(c.Player, c.Group, CellPoint{X: c.X, Y: c.Y})
+			continue
+		}
+		if c.Kind == KindSetVariable {
+			w.setRegisterAt(c.X, c.Y)
+			continue
+		}
+		if c.Kind == KindRunInstant {
+			w.runScriptInstant(c.X)
+			continue
+		}
+		if c.Kind == KindSetRelation {
+			w.relations.setBits(c.Player, uint32(c.X), byte(c.Group), byte(c.Y))
+			continue
+		}
+		if c.Kind == KindDocumentRead {
+			w.applyDocumentRead(c.X, c.Y)
+			continue
+		}
+		switch c.Kind {
+		case KindTradeCarried, KindWearCarried, KindOpenInn, KindChooseInn:
+			w.applyPageCommand(c, obs)
+			continue
+		}
+		// The listed-unit arms stand BEFORE the entity lookup, because such an
+		// order is not one entity's: the units its commands list are resolved
+		// together, at the position of the first, so a later order still
+		// overwrites an earlier one exactly as two single orders do.
+		if isGroupKind(c.Kind) {
+			w.groupOrder(cmds, k, runs)
+			continue
+		}
+		if w.resolveTargetOrder(cmds, k, runs) {
+			continue
+		}
+		i := indexOfEntity(w.entities, c.Entity)
+		if i < 0 {
+			continue
+		}
+		e := &w.entities[i]
+		switch c.Kind {
+		case KindPickUpUnderfoot:
+			w.applyUnderfoot(c, obs)
+		case KindUseStructure:
+			if w.beginStructureUse(i, StructureID(uint32(c.X))) {
+				w.dropCastApproach(i)
+				w.leaveSupport(i)
+				claim(e.ID)
+			}
+		case KindMoveTo, KindPickUp:
+			if c.Kind == KindPickUp {
+				found := false
+				for _, sack := range w.sacks {
+					found = found || sack.X == c.X && sack.Y == c.Y
+				}
+				if !found {
+					continue
+				}
+			}
+			// A unit that is not alive takes no order, and the order is dropped
+			// HERE rather than skipped at the walk: a target set and then not
+			// walked is residue on a unit that may hold none, so the world would
+			// end the tick in a state its own byte form refuses. Ignored is the
+			// same outcome an order for an absent entity gets, and for the same
+			// reason — the sender does not know what the world still holds.
+			//
+			// AND IT IS NOT REFUSED FOR BUSYNESS OF ANY KIND. An approaching,
+			// charging, relaxing or casting unit takes this order like any
+			// other: the fight ends here and the destination is written here.
+			// A unit whose book cast is winding up does not advance its body until
+			// that cast releases (the mover stands down for it, below), so the
+			// order is attached now and walked afterwards rather than dropped.
+			if !e.Alive() || w.stoneCursed(i) {
+				continue
+			}
+			w.cancelScroll(i)
+			w.dropCastApproach(i)
+			// A stored route's last cell must equal the entity's target, or the
+			// route must be empty (decodeRoutes, binary.go). The walk below
+			// rebuilds a mismatched route on the same tick for an ordinary
+			// mover, but not for an actor a book cast owns through its
+			// wind-up or one still paying transit ticks: both are skipped by
+			// the walk, below, so a route that still ends at the OLD target
+			// would stand beside the new one for the rest of the tick. That
+			// is a state decodeRoutes refuses, and the game's save is that
+			// byte form verbatim (R3-C1, round3-review.md). Dropping the
+			// stale route here, at the write, costs one fresh search on
+			// whichever tick the mover next moves and nothing else. The
+			// drop is unconditional on cast or transit state, because this
+			// write does not know which of those the walk below is about to
+			// hit; it fires only when the order actually changes the target,
+			// so a re-issued identical destination keeps its route.
+			if c.Kind == KindPickUp && c.Spell == pickupStoresIndex {
+				pickupIndexWrites[w.game.pickupIndex](w, i, uint32(uint16(c.Player)))
+			}
+			w.attachMoveOrder(i, c.X, c.Y, c.Kind == KindPickUp)
+			if c.Kind == KindPickUp && c.Spell == pickupCollects {
+				e.PendingOrder.Collect = true
+			}
+			w.leaveSupport(i)
+			// A MOVEMENT ORDER IN FORCE KEEPS THE AUTOMATIC CAST AWAY: the
+			// sweep acts only at the moment a player's cast would act at once
+			// (autoCastMoment), so no unit casts on the move (owner).
+		case KindKill:
+			// Nothing is done to a unit that is already dead — not the health,
+			// which would deepen it, and not the order, which it does not hold.
+			if e.Dead() {
+				continue
+			}
+			before := *e
+			e.setCurrentHealth(killHP)
+			w.reportHealthLoss(before, i)
+			w.clearFelled(i)
+		case KindTerminalKill:
+			if !e.OrdinaryTargetable() {
+				continue
+			}
+			before := *e
+			e.setCurrentHealth(decayBonesHP)
+			w.reportHealthLoss(before, i)
+			w.clearFelled(i)
+		case KindDamage:
+			// A non-positive amount is refused rather than applied, so subtracting
+			// it cannot heal; a non-positive maximum is a unit with no health
+			// system, which damage does not reach at all. Neither is an error: an
+			// amount of zero is a resolved outcome and so is a blow on a unit
+			// nothing can wound.
+			if !e.OrdinaryTargetable() || c.X <= 0 || e.MaxHP <= 0 {
+				continue
+			}
+			before := *e
+			e.setCurrentHealth(e.HP - c.X)
+			w.reportHealthLoss(before, i)
+			w.clearFelled(i)
+		case KindAttack, KindAttackStructure:
+			// The same refusals a move order gets, and two more. A unit that is
+			// not alive takes no order; an order for an entity the world does not
+			// hold was already dropped at the lookup above; and a victim the
+			// world does not hold is ignored for the reason the other two are —
+			// the sender of an order does not know what the world still
+			// contains. A self-target is the veto arm's below, in both games
+			// (R2-ENGINE-2882).
+			victim := EntityID(uint32(c.X))
+			kind := AttackTargetUnit
+			if c.Kind == KindAttackStructure {
+				kind = AttackTargetStructure
+			}
+			selfTarget := kind == AttackTargetUnit && victim == c.Entity
+			if !e.Alive() || w.stoneCursed(i) || w.orderStateAt(i).scrollPending() || (kind == AttackTargetUnit && indexOfEntity(w.entities, victim) < 0) {
+				continue
+			}
+			if kind == AttackTargetStructure && indexOfStructure(w.structures, StructureID(victim)) < 0 {
+				continue
+			}
+			// A GROUP'S ATTACK ORDER DOES NOT TAKE A STAFFLESS HEALER (DIV-1736).
+			// The mage has nothing to strike with, and holding a victim would end
+			// the idle healing the party counts on.
+			if kind == AttackTargetUnit && w.stafflessHealer(i) && attackedTogether(cmds, k) {
+				continue
+			}
+			w.cancelScroll(i)
+			w.dropCastApproach(i)
+			// AN ORDER NAMING THE VICTIM ALREADY HELD LEAVES THE CYCLE ALONE, and it
+			// ENDS WHATEVER WALK THIS UNIT WAS ON. Both rules moved into orderAttack
+			// when the engagement decision became a second producer of this order: a
+			// rule with two callers written out at both of them is a rule that comes
+			// to differ between them, and the first of these two is load-bearing on
+			// the decision's side rather than a convenience — see the note there.
+			//
+			// The CROSSING is not ended, by the rule that already lets an arrival
+			// finish one: a body between two cells is where it is whatever it has
+			// been told to do next. Nor is the group rate term, which the two move
+			// arms zero because the order they carry is a movement order and the
+			// term is a movement rate.
+			//
+			// A BOOK CAST IN FLIGHT DOES NOT REFUSE THE ORDER. The victim is
+			// attached and the fight on it begins after the cast, so an armed
+			// mage that is in a cast nearly every tick still takes an order.
+			// The one refusal kept is the vetoed target's: its acquire in place
+			// would turn a caster whose facing the cast has admitted.
+			//
+			// AI-CMD-054's ordinary target-cost veto faces the named actor
+			// and acquires in place. It does not install a named engagement.
+			// A self-target takes the same arm (AI-1111); facing itself, it
+			// keeps its heading.
+			if kind == AttackTargetUnit {
+				ti := indexOfEntity(w.entities, victim)
+				if selfTarget || w.targetVetoed(i, ti) {
+					if w.castHolds(i, waitCastAction) {
+						continue
+					}
+					w.cancelStructureUse(e.ID)
+					w.resetAttackMember(i)
+					// Replace the previous primary action before acquiring.
+					// clearOrder preserves an already admitted crossing.
+					w.clearOrder(i)
+					e.clearAttack()
+					w.regroupAttackVeto(i)
+					w.acquireInPlace(i)
+					w.syncSavedActorCommand(i)
+					w.syncSavedPost(i)
+					w.turnToActor(i, ti)
+					claim(e.ID)
+					continue
+				}
+			}
+			if w.attachAttack(i, victim, kind, true) {
+				w.cancelStructureUse(w.entities[i].ID)
+				w.regroupAttackAttach(i)
+				// THE ORDER CARRIES THE ENGAGE STATE (1141). `AI-CMD-054`
+				// reads the player's order `0x19` writing `actor+0x50 = 3`
+				// at `L00014` for every member it sends at the target.
+				// It is written here for the same reason the script's own
+				// sub-command 10 writes it: the release above leaves a unit
+				// at guard under a cleared group order, which is the one
+				// population the per-actor guard arm decides — and that arm
+				// would break this order off on the next tick, five cells
+				// from the unit's post.
+				w.resetAttackMember(i)
+				w.publishEngagementOrder(i)
+				claim(e.ID)
+			}
+		case KindEquip:
+			w.equip(i, int(c.X), int(c.Y), int(c.Spell))
+			w.reclassAfterEquipment(i)
+		case KindUnequip:
+			// The move itself is equip.go's own unequip, on equip's own
+			// precedent (D-3): the refusal of an out-of-range or
+			// already-empty slot is that function's, not a guard written
+			// out again here.
+			w.unequip(i, int(c.X))
+			w.reclassAfterEquipment(i)
+		case KindAutocast:
+			// The whole arm, on castSpell's own precedent below: a value
+			// is stored and nothing is resolved. Setting it does NOT
+			// reset the wait, so a spell put on repeat casts on the next
+			// tick the caster can afford it rather than after a period
+			// nobody asked for.
+			if c.X <= 0 || c.X > 0xffff {
+				w.entities[i].AutoSpell = 0
+			} else {
+				w.entities[i].AutoSpell = uint16(c.X)
+			}
+		case KindCast, KindCastAt:
+			if w.beginManualCast(i, c) {
+				w.leaveSupport(i)
+				claim(c.Entity)
+			}
+		case KindDropCarried:
+			// The move itself is drop.go's own function, on KindEquip's own
+			// precedent (D-3): the element bounds refusal is that
+			// function's, not a guard written out again here.
+			w.dropFromContainer(i, int(c.Spell), c.X, c.Y, c.Group != 0)
+		case KindRearrangeCarried:
+			w.rearrangeCarried(i, int(c.X), int(c.Y), c.Group != 0)
+		case KindDropWorn:
+			// drop.go's own function again, restated over an equipment
+			// slot instead of a container element.
+			w.dropFromEquipment(i, int(c.Spell), c.X, c.Y)
+			w.reclassAfterEquipment(i)
+		case KindReadBook:
+			w.readBook(i, int(c.X))
+		case KindUsePotion:
+			w.usePotion(i, int(c.X))
+		case KindUseScroll, KindUseScrollAt:
+			if w.beginScroll(i, int(c.Spell), EntityID(uint32(c.X)), c.X, c.Y, c.Kind == KindUseScrollAt) {
+				w.dropCastApproach(i)
+				w.leaveSupport(i)
+				claim(e.ID)
+			}
+		case KindReturnHero:
+			w.returnHero(i, CellPoint{X: c.X, Y: c.Y})
+		case KindLeaveBuilding:
+			w.leaveBuilding(i)
+		}
+		// A kind this build does not define reaches no arm and is ignored,
+		// exactly as an absent entity is. A default that errored would make the
+		// stream's meaning depend on which build read it.
+	}
+	return commanded
+}

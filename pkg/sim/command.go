@@ -272,3 +272,31 @@ func RunInstant(k int32) Command {
 func SetRelation(from, to uint32, mask, bits byte) Command {
 	return Command{Kind: KindSetRelation, Player: from, X: int32(to), Y: int32(bits), Group: uint32(mask)}
 }
+
+// PickUpUnderfoot is the pickup key: entity takes the sack on its own cell.
+// The constructor assigns fields only; the arm decides what is taken.
+func PickUpUnderfoot(entity EntityID) Command {
+	return Command{Kind: KindPickUpUnderfoot, Entity: entity}
+}
+
+// TradeCarried is one Shop deal on hero's pack and purse; ticket names its
+// lists for the world's DealSource.
+func TradeCarried(hero EntityID, ticket uint32) Command {
+	return Command{Kind: KindTradeCarried, Entity: hero, Group: ticket}
+}
+
+// WearCarried is one Shop deal's body changes on hero; ticket names its lists
+// for the world's DealSource.
+func WearCarried(hero EntityID, ticket uint32) Command {
+	return Command{Kind: KindWearCarried, Entity: hero, Group: ticket}
+}
+
+// OpenInn is the Inn's entry for visit at the given privilege.
+func OpenInn(v BuildingVisit, privilege byte) Command {
+	return Command{Kind: KindOpenInn, Entity: v.Entity, X: int32(uint32(v.Structure)), Y: int32(v.Town), Spell: uint16(v.Class), Group: uint32(privilege)}
+}
+
+// ChooseInn is the visitor's request at the Inn visit names.
+func ChooseInn(v BuildingVisit, request uint32) Command {
+	return Command{Kind: KindChooseInn, Entity: v.Entity, X: int32(uint32(v.Structure)), Y: int32(v.Town), Spell: uint16(v.Class), Group: request}
+}

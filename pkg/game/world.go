@@ -160,6 +160,7 @@ type mapWorld struct {
 	unpaced          bool
 	pending          []sim.Command
 	pendingIgnored   []bool
+	deals            heldDeals
 	commanded        map[sim.EntityID]bool
 	// silent holds the Players the Diplomacy Settings window marks silent
 	// (DIV-6299); it enters no simulation and no save.
@@ -3914,11 +3915,14 @@ func (mw *mapWorld) observePickups(settled []sim.SackPickupSettled) {
 // for its cell (DIV-292: the key acts for the window's subject, the click for
 // the unit the cursor named).
 func (mw *mapWorld) pickUpUnderfoot(id sim.EntityID) {
-	switch taken, outcome := mw.world.PickUpSackUnderfoot(id, mw.questDocuments()); outcome {
-	case sim.SackPickupOrder:
-		mw.queueGroup(func(uint32) sim.Command { return taken.Order })
-	case sim.SackPickupTaken:
-		mw.tookSack(taken)
+	mw.pending = append(mw.pending, sim.PickUpUnderfoot(id))
+	for _, settled := range mw.applyHeld().SackPickups {
+		switch taken := settled.SackPickup; settled.Outcome {
+		case sim.SackPickupOrder:
+			mw.queueGroup(func(uint32) sim.Command { return taken.Order })
+		case sim.SackPickupTaken:
+			mw.tookSack(taken)
+		}
 	}
 }
 

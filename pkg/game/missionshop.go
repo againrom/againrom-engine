@@ -277,7 +277,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	}
 	v.building = sim.BuildingVisit{Entity: hero, Structure: mw.shop.structure, Class: mw.shop.class, Town: mw.shop.town}
 	if v.building.Class == sim.VisitInn {
-		v.building.OpenInn(mw.world, mw.innPrivilege(owner))
+		mw.openInn(v.building, mw.innPrivilege(owner))
 		var src entrySource
 		if t.in.Archives != nil && t.in.Archives.Containers != nil {
 			src = t.in.Archives.Containers
@@ -320,7 +320,7 @@ func (t *townScreen) OpenMissionShop() bool {
 func (t *townScreen) MissionShopOpen() bool { return t != nil && t.visit != nil }
 
 func (v *missionShopVisit) chooseInn(request uint32) bool {
-	created, ok := v.building.ChooseInn(v.live.world, request)
+	created, ok := v.live.chooseInn(v.building, request)
 	if !ok {
 		return false
 	}
@@ -413,7 +413,7 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	if len(sold) == 0 && len(bought) == 0 && purse == mw.world.Purse(v.owner) {
 		return true
 	}
-	if !mw.world.TradeCarried(v.hero, sold, bought, purse) {
+	if !mw.tradeCarried(v.hero, sold, bought, purse) {
 		return false
 	}
 	*v.pack = slices.DeleteFunc(*v.pack, func(u sim.ItemInstance) bool {
@@ -478,7 +478,7 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit) (taken []sim.ItemIns
 	if len(steps) == 0 {
 		return nil, true
 	}
-	return taken, world.WearCarried(v.hero, bought, steps)
+	return taken, v.live.wearCarried(v.hero, bought, steps)
 }
 
 // shopDealDiff matches the world's pack, unit by unit, against the units the

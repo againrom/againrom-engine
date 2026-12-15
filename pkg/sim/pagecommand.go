@@ -1,0 +1,114 @@
+package sim
+
+// The commands a Shop or Inn page issues, and the take of the sack underfoot.
+//
+// A Command is a plain value, so a deal's lists do not ride in it: the command
+// carries a ticket and the step asks its DealSource for the lists the ticket
+// names. The source is the caller's, handed to the step that applies the
+// command; the lists never enter the world's bytes or its hash. A plain Step
+// has no source and refuses every deal command.
+
+// TradeDeal is the lists of one Shop deal: TradeCarried's arguments.
+type TradeDeal struct {
+	Sold   []int
+	Bought []ItemStack
+	Purse  uint32
+}
+
+// WearDeal is the lists of one Shop deal's body changes: WearCarried's
+// arguments.
+type WearDeal struct {
+	Bought []ItemStack
+	Steps  []WearStep
+}
+
+// DealSource names the lists a deal command's ticket stands for.
+type DealSource interface {
+	TradeDeal(ticket uint32) (TradeDeal, bool)
+	WearDeal(ticket uint32) (WearDeal, bool)
+}
+
+// CommandSettled is the answer of one command that can be refused: the kind,
+// the ticket or request it carried, and whether the world took it.
+type CommandSettled struct {
+	Kind uint8
+	Key  uint32
+	OK   bool
+}
+
+func (o *castObs) recordSettled(kind uint8, key uint32, ok bool) {
+	if o != nil {
+		o.settled = append(o.settled, CommandSettled{Kind: kind, Key: key, OK: ok})
+	}
+}
+
+// PageKind reports a command kind a page issues while it holds the world,
+// StepHeld's only kinds.
+func PageKind(kind uint8) bool {
+	switch kind {
+	case KindTradeCarried, KindWearCarried, KindOpenInn, KindChooseInn, KindPickUpUnderfoot:
+		return true
+	}
+	return false
+}
+
+// innVisit is the building visit an Inn command names.
+func innVisit(c Command) BuildingVisit {
+	return BuildingVisit{Entity: c.Entity, Structure: StructureID(uint32(c.X)), Class: VisitClass(c.Spell), Town: int(c.Y)}
+}
+
+// applyPageCommand is the arm of a Shop or Inn command. Each calls the builder
+// the direct call used; a refusal is reported in the step's settled list.
+func (w *World) applyPageCommand(c Command, obs *castObs) {
+	switch c.Kind {
+	case KindTradeCarried:
+		ok := false
+		if obs != nil && obs.deals != nil {
+			if d, found := obs.deals.TradeDeal(c.Group); found {
+				ok = w.TradeCarried(c.Entity, d.Sold, d.Bought, d.Purse)
+			}
+		}
+		obs.recordSettled(c.Kind, c.Group, ok)
+	case KindWearCarried:
+		ok := false
+		if obs != nil && obs.deals != nil {
+			if d, found := obs.deals.WearDeal(c.Group); found {
+				ok = w.WearCarried(c.Entity, d.Bought, d.Steps)
+			}
+		}
+		obs.recordSettled(c.Kind, c.Group, ok)
+	case KindOpenInn:
+		innVisit(c).OpenInn(w, byte(c.Group))
+	case KindChooseInn:
+		_, ok := innVisit(c).ChooseInn(w, c.Group)
+		obs.recordSettled(c.Kind, c.Group, ok)
+	}
+}
+
+// applyUnderfoot is the arm of the pickup key. A take is recorded as a pending
+// pickup the arm ended; a taker mid-strike is recorded with the pickup order
+// for its cell, which the caller queues for the next advance.
+func (w *World) applyUnderfoot(c Command, obs *castObs) {
+	taken, outcome := w.PickUpSackUnderfoot(c.Entity, w.sackDocuments)
+	if outcome == SackPickupTaken || outcome == SackPickupOrder {
+		obs.recordSackPickup(SackPickupSettled{taken, outcome})
+	}
+}
+
+// StepHeld applies the page commands in cmds, in slice order, to a world a page
+// holds: the same arms phase 1 of Step runs, and no tick. A command of any
+// other kind is ignored. The report names the created actors, the pickups and
+// the refusals of the commands it applied.
+func StepHeld(w *World, cmds []Command, deals DealSource) Report {
+	obs := castObs{deals: deals}
+	var held []Command
+	for _, c := range cmds {
+		if PageKind(c.Kind) {
+			held = append(held, c)
+		}
+	}
+	w.castObservation = &obs
+	defer func() { w.castObservation = nil }()
+	w.applyCommands(held, &obs)
+	return Report{Tick: w.Tick(), CreatedActors: obs.createdActors, SackPickups: obs.sackPickups, Settled: obs.settled}
+}

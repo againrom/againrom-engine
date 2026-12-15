@@ -108,6 +108,9 @@ type castObs struct {
 	shopUses         []StructureUse
 	visits           []BuildingVisit
 	sackPickups      []SackPickupSettled
+	settled          []CommandSettled
+	// deals is where the deal commands of this step read their lists.
+	deals DealSource
 }
 
 // recordSackPickup notes one pending pickup the order's arm ended this step.
