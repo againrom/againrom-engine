@@ -53,6 +53,7 @@ modder or developer can notice gets no entry.
 - [ROM2] On the map, W now shows and hides the QUESTS card, and a card with no quest shows a NO QUESTS plaque; weapon swap moves to Shift+W.
 - [BASE] A unit loaded from a save with a far route now walks toward its first point when the route has more than 5 points, or takes one step toward it and drops the route otherwise, as the original does.
 - [ROM1] A mage struck from outside its reach now heals a wounded ally or itself before it casts its armed spell.
+- [ROM2] After leaving a multiplayer session the character list shows the character as it is now, not as it was before the session.
 
 ### For map makers and modders
 
