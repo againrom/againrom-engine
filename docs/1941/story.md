@@ -24,7 +24,7 @@ reached. The folder is an item: it is dropped, lies on the ground and is picked 
 7. Register opened reads the count of closes; entry read reads 1 once the entry was reached.
 8. The registers cross the World's byte form; the stock documents open and save as before.
 9. A row's `adjust` `documents` gives a folder ("R") into a character's pack and an entry ("R.E") at a fresh start.
-10. A won mission gives its registers' state to the town; the next mission and the town save keep the held entries, while the opens and the entries read count per mission and start empty at each seat (owner, board q-documents-carry); a mission save keeps its counts.
+10. Held entries pass to the town and the next mission; opens and reads restart each mission (owner); saves keep both.
 11. A save holding a folder or a register's state is SAVX; a mission save's script program keeps the live registers.
 12. The mod window's Documents page writes the file: registers, icons, entries, and the places that give each.
 

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
 
@@ -96,14 +97,16 @@ func TestWorldMapPageClickPlacesTheChosenMission(t *testing.T) {
 
 // Pressing Test path on a mission whose predecessor has a point starts the
 // game's travel from that point to the chosen mission's point; a mission with
-// no predecessor point has the button off, with the road's line as its reason.
+// no predecessor point plays the destination Cross, and a mission a town opens
+// the path from the town's point.
 func TestWorldMapPageTestPathStartsTheTravel(t *testing.T) {
-	rows := "[[mission]]\nkey = \"first\"\nnumber = 25\nmap = \"maps/first.alm\"\nafter = 20\nmap-point = { point = [100, 100], rect = [90, 90, 20, 20] }\n" +
+	rows := "" +
+		"[[mission]]\nkey = \"first\"\nnumber = 25\nmap = \"maps/first.alm\"\nafter = 20\nmap-point = { point = [100, 100], rect = [90, 90, 20, 20] }\n" +
 		"[[mission]]\nkey = \"second\"\nnumber = 26\nmap = \"maps/detour.alm\"\nafter = 25\nmap-point = { point = [400, 300], rect = [390, 290, 20, 20] }\n"
 	_, e, s, _ := graphEditFixtureRows(t, "", rows)
 	s.inspector.worldArt = &worldMapAssets{
 		desc: &WorldMapDescription{Records: "registry", Page: WorldMapPagePolicy{WinTravel: true}},
-		data: &globalMapData{},
+		data: &globalMapData{Objects: []globalMapObject{{Point: image.Pt(200, 50), Valid: true}}, Missions: map[int]int{30: 0}},
 	}
 	for range 20 {
 		if e.FocusModField(ui.WorldMapPlayKey) {
@@ -122,8 +125,41 @@ func TestWorldMapPageTestPathStartsTheTravel(t *testing.T) {
 		t.Fatal("the World map page has no Test path button")
 		return ""
 	}
-	if off() == "" {
-		t.Fatal("mission 25 has no predecessor, and its button is on")
+	// Mission 30 is opened by the town: its path runs from the town's point.
+	s.workspace.Project.TownRecords = append(s.workspace.Project.TownRecords, mod.TownRecord{
+		Entry:  town.Entry{ID: chapterTown, MapPoint: town.MapPoint{Point: []int{60, 60}, Rect: []int{50, 50, 20, 20}}},
+		Fields: []mod.PatchField{{Name: "map-point"}}})
+	if err := graphField(t, e, worldMapMissionKey, "30"); err != nil {
+		t.Fatal(err)
+	}
+	if off() != "" || !e.FocusModField(ui.WorldMapPlayKey) {
+		t.Fatalf("mission 30 has a point and its button is off: %q", off())
+	}
+	if err := e.Key("enter"); err != nil {
+		t.Fatal(err)
+	}
+	if p := s.worldPlay; p == nil || p.crossOnly || p.current != image.Pt(60, 60) || len(p.route) == 0 || p.route[len(p.route)-1] != image.Pt(200, 50) {
+		t.Fatalf("the town's mission does not walk from the town's point: %+v", p)
+	}
+	if err := e.Key("escape"); err != nil {
+		t.Fatal(err)
+	}
+	// Mission 25 follows mission 20, which has no point: no party walks, and
+	// the button plays the destination Cross alone at mission 25's point.
+	if err := graphField(t, e, worldMapMissionKey, "25"); err != nil {
+		t.Fatal(err)
+	}
+	if off() != "" || !e.FocusModField(ui.WorldMapPlayKey) {
+		t.Fatalf("mission 25 has a point and its button is off: %q", off())
+	}
+	if err := e.Key("enter"); err != nil {
+		t.Fatal(err)
+	}
+	if p := s.worldPlay; p == nil || !p.crossOnly || !p.travelling() || p.missions[p.selected].Number != 25 {
+		t.Fatalf("no cross preview for a mission without an origin: %+v", p)
+	}
+	if err := e.Key("escape"); err != nil {
+		t.Fatal(err)
 	}
 	if err := graphField(t, e, worldMapMissionKey, "26"); err != nil {
 		t.Fatal(err)
@@ -149,5 +185,14 @@ func TestWorldMapPageTestPathStartsTheTravel(t *testing.T) {
 	}
 	if s.worldPlay != nil {
 		t.Fatal("Esc left the preview running")
+	}
+	// The campaign's first mission has a point, but the game opens it without
+	// the world map: the button is off.
+	s.inspector.worldArt.data.Missions[10] = 0
+	if err := graphField(t, e, worldMapMissionKey, "10"); err != nil {
+		t.Fatal(err)
+	}
+	if off() == "" {
+		t.Fatal("the first mission opens without the world map, and its button is on")
 	}
 }

@@ -139,16 +139,16 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	passage := ui.InspectionField{Key: worldMapPassageKey, Label: x.word("editor.worldmap.passage"), Meaning: x.word("editor.worldmap.passage.hint"),
 		Value:   int64(max(0, slices.Index(worldMapPassages, declared))),
 		Choices: x.wordChoices("editor.worldmap.passage.default", "editor.worldmap.passage.map", "editor.worldmap.passage.brief", "editor.worldmap.passage.none")}
-	road, from, line, won := s.worldMapRoad(flow, b, chosen)
+	trip := s.worldMapRoad(flow, b, chosen)
 	// A mission no win opens has no passage to choose: the page states how it
 	// opens, once. A mission a win opens shows its choice, then what it gives.
-	if won {
+	if trip.won {
 		out = append(out, passage)
 	}
-	out = append(out, x.pageLine(ui.NoteInfo, "road", "", line))
+	out = append(out, x.pageLine(ui.NoteInfo, "road", "", trip.line))
 	play := ui.InspectionField{Key: ui.WorldMapPlayKey, Label: x.word("editor.worldmap.play"), Meaning: x.word("editor.worldmap.play.hint"), Action: true}
-	if !road {
-		play.Off = line
+	if !trip.play {
+		play.Off = trip.line
 	}
 	out = append(out, play)
 	var none []string
@@ -173,37 +173,69 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 		}
 		points = append(points, name+" "+at)
 	}
-	view := s.worldMapView(b, numbers, chosen, from, road)
+	view := s.worldMapView(b, numbers, chosen, trip)
 	out = append(out, ui.InspectionField{Key: worldMapKey, Label: x.word("editor.worldmap.map"), Meaning: x.word("editor.worldmap.map.hint"),
 		Text: true, TextValue: strings.Join(points, "; "), WorldMap: &ui.InspectionWorldMap{Picture: ui.ComposeWorldMap(view), Marks: marks, Playing: s.worldPlay != nil}})
 	return out
 }
 
-// worldMapRoad is whether the game's passage into n (passageOf) draws a
-// road, its origin, the page's line of it, and whether a win opens n at all:
-// a mission the campaign starts with or a town opens has no passage.
-func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBuilder, n int) (bool, int, string, bool) {
+// worldMapTrip is what the game shows when mission n is reached on the world
+// map: play says the preview has something to play; from is the origin
+// record the party stands at; cross is the destination Cross alone at n's
+// point, no party walking (the game's crossOnly); line is the page's line of
+// it, the button's reason when play is false; won says a win opens n.
+type worldMapTrip struct {
+	play, cross, won bool
+	from             worldMapEntry
+	line             string
+}
+
+// worldMapRoad is the trip the game takes into n: the passage from the
+// mission whose win opens n (passageOf), else, for a mission a town offers,
+// the party's walk from the town's point (the opening position of the map
+// the town's scroll picks from, worldMapHome); the campaign's first mission
+// has no origin. A mission with no point has nothing to play; a passage that
+// opens n at once or shows its text alone draws neither road nor mark.
+func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBuilder, n int) worldMapTrip {
 	x := s.inspector
+	if !b.missionPoint(n).Enabled {
+		return worldMapTrip{line: x.word("editor.worldmap.road.nopoint")}
+	}
 	won, ok := openedBy(flow.missions, flow.campaign, worldWon, n)
 	if !ok {
 		if s.campaignStartsWith(n) {
-			return false, 0, x.word("editor.worldmap.road.start"), false
+			return worldMapTrip{line: x.word("editor.worldmap.road.start")}
 		}
-		return false, 0, x.word("editor.worldmap.road.town"), false
+		home := s.partyTownRecord()
+		if b.record(home).Enabled {
+			return worldMapTrip{play: true, from: home, line: x.word("editor.worldmap.road.town")}
+		}
+		return worldMapTrip{play: true, cross: true, line: x.word("editor.worldmap.road.town")}
 	}
 	point := func(m int) bool { return b.missionPoint(m).Enabled }
 	p := passageOf(flow.missions, flow.campaign, worldWon, won, n, point)
 	switch {
 	case p.kind == passageNone:
-		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.none"), won), true
+		return worldMapTrip{won: true, line: fmt.Sprintf(x.word("editor.worldmap.road.none"), won)}
 	case p.kind == passageBrief:
-		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.brief"), won), true
+		return worldMapTrip{won: true, line: fmt.Sprintf(x.word("editor.worldmap.road.brief"), won)}
 	case p.crossOnly:
-		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.cross"), won), true
+		return worldMapTrip{play: true, cross: true, won: true, line: fmt.Sprintf(x.word("editor.worldmap.road.cross"), won)}
 	case !point(p.from):
-		return false, 0, fmt.Sprintf(x.word("editor.worldmap.road.stands"), won), true
+		return worldMapTrip{play: true, cross: true, won: true, line: fmt.Sprintf(x.word("editor.worldmap.road.stands"), won)}
 	}
-	return true, p.from, fmt.Sprintf(x.word("editor.worldmap.road.map"), won, p.from), true
+	return worldMapTrip{play: true, won: true, from: worldMapEntry{place: partyPlace{id: p.from}, point: "registry"},
+		line: fmt.Sprintf(x.word("editor.worldmap.road.map"), won, p.from)}
+}
+
+// partyTownRecord is the record of the party's town as the open mod makes
+// it: where the map's opening position stands.
+func (s *mapInspectionEdits) partyTownRecord() worldMapEntry {
+	e := chapterTownEntry
+	if book := s.townsBook(); book != nil && s.workspace != nil && s.workspace.Project != nil {
+		_, e, _, _ = townValues(book, s.workspace.Project, chapterTown)
+	}
+	return worldMapEntry{place: partyPlace{placeTown, e.ID}, town: e}
 }
 
 // campaignStartsWith reports that the graph's start node leads straight to
@@ -221,13 +253,14 @@ func (s *mapInspectionEdits) campaignStartsWith(n int) bool {
 	return false
 }
 
-// worldMapView is the map as the game composes it, with the road from
-// mission from to chosen when road (startTravel); while a path preview runs,
-// the preview's own state, at the frame it has reached.
-func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int, chosen, from int, road bool) ui.WorldMapView {
+// worldMapView is the map as the game composes it, with the road of the trip
+// to chosen when it has one (startTravel); while a path preview runs, the
+// preview's own state, at the frame it has reached.
+func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int, chosen int, trip worldMapTrip) ui.WorldMapView {
+	road := trip.play && !trip.cross
 	st := s.worldPlay
 	if st == nil {
-		st = worldMapPreview(b, numbers, chosen, from, road)
+		st = worldMapPreview(b, numbers, chosen, trip, road)
 	}
 	v := st.view(worldMapViewInput{})
 	v.HideScrolls = true
@@ -241,16 +274,22 @@ func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int,
 	return v
 }
 
-// worldMapPreview is the game's world map state standing at mission from's
-// point, travelling to chosen when road: the one state the road's picture and
-// the path preview both read.
-func worldMapPreview(b worldMapEntryBuilder, numbers []int, chosen, from int, road bool) *worldMapState {
+// worldMapPreview is the game's world map state standing at the trip's
+// origin, travelling to chosen when travel: the road, or for a trip with no
+// origin the destination Cross alone (crossOnly, as beginWorldMapTravel sets
+// it). The one state the road's picture and the path preview both read.
+func worldMapPreview(b worldMapEntryBuilder, numbers []int, chosen int, trip worldMapTrip, travel bool) *worldMapState {
 	records := make([]worldMapEntry, len(numbers))
 	for i, n := range numbers {
 		records[i] = worldMapEntry{place: partyPlace{id: n}, point: "registry"}
 	}
-	st := b.open(worldMapEntry{place: partyPlace{id: from}, point: "registry"}, records)
-	if road {
+	from := trip.from
+	if trip.cross {
+		from = worldMapEntry{point: "registry"}
+	}
+	st := b.open(from, records)
+	st.crossOnly = trip.cross
+	if travel {
 		st.startTravel(slices.Index(numbers, chosen))
 	}
 	return st
@@ -270,11 +309,11 @@ func (s *mapInspectionEdits) toggleWorldPath() error {
 	}
 	chosen := s.chosenWorldMission(numbers)
 	b := worldMapEntryBuilder{assets: s.inspector.worldMapArt(), rows: &flow.missions}
-	road, from, line, _ := s.worldMapRoad(flow, b, chosen)
-	if !road {
-		return errors.New(line)
+	trip := s.worldMapRoad(flow, b, chosen)
+	if !trip.play {
+		return errors.New(trip.line)
 	}
-	s.worldPlay = worldMapPreview(b, numbers, chosen, from, true)
+	s.worldPlay = worldMapPreview(b, numbers, chosen, trip, true)
 	return nil
 }
 

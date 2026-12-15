@@ -70,6 +70,7 @@ modder or developer can notice gets no entry.
 - [BASE] One tavern character can offer several missions in a chapter: tavern rows take an order, the next row is offered once the current mission is taken, and the editor and its MCP tools add the next row.
 - [BASE] A new trigger action "Order a unit" gives one unit or hero an order in both games, or the order "stand", which clears its order and leaves it idle; the map editor and the trigger MCP tool write it, and it needs an extended map.
 - [BASE] In the map editor a speaker picture or spell icon of the wrong size opens a crop window: move and resize a frame of the right shape over the picture, see the result, and save it at the exact size.
+- [BASE] The mod window's world map tab: "Test path" plays what the game shows on the way to a mission: the path from the town that offers it, the path from the previous mission, or the mission's cross mark when there is no origin; the button is off for a mission with no point and for the campaign's first mission.
 
 ## 0.171.0
 
