@@ -104,4 +104,16 @@ func TestSecondGameSessionSackPassCullsAndSpawns(t *testing.T) {
 			t.Fatalf("second=%v session=%v culled to %d, want %d", tc.second, tc.session, len(inert.Sacks()), len(excess))
 		}
 	}
+	bad := itemOperationsWorld(t)
+	setTestGame(bad, true)
+	bad.SetBuildRules(BuildRules{SessionMap: true})
+	for x := int32(11); x < 27; x++ {
+		bad.sacks = append(bad.sacks, makeSack(x, 20, 1, nil))
+	}
+	before := bad.Hash()
+	bad.sessionSackPass()
+	if err := bad.validateSavedObjects(); err != nil || len(bad.sacks) != 17 || bad.Hash() != before {
+		t.Fatalf("cull over non-empty saved sack changed world: sacks=%d same=%t valid=%v",
+			len(bad.sacks), bad.Hash() == before, err)
+	}
 }

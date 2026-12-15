@@ -778,7 +778,10 @@ var offRosterBodies = [...]func(rel *sim.Relations, groups []alm.Group){
 	scriptprofile.OffRosterHostileByKind: func(rel *sim.Relations, groups []alm.Group) {
 		// R2-ENGINE-4442: pairs outside the map roster start at 1 both ways
 		// when exactly one kind byte (+0x2c, with 2 stored as 0) is zero.
-		kindZero := func(g alm.Group) bool { return g.Participant == 0 || g.Participant == 2 }
+		kindZero := func(g alm.Group) bool {
+			kind := byte(g.Participant)
+			return kind == 0 || kind == 2
+		}
 		for i, gi := range groups {
 			si := uint32(i) + 1
 			ki := kindZero(gi)

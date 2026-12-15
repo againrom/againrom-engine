@@ -38,9 +38,9 @@ Session maps cull and spawn ground sacks, set off-roster diplomacy defaults, and
 | hand gold drop | `playerFirstActor` (`pkg/sim/dropgold.go`) | profile `dropGoldUncheckedHead` walks first non-bones owner unit |
 | shop sale and item price | `shopSellCredit` (`pkg/game/shopdeal.go`), `EffectsPrice` (`pkg/shopstock/price.go`) | profile `wrapSellCredit` and `WrapSurcharge` 32-bit wrapping arithmetic |
 | mission spellbook scroll | `bookScrolls` (`pkg/game/spell.go`), `pressBookScroll` and `releaseItemCast` (`pkg/ui/itemcast.go`) | profile `MultiUnitItemCast` group scroll union and per-carrier cast |
-| item cast | `beginScroll` (`pkg/sim/usescroll.go`) | profile `itemCastAnyKind` admits non-scroll cast-spell items |
+| item cast | `beginScroll` (`pkg/sim/usescroll.go`) | profile `itemCastAny` admits non-scroll cast-spell items |
 | session world pass | `periodicBuildings` (`pkg/sim/innarrival.go`), `sessionSackPass` (`pkg/sim/sack.go`) | profile `sessionSackPass` culls and spawns ground sacks |
-| diplomacy | `relationFrom` (`pkg/mapload/fromalm.go`), `diplomacyLayout` (`pkg/game/gamemenu.go`) | profile `DefaultOffRosterRelation` and `0x17` relation mask with bit `0x04` |
+| diplomacy | `relationFrom` (`pkg/mapload/fromalm.go`), `diplomacyLayout` (`pkg/game/gamemenu.go`) | profile `OffRoster` and `0x17` relation mask with bit `0x04` |
 
 ## Proof
 

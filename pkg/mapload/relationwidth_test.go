@@ -18,6 +18,7 @@ func TestRosterRelationFollowsTheGameWidth(t *testing.T) {
 	groups[17].Participant = 1
 	groups[18].Participant = 2
 	groups[19].Participant = 1
+	groups[20].Participant = 0x100
 	second := relationFrom(groups, sim.ScriptROM2.Profile())
 	if second.Width() != 70 || second.Byte(55, 1) != 1 || second.Byte(49, 1) != 1 || second.Stored(55, 55) != 2 {
 		t.Fatalf("second game: width %d M[55][1]=%d M[49][1]=%d M[55][55]=%d",
@@ -30,6 +31,10 @@ func TestRosterRelationFollowsTheGameWidth(t *testing.T) {
 		t.Fatalf("second game off-roster: (1,18)=%d/%d (1,19)=%d (18,19)=%d/%d (18,20)=%d",
 			second.Byte(1, 18), second.Byte(18, 1), second.Byte(1, 19),
 			second.Byte(18, 19), second.Byte(19, 18), second.Byte(18, 20))
+	}
+	if second.Byte(20, 21) != 1 || second.Byte(21, 20) != 1 {
+		t.Fatalf("second game high-byte kind: (20,21)=%d/%d",
+			second.Byte(20, 21), second.Byte(21, 20))
 	}
 	first := relationFrom(groups, sim.ScriptROM1.Profile())
 	if first.Width() != 50 || first.Byte(49, 1) != 1 || first.Byte(55, 1) != 0 || first.Byte(1, 18) != 0 {

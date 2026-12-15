@@ -298,13 +298,26 @@ func (w *World) sessionSackPass() {
 	limit := int(w.bounds.Width) / 2
 	for len(w.sacks) > limit {
 		s := w.sacks[0]
+		if w.savedCellPlanes != nil || s.ObjectID != 0 && w.savedObjects != nil {
+			n := w.sourceMutationCopy(0)
+			n.sacks = n.sacks[1:]
+			if n.savedCellPlanes != nil {
+				if _, issue := n.removeSavedSackCell(uint16(s.X) | uint16(s.Y)<<8); issue != "" {
+					return
+				}
+			}
+			if s.ObjectID != 0 && n.savedObjects != nil {
+				if err := n.savedObjects.RetireSack(s.ObjectID, s.Gold); err != nil {
+					return
+				}
+				if err := n.validateSavedObjects(); err != nil {
+					return
+				}
+			}
+			*w = n
+			continue
+		}
 		w.sacks = w.sacks[1:]
-		if w.savedCellPlanes != nil {
-			w.removeSavedSackCell(uint16(s.X) | uint16(s.Y)<<8)
-		}
-		if s.ObjectID != 0 && w.savedObjects != nil {
-			_ = w.savedObjects.RetireSack(s.ObjectID, s.Gold)
-		}
 	}
 	if w.rng.uniform(20) != 0 || len(w.sacks) >= limit || w.bounds.Width <= 20 || w.bounds.Height <= 20 {
 		return
