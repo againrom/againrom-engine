@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"maps"
+	"strconv"
 )
 
 // TestPlayHeroes is the number of kinds a hero is, in the order male
@@ -31,6 +32,10 @@ type TestPlayCard struct {
 	// takes, as a mask with bit n for the row's nth value; a switch row has
 	// none.
 	Picks [TestPlayMostRows]uint8
+	// Looks is the picture of the character dressed as the choice row's nth
+	// value, by that number; nil where the game holds none, and the card
+	// then shows Portrait.
+	Looks [TestPlayMostRows]*image.RGBA
 }
 
 // TestPlayMostRows is the most rows after the plays row that the window
@@ -105,6 +110,16 @@ type testPartyPrompt struct {
 	// It belongs to the window; the remembered choice takes it only when the
 	// map maker changes the hero's card or presses Start.
 	heroIn bool
+	// gear is the open select of a choice row's values on one card.
+	gear *testPartyGear
+}
+
+// testPartyGear is the open select of a choice row: the grid row and card
+// it stands on, and the choice list of the values the card is offered.
+type testPartyGear struct {
+	row, card int
+	choices   choiceList
+	list      *Picker
 }
 
 // testPartyHeroKey is the key the hero's card is remembered by.
@@ -344,8 +359,14 @@ func (e *MapEditor) testPartySpec() popupSpec {
 // box of a row the card is not offered for shows no tick.
 func testPartyCell(row int, rows []TestPlayRow, c TestPlayCard, name string, m TestPlayMember, custom bool, word func(string) string) popupGridCell {
 	if row == testPartyRowPlays {
-		cell := popupGridCell{Icon: c.Portrait, Tip: name, Pressed: m.On, Ticked: m.On, Inert: !custom}
-		if c.Portrait == nil {
+		face := c.Portrait
+		for i, r := range rows {
+			if v := int(m.Rows[i]); len(r.Values) > 0 && v > 0 && v < len(c.Looks) && c.Looks[v] != nil && c.Offered[i] {
+				face = c.Looks[v]
+			}
+		}
+		cell := popupGridCell{Icon: face, Tip: name, Pressed: m.On, Ticked: m.On, Inert: !custom}
+		if face == nil {
 			cell.Label = name
 		}
 		return cell
@@ -357,6 +378,12 @@ func testPartyCell(row int, rows []TestPlayRow, c TestPlayCard, name string, m T
 	if on && len(rows[i].Values) > 0 {
 		cell.Label = word(rows[i].Values[m.Rows[i]-1])
 	}
+	if len(rows[i].Values) > 0 && !cell.Inert {
+		if cell.Label == "" {
+			cell.Label = word("editor.switch.off")
+		}
+		cell.Label += " v"
+	}
 	if tip := rows[i].NoTip; tip != "" && !c.Offered[i] {
 		cell.Tip = word(tip)
 	}
@@ -366,6 +393,14 @@ func testPartyCell(row int, rows []TestPlayRow, c TestPlayCard, name string, m T
 // testPartyPress is a press on the party window: a box switches, Start
 // plays and Cancel or the close button leaves.
 func (e *MapEditor) testPartyPress(p image.Point) {
+	if g := e.prompt.party.gear; g != nil {
+		if d, ok := e.promptDropdown(); ok {
+			shut := func() { e.prompt.party.gear = nil }
+			d.press(e.bodyFont(), p, dropdownActs{Choose: e.testPartyChoose, Toggle: shut, Off: shut})
+			return
+		}
+		e.prompt.party.gear = nil
+	}
 	s, _ := e.promptSpec()
 	part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p)
 	switch {
@@ -402,30 +437,55 @@ func (e *MapEditor) testPartySwitch(row, card int) {
 	switch {
 	case row == testPartyRowPlays:
 		m.On = !m.On
+	case row > testPartyRowPlays && row <= len(p.rows) && c.Offered[row-1] && len(p.rows[row-1].Values) > 0:
+		e.testPartyOpenGear(row, card, m.Rows[row-1])
+		return
 	case row > testPartyRowPlays && row <= len(p.rows) && c.Offered[row-1]:
-		m.Rows[row-1] = testPartyNext(m.Rows[row-1], p.rows[row-1], c.Picks[row-1])
+		m.Rows[row-1] = 1 - min(m.Rows[row-1], 1)
 	default:
 		return
 	}
+	e.testPartyStore(c, m)
+}
+
+// testPartyStore remembers m as card c's choice.
+func (e *MapEditor) testPartyStore(c TestPlayCard, m TestPlayMember) {
 	e.testPartyKeep(testPartyKey(c), m)
 	if c.Hero {
-		p.heroIn = false
+		e.prompt.party.heroIn = false
 	}
 	e.savePanels()
 }
 
-// testPartyNext is the value after v in a row: a switch row flips, and a
-// choice row takes the next of the card's values, then none.
-func testPartyNext(v uint8, r TestPlayRow, picks uint8) uint8 {
-	if len(r.Values) == 0 {
-		return 1 - min(v, 1)
-	}
-	for n := int(v) + 1; n <= len(r.Values); n++ {
-		if picks&(1<<n) != 0 {
-			return uint8(n)
+// testPartyOpenGear opens the select of the choice row on card: none, then
+// the values the card is offered, the value held marked.
+func (e *MapEditor) testPartyOpenGear(row, card int, held uint8) {
+	p := e.prompt.party
+	r := p.rows[row-1]
+	f := InspectionField{Choices: []InspectionChoice{{Value: 0, Label: e.word("editor.switch.off")}}}
+	for n, v := range r.Values {
+		if p.cards[card].Picks[row-1]&(1<<(n+1)) != 0 {
+			f.Choices = append(f.Choices, InspectionChoice{Value: int64(n + 1), Label: e.word(v)})
 		}
 	}
-	return 0
+	choices, list := e.openChoiceList(f, strconv.Itoa(int(held)), func(n int) int { return min(10, n) })
+	p.gear = &testPartyGear{row: row, card: card, choices: choices, list: list}
+}
+
+// testPartyChoose sets the open select's value from its list row and
+// closes it.
+func (e *MapEditor) testPartyChoose(row int) {
+	p := e.prompt.party
+	g := p.gear
+	p.gear = nil
+	i := g.choices.index(row)
+	if i < 0 {
+		return
+	}
+	c := p.cards[g.card]
+	m := e.testPartyMember(c)
+	m.Rows[g.row-1] = uint8(g.choices.field.Choices[i].Value)
+	e.testPartyStore(c, m)
 }
 
 // testPartyGo leaves the party window and plays the map with the choice,

@@ -689,6 +689,13 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 		face := composeMemberPortrait(x.archives.artSource(), x.units, 0, mapload.EquipmentFromParty(p), p).Figure
 		card := guestCard(x.table, p.Mage, in.guestKits(g, town, ref))
 		card.Name, card.Key, card.Portrait = x.inspectionUTF8(x.messageUTF8([]byte(p.Name))), g.Character, ui.SpeakerPortrait(face, image.Rectangle{})
+		for n, v := range mod.GuestGears {
+			for i, r := range mod.GuestRows {
+				if len(r.Values) > 0 && card.Picks[i]&(1<<(n+1)) != 0 {
+					card.Looks[n+1] = x.guestLook(in, g, v, town, ref, selector)
+				}
+			}
+		}
 		cards = append(cards, card)
 		members = append(members, g)
 	}
@@ -783,4 +790,20 @@ func (x *MapInspector) testMissionOf(row *editRow, source string) (mod.Mission, 
 		return mod.Mission{}, wordErr("editor.err.noinstall")
 	}
 	return testMissionPlans[row.testMission](x, source)
+}
+
+// guestLook is the picture of guest g dressed as gear value v: the member
+// the grant builds for that value, drawn as the card's portrait is; nil when
+// he cannot be built so.
+func (x *MapInspector) guestLook(in townInstall, g mod.GuestMember, v string, town int, ref []mapload.PartyMember, selector int) *image.RGBA {
+	g.Gear = v
+	p, err := in.guestMember(g, town, ref, selector)
+	if err == nil {
+		err = grantGearChoice(&p, g, in.table)
+	}
+	if err != nil {
+		return nil
+	}
+	face := composeMemberPortrait(x.archives.artSource(), x.units, 0, mapload.EquipmentFromParty(p), p).Figure
+	return ui.SpeakerPortrait(face, image.Rectangle{})
 }

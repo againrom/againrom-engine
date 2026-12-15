@@ -159,6 +159,17 @@ func (e *MapEditor) promptDropdown() (dropdown, bool) {
 		list, open = e.prompt.area.choice, e.prompt.area.open
 	case e.prompt.list != nil && e.prompt.fields():
 		list, open = e.prompt.list, true
+	case e.prompt.kind == promptTestParty && e.prompt.party != nil && e.prompt.party.gear != nil:
+		g := e.prompt.party.gear
+		cell, ok := e.controlPromptGridCellRect(g.row, g.card)
+		if !ok {
+			return dropdown{}, false
+		}
+		held := ""
+		if rows := g.list.Rows(); g.list.Selection() >= 0 && g.list.Selection() < len(rows) {
+			held = rows[g.list.Selection()].Text
+		}
+		return e.rowDropdown(cell, held, g.list, min(10, g.list.Len()), true, false), true
 	default:
 		return dropdown{}, false
 	}

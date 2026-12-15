@@ -453,6 +453,8 @@ func (e *MapEditor) keyEscape(string) error {
 		e.message = ""
 	case e.prompt.kind == promptAreaTrigger && e.prompt.area.open:
 		e.prompt.area.open = false
+	case e.prompt.kind == promptTestParty && e.prompt.party != nil && e.prompt.party.gear != nil:
+		e.prompt.party.gear = nil
 	case e.prompt.open():
 		e.cancelPopup()
 	case e.searchTyping():

@@ -16,12 +16,18 @@ import (
 type partyEdits struct {
 	mapPanelEdits
 	cards  []TestPlayCard
+	rows   []TestPlayRow
 	byHero func(hero int) []TestPlayCard
 	heroes []int
 	chosen [][]TestPlayMember
 }
 
-func (p *partyEdits) TestPlayRows() []TestPlayRow { return testRows() }
+func (p *partyEdits) TestPlayRows() []TestPlayRow {
+	if p.rows != nil {
+		return p.rows
+	}
+	return testRows()
+}
 func (p *partyEdits) TestPlayCards(hero int) []TestPlayCard {
 	if p.byHero != nil {
 		return p.byHero(hero)
