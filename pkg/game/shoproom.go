@@ -3,7 +3,6 @@ package game
 import (
 	"fmt"
 	"reflect"
-	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
@@ -1215,13 +1214,20 @@ func (t *shopController) shopPackStacks() []sim.ItemStack {
 func (t *shopController) shopPackUnits() [][]sim.ItemInstance {
 	var out [][]sim.ItemInstance
 	join := t.shopJoin(true)
+	// Equal units share a code: compare only with the stacks of that code.
+	byCode := map[uint16][]int{}
 	for _, item := range t.shopPackItemInstances() {
-		found := slices.IndexFunc(out, func(units []sim.ItemInstance) bool {
-			return join(shopItemFromInstance(units[0], 1), shopItemFromInstance(item, 1))
-		})
+		found := -1
+		for _, k := range byCode[item.Code] {
+			if join(shopItemFromInstance(out[k][0], 1), shopItemFromInstance(item, 1)) {
+				found = k
+				break
+			}
+		}
 		if found >= 0 {
 			out[found] = append(out[found], item)
 		} else {
+			byCode[item.Code] = append(byCode[item.Code], len(out))
 			out = append(out, []sim.ItemInstance{item})
 		}
 	}

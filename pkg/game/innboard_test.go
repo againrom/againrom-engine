@@ -109,6 +109,14 @@ func TestInnRowGivenABoardShowsItsPageCaptionsAndActions(t *testing.T) {
 	if s.visit.given != 0 {
 		t.Fatalf("Get on the first card marks %d, want 0", s.visit.given)
 	}
+	s.ActivateTownSquare(1)
+	if s.visit.given != -1 {
+		t.Fatalf("a double click on the marked card leaves mark %d, want -1 as Get does", s.visit.given)
+	}
+	s.ActivateTownSquare(1)
+	if s.visit.given != 0 {
+		t.Fatalf("a double click on an offered card marks %d, want 0 as Get does", s.visit.given)
+	}
 	s.Back()
 	taken := w.CurrentPolicy().ROM2.InnQuests
 	if s.MissionShopOpen() || len(taken) != 1 || taken[0].State != 0 || taken[0].Count != 2 {

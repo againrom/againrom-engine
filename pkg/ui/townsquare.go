@@ -40,6 +40,11 @@ type TownSquareSelector interface {
 	SelectTownSquare(i int)
 }
 
+// TownSquareActivator is the seam a double click on seat row i crosses.
+type TownSquareActivator interface {
+	ActivateTownSquare(i int) TownAction
+}
+
 // TownSquareButtonScreen handles a room button independent of its row action.
 type TownSquareButtonScreen interface {
 	TownSquareButton(i int) TownAction

@@ -771,7 +771,10 @@ type App struct {
 	// townSurfacePairKey is the occupant key of the cell the previous town
 	// surface press hit.
 	townSurfacePairKey string
-	dialoguePress      dialoguePointerPress
+	// The square's held press was a second press; the previous release's seat.
+	townSquarePressDouble bool
+	townSquarePair        TownSquareControl
+	dialoguePress         dialoguePointerPress
 	// noticePress is an outcome panel's button press latch (MENU-116).
 	noticePress buttonLatch
 	// reply is the reply rows' press and pointer memory.
@@ -3063,6 +3066,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				s.TownSquarePress(p, false)
 			}
 		}
+		if in.PrimaryPressed {
+			a.townSquarePressDouble = in.PrimaryDouble
+		}
 		if in.PrimaryReleased {
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
 				if button, shown := townDialogueButton(a.flow.town); shown && p.In(button) {
@@ -3096,6 +3102,12 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						if s, ok := a.flow.town.(TownSquareSelector); ok {
 							s.SelectTownSquare(c.Door)
 						}
+						// A double click on the same seat runs its button.
+						if s, ok := a.flow.town.(TownSquareActivator); ok && a.townSquarePressDouble && c == a.townSquarePair {
+							a.flow.applyTownAction(s.ActivateTownSquare(c.Door))
+							a.syncViewerLayout()
+						}
+						a.townSquarePair = c
 					case TownSquareControlButton:
 						if s, ok := a.flow.town.(TownSquareButtonScreen); ok {
 							a.flow.applyTownAction(s.TownSquareButton(c.Door))

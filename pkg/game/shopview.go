@@ -114,9 +114,10 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 		v.ShelfGems = true
 		v.ShelfBack, v.ShelfForward = t.shelfBase > 0, t.shelfCanTurnForward()
 	}
-	t.packBase = min(t.packBase, t.packScrollMax())
+	stacks := t.shopPackStacks()
+	t.packBase = min(t.packBase, packScrollOf(len(stacks)))
 	v.PackOffset = t.packBase
-	v.PackBack, v.PackForward = t.packBase > 0, t.packBase < t.packScrollMax()
+	v.PackBack, v.PackForward = t.packBase > 0, t.packBase < packScrollOf(len(stacks))
 	if t.shopChosen >= 0 && t.shopChosen < len(t.rack()) {
 		room := t.rack()[t.shopChosen]
 		v.ShelfName = t.rackName(t.shopChosen)
@@ -147,9 +148,8 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 	// (SHOP-SCREEN-036 arm a, SHOP-MONEY-048). It scrolls with the list, so it
 	// leaves the strip when the strip is turned past it. It is the list's
 	// first element, or its last where the room's rules say so (packStack).
-	stacks := t.shopPackStacks()
 	for i := 0; i < len(v.Pack); i++ {
-		k := t.packStack(i)
+		k := t.packStackOf(i, len(stacks))
 		switch {
 		case k == -1:
 			v.Pack[i] = ui.ShopCell{Money: true, MoneySigned: t.pageRules().MoneySigned, Count: uint32(purse)}
@@ -184,28 +184,13 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 				v.SlotIcon[n] = t.shopItemIcon(item)
 			}
 		}
-		// THE SUPPRESSED PICTURE STANDS IN FOR THE ORDINARY ONE (1005 round
-		// 2, world.go's own dollSubject restated): only for the SAME member
-		// the drag machine is lifting a slot off (shopSuppressMember == i,
-		// dollSuppressOwner's own check restated), and only while
-		// refreshShopDrag has actually composed one.
-		//
-		// shopStepMember DOES NOT call composeShopFaces (round-2 adversarial
-		// review, item 3 — this comment previously claimed it does, which was
-		// false, composeShopFaces runs once, on room entry and on every mutation
-		// that changes what is worn, never on a bare picker step). The member
-		// guard below is NOT REACHABLE THROUGH TODAY'S OWN INPUT WIRING — a
-		// picker press and a held doll drag both need the same physical button, so
-		// app.go's drive can never interleave them — but IS reachable at this
-		// model's own API, one call at a time (ShopSuppressDoll then
-		// shopStepMember with no composeShopFaces between), which is how
-		// TestShopScreenNeverSubstitutesAnotherMembersSuppressedFigure
-		// (shopdrag_test.go) exercises it directly and mutation-witnesses the
-		// guard rather than merely asserting it is unreachable.
-		//
-		// It is applied after the room's dress step below, which may set the
-		// figure and mask from the room's own pane (the second game's rooms
-		// do) and would otherwise draw the lifted item back.
+		// The suppressed picture stands in for the ordinary one only for the
+		// member the drag lifts a slot off, and only once refreshShopDrag has
+		// composed one. It is applied after the room's dress step below, which
+		// may set the figure and mask and would otherwise draw the item back.
+		// A picker step does not recompose the faces, so the member guard
+		// below is reachable through ShopSuppressDoll then shopStepMember
+		// (TestShopScreenNeverSubstitutesAnotherMembersSuppressedFigure).
 	}
 	if t.shop.dress != nil {
 		t.shop.dress(&v)
@@ -1071,9 +1056,10 @@ func (t *shopController) tableScrollMax() int {
 // packScrollMax is the furthest the strip turns: the last element is in the
 // last slot and nothing scrolls into empty slots. The list is the money element
 // and the stacks, so five or fewer never scroll.
-func (t *shopController) packScrollMax() int {
-	return max(0, len(t.shopPackStacks())+1-len(ui.ShopScreenView{}.Pack))
-}
+func (t *shopController) packScrollMax() int { return packScrollOf(len(t.shopPackStacks())) }
+
+// packScrollOf is packScrollMax for a pack of n stacks.
+func packScrollOf(n int) int { return max(0, n+1-len(ui.ShopScreenView{}.Pack)) }
 
 // clampGridBase keeps a grid's first index inside a list of n items, on a
 // multiple of step. A list shorter than one step is always shown from 0.

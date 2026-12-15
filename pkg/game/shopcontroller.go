@@ -220,11 +220,19 @@ func (t *shopController) pageRules() town.ShopSpec {
 // money first, or after the stacks when the room's rules say so. An index
 // past the stacks names no stack; its caller refuses it.
 func (t *shopController) packStack(i int) int {
+	if !t.pageRules().MoneyLast {
+		return t.packBase + i - 1
+	}
+	return t.packStackOf(i, len(t.shopPackStacks()))
+}
+
+// packStackOf is packStack for a pack of n stacks.
+func (t *shopController) packStackOf(i, n int) int {
 	k := t.packBase + i
 	if !t.pageRules().MoneyLast {
 		return k - 1
 	}
-	if k == len(t.shopPackStacks()) {
+	if k == n {
 		return -1
 	}
 	return k

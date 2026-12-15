@@ -514,3 +514,21 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 	}
 	return seats, placeNotePerson(r.Seats, v.Size(), font, t.questCardText(w, o), portrait)
 }
+
+// ActivateTownSquare is a double click on a quest card: the Get button's action.
+func (t *townScreen) ActivateTownSquare(i int) ui.TownAction {
+	if !t.questPage() {
+		return ui.TownAction{}
+	}
+	d := t.townDescription()
+	r := t.pageRoom(d.Room(t.roomName()))
+	if r == nil {
+		return ui.TownAction{}
+	}
+	for b := range r.Buttons {
+		if verb, ok := innButtonVerb(r.Buttons[b].Name); ok && verb == innGet {
+			return t.TownSquareButton(b)
+		}
+	}
+	return ui.TownAction{}
+}
