@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -514,6 +515,11 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	s.in.Words.Hover[mainSlotQuestCard+1], s.in.Words.Hover[mainSlotQuestPanel] = "KILL %d MONSTERS. NAME: %s.", "QUESTS:"
 	s.in.Words.QuestFailed = ui.AuthoredWords().QuestFailed
 	line := s.questCardText(w, *seats[1].quest)
+	leveled := *seats[1].quest
+	leveled.Level = 4
+	if got := s.questCardText(w, leveled); !strings.HasPrefix(got, "KILL 3 MONSTERS. NAME: ") || !strings.HasSuffix(got, "(4).") {
+		t.Fatalf("hunt card of count 3 and level 4 reads %q, want the level in brackets", got)
+	}
 	v.f.live.tiers = map[sim.EntityID]int{sim.EntityID(v.f.live.mission.ids[0]): 2}
 	if _, tier, _, _ := s.questTarget(w, sim.InnOption{Kind: 4, Subject: uint32(v.f.live.mission.ids[0])}); tier != 2 {
 		t.Fatalf("an escort card names level %d, want its unit's level 2", tier)

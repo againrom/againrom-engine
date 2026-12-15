@@ -55,6 +55,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A mage struck from outside its reach now heals a wounded ally or itself before it casts its armed spell.
 - [ROM2] After leaving a multiplayer session the character list shows the character as it is now, not as it was before the session.
 - [ROM2] The Inn award cells on a multiplayer map are drawn as the shop's cells with the amount in the corner and SELECTED on the chosen one, and a finished quest stays in the QUESTS list until its reward is taken.
+- [ROM2] An Inn quest card names the level of the creature in brackets, so a hunt of first-tier goblins reads GOBLIN(1) instead of the kill count.
 
 ### For map makers and modders
 

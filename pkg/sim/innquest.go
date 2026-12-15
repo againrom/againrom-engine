@@ -426,6 +426,7 @@ type InnOption struct {
 	// Class is a hunt's map class, of the first unit of its key; -1 when
 	// none has it, and zero on every other kind.
 	Class int32
+	Level uint8
 	quest int
 	prize int
 }
@@ -479,8 +480,13 @@ func (o InnOption) Seconds() uint32 { return o.Duration >> 4 }
 // longer holds has none.
 func (q InnQuest) option(w *World, i int) (InnOption, bool) {
 	o := InnOption{Key: fmt.Sprintf("quest%d", q.Kind), Kind: q.Kind, Subject: q.Subject, Party: q.Party, Count: q.Count, Duration: q.Duration, Target: q.Target, Giver: q.Giver, quest: i}
-	if row, _ := innKindOf(q.Kind); row.subject == InnSubjectKey {
-		o.Class = w.innHuntClass(q.Subject)
+	switch row, _ := innKindOf(q.Kind); row.subject {
+	case InnSubjectKey:
+		o.Class, o.Level = w.innHuntClass(q.Subject), uint8(q.Subject>>8)
+	case InnSubjectUnit:
+		if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 {
+			o.Level = w.innLevel(w.entities[i])
+		}
 	}
 	if q.Target == 0 {
 		return o, true

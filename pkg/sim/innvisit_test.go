@@ -648,6 +648,18 @@ func TestSessionInnGatesRefuseOffersAndHuntCountsEveryKill(t *testing.T) {
 	if q := rows[0]; q.Count < 1 || q.Count > 4 || q.Reward != int32(q.Count)*(0x55+int32(q.Subject>>8)) {
 		t.Fatalf("hunt %+v, want 1..4 of a key held by one unit, paying the count times its row's value", q)
 	}
+	hunts := 0
+	for _, o := range v.InnOptions(w) {
+		if o.Kind == innHunt {
+			hunts++
+			if o.Level != uint8(rows[0].Subject>>8) || o.Level == 0 {
+				t.Fatalf("hunt option level %d, want the key's level byte %d", o.Level, rows[0].Subject>>8)
+			}
+		}
+	}
+	if hunts != 1 {
+		t.Fatalf("the Inn lists %d hunt options, want 1", hunts)
+	}
 	rows[0].Subject, rows[0].State, rows[0].Count = 0x355, innActive, 3
 	w.entities = append(w.entities, unit(9, 0x55, 0), unit(10, 0x55, 0), unit(11, 0x55, 0))
 	killInnUnit(w, 8, 1)

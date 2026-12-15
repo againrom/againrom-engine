@@ -374,7 +374,7 @@ func (t *townScreen) questLandmark(w *sim.World, at image.Point) string {
 }
 
 // questCardText is an offer's card line, main text row 284+kind formatted
-// as the owner's pictures show it: a unit's name carries its count.
+// as the owner's pictures show it: a unit's name carries its level.
 func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 	card, known := sim.InnCardOf(o.Kind)
 	if !known {
@@ -386,7 +386,7 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 	}
 	class, _, at, placed := t.questTarget(w, o)
 	name, _ := ui.DisplayName(ui.InspectionUnit, "", int(class), &t.in.Words)
-	name = fmt.Sprintf("%s(%d)", name, max(o.Count, 1))
+	name = fmt.Sprintf("%s(%d)", name, max(o.Level, 1))
 	if card.Placed && !placed {
 		return ""
 	}

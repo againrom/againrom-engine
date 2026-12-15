@@ -137,7 +137,7 @@ type InnCardArg uint8
 
 const (
 	InnCardArgCount      InnCardArg = iota // the count
-	InnCardArgName                         // unit name with its count
+	InnCardArgName                         // unit name with its level
 	InnCardArgRegionAt                     // region of the named place
 	InnCardArgLandmarkAt                   // landmark of the named place
 	InnCardArgRegionDest                   // region of the target Inn
