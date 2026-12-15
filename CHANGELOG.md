@@ -56,6 +56,7 @@ modder or developer can notice gets no entry.
 - [ROM2] After leaving a multiplayer session the character list shows the character as it is now, not as it was before the session.
 - [ROM2] The Inn award cells on a multiplayer map are drawn as the shop's cells with the amount in the corner and SELECTED on the chosen one, and a finished quest stays in the QUESTS list until its reward is taken.
 - [ROM2] An Inn quest card names the level of the creature in brackets, so a hunt of first-tier goblins reads GOBLIN(1) instead of the kill count.
+- [ROM2] Fixed an item a hero joined a multiplayer session with being duplicated through the Shop table when dropped from the doll and worn again.
 
 ### For map makers and modders
 

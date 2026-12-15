@@ -310,12 +310,14 @@ func (t *townScreen) dropMissionShop() {
 func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 	v := t.visit
 	shop, bag, gold := cloneShopMutation(t.deal()), cloneItemInstances(*v.pack), t.sess.Town.gold
+	party := mapload.CloneParty(t.sess.Carried)
 	a := act()
 	if t.visit != v {
 		return a
 	}
 	if !t.commitMissionDeal(v) {
-		*t.deal(), *v.pack, t.sess.Town.gold = *shop, bag, gold
+		*t.deal(), *v.pack, t.sess.Town.gold, t.sess.Carried = *shop, bag, gold, party
+		t.composeShopFaces()
 		v.keepStock(t.deal())
 		return ui.TownAction{}
 	}
@@ -397,7 +399,7 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit) (taken []sim.ItemIns
 			taken = append(taken, now)
 		}
 		if k := slices.IndexFunc(stacks, func(s sim.ItemStack) bool { return sim.SameUnit(want, s.Instance(), sim.UnitDeal) }); k < 0 || avail[k] == 0 {
-			bought = append(bought, sim.StackItem(want, 1))
+			bought = append(bought, newWorldUnit(want))
 		} else {
 			avail[k]--
 		}
@@ -455,9 +457,7 @@ func shopDealDiff(stacks []sim.ItemStack, held, taken []sim.ItemInstance, rule *
 				}
 				takenUsed[k], used[j] = true, true
 				sold = append(sold, e)
-				h := rule.worldOf(table, held[j])
-				h.ObjectID = 0
-				bought = append(bought, sim.StackItem(h, 1))
+				bought = append(bought, newWorldUnit(rule.worldOf(table, held[j])))
 			}
 			continue
 		}
@@ -475,12 +475,19 @@ func shopDealDiff(stacks []sim.ItemStack, held, taken []sim.ItemInstance, rule *
 	}
 	for j, h := range held {
 		if !used[j] {
-			h = rule.worldOf(table, h)
-			h.ObjectID = 0
-			bought = append(bought, sim.StackItem(h, 1))
+			bought = append(bought, newWorldUnit(rule.worldOf(table, h)))
 		}
 	}
 	return sold, bought
+}
+
+// newWorldUnit is a unit the page puts into the world's pack: one unit that
+// holds no saved object, since the world refuses a bought unit that names
+// one and the unit the page took from the doll or the table still names its
+// own.
+func newWorldUnit(u sim.ItemInstance) sim.ItemStack {
+	u.ObjectID = 0
+	return sim.StackItem(u, 1)
 }
 
 func cloneItemInstances(items []sim.ItemInstance) []sim.ItemInstance {
