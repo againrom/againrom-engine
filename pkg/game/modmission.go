@@ -67,6 +67,11 @@ type guestHero struct {
 	FigureDir string
 }
 
+func guestHeroOf(party []mapload.PartyMember) *guestHero {
+	k := mapload.StartingHeroKind(mapload.HeroHold{Party: party})
+	return &guestHero{Mage: k.Mage(), FigureDir: string(data.FigureDirFor(k.Mage(), k.Female()))}
+}
+
 const maxWaitingGuests = 64
 
 // links are the chain's links from the first through the current one.
@@ -970,8 +975,7 @@ func (f *FrontEnd) startGuestMission(n int, w *sim.World, assigned *mod.Mission,
 	} else if g.leavesHeroOut() {
 		// The hero is in no member of the party, and the waiting party keeps
 		// his kind for the speakers whose face depends on it.
-		k := mapload.StartingHeroKind(mapload.HeroHold{Party: waiting})
-		g.hero = &guestHero{Mage: k.Mage(), FigureDir: string(data.FigureDirFor(k.Mage(), k.Female()))}
+		g.hero = guestHeroOf(waiting)
 	}
 	// Only a campaign mission's party waits where the campaign stands.
 	waits := assigned != nil && m.Campaign()

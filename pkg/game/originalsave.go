@@ -1043,7 +1043,15 @@ func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstal
 	}
 	candidate := plan.candidate
 	candidate.randomSession = &src.currentRandom
+	if src.guest != nil && src.guest.hero == nil && src.guest.leavesHeroOut() && len(src.guest.stash) != 0 {
+		if ref, _, err := f.waitingRegistry(src.guest.stash, nil, nil); err == nil && len(ref) != 0 {
+			src.guest.hero = guestHeroOf(ref)
+		}
+	}
 	candidate.guest = src.guest
+	if candidate.town != nil {
+		candidate.town.guest = src.guest
+	}
 	open := f.missionOpenerMode(src.campaign.mission, plan.restored, nil, plan.savedPurse, src.prepareMission(in, plan),
 		&candidate.activate, candidate.units, src.campaign.difficulty, candidate.town)
 	candidate.prepared.viewer, candidate.prepared.tick, candidate.prepared.order, candidate.prepared.cadence,

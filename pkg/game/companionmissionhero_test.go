@@ -240,7 +240,12 @@ func TestCompanionRecordJoinsOnTheMapThatHandsHimOver(t *testing.T) {
 func TestCompanionMissionKeepsTheChosenMainHero(t *testing.T) {
 	d := missionFlowData(t, false)
 	d.Missions[1].Guest, d.Missions[1].Chapter = 22, 30
-	f := missionFlowFront(t, false, d)
+	front := func() *FrontEnd {
+		f := missionFlowFront(t, false, d)
+		f.NPCFaces = partySpeakerFaces(t)
+		return f
+	}
+	f := front()
 	hero, ok := f.townInstall().character(mapload.CharacterSpec{Row: 28}, "Danath", nil)
 	if !ok {
 		t.Fatal("main hero definition was refused")
@@ -248,33 +253,50 @@ func TestCompanionMissionKeepsTheChosenMainHero(t *testing.T) {
 	fighter := string(data.FigureDirFor(false, false))
 	hero.ID, hero.StartingHero, hero.PlayerCharacter, hero.Mage, hero.FigureDir = "hero", true, true, false, fighter
 	f.Carried = []mapload.PartyMember{hero}
-	f.NPCFaces = partySpeakerFaces(t)
 	openMissionFlow(t, f, 10)
 	winMissionFlow(t, f, 11)
 	openMissionFlow(t, f, 11)
-	if len(f.liveParty) != 1 || f.liveParty[0].CompanionNPC != 22 {
-		t.Fatalf("mission 11 opened with %s, want companion 22", winRouteParty(f.liveParty))
-	}
-	if got := data.FigureDir(f.liveParty[0].FigureDir); got != data.FigureDirFor(true, true) {
-		t.Fatalf("companion 22 is drawn as %q, want the woman mage a male fighter meets", got)
-	}
-	if h := f.live.mission.hero; !h.Absent || h.Dir.Mage() || h.Dir.Female() {
-		t.Fatalf("the mission's main hero is %+v, want the chosen male fighter", h)
-	}
-	for _, c := range []struct {
-		speaker int
-		want    data.FigureDir
-	}{{22, data.FigureDirFor(true, true)}, {23, data.FigureDirFor(false, true)}} {
-		clear(f.live.figurePics)
-		f.live.SpeakerFace(c.speaker)
-		var got figureID
-		for key := range f.live.figurePics {
-			got = key.fig
+	check := func(when string, f *FrontEnd) {
+		t.Helper()
+		if len(f.liveParty) != 1 || f.liveParty[0].CompanionNPC != 22 {
+			t.Fatalf("%s: mission 11 opened with %s, want companion 22", when, winRouteParty(f.liveParty))
 		}
-		if got.Dir != c.want {
-			t.Errorf("speaker %d is drawn as %q, want %q", c.speaker, got.Dir, c.want)
+		if got := data.FigureDir(f.liveParty[0].FigureDir); got != data.FigureDirFor(true, true) {
+			t.Fatalf("%s: companion 22 is drawn as %q, want the woman mage a male fighter meets", when, got)
+		}
+		if h := f.live.mission.hero; !h.Absent || h.Dir.Mage() || h.Dir.Female() {
+			t.Errorf("%s: the mission's main hero is %+v, want the chosen male fighter", when, h)
+		}
+		for _, c := range []struct {
+			speaker int
+			want    data.FigureDir
+		}{
+			{21, data.FigureDirFor(false, false)},
+			{22, data.FigureDirFor(true, true)},
+			{23, data.FigureDirFor(false, true)},
+		} {
+			clear(f.live.figurePics)
+			f.live.SpeakerFace(c.speaker)
+			var got figureID
+			for key := range f.live.figurePics {
+				got = key.fig
+			}
+			if got.Dir != c.want {
+				t.Errorf("%s: speaker %d is drawn as %q, want %q", when, c.speaker, got.Dir, c.want)
+			}
 		}
 	}
+	check("fresh", f)
+	saved := guestMissionSave(t, f)
+	g := front()
+	open, town, err := g.RestoreOriginal(saved)
+	if err != nil || town {
+		t.Fatalf("LOAD: town %t, err %v", town, err)
+	}
+	if _, _, _, _, _, _, _, _, _, _, err := open(); err != nil {
+		t.Fatal(err)
+	}
+	check("after LOAD", g)
 }
 
 // A chain whose links land two companions, 22 then 23, loads and saves; both
