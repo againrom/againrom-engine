@@ -2624,8 +2624,8 @@ func (w *World) autoCastOrder(ci int) []SpellRule {
 		return []SpellRule{armed}
 	}
 	var order []SpellRule
-	// An engaged mage tries its armed row before the idle heal (owner).
-	armedFirst := hasArmed && w.engaged(ci)
+	// An engaged mage tries its armed row first; the heal arm's mage never does.
+	armedFirst := hasArmed && w.engaged(ci) && !w.healArmRules(w.entities[ci])
 	if armedFirst {
 		order = append(order, armed)
 	}

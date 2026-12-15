@@ -210,3 +210,24 @@ func TestTheHealArmConditionReadsReachNotEngagement(t *testing.T) {
 		}
 	}
 }
+
+// TestAPlayerMageStruckFromOutsideItsReachHealsBeforeItsArmedRow: the idle heal
+// comes before the armed row.
+func TestAPlayerMageStruckFromOutsideItsReachHealsBeforeItsArmedRow(t *testing.T) {
+	t.Parallel()
+
+	mage := acCaster(1, 2, 2, 50, 1<<6|1<<1, 1)
+	mage.Owner, mage.Reach, mage.HP, mage.HealthRegenPeriod = SelfSlot, 1, 100, 100
+	ally := spEnt(2, 3, 2)
+	ally.Owner, ally.HP, ally.Mind, ally.HealthRegenPeriod = SelfSlot, 40, 20, 100
+	archer := spEnt(3, 2, 9)
+	archer.Owner, archer.Reach = 2, 8
+	archer.DamageBase, archer.AlwaysHits, archer.ScanRange = 3, true, 10
+	archer.HP, archer.MaxHP = 30000, 30000
+	archer.HasAttackTarget, archer.AttackTarget = true, 1
+	w := hlWorld(t, 71, acEnemies(t), []SpellRule{hlHeal(), hlArrow()}, mage, ally, archer)
+	order := w.autoCastOrder(0)
+	if len(order) < 2 || !order[0].Restorative || order[1].ID != 1 {
+		t.Fatalf("the first game's order is %v, want the idle heal then the armed row", order)
+	}
+}

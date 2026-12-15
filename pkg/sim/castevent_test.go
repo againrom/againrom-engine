@@ -154,7 +154,7 @@ func TestInBattleAnArmedAttackingRowKeepsPriorityOverAKnownHeal(t *testing.T) {
 
 	caster := acCaster(1, 2, 2, 50, (1<<1)|(1<<6), 1)
 	caster.Owner = 1
-	enemy := spEnt(2, 4, 4)
+	enemy := spEnt(2, 2, 3)
 	enemy.Owner = 2
 	enemy.HasAttackTarget, enemy.AttackTarget = true, caster.ID
 	hurt := spEnt(3, 3, 3)
