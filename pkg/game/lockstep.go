@@ -1,0 +1,447 @@
+package game
+
+import (
+	"fmt"
+	"slices"
+	"time"
+
+	"againrom/pkg/sim"
+)
+
+const (
+	// LockstepTurnTicks is the fixed number of world ticks in one lockstep turn.
+	LockstepTurnTicks = 4
+
+	// LockstepCommandDelay is the turn offset at which commands issued during
+	// turn N are stamped to apply: the start of turn N + LockstepCommandDelay.
+	LockstepCommandDelay = 2
+
+	// LockstepHashInterval is the turn boundary interval at which each peer
+	// records World.Hash() for lockstep agreement checking.
+	LockstepHashInterval = 8
+)
+
+// TurnPacket is the one packet type exchanged between lockstep peers: one
+// human player's commands stamped for Turn, plus an optional boundary digest.
+type TurnPacket struct {
+	Turn      uint64
+	Player    uint32
+	Commands  []sim.Command
+	HasHash   bool
+	HashTurn  uint64
+	WorldHash uint64
+}
+
+// HashMismatch names the first turn boundary at which two human players'
+// world digests disagreed.
+type HashMismatch struct {
+	Turn    uint64
+	PlayerA uint32
+	HashA   uint64
+	PlayerB uint32
+	HashB   uint64
+}
+
+// TurnTransport carries TurnPackets for one local lockstep peer.
+// Send publishes a packet; Drain returns waiting packets in deterministic order.
+type TurnTransport interface {
+	Send(pkt TurnPacket) error
+	Drain() []TurnPacket
+}
+
+type turnHashLedger struct {
+	players       []uint32
+	byTurn        map[uint64]map[uint32]uint64
+	mismatch      *HashMismatch
+	verifiedTurns uint64
+}
+
+func newTurnHashLedger(players []uint32) turnHashLedger {
+	return turnHashLedger{
+		players: slices.Clone(players),
+		byTurn:  make(map[uint64]map[uint32]uint64),
+	}
+}
+
+func (l *turnHashLedger) record(turn uint64, player uint32, hash uint64) {
+	if !slices.Contains(l.players, player) {
+		return
+	}
+	row := l.byTurn[turn]
+	if row == nil {
+		row = make(map[uint32]uint64, len(l.players))
+		l.byTurn[turn] = row
+	}
+	if _, exists := row[player]; exists {
+		return
+	}
+	row[player] = hash
+
+	var firstSlot uint32
+	var firstHash uint64
+	diverged := false
+	for _, slot := range l.players {
+		h, ok := row[slot]
+		if !ok {
+			continue
+		}
+		if firstSlot == 0 {
+			firstSlot, firstHash = slot, h
+			continue
+		}
+		if h != firstHash {
+			diverged = true
+			if l.mismatch == nil || turn < l.mismatch.Turn {
+				l.mismatch = &HashMismatch{
+					Turn:    turn,
+					PlayerA: firstSlot,
+					HashA:   firstHash,
+					PlayerB: slot,
+					HashB:   h,
+				}
+			}
+			break
+		}
+	}
+	if len(row) == len(l.players) {
+		if !diverged {
+			l.verifiedTurns++
+		}
+		delete(l.byTurn, turn)
+	}
+}
+
+func (l *turnHashLedger) Mismatch() (HashMismatch, bool) {
+	if l.mismatch == nil {
+		return HashMismatch{}, false
+	}
+	return *l.mismatch, true
+}
+
+func normalizeLockstepPlayers(players []uint32) []uint32 {
+	out := make([]uint32, 0, len(players))
+	for _, slot := range players {
+		if slot != 0 {
+			out = append(out, slot)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+type turnPlayerKey struct {
+	turn   uint64
+	player uint32
+}
+
+// LoopbackTransport is the deterministic, in-process TurnTransport carrying
+// TurnPackets between human players on one machine and comparing their K-turn
+// boundary hashes.
+type LoopbackTransport struct {
+	players []uint32
+	inboxes map[uint32][]TurnPacket
+	sent    map[turnPlayerKey]bool
+	hashes  turnHashLedger
+}
+
+// NewLoopbackTransport creates an in-process deterministic loopback hub for
+// the given human player slots.
+func NewLoopbackTransport(players []uint32) *LoopbackTransport {
+	norm := normalizeLockstepPlayers(players)
+	inboxes := make(map[uint32][]TurnPacket, len(norm))
+	for _, slot := range norm {
+		inboxes[slot] = nil
+	}
+	return &LoopbackTransport{
+		players: norm,
+		inboxes: inboxes,
+		sent:    make(map[turnPlayerKey]bool),
+		hashes:  newTurnHashLedger(norm),
+	}
+}
+
+// Endpoint returns the TurnTransport bound to one human player slot.
+func (b *LoopbackTransport) Endpoint(player uint32) TurnTransport {
+	return &loopbackEndpoint{bus: b, player: player}
+}
+
+// Mismatch reports the first turn boundary whose recorded world hashes differed.
+func (b *LoopbackTransport) Mismatch() (HashMismatch, bool) {
+	return b.hashes.Mismatch()
+}
+
+// VerifiedBoundaries returns how many K-turn boundaries all players agreed on.
+func (b *LoopbackTransport) VerifiedBoundaries() uint64 {
+	return b.hashes.verifiedTurns
+}
+
+type loopbackEndpoint struct {
+	bus    *LoopbackTransport
+	player uint32
+}
+
+func (e *loopbackEndpoint) Send(pkt TurnPacket) error {
+	if e == nil || e.bus == nil {
+		return fmt.Errorf("game: nil loopback endpoint")
+	}
+	if pkt.Player != e.player || !slices.Contains(e.bus.players, pkt.Player) {
+		return fmt.Errorf("game: packet player %d does not match loopback endpoint %d", pkt.Player, e.player)
+	}
+	key := turnPlayerKey{turn: pkt.Turn, player: pkt.Player}
+	if e.bus.sent[key] {
+		return fmt.Errorf("game: duplicate packet for turn %d player %d", pkt.Turn, pkt.Player)
+	}
+	e.bus.sent[key] = true
+	if pkt.HasHash {
+		e.bus.hashes.record(pkt.HashTurn, pkt.Player, pkt.WorldHash)
+	}
+	for _, dst := range e.bus.players {
+		copyPkt := pkt
+		copyPkt.Commands = slices.Clone(pkt.Commands)
+		e.bus.inboxes[dst] = append(e.bus.inboxes[dst], copyPkt)
+	}
+	return nil
+}
+
+func (e *loopbackEndpoint) Drain() []TurnPacket {
+	if e == nil || e.bus == nil {
+		return nil
+	}
+	out := e.bus.inboxes[e.player]
+	e.bus.inboxes[e.player] = nil
+	return out
+}
+
+type turnSchedule struct {
+	localSlot uint32
+	players   []uint32
+	transport TurnTransport
+	nextTurn  uint64
+	packets   map[uint64]map[uint32]TurnPacket
+	hashes    turnHashLedger
+	elapsedUS int
+}
+
+func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport) (*turnSchedule, error) {
+	if transport == nil {
+		return nil, fmt.Errorf("game: lockstep schedule requires a transport")
+	}
+	norm := normalizeLockstepPlayers(players)
+	if len(norm) == 0 || !slices.Contains(norm, localSlot) {
+		return nil, fmt.Errorf("game: local slot %d is not in human players %v", localSlot, norm)
+	}
+	s := &turnSchedule{
+		localSlot: localSlot,
+		players:   norm,
+		transport: transport,
+		packets:   make(map[uint64]map[uint32]TurnPacket),
+		hashes:    newTurnHashLedger(norm),
+	}
+	for turn := uint64(0); turn < LockstepCommandDelay; turn++ {
+		if err := s.transport.Send(TurnPacket{Turn: turn, Player: localSlot}); err != nil {
+			return nil, err
+		}
+	}
+	s.receive()
+	return s, nil
+}
+
+func (s *turnSchedule) receive() {
+	for _, pkt := range s.transport.Drain() {
+		if !slices.Contains(s.players, pkt.Player) {
+			continue
+		}
+		if pkt.HasHash {
+			s.hashes.record(pkt.HashTurn, pkt.Player, pkt.WorldHash)
+		}
+		if pkt.Turn < s.nextTurn {
+			continue
+		}
+		row := s.packets[pkt.Turn]
+		if row == nil {
+			row = make(map[uint32]TurnPacket, len(s.players))
+			s.packets[pkt.Turn] = row
+		}
+		if _, exists := row[pkt.Player]; !exists {
+			row[pkt.Player] = pkt
+		}
+	}
+}
+
+func (s *turnSchedule) ready(turn uint64) bool {
+	s.receive()
+	row := s.packets[turn]
+	if len(row) < len(s.players) {
+		return false
+	}
+	for _, slot := range s.players {
+		if _, ok := row[slot]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, ok bool) {
+	if !s.ready(s.nextTurn) {
+		return 0, nil, false
+	}
+	turn = s.nextTurn
+	row := s.packets[turn]
+	type groupKey struct {
+		player uint32
+		tag    uint32
+	}
+	var nextTag uint32
+	var tags map[groupKey]uint32
+	for _, slot := range s.players {
+		pkt := row[slot]
+		for _, c := range pkt.Commands {
+			if sim.ListsUnits(c.Kind) {
+				if tags == nil {
+					tags = make(map[groupKey]uint32)
+				}
+				key := groupKey{player: slot, tag: c.Group}
+				mapped, exists := tags[key]
+				if !exists {
+					nextTag++
+					mapped = nextTag
+					tags[key] = mapped
+				}
+				c.Group = mapped
+			}
+			cmds = append(cmds, c)
+		}
+	}
+	delete(s.packets, turn)
+	s.nextTurn++
+	return turn, cmds, true
+}
+
+// attachLockstep binds mw to a lockstep turn schedule over transport for
+// localSlot, using the world's human player set. Single-player worlds without
+// attachLockstep stay on the immediate paceTo path.
+func (mw *mapWorld) attachLockstep(localSlot uint32, transport TurnTransport) error {
+	if mw == nil || mw.world == nil {
+		return fmt.Errorf("game: lockstep requires an open map world")
+	}
+	if localSlot == 0 {
+		localSlot = mw.localSlot
+	}
+	humans := mw.world.HumanOwners()
+	sched, err := newTurnSchedule(localSlot, humans, transport)
+	if err != nil {
+		return err
+	}
+	if mw.localSlot != localSlot {
+		mw.localSlot = localSlot
+		if mw.fog != nil {
+			mw.fog.refresh(mw.world, mw.localSlot)
+		}
+		if mw.view != nil {
+			mw.view.SetLocalOwner(mw.localSlot)
+			mw.push()
+		}
+	}
+	mw.lockstep = sched
+	return nil
+}
+
+func (mw *mapWorld) drainLocalPending() []sim.Command {
+	if len(mw.pending) == 0 {
+		mw.pendingIgnored = mw.pendingIgnored[:0]
+		return nil
+	}
+	out := make([]sim.Command, 0, len(mw.pending))
+	for i, c := range mw.pending {
+		if i < len(mw.pendingIgnored) && mw.pendingIgnored[i] {
+			continue
+		}
+		out = append(out, c)
+	}
+	mw.pending = mw.pending[:0]
+	mw.pendingIgnored = mw.pendingIgnored[:0]
+	return out
+}
+
+// tryLockstepTurn advances one ready turn (LockstepTurnTicks world ticks)
+// through mapWorld's one pending queue and tickStep path, and publishes the
+// local commands issued during turn N for turn N + LockstepCommandDelay.
+func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
+	s := mw.lockstep
+	if s == nil {
+		return 0, 0
+	}
+	turn, turnCmds, ready := s.takeReadyTurn()
+	if !ready {
+		return 0, 0
+	}
+	localCmds := mw.drainLocalPending()
+	mw.pending = append(mw.pending[:0], turnCmds...)
+	mw.pendingIgnored = mw.pendingIgnored[:0]
+	for _, c := range turnCmds {
+		if c.Entity != 0 {
+			mw.commanded[c.Entity] = true
+		}
+	}
+	var deferred []sim.Command
+	for i := 0; i < LockstepTurnTicks; i++ {
+		applied += mw.tickStep(nil, i == LockstepTurnTicks-1)
+		if len(mw.pending) > 0 {
+			deferred = append(deferred, mw.drainLocalPending()...)
+		}
+	}
+	localCmds = append(localCmds, deferred...)
+	pkt := TurnPacket{
+		Turn:     turn + LockstepCommandDelay,
+		Player:   s.localSlot,
+		Commands: localCmds,
+	}
+	if s.nextTurn%LockstepHashInterval == 0 {
+		pkt.HasHash = true
+		pkt.HashTurn = s.nextTurn
+		pkt.WorldHash = mw.world.Hash()
+	}
+	_ = s.transport.Send(pkt)
+	s.receive()
+	return LockstepTurnTicks, applied
+}
+
+// paceLockstepTo uses the wall clock only to decide when to try the next turn;
+// the ticks run come from the turn schedule (LockstepTurnTicks if ready, 0 if
+// waiting for a human player's packet), never from wall-clock elapsed ticks.
+func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
+	if mw.last.IsZero() {
+		mw.last = now
+		return 0, 0
+	}
+	elapsed := now.Sub(mw.last)
+	if elapsed <= 0 {
+		return 0, 0
+	}
+	mw.last = now.Add(-(elapsed % time.Microsecond))
+	if mw.stopped {
+		return 0, 0
+	}
+	turnPeriodUS := LockstepTurnTicks * mw.clock.Period()
+	if turnPeriodUS <= 0 {
+		turnPeriodUS = LockstepTurnTicks
+	}
+	mw.lockstep.elapsedUS += int(elapsed / time.Microsecond)
+	if mw.lockstep.elapsedUS < turnPeriodUS {
+		mw.lockstep.receive()
+		mw.view.SetPhase(0, mw.clock.Period())
+		return 0, 0
+	}
+	ticks, applied = mw.tryLockstepTurn()
+	if ticks > 0 {
+		mw.lockstep.elapsedUS -= turnPeriodUS
+		if mw.lockstep.elapsedUS >= turnPeriodUS {
+			mw.lockstep.elapsedUS = turnPeriodUS - 1
+		}
+	} else {
+		mw.lockstep.elapsedUS = turnPeriodUS
+	}
+	mw.view.SetPhase(0, mw.clock.Period())
+	return ticks, applied
+}

@@ -165,6 +165,7 @@ type mapWorld struct {
 	pending        []sim.Command
 	pendingIgnored []bool
 	deals          heldDeals
+	lockstep       *turnSchedule
 	commanded      map[sim.EntityID]bool
 	// silent holds the Players the Diplomacy Settings window marks silent
 	// (DIV-6299); it enters no simulation and no save.
@@ -2465,7 +2466,11 @@ func (mw *mapWorld) paced() {
 func (mw *mapWorld) deterministicFrame() {
 	mw.frameAdvance(func() {
 		if !mw.stopped {
-			mw.tick()
+			if mw.lockstep != nil {
+				mw.tryLockstepTurn()
+			} else {
+				mw.tick()
+			}
 		}
 		mw.view.SetPhase(0, mw.clock.Period())
 	})
@@ -3920,6 +3925,9 @@ func (mw *mapWorld) observePickups(settled []sim.SackPickupSettled) {
 // the unit the cursor named).
 func (mw *mapWorld) pickUpUnderfoot(id sim.EntityID) {
 	mw.pending = append(mw.pending, sim.PickUpUnderfoot(id))
+	if mw.lockstep != nil {
+		return
+	}
 	for _, settled := range mw.applyHeld().SackPickups {
 		switch taken := settled.SackPickup; settled.Outcome {
 		case sim.SackPickupOrder:
@@ -4122,6 +4130,10 @@ func (mw *mapWorld) paceTo(now time.Time) (ticks, applied int) {
 	// report. It runs AFTER this call's ticks, so it pushes the state the next
 	// frame is drawn from.
 	defer mw.pushReadout()
+
+	if mw.lockstep != nil {
+		return mw.paceLockstepTo(now)
+	}
 
 	if mw.unpaced {
 		// No elapsed-time or deadline test exists on this arm. One eligible

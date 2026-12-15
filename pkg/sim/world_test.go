@@ -19,7 +19,7 @@ func init() {
 	worldMethods = append(worldMethods, "SpellGame", "NativeMovers", "KeepsCastRetain", "ResidueOverBookCasts", "SavesMissionFog", "SkipsUnheldSelection", "RestoresCompanionObjective", "ShowMapFullCard", "UsesCellEntries", "SessionExtras", "SavedCellOrder", "EntityFootprintTarget")
 	worldMethods = append(worldMethods, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
 	worldWriters = append(worldWriters, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
-	worldMethods = append(worldMethods, "PlayerParticipants", "RestorePlayerParticipants", "SetPlayerParticipant", "CurrentPlayers", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent", "HumanOwner")
+	worldMethods = append(worldMethods, "PlayerParticipants", "RestorePlayerParticipants", "SetPlayerParticipant", "CurrentPlayers", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent", "HumanOwner", "HumanOwners")
 	worldWriters = append(worldWriters, "RestorePlayerParticipants", "SetPlayerParticipant", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent")
 	worldMethods = append(worldMethods, "ActorOrderProgress", "OrderSackPickup", "OrderMapPickup", "OrderSackCollect", "SackCollector", "PickUpSackUnderfoot", "SetSackDocuments", "SackPickupArrived")
 	worldWriters = append(worldWriters, "PickUpSackUnderfoot", "SetSackDocuments", "ReleaseUnitShot")

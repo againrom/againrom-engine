@@ -123,6 +123,17 @@ func (w *World) HumanOwner(owner uint32) bool {
 	}
 }
 
+// HumanOwners returns the world's human player roster slots in ascending order.
+func (w *World) HumanOwners() []uint32 {
+	var out []uint32
+	for slot := uint32(1); slot < scriptprofile.MaxPlayers; slot++ {
+		if w.HumanOwner(slot) {
+			out = append(out, slot)
+		}
+	}
+	return out
+}
+
 // syncHumanSlots rebuilds the human-owner set from the current Player
 // participant words. SelfSlot is always in the set, and an absent table or an
 // unlisted or ambiguous slot adds no other human owner (DIV-1569).
