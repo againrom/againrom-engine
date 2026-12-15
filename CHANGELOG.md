@@ -66,6 +66,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor and its MCP tools insert mod missions into the campaign chain (for example 10 → 11 → 12 → 20); a mission reached through AutoGetMission starts like the install's mission 20, with no world map screen, unless its row sets passage.
 - [BASE] The map editor's mod window, tab "World map", has a "Test path" button: with a mission selected it plays on the tab's map the travel path the game draws from the previous mission's point to the selected one. Esc or a second press stops it; the button is off, with the reason on hover, when no previous mission has a point.
 - [BASE] The map editor makes the map's mod folder itself when an action needs one (a speaker on the dialogue page of a map opened from a file or a new map), in the mods folder of the mod window's start screen; with no mods folder set it says so in words.
+- [BASE] One tavern character can offer several missions in a chapter: tavern rows take an order, the next row is offered once the current mission is taken, and the editor and its MCP tools add the next row.
 
 ## 0.171.0
 

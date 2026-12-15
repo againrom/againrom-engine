@@ -54,7 +54,16 @@ type OfferRow struct {
 	// row's NPC record: its face on the talk's pages that name no speaker
 	// and its figure in the row's talk cell. NPC still names the row.
 	Speaker int `json:"speaker,omitempty"`
+	// Order places a tavern talk row among the rows of its NPC record in
+	// one chapter and names it beside the town, chapter and NPC: the
+	// tavern seats the record once and offers the lowest order whose
+	// mission is not yet taken, won or heard (DIV-6355). The scenario's
+	// rows are order 0; a negative order stands before them.
+	Order int `json:"order,omitempty"`
 }
+
+// MaxOfferOrder bounds a tavern row's order on both sides of 0.
+const MaxOfferOrder = 64
 
 // LastsUntilWon is the Lasts of a row that stands until its mission is won.
 const LastsUntilWon = -1
@@ -256,18 +265,18 @@ const (
 	OfferMission = 3
 )
 
-// OfferKey names a row: town, chapter and NPC in a tavern, town, chapter and
-// mission in a shop or school, topic and NPC in an inn. Table is the mod
-// table that writes the row.
+// OfferKey names a row: town, chapter, NPC and order in a tavern, town,
+// chapter and mission in a shop or school, topic and NPC in an inn. Table
+// is the mod table that writes the row.
 type OfferKey struct {
-	Table                     OfferTable
-	Town, Chapter, Topic, NPC int
+	Table                            OfferTable
+	Town, Chapter, Topic, NPC, Order int
 }
 
 func (t OfferTable) Key(r OfferRow) OfferKey {
 	switch t = t.Catalog().Of(r); t {
 	case TavernTable:
-		return OfferKey{Table: t, Town: r.Town, Chapter: r.Chapter(), NPC: r.NPC}
+		return OfferKey{Table: t, Town: r.Town, Chapter: r.Chapter(), NPC: r.NPC, Order: r.Order}
 	case ShopTable, SchoolTable:
 		return OfferKey{Table: t, Town: r.Town, Chapter: r.Chapter(), Topic: r.Topic}
 	}
@@ -277,6 +286,9 @@ func (t OfferTable) Key(r OfferRow) OfferKey {
 func (k OfferKey) String() string {
 	switch k.Table {
 	case TavernTable:
+		if k.Order != 0 {
+			return fmt.Sprintf("town %d chapter %d npc %d order %d", k.Town, k.Chapter, k.NPC, k.Order)
+		}
 		return fmt.Sprintf("town %d chapter %d npc %d", k.Town, k.Chapter, k.NPC)
 	case ShopTable, SchoolTable:
 		return fmt.Sprintf("town %d chapter %d mission %d", k.Town, k.Chapter, k.Topic)
@@ -327,7 +339,7 @@ func (r OfferRow) Equal(o OfferRow) bool {
 		slices.Equal(r.Stages, o.Stages) && slices.Equal(r.Zero, o.Zero) && slices.Equal(r.Nonzero, o.Nonzero) &&
 		slices.Equal(r.One, o.One) && slices.Equal(r.Any, o.Any) &&
 		r.Place == o.Place && r.From == o.From && slices.Equal(r.When, o.When) && r.MissionKey == o.MissionKey && r.Talk == o.Talk && r.Lasts == o.Lasts &&
-		r.Once == o.Once && r.Speaker == o.Speaker
+		r.Once == o.Once && r.Speaker == o.Speaker && r.Order == o.Order
 }
 
 func (r OfferRow) Gates() [][]int { return [][]int{r.Zero, r.Nonzero, r.One, r.Any} }
@@ -346,7 +358,8 @@ func OfferErrorf(key OfferKey, format string, args ...any) error {
 }
 
 // validateOffers checks each row's bounds and key against its table; a
-// chapter names an NPC record once. A refusal is an OfferError.
+// chapter seats an NPC record in one town, its rows there told apart by
+// their order. A refusal is an OfferError.
 func (c *Catalog) validateOffers(towns map[int]bool) error {
 	t := c.OfferTable
 	switch {
@@ -457,10 +470,16 @@ func (c *Catalog) validateOffers(towns map[int]bool) error {
 				}
 			}
 		}
+		switch {
+		case r.Order < -MaxOfferOrder || r.Order > MaxOfferOrder:
+			return bad("order %d is outside the range %d to %d", r.Order, -MaxOfferOrder, MaxOfferOrder)
+		case r.Order != 0 && (!tavern || !talk):
+			return bad("order %d is stated on a row that is not a tavern talk", r.Order)
+		}
 		if tavern && talk {
 			for _, prior := range speaks[r.NPC] {
-				if r.meets(prior) {
-					return bad("npc %d already speaks in chapter %d, in the row %v; a chapter names an NPC record once",
+				if r.meets(prior) && (prior.Town != r.Town || prior.Order == r.Order) {
+					return bad("npc %d already speaks in chapter %d, in the row %v; an NPC record speaks in one town in a chapter, each further row with its own order",
 						r.NPC, max(r.Chapter(), prior.Chapter()), t.Key(prior))
 				}
 			}

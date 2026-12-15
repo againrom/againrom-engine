@@ -224,6 +224,9 @@ func townsOfferName(k town.OfferKey) string {
 	if k.Table == town.InnTable {
 		return fmt.Sprintf("inn.%d.%d.", k.Topic, k.NPC)
 	}
+	if k.Order != 0 {
+		return fmt.Sprintf("offer.%d.%d.%d+%d.", k.Town, k.Chapter, k.NPC, k.Order)
+	}
 	return fmt.Sprintf("offer.%d.%d.%d.", k.Town, k.Chapter, k.NPC)
 }
 
@@ -306,6 +309,9 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 			chapter.Choices = append(chapter.Choices, x.textChoice(chapter.Value, fmt.Sprintf(x.word("editor.towns.chapter"), r.Chapter())))
 		}
 		out = append(out, who)
+		if k.Table == town.TavernTable {
+			out = append(out, s.offerOrderFields(prefix, r)...)
+		}
 		if k.Table == town.InnTable {
 			out = append(out, s.offerTopicFields(prefix, k.Table, r)...)
 			out = append(out, workspaceText(prefix+"town", x.word("editor.handout.townid"), strconv.Itoa(r.Town)))
@@ -919,6 +925,13 @@ func (s *mapInspectionEdits) townsPageDraft(k kindFiles, key, value string) erro
 		if !ok || field == "" || kind != prefix || len(numbers) != len(ids) {
 			return gone
 		}
+		if npc, order, ordered := strings.Cut(numbers[len(numbers)-1], "+"); ordered && prefix == "offer" {
+			n, err := strconv.Atoi(order)
+			if err != nil || n == 0 {
+				return gone
+			}
+			numbers[len(numbers)-1], k.Order = npc, n
+		}
 		for i, p := range ids {
 			n, err := strconv.Atoi(numbers[i])
 			if err != nil {
@@ -1275,6 +1288,29 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 	if field == "talkopen" {
 		// The button opens the talk in the dialogue window; it writes nothing.
 		return nil
+	}
+	if field == "more" && k.Table == town.TavernTable {
+		next, err := s.moreHandout(rows, r, value)
+		if err != nil {
+			return err
+		}
+		if _, err := s.putHandout(w, rows, k.Table.Key(next), false, false, next, "add"); err != nil {
+			return err
+		}
+		return s.ensureTalk(w, next)
+	}
+	if field == "order" && k.Table == town.TavernTable {
+		next, err := s.editHandout(w, r, field, value)
+		if err != nil {
+			return err
+		}
+		if key := k.Table.Key(next); key != k {
+			if _, used := keyed(rows, key); used {
+				return fmt.Errorf(s.inspector.word("editor.handout.order.taken"), next.NPC, next.Order)
+			}
+		}
+		_, err = s.putHandout(w, rows, k, true, game, next, field)
+		return err
 	}
 	if !slices.Contains([]string{"npc", "mission", "chapter", "won", "from", "town", "kind", "topic", "stages", "global", "globalcmp", "globalvalue",
 		"talk", "when", "lasts", "once", "missionkey", "addwhen", "speaker"}, field) && !strings.HasPrefix(field, "when.") {

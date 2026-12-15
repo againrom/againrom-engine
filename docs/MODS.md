@@ -2384,7 +2384,8 @@ or switches the row off with `off = true`.
 | `town` | part of the key; the town whose tavern shows the row; absent, town 1 of the first game's catalog, Plagat |
 | `chapter` | part of the key; the main mission whose chapter the row belongs to (30, 40, ...) |
 | `from` | written instead of `chapter`: the row stands in that chapter and every later one, until its own mission is won. It names the row as `chapter` does, and over a row of one chapter it replaces the chapter |
-| `npc` | part of the key; the NPC record that speaks; a chapter names a record once over every town |
+| `npc` | part of the key; the NPC record that speaks; a chapter names a record in one town, and a record of several rows there tells them apart by `order` |
+| `order` | part of the key when stated, -64 to 64; absent, 0, the scenario's own rows; a negative order stands before them. Rows of one record in a chapter have distinct orders |
 | `mission` | the mission the talk offers; 0 is a talk with nothing to give (REG-SCN-064). A heard mission is queued and registered on leaving the tavern (TAVERN-023, TAVERN-024) |
 | `won` | missions that must all be won before the tavern shows the row, for example `won = [31]`; absent, the row shows at once |
 | `when` | a list of conditions that must all hold (see "Tavern quests"); `won`, `global`, `class` and `sex` are members of the same list (see "Offer rows that wait on a global") |
@@ -2393,6 +2394,28 @@ or switches the row off with `off = true`.
 | `once` | `true` on a talk with nothing to give: the talk plays once, then the talker leaves (see "Report talks") |
 | `speaker` | a speaker record of a mod (see "Speakers") that speaks for the row's NPC record in its `talk` (see "Tavern quests") |
 | `off` | `true` switches the row off and stands alone in its table |
+
+An NPC record may offer several missions in a chapter, one row each. The
+tavern seats the record once and offers the row of the lowest `order` whose
+mission is not won, not taken and not heard in the visit, and whose `won` and
+`when` hold; once that mission is taken the record offers the next row's
+talk, and with every row done it leaves. A SAVE holds the answer through its
+wins and taken quests. The mage traitor of chapter 30 keeps the scenario's
+row (mission 30, order 0) and gains a second:
+
+```toml
+[[tavern]]
+town = 1
+chapter = 30
+npc = 22
+order = 1
+mission = 36
+```
+
+The talk of that row is `npc22m36.txt` or its `talk` dialogue. The editor's
+Graph page gives a tavern row the field `more` (a mission), which adds the
+record's next row with the next order; the Towns page names that row
+`offer.TOWN.CHAPTER.NPC+ORDER`.
 
 A row with `won` waits: the tavern does not seat its talker until the
 campaign has won every mission of the list. A SAVE holds the wins, so a SAVE
@@ -2409,7 +2432,8 @@ launch, naming the mod, the file, the line and the row, when:
 - its chapter, or the chapter `from` names, is not a main mission of the
   campaign;
 - `won` names a mission that is not a mission section of the campaign;
-- its NPC record speaks in another row of a chapter the row stands in;
+- its NPC record speaks in another row of a chapter the row stands in, in
+  another town or with the same `order`;
 - its mission is not a mission section of the campaign, or its town does not
   offer the mission (see the rule above: a town that lists `missions`
   offers those, a town that lists none offers every other mission);

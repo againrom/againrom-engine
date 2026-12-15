@@ -72,7 +72,7 @@ func cardPageFont(in *InstallResources, _ *text.Font) *text.Font { return in.mis
 // campaignSeatList is the seat list of the campaign's hires and talkers.
 func campaignSeatList(t *townScreen, p innProfile) ([]innSeat, int) {
 	options, hires := t.campaignTown().innInput(p)
-	return innSeats(p, t.sess.Town, options, hires)
+	return innSeats(p, t.sess.Town, options, hires, t.innQueue...)
 }
 
 // questSeatList is the seat list of the visited map Inn's quest cards for
@@ -381,11 +381,12 @@ func innTalkRows(rows []TownOffer) []innSeat {
 }
 
 // innRoster projects talk options in order: live offer arrays for the first
-// game, or every talk option in option order (R2-ENGINE-968).
-func innRoster(p innProfile, home *Town, options []innOffer) []innSeat {
+// game, the missions heard in the visit counted as taken, or every talk
+// option in option order (R2-ENGINE-968).
+func innRoster(p innProfile, home *Town, options []innOffer, heard ...int) []innSeat {
 	var live []innSeat
 	if p.liveOffers {
-		live = innTalkRows(home.Offers(TownTavern))
+		live = innTalkRows(home.offersHeard(TownTavern, heard))
 	} else {
 		for _, o := range options {
 			if o.speaker() {
@@ -397,13 +398,13 @@ func innRoster(p innProfile, home *Town, options []innOffer) []innSeat {
 }
 
 // innSeats lists hires and talkers.
-func innSeats(p innProfile, home *Town, options, hires []innOffer) ([]innSeat, int) {
+func innSeats(p innProfile, home *Town, options, hires []innOffer, heard ...int) ([]innSeat, int) {
 	var out []innSeat
 	for _, o := range hires {
 		out = append(out, innSeat{word: o})
 	}
 	n := len(out)
-	for _, s := range innRoster(p, home, options) {
+	for _, s := range innRoster(p, home, options, heard...) {
 		out = append(out, s)
 	}
 	return out, n

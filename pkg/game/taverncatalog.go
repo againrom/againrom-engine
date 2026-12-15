@@ -52,15 +52,25 @@ func (c Campaign) chapterRow(n int, b TownBuilding, npc, mission int) (town.Offe
 	return chapterRowIn(rows, n, b, npc, mission)
 }
 
-// chapterRowIn is chapterRow over the rows given.
+// chapterRowIn is chapterRow over the rows given. An NPC record with
+// several tavern rows in the chapter answers the row of mission, else its
+// first.
 func chapterRowIn(rows []town.OfferRow, n int, b TownBuilding, npc, mission int) (town.OfferRow, bool) {
 	at := innState{every: true, stage: n}
+	var first town.OfferRow
+	found := false
 	for _, r := range rows {
-		if r.Place == offerPlaces[b] && at.admits(r) && (b == TownTavern && r.NPC == npc || b != TownTavern && r.Topic == mission) {
+		if r.Place != offerPlaces[b] || !at.admits(r) {
+			continue
+		}
+		switch {
+		case b != TownTavern && r.Topic == mission, b == TownTavern && r.NPC == npc && r.Topic == mission:
 			return r, true
+		case b == TownTavern && r.NPC == npc && !found:
+			first, found = r, true
 		}
 	}
-	return town.OfferRow{}, false
+	return first, found
 }
 
 // shows reports whether building b's element of the live chapter is on

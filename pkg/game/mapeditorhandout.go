@@ -19,10 +19,15 @@ import (
 func townPick(chapter int) string { return "town " + strconv.Itoa(chapter) }
 
 func rowPick(k town.OfferKey) string {
-	return fmt.Sprintf("row %s %d %d %d %d", k.Table, k.Town, k.Chapter, k.NPC, k.Topic)
+	pick := fmt.Sprintf("row %s %d %d %d %d", k.Table, k.Town, k.Chapter, k.NPC, k.Topic)
+	if k.Order != 0 {
+		pick += " " + strconv.Itoa(k.Order)
+	}
+	return pick
 }
 
-// parsePick reads a pick: a town's chapter, or a row's key and true.
+// parsePick reads a pick: a town's chapter, or a row's key and true. A
+// tavern row's order follows the key's other numbers when it is not 0.
 func parsePick(p string) (int, town.OfferKey, bool, error) {
 	var chapter int
 	if _, err := fmt.Sscanf(p, "town %d", &chapter); err == nil {
@@ -30,8 +35,19 @@ func parsePick(p string) (int, town.OfferKey, bool, error) {
 	}
 	var table string
 	var k town.OfferKey
-	if _, err := fmt.Sscanf(p, "row %s %d %d %d %d", &table, &k.Town, &k.Chapter, &k.NPC, &k.Topic); err != nil {
+	head, order, ordered := p, "", false
+	if f := strings.Fields(p); len(f) == 7 {
+		head, order, ordered = strings.Join(f[:6], " "), f[6], true
+	}
+	if _, err := fmt.Sscanf(head, "row %s %d %d %d %d", &table, &k.Town, &k.Chapter, &k.NPC, &k.Topic); err != nil {
 		return 0, k, false, fmt.Errorf("no town or hand-out %q", p)
+	}
+	if ordered {
+		n, err := strconv.Atoi(order)
+		if err != nil || n == 0 {
+			return 0, k, false, fmt.Errorf("no town or hand-out %q", p)
+		}
+		k.Order = n
 	}
 	k.Table = town.OfferTable(table)
 	return k.Chapter, k, true, nil
@@ -155,6 +171,9 @@ func (s *mapInspectionEdits) handoutFields() []ui.InspectionField {
 	if r.Place == "" {
 		out = append(out, workspaceText("npc", x.word("editor.handout.npc"), strconv.Itoa(r.NPC)))
 	}
+	if r.Place == "" && k.Table == town.TavernTable {
+		out = append(out, s.offerOrderFields("", r)...)
+	}
 	out = append(out, workspaceText("town", x.word("editor.handout.townid"), strconv.Itoa(r.Town)), s.offerStageField("", k.Table, r), s.offerFromField("", k.Table, r))
 	out = append(out, s.offerConditions("", k.Table, r)...)
 	out = append(out, s.offerTopicFields("", k.Table, r)...)
@@ -168,6 +187,39 @@ func (s *mapInspectionEdits) handoutFields() []ui.InspectionField {
 		out = append(out, ui.InspectionField{Key: "remove", Label: x.word("editor.handout.remove"), Action: true})
 	}
 	return out
+}
+
+// offerOrderFields are a tavern talk row's place among its NPC record's
+// rows of the chapter and the field that adds the record's next row.
+func (s *mapInspectionEdits) offerOrderFields(prefix string, r town.OfferRow) []ui.InspectionField {
+	x := s.inspector
+	order := workspaceText(prefix+"order", x.word("editor.handout.order"), strconv.Itoa(r.Order))
+	order.Meaning = x.word("editor.handout.order.hint")
+	more := workspaceText(prefix+"more", x.word("editor.handout.more"), "")
+	more.Meaning = x.word("editor.handout.more.hint")
+	return []ui.InspectionField{order, more}
+}
+
+// moreHandout is the next row of r's NPC record in r's chapter and town:
+// the order after the record's last there, offering mission, its text a
+// number; it keeps r's town and chapter or floor.
+func (s *mapInspectionEdits) moreHandout(rows []town.OfferRow, r town.OfferRow, mission string) (town.OfferRow, error) {
+	m := 0
+	if text := strings.TrimSpace(mission); text != "" {
+		n, err := s.number("mission", text)
+		if err != nil {
+			return r, err
+		}
+		m = n
+	}
+	next := town.ChapterOffer(r.Town, 0, r.NPC, m)
+	next.Stages, next.From = slices.Clone(r.Stages), r.From
+	for _, o := range rows {
+		if o.Place == "" && o.NPC == r.NPC && o.Town == r.Town && o.Chapter() == r.Chapter() {
+			next.Order = max(next.Order, o.Order+1)
+		}
+	}
+	return next, nil
 }
 
 func (s *mapInspectionEdits) offerStageField(prefix string, table town.OfferTable, r town.OfferRow) ui.InspectionField {
@@ -413,10 +465,21 @@ func (s *mapInspectionEdits) editHandoutPick(w *editorWorkspaceState, pick, key,
 			return pick, errors.New(s.inspector.word("editor.handout.gone"))
 		}
 		before = r
-		next, err = s.editHandout(w, r, key, value)
+		if key == "more" && r.Place == "" && k.Table == town.TavernTable {
+			// The NPC record's next row is a new row beside this one.
+			next, err = s.moreHandout(rows, r, value)
+			isRow, op = false, "add"
+		} else {
+			next, err = s.editHandout(w, r, key, value)
+		}
 	}
 	if err != nil {
 		return pick, err
+	}
+	if op == "order" && k.Table.Key(next) != k {
+		if _, used := keyed(rows, k.Table.Key(next)); used {
+			return pick, fmt.Errorf(s.inspector.word("editor.handout.order.taken"), next.NPC, next.Order)
+		}
 	}
 	_, held := keyed(base, k)
 	if !isRow {
@@ -435,7 +498,7 @@ func (s *mapInspectionEdits) editHandoutPick(w *editorWorkspaceState, pick, key,
 			return pick, err
 		}
 	}
-	if k.Table == town.InnTable && op != "off" && op != "remove" {
+	if (k.Table == town.InnTable || key == "more") && op != "off" && op != "remove" {
 		if err := s.ensureTalk(w, next); err != nil {
 			return pick, err
 		}
@@ -596,6 +659,18 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 			return r, err
 		}
 		r.Town = n
+	case "order":
+		if r.Place != "" || s.townsBook().offerTable() != town.TavernTable {
+			return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
+		}
+		n, err := s.number(key, value)
+		if err == nil && (n < -town.MaxOfferOrder || n > town.MaxOfferOrder) {
+			_, err = s.number(key, "")
+		}
+		if err != nil {
+			return r, err
+		}
+		r.Order = n
 	case "npc", "chapter", "mission", "topic", "kind":
 		if text := strings.TrimSpace(value); key == "mission" && r.Place == "" && text != "" && strings.Trim(text, "-0123456789") != "" {
 			return s.missionByKey(w, r, text)
@@ -814,7 +889,9 @@ func (s *mapInspectionEdits) putHandout(w *editorWorkspaceState, rows []town.Off
 	i := at(old)
 	switch {
 	case held:
-		put(i, mod.OfferRecordOf(old.Table, town.ChapterOffer(old.Town, old.Chapter, old.NPC, old.Topic), true))
+		gone := town.ChapterOffer(old.Town, old.Chapter, old.NPC, old.Topic)
+		gone.Order = old.Order
+		put(i, mod.OfferRecordOf(old.Table, gone, true))
 		i = at(key)
 	case i >= 0 && old.Table != key.Table:
 		// The file's table names the place: the old row leaves and the

@@ -818,11 +818,72 @@ func (t *Town) Available() []int {
 // school element of zero would be a value the registry does not ship and it is
 // dropped, because those two arrays have no positional partner for a hole to
 // mean anything against.
-func (t *Town) Offers(b TownBuilding) []TownOffer {
+func (t *Town) Offers(b TownBuilding) []TownOffer { return t.offersHeard(b, nil) }
+
+// offersHeard is Offers with heard, the missions the tavern's talks queued
+// in the visit, which leaving registers, counted as taken.
+func (t *Town) offersHeard(b TownBuilding, heard []int) []TownOffer {
 	// A campaign of several towns shows each town its own rows, and a row
 	// that waits for a win shows once the campaign holds it.
-	return slices.DeleteFunc(t.chapterOffers(b), func(o TownOffer) bool {
+	out := slices.DeleteFunc(t.chapterOffers(b), func(o TownOffer) bool {
 		return !t.handedHere(b, o.NPC, o.Mission) || !t.shows(b, o.NPC, o.Mission)
+	})
+	if b != TownTavern || len(out) < 2 {
+		return out
+	}
+	return t.seatOnce(out, heard)
+}
+
+// seatOnce keeps one offer of each NPC record holding ordered tavern rows
+// in the chapter: the lowest order whose mission is not won, taken or
+// heard, else the last heard, whose talk stands until the visit ends; a
+// record whose rows are all done leaves (DIV-6355).
+func (t *Town) seatOnce(offers []TownOffer, heard []int) []TownOffer {
+	n := t.ChapterData().Mission
+	// A record holds several rows when one of its rows of the chapter
+	// states an order; the scenario's pairs state none.
+	ordered := map[int]bool{}
+	rows, _ := t.camp.Towns.tavernRows()
+	at := innState{every: true, stage: n}
+	for _, r := range rows {
+		if r.Place == "" && r.Order != 0 && at.admits(r) {
+			ordered[r.NPC] = true
+		}
+	}
+	if len(ordered) == 0 {
+		return offers
+	}
+	order := func(o TownOffer) int {
+		r, _ := t.camp.chapterRow(n, TownTavern, o.NPC, o.Mission)
+		return r.Order
+	}
+	available := t.Available()
+	open := func(o TownOffer) bool {
+		return o.Mission <= 0 || !t.Done(o.Mission) && !slices.Contains(available, o.Mission) && !slices.Contains(heard, o.Mission)
+	}
+	pick := map[int]TownOffer{}
+	for _, o := range offers {
+		if !ordered[o.NPC] {
+			continue
+		}
+		p, held := pick[o.NPC]
+		switch {
+		case !held:
+			pick[o.NPC] = o
+		case open(o):
+			if !open(p) || order(o) < order(p) {
+				pick[o.NPC] = o
+			}
+		case !open(p) && slices.Contains(heard, o.Mission) && (!slices.Contains(heard, p.Mission) || order(o) > order(p)):
+			pick[o.NPC] = o
+		}
+	}
+	return slices.DeleteFunc(offers, func(o TownOffer) bool {
+		if !ordered[o.NPC] {
+			return false
+		}
+		p := pick[o.NPC]
+		return p.Index != o.Index || !open(p) && !slices.Contains(heard, p.Mission)
 	})
 }
 
