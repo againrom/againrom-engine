@@ -34,9 +34,14 @@ func TestSecondGameActivityKeepsForceProximityAndDamageBranches(t *testing.T) {
 		name          string
 		x, y          int32
 		clear, damage bool
-	}{{"force", 1, 1, false, false}, {"coarse corner", 80, 80, true, false}, {"damaged", 1, 1, true, true}} {
+		secondHuman   bool
+	}{{"force", 1, 1, false, false, false}, {"coarse corner", 80, 80, true, false, false}, {"damaged", 1, 1, true, true, false}, {"another human owner", 80, 80, true, false, true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := secondGameActivityWorld(t, tc.x, tc.y)
+			if tc.secondHuman {
+				w.entities[0].Owner = 4
+				w.currentPlayers = &currentPlayerState{Players: []SavedGroupPlayer{{ID: 91, Slot: 4}}, Participants: []PlayerParticipant{{PlayerID: 91}}, ParticipantsPresent: true}
+			}
 			if tc.clear {
 				w.runInstant(ScriptInstant{Op: 39, Group: 9, HasGroup: true})
 			}

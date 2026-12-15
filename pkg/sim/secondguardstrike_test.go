@@ -272,6 +272,20 @@ func TestSecondGuardBlowAndTargetSurviveAColdLoad(t *testing.T) {
 			t.Fatalf("lost escape goal: %x %x", o.Strike.Away, o.Raw[8:12])
 		}
 	})
+	// A walk to a cell past the map edge gives the goal up (DIV-6418).
+	t.Run("off-map goal", func(t *testing.T) {
+		for _, goal := range []cell{{72, 10}, {10, 70}, {248, 11}} {
+			w := asWorld(t, true, asFighter(asHero, SelfSlot, 60, 10))
+			w.walkToCell(0, goal.x, goal.y, false)
+			w.syncSavedDestination(0)
+			for range 4000 {
+				Step(w, nil)
+			}
+			if e := w.entities[0]; e.HasTarget || e.Transit != 0 {
+				t.Errorf("goal %v: the walk goes on at (%d,%d) after 4000 ticks", goal, e.X, e.Y)
+			}
+		}
+	})
 	w, _ := strikePursuit(t)
 	o := w.savedOrder(2)
 	o.Strike.Stamped, o.Strike.Stamp = true, expiredStamp(w)

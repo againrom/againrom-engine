@@ -239,3 +239,33 @@ func TestFogProjectKeepsLitWithoutExplored(t *testing.T) {
 		t.Fatalf("project = %v, want %v", got, want)
 	}
 }
+
+// R2-ENGINE-4396: a body at rest lights its sight before the next refresh; a walking one does not.
+func TestSecondGameFogLightsABodyThatHasComeToRest(t *testing.T) {
+	mw, _ := darknessFogWorld(t, true, false)
+	const probe = 22*45 + 30
+	if mw.fog.explored[probe] != 0 {
+		t.Fatal("fixture: the probe cell is lit before the hero moves")
+	}
+	mw.enqueue(2, 24, 22)
+	walking := true
+	for tick := 1; tick < fogPeriod; tick++ {
+		mw.tick()
+		hero, _ := mw.world.Entity(2)
+		if hero.HasTarget || hero.Transit != 0 {
+			if mw.fog.explored[probe] != 0 {
+				t.Fatalf("tick %d: a body still walking lit the probe cell", tick)
+			}
+			continue
+		}
+		if walking && (hero.X != 24 || hero.Y != 22) {
+			continue
+		}
+		walking = false
+		if mw.fog.explored[probe] == 0 {
+			t.Fatalf("tick %d: the body at rest on (%d,%d) lit nothing before the next refresh", tick, hero.X, hero.Y)
+		}
+		return
+	}
+	t.Fatal("the hero did not come to rest before the next refresh")
+}

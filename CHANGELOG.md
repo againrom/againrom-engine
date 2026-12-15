@@ -63,6 +63,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A double click on an Inn quest row takes the offered quest or gives up the taken one, as the button does; the Shop no longer slows down with many items in the pack.
 - [ROM2] The Inn on multiplayer maps now offers quests and the enchant reward by your skill with worn gear counted, gives warriors warrior gear and mages mage gear in the reward bags, and offers a stat potion on a large reward; named items and mage spell items are still missing.
 - [ROM2] Hero health and mana grow from the stored experience total, the cap of an award is a fifth of the gap on a multiplayer map, a mage with a Spell weapon strikes a building with the spell, the main hero counts as lost the moment it falls, a mage casts an area spell only when its square scores above 0, effect timers and Prismatic Spray reach follow the original, and a struck guard records an escape cell that may lie past the map edge.
+- [ROM2] A party body that stops on a new cell lights its sight at once, a Russian-edition monster's blow on a player's unit in a one-map session leaves no attacker memory, and any player's unit wakes a nearby monster group.
 
 ### For map makers and modders
 

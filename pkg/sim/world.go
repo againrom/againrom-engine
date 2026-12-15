@@ -2918,6 +2918,14 @@ func (w *World) flipOnBlow(ai, ti int, kind blowHookKind) {
 	w.flipOnBlowWith(ai, ti, kind, blowRelationRules[w.game.blowRelation].answersAreaHit)
 }
 
+// flipOnResolvedBlow is the weapon blow resolver's hit hook (R2-ENGINE-4426).
+func (w *World) flipOnResolvedBlow(ai, ti int) {
+	if w.build.QuietSessionBlows && w.build.SessionMap && w.computerControlledUnit(w.entities[ai]) && w.playerControlledUnit(w.entities[ti]) {
+		return
+	}
+	w.flipOnBlow(ai, ti, blowDirect)
+}
+
 func (w *World) flipOnBlowWith(ai, ti int, kind blowHookKind, answersAreaHit func(*World, int, int)) {
 	if ai < 0 || ti < 0 || ai >= len(w.entities) || ti >= len(w.entities) {
 		return

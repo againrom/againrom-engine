@@ -25,6 +25,9 @@ type BuildRules struct {
 	// InnEnchantOvershoot: the Inn's enchant step gives the whole cap below
 	// the maximum and skips a piece at or above it (R2-ENGINE-4234).
 	InnEnchantOvershoot bool
+	// QuietSessionBlows: with SessionMap, a computer unit's blow on a player's
+	// unit leaves no attacker cell and no relation change (R2-ENGINE-4426).
+	QuietSessionBlows bool
 	// Path is the install's [Path Finding] route values; nil runs the shipped
 	// ones (ShippedPathFinding). Like the rest it is input: it is not in the
 	// world hash or the save, so a save loads under the values of the install

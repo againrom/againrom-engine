@@ -155,28 +155,39 @@ func (p *fogPlane) project() []byte {
 //
 // A body met for the first time only records its cell: the opening refresh,
 // the period and the teleport arrival already light it. The constructor
-// records every body once, so the first step already compares. The second game's
-// map screen keeps the periodic refresh alone.
+// records every body once, so the first step already compares. The second game
+// stamps a body only at rest (R2-ENGINE-4396).
 func (mw *mapWorld) stampMoved() {
 	if mw.fog == nil {
 		return
 	}
-	if !mw.files().fogStampOnMove {
+	files := mw.files()
+	if !files.fogStampOnMove && !files.fogStampAtRest {
 		return
 	}
 	if mw.stamped == nil {
 		mw.stamped = make(map[sim.EntityID]image.Point)
 	}
 	var moved []sim.EntityID
+	refreshed := mw.world.Tick()%fogPeriod == 0
 	for _, e := range mw.world.EntityView() {
 		if e.Owner != sim.SelfSlot {
 			continue
 		}
 		at := image.Point{X: int(e.X), Y: int(e.Y)}
-		if last, seen := mw.stamped[e.ID]; seen && last != at {
+		last, seen := mw.stamped[e.ID]
+		switch {
+		case files.fogStampOnMove:
+			if seen && last != at {
+				moved = append(moved, e.ID)
+			}
+			mw.stamped[e.ID] = at
+		case !seen || refreshed:
+			mw.stamped[e.ID] = at
+		case last != at && e.Transit == 0 && !e.HasTarget:
 			moved = append(moved, e.ID)
+			mw.stamped[e.ID] = at
 		}
-		mw.stamped[e.ID] = at
 	}
 	if len(moved) == 0 {
 		return

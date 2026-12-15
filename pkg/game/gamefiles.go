@@ -172,8 +172,11 @@ type gameFiles struct {
 	// mask: zero without a positive mana maximum, else his known spell ids.
 	bookSpellcaster bool
 	// fogStampOnMove folds a moved party body's sight into the fog between
-	// the periodic refreshes; the second game's map keeps the refresh alone.
+	// the periodic refreshes; the second game stamps a body at rest instead.
 	fogStampOnMove bool
+	// fogStampAtRest folds a party body's sight into the fog on a tick it stands
+	// still on a cell other than the one it last lit (R2-ENGINE-4396).
+	fogStampAtRest bool
 	// flight is the record producer's profile.
 	flight flightProfile
 	// targetMarkOnRelease attaches Heal and Drain showers to their actor.
@@ -354,6 +357,7 @@ var secondGameFiles = gameFiles{
 			102: {X: 15, Y: 21},
 		},
 	},
+	fogStampAtRest:      true,
 	planeCosts:          terrainCostsAddress,
 	missionPackClosed:   true,
 	missionHeroSelected: true,

@@ -927,13 +927,13 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	secondaryAdded := rollHit || physicalEmpty
 	if !primaryAdmitted && !secondPresent {
 		// A miss reaches the attacker store like any swing (AI-641).
-		w.flipOnBlow(ai, ti, blowDirect)
+		w.flipOnResolvedBlow(ai, ti)
 		w.resolveDamageAttribution(ai, ti, blowKind(*a))
 		w.reportPhysicalBlow(*t, ti)
 		w.weaponRiderApply(ai, ti, false, obs)
 		return
 	}
-	w.flipOnBlow(ai, ti, blowDirect)
+	w.flipOnResolvedBlow(ai, ti)
 
 	if !primaryAdmitted {
 		dmg = 0

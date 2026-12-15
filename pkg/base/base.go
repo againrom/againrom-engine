@@ -129,6 +129,9 @@ type Profile struct {
 	// DeathSackCap: a death bag merges nothing into a cell's sack of this
 	// many entries or more; 0 is no bound (R2-ENGINE-1828).
 	DeathSackCap int
+
+	// QuietSessionBlows: see BuildRules (R2-ENGINE-4426).
+	QuietSessionBlows bool
 }
 
 // GameOf is the profile's game.
@@ -214,7 +217,8 @@ var Profiles = []Profile{
 		// R2-ENGINE-537: the Russian block 3 compares the group's owner with the Inn's.
 		InnOwnerGroups: true,
 		// R2-ENGINE-1828: the Russian sack merge refuses a bag at 1024 entries.
-		DeathSackCap: 1024,
+		DeathSackCap:      1024,
+		QuietSessionBlows: true,
 	},
 }
 

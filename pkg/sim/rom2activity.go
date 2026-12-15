@@ -9,7 +9,7 @@ func (w *World) rom2ActivityMask() *rom2Activity {
 	}
 	var covered [32][32]bool
 	for _, e := range w.entities {
-		if e.Owner != SelfSlot || !e.Alive() || e.OffMap {
+		if !w.humanOwned(e) || !e.Alive() || e.OffMap {
 			continue
 		}
 		x, y := int(e.X)>>3, int(e.Y)>>3
@@ -33,7 +33,7 @@ func (w *World) rom2ActivityMask() *rom2Activity {
 			continue
 		}
 		x, y := int(e.X)>>3, int(e.Y)>>3
-		if e.Owner == SelfSlot || e.HP < e.MaxHP || x >= 0 && x < 32 && y >= 0 && y < 32 && covered[x][y] {
+		if w.humanOwned(e) || e.HP < e.MaxHP || x >= 0 && x < 32 && y >= 0 && y < 32 && covered[x][y] {
 			a.active[rom2GroupKey{e.Owner, effectiveGroup(&e)}] = true
 		}
 	}
@@ -74,4 +74,11 @@ func (w *World) refreshROM2SavedGroupActivity(a *rom2Activity) {
 			setGroupWords(w, g, nil, rowGate, groupValues{active: gate})
 		}
 	}
+}
+
+// humanOwned reports a unit of the local player or of any owner the
+// participant words name a player: the owners whose units wake a computer
+// group's coarse block (R2-ENGINE-2998, R2-ENGINE-4425).
+func (w *World) humanOwned(e Entity) bool {
+	return e.Owner == SelfSlot || w.playerControlledUnit(e)
 }
