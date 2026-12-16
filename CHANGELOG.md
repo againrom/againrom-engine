@@ -35,6 +35,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Multiplayer Select map to play shows each map's size and level, the players, a chat between the two players and an icon on the current map; End quest's Change Map takes both network players to it, and Ok starts the new map for both.
 - [ROM2] In a network game the second player no longer controls the map's own units, and the Diplomacy window lists only the two players.
 - [BASE] In the map editor's mod window, document text is edited in a tall scrolling box, the campaign graph and the Missions tab share one scrolling mission block, mission adjustments pick documents and items from lists instead of comma-separated text, and a picture entry opens the PNG chooser.
+- [ROM2] A unit whose mana regeneration period is 0, from a mod or a map, no longer risks a crash: it simply does not regenerate mana.
 
 ## 0.172.0
 

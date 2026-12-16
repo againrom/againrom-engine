@@ -20,9 +20,12 @@ func (w *World) regenerateOriginalCurrent(i int, health bool, manaPart, healthPa
 		w.clearFelled(i)
 	}
 	// The entry health gate is not rechecked after the health stores/callback.
-	mana := e.Mana
-	regenerateCurrentPart(&mana, e.MaxMana, e.ManaRegenPeriod, &e.ManaHundredths, 1, e.ManaRegeneration, rate, manaPart)
-	e.setCurrentMana(mana)
+	// A zero mana period skips the pool (DIV-6536).
+	if int16(e.ManaRegenPeriod) != 0 {
+		mana := e.Mana
+		regenerateCurrentPart(&mana, e.MaxMana, e.ManaRegenPeriod, &e.ManaHundredths, 1, e.ManaRegeneration, rate, manaPart)
+		e.setCurrentMana(mana)
+	}
 }
 
 // regenerateCurrentWord has signed-word reads, wrapping dword products and
