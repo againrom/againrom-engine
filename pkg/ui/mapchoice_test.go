@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"slices"
 	"testing"
 	"time"
 )
@@ -9,8 +10,10 @@ import (
 // The map choice page's control rectangles, written out so the tests do not
 // read the geometry they check from the code under test.
 var (
-	testMapOKRect     = image.Rect(154, 338, 250, 362)
-	testMapCancelRect = image.Rect(398, 338, 494, 362)
+	testMapOKRect          = image.Rect(154, 338, 250, 362)
+	testMapCancelRect      = image.Rect(398, 338, 494, 362)
+	testMapExtraOKRect     = image.Rect(160, 396, 256, 420)
+	testMapExtraCancelRect = image.Rect(384, 396, 480, 420)
 )
 
 func clickMapChoiceRect(t *testing.T, a *App, r image.Rectangle, now time.Time) {
@@ -101,8 +104,123 @@ func TestMapChoiceSelectOkAndCancel(t *testing.T) {
 			if a.Screen() != ScreenMenu || called != 1 || got.OK {
 				t.Fatalf("Cancel on empty list returned screen=%v called=%d result=%+v", a.Screen(), called, got)
 			}
+
+			// Unavailable row is greyed and cannot be chosen; typing into chat
+			// appends the line on Enter; a network host shows the current map
+			// icon, players in slot order with local highlighted, and chat,
+			// while a non-host mirrors the host's selection and cannot start.
+			a.SetMapChoiceWords(MapChoiceWords{Extras: true, Title: "Select map to play", OK: "OK", Cancel: "Cancel", Empty: "No maps"})
+			colItems := []MapChoiceItem{
+				{Source: "alpha.alm", Row: PickerRow{Text: "alpha.alm - Alpha\t240x240\tEasy", Choosable: true}},
+				{Source: "beta.alm", Row: PickerRow{Text: "beta.alm - Beta\t128x128\tHorror!", Choosable: false}},
+			}
+			open(colItems, MapChoiceResult{})
+			rows := a.HeadlessRows()
+			if len(rows) != 2 || rows[1].Choosable || rows[1].Ink != mapUnavailableInk {
+				t.Fatalf("unavailable row = %+v, want unchoosable greyed ink", rows)
+			}
+			if err := a.HeadlessKey("down"); err != nil {
+				t.Fatal(err)
+			}
+			if err := a.HeadlessKey("enter"); err != nil {
+				t.Fatal(err)
+			}
+			if a.Screen() != ScreenLoad || called != 0 {
+				t.Fatalf("Enter on unavailable row left screen=%v called=%d, want ScreenLoad 0", a.Screen(), called)
+			}
+			if err := a.HeadlessType("hello", false); err != nil {
+				t.Fatal(err)
+			}
+			if err := a.HeadlessKey("enter"); err != nil {
+				t.Fatal(err)
+			}
+			if st, ok := a.HeadlessMapChoice(); !ok || !slices.Equal(st.Chat, []string{"hello"}) {
+				t.Fatalf("single-player chat state = %+v (%v), want [hello]", st, ok)
+			}
+			clickMapChoiceRect(t, a, testMapExtraCancelRect, now)
+
+			stub := &testNetMapGame{
+				items: colItems,
+				lobby: NetLobby{
+					Players:    []string{"Host", "Guest"},
+					LocalSlot:  0,
+					CurrentMap: "alpha.alm",
+					Selected:   "alpha.alm",
+					Host:       true,
+					Ready:      true,
+				},
+			}
+			a.flow.openNetMapChoice("host.chr", stub)
+			netRows := a.HeadlessRows()
+			if len(netRows) != 2 || netRows[0].Icon == nil || netRows[1].Icon != nil {
+				t.Fatalf("current-map icon on rows = [%v, %v], want [true, false]", netRows[0].Icon != nil, netRows[1].Icon != nil)
+			}
+			if st, ok := a.HeadlessMapChoice(); !ok || !slices.Equal(st.Players, []string{"Host", "Guest"}) || st.LocalPlayer != 0 || !st.Host {
+				t.Fatalf("host map choice state = %+v (%v)", st, ok)
+			}
+			if err := a.HeadlessType("hi", false); err != nil {
+				t.Fatal(err)
+			}
+			if err := a.HeadlessKey("enter"); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(stub.sentChat, []string{"hi"}) {
+				t.Fatalf("sent chat = %v, want [hi]", stub.sentChat)
+			}
+			if err := a.HeadlessKey("enter"); err != nil {
+				t.Fatal(err)
+			}
+			if stub.started != "alpha.alm" {
+				t.Fatalf("host StartMap = %q, want alpha.alm", stub.started)
+			}
+
+			// Non-host mirrors host selection, highlights slot 1, and cannot start.
+			joinStub := &testNetMapGame{
+				items: []MapChoiceItem{
+					{Source: "alpha.alm", Row: PickerRow{Text: "alpha.alm - Alpha\t240x240\tEasy", Choosable: true}},
+					{Source: "beta.alm", Row: PickerRow{Text: "beta.alm - Beta\t128x128\tMedium", Choosable: true}},
+				},
+				lobby: NetLobby{
+					Players:    []string{"Host", "Guest"},
+					LocalSlot:  1,
+					CurrentMap: "alpha.alm",
+					Selected:   "beta.alm",
+					Host:       false,
+				},
+			}
+			a.flow.openNetMapChoice("guest.chr", joinStub)
+			if st, ok := a.HeadlessMapChoice(); !ok || st.LocalPlayer != 1 || st.Host {
+				t.Fatalf("joiner map choice state = %+v (%v)", st, ok)
+			}
+			if a.flow.loadList.Selection() != 1 {
+				t.Fatalf("joiner selection = %d, want 1 (host's beta.alm)", a.flow.loadList.Selection())
+			}
+			clickMapChoiceRect(t, a, testMapExtraOKRect, now)
+			if joinStub.started != "" {
+				t.Fatalf("non-host Ok started %q, want none", joinStub.started)
+			}
 		})
 	}
+}
+
+type testNetMapGame struct {
+	items    []MapChoiceItem
+	lobby    NetLobby
+	selected string
+	started  string
+	sentChat []string
+	closed   bool
+}
+
+func (g *testNetMapGame) Lobby() NetLobby       { return g.lobby }
+func (g *testNetMapGame) Start()                {}
+func (g *testNetMapGame) Close()                { g.closed = true }
+func (g *testNetMapGame) SelectMap(src string)  { g.selected = src; g.lobby.Selected = src }
+func (g *testNetMapGame) StartMap(src string)   { g.started = src }
+func (g *testNetMapGame) Maps() []MapChoiceItem { return g.items }
+func (g *testNetMapGame) SendChat(text string) {
+	g.sentChat = append(g.sentChat, text)
+	g.lobby.Chat = append(g.lobby.Chat, "Host: "+text)
 }
 
 // TestMapChoiceDrawsEachCaptionAtItsOwnButton renders the page under swapped

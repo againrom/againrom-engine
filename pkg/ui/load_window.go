@@ -48,6 +48,8 @@ type loadWindow struct {
 	// connect is the multiplayer connection box over the character page; it
 	// owns the page's input while open.
 	connect connection
+	// choice is the Select map to play page's chat, players list and network game.
+	choice mapChoiceState
 	// sheet is the character page's selected character as last read.
 	sheet characterSheetCache
 	// role is the list page's open role; nil is the Load page (openRole).
@@ -60,6 +62,8 @@ type loadWindow struct {
 func (w *loadWindow) resetPointer() {
 	w.press.Clear()
 	w.bar.reset()
+	w.choice.chatBar.reset()
+	w.choice.playersBar.reset()
 	w.rowPressed = false
 	w.doubled = false
 }
@@ -101,6 +105,7 @@ func (a *App) pageListBox(v pageView) listBox {
 		box = listAtPitch(v.page.List, v.page.Rows, v.page.rowPitch)
 	}
 	box.Look = v.page.rowLook
+	box.Columns, box.ColumnsFromRow = v.page.Columns, v.page.columnsFromRow
 	box.Ruled, box.Framed, box.BarGap = v.page.Ruled, v.page.Framed, v.page.BarGap
 	box.Dark = v.page.Ruled || v.page.Framed
 	return box
@@ -355,12 +360,28 @@ func (a *App) stepPage(v pageView, in appInput) {
 		a.stepPageQuestion(v, in)
 		return
 	}
+	role := v.role()
+	if role.poll != nil {
+		if role.poll(f) {
+			a.syncViewerLayout()
+			return
+		}
+		defer func() {
+			if f.screen == role.shownOn && f.loadUI.openRole() == role && role.poll(f) {
+				a.syncViewerLayout()
+			}
+		}()
+	}
 	if in.Unfocused || l == nil {
 		if v.page.preserveListPointer {
 			v.ui.press.Clear()
 		} else {
 			v.ui.resetPointer()
 		}
+		return
+	}
+	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
+	if role.stepExtra != nil && role.stepExtra(a, v, in, p, ok) {
 		return
 	}
 	if in.PaneMode && v.page.keyboardFocus {
@@ -372,7 +393,6 @@ func (a *App) stepPage(v pageView, in appInput) {
 		return
 	}
 	before := l.Selection()
-	role := v.role()
 	defer func() {
 		now, ok := f.openPage()
 		if ok && role.named && !v.page.activateRows && f.screen == role.shownOn && now.list.Selection() != before {
@@ -402,7 +422,8 @@ func (a *App) stepPage(v pageView, in appInput) {
 			v.ui.rowPressed = false
 			e.listFocus = true
 		}
-		if !v.page.keyboardFocus || e.focus == saveListControl {
+		canMove := role.canMoveList == nil || role.canMoveList(f)
+		if (!v.page.keyboardFocus || e.focus == saveListControl) && canMove {
 			stepPageListKeys(l, in, v.page.wheel, !role.named)
 		}
 		if v.page.keyboardFocus && wheeled(in) && e.focus != saveListControl {
@@ -415,7 +436,6 @@ func (a *App) stepPage(v pageView, in appInput) {
 		a.activateControl(v, e.focus)
 		return
 	}
-	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
 	if !v.confirming() {
 		if a.stepPageBar(v, l, p, ok, in, func() {
 			if v.page.keyboardFocus {
@@ -460,7 +480,9 @@ func (a *App) stepPage(v pageView, in appInput) {
 		}
 		_, onRow := box.RowAt(p)
 		if !v.confirming() && hit && c == saveListControl {
-			if v.ui.pressRow(l, onRow, rowOK, row, in.PrimaryDouble, !v.page.activateRows) {
+			if role.canMoveList != nil && !role.canMoveList(f) {
+				v.ui.rowPressed = false
+			} else if v.ui.pressRow(l, onRow, rowOK, row, in.PrimaryDouble, !v.page.activateRows) {
 				return
 			}
 		} else {

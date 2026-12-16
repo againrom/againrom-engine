@@ -32,6 +32,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A multiplayer hero who dies carrying items he picked up now becomes a skeleton and is offered the return, instead of lying on the ground forever.
 - [BASE] Two players can play one multiplayer map over the network: type an address in TCP/IP Settings, Create hosts the game after the map choice and Join joins it; the lobby shows the map and both players, and a world difference, a lost connection or the other player leaving ends the game for both with a message naming why.
 - [BASE] In the map editor on the Russian install a unit can be made a speaker again, and the spell book caption on the unit card draws instead of question marks.
+- [ROM2] Multiplayer Select map to play shows each map's size and level, the players, a chat between the two players and an icon on the current map; End quest's Change Map takes both network players to it, and Ok starts the new map for both.
 
 ## 0.172.0
 

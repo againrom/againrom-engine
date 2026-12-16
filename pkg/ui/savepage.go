@@ -132,7 +132,12 @@ type SavePage struct {
 	rowFont  *text.Font
 	rowPitch int
 	rowLook  *listLook
-	rename   PageButton
+	// Columns, when set, splits list row text on tabs across these column shares.
+	Columns []int
+	// columnsFromRow places columns after the first from the full row, so an
+	// icon cell or indent leaves them in place.
+	columnsFromRow bool
+	rename         PageButton
 	// blocked is the state a control with nothing to act on takes.
 	blocked blockedRule
 }
@@ -283,28 +288,43 @@ type CharacterFiles struct {
 	Join func(character, address string) (NetGame, error)
 }
 
-// NetGame is a two-player network game the connection boxes hosted or
-// joined, before its map is entered.
+// NetGame is a two-player network game the connection boxes or Select map
+// to play holds, before its map is entered.
 type NetGame interface {
-	// Lobby is the game as Create or Join Game shows it now.
+	// Lobby is the game as Create or Join Game or Select map to play shows it now.
 	Lobby() NetLobby
 	// Start enters the host and the joined player together; the host alone
 	// starts it.
 	Start()
+	// SelectMap updates the host's highlighted map in Select map to play.
+	SelectMap(source string)
+	// StartMap starts the chosen map from Select map to play on both engines.
+	StartMap(source string)
+	// SendChat sends one chat line over the transport.
+	SendChat(text string)
+	// Maps returns the map choice rows bounded by the joined players' characters.
+	Maps() []MapChoiceItem
 	// Close ends a game that has not started.
 	Close()
 }
 
 // NetLobby is a network game before its start: the map's title, empty
-// until the host names it; the players' names, the host's first; Ready
-// when the host may start; Open, when set, the map both enter; Refused,
-// when set, why the game ended before its start.
+// until the host names it; Selected is the host's highlighted map source,
+// CurrentMap the host's current map source; Players are the players' names
+// in slot order with LocalSlot the local index; Chat are the chat lines;
+// Host says whether this player chooses; Ready when the host may start;
+// Open, when set, the map both enter; Refused, when set, why the game ended.
 type NetLobby struct {
-	Map     string
-	Players []string
-	Ready   bool
-	Open    MapOpener
-	Refused string
+	Map        string
+	Selected   string
+	CurrentMap string
+	Players    []string
+	LocalSlot  int
+	Chat       []string
+	Host       bool
+	Ready      bool
+	Open       MapOpener
+	Refused    string
 }
 
 // SetCharacterPage installs a game's character role data.

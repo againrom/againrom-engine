@@ -2,15 +2,35 @@ package game
 
 import "againrom/pkg/ui"
 
-// mapChoiceWords resolves the multiplayer map choice page's title, button and
-// empty-list captions from the engine's word tables (DIV-5197).
+// mapChoiceWords resolves the multiplayer map choice page's title, column,
+// panel, button and empty-list captions from the engine's word tables (DIV-5197).
 func (f *FrontEnd) mapChoiceWords() ui.MapChoiceWords {
 	selector := f.textSelector()
+	extras := filesOf(f.savedGame()).multiplayerMaps.Extras
+	title := f.Words.Engine.Text("mapchoice.title")
+	if extras {
+		title = f.Words.Engine.Text("mapchoice.title.play")
+	}
 	return ui.MapChoiceWords{
-		Title:  encodeEngineWord(f.Words.Engine.Text("mapchoice.title"), selector),
-		OK:     encodeEngineWord(f.Words.Engine.Text("mapchoice.ok"), selector),
-		Cancel: encodeEngineWord(f.Words.Engine.Text("mapchoice.cancel"), selector),
-		Empty:  encodeEngineWord(f.Words.Engine.Text("mapchoice.empty"), selector),
+		Extras:   extras,
+		Title:    encodeEngineWord(title, selector),
+		OK:       encodeEngineWord(f.Words.Engine.Text("mapchoice.ok"), selector),
+		Cancel:   encodeEngineWord(f.Words.Engine.Text("mapchoice.cancel"), selector),
+		Empty:    encodeEngineWord(f.Words.Engine.Text("mapchoice.empty"), selector),
+		ColName:  encodeEngineWord(f.Words.Engine.Text("mapchoice.col.name"), selector),
+		ColSize:  encodeEngineWord(f.Words.Engine.Text("mapchoice.col.size"), selector),
+		ColLevel: encodeEngineWord(f.Words.Engine.Text("mapchoice.col.level"), selector),
+		Chat:     encodeEngineWord(f.Words.Engine.Text("mapchoice.chat"), selector),
+		Players:  encodeEngineWord(f.Words.Engine.Text("mapchoice.players"), selector),
+	}
+}
+
+func (f *FrontEnd) mapChoiceLevelWords() [4]string {
+	return [4]string{
+		f.Words.Engine.Text("mapchoice.level.1"),
+		f.Words.Engine.Text("mapchoice.level.2"),
+		f.Words.Engine.Text("mapchoice.level.3"),
+		f.Words.Engine.Text("mapchoice.level.4"),
 	}
 }
 
@@ -21,7 +41,7 @@ func (f *FrontEnd) MultiplayerMapChoice(bounds levelBounds) (items []ui.MapChoic
 	selector := f.textSelector()
 	rule := filesOf(f.savedGame()).multiplayerMaps
 	kept, failed := MultiplayerMaps(f.Maps, rule)
-	return MultiplayerMapItems(kept, selector, rule, f.Words.Engine.Text("mapchoice.level"), bounds), failed
+	return MultiplayerMapItems(kept, selector, rule, f.mapChoiceLevelWords(), f.Words.Engine.Text("mapchoice.level"), bounds), failed
 }
 
 // OpenMultiplayerMapChoice opens the multiplayer map choice page on a with the

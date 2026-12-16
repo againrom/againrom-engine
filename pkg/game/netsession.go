@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"slices"
+	"strings"
 	"time"
 
 	"againrom/pkg/mapload"
@@ -34,6 +35,14 @@ type netSeat struct {
 	random      random.Session
 	transport   *netTransport
 	live        *mapWorld
+	// Change Map reuses the transport at gen+1 over the same peer and file.
+	f         *FrontEnd
+	file      sessionFile
+	source    string
+	host      bool
+	gen       uint32
+	peerName  string
+	finishMap func(*mapWorld) string
 }
 
 // others is the second player's seat; none for a single-player session.
@@ -81,10 +90,21 @@ func (n *netSeat) attach(mw *mapWorld, profile *PersistenceContext) error {
 	if mw == nil {
 		return fmt.Errorf("no map to play over the network")
 	}
-	if err := mw.attachLockstep(n.local, n.transport); err != nil {
+	if err := mw.attachLockstep(n.local, n.transport, n.gen); err != nil {
 		return err
 	}
 	n.live = mw
+	if mw.view != nil {
+		mw.view.SetNetChangeMap(func(initiate bool) (ui.NetGame, string) {
+			return n.changeMap(mw, initiate)
+		})
+		mw.view.SetNetPoll(func() {
+			if mw.lockstep != nil {
+				mw.lockstep.receive()
+				mw.tellSessionEnd()
+			}
+		})
+	}
 	other := uint32(netSecondSlot)
 	if n.local == netSecondSlot {
 		other = sim.SelfSlot
@@ -117,9 +137,40 @@ func (n *netSeat) ended() string {
 	return sessionEndLine(n.live.view.Words().Engine, n.live.lockstep)
 }
 
+// changeMap leaves the running map for Select map to play over the same
+// connection, writing the local character first so both peers see its
+// updated file and level bounds.
+func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string) {
+	if n == nil || n.transport == nil || n.f == nil {
+		return nil, ""
+	}
+	if initiate {
+		mw.changeMapLockstep()
+	}
+	if n.finishMap != nil {
+		n.finishMap(mw)
+	}
+	t := n.transport
+	n.transport, n.live = nil, nil
+	g, err := n.f.newNetGame(n.file, n.host)
+	if err != nil {
+		_ = t.Close()
+		return nil, ""
+	}
+	g.gen = n.gen + 1
+	g.self.Gen = g.gen
+	g.currentMap = n.source
+	g.peerName = n.peerName
+	if n.host {
+		g.self.Map = n.source
+	}
+	g.connected(t)
+	return g, n.file.name
+}
+
 // leave is the local player's leave of a running session.
 func (n *netSeat) leave() {
-	if n == nil {
+	if n == nil || n.transport == nil {
 		return
 	}
 	if n.live != nil {
@@ -133,18 +184,22 @@ func (n *netSeat) leave() {
 // what this peer tells the other, and the other's answer. The host listens
 // for one peer; the joined peer dials the host.
 type netGame struct {
-	f        *FrontEnd
-	file     sessionFile
-	self     SessionStart
-	host     bool
-	listener net.Listener
-	accepted chan net.Conn
-	stop     chan struct{}
-	dialed   chan netDial
-	t        *netTransport
-	peer     *SessionStart
-	open     ui.MapOpener
-	refused  string
+	f          *FrontEnd
+	file       sessionFile
+	self       SessionStart
+	host       bool
+	gen        uint32
+	currentMap string
+	peerName   string
+	chat       []string
+	listener   net.Listener
+	accepted   chan net.Conn
+	stop       chan struct{}
+	dialed     chan netDial
+	t          *netTransport
+	peer       *SessionStart
+	open       ui.MapOpener
+	refused    string
 }
 
 type netDial struct {
@@ -186,6 +241,7 @@ func (f *FrontEnd) hostGame(file sessionFile, source, address string) (ui.NetGam
 		return nil, err
 	}
 	g.self.Map = source
+	g.currentMap = source
 	l, err := hostNet(address)
 	if err != nil {
 		return nil, err
@@ -225,23 +281,52 @@ func (f *FrontEnd) joinGame(file sessionFile, address string) (ui.NetGame, error
 // Lobby polls the connection and answers the game as the box shows it.
 func (g *netGame) Lobby() ui.NetLobby {
 	g.poll()
-	l := ui.NetLobby{Open: g.open, Refused: g.refused}
-	names := []string{g.self.Name}
+	l := ui.NetLobby{
+		Open:       g.open,
+		Refused:    g.refused,
+		CurrentMap: g.currentMap,
+		Chat:       slices.Clone(g.chat),
+		Host:       g.host,
+	}
+	peerName := g.peerName
 	if g.peer != nil {
+		peerName = g.peer.Name
+	}
+	names := []string{g.self.Name}
+	if peerName != "" {
 		if g.host {
-			names = append(names, g.peer.Name)
+			names = append(names, peerName)
+			l.LocalSlot = 0
 		} else {
-			names = []string{g.peer.Name, g.self.Name}
+			names = []string{peerName, g.self.Name}
+			l.LocalSlot = 1
 		}
 	}
 	l.Players = names
+	selected := g.currentMap
 	if g.host {
-		l.Map = g.f.netMapTitle(g.self.Map)
-	} else if g.peer != nil {
-		l.Map = g.f.netMapTitle(g.peer.Map)
+		selected = g.self.Map
+	} else if g.peer != nil && g.peer.Map != "" {
+		selected = g.peer.Map
+	}
+	l.Selected = selected
+	if selected != "" {
+		l.Map = g.f.netMapTitle(selected)
 	}
 	l.Ready = g.host && g.peer != nil && g.refused == "" && g.open == nil
 	return l
+}
+
+func (g *netGame) appendChat(c NetChat) {
+	line := c.Text
+	if c.Sender != "" {
+		line = c.Sender + ": " + c.Text
+	}
+	if len(g.chat) >= netChatHistoryLimit {
+		g.chat = append(g.chat[1:], line)
+	} else {
+		g.chat = append(g.chat, line)
+	}
 }
 
 func (g *netGame) poll() {
@@ -265,13 +350,25 @@ func (g *netGame) poll() {
 			return
 		}
 	}
+	for _, p := range g.t.takeChats() {
+		if p.Chat != nil {
+			g.appendChat(*p.Chat)
+		}
+	}
+	if g.t.takePeerLeft(g.gen, g.slot()) {
+		g.refuse(g.f.Words.Engine.Text("session.net.left"))
+		return
+	}
 	for _, p := range g.t.takeStarts() {
 		st := *p.Start
+		if st.Gen < g.gen {
+			continue
+		}
 		if st.Game != g.self.Game {
 			g.refuse(g.f.Words.Engine.Text("connect.othergame"))
 			return
 		}
-		if !g.host && g.peer == nil {
+		if !g.host && g.gen == 0 && g.peer == nil {
 			// The joined character must be able to enter the host's map.
 			s, err := g.f.newMapSession(g.file, st.Map)
 			if err != nil {
@@ -281,6 +378,7 @@ func (g *netGame) poll() {
 			s.releaseLock()
 		}
 		g.peer = &st
+		g.peerName = st.Name
 		if !g.host && st.Begin {
 			g.begin(st.Random)
 			return
@@ -310,6 +408,62 @@ func (g *netGame) refuse(line string) {
 	g.Close()
 }
 
+// SelectMap publishes the host's highlighted map in Select map to play.
+func (g *netGame) SelectMap(source string) {
+	if !g.host || g.open != nil || g.refused != "" || source == "" || source == g.self.Map {
+		return
+	}
+	g.self.Map = source
+	if g.t != nil {
+		st := g.self
+		st.Gen, st.Begin = g.gen, false
+		if err := g.t.Send(TurnPacket{Player: sim.SelfSlot, Start: &st}); err != nil {
+			g.refuse(g.f.Words.Engine.Text("session.net.lost"))
+		}
+	}
+}
+
+// StartMap starts the chosen map on both engines from Select map to play.
+func (g *netGame) StartMap(source string) {
+	if !g.host || g.peer == nil || g.open != nil || g.refused != "" || source == "" {
+		return
+	}
+	g.self.Map = source
+	g.Start()
+}
+
+// SendChat appends text to the local chat and sends it over the transport.
+func (g *netGame) SendChat(text string) {
+	text = strings.TrimSpace(text)
+	if text == "" || g.open != nil || g.refused != "" {
+		return
+	}
+	text = trimUTF8Bytes(text, netChatTextLimit)
+	msg := NetChat{Sender: g.self.Name, Text: text}
+	g.appendChat(msg)
+	if g.t != nil {
+		if err := g.t.Send(TurnPacket{Player: g.slot(), Chat: &msg}); err != nil {
+			g.refuse(g.f.Words.Engine.Text("session.net.lost"))
+		}
+	}
+}
+
+// Maps returns the multiplayer map choice rows bounded by both joined
+// characters' level bounds.
+func (g *netGame) Maps() []ui.MapChoiceItem {
+	bounds := levelBounds{}
+	if c, err := g.file.row.read(g.f, g.self.Character); err == nil {
+		bounds = g.f.levelBounds(g.file.row, c)
+	}
+	if g.peer != nil && len(g.peer.Character) > 0 {
+		if c, err := g.file.row.read(g.f, g.peer.Character); err == nil {
+			bounds = intersectLevelBounds(bounds, g.f.levelBounds(g.file.row, c))
+		}
+	}
+	items, _ := g.f.MultiplayerMapChoice(bounds)
+	return items
+}
+
 // Start sends the host's begin with the random session both worlds start
 // from and enters the map.
 func (g *netGame) Start() {
@@ -318,7 +472,7 @@ func (g *netGame) Start() {
 	}
 	rs := g.f.randomService().Fresh(clockSessionSeed())
 	st := g.self
-	st.Begin, st.Random = true, rs
+	st.Gen, st.Begin, st.Random = g.gen, true, rs
 	if err := g.t.Send(TurnPacket{Player: sim.SelfSlot, Start: &st}); err != nil {
 		g.refuse(g.f.Words.Engine.Text("session.net.lost"))
 		return
@@ -333,7 +487,7 @@ func (g *netGame) begin(rs random.Session) {
 	if !g.host {
 		source = g.peer.Map
 	}
-	open, err := g.f.netSessionOpener(g.file, source, g.host, [2]SessionStart{g.self, *g.peer}, rs, g.t)
+	open, err := g.f.netSessionOpener(g.file, source, g.host, g.gen, [2]SessionStart{g.self, *g.peer}, rs, g.t)
 	if err != nil {
 		g.refuse(err.Error())
 		return
@@ -342,7 +496,8 @@ func (g *netGame) begin(rs random.Session) {
 }
 
 // Close ends a game that has not started: the listener, a dial still under
-// way, and the connection.
+// way, and the connection. A connection that already failed or was refused
+// is closed without a leave frame.
 func (g *netGame) Close() {
 	if g.open != nil {
 		return
@@ -355,7 +510,11 @@ func (g *netGame) Close() {
 		g.stop = nil
 	}
 	if g.t != nil {
+		if g.refused == "" && g.t.Err() == nil {
+			_ = g.t.Send(TurnPacket{Gen: g.gen, Player: g.slot(), End: SessionLeft})
+		}
 		_ = g.t.Close()
+		g.t = nil
 	} else if g.dialed != nil {
 		dialed := g.dialed
 		go func() {
@@ -371,7 +530,7 @@ func (g *netGame) Close() {
 // built from the character bytes the peers exchanged, the local one's
 // first, so both worlds start from the same bytes; the local file is the
 // one the session writes back.
-func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, starts [2]SessionStart, rs random.Session, t *netTransport) (ui.MapOpener, error) {
+func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, gen uint32, starts [2]SessionStart, rs random.Session, t *netTransport) (ui.MapOpener, error) {
 	s, err := f.newMapSession(file, source)
 	if err != nil {
 		return nil, err
@@ -391,8 +550,11 @@ func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, 
 			return nil, err
 		}
 	}
-	n := &netSeat{local: sim.SelfSlot, random: rs, transport: t, parties: parties, purses: purses,
-		options: [2]netOptions{starts[0].Options, starts[1].Options}}
+	n := &netSeat{
+		local: sim.SelfSlot, random: rs, transport: t, parties: parties, purses: purses,
+		options: [2]netOptions{starts[0].Options, starts[1].Options},
+		f:       f, file: file, source: source, host: host, gen: gen, peerName: starts[1].Name,
+	}
 	if host {
 		n.smoothRegen = starts[0].SmoothRegen
 	} else {
@@ -405,12 +567,13 @@ func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, 
 	return f.sessionOpener(s)
 }
 
-// netMapTitle is the map choice row of the map at source, as both peers'
+// netMapTitle is the map choice row's name column for source, as both peers'
 // installs list it; the source itself where no row lists it.
 func (f *FrontEnd) netMapTitle(source string) string {
 	items, _ := f.MultiplayerMapChoice(levelBounds{})
 	if i := slices.IndexFunc(items, func(it ui.MapChoiceItem) bool { return it.Source == source }); i >= 0 {
-		return items[i].Row.Text
+		name, _, _ := strings.Cut(items[i].Row.Text, "\t")
+		return name
 	}
 	return source
 }

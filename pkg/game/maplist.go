@@ -403,9 +403,12 @@ func (m *archiveMaps) Read(name string) ([]byte, error) {
 // MultiplayerMapRule is one game's multiplayer map choice rule: MinWord70
 // filters +0x70/+0x84 (SESS-100, R2-ENGINE-2635), ShowLevel shows +0x88
 // (R2-ENGINE-1842), and LevelMin..LevelMax clamps the choice level bounds.
+// Extras gives the page Size and Level columns, Chat, Players and the host
+// icon.
 type MultiplayerMapRule struct {
 	MinWord70          uint32
 	ShowLevel          bool
+	Extras             bool
 	LevelMin, LevelMax int32
 }
 
@@ -473,16 +476,49 @@ func MapPickerRows(entries []MapEntry, selector int, levelFmt string) []ui.Picke
 	return rows
 }
 
-// MultiplayerMapItems pairs each entry with its row from MapPickerRows; a row
-// whose level bounds refuse is not choosable.
-func MultiplayerMapItems(entries []MapEntry, selector int, rule MultiplayerMapRule, levelFmt string, bounds levelBounds) []ui.MapChoiceItem {
+// mapListSizeBorder is the 16-tile border subtracted from map header width and
+// height for the multiplayer map list's Size column (MENU-067, TEXT-083).
+const mapListSizeBorder = 16
+
+func mapSizeText(w, h int) string {
+	if w <= 0 || h <= 0 {
+		return ""
+	}
+	if w > mapListSizeBorder && h > mapListSizeBorder {
+		w -= mapListSizeBorder
+		h -= mapListSizeBorder
+	}
+	return fmt.Sprintf("%dx%d", w, h)
+}
+
+func mapLevelText(level uint32, levelWords [4]string, levelFmt string) string {
+	if level >= 1 && level <= 4 && levelWords[level-1] != "" {
+		return levelWords[level-1]
+	}
+	if levelFmt != "" {
+		return fmt.Sprintf(levelFmt, level)
+	}
+	return ""
+}
+
+// MultiplayerMapItems pairs each entry with its row from MapPickerRows; a rule
+// with Extras makes the row three tab-separated columns (name, size, level);
+// a row whose level bounds refuse is not choosable.
+func MultiplayerMapItems(entries []MapEntry, selector int, rule MultiplayerMapRule, levelWords [4]string, levelFmt string, bounds levelBounds) []ui.MapChoiceItem {
 	fmtStr := ""
-	if rule.ShowLevel {
+	if rule.ShowLevel && !rule.Extras {
 		fmtStr = levelFmt
 	}
 	rows := MapPickerRows(entries, selector, fmtStr)
 	items := make([]ui.MapChoiceItem, len(entries))
 	for i, e := range entries {
+		if rule.Extras {
+			level := ""
+			if rule.ShowLevel {
+				level = mapLevelText(e.Word74, levelWords, levelFmt)
+			}
+			rows[i].Text = rows[i].Text + "\t" + mapSizeText(e.Width, e.Height) + "\t" + level
+		}
 		rows[i].Choosable = rows[i].Choosable && bounds.refusal(rule.choiceLevel(e.Word74)) == 0
 		items[i] = ui.MapChoiceItem{Source: e.Source, Row: rows[i]}
 	}

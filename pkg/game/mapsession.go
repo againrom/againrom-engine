@@ -323,6 +323,14 @@ func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 		v, tick, order, cad, aff, adv, atk, grab, stance, march, err := open()
 		if err == nil && s.net != nil {
 			// A network session plays its turns over the transport.
+			s.net.finishMap = func(mw *mapWorld) string {
+				msg := ""
+				if mw != nil && mw.mission != nil && mw.mission.state != nil {
+					msg = s.end(mw.mission.state)
+				}
+				s.releaseLock()
+				return msg
+			}
 			err = s.net.attach(f.live, &f.PersistenceContext)
 		}
 		if err != nil {

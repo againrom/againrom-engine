@@ -315,6 +315,12 @@ type listBox struct {
 	// fitted to its column with the cut mark, and a rule parts the columns.
 	Columns   []int
 	wrapPitch int
+	// NoSelect draws every row unselected and binds the bar to the top row
+	// rather than the selection (a scrolling log such as chat).
+	NoSelect bool
+	// ColumnsFromRow places columns after the first from the full row and
+	// fits the last one to the row's edge; otherwise they follow the text.
+	ColumnsFromRow bool
 	// Look, when set, is the list's own row look in place of the shared
 	// one: no well and no bar, each row centred.
 	Look *listLook
@@ -398,11 +404,17 @@ func (l listBox) RowAt(p image.Point) (int, bool) {
 }
 
 // listBar is the bar bound to list m: position is the selected index and
-// range is the item count (MENU-120).
+// range is the item count (MENU-120), or the scroll top when l.NoSelect is set.
 func listBar(l listBox, m *Picker) vScrollBar {
 	b := vScrollBar{Rect: l.Bar()}
 	if m != nil {
-		b.Pos, b.Count = max(m.Selection(), 0), m.Len()
+		if l.NoSelect {
+			top, _ := m.Visible()
+			last := max(m.Len()-l.Rows, 0)
+			b.Pos, b.Count, b.Disabled = min(top, last), last+1, last == 0
+		} else {
+			b.Pos, b.Count = max(m.Selection(), 0), m.Len()
+		}
 	}
 	return b
 }
@@ -501,7 +513,7 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 			if l.Look != nil {
 				ink = l.Look.Row
 			}
-			if top+i == m.Selection() {
+			if !l.NoSelect && top+i == m.Selection() {
 				ink = listSelectedInk
 				if l.Look != nil {
 					draw.Draw(dst, r, &image.Uniform{C: l.Look.Fill}, image.Point{}, draw.Src)
@@ -548,10 +560,35 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 				}
 				continue
 			}
-			stops := columnStops(l.Columns, width)
-			for k, cell := range strings.SplitN(l.fitCells(editorFit(face), line, width), "\t", len(l.Columns)) {
-				box := image.Rect(x+stops[k], r.Min.Y, x+stops[k+1]-listColumnGap/2, r.Max.Y)
-				face.Draw(row.SubImage(box).(*image.RGBA), cell, x+stops[k], r.Min.Y+listTextY, ink)
+			if !l.ColumnsFromRow {
+				stops := columnStops(l.Columns, width)
+				for k, cell := range strings.SplitN(l.fitCells(editorFit(face), line, width), "\t", len(l.Columns)) {
+					box := image.Rect(x+stops[k], r.Min.Y, x+stops[k+1]-listColumnGap/2, r.Max.Y)
+					face.Draw(row.SubImage(box).(*image.RGBA), cell, x+stops[k], r.Min.Y+listTextY, ink)
+				}
+				continue
+			}
+			fullX, fullW := r.Min.X+l.textInset(), r.Dx()-2*l.textInset()
+			stops := columnStops(l.Columns, fullW)
+			fit := editorFit(face)
+			for k, cell := range strings.SplitN(line, "\t", len(l.Columns)) {
+				cx := fullX + stops[k]
+				if k == 0 {
+					cx = x
+				}
+				right := fullX + stops[k+1] - listColumnGap/2
+				if k+1 == len(l.Columns) {
+					right = fullX + stops[k+1]
+				}
+				fitW := max(0, right-cx-listColumnGap/2)
+				if k+1 == len(l.Columns) {
+					fitW = max(0, right-cx)
+				}
+				if right > cx {
+					shown := fit.Fit(cell, fitW)
+					cbox := image.Rect(cx, r.Min.Y, right, r.Max.Y)
+					face.Draw(row.SubImage(cbox).(*image.RGBA), shown, cx, r.Min.Y+listTextY, ink)
+				}
 			}
 		}
 	}

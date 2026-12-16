@@ -228,6 +228,9 @@ func (f *flow) controlBlocked(v pageView, c saveControl) bool {
 		if v.confirming() {
 			return false
 		}
+		if can := v.role().canAccept; can != nil {
+			return !can(f, v)
+		}
 		return v.page.OKNeedsSave && len(v.saves) == 0 || v.named() && !v.page.fileNames && *v.nameField() == ""
 	case saveDeleteControl:
 		if v.confirmingInPage() && v.page.confirmRows > 0 && v.ui.remove != nil {

@@ -105,6 +105,42 @@ func (v *Viewer) SetGameMenuContext(src GameMenuContextSource) {
 	}
 }
 
+// SetNetChangeMap installs the Change Map transition for a network session.
+func (v *Viewer) SetNetChangeMap(fn func(initiate bool) (NetGame, string)) {
+	if v != nil {
+		v.netChangeMap = fn
+	}
+}
+
+// SetNetPoll installs the packet poll run while an in-game menu holds the map.
+func (v *Viewer) SetNetPoll(fn func()) {
+	if v != nil {
+		v.netPoll = fn
+	}
+}
+
+// RequestNetChangeMap marks that the remote peer asked for Change Map.
+func (v *Viewer) RequestNetChangeMap() {
+	if v != nil {
+		v.netChangePending = true
+	}
+}
+
+// TakeNetChangeMap reports and clears a remote Change Map request.
+func (v *Viewer) TakeNetChangeMap() bool {
+	if v == nil || !v.netChangePending {
+		return false
+	}
+	v.netChangePending = false
+	return true
+}
+
+func (v *Viewer) pollNet() {
+	if v != nil && v.netPoll != nil {
+		v.netPoll()
+	}
+}
+
 func (v *Viewer) readGameMenuContext() GameMenuContext {
 	if v == nil || v.gameMenuContext == nil {
 		// A hand-built viewer has no campaign completion seam. It retains the

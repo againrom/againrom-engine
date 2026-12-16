@@ -861,6 +861,11 @@ type Viewer struct {
 	// gameMenuContext is the live campaign/session projection installed by the
 	// map's wiring tier. gamemenucontext.go owns the seam and its copy rule.
 	gameMenuContext GameMenuContextSource
+	// netChangeMap leaves a network map for Select map to play over the same
+	// connection; netPoll polls peer packets while a menu holds the map.
+	netChangeMap     func(initiate bool) (NetGame, string)
+	netPoll          func()
+	netChangePending bool
 	// menuUp is the in-game menu's half of the popup answer. The flow raises it
 	// while the panel stands over this viewer's map and lowers it when the
 	// panel closes; popupOpen in popup.go is the one reader, and every

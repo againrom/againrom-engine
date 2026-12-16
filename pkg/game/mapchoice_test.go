@@ -222,11 +222,11 @@ func TestMultiplayerMapChoiceListsSecondGameWithLevelAndCountsBadFiles(t *testin
 	}{
 		{
 			base.ROM2EN, "english",
-			[]string{"high2.alm - Keep  Level 1", "high4.alm - Citadel  Level 5"},
+			[]string{"high2.alm - Keep\t16x16\tEasy", "high4.alm - Citadel\t16x16\tLevel 5"},
 		},
 		{
 			base.ROM2RU, "russian",
-			[]string{"high2.alm - Keep  Уровень 1", "high4.alm - Citadel  Уровень 5"},
+			[]string{"high2.alm - Keep\t16x16\tЛегкий", "high4.alm - Citadel\t16x16\tУровень 5"},
 		},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
@@ -267,17 +267,35 @@ func TestMultiplayerMapChoiceListsSecondGameWithLevelAndCountsBadFiles(t *testin
 	if after := snapshotDir(t, dir); !reflect.DeepEqual(before, after) {
 		t.Fatal("map choice modified files in the map directory")
 	}
+
+	// Map size subtracts the 16-tile border (MENU-067) and levels 1..4 use the
+	// localized difficulty names.
+	for _, tc := range []struct {
+		w, h int
+		want string
+	}{
+		{256, 256, "240x240"},
+		{144, 144, "128x128"},
+		{80, 80, "64x64"},
+	} {
+		if got := mapSizeText(tc.w, tc.h); got != tc.want {
+			t.Errorf("mapSizeText(%d, %d) = %q, want %q", tc.w, tc.h, got, tc.want)
+		}
+	}
 }
 
 func TestMultiplayerMapChoiceWordsFollowInstallLanguage(t *testing.T) {
 	for _, tc := range []struct {
 		id, lang                string
 		title, ok, cancel, none string
+		colN, colS, colL        string
+		chat, players           string
+		levels                  [4]string
 	}{
-		{base.ROM1EN, "english", "Select Map", "OK", "Cancel", "No maps"},
-		{base.ROM1RU, "russian", "Выбор карты", "ОК", "Отмена", "Нет карт"},
-		{base.ROM2EN, "english", "Select Map", "OK", "Cancel", "No maps"},
-		{base.ROM2RU, "russian", "Выбор карты", "ОК", "Отмена", "Нет карт"},
+		{base.ROM1EN, "english", "Select Map", "OK", "Cancel", "No maps", "Map name", "Size", "Level", "Chat", "Players", [4]string{"Easy", "Medium", "Hard", "Horror!"}},
+		{base.ROM1RU, "russian", "Выбор карты", "ОК", "Отмена", "Нет карт", "Название карты", "Размер", "Уровень", "Чат", "Игроки", [4]string{"Легкий", "Средний", "Сложный", "Ужас!"}},
+		{base.ROM2EN, "english", "Select map to play", "OK", "Cancel", "No maps", "Map name", "Size", "Level", "Chat", "Players", [4]string{"Easy", "Medium", "Hard", "Horror!"}},
+		{base.ROM2RU, "russian", "Выбор карты", "ОК", "Отмена", "Нет карт", "Название карты", "Размер", "Уровень", "Чат", "Игроки", [4]string{"Легкий", "Средний", "Сложный", "Ужас!"}},
 	} {
 		profile, ok := base.Find(tc.id)
 		if !ok {
@@ -286,13 +304,22 @@ func TestMultiplayerMapChoiceWordsFollowInstallLanguage(t *testing.T) {
 		f := &FrontEnd{InstallResources: InstallResources{Archives: &Archives{Base: base.Match{Profile: profile}}}}
 		f.Words.Engine = words.For(tc.lang)
 		want := ui.MapChoiceWords{
-			Title:  encodeEngineWord(tc.title, 0),
-			OK:     encodeEngineWord(tc.ok, 0),
-			Cancel: encodeEngineWord(tc.cancel, 0),
-			Empty:  encodeEngineWord(tc.none, 0),
+			Extras:   tc.id == base.ROM2EN || tc.id == base.ROM2RU,
+			Title:    encodeEngineWord(tc.title, 0),
+			OK:       encodeEngineWord(tc.ok, 0),
+			Cancel:   encodeEngineWord(tc.cancel, 0),
+			Empty:    encodeEngineWord(tc.none, 0),
+			ColName:  encodeEngineWord(tc.colN, 0),
+			ColSize:  encodeEngineWord(tc.colS, 0),
+			ColLevel: encodeEngineWord(tc.colL, 0),
+			Chat:     encodeEngineWord(tc.chat, 0),
+			Players:  encodeEngineWord(tc.players, 0),
 		}
 		if got := f.mapChoiceWords(); got != want {
 			t.Errorf("%s: words = %+v, want %+v", tc.id, got, want)
+		}
+		if got := f.mapChoiceLevelWords(); got != tc.levels {
+			t.Errorf("%s: levels = %+v, want %+v", tc.id, got, tc.levels)
 		}
 		if level := f.Words.Engine.Text("mapchoice.level"); !strings.Contains(level, "%d") {
 			t.Errorf("%s: mapchoice.level = %q, want %%d placeholder", tc.id, level)

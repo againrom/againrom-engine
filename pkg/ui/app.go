@@ -1583,6 +1583,13 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	if a.stepGameFunctionKeys(in) {
 		return false
 	}
+	if a.flow.screen == ScreenGameMenu && a.flow.menuBack == ScreenMap && a.flow.viewer != nil {
+		a.flow.viewer.pollNet()
+		if a.flow.viewer.TakeNetChangeMap() {
+			a.flow.changeSessionMap(false)
+			return false
+		}
+	}
 	if h, ok := screenHandlers[a.flow.screen]; ok && h.Step != nil {
 		return h.Step(a, in, now)
 	}
@@ -1705,6 +1712,10 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		// Nil is the ordinary case for a loader that put nothing under the map.
 		if tick := a.flow.tick; tick != nil {
 			tick()
+		}
+		if a.flow.viewer != nil && a.flow.viewer.TakeNetChangeMap() {
+			a.flow.changeSessionMap(false)
+			return false
 		}
 		if v := a.flow.viewer; v != nil {
 			// The same method the standalone viewer's Update calls. Routing the

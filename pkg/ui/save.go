@@ -416,6 +416,9 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		// that owns the optional audio device. The production wrapper emits
 		// UISoundOptionsTest when this accepted action is dispatched.
 	case gameMenuConfirmEndQuest:
+		if f.changeSessionMap(true) {
+			return
+		}
 		if f.leaveSession() {
 			return
 		}

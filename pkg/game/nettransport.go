@@ -31,6 +31,11 @@ const (
 	// netWriteWait bounds one write, so a peer that stopped reading ends
 	// the session rather than holding the game.
 	netWriteWait = 10 * time.Second
+	// netChatTextLimit and netChatSenderLimit bound one chat line on the wire;
+	// netChatHistoryLimit bounds how many chat lines a peer queues.
+	netChatTextLimit    = 200
+	netChatSenderLimit  = 64
+	netChatHistoryLimit = 64
 )
 
 // netTransport is the TurnTransport over one TCP connection between the
@@ -44,6 +49,7 @@ type netTransport struct {
 	mu     sync.Mutex
 	turns  []TurnPacket
 	starts []TurnPacket
+	chats  []TurnPacket
 	err    error
 }
 
@@ -80,9 +86,16 @@ func (t *netTransport) read() {
 func (t *netTransport) queue(pkt TurnPacket) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if pkt.Start != nil {
+	switch {
+	case pkt.Chat != nil:
+		if len(t.chats) >= netChatHistoryLimit {
+			t.chats = append(t.chats[1:], pkt)
+		} else {
+			t.chats = append(t.chats, pkt)
+		}
+	case pkt.Start != nil:
 		t.starts = append(t.starts, pkt)
-	} else {
+	default:
 		t.turns = append(t.turns, pkt)
 	}
 }
@@ -101,7 +114,7 @@ func (t *netTransport) Send(pkt TurnPacket) error {
 	if err != nil {
 		return err
 	}
-	if pkt.Start == nil {
+	if pkt.Start == nil && pkt.Chat == nil {
 		own, err := decodeNetFrame(frame[4:])
 		if err != nil {
 			return err
@@ -136,6 +149,51 @@ func (t *netTransport) takeStarts() []TurnPacket {
 	return out
 }
 
+// takeChats returns the waiting chat packets in arrival order.
+func (t *netTransport) takeChats() []TurnPacket {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := t.chats
+	t.chats = nil
+	return out
+}
+
+// takePeerLeft drops turn packets from older generations and reports whether
+// the peer sent SessionLeft at gen or later, leaving current-generation turn
+// packets queued for the next map's lockstep.
+func (t *netTransport) takePeerLeft(gen, self uint32) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	kept := t.turns[:0]
+	left := false
+	for _, p := range t.turns {
+		if p.Gen < gen {
+			continue
+		}
+		if p.End == SessionLeft && p.Player != self {
+			left = true
+			continue
+		}
+		kept = append(kept, p)
+	}
+	t.turns = kept
+	return left
+}
+
+func trimUTF8Bytes(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	out := 0
+	for i := range s {
+		if i > limit {
+			break
+		}
+		out = i
+	}
+	return s[:out]
+}
+
 // Err is why the connection carries no more frames, nil while it does.
 func (t *netTransport) Err() error {
 	t.mu.Lock()
@@ -152,6 +210,9 @@ func (t *netTransport) Close() error {
 func encodeNetFrame(pkt TurnPacket) ([]byte, error) {
 	if pkt.Start != nil && len(pkt.Start.Character) > netCharacterLimit {
 		return nil, fmt.Errorf("the character file holds %d bytes, more than %d", len(pkt.Start.Character), netCharacterLimit)
+	}
+	if pkt.Chat != nil && (len(pkt.Chat.Text) > netChatTextLimit || len(pkt.Chat.Sender) > netChatSenderLimit) {
+		return nil, fmt.Errorf("a chat line of %d/%d bytes is larger than %d/%d", len(pkt.Chat.Sender), len(pkt.Chat.Text), netChatSenderLimit, netChatTextLimit)
 	}
 	f := netFrame{TurnPacket: pkt}
 	n := 0
@@ -196,6 +257,9 @@ func decodeNetFrame(body []byte) (TurnPacket, error) {
 	pkt := f.TurnPacket
 	if pkt.Start != nil && len(pkt.Start.Character) > netCharacterLimit {
 		return TurnPacket{}, fmt.Errorf("the character file holds %d bytes, more than %d", len(pkt.Start.Character), netCharacterLimit)
+	}
+	if pkt.Chat != nil && (len(pkt.Chat.Text) > netChatTextLimit || len(pkt.Chat.Sender) > netChatSenderLimit) {
+		return TurnPacket{}, fmt.Errorf("a chat line of %d/%d bytes is larger than %d/%d", len(pkt.Chat.Sender), len(pkt.Chat.Text), netChatSenderLimit, netChatTextLimit)
 	}
 	n := 0
 	walkDealItems(&pkt, func(bool) bool {

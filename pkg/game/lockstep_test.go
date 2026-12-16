@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -438,6 +439,45 @@ func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
 		}
 		if _, err := readNetFrame(bytes.NewReader([]byte{0x7f, 0xff, 0xff, 0xff})); err == nil {
 			t.Fatal("a frame over its bound was read")
+		}
+
+		// Chat frames travel over the same transport outside turn hashes, are
+		// bounded in sender/text length and queued count, and Change Map ends
+		// the turn schedule without closing the connection.
+		mw1, mw2, t1, t2 := lockstepFixtureNetPair(t)
+		if err := t2.Send(TurnPacket{Player: 2, Chat: &NetChat{Sender: "Guest", Text: "hello"}}); err != nil {
+			t.Fatalf("send chat: %v", err)
+		}
+		lockstepTurnWithin(t, mw1, 0)
+		lockstepTurnWithin(t, mw2, 0)
+		if mw1.world.Hash() != mw2.world.Hash() {
+			t.Fatalf("chat affected world hash: %#x vs %#x", mw1.world.Hash(), mw2.world.Hash())
+		}
+		var gotChat []TurnPacket
+		for deadline := time.Now().Add(5 * time.Second); len(gotChat) == 0 && time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+			gotChat = t1.takeChats()
+		}
+		if len(gotChat) != 1 || gotChat[0].Chat == nil || gotChat[0].Chat.Sender != "Guest" || gotChat[0].Chat.Text != "hello" {
+			t.Fatalf("received chat = %+v, want Guest: hello", gotChat)
+		}
+		if _, err := encodeNetFrame(TurnPacket{Chat: &NetChat{Sender: "Guest", Text: strings.Repeat("a", netChatTextLimit+1)}}); err == nil {
+			t.Fatal("oversized chat text was encoded")
+		}
+		if _, err := encodeNetFrame(TurnPacket{Chat: &NetChat{Sender: strings.Repeat("b", netChatSenderLimit+1), Text: "ok"}}); err == nil {
+			t.Fatal("oversized chat sender was encoded")
+		}
+		for i := range netChatHistoryLimit + 5 {
+			t1.queue(TurnPacket{Chat: &NetChat{Sender: "G", Text: strconv.Itoa(i)}})
+		}
+		if queued := t1.takeChats(); len(queued) != netChatHistoryLimit {
+			t.Fatalf("queued chat count = %d, want %d", len(queued), netChatHistoryLimit)
+		}
+		mw1.changeMapLockstep()
+		if end, _ := lockstepEndWithin(t, mw2); end != SessionChangeMap {
+			t.Fatalf("peer end after Change Map = %d, want SessionChangeMap", end)
+		}
+		if t1.Err() != nil || t2.Err() != nil {
+			t.Fatalf("Change Map closed transport: %v / %v", t1.Err(), t2.Err())
 		}
 	})
 }

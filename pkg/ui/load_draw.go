@@ -268,6 +268,9 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			if rowFont != nil {
 				a.drawPageList(s.pix, rowFont, v, func(row, width int) string {
 					value := v.list.Rows()[row].Text
+					if len(box.Columns) > 0 {
+						return a.flow.menuDisplayText(a.drawableLoadText(value))
+					}
 					if page.fileNames {
 						return a.flow.menuDisplayText(a.saveTextFit(value, width))
 					}
@@ -299,6 +302,9 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 				label(line, block.at.Add(image.Pt(0, i*block.pitch)), ink)
 			}
 		}
+	}
+	if paint := v.role().paintExtra; paint != nil {
+		paint(a, s.pix, font, v, pointer, hover)
 	}
 	if !page.Message.Empty() {
 		a.drawPageMessage(s.pix, font, v)

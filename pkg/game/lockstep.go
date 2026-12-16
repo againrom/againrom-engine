@@ -34,12 +34,24 @@ type TurnPacket struct {
 	HasHash   bool
 	HashTurn  uint64
 	WorldHash uint64
+	// Gen names the map generation on a reused network connection.
+	Gen uint32 `json:",omitempty"`
 	// Start, when set, makes the packet a session start a network peer
 	// sends before turn zero; it carries no turn.
 	Start *SessionStart `json:",omitempty"`
 	// End, when set, is the sender's last packet and names why it ends the
 	// session.
 	End SessionEnd `json:",omitempty"`
+	// Chat, when set, carries one chat line outside the turn schedule and
+	// world digest.
+	Chat *NetChat `json:",omitempty"`
+}
+
+// NetChat is one chat line carried over the turn transport outside the
+// turn schedule and world digest.
+type NetChat struct {
+	Sender string
+	Text   string
 }
 
 // SessionEnd names why a lockstep session ended; the zero value is a
@@ -54,12 +66,16 @@ const (
 	SessionLost
 	// SessionDesync: the two worlds' digests differ at a turn boundary.
 	SessionDesync
+	// SessionChangeMap: a player asked to change the map; both engines open
+	// Select map to play over the same connection.
+	SessionChangeMap
 )
 
 // SessionStart is what a network peer tells the other before turn zero: its
 // game, its character's name and file, and from the host the chosen map,
 // the random session both worlds start from, and Begin when both enter.
 type SessionStart struct {
+	Gen       uint32 `json:",omitempty"`
 	Game      string
 	Name      string
 	Character []byte
@@ -249,7 +265,7 @@ func (e *loopbackEndpoint) Send(pkt TurnPacket) error {
 		return fmt.Errorf("game: packet player %d does not match loopback endpoint %d", pkt.Player, e.player)
 	}
 	key := turnPlayerKey{turn: pkt.Turn, player: pkt.Player}
-	if pkt.End == SessionPlaying && pkt.Start == nil {
+	if pkt.End == SessionPlaying && pkt.Start == nil && pkt.Chat == nil {
 		if e.bus.sent[key] {
 			return fmt.Errorf("game: duplicate packet for turn %d player %d", pkt.Turn, pkt.Player)
 		}
@@ -262,6 +278,10 @@ func (e *loopbackEndpoint) Send(pkt TurnPacket) error {
 		copyPkt := pkt
 		copyPkt.Commands = slices.Clone(pkt.Commands)
 		copyPkt.Trades, copyPkt.Wears = cloneTurnDeals(pkt.Trades, pkt.Wears)
+		if pkt.Chat != nil {
+			c := *pkt.Chat
+			copyPkt.Chat = &c
+		}
 		e.bus.inboxes[dst] = append(e.bus.inboxes[dst], copyPkt)
 	}
 	return nil
@@ -286,6 +306,7 @@ type turnSchedule struct {
 	localSlot uint32
 	players   []uint32
 	transport TurnTransport
+	gen       uint32
 	nextTurn  uint64
 	packets   map[uint64]map[uint32]TurnPacket
 	hashes    turnHashLedger
@@ -296,7 +317,7 @@ type turnSchedule struct {
 	told bool
 }
 
-func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport) (*turnSchedule, error) {
+func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport, gen ...uint32) (*turnSchedule, error) {
 	if transport == nil {
 		return nil, fmt.Errorf("game: lockstep schedule requires a transport")
 	}
@@ -304,15 +325,20 @@ func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport
 	if len(norm) == 0 || !slices.Contains(norm, localSlot) {
 		return nil, fmt.Errorf("game: local slot %d is not in human players %v", localSlot, norm)
 	}
+	var g uint32
+	if len(gen) > 0 {
+		g = gen[0]
+	}
 	s := &turnSchedule{
 		localSlot: localSlot,
 		players:   norm,
 		transport: transport,
+		gen:       g,
 		packets:   make(map[uint64]map[uint32]TurnPacket),
 		hashes:    newTurnHashLedger(norm),
 	}
 	for turn := uint64(0); turn < LockstepCommandDelay; turn++ {
-		if err := s.transport.Send(TurnPacket{Turn: turn, Player: localSlot}); err != nil {
+		if err := s.transport.Send(TurnPacket{Gen: g, Turn: turn, Player: localSlot}); err != nil {
 			return nil, err
 		}
 	}
@@ -341,7 +367,7 @@ func (s *turnSchedule) finish(reason SessionEnd) {
 		return
 	}
 	s.end = reason
-	_ = s.transport.Send(TurnPacket{Turn: s.nextTurn, Player: s.localSlot, End: reason})
+	_ = s.transport.Send(TurnPacket{Gen: s.gen, Turn: s.nextTurn, Player: s.localSlot, End: reason})
 }
 
 // ended is why the session ended and the first differing digest, if any.
@@ -352,7 +378,7 @@ func (s *turnSchedule) ended() (SessionEnd, HashMismatch) {
 
 func (s *turnSchedule) take(pkts []TurnPacket) {
 	for _, pkt := range pkts {
-		if !slices.Contains(s.players, pkt.Player) || pkt.Start != nil {
+		if !slices.Contains(s.players, pkt.Player) || pkt.Start != nil || pkt.Chat != nil || pkt.Gen != s.gen {
 			continue
 		}
 		if pkt.End != SessionPlaying {
@@ -469,7 +495,7 @@ func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, trades 
 // attachLockstep binds mw to a lockstep turn schedule over transport for
 // localSlot, using the world's human player set. Single-player worlds without
 // attachLockstep stay on the immediate paceTo path.
-func (mw *mapWorld) attachLockstep(localSlot uint32, transport TurnTransport) error {
+func (mw *mapWorld) attachLockstep(localSlot uint32, transport TurnTransport, gen ...uint32) error {
 	if mw == nil || mw.world == nil {
 		return fmt.Errorf("game: lockstep requires an open map world")
 	}
@@ -477,7 +503,7 @@ func (mw *mapWorld) attachLockstep(localSlot uint32, transport TurnTransport) er
 		localSlot = mw.localSlot
 	}
 	humans := mw.world.HumanOwners()
-	sched, err := newTurnSchedule(localSlot, humans, transport)
+	sched, err := newTurnSchedule(localSlot, humans, transport, gen...)
 	if err != nil {
 		return err
 	}
@@ -544,6 +570,7 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	localCmds = append(localCmds, deferred...)
 	localTrades, localWears := mw.takeDealLists(localCmds)
 	pkt := TurnPacket{
+		Gen:      s.gen,
 		Turn:     turn + LockstepCommandDelay,
 		Player:   s.localSlot,
 		Commands: localCmds,
@@ -609,6 +636,12 @@ func (mw *mapWorld) tellSessionEnd() {
 		return
 	}
 	s.told = true
+	if s.end == SessionChangeMap {
+		if mw.view != nil {
+			mw.view.RequestNetChangeMap()
+		}
+		return
+	}
 	_ = s.transport.Close()
 	if mw.view == nil {
 		return
@@ -616,6 +649,17 @@ func (mw *mapWorld) tellSessionEnd() {
 	line := sessionEndLine(mw.view.Words().Engine, s)
 	mw.view.PostEngineMessage(line, ui.MessageWhite, returnLineLife)
 	mw.view.SetEngineNotice(line, ui.NoticeOutcome)
+}
+
+// changeMapLockstep tells the other peer that the session returns to Select
+// map to play, keeping the transport open for the next map.
+func (mw *mapWorld) changeMapLockstep() {
+	s := mw.lockstep
+	if s == nil {
+		return
+	}
+	s.finish(SessionChangeMap)
+	s.told = true
 }
 
 // leaveLockstep is the local player's leave: the other peer is told and

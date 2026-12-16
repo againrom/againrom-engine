@@ -186,11 +186,21 @@
 # Select Connection's one row: the original lists the system's provider name.
 "connect.protocol" = "Internet TCP/IP Connection For DirectPlay"
 
-# Multiplayer map choice page: title, buttons, level column and empty label.
+# Multiplayer map choice page: title, buttons, columns, levels, chat, players and empty label.
 "mapchoice.title" = "Select Map"
+"mapchoice.title.play" = "Select map to play"
 "mapchoice.ok" = "OK"
 "mapchoice.cancel" = "Cancel"
 "mapchoice.level" = "Level %d"
+"mapchoice.level.1" = "Easy"
+"mapchoice.level.2" = "Medium"
+"mapchoice.level.3" = "Hard"
+"mapchoice.level.4" = "Horror!"
+"mapchoice.col.name" = "Map name"
+"mapchoice.col.size" = "Size"
+"mapchoice.col.level" = "Level"
+"mapchoice.chat" = "Chat"
+"mapchoice.players" = "Players"
 "mapchoice.empty" = "No maps"
 # The entry's refusal of a map below and above the character's level bounds.
 "mapchoice.toostrong" = "Character is too strong for this map."

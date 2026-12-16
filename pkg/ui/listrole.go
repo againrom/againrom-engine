@@ -2,7 +2,10 @@ package ui
 
 import (
 	"fmt"
-	"image/color"
+	"image"
+	"slices"
+
+	"againrom/pkg/render/text"
 )
 
 // listRole is one role of the list page: the screen it shows on, its page,
@@ -36,6 +39,16 @@ type listRole struct {
 	keepsMenuRow bool
 	// reports: closing shows the chosen text on the menu's message line.
 	reports bool
+	// poll updates a live role each frame and reports whether it left the page.
+	poll func(f *flow) bool
+	// stepExtra handles controls beside the list and reports whether input was taken.
+	stepExtra func(a *App, v pageView, in appInput, p image.Point, pointerOK bool) bool
+	// paintExtra draws controls beside the list on the shared page canvas.
+	paintExtra func(a *App, dst *image.RGBA, font *text.Font, v pageView, pointer image.Point, pointerOK bool)
+	// canAccept reports whether Ok may act on the current page state.
+	canAccept func(f *flow, v pageView) bool
+	// canMoveList reports whether local keys and pointer may move the list cursor.
+	canMoveList func(f *flow) bool
 }
 
 // listing is a role's rows: the saves behind them, the rows drawn, the
@@ -96,15 +109,7 @@ func mapListRole(items []MapChoiceItem, onDone func(MapChoiceResult)) *listRole 
 		shownOn:  ScreenLoad,
 		page:     func(f *flow) SavePage { return mapChoicePage(f.mapChoiceWords()) },
 		list: func(f *flow, _ pageView) listing {
-			entries := make([]SaveEntry, len(items))
-			rows := make([]PickerRow, len(items))
-			for i, item := range items {
-				entries[i] = SaveEntry{Name: item.Source, Label: item.Row.Text}
-				rows[i] = item.Row
-				if !rows[i].Choosable && rows[i].Ink == (color.RGBA{}) {
-					rows[i].Ink = mapUnavailableInk
-				}
-			}
+			entries, rows := mapChoiceRowsOf(items, f.loadUI.choice.currentMap, f.mapChoiceWords().Extras)
 			message := ""
 			if len(items) == 0 {
 				message = f.mapChoiceWords().Empty
@@ -112,13 +117,30 @@ func mapListRole(items []MapChoiceItem, onDone func(MapChoiceResult)) *listRole 
 			return listing{saves: entries, rows: rows, message: message}
 		},
 		accept: (*flow).chooseMap,
-		answer: func(_ *flow, chosen string, ok bool) {
+		answer: func(f *flow, chosen string, ok bool) {
+			if !ok {
+				f.loadUI.choice.reset()
+			}
 			if onDone != nil {
 				onDone(MapChoiceResult{Chosen: chosen, OK: ok})
 			}
 		},
 		chooses:      true,
 		keepsMenuRow: true,
+		poll:         (*flow).pollMapChoice,
+		stepExtra:    (*App).stepMapChoiceExtras,
+		paintExtra:   (*App).paintMapChoiceExtras,
+		canAccept: func(f *flow, v pageView) bool {
+			if !f.mapChoiceWords().Extras {
+				return len(v.saves) > 0
+			}
+			if !f.loadUI.choice.canChoose() || v.list == nil {
+				return false
+			}
+			_, ok := v.list.Choose()
+			return ok
+		},
+		canMoveList: func(f *flow) bool { return f.loadUI.choice.canMoveList() },
 	}
 }
 
@@ -318,6 +340,11 @@ func (f *flow) chooseCharacterMap(character string) {
 		return
 	}
 	back := f.loadBack
+	label := character
+	if i := slices.IndexFunc(f.saves, func(s SaveEntry) bool { return s.Name == character }); i >= 0 && f.saves[i].Label != "" {
+		label = f.saves[i].Label
+	}
+	f.loadUI.choice.init(character, label, "", nil)
 	f.openListPage(back, mapListRole(c.Maps(character), func(res MapChoiceResult) {
 		if !res.OK {
 			f.characterAgain(back, character)("")
@@ -340,6 +367,50 @@ func (f *flow) chooseCharacterMap(character string) {
 		f.characterAgain(back, character)("")
 		f.hostGame(character, res.Chosen, g)
 	}))
+}
+
+// openNetMapChoice opens Select map to play over an existing network session
+// after End quest -> Change Map.
+func (f *flow) openNetMapChoice(character string, g NetGame) {
+	back := f.loadBack
+	l := g.Lobby()
+	f.loadUI.choice.init(character, "", l.CurrentMap, g)
+	items := g.Maps()
+	f.openListPage(back, mapListRole(items, func(res MapChoiceResult) {
+		if !res.OK {
+			g.Close()
+			f.characterAgain(back, character)("")
+		}
+	}))
+	selected := l.Selected
+	if selected == "" {
+		selected = l.CurrentMap
+	}
+	if selected != "" && f.loadList != nil {
+		if idx := slices.IndexFunc(f.saves, func(e SaveEntry) bool { return e.Name == selected }); idx >= 0 {
+			f.loadList.Select(idx)
+		}
+	}
+	f.pollMapChoice()
+}
+
+// changeSessionMap moves a running network session from its map (or game menu)
+// into Select map to play over the same connection.
+func (f *flow) changeSessionMap(initiate bool) bool {
+	if f.viewer == nil || f.viewer.netChangeMap == nil {
+		return false
+	}
+	g, character := f.viewer.netChangeMap(initiate)
+	if g == nil {
+		return false
+	}
+	if f.screen == ScreenGameMenu {
+		f.closeGameMenu()
+	}
+	f.leaveMap()
+	f.clearMessage()
+	f.openNetMapChoice(character, g)
+	return true
 }
 
 // characterAgain shows the character list with character selected and

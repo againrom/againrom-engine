@@ -126,6 +126,13 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 	if at < 0 {
 		t.Fatalf("no listed map admits the new character: %+v", maps)
 	}
+	chosenCols := strings.Split(maps[at].Text, "\t")
+	if len(chosenCols) != 3 || chosenCols[0] == "" || !strings.Contains(chosenCols[1], "x") {
+		t.Fatalf("host map row %q does not carry name, size and level columns", maps[at].Text)
+	}
+	if filesOf(hostF.savedGame()).multiplayerMaps.ShowLevel && chosenCols[2] == "" {
+		t.Fatalf("second-game host map row %q has empty level column", maps[at].Text)
+	}
 	for range at {
 		sessionKey(t, host, "down")
 	}
@@ -152,8 +159,8 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 	players := []string{"Host", "Guest"}
 	hostBox := netPlayLobby(t, host, join, players)
 	joinBox := netPlayLobby(t, join, host, players)
-	if hostBox.Rows[0] != joinBox.Rows[0] || hostBox.Rows[0] != maps[at].Text {
-		t.Fatalf("lobby maps %q and %q, want the host's choice %q", hostBox.Rows[0], joinBox.Rows[0], maps[at].Text)
+	if hostBox.Rows[0] != joinBox.Rows[0] || hostBox.Rows[0] != chosenCols[0] {
+		t.Fatalf("lobby maps %q and %q, want the host's choice %q", hostBox.Rows[0], joinBox.Rows[0], chosenCols[0])
 	}
 	if !joinBox.Disabled[2] || hostBox.Disabled[2] {
 		t.Fatalf("Create: host disabled %v, joined disabled %v; only the host starts", hostBox.Disabled[2], joinBox.Disabled[2])
@@ -229,6 +236,95 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 				pair.mw.localSlot, d, ok, e.HP, e.MaxHP)
 		}
 	}
+
+	// End quest -> Change Map on the host brings both engines to Select map to
+	// play over the same TCP connection: both see the players list with local
+	// highlighted, the computer icon on the host's current map row, and chat
+	// typed on the joiner; Ok on the host starts the new map on both with equal
+	// digests.
+	sessionKey(t, host, "escape")
+	if err := host.HeadlessGameMenuAction("end"); err != nil {
+		t.Fatal(err)
+	}
+	if endRows := host.HeadlessRows(); len(endRows) != 4 {
+		t.Fatalf("End quest menu rows = %d, want 4", len(endRows))
+	}
+	if err := host.HeadlessGameMenuAction("confirm-end"); err != nil {
+		t.Fatal(err)
+	}
+	var hostMC, joinMC ui.HeadlessMapChoiceState
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+		for _, a := range []*ui.App{host, join} {
+			if err := a.HeadlessStep(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var hOK, jOK bool
+		hostMC, hOK = host.HeadlessMapChoice()
+		joinMC, jOK = join.HeadlessMapChoice()
+		if hOK && jOK && hostMC.Ready && slices.Equal(hostMC.Players, players) && slices.Equal(joinMC.Players, players) {
+			break
+		}
+	}
+	if !hostMC.Ready || !slices.Equal(hostMC.Players, players) || hostMC.LocalPlayer != 0 || !hostMC.Host ||
+		!slices.Equal(joinMC.Players, players) || joinMC.LocalPlayer != 1 || joinMC.Host {
+		t.Fatalf("Select map to play states host=%+v join=%+v", hostMC, joinMC)
+	}
+	for name, a := range map[string]*ui.App{"host": host, "join": join} {
+		icons := 0
+		for _, r := range a.HeadlessRows() {
+			if r.Icon != nil {
+				icons++
+			}
+		}
+		if icons != 1 {
+			t.Fatalf("%s Select map to play has %d computer icons, want 1 on the current map row", name, icons)
+		}
+	}
+	if err := join.HeadlessType("ready for next", false); err != nil {
+		t.Fatal(err)
+	}
+	sessionKey(t, join, "enter")
+	wantChat := "Guest: ready for next"
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+		for _, a := range []*ui.App{host, join} {
+			if err := a.HeadlessStep(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		hostMC, _ = host.HeadlessMapChoice()
+		joinMC, _ = join.HeadlessMapChoice()
+		if slices.Contains(hostMC.Chat, wantChat) && slices.Contains(joinMC.Chat, wantChat) {
+			break
+		}
+	}
+	if !slices.Contains(hostMC.Chat, wantChat) || !slices.Contains(joinMC.Chat, wantChat) {
+		t.Fatalf("chat after joiner typed: host=%v join=%v, want %q on both", hostMC.Chat, joinMC.Chat, wantChat)
+	}
+	sessionKey(t, host, "enter")
+	for deadline := time.Now().Add(20 * time.Second); (host.Screen() != ui.ScreenMap || join.Screen() != ui.ScreenMap) && time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+		for _, a := range []*ui.App{host, join} {
+			if err := a.HeadlessStep(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if host.Screen() != ui.ScreenMap || join.Screen() != ui.ScreenMap || hostF.live == mwH || joinF.live == mwJ {
+		t.Fatalf("after Change Map Ok: screens %v/%v, same world %v/%v", host.Screen(), join.Screen(), hostF.live == mwH, joinF.live == mwJ)
+	}
+	mwH, mwJ = hostF.live, joinF.live
+	if mwH.world.Hash() != mwJ.world.Hash() {
+		t.Fatalf("second map started with different hashes: %#x vs %#x", mwH.world.Hash(), mwJ.world.Hash())
+	}
+	for turn := range turns {
+		lockstepTurnWithin(t, mwH, turn)
+		lockstepTurnWithin(t, mwJ, turn)
+	}
+	if mwH.world.Hash() != mwJ.world.Hash() || mwH.lockstep.hashes.verifiedTurns < 2 || mwJ.lockstep.hashes.verifiedTurns < 2 {
+		t.Fatalf("second map after %d turns: hashes %#x and %#x, verified %d and %d", turns,
+			mwH.world.Hash(), mwJ.world.Hash(), mwH.lockstep.hashes.verifiedTurns, mwJ.lockstep.hashes.verifiedTurns)
+	}
+	joinHero = netPlayHero(t, mwJ, netSecondSlot)
 
 	// A forced divergence of the joined world ends the session on both at the
 	// next digest boundary, with the line naming the turn; the notice's

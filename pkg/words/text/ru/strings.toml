@@ -184,11 +184,21 @@
 # Select Connection's one row: the original lists the system's provider name.
 "connect.protocol" = "Подключение Internet TCP/IP для DirectPlay"
 
-# Multiplayer map choice page: title, buttons, level column and empty label.
+# Multiplayer map choice page: title, buttons, columns, levels, chat, players and empty label.
 "mapchoice.title" = "Выбор карты"
+"mapchoice.title.play" = "Выбор карты"
 "mapchoice.ok" = "ОК"
 "mapchoice.cancel" = "Отмена"
 "mapchoice.level" = "Уровень %d"
+"mapchoice.level.1" = "Легкий"
+"mapchoice.level.2" = "Средний"
+"mapchoice.level.3" = "Сложный"
+"mapchoice.level.4" = "Ужас!"
+"mapchoice.col.name" = "Название карты"
+"mapchoice.col.size" = "Размер"
+"mapchoice.col.level" = "Уровень"
+"mapchoice.chat" = "Чат"
+"mapchoice.players" = "Игроки"
 "mapchoice.empty" = "Нет карт"
 # The entry's refusal of a map below and above the character's level bounds:
 # the Russian join sends the English texts (R2-ENGINE-4134).

@@ -27,6 +27,17 @@ type levelBounds struct {
 	low, high int32
 }
 
+// intersectLevelBounds narrows a and b to the map levels both admit.
+func intersectLevelBounds(a, b levelBounds) levelBounds {
+	if a.high == 0 {
+		return b
+	}
+	if b.high == 0 {
+		return a
+	}
+	return levelBounds{low: max(a.low, b.low), high: min(a.high, b.high)}
+}
+
 // refusal is the join's refusal kind for a map whose level dword is level,
 // or 0 when the bounds admit it. A level of -1 is never refused.
 func (b levelBounds) refusal(level uint32) uint8 {
