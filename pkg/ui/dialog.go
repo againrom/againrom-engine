@@ -54,6 +54,9 @@ type Dialog struct {
 	// Edit with its rectangle relative to the window's corner.
 	Heads   []string
 	Default int
+	// Lists are the rows of the lists after the first, by index; a list
+	// without rows stands empty.
+	Lists [][]noticeRow
 	// Window, when set, is a list window's size centred on Panel; ListTop
 	// is then the first list row's offset below its top, ListRows the rows
 	// of each list, each its own frame, and ListMargin the lists' side
@@ -558,6 +561,19 @@ func layoutNoticeWindow(s Dialog, f *text.Font) dialogLayout {
 		r := l.List.Row(i)
 		l.Lines = append(l.Lines, dialogLine{Runs: ln.runs, At: image.Pt(r.Min.X+listTextX+ln.indent, r.Min.Y+listTextY),
 			Clip: r.Inset(1), Ink: cmp.Or(s.TextInk, listRowInk), AlertInk: noticeAlertInk})
+	}
+	for i, box := range others {
+		if i >= len(s.Lists) {
+			break
+		}
+		for j, row := range s.Lists[i] {
+			if j >= box.Rows {
+				break
+			}
+			r := box.Row(j)
+			l.Lines = append(l.Lines, dialogLine{Runs: row, At: image.Pt(r.Min.X+listTextX, r.Min.Y+listTextY),
+				Clip: r.Inset(1), Ink: cmp.Or(s.TextInk, listRowInk), AlertInk: noticeAlertInk})
+		}
 	}
 	for i, line := range noticeFlowLines(f, display(s.Hint), l.Hint.Dx()) {
 		if i >= noticeHintLines {

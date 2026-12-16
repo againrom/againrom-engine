@@ -1,6 +1,8 @@
 package game
 
 import (
+	"slices"
+
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/random"
@@ -55,6 +57,20 @@ type mapEntry struct {
 	// guests are the guest starts of the filler; a filler with none supplies
 	// noGuests.
 	guests guestSeats
+	// others are the human seats a network session starts beside the
+	// single-player slot, each with its purse; random is the session both
+	// peers start from. A single-player entry has neither.
+	others []otherSeat
+	random *random.Session
+	// smoothRegen, when set, is the launch option both peers of a network
+	// session use, in place of the local one.
+	smoothRegen *bool
+}
+
+// otherSeat is a second human player's slot and purse at a network start.
+type otherSeat struct {
+	slot  uint32
+	purse uint32
 }
 
 // guestSeats are the guest starts an entry asks of its filler.
@@ -135,13 +151,26 @@ func (e mapEntry) seatLocalHuman(w *sim.World) error {
 	if e.local != localHuman {
 		return nil
 	}
+	// A network start's other human players are seated whether or not the
+	// map's Player table lists their slots.
+	for _, o := range e.others {
+		w.SeatHuman(o.slot)
+	}
 	players, ok := w.CurrentPlayers()
 	if !ok {
 		return nil
 	}
-	for _, p := range players {
-		if p.Slot == sim.SelfSlot {
-			return w.SetPlayerParticipant(p.ID, 0)
+	slots := []uint32{sim.SelfSlot}
+	for _, o := range e.others {
+		slots = append(slots, o.slot)
+	}
+	for _, slot := range slots {
+		at := slices.IndexFunc(players, func(p sim.SavedGroupPlayer) bool { return p.Slot == slot })
+		if at < 0 {
+			continue
+		}
+		if err := w.SetPlayerParticipant(players[at].ID, 0); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -211,6 +240,10 @@ func campaignEntry(guests guestSeats) mapEntry {
 		bank:      bankOwn,
 		advance:   campaignAdvance,
 		guests:    guests,
+		others:    nil,
+		random:    nil,
+
+		smoothRegen: nil,
 	}
 }
 
@@ -236,6 +269,10 @@ func sessionEntry(s *mapSession) mapEntry {
 			return s.advance(ms, driver)
 		},
 		guests: noGuests{},
+		others: s.net.others(),
+		random: s.net.randomSession(),
+
+		smoothRegen: s.net.hostSmoothRegen(),
 	}
 }
 
@@ -315,6 +352,7 @@ type missionInstall interface {
 // The production implementation is PersistenceContext.
 type missionProfile interface {
 	applyFreshGameOptions(mw *mapWorld, incoming []mapload.PartyMember) error
+	enterFreshGameOptions(mw *mapWorld) error
 	cycleRetreat(mw *mapWorld)
 }
 
@@ -408,6 +446,9 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	// world opens nothing, and a driver that went looking for an install
 	// itself would give one mission two behaviours depending on when it ran.
 	mw := ports.install.openMissionDriver(ms, r.units, mv.Viewer)
+	if r.fill.smoothRegen != nil {
+		ports.display.smoothRegen = *r.fill.smoothRegen
+	}
 	ports.dressWorld(mw)
 	mw.mission.hero = r.hero
 	mw.projectileCounter = ports.projectiles
@@ -738,7 +779,12 @@ func settleMission(r missionRequest, mw *mapWorld, v *ui.Viewer, ms *Mission, fo
 		_ = mw.view.RestoreCamera(r.snap.CameraX, r.snap.CameraY, r.snap.CameraZoom)
 	}
 	if r.fresh() {
-		if err := profile.applyFreshGameOptions(mw, ms.Party); err != nil {
+		// A network session's options wait for its local slot.
+		apply := profile.applyFreshGameOptions
+		if len(r.fill.others) != 0 {
+			apply = func(mw *mapWorld, _ []mapload.PartyMember) error { return profile.enterFreshGameOptions(mw) }
+		}
+		if err := apply(mw, ms.Party); err != nil {
 			return err
 		}
 		if len(mw.pending) != 0 {

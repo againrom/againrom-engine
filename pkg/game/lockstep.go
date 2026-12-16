@@ -5,7 +5,9 @@ import (
 	"slices"
 	"time"
 
+	"againrom/pkg/random"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 const (
@@ -32,6 +34,59 @@ type TurnPacket struct {
 	HasHash   bool
 	HashTurn  uint64
 	WorldHash uint64
+	// Start, when set, makes the packet a session start a network peer
+	// sends before turn zero; it carries no turn.
+	Start *SessionStart `json:",omitempty"`
+	// End, when set, is the sender's last packet and names why it ends the
+	// session.
+	End SessionEnd `json:",omitempty"`
+}
+
+// SessionEnd names why a lockstep session ended; the zero value is a
+// session still playing.
+type SessionEnd uint8
+
+const (
+	SessionPlaying SessionEnd = iota
+	// SessionLeft: the other player left the map.
+	SessionLeft
+	// SessionLost: the connection to the other player was lost.
+	SessionLost
+	// SessionDesync: the two worlds' digests differ at a turn boundary.
+	SessionDesync
+)
+
+// SessionStart is what a network peer tells the other before turn zero: its
+// game, its character's name and file, and from the host the chosen map,
+// the random session both worlds start from, and Begin when both enter.
+type SessionStart struct {
+	Game      string
+	Name      string
+	Character []byte
+	Map       string
+	Random    random.Session
+	Begin     bool
+	// Options are the sender's stored game options, which its slot starts
+	// with; SmoothRegen is the sender's launch option, used from the host's.
+	Options     netOptions
+	SmoothRegen bool
+}
+
+// netOptions are one player's stored game option values and which of them
+// the profile holds.
+type netOptions struct {
+	Values  [len(gameOptionKeys)]int
+	Present [len(gameOptionKeys)]bool
+}
+
+// namesPlayer reports whether the command's Player field is a roster slot
+// and not another field's value.
+func namesPlayer(c sim.Command) bool {
+	switch c.Kind {
+	case sim.KindPlayerParameter, sim.KindPlayerDropGold, sim.KindGroupRetreat, sim.KindSetRelation:
+		return true
+	}
+	return false
 }
 
 // HashMismatch names the first turn boundary at which two human players'
@@ -46,9 +101,13 @@ type HashMismatch struct {
 
 // TurnTransport carries TurnPackets for one local lockstep peer.
 // Send publishes a packet; Drain returns waiting packets in deterministic order.
+// Err is why the transport carries no more packets, nil while it does; Close
+// ends it.
 type TurnTransport interface {
 	Send(pkt TurnPacket) error
 	Drain() []TurnPacket
+	Err() error
+	Close() error
 }
 
 type turnHashLedger struct {
@@ -190,10 +249,12 @@ func (e *loopbackEndpoint) Send(pkt TurnPacket) error {
 		return fmt.Errorf("game: packet player %d does not match loopback endpoint %d", pkt.Player, e.player)
 	}
 	key := turnPlayerKey{turn: pkt.Turn, player: pkt.Player}
-	if e.bus.sent[key] {
-		return fmt.Errorf("game: duplicate packet for turn %d player %d", pkt.Turn, pkt.Player)
+	if pkt.End == SessionPlaying && pkt.Start == nil {
+		if e.bus.sent[key] {
+			return fmt.Errorf("game: duplicate packet for turn %d player %d", pkt.Turn, pkt.Player)
+		}
+		e.bus.sent[key] = true
 	}
-	e.bus.sent[key] = true
 	if pkt.HasHash {
 		e.bus.hashes.record(pkt.HashTurn, pkt.Player, pkt.WorldHash)
 	}
@@ -215,6 +276,12 @@ func (e *loopbackEndpoint) Drain() []TurnPacket {
 	return out
 }
 
+// Err is nil: the loopback never loses a packet.
+func (e *loopbackEndpoint) Err() error { return nil }
+
+// Close ends nothing: the loopback lives as long as its bus.
+func (e *loopbackEndpoint) Close() error { return nil }
+
 type turnSchedule struct {
 	localSlot uint32
 	players   []uint32
@@ -223,6 +290,10 @@ type turnSchedule struct {
 	packets   map[uint64]map[uint32]TurnPacket
 	hashes    turnHashLedger
 	elapsedUS int
+	// end is why the session ended, SessionPlaying while it runs; told
+	// is set once the map has shown it.
+	end  SessionEnd
+	told bool
 }
 
 func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport) (*turnSchedule, error) {
@@ -249,10 +320,51 @@ func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport
 	return s, nil
 }
 
+// receive takes the waiting packets, then judges the session: a peer's end
+// packet, a digest mismatch, or a transport that carries no more ends it,
+// in that order, so a reason sent before the connection closed is kept.
 func (s *turnSchedule) receive() {
-	for _, pkt := range s.transport.Drain() {
-		if !slices.Contains(s.players, pkt.Player) {
+	s.take(s.transport.Drain())
+	if s.end != SessionPlaying {
+		return
+	}
+	if _, bad := s.hashes.Mismatch(); bad {
+		s.finish(SessionDesync)
+	} else if s.transport.Err() != nil {
+		s.end = SessionLost
+	}
+}
+
+// finish ends the session for reason and tells the other peer.
+func (s *turnSchedule) finish(reason SessionEnd) {
+	if s.end != SessionPlaying {
+		return
+	}
+	s.end = reason
+	_ = s.transport.Send(TurnPacket{Turn: s.nextTurn, Player: s.localSlot, End: reason})
+}
+
+// ended is why the session ended and the first differing digest, if any.
+func (s *turnSchedule) ended() (SessionEnd, HashMismatch) {
+	m, _ := s.hashes.Mismatch()
+	return s.end, m
+}
+
+func (s *turnSchedule) take(pkts []TurnPacket) {
+	for _, pkt := range pkts {
+		if !slices.Contains(s.players, pkt.Player) || pkt.Start != nil {
 			continue
+		}
+		if pkt.End != SessionPlaying {
+			if pkt.Player != s.localSlot && s.end == SessionPlaying {
+				s.end = pkt.End
+			}
+			continue
+		}
+		// A command for another player's slot is no one's to author.
+		if slices.ContainsFunc(pkt.Commands, func(c sim.Command) bool { return namesPlayer(c) && c.Player != pkt.Player }) {
+			s.finish(SessionDesync)
+			return
 		}
 		if pkt.HasHash {
 			s.hashes.record(pkt.HashTurn, pkt.Player, pkt.WorldHash)
@@ -273,6 +385,9 @@ func (s *turnSchedule) receive() {
 
 func (s *turnSchedule) ready(turn uint64) bool {
 	s.receive()
+	if s.end != SessionPlaying {
+		return false
+	}
 	row := s.packets[turn]
 	if len(row) < len(s.players) {
 		return false
@@ -449,6 +564,7 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 // the ticks run come from the turn schedule (LockstepTurnTicks if ready, 0 if
 // waiting for a human player's packet), never from wall-clock elapsed ticks.
 func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
+	defer mw.tellSessionEnd()
 	if mw.last.IsZero() {
 		mw.last = now
 		return 0, 0
@@ -482,4 +598,48 @@ func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 	}
 	mw.view.SetPhase(0, mw.clock.Period())
 	return ticks, applied
+}
+
+// tellSessionEnd shows once why the session ended: the message line and a
+// notice whose answer leaves the map for the character list. The transport
+// closes, so the other peer's turn waits no longer either.
+func (mw *mapWorld) tellSessionEnd() {
+	s := mw.lockstep
+	if s == nil || s.end == SessionPlaying || s.told {
+		return
+	}
+	s.told = true
+	_ = s.transport.Close()
+	if mw.view == nil {
+		return
+	}
+	line := sessionEndLine(mw.view.Words().Engine, s)
+	mw.view.PostEngineMessage(line, ui.MessageWhite, returnLineLife)
+	mw.view.SetEngineNotice(line, ui.NoticeOutcome)
+}
+
+// leaveLockstep is the local player's leave: the other peer is told and
+// the transport closes.
+func (mw *mapWorld) leaveLockstep() {
+	s := mw.lockstep
+	if s == nil {
+		return
+	}
+	s.finish(SessionLeft)
+	s.told = true
+	_ = s.transport.Close()
+}
+
+// sessionEndLine is the message naming why s ended, in the engine's words.
+func sessionEndLine(words interface{ Text(string) string }, s *turnSchedule) string {
+	end, m := s.ended()
+	switch end {
+	case SessionLeft:
+		return words.Text("session.net.left")
+	case SessionDesync:
+		return fmt.Sprintf(words.Text("session.net.desync"), m.Turn)
+	case SessionLost:
+		return words.Text("session.net.lost")
+	}
+	return ""
 }

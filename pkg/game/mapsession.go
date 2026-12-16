@@ -181,6 +181,8 @@ type mapSession struct {
 	onExperience bool
 	// lockKey is the character file this session holds in the lock set.
 	lockKey string
+	// net is a network session's seat; nil plays alone.
+	net *netSeat
 }
 
 // sessionGameType reads key GameType of the session config (R2-ENGINE-4270,
@@ -309,13 +311,20 @@ func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 // places the party at its drop list (DIV-5246); the map is no campaign
 // mission, so it advances, hires and saves nothing (DIV-5249).
 func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
-	purse := s.purse
-	open, err := f.prepareFreshGame(missionRequest{party: s.party, initialPurse: &purse, fill: sessionEntry(s)}, 0)
+	party, purse := s.party, s.purse
+	if s.net != nil {
+		party, purse = s.net.startParty()
+	}
+	open, err := f.prepareFreshGame(missionRequest{party: party, initialPurse: &purse, fill: sessionEntry(s)}, 0)
 	if err != nil || open == nil {
 		return open, err
 	}
 	return func() (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.MapCadence, ui.MapAffect, ui.MapAdvance, ui.MapAttack, ui.MapGrab, ui.MapStance, ui.MapMarch, error) {
 		v, tick, order, cad, aff, adv, atk, grab, stance, march, err := open()
+		if err == nil && s.net != nil {
+			// A network session plays its turns over the transport.
+			err = s.net.attach(f.live, &f.PersistenceContext)
+		}
 		if err != nil {
 			s.releaseLock()
 		}
@@ -332,6 +341,8 @@ func (s *mapSession) advance(ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 		dest, msg, open := s.answer(ms, driver, actions)
 		if dest != ui.NoticeStay {
 			s.releaseLock()
+			// Leaving the map ends a network session for the other player.
+			s.net.leave()
 		}
 		return dest, msg, open
 	}
@@ -340,6 +351,11 @@ func (s *mapSession) advance(ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 // answer is advance's answer before the lock is judged: every answer that
 // leaves the map ends the session, whatever screen it goes to.
 func (s *mapSession) answer(ms *Mission, driver ui.MapAdvance, actions []ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) {
+	// A network session that ended answers every notice with the list and
+	// the line naming why.
+	if line := s.net.ended(); line != "" {
+		return ui.NoticeToCharacters, strings.TrimSpace(line + " " + s.end(ms)), nil
+	}
 	if len(actions) > 0 && actions[0] == ui.NoticeLeave {
 		return ui.NoticeToCharacters, s.end(ms), nil
 	}
@@ -368,7 +384,7 @@ func (f *FrontEnd) endSession(s *mapSession, ms *Mission) string {
 	if ms == nil || ms.World == nil {
 		return ""
 	}
-	if !heroStands(ms) {
+	if !heroStands(ms, missionLocalSlot(f.live)) {
 		return ""
 	}
 	if err := ms.World.NormalizeMissionSurvivors(missionLocalSlot(f.live)); err != nil {
@@ -379,12 +395,14 @@ func (f *FrontEnd) endSession(s *mapSession, ms *Mission) string {
 
 // heroStands is whether the session's hero is on the map and alive: a hero
 // whose fall already wrote the file, or whose body was torn down, is not
-// written again by the session's other writers.
-func heroStands(ms *Mission) bool {
-	if len(ms.Start.IDs) == 0 {
+// written again by the session's other writers. The hero is the first
+// member the local slot owns.
+func heroStands(ms *Mission, slot uint32) bool {
+	_, ids := partyOf(ms, slot)
+	if len(ids) == 0 {
 		return false
 	}
-	hero, ok := ms.World.Entity(ms.Start.IDs[0])
+	hero, ok := ms.World.Entity(ids[0])
 	return ok && hero.Alive()
 }
 
@@ -398,11 +416,13 @@ func (s *mapSession) fell(mw *mapWorld) {
 }
 
 func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
-	party := carriedParty(ms.Party, ms.World, ms.Start.IDs, ms.Start.Roster)
-	if !heroStands(ms) {
-		party = mapload.DropObjectIDs(mapload.DropHired(mapload.CarryPartyOf(ms.Party, ms.World, ms.Start.IDs, func(sim.Entity) bool { return true })))
+	slot := missionLocalSlot(f.live)
+	members, ids := partyOf(ms, slot)
+	party := carriedParty(members, ms.World, ids, ms.Start.Roster)
+	if !heroStands(ms, slot) {
+		party = mapload.DropObjectIDs(mapload.DropHired(mapload.CarryPartyOf(members, ms.World, ids, func(sim.Entity) bool { return true })))
 	}
-	if len(party) == 0 || party[0].Carry == nil || len(ms.Start.IDs) == 0 {
+	if len(party) == 0 || party[0].Carry == nil || len(ids) == 0 {
 		return ""
 	}
 	gains := s.character
@@ -438,7 +458,7 @@ func (s *mapSession) autosave(mw *mapWorld) {
 	if s.write == nil || mw == nil || mw.mission == nil || mw.mission.state == nil {
 		return
 	}
-	if !heroStands(mw.mission.state) || s.wrote && s.file.store.now().Sub(s.wroteAt) <= dealWriteGap {
+	if !heroStands(mw.mission.state, missionLocalSlot(mw)) || s.wrote && s.file.store.now().Sub(s.wroteAt) <= dealWriteGap {
 		return
 	}
 	s.write(mw.mission.state)

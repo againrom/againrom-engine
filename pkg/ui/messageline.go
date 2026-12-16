@@ -160,6 +160,15 @@ func (v *Viewer) PostEngineMessage(s string, ink MessageInk, life time.Duration)
 	v.PostMessage(s, ink, life)
 }
 
+// SetEngineNotice opens a notice of kind holding the engine's word s,
+// turned into the font's bytes as PostEngineMessage turns it.
+func (v *Viewer) SetEngineNotice(s string, kind NoticeKind) {
+	if v.engineText != nil {
+		s = v.engineText(s)
+	}
+	v.SetNotice(s, kind)
+}
+
 // PostMessage puts text on the map message line in ink for life. The text
 // wraps against the view's width and every piece takes the post's ink and life.
 // A carriage return becomes a space (MISSION-MSGLINE-056).

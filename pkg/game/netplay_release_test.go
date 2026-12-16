@@ -1,0 +1,262 @@
+package game
+
+import (
+	"net"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"againrom/pkg/sim"
+	"againrom/pkg/ui"
+)
+
+// netPlayCharacter opens the character list of a new engine on f and
+// creates a character named name, leaving Select Connection open over it.
+func netPlayCharacter(t *testing.T, f *FrontEnd, name string) *ui.App {
+	t.Helper()
+	app := f.App("net " + name)
+	app.Layout(640, 480)
+	f.ConfigureSaveSeams(app, SaveStore{Dir: t.TempDir()}, OriginalStore{}, nil)
+	f.ConfigureCharacters(app, CharacterStore{Dir: filepath.Join(t.TempDir(), "characters")})
+	if err := app.HeadlessActivate("multi player"); err != nil {
+		t.Fatal(err)
+	}
+	sessionKey(t, app, "enter")
+	st, _ := app.HeadlessChargenState()
+	for range len(st.Name) {
+		if err := app.HeadlessType("", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := app.HeadlessType(name, false); err != nil {
+		t.Fatal(err)
+	}
+	routeChargenPress(t, app, ui.ChargenControlForward)
+	routeChargenPress(t, app, ui.ChargenControlPlay)
+	if box, open := app.HeadlessConnection(); !app.CharacterList() || !open || len(box.Rows) != 1 {
+		t.Fatalf("%s: the new character's Accept left %v (%v): %s", name, app.Screen(), open, app.HeadlessMessage())
+	}
+	return app
+}
+
+// netPlayAddress is a free port on the local loopback address.
+func netPlayAddress(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().String()
+}
+
+// netPlayLobby steps both engines until the box of app shows the map and
+// both players.
+func netPlayLobby(t *testing.T, app *ui.App, other *ui.App, players []string) ui.HeadlessConnection {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+		for _, a := range []*ui.App{app, other} {
+			if err := a.HeadlessStep(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		box, open := app.HeadlessConnection()
+		if !open {
+			t.Fatalf("the lobby box closed: %s", app.HeadlessMessage())
+		}
+		if len(box.Rows) == 1 && slices.Equal(box.Players, players) {
+			return box
+		}
+	}
+	box, _ := app.HeadlessConnection()
+	t.Fatalf("the lobby shows %+v, want the map and players %v", box, players)
+	return box
+}
+
+// netPlayHero is the first party member the slot owns on mw's map.
+func netPlayHero(t *testing.T, mw *mapWorld, slot uint32) sim.Entity {
+	t.Helper()
+	_, ids := partyOf(mw.mission.state, slot)
+	if len(ids) == 0 {
+		t.Fatalf("slot %d has no party member", slot)
+	}
+	e, ok := mw.world.Entity(ids[0])
+	if !ok || e.Owner != slot || !e.Alive() {
+		t.Fatalf("slot %d's hero %d: %+v %v", slot, ids[0], e, ok)
+	}
+	return e
+}
+
+// Two engines in one process play an installed multiplayer map over TCP on
+// the local loopback address: one creates the game with its own character,
+// the other joins it with its own, both enter the host's map with the same
+// world, each moves its own hero, the other hero moves on both screens with
+// its health in full, the digests agree, and a forced divergence ends the
+// session on both with the line naming the turn.
+func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
+	hostF, joinF := releaseFront(t), releaseFront(t)
+	// Two machines start different random sessions; the host's is the one played.
+	hostF.SetRandomLaunch(11, true, false)
+	joinF.SetRandomLaunch(97, true, false)
+	// The profiles differ in auto-healing and formation; each slot takes its
+	// own player's choice on both engines.
+	for f, o := range map[*FrontEnd][2]int{hostF: {0, 0}, joinF: {2, 2}} {
+		f.Options = OptionsStore{Path: filepath.Join(t.TempDir(), "options.txt")}
+		if err := f.Options.setGameOption(ui.GameOptionAutoHealing, o[0]); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Options.setGameOption(ui.GameOptionFormation, o[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	address := netPlayAddress(t)
+	host, join := netPlayCharacter(t, hostF, "Host"), netPlayCharacter(t, joinF, "Guest")
+
+	// Create: Ok, the address, Ok, Create and the first admitted map.
+	sessionKey(t, host, "enter")
+	if err := host.HeadlessType(address, false); err != nil {
+		t.Fatal(err)
+	}
+	sessionKey(t, host, "enter", "enter")
+	maps := host.HeadlessRows()
+	at := slices.IndexFunc(maps, func(r ui.PickerRow) bool { return r.Choosable })
+	if at < 0 {
+		t.Fatalf("no listed map admits the new character: %+v", maps)
+	}
+	for range at {
+		sessionKey(t, host, "down")
+	}
+	sessionKey(t, host, "enter")
+	if err := host.HeadlessStep(); err != nil {
+		t.Fatal(err)
+	}
+	if box, open := host.HeadlessConnection(); !open || !slices.Equal(box.Players, []string{"Host"}) || len(box.Rows) != 1 {
+		t.Fatalf("Create opened %+v (%v): %s", box, open, host.HeadlessMessage())
+	}
+
+	// Join: Ok, the host's address, Ok, Join.
+	sessionKey(t, join, "enter")
+	if err := join.HeadlessType(address, false); err != nil {
+		t.Fatal(err)
+	}
+	sessionKey(t, join, "enter")
+	if box, _ := join.HeadlessConnection(); len(box.Disabled) < 2 || box.Disabled[1] {
+		t.Fatalf("Join is not active with an address: %+v", box)
+	}
+	if err := join.HeadlessConnectionAnswer(1); err != nil {
+		t.Fatal(err)
+	}
+	players := []string{"Host", "Guest"}
+	hostBox := netPlayLobby(t, host, join, players)
+	joinBox := netPlayLobby(t, join, host, players)
+	if hostBox.Rows[0] != joinBox.Rows[0] || hostBox.Rows[0] != maps[at].Text {
+		t.Fatalf("lobby maps %q and %q, want the host's choice %q", hostBox.Rows[0], joinBox.Rows[0], maps[at].Text)
+	}
+	if !joinBox.Disabled[2] || hostBox.Disabled[2] {
+		t.Fatalf("Create: host disabled %v, joined disabled %v; only the host starts", hostBox.Disabled[2], joinBox.Disabled[2])
+	}
+
+	// The host's Create starts both on the same map with the same world.
+	if err := host.HeadlessConnectionAnswer(2); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(20 * time.Second); join.Screen() != ui.ScreenMap && time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
+		if err := join.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if host.Screen() != ui.ScreenMap || join.Screen() != ui.ScreenMap {
+		t.Fatalf("screens %v and %v after Create: %s / %s", host.Screen(), join.Screen(), host.HeadlessMessage(), join.HeadlessMessage())
+	}
+	mwH, mwJ := hostF.live, joinF.live
+	if mwH.localSlot != sim.SelfSlot || mwJ.localSlot != netSecondSlot || mwH.lockstep == nil || mwJ.lockstep == nil {
+		t.Fatalf("local slots %d and %d, schedules %v and %v", mwH.localSlot, mwJ.localSlot, mwH.lockstep != nil, mwJ.lockstep != nil)
+	}
+	if mwH.world.Hash() != mwJ.world.Hash() {
+		t.Fatalf("the two engines start different worlds: %#x and %#x", mwH.world.Hash(), mwJ.world.Hash())
+	}
+	if got := mwH.world.HumanOwners(); !slices.Equal(got, []uint32{sim.SelfSlot, netSecondSlot}) {
+		t.Fatalf("human players %v, want both slots", got)
+	}
+
+	// Each player moves his own hero; both screens see both move.
+	hostHero, joinHero := netPlayHero(t, mwH, sim.SelfSlot), netPlayHero(t, mwJ, netSecondSlot)
+	mwH.enqueue(uint32(hostHero.ID), int(hostHero.X)+3, int(hostHero.Y))
+	mwJ.enqueue(uint32(joinHero.ID), int(joinHero.X), int(joinHero.Y)+3)
+	const turns = 3 * LockstepHashInterval
+	for turn := range turns {
+		lockstepTurnWithin(t, mwH, turn)
+		lockstepTurnWithin(t, mwJ, turn)
+	}
+	for _, mw := range []*mapWorld{mwH, mwJ} {
+		for slot, want := range map[uint32]struct{ heal, formation int }{sim.SelfSlot: {0, 0}, netSecondSlot: {2, 2}} {
+			percent, _ := mw.world.AutoHealing(slot)
+			mode, _ := mw.world.CommandFormationMode(slot)
+			if got := map[uint32]int{100: 0, 50: 1, 0: 2}[percent]; got != want.heal || int(sim.FormationSettingOfMode(mode)) != want.formation {
+				t.Fatalf("engine of slot %d: slot %d holds auto-healing %d%% and formation mode %d, want choices %+v",
+					mw.localSlot, slot, percent, mode, want)
+			}
+		}
+	}
+	if mwH.world.Hash() != mwJ.world.Hash() || mwH.lockstep.hashes.verifiedTurns < 2 || mwJ.lockstep.hashes.verifiedTurns < 2 {
+		t.Fatalf("after %d turns: hashes %#x and %#x, verified boundaries %d and %d", turns,
+			mwH.world.Hash(), mwJ.world.Hash(), mwH.lockstep.hashes.verifiedTurns, mwJ.lockstep.hashes.verifiedTurns)
+	}
+	for _, mw := range []*mapWorld{mwH, mwJ} {
+		if end, m := mw.lockstep.ended(); end != SessionPlaying {
+			t.Fatalf("slot %d ended %d %+v while the worlds agree", mw.localSlot, end, m)
+		}
+		for _, was := range []sim.Entity{hostHero, joinHero} {
+			now, _ := mw.world.Entity(was.ID)
+			if now.X == was.X && now.Y == was.Y {
+				t.Fatalf("slot %d sees hero %d still at (%d, %d)", mw.localSlot, was.ID, was.X, was.Y)
+			}
+		}
+	}
+	// The other hero's health and its maximum are shown in full on each screen.
+	for _, pair := range []struct {
+		mw    *mapWorld
+		other sim.EntityID
+	}{{mwH, joinHero.ID}, {mwJ, hostHero.ID}} {
+		pair.mw.push()
+		e, _ := pair.mw.world.Entity(pair.other)
+		d, ok := pair.mw.view.EntityOf(uint32(pair.other))
+		if !ok || d.HP != int(e.HP) || d.MaxHP != int(e.MaxHP) || d.MaxHP <= 0 || !d.KnowledgeKnown || d.Knowledge != sim.KnowledgeFull {
+			t.Fatalf("slot %d sees the other hero as %+v (ok %v), want health %d of %d at full knowledge",
+				pair.mw.localSlot, d, ok, e.HP, e.MaxHP)
+		}
+	}
+
+	// A forced divergence of the joined world ends the session on both at the
+	// next digest boundary, with the line naming the turn; the notice's
+	// answer shows the character list with that line.
+	sim.Step(mwJ.world, []sim.Command{sim.MoveTo(joinHero.ID, sim.CellPoint{X: joinHero.X + 1, Y: joinHero.Y + 6})})
+	next := mwH.lockstep.nextTurn
+	boundary := (next/LockstepHashInterval + 1) * LockstepHashInterval
+	for turn := next; turn < boundary; turn++ {
+		lockstepTurnWithin(t, mwH, int(turn))
+		lockstepTurnWithin(t, mwJ, int(turn))
+	}
+	for _, c := range []struct {
+		app *ui.App
+		mw  *mapWorld
+	}{{host, mwH}, {join, mwJ}} {
+		end, m := lockstepEndWithin(t, c.mw)
+		if end != SessionDesync || m.Turn != boundary {
+			t.Fatalf("slot %d ended %d at %+v, want SessionDesync at turn %d", c.mw.localSlot, end, m, boundary)
+		}
+		if err := c.app.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
+		if !c.app.HeadlessNoticeOpen() {
+			t.Fatalf("slot %d shows no notice after the session ended", c.mw.localSlot)
+		}
+		sessionKey(t, c.app, "enter")
+		if !c.app.CharacterList() || !strings.Contains(c.app.HeadlessMessage(), strconv.FormatUint(boundary, 10)) {
+			t.Fatalf("slot %d left the ended session to %v with %q", c.mw.localSlot, c.app.Screen(), c.app.HeadlessMessage())
+		}
+	}
+}

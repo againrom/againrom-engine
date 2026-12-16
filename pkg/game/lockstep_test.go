@@ -1,7 +1,10 @@
 package game
 
 import (
+	"bytes"
+	"net"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -306,7 +309,7 @@ func TestLockstepStaleGestureIsRefusedWithoutDuplicatingOrLosingGold(t *testing.
 	for _, mw := range []*mapWorld{mw1, mw2} {
 		lockstepSeedPurse(t, mw.world)
 	}
-	mw2.pending = append(mw2.pending, sim.DropGold(sim.SelfSlot, 50, sim.CellPoint{X: 25, Y: 23}))
+	mw1.pending = append(mw1.pending, sim.DropGold(sim.SelfSlot, 50, sim.CellPoint{X: 25, Y: 23}))
 	lockstepAdvancePair(t, mw1, mw2, 1)
 
 	bought := []sim.ItemStack{sim.StackItem(sim.PlainItem(0x0e03), 1)}
@@ -329,17 +332,129 @@ func TestLockstepStaleGestureIsRefusedWithoutDuplicatingOrLosingGold(t *testing.
 	}
 }
 
-func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
-	mw1, mw2, bus := lockstepFixturePair(t)
+// lockstepFixtureNetPair is the fixture pair over a real TCP connection on
+// the local loopback address, host and joined peer.
+func lockstepFixtureNetPair(t *testing.T) (mw1, mw2 *mapWorld, t1, t2 *netTransport) {
+	t.Helper()
+	l, err := hostNet("127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("hostNet: %v", err)
+	}
+	defer l.Close()
+	accepted := make(chan net.Conn, 1)
+	go func() {
+		if conn, err := l.Accept(); err == nil {
+			accepted <- conn
+		}
+	}()
+	t2, err = joinNet(l.Addr().String(), 5*time.Second)
+	if err != nil {
+		t.Fatalf("joinNet: %v", err)
+	}
+	t1 = newNetTransport(<-accepted)
+	t.Cleanup(func() { _ = t1.Close(); _ = t2.Close() })
+	m := lockstepFixtureMap()
+	humans := []uint32{sim.SelfSlot, 2}
+	mw1, mw2 = lockstepFixtureWorld(t, m, humans), lockstepFixtureWorld(t, m, humans)
+	if err := mw1.attachLockstep(sim.SelfSlot, t1); err != nil {
+		t.Fatalf("attachLockstep host: %v", err)
+	}
+	if err := mw2.attachLockstep(2, t2); err != nil {
+		t.Fatalf("attachLockstep joined: %v", err)
+	}
+	return mw1, mw2, t1, t2
+}
 
+// lockstepTurnWithin runs mw's next turn, waiting for a packet still on the
+// wire, and fails past the deadline.
+func lockstepTurnWithin(t *testing.T, mw *mapWorld, turn int) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		if ticks, _ := mw.tryLockstepTurn(); ticks == LockstepTurnTicks {
+			return
+		}
+	}
+	t.Fatalf("turn %d of slot %d never became ready", turn, mw.localSlot)
+}
+
+// lockstepEndWithin runs mw's turns until its session ends, which then runs
+// no turn, and answers why.
+func lockstepEndWithin(t *testing.T, mw *mapWorld) (SessionEnd, HashMismatch) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		mw.tryLockstepTurn()
+		if end, m := mw.lockstep.ended(); end != SessionPlaying {
+			if ticks, _ := mw.tryLockstepTurn(); ticks != 0 {
+				t.Fatalf("slot %d ran a turn after its session ended", mw.localSlot)
+			}
+			return end, m
+		}
+	}
+	t.Fatalf("slot %d's session never ended", mw.localSlot)
+	return SessionPlaying, HashMismatch{}
+}
+
+func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
+	t.Run("loopback", func(t *testing.T) {
+		mw1, mw2, bus := lockstepFixturePair(t)
+		lockstepReportsFirstDivergedTurn(t, mw1, mw2, bus)
+	})
+	t.Run("tcp", func(t *testing.T) {
+		mw1, mw2, _, _ := lockstepFixtureNetPair(t)
+		lockstepReportsFirstDivergedTurn(t, mw1, mw2, nil)
+
+		// A leave ends the other player's session as a leave; a connection
+		// closed without a word ends it as lost.
+		mw1, mw2, _, t2 := lockstepFixtureNetPair(t)
+		lockstepTurnWithin(t, mw1, 0)
+		lockstepTurnWithin(t, mw2, 0)
+		mw2.leaveLockstep()
+		if end, _ := lockstepEndWithin(t, mw1); end != SessionLeft {
+			t.Fatalf("host's end after the joined player left = %d, want SessionLeft", end)
+		}
+		mw1, _, _, t2 = lockstepFixtureNetPair(t)
+		_ = t2.Close()
+		if end, _ := lockstepEndWithin(t, mw1); end != SessionLost {
+			t.Fatalf("host's end after the connection closed = %d, want SessionLost", end)
+		}
+
+		// A character file over 65,535 bytes is refused when sent and when
+		// read, and a frame over its bound is refused before it is read.
+		big := TurnPacket{Start: &SessionStart{Character: make([]byte, netCharacterLimit+1)}}
+		if _, err := encodeNetFrame(big); err == nil {
+			t.Fatal("a session start with an oversized character file was encoded")
+		}
+		big.Start.Character = big.Start.Character[:netCharacterLimit]
+		frame, err := encodeNetFrame(big)
+		if err != nil {
+			t.Fatalf("a character file of %d bytes: %v", netCharacterLimit, err)
+		}
+		if pkt, err := readNetFrame(bytes.NewReader(frame)); err != nil || len(pkt.Start.Character) != netCharacterLimit {
+			t.Fatalf("read back: %v", err)
+		}
+		tampered := strings.Replace(string(frame[4:]), `"Character":"`, `"Character":"AAAA`, 1)
+		if _, err := decodeNetFrame([]byte(tampered)); err == nil {
+			t.Fatal("a session start with an oversized character file was read")
+		}
+		if _, err := readNetFrame(bytes.NewReader([]byte{0x7f, 0xff, 0xff, 0xff})); err == nil {
+			t.Fatal("a frame over its bound was read")
+		}
+	})
+}
+
+// turnWords answers every word with the turn's place.
+type turnWords struct{}
+
+func (turnWords) Text(string) string { return "turn %d" }
+
+// lockstepReportsFirstDivergedTurn diverges one world at turn 10 and finds
+// the mismatch at boundary 16 on both peers, which then end the session;
+// bus, when set, is the loopback whose own ledger reports it too.
+func lockstepReportsFirstDivergedTurn(t *testing.T, mw1, mw2 *mapWorld, bus *LoopbackTransport) {
 	stepBoth := func(turn int) {
 		t.Helper()
-		if ticks, _ := mw1.tryLockstepTurn(); ticks != LockstepTurnTicks {
-			t.Fatalf("turn %d mw1 ran %d ticks, want %d", turn, ticks, LockstepTurnTicks)
-		}
-		if ticks, _ := mw2.tryLockstepTurn(); ticks != LockstepTurnTicks {
-			t.Fatalf("turn %d mw2 ran %d ticks, want %d", turn, ticks, LockstepTurnTicks)
-		}
+		lockstepTurnWithin(t, mw1, turn)
+		lockstepTurnWithin(t, mw2, turn)
 	}
 
 	// Turns 0..7 agree at turn boundary 8.
@@ -348,11 +463,15 @@ func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
 	for turn := 0; turn < LockstepHashInterval; turn++ {
 		stepBoth(turn)
 	}
-	if got := bus.VerifiedBoundaries(); got != 1 {
-		t.Fatalf("VerifiedBoundaries after turn 8 = %d, want 1", got)
+	if bus != nil {
+		if got := bus.VerifiedBoundaries(); got != 1 {
+			t.Fatalf("VerifiedBoundaries after turn 8 = %d, want 1", got)
+		}
 	}
-	if m, bad := bus.Mismatch(); bad {
-		t.Fatalf("unexpected mismatch at turn 8: %+v", m)
+	for _, mw := range []*mapWorld{mw1, mw2} {
+		if end, m := mw.lockstep.ended(); end != SessionPlaying {
+			t.Fatalf("slot %d ended at turn 8: %d %+v", mw.localSlot, end, m)
+		}
 	}
 
 	// Run turns 8 and 9 cleanly, then deliberately diverge mw2's world at turn 10.
@@ -366,32 +485,35 @@ func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
 	// Turns 10..14 lie before the next K=8 boundary (16): no mismatch reported yet.
 	for turn := 10; turn < 2*LockstepHashInterval-1; turn++ {
 		stepBoth(turn)
-		if m, bad := bus.Mismatch(); bad {
-			t.Fatalf("mismatch reported early at turn %d: %+v", turn, m)
+		for _, mw := range []*mapWorld{mw1, mw2} {
+			if end, m := mw.lockstep.ended(); end != SessionPlaying {
+				t.Fatalf("slot %d ended early at turn %d: %d %+v", mw.localSlot, turn, end, m)
+			}
 		}
 	}
 
-	// Completing turn 15 reaches turn boundary 16: loopback reports the mismatch at turn 16.
+	// Completing turn 15 reaches turn boundary 16: both peers report the
+	// mismatch at turn 16, end the session and run no further turn.
 	stepBoth(2*LockstepHashInterval - 1)
-	m, bad := bus.Mismatch()
-	if !bad {
-		t.Fatal("expected hash mismatch at turn boundary 16, got none")
-	}
 	wantTurn := uint64(2 * LockstepHashInterval)
-	if m.Turn != wantTurn || m.PlayerA != sim.SelfSlot || m.PlayerB != 2 || m.HashA == m.HashB {
-		t.Fatalf("mismatch = %+v, want Turn=%d PlayerA=1 PlayerB=2 differing hashes", m, wantTurn)
+	for _, mw := range []*mapWorld{mw1, mw2} {
+		end, m := lockstepEndWithin(t, mw)
+		if end != SessionDesync || m.Turn != wantTurn || m.HashA == m.HashB {
+			t.Fatalf("slot %d ended %d with %+v, want SessionDesync at turn %d", mw.localSlot, end, m, wantTurn)
+		}
+		if line := sessionEndLine(turnWords{}, mw.lockstep); line != "turn 16" {
+			t.Fatalf("slot %d's end line = %q", mw.localSlot, line)
+		}
+	}
+	if bus == nil {
+		return
+	}
+	m, bad := bus.Mismatch()
+	if !bad || m.Turn != wantTurn || m.PlayerA != sim.SelfSlot || m.PlayerB != 2 {
+		t.Fatalf("loopback mismatch = (%+v, %v), want Turn=%d PlayerA=1 PlayerB=2", m, bad, wantTurn)
 	}
 	if m.HashA != mw1.world.Hash() || m.HashB != mw2.world.Hash() {
 		t.Fatalf("mismatch hashes (%#x, %#x) != live world hashes (%#x, %#x)",
 			m.HashA, m.HashB, mw1.world.Hash(), mw2.world.Hash())
-	}
-
-	// Running past turn boundary 24 keeps reporting the first diverged turn (16).
-	for turn := 2 * LockstepHashInterval; turn < 3*LockstepHashInterval; turn++ {
-		stepBoth(turn)
-	}
-	m2, bad := bus.Mismatch()
-	if !bad || m2 != m {
-		t.Fatalf("after turn 24 mismatch = (%+v, %v), want first mismatch %+v", m2, bad, m)
 	}
 }

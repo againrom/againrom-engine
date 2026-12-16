@@ -64,6 +64,10 @@ func (f *FrontEnd) prepareFreshGame(r missionRequest, level int64) (ui.MapOpener
 	// A new game begins a fresh random session; its first mission is built
 	// over it while the running game keeps its own until the commit.
 	fresh := f.randomService().Fresh(clockSessionSeed())
+	if r.fill.random != nil {
+		// A network session starts from the host's session on both peers.
+		fresh = *r.fill.random
+	}
 	c.randomSession = &fresh
 	f.randomService().Prepare(fresh)
 	defer f.randomService().Cancel()

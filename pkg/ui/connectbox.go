@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"image/color"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -56,6 +58,9 @@ const (
 	connectGames
 	// connectRename is the character page's Rename box over the page.
 	connectRename
+	// connectLobby is Create or Join Game holding a hosted or joined
+	// network game: its map under Games, its players under Players.
+	connectLobby
 )
 
 // connectNameLimit is the most bytes a character's name holds (a2c A).
@@ -110,6 +115,12 @@ type connection struct {
 	// under is the generator whose last page the boxes stand over after its
 	// Accept; nil stands them over the character page.
 	under *Chargen
+	// game is the network game the lobby box holds, hosting whether this
+	// player hosts it, and source the map the host chose.
+	game    NetGame
+	hosting bool
+	source  string
+	lobby   NetLobby
 }
 
 func (c *connection) open() bool { return c.stage != connectClosed }
@@ -187,9 +198,28 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 	case connectGames:
 		d := connectGamesBox
 		d.Title, d.Heads = w.CreateOrJoin, []string{w.Games, w.Players}
-		// Games and Join have no transport to act on (DIV-5196).
-		d.Answers, d.Default = []dialogAnswer{{Label: w.Games, Disabled: true}, {Label: w.Join, Disabled: true},
+		// Games lists no game; Join needs a join seam and the address the
+		// TCP/IP Settings field holds (DIV-5196).
+		noJoin := f.pages.characterFiles.Join == nil || f.loadUI.connect.address == ""
+		d.Answers, d.Default = []dialogAnswer{{Label: w.Games, Disabled: true}, {Label: w.Join, Disabled: noJoin},
 			{Label: w.Create}, {Label: w.Cancel}}, connectCreate
+		return d
+	case connectLobby:
+		// The game's map stands under Games and its players under Players;
+		// the host's Create starts it, alone while nobody has joined.
+		c := &f.loadUI.connect
+		d := connectGamesBox
+		d.Title, d.Heads = w.CreateOrJoin, []string{w.Games, w.Players}
+		if c.lobby.Map != "" {
+			d.Runs = []noticeRow{{{Text: c.lobby.Map}}}
+		}
+		var players []noticeRow
+		for _, name := range c.lobby.Players {
+			players = append(players, noticeRow{{Text: f.menuText(name)}})
+		}
+		d.Lists = [][]noticeRow{players}
+		d.Answers, d.Default = []dialogAnswer{{Label: w.Games, Disabled: true}, {Label: w.Join, Disabled: true},
+			{Label: w.Create, Disabled: !c.hosting}, {Label: w.Cancel}}, connectCreate
 		return d
 	case connectRename:
 		d := connectSettingsBox
@@ -268,12 +298,94 @@ func (f *flow) answerConnection(answer int) {
 	case c.stage == connectGames && answer == connectCreate:
 		f.showConnection(connectClosed)
 		f.chooseCharacterMap(c.character)
+	case c.stage == connectGames && answer == connectJoin:
+		f.joinGame()
 	case c.stage == connectGames && answer > connectCreate:
 		f.showConnection(connectSettings)
+	case c.stage == connectLobby && answer == connectCreate:
+		f.startGame()
+	case c.stage == connectLobby && answer > connectCreate:
+		f.closeGame()
+		f.showConnection(connectGames)
 	case c.stage == connectRename && answer == 0:
 		f.renameCharacter()
 	case c.stage == connectRename:
 		f.showConnection(connectClosed)
+	}
+}
+
+// joinGame is Join: the game hosted at the TCP/IP Settings address, shown
+// in the lobby box until the host starts it.
+func (f *flow) joinGame() {
+	c := &f.loadUI.connect
+	g, err := f.pages.characterFiles.Join(c.character, c.address)
+	if err != nil {
+		f.sayEngine(err.Error())
+		return
+	}
+	c.game, c.hosting, c.source, c.lobby = g, false, "", NetLobby{}
+	f.showConnection(connectLobby)
+}
+
+// hostGame opens the lobby box over the character page for the game the
+// character hosts on the chosen map.
+func (f *flow) hostGame(character, source string, g NetGame) {
+	c := &f.loadUI.connect
+	c.character, c.under = character, nil
+	c.game, c.hosting, c.source, c.lobby = g, true, source, NetLobby{}
+	f.showConnection(connectLobby)
+}
+
+// startGame is the host's Create in the lobby: both players enter once the
+// second has joined; alone, the host enters the map as without a network.
+func (f *flow) startGame() {
+	c := &f.loadUI.connect
+	if c.game == nil || !c.hosting {
+		return
+	}
+	if c.lobby.Ready {
+		c.game.Start()
+		f.pollGame()
+		return
+	}
+	character, source := c.character, c.source
+	f.closeGame()
+	f.showConnection(connectClosed)
+	f.enterCharacterMap(character, source)
+}
+
+// closeGame ends the lobby's game before its start.
+func (f *flow) closeGame() {
+	c := &f.loadUI.connect
+	if c.game != nil {
+		c.game.Close()
+	}
+	c.game, c.lobby = nil, NetLobby{}
+}
+
+// pollGame reads the lobby's game: a refusal closes the box with its line,
+// an opened map is entered, and the box shows the map and the players.
+func (f *flow) pollGame() {
+	c := &f.loadUI.connect
+	if c.stage != connectLobby || c.game == nil {
+		return
+	}
+	l := c.game.Lobby()
+	switch {
+	case l.Refused != "":
+		f.closeGame()
+		f.showConnection(connectGames)
+		f.sayEngine(l.Refused)
+	case l.Open != nil:
+		character := c.character
+		c.game, c.lobby = nil, NetLobby{}
+		f.showConnection(connectClosed)
+		f.enterCharacterOpener(character, l.Open)
+	default:
+		if !slices.Equal(l.Players, c.lobby.Players) || l.Map != c.lobby.Map || l.Ready != c.lobby.Ready {
+			c.lobby = l
+			c.run.Dialog = f.connectionDialog(connectLobby)
+		}
 	}
 }
 
@@ -285,7 +397,11 @@ func (f *flow) cancelConnection() {
 // stepConnection drives the open box: TCP/IP Settings' field takes the
 // typed and editing keys, and an answer moves along the boxes.
 func (a *App) stepConnection(v pageView, in appInput) {
+	a.flow.pollGame()
 	c := &v.ui.connect
+	if !c.open() {
+		return
+	}
 	if keys := textInputKeys(in); c.fielded() && !in.Unfocused && keys != (TextInputKeys{}) {
 		c.edit(keys, a.flow.menuEncoder())
 	}
@@ -327,6 +443,23 @@ type HeadlessConnection struct {
 	Title                string
 	Heads, Rows, Answers []string
 	Field                string
+	// Players are the second list's rows; Disabled the answers no press takes.
+	Players  []string
+	Disabled []bool
+}
+
+// HeadlessConnectionAnswer takes answer i of the open connection box as a
+// click on it does; a disabled answer takes nothing.
+func (a *App) HeadlessConnectionAnswer(i int) error {
+	if _, open := a.HeadlessConnection(); !open {
+		return fmt.Errorf("no connection box is open")
+	}
+	c := &a.flow.loadUI.connect
+	if i < 0 || i >= len(c.run.Answers) || c.run.Answers[i].Disabled {
+		return fmt.Errorf("answer %d of %v takes no press", i, answerLabels(c.run.Answers))
+	}
+	a.flow.answerConnection(i)
+	return nil
 }
 
 // HeadlessConnection reports the character page's open connection box.
@@ -336,12 +469,23 @@ func (a *App) HeadlessConnection() (HeadlessConnection, bool) {
 	}
 	c := &a.flow.loadUI.connect
 	out := HeadlessConnection{Title: c.run.Title, Heads: c.run.Heads, Answers: answerLabels(c.run.Answers), Field: *c.text()}
-	for _, row := range c.run.Runs {
+	rowText := func(row noticeRow) string {
 		var b strings.Builder
 		for _, r := range row {
 			b.WriteString(r.Text)
 		}
-		out.Rows = append(out.Rows, b.String())
+		return b.String()
+	}
+	for _, row := range c.run.Runs {
+		out.Rows = append(out.Rows, rowText(row))
+	}
+	if len(c.run.Lists) > 0 {
+		for _, row := range c.run.Lists[0] {
+			out.Players = append(out.Players, rowText(row))
+		}
+	}
+	for _, ans := range c.run.Answers {
+		out.Disabled = append(out.Disabled, ans.Disabled)
 	}
 	return out, true
 }

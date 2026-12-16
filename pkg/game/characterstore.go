@@ -499,6 +499,14 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 			return open, nil
 		},
 	}
+	// Create hosts a network game the second player joins over TCP; Join
+	// joins one. Both enter the map with their own character file.
+	out.Host = func(character, source, address string) (ui.NetGame, error) {
+		return f.hostGame(sessionFile{store: store, row: row, name: character, locks: locks}, source, address)
+	}
+	out.Join = func(character, address string) (ui.NetGame, error) {
+		return f.joinGame(sessionFile{store: store, row: row, name: character, locks: locks}, address)
+	}
 	out.Sheet = func(character string) (ui.CharacterSheet, bool) {
 		c, err := f.readStoredCharacter(store, row, character)
 		if err != nil {

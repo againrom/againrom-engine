@@ -197,6 +197,13 @@
 
 # Multiplayer map message line while the fallen hero waits for a return.
 "session.return" = "Ваш герой пал. Нажмите Пробел, чтобы вернуться в игру."
+# A network game's end: the other player left, the connection was lost, or
+# the two games' worlds differ at a turn (%d); a join's refusals.
+"session.net.left" = "Другой игрок покинул игру."
+"session.net.lost" = "Связь с другим игроком потеряна."
+"session.net.desync" = "Миры двух игр разошлись на ходу %d. Игра окончена."
+"connect.unreachable" = "По этому адресу нет игры: %v"
+"connect.othergame" = "У другого игрока другая игра или язык."
 
 # Load page: the window listing a refusal over the mods.
 "load.mods.title" = "Сохранение сделано с другими модами"

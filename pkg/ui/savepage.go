@@ -275,6 +275,36 @@ type CharacterFiles struct {
 	Sheet func(character string) (CharacterSheet, bool)
 	// Rename stores the named character under a new name.
 	Rename func(character, name string) error
+	// Host opens a network game of the character on the chosen map, taking
+	// the second player at the address it listens on; Join joins the game
+	// hosted at address. Nil, or an empty address, leaves Join inactive and
+	// Create entering the map alone.
+	Host func(character, mapSource, address string) (NetGame, error)
+	Join func(character, address string) (NetGame, error)
+}
+
+// NetGame is a two-player network game the connection boxes hosted or
+// joined, before its map is entered.
+type NetGame interface {
+	// Lobby is the game as Create or Join Game shows it now.
+	Lobby() NetLobby
+	// Start enters the host and the joined player together; the host alone
+	// starts it.
+	Start()
+	// Close ends a game that has not started.
+	Close()
+}
+
+// NetLobby is a network game before its start: the map's title, empty
+// until the host names it; the players' names, the host's first; Ready
+// when the host may start; Open, when set, the map both enter; Refused,
+// when set, why the game ended before its start.
+type NetLobby struct {
+	Map     string
+	Players []string
+	Ready   bool
+	Open    MapOpener
+	Refused string
 }
 
 // SetCharacterPage installs a game's character role data.

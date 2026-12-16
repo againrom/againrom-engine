@@ -1,0 +1,277 @@
+package game
+
+import (
+	"bufio"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"net"
+	"slices"
+	"sync"
+	"time"
+
+	"againrom/pkg/sim"
+)
+
+// NetPort is the TCP port a hosted game listens on and a join dials when
+// the address names none.
+const NetPort = "7410"
+
+const (
+	// netFrameLimit bounds one frame a peer reads: a turn's commands and
+	// deals, or a session start with its character file.
+	netFrameLimit = 1 << 20
+	// netCharacterLimit is the largest character file a session start
+	// carries, both sent and read (the Russian server's refusal above
+	// 65,535 bytes).
+	netCharacterLimit = 0xffff
+	// netWriteWait bounds one write, so a peer that stopped reading ends
+	// the session rather than holding the game.
+	netWriteWait = 10 * time.Second
+)
+
+// netTransport is the TurnTransport over one TCP connection between the
+// host and the joined peer. Each packet is one frame: a four-byte
+// big-endian length and the packet's JSON. Send delivers the local copy
+// decoded from its own frame, so both engines apply the same bytes.
+type netTransport struct {
+	conn net.Conn
+	// wmu orders writes; mu guards the queues and the error the reader fills.
+	wmu    sync.Mutex
+	mu     sync.Mutex
+	turns  []TurnPacket
+	starts []TurnPacket
+	err    error
+}
+
+// netFrame is a packet on the wire: the item marks JSON cannot see in a
+// deal travel as the ordinals of the marked items in walk order.
+type netFrame struct {
+	TurnPacket
+	InnMarks []int `json:",omitempty"`
+}
+
+// newNetTransport reads conn's frames until it closes.
+func newNetTransport(conn net.Conn) *netTransport {
+	if tcp, ok := conn.(*net.TCPConn); ok {
+		_ = tcp.SetKeepAliveConfig(net.KeepAliveConfig{Enable: true, Idle: 10 * time.Second, Interval: 5 * time.Second, Count: 3})
+		_ = tcp.SetNoDelay(true)
+	}
+	t := &netTransport{conn: conn}
+	go t.read()
+	return t
+}
+
+func (t *netTransport) read() {
+	r := bufio.NewReader(t.conn)
+	for {
+		pkt, err := readNetFrame(r)
+		if err != nil {
+			t.fail(err)
+			return
+		}
+		t.queue(pkt)
+	}
+}
+
+func (t *netTransport) queue(pkt TurnPacket) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if pkt.Start != nil {
+		t.starts = append(t.starts, pkt)
+	} else {
+		t.turns = append(t.turns, pkt)
+	}
+}
+
+func (t *netTransport) fail(err error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.err == nil {
+		t.err = err
+	}
+}
+
+// Send writes pkt to the peer; a turn packet is also queued locally.
+func (t *netTransport) Send(pkt TurnPacket) error {
+	frame, err := encodeNetFrame(pkt)
+	if err != nil {
+		return err
+	}
+	if pkt.Start == nil {
+		own, err := decodeNetFrame(frame[4:])
+		if err != nil {
+			return err
+		}
+		t.queue(own)
+	}
+	t.wmu.Lock()
+	defer t.wmu.Unlock()
+	_ = t.conn.SetWriteDeadline(time.Now().Add(netWriteWait))
+	if _, err := t.conn.Write(frame); err != nil {
+		t.fail(err)
+		return err
+	}
+	return nil
+}
+
+// Drain returns the waiting turn packets in arrival order.
+func (t *netTransport) Drain() []TurnPacket {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := t.turns
+	t.turns = nil
+	return out
+}
+
+// takeStarts returns the waiting session starts in arrival order.
+func (t *netTransport) takeStarts() []TurnPacket {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := t.starts
+	t.starts = nil
+	return out
+}
+
+// Err is why the connection carries no more frames, nil while it does.
+func (t *netTransport) Err() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.err
+}
+
+// Close ends the connection; the reader stops at its next read.
+func (t *netTransport) Close() error {
+	t.fail(net.ErrClosed)
+	return t.conn.Close()
+}
+
+func encodeNetFrame(pkt TurnPacket) ([]byte, error) {
+	if pkt.Start != nil && len(pkt.Start.Character) > netCharacterLimit {
+		return nil, fmt.Errorf("the character file holds %d bytes, more than %d", len(pkt.Start.Character), netCharacterLimit)
+	}
+	f := netFrame{TurnPacket: pkt}
+	n := 0
+	walkDealItems(&pkt, func(marked bool) bool {
+		if marked {
+			f.InnMarks = append(f.InnMarks, n)
+		}
+		n++
+		return marked
+	})
+	body, err := json.Marshal(f)
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > netFrameLimit {
+		return nil, fmt.Errorf("a packet of %d bytes is larger than %d", len(body), netFrameLimit)
+	}
+	return append(binary.BigEndian.AppendUint32(make([]byte, 0, 4+len(body)), uint32(len(body))), body...), nil
+}
+
+func readNetFrame(r io.Reader) (TurnPacket, error) {
+	var head [4]byte
+	if _, err := io.ReadFull(r, head[:]); err != nil {
+		return TurnPacket{}, err
+	}
+	n := binary.BigEndian.Uint32(head[:])
+	if n > netFrameLimit {
+		return TurnPacket{}, fmt.Errorf("a packet of %d bytes is larger than %d", n, netFrameLimit)
+	}
+	body := make([]byte, n)
+	if _, err := io.ReadFull(r, body); err != nil {
+		return TurnPacket{}, err
+	}
+	return decodeNetFrame(body)
+}
+
+func decodeNetFrame(body []byte) (TurnPacket, error) {
+	var f netFrame
+	if err := json.Unmarshal(body, &f); err != nil {
+		return TurnPacket{}, err
+	}
+	pkt := f.TurnPacket
+	if pkt.Start != nil && len(pkt.Start.Character) > netCharacterLimit {
+		return TurnPacket{}, fmt.Errorf("the character file holds %d bytes, more than %d", len(pkt.Start.Character), netCharacterLimit)
+	}
+	n := 0
+	walkDealItems(&pkt, func(bool) bool {
+		marked := slices.Contains(f.InnMarks, n)
+		n++
+		return marked
+	})
+	return pkt, nil
+}
+
+// walkDealItems visits the Inn mark of every item a packet's deals carry,
+// in ascending ticket order, each deal's lists in field order; an item
+// whose mark visit answers changed takes the answer.
+func walkDealItems(pkt *TurnPacket, visit func(marked bool) bool) {
+	stack := func(s *sim.ItemStack) {
+		if m := s.Instance().InnMarked(); visit(m) != m {
+			*s = sim.StackItem(s.Instance().WithInnMarked(!m), s.Count)
+		}
+	}
+	item := func(i *sim.ItemInstance) {
+		if m := i.InnMarked(); visit(m) != m {
+			*i = i.WithInnMarked(!m)
+		}
+	}
+	guard := func(g *sim.DealGuard) {
+		if g == nil {
+			return
+		}
+		for i := range g.Carried {
+			stack(&g.Carried[i])
+		}
+		for i := range g.Equipped {
+			item(&g.Equipped[i])
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(pkt.Trades)) {
+		d := pkt.Trades[k]
+		for i := range d.Bought {
+			stack(&d.Bought[i])
+		}
+		guard(d.Guard)
+	}
+	for _, k := range slices.Sorted(maps.Keys(pkt.Wears)) {
+		d := pkt.Wears[k]
+		for i := range d.Bought {
+			stack(&d.Bought[i])
+		}
+		for i := range d.Steps {
+			item(&d.Steps[i].Item)
+		}
+		guard(d.Guard)
+	}
+}
+
+// hostNet listens at address for the one peer that joins; an address
+// without a port takes NetPort, and 0.0.0.0 is every interface.
+func hostNet(address string) (net.Listener, error) {
+	return net.Listen("tcp", netAddress(address))
+}
+
+// joinNet dials the host at address within wait.
+func joinNet(address string, wait time.Duration) (*netTransport, error) {
+	if address == "" {
+		return nil, errors.New("no host address")
+	}
+	conn, err := net.DialTimeout("tcp", netAddress(address), wait)
+	if err != nil {
+		return nil, err
+	}
+	return newNetTransport(conn), nil
+}
+
+// netAddress is address with NetPort where it names no port.
+func netAddress(address string) string {
+	if _, _, err := net.SplitHostPort(address); err == nil {
+		return address
+	}
+	return net.JoinHostPort(address, NetPort)
+}

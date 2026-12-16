@@ -14,7 +14,20 @@ const (
 	humanSlotUnknown uint8 = iota
 	humanSlotHuman
 	humanSlotComputer
+	// humanSlotSeated is a human player a network start seated where the
+	// Player table marks none; a later sync keeps it.
+	humanSlotSeated
 )
+
+// SeatHuman makes slot a human player's for a network start, whatever the
+// map's Player table says of it. Like the rest of the human set it is not
+// in the byte form or the digest; both peers seat the same slots.
+func (w *World) SeatHuman(slot uint32) {
+	if slot == 0 || slot >= scriptprofile.MaxPlayers {
+		return
+	}
+	w.humanSlots[slot] = humanSlotSeated
+}
 
 type PlayerParticipant struct {
 	PlayerID, Value uint32
@@ -114,7 +127,7 @@ func (w *World) HumanOwner(owner uint32) bool {
 		return false
 	}
 	switch w.humanSlots[owner] {
-	case humanSlotHuman:
+	case humanSlotHuman, humanSlotSeated:
 		return true
 	case humanSlotComputer:
 		return false
@@ -139,6 +152,9 @@ func (w *World) HumanOwners() []uint32 {
 // unlisted or ambiguous slot adds no other human owner (DIV-1569).
 func (w *World) syncHumanSlots() {
 	for slot := uint32(1); slot < scriptprofile.MaxPlayers; slot++ {
+		if w.humanSlots[slot] == humanSlotSeated {
+			continue
+		}
 		if slot == SelfSlot {
 			w.humanSlots[slot] = humanSlotHuman
 		} else {

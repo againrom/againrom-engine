@@ -318,27 +318,60 @@ func (f *flow) chooseCharacterMap(character string) {
 		return
 	}
 	back := f.loadBack
-	again := func(message string) {
+	f.openListPage(back, mapListRole(c.Maps(character), func(res MapChoiceResult) {
+		if !res.OK {
+			f.characterAgain(back, character)("")
+			return
+		}
+		address := f.loadUI.connect.address
+		if c.Host == nil || address == "" {
+			f.enterCharacterMap(character, res.Chosen)
+			return
+		}
+		// With an address in TCP/IP Settings, Create hosts the game there on
+		// the chosen map; the lobby box waits for the second player. A host
+		// that cannot listen plays alone.
+		g, err := c.Host(character, res.Chosen, address)
+		if err != nil {
+			f.enterCharacterMap(character, res.Chosen)
+			f.sayEngine(err.Error())
+			return
+		}
+		f.characterAgain(back, character)("")
+		f.hostGame(character, res.Chosen, g)
+	}))
+}
+
+// characterAgain shows the character list with character selected and
+// message, if any, on its line.
+func (f *flow) characterAgain(back Screen, character string) func(string) {
+	return func(message string) {
 		f.showCharacters(back, func(s SaveEntry) bool { return s.Name == character })
 		if message != "" {
 			f.sayEngine(message)
 		}
 	}
-	f.openListPage(back, mapListRole(c.Maps(character), func(res MapChoiceResult) {
-		if !res.OK {
-			again("")
-			return
-		}
-		open, err := c.Enter(character, res.Chosen)
-		if err == nil {
-			err = f.enterOpened(open)
-		}
-		if err != nil {
-			again(err.Error())
-			return
-		}
-		f.loadUI.session = again
-	}))
+}
+
+// enterCharacterMap enters the map at source with character alone.
+func (f *flow) enterCharacterMap(character, source string) {
+	open, err := f.pages.characterFiles.Enter(character, source)
+	if err != nil {
+		f.characterAgain(f.loadBack, character)(err.Error())
+		return
+	}
+	f.enterCharacterOpener(character, open)
+}
+
+// enterCharacterOpener enters the map open opens with character; leaving
+// it shows the character list again.
+func (f *flow) enterCharacterOpener(character string, open MapOpener) {
+	again := f.characterAgain(f.loadBack, character)
+	if err := f.enterOpened(open); err != nil {
+		again(err.Error())
+		return
+	}
+	f.loadUI.session = again
 }
 
 // enterOpened runs open and shows the map it opens in place of the current

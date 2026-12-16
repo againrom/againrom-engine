@@ -62,7 +62,7 @@ type gameOptionRow struct {
 	// with the stored value and whether the profile holds one.
 	enter func(p *PersistenceContext, value int, present bool)
 	// open replaces apply at a fresh map door.
-	open func(mw *mapWorld, incoming []mapload.PartyMember, value int, present bool) error
+	open func(mw *mapWorld, slot uint32, incoming []mapload.PartyMember, value int, present bool) error
 	// queue is the Player parameter a waiting command carries; a SAVE keeps
 	// such a command as a pending option.
 	queue *gameOptionQueue
@@ -228,19 +228,19 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 // Opening another mission is not starting another campaign. A carried source
 // party already has its Player percentage and stored mana floors; an absent
 // profile key must not replace them with the new-game default.
-func openAutoHealing(mw *mapWorld, incoming []mapload.PartyMember, value int, present bool) error {
+func openAutoHealing(mw *mapWorld, slot uint32, incoming []mapload.PartyMember, value int, present bool) error {
 	if !present {
 		inherited, carried, err := carriedAutoHealing(incoming)
 		if err != nil {
 			return err
 		}
 		if carried {
-			mw.world.ImportAutoHealing(mw.localSlot, inherited)
+			mw.world.ImportAutoHealing(slot, inherited)
 			return nil
 		}
 		value = newGameAutoHealing
 	}
-	if !mw.world.SetAutoHealing(mw.localSlot, int32(value)) {
+	if !mw.world.SetAutoHealing(slot, int32(value)) {
 		return fmt.Errorf("fresh party autohealing could not be initialized")
 	}
 	return nil
@@ -389,25 +389,67 @@ func (p *PersistenceContext) applyFreshGameOptions(mw *mapWorld, incoming []mapl
 	if err != nil {
 		return fmt.Errorf("read game options: %w", err)
 	}
+	p.enterGameOptions(mw, values, present)
+	return p.openGameOptions(mw, mw.localSlot, incoming, values, present, true)
+}
+
+// enterFreshGameOptions is a network session's fresh door: the local part
+// only, from the profile.
+func (p *PersistenceContext) enterFreshGameOptions(mw *mapWorld) error {
+	values, present, err := p.Options.gameOptions()
+	if err != nil {
+		return fmt.Errorf("read game options: %w", err)
+	}
+	p.enterGameOptions(mw, values, present)
+	return nil
+}
+
+// enterGameOptions is the local part of a fresh map door: the session
+// labels and the application record, before any option reaches the world.
+func (p *PersistenceContext) enterGameOptions(mw *mapWorld, values ui.GameOptionValues, present [len(gameOptionKeys)]bool) {
 	for o, r := range gameOptionRows {
 		if r.enter != nil {
 			r.enter(p, values[o], present[o])
 		}
 	}
 	p.ensureGameOptionApplication(mw)
+}
+
+// openGameOptions sets the options of the player in slot on a fresh world.
+// The world's own writes are for any slot; the rest reach the map screen and
+// queue commands of the local player, so only the local slot takes them.
+func (p *PersistenceContext) openGameOptions(mw *mapWorld, slot uint32, incoming []mapload.PartyMember, values ui.GameOptionValues, present [len(gameOptionKeys)]bool, local bool) error {
 	for o, r := range gameOptionRows {
 		if r.open != nil {
-			if err := r.open(mw, incoming, values[o], present[o]); err != nil {
+			if err := r.open(mw, slot, incoming, values[o], present[o]); err != nil {
 				return err
 			}
 		}
 	}
 	for o, r := range gameOptionRows {
-		if present[o] && r.open == nil && r.apply != nil {
+		if local && present[o] && r.open == nil && r.apply != nil {
 			r.apply(mw, values[o])
 		}
 	}
 	return nil
+}
+
+// applyNetGameOptions sets each player's stored options on a network
+// session's world once its local slot is known: the local player's as at a
+// fresh door, the other's through the world alone.
+func (p *PersistenceContext) applyNetGameOptions(mw *mapWorld, party []mapload.PartyMember, own, other netOptions, otherSlot uint32) error {
+	owned := func(slot uint32) (members []mapload.PartyMember) {
+		for _, m := range party {
+			if mapload.MemberOwner(m) == slot {
+				members = append(members, m)
+			}
+		}
+		return members
+	}
+	if err := p.openGameOptions(mw, otherSlot, owned(otherSlot), other.Values, other.Present, false); err != nil {
+		return err
+	}
+	return p.openGameOptions(mw, mw.localSlot, owned(mw.localSlot), own.Values, own.Present, true)
 }
 
 func (p *PersistenceContext) ensureGameOptionApplication(mw *mapWorld) {

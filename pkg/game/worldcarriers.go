@@ -442,6 +442,9 @@ func seatTownPurse(c carrierSeat) error {
 		gold = *r.initialPurse
 	}
 	ms.World.SetPurse(sim.SelfSlot, gold)
+	for _, o := range r.fill.others {
+		ms.World.SetPurse(o.slot, o.purse)
+	}
 	return nil
 }
 

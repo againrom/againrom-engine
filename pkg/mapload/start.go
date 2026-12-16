@@ -337,6 +337,18 @@ type PartyMember struct {
 	// Kept is the actor state a member kept from the last mission or read by
 	// a town LOAD; nil is an actor built in the town.
 	Kept *KeptActor
+	// Owner is the roster slot the start places the member under; zero is
+	// the single-player slot. A network session's second player's party
+	// carries that player's slot.
+	Owner uint32 `json:",omitempty"`
+}
+
+// MemberOwner is the roster slot the start places p under.
+func MemberOwner(p PartyMember) uint32 {
+	if p.Owner == 0 {
+		return sim.SelfSlot
+	}
+	return p.Owner
 }
 
 // ServerTypeID is the type id the party mint gives this member and the type a
@@ -830,7 +842,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 			id := sim.EntityID(len(ents))
 			st.IDs[i] = id
 			ents = append(ents, sim.NewActor(def, sim.ActorPlacement{ID: id, X: st.Cells[i].X, Y: st.Cells[i].Y,
-				Owner: sim.SelfSlot, MapUnitID: savedMapUnitID(p)}))
+				Owner: MemberOwner(p), MapUnitID: savedMapUnitID(p)}))
 			keptDeadline(&ents[len(ents)-1], p)
 			if !itemEquipmentEmpty(b.worn) || len(b.carried) > 0 {
 				worn = append(worn, sim.Stock{ID: id, ItemInstances: cloneItemInstances(b.carried), EquippedItems: cloneItemEquipment(b.worn)})
@@ -843,7 +855,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 		}
 		st.IDs[i] = sim.EntityID(len(ents))
 		ents = append(ents, sim.NewActor(def, sim.ActorPlacement{ID: st.IDs[i], X: st.Cells[i].X, Y: st.Cells[i].Y,
-			Owner: sim.SelfSlot, MapUnitID: savedMapUnitID(p), ClientClassFixed: p.Hired()}))
+			Owner: MemberOwner(p), MapUnitID: savedMapUnitID(p), ClientClassFixed: p.Hired()}))
 		keptDeadline(&ents[len(ents)-1], p)
 		if stock, ok := memberStock(st.IDs[i], p, equippedItems, carriedItems); ok {
 			worn = append(worn, stock)
