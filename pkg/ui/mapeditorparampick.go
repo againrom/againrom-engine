@@ -3,6 +3,8 @@ package ui
 import (
 	"fmt"
 	"image"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -50,10 +52,10 @@ type pickedValue struct {
 	// why, on a pick that found nothing, says why in whole sentences: the
 	// speaker pick fills it.
 	why string
-	// addUnit, when add, is the placement the speaker pick offers a new
-	// record for.
-	addUnit int
-	add     bool
+	// made, on a speaker pick of a unit no record shows, is the choice of
+	// the record the card's write makes for placement unit.
+	made *InspectionChoice
+	unit int
 }
 
 // nodeFieldTarget is what field f of a node popup stores of a map pick.
@@ -205,13 +207,6 @@ func (e *MapEditor) paramAt(kind pickKind, p image.Point) {
 	} else {
 		v, ok = e.unitValueAt(p, target)
 	}
-	if !ok && v.add {
-		// The checkpoint holds the armed pick, so a cancelled prompt or
-		// file window goes back to the speaker pick.
-		e.keepPick(kind)
-		e.askSpeaker(v.addUnit, "", e.cancelCheckpoint())
-		return
-	}
 	if !ok {
 		e.keepPick(kind)
 		e.pickNote, e.pickWhy = e.word(paramPickTexts[target].missWord), v.why
@@ -247,25 +242,23 @@ func (e *MapEditor) unitValueAt(p image.Point, target paramTarget) (pickedValue,
 				if why.Cause == SpeakerShown && !e.speakerBinds(r.Index, why) {
 					return pickedValue{number: n}, true
 				}
-				if !refused {
-					miss.why, refused = e.speakerWhy(&why), true
-					if adder, ok := e.speakerAddHost(); ok {
-						if refusal := adder.SpeakerAddRefusal(why); refusal != "" {
-							miss.why = refusal
-						} else if adder.CanAddSpeaker(r.Index, why) {
-							if err := adder.SpeakerBindRefusal(r.Index); err != nil {
-								miss.why = err.Error()
-							} else {
-								miss.addUnit, miss.add = r.Index, true
-							}
-						} else if why.Cause == SpeakerNoFit || why.Cause == SpeakerNotFirst {
-							// The unit could be its own speaker, but the map
-							// has no writable mod to hold the record.
-							if adder.SpeakerBindRefusal(r.Index) == nil {
-								miss.why = e.word("editor.speaker.why.nomod")
-							}
+				// A unit no record shows is its own speaker at once: the
+				// card's write makes its record in the map.
+				if adder, ok := e.speakerAddHost(); ok && adder.CanAddSpeaker(r.Index, why) {
+					err := adder.SpeakerBindRefusal(r.Index)
+					if err == nil {
+						units, _ := Seam[InspectionUnitSpeakers](e.doc.Edits)
+						var made InspectionChoice
+						if made, err = units.UnitSpeakerChoice(r.Index, slices.Collect(maps.Keys(e.obj.madeSpeakers))); err == nil {
+							return pickedValue{number: made.Value, made: &made, unit: r.Index}, true
 						}
 					}
+					if !refused {
+						miss.why, refused = err.Error(), true
+					}
+				}
+				if !refused {
+					miss.why, refused = e.speakerWhy(&why), true
 				}
 			}
 			continue
@@ -348,6 +341,15 @@ func (e *MapEditor) paramPicked(target paramTarget, v pickedValue) {
 	switch target {
 	case targetSpeaker:
 		o.buf[f] = strconv.FormatInt(v.number, 10)
+		if v.made != nil {
+			if o.madeSpeakers == nil {
+				o.madeSpeakers = map[int64]int{}
+			}
+			o.madeSpeakers[v.number] = v.unit
+			if !slices.ContainsFunc(o.fields[f].Choices, func(c InspectionChoice) bool { return c.Value == v.number }) {
+				o.fields[f].Choices = append(slices.Clip(o.fields[f].Choices), *v.made)
+			}
+		}
 	case targetUnit, targetStructure, targetGroup:
 		o.buf[f] = strconv.FormatInt(v.number, 10)
 		o.fields[f].Choices = e.paramChoices(f, target, v.number)

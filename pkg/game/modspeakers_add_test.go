@@ -12,11 +12,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"againrom/internal/witness"
 	"againrom/pkg/mod"
-	"againrom/pkg/ui"
 )
 
 // modFolderBytes is every file of the folder dir, by path.
@@ -176,8 +174,9 @@ func TestModSpeakerFailedFileWriteRestoresAnOldPicture(t *testing.T) {
 	checkAddWroteNothing(t, s, dir, before)
 }
 
-// While the mod's records did not load the add is refused at the click and at
-// the write, in the read-only line, and the mod's own record keeps its picture.
+// While the mod's records did not load the add of a picture speaker is
+// refused at the write, in the read-only line, and the mod's own record keeps
+// its picture.
 func TestModSpeakerRefusesWhileTheRecordsDidNotLoad(t *testing.T) {
 	start := speakerNumberStart("ambush")
 	cases := []struct {
@@ -195,7 +194,7 @@ func TestModSpeakerRefusesWhileTheRecordsDidNotLoad(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			e, s, dir := modSpeakerEditor(t)
+			_, s, dir := modSpeakerEditor(t)
 			if err := os.MkdirAll(filepath.Join(dir, filepath.FromSlash(path.Dir(speakerPictureFile(start)))), 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -208,31 +207,10 @@ func TestModSpeakerRefusesWhileTheRecordsDidNotLoad(t *testing.T) {
 			if issue == "" {
 				t.Fatal("the mod loaded")
 			}
-			_, miss := s.UnitSpeaker(speakerLady)
-			if s.CanAddSpeaker(speakerLady, miss) {
-				t.Fatal("a mod whose records did not load offers a record")
-			}
 			want := s.inspector.word("editor.mod.readonly") + " " + s.inspector.modRefusalWords(issue)
-			if got := s.SpeakerAddRefusal(miss); got != want {
-				t.Fatalf("the click would show %q", got)
-			}
 			before := modFolderBytes(t, dir)
 			if _, err := s.AddSpeaker(speakerLady, "Lady", facePNG(t)); err == nil || err.Error() != want {
 				t.Fatalf("the add answered %v", err)
-			}
-			checkAddWroteNothing(t, s, dir, before)
-
-			openPageOne(t, e)
-			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlRowButton, N: 1, K: 0, Flag: false})
-			if !ok {
-				t.Fatalf("no button on the speaker row:\n%s", trigLines(e))
-			}
-			messageClick(t, e, r, ok)
-			p := e.CellPoint(pickLadyCell)
-			e.Pointer(ui.Input{CursorX: p.X, CursorY: p.Y}, time.Time{})
-			messageClick(t, e, image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}, true)
-			if lines := strings.Join(e.PopupLines(), "\n"); !strings.Contains(lines, s.inspector.word("editor.mod.readonly")) {
-				t.Fatalf("the click does not state the refusal:\n%s", lines)
 			}
 			checkAddWroteNothing(t, s, dir, before)
 		})

@@ -73,6 +73,8 @@ func TestSecondUnitNoSpeakerShowsIsRefusedWithItsReason(t *testing.T) {
 	}
 }
 
+// A click on the creature no record shows and no picture can show is refused
+// in those words; a click on the man takes his record.
 func TestSecondMapClickPicksTheSpeaker(t *testing.T) {
 	host, doc := secondSpeakerHost(t)
 	for i, tc := range []struct {
@@ -98,7 +100,8 @@ func TestSecondMapClickPicksTheSpeaker(t *testing.T) {
 		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlRowButton, N: 1, K: 0})
 		messageClick(t, e, r, ok)
 		click(tc.cell)
-		if refused := strings.Contains(strings.Join(e.PopupLines(), "\n"), "No speaker record shows this creature"); refused != (tc.want == "") {
+		why := host.inspector.inspectionUTF8(host.inspector.word("editor.speaker.err.nopicture"))
+		if refused := strings.Contains(strings.Join(e.PopupLines(), "\n"), why); refused != (tc.want == "") {
 			t.Fatalf("click %d: the refusal is shown %v:\n%s", i, refused, trigLines(e))
 		}
 		messageButton(t, e, 0)

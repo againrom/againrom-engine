@@ -60,7 +60,6 @@ var promptScreens = []struct {
 	}},
 	{"newmap", func(e *MapEditor) { e.openPrompt(editorPrompt{kind: promptRectangle, path: "80x80"}) }},
 	{"recipe", func(e *MapEditor) { e.selected = viewsSack; _ = e.Key("recipe") }},
-	{"speaker", func(e *MapEditor) { e.askSpeaker(0, "", nil) }},
 	{"forest", func(e *MapEditor) { e.openPrompt(editorPrompt{kind: promptForestShare, path: "40"}) }},
 	{"seed", func(e *MapEditor) {
 		e.openPrompt(editorPrompt{kind: promptSeed, scope: "randomterrain", path: "1"})

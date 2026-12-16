@@ -254,7 +254,8 @@ type NPCFace struct {
 }
 
 // NPCUnit is a unit of a mod's map: the mod's id, the map's path in the mod
-// and the unit's script number on that map, 1 to 65535.
+// and the unit's script number on that map, 1 to 65535. With no mod it is a
+// unit of the open map, which that map's own speakers record names.
 type NPCUnit struct {
 	Mod, Map string
 	Script   int32

@@ -52,8 +52,8 @@ func speakerLoadOpen(t *testing.T, s *mapInspectionEdits, unit uint16, state spe
 	s.inspector.table.Mods.Missions = mod.MissionData{Missions: []mod.Mission{{Mod: here.mod, Map: here.path, Number: 1}}}
 	t.Cleanup(func() { s.inspector.table.Mods.Missions = held })
 	open := func(m *alm.Map, w *sim.World, doc *SnapshotSAVDocument, authored []alm.Unit) *mapWorld {
-		return openMission(&Mission{Number: 1, Map: m, World: w, savedDocument: doc, authoredUnits: authored},
-			s.inspector.table, s.inspector.units, worldFixtureViewer(t, m), s.inspector.archives.artSource(), nil, speakerFaces(s.inspector.table))
+		return missionDriver(t, s, &Mission{Number: 1, Map: m, World: w, savedDocument: doc, authoredUnits: authored},
+			s.inspector.table, speakerFaces(s.inspector.table))
 	}
 	fresh = open(whole, world(), nil, nil)
 

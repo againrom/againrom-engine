@@ -38,7 +38,7 @@ var almReferences = nameTable{
 	"editor.go/(*Editor).View":              {"alm.Map"},
 	"editor.go/(*Editor).ViewCopy":          {"alm.Map"},
 	"editor.go/(*Editor).Format":            {"alm.Format"},
-	"section.go/" + fileScope:               {"alm.Format"},
+	"section.go/" + fileScope:               {"alm.Format", "alm.ScriptRecordTypeID", "alm.SpeakersRecordTypeID"},
 	"editor.go/(*Editor).SaveBytes":         {"alm.SaveForm"},
 	"editor.go/(*Editor).Map":               {"alm.Map", "alm.Open", "alm.OpenROM2", "alm.SecondFormat"},
 	"unit.go/(*Editor).highestScriptTarget": {"alm.ScriptNode"},
@@ -65,7 +65,7 @@ var almReferences = nameTable{
 	// The Againrom script record: the frame finds it by its typeId, its
 	// trigger row measures and writes through the record's one trigger
 	// decoder and encoder, and the two form moves frame and decode it.
-	"editor.go/(*Editor).locate":    {"alm.PayloadExtent", "alm.ScriptRecordTypeID"},
+	"editor.go/(*Editor).locate":    {"alm.PayloadExtent"},
 	"shopstock.go/" + fileScope:     {"alm.IsInnKind", "alm.IsShopKind", "alm.SecondType11A", "alm.SecondType11B", "alm.ShopStockCategories", "alm.ShopStockID", "alm.ShopStockWords"},
 	"shopstock.go/shopStockLayout":  {"alm.SecondMeta11Count", "alm.SecondType11A", "alm.SecondType11C"},
 	"shopstock.go/shopStockSection": {"alm.SecondMeta11Count", "alm.SecondType11B", "alm.SecondTypeLists"},
@@ -123,6 +123,10 @@ var almReferences = nameTable{
 	"groupbrush.go/BrushGroup":                   {"alm.InstallTileGroups", "alm.TileGroupCount"},
 	"groupbrush.go/" + fileScope:                 {"alm.InstallTileGroups", "alm.TileGroupCount"},
 	"corner.go/wordGroup":                        {"alm.TileGroup"},
+
+	// The Againrom speakers record is read and written whole through its codec.
+	"speakers.go/(*Editor).MapSpeakers":    {"alm.DecodeSpeakersRecord", "alm.MapSpeaker", "alm.SpeakersRecordTypeID"},
+	"speakers.go/(*Editor).SetMapSpeakers": {"alm.FrameSpeakersRecord", "alm.MapSpeaker", "alm.SpeakersRecordTypeID"},
 }
 
 // payloadLengthNames are the two identifiers by which a record's own payload
@@ -161,6 +165,8 @@ var payloadLengthReferences = nameTable{
 	"scriptform.go/(*Editor).ScriptVariables": {"payloadSize"},
 	"scriptform.go/(*Editor).ExtendScript":    {"payloadSize"},
 	"scriptform.go/(*Editor).FoldScript":      {"payloadSize"},
+	"speakers.go/(*Editor).MapSpeakers":       {"payloadSize"},
+	"speakers.go/(*Editor).SetMapSpeakers":    {"payloadSize"},
 	"enchantment.go/enchantmentLayout":        {"payloadSize"},
 	// The type-7 layout walks the payload's three counted arrays and refuses a
 	// payload they do not tile.

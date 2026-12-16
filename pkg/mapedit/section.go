@@ -121,6 +121,10 @@ type formatRow struct {
 	tiles *tileClassifier
 }
 
+// againromTypes are the Againrom record type ids locate frames in every
+// format, beside a format row's extraTypes.
+var againromTypes = []uint32{alm.ScriptRecordTypeID, alm.SpeakersRecordTypeID}
+
 // formatRows is the one table of formats, keyed by the map's format.
 var formatRows = map[alm.Format]formatRow{}
 

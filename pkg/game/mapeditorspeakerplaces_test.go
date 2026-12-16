@@ -75,9 +75,9 @@ var speakerRoutes = []struct {
 
 // Every way into a dialogue speaker field reaches the message popup's
 // speaker row, whose On the map pick is the one speaker pick: in English
-// and Russian, it refuses the woman, whom no record's dialogue shows, names
-// the cause beside card 1, stays armed, and then takes the man fighter,
-// whose record 12 Apply writes as the card's speaker.
+// and Russian, it makes the woman, whom no record's dialogue shows, the
+// card's speaker of her own at once, and armed again it takes the man
+// fighter, whose record 12 Apply writes as the card's speaker.
 func TestEverySpeakerPlaceOffersTheOnePick(t *testing.T) {
 	for _, lang := range []string{"", "russian"} {
 		book := words.For(lang)
@@ -104,17 +104,14 @@ func TestEverySpeakerPlaceOffersTheOnePick(t *testing.T) {
 				}
 				click(pickLadyCell)
 				// Record 3 fits her, but a dialogue shows the paladin first;
-				// the map is outside a mod, so she cannot be her own speaker
-				// and the line says what to do.
-				enc := s.inspector.inspectionUTF8
-				why := enc(book.Text("editor.speaker.why.nomod"))
-				want := fmt.Sprintf(enc(book.Text("editor.speaker.why.card")), "1", why)
-				if got := strings.Join(strings.Fields(strings.Join(e.PopupLines(), " ")), " "); !strings.Contains(got, want) {
-					t.Fatalf("the refused woman does not name the cause %q:\n%s", want, trigLines(e))
+				// the click makes her her own speaker, a row of the map.
+				if got := strings.Join(e.PopupLines(), "\n"); !strings.Contains(got, "10000: ") {
+					t.Fatalf("the woman's click did not make her the speaker:\n%s", trigLines(e))
 				}
-				// The refusal makes the window taller; it may now cover the
-				// unit, so the window is dragged by its title below the map's
-				// middle first.
+				r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlRowButton, N: 1, K: 0, Flag: false})
+				messageClick(t, e, r, ok)
+				// The window may cover the unit, so it is dragged by its title
+				// below the map's middle first.
 				if tr, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlTitle}); ok && e.CellPoint(pickFighterCell).In(tr.Inset(-60)) {
 					from := image.Pt((tr.Min.X+tr.Max.X)/2, (tr.Min.Y+tr.Max.Y)/2)
 					to := from.Add(image.Pt(0, 300))

@@ -211,8 +211,8 @@ func TestBoundSpeakerRecordWithAPictureStillDraws(t *testing.T) {
 }
 
 // write_message and write_dialogue take a unit as the speaker: the line names
-// the record bound to the unit, which the first write makes, with no picture,
-// and the second names again.
+// the record bound to the unit, which the first write makes as a row of the
+// map, and the second names again.
 func TestMCPWritesTakeAUnitAsTheSpeaker(t *testing.T) {
 	e, s, _ := modSpeakerEditor(t)
 	if _, err := s.ExtendScript(); err != nil {
@@ -235,17 +235,13 @@ func TestMCPWritesTakeAUnitAsTheSpeaker(t *testing.T) {
 	if err != nil || len(d.Nodes) != 1 || !d.Nodes[0].Speaks || int64(d.Nodes[0].Speaker) != id {
 		t.Fatalf("the dialogue reads %+v (%v), want speaker %d", d.Nodes, err, id)
 	}
-	src, err := s.draftSpeakersFile()
-	if err != nil {
-		t.Fatal(err)
-	}
-	own, err := mod.ParseSpeakers("ambush", mod.SpeakersFile, src)
-	if err != nil || len(own.Speakers) != 1 || own.Speakers[0].Picture != "" {
-		t.Fatalf("the draft holds %+v (%v), want one record with no picture", own.Speakers, err)
+	rows, err := s.model.MapSpeakers()
+	if err != nil || len(rows) != 1 || int64(rows[0].Number) != id || speakerWrote(s) != "" {
+		t.Fatalf("the map holds %+v (%v), the mod's draft %q; want one row of the map", rows, err, speakerWrote(s))
 	}
 }
 
-// missionWith is the driver openMission makes of s's map played as mission
+// missionWith is the driver the game opens of s's map played as mission
 // number of table, with faces the speaker records.
 func missionWith(t *testing.T, s *mapInspectionEdits, table *mapload.Table, number int, faces map[int32]data.NPCFace) *mapWorld {
 	t.Helper()
@@ -262,12 +258,12 @@ func missionWith(t *testing.T, s *mapInspectionEdits, table *mapload.Table, numb
 	if err != nil {
 		t.Fatal(err)
 	}
-	return openMission(&Mission{Number: number, Map: m, World: w}, table, s.inspector.units,
-		worldFixtureViewer(t, m), s.inspector.archives.artSource(), nil, faces)
+	return missionDriver(t, s, &Mission{Number: number, Map: m, World: w}, table, faces)
 }
 
-// The record make speaker writes holds no picture; the saved mod loads the
-// mods' way, and the mission its row names shows the unit through it.
+// The record make speaker writes is a row of the map: the saved mod loads
+// the mods' way with no speaker record of its own, the game's table holds
+// none, and the mission its row names shows the unit through the map's row.
 func TestUnitSpeakerWithNoPictureLoadsAndPlays(t *testing.T) {
 	_, s, dir := modSpeakerEditor(t)
 	id, err := s.AddUnitSpeaker(speakerLady, "Lady")
@@ -285,15 +281,14 @@ func TestUnitSpeakerWithNoPictureLoadsAndPlays(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the saved mod is refused: %v", err)
 	}
+	if n := len(result.Data.Speakers.Speakers); n != 0 {
+		t.Fatalf("the saved mod holds %d speaker records", n)
+	}
 	f := &FrontEnd{}
 	f.Table = speakerPickTable()
 	f.NPCFaces = speakerFaces(f.Table)
-	if _, err := f.setModSpeakers(result.Data.Speakers); err != nil {
-		t.Fatal(err)
-	}
-	face, held := f.NPCFaces[int32(id)]
-	if !held || face.Picture != nil {
-		t.Fatalf("the started game's record %d is %+v (held %v)", id, face, held)
+	if _, held := f.NPCFaces[int32(id)]; held {
+		t.Fatalf("the started game's table holds the map's record %d", id)
 	}
 	f.Table.Mods.Missions = result.Missions
 	if len(result.Missions.Missions) != 1 {

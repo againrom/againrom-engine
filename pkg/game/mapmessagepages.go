@@ -135,6 +135,11 @@ func (s *mapInspectionEdits) MessageFields(page uint32, source ...int) []ui.Insp
 	choices := []ui.InspectionChoice{x.wordChoice(-1, "editor.message.nospeaker")}
 	roles := s.row().heroRoles
 	choices = append(choices, x.npcChoices(255, roles)...)
+	for _, e := range s.speakerCatalog().Records() {
+		if e.InMap() {
+			choices = append(choices, x.textChoice(int64(e.ID), fmt.Sprintf("%d: %s", e.ID, x.npcName(e, roles))))
+		}
+	}
 	slices.SortFunc(choices, func(a, b ui.InspectionChoice) int {
 		if ra, rb := speakerRank(roles, a.Value), speakerRank(roles, b.Value); ra != rb {
 			return ra - rb

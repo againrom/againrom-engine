@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -14,6 +15,7 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
@@ -225,15 +227,37 @@ func (s *mapInspectionEdits) SpeakerBindRefusal(unit int) error {
 	return err
 }
 
-// boundSpeaker is the mod record bound to placement unit of the open map, by
-// the unit's script number. A unit with no number of its own answers none.
+// speakerCatalog is the install's catalog with the open map's speakers
+// record laid over it, as a mission on the map reads it.
+func (s *mapInspectionEdits) speakerCatalog() *data.NPCCatalog {
+	var rows []alm.MapSpeaker
+	if s.model != nil {
+		rows, _ = s.model.MapSpeakers()
+	}
+	return mapSpeakerCatalog(s.inspector.table, rows, s.inspector.speakerSelector())
+}
+
+// speakerLabel is speaker id's label as the message popup builds it, read
+// over the open map's own speakers record too; false when no record holds id.
+func (s *mapInspectionEdits) speakerLabel(id int64) (string, bool) {
+	roles := s.row().heroRoles
+	if alm.InMapSpeakerBand(id) {
+		e, ok := s.speakerCatalog().Entry(int32(id))
+		return s.inspector.npcName(e, roles), ok
+	}
+	return s.inspector.speakerLabel(roles, id)
+}
+
+// boundSpeaker is the record bound to placement unit of the open map, the
+// map's own or a mod's, by the unit's script number. A unit with no number
+// of its own answers none.
 func (s *mapInspectionEdits) boundSpeaker(unit int) (int64, bool) {
 	here := s.speakerHere()
 	id, err := s.speakerUnitID(unit)
 	if err != nil {
 		return 0, false
 	}
-	for _, e := range s.inspector.table.NPCCatalog.Records() {
+	for _, e := range s.speakerCatalog().Records() {
 		if e.Bound && e.Unit == int32(id) && here.holds(e.BoundUnit()) {
 			return int64(e.ID), true
 		}
@@ -241,43 +265,28 @@ func (s *mapInspectionEdits) boundSpeaker(unit int) (int64, bool) {
 	return 0, false
 }
 
-// speakerMissOffersRecord reports whether the map lives in a mod folder the
-// editor may write and a unit the pick answers with miss stands at mission
-// start where a dialogue can show it: no record fits it, another unit is
-// shown first, no record carries its picture, or a record of the list shows
-// it.
-func (s *mapInspectionEdits) speakerMissOffersRecord(miss ui.SpeakerMiss) bool {
+// speakerMissOffersRecord reports whether a unit the pick answers with miss
+// stands at mission start where a dialogue can show it though no record of
+// the list shows it: no record fits it, another unit is shown first, or no
+// record carries its picture. Its record is a row of the map's own speakers
+// record, which any map holds. A unit a record of the list shows takes that
+// record, which the original shows too.
+func speakerMissOffersRecord(miss ui.SpeakerMiss) bool {
 	switch miss.Cause {
-	case ui.SpeakerNoFit, ui.SpeakerNotFirst, ui.SpeakerNoPicture, ui.SpeakerShown:
-		if m := s.inspector.mod; m == nil || m.packed {
-			// ensureMod makes the mod the record is written into.
-			id, _ := s.autoModName()
-			return m != nil || id != ""
-		}
-		_, ok := s.speakerMapKey()
-		return ok
+	case ui.SpeakerNoFit, ui.SpeakerNotFirst, ui.SpeakerNoPicture:
+		return true
 	}
 	return false
 }
 
 // CanAddSpeaker reports whether make speaker can write a record for
 // placement unit, which the pick answers with miss. It cannot for a unit a
-// record is bound to already, nor while the mod's records did not load: their
-// numbers are unknown.
+// record is bound to already.
 func (s *mapInspectionEdits) CanAddSpeaker(unit int, miss ui.SpeakerMiss) bool {
 	if _, own := s.boundSpeaker(unit); own {
 		return false
 	}
-	return s.inspector.modContextRefusal() == "" && s.speakerMissOffersRecord(miss)
-}
-
-// SpeakerAddRefusal says why a miss that would offer a record does not: the
-// mod's records did not load. It is empty otherwise.
-func (s *mapInspectionEdits) SpeakerAddRefusal(miss ui.SpeakerMiss) string {
-	if !s.speakerMissOffersRecord(miss) {
-		return ""
-	}
-	return s.inspector.modContextRefusal()
+	return speakerMissOffersRecord(miss)
 }
 
 // AddSpeaker adds a bound record and the face at host path picture to the
@@ -311,6 +320,69 @@ func (s *mapInspectionEdits) UnitSpeakerRecord(unit int) (int64, bool, error) {
 	}
 	id, err := s.AddUnitSpeaker(unit, "")
 	return id, err == nil, err
+}
+
+// UnitSpeakerChoice is the speaker that shows placement unit itself, as a
+// choice of the speaker list: the record bound to it, or the row of the map's
+// speakers record UnitSpeakerRecord writes for it, named by the unit's label,
+// with the first number free of the record's rows and of held. Nothing is
+// written; the refusal is AddUnitSpeaker's.
+func (s *mapInspectionEdits) UnitSpeakerChoice(unit int, held []int64) (ui.InspectionChoice, error) {
+	x := s.inspector
+	if id, ok := s.boundSpeaker(unit); ok {
+		label, _ := s.speakerLabel(id)
+		return x.textChoice(id, fmt.Sprintf("%d: %s", id, label)), nil
+	}
+	if _, err := s.unitSpeakerLook(unit); err != nil {
+		return ui.InspectionChoice{}, err
+	}
+	if _, _, err := s.speakerUnitNumber(unit); err != nil {
+		return ui.InspectionChoice{}, err
+	}
+	rows, err := s.model.MapSpeakers()
+	if err != nil {
+		return ui.InspectionChoice{}, err
+	}
+	for _, n := range held {
+		rows = append(rows, alm.MapSpeaker{Number: int32(n)})
+	}
+	number, err := s.freeMapSpeaker(rows)
+	if err != nil {
+		return ui.InspectionChoice{}, err
+	}
+	sp := s.missionStart()
+	name := x.unitLabel(sp.m.Units[sp.placed[unit]], s.mission())
+	return x.textChoice(int64(number), fmt.Sprintf("%d: %s", number, name)), nil
+}
+
+// freeMapSpeaker is the number a new row of the map's speakers record takes
+// beside rows; a band every row holds is refused.
+func (s *mapInspectionEdits) freeMapSpeaker(rows []alm.MapSpeaker) (int32, error) {
+	n, ok := alm.FreeMapSpeaker(rows)
+	if !ok {
+		return 0, s.inspector.inLanguage(wordErr("editor.speaker.err.numbers", alm.FirstMapSpeaker, alm.LastMapSpeaker))
+	}
+	return n, nil
+}
+
+// OneStep runs write, whose writes may each be a step of the edit history,
+// and leaves them one step: the records a message write makes for its unit
+// speakers go with it. A write that fails leaves none of its steps.
+func (s *mapInspectionEdits) OneStep(write func() error) error {
+	mark, redo := len(s.undoWorkspace), s.redoWorkspace
+	if err := write(); err != nil {
+		for len(s.undoWorkspace) > mark {
+			if _, undoErr := s.travelWorkspace(true); undoErr != nil {
+				break
+			}
+		}
+		s.redoWorkspace = redo
+		return err
+	}
+	if len(s.undoWorkspace) > mark+1 {
+		s.undoWorkspace = s.undoWorkspace[:mark+1]
+	}
+	return nil
 }
 
 // unitSpeakerLook is the picture a record made of placement unit shows at
@@ -348,22 +420,27 @@ func (s *mapInspectionEdits) unitSpeakerLook(unit int) (*image.RGBA, error) {
 }
 
 // writeSpeaker is the one writer of a bound speaker record: the record named
-// name for placement unit and the face picture answers for the file name it is
-// to take, in one step of the project draft. A nil picture writes a record
-// with no picture, which shows the unit itself.
+// name for placement unit, in one step. Where it writes is the data's: a nil
+// picture writes a row of the map's own speakers record, which shows the unit
+// itself and needs no mod; else picture answers the face for the file name it
+// is to take, and the record and its face go to the project draft of the mod
+// the map lives in.
 func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(file string) (string, []byte, error)) (int64, error) {
 	x := s.inspector
-	if err := s.ensureMod(); err != nil {
-		return 0, err
+	key := ""
+	if picture != nil {
+		if err := s.ensureMod(); err != nil {
+			return 0, err
+		}
+		k, ok := s.speakerMapKey()
+		if !ok || x.mod.packed {
+			return 0, x.inLanguage(wordErr("editor.speaker.err.nomod"))
+		}
+		if refusal := x.modContextRefusal(); refusal != "" {
+			return 0, errors.New(refusal)
+		}
+		key = k
 	}
-	key, ok := s.speakerMapKey()
-	if !ok || x.mod.packed {
-		return 0, x.inLanguage(wordErr("editor.speaker.err.nomod"))
-	}
-	if refusal := x.modContextRefusal(); refusal != "" {
-		return 0, errors.New(refusal)
-	}
-	m := x.mod
 	if name == "" {
 		return 0, x.inLanguage(wordErr("editor.speaker.add.noname"))
 	}
@@ -374,6 +451,31 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 	if err != nil {
 		return 0, err
 	}
+	if picture == nil {
+		// The unit's new number and the row that names it are one step.
+		row := alm.MapSpeaker{Unit: unitID, Name: name}
+		_, err := s.change(func(m *mapedit.Editor) (bool, error) {
+			if renumber {
+				if row.Unit, err = m.NumberUnit(unit); err != nil {
+					return false, err
+				}
+			}
+			rows, err := m.MapSpeakers()
+			if err != nil {
+				return false, err
+			}
+			if row.Number, err = s.freeMapSpeaker(rows); err != nil {
+				return false, err
+			}
+			at, _ := slices.BinarySearchFunc(rows, row.Unit, func(r alm.MapSpeaker, u uint16) int { return cmp.Compare(r.Unit, u) })
+			return true, m.SetMapSpeakers(slices.Insert(rows, at, row))
+		})
+		if err != nil {
+			return 0, err
+		}
+		return int64(row.Number), nil
+	}
+	m := x.mod
 	if err := s.prepareWorkspace(); err != nil {
 		return 0, err
 	}
@@ -385,12 +487,9 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 	if err != nil {
 		return 0, err
 	}
-	var face string
-	var pic []byte
-	if picture != nil {
-		if face, pic, err = picture(path.Base(speakerPictureFile(id))); err != nil {
-			return 0, err
-		}
+	face, pic, err := picture(path.Base(speakerPictureFile(id)))
+	if err != nil {
+		return 0, err
 	}
 	rec := mod.NewSpeaker(id, name, face)
 	rec.Bind(key, int32(unitID))

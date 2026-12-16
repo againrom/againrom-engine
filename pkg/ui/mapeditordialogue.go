@@ -855,6 +855,14 @@ func (e *MapEditor) applyDialogue() {
 		return
 	}
 	w := dialogueWrite{Name: name, Data: data}
+	for i, n := range data.Nodes {
+		if unit, ok := o.madeSpeakers[int64(n.Speaker)]; ok && n.Speaks {
+			if w.Units == nil {
+				w.Units = map[int]int{}
+			}
+			w.Units[i] = unit
+		}
+	}
 	if e.dialog != nil {
 		w.Folder = e.dialog.folder
 	}

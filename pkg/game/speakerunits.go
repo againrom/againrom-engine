@@ -11,17 +11,22 @@ import (
 // A MOD'S RECORD BOUND TO A UNIT SHOWS THAT UNIT. The record names one unit of
 // one map of its mod by the unit's script number; on that map the dialogue
 // draws the unit itself and never runs the record through the speaker search,
-// so two units the search cannot tell apart are each their own speaker. This
-// is a mod feature: no record of the install is bound, and the search over
-// the install's records is unchanged.
+// so two units the search cannot tell apart are each their own speaker. A
+// row of the map's own speakers record is such a record of that map. No
+// record of the install is bound, and the search over the install's records
+// is unchanged.
 
 // speakerMap is the map a speaker resolution stands on, as a mod names it:
 // the mod's id and the map's path in the mod. The zero value names no map of a
 // mod, so no bound record is on it.
 type speakerMap struct{ mod, path string }
 
-// holds reports whether u is a unit of this map.
+// holds reports whether u is a unit of this map. A unit the open map's own
+// speakers record names is always one: the record rides in the map.
 func (m speakerMap) holds(u data.NPCUnit) bool {
+	if u.Mod == "" {
+		return u.Bound()
+	}
 	return m.mod != "" && u.Mod == m.mod && namefold.ModTree(u.Map) == namefold.ModTree(m.path)
 }
 

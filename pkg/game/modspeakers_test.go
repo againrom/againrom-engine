@@ -14,6 +14,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/internal/witness"
 	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
@@ -200,10 +201,10 @@ func TestModSpeakerSurvivesSavingTheOwnedPackage(t *testing.T) {
 	}
 }
 
-// The whole chain over the real host: the pick, a click on the unit no record
-// shows, the name; no picture is asked. The saved mod reads back the record
-// bound to the unit's script number on the map, with no picture, the speaker
-// field names it, and the applied page holds its number.
+// The whole chain over the real host: the pick and a click on the unit no
+// record shows; no name or picture is asked. The speaker field names the
+// unit, the applied page holds the row's number, and the map the mod saves
+// holds the row bound to the unit's script number, the mod's files none.
 func TestModSpeakerClickAndNameWriteTheUnitsRecord(t *testing.T) {
 	e, s, dir := modSpeakerEditor(t)
 	called := installInspectionDialog(e, t.TempDir(), pathdialog.Result{Cancelled: true})
@@ -217,40 +218,37 @@ func TestModSpeakerClickAndNameWriteTheUnitsRecord(t *testing.T) {
 	e.Pointer(ui.Input{CursorX: hover.X, CursorY: hover.Y}, time.Time{})
 	p := e.CellPoint(pickLadyCell)
 	messageClick(t, e, image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}, true)
-	e.TextInput("Lady")
-	if err := e.Key("enter"); err != nil {
-		t.Fatal(err)
-	}
 	if e.PollPathDialog() || len(called) != 0 {
 		t.Fatal("make speaker asked the file window")
 	}
-	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(mod.SpeakersFile))); !os.IsNotExist(err) {
-		t.Fatalf("draft wrote a file: %v", err)
+	if !strings.Contains(strings.Join(e.PopupLines(), "\n"), "M12_Lady") {
+		t.Fatalf("the speaker field does not name the unit:\n%s", strings.Join(e.PopupLines(), "\n"))
+	}
+	messageButton(t, e, 0)
+	id := alm.FirstMapSpeaker
+	if page := string(s.workspace.Pages["event01.txt"]); !strings.Contains(page, fmt.Sprintf("npc=%d", id)) {
+		t.Fatalf("the applied page is %q", page)
 	}
 	if _, err := s.SaveIntoMod(); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(mod.SpeakersFile)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	back, err := mod.ReadSpeakers("ambush", dir, mod.SpeakersFile, b, nil)
-	if err != nil || len(back.Speakers) != 1 {
-		t.Fatalf("the saved file reads %+v, %v", back, err)
-	}
-	key, _ := s.speakerMapKey()
-	if got := back.Speakers[0]; got.Name != "Lady" || !got.Bound || got.Map != key || got.Unit != speakerLadyNumber || got.Picture != "" {
-		t.Fatalf("the saved record is %+v", got)
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(mod.SpeakersFile))); !os.IsNotExist(err) {
+		t.Fatalf("make speaker wrote the mod's speakers file: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "assets", "speakers")); !os.IsNotExist(err) {
 		t.Fatalf("make speaker wrote a picture folder: %v", err)
 	}
-	if !strings.Contains(strings.Join(e.PopupLines(), "\n"), "Lady") {
-		t.Fatalf("the speaker field does not name the record:\n%s", strings.Join(e.PopupLines(), "\n"))
+	saved, err := os.ReadFile(s.source)
+	if err != nil {
+		t.Fatal(err)
 	}
-	messageButton(t, e, 0)
-	if page := string(s.workspace.Pages["event01.txt"]); !strings.Contains(page, fmt.Sprintf("npc=%d", speakerNumberStart("ambush"))) {
-		t.Fatalf("the applied page is %q", page)
+	m, err := alm.Open(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := m.Speakers()
+	if err != nil || len(rows) != 1 || int(rows[0].Unit) != speakerLadyNumber || !strings.Contains(rows[0].Name, "M12_Lady") {
+		t.Fatalf("the saved map's speakers record holds %+v (%v)", rows, err)
 	}
 }
 
@@ -506,7 +504,9 @@ func TestModSpeakerOnAnInstallMapSavesIntoAWritableMod(t *testing.T) {
 	if !s.CanAddSpeaker(speakerLady, miss) {
 		t.Fatalf("an install map did not offer the record: %+v", miss)
 	}
-	id, err := s.AddUnitSpeaker(speakerLady, "Lady")
+	pngFile := filepath.Join(t.TempDir(), "face.png")
+	speakerPNG(t, pngFile, color.RGBA{R: 7, G: 8, B: 9, A: 255})
+	id, err := s.AddSpeaker(speakerLady, "Lady", pngFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -548,8 +548,8 @@ func TestTwoModsNamingOneSpeaker(t *testing.T) {
 }
 
 // A map file outside any mod, with a mods folder set and no mod made, gets
-// its mod folder from the first speaker added: the folder is made, opened as
-// the map's mod, and the record survives save and reload.
+// its mod folder from the first picture speaker added: the folder is made,
+// opened as the map's mod, and the record survives save and reload.
 func TestModSpeakerOnAHostMapMakesTheModFolder(t *testing.T) {
 	_, s := speakerPickEditor(t)
 	mods := t.TempDir()
@@ -561,7 +561,9 @@ func TestModSpeakerOnAHostMapMakesTheModFolder(t *testing.T) {
 	if !s.CanAddSpeaker(speakerLady, miss) {
 		t.Fatalf("a map with no mod folder did not offer the record: %+v", miss)
 	}
-	if _, err := s.AddUnitSpeaker(speakerLady, "Lady"); err != nil {
+	pngFile := filepath.Join(t.TempDir(), "face.png")
+	speakerPNG(t, pngFile, color.RGBA{R: 7, G: 8, B: 9, A: 255})
+	if _, err := s.AddSpeaker(speakerLady, "Lady", pngFile); err != nil {
 		t.Fatal(err)
 	}
 	m := s.inspector.mod

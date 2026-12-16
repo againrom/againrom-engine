@@ -826,6 +826,21 @@ func (e *MapEditor) liveMessageParts() []InspectionMessagePart {
 	return out
 }
 
+// madeSpeakerParts are the parts whose speaker the speaker pick made of a
+// unit, by part, each its unit: their records are written with the parts.
+func (e *MapEditor) madeSpeakerParts(parts []InspectionMessagePart) map[int]int {
+	var out map[int]int
+	for i, p := range parts {
+		if unit, ok := e.obj.madeSpeakers[p.Speaker]; ok {
+			if out == nil {
+				out = map[int]int{}
+			}
+			out[i] = unit
+		}
+	}
+	return out
+}
+
 func (e *MapEditor) applyMessage() {
 	if _, ok := Seam[InspectionMessages](e.doc.Edits); !ok || !e.captureMessageParts() {
 		return
@@ -842,7 +857,7 @@ func (e *MapEditor) applyMessage() {
 	if e.messageFor != nil && e.messagePage != e.messageFrom {
 		owner, err := e.dialogOwner()
 		if err == nil {
-			_, err = e.commandWriteMessage(messageWrite{Owner: &owner, Page: e.messagePage, Parts: parts})
+			_, err = e.commandWriteMessage(messageWrite{Owner: &owner, Page: e.messagePage, Parts: parts, Units: e.madeSpeakerParts(parts)})
 		}
 		if err != nil {
 			if !e.askScriptForm(err, e.applyMessage) {
@@ -858,7 +873,7 @@ func (e *MapEditor) applyMessage() {
 	if !e.objectDirty() {
 		return
 	}
-	if _, err := e.commandWriteMessage(messageWrite{Page: e.messagePage, Parts: parts}); err != nil {
+	if _, err := e.commandWriteMessage(messageWrite{Page: e.messagePage, Parts: parts, Units: e.madeSpeakerParts(parts)}); err != nil {
 		e.obj.note = e.editorHostText(err.Error())
 		return
 	}
@@ -884,7 +899,7 @@ func (e *MapEditor) createMessage(parts []InspectionMessagePart) {
 			}
 		}
 	}
-	ch, err := e.commandWriteMessage(messageWrite{Owner: &owner, Page: NewMessagePage, Parts: parts})
+	ch, err := e.commandWriteMessage(messageWrite{Owner: &owner, Page: NewMessagePage, Parts: parts, Units: e.madeSpeakerParts(parts)})
 	if err != nil {
 		if !e.askScriptForm(err, e.applyMessage) {
 			e.obj.note = e.editorHostText(err.Error())

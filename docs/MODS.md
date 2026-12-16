@@ -2194,6 +2194,58 @@ appended after the script record and the record count rises by 1.
 The payload ends after the last page's text. A name out of order or twice,
 a byte after the last page, or two texts records is refused.
 
+### Speakers inside the map
+
+A map of either game may hold its own speakers in one more record, the
+speakers record, of typeId 102. Each row binds a speaker number to one unit of
+the map by the unit's script number and gives the name a dialogue shows. The
+record is Againrom's alone: the original game has no map speaker record, steps
+over the record as over every typeId of 10 or above, and shows no face for
+the row's number. The record needs no mod, no mods folder and no picture, and
+an `.alm` holds it as an `.almx` does.
+
+The speaker pick of a message or dialogue line writes the row: a click on a
+unit no record of the speaker list shows makes the unit the line's speaker,
+named by the unit's label. A unit with no script number of its own is given
+one in the same edit. The row and the line are one undo step. A unit the game
+cannot show is refused with the cause: on the map's border, no placement, dead
+at the start, made from the starting hero, no figure, or no script number it
+can take. A unit a record of the list shows is picked as that record. A
+speaker with a picture of its own stays a record of a mod's
+`data/speakers.toml`.
+
+The game reads the rows when a mission opens its map: campaign, mod mission,
+test play and a SAV load alike. A row is a record bound to its unit and shows
+as a mod's bound record does. Leaving the map drops the rows; a SAV holds no
+row, and a load reads them again from the map.
+
+Speaker numbers 10000 to 19999 are the map's band: five digits, as the second
+game's message tag reads, below the mods' band 20000 to 99999 and above the
+game's own records. A new row takes the lowest number of the band no row of
+the open map holds. A number of the band names a row of the open map alone; two
+maps may give one number to different units.
+
+The record header is 7, 20, the payload size, 102 and 0; the record is
+appended after the last record and the record count rises by 1. The last row
+taken out takes the record out.
+
+| offset | payload field |
+|---|---|
+| +0x00 | version, 1 |
+| +0x04 | row count N |
+| +0x08 | N rows, back to back, in order of their units |
+
+| offset in a row | field |
+|---|---|
+| +0x00 | speaker number, 10000..19999 |
+| +0x04 | unit script number, 1..65535 |
+| +0x08 | name length L, 1..255 |
+| +0x0C | name, L bytes of UTF-8 with no control character |
+
+The payload ends after the last row's name. A unit out of order or twice, a
+number outside the band or twice, a byte after the last row, or two speakers
+records is refused.
+
 ### Interactive dialogues
 
 A message action whose second plain parameter is 1 and whose label is a name of
@@ -3007,14 +3059,12 @@ map, shows the unit itself, in this order:
 
 Units of one class bound to records of their own each show their own figure. A save holds the
 record's number in the map's message text and no picture; a load shows the face the units of the
-save give. In the map editor, on a map that lives in a mod, clicking a unit with the speaker pick
-asks for a name, which may stay empty for the unit's own label, and writes a record bound to the
-unit with no picture. A unit a record of the list already shows is offered the same way; a unit
-with its own bound record is picked as that record. The record enters the project draft as one
-undo step; Ctrl+S writes it with the project. A unit with script number 0, or one another unit
-shares, is refused with a message that says so. A map outside a mod keeps the refusal text. While
-the mod's records did not load (a bad picture, a failing script) the editor adds no record and
-states why. The Speakers page gives a record a picture through the asset import.
+save give. In the map editor, clicking a unit no record shows with the speaker pick writes a row
+of the map's own speakers record, in any map and with no mod ("Speakers inside the map"); a unit
+with its own bound record is picked as that record. A record with a picture is added on the
+Speakers page, from a PNG path, into the mod. While the mod's records did not load (a bad
+picture, a failing script) the editor adds no such record and states why. The Speakers page gives
+a record a picture through the asset import.
 
 The highest number is 99999: a message tag in the second game is read for five digits after `npc=`.
 The editor gives a new record a number the mod's id decides: a stable hash of the id into the band

@@ -102,6 +102,10 @@ type objectEdit struct {
 	wiz            *wizardState
 	messageParts   []InspectionMessagePart
 	messageChanged bool
+	// madeSpeakers are the speakers the speaker pick made of units no record
+	// showed, by number, each its placement unit: Apply writes their
+	// records with the message.
+	madeSpeakers map[int64]int
 	// lines are the lines' drafts by card number, sel the number of the one
 	// on show, extra the first field after the cards' and the dialog choice,
 	// dialogAt 1 + the dialog choice's field (0 for none), shared the card

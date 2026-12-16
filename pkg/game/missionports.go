@@ -59,7 +59,8 @@ func (s installMission) loadPartyBodies(ms *Mission, units *terrain.UnitSet) {
 // that owns the world opens nothing, and a driver that went looking would give
 // one mission two behaviours depending on when it ran.
 func (s installMission) openMissionDriver(ms *Mission, units *terrain.UnitSet, v *ui.Viewer) *mapWorld {
-	mw := openMission(ms, s.in.Table, units, v, s.in.Archives.Containers, s.in.Faces, s.in.NPCFaces)
+	npcFaces := missionSpeakerFaces(s.in.Table, mapSpeakerRows(ms.Map), s.in.textSelector(), s.in.NPCFaces)
+	mw := openMission(ms, s.in.Table, units, v, s.in.Archives.Containers, s.in.Faces, npcFaces)
 	if usesAuthoredColours(newMissionIdentity(ms.Number, nil, tableMissions(s.in.Table)), tableFiles(s.in.Table)) {
 		mw.usePlayerColours(ms.Map)
 	}

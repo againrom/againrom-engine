@@ -437,7 +437,7 @@ func (e *Editor) locate() frame {
 		if tid < alm.TypeIDCount {
 			f.record[tid] = sp
 			f.present[tid] = true
-		} else if tid == alm.ScriptRecordTypeID || slices.Contains(formatRows[e.format].extraTypes, tid) {
+		} else if slices.Contains(againromTypes, tid) || slices.Contains(formatRows[e.format].extraTypes, tid) {
 			if f.extra == nil {
 				f.extra = map[uint32]span{}
 			}

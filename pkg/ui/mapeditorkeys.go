@@ -444,8 +444,6 @@ func (e *MapEditor) keyEscape(string) error {
 		e.brush.endStroke()
 	case e.recordDrag != nil:
 		e.leave(leaveDrag)
-	case e.prompt.kind == promptSpeaker:
-		e.cancelPopup()
 	case e.prompt.kind == promptPlace:
 		e.leave(leavePick | leavePrompt)
 	case e.pick != pickNone:
@@ -596,8 +594,6 @@ func (e *MapEditor) keyEnter(string) error {
 	case promptForestShare:
 		e.setForestShare(e.prompt.path)
 		return nil
-	case promptSpeaker:
-		return e.speakerPromptStep(e.prompt.path)
 	case promptSeed:
 		return e.applyRandom(e.prompt.path)
 	case promptSave:

@@ -30,10 +30,11 @@ type NPCEntry struct {
 	// every shipped record does.
 	Name string
 	// Mod is the id of the mod that holds the record; empty for a record of
-	// the registry.
+	// the registry and for one of the open map's own speakers record.
 	Mod string
 	// Map and Unit are the one unit of one map the record is bound to, when
-	// Bound: the map's path in the mod and the unit's script number.
+	// Bound: the map's path in the mod and the unit's script number. A
+	// record of the open map's own leaves Map empty.
 	Map   string
 	Unit  int32
 	Bound bool
@@ -43,6 +44,10 @@ type NPCEntry struct {
 	// speakers file writes it; empty on every registry record.
 	Figure string
 }
+
+// InMap reports a record of the open map's own speakers record: bound, and
+// held by no mod.
+func (e NPCEntry) InMap() bool { return e.Bound && e.Mod == "" }
 
 // BoundUnit is the unit the record is bound to.
 func (e NPCEntry) BoundUnit() NPCUnit {
@@ -104,16 +109,18 @@ func (c *NPCCatalog) Placement() *NPCDefs {
 	return c.Defs
 }
 
-// WithLayer is the catalog with records as its mods' layer: every record a
-// mod held before is gone and records are added, the registry's own records
-// left as they are. A record is seen by every reader of the catalog (Entry,
-// Records, Portraits).
+// WithLayer is the catalog with records as one layer: the mods' or, when
+// they are the open map's own (InMap), the map's. Every record of that layer
+// held before is gone and records are added; the registry's own records and
+// the other layer's are left as they are. A record is seen by every reader
+// of the catalog (Entry, Records, Portraits).
 func (c *NPCCatalog) WithLayer(records []NPCLayerRecord) *NPCCatalog {
 	out := &NPCCatalog{Faces: map[int32]NPCFace{}}
+	inMap := len(records) > 0 && records[0].InMap()
 	if c != nil {
 		out.Defs = c.Defs
 		for _, e := range c.Entries {
-			if e.Mod == "" {
+			if e.Mod == "" && !e.InMap() || e.InMap() != inMap {
 				out.Entries = append(out.Entries, e)
 				out.Faces[e.ID] = c.Faces[e.ID]
 			}

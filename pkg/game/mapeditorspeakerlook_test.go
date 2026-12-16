@@ -8,12 +8,11 @@ import (
 	"time"
 
 	"againrom/pkg/ui"
-	"againrom/pkg/words"
 )
 
 // A click on the goblin makes its speaker the card's speaker, and that
 // speaker's face is the picture the goblin's info window shows. A click on the
-// woman no speaker shows leaves the speaker as it was and says why.
+// woman no speaker shows makes her the card's speaker of her own at once.
 func TestSpeakerPickedOnTheMapWearsTheInfoWindowLook(t *testing.T) {
 	e, s := speakerPickEditor(t)
 	openPageOne(t, e)
@@ -37,14 +36,11 @@ func TestSpeakerPickedOnTheMapWearsTheInfoWindowLook(t *testing.T) {
 	}
 
 	press()
-	before := card()
 	click(pickLadyCell)
-	if card() != before {
-		t.Fatalf("the refused click changed the card from %q to %q", before, card())
+	if !strings.HasPrefix(card(), "10000:") {
+		t.Fatalf("the woman's click left the card %q, want her own speaker 100003", card())
 	}
-	if !strings.Contains(e.StatusLine(), words.For("en").Text("editor.param.nospeakerunit")) {
-		t.Fatalf("the refused click is silent: status %q", e.StatusLine())
-	}
+	press()
 	click(pickGoblinCell)
 	if !strings.HasPrefix(card(), "41:") {
 		t.Fatalf("the goblin's click left the card %q, want speaker 41", card())

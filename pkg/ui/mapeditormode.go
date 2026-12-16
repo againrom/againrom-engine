@@ -49,9 +49,6 @@ const (
 	promptRectangle
 	promptWorkspace
 	promptPlace // a palette's placing run; no window, no typed text
-	// promptSpeaker takes a new speaker record's name; the picture's window
-	// follows it.
-	promptSpeaker
 	// promptLeave asks what to do with unsaved changes before a step runs.
 	promptLeave
 	// promptNotice warns before test play or a save into a mod and lets
@@ -122,8 +119,6 @@ type editorPrompt struct {
 	group *groupPrompt
 	// form is what the script form question holds.
 	form *formPrompt
-	// speaker is what the add-a-speaker prompt holds.
-	speaker *speakerPrompt
 	// party is what the party window before a test play holds.
 	party *testPartyPrompt
 	// del is the record a promptDelete deletes.

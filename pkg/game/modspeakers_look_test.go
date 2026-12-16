@@ -37,8 +37,8 @@ func speakerWrote(s *mapInspectionEdits) string {
 }
 
 // A person no record fits is made a speaker from the unit window's look: the
-// record is bound to the unit, the mission's dialogue resolves it to the
-// unit's figure, and one undo takes the record and its picture away.
+// record is a row of the map bound to the unit, the mission's dialogue
+// resolves it to the unit's figure, and one undo takes the row away.
 func TestModSpeakerOfAUnitNoRecordFitsTakesTheUnitWindowLook(t *testing.T) {
 	_, s, _ := modSpeakerEditor(t)
 	// Record 3 states no token and fits any person; with it gone nothing fits her.
@@ -67,17 +67,14 @@ func TestModSpeakerOfAUnitNoRecordFitsTakesTheUnitWindowLook(t *testing.T) {
 	if want := ui.SpeakerPortrait(view.Doll, image.Rectangle{}); !picturesEqual(paneColumns(face), paneColumns(want)) {
 		t.Fatal("the dialogue's face is not the unit window's figure")
 	}
-	if label, _ := s.inspector.speakerLabel(firstHeroRoles, id); !strings.Contains(label, "M12_Lady, unit 3 at 28,16") {
+	if label, _ := s.speakerLabel(id); !strings.Contains(label, "M12_Lady, unit 3 at 28,16") {
 		t.Fatalf("the record is named %q, not by the unit's label", label)
 	}
 	if _, err := s.Undo(); err != nil {
 		t.Fatal(err)
 	}
-	if speakerWrote(s) != before {
-		t.Fatalf("one undo left the record: %q", speakerWrote(s))
-	}
-	if _, ok := s.workspace.Project.Files[speakerPictureFile(int32(id))]; ok {
-		t.Fatal("one undo left the picture")
+	if rows, err := s.model.MapSpeakers(); len(rows) != 0 || err != nil || speakerWrote(s) != before {
+		t.Fatalf("one undo left the map's rows %v (%v), the mod's draft %q", rows, err, speakerWrote(s))
 	}
 	if got, _ := s.UnitSpeaker(speakerLady); got == id {
 		t.Fatal("the record still shows the unit after the undo")
@@ -108,7 +105,7 @@ func TestModSpeakerOfAUnitAnotherUnitFitsFirst(t *testing.T) {
 	if got, _ := s.UnitSpeaker(1); got == id || got == 0 {
 		t.Fatalf("the first man answers %d", got)
 	}
-	if label, _ := s.inspector.speakerLabel(firstHeroRoles, id); label != "Twin" {
+	if label, _ := s.speakerLabel(id); label != "Twin" {
 		t.Fatalf("name %q", label)
 	}
 }

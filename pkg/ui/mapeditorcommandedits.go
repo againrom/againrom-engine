@@ -172,22 +172,27 @@ func (e *MapEditor) commandWriteMessage(w messageWrite) (editorChange, error) {
 	if !ok {
 		return editorChange{}, errNoEditHost
 	}
-	made, err := e.unitSpeakers(w.Units, func(at int, id int64) { w.Parts[at].Speaker = id })
-	if err != nil {
-		return editorChange{}, err
-	}
 	page := w.Page
 	var next *InspectionDocument
-	switch {
-	case w.Owner == nil:
-		next, err = host.SetMessageParts(w.Page, w.Parts)
-	case w.Page == NewMessagePage:
-		next, page, err = host.CreateMessageParts(*w.Owner, w.Parts)
-	default:
-		next, err = host.PointMessageParts(*w.Owner, w.Page, w.Parts)
-	}
+	err := e.inOneStep(func() error {
+		made, err := e.unitSpeakers(w.Units, func(at int, id int64) { w.Parts[at].Speaker = id })
+		if err != nil {
+			return err
+		}
+		switch {
+		case w.Owner == nil:
+			next, err = host.SetMessageParts(w.Page, w.Parts)
+		case w.Page == NewMessagePage:
+			next, page, err = host.CreateMessageParts(*w.Owner, w.Parts)
+		default:
+			next, err = host.PointMessageParts(*w.Owner, w.Page, w.Parts)
+		}
+		if err != nil {
+			e.dropUnitSpeakers(made)
+		}
+		return err
+	})
 	if err != nil {
-		e.dropUnitSpeakers(made)
 		return editorChange{}, err
 	}
 	var ref *RecordRef
@@ -233,20 +238,25 @@ func (e *MapEditor) commandWriteDialogue(w dialogueWrite) (editorChange, error) 
 	if len(checks) > 0 {
 		return editorChange{}, errors.New(strings.Join(checks, "\n"))
 	}
-	made, err := e.unitSpeakers(w.Units, func(at int, id int64) {
-		w.Data.Nodes[at].Speaks, w.Data.Nodes[at].Speaker = true, int(id)
+	var next *InspectionDocument
+	err := e.inOneStep(func() error {
+		made, err := e.unitSpeakers(w.Units, func(at int, id int64) {
+			w.Data.Nodes[at].Speaks, w.Data.Nodes[at].Speaker = true, int(id)
+		})
+		if err != nil {
+			return err
+		}
+		if w.Owner != nil {
+			next, err = host.WriteDialogueFor(*w.Owner, w.Name, w.Data)
+		} else {
+			next, err = host.WriteDialogue(w.Name, w.Data)
+		}
+		if err != nil {
+			e.dropUnitSpeakers(made)
+		}
+		return err
 	})
 	if err != nil {
-		return editorChange{}, err
-	}
-	var next *InspectionDocument
-	if w.Owner != nil {
-		next, err = host.WriteDialogueFor(*w.Owner, w.Name, w.Data)
-	} else {
-		next, err = host.WriteDialogue(w.Name, w.Data)
-	}
-	if err != nil {
-		e.dropUnitSpeakers(made)
 		return editorChange{}, err
 	}
 	var ref *RecordRef
@@ -387,7 +397,7 @@ func messagePartsArg() map[string]any {
 // unitSpeakerArg is a speaker named by a unit of the open map instead of a
 // record number.
 func unitSpeakerArg() map[string]any {
-	return intArg("Unit index, instead of speaker: the line shows that unit itself, through the speaker record bound to it, which make speaker writes first (its own undo step) when the unit has none. The unit needs a script number no other unit of the map holds; the map lives in a mod")
+	return intArg("Unit index, instead of speaker: the line shows that unit itself, through the speaker record bound to it, which make speaker writes into the map, in the same undo step, when the unit has none. The unit needs a script number no other unit of the map holds")
 }
 
 // unitSpeakers sets, through set, the speaker of each part or node at of

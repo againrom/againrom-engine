@@ -17,7 +17,6 @@ var promptWords = map[promptKind]struct{ title, help string }{
 	promptSave:        {"editor.prompt.save", "editor.prompt.save.help"},
 	promptItemRecipe:  {"editor.prompt.recipe", "editor.prompt.recipe.help"},
 	promptRectangle:   {"editor.prompt.newmap", "editor.prompt.newmap.help"},
-	promptSpeaker:     {"editor.speaker.add.name", "editor.speaker.add.name.help"},
 	promptForestShare: {"editor.prompt.share", "editor.prompt.share.help"},
 	promptSeed:        {"", "editor.prompt.seed.help"},
 	promptMapsFolder:  {"editor.mod.addmaps.title", ""},

@@ -23,6 +23,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Second-game saves with a different first marker or a single-value selection now load and show the stored hero name; a unit whose route fails may pick a new target as in the original; a character already in a running session cannot join the same map again, and leaving the map in any way frees it.
 - [ROM2] A patrol group without waypoints walks to its shared point; the Diplomacy window lists you with the other players; over-capacity items in a save follow the server's rules; a script can move a dead or off-map unit.
 - [ROM2] A new mission knows its scenery and buildings from the start, so amphibious units stop at them before any load; terrain costs come from map.reg; fallen and hidden player units, the main hero included, wake nearby enemy groups; a repeated Light keeps the stronger sight penalty.
+- [BASE] In the map editor one click on a unit makes it the speaker of a message on any map, with no mod, mods folder or picture; the speaker is kept in the map and shows in every mission on it and after a load.
 
 ## 0.172.0
 

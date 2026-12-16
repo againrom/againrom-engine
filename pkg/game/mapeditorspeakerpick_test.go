@@ -175,7 +175,8 @@ func missionStartFace(t *testing.T, s *mapInspectionEdits, id int) *image.RGBA {
 	return ui.SpeakerPortrait(face, window)
 }
 
-// missionStart is the driver openMission makes of the world s's map builds.
+// missionStart is the driver a mission on s's map opens, over the world the
+// map builds.
 func missionStart(t *testing.T, s *mapInspectionEdits) *mapWorld {
 	t.Helper()
 	model, err := mapedit.New(s.model.Bytes())
@@ -198,8 +199,15 @@ func missionStart(t *testing.T, s *mapInspectionEdits) *mapWorld {
 		s.inspector.table.Mods.Missions = mod.MissionData{Missions: []mod.Mission{{Mod: here.mod, Map: here.path, Number: 1}}}
 		defer func() { s.inspector.table.Mods.Missions = held }()
 	}
-	return openMission(&Mission{Number: 1, Map: m, World: w}, s.inspector.table, s.inspector.units,
-		worldFixtureViewer(t, m), s.inspector.archives.artSource(), nil, speakerFaces(s.inspector.table))
+	return missionDriver(t, s, &Mission{Number: 1, Map: m, World: w}, s.inspector.table, speakerFaces(s.inspector.table))
+}
+
+// missionDriver is the driver the game opens for mission ms over s's
+// install with table and its speaker table faces.
+func missionDriver(t *testing.T, s *mapInspectionEdits, ms *Mission, table *mapload.Table, faces map[int32]data.NPCFace) *mapWorld {
+	t.Helper()
+	in := &InstallResources{Archives: s.inspector.archives, Table: table, NPCFaces: faces}
+	return installMission{in: in}.openMissionDriver(ms, s.inspector.units, worldFixtureViewer(t, ms.Map))
 }
 
 // A person takes his own NPC record when it resolves to him, though a lower

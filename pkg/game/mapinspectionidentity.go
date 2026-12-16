@@ -774,7 +774,7 @@ func (s *mapInspectionEdits) speakerField(unit int) ui.InspectionField {
 	enc := x.inspectionUTF8
 	n, miss := s.UnitSpeaker(unit)
 	record := func(id int64) string {
-		label, _ := x.speakerLabel(s.row().heroRoles, id)
+		label, _ := s.speakerLabel(id)
 		return fmt.Sprintf("%d: %s", id, enc(label))
 	}
 	var text string

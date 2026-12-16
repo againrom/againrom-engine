@@ -5,8 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"againrom/pkg/ui"
 )
 
 // mapInModFolder is a mod folder with its mission map written, and an
@@ -19,8 +17,8 @@ func mapInModFolder(t *testing.T) (*mapInspectionEdits, string, string) {
 	return s, dir, path
 }
 
-// A map opened by its host path from inside a mod folder opens that mod: the
-// speaker pick offers the binding, as when the mod is opened first.
+// A map opened by its host path from inside a mod folder opens that mod, as
+// when the mod is opened first.
 func TestOpeningAMapOfAModFolderOpensTheMod(t *testing.T) {
 	s, dir, path := mapInModFolder(t)
 	x := s.inspector
@@ -32,8 +30,8 @@ func TestOpeningAMapOfAModFolderOpensTheMod(t *testing.T) {
 		t.Fatalf("the open mod is %v, want %s", x.mod, dir)
 	}
 	n := d.Edits.(*mapInspectionEdits)
-	if !n.InMod() || !n.speakerMissOffersRecord(ui.SpeakerMiss{Cause: ui.SpeakerNoFit}) {
-		t.Fatal("the opened map is not the mod's or offers no speaker binding")
+	if !n.InMod() {
+		t.Fatal("the opened map is not the mod's")
 	}
 }
 

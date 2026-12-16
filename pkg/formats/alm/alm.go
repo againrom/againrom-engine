@@ -374,7 +374,11 @@ type Map struct {
 	scriptRecords int
 	// textsRecords is how many Againrom texts records the file carried.
 	textsRecords int
-	text         TextCodec // Script's label table; nil: Windows-1251
+	// speakersRecord is the last Againrom speakers record's payload and
+	// speakersRecords how many the file carried; Speakers decodes it.
+	speakersRecord  []byte
+	speakersRecords int
+	text            TextCodec // Script's label table; nil: Windows-1251
 }
 
 // SetTextCodec sets the table Script reads names and labels in.
@@ -451,6 +455,9 @@ func open(data []byte, d dialect) (*Map, error) {
 		scriptRecord:   f.scriptRecord,
 		scriptRecords:  f.scriptRecords,
 		textsRecords:   f.textsRecords,
+
+		speakersRecord:  f.speakersRecord,
+		speakersRecords: f.speakersRecords,
 	}
 
 	if err := m.decodeMeta(f.payloads[TypeMeta], d); err != nil {
@@ -574,6 +581,9 @@ type recordFrame struct {
 	scriptRecords int
 	textsRecord   []byte
 	textsRecords  int
+
+	speakersRecord  []byte
+	speakersRecords int
 }
 
 // walkRecordsIn validates the file header and walks the recordCount
@@ -676,6 +686,10 @@ func walkRecordsIn(data []byte, d dialect) (recordFrame, error) {
 		if againromRecords[d].texts && typeID == TextsRecordTypeID {
 			f.textsRecords++
 			f.textsRecord = data[payloadStart:payloadEnd]
+		}
+		if againromRecords[d].speakers && typeID == SpeakersRecordTypeID {
+			f.speakersRecords++
+			f.speakersRecord = data[payloadStart:payloadEnd]
 		}
 		if typeID < TypeIDCount {
 			f.present[typeID] = true
