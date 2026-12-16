@@ -288,6 +288,24 @@ type RoomScene interface {
 	TipAt(p image.Point) (int, bool)
 }
 
+// RoomSeatScene is a scene that builds its page as it paints: the seat under
+// p and that seat's hover lines, -1 and none off every seat.
+type RoomSeatScene interface {
+	SeatHoverAt(p image.Point) (int, []string)
+}
+
+// seatHoverAt is the seat under p and its hover lines, from the view's page or
+// from a scene that builds its own page.
+func (v TownRoomView) seatHoverAt(p image.Point) (int, []string) {
+	if i := v.Page.SeatAt(p); i >= 0 {
+		return i, v.Page.Seats[i].Hover
+	}
+	if s, ok := v.Scene.(RoomSeatScene); ok {
+		return s.SeatHoverAt(p)
+	}
+	return -1, nil
+}
+
 // TownRoomView is one town frame, including its room page and shared overlays.
 type TownSurfaceView = TownRoomView
 type TownSquareView = TownRoomView

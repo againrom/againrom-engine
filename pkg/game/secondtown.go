@@ -559,6 +559,21 @@ func (v roomPageView) controls(r *town.RoomSpec) ([]innSeat, int, []ui.RoomContr
 	return list, hires, targets
 }
 
+// SeatHoverAt is the page seat under p and its hover lines, from the page
+// Paint draws.
+func (v roomPageView) SeatHoverAt(p image.Point) (int, []string) {
+	r := v.d.Room(v.room)
+	if r == nil {
+		return -1, nil
+	}
+	page := v.page(r, v.t.roomArt(v.d, v.room).page, v.t.in.Words, v.t.in.Font.Value())
+	i := page.SeatAt(p)
+	if i < 0 {
+		return -1, nil
+	}
+	return i, page.Seats[i].Hover
+}
+
 // TipAt answers the square hotspot's tip slot; a page has no hover tips.
 func (v roomPageView) TipAt(p image.Point) (int, bool) {
 	if v.d.Room(v.room) != nil {

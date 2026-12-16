@@ -231,6 +231,10 @@ type ShopCell struct {
 	// Inn reward cell is one.
 	Unpriced bool
 
+	// Selected lights the cell's back, as the original lights a clicked Inn
+	// reward cell (R2-ENGINE-3903, DIV-6350).
+	Selected bool
+
 	// Info is the characteristics hover, and it is this build's own addition to
 	// a screen the original draws no item text on.
 	Info []string
@@ -926,6 +930,7 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 	if cell.Money {
 		if art != nil {
 			blit(dst, art.Back[ShopBackItem], r.Min.X, r.Min.Y)
+			lightShopCell(dst, r, cell.Selected)
 			blit(dst, art.Coin, r.Min.X, r.Min.Y)
 		}
 		if priceFont != nil {
@@ -945,6 +950,7 @@ func drawShopCell(dst *image.RGBA, art *ShopScreenArt, font, priceFont *text.Fon
 	if art != nil && int(cell.Back) < len(art.Back) {
 		blit(dst, art.Back[cell.Back], r.Min.X, r.Min.Y)
 	}
+	lightShopCell(dst, r, cell.Selected)
 	if cell.Icon != nil {
 		b := cell.Icon.Bounds()
 		blit(dst, cell.Icon, r.Min.X+(shopCellSize-b.Dx())/2, r.Min.Y+(shopCellSize-b.Dy())/2)
@@ -989,6 +995,28 @@ func ShopCellPicture(art *ShopScreenArt, font, priceFont *text.Font, cell ShopCe
 // shopTextLine is one name line's height in a text cell; the lines stand
 // centred between the price plaque and the quantity.
 const shopTextLine = 14
+
+// shopCellLight is what a selected cell adds to each painted pixel of its
+// back: the step a clicked reward cell shows in the original's capture.
+var shopCellLight = [3]uint8{0x11, 0x18, 0x11}
+
+// lightShopCell adds shopCellLight to every painted pixel of r when lit.
+func lightShopCell(dst *image.RGBA, r image.Rectangle, lit bool) {
+	if !lit {
+		return
+	}
+	r = r.Intersect(dst.Bounds())
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			o := dst.PixOffset(x, y)
+			for c, add := range shopCellLight {
+				if a := dst.Pix[o+3]; a > 0 {
+					dst.Pix[o+c] = uint8(min(int(dst.Pix[o+c])+int(add), int(a)))
+				}
+			}
+		}
+	}
+}
 
 // drawShopCellText draws a text cell's name lines.
 func drawShopCellText(dst *image.RGBA, font *text.Font, lines []string, r image.Rectangle) {

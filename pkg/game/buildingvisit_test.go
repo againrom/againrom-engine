@@ -569,7 +569,7 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	}
 }
 
-func TestSessionInnRewardItemCellIsOutlinedWhenClickedAndSelectPutsItInThePack(t *testing.T) {
+func TestSessionInnRewardCellsHoverAndSelectPutsTheClickedItemInThePack(t *testing.T) {
 	c := visitCasesOf(67)[1]
 	c.mapB = func(t *testing.T) []byte {
 		return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 1,
@@ -593,9 +593,6 @@ func TestSessionInnRewardItemCellIsOutlinedWhenClickedAndSelectPutsItInThePack(t
 	cells := make([]roomSeatInput, len(list))
 	for i := range cells {
 		s.rewardCell(list, i, &cells[i])
-	}
-	if cells[0].outlined || !cells[1].outlined || cells[2].outlined {
-		t.Fatalf("outlined cells %v %v %v after a click on the second cell, want only it", cells[0].outlined, cells[1].outlined, cells[2].outlined)
 	}
 	if len(cells[1].hover) == 0 || len(cells[2].hover) != 1 || len(cells[3].hover) != 1 {
 		t.Fatalf("hover item %q gold %q xp %q; want the item lines and one word each for gold and experience", cells[1].hover, cells[2].hover, cells[3].hover)

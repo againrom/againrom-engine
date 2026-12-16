@@ -60,8 +60,6 @@ type RoomSeat struct {
 	Frames   []image.Image
 	Frame    int
 	Animated bool
-	// Outlined draws the selection outline over the back, frame and captions.
-	Outlined bool
 	// Hover is the item text a hover over the seat shows; none shows no tip.
 	Hover    []string
 	Captions []RoomCaption
@@ -275,9 +273,6 @@ func drawRoomSeat(dst *image.RGBA, s RoomSeat, phase int) {
 	}
 	for _, c := range s.Captions {
 		drawRoomCaption(dst, c, r)
-	}
-	if s.Outlined {
-		drawTownShellOutline(dst, r, true)
 	}
 }
 

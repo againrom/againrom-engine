@@ -1,6 +1,9 @@
 package game
 
 import (
+	"image"
+	"image/color"
+	"slices"
 	"testing"
 
 	"againrom/pkg/formats/alm"
@@ -53,6 +56,56 @@ func TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn(t *testi
 	}
 	if pic, _ := s.allyPicture(*seats[ally].quest); pic == nil || pic.Bounds().Dx() > ui.ShopCellSide || pic.Bounds().Dy() > ui.ShopCellSide {
 		t.Errorf("ally cell picture %v, want a unit picture within the cell", pic)
+	}
+	// The session frame shows each cell's hover under the pointer and lights
+	// the clicked cell's back.
+	steps := func(n int) {
+		for range n {
+			if err := v.app.HeadlessStep(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	pointAt := func(i int) (int, int) {
+		r := page.Seats[i].Rect
+		x, y, _ := v.app.HeadlessNativePoint(r.Min.Add(r.Size().Div(2)))
+		return x, y
+	}
+	xp := -1
+	for i, st := range seats {
+		if st.quest.Key == "treasurexp" {
+			xp = i
+		}
+		x, y := pointAt(i)
+		if err := v.app.HeadlessPointer("hover", x, y); err != nil {
+			t.Fatal(err)
+		}
+		steps(40)
+		if got := v.app.HeadlessTooltipLines(); len(got) == 0 || !slices.Equal(got, page.Seats[i].Hover) {
+			t.Errorf("hover over %s cell %d shows %q, want %q", st.quest.Key, i, got, page.Seats[i].Hover)
+		}
+	}
+	if xp < 0 {
+		t.Fatalf("no experience entry in %d reward entries", len(seats))
+	}
+	backAt := page.Seats[xp].Rect.Min.Add(image.Pt(5, 5))
+	framePixel := func() color.RGBA {
+		pic, _, err := v.app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pic.RGBAAt(backAt.X, backAt.Y)
+	}
+	unlit := framePixel()
+	x, y := pointAt(xp)
+	for _, edge := range []string{"press", "release"} {
+		if err := v.app.HeadlessPointer(edge, x, y); err != nil {
+			t.Fatal(err)
+		}
+	}
+	steps(2)
+	if lit := framePixel(); lit.R <= unlit.R || lit.G <= unlit.G || lit.B <= unlit.B {
+		t.Errorf("clicked experience cell back %v, want it lit above %v", lit, unlit)
 	}
 	before := len(w.Entities())
 	s.questAction(&seats[ally], innGet)

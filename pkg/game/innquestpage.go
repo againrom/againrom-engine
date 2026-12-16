@@ -467,7 +467,7 @@ var (
 // as the XP row, an item as its inventory picture, each with its amount in the
 // shop's quantity corner; the Upgrade and magic rows when it is past the
 // second cell and the cell before it is gold or experience; the clicked cell
-// is outlined and the chosen cell adds the Selected row.
+// is the shop's selected cell and the chosen cell adds the Selected row.
 func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 	o := list[i].quest
 	if o.Kind != 0 {
@@ -476,8 +476,7 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 	row := func(slot int, at image.Point) ui.RoomCaption {
 		return ui.RoomCaption{Text: mainWord(&t.in.Words, slot, false), At: at, Centred: true}
 	}
-	in.outlined = i == t.composed.seat
-	cell := ui.ShopCell{Back: ui.ShopBackItem, Unpriced: true, Count: uint32(max(o.Amount, 0))}
+	cell := ui.ShopCell{Back: ui.ShopBackItem, Unpriced: true, Count: uint32(max(o.Amount, 0)), Selected: i == t.composed.seat}
 	mw := t.visit.live
 	switch {
 	case o.Key == "treasurexp":

@@ -325,8 +325,8 @@ func (a *App) tooltipTargetWithSurface(known *TownSurfaceView) tooltipTarget {
 				return doll.Tip.Target(lines, square.Font, slot)
 			}
 		}
-		if i := square.Page.SeatAt(p); i >= 0 && len(square.Page.Seats[i].Hover) > 0 {
-			return tooltipTarget{tooltipText, fmt.Sprintf("room-seat/%d", i), square.Page.Seats[i].Hover, square.Font}
+		if i, lines := square.seatHoverAt(p); len(lines) > 0 {
+			return tooltipTarget{tooltipText, fmt.Sprintf("room-seat/%d", i), lines, square.Font}
 		}
 		if slot, ok := square.Scene.TipAt(p); ok {
 			return mainTooltip(w, slot, fmt.Sprintf("town/%d", slot), square.Font)
