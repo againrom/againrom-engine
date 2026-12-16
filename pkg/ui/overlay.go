@@ -1431,6 +1431,9 @@ func (v *Viewer) overlayPasses() []overlayPass {
 	// is the game's own sheet, which is a texture and is drawn in the content
 	// band with the rest of the map's art (drawSpellArt, spellbolt.go).
 	if v.showUnits {
+		if rects := v.questTargetScreenRects(); len(rects) > 0 {
+			passes = append(passes, overlayPass{Color: terrain.QuestTargetMarkColor, Rects: rects})
+		}
 		if rects := v.selectionScreenRects(); len(rects) > 0 {
 			passes = append(passes, overlayPass{Color: terrain.SelectionMarkerColor, Rects: rects})
 		}

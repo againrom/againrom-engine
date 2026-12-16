@@ -9,6 +9,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"againrom/pkg/render/terrain"
 	"againrom/pkg/render/text"
 )
 
@@ -506,4 +507,24 @@ func (v *Viewer) RefreshQuests() {
 	if v.questFeed != nil {
 		v.questFeed()
 	}
+}
+
+// SetQuestTargets sets the ids of the units the open quests name; each is
+// marked in the view by the selection mark's own placement.
+func (v *Viewer) SetQuestTargets(ids []uint32) { v.questTargets = slices.Clone(ids) }
+
+// QuestTargets are the ids of the units the open quests name, as the view
+// last marked them.
+func (v *Viewer) QuestTargets() []uint32 { return slices.Clone(v.questTargets) }
+
+// questTargetScreenRects places the mark of every living, visible unit a quest
+// names.
+func (v *Viewer) questTargetScreenRects() []screenRect {
+	var seen []MapEntity
+	for _, e := range v.entities {
+		if e.Life != LifeDead && slices.Contains(v.questTargets, e.ID) && v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
+			seen = append(seen, e)
+		}
+	}
+	return v.entityGlyphRects(seen, terrain.SelectionMarkerRects)
 }

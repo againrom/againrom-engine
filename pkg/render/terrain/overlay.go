@@ -826,3 +826,8 @@ func drawMarkers(img *image.RGBA, cells []image.Point, cols, rows, cellpx, offse
 		}
 	}
 }
+
+// QuestTargetMarkColor is the opaque orange a unit named by an open quest is
+// marked in, by the selection mark's own placement. It is the project's own
+// design and asserts nothing about how the original marks a quest's target.
+var QuestTargetMarkColor = color.RGBA{R: 0xff, G: 0x90, B: 0x00, A: 0xff}

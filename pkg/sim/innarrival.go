@@ -212,7 +212,7 @@ func (w *World) innKillDeath(e Entity) {
 	if k := indexOfEntity(w.entities, e.KillCreditSource); e.HasKillCredit && k >= 0 {
 		killer = w.entities[k].Owner
 	}
-	group := effectiveGroup(&e)
+	group := e.Group
 	lastOfGroup := w.groupFlagged(group) && len(w.innMembers(e.Owner, group)) == 0
 	lastOfOwner := !slices.ContainsFunc(w.entities, func(o Entity) bool { return o.Owner == e.Owner && o.Alive() })
 	unitEvent := e.RetainedU148() == 0

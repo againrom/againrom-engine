@@ -1,0 +1,105 @@
+package game
+
+import (
+	"testing"
+
+	"againrom/pkg/formats/alm"
+	"againrom/pkg/sim"
+	"againrom/pkg/ui"
+)
+
+// TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn reads the
+// reward page of a finished quest: an item cell hovers the prize as the quest
+// made it, the ally cell carries its unit's picture and name, and the ally
+// that joins is drawn from its own class art.
+func TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn(t *testing.T) {
+	c := visitCasesOf(67)[1]
+	c.front = func(t *testing.T) *FrontEnd { return secondGameFront(t) }
+	c.mapB = func(t *testing.T) []byte {
+		return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 1,
+			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7}}})
+	}
+	v := visitEnter(t, c)
+	s := v.f.townUI
+	w, owner := v.f.live.world, s.visit.owner
+	policy := w.CurrentPolicy()
+	policy.ROM2.InnQuests = []sim.InnQuest{{Kind: 1, State: 1, Owner: owner, Giver: 7, Subject: 3, Count: 1, Progress: 1, Reward: 800000}}
+	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	s.visit.building.OpenInn(w, 0)
+	seats, _ := s.innPageSeats()
+	ally := -1
+	for i, st := range seats {
+		if st.quest.Key == "treasureally" {
+			ally = i
+		}
+	}
+	if ally < 0 {
+		t.Fatalf("no ally entry in %d reward entries", len(seats))
+	}
+	d := s.townDescription()
+	page := s.roomView("inn").page(d.Room("inn"), s.roomArt(d, "inn").page, s.in.Words, s.in.Font.Value())
+	for i, st := range seats {
+		if st.quest.Key == "treasureitem" {
+			prize, _ := s.visit.building.InnPrize(w, *st.quest)
+			if want := itemInstanceInfoLines(prize, s.in.Table, s.in.Words); len(page.Seats[i].Hover) != len(want) {
+				t.Errorf("item cell %d hover %q, want the prize's lines %q", i, page.Seats[i].Hover, want)
+			}
+		}
+	}
+	if h := page.Seats[ally].Hover; len(h) != 1 || h[0] == "" {
+		t.Errorf("ally cell hover %q, want the unit's name", h)
+	}
+	if pic, _ := s.allyPicture(*seats[ally].quest); pic == nil || pic.Bounds().Dx() > ui.ShopCellSide || pic.Bounds().Dy() > ui.ShopCellSide {
+		t.Errorf("ally cell picture %v, want a unit picture within the cell", pic)
+	}
+	before := len(w.Entities())
+	s.questAction(&seats[ally], innGet)
+	s.Back()
+	for range 5 {
+		if err := v.app.HeadlessStep(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	joined := w.Entities()[before:]
+	if len(joined) != 1 {
+		t.Fatalf("%d units joined, want the ally", len(joined))
+	}
+	for _, d := range v.f.live.entityDraws() {
+		if sim.EntityID(d.ID) == joined[0].ID && d.Art == nil {
+			t.Fatalf("ally class %d type %d has no art: drawn as a square", joined[0].Class, joined[0].TypeID)
+		}
+	}
+	if joined[0].Class != joined[0].TypeID {
+		t.Fatalf("ally class %d, want its type %d", joined[0].Class, joined[0].TypeID)
+	}
+	// A finished group kill whose members are all dead still has its done row,
+	// built from the quest record when the card never held a line for it.
+	group := joined[0]
+	for _, e := range w.Entities() {
+		if e.Owner == group.Owner && e.Group == group.Group {
+			sim.Step(w, []sim.Command{sim.TerminalKill(e.ID)})
+		}
+	}
+	policy = w.CurrentPolicy()
+	policy.ROM2.InnQuests = []sim.InnQuest{{Kind: 3, State: 1, Owner: owner, Giver: 7, Party: group.Owner, Subject: group.Group, Reward: 5}}
+	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	settled := (sim.BuildingVisit{}).InnSettled(w, owner)
+	if lines, done := questCardRows(w, nil, settled, s.questCardText); len(lines) != 1 || !done[0] {
+		t.Fatalf("a finished group kill with every member dead shows rows %q done %v, want one done row", lines, done)
+	}
+	// A finished kill whose target has left the world is named from the quest.
+	policy = w.CurrentPolicy()
+	policy.ROM2.InnQuests = []sim.InnQuest{{Kind: 1, State: 1, Owner: owner, Giver: 7, Subject: 1 << 20, Count: 1, Progress: 1, Reward: 5,
+		SeenClass: joined[0].Class + 1, SeenCol: 5, SeenRow: 6}}
+	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	settled = (sim.BuildingVisit{}).InnSettled(w, owner)
+	if lines, done := questCardRows(w, nil, settled, s.questCardText); len(lines) != 1 || !done[0] {
+		t.Fatalf("a finished kill whose target left the world shows rows %q done %v, want one done row", lines, done)
+	}
+}

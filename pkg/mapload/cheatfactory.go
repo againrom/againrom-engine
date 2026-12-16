@@ -176,6 +176,9 @@ func (serverKeys) cheatPlacement(name string, t, local *Table, placement alm.Uni
 		if id, ok := data.UnitServerID(t.Units.EntryParams(row)); ok && id > 0 {
 			local.Units = cheatDefinition{Collection: t.Units, row: row}
 			placement.ServerID = uint32(id)
+			if d, err := data.NewUnitDef(name, t.Units.EntryParams(row)); err == nil && d.TypeID >= unitsKeyFloor && d.TypeID <= 255 {
+				placement.ClassID = int16(d.TypeID)
+			}
 			return row, placement, nil
 		}
 	}

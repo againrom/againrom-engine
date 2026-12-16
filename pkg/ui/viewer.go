@@ -1172,6 +1172,8 @@ type Viewer struct {
 	questCardMode bool
 	questsFlip    bool
 	questFeed     func()
+	// questTargets are the ids of the units an open quest names.
+	questTargets []uint32
 	// engineText turns engine text (UTF-8) into install bytes; the flow that
 	// opens the map sets it to its menuText.
 	engineText   func(string) string

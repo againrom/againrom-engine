@@ -61,6 +61,11 @@ type InnQuest struct {
 	// Party is the owner of a group kill's or raid's group; zero on every
 	// other kind.
 	Party uint32 `json:",omitempty"`
+	// SeenClass is a unit subject's class plus one and SeenCol, SeenRow its
+	// cell, as the quest was taken; the card names the unit from them once the
+	// unit has left the world. Zero on every other kind.
+	SeenClass        int32 `json:",omitempty"`
+	SeenCol, SeenRow int32 `json:",omitempty"`
 }
 
 // validInnQuest reports whether q's fields fit its kind's row.

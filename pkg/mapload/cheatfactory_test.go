@@ -185,6 +185,15 @@ func TestCheatActorUsesItsExactRowAndCompleteConstructor(t *testing.T) {
 	if _, _, _, err := CheatActor("Named Creature", false, table, DifficultyNormal); err == nil {
 		t.Fatal("second-game creature without a server id accepted")
 	}
+	// The creature built by server id carries its type as its class, the key
+	// its figure is drawn by.
+	table.Units = ghostResistanceCollection{
+		{},
+		{name: "Named Creature", params: cheatActorParams(56, map[int]int32{0: 23, 4: 80, 29: 64, 30: 2, 55: 300})},
+	}
+	if c, _, _, err := CheatActor("Named Creature", false, table, DifficultyNormal); err != nil || c.Class != 64 || c.TypeID != 64 {
+		t.Fatalf("second-game creature class %d type %d, %v; want class 64 beside type 64", c.Class, c.TypeID, err)
+	}
 }
 
 func TestCheatActorPrefersUnitsForSharedNamesAndHeroFlag(t *testing.T) {

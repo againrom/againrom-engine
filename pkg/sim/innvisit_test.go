@@ -729,6 +729,11 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 	if q := byKind[summons]; q.State != innFinished || q.Reward != want || w.entities[len(w.entities)-1].HP != -50 {
 		t.Fatalf("summons after %d units came %+v, want finished paying %d and the units at -50", count, q, want)
 	}
+	w.innSendTargets(*byKind[innRaid])
+	if raider := w.entities[indexOfEntity(w.entities, 7)]; raider.CommandGroup == 0 || raider.Group != 3 ||
+		len(w.innMembers(4, 3)) != 1 || !slices.Contains((BuildingVisit{}).InnTargets(w, InnOption{Kind: innRaid, Subject: 3, Party: 4}), EntityID(7)) {
+		t.Fatalf("the ordered raider %+v left its raid group", raider)
+	}
 	w.entities[indexOfEntity(w.entities, 7)].X, w.entities[indexOfEntity(w.entities, 7)].Y = 4, 4
 	w.checkInnPosts()
 	if byKind[innRaid].State != innFailed {

@@ -143,6 +143,13 @@ func (t *townScreen) showTakenQuests() {
 		lines, done := questCardRows(w, open, settled, live.heldQuestText(t.questCardText, open, settled))
 		live.view.SetQuests(mainWord(&t.in.Words, mainSlotQuestPanel, false), lines)
 		live.view.SetQuestsDone(done)
+		var targets []uint32
+		for _, o := range open {
+			for _, id := range (sim.BuildingVisit{}).InnTargets(w, o) {
+				targets = append(targets, uint32(id))
+			}
+		}
+		live.view.SetQuestTargets(targets)
 		t.announceSettled(live, owner)
 	})
 }
@@ -319,6 +326,9 @@ func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, ti
 	case sim.InnSubjectUnit, sim.InnSubjectHero:
 		e, ok := w.Entity(sim.EntityID(o.Subject))
 		if !ok {
+			if o.Seen {
+				return o.Class, 0, image.Pt(int(o.SeenCol), int(o.SeenRow)), true
+			}
 			return -1, 0, image.Point{}, false
 		}
 		return e.Class, t.unitTier(e), image.Pt(int(e.X), int(e.Y)), true
@@ -328,7 +338,7 @@ func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, ti
 		class = -1
 		var first sim.Entity
 		for _, e := range w.Entities() {
-			if e.Owner == o.Party && e.Group == o.Subject && e.Alive() {
+			if e.Owner == o.Party && e.Group == o.Subject && (e.Alive() || o.Settled) {
 				if n == 0 {
 					class, first = e.Class, e
 				}
@@ -474,11 +484,16 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 		cell.Text = []string{mainWord(&t.in.Words, mainSlotRewardXP, false)}
 		in.hover = cell.Text
 	case o.Key == "treasureally":
+		cell.Icon, in.hover = t.allyPicture(*o)
 	case o.Item == 0:
 		cell.Money = true
 		in.hover = []string{mainWord(&t.in.Words, mainSlotRewardMoney, false)}
 	default:
-		in.hover = itemInstanceInfoLines(sim.PlainItem(o.Item), t.in.Table, t.in.Words)
+		item, held := t.visit.building.InnPrize(t.visit.live.world, *o)
+		if !held {
+			item = sim.PlainItem(o.Item)
+		}
+		in.hover = itemInstanceInfoLines(item, t.in.Table, t.in.Words)
 		if mw.invIconCache == nil {
 			mw.invIconCache = make(map[uint16]*image.RGBA)
 		}
@@ -559,4 +574,45 @@ func (t *townScreen) ActivateTownSquare(i int) ui.TownAction {
 		}
 	}
 	return ui.TownAction{}
+}
+
+// allyPicture is the ally entry's cell picture and hover: the portrait of the
+// unit class its word names, fitted to the reward cell, and the class name.
+func (t *townScreen) allyPicture(o sim.InnOption) (*image.RGBA, []string) {
+	class := int32(o.Subject & 0xff)
+	name, _ := ui.DisplayName(ui.InspectionUnit, "", int(class), &t.in.Words)
+	var hover []string
+	if name != "" {
+		hover = []string{name}
+	}
+	if t.in.Units == nil || t.in.Units.Classes[class] == nil {
+		return nil, hover
+	}
+	var src entrySource
+	if t.in.Archives != nil {
+		src = t.in.Archives.Containers
+	}
+	pic := classPortrait(src, t.in.Units.Classes[class], int(o.Subject>>8&0xff), make(map[string]*image.RGBA))
+	return fitPicture(pic, ui.ShopCellSide), hover
+}
+
+// fitPicture is pic reduced by whole-pixel sampling to lie within a square of
+// side pixels, aspect kept; a picture that already fits is returned as is.
+func fitPicture(pic *image.RGBA, side int) *image.RGBA {
+	if pic == nil {
+		return nil
+	}
+	b := pic.Bounds()
+	long := max(b.Dx(), b.Dy())
+	if long <= side {
+		return pic
+	}
+	w, h := max(b.Dx()*side/long, 1), max(b.Dy()*side/long, 1)
+	out := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			out.SetRGBA(x, y, pic.RGBAAt(b.Min.X+x*b.Dx()/w, b.Min.Y+y*b.Dy()/h))
+		}
+	}
+	return out
 }

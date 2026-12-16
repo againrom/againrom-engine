@@ -342,12 +342,13 @@ func (w *World) innComputerOwners() []uint32 {
 }
 
 // innMembers are the living members of owner's group number, in entity
-// order.
+// order. The quest's key is the map's placed group, which an order's temporary
+// command group leaves alone.
 func (w *World) innMembers(owner, group uint32) []int {
 	var out []int
 	for i := range w.entities {
 		e := &w.entities[i]
-		if e.Owner == owner && effectiveGroup(e) == group && e.Alive() {
+		if e.Owner == owner && e.Group == group && e.Alive() {
 			out = append(out, i)
 		}
 	}
@@ -626,7 +627,13 @@ type InnOption struct {
 	Item     uint16
 	Amount   int32
 	Failed   bool
-	Giver    uint32
+	// Settled marks an entry of InnSettled, a finished or failed quest.
+	Settled bool
+	// Seen marks a unit subject that has left the world: Class and SeenCol,
+	// SeenRow are where the quest last saw it.
+	Seen             bool
+	SeenCol, SeenRow int32
+	Giver            uint32
 	// Class is a hunt's map class, of the first unit of its key; -1 when
 	// none has it, and zero on every other kind.
 	Class int32
@@ -693,6 +700,8 @@ func (q InnQuest) option(w *World, i int) (InnOption, bool) {
 	case InnSubjectUnit:
 		if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 {
 			o.Level = w.innLevel(w.entities[i])
+		} else if q.SeenClass != 0 {
+			o.Seen, o.Class, o.SeenCol, o.SeenRow = true, q.SeenClass-1, q.SeenCol, q.SeenRow
 		}
 	}
 	if q.Target == 0 {
@@ -788,7 +797,11 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 		}
 		q.State = innActive
 		q.OfferPasses = 0
+		if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 && row.subject == InnSubjectUnit {
+			q.SeenClass, q.SeenCol, q.SeenRow = w.entities[i].Class+1, w.entities[i].X, w.entities[i].Y
+		}
 		w.rom2.InnQuests[o.quest] = q
+		w.innSendTargets(q)
 		w.clearInnOffers(q.Giver, q.Owner)
 		return nil, true
 	}
@@ -844,7 +857,7 @@ func (BuildingVisit) InnSettled(w *World, owner uint32) []InnOption {
 			continue
 		}
 		if o, ok := q.option(w, i); ok {
-			o.Failed = q.State == innFailed
+			o.Failed, o.Settled = q.State == innFailed, true
 			out = append(out, o)
 		}
 	}
@@ -878,5 +891,89 @@ func (w *World) innTraining(i int, amount int32) {
 				w.writeTrainedSkill(i, e, s, level)
 			}
 		}
+	}
+}
+
+// InnTargets are the living units an open quest names: the unit of a unit
+// subject, every living member of a group subject, every living unit of a
+// hunt's key. Other subjects name no unit.
+func (BuildingVisit) InnTargets(w *World, o InnOption) []EntityID {
+	card, ok := InnCardOf(o.Kind)
+	if !ok {
+		return nil
+	}
+	var out []EntityID
+	for _, e := range w.entities {
+		if !e.Alive() {
+			continue
+		}
+		switch card.Subject {
+		case InnSubjectUnit:
+			if uint32(e.ID) == o.Subject {
+				out = append(out, e.ID)
+			}
+		case InnSubjectGroup:
+			if e.Owner == o.Party && e.Group == o.Subject {
+				out = append(out, e.ID)
+			}
+		case InnSubjectKey:
+			if w.innKey(e) == o.Subject {
+				out = append(out, e.ID)
+			}
+		}
+	}
+	return out
+}
+
+// InnPrize is the item a reward entry holds as the quest made it, effects
+// included; false for an entry that holds none.
+func (BuildingVisit) InnPrize(w *World, o InnOption) (ItemInstance, bool) {
+	if o.Item == 0 || o.quest < 0 || o.quest >= len(w.rom2.InnQuests) {
+		return ItemInstance{}, false
+	}
+	q := w.rom2.InnQuests[o.quest]
+	if o.prize < 0 || o.prize >= len(q.Prizes) {
+		return ItemInstance{}, false
+	}
+	return q.Prizes[o.prize].Clone(), true
+}
+
+// innSendTargets sends the units an intercept or raid quest names to walk to
+// its Inn, as the quest text says they do: a unit or the members of a group
+// the quest fails on once it is near the Inn.
+func (w *World) innSendTargets(q InnQuest) {
+	row, _ := innKindOf(q.Kind)
+	var indices []int
+	switch row.post {
+	case postUnit:
+		if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 {
+			indices = []int{i}
+		}
+	case postGroup:
+		indices = w.innMembers(q.Party, q.Subject)
+	default:
+		return
+	}
+	for _, site := range w.innMap.Sites {
+		if site.Key != q.Giver {
+			continue
+		}
+		for _, i := range indices {
+			if !w.entities[i].Alive() || w.stoneCursed(i) {
+				continue
+			}
+			w.cancelScroll(i)
+			w.dropCastApproach(i)
+			goal := cell{site.Col, site.Row}
+			if si := indexOfStructure(w.structures, site.Structure); si >= 0 {
+				goal, _ = structureUseGoal(w.structures[si])
+				if goal.chebyshevTo(cell{site.Col, site.Row}) > 4 {
+					goal = cell{site.Col, site.Row}
+				}
+			}
+			w.attachMoveOrder(i, goal.x, goal.y, false)
+			w.leaveSupport(i)
+		}
+		return
 	}
 }
