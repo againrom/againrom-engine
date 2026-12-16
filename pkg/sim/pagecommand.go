@@ -8,11 +8,22 @@ package sim
 // command; the lists never enter the world's bytes or its hash. A plain Step
 // has no source and refuses every deal command.
 
+// DealGuard names the hero state a page computed its deal against. A nil guard
+// applies without the check; a guard whose carried stacks, equipped items or
+// owner purse no longer match refuses the command.
+type DealGuard struct {
+	Carried  []ItemStack
+	Equipped [EquipSlots]ItemInstance
+	Purse    uint32
+	CheckEq  bool
+}
+
 // TradeDeal is the lists of one Shop deal: TradeCarried's arguments.
 type TradeDeal struct {
 	Sold   []int
 	Bought []ItemStack
 	Purse  uint32
+	Guard  *DealGuard
 }
 
 // WearDeal is the lists of one Shop deal's body changes: WearCarried's
@@ -20,6 +31,7 @@ type TradeDeal struct {
 type WearDeal struct {
 	Bought []ItemStack
 	Steps  []WearStep
+	Guard  *DealGuard
 }
 
 // DealSource names the lists a deal command's ticket stands for.
@@ -57,6 +69,49 @@ func innVisit(c Command) BuildingVisit {
 	return BuildingVisit{Entity: c.Entity, Structure: StructureID(uint32(c.X)), Class: VisitClass(c.Spell), Town: int(c.Y)}
 }
 
+func stacksMatch(a, b []ItemStack) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if !StackStateEqual(a[i], b[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// guardOK reports whether hero still has the state guard was taken against.
+func (w *World) guardOK(hero EntityID, g *DealGuard) bool {
+	if g == nil {
+		return true
+	}
+	i := indexOfEntity(w.entities, hero)
+	if i < 0 {
+		return false
+	}
+	owner := w.entities[i].Owner
+	if w.Purse(owner) != g.Purse {
+		return false
+	}
+	carried, ok := w.CarriedStacks(hero)
+	if !ok || !stacksMatch(carried, g.Carried) {
+		return false
+	}
+	if g.CheckEq {
+		eq, ok := w.EquippedItems(hero)
+		if !ok {
+			return false
+		}
+		for k := range eq {
+			if !SameUnit(eq[k], g.Equipped[k], UnitStack) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // applyPageCommand is the arm of a Shop or Inn command. Each calls the builder
 // the direct call used; a refusal is reported in the step's settled list.
 func (w *World) applyPageCommand(c Command, obs *castObs) {
@@ -64,7 +119,7 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 	case KindTradeCarried:
 		ok := false
 		if obs != nil && obs.deals != nil {
-			if d, found := obs.deals.TradeDeal(c.Group); found {
+			if d, found := obs.deals.TradeDeal(c.Group); found && w.guardOK(c.Entity, d.Guard) {
 				ok = w.TradeCarried(c.Entity, d.Sold, d.Bought, d.Purse)
 			}
 		}
@@ -72,7 +127,7 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 	case KindWearCarried:
 		ok := false
 		if obs != nil && obs.deals != nil {
-			if d, found := obs.deals.WearDeal(c.Group); found {
+			if d, found := obs.deals.WearDeal(c.Group); found && w.guardOK(c.Entity, d.Guard) {
 				ok = w.WearCarried(c.Entity, d.Bought, d.Steps)
 			}
 		}

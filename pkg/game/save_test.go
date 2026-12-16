@@ -834,24 +834,20 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 		"sched":             true, "units": true, "view": true, "clock": true, "last": true,
 		"sounds": true, "semanticSound": true, "tiers": true, "chars": true, "art": true,
 		"figures": true, "npcFaces": true, "speakerActors": true, "speakerUnits": true, "actorNames": true,
-		"invParty": true, "spellNames": true, "bookRows": true, "bookIcons": true,
-		"portraits": true, "figurePics": true, "figureMasks": true, "ownerFrames": true, "structureStateScratch": true, "structureOwners": true, "invIconCache": true,
+		"spellNames": true, "bookRows": true, "bookIcons": true,
+		"portraits": true, "figurePics": true, "figureMasks": true, "ownerFrames": true, "structureStateScratch": true, "structureOwners": true,
 		"spellAtlasImg": true, "spellAtlasTried": true, "spellIcons": true,
-		"invSubject": true, "invSubjectSet": true, "invCodes": true,
-		"invEquipment": true, "invEquipmentItems": true,
-		"invFigureEquipment": true, "invFigureEquipmentItems": true, "invComposedEquipment": true,
-		"invDollSuppressSlot": true, "invSkill": true, "invTraining": true,
-		"invSkillSet": true, "skillPosted": true, "xpSeen": true, "bodyEquipment": true,
-		"invWeaponEverEquipped": true, "invLayers": true, "invFigureLayers": true,
-		"stopped": true, "unpaced": true, "mission": true, "shop": true, "projectiles": true,
+		"skillPosted": true, "xpSeen": true,
+		"stopped": true, "unpaced": true, "mission": true, "projectiles": true,
 		"derives": true, "derivedSkills": true, "skillBonus": true, "derivedPotions": true,
 		"collectOffered": true, "deals": true, "lockstep": true,
+		"playerPage": true, "pages": true,
 	}
 	cosmetic := map[string]bool{"prev": true, "crossing": true, "deathSlide": true, "stamped": true, "walk": true, "relocated": true, "died": true, "hurt": true, "blows": true, "strikes": true, "scene": true,
 		"pendingDamage": true, "soundEntities": true, "heard": true,
 		"spellSoundCues": true,
 		"markElements":   true, "fadingMarks": true, "shots": true, "flights": true, "drawnMoving": true,
-		"invDollGesture": true, "questTold": true, "questLines": true, "silent": true}
+		"silent": true}
 
 	ft := reflect.TypeOf(mapWorld{})
 	for i := 0; i < ft.NumField(); i++ {

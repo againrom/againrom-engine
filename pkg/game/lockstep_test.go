@@ -243,6 +243,92 @@ func TestLockstepTwoLoopbackPlayersStayHashEqual(t *testing.T) {
 	}
 }
 
+func lockstepAdvancePair(t *testing.T, mw1, mw2 *mapWorld, turns int) {
+	t.Helper()
+	for turn := 0; turn < turns; turn++ {
+		if ticks, _ := mw1.tryLockstepTurn(); ticks != LockstepTurnTicks {
+			t.Fatalf("turn %d mw1 ran %d ticks, want %d", turn, ticks, LockstepTurnTicks)
+		}
+		if ticks, _ := mw2.tryLockstepTurn(); ticks != LockstepTurnTicks {
+			t.Fatalf("turn %d mw2 ran %d ticks, want %d", turn, ticks, LockstepTurnTicks)
+		}
+	}
+}
+
+func lockstepSeedPurse(t *testing.T, w *sim.World) {
+	t.Helper()
+	if !w.CheatAddGold(sim.SelfSlot, 100) {
+		t.Fatal("setup refused the player's purse")
+	}
+}
+
+func TestLockstepPagesKeepPerPlayerStateAndRefuseTheSecondBuy(t *testing.T) {
+	mw1, mw2, _ := lockstepFixturePair(t)
+	for _, mw := range []*mapWorld{mw1, mw2} {
+		lockstepSeedPurse(t, mw.world)
+	}
+
+	p1 := mw1.pageFor(sim.SelfSlot)
+	p2 := mw1.pageFor(2)
+	if p1 == p2 {
+		t.Fatal("two human slots share one page state")
+	}
+	p1.visit = &missionShopVisit{live: mw1, hero: 0, owner: sim.SelfSlot, given: 0}
+	p2.visit = &missionShopVisit{live: mw1, hero: 2, owner: 2, given: 1, giveUp: true}
+	p1.shop.customer, p1.shop.waiting, p1.shop.class = 0, true, sim.VisitShop
+	p2.shop.customer, p2.shop.waiting, p2.shop.class = 2, true, sim.VisitInn
+	if mw1.shop.class != sim.VisitShop || p1.visit == p2.visit || mw2.pageFor(2) != &mw2.playerPage {
+		t.Fatalf("local page = %d/%v, pages distinct = %v", mw1.shop.class, p1.visit != nil, p1 == p2)
+	}
+
+	bought := []sim.ItemStack{sim.StackItem(sim.PlainItem(0x0e03), 1)}
+	if !mw1.tradeCarried(0, nil, bought, 70) || !mw2.tradeCarried(0, nil, bought, 70) {
+		t.Fatal("a loopback player's shop deal was not queued")
+	}
+	lockstepAdvancePair(t, mw1, mw2, 3)
+
+	if mw1.world.Hash() != mw2.world.Hash() {
+		t.Fatalf("hash diverged after the two page deals: %#x vs %#x", mw1.world.Hash(), mw2.world.Hash())
+	}
+	for _, mw := range []*mapWorld{mw1, mw2} {
+		stacks, _ := mw.world.CarriedStacks(0)
+		if mw.world.Purse(sim.SelfSlot) != 70 || len(stacks) != 1 || stacks[0].Code != 0x0e03 || stacks[0].Count != 1 {
+			t.Fatalf("after the two buys: purse %d stacks %+v, want 70 and one item", mw.world.Purse(sim.SelfSlot), stacks)
+		}
+		if mw.pageFor(mw.localSlot).pagePending != 0 {
+			t.Fatalf("page pending = %d after the deals settled", mw.pageFor(mw.localSlot).pagePending)
+		}
+	}
+}
+
+func TestLockstepStaleGestureIsRefusedWithoutDuplicatingOrLosingGold(t *testing.T) {
+	mw1, mw2, _ := lockstepFixturePair(t)
+	for _, mw := range []*mapWorld{mw1, mw2} {
+		lockstepSeedPurse(t, mw.world)
+	}
+	mw2.pending = append(mw2.pending, sim.DropGold(sim.SelfSlot, 50, sim.CellPoint{X: 25, Y: 23}))
+	lockstepAdvancePair(t, mw1, mw2, 1)
+
+	bought := []sim.ItemStack{sim.StackItem(sim.PlainItem(0x0e03), 1)}
+	if !mw1.tradeCarried(0, nil, bought, 70) {
+		t.Fatal("the stale shop deal was not queued")
+	}
+	lockstepAdvancePair(t, mw1, mw2, 3)
+
+	if mw1.world.Hash() != mw2.world.Hash() {
+		t.Fatalf("hash diverged after the stale gesture: %#x vs %#x", mw1.world.Hash(), mw2.world.Hash())
+	}
+	for _, mw := range []*mapWorld{mw1, mw2} {
+		stacks, _ := mw.world.CarriedStacks(0)
+		if mw.world.Purse(sim.SelfSlot) != 50 || len(stacks) != 0 {
+			t.Fatalf("after the stale deal: purse %d stacks %+v, want 50 and no item", mw.world.Purse(sim.SelfSlot), stacks)
+		}
+	}
+	if mw1.pageFor(mw1.localSlot).pagePending != 0 {
+		t.Fatalf("stale page pending = %d, want 0", mw1.pageFor(mw1.localSlot).pagePending)
+	}
+}
+
 func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
 	mw1, mw2, bus := lockstepFixturePair(t)
 

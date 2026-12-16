@@ -353,8 +353,10 @@ func TestLiveSpeakerPrecedesEverySyntheticPictureKind(t *testing.T) {
 		},
 		speakerActors: []speakerActor{{id: 7, hero: true,
 			fig: figureID{Dir: data.FigureDirManFighter, Face: 1}, face: 1, typeID: 3}},
-		invSubjectSet: true,
-		invSubject:    ui.InventorySubject{Figure: image.NewRGBA(image.Rect(0, 0, 1, 1))},
+		playerPage: playerPage{
+			invSubjectSet: true,
+			invSubject:    ui.InventorySubject{Figure: image.NewRGBA(image.Rect(0, 0, 1, 1))},
+		},
 	}
 
 	for _, speaker := range []int{21, 25, 103} {

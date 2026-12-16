@@ -451,7 +451,13 @@ type Report struct {
 // StepReported is Step with all observations reported. StepObserved is this
 // with one field read, so the two cannot come to disagree about what a tick did.
 func StepReported(w *World, cmds []Command) Report {
-	var obs castObs
+	return StepReportedDeals(w, cmds, nil)
+}
+
+// StepReportedDeals is StepReported with the deal lists its page commands
+// read; a nil source refuses every deal command, StepReported's own rule.
+func StepReportedDeals(w *World, cmds []Command, deals DealSource) Report {
+	obs := castObs{deals: deals}
 	stepWorld(w, cmds, nil, &obs, nil)
 	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, Casts: obs.casts, ScriptCasts: obs.scriptCasts,
 		AreaPaints: obs.paints, Damages: obs.damages, Relocations: obs.relocations, CreatedActors: obs.createdActors,

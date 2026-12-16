@@ -105,9 +105,9 @@ func (t *townScreen) questAction(seat *innSeat, verb innVerb) ui.TownAction {
 		return ui.TownAction{}
 	}
 	if v.given == seat.index {
-		v.given = -1
+		v.given, v.givenMark = -1, questMark{}
 	} else {
-		v.given = seat.index
+		v.given, v.givenMark = seat.index, questMarkOf(*seat.quest)
 	}
 	return ui.TownAction{}
 }
@@ -152,17 +152,18 @@ func (t *townScreen) showTakenQuests() {
 // has, so a finished quest keeps the line it had while open until its reward
 // is taken and it leaves both lists.
 func (mw *mapWorld) heldQuestText(text func(*sim.World, sim.InnOption) string, open, settled []sim.InnOption) func(*sim.World, sim.InnOption) string {
+	p := mw.pageFor(mw.localSlot)
 	key := func(o sim.InnOption) [4]uint32 { return [4]uint32{uint32(o.Kind), o.Subject, o.Target, o.Giver} }
 	kept := make(map[[4]uint32]string)
 	for _, o := range append(slices.Clone(open), settled...) {
-		kept[key(o)] = mw.questLines[key(o)]
+		kept[key(o)] = p.questLines[key(o)]
 	}
-	mw.questLines = kept
+	p.questLines = kept
 	return func(w *sim.World, o sim.InnOption) string {
 		if s := text(w, o); s != "" {
-			mw.questLines[key(o)] = s
+			p.questLines[key(o)] = s
 		}
-		return mw.questLines[key(o)]
+		return p.questLines[key(o)]
 	}
 }
 
@@ -185,11 +186,12 @@ func questCardRows(w *sim.World, open, settled []sim.InnOption, text func(*sim.W
 // announceSettled posts the completed or failed line once for each quest of
 // owner that has settled; a quest the Inn has paid or cleared is forgotten.
 func (t *townScreen) announceSettled(live *mapWorld, owner uint32) {
+	p := live.pageFor(owner)
 	now := make(map[[4]uint32]bool)
 	for _, o := range (sim.BuildingVisit{}).InnSettled(live.world, owner) {
 		key := [4]uint32{uint32(o.Kind), o.Subject, o.Target, o.Giver}
 		now[key] = true
-		if live.questTold[key] {
+		if p.questTold[key] {
 			continue
 		}
 		line := cmp.Or(t.in.Words.QuestReturn, t.in.Words.QuestDone)
@@ -200,14 +202,15 @@ func (t *townScreen) announceSettled(live *mapWorld, owner uint32) {
 			live.view.PostMessage(line, ui.MessageWhite, 30*time.Second)
 		}
 	}
-	live.questTold = now
+	p.questTold = now
 }
 
 // openQuestInn runs the Inn's entry for the entering hero before the page
 // reads the Inn's list: a finished quest of this Inn builds its reward list,
 // else the Inn builds its offers (R2-ENGINE-536, R2-ENGINE-2342).
 func (t *townScreen) openQuestInn(mw *mapWorld, hero sim.EntityID, owner uint32) {
-	b := sim.BuildingVisit{Entity: hero, Structure: mw.shop.structure, Class: mw.shop.class, Town: mw.shop.town}
+	sh := &mw.pageFor(owner).shop
+	b := sim.BuildingVisit{Entity: hero, Structure: sh.structure, Class: sh.class, Town: sh.town}
 	mw.openInn(b, mw.innPrivilege(owner))
 }
 
@@ -262,6 +265,15 @@ func questAbout(src lineText, key string) string {
 // A taken quest posts the accepted line, a taken reward the reward line.
 func (t *townScreen) takeMarkedQuest() {
 	v := t.visit
+	if v == nil {
+		return
+	}
+	if v.live.lockstep != nil {
+		v.refreshInnMarks(t)
+	}
+	if !v.heroAlive() {
+		return
+	}
 	var request uint32
 	var chosen sim.InnOption
 	switch {
@@ -269,10 +281,14 @@ func (t *townScreen) takeMarkedQuest() {
 		request = sim.InnGiveUp
 	case v.given >= 0:
 		seats := t.questSeats()
-		if v.given >= len(seats) {
+		if v.given >= len(seats) || seats[v.given].quest == nil {
 			return
 		}
 		chosen = *seats[v.given].quest
+		if v.live.lockstep != nil && v.givenMark != (questMark{}) && questMarkOf(chosen) != v.givenMark {
+			v.given, v.givenMark = -1, questMark{}
+			return
+		}
 		request = chosen.Request
 	default:
 		return

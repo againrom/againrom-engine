@@ -27,6 +27,8 @@ type TurnPacket struct {
 	Turn      uint64
 	Player    uint32
 	Commands  []sim.Command
+	Trades    map[uint32]sim.TradeDeal
+	Wears     map[uint32]sim.WearDeal
 	HasHash   bool
 	HashTurn  uint64
 	WorldHash uint64
@@ -198,6 +200,7 @@ func (e *loopbackEndpoint) Send(pkt TurnPacket) error {
 	for _, dst := range e.bus.players {
 		copyPkt := pkt
 		copyPkt.Commands = slices.Clone(pkt.Commands)
+		copyPkt.Trades, copyPkt.Wears = cloneTurnDeals(pkt.Trades, pkt.Wears)
 		e.bus.inboxes[dst] = append(e.bus.inboxes[dst], copyPkt)
 	}
 	return nil
@@ -282,9 +285,27 @@ func (s *turnSchedule) ready(turn uint64) bool {
 	return true
 }
 
-func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, ok bool) {
+func cloneTurnDeals(trades map[uint32]sim.TradeDeal, wears map[uint32]sim.WearDeal) (map[uint32]sim.TradeDeal, map[uint32]sim.WearDeal) {
+	var outT map[uint32]sim.TradeDeal
+	if trades != nil {
+		outT = make(map[uint32]sim.TradeDeal, len(trades))
+		for k, d := range trades {
+			outT[k] = cloneTradeDeal(d)
+		}
+	}
+	var outW map[uint32]sim.WearDeal
+	if wears != nil {
+		outW = make(map[uint32]sim.WearDeal, len(wears))
+		for k, d := range wears {
+			outW[k] = cloneWearDeal(d)
+		}
+	}
+	return outT, outW
+}
+
+func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, trades map[uint32]sim.TradeDeal, wears map[uint32]sim.WearDeal, ok bool) {
 	if !s.ready(s.nextTurn) {
-		return 0, nil, false
+		return 0, nil, nil, nil, false
 	}
 	turn = s.nextTurn
 	row := s.packets[turn]
@@ -296,6 +317,18 @@ func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, ok bool
 	var tags map[groupKey]uint32
 	for _, slot := range s.players {
 		pkt := row[slot]
+		for k, d := range pkt.Trades {
+			if trades == nil {
+				trades = map[uint32]sim.TradeDeal{}
+			}
+			trades[k] = cloneTradeDeal(d)
+		}
+		for k, d := range pkt.Wears {
+			if wears == nil {
+				wears = map[uint32]sim.WearDeal{}
+			}
+			wears[k] = cloneWearDeal(d)
+		}
 		for _, c := range pkt.Commands {
 			if sim.ListsUnits(c.Kind) {
 				if tags == nil {
@@ -315,7 +348,7 @@ func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, ok bool
 	}
 	delete(s.packets, turn)
 	s.nextTurn++
-	return turn, cmds, true
+	return turn, cmds, trades, wears, true
 }
 
 // attachLockstep binds mw to a lockstep turn schedule over transport for
@@ -334,7 +367,7 @@ func (mw *mapWorld) attachLockstep(localSlot uint32, transport TurnTransport) er
 		return err
 	}
 	if mw.localSlot != localSlot {
-		mw.localSlot = localSlot
+		mw.bindLocalPage(localSlot)
 		if mw.fog != nil {
 			mw.fog.refresh(mw.world, mw.localSlot)
 		}
@@ -372,11 +405,12 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	if s == nil {
 		return 0, 0
 	}
-	turn, turnCmds, ready := s.takeReadyTurn()
+	turn, turnCmds, trades, wears, ready := s.takeReadyTurn()
 	if !ready {
 		return 0, 0
 	}
 	localCmds := mw.drainLocalPending()
+	mw.mergeDealLists(trades, wears)
 	mw.pending = append(mw.pending[:0], turnCmds...)
 	mw.pendingIgnored = mw.pendingIgnored[:0]
 	for _, c := range turnCmds {
@@ -391,11 +425,15 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 			deferred = append(deferred, mw.drainLocalPending()...)
 		}
 	}
+	mw.dropDealLists(turnCmds)
 	localCmds = append(localCmds, deferred...)
+	localTrades, localWears := mw.takeDealLists(localCmds)
 	pkt := TurnPacket{
 		Turn:     turn + LockstepCommandDelay,
 		Player:   s.localSlot,
 		Commands: localCmds,
+		Trades:   localTrades,
+		Wears:    localWears,
 	}
 	if s.nextTurn%LockstepHashInterval == 0 {
 		pkt.HasHash = true

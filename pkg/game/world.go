@@ -148,8 +148,6 @@ type mapWorld struct {
 	sched          [][]sim.Command
 	units          *terrain.UnitSet
 	view           *ui.Viewer
-	questTold      map[[4]uint32]bool
-	questLines     map[[4]uint32]string
 	scene          int
 	prev           map[sim.EntityID]image.Point
 	died           map[sim.EntityID]int
@@ -414,34 +412,10 @@ type mapWorld struct {
 	// no mission number, is a state nothing could act on. Together they are
 	// present or absent.
 	mission *missionNotices
-	// shop is the mission's Shop: the customer waiting for the page and the
-	// stock the mission's visits trade with. It reaches no world field or save.
-	shop missionShopState
-
-	// invSubject is the inventory window's own subject, exactly as openMission
-	// built it (docs/0110-inventory T4; plan D-7, D-8) — held HERE, not
-	// re-read off the viewer, so paced's own per-frame refresh can hand the
-	// viewer back the SAME Figure and Slots and change only Pack. It lives here
-	// for the reason every memory above it does — born with the map, dropped
-	// with it, read by nothing canonical — and it is a Viewer setter's whole
-	// argument rather than a Viewer field this package reaches into, because
-	// pkg/ui's own fields stay unexported.
-	//
-	// invSubjectSet is whether there IS one, and it is a SEPARATE flag rather
-	// than a test of invSubject.ID (0112 spec: guard the empty-party case). A
-	// mission with no party or no start ids leaves buildInventorySubject's
-	// own ZERO subject, whose ID is 0 — a real entity id an unrelated actor
-	// may hold — so an id comparison could not tell "no subject" from "the
-	// subject is entity 0", and this flag is what does instead.
-	invSubject    ui.InventorySubject
-	invSubjectSet bool
-
-	invCodes []sim.ItemStack
-
-	// invIconCache is buildInventoryPack's own cache, keyed by item code: built
-	// once, at mission open, and never reset while the map is open, so a
-	// recompose after a grab rereads only the codes it has not resolved before.
-	invIconCache map[uint16]*image.RGBA
+	// playerPage is the local slot's page state, also keyed in pages under
+	// localSlot; pages holds every other human slot's page state by slot.
+	playerPage
+	pages map[uint32]*playerPage
 
 	// portraits is pushPortrait's own cache (portrait.go), keyed by the
 	// picture NAME rather than by a class id — two classes naming one picture
@@ -492,105 +466,14 @@ type mapWorld struct {
 	spellAtlasTried bool
 	spellIcons      map[uint16]*image.RGBA
 
-	invEquipment data.Equipment
-	// invEquipmentItems is the complete-instance half of invEquipment's
-	// change tracker. Equal codes can still carry different magic or value.
-	invEquipmentItems [sim.EquipSlots]sim.ItemInstance
-
-	// invWeaponEverEquipped records whether the subject's starting-weapon
-	// fallback has been spent since he was last seeded (openMission,
-	// switchInventorySubject): slot 1 was occupied, or its starting code was
-	// already in the pack. rearm (below) uses it to decide
-	// whether an empty slot 1 means "the starting weapon was never written
-	// into the array" (hotfix b51b439+1) or "the weapon was taken off".
-	//
-	// The bug this exists to fix: Rearm's fallback argument,
-	// mw.invParty.startWeapon, is meant only for a character whose starting
-	// weapon has never reached the array (0124's disclosed limit). But
-	// ResolveEquipmentLoadout (pkg/mapload/loadout.go) applies that fallback
-	// on every call where slot 1 reads empty, with no memory of whether it
-	// was ever real. Once 0134-what-he-wears started writing a generated
-	// character's starting weapon into the array at spawn, slot 1 is
-	// occupied from tick 1 for the ordinary case, and the fallback's only
-	// remaining effect was to reapply the starting weapon's damage after an
-	// explicit unequip left slot 1 empty again — the hero never actually
-	// fought bare-handed. This field remembers that slot 1 has been real at
-	// least once, so rearm can stop passing the fallback from then on.
-	invWeaponEverEquipped bool
-
-	// invFigureEquipment is refreshEquipment's own tracker, the same shape as
-	// invEquipment and for the identical reason — it exists as a separate
-	// field rather than one shared with rearm's — but comparing what the
-	// FIGURE was last composed from rather than what the COMBAT BLOCK was last
-	// recomputed from. The zero value at mission open is on invEquipment's own
-	// reasoning above, WITH ITS CORRECTION: openMission's call to
-	// buildInventorySubject paints the figure from the member's whole worn set
-	// (0136 FR-10d, inventory.go), and the world's array now carries that same
-	// set, so the first paced frame recomposes once from a picture that already
-	// matches. It is a recompose that changes nothing rather than one that is
-	// skipped, and the difference costs one frame's work at the open and buys
-	// the tracker one rule instead of two.
-	invFigureEquipment data.Equipment
-	// invFigureEquipmentItems is refreshEquipment's complete-instance tracker.
-	// It keeps worn popups and enchantment marks live across equal-code swaps.
-	invFigureEquipmentItems [sim.EquipSlots]sim.ItemInstance
-	// invDollGesture is raised when an inventory gesture queues a command that
-	// puts an item on the figure or takes one off, and lowered once the tick
-	// that applied it has been seen by refreshEquipment.
-	invDollGesture bool
-
-	// invLayers and invFigureLayers are the clothing layers rearm and
-	// refreshEquipment last derived from and composed. Both stay nil without a
-	// mod that adds layers.
-	invLayers, invFigureLayers []uint16
-
-	// invComposedEquipment is what the doll ACTUALLY DREW FROM last, distinct
-	// from invFigureEquipment above (C1b, round-2 adversarial review, twelfth
-	// pass). invFigureEquipment is seeded from currentFigureEquipment — a
-	// LIVE re-derivation off the running sim.World, correct by construction and
-	// blind to whatever buildInventorySubject itself composed the figure from
-	// at mission open or member switch. This field is set from that same
-	// composition's own answer (inventory.go's missionDollEquipment, called a
-	// second time at the same two call sites rather than threaded out of
-	// buildInventorySubject's fenced signature) and is kept in step by
-	// refreshEquipment's own recompose branch below, which updates both
-	// trackers together once a live change actually earns one. A caller asking
-	// "what does the doll show right now" reads this field; a caller asking
-	// "has the live entity's equipment changed since the doll was last
-	// composed" — refreshEquipment's own question — still reads
-	// invFigureEquipment, unchanged.
-	invComposedEquipment data.Equipment
-
-	// invDollSuppressSlot is refreshDollDrag's own tracker, invFigureEquipment's
-	// shape restated for one integer instead of an equipment array: which
-	// slot (1..12) the viewer currently reports mid-drag off the doll, or 0
-	// for none, LAST TOLD to the viewer (1005, "the interactive doll", item
-	// 5). The guard-then-skip this buys is the same one refreshEquipment
-	// already relies on: a drag that has not moved to a new slot since last
-	// frame costs one compare and no recompose.
-	invDollSuppressSlot int
-
-	invSkill    [data.SkillSlots]int32
-	invTraining sim.NativeTraining
-	invSkillSet bool
-
 	skillPosted map[sim.EntityID][data.SkillSlots]int32
 	// xpSeen is each owned unit's experience as the last step left it, which
 	// the next step's award is told from.
 	xpSeen map[sim.EntityID][data.SkillSlots]int32
 
-	bodyEquipment data.Equipment
 	// weaponSwap is the weapon swap key's memory and unfinished swaps
 	// (weaponswap.go).
 	weaponSwap weaponSwapState
-
-	// invParty is everything T4's recompute and resolvability test need about
-	// the subject and the installed definitions, beyond the equipment array
-	// itself — resolved once, at mission open, and never written again,
-	// chars' and art's own shape (plan D-5). See invPartyGear's own doc for
-	// each field and why it lives here rather than being re-read from ms or
-	// re-parsed from an archive on every tick.
-	invParty invPartyGear
 
 	// spellNames is the book's own NAME resolver: id to Name, resolved once off
 	// the SAME Spells collection the world's own []sim.SpellRule table was
@@ -611,6 +494,138 @@ type mapWorld struct {
 	bookRows []uint16
 	// bookIcons are the mods' own book icons by spell number.
 	bookIcons map[uint16]*image.RGBA
+}
+
+// playerPage is one player's page state: the Shop page's visit and stock, the
+// Inn page's marks, and the inventory page's subject and change trackers. The
+// mapWorld holds one per human slot; the local slot's is embedded there so the
+// drawn page reads it directly, and pages keeps the others by slot.
+type playerPage struct {
+	slot uint32
+
+	// shop is the mission's Shop: the customer waiting for the page and the
+	// stock the mission's visits trade with. It reaches no world field or save.
+	shop  missionShopState
+	visit *missionShopVisit
+
+	// questTold and questLines are the Inn page's one-shot settled-quest marks.
+	questTold  map[[4]uint32]bool
+	questLines map[[4]uint32]string
+
+	// pagePending counts the local slot's Shop deal and wear commands still
+	// waiting for the world's step; the open page keeps its own copy while one
+	// is in flight.
+	pagePending int
+
+	// invSubject is the inventory window's own subject, exactly as openMission
+	// built it (docs/0110-inventory T4; plan D-7, D-8) — held HERE, not
+	// re-read off the viewer, so paced's own per-frame refresh can hand the
+	// viewer back the SAME Figure and Slots and change only Pack.
+	invSubject    ui.InventorySubject
+	invSubjectSet bool
+
+	invCodes []sim.ItemStack
+
+	// invIconCache is buildInventoryPack's own cache, keyed by item code: built
+	// once, at mission open, and never reset while the map is open.
+	invIconCache map[uint16]*image.RGBA
+
+	invEquipment data.Equipment
+	// invEquipmentItems is the complete-instance half of invEquipment's
+	// change tracker. Equal codes can still carry different magic or value.
+	invEquipmentItems [sim.EquipSlots]sim.ItemInstance
+
+	invWeaponEverEquipped bool
+
+	invFigureEquipment      data.Equipment
+	invFigureEquipmentItems [sim.EquipSlots]sim.ItemInstance
+	invDollGesture          bool
+
+	invLayers, invFigureLayers []uint16
+
+	invComposedEquipment data.Equipment
+	invDollSuppressSlot  int
+
+	invSkill    [data.SkillSlots]int32
+	invTraining sim.NativeTraining
+	invSkillSet bool
+
+	bodyEquipment data.Equipment
+
+	invParty invPartyGear
+}
+
+// pageFor is the page state of one player slot. The local slot's is the
+// embedded value; another slot's is created on first use and kept in pages.
+func (mw *mapWorld) pageFor(slot uint32) *playerPage {
+	if slot == 0 {
+		slot = mw.localSlot
+	}
+	if slot == mw.localSlot {
+		if mw.playerPage.slot == 0 {
+			mw.playerPage.slot = slot
+		}
+		return &mw.playerPage
+	}
+	if mw.pages == nil {
+		mw.pages = map[uint32]*playerPage{}
+	}
+	p := mw.pages[slot]
+	if p == nil {
+		p = &playerPage{slot: slot, invParty: invPartyGear{
+			table: mw.playerPage.invParty.table,
+			list:  mw.playerPage.invParty.list,
+		}}
+		mw.pages[slot] = p
+	}
+	return p
+}
+
+// pagesInSlotOrder is every page the map holds, the local slot's and the
+// others in ascending slot order.
+func (mw *mapWorld) pagesInSlotOrder() []*playerPage {
+	out := []*playerPage{&mw.playerPage}
+	slots := make([]uint32, 0, len(mw.pages))
+	for slot := range mw.pages {
+		slots = append(slots, slot)
+	}
+	slices.Sort(slots)
+	for _, slot := range slots {
+		if p := mw.pages[slot]; p != nil {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// bindLocalPage moves the embedded page to slot, saving the old slot's page
+// and restoring the new one. attachLockstep calls it when the local player
+// slot becomes known.
+func (mw *mapWorld) bindLocalPage(slot uint32) {
+	if slot == 0 {
+		slot = sim.SelfSlot
+	}
+	old := mw.localSlot
+	if old == 0 {
+		old = sim.SelfSlot
+	}
+	if old != slot {
+		table, list := mw.playerPage.invParty.table, mw.playerPage.invParty.list
+		if mw.pages == nil {
+			mw.pages = map[uint32]*playerPage{}
+		}
+		saved := mw.playerPage
+		saved.slot = old
+		mw.pages[old] = &saved
+		if next := mw.pages[slot]; next != nil {
+			mw.playerPage = *next
+			delete(mw.pages, slot)
+		} else {
+			mw.playerPage = playerPage{slot: slot, invParty: invPartyGear{table: table, list: list}}
+		}
+	}
+	mw.localSlot = slot
+	mw.playerPage.slot = slot
 }
 
 // invPartyGear is invParty's own type (mapWorld, above): what rearm's
@@ -2279,6 +2294,7 @@ func newMapWorldWith(w *sim.World, sched [][]sim.Command, units *terrain.UnitSet
 	art map[sim.EntityID]*terrain.UnitClass, v *ui.Viewer) *mapWorld {
 	mw := &mapWorld{world: w, sched: sched, units: units, tiers: tiers, chars: chars,
 		art: art, view: v, localSlot: sim.SelfSlot,
+		playerPage: playerPage{slot: sim.SelfSlot},
 
 		// The portrait cache is built HERE and not beside the pack's own,
 		// which is built only for a mission that has a party: a portrait is
@@ -2487,6 +2503,7 @@ func (mw *mapWorld) frameAdvance(advance func()) {
 	mw.dropFromInventory()
 	mw.dropGoldFromPurse()
 	advance()
+	mw.refreshPlayerPages()
 	mw.refreshPack()
 	mw.view.RefreshQuests()
 	mw.refreshEquipment()
@@ -4353,8 +4370,9 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// — the same code path with a sink handed down — and what comes back is
 	// a value this tier keeps, never state on the world.
 	mw.world.SetEquipmentClassRule(mw.equipmentClassRule(equipped))
-	report := sim.StepReported(mw.world, cmds)
+	report := sim.StepReportedDeals(mw.world, cmds, &mw.deals)
 	mw.world.SetEquipmentClassRule(nil)
+	mw.observeSettledPages(report.Settled)
 	mw.keepFlightStarts(report.FlightStarts)
 	mw.noteRelocated(report.Relocations)
 	mw.rememberCreatedActors(report.CreatedActors)

@@ -24,15 +24,114 @@ func (h *heldDeals) WearDeal(ticket uint32) (sim.WearDeal, bool) {
 	return d, ok
 }
 
-// ticket is the next deal ticket; 0 is never issued.
-func (h *heldDeals) ticket() uint32 {
+// ticket is the next deal ticket for the issuing player slot; 0 is never issued.
+func (h *heldDeals) ticket(slot uint32) uint32 {
 	h.next++
-	return h.next
+	return slot<<24 | h.next&0xffffff
+}
+
+func cloneTradeDeal(d sim.TradeDeal) sim.TradeDeal {
+	out := sim.TradeDeal{Sold: slices.Clone(d.Sold), Bought: slices.Clone(d.Bought), Purse: d.Purse}
+	if d.Guard != nil {
+		g := *d.Guard
+		g.Carried = slices.Clone(g.Carried)
+		out.Guard = &g
+	}
+	return out
+}
+
+func cloneWearDeal(d sim.WearDeal) sim.WearDeal {
+	out := sim.WearDeal{Bought: slices.Clone(d.Bought), Steps: slices.Clone(d.Steps)}
+	if d.Guard != nil {
+		g := *d.Guard
+		g.Carried = slices.Clone(g.Carried)
+		out.Guard = &g
+	}
+	return out
+}
+
+// takeDealLists gathers the deal lists named by the page commands in cmds.
+func (mw *mapWorld) takeDealLists(cmds []sim.Command) (trades map[uint32]sim.TradeDeal, wears map[uint32]sim.WearDeal) {
+	for _, c := range cmds {
+		switch c.Kind {
+		case sim.KindTradeCarried:
+			if d, ok := mw.deals.trade[c.Group]; ok {
+				if trades == nil {
+					trades = map[uint32]sim.TradeDeal{}
+				}
+				trades[c.Group] = cloneTradeDeal(d)
+			}
+		case sim.KindWearCarried:
+			if d, ok := mw.deals.wear[c.Group]; ok {
+				if wears == nil {
+					wears = map[uint32]sim.WearDeal{}
+				}
+				wears[c.Group] = cloneWearDeal(d)
+			}
+		}
+	}
+	return trades, wears
+}
+
+// mergeDealLists installs the deal lists a received turn packet carried.
+func (mw *mapWorld) mergeDealLists(trades map[uint32]sim.TradeDeal, wears map[uint32]sim.WearDeal) {
+	for t, d := range trades {
+		if mw.deals.trade == nil {
+			mw.deals.trade = map[uint32]sim.TradeDeal{}
+		}
+		mw.deals.trade[t] = cloneTradeDeal(d)
+	}
+	for t, d := range wears {
+		if mw.deals.wear == nil {
+			mw.deals.wear = map[uint32]sim.WearDeal{}
+		}
+		mw.deals.wear[t] = cloneWearDeal(d)
+	}
+}
+
+// dropDealLists removes the deal lists of the page commands cmds named.
+func (mw *mapWorld) dropDealLists(cmds []sim.Command) {
+	for _, c := range cmds {
+		switch c.Kind {
+		case sim.KindTradeCarried:
+			delete(mw.deals.trade, c.Group)
+		case sim.KindWearCarried:
+			delete(mw.deals.wear, c.Group)
+		}
+	}
+}
+
+// dealGuard is the hero state a deal is computed against.
+func (mw *mapWorld) dealGuard(hero sim.EntityID, withEquipped bool) (*sim.DealGuard, bool) {
+	if mw == nil || mw.world == nil {
+		return nil, false
+	}
+	e, ok := mw.world.Entity(hero)
+	if !ok {
+		return nil, false
+	}
+	carried, ok := mw.world.CarriedStacks(hero)
+	if !ok {
+		return nil, false
+	}
+	g := &sim.DealGuard{Carried: carried, Purse: mw.world.Purse(uint32(e.Owner)), CheckEq: withEquipped}
+	if withEquipped {
+		eq, ok := mw.world.EquippedItems(hero)
+		if !ok {
+			return nil, false
+		}
+		g.Equipped = eq
+	}
+	return g, true
 }
 
 // applyHeld applies the page commands queued on mw.pending to the world a page
-// holds. The world's step runs them; the other queued commands stay queued.
+// holds. The world's step runs them; the other queued commands stay queued. In
+// lockstep the commands stay on mw.pending for the turn schedule to stamp.
 func (mw *mapWorld) applyHeld() sim.Report {
+	if mw.lockstep != nil {
+		return sim.Report{}
+	}
 	var held []sim.Command
 	kept := make([]sim.Command, 0, len(mw.pending))
 	ignored := make([]bool, 0, len(mw.pending))
@@ -45,8 +144,24 @@ func (mw *mapWorld) applyHeld() sim.Report {
 		ignored = append(ignored, i < len(mw.pendingIgnored) && mw.pendingIgnored[i])
 	}
 	mw.pending, mw.pendingIgnored = kept, ignored
-	mw.world.SetSackDocuments(mw.questDocuments())
 	return sim.StepHeld(mw.world, held, &mw.deals)
+}
+
+// observeSettledPages lowers the local page's in-flight count when a page
+// deal command settled in the world's step.
+func (mw *mapWorld) observeSettledPages(settled []sim.CommandSettled) {
+	for _, s := range settled {
+		if s.Kind != sim.KindTradeCarried && s.Kind != sim.KindWearCarried {
+			continue
+		}
+		if s.Key>>24 != mw.localSlot {
+			continue
+		}
+		p := mw.pageFor(mw.localSlot)
+		if p.pagePending > 0 {
+			p.pagePending--
+		}
+	}
 }
 
 func settledOK(rep sim.Report, kind uint8, key uint32) bool {
@@ -56,11 +171,20 @@ func settledOK(rep sim.Report, kind uint8, key uint32) bool {
 // tradeCarried is the Shop deal on hero's pack and purse, applied by the
 // world's step before it returns; it reports whether the world took it.
 func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.ItemStack, purse uint32) bool {
-	t := mw.deals.ticket()
+	guard, ok := mw.dealGuard(hero, false)
+	if !ok {
+		return false
+	}
+	t := mw.deals.ticket(mw.localSlot)
 	if mw.deals.trade == nil {
 		mw.deals.trade = map[uint32]sim.TradeDeal{}
 	}
-	mw.deals.trade[t] = sim.TradeDeal{Sold: sold, Bought: bought, Purse: purse}
+	mw.deals.trade[t] = sim.TradeDeal{Sold: sold, Bought: bought, Purse: purse, Guard: guard}
+	if mw.lockstep != nil {
+		mw.pageFor(mw.localSlot).pagePending++
+		mw.pending = append(mw.pending, sim.TradeCarried(hero, t))
+		return true
+	}
 	defer delete(mw.deals.trade, t)
 	mw.pending = append(mw.pending, sim.TradeCarried(hero, t))
 	return settledOK(mw.applyHeld(), sim.KindTradeCarried, t)
@@ -69,11 +193,20 @@ func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.Ite
 // wearCarried is the Shop deal's body changes on hero, applied by the world's
 // step before it returns; it reports whether the world took them.
 func (mw *mapWorld) wearCarried(hero sim.EntityID, bought []sim.ItemStack, steps []sim.WearStep) bool {
-	t := mw.deals.ticket()
+	guard, ok := mw.dealGuard(hero, true)
+	if !ok {
+		return false
+	}
+	t := mw.deals.ticket(mw.localSlot)
 	if mw.deals.wear == nil {
 		mw.deals.wear = map[uint32]sim.WearDeal{}
 	}
-	mw.deals.wear[t] = sim.WearDeal{Bought: bought, Steps: steps}
+	mw.deals.wear[t] = sim.WearDeal{Bought: bought, Steps: steps, Guard: guard}
+	if mw.lockstep != nil {
+		mw.pageFor(mw.localSlot).pagePending++
+		mw.pending = append(mw.pending, sim.WearCarried(hero, t))
+		return true
+	}
 	defer delete(mw.deals.wear, t)
 	mw.pending = append(mw.pending, sim.WearCarried(hero, t))
 	return settledOK(mw.applyHeld(), sim.KindWearCarried, t)
@@ -86,9 +219,39 @@ func (mw *mapWorld) openInn(v sim.BuildingVisit, privilege byte) {
 	mw.applyHeld()
 }
 
+// innRequestOffered reports whether request names an option the Inn's current
+// list holds for the visit.
+func (mw *mapWorld) innRequestOffered(v sim.BuildingVisit, request uint32) bool {
+	if request == sim.InnGiveUp {
+		_, held := v.InnHeld(mw.world)
+		return held
+	}
+	choices := v.InnOptions(mw.world)
+	if request >= sim.InnOfferKey {
+		return slices.ContainsFunc(choices, func(o sim.InnOption) bool { return o.Request == request })
+	}
+	return int(request) < len(choices)
+}
+
+func (mw *mapWorld) pendingInnOpen(v sim.BuildingVisit) bool {
+	for _, c := range mw.pending {
+		if c.Kind == sim.KindOpenInn && c.Entity == v.Entity && sim.StructureID(uint32(c.X)) == v.Structure {
+			return true
+		}
+	}
+	return false
+}
+
 // chooseInn is the visitor's request at the Inn, applied by the world's step
 // before it returns: the actors it created and whether the world took it.
 func (mw *mapWorld) chooseInn(v sim.BuildingVisit, request uint32) ([]sim.CreatedActor, bool) {
+	if mw.lockstep != nil {
+		if mw.world == nil || !mw.pendingInnOpen(v) && !mw.innRequestOffered(v, request) {
+			return nil, false
+		}
+		mw.pending = append(mw.pending, sim.ChooseInn(v, request))
+		return nil, true
+	}
 	mw.pending = append(mw.pending, sim.ChooseInn(v, request))
 	rep := mw.applyHeld()
 	return rep.CreatedActors, settledOK(rep, sim.KindChooseInn, request)
