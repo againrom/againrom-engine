@@ -51,6 +51,7 @@ func TestSavedMotion1134ContinuationFromImportWalksToRouteGoal(t *testing.T) {
 
 	t.Run("far seven-point route walks toward head goal", func(t *testing.T) {
 		w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
+		w.entities[0].ActorState = actorStatePatrol
 		m.DynamicRoute = nil
 		m.StaticRoute = []uint16{
 			uint16(16)<<8 | 20,
@@ -86,6 +87,7 @@ func TestSavedMotion1134ContinuationFromImportWalksToRouteGoal(t *testing.T) {
 
 	t.Run("far three-point route takes one step and frees list", func(t *testing.T) {
 		w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
+		w.entities[0].ActorState = actorStatePatrol
 		m.DynamicRoute = nil
 		m.StaticRoute = []uint16{
 			uint16(16)<<8 | 20,

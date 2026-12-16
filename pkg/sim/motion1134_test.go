@@ -48,6 +48,7 @@ func TestSavedMotion1134OutOfBoundsRouteCellRefusesAdmission(t *testing.T) {
 // toward it while leaving the carried lists untouched (DIV-953, MOVE-283).
 func TestSavedMotion1134InBoundsRouteCellsAtTheMapEdgeAdmit(t *testing.T) {
 	w, m, cs, bs := savedMotionFixture(t, 128, 128, 0, 0, 0, 0, 0)
+	w.entities[0].ActorState = actorStatePatrol
 	m.StaticRoute = []uint16{0}
 	m.DynamicRoute = []uint16{uint16(31)<<8 | 31}
 	importSavedMotion(t, w, m, cs, bs)

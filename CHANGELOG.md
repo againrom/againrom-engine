@@ -74,6 +74,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Multiplayer map choice now hides loose root maps whose capacity word is below two and clamps map levels to 1..4 when checking a character's strength bounds.
 - [ROM2] In a multiplayer session whose srv.cfg names deathmatch or teamplay, a blessed human hero strikes his first blow four times as hard and a blessed caster's spells are four times as strong; Bless and Curse cast in these modes never take hold; cooperative play and the campaign are unchanged.
 - [BASE] In a game for two each player has his own Shop, Inn and inventory page and the map keeps running for the other; a deal both players try at once goes to one of them, never both; single-player play is unchanged.
+- [ROM1] A guard loaded from an original save with a long route stays at his post and shoots, as in the original; a unit chasing a target after a load goes on to the same target.
 
 ### For map makers and modders
 

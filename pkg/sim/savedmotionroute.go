@@ -32,6 +32,10 @@ func (w *World) beginSavedRouteContinuation(i int, m *SavedActorMotion) bool {
 	anchor := cell{x: int32(raw[0] & 0xff), y: int32(raw[0] >> 8)}
 	var route []cell
 	if (cell{x: e.X, y: e.Y}).chebyshevTo(anchor) > anchorRadius {
+		// A guard stands (original saves game0022 to game0024).
+		if e.ActorState == actorStateGuard {
+			return false
+		}
 		// DIV-953, MOVE-283: a far saved route is not dropped; above
 		// StaticIsntNeeded (5) nodes aim at the head goal, else take one step
 		// toward it by sign and clear the route once that step finishes.

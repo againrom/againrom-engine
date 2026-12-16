@@ -40,6 +40,14 @@ func (w *World) setWalkClaim(id EntityID, c walkClaim) {
 	}
 }
 
+// claimHeld: a record's claim differs from e's search words +0x74, +0x76.
+func (w *World) claimHeld(e Entity) bool {
+	c := w.walkClaimOf(e.ID)
+	p := e.Pursuit
+	return w.motionFor(e.ID) == nil && c != (walkClaim{}) &&
+		(c.Target != packedCell(p.AimX, p.AimY) || c.Claim != packedCell(p.EndX, p.EndY))
+}
+
 func packedCell(x, y int32) uint16 { return uint16(x) | uint16(y)<<8 }
 
 // claimsWalk reports whether actor i's walk keeps a claim: a first-game
@@ -77,6 +85,10 @@ func (w *World) claimRoute(i int, tail cell) {
 	c := walkClaim{Target: binary.LittleEndian.Uint16(o.Raw[10:]), Claim: packedCell(tail.x, tail.y)}
 	c.Arrived = c.Claim == packedCell(e.X, e.Y)
 	w.setWalkClaim(e.ID, c)
+	if p := &w.entities[i].Pursuit; p.Held {
+		// +0x76 is also the held search's route end (AI-413).
+		p.EndX, p.EndY = tail.x, tail.y
+	}
 }
 
 // releaseWalkClaim is the claim release of the stand-down's member reset

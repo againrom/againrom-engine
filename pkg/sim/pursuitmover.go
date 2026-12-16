@@ -3,15 +3,16 @@ package sim
 // pursuitWalk is what actor e walks beside its held search: searched, the
 // held search itself, for the unit it attacks or for the target of its cast
 // approach; point, a cast approach to a cell.
-type pursuitWalk struct{ searched, point bool }
+type pursuitWalk struct{ searched, point, claimed bool }
 
 func (w *World) pursuitWalkOf(e Entity) pursuitWalk {
 	p := e.Pursuit
 	if way, ok := w.castApproachEntry(&e); ok {
 		target := !way.atCell && w.entities[way.entry.target].ID == p.Victim
-		return pursuitWalk{searched: p.Held && target, point: way.atCell}
+		return pursuitWalk{searched: p.Held && target, point: way.atCell, claimed: w.claimHeld(e)}
 	}
-	return pursuitWalk{searched: p.Held && e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && e.AttackTarget == p.Victim}
+	return pursuitWalk{searched: p.Held && e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && e.AttackTarget == p.Victim,
+		claimed: w.claimHeld(e)}
 }
 
 // ProjectPursuit writes actor e's pursuit search into the mover m a SAVE
@@ -71,7 +72,7 @@ func storeMoverPursuit(e Entity, walk pursuitWalk, m *[MoverLen]byte, key func(E
 		kept := moverPursuitOf(m)
 		kept.Age = held.Age
 		if kept != held {
-			putMoverPursuit(m, held, walk.searched)
+			putMoverPursuit(m, held, walk.searched, !walk.claimed)
 		}
 	}
 }

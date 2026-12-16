@@ -281,14 +281,17 @@ type moverPursuit struct {
 }
 
 // putMoverPursuit stores f. A walk writes +0x09, +0x74, +0x76 and +0x78 too,
-// so they are stored only for a search its actor pursues (shared).
-func putMoverPursuit(m *[MoverLen]byte, f moverPursuit, shared bool) {
+// so they are stored only for a search its actor pursues (shared), +0x74 and
+// +0x76 unless a walk claim holds them (words).
+func putMoverPursuit(m *[MoverLen]byte, f moverPursuit, shared, words bool) {
 	binary.LittleEndian.PutUint32(m[0x7c:], f.Key)
 	binary.LittleEndian.PutUint16(m[0x8a:], f.Count)
 	binary.LittleEndian.PutUint16(m[0x8c:], f.Aim)
 	if shared {
-		binary.LittleEndian.PutUint16(m[0x74:], f.Aim)
-		binary.LittleEndian.PutUint16(m[0x76:], f.End)
+		if words {
+			binary.LittleEndian.PutUint16(m[0x74:], f.Aim)
+			binary.LittleEndian.PutUint16(m[0x76:], f.End)
+		}
 		m[0x09], m[0x78] = f.Passes, f.Age
 	}
 }
