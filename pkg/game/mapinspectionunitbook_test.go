@@ -75,9 +75,9 @@ func TestEditorUnitBookTogglesTheUnitSpellRecord(t *testing.T) {
 			if book.Label != x.word("editor.unit.book") || book.Book == nil {
 				t.Fatalf("book field %q holds no book", book.Label)
 			}
-			caption := slices.Index(e.PopupLines(), "SPELLCASTER")
+			caption := slices.Index(e.PopupLines(), x.inspectionUTF8(x.word("editor.unit.book.uses")))
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: caption})
-			c.click(e, r, ok && caption >= 0, "the SPELLCASTER caption")
+			c.click(e, r, ok && caption >= 0, "the book caption")
 			_, boxes := e.PopupCanvasBoxes()
 			cell := slices.IndexFunc(book.Book.Cells, func(c ui.SpellEntry) bool { return c.ID != 0 && c.Dim })
 			if len(boxes) < len(book.Book.Cells) || cell < 0 {
@@ -260,5 +260,19 @@ func TestEditorDeletingAUnitTakesItsSpellRecords(t *testing.T) {
 	}
 	if !bytes.Equal(s.model.Bytes(), withBook) {
 		t.Fatal("one Undo did not restore the unit and its record")
+	}
+}
+
+// TestEditorUnitBookCaptionStandsOnAPersonWithoutMana: a first-game person
+// with no mana maximum and no spell still shows the book caption, and
+// a press on it opens the book, so the book can be set from nothing.
+func TestEditorUnitBookCaptionStandsOnAPersonWithoutMana(t *testing.T) {
+	s, _ := viewsMap(t)
+	e, c := motionWindow(t, s, "", false, false)
+	caption := slices.Index(e.PopupLines(), s.inspector.word("editor.unit.book.none"))
+	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupRow, N: caption})
+	c.click(e, r, ok && caption >= 0, "the book caption")
+	if _, boxes := e.PopupCanvasBoxes(); len(boxes) == 0 {
+		t.Fatal("the caption opened no book")
 	}
 }

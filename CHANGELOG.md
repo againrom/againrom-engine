@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [BASE] The map editor's unit window always shows USES MAGIC or DOES NOT USE MAGIC on a person's card, whatever his mana, and a click opens his spell book.
+
 ## 0.172.0
 
 ### For players

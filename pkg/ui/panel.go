@@ -459,6 +459,9 @@ func panelLabel(s PanelSubject, f PanelField, fallback string) string {
 		}
 		return strings.ToUpper(CharacterSkillName(s.Char.Mage, slot))
 	}
+	if f == PanelFieldSpellcaster && s.SpellcasterCaption != "" {
+		return s.SpellcasterCaption
+	}
 	index := map[PanelField]int{
 		PanelFieldBody: 15, PanelFieldReaction: 16, PanelFieldMind: 17, PanelFieldSpirit: 18,
 		PanelFieldHealthHeading: 19, PanelFieldManaHeading: 20, PanelFieldManaCardHeading: 20,
@@ -594,6 +597,10 @@ type PanelSubject struct {
 	// the cited card helper builds that formatted list for a monster, not for
 	// a person's own spellbook, which the mission spell bar already states.
 	KnownSpells uint32
+	// SpellcasterCaption, when set, is the SPELLCASTER caption's text and
+	// states it whatever the actor values say: the map editor's unit window
+	// sets the spell book through it.
+	SpellcasterCaption string
 }
 
 // OriginalPanelActor is the bounded actor-state projection consumed only by
@@ -1299,6 +1306,9 @@ func panelText(s PanelSubject, f PanelField) (string, bool) {
 		return "", s.OriginalPanel.Known && s.OriginalPanel.Flags&0x11 == 0 &&
 			s.OriginalPanel.Byte14A != 0 && panelDetailFull(s)
 	case PanelFieldSpellcaster:
+		if s.SpellcasterCaption != "" {
+			return "", true
+		}
 		// A creature states the caption only when it holds a spellbook: in
 		// every original creature record the experience value is nonzero, so
 		// that test alone would caption a plain animal (DIV-1809).

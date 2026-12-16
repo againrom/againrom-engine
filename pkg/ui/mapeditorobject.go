@@ -369,6 +369,19 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			blank.Name = " "
 			card = &blank
 		}
+		// A person's card states the spell book caption whatever his mana,
+		// so the book can be set on a unit that has none yet.
+		if card.Char.Band == CharacterBandPerson && slices.ContainsFunc(fields, func(f InspectionField) bool { return f.Book != nil }) {
+			shown := *card
+			word := "editor.unit.book.none"
+			for _, b := range fields {
+				if b.Book != nil && slices.ContainsFunc(b.Book.Cells, func(c SpellEntry) bool { return c.ID != 0 && !c.Dim }) {
+					word = "editor.unit.book.uses"
+				}
+			}
+			shown.SpellcasterCaption = e.editorHostText(e.word(word))
+			card = &shown
+		}
 		s.Card = card
 		s.CardFont = e.cardFont
 	}

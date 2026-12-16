@@ -214,6 +214,13 @@ func TestEditorViewsPlaceEveryHostField(t *testing.T) {
 		}
 		for _, f := range fields {
 			if unitHiddenField(kind, f) {
+				if f.Key == unitBookField {
+					// A person's card always states the caption that opens it.
+					if blocks[f.Key] != "card" {
+						t.Errorf("%s %s: placed %q, want the card's caption", kind, f.Key, blocks[f.Key])
+					}
+					continue
+				}
 				if _, shown := blocks[f.Key]; shown || showField(t, plain, c, f.Key) {
 					t.Errorf("%s %s: the unit's window edits its sack", kind, f.Key)
 				}
