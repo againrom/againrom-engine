@@ -996,25 +996,11 @@ func ShopCellPicture(art *ShopScreenArt, font, priceFont *text.Font, cell ShopCe
 // centred between the price plaque and the quantity.
 const shopTextLine = 14
 
-// shopCellLight is what a selected cell adds to each painted pixel of its
-// back: the step a clicked reward cell shows in the original's capture.
-var shopCellLight = [3]uint8{0x11, 0x18, 0x11}
-
-// lightShopCell adds shopCellLight to every painted pixel of r when lit.
+// lightShopCell whitens the back of r when lit, with the lift a chosen spell's
+// cell takes in the spell bar (liftPressedSlot).
 func lightShopCell(dst *image.RGBA, r image.Rectangle, lit bool) {
-	if !lit {
-		return
-	}
-	r = r.Intersect(dst.Bounds())
-	for y := r.Min.Y; y < r.Max.Y; y++ {
-		for x := r.Min.X; x < r.Max.X; x++ {
-			o := dst.PixOffset(x, y)
-			for c, add := range shopCellLight {
-				if a := dst.Pix[o+3]; a > 0 {
-					dst.Pix[o+c] = uint8(min(int(dst.Pix[o+c])+int(add), int(a)))
-				}
-			}
-		}
+	if lit {
+		liftPressedSlot(dst, r)
 	}
 }
 

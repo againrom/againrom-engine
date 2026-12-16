@@ -26,6 +26,7 @@ modder or developer can notice gets no entry.
 - [BASE] In the map editor one click on a unit makes it the speaker of a message on any map, with no mod, mods folder or picture; the speaker is kept in the map and shows in every mission on it and after a load.
 - [ROM2] Multiplayer Inn quests now mark their target units, send the unit of a taken intercept or raid quest toward the Inn, keep a done quest with its tick in the quest list, show an ally reward with its picture and name and draw the joined ally, and show a reward item's full card on hover.
 - [ROM2] Inn reward cells in multiplayer now show their hover card (Money, XP, the ally's name, the item's full card), and the clicked cell lights up as in the original.
+- [ROM2] The chosen Inn reward cell is now whitened like a chosen spell, and its "Selected" row is white.
 
 ## 0.172.0
 

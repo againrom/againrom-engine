@@ -97,6 +97,24 @@ func TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn(t *testi
 		return pic.RGBAAt(backAt.X, backAt.Y)
 	}
 	unlit := framePixel()
+	// The chosen cell takes the lift a chosen spell's cell takes, and its
+	// Selected row is white.
+	whites := func() int {
+		pic, _, err := v.app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame})
+		if err != nil {
+			t.Fatal(err)
+		}
+		n, r := 0, page.Seats[xp].Rect
+		for y := r.Min.Y + 0xf; y < r.Min.Y+0xf+16; y++ {
+			for x := r.Min.X + 0x28 - 30; x < r.Min.X+0x28+30; x++ {
+				if pic.RGBAAt(x, y) == (color.RGBA{255, 255, 255, 255}) {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	whiteBefore := whites()
 	x, y := pointAt(xp)
 	for _, edge := range []string{"press", "release"} {
 		if err := v.app.HeadlessPointer(edge, x, y); err != nil {
@@ -106,6 +124,16 @@ func TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn(t *testi
 	steps(2)
 	if lit := framePixel(); lit.R <= unlit.R || lit.G <= unlit.G || lit.B <= unlit.B {
 		t.Errorf("clicked experience cell back %v, want it lit above %v", lit, unlit)
+	} else {
+		lift := func(v uint8) uint8 { return v + uint8((255-int(v))*45/100) }
+		if want := (color.RGBA{lift(unlit.R), lift(unlit.G), lift(unlit.B), unlit.A}); lit != want {
+			t.Errorf("clicked experience cell back %v, want the chosen spell's lift %v", lit, want)
+		}
+	}
+	s.questAction(&seats[xp], innGet)
+	steps(2)
+	if after := whites(); after <= whiteBefore {
+		t.Errorf("Selected row has %d white pixels after the click, %d before; want it drawn white", after, whiteBefore)
 	}
 	before := len(w.Entities())
 	s.questAction(&seats[ally], innGet)

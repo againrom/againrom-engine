@@ -77,7 +77,7 @@ const (
 	// RoomCaptionMark is centred in red, clipped to the seat.
 	RoomCaptionMark
 	// RoomCaptionAt stands at At from the seat's corner, its left edge or,
-	// Centred, its middle there, in the card ink or, Marked, in red.
+	// Centred, its middle there, in the card ink or, Marked, in white.
 	RoomCaptionAt
 )
 
@@ -278,6 +278,8 @@ func drawRoomSeat(dst *image.RGBA, s RoomSeat, phase int) {
 
 var roomCaptionMarkInk = color.RGBA{R: 255, A: 255}
 
+var roomCaptionWhite = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+
 func drawRoomCaption(dst *image.RGBA, c RoomCaption, r image.Rectangle) {
 	if c.Font == nil || c.Text == "" {
 		return
@@ -297,7 +299,7 @@ func drawRoomCaption(dst *image.RGBA, c RoomCaption, r image.Rectangle) {
 			at.X -= w / 2
 		}
 		if c.Marked {
-			ink = roomCaptionMarkInk
+			ink = roomCaptionWhite
 		}
 		c.Font.Draw(dst.SubImage(r).(*image.RGBA), c.Text, at.X, at.Y, ink)
 	}

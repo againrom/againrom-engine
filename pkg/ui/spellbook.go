@@ -475,6 +475,9 @@ func liftPressedSlot(img *image.RGBA, box image.Rectangle) {
 	for y := box.Min.Y; y < box.Max.Y; y++ {
 		for x := box.Min.X; x < box.Max.X; x++ {
 			c := img.RGBAAt(x, y)
+			if c.A == 0 {
+				continue
+			}
 			img.SetRGBA(x, y, color.RGBA{liftChannel(c.R), liftChannel(c.G), liftChannel(c.B), c.A})
 		}
 	}
