@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"encoding/binary"
 	"slices"
 	"sort"
 )
@@ -274,33 +273,29 @@ func strideCell(s NativeStride, steps, total int32) cell {
 // saved plane from its record. An original-SAV import has no cost plane, so a
 // layered cell would keep the byte terrain ingest gave it; the original's own
 // LOAD does that and its first read returns a quarter (MOVE-086). The engine
-// rewrites the cells at the import instead (DIV-1842); so it does the cells a
-// standing Building's footprint opens. A native form carries the
-// plane's cost, so a form's load never calls this.
+// rewrites the cells at the import instead (DIV-1842). A native form carries
+// the plane's cost, so a form's load never calls this.
 func (w *World) RewriteImportedLayerCosts() {
 	p := w.savedCellPlanes
 	if p == nil {
 		return
 	}
 	for _, c := range w.cellRecords {
-		if w.layeredPlaneCellNow(c.Cell) || w.openedFootprintCell(c) {
+		if w.layeredPlaneCellNow(c.Cell) {
 			p.Cost[c.Cell] = w.savedCellCost(c)
 		}
 	}
 }
 
-// openedFootprintCell reports a cell record whose standing Building's footprint
-// opens the cell. The World's recompute prices it at the cracked-ground cost
-// (TERR-STRUCT-071) at mission start and at every later recompute, and a SAV
-// holds no cost plane, so the LOAD prices it the same way: the loaded World is
-// the saved one before any tick runs (DIV-1842), whichever SAV it came from.
-func (w *World) openedFootprintCell(c SavedActorCell) bool {
-	key := binary.LittleEndian.Uint32(c.Payload[12:])
-	if key == 0 {
-		return false
+// SavedCellLoadCost is the cost a LOAD gives cell key from the map's base cost:
+// the cost the import rewrites for a layered cell record, baseCost for every
+// other cell. The SAV writer compares the live cost with it (DIV-6475).
+func (w *World) SavedCellLoadCost(key uint16, baseCost uint8) uint8 {
+	c := w.motionCell(key)
+	if c == nil || !w.layeredPlaneCellNow(key) {
+		return baseCost
 	}
-	b, s, found := w.savedCellBuilding(key)
-	return found && s.Blocking&footprintBit(b, c.Cell) == 0
+	return w.savedCellCost(*c)
 }
 
 // ResetLoadedAreaCosts rebuilds the area cost entries of a native world after

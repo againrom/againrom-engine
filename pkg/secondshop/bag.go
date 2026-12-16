@@ -192,12 +192,34 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 			}
 		}
 	}
-	if out, ok := unit(it, int(in.Code>>8)&0xf, typeOf(it.Table)); ok {
+	kind := typeOf(it.Table)
+	if it.Table == Magic && magicPayloadKind(in) != 0 {
+		kind = in.Kind
+	}
+	if out, ok := unit(it, int(in.Code>>8)&0xf, kind); ok {
 		out.LoadedWord = in.LoadedWord
 		out = out.WithInnMarked(in.InnMarked())
 		return out
 	}
 	return in.Clone()
+}
+
+// magicPayloadKind is the bag type of a mission-held magic item whose effects
+// are a potion payload or a scroll's spell, else 0.
+func magicPayloadKind(in sim.ItemInstance) uint8 {
+	switch in.Kind {
+	case typePotion:
+		probe := in
+		probe.Price = 0
+		if sim.UsablePotion(probe) {
+			return in.Kind
+		}
+	case typeScroll:
+		if _, _, cast := in.CastSpell(); cast {
+			return in.Kind
+		}
+	}
+	return 0
 }
 
 // MissionUnit is bag unit u as a mission holds it (DIV-4191): the item the
@@ -253,6 +275,17 @@ func KeptUnit(in sim.ItemInstance, decode func(code uint16) sim.ItemInstance) (s
 // signedPrice reports whether table k's price can be below 0: equipment's
 // can, by a negative size sum (R2-ENGINE-2337).
 func signedPrice(k Kind) bool { return k == Armor || k == Shield || k == Weapon }
+
+// FileBagUnit reports whether a hero piece read from an original save is a bag
+// unit: FromInstance's form, except an original shield at type byte 1, which a
+// town LOAD keeps in the hero's pack (DIV-4392).
+func FileBagUnit(in sim.ItemInstance) bool {
+	if it, ok := idItem(in.Code); ok && it.Table == Shield && in.Kind == typeShield {
+		return false
+	}
+	_, ok := FromInstance(in)
+	return ok
+}
 
 // FromInstance reads one bag unit back as a shop item of quantity 1, or
 // false when the instance is not one Instance writes.

@@ -262,9 +262,9 @@ func cellStateOriginalDoor1115(t *testing.T, fromMap, bit4 bool) (*FrontEnd, *ui
 // Independent literal plane expectation for the synthetic40x40 zero ALM.
 // The square map has an eight-cell border; the raw planes retain stride256.
 // No current importer, cell constructor or projection helper builds this value.
-// loadedAt is the tick a LOAD built the World at, -1 for none. A LOAD
-// prices every cell from the install (SAV-LOAD-057), so a cost the
-// deletion restored before it is the installed 8 after it.
+// loadedAt is the tick a LOAD built the World at, -1 for none. A SAVE writes
+// the current cost of a cell whose cost differs from the map's LOAD cost, so
+// the restored deleted-cell cost is 17 after a LOAD too (DIV-6475).
 func cellStateWantPlanes1115(bit4 bool, tick, loadedAt int) *sim.SavedCellPlanes {
 	p := &sim.SavedCellPlanes{Costs: [11]byte{255, 8, 8, 9, 14, 6, 12, 11, 16, 8, 6}}
 	for i := range p.Cost {
@@ -290,9 +290,7 @@ func cellStateWantPlanes1115(bit4 bool, tick, loadedAt int) *sim.SavedCellPlanes
 			old = 0x10
 		}
 		p.Static[0x100f], p.Dynamic[0x100f] = old, old
-		if loadedAt < 1 {
-			p.Cost[0x100f] = 17
-		}
+		p.Cost[0x100f] = 17
 		if tick < 5 {
 			p.Dynamic[0x100f] |= 0x40
 		}
@@ -473,8 +471,8 @@ func TestSavedCellState1115OriginalDoorsConstructorDeletionNativeContinuation(t 
 					freshApp.SetSaveSeams(save, list, load)
 					groundAppLoad(t, freshApp, list, name)
 					after := cellStateCheck1115(t, fresh, bit4, saveAt, saveAt)
-					// Past the deletion the LOAD's cost at 100f is the install's,
-					// so the World equals the continuous one only before it.
+					// The cold LOAD takes the cell costs the SAVE wrote, so the
+					// loaded World equals the continuous one (DIV-6475).
 					if saveAt == 0 && !bytes.Equal(before.World, after.World) || !reflect.DeepEqual(before.SavedDocument.Document.World.Cells, after.SavedDocument.Document.World.Cells) || !reflect.DeepEqual(before.SavedDocument.Document.World.Blocks, after.SavedDocument.Document.World.Blocks) {
 						t.Fatal("fresh native LOAD reconstructed or lost cell lifecycle state")
 					}

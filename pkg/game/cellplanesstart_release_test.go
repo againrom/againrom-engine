@@ -674,8 +674,10 @@ func TestReleaseCellPlanesSurviveSaveColdLoadAndTicks(t *testing.T) {
 	if !ok {
 		t.Fatal("fresh mission SAV did not LOAD")
 	}
-	// A LOAD prices every cell and sets every height from the install
-	// (SAV-LOAD-057); Static and Dynamic are the SAVEd World's.
+	// A LOAD sets every height from the install (SAV-LOAD-057); Static and
+	// Dynamic are the SAVEd World's. The SAV writes every cell cost that
+	// differs from the cost the map's LOAD derives, so the LOAD holds the saved
+	// World's cost plane (DIV-6475).
 	installed, err := readOriginalCellPlanes(f.live.mission.state.Map, f.Archives.Containers, f.Table.ModTerrain())
 	if err != nil || installed == nil {
 		t.Fatal("installed constructor planes", err)
@@ -685,17 +687,8 @@ func TestReleaseCellPlanesSurviveSaveColdLoadAndTicks(t *testing.T) {
 	if loaded.Height != installed.Height || loaded.Static != saved.Static || loaded.Dynamic != saved.Dynamic {
 		t.Fatal("fresh SAVE and cold LOAD: the LOAD's planes are not the install's height over the saved blocks")
 	}
-	// The install's cost, except the cells a standing Building's footprint
-	// opens: the LOAD prices them as the saved World's recompute did (DIV-1842).
-	_, structureCells, _ := f.live.world.SavedStructures()
-	opened := map[uint16]bool{}
-	for _, c := range structureCells {
-		opened[c.Cell] = c.HasStructure
-	}
-	for key := range loaded.Cost {
-		if loaded.Cost[key] != installed.Cost[key] && (!opened[uint16(key)] || loaded.Cost[key] != saved.Cost[key]) {
-			t.Fatalf("fresh SAVE and cold LOAD: cell %04x costs %d, the install's %d, the saved World's %d", key, loaded.Cost[key], installed.Cost[key], saved.Cost[key])
-		}
+	if loaded.Cost != saved.Cost {
+		t.Fatal("fresh SAVE and cold LOAD: the LOAD's planes are not the saved World's cost")
 	}
 	assertCurrentWorldEqual(t, f.live.world, engine.live.world, "fresh SAVE and cold LOAD")
 	again, ok := cellPlaneLoad(t, cellPlaneSave(t, engine, "Cell planes engine"), "cell planes engine SAV again")

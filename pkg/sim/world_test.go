@@ -117,7 +117,7 @@ func init() {
 	// Summon's creature list is install-derived input, declared once per world.
 	worldMethods = append(worldMethods, "BlankEffectRow", "SpellCreatures", "DeclareSpellCreatures")
 	worldWriters = append(worldWriters, "DeclareSpellCreatures")
-	worldMethods = append(worldMethods, "ResetLoadedAreaCosts", "RewriteImportedLayerCosts")
+	worldMethods = append(worldMethods, "ResetLoadedAreaCosts", "RewriteImportedLayerCosts", "SavedCellLoadCost")
 	worldWriters = append(worldWriters, "ResetLoadedAreaCosts", "RewriteImportedLayerCosts")
 	// The Diary rules read install-derived rows set once per world.
 	worldMethods = append(worldMethods, "SetDiaryUnits", "CopyDiaryUnits", "KnowledgeLevel", "DiaryRows", "SetDiaryFold", "FoldDiaryLooks")
@@ -252,6 +252,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"Route":                {reflect.ValueOf(EntityID(1))},
 	"RouteCost":            {reflect.ValueOf(int32(2)), reflect.ValueOf(int32(1))},
 	"SavedSackCellKey":     {reflect.ValueOf(uint16(0))},
+	"SavedCellLoadCost":    {reflect.ValueOf(uint16(0)), reflect.ValueOf(byte(0))},
 	"ScriptRegister":       {reflect.ValueOf(int32(0))},
 	"ObjectiveState":       {reflect.ValueOf(1)},
 	"ConditionHolds":       {reflect.ValueOf(ScriptPair{})},

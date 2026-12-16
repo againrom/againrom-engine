@@ -93,8 +93,13 @@ func TestReleaseFireballUsesPartyVisiblePointFromOwnerSave(t *testing.T) {
 		live.pending[0].Spell != 2 || live.pending[0].X != targetX || live.pending[0].Y != targetY {
 		t.Fatalf("Ordinary pointer produced wrong order: %+v", live.pending)
 	}
-	live.tick()
+	// A first-game cast at a cell pays when the caster has turned to face it,
+	// so the order is paid on the tick the turn ends.
 	got, _ := live.entity(id)
+	for tick := 0; tick < 16 && got.Mana == caster.Mana; tick++ {
+		live.tick()
+		got, _ = live.entity(id)
+	}
 	wantMana := caster.Mana - int32(caster.Book.Slots[1].ManaCost)
 	if got.Mana != wantMana || got.X != caster.X || got.Y != caster.Y {
 		t.Fatalf("Party-visible Fireball did not begin in place: mana%d want%d cell%d,%d", got.Mana, wantMana, got.X, got.Y)

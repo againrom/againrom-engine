@@ -70,6 +70,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Darkness and Fire Ball now turn the right sides hostile, fallen units keep their effect timers and poison ticking, the Russian Inn enchant keeps its copy only for the marked piece, and sold items land on the shelf their record places them on.
 - [ROM2] Inn rewards now include named Scroll/SuperScroll items with their reward quantity, mage school books when the spell slot is free, and bag items filtered by each item row's class mask; the potion, map-level and training behaviour are unchanged.
 - [ROM1] [ROM2] A loaded save keeps the open passage under a building exactly as it was; in the map editor a chosen group opens in front of the Groups list.
+- [ROM1] [ROM2] A save keeps the cost of every cell exactly as it was in play (under clouds and buildings), so a loaded game goes on the same way; [ROM2] a potion in the campaign bag keeps its kind in a mission, and a shield from an original save stays in the hero's pack.
 
 ### For map makers and modders
 

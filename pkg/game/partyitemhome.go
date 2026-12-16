@@ -457,6 +457,5 @@ func secondHeroBag(chars []sav.Character) ([]sim.ItemInstance, error) {
 // type, price and effects are a bag unit's. A piece at a negative price,
 // such as magic item 0x0e4d at the original's 0xffffffff, has none.
 func secondBagUnitForm(in sim.ItemInstance) bool {
-	_, ok := secondshop.FromInstance(sim.ItemInstance{Code: in.Code, Kind: in.Kind, Price: in.Price, Effects: in.Effects})
-	return ok
+	return secondshop.FileBagUnit(sim.ItemInstance{Code: in.Code, Kind: in.Kind, Price: in.Price, Effects: in.Effects})
 }
