@@ -14,10 +14,18 @@
 # "$(go env GOCACHE).test-timings.txt"). The fast set of a package is its tests
 # under AGAINROM_FAST_LIMIT seconds (default 0.25), fastest first, while their
 # sum stays within AGAINROM_FAST_BUDGET seconds (default 25); pkg/game's sum has
-# AGAINROM_FAST_GAME_BUDGET (default 80), as the full run records its tests at
+# AGAINROM_FAST_GAME_BUDGET (default 12), as the full run records its tests at
 # about five times their seconds here and pkg/ui's at one and a half. A test
-# the file does not name runs; with no timings file every ordinary test runs.
-# A test left out runs in the full set.
+# the file does not name runs. With no timings file the script stops at once
+# (exit 2), naming the file it looked for and AGAINROM_TEST_TIMINGS;it never
+# falls back to every test, which takes 7 to 9 minutes. A test left out runs
+# in the full set. After a change to pkg/game its test binary compiles for
+# about 40 s, the longest path, so the shards and the vet pass must end in the
+# 20 s left: the game budget stays small. A shard's -skip list names every
+# test it leaves out and a Windows command line holds about 32000 characters,
+# so a shard also closes where its left-out names reach
+# AGAINROM_FAST_SHARD_CHARS characters (default 20000); pkg/game runs in
+# about six shards.
 #
 # pkg/game, pkg/ui and the other packages each have their own `go test`, side
 # by side with gofmt and the scan; pkg/game's skip list alone fills most of a
@@ -36,10 +44,11 @@ cd "$(dirname "$0")/.." || exit 2
 
 limit=${AGAINROM_FAST_LIMIT:-0.25}
 budget=${AGAINROM_FAST_BUDGET:-25}
-gamebudget=${AGAINROM_FAST_GAME_BUDGET:-80}
+gamebudget=${AGAINROM_FAST_GAME_BUDGET:-12}
 shards=${AGAINROM_FAST_GAME_SHARDS:-3}
 uishards=${AGAINROM_FAST_UI_SHARDS:-3}
 bound=${AGAINROM_FAST_BOUND:-60}
+shardchars=${AGAINROM_FAST_SHARD_CHARS:-20000}
 . scripts/timings.sh || exit 2
 timings=$(timings_file "${1:-}")
 rc=0
@@ -84,7 +93,8 @@ if [ -f "$timings" ]; then
 			for (p in per) printf "check-fast:   %s %d past the budget\n", p, per[p] | "sort"
 		}'
 else
-	echo "check-fast: no timings file $timings; every ordinary test runs"
+	echo "check-fast: no timings file $timings; name one as the argument or in AGAINROM_TEST_TIMINGS (one line per test: package, test, seconds, tab-separated)" >&2
+	exit 2
 fi
 
 # skip <package|-> [alternative] [keep] [drop] prints the skip pattern of one
@@ -110,13 +120,16 @@ skipothers=$(skip -)
 # file or one shard: one run.
 classes() {
 	[ -n "$sel" ] && [ "$2" -gt 1 ] || return 0
-	printf '%s\n' "$sel" | awk -F '\t' -v pkg="$1" -v n="$2" '
+	printf '%s\n' "$sel" | awk -F '\t' -v pkg="$1" -v n="$2" -v maxc="$shardchars" '
 		$1 == pkg && $3 == "fast" { w[substr($2, 5, 1)] += $4; total += $4 }
+		$1 == pkg && $3 != "fast" { len[substr($2, 5, 1)] += length($2) + 1 }
 		END {
 			L = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; k = 1; lo = "A"
-			for (i = 1; i < 26 && k < n; i++) {
-				c = substr(L, i, 1); acc += w[c]
-				if (acc >= total * k / n) { print lo "-" c; k++; lo = substr(L, i + 1, 1) }
+			for (i = 1; i <= 26; i++) {
+				c = substr(L, i, 1)
+				if (accl > 0 && accl + len[c] > maxc && i > 1) { print lo "-" substr(L, i - 1, 1); k++; lo = c; accl = 0 }
+				acc += w[c]; accl += len[c]
+				if (i < 26 && k < n && acc >= total * k / n) { print lo "-" c; k++; lo = substr(L, i + 1, 1); accl = 0 }
 			}
 		}'
 }
@@ -149,6 +162,18 @@ own() {
 	return "$code"
 }
 
+# ownbin <name> <skip> <ignored go test flags...> <package> runs the test binary
+# that shardrun built (-count=1, in the package's directory, as go test does).
+ownbin() {
+	local name=$1 pattern=$2 pkg start code
+	pkg=${!#}
+	start=$(now)
+	(cd "${pkg#"$module/"}" && "$bin" -test.timeout="$timeout" -test.count=1 ${pattern:+-test.skip="$pattern"})
+	code=$?
+	echo "check-fast: test binary $name $(secs "$start") s"
+	return "$code"
+}
+
 # shardrun <package> <name> <shards> [go test argument...] compiles one
 # package's test binary without go test's vet pass, then runs that vet pass
 # and the fast set's shards side by side, each shard with the arguments: vet
@@ -157,42 +182,61 @@ own() {
 # two patterns, has the testing package compile the long skip pattern again
 # for every test.
 shardrun() {
-	local pkg=$1 name=$2 n=$3 class pids= pid code=0 rest=
+	local pkg=$1 name=$2 n=$3 class pids= pid code=0 rest= run=own
 	shift 3
-	own "$name compile" "" -vet=off -run '^$' "$pkg" || return 1
-	own "$name vet" "" -run '^$' "$pkg" &
-	pids=$!
+	if [ -n "${direct:-}" ]; then
+		# The test binary is built once with -c and each shard runs it
+		# itself: a `go test` per shard spends about 3 s of its own, and
+		# at six shards side by side, 8 s, in loading and hashing packages.
+		bin=$bindir/${name//\//-}.test.exe
+		# go test -c runs the vet pass beside the link.
+		own "$name compile and vet" "" -c -o "$bin" "$pkg" || return 1
+		run=ownbin
+	else
+		own "$name compile" "" -vet=off -run '^$' "$pkg" || return 1
+		own "$name vet" "" -run '^$' "$pkg" &
+		pids=$!
+	fi
 	for class in $(classes "$pkg" "$n"); do
-		own "$name Test[$class]" "$(skip "$pkg" "[^T].*|Test|Test[^$class].*" "^Test[$class]")" -vet=off "$@" "$pkg" &
+		$run "$name Test[$class]" "$(skip "$pkg" "[^T].*|Test|Test[^$class].*" "^Test[$class]")" -vet=off "$@" "$pkg" &
 		pids="$pids $!"
 		rest="Test[A-${class#*-}].*"
 	done
-	own "$name${rest:+ rest}" "$(skip "$pkg" "$rest" "" "${rest:+^${rest%.\*}}")" -vet=off "$@" "$pkg" || code=1
+	$run "$name${rest:+ rest}" "$(skip "$pkg" "$rest" "" "${rest:+^${rest%.\*}}")" -vet=off "$@" "$pkg" || code=1
 	for pid in $pids; do
 		wait "$pid" || code=1
 	done
 	return "$code"
 }
 
+bindir=$(mktemp -d) || exit 2
+trap 'rm -rf "$bindir"' EXIT
 phase=$(now)
-shardrun "$game" pkg/game "$shards" -count=1 &
+direct=1 shardrun "$game" pkg/game "$shards" -count=1 &
 gamepid=$!
 low=1 shardrun "$ui" pkg/ui "$uishards" &
 uipid=$!
+
+# lint runs gofmt and the asset scan beside the others, so the other packages'
+# `go test` starts without waiting for them.
+lint() {
+	local gofmtphase unformatted scanphase code=0
+	gofmtphase=$(now)
+	unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
+	if [ -n "$unformatted" ]; then
+		printf '%s\n' "$unformatted"
+		echo "check-fast: gofmt lists the files above"
+		code=1
+	fi
+	echo "check-fast: gofmt $(secs "$gofmtphase") s"
+	scanphase=$(now)
+	bash scripts/check-no-game-assets.sh || code=1
+	echo "check-fast: asset scan $(secs "$scanphase") s"
+	return "$code"
+}
+lint &
+lintpid=$!
 others=$(go list ./... | grep -vx -e "$game" -e "$ui") || others=
-
-gofmtphase=$(now)
-unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
-if [ -n "$unformatted" ]; then
-	printf '%s\n' "$unformatted"
-	echo "check-fast: gofmt lists the files above"
-	rc=1
-fi
-echo "check-fast: gofmt $(secs "$gofmtphase") s"
-
-scanphase=$(now)
-bash scripts/check-no-game-assets.sh || rc=1
-echo "check-fast: asset scan $(secs "$scanphase") s"
 
 if [ -n "$others" ]; then
 	# shellcheck disable=SC2086 # one argument per package
@@ -201,6 +245,7 @@ else
 	echo "check-fast: go list found no other packages"
 	rc=1
 fi
+wait "$lintpid" || rc=1
 wait "$gamepid" || rc=1
 wait "$uipid" || rc=1
 echo "check-fast: compile and tests $(secs "$phase") s"
