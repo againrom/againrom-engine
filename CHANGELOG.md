@@ -29,6 +29,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The chosen Inn reward cell is now whitened like a chosen spell, and its "Selected" row is white.
 - [ROM1] A caster who turns to cast a book spell now pays its mana, and is refused for too little mana, on the tick he faces the target, following a moving target; a Teleport starts its countdown on that tick.
 - [ROM2] The quest card names its landmark by the building name the game shows (Crypt), marks a finished quest with a blue tick and keeps a failed one as a red row with a cross.
+- [ROM2] A multiplayer hero who dies carrying items he picked up now becomes a skeleton and is offered the return, instead of lying on the ground forever.
 
 ## 0.172.0
 

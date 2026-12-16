@@ -200,6 +200,13 @@ func (w *World) takeCarriedObject(i, index int, whole bool, otherActive ...int) 
 	}
 	if whole || old.Count == 1 {
 		w.carried[i] = slices.Delete(w.carried[i], index, index+1)
+		// An unbound stack holds a zero slot in the pack; it leaves with the
+		// stack, so each bound stack after it keeps the index its take names.
+		if old.ObjectID == 0 && w.savedObjects != nil {
+			if c := w.savedObjects.container(w.savedPackOwner(i)); c != nil && index < len(c.Items) && c.Items[index] == 0 {
+				c.Items = slices.Delete(c.Items, index, index+1)
+			}
+		}
 	} else if old.ObjectID == 0 {
 		w.carried[i][index].Count--
 	}

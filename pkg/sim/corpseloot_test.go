@@ -589,3 +589,28 @@ func TestAWorldWithADeathRoundTripsAndKeepsTheFormVersion(t *testing.T) {
 		t.Errorf("re-marshalling a world with a death gave\n % x\nwant\n % x", again, form)
 	}
 }
+
+// A body whose saved pack holds an unbound stack before a bound one is torn
+// down and pours both into its sack; a session hero's return waits on it.
+func TestSavedPackBodyWithAnUnboundStackFirstIsTornDown(t *testing.T) {
+	w := goldPickupSavedWorld(t, 31)
+	bound := ItemStack{ObjectID: 19, Code: 0x3185, Count: 1}
+	w.savedObjects.Items = []SavedItemObject{{ID: 19, Origin: SavedObjectOrigin{Kind: SavedObjectOriginal}, Value: bound}}
+	w.savedObjects.Containers = append(w.savedObjects.Containers, SavedObjectContainer{Owner: SavedObjectOwner{Kind: SavedOwnerActorPack, Entity: 7}, Present: true})
+	w.carried[0] = []ItemStack{{Code: 0x3186, Count: 1}, bound}
+	w.syncSavedPack(0)
+	_ = mustMarshal(t, w)
+	Step(w, []Command{TerminalKill(7)})
+	for tick := 0; tick < 200; tick++ {
+		if e, _ := w.Entity(7); e.CorpseRemoved() {
+			break
+		}
+		Step(w, nil)
+	}
+	if e, _ := w.Entity(7); !e.CorpseRemoved() {
+		t.Fatalf("the body was never torn down: health %d, stage %d", e.HP, e.Decay)
+	}
+	if carried, _ := w.Carried(7); len(carried) != 0 {
+		t.Fatalf("the body still carries %v", carried)
+	}
+}
