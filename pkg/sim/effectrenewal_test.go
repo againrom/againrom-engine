@@ -62,6 +62,35 @@ func TestSecondGameRenewalKeepsTheLargerMagnitudeAndDuration(t *testing.T) {
 			}
 		})
 	}
+	// Light's magnitude is the original's positive cut, so the deeper cut
+	// stays; Darkness's is negative, so the shallower stays (R2-ENGINE-1238).
+	for _, tc := range []struct {
+		name     string
+		id       uint16
+		humanoid bool
+		cuts     [2]int32
+		sight    uint8
+	}{
+		{"weaker Light after a stronger", 15, false, [2]int32{6, 3}, 4},
+		{"stronger Light after a weaker", 15, false, [2]int32{3, 6}, 4},
+		{"weaker Darkness after a stronger", 14, true, [2]int32{-6, -3}, 7},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rule := secondRow(SpellRule{ID: tc.id, TargetsUnit: true, SpellDuration: 5, EffectKind: EffectScanRange, EffectMode: EffectDuration})
+			target := spEnt(2, 3, 2)
+			target.ScanRange, target.Humanoid = 10, tc.humanoid
+			w := spWorld(t, 1, []SpellRule{rule}, spEnt(1, 2, 2), target)
+			w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+			for i, cut := range tc.cuts {
+				if !w.attachEffect(2, 1, rule, EffectScanRange, cut, 100, EffectDuration) {
+					t.Fatalf("attach %d did not land", i+1)
+				}
+			}
+			if got := w.entities[1].ScanRange; got != tc.sight || len(w.attached) != 1 {
+				t.Fatalf("sight %d with %d records, want %d and one", got, len(w.attached), tc.sight)
+			}
+		})
+	}
 }
 
 func TestSecondGameRenewalUnderAClampReturnsToTheBase(t *testing.T) {

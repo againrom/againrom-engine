@@ -20,7 +20,8 @@ func TestTerrainCostTable(t *testing.T) {
 	}}})
 	registry, ok, err := mapRegistry(memorySource{terrainCostsAddress: good}, terrainCostsAddress)
 	costs := registry.Costs
-	if err != nil || !ok || costs[1] != 3 || costs[10] != 5 || costs[2] != 8 {
+	// A missing key takes its own compiled default: Flowers 9, Savanna 11.
+	if err != nil || !ok || costs != [11]byte{255, 3, 8, 9, 14, 6, 12, 11, 16, 8, 5} {
 		t.Fatalf("installed table: %v %t %v", costs, ok, err)
 	}
 	for name, tc := range map[string]struct {
@@ -41,13 +42,12 @@ func TestTerrainCostTable(t *testing.T) {
 	}
 }
 
-// Both games' rows name one cell-plane and checker address, the first
-// game's sim address is the same file, and the second game still names no
-// sim address.
+// Both games' rows name the one map.reg address their Worlds price cells
+// with and their cell planes read (R2-ENGINE-4393).
 func TestTerrainCostAddressesOfTheGameRows(t *testing.T) {
 	first, second := filesOf(base.GameROM1), filesOf(base.GameROM2)
-	if first.terrainCosts != "world/data/map.reg" || first.planeCosts != first.terrainCosts || second.planeCosts != first.terrainCosts || second.terrainCosts != "" {
-		t.Fatalf("rows: %q %q / %q %q", first.terrainCosts, first.planeCosts, second.terrainCosts, second.planeCosts)
+	if first.planeCosts != "world/data/map.reg" || second.planeCosts != first.planeCosts {
+		t.Fatalf("rows: %q / %q", first.planeCosts, second.planeCosts)
 	}
 }
 

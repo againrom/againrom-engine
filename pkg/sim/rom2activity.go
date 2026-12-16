@@ -8,8 +8,11 @@ func (w *World) rom2ActivityMask() *rom2Activity {
 		return nil
 	}
 	var covered [32][32]bool
+	// Every actor of a human player covers, living or dead, on the map or
+	// not: the recount and the producer test no life, state or place, and the
+	// main character is passed wherever it is (R2-ENGINE-2997, R2-ENGINE-4425).
 	for _, e := range w.entities {
-		if !w.humanOwned(e) || !e.Alive() || e.OffMap {
+		if !w.humanOwned(e) {
 			continue
 		}
 		x, y := int(e.X)>>3, int(e.Y)>>3

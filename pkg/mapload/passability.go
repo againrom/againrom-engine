@@ -465,8 +465,8 @@ func Height(m *alm.Map) []byte {
 // the world it was rebuilt from.
 //
 // A Table carrying the installed map.reg cost table also yields the installed
-// terrain's constructor planes and the map's Overlay plane; a Table without one
-// (the second game, a tool without an install) yields neither.
+// terrain's constructor planes and the map's Overlay plane, in both games; a
+// Table without one (a tool without an install) yields neither.
 func Planes(m *alm.Map, t *Table) sim.Terrain {
 	out := sim.Terrain{Block: PassabilityWith(m, t), Cost: costPlane(m, t.TerrainCostTable(), t.ModTerrain()), Height: Height(m)}
 	out.StartSlots = t != nil && t.StartSlots && m != nil

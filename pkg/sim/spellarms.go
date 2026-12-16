@@ -192,6 +192,10 @@ type secondArmRow struct {
 	scoreRadius                                           int32
 	leadCandidate                                         bool
 	drawnDuration, blankCurse, keepsLarger, powerDuration bool
+	// keepsDeeperCut: the original holds the arm's sight cut as a positive
+	// magnitude it subtracts, so its renewal keeps the deeper of two cuts
+	// (Light, R2-ENGINE-1238, R2-ENGINE-3045).
+	keepsDeeperCut bool
 	// skipsFirstHealth: the first attach changes no health (R2-ENGINE-986).
 	skipsFirstHealth bool
 	noCaption        bool
@@ -221,7 +225,7 @@ var spellArms = [...]spellArm{
 		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renews},
 	{arm: 11, applies: true, drain: true, creatureAim: creatureAimVictim, second: renews},
 	{arm: 12, magnitude: lightMagnitude, formulaMagnitude: true, light: SpellLightBright, sightClass: sightNotHumanoid, creatureAim: creatureAimVictimCell,
-		caption: captionRow{kind: SpellCaptionLight, negate: true}, second: renews},
+		caption: captionRow{kind: SpellCaptionLight, negate: true}, second: secondArmRow{keepsLarger: true, keepsDeeperCut: true}},
 	{arm: 13, form: formBolt, creatureAim: creatureAimVictim, second: renews},
 	{arm: 14, applies: true, prismatic: true, form: formFan, creatureAim: creatureAimVictim, caption: captionRow{kind: SpellCaptionRays},
 		second: renews},

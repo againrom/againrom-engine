@@ -127,9 +127,7 @@ func loadDefinitionsFor(fsys *vfs.FS, g base.Game) (*Definitions, error) {
 		return nil, err
 	}
 	if haveRegistry {
-		if filesOf(g).terrainCosts != "" {
-			d.Table.TerrainCosts = &registry.Costs
-		}
+		d.Table.TerrainCosts = &registry.Costs
 		d.Table.Build.Path, d.Table.Build.Scan = &registry.Path, &registry.Scan
 	}
 	d.StartWeapon, d.StartWeaponErr = resolveStartingWeapon(f, PartySkillSlot())

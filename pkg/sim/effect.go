@@ -557,7 +557,7 @@ func (w *World) attachEffectTransaction(ti int, caster EntityID, rule SpellRule,
 			return false
 		}
 		e := &w.attached[i]
-		e.Magnitude = max(e.Magnitude, magnitude)
+		e.Magnitude = renewedMagnitude(w.spellRow(), rule, e.Magnitude, magnitude)
 		e.Remaining = max(e.Remaining, duration)
 		if !areaRow(rule.arm()).poison {
 			if !backing.apply(i) {

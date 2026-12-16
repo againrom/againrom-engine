@@ -76,6 +76,17 @@ func keepsLargerOnRepeat(s *spellRow, rule SpellRule) bool {
 	return s.second(rule).keepsLarger
 }
 
+// renewedMagnitude is the magnitude a renewal keeps of the standing old and
+// the incoming next: the larger as the original signs it. A row that keeps
+// the deeper cut holds the original's positive magnitude as a negative delta,
+// so the smaller delta is the larger magnitude.
+func renewedMagnitude(s *spellRow, rule SpellRule, old, next int32) int32 {
+	if s.second(rule).keepsDeeperCut {
+		return min(old, next)
+	}
+	return max(old, next)
+}
+
 // SpellCreature is one actor a spell creates, built by the loader from the
 // Units row Name names: the actor, its pack and what it wears.
 type SpellCreature struct {

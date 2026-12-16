@@ -35,7 +35,10 @@ func TestSecondGameActivityKeepsForceProximityAndDamageBranches(t *testing.T) {
 		x, y          int32
 		clear, damage bool
 		secondHuman   bool
-	}{{"force", 1, 1, false, false, false}, {"coarse corner", 80, 80, true, false, false}, {"damaged", 1, 1, true, true, false}, {"another human owner", 80, 80, true, false, true}} {
+		dead, offMap  bool
+	}{{"force", 1, 1, false, false, false, false, false}, {"coarse corner", 80, 80, true, false, false, false, false},
+		{"damaged", 1, 1, true, true, false, false, false}, {"another human owner", 80, 80, true, false, true, false, false},
+		{"dead player body", 80, 80, true, false, false, true, false}, {"off-map player unit", 80, 80, true, false, false, false, true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := secondGameActivityWorld(t, tc.x, tc.y)
 			if tc.secondHuman {
@@ -48,6 +51,10 @@ func TestSecondGameActivityKeepsForceProximityAndDamageBranches(t *testing.T) {
 			if tc.clear {
 				w.runInstant(ScriptInstant{Op: 39, Group: 9, HasGroup: true})
 			}
+			if tc.dead {
+				w.entities[0].HP = -1
+			}
+			w.entities[0].OffMap = tc.offMap
 			if tc.damage {
 				w.entities[indexOfEntity(w.entities, 2)].HP--
 			}

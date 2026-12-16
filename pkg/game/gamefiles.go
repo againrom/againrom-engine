@@ -84,11 +84,9 @@ type gameFiles struct {
 	itemRows func(code uint16) *mapload.ItemRows
 	// autoCastCaptions are the dialogs text lines of the automatic-casting
 	// row: its label and the three levels, or none.
-	// terrainCosts is the address of the installed Terrain cost table every
-	// World of the game prices cells with; empty keeps the compiled table.
-	terrainCosts string
-	// planeCosts is the address of the same table the cell planes and the
-	// map checker read; both games read it.
+	// planeCosts is the address of the installed Terrain cost table every
+	// World of the game prices cells with and the cell planes and the map
+	// checker read; both games read it (R2-ENGINE-4393).
 	planeCosts       string
 	autoCastCaptions []int
 	// savePages are the game's own load and save pages, or nil for the
@@ -272,7 +270,6 @@ var firstGameFiles = gameFiles{
 	creatureBooks:   mapload.FirstGameCreatureBooks,
 	itemNameKeys:    ItemNameKeyAddress,
 	itemNamer:       mapload.CodeItemNamer,
-	terrainCosts:    terrainCostsAddress,
 	planeCosts:      terrainCostsAddress,
 	dialogueDefault: dialogueDefaultText,
 
