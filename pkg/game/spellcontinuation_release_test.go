@@ -25,6 +25,7 @@ type spellContinuationWitness struct {
 	Remaining  uint16
 	ImpactTick uint16
 	Spell      uint16
+	Path       [][]int32
 }
 
 func TestReleaseSpellSAVContinuation(t *testing.T) {
@@ -93,10 +94,10 @@ func spellSAVContinuation(t *testing.T, spell uint16) {
 		}
 		for tick := uint16(1); tick <= want.ImpactTick; tick++ {
 			f.live.tick()
-			for _, v := range want.Victims {
+			for i, v := range want.Victims {
 				got := world1170Entity(t, f, v.Target).HP
-				if tick < want.ImpactTick && got != v.Before {
-					t.Fatal("early effect", tick, got)
+				if tick < want.ImpactTick && got != want.Path[tick-1][i] {
+					t.Fatal("early effect", tick, got, want.Path[tick-1][i])
 				}
 				if tick == want.ImpactTick && got != v.After {
 					t.Fatal("payload differs from uninterrupted native play", got, v.After)
@@ -260,10 +261,15 @@ func spellSAVContinuation(t *testing.T, spell uint16) {
 	path := saveCorpseMission(t, f, t.TempDir())
 	for range int(want.ImpactTick) {
 		f.live.tick()
+		var hp []int32
+		for _, v := range want.Victims {
+			hp = append(hp, world1170Entity(t, f, v.Target).HP)
+		}
+		want.Path = append(want.Path, hp)
 	}
 	for i := range want.Victims {
 		v := &want.Victims[i]
-		v.After = world1170Entity(t, f, v.Target).HP
+		v.After = want.Path[len(want.Path)-1][i]
 		if v.After >= v.Before {
 			t.Fatal("native positive witness did no damage", *v)
 		}
