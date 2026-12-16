@@ -102,7 +102,11 @@ type gameFiles struct {
 	// multiplayerMaps states the multiplayer map choice filter and level
 	// column rule (SESS-100, R2-ASSET-403, R2-ENGINE-1842).
 	multiplayerMaps MultiplayerMapRule
-	sessionConfig   string
+	// netSeats are the host's and joined player's roster numbers in a network
+	// session. The second game seats humans above the map's own Players at 16
+	// and 17 (R2-ENGINE-2070, R2-ASSET-238); the first game keeps 1 and 2.
+	netSeats      [2]uint32
+	sessionConfig string
 	// savesOnExperience: a session's experience award writes the character
 	// file when its last write is more than 15 seconds old (R2-ENGINE-2170).
 	savesOnExperience bool
@@ -254,6 +258,7 @@ var firstGameFiles = gameFiles{
 	boundedSaveView:   true,
 	characterDelete:   true,
 	multiplayerMaps:   MultiplayerMapRule{MinWord70: 2},
+	netSeats:          [2]uint32{sim.SelfSlot, netSecondSlot},
 	characters:        firstCharacterFiles,
 	orderThresholds:   true,
 	heroSavedType:     true,
@@ -401,6 +406,7 @@ var secondGameFiles = gameFiles{
 	savePages:         secondSavePages,
 	ownSaves:          true,
 	multiplayerMaps:   MultiplayerMapRule{MinWord70: 2, ShowLevel: true, Extras: true, LevelMin: 1, LevelMax: 4},
+	netSeats:          [2]uint32{netSecondGameSeat, netSecondGameSeat + 1},
 	sessionConfig:     "srv.cfg",
 	savesOnExperience: true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).

@@ -56,13 +56,17 @@ func TestGameMenuContextReadsLiveOrderedRelations(t *testing.T) {
 	w2, err := sim.NewRelatedWorld(1, scenarioBounds, sim.ModeCanonical, sim.Terrain{}, []sim.Entity{
 		scenarioFighter(1, sim.SelfSlot, 1, 1),
 		scenarioFighter(2, 5, 4, 1),
+		scenarioFighter(3, 7, 5, 1),
 	}, s2, sim.Relations{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	w2.SeatHuman(sim.SelfSlot)
+	w2.SeatHuman(5)
 	mw2 := &mapWorld{world: w2, localSlot: sim.SelfSlot}
 	ctx2 := gameMenuContext(mw2, false, "")
-	// R2-ENGINE-4440: no compare with the local Player, so its row is listed.
+	// R2-ENGINE-4440: no compare with the local Player, so its row is listed;
+	// the map Player owning unit 3 is no human Player and is not a row.
 	if len(ctx2.Relations) != 2 || ctx2.Relations[0].Slot != sim.SelfSlot || ctx2.Relations[1].Slot != 5 {
 		t.Fatalf("second game rows %+v, want the local Player and slot 5", ctx2.Relations)
 	}

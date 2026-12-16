@@ -13,19 +13,32 @@ import (
 	"againrom/pkg/ui"
 )
 
-// netSecondSlot is the roster slot the joined player's party takes; the
-// host's takes the single-player slot.
+// netSecondSlot is the roster slot the joined player's party takes in the
+// first game; the host's takes the single-player slot.
 const netSecondSlot = 2
+
+// netSecondGameSeat is the first roster number a second-game human takes in
+// a network session: registration starts at 16 for a human Player after the
+// map's own Players, which take 1..15 (R2-ENGINE-2070, R2-ASSET-238).
+const netSecondGameSeat = 16
 
 // netJoinWait bounds the dial of a join.
 const netJoinWait = 10 * time.Second
 
+// netSeatSlots returns the host's and joined player's roster numbers from the
+// game's file row.
+func (f *FrontEnd) netSeatSlots() (host, join uint32) {
+	seats := f.files().netSeats
+	return seats[0], seats[1]
+}
+
 // netSeat is a network map session's part of the session start: the local
-// slot, both players' parties and purses (the host's first), the random
-// session both worlds start from, the transport, and the live map once the
-// schedule is attached.
+// slot, both players' seats, parties and purses (the host's first), the
+// random session both worlds start from, the transport, and the live map once
+// the schedule is attached.
 type netSeat struct {
 	local   uint32
+	seats   [2]uint32 // the host's and joined player's roster numbers
 	parties [2][]mapload.PartyMember
 	purses  [2]uint32
 	// options are the players' stored game options, the local player's
@@ -45,12 +58,36 @@ type netSeat struct {
 	finishMap func(*mapWorld) string
 }
 
-// others is the second player's seat; none for a single-player session.
+// otherSlot is the other human player's roster slot.
+func (n *netSeat) otherSlot() uint32 {
+	if n.local == n.seats[0] {
+		return n.seats[1]
+	}
+	return n.seats[0]
+}
+
+// localPurse is the local player's purse; the purses are host first.
+func (n *netSeat) localPurse() uint32 {
+	if n.local == n.seats[0] {
+		return n.purses[0]
+	}
+	return n.purses[1]
+}
+
+// otherPurse is the other human player's purse; the purses are host first.
+func (n *netSeat) otherPurse() uint32 {
+	if n.local == n.seats[0] {
+		return n.purses[1]
+	}
+	return n.purses[0]
+}
+
+// others is the other human player's seat; none for a single-player session.
 func (n *netSeat) others() []otherSeat {
 	if n == nil {
 		return nil
 	}
-	return []otherSeat{{slot: netSecondSlot, purse: n.purses[1]}}
+	return []otherSeat{{slot: n.otherSlot(), purse: n.otherPurse()}}
 }
 
 // randomSession is the session both peers start from; nil for a
@@ -74,14 +111,18 @@ func (n *netSeat) hostSmoothRegen() *bool {
 }
 
 // startParty is the party both worlds are built with, the host's members
-// first and the second player's under its slot, and the host's purse.
+// first under the host's seat and the second player's under the joined seat,
+// and the local player's purse.
 func (n *netSeat) startParty() ([]mapload.PartyMember, uint32) {
 	party := mapload.CloneParty(n.parties[0])
+	for i := range party {
+		party[i].Owner = n.seats[0]
+	}
 	for _, p := range mapload.CloneParty(n.parties[1]) {
-		p.Owner = netSecondSlot
+		p.Owner = n.seats[1]
 		party = append(party, p)
 	}
-	return party, n.purses[0]
+	return party, n.localPurse()
 }
 
 // attach binds the opened map to the turn schedule over the transport and
@@ -105,10 +146,7 @@ func (n *netSeat) attach(mw *mapWorld, profile *PersistenceContext) error {
 			}
 		})
 	}
-	other := uint32(netSecondSlot)
-	if n.local == netSecondSlot {
-		other = sim.SelfSlot
-	}
+	other := n.otherSlot()
 	var party []mapload.PartyMember
 	if mw.mission != nil && mw.mission.state != nil {
 		party = mw.mission.state.Party
@@ -397,10 +435,11 @@ func (g *netGame) connected(t *netTransport) {
 }
 
 func (g *netGame) slot() uint32 {
+	host, join := g.f.netSeatSlots()
 	if g.host {
-		return sim.SelfSlot
+		return host
 	}
-	return netSecondSlot
+	return join
 }
 
 func (g *netGame) refuse(line string) {
@@ -417,7 +456,7 @@ func (g *netGame) SelectMap(source string) {
 	if g.t != nil {
 		st := g.self
 		st.Gen, st.Begin = g.gen, false
-		if err := g.t.Send(TurnPacket{Player: sim.SelfSlot, Start: &st}); err != nil {
+		if err := g.t.Send(TurnPacket{Player: g.slot(), Start: &st}); err != nil {
 			g.refuse(g.f.Words.Engine.Text("session.net.lost"))
 		}
 	}
@@ -473,7 +512,7 @@ func (g *netGame) Start() {
 	rs := g.f.randomService().Fresh(clockSessionSeed())
 	st := g.self
 	st.Gen, st.Begin, st.Random = g.gen, true, rs
-	if err := g.t.Send(TurnPacket{Player: sim.SelfSlot, Start: &st}); err != nil {
+	if err := g.t.Send(TurnPacket{Player: g.slot(), Start: &st}); err != nil {
 		g.refuse(g.f.Words.Engine.Text("session.net.lost"))
 		return
 	}
@@ -550,15 +589,16 @@ func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, 
 			return nil, err
 		}
 	}
+	hostSlot, joinSlot := f.netSeatSlots()
 	n := &netSeat{
-		local: sim.SelfSlot, random: rs, transport: t, parties: parties, purses: purses,
+		local: hostSlot, seats: [2]uint32{hostSlot, joinSlot}, random: rs, transport: t, parties: parties, purses: purses,
 		options: [2]netOptions{starts[0].Options, starts[1].Options},
 		f:       f, file: file, source: source, host: host, gen: gen, peerName: starts[1].Name,
 	}
 	if host {
 		n.smoothRegen = starts[0].SmoothRegen
 	} else {
-		n.local = netSecondSlot
+		n.local = joinSlot
 		n.parties[0], n.parties[1] = n.parties[1], n.parties[0]
 		n.purses[0], n.purses[1] = n.purses[1], n.purses[0]
 		n.smoothRegen = starts[1].SmoothRegen

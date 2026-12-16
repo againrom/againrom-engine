@@ -21,12 +21,26 @@ const (
 
 // SeatHuman makes slot a human player's for a network start, whatever the
 // map's Player table says of it. Like the rest of the human set it is not
-// in the byte form or the digest; both peers seat the same slots.
+// in the byte form or the digest; both peers seat the same slots. A seat
+// away from SelfSlot ends SelfSlot's implicit single-player human role.
 func (w *World) SeatHuman(slot uint32) {
 	if slot == 0 || slot >= scriptprofile.MaxPlayers {
 		return
 	}
 	w.humanSlots[slot] = humanSlotSeated
+	if slot != SelfSlot && w.humanSlots[SelfSlot] == humanSlotHuman {
+		w.humanSlots[SelfSlot] = humanSlotComputer // a sync that ran before the seat set it
+	}
+}
+
+// seatedAwayFromSelf reports whether a start seated a human off SelfSlot.
+func (w *World) seatedAwayFromSelf() bool {
+	for slot := uint32(1); slot < scriptprofile.MaxPlayers; slot++ {
+		if slot != SelfSlot && w.humanSlots[slot] == humanSlotSeated {
+			return true
+		}
+	}
+	return false
 }
 
 type PlayerParticipant struct {
@@ -121,7 +135,8 @@ func (w *World) playerControlledSlot(slot uint32) bool {
 
 // HumanOwner reports whether owner is a human player slot of this world. The
 // set is held by the world and is not saved or hashed; a world whose set has
-// not been derived holds the single-player set, SelfSlot alone.
+// not been derived holds the single-player set, SelfSlot alone, unless a
+// network start seated a human away from SelfSlot.
 func (w *World) HumanOwner(owner uint32) bool {
 	if owner == 0 || owner >= scriptprofile.MaxPlayers {
 		return false
@@ -132,7 +147,7 @@ func (w *World) HumanOwner(owner uint32) bool {
 	case humanSlotComputer:
 		return false
 	default:
-		return owner == SelfSlot
+		return owner == SelfSlot && !w.seatedAwayFromSelf()
 	}
 }
 
@@ -151,11 +166,12 @@ func (w *World) HumanOwners() []uint32 {
 // participant words. SelfSlot is always in the set, and an absent table or an
 // unlisted or ambiguous slot adds no other human owner (DIV-1569).
 func (w *World) syncHumanSlots() {
+	offSelf := w.seatedAwayFromSelf()
 	for slot := uint32(1); slot < scriptprofile.MaxPlayers; slot++ {
 		if w.humanSlots[slot] == humanSlotSeated {
 			continue
 		}
-		if slot == SelfSlot {
+		if slot == SelfSlot && !offSelf {
 			w.humanSlots[slot] = humanSlotHuman
 		} else {
 			w.humanSlots[slot] = humanSlotComputer
@@ -175,7 +191,7 @@ func (w *World) syncHumanSlots() {
 		if p.Slot == 0 || p.Slot >= scriptprofile.MaxPlayers || counts[p.Slot] != 1 {
 			continue
 		}
-		if p.Slot == SelfSlot {
+		if p.Slot == SelfSlot || w.humanSlots[p.Slot] == humanSlotSeated {
 			continue
 		}
 		if s.Participants[i].Value == 0 {
@@ -190,12 +206,15 @@ func (w *World) slotControl(slot uint32) (owned, human bool) {
 	if slot == 0 {
 		return false, false
 	}
+	if w.humanSlots[slot] == humanSlotSeated {
+		return true, true
+	}
 	if s := w.currentPlayers; s != nil && s.ParticipantsPresent {
 		at := -1
 		for i, p := range s.Players {
 			if p.Slot == slot {
 				if at >= 0 {
-					return true, slot == SelfSlot
+					return true, w.HumanOwner(slot)
 				}
 				at = i
 			}
@@ -204,7 +223,7 @@ func (w *World) slotControl(slot uint32) (owned, human bool) {
 			return true, s.Participants[at].Value == 0
 		}
 	}
-	return true, slot == SelfSlot
+	return true, w.HumanOwner(slot)
 }
 
 // RestorePlayerParticipants replaces the complete exact-ID carrier atomically.

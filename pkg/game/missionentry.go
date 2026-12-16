@@ -50,6 +50,8 @@ type mapEntry struct {
 	outposts *sim.OutpostMap
 	// local says what a fresh entry does with the Player at the local slot.
 	local localRule
+	// localSlot is the local human player's roster number; zero is SelfSlot.
+	localSlot uint32
 	// bank says whether a new game's candidate is seated with the bank.
 	bank bankRule
 	// advance is the filler's end for the map's notices over the driver's.
@@ -143,26 +145,34 @@ func (e mapEntry) declareOutposts(w *sim.World) {
 	}
 }
 
-// seatLocalHuman sets the control word of the Player at the local slot to the
-// human value when the entry asks for it and the world holds a Players record.
-// A multiplayer map authors that slot as a computer's, which leaves no unit
-// of the party's side to keep the computer Groups' activity gate open.
+// localRosterSlot is the local human player's roster number.
+func (e mapEntry) localRosterSlot() uint32 {
+	if e.localSlot != 0 {
+		return e.localSlot
+	}
+	return sim.SelfSlot
+}
+
+// seatLocalHuman makes the local player and the network session's other human
+// players human owners, whether or not the map's Player table lists their
+// slots, and sets their control words to the human value when the table holds
+// their Players. A multiplayer map authors those slots as computers', which
+// leaves no unit of the party's side to keep the computer Groups' activity
+// gate open.
 func (e mapEntry) seatLocalHuman(w *sim.World) error {
 	if e.local != localHuman {
 		return nil
 	}
-	// A network start's other human players are seated whether or not the
-	// map's Player table lists their slots.
+	slots := []uint32{e.localRosterSlot()}
 	for _, o := range e.others {
-		w.SeatHuman(o.slot)
+		slots = append(slots, o.slot)
+	}
+	for _, slot := range slots {
+		w.SeatHuman(slot)
 	}
 	players, ok := w.CurrentPlayers()
 	if !ok {
 		return nil
-	}
-	slots := []uint32{sim.SelfSlot}
-	for _, o := range e.others {
-		slots = append(slots, o.slot)
 	}
 	for _, slot := range slots {
 		at := slices.IndexFunc(players, func(p sim.SavedGroupPlayer) bool { return p.Slot == slot })
@@ -237,6 +247,7 @@ func campaignEntry(guests guestSeats) mapEntry {
 		exit:      ui.GameMenuExitToMain,
 		outposts:  nil,
 		local:     localAuthored,
+		localSlot: 0,
 		bank:      bankOwn,
 		advance:   campaignAdvance,
 		guests:    guests,
@@ -254,6 +265,10 @@ func sessionEntry(s *mapSession) mapEntry {
 	if s.bank {
 		bank = bankSeated
 	}
+	var localSlot uint32
+	if s.net != nil {
+		localSlot = s.net.local
+	}
 	return mapEntry{
 		source:    s.entry.Source,
 		party:     partyKept,
@@ -264,6 +279,7 @@ func sessionEntry(s *mapSession) mapEntry {
 		exit:      ui.GameMenuExitLeavesMap,
 		outposts:  &sim.OutpostMap{Rule: sim.SessionOutpostRule},
 		local:     localHuman,
+		localSlot: localSlot,
 		bank:      bank,
 		advance: func(_ missionPorts, _ int, ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 			return s.advance(ms, driver)

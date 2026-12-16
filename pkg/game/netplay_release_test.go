@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"againrom/pkg/base"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -178,19 +179,55 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 	if host.Screen() != ui.ScreenMap || join.Screen() != ui.ScreenMap {
 		t.Fatalf("screens %v and %v after Create: %s / %s", host.Screen(), join.Screen(), host.HeadlessMessage(), join.HeadlessMessage())
 	}
+	hostSlot, joinSlot := hostF.netSeatSlots()
 	mwH, mwJ := hostF.live, joinF.live
-	if mwH.localSlot != sim.SelfSlot || mwJ.localSlot != netSecondSlot || mwH.lockstep == nil || mwJ.lockstep == nil {
-		t.Fatalf("local slots %d and %d, schedules %v and %v", mwH.localSlot, mwJ.localSlot, mwH.lockstep != nil, mwJ.lockstep != nil)
+	if mwH.localSlot != hostSlot || mwJ.localSlot != joinSlot || mwH.lockstep == nil || mwJ.lockstep == nil {
+		t.Fatalf("local slots %d and %d, want %d and %d; schedules %v and %v",
+			mwH.localSlot, mwJ.localSlot, hostSlot, joinSlot, mwH.lockstep != nil, mwJ.lockstep != nil)
 	}
 	if mwH.world.Hash() != mwJ.world.Hash() {
 		t.Fatalf("the two engines start different worlds: %#x and %#x", mwH.world.Hash(), mwJ.world.Hash())
 	}
-	if got := mwH.world.HumanOwners(); !slices.Equal(got, []uint32{sim.SelfSlot, netSecondSlot}) {
-		t.Fatalf("human players %v, want both slots", got)
+	if got := mwH.world.HumanOwners(); !slices.Equal(got, []uint32{hostSlot, joinSlot}) {
+		t.Fatalf("human players %v, want %d and %d", got, hostSlot, joinSlot)
+	}
+	if hostF.Base().Profile.GameOf() == base.GameROM2 {
+		_, joinParty := partyOf(mwH.mission.state, joinSlot)
+		if len(joinParty) == 0 {
+			t.Fatalf("joiner slot %d has no party at start", joinSlot)
+		}
+		for _, mw := range []*mapWorld{mwH, mwJ} {
+			owned := 0
+			for _, e := range mw.world.Entities() {
+				if e.Owner != joinSlot {
+					continue
+				}
+				owned++
+				if !slices.Contains(joinParty, e.ID) {
+					t.Fatalf("engine of slot %d: joiner slot %d owns map unit %d (party %v)",
+						mw.localSlot, joinSlot, e.ID, joinParty)
+				}
+			}
+			if owned != len(joinParty) {
+				t.Fatalf("engine of slot %d: joiner slot %d owns %d units, party holds %d",
+					mw.localSlot, joinSlot, owned, len(joinParty))
+			}
+		}
+		for _, mw := range []*mapWorld{mwH, mwJ} {
+			ctx := gameMenuContext(mw, false, "")
+			var got []uint32
+			for _, r := range ctx.Relations {
+				got = append(got, r.Slot)
+			}
+			if !slices.Equal(got, []uint32{hostSlot, joinSlot}) {
+				t.Fatalf("engine of slot %d: Diplomacy rows %v, want the players %d and %d",
+					mw.localSlot, got, hostSlot, joinSlot)
+			}
+		}
 	}
 
 	// Each player moves his own hero; both screens see both move.
-	hostHero, joinHero := netPlayHero(t, mwH, sim.SelfSlot), netPlayHero(t, mwJ, netSecondSlot)
+	hostHero, joinHero := netPlayHero(t, mwH, hostSlot), netPlayHero(t, mwJ, joinSlot)
 	mwH.enqueue(uint32(hostHero.ID), int(hostHero.X)+3, int(hostHero.Y))
 	mwJ.enqueue(uint32(joinHero.ID), int(joinHero.X), int(joinHero.Y)+3)
 	const turns = 3 * LockstepHashInterval
@@ -199,7 +236,7 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 		lockstepTurnWithin(t, mwJ, turn)
 	}
 	for _, mw := range []*mapWorld{mwH, mwJ} {
-		for slot, want := range map[uint32]struct{ heal, formation int }{sim.SelfSlot: {0, 0}, netSecondSlot: {2, 2}} {
+		for slot, want := range map[uint32]struct{ heal, formation int }{hostSlot: {0, 0}, joinSlot: {2, 2}} {
 			percent, _ := mw.world.AutoHealing(slot)
 			mode, _ := mw.world.CommandFormationMode(slot)
 			if got := map[uint32]int{100: 0, 50: 1, 0: 2}[percent]; got != want.heal || int(sim.FormationSettingOfMode(mode)) != want.formation {
@@ -324,7 +361,7 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 		t.Fatalf("second map after %d turns: hashes %#x and %#x, verified %d and %d", turns,
 			mwH.world.Hash(), mwJ.world.Hash(), mwH.lockstep.hashes.verifiedTurns, mwJ.lockstep.hashes.verifiedTurns)
 	}
-	joinHero = netPlayHero(t, mwJ, netSecondSlot)
+	joinHero = netPlayHero(t, mwJ, joinSlot)
 
 	// A forced divergence of the joined world ends the session on both at the
 	// next digest boundary, with the line naming the turn; the notice's

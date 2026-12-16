@@ -441,7 +441,7 @@ func seatTownPurse(c carrierSeat) error {
 	if r.initialPurse != nil {
 		gold = *r.initialPurse
 	}
-	ms.World.SetPurse(sim.SelfSlot, gold)
+	ms.World.SetPurse(r.fill.localRosterSlot(), gold)
 	for _, o := range r.fill.others {
 		ms.World.SetPurse(o.slot, o.purse)
 	}
