@@ -556,6 +556,9 @@ func TestSecondMissionFileWithTheWholeStoreLoads(t *testing.T) {
 	if s.x != 11 || s.y != 21 || s.hp != 29 || s.mana != 75 || s.held != 0x812d {
 		t.Fatalf("hero %+v", s)
 	}
+	if name := loaded.LiveParty()[0].Name; name != "Hero" {
+		t.Fatalf("the loaded hero is named %q, want the store's Character/Name", name)
+	}
 	if groups, _, present := loaded.live.world.SavedGroups(); !present || len(groups) != 1 {
 		t.Fatalf("%d saved Groups, present %v", len(groups), present)
 	}

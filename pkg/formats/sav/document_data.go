@@ -702,7 +702,7 @@ func documentDataFromDocument(d *saveDocument, origins *[]DocumentObjectOrigin) 
 	if d == nil || d.archive == nil || d.state == nil || d.campaign == nil {
 		return DocumentData{}, fmt.Errorf("sav: incomplete document")
 	}
-	if err := documentDataEnvelope(d.version, d.label, d.archive.head.MapName, d.archive.marker, d.archive.global); err != nil {
+	if err := documentDataEnvelope(d.version, d.label, d.archive.head.MapName, d.archive.marker, d.archive.global, d.profile().markerPair); err != nil {
 		return DocumentData{}, err
 	}
 	if _, err := worldStateSerializedSize(d.state); err != nil {
@@ -985,7 +985,11 @@ func saveDocumentFromDataIndexedMode(data DocumentData, permutation []uint16, bo
 	if data.Version != DocumentDataVersion {
 		return nil, fmt.Errorf("sav: unsupported document data version %d", data.Version)
 	}
-	if err := documentDataEnvelope(data.FileVersion, data.Label, data.Head.MapName, data.Marker, data.GlobalDWord); err != nil {
+	prof, err := ProfileNamed(data.Game)
+	if err != nil {
+		return nil, err
+	}
+	if err := documentDataEnvelope(data.FileVersion, data.Label, data.Head.MapName, data.Marker, data.GlobalDWord, prof.markerPair); err != nil {
 		return nil, err
 	}
 	if err := (&documentDataBudget{}).check(reflect.ValueOf(data), 0); err != nil {
@@ -998,10 +1002,6 @@ func saveDocumentFromDataIndexedMode(data DocumentData, permutation []uint16, bo
 		return nil, err
 	}
 	if err := validateDocumentRoots(data); err != nil {
-		return nil, err
-	}
-	prof, err := ProfileNamed(data.Game)
-	if err != nil {
 		return nil, err
 	}
 	if prof.scenarioTail {
@@ -1077,11 +1077,11 @@ func saveDocumentFromDataIndexedMode(data DocumentData, permutation []uint16, bo
 	return &saveDocument{version: data.FileVersion, label: cityDataCopy(data.Label), archive: a, state: s, campaign: &campaign, second: cloneSecondTail(data.SecondTail)}, nil
 }
 
-func documentDataEnvelope(version uint32, label []byte, mapName string, marker, global uint32) error {
+func documentDataEnvelope(version uint32, label []byte, mapName string, marker, global uint32, markerPair bool) error {
 	if version < MinVersion || len(label) >= 256 || bytes.IndexByte(label, 0) >= 0 || len(mapName) >= 0xff {
 		return fmt.Errorf("sav: document version/label/map envelope is invalid")
 	}
-	if marker != 0xbadface1 && global != 0 {
+	if !markerPair && marker != 0xbadface1 && global != 0 {
 		return fmt.Errorf("sav: document global value has no active marker arm")
 	}
 	return nil
@@ -1299,7 +1299,7 @@ func validateDocumentArchive(a *archiveDocument) error {
 	if err := add(uint64(8 + 1 + len(a.head.MapName) + 44 + 12 + 1 + 4 + 400)); err != nil {
 		return err
 	}
-	if a.marker == 0xbadface1 {
+	if a.marker == 0xbadface1 || a.profile().markerPair {
 		if err := add(4); err != nil {
 			return err
 		}

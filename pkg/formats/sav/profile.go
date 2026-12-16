@@ -62,6 +62,13 @@ type Profile struct {
 	// header's blob length and seeks the tail by its blob end, with no test
 	// of one against the other (R2-ENGINE-723).
 	localHeader bool
+	// markerPair is that the document reads both trailer marker dwords
+	// whatever the first holds (R2-SESSION-774).
+	markerPair bool
+	// wordSelection is that Objects/Selection is read through the word-array
+	// reader: an int array gives each dword's low word and a scalar int gives
+	// one word, the zero-extended low byte of its value (R2-ENGINE-4202).
+	wordSelection bool
 	// itemWord is that LOAD reads an Item's +0xe (R2-SESSION-314) and +0x47
 	// (R2-ENGINE-210).
 	itemWord bool
@@ -111,7 +118,7 @@ var FirstGame = &Profile{Magic: Magic, programmes: programmes, group: groupProgr
 // 24 holds the main skill and the five school experiences (R2-ENGINE-320).
 var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgrammes(), group: groupProgramme,
 	cellLen: secondCellLen, cellTriggerAt: 0x34, cellFootprintAt: 0x2c, cellEmbeddedKeyAt: 0x3a, sessionLen: secondSessionLen, session: secondSessionLayout, leafState: true,
-	extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true, shortcutBytes: -1, scenarioTail: true, localHeader: true, itemWord: true, form: secondForm,
+	extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true, shortcutBytes: -1, scenarioTail: true, localHeader: true, markerPair: true, wordSelection: true, itemWord: true, form: secondForm,
 	creatureSpells: secondCreatureSpells}
 
 // secondForm is the second game's records written from an engine document:
@@ -250,6 +257,14 @@ func (f *File) profile() *Profile {
 // PlayerFormation is the raw Player member that holds the formation block,
 // false where no claim places one.
 func (p *Profile) PlayerFormation() (string, bool) { return p.playerFormation, p.playerFormation != "" }
+
+// WordSelection reports whether the profile reads Objects/Selection through
+// the word-array reader.
+func (p *Profile) WordSelection() bool { return p != nil && p.wordSelection }
+
+// WordSelection reports whether the file's document reads Objects/Selection
+// through the word-array reader.
+func (f *File) WordSelection() bool { return f != nil && f.profile().wordSelection }
 
 // SecondGame reports that the file is a second-game `Bsg&` save.
 func (f *File) SecondGame() bool { return f.profile() == SecondGame }

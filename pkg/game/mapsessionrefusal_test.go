@@ -3,6 +3,8 @@ package game
 import (
 	"path/filepath"
 	"testing"
+
+	"againrom/pkg/ui"
 )
 
 // A source outside the multiplayer map choice, a name outside the store and
@@ -23,5 +25,40 @@ func TestMapSessionRefusals(t *testing.T) {
 	}
 	if s, err := f.newMapSession(sessionFile{store: store, row: row, name: c.file}, c.mapAt); err != nil || s.purse != c.purse {
 		t.Fatalf("session %+v, %v", s, err)
+	}
+	// A character file already in a running session refuses a second entry
+	// until that session ends (R2-SESSION-776).
+	locks := characterLocks{}
+	file := sessionFile{store: store, row: row, name: c.file, locks: locks}
+	s, err := f.newMapSession(file, c.mapAt)
+	if err != nil || s.purse != c.purse {
+		t.Fatalf("locked session %+v, %v", s, err)
+	}
+	if _, err := f.newMapSession(file, c.mapAt); err == nil {
+		t.Fatal("a character file already in a running session entered again")
+	}
+	s.releaseLock()
+	s, err = f.newMapSession(file, c.mapAt)
+	if err != nil {
+		t.Fatalf("a character file released by its session was refused: %v", err)
+	}
+	s.releaseLock()
+	// A lost map answers with the load panel or the menu; either ends the
+	// session and frees the file, while a stay keeps it.
+	for _, dest := range []ui.NoticeDest{ui.NoticeStay, ui.NoticeToLoad, ui.NoticeToMenu} {
+		lost, err := f.newMapSession(file, c.mapAt)
+		if err != nil {
+			t.Fatalf("entry before dest %d: %v", dest, err)
+		}
+		lost.advance(nil, func(...ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) { return dest, "", nil })()
+		next, err := f.newMapSession(file, c.mapAt)
+		next.releaseLock()
+		if (dest == ui.NoticeStay) != (err != nil) {
+			t.Fatalf("after answer %d the file's second entry error is %v", dest, err)
+		}
+		lost.releaseLock()
+	}
+	if firstCharacterFiles.lock {
+		t.Fatal("the first game's character row holds a session lock")
 	}
 }

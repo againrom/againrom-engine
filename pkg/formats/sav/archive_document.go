@@ -319,7 +319,7 @@ func parseArchiveDocumentFor(body []byte, prof *Profile) (*archiveDocument, erro
 	if err != nil {
 		return nil, err
 	}
-	if d.marker == 0xbadface1 {
+	if d.marker == 0xbadface1 || prof.markerPair {
 		d.global, err = w.u32()
 		if err != nil {
 			return nil, err
@@ -449,7 +449,7 @@ func (w *archiveWriter) archiveDocument(d *archiveDocument) ([]byte, error) {
 		}
 	}
 	w.dword(d.marker)
-	if d.marker == 0xbadface1 {
+	if d.marker == 0xbadface1 || w.profile().markerPair {
 		w.dword(d.global)
 	} else if d.global != 0 {
 		return nil, fmt.Errorf("sav: trailer global has no marker arm")

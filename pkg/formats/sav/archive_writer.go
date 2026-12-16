@@ -30,6 +30,13 @@ func newArchiveWriter() *archiveWriter {
 	return &archiveWriter{next: 1, classes: map[string]uint16{}, objects: map[*Record]uint16{}, prof: FirstGame}
 }
 
+func (w *archiveWriter) profile() *Profile {
+	if w == nil || w.prof == nil {
+		return FirstGame
+	}
+	return w.prof
+}
+
 func serializeArchiveReferences(roots []*Record) ([]byte, error) {
 	if len(roots) > maxListElements {
 		return nil, fmt.Errorf("sav: too many archive roots")

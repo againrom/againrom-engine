@@ -816,9 +816,32 @@ func TestSecondMissionFileStateReads(t *testing.T) {
 	if err != nil || !present {
 		t.Fatalf("StateData %v %v", present, err)
 	}
-	raw, err := originalApplicationStateOf(store, data.SpellPresentationOf(rules.SpellGameSecond).BookRows)
+	raw, err := originalApplicationStateOf(store, data.SpellPresentationOf(rules.SpellGameSecond).BookRows, true)
 	if err != nil || raw.Speed != 8 || raw.BookOpen != 1 || raw.Pressed != 6 || raw.ViewX != 8 || raw.ViewY != 29 || raw.Selection[0] != 1 {
 		t.Fatalf("application %+v %v", raw, err)
+	}
+	// The second game's word-array reader: a scalar Selection is one word,
+	// its low byte, and an int array gives each dword's low word
+	// (R2-ENGINE-4202).
+	selection := func(value sav.CityStateValueData) ([]uint32, error) {
+		copied := store
+		copied.ValueRecords = slices.Clone(store.ValueRecords)
+		for i := range copied.ValueRecords {
+			if copied.ValueRecords[i].Path == "/Objects/Selection" {
+				copied.ValueRecords[i].Value = value
+			}
+		}
+		raw, err := originalApplicationStateOf(copied, data.SpellPresentationOf(rules.SpellGameSecond).BookRows, true)
+		return raw.Selection, err
+	}
+	if got, err := selection(sav.CityStateValueData{Kind: 2, Int32: 0x1234}); err != nil || !slices.Equal(got, []uint32{0x34}) {
+		t.Fatalf("scalar selection %v, %v", got, err)
+	}
+	if got, err := selection(sav.CityStateValueData{Kind: 6, Bytes: []byte{0x89, 0x00, 0x00, 0x21}}); err != nil || !slices.Equal(got, []uint32{0x89}) {
+		t.Fatalf("word-array selection %v, %v", got, err)
+	}
+	if _, err := selection(sav.CityStateValueData{Kind: 0, Bytes: []byte("x")}); err == nil {
+		t.Fatal("a string selection was accepted")
 	}
 }
 

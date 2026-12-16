@@ -63,6 +63,10 @@ type characterStoreRow struct {
 	// levels are the map level bounds by best skill a file's character may
 	// enter; none admits every level.
 	levels []levelBound
+	// lock is that a running session refuses a second entry of the same
+	// character file: the second game's in-process join holds one character
+	// at a time (R2-SESSION-776).
+	lock bool
 }
 
 // characterStats are the generator's four statistics in the order both
@@ -115,7 +119,7 @@ var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c", order: ne
 	// The name is the identity pair's two numbers, as the original's; the
 	// pair is (1, at) in place of a counter reading (DIV-5242).
 	fileName: func(at int) (string, bool) { return fmt.Sprintf("1%d.a2c", at), at <= lastCharacterName },
-	record:   secondCharacterRecord, read: secondStoredCharacter, levels: secondLevelBounds}
+	record:   secondCharacterRecord, read: secondStoredCharacter, levels: secondLevelBounds, lock: true}
 
 // firstCharacterRecord is the AlCh file's four statistics over the loaded
 // document. A new file is the short form with flags 5, the name, the class
@@ -455,6 +459,7 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 	left := f.Words.Engine.Text("characters.left")
 	fences := f.characterFences()
 	carried := sessionCarries{}
+	locks := characterLocks{}
 	out := ui.CharacterFiles{
 		List: func() ([]ui.SaveEntry, string) {
 			files, skipped, err := listCharacters(dir, row)
@@ -482,11 +487,16 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 			return items
 		},
 		Enter: func(character, source string) (ui.MapOpener, error) {
-			s, err := f.newMapSession(sessionFile{store: store, row: row, name: character, carried: carried}, source)
+			s, err := f.newMapSession(sessionFile{store: store, row: row, name: character, carried: carried, locks: locks}, source)
 			if err != nil {
 				return nil, err
 			}
-			return f.sessionOpener(s)
+			open, err := f.sessionOpener(s)
+			if err != nil {
+				s.releaseLock()
+				return nil, err
+			}
+			return open, nil
 		},
 	}
 	out.Sheet = func(character string) (ui.CharacterSheet, bool) {

@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/formats/reg"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/random"
@@ -62,6 +63,10 @@ type originalSource struct {
 	// fileView is that the first frame comes from the file's state store
 	// when it has no complete document.
 	fileView bool
+	// characterName is the name the second game's REG Character/Name leaf
+	// gives the local character, overwriting the document's copy; nil where
+	// the file states none (R2-SESSION-661).
+	characterName *string
 	// currentRandom is the random session the LOAD begins.
 	currentRandom random.Session
 	// guest is the mod mission or waiting guest the save records.
@@ -130,11 +135,16 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 	if err != nil {
 		return nil, err
 	}
+	characterName, err := originalCharacterName(sf, decoded.mission != 0)
+	if err != nil {
+		return nil, err
+	}
 	src := &originalSource{saved: saved, mods: marked, sf: sf, quickSpells: quickSpells, campaign: decoded,
 		tails: tails, hasTails: hasTails, cellRecords: cellRecords, hasCellRecords: hasCellRecords,
 		spellEffects: spellEffects, hasSpellEffects: hasSpellEffects, projectiles: projectiles,
 		hasProjectiles: hasProjectiles, diaryChars: diaryChars, diaryPlayerRec: diaryPlayerRec,
-		session: session, hasSession: hasSession, guest: identity.record, fileView: stated.fileView}
+		session: session, hasSession: hasSession, guest: identity.record, fileView: stated.fileView,
+		characterName: characterName}
 	if n != 0 {
 		src.missionDocument, src.documentOrigins, src.heldDocument = decodeSavedRecord(saved)
 		if err := validateOriginalApplicationSource(src.missionDocument.Document); err != nil {
@@ -179,6 +189,50 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		}
 	}
 	return src, nil
+}
+
+// originalCharacterNameBytes is the size of the original's application name
+// field; its last byte is held as the terminator (R2-ENGINE-614).
+const originalCharacterNameBytes = 32
+
+// originalCharacterName is the name the second game's mission entry reads
+// from the REG Character/Name leaf, which overwrites the name the document
+// carried (R2-SESSION-661). A store without the leaf keeps the document's
+// name; the getter's default is not modelled. A first-game file states no
+// such overwrite.
+func originalCharacterName(sf *sav.File, mission bool) (*string, error) {
+	if sf == nil || !mission || !fileCampaign(sf).loadsCharacterName() {
+		return nil, nil
+	}
+	node, present, err := sf.StateLeaves().ReadLeaf("/Character/Name")
+	if err != nil {
+		return nil, err
+	}
+	if !present {
+		return nil, nil
+	}
+	if node.Dir || node.Type != reg.TypeString {
+		return nil, fmt.Errorf("original character name: invalid source shape")
+	}
+	name := node.Str
+	if len(name) >= originalCharacterNameBytes {
+		name = name[:originalCharacterNameBytes-1]
+	}
+	return &name, nil
+}
+
+// applyOriginalCharacterName gives the party's starting hero the name the
+// second game's REG Character/Name leaf names.
+func applyOriginalCharacterName(party []mapload.PartyMember, name *string) {
+	if name == nil {
+		return
+	}
+	for i := range party {
+		if party[i].StartingHero {
+			party[i].Name, party[i].OwnName = *name, true
+			return
+		}
+	}
 }
 
 // originalInstall is the install's values a restore of an original SAV reads:
@@ -382,6 +436,7 @@ func (src *originalSource) planMission(in originalInstall, units *terrain.UnitSe
 		fresh = nil
 	}
 	restored, report := RestoreParty(sf, fresh, in.bodies, in.table)
+	applyOriginalCharacterName(restored, src.characterName)
 	if _, err := applyModLayers(restored, src.mods.layers, tableModContext(in.table).Items, false); err != nil {
 		return nil, err
 	}

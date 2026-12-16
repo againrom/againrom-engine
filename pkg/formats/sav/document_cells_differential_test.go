@@ -13,7 +13,7 @@ func documentDataFromDocumentCellsOracle(d *saveDocument, origins *[]DocumentObj
 	if d == nil || d.archive == nil || d.state == nil || d.campaign == nil {
 		return DocumentData{}, fmt.Errorf("sav: incomplete document")
 	}
-	if err := documentDataEnvelope(d.version, d.label, d.archive.head.MapName, d.archive.marker, d.archive.global); err != nil {
+	if err := documentDataEnvelope(d.version, d.label, d.archive.head.MapName, d.archive.marker, d.archive.global, false); err != nil {
 		return DocumentData{}, err
 	}
 	if _, err := worldStateSerializedSize(d.state); err != nil {
@@ -97,7 +97,7 @@ func saveDocumentFromDataCellsOracle(data DocumentData, permutation []uint16, bo
 	if data.Version != DocumentDataVersion {
 		return nil, fmt.Errorf("sav: unsupported document data version %d", data.Version)
 	}
-	if err := documentDataEnvelope(data.FileVersion, data.Label, data.Head.MapName, data.Marker, data.GlobalDWord); err != nil {
+	if err := documentDataEnvelope(data.FileVersion, data.Label, data.Head.MapName, data.Marker, data.GlobalDWord, false); err != nil {
 		return nil, err
 	}
 	if err := (&documentDataBudget{}).check(reflect.ValueOf(data), 0); err != nil {

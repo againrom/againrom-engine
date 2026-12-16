@@ -184,12 +184,16 @@ func readOriginalApplicationState(doc *sav.DocumentData) (OriginalStateData, err
 	if doc == nil {
 		return OriginalStateData{}, fmt.Errorf("original application document is absent")
 	}
-	return originalApplicationStateOf(doc.State, originalBookIDs)
+	prof, err := sav.ProfileNamed(doc.Game)
+	if err != nil {
+		return OriginalStateData{}, err
+	}
+	return originalApplicationStateOf(doc.State, originalBookIDs, prof.WordSelection())
 }
 
 // originalApplicationStateOf reads the application leaves of a state store;
 // rows is the book slot table the Pressed index names.
-func originalApplicationStateOf(store sav.DocumentStateData, rows []uint16) (OriginalStateData, error) {
+func originalApplicationStateOf(store sav.DocumentStateData, rows []uint16, wordSelection bool) (OriginalStateData, error) {
 	var state OriginalStateData
 	for _, leaf := range []struct {
 		path string
@@ -207,23 +211,54 @@ func originalApplicationStateOf(store sav.DocumentStateData, rows []uint16) (Ori
 		}
 		*leaf.dst = value.Int32
 	}
-	selection, err := readStateLeaf(store, "/Objects/Selection", 6)
+	selection, err := originalSelectionState(store, wordSelection)
 	if err != nil {
 		return state, err
 	}
-	if len(selection.Bytes)/4 > 1<<16 {
+	if len(selection) > 1<<16 {
 		return state, fmt.Errorf("original application selection exceeds 65536 actors")
 	}
-	state.Selection = make([]uint32, len(selection.Bytes)/4)
 	// A repeated id is checked against the actors that carry it when the
 	// selection is bound (applicationSelection).
-	for i := range state.Selection {
-		state.Selection[i] = binary.LittleEndian.Uint32(selection.Bytes[4*i:])
-	}
+	state.Selection = selection
 	if _, err := pressedSpellID(rows, state.Pressed); err != nil {
 		return state, err
 	}
 	return state, nil
+}
+
+// originalSelectionState reads Objects/Selection. The first game's is the
+// int array of runtime IDs; the second game's word-array reader admits an int
+// array as each dword's low word and a scalar int as one word, its low byte
+// (R2-ENGINE-4202). Other record kinds stay refused.
+func originalSelectionState(store sav.DocumentStateData, wordSelection bool) ([]uint32, error) {
+	if wordSelection {
+		value, present, err := store.ReadLeaf("/Objects/Selection")
+		if err != nil {
+			return nil, err
+		}
+		if !present {
+			return nil, fmt.Errorf("original application is missing /Objects/Selection")
+		}
+		words, err := sav.StateWordWords(value)
+		if err != nil {
+			return nil, fmt.Errorf("original application has ambiguous or invalid /Objects/Selection: %w", err)
+		}
+		out := make([]uint32, len(words))
+		for i, word := range words {
+			out[i] = uint32(word)
+		}
+		return out, nil
+	}
+	selection, err := readStateLeaf(store, "/Objects/Selection", 6)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]uint32, len(selection.Bytes)/4)
+	for i := range out {
+		out[i] = binary.LittleEndian.Uint32(selection.Bytes[4*i:])
+	}
+	return out, nil
 }
 
 // readFileApplication reads a mission file's application state for a world
@@ -233,7 +268,7 @@ func readFileApplication(sf *sav.File, w *sim.World) (*fileApplication, error) {
 	if err != nil || !present {
 		return nil, err
 	}
-	raw, err := originalApplicationStateOf(store, data.SpellPresentationOf(w.SpellGame()).BookRows)
+	raw, err := originalApplicationStateOf(store, data.SpellPresentationOf(w.SpellGame()).BookRows, sf.WordSelection())
 	if err != nil {
 		return nil, err
 	}

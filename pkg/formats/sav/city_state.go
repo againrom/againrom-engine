@@ -238,7 +238,12 @@ func validateStateShape(state *cityState, shape []stateDirectory, p *Profile) er
 				return fmt.Errorf("sav: city state lacks %s", path)
 			}
 			if value.Kind != child.kind {
-				return fmt.Errorf("sav: city state %s kind is %d, want %d", path, value.Kind, child.kind)
+				// The second game's word-array reader admits a scalar int
+				// Selection as one word (R2-ENGINE-4202).
+				scalarSelection := p.wordSelection && value.Kind == 2 && directory.directory == "Objects" && child.name == "Selection"
+				if !scalarSelection {
+					return fmt.Errorf("sav: city state %s kind is %d, want %d", path, value.Kind, child.kind)
+				}
 			}
 		}
 	}

@@ -11,11 +11,13 @@ func (w *World) reacquireWithinReach(i int) {
 func (w *World) entityReach(i int) int64 { return int64(w.entities[i].Reach) }
 
 // reacquisitionVictim filters by range and running distance before relation,
-// visibility, veto and living/body fallback. The shared chooser ranks by turn.
-// AI-327, AI-FILTER-001, R2-ENGINE-1019.
+// visibility, the first game's preference veto and living/body fallback. The
+// shared chooser ranks by turn. AI-327, AI-FILTER-001, R2-ENGINE-1019,
+// R2-ENGINE-4423.
 func (w *World) reacquisitionVictim(i int) int {
 	self := w.entities[i]
-	reach := emptyRouteRules[w.game.orders.emptyRoute].reacquireReach(w, i)
+	row := emptyRouteRules[w.game.orders.emptyRoute]
+	reach := row.reacquireReach(w, i)
 	nearest := reach
 	living, bodies := w.foeCandidates(foeSweep{
 		owner:     self.Owner,
@@ -31,7 +33,9 @@ func (w *World) reacquisitionVictim(i int) int {
 			nearest = d
 			return false
 		},
-		keep: func(ci int, _ *Entity) bool { return !w.invisibleToActor(i, ci) && !w.targetVetoed(i, ci) },
+		keep: func(ci int, _ *Entity) bool {
+			return !w.invisibleToActor(i, ci) && !row.vetoes(w, i, ci)
+		},
 		dead: func(_ int, c *Entity) bool { return !c.Living() },
 	})
 	if len(living) == 0 {

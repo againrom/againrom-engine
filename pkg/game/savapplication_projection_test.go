@@ -2,6 +2,7 @@ package game
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -81,6 +82,9 @@ func TestApplicationSelectionDropsAnIdNothingCarries(t *testing.T) {
 	}
 	if _, _, err := applicationSelection([]uint32{12, 7}, actors, map[uint32]uint32{0: 5}, false); err == nil {
 		t.Fatal("an id nothing carries was accepted without the rule")
+	}
+	if kept := heldSelection([]uint32{12, 7, 5}, actors, map[uint32]uint32{0: 5}); !slices.Equal(kept, []uint32{12, 5}) {
+		t.Fatalf("kept selection %v, want the carried ids alone", kept)
 	}
 }
 

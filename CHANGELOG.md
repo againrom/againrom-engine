@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [BASE] The map editor's unit window always shows USES MAGIC or DOES NOT USE MAGIC on a person's card, whatever his mana, and a click opens his spell book.
+- [ROM2] Second-game saves with a different first marker or a single-value selection now load and show the stored hero name; a unit whose route fails may pick a new target as in the original; a character already in a running session cannot join the same map again, and leaving the map in any way frees it.
 
 ## 0.172.0
 

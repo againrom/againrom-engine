@@ -3,6 +3,7 @@ package sav
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -204,6 +205,68 @@ func TestArchiveDocument1115NoWorldAndAbsentMarkerArm(t *testing.T) {
 	again, err := parseArchiveDocument(b)
 	if err != nil || again.world != nil || again.marker != 0xbadface0 || again.trailer != d.trailer || len(again.dead) != 2 {
 		t.Fatalf("no-world/marker branch: %v", err)
+	}
+	// The second game's profile always reads both marker dwords, whatever
+	// the first holds, and places the trailer after them (R2-SESSION-774).
+	second := &archiveDocument{head: Head{MapName: "m"}, marker: 0x12345678, global: 0x9abcdef0, trailer: d.trailer, prof: SecondGame}
+	second.trailer.Residual[0] = 55
+	sb, err := serializeArchiveDocument(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := parseArchiveDocumentFor(sb, SecondGame)
+	if err != nil || got.marker != second.marker || got.global != second.global || got.trailer != second.trailer {
+		t.Fatalf("second-game marker pair: %+v, %v", got, err)
+	}
+	f := &File{Body: sb, Profile: SecondGame}
+	if err := f.index(); err != nil || f.Trailer != second.trailer {
+		t.Fatalf("second-game index: trailer %+v, %v", f.Trailer, err)
+	}
+	if f.TrailerOff != len(sb)-400 && f.TrailerOff != len(sb)-401 {
+		t.Fatalf("trailer offset %d in a %d-byte body", f.TrailerOff, len(sb))
+	}
+	// The first game keeps its one-dword form: the same bytes are read one
+	// dword early and do not parse as a first-game document.
+	if _, err := parseArchiveDocument(sb); err == nil {
+		t.Fatal("the first game's one-word marker arm read a second-game marker pair")
+	}
+}
+
+func TestStateWordWordsReadsScalarAndArray(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		value CityStateValueData
+		want  []uint16
+		fail  bool
+	}{
+		{"scalar low byte", CityStateValueData{Kind: 2, Int32: 0x1234}, []uint16{0x34}, false},
+		{"dword low words", CityStateValueData{Kind: 6, Bytes: []byte{0x78, 0x56, 0x34, 0x12, 0x02, 0x00, 0x01, 0x00}}, []uint16{0x5678, 0x0002}, false},
+		{"empty array", CityStateValueData{Kind: 6}, []uint16{}, false},
+		{"string", CityStateValueData{Kind: 0, Bytes: []byte("x")}, nil, true},
+		{"float", CityStateValueData{Kind: 4}, nil, true},
+		{"scalar bytes", CityStateValueData{Kind: 2, Bytes: []byte{1}}, nil, true},
+		{"unaligned array", CityStateValueData{Kind: 6, Bytes: []byte{1}}, nil, true},
+	} {
+		got, err := StateWordWords(tc.value)
+		if (err != nil) != tc.fail || !tc.fail && !slices.Equal(got, tc.want) {
+			t.Errorf("%s: words %v, %v; want %v fail=%v", tc.name, got, err, tc.want, tc.fail)
+		}
+	}
+	// The second game's profile admits the scalar Selection; the first
+	// game's shape still wants its array.
+	shape := []stateDirectory{
+		{directory: "Character", children: []stateLeaf{{name: "Name", kind: 0}}},
+		{directory: "Objects", children: []stateLeaf{{name: "Selection", kind: 6}}},
+	}
+	state := &cityState{rootKind: 17, directoryKinds: map[string]uint32{"/Character": 1, "/Objects": 1},
+		values: map[string]cityStateValue{"/Character/Name": {kind: 0, bytes: []byte("Hero\x00")}, "/Objects/Selection": {kind: 2, int32: 7}}}
+	first := *FirstGame
+	first.shortcutBytes = -1
+	if err := validateStateShape(state, shape, &first); err == nil {
+		t.Fatal("the first game's shape admitted a scalar Selection")
+	}
+	if err := validateStateShape(state, shape, SecondGame); err != nil {
+		t.Fatalf("the second game's shape refused a scalar Selection: %v", err)
 	}
 }
 

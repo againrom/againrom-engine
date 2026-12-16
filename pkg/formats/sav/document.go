@@ -88,7 +88,7 @@ func (f *File) exactDocument() (*document, bool, error) {
 	if err != nil {
 		return nil, present, err
 	}
-	if marker == 0xbadface1 {
+	if marker == 0xbadface1 || w.profile().markerPair {
 		if err := w.skip("trailer global", 4); err != nil {
 			return nil, present, err
 		}

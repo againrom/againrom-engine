@@ -154,6 +154,9 @@ func (a *fileApplication) view(view ui.SaveApplicationState, rows []uint16) (*Sn
 		return nil, err
 	}
 	raw := a.raw
+	if a.skipUnheld {
+		raw.Selection = heldSelection(raw.Selection, a.ids, a.structures)
+	}
 	view.Selection, view.Structures = selection, structures
 	view.ViewX, view.ViewY, view.Zoom = float64(raw.ViewX), float64(raw.ViewY), 1
 	view.InventoryOpen, view.SpellBookOpen = raw.InventoryOpen != 0, raw.BookOpen != 0
@@ -292,6 +295,34 @@ func applicationSelection(runtime []uint32, byEntity, byStructure map[uint32]uin
 	}
 	slices.Sort(structures)
 	return selected, structures, nil
+}
+
+// heldSelection is raw with every id no actor or structure carries left out:
+// the original's LOAD keeps only the selection ids its object table finds
+// (R2-ENGINE-3087). It keeps the saved form of the ids that do match.
+func heldSelection(raw []uint32, byEntity, byStructure map[uint32]uint32) []uint32 {
+	out := make([]uint32, 0, len(raw))
+	for _, id := range raw {
+		held := false
+		for _, candidate := range byEntity {
+			if candidate == id || id != 0 && id <= 0xffff && uint32(uint16(candidate)) == id {
+				held = true
+				break
+			}
+		}
+		if !held {
+			for _, candidate := range byStructure {
+				if candidate == id {
+					held = true
+					break
+				}
+			}
+		}
+		if held {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func normalizedWimpy(raw int32) int {
@@ -573,6 +604,9 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		if err != nil {
 			return err
 		}
+		if world.SkipsUnheldSelection() {
+			original.Selection = heldSelection(original.Selection, ids, applicationStructureIDs(world))
+		}
 		selection, structures, err := applicationSelection(original.Selection, ids, applicationStructureIDs(world), world.SkipsUnheldSelection())
 		if err != nil {
 			return err
@@ -687,6 +721,18 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		}
 	}
 	for path := range arrays {
+		if path == "/Objects/Selection" {
+			prof, err := sav.ProfileNamed(doc.Game)
+			if err != nil {
+				return err
+			}
+			if prof.WordSelection() {
+				if _, err := originalSelectionState(doc.State, true); err != nil {
+					return err
+				}
+				continue
+			}
+		}
 		if _, err := readOriginalStateLeaf(doc, path, 6); err != nil {
 			return err
 		}

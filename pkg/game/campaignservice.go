@@ -126,6 +126,9 @@ type campaignService interface {
 	// own records, read before any state changes; the first game's files
 	// state no session (fileCampaign).
 	fileState(sf *sav.File) (originalFileState, error)
+	// loadsCharacterName is that the mission LOAD reads REG Character/Name
+	// and writes it over the name the document carried (R2-SESSION-661).
+	loadsCharacterName() bool
 }
 
 // originalFileState is what an original save file states in its own

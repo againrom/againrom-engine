@@ -110,6 +110,10 @@ type emptyRouteRow struct {
 	suppresses func(w *World, e Entity) bool
 	// pickOrder writes the reach into a saved order after an idle pick.
 	pickOrder func(w *World, i int, o *SavedActorOrder)
+	// vetoes reports whether the pick drops the candidate the preference
+	// table vetoes; the second game's re-pick calls no scorer and reads no
+	// preference table (R2-ENGINE-4423).
+	vetoes func(w *World, i, ci int) bool
 }
 
 var emptyRouteRules = [...]emptyRouteRow{
@@ -120,6 +124,7 @@ var emptyRouteRules = [...]emptyRouteRow{
 		clearPick:      func(*SavedActorOrder) {},
 		suppresses:     (*World).suppressedAcquirer,
 		pickOrder:      func(*World, int, *SavedActorOrder) {},
+		vetoes:         (*World).targetVetoed,
 	},
 	emptyRouteRepicks: {
 		walkArm:        (*World).repickRefusedWalkArm,
@@ -127,6 +132,7 @@ var emptyRouteRules = [...]emptyRouteRow{
 		answerNone:     (*World).answerRefusedNoneRepick,
 		clearPick:      func(o *SavedActorOrder) { o.Raw[8] = 0 },
 		suppresses:     func(*World, Entity) bool { return false },
+		vetoes:         func(*World, int, int) bool { return false },
 		pickOrder: func(w *World, i int, o *SavedActorOrder) {
 			o.Raw[0x14] = uint8(w.attackRange(i))
 			w.syncCurrentActorOrder(i)

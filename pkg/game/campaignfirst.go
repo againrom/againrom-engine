@@ -162,6 +162,8 @@ func (firstCampaignRules) fileState(sf *sav.File) (originalFileState, error) {
 	return originalFileState{quickSpells: quick}, err
 }
 
+func (firstCampaignRules) loadsCharacterName() bool { return false }
+
 func (firstCampaignRules) ownsGame(g base.Game) error {
 	if base.SameGame(g, base.GameROM1) {
 		return nil

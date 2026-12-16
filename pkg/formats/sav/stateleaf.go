@@ -1,6 +1,7 @@
 package sav
 
 import (
+	"encoding/binary"
 	"fmt"
 	"strings"
 
@@ -182,4 +183,29 @@ func (s *StateReader) ReadLeaf(path string) (*reg.Node, bool, error) {
 
 func (s DocumentStateData) ReadLeaf(path string) (CityStateValueData, bool, error) {
 	return ReadStateLeaf(s.RootKind, s.DirectoryRecords, s.ValueRecords, path)
+}
+
+// StateWordWords decodes a state leaf through the second game's word-array
+// reader (R2-ENGINE-4202): an int array gives each dword's low word, and a
+// scalar int gives one word, the zero-extended low byte of its record value.
+// Any other record kind is refused; what the second game's LOAD does with a
+// Selection of another kind is Unknown.
+func StateWordWords(v CityStateValueData) ([]uint16, error) {
+	switch v.Kind {
+	case 2:
+		if len(v.Bytes) != 0 {
+			return nil, fmt.Errorf("sav: word scalar has %d stored bytes", len(v.Bytes))
+		}
+		return []uint16{uint16(uint8(v.Int32))}, nil
+	case 6:
+		if v.Int32 != 0 || len(v.Bytes)%4 != 0 {
+			return nil, fmt.Errorf("sav: word array has invalid storage")
+		}
+		out := make([]uint16, len(v.Bytes)/4)
+		for i := range out {
+			out[i] = uint16(binary.LittleEndian.Uint32(v.Bytes[4*i:]))
+		}
+		return out, nil
+	}
+	return nil, fmt.Errorf("sav: value kind %d is not a word array or scalar", v.Kind)
 }

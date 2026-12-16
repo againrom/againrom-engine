@@ -141,7 +141,14 @@ type sessionFile struct {
 	row     characterStoreRow
 	name    string
 	carried sessionCarries
+	// locks are the character files the running sessions hold, by resolved
+	// path. They live in memory and end with the session, so a stop never
+	// leaves a character blocked (R2-SESSION-776).
+	locks characterLocks
 }
+
+// characterLocks is the set of character files the running sessions hold.
+type characterLocks map[string]bool
 
 // sessionCarry is what a session's end leaves for the next entry of its file
 // in this process: the bytes it wrote, and the party and purse they were
@@ -172,6 +179,8 @@ type mapSession struct {
 	bank    bool
 	// onExperience: an experience award autosaves the character.
 	onExperience bool
+	// lockKey is the character file this session holds in the lock set.
+	lockKey string
 }
 
 // sessionGameType reads key GameType of the session config (R2-ENGINE-4270,
@@ -212,6 +221,17 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	if at < 0 {
 		return nil, fmt.Errorf("%s is not a multiplayer map", source)
 	}
+	lockKey := ""
+	if file.row.lock && file.locks != nil {
+		path, err := characterFilePath(file.store.path(file.row), file.name, file.row, f.characterFences(), file.store.profile)
+		if err != nil {
+			return nil, err
+		}
+		if file.locks[path] {
+			return nil, fmt.Errorf("character %q is already in a running session", file.name)
+		}
+		lockKey = path
+	}
 	c, err := f.readStoredCharacter(file.store, file.row, file.name)
 	if err != nil {
 		return nil, err
@@ -226,13 +246,26 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	if len(party) == 0 {
 		return nil, fmt.Errorf("no party for the stored character")
 	}
-	s := &mapSession{character: c, party: party, purse: purse, entry: kept[at], file: file}
+	s := &mapSession{character: c, party: party, purse: purse, entry: kept[at], file: file, lockKey: lockKey}
+	if lockKey != "" {
+		file.locks[lockKey] = true
+	}
 	s.end = func(ms *Mission) string { return f.endSession(s, ms) }
 	s.write = func(ms *Mission) string { return f.writeSession(s, ms) }
 	s.bank = townBookOf(f.Base().Profile).hasBank()
 	s.onExperience = files.savesOnExperience
 	s.gameType = f.Archives.sessionGameType(files.sessionConfig)
 	return s, nil
+}
+
+// releaseLock frees the session's character file for the next entry; the
+// lock lives only while the session runs (R2-SESSION-776).
+func (s *mapSession) releaseLock() {
+	if s == nil || s.lockKey == "" || s.file.locks == nil {
+		return
+	}
+	delete(s.file.locks, s.lockKey)
+	s.lockKey = ""
 }
 
 // storedParty is the generator's party for the stored character. Where the
@@ -277,7 +310,17 @@ func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 // mission, so it advances, hires and saves nothing (DIV-5249).
 func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 	purse := s.purse
-	return f.prepareFreshGame(missionRequest{party: s.party, initialPurse: &purse, fill: sessionEntry(s)}, 0)
+	open, err := f.prepareFreshGame(missionRequest{party: s.party, initialPurse: &purse, fill: sessionEntry(s)}, 0)
+	if err != nil || open == nil {
+		return open, err
+	}
+	return func() (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.MapCadence, ui.MapAffect, ui.MapAdvance, ui.MapAttack, ui.MapGrab, ui.MapStance, ui.MapMarch, error) {
+		v, tick, order, cad, aff, adv, atk, grab, stance, march, err := open()
+		if err != nil {
+			s.releaseLock()
+		}
+		return v, tick, order, cad, aff, adv, atk, grab, stance, march, err
+	}, nil
 }
 
 // advance is a session map's advance over the driver's: a won map's notice,
@@ -286,15 +329,25 @@ func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 // Every other answer is the driver's.
 func (s *mapSession) advance(ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 	return func(actions ...ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) {
-		if len(actions) > 0 && actions[0] == ui.NoticeLeave {
-			return ui.NoticeToCharacters, s.end(ms), nil
-		}
-		dest, msg, open := driver(actions...)
-		if dest == ui.NoticeToMapList {
-			return ui.NoticeToCharacters, s.end(ms), nil
+		dest, msg, open := s.answer(ms, driver, actions)
+		if dest != ui.NoticeStay {
+			s.releaseLock()
 		}
 		return dest, msg, open
 	}
+}
+
+// answer is advance's answer before the lock is judged: every answer that
+// leaves the map ends the session, whatever screen it goes to.
+func (s *mapSession) answer(ms *Mission, driver ui.MapAdvance, actions []ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) {
+	if len(actions) > 0 && actions[0] == ui.NoticeLeave {
+		return ui.NoticeToCharacters, s.end(ms), nil
+	}
+	dest, msg, open := driver(actions...)
+	if dest == ui.NoticeToMapList {
+		return ui.NoticeToCharacters, s.end(ms), nil
+	}
+	return dest, msg, open
 }
 
 // missionLocalSlot is the local player slot the live map was opened with, or
