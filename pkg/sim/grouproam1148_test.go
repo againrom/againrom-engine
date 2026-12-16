@@ -204,6 +204,7 @@ func TestGroupRoam1148RefusedSelectorIsAtomic(t *testing.T) {
 }
 
 func TestGroupRoam1148KeepsActorStateButSupersedesPatrol(t *testing.T) {
+	checkRoamEmptyRouteWalksToSharedPoint(t)
 	w := roamWorld1148(t)
 	// A dormant Group (no party unit near, AI-ACTIVITY-324): only the actor
 	// layer could move the old patroller, and Roam supersedes it.
@@ -367,5 +368,32 @@ func TestGroupRoam1148MovingMemberCountsTowardDistance(t *testing.T) {
 	regDecide(t, w, 9, 19, members)
 	if g.AI[0x15] != 51 || g.AI[10] != 30 || g.AI[11] != 30 || w.rng != rng {
 		t.Fatal("far moving member did not prevent the proximity reroll")
+	}
+}
+
+// A roam member's refused patrol walk with no route heads for the Group's one
+// point, whatever its own cursor holds, and never advances that point
+// (R2-ENGINE-4347).
+func checkRoamEmptyRouteWalksToSharedPoint(t *testing.T) {
+	t.Helper()
+	w, err := NewWorld(17, Bounds{Width: 80, Height: 80}, ModeCanonical, nil, []Entity{
+		{ID: 1, Owner: 9, Group: 19, X: 30, Y: 30, HP: 100, MaxHP: 100},
+		{ID: 2, Owner: 9, Group: 19, X: 31, Y: 30, HP: 100, MaxHP: 100},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wakeGroups(w)
+	w.cmdGroupOrder(ScriptInstant{Op: ScriptInstantGroupOrder, HasGroup: true, Group: 19, Args: [10]int32{17, 70, 60}})
+	w.entities[1].X, w.entities[1].Y = 45, 38
+	o := w.ensureSavedOrder(1)
+	o.State = 0xa
+	o.Patrol = nil
+	o.Raw[10], o.Raw[11] = 7, 7
+	w.patrolRefusedTail(1)
+	g := regGroup(t, w, 9, 19)
+	e := w.entities[1]
+	if g.AI[10] != 30 || g.AI[11] != 30 || !e.HasTarget || e.TargetX != 30 || e.TargetY != 30 || o.Raw[10] != 30 || o.Raw[11] != 30 {
+		t.Fatalf("point (%d,%d) target (%d,%d,%v) order %d,%d", g.AI[10], g.AI[11], e.TargetX, e.TargetY, e.HasTarget, o.Raw[10], o.Raw[11])
 	}
 }

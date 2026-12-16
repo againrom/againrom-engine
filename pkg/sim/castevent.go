@@ -91,6 +91,7 @@ type CastEvent struct {
 // callers branching.
 type castObs struct {
 	scriptMessages []int32
+	triggerTraces  []TriggerTrace
 	casts          []CastEvent
 	scriptCasts    []ScriptCastEvent
 	paints         []AreaPaint
@@ -236,6 +237,16 @@ func (o *castObs) recordRelocation(e Entity, fromX, fromY int32) {
 	if o != nil {
 		o.relocations = append(o.relocations, Relocation{Caster: e.ID, Owner: e.Owner,
 			FromX: fromX, FromY: fromY, ToX: e.X, ToY: e.Y})
+	}
+}
+
+// TriggerTrace is one one-shot trigger the runner took past its latch: its
+// index and its condition and action counts (R2-ENGINE-4293).
+type TriggerTrace struct{ Index, Conditions, Actions int32 }
+
+func (o *castObs) recordTriggerTrace(t TriggerTrace) {
+	if o != nil {
+		o.triggerTraces = append(o.triggerTraces, t)
 	}
 }
 

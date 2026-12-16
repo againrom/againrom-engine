@@ -196,13 +196,13 @@ func secondGameScriptRows() scriptOpRows {
 			},
 			// R2-ENGINE-1700, R2-ENGINE-4297: an accepted cell move runs
 			// stand-down (order 0xc); a computer unit then takes Guard 0xb
-			// whether or not the cell took it.
+			// whether or not the cell took it. No state or off-map test (R2-ENGINE-4490).
 			ScriptInstantRelocateUnit: func(w *World, in ScriptInstant, obs *castObs) {
 				if !in.HasUnit {
 					return
 				}
 				i := indexOfEntity(w.entities, in.Unit)
-				if i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap {
+				if i < 0 {
 					return
 				}
 				if w.relocateActor(i, in.Args[0]&0xff, in.Args[1]&0xff, obs) {

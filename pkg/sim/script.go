@@ -1095,6 +1095,9 @@ func (w *World) scriptPassObserved(tr *ScriptTrace, obs *castObs) {
 			continue
 		}
 		w.setLatch(t.Latch, 1)
+		if t.Once && w.game.tracesTriggers {
+			w.noteTriggerTrace(obs, int32(i), t)
+		}
 		decision := ScriptTriggerFired
 		if latchBefore != 0 {
 			decision = ScriptTriggerHeld
@@ -1114,6 +1117,23 @@ func (w *World) scriptPassObserved(tr *ScriptTrace, obs *castObs) {
 			tr.instantDone(w, firing, int32(slot), k, in, before)
 		}
 	}
+}
+
+// noteTriggerTrace reports a one-shot trigger's index and the counts of its
+// used condition pairs and its actions (R2-ENGINE-4293, R2-ENGINE-4493).
+func (w *World) noteTriggerTrace(obs *castObs, index int32, t ScriptTrigger) {
+	n := TriggerTrace{Index: index}
+	for _, p := range t.conditions() {
+		if p.Used {
+			n.Conditions++
+		}
+	}
+	for _, k := range t.actions() {
+		if k != ScriptNone {
+			n.Actions++
+		}
+	}
+	obs.recordTriggerTrace(n)
 }
 
 // triggerHolds is the trigger's condition: its used pairs compared and ANDed,

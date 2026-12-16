@@ -189,6 +189,8 @@ func TestSecondGameAction27RelocatesAndGuardsAComputerUnit(t *testing.T) {
 		{ID: 1, X: 5, Y: 5, HP: 10, MaxHP: 10, Owner: 2},
 		{ID: 2, X: 7, Y: 5, HP: 10, MaxHP: 10, Owner: SelfSlot},
 		{ID: 3, X: 20, Y: 20, HP: 10, MaxHP: 10, Owner: 2},
+		{ID: 4, X: 30, Y: 30, HP: 10, MaxHP: 10, Owner: SelfSlot, OffMap: true},
+		{ID: 5, X: 40, Y: 40, HP: 0, MaxHP: 10, Owner: SelfSlot},
 	})
 	for i := range w.entities {
 		w.entities[i].ActorState = actorStatePatrol
@@ -208,6 +210,15 @@ func TestSecondGameAction27RelocatesAndGuardsAComputerUnit(t *testing.T) {
 	w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 3, HasUnit: true, Args: [10]int32{10, 12}})
 	if c, _ := w.Entity(3); c.X != 20 || c.Y != 20 || c.ActorState != actorStateGuard || c.PostX != 20 || c.PostY != 20 {
 		t.Fatalf("refused computer unit at (%d,%d) state %#x post (%d,%d), want (20,20) guard post (20,20)", c.X, c.Y, c.ActorState, c.PostX, c.PostY)
+	}
+	// R2-ENGINE-4297, R2-ENGINE-4490: no test of state or the off-map bit.
+	w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 4, HasUnit: true, Args: [10]int32{50, 12}})
+	w.runInstant(ScriptInstant{Op: ScriptInstantRelocateUnit, Unit: 5, HasUnit: true, Args: [10]int32{52, 12}})
+	if o, _ := w.Entity(4); o.X != 50 || o.Y != 12 {
+		t.Fatalf("off-map unit at (%d,%d), want (50,12)", o.X, o.Y)
+	}
+	if d, _ := w.Entity(5); d.X != 52 || d.Y != 12 {
+		t.Fatalf("dead unit at (%d,%d), want (52,12)", d.X, d.Y)
 	}
 }
 

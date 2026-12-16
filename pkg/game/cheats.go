@@ -81,6 +81,18 @@ func (mw *mapWorld) cheatPlayerName(owner uint32) string {
 	return strconv.FormatUint(uint64(owner), 10)
 }
 
+// observeTriggerTraces posts one chat line per traced trigger while the Alt+T
+// flag is on: its index and its condition and action counts (R2-ENGINE-4293).
+// The line's wording is Againrom's; the original's format is install text.
+func (mw *mapWorld) observeTriggerTraces(traces []sim.TriggerTrace) {
+	if !mw.cheats.scriptTrace {
+		return
+	}
+	for _, t := range traces {
+		mw.cheatMessage(fmt.Sprintf("Trigger %d: %d conditions, %d actions", t.Index, t.Conditions, t.Actions))
+	}
+}
+
 func (mw *mapWorld) cheatMessage(line string) {
 	mw.view.PostMessage(line, ui.MessageWhite, 3*time.Second)
 }

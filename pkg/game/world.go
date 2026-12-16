@@ -4377,6 +4377,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	mw.noteRelocated(report.Relocations)
 	mw.rememberCreatedActors(report.CreatedActors)
 	mw.observeScriptMessages(report.ScriptMessages)
+	mw.observeTriggerTraces(report.TriggerTraces)
 	mw.observeGrants(report.PurseCredits, report.ItemGrants)
 	mw.observeShopUses(report.ShopUses)
 	mw.observeVisits(report.Visits)

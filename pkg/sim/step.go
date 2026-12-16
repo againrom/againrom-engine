@@ -427,10 +427,13 @@ func StepObserved(w *World, cmds []Command) []CastEvent {
 type Report struct {
 	Tick           uint64
 	ScriptMessages []int32
-	Casts          []CastEvent
-	ScriptCasts    []ScriptCastEvent
-	AreaPaints     []AreaPaint
-	Damages        []DamageEvent
+	// TriggerTraces names each second-game one-shot trigger that passed its
+	// latch this step.
+	TriggerTraces []TriggerTrace
+	Casts         []CastEvent
+	ScriptCasts   []ScriptCastEvent
+	AreaPaints    []AreaPaint
+	Damages       []DamageEvent
 	// Relocations names every Teleport that moved its caster in this step.
 	Relocations      []Relocation
 	CreatedActors    []CreatedActor
@@ -459,7 +462,7 @@ func StepReported(w *World, cmds []Command) Report {
 func StepReportedDeals(w *World, cmds []Command, deals DealSource) Report {
 	obs := castObs{deals: deals}
 	stepWorld(w, cmds, nil, &obs, nil)
-	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, Casts: obs.casts, ScriptCasts: obs.scriptCasts,
+	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, TriggerTraces: obs.triggerTraces, Casts: obs.casts, ScriptCasts: obs.scriptCasts,
 		AreaPaints: obs.paints, Damages: obs.damages, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
 		ItemGrants: obs.itemGrants, ShopUses: obs.shopUses, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled}

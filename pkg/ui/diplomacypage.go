@@ -16,10 +16,13 @@ type diplomacyWindow struct {
 	relations []GameMenuRelation
 }
 
-// diplomacyDialog is the window's frame.
-var diplomacyDialog = newDialogGeometry(584, 360)
+// diplomacyFrame is the window's frame for a bar count: the first game's seven bars make
+// it 360 tall and each bar more adds one pitch.
+func diplomacyFrame(bars int) dialogGeometry {
+	return newDialogGeometry(584, 360+(bars-diplomacyBars)*diplomacyBarPitch)
+}
 
-// diplomacyBars is how many player bars the window shows.
+// diplomacyBars is how many player bars the first game shows.
 const diplomacyBars = 7
 
 const (
@@ -43,8 +46,8 @@ func (p GameMenuProfile) diplomacyColumns() []DiplomacyColumn {
 	return p.DiplomacyColumns
 }
 
-func diplomacyPage() settingsPage {
-	g := diplomacyDialog
+func diplomacyPage(bars int) settingsPage {
+	g := diplomacyFrame(bars)
 	return settingsPage{dialog: g, titleSpan: g.Body().Dx(),
 		title:   func(f *flow) string { return cmp.Or(f.words.DiplomacyTitle, AuthoredWords().DiplomacyTitle) },
 		control: (*App).diplomacyControl, extras: (*App).diplomacyExtras}
@@ -55,7 +58,7 @@ func diplomacyPage() settingsPage {
 func (f *flow) diplomacyRows() []gameMenuRow {
 	n := len(f.pages.menu.diplomacyColumns())
 	var rows []gameMenuRow
-	for i := range min(len(f.diplomacy.relations), diplomacyBars) {
+	for i := range min(len(f.diplomacy.relations), f.diplomacyBars()) {
 		for c := range n {
 			rows = append(rows, gameMenuRow{Action: gameMenuDiplomacyMark, Literal: true, Mark: i*n + c,
 				Enabled: f.menuContext.Diplomacy != nil})
@@ -106,21 +109,21 @@ func (f *flow) diplomacyAdvance(s string) int {
 	return f.menuFont.Advance(s)
 }
 
-func diplomacyBarRect(i int) image.Rectangle {
-	g := diplomacyDialog
+func diplomacyBarRect(bars, i int) image.Rectangle {
+	g := diplomacyFrame(bars)
 	y := diplomacyBarTop + i*diplomacyBarPitch
 	return g.Rect(diplomacyBarLeft, y, g.Body().Dx()-diplomacyBarLeft, y+diplomacyBarH)
 }
 
-func diplomacyHeaderAt() image.Point {
-	return diplomacyDialog.Min.Add(image.Pt(diplomacyBarLeft+settingsBarInset, diplomacyHeaderTop))
+func diplomacyHeaderAt(bars int) image.Point {
+	return diplomacyFrame(bars).Min.Add(image.Pt(diplomacyBarLeft+settingsBarInset, diplomacyHeaderTop))
 }
 
 // diplomacyColumnCentres are the x centres of the header's words after the
 // first; a header with another word count spreads n columns over the bar's
 // right part instead.
 func (f *flow) diplomacyColumnCentres(n int) []int {
-	header, x0 := f.diplomacyHeader(), diplomacyHeaderAt().X
+	header, x0 := f.diplomacyHeader(), diplomacyHeaderAt(f.diplomacyBars()).X
 	var centres []int
 	for i := 0; i < len(header); {
 		if header[i] == ' ' {
@@ -137,7 +140,7 @@ func (f *flow) diplomacyColumnCentres(n int) []int {
 	if len(centres) == n+1 {
 		return centres[1:]
 	}
-	bar := diplomacyBarRect(0)
+	bar := diplomacyBarRect(f.diplomacyBars(), 0)
 	left, step := bar.Min.X+bar.Dx()/3, bar.Dx()*2/3/max(n, 1)
 	centres = centres[:0]
 	for c := range n {
@@ -146,41 +149,52 @@ func (f *flow) diplomacyColumnCentres(n int) []int {
 	return centres
 }
 
-func diplomacyButtonRect(action gameMenuAction) image.Rectangle {
-	g := diplomacyDialog
+func diplomacyButtonRect(bars int, action gameMenuAction) image.Rectangle {
+	g := diplomacyFrame(bars)
 	mid := g.Body().Dx() / 2
+	top := (bars - diplomacyBars) * diplomacyBarPitch
 	if action == gameMenuOptionsCancel {
-		return g.Rect(mid+10, diplomacyButtonTop, mid+150, diplomacyButtonTop+24)
+		return g.Rect(mid+10, diplomacyButtonTop+top, mid+150, diplomacyButtonTop+top+24)
 	}
-	return g.Rect(mid-150, diplomacyButtonTop, mid-10, diplomacyButtonTop+24)
+	return g.Rect(mid-150, diplomacyButtonTop+top, mid-10, diplomacyButtonTop+top+24)
 }
 
 func (a *App) diplomacyControl(row gameMenuRow) settingsControl {
 	f := a.flow
 	if row.Action != gameMenuDiplomacyMark {
-		return settingsControl{kind: settingsPush, rect: diplomacyButtonRect(row.Action), label: row.Label, disabled: !row.Enabled}
+		return settingsControl{kind: settingsPush, rect: diplomacyButtonRect(f.diplomacyBars(), row.Action), label: row.Label, disabled: !row.Enabled}
 	}
 	n := len(f.pages.menu.diplomacyColumns())
 	i, c, _ := f.diplomacyMark(row.Mark)
 	x := f.diplomacyColumnCentres(n)[row.Mark%n] - diplomacyCheck/2
-	y := diplomacyBarRect(i).Min.Y + (diplomacyBarH-diplomacyCheck)/2
+	y := diplomacyBarRect(f.diplomacyBars(), i).Min.Y + (diplomacyBarH-diplomacyCheck)/2
 	on := i < len(f.diplomacy.relations) && f.diplomacy.relations[i].Marks[c]
 	return settingsControl{kind: settingsCheck, rect: image.Rect(x, y, x+diplomacyCheck, y+diplomacyCheck), on: on, disabled: !row.Enabled}
 }
 
-// diplomacyExtras are the header and the seven bars with the shown players'
+// diplomacyExtras are the header and the bars with the shown players'
 // names.
 func (a *App) diplomacyExtras() []settingsControl {
 	f := a.flow
-	at := diplomacyHeaderAt()
+	bars := f.diplomacyBars()
+	at := diplomacyHeaderAt(bars)
 	out := []settingsControl{{kind: settingsCaption, gold: true, label: f.diplomacyHeader(),
-		rect: image.Rect(at.X, at.Y, diplomacyBarRect(0).Max.X, diplomacyBarRect(0).Min.Y)}}
-	for i := range diplomacyBars {
-		c := settingsControl{kind: settingsBar, rect: diplomacyBarRect(i)}
+		rect: image.Rect(at.X, at.Y, diplomacyBarRect(bars, 0).Max.X, diplomacyBarRect(bars, 0).Min.Y)}}
+	for i := range bars {
+		c := settingsControl{kind: settingsBar, rect: diplomacyBarRect(bars, i)}
 		if i < len(f.diplomacy.relations) {
 			c.label = f.diplomacy.relations[i].Name
 		}
 		out = append(out, c)
 	}
 	return out
+}
+
+// diplomacyBars is how many player bars the window shows: the game profile's
+// count, the first game's seven when it sets none.
+func (f *flow) diplomacyBars() int {
+	if f.pages.menu.DiplomacyBars > 0 {
+		return f.pages.menu.DiplomacyBars
+	}
+	return diplomacyBars
 }

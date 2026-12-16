@@ -18,6 +18,7 @@ func secondGameScript(t *testing.T, checks []ScriptCheck, instants []ScriptInsta
 // A second-game World holds no session clock: its native tick is the only
 // cadence it runs.
 func TestSecondGameMessageExecutionOrderAndObserverParity(t *testing.T) {
+	checkOneShotTriggerTraceReport(t)
 	s := secondGameScript(t, nil, []ScriptInstant{
 		{Op: 2, Args: [10]int32{4}}, {Op: 36, Args: [10]int32{1, 2}}, {Op: 2, Args: [10]int32{3}},
 	}, []ScriptTrigger{{Instants: acts(2, 1, 0)}})
@@ -336,4 +337,21 @@ func commandBeforePass(w *World, cmds []Command) {
 	w.tick, w.fullTick = scriptPassPhase-1, 0
 	Step(w, cmds)
 	Step(w, nil)
+}
+
+// A second-game one-shot trigger that passes its latch is reported once with
+// its index and its condition and action counts; a trigger without the
+// one-shot flag is not (R2-ENGINE-4293).
+func checkOneShotTriggerTraceReport(t *testing.T) {
+	t.Helper()
+	s := secondGameScript(t, nil, []ScriptInstant{{Op: 2, Args: [10]int32{4}}, {Op: 2, Args: [10]int32{3}}},
+		[]ScriptTrigger{{Instants: acts(0)}, {Once: true, Latch: 1, Instants: acts(1, 0)}})
+	w := scriptWorld(t, s, nil)
+	var got []TriggerTrace
+	for range 2 * scriptCycle {
+		got = append(got, StepReported(w, nil).TriggerTraces...)
+	}
+	if want := []TriggerTrace{{Index: 1, Actions: 2}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("traces over two cycles %v, want %v", got, want)
+	}
 }

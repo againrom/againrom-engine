@@ -549,6 +549,9 @@ type GameMenuProfile struct {
 	// DiplomacyColumns are the Diplomacy Settings window's columns in order,
 	// one under each header word after the first; nil is the first game's.
 	DiplomacyColumns []DiplomacyColumn
+	// DiplomacyBars is how many player bars that window shows; zero is the
+	// first game's seven.
+	DiplomacyBars int
 }
 
 // SetGameMenuProfile adopts the game's game-menu data.

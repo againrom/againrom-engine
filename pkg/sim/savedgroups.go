@@ -482,7 +482,9 @@ const patrolTailReach = 3
 // set, the activity cleared, and the patrol point advances only when the
 // actor stands within patrolTailReach of it; farther away it stays and the
 // next patrol entry walks to the same point (R2-ENGINE-1624). An authored
-// patrol keeps its point as PatrolLeg, a loaded one in its order block.
+// patrol keeps its point as PatrolLeg, a loaded one in its order block. A
+// member of a roam Group (programme 17) with no route walks to the Group's
+// point instead.
 func (w *World) patrolRefusedTail(i int) {
 	e := &w.entities[i]
 	native := w.nativePatrol(i)
@@ -498,6 +500,15 @@ func (w *World) patrolRefusedTail(i int) {
 		binary.LittleEndian.PutUint32(o.Raw[4:], 1)
 		o.Raw[8] = 0
 		ring = blockPatrolRing(o)
+		if g := w.savedGroupFor(e.ID); g != nil && g.AI[0x20] == orderRoam && len(ring.nodes) == 0 {
+			// Programme 17 holds one shared point for the group and no route
+			// of its own: the member walks to it and, standing there, takes
+			// the idle step, no guard step (R2-ENGINE-4347). savedRoam
+			// moves the point on.
+			o.Raw[10], o.Raw[11] = g.AI[10], g.AI[11]
+			w.savedMove(i, o)
+			return
+		}
 	}
 	next, moved := patrolTailNext(cellOf(e), ring.nodes, ring.at)
 	if native {

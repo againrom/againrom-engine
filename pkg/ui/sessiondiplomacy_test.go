@@ -90,8 +90,8 @@ func TestDiplomacyWindowColumnsOkAndCancel(t *testing.T) {
 	for i, c := range controls[:len(controls)-2] {
 		word := words[i%len(words)]
 		at := strings.Index(header, word)
-		centre := diplomacyHeaderAt().X + f.menuFont.Advance(header[:at]) + f.menuFont.Advance(word)/2
-		if c.kind != settingsCheck || (c.rect.Min.X+c.rect.Max.X)/2 != centre || !c.rect.In(diplomacyBarRect(i/len(words))) ||
+		centre := diplomacyHeaderAt(diplomacyBars).X + f.menuFont.Advance(header[:at]) + f.menuFont.Advance(word)/2
+		if c.kind != settingsCheck || (c.rect.Min.X+c.rect.Max.X)/2 != centre || !c.rect.In(diplomacyBarRect(diplomacyBars, i/len(words))) ||
 			c.on != (i == 1) {
 			t.Fatalf("checkbox %d (%s) = %+v, want on its player's bar under x %d", i, word, c, centre)
 		}

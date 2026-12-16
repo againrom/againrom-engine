@@ -20,9 +20,18 @@ func gameMenuContext(mw *mapWorld, campaign bool, objective string) ui.GameMenuC
 	ctx.Objectives = mw.missionObjectives()
 	ctx.VictoryAvailable = campaign && mw.mission != nil &&
 		mw.mission.delayedVictory && !mw.mission.victoryTaken
+	colBits, _, silentInMatrix := mw.diplomacyLayout()
+	// The second game's row builder compares no Player with the local one and
+	// skips only a Player whose +0x34 bit 0 is set, which the join message
+	// sets and this engine never does (R2-ENGINE-4440, R2-ENGINE-4485): the
+	// local Player is listed with the others. Its own bit 0 is Medium
+	// (R2-ENGINE-4486). The first game keeps its other-Player rows.
 	owners := make(map[uint32]struct{})
+	if silentInMatrix {
+		owners[mw.localSlot] = struct{}{}
+	}
 	for _, entity := range mw.world.Entities() {
-		if entity.Owner != 0 && entity.Owner != mw.localSlot {
+		if entity.Owner != 0 && (silentInMatrix || entity.Owner != mw.localSlot) {
 			owners[entity.Owner] = struct{}{}
 		}
 	}
@@ -32,7 +41,6 @@ func gameMenuContext(mw *mapWorld, campaign bool, objective string) ui.GameMenuC
 	}
 	sort.Slice(slots, func(i, j int) bool { return slots[i] < slots[j] })
 	relations := mw.world.Relations()
-	colBits, _, silentInMatrix := mw.diplomacyLayout()
 	for _, slot := range slots {
 		r := ui.GameMenuRelation{Slot: slot, Name: mw.cheatDisplayPlayerName(slot)}
 		cell := relations.Byte(mw.localSlot, slot)

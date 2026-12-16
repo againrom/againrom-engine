@@ -165,6 +165,20 @@ func TestEquipmentInstanceStoresAggregateOrdinaryAndCastEffectPrices(t *testing.
 	if got := LowerOverCapacity(over, table); got.Effects[0].Operand != 1 || got.Effects[1] != over.Effects[1] || over.Effects[0].Operand != 22 {
 		t.Fatalf("over-capacity item %+v from %+v, want the first effect lowered to 1 and the input kept", got.Effects, over.Effects)
 	}
+	// A price-2 item skips the loop (its first effect of tag 12 stays) and
+	// caps a first effect of tag 2 at 3 (R2-ENGINE-4235).
+	exempt := over
+	exempt.Price = 2
+	if got := LowerOverCapacity(exempt, table); got.Effects[0].Operand != 22 {
+		t.Fatalf("exempt item %+v, want the first effect kept", got.Effects)
+	}
+	capped := sim.ItemInstance{Code: uint16(data.ComposeItemCode(9, 1, 3, 20)), Kind: 2, Price: 2, Effects: []sim.ItemEffect{{Kind: 2, Operand: 9}}}
+	if got := LowerOverCapacity(capped, table); got.Effects[0].Operand != 3 {
+		t.Fatalf("tag-2 cap %+v, want 3", got.Effects)
+	}
+	if got := LowerOverCapacity(sim.ItemInstance{Code: uint16(data.ComposeItemCode(2, 1, 3, 20)), Kind: 2, Price: 2, Effects: capped.Effects}, table); got.Effects[0].Operand != 9 {
+		t.Fatalf("material-2 item %+v, want the tag-2 effect kept", got.Effects)
+	}
 	fits := sim.ItemInstance{Code: over.Code, Kind: 2, Effects: []sim.ItemEffect{{Kind: 12, Operand: 1}}}
 	if got := LowerOverCapacity(fits, table); got.Effects[0].Operand != 1 {
 		t.Fatalf("a fitting item became %+v", got.Effects)

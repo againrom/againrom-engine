@@ -10,8 +10,10 @@ import (
 // it (R2-ENGINE-4235): while the item's enchantment capacity, its shape and
 // material capacity less the summed effect points, is below 0 and its first
 // effect has a value of at least 2, that value drops by 1. Items of other
-// families and items without effects keep their form. Which items the server
-// exempts from the loop is Unknown.
+// families and items without effects keep their form. An item with a price
+// of 2 is exempt from that loop and takes the tag-2 cap of 3 instead; what
+// the exemption selects is Medium. The client's over-capacity flag (+0x50) is
+// not kept: no engine rule reads it (DIV-6375).
 func LowerOverCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	if item.Empty() || len(item.Effects) == 0 || t == nil || t.Shapes == nil || t.Materials == nil || t.Magic == nil {
 		return item
@@ -33,9 +35,20 @@ func LowerOverCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	}
 	effects := append([]sim.ItemEffect(nil), item.Effects...)
 	first := rowOf(effects[0].Kind)
-	for capacity(effects) < 0 {
+	floor, exempt := int64(2), false
+	if item.Price == 2 {
+		// L2.17845 is 1 for an item with an effect list (+0x2c) and price
+		// word (+0x1c) 2: it skips the capacity loop and caps a first effect
+		// of tag 2 at 3 unless the material (+0x46) is 4 or 2.
+		exempt = true
+		if effects[0].Kind != 2 || code.A() == 4 || code.A() == 2 {
+			return item
+		}
+		floor = 4
+	}
+	for exempt || capacity(effects) < 0 {
 		cur := first.Form.Value(effects[0].Operand)
-		if cur < 2 {
+		if cur < floor {
 			break
 		}
 		next := first.Raise(effects[0].Operand, ^uint32(0))

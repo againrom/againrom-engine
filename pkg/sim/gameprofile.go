@@ -26,6 +26,9 @@ type gameProfile struct {
 	// creatureAim: the creature slot cast's aims and planner gates.
 	creatureAim       creatureAimProfile
 	suppressedRewards bool
+	// tracesTriggers: the runner reports a one-shot trigger it ran, for the
+	// Alt+T trace line (R2-ENGINE-4293).
+	tracesTriggers bool
 	// selfMark: which units the map build's Self loop marks
 	// (MarkSelfDiplomacy).
 	selfMark               selfMarkRule
@@ -437,6 +440,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				groupRoute:                 secondGameGroupRoute,
 				creatureAim:                secondGameCreatureAim,
 				suppressedRewards:          true,
+				tracesTriggers:             true,
 				selfMark:                   selfMarkComputerUnits,
 				fillsEmptyCreatureBook:     true,
 				deathRollAt64:              true,

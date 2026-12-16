@@ -62,14 +62,18 @@ func TestGameMenuContextReadsLiveOrderedRelations(t *testing.T) {
 	}
 	mw2 := &mapWorld{world: w2, localSlot: sim.SelfSlot}
 	ctx2 := gameMenuContext(mw2, false, "")
-	ctx2.Relations[0].Marks[ui.DiplomacySilent] = true
-	ctx2.Relations[0].Marks[ui.DiplomacyVisible] = true
+	// R2-ENGINE-4440: no compare with the local Player, so its row is listed.
+	if len(ctx2.Relations) != 2 || ctx2.Relations[0].Slot != sim.SelfSlot || ctx2.Relations[1].Slot != 5 {
+		t.Fatalf("second game rows %+v, want the local Player and slot 5", ctx2.Relations)
+	}
+	ctx2.Relations[1].Marks[ui.DiplomacySilent] = true
+	ctx2.Relations[1].Marks[ui.DiplomacyVisible] = true
 	ctx2.Diplomacy(ctx2.Relations)
 	sim.Step(w2, mw2.pending)
 	if got := w2.Relations().Byte(sim.SelfSlot, 5); got != 0x14 {
 		t.Fatalf("second game relation after Silent+Visible = %#x, want 0x14", got)
 	}
-	if again2 := gameMenuContext(mw2, false, ""); !again2.Relations[0].Marks[ui.DiplomacySilent] || !again2.Relations[0].Marks[ui.DiplomacyVisible] {
+	if again2 := gameMenuContext(mw2, false, ""); !again2.Relations[1].Marks[ui.DiplomacySilent] || !again2.Relations[1].Marks[ui.DiplomacyVisible] {
 		t.Fatalf("second game relations read back %+v", again2.Relations)
 	}
 }
