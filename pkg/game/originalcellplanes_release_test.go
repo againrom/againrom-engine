@@ -220,6 +220,14 @@ func originalCellPlanesCheck1115(t *testing.T, door string, w *sim.World, want *
 	if got.Costs != want.Costs {
 		t.Fatalf("%s retained Costs%v want installed%v", door, got.Costs, want.Costs)
 	}
+	// A LOAD prices the cell a standing Building's footprint opens at the
+	// cracked-ground cost its recompute writes, so the loaded World is the
+	// saved one (DIV-1842); every other cell takes the install's byte.
+	_, structureCells, _ := w.SavedStructures()
+	opened := map[uint16]bool{}
+	for _, c := range structureCells {
+		opened[c.Cell] = c.HasStructure
+	}
 	for _, plane := range []struct {
 		name      string
 		got, want *[65536]byte
@@ -228,6 +236,9 @@ func originalCellPlanesCheck1115(t *testing.T, door string, w *sim.World, want *
 		{"Dynamic", &got.Dynamic, &want.Dynamic}, {"Height", &got.Height, &want.Height},
 	} {
 		for cell, expected := range plane.want {
+			if plane.name == "Cost" && opened[uint16(cell)] && plane.got[cell] == want.Costs[5] {
+				continue
+			}
 			if plane.got[cell] != expected {
 				t.Fatalf("%s %s[%04x]=%02x want%02x", door, plane.name, cell, plane.got[cell], expected)
 			}

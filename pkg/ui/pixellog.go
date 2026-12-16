@@ -217,6 +217,16 @@ func (op *pixelOp) source(x, y int) (color.RGBA, bool) {
 // value is the exact colour the image holds at (x, y) after its first n
 // ops, when the log can tell it.
 func (l *pixelLog) value(n, x, y int) (color.RGBA, bool) {
+	return l.valueMode(n, x, y, false)
+}
+
+// tintedValue is value with a translucent solid draw applied by text.Tinted,
+// the arithmetic a composer folds into the ink of a glyph under that draw.
+func (l *pixelLog) tintedValue(n, x, y int) (color.RGBA, bool) {
+	return l.valueMode(n, x, y, true)
+}
+
+func (l *pixelLog) valueMode(n, x, y int, tinted bool) (color.RGBA, bool) {
 	p := image.Pt(x, y)
 	for i := n - 1; i >= 0; i-- {
 		op := &l.ops[i]
@@ -227,7 +237,7 @@ func (l *pixelLog) value(n, x, y int) (color.RGBA, bool) {
 			return color.RGBA{}, false
 		}
 		if op.kind == pixelRemap {
-			c, ok := l.value(i, x, y)
+			c, ok := l.valueMode(i, x, y, tinted)
 			if !ok {
 				return color.RGBA{}, false
 			}
@@ -250,9 +260,12 @@ func (l *pixelLog) value(n, x, y int) (color.RGBA, bool) {
 		if s == (color.RGBA{}) {
 			continue
 		}
-		d, ok := l.value(i, x, y)
+		d, ok := l.valueMode(i, x, y, tinted)
 		if !ok {
 			return color.RGBA{}, false
+		}
+		if tinted && op.pic == nil && op.layer == nil {
+			return text.Tinted(s, d), true
 		}
 		return blendExact(s, d)
 	}
@@ -271,7 +284,7 @@ func (l *pixelLog) verdict(x, y int, want color.RGBA) textsmooth.Verdict {
 			return textsmooth.Unknown
 		}
 		if op.kind == pixelRemap {
-			c, ok := l.value(i+1, x, y)
+			c, ok := l.tintedValue(i+1, x, y)
 			if !ok {
 				return textsmooth.Unknown
 			}
@@ -287,8 +300,14 @@ func (l *pixelLog) verdict(x, y int, want color.RGBA) textsmooth.Verdict {
 		if s == (color.RGBA{}) {
 			continue
 		}
-		d, ok := l.value(i, x, y)
+		d, ok := l.tintedValue(i, x, y)
 		if !ok {
+			return textsmooth.Unknown
+		}
+		if op.pic == nil && op.layer == nil && text.Tinted(s, d) == want {
+			return textsmooth.Matches
+		}
+		if s == want && text.Tinted(s, d) != want {
 			return textsmooth.Unknown
 		}
 		return blendVerdict(s, d, want)
@@ -320,7 +339,7 @@ func (l *pixelLog) below(x, y int, want color.RGBA) (color.RGBA, bool) {
 		if s != want || s.A != 255 {
 			return color.RGBA{}, false
 		}
-		return l.value(i, x, y)
+		return l.tintedValue(i, x, y)
 	}
 	return color.RGBA{}, false
 }
@@ -351,7 +370,7 @@ func (l *pixelLog) tint(x, y int, want color.RGBA) (color.RGBA, textsmooth.Verdi
 		var s color.RGBA
 		var ok bool
 		if op.kind == pixelRemap {
-			s, ok = l.value(i+1, x, y)
+			s, ok = l.tintedValue(i+1, x, y)
 		} else {
 			s, ok = op.source(x, y)
 		}

@@ -682,9 +682,22 @@ func TestReleaseCellPlanesSurviveSaveColdLoadAndTicks(t *testing.T) {
 	}
 	saved, _ := f.live.world.SavedCellPlanes()
 	loaded, _ := engine.live.world.SavedCellPlanes()
-	if loaded.Cost != installed.Cost || loaded.Height != installed.Height || loaded.Static != saved.Static || loaded.Dynamic != saved.Dynamic {
-		t.Fatal("fresh SAVE and cold LOAD: the LOAD's planes are not the install's cost and height over the saved blocks")
+	if loaded.Height != installed.Height || loaded.Static != saved.Static || loaded.Dynamic != saved.Dynamic {
+		t.Fatal("fresh SAVE and cold LOAD: the LOAD's planes are not the install's height over the saved blocks")
 	}
+	// The install's cost, except the cells a standing Building's footprint
+	// opens: the LOAD prices them as the saved World's recompute did (DIV-1842).
+	_, structureCells, _ := f.live.world.SavedStructures()
+	opened := map[uint16]bool{}
+	for _, c := range structureCells {
+		opened[c.Cell] = c.HasStructure
+	}
+	for key := range loaded.Cost {
+		if loaded.Cost[key] != installed.Cost[key] && (!opened[uint16(key)] || loaded.Cost[key] != saved.Cost[key]) {
+			t.Fatalf("fresh SAVE and cold LOAD: cell %04x costs %d, the install's %d, the saved World's %d", key, loaded.Cost[key], installed.Cost[key], saved.Cost[key])
+		}
+	}
+	assertCurrentWorldEqual(t, f.live.world, engine.live.world, "fresh SAVE and cold LOAD")
 	again, ok := cellPlaneLoad(t, cellPlaneSave(t, engine, "Cell planes engine"), "cell planes engine SAV again")
 	if !ok {
 		t.Fatal("engine-SAV mission SAV did not LOAD")

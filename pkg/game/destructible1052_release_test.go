@@ -92,7 +92,14 @@ func TestReleaseMission101FireBallDestroysAndDrawsTheShippedSwitch(t *testing.T)
 	if len(live.pending) != 1 || live.pending[0].Kind != sim.KindCastAt || live.pending[0].Spell != 2 {
 		t.Fatalf("production input queued %+v, want one Fire Ball cell cast", live.pending)
 	}
-	live.tick()
+	// A first-game caster that has to turn pays on the tick it faces the
+	// target, not at the order.
+	for tick := 0; tick < 64; tick++ {
+		live.tick()
+		if entityMana(caster) != manaBefore {
+			break
+		}
+	}
 	if spent := manaBefore - entityMana(caster); spent != fireBall.ManaCost {
 		t.Fatalf("Fire Ball admission spent%d mana, want row cost%d", spent, fireBall.ManaCost)
 	}

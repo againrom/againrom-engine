@@ -425,6 +425,8 @@ func TestReleaseSaveDialog1173TownPairOverwriteAndRefusal(t *testing.T) {
 	}
 	unicodeName := "\u0421\u043e\u0445\u0440\u0430\u043d\u0435\u043d\u0438\u0435"
 	unicodeDir := filepath.Join(dir, "\u041f\u0430\u043f\u043a\u0430")
+	// The refusal is worded in the install's language and names the rune
+	// (the install's text is not the English "cannot represent").
 	// A name Windows-1251 cannot represent at all still refuses outright and
 	// publishes nothing partial: Arabic has no Windows-1251 byte at any
 	// selector.
@@ -436,7 +438,7 @@ func TestReleaseSaveDialog1173TownPairOverwriteAndRefusal(t *testing.T) {
 	if err := app.HeadlessSaveEdit(unrepresentableDir, unrepresentable, ui.SaveSAV); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.HeadlessSaveAction("save"); err == nil || !strings.Contains(err.Error(), "cannot represent") {
+	if err := app.HeadlessSaveAction("save"); err == nil || !strings.Contains(err.Error(), "U+0645") {
 		t.Fatal("unrepresentable original label lacked an explicit representation error", err)
 	}
 	if _, err := os.Stat(filepath.Join(unrepresentableDir, unrepresentable+".sav")); !os.IsNotExist(err) {

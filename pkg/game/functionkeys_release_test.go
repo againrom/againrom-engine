@@ -1,6 +1,7 @@
 package game
 
 import (
+	"strings"
 	"testing"
 
 	"againrom/internal/firstgame"
@@ -123,7 +124,9 @@ func TestReleaseFunctionKeysSaveLoadAndDiplomacy(t *testing.T) {
 			t.Fatalf("standalone F3: screen=%v error=%v", app.Screen(), err)
 		}
 		rows := app.HeadlessRows()
-		if len(rows) < 2 || rows[0].Text != "DIPLOMACY" {
+		// The menu key opens the Diplomacy Settings window: one bar
+		// per side, then the install's OK and Cancel.
+		if len(rows) < 3 || rows[len(rows)-2].Text != strings.Replace(f.Words.MenuOK, "~", "", 1) || rows[len(rows)-1].Text != strings.Replace(f.Words.MenuCancel, "~", "", 1) {
 			t.Fatalf("F3 did not show existing Diplomacy: %+v", rows)
 		}
 		t.Logf("standalone F2 wrote no save; F3 shows Diplomacy with %d rows", len(rows))

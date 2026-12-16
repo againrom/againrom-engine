@@ -151,12 +151,13 @@ func TestReleaseOriginalProjectileFlightContinuesToLaterSaves(t *testing.T) {
 }
 
 // The catapult's rider, run by the World loaded from game0022, hurts its target
-// and queues the transport on tick 3098 and the burst exists on 3102 (SAV-1145;
+// and queues the transport on tick 3102 and the burst exists on 3106 (SAV-1145;
+// the loaded far route walks as MOVE-283 gives it, four ticks later than before;
 // ANIM-115 gives the order). Between them the transport is the one pending
 // delivery. A transport queued or a burst built a tick off moves a reading.
 func TestReleaseSiegeRiderQueuesItsTransportWithTheBlowBeforeTheBurst(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
-	const target, hitTick, burstTick = 185, 3098, 3102
+	const target, hitTick, burstTick = 185, 3102, 3106
 	g := releaseFront(t)
 	app, _ := openOriginalSAVApp(t, g, flightSave(t, "game0022.sav"), "rider.sav")
 	t.Cleanup(app.StopAudio)

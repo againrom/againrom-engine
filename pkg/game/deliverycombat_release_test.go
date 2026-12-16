@@ -135,27 +135,47 @@ func (w *deliveryWitness) installedCombatRoutes() {
 	if f.live.view.AttackArmed() {
 		w.t.Fatal("instrument: attack mode armed before actual input")
 	}
-	w.check(a.HeadlessKey("a"))
-	collect()
-	x, y, err := a.HeadlessEntityPoint(uint32(victim.ID))
-	w.check(err)
-	n := len(f.live.pending)
-	w.check(a.HeadlessPointer("press", x, y))
-	collect()
-	w.check(a.HeadlessPointer("release", x, y))
-	collect()
-	if len(f.live.pending) != n+1 || f.live.pending[n].Kind != sim.KindAttack || f.live.pending[n].Entity != hero.ID || f.live.pending[n].X != int32(victim.ID) {
-		w.t.Fatalf("installed App attack input queued %+v", f.live.pending[n:])
+	// attack gives the player's attack order against v through the App's own
+	// input: the attack key, then a press and release on the target.
+	attack := func(v sim.Entity) sim.Command {
+		w.check(a.HeadlessKey("a"))
+		collect()
+		x, y, err := a.HeadlessEntityPoint(uint32(v.ID))
+		w.check(err)
+		n := len(f.live.pending)
+		w.check(a.HeadlessPointer("press", x, y))
+		collect()
+		w.check(a.HeadlessPointer("release", x, y))
+		collect()
+		if len(f.live.pending) != n+1 || f.live.pending[n].Kind != sim.KindAttack || f.live.pending[n].Entity != hero.ID || f.live.pending[n].X != int32(v.ID) {
+			w.t.Fatalf("installed App attack input queued %+v", f.live.pending[n:])
+		}
+		return f.live.pending[n]
 	}
-	proof.Attack, proof.StartTick = f.live.pending[n], f.live.world.Tick()
+	proof.Attack, proof.StartTick = attack(victim), f.live.world.Tick()
 	if proof.Counts["unit-command"] == 0 {
 		w.t.Fatal("installed App attack did not admit its bank command reply")
 	}
 	activePauseResume(w.t, a)
 	collect()
+	retargets := 0
 	for ; proof.Frames < 600; proof.Frames++ {
 		if proof.Counts["unit-swing"] > 0 && proof.Counts["unit-strike"] > 0 && proof.Counts["unit-hurt"] > 0 {
 			break
+		}
+		// A hostile of a Group the script only counts stays asleep and never
+		// strikes back, so a blow that no armour answers comes
+		// only from fighting on: when the victim has fallen, the nearest hostile
+		// stands beside the hero and takes the next attack order.
+		if v, alive := f.live.entity(victim.ID); (!alive || !v.Alive()) && retargets < 8 &&
+			(proof.Counts["unit-swing"] == 0 || proof.Counts["unit-strike"] == 0 || proof.Counts["unit-hurt"] == 0) {
+			if next, found := hurtVoiceNearestHostile(f, hero); found && !next.OffMap {
+				retargets++
+				victim = next
+				w.check(f.live.world.HeadlessPlace(victim.ID, hero.X+1, hero.Y))
+				f.live.push()
+				attack(victim)
+			}
 		}
 		if e, ok := f.live.entity(hero.ID); ok && e.HP > 0 && e.HP < e.MaxHP/2 {
 			w.check(f.live.world.HeadlessHeal(hero.ID))

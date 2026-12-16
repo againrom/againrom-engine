@@ -69,6 +69,7 @@ modder or developer can notice gets no entry.
 - [BASE] A multiplayer hero who ends at exactly zero health is now always taken down and offered the return, whichever place he holds in the party.
 - [ROM2] Darkness and Fire Ball now turn the right sides hostile, fallen units keep their effect timers and poison ticking, the Russian Inn enchant keeps its copy only for the marked piece, and sold items land on the shelf their record places them on.
 - [ROM2] Inn rewards now include named Scroll/SuperScroll items with their reward quantity, mage school books when the spell slot is free, and bag items filtered by each item row's class mask; the potion, map-level and training behaviour are unchanged.
+- [ROM1] [ROM2] A loaded save keeps the open passage under a building exactly as it was; in the map editor a chosen group opens in front of the Groups list.
 
 ### For map makers and modders
 

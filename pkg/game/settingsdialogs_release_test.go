@@ -106,8 +106,8 @@ func TestReleaseSettingsDialogsFrameCaptionsAndMissionTracks(t *testing.T) {
 	if err := a.HeadlessGameMenuAction("game-options"); err != nil {
 		t.Fatal(err)
 	}
-	if box := opaqueBox(a.GameMenuPanel()); box != image.Rect(76, 0, 564, 480) {
-		t.Fatalf("Game Options paints %v, want the 488x488 frame at (76,0), clipped to the screen", box)
+	if box := opaqueBox(a.GameMenuPanel()); box != image.Rect(76, 0, 556, 476) {
+		t.Fatalf("Game Options paints %v, want the 480x476 frame at (76,0), the shadow cast on the scene", box)
 	}
 	patch, err := vfs.Open([]string{filepath.Join(f.Archives.Root, patchArchive)}, nil)
 	if err != nil {
@@ -127,8 +127,8 @@ func TestReleaseSettingsDialogsFrameCaptionsAndMissionTracks(t *testing.T) {
 	if err := a.HeadlessGameMenuAction("sound-options"); err != nil {
 		t.Fatal(err)
 	}
-	if box := opaqueBox(a.GameMenuPanel()); box != image.Rect(76, 60, 564, 420) {
-		t.Fatalf("Sound Options paints %v, want the 488x360 frame at (76,60)", box)
+	if box := opaqueBox(a.GameMenuPanel()); box != image.Rect(76, 60, 556, 412) {
+		t.Fatalf("Sound Options paints %v, want the 480x352 frame at (76,60), the shadow cast on the scene", box)
 	}
 	candidates, _ := a.MusicPlaybackState()
 	titles := musicTitles(LoadTextTable(f.Archives.Containers, mainPrefix+"text/tunes.txt", f.textCode()))

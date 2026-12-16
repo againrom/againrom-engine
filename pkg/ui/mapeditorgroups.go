@@ -533,7 +533,9 @@ func (e *MapEditor) groupsSpec() popupSpec {
 	}
 	e.wholeNoteBind(sc)
 	s, _ := groupsDesc().build(sc, e.word)
-	s.Rows, _ = e.groupsList(e.groupsWidth())
+	if !e.groupSel.set {
+		s.Rows, _ = e.groupsList(e.groupsWidth())
+	}
 	s.At, s.Bounds = e.keptCorner(popList), e.popupBounds()
 	e.fitListPopupWidth(popList, &s)
 	return s
