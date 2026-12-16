@@ -134,4 +134,53 @@ func TestATurningTeleportIsAdmittedWhenItsCasterFacesTheDestination(t *testing.T
 			t.Logf("rate %d to %v: heading %d, cast S+%d, relocation S+%d", rate, to, heading, presented, relocated)
 		}
 	}
+	for _, affordable := range []bool{true, false} {
+		w := teleportHiddenWorld(t, -1)
+		w.spells[0].Delivery = 1
+		w.entities[0].AttackCharge, w.entities[0].RotationSpeed = charge, 8
+		to := CellPoint{X: 2, Y: 6}
+		heading := cellHeading(2, 3, to.X, to.Y)
+		cost := w.spells[0].ManaCost
+		presented, paidAt, relocated := -1, -1, -1
+		for k := range 45 {
+			var cmds []Command
+			if k == 0 {
+				cmds = []Command{CastAt(1, 26, to)}
+			}
+			if k == 3 {
+				w.entities[0].clearTurn()
+				if !affordable {
+					w.entities[0].Mana = cost - 1
+				}
+			}
+			before := w.entities[0].Mana
+			r := StepReported(w, cmds)
+			if w.entities[0].Mana < before {
+				if paidAt >= 0 || before-w.entities[0].Mana != cost || w.entities[0].Facing != heading {
+					t.Fatalf("affordable %v S+%d: mana %d->%d facing %d, want once by %d on heading %d",
+						affordable, k, before, w.entities[0].Mana, w.entities[0].Facing, cost, heading)
+				}
+				paidAt = k
+			}
+			if len(r.Casts) != 0 {
+				if presented >= 0 || w.entities[0].Facing != heading {
+					t.Fatalf("affordable %v S+%d: cast %+v facing %d, want once on heading %d",
+						affordable, k, r.Casts, w.entities[0].Facing, heading)
+				}
+				presented = k
+			}
+			if len(r.Relocations) != 0 {
+				relocated = k
+			}
+		}
+		if affordable {
+			if presented < 0 || paidAt != presented || relocated != presented+charge {
+				t.Fatalf("cut-turn Teleport: paid S+%d presented S+%d relocated S+%d, want paid==presented and relocated==presented+%d",
+					paidAt, presented, relocated, charge)
+			}
+		} else if paidAt >= 0 || presented >= 0 || relocated >= 0 || w.entities[0].Mana != cost-1 {
+			t.Fatalf("unaffordable cut-turn Teleport: paid S+%d presented S+%d relocated S+%d mana %d",
+				paidAt, presented, relocated, w.entities[0].Mana)
+		}
+	}
 }

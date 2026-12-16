@@ -27,6 +27,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Multiplayer Inn quests now mark their target units, send the unit of a taken intercept or raid quest toward the Inn, keep a done quest with its tick in the quest list, show an ally reward with its picture and name and draw the joined ally, and show a reward item's full card on hover.
 - [ROM2] Inn reward cells in multiplayer now show their hover card (Money, XP, the ally's name, the item's full card), and the clicked cell lights up as in the original.
 - [ROM2] The chosen Inn reward cell is now whitened like a chosen spell, and its "Selected" row is white.
+- [ROM1] A caster who turns to cast a book spell now pays its mana, and is refused for too little mana, on the tick he faces the target, following a moving target; a Teleport starts its countdown on that tick.
 
 ## 0.172.0
 

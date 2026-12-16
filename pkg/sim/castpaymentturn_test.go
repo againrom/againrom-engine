@@ -86,6 +86,7 @@ func manaDebitTicks(t *testing.T, w *World, first []Command) (falls []int32, fac
 // step, the tick before the countdown starts (MAGIC-TELEPORT-370), and not
 // on any earlier tick.
 func TestASecondGameCastPaysWhenItsCasterFacesTheTarget(t *testing.T) {
+	secondPaidAt := -1
 	for _, second := range []bool{false, true} {
 		w := turningPaymentWorld(t, second)
 		cost := hlArrow().ManaCost
@@ -96,6 +97,115 @@ func TestASecondGameCastPaysWhenItsCasterFacesTheTarget(t *testing.T) {
 		if !facing[0] || at[0] == 0 {
 			t.Fatalf("second %v: paid on step %d facing %v, want after the order, facing the target", second, at[0], facing[0])
 		}
+		if second {
+			secondPaidAt = at[0]
+		}
+	}
+	w := turningPaymentWorld(t, false)
+	cost := hlArrow().ManaCost
+	full := w.entities[0].Mana
+	StepObserved(w, []Command{Cast(1, 2, 1)})
+	if w.entities[0].Mana != full {
+		t.Fatalf("moving target: paid at order, mana %d want %d", w.entities[0].Mana, full)
+	}
+	for range 4 {
+		StepObserved(w, nil)
+	}
+	w.entities[1].X, w.entities[1].Y = 10, 8
+	wantHeading := w.headingBetween(w.entities[0], w.entities[1])
+	falls, facing, at := manaDebitTicks(t, w, nil)
+	if len(falls) != 1 || falls[0] != cost || !facing[0] {
+		t.Fatalf("moving target: falls %v facing %v at %v, want one debit of %d on heading %d", falls, facing, at, cost, wantHeading)
+	}
+	if w.entities[0].Facing != wantHeading {
+		t.Fatalf("moving target: facing %d, want %d", w.entities[0].Facing, wantHeading)
+	}
+
+	w = turningPaymentWorld(t, false)
+	w.entities[0].RotationSpeed = 21
+	w.entities[0].Facing, w.entities[0].DesiredFacing = 1, 1
+	StepObserved(w, []Command{Cast(1, 2, 1)})
+	StepObserved(w, nil)
+	w.entities[1].X, w.entities[1].Y = 10, 8
+	wantHeading = w.headingBetween(w.entities[0], w.entities[1])
+	before := w.entities[0].Mana
+	StepObserved(w, nil)
+	if e := w.entities[0]; before-e.Mana != cost || e.Facing != wantHeading || e.DrawnFacing() != wantHeading {
+		t.Fatalf("mid-turn match: mana %d->%d facing %d drawn %d, want debit %d and heading %d",
+			before, e.Mana, e.Facing, e.DrawnFacing(), cost, wantHeading)
+	}
+	if k, ok := w.bookCastIndex(1); !ok || !w.bookCasts[k].Paid || w.bookCasts[k].Remaining != castWindupTicks(w.entities[0]) {
+		t.Fatalf("mid-turn match: cast %+v, want paid with full wind-up held on facing tick", w.bookCasts)
+	}
+	released := false
+	for range 20 {
+		manaBefore := w.entities[0].Mana
+		for _, ev := range StepObserved(w, nil) {
+			if ev.Caster == 1 && ev.Spell == 1 {
+				released = true
+			}
+		}
+		if w.entities[0].Mana != manaBefore {
+			t.Fatalf("mid-turn match: second debit %d->%d", manaBefore, w.entities[0].Mana)
+		}
+		if released {
+			break
+		}
+	}
+	if e := w.entities[0]; !released || e.Facing != wantHeading || e.DrawnFacing() != wantHeading {
+		t.Fatalf("mid-turn match release: released %v facing %d drawn %d, want heading %d",
+			released, e.Facing, e.DrawnFacing(), wantHeading)
+	}
+
+	w = turningPaymentWorld(t, true)
+	if !playsSecondGame(w) {
+		t.Fatal("fixture: not a second-game World")
+	}
+	initialHeading := w.headingBetween(w.entities[0], w.entities[1])
+	full = w.entities[0].Mana
+	StepObserved(w, []Command{Cast(1, 2, 1)})
+	if w.entities[0].Mana != full {
+		t.Fatalf("second-game moving target: paid at order, mana %d want %d", w.entities[0].Mana, full)
+	}
+	for range 4 {
+		StepObserved(w, nil)
+	}
+	w.entities[1].X, w.entities[1].Y = 10, 8
+	liveHeading := w.headingBetween(w.entities[0], w.entities[1])
+	if liveHeading == initialHeading {
+		t.Fatalf("fixture: moved target kept initial heading %d", initialHeading)
+	}
+	var secondFalls []int32
+	paidStep, paidFacing, paidTurning := -1, uint8(0), false
+	released = false
+	for k := 5; k < 120; k++ {
+		manaBefore := w.entities[0].Mana
+		events := StepObserved(w, nil)
+		e := w.entities[0]
+		if e.Mana < manaBefore {
+			secondFalls = append(secondFalls, manaBefore-e.Mana)
+			paidStep, paidFacing, paidTurning = k, e.Facing, e.Turning()
+		}
+		for _, ev := range events {
+			if ev.Caster == 1 && ev.Spell == 1 {
+				released = true
+				break
+			}
+		}
+		if released {
+			break
+		}
+	}
+	if !released || len(secondFalls) != 1 || secondFalls[0] != cost {
+		t.Fatalf("second-game moving target: released %v falls %v, want once by %d", released, secondFalls, cost)
+	}
+	if paidStep != secondPaidAt || paidTurning || paidFacing != initialHeading {
+		t.Fatalf("second-game moving target: paid at step %d turning %v facing %d, want step %d turning false facing %d",
+			paidStep, paidTurning, paidFacing, secondPaidAt, initialHeading)
+	}
+	if w.entities[0].Facing != initialHeading {
+		t.Fatalf("second-game moving target: release facing %d, want initial %d (not live %d)",
+			w.entities[0].Facing, initialHeading, liveHeading)
 	}
 }
 
@@ -104,24 +214,68 @@ func TestASecondGameCastPaysWhenItsCasterFacesTheTarget(t *testing.T) {
 // its mana during the turn pays nothing, and the one-shot cast ends without
 // a release.
 func TestAFirstGameTurningCastIsRefusedForManaWhenItFaces(t *testing.T) {
-	w := turningPaymentWorld(t, false)
-	StepObserved(w, []Command{Cast(1, 2, 1)})
-	if k, ok := w.bookCastIndex(1); !ok || w.bookCasts[k].Paid || !w.entities[0].Turning() {
-		t.Fatalf("fixture: the order holds %+v, turning %v", w.bookCasts, w.entities[0].Turning())
-	}
-	w.entities[0].Mana = 1
-	for k := range 60 {
-		for _, ev := range StepObserved(w, nil) {
-			if ev.Caster == 1 && ev.Spell == 1 {
-				t.Fatalf("step %d: a Fire Arrow was released without its mana", k)
+	for _, move := range []bool{false, true} {
+		w := turningPaymentWorld(t, false)
+		StepObserved(w, []Command{Cast(1, 2, 1)})
+		if k, ok := w.bookCastIndex(1); !ok || w.bookCasts[k].Paid || !w.entities[0].Turning() {
+			t.Fatalf("move %v: order holds %+v, turning %v", move, w.bookCasts, w.entities[0].Turning())
+		}
+		w.entities[0].Mana = 1
+		if move {
+			for range 4 {
+				StepObserved(w, nil)
+			}
+			w.entities[1].X, w.entities[1].Y = 10, 8
+		}
+		refusedAt := -1
+		for k := range 60 {
+			for _, ev := range StepObserved(w, nil) {
+				if ev.Caster == 1 && ev.Spell == 1 {
+					t.Fatalf("move %v step %d: a Fire Arrow was released without its mana", move, k)
+				}
+			}
+			if w.entities[0].Mana < 1 {
+				t.Fatalf("move %v step %d: mana %d, want no payment from 1", move, k, w.entities[0].Mana)
+			}
+			heading := w.headingBetween(w.entities[0], w.entities[1])
+			_, ok := w.bookCastIndex(1)
+			if w.entities[0].Facing != heading && !ok {
+				t.Fatalf("move %v step %d: cast ended at facing %d before heading %d", move, k, w.entities[0].Facing, heading)
+			}
+			if w.entities[0].Facing == heading && refusedAt < 0 {
+				if ok {
+					t.Fatalf("move %v step %d: cast still stands on heading %d", move, k, heading)
+				}
+				refusedAt = k
 			}
 		}
-		if w.entities[0].Mana < 1 {
-			t.Fatalf("step %d: mana %d, want no payment from 1", k, w.entities[0].Mana)
+		if refusedAt < 0 {
+			t.Fatalf("move %v: facing never reached heading %d", move, w.headingBetween(w.entities[0], w.entities[1]))
 		}
 	}
-	if _, ok := w.bookCastIndex(1); ok || w.entities[0].Facing != w.headingBetween(w.entities[0], w.entities[1]) {
-		t.Fatalf("the refused cast stands %+v, facing %d", w.bookCasts, w.entities[0].Facing)
+
+	w := turningPaymentWorld(t, false)
+	heading := w.headingBetween(w.entities[0], w.entities[1])
+	w.entities[0].Facing, w.entities[0].DesiredFacing = heading, heading
+	full := w.entities[0].Mana
+	w.savedMotion = &savedActorMotionState{Motions: []SavedActorMotion{{Entity: 1, Current: true, Active: true}}}
+	w.bookCasts = []bookCast{{
+		Caster: 1, Target: 2, Spell: 1, X: w.entities[1].X, Y: w.entities[1].Y,
+		Phase: bookCharging, Remaining: castWindupTicks(w.entities[0]), Retained: true,
+	}}
+	if !w.faceCastAim(0, w.bookCasts[0].flight()) || !w.castHeldNextTick(0, w.bookCasts[0]) {
+		t.Fatalf("loaded step: faceCastAim=%v castHeldNextTick=%v, want both true",
+			w.faceCastAim(0, w.bookCasts[0].flight()), w.castHeldNextTick(0, w.bookCasts[0]))
+	}
+	w.stepBookCasts(nil, nil)
+	if len(w.bookCasts) != 1 || w.bookCasts[0].Phase != bookCharging || w.bookCasts[0].Paid || w.entities[0].Mana != full {
+		t.Fatalf("loaded step: casts %+v mana %d, want held unpaid charging without refusal", w.bookCasts, w.entities[0].Mana)
+	}
+	w.savedMotion = nil
+	w.entities[0].Mana = 1
+	w.stepBookCasts(nil, nil)
+	if len(w.bookCasts) != 1 || w.bookCasts[0].Phase != bookPending || w.entities[0].Mana != 1 {
+		t.Fatalf("after loaded step: casts %+v mana %d, want pending after admission mana refusal", w.bookCasts, w.entities[0].Mana)
 	}
 }
 

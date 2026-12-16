@@ -215,9 +215,10 @@ func (w *World) admitBookPayment(ci int, rule SpellRule) {
 	debitBook(&w.entities[ci], rule)
 	w.bookCasts[i].Paid = true
 	w.startSpellAction(ci, castBookPaid)
-	w.castStartHiding(w.entities[ci].ID, w.bookCasts[i].Target, w.bookCasts[i].AtCell)
-	if spellArmOf(rule.arm()).prismatic && rule.Delivery == 2 && !w.bookCasts[i].AtCell {
-		ti := indexOfEntity(w.entities, w.bookCasts[i].Target)
+	f := w.bookCasts[i].flight()
+	w.castStartHiding(w.entities[ci].ID, f.Target, f.AtCell)
+	if spellArmOf(rule.arm()).prismatic && rule.Delivery == 2 && !f.AtCell {
+		ti := indexOfEntity(w.entities, f.Target)
 		if ti >= 0 {
 			level := int32(0)
 			if rule.School < skillSlots {
@@ -254,7 +255,8 @@ func (w *World) paymentAwaitsFacing(ci int, c bookCast, rule SpellRule) bool {
 	case payAtAdmission:
 		return w.castHeldNextTick(ci, c) || !bookAffords(*e, rule)
 	case payAtWindUp:
-		return e.Turning() && c.Target != c.Caster || !bookAffords(*e, rule)
+		f := c.flight()
+		return e.Turning() && (f.AtCell || f.Target != c.Caster) || !bookAffords(*e, rule)
 	}
 	return false
 }

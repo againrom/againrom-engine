@@ -156,6 +156,9 @@ func (e *Entity) requestFacing(desired uint8, deferStep ...bool) bool {
 	if arc == 0 {
 		e.TurnState.Active = false
 		e.clearTurn()
+		if e.TurnState.Present && e.TurnState.DrawTarget != uint8((int(desired)+8)>>4)&15 {
+			e.replaceDrawnTurn()
+		}
 		return false
 	}
 	if e.RotationSpeed <= 0 {

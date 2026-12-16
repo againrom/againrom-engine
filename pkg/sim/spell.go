@@ -1765,19 +1765,27 @@ func (w *World) presentAdmittedCasts() {
 			continue
 		}
 		c := w.bookCasts[s.bookAt]
-		rule, known := w.bookSpell(w.entities[ci], uint32(c.Spell))
-		if known && c.Remaining == castWindupTicks(w.entities[ci]) && !w.castHeldNextTick(ci, c) {
+		f := c.flight()
+		rule, known := w.bookSpell(w.entities[ci], uint32(f.Spell))
+		admitted := w.game.castPayTime != payAtAdmission || rule.Delivery == 0 || c.Paid
+		if known && admitted && c.Remaining == castWindupTicks(w.entities[ci]) && !w.castHeldNextTick(ci, c) {
 			w.presentBookCast(ci, c, rule)
 		}
 	}
 }
 
-// castHeldNextTick reports that stepBookCasts will hold charging record c on
-// the next tick: its caster is turning toward a target other than itself and
-// the next turn step will not end the turn.
+// castHeldNextTick reports whether charging record c waits past the next turn
+// step: off heading, motion-held, or turning past the next step (MOVE-107).
 func (w *World) castHeldNextTick(ci int, c bookCast) bool {
 	e := w.entities[ci]
-	if !e.Turning() || c.Target == c.Caster {
+	f := c.flight()
+	if !f.AtCell && f.Target == c.Caster {
+		return false
+	}
+	if w.game.castPayTime == payAtAdmission && (e.RotationSpeed > 0 && !w.castFacesAim(ci, f) || w.motionActive(e.ID)) {
+		return true
+	}
+	if !e.Turning() {
 		return false
 	}
 	advances := e.Alive() && !e.OffMap && !w.stoneCursed(ci) && !w.motionActive(e.ID)
@@ -1791,15 +1799,16 @@ func (w *World) presentBookCast(ci int, c bookCast, rule SpellRule) {
 	if !w.presentedAtAdmission(rule) {
 		return
 	}
-	x, y := c.X, c.Y
-	if !c.AtCell {
-		ti := indexOfEntity(w.entities, c.Target)
+	f := c.flight()
+	x, y := f.X, f.Y
+	if !f.AtCell {
+		ti := indexOfEntity(w.entities, f.Target)
 		if ti < 0 {
 			return
 		}
 		x, y = w.entities[ti].X, w.entities[ti].Y
 	}
-	w.castObservation.recordAdmission(w, ci, c.Target, c.AtCell, rule, x, y)
+	w.castObservation.recordAdmission(w, ci, f.Target, f.AtCell, rule, x, y)
 }
 
 // presentedAtAdmission reports a row whose cast message is sent at admission
@@ -2240,11 +2249,12 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		}
 		// The wind-up runs on the actor's own operands (AI-1093).
 		f := c.flight()
-		held := w.entities[ci].Turning() && f.Target != c.Caster
-		if !held && c.Remaining == castWindupTicks(w.entities[ci]) {
-			// The wind-up starts only facing the aim: a stop that cut the
-			// turn turns the caster again.
-			held = w.turnToCastAim(ci, f.Target, f.AtCell, f.X, f.Y)
+		aimed := f.AtCell || f.Target != c.Caster
+		held := aimed && w.entities[ci].Turning()
+		if aimed && w.game.castPayTime == payAtAdmission && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci]) {
+			if w.faceCastAim(ci, f) {
+				held = true
+			}
 		}
 		if held {
 			// The admission pays on the tick the turn ends the hold
@@ -2261,7 +2271,7 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		}
 		if w.game.castPayTime != payAtOrder && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci]) &&
 			!w.admitFacingPayment(ci, c, f) {
-			if w.game.castPayTime == payAtAdmission && w.refuseCastMana(i) {
+			if w.game.castPayTime == payAtAdmission && !w.castHeldNextTick(ci, *c) && w.refuseCastMana(i) {
 				continue
 			}
 			i++
