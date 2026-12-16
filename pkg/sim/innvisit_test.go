@@ -321,6 +321,7 @@ func TestInnQuestRewardUsesTheVisitingUnitOnce(t *testing.T) {
 			}
 			opts := v.InnOptions(w)
 			i := slices.IndexFunc(opts, func(o InnOption) bool { return o.Key == key })
+			pools := [4]int32{w.entities[1].HP, w.entities[1].MaxHP, w.entities[1].Mana, w.entities[1].MaxMana}
 			if !chooseInn(v, w, uint32(i)) || chooseInn(v, w, uint32(i)) || len(w.rom2.InnQuests) != 0 {
 				t.Fatal("payment missing or repeated", opts)
 			}
@@ -335,8 +336,12 @@ func TestInnQuestRewardUsesTheVisitingUnitOnce(t *testing.T) {
 					t.Fatal(items)
 				}
 			case "treasurexp":
-				if got := w.entities[1].SkillXP; got != [6]int32{0, 200, 25, 25, 25, 200} || w.entities[0].SkillXP[1] != 0 || w.entities[1].SkillExperienceTotal() != 0 {
+				e := w.entities[1]
+				if got := e.SkillXP; got != [6]int32{0, 200, 25, 25, 25, 200} || w.entities[0].SkillXP[1] != 0 || e.SkillExperienceTotal() != 0 {
 					t.Fatal(got)
+				}
+				if got := [4]int32{e.HP, e.MaxHP, e.Mana, e.MaxMana}; got != pools {
+					t.Fatalf("pools %v changed from %v", got, pools)
 				}
 			}
 		})
@@ -400,6 +405,97 @@ func TestInnRewardListHoldsAStatPotionBelowTheCap(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The reward list takes a named Scroll or SuperScroll whose value lies in
+// the window and a mage's school book whose spell bit is clear in the book,
+// in that order before the potion (R2-ENGINE-3970, R2-ENGINE-4466,
+// R2-ENGINE-4467).
+func TestInnRewardListTakesNamedAndSpellItems(t *testing.T) {
+	named := func(name string) (ItemInstance, bool) {
+		switch name {
+		case "Scroll Fire Ball":
+			return ItemInstance{Code: 0x0e06, Kind: 4, Price: 100}, true
+		case "SuperScroll Heal":
+			return ItemInstance{Code: 0x0e3a, Kind: 4, Price: 1000}, true
+		}
+		return ItemInstance{}, false
+	}
+	t.Run("named item count and window", func(t *testing.T) {
+		w, m, v := innVisitWorld(t)
+		m.Rewards = InnRewardItems{Named: named}
+		m.Bind(w)
+		draws := &scriptedDraws{answers: map[int32][]int32{1: {0}}}
+		w.rng.scripted = draws
+		w.rom2.InnQuests = []InnQuest{{Kind: innEscort, State: innFinished, Giver: 7, Target: 9, Owner: 1, Subject: 2, Reward: 1249}}
+		v.Entity = 2
+		list := enterQuestInn(t, w, v, 0)
+		var items []uint16
+		for _, o := range list {
+			if o.Key == "treasureitem" {
+				items = append(items, o.Item)
+			}
+		}
+		if !slices.Equal(items, []uint16{0x0e06}) || !slices.Equal(draws.widths, []int32{1}) {
+			t.Fatalf("items %#x draws %v, want the named scroll and one pick", items, draws.widths)
+		}
+		if counts := w.rom2.InnQuests[0].PrizeCounts; !slices.Equal(counts, []uint16{11}) {
+			t.Fatalf("prize counts %v, want 11", counts)
+		}
+		if !chooseInn(v, w, 0) {
+			t.Fatal("named item refused")
+		}
+		if got, _ := w.Carried(2); len(got) != 11 {
+			t.Fatalf("carried %d units, want 11", len(got))
+		}
+	})
+	t.Run("mage book skips a held spell bit", func(t *testing.T) {
+		w, m, v := innVisitWorld(t)
+		m.Rewards = InnRewardItems{Book: func(base, teach string) (ItemInstance, bool) {
+			switch {
+			case base == "Book Fire" && teach == "Fire_Arrow":
+				return ItemInstance{Code: 0x0e81, Price: 700, Effects: []ItemEffect{{Kind: 42, Operand: 1}}}, true
+			case base == "Book Fire" && teach == "Fire_Ball":
+				return ItemInstance{Code: 0x0e82, Price: 700, Effects: []ItemEffect{{Kind: 42, Operand: 2}}}, true
+			}
+			return ItemInstance{}, false
+		}}
+		m.Bind(w)
+		e := &w.entities[0]
+		e.NativeBasis.ScalarKnown |= 1 << ScalarU4C
+		e.NativeBasis.Scalars[ScalarU4C] = 4
+		e.Book = Spellbook{State: BookPresent}
+		e.Book.Slots[0] = BookSpell{Range: 1}
+		draws := &scriptedDraws{}
+		w.rng.scripted = draws
+		w.rom2.InnQuests = []InnQuest{{Kind: innEscort, State: innFinished, Giver: 7, Target: 9, Owner: 1, Subject: 2, Reward: 1249}}
+		v.Entity = 2
+		list := enterQuestInn(t, w, v, 0)
+		var items []uint16
+		for _, o := range list {
+			if o.Key == "treasureitem" {
+				items = append(items, o.Item)
+			}
+		}
+		if !slices.Equal(items, []uint16{0x0e82}) || !slices.Equal(draws.widths, []int32{0}) {
+			t.Fatalf("items %#x draws %v, want Fire Ball's book and one pick", items, draws.widths)
+		}
+	})
+	t.Run("fighter has no spell item", func(t *testing.T) {
+		w, m, v := innVisitWorld(t)
+		m.Rewards = InnRewardItems{Book: func(string, string) (ItemInstance, bool) {
+			t.Fatal("a fighter's reward read a spell row")
+			return ItemInstance{}, false
+		}}
+		m.Bind(w)
+		w.rom2.InnQuests = []InnQuest{{Kind: innEscort, State: innFinished, Giver: 7, Target: 9, Owner: 1, Subject: 2, Reward: 1249}}
+		v.Entity = 2
+		for _, o := range enterQuestInn(t, w, v, 0) {
+			if o.Key == "treasureitem" {
+				t.Fatalf("fighter received item %#x", o.Item)
+			}
+		}
+	})
 }
 
 func TestSkillGainCapCarryAndRaise(t *testing.T) {

@@ -42,7 +42,10 @@ type InnQuest struct {
 	Reward                        int32
 	Duration, Start               uint32         `json:",omitempty"`
 	Prizes                        []ItemInstance `json:",omitempty"`
-	Ready                         bool           `json:",omitempty"`
+	// PrizeCounts is each prize item's unit count when one entry holds more
+	// than one unit; empty means one unit each (R2-ENGINE-3970).
+	PrizeCounts []uint16 `json:",omitempty"`
+	Ready       bool     `json:",omitempty"`
 	// Enchant is the worn slot 1..12 the last prize was copied from, the
 	// enchant entry (R2-ENGINE-3890); zero when the list has none.
 	Enchant uint8 `json:",omitempty"`
@@ -70,6 +73,7 @@ func cloneInnQuests(rows []InnQuest) []InnQuest {
 	out := slices.Clone(rows)
 	for i, q := range out {
 		out[i].Prizes = slices.Clone(q.Prizes)
+		out[i].PrizeCounts = slices.Clone(q.PrizeCounts)
 		for n, item := range q.Prizes {
 			out[i].Prizes[n] = item.Clone()
 		}
@@ -94,7 +98,8 @@ func (r innRecords) validate() error {
 	}
 	for _, q := range rows {
 		if !validInnQuest(q) || q.State > innOffered || q.Owner == 0 || q.Progress > q.Count ||
-			len(q.Prizes) > 254 || q.Enchant > EquipSlots || q.Enchant != 0 && len(q.Prizes) == 0 || q.Ally != 0 && !q.Ready || q.Ready && q.State != innFinished || !q.Ready && len(q.Prizes) > 0 ||
+			len(q.Prizes) > 254 || len(q.PrizeCounts) != 0 && len(q.PrizeCounts) != len(q.Prizes) ||
+			q.Enchant > EquipSlots || q.Enchant != 0 && len(q.Prizes) == 0 || q.Ally != 0 && !q.Ready || q.Ready && q.State != innFinished || !q.Ready && len(q.Prizes) > 0 ||
 			q.OfferPasses > 121 || q.State != innOffered && q.OfferPasses != 0 {
 			return fmt.Errorf("sim: invalid inn quest for player %d at inn %d", q.Owner, q.Giver)
 		}

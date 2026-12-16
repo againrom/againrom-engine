@@ -64,6 +64,49 @@ func TestDeathItemsKeepOnlyTheVisitorsClass(t *testing.T) {
 			}
 		}
 	}
+	// A magic row and a spell row carry the same class mask in parameter 15
+	// (R2-ENGINE-4468): scroll rows 6 and 7 are the fighter's and the mage's;
+	// book rows 1 and 2 likewise through their spell rows.
+	magic := magicRows(1, 2)
+	books := magicRows(1, 2)
+	books.Spells = fixtureRows{n: 3, params: map[int][]int32{
+		1: classMaskRow(100, 1), 2: classMaskRow(100, 2),
+	}}
+	for _, use := range []uint8{1, 2} {
+		has := map[uint16]bool{}
+		for seed := uint32(1); seed <= 10; seed++ {
+			g := &random.MSVC{State: seed}
+			for _, it := range magic.DeathItems(0, 1000, kindMagic, use, func() int { return int(g.Rand()) }) {
+				if it.Code == 0x0e06 || it.Code == 0x0e07 {
+					has[it.Code] = true
+				}
+			}
+			h := &random.MSVC{State: seed}
+			for _, it := range books.DeathItems(0, 1000, kindMagic, use, func() int { return int(h.Rand()) }) {
+				if it.Code == 0x0e81 || it.Code == 0x0e82 {
+					has[it.Code] = true
+				}
+			}
+		}
+		if has[0x0e06] != (use == 1) || has[0x0e07] != (use == 2) || has[0x0e81] != (use == 1) || has[0x0e82] != (use == 2) {
+			t.Fatalf("use %d: codes %v", use, has)
+		}
+	}
+}
+
+// classMaskRow is a row whose parameter 15 is use and whose price columns are
+// price.
+func classMaskRow(price, use int32) []int32 {
+	p := make([]int32, 22)
+	p[0], p[21], p[colWeaponUse] = price, price, use
+	return p
+}
+
+// magicRows holds scroll rows 6 and 7 for the fighter and the mage.
+func magicRows(fighter, mage int32) Tables {
+	return Tables{MagicItems: fixtureRows{n: 8, params: map[int][]int32{
+		6: classMaskRow(100, fighter), 7: classMaskRow(100, mage),
+	}}}
 }
 
 // R2-ENGINE-941: no candidate leaves the list empty, before the magic lead.

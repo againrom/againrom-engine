@@ -79,6 +79,9 @@ type InnMap struct {
 	// a face (R2-ENGINE-4230, R2-ENGINE-4231); nil for a map with no table.
 	AllyRows     func() []InnAllyRow
 	AllyCreature func(class, face int32) (SpellCreature, bool)
+	// Rewards is the install-derived source of the named and spell reward
+	// items; the zero value builds neither.
+	Rewards InnRewardItems
 }
 
 // The type-11a flags that open the class gates' ranges: class words below
@@ -125,6 +128,7 @@ func (m InnMap) Bind(w *World) []BuildingVisit {
 	w.innMap.UnitValue = m.UnitValue
 	w.innMap.Flagged = slices.Clone(m.Flagged)
 	w.innMap.AllyRows, w.innMap.AllyCreature = m.AllyRows, m.AllyCreature
+	w.innMap.Rewards = m.Rewards
 	if w.innMap.ItemFromCode == nil {
 		w.innMap.ItemFromCode = PlainItem
 	}
@@ -403,22 +407,156 @@ func (q *InnQuest) preparePrizes(w *World, owner uint32, privilege byte) {
 			}
 			// One element of each bag enters the list (R2-ENGINE-3970).
 			if len(bag) != 0 {
-				q.Prizes = append(q.Prizes, bag[w.rng.uniform(int32(len(bag)-1))].Clone())
+				q.addPrize(bag[w.rng.uniform(int32(len(bag)-1))].Clone(), 1)
 			}
 		}
 	}
+	if item, count, ok := w.innNamedPrize(x); ok {
+		q.addPrize(item, count)
+	}
 	if heroOK {
+		if book, ok := w.innSpellPrize(hero, x); ok {
+			q.addPrize(book, 1)
+		}
 		if potion, ok := w.innPotion(hero, x, privilege); ok {
-			q.Prizes = append(q.Prizes, potion)
+			q.addPrize(potion, 1)
 		}
 	}
 	q.Ally = w.innAlly(owner, x)
 	if heroOK && len(q.Prizes) < 254 {
 		if piece, slot, ok := w.innEnchantCopy(indexOfEntity(w.entities, hero.ID), int64(x), privilege); ok {
-			q.Prizes = append(q.Prizes, piece)
+			q.addPrize(piece, 1)
 			q.Enchant = slot
 		}
 	}
+}
+
+// addPrize adds one reward item at count units; a list whose prizes all hold
+// one unit keeps no counts (R2-ENGINE-3970).
+func (q *InnQuest) addPrize(item ItemInstance, count uint16) {
+	if count == 0 {
+		count = 1
+	}
+	if q.PrizeCounts == nil && count != 1 {
+		q.PrizeCounts = make([]uint16, len(q.Prizes))
+		for i := range q.PrizeCounts {
+			q.PrizeCounts[i] = 1
+		}
+	}
+	if q.PrizeCounts != nil {
+		q.PrizeCounts = append(q.PrizeCounts, count)
+	}
+	q.Prizes = append(q.Prizes, item)
+}
+
+// InnRewardItems is the install-derived item source the Inn reward builder
+// reads: the magic item a named table entry finds and the school book a
+// spell item row builds (R2-ENGINE-4466, R2-ENGINE-4467).
+type InnRewardItems struct {
+	Named func(name string) (ItemInstance, bool)
+	Book  func(base, teach string) (ItemInstance, bool)
+}
+
+// innNamedItemSpells are the 17 spells of the named item table: Scroll then
+// SuperScroll of each, in row order (R2-ENGINE-4466).
+var innNamedItemSpells = [...]string{
+	"Fire Ball", "Fire Wall", "Protection from Fire", "Poison Cloud",
+	"Blizzard", "Protection from Water", "Acid Stream", "Prismatic Spray",
+	"Invisibility", "Protection from Air", "Wall of Earth", "Stone Curse",
+	"Protection from Earth", "Bless", "Haste", "Teleport", "Heal",
+}
+
+// innSpellItemRow is one school book row: the base name, the teachSpell
+// token and the spell bit its book mask tests (R2-ENGINE-4467).
+type innSpellItemRow struct {
+	book, teach string
+	bit         uint16
+}
+
+var innSpellItemRows = [...]innSpellItemRow{
+	{"Book Fire", "Fire_Arrow", 1}, {"Book Fire", "Fire_Ball", 2},
+	{"Book Fire", "Wall_of_Fire", 3}, {"Book Fire", "Protection_from_Fire", 4},
+	{"Book Water", "Ice_Missile", 5}, {"Book Water", "Poison_Cloud", 6},
+	{"Book Water", "Blizzard", 7}, {"Book Water", "Protection_from_Water", 8},
+	{"Book Air", "Lightning", 10}, {"Book Air", "Prismatic_Spray", 11},
+	{"Book Air", "Invisibility", 12}, {"Book Air", "Protection_from_Air", 13},
+	{"Book Earth", "Diamond_Dust", 16}, {"Book Earth", "Wall_of_Earth", 17},
+	{"Book Earth", "Stone_Curse", 18}, {"Book Earth", "Protection_from_Earth", 19},
+	{"Book Astral", "Bless", 20}, {"Book Astral", "Haste", 21},
+	{"Book Astral", "Control_Spirit", 22}, {"Book Astral", "Teleport", 23},
+	{"Book Astral", "Drain_Life", 26}, {"Book Astral", "Summon", 25},
+}
+
+// innNamedPrize is the one named item the reward list holds after the two
+// bag items: a Scroll then SuperScroll whose value p has p < X < 800p, at
+// X / p units halved above 10, 20, 50 and 100 (R2-ENGINE-3970, R2-ENGINE-4466).
+func (w *World) innNamedPrize(reward int32) (ItemInstance, uint16, bool) {
+	data := w.innMap.Rewards
+	if data.Named == nil {
+		return ItemInstance{}, 0, false
+	}
+	var prizes []ItemInstance
+	var counts []uint16
+	x := int64(reward)
+	for pass := 0; pass < 2; pass++ {
+		prefix := "Scroll "
+		if pass == 1 {
+			prefix = "SuperScroll "
+		}
+		for _, spell := range innNamedItemSpells {
+			item, ok := data.Named(prefix + spell)
+			if !ok || item.Code == 0 {
+				continue
+			}
+			p := int64(item.Price)
+			if !(p < x && 800*p > x) {
+				continue
+			}
+			count := x / p
+			for _, cap := range []int64{10, 20, 50, 100} {
+				if count > cap {
+					count = cap + (count-cap)/2
+				}
+			}
+			prizes = append(prizes, item)
+			counts = append(counts, uint16(count))
+		}
+	}
+	if len(prizes) == 0 {
+		return ItemInstance{}, 0, false
+	}
+	pick := w.rng.uniform(int32(len(prizes) - 1))
+	return prizes[pick].Clone(), counts[pick], true
+}
+
+// innSpellPrize is the one school book the reward list holds after the named
+// item: mage only, skipping a row whose spell bit the hero's book slot
+// already holds, and keeping a book priced between X / 2 and 5X / 4
+// (R2-ENGINE-3970, R2-ENGINE-4467).
+func (w *World) innSpellPrize(hero Entity, reward int32) (ItemInstance, bool) {
+	data := w.innMap.Rewards
+	if data.Book == nil || !skillMage(hero) {
+		return ItemInstance{}, false
+	}
+	var books []ItemInstance
+	x := int64(reward)
+	for _, row := range innSpellItemRows {
+		if slot := hero.Book.Slot(row.bit); slot != nil && *slot != (BookSpell{}) {
+			continue
+		}
+		item, ok := data.Book(row.book, row.teach)
+		if !ok || item.Code == 0 {
+			continue
+		}
+		p := int64(item.Price)
+		if x/2 < p && p < 5*x/4 {
+			books = append(books, item)
+		}
+	}
+	if len(books) == 0 {
+		return ItemInstance{}, false
+	}
+	return books[w.rng.uniform(int32(len(books)-1))].Clone(), true
 }
 
 // innPotions are the stat potions in the builder's case order: Body, Mind,
@@ -438,11 +576,11 @@ func (e Entity) innStat(slot int) int32 {
 	return [4]int32{int32(int16(e.NativeBasis.Body)), e.Reaction, e.Mind, e.Spirit}[slot]
 }
 
-// innPotion is the stat potion the reward list holds after the two bag items:
-// offered when the hero's experience total is above 18,000,000 and the
-// reward at least 1,000,000, or the privilege allows, and a stat is below its
-// class-and-sex cap. Each draw of rand(3) is retried until its stat is below
-// the cap (R2-ENGINE-3970, R2-ENGINE-4233).
+// innPotion is the stat potion the reward list holds after the bags, named
+// and spell items: offered when the hero's experience total is above
+// 18,000,000 and the reward at least 1,000,000, or the privilege allows, and
+// a stat is below its class-and-sex cap. Each draw of rand(3) is retried
+// until its stat is below the cap (R2-ENGINE-3970, R2-ENGINE-4233).
 func (w *World) innPotion(hero Entity, reward int32, privilege byte) (ItemInstance, bool) {
 	if !(int64(hero.SkillExperienceTotal()) > 18000000 && reward >= 1000000) && privilege <= 50 {
 		return ItemInstance{}, false
@@ -681,7 +819,14 @@ func (w *World) payInnOption(e Entity, q InnQuest, o InnOption) bool {
 	case "treasurexp":
 		w.innTraining(indexOfEntity(w.entities, e.ID), q.payment())
 	case "treasureitem":
-		return o.prize < len(q.Prizes) && w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], 1)}, w.Purse(e.Owner))
+		if o.prize >= len(q.Prizes) {
+			return false
+		}
+		count := uint32(1)
+		if len(q.PrizeCounts) == len(q.Prizes) && q.PrizeCounts[o.prize] != 0 {
+			count = uint32(q.PrizeCounts[o.prize])
+		}
+		return w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], count)}, w.Purse(e.Owner))
 	case "treasureally":
 		return w.innAllyJoin(e, q.Ally)
 	case "treasureenchant":

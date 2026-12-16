@@ -10,7 +10,6 @@ import (
 	"againrom/pkg/sim"
 	"math"
 	"slices"
-	"strings"
 )
 
 // The town shop: four shelves of generated stock, a five-place table both
@@ -73,17 +72,14 @@ var shopSchoolNames = [6]string{"", "Fire", "Water", "Air", "Earth", "Astral"}
 // "<kind> <school>", underscores read as spaces, or zero where the school is
 // out of range or no row carries that name.
 func shopSchoolTemplateCode(t *mapload.Table, kind string, school int32) data.ItemCode {
-	if t == nil || t.MagicItems == nil || school <= 0 || int(school) >= len(shopSchoolNames) {
+	if t == nil || school <= 0 || int(school) >= len(shopSchoolNames) {
 		return 0
 	}
-	want := kind + " " + shopSchoolNames[school]
-	// Packed class-14 codes have one byte for the definition index.
-	for row := 1; row < t.MagicItems.Len() && row <= 255; row++ {
-		if strings.ReplaceAll(t.MagicItems.EntryName(row), "_", " ") == want {
-			return data.ItemCode(0x0e00 | row)
-		}
+	row := mapload.MagicItemRowByName(t, kind+" "+shopSchoolNames[school])
+	if row == 0 {
+		return 0
 	}
-	return 0
+	return data.ItemCode(0x0e00 | row)
 }
 
 // shopBookCodes is the book code per Spells school, read from the installed

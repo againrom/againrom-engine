@@ -10,6 +10,7 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -60,6 +61,34 @@ func TestMapInnTextReadsTheQuestAndRewardSections(t *testing.T) {
 		if got := screen.innChoiceText(resource, tc.choice); got != tc.want {
 			t.Errorf("%s = %q, want %q", tc.choice.Key, got, tc.want)
 		}
+	}
+}
+
+// The installed item rows serve the Inn's named Scroll and SuperScroll
+// entries and its school books, the names read with underscores as spaces and
+// a book priced from its spell row (R2-ENGINE-4466, R2-ENGINE-4467).
+func TestMapInnNamedAndSpellRewardItems(t *testing.T) {
+	spells := make(dbCollection, 4)
+	price := make([]int32, 22)
+	price[21] = 735
+	spells[2] = dbEntry{name: "Fire Ball", params: price}
+	items := make(dbCollection, 36)
+	items[1] = dbEntry{name: "Book_Fire", params: []int32{1000}}
+	items[6] = dbEntry{name: "Scroll_Fire_Ball", params: []int32{100}, strings: []string{"castSpell=Fire_Ball:50"}}
+	items[35] = dbEntry{name: "SuperScroll_Fire_Ball", params: []int32{1000}, strings: []string{"castSpell=Fire_Ball:100"}}
+	inns := mapload.InnPlacements(&alm.Map{}, &mapload.Table{Spells: spells, MagicItems: items})
+	if item, ok := inns.Rewards.Named("Scroll Fire Ball"); !ok || item.Code != 0x0e06 || item.Kind != 4 || item.Price != 100 || len(item.Effects) != 1 || item.Effects[0].Kind != 41 {
+		t.Fatalf("named scroll %+v ok=%v", item, ok)
+	}
+	if item, ok := inns.Rewards.Named("SuperScroll Fire Ball"); !ok || item.Code != 0x0e23 || item.Kind != 4 || item.Price != 1000 {
+		t.Fatalf("named superscroll %+v ok=%v", item, ok)
+	}
+	if item, ok := inns.Rewards.Book("Book Fire", "Fire_Ball"); !ok || item.Code != 0x0e82 || item.Kind != 0 || item.Price != 735 ||
+		!slices.Equal(item.Effects, []sim.ItemEffect{{Kind: 42, Operand: 2}}) {
+		t.Fatalf("spell book %+v ok=%v", item, ok)
+	}
+	if _, ok := inns.Rewards.Book("Book Water", "Fire_Ball"); ok {
+		t.Fatal("a missing school template built a book")
 	}
 }
 

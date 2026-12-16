@@ -2,6 +2,7 @@ package mapload
 
 import (
 	"slices"
+	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
@@ -27,6 +28,7 @@ func InnPlacements(m *alm.Map, t *Table) sim.InnMap {
 	}
 	inns.ItemFromCode = func(code uint16) sim.ItemInstance { return ItemInstanceFromCode(code, t) }
 	inns.Enchant = innEnchantData(t)
+	inns.Rewards = innRewardItems(t)
 	for i, o := range m.Objects {
 		key := alm.ShopStockID(o.Field12)
 		site := sim.InnSite{Structure: sim.StructureID(i), Key: key, Col: int32(o.X >> 8), Row: int32(o.Y >> 8), Word: words[key], Flags: flags[key]}
@@ -131,6 +133,58 @@ func innAllyCreature(t *Table, class, face int32) (sim.SpellCreature, bool) {
 		return sim.SpellCreature{Name: name, Actor: e, Pack: pack, Worn: worn}, true
 	}
 	return sim.SpellCreature{}, false
+}
+
+// innRewardItems is the table's named and spell reward item source
+// (R2-ENGINE-4466, R2-ENGINE-4467): the MagicItems row a name finds and a
+// school book whose teachSpell effect names a spell row, priced from its
+// Spells row.
+func innRewardItems(t *Table) sim.InnRewardItems {
+	if t == nil {
+		return sim.InnRewardItems{}
+	}
+	return sim.InnRewardItems{
+		Named: func(name string) (sim.ItemInstance, bool) {
+			row := MagicItemRowByName(t, name)
+			if row == 0 {
+				return sim.ItemInstance{}, false
+			}
+			item := ItemInstanceFromCode(uint16(0x0e00|row), t)
+			return item, item.Code != 0
+		},
+		Book: func(base, teach string) (sim.ItemInstance, bool) {
+			row := MagicItemRowByName(t, base)
+			if row == 0 {
+				return sim.ItemInstance{}, false
+			}
+			spell, ok := SpellIDByToken(t, teach)
+			if !ok {
+				return sim.ItemInstance{}, false
+			}
+			item := ItemInstanceFromCode(uint16(0x0e00|row), t)
+			item.Effects = []sim.ItemEffect{{Kind: 42, Operand: uint32(spell)}}
+			item.Price = RepriceItemInstance(item, t)
+			item.Code = uint16(0x0e00 | 0x80 | int(spell))
+			item.Kind = 0
+			return item, true
+		},
+	}
+}
+
+// MagicItemRowByName is the first MagicItems row named name, underscores read
+// as spaces, or zero.
+// It is the only shared name-to-row lookup.
+func MagicItemRowByName(t *Table, name string) int {
+	if t == nil || t.MagicItems == nil || name == "" {
+		return 0
+	}
+	want := strings.ReplaceAll(name, "_", " ")
+	for row := 1; row < t.MagicItems.Len() && row <= 255; row++ {
+		if strings.ReplaceAll(t.MagicItems.EntryName(row), "_", " ") == want {
+			return row
+		}
+	}
+	return 0
 }
 
 // innEnchantData is the tables the Inn's enchant reward reads: a worn

@@ -116,8 +116,8 @@ const (
 // shop draw of one category {least, most, 100 draws, bound 1, mask} on rnd,
 // without the mods' stocked items, each entry one unit as the bag holds it.
 // An entry with no bag form is a zero item in its place. A nonzero use drops,
-// after the draw, each armour, shield or weapon whose row use word holds none
-// of its bits (R2-ENGINE-3970); the draws are the same.
+// after the draw, each armour, shield, weapon, Magic or Book whose row use word
+// holds none of its bits (R2-ENGINE-3970); the draws are the same.
 func (t Tables) DeathItems(least, most int32, mask uint32, use uint8, rnd Rand) []sim.ItemInstance {
 	cat := Category{Min: least, Max: most, Draws: deathDraws, Bound: deathBound, Mask: mask}
 	p := shopstock.Profile[Item, Item]{Repeat: effectRepeat, Categories: []shopstock.Category[Item, Item]{t.category(cat, rnd)}}
@@ -221,13 +221,17 @@ func (t Tables) enchantBase(it Item, cat Category) shopstock.Base {
 		Slot: t.Part(it), Fighter: fighter, Forced: !fighter && it.Table == Weapon, Class: itemClass(it.Table)}
 }
 
-// usableBy is whether the item's row use word holds a bit of use: 1 the
-// fighter's, 2 the mage's (R2-ENGINE-3970). Magic items and books have no
-// such column in the installed tables and pass.
+// usableBy is whether the item's row parameter 15 holds a bit of use: 1 the
+// fighter's, 2 the mage's (R2-ENGINE-3970, R2-ENGINE-4468). A row without
+// that column leaves the item in the list.
 func (t Tables) usableBy(it Item, use uint8) bool {
 	switch it.Table {
 	case Armor, Shield, Weapon:
 		return param(t.equipment(it.Table), it.Row, colWeaponUse)&int32(use) != 0
+	case Magic:
+		return param(t.MagicItems, it.Row, colWeaponUse)&int32(use) != 0
+	case Book:
+		return param(t.Spells, it.Spell, colWeaponUse)&int32(use) != 0
 	}
 	return true
 }
