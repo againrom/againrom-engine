@@ -104,6 +104,7 @@ type gameFiles struct {
 	// multiplayerMaps states the multiplayer map choice filter and level
 	// column rule (SESS-100, R2-ASSET-403, R2-ENGINE-1842).
 	multiplayerMaps MultiplayerMapRule
+	sessionConfig   string
 	// savesOnExperience: a session's experience award writes the character
 	// file when its last write is more than 15 seconds old (R2-ENGINE-2170).
 	savesOnExperience bool
@@ -401,6 +402,7 @@ var secondGameFiles = gameFiles{
 	savePages:         secondSavePages,
 	ownSaves:          true,
 	multiplayerMaps:   MultiplayerMapRule{MinWord70: 2, ShowLevel: true, LevelMin: 1, LevelMax: 4},
+	sessionConfig:     "srv.cfg",
 	savesOnExperience: true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
 	humanSpeakers: true,

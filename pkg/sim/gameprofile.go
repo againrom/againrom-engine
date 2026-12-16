@@ -49,6 +49,7 @@ type gameProfile struct {
 	// sessionSackPass: on a session map the world pass culls ground sacks past
 	// W/2 and spawns a random sack at 1/21 below W/2 (R2-ENGINE-4446).
 	sessionSackPass bool
+	sessionBless    bool
 	// scrollPointer: a reader holds one scroll pointer. A scroll read during
 	// a started scroll cast waits in it, the started cast's release destroys
 	// it, and its own cast then pays mana; a replaced waiting scroll is lost
@@ -445,6 +446,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				retimeAllCellEffects:       true,
 				itemCast:                   itemCastAny,
 				sessionSackPass:            true,
+				sessionBless:               true,
 				tickClock:                  nativeTickClock,
 				buildingCasters:            buildingCastersBuilt,
 				outposts:                   true,

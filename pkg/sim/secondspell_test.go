@@ -1,6 +1,9 @@
 package sim
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // secondRow is a second-game row as the loader hands it over: its arm set from
 // the second game's table.
@@ -278,6 +281,54 @@ func TestSecondBlessAndCurseControlPhysicalDamage(t *testing.T) {
 			w.resolveBlow(0, 1, nil)
 			if got := int32(100) - w.entities[1].HP; got != tc.want {
 				t.Fatalf("%s damage %d, want %d", tc.name, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSessionBlessBlowAndSpell(t *testing.T) {
+	bless := secondRow(SpellRule{ID: 20, SpellDuration: 10})
+	bolt := secondRow(SpellRule{ID: 1, Damaging: true, DamageMin: 33, DamageMax: 67, School: 1, TargetsUnit: true})
+	for _, tc := range []struct {
+		name           string
+		mode           GameType
+		human, blessed bool
+		blow, spell    int32
+		draws          []int32
+	}{
+		{"cooperative", GameCooperative, true, true, 16, 71, []int32{100, 6, 200, 68}},
+		{"deathmatch", GameDeathmatch, true, true, 46, 13, []int32{100, 24, 200, 16}},
+		{"teamplay", GameTeamplay, true, true, 46, 13, []int32{100, 24, 200, 16}},
+		{"arena", GameArena, true, true, 16, 71, []int32{100, 6, 200, 68}},
+		{"creature", GameTeamplay, false, true, 16, 13, []int32{100, 6, 200, 16}},
+		{"unblessed", GameDeathmatch, true, false, 16, 71, []int32{6, 200, 68}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, v := spEnt(1, 2, 2), spEnt(2, 3, 2)
+			a.Humanoid, a.DamageBase, a.DamageSpread, a.SecondBase = tc.human, 10, 6, 3
+			a.AlwaysHits, a.Reach, v.Owner = true, 1, 2
+			w := spSecondWorld(t, 1, []SpellRule{bolt, bless}, a, v)
+			w.SetBuildRules(BuildRules{SessionMap: true, GameType: tc.mode})
+			if tc.blessed && !w.ordinaryEffect(0, 0, bless, 30) {
+				t.Fatal("Bless did not attach")
+			}
+			if tc.blessed && tc.spell == 13 {
+				if e := w.attached[0]; e.Magnitude != 0 || e.Remaining != 480 {
+					t.Errorf("Bless chance %d and duration %d, want 0 and 480", e.Magnitude, e.Remaining)
+				}
+			}
+			script := &scriptedDraws{answers: map[int32][]int32{100: {100}, 6: {3}, 24: {3}, 68: {5}, 16: {5}}}
+			w.rng.scripted = script
+			w.resolveBlow(0, 1, nil)
+			if got := v.HP - w.entities[1].HP; got != tc.blow {
+				t.Errorf("blow took %d, want %d", got, tc.blow)
+			}
+			before := w.entities[1].HP
+			if !w.ordinaryEffect(0, 1, bolt, 30) {
+				t.Fatal("bolt did not land")
+			}
+			if got := before - w.entities[1].HP; got != tc.spell || !slices.Equal(script.widths, tc.draws) {
+				t.Errorf("bolt took %d, draws %v, want %d and %v", got, script.widths, tc.spell, tc.draws)
 			}
 		})
 	}

@@ -409,21 +409,16 @@ func (w *World) applyPointEffect(ci, ti int, rule SpellRule, kind EffectKind, ma
 	return w.attachEffect(w.entities[ti].ID, casterID, rule, kind, mag, duration, mode)
 }
 
-// pointEffect is the kind, magnitude, duration and mode one ordinary row lands
-// on victim ti at power — MAGIC-EFFECT-015's per-arm magnitudes and
-// MAGIC-SING-019 (d)'s duration scaling, in one place.
-//
-// The admission predicate (pointEffectRefusal) and the apply
-// (ordinaryEffect) both read it, so they agree whether an effect lands.
-//
-// IT READS THE VICTIM AND WRITES NOTHING. Protection[3] enters spell 20's
-// duration, so the function takes an index rather than a rule alone; nothing
-// else about ti is read and no field of it is touched.
+// pointEffect gives admission and apply the same magnitude and duration.
+// Stone Curse reads the victim's Earth protection (MAGIC-SING-019).
 func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, int32, uint16, EffectMode) {
 	arm := spellArmOf(rule.arm())
 	// Magnitudes read the low byte; Poison and durations the signed word.
 	low := int32(uint8(power))
 	if own := arm.own; own.kind != EffectNone {
+		if (own.kind == EffectBless || own.kind == EffectCurse) && w.sessionBlessRules() {
+			return own.kind, 0, uint16(power << 4), EffectDuration
+		}
 		mag := int32(1)
 		if own.scaled {
 			mag = ownScaledMagnitude(low)
@@ -1217,6 +1212,11 @@ func (w *World) applySpellDamage(ci, vi int, rule SpellRule, power int32) {
 	base, spread := w.spellRow().damageUnder(w.rules, rule, power)
 	if spread < 0 {
 		spread = 0
+	}
+	if ci >= 0 && ci < len(w.entities) && w.sessionBlessRules() {
+		if _, blessed := w.attachedMagnitude(w.entities[ci].ID, w.blessingSpell()); blessed {
+			base, spread = (base*4)&0xff, (spread*4)&0xff
+		}
 	}
 	amount := w.spellRow().damage(w, ci, vi, base, spread, rule.School)
 	target.loseHealth(amount)

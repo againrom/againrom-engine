@@ -1187,13 +1187,15 @@ func (w *World) spreadFirstBlowValue(a Entity, _ blowRule) int64 {
 	return v
 }
 
-// effectsFirstBlowValue is the second game's order: Bless draws, then Curse
-// whatever Bless gave, then the spread when neither took effect
-// (R2-ENGINE-1149).
+// Bless scales the first pair before either chance draw (R2-ENGINE-4263).
+// Curse draws even when Bless wins (R2-ENGINE-1149).
 func (w *World) effectsFirstBlowValue(a Entity, rule blowRule) int64 {
-	base, top := int64(a.DamageBase), int64(a.DamageBase)+int64(a.DamageSpread)
+	base, spread := int64(a.DamageBase), int64(a.DamageSpread)
 	blessed, cursed := false, false
 	if chance, ok := w.attachedMagnitude(a.ID, w.blessingSpell()); ok {
+		if a.Humanoid && w.sessionBlessRules() {
+			base, spread = base*4, spread*4
+		}
 		blessed = w.rng.uniform(100) < chance
 	}
 	if chance, ok := w.attachedMagnitude(a.ID, w.cursingSpell()); ok {
@@ -1201,11 +1203,11 @@ func (w *World) effectsFirstBlowValue(a Entity, rule blowRule) int64 {
 	}
 	switch {
 	case blessed:
-		return top
-	case cursed, !zeroSpreadRules[rule.zeroSpread].draws(int64(a.DamageSpread)):
+		return base + spread
+	case cursed, !zeroSpreadRules[rule.zeroSpread].draws(spread):
 		return base
 	}
-	return base + int64(w.rng.uniform(a.DamageSpread))
+	return base + int64(w.rng.uniform(int32(spread)))
 }
 
 // resistPhysicalDamage is HERO-DAMAGE-022's

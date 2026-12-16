@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/a2c"
 	"againrom/pkg/formats/alch"
+	"againrom/pkg/ini"
 	"againrom/pkg/mapload"
+	"againrom/pkg/namefold"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -152,10 +155,9 @@ type sessionCarry struct {
 // sessionCarries are the carries by listed file name.
 type sessionCarries map[string]sessionCarry
 
-// mapSession is one multiplayer session the front end runs in-process: the
-// stored character, the party it makes, its purse, the chosen map and the
-// file the character came from.
+// mapSession holds one in-process multiplayer game.
 type mapSession struct {
+	gameType  sim.GameType
 	character storedCharacter
 	party     []mapload.PartyMember
 	purse     uint32
@@ -172,13 +174,35 @@ type mapSession struct {
 	onExperience bool
 }
 
-// newMapSession reads file and pairs it with source, which must be a map of
-// the game's multiplayer map choice within the character's level bounds
-// (R2-ENGINE-2633). When this process's last session of the
-// file wrote the bytes it holds, the party and purse are the ones that
-// session carried; otherwise they are the file's.
+// sessionGameType reads key GameType of the session config (R2-ENGINE-4270,
+// R2-SESSION-506, R2-SESSION-507). Missing or unknown values keep cooperative play.
+func (a *Archives) sessionGameType(config string) sim.GameType {
+	if config == "" || a == nil || a.Loose == nil {
+		return sim.GameCooperative
+	}
+	b, err := a.Loose.ReadFile(config)
+	if err != nil {
+		return sim.GameCooperative
+	}
+	settings, _ := ini.Parse(b)
+	value, _ := settings.Get("Settings", "GameType")
+	value, _, _ = strings.Cut(value, ";")
+	switch namefold.Archive(strings.TrimSpace(value)) {
+	case "deathmatch":
+		return sim.GameDeathmatch
+	case "teamplay":
+		return sim.GameTeamplay
+	case "arena":
+		return sim.GameArena
+	}
+	return sim.GameCooperative
+}
+
+// newMapSession pairs the character with a map in its level bounds (R2-ENGINE-2633).
+// An unchanged file keeps the previous session's party and purse.
 func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, error) {
-	kept, _ := MultiplayerMaps(f.Maps, filesOf(f.savedGame()).multiplayerMaps)
+	files := f.files()
+	kept, _ := MultiplayerMaps(f.Maps, files.multiplayerMaps)
 	at := -1
 	for i, e := range kept {
 		if e.Source == source {
@@ -206,7 +230,8 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	s.end = func(ms *Mission) string { return f.endSession(s, ms) }
 	s.write = func(ms *Mission) string { return f.writeSession(s, ms) }
 	s.bank = townBookOf(f.Base().Profile).hasBank()
-	s.onExperience = filesOf(f.savedGame()).savesOnExperience
+	s.onExperience = files.savesOnExperience
+	s.gameType = f.Archives.sessionGameType(files.sessionConfig)
 	return s, nil
 }
 

@@ -1,9 +1,22 @@
 package sim
 
-// BuildRules are the rules one install build runs beside its game's
-// profile: install-derived input, carried across a decode and never encoded.
-// The zero value is a build that adds none.
+// GameType is the multiplayer session's srv.cfg mode (R2-ENGINE-4270).
+type GameType uint8
+
+const (
+	GameCooperative GameType = iota
+	GameDeathmatch
+	GameTeamplay
+	GameArena
+)
+
+func (w *World) sessionBlessRules() bool {
+	return w.game.sessionBless && (w.build.GameType == GameDeathmatch || w.build.GameType == GameTeamplay)
+}
+
+// BuildRules are install and session inputs, carried across decode but never encoded.
 type BuildRules struct {
+	GameType             GameType
 	SessionMap           bool
 	AppendAreaTarget     bool
 	StructureWeaponSpell bool
@@ -103,8 +116,7 @@ func (w *World) pathFinding() PathFinding {
 	return *w.build.Path
 }
 
-// SetBuildRules sets all of the build's rules in one call (base.Profile and
-// the install's map.reg, through the table); a decode carries them as one.
+// SetBuildRules binds the map's inputs as one record.
 func (w *World) SetBuildRules(r BuildRules) { w.build = r }
 
 // BuildRules is the build's rules (SetBuildRules).

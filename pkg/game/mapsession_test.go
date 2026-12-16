@@ -195,6 +195,42 @@ func TestCharacterRowEntersAMultiplayerMapWithTheStoredCharacter(t *testing.T) {
 	}
 }
 
+func TestMultiplayerSessionGameType(t *testing.T) {
+	for _, c := range sessionCases() {
+		for _, tc := range []struct {
+			value string
+			mode  sim.GameType
+		}{
+			{"", sim.GameCooperative}, {"COOPERATIVE", sim.GameCooperative},
+			{"Deathmatch", sim.GameDeathmatch}, {"TEAMPLAY", sim.GameTeamplay},
+			{"arena", sim.GameArena}, {"unknown", sim.GameCooperative},
+		} {
+			t.Run(c.name+"/"+tc.value, func(t *testing.T) {
+				f, app, _ := sessionApp(t, c)
+				if tc.value != "" {
+					f.Archives.Loose.Overlay("srv.cfg", func() ([]byte, error) {
+						return []byte("[Settings]\r\nGameType = " + tc.value + "\r\n[Maps]\r\nGameType=teamplay\r\n"), nil
+					})
+				}
+				sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
+				if f.live == nil {
+					t.Fatal(app.HeadlessMessage())
+				}
+				want, hash := tc.mode, uint64(0x16df96b366c49e4e)
+				if c.name == base.ROM1EN {
+					want, hash = sim.GameCooperative, 0x2770e3b1a18a0745
+				}
+				if got := f.live.world.BuildRules().GameType; got != want {
+					t.Errorf("game type %d, want %d", got, want)
+				}
+				if got := f.live.world.Hash(); want == sim.GameCooperative && got != hash {
+					t.Errorf("cooperative entry hash %#x, want %#x", got, hash)
+				}
+			})
+		}
+	}
+}
+
 // A campaign's new game opens the same world it opened before a character
 // row could enter a map: the hashes are the base engine's.
 func TestCampaignNewGameWorldIsUnchanged(t *testing.T) {
