@@ -11,6 +11,7 @@ import (
 	"againrom/internal/synth"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
+	"againrom/pkg/render/text"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -202,5 +203,27 @@ func TestSpeakerPickNumberAndRecordUndoTogether(t *testing.T) {
 	}
 	if view.Units[speakerBindSecond].UnitID != 0 || speakerWrote(s) != "" {
 		t.Fatalf("one undo left number %d and draft %q", view.Units[speakerBindSecond].UnitID, speakerWrote(s))
+	}
+}
+
+// On the Russian install a unit made a speaker is named in the engine's text:
+// the words of its label are Russian letters, the undrawable check passes, and
+// the choice that offers it draws them in the install's bytes once.
+func TestUnitSpeakerNameOnRussianInstallIsText(t *testing.T) {
+	_, s := speakerPickEditorOn(t, speakerBindMap(5))
+	x := s.inspector
+	x.archives.Base.Profile.Language = "russian"
+	x.font = &text.Font{Selector: 1}
+	x.archives.Containers.Overlay("main/id", func() ([]byte, error) { return []byte("1"), nil })
+	id, err := s.AddUnitSpeaker(speakerBindSecond, "")
+	if err != nil {
+		t.Fatalf("the unit is refused as a speaker: %v", err)
+	}
+	rows, err := s.model.MapSpeakers()
+	if err != nil || len(rows) != 1 || int64(rows[0].Number) != id {
+		t.Fatalf("the map holds %v (%v) for speaker %d", rows, err, id)
+	}
+	if !strings.Contains(rows[0].Name, "Человек") || !strings.Contains(rows[0].Name, "отряд") {
+		t.Fatalf("the speaker is named %q", rows[0].Name)
 	}
 }

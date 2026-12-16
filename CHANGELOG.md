@@ -31,6 +31,7 @@ modder or developer can notice gets no entry.
 - [ROM2] The quest card names its landmark by the building name the game shows (Crypt), marks a finished quest with a blue tick and keeps a failed one as a red row with a cross.
 - [ROM2] A multiplayer hero who dies carrying items he picked up now becomes a skeleton and is offered the return, instead of lying on the ground forever.
 - [BASE] Two players can play one multiplayer map over the network: type an address in TCP/IP Settings, Create hosts the game after the map choice and Join joins it; the lobby shows the map and both players, and a world difference, a lost connection or the other player leaving ends the game for both with a message naming why.
+- [BASE] In the map editor on the Russian install a unit can be made a speaker again, and the spell book caption on the unit card draws instead of question marks.
 
 ## 0.172.0
 

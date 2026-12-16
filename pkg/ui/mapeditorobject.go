@@ -383,7 +383,7 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 					word = "editor.unit.book.uses"
 				}
 			}
-			shown.SpellcasterCaption = e.editorHostText(e.word(word))
+			shown.SpellcasterCaption = e.word(word)
 			card = &shown
 		}
 		s.Card = card

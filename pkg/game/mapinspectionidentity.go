@@ -226,25 +226,30 @@ func (x *MapInspector) mercenaryOf(id mapload.Identity) (typ, level int, ok bool
 // composes from the starting hero (Row NotFound) has no name of its own:
 // the game names it by the hero too.
 func (x *MapInspector) identityName(id mapload.Identity) string {
-	enc := x.inspectionUTF8
+	return x.inspectionUTF8(x.identityText(id))
+}
+
+// identityText is identityName as engine text: the install's row names are
+// decoded once here, and every caller encodes for its own font.
+func (x *MapInspector) identityText(id mapload.Identity) string {
 	switch id.Kind {
 	case mapload.UnitCreature:
-		name := x.table.Units.EntryName(id.Row)
+		name := x.messageUTF8([]byte(x.table.Units.EntryName(id.Row)))
 		u, _ := mapload.Place(alm.Unit{}, id, x.table, x.identityMission)
 		if len(x.tiersOf(u)) > 1 {
-			return fmt.Sprintf(enc(x.word("editor.unit.identity.variant")), name, u.ClassSubID)
+			return fmt.Sprintf(x.word("editor.unit.identity.variant"), name, u.ClassSubID)
 		}
 		return name
 	case mapload.UnitNamed:
-		name := x.table.Humans.EntryName(id.Row)
+		name := x.messageUTF8([]byte(x.table.Humans.EntryName(id.Row)))
 		if id.Row == data.NotFound {
-			name = enc(x.word("editor.unit.identity.byhero"))
+			name = x.word("editor.unit.identity.byhero")
 		} else if e, ok := x.table.NPCCatalog.Entry(id.NPC); ok {
-			name = enc(x.npcName(e, nil))
+			name = x.npcName(e, nil)
 		}
-		return fmt.Sprintf(enc(x.word("editor.unit.identity.record")), name, id.NPC)
+		return fmt.Sprintf(x.word("editor.unit.identity.record"), name, id.NPC)
 	}
-	return x.table.Humans.EntryName(id.Row)
+	return x.messageUTF8([]byte(x.table.Humans.EntryName(id.Row)))
 }
 
 // unitLabel is the one name the editor gives placed unit u, in the font's
@@ -252,16 +257,21 @@ func (x *MapInspector) identityName(id mapload.Identity) string {
 // cell; a unit whose keys reach nothing in a start of mission is named by
 // its class key.
 func (x *MapInspector) unitLabel(u alm.Unit, mission int) string {
-	enc := x.inspectionUTF8
+	return x.inspectionUTF8(x.unitText(u, mission))
+}
+
+// unitText is unitLabel as engine text, the name a speaker made of the unit
+// keeps.
+func (x *MapInspector) unitText(u alm.Unit, mission int) string {
 	cell := unitCell(u)
 	id, _, ok := mapload.IdentifyAt(u, x.table, mission)
 	if !ok || x.table == nil {
 		if x.catalogPalettes() {
-			return fmt.Sprintf(enc(x.word("editor.unit.label.norow")), u.ServerID, u.UnitID, cell.X, cell.Y)
+			return fmt.Sprintf(x.word("editor.unit.label.norow"), u.ServerID, u.UnitID, cell.X, cell.Y)
 		}
-		return fmt.Sprintf(enc(x.word("editor.unit.label.none")), u.ClassID, u.UnitID, cell.X, cell.Y)
+		return fmt.Sprintf(x.word("editor.unit.label.none"), u.ClassID, u.UnitID, cell.X, cell.Y)
 	}
-	return fmt.Sprintf(enc(x.word("editor.unit.label")), enc(x.word(identityKindWords[id.Kind].kindWord)), x.identityName(id), u.UnitID, cell.X, cell.Y)
+	return fmt.Sprintf(x.word("editor.unit.label"), x.word(identityKindWords[id.Kind].kindWord), x.identityText(id), u.UnitID, cell.X, cell.Y)
 }
 
 // identityChoices are the identity field's choices, each kind under its

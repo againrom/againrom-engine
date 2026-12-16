@@ -307,7 +307,7 @@ func (s *mapInspectionEdits) AddUnitSpeaker(unit int, name string) (int64, error
 	}
 	if name == "" {
 		sp := s.missionStart()
-		name = s.inspector.unitLabel(sp.m.Units[sp.placed[unit]], s.mission())
+		name = s.inspector.unitText(sp.m.Units[sp.placed[unit]], s.mission())
 	}
 	return s.writeSpeaker(unit, name, nil)
 }
@@ -351,7 +351,7 @@ func (s *mapInspectionEdits) UnitSpeakerChoice(unit int, held []int64) (ui.Inspe
 		return ui.InspectionChoice{}, err
 	}
 	sp := s.missionStart()
-	name := x.unitLabel(sp.m.Units[sp.placed[unit]], s.mission())
+	name := x.unitText(sp.m.Units[sp.placed[unit]], s.mission())
 	return x.textChoice(int64(number), fmt.Sprintf("%d: %s", number, name)), nil
 }
 
