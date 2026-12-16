@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -154,6 +155,33 @@ func TestMapChoiceSelectOkAndCancel(t *testing.T) {
 			netRows := a.HeadlessRows()
 			if len(netRows) != 2 || netRows[0].Icon == nil || netRows[1].Icon != nil {
 				t.Fatalf("current-map icon on rows = [%v, %v], want [true, false]", netRows[0].Icon != nil, netRows[1].Icon != nil)
+			}
+			view := a.flow.loadView()
+			for i, want := range [][]string{{"alpha.alm - Alpha", "240x240", "Easy"}, {"beta.alm - Beta", "128x128", "Horror!"}} {
+				if got := strings.Split(a.pageRowText(view, i, 300), "\t"); !slices.Equal(got, want) {
+					t.Fatalf("row %d drawn cells = %q, want %q", i, got, want)
+				}
+			}
+			box := a.pageListBox(view)
+			pix, err := a.composeScreen()
+			if err != nil {
+				t.Fatal(err)
+			}
+			iconInk := func(row int) int {
+				r := box.Row(row)
+				side := listIconSide(box.rowIconPitch(r))
+				n := 0
+				for y := r.Min.Y + 1; y < r.Min.Y+1+side; y++ {
+					for x := r.Min.X + box.textInset(); x < r.Min.X+box.textInset()+side; x++ {
+						if pix.RGBAAt(x, y) != pix.RGBAAt(r.Min.X+box.textInset()-2, y) {
+							n++
+						}
+					}
+				}
+				return n
+			}
+			if iconInk(0) == 0 || iconInk(1) != 0 {
+				t.Fatalf("icon pixels on rows = [%d, %d], want [>0, 0]", iconInk(0), iconInk(1))
 			}
 			if st, ok := a.HeadlessMapChoice(); !ok || !slices.Equal(st.Players, []string{"Host", "Guest"}) || st.LocalPlayer != 0 || !st.Host {
 				t.Fatalf("host map choice state = %+v (%v)", st, ok)

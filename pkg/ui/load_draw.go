@@ -266,16 +266,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 				rowFont = page.rowFont
 			}
 			if rowFont != nil {
-				a.drawPageList(s.pix, rowFont, v, func(row, width int) string {
-					value := v.list.Rows()[row].Text
-					if len(box.Columns) > 0 {
-						return a.flow.menuDisplayText(a.drawableLoadText(value))
-					}
-					if page.fileNames {
-						return a.flow.menuDisplayText(a.saveTextFit(value, width))
-					}
-					return a.flow.menuDisplayText(a.fitLoadText(value, width))
-				})
+				a.drawPageList(s.pix, rowFont, v, func(row, width int) string { return a.pageRowText(v, row, width) })
 			} else {
 				drawEditField(s.pix, listWell(box), nil)
 				top, count := v.list.Visible()
@@ -388,6 +379,23 @@ func (a *App) drawPageQuestion(pix *image.RGBA, font *text.Font, v pageView) {
 		font.Draw(pix.SubImage(c.Label).(*image.RGBA), a.flow.menuDisplayText(a.fitLoadText(entry.Label, c.Label.Dx()-6)),
 			c.Label.Min.X+3, c.Label.Min.Y+2, loadSelectedText)
 	}
+}
+
+// pageRowText is row's text as the font receives it. A column page keeps the
+// tab between cells, so each cell is encoded alone and the list splits them.
+func (a *App) pageRowText(v pageView, row, width int) string {
+	value := v.list.Rows()[row].Text
+	if len(v.page.Columns) > 0 {
+		cells := strings.Split(value, "\t")
+		for i, cell := range cells {
+			cells[i] = a.flow.menuDisplayText(a.drawableLoadText(cell))
+		}
+		return strings.Join(cells, "\t")
+	}
+	if v.page.fileNames {
+		return a.flow.menuDisplayText(a.saveTextFit(value, width))
+	}
+	return a.flow.menuDisplayText(a.fitLoadText(value, width))
 }
 
 // drawPageList draws the list.
