@@ -1396,7 +1396,7 @@ func (e *MapEditor) fieldsTopRef() *int {
 // height: the wheel over it moves that column alone.
 func (e *MapEditor) fieldsArea(s popupSpec, l popupLayout) (scrollArea, bool) {
 	most := fieldsLines(s) - s.MaxRows
-	if e.messagePage == 0 && !s.ColumnBar || len(s.ColumnTops) < 2 || s.MaxRows <= 0 || most <= 0 {
+	if e.messagePage == 0 && !s.ColumnBar && !e.pageRules().graph || len(s.ColumnTops) < 2 || s.MaxRows <= 0 || most <= 0 {
 		return scrollArea{}, false
 	}
 	left := l.RowsViewport.Max.X

@@ -1,14 +1,20 @@
 package game
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"againrom/pkg/data"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
+	"againrom/pkg/vfs"
 	"againrom/pkg/words"
 )
 
@@ -178,6 +184,177 @@ func TestModPageAdjustRoutesThroughWriteMissionAndWindowKeys(t *testing.T) {
 			if text := book.Text(id); text == id || strings.TrimSpace(text) == "" {
 				t.Errorf("%s missing word %q", lang, id)
 			}
+		}
+	}
+}
+
+// documentModPage is the editor with a new mod folder open over an install
+// whose carried item table holds the register folders.
+func documentModPage(t *testing.T) (*mapInspectionEdits, string) {
+	t.Helper()
+	x, s := contextEditor(t)
+	charactersInstall(t, x, "en")
+	x.table.MagicItems = dbCollection{{}, {}}
+	dir := filepath.Join(t.TempDir(), "authored-map")
+	d, err := s.SetWorkspaceField("package", "folder", dir)
+	if err != nil || d == nil {
+		t.Fatalf("make %s: %v", dir, err)
+	}
+	return d.Edits.(*mapInspectionEdits), dir
+}
+
+func TestModDocumentTextEditsMultilineAndSavesUnchanged(t *testing.T) {
+	s, folder := documentModPage(t)
+	if _, err := s.SetWorkspaceField(ui.ModDocumentsScope, ui.DocumentNewKey, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField(ui.ModDocumentsScope, "register.0.addtext", ""); err != nil {
+		t.Fatal(err)
+	}
+	const body = "First line\nSecond line\n\n  indented line\n"
+	if _, err := s.SetWorkspaceField(ui.ModDocumentsScope, "register.0.entry.0.text", body); err != nil {
+		t.Fatal(err)
+	}
+	fieldOf := func(s *mapInspectionEdits) (ui.InspectionField, bool) {
+		for _, f := range s.WorkspaceFields(ui.ModDocumentsScope) {
+			if f.Key == "register.0.entry.0.text" {
+				return f, true
+			}
+		}
+		return ui.InspectionField{}, false
+	}
+	field, ok := fieldOf(s)
+	if !ok || !field.Wrap || field.TextLines != 8 || field.TextValue != body {
+		t.Fatalf("document text field %+v (ok=%t)", field, ok)
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	reopened := openInW(t, s, folder)
+	f, ok := fieldOf(reopened)
+	if !ok || f.TextValue != body {
+		t.Fatalf("saved document text %q, want %q", f.TextValue, body)
+	}
+	raw, err := os.ReadFile(filepath.Join(folder, filepath.FromSlash(mod.StringsFile("en"))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := mod.ParseStrings(mod.StringsFile("en"), raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, v := range parsed {
+		found = found || v == body
+	}
+	if !found {
+		t.Fatalf("strings file %q lacks the multiline text", raw)
+	}
+}
+
+func TestAdjustDocumentsPickerWritesTheTextFieldsList(t *testing.T) {
+	s, _ := documentModPage(t)
+	if _, err := s.SetWorkspaceField(ui.ModDocumentsScope, ui.DocumentNewKey, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField(ui.ModDocumentsScope, "register.0.addtext", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField("package", "adjust.0.add", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetWorkspaceField("package", "adjust.0.documents", "1, 1.1"); err != nil {
+		t.Fatal(err)
+	}
+	want := append([]string(nil), s.workspace.Package.Adjust[0].Documents...)
+	if !reflect.DeepEqual(want, []string{"1", "1.1"}) {
+		t.Fatalf("text field wrote %v", want)
+	}
+	if _, err := s.SetWorkspaceField("package", "adjust.0.documents", ""); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.workspace.Package.Adjust[0].Documents) != 0 {
+		t.Fatalf("clear left %v", s.workspace.Package.Adjust[0].Documents)
+	}
+	var reg, entry int64
+	for _, f := range s.WorkspaceFields("package") {
+		if f.Key != "adjust.0.documents" {
+			continue
+		}
+		for _, c := range f.Choices {
+			gift, ok := documentGift(c.Value)
+			if !ok {
+				continue
+			}
+			switch gift {
+			case "1":
+				reg = c.Value
+			case "1.1":
+				entry = c.Value
+			}
+		}
+	}
+	if reg == 0 || entry == 0 {
+		t.Fatalf("document picker choices lack 1 (%d) or 1.1 (%d)", reg, entry)
+	}
+	for _, code := range []int64{reg, entry} {
+		if _, err := s.SetWorkspaceField("package", "adjust.0.documents", strconv.FormatInt(code, 10)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := s.workspace.Package.Adjust[0].Documents; !reflect.DeepEqual(got, want) {
+		t.Fatalf("picker wrote %v, text field wrote %v", got, want)
+	}
+	// The wear and pack pickers store the item-table name and list the
+	// display name decoded to engine text.
+	weapon := int64(data.ComposeItemCode(0, 1, 0, 1))
+	armour := int64(data.ComposeItemCode(0, 6, 0, 2))
+	weaponRaw := []byte{0x8f, 0xe0, 0xa8, 0xa2, 0xa5, 0xe2}
+	armourRaw := []byte{0x8e, 0xa4, 0xa5, 0xa6, 0xa4, 0xa0}
+	s.inspector.table.Names = data.ItemNames{
+		data.ItemCode(weapon): string(weaponRaw),
+		data.ItemCode(armour): string(armourRaw),
+	}
+	s.inspector.recordOptions = nil
+	weaponName, ok := s.partyItemName("weapon", weapon)
+	if !ok || weaponName == "" {
+		t.Fatalf("fixture weapon %#x has no table name", weapon)
+	}
+	armourName, ok := s.partyItemName("armour", armour)
+	if !ok || armourName == "" {
+		t.Fatalf("fixture armour %#x has no table name", armour)
+	}
+	wantLabel := s.inspector.inspectionUTF8(fmt.Sprintf("%d: %s", weapon, vfs.DecodeText(weaponRaw)))
+	listed := false
+	for _, f := range s.WorkspaceFields("package") {
+		if f.Key == "adjust.0.wear" {
+			listed = slices.ContainsFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value == weapon && c.Label == wantLabel })
+		}
+	}
+	if !listed {
+		t.Fatalf("the wear picker does not list the decoded display name %q", wantLabel)
+	}
+	for _, pick := range []struct {
+		code int64
+		name string
+	}{{weapon, weaponName}, {armour, armourName}} {
+		if _, err := s.SetWorkspaceField("package", "adjust.0.wear", ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.SetWorkspaceField("package", "adjust.0.wear", strconv.FormatInt(pick.code, 10)); err != nil {
+			t.Fatal(err)
+		}
+		if got := s.workspace.Package.Adjust[0].Wear; !reflect.DeepEqual(got, []string{pick.name}) {
+			t.Fatalf("picked item %#x stored %q, want its table name %q", pick.code, got, pick.name)
+		}
+	}
+	cells, rest := mapload.PartyItemCells(s.workspace.Package.Adjust[0].Wear, s.inspector.table)
+	if len(rest) != 0 || len(cells) != 1 {
+		t.Fatalf("the game sorts the worn armour %q into cells %v and rest %q", armourName, cells, rest)
+	}
+	for cell, name := range cells {
+		if cell < data.HumanCellArmour || name != armourName {
+			t.Fatalf("the game put %q in cell %d, want an armour cell", name, cell)
 		}
 	}
 }

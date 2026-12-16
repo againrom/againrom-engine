@@ -1156,6 +1156,7 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 			return
 		}
 		e.graphMission, e.graphPicked, e.graphAdd = 0, true, false
+		e.modFieldsTop = 0
 		e.dropObject()
 		e.loadObject()
 		e.obj.focus = len(e.obj.fields)
@@ -1175,6 +1176,7 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 			return
 		}
 		e.graphMission = number
+		e.modFieldsTop = 0
 		e.dropObject()
 		e.loadObject()
 		e.obj.focus = len(e.obj.fields)
@@ -1211,6 +1213,7 @@ func (e *MapEditor) graphDrop(part popupPart, from, to int) {
 		return
 	}
 	e.graphMission, e.graphPicked, e.graphAdd = page.Nodes[from].Number, false, false
+	e.modFieldsTop = 0
 	e.dropObject()
 	e.loadObject()
 	_ = e.modAction("place", place)
@@ -1258,6 +1261,7 @@ func (e *MapEditor) graphAction(key, value string) error {
 			return err
 		}
 		e.graphAdd, e.graphPicked, e.graphLink = true, false, false
+		e.modFieldsTop = 0
 	}
 	switch key {
 	case GraphIncoming:
@@ -1286,6 +1290,7 @@ func (e *MapEditor) graphAction(key, value string) error {
 			return err
 		}
 		e.graphAdd, e.graphPicked = true, false
+		e.modFieldsTop = 0
 	case "graph.link":
 		e.graphLink = true
 	case "graph.unlink":

@@ -21,7 +21,13 @@ const documentAssets = "documents"
 // documentsRows is the Documents page as rows: written whole with the
 // strings files its names and texts stand in, and its save gate.
 var documentsRows = pageRows{kinds: []pageKind{placedKind("register", func(d mod.Data) int { return len(d.Documents.Registers) })},
-	draft: (*mapInspectionEdits).documentsDraft, files: heldFiles(documentFiles()...), save: "editor.documents.err.save"}
+	draft: (*mapInspectionEdits).documentsDraft, files: heldFiles(documentFiles()...), save: "editor.documents.err.save",
+	spaces: true, text: func(s *mapInspectionEdits) rowText { return s.documentText }}
+
+// documentText looks a document text key up in the project's strings files.
+func (s *mapInspectionEdits) documentText(d *editorModDocument) (func(key string) (string, bool), error) {
+	return d.textLookup(s.inspector.pageLanguage())
+}
 
 // documentFiles are the files a Documents page step writes.
 func documentFiles() []string { return append([]string{mod.DocumentsFile}, textFiles()...) }
@@ -38,7 +44,7 @@ func (s *mapInspectionEdits) documentsFields() []ui.InspectionField {
 	if err != nil {
 		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
-	held, err := s.heldRows(project, s.screenStructure, documentFiles()...)
+	held, err := s.heldRows(project, s.documentText, documentFiles()...)
 	if err != nil {
 		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
@@ -61,19 +67,23 @@ func (s *mapInspectionEdits) documentsFields() []ui.InspectionField {
 		start := len(out)
 		name := workspaceText(key+"name", x.word("editor.documents.name"), text(r.NameKey))
 		icon := workspaceText(key+"icon", x.word("editor.documents.icon"), r.Icon)
-		icon.Meaning = x.word("editor.documents.icon.help")
+		icon.Meaning, icon.Pick = x.word("editor.documents.icon.help"), []string{"png"}
 		out = append(out, name, x.pageLine(ui.NoteNone, key+"id", "", fmt.Sprintf(x.word("editor.documents.id"), r.ID)), icon,
 			usedLine(key+"users", users[[2]int32{r.ID, 0}]))
 		for j, e := range r.Entries {
 			ek := key + "entry." + strconv.Itoa(j) + "."
 			f := workspaceText(ek+"text", fmt.Sprintf(x.word("editor.documents.entry"), e.ID), text(e.TextKey))
+			f.Wrap, f.TextLines = true, 8
 			if e.Picture != "" {
 				f = workspaceText(ek+"picture", fmt.Sprintf(x.word("editor.documents.entry"), e.ID), e.Picture)
+				f.Pick = []string{"png"}
 			}
 			out = append(out, f, usedLine(ek+"users", users[[2]int32{r.ID, e.ID}]), action(ek+"remove", x.word("editor.documents.removeentry"), x.word("editor.documents.removeentry.help")))
 		}
+		addPicture := action(key+"addpicture", x.word("editor.documents.addpicture"), x.word("editor.documents.addpicture.help"))
+		addPicture.Pick = []string{"png"}
 		out = append(out, action(key+"addtext", x.word("editor.documents.addtext"), x.word("editor.documents.addtext.help")),
-			action(key+"addpicture", x.word("editor.documents.addpicture"), x.word("editor.documents.addpicture.help")),
+			addPicture,
 			action(key+"remove", x.word("editor.documents.remove"), x.word("editor.documents.remove.help")))
 		for k := start; k < len(out); k++ {
 			out[k].Group = fmt.Sprintf("%s (%d)", text(r.NameKey), r.ID)
@@ -135,7 +145,8 @@ func (s *mapInspectionEdits) documentUsers(w *editorWorkspaceState) map[[2]int32
 
 // setDocumentsField makes one edit of the Documents page a draft step.
 func (s *mapInspectionEdits) setDocumentsField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, func(key, value string) (*ui.InspectionDocument, error) {
+	trim := !strings.HasSuffix(key, ".text")
+	return s.modPageEditValue(key, value, trim, func(key, value string) (*ui.InspectionDocument, error) {
 		return s.editKind(func(k kindFiles) error { return s.documentsDraft(k, key, value) })
 	})
 }
@@ -143,7 +154,7 @@ func (s *mapInspectionEdits) setDocumentsField(key, value string) (*ui.Inspectio
 // editDocuments is one draft step of the documents file and the strings
 // files in the project w.
 func (s *mapInspectionEdits) editDocuments(w *editorWorkspaceState, edit func(*mod.Data) error) error {
-	return kindFiles{s: s, w: w}.editRows(s.screenStructure, documentFiles(), edit)
+	return kindFiles{s: s, w: w}.editRows(s.documentText, documentFiles(), edit)
 }
 
 // documentsDraft is the Documents page's edit of key to value in the draft
@@ -248,7 +259,7 @@ func (s *mapInspectionEdits) documentPicture(k kindFiles, i, entry int, field, v
 	if value == "" {
 		return errors.New(x.word("editor.documents.err.nopath"))
 	}
-	held, err := s.heldRows(k.w.Project, s.screenStructure, documentFiles()...)
+	held, err := s.heldRows(k.w.Project, s.documentText, documentFiles()...)
 	if err != nil {
 		return err
 	}

@@ -668,6 +668,10 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 			e.chooseObjectChoice(o.choice.Selection())
 			return true, nil
 		}
+		if o.focus >= 0 && o.focus < len(o.fields) && e.multilineField(o.focus) {
+			e.TextInput("\n")
+			return true, nil
+		}
 		// A button with Pick asks for its file below, as a file field does.
 		if o.focus >= 0 && o.focus < len(o.fields) && o.fields[o.focus].Action && len(o.fields[o.focus].Pick) == 0 {
 			if o.fields[o.focus].Off != "" {
@@ -1056,11 +1060,12 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	if listed {
 		s.ColumnTops = []int{e.objectTop, e.modFieldsTop}
 	}
-	// Only the graph page keeps its rows still above a canvas that scrolls
-	// alone; every other page is one list of rows that the wheel and the
-	// bar move together, so a one-column page shows the rows it scrolled to.
+	// The graph page's fields stand in the right column and scroll apart
+	// from the graph in the first: their last row is reached by the wheel
+	// over them and by the column's bar.
 	if page.graph {
-		s.ColumnTops = []int{e.objectTop}
+		e.modFieldsTop = max(0, min(e.modFieldsTop, fieldsLines(s)-s.MaxRows))
+		s.ColumnTops = []int{e.modFieldsTop, e.modFieldsTop}
 	}
 	// modPress hits this spec itself, so it stands where objectSpec does.
 	e.keepInRoom(popObject, &s)

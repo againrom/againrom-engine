@@ -317,7 +317,7 @@ func (e *MapEditor) showModPage(n int) {
 	if !pageRule(n).graph {
 		e.graphLink = false
 	}
-	e.modPage, e.objectTop, e.modGridTop, e.graphAt = n, 0, 0, image.Point{}
+	e.modPage, e.objectTop, e.modGridTop, e.modFieldsTop, e.graphAt = n, 0, 0, 0, image.Point{}
 	e.modRefusal, e.modReveal = "", true
 	e.obj.focus = 0
 	if reload {
@@ -430,7 +430,7 @@ func (e *MapEditor) multilinePrompt() bool {
 }
 
 func (e *MapEditor) keyNewline(string) error {
-	if e.multilinePrompt() || e.objectTyping() && e.messageTextField(e.obj.focus) {
+	if e.multilinePrompt() || e.objectTyping() && e.multilineField(e.obj.focus) {
 		e.TextInput("\n")
 	}
 	return nil

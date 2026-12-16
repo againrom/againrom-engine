@@ -394,6 +394,16 @@ func (e *MapEditor) messageTextField(i int) bool {
 	return e.messagePage != 0 && i >= 0 && i < 2*len(e.obj.messageParts) && i%2 == 0
 }
 
+// multilineField reports that field i takes a new line from Enter: a card's
+// text, or a text field shown in a multi-line box.
+func (e *MapEditor) multilineField(i int) bool {
+	if e.messageTextField(i) {
+		return true
+	}
+	o := &e.obj
+	return e.messagePage == 0 && i >= 0 && i < len(o.fields) && o.fields[i].Text && !o.fields[i].ReadOnly && o.fields[i].TextLines > 0
+}
+
 // dialogChoiceField is the field of the dialog choice, -1 when the popup
 // was not opened from a trigger's action.
 func (e *MapEditor) dialogChoiceField() int {

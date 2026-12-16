@@ -29,6 +29,12 @@ func (s *mapInspectionEdits) modPageGate() error {
 // is prepared; unless key is one of free, which write nothing, the gate holds
 // and an asset key imports its file; then edit gets the trimmed value.
 func (s *mapInspectionEdits) modPageEdit(key, value string, edit func(key, value string) (*ui.InspectionDocument, error), free ...string) (*ui.InspectionDocument, error) {
+	return s.modPageEditValue(key, value, true, edit, free...)
+}
+
+// modPageEditValue is modPageEdit; trim false gives edit the value as typed,
+// for a text whose spaces and line breaks are its own.
+func (s *mapInspectionEdits) modPageEditValue(key, value string, trim bool, edit func(key, value string) (*ui.InspectionDocument, error), free ...string) (*ui.InspectionDocument, error) {
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
@@ -41,7 +47,10 @@ func (s *mapInspectionEdits) modPageEdit(key, value string, edit func(key, value
 			return d, err
 		}
 	}
-	return edit(key, strings.TrimSpace(value))
+	if trim {
+		value = strings.TrimSpace(value)
+	}
+	return edit(key, value)
 }
 
 // modGone is a page's missing-row error in its word; args fill the word.

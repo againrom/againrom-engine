@@ -19,8 +19,6 @@ import (
 
 func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.InspectionField {
 	x, p := s.inspector, s.workspace.Package
-	campaign := p.Kind == mod.MissionCampaign || p.Kind == mod.MissionReplace
-	fixed := s.fileMissionFixed(s.workspace) != nil
 	for i := range out {
 		f := &out[i]
 		f.Label = x.modFieldLabel(f.Key)
@@ -30,6 +28,66 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		if _, manifest := mod.ManifestKeyNamed(f.Key); manifest || f.Key == "folder" || f.Key == "id" || f.Key == "title" {
 			f.Column, f.Group = 0, x.word("editor.mod.window")
 		}
+		if f.Key == "id" && x.mod != nil {
+			f.ReadOnly = true
+			f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + x.readOnlyValue(*f)}}
+		}
+	}
+	out = append(out, s.missionFields(s.workspace, &p)...)
+	for _, action := range []string{"add", "up", "down", "remove"} {
+		out = append(out, ui.InspectionField{Key: action, Label: x.modFieldLabel(action), Action: true})
+	}
+	output, _ := x.publishFolder()
+	f := workspaceText("output", x.word("editor.mod.output"), output)
+	f.Group = x.word("editor.mod.window")
+	out = append(out, f)
+	// The working and publish folders are chosen in the system folder
+	// window: each row carries its Choose button.
+	for _, field := range []string{"folder", "output"} {
+		out = append(out, ui.InspectionField{Key: field + ".pick", Label: x.word("editor.pick.choose"), Action: true, Of: field, Meaning: x.word("editor.pick.folder.help")})
+	}
+	s.normalizeModFields(out)
+	return s.missionBlock(out)
+}
+
+// normalizeModFields gives each field its (?) help and its heading where it
+// names none.
+func (s *mapInspectionEdits) normalizeModFields(out []ui.InspectionField) {
+	x := s.inspector
+	for i := range out {
+		if out[i].Meaning == "" {
+			out[i].Meaning = x.modFieldHelp(out[i].Key)
+		}
+		if out[i].Group == "" {
+			out[i].Group = x.word("editor.mod.source")
+			if out[i].Column == 0 {
+				out[i].Group = x.word("editor.mod.window")
+			}
+		}
+	}
+}
+
+// missionFields is the Missions page's Mission block of the selected row of
+// w as p holds it; the graph page shows the same block for its selected
+// mission through this one builder.
+func (s *mapInspectionEdits) missionFields(w *editorWorkspaceState, p *editorPackageSpec) []ui.InspectionField {
+	x := s.inspector
+	campaign := p.Kind == mod.MissionCampaign || p.Kind == mod.MissionReplace
+	fixed := s.fileMissionFixed(w) != nil
+	out := []ui.InspectionField{workspaceText("kind", x.modFieldLabel("kind"), p.Kind)}
+	if d := w.Project; d != nil && d.Selected >= 0 && d.Selected < len(d.Missions) {
+		out = append(out, workspaceText("key", x.modFieldLabel("key"), d.Missions[d.Selected].Key))
+	}
+	for _, row := range []struct {
+		key   string
+		value int
+	}{{"number", p.Number}, {"after", p.After}, {"guest", p.Guest}, {"chapter", p.Chapter}, {"gold", p.Gold}} {
+		out = append(out, ui.InspectionField{Key: row.key, Label: x.modFieldLabel(row.key), Value: int64(row.value)})
+	}
+	for i := range out {
+		f := &out[i]
+		f.Label = x.modFieldLabel(f.Key)
+		f.Column, f.Group = 1, x.word("editor.mod.source")
 		switch f.Key {
 		case "kind":
 			if p.Kind == mod.MissionCampaign {
@@ -55,7 +113,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 					}
 				}
 			}
-			if d := s.workspace.Project; d != nil {
+			if d := w.Project; d != nil {
 				for _, m := range d.Missions {
 					if !m.Off && m.Kind == mod.MissionGuest && m.Number != p.Number {
 						f.Choices = append(f.Choices, x.textChoice(int64(m.Number), fmt.Sprintf("%s (%d)", m.Key, m.Number)))
@@ -70,7 +128,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 				}
 			}
 		}
-		if f.Key == "chapter" || f.Key == "id" && x.mod != nil || fixed && (f.Key == "kind" || f.Key == "number" || f.Key == "key") || campaign && f.Key == "after" || (campaign && p.Guest == 0 && len(p.Party) == 0 || p.MainParty) && (f.Key == "guest" || f.Key == "gold") || len(p.Party) > 0 && (f.Key == "guest" || f.Key == "chapter") {
+		if f.Key == "chapter" || fixed && (f.Key == "kind" || f.Key == "number" || f.Key == "key") || campaign && f.Key == "after" || (campaign && p.Guest == 0 && len(p.Party) == 0 || p.MainParty) && (f.Key == "guest" || f.Key == "gold") || len(p.Party) > 0 && (f.Key == "guest" || f.Key == "chapter") {
 			f.ReadOnly = true
 			f.Lines = []ui.InspectionLine{{Text: x.inspectionUTF8(f.Label+": ") + x.readOnlyValue(*f)}}
 		}
@@ -106,7 +164,7 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 			out = append(out, x.modLine("carry", s.joinPlace(npc)))
 		}
 	}
-	if names := s.reportNames(s.workspace); len(names) > 0 {
+	if names := s.reportNames(w); len(names) > 0 {
 		choices := []ui.InspectionChoice{x.wordChoice(0, "editor.mod.reportnone")}
 		value := int64(0)
 		for i, name := range names {
@@ -126,39 +184,17 @@ func (s *mapInspectionEdits) modFields(out []ui.InspectionField) []ui.Inspection
 		}
 	}
 	out = append(out, road)
-	if d := s.workspace.Project; d != nil && d.Selected >= 0 && d.Selected < len(d.Missions) && d.Missions[d.Selected].Off {
+	if d := w.Project; d != nil && d.Selected >= 0 && d.Selected < len(d.Missions) && d.Missions[d.Selected].Off {
 		out = append(out, x.modLine("off", x.word("editor.mod.offyes")))
 	}
 	for _, key := range []string{missionTitleKey, missionBriefKey} {
 		out = append(out, s.missionTextFields(key)...)
 	}
 	for i, t := range missionRowTables {
-		out = append(out, s.rowTableFields(ui.ModMissionRowTables[i], t, &p)...)
+		out = append(out, s.rowTableFields(ui.ModMissionRowTables[i], t, p)...)
 	}
-	for _, action := range []string{"add", "up", "down", "remove"} {
-		out = append(out, ui.InspectionField{Key: action, Label: x.modFieldLabel(action), Action: true})
-	}
-	output, _ := x.publishFolder()
-	f := workspaceText("output", x.word("editor.mod.output"), output)
-	f.Group = x.word("editor.mod.window")
-	out = append(out, f)
-	// The working and publish folders are chosen in the system folder
-	// window: each row carries its Choose button.
-	for _, field := range []string{"folder", "output"} {
-		out = append(out, ui.InspectionField{Key: field + ".pick", Label: x.word("editor.pick.choose"), Action: true, Of: field, Meaning: x.word("editor.pick.folder.help")})
-	}
-	for i := range out {
-		if out[i].Meaning == "" {
-			out[i].Meaning = x.modFieldHelp(out[i].Key)
-		}
-		if out[i].Group == "" {
-			out[i].Group = x.word("editor.mod.source")
-			if out[i].Column == 0 {
-				out[i].Group = x.word("editor.mod.window")
-			}
-		}
-	}
-	return s.missionBlock(out)
+	s.normalizeModFields(out)
+	return out
 }
 
 // missionBlock leads the Mission block with the mission choice, its chain

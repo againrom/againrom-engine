@@ -1019,7 +1019,7 @@ func popupFlowRows(s uiWindow, title, body *text.Font, w, pitch int) popupFlow {
 		}
 		c, _ := popupRowPosition(s, i)
 		labelW := f.columnLabelW[c]
-		if rowHasControl(row) && row.Label != "" && body != nil && (body.Advance(row.Label)+8+helpMarkW(row, pitch) > labelW || row.Pair != nil && rowW-labelW-4 < 2*popupFitField) {
+		if rowHasControl(row) && row.Label != "" && body != nil && (body.Advance(row.Label)+8+helpMarkW(row, pitch) > labelW || row.Pair != nil && rowW-labelW-4 < 2*popupFitField || row.Kind == popupMultiline && !row.Whole) {
 			f.labelOver[i], f.rowExtra[i] = true, 1
 		}
 		bws := rowButtonWidths(s, row, body, pitch)
@@ -1782,7 +1782,7 @@ func placeWindow(s uiWindow, title, body *text.Font) popupLayout {
 			rr.Label = image.Rect(rr.Swatch.Max.X+popupPad, y, right, y+rowH)
 			rr.LabelLines, rr.LabelCut = swatchLines(body, row.Label, right-left, flow.rowExtra[index]+1)
 		}
-		if row.Kind == popupMultiline && row.Whole && body != nil {
+		if row.Kind == popupMultiline && body != nil {
 			// A text taller than its box leaves the box a bar at its right.
 			if lines, visible := multilineView(body, row, rr.Control); len(lines) > visible {
 				rr.TextBar = image.Rect(rr.Control.Max.X-widgetSpriteSize, rr.Control.Min.Y, rr.Control.Max.X, rr.Control.Max.Y)

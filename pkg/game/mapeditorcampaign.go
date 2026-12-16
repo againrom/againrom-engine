@@ -17,6 +17,12 @@ func campaignFieldKey(key string) bool {
 		key == "gold" || key == "class" || key == "sex" || key == "report" || key == "route_color" || rowTableKey(key)
 }
 
+// missionFieldKey reports that key is one of the shared Mission block's
+// fields, not only the subset the campaign page writes itself.
+func missionFieldKey(key string) bool {
+	return campaignFieldKey(key) || key == "kind" || key == "key" || key == "number" || key == "after" || isMissionTextKey(key)
+}
+
 func (s *mapInspectionEdits) campaignRow(w *editorWorkspaceState, n int) (int, error) {
 	for i, m := range w.Project.Missions {
 		if m.Number == n {
@@ -66,14 +72,9 @@ func (s *mapInspectionEdits) campaignFields(scope string) []ui.InspectionField {
 	var out []ui.InspectionField
 	editable := s.campaignLocked() == nil
 	if editable {
-		out = s.missionLinkFields(n, w.Project.Missions[i])
+		out = trial.missionLinkFields(n, w.Project.Missions[i])
 	}
-	for _, f := range trial.WorkspaceFields("package") {
-		if campaignFieldKey(f.Key) && (!editable || f.Key != "AutoGetMission") {
-			f.Column = 0
-			out = append(out, f)
-		}
-	}
+	out = append(out, trial.missionFields(w, &w.Package)...)
 	return append(out, offers...)
 }
 
@@ -101,7 +102,7 @@ func (s *mapInspectionEdits) setCampaignField(scope, key, value string) (*ui.Ins
 		return nil, err
 	}
 	switch key {
-	case "place", "number", "remove":
+	case "place", "remove":
 		if s.addedRow(s.workspace, n) < 0 {
 			return nil, fmt.Errorf(x.word("editor.graph.err.campaign"), n)
 		}
@@ -140,7 +141,7 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 	trial := *s
 	trial.workspace = w
 	switch {
-	case !campaignFieldKey(key):
+	case !missionFieldKey(key):
 		err = fmt.Errorf(x.word("editor.mod.err.packagefield"), key)
 	case key == "landing" || rowTableKey(key):
 		err = trial.editModControl(w, key, value)

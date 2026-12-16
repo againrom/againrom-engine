@@ -247,6 +247,11 @@ func (e *MapEditor) objectAreas() []scrollArea {
 			if mapped {
 				a.Over = append(a.Over, l.Canvas)
 			}
+		} else if ok {
+			a.Over = []image.Rectangle{l.Canvas}
+			if !a.Bar.Rect.Empty() {
+				a.Over = append(a.Over, a.Bar.Rect)
+			}
 		}
 		out = append(out, a)
 	}
@@ -272,8 +277,12 @@ func (e *MapEditor) objectAreas() []scrollArea {
 	if a, ok := e.pagedArea(popObject, s, l); ok {
 		out = append(out, a)
 	} else if s.MaxRows != 0 {
-		out = append(out, rangeArea(l.RowBar, s.Top, popupBarCount(specWindow(s))-s.MaxRows, s.MaxRows,
-			nil, &e.objectWheel, func(n int) { e.objectTop = n }))
+		pos, set := s.Top, func(n int) { e.objectTop = n }
+		if e.pageRules().graph {
+			pos, set = e.modFieldsTop, func(n int) { e.modFieldsTop = n }
+		}
+		out = append(out, rangeArea(l.RowBar, pos, popupBarCount(specWindow(s))-s.MaxRows, s.MaxRows,
+			nil, &e.objectWheel, set))
 	}
 	return out
 }

@@ -248,6 +248,9 @@ type InspectionField struct {
 	// Wrap, on a text field, shows it as a box that wraps the text and grows
 	// until the text shows whole.
 	Wrap bool
+	// TextLines, on a text field, shows it as a box that many lines high,
+	// scrolling the text it does not hold.
+	TextLines int `json:",omitempty"`
 	// Link, on a read-only field, is the record its row opens in the one
 	// window, with Back to this one: a unit's sack. The zero RecordRef
 	// opens none.

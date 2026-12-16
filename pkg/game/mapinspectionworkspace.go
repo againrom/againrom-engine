@@ -601,16 +601,8 @@ func (s *mapInspectionEdits) WorkspaceFields(scope string) []ui.InspectionField 
 		}
 		p := s.workspace.Package
 		dir := s.inspector.mod.dir
-		out := []ui.InspectionField{workspaceText("folder", "Mod folder: Enter creates or opens", dir), workspaceText("id", "Mod ID (new folder's name)", p.ID), workspaceText("title", "Mod title", p.Title), workspaceText("kind", "Route: guest or replace", p.Kind)}
-		if d := s.workspace.Project; d != nil && d.Selected >= 0 && d.Selected < len(d.Missions) {
-			out = append(out, workspaceText("key", "Mission key", d.Missions[d.Selected].Key))
-		}
-		for _, row := range []struct {
-			key, label string
-			value      int
-		}{{"number", "Mission number", p.Number}, {"after", "Guest after won mission", p.After}, {"guest", "Guest companion", p.Guest}, {"chapter", "Guest town chapter", p.Chapter}, {"gold", "Guest gold", p.Gold}} {
-			out = append(out, ui.InspectionField{Key: row.key, Label: row.label, Value: int64(row.value)})
-		}
+		out := []ui.InspectionField{workspaceText("folder", "Mod folder: Enter creates or opens", dir), workspaceText("id", "Mod ID (new folder's name)", p.ID), workspaceText("title", "Mod title", p.Title)}
+		out = append(out, s.manifestFields()...)
 		if m := s.workspace.Project; m != nil {
 			field := ui.InspectionField{Key: "source", Label: "Source mission / Up, Down"}
 			for n, entry := range m.Missions {
@@ -631,7 +623,6 @@ func (s *mapInspectionEdits) WorkspaceFields(scope string) []ui.InspectionField 
 			}
 			out = append(out, field)
 		}
-		out = append(out[:3], append(s.manifestFields(), out[3:]...)...)
 		return s.modFields(out)
 	}
 	return nil

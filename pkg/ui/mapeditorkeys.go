@@ -532,7 +532,7 @@ func (e *MapEditor) keyEnter(string) error {
 		return nil
 	}
 	if e.objectTyping() {
-		if e.messageTextField(e.obj.focus) {
+		if e.multilineField(e.obj.focus) {
 			e.TextInput("\n")
 			return nil
 		}

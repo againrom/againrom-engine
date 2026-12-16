@@ -145,7 +145,7 @@ func (e *MapEditor) inputTarget() (*string, editorInputPolicy, string) {
 			return nil, p, key
 		}
 		target, field = &e.obj.buf[e.obj.focus], &e.obj.fields[e.obj.focus]
-		p.multiline = e.messageTextField(e.obj.focus)
+		p.multiline = e.multilineField(e.obj.focus)
 		kind, _ = e.selectedRecord()
 		if e.messagePage != 0 {
 			scope = "pages"

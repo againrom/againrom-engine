@@ -3,7 +3,6 @@ package game
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"againrom/pkg/mod"
@@ -106,7 +105,10 @@ func (s *mapInspectionEdits) missionLinkFields(n int, row mod.Mission) []ui.Insp
 	} else {
 		in.Choices = append([]ui.InspectionChoice{x.textChoice(-1, joinGraphNames(incoming, x.word("editor.graph.none")))}, in.Choices...)
 	}
-	out := []ui.InspectionField{in, s.successorField(page, n, row.AutoGetMission)}
+	out := []ui.InspectionField{in}
+	if row.Kind != mod.MissionCampaign && row.Kind != mod.MissionReplace {
+		out = append(out, s.successorField(page, n, row.AutoGetMission))
+	}
 	w := s.workspace
 	if s.addedRow(w, n) < 0 {
 		return out
@@ -130,8 +132,7 @@ func (s *mapInspectionEdits) missionLinkFields(n int, row mod.Mission) []ui.Insp
 	if p.Value == 0 {
 		p.Choices = append([]ui.InspectionChoice{x.textChoice(0, joinGraphNames(incoming, x.word("editor.graph.none")))}, p.Choices...)
 	}
-	return append(out, p, workspaceText("number", x.word("editor.mod.number"), strconv.Itoa(n)),
-		ui.InspectionField{Key: "remove", Label: x.word("editor.graph.remove"), Action: true})
+	return append(out, p, ui.InspectionField{Key: "remove", Label: x.word("editor.graph.remove"), Action: true})
 }
 
 func joinGraphNames(names []string, none string) string {

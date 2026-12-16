@@ -543,6 +543,14 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 		if f.Wrap && row.Kind == popupEdit {
 			row.Kind, row.Lines, row.Whole = popupMultiline, 1, true
 		}
+		if f.TextLines > 0 && (row.Kind == popupEdit || row.Kind == popupMultiline) {
+			row.Kind, row.Lines, row.Whole = popupMultiline, f.TextLines, false
+		}
+		if row.Kind == popupMultiline {
+			if scroll, ok := o.textFirst[i]; ok && scroll.of == o.buf[i] {
+				row.First, row.Scrolled = scroll.first, true
+			}
+		}
 		if f.Action {
 			// An action field is its button alone: the caption is the
 			// button's, and what the field means is the button's tip.
