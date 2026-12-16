@@ -45,13 +45,13 @@ func Leave(s Stock) Stock {
 	return s
 }
 
-// kindBit is the mask kind bit of an item's table (R2-ENGINE-333).
+// kindBit is the mask kind bit of an item's type byte (R2-ENGINE-333): type
+// 1 (armour and shields) is 0x1000000, type 2 (weapons) 0x400000, and types 3,
+// 4 and 5 (potions, scrolls and books) 0x4000000.
 func kindBit(it Item) uint32 {
 	switch it.Table {
-	case Armor:
+	case Armor, Shield:
 		return kindArmor
-	case Shield:
-		return kindShield
 	case Weapon:
 		return kindWeapon
 	}

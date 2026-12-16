@@ -59,6 +59,21 @@ type ItemInstance struct {
 	// LoadedWord is the Item's loaded bytes; no rule reads them and a merge
 	// keeps the held piece's.
 	LoadedWord itemvalue.Bytes `json:",omitempty"`
+	// innMarked is the Russian enchant builder's mark of a worn candidate
+	// (R2-ENGINE-3890, R2-ENGINE-3891). It is item state: the world byte form,
+	// the pack and every bag copy carry it; SAV needs no field because a
+	// multiplayer game has no save and load.
+	innMarked bool
+}
+
+// InnMarked reports whether the Russian Inn enchant builder marked the item
+// as a worn candidate (R2-ENGINE-3890, R2-ENGINE-3891).
+func (i ItemInstance) InnMarked() bool { return i.innMarked }
+
+// WithInnMarked returns i carrying the Russian Inn enchant mark marked.
+func (i ItemInstance) WithInnMarked(marked bool) ItemInstance {
+	i.innMarked = marked
+	return i
 }
 
 // NativeItemRecord travels with an unregistered item after its ordinary
@@ -109,7 +124,7 @@ func (i ItemInstance) Clone() ItemInstance {
 
 // Empty reports the fixed-slot sentinel. An empty instance has no residue.
 func (i ItemInstance) Empty() bool {
-	return i.ObjectID == 0 && i.Code == 0 && i.Kind == 0 && i.Price == 0 && len(i.Effects) == 0 && !i.WeightPresent && i.Weight == 0 && i.SourceEquipment == (SourceEquipment{}) && i.NativeRecord == nil
+	return i.ObjectID == 0 && i.Code == 0 && i.Kind == 0 && i.Price == 0 && len(i.Effects) == 0 && !i.WeightPresent && i.Weight == 0 && i.SourceEquipment == (SourceEquipment{}) && i.NativeRecord == nil && !i.innMarked
 }
 
 // HasEnchantment is the single read-only seam for presentation consumers.
@@ -156,7 +171,7 @@ func sameRetainedOperands(a, b SourceEquipment) bool {
 func ItemEqual(a, b ItemInstance) bool {
 	// DIV-754 and DIV-762 retain distinct saved weight/equipment operands
 	// instead of merging one source value away.
-	if a.Code != b.Code || a.WeightPresent != b.WeightPresent || a.Weight != b.Weight || !sameRetainedOperands(a.SourceEquipment, b.SourceEquipment) {
+	if a.Code != b.Code || a.innMarked != b.innMarked || a.WeightPresent != b.WeightPresent || a.Weight != b.Weight || !sameRetainedOperands(a.SourceEquipment, b.SourceEquipment) {
 		return false
 	}
 	if a.Kind == 3 || b.Kind == 3 {
@@ -386,13 +401,14 @@ type ItemStack struct {
 	SourceEquipment SourceEquipment
 	NativeRecord    *NativeItemRecord
 	LoadedWord      itemvalue.Bytes `json:",omitempty"`
+	innMarked       bool
 }
 
 // StackItem constructs a container cell without exposing the embedding detail
 // to callers that already have a complete instance.
 func StackItem(item ItemInstance, count uint32) ItemStack {
 	item = item.Clone()
-	return ItemStack{ObjectID: item.ObjectID, Code: item.Code, Kind: item.Kind, Effects: item.Effects, Price: item.Price, Count: count, Weight: item.Weight, WeightPresent: item.WeightPresent, SourceEquipment: item.SourceEquipment, NativeRecord: item.NativeRecord, LoadedWord: item.LoadedWord}
+	return ItemStack{ObjectID: item.ObjectID, Code: item.Code, Kind: item.Kind, Effects: item.Effects, Price: item.Price, Count: count, Weight: item.Weight, WeightPresent: item.WeightPresent, SourceEquipment: item.SourceEquipment, NativeRecord: item.NativeRecord, LoadedWord: item.LoadedWord, innMarked: item.innMarked}
 }
 
 // PlainStack is the compatibility constructor for code-only producers.
@@ -409,14 +425,14 @@ func (s ItemStack) Clone() ItemStack {
 
 // Instance returns the complete object represented by this cell.
 func (s ItemStack) Instance() ItemInstance {
-	return ItemInstance{ObjectID: s.ObjectID, Code: s.Code, Kind: s.Kind, Effects: append([]ItemEffect(nil), s.Effects...), Price: s.Price, Weight: s.Weight, WeightPresent: s.WeightPresent, SourceEquipment: s.SourceEquipment, NativeRecord: cloneNativeItemRecord(s.NativeRecord), LoadedWord: s.LoadedWord}
+	return ItemInstance{ObjectID: s.ObjectID, Code: s.Code, Kind: s.Kind, Effects: append([]ItemEffect(nil), s.Effects...), Price: s.Price, Weight: s.Weight, WeightPresent: s.WeightPresent, SourceEquipment: s.SourceEquipment, NativeRecord: cloneNativeItemRecord(s.NativeRecord), LoadedWord: s.LoadedWord, innMarked: s.innMarked}
 }
 
 // StackStateEqual compares the complete persisted cell, including the stored
 // price which ItemEqual deliberately ignores outside Potion stacking.
 func StackStateEqual(a, b ItemStack) bool {
 	return a.ObjectID == b.ObjectID && a.Code == b.Code && a.Kind == b.Kind && a.Price == b.Price &&
-		a.Count == b.Count && a.Weight == b.Weight && a.WeightPresent == b.WeightPresent && a.SourceEquipment == b.SourceEquipment && itemEffectsEqual(a.Effects, b.Effects) && nativeItemRecordEqual(a.NativeRecord, b.NativeRecord)
+		a.Count == b.Count && a.Weight == b.Weight && a.WeightPresent == b.WeightPresent && a.SourceEquipment == b.SourceEquipment && itemEffectsEqual(a.Effects, b.Effects) && nativeItemRecordEqual(a.NativeRecord, b.NativeRecord) && a.innMarked == b.innMarked
 }
 
 func cloneItems(in []ItemInstance) []ItemInstance {
@@ -509,7 +525,7 @@ func equipmentItemsEmpty(items [EquipSlots]ItemInstance) bool {
 }
 
 func itemHasMetadata(item ItemInstance) bool {
-	return item.ObjectID != 0 || item.Kind != 0 || item.Price != 0 || len(item.Effects) != 0 || item.WeightPresent || item.Weight != 0 || item.SourceEquipment != (SourceEquipment{}) || item.NativeRecord != nil
+	return item.ObjectID != 0 || item.Kind != 0 || item.Price != 0 || len(item.Effects) != 0 || item.WeightPresent || item.Weight != 0 || item.SourceEquipment != (SourceEquipment{}) || item.NativeRecord != nil || item.innMarked
 }
 
 func itemsHaveMetadata(items []ItemInstance) bool {

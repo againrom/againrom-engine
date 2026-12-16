@@ -74,6 +74,7 @@ func setProfileRules(b *sim.BuildRules, p base.Profile) {
 	b.OutpostSpread, b.InnOwnerGroups = p.OutpostSpread, p.InnOwnerGroups
 	b.HeroBodyRaise, b.DeathSackCap = p.HeroBodyRaise, p.DeathSackCap
 	b.InnEnchantOvershoot = p.InnEnchantOvershoot
+	b.InnEnchantMark = p.InnEnchantMark
 	b.QuietSessionBlows = p.QuietSessionBlows
 	b.AppendAreaTarget, b.StructureWeaponSpell = p.AppendAreaTarget, p.StructureWeaponSpell
 }

@@ -108,6 +108,9 @@ type gameProfile struct {
 	// nativeEffectDriver: the world-effect driver table is created by the
 	// first projectile, not at construction.
 	nativeEffectDriver bool
+	// deathEffect: how a body's effects end at death and whether fall steps
+	// keep their timers (deathEffectRules, R2-ENGINE-1790, R2-ENGINE-786).
+	deathEffect deathEffectRule
 	// movers: no actor holds a Mover record; byte forms carrying one
 	// are refused, and the flee search keeps ScanRange (DIV-347).
 	movers moverRule
@@ -472,6 +475,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blow:                       secondGameBlow,
 				skillAward:                 secondGameSkillAward,
 				nativeEffectDriver:         true,
+				deathEffect:                deathEffectTimerPass,
 				movers:                     moversNative,
 				cellPlanes:                 cellPlanesNative,
 				nativeObjects:              true,

@@ -233,6 +233,17 @@ func TestSecondShopSettlement(t *testing.T) {
 	if c := Place(NewGameRecords[2], Item{Table: Weapon, Row: 2}); c != 3 {
 		t.Errorf("record 2 plain weapon placed in category %d, want 3 (R2-ENGINE-333)", c)
 	}
+	armourOnly := Record{{Mask: kindArmor}, {}, {}, {}}
+	if c := Place(armourOnly, Item{Table: Shield, Row: 2}); c != 0 {
+		t.Errorf("plain shield placed in category %d, want 0: type 1 uses the armour kind bit", c)
+	}
+	enchantedOnly := Record{{Mask: kindMagic | bitEnchanted}, {Mask: kindMagic}, {}, {}}
+	if c := Place(enchantedOnly, Item{Table: Magic, Row: 100, Effects: []sim.ItemEffect{{Kind: 6, Operand: 1}}}); c != 0 {
+		t.Errorf("non-stackable magic item placed in category %d, want the enchanted category 0", c)
+	}
+	if c := Place(enchantedOnly, Item{Table: Magic, Row: 100}); c != 1 {
+		t.Errorf("plain magic item placed in category %d, want the non-enchanted category 1", c)
+	}
 	if got := Leave(Stock{{{Count: 0}, {Count: 1}}}); len(got[0]) != 1 {
 		t.Errorf("leave keeps %d entries, want 1", len(got[0]))
 	}

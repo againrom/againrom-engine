@@ -712,6 +712,39 @@ func TestInnEnchantRewardCopiesWornItemAndWearsIt(t *testing.T) {
 			t.Fatalf("effective skill %d: enchant entry %v, want %v", c.skill, ok, c.want)
 		}
 	}
+	// The Russian build marks the worn candidates and keeps the copy only
+	// when the displaced piece carries the mark (R2-ENGINE-3891).
+	applyWorld := func() (*World, BuildingVisit) {
+		w, _, v := innVisitWorld(t)
+		w.innMap.Enchant = InnEnchantData{
+			Capacity: func(uint16) int32 { return 1000 },
+			Row:      func(uint8) (int32, int32, bool) { return 2, 100, true },
+		}
+		w.build.InnEnchantMark = true
+		w.equipment[0][0] = ItemInstance{Code: 0x1001, Kind: 2, Effects: []ItemEffect{{Kind: 0x14, Operand: 10}}}
+		w.rom2.InnQuests = []InnQuest{{Kind: innKill, State: innFinished, Owner: 1, Giver: 7, Subject: 3, Count: 1, Progress: 1, Reward: 8000000}}
+		return w, v
+	}
+	w, v = applyWorld()
+	list = enterQuestInn(t, w, v, 51)
+	if len(list) == 0 || !chooseInn(v, w, list[len(list)-1].Request) {
+		t.Fatal("the Russian enchant entry was not taken")
+	}
+	if got := w.equipment[0][0]; len(got.Effects) != 1 || got.Effects[0].Operand != 15 {
+		t.Fatalf("Russian marked piece: worn item %+v, want the raised copy", got)
+	}
+	w, v = applyWorld()
+	list = enterQuestInn(t, w, v, 51)
+	w.equipment[0][0] = ItemInstance{Code: 0x1001, Kind: 2, Effects: []ItemEffect{{Kind: 0x14, Operand: 20}}}
+	if !chooseInn(v, w, list[len(list)-1].Request) {
+		t.Fatal("the Russian enchant entry was refused after a swap")
+	}
+	if !w.equipment[0][0].Empty() {
+		t.Fatalf("Russian unmarked displaced piece left %+v in the slot", w.equipment[0][0])
+	}
+	if items, _ := w.Carried(1); len(items) != 0 {
+		t.Fatalf("Russian unmarked swap left %v in the pack", items)
+	}
 }
 
 // The ally entry is built from the Units rows the chooser keeps, only while

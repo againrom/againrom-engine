@@ -122,10 +122,18 @@ const (
 // (R2-ENGINE-267).
 type Item = shopitem.Item
 
-// stackable is the merge rule: a magic item, or an item with no effect
-// (R2-ENGINE-265). A book carries its spell and is not.
+// stackable is the item virtual +0x50 rule (R2-ENGINE-265, R2-ENGINE-800):
+// nonzero for a potion or scroll (types 3 and 4), else nonzero exactly when
+// the effect list is empty. A book takes the placement's stackable path
+// whatever this answers (R2-ENGINE-709), so it is false here.
 func stackable(a Item) bool {
-	return a.Table == Magic || a.Table != Book && len(a.Effects) == 0
+	switch a.Table {
+	case Book:
+		return false
+	case Magic:
+		return a.Kind == typePotion || a.Kind == typeScroll || scroll(a) || len(a.Effects) == 0
+	}
+	return len(a.Effects) == 0
 }
 
 // EffectPrice is the one surcharge an item's ordinary effects add, S being

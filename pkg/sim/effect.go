@@ -639,11 +639,62 @@ func (w *World) awardPoisonTick(effectIndex, targetIndex int, damage int64) {
 	w.awardSpellDamage(ci, targetIndex, rule, damage)
 }
 
-// expireBodyAttachments ends every attachment of a body that is torn down
-// (MAGIC-399: the terminal action expires everything the body carries).
+type deathEffectRule uint8
+
+const (
+	deathEffectTeardown deathEffectRule = iota
+	deathEffectTimerPass
+)
+
+// deathEffectRules is the per-game rule for a body's effects at death: the
+// first game expires every attachment at teardown (MAGIC-399); the second
+// game's death routine gives each effect passing the entry test duration 1
+// and one timer call, leaves an effect failing the entry test until the body
+// leaves the world, and keeps every timer running during the fall steps
+// (R2-ENGINE-1790, R2-ENGINE-786). timerPass reports whether attachment i
+// stays after the death pass; fallTimers reports whether fall steps tick every
+// effect.
+type deathEffectPolicy struct {
+	timerPass  func(w *World, i int, present bool) bool
+	fallTimers func() bool
+}
+
+var deathEffectRules = [...]deathEffectPolicy{
+	deathEffectTeardown: {
+		timerPass:  func(*World, int, bool) bool { return false },
+		fallTimers: func() bool { return false },
+	},
+	deathEffectTimerPass: {
+		timerPass: func(w *World, i int, present bool) bool {
+			if !present {
+				return false
+			}
+			if !effectIsTimed(w.attached[i].Mode) {
+				return true
+			}
+			w.attached[i].Remaining = 1
+			w.attached[i].Remaining--
+			return w.attached[i].Remaining != 0
+		},
+		fallTimers: func() bool { return true },
+	},
+}
+
+// expireBodyAttachments ends a body's attachments at teardown (MAGIC-399) or
+// runs the game's death effect pass (deathEffectRules).
 func (w *World) expireBodyAttachments(id EntityID) {
+	present := indexOfEntity(w.entities, id) >= 0
+	rule := &deathEffectRules[w.game.deathEffect]
 	for i := 0; i < len(w.attached); {
-		if w.attached[i].Target != id || !w.removeAttachedAt(i) {
+		if w.attached[i].Target != id {
+			i++
+			continue
+		}
+		if rule.timerPass(w, i, present) {
+			i++
+			continue
+		}
+		if !w.removeAttachedAt(i) {
 			i++
 		}
 	}
@@ -656,7 +707,7 @@ func (w *World) stepAttachedEffects() {
 			i++
 			continue
 		}
-		if e.Spell == 0 {
+		if e.Spell == 0 && !deathEffectRules[w.game.deathEffect].fallTimers() {
 			if ti := indexOfEntity(w.entities, e.Target); ti < 0 || !w.entities[ti].OrdinaryTargetable() {
 				i++
 				continue

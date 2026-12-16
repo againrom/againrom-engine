@@ -190,7 +190,11 @@ func bankShopPlace(s *Shop, i ShopItem) ShopShelf {
 	if current := s.records[s.filled]; current != nil {
 		record = *current
 	}
-	return ShopShelf(secondshop.Place(record, secondItem(i)))
+	item, ok := secondItemOf(i)
+	if !ok {
+		item = secondshop.Item{Table: i.Table, Row: i.Row, Class: i.Class, Material: i.Material, Spell: i.Spell, Kind: i.Kind, Effects: i.Effects, Price: i.Price, Count: i.Count}
+	}
+	return ShopShelf(secondshop.Place(record, item))
 }
 
 type shopRawDraw secondshop.Rand

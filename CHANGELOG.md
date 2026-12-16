@@ -67,6 +67,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Script triggers, gold drops, shop prices, scroll casts by a group, spell items from the bag, ground sacks on multiplayer maps and diplomacy now follow the original second game.
 - [ROM2] In multiplayer the Inn now shows the enemy portrait on raid quests, shows the enemy at its real level, and the reward list shows item tooltips with characteristics.
 - [BASE] A multiplayer hero who ends at exactly zero health is now always taken down and offered the return, whichever place he holds in the party.
+- [ROM2] Darkness and Fire Ball now turn the right sides hostile, fallen units keep their effect timers and poison ticking, the Russian Inn enchant keeps its copy only for the marked piece, and sold items land on the shelf their record places them on.
 
 ### For map makers and modders
 

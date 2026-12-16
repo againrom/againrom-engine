@@ -194,6 +194,7 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 	}
 	if out, ok := unit(it, int(in.Code>>8)&0xf, typeOf(it.Table)); ok {
 		out.LoadedWord = in.LoadedWord
+		out = out.WithInnMarked(in.InnMarked())
 		return out
 	}
 	return in.Clone()
@@ -208,6 +209,7 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 func MissionUnit(u sim.ItemInstance, decode func(code uint16) sim.ItemInstance) sim.ItemInstance {
 	out := decode(u.Code)
 	out.Code, out.Price, out.LoadedWord = u.Code, u.Price, u.LoadedWord
+	out = out.WithInnMarked(u.InnMarked())
 	if len(u.Effects) != 0 {
 		out.Effects = slices.Clone(u.Effects)
 	}

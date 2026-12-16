@@ -140,29 +140,45 @@ func TestItemInstancesDeepCopyAcrossConstructionReadersAndSplitTransfer(t *testi
 
 func TestInstanceSurvivesEquipDropPickupAndDeathPour(t *testing.T) {
 	carried := ItemInstance{Code: 0x0311, Kind: 1, Price: 812,
-		Effects: []ItemEffect{{Kind: 15, Operand: 7}, {Kind: 21, Operand: 4}}}
+		Effects: []ItemEffect{{Kind: 15, Operand: 7}, {Kind: 21, Operand: 4}}, innMarked: true}
 	w := mustStockedWorld(t, 11, []Entity{{ID: 1, X: 4, Y: 4}, {ID: 2, X: 4, Y: 4}},
 		[]Stock{{ID: 1, ItemInstances: []ItemInstance{carried}}})
 	Step(w, []Command{{Kind: KindEquip, Entity: 1, X: 0, Y: 3}})
 	worn, _ := w.EquippedItems(1)
-	if !reflect.DeepEqual(worn[2], carried) {
+	if !reflect.DeepEqual(worn[2], carried) || !worn[2].innMarked {
 		t.Fatalf("equip reconstructed the item: %+v", worn[2])
+	}
+	form, err := w.MarshalBinary()
+	if err != nil || form[0] != innMarkFormVersion {
+		t.Fatalf("marked worn item form %d, err=%v", form[0], err)
+	}
+	var back World
+	if err := back.UnmarshalBinary(form); err != nil {
+		t.Fatalf("UnmarshalBinary: %v", err)
+	}
+	loaded, _ := back.EquippedItems(1)
+	if back.Hash() != w.Hash() || !reflect.DeepEqual(loaded, worn) || !loaded[2].innMarked {
+		t.Fatalf("cold load lost the marked worn item: %+v", loaded[2])
+	}
+	again, _ := back.MarshalBinary()
+	if !bytes.Equal(form, again) {
+		t.Fatal("marked item state did not round-trip byte-identically")
 	}
 	Step(w, []Command{{Kind: KindDropWorn, Entity: 1, X: 4, Y: 4, Spell: 3}})
 	sacks := w.Sacks()
-	if len(sacks) != 1 || len(sacks[0].ItemInstances) != 1 || !reflect.DeepEqual(sacks[0].ItemInstances[0], carried) {
+	if len(sacks) != 1 || len(sacks[0].ItemInstances) != 1 || !reflect.DeepEqual(sacks[0].ItemInstances[0], carried) || !sacks[0].ItemInstances[0].innMarked {
 		t.Fatalf("ground drop reconstructed the item: %+v", sacks)
 	}
 	if err := w.TakeSack(2, 4, 4); err != nil {
 		t.Fatalf("TakeSack: %v", err)
 	}
 	picked, _ := w.CarriedItems(2)
-	if len(picked) != 1 || !reflect.DeepEqual(picked[0], carried) {
+	if len(picked) != 1 || !reflect.DeepEqual(picked[0], carried) || !picked[0].innMarked {
 		t.Fatalf("pickup reconstructed the item: %+v", picked)
 	}
 	Step(w, []Command{{Kind: KindTerminalKill, Entity: 2}})
 	sacks = w.Sacks()
-	if len(sacks) != 1 || len(sacks[0].ItemInstances) != 1 || !reflect.DeepEqual(sacks[0].ItemInstances[0], carried) {
+	if len(sacks) != 1 || len(sacks[0].ItemInstances) != 1 || !reflect.DeepEqual(sacks[0].ItemInstances[0], carried) || !sacks[0].ItemInstances[0].innMarked {
 		t.Fatalf("death pour reconstructed the item: %+v", sacks)
 	}
 }

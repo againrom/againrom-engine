@@ -25,6 +25,10 @@ type BuildRules struct {
 	// InnEnchantOvershoot: the Inn's enchant step gives the whole cap below
 	// the maximum and skips a piece at or above it (R2-ENGINE-4234).
 	InnEnchantOvershoot bool
+	// InnEnchantMark: the Inn's enchant step marks its worn candidates and
+	// keeps the copy only when the displaced piece carries the mark
+	// (R2-ENGINE-3890, R2-ENGINE-3891).
+	InnEnchantMark bool
 	// QuietSessionBlows: with SessionMap, a computer unit's blow on a player's
 	// unit leaves no attacker cell and no relation change (R2-ENGINE-4426).
 	QuietSessionBlows bool

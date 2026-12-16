@@ -126,6 +126,11 @@ type Profile struct {
 	// the maximum and skips a piece at or above it (R2-ENGINE-4234).
 	InnEnchantOvershoot bool
 
+	// InnEnchantMark: the Russian Inn enchant step marks its worn candidates
+	// and keeps the copy only when the displaced piece carries the mark
+	// (R2-ENGINE-3891).
+	InnEnchantMark bool
+
 	// DeathSackCap: a death bag merges nothing into a cell's sack of this
 	// many entries or more; 0 is no bound (R2-ENGINE-1828).
 	DeathSackCap int
@@ -216,6 +221,9 @@ var Profiles = []Profile{
 		StructureWeaponSpell: true,
 		// R2-ENGINE-537: the Russian block 3 compares the group's owner with the Inn's.
 		InnOwnerGroups: true,
+		// R2-ENGINE-3891: the Russian enchant take keeps the copy only for a
+		// displaced marked piece.
+		InnEnchantMark: true,
 		// R2-ENGINE-1828: the Russian sack merge refuses a bag at 1024 entries.
 		DeathSackCap:      1024,
 		QuietSessionBlows: true,

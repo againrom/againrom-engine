@@ -205,6 +205,7 @@ func (s *Shop) offer(bag *[]sim.ItemInstance, i int) bool {
 	item, ok := secondShopItem(s.tables, stack)
 	if ok && len(taken) != 0 {
 		item.LoadedWord = taken[0].LoadedWord
+		item.InnMarked = taken[0].InnMarked()
 	}
 	if !ok || !s.putOnTable(s.rules(), item) {
 		return false
@@ -218,6 +219,7 @@ func (s *Shop) units(it ShopItem) ([]sim.ItemInstance, bool) {
 	units, ok := s.tables.Units(secondItem(it))
 	for i := range units {
 		units[i].LoadedWord = it.LoadedWord
+		units[i] = units[i].WithInnMarked(it.InnMarked)
 	}
 	return units, ok
 }
@@ -230,6 +232,7 @@ func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem) {
 		for _, u := range units {
 			if at := slices.IndexFunc(*bag, func(v sim.ItemInstance) bool { return sim.SameUnit(v, u, sim.UnitMerge) }); at >= 0 {
 				u.LoadedWord = (*bag)[at].LoadedWord
+				u = u.WithInnMarked((*bag)[at].InnMarked())
 			}
 			*bag = append(*bag, u)
 		}

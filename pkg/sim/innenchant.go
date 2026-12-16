@@ -72,8 +72,12 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 		}
 		piece := worn.Clone()
 		piece.ObjectID = 0
+		piece.innMarked = false
 		piece.Effects = slices.Clone(piece.Effects)
 		piece.Effects[0].Operand = row.Raise(piece.Effects[0].Operand, uint32(a))
+		if w.innEnchantMarks() {
+			w.equipment[hero][slot-1].innMarked = true
+		}
 		copies = append(copies, piece)
 		slots = append(slots, uint8(slot))
 	}
@@ -84,11 +88,21 @@ func (w *World) innEnchantCopy(hero int, reward int64, privilege byte) (ItemInst
 	return copies[pick], slots[pick], true
 }
 
+// innEnchantMarks is whether the build marks the Inn's worn enchant
+// candidates and checks the mark on the displaced piece (R2-ENGINE-3891);
+// only the Russian build does, and a zero-rule profile takes the Russian
+// step.
+func (w *World) innEnchantMarks() bool {
+	return w.build.InnEnchantMark || !w.build.InnEnchantOvershoot
+}
+
 // innEnchant takes the enchant entry: the copy is worn in place of the piece
 // in its slot through the shop's wear path, which refuses what the unit may
-// not wear, and the displaced piece is destroyed. An empty slot or a refused
-// equip leaves the unit as before; the list is spent either way
-// (R2-ENGINE-3891, DIV-6231).
+// not wear, and the displaced piece is destroyed. The Russian build keeps the
+// copy only when the displaced piece carries the builder's mark; otherwise
+// removal takes the copy off and both pieces are destroyed, leaving the slot
+// empty. An empty slot or a refused equip leaves the unit as before; the list
+// is spent either way (R2-ENGINE-3891, DIV-6231).
 func (w *World) innEnchant(e Entity, q InnQuest, piece ItemInstance) bool {
 	i := indexOfEntity(w.entities, e.ID)
 	slot := int(q.Enchant)
@@ -99,14 +113,25 @@ func (w *World) innEnchant(e Entity, q InnQuest, piece ItemInstance) bool {
 	if held.Empty() {
 		return true
 	}
+	marked := held.innMarked
 	if !w.WearCarried(e.ID, []ItemStack{StackItem(piece, 1)}, []WearStep{{Item: piece, Slot: slot}}) {
 		return true
 	}
-	for k, stack := range w.carried[i] {
-		if SameUnit(held, stack.Instance(), UnitDeal) {
-			w.TradeCarried(e.ID, []int{k}, nil, w.Purse(e.Owner))
-			break
+	ruUnmarked := w.innEnchantMarks() && !marked
+	if ruUnmarked && !w.WearCarried(e.ID, nil, []WearStep{{Off: true, Slot: slot}}) {
+		return true
+	}
+	destroy := func(item ItemInstance) {
+		for k := range w.carried[i] {
+			if SameUnit(item, w.carried[i][k].Instance(), UnitDeal) {
+				w.TradeCarried(e.ID, []int{k}, nil, w.Purse(e.Owner))
+				return
+			}
 		}
+	}
+	destroy(held)
+	if ruUnmarked {
+		destroy(piece)
 	}
 	return true
 }

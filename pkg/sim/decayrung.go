@@ -84,5 +84,8 @@ func (w *World) closeDecay(gone, expiring []EntityID) {
 	}
 	if len(gone) > 0 {
 		w.remove(gone)
+		for _, id := range gone {
+			w.expireBodyAttachments(id)
+		}
 	}
 }
