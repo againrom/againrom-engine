@@ -494,6 +494,21 @@ func TestQuestCardToggleNoneAndTick(t *testing.T) {
 	if slices.Equal(pending.Pix, done.Pix) {
 		t.Fatal("a finished quest's box is not ticked")
 	}
+	v.questCross = box(color.RGBA{0, 0, 200, 255})
+	v.SetQuestsDone([]bool{false})
+	v.SetQuestsFailed([]bool{true})
+	failed, _, _ := v.QuestCard()
+	cross, redText := false, false
+	for y := 0; y < failed.Bounds().Dy(); y++ {
+		for x := 0; x < failed.Bounds().Dx(); x++ {
+			c := failed.RGBAAt(x, y)
+			cross = cross || x < questTextX && c == (color.RGBA{0, 0, 200, 255})
+			redText = redText || x >= questTextX && c.R > 200 && c.G < 120 && c.B < 120
+		}
+	}
+	if !cross || !redText {
+		t.Fatalf("a failed quest shows the cross %v and the red line %v, want both", cross, redText)
+	}
 	v.ToggleQuests()
 	if _, _, ok := v.QuestCard(); ok {
 		t.Fatal("the toggle did not hide the card")

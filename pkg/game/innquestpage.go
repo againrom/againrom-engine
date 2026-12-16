@@ -140,9 +140,10 @@ func (t *townScreen) showTakenQuests() {
 	live.view.SetQuestFeed(func() {
 		w := live.world
 		open, settled := sim.BuildingVisit{}.InnOpenQuests(w, owner), sim.BuildingVisit{}.InnSettled(w, owner)
-		lines, done := questCardRows(w, open, settled, live.heldQuestText(t.questCardText, open, settled))
+		lines, done, failed := questCardRows(w, open, settled, live.heldQuestText(t.questCardText, open, settled))
 		live.view.SetQuests(mainWord(&t.in.Words, mainSlotQuestPanel, false), lines)
 		live.view.SetQuestsDone(done)
+		live.view.SetQuestsFailed(failed)
 		var targets []uint32
 		for _, o := range open {
 			for _, id := range (sim.BuildingVisit{}).InnTargets(w, o) {
@@ -175,19 +176,19 @@ func (mw *mapWorld) heldQuestText(text func(*sim.World, sim.InnOption) string, o
 }
 
 // questCardRows are the QUESTS card's lines: the open quests, then each finished
-// quest whose reward is not taken, marked done (a failed quest has no row).
-func questCardRows(w *sim.World, open, settled []sim.InnOption, text func(*sim.World, sim.InnOption) string) (lines []string, done []bool) {
+// quest whose reward is not taken, marked done, or marked failed for a lost one.
+func questCardRows(w *sim.World, open, settled []sim.InnOption, text func(*sim.World, sim.InnOption) string) (lines []string, done, failed []bool) {
 	for _, o := range open {
 		if s := text(w, o); s != "" {
-			lines, done = append(lines, s), append(done, false)
+			lines, done, failed = append(lines, s), append(done, false), append(failed, false)
 		}
 	}
 	for _, o := range settled {
-		if s := text(w, o); s != "" && !o.Failed {
-			lines, done = append(lines, s), append(done, true)
+		if s := text(w, o); s != "" {
+			lines, done, failed = append(lines, s), append(done, !o.Failed), append(failed, o.Failed)
 		}
 	}
-	return lines, done
+	return lines, done, failed
 }
 
 // announceSettled posts the completed or failed line once for each quest of
@@ -388,12 +389,15 @@ func (t *townScreen) questRegion(w *sim.World, at image.Point) string {
 	return mainWord(&t.in.Words, mainSlotQuestRegion+row*questRegionSide+col, false)
 }
 
-// questLandmark is the building name of the structure nearest to at.
+// questLandmark is the display name of the structure nearest to at: the
+// building text line of its class, the name the structure card shows, with the
+// data table's name when the text has none.
 func (t *townScreen) questLandmark(w *sim.World, at image.Point) string {
 	best, name := -1, ""
 	for _, s := range w.Structures() {
-		_, n, ok := mapload.BuildingName(t.in.Table, uint32(s.Kind))
-		if !ok || n == "" {
+		_, n, _ := mapload.BuildingName(t.in.Table, uint32(s.Kind))
+		n = ui.BuildingDisplayName(&t.in.Words, int(uint8(s.Kind)), n)
+		if n == "" {
 			continue
 		}
 		dx, dy := int(s.Col)-at.X, int(s.Row)-at.Y

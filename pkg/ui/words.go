@@ -146,7 +146,7 @@ type Words struct {
 	NPCNames []string
 	// BuildingNames is building.txt indexed by structure class ID (line ID-1);
 	// an empty entry leaves the registry's own name text.
-	BuildingNames [67]string
+	BuildingNames [256]string
 	PanelCaptions [192]string
 
 	// ItemStats is stats.txt's local index space. The production formatter

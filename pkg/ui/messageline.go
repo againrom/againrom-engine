@@ -300,6 +300,8 @@ type questPanel struct {
 	lines []string
 	// done marks the quests finished with the reward not taken: their box shows a tick.
 	done []bool
+	// failed marks the quests lost: their box shows a cross and the line is red.
+	failed []bool
 	// none is the one line of the plaque a panel with no quest shows.
 	none string
 }
@@ -334,7 +336,7 @@ func (v *Viewer) questCardPresent() (*image.RGBA, image.Point, bool) {
 	c := &v.questCard
 	if c.pic == nil || c.built != key {
 		c.pic, c.blit, c.glyphs = glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
-			return v.quests.card(v.cardFont(), v.mtip.dress.Art, v.questMark, v.questTick)
+			return v.quests.card(v.cardFont(), v.mtip.dress.Art, v.questMark, v.questTick, v.questCross)
 		})
 		c.fresh, c.built = true, key
 	}
@@ -390,6 +392,16 @@ func (v *Viewer) SetQuestsDone(done []bool) {
 		return
 	}
 	v.quests.done = slices.Clone(done)
+	v.questSerial++
+}
+
+// SetQuestsFailed marks which quests are lost; the card draws a cross in their
+// box and their line in red.
+func (v *Viewer) SetQuestsFailed(failed []bool) {
+	if slices.Equal(v.quests.failed, failed) {
+		return
+	}
+	v.quests.failed = slices.Clone(failed)
 	v.questSerial++
 }
 
@@ -450,7 +462,7 @@ func DrawQuestText(dst *image.RGBA, f *text.Font, s string, at image.Point, widt
 
 // card composes the QUESTS card through the tip panel's builder, its frame's
 // top-left corner at the picture's origin; nil for no font or no quest.
-func (q questPanel) card(f *text.Font, art *TipPanelArt, mark, tick image.Image) *image.RGBA {
+func (q questPanel) card(f *text.Font, art *TipPanelArt, mark, tick, cross image.Image) *image.RGBA {
 	if f == nil || f.Height() <= 0 {
 		return nil
 	}
@@ -473,7 +485,11 @@ func (q questPanel) card(f *text.Font, art *TipPanelArt, mark, tick image.Image)
 	y := title.At.Y + pitch
 	marks := make([]int, len(q.lines))
 	for i, s := range q.lines {
-		rows, end := questLines(f, []string{s}, image.Pt(questTextX, y), questTextW, pitch, ink)
+		rowInk := ink
+		if tickMask(q.failed, i) != 0 {
+			rowInk = questFailedInk
+		}
+		rows, end := questLines(f, []string{s}, image.Pt(questTextX, y), questTextW, pitch, rowInk)
 		lines = append(lines, rows...)
 		rowH := max(end-y, questMarkSize)
 		marks[i] = y + (rowH-questMarkSize)/2
@@ -484,11 +500,18 @@ func (q questPanel) card(f *text.Font, art *TipPanelArt, mark, tick image.Image)
 	ComposeTipPanel(out, TipPanelView{Rect: box, Art: art, Font: f, list: &lines})
 	for i, my := range marks {
 		at := image.Pt(questMarkX-1, my)
+		on, mask := tick, tickMask(q.done, i)
+		if tickMask(q.failed, i) != 0 {
+			on, mask = cross, 1
+		}
 		drawChoiceGroup(out, nil, choiceGroup{Kind: choiceCheck, Rect: image.Rectangle{Min: at, Max: at.Add(image.Pt(questMarkSize, questMarkSize))},
-			Labels: []string{""}, Off: mark, On: tick, Mask: tickMask(q.done, i)})
+			Labels: []string{""}, Off: mark, On: on, Mask: mask})
 	}
 	return out
 }
+
+// questFailedInk is the line of a lost quest, as the original's card shows it.
+var questFailedInk = color.RGBA{R: 255, G: 64, B: 64, A: 255}
 
 // tickMask is the checkbox mask of quest i: its box ticked when it is done.
 func tickMask(done []bool, i int) uint32 {

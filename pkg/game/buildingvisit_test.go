@@ -515,6 +515,11 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	s.in.Words.Hover[mainSlotQuestCard+1], s.in.Words.Hover[mainSlotQuestPanel] = "KILL %d MONSTERS. NAME: %s.", "QUESTS:"
 	s.in.Words.QuestFailed = ui.AuthoredWords().QuestFailed
 	line := s.questCardText(w, *seats[1].quest)
+	// The landmark is the building's display name, not the data table's name.
+	s.in.Words.BuildingNames[67] = "Display Inn"
+	if got := s.questLandmark(w, image.Pt(20, 20)); got != "Display Inn" {
+		t.Fatalf("landmark %q, want the building text name", got)
+	}
 	leveled := *seats[1].quest
 	leveled.Level = 4
 	if got := s.questCardText(w, leveled); !strings.HasPrefix(got, "KILL 3 MONSTERS. NAME: ") || !strings.HasSuffix(got, "(4).") {
@@ -561,8 +566,8 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	v.f.live.deterministicFrame()
-	if _, lines := v.f.live.view.Quests(); len(lines) != 0 {
-		t.Fatalf("map QUESTS panel %q after the quest failed, want none", lines)
+	if _, lines := v.f.live.view.Quests(); len(lines) != 1 {
+		t.Fatalf("map QUESTS panel %q after the quest failed, want its row kept, crossed and red", lines)
 	}
 	if !slices.ContainsFunc(v.f.live.view.MessageLines(), func(m ui.MessageLine) bool { return m.Text == s.in.Words.QuestFailed }) {
 		t.Fatalf("no failed notice among %v", v.f.live.view.MessageLines())
@@ -613,12 +618,12 @@ func TestSessionInnRewardCellsHoverAndSelectPutsTheClickedItemInThePack(t *testi
 	}
 }
 
-// The QUESTS card lists open quests, then finished ones ticked; a failed quest has no row.
+// The QUESTS card lists open quests, then finished ones ticked and lost ones crossed.
 func TestQuestCardRowsTickFinishedQuests(t *testing.T) {
 	text := func(_ *sim.World, o sim.InnOption) string { return fmt.Sprint("q", o.Subject) }
-	lines, done := questCardRows(nil, []sim.InnOption{{Subject: 1}}, []sim.InnOption{{Subject: 2}, {Subject: 3, Failed: true}}, text)
-	if fmt.Sprint(lines, done) != "[q1 q2] [false true]" {
-		t.Fatalf("card rows %v done %v, want q1 open and q2 ticked, the failed one absent", lines, done)
+	lines, done, failed := questCardRows(nil, []sim.InnOption{{Subject: 1}}, []sim.InnOption{{Subject: 2}, {Subject: 3, Failed: true}}, text)
+	if fmt.Sprint(lines, done, failed) != "[q1 q2 q3] [false true false] [false false true]" {
+		t.Fatalf("card rows %v done %v failed %v, want q1 open, q2 ticked, q3 crossed", lines, done, failed)
 	}
 	// A kill card names a place its slain target no longer has: the finished
 	// quest keeps its line, ticked, until its reward is taken.
@@ -631,10 +636,10 @@ func TestQuestCardRowsTickFinishedQuests(t *testing.T) {
 		return fmt.Sprint("kill", o.Subject)
 	}
 	quest := sim.InnOption{Kind: 2, Subject: 9}
-	lines, done = questCardRows(nil, []sim.InnOption{quest}, nil, mw.heldQuestText(place, []sim.InnOption{quest}, nil))
+	lines, done, _ = questCardRows(nil, []sim.InnOption{quest}, nil, mw.heldQuestText(place, []sim.InnOption{quest}, nil))
 	slain = true
-	lines2, done2 := questCardRows(nil, nil, []sim.InnOption{quest}, mw.heldQuestText(place, nil, []sim.InnOption{quest}))
-	lines3, _ := questCardRows(nil, nil, nil, mw.heldQuestText(place, nil, nil))
+	lines2, done2, _ := questCardRows(nil, nil, []sim.InnOption{quest}, mw.heldQuestText(place, nil, []sim.InnOption{quest}))
+	lines3, _, _ := questCardRows(nil, nil, nil, mw.heldQuestText(place, nil, nil))
 	if fmt.Sprint(lines, done, lines2, done2, lines3) != "[kill9] [false] [kill9] [true] []" || len(mw.questLines) != 0 {
 		t.Fatalf("kill card rows %v %v, then finished %v %v, then taken %v; want the line kept ticked until taken", lines, done, lines2, done2, lines3)
 	}

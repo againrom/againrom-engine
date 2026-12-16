@@ -186,8 +186,14 @@ func (v *Viewer) hoverSpriteFactor(id uint32) (float32, bool) {
 // structureCardName is the installed building name for the class when the
 // install states one, and the registry's own name text otherwise.
 func structureCardName(words Words, c *terrain.StructureClass) string {
-	if id := int(c.ID); id > 0 && id < len(words.BuildingNames) && words.BuildingNames[id] != "" {
+	return BuildingDisplayName(&words, int(c.ID), c.Name)
+}
+
+// BuildingDisplayName is the building text line of structure class id, and
+// own when the install states none.
+func BuildingDisplayName(words *Words, id int, own string) string {
+	if words != nil && id > 0 && id < len(words.BuildingNames) && words.BuildingNames[id] != "" {
 		return words.BuildingNames[id]
 	}
-	return c.Name
+	return own
 }

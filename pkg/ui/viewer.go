@@ -1168,6 +1168,8 @@ type Viewer struct {
 	questMark image.Image
 	// questTick is the ticked box of a finished quest; questsFlip is the W toggle.
 	questTick image.Image
+	// questCross is the box of a lost quest.
+	questCross image.Image
 	// questCardMode is set by the game for a map that has the QUESTS card.
 	questCardMode bool
 	questsFlip    bool
