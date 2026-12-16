@@ -42,7 +42,7 @@ func visitCasesOf(kind uint32) []sessionCase {
 		return f
 	}
 	cases[1].mapB = func(t *testing.T) []byte {
-		return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
+		return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 1,
 			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: kind, Field0C: 1}}})
 	}
 	second := cases[1].front
@@ -383,7 +383,7 @@ func TestSessionSummonUsingAShopOrAnInnStaysOnTheMap(t *testing.T) {
 func TestSessionInnRewardGridPaysTheMarkedCellOrKeepsTheList(t *testing.T) {
 	c := visitCasesOf(67)[1]
 	c.mapB = func(t *testing.T) []byte {
-		return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
+		return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 1,
 			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7}}})
 	}
 	v := visitEnter(t, c)
@@ -463,7 +463,7 @@ func TestSessionInnRewardGridPaysTheMarkedCellOrKeepsTheList(t *testing.T) {
 func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	c := visitCasesOf(67)[1]
 	c.mapB = func(t *testing.T) []byte {
-		return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
+		return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 1,
 			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7}}})
 	}
 	v := visitEnter(t, c)
@@ -572,7 +572,7 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 func TestSessionInnRewardItemCellIsOutlinedWhenClickedAndSelectPutsItInThePack(t *testing.T) {
 	c := visitCasesOf(67)[1]
 	c.mapB = func(t *testing.T) []byte {
-		return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
+		return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 1,
 			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7}}})
 	}
 	v := visitEnter(t, c)

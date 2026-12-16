@@ -400,7 +400,7 @@ var secondGameFiles = gameFiles{
 	autoCastCaptions:  []int{170, 171, 172, 173},
 	savePages:         secondSavePages,
 	ownSaves:          true,
-	multiplayerMaps:   MultiplayerMapRule{ShowLevel: true},
+	multiplayerMaps:   MultiplayerMapRule{MinWord70: 2, ShowLevel: true, LevelMin: 1, LevelMax: 4},
 	savesOnExperience: true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
 	humanSpeakers: true,

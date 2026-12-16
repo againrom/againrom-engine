@@ -71,6 +71,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Inn rewards now include named Scroll/SuperScroll items with their reward quantity, mage school books when the spell slot is free, and bag items filtered by each item row's class mask; the potion, map-level and training behaviour are unchanged.
 - [ROM1] [ROM2] A loaded save keeps the open passage under a building exactly as it was; in the map editor a chosen group opens in front of the Groups list.
 - [ROM1] [ROM2] A save keeps the cost of every cell exactly as it was in play (under clouds and buildings), so a loaded game goes on the same way; [ROM2] a potion in the campaign bag keeps its kind in a mission, and a shield from an original save stays in the hero's pack.
+- [ROM2] Multiplayer map choice now hides loose root maps whose capacity word is below two and clamps map levels to 1..4 when checking a character's strength bounds.
 
 ### For map makers and modders
 

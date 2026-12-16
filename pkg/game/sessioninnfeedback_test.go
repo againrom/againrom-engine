@@ -18,7 +18,7 @@ import (
 func TestSessionInnControlsShowTheirPressAndSound(t *testing.T) {
 	c := visitCasesOf(67)[1]
 	c.mapB = func(t *testing.T) []byte {
-		return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
+		return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 1,
 			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7}}})
 	}
 	v := visitEnter(t, c)

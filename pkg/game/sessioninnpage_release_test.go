@@ -24,7 +24,7 @@ func TestReleaseSessionInnPageIsItsKindsInnScreen(t *testing.T) {
 			c := visitCasesOf(tc.inn)[1]
 			c.front = func(t *testing.T) *FrontEnd { return secondGameFront(t) }
 			c.mapB = func(t *testing.T) []byte {
-				return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
+				return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 1,
 					objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: tc.inn, Field0C: 1, Field12: 7}}})
 			}
 			v := visitEnter(t, c)
@@ -123,7 +123,7 @@ func TestReleaseSessionInnTakenQuestShowsItsTextOnTheMap(t *testing.T) {
 	c := visitCasesOf(67)[1]
 	c.front = func(t *testing.T) *FrontEnd { return secondGameFront(t) }
 	c.mapB = func(t *testing.T) []byte {
-		return secondMissionMapOf(128, 128, secondMissionContent{level: 1,
+		return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 1,
 			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7}}})
 	}
 	v := visitEnter(t, c)

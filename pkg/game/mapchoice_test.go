@@ -195,6 +195,7 @@ func TestMultiplayerMapChoiceListsSecondGameWithLevelAndCountsBadFiles(t *testin
 	}
 	write("low0.alm", synthSecondMap(t, "Valley", 0, 1))
 	write("low1.alm", synthSecondMap(t, "Fort", 1, 3))
+	write("high2.alm", synthSecondMap(t, "Keep", 2, 1))
 	write("high4.alm", synthSecondMap(t, "Citadel", 4, 5))
 	write("broken.alm", []byte("bad bytes"))
 
@@ -211,7 +212,7 @@ func TestMultiplayerMapChoiceListsSecondGameWithLevelAndCountsBadFiles(t *testin
 	for _, e := range kept {
 		sources = append(sources, e.Source)
 	}
-	if want := []string{"high4.alm", "low0.alm", "low1.alm"}; !reflect.DeepEqual(sources, want) {
+	if want := []string{"high2.alm", "high4.alm"}; !reflect.DeepEqual(sources, want) {
 		t.Fatalf("second-game multiplayer maps = %v, want %v", sources, want)
 	}
 
@@ -221,11 +222,11 @@ func TestMultiplayerMapChoiceListsSecondGameWithLevelAndCountsBadFiles(t *testin
 	}{
 		{
 			base.ROM2EN, "english",
-			[]string{"high4.alm - Citadel  Level 5", "low0.alm - Valley  Level 1", "low1.alm - Fort  Level 3"},
+			[]string{"high2.alm - Keep  Level 1", "high4.alm - Citadel  Level 5"},
 		},
 		{
 			base.ROM2RU, "russian",
-			[]string{"high4.alm - Citadel  Уровень 5", "low0.alm - Valley  Уровень 1", "low1.alm - Fort  Уровень 3"},
+			[]string{"high2.alm - Keep  Уровень 1", "high4.alm - Citadel  Уровень 5"},
 		},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
@@ -249,8 +250,8 @@ func TestMultiplayerMapChoiceListsSecondGameWithLevelAndCountsBadFiles(t *testin
 			if err := app.HeadlessKey("enter"); err != nil {
 				t.Fatal(err)
 			}
-			if app.Screen() != ui.ScreenMenu || !chosen.OK || chosen.Chosen != "low0.alm" {
-				t.Fatalf("Ok returned screen=%v res=%+v, want low0.alm", app.Screen(), chosen)
+			if app.Screen() != ui.ScreenMenu || !chosen.OK || chosen.Chosen != "high4.alm" {
+				t.Fatalf("Ok returned screen=%v res=%+v, want high4.alm", app.Screen(), chosen)
 			}
 
 			chosen = ui.MapChoiceResult{Chosen: "stale", OK: true}

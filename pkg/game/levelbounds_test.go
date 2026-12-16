@@ -66,7 +66,7 @@ func TestSecondGameLevelBoundsFollowTheBestSkill(t *testing.T) {
 
 func TestSecondGameMapChoiceRefusesMapsOutsideTheBounds(t *testing.T) {
 	dir := t.TempDir()
-	for level := uint32(1); level <= 4; level++ {
+	for level := uint32(0); level <= 5; level++ {
 		name := "level" + string(rune('0'+level)) + ".alm"
 		if err := os.WriteFile(filepath.Join(dir, name), synthSecondMap(t, "Map", 4, level), 0o600); err != nil {
 			t.Fatal(err)
@@ -75,11 +75,15 @@ func TestSecondGameMapChoiceRefusesMapsOutsideTheBounds(t *testing.T) {
 	f, app := syntheticFrontForMapChoice(t, base.ROM2EN, "english", dir, nil)
 	for _, c := range []struct {
 		skill int32
-		open  [4]bool
-	}{{20, [4]bool{true}}, {60, [4]bool{false, true, true}}, {97, [4]bool{false, false, false, true}}} {
+		open  [6]bool
+	}{
+		{20, [6]bool{true, true}},
+		{60, [6]bool{false, false, true, true}},
+		{97, [6]bool{false, false, false, false, true, true}},
+	} {
 		items, _ := f.MultiplayerMapChoice(f.levelBounds(secondCharacterFiles, boundsCharacter(c.skill)))
-		if len(items) != 4 {
-			t.Fatalf("skill %d: %d maps listed, want 4", c.skill, len(items))
+		if len(items) != 6 {
+			t.Fatalf("skill %d: %d maps listed, want 6", c.skill, len(items))
 		}
 		for i, item := range items {
 			if item.Row.Choosable != c.open[i] {
@@ -92,10 +96,10 @@ func TestSecondGameMapChoiceRefusesMapsOutsideTheBounds(t *testing.T) {
 	var chosen ui.MapChoiceResult
 	app.OpenMapChoice(items, ui.ScreenMenu, func(res ui.MapChoiceResult) { chosen = res })
 	rows := app.HeadlessRows()
-	if len(rows) != 4 || rows[1].Ink == rows[0].Ink {
+	if len(rows) != 6 || rows[2].Ink == rows[1].Ink {
 		t.Fatalf("rows %+v: a map outside the bounds is not drawn apart", rows)
 	}
-	sessionKey(t, app, "down", "enter")
+	sessionKey(t, app, "down", "down", "enter")
 	if app.Screen() == ui.ScreenMenu || chosen.OK {
 		t.Fatalf("Ok on a level 2 map at skill 20 left %v with %+v", app.Screen(), chosen)
 	}
@@ -112,17 +116,20 @@ func TestSecondGameEntryRefusesTooWeakAndTooStrong(t *testing.T) {
 		"ru": {joinTooStrong: "Character is too strong for this map.", joinTooWeak: "Character is too weak for this map."},
 	}
 	for _, tc := range []struct {
-		level uint32
-		skill int32
-		kind  uint8
-	}{{4, 20, joinTooWeak}, {1, 97, joinTooStrong}} {
+		level  uint32
+		skill  int32
+		kind   uint8
+		choice bool
+	}{{4, 20, joinTooWeak, false}, {1, 97, joinTooStrong, false}, {0, 20, joinTooStrong, true}, {5, 97, joinTooWeak, true}} {
 		c := sessionCases()[1]
-		c.mapB = func(t *testing.T) []byte { return secondMissionMapOf(40, 40, secondMissionContent{level: tc.level}) }
+		c.mapB = func(t *testing.T) []byte {
+			return secondMissionMapOf(40, 40, secondMissionContent{gate: 2, level: tc.level})
+		}
 		c.record = boundsRecord(tc.skill)
 		f, _, stored := sessionApp(t, c)
 		file := sessionFile{store: CharacterStore{Dir: filepath.Dir(stored)}, row: secondCharacterFiles, name: c.file}
-		if items := f.characterFiles(file.store).Maps(c.file); len(items) != 1 || items[0].Row.Choosable {
-			t.Errorf("level %d at skill %d: the character row's map choice %+v offers the map", tc.level, tc.skill, items)
+		if items := f.characterFiles(file.store).Maps(c.file); len(items) != 1 || items[0].Row.Choosable != tc.choice {
+			t.Errorf("level %d at skill %d: map choice %+v, want choosable %v", tc.level, tc.skill, items, tc.choice)
 		}
 		for lang, want := range texts {
 			f.Words.Engine = words.For(lang)

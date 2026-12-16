@@ -400,12 +400,20 @@ func (m *archiveMaps) Read(name string) ([]byte, error) {
 	return readMapSource(m.containers, nil, ui.SourceScenario, name)
 }
 
-// MultiplayerMapRule is one game's rule for the multiplayer map choice list:
-// MinWord70 is the minimum type-0 +0x70 word kept (SESS-100) and ShowLevel
-// appends the level from +0x88 (Word74, R2-ENGINE-1842) to each row.
+// MultiplayerMapRule is one game's multiplayer map choice rule: MinWord70
+// filters +0x70/+0x84 (SESS-100, R2-ENGINE-2635), ShowLevel shows +0x88
+// (R2-ENGINE-1842), and LevelMin..LevelMax clamps the choice level bounds.
 type MultiplayerMapRule struct {
-	MinWord70 uint32
-	ShowLevel bool
+	MinWord70          uint32
+	ShowLevel          bool
+	LevelMin, LevelMax int32
+}
+
+func (r MultiplayerMapRule) choiceLevel(level uint32) uint32 {
+	if r.LevelMax == 0 {
+		return level
+	}
+	return uint32(min(max(int32(level), r.LevelMin), r.LevelMax))
 }
 
 // MultiplayerMaps filters list to loose maps admitted by rule, omitting
@@ -419,7 +427,7 @@ func MultiplayerMaps(list []MapEntry, rule MultiplayerMapRule) (kept []MapEntry,
 			failed++
 			continue
 		}
-		if e.Word70 < rule.MinWord70 {
+		if rule.MinWord70 > 0 && int32(e.Word70) < int32(rule.MinWord70) {
 			continue
 		}
 		kept = append(kept, e)
@@ -475,7 +483,7 @@ func MultiplayerMapItems(entries []MapEntry, selector int, rule MultiplayerMapRu
 	rows := MapPickerRows(entries, selector, fmtStr)
 	items := make([]ui.MapChoiceItem, len(entries))
 	for i, e := range entries {
-		rows[i].Choosable = rows[i].Choosable && bounds.refusal(e.Word74) == 0
+		rows[i].Choosable = rows[i].Choosable && bounds.refusal(rule.choiceLevel(e.Word74)) == 0
 		items[i] = ui.MapChoiceItem{Source: e.Source, Row: rows[i]}
 	}
 	return items

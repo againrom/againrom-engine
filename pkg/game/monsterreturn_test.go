@@ -38,7 +38,7 @@ func monsterCases() []sessionCase {
 	}
 	cases[1].mapB = func(t *testing.T) []byte {
 		c := secondGuardMission()
-		c.level = 1
+		c.gate, c.level = 2, 1
 		return secondMissionMapOf(128, 128, c)
 	}
 	return cases
