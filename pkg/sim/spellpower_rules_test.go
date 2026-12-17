@@ -118,7 +118,7 @@ func TestFireArrowSkipsDamageOnOwnerlessUnitInBothGames(t *testing.T) {
 	t.Parallel()
 
 	runBothSpellGames(t, func(t *testing.T, second bool) {
-		arrow := SpellRule{ID: 1, School: 1, ManaCost: 3, MaxRange: 10, DamageMin: 10, DamageMax: 10, TargetsUnit: true, Damaging: true, Delivery: 2}
+		arrow := SpellRule{ID: 1, School: 1, ManaCost: 3, MaxRange: 10, DamageMin: 10, DamageMax: 10, TargetsUnit: true, Damaging: true, Delivery: 2, EffectSpeed: 200}
 		blast := SpellRule{ID: 2, School: 1, ManaCost: 3, MaxRange: 10, DamageMin: 10, DamageMax: 10, Area: true, Distribution: 2, Radius: 1, AreaDuration: 1, Damaging: true}
 		caster := spMage(1, 4, 4, 30, 50, 50, (1<<1)|(1<<2))
 		caster.Owner = 1
@@ -247,7 +247,7 @@ func TestPrismaticSpraySignedItemPowerAndHighBookPowerInBothGames(t *testing.T) 
 		if second {
 			sprayID = 11
 		}
-		spray := SpellRule{ID: sprayID, School: 3, ManaCost: 10, MaxRange: 8, DamageMin: 5, DamageMax: 10, TargetsUnit: true, Damaging: true, Delivery: 2}
+		spray := SpellRule{ID: sprayID, School: 3, ManaCost: 10, MaxRange: 8, DamageMin: 5, DamageMax: 10, TargetsUnit: true, Damaging: true, Delivery: 2, EffectSpeed: 200}
 		if second {
 			spray = secondRow(spray)
 		}
@@ -314,7 +314,7 @@ func TestScrollPrismaticSprayAppliesFanAtAdmissionInBothGames(t *testing.T) {
 		if second {
 			sprayID = 11
 		}
-		spray := SpellRule{ID: sprayID, School: 3, ManaCost: 10, MaxRange: 8, DamageMin: 5, DamageMax: 5, TargetsUnit: true, Damaging: true, Delivery: 2}
+		spray := SpellRule{ID: sprayID, School: 3, ManaCost: 10, MaxRange: 8, DamageMin: 5, DamageMax: 5, TargetsUnit: true, Damaging: true, Delivery: 2, EffectSpeed: 200}
 		caster := spMage(1, 4, 4, 30, 50, 50, 0)
 		caster.Owner, caster.AttackCharge, caster.AttackRelax, caster.Facing, caster.DesiredFacing = 1, 12, 2, 64, 64
 		e1 := spEnt(2, 6, 4)

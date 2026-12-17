@@ -213,6 +213,9 @@ func (w *World) resolveScriptCast(c scriptCast, obs *castObs) {
 // result is stored in and then truncated, which is what the original's own
 // 16-bit field does.
 func (w *World) landAreaCast(c scriptCast, rule SpellRule, obs *castObs) (int32, int32, bool) {
+	if flightWithoutSpeedRefusal(rule) != "" {
+		return 0, 0, false
+	}
 	x, y := int32(c.ToX), int32(c.ToY)
 	if c.AtUnit {
 		i := indexOfEntity(w.entities, c.Target)
@@ -253,6 +256,9 @@ func (w *World) landAreaCast(c scriptCast, rule SpellRule, obs *castObs) (int32,
 // spell object unconditionally. What is asked is only that the target is a unit
 // the world holds and that it is alive.
 func (w *World) landPointCast(c scriptCast, rule SpellRule) (int32, int32, []CellPoint, bool) {
+	if flightWithoutSpeedRefusal(rule) != "" {
+		return 0, 0, nil, false
+	}
 	if !c.AtUnit {
 		return 0, 0, nil, false
 	}

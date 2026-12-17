@@ -89,6 +89,14 @@ var flightsBySpeed = [...]func(SpellRule) bool{
 	flightEveryRow:  func(r SpellRule) bool { return spellArmOf(r.arm()).form == formFlight },
 }
 
+// Speed 0 flight does not fire: the original divides by it (R2-ENGINE-1567/1568).
+func flightWithoutSpeedRefusal(rule SpellRule) string {
+	if rule.Delivery == 2 && rule.EffectSpeed == 0 {
+		return "flying spell has zero effect speed"
+	}
+	return ""
+}
+
 func (w *World) queueSpellDelivery(d spellDelivery) {
 	d.BirthTick = w.tick
 	d.Remaining = w.spellDeliveryRemaining(d)

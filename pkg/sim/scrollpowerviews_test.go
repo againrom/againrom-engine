@@ -149,7 +149,7 @@ func TestInterruptedPrismaticSprayScrollAfterItsFanIsQueuedIsConsumed(t *testing
 		if second {
 			sprayID = 11
 		}
-		spray := SpellRule{ID: sprayID, School: 3, ManaCost: 10, MaxRange: 8, DamageMin: 5, DamageMax: 5, TargetsUnit: true, Damaging: true, Delivery: 2}
+		spray := SpellRule{ID: sprayID, School: 3, ManaCost: 10, MaxRange: 8, DamageMin: 5, DamageMax: 5, TargetsUnit: true, Damaging: true, Delivery: 2, EffectSpeed: 200}
 		caster := spMage(1, 4, 4, 30, 50, 50, 0)
 		caster.Owner, caster.AttackCharge, caster.AttackRelax, caster.Facing, caster.DesiredFacing = 1, 12, 2, 64, 64
 		e1 := spEnt(2, 6, 4)

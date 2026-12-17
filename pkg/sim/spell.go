@@ -600,6 +600,11 @@ func (w *World) raisedGhost(ci, ti int, id EntityID, initialised bool) (Entity, 
 }
 
 func spellApplicable(rule SpellRule) bool {
+	// A zero-speed flight does not fire: every route that asks whether a row
+	// can be cast refuses it before payment or scroll use (R2-ENGINE-1567).
+	if flightWithoutSpeedRefusal(rule) != "" {
+		return false
+	}
 	return rule.Area || rule.Damaging || rule.Restorative || rule.EffectKind != EffectNone || spellArmOf(rule.arm()).applies
 }
 

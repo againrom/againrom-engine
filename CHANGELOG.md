@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For map makers and modders
+
+- [BASE] A flying spell whose effect speed is 0 in a mod is refused at cast: no mana is spent and nothing is launched.
+
 ## 0.173.0
 
 ### For players

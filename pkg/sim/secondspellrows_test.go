@@ -395,7 +395,7 @@ func TestSecondSummonCastReportsTheActorItBuilt(t *testing.T) {
 func TestIceMissileAndDiamondDustLandAsFireArrowExceptSchool(t *testing.T) {
 	// R2-ENGINE-024, R2-ASSET-107: rows 5 and 16 equal row 1 except Sphere.
 	row := func(id uint16, school uint8) SpellRule {
-		return secondRow(SpellRule{ID: id, School: school, ManaCost: 3, TargetsUnit: true, Delivery: 2, MaxRange: 7, Damaging: true, DamageMin: 5, DamageMax: 10, Defensive: false})
+		return secondRow(SpellRule{ID: id, School: school, ManaCost: 3, TargetsUnit: true, Delivery: 2, MaxRange: 7, Damaging: true, DamageMin: 5, DamageMax: 10, Defensive: false, EffectSpeed: 200})
 	}
 	hp := map[uint16]int32{}
 	for _, r := range []SpellRule{row(1, 1), row(5, 2), row(16, 4)} {
