@@ -328,14 +328,14 @@ func TestCityShopBuySellAndClearPreserveDistinctRootQuantities(t *testing.T) {
 }
 
 func TestCityShopTableMergeRetainsDestinationAtFullCapacity(t *testing.T) {
-	f := city1102Front(t, false)
+	f := cityOneItemFront(t, false)
 	screen := f.TownScreen().(*townScreen)
-	city1102Take(t, f, 1)
+	cityTakeToTable(t, f, 1)
 	target, floor := f.Shop.table[0].ShopItem.CityID, f.Town.cityObjects.NextID
 	for i := 1; i < ShopTablePlaces; i++ {
 		f.Shop.table = append(f.Shop.table, ShopPlace{ShopItem: ShopItem{Code: data.ItemCode(0xe20 + i), Count: 1, Price: 2}})
 	}
-	city1102Take(t, f, 2)
+	cityTakeToTable(t, f, 2)
 	if len(f.Shop.table) != ShopTablePlaces || f.Shop.table[0].ShopItem.CityID != target || f.Shop.table[0].ShopItem.Count != 3 || f.Town.cityObjects.NextID != floor+2 {
 		t.Fatal("full table blocked or replaced an explicit merge destination", f.Shop.table)
 	}
@@ -347,13 +347,13 @@ func TestCityShopTableMergeRetainsDestinationAtFullCapacity(t *testing.T) {
 	if a := screen.shopSell(); !strings.Contains(a.Msg, "he pays 8;") || f.Town.Gold() != 3008 || len(f.Shop.table) != ShopTablePlaces-1 {
 		t.Fatal("merged quantity changed original stack rounding or merchant places", a, f.Shop.table)
 	}
-	city1102NativeReload(t, f)
+	cityNativeReload(t, f)
 }
 
 func TestCityShopShelfMergeKeepsTargetChildrenAndIncomingAliases(t *testing.T) {
 	for _, bound := range []bool{false, true} {
 		t.Run(map[bool]string{false: "zero", true: "bound"}[bound], func(t *testing.T) {
-			f := city1102Front(t, false)
+			f := cityOneItemFront(t, false)
 			source := sim.ItemInstance{Code: 0xe0d, Kind: 1, Price: 5, Weight: 7, WeightPresent: true, Effects: []sim.ItemEffect{{Kind: 44, Operand: 3}}}
 			target := source.Clone()
 			target.Price = 9
@@ -388,7 +388,7 @@ func TestCityShopShelfMergeKeepsTargetChildrenAndIncomingAliases(t *testing.T) {
 				!reflect.DeepEqual(f.Town.cityObjects.Items[targetRow], beforeTarget) || !reflect.DeepEqual(f.Town.cityObjects.Items[sourceRow], beforeSource) || f.Town.cityObjects.NextID != floor {
 				t.Fatal("merge redirected surviving roots, retired live children or reused IDs")
 			}
-			city1102NativeReload(t, f)
+			cityNativeReload(t, f)
 			screen = f.TownScreen().(*townScreen)
 			if a := screen.shopFromPack(0, true); strings.Contains(a.Msg, "cannot") || f.Shop.table[0].ShopItem.CityID != targetID || f.Shop.table[0].ShopItem.Count != 3 {
 				t.Fatal("cold next operation lost merged identity or quantity", a)
@@ -400,8 +400,8 @@ func TestCityShopShelfMergeKeepsTargetChildrenAndIncomingAliases(t *testing.T) {
 func TestCityShopShelfMergeFailurePreservesPurseValuesAndFloor(t *testing.T) {
 	for _, exhausted := range []bool{false, true} {
 		t.Run(map[bool]string{false: "quantity overflow", true: "target allocation overflow"}[exhausted], func(t *testing.T) {
-			f := city1102Front(t, false)
-			city1102Take(t, f, 1)
+			f := cityOneItemFront(t, false)
+			cityTakeToTable(t, f, 1)
 			stock := f.Shop.table[0].ShopItem.Clone()
 			stock.CityID, stock.CityOrigins = 0, nil
 			stock.Count = sim.MaxOriginalHoldingValues
@@ -422,7 +422,7 @@ func TestCityShopShelfMergeFailurePreservesPurseValuesAndFloor(t *testing.T) {
 }
 
 func TestCityShopMergedSaleRefreshesEveryExplicitSourceOwner(t *testing.T) {
-	f := city1102Front(t, false)
+	f := cityOneItemFront(t, false)
 	item := f.Carried[0].Carry.OrderedStacks[0].Instance()
 	for i := range f.Carried {
 		cityShopSetTestPack(t, f, i, sim.StackItem(item, 3))
@@ -450,7 +450,7 @@ func TestCityShopMergedSaleRefreshesEveryExplicitSourceOwner(t *testing.T) {
 			t.Fatal("sale did not refresh the exact removed source owner", i, got, want)
 		}
 	}
-	city1102NativeReload(t, f)
+	cityNativeReload(t, f)
 }
 
 func TestCityShopAliasedWholeTableRoundtripKeepsOccurrences(t *testing.T) {
@@ -575,7 +575,7 @@ func TestCityShopSourceWornQuantitySurvivesColdMerge(t *testing.T) {
 					}
 				}
 			}
-			city1102NativeReload(t, f)
+			cityNativeReload(t, f)
 		})
 	}
 }

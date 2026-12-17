@@ -12,7 +12,7 @@ import (
 
 func sourceCityEquipment(t *testing.T) (*FrontEnd, *townScreen, sim.ItemInstance) {
 	t.Helper()
-	f := city1102Front(t, false)
+	f := cityOneItemFront(t, false)
 	screen := f.TownScreen().(*townScreen)
 	m := screen.shopPartyMember(screen.shopMemberIndex())
 	m.OriginalHuman = nil // fixture is a retained live basis, not original-city export provenance

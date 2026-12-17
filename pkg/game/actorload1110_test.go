@@ -74,7 +74,7 @@ func TestSourceActor1110AppChangedQuotientAndFreshNativeAction(t *testing.T) {
 }
 
 func TestActorLoad1110CityCurrentCardAndDistinctStagingReturn(t *testing.T) {
-	f := city1102Front(t, false)
+	f := cityOneItemFront(t, false)
 	check := func(load, accumulator int32) {
 		t.Helper()
 		member := trainingPartyMember(t, f, "hero")
@@ -94,13 +94,13 @@ func TestActorLoad1110CityCurrentCardAndDistinctStagingReturn(t *testing.T) {
 		t.Fatal("empty worn slot was not a no-op", action)
 	}
 	check(90, 35)
-	city1102Take(t, f, 1)
+	cityTakeToTable(t, f, 1)
 	check(90, 28) // source-to-tray changes the container, not the current word
 	screen.shopClear()
 	check(90, 35) // bulk return is not individual return's helper call
 	reloadTrainingCity(t, f)
 	check(90, 35)
-	city1102Take(t, f, 1)
+	cityTakeToTable(t, f, 1)
 	check(90, 28)
 	f.TownScreen().(*townScreen).shopOffTable(0, false)
 	check(57, 35) // individual return refreshes own40 + trunc(35/2)

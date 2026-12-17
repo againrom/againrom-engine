@@ -13,8 +13,8 @@ import (
 )
 
 func TestInstanceWeightLegacyCitySalesKeepImportPolicy(t *testing.T) {
-	f := city1102Front(t, false)
-	city1102Take(t, f, 3)
+	f := cityOneItemFront(t, false)
+	cityTakeToTable(t, f, 3)
 	f.TownScreen().(*townScreen).ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2})
 	s, _, err := f.Snapshot(false)
 	if err != nil {
@@ -185,7 +185,7 @@ func TestInstanceWeightLegacyCitySalesKeepImportPolicy(t *testing.T) {
 		return cold
 	}
 	f = roundtrip(f, 2, 3008)
-	city1102Take(t, f, 1)
+	cityTakeToTable(t, f, 1)
 	if len(f.Shop.table) != 1 || f.Shop.table[0].ShopItem.Count != 1 || f.Shop.table[0].ShopItem.WeightPresent || f.Shop.table[0].ShopItem.Weight != 0 {
 		t.Fatal("next sale did not stage one undefined-weight unit", f.Shop.table)
 	}

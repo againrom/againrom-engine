@@ -14,7 +14,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-func city1102Front(t *testing.T, duplicate bool) *FrontEnd {
+func cityOneItemFront(t *testing.T, duplicate bool) *FrontEnd {
 	t.Helper()
 	f, err := sav.Open(city1099Fixture(t))
 	if err != nil {
@@ -66,7 +66,7 @@ func city1102Front(t *testing.T, duplicate bool) *FrontEnd {
 	return front
 }
 
-func city1102Take(t *testing.T, f *FrontEnd, n int) {
+func cityTakeToTable(t *testing.T, f *FrontEnd, n int) {
 	t.Helper()
 	s := f.TownScreen().(*townScreen)
 	s.room, s.shopMember = roomShop, 0
@@ -76,12 +76,12 @@ func city1102Take(t *testing.T, f *FrontEnd, n int) {
 }
 
 func TestCitySaleCurrentLoadRefreshAndTrainingContinueAcrossSAV(t *testing.T) {
-	f := city1102Front(t, false)
+	f := cityOneItemFront(t, false)
 	before := trainingPartyMember(t, f, "hero")
 	prior := currentCitySaleHuman(t, before)
 	sourceID := cityShopRoots(t, f, 0).Pack[0]
 	targetID := f.Town.cityObjects.NextID
-	city1102Take(t, f, 3)
+	cityTakeToTable(t, f, 3)
 	staged := currentCitySaleHuman(t, trainingPartyMember(t, f, "hero"))
 	wantStaged := prior
 	wantStaged.InventoryWeight = 14
@@ -106,8 +106,8 @@ func TestCitySaleCurrentLoadRefreshAndTrainingContinueAcrossSAV(t *testing.T) {
 	if stacks := cityMemberStacks(after, f.Table); len(stacks) != 1 || stacks[0].Count != 2 || stacks[0].Price != 5 || stacks[0].ObjectID != 0 || cityShopRoots(t, f, 0).Pack[0] != sourceID {
 		t.Fatal("sale changed the surviving node, current price or count", stacks)
 	}
-	city1102NativeReload(t, f)
-	city1102Take(t, f, 1)
+	cityNativeReload(t, f)
+	cityTakeToTable(t, f, 1)
 	s = f.TownScreen().(*townScreen)
 	a = s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2})
 	if !strings.Contains(a.Msg, "he pays 3;") || f.Town.Gold() != 3011 {
@@ -116,14 +116,14 @@ func TestCitySaleCurrentLoadRefreshAndTrainingContinueAcrossSAV(t *testing.T) {
 	if msg := train1099(t, f, "hero", 0); msg != "trained Blade to 12 for 471" {
 		t.Fatal("source school after sale", msg)
 	}
-	city1102NativeReload(t, f)
-	city1102Take(t, f, 1)
+	cityNativeReload(t, f)
+	cityTakeToTable(t, f, 1)
 	s = f.TownScreen().(*townScreen)
 	s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2})
 	if msg := train1099(t, f, "hero", 0); msg != "trained Blade to 13 for 518" {
 		t.Fatal(msg)
 	}
-	city1102NativeReload(t, f)
+	cityNativeReload(t, f)
 	h := currentCitySaleHuman(t, trainingPartyMember(t, f, "hero"))
 	if h.InventoryWeight != 0 || h.Load != 40 || h.Base.Skill[1] != 11 || f.Town.Gold() != 2025 {
 		t.Fatal(h, f.Town.Gold())
@@ -139,7 +139,7 @@ func currentCitySaleHuman(t *testing.T, member mapload.PartyMember) data.HumanSt
 	return mapload.SourceHumanState(load.Inventory.Source, load.Inventory.Accumulator)
 }
 
-func city1102NativeReload(t *testing.T, f *FrontEnd) {
+func cityNativeReload(t *testing.T, f *FrontEnd) {
 	t.Helper()
 	party, graph, gold, shop := mapload.CloneParty(f.Carried), f.Town.cityObjects.Clone(), f.Town.Gold(), f.cityBookCandidate().Shop
 	raw := cityProjectionSave(t, f)
@@ -223,21 +223,21 @@ func citySalePendingReload(t *testing.T, f *FrontEnd) {
 func TestCitySaleCancellationAndCurrentChangesSurviveSAV(t *testing.T) {
 	for _, mode := range []string{"clear", "return", "native-edit", "different-object", "incomplete-save", "different-member"} {
 		t.Run(mode, func(t *testing.T) {
-			f := city1102Front(t, mode == "different-object")
+			f := cityOneItemFront(t, mode == "different-object")
 			companion := mapload.CloneParty(f.Carried)[1]
 			wantCount, wantAfterSale, wantGold := 4, 3, 3003
 			if mode == "different-object" {
 				wantCount, wantAfterSale = 9, 8
 			}
-			city1102Take(t, f, 1)
+			cityTakeToTable(t, f, 1)
 			s := f.TownScreen().(*townScreen)
 			switch mode {
 			case "clear":
 				s.ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 0})
-				city1102Take(t, f, 1)
+				cityTakeToTable(t, f, 1)
 			case "return":
 				s.ShopClick(ui.ShopControl{Kind: ui.ShopControlTableCell, Index: 0})
-				city1102Take(t, f, 1)
+				cityTakeToTable(t, f, 1)
 			case "native-edit":
 				f.Carried[0].Hero.Body++
 			case "different-member":
@@ -255,15 +255,15 @@ func TestCitySaleCancellationAndCurrentChangesSurviveSAV(t *testing.T) {
 				!reflect.DeepEqual(companion.Carry, trainingPartyMember(t, f, companion.ID).Carry) {
 				t.Fatal("sale changed the wrong owner, quantity or purse", f.Town.Gold(), wantGold)
 			}
-			city1102NativeReload(t, f)
-			city1102Take(t, f, 1)
+			cityNativeReload(t, f)
+			cityTakeToTable(t, f, 1)
 			if action := f.TownScreen().(*townScreen).ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2}); !strings.Contains(action.Msg, "he pays 3;") || f.Town.Gold() != wantGold+3 {
 				t.Fatal("cold next sale", action, f.Town.Gold())
 			}
 			if len(mapload.MemberCarriedItems(trainingPartyMember(t, f, "hero"), f.Table)) != wantAfterSale {
 				t.Fatal("cold next sale changed the wrong quantity")
 			}
-			city1102NativeReload(t, f)
+			cityNativeReload(t, f)
 		})
 	}
 }
@@ -271,8 +271,8 @@ func TestCitySaleCancellationAndCurrentChangesSurviveSAV(t *testing.T) {
 func TestCitySaleCurrentFieldsNeedNoReplayHistory(t *testing.T) {
 	for _, mode := range []string{"load", "item-price", "current-modifier", "missing-retired-basis", "changed-retired-basis"} {
 		t.Run(mode, func(t *testing.T) {
-			f := city1102Front(t, false)
-			city1102Take(t, f, 2)
+			f := cityOneItemFront(t, false)
+			cityTakeToTable(t, f, 2)
 			f.TownScreen().(*townScreen).ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2})
 			for i := range f.Carried {
 				if f.Carried[i].ID != "hero" {
@@ -301,9 +301,9 @@ func TestCitySaleCurrentFieldsNeedNoReplayHistory(t *testing.T) {
 			if binding := f.originalCity.saleBinding("hero"); binding != nil && len(binding.sales) != 0 {
 				t.Fatal("current shop synthesized replay history")
 			}
-			city1102NativeReload(t, f)
+			cityNativeReload(t, f)
 			gold := f.Town.Gold()
-			city1102Take(t, f, 1)
+			cityTakeToTable(t, f, 1)
 			wantPaid := 3
 			if mode == "item-price" {
 				wantPaid = 5
@@ -314,14 +314,14 @@ func TestCitySaleCurrentFieldsNeedNoReplayHistory(t *testing.T) {
 			if got := cityMemberStacks(trainingPartyMember(t, f, "hero"), f.Table); len(got) != 1 || got[0].Count != 2 {
 				t.Fatal("next sale changed current count", got)
 			}
-			city1102NativeReload(t, f)
+			cityNativeReload(t, f)
 		})
 	}
 }
 
 func TestCitySaleMalformedCurrentPackFailsAtomically(t *testing.T) {
-	f := city1102Front(t, false)
-	city1102Take(t, f, 2)
+	f := cityOneItemFront(t, false)
+	cityTakeToTable(t, f, 2)
 	f.TownScreen().(*townScreen).ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2})
 	snapshot, _, err := f.Snapshot(false)
 	if err != nil {
@@ -339,7 +339,7 @@ func TestCitySaleMalformedCurrentPackFailsAtomically(t *testing.T) {
 }
 
 func TestCitySaleLegacyHistoryRemainsRetiredAndNativeTrainingAvailable(t *testing.T) {
-	f := city1102Front(t, false)
+	f := cityOneItemFront(t, false)
 	b := f.originalCity.saleBinding("hero")
 	b.salesVersion = 0
 	b.sales = []SnapshotCitySale{{Position: 0, Quantity: 2}}
@@ -361,7 +361,7 @@ func TestCitySaleLegacyHistoryRemainsRetiredAndNativeTrainingAvailable(t *testin
 }
 
 func TestCitySaleChangedQuotientUsesOneConditionalHumanDerive(t *testing.T) {
-	f := city1102Front(t, false)
+	f := cityOneItemFront(t, false)
 	p := f.originalCity.document.(*sav.CityProvenance)
 	d := p.Data()
 	for _, o := range d.Objects {
@@ -385,7 +385,7 @@ func TestCitySaleChangedQuotientUsesOneConditionalHumanDerive(t *testing.T) {
 	f = city1099Front(t, raw)
 	f.Shop = NewShop(1000)
 	prior := trainingPartyMember(t, f, "hero").OriginalHuman.State
-	city1102Take(t, f, 2)
+	cityTakeToTable(t, f, 2)
 	staged := trainingPartyMember(t, f, "hero")
 	if staged.OriginalHuman.State != prior || !staged.OriginalHuman.Retired {
 		t.Fatal("pack clicks derived Human")
@@ -398,7 +398,7 @@ func TestCitySaleChangedQuotientUsesOneConditionalHumanDerive(t *testing.T) {
 	if h.Base != prior.Base || h.SkillXP != prior.SkillXP || h.Experience != prior.Experience || h.Attack.Tail != prior.Attack.Tail {
 		t.Fatal("sale changed maintained base/XP/tail")
 	}
-	city1102NativeReload(t, f)
+	cityNativeReload(t, f)
 	store := SaveStore{Dir: t.TempDir()}
 	save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
 	name, err := save(false)
