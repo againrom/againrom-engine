@@ -2,11 +2,11 @@ package game
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"againrom/internal/witness"
@@ -28,7 +28,7 @@ func dollFixturePNG(t *testing.T, size image.Point, alpha uint8) []byte {
 
 // A mod doll is served as the base sheet of its figure folder and face, and the
 // doll builder composes it like an install's: the picture's pixels come back.
-// A picture of another size or with partly clear pixels is refused.
+// A picture of another size is refused as wrong-sized; a many-colour one fits.
 func TestModDollIsReadByTheDollBuilder(t *testing.T) {
 	dir := t.TempDir()
 	sheet := dollFixturePNG(t, dollPictureSize(), 255)
@@ -69,12 +69,23 @@ func TestModDollIsReadByTheDollBuilder(t *testing.T) {
 	if g := got.At(5, 5); g.(color.RGBA).A != 0 {
 		t.Fatalf("pixel (5,5) = %v, want clear", g)
 	}
-	for name, b := range map[string][]byte{
-		"size":  dollFixturePNG(t, image.Pt(10, 10), 255),
-		"alpha": dollFixturePNG(t, dollPictureSize(), 100),
-	} {
-		if _, err := encodeDollSheet(b); err == nil || strings.Contains(err.Error(), "readable") {
-			t.Fatalf("%s: err = %v, want a refusal of the picture rule", name, err)
+	big := image.NewNRGBA(image.Rect(0, 0, 320, 480))
+	for y := 0; y < 480; y++ {
+		for x := 0; x < 320; x++ {
+			big.SetNRGBA(x, y, color.NRGBA{R: uint8(x), G: uint8(y), B: uint8(x + y), A: uint8(100 + x%100)})
 		}
+	}
+	bigPNG := witness.Bytes(t, big)
+	_, err = encodeDollSheet(bigPNG)
+	var wrong *wrongPictureSize
+	if !errors.As(err, &wrong) || wrong.want != dollPictureSize() {
+		t.Fatalf("a picture of another size: err = %v, want a wrongPictureSize", err)
+	}
+	soft := image.NewNRGBA(image.Rect(0, 0, 160, 240))
+	for i := range soft.Pix {
+		soft.Pix[i] = uint8(i * 7)
+	}
+	if _, err := encodeDollSheet(witness.Bytes(t, soft)); err != nil {
+		t.Fatalf("a many-colour picture with soft edges: %v", err)
 	}
 }

@@ -29,6 +29,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor can log where it lags: `-debug-log <file>` or `AGAINROM_FRAMELOG` writes every editor action and every slow frame, and `-debug-cpu` adds a CPU profile; it is off by default.
 - [BASE] A mod can add its own structures in a data file with PNG pictures: picture, destroyed picture, health, footprint, and the info window's name and picture; the editor lists them and maps place them.
 - [BASE] A mod can add a paper doll from a PNG picture in a data file: a figure folder and a face from 64 to 127 that a character names.
+- [BASE] A mod's doll picture of another size now opens the crop window on import like a speaker's, and a picture with many colours or soft edges is fitted to the doll's palette instead of refused.
 - [BASE] A mod can add its own objects, trees and decor, in a data file with PNG pictures; the editor lists them in its object palette and maps place and draw them.
 - [BASE] Trying a mod from the editor with F5 no longer fails on a replacing mission that kept a hero class or sex from an earlier guest setting: the editor does not write them for a replacing mission.
 - [BASE] In the editor's test-party window an opened equipment select stays inside its character's cell, drawn like the closed cell with a long value shortened, instead of a narrow field with an oversized arrow over the next cell.
