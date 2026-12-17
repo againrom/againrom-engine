@@ -1269,6 +1269,10 @@ type Viewer struct {
 	// empty set rather than a stale one.
 	groups [10]selection
 
+	// groupBadges holds the composed digit pictures the group marks over units
+	// draw, keyed by the digits text.
+	groupBadges map[string]*unitLabel
+
 	// secondaryDown is whether the SECONDARY button is down on this tick, and
 	// rightPanned whether the press currently in progress has already moved the
 	// camera (`AI-INPUT-127`).

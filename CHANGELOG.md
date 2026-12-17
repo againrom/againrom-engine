@@ -28,6 +28,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [ROM2] On the multiplayer character screen the four count labels are yellow and their values light, and the character names are gold, as in the original.
+- [BASE] A unit you bind to a group with Ctrl and a digit now shows that digit at its top-left corner, and the digit moves when you bind the group again.
 - [ROM2] A mission save whose fog record lacks the starting-state value now loads, with the first fog run left unexplored as in the original; before, the load was refused.
 - [ROM2] A group of computer units wakes at the next activity recount, once every 16 ticks, after a load or after a spell, and no longer the moment a hero comes near or wounds one of its members.
 - [ROM2] Picking up units of an item whose stack is already at 65,535 wraps the stack count past 65,535 as the original does, while the load grows by the whole amount.

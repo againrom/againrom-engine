@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"slices"
 
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/render/text"
@@ -153,6 +154,85 @@ func (v *Viewer) unitLabelPlacements() []numeralPlacement {
 		b := l.pic.Bounds()
 		at := image.Pt(int(r.X)-b.Dx()/2, int(r.Y)-unitLabelBarGap-b.Dy())
 		out = append(out, numeralPlacement{Pic: l.pic, At: at, Blit: l.blit, Calls: l.calls})
+	}
+	return append(out, v.groupBadgePlacements()...)
+}
+
+// groupDigits is the digits of the groups that hold unit id, ascending.
+func (v *Viewer) groupDigits(id uint32) string {
+	var digits []byte
+	for n := range v.groups {
+		if slices.Contains(v.groups[n], id) {
+			digits = append(digits, byte('0'+n))
+		}
+	}
+	return string(digits)
+}
+
+// hasGroupBadges reports whether any group holds a member.
+func (v *Viewer) hasGroupBadges() bool {
+	for n := range v.groups {
+		if len(v.groups[n]) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// groupBadgePlacements place the digit of each numbered group a living,
+// visible unit of the local player belongs to,
+// above and left of the top-left corner of the unit's selection box, in the
+// label font over a shadow at native size at any zoom.
+func (v *Viewer) groupBadgePlacements() []numeralPlacement {
+	if !v.hasGroupBadges() {
+		return nil
+	}
+	var out []numeralPlacement
+	for _, e := range v.entities {
+		if e.Life == LifeDead || !localOwns(v.localOwner, e.Owner) || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
+			continue
+		}
+		digits := v.groupDigits(e.ID)
+		if digits == "" {
+			continue
+		}
+		corner, ok := terrain.StatusBarRect(terrain.HealthBar, e.Cell.X, e.Cell.Y, v.grid.Width, v.grid.Height, e.Art)
+		if !ok {
+			continue
+		}
+		if foot, in := terrain.CellFootprint(e.Cell.X, e.Cell.Y, v.grid.Width, v.grid.Height, terrain.CellSize); in {
+			if c := e.Art; c != nil && c.Selection.Dx() > 0 {
+				corner.Min = foot.Min.Add(image.Pt(terrain.CellSize/2, terrain.CellSize/2)).
+					Add(c.Selection.Min).Sub(image.Pt(c.CenterX, c.CenterY))
+			}
+		}
+		corner = corner.Add(v.entityShift(e))
+		r, vis := v.placeArm(e.Cell, image.Rectangle{Min: corner.Min, Max: corner.Min.Add(image.Pt(1, 1))})
+		if !vis {
+			continue
+		}
+		lf := v.unitLabelFont()
+		smooth := v.textSmoothingEnabled && lf != nil
+		if v.groupBadges == nil {
+			v.groupBadges = map[string]*unitLabel{}
+		}
+		b := v.groupBadges[digits]
+		if b == nil {
+			b = &unitLabel{}
+			v.groupBadges[digits] = b
+		}
+		if b.pic == nil || b.font != lf || b.smoothing != smooth {
+			b.pic, b.blit, b.calls = glyphPicture(smooth, func() *image.RGBA {
+				return v.composeOverUnit(lf, []string{digits}, color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, 1)
+			})
+			b.font, b.smoothing = lf, smooth
+		}
+		if b.pic == nil {
+			continue
+		}
+		bb := b.pic.Bounds()
+		at := image.Pt(int(r.X)-bb.Dx(), int(r.Y)-bb.Dy())
+		out = append(out, numeralPlacement{Pic: b.pic, At: at, Blit: b.blit, Calls: b.calls})
 	}
 	return out
 }
