@@ -107,21 +107,67 @@ func TestMapChoiceSelectOkAndCancel(t *testing.T) {
 			}
 
 			// Unavailable row is greyed and cannot be chosen; typing into chat
-			// appends the line on Enter; a network host shows the current map
-			// icon, players in slot order with local highlighted, and chat,
-			// while a non-host mirrors the host's selection and cannot start.
+			// appends the line on Enter; the computer icon marks the selected
+			// row and follows the selection; the map name cell is the title;
+			// players stand in slot order with the local one in blue and chat
+			// works, while a non-host mirrors the host's selection and cannot
+			// start.
 			a.SetMapChoiceWords(MapChoiceWords{Extras: true, Title: "Select map to play", OK: "OK", Cancel: "Cancel", Empty: "No maps"})
+			iconInk := func(row int) int {
+				view := a.flow.loadView()
+				box := a.pageListBox(view)
+				pix, err := a.composeScreen()
+				if err != nil {
+					t.Fatal(err)
+				}
+				r := box.Row(row)
+				side := listIconSide(box.rowIconPitch(r))
+				n := 0
+				for y := r.Min.Y + 1; y < r.Min.Y+1+side; y++ {
+					for x := r.Min.X + box.textInset(); x < r.Min.X+box.textInset()+side; x++ {
+						if pix.RGBAAt(x, y) != pix.RGBAAt(r.Min.X+box.textInset()-2, y) {
+							n++
+						}
+					}
+				}
+				return n
+			}
+			playersBlue := func() []int {
+				box := a.mapChoicePlayersBox()
+				pix, err := a.composeScreen()
+				if err != nil {
+					t.Fatal(err)
+				}
+				counts := make([]int, 2)
+				for row := range counts {
+					r := box.Row(row)
+					for y := r.Min.Y; y < r.Max.Y; y++ {
+						for x := r.Min.X; x < r.Max.X; x++ {
+							if pix.RGBAAt(x, y) == mapChoiceLocalInk {
+								counts[row]++
+							}
+						}
+					}
+				}
+				return counts
+			}
 			colItems := []MapChoiceItem{
-				{Source: "alpha.alm", Row: PickerRow{Text: "alpha.alm - Alpha\t240x240\tEasy", Choosable: true}},
-				{Source: "beta.alm", Row: PickerRow{Text: "beta.alm - Beta\t128x128\tHorror!", Choosable: false}},
+				{Source: "alpha.alm", Row: PickerRow{Text: "Alpha\t240x240\tEasy", Choosable: true}},
+				{Source: "beta.alm", Row: PickerRow{Text: "Beta\t128x128\tHorror!", Choosable: false}},
 			}
 			open(colItems, MapChoiceResult{})
 			rows := a.HeadlessRows()
 			if len(rows) != 2 || rows[1].Choosable || rows[1].Ink != mapUnavailableInk {
 				t.Fatalf("unavailable row = %+v, want unchoosable greyed ink", rows)
 			}
+			if iconInk(0) == 0 || iconInk(1) != 0 {
+				t.Fatalf("icon pixels on rows = [%d, %d], want [>0, 0] before moving", iconInk(0), iconInk(1))
+			}
 			if err := a.HeadlessKey("down"); err != nil {
 				t.Fatal(err)
+			}
+			if iconInk(0) != 0 || iconInk(1) == 0 {
+				t.Fatalf("icon pixels on rows = [%d, %d], want [0, >0] after moving to row 1", iconInk(0), iconInk(1))
 			}
 			if err := a.HeadlessKey("enter"); err != nil {
 				t.Fatal(err)
@@ -145,7 +191,7 @@ func TestMapChoiceSelectOkAndCancel(t *testing.T) {
 				lobby: NetLobby{
 					Players:    []string{"Host", "Guest"},
 					LocalSlot:  0,
-					CurrentMap: "alpha.alm",
+					CurrentMap: "beta.alm",
 					Selected:   "alpha.alm",
 					Host:       true,
 					Ready:      true,
@@ -154,34 +200,19 @@ func TestMapChoiceSelectOkAndCancel(t *testing.T) {
 			a.flow.openNetMapChoice("host.chr", stub)
 			netRows := a.HeadlessRows()
 			if len(netRows) != 2 || netRows[0].Icon == nil || netRows[1].Icon != nil {
-				t.Fatalf("current-map icon on rows = [%v, %v], want [true, false]", netRows[0].Icon != nil, netRows[1].Icon != nil)
+				t.Fatalf("selected-row icon on rows = [%v, %v], want [true, false]", netRows[0].Icon != nil, netRows[1].Icon != nil)
 			}
 			view := a.flow.loadView()
-			for i, want := range [][]string{{"alpha.alm - Alpha", "240x240", "Easy"}, {"beta.alm - Beta", "128x128", "Horror!"}} {
+			for i, want := range [][]string{{"Alpha", "240x240", "Easy"}, {"Beta", "128x128", "Horror!"}} {
 				if got := strings.Split(a.pageRowText(view, i, 300), "\t"); !slices.Equal(got, want) {
 					t.Fatalf("row %d drawn cells = %q, want %q", i, got, want)
 				}
 			}
-			box := a.pageListBox(view)
-			pix, err := a.composeScreen()
-			if err != nil {
-				t.Fatal(err)
-			}
-			iconInk := func(row int) int {
-				r := box.Row(row)
-				side := listIconSide(box.rowIconPitch(r))
-				n := 0
-				for y := r.Min.Y + 1; y < r.Min.Y+1+side; y++ {
-					for x := r.Min.X + box.textInset(); x < r.Min.X+box.textInset()+side; x++ {
-						if pix.RGBAAt(x, y) != pix.RGBAAt(r.Min.X+box.textInset()-2, y) {
-							n++
-						}
-					}
-				}
-				return n
-			}
 			if iconInk(0) == 0 || iconInk(1) != 0 {
-				t.Fatalf("icon pixels on rows = [%d, %d], want [>0, 0]", iconInk(0), iconInk(1))
+				t.Fatalf("icon pixels on rows = [%d, %d], want [>0, 0] on the host page", iconInk(0), iconInk(1))
+			}
+			if blue := playersBlue(); blue[0] == 0 || blue[1] != 0 {
+				t.Fatalf("blue player pixels on rows = %v, want the local row 0 blue alone", blue)
 			}
 			if st, ok := a.HeadlessMapChoice(); !ok || !slices.Equal(st.Players, []string{"Host", "Guest"}) || st.LocalPlayer != 0 || !st.Host {
 				t.Fatalf("host map choice state = %+v (%v)", st, ok)
@@ -205,8 +236,8 @@ func TestMapChoiceSelectOkAndCancel(t *testing.T) {
 			// Non-host mirrors host selection, highlights slot 1, and cannot start.
 			joinStub := &testNetMapGame{
 				items: []MapChoiceItem{
-					{Source: "alpha.alm", Row: PickerRow{Text: "alpha.alm - Alpha\t240x240\tEasy", Choosable: true}},
-					{Source: "beta.alm", Row: PickerRow{Text: "beta.alm - Beta\t128x128\tMedium", Choosable: true}},
+					{Source: "alpha.alm", Row: PickerRow{Text: "Alpha\t240x240\tEasy", Choosable: true}},
+					{Source: "beta.alm", Row: PickerRow{Text: "Beta\t128x128\tMedium", Choosable: true}},
 				},
 				lobby: NetLobby{
 					Players:    []string{"Host", "Guest"},
@@ -222,6 +253,12 @@ func TestMapChoiceSelectOkAndCancel(t *testing.T) {
 			}
 			if a.flow.loadList.Selection() != 1 {
 				t.Fatalf("joiner selection = %d, want 1 (host's beta.alm)", a.flow.loadList.Selection())
+			}
+			if iconInk(0) != 0 || iconInk(1) == 0 {
+				t.Fatalf("icon pixels on rows = [%d, %d], want [0, >0] on the joiner page", iconInk(0), iconInk(1))
+			}
+			if blue := playersBlue(); blue[0] != 0 || blue[1] == 0 {
+				t.Fatalf("blue player pixels on rows = %v, want the local row 1 blue alone", blue)
 			}
 			clickMapChoiceRect(t, a, testMapExtraOKRect, now)
 			if joinStub.started != "" {

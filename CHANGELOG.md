@@ -39,6 +39,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Select map to play shows each map's size under Size and its level under Level instead of a question mark glued to the name.
 - [ROM2] Inn escort offers take an existing map unit of the Inn's owner, show the unit's own picture instead of a class's dead info bitmap, and give the unit to the destination Inn's owner on arrival.
 - [BASE] In the map editor, a building copied with Ctrl+C now pastes into another map; if that map has no player with the building's owner number, the building goes to the neutral player.
+- [ROM2] Select map to play marks the selected map with the computer icon, shows the map title alone, and draws your own name in blue.
 
 ## 0.172.0
 

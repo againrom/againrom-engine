@@ -109,7 +109,7 @@ func mapListRole(items []MapChoiceItem, onDone func(MapChoiceResult)) *listRole 
 		shownOn:  ScreenLoad,
 		page:     func(f *flow) SavePage { return mapChoicePage(f.mapChoiceWords()) },
 		list: func(f *flow, _ pageView) listing {
-			entries, rows := mapChoiceRowsOf(items, f.loadUI.choice.currentMap, f.mapChoiceWords().Extras)
+			entries, rows := mapChoiceRowsOf(items, 0, f.mapChoiceWords().Extras)
 			message := ""
 			if len(items) == 0 {
 				message = f.mapChoiceWords().Empty

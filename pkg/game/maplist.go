@@ -456,10 +456,21 @@ func MultiplayerMapsFromDir(root string, rule MultiplayerMapRule) (kept []MapEnt
 
 // MapPickerRows builds ui.PickerRow values from entries. When levelFmt is
 // non-empty, each row appends the formatted Word74 level (R2-ENGINE-1842).
-func MapPickerRows(entries []MapEntry, selector int, levelFmt string) []ui.PickerRow {
+// titleOnly leads each row with the map's recorded title alone, keeping the
+// file name when the title is empty (DIV-6526).
+func MapPickerRows(entries []MapEntry, selector int, levelFmt string, titleOnly bool) []ui.PickerRow {
 	rows := make([]ui.PickerRow, 0, len(entries))
 	for _, e := range entries {
 		text := e.Text()
+		if titleOnly {
+			text = e.Source
+			if e.Name != "" {
+				text = e.Name
+			}
+			if e.Err != nil {
+				text += "  [unreadable]"
+			}
+		}
 		if levelFmt != "" {
 			text += "  " + fmt.Sprintf(levelFmt, e.Word74)
 		}
@@ -502,14 +513,14 @@ func mapLevelText(level uint32, levelWords [4]string, levelFmt string) string {
 }
 
 // MultiplayerMapItems pairs each entry with its row from MapPickerRows; a rule
-// with Extras makes the row three tab-separated columns (name, size, level);
+// with Extras makes the row three tab-separated columns (title, size, level);
 // a row whose level bounds refuse is not choosable.
 func MultiplayerMapItems(entries []MapEntry, selector int, rule MultiplayerMapRule, levelWords [4]string, levelFmt string, bounds levelBounds) []ui.MapChoiceItem {
 	fmtStr := ""
 	if rule.ShowLevel && !rule.Extras {
 		fmtStr = levelFmt
 	}
-	rows := MapPickerRows(entries, selector, fmtStr)
+	rows := MapPickerRows(entries, selector, fmtStr, rule.Extras)
 	items := make([]ui.MapChoiceItem, len(entries))
 	for i, e := range entries {
 		if rule.Extras {

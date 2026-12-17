@@ -68,11 +68,14 @@ var (
 	mapChoiceNoRect       = image.Rect(384, 396, 480, 420)
 	// mapUnavailableInk draws a map the session's level bounds refuse.
 	mapUnavailableInk = popupHintInk
+	// mapChoiceLocalInk draws the local player's name in the Players list:
+	// the blue the original page shows, the second game's local-player mark.
+	mapChoiceLocalInk = color.RGBA{82, 121, 231, 255}
 	mapChoiceControls = controlLayout{
 		{id: mapChoiceChatInputControl, rect: mapChoiceChatInput},
 	}
-	// mapChoiceHostIcon is the computer icon drawn at the left of the host's
-	// current map row through the shared icon painter (DIV-6526).
+	// mapChoiceHostIcon is the computer icon drawn at the left of the selected
+	// map row through the shared icon painter (DIV-6526).
 	mapChoiceHostIcon = editorIcon{rows: []string{
 		"############",
 		"#kkkkkkkkkk#",
@@ -163,6 +166,9 @@ func (m *mapChoiceState) setPlayers(names []string, localSlot int) {
 	rows := make([]PickerRow, len(names))
 	for i, name := range names {
 		rows[i] = PickerRow{Text: name, Choosable: true}
+		if i == localSlot {
+			rows[i].Ink = mapChoiceLocalInk
+		}
 	}
 	if m.players == nil {
 		m.players = NewPicker(rows).SetWindow(mapChoicePlayerRows)
@@ -317,27 +323,54 @@ func (f *flow) chooseMap() {
 	f.leaveLoad(chosen, true)
 }
 
-func mapChoiceRowsOf(items []MapChoiceItem, currentMap string, extras bool) ([]SaveEntry, []PickerRow) {
+// mapChoiceRowsOf builds the map choice rows; selected is the row the computer
+// icon marks (DIV-6526).
+func mapChoiceRowsOf(items []MapChoiceItem, selected int, extras bool) ([]SaveEntry, []PickerRow) {
 	entries := make([]SaveEntry, len(items))
 	rows := make([]PickerRow, len(items))
-	icon := mapChoiceHostIconImage()
 	for i, item := range items {
 		entries[i] = SaveEntry{Name: item.Source, Label: item.Row.Text}
 		rows[i] = item.Row
 		rows[i].IconCell = extras
-		if currentMap != "" && item.Source == currentMap {
-			rows[i].Icon = icon
-		}
 		if !rows[i].Choosable && rows[i].Ink == (color.RGBA{}) {
 			rows[i].Ink = mapUnavailableInk
 		}
 	}
+	mapChoiceIcons(rows, selected, extras)
 	return entries, rows
 }
 
+// mapChoiceIcons puts the computer icon on the selected row alone, as the
+// owner's original page shows it, and clears it from every other row.
+func mapChoiceIcons(rows []PickerRow, selected int, extras bool) {
+	var icon *image.RGBA
+	if extras {
+		icon = mapChoiceHostIconImage()
+	}
+	for i := range rows {
+		rows[i].Icon = nil
+		if i == selected {
+			rows[i].Icon = icon
+		}
+	}
+}
+
+// syncMapChoiceIcon moves the computer icon to the list's current selection.
+func (f *flow) syncMapChoiceIcon() {
+	if f.loadList == nil {
+		return
+	}
+	mapChoiceIcons(f.loadList.Rows(), f.loadList.Selection(), f.mapChoiceWords().Extras)
+}
+
 func (f *flow) refreshMapChoiceRows(items []MapChoiceItem, selectedSource string) {
-	m := &f.loadUI.choice
-	entries, rows := mapChoiceRowsOf(items, m.currentMap, f.mapChoiceWords().Extras)
+	selected := 0
+	if selectedSource != "" {
+		if idx := slices.IndexFunc(items, func(it MapChoiceItem) bool { return it.Source == selectedSource }); idx >= 0 {
+			selected = idx
+		}
+	}
+	entries, rows := mapChoiceRowsOf(items, selected, f.mapChoiceWords().Extras)
 	f.saves = entries
 	if f.loadList == nil {
 		f.loadList = NewPicker(rows).SetWindow(mapChoiceVisibleRows)
@@ -345,10 +378,9 @@ func (f *flow) refreshMapChoiceRows(items []MapChoiceItem, selectedSource string
 		f.loadList.SetRows(rows)
 	}
 	if selectedSource != "" {
-		if idx := slices.IndexFunc(entries, func(e SaveEntry) bool { return e.Name == selectedSource }); idx >= 0 {
-			f.loadList.Select(idx)
-		}
+		f.loadList.Select(selected)
 	}
+	f.syncMapChoiceIcon()
 }
 
 // pollMapChoice updates a network Select map to play page from its NetGame.
@@ -357,6 +389,11 @@ func (f *flow) pollMapChoice() bool {
 		return false
 	}
 	m := &f.loadUI.choice
+	defer func() {
+		if m.open {
+			f.syncMapChoiceIcon()
+		}
+	}()
 	if m.game == nil {
 		return false
 	}

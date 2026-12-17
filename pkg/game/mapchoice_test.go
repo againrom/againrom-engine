@@ -106,7 +106,7 @@ func syntheticFrontForMapChoice(t *testing.T, profileID, lang, dir string, extra
 		},
 	}
 	f.Words.Engine = words.For(lang)
-	app := ui.NewApp("map choice", &menu.Assets{}, MapPickerRows(maps, 0, ""), nil)
+	app := ui.NewApp("map choice", &menu.Assets{}, MapPickerRows(maps, 0, "", false), nil)
 	app.Layout(640, 480)
 	return f, app
 }
@@ -222,11 +222,11 @@ func TestMultiplayerMapChoiceListsSecondGameWithLevelAndCountsBadFiles(t *testin
 	}{
 		{
 			base.ROM2EN, "english",
-			[]string{"high2.alm - Keep\t16x16\tEasy", "high4.alm - Citadel\t16x16\tLevel 5"},
+			[]string{"Keep\t16x16\tEasy", "Citadel\t16x16\tLevel 5"},
 		},
 		{
 			base.ROM2RU, "russian",
-			[]string{"high2.alm - Keep\t16x16\tЛегкий", "high4.alm - Citadel\t16x16\tУровень 5"},
+			[]string{"Keep\t16x16\tЛегкий", "Citadel\t16x16\tУровень 5"},
 		},
 	} {
 		t.Run(tc.id, func(t *testing.T) {

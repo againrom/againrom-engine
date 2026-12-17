@@ -1014,7 +1014,7 @@ func (f *FrontEnd) App(title string) *ui.App {
 	// bytes and not runes. Selector 0 when the font itself would not load
 	// leaves the description ASCII-only, matching every other word this
 	// front end resolves under a font it could not read.
-	rows := MapPickerRows(f.Maps, selector, "")
+	rows := MapPickerRows(f.Maps, selector, "", false)
 	a := ui.NewApp(title, f.Assets, rows, f.loadMap)
 	a.SetCheatCommands(f.chatCommand, f.debugLetter)
 	a.SetCheatPrivilege(f.cheatsUnlocked)
