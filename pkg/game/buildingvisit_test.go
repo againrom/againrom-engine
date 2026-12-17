@@ -1,6 +1,7 @@
 package game
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"image"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"againrom/internal/synth"
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/secondshop"
@@ -686,6 +688,8 @@ func TestSessionUnitLabelsNameTheHeroAndTheLocalQuestTargets(t *testing.T) {
 }
 
 func TestSessionInnRewardCellsHoverAndSelectPutsTheClickedItemInThePack(t *testing.T) {
+	magicPrize := sim.PlainItem(3662)
+	magicPrize.Effects = []sim.ItemEffect{{}}
 	c := visitCasesOf(67)[1]
 	c.mapB = func(t *testing.T) []byte {
 		return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 1,
@@ -695,7 +699,7 @@ func TestSessionInnRewardCellsHoverAndSelectPutsTheClickedItemInThePack(t *testi
 	s, w := v.f.townUI, v.f.live.world
 	policy := w.CurrentPolicy()
 	policy.ROM2.InnQuests = []sim.InnQuest{{Kind: 1, State: 1, Owner: s.visit.owner, Giver: 7, Subject: uint32(v.hero), Count: 1, Progress: 1, Reward: 1249, Ready: true,
-		Prizes: []sim.ItemInstance{sim.PlainItem(3661), sim.PlainItem(3662)}}}
+		Prizes: []sim.ItemInstance{sim.PlainItem(3661), magicPrize}}}
 	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
 		t.Fatal(err)
 	}
@@ -704,11 +708,20 @@ func TestSessionInnRewardCellsHoverAndSelectPutsTheClickedItemInThePack(t *testi
 		room := s.displayRoom()
 		s.composed.art[d.Town+"/"+room] = &townRoomArt{scene: &town.Art{Frames: map[string][]image.Image{}}, page: recordPageArt(d.Room(room))}
 	}
+	icon := packIconStream(20, 30, 40)
+	s.in.Archives.Containers.Overlay(graphicsPrefix+data.ItemIconPath(itemTemplateCode(s.in.Table, 3662)), func() ([]byte, error) { return icon, nil })
 	list := s.questSeats()
 	s.SelectTownSquare(2)
 	cells := make([]roomSeatInput, len(list))
 	for i := range cells {
 		s.rewardCell(list, i, &cells[i])
+	}
+	// The sparkle moves with the paint clock.
+	s.rewardStars += 5
+	var later roomSeatInput
+	s.rewardCell(list, 1, &later)
+	if cells[1].back == nil || bytes.Equal(cells[1].back.(*image.RGBA).Pix, later.back.(*image.RGBA).Pix) {
+		t.Error("a magic reward cell's sparkle is the same on two frame times")
 	}
 	if len(cells[1].hover) == 0 || len(cells[2].hover) != 1 || len(cells[3].hover) != 1 {
 		t.Fatalf("hover item %q gold %q xp %q; want the item lines and one word each for gold and experience", cells[1].hover, cells[2].hover, cells[3].hover)

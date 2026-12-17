@@ -36,7 +36,7 @@ var recaptioned = map[string]bool{"keys.action.spell": true}
 
 // laterIDs are ids authored after the dump, like the editor words.
 var laterIDs = map[string]bool{"keys.action.bind-item": true, "keys.action.bind-spell": true,
-	"characters.title": true, "characters.ok": true, "characters.new": true, "characters.left": true,
+	"inn.reward.ally": true, "characters.title": true, "characters.ok": true, "characters.new": true, "characters.left": true,
 	"characters.full": true, "characters.unstored": true, "connect.protocol": true,
 	"gold.title": true, "quick.save_unavailable": true, "quick.load_unavailable": true, "save.nowhere": true,
 	"load.err.notown": true, "load.err.nogame": true, "options.not_saved": true, "load.header": true,

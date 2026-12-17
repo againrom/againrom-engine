@@ -143,6 +143,9 @@ func (t *townScreen) schoolPanelClass() int {
 // Selection, hit-testing, app update ticks, and snapshot reads cannot advance
 // a room page. A school dialogue keeps its room background painting too.
 func (t *townScreen) AdvanceTownSurfaceAnimation() {
+	if t.questPage() {
+		t.rewardStars++
+	}
 	if t.inTavernInterior() {
 		t.roomView("tavern").scene().Advance()
 		return

@@ -45,7 +45,7 @@ func buildRoomPage(r *town.RoomSpec, pic func(string) image.Image, n, hires int,
 			if row.back != nil {
 				seatBack = row.back
 			}
-			seat := ui.RoomSeat{Rect: s.Seat(i), Back: seatBack, Frames: row.frames, Frame: row.frame, Animated: appearance.Phase && row.selected, Hidden: row.hidden, Boxed: appearance.Boxed, Hover: row.hover}
+			seat := ui.RoomSeat{Rect: s.Seat(i), Back: seatBack, Frames: row.frames, Frame: row.frame, Animated: appearance.Phase && row.selected, Hidden: row.hidden, Boxed: appearance.Boxed, Hover: row.hover, Person: row.person}
 			captions := appearance.Captions
 			if len(captions) == 0 {
 				captions = []town.SeatCaption{{Value: "hired"}}
@@ -105,6 +105,8 @@ type roomSeatInput struct {
 	// hover is the item text a hover over the seat shows.
 	hover         []string
 	price, detail string
+	// person shows while the pointer is on the seat.
+	person *ui.RoomPerson
 	// texts stand at their own points of the seat, in the page font.
 	texts []ui.RoomCaption
 }

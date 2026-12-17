@@ -490,10 +490,6 @@ const (
 	mainSlotRewardSelected = 0x163
 )
 
-// rewardStarPhase is the star trail phase of a magic reward cell: the full
-// seven-age trail, as the cell is drawn once and holds still.
-const rewardStarPhase = 14
-
 var (
 	rewardRowAt      = image.Pt(0x28, 0x23)
 	rewardSecondAt   = image.Pt(0x28, 0x2d)
@@ -521,7 +517,9 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 		cell.Text = []string{mainWord(&t.in.Words, mainSlotRewardXP, false)}
 		in.hover = cell.Text
 	case o.Key == "treasureally":
-		cell.Icon, in.hover = t.allyPicture(*o)
+		key := "inn.reward.ally"
+		cell.Text = []string{t.in.engineWord(key)}
+		in.hover = t.allyName(*o)
 	case o.Item == 0:
 		cell.Money = true
 		in.hover = []string{mainWord(&t.in.Words, mainSlotRewardMoney, false)}
@@ -539,7 +537,7 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 			src = t.in.Archives.Containers
 		}
 		cell.Icon, _ = itemIcon(src, t.in.Table, o.Item, mw.invIconCache)
-		cell.Star, cell.StarPhase = cell.Icon != nil && itemShowsStarTrail(item), rewardStarPhase
+		cell.Star, cell.StarPhase = cell.Icon != nil && itemShowsStarTrail(item), t.rewardStars
 	}
 	if i == t.visit.given {
 		selected := row(mainSlotRewardSelected, rewardSelectedAt)
@@ -570,6 +568,12 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 			in.frames = []image.Image{icons[card.Slot]}
 		}
 		t.rewardCell(list, i, &in)
+		if s.quest.Kind == 0 && s.quest.Key == "treasureally" {
+			if pic := t.allyPortrait(*s.quest); pic != nil {
+				person := placeNotePerson(r.Seats, v.Size(), font, "", pic)
+				in.person = &person
+			}
+		}
 		seats = append(seats, in)
 	}
 	seat := t.composed.seat
@@ -622,16 +626,13 @@ func (t *townScreen) ActivateTownSquare(i int) ui.TownAction {
 	return ui.TownAction{}
 }
 
-// allyPicture is the ally entry's cell picture and hover: the portrait of the
-// unit class its word names, fitted to the reward cell, and the class name.
-func (t *townScreen) allyPicture(o sim.InnOption) (*image.RGBA, []string) {
-	class := int32(o.Subject & 0xff)
-	name, _ := ui.DisplayName(ui.InspectionUnit, "", int(class), &t.in.Words)
-	var hover []string
-	if name != "" {
-		hover = []string{name}
+// allyName is the ally entry's hover: the name of the unit class its word names.
+func (t *townScreen) allyName(o sim.InnOption) []string {
+	name, _ := ui.DisplayName(ui.InspectionUnit, "", int(o.Subject&0xff), &t.in.Words)
+	if name == "" {
+		return nil
 	}
-	return fitPicture(t.allyPortrait(o), ui.ShopCellSide), hover
+	return []string{name}
 }
 
 // allyPortrait is the portrait of the unit class and tier an ally entry names,
@@ -646,25 +647,4 @@ func (t *townScreen) allyPortrait(o sim.InnOption) *image.RGBA {
 		src = t.in.Archives.Containers
 	}
 	return classPortrait(src, t.in.Units.Classes[class], int(o.Subject>>8&0xff), make(map[string]*image.RGBA))
-}
-
-// fitPicture is pic reduced by whole-pixel sampling to lie within a square of
-// side pixels, aspect kept; a picture that already fits is returned as is.
-func fitPicture(pic *image.RGBA, side int) *image.RGBA {
-	if pic == nil {
-		return nil
-	}
-	b := pic.Bounds()
-	long := max(b.Dx(), b.Dy())
-	if long <= side {
-		return pic
-	}
-	w, h := max(b.Dx()*side/long, 1), max(b.Dy()*side/long, 1)
-	out := image.NewRGBA(image.Rect(0, 0, w, h))
-	for y := range h {
-		for x := range w {
-			out.SetRGBA(x, y, pic.RGBAAt(b.Min.X+x*b.Dx()/w, b.Min.Y+y*b.Dy()/h))
-		}
-	}
-	return out
 }

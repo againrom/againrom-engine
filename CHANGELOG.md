@@ -36,6 +36,7 @@ modder or developer can notice gets no entry.
 - [BASE] A script distance check reads each coordinate as its low byte, so a centre at 512 counts as 0, as in the original; shipped maps stay below 256 and are unchanged.
 
 ### For players
+- [BASE] An Inn reward cell with a magic item sparkles in motion like the inventory and the shop; the ally reward cell reads ALLY in its square, names the unit on hover and shows it in the figure frame on hover or selection.
 
 - [BASE] A fallen hero in a multiplayer session now waits for Space as long as you like; in the first game the body used to rot away after a long wait and the map ended as a lost mission.
 - [ROM2] On the multiplayer character screen the four count labels are yellow and their values light, and the character names are gold, as in the original.

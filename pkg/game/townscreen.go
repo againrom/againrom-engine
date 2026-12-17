@@ -122,6 +122,8 @@ type townScreen struct {
 	tavernSlotRequests map[int]int
 	schoolCell         int
 	schoolHover        int
+	// rewardStars steps once per room paint: the reward cells' sparkle clock.
+	rewardStars uint32
 	// schoolSpent marks the teacher speech latches already used since the room
 	// was entered; a zero value is a set latch (TOWN-502).
 	schoolSpent [schoolLatchCount]bool
@@ -227,6 +229,7 @@ func (t *townScreen) resetForNewGame() {
 	t.tavernSlotRequests = nil
 	t.schoolSpent = [schoolLatchCount]bool{}
 	t.schoolHover = -1
+	t.rewardStars = 0
 	t.schoolSounds.Stop()
 	t.schoolPage().Reset()
 	t.roomView("tavern").scene().Reset()

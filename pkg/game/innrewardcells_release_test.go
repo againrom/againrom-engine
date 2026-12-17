@@ -54,8 +54,8 @@ func TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn(t *testi
 	if h := page.Seats[ally].Hover; len(h) != 1 || h[0] == "" {
 		t.Errorf("ally cell hover %q, want the unit's name", h)
 	}
-	if pic, _ := s.allyPicture(*seats[ally].quest); pic == nil || pic.Bounds().Dx() > ui.ShopCellSide || pic.Bounds().Dy() > ui.ShopCellSide {
-		t.Errorf("ally cell picture %v, want a unit picture within the cell", pic)
+	if page.Seats[ally].Person == nil {
+		t.Errorf("ally cell shows no unit figure in the figure frame on hover")
 	}
 	// The session frame shows each cell's hover under the pointer and lights
 	// the clicked cell's back.

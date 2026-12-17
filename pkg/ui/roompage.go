@@ -61,7 +61,9 @@ type RoomSeat struct {
 	Frame    int
 	Animated bool
 	// Hover is the item text a hover over the seat shows; none shows no tip.
-	Hover    []string
+	Hover []string
+	// Person shows in the figure frame while the pointer is on the seat.
+	Person   *RoomPerson
 	Captions []RoomCaption
 }
 
@@ -235,11 +237,17 @@ func drawRoomContents(dst *image.RGBA, p RoomPage) {
 		}
 	}
 	if !p.HidePerson {
-		if pic := p.Person.Picture; pic != nil {
+		person := p.Person
+		if p.Pointer.Hover {
+			if i := p.SeatAt(p.Pointer.At); i >= 0 && p.Seats[i].Person != nil {
+				person = *p.Seats[i].Person
+			}
+		}
+		if pic := person.Picture; pic != nil {
 			draw.Draw(dst, pic.Bounds(), pic, pic.Bounds().Min, draw.Over)
-			text.Append(p.Person.Text, 0, 0)
+			text.Append(person.Text, 0, 0)
 		} else {
-			DrawRoomPerson(dst, p.Person)
+			DrawRoomPerson(dst, person)
 		}
 	}
 	if p.Scene != nil {
