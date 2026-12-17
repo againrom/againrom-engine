@@ -20,6 +20,7 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [ROM2] A computer Dragon fighting a hero no longer stops to heal itself and its group between its attack spells.
+- [ROM2] A quick save after a quick load no longer fails with "invalid current cell"; the save keeps the cells the party walked over since the load.
 - [BASE] A unit you scrolled the pack of earlier keeps that place when another unit's pack is shown, and a sack it picks up goes into its pack there.
 
 ### For map makers and modders

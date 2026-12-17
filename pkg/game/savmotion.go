@@ -254,6 +254,18 @@ func projectSavedActorMotions(state *SnapshotSAVDocument, world *sim.World) erro
 		for _, block := range blocks {
 			next.World.Blocks = append(next.World.Blocks, sav.BlockRecord{Cell: block.Cell, Dyn: block.Dyn, Static: block.Static})
 		}
+		// A cell the World gained after the LOAD (an emptied record keeps its
+		// baselines) has no document record yet; its owners below need one.
+		for _, cell := range cells {
+			if slices.ContainsFunc(next.World.Cells, func(c sav.DocumentCellData) bool { return c.Cell == cell.Cell }) {
+				continue
+			}
+			at := slices.IndexFunc(next.World.Cells, func(c sav.DocumentCellData) bool { return c.Cell > cell.Cell })
+			if at < 0 {
+				at = len(next.World.Cells)
+			}
+			next.World.Cells = slices.Insert(next.World.Cells, at, sav.DocumentCellFromPayload(cell.Cell, cell.Payload))
+		}
 		*state.Document = next
 		return nil
 	}
