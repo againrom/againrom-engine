@@ -236,7 +236,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 									}
 								}
 							}
-						case strings.HasSuffix(key.Name, "Words"):
+						case strings.HasSuffix(key.Name, "Words") || key.Name == "Heads":
 							if list, ok := n.Value.(*ast.CompositeLit); ok {
 								args = append(args, list.Elts...)
 							}
