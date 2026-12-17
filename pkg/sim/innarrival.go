@@ -259,34 +259,13 @@ func (w *World) innKillDeath(e Entity) {
 	w.rom2.InnQuests = keep
 }
 
-// transferInnEscort gives an arrived escort unit the destination Inn owner's
-// ownership, moving its saved Group with it when it is not alone.
+// transferInnEscort hands the escort to owner by the one hand-over, at the
+// take and at arrival (R2-ENGINE-4530); owner 0 keeps its owner.
 func (w *World) transferInnEscort(i int, owner uint32) {
-	e := &w.entities[i]
-	if e.Owner == owner || owner == 0 {
+	if owner == 0 {
 		return
 	}
-	if g := w.savedGroupFor(e.ID); g != nil {
-		at := slices.IndexFunc(g.Members, func(m SavedGroupMember) bool { return m.Bound && m.Entity == e.ID })
-		e.Owner = owner
-		if len(g.Members) == 1 {
-			g.Owner = SavedGroupReference{Class: 1, Owner: owner}
-			g.ContainerID = w.uniqueSavedPlayerSlot(owner)
-			if w.hasSavedFormations() {
-				g.OwnerID = g.ContainerID
-			}
-			return
-		}
-		order := g.AI[0x20]
-		g.Members = slices.Delete(g.Members, at, at+1)
-		if w.newSavedCommandGroup([]int{i}, order, cell{}, false, w.uniqueSavedPlayerSlot(owner), false) {
-			if next := w.savedGroupFor(e.ID); next != nil {
-				next.Owner = SavedGroupReference{Class: 1, Owner: owner}
-			}
-		}
-		return
-	}
-	e.Owner = owner
+	w.handOver(i, owner)
 }
 
 func (w *World) innEscortDeath(e Entity) {

@@ -326,13 +326,13 @@ func TestSessionInnEscortOfferTakesOwnedMapUnitShowsOwnPictureAndTransfersOwner(
 	guard := secondGuardMission()
 	knight := guard.units[0]
 	knight.X, knight.Y = 59<<8|0x80, 99<<8|0x80
-	knight.DefID, knight.Owner, knight.GroupID = 4, 1, 0
+	knight.DefID, knight.Owner, knight.GroupID = 4, 3, 0
 	foreign := knight
 	foreign.X, foreign.Owner, foreign.UnitID = 61<<8|0x80, 2, 8
 	c := secondMissionContent{
-		side: 128, players: 2,
+		side: 128, players: 3,
 		objects: []alm.Object{
-			{X: 58<<8 | 0x80, Y: 100<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7, Field0E: 1},
+			{X: 58<<8 | 0x80, Y: 100<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7, Field0E: 3},
 			{X: 68<<8 | 0x80, Y: 100<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 9, Field0E: 2},
 		},
 		humans:    guard.humans,
@@ -388,8 +388,8 @@ func TestSessionInnEscortOfferTakesOwnedMapUnitShowsOwnPictureAndTransfersOwner(
 	if !placed[escort] {
 		t.Fatalf("escort candidate %d is not an existing map unit", escort)
 	}
-	if unit, ok := w.Entity(escort); !ok || unit.Owner != 1 {
-		t.Fatalf("escort candidate %+v ok=%v, want the map unit owned by the Inn owner 1", unit, ok)
+	if unit, ok := w.Entity(escort); !ok || unit.Owner != 3 {
+		t.Fatalf("escort candidate %+v ok=%v, want the map unit owned by the Inn owner 3", unit, ok)
 	}
 	if got := len(w.Entities()); got != len(placed) {
 		t.Fatalf("offer created an entity: %d before, %d now", len(placed), got)
@@ -447,8 +447,13 @@ func TestSessionInnEscortOfferTakesOwnedMapUnitShowsOwnPictureAndTransfersOwner(
 	if got := len(w.Entities()); got != len(placed) {
 		t.Fatalf("taking the escort created an entity: %d before, %d now", len(placed), got)
 	}
-	if unit, _ := w.Entity(escort); unit.Owner != 1 {
-		t.Fatalf("escort owner changed on acceptance to %d, want still 1", unit.Owner)
+	h, _ := w.Entity(hero)
+	taker := h.Owner
+	if taker == 3 {
+		t.Fatalf("taking player %d is the old owner", taker)
+	}
+	if unit, _ := w.Entity(escort); unit.Owner != taker {
+		t.Fatalf("escort owner after the take %d, want the taking player", unit.Owner)
 	}
 	sim.Step(w, []sim.Command{sim.MoveTo(escort, sim.CellPoint{X: 67, Y: 99})})
 	for i := 0; i < 700; i++ {

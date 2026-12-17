@@ -803,6 +803,9 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 		if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 && row.subject == InnSubjectUnit {
 			q.SeenClass, q.SeenCol, q.SeenRow = w.entities[i].Class+1, w.entities[i].X, w.entities[i].Y
 		}
+		if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 && row.escorted() {
+			w.transferInnEscort(i, e.Owner)
+		}
 		w.rom2.InnQuests[o.quest] = q
 		w.innSendTargets(q)
 		w.clearInnOffers(q.Giver, q.Owner)

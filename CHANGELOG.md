@@ -42,6 +42,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Select map to play marks the selected map with the computer icon, shows the map title alone, and draws your own name in blue.
 - [ROM2] On a multiplayer map each player's hero shows its name over its clan in blue, and a unit your Inn quest names shows Goal over quests above its health bar, pink to kill and blue to escort, until the quest ends.
 - [ROM2] The quest target label over a unit is now drawn in capitals, GOAL over QUESTS, in both language installs.
+- [ROM2] Inn escort: the escorted unit becomes yours the moment you take the quest, so you can select and command it; it still passes to the destination Inn owner on arrival.
 
 ## 0.172.0
 
