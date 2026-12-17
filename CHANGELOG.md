@@ -31,6 +31,7 @@ modder or developer can notice gets no entry.
 - [ROM2] A group of computer units wakes at the next activity recount, once every 16 ticks, after a load or after a spell, and no longer the moment a hero comes near or wounds one of its members.
 - [ROM2] A creature a Summon spell raised keeps its health and its tie to its caster while a blow has it lying fallen, and dies when the fall ends if the blow took it to -10 or below.
 - [BASE] A hero who takes off armour that gave elemental damage keeps that damage, as in the original; before, the element left with the armour.
+- [ROM2] A computer unit that could teleport away but has hostiles only 6 to 10 cells off no longer flees: it attacks the nearest hostile within its attack range plus one cell without stepping, or stays.
 
 ## 0.173.0
 

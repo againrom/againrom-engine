@@ -159,7 +159,7 @@ func (w *World) withdrawalActor(i int, obs *withdrawalObs) {
 
 // withdrawalHolds reports whether a withdrawal step would walk or cast actor i
 // now: the back-off arm always does, the flee arm when a living hostile stands
-// in the list the arm reads. With none, the original takes the idle planner
+// in the list the arm reads. With none, the flee takes the idle planner
 // (R2-ENGINE-1442), which may heal.
 func (w *World) withdrawalHolds(i int) bool {
 	step, hostile := w.withdrawalArm(i)
@@ -212,10 +212,11 @@ func (w *World) teleportEscape(i int, hostile []int, reach int64, needLiving boo
 	id := uint32(w.spellIDOfArm(teleportArm))
 	if needLiving {
 		// The flee lists hostiles within the block radius alone; with none
-		// living the original takes the idle planner, which is not modelled:
-		// the unit neither casts nor walks.
+		// living the unit neither casts nor walks: it takes the idle planner,
+		// which attacks the nearest hostile in range or stays. R2-ENGINE-3001.
 		hostile = w.withdrawalHostiles(i, w.fleeRadius(i))
 		if !anyLiving(w, hostile) {
+			w.idlePlanner(i)
 			return true
 		}
 	}
@@ -234,6 +235,27 @@ func (w *World) teleportEscape(i int, hostile []int, reach int64, needLiving boo
 	// in place: the original issues it with no cell test (R2-ENGINE-1498).
 	w.castOrder(i, CastAt(e.ID, SpellID(id), CellPoint{X: tx, Y: ty}))
 	return true
+}
+
+// idlePlanner is the idle planner's attack step: actor i takes an in-place
+// attack order on the nearest hostile it sees within its attack range plus
+// one cell, turning without a step, or plans nothing. R2-ENGINE-3001,
+// R2-ENGINE-1788.
+func (w *World) idlePlanner(i int) {
+	// A human's unit under Retreat or Wimpy reaches the same flee body but
+	// keeps the ordinary orders: the planner is the computer's own.
+	if !w.computerControlledUnit(w.entities[i]) {
+		return
+	}
+	var living []int
+	for _, ci := range w.nearestHostilesWithin(i, w.attackRange(i)+1, nil) {
+		if w.entities[ci].Living() {
+			living = append(living, ci)
+		}
+	}
+	if at := w.chooseTarget(i, living, orderGuard, targetGroupScore); at >= 0 {
+		w.orderAcquire(i, w.entities[at].ID)
+	}
 }
 
 // answerRefusedFlee ends a withdrawal move whose far search found no route,

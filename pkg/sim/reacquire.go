@@ -15,9 +15,16 @@ func (w *World) entityReach(i int) int64 { return int64(w.entities[i].Reach) }
 // shared chooser ranks by turn. AI-327, AI-FILTER-001, R2-ENGINE-1019,
 // R2-ENGINE-4423.
 func (w *World) reacquisitionVictim(i int) int {
-	self := w.entities[i]
 	row := emptyRouteRules[w.game.orders.emptyRoute]
-	reach := row.reacquireReach(w, i)
+	return w.chooseTarget(i, w.nearestHostilesWithin(i, row.reacquireReach(w, i), row.vetoes), orderStandGround, targetTurn)
+}
+
+// nearestHostilesWithin is the sight list actor i sees within reach cells: a
+// hostile invisible to it and a vetoed pair are dropped; the living list
+// comes first and the bodies when no living hostile is listed.
+// R2-ENGINE-4420, R2-ENGINE-4421.
+func (w *World) nearestHostilesWithin(i int, reach int64, veto func(*World, int, int) bool) []int {
+	self := w.entities[i]
 	nearest := reach
 	living, bodies := w.foeCandidates(foeSweep{
 		owner:     self.Owner,
@@ -34,14 +41,14 @@ func (w *World) reacquisitionVictim(i int) int {
 			return false
 		},
 		keep: func(ci int, _ *Entity) bool {
-			return !w.invisibleToActor(i, ci) && !row.vetoes(w, i, ci)
+			return !w.invisibleToActor(i, ci) && (veto == nil || !veto(w, i, ci))
 		},
 		dead: func(_ int, c *Entity) bool { return !c.Living() },
 	})
 	if len(living) == 0 {
 		living = bodies
 	}
-	return w.chooseTarget(i, living, orderStandGround, targetTurn)
+	return living
 }
 
 // suppressedAcquirer reports whether e is a human participant's spellcaster of
