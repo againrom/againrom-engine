@@ -184,10 +184,16 @@ func cutCellSheets(images []image.Image, cols, rows int) []*terrain.StaticFrame 
 			}
 		}
 	}
+	return cellFrames(cells, terrain.CellSize, terrain.CellSize)
+}
+
+// cellFrames converts each width x height grid of pixels to one frame under
+// one palette: an alpha-0 pixel is a hole and every other pixel is opaque.
+func cellFrames(cells [][]color.NRGBA, width, height int) []*terrain.StaticFrame {
 	palette, index := bodyPalette(cells)
 	out := make([]*terrain.StaticFrame, len(cells))
 	for i, px := range cells {
-		f := &terrain.StaticFrame{Width: terrain.CellSize, Height: terrain.CellSize, Palette: palette,
+		f := &terrain.StaticFrame{Width: width, Height: height, Palette: palette,
 			Pixels: make([]terrain.StaticPixel, len(px))}
 		for k, p := range px {
 			if p.A != 0 {

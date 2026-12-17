@@ -277,6 +277,22 @@ func draftStructures(r DataReader, d *Data, view DraftView, _ func() (textLookup
 	return nil
 }
 
+// draftObjects puts the draft of the objects file, with the drafted pictures
+// it names, over d's rows; none when absent.
+func draftObjects(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
+	src, _ := view.Draft(ObjectsFile)
+	d.Objects = ObjectData{Order: d.Objects.Order}
+	if src == nil {
+		return nil
+	}
+	list, err := ReadObjects(r.Mod, r.Dir, ObjectsFile, src, view.Draft)
+	if err != nil {
+		return err
+	}
+	d.Objects = list
+	return nil
+}
+
 // draftSpeakers puts the draft of the speakers file, with the drafted
 // pictures it names, over d's records; none when absent.
 func draftSpeakers(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {

@@ -1,0 +1,10 @@
+[[object]]
+key = "pine"
+name = "Pine"
+picture = "assets/objects/pine.png"
+tree = true
+
+[[object]]
+key = "bench"
+name = "Bench"
+picture = "assets/objects/bench.png"

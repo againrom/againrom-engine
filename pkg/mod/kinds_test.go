@@ -23,6 +23,7 @@ var kindFixtures = map[string]string{
 	"towns":         "east-town",
 	"speakers":      "speaker-records",
 	"structures":    "stone-tower",
+	"objects":       "pine-grove",
 	"terrain":       "snow-field",
 	"settings":      "skill-cap",
 	"globals":       "mill-globals",

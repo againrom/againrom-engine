@@ -28,6 +28,7 @@ type MapInspector struct {
 	archives       *Archives
 	tiles          *terrain.Tileset
 	statics        *terrain.StaticSet
+	objects        *ObjectCatalog
 	objectRows     []ui.BrushObject // the objects list: the clear row, then each drawable class
 	swatches       []*image.RGBA    // the terrain list's pictures, by Palette row; nil until first asked
 	structures     *terrain.StructureSet
@@ -107,6 +108,7 @@ func NewMapInspector(root string) (*MapInspector, error) {
 	if err != nil {
 		return nil, err
 	}
+	x.objects = objects
 	x.statics = staticsOf(a.Containers, objects)
 	x.objectRows = objectBrushRows(objects, x.statics)
 	if x.structures, err = LoadStructures(a.Containers); err != nil {

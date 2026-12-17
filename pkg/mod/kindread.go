@@ -104,6 +104,15 @@ func readStructures(r DataReader, d *Data, rel string, src []byte) error {
 	return nil
 }
 
+func readObjects(r DataReader, d *Data, rel string, src []byte) error {
+	list, err := ReadObjects(r.Mod, r.Dir, rel, src, r.Draft)
+	if err != nil {
+		return err
+	}
+	d.Objects.Objects = append(d.Objects.Objects, list.Objects...)
+	return nil
+}
+
 func readCompanions(r DataReader, d *Data, rel string, src []byte) error {
 	joins, err := ParseCompanions(r.Mod, rel, src)
 	if err != nil {

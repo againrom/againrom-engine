@@ -83,6 +83,12 @@ type StaticFrame struct {
 // owns registries; nothing here re-derives it, and this tier never learns
 // that a timeline came from two arrays.
 type StaticClass struct {
+	// Name is a mod object class's name; the install's classes leave it
+	// empty and the registry still names them.
+	Name string
+	// Tree lists a mod object class in the editor's Trees palette; the
+	// install's classes leave it false.
+	Tree bool
 	// Dead is the resolved DeadObject class drawn at sheet frame0 on bit13.
 	// It is a detached nonanimated variant; nil means no admitted dead form.
 	Dead    *StaticClass

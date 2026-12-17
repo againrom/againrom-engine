@@ -35,6 +35,7 @@ mission number. Only the manifest is required.
 | towns | `data/towns.toml`, `assets/towns/**/*.json`, `assets/towns/**/*.bmp` | TOML subset; JSON; BMP; UTF-8 TXT | held file; description; mod: art; talk install path | shared; talk texts per language |
 | speakers | `data/speakers.toml`, `assets/speakers/*.png` | TOML subset; PNG faces | held file; row picture | shared |
 | structures | `data/structures.toml`, `assets/structures/*.png` | TOML subset; PNG | held file; row picture, destroyed and info_picture | shared |
+| objects | `data/objects.toml`, `assets/objects/*.png` | TOML subset; PNG | held file; row picture | shared |
 | settings | `settings.toml` | TOML subset | held file | shared; labels per language |
 | manifest | `mod.toml` | TOML subset | required fixed path | shared |
 | entry script | `main.star` | Starlark | optional fixed path; existing manifest entry | shared |
@@ -165,6 +166,7 @@ catalog. Every held data file is read automatically before the optional entry sc
 | towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a town, a tavern row or an inn row off | Towns, Tavern rows, Inn rows, `docs/1486/story.md`, `docs/1513/story.md`, `docs/1532/story.md` |
 | speakers | `data/speakers.toml` | `id`, a record number from 20000 to 99999 | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a record off | Speakers, `docs/1624/story.md` |
 | structures | `data/structures.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its class id | Structures, `docs/1985/story.md` |
+| objects | `data/objects.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its placement byte | Objects |
 | settings | `settings.toml` | the table name | configuration | no: a setting is its mod's own | `docs/1267/story.md` |
 
 The base dump writes layer 0 of towns only; the other catalog kinds have no
@@ -3103,6 +3105,31 @@ is occupied. A mod class casts no shadow, plays no animation and has no use acti
 `hover = true` shows its info window with the full-bar health of a class that cannot be hurt. The editor lists a
 class with health under Structures and one without under Objects. Not yet in the editor: a page to add and edit
 the rows; write the file by hand.
+
+## Objects
+
+`data/objects.toml` holds a mod's own object classes: trees and decorations a map
+places by its placement byte in the object grid. The game reads the file beside
+`mod.toml`. The install's classes use placement bytes 1 to N (class id = byte - 1).
+Each row takes the next free byte above the install's highest class, in the order
+the mods state their distinct keys (off rows included, so switching a row off
+leaves the others their byte). More rows than free bytes up to 255 is refused,
+naming both counts. Unlike structures there are no reserved bytes to skip.
+
+```toml
+[[object]]
+key = "pine"                         # a-z, 0-9, _; 1 to 32 characters
+name = "Pine"                        # a text key of text/<lang>/strings.toml, else shown as written
+picture = "assets/objects/pine.png"  # a PNG, 1 to 256 pixels on each side
+tree = true                          # true: editor Trees palette; false: Decor; default false
+off = false                          # switches a row off and keeps its placement byte
+```
+
+The picture is one frame: centred on the cell horizontally, its bottom edge on the
+cell's bottom edge. A class plays no animation, blocks no cell, needs no destroyed
+picture and has no info window. The editor lists a mod class under Trees when
+`tree = true` and under Decor otherwise. Not yet in the editor: a page to add and
+edit the rows; write the file by hand.
 
 ## Base dump
 

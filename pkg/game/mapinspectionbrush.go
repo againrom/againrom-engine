@@ -351,23 +351,31 @@ func (s *mapInspectionEdits) BrushMaxRadius() int { return mapedit.MaxRadius }
 
 // objectBrushRows builds the objects list: the clear row, then every class of
 // the object registry the game can draw (a class with a frame), in placement
-// byte order, named by its DescText. The editor words the clear row and a
-// class without a DescText in the install's language.
+// byte order, named by its DescText. A mod class the catalog does not hold
+// takes its own name and palette; the install's classes are built unchanged.
 func objectBrushRows(catalog *ObjectCatalog, set *terrain.StaticSet) []ui.BrushObject {
 	rows := []ui.BrushObject{{Code: 0}}
 	if set == nil {
 		return rows
 	}
 	for b := 1; b <= 0xff; b++ {
-		if c := set.Classes[b]; c == nil || c.Frame == nil {
+		c := set.Classes[b]
+		if c == nil || c.Frame == nil {
 			continue
 		}
 		name := ""
 		palette, _ := editorPalette(objectPaletteInput(nil))
+		installed := false
 		if catalog != nil {
-			name = catalog.Name(byte(b))
-			c, _ := catalog.ByCode(byte(b))
-			palette, _ = editorPalette(objectPaletteInput(c))
+			if oc, ok := catalog.ByCode(byte(b)); ok {
+				name = catalog.Name(byte(b))
+				palette, _ = editorPalette(objectPaletteInput(oc))
+				installed = true
+			}
+		}
+		if !installed && c.Name != "" {
+			name = c.Name
+			palette, _ = editorPalette(paletteInput{Tree: c.Tree})
 		}
 		rows = append(rows, ui.BrushObject{Code: b, Name: name, Palette: palette})
 	}

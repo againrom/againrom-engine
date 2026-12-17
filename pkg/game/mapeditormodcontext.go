@@ -5,6 +5,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 	"againrom/pkg/words"
 	"errors"
@@ -20,6 +21,10 @@ type editorContext struct {
 	// structures is the structure set the palettes and the map read; a mod
 	// that declares structures holds the install's set with its own added.
 	structures *terrain.StructureSet
+	// statics is the object set the map reads; a mod that declares objects
+	// holds the install's set with its own added, and objectRows its list.
+	statics    *terrain.StaticSet
+	objectRows []ui.BrushObject
 }
 
 // laidContext is a mod's context the editor reads by, with the context it
@@ -31,10 +36,10 @@ type laidContext struct {
 // contextBase is the context a mod's fork is built from: the one a laid mod
 // context covers, else the table and tileset the editor holds now.
 func (x *MapInspector) contextBase() editorContext {
-	if l := x.laid; l != nil && l.mod.table == x.table && l.mod.tiles == x.tiles && l.mod.structures == x.structures {
+	if l := x.laid; l != nil && l.mod.table == x.table && l.mod.tiles == x.tiles && l.mod.structures == x.structures && l.mod.statics == x.statics {
 		return l.under
 	}
-	return editorContext{table: x.table, tiles: x.tiles, structures: x.structures}
+	return editorContext{table: x.table, tiles: x.tiles, structures: x.structures, statics: x.statics, objectRows: x.objectRows}
 }
 
 // setEditorMod makes m the mod the editor works in and reads by: m's admitted
@@ -47,10 +52,10 @@ func (x *MapInspector) setEditorMod(m *editorMod) {
 		next, laid = *m.context, &laidContext{mod: *m.context, under: base}
 	}
 	x.laid = laid
-	if next.table == x.table && next.tiles == x.tiles && next.structures == x.structures {
+	if next.table == x.table && next.tiles == x.tiles && next.structures == x.structures && next.statics == x.statics {
 		return
 	}
-	x.table, x.tiles, x.structures = next.table, next.tiles, next.structures
+	x.table, x.tiles, x.structures, x.statics, x.objectRows = next.table, next.tiles, next.structures, next.statics, next.objectRows
 	// The choices, swatches and tiers read the table and the tileset; they are
 	// built again from the context now in use.
 	x.swatches, x.recordOptions, x.itemGroups = nil, nil, nil
@@ -105,6 +110,7 @@ func (x *MapInspector) admittedFork(result modrt.Result, kept *modMapChecks) (*F
 	// The editor's own unit bundle and font stand in the fork, as it opened them.
 	share.units, share.unitsErr = x.units, nil
 	share.structures, share.structuresErr = base.structures, nil
+	share.statics, share.staticsErr = base.statics, nil
 	resources, _ := newInstallResources(installInputs{Root: served.Root, Share: share, Defs: defs, Sounds: sounds, Font: x.font,
 		Campaign: c})
 	f := &FrontEnd{InstallResources: resources}
@@ -178,11 +184,17 @@ func (x *MapInspector) openModContext(m *editorMod, e mod.Entry, root string, vi
 		m.catalog = characterCatalog(x.contextBase().table)
 		return issue
 	}
-	structures := x.contextBase().structures
+	below := x.contextBase()
+	structures := below.structures
 	if !result.Data.Structures.Empty() {
 		structures = f.Structures
 	}
-	m.context = &editorContext{table: f.Table, tiles: terrain.LoadTileset(f.Archives.Containers), structures: structures}
+	statics, objectRows := below.statics, below.objectRows
+	if !result.Data.Objects.Empty() {
+		statics = f.Statics
+		objectRows = objectBrushRows(x.objects, f.Statics)
+	}
+	m.context = &editorContext{table: f.Table, tiles: terrain.LoadTileset(f.Archives.Containers), structures: structures, statics: statics, objectRows: objectRows}
 	m.catalog = characterCatalog(f.Table)
 	m.fileOverrides = f.ModFileOverrides()
 	m.flow = forkFlow(f)
