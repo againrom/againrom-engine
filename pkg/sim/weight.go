@@ -164,11 +164,7 @@ func (w *World) itemWeightOf(code uint16) int32 {
 func (w *World) containerWeight(i int) int32 {
 	var sum int32
 	for _, st := range w.carried[i] {
-		weight := w.itemWeightOf(st.Code)
-		if st.WeightPresent {
-			weight = int32(st.Weight)
-		}
-		sum += weight * int32(st.Count)
+		sum += w.stackUnitWeight(st) * int32(st.Count)
 	}
 	return sum
 }

@@ -236,7 +236,7 @@ func (w *World) addCarried(i int, item ItemStack, otherActive ...int) bool {
 		return false
 	}
 	if k := w.firstMergeableHeld(i, item); k >= 0 && w.carried[i][k].ObjectID == 0 {
-		w.carried[i][k].Count += item.Count
+		w.mergeLiveCount(i, k, item.Count)
 		return true
 	}
 	index := len(w.carried[i])
@@ -375,7 +375,7 @@ func (w *World) mergeIntoHeld(i, k int, item ItemStack, flags uint32, otherActiv
 		if item.ObjectID != 0 && w.savedObjects.Dispose(item.ObjectID) != nil {
 			return false
 		}
-		w.carried[i][k].Count += item.Count
+		w.mergeLiveCount(i, k, item.Count)
 		w.syncSavedPack(i)
 		return true
 	case item.ObjectID == 0:

@@ -38,7 +38,7 @@ func foldStacks(c []ItemStack, words bool) []ItemStack {
 				rule = UnitLoaded
 			}
 			if nativeItemRecordEqual(out[k].NativeRecord, st.NativeRecord) && SameUnit(out[k].Instance(), st.Instance(), rule) {
-				out[k].Count += st.Count
+				out[k].Count = mergeStackCount(stackCountFull, out[k].Count, st.Count)
 				merged = true
 				break
 			}

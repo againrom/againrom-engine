@@ -829,7 +829,8 @@ func (r *SavedObjects) insertSelectedAt(id SavedObjectID, destination SavedObjec
 				continue
 			}
 			sum := uint64(held.Value.Count) + uint64(row.Value.Count)
-			if uint32(sum) == 0 {
+			count := mergeStackCount(stackCountFull, held.Value.Count, row.Value.Count)
+			if count == 0 {
 				return fmt.Errorf("sim: saved merge would create an invalid zero native count")
 			}
 			if err := n.dispose(id); err != nil {
@@ -840,7 +841,7 @@ func (r *SavedObjects) insertSelectedAt(id SavedObjectID, destination SavedObjec
 					other.weight(row.Value, row.Value.Count, true)
 				}
 			}
-			held.Value.Count = uint32(sum)
+			held.Value.Count = count
 			held.Token.T08 |= row.Token.T08
 			if row.Coverage.Unknown&SavedUnknownFlags != 0 {
 				held.Coverage.Unknown |= SavedUnknownFlags
@@ -880,7 +881,8 @@ func (r *SavedObjects) absorbValueInPlace(id SavedObjectID, value ItemStack, fla
 		return fmt.Errorf("sim: invalid saved value merge")
 	}
 	sum := uint64(held.Value.Count) + uint64(value.Count)
-	if uint32(sum) == 0 {
+	count := mergeStackCount(stackCountFull, held.Value.Count, value.Count)
+	if count == 0 {
 		return fmt.Errorf("sim: saved merge would create an invalid zero native count")
 	}
 	for _, at := range r.Locations(id) {
@@ -888,7 +890,7 @@ func (r *SavedObjects) absorbValueInPlace(id SavedObjectID, value ItemStack, fla
 			c.weight(value, value.Count, true)
 		}
 	}
-	held.Value.Count = uint32(sum)
+	held.Value.Count = count
 	held.Token.T08 |= flags
 	if !savedOriginalMerge(held.Value, value) {
 		held.Coverage.Unknown |= SavedUnknownMergePolicy

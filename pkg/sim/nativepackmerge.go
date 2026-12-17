@@ -35,7 +35,7 @@ func (w *World) RepairNativePackCells(ids, blocked []EntityID) int {
 			if eligible(st) {
 				for k, held := range out {
 					if eligible(held) && uint64(held.Count)+uint64(st.Count) <= uint64(^uint32(0)) && SameUnit(held.Instance(), st.Instance(), UnitLoaded) {
-						out[k].Count += st.Count
+						out[k].Count = mergeStackCount(stackCountFull, out[k].Count, st.Count)
 						joined = true
 						merged++
 						if uint32(j) < cursor {

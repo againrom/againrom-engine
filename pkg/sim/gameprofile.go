@@ -168,6 +168,9 @@ type gameProfile struct {
 	// pickupIndex: whether the map pickup order stores the pack insert index
 	// (pickupIndexRule).
 	pickupIndex pickupIndexRule
+	// stackCount: the arithmetic a live merged stack uses for its count;
+	// the zero value is the full 32-bit sum.
+	stackCount stackCountRule
 	// castApproach: the cast approach's row; zero is the second game's.
 	castApproach castApproachRow
 	// searchStop: whether a search tests its goal, its frontier and its
@@ -496,6 +499,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				rayReach:                   rayReachKeyed,
 				bookWalkNoFallback:         true,
 				pickupIndex:                pickupIndexKept,
+				stackCount:                 stackCountWord,
 				searchStop:                 searchStopPairs,
 				worldListSweep:             true,
 				nearSearchFootprint:        true,
