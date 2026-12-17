@@ -42,6 +42,7 @@ var modAssets = []modAsset{
 	{folder: mod.SpellEffect.Kind, ref: mod.SpellEffect, check: effectSheetCheck(true)},
 	{folder: mod.SpellEffect.Kind, ref: mod.SpellEffect, check: effectSheetCheck(false)},
 	{folder: documentAssets, ref: mod.DocumentPicture, check: func(b []byte) error { _, err := png.Decode(bytes.NewReader(b)); return err }},
+	{folder: mod.StructurePicture.Kind, ref: mod.StructurePicture, check: func(b []byte) error { _, err := png.Decode(bytes.NewReader(b)); return err }},
 }
 
 func init() {
