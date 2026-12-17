@@ -2502,6 +2502,9 @@ func (w *World) UnmarshalBinary(data []byte) error {
 // decodes its base through it, so a wrapper's canonical re-encoding compares
 // the form it read; a proven form skips that comparison at every level.
 func (w *World) unmarshalForm(data []byte, proof formProof) error {
+	// The activity cache is derived state, not part of the byte form: a
+	// decoded World recounts on its first read.
+	w.activityCache = nil
 	if len(data) > 0 {
 		if fw, ok := formWrapperOf(data[0]); ok {
 			return fw.decode(w, data, proof)

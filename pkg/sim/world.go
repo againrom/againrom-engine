@@ -2015,14 +2015,19 @@ type World struct {
 	// it.
 	itemWeights []ItemWeight
 
-	script    *Script
-	rom2      *rom2ScriptState
-	game      gameProfile
-	registers [scriptRegisters]int32
-	latches   [scriptLatches]byte
-	won       uint32
-	lost      uint32
-	outcome   Outcome
+	script *Script
+	rom2   *rom2ScriptState
+	game   gameProfile
+	// activityCache is the second game's activity mask between recounts. It is
+	// derived state: not saved, not part of the byte form or digest, nil on a
+	// decoded World until its first read. A recount replaces the pointer, so a
+	// World copy sharing it cannot mutate the cache the other holds.
+	activityCache *rom2Activity
+	registers     [scriptRegisters]int32
+	latches       [scriptLatches]byte
+	won           uint32
+	lost          uint32
+	outcome       Outcome
 
 	// scriptVars, scriptResults and latchTail are an extended program's
 	// state past the registers and latches, sized by fitScriptState: the

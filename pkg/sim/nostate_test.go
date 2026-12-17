@@ -131,6 +131,9 @@ var nstPinned = []struct {
 		{"rom2", "*sim.rom2ScriptState"},
 		// Chosen from the script dialect the byte form carries: no state.
 		{"game", "sim.gameProfile"},
+		// The second game's activity mask between recounts: derived, not in
+		// the byte form or the digest; a decoded world holds nil.
+		{"activityCache", "*sim.rom2Activity"},
 		{"registers", "[100]int32"},
 		{"latches", "[1000]uint8"},
 		{"won", "uint32"},

@@ -175,6 +175,7 @@ func (w *World) castSummon(ci int) bool {
 		return false
 	}
 	w.castObservation.recordCreatedActor(id, c.Name)
+	w.recountROM2Activity()
 	return true
 }
 

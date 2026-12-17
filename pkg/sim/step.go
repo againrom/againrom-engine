@@ -520,6 +520,11 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 			standing[w.entities[i].ID] = true
 		}
 	}
+	// The second game's activity mask is recounted once every sixteen ticks,
+	// on the entry tick counter's chosen phase, before any pass reads it.
+	if w.game.activityMask && w.tick%activityRecountCycle == activityRecountPhase {
+		w.recountROM2Activity()
+	}
 	tickClocks[w.game.tickClock].beginStep(w, tr, obs, withdrawals)
 	// A world with no layer at the start of a tick has nothing to recompute for
 	// one first present during it.

@@ -1087,6 +1087,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	}
 	if arm.controlSpirit {
 		w.finishControlSpiritCast(casterID, rule, castFromX, castFromY, obs)
+		w.recountROM2Activity()
 		return true
 	}
 	ci, vi = w.summonIndices(summoned, ci, vi)
@@ -1119,6 +1120,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	if !arm.prismatic {
 		w.awardBookCast(ci, rule.ID)
 	}
+	w.recountROM2Activity()
 	return true
 }
 

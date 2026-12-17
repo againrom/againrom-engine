@@ -88,6 +88,7 @@ func TestSecondGameActivityClearStopsAnExistingOrdinaryAttack(t *testing.T) {
 		t.Fatal("forced actor did not begin attack")
 	}
 	w.runInstant(ScriptInstant{Op: 39, Group: 9, HasGroup: true})
+	w.recountROM2Activity()
 	before := victim.HP
 	scriptTicks(w, 8, nil)
 	victim, _ = w.Entity(3)
@@ -125,6 +126,55 @@ func TestSecondGameActivityClearSurvivesColdWorldAndReportParity(t *testing.T) {
 	victim, _ := cold.Entity(3)
 	if victim.HP != 20 {
 		t.Fatal("cold inactive group attacked")
+	}
+}
+
+func TestSecondGameActivityRecountsOnceEverySixteenTicks(t *testing.T) {
+	s := secondGameScript(t, nil, nil, nil)
+	human := Entity{ID: 1, Owner: SelfSlot, X: 1, Y: 1, HP: 20, MaxHP: 20}
+	enemy := engFighter(2, 2, 96, 96)
+	enemy.Group = 9
+	w, err := NewRelatedWorld(1, Bounds{Width: 128, Height: 128}, ModeCanonical, Terrain{}, []Entity{human, enemy}, s, engRel(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Recount on entry tick 0, away from every human unit.
+	Step(w, nil)
+	if w.tick%activityRecountCycle != 1 {
+		t.Fatalf("entry tick after first step landed at %d", w.tick)
+	}
+	// Move the human into the group's 5x5 coarse block: between recounts
+	// the cached mask stays inactive.
+	w.entities[indexOfEntity(w.entities, 1)].X, w.entities[indexOfEntity(w.entities, 1)].Y = 96, 96
+	Step(w, nil)
+	if w.rom2ActivityMask().groupActive(2, 9) {
+		t.Fatal("group woke before the next recount")
+	}
+	for w.tick%activityRecountCycle != 0 {
+		Step(w, nil)
+	}
+	Step(w, nil)
+	if !w.rom2ActivityMask().groupActive(2, 9) {
+		t.Fatal("group stayed inactive after the recount tick")
+	}
+}
+
+func TestSecondGameDecodedWorldRecountsActivityOnFirstUse(t *testing.T) {
+	w := secondGameActivityWorld(t, 1, 1)
+	Step(w, nil)
+	raw, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cold World
+	if err := cold.UnmarshalBinary(raw); err != nil {
+		t.Fatal(err)
+	}
+	if cold.activityCache != nil {
+		t.Fatal("decoded World carried an activity cache")
+	}
+	if !cold.rom2ActivityMask().groupActive(2, 9) {
+		t.Fatal("decoded World did not recount on first use")
 	}
 }
 

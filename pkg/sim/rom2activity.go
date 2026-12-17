@@ -3,7 +3,28 @@ package sim
 type rom2GroupKey struct{ owner, group uint32 }
 type rom2Activity struct{ active map[rom2GroupKey]bool }
 
+// The second game's activity recount cadence: the tick counter is 0 mod 16 at
+// the entry of a step (chosen phase 0, a divergence the claim leaves open).
+const (
+	activityRecountCycle = 16
+	activityRecountPhase = 0
+)
+
+// rom2ActivityMask reads the cached second-game activity mask, recounting on
+// first use (new World, decoded SAV, clone). It returns nil in the first game.
 func (w *World) rom2ActivityMask() *rom2Activity {
+	if !w.game.activityMask {
+		return nil
+	}
+	if w.activityCache == nil {
+		w.recountROM2Activity()
+	}
+	return w.activityCache
+}
+
+// recountROM2Activity computes the mask and replaces the World's cache pointer;
+// it never mutates a mask an earlier copy may still hold.
+func (w *World) recountROM2Activity() *rom2Activity {
 	if !w.game.activityMask {
 		return nil
 	}
@@ -40,6 +61,7 @@ func (w *World) rom2ActivityMask() *rom2Activity {
 			a.active[rom2GroupKey{e.Owner, effectiveGroup(&e)}] = true
 		}
 	}
+	w.activityCache = a
 	return a
 }
 
