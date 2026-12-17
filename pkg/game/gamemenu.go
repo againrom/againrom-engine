@@ -4,7 +4,6 @@ import (
 	"sort"
 
 	"againrom/pkg/audio"
-	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -75,7 +74,7 @@ const (
 )
 
 func (mw *mapWorld) diplomacyLayout() ([ui.DiplomacyColumnKinds]byte, byte, bool) {
-	if mw != nil && mw.world != nil && mw.world.SpellGame() == rules.SpellGameSecond {
+	if mw != nil && mw.world != nil && mw.world.SilentDiplomacyColumn() {
 		return secondDiplomacyBits, secondDiplomacyMask, true
 	}
 	return diplomacyBits, diplomacyMask, false

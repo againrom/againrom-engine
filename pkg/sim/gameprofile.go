@@ -52,7 +52,12 @@ type gameProfile struct {
 	// sessionSackPass: on a session map the world pass culls ground sacks past
 	// W/2 and spawns a random sack at 1/21 below W/2 (R2-ENGINE-4446).
 	sessionSackPass bool
-	sessionBless    bool
+	// sessionBless: a session map in Deathmatch or Teamplay applies the bless
+	// rules (sessionBlessRules).
+	sessionBless bool
+	// silentDiplomacyColumn: the Diplomacy Settings window carries a fourth,
+	// silent relation column, relation bit 4.
+	silentDiplomacyColumn bool
 	// scrollPointer: a reader holds one scroll pointer. A scroll read during
 	// a started scroll cast waits in it, the started cast's release destroys
 	// it, and its own cast then pays mana; a replaced waiting scroll is lost
@@ -408,28 +413,33 @@ func newGameProfile(d ScriptDialect) gameProfile {
 	rows := rowtable.New[func() gameProfile]("game profile", "",
 		rowtable.Row[func() gameProfile]{Name: "rom1", Value: func() gameProfile {
 			return gameProfile{
-				buildings:           firstGameBuildings,
-				dropsEmptyScript:    true,
-				scrollPointer:       true,
-				scoreEffectSpell:    20,
-				blow:                firstGameBlow,
-				skillAward:          firstGameSkillAward,
-				computerSupport:     supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, hold: supportHeldInCombat, groundSlotOnly: true, shield: shieldNone},
-				absentFloorPercent:  95,
-				cellEvent:           cellEventRelocating,
-				cellMoveStand:       scriptedOrderReset{state: actorStateAcquire, destination: clearOrderDestination},
-				orders:              orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true},
-				cellMoveSkipsOrigin: true,
-				castApproach:        firstGameCastApproach,
-				castPayTime:         payAtAdmission,
-				scriptRows:          firstGameRows,
-				fogOwners:           fogOwnOnly,
-				healArm:             healArmHumanUnits,
-				selfMark:            selfMarkNone,
-				pickupIndex:         pickupIndexStored,
-				castRecovery:        castRecoveryClamped,
-				dropGold:            dropGoldCheckedHead,
-				itemCast:            itemCastScroll,
+				buildings:             firstGameBuildings,
+				dropsEmptyScript:      true,
+				scrollPointer:         true,
+				scoreEffectSpell:      20,
+				blow:                  firstGameBlow,
+				skillAward:            firstGameSkillAward,
+				computerSupport:       supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, hold: supportHeldInCombat, groundSlotOnly: true, shield: shieldNone},
+				absentFloorPercent:    95,
+				cellEvent:             cellEventRelocating,
+				cellMoveStand:         scriptedOrderReset{state: actorStateAcquire, destination: clearOrderDestination},
+				orders:                orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true},
+				cellMoveSkipsOrigin:   true,
+				castApproach:          firstGameCastApproach,
+				castPayTime:           payAtAdmission,
+				scriptRows:            firstGameRows,
+				fogOwners:             fogOwnOnly,
+				healArm:               healArmHumanUnits,
+				selfMark:              selfMarkNone,
+				pickupIndex:           pickupIndexStored,
+				castRecovery:          castRecoveryClamped,
+				dropGold:              dropGoldCheckedHead,
+				itemCast:              itemCastScroll,
+				tracesTriggers:        false,
+				retimeAllCellEffects:  false,
+				sessionSackPass:       false,
+				sessionBless:          false,
+				silentDiplomacyColumn: false,
 			}
 		}},
 		rowtable.Row[func() gameProfile]{Name: "rom2", Value: func() gameProfile {
@@ -450,6 +460,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				itemCast:                   itemCastAny,
 				sessionSackPass:            true,
 				sessionBless:               true,
+				silentDiplomacyColumn:      true,
 				tickClock:                  nativeTickClock,
 				buildingCasters:            buildingCastersBuilt,
 				outposts:                   true,
@@ -585,6 +596,10 @@ func (w *World) paysNoReward(e Entity) bool {
 
 // SpellGame is the game whose spell effect rules this World's driver takes.
 func (w *World) SpellGame() rules.SpellGame { return w.game.spellGame }
+
+// SilentDiplomacyColumn reports whether the Diplomacy Settings window carries
+// the fourth, silent relation column, relation bit 4.
+func (w *World) SilentDiplomacyColumn() bool { return w.game.silentDiplomacyColumn }
 
 // NativeMovers reports a World whose actors hold no Mover record, so a SAVE
 // writes no constructed mover byte for a body the World no longer holds.
