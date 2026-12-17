@@ -299,20 +299,20 @@ func worldCarrierSet() []worldCarrier {
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatModGlobals},
 			town: map[carrierTownPoint]func(carrierTown) error{
 				townCapture:     func(c carrierTown) error { c.s.globals = c.t.globals; return nil },
-				townRestore:     restoreModGlobals,
-				townMarked:      restoreModGlobals,
-				townGuestReturn: restoreModGlobals,
-				townWinRefused:  restoreModGlobals,
-				townWin:         carryModGlobals}},
+				townRestore:     globalKind.restore,
+				townMarked:      globalKind.restore,
+				townGuestReturn: globalKind.restore,
+				townWinRefused:  globalKind.restore,
+				townWin:         globalKind.carry}},
 		{home: "World mod document registers, from the campaign store on the town or a loaded SAV's state, over the registers of the mod that plays the mission",
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatModDocuments},
 			town: map[carrierTownPoint]func(carrierTown) error{
 				townCapture:     func(c carrierTown) error { c.s.registers = c.t.registers; return nil },
-				townRestore:     restoreModRegisters,
-				townMarked:      restoreModRegisters,
-				townGuestReturn: restoreModRegisters,
-				townWinRefused:  restoreModRegisters,
-				townWin:         carryModRegisters}},
+				townRestore:     registerKind.restore,
+				townMarked:      registerKind.restore,
+				townGuestReturn: registerKind.restore,
+				townWinRefused:  registerKind.restore,
+				townWin:         registerKind.carry}},
 		{home: "World win of a mod mission whose row names a report, waiting on the town until a talk room plays it (DIV-5771)",
 			town: map[carrierTownPoint]func(carrierTown) error{
 				townCapture:     func(c carrierTown) error { c.s.reports = c.t.reports; return nil },
@@ -463,7 +463,7 @@ func seatModGlobals(c carrierSeat) error {
 	held, stored := c.ms.World.ScriptGlobals(), c.r.town.modGlobals()
 	var list []sim.ScriptGlobal
 	for _, g := range c.table.Mods.Globals.Of(m.Mod) {
-		v := stored.valueOf(m.Mod, g)
+		v := globalOf(stored, m.Mod, g)
 		if i := slices.IndexFunc(held, func(h sim.ScriptGlobal) bool { return h.ID == g.ID }); i >= 0 {
 			v = held[i].Value
 		}
@@ -529,22 +529,6 @@ func seatModDocuments(c carrierSeat) error {
 		list = append(list, seat)
 	}
 	return c.ms.World.SeatDocumentRegisters(list)
-}
-
-// restoreModGlobals puts a Snapshot's globals on the town.
-func restoreModGlobals(c carrierTown) error {
-	c.t.globals = c.s.globals
-	return nil
-}
-
-// carryModGlobals keeps on the town, as its mod's entry in the campaign
-// store, the globals the won mission's World holds; a World that holds none
-// leaves the store as it is.
-func carryModGlobals(c carrierTown) error {
-	if c.t != nil && c.w != nil && c.won != nil {
-		c.t.globals = c.t.globals.with(c.won.Mod, c.w.ScriptGlobals())
-	}
-	return nil
 }
 
 // seatTownDiaries gives a fresh mission the Diaries the town's knowledge
@@ -933,3 +917,9 @@ func loadedRecordOf(state *SnapshotSAVDocument) sim.LoadedRecord {
 	}
 	return sim.LoadedDocument
 }
+
+// townGlobals is the mod globals field, written here only.
+func townGlobals(t *Town) *modGlobalStore { return &t.globals }
+
+// townRegisters is the mod registers field.
+func townRegisters(t *Town) *modRegisterStore { return &t.registers }

@@ -292,7 +292,7 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 		return err
 	}
 	mark := modMark{Format: modMarkFormat, SetDigest: set.Digest(), SetRecord: set.Record(), Domain: domain, Items: standIns, Layers: layers,
-		Globals: globals.mark(), Documents: documents.mark(), Reports: reports.mark(), Dead: slices.Clone(dead)}
+		Globals: globalKind.mark(globals), Documents: registerKind.mark(documents), Reports: reports.mark(), Dead: slices.Clone(dead)}
 	payload, err := json.Marshal(mark)
 	if err != nil {
 		return err
@@ -477,12 +477,12 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 				strings.Join(mod.Differences(saw, active), "; ")}
 	}
 	load := modMarkLoad{saved: saved, layers: mark.Layers, changed: changed}
-	globals, err := markedGlobals(mark.Globals)
+	globals, err := globalKind.unmark(mark.Globals)
 	if err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
-	load.globals = globals.admitted(ctx)
-	if load.documents, err = markedRegisters(mark.Documents); err != nil {
+	load.globals = admittedGlobals(globals, ctx)
+	if load.documents, err = registerKind.unmark(mark.Documents); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
 	if load.reports, err = markedReports(mark.Reports); err != nil {

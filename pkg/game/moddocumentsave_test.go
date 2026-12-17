@@ -47,7 +47,7 @@ func TestModDocumentRegistersSaveAndLoad(t *testing.T) {
 
 	// The win hands the registers to the town's store, kept with their state.
 	town := &Town{}
-	if err := carryModRegisters(carrierTown{t: town, w: w, won: &mod.Mission{Mod: modID}}); err != nil {
+	if err := registerKind.carry(carrierTown{t: town, w: w, won: &mod.Mission{Mod: modID}}); err != nil {
 		t.Fatal(err)
 	}
 	want := modRegisterStore{modID: {

@@ -26,10 +26,8 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/game.seatTownPurse":                                          {worldCarrierSet},
 	"againrom/pkg/game.seatModGlobals":                                         {worldCarrierSet},
 	"againrom/pkg/game.seatModDocuments":                                       {worldCarrierSet},
-	"againrom/pkg/game.carryModGlobals":                                        {worldCarrierSet},
-	"againrom/pkg/game.restoreModGlobals":                                      {worldCarrierSet},
-	"againrom/pkg/game.carryModRegisters":                                      {worldCarrierSet},
-	"againrom/pkg/game.restoreModRegisters":                                    {worldCarrierSet},
+	"againrom/pkg/game.modKind.carry":                                          {worldCarrierSet},
+	"againrom/pkg/game.modKind.restore":                                        {worldCarrierSet},
 	"againrom/pkg/game.carryModReport":                                         {worldCarrierSet},
 	"againrom/pkg/game.restoreModReports":                                      {worldCarrierSet},
 	"againrom/pkg/game.carryRegistryDead":                                      {worldCarrierSet},
@@ -129,6 +127,7 @@ var worldCarrierFields = map[string][]string{
 	"againrom/pkg/game.Snapshot.loadedDocument": nil,
 	"againrom/pkg/game.Town.knowledge":          nil,
 	"againrom/pkg/game.Town.globals":            nil,
+	"againrom/pkg/game.Town.registers":          nil,
 	"againrom/pkg/game.Mission.DeadArt":         nil,
 }
 

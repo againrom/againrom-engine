@@ -23,7 +23,7 @@ func fameGlobal(modID string, initial int32) mod.GlobalData {
 
 // offerFameStore is a campaign store holding fame at v for mod modID.
 func offerFameStore(modID string, v int32) modGlobalStore {
-	return modGlobalStore{}.with(modID, []sim.ScriptGlobal{{ID: 3, Value: v}})
+	return globalKind.with(modGlobalStore{}, modID, []sim.ScriptGlobal{{ID: 3, Value: v}})
 }
 
 // globalTownFront is the first game's layer front with mod m's towns file

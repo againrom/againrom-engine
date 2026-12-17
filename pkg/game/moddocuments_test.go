@@ -164,7 +164,7 @@ func TestModDocumentRegistersRound(t *testing.T) {
 		Documents: docs,
 		Items: []mapload.ModItem{{Mod: "mill-letters", Key: mapload.FolderKey(1), Code: lettersCode, Treasure: true, Register: 1},
 			{Mod: "mill-letters", Key: mapload.FolderKey(2), Code: caseCode, Treasure: true, Register: 2}}}}
-	town := &Town{registers: modRegisterStore{}.with("mill-letters", ended)}
+	town := &Town{registers: registerKind.with(modRegisterStore{}, "mill-letters", ended)}
 	if err := seatModDocuments(carrierSeat{r: missionRequest{n: 1, town: town}, table: seatTable, ms: &Mission{World: next}}); err != nil {
 		t.Fatal(err)
 	}
