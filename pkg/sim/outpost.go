@@ -136,6 +136,11 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 		o.Countdown = o.Reload
 		for _, i := range members {
 			t := w.passiveHoldings(i)
+			// The member comes back with the weapon definition its class gave
+			// it, so a built-in weapon stays on the body at death.
+			if live := w.equipment[i][slotWeapon]; !t.Worn[slotWeapon].Empty() && live.innateWeapon() {
+				t.Worn[slotWeapon].SourceEquipment.Definition = live.SourceEquipment.Definition
+			}
 			body := passiveEntity(w.entities[i])
 			t.Body = &body
 			o.Members = append(o.Members, t)
