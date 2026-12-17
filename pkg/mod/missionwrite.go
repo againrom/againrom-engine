@@ -63,7 +63,7 @@ func missionPairs(m Mission) ([]missionPair, error) {
 			p = append(p, missionPair{"after", strconv.Itoa(m.After)})
 		}
 		for _, v := range []missionPair{{"class", m.Class}, {"sex", m.Sex}} {
-			if v.value != "" {
+			if v.value != "" && !m.Campaign() {
 				p = append(p, missionPair{v.key, str(v.key, v.value)})
 			}
 		}

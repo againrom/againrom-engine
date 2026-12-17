@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] Trying a mod from the editor with F5 no longer fails on a replacing mission that kept a hero class or sex from an earlier guest setting: the editor does not write them for a replacing mission.
 - [BASE] A flying spell whose effect speed is 0 in a mod is refused at cast: no mana is spent and nothing is launched.
 - [BASE] A script distance check reads each coordinate as its low byte, so a centre at 512 counts as 0, as in the original; shipped maps stay below 256 and are unchanged.
 

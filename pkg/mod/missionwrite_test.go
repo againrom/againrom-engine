@@ -29,6 +29,22 @@ func TestMissionWriterKeepsSourceAndChangesOnlyTheSelectedValue(t *testing.T) {
 	}
 }
 
+func TestMissionWriterDropsHeroWordsOfAReplacingMission(t *testing.T) {
+	m := Mission{Kind: MissionReplace, Key: "m10", Number: 10, Map: "maps/m10.almx", MainParty: true, Class: "mage", Sex: "female"}
+	got, err := WriteMissions(nil, nil, []Mission{m})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(got, []byte("class")) || bytes.Contains(got, []byte("sex")) {
+		t.Fatalf("replacing mission carries hero words:\n%s", got)
+	}
+	m.Kind, m.After = MissionGuest, 5
+	got, err = WriteMissions(nil, nil, []Mission{m})
+	if err != nil || !bytes.Contains(got, []byte(`class = "mage"`)) && !bytes.Contains(got, []byte(`class   = "mage"`)) {
+		t.Fatalf("guest lost its class: %v\n%s", err, got)
+	}
+}
+
 func TestMissionWriterPartyOptionalsAndReorder(t *testing.T) {
 	empty := ""
 	a := Mission{Kind: MissionGuest, Key: "first", Number: 25, Map: "a.alm", After: 20, Party: []GuestMember{{Character: "npc22", RowGear: RowGear{Weapon: &empty, Armour: []string{}}}},
