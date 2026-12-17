@@ -1544,29 +1544,16 @@ func (w *World) runCheck(c ScriptCheck, i int32, tr *ScriptTrace) {
 		}
 
 	case ScriptCheckItemDistance:
-		// THE ITEM-GATED DISTANCE (1033 B2, `TRIG-CHECK-052`). THE NODE'S OWN X/Y
-		// ARE READ 8 BITS WIDE, and the unit's position is not. `TRIG-CHECK-052`
-		// names the two one-byte loads (node offsets 0x8 and 0xc)
-		// against the unit's position taken whole from its own
-		// position object (`[unit+0x10]`), and `TRIG-CHECK-054` classes that width
-		// as an ENGINE READ WIDTH rather than a stored field: lifting it changes
-		// no shipped file. So the mask goes on the PARAMETERS, the same place
-		// check 14's own arm puts it, and the result is masked as well because the
-		// arm masks before its store.
-		//
-		// NO SHIPPED NODE REACHES THE TRUNCATION: `TRIG-CHECK-054` gives the
-		// widest authored X/Y in the whole corpus as 116/130, both inside 8
-		// bits, on both roots. The mask is the read width reproduced, not a
-		// behaviour any shipped map exercises.
-		//
-		// This does NOT settle scriptDistance's own open byte-width clause,
-		// which is about whether the helper masks the coordinates it
-		// subtracts. That question is unchanged and still Medium; what is
-		// settled here is how wide THIS ARM loads its own two parameters.
+		// THE ITEM-GATED DISTANCE (1033 B2, `TRIG-CHECK-052`). The node's own X/Y
+		// are read 8 bits wide, and the helper masks every coordinate it
+		// subtracts, so the mask that stood on these two parameters is gone.
+		// `TRIG-CHECK-054` gives the widest authored X/Y as 116/130, inside 8
+		// bits; no shipped node reaches the truncation, which is the read width
+		// reproduced (R2-ENGINE-4150).
 		v := int32(0xff)
 		if c.HasItem {
 			if i := indexOfEntity(w.entities, c.Unit); i >= 0 && containerHolds(w.carried[i], c.Item) {
-				v = scriptByte(scriptDistance(e.X, e.Y, c.Args[0]&0xff, c.Args[1]&0xff))
+				v = scriptByte(scriptDistance(e.X, e.Y, c.Args[0], c.Args[1]))
 			}
 		}
 		write(v)
@@ -2592,48 +2579,22 @@ func scriptVIPDead(e Entity) bool {
 	return scriptDead(e) && e.InLife(LifeBones)
 }
 
-// scriptDistance is the distance a check measures.
-//
-// WHICH METRIC THAT IS used to be THE ONE THING IN THIS FILE THE EVIDENCE DID
-// NOT FIX; TRIG-DIST-014 closes it, at High. Every arm that measures a
-// distance calls into this same helper, and read at instruction level it is
-// fifteen instructions returning max(|dx|, |dy|) — no multiply, no FSQRT, no
-// FILD, and no addition of the two terms anywhere in it. Both rivals are
-// excluded by the instructions actually present, not by analogy — though the
-// analogy also holds: Chebyshev is the metric every other located distance
-// helper in this engine computes, too — the acquisition radius, the guard
-// spread, the wander threshold, the substitute-goal rings and the route
-// budget are all whole-cell Chebyshev.
-//
-// IT IS A SEAM ON PURPOSE: one function, and every arm that measures a distance
-// goes through it, so the day a further arm needs one this is the only edit.
-//
-// What TRIG-DIST-014 does NOT close is its byte-width clause, and that stays
-// open at Medium: whether the original masks its coordinates to a byte before
-// subtracting them, or subtracts at full width and masks only the answer.
-// TRIG-CHECK-052 does not close it either. It settles how wide check 16 loads
-// its OWN two parameters — 8 bits, at two named instructions — which is a
-// property of that arm's parameter read and says nothing about the coordinates
-// this helper subtracts; check 16 masks its parameters at the call site for
-// that reason. This function takes the second reading — it hands back the unmasked int64
-// difference, and a caller that needs the byte truncates the RESULT through
-// scriptByte rather than truncating ax/ay/bx/by going in. That ordering is
-// reproduced, not proven, and the two would disagree on a map built to make a
-// coordinate wrap exactly at the byte boundary.
-//
-// The arithmetic is int64 so that two int32 coordinates at opposite ends of the
-// range cannot wrap into a small, plausible distance.
+// scriptDistance is the distance a check measures: Chebyshev, max(|dx|, |dy|),
+// of two byte cells. Each coordinate is masked to its low byte before
+// subtracting (R2-ENGINE-4150, TRIG-DIST-014). One function, and every arm
+// that measures a distance goes through it.
 func scriptDistance(ax, ay, bx, by int32) int64 {
-	dx, dy := intmath.Abs(int64(ax)-int64(bx)), intmath.Abs(int64(ay)-int64(by))
+	dx := intmath.Abs(int64(ax&0xff) - int64(bx&0xff))
+	dy := intmath.Abs(int64(ay&0xff) - int64(by&0xff))
 	if dx > dy {
 		return dx
 	}
 	return dy
 }
 
-// scriptByte is the truncation two distance arms apply to their answer: the low
-// byte, so a distance of 300 measures 44 and a map cannot tell it from one of 44.
-// It is the arm's own mask and is reproduced rather than widened.
+// scriptByte truncates a distance to its low byte. The helper now masks every
+// coordinate, so its answer already fits a byte and this is a no-op there; it
+// stays on the callers as the shape of the arm's own store.
 func scriptByte(v int64) int32 { return int32(v & 0xff) }
 
 // setRegister writes a COMPILED subscript, which NewScript has already bounded.
