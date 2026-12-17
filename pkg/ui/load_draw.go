@@ -294,9 +294,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			}
 		}
 	}
-	if paint := v.role().paintExtra; paint != nil {
-		paint(a, s.pix, font, v, pointer, hover)
-	}
+	v.role().side.draws(a, s.pix, font, v, pointer, hover)
 	if !page.Message.Empty() {
 		a.drawPageMessage(s.pix, font, v)
 	}

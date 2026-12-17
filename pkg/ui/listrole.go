@@ -39,16 +39,9 @@ type listRole struct {
 	keepsMenuRow bool
 	// reports: closing shows the chosen text on the menu's message line.
 	reports bool
-	// poll updates a live role each frame and reports whether it left the page.
-	poll func(f *flow) bool
-	// stepExtra handles controls beside the list and reports whether input was taken.
-	stepExtra func(a *App, v pageView, in appInput, p image.Point, pointerOK bool) bool
-	// paintExtra draws controls beside the list on the shared page canvas.
-	paintExtra func(a *App, dst *image.RGBA, font *text.Font, v pageView, pointer image.Point, pointerOK bool)
-	// canAccept reports whether Ok may act on the current page state.
-	canAccept func(f *flow, v pageView) bool
-	// canMoveList reports whether local keys and pointer may move the list cursor.
-	canMoveList func(f *flow) bool
+	// side is what the role adds beside the list; nil adds nothing. The page
+	// reads it through the side's methods and never asks which role is open.
+	side *listSide
 }
 
 // listing is a role's rows: the saves behind them, the rows drawn, the
@@ -127,20 +120,22 @@ func mapListRole(items []MapChoiceItem, onDone func(MapChoiceResult)) *listRole 
 		},
 		chooses:      true,
 		keepsMenuRow: true,
-		poll:         (*flow).pollMapChoice,
-		stepExtra:    (*App).stepMapChoiceExtras,
-		paintExtra:   (*App).paintMapChoiceExtras,
-		canAccept: func(f *flow, v pageView) bool {
-			if !f.mapChoiceWords().Extras {
-				return len(v.saves) > 0
-			}
-			if !f.loadUI.choice.canChoose() || v.list == nil {
-				return false
-			}
-			_, ok := v.list.Choose()
-			return ok
+		side: &listSide{
+			poll:        (*flow).pollMapChoice,
+			step:        (*App).stepMapChoiceExtras,
+			paint:       (*App).paintMapChoiceExtras,
+			canMoveList: func(f *flow) bool { return f.loadUI.choice.canMoveList() },
+			canAccept: func(f *flow, v pageView) bool {
+				if !f.mapChoiceWords().Extras {
+					return len(v.saves) > 0
+				}
+				if !f.loadUI.choice.canChoose() || v.list == nil {
+					return false
+				}
+				_, ok := v.list.Choose()
+				return ok
+			},
 		},
-		canMoveList: func(f *flow) bool { return f.loadUI.choice.canMoveList() },
 	}
 }
 
@@ -469,3 +464,37 @@ func (f *flow) characterDeletes() (func(string) bool, func(string) (func() error
 	c := f.pages.characterFiles
 	return c.CanDelete, c.PrepareDelete
 }
+
+// listSide is what a role adds beside the list, read by the one list page.
+// A nil side or field is the plain page.
+type listSide struct {
+	poll        func(f *flow) bool // updates each frame; true when it left the page
+	step        func(a *App, v pageView, in appInput, p image.Point, pointerOK bool) bool
+	paint       func(a *App, dst *image.RGBA, font *text.Font, v pageView, pointer image.Point, pointerOK bool)
+	canAccept   func(f *flow, v pageView) bool
+	canMoveList func(f *flow) bool
+}
+
+func (s *listSide) polls() bool { return s != nil && s.poll != nil }
+
+func (s *listSide) pollOnce(f *flow) bool { return s.polls() && s.poll(f) }
+
+func (s *listSide) takes(a *App, v pageView, in appInput, p image.Point, ok bool) bool {
+	return s != nil && s.step != nil && s.step(a, v, in, p, ok)
+}
+
+func (s *listSide) draws(a *App, dst *image.RGBA, font *text.Font, v pageView, pointer image.Point, ok bool) {
+	if s != nil && s.paint != nil {
+		s.paint(a, dst, font, v, pointer, ok)
+	}
+}
+
+// gate answers the Ok gate; set is false when there is none.
+func (s *listSide) gate(f *flow, v pageView) (can, set bool) {
+	if s == nil || s.canAccept == nil {
+		return false, false
+	}
+	return s.canAccept(f, v), true
+}
+
+func (s *listSide) moves(f *flow) bool { return s == nil || s.canMoveList == nil || s.canMoveList(f) }

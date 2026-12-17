@@ -361,13 +361,13 @@ func (a *App) stepPage(v pageView, in appInput) {
 		return
 	}
 	role := v.role()
-	if role.poll != nil {
-		if role.poll(f) {
+	if role.side.polls() {
+		if role.side.pollOnce(f) {
 			a.syncViewerLayout()
 			return
 		}
 		defer func() {
-			if f.screen == role.shownOn && f.loadUI.openRole() == role && role.poll(f) {
+			if f.screen == role.shownOn && f.loadUI.openRole() == role && role.side.pollOnce(f) {
 				a.syncViewerLayout()
 			}
 		}()
@@ -381,7 +381,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 		return
 	}
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
-	if role.stepExtra != nil && role.stepExtra(a, v, in, p, ok) {
+	if role.side.takes(a, v, in, p, ok) {
 		return
 	}
 	if in.PaneMode && v.page.keyboardFocus {
@@ -422,7 +422,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 			v.ui.rowPressed = false
 			e.listFocus = true
 		}
-		canMove := role.canMoveList == nil || role.canMoveList(f)
+		canMove := role.side.moves(f)
 		if (!v.page.keyboardFocus || e.focus == saveListControl) && canMove {
 			stepPageListKeys(l, in, v.page.wheel, !role.named)
 		}
@@ -480,7 +480,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 		}
 		_, onRow := box.RowAt(p)
 		if !v.confirming() && hit && c == saveListControl {
-			if role.canMoveList != nil && !role.canMoveList(f) {
+			if !role.side.moves(f) {
 				v.ui.rowPressed = false
 			} else if v.ui.pressRow(l, onRow, rowOK, row, in.PrimaryDouble, !v.page.activateRows) {
 				return
