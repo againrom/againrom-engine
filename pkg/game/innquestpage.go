@@ -325,7 +325,7 @@ func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, ti
 	card, _ := sim.InnCardOf(o.Kind)
 	switch card.Subject {
 	case sim.InnSubjectKey:
-		return o.Class, 0, image.Point{}, false
+		return o.Class, max(int(o.Level), 1), image.Point{}, false
 	case sim.InnSubjectUnit, sim.InnSubjectHero:
 		e, ok := w.Entity(sim.EntityID(o.Subject))
 		if !ok {
@@ -432,6 +432,12 @@ func (t *townScreen) questLandmark(w *sim.World, at image.Point) string {
 	return name
 }
 
+// unitNameWithLevel is a unit's name with its level in square brackets, the one
+// form every card and page uses; a level below one reads as the first.
+func unitNameWithLevel(name string, level int) string {
+	return fmt.Sprintf("%s[%d]", name, max(level, 1))
+}
+
 // questCardText is an offer's card line, main text row 284+kind formatted
 // as the owner's pictures show it: a unit's name carries its level.
 func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
@@ -445,7 +451,7 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 	}
 	class, _, at, placed := t.questTarget(w, o)
 	name, _ := ui.DisplayName(ui.InspectionUnit, "", int(class), &t.in.Words)
-	name = fmt.Sprintf("%s(%d)", name, max(o.Level, 1))
+	name = unitNameWithLevel(name, int(o.Level))
 	if card.Placed && !placed {
 		return ""
 	}
