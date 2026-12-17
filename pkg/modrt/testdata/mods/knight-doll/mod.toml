@@ -1,0 +1,8 @@
+id          = "knight-doll"
+title       = "Knight doll"
+version     = "1.0.0"
+author      = "Againrom"
+description = "Holds a paper doll of its own."
+api         = 1
+applies-to  = ["rom1"]
+entry       = "main.star"

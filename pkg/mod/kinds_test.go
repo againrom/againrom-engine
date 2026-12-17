@@ -28,6 +28,7 @@ var kindFixtures = map[string]string{
 	"settings":      "skill-cap",
 	"globals":       "mill-globals",
 	"documents":     "mill-letters",
+	"dolls":         "knight-doll",
 }
 
 // Every declared kind has a name, a file a packed mod can hold, a key, a

@@ -98,6 +98,7 @@ var modDataAppliers = map[string]modDataApply{
 		r.override(overrides)
 		return err
 	},
+	"dolls": func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModDolls(d.Dolls) },
 	"objects": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
 		overrides, err := f.setModObjects(d)
 		r.override(overrides)

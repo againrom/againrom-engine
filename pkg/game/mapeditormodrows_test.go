@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 	"image/color"
+	"image/draw"
 	"maps"
 	"os"
 	"path/filepath"
@@ -328,6 +329,25 @@ func TestModSpeakersPageEditsSpeakers(t *testing.T) {
 			if _, held := s.workspace.Project.Files[wantFile]; held {
 				t.Fatal("removing the speaker left its picture")
 			}
+			dollPNG := func(w, h int) string {
+				img := image.NewRGBA(image.Rect(0, 0, w, h))
+				draw.Draw(img, image.Rect(10, 10, 60, 90), image.NewUniform(color.RGBA{R: 200, G: 40, A: 255}), image.Point{}, draw.Src)
+				p := filepath.Join(t.TempDir(), "doll.png")
+				if err := os.WriteFile(p, witness.Bytes(t, img), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return p
+			}
+			pageRefused(t, s, ui.ModDollsScope, dollsAddKey, dollPNG(10, 10), "")
+			pageStep(t, s, ui.ModDollsScope, dollsAddKey, dollPNG(dollPictureSize().X, dollPictureSize().Y))
+			held, err := s.heldRows(s.workspace.Project, nil, mod.DollsFile)
+			if err != nil || len(held.Dolls.Dolls) != 1 || held.Dolls.Dolls[0].Face != mod.MinDollFace || len(held.Dolls.Dolls[0].PictureBytes) == 0 {
+				t.Fatalf("the doll: %+v, %v", held.Dolls, err)
+			}
+			pageStep(t, s, ui.ModDollsScope, "doll.0.figure", "2")
+			pageStep(t, s, ui.ModDollsScope, "doll.0.face", "70")
+			pageRefused(t, s, ui.ModDollsScope, "doll.0.face", "3", "")
+			pageStep(t, s, ui.ModDollsScope, "doll.0.remove", "")
 			undoAll(t, s)
 			if len(s.workspace.Project.Files[mod.SpeakersFile]) != 0 || !maps.Equal(tree(t, folder), before) {
 				t.Fatal("undo left a speaker")

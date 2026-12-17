@@ -205,6 +205,8 @@ var modRowPages = []ModRowPage{
 		[]ModRowAdd{{Key: "newspeaker", Help: "a speaker named New speaker; value is its png of the computer, imported into the mod"}}, ""},
 	{ModGlobalsScope, "global.N: name, initial, note (in the page's language), id and users (lines)",
 		[]ModRowAdd{{Key: GlobalNewKey, Help: "a global of the first free number, called global<number>; no value"}}, ""},
+	{ModDollsScope, "doll.N: figure (mfighter, mmage, ffighter, fmage or 1 to 4), face (64 to 127), picture (a png of the computer, imported into the mod), file (line), remove",
+		[]ModRowAdd{{Key: "newdoll", Help: "a doll of the first figure at its first free face; value is its 160x240 png of the computer, imported into the mod"}}, ""},
 	{ModDocumentsScope, "register.N: name, icon (a png path; empty: stock), id, users, addtext, addpicture (a png path), remove; register.N.entry.M: text or picture (a png path), users, remove",
 		[]ModRowAdd{{Key: DocumentNewKey, Help: "a register of the first free number; no value"}}, ""},
 	{ModStructuresScope, "structure.N: name, height, health, hover (1 or 0), picture, destroyed, info (png paths), key and file lines, remove (a placed class asks)",
@@ -245,6 +247,7 @@ var modRowCopies = map[string][]ModRowCopy{
 	ModCompanionsScope: {{Kind: "join", Add: "newjoin", Shown: []string{"building", "state", "remove"}}},
 	ModSettingsScope:   {{Kind: "setting", Add: "newsetting", Texts: []string{"label"}, Shown: []string{"remove"}}},
 	ModSpeakersScope:   {{Kind: "speaker", Add: "newspeaker", From: "file", Pictures: []string{"file", "picture"}, Shown: []string{"remove"}}},
+	ModDollsScope:      {{Kind: "doll", Add: "newdoll", From: "file", Pictures: []string{"file", "picture"}, Shown: []string{"remove"}}},
 	ModGlobalsScope:    {{Kind: "global", Add: GlobalNewKey, Key: "name", Shown: []string{"id", "users", "remove"}}},
 }
 

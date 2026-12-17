@@ -31,6 +31,7 @@ mission number. Only the manifest is required.
 | terrain | `data/terrain.toml` | TOML subset; 8-bit BMP strips | held file; strip group via install path | shared |
 | globals | `data/globals.toml` | TOML subset | held file | shared; a note per language |
 | documents | `data/documents.toml`, `assets/documents/*.png` | TOML subset; PNG | held file; register icon and entry picture | shared; text keys |
+| dolls | `data/dolls.toml`, `assets/dolls/*.png` | TOML subset; PNG | held file; row picture | shared |
 | missions | `data/missions.toml` | TOML subset | held file; row map and texts | shared; {lang} in map |
 | towns | `data/towns.toml`, `assets/towns/**/*.json`, `assets/towns/**/*.bmp` | TOML subset; JSON; BMP; UTF-8 TXT | held file; description; mod: art; talk install path | shared; talk texts per language |
 | speakers | `data/speakers.toml`, `assets/speakers/*.png` | TOML subset; PNG faces | held file; row picture | shared |
@@ -126,6 +127,7 @@ kind, and a file the game would refuse is refused there, with the same message:
 |---|---|---|
 | items | `.png` | an item picture, 1 to 80 pixels a side |
 | bodies | `.png` | a readable PNG sheet |
+| dolls | `.png` | a 160 by 240 picture, each pixel clear or opaque, at most 256 colours |
 | speakers | `.png` | a face of the message window's size |
 | towns | `.json` | a town description |
 | towns | `.bmp` | a 24-bit or 8-bit BMP the game decodes |
@@ -162,6 +164,7 @@ catalog. Every held data file is read automatically before the optional entry sc
 | terrain | `data/terrain.toml` | `group` | configuration | no: a group is one mod's | New terrain tiles, `docs/1573/story.md`, `docs/1890/story.md`, `DIV-4412`, `DIV-4413` |
 | globals | `data/globals.toml` | `id`, from 1 to 1024, within the mod | configuration | no: a global is its mod's own, and a map sees the globals of the mod that plays it | Global variables, `DIV-5108`, `docs/1750/story.md`, `DIV-5421`, `docs/1804/story.md` |
 | documents | `data/documents.toml` | register `id`, from 1 to 64, within the mod; entry `id` within its register | configuration | no: a register is its mod's own | Document registers, `docs/1941/story.md` |
+| dolls | `data/dolls.toml` | `figure` and `face`, a face number from 64 to 127 | configuration | no: two mods serving one figure and face are refused unless `load-after` orders them | Dolls, `docs/1996/story.md` |
 | missions | `data/missions.toml` | `number`; `key` within the mod | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later mission replaces the whole mission; `off` switches a mission off; one guest mission plays after one win | Missions, `docs/1408/story.md`, `docs/1508/story.md`, `DIV-4001` |
 | towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a town, a tavern row or an inn row off | Towns, Tavern rows, Inn rows, `docs/1486/story.md`, `docs/1513/story.md`, `docs/1532/story.md` |
 | speakers | `data/speakers.toml` | `id`, a record number from 20000 to 99999 | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a record off | Speakers, `docs/1624/story.md` |
@@ -3077,6 +3080,23 @@ top, past every number held by this mod's file, by the records the editor has lo
 `data/speakers.toml` of every other mod in the same mods folder. So two mods made apart do not get
 one number by accident. A mod that names a number by hand keeps the merge rule above: the number is
 one record and `load-after` decides which mod's record stands.
+
+## Dolls
+
+`data/dolls.toml` holds a mod's own paper dolls, the bare figure the inventory and character screens
+draw for a hero or unit before its worn layers. A doll is one `[[doll]]` table:
+
+```toml
+[[doll]]
+figure = "mfighter"            # mfighter, mmage, ffighter or fmage
+face = 70                      # 64 to 127; a face the install carries is refused
+picture = "assets/dolls/knight.png"
+```
+
+The picture is a 160 by 240 PNG whose pixels are clear or opaque, with at most 256 colours. A character
+takes the doll by naming the face in `data/characters.toml` (`face = 70`) on a kind of the same figure folder;
+worn layers are drawn over it as over an install's doll. The Dolls page of the editor adds a doll from a PNG at the first free face, edits its figure and face, changes its
+picture and removes it. The file can also be written by hand.
 
 ## Structures
 

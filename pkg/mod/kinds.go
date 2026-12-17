@@ -354,6 +354,24 @@ var dataKinds = []DataKind{
 			return fmt.Sprintf("documents registers=%d entries=%d", len(d.Documents.Registers), n)
 		},
 	},
+	// A doll is the bare figure a character's face number names; the worn
+	// layers are drawn over it as over an install's.
+	{
+		Format: "TOML subset; PNG", Language: "shared", Found: "held file; row picture", State: true,
+		Paths: []string{"assets/dolls/*.png"}, references: []Reference{DollPicture},
+		Name: "dolls", Files: []string{DollsFile}, Key: "`figure` and `face`, a face number from 64 to 127",
+		Class: ConfigurationData, Layer: LayerOwn,
+		Base:   "empty: the install's figure folders stand below the faces a mod's doll takes",
+		Shared: "no: two mods serving one figure and face are refused unless `load-after` orders them",
+		read:   readDolls, write: writeDolls,
+		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftDolls,
+		summary: func(d Data) string {
+			if d.Dolls.Empty() {
+				return ""
+			}
+			return fmt.Sprintf("dolls=%d", len(d.Dolls.Dolls))
+		},
+	},
 	{
 		Format: "TOML subset", Language: "shared; {lang} in map", Found: "held file; row map and texts", State: true,
 		references: []Reference{MissionMap, MissionTexts},
@@ -650,6 +668,8 @@ type Data struct {
 	Before   DataBefore
 	Terrain  TerrainData
 	Speakers SpeakerData
+	// Dolls are the paper dolls each mod declares.
+	Dolls DollData
 	// Structures are the structure classes each mod declares.
 	Structures StructureData
 	// Objects are the object classes each mod declares.
