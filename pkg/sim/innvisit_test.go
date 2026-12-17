@@ -718,12 +718,12 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 	row := innSummons[slices.IndexFunc(innSummons[:], func(r innSummonsRow) bool { return r.kind == summons })]
 	count := int(byKind[summons].Count)
 	for n := range count {
-		w.entities = append(w.entities, unit(EntityID(20+n), SelfSlot, 3, 2, 0, row.class, 0))
+		w.entities = append(w.entities, unit(EntityID(20+n), SelfSlot, 3, 2, 0, row.tally.class, 0))
 	}
 	w.checkInnPosts()
 	h := int32(40 * count)
 	want := h * h >> 3
-	if row.fifth {
+	if row.tally.reward == tallyFifth {
 		want = h * h / 5
 	}
 	if q := byKind[summons]; q.State != innFinished || q.Reward != want || w.entities[len(w.entities)-1].HP != -50 {

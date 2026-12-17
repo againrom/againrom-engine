@@ -42,7 +42,7 @@ func (t *townScreen) AtTownShop() bool {
 // campaign map's Inn shows its delivery list; an Inn whose board names a
 // visit page, as a session map's does, shows it.
 func (t *townScreen) AtTownSquare() bool {
-	if t == nil || t.visit != nil && t.visit.building.Class == sim.VisitInn && !t.pageBoard().visitPage {
+	if t == nil || t.visit != nil && t.visit.building.Class == sim.VisitInn && !t.pageBoard().has(boardVisitPage) {
 		return false
 	}
 	d, room, loaded := t.composedRoom()

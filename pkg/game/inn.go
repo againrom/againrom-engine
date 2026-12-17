@@ -37,21 +37,33 @@ type innProfile struct {
 	board          innBoard
 }
 
+// innBoardShow is what else an Inn page's board shows beyond its cards and
+// reward captions.
+type innBoardShow uint8
+
+const (
+	boardVisitPage    innBoardShow = 1 << iota // a map visit shows this page, not the delivery list
+	boardHidesRoomTip                          // the room's tip is not shown
+)
+
 // innBoard is what a map visit's Inn page shows of its row; the zero board
 // is a page of the room's own seats, captions and tip. cards: the page
 // seats its cards in the room's quest seat grid under the map-quests
 // plaques. awardCaption: the main text row each caption takes while the
 // page lists a reward; awardColumns: the reward list's cells per row (the
-// list takes the cards' first cell and steps). noRoomTip: the room's tip is
-// not shown. visitPage: a map visit shows this page, not the delivery list.
+// list takes the cards' first cell and steps). shows: the page flags.
 type innBoard struct {
-	cards, noRoomTip, visitPage bool
-	awardCaption                map[int]int
-	awardColumns                int
+	cards        bool
+	shows        innBoardShow
+	awardCaption map[int]int
+	awardColumns int
 }
 
+// has reports whether the board has show flag s.
+func (b innBoard) has(s innBoardShow) bool { return b.shows&s != 0 }
+
 // sessionBoard is the session map Inn's board.
-var sessionBoard = innBoard{cards: true, noRoomTip: true, visitPage: true, awardColumns: 3,
+var sessionBoard = innBoard{cards: true, shows: boardVisitPage | boardHidesRoomTip, awardColumns: 3,
 	awardCaption: map[int]int{mainSlotGetQuest: mainSlotGetAward, mainSlotAboutQuest: mainSlotAboutAward}}
 
 // pageBoard is the shown page's board: its row's on a map visit's page, the

@@ -131,6 +131,29 @@ const (
 	postCount              // enough of the owner's class units near the Inn finish it
 )
 
+// innTrait is what else a kind's offer and quest do beyond the row values.
+type innTrait uint8
+
+const (
+	traitTimed     innTrait = 1 << iota // a time limit drawn from the distance to the target Inn, started on acceptance
+	traitHeldOnly                       // a registered offer names its subject only while active
+	traitWithdraws                      // another player's credit withdraws the quest
+)
+
+// innTally is a sums row's class word and reward divisor.
+type innTally struct {
+	class  int32
+	reward innTallyReward
+}
+
+// innTallyReward names the divisor of a sums quest's reward, h x h.
+type innTallyReward uint8
+
+const (
+	tallyEighth innTallyReward = iota // zero value: square >> 3
+	tallyFifth                        // square / 5
+)
+
 // InnCardArg names one argument of a kind's card line, in the order the
 // row's main text row formats them.
 type InnCardArg uint8
@@ -164,7 +187,8 @@ type InnCard struct {
 
 // innKind is one row of the quest kind table: everything the Inn offer, the
 // arrival and death checks, the store validation and the page read of one
-// kind. A kind is added as a row.
+// kind. A kind is added as a row; traits, pool and tally carry what several
+// rows share.
 type innKind struct {
 	kind uint8
 
@@ -177,7 +201,8 @@ type innKind struct {
 	// list, of the owners admit takes, passing gates; near is the distance
 	// bound, 0 for the map's. The reward is the hero's experience total over
 	// scale for share, otherwise scale x the subject's value x the count (at
-	// least 1). Pooled rows draw once among themselves.
+	// least 1). Rows with the same non-zero pool id draw once among
+	// themselves, in table order.
 	subject InnSubject
 	list    innList
 	admit   innAdmit
@@ -186,19 +211,16 @@ type innKind struct {
 	session bool
 	scale   int32
 	share   bool
-	timed   bool // a time limit drawn from the distance to the target Inn
-	pooled  bool
+	pool    uint8
 	needs   innNeeds
+	traits  innTrait
 
 	// Events.
-	hit      innHitShape
-	withdraw bool // another player's credit withdraws the quest
-	heldOnly bool // an offer's registered quest names its subject only while active
-	post     innPostShape
+	hit  innHitShape
+	post innPostShape
 
 	// Summons rows: the class word counted and the reward divisor.
-	class int32
-	fifth bool
+	tally innTally
 
 	card InnCard
 }
@@ -212,28 +234,28 @@ var innKinds = []innKind{
 	{kind: innHunt, countMin: 1, countMax: innHuntMost, subject: InnSubjectKey, gates: gateOnMap | gateSettled | gateClassA | gateWindow,
 		session: true, scale: 1, hit: hitKey, card: InnCard{Slot: 1, Args: []InnCardArg{InnCardArgCount, InnCardArgName}, Shows: true}},
 	{kind: innKill, countMin: 1, countMax: 1, subject: InnSubjectUnit, list: listTargets, admit: admitStrangers,
-		gates: gateOnMap | gateSettled | gateClassB | gateNear | gateWindow | gateDraws, session: true, scale: 2, hit: hitUnit, heldOnly: true,
+		gates: gateOnMap | gateSettled | gateClassB | gateNear | gateWindow | gateDraws, session: true, scale: 2, hit: hitUnit, traits: traitHeldOnly,
 		card: InnCard{Slot: 0, Args: []InnCardArg{InnCardArgName, InnCardArgRegionAt, InnCardArgLandmarkAt}, Placed: true, Shows: true}},
 	{kind: innGroupKill, party: true, subject: InnSubjectGroup, list: listGroupTargets, admit: admitOutsiders,
-		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 5, hit: hitGroup, heldOnly: true,
+		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 5, hit: hitGroup, traits: traitHeldOnly,
 		card: InnCard{Slot: 2, Args: []InnCardArg{InnCardArgRegionAt, InnCardArgLandmarkAt}, Placed: true, Shows: true}},
 	{kind: innIntercept, place: placeGiver, subject: InnSubjectUnit, list: listIntercepts, admit: admitHostile, near: innNear,
-		gates: gateOnMap | gateClassB | gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 3, hit: hitUnit, withdraw: true, post: postUnit,
+		gates: gateOnMap | gateClassB | gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 3, hit: hitUnit, traits: traitWithdraws, post: postUnit,
 		card: InnCard{Slot: 10, Args: []InnCardArg{InnCardArgName}, Shows: true}},
 	{kind: innRaid, place: placeGiver, party: true, subject: InnSubjectGroup, list: listRaiders, admit: admitHostile, near: innNear,
-		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 6, hit: hitGroup, withdraw: true, post: postGroup,
+		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 6, hit: hitGroup, traits: traitWithdraws, post: postGroup,
 		card: InnCard{Slot: 11, Shows: true}},
 	{kind: innEscort, place: placeOther, subject: InnSubjectUnit, list: listEscorts, admit: admitOwn, gates: gateSettled | gateUnnamed | gateUnoffered,
 		share: true, scale: 33, card: InnCard{Slot: 3, Args: []InnCardArg{InnCardArgRegionDest}, Shows: true}},
-	{kind: innGhosts, place: placeGiver, countMin: 3, countMax: 9, pooled: true, needs: innSummonsNeeds, session: true,
-		post: postCount, class: 0x45, card: InnCard{Slot: 9, Args: []InnCardArg{InnCardArgCount}}},
-	{kind: innSkeletons, place: placeGiver, countMin: 3, countMax: 9, pooled: true, needs: innSummonsNeeds, session: true,
-		post: postCount, class: 0x59, fifth: true, card: InnCard{Slot: 8, Args: []InnCardArg{InnCardArgCount}}},
-	{kind: innZombies, place: placeGiver, countMin: 3, countMax: 9, pooled: true, needs: innSummonsNeeds, session: true,
-		post: postCount, class: 0x52, fifth: true, card: InnCard{Slot: 7, Args: []InnCardArg{InnCardArgCount}}},
+	{kind: innGhosts, place: placeGiver, countMin: 3, countMax: 9, pool: innPoolSummons, needs: innSummonsNeeds, session: true,
+		post: postCount, tally: innTally{class: 0x45}, card: InnCard{Slot: 9, Args: []InnCardArg{InnCardArgCount}}},
+	{kind: innSkeletons, place: placeGiver, countMin: 3, countMax: 9, pool: innPoolSummons, needs: innSummonsNeeds, session: true,
+		post: postCount, tally: innTally{class: 0x59, reward: tallyFifth}, card: InnCard{Slot: 8, Args: []InnCardArg{InnCardArgCount}}},
+	{kind: innZombies, place: placeGiver, countMin: 3, countMax: 9, pool: innPoolSummons, needs: innSummonsNeeds, session: true,
+		post: postCount, tally: innTally{class: 0x52, reward: tallyFifth}, card: InnCard{Slot: 7, Args: []InnCardArg{InnCardArgCount}}},
 	{kind: innRival, subject: InnSubjectOwner, list: listFlagged, admit: admitRivals, gates: gateInn | gateDraws, session: true, scale: 10,
 		hit: hitOwner, card: InnCard{Slot: 12, Args: []InnCardArg{InnCardArgRegionAt}, Shows: true}},
-	{kind: innMessage, place: placeOther, subject: InnSubjectHero, session: true, timed: true, share: true, scale: 50,
+	{kind: innMessage, place: placeOther, subject: InnSubjectHero, session: true, traits: traitTimed, share: true, scale: 50,
 		card: InnCard{Slot: 5, Args: []InnCardArg{InnCardArgMinutes, InnCardArgSeconds, InnCardArgRegionDest}}},
 	{kind: innParcel, place: placeOther, subject: InnSubjectWord, share: true, scale: 100,
 		card: InnCard{Slot: 4, Args: []InnCardArg{InnCardArgRegionDest}}},
@@ -243,6 +265,9 @@ var innKinds = []innKind{
 // spell at an Inn whose flag opens the block.
 var innSummonsNeeds = innNeeds{mage: true, spell: innSummonsSpell, flag: innSummonsFlag}
 
+// innPoolSummons is the pool id of the summons rows.
+const innPoolSummons = 1
+
 // innSummons is the summons rows of the table: the kind a draw of 0, 1 or 2
 // picks, the class word of the units its Inn counts and whether its reward
 // is h x h / 5 or h x h >> 3.
@@ -250,15 +275,14 @@ var innSummons = innSummonsRows()
 
 type innSummonsRow struct {
 	kind  uint8
-	class int32
-	fifth bool
+	tally innTally
 }
 
 func innSummonsRows() []innSummonsRow {
 	var out []innSummonsRow
 	for _, k := range innKinds {
-		if k.pooled {
-			out = append(out, innSummonsRow{k.kind, k.class, k.fifth})
+		if k.pool != 0 {
+			out = append(out, innSummonsRow{k.kind, k.tally})
 		}
 	}
 	return out
@@ -282,6 +306,9 @@ func InnCardOf(kind uint8) (InnCard, bool) {
 	}
 	return card, ok
 }
+
+// has reports whether the row has trait t.
+func (k innKind) has(t innTrait) bool { return k.traits&t != 0 }
 
 // carried reports whether the subject is an item word: put in the hero's
 // pack when the offer is taken, taken from a pack at the target Inn, and
@@ -320,10 +347,10 @@ func (c innOffering) offer(row *innKind) {
 	if n := row.needs; n.mage && (!skillMage(c.hero) || c.hero.KnownSpells&(1<<n.spell) == 0) || site.Flags&n.flag != n.flag {
 		return
 	}
-	if row.pooled {
+	if row.pool != 0 {
 		var pool []*innKind
 		for i := range innKinds {
-			if innKinds[i].pooled {
+			if innKinds[i].pool == row.pool {
 				pool = append(pool, &innKinds[i])
 			}
 		}
@@ -355,7 +382,7 @@ func (c innOffering) offer(row *innKind) {
 	if !ok {
 		return
 	}
-	if row.timed {
+	if row.has(traitTimed) {
 		ticks, ok := w.innMessageTime(site, dest, c.hero)
 		if !ok {
 			return

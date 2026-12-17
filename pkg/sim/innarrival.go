@@ -43,7 +43,7 @@ func (w *World) checkInnPosts() {
 				var counted []int
 				var h uint16
 				for i, e := range w.entities {
-					if e.Owner == q.Owner && e.Class == row.class && near(i) {
+					if e.Owner == q.Owner && e.Class == row.tally.class && near(i) {
 						counted = append(counted, i)
 						h += uint16(e.MaxHP)
 					}
@@ -53,7 +53,7 @@ func (w *World) checkInnPosts() {
 				}
 				square := int32(uint32(h) * uint32(h))
 				q.Reward = square >> 3
-				if row.fifth {
+				if row.tally.reward == tallyFifth {
 					q.Reward = square / 5
 				}
 				q.State = innFinished
@@ -157,7 +157,7 @@ func (w *World) arriveInnQuest(q *InnQuest, event innArrival, now uint32) {
 	case row.escorted() && !event.unitAlive:
 		return
 	case row.carried() && event.carrier != q.Owner,
-		row.timed && now >= q.Start+(q.Duration*1000>>4):
+		row.has(traitTimed) && now >= q.Start+(q.Duration*1000>>4):
 		q.State = innFailed
 		return
 	}
@@ -251,7 +251,7 @@ func (w *World) innKillDeath(e Entity) {
 			if q.Progress >= q.Count {
 				q.State = innFinished
 			}
-		case row.withdraw:
+		case row.has(traitWithdraws):
 			continue
 		}
 		keep = append(keep, q)

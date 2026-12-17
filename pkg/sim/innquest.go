@@ -362,9 +362,9 @@ func (w *World) innNamed(group bool, owner, subject uint32) bool {
 		}
 		row, _ := innKindOf(q.Kind)
 		if group {
-			return row.hit == hitGroup && q.Party == owner && (!row.heldOnly || q.State == innActive)
+			return row.hit == hitGroup && q.Party == owner && (!row.has(traitHeldOnly) || q.State == innActive)
 		}
-		return row.hit == hitUnit && (!row.heldOnly || q.State == innActive)
+		return row.hit == hitUnit && (!row.has(traitHeldOnly) || q.State == innActive)
 	})
 }
 
@@ -789,7 +789,7 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 				return nil, false
 			}
 		}
-		if row.timed {
+		if row.has(traitTimed) {
 			q.Start = w.innTime()
 		}
 		q.State = innActive

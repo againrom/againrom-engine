@@ -66,7 +66,7 @@ func TestInnKindAddedAsTimedEscortRowIsOfferedTakenAndDelivered(t *testing.T) {
 	const added = 14
 	saved := innKinds
 	innKinds = append(slices.Clone(saved), innKind{kind: added, place: placeOther, subject: InnSubjectUnit, list: listEscorts, admit: admitOwn,
-		gates: gateSettled | gateUnoffered, timed: true, share: true, scale: 40,
+		gates: gateSettled | gateUnoffered, traits: traitTimed, share: true, scale: 40,
 		card: InnCard{Slot: 13, Args: []InnCardArg{InnCardArgMinutes, InnCardArgRegionDest}, Shows: true}})
 	t.Cleanup(func() { innKinds = saved })
 
@@ -105,7 +105,7 @@ func TestInnKindAddedAsDeliveryRowCarriesItsOwnForms(t *testing.T) {
 	const added = 15
 	saved := innKinds
 	row, _ := innKindOf(innMessage)
-	row.kind, row.scale, row.timed = added, 20, false
+	row.kind, row.scale, row.traits = added, 20, 0
 	row.card = InnCard{Slot: 14, Args: []InnCardArg{InnCardArgRegionDest, InnCardArgCount}}
 	innKinds = append(slices.Clone(saved), row)
 	t.Cleanup(func() { innKinds = saved })
