@@ -312,3 +312,24 @@ func TestSessionHeroThatFallsAgainIsOfferedTheReturnAgain(t *testing.T) {
 		})
 	}
 }
+
+func TestSessionFallenHeroWaitsForSpaceWithoutEndingTheMap(t *testing.T) {
+	for _, c := range sessionEndCases() {
+		t.Run(c.name, func(t *testing.T) {
+			f, app, _, id, _ := returnSession(t, c)
+			f.live.world.SetMainHeroes(nil)
+			f.live.pending = append(f.live.pending, sim.Damage(id, returnHeroEntity(t, f, id).HP+5000))
+			for tick := 0; tick < returnWait; tick++ {
+				f.live.tick()
+			}
+			returnNotLost(t, f, app)
+			for tick := 0; tick < 40000; tick++ {
+				f.live.tick()
+			}
+			if _, waiting := f.live.waitingHero(); !waiting {
+				t.Fatal("the fallen hero's body left the world while waiting")
+			}
+			returnNotLost(t, f, app)
+		})
+	}
+}

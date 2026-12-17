@@ -40,6 +40,9 @@ func (w *World) settleDecay(c decayCall) decayOutcome {
 	out := decayOutcome{Stage: c.Stage}
 	if !c.Settled {
 		s := w.game.decay.stage(c.HP)
+		if s > decayLast && c.Index >= 0 && w.sessionHeroHeld(&w.entities[c.Index], true) {
+			s = decayLast
+		}
 		if s > decayLast {
 			out.Gone = true
 			out.Expire = c.OnGone.Expire

@@ -108,7 +108,9 @@ func nativeDecayBodyStep(w *World, i int, clk decayClock) bool {
 // sessionActorBodyStep takes one health from a dead-list body on the dead clock.
 func sessionActorBodyStep(w *World, i int, clk decayClock) bool {
 	if clk.Dead {
-		decaySessionHealth(&w.entities[i])
+		if e := &w.entities[i]; !w.sessionHeroHeld(e, false) {
+			decaySessionHealth(e)
+		}
 	}
 	return true
 }
@@ -260,4 +262,10 @@ func decayHeldRecords(w *World, row *decayPassRow, clk decayClock) {
 			r.Source.State.HP, r.Source.State.Stage, r.Source.State.RuntimeID = s.HP, s.Stage, s.RuntimeID
 		}
 	}
+}
+
+// sessionHeroHeld reports a session map's hero body, at the hero floor or, with anyHealth, at any health. The
+// body waits for its return and never leaves the ladder, whatever the blow left.
+func (w *World) sessionHeroHeld(e *Entity, anyHealth bool) bool {
+	return w.visits && decayLadder{heroFloor: true}.heroBody(e.TypeID) && (anyHealth || heroHeld(e.HP))
 }

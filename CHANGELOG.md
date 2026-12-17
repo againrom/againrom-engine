@@ -37,6 +37,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] A fallen hero in a multiplayer session now waits for Space as long as you like; in the first game the body used to rot away after a long wait and the map ended as a lost mission.
 - [ROM2] On the multiplayer character screen the four count labels are yellow and their values light, and the character names are gold, as in the original.
 - [BASE] A unit you bind to a group with Ctrl and a digit now shows that digit at its top-left corner, and the digit moves when you bind the group again.
 - [ROM2] In a quest reward choice the selected reward now lights as in the original, a brighter green cell instead of a whitened one; magic items show the purple haze as in the shop, and the Ally reward shows the gift ally in the left portrait panel.
