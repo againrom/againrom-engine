@@ -546,37 +546,10 @@ func (e *MapEditor) keyEnter(string) error {
 		e.catalogOpen()
 		return nil
 	}
+	if a, ok := promptTable[e.prompt.kind]; ok {
+		return a.accept(e)
+	}
 	switch e.prompt.kind {
-	case promptLeave:
-		return e.leaveSaveAs()
-	case promptNotice:
-		return e.noticeContinue()
-	case promptTestParty:
-		return e.testPartyGo()
-	case promptNewMode:
-		return e.newModeOpen(false)
-	case promptAreaTrigger:
-		e.areaCreate()
-		return nil
-	case promptAreaShared:
-		e.areaSharedContinue()
-		return nil
-	case promptToGroup:
-		e.toGroupChosen()
-		return nil
-	case promptGroupWarn:
-		e.groupWarnGo()
-		return nil
-	case promptScriptForm:
-		e.scriptFormGo()
-		return nil
-	case promptDelete:
-		e.playerDeleteGo()
-		return nil
-	case promptCopyLayers:
-		return e.copyLayersGo()
-	case promptPictureCrop:
-		return e.cropSave()
 	case promptPlace:
 		return nil
 	case promptField, promptWorkspace:

@@ -1696,31 +1696,8 @@ func (e *MapEditor) promptSpecBase() (popupSpec, bool) {
 	if e.prompt.kind == promptPlace && e.message == "" {
 		return popupSpec{}, false
 	}
-	switch e.prompt.kind {
-	case promptLeave:
-		return e.leaveSpec(), true
-	case promptNotice:
-		return e.noticeSpec(), true
-	case promptTestParty:
-		return e.testPartySpec(), true
-	case promptNewMode:
-		return e.newModeSpec(), true
-	case promptAreaTrigger:
-		return e.areaTriggerSpec(), true
-	case promptAreaShared:
-		return e.areaSharedSpec(), true
-	case promptToGroup:
-		return e.toGroupSpec(), true
-	case promptGroupWarn:
-		return e.groupWarnSpec(), true
-	case promptScriptForm:
-		return e.scriptFormSpec(), true
-	case promptDelete:
-		return e.playerDeleteSpec(), true
-	case promptCopyLayers:
-		return e.copyLayersSpec(), true
-	case promptPictureCrop:
-		return e.pictureCropSpec(), true
+	if a, ok := promptTable[e.prompt.kind]; ok {
+		return a.spec(e), true
 	}
 	w := e.popupWide(popPrompt, min(560, e.window.X-16))
 	text := w - 2*popupPad - 60
@@ -2533,42 +2510,8 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 			}
 			return
 		}
-		switch e.prompt.kind {
-		case promptLeave:
-			e.leavePress(p)
-			return
-		case promptNotice:
-			e.noticePress(p)
-			return
-		case promptTestParty:
-			e.testPartyPress(p)
-			return
-		case promptNewMode:
-			e.newModePress(p)
-			return
-		case promptAreaTrigger:
-			e.areaTriggerPress(p)
-			return
-		case promptAreaShared:
-			e.areaSharedPress(p)
-			return
-		case promptToGroup:
-			e.toGroupPress(p, double)
-			return
-		case promptGroupWarn:
-			e.groupWarnPress(p)
-			return
-		case promptScriptForm:
-			e.scriptFormPress(p)
-			return
-		case promptDelete:
-			e.playerDeletePress(p)
-			return
-		case promptCopyLayers:
-			e.copyLayersPress(p)
-			return
-		case promptPictureCrop:
-			e.cropPress(p)
+		if a, ok := promptTable[e.prompt.kind]; ok {
+			a.clicked(e, p, double)
 			return
 		}
 		if e.promptListPress(p) {
