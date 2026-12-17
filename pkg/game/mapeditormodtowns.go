@@ -149,7 +149,7 @@ func (s *mapInspectionEdits) talkAddress(r town.OfferRow) (path, section string,
 		}
 		return "", "", false
 	}
-	if s.townsBook().offerTable() == town.InnTable {
+	if offerRowOf(s.townsBook().offerTable()).Topics {
 		return secondTownText, secondTalkKey(r.NPC, r.Topic), true
 	}
 	path, ok = talkPath(r)
@@ -220,15 +220,7 @@ func talkFile(d *editorModDocument, lang, path string) (rel string, held bool) {
 	return rel, false
 }
 
-func townsOfferName(k town.OfferKey) string {
-	if k.Table == town.InnTable {
-		return fmt.Sprintf("inn.%d.%d.", k.Topic, k.NPC)
-	}
-	if k.Order != 0 {
-		return fmt.Sprintf("offer.%d.%d.%d+%d.", k.Town, k.Chapter, k.NPC, k.Order)
-	}
-	return fmt.Sprintf("offer.%d.%d.%d.", k.Town, k.Chapter, k.NPC)
-}
+func townsOfferName(k town.OfferKey) string { return offerRowOf(k.Table).Name(k) }
 
 // townsFields is W's Towns page: a list of towns, each with its own fields
 // and the table of its tavern offers; an offer's fields are the offer's
@@ -255,7 +247,7 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 	// chooses the character after.
 	add := ui.InspectionField{Key: "add", Label: x.word("editor.towns.offer.add"), Meaning: x.word("editor.towns.offer.add.hint"), Detail: "add",
 		Choices: append([]ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.add")}, cur(0)...)}
-	if book.offerTable() == town.InnTable && len(add.Choices) == 1 {
+	if offerRowOf(book.offerTable()).Topics && len(add.Choices) == 1 {
 		add = workspaceText("add", add.Label, "")
 		add.Meaning, add.Detail = x.word("editor.handout.npc"), "add"
 	}
@@ -286,7 +278,7 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 		}
 		return t.data, t.available, t.err
 	}
-	if book.offerTable() != town.InnTable {
+	if !offerRowOf(book.offerTable()).Topics {
 		// The rows come in the table's order; a town's table reads by chapter.
 		shown = slices.Clone(shown)
 		slices.SortStableFunc(shown, func(a, b town.OfferRow) int { return cmp.Compare(a.Chapter(), b.Chapter()) })
@@ -309,24 +301,24 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 			chapter.Choices = append(chapter.Choices, x.textChoice(chapter.Value, fmt.Sprintf(x.word("editor.towns.chapter"), r.Chapter())))
 		}
 		out = append(out, who)
-		if k.Table == town.TavernTable {
+		if offerRowOf(k.Table).Ordered {
 			out = append(out, s.offerOrderFields(prefix, r)...)
 		}
-		if k.Table == town.InnTable {
+		if offerRowOf(k.Table).Topics {
 			out = append(out, s.offerTopicFields(prefix, k.Table, r)...)
 			out = append(out, workspaceText(prefix+"town", x.word("editor.handout.townid"), strconv.Itoa(r.Town)))
 		} else {
 			out = append(out, mission)
 		}
-		if k.Table == town.InnTable {
+		if offerRowOf(k.Table).Topics {
 			chapter = s.offerStageField(prefix, k.Table, r)
 		}
 		out = append(out, chapter)
-		if k.Table == town.InnTable {
+		if offerRowOf(k.Table).Topics {
 			out = append(out, s.offerFromField(prefix, k.Table, r))
 		}
 		out = append(out, s.offerConditions(prefix, k.Table, r)...)
-		if k.Table != town.InnTable {
+		if !offerRowOf(k.Table).Topics {
 			out = append(out, s.tavernQuestFields(prefix, k.Table, r)...)
 		}
 		if path, section, ok := s.talkAddress(r); ok {
@@ -441,21 +433,16 @@ func (s *mapInspectionEdits) headingLine(key, text string) ui.InspectionField {
 
 // tableShares are the columns of a town's talks table in percent: chapter,
 // character, what it gives, when it sounds; an inn table has two.
-func tableShares(book *townBook) []int {
-	if book.offerTable() == town.InnTable {
-		return []int{45, 55}
-	}
-	return []int{7, 25, 40, 28}
-}
+func tableShares(book *townBook) []int { return offerRowOf(book.offerTable()).Shares }
 
 // talksTable is a town's talks table as one read-only field: the heads and
 // shares of its columns and its rows. Its lines read as one row each, for a
 // host that shows no table.
 func (s *mapInspectionEdits) talksTable(key string, book *townBook, rows []ui.InspectionTableRow) ui.InspectionField {
 	x := s.inspector
-	heads := []string{x.word("editor.towns.head.chapter"), x.word("editor.towns.head.character"), x.word("editor.towns.head.gives"), x.word("editor.towns.head.sounds")}
-	if book.offerTable() == town.InnTable {
-		heads = []string{x.word("editor.towns.head.character"), x.word("editor.towns.head.topic")}
+	var heads []string
+	for _, h := range offerRowOf(book.offerTable()).Heads {
+		heads = append(heads, x.word(h))
 	}
 	f := ui.InspectionField{Key: key, ReadOnly: true, Text: true, Table: &ui.InspectionTable{Heads: heads, Shares: tableShares(book), Rows: rows}}
 	for _, r := range rows {
@@ -470,19 +457,7 @@ func (s *mapInspectionEdits) talksTable(key string, book *townBook, rows []ui.In
 // last cell.
 func (s *mapInspectionEdits) offerCells(book *townBook, d *editorModDocument, r town.OfferRow, off bool) []string {
 	x := s.inspector
-	var cells []string
-	if book.offerTable() == town.InnTable {
-		cells = []string{s.characterLabel(r.NPC), strconv.Itoa(r.Topic)}
-	} else {
-		sounds := x.word("editor.towns.sounds.every")
-		if r.Once {
-			sounds = x.word("editor.towns.sounds.once")
-		}
-		if offerTownDefault(d, book.offerTable(), r) {
-			sounds += ", " + x.word("editor.towns.offer.default")
-		}
-		cells = []string{strconv.Itoa(r.Chapter()), s.characterLabel(r.NPC), s.missionLabel(d, r.Topic), sounds}
-	}
+	cells := offerRowOf(book.offerTable()).Cells(s, d, book, r, off)
 	if off {
 		cells[len(cells)-1] = fmt.Sprintf(x.word("editor.towns.offer.isoff"), cells[len(cells)-1])
 	}
@@ -491,12 +466,8 @@ func (s *mapInspectionEdits) offerCells(book *townBook, d *editorModDocument, r 
 
 // offerTitle is the heading of offer r's own view.
 func (s *mapInspectionEdits) offerTitle(book *townBook, r town.OfferRow) string {
-	x := s.inspector
 	who := strings.TrimSuffix(s.characterLabel(r.NPC), fmt.Sprintf(" (%d)", r.NPC))
-	if book.offerTable() == town.InnTable {
-		return fmt.Sprintf(x.word("editor.towns.offer.title.inn"), who, r.Topic)
-	}
-	return fmt.Sprintf(x.word("editor.towns.offer.title"), who, r.Chapter())
+	return offerRowOf(book.offerTable()).Title(s, who, r)
 }
 
 // tavernQuestFields are a tavern row's fields beside its key and its
@@ -913,19 +884,16 @@ func (s *mapInspectionEdits) townsPageDraft(k kindFiles, key, value string) erro
 		}
 		_, err := s.missionDraft(w)
 		return err
-	case strings.HasPrefix(key, "offer.") || strings.HasPrefix(key, "inn."):
+	case offerRowNamed(key):
 		k := town.OfferKey{Table: book.offerTable()}
-		ids := []*int{&k.Town, &k.Chapter, &k.NPC}
-		prefix := "offer"
-		if k.Table == town.InnTable {
-			ids, prefix = []*int{&k.Topic, &k.NPC}, "inn"
-		}
+		row := offerRowOf(k.Table)
+		ids, prefix := row.ID(&k), row.Prefix
 		kind, id, field, ok := modRowIDs(key, len(ids))
 		numbers := strings.Split(id, ".")
 		if !ok || field == "" || kind != prefix || len(numbers) != len(ids) {
 			return gone
 		}
-		if npc, order, ordered := strings.Cut(numbers[len(numbers)-1], "+"); ordered && prefix == "offer" {
+		if npc, order, ordered := strings.Cut(numbers[len(numbers)-1], "+"); ordered && row.Ordered {
 			n, err := strconv.Atoi(order)
 			if err != nil || n == 0 {
 				return gone
@@ -963,8 +931,13 @@ var townsRows = pageRows{spaces: true, files: heldFiles(), draft: (*mapInspectio
 			ids = append(ids, strconv.Itoa(id))
 		}
 		return ids
-	}}, townOfferKind("offer", "town", 3), offerConditionKind("offer", town.TavernTable),
-		townOfferKind("inn", "", 2), offerConditionKind("inn", town.InnTable)}}
+	}}}}
+
+func init() {
+	for _, r := range offerTableRows {
+		townsRows.kinds = append(townsRows.kinds, townOfferKind(r.Prefix, r.Of, r.Parts), offerConditionKind(r.Prefix, r.Table))
+	}
+}
 
 // offerConditionKind is the kind of row of the when list of an offer of
 // kind in, of table: each condition under its offer by its number from 1;
@@ -1191,7 +1164,7 @@ func (s *mapInspectionEdits) addOffer(w *editorWorkspaceState, npc, townID int) 
 	main, _ := s.campaignMissions(w.Project)
 	book := s.townsBook()
 	table := book.offerTable()
-	if table == town.InnTable {
+	if offerRowOf(table).Topics {
 		main = book.catalog.IDs()
 		if townID > 0 {
 			main = []int{townID}
@@ -1202,10 +1175,10 @@ func (s *mapInspectionEdits) addOffer(w *editorWorkspaceState, npc, townID int) 
 		if err != nil {
 			return err
 		}
-		if townID > 0 && table != town.InnTable {
+		if townID > 0 && !offerRowOf(table).Topics {
 			next.Town = townID
 		}
-		if table == town.InnTable {
+		if offerRowOf(table).Topics {
 			for {
 				_, used := keyed(rows, table.Key(next))
 				_, installed := keyed(base, table.Key(next))
@@ -1289,7 +1262,7 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 		// The button opens the talk in the dialogue window; it writes nothing.
 		return nil
 	}
-	if field == "more" && k.Table == town.TavernTable {
+	if field == "more" && offerRowOf(k.Table).Ordered {
 		next, err := s.moreHandout(rows, r, value)
 		if err != nil {
 			return err
@@ -1299,7 +1272,7 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 		}
 		return s.ensureTalk(w, next)
 	}
-	if field == "order" && k.Table == town.TavernTable {
+	if field == "order" && offerRowOf(k.Table).Ordered {
 		next, err := s.editHandout(w, r, field, value)
 		if err != nil {
 			return err
@@ -1328,7 +1301,7 @@ func (s *mapInspectionEdits) editOffer(w *editorWorkspaceState, k town.OfferKey,
 	if _, err := s.putHandout(w, rows, k, true, game, next, field); err != nil {
 		return err
 	}
-	if field == "town" && k.Table == town.TavernTable {
+	if field == "town" && offerRowOf(k.Table).Quest {
 		// A row given no town names none in the file and stands in Plagat.
 		key := k.Table.Key(next)
 		if i := slices.IndexFunc(w.Project.Towns, func(o mod.OfferRecord) bool { return o.Key() == key && !o.Off }); i >= 0 {

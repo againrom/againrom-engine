@@ -171,7 +171,7 @@ func (s *mapInspectionEdits) handoutFields() []ui.InspectionField {
 	if r.Place == "" {
 		out = append(out, workspaceText("npc", x.word("editor.handout.npc"), strconv.Itoa(r.NPC)))
 	}
-	if r.Place == "" && k.Table == town.TavernTable {
+	if r.Place == "" && offerRowOf(k.Table).Ordered {
 		out = append(out, s.offerOrderFields("", r)...)
 	}
 	out = append(out, workspaceText("town", x.word("editor.handout.townid"), strconv.Itoa(r.Town)), s.offerStageField("", k.Table, r), s.offerFromField("", k.Table, r))
@@ -223,7 +223,7 @@ func (s *mapInspectionEdits) moreHandout(rows []town.OfferRow, r town.OfferRow, 
 }
 
 func (s *mapInspectionEdits) offerStageField(prefix string, table town.OfferTable, r town.OfferRow) ui.InspectionField {
-	if table != town.InnTable || r.From > 0 {
+	if !offerRowOf(table).Topics || r.From > 0 {
 		return workspaceText(prefix+"chapter", s.inspector.word("editor.handout.chapter"), strconv.Itoa(r.Chapter()))
 	}
 	var stages []string
@@ -243,10 +243,7 @@ func (s *mapInspectionEdits) offerFromField(prefix string, table town.OfferTable
 	if r.From > 0 {
 		floor = 1
 	}
-	exact := "editor.handout.from.one"
-	if table == town.InnTable {
-		exact = "editor.handout.from.list"
-	}
+	exact := offerRowOf(table).FromWord
 	return ui.InspectionField{Key: prefix + "from", Label: x.word("editor.handout.from"), Value: floor, Choices: []ui.InspectionChoice{
 		x.wordChoice(0, exact),
 		x.wordChoice(1, "editor.handout.from.on")}}
@@ -335,7 +332,7 @@ func (s *mapInspectionEdits) editOfferGlobal(w *editorWorkspaceState, g town.Off
 
 func (s *mapInspectionEdits) offerTopicFields(prefix string, table town.OfferTable, r town.OfferRow) []ui.InspectionField {
 	x := s.inspector
-	if table != town.InnTable {
+	if !offerRowOf(table).Topics {
 		return []ui.InspectionField{workspaceText(prefix+"mission", x.word("editor.handout.mission"), strconv.Itoa(r.Topic))}
 	}
 	return []ui.InspectionField{workspaceText(prefix+"topic", x.word("editor.handout.topic"), strconv.Itoa(r.Topic)),
@@ -465,7 +462,7 @@ func (s *mapInspectionEdits) editHandoutPick(w *editorWorkspaceState, pick, key,
 			return pick, errors.New(s.inspector.word("editor.handout.gone"))
 		}
 		before = r
-		if key == "more" && r.Place == "" && k.Table == town.TavernTable {
+		if key == "more" && r.Place == "" && offerRowOf(k.Table).Ordered {
 			// The NPC record's next row is a new row beside this one.
 			next, err = s.moreHandout(rows, r, value)
 			isRow, op = false, "add"
@@ -498,7 +495,7 @@ func (s *mapInspectionEdits) editHandoutPick(w *editorWorkspaceState, pick, key,
 			return pick, err
 		}
 	}
-	if (k.Table == town.InnTable || key == "more") && op != "off" && op != "remove" {
+	if (offerRowOf(k.Table).Topics || key == "more") && op != "off" && op != "remove" {
 		if err := s.ensureTalk(w, next); err != nil {
 			return pick, err
 		}
@@ -544,7 +541,7 @@ func (s *mapInspectionEdits) newHandout(rows []town.OfferRow, chapter int, key, 
 		return town.OfferRow{}, errors.New(s.inspector.word("editor.handout." + key + ".hint"))
 	}
 	id := chapterTown
-	if table == town.InnTable {
+	if offerRowOf(table).Topics {
 		id, chapter = chapter, 0
 	} else {
 		at := innState{every: true, stage: chapter}
@@ -645,12 +642,12 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 			}
 		}
 	case "talk", "lasts", "once", "missionkey", "speaker":
-		if r.Place != "" || s.townsBook().offerTable() == town.InnTable {
+		if r.Place != "" || !offerRowOf(s.townsBook().offerTable()).Quest {
 			return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
 		}
 		return s.tavernQuestValue(w, r, key, strings.TrimSpace(value))
 	case "town":
-		if text := strings.TrimSpace(value); r.Place == "" && s.townsBook().offerTable() == town.TavernTable && (text == "" || text == "0") {
+		if text := strings.TrimSpace(value); r.Place == "" && offerRowOf(s.townsBook().offerTable()).Quest && (text == "" || text == "0") {
 			r.Town = mod.TavernTownDefault
 			return r, nil
 		}
@@ -660,7 +657,7 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 		}
 		r.Town = n
 	case "order":
-		if r.Place != "" || s.townsBook().offerTable() != town.TavernTable {
+		if r.Place != "" || !offerRowOf(s.townsBook().offerTable()).Ordered {
 			return r, fmt.Errorf(s.inspector.word("editor.mod.err.packagefield"), key)
 		}
 		n, err := s.number(key, value)
@@ -771,7 +768,7 @@ func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.Of
 	if text == "" {
 		return r, nil
 	}
-	if err := mod.SetOfferValue(town.TavernTable, key, text, &r); err != nil {
+	if err := mod.SetOfferValue(offerQuestTable, key, text, &r); err != nil {
 		return r, err
 	}
 	if r.Talk.Name != "" {
@@ -783,7 +780,7 @@ func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.Of
 // missionByKey is tavern row r naming the mission row of key of the open
 // mod by that key, as the towns file names it.
 func (s *mapInspectionEdits) missionByKey(w *editorWorkspaceState, r town.OfferRow, key string) (town.OfferRow, error) {
-	if err := mod.SetOfferValue(town.TavernTable, "mission", strconv.Quote(key), &r); err != nil {
+	if err := mod.SetOfferValue(offerQuestTable, "mission", strconv.Quote(key), &r); err != nil {
 		return r, err
 	}
 	i := slices.IndexFunc(w.Project.Missions, func(m mod.Mission) bool { return m.Key == key && !m.Off })
@@ -814,7 +811,7 @@ func (s *mapInspectionEdits) putHandout(w *editorWorkspaceState, rows []town.Off
 	}
 	table := old.Table.Catalog().Of(next)
 	key := table.Key(next)
-	if table == town.InnTable && op != "remove" && op != "off" && (!isRow || key != old) {
+	if offerRowOf(table).Topics && op != "remove" && op != "off" && (!isRow || key != old) {
 		if _, used := keyed(rows, key); used {
 			return "", fmt.Errorf(s.inspector.word("editor.handout.duplicate"), key.NPC, key.Topic)
 		}
@@ -845,7 +842,7 @@ func (s *mapInspectionEdits) putHandout(w *editorWorkspaceState, rows []town.Off
 	case op == "off":
 		put(at(old), mod.OfferRecordOf(old.Table, next, true))
 		return rowPick(old), nil
-	case table == town.InnTable && key == old && isRow:
+	case offerRowOf(table).Topics && key == old && isRow:
 		i := at(key)
 		rec := mod.OfferRecordOf(table, next, false)
 		if i >= 0 || held {
