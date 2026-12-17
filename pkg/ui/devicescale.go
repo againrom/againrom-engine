@@ -179,7 +179,13 @@ func (e *MapEditor) LayoutF(outsideW, outsideH float64) (float64, float64) {
 	return editorPresentation.layout(outsideW, outsideH, func(s float64) { e.deviceScale = s }, e.Layout)
 }
 
-func (l *frameLog) LayoutF(w, h float64) (float64, float64) { return l.app.LayoutF(w, h) }
+func (l *frameLog) LayoutF(w, h float64) (float64, float64) {
+	if f, ok := l.inner().(ebiten.LayoutFer); ok {
+		return f.LayoutF(w, h)
+	}
+	iw, ih := l.inner().Layout(int(w), int(h))
+	return float64(iw), float64(ih)
+}
 
 // editorPointsSharpBuf is the method B intermediate of the editor's frame.
 var editorPointsSharpBuf *ebiten.Image

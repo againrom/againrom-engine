@@ -462,6 +462,9 @@ func (e *MapEditor) updateMCP() bool {
 	m.call, m.err, m.read, m.drawn = c, nil, nil, false
 	m.args, m.brief, m.saved = editorToolArgs{}, nil, ""
 	m.last = "MCP: " + c.Name
+	if l := activeFrameLog; l != nil {
+		l.mcpStart("mcp " + c.Name)
+	}
 	for _, row := range m.rows {
 		if row.Name != c.Name {
 			continue
@@ -538,6 +541,9 @@ func (e *MapEditor) CompleteMCPFrame(read func() (image.Image, error)) {
 		} else {
 			result = editormcp.Text(value)
 		}
+	}
+	if l := activeFrameLog; l != nil {
+		l.mcpEnd()
 	}
 	m.call.Finish(result)
 	m.call = nil

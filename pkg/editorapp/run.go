@@ -118,6 +118,9 @@ func runAs(self string, args []string, out io.Writer) error {
 	mcpAddress := flags.String("mcp-address", "127.0.0.1:0", "MCP HTTP loopback address; port 0 reuses the recorded port when it is free, else chooses a free port")
 	mcpNewToken := flags.Bool("mcp-new-token", false, "make a new MCP bearer token and record it; without this the token in the profile's mapedit-mcp.json is reused")
 	mcpPace := flags.Duration("mcp-pace", 0, "pause between MCP tool calls (0..1m)")
+	debugLog := flags.String("debug-log", "", "file the frame log appends to: one line a second, one line per editor action, one line per slow frame; the environment variable AGAINROM_FRAMELOG names it too")
+	debugSlow := flags.Duration("debug-slow", 20*time.Millisecond, "with -debug-log: a frame whose Update, Draw or time since the previous frame reaches this is logged as slow")
+	debugCPU := flags.Bool("debug-cpu", false, "with -debug-log: also write a CPU profile of the session to the log path with .cpu.pprof added")
 	version := flags.Bool("version", false, "print the program name, game version and source revision, and exit")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -284,6 +287,19 @@ func runAs(self string, args []string, out io.Writer) error {
 		return err
 	}
 	loadPanelProfile(e, self, userConfigDir, root)
+	if *debugLog == "" {
+		*debugLog = os.Getenv(ui.FrameLogEnv)
+	}
+	if *debugLog != "" {
+		if *debugSlow <= 0 {
+			return fmt.Errorf("-debug-slow must be positive")
+		}
+		cpu := *debugCPU || os.Getenv(ui.FrameLogCPUEnv) != ""
+		e.SetFrameLog(ui.FrameLogOptions{Path: *debugLog, Slow: *debugSlow, CPU: cpu})
+		fmt.Fprintf(out, "mapedit: debug log %s\n", *debugLog)
+	} else if *debugCPU {
+		return fmt.Errorf("-debug-cpu requires -debug-log or %s", ui.FrameLogEnv)
+	}
 	return openWindow(e)
 }
 

@@ -3436,6 +3436,18 @@ the selected mod package, or asks for a new `.alm` path when no mod is
 selected. Enter opens a typed ALM path; Esc goes back. The editor never writes
 into an install.
 
+To find where the editor lags, start it with `-debug-log <file>` (or set
+`AGAINROM_FRAMELOG=<file>`, the variable that also turns on the game's frame
+log; the flag wins). The editor appends to that file: one line a second with
+the Update, Draw and frame-gap timings, one line per editor action (a key or
+command, a button press, an MCP tool) with its duration, and one `SLOW` line
+per frame whose Update, Draw or time since the previous frame reaches 20 ms
+(`-debug-slow 50ms` changes it), with the actions of that frame. Each line is
+written as it happens, so a hang or crash keeps the log. `-debug-cpu` (or
+`AGAINROM_FRAMELOG_CPU=1`) also writes a CPU profile to the same path with
+`.cpu.pprof` added, closed when the editor closes normally. Send the log and,
+when written, the `.cpu.pprof` file. Off without the flag or variable.
+
 N asks for width x height. Each side can be 32..256 cells in steps of 8;
 rectangles are supported. The blank map has two sides, the second named
 Enemy and hostile to the first. The Maps button retains the installed-map

@@ -371,6 +371,7 @@ type InspectionOpener func(string) (*InspectionDocument, error)
 // MapEditor is an authored-map canvas. It has no game App, command queue,
 // mission or simulation ticking seam. Host callbacks own edits and file writes.
 type MapEditor struct {
+	frameLog                    FrameLogOptions // what the frame log records when Path is set; the zero value records nothing
 	mcp                         editorMCP
 	mcpSwitch                   func(on bool) error // starts or stops the MCP server; nil: the window has no switch
 	mcpFixed                    bool                // the server's transport cannot be switched from the window
@@ -689,6 +690,9 @@ func (e *MapEditor) recordsOf(filter int) []int {
 }
 
 func (e *MapEditor) Pointer(in Input, now time.Time) {
+	if l := activeFrameLog; l != nil {
+		defer l.pointer(in)()
+	}
 	defer e.dropLostPick()
 	if !in.PrimaryDown && e.search.closeOnRelease {
 		defer e.searchLeave(false)
@@ -1138,12 +1142,18 @@ func (e *MapEditor) cellBoxLines(r image.Rectangle, c color.RGBA) []editorLine {
 	return out
 }
 
+// SetFrameLog asks for the game's frame log over the editor's frame loop, with
+// the action and slow-frame lines the options name.
+func (e *MapEditor) SetFrameLog(o FrameLogOptions) { e.frameLog = o }
+
 func (e *MapEditor) Run() error {
 	ebiten.SetRunnableOnUnfocused(true)
 	ebiten.SetWindowClosingHandled(true)
 	ebiten.SetWindowTitle("Againrom Map Editor")
 	widgetkit.ApplyWindowRow(EditorWindow)
-	return ebiten.RunGame(&frameGuard{game: e})
+	g, closeLog := editorGameFor(&frameGuard{game: e}, e.frameLog)
+	defer closeLog()
+	return ebiten.RunGame(g)
 }
 
 // frameGuard is the one frame loop's recover: a panic in the editor's Update,
