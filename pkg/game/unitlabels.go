@@ -35,7 +35,9 @@ func (mw *mapWorld) unitLabels() []ui.UnitLabel {
 	if words == nil {
 		return out
 	}
-	goal, quests := mainWord(words, mainSlotQuestGoal, false), mainWord(words, mainSlotQuestGoal+1, false)
+	selector := mw.view.TextSelector()
+	goal := ui.UpperGameText(mainWord(words, mainSlotQuestGoal, false), selector)
+	quests := ui.UpperGameText(mainWord(words, mainSlotQuestGoal+1, false), selector)
 	for _, o := range (sim.BuildingVisit{}).InnOpenQuests(mw.world, mw.localSlot) {
 		ink := ui.UnitLabelPink
 		if card, _ := sim.InnCardOf(o.Kind); card.Escorted {

@@ -41,6 +41,7 @@ modder or developer can notice gets no entry.
 - [BASE] In the map editor, a building copied with Ctrl+C now pastes into another map; if that map has no player with the building's owner number, the building goes to the neutral player.
 - [ROM2] Select map to play marks the selected map with the computer icon, shows the map title alone, and draws your own name in blue.
 - [ROM2] On a multiplayer map each player's hero shows its name over its clan in blue, and a unit your Inn quest names shows Goal over quests above its health bar, pink to kill and blue to escort, until the quest ends.
+- [ROM2] The quest target label over a unit is now drawn in capitals, GOAL over QUESTS, in both language installs.
 
 ## 0.172.0
 

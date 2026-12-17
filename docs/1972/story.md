@@ -3,7 +3,7 @@
 ## Result
 
 On a multiplayer map of the second game every player's hero carries a two-line label over its health bar: its name
-over its clan, in blue, seen by both players. A unit that a held Inn quest names carries Goal over quests, pink for
+over its clan, in blue, seen by both players. A unit that a held Inn quest names carries GOAL over QUESTS, pink for
 a unit to kill or a unit that counts for a hunt, blue for a unit to escort; each player sees the labels of his own
 quests only. The label stands one row over the health bar, so it rises with a taller unit, and goes when the quest
 is done, failed or given up.
@@ -22,8 +22,8 @@ is done, failed or given up.
 
 1. On a second-game multiplayer map every human player's living hero shows its shown name over its clan in blue.
 2. A name holding a vertical bar shows the text before it as the name and the text after it as the clan.
-3. A living unit that an open Inn kill or hunt quest of the local player names shows Goal over quests in pink.
-4. A living unit that an open Inn escort quest of the local player names shows Goal over quests in blue.
+3. A living unit that an open Inn kill or hunt quest of the local player names shows GOAL over QUESTS in pink.
+4. A living unit that an open Inn escort quest of the local player names shows GOAL over QUESTS in blue.
 5. A hero keeps his own label; a unit no open quest of the local player names shows none.
 6. A quest done, failed or given up takes its labels away.
 7. A label's lowest row stands one empty row over its unit's health bar, centred on it, for small and large units.
@@ -52,7 +52,7 @@ Release tests at the release: `TestReleaseTwoEnginesPlayAnInstalledMapOverTCP`.
 
 ## Open debt
 
-- The rows read `Goal` and `quests`; the pictures show capitals. Whether the font or the original capitalises: Unknown.
+- The rows read `Goal` and `quests`; the label is drawn in capitals (GOAL over QUESTS) by owner direction from the pictures. Where the original capitalises: Unknown.
 - New Character asks no clan (DIV-6200), so an engine-made hero's second line is empty.
 - Rows 347 to 350 (Region, Customer, each over quests) are not drawn; what the original labels with them: Unknown.
 - No two-engine test of the labels; both engines build them from the same party and their own slot.

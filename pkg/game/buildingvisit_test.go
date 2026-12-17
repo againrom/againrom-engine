@@ -626,7 +626,7 @@ func TestSessionUnitLabelsNameTheHeroAndTheLocalQuestTargets(t *testing.T) {
 	}
 	live.push()
 	goal := func(id sim.EntityID, ink color.RGBA) ui.UnitLabel {
-		return ui.UnitLabel{ID: uint32(id), Name: "Goal", Clan: "quests", Ink: ink}
+		return ui.UnitLabel{ID: uint32(id), Name: "GOAL", Clan: "QUESTS", Ink: ink}
 	}
 	heroLabel := ui.UnitLabel{ID: uint32(hero.ID), Name: "MAJOR", Clan: "CLAN", Ink: ui.UnitLabelBlue}
 	want := []ui.UnitLabel{heroLabel, goal(kill, ui.UnitLabelPink), goal(hunted[0], ui.UnitLabelPink),

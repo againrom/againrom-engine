@@ -318,6 +318,29 @@ func gameMenuLower(c byte, selector int) byte {
 	return c
 }
 
+// UpperGameText writes s in capitals, byte by byte, in the game's own
+// arrangement: ASCII 'a'-'z' always and, when the selector's locale writes
+// code page 866 (the Russian install's text after the loaders' conversion),
+// CP866 lowercase Cyrillic as well: -0x20 over 0xa0..0xaf, -0x50 over
+// 0xe0..0xef, and 0xf1 to 0xf0. Every other byte is unchanged.
+func UpperGameText(s string, selector int) string {
+	cyrillic := locale.CodePageOf(selector) == locale.DOSCyrillic
+	out := []byte(s)
+	for i, c := range out {
+		switch {
+		case c >= 'a' && c <= 'z':
+			out[i] = c - 'a' + 'A'
+		case cyrillic && c >= 0xa0 && c <= 0xaf:
+			out[i] = c - 0x20
+		case cyrillic && c >= 0xe0 && c <= 0xef:
+			out[i] = c - 0x50
+		case cyrillic && c == 0xf1:
+			out[i] = 0xf0
+		}
+	}
+	return string(out)
+}
+
 // gameMenuLabelText is the label as drawn: the accelerator marks removed,
 // and `~~` collapsed to the one literal `~` it stands for (AC-15).
 func gameMenuLabelText(label string) string {

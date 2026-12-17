@@ -424,3 +424,18 @@ func TestWordsReachEveryViewerAndTheMenu(t *testing.T) {
 		t.Fatalf("town menu row 4 = %q", got)
 	}
 }
+
+func TestUpperGameTextCapitalsASCIIAndCP866Only(t *testing.T) {
+	for _, tc := range []struct {
+		in, want string
+		selector int
+	}{
+		{"Goal quests", "GOAL QUESTS", 0},
+		{"\xa0\xaf\xe0\xef\xf1\x80", "\x80\x8f\x90\x9f\xf0\x80", text.SelectorConverting},
+		{"\xa0\xe0\xf1", "\xa0\xe0\xf1", 0},
+	} {
+		if got := UpperGameText(tc.in, tc.selector); got != tc.want {
+			t.Errorf("UpperGameText(%q, %d) = %q, want %q", tc.in, tc.selector, got, tc.want)
+		}
+	}
+}
