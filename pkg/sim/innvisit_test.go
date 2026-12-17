@@ -148,7 +148,7 @@ func TestInnQuestStoredMessageUsesLowWordAndFullEventKey(t *testing.T) {
 		t.Fatal("stored message refused")
 	}
 	q := &w.rom2.InnQuests[0]
-	q.arrive(innArrival{target: 9, subject: 1, unitAlive: true}, w.innTime())
+	w.arriveInnQuest(q, innArrival{target: 9, subject: 1, unitAlive: true}, w.innTime())
 	if q.State != innActive {
 		t.Fatal("an event with only the matching low word ended the message")
 	}

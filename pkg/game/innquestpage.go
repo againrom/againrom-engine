@@ -360,6 +360,28 @@ func (t *townScreen) questTarget(w *sim.World, o sim.InnOption) (class int32, ti
 	return -1, 0, image.Point{}, false
 }
 
+// questTargetUnit is the unit whose own picture a card shows: the unit a unit
+// subject names, or the first member of a group subject.
+func questTargetUnit(w *sim.World, o sim.InnOption) (sim.EntityID, bool) {
+	card, ok := sim.InnCardOf(o.Kind)
+	if !ok {
+		return 0, false
+	}
+	switch card.Subject {
+	case sim.InnSubjectUnit:
+		if e, ok := w.Entity(sim.EntityID(o.Subject)); ok {
+			return e.ID, true
+		}
+	case sim.InnSubjectGroup:
+		for _, e := range w.Entities() {
+			if e.Owner == o.Party && e.Group == o.Subject && (e.Alive() || o.Settled) {
+				return e.ID, true
+			}
+		}
+	}
+	return 0, false
+}
+
 // unitTier is a unit's picture level: its binding's face, else the map's
 // level for its id; zero for none.
 func (t *townScreen) unitTier(e sim.Entity) int {
@@ -549,7 +571,9 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 		font = t.in.Font.Value()
 	}
 	var portrait *image.RGBA
-	if t.in.Units != nil {
+	if id, ok := questTargetUnit(w, o); ok {
+		portrait = t.visit.live.inspectionUnitPicture(uint32(id))
+	} else if card, ok := sim.InnCardOf(o.Kind); ok && card.Subject == sim.InnSubjectKey && t.in.Units != nil {
 		if class, tier, _, _ := t.questTarget(w, o); class >= 0 {
 			var src entrySource
 			if t.in.Archives != nil {

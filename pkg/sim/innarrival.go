@@ -102,7 +102,9 @@ func (w *World) ageInnOffers() {
 
 type innArrival struct {
 	target, subject, carrier uint32
+	owner                    uint32
 	parcel, unitAlive        bool
+	hasOwner                 bool
 }
 
 // R2-ENGINE-2365: each registered entry checks the packs before the queue
@@ -130,18 +132,23 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 					continue
 				}
 				event.unitAlive = unit.Alive()
+				if row.escorted() {
+					if s, ok := w.scriptStructure(site.Structure, true); ok {
+						event.owner, event.hasOwner = s.Owner, true
+					}
+				}
 			}
 			events = append(events, event)
 		}
 	}
 	for _, event := range events {
 		for i := range w.rom2.InnQuests {
-			w.rom2.InnQuests[i].arrive(event, now)
+			w.arriveInnQuest(&w.rom2.InnQuests[i], event, now)
 		}
 	}
 }
 
-func (q *InnQuest) arrive(event innArrival, now uint32) {
+func (w *World) arriveInnQuest(q *InnQuest, event innArrival, now uint32) {
 	row, _ := innKindOf(q.Kind)
 	if q.State != innActive || q.Target != event.target || q.Target == q.Giver || q.Subject != event.subject || row.carried() != event.parcel {
 		return
@@ -153,6 +160,11 @@ func (q *InnQuest) arrive(event innArrival, now uint32) {
 		row.timed && now >= q.Start+(q.Duration*1000>>4):
 		q.State = innFailed
 		return
+	}
+	if row.escorted() && event.hasOwner {
+		if i := indexOfEntity(w.entities, EntityID(uint16(q.Subject))); i >= 0 {
+			w.transferInnEscort(i, event.owner)
+		}
 	}
 	q.State = innFinished
 }
@@ -245,6 +257,36 @@ func (w *World) innKillDeath(e Entity) {
 		keep = append(keep, q)
 	}
 	w.rom2.InnQuests = keep
+}
+
+// transferInnEscort gives an arrived escort unit the destination Inn owner's
+// ownership, moving its saved Group with it when it is not alone.
+func (w *World) transferInnEscort(i int, owner uint32) {
+	e := &w.entities[i]
+	if e.Owner == owner || owner == 0 {
+		return
+	}
+	if g := w.savedGroupFor(e.ID); g != nil {
+		at := slices.IndexFunc(g.Members, func(m SavedGroupMember) bool { return m.Bound && m.Entity == e.ID })
+		e.Owner = owner
+		if len(g.Members) == 1 {
+			g.Owner = SavedGroupReference{Class: 1, Owner: owner}
+			g.ContainerID = w.uniqueSavedPlayerSlot(owner)
+			if w.hasSavedFormations() {
+				g.OwnerID = g.ContainerID
+			}
+			return
+		}
+		order := g.AI[0x20]
+		g.Members = slices.Delete(g.Members, at, at+1)
+		if w.newSavedCommandGroup([]int{i}, order, cell{}, false, w.uniqueSavedPlayerSlot(owner), false) {
+			if next := w.savedGroupFor(e.ID); next != nil {
+				next.Owner = SavedGroupReference{Class: 1, Owner: owner}
+			}
+		}
+		return
+	}
+	e.Owner = owner
 }
 
 func (w *World) innEscortDeath(e Entity) {

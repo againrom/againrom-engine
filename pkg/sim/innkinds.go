@@ -221,7 +221,7 @@ var innKinds = []innKind{
 	{kind: innRaid, place: placeGiver, party: true, subject: InnSubjectGroup, list: listRaiders, admit: admitHostile, near: innNear,
 		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 6, hit: hitGroup, withdraw: true, post: postGroup,
 		card: InnCard{Slot: 11, Shows: true}},
-	{kind: innEscort, place: placeOther, subject: InnSubjectUnit, list: listEscorts, admit: admitOwn, gates: gateSettled | gateUnoffered,
+	{kind: innEscort, place: placeOther, subject: InnSubjectUnit, list: listEscorts, admit: admitOwn, gates: gateSettled | gateUnnamed | gateUnoffered,
 		share: true, scale: 33, card: InnCard{Slot: 3, Args: []InnCardArg{InnCardArgRegionDest}, Shows: true}},
 	{kind: innGhosts, place: placeGiver, countMin: 3, countMax: 9, pooled: true, needs: innSummonsNeeds, session: true,
 		post: postCount, class: 0x45, card: InnCard{Slot: 9, Args: []InnCardArg{InnCardArgCount}}},
