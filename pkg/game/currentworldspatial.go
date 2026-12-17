@@ -370,7 +370,12 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 	for _, row := range motionCells {
 		v, p := cellAt(row.Cell), row.Payload
 		v.LayerCount, v.Residue03, v.Residue32 = p[2], p[3], binary.LittleEndian.Uint16(p[50:])
-		v.Cost, v.Static = p[0], p[1]
+		if w.UsesCellEntries() {
+			// Only a world with cell entries holds the record's own base
+			// bytes here; the first game's motion cell leaves them zero and
+			// its planes hold the current Cost and Static.
+			v.Cost, v.Static = p[0], p[1]
+		}
 		cells[row.Cell] = v
 	}
 	for _, row := range w.SavedCellRecords() {

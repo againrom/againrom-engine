@@ -460,8 +460,9 @@ func savedActorValueRecord(record sav.DocumentRecordData, e sim.Entity, fresh bo
 	if err != nil {
 		return sav.DocumentRecordData{}, err
 	}
-	// MOVE-TURN-031 names these two bytes. Neither desired facing, turn
-	// progress, position, transit nor route storage is authored by this pass.
+	// MOVE-TURN-031 names these two bytes. Turn progress, position, transit
+	// and route storage are not authored by this pass; a fresh record's
+	// desired facing is, below.
 	sim.EditMoverHead(mover, func(h *sim.MoverHead) { h.Facing, h.Rate = e.Facing, s.MoverSpeed })
 	domain, err := savedStructureValue(&next, "U4A")
 	if err != nil {

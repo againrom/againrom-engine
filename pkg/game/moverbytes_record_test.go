@@ -305,7 +305,7 @@ var gameMoverRecords = map[string]string{
 	"town/present/1":            "true/077328326cf9bdf3",
 	"town/present/2":            "true/41b7adad023d7225",
 	"value/false":               "ce65f491eb4f3874",
-	"value/true":                "67fe05663a74dddb",
+	"value/true":                "97ea33549bc042d4",
 }
 
 func cityMoverRecordParams(domain int32) []int32 {
