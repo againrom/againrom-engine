@@ -74,18 +74,20 @@ func (f *File) Fog() (*Fog, bool, error) {
 	data := dataValue.Ints
 	// FirstState is read after Data on purpose: a store carrying one leaf and
 	// not the other is a store with no usable record, and Data is the leaf
-	// that decides that. A missing FirstState is refused rather than defaulted
-	// to zero, because zero is a POLARITY and supplying one would invert the
-	// plane on a file that never said which way round it goes.
+	// that decides that. A missing FirstState leaf is state 0, the original's
+	// getter default, so its first run is left uncoloured.
 	firstValue, ok, err := r.ReadLeaf("/Fog/FirstState")
 	if err != nil {
 		return nil, false, err
 	}
-	if !ok || firstValue.Dir || firstValue.Type != reg.TypeInt {
-		return nil, false, fmt.Errorf("sav: %s/%s is present and %s/%s is not",
-			fogSection, fogData, fogSection, fogFirstState)
+	var first int32
+	if ok {
+		if firstValue.Dir || firstValue.Type != reg.TypeInt {
+			return nil, false, fmt.Errorf("sav: %s/%s is present and %s/%s is not",
+				fogSection, fogData, fogSection, fogFirstState)
+		}
+		first = firstValue.Int
 	}
-	first := firstValue.Int
 	g := &Fog{FirstState: first, Runs: append([]int32(nil), data...)}
 	total := 0
 	for i, n := range data {

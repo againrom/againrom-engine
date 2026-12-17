@@ -253,6 +253,51 @@ func TestApplication1170RejectsMalformedOriginalRunsBeforeAllocation(t *testing.
 	}
 }
 
+func TestApplicationOriginalFogDefaultsMissingFirstState(t *testing.T) {
+	_, source, _ := applicationSnapshotFixture(t)
+	doc, err := sav.CloneDocumentData(*source.SavedDocument.Document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, data := -1, -1
+	for i := range doc.State.ValueRecords {
+		switch doc.State.ValueRecords[i].Path {
+		case "/Fog/FirstState":
+			first = i
+		case "/Fog/Data":
+			data = i
+		}
+	}
+	if first < 0 || data < 0 {
+		t.Fatal("fixture must carry both Fog leaves")
+	}
+	doc.State.ValueRecords = slices.Delete(doc.State.ValueRecords, first, first+1)
+	if first < data {
+		data--
+	}
+	n1, n2 := 600, 1000
+	runs := make([]byte, 8)
+	binary.LittleEndian.PutUint32(runs, uint32(n1))
+	binary.LittleEndian.PutUint32(runs[4:], uint32(n2))
+	doc.State.ValueRecords[data].Value.Bytes = runs
+	plane, err := originalFogPlane(&doc, n1+n2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plane) != n1+n2 {
+		t.Fatalf("plane length %d, want %d", len(plane), n1+n2)
+	}
+	for i, v := range plane {
+		want := byte(0)
+		if i >= n1 {
+			want = 1
+		}
+		if v != want {
+			t.Fatalf("cell %d = %d, want %d", i, v, want)
+		}
+	}
+}
+
 func TestApplication1170NativeCheckpointPreservesApplication(t *testing.T) {
 	f, _, _ := sackObjectsOpen(t, nil)
 	f.live.tick()

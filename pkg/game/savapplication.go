@@ -169,9 +169,19 @@ func (a *fileApplication) view(view ui.SaveApplicationState, rows []uint16) (*Sn
 // Decode runs only after proving their total, so malformed counts cannot ask
 // sav.File.Fog's legacy convenience reader to allocate an unchecked plane.
 func originalFogPlane(doc *sav.DocumentData, cells int) ([]byte, error) {
-	first, err := readOriginalStateLeaf(doc, "/Fog/FirstState", 2)
+	if doc == nil {
+		return nil, fmt.Errorf("original application document is absent")
+	}
+	var first sav.CityStateValueData
+	_, present, err := doc.State.ReadLeaf("/Fog/FirstState")
 	if err != nil {
 		return nil, err
+	}
+	if present {
+		first, err = readOriginalStateLeaf(doc, "/Fog/FirstState", 2)
+		if err != nil {
+			return nil, err
+		}
 	}
 	data, err := readOriginalStateLeaf(doc, "/Fog/Data", 6)
 	if err != nil {

@@ -71,12 +71,17 @@ func TestStateLeafReadRawFog(t *testing.T) {
 				}
 				state.ValueRecords = append(state.ValueRecords, other)
 				got, present, err := stateReadFile(state).Fog()
-				wantErr := variant == "duplicate" || variant == "missing" && path == "/Fog/FirstState"
+				wantErr := variant == "duplicate"
 				if (err != nil) != wantErr {
 					t.Fatal(err)
 				}
 				if variant == "exact" || variant == "case" {
 					if !present || got.FirstState != 0x8000 || !slices.Equal(got.Cells, []byte{1, 1, 1}) {
+						t.Fatal(got, present, err)
+					}
+				}
+				if variant == "missing" && path == "/Fog/FirstState" {
+					if !present || got.FirstState != 0 || !slices.Equal(got.Cells, []byte{0, 0, 0}) || got.Set != 0 {
 						t.Fatal(got, present, err)
 					}
 				}
