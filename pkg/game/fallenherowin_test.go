@@ -168,13 +168,12 @@ func TestAHeroLyingFallenAtTheWinCarriesHisMissionIntoTown(t *testing.T) {
 		fallen.HP, carry.SkillXP, f.Town.Chapter(), opened.HP, opened.MaxHP)
 }
 
-// TestAHeroAtMinusTenAtTheWinReturnsAsHeEnteredTheMission is the other side of
-// the boundary (DIV-1488). The K key fells the hero and three presses of the L
-// key's damage take him to -10 inside his dying window as the script wins.
-// Heal can no longer raise him, so the cull leaves him as he lies: the town
-// carries him forward as he entered mission 20, and mission 30 opens him at
-// full health with his entry experience and without the bow.
-func TestAHeroAtMinusTenAtTheWinReturnsAsHeEnteredTheMission(t *testing.T) {
+// TestAHeroAtMinusTenBeforeTheWinLoses replaces DIV-1488's win boundary. The
+// K key fells the hero and three presses of the L key's damage take him to -10
+// inside his dying window as the script wins. Heal can no longer raise him, so
+// the mission loses that tick, ahead of the ready script win
+// (MISSION-DEFEAT-045, DIV-1488).
+func TestAHeroAtMinusTenBeforeTheWinLoses(t *testing.T) {
 	// The win's tick, measured on the same fixture without a fall.
 	control, controlWorld, _ := fallenHeroWinMission(t)
 	fallenHeroWinEarn(t, control, controlWorld)
@@ -184,8 +183,8 @@ func TestAHeroAtMinusTenAtTheWinReturnsAsHeEnteredTheMission(t *testing.T) {
 		controlWorld.tick()
 	}
 
-	ms, mw, table := fallenHeroWinMission(t)
-	entry, _, _, _ := fallenHeroWinEarn(t, ms, mw)
+	ms, mw, _ := fallenHeroWinMission(t)
+	fallenHeroWinEarn(t, ms, mw)
 	mw.attackOrCast(2, 3, 6, 0, 0, false)
 	for tick := 0; tick < 800 && !mw.mission.announced; tick++ {
 		if tick == win-6 {
@@ -196,24 +195,9 @@ func TestAHeroAtMinusTenAtTheWinReturnsAsHeEnteredTheMission(t *testing.T) {
 		mw.tick()
 	}
 	lying, _ := mw.entity(1)
-	if mw.mission.outcome != sim.OutcomeWon || lying.HP > -10 || !lying.Dying() {
-		t.Fatalf("outcome %v with the hero at health %d dying=%v (control won on tick %d): want the win with him at -10 or below inside his dying window",
+	if mw.mission.outcome != sim.OutcomeLost || lying.HP > -10 || !lying.Dying() {
+		t.Fatalf("outcome %v with the hero at health %d dying=%v (control won on tick %d): want the loss with him at -10 or below inside his dying window",
 			mw.mission.outcome, lying.HP, lying.Dying(), win)
-	}
-
-	f := fallenHeroWinTown(t, ms, table)
-	if len(f.Carried) == 0 || !reflect.DeepEqual(f.Carried[0], ms.Party[0]) {
-		t.Fatalf("town party of %d does not open with the hero as he entered the mission", len(f.Carried))
-	}
-	next, err := StartMission(f.Archives.Containers, f.Town.Chapter(), f.Table, openDifficulty, f.Carried)
-	if err != nil {
-		t.Fatalf("StartMission(%d): %v", f.Town.Chapter(), err)
-	}
-	opened, ok := heroEntity(next)
-	carried, _ := next.World.Carried(opened.ID)
-	if !ok || !opened.Alive() || opened.HP != opened.MaxHP || opened.SkillXP != entry.SkillXP || slices.Contains(carried, eqBowCode) {
-		t.Fatalf("mission %d hero present=%v health %d/%d experience %v carrying %v, want full health, the entry experience %v and no bow",
-			f.Town.Chapter(), ok, opened.HP, opened.MaxHP, opened.SkillXP, carried, entry.SkillXP)
 	}
 }
 

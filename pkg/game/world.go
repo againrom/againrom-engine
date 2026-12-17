@@ -1879,6 +1879,17 @@ func rosterBodyArt(units *terrain.UnitSet, src terrain.EntrySource, typeID int32
 	return units.Classes[class]
 }
 
+// startingHeroDowned reports the starting hero at health -10 or below.
+// The dying-window deferral does not hold him: a fallen primary loses
+// before a scripted win is admitted (MISSION-DEFEAT-045, DIV-1488).
+func (mw *mapWorld) startingHeroDowned(id sim.EntityID, e sim.Entity) bool {
+	if !e.InLife(sim.LifeBones) {
+		return false
+	}
+	member := mw.missionPartyMember(id)
+	return member != nil && member.StartingHero
+}
+
 // guardedCharacterLost reports the first guarded character the mission has
 // lost, by entity.
 func (mw *mapWorld) guardedCharacterLost() (sim.EntityID, bool) {
@@ -1908,7 +1919,7 @@ func (mw *mapWorld) guardedCharacterLost() (sim.EntityID, bool) {
 					continue
 				}
 			}
-			if !ok || mw.mission.fall == fallDefeats && !e.Alive() && !e.Dying() && !e.Restorable() {
+			if !ok || mw.mission.fall == fallDefeats && !e.Alive() && (!e.Dying() || mw.startingHeroDowned(id, e)) && !e.Restorable() {
 				if !mw.mission.messagePolicy().deathOrder {
 					return id, true
 				}
