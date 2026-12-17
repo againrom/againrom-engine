@@ -48,6 +48,15 @@ func TestSecondGeneratorDescribesTheOriginalLook(t *testing.T) {
 			t.Errorf("prompt ink %v, name ink %v; want gold (185,159,73) and yellow (255,255,116)", pre.Name.Prompt.Ink, pre.Name.Ink)
 		}
 	})
+	t.Run("character page inks", func(t *testing.T) {
+		lo, gold := d.Loader, ui.GeneratorInk{232, 200, 96}
+		if lo == nil {
+			t.Fatal("no character page")
+		}
+		if lo.LabelInk != (ui.GeneratorInk{185, 159, 73}) || lo.ValueInk != (ui.GeneratorInk{255, 255, 224}) || lo.RowInk != gold || lo.Selected != gold {
+			t.Errorf("label %v, value %v, row %v, selected %v; want yellow, light, gold, gold", lo.LabelInk, lo.ValueInk, lo.RowInk, lo.Selected)
+		}
+	})
 	t.Run("detail tip between the card and the portrait", func(t *testing.T) {
 		if got := TipTable(base.GameROM2.Edition()).Row("detail-enter", "", "fighter").Rectangle(); got != image.Rect(160, 280, 472, 480) {
 			t.Errorf("detail tip %v, want (160,280)-(472,480)", got)

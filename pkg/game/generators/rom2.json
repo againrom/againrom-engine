@@ -177,8 +177,8 @@
     "list": [216, 69, 424, 277],
     "rows": 13,
     "pitch": 16,
-    "row-ink": [196, 180, 120],
-    "selected-ink": [196, 180, 120],
+    "row-ink": [232, 200, 96],
+    "selected-ink": [232, 200, 96],
     "selected-fill": [44, 44, 44],
     "message": [184, 284, 456, 316],
     "counts": [
@@ -187,8 +187,8 @@
       {"label": [0, 115, 160, 127], "value": [0, 128, 160, 144], "cite": ["owner"]},
       {"label": [0, 150, 160, 162], "value": [0, 163, 160, 179], "cite": ["owner"]}
     ],
-    "label-ink": [200, 192, 170],
-    "value-ink": [232, 200, 96],
+    "label-ink": [185, 159, 73],
+    "value-ink": [255, 255, 224],
     "commands": [238, 240, 241, 78],
     "labels": [89, 244, 245, 246],
     "cite": ["R2-ENGINE-1840", "R2-ENGINE-1844", "owner"]
