@@ -28,7 +28,7 @@ func mapSpeakerCatalog(t *mapload.Table, rows []alm.MapSpeaker, selector int) *d
 	for i, r := range rows {
 		records[i] = mod.Speaker{ID: r.Number, Name: r.Name, Unit: int32(r.Unit), Bound: true}
 	}
-	layer, err := speakerLayer(records, selector)
+	layer, err := speakerSourceLayer(records, records, selector)
 	if err != nil {
 		return t.NPCCatalog
 	}

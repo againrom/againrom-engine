@@ -88,6 +88,17 @@ func speakerLayer(records []mod.Speaker, selector int) ([]data.NPCLayerRecord, e
 	return layer, nil
 }
 
+// speakerSourceLayer is the catalog layer of one speaker source, the mods'
+// merged records or the map's own rows made records: declared, the records the
+// source's files hold, pass the figure check, then records become the layer.
+// A map's row holds no figure, so the check passes it.
+func speakerSourceLayer(declared, records []mod.Speaker, selector int) ([]data.NPCLayerRecord, error) {
+	if err := checkSpeakerFigures(declared); err != nil {
+		return nil, err
+	}
+	return speakerLayer(records, selector)
+}
+
 // setModSpeakers lays the mods' speaker records over the table's one NPC
 // catalog and rebuilds the speaker table from it, so every reader of a
 // speaker sees them.
@@ -102,10 +113,7 @@ func (f *FrontEnd) setModSpeakers(d mod.SpeakerData) ([]mod.Override, error) {
 	if f.Table == nil {
 		return nil, errors.New("the install has no speaker records for the mods to add to")
 	}
-	if err := checkSpeakerFigures(d.Speakers); err != nil {
-		return nil, err
-	}
-	layer, err := speakerLayer(records, f.textSelector())
+	layer, err := speakerSourceLayer(d.Speakers, records, f.textSelector())
 	if err != nil {
 		return nil, err
 	}
@@ -452,29 +460,43 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 		return 0, err
 	}
 	if picture == nil {
-		// The unit's new number and the row that names it are one step.
-		row := alm.MapSpeaker{Unit: unitID, Name: name}
-		_, err := s.change(func(m *mapedit.Editor) (bool, error) {
-			if renumber {
-				if row.Unit, err = m.NumberUnit(unit); err != nil {
-					return false, err
-				}
-			}
-			rows, err := m.MapSpeakers()
-			if err != nil {
-				return false, err
-			}
-			if row.Number, err = s.freeMapSpeaker(rows); err != nil {
-				return false, err
-			}
-			at, _ := slices.BinarySearchFunc(rows, row.Unit, func(r alm.MapSpeaker, u uint16) int { return cmp.Compare(r.Unit, u) })
-			return true, m.SetMapSpeakers(slices.Insert(rows, at, row))
-		})
-		if err != nil {
-			return 0, err
-		}
-		return int64(row.Number), nil
+		return s.writeMapSpeaker(unit, name, unitID, renumber)
 	}
+	return s.writeModSpeaker(unit, name, key, unitID, renumber, picture)
+}
+
+// writeMapSpeaker is writeSpeaker's map source: a row of the open map's own
+// speakers record, written with the unit's new number in one step.
+func (s *mapInspectionEdits) writeMapSpeaker(unit int, name string, unitID uint16, renumber bool) (int64, error) {
+	// The unit's new number and the row that names it are one step.
+	row := alm.MapSpeaker{Unit: unitID, Name: name}
+	_, err := s.change(func(m *mapedit.Editor) (bool, error) {
+		if renumber {
+			var err error
+			if row.Unit, err = m.NumberUnit(unit); err != nil {
+				return false, err
+			}
+		}
+		rows, err := m.MapSpeakers()
+		if err != nil {
+			return false, err
+		}
+		if row.Number, err = s.freeMapSpeaker(rows); err != nil {
+			return false, err
+		}
+		at, _ := slices.BinarySearchFunc(rows, row.Unit, func(r alm.MapSpeaker, u uint16) int { return cmp.Compare(r.Unit, u) })
+		return true, m.SetMapSpeakers(slices.Insert(rows, at, row))
+	})
+	if err != nil {
+		return 0, err
+	}
+	return int64(row.Number), nil
+}
+
+// writeModSpeaker is writeSpeaker's mod source: a record and its face in the
+// project draft of the mod the map lives in, in one undo step.
+func (s *mapInspectionEdits) writeModSpeaker(unit int, name, key string, unitID uint16, renumber bool, picture func(file string) (string, []byte, error)) (int64, error) {
+	x := s.inspector
 	m := x.mod
 	if err := s.prepareWorkspace(); err != nil {
 		return 0, err
