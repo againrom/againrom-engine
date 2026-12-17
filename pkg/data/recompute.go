@@ -148,6 +148,11 @@ type Loadout struct {
 	// RotationSpeed is the definition-row base term. See the type doc above.
 	RotationSpeed int32
 
+	// KeptSecondaryDamage is the live elemental triple a rearm keeps after
+	// the item mod. KeepSecondaryDamage gates its use.
+	KeptSecondaryDamage SecondaryDamage
+	KeepSecondaryDamage bool
+
 	// Rules bound a restored skill level and give each level's experience. The
 	// zero value is the original game's.
 	Rules rules.Rules
@@ -363,6 +368,9 @@ func (h Hero) recompute(p Profile, l Loadout, live *[SkillSlots]int32) Derived {
 	combat.Defence, combat.Absorption = out.Defence, out.Absorption
 	if mod.HasSecondaryDamage {
 		combat.SecondaryDamage = mod.SecondaryDamage
+	}
+	if l.KeepSecondaryDamage {
+		combat.SecondaryDamage = l.KeptSecondaryDamage
 	}
 	return Derived{
 		Body: out.Stat[0], Reaction: out.Stat[1], Mind: out.Stat[2], Spirit: out.Stat[3],

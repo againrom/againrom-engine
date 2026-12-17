@@ -3393,6 +3393,7 @@ func (mw *mapWorld) rearm() {
 		return
 	}
 	mw.invEquipment = eq
+	previous := mw.invEquipmentItems
 	mw.invEquipmentItems = items
 	mw.invLayers = layers
 
@@ -3426,7 +3427,7 @@ func (mw *mapWorld) rearm() {
 		materializeStartingWeapon(mw.missionPartyMember(id))
 	}
 	w, wrote := RearmWithLayers(mw.world, id, hero, mw.invParty.profile, mw.invParty.startWeapon, mw.invWeaponEverEquipped, mw.invParty.table,
-		mapload.RotationSpeedBase(mw.invParty.hired, mw.invParty.hiredRotationSpeed, mw.invParty.class, mw.invParty.table), layers)
+		mapload.RotationSpeedBase(mw.invParty.hired, mw.invParty.hiredRotationSpeed, mw.invParty.class, mw.invParty.table), layers, &previous)
 	if !wrote {
 		return
 	}

@@ -465,7 +465,7 @@ func FromALMRoster(m *alm.Map, t *Table, diff Difficulty) (*sim.World, map[sim.E
 			if element.use && (slot > 0 || e.PotionStats != after.PotionStats) {
 				if member, ok := roster[stock.id]; ok {
 					if _, ok := RearmWithLayers(w, stock.id, member.Hero, member.Profile, nil, true, t, e.RotationSpeed, nil,
-						InitialEquipment{Placement: units[int(stock.id)], HealthDelta: healthDelta, ManaDelta: manaDelta}); !ok {
+						InitialEquipment{Placed: true, Placement: units[int(stock.id)], HealthDelta: healthDelta, ManaDelta: manaDelta}); !ok {
 						return nil, nil, fmt.Errorf("mapload: stock equipment could not rebuild actor %d", stock.id)
 					}
 				}

@@ -221,3 +221,91 @@ func TestGeneratedFighterBowSecondaryDamageSurvivesAMissForEveryProtection(t *te
 		})
 	}
 }
+
+func TestElementalArmourRemovalAndSkillRaiseKeepSecondaryDamage(t *testing.T) {
+	table := gaTable(t)
+	const id = sim.EntityID(7)
+	hero := eqHero()
+	var equipped [sim.EquipSlots]sim.ItemInstance
+	equipped[6] = sim.ItemInstance{Code: gaHelmCode, Kind: 1, Effects: []sim.ItemEffect{{Kind: 44, Operand: 5 | 7<<8}}}
+	w, err := sim.NewStockedWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH}, sim.ModeCanonical,
+		sim.Terrain{}, []sim.Entity{{ID: id, X: 3, Y: 3, HP: 100, MaxHP: 100}}, nil,
+		sim.Relations{}, nil, []sim.Stock{{ID: id, EquippedItems: equipped}})
+	if err != nil {
+		t.Fatalf("NewStockedWorld: %v", err)
+	}
+	if _, wrote := Rearm(w, id, hero, data.Profile{}, nil, false, table, 0); !wrote {
+		t.Fatal("Rearm refused the elemental helm")
+	}
+	want := sim.SecondaryDamage{Base: 5, Spread: 7, Selector: 0}
+	if got := gaEntity(t, w, id).SecondaryDamage; got != want {
+		t.Fatalf("initial SecondaryDamage = %+v, want %+v", got, want)
+	}
+
+	mw := equipMission(t, w, id, hero, nil, table)
+	mw.enqueueUnequip(6)
+	mw.tick()
+	if got := gaEntity(t, w, id).SecondaryDamage; got != want {
+		t.Fatalf("after removing the helm SecondaryDamage = %+v, want %+v", got, want)
+	}
+
+	e := gaEntity(t, w, id)
+	levels := e.Skill
+	levels[data.SkillBlade] = 20
+	if !w.SetSkillLevels(id, levels) {
+		t.Fatal("SetSkillLevels refused the raise")
+	}
+	mw.recomputeRaisedSkills()
+	if got := gaEntity(t, w, id).SecondaryDamage; got != want {
+		t.Fatalf("after the skill raise SecondaryDamage = %+v, want %+v", got, want)
+	}
+}
+
+func TestWeaponChangeRebuildsSecondaryDamage(t *testing.T) {
+	table := eqDefsTable(t)
+	const id = sim.EntityID(7)
+	hero := eqHero()
+	var equipped [sim.EquipSlots]sim.ItemInstance
+	equipped[0] = sim.ItemInstance{Code: eqSwordCode, Kind: 2}
+	equipped[6] = sim.ItemInstance{Code: gaHelmCode, Kind: 1, Effects: []sim.ItemEffect{{Kind: 44, Operand: 5 | 7<<8}}}
+	w, err := sim.NewStockedWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH}, sim.ModeCanonical,
+		sim.Terrain{}, []sim.Entity{{ID: id, X: 3, Y: 3, HP: 100, MaxHP: 100}}, nil,
+		sim.Relations{}, nil, []sim.Stock{{ID: id, EquippedItems: equipped}})
+	if err != nil {
+		t.Fatalf("NewStockedWorld: %v", err)
+	}
+	if _, wrote := Rearm(w, id, hero, data.Profile{}, nil, false, table, 0); !wrote {
+		t.Fatal("Rearm refused the elemental helm")
+	}
+	want := sim.SecondaryDamage{Base: 5, Spread: 7, Selector: 0}
+	if got := gaEntity(t, w, id).SecondaryDamage; got != want {
+		t.Fatalf("initial SecondaryDamage = %+v, want %+v", got, want)
+	}
+
+	mw := equipMission(t, w, id, hero, nil, table)
+	mw.enqueueUnequip(6)
+	mw.tick()
+	if got := gaEntity(t, w, id).SecondaryDamage; got != want {
+		t.Fatalf("after removing the helm SecondaryDamage = %+v, want %+v", got, want)
+	}
+
+	items, _ := w.EquippedItems(id)
+	items[0] = sim.ItemInstance{Code: eqMaceCode, Kind: 2}
+	if !w.ReplaceStock(sim.Stock{ID: id, EquippedItems: items}) {
+		t.Fatal("ReplaceStock refused the mace")
+	}
+	mw.rearm()
+	if got := gaEntity(t, w, id).SecondaryDamage; got != (sim.SecondaryDamage{}) {
+		t.Fatalf("after changing the weapon SecondaryDamage = %+v, want empty", got)
+	}
+
+	items, _ = w.EquippedItems(id)
+	items[6] = sim.ItemInstance{Code: gaHelmCode, Kind: 1, Effects: []sim.ItemEffect{{Kind: 45, Operand: 9 | 2<<8}}}
+	if !w.ReplaceStock(sim.Stock{ID: id, EquippedItems: items}) {
+		t.Fatal("ReplaceStock refused the new elemental helm")
+	}
+	mw.rearm()
+	if got, want := gaEntity(t, w, id).SecondaryDamage, (sim.SecondaryDamage{Base: 9, Spread: 2, Selector: 1}); got != want {
+		t.Fatalf("after wearing a new elemental helm SecondaryDamage = %+v, want %+v", got, want)
+	}
+}

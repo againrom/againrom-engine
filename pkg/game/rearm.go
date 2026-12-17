@@ -135,6 +135,11 @@ func (mw *mapWorld) recomputeCharacter(c *characterDerive, force bool) {
 	loadout.RotationSpeed = mapload.RotationSpeedBase(c.member.Hired(), c.member.HiredRotationSpeed, c.member.Class, c.table)
 	mapload.ApplyItemEffects(&loadout, items, c.member.Profile.Fighter)
 	mapload.ApplyModifierBlock(&loadout, e.NativeBasis)
+	previous := items
+	if mw.invSubjectSet && c.id == sim.EntityID(mw.invSubject.ID) {
+		previous = mw.invEquipmentItems
+	}
+	mapload.ApplyKeptSecondaryDamage(&loadout, e, previous, items)
 	mapload.AddLayers(&loadout, mw.activeLayers(c.id), c.table)
 	hero := mapload.PotionHero(member.Hero, e.PotionStats)
 	hero.Skill = e.TrainedSkills(mw.skillBonus[c.id])
@@ -244,14 +249,14 @@ func EquipTarget(c data.ItemCode, t *mapload.Table) (int, bool) {
 // the starting weapon only before materialization. Source actors retain their
 // own arithmetic; native actors receive the complete derived combat block.
 func Rearm(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *mapload.Table, rotationBase int32) (*data.Weapon, bool) {
-	return RearmWithLayers(w, id, h, profile, fallback, everEquipped, t, rotationBase, nil)
+	return RearmWithLayers(w, id, h, profile, fallback, everEquipped, t, rotationBase, nil, nil)
 }
 
 // RearmWithLayers is Rearm for a character who also wears clothing layers; their
 // defence and absorption join the loadout's sum.
-func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *mapload.Table, rotationBase int32, layers []uint16) (*data.Weapon, bool) {
+func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *mapload.Table, rotationBase int32, layers []uint16, previous *[sim.EquipSlots]sim.ItemInstance) (*data.Weapon, bool) {
 	before, _ := w.Entity(id)
-	weapon, ok := mapload.RearmWithLayers(w, id, h, profile, fallback, everEquipped, t, rotationBase, layers)
+	weapon, ok := mapload.RearmWithLayers(w, id, h, profile, fallback, everEquipped, t, rotationBase, layers, mapload.InitialEquipment{Previous: previous})
 	if ok && before.ActorLoad.Source.Class == 0 {
 		reportOriginalProfileRetirement(w, before)
 	}

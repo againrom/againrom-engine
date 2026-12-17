@@ -60,20 +60,34 @@ func EquipTarget(c data.ItemCode, t *Table) (int, bool) {
 	return 0, false
 }
 
+// InitialEquipment is the optional data a rearm takes beyond the worn items.
+// Placed selects the stock-placement rebuild (Placement and the deltas).
+// Previous is the worn set before the change; when set, the live elemental
+// triple is kept where the change allows it.
 type InitialEquipment struct {
+	Placed                 bool
 	Placement              alm.Unit
 	HealthDelta, ManaDelta int32
+	Previous               *[sim.EquipSlots]sim.ItemInstance
 }
 
-func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *Table, rotationBase int32, layers []uint16, placement ...InitialEquipment) (*data.Weapon, bool) {
+func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *Table, rotationBase int32, layers []uint16, options ...InitialEquipment) (*data.Weapon, bool) {
+	return rearmWithLayers(w, id, h, profile, fallback, everEquipped, t, rotationBase, layers, options)
+}
+
+func rearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *Table, rotationBase int32, layers []uint16, placement []InitialEquipment) (*data.Weapon, bool) {
 	items, _ := w.EquippedItems(id)
+	var before sim.Entity
 	for _, entity := range w.Entities() {
-		if entity.ID == id && entity.ActorLoad.Source.Class != 0 {
-			if !items[0].Empty() || everEquipped || fallback == nil {
-				return CurrentItemWeapon(items[0], t), true
+		if entity.ID == id {
+			before = entity
+			if entity.ActorLoad.Source.Class != 0 {
+				if !items[0].Empty() || everEquipped || fallback == nil {
+					return CurrentItemWeapon(items[0], t), true
+				}
+				weapon := *fallback
+				return &weapon, true
 			}
-			weapon := *fallback
-			return &weapon, true
 		}
 	}
 	loadout, ok := ResolveItemLoadout(items, fallback, everEquipped, t)
@@ -82,7 +96,7 @@ func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Pr
 	}
 	loadout.RotationSpeed = rotationBase
 	AddLayers(&loadout, layers, t)
-	if len(placement) > 0 {
+	if len(placement) > 0 && placement[0].Placed {
 		actor, _ := w.Entity(id)
 		if actor.PotionStats == ([4]int32{}) {
 			p := placement[0]
@@ -101,7 +115,56 @@ func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Pr
 			return ApplyRearmLoadout(w, id, h, profile, loadout, items, t, definition)
 		}
 	}
+	if len(placement) > 0 && placement[0].Previous != nil {
+		ApplyKeptSecondaryDamage(&loadout, before, *placement[0].Previous, items)
+	}
 	return ApplyRearmLoadout(w, id, h, profile, loadout, items, t)
+}
+
+// ApplyKeptSecondaryDamage is the one keep-or-rebuild step: when the change
+// from previous to items allows it, the entity's live elemental triple joins
+// the loadout. Call-order assumption: e is read before the rebuild writes it,
+// and previous is the worn set before the change; game recomputeCharacter runs
+// after mapWorld.rearm has updated invEquipmentItems, so for the subject
+// previous equals items there and the triple is kept.
+func ApplyKeptSecondaryDamage(loadout *data.Loadout, e sim.Entity, previous, items [sim.EquipSlots]sim.ItemInstance) {
+	if kept, ok := KeepSecondaryDamage(e, previous, items); ok {
+		loadout.KeptSecondaryDamage = kept
+		loadout.KeepSecondaryDamage = true
+	}
+}
+
+func KeepSecondaryDamage(e sim.Entity, previous, items [sim.EquipSlots]sim.ItemInstance) (data.SecondaryDamage, bool) {
+	if !keepSecondaryDamage(previous, items) {
+		return data.SecondaryDamage{}, false
+	}
+	return LiveSecondaryDamage(e)
+}
+
+func keepSecondaryDamage(previous, items [sim.EquipSlots]sim.ItemInstance) bool {
+	if !ItemRecipeEqual(previous[0], items[0]) {
+		return false
+	}
+	for i := range items {
+		if ItemRecipeEqual(previous[i], items[i]) {
+			continue
+		}
+		for _, effect := range items[i].Effects {
+			if effect.Kind >= 44 && effect.Kind <= 48 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// LiveSecondaryDamage is the live elemental triple a rearm keeps, and whether
+// the entity has live state to keep it from.
+func LiveSecondaryDamage(e sim.Entity) (data.SecondaryDamage, bool) {
+	if !e.NativeBasis.BodyPresent && !e.ActorLoad.Present && e.SecondaryDamage == (sim.SecondaryDamage{}) {
+		return data.SecondaryDamage{}, false
+	}
+	return data.SecondaryDamage{Base: e.SecondaryDamage.Base, Spread: e.SecondaryDamage.Spread, Selector: e.SecondaryDamage.Selector}, true
 }
 
 func ApplyRearmLoadout(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile,
