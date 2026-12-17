@@ -789,9 +789,13 @@ func (t *shopController) shopPackCell(st sim.ItemStack) ui.ShopCell {
 // doll's drop route, as ITEM-USE-112 sends the shop backpack's double click:
 // a potion or scroll is used there (DIV-584), and an item with an equipment
 // slot is worn there or refused by the doll's wear rule (ITEM-WEAR-057,
-// DIV-1465). Any other item keeps the immediate single click.
+// DIV-1465). A readable spell book is read there, as outside the shop. Any
+// other item keeps the immediate single click.
 func (t *shopController) shopDollTakes(item sim.ItemInstance) bool {
 	if item.Kind == 3 || item.Kind == 4 {
+		return true
+	}
+	if _, readable := item.BookSpell(mapload.SpellGameOf(t.in.Table)); readable {
 		return true
 	}
 	_, ok := EquipTarget(data.ItemCode(item.Code), t.in.Table)
