@@ -196,28 +196,60 @@ func TestSecondWorldPassRunsOnlyOnTheTwelfthTickOfSixteen(t *testing.T) {
 	}
 }
 
-// The death is the engine's one death transition, so a keyed actor felled by
-// any route stores -10000 and loses its key (R2-ENGINE-776: the death call's
-// two callers). Its body falls, lies for its dwell and leaves the World at
-// the corpse ladder's end (DIV-4388).
+// A keyed fall keeps its health and key through its dwell.
+// The dwell end stores -10000 and key 0 (R2-ENGINE-3038).
 func TestSecondKeyedDeathStoresTheSummonedHealthAndTheBodyLeavesAfterItsDwell(t *testing.T) {
 	w := keyedWorld(t, 7, true, true, 2)
 	i := slices.IndexFunc(w.entities, func(e Entity) bool { return e.ID == 2 })
 	w.entities[i].DyingTime = 5
-	w.entities[i].setCurrentHealth(0)
+	w.entities[i].setCurrentHealth(-12)
 	w.clearFelled(i)
-	if e := w.entities[i]; e.HP != summonedDeathHP || e.summonKey != 0 || e.Decay != DecayFallen || e.Dwell != 5 {
+	if e := w.entities[i]; e.HP != -12 || e.summonKey != 1 || e.Decay != DecayFallen || e.Dwell != 5 {
 		t.Fatalf("felled keyed actor: health %d key %d stage %d dwell %d", e.HP, e.summonKey, e.Decay, e.Dwell)
 	}
-	for step := 1; step <= 5; step++ {
+	for step := 1; step < 5; step++ {
 		Step(w, nil)
-		present := slices.ContainsFunc(w.entities, func(e Entity) bool { return e.ID == 2 })
-		if present != (step < 5) {
-			t.Fatalf("step %d: the body is present %v", step, present)
+		if e := w.entities[i]; e.ID != 2 || e.HP != -12 || e.summonKey != 1 || e.Decay != DecayFallen || e.Dwell != uint16(5-step) {
+			t.Fatalf("step %d: the fallen keyed actor has id %d health %d key %d stage %d dwell %d", step, e.ID, e.HP, e.summonKey, e.Decay, e.Dwell)
 		}
 	}
+	if !w.decayDwellBody(i, decayClock{}, nativeDecayStep, nil) {
+		t.Fatal("the last dwell walk did not finish")
+	}
+	if e := w.entities[i]; e.HP != summonedDeathHP || e.summonKey != 0 || e.Decay != DecayFallen || e.Dwell != 0 {
+		t.Fatalf("dwell end: actor %d health %d key %d stage %d dwell %d", e.ID, e.HP, e.summonKey, e.Decay, e.Dwell)
+	}
 	if ids := keyedIDs(w, 1); !slices.Equal(ids, []EntityID{3}) {
-		t.Fatalf("keyed actors %v, want the survivor alone", ids)
+		t.Fatalf("keyed actors at the dwell's end %v, want the survivor alone", ids)
+	}
+	Step(w, nil)
+	if slices.ContainsFunc(w.entities, func(e Entity) bool { return e.ID == 2 }) {
+		t.Fatal("the body is still in the World after its dwell")
+	}
+	if ids := keyedIDs(w, 1); !slices.Equal(ids, []EntityID{3}) {
+		t.Fatalf("keyed actors after the body left %v, want the survivor alone", ids)
+	}
+}
+
+// A keyed fall at -5 keeps its key.
+func TestSecondKeyedFallAboveTheDeathThresholdKeepsItsKey(t *testing.T) {
+	w := keyedWorld(t, 7, true, true, 2)
+	i := slices.IndexFunc(w.entities, func(e Entity) bool { return e.ID == 2 })
+	w.entities[i].DyingTime = 5
+	w.entities[i].setCurrentHealth(-5)
+	w.clearFelled(i)
+	for step := 1; step <= 5; step++ {
+		Step(w, nil)
+		if e := w.entities[i]; e.ID != 2 || e.HP != -5 || e.summonKey != 1 || e.Decay != DecayFallen || e.Dwell != uint16(5-step) {
+			t.Fatalf("step %d: actor %d health %d key %d stage %d dwell %d", step, e.ID, e.HP, e.summonKey, e.Decay, e.Dwell)
+		}
+	}
+	Step(w, nil)
+	if e := w.entities[i]; e.ID != 2 || e.HP != -5 || e.summonKey != 1 {
+		t.Fatalf("after the dwell: actor %d health %d key %d", e.ID, e.HP, e.summonKey)
+	}
+	if ids := keyedIDs(w, 1); !slices.Equal(ids, []EntityID{2, 3}) {
+		t.Fatalf("keyed actors %v, want both", ids)
 	}
 }
 

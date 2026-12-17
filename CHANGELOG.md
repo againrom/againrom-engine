@@ -21,6 +21,10 @@ modder or developer can notice gets no entry.
 
 - [BASE] A flying spell whose effect speed is 0 in a mod is refused at cast: no mana is spent and nothing is launched.
 
+### For players
+
+- [ROM2] A creature a Summon spell raised keeps its health and its tie to its caster while a blow has it lying fallen, and dies when the fall ends if the blow took it to -10 or below.
+
 ## 0.173.0
 
 ### For players

@@ -211,9 +211,9 @@ func summonKeyOf(caster EntityID) EntityID { return caster + 1 }
 // summonCapSpan is the span of the world pass's draw per key: 1..100.
 const summonCapSpan = 100
 
-// summonedDeathHP is the health a death stores on a keyed actor
-// (R2-ENGINE-776); it lies past the corpse ladder's last rung, so the body
-// leaves the world when its dwell ends.
+// summonedDeathHP is the health the cap pass and a keyed fall's dwell end
+// store on a keyed actor (R2-ENGINE-776); it lies past the corpse ladder's
+// last rung, so the body leaves the world when its dwell ends.
 const summonedDeathHP = -10000
 
 // summonCapPass is the second game's world pass cap on summoned actors
@@ -247,6 +247,7 @@ func (w *World) summonCapPass() {
 		if key := w.entities[i].summonKey; key != 0 {
 			if j, _ := find(key); counts[j].marked {
 				counts[j].marked = false
+				w.entities[i].summonKey = 0
 				w.entities[i].setCurrentHealth(summonedDeathHP)
 				w.clearFelled(i)
 			}

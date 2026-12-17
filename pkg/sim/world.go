@@ -782,9 +782,9 @@ type Entity struct {
 
 	// summonKey is the caster key a second-game Summon gives its creature:
 	// summonKeyOf(caster id), 0 for every other actor (R2-ENGINE-455). The world
-	// pass caps the summoned actors of each key, and a death clears it
-	// (R2-ENGINE-776). It is unexported because no SAV record carries it
-	// (R2-SESSION-326): only the byte form's summoned key section does.
+	// pass caps each key; the cap pass and a keyed fall's dwell end clear it
+	// (R2-ENGINE-776, R2-ENGINE-3038). It is unexported because no SAV record
+	// carries it (R2-SESSION-326): only the byte form's summoned key section does.
 	summonKey EntityID
 
 	// victimKinds is the second game's repeated-victim list the skill award

@@ -113,6 +113,15 @@ func sessionActorBodyStep(w *World, i int, clk decayClock) bool {
 	return true
 }
 
+// takeSummonedDeath stores the cap pass's death on a keyed summon at its
+// dwell's end when the blow left it at -10 or below (R2-ENGINE-3038).
+func (e *Entity) takeSummonedDeath() {
+	if e.summonKey != 0 && decayAges(e.HP) {
+		e.summonKey = 0
+		e.setCurrentHealth(summonedDeathHP)
+	}
+}
+
 // decayDwellBody ages the body's dwell, takes the step and makes the teardown
 // once the body is ready. It reports false when the body waits for a later
 // tick.
@@ -134,6 +143,9 @@ func (w *World) decayDwellBody(i int, clk decayClock, step func(*World, *Entity,
 	}
 	if step != nil {
 		step(w, e, clk)
+	}
+	if e.Decay == DecayFallen && e.Dwell == 0 {
+		e.takeSummonedDeath()
 	}
 	if e.readyForTeardown() {
 		if !w.dropTerminalLoot(i) {
