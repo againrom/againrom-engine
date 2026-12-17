@@ -404,9 +404,10 @@ func (s *mapInspectionEdits) moveItems(refs []ui.RecordRef, offset image.Point) 
 }
 
 // PasteRecords copies every record of the clip so that the clip's top-left
-// cell lands on cell, each through the clone of its kind, as one edit. A
-// record whose owner slot the target map's roster lacks is refused. Into the
-// map the clip was copied from, each record is what one Clone of it writes.
+// cell lands on cell, each through the clone of its kind, as one edit. Into
+// another map, a record whose owner number that map has no player for takes
+// the neutral player. Into the map the clip was copied from, each record is
+// what one Clone of it writes.
 // Into another map, each group a pasted unit holds, group 0 aside, takes a
 // group id no unit and no script of that map uses, the same one for every
 // unit of the group, so no script of that map names a pasted unit. A clip
@@ -435,7 +436,8 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 		r := r
 		target := r.cell.Add(offset)
 		items = append(items, groupPlacement{ref: r.ref, kind: r.kind, cell: target, foot: groupFoot(feet, r.kind, r.ref.Index, r.cell, target), apply: func(m *mapedit.Editor) (int, error) {
-			if err := s.pasteOwner(m, clip.source, r); err != nil {
+			owner, remap, err := s.pasteOwner(m, clip.source, r, same)
+			if err != nil {
 				return -1, err
 			}
 			x, y, err := clip.source.Position(r.kind, r.ref.Index)
@@ -447,8 +449,16 @@ func (s *mapInspectionEdits) PasteRecords(c ui.InspectionClip, cell image.Point)
 				return m.CloneFromCopy(clip.source, r.kind, r.ref.Index, nx, ny)
 			}
 			i, err := m.CloneFrom(clip.source, r.kind, r.ref.Index, nx, ny)
-			if err != nil || r.kind != mapedit.KindUnit {
+			if err != nil {
 				return i, err
+			}
+			if remap {
+				if err := m.SetField(r.kind, i, "owner", owner); err != nil {
+					return i, err
+				}
+			}
+			if r.kind != mapedit.KindUnit {
+				return i, nil
 			}
 			g, err := clip.source.FieldValue(mapedit.KindUnit, r.ref.Index, "group")
 			if err != nil {
@@ -537,29 +547,33 @@ func pastedGroups(m *mapedit.Editor, groups map[int64]int64, row *editRow) int {
 	return len(held)
 }
 
-// pasteOwner refuses a unit or a structure whose owner slot the roster of
-// its own map holds and the roster of m does not. A slot neither roster holds
-// is not a paste's doing, so it is copied as a clone copies it.
-func (s *mapInspectionEdits) pasteOwner(m *mapedit.Editor, source *mapedit.Editor, r clipRecord) error {
+// neutralPlayerSlot is the neutral player: the owner word a structure newly
+// placed with no player chosen carries.
+const neutralPlayerSlot = 1
+
+// pasteOwner answers the owner word the paste of r into m takes: the owner it
+// was copied with when m has a player with that number, else the neutral
+// player. A same-map paste keeps the owner word its clone copies, and a record
+// kind without an owner field is left alone.
+func (s *mapInspectionEdits) pasteOwner(m *mapedit.Editor, source *mapedit.Editor, r clipRecord, same bool) (int64, bool, error) {
+	if same {
+		return 0, false, nil
+	}
 	if r.kind != mapedit.KindUnit && r.kind != mapedit.KindStructure {
-		return nil
+		return 0, false, nil
 	}
 	owner, err := source.FieldValue(r.kind, r.ref.Index, "owner")
 	if err != nil {
-		return err
-	}
-	from, err := source.Map()
-	if err != nil {
-		return err
+		return 0, false, err
 	}
 	view, err := m.Map()
 	if err != nil {
-		return err
+		return 0, false, err
 	}
-	if rosterSlotError(from, uint32(owner)) == nil && rosterSlotError(view, uint32(owner)) != nil {
-		return selectionRefusal(fmt.Sprintf(s.inspector.word("editor.selection.noplayer"), s.recordName(r.ref), owner))
+	if rosterSlotError(view, uint32(owner)) == nil {
+		return owner, false, nil
 	}
-	return nil
+	return neutralPlayerSlot, true, nil
 }
 
 // groupEditOn runs placeGroup as one edit after first, when it is not nil,

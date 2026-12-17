@@ -319,12 +319,17 @@ func TestMapEditorPasteRefusesARecordByName(t *testing.T) {
 	}
 	_ = e.Key("undo")
 
-	// A roster without player 2 refuses unit 1, whose owner it is.
+	// A roster without player 2 gives unit 1, whose owner it is, the neutral
+	// player: the owner word a structure newly placed with no player chosen
+	// carries.
 	single := groupMap(t, 1)
 	openSelectionMap(t, e, "single.alm", single)
 	pasteAt(t, e, image.Pt(10, 10))
-	if s := e.StatusLine(); !strings.Contains(s, "unit 1: this map has no player 2") {
-		t.Fatalf("status %q does not name the unit whose player is missing", s)
+	if s := e.StatusLine(); !strings.Contains(s, "Pasted 4 of 4") || strings.Contains(s, "no player") {
+		t.Fatalf("status %q after pasting into a one-player map", s)
+	}
+	if m, _ := editedMap(t, e); len(m.Units) != 4 || m.Units[3].Owner != 1 {
+		t.Fatalf("units %+v: unit 1 did not take the neutral owner", m.Units)
 	}
 	// Control: a paste with room for every record refuses none.
 	_ = e.Key("undo")
@@ -621,5 +626,47 @@ func TestMapEditorPasteBrushPastesOnClickAsOneUndoStep(t *testing.T) {
 	click()
 	if !bytes.Equal(e.Document().SourceBytes, want) {
 		t.Fatalf("the second Ctrl+V did not paste the same clip (%s)", e.StatusLine())
+	}
+}
+
+// A building whose owner number the other map has no player for still pastes
+// there: Ctrl+C of a region holding it and Ctrl+V into another map opened in
+// the same window places it with the neutral player, the owner word a newly
+// placed building with no player chosen carries. A paste into the same map
+// keeps the owner word it was copied with.
+func TestMapEditorPasteTakesABuildingToAMapWithoutItsOwner(t *testing.T) {
+	src, _ := mapedit.New(groupMap(t, 2))
+	if err := src.SetField(mapedit.KindStructure, 0, "owner", 2); err != nil {
+		t.Fatal(err)
+	}
+	raw := src.Bytes()
+	e := groupEditor(t, raw)
+	selectArea(e, image.Pt(19, 19), image.Pt(23, 22))
+	if got := e.SelectedRecords(); len(got) != 1 || got[0] != (ui.RecordRef{Kind: ui.KindStructure, Index: 0}) {
+		t.Fatalf("the region selected %v, want the building alone", got)
+	}
+	if err := e.Key("copy"); err != nil {
+		t.Fatal(err)
+	}
+	openSelectionMap(t, e, "single.alm", groupMap(t, 1))
+	pasteAt(t, e, image.Pt(9, 9))
+	if s := e.StatusLine(); !strings.Contains(s, "Pasted 1 of 1") || strings.Contains(s, "no player") {
+		t.Fatalf("status %q after pasting the building into a one-player map", s)
+	}
+	got, _ := editedMap(t, e)
+	if len(got.Objects) != 2 || got.Objects[1].Field0E&0xffff != 1 || got.Objects[1].X>>8 != 9 || got.Objects[1].Y>>8 != 9 {
+		t.Fatalf("structures %+v: the pasted building is not on cell 9,9 with neutral owner word 1", got.Objects)
+	}
+	_ = e.Key("undo")
+	// Control: pasted into the map it was copied from, the building keeps its
+	// owner word as it stands.
+	same := groupEditor(t, raw)
+	selectArea(same, image.Pt(19, 19), image.Pt(23, 22))
+	if err := same.Key("copy"); err != nil {
+		t.Fatal(err)
+	}
+	pasteAt(t, same, image.Pt(9, 9))
+	if m, _ := editedMap(t, same); len(m.Objects) != 2 || m.Objects[1].Field0E&0xffff != 2 {
+		t.Fatalf("same-map paste: structures %+v", m.Objects)
 	}
 }
