@@ -16,6 +16,9 @@ import (
 type shopBinding struct {
 	// adopt readies the town host the row's room stands in.
 	adopt func()
+	// drunk lists, in a mission's Shop page only, the attribute potions drunk
+	// since the last commit to the world; detached copies of the page share it.
+	drunk *[]sim.ItemInstance
 	// fresh drops the page's presentation state with the binding.
 	fresh bool
 	// dealOf selects the deal of a session. The customers are the session's

@@ -49,7 +49,7 @@ type missionShop struct {
 // missionShopOpened opens mission 10, puts one 0xe03 priced 9 in the hero's
 // pack and 50 gold in his purse, has him use the structure, and steps until
 // the use has ended or the town screen shows.
-func missionShopOpened(t *testing.T, f *FrontEnd) missionShop {
+func missionShopOpened(t *testing.T, f *FrontEnd, extra ...sim.ItemStack) missionShop {
 	t.Helper()
 	app := f.App("mission shop")
 	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
@@ -61,6 +61,11 @@ func missionShopOpened(t *testing.T, f *FrontEnd) missionShop {
 	sold.Price = 9
 	if !f.live.world.CheatAddItem(hero, sim.StackItem(sold, 1)) || !f.live.world.CheatAddGold(uint32(e.Owner), 50) {
 		t.Fatal("pack fixture refused")
+	}
+	for _, stack := range extra {
+		if !f.live.world.CheatAddItem(hero, stack) {
+			t.Fatal("extra pack fixture refused")
+		}
 	}
 	pack, purse := missionShopPack(f, hero)
 	f.live.useStructure(uint32(hero), 0)
@@ -149,6 +154,39 @@ func TestMissionShopUseOpensTheShopPageAndTradesWithTheHero(t *testing.T) {
 	}
 	if got, _ := missionShopPack(f, m.hero); !slices.Equal(got, sold) {
 		t.Fatalf("Exit changed the pack to %x", got)
+	}
+}
+
+// A mage who reads a book from his pack in the mission's Shop keeps the spell
+// in the world after he leaves, and the book is gone from his pack.
+func TestMissionShopBookReadStaysLearnedAfterLeaving(t *testing.T) {
+	f := missionShopFront(t, 35)
+	f.Carried = MissionPartyAs(true, nil, f.Bodies, f.Table)
+	potion := sim.ItemInstance{Code: 0x0e04, Kind: 3, Effects: []sim.ItemEffect{{Kind: 2, Operand: 5}}}
+	m := missionShopOpened(t, f, sim.StackItem(gameSpellBook(26), 1), sim.StackItem(potion, 1))
+	s := f.townUI
+	before, _ := f.live.world.Entity(m.hero)
+	cell := slices.Index(s.shopPackItems(), gameSpellBook(26).Code)
+	if cell < 0 {
+		t.Fatalf("the page's pack %x shows no book", s.shopPackItems())
+	}
+	s.row.settle(func() ui.TownAction { return s.shopEquipFromPack(s.packCell(cell)) })
+	// The page records a drunk potion once its own town potion world accepts it,
+	// which this fixture's table cannot; the deal commit is what is proved here.
+	*s.row.drunk = append(*s.row.drunk, potion)
+	s.row.settle(func() ui.TownAction { return ui.TownAction{} })
+	if err := m.app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	e, _ := f.live.world.Entity(m.hero)
+	if e.KnownSpells != uint32(1)<<26 {
+		t.Fatalf("after leaving the Shop the hero knows %#x, want Teleport", e.KnownSpells)
+	}
+	if items, _ := f.live.world.CarriedItems(m.hero); slices.ContainsFunc(items, func(i sim.ItemInstance) bool { return i.Code == gameSpellBook(26).Code }) {
+		t.Fatal("the read book is still in the pack")
+	}
+	if after := e.SourceNow().Stats; after == before.SourceNow().Stats && e.PotionStats == before.PotionStats {
+		t.Fatalf("the potion drunk in the Shop left the hero's stats at %v", after)
 	}
 }
 

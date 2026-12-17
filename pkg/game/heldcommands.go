@@ -31,7 +31,7 @@ func (h *heldDeals) ticket(slot uint32) uint32 {
 }
 
 func cloneTradeDeal(d sim.TradeDeal) sim.TradeDeal {
-	out := sim.TradeDeal{Sold: slices.Clone(d.Sold), Bought: slices.Clone(d.Bought), Purse: d.Purse}
+	out := sim.TradeDeal{Sold: slices.Clone(d.Sold), Bought: slices.Clone(d.Bought), Purse: d.Purse, Learned: slices.Clone(d.Learned), Drunk: slices.Clone(d.Drunk)}
 	if d.Guard != nil {
 		g := *d.Guard
 		g.Carried = slices.Clone(g.Carried)
@@ -170,7 +170,7 @@ func settledOK(rep sim.Report, kind uint8, key uint32) bool {
 
 // tradeCarried is the Shop deal on hero's pack and purse, applied by the
 // world's step before it returns; it reports whether the world took it.
-func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.ItemStack, purse uint32) bool {
+func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.ItemStack, purse uint32, learned []uint16, drunk []sim.ItemStack) bool {
 	guard, ok := mw.dealGuard(hero, false)
 	if !ok {
 		return false
@@ -179,7 +179,7 @@ func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.Ite
 	if mw.deals.trade == nil {
 		mw.deals.trade = map[uint32]sim.TradeDeal{}
 	}
-	mw.deals.trade[t] = sim.TradeDeal{Sold: sold, Bought: bought, Purse: purse, Guard: guard}
+	mw.deals.trade[t] = sim.TradeDeal{Sold: sold, Bought: bought, Purse: purse, Guard: guard, Learned: learned, Drunk: drunk}
 	if mw.lockstep != nil {
 		mw.pageFor(mw.localSlot).pagePending++
 		mw.pending = append(mw.pending, sim.TradeCarried(hero, t))

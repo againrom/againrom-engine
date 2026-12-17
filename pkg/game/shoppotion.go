@@ -20,6 +20,9 @@ func (t *shopController) shopDrinkPotion(item sim.ItemInstance) {
 	}
 	if next, err := mapload.TownPotionMember(*p, item, t.in.Table); err == nil {
 		*p = next
+		if t.row.drunk != nil {
+			*t.row.drunk = append(*t.row.drunk, item)
+		}
 	}
 }
 

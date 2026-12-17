@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"net"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -286,7 +287,7 @@ func TestLockstepPagesKeepPerPlayerStateAndRefuseTheSecondBuy(t *testing.T) {
 	}
 
 	bought := []sim.ItemStack{sim.StackItem(sim.PlainItem(0x0e03), 1)}
-	if !mw1.tradeCarried(0, nil, bought, 70) || !mw2.tradeCarried(0, nil, bought, 70) {
+	if !mw1.tradeCarried(0, nil, bought, 70, nil, nil) || !mw2.tradeCarried(0, nil, bought, 70, nil, nil) {
 		t.Fatal("a loopback player's shop deal was not queued")
 	}
 	lockstepAdvancePair(t, mw1, mw2, 3)
@@ -314,7 +315,7 @@ func TestLockstepStaleGestureIsRefusedWithoutDuplicatingOrLosingGold(t *testing.
 	lockstepAdvancePair(t, mw1, mw2, 1)
 
 	bought := []sim.ItemStack{sim.StackItem(sim.PlainItem(0x0e03), 1)}
-	if !mw1.tradeCarried(0, nil, bought, 70) {
+	if !mw1.tradeCarried(0, nil, bought, 70, nil, nil) {
 		t.Fatal("the stale shop deal was not queued")
 	}
 	lockstepAdvancePair(t, mw1, mw2, 3)
@@ -432,6 +433,12 @@ func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
 		}
 		if pkt, err := readNetFrame(bytes.NewReader(frame)); err != nil || len(pkt.Start.Character) != netCharacterLimit {
 			t.Fatalf("read back: %v", err)
+		}
+		deal := TurnPacket{Trades: map[uint32]sim.TradeDeal{1: {Learned: []uint16{26}, Drunk: []sim.ItemStack{sim.StackItem(sim.PlainItem(0x0e04), 1)}}}}
+		if dealFrame, err := encodeNetFrame(deal); err != nil {
+			t.Fatal(err)
+		} else if got, err := readNetFrame(bytes.NewReader(dealFrame)); err != nil || !reflect.DeepEqual(got.Trades[1].Learned, []uint16{26}) || len(got.Trades[1].Drunk) != 1 {
+			t.Fatalf("a deal's learned spells and drunk potions over the wire: %+v / %v", got.Trades, err)
 		}
 		tampered := strings.Replace(string(frame[4:]), `"Character":"`, `"Character":"AAAA`, 1)
 		if _, err := decodeNetFrame([]byte(tampered)); err == nil {

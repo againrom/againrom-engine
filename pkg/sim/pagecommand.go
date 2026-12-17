@@ -24,6 +24,11 @@ type TradeDeal struct {
 	Bought []ItemStack
 	Purse  uint32
 	Guard  *DealGuard
+	// Learned lists the spells the hero read from books during the visit.
+	Learned []uint16
+	// Drunk lists the potions the hero drank during the visit, each applied
+	// to him as a pack potion is and used up.
+	Drunk []ItemStack
 }
 
 // WearDeal is the lists of one Shop deal's body changes: WearCarried's
@@ -120,7 +125,7 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 		ok := false
 		if obs != nil && obs.deals != nil {
 			if d, found := obs.deals.TradeDeal(c.Group); found && w.guardOK(c.Entity, d.Guard) {
-				ok = w.TradeCarried(c.Entity, d.Sold, d.Bought, d.Purse)
+				ok = w.tradeCarriedLearning(c.Entity, d.Sold, d.Bought, d.Purse, d.Learned, d.Drunk)
 			}
 		}
 		obs.recordSettled(c.Kind, c.Group, ok)

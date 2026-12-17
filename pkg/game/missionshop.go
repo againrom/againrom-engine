@@ -392,6 +392,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	v.pack, v.end = rule.seat(&n, stock, mw.shop.town, pack)
 	t.visit, t.sess = v, &n
 	row := t.hostShopRow()
+	row.drunk = new([]sim.ItemInstance)
 	row.bag = func(*CampaignSession, int) *[]sim.ItemInstance { return v.pack }
 	row.settle = t.settleMissionDeal
 	row.wornFixed = !mw.mission.buildings.visits || mw.shop.class != sim.VisitShop
@@ -598,13 +599,14 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 		return ui.TownAction{}
 	}
 	shop, bag, gold := cloneShopMutation(t.deal()), cloneItemInstances(*v.pack), t.sess.Town.gold
-	party := mapload.CloneParty(t.sess.Carried)
+	party, drunk := mapload.CloneParty(t.sess.Carried), t.drunkLog()
 	a := act()
 	if t.visit != v {
 		return a
 	}
 	if !t.commitMissionDeal(v) {
 		*t.deal(), *v.pack, t.sess.Town.gold, t.sess.Carried = *shop, bag, gold, party
+		t.setDrunkLog(drunk)
 		t.composeShopFaces()
 		v.keepStock(t.deal())
 		return ui.TownAction{}
@@ -638,12 +640,18 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	}
 	sold, bought := shopDealDiff(stacks, held, taken, v.rule, t.in.Table, t.row.bagUnit)
 	purse, _ := purseWord(t.sess.Town.gold)
-	if len(sold) == 0 && len(bought) == 0 && purse == mw.world.Purse(v.owner) {
+	learned := t.missionLearnedSpells(v)
+	var drunk []sim.ItemStack
+	for _, item := range t.drunkLog() {
+		drunk = append(drunk, sim.StackItem(v.rule.worldOf(t.in.Table, item), 1))
+	}
+	if len(sold) == 0 && len(bought) == 0 && len(learned) == 0 && len(drunk) == 0 && purse == mw.world.Purse(v.owner) {
 		return true
 	}
-	if !mw.tradeCarried(v.hero, sold, bought, purse) {
+	if !mw.tradeCarried(v.hero, sold, bought, purse, learned, drunk) {
 		return false
 	}
+	t.setDrunkLog(nil)
 	*v.pack = slices.DeleteFunc(*v.pack, func(u sim.ItemInstance) bool {
 		_, shown := v.rule.viewOf(t.in.Table, v.rule.worldOf(t.in.Table, u))
 		return !shown
@@ -652,6 +660,24 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	mw.push()
 	mw.mission.buildings.dealt(mw)
 	return true
+}
+
+// missionLearnedSpells are the spells the page's customer knows and the world's
+// hero does not: the books he read in the Shop, which the deal teaches him in
+// the same TradeCarried call that takes the books out of his pack.
+func (t *townScreen) missionLearnedSpells(v *missionShopVisit) []uint16 {
+	page := t.shopPartyMember(0)
+	e, ok := v.live.world.Entity(v.hero)
+	if page == nil || !ok {
+		return nil
+	}
+	var learned []uint16
+	for spell := uint16(0); spell < 32; spell++ {
+		if page.KnownSpells&^e.KnownSpells&(1<<spell) != 0 {
+			learned = append(learned, spell)
+		}
+	}
+	return learned
 }
 
 // commitMissionWorn makes the customer's body in the world what the page
@@ -787,4 +813,18 @@ func cloneItemInstances(items []sim.ItemInstance) []sim.ItemInstance {
 		out[i] = item.Clone()
 	}
 	return out
+}
+
+// drunkLog is a copy of the potions drunk on the page since the last commit.
+func (t *townScreen) drunkLog() []sim.ItemInstance {
+	if t.row.drunk == nil {
+		return nil
+	}
+	return slices.Clone(*t.row.drunk)
+}
+
+func (t *townScreen) setDrunkLog(log []sim.ItemInstance) {
+	if t.row.drunk != nil {
+		*t.row.drunk = log
+	}
 }
