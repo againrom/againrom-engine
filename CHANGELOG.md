@@ -47,6 +47,7 @@ modder or developer can notice gets no entry.
 - [BASE] Fixed a crash when a unit belongs to a player number beyond the roster.
 - [ROM2] An Inn kill card names the monster as Goblin[2], level in square brackets, and shows the picture of that level.
 - [ROM2] Names and GOAL / QUESTS over units are drawn in the plain small font, as in the original.
+- [ROM2] A save made on entering a mission loads back exactly as it was written, units keeping the direction they face.
 
 ## 0.172.0
 

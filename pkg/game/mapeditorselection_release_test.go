@@ -352,7 +352,6 @@ func TestReleaseMapEditorGroupNoteFitsTheStatusStrip(t *testing.T) {
 		for _, r := range []string{
 			fmt.Sprintf(x.word("editor.selection.outside"), name, far, far),
 			fmt.Sprintf(x.word("editor.selection.closed"), name, far, far, strings.Join(s.armWords(allArms), ", ")),
-			fmt.Sprintf(x.word("editor.selection.noplayer"), name, uint32(1<<32-1)),
 		} {
 			if x.body.Advance(x.inspectionUTF8(r)) > x.body.Advance(x.inspectionUTF8(widest)) {
 				widest = r

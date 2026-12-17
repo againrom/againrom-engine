@@ -1304,7 +1304,6 @@
 "editor.selection.closed" = "%s: клетка %d,%d непроходима (%s)"
 "editor.placement.outside" = "контур постройки %d,%d %dx%d выходит за край карты"
 "editor.placement.overlap" = "контур %d,%d %dx%d пересекается с другим объектом (%s)"
-"editor.selection.noplayer" = "%s: на этой карте нет игрока %d"
 "editor.selection.refused" = "%s: %s"
 "editor.selection.recipes" = "скопировано рецептов: %d"
 "editor.selection.regrouped" = "перенумеровано групп: %d"

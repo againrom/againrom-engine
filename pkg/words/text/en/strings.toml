@@ -1395,7 +1395,6 @@
 "editor.selection.closed" = "%s: cell %d,%d is closed (%s)"
 "editor.placement.outside" = "structure footprint %d,%d %dx%d leaves the map"
 "editor.placement.overlap" = "footprint %d,%d %dx%d overlaps another object (%s)"
-"editor.selection.noplayer" = "%s: this map has no player %d"
 "editor.selection.refused" = "%s: %s"
 "editor.selection.recipes" = "recipes copied: %d"
 "editor.selection.regrouped" = "groups renumbered: %d"

@@ -473,6 +473,7 @@ func savedActorValueRecord(record sav.DocumentRecordData, e sim.Entity, fresh bo
 	// this one repair applies regardless of owner.
 	if fresh {
 		sim.EditMoverHead(mover, func(h *sim.MoverHead) {
+			h.Desired = e.DesiredFacing
 			if h.Mask == 0 {
 				h.Mask = sim.MoverPassabilityMask(domain)
 			}
