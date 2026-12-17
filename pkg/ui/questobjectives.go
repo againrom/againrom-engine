@@ -217,10 +217,13 @@ var questBarRect = image.Rect(530, 194, 554, 294)
 
 // QuestObjectivePanel exposes the same CPU composition uploaded by Draw.
 func (a *App) QuestObjectivePanel() *image.RGBA {
-	if a == nil || a.flow == nil || a.flow.screen != ScreenGameMenu || a.flow.menuPage != gameMenuQuestObjectivesPage {
+	if a == nil || a.flow == nil || a.flow.screen != ScreenGameMenu {
 		return nil
 	}
-	return a.questPicture()
+	if pic := a.flow.menuPageRow().picture; pic != nil {
+		return pic(a)
+	}
+	return nil
 }
 
 func (a *App) paintCurrentGameMenu(dst *ebiten.Image) {
