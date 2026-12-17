@@ -2,13 +2,18 @@ package game
 
 import (
 	"image/color"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"againrom/internal/synth"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
+	"againrom/pkg/vfs"
 )
 
 // frameInk is the colour of the first opaque pixel of f.
@@ -86,6 +91,172 @@ func TestModStructureClassIsPlacedAndDrawnDestroyed(t *testing.T) {
 		ruined := terrain.AnimateStructureStates(nil, places, animated, 0, false, false, map[uint32]bool{places[0].StructureID: true})
 		if frameInk(t, ruined[0].Frame) == whole || frameInk(t, ruined[0].Frame) != (color.RGBA{R: 90, G: 80, B: 70, A: 255}) {
 			t.Fatalf("ruined ink %v, whole %v", frameInk(t, ruined[0].Frame), whole)
+		}
+	}
+}
+
+// modStructureFront is a front end over a fresh map holding two objects of one
+// mod class, with the class added by setModStructures as the launch adds it.
+func modStructureFront(t *testing.T, row mod.Structure) (*FrontEnd, uint32) {
+	t.Helper()
+	table := actorRegistryTable()
+	table.Buildings = dbCollection{{}, {name: "Fixture", params: []int32{1, 1, 0, 100, 1, 1}}}
+	ids, err := modStructureClassIDs(firstFreeStructureID(&terrain.StructureSet{}, table.Buildings), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kind := uint32(ids[0])
+	objects := []synth.ALMObject{
+		{X: 6 << 8, Y: 6 << 8, Kind: kind},
+		{X: 8 << 8, Y: 6 << 8, Kind: kind},
+	}
+	path := filepath.Join(t.TempDir(), ScenarioArchive)
+	archive := synth.Archive([]synth.File{
+		{Path: "10.alm", Data: synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Objects: objects})},
+		{Path: "npc.reg", Data: synth.NPCReg(nil)},
+	})
+	if err := os.WriteFile(path, archive, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fs, err := vfs.Open([]string{path}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &FrontEnd{InstallResources: InstallResources{
+		Archives:   &Archives{Containers: fs},
+		Tiles:      &terrain.Tileset{},
+		Table:      table,
+		Structures: &terrain.StructureSet{},
+		Campaign:   resolved(Campaign{Main: []int{10}, Offered: []int{10}, Chapters: map[int]Chapter{10: {Mission: 10}}}, nil),
+	}}
+	f.SetDeterministicFrames(true)
+	if _, err := f.setModStructures(mod.Data{Structures: mod.StructureData{Structures: []mod.Structure{row}}}); err != nil {
+		t.Fatal(err)
+	}
+	return f, kind
+}
+
+// A placed mod class keeps its Kind, health, maximum health and its whole and
+// destroyed pictures through a SAV round trip.
+func TestModStructureClassSurvivesSAVRoundTrip(t *testing.T) {
+	picInk := color.RGBA{R: 10, G: 120, B: 200, A: 255}
+	ruinInk := color.RGBA{R: 90, G: 80, B: 70, A: 255}
+	infoInk := color.RGBA{R: 220, G: 150, B: 40, A: 255}
+	row := mod.NewStructure("modtower", "Mod tower", "assets/structures/modtower.png", 1, 1)
+	row.FullHeight = 2
+	row.SetField("full_height")
+	row.Health = 90
+	row.SetField("health")
+	row.PictureBytes = assetPNG(t, 32, 64, picInk)
+	row.Destroyed = "assets/structures/modtower-ruin.png"
+	row.DestroyedBytes = assetPNG(t, 32, 64, ruinInk)
+	row.SetField("destroyed")
+	row.InfoPicture = "assets/structures/modtower-info.png"
+	row.InfoPicBytes = assetPNG(t, 64, 48, infoInk)
+	row.SetField("info_picture")
+
+	f, kind := modStructureFront(t, row)
+	class := f.Structures.Classes[kind]
+	if class == nil || len(class.Frames) != 4 {
+		t.Fatalf("class %d: %+v", kind, class)
+	}
+	for i, want := range []color.RGBA{picInk, picInk, ruinInk, ruinInk} {
+		if ink := frameInk(t, class.Frames[i]); !near(ink, want) {
+			t.Fatalf("class frame %d draws %v, want %v", i, ink, want)
+		}
+	}
+
+	app := f.App("mod structures")
+	store := SaveStore{Dir: t.TempDir()}
+	save, list, load := f.SaveSeams(store, OriginalStore{Dir: t.TempDir()}, nil)
+	app.SetSaveSeams(save, list, load)
+	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+		t.Fatal(err)
+	}
+	if f.live == nil || f.live.world == nil {
+		t.Fatal("the mission opened no live world")
+	}
+	before := f.live.world.Structures()
+	if len(before) != 2 || before[0].Kind != uint16(kind) || before[1].Kind != uint16(kind) ||
+		before[0].Field42 != 90 || before[0].MaxHealth != 90 || before[1].Field42 != 90 || before[1].MaxHealth != 90 {
+		t.Fatalf("opened structures %+v", before)
+	}
+	if err := f.live.world.ImportOriginalStructureHealth([]sim.OriginalStructureHealth{
+		{ID: before[0].ID, Health: 40, MaxHealth: 90},
+		{ID: before[1].ID, Health: 0, MaxHealth: 90},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want := f.live.world.Structures()
+	if want[0].Field42 != 40 || want[1].Field42 != 0 {
+		t.Fatalf("damaged structures %+v", want)
+	}
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.HeadlessGameMenuAction("save"); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := store.List()
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("SAVE %+v %v: %s", entries, err, app.HeadlessMessage())
+	}
+	name := entries[0].Name
+
+	cold, coldKind := modStructureFront(t, row)
+	if coldKind != kind {
+		t.Fatalf("the cold front assigns class %d, the first %d", coldKind, kind)
+	}
+	coldApp := cold.App("cold mod structures")
+	cs, cl, cr := cold.SaveSeams(store, OriginalStore{}, nil)
+	coldApp.SetSaveSeams(cs, cl, cr)
+	groundAppLoad(t, coldApp, cl, name)
+	if cold.live == nil || cold.live.world == nil {
+		t.Fatal("the cold front loaded no live world")
+	}
+	got := cold.live.world.Structures()
+	if len(got) != len(want) {
+		t.Fatalf("loaded structures %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if got[i].ID != want[i].ID || got[i].Kind != want[i].Kind || got[i].Field42 != want[i].Field42 || got[i].MaxHealth != want[i].MaxHealth {
+			t.Errorf("structure %d loaded as %+v, want %+v", i, got[i], want[i])
+		}
+	}
+
+	coldClass := cold.Structures.Classes[kind]
+	if coldClass == nil || len(coldClass.Frames) != 4 {
+		t.Fatalf("the loaded class %d: %+v", kind, coldClass)
+	}
+	for i := range class.Frames {
+		if !near(frameInk(t, coldClass.Frames[i]), frameInk(t, class.Frames[i])) {
+			t.Errorf("loaded class frame %d draws %v, want %v", i, frameInk(t, coldClass.Frames[i]), frameInk(t, class.Frames[i]))
+		}
+	}
+	m := cold.live.mission.state.Map
+	if m == nil {
+		t.Fatal("the loaded mission holds no map")
+	}
+	records := StructureRecords(m.Objects)
+	grid := terrain.Grid{Width: m.Width, Height: m.Height, Structures: records}
+	places, _, animated := terrain.StructurePlacements(grid, cold.Structures, nil, 0)
+	if len(places) != 4 {
+		t.Fatalf("the loaded map places %d strips, want 4", len(places))
+	}
+	ruinedID := records[1].ID
+	for _, p := range places {
+		if ink := frameInk(t, p.Frame); !near(ink, picInk) {
+			t.Errorf("whole placement %d at %v draws %v, want %v", p.StructureID, p.Cell, ink, picInk)
+		}
+	}
+	ruined := terrain.AnimateStructureStates(nil, places, animated, 0, false, false, map[uint32]bool{ruinedID: true})
+	for _, p := range ruined {
+		wantInk := picInk
+		if p.StructureID == ruinedID {
+			wantInk = ruinInk
+		}
+		if ink := frameInk(t, p.Frame); !near(ink, wantInk) {
+			t.Errorf("ruined placement %d at %v draws %v, want %v", p.StructureID, p.Cell, ink, wantInk)
 		}
 	}
 }

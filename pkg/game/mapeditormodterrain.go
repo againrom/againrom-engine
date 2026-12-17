@@ -472,19 +472,24 @@ func groundName(file string) string {
 	return name
 }
 
-// groupPainters are the mod's maps that paint tile group g: the map these
-// edits hold as it stands, every other map as the project or the folder
-// holds it.
+// groupPainters are the mod's maps that paint tile group g.
 func (s *mapInspectionEdits) groupPainters(g int) []string {
+	return s.mapsHolding(func(m *alm.Map) bool {
+		return slices.ContainsFunc(m.Tiles, func(w uint16) bool { return alm.TileGroup(w) == g })
+	})
+}
+
+// mapsHolding are the mod's maps that hold what holds says of the map: the
+// map these edits hold as it stands, every other map as the project or the
+// folder holds it. A map that cannot be read is named too.
+func (s *mapInspectionEdits) mapsHolding(holds func(*alm.Map) bool) []string {
 	d := s.project0()
 	if d == nil {
 		return nil
 	}
 	view := projectView(nil, d.Files)
 	own := namefold.ModTree(s.ownMap())
-	paints := func(m *alm.Map) bool {
-		return m != nil && slices.ContainsFunc(m.Tiles, func(w uint16) bool { return alm.TileGroup(w) == g })
-	}
+	paints := func(m *alm.Map) bool { return m != nil && holds(m) }
 	var out []string
 	for _, e := range s.modMaps() {
 		for _, rel := range e.Files {

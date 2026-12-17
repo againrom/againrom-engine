@@ -207,6 +207,8 @@ var modRowPages = []ModRowPage{
 		[]ModRowAdd{{Key: GlobalNewKey, Help: "a global of the first free number, called global<number>; no value"}}, ""},
 	{ModDocumentsScope, "register.N: name, icon (a png path; empty: stock), id, users, addtext, addpicture (a png path), remove; register.N.entry.M: text or picture (a png path), users, remove",
 		[]ModRowAdd{{Key: DocumentNewKey, Help: "a register of the first free number; no value"}}, ""},
+	{ModStructuresScope, "structure.N: name, height, health, hover (1 or 0), picture, destroyed, info (png paths), key and file lines, remove (a placed class asks)",
+		[]ModRowAdd{{Key: "newstructure", Help: "a class made from a png of the computer; value is its path"}}, ""},
 	{ModFilesScope, "install.PATH (each install file the page lists by its filter, at most 40, PATH as the install names it): a field for each language folder, common, en and ru, each a file of the computer imported into the mod as the replacement of PATH in that folder (its help names the file the mod holds there); held.FILE (each file the mod holds under files/, FILE its path in the mod): drop (an action that takes the file out of the mod; remove true presses it). A file the mod holds already is replaced only through set_mod_field, which asks first",
 		nil, FilesFilterKey},
 }

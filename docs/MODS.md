@@ -3103,8 +3103,10 @@ The picture is `width` x `full_height` cells of 32 pixels, cut row by row from t
 is see-through and the picture holds at most 256 colours at one reduction. Every cell of the footprint blocks and
 is occupied. A mod class casts no shadow, plays no animation and has no use action. A class with health 0 and
 `hover = true` shows its info window with the full-bar health of a class that cannot be hurt. The editor lists a
-class with health under Structures and one without under Objects. Not yet in the editor: a page to add and edit
-the rows; write the file by hand.
+class with health under Structures and one without under Objects. Its Structures page adds a class from a PNG chosen
+in the file picker, edits its lines with the keys `newstructure`, `structure.<n>.<field>` and
+`structure.<n>.remove`, and removes it; removing a class a map places, or one whose removal moves a placed class's
+number, asks first. A save writes the rows and their pictures into the mod.
 
 ## Objects
 

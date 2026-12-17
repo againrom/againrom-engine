@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] The map editor's Structures page adds, edits and removes a mod's structure classes with PNG pictures, and a saved game keeps a placed mod class.
 - [BASE] The map editor's asset import now takes PNG pictures of a mod's own structures into the mod's structures folder; before, it refused them.
 - [BASE] The map editor can log where it lags: `-debug-log <file>` or `AGAINROM_FRAMELOG` writes every editor action and every slow frame, and `-debug-cpu` adds a CPU profile; it is off by default.
 - [BASE] A mod can add its own structures in a data file with PNG pictures: picture, destroyed picture, health, footprint, and the info window's name and picture; the editor lists them and maps place them.

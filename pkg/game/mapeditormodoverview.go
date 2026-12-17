@@ -79,6 +79,7 @@ var modPageTab = map[string]string{
 	ui.ModScreensScope:    "editor.mod.screens",
 	ui.ModSettingsScope:   "editor.mod.settings",
 	ui.ModSpeakersScope:   "editor.mod.speakers",
+	ui.ModStructuresScope: "editor.mod.structures",
 	ui.ModGlobalsScope:    "editor.mod.globals",
 	ui.ModDocumentsScope:  "editor.mod.documents",
 }
@@ -101,6 +102,7 @@ func warningPage(warning string) (string, bool) {
 		{ui.ModScreensScope, []string{mod.ScreensFile}},
 		{ui.ModSettingsScope, []string{mod.SettingsName}},
 		{ui.ModSpeakersScope, []string{mod.SpeakersFile}},
+		{ui.ModStructuresScope, []string{mod.StructuresFile}},
 		{ui.ModGlobalsScope, []string{mod.GlobalsFile}},
 		{ui.ModDocumentsScope, []string{mod.DocumentsFile}},
 	} {
