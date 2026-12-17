@@ -22,7 +22,7 @@ func (w *World) rom2ScriptStateFault() error {
 	if w.rom2 == nil {
 		return nil
 	}
-	if err := w.rom2.innRecords.validate(); err != nil {
+	if err := w.inn.validate(); err != nil {
 		return err
 	}
 	if len(w.rom2.Groups) > maxROM2Groups {
@@ -59,14 +59,14 @@ func (w *World) appendROM2ScriptState(b []byte) []byte {
 	}
 	// A count separates the late indices from the optional inn records.
 	// A world with neither suffix keeps its original bytes.
-	if late := w.lateCheckIndices(); len(late) > 0 || w.rom2.innRecords.present() {
+	if late := w.lateCheckIndices(); len(late) > 0 || w.inn.present() {
 		b = binary.LittleEndian.AppendUint32(b, uint32(len(late)))
 		for _, i := range late {
 			b = binary.LittleEndian.AppendUint32(b, uint32(i))
 		}
 	}
-	if w.rom2.innRecords.present() {
-		raw, _ := json.Marshal(w.rom2.innRecords)
+	if w.inn.present() {
+		raw, _ := json.Marshal(w.inn)
 		b = append(b, raw...)
 	}
 	return endWrapper(b, ws, rom2ScriptFormVersion)
@@ -101,6 +101,7 @@ func (w *World) unmarshalROM2ScriptState(data []byte, proof formProof) error {
 		return fail()
 	}
 	var late []uint32
+	var inn innRecords
 	state := &rom2ScriptState{}
 	if span > groupsEnd {
 		o := start + int(groupsEnd)
@@ -118,7 +119,7 @@ func (w *World) unmarshalROM2ScriptState(data []byte, proof formProof) error {
 			if err != nil || !records.present() || records.validate() != nil {
 				return fail()
 			}
-			state.innRecords = records
+			inn = records
 		} else if n == 0 {
 			return fail()
 		}
@@ -171,7 +172,7 @@ func (w *World) unmarshalROM2ScriptState(data []byte, proof formProof) error {
 	if err != nil {
 		return err
 	}
-	next.script, next.rom2, next.game = script, state, newGameProfile(script.Dialect())
+	next.script, next.rom2, next.inn, next.game = script, state, inn, newGameProfile(script.Dialect())
 	next.fitScriptState()
 	next.seedScriptRegisters()
 	next.spells = append([]SpellRule(nil), next.spells...)

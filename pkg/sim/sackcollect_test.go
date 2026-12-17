@@ -60,7 +60,7 @@ func TestCollectRefusesAMemberWhoseSearchFindsNoSack(t *testing.T) {
 }
 
 func TestCollectExcludesNonHeroForeignDeadAndOffMapMembers(t *testing.T) {
-	for _, which := range []string{"non-hero", "foreign", "dead", "off-map", "missing", "first game"} {
+	for _, which := range []string{"non-hero", "foreign", "dead", "off-map", "missing"} {
 		t.Run(which, func(t *testing.T) {
 			w := collectWorld(t, []Sack{{X: 10, Y: 10, Gold: 17}})
 			id := EntityID(7)
@@ -75,8 +75,6 @@ func TestCollectExcludesNonHeroForeignDeadAndOffMapMembers(t *testing.T) {
 				w.entities[0].OffMap = true
 			case "missing":
 				id = 99
-			case "first game":
-				w.game = newGameProfile(ScriptROM1)
 			}
 			if c, ok := w.OrderSackCollect(id); ok {
 				t.Fatalf("excluded %s received %+v", which, c)
@@ -195,7 +193,8 @@ func TestCollectMarkSurvivesTheByteForm(t *testing.T) {
 }
 
 // R2-ENGINE-1625: a ring cell needs the taker's footprint open to his domain;
-// the centre takes the sack test alone. The first game has no collect search.
+// the centre takes the sack test alone. The first game collects by the same
+// search (DIV-6571).
 func TestCollectRingCellNeedsTheTakersFootprintOpen(t *testing.T) {
 	closed := func(w *World, x, y int32) {
 		at, ok := cellIndexIn(w.bounds, x, y)
@@ -232,7 +231,7 @@ func TestCollectRingCellNeedsTheTakersFootprintOpen(t *testing.T) {
 	if err := first.ReplaceGroundSacks([]Sack{{X: 11, Y: 10, Gold: 1}, {X: 12, Y: 10, Gold: 2}}); err != nil {
 		t.Fatal(err)
 	}
-	if order, ok := first.OrderSackCollect(7); ok {
-		t.Fatalf("first game collected %+v", order)
+	if order, ok := first.OrderSackCollect(7); !ok || order.X != 11 || order.Y != 10 {
+		t.Fatalf("first game collect %+v/%v, want the ring-1 sack (11,10)", order, ok)
 	}
 }

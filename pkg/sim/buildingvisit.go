@@ -25,7 +25,12 @@ var secondGameBuildings = buildingKinds{
 	{111, VisitInn, 3}, {112, VisitInn, 3}, {113, VisitInn, 3},
 }
 
-var firstGameBuildings = buildingKinds{{34, VisitShop, 0}, {35, VisitShop, 0}}
+// firstGameBuildings are the first game's two shops and, past its 66 kinds
+// (DAT-BLD-005), the second game's Inn kinds, which only a map whose author
+// placed one through a mod carries (DIV-5312).
+var firstGameBuildings = buildingKinds{{34, VisitShop, 0}, {35, VisitShop, 0},
+	{67, VisitInn, 0}, {68, VisitInn, 0}, {69, VisitInn, 0}, {99, VisitInn, 0}, {100, VisitInn, 0}, {101, VisitInn, 0},
+	{111, VisitInn, 0}, {112, VisitInn, 0}, {113, VisitInn, 0}}
 
 type BuildingVisit struct {
 	Entity    EntityID
@@ -72,8 +77,8 @@ func (w *World) enterBuilding(i int, s Structure, class VisitClass) {
 		return
 	}
 	v := BuildingVisit{Entity: w.entities[i].ID, Structure: s.ID, Class: class, Town: w.game.buildings.of(s.Kind).town}
-	if class == VisitInn && w.game.innDeliveries {
-		w.rom2.InnGuests = append(w.rom2.InnGuests, v)
+	if class == VisitInn {
+		w.inn.InnGuests = append(w.inn.InnGuests, v)
 	}
 	if o := w.castObservation; o != nil {
 		o.visits = append(o.visits, v)
@@ -82,9 +87,7 @@ func (w *World) enterBuilding(i int, s Structure, class VisitClass) {
 
 func (w *World) leaveBuilding(i int) {
 	e := w.entities[i]
-	if w.game.innDeliveries {
-		w.rom2.InnGuests = slices.DeleteFunc(w.rom2.InnGuests, func(v BuildingVisit) bool { return v.Entity == e.ID })
-	}
+	w.inn.InnGuests = slices.DeleteFunc(w.inn.InnGuests, func(v BuildingVisit) bool { return v.Entity == e.ID })
 	search := placeSearch{}
 	if w.visits {
 		search = w.game.sessionLeave

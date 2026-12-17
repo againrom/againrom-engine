@@ -462,6 +462,10 @@ type UnitKeys interface {
 	// placedRewardMark reports whether a placement is built with the reward
 	// mark: the second game's row bit 8; the first game has none.
 	placedRewardMark(u alm.Unit) bool
+	// innRoles are a placement's Inn quest roles, bit 0 target, bit 1
+	// intercept, bit 2 escort: the second game's row dword 0x10; the first
+	// game's record holds a definition id there and no role.
+	innRoles(u alm.Unit) uint32
 	cheatPlacement(name string, t, local *Table, placement alm.Unit) (int, alm.Unit, error)
 	// humanPlacement is the placement that resolves the Humans row with
 	// server id id.
@@ -497,6 +501,8 @@ func (serverKeys) classPlacementFields() bool { return false }
 
 func (classKeys) placedRewardMark(alm.Unit) bool    { return false }
 func (serverKeys) placedRewardMark(u alm.Unit) bool { return u.RewardMarkROM2() }
+func (classKeys) innRoles(alm.Unit) uint32          { return 0 }
+func (serverKeys) innRoles(u alm.Unit) uint32       { return u.DefID & 7 }
 
 func (t *Table) ClassPlacementFields() bool {
 	return t != nil && t.unitKeys().classPlacementFields()

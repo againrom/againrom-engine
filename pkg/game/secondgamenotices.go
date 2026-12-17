@@ -59,8 +59,15 @@ var missionMessageSpecials = [...]struct {
 	{ReservedMessageNumber, [2]missionMessageEffect{messageLoss, messageLoss}},
 }
 
+// messagePolicy is the campaign's delivery row; a session map takes the
+// second game's specials column in either game, so event 250 is New Mission
+// (DIV-6572).
 func (m *missionNotices) messagePolicy() missionMessagePolicy {
-	return m.campaign().messagePolicy()
+	p := m.campaign().messagePolicy()
+	if m != nil && m.buildings.visits {
+		p.specials = missionMessagePolicies[1].specials
+	}
+	return p
 }
 
 func (mw *mapWorld) observeScriptMessages(messages []int32) {

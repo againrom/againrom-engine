@@ -34,7 +34,6 @@ const (
 type rom2ScriptState struct {
 	Scenario ScenarioBank
 	Groups   []rom2GroupActivity
-	innRecords
 }
 
 type rom2GroupActivity struct {
@@ -245,7 +244,7 @@ func (w *World) SetROM2ScenarioState(bank [1024]int32) bool {
 }
 
 func (w *World) initializeROM2Script() {
-	w.rom2, w.game = nil, newGameProfile(w.script.Dialect())
+	w.rom2, w.inn, w.game = nil, innRecords{}, newGameProfile(w.script.Dialect())
 	w.fitPlayers()
 	// A World with no program has no game yet; the loader rebuilds it.
 	if w.script != nil {

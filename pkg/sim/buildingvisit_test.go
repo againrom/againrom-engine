@@ -115,11 +115,45 @@ func TestChurchAndTheFirstGamesNoInnBuildNoVisit(t *testing.T) {
 	for _, tc := range []struct {
 		d    ScriptDialect
 		kind uint16
-	}{{ScriptROM2, 66}, {ScriptROM1, 66}, {ScriptROM1, 67}, {ScriptROM1, 93}} {
+	}{{ScriptROM2, 66}, {ScriptROM1, 66}, {ScriptROM1, 93}} {
 		w := visitWorld(t, tc.d, tc.kind, true)
 		if got := visitUse(t, w); len(got) != 0 || w.entities[0].OffMap {
 			t.Fatalf("dialect %d kind %d: visits %+v off map %v", tc.d, tc.kind, got, w.entities[0].OffMap)
 		}
+	}
+}
+
+func TestFirstGameSessionInnOffersPaysAndKeepsItsQuestsInTheWorld(t *testing.T) {
+	entities := []Entity{{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1}, {ID: 2, Owner: SelfSlot, X: 3, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1}, {ID: 3, Owner: 2, X: 14, Y: 14, HP: 40, MaxHP: 40}}
+	buildings := []Structure{{ID: 0, Kind: 67, Col: 2, Row: 2, Width: 1, Height: 1, Owner: 1}, {ID: 1, Kind: 68, Col: 14, Row: 14, Width: 1, Height: 1, Owner: 2}}
+	w, err := NewStructuredWorld(7, Bounds{Width: 20, Height: 20}, ModeCanonical, Terrain{}, entities, nil, Relations{}, nil, nil, nil, GhostTemplate{}, buildings)
+	if err != nil || w.script.Dialect() != ScriptROM1 {
+		t.Fatalf("first-game world: %v", err)
+	}
+	InnMap{Sites: []InnSite{{Structure: 0, Key: 7, Col: 2, Row: 2, Word: 3}, {Structure: 1, Key: 9, Col: 14, Row: 14}}, Escorts: []EntityID{2, 3}}.Bind(w)
+	w.SetMainHeroes([]EntityID{1, 3})
+	w.SetBuildingVisits(true, []EntityID{1})
+	v := BuildingVisit{Entity: 1, Class: VisitInn, Structure: 0}
+	if c := w.visitClass(67); c != VisitInn {
+		t.Fatalf("an author-placed Inn kind on a first-game session map visits as %d", c)
+	}
+	if offers := enterQuestInn(t, w, v, 0); len(offers) != 2 || !chooseInn(v, w, offers[0].Request) {
+		t.Fatalf("the first-game Inn offered %+v, want the second game's two offers and a taken one", offers)
+	}
+	raw, err := w.MarshalBinary()
+	var cold World
+	if err == nil {
+		err = cold.UnmarshalBinary(raw)
+	}
+	if err != nil || cold.Hash() != w.Hash() || len(cold.inn.InnQuests) != len(w.inn.InnQuests) {
+		t.Fatalf("the first-game byte form lost the Inn records: %v, %d of %d quests", err, len(cold.inn.InnQuests), len(w.inn.InnQuests))
+	}
+	w.inn.InnQuests = append(w.inn.InnQuests, InnQuest{Kind: innKill, State: innActive, Owner: 1, Giver: 7, Subject: 3, Count: 1, Reward: 1249})
+	killInnUnit(w, 3, 1)
+	before := w.Purse(1)
+	v.OpenInn(w, 0)
+	if list := v.InnOptions(w); len(list) == 0 || list[0].Key != "treasuremoney" || !chooseInn(v, w, 0) || w.Purse(1) != before+1000 {
+		t.Fatalf("the finished kill paid purse %d from %d over list %+v, want 1000 gold", w.Purse(1), before, list)
 	}
 }
 

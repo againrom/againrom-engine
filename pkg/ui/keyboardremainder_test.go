@@ -132,7 +132,8 @@ func TestCastKeyShowsTheSpellBar(t *testing.T) {
 // Alt plus a letter reaches no map letter action: the keys stay inert
 // (MENU-062, AI-378). Without Alt the same fields act.
 func TestAltLettersAreInertOnTheMap(t *testing.T) {
-	for _, key := range []string{"b", "q", "c", "d", "i", "j", "p"} {
+	// P is not listed: on the map it only picks up sacks now.
+	for _, key := range []string{"b", "q", "c", "d", "i", "j"} {
 		a, v := mkOnMap(t)
 		v.SetEntities([]MapEntity{
 			{ID: 5, Cell: image.Pt(4, 3), Life: LifeAlive, Owner: 1, SpellStateKnown: true, KnownSpells: 1 << 1, CastCapable: true},

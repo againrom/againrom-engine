@@ -126,6 +126,41 @@ func TestSessionShopEntryTakesTheHeroOffTheMapAndLeaveReturnsHim(t *testing.T) {
 	}
 }
 
+func TestFirstGameSessionShopReadsItsOwnCapAndEvent250IsNewMission(t *testing.T) {
+	c := visitCases()[0]
+	c.mapB = func(t *testing.T) []byte {
+		b := synth.ALM(synth.ALMOptions{Width: 128, Height: 128, Name: "Arena",
+			Objects: []synth.ALMObject{{X: 20 << 8, Y: 20 << 8, Kind: 34, Field0C: 7}}})
+		binary.LittleEndian.PutUint32(b[alm.FileHeaderSize+alm.RecordHeaderSize+alm.MetaWord70:], 2)
+		return b
+	}
+	v := visitEnter(t, c)
+	mw := v.f.live
+	if !v.f.townUI.MissionShopOpen() || mw.shop.stock != nil {
+		t.Fatalf("Shop page open %v, shared stock %v; want the page over the building's own stock", v.f.townUI.MissionShopOpen(), mw.shop.stock)
+	}
+	if s := mw.shop.shopStock(true); s == nil || s.ceiling != 7000 {
+		t.Fatalf("the session Shop's stock %+v, want its own value cap 7 x 1000", s)
+	}
+	mw.mission.buildings.visits = false
+	if mw.applyMissionMessage(250) {
+		t.Fatal("event 250 on a first-game campaign map left the dialogue page")
+	}
+	mw.mission.buildings.visits = true
+	words := mw.view.Words()
+	words.NewMission = "New mission"
+	mw.view.SetWords(words)
+	line := mw.view.Words().NewMission
+	flagged := &alm.Map{Units: []alm.Unit{{DefID: 7}}}
+	if first, second := mapload.InnPlacements(flagged, &mapload.Table{}), mapload.InnPlacements(flagged, &mapload.Table{UnitKeys: mapload.ServerUnitKeys}); len(first.Escorts) != 0 || len(second.Escorts) != 1 {
+		t.Fatalf("a definition word of 7 gives escorts %v in the first game, %v in the second; want none, one", first.Escorts, second.Escorts)
+	}
+	posted := func(l ui.MessageLine) bool { return l.Text == line }
+	if !mw.applyMissionMessage(250) || line == "" || !slices.ContainsFunc(mw.view.MessageLines(), posted) {
+		t.Fatalf("event 250 on a first-game session map posted %v, want New Mission %q", mw.view.MessageLines(), line)
+	}
+}
+
 func TestSessionShopEquipsTheVisitingHero(t *testing.T) {
 	for _, c := range visitCases() {
 		for _, gesture := range []string{"drag", "double click"} {
@@ -223,7 +258,7 @@ func TestSessionShopDealsWriteTheFileOncePerFifteenSeconds(t *testing.T) {
 	stock := ShopItem{Code: 0xe05, Price: 5, Count: 4}
 	shop.shelves[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
 	shop.inputEpoch = new(byte)
-	mw.shop.stock = shop
+	mw.shop.setShopStock(true, mw.world.Structures()[0].ID, shop)
 	path := filepath.Join(dir, c.file)
 	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	stamp := func() {
@@ -283,7 +318,7 @@ func TestSessionShopFailedDealWriteBlocksTheNextDealForFifteenSeconds(t *testing
 	stock := ShopItem{Code: 0xe05, Price: 5, Count: 4}
 	shop.shelves[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
 	shop.inputEpoch = new(byte)
-	mw.shop.stock = shop
+	mw.shop.setShopStock(true, mw.world.Structures()[0].ID, shop)
 	path := filepath.Join(dir, c.file)
 	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	mw.useStructure(uint32(id), uint32(mw.world.Structures()[0].ID))

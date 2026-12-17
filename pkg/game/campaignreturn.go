@@ -92,7 +92,11 @@ func (s *CampaignSession) arriveInTown(in townInstall) {
 // install's multiplier, drawn from in.draw or, when it is empty, from the
 // seed of the chapter and the missions finished.
 func (t *Town) newShop(in townInstall) *Shop {
-	ceiling := int32(t.ChapterData().ShopMax)
+	return t.newShopAt(in, int32(t.ChapterData().ShopMax))
+}
+
+// newShopAt is newShop at the value cap ceiling, a session map Shop's own.
+func (t *Town) newShopAt(in townInstall, ceiling int32) *Shop {
 	shop := NewShop(ceiling)
 	shop.stockMultiplier = in.stockMultiplier
 	ids := []int{t.townID()}

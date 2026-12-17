@@ -63,22 +63,22 @@ func TestReboundMissionKeyFiresAndTheDefaultKeyNoLonger(t *testing.T) {
 func TestStolenMissionKeyLeavesTheOldActionUnassigned(t *testing.T) {
 	a, _ := onMapWithKeys(t, "")
 	e := MissionKeyChord{Key: ebiten.KeyE}
-	if err := a.bindMissionKey("patrol", e); err != nil {
+	if err := a.bindMissionKey("pickup", e); err != nil {
 		t.Fatal(err)
 	}
 	if got := a.player.keys["select-all"]; !got.None {
-		t.Fatalf("select-all after E moved to patrol = %+v, want not assigned", got)
+		t.Fatalf("select-all after E moved to pickup = %+v, want not assigned", got)
 	}
-	if in := pressOnMap(a, e); !in.Patrol || in.SelectAll {
-		t.Fatalf("E: patrol %v select-all %v, want true false", in.Patrol, in.SelectAll)
+	if in := pressOnMap(a, e); !in.GrabReply || in.SelectAll {
+		t.Fatalf("E: pickup %v select-all %v, want true false", in.GrabReply, in.SelectAll)
 	}
 	for _, c := range []MissionKeyChord{{Key: ebiten.KeyE, Ctrl: true}, {Key: ebiten.KeyE, Shift: true}} {
 		if pressOnMap(a, c).SelectAll {
 			t.Fatalf("%v still selects all", c)
 		}
 	}
-	if pressOnMap(a, MissionKeyChord{Key: ebiten.KeyP}).Patrol {
-		t.Fatal("P still patrols after patrol moved to E")
+	if pressOnMap(a, MissionKeyChord{Key: ebiten.KeyP}).GrabReply {
+		t.Fatal("P still picks up after pickup moved to E")
 	}
 }
 
@@ -141,7 +141,7 @@ func TestMissionKeyLayoutListsEachGamesActionsAndReadsBack(t *testing.T) {
 		has     []string
 		lacks   []string
 	}{
-		{"", first, []string{"patrol", "spell-4", "group-0", "pause"}, []string{"pickup", "support", "help", "kill"}},
+		{"", first, []string{"pickup", "spell-4", "group-0", "pause"}, []string{"patrol", "support", "help", "kill"}},
 		{"pickup-p", second, []string{"pickup", "support", "spell-9"}, []string{"patrol", "help", "chip", "reveal"}},
 	} {
 		for _, n := range tc.has {

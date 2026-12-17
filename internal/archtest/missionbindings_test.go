@@ -82,7 +82,7 @@ func readMissionKeyTable(src string) (missionKeyTable, error) {
 			})
 		}
 	}
-	if !table.rows["p"] || !table.fields["Patrol"] || !table.fields["QuickSpell"] {
+	if !table.rows["p"] || !table.fields["GrabReply"] || !table.fields["QuickSpell"] {
 		return table, fmt.Errorf("the mission key table names rows %d and fields %d: the scan found no table", len(table.rows), len(table.fields))
 	}
 	return table, nil

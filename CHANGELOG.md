@@ -38,6 +38,9 @@ modder or developer can notice gets no entry.
 - [ROM2] A creature a Summon spell raised keeps its health and its tie to its caster while a blow has it lying fallen, and dies when the fall ends if the blow took it to -10 or below.
 - [BASE] A hero who takes off armour that gave elemental damage keeps that damage, as in the original; before, the element left with the armour.
 - [ROM2] A computer unit that could teleport away but has hostiles only 6 to 10 cells off no longer flees: it attacks the nearest hostile within its attack range plus one cell without stepping, or stays.
+### For players
+
+- [ROM1] P now picks up sacks as in the second game; on a multiplayer map each shop keeps its own goods up to its own price limit, every map admits every character, and script message 250 shows New Mission.
 
 ## 0.173.0
 

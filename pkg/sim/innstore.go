@@ -36,6 +36,46 @@ func (r innRecords) clone() innRecords {
 	return innRecords{InnQuests: cloneInnQuests(r.InnQuests), InnGuests: slices.Clone(r.InnGuests)}
 }
 
+// innRecordFormVersion carries the Inn records of a World without the second
+// game's script section, which carries its own; a World with none writes no
+// form, so every first-game World without an Inn keeps its bytes.
+const innRecordFormVersion byte = 156
+
+func (w *World) appendInnRecords(b []byte) []byte {
+	if w.game.holdsScriptState || !w.inn.present() {
+		return b
+	}
+	ws := beginWrapper(b)
+	raw, _ := json.Marshal(w.inn)
+	return endWrapper(append(b, raw...), ws, innRecordFormVersion)
+}
+
+func (w *World) unmarshalInnRecords(data []byte, proof formProof) error {
+	fail := func() error { return fmt.Errorf("malformed Inn record section") }
+	env, ok := readWrapper(data, innRecordFormVersion)
+	if !ok {
+		return fail()
+	}
+	var fields innRecordFields
+	if err := json.Unmarshal(env.section(), &fields); err != nil {
+		return fail()
+	}
+	records, err := fields.decode()
+	if err != nil || !records.present() || records.validate() != nil {
+		return fail()
+	}
+	next := *w
+	if err := next.unmarshalForm(env.base(), proof); err != nil {
+		return err
+	}
+	next.inn = records
+	if !next.marshalsTo(data, proof) {
+		return fail()
+	}
+	*w = next
+	return nil
+}
+
 type InnQuest struct {
 	Kind, State                   uint8
 	Owner, Giver, Target, Subject uint32

@@ -24,7 +24,7 @@ func TestMissionPickupKeyUsesTheProfileAndSpeaker(t *testing.T) {
 		{"second P selected", base.GameROM2, "p", true, 1, []int16{1}},
 		{"second P empty", base.GameROM2, "p", false, 0, nil},
 		{"second F selected", base.GameROM2, "f", true, 1, nil},
-		{"first P selected", base.GameROM1, "p", true, 0, nil},
+		{"first P selected", base.GameROM1, "p", true, 1, nil},
 		{"first F selected", base.GameROM1, "f", true, 1, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -34,8 +34,8 @@ func TestInnKindAddedAsRowIsOfferedDrawnAndPaid(t *testing.T) {
 	if at < 0 {
 		t.Fatalf("offers %+v, want one of the added kind", options)
 	}
-	row := w.rom2.InnQuests[options[at].quest]
-	base := w.rom2.InnQuests[options[slices.IndexFunc(options, func(o InnOption) bool { return o.Kind == innKill })].quest]
+	row := w.inn.InnQuests[options[at].quest]
+	base := w.inn.InnQuests[options[slices.IndexFunc(options, func(o InnOption) bool { return o.Kind == innKill })].quest]
 	if row.Subject != 6 || row.Count != 1 || 2*row.Reward != 3*base.Reward || !validInnQuest(row) {
 		t.Fatalf("added offer %+v beside the kill %+v, want unit 6 paying 3 against 2 times its value", row, base)
 	}
@@ -46,12 +46,12 @@ func TestInnKindAddedAsRowIsOfferedDrawnAndPaid(t *testing.T) {
 		t.Fatal("the added kind's offer was refused")
 	}
 	killInnUnit(w, 6, 1)
-	finished := slices.IndexFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.Kind == added && q.State == innFinished })
+	finished := slices.IndexFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == added && q.State == innFinished })
 	if finished < 0 {
-		t.Fatalf("quests %+v, want the added kind finished by the unit's death", w.rom2.InnQuests)
+		t.Fatalf("quests %+v, want the added kind finished by the unit's death", w.inn.InnQuests)
 	}
 	before := w.Purse(1)
-	paid := w.rom2.InnQuests[finished].payment()
+	paid := w.inn.InnQuests[finished].payment()
 	list := enterQuestInn(t, w, v, 0)
 	money := slices.IndexFunc(list, func(o InnOption) bool { return o.Key == "treasuremoney" })
 	if money < 0 || !chooseInn(v, w, list[money].Request) || w.Purse(1) != before+uint32(paid) {
@@ -77,7 +77,7 @@ func TestInnKindAddedAsTimedEscortRowIsOfferedTakenAndDelivered(t *testing.T) {
 	if at < 0 {
 		t.Fatalf("offers %+v, want one of the added kind", options)
 	}
-	q := w.rom2.InnQuests[options[at].quest]
+	q := w.inn.InnQuests[options[at].quest]
 	if q.Subject != 2 || q.Target != 9 || q.Reward != 124900/40 || q.Duration == 0 || !validInnQuest(q) {
 		t.Fatalf("added offer %+v, want escort 2 to Inn 9 paying a fortieth within a time limit", q)
 	}
@@ -87,14 +87,14 @@ func TestInnKindAddedAsTimedEscortRowIsOfferedTakenAndDelivered(t *testing.T) {
 	if !chooseInn(v, w, options[at].Request) {
 		t.Fatal("the added kind's offer was refused")
 	}
-	taken := w.rom2.InnQuests[slices.IndexFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.Kind == added })]
+	taken := w.inn.InnQuests[slices.IndexFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == added })]
 	if taken.State != innActive || taken.Start != w.innTime() {
 		t.Fatalf("taken %+v, want active with its clock started", taken)
 	}
 	w.entities[1].X, w.entities[1].Y = 12, 12
 	w.checkInnArrivalsAt(taken.Start)
-	if !slices.ContainsFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.Kind == added && q.State == innFinished }) {
-		t.Fatalf("quests %+v, want the added kind finished on the escort's arrival in time", w.rom2.InnQuests)
+	if !slices.ContainsFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == added && q.State == innFinished }) {
+		t.Fatalf("quests %+v, want the added kind finished on the escort's arrival in time", w.inn.InnQuests)
 	}
 }
 
@@ -117,7 +117,7 @@ func TestInnKindAddedAsDeliveryRowCarriesItsOwnForms(t *testing.T) {
 	if at < 0 {
 		t.Fatalf("offers %+v, want one of the added kind", options)
 	}
-	q := w.rom2.InnQuests[options[at].quest]
+	q := w.inn.InnQuests[options[at].quest]
 	if q.Subject != 1 || q.Target != 9 || q.Reward != 124900/20 || q.Duration != 0 || !validInnQuest(q) {
 		t.Fatalf("added offer %+v, want the hero to Inn 9 paying a twentieth with no time limit", q)
 	}
@@ -130,12 +130,12 @@ func TestInnKindAddedAsDeliveryRowCarriesItsOwnForms(t *testing.T) {
 	w.leaveBuilding(0)
 	w.placeAt(0, 10, 10)
 	w.checkInnArrivalsAt(1 << 30)
-	finished := slices.IndexFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.Kind == added && q.State == innFinished })
+	finished := slices.IndexFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == added && q.State == innFinished })
 	if finished < 0 {
-		t.Fatalf("quests %+v, want the added kind finished on arrival long past any limit", w.rom2.InnQuests)
+		t.Fatalf("quests %+v, want the added kind finished on arrival long past any limit", w.inn.InnQuests)
 	}
 	before := w.Purse(1)
-	paid := w.rom2.InnQuests[finished].payment()
+	paid := w.inn.InnQuests[finished].payment()
 	list := enterQuestInn(t, w, v, 0)
 	money := slices.IndexFunc(list, func(o InnOption) bool { return o.Key == "treasuremoney" })
 	if money < 0 || !chooseInn(v, w, list[money].Request) || w.Purse(1) != before+uint32(paid) {

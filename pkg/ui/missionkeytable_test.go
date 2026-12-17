@@ -71,7 +71,7 @@ func TestMissionKeyTableListsEveryKeyOnce(t *testing.T) {
 		return rows
 	}
 	first := append(append(slices.Clone(both), slotRows("")...),
-		"p = patrol", "g = guard", "d = defend", "c = cast", "s = march", "t = stand-ground", "r = retreat", "m = move",
+		"p = pickup", "g = guard", "d = defend", "c = cast", "s = march", "t = stand-ground", "r = retreat", "m = move",
 	)
 	second := append(append(slices.Clone(both), slotRows("pickup-p")...),
 		"p no-ctrl = pickup", "g no-ctrl = guard", "d no-ctrl = defend", "c no-ctrl = cast", "s no-ctrl = march",
@@ -204,11 +204,7 @@ func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, sh
 	orders := func(k ebiten.Key) bool { return pressed(k) && !(second && ctrl) }
 	in.Grab = pressed(ebiten.KeyF) && !ctrl
 	if orders(ebiten.KeyP) {
-		if second {
-			in.Grab, in.GrabReply = true, true
-		} else {
-			in.Patrol = true
-		}
+		in.Grab, in.GrabReply = true, true
 	}
 	in.Guard, in.Defend, in.Cast = orders(ebiten.KeyG), orders(ebiten.KeyD), orders(ebiten.KeyC)
 	in.March, in.StandGround = orders(ebiten.KeyS), orders(ebiten.KeyT)

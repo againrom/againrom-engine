@@ -19,12 +19,12 @@ func (w *World) periodicBuildings() {
 // finishes with h x h / 5, or h x h >> 3 for ghosts, h the 16-bit sum of
 // their maximum health, and sets each counted unit's health to -50.
 func (w *World) checkInnPosts() {
-	if !w.game.innDeliveries || !w.visits || len(w.rom2.InnQuests) == 0 {
+	if !w.visits || len(w.inn.InnQuests) == 0 {
 		return
 	}
 	for _, site := range w.innMap.Sites {
-		for n := range w.rom2.InnQuests {
-			q := &w.rom2.InnQuests[n]
+		for n := range w.inn.InnQuests {
+			q := &w.inn.InnQuests[n]
 			if q.State != innActive || q.Target != site.Key || q.Target != q.Giver {
 				continue
 			}
@@ -66,19 +66,19 @@ func (w *World) checkInnPosts() {
 }
 
 func (w *World) clearInnOffers(giver, owner uint32) {
-	w.rom2.InnQuests = slices.DeleteFunc(w.rom2.InnQuests, func(q InnQuest) bool {
+	w.inn.InnQuests = slices.DeleteFunc(w.inn.InnQuests, func(q InnQuest) bool {
 		return q.State == innOffered && q.Giver == giver && (owner == 0 || q.Owner == owner)
 	})
 }
 
 func (w *World) ageInnOffers() {
-	if !w.game.innDeliveries || len(w.rom2.InnQuests) == 0 {
+	if len(w.inn.InnQuests) == 0 {
 		return
 	}
 	for _, s := range w.innMap.Sites {
 		expired := false
-		for i := range w.rom2.InnQuests {
-			q := &w.rom2.InnQuests[i]
+		for i := range w.inn.InnQuests {
+			q := &w.inn.InnQuests[i]
 			if q.Giver == s.Key && q.State == innOffered {
 				q.OfferPasses = min(q.OfferPasses+1, 121)
 				expired = q.OfferPasses == 121
@@ -88,7 +88,7 @@ func (w *World) ageInnOffers() {
 			continue
 		}
 		occupied := false
-		for _, v := range w.rom2.InnGuests {
+		for _, v := range w.inn.InnGuests {
 			if v.Structure == s.Structure {
 				occupied = true
 				break
@@ -110,12 +110,12 @@ type innArrival struct {
 // R2-ENGINE-2365: each registered entry checks the packs before the queue
 // changes quest state. A later check can therefore consume another unit.
 func (w *World) checkInnArrivalsAt(now uint32) {
-	if !w.game.innDeliveries || len(w.rom2.InnQuests) == 0 {
+	if len(w.inn.InnQuests) == 0 {
 		return
 	}
 	var events []innArrival
 	for _, site := range w.innMap.Sites {
-		for _, q := range w.rom2.InnQuests {
+		for _, q := range w.inn.InnQuests {
 			if q.State != innActive || q.Target == 0 || q.Target != site.Key || q.Target == q.Giver {
 				continue
 			}
@@ -142,8 +142,8 @@ func (w *World) checkInnArrivalsAt(now uint32) {
 		}
 	}
 	for _, event := range events {
-		for i := range w.rom2.InnQuests {
-			w.arriveInnQuest(&w.rom2.InnQuests[i], event, now)
+		for i := range w.inn.InnQuests {
+			w.arriveInnQuest(&w.inn.InnQuests[i], event, now)
 		}
 	}
 }
@@ -217,7 +217,7 @@ func (w *World) innPlayerOrder() []uint32 {
 // Each finishes only when the killer's player holds the quest; an intercept or
 // raid credited to anyone else is withdrawn.
 func (w *World) innKillDeath(e Entity) {
-	if !w.game.innDeliveries || !w.visits || len(w.rom2.InnQuests) == 0 {
+	if !w.visits || len(w.inn.InnQuests) == 0 {
 		return
 	}
 	var killer uint32
@@ -228,8 +228,8 @@ func (w *World) innKillDeath(e Entity) {
 	lastOfGroup := w.groupFlagged(group) && len(w.innMembers(e.Owner, group)) == 0
 	lastOfOwner := !slices.ContainsFunc(w.entities, func(o Entity) bool { return o.Owner == e.Owner && o.Alive() })
 	unitEvent := e.RetainedU148() == 0
-	keep := w.rom2.InnQuests[:0]
-	for _, q := range w.rom2.InnQuests {
+	keep := w.inn.InnQuests[:0]
+	for _, q := range w.inn.InnQuests {
 		hit := false
 		row, _ := innKindOf(q.Kind)
 		if q.State == innActive {
@@ -256,7 +256,7 @@ func (w *World) innKillDeath(e Entity) {
 		}
 		keep = append(keep, q)
 	}
-	w.rom2.InnQuests = keep
+	w.inn.InnQuests = keep
 }
 
 // transferInnEscort hands the escort to owner by the one hand-over, at the
@@ -269,12 +269,12 @@ func (w *World) transferInnEscort(i int, owner uint32) {
 }
 
 func (w *World) innEscortDeath(e Entity) {
-	if !w.game.innDeliveries || e.RetainedU148() != 0 {
+	if e.RetainedU148() != 0 {
 		return
 	}
-	for i, q := range w.rom2.InnQuests {
+	for i, q := range w.inn.InnQuests {
 		if row, _ := innKindOf(q.Kind); q.State == innActive && row.escorted() && q.Subject == uint32(e.ID) {
-			w.rom2.InnQuests[i].State = innFailed
+			w.inn.InnQuests[i].State = innFailed
 		}
 	}
 }

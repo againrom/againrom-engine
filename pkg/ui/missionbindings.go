@@ -174,14 +174,15 @@ func (a *App) activeMissionKeys() missionKeyAction {
 }
 
 // missionBindings is the mission key table: every key the mission reads, as
-// rows of profile p. A profile is named by the action of its P key.
+// rows of profile p. A profile is named by an action; P picks up sacks in
+// every profile, the first game's patrol has no key (DIV-6571).
 func missionBindings(p missionKeyAction) []missionKeyBinding {
 	policy := missionKeyPolicies[p]
 	orders := policy.orders
 	table := []missionKeyBinding{
 		// Orders (AI-KEY-125; DIV-236, DIV-237, DIV-4888).
 		{name: "f", key: ebiten.KeyF, ctrl: modFree, action: missionKeyGrab},
-		{name: "p", key: ebiten.KeyP, ctrl: orders, action: p},
+		{name: "p", key: ebiten.KeyP, ctrl: orders, action: missionKeyPickup},
 		{name: "g", key: ebiten.KeyG, ctrl: orders, action: missionKeyGuard},
 		{name: "d", key: ebiten.KeyD, ctrl: orders, action: missionKeyDefend},
 		{name: "c", key: ebiten.KeyC, ctrl: orders, action: missionKeyCast},
@@ -310,8 +311,6 @@ func (in *appInput) readMissionKeyRows(p missionKeyAction, pressed, held func(eb
 			continue
 		}
 		switch b.action {
-		case missionKeyPatrol:
-			in.Patrol = true
 		case missionKeyGrab:
 			in.Grab = true
 		case missionKeyPickup:

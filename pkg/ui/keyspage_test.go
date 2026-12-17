@@ -73,25 +73,25 @@ func TestKeysPageRebindsAndMovesATakenKey(t *testing.T) {
 
 func TestKeysPageCaptureCancelsAndRefusesReservedKeys(t *testing.T) {
 	a, written := onKeysPage(t, "")
-	a.keysList().Select(keysPageRow(t, a, "patrol"))
+	a.keysList().Select(keysPageRow(t, a, "pickup"))
 	if err := a.HeadlessGameMenuAction("key-list"); err != nil {
 		t.Fatal(err)
 	}
-	if a.player.capture != "patrol" || !strings.HasSuffix(a.keyRowText(keysPageRow(t, a, "patrol"), 400), keyWaitMark) || a.flow.msg != a.flow.word("keys.press") {
+	if a.player.capture != "pickup" || !strings.HasSuffix(a.keyRowText(keysPageRow(t, a, "pickup"), 400), keyWaitMark) || a.flow.msg != a.flow.word("keys.press") {
 		t.Fatalf("Enter on the row did not wait for a key: %q, prompt %q", a.player.capture, a.flow.msg)
 	}
 	for _, k := range []ebiten.Key{ebiten.KeyArrowUp, ebiten.KeyArrowLeft, ebiten.KeyTab, ebiten.KeyPageUp, ebiten.KeyPageDown, ebiten.KeyF1, ebiten.KeyEnter} {
 		a.step(keyPress(a, k, false), a.headlessAt())
-		if a.player.capture != "patrol" || a.flow.msg != a.flow.word("keys.reserved") {
+		if a.player.capture != "pickup" || a.flow.msg != a.flow.word("keys.reserved") {
 			t.Fatalf("%v: capture %q message %q, want the refusal", k, a.player.capture, a.flow.msg)
 		}
 	}
 	a.step(keyPress(a, ebiten.KeyQ, true), a.headlessAt())
-	if a.player.capture != "patrol" {
+	if a.player.capture != "pickup" {
 		t.Fatal("Alt+Q was captured")
 	}
 	a.step(keyPress(a, ebiten.KeyShiftLeft, false), a.headlessAt())
-	if a.player.capture != "patrol" {
+	if a.player.capture != "pickup" {
 		t.Fatal("a lone Shift ended the capture")
 	}
 	in := a.headlessIdleInput()

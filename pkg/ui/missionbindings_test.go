@@ -23,9 +23,9 @@ func TestMissionBindingsReadTheSamePhysicalAndNamedKeys(t *testing.T) {
 				if !reflect.DeepEqual(physical, named) {
 					t.Fatalf("%q %s Ctrl %v: physical %+v, named %+v", profile, key.name, ctrl, physical, named)
 				}
-				wantPatrol := key.name == "p" && profile == ""
-				wantGrab := key.name == "f" && !ctrl || key.name == "p" && profile == "pickup-p" && !ctrl
-				wantReply := key.name == "p" && profile == "pickup-p" && !ctrl
+				wantPatrol := false
+				wantReply := key.name == "p" && (profile == "" || !ctrl)
+				wantGrab := key.name == "f" && !ctrl || wantReply
 				if physical.Patrol != wantPatrol || physical.Grab != wantGrab || physical.GrabReply != wantReply {
 					t.Fatalf("%q %s Ctrl %v: patrol/grab/reply %v/%v/%v, want %v/%v/%v", profile, key.name, ctrl,
 						physical.Patrol, physical.Grab, physical.GrabReply, wantPatrol, wantGrab, wantReply)
@@ -51,7 +51,7 @@ func TestMissionPickupBindingsDispatchThroughApp(t *testing.T) {
 		{"second P empty", "pickup-p", "p", nil, 0, 0, false},
 		{"second P foreign", "pickup-p", "p", selection{7}, 0, 0, false},
 		{"second F", "pickup-p", "f", selection{4}, 1, 0, false},
-		{"first P", "", "p", selection{4}, 0, 0, true},
+		{"first P", "", "p", selection{4, 9}, 2, 1, false},
 		{"first F", "", "f", selection{4}, 1, 0, false},
 		{"second Patrol alias", "pickup-p", "patrol", selection{4}, 0, 0, true},
 		{"second Alt P", "pickup-p", "alt-p", selection{4}, 0, 0, false},

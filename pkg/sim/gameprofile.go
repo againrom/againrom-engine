@@ -133,9 +133,8 @@ type gameProfile struct {
 	scriptHealthFallsLater bool
 	// shopUse: a shop structure takes the ordinary use, not the
 	// recorded shop use.
-	shopUse       shopUseRule
-	buildings     buildingKinds
-	innDeliveries bool
+	shopUse   shopUseRule
+	buildings buildingKinds
 	// sessionLeave: the positioning row a Shop or Inn leave runs on a
 	// session map; the zero row is the return's search.
 	sessionLeave placeSearch
@@ -419,7 +418,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				absentFloorPercent:  95,
 				cellEvent:           cellEventRelocating,
 				cellMoveStand:       scriptedOrderReset{state: actorStateAcquire, destination: clearOrderDestination},
-				orders:              orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}},
+				orders:              orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true},
 				cellMoveSkipsOrigin: true,
 				castApproach:        firstGameCastApproach,
 				castPayTime:         payAtAdmission,
@@ -455,7 +454,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				buildingCasters:            buildingCastersBuilt,
 				outposts:                   true,
 				buildings:                  secondGameBuildings,
-				innDeliveries:              true,
 				sessionLeave:               secondGameSearch,
 				scriptRows:                 secondGameRows,
 				holdsScriptState:           true,

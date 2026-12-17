@@ -39,11 +39,12 @@ func intersectLevelBounds(a, b levelBounds) levelBounds {
 }
 
 // refusal is the join's refusal kind for a map whose level dword is level,
-// or 0 when the bounds admit it. A level of -1 is never refused.
+// or 0 when the bounds admit it. A level of -1 is never refused, nor a map
+// with no level, level 0, in either game (DIV-6570).
 func (b levelBounds) refusal(level uint32) uint8 {
 	l := int32(level)
 	switch {
-	case b.high == 0 || l == -1:
+	case b.high == 0 || l == -1 || l == 0:
 		return 0
 	case l < b.low:
 		return joinTooStrong

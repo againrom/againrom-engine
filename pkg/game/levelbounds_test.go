@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -78,8 +79,8 @@ func TestSecondGameMapChoiceRefusesMapsOutsideTheBounds(t *testing.T) {
 		open  [6]bool
 	}{
 		{20, [6]bool{true, true}},
-		{60, [6]bool{false, false, true, true}},
-		{97, [6]bool{false, false, false, false, true, true}},
+		{60, [6]bool{true, false, true, true}},
+		{97, [6]bool{true, false, false, false, true, true}},
 	} {
 		items, _ := f.MultiplayerMapChoice(f.levelBounds(secondCharacterFiles, boundsCharacter(c.skill)))
 		if len(items) != 6 {
@@ -120,7 +121,7 @@ func TestSecondGameEntryRefusesTooWeakAndTooStrong(t *testing.T) {
 		skill  int32
 		kind   uint8
 		choice bool
-	}{{4, 20, joinTooWeak, false}, {1, 97, joinTooStrong, false}, {0, 20, joinTooStrong, true}, {5, 97, joinTooWeak, true}} {
+	}{{4, 20, joinTooWeak, false}, {1, 97, joinTooStrong, false}, {5, 97, joinTooWeak, true}} {
 		c := sessionCases()[1]
 		c.mapB = func(t *testing.T) []byte {
 			return secondMissionMapOf(40, 40, secondMissionContent{gate: 2, level: tc.level})
@@ -144,8 +145,8 @@ func TestSecondGameEntryRefusesTooWeakAndTooStrong(t *testing.T) {
 }
 
 func TestFirstGameEntryAndMapChoiceKeepEveryMap(t *testing.T) {
-	if got := (&FrontEnd{}).levelBounds(firstCharacterFiles, boundsCharacter(97)); got != (levelBounds{}) {
-		t.Fatalf("first-game bounds %v, want none", got)
+	if fmt.Sprint(firstCharacterFiles.levels) != fmt.Sprint(secondLevelBounds) {
+		t.Fatalf("first-game bounds %v, want the second game's %v", firstCharacterFiles.levels, secondLevelBounds)
 	}
 	c := sessionCases()[0]
 	mapB := c.mapB

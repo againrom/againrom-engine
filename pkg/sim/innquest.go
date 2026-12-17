@@ -101,9 +101,6 @@ const innSummonsSpell = 22
 
 func (m InnMap) Bind(w *World) []BuildingVisit {
 	w.innMap = InnMap{}
-	if !w.game.innDeliveries {
-		return nil
-	}
 	byKey := make(map[uint32]int)
 	for _, site := range m.Sites {
 		s, ok := w.scriptStructure(site.Structure, true)
@@ -132,7 +129,7 @@ func (m InnMap) Bind(w *World) []BuildingVisit {
 	if w.innMap.ItemFromCode == nil {
 		w.innMap.ItemFromCode = PlainItem
 	}
-	return slices.Clone(w.rom2.InnGuests)
+	return slices.Clone(w.inn.InnGuests)
 }
 
 func (w *World) innHero(owner uint32) (Entity, bool) {
@@ -145,7 +142,7 @@ func (w *World) innHero(owner uint32) (Entity, bool) {
 }
 
 func (v BuildingVisit) inn(w *World) (Entity, InnSite, bool) {
-	if v.Class == VisitInn && w.game.innDeliveries && slices.ContainsFunc(w.rom2.InnGuests, func(g BuildingVisit) bool { return g.Entity == v.Entity && g.Structure == v.Structure }) {
+	if v.Class == VisitInn && slices.ContainsFunc(w.inn.InnGuests, func(g BuildingVisit) bool { return g.Entity == v.Entity && g.Structure == v.Structure }) {
 		if e, ok := w.Entity(v.Entity); ok && e.OffMap && e.Alive() {
 			for _, s := range w.innMap.Sites {
 				if s.Structure == v.Structure {
@@ -178,8 +175,8 @@ func (v BuildingVisit) OpenInn(w *World, privilege byte) {
 		return
 	}
 	existing := false
-	for i := range w.rom2.InnQuests {
-		q := &w.rom2.InnQuests[i]
+	for i := range w.inn.InnQuests {
+		q := &w.inn.InnQuests[i]
 		if q.Owner != visitor.Owner || q.Giver != site.Key || q.State == innFailed {
 			continue
 		}
@@ -198,8 +195,8 @@ func (v BuildingVisit) OpenInn(w *World, privilege byte) {
 	if !ok {
 		return
 	}
-	rows := slices.DeleteFunc(w.rom2.InnQuests, func(q InnQuest) bool { return q.State == innFailed && q.Owner == visitor.Owner && q.Giver == site.Key })
-	w.rom2.InnQuests = rows
+	rows := slices.DeleteFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.State == innFailed && q.Owner == visitor.Owner && q.Giver == site.Key })
+	w.inn.InnQuests = rows
 	total := int32(hero.SkillExperienceTotal())
 	var passes uint8
 	for _, q := range rows {
@@ -209,9 +206,9 @@ func (v BuildingVisit) OpenInn(w *World, privilege byte) {
 		}
 	}
 	add := func(q InnQuest) {
-		if len(w.rom2.InnQuests) < maxROM2Groups {
+		if len(w.inn.InnQuests) < maxROM2Groups {
 			q.State, q.Owner, q.Giver, q.OfferPasses = innOffered, visitor.Owner, site.Key, passes
-			w.rom2.InnQuests = append(w.rom2.InnQuests, q)
+			w.inn.InnQuests = append(w.inn.InnQuests, q)
 		}
 	}
 	s, _ := w.scriptStructure(site.Structure, true)
@@ -359,7 +356,7 @@ func (w *World) innMembers(owner, group uint32) []int {
 // group a block would offer: a kill or intercept names a unit, a group kill
 // or raid a group (R2-ENGINE-3850).
 func (w *World) innNamed(group bool, owner, subject uint32) bool {
-	return slices.ContainsFunc(w.rom2.InnQuests, func(q InnQuest) bool {
+	return slices.ContainsFunc(w.inn.InnQuests, func(q InnQuest) bool {
 		if q.Subject != subject || q.State == innOffered {
 			return false
 		}
@@ -648,7 +645,7 @@ func (v BuildingVisit) InnOptions(w *World) []InnOption {
 		return nil
 	}
 	var out []InnOption
-	for i, q := range w.rom2.InnQuests {
+	for i, q := range w.inn.InnQuests {
 		if q.Owner != e.Owner || q.Giver != site.Key {
 			continue
 		}
@@ -723,7 +720,7 @@ func (v BuildingVisit) InnHeld(w *World) (InnOption, bool) {
 	if !ok {
 		return InnOption{}, false
 	}
-	for i, q := range w.rom2.InnQuests {
+	for i, q := range w.inn.InnQuests {
 		if q.Owner == e.Owner && q.Giver == site.Key && q.State == innActive {
 			return q.option(w, i)
 		}
@@ -741,11 +738,8 @@ func (v BuildingVisit) InnTaken(w *World) []InnOption {
 }
 
 func (BuildingVisit) InnOpenQuests(w *World, owner uint32) []InnOption {
-	if !w.game.innDeliveries {
-		return nil
-	}
 	var out []InnOption
-	for i, q := range w.rom2.InnQuests {
+	for i, q := range w.inn.InnQuests {
 		if q.Owner != owner || q.State != innActive {
 			continue
 		}
@@ -762,9 +756,9 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 		if !ok {
 			return nil, false
 		}
-		for i, q := range w.rom2.InnQuests {
+		for i, q := range w.inn.InnQuests {
 			if q.Owner == e.Owner && q.Giver == site.Key && q.State == innActive {
-				w.rom2.InnQuests[i].State = innFailed
+				w.inn.InnQuests[i].State = innFailed
 				return nil, true
 			}
 		}
@@ -779,12 +773,12 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 		return nil, false
 	}
 	o := choices[index]
-	q := w.rom2.InnQuests[o.quest]
+	q := w.inn.InnQuests[o.quest]
 	e, _, _ := v.inn(w)
 	if q.State == innOffered {
 		row, _ := innKindOf(q.Kind)
 		if row.escorted() && !w.EntityAlive(EntityID(q.Subject)) {
-			w.rom2.InnQuests = slices.Delete(w.rom2.InnQuests, o.quest, o.quest+1)
+			w.inn.InnQuests = slices.Delete(w.inn.InnQuests, o.quest, o.quest+1)
 			return nil, false
 		}
 		if row.carried() {
@@ -806,7 +800,7 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 		if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 && row.escorted() {
 			w.transferInnEscort(i, e.Owner)
 		}
-		w.rom2.InnQuests[o.quest] = q
+		w.inn.InnQuests[o.quest] = q
 		w.innSendTargets(q)
 		w.clearInnOffers(q.Giver, q.Owner)
 		return nil, true
@@ -823,7 +817,7 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 	if !w.payInnOption(e, q, o) {
 		return nil, false
 	}
-	w.rom2.InnQuests = slices.Delete(w.rom2.InnQuests, o.quest, o.quest+1)
+	w.inn.InnQuests = slices.Delete(w.inn.InnQuests, o.quest, o.quest+1)
 	return obs.createdActors, true
 }
 
@@ -858,7 +852,7 @@ func (w *World) payInnOption(e Entity, q InnQuest, o InnOption) bool {
 // notice names, each with its Failed mark.
 func (BuildingVisit) InnSettled(w *World, owner uint32) []InnOption {
 	var out []InnOption
-	for i, q := range w.rom2.InnQuests {
+	for i, q := range w.inn.InnQuests {
 		if q.Owner != owner || q.State != innFinished && q.State != innFailed {
 			continue
 		}
@@ -934,10 +928,10 @@ func (BuildingVisit) InnTargets(w *World, o InnOption) []EntityID {
 // InnPrize is the item a reward entry holds as the quest made it, effects
 // included; false for an entry that holds none.
 func (BuildingVisit) InnPrize(w *World, o InnOption) (ItemInstance, bool) {
-	if o.Item == 0 || o.quest < 0 || o.quest >= len(w.rom2.InnQuests) {
+	if o.Item == 0 || o.quest < 0 || o.quest >= len(w.inn.InnQuests) {
 		return ItemInstance{}, false
 	}
-	q := w.rom2.InnQuests[o.quest]
+	q := w.inn.InnQuests[o.quest]
 	if o.prize < 0 || o.prize >= len(q.Prizes) {
 		return ItemInstance{}, false
 	}

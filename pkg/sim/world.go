@@ -2102,6 +2102,9 @@ type World struct {
 	visits        bool
 	visitors      []EntityID
 	innMap        InnMap
+	// inn holds the Inn guests and quests of a world of either game; the
+	// second game's byte form carries them in its script section.
+	inn innRecords
 	// mainHeroes are the entities of the party's permanent members, set by the
 	// session from the party and never saved: a load sets them again.
 	mainHeroes []EntityID

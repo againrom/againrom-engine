@@ -51,7 +51,6 @@ type gameFiles struct {
 	carryStockOnly bool
 	spellArms      func([]sim.SpellRule)
 	freshPlayers   mapload.PlayerPolicy
-	innPlacements  func(*alm.Map, *mapload.Table) sim.InnMap
 	// storedFormMerge keeps a plain item and a constructed one of the same
 	// code apart in a pack merge: no second-game claim states its equality.
 	storedFormMerge bool
@@ -389,7 +388,6 @@ var secondGameFiles = gameFiles{
 	carryStockOnly:       true,
 	spellArms:            mapload.SecondGameSpellArms,
 	freshPlayers:         mapload.NoFreshPlayers,
-	innPlacements:        mapload.InnPlacements,
 	storedFormMerge:      true,
 	creatureBooks:        mapload.ClassCellBooks,
 	creatureDifficulty:   mapload.SecondGameCreatureDifficulty,

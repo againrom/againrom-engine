@@ -39,7 +39,8 @@ func TestOrderModeAndOrdinaryCursorsShowOnlyOverTheGameArea(t *testing.T) {
 		{"attack", func(t *testing.T, a *App, _ *Viewer) { pressPanelKey(t, a, "a") }, "attack"},
 		{"move", func(_ *testing.T, _ *App, v *Viewer) { v.pressCommandPanelCell(commandCellMove, true) }, "move"},
 		{"defend", func(t *testing.T, a *App, _ *Viewer) { pressPanelKey(t, a, "d") }, "defend"},
-		{"patrol", func(t *testing.T, a *App, _ *Viewer) { pressPanelKey(t, a, "p") }, "patrol"},
+		// P no longer arms patrol on the map; arm it the way in.Patrol does.
+		{"patrol", func(_ *testing.T, _ *App, v *Viewer) { v.armCommand(commandPatrol) }, "patrol"},
 		{"swarm", func(_ *testing.T, _ *App, v *Viewer) { v.pressCommandPanelCell(commandCellSwarm, true) }, "swarm"},
 		{"cast", func(t *testing.T, a *App, v *Viewer) {
 			chooseSpell(t, v, castArea)

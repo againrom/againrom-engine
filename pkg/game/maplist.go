@@ -412,9 +412,20 @@ type MultiplayerMapRule struct {
 	LevelMin, LevelMax int32
 }
 
-func (r MultiplayerMapRule) choiceLevel(level uint32) uint32 {
+// mapLevel is the level word of a map of the rule's game, which the entry
+// refuses by: none, 0, for a game whose maps carry no level word.
+func (r MultiplayerMapRule) mapLevel(word uint32) uint32 {
 	if r.LevelMax == 0 {
-		return level
+		return 0
+	}
+	return word
+}
+
+// choiceLevel is the level the choice refuses by: the map's level word
+// within LevelMin..LevelMax, and none for a map without a level.
+func (r MultiplayerMapRule) choiceLevel(level uint32) uint32 {
+	if r.mapLevel(level) == 0 {
+		return 0
 	}
 	return uint32(min(max(int32(level), r.LevelMin), r.LevelMax))
 }

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/town"
@@ -105,7 +106,14 @@ func (s *missionShopState) setShopStock(perStructure bool, structure sim.Structu
 // keepStock stores the visit's shelves: per Shop structure on a session map,
 // one stock otherwise.
 func (v *missionShopVisit) keepStock(shop *Shop) {
-	v.live.pageFor(v.owner).shop.setShopStock(v.rule != nil && !v.rule.campaign, v.building.Structure, shop)
+	v.live.pageFor(v.owner).shop.setShopStock(v.rule != nil && v.live.perStructure(v.rule), v.building.Structure, shop)
+}
+
+// perStructure reports whether each Shop structure keeps its own stock: on
+// every session map, in either game, and in a game whose visits are not the
+// campaign's.
+func (mw *mapWorld) perStructure(rule *visitRule) bool {
+	return !rule.campaign || mw.mission != nil && mw.mission.buildings.visits
 }
 
 type worldAdmission struct {
@@ -282,6 +290,15 @@ func stackUnits(_ *Shop, p ShopPlace) []sim.ItemInstance {
 	return out
 }
 
+// mapShopCeiling is the stock value cap of the first game's Shop structure on
+// m: its signed placement word times 1000 (ALM-CLS-037, SHOP-CAP-004).
+func mapShopCeiling(m *alm.Map, structure sim.StructureID) (int32, bool) {
+	if m == nil || int(structure) < 0 || int(structure) >= len(m.Objects) {
+		return 0, false
+	}
+	return int32(int16(m.Objects[structure].Field0C)) * 1000, true
+}
+
 var chapterVisits = visitRule{
 	rooms:    map[sim.VisitClass]string{sim.VisitShop: "shop"},
 	campaign: true,
@@ -289,6 +306,12 @@ var chapterVisits = visitRule{
 	world:    sameItemWorld,
 	table:    stackUnits,
 	stock: func(t *townScreen) *Shop {
+		if mw := t.sess.live; mw != nil && mw.mission != nil && mw.mission.state != nil &&
+			mw.mission.buildings.visits && mw.shop.class == sim.VisitShop {
+			if ceiling, ok := mapShopCeiling(mw.mission.state.Map, mw.shop.structure); ok {
+				return t.sess.Town.newShopAt(t.switches.townInstall(t.in), ceiling)
+			}
+		}
 		if t.sess.Shop != nil {
 			return cloneShopMutation(t.sess.Shop)
 		}
@@ -331,7 +354,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	if k < 0 || !alive || !e.Alive() || !held {
 		return false
 	}
-	perStructure := !rule.campaign
+	perStructure := mw.perStructure(rule)
 	stock := mw.shop.shopStock(perStructure)
 	if stock == nil {
 		if stock = rule.stock(t); stock == nil {
