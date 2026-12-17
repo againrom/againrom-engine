@@ -254,7 +254,7 @@ func TestSessionShopDealsWriteTheFileOncePerFifteenSeconds(t *testing.T) {
 	for i, tc := range []struct {
 		after time.Duration
 		write bool
-	}{{0, true}, {10 * time.Second, false}, {16 * time.Second, true}} {
+	}{{16 * time.Second, true}, {10 * time.Second, false}, {16 * time.Second, true}} {
 		now = now.Add(tc.after)
 		missionShopBuy(f.townUI)
 		if got := written(); got != tc.write {

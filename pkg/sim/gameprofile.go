@@ -68,8 +68,6 @@ type gameProfile struct {
 	buildingCasters buildingCasterRule
 	// outposts: the map's type-10 pass builds Outposts (DeclareOutposts).
 	outposts bool
-	// outpost: how the game's Outposts bring a group back (outpostRow).
-	outpost outpostRow
 	// scriptRows: the game's own script op bodies, added to the shared ones;
 	// a dialect without rows runs the shared bodies only.
 	scriptRows scriptOpRows
@@ -408,7 +406,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 	rows := rowtable.New[func() gameProfile]("game profile", "",
 		rowtable.Row[func() gameProfile]{Name: "rom1", Value: func() gameProfile {
 			return gameProfile{
-				outpost:             firstGameOutposts,
 				buildings:           firstGameBuildings,
 				dropsEmptyScript:    true,
 				scrollPointer:       true,
@@ -454,7 +451,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				tickClock:                  nativeTickClock,
 				buildingCasters:            buildingCastersBuilt,
 				outposts:                   true,
-				outpost:                    secondGameOutposts,
 				buildings:                  secondGameBuildings,
 				innDeliveries:              true,
 				sessionLeave:               secondGameSearch,

@@ -30,13 +30,11 @@ func sessionAward(t *testing.T, f *FrontEnd, kind uint16) {
 	}
 }
 
-// In the second game a session's experience award writes the character file
-// when more than 15000 ms (strictly) have passed since the file was last
-// written, and the first award writes it. The first game's session writes at
-// its end alone.
+// In both games a session's experience award writes the character file when
+// more than 15000 ms (strictly) have passed since the file was last written,
+// and the first award writes it.
 func TestSessionExperienceWritesTheFileAfterMoreThanFifteenSeconds(t *testing.T) {
-	for i, c := range visitCases() {
-		second := i == 1
+	for _, c := range visitCases() {
 		t.Run(c.name, func(t *testing.T) {
 			now := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
 			sessionNow = func() time.Time { return now }
@@ -56,7 +54,7 @@ func TestSessionExperienceWritesTheFileAfterMoreThanFifteenSeconds(t *testing.T)
 				}
 				return !fi.ModTime().Equal(old)
 			}
-			// The setup's kill is the first award: the second game wrote the
+			// The setup's kill is the first award: the session wrote the
 			// file at that moment, which starts the gap.
 			stamp()
 			for n, step := range []struct {
@@ -71,8 +69,8 @@ func TestSessionExperienceWritesTheFileAfterMoreThanFifteenSeconds(t *testing.T)
 			} {
 				now = now.Add(step.after)
 				sessionAward(t, f, uint16(n))
-				if got := written(); got != (step.write && second) {
-					t.Fatalf("award %d at +%v: file written %v, want %v", n+1, step.after, got, step.write && second)
+				if got := written(); got != step.write {
+					t.Fatalf("award %d at +%v: file written %v, want %v", n+1, step.after, got, step.write)
 				}
 				stamp()
 			}

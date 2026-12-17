@@ -107,9 +107,6 @@ type gameFiles struct {
 	// and 17 (R2-ENGINE-2070, R2-ASSET-238); the first game keeps 1 and 2.
 	netSeats      [2]uint32
 	sessionConfig string
-	// savesOnExperience: a session's experience award writes the character
-	// file when its last write is more than 15 seconds old (R2-ENGINE-2170).
-	savesOnExperience bool
 	// sessionHeroLabels: on a session map each human player's hero carries
 	// its name label (DIV-6538).
 	sessionHeroLabels bool
@@ -411,7 +408,6 @@ var secondGameFiles = gameFiles{
 	multiplayerMaps:   MultiplayerMapRule{MinWord70: 2, ShowLevel: true, Extras: true, LevelMin: 1, LevelMax: 4},
 	netSeats:          [2]uint32{netSecondGameSeat, netSecondGameSeat + 1},
 	sessionConfig:     "srv.cfg",
-	savesOnExperience: true,
 	sessionHeroLabels: true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
 	humanSpeakers: true,

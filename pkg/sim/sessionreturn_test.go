@@ -70,57 +70,39 @@ func stepsUntilBack(w *World, limit int, group uint32, want int) int {
 // sessionLimit is a bound on steps that spans several of the game's
 // countdowns.
 func sessionLimit(w *World, countdowns int) int {
-	return int(w.game.outpost.sessionReload+4) * scriptCycle * countdowns
+	return (sessionReturnPasses + 4) * scriptCycle * countdowns
 }
 
-// The first game counts 120 phase-12 steps from the step its Group lists no
-// member, at the last teardown, builds at the 121st, around the members'
-// mean cell at their larger extent, as new actors beside the old bodies
-// (MISSION-112, MISSION-113). The second game returns each member under its
-// own id on its own cell 60 passes after decay stage 3 (DIV-5300).
+// Both games return each member of a session group under its own id on its
+// own cell 60 passes after decay stage 3 (DIV-5300, DIV-5303).
 func TestSessionOutpostsReturnAGroupOnceEveryMemberIsDown(t *testing.T) {
 	for _, c := range sessionReturnCases() {
 		t.Run(c.name, func(t *testing.T) {
 			w := c.world(t, sessionReturnEntities())
-			first := c.name == "first"
 			w.DeclareOutposts(sessionOutpostValues())
-			reload := int(w.game.outpost.sessionReload)
 			o := outpostOf(t, w, 2, 7)
-			if o.Reload != map[bool]int32{false: 60, true: 120}[first] || len(o.Members) != 2 ||
-				o.Radius != map[bool]uint8{false: 0, true: 3}[first] || first && (o.X != 11 || o.Y != 10) {
+			if o.Reload != sessionReturnPasses || len(o.Members) != 2 || o.Radius != 0 {
 				t.Fatalf("Outpost %+v", o)
 			}
 			felledSteps(w, 2, 3)
-			empty, waited := 0, 0
+			waited := 0
 			for n := 1; n <= sessionLimit(w, 4) && waited == 0; n++ {
 				Step(w, nil)
-				if empty == 0 && !w.outpostListsMember(&o, true) {
-					empty = n
-				}
 				if len(groupStanding(w, 7)) == 2 {
 					waited = n
 				}
 			}
-			if min := reload * scriptCycle; waited < min || waited > min*3 {
+			if min := sessionReturnPasses * scriptCycle; waited < min || waited > min*3 {
 				t.Fatalf("the group stood again after %d steps, want about %d", waited, min)
-			}
-			if span := waited - empty; first && (span <= reload*scriptCycle || span > (reload+1)*scriptCycle) {
-				t.Fatalf("built %d steps after the Group emptied, want the 121st phase-12 step", span)
 			}
 			for k, e := range groupStanding(w, 7) {
 				want := sessionReturnEntities()[1+k]
 				if e.HP != want.MaxHP || e.Mana != want.MaxMana {
 					t.Fatalf("member %d health %d mana %d", e.ID, e.HP, e.Mana)
 				}
-				if !first && (e.ID != want.ID || e.X != want.X || e.Y != want.Y) {
+				if e.ID != want.ID || e.X != want.X || e.Y != want.Y {
 					t.Fatalf("member %d at %d,%d, want %d at %d,%d", e.ID, e.X, e.Y, want.ID, want.X, want.Y)
 				}
-				if first && (e.ID == 2 || e.ID == 3 || e.X < 10 || e.X > 13 || e.Y < 9 || e.Y > 12) {
-					t.Fatalf("member %d at %d,%d, want a new actor around 11,10", e.ID, e.X, e.Y)
-				}
-			}
-			if first && (indexOfEntity(w.entities, 2) < 0 || indexOfEntity(w.entities, 3) < 0) {
-				t.Fatal("the old bodies left the decay ladder at the build")
 			}
 		})
 	}

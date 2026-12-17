@@ -137,20 +137,16 @@ func monstersLiving(f *FrontEnd) []sim.Entity {
 	return out
 }
 
-// The second game returns each member under its own id on its own cell; the
-// first game builds new units around the group's mean cell at its larger
-// extent (MISSION-112, MISSION-113), so its members are matched by the area.
+// Both games return each member under its own id on its own cell (DIV-5300,
+// DIV-5303).
 func TestSessionMonsterGroupReturnsAfterTheDelay(t *testing.T) {
-	for k, c := range monsterCases() {
+	for _, c := range monsterCases() {
 		t.Run(c.name, func(t *testing.T) {
-			first := k == 0
 			f, ms := monsterSession(t, c)
 			full := map[sim.EntityID][2]int32{}
-			var sx, sy int32
 			for _, m := range ms {
 				e, _ := f.live.world.Entity(m.id)
 				full[m.id] = [2]int32{e.MaxHP, e.MaxMana}
-				sx, sy = sx+m.x, sy+m.y
 			}
 			monstersStruck(t, f, ms)
 			ticks := 0
@@ -163,18 +159,6 @@ func TestSessionMonsterGroupReturnsAfterTheDelay(t *testing.T) {
 			back := monstersLiving(f)
 			if len(back) != len(ms) || ticks < monsterReturnTicks {
 				t.Fatalf("%d of %d monsters stand after %d ticks, want all after at least %d", len(back), len(ms), ticks, monsterReturnTicks)
-			}
-			if first {
-				cx, cy := sx/int32(len(ms)), sy/int32(len(ms))
-				for _, e := range back {
-					if _, old := full[e.ID]; old || e.X < cx-3 || e.X > cx+3 || e.Y < cy-3 || e.Y > cy+3 {
-						t.Fatalf("unit %d at %d,%d, want a new unit within 3 of %d,%d", e.ID, e.X, e.Y, cx, cy)
-					}
-					if e.HP != e.MaxHP || e.Mana != e.MaxMana {
-						t.Fatalf("unit %d health %d of %d mana %d of %d", e.ID, e.HP, e.MaxHP, e.Mana, e.MaxMana)
-					}
-				}
-				return
 			}
 			for _, m := range ms {
 				e, _ := f.live.world.Entity(m.id)

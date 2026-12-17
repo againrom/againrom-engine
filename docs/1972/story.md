@@ -52,7 +52,8 @@ Release tests at the release: `TestReleaseTwoEnginesPlayAnInstalledMapOverTCP`.
 
 ## Open debt
 
-- The rows read `Goal` and `quests`; the label is drawn in capitals (GOAL over QUESTS) by owner direction from the pictures. Where the original capitalises: Unknown.
+- The rows read `Goal` and `quests`; the label is drawn in capitals (GOAL over QUESTS) by owner direction from the
+  pictures. Where the original capitalises: Unknown.
 - New Character asks no clan (DIV-6200), so an engine-made hero's second line is empty.
 - Rows 347 to 350 (Region, Customer, each over quests) are not drawn; what the original labels with them: Unknown.
 - No two-engine test of the labels; both engines build them from the same party and their own slot.
