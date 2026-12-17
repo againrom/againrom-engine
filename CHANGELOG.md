@@ -23,6 +23,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [ROM2] The map editor on a second-game map offers the change report, a trigger copied from another map, and several edits applied as one.
 - [BASE] The map editor's Structures page adds, edits and removes a mod's structure classes with PNG pictures, and a saved game keeps a placed mod class.
 - [BASE] The map editor's asset import now takes PNG pictures of a mod's own structures into the mod's structures folder; before, it refused them.
 - [BASE] The map editor can log where it lags: `-debug-log <file>` or `AGAINROM_FRAMELOG` writes every editor action and every slow frame, and `-debug-cpu` adds a CPU profile; it is off by default.

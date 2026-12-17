@@ -377,6 +377,7 @@ var editRows = map[alm.Format]*editRow{
 			// the loaders pass over as every type above 12 (R2-ENGINE-2290,
 			// DIV-5751).
 			reflect.TypeFor[ui.InspectionTextsInside](),
+			reflect.TypeFor[ui.InspectionStore](), reflect.TypeFor[ui.InspectionClipTriggers](), reflect.TypeFor[ui.InspectionEditGroup](),
 		},
 		// A campaign mission's events read its own file, any other map's
 		// quest.txt (R2-ENGINE-049, R2-ENGINE-047); event IDs 250, 253, 254

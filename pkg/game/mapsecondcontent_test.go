@@ -169,3 +169,37 @@ func TestFirstGameEditorRowsKeepTheirContent(t *testing.T) {
 		t.Fatalf("first-game Objects kinds %v", got)
 	}
 }
+
+func TestSecondEditorOffersChangeReportAndGroupedEdits(t *testing.T) {
+	_, host, _ := secondBrushHost(t)
+	_, store := ui.Seam[ui.InspectionStore](host)
+	_, clip := ui.Seam[ui.InspectionClipTriggers](host)
+	_, group := ui.Seam[ui.InspectionEditGroup](host)
+	if !store || !clip || !group {
+		t.Fatalf("seams offered: store %v, clip triggers %v, edit group %v", store, clip, group)
+	}
+	doc, err := host.project(host.model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := host.Stored(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(stored.Tiles) != 32*32 || len(stored.Altitudes) != 32*32 || len(stored.Overlay) != 32*32 {
+		t.Fatalf("stored planes: %d tiles, %d heights, %d objects", len(stored.Tiles), len(stored.Altitudes), len(stored.Overlay))
+	}
+	editable := map[ui.RecordRef]bool{}
+	for _, r := range doc.Records {
+		if _, ok := editKinds[r.Kind]; ok {
+			editable[ui.RecordRef{Kind: r.Kind, Index: r.Index}] = true
+		}
+	}
+	if len(editable) == 0 || len(stored.Records) != len(editable) {
+		t.Fatalf("stored %d record entries for %d editable records", len(stored.Records), len(editable))
+	}
+	_, refusals, err := host.GroupEdits([]func() error{func() error { return nil }}, true)
+	if err != nil || slices.ContainsFunc(refusals, func(e error) bool { return e != nil }) {
+		t.Fatalf("dry group: err %v, refusals %v", err, refusals)
+	}
+}
