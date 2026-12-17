@@ -43,4 +43,5 @@ Release tests at the release: none.
   is a real shape of one instance today, now a value a second row or board takes without a new field.
 - `near` stays a numeric bound on the row (data the builder reads), not a flag.
 - `visitPage` for a campaign Inn is still decided by the board value `zero`; no second board exists to share it.
-- The offer builder's subject walk still branches on `subject` and `list`; a row with a new subject walk still needs code.
+- The offer builder's subject walk still branches on `subject` and `list`;
+  a row with a new subject walk still needs code.
