@@ -95,7 +95,12 @@ func drawDropdown(dst *image.RGBA, f *text.Font, frames []*image.RGBA, d dropdow
 	switch {
 	case d.ListOnly:
 	case d.Button:
-		drawPushButton(dst, f, pushButton{Rect: d.Rect, Label: d.Text + " v", Literal: true, LabelRaise: labelRaise(f), Hover: pointerOK && pointer.In(d.Rect), Disabled: d.Disabled, Press: d.Press})
+		// A choice wider than the button ends in "..." and keeps the arrow.
+		label := d.Text + " v"
+		if f != nil {
+			label = editorClip(f, d.Text, d.Rect.Dx()-8-f.Advance(" v")) + " v"
+		}
+		drawPushButton(dst, f, pushButton{Rect: d.Rect, Label: label, Literal: true, LabelRaise: labelRaise(f), Hover: pointerOK && pointer.In(d.Rect), Disabled: d.Disabled, Press: d.Press})
 	case d.Icon != nil:
 		drawIconButton(dst, iconButton{Rect: d.Rect, Icon: d.Icon, On: d.Open, Hover: pointerOK && pointer.In(d.Rect), Disabled: d.Disabled, Press: d.Press})
 	case d.Edit != nil:

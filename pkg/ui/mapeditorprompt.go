@@ -168,7 +168,10 @@ func (e *MapEditor) promptDropdown() (dropdown, bool) {
 		if rows := g.list.Rows(); g.list.Selection() >= 0 && g.list.Selection() < len(rows) {
 			held = rows[g.list.Selection()].Text
 		}
-		return e.rowDropdown(cell, held, g.list, min(10, g.list.Len()), true, false), true
+		// The box is the grid cell's own push button, not the narrow field.
+		d := e.rowDropdown(cell, held, g.list, min(10, g.list.Len()), true, false)
+		d.Button = true
+		return d, true
 	default:
 		return dropdown{}, false
 	}
