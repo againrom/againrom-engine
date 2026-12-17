@@ -361,6 +361,45 @@ func TestThePackBarsHitTestNamesTheElementUnderTheCursor(t *testing.T) {
 	}
 }
 
+func TestPackScrollBaseSurvivesASubjectSwitch(t *testing.T) {
+	a := inventoryTestApp(t)
+	v := a.flow.viewer
+	layoutViewport(v, MenuWindowW, MenuWindowH)
+	v.SetEntities([]MapEntity{{ID: 5, Cell: image.Pt(1, 1)}, {ID: 6, Cell: image.Pt(2, 1)}})
+	v.sel = selection{5}
+
+	_, cols, ok := packBarRect(image.Pt(v.frameW, v.frameH))
+	if !ok {
+		t.Fatalf("setup: no pack bar at %dx%d", v.frameW, v.frameH)
+	}
+	pics := make([]*image.RGBA, cols+2)
+	for i := range pics {
+		pics[i] = solidPic(4, 4, color.RGBA{A: 0xff})
+	}
+	v.SetInventorySubject(packOf(5, pics...))
+	if !v.ScrollPack(1) {
+		t.Fatal("ScrollPack(1) reported no movement on a pack longer than the bar")
+	}
+
+	v.sel = selection{6}
+	v.SetInventorySubject(packOf(6, pics...))
+	if got := v.PackScrollBase(5); got != 1 {
+		t.Errorf("PackScrollBase(5) = %d after the switch, want the parked 1", got)
+	}
+	if got := v.PackScrollBase(6); got != 0 {
+		t.Errorf("PackScrollBase(6) = %d, want 0", got)
+	}
+
+	v.sel = selection{5}
+	v.SetInventorySubject(packOf(5, pics...))
+	if v.packScroll != 1 {
+		t.Errorf("packScroll = %d after switching back to unit 5, want 1", v.packScroll)
+	}
+	if got := v.PackScrollBase(5); got != 1 {
+		t.Errorf("PackScrollBase(5) = %d after switching back, want 1", got)
+	}
+}
+
 // inventoryTestApp parks a fresh App on the map screen over a synthetic
 // viewer, the way appOnMapSeam and newOnMap do throughout this package's own
 // tests, so a subtest that never touches the picker or the menu still starts

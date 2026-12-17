@@ -907,8 +907,9 @@ type Viewer struct {
 	// SetInventorySubject alone bumps it.
 	//
 	// packScroll is the pack bar's first drawn element. It is not clamped at
-	// rest; packScrollAt pulls it into range on every read. packImg is the
-	// bar's texture, uploaded per frame like the minimap's.
+	// rest; packScrollAt pulls it into range on every read. packScrolls parks
+	// the other units'. packImg is the bar's texture, uploaded per frame like
+	// the minimap's.
 	invSubject    InventorySubject
 	invHasSubject bool
 	hudHidden     [hudPanelCount]bool
@@ -983,8 +984,9 @@ type Viewer struct {
 	portraitOwner uint32
 	portrait      *image.RGBA
 
-	packScroll int
-	packImg    *ebiten.Image
+	packScroll  int
+	packScrolls map[uint32]int
+	packImg     *ebiten.Image
 	// packStarPhases belongs to visible grid slots, not item identities
 	// (ITEM-STARPHASE-099). packStarScroll/packStarCols are the last geometry
 	// reconciled by syncPackStarPhases so scrolling can move phases with the

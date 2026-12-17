@@ -527,6 +527,14 @@ func packMaxScroll(n, cols int) int {
 // recompose: a second call with a different picture at the same entity id is
 // not mistaken for an unchanged subject.
 func (v *Viewer) SetInventorySubject(s InventorySubject) {
+	if v.invHasSubject && v.invSubject.ID != s.ID {
+		if v.packScrolls == nil {
+			v.packScrolls = make(map[uint32]int)
+		}
+		v.packScrolls[v.invSubject.ID] = v.packScroll
+		v.packScroll = v.packScrolls[s.ID]
+		delete(v.packScrolls, s.ID)
+	}
 	v.invSubject, v.invHasSubject = s, true
 	v.invRev++
 	v.invKey, v.invPic, v.invFresh = 0, nil, false
@@ -789,11 +797,19 @@ func (v *Viewer) packScrollAt(cols int) int {
 }
 
 // PackScrollBase is the first pack cell unit id's strip shows: the bar's
-// scroll while the bar shows that unit's pack, and 0, a strip never
-// scrolled, for any other unit (ITEM-246).
+// scroll for the shown unit, the parked one for any other (ITEM-246).
 func (v *Viewer) PackScrollBase(id uint32) uint16 {
-	if _, cols, ok := v.packBar(); ok && id != 0 && v.invSubject.ID == id {
-		return uint16(v.packScrollAt(cols))
+	if id == 0 {
+		return 0
+	}
+	if v.invHasSubject && v.invSubject.ID == id {
+		if _, cols, ok := v.packBar(); ok {
+			return uint16(v.packScrollAt(cols))
+		}
+		return uint16(max(v.packScroll, 0))
+	}
+	if s := v.packScrolls[id]; s > 0 {
+		return uint16(s)
 	}
 	return 0
 }

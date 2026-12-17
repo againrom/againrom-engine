@@ -17,6 +17,10 @@ modder or developer can notice gets no entry.
 
 ## Unreleased
 
+### For players
+
+- [BASE] A unit you scrolled the pack of earlier keeps that place when another unit's pack is shown, and a sack it picks up goes into its pack there.
+
 ### For map makers and modders
 
 - [BASE] The map editor's Structures page adds, edits and removes a mod's structure classes with PNG pictures, and a saved game keeps a placed mod class.
