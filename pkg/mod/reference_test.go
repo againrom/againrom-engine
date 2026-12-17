@@ -312,7 +312,7 @@ func TestMissionMapNameAtTheBoundLoads(t *testing.T) {
 }
 
 func TestAssetPlaces(t *testing.T) {
-	want := map[string]string{"items": "assets/items .png", "body sheets": "assets/bodies .png", "towns": "assets/towns .json .bmp", "speakers": "assets/speakers .png", "documents": "assets/documents .png", "spells": "assets/spells .png .16a .256"}
+	want := map[string]string{"items": "assets/items .png", "body sheets": "assets/bodies .png", "towns": "assets/towns .json .bmp", "speakers": "assets/speakers .png", "structures": "assets/structures .png", "documents": "assets/documents .png", "spells": "assets/spells .png .16a .256"}
 	for _, k := range TreeKinds() {
 		place, exts := k.AssetPlace()
 		got := strings.TrimSpace(place + " " + strings.Join(exts, " "))

@@ -1,0 +1,29 @@
+[[structure]]
+key = "tower"
+name = "Stone tower"
+picture = "assets/structures/tower.png"
+destroyed = "assets/structures/tower-ruin.png"
+info_picture = "assets/structures/tower-info.png"
+width = 1
+height = 1
+full_height = 2
+health = 100
+
+[[structure]]
+key = "wall"
+name = "Stone wall"
+picture = "assets/structures/tower.png"
+width = 1
+height = 1
+full_height = 2
+health = 40
+
+[[structure]]
+key = "gate"
+name = "Stone gate"
+picture = "assets/structures/tower.png"
+width = 1
+height = 1
+full_height = 2
+health = 60
+hover = false

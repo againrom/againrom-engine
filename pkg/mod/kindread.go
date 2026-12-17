@@ -95,6 +95,15 @@ func ReadSpeakers(id, dir, rel string, src []byte, pending func(rel string) ([]b
 	return speakers, nil
 }
 
+func readStructures(r DataReader, d *Data, rel string, src []byte) error {
+	list, err := ReadStructures(r.Mod, r.Dir, rel, src, r.Draft)
+	if err != nil {
+		return err
+	}
+	d.Structures.Structures = append(d.Structures.Structures, list.Structures...)
+	return nil
+}
+
 func readCompanions(r DataReader, d *Data, rel string, src []byte) error {
 	joins, err := ParseCompanions(r.Mod, rel, src)
 	if err != nil {

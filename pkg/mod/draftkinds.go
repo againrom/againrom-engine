@@ -261,6 +261,22 @@ func draftGlobals(r DataReader, d *Data, view DraftView, _ func() (textLookup, e
 	return readGlobals(r, d, GlobalsFile, src)
 }
 
+// draftStructures puts the draft of the structures file, with the drafted
+// pictures it names, over d's rows; none when absent.
+func draftStructures(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
+	src, _ := view.Draft(StructuresFile)
+	d.Structures = StructureData{Order: d.Structures.Order}
+	if src == nil {
+		return nil
+	}
+	list, err := ReadStructures(r.Mod, r.Dir, StructuresFile, src, view.Draft)
+	if err != nil {
+		return err
+	}
+	d.Structures = list
+	return nil
+}
+
 // draftSpeakers puts the draft of the speakers file, with the drafted
 // pictures it names, over d's records; none when absent.
 func draftSpeakers(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {

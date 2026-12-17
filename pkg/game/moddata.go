@@ -93,6 +93,11 @@ var modDataAppliers = map[string]modDataApply{
 		}
 		return checkRowSpeakers(d.Towns, catalog)
 	},
+	"structures": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+		overrides, err := f.setModStructures(d)
+		r.override(overrides)
+		return err
+	},
 	"terrain":  func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModTerrain(d.Terrain) },
 	"settings": func(*FrontEnd, mod.Data, *ModDataReport) error { return nil },
 }

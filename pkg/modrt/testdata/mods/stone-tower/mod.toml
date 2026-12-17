@@ -1,0 +1,8 @@
+id          = "stone-tower"
+title       = "Stone tower"
+version     = "1.0.0"
+author      = "Againrom"
+description = "Holds a structure class of its own."
+api         = 1
+applies-to  = ["rom1"]
+entry       = "main.star"

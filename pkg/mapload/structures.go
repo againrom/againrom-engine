@@ -103,6 +103,12 @@ func (t *Table) keepsOnZeroWord(kind uint32) bool {
 	if t != nil && t.KeepsOnZeroWord != nil {
 		return t.KeepsOnZeroWord(kind)
 	}
+	return DefaultKeepsOnZeroWord(kind)
+}
+
+// DefaultKeepsOnZeroWord is the rule a table with no KeepsOnZeroWord of its
+// own follows: the first game's shops keep the row's health.
+func DefaultKeepsOnZeroWord(kind uint32) bool {
 	return uint16(kind) == 34 || uint16(kind) == 35
 }
 

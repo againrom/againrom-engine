@@ -34,6 +34,7 @@ mission number. Only the manifest is required.
 | missions | `data/missions.toml` | TOML subset | held file; row map and texts | shared; {lang} in map |
 | towns | `data/towns.toml`, `assets/towns/**/*.json`, `assets/towns/**/*.bmp` | TOML subset; JSON; BMP; UTF-8 TXT | held file; description; mod: art; talk install path | shared; talk texts per language |
 | speakers | `data/speakers.toml`, `assets/speakers/*.png` | TOML subset; PNG faces | held file; row picture | shared |
+| structures | `data/structures.toml`, `assets/structures/*.png` | TOML subset; PNG | held file; row picture, destroyed and info_picture | shared |
 | settings | `settings.toml` | TOML subset | held file | shared; labels per language |
 | manifest | `mod.toml` | TOML subset | required fixed path | shared |
 | entry script | `main.star` | Starlark | optional fixed path; existing manifest entry | shared |
@@ -163,6 +164,7 @@ catalog. Every held data file is read automatically before the optional entry sc
 | missions | `data/missions.toml` | `number`; `key` within the mod | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; a later mission replaces the whole mission; `off` switches a mission off; one guest mission plays after one win | Missions, `docs/1408/story.md`, `docs/1508/story.md`, `DIV-4001` |
 | towns | `data/towns.toml` | `id`; a tavern row by `town`, `chapter` and `npc`; a shop or school row by `town`, `chapter` and `mission`; an inn row by `topic` and `npc` | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a town, a tavern row or an inn row off | Towns, Tavern rows, Inn rows, `docs/1486/story.md`, `docs/1513/story.md`, `docs/1532/story.md` |
 | speakers | `data/speakers.toml` | `id`, a record number from 20000 to 99999 | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a record off | Speakers, `docs/1624/story.md` |
+| structures | `data/structures.toml` | `key`, a name of 1 to 32 characters of a-z, 0-9 and _ | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a row off and keeps its class id | Structures, `docs/1985/story.md` |
 | settings | `settings.toml` | the table name | configuration | no: a setting is its mod's own | `docs/1267/story.md` |
 
 The base dump writes layer 0 of towns only; the other catalog kinds have no
@@ -3073,6 +3075,34 @@ top, past every number held by this mod's file, by the records the editor has lo
 `data/speakers.toml` of every other mod in the same mods folder. So two mods made apart do not get
 one number by accident. A mod that names a number by hand keeps the merge rule above: the number is
 one record and `load-after` decides which mod's record stands.
+
+## Structures
+
+`data/structures.toml` holds a mod's own structure classes: buildings and still objects a map places as
+type-4 records. The game reads the file beside `mod.toml`. A class takes a runtime class id above the install's
+last one, in the order the rows are stated, leaving out the ids the world reads as behaviour (the wells, shops, inns, pointers and switches: 66 to 77 among them); `off = true` keeps a row's id. A map that places a class stores
+that id, so delete a row only when no map places it, and add new rows at the end.
+
+```toml
+[[structure]]
+key = "tower"                 # a-z, 0-9, _; 1 to 32 characters
+name = "Stone tower"          # a text key of text/<lang>/strings.toml, else shown as written
+picture = "assets/structures/tower.png"
+destroyed = "assets/structures/tower-ruin.png"    # optional, the same size
+info_picture = "assets/structures/tower-info.png" # optional, at most 160x240
+width = 1                     # footprint in cells; width x height at most 32
+height = 1
+full_height = 2               # picture rows in cells, at least height; default height
+health = 100                  # 0 or absent: indestructible
+hover = true                  # false: no info window; default true
+```
+
+The picture is `width` x `full_height` cells of 32 pixels, cut row by row from the top; a PNG pixel with alpha 0
+is see-through and the picture holds at most 256 colours at one reduction. Every cell of the footprint blocks and
+is occupied. A mod class casts no shadow, plays no animation and has no use action. A class with health 0 and
+`hover = true` shows its info window with the full-bar health of a class that cannot be hurt. The editor lists a
+class with health under Structures and one without under Objects. Not yet in the editor: a page to add and edit
+the rows; write the file by hand.
 
 ## Base dump
 

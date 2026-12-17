@@ -22,6 +22,7 @@ var kindFixtures = map[string]string{
 	"missions":      "reniesta",
 	"towns":         "east-town",
 	"speakers":      "speaker-records",
+	"structures":    "stone-tower",
 	"terrain":       "snow-field",
 	"settings":      "skill-cap",
 	"globals":       "mill-globals",

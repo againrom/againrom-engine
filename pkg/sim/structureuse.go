@@ -53,11 +53,24 @@ func (s Structure) Usable() bool {
 	if s.pointerSlot() > 0 {
 		return true
 	}
-	switch s.Kind {
+	return usableKind(s.Kind)
+}
+
+// usableKind reports a kind whose use the world acts on: the wells, the shops
+// 34 and 35, the kind 66 and the switches.
+func usableKind(kind uint16) bool {
+	switch kind {
 	case 15, 16, 34, 35, 66:
 		return true
 	}
-	return switchKind(s.Kind)
+	return switchKind(kind)
+}
+
+// BehaviourStructureKind reports a structure kind the world reads as behaviour
+// rather than as a plain structure: a usable kind, a Pointer, a shop or an
+// inn of either game. A class a mod adds takes none of these ids.
+func BehaviourStructureKind(kind uint16) bool {
+	return usableKind(kind) || PointerKind(kind) || firstGameBuildings.class(kind) != VisitNone || secondGameBuildings.class(kind) != VisitNone
 }
 
 // switchKind reports a kind whose use toggles its +0x42 word between 0 and 1:

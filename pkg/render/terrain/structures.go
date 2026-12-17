@@ -55,6 +55,9 @@ type StructureClass struct {
 	Flat           bool
 	Indestructible bool
 	Usable         bool
+	// Inspectable and NoHover are a mod class's own say over the info window:
+	// the first admits a class with no health, the second refuses one with.
+	Inspectable, NoHover bool
 
 	// LightRadius and LightPulse are structures.reg's own decoded scalars,
 	// nonzero on five classes (REG-125). A nonzero LightRadius makes the

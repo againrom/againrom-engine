@@ -25,6 +25,7 @@ const (
 	ScreensFile          = "data/screens.toml"
 	SettingsName         = "settings.toml"
 	SpeakersFile         = "data/speakers.toml"
+	StructuresFile       = "data/structures.toml"
 	SpellsFile           = "data/spells.toml"
 	TerrainFile          = "data/terrain.toml"
 	TownsFile            = "data/towns.toml"
@@ -402,6 +403,22 @@ var dataKinds = []DataKind{
 		},
 	},
 	{
+		Format: "TOML subset; PNG", Language: "shared", Found: "held file; row picture, destroyed and info_picture", State: true,
+		Paths: []string{"assets/structures/*.png"}, references: []Reference{StructurePicture},
+		Name: "structures", Files: []string{StructuresFile}, Key: "`key`, a name of 1 to 32 characters of a-z, 0-9 and _",
+		Class: CatalogData, Layer: LayerMerged,
+		Base:   "empty: a row takes a class id above the install's, in the order the rows are stated",
+		Shared: mergedShared + "; `off` switches a row off and keeps its class id",
+		read:   readStructures, write: writeStructures,
+		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftStructures,
+		summary: func(d Data) string {
+			if d.Structures.Empty() {
+				return ""
+			}
+			return fmt.Sprintf("structures=%d", len(d.Structures.Structures))
+		},
+	},
+	{
 		Format: "TOML subset", Language: "shared; labels per language", Found: "held file", State: false,
 
 		Name: "settings", Files: []string{SettingsName}, Key: "the table name",
@@ -616,6 +633,8 @@ type Data struct {
 	Before   DataBefore
 	Terrain  TerrainData
 	Speakers SpeakerData
+	// Structures are the structure classes each mod declares.
+	Structures StructureData
 	// Globals are the global variables each mod declares.
 	Globals GlobalData
 	// Documents are the document registers each mod declares.
@@ -662,5 +681,8 @@ func (d *Data) SetOrder(order Precedence) {
 	}
 	if !d.Speakers.Empty() {
 		d.Speakers.Order = order
+	}
+	if !d.Structures.Empty() {
+		d.Structures.Order = order
 	}
 }
