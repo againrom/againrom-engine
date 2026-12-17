@@ -224,3 +224,31 @@ func computerSupportFixture(t *testing.T, second bool, owner, control uint32, ma
 	}
 	return w, shield.ID, heal.ID
 }
+
+// A second-game computer mage with no attack target of its own heals only
+// when no hostile of its group is in reach: a Dragon that fights by casts
+// holds no attack order between two casts, and the Group pass must not take
+// that moment for an idle one (R2-ENGINE-1420).
+func TestComputerSupportHoldsWithAHostileInReach(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		hostileX   int32
+		wantHealed bool
+	}{
+		{"hostile in reach holds", 3, false},
+		{"hostile out of sight heals", 15, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, _, heal := computerSupportFixture(t, true, 7, 1, 11, true, true, 3)
+			w.entities[0].HP = 50
+			w.relations.Set(7, SelfSlot, relationHostile)
+			w.relations.Set(SelfSlot, 7, relationHostile)
+			w.entities[1].X = tc.hostileX
+			Step(w, nil)
+			at, ok := w.bookCastIndex(1)
+			if healed := ok && w.bookCasts[at].Spell == heal; healed != tc.wantHealed {
+				t.Fatalf("healed %v casts %+v, want %v", healed, w.bookCasts, tc.wantHealed)
+			}
+		})
+	}
+}

@@ -178,12 +178,15 @@ const (
 	supportHeldInCombat
 )
 
-// supportHolds: the caster's own cast and attack target (R2-ENGINE-1420
-// tests only the member's own target), or the inCombat predicate, where a
-// living hostile holding the caster as its unit victim holds it too.
+// supportHolds: the caster's own cast and attack target, or a hostile of its
+// group in reach, which a unit that fights by casts holds as its target
+// between two casts (R2-ENGINE-1420 tests only the member's own target,
+// DIV-6624); or the
+// inCombat predicate, where a living hostile holding the caster as its unit
+// victim holds it too.
 var supportHolds = [...]func(w *World, ci int) bool{
 	supportHeldByOwnOrders: func(w *World, ci int) bool {
-		return w.castHolds(ci, waitIdleHeal) || w.entities[ci].HasAttackTarget
+		return w.castHolds(ci, waitIdleHeal) || w.entities[ci].HasAttackTarget || w.hostileInReach(ci)
 	},
 	supportHeldInCombat: (*World).inCombat,
 }
