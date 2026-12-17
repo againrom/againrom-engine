@@ -231,8 +231,8 @@ type ShopCell struct {
 	// Inn reward cell is one.
 	Unpriced bool
 
-	// Selected lights the cell's back, as the original lights a clicked Inn
-	// reward cell (R2-ENGINE-3903, DIV-6350).
+	// Selected brightens the cell's green back, as the original lights a
+	// clicked Inn reward cell (R2-ENGINE-3903, DIV-6350).
 	Selected bool
 
 	// Info is the characteristics hover, and it is this build's own addition to
@@ -980,7 +980,7 @@ const ShopCellSide = shopCellSize
 // shop's size, frame, picture scale and quantity corner.
 func ShopCellPicture(art *ShopScreenArt, font, priceFont *text.Font, cell ShopCell) *image.RGBA {
 	pic := image.NewRGBA(image.Rect(0, 0, ShopCellSide, ShopCellSide))
-	drawShopCell(pic, art, font, priceFont, cell, pic.Bounds(), false, nil)
+	drawShopCell(pic, art, font, priceFont, cell, pic.Bounds(), false, &itemStarFields[1])
 	return pic
 }
 
@@ -996,11 +996,27 @@ func ShopCellPicture(art *ShopScreenArt, font, priceFont *text.Font, cell ShopCe
 // centred between the price plaque and the quantity.
 const shopTextLine = 14
 
-// lightShopCell whitens the back of r when lit, with the lift a chosen spell's
-// cell takes in the spell bar (liftPressedSlot).
+// The lit cell's back is the plain back scaled by shopLitNum/shopLitDen per
+// channel, the ratio measured between the original's selected reward cell and
+// its unselected ones (about 1.55 on the dark pixels and on the frame).
+const (
+	shopLitNum = 31
+	shopLitDen = 20
+)
+
+// lightShopCell brightens the green back of r when lit, keeping its hue.
 func lightShopCell(dst *image.RGBA, r image.Rectangle, lit bool) {
-	if lit {
-		liftPressedSlot(dst, r)
+	if !lit {
+		return
+	}
+	r = r.Intersect(dst.Bounds())
+	scale := func(v uint8) uint8 { return uint8(min(int(v)*shopLitNum/shopLitDen, 255)) }
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			if c := dst.RGBAAt(x, y); c.A != 0 {
+				dst.SetRGBA(x, y, color.RGBA{scale(c.R), scale(c.G), scale(c.B), c.A})
+			}
+		}
 	}
 }
 

@@ -490,6 +490,10 @@ const (
 	mainSlotRewardSelected = 0x163
 )
 
+// rewardStarPhase is the star trail phase of a magic reward cell: the full
+// seven-age trail, as the cell is drawn once and holds still.
+const rewardStarPhase = 14
+
 var (
 	rewardRowAt      = image.Pt(0x28, 0x23)
 	rewardSecondAt   = image.Pt(0x28, 0x2d)
@@ -535,6 +539,7 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 			src = t.in.Archives.Containers
 		}
 		cell.Icon, _ = itemIcon(src, t.in.Table, o.Item, mw.invIconCache)
+		cell.Star, cell.StarPhase = cell.Icon != nil && itemShowsStarTrail(item), rewardStarPhase
 	}
 	if i == t.visit.given {
 		selected := row(mainSlotRewardSelected, rewardSelectedAt)
@@ -568,6 +573,12 @@ func (v roomPageView) questCards(r *town.RoomSpec, page *screenart.Set, list []i
 		seats = append(seats, in)
 	}
 	seat := t.composed.seat
+	if seat >= 0 && seat < len(list) && list[seat].quest.Kind == 0 && list[seat].quest.Key == "treasureally" {
+		// The selected ally reward shows the gift's look in the figure frame.
+		if pic := t.allyPortrait(*list[seat].quest); pic != nil {
+			return seats, placeNotePerson(r.Seats, v.Size(), font, "", pic)
+		}
+	}
 	if seat < 0 || seat >= len(list) || list[seat].quest.Kind == 0 {
 		return seats, ui.RoomPerson{}
 	}
@@ -620,15 +631,21 @@ func (t *townScreen) allyPicture(o sim.InnOption) (*image.RGBA, []string) {
 	if name != "" {
 		hover = []string{name}
 	}
-	if t.in.Units == nil || t.in.Units.Classes[class] == nil {
-		return nil, hover
+	return fitPicture(t.allyPortrait(o), ui.ShopCellSide), hover
+}
+
+// allyPortrait is the portrait of the unit class and tier an ally entry names,
+// nil when the class is unknown.
+func (t *townScreen) allyPortrait(o sim.InnOption) *image.RGBA {
+	class := int32(o.Subject & 0xff)
+	if t.in.Units == nil || class < 0 || int(class) >= len(t.in.Units.Classes) || t.in.Units.Classes[class] == nil {
+		return nil
 	}
 	var src entrySource
 	if t.in.Archives != nil {
 		src = t.in.Archives.Containers
 	}
-	pic := classPortrait(src, t.in.Units.Classes[class], int(o.Subject>>8&0xff), make(map[string]*image.RGBA))
-	return fitPicture(pic, ui.ShopCellSide), hover
+	return classPortrait(src, t.in.Units.Classes[class], int(o.Subject>>8&0xff), make(map[string]*image.RGBA))
 }
 
 // fitPicture is pic reduced by whole-pixel sampling to lie within a square of
