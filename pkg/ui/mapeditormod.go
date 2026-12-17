@@ -1413,6 +1413,12 @@ func (e *MapEditor) modPress(p image.Point) bool {
 					e.askPathQuestion(ask(e))
 					return true
 				}
+				// A button whose field names host file kinds asks for the
+				// file first, as the field's own press does.
+				if i := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key && f.Action && len(f.Pick) > 0 }); i >= 0 && actions[k] == "" {
+					e.askPathQuestion(e.modPickQuestion(e.obj.fields[i]))
+					return true
+				}
 				_ = e.modAction(key, actions[k])
 				return true
 			}

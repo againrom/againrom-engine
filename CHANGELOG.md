@@ -21,6 +21,7 @@ modder or developer can notice gets no entry.
 
 - [BASE] Trying a mod from the editor with F5 no longer fails on a replacing mission that kept a hero class or sex from an earlier guest setting: the editor does not write them for a replacing mission.
 - [BASE] In the editor's test-party window an opened equipment select stays inside its character's cell, drawn like the closed cell with a long value shortened, instead of a narrow field with an oversized arrow over the next cell.
+- [BASE] The mod window's Documents page button that adds a picture entry now opens the file window for a PNG when pressed; before, it only warned that no PNG was chosen.
 - [BASE] A flying spell whose effect speed is 0 in a mod is refused at cast: no mana is spent and nothing is launched.
 - [BASE] A script distance check reads each coordinate as its low byte, so a centre at 512 counts as 0, as in the original; shipped maps stay below 256 and are unchanged.
 

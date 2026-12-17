@@ -432,6 +432,15 @@ func (e *MapEditor) fieldControlRect(n, choice int) (image.Rectangle, bool) {
 			return r.Control, true
 		}
 	}
+	if choice < 0 && e.obj.fields[n].Action {
+		// A page that lists its things puts the action fields on one head
+		// row, each button running its field's key.
+		for _, r := range layoutPopup(s, e.font, e.bodyFont()).Rows {
+			if k := slices.Index(e.obj.modKeys[r.Index], e.obj.fields[n].Key); k >= 0 && k < len(r.Buttons) {
+				return r.Buttons[k], true
+			}
+		}
+	}
 	return image.Rectangle{}, false
 }
 
