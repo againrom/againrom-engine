@@ -46,6 +46,7 @@ modder or developer can notice gets no entry.
 - [ROM1] In a multiplayer session, monster outposts return as in the second game, each monster on its own cell after a short delay, and the character file is saved when you gain experience.
 - [BASE] Fixed a crash when a unit belongs to a player number beyond the roster.
 - [ROM2] An Inn kill card names the monster as Goblin[2], level in square brackets, and shows the picture of that level.
+- [ROM2] Names and GOAL / QUESTS over units are drawn in the plain small font, as in the original.
 
 ## 0.172.0
 

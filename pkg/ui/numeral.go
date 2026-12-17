@@ -253,7 +253,7 @@ var DamageNumeralShadowColor = color.RGBA{A: 0xff}
 // before a font existed: the record still lives, drifts and expires, and simply
 // draws nothing.
 func (v *Viewer) composeNumeral(damage int, c color.RGBA) *image.RGBA {
-	return v.composeOverUnit([]string{strconv.Itoa(damage)}, c, DamageNumeralShadow)
+	return v.composeOverUnit(v.font, []string{strconv.Itoa(damage)}, c, DamageNumeralShadow)
 }
 
 // numeralPlacement is one figure ready to reach the screen: the picture and the

@@ -61,16 +61,30 @@ func (v *Viewer) UnitLabels() []UnitLabel {
 	return out
 }
 
-// composeOverUnit paints lines centred one under another, each over its
-// shadow when shadow is above zero; nil without a font or a painted line.
-func (v *Viewer) composeOverUnit(lines []string, ink color.RGBA, shadow int) *image.RGBA {
-	if v.font == nil {
+// SetLabelFont sets the plain small font the labels over units draw in (the
+// game's font2); with none the viewer's own font is used.
+func (v *Viewer) SetLabelFont(f *text.Font) {
+	v.labelFont = f
+}
+
+// unitLabelFont is the font a label over a unit draws in.
+func (v *Viewer) unitLabelFont() *text.Font {
+	if v.labelFont != nil {
+		return v.labelFont
+	}
+	return v.font
+}
+
+// composeOverUnit paints lines in font f centred one under another, each over
+// its shadow when shadow is above zero; nil without a font or a painted line.
+func (v *Viewer) composeOverUnit(f *text.Font, lines []string, ink color.RGBA, shadow int) *image.RGBA {
+	if f == nil {
 		return nil
 	}
 	widths := make([]int, len(lines))
 	width, height := 0, 0
 	for i, s := range lines {
-		w, h := v.font.Measure(s)
+		w, h := f.Measure(s)
 		widths[i], width = w, max(width, w)
 		if i > 0 {
 			height += messageLinePad
@@ -85,10 +99,10 @@ func (v *Viewer) composeOverUnit(lines []string, ink color.RGBA, shadow int) *im
 	for i, s := range lines {
 		x := (width - widths[i]) / 2
 		if shadow > 0 {
-			v.font.Draw(img, s, x+shadow, y+shadow, DamageNumeralShadowColor)
+			f.Draw(img, s, x+shadow, y+shadow, DamageNumeralShadowColor)
 		}
-		v.font.Draw(img, s, x, y, ink)
-		y += v.font.Height() + messageLinePad
+		f.Draw(img, s, x, y, ink)
+		y += f.Height() + messageLinePad
 	}
 	return img
 }
@@ -125,12 +139,13 @@ func (v *Viewer) unitLabelPlacements() []numeralPlacement {
 		if !vis {
 			continue
 		}
-		smooth := v.textSmoothingEnabled && v.font != nil
-		if l.pic == nil || l.font != v.font || l.smoothing != smooth {
+		lf := v.unitLabelFont()
+		smooth := v.textSmoothingEnabled && lf != nil
+		if l.pic == nil || l.font != lf || l.smoothing != smooth {
 			l.pic, l.blit, l.calls = glyphPicture(smooth, func() *image.RGBA {
-				return v.composeOverUnit(l.labelLines(), l.Ink, 0)
+				return v.composeOverUnit(lf, l.labelLines(), l.Ink, 0)
 			})
-			l.font, l.smoothing = v.font, smooth
+			l.font, l.smoothing = lf, smooth
 		}
 		if l.pic == nil {
 			continue

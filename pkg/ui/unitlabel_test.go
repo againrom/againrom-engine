@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/render/text"
 )
 
 // A label holds a name line over a clan line in its ink, without a shadow,
@@ -69,6 +70,15 @@ func TestUnitLabelSlotsSitOverTheHealthBarOfSmallAndLargeUnits(t *testing.T) {
 	}
 	if above[1] <= above[0] {
 		t.Errorf("the large unit's label stands %d over its cell, the small one's %d; want it higher", above[1], above[0])
+	}
+	small := &text.Font{Spacing: 1, Glyphs: make([]text.Glyph, 224)}
+	for k := range small.Glyphs {
+		small.Glyphs[k] = text.Glyph{Width: 3, Height: 4, Pixels: make([]text.Pixel, 12), Advance: 3}
+		small.Glyphs[k].Pixels[k%12] = text.Pixel{Level: text.MaxLevel, Painted: true}
+	}
+	v.SetLabelFont(small)
+	if got := v.unitLabelPlacements()[0].Pic.Bounds().Dy(); got != 2*small.Height()+messageLinePad {
+		t.Errorf("label is %d rows with a label font, want two lines of %d", got, small.Height())
 	}
 	v.SetUnitLabels(nil)
 	if got, placed := v.UnitLabels(), v.unitLabelPlacements(); len(got) != 0 || len(placed) != 0 {

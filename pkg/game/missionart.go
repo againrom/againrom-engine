@@ -24,6 +24,7 @@ type viewerArt struct {
 	dialogFrame                   *ui.MenuPanelArt
 	font                          *text.Font
 	cardFont                      *text.Font
+	labelFont                     *text.Font
 	preserveCreatureSkillsHeading bool
 	castNeedsSight                bool
 	attackPointer                 *image.RGBA
@@ -69,6 +70,7 @@ func (s viewerArtSource) resolve() viewerArt {
 	art.minimapPaint = missionMinimapPaint(s.in, !s.scope.noLookup)
 	art.font = s.in.Font.Value()
 	art.cardFont = s.in.presentationFont(s.scope.cardRole, true)
+	art.labelFont = s.in.unitLabelFont()
 	art.preserveCreatureSkillsHeading = !s.in.profile().CreatureResistanceHeading()
 	art.castNeedsSight = s.in.profile().CastNeedsSight()
 	art.attackPointer = s.in.AttackPointer.Value()
@@ -108,6 +110,7 @@ func (a viewerArt) apply(v *ui.Viewer) {
 	}
 	v.SetFont(a.font)
 	v.SetCardFont(a.cardFont)
+	v.SetLabelFont(a.labelFont)
 	v.ShowReadout(false)
 	v.SetAttackPointer(a.attackPointer)
 	v.SetCommandPanelArt(a.commandPanel)
@@ -181,4 +184,19 @@ func missionMinimapLookup(in *InstallResources) *ui.MinimapPaint {
 		p.OwnerShades[k] = color.RGBA{R: c.R, G: c.G, B: c.B, A: 0xff}
 	}
 	return p
+}
+
+// unitLabelFont is the plain small font (font2) the labels over units draw in,
+// in the install's language; nil when the install has none, which leaves the
+// labels in the viewer's own font.
+func (in *InstallResources) unitLabelFont() *text.Font {
+	if in.Archives == nil || in.Archives.Containers == nil {
+		return nil
+	}
+	f, err := LoadFont(in.Archives.Containers, "font2", FontShades)
+	if err != nil {
+		return nil
+	}
+	f.Selector = LanguageSelector(in.Archives.Containers)
+	return f
 }

@@ -695,6 +695,7 @@ type Viewer struct {
 	// the picture is rebuilt on a change and on no other frame is otherwise
 	// unobservable from outside.
 	font          *text.Font
+	labelFont     *text.Font
 	panelLayout   PanelLayout
 	panelCardFont *text.Font
 	panelSerial   int
