@@ -741,6 +741,9 @@ func (v BuildingVisit) InnTaken(w *World) []InnOption {
 }
 
 func (BuildingVisit) InnOpenQuests(w *World, owner uint32) []InnOption {
+	if !w.game.innDeliveries {
+		return nil
+	}
 	var out []InnOption
 	for i, q := range w.rom2.InnQuests {
 		if q.Owner != owner || q.State != innActive {

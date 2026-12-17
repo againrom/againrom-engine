@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"image"
+	"image/color"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -571,6 +572,78 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	}
 	if !slices.ContainsFunc(v.f.live.view.MessageLines(), func(m ui.MessageLine) bool { return m.Text == s.in.Words.QuestFailed }) {
 		t.Fatalf("no failed notice among %v", v.f.live.view.MessageLines())
+	}
+}
+
+// The hero carries its name over its clan in blue; the local player's held
+// kill target and each unit of his hunt's key carry Goal over quests in pink,
+// his escort's unit in blue; another player's quest and an unrelated unit
+// label nothing, and a settled quest's labels go.
+func TestSessionUnitLabelsNameTheHeroAndTheLocalQuestTargets(t *testing.T) {
+	c := visitCasesOf(67)[1]
+	c.mapB = func(t *testing.T) []byte {
+		return secondMissionMapOf(128, 128, secondMissionContent{gate: 2, level: 1,
+			objects: []alm.Object{{X: 20<<8 | 0x80, Y: 20<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 7},
+				{X: 40<<8 | 0x80, Y: 40<<8 | 0x80, Kind: 67, Field0C: 1, Field12: 8}}})
+	}
+	v := visitEnter(t, c)
+	w, live := v.f.live.world, v.f.live
+	hero, ok := w.Entity(sim.EntityID(live.mission.ids[0]))
+	if !ok {
+		t.Fatal("missing session hero")
+	}
+	ch := live.chars[hero.ID]
+	ch.Name = "MAJOR|CLAN"
+	live.chars[hero.ID] = ch
+	words := live.view.Words()
+	words.Hover[mainSlotQuestGoal], words.Hover[mainSlotQuestGoal+1] = "Goal", "quests"
+	live.view.SetWords(words)
+	summon := func(typeID int32, dx int32) sim.EntityID {
+		id, err := w.CheatSummon(sim.Entity{Owner: 3, TypeID: typeID, HP: 50, MaxHP: 50, TokenSize: 1}, nil,
+			[sim.EquipSlots]sim.ItemInstance{}, hero.X+dx, hero.Y+3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	kill, escort, unrelated := summon(0x55, 0), summon(0x55, 1), summon(0x56, 2)
+	hunted := []sim.EntityID{summon(0x77, 3), summon(0x77, 4)}
+	var hunt uint32
+	for _, key := range []uint32{0x77, 0x177} {
+		if len((sim.BuildingVisit{}).InnTargets(w, sim.InnOption{Kind: 2, Subject: key})) == len(hunted) {
+			hunt = key
+		}
+	}
+	policy := w.CurrentPolicy()
+	policy.ROM2.InnQuests = []sim.InnQuest{
+		{Kind: 1, Owner: hero.Owner, Giver: 7, Subject: uint32(kill), Count: 1},
+		{Kind: 2, Owner: hero.Owner, Giver: 7, Subject: hunt, Count: 2},
+		{Kind: 4, Owner: hero.Owner, Giver: 7, Target: 8, Subject: uint32(escort)},
+		{Kind: 1, Owner: hero.Owner + 1, Giver: 7, Subject: uint32(unrelated), Count: 1},
+	}
+	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	live.push()
+	goal := func(id sim.EntityID, ink color.RGBA) ui.UnitLabel {
+		return ui.UnitLabel{ID: uint32(id), Name: "Goal", Clan: "quests", Ink: ink}
+	}
+	heroLabel := ui.UnitLabel{ID: uint32(hero.ID), Name: "MAJOR", Clan: "CLAN", Ink: ui.UnitLabelBlue}
+	want := []ui.UnitLabel{heroLabel, goal(kill, ui.UnitLabelPink), goal(hunted[0], ui.UnitLabelPink),
+		goal(hunted[1], ui.UnitLabelPink), goal(escort, ui.UnitLabelBlue)}
+	if got := live.view.UnitLabels(); !slices.Equal(got, want) {
+		t.Fatalf("unit labels %+v, want %+v", got, want)
+	}
+	policy = w.CurrentPolicy()
+	for i := range policy.ROM2.InnQuests {
+		policy.ROM2.InnQuests[i].State = 1
+	}
+	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	live.push()
+	if got := live.view.UnitLabels(); !slices.Equal(got, []ui.UnitLabel{heroLabel}) {
+		t.Fatalf("labels after the quests settled %+v, want the hero's alone", got)
 	}
 }
 

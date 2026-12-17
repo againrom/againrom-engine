@@ -67,6 +67,8 @@ type mapEntry struct {
 	// smoothRegen, when set, is the launch option both peers of a network
 	// session use, in place of the local one.
 	smoothRegen *bool
+	// heroLabels says every human player's hero carries its name label.
+	heroLabels bool
 }
 
 // otherSeat is a second human player's slot and purse at a network start.
@@ -255,6 +257,7 @@ func campaignEntry(guests guestSeats) mapEntry {
 		random:    nil,
 
 		smoothRegen: nil,
+		heroLabels:  false,
 	}
 }
 
@@ -289,6 +292,7 @@ func sessionEntry(s *mapSession) mapEntry {
 		random: s.net.randomSession(),
 
 		smoothRegen: s.net.hostSmoothRegen(),
+		heroLabels:  s.heroLabels,
 	}
 }
 
@@ -472,6 +476,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	mw.cheats.campaign = ports.rules().chatCampaign(r.town)
 	mw.mission.fall = r.fill.fall
 	mw.mission.buildings = r.fill.buildings
+	mw.mission.heroLabels = r.fill.heroLabels
 	mv.Viewer.SetGameMenuContext(func() ui.GameMenuContext {
 		ctx := gameMenuContext(mw, true, ports.install.missionBriefing(r.n))
 		ctx.Exit = r.fill.exit

@@ -110,6 +110,9 @@ type gameFiles struct {
 	// savesOnExperience: a session's experience award writes the character
 	// file when its last write is more than 15 seconds old (R2-ENGINE-2170).
 	savesOnExperience bool
+	// sessionHeroLabels: on a session map each human player's hero carries
+	// its name label (DIV-6538).
+	sessionHeroLabels bool
 	// characters is the game's row of the character store.
 	characters characterStoreRow
 	// orderThresholds keeps each actor's Withdraw and Wimpy in its SAV Order
@@ -409,6 +412,7 @@ var secondGameFiles = gameFiles{
 	netSeats:          [2]uint32{netSecondGameSeat, netSecondGameSeat + 1},
 	sessionConfig:     "srv.cfg",
 	savesOnExperience: true,
+	sessionHeroLabels: true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
 	humanSpeakers: true,
 	heroSpeaker:   21,

@@ -253,18 +253,7 @@ var DamageNumeralShadowColor = color.RGBA{A: 0xff}
 // before a font existed: the record still lives, drifts and expires, and simply
 // draws nothing.
 func (v *Viewer) composeNumeral(damage int, c color.RGBA) *image.RGBA {
-	if v.font == nil {
-		return nil
-	}
-	s := strconv.Itoa(damage)
-	w, h := v.font.Measure(s)
-	if w <= 0 || h <= 0 {
-		return nil
-	}
-	img := image.NewRGBA(image.Rect(0, 0, w+DamageNumeralShadow, h+DamageNumeralShadow))
-	v.font.Draw(img, s, DamageNumeralShadow, DamageNumeralShadow, DamageNumeralShadowColor)
-	v.font.Draw(img, s, 0, 0, c)
-	return img
+	return v.composeOverUnit([]string{strconv.Itoa(damage)}, c, DamageNumeralShadow)
 }
 
 // numeralPlacement is one figure ready to reach the screen: the picture and the
@@ -305,10 +294,11 @@ type numeralPlacement struct {
 // not two, and it is also what the original does with the record it declines to
 // draw.
 func (v *Viewer) numeralPlacements() []numeralPlacement {
-	if len(v.numerals) == 0 {
+	if len(v.numerals) == 0 && len(v.unitLabels) == 0 {
 		return nil
 	}
-	var out []numeralPlacement
+	// The unit labels go first, so a figure rises over them.
+	out := v.unitLabelPlacements()
 	for _, n := range v.numerals {
 		if n.pic == nil {
 			continue

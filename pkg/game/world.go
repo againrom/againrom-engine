@@ -919,6 +919,7 @@ type missionNotices struct {
 
 	fall          fallRule
 	buildings     buildingRule
+	heroLabels    bool
 	returnCell    mapload.Cell
 	hasReturnCell bool
 	returning     []sim.EntityID
@@ -4916,6 +4917,7 @@ func (mw *mapWorld) push() {
 		mw.pendingDamage = nil
 	}
 	mw.view.SetEntities(draws)
+	mw.view.SetUnitLabels(mw.unitLabels())
 	mw.soundEntities = draws
 	mw.noteHeard(nil, false)
 	mw.view.SetUnitInspectionPictureSource(mw.inspectionUnitPicture)

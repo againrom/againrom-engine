@@ -19,7 +19,8 @@ import (
 // The map Inn page's main text rows: quest kind k's card line is row
 // mainSlotQuestCard+k-1, the 25 map regions run west to east and north to
 // south from mainSlotQuestRegion, the map's QUESTS panel title is
-// mainSlotQuestPanel, the GIVEN mark is mainSlotQuestGiven, and the Get and
+// mainSlotQuestPanel, the GIVEN mark is mainSlotQuestGiven, a quest target's
+// label is mainSlotQuestGoal over the row after it, and the Get and
 // About quest plaques take mainSlotGetAward and mainSlotAboutAward over a
 // reward list.
 const (
@@ -27,6 +28,7 @@ const (
 	mainSlotQuestRegion = 317
 	mainSlotQuestPanel  = 342
 	mainSlotQuestGiven  = 344
+	mainSlotQuestGoal   = 345
 	mainSlotGetQuest    = 351
 	mainSlotAboutQuest  = 352
 	mainSlotGetAward    = 356

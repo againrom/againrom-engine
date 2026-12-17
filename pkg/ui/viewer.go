@@ -1181,6 +1181,8 @@ type Viewer struct {
 	questFeed     func()
 	// questTargets are the ids of the units an open quest names.
 	questTargets []uint32
+	// unitLabels are the labels over units SetUnitLabels sets.
+	unitLabels []unitLabel
 	// engineText turns engine text (UTF-8) into install bytes; the flow that
 	// opens the map sets it to its menuText.
 	engineText   func(string) string

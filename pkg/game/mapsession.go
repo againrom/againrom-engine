@@ -179,6 +179,8 @@ type mapSession struct {
 	bank    bool
 	// onExperience: an experience award autosaves the character.
 	onExperience bool
+	// heroLabels: each human player's hero carries its name label.
+	heroLabels bool
 	// lockKey is the character file this session holds in the lock set.
 	lockKey string
 	// net is a network session's seat; nil plays alone.
@@ -256,6 +258,7 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	s.write = func(ms *Mission) string { return f.writeSession(s, ms) }
 	s.bank = townBookOf(f.Base().Profile).hasBank()
 	s.onExperience = files.savesOnExperience
+	s.heroLabels = files.sessionHeroLabels
 	s.gameType = f.Archives.sessionGameType(files.sessionConfig)
 	return s, nil
 }

@@ -151,13 +151,15 @@ const (
 //
 // Args are the card line's arguments, none for a line shown as it is.
 // Placed says the line needs the subject's place. Shows says the card shows
-// the subject; InnCardOf then sets Subject, which the page reads.
+// the subject; InnCardOf then sets Subject, which the page reads, and
+// Escorted, true for a unit led to another Inn.
 type InnCard struct {
-	Slot    int
-	Args    []InnCardArg
-	Placed  bool
-	Shows   bool
-	Subject InnSubject
+	Slot     int
+	Args     []InnCardArg
+	Placed   bool
+	Shows    bool
+	Subject  InnSubject
+	Escorted bool
 }
 
 // innKind is one row of the quest kind table: everything the Inn offer, the
@@ -276,7 +278,7 @@ func InnCardOf(kind uint8) (InnCard, bool) {
 	row, ok := innKindOf(kind)
 	card := row.card
 	if card.Shows {
-		card.Subject = row.subject
+		card.Subject, card.Escorted = row.subject, row.escorted()
 	}
 	return card, ok
 }
