@@ -135,6 +135,7 @@ func TestCampaignGraphChromeRegionEqualsWhole(t *testing.T) {
 		if !e.FocusModField(partyLevelField) {
 			t.Fatal("no party level field")
 		}
+		e.FocusModField(partyLevelField)
 		n, _, _ := e.FieldFocus()
 		r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlField, N: n})
 		if !ok {

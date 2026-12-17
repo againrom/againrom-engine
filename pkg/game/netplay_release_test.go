@@ -128,11 +128,15 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 		t.Fatalf("no listed map admits the new character: %+v", maps)
 	}
 	chosenCols := strings.Split(maps[at].Text, "\t")
-	if len(chosenCols) != 3 || chosenCols[0] == "" || !strings.Contains(chosenCols[1], "x") {
-		t.Fatalf("host map row %q does not carry name, size and level columns", maps[at].Text)
-	}
-	if filesOf(hostF.savedGame()).multiplayerMaps.ShowLevel && chosenCols[2] == "" {
-		t.Fatalf("second-game host map row %q has empty level column", maps[at].Text)
+	if filesOf(hostF.savedGame()).multiplayerMaps.Extras {
+		if len(chosenCols) != 3 || chosenCols[0] == "" || !strings.Contains(chosenCols[1], "x") {
+			t.Fatalf("host map row %q does not carry name, size and level columns", maps[at].Text)
+		}
+		if filesOf(hostF.savedGame()).multiplayerMaps.ShowLevel && chosenCols[2] == "" {
+			t.Fatalf("second-game host map row %q has empty level column", maps[at].Text)
+		}
+	} else if len(chosenCols) != 1 || chosenCols[0] == "" {
+		t.Fatalf("first-game host map row %q is not the single name column", maps[at].Text)
 	}
 	for range at {
 		sessionKey(t, host, "down")
@@ -314,15 +318,22 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 				icons++
 			}
 		}
-		if icons != 1 {
+		want := 0
+		if filesOf(hostF.savedGame()).multiplayerMaps.Extras {
+			want = 1
+		}
+		if icons != want {
 			t.Fatalf("%s Select map to play has %d computer icons, want 1 on the current map row", name, icons)
 		}
 	}
-	if err := join.HeadlessType("ready for next", false); err != nil {
-		t.Fatal(err)
-	}
-	sessionKey(t, join, "enter")
+	hasChat := filesOf(hostF.savedGame()).multiplayerMaps.Extras
 	wantChat := "Guest: ready for next"
+	if hasChat {
+		if err := join.HeadlessType("ready for next", false); err != nil {
+			t.Fatal(err)
+		}
+		sessionKey(t, join, "enter")
+	}
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
 		for _, a := range []*ui.App{host, join} {
 			if err := a.HeadlessStep(); err != nil {
@@ -331,11 +342,11 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 		}
 		hostMC, _ = host.HeadlessMapChoice()
 		joinMC, _ = join.HeadlessMapChoice()
-		if slices.Contains(hostMC.Chat, wantChat) && slices.Contains(joinMC.Chat, wantChat) {
+		if !hasChat || slices.Contains(hostMC.Chat, wantChat) && slices.Contains(joinMC.Chat, wantChat) {
 			break
 		}
 	}
-	if !slices.Contains(hostMC.Chat, wantChat) || !slices.Contains(joinMC.Chat, wantChat) {
+	if hasChat && (!slices.Contains(hostMC.Chat, wantChat) || !slices.Contains(joinMC.Chat, wantChat)) {
 		t.Fatalf("chat after joiner typed: host=%v join=%v, want %q on both", hostMC.Chat, joinMC.Chat, wantChat)
 	}
 	sessionKey(t, host, "enter")

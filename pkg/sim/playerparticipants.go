@@ -206,7 +206,7 @@ func (w *World) slotControl(slot uint32) (owned, human bool) {
 	if slot == 0 {
 		return false, false
 	}
-	if w.humanSlots[slot] == humanSlotSeated {
+	if slot < scriptprofile.MaxPlayers && w.humanSlots[slot] == humanSlotSeated {
 		return true, true
 	}
 	if s := w.currentPlayers; s != nil && s.ParticipantsPresent {
