@@ -148,3 +148,21 @@ func TestModCompanionsPageAddTakesAFreeKey(t *testing.T) {
 		t.Fatalf("rows: %+v", got)
 	}
 }
+
+// The Companions tab is gone: its rows are the Characters page's closing
+// section, and an edit there writes the same file.
+func TestCompanionRowsLiveOnTheCharactersPage(t *testing.T) {
+	_, s, _ := charactersPage(t, "en")
+	for _, f := range s.WorkspaceFields(ui.ModCharactersScope) {
+		if f.Key == companionsAddKey {
+			if _, err := s.SetWorkspaceField(ui.ModCharactersScope, companionsAddKey, ""); err != nil {
+				t.Fatal(err)
+			}
+			if len(heldJoins(t, s)) != 1 {
+				t.Fatal("the add button of the section wrote no row")
+			}
+			return
+		}
+	}
+	t.Fatal("the Characters page has no companion section")
+}

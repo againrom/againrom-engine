@@ -244,7 +244,7 @@ var modScopePages = []struct {
 
 // modHeldPages are the pages of modScopePages kept out of W: no tab or key
 // reaches them.
-var modHeldPages = []int{modPageFiles}
+var modHeldPages = []int{modPageFiles, modPageCompanions}
 
 // modPageScope is the workspace scope of W's page n, "" for a page that
 // holds no fields of a scope of its own.

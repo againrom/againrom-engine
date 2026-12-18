@@ -87,7 +87,7 @@ func TestModSettingsPageEditsSettings(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			_, s, folder := charactersPage(t, lang)
 			before := tree(t, folder)
-			if f := s.WorkspaceFields(ui.ModSettingsScope); len(f) != 1 || f[0].Key != settingsAddKey || !f[0].Action {
+			if f := s.WorkspaceFields(ui.ModSettingsScope); len(f) != 2 || f[1].Key != settingsAddKey || !f[1].Action {
 				t.Fatalf("the empty page holds %+v", f)
 			}
 			if !maps.Equal(tree(t, folder), before) {
@@ -169,7 +169,7 @@ func TestModScreensPageEditsScreens(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			_, s, folder := charactersPage(t, lang)
 			before := tree(t, folder)
-			if f := s.WorkspaceFields(ui.ModScreensScope); len(f) != 2 || f[0].Key != screensAddKey || f[1].Key != screensActionKey {
+			if f := s.WorkspaceFields(ui.ModScreensScope); len(f) != 3 || f[1].Key != screensAddKey || f[2].Key != screensActionKey {
 				t.Fatalf("the empty page holds %+v", f)
 			}
 			pageStep(t, s, ui.ModScreensScope, screensAddKey, "")

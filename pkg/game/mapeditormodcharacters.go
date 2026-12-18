@@ -72,7 +72,22 @@ func (s *mapInspectionEdits) characterFace(key string, r mod.CharacterRow) ui.In
 	return f
 }
 
+// charactersFields is the Characters page: the mod's characters, then the
+// companion section, whose rows the companions file holds.
 func (s *mapInspectionEdits) charactersFields() []ui.InspectionField {
+	out := s.characterRowFields()
+	if len(out) == 1 && out[0].Key == "error" {
+		return out
+	}
+	comp := s.companionsFields()
+	if len(comp) == 0 {
+		return out
+	}
+	x := s.inspector
+	return append(append(out, x.pageLine(ui.NoteInfo, "companions.head", "", x.word("editor.characters.companions"))), comp...)
+}
+
+func (s *mapInspectionEdits) characterRowFields() []ui.InspectionField {
 	x := s.inspector
 	if !s.modPageHolds() {
 		return nil
@@ -138,7 +153,12 @@ func (s *mapInspectionEdits) charactersFields() []ui.InspectionField {
 }
 
 func (s *mapInspectionEdits) setCharactersField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, func(k, _ string) (*ui.InspectionDocument, error) { return s.charactersEdit(k, value) })
+	return s.modPageEdit(key, value, func(k, _ string) (*ui.InspectionDocument, error) {
+		if k == companionsAddKey || strings.HasPrefix(k, "join.") {
+			return s.companionsEdit(k, value)
+		}
+		return s.charactersEdit(k, value)
+	})
 }
 
 func (s *mapInspectionEdits) charactersEdit(key, value string) (*ui.InspectionDocument, error) {

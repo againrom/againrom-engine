@@ -10,6 +10,7 @@ import (
 
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
+	"againrom/pkg/rules"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -112,7 +113,7 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	sets := strs.Strings
-	out := []ui.InspectionField{
+	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.screens.explain")),
 		{Key: screensAddKey, Label: x.word("editor.screens.add"), Meaning: x.word("editor.screens.add.help"), Action: true, Column: 1},
 		{Key: screensActionKey, Label: x.word("editor.screens.addaction"), Meaning: x.word("editor.screens.addaction.help"), Action: true, Column: 1}}
 	textPair := func(prefix, label, hint, cur string) []ui.InspectionField {
@@ -132,7 +133,7 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 		start := len(out)
 		keyField := workspaceText(key+"key", x.word("editor.screens.key"), sc.Key)
 		keyField.Meaning = x.word("editor.screens.key.help")
-		out = append(out, keyField)
+		out = append(out, keyField, s.screenPreview(key+"preview", sc, sets))
 		if mod.IsAction(sc.Kind) {
 			out = append(out, ui.InspectionField{Key: key + "action", Label: x.word("editor.screens.action"), Meaning: x.word("editor.screens.action.help"),
 				Value: int64(slices.Index(screenActions, sc.Kind)), Choices: names(screenActionWords...)})
@@ -183,6 +184,44 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 		}
 	}
 	return out
+}
+
+// screenPreview shows screen sc as the game draws it: the game's own screen
+// builder gives the title, the menu entry and the body.
+func (s *mapInspectionEdits) screenPreview(key string, sc mod.Screen, sets map[string]mod.Strings) ui.InspectionField {
+	x := s.inspector
+	lang := x.editorTextLanguage()
+	text := func(k string) string { return sets[lang][k] }
+	sc.Title, sc.MenuLabel = text(sc.TitleKey), text(sc.MenuKey)
+	sc.Paragraphs, sc.Items, sc.Rows = nil, nil, nil
+	for _, k := range sc.TextKeys {
+		sc.Paragraphs = append(sc.Paragraphs, text(k))
+	}
+	for _, k := range sc.ItemKeys {
+		sc.Items = append(sc.Items, text(k))
+	}
+	for _, r := range sc.RowKeys {
+		sc.Rows = append(sc.Rows, [2]string{text(r[0]), text(r[1])})
+	}
+	shown := ModScreens(mod.ScreenData{Screens: []mod.Screen{sc}}, rules.Rules{}, words.For(lang))[0]
+	lines := []string{fmt.Sprintf(x.word("editor.screens.preview.menu"), shown.MenuLabel)}
+	if mod.IsAction(sc.Kind) {
+		lines = append(lines, fmt.Sprintf(x.word("editor.screens.preview.confirm"), text(sc.ConfirmKey)))
+	} else {
+		lines = append(lines, fmt.Sprintf(x.word("editor.screens.preview.title"), shown.Title))
+		lines = append(lines, shown.Paragraphs...)
+		lines = append(lines, shown.Items...)
+		for _, r := range shown.Rows {
+			lines = append(lines, r[0]+": "+r[1])
+		}
+	}
+	f := x.pageLine(ui.NoteNone, key, "", strings.Join(lines, "\n"))
+	f.Label, f.Wrap = x.word("editor.screens.preview"), true
+	f.Lines = nil
+	for _, l := range lines {
+		f.Lines = append(f.Lines, ui.InspectionLine{Text: x.inspectionUTF8(l)})
+	}
+	return f
 }
 
 // screenHead is the heading a screen has in the list: what it is, its title

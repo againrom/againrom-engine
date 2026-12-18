@@ -89,7 +89,7 @@ func setCharacter(t *testing.T, s *mapInspectionEdits, key, value string) {
 
 func addCharacter(t *testing.T, s *mapInspectionEdits, action string) {
 	t.Helper()
-	if fields := s.WorkspaceFields(ui.ModCharactersScope); len(fields) == 1 && fields[0].Key == "begin" {
+	if fields := s.WorkspaceFields(ui.ModCharactersScope); len(fields) > 0 && fields[0].Key == "begin" {
 		before := workspaceBytes(s.workspace)
 		if _, err := s.SetWorkspaceField(ui.ModCharactersScope, "begin", ""); err != nil || !bytes.Equal(before, workspaceBytes(s.workspace)) {
 			t.Fatalf("open character choices: %v", err)
@@ -225,7 +225,7 @@ func TestModCharactersPageFieldsHavePlainLabelsAndHints(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		_, s, _ := charactersPage(t, lang)
 		fields := s.WorkspaceFields(ui.ModCharactersScope)
-		if len(fields) != 1 || fields[0].Key != "begin" || !fields[0].Action || fields[0].Meaning == "" {
+		if len(fields) < 1 || fields[0].Key != "begin" || !fields[0].Action || fields[0].Meaning == "" {
 			t.Fatalf("%s empty page: %+v", lang, fields)
 		}
 		if _, err := s.SetWorkspaceField(ui.ModCharactersScope, "begin", ""); err != nil {
@@ -241,6 +241,9 @@ func TestModCharactersPageFieldsHavePlainLabelsAndHints(t *testing.T) {
 			}
 		}
 		for _, f := range fields {
+			if f.Key == "companions.head" {
+				continue
+			}
 			if strings.TrimSpace(f.Meaning) == "" || strings.HasPrefix(f.Meaning, "editor.") || len(f.Lines) != 0 || f.ReadOnly {
 				t.Errorf("%s field %s has no hint or stands as description", lang, f.Key)
 			}
@@ -271,7 +274,7 @@ func TestModCharactersPageGameFaceEditKeepsTheGameName(t *testing.T) {
 		t.Fatalf("face undo: %v", err)
 	}
 	setCharacter(t, s, "character.0.remove", "")
-	if fields := s.WorkspaceFields(ui.ModCharactersScope); len(fields) != 1 || fields[0].Key != "begin" {
+	if fields := s.WorkspaceFields(ui.ModCharactersScope); len(fields) < 1 || len(fields) > 3 || fields[0].Key != "begin" {
 		t.Fatalf("game edit deletion: %+v", fields)
 	}
 }
