@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
@@ -46,28 +47,29 @@ func (s *CampaignSession) retainMissionCity(in townInstall, mission int, world *
 	}
 	packs := captureCityItemGraphs(s.live.mission.party, world, s.live.mission.ids)
 	worn := captureCityEquipmentGraphs(s.live.mission.party, world, s.live.mission.ids)
-	if len(state.bindings) != len(s.Carried) {
-		return fmt.Errorf("returned source roster differs from current party")
-	}
+	// A character whose party member is missing, repeated or fails its
+	// return check is set aside; every other member keeps its retained
+	// record, and a member the document never held has none (DIV-6690).
 	for i := range state.bindings {
 		binding := &state.bindings[i]
 		var member *mapload.PartyMember
+		repeated := false
 		for j := range s.Carried {
 			if s.Carried[j].ID == binding.partyID {
-				if member != nil {
-					return fmt.Errorf("returned party identity repeats")
-				}
+				repeated = member != nil
 				member = &s.Carried[j]
 			}
 		}
-		if member == nil {
-			return fmt.Errorf("returned source identity %s is missing", binding.partyID)
+		if member == nil || repeated {
+			binding.setAside = true
+			continue
 		}
 		if member.Carry == nil {
 			// The graph just constructed this town grant. Bind its complete
 			// source basis before the next mission's strict entry join.
 			if exact, err := binding.replayedMember(*member, in.campaign); err != nil || !exact {
-				return fmt.Errorf("new city grant %s differs from its constructor: %v", member.ID, err)
+				binding.setAside = true
+				continue
 			}
 			*member = mapload.CloneParty([]mapload.PartyMember{binding.baseline})[0]
 			continue
@@ -82,10 +84,14 @@ func (s *CampaignSession) retainMissionCity(in townInstall, mission int, world *
 				}
 			}
 		}
-		if err := binding.checkReturn(returned); err != nil {
-			return fmt.Errorf("%s: %w", member.ID, err)
+		if binding.checkReturn(returned) != nil {
+			binding.setAside = true
+			continue
 		}
 		binding.returned = returned
+	}
+	if !slices.ContainsFunc(state.bindings, func(b originalCityBinding) bool { return !b.setAside }) {
+		return fmt.Errorf("no returned member binds to its source character")
 	}
 	state.captureSession(s)
 	// Offered is a transient arrival advisory. A cold city import has none;

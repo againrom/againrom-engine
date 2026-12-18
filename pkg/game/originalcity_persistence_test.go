@@ -137,8 +137,7 @@ func TestOriginalCityNativeContinuationUsesProductionSAVE(t *testing.T) {
 	}
 }
 
-// Changed town state writes SAV. A contradictory legacy input still fails
-// validation before it can replace the current party.
+// Changed town state writes SAV, a Hero its source load no longer holds too.
 func TestOriginalCityChangedStateWritesSAV(t *testing.T) {
 	changes := map[string]func(*Snapshot){
 		"human":      func(s *Snapshot) { s.Party[0].Hero.Body++ },
@@ -157,15 +156,11 @@ func TestOriginalCityChangedStateWritesSAV(t *testing.T) {
 			change(&s)
 			before := mapload.CloneParty(f.Carried)
 			output, err := f.ExportCurrentSave(s, "changed")
-			inconsistent := name == "human"
-			if (err != nil) != inconsistent || (len(output) == 0) != inconsistent {
+			if err != nil || len(output) == 0 {
 				t.Fatalf("export %d %v", len(output), err)
 			}
 			if !reflect.DeepEqual(before, f.Carried) {
 				t.Fatal("export changed current party")
-			}
-			if inconsistent {
-				return
 			}
 			fresh := &FrontEnd{InstallResources: f.InstallResources}
 			if _, town, err := fresh.RestoreOriginal(output); err != nil || !town || len(fresh.Carried) != len(s.Party) {

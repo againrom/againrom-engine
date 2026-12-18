@@ -190,7 +190,7 @@ func nativeMissionItems(objects []sav.CityObjectData, unit *sav.CityUnitData, me
 // stop it; pools past the record's width are clamped, and a combat basis that
 // differs from the derive writes the actor's current values (DIV-6679).
 func nativeMissionHuman(unit *sav.CityUnitData, member mapload.PartyMember, table *mapload.Table, e sim.Entity) error {
-	member = withoutStaleCityLoad(member)
+	member = currentCityMember(member, table)
 	loadout := mapload.PartyLoadout(member, table)
 	equipped := mapload.MemberItemEquipment(member, table)
 	carried := mapload.MemberCarriedItems(member, table)

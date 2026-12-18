@@ -319,7 +319,9 @@ func TestCitySaleCurrentFieldsNeedNoReplayHistory(t *testing.T) {
 	}
 }
 
-func TestCitySaleMalformedCurrentPackFailsAtomically(t *testing.T) {
+// When the ordered pack and the carried items disagree, the SAVE writes the
+// carried items as the pack (DIV-6692) and leaves the live state alone.
+func TestCitySaleMalformedCurrentPackWritesCarriedItems(t *testing.T) {
 	f := cityOneItemFront(t, false)
 	cityTakeToTable(t, f, 2)
 	f.TownScreen().(*townScreen).ShopClick(ui.ShopControl{Kind: ui.ShopControlButton, Index: 2})
@@ -330,11 +332,20 @@ func TestCitySaleMalformedCurrentPackFailsAtomically(t *testing.T) {
 	snapshot.Party[0].Carry.ItemInstances = snapshot.Party[0].Carry.ItemInstances[1:]
 	snapshot.Party[0].Carry.Items = snapshot.Party[0].Carry.Items[1:]
 	party, graph, gold := mapload.CloneParty(f.Carried), f.Town.cityObjects.Clone(), f.Town.Gold()
-	if _, err := f.ExportCurrentSave(snapshot, "malformed current pack"); err == nil {
-		t.Fatal("ordered quantity disagreed with flat units but SAVE succeeded")
+	raw, err := f.ExportCurrentSave(snapshot, "malformed current pack")
+	if err != nil {
+		t.Fatal("ordered quantity disagreed with flat units and SAVE refused:", err)
 	}
 	if !reflect.DeepEqual(party, f.Carried) || !reflect.DeepEqual(graph, f.Town.cityObjects) || gold != f.Town.Gold() {
 		t.Fatal("malformed SAVE changed live party, graph or purse")
+	}
+	fresh := &FrontEnd{InstallResources: f.InstallResources}
+	if _, town, err := fresh.RestoreOriginal(raw); err != nil || !town {
+		t.Fatal("written town SAV does not load", town, err)
+	}
+	want := len(mapload.MemberCarriedItems(snapshot.Party[0], f.Table))
+	if got := len(mapload.MemberCarriedItems(trainingPartyMember(t, fresh, snapshot.Party[0].ID), fresh.Table)); got != want {
+		t.Fatalf("loaded %d carried items, want the %d carried items", got, want)
 	}
 }
 

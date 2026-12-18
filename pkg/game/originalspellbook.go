@@ -107,7 +107,7 @@ func (s *originalCitySaveState) validateBookTraining(id string, candidate maploa
 		if err != nil {
 			return err
 		}
-		if binding.partyID == id {
+		if binding.partyID == id && !binding.setAside {
 			member = candidate
 		}
 		u := originalCityBaselineUpdate(binding.character)

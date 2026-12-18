@@ -146,7 +146,7 @@ func (t *townScreen) trainOriginalCityFighter(slot int, member *mapload.PartyMem
 	}
 	for i := range t.sess.originalCity.bindings {
 		b := &t.sess.originalCity.bindings[i]
-		if b.partyID != member.ID {
+		if b.partyID != member.ID || b.setAside {
 			continue
 		}
 		if b.returned != nil && mapload.HasSourceActor(*member) {

@@ -20,6 +20,9 @@ func (f *FrontEnd) ExportCurrentSave(s Snapshot, label string) ([]byte, error) {
 	if err := f.admitSave(s); err != nil {
 		return nil, err
 	}
+	if s.Mission == 0 {
+		s.Party = currentCityParty(s.Party, f.Table)
+	}
 	s, err := f.resolveShopSnapshot(s)
 	if err != nil {
 		return nil, err
@@ -226,7 +229,6 @@ func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int
 }
 
 func (f *FrontEnd) currentCityDocument(s Snapshot) (sav.DocumentData, error) {
-	s.Party = currentCityParty(s.Party)
 	doc, order, err := f.currentCityBase(s)
 	if err != nil {
 		return sav.DocumentData{}, err
@@ -309,7 +311,7 @@ func (f *FrontEnd) currentCityDocument(s Snapshot) (sav.DocumentData, error) {
 }
 
 func applyCurrentCityHuman(unit *sav.CityUnitData, p mapload.PartyMember, table *mapload.Table) error {
-	p = withoutStaleCityLoad(p)
+	p = currentCityMember(p, table)
 	var h data.HumanState
 	var runtime *sav.CityHumanRuntime
 	if current, currentRuntime, ok := currentCityHuman(p); ok {
@@ -358,9 +360,8 @@ func applyCurrentCityHuman(unit *sav.CityUnitData, p mapload.PartyMember, table 
 		unit.Scalar2[28], unit.Scalar2[29] = runtime.HealthHundredths, runtime.ManaHundredths
 		unit.Scalar2[34], unit.Scalar2[39], unit.Scalar2[40] = runtime.Reach, runtime.AttackCharge, runtime.AttackRelax
 	}
-	// A native history that does not validate is not written; the record keeps
-	// the bytes built from the current values (DIV-6679).
-	if _, err := capturePartyNativeHistory(p); err == nil && p.Carry != nil && p.Carry.NativeHistory != nil {
+	// currentCityMember kept the native history only where it validates.
+	if p.Carry != nil && p.Carry.NativeHistory != nil {
 		h := p.Carry.NativeHistory
 		for n := range h.Basis.Base {
 			if h.Basis.BaseByteKnown(n) {

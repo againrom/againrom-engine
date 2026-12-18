@@ -205,7 +205,7 @@ func autoHealingCarriedOriginal(t *testing.T) {
 	if _, town, err := g.RestoreOriginal(raw); err != nil || !town {
 		t.Fatal(town, err)
 	}
-	if got, present, err := carriedAutoHealing(g.Carried); err != nil || !present || got != 100 {
-		t.Fatal("city Player percentage did not follow the changed actor floors", got, present, err)
+	if got, present := carriedAutoHealing(g.Carried); !present || got != 100 {
+		t.Fatal("city Player percentage did not follow the changed actor floors", got, present)
 	}
 }

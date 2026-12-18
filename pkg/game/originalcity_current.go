@@ -37,25 +37,39 @@ func currentCityLoad(member mapload.PartyMember) *sim.ActorLoadSnapshot {
 	return a
 }
 
-// withoutStaleCityLoad drops a load snapshot that is not current state, so a
-// town record is written from the member's current values without it
-// (DIV-6679).
-func withoutStaleCityLoad(member mapload.PartyMember) mapload.PartyMember {
-	if member.Carry == nil || member.Carry.LiveLoad == nil || currentCityLoad(member) != nil {
+// currentCityMember is the member as a town record writes it. A load snapshot
+// that is not current state and a native history that does not validate or
+// that a source load contradicts are left out (DIV-6679). When the ordered
+// stacks and the carried items disagree, the carried items are the pack
+// (DIV-6692); a pack that still fails the party load check is written without
+// its load snapshot and ordered stacks. A current member is returned unchanged.
+func currentCityMember(member mapload.PartyMember, table *mapload.Table) mapload.PartyMember {
+	if member.Carry == nil {
 		return member
 	}
 	carry := *member.Carry
-	carry.LiveLoad = nil
 	member.Carry = &carry
+	if carry.LiveLoad != nil && currentCityLoad(member) == nil {
+		carry.LiveLoad = nil
+	}
+	if _, err := capturePartyNativeHistory(member); err != nil {
+		carry.NativeHistory = nil
+	}
+	if mapload.ValidatePartyLoad(member) != nil {
+		mapload.CarriedPartyPack(&member, table)
+	}
+	if mapload.ValidatePartyLoad(member) != nil {
+		member.Carry.LiveLoad, member.Carry.OrderedStacks = nil, nil
+	}
 	return member
 }
 
-// currentCityParty is the party a town SAVE writes: each member without a
-// load snapshot that is not current state.
-func currentCityParty(party []mapload.PartyMember) []mapload.PartyMember {
+// currentCityParty is the party a town SAVE writes: each member as
+// currentCityMember makes it.
+func currentCityParty(party []mapload.PartyMember, table *mapload.Table) []mapload.PartyMember {
 	out := make([]mapload.PartyMember, len(party))
 	for i, member := range party {
-		out[i] = withoutStaleCityLoad(member)
+		out[i] = currentCityMember(member, table)
 	}
 	return out
 }

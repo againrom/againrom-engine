@@ -1,11 +1,13 @@
 package game
 
 import (
+	"slices"
 	"testing"
 
 	"againrom/internal/firstgame"
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -19,6 +21,50 @@ import (
 // opened mission's own live roster and a lawful install's NPC registry, not a
 // saved game.
 func TestReleaseMissionCityReturnSkipsCheckReturnForAGraftedMemberWithNoLiveCarry(t *testing.T) {
+	f, companion := graftReturnFront(t)
+	if err := f.retainMissionCity(f.townInstall(), 20, f.live.world); err != nil {
+		t.Fatalf("retainMissionCity: %v, want the grafted companion's nil Carry to skip checkReturn rather than refuse it", err)
+	}
+	checkGraftReturn(t, f, companion)
+}
+
+// A returned hero that fails its return check is set aside; the granted
+// companion keeps her retained record, and the town SAVE writes and loads.
+func TestReleaseMissionReturnSetsAsideOnlyTheMemberThatDoesNotBind(t *testing.T) {
+	f, companion := graftReturnFront(t)
+	hero := slices.IndexFunc(f.Carried, func(m mapload.PartyMember) bool { return m.StartingHero })
+	f.Carried[hero].PotionEffect = &sim.ActiveEffect{Kind: sim.EffectKind(1), Magnitude: 5, Remaining: 40}
+	if err := f.retainMissionCity(f.townInstall(), 20, f.live.world); err != nil {
+		t.Fatal("a hero with a timed potion set the whole retained record aside:", err)
+	}
+	if f.originalCity == nil || f.originalCity.unavailable != nil {
+		t.Fatal("retained record unavailable", f.originalCity)
+	}
+	for _, b := range f.originalCity.bindings {
+		if b.setAside != (b.partyID == f.Carried[hero].ID) || b.returned != nil {
+			t.Fatalf("binding %s set aside %v returned %v; want only the hero set aside", b.partyID, b.setAside, b.returned != nil)
+		}
+	}
+	if s := f.originalCity.snapshot(); s == nil || len(s.Bindings) != len(f.originalCity.bindings) {
+		t.Fatal("snapshot lost the set-aside binding")
+	}
+	f.Town.open = true
+	raw := cityProjectionSave(t, f)
+	fresh := &FrontEnd{InstallResources: f.InstallResources}
+	if _, town, err := fresh.RestoreOriginal(raw); err != nil || !town {
+		t.Fatal("town SAVE after a partial return does not load", town, err)
+	}
+	for _, id := range []string{f.Carried[hero].ID, companion.ID} {
+		if after := trainingPartyMember(t, fresh, id); after.Hero != trainingPartyMember(t, f, id).Hero {
+			t.Fatalf("%s loaded Hero %+v, want the current one", id, after.Hero)
+		}
+	}
+}
+
+// graftReturnFront opens mission 20 with a chargen hero and appends the
+// chapter companion npc:22 as a town grant with no live Carry.
+func graftReturnFront(t *testing.T) (*FrontEnd, mapload.PartyMember) {
+	t.Helper()
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
 	// A fresh campaign's own mission 20 has no preceding town
@@ -69,10 +115,11 @@ func TestReleaseMissionCityReturnSkipsCheckReturnForAGraftedMemberWithNoLiveCarr
 	}
 	companion.Body, companion.BodyDir, companion.Class = string(body), dir, class
 	f.Carried = append(f.Carried, companion)
+	return f, companion
+}
 
-	if err := f.retainMissionCity(f.townInstall(), 20, f.live.world); err != nil {
-		t.Fatalf("retainMissionCity: %v, want the grafted companion's nil Carry to skip checkReturn rather than refuse it", err)
-	}
+func checkGraftReturn(t *testing.T, f *FrontEnd, companion mapload.PartyMember) {
+	t.Helper()
 	if f.originalCity == nil || len(f.originalCity.bindings) != len(f.Carried) {
 		t.Fatalf("originalCity bindings = %v, want one per current party member (%d)", f.originalCity, len(f.Carried))
 	}

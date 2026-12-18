@@ -139,6 +139,16 @@ func updatePartyLoad(before PartyMember, p *PartyMember, t *Table, refresh, deri
 	return nil
 }
 
+// CarriedPartyPack makes the carried items the member's pack when its ordered
+// stacks disagree with them: the stacks are rebuilt from the carried items,
+// surviving stacks keep their places and an empty place is not kept.
+func CarriedPartyPack(p *PartyMember, t *Table) {
+	if p.Carry == nil {
+		return
+	}
+	reconcilePartyStacks(*p, p, t)
+}
+
 // Keep surviving original element boundaries. City commands still expose a
 // flat compatibility list; only newly acquired objects take the stored index.
 func reconcilePartyStacks(before PartyMember, p *PartyMember, t *Table) {

@@ -160,17 +160,18 @@ func (s *CampaignSession) captureMissionReturn(n int, party []mapload.PartyMembe
 	}
 	if !normalized || w == nil || s.live == nil || s.live.world != w || s.liveMission != n || s.live.mission == nil ||
 		!reflect.DeepEqual(party, s.live.mission.party) || !reflect.DeepEqual(ids, s.live.mission.ids) ||
-		len(party) != len(ids) || len(party) != len(state.bindings) || len(s.Carried) != len(state.bindings) {
+		len(party) != len(ids) {
 		return
 	}
 	byID := make(map[string]int, len(party))
 	used := make(map[sim.EntityID]bool, len(ids))
+	repeated := map[string]bool{}
 	for i, p := range party {
 		if p.ID == "" || used[ids[i]] {
 			return
 		}
 		if _, dup := byID[p.ID]; dup {
-			return
+			repeated[p.ID] = true
 		}
 		byID[p.ID], used[ids[i]] = i, true
 	}
@@ -181,24 +182,25 @@ func (s *CampaignSession) captureMissionReturn(n int, party []mapload.PartyMembe
 	current := make(map[string]mapload.PartyMember)
 	for _, p := range s.Carried {
 		if _, dup := current[p.ID]; dup {
-			return
+			repeated[p.ID] = true
 		}
 		current[p.ID] = p
 	}
-	var returns []*SnapshotCityReturn
-	for _, b := range state.bindings {
+	// A member that does not bind is set aside; the others keep their
+	// retained record (DIV-6690).
+	capture := func(b originalCityBinding) *SnapshotCityReturn {
 		source, err := document.Human(b.character.Identity)
-		if err != nil || source.AttachedEffects {
-			return
+		if err != nil || source.AttachedEffects || repeated[b.partyID] {
+			return nil
 		}
 		i, ok := byID[b.partyID]
 		if !ok {
-			return
+			return nil
 		}
 		entry, err := b.expectedMember()
 		if before := prior[b.partyID]; before != nil {
 			if b.checkReturn(before) != nil {
-				return
+				return nil
 			}
 			entry = before.Member
 		}
@@ -206,17 +208,17 @@ func (s *CampaignSession) captureMissionReturn(n int, party []mapload.PartyMembe
 		start := mapload.CloneParty([]mapload.PartyMember{party[i]})[0]
 		(&mapWorld{}).resolveWeaponMaterialized(&start, mapload.EquipmentFromParty(start))
 		if err != nil || !reflect.DeepEqual(entry, start) || party[i].StartingHero != b.character.Hero {
-			return
+			return nil
 		}
 		e, ok := entities[ids[i]]
 		p, carried := current[b.partyID]
 		if !ok || !carried || !e.Alive() || e.Owner != s.live.localSlot || !sim.InPersistBand(e.TypeID) || !e.Humanoid ||
 			p.Carry == nil || !reflect.DeepEqual(p.Carry.LiveLoad, e.CurrentActorLoad()) {
-			return
+			return nil
 		}
 		for _, effect := range w.ActiveEffects() {
 			if effect.Target == e.ID {
-				return
+				return nil
 			}
 		}
 		r := &SnapshotCityReturn{Version: 1, Identity: b.character.Identity, Mission: n, Member: mapload.CloneParty([]mapload.PartyMember{p})[0]}
@@ -229,12 +231,24 @@ func (s *CampaignSession) captureMissionReturn(n int, party []mapload.PartyMembe
 			}
 		}
 		if b.checkReturn(r) != nil {
-			return
+			return nil
 		}
-		returns = append(returns, r)
+		return r
+	}
+	returns := make([]*SnapshotCityReturn, len(state.bindings))
+	bound := false
+	for i, b := range state.bindings {
+		if !b.setAside {
+			returns[i] = capture(b)
+			bound = bound || returns[i] != nil
+		}
+	}
+	if !bound {
+		return
 	}
 	for i := range state.bindings {
 		state.bindings[i].returned = returns[i]
+		state.bindings[i].setAside = state.bindings[i].setAside || returns[i] == nil
 	}
 	if state.unavailable == uncaptured {
 		state.unavailable = nil

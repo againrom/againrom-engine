@@ -163,10 +163,9 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 			if id == 0 {
 				continue
 			}
-			if prior, ok := counts[id]; ok && prior != stack.Count {
-				return nil, fmt.Errorf("city shared Item %d has conflicting current quantities", id)
+			if _, ok := counts[id]; !ok {
+				counts[id] = stack.Count
 			}
-			counts[id] = stack.Count
 		}
 	}
 	allocate := func(kind uint8) (sim.SavedObjectID, error) {
@@ -183,15 +182,20 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 		}
 		return id, nil
 	}
-	spell := func(id sim.SavedObjectID, v sim.SourceItemSpell) error {
+	// An identity two places share with different current values stays with
+	// the first place; each later place takes a minted identity (DIV-6693).
+	spell := func(id sim.SavedObjectID, v sim.SourceItemSpell) (sim.SavedObjectID, error) {
 		if id == 0 || kinds[id] != 3 {
-			return fmt.Errorf("city current Spell has no identity")
+			return 0, fmt.Errorf("city current Spell has no identity")
 		}
 		if old, ok := p.spells[id]; ok && old != v {
-			return fmt.Errorf("city shared Spell %d has conflicting current values", id)
+			var err error
+			if id, err = allocate(3); err != nil {
+				return 0, err
+			}
 		}
 		p.spells[id] = v
-		return nil
+		return id, nil
 	}
 	item := func(id sim.SavedObjectID, native sim.ItemStack, equipped bool) (sim.SavedObjectID, error) {
 		if native.Code == 0 && native.Count == 0 {
@@ -204,7 +208,7 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 			id = native.ObjectID
 		}
 		if id != 0 && kinds[id] != 0 && kinds[id] != 1 {
-			return 0, fmt.Errorf("city current Item identity collides with child")
+			id = 0
 		}
 		if id == 0 {
 			var err error
@@ -214,10 +218,13 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 			}
 		}
 		if old, ok := p.items[id]; ok {
-			if !sim.SameUnit(old, native, sim.UnitStack) {
-				return 0, fmt.Errorf("city shared Item %d has conflicting current values", id)
+			if sim.SameUnit(old, native, sim.UnitStack) {
+				return id, nil
 			}
-			return id, nil
+			var err error
+			if id, err = allocate(1); err != nil {
+				return 0, err
+			}
 		}
 		value := currentCityItem(native.Instance(), table)
 		ownedSpell, err := nativeCityWeaponSpell(value, equipped && native.SourceEquipment.Class == 0, table)
@@ -270,22 +277,26 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 		} else if !value.SourceEquipment.Spell.Present {
 			row.Spell = 0
 		}
-		g.Items[index] = row
 		for i, child := range row.Effects {
 			if child == 0 {
 				return 0, fmt.Errorf("city current Effect has no identity")
 			}
 			v := value.Effects[i]
 			if old, ok := p.effects[child]; ok && old != v {
-				return 0, fmt.Errorf("city shared Effect %d has conflicting current values", child)
+				if child, err = allocate(2); err != nil {
+					return 0, err
+				}
+				row.Effects = slices.Clone(row.Effects)
+				row.Effects[i] = child
 			}
 			p.effects[child] = v
 		}
 		if row.Spell != 0 {
-			if err := spell(row.Spell, value.SourceEquipment.Spell); err != nil {
+			if row.Spell, err = spell(row.Spell, value.SourceEquipment.Spell); err != nil {
 				return 0, err
 			}
 		}
+		g.Items[index] = row
 		p.items[id] = native.Clone()
 		return id, nil
 	}
@@ -339,7 +350,8 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 					return nil, err
 				}
 			}
-			if err := spell(id, value); err != nil {
+			id, err := spell(id, value)
+			if err != nil {
 				return nil, err
 			}
 			book.Slots[slot] = id

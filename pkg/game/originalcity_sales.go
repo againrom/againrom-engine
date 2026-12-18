@@ -34,7 +34,7 @@ func (s *originalCitySaveState) saleBinding(id string) *originalCityBinding {
 		return nil
 	}
 	for i := range s.bindings {
-		if s.bindings[i].partyID == id {
+		if s.bindings[i].partyID == id && !s.bindings[i].setAside {
 			return &s.bindings[i]
 		}
 	}

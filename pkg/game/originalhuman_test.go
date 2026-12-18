@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -457,10 +458,10 @@ func TestTrainedCityMalformedCurrentInputIsAtomic(t *testing.T) {
 			if err != nil {
 				return
 			}
-			// A load snapshot that does not validate is not current state: the
-			// SAVE writes without it. Disagreeing pack mirrors still stop it.
+			// A load snapshot that does not validate is not current state, and
+			// disagreeing pack mirrors write the carried items: the SAVE writes.
 			raw, err := f.ExportOriginalSave(s, "malformed")
-			if name == "item" && (err == nil || len(raw) != 0) || name != "item" && (err != nil || len(raw) == 0) {
+			if err != nil || len(raw) == 0 {
 				t.Fatal("malformed current state SAVE", len(raw), err)
 			}
 			if !reflect.DeepEqual(before, f.Carried) || !reflect.DeepEqual(graph, f.Town.cityObjects) || gold != f.Town.Gold() {
@@ -474,13 +475,45 @@ func TestTrainedCityMalformedCurrentInputIsAtomic(t *testing.T) {
 // validate, is not current state: the town SAVE writes the Human from the
 // member's current values and it loads back.
 func TestCurrentCityStaleHumanLoadSaves(t *testing.T) {
-	for name, mutate := range map[string]func(*mapload.PartyMember){
-		"hero":    func(m *mapload.PartyMember) { m.Hero.Body++ },
-		"invalid": func(m *mapload.PartyMember) { m.Carry.LiveLoad.Load = 65536 },
+	carry := func(m *mapload.PartyMember, item sim.ItemInstance, count uint32) {
+		for range count {
+			m.Carry.Items, m.Carry.ItemInstances = append(m.Carry.Items, item.Code), append(m.Carry.ItemInstances, item)
+		}
+		m.Carry.OrderedStacks = append(m.Carry.OrderedStacks, sim.StackItem(item, count))
+	}
+	// Each case carries one bought item, so items are compared after LOAD.
+	bought := func(f *FrontEnd) sim.ItemInstance { return mapload.MemberCarriedItems(f.Carried[0], f.Table)[0] }
+	for name, mutate := range map[string]func(*FrontEnd){
+		"hero":    func(f *FrontEnd) { f.Carried[0].Hero.Body++ },
+		"invalid": func(f *FrontEnd) { f.Carried[0].Carry.LiveLoad.Load = 65536 },
+		"history": func(f *FrontEnd) {
+			f.Carried[0].Carry.NativeHistory = &mapload.NativeCarryHistory{Basis: sim.NativeActorBasis{Body: 7}}
+		},
+		"healing": func(f *FrontEnd) {
+			for i := range f.Carried {
+				if s := &f.Carried[i].Carry.LiveLoad.Inventory.Source; i > 0 && s.HasOwner {
+					s.ManaReservePercent++
+				}
+			}
+		},
+		"packs": func(f *FrontEnd) {
+			item, m := bought(f), &f.Carried[0]
+			m.Carry.Items, m.Carry.ItemInstances = append(m.Carry.Items, item.Code), append(m.Carry.ItemInstances, item)
+		},
+		"shared": func(f *FrontEnd) {
+			item := bought(f)
+			for _, root := range f.Town.cityObjects.Roots {
+				if string(root.PartyID) == f.Carried[0].ID {
+					item.ObjectID = root.Pack[0]
+				}
+			}
+			carry(&f.Carried[1], item, 2)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := currentTrainingCity(t)
-			mutate(&f.Carried[0])
+			buyTrainingItem(t, f)
+			mutate(f)
 			before, graph, gold := mapload.CloneParty(f.Carried), f.Town.cityObjects.Clone(), f.Town.Gold()
 			store := SaveStore{Dir: t.TempDir()}
 			save, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
@@ -504,6 +537,28 @@ func TestCurrentCityStaleHumanLoadSaves(t *testing.T) {
 			}
 			if after := trainingPartyMember(t, fresh, "hero"); after.Hero != before[0].Hero {
 				t.Fatalf("loaded Hero %+v, want the current %+v", after.Hero, before[0].Hero)
+			}
+			codes := func(items []sim.ItemInstance) []uint16 {
+				var out []uint16
+				for _, item := range items {
+					if !item.Empty() {
+						out = append(out, item.Code)
+					}
+				}
+				slices.Sort(out)
+				return out
+			}
+			for _, want := range before {
+				after := trainingPartyMember(t, fresh, want.ID)
+				_, wantHP, wantMP := mapload.PartyDisplayWithTable(want, f.Table)
+				_, gotHP, gotMP := mapload.PartyDisplayWithTable(after, fresh.Table)
+				wantWorn, gotWorn := mapload.MemberItemEquipment(want, f.Table), mapload.MemberItemEquipment(after, fresh.Table)
+				if !slices.Equal(codes(mapload.MemberCarriedItems(after, fresh.Table)), codes(mapload.MemberCarriedItems(want, f.Table))) ||
+					!slices.Equal(codes(gotWorn[:]), codes(wantWorn[:])) || gotHP != wantHP || gotMP != wantMP {
+					t.Fatalf("%s loaded items %v worn %v pools %d/%d, want %v %v %d/%d", want.ID,
+						codes(mapload.MemberCarriedItems(after, fresh.Table)), codes(gotWorn[:]), gotHP, gotMP,
+						codes(mapload.MemberCarriedItems(want, f.Table)), codes(wantWorn[:]), wantHP, wantMP)
+				}
 			}
 		})
 	}

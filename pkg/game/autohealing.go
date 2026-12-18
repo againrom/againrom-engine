@@ -7,23 +7,20 @@ import (
 	"againrom/pkg/sim"
 )
 
-func carriedAutoHealing(party []mapload.PartyMember) (uint32, bool, error) {
-	var percent uint32
-	present := false
+// carriedAutoHealing is the Player autohealing percentage the carried source
+// loads hold. When they disagree, the first such member in party order
+// decides (DIV-6694).
+func carriedAutoHealing(party []mapload.PartyMember) (uint32, bool) {
 	for _, member := range party {
 		if member.Carry == nil || member.Carry.LiveLoad == nil {
 			continue
 		}
 		source := member.Carry.LiveLoad.Inventory.Source
-		if source.Class == 0 || !source.HasOwner {
-			continue
+		if source.Class != 0 && source.HasOwner {
+			return source.ManaReservePercent, true
 		}
-		if present && percent != source.ManaReservePercent {
-			return 0, false, fmt.Errorf("carried party has inconsistent player autohealing percentages")
-		}
-		percent, present = source.ManaReservePercent, true
 	}
-	return percent, present, nil
+	return 0, false
 }
 
 func (mw *mapWorld) autoHealingSetting() int {

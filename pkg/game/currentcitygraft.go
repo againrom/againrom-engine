@@ -55,6 +55,9 @@ func graftSnapshotCityResidue(current sav.DocumentData, snapshot Snapshot) (sav.
 	sourcePlayers, currentPlayers := identities(source, "This"), identities(current, "This")
 	byParty, counts := map[string]SnapshotCityBinding{}, map[string]int{}
 	for _, b := range retained.Bindings {
+		if b.SetAside {
+			continue
+		}
 		byParty[b.PartyID] = b
 		counts[b.PartyID]++
 	}

@@ -57,6 +57,10 @@ type originalCityBinding struct {
 	spellRules         []sim.SpellRule
 	gameRules          sim.Rules
 	returned           *SnapshotCityReturn
+	// setAside marks a character whose party member did not bind at a
+	// mission return: the identity join stays, and nothing reads its
+	// retained record (DIV-6690).
+	setAside bool
 }
 
 // originalCityUnsupportedError names a city construction or legacy input

@@ -230,11 +230,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 // profile key must not replace them with the new-game default.
 func openAutoHealing(mw *mapWorld, slot uint32, incoming []mapload.PartyMember, value int, present bool) error {
 	if !present {
-		inherited, carried, err := carriedAutoHealing(incoming)
-		if err != nil {
-			return err
-		}
-		if carried {
+		if inherited, carried := carriedAutoHealing(incoming); carried {
 			mw.world.ImportAutoHealing(slot, inherited)
 			return nil
 		}

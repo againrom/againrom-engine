@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] Saving in town no longer fails when a hero's pack lists or shared items disagree, a hero's history is damaged or the heroes hold different auto-healing settings; the save is written from what the heroes carry now. A hero who comes back from a mission in a state the loaded save cannot hold no longer makes the other heroes lose what that save kept for them.
 - [BASE] Saving in town no longer fails with an "invariant" error when a hero's stats no longer match the state the last mission left; the save is written from the hero's current stats, and a portrait or spellbook the save cannot hold no longer stops it either.
 - [BASE] A mage ordered to attack an enemy beyond its spell's reach with its attack spell armed now walks closer until the spell can reach it and casts; before, it swung and nothing happened.
 - [BASE] Saving no longer fails over a group, a spell effect or a fallen body the game could not match, or over a companion's timed potion or carried pack on the way back to town; the save is written. Before, it was refused with an error.

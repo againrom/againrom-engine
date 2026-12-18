@@ -300,9 +300,7 @@ func nativeCityDataConstruct(roster, hired []mapload.PartyMember, table *mapload
 
 	heroIdentity := nativeCityIdentity(heroIndex)
 	fixed, playerSettings := nativeCityPlayerState(heroIdentity)
-	if percent, present, err := carriedAutoHealing(combined); err != nil {
-		return sav.CityData{}, err
-	} else if present {
+	if percent, present := carriedAutoHealing(combined); present {
 		binary.LittleEndian.PutUint32(fixed[39:43], percent)
 	}
 

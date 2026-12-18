@@ -37,6 +37,7 @@ type SnapshotCityBinding struct {
 	// 0 preserves published pre-producer history without guessing Sell groups.
 	SalesVersion uint8
 	Returned     *SnapshotCityReturn
+	SetAside     bool
 }
 
 // Baseline policies: 1 template book; 2 saved book; 3 typed book; 4 signed item
@@ -75,7 +76,8 @@ func (state *originalCitySaveState) snapshot() *SnapshotOriginalCity {
 	out.Document = document.Data()
 	for _, binding := range state.bindings {
 		out.Bindings = append(out.Bindings, SnapshotCityBinding{Identity: binding.character.Identity,
-			PartyID: binding.partyID, Baseline: mapload.CloneParty([]mapload.PartyMember{binding.baseline})[0], Training: append([]uint8(nil), binding.training...), Sales: cloneCitySales(binding.sales), SalesVersion: binding.salesVersion, Returned: cloneCityReturn(binding.returned)})
+			PartyID: binding.partyID, Baseline: mapload.CloneParty([]mapload.PartyMember{binding.baseline})[0], Training: append([]uint8(nil), binding.training...), Sales: cloneCitySales(binding.sales), SalesVersion: binding.salesVersion, Returned: cloneCityReturn(binding.returned),
+			SetAside: binding.setAside})
 	}
 	return out
 }
@@ -173,7 +175,10 @@ func originalCityFromSnapshot(s Snapshot, campaign campaignService) (*originalCi
 		b := originalCityBinding{character: c, partyID: binding.PartyID,
 			baseline: mapload.CloneParty([]mapload.PartyMember{binding.Baseline})[0], training: append([]uint8(nil), binding.Training...), sales: cloneCitySales(binding.Sales), salesVersion: binding.SalesVersion, partyImportVersion: dto.Version}
 		bindCityInventory(document, &b)
-		b.returned = cloneCityReturn(binding.Returned)
+		b.returned, b.setAside = cloneCityReturn(binding.Returned), binding.SetAside
+		if b.setAside && b.returned != nil {
+			return nil, fmt.Errorf("original city binding %q is set aside and returned", binding.PartyID)
+		}
 		if b.returned != nil {
 			if dto.Version < 6 {
 				return nil, fmt.Errorf("legacy city snapshot has a current return")

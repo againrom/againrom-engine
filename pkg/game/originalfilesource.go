@@ -418,7 +418,9 @@ func cityGroupsFromLoaded(party []mapload.PartyMember, loaded *SnapshotOriginalC
 	source := loaded.Document
 	boundTo := map[uint32]string{}
 	for _, b := range loaded.Bindings {
-		boundTo[b.Identity] = b.PartyID
+		if !b.SetAside {
+			boundTo[b.Identity] = b.PartyID
+		}
 	}
 	member := map[string]bool{}
 	for _, p := range party {

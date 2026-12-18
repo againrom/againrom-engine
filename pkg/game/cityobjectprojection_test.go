@@ -378,6 +378,12 @@ func TestCityObjectProjectionMalformedBindingsRejectAtomicCityLoad(t *testing.T)
 func TestCityObjectProjectionChecksAllSharedCurrentViewsBeforeRecords(t *testing.T) {
 	raw, newFront := cityProjectionSource(t)
 	f := cityProjectionLoad(t, raw, newFront)
+	// A shared identity whose places disagree stays with the first place; the
+	// later place takes a minted identity (DIV-6693).
+	current, err := newCityObjectProjection(f.Town.cityObjects, mapload.CloneParty(f.Carried), f.Table)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, kind := range []string{"Item", "Effect", "Spell"} {
 		t.Run(kind, func(t *testing.T) {
 			party := mapload.CloneParty(f.Carried)
@@ -386,16 +392,21 @@ func TestCityObjectProjectionChecksAllSharedCurrentViewsBeforeRecords(t *testing
 				party[0].Carry.EquippedItems[0].Price++
 			case "Effect":
 				// This node is distinct from the worn Item but shares its child.
-				party[0].Carry.OrderedStacks[1].Effects[0].Operand++
+				c := party[0].Carry
+				c.OrderedStacks[1].Effects[0].Operand++
+				for n := range c.OrderedStacks[1].Count {
+					c.ItemInstances[c.OrderedStacks[0].Count+n].Effects[0].Operand++
+				}
 			case "Spell":
 				party[0].Book.Slots[25].ManaCost++
 			}
 			before := f.Town.cityObjects.Clone()
-			if p, err := newCityObjectProjection(f.Town.cityObjects, party, f.Table); err == nil || p != nil {
-				t.Fatal("conflicting shared scalar views were arbitrated", p, err)
+			p, err := newCityObjectProjection(f.Town.cityObjects, party, f.Table)
+			if err != nil || p.graph.NextID <= current.graph.NextID {
+				t.Fatal("a disagreeing shared place took no minted identity", err)
 			}
 			if !reflect.DeepEqual(f.Town.cityObjects, before) {
-				t.Fatal("failed preflight changed graph")
+				t.Fatal("projection changed the source graph")
 			}
 		})
 	}
