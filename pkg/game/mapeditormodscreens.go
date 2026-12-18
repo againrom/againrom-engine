@@ -113,7 +113,7 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
 	sets := strs.Strings
-	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.screens.explain")),
+	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.screens.help")),
 		{Key: screensAddKey, Label: x.word("editor.screens.add"), Meaning: x.word("editor.screens.add.help"), Action: true, Column: 1},
 		{Key: screensActionKey, Label: x.word("editor.screens.addaction"), Meaning: x.word("editor.screens.addaction.help"), Action: true, Column: 1}}
 	textPair := func(prefix, label, hint, cur string) []ui.InspectionField {

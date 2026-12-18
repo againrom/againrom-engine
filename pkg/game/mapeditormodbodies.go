@@ -211,7 +211,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 	if err != nil {
 		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
-	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "weaponbodyis", "", x.word("editor.bodies.weaponbody.is")), {Key: bodiesAddKey, Label: x.word("editor.bodies.add"), Meaning: x.word("editor.bodies.add.help"), Action: true, Column: 1, Pick: []string{"png"}}}
+	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.bodies.help")), {Key: bodiesAddKey, Label: x.word("editor.bodies.add"), Meaning: x.word("editor.bodies.add.help"), Action: true, Column: 1, Pick: []string{"png"}}}
 	bodies, weapons := held.Bodies.Bodies, held.Bodies.Weapons
 	shown := x.weaponShownNames()
 	if rows := x.bodiesFreeRows(weapons); len(rows) > 0 {

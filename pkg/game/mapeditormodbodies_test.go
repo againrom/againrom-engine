@@ -140,7 +140,7 @@ func TestModBodiesPageAddsBodiesAndGivesWeaponsTheirBody(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			_, s, folder := bodiesPage(t, lang)
 			before := tree(t, folder)
-			fields := slices.DeleteFunc(s.WorkspaceFields(ui.ModBodiesScope), func(f ui.InspectionField) bool { return f.Key == "weaponbodyis" })
+			fields := slices.DeleteFunc(s.WorkspaceFields(ui.ModBodiesScope), func(f ui.InspectionField) bool { return f.Key == "explain" })
 			if len(fields) != 2 || fields[0].Key != bodiesAddKey || !fields[0].Action || len(fields[0].Pick) == 0 || fields[1].Key != bodiesWeaponKey {
 				t.Fatalf("the empty page holds %+v", fields)
 			}

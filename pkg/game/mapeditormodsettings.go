@@ -36,7 +36,7 @@ func (s *mapInspectionEdits) settingsFields() []ui.InspectionField {
 	if err != nil {
 		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
 	}
-	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.settings.explain")), {Key: settingsAddKey, Label: x.word("editor.settings.add"), Meaning: x.word("editor.settings.add.help"), Action: true, Column: 1}}
+	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.settings.help")), {Key: settingsAddKey, Label: x.word("editor.settings.add"), Meaning: x.word("editor.settings.add.help"), Action: true, Column: 1}}
 	kinds := []ui.InspectionChoice{x.wordChoice(int64(mod.KindInt), "editor.settings.type.int"),
 		x.wordChoice(int64(mod.KindBool), "editor.settings.type.bool"), x.wordChoice(int64(mod.KindChoice), "editor.settings.type.choice")}
 	for i, st := range held.Settings.Settings {
